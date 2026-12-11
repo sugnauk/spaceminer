@@ -116,7 +116,14 @@ func compute():
 	s.free_boost = expl >= 3
 	s.pump = E("aux").has("pump")
 	s.sale = float(E("aux").get("sale", 0.0))
+	# fuel: bigger hulls carry more and burn more, so range per tank is
+	# set by the Fuel tanks upgrade rather than the hull
+	var mf := sqrt(float(h.mass) / 10.0)
+	s.fuel_cap = 60.0 * mf * (1.0 + 0.4 * int(up.get("fuel", 0)))
+	s.burn = 1.0 * mf
 	st = s
+	if float(S.get("fuel", -1.0)) < 0.0 or float(S.fuel) > s.fuel_cap:
+		S.fuel = s.fuel_cap
 	if float(S.energy) > s.capacitor:
 		S.energy = s.capacitor
 
@@ -129,7 +136,10 @@ func fly(dir: Vector2, dt: float):
 	var v: Vector2 = S.velocity
 	var accel := float(st.thrust) / mass_now()
 	var top := float(st.top)
-	boost = Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost)
+	var dry := float(S.fuel) <= 0.0
+	if dry or g.rescue_active():
+		dir = Vector2.ZERO
+	boost = not dry and Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost)
 	if boost:
 		top *= float(st.boost)
 		accel *= 1.5
@@ -152,7 +162,10 @@ func fly(dir: Vector2, dt: float):
 	S.facing = facing
 	var assist: bool = g.settings.get("assist", true)
 	var thrust_dir := Vector2.ZERO
-	if assist:
+	if dry:
+		# no fuel, no thrust: the ship drifts and slowly loses way
+		v *= exp(-0.25 * dt)
+	elif assist:
 		var target_v := dir.limit_length(1.0) * top
 		var dv := target_v - v
 		var maxdv := accel * dt * 1.6
@@ -171,9 +184,35 @@ func fly(dir: Vector2, dt: float):
 	var fwdv := Vector2.from_angle(facing)
 	thrust_vis = lerpf(thrust_vis, clampf(thrust_dir.dot(fwdv), 0.0, 1.0) * (1.5 if boost else 1.0), minf(1.0, dt * 10))
 	lateral_vis = lateral_vis.lerp(thrust_dir.rotated(-facing) if thrust_dir.dot(fwdv) < 0.6 else Vector2.ZERO, minf(1.0, dt * 10))
-	var limit := float(g.db.planets[int(S.current)].radius) + 400.0
-	S.player = (S.player + v * dt).limit_length(limit)
-	return thrust_dir.length()
+	# fuel burns with thrust; boosting burns it three times as fast
+	var used := thrust_dir.length()
+	if not dry and used > 0.0:
+		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 if boost else 1.0) * dt)
+	# flight-control border: an invisible limit around the station that the
+	# player ship cannot cross (vehicles can); it pushes back softly
+	var p: Vector2 = S.player + v * dt
+	var lim := border()
+	if p.length() > lim:
+		var n := p.normalized()
+		p = n * lim
+		var out := v.dot(n)
+		if out > 0.0:
+			v -= n * out * 1.6
+		S.velocity = v
+		border_hit = 1.0
+	S.player = p
+	border_hit = maxf(0.0, border_hit - dt * 1.5)
+	return used
+
+## Radius of the flight-control border around the station.
+func border() -> float:
+	return float(g.db.planets[int(g.S.current)].radius) + 400.0
+
+var border_hit := 0.0      # 1 on contact, fades; drives the shimmer
+
+## Fuel needed to fly home from here at cruise, with a margin.
+func fuel_to_home() -> float:
+	return g.S.player.length() / maxf(1.0, float(st.top)) * float(st.burn) * 1.25 + 2.0
 
 func brownout_factor() -> float:
 	return brownout

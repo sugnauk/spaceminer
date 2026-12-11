@@ -18,7 +18,10 @@ var g # main game node
 const RING_SCALE := 3.0      # ring centre-line radius / planet "radius" from content
 const RING_WIDTH := 0.9      # band width / planet radius
 const BASE_GAP := 110.0      # clear space between the station and the inner edge
-const RING_DIR := 0.75 * PI  # direction from the station to the planet (lower left)
+const RING_DIR := -0.5 * PI  # direction from the station to the planet: straight up,
+                              # so the station sits at the bottom of the ring, in front
+                              # of the planet in the zoomed-out orbital view
+const OLD_RING_DIR := 0.75 * PI  # v5 saves had the planet to the lower left
 const COUNT_SCALE := 12.0    # rocks per planet relative to the content count
 var ring_cache := {}
 

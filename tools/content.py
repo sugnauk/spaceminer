@@ -99,6 +99,7 @@ UP = [
  dict(key="range", name="Beam optics", desc="+24 weapon range per level.", base=100, grow=1.65, max=10),
  dict(key="refine", name="Sales network", desc="+8% sale revenue per level, fleet-wide.", base=240, grow=1.85, max=12),
  dict(key="droneTech", name="Drone engineering", desc="+25% autonomous mining damage per level.", base=300, grow=1.8, max=12),
+ dict(key="fuel", name="Fuel tanks", desc="+40% fuel capacity per level. Refuel free at the station.", base=70, grow=1.6, max=10),
 ]
 
 # Equipment. Slots: weapon engine cargo reactor scanner tractor bay cooling aux.
@@ -230,6 +231,7 @@ UNITS = [
  dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", research="titan", needs="dronefab"),
  dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, spd=40, dmg=900, cap=900, color="#b8f0ff", research="platforms", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
  dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, spd=170, dmg=0, cap=360, color="#d8e6a0", research="logistics1", needs="dronefab", hauler=1),
+ dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, spd=260, dmg=0, cap=0, color="#9be37a", research="refuel", tank=120),
 ]
 
 STRUCTURES = [
@@ -272,6 +274,7 @@ TECH = [
  # logistics
  dict(key="logistics1", branch="Logistics", name="Transfer protocols", rp=140, req=[], desc="Logistics terminals, bulk haulers, Vortex collector, Hauler dock and Cargo transfer pump."),
  dict(key="graviton_basics", branch="Logistics", name="Graviton basics", rp=200, req=["logistics1"], desc="Unlocks the Graviton tractor and Long-reach tether."),
+ dict(key="refuel", branch="Logistics", name="Orbital refuelling", rp=320, req=["logistics1"], desc="Unlocks the Refuelling drone."),
  dict(key="bulk", branch="Logistics", name="Bulk freight", rp=500, req=["logistics1"], desc="+35% cargo for every transport vehicle."),
  dict(key="trade", branch="Logistics", name="Trade networks", rp=380, req=["logistics1"], desc="Unlocks the Orbital trade port and Market uplink."),
  dict(key="gate", branch="Logistics", name="Gate theory", rp=5000, bp=3, req=["bulk","zero_point"], desc="Unlocks the Interplanetary logistics gate megastructure."),

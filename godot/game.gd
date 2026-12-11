@@ -6,6 +6,7 @@ const DB = preload("res://src/db.gd")
 const Rocks = preload("res://src/rocks.gd")
 const Ship = preload("res://src/ship.gd")
 const Fleet = preload("res://src/fleet.gd")
+const Fuel = preload("res://src/fuel.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -30,6 +31,7 @@ var db
 var rocks
 var ship
 var fleet
+var fuel
 var industry
 var economy
 var progress
@@ -103,6 +105,7 @@ func _ready():
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
+	fuel = Fuel.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -174,6 +177,49 @@ func _ready():
 			for k in range(6):
 				S.cargo[k * 2] = int(ship.st.cap) / 6
 			S.player = Vector2(-50, 55)
+			camera.position = S.player
+		if args[i] == "--cargo" and i + 1 < args.size():
+			# dev: fill every hold to a fraction to show the external storage
+			var f := float(args[i + 1])
+			S.cargo = empty_cargo()
+			for k in range(4):
+				S.cargo[k * 3] = int(int(ship.st.cap) * f / 4.0)
+			for u in S.worlds[int(S.current)].units:
+				var c: int = fleet.capacity(u)
+				u.cargo = empty_cargo()
+				for k in range(3):
+					u.cargo[k * 4 + 1] = int(c * f / 3.0)
+		if args[i] == "--gallery":
+			# dev: one of every vehicle in a column beside the player
+			var wg: Dictionary = S.worlds[int(S.current)]
+			S.player = Vector2(0, 700)
+			for k in range(db.data.UNITS.size()):
+				var u: Dictionary = fleet.new_unit(k, S.player + Vector2(-160 + (k % 2) * 320, -330 + (k / 2) * 95))
+				u.angle = 0.0
+				wg.units.append(u)
+			S.player += Vector2(0, -20)
+			camera.position = S.player
+		if args[i] == "--near" and i + 1 < args.size():
+			# dev: park beside the first vehicle of a kind, e.g. --near collector
+			for u in S.worlds[int(S.current)].units:
+				if str(db.unit(int(u.kind)).key) == args[i + 1]:
+					S.player = u.p + Vector2(0, 90)
+					camera.position = S.player
+					break
+		if args[i] == "--fuel" and i + 1 < args.size():
+			S.fuel = float(ship.st.fuel_cap) * float(args[i + 1])
+		if args[i] == "--strand":
+			# dev: out of fuel out in the ring; add --rescue to call the tug
+			S.player = Vector2.from_angle(-0.6) * 900.0
+			S.fuel = 0.0
+			camera.position = S.player
+		if args[i] == "--rescue":
+			fuel.call_rescue()
+		if args[i] == "--border":
+			# dev: ram the flight-control border to show the shimmer
+			var lim: float = ship.border()
+			S.player = Vector2.from_angle(-0.9) * (lim - 30.0)
+			S.velocity = Vector2.from_angle(-0.9) * 400.0
 			camera.position = S.player
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
@@ -264,8 +310,16 @@ func set_touch(on: bool):
 	ui.apply_touch()
 
 func return_home():
+	if fuel.stranded():
+		fuel.call_rescue()
+		return
+	if rescue_active():
+		return
 	waypoint = null
 	ship.autopilot = true
+
+func rescue_active() -> bool:
+	return not fuel.rescue.is_empty()
 
 func toggle_fullscreen():
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -285,11 +339,11 @@ func new_state(gen: bool) -> Dictionary:
 		"uniques": {}, "current": 0, "unlocked": 1, "permits": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
 		"upgrades": {}, "equipment": {}, "owned": {}, "research": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
 		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
-		"energy": 60.0, "heat": 0.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
+		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
 		"rep": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
 		"fleets": [{"name": "Alpha fleet", "sector": -1, "behavior": "balanced", "pref": -1}],
 		"achievements": {}, "tutorial": 0, "discovered": {}, "next_uid": 1,
-		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0},
+		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0, "rescues": 0},
 	}
 	for i in range(db.res_count):
 		s.policy.append("auto")
@@ -593,7 +647,9 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	if input_dir.length() > 0.1:
 		ship.autopilot = false
 	if ship.autopilot:
-		var dest: Vector2 = home.p if waypoint == null else waypoint
+		# low on fuel, the autopilot heads for the station rather than a depot
+		var base: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
+		var dest: Vector2 = base if waypoint == null else waypoint
 		var d: float = S.player.distance_to(dest)
 		input_dir = S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0) if d > 20.0 else Vector2.ZERO
 		if d <= 20.0:
@@ -605,6 +661,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var pulling: bool = ship.tractor(dt)
 	ship.transfer(dt, unload)
 	ship.power(dt, shooting, thrusting, pulling)
+	fuel.step(dt)
 	var dock_r := 80.0 if home.key == "hub" else 55.0
 	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
 		var n := total(S.cargo)

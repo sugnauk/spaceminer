@@ -654,6 +654,14 @@
    "base": 300,
    "grow": 1.8,
    "max": 12
+  },
+  {
+   "key": "fuel",
+   "name": "Fuel tanks",
+   "desc": "+40% fuel capacity per level. Refuel free at the station.",
+   "base": 70,
+   "grow": 1.6,
+   "max": 10
   }
  ],
  "EQUIPMENT": {
@@ -2052,6 +2060,20 @@
    "research": "logistics1",
    "needs": "dronefab",
    "hauler": 1
+  },
+  {
+   "key": "tanker",
+   "name": "Refuelling drone",
+   "role": "tanker",
+   "desc": "Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.",
+   "price": 1800,
+   "grow": 1.6,
+   "spd": 260,
+   "dmg": 0,
+   "cap": 0,
+   "color": "#9be37a",
+   "research": "refuel",
+   "tank": 120
   }
  ],
  "STRUCTURES": [
@@ -2357,6 +2379,16 @@
     "logistics1"
    ],
    "desc": "Unlocks the Graviton tractor and Long-reach tether."
+  },
+  {
+   "key": "refuel",
+   "branch": "Logistics",
+   "name": "Orbital refuelling",
+   "rp": 320,
+   "req": [
+    "logistics1"
+   ],
+   "desc": "Unlocks the Refuelling drone."
   },
   {
    "key": "bulk",
