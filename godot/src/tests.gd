@@ -1322,6 +1322,8 @@ func test_exchange():
 	ok(not ex.spots(0).is_empty(), "home planet has a trade exchange")
 	g.S.credits = 50000.0
 	ok(not ex.can_buy(), "no buying away from an exchange")
+	var adv: Array = ex.advice()
+	ok(not adv.is_empty() and adv.size() <= 6 and str(adv[0].title) != "" and str(adv[0].shop) != "", "the buyer's guide has advice")
 	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.spots(0)[0]) < 1.0, "a buy button routes the autopilot to the exchange")
 	ok(ex.dock() and ex.inside() and ex.can_buy(), "docking mounts the exchange interior, where buying works")
 	var room = ex.node if ex.node != null else g.scenes.mode_node

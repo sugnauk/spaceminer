@@ -74,6 +74,63 @@ func zone_name(zone: String) -> String:
 			return str(z.name).capitalize()
 	return "the exchange"
 
+## Buyer's guide for away from the exchange: up to 6 recommendations, best
+## first, each {zone, shop, title, why, price}. Read-only; buying happens at
+## the exchange (route_to(zone) gets you there).
+func advice() -> Array:
+	var out: Array = []
+	var cr := float(g.S.credits)
+	var wi := int(g.S.current)
+	var add := func(zone: String, title: String, why: String, price: float, score: float):
+		out.append({"zone": zone, "shop": zone_name(zone), "title": title, "why": why, "price": price, "score": score})
+	# ship upgrades: value per credit, mining and hauling first
+	var weight := {"laser": 1.0, "cargo": 0.95, "engine": 0.6, "tractor": 0.7, "refine": 0.8, "droneTech": 0.75, "fleetPower": 0.5, "fuel": 0.4, "range": 0.45}
+	var why_up := {"laser": "Every weapon mines faster; the biggest early boost.", "cargo": "Fewer trips home per load of ore.",
+		"engine": "Quicker trips between the belt and the station.", "tractor": "Pulls loose ore in from further away.",
+		"refine": "Every sale pays more, fleet-wide.", "droneTech": "Your drones cut rock faster.",
+		"fleetPower": "Lets the grid carry a bigger fleet.", "fuel": "Longer range before refuelling.", "range": "Mine from a safer distance."}
+	for u in g.db.data.UP:
+		var lvl := int(g.S.upgrades[u.key])
+		if lvl >= int(u.max):
+			continue
+		var price := float(g.price(u.base, u.grow, lvl))
+		var sc: float = float(weight.get(u.key, 0.5)) * (1.0 + 0.5 / (1.0 + lvl)) / sqrt(maxf(price, 1.0) / 100.0)
+		if u.key == "droneTech" and g.progress.units_total() < 3:
+			sc *= 0.3
+		add.call("outfit", "%s (Lv %d)" % [u.name, lvl + 1], why_up.get(u.key, str(u.desc)), price, sc)
+	# the next mining tool when it is within reach
+	var wl: Array = g.db.data.EQUIPMENT.weapon
+	for i in range(wl.size()):
+		if not g.S.owned.weapon.has(i) and g.equip_lock("weapon", i) == "":
+			var c := float(wl[i].cost)
+			if c < cr * 1.5:
+				add.call("gear", str(wl[i].name), "A stronger mining tool. " + str(wl[i].get("desc", "")), c, 0.9 / sqrt(maxf(c, 1.0) / 300.0))
+			break
+	# a bigger hull once you can comfortably afford one
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if not g.S.hull_owned.has(i) and g.hull_lock(i) == "" and int(h.tier) > int(g.db.hull(int(g.S.hull_id)).tier):
+			var c2: float = g.hull_cost(i)
+			if c2 < cr * 1.2:
+				add.call("yard", str(h.name), "%s: a tier %d hull with more cargo and mounts." % [h.get("role", "Hull"), int(h.tier)], c2, 0.8)
+			break
+	# station basics
+	var have := {}
+	for b in g.world().structures:
+		have[str(b.key)] = true
+	var pw: Vector2 = g.industry.power(wi)
+	if pw.x < pw.y:
+		add.call("modules", "Power station", "Your grid is short of power, so the fleet is slowed.", float(g.db.struct_by_key.power.cost), 2.0)
+	if not have.has("refinery") and g.industry.can_build("refinery"):
+		add.call("modules", "Refinery", "A drop-off in the belt: shorter trips, better sale prices.", float(g.db.struct_by_key.refinery.cost), 1.2)
+	if not have.has("lab") and g.industry.can_build("lab"):
+		add.call("modules", "Research laboratory", "Research unlocks better gear, hulls and recipes.", float(g.db.struct_by_key.lab.cost), 0.9)
+	# a few drones early
+	if g.progress.units_total() < 4:
+		add.call("fleet", "Mining drone", "Drones mine while you fly; a few early pay for themselves.", float(g.unit_cost(0)), 1.1)
+	out.sort_custom(func(a, b): return a.score > b.score)
+	return out.slice(0, 6)
+
 ## The nearest exchange: [planet index, position], or [] when none is open.
 func nearest() -> Array:
 	var cur := int(g.S.current)
