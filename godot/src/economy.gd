@@ -108,11 +108,11 @@ func new_event():
 # ----------------------------------------------------------------- contracts
 
 func offer_limit() -> int:
-	var n := 3
+	var n := 6
 	for w in g.S.worlds:
 		for b in w.structures:
 			if b.key == "tradeport":
-				return 6
+				return 10
 	return n
 
 func make_contract() -> Dictionary:
@@ -120,16 +120,23 @@ func make_contract() -> Dictionary:
 	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
-	var kinds := ["deliver", "deliver", "clear", "rare", "build"]
+	var kinds := ["deliver", "deliver", "clear", "rare", "build", "haul", "haul", "bounty", "bounty", "salvage", "salvage"]
 	var kind: String = kinds[randi() % kinds.size()]
 	# the Rustbanner Clans and the Concord also post work in their territory
 	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
 	if ai != "":
 		fac = {"key": ai}
-		kind = "deliver"
-	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": ""}
+		kind = ["deliver", "deliver", "haul", "bounty", "salvage"][randi() % 5]
+	var tier: int = g.jobs.roll_tier()
+	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	c.next = int(o.id) + 1
-	var reward := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0 + top * 2.0}
+	var reward := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
+	if kind in g.jobs.FIELD_KINDS:
+		if not g.jobs.make(o, reward, top):
+			return {}
+		g.jobs.maybe_blueprint(o, reward)
+		o.reward = reward
+		return o
 	match kind:
 		"deliver":
 			var pool := available_resources()
@@ -190,6 +197,10 @@ func make_contract() -> Dictionary:
 			var item := int(comp[mini(comp.size() - 1, top / 3)])
 			reward.items = {str(item): 4 + top}
 			o.text = "Build a " + b.name + " at " + g.db.planets[pi].name
+	# higher tiers pay more for the same work
+	reward.credits = round(float(reward.credits) * float(g.jobs.TIER_MULT[tier]))
+	reward.rp = round(float(reward.rp) * float(g.jobs.TIER_MULT[tier]))
+	g.jobs.maybe_blueprint(o, reward)
 	o.reward = reward
 	return o
 
@@ -203,23 +214,29 @@ func faction_name(key: String) -> String:
 
 func accept(id: int) -> bool:
 	var c: Dictionary = g.S.contracts
-	if c.active.size() >= 3:
+	if c.active.size() >= g.jobs.MAX_ACTIVE:
 		return false
 	for o in c.offers:
 		if int(o.id) == id:
+			if g.jobs.locked(o):
+				return false
 			c.offers.erase(o)
 			c.active.append(o)
 			g.industry.refresh_needed()
+			g.jobs.on_accept(o)
 			return true
 	return false
 
 func abandon(id: int):
 	for o in g.S.contracts.active:
 		if int(o.id) == id:
+			g.jobs.on_abandon(o)
 			g.S.contracts.active.erase(o)
 			return
 
 func progress_of(o: Dictionary) -> float:
+	if g.jobs.is_field(o):
+		return g.jobs.progress_of(o)
 	match str(o.kind):
 		"deliver", "rare":
 			return clampf(float(g.S.stock[int(o.res)]) / maxf(1.0, int(o.n)), 0.0, 1.0)
@@ -237,7 +254,7 @@ func progress_of(o: Dictionary) -> float:
 
 ## Deliver contracts consume stock; others complete when the world matches.
 func try_complete(o: Dictionary) -> bool:
-	if progress_of(o) < 1.0:
+	if g.jobs.is_field(o) or progress_of(o) < 1.0:
 		return false
 	if str(o.kind) in ["deliver", "rare"]:
 		g.S.stock[int(o.res)] = int(g.S.stock[int(o.res)]) - int(o.n)
@@ -252,16 +269,20 @@ func complete(o: Dictionary):
 	g.S.blueprints = int(g.S.blueprints) + int(r.bp)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
+	if r.has("blueprint"):
+		var gl = g.get("goals")
+		if gl != null and gl.has_method("grant_blueprint"):
+			gl.grant_blueprint(str(r.blueprint), "Job for " + faction_name(str(o.faction)))
 	if g.factions.is_ai(str(o.faction)):
-		g.factions.change(str(o.faction), 6.0, "contract")
+		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
 	else:
 		g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
-	g.notify("Contract fulfilled for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
+	g.notify("Job complete for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
 	if g.goals:
 		g.goals.add_xp(float(r.credits) / 30.0 + 40.0)
-		g.goals.toast("contract", "Contract fulfilled", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(float(r.credits) / 30.0 + 40.0)) + " XP", Color("#7be07b"))
+		g.goals.toast("contract", "Job complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(float(r.credits) / 30.0 + 40.0)) + " XP", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")

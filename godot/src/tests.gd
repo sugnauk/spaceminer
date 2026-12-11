@@ -44,7 +44,7 @@ func run():
 		return
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
-		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
+		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
 		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
@@ -52,6 +52,8 @@ func run():
 		suites = [test_goals]
 	if "--galaxy-only" in OS.get_cmdline_user_args():
 		suites = [test_galaxy_stage6]
+	if "--jobs-only" in OS.get_cmdline_user_args():
+		suites = [test_contracts, test_jobs]
 	if "--perf-only" in OS.get_cmdline_user_args():
 		suites = [test_perf]
 	for s in suites:
@@ -691,6 +693,7 @@ func test_contracts():
 	ok(not deliver.is_empty(), "delivery contracts are offered")
 	if deliver.is_empty():
 		return
+	deliver.tier = 0     # higher tiers need reputation (test_jobs)
 	ok(g.economy.accept(int(deliver.id)), "contract accepted")
 	g.S.stock[int(deliver.res)] = int(deliver.n)
 	var c0 := float(g.S.credits)
@@ -698,6 +701,126 @@ func test_contracts():
 	ok(int(g.S.stock[int(deliver.res)]) == 0, "contract consumes the goods")
 	ok(float(g.S.credits) > c0, "contract pays out")
 	ok(g.S.contracts.active.is_empty(), "contract removed when complete")
+
+## Job board: tiers, hauling, bounties, salvage, failure and saves.
+func test_jobs():
+	var J = g.jobs
+	var e = g.economy
+	var wi := int(g.S.current)
+	var fac: String = g.db.data.FACTIONS[0].key
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	var kinds := {}
+	for i in range(80):
+		var o: Dictionary = e.make_contract()
+		if o.is_empty():
+			continue
+		kinds[str(o.kind)] = true
+		ok(float(o.reward.credits) > 0.0 and int(o.tier) >= 0 and int(o.tier) <= 2, "job %s has a tier and pays" % o.kind)
+	for k in ["haul", "bounty", "salvage", "deliver"]:
+		ok(kinds.has(k), "the board posts %s jobs" % k)
+	g.S.contracts.offers.clear()
+	var n := [0]
+	var mk := func(kind: String, tier := 0) -> Dictionary:
+		n[0] += 1
+		var o := {"id": 9000 + n[0], "faction": fac, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
+		var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+		J.make(o, r, 0)
+		o.reward = r
+		g.S.contracts.offers.append(o)
+		return o
+	# tiers unlock with reputation
+	g.S.rep[fac] = 0.0
+	var elite: Dictionary = mk.call("salvage", 2)
+	ok(J.locked(elite) and not e.accept(int(elite.id)), "Elite jobs are locked without reputation")
+	g.S.rep[fac] = 300.0
+	ok(not J.locked(elite) and e.accept(int(elite.id)), "300 rep unlocks Elite jobs")
+	e.abandon(int(elite.id))
+	ok(g.S.contracts.active.is_empty(), "abandoning drops the job")
+	var std: Dictionary = mk.call("salvage", 0)
+	ok(float(elite.reward.credits) > float(std.reward.credits) * 2.0, "Elite pays well above Standard")
+	# hauling: needs hold room, loads at the station, delivers at the site
+	var haul: Dictionary = mk.call("haul", 0)
+	ok(int(haul.planet) == wi and haul.site is Vector2, "haul has a drop site in this system")
+	ok(e.accept(int(haul.id)), "haul accepted")
+	ok(g.waypoint != null and g.waypoint.distance_to(Vector2.ZERO) < 1.0, "accepting a haul tracks the pickup")
+	var cap := int(g.ship.st.cap)
+	g.S.cargo[0] = cap
+	J.step(wi, Vector2.ZERO, 0.1)
+	ok(str(haul.stage) == "pickup", "crates wait while the hold is full")
+	g.S.cargo[0] = 0
+	J.step(wi, Vector2(5000, 5000), 0.1)
+	ok(str(haul.stage) == "pickup", "crates load only at the station")
+	J.step(wi, Vector2.ZERO, 0.1)
+	ok(str(haul.stage) == "carry" and J.reserved() == int(haul.n), "crates load at the station and take hold space")
+	ok(g.ship.mass_now() > float(g.ship.st.mass), "crates add mass")
+	var c0 := float(g.S.credits)
+	var stock0: Dictionary = {}
+	for k in haul.reward.items:
+		stock0[k] = int(g.S.stock[int(k)])
+	J.step(wi, haul.site + Vector2(400, 0), 0.1)
+	ok(g.S.contracts.active.has(haul), "a haul needs the drop site")
+	J.step(wi, haul.site, 0.1)
+	ok(not g.S.contracts.active.has(haul) and float(g.S.credits) > c0, "delivering the crates pays")
+	var got := true
+	for k in stock0:
+		got = got and int(g.S.stock[int(k)]) > int(stock0[k])
+	ok(got and not haul.reward.items.is_empty(), "jobs pay crafting materials")
+	ok(J.reserved() == 0, "delivered crates free the hold")
+	# losing the drone loses the crates
+	var haul2: Dictionary = mk.call("haul", 0)
+	e.accept(int(haul2.id))
+	J.step(wi, Vector2.ZERO, 0.1)
+	var rep0 := float(g.S.rep[fac])
+	g.combat.hit_player(1e9, "vharr")
+	ok(not g.S.contracts.active.has(haul2) and float(g.S.rep[fac]) < rep0, "a destroyed drone fails the haul and costs rep")
+	g.S.relaunch = 0.0
+	# bounty: the target spawns at the site and its death pays
+	var bounty: Dictionary = mk.call("bounty", 1)
+	var ships0: int = g.S.worlds[wi].get("warships", []).size()
+	ok(e.accept(int(bounty.id)), "bounty accepted")
+	var tgt: Dictionary = J.bounty_ship(bounty)
+	ok(not tgt.is_empty() and str(tgt.fac) == "vharr" and str(tgt.cls) == "corvette", "the wanted raider spawns")
+	ok(g.S.worlds[wi].warships.size() == ships0 + 2, "Priority bounties bring an escort")
+	c0 = float(g.S.credits)
+	g.combat.destroy(wi, tgt)
+	ok(not g.S.contracts.active.has(bounty) and float(g.S.credits) > c0, "killing the target pays the bounty")
+	var b2: Dictionary = mk.call("bounty", 0)
+	e.accept(int(b2.id))
+	var t2: Dictionary = J.bounty_ship(b2)
+	e.abandon(int(b2.id))
+	ok(not g.S.worlds[wi].warships.has(t2), "abandoning a bounty removes the target")
+	# a target that vanished (e.g. an old save) is respawned on site
+	var b3: Dictionary = mk.call("bounty", 0)
+	e.accept(int(b3.id))
+	g.S.worlds[wi].warships.erase(J.bounty_ship(b3))
+	J.step(wi, Vector2.ZERO, 0.1)
+	ok(not J.bounty_ship(b3).is_empty(), "a missing bounty target respawns")
+	e.abandon(int(b3.id))
+	g.S.worlds[wi].warships.clear()
+	# salvage: hold position over the wreck
+	var sal: Dictionary = mk.call("salvage", 0)
+	e.accept(int(sal.id))
+	J.step(wi, sal.site + Vector2(500, 0), 5.0)
+	ok(float(sal.t) == 0.0, "salvage needs you on site")
+	J.step(wi, sal.site, 5.0)
+	ok(J.progress_of(sal) > 0.3 and J.progress_of(sal) < 1.0, "salvage progresses on site")
+	c0 = float(g.S.credits)
+	J.step(wi, sal.site, 10.0)
+	ok(not g.S.contracts.active.has(sal) and float(g.S.credits) > c0, "a stripped wreck pays")
+	# blueprint rewards are safe with or without the crafting hook
+	var bp: Dictionary = mk.call("salvage", 0)
+	bp.reward.blueprint = "test_item"
+	e.accept(int(bp.id))
+	J.step(wi, bp.site, 60.0)
+	ok(not g.S.contracts.active.has(bp), "a job with a blueprint reward completes")
+	# active cap and saves
+	for i in range(J.MAX_ACTIVE):
+		e.accept(int(mk.call("haul", 0).id))
+	ok(g.S.contracts.active.size() == J.MAX_ACTIVE and not e.accept(int(mk.call("haul", 0).id)), "at most %d active jobs" % J.MAX_ACTIVE)
+	var back = str_to_var(var_to_str(g.S.contracts))
+	ok(back.active[0].site == g.S.contracts.active[0].site and str(back.active[0].stage) == "pickup", "job state survives a save")
+	ok(e.try_complete(g.S.contracts.active[0]) == false, "field jobs can't be handed in from stock")
 
 # ------------------------------------------------------------------- ship
 

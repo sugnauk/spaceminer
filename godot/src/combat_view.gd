@@ -34,6 +34,10 @@ func wreck_model(x: Dictionary) -> String:
 	var k := "small" if sz in ["small", "light"] else ("medium" if sz == "medium" else "large")
 	return str(FStyle.WRECKS[k])
 
+## Voxel wreck for a job board salvage site, bigger on harder jobs.
+func salvage_model(o: Dictionary) -> String:
+	return str(FStyle.WRECKS[["small", "medium", "large"][clampi(int(o.get("tier", 0)), 0, 2)]])
+
 func glow(fac: String) -> Color:
 	return Color("#56d8ff") if fac == "you" else Color(g.factions.def(fac).glow)
 
@@ -75,6 +79,12 @@ func draw_voxel(v, wi: int):
 		var wm := wreck_model(x)
 		if d.visible(x.p, 80.0) and not d.behind(x.p) and v.has_sprite(wm):
 			v.put(wm, x.p, float(x.p.x) * 0.013, 1.0)
+	# job board salvage wrecks
+	for o in g.S.contracts.active:
+		if str(o.kind) == "salvage" and int(o.planet) == wi:
+			var jm := salvage_model(o)
+			if d.visible(o.site, 80.0) and not d.behind(o.site) and v.has_sprite(jm):
+				v.put(jm, o.site, float(o.id) * 0.7, 1.4)
 	# the hull taking shape in each shipyard
 	var q: Dictionary = g.combat.building(wi)
 	var yard: Dictionary = g.combat.shipyard(wi)

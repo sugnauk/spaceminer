@@ -74,10 +74,10 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "jobs"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"]]
+	["racing", "Racing", "L"], ["jobs", "Job board", "Z"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -440,6 +440,7 @@ const HUBS := [
 	["research", "Research", "T", ["research"]],
 	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
 	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
+	["jobs", "Jobs", "Z", ["jobs"]],
 	["exchange", "Exchange", "K", ["guide", "market"]],
 ]
 var left_col: VBoxContainer
@@ -757,6 +758,11 @@ func update_tracker():
 	var rows: Array = []
 	# goal chains from the progression system come first, when it exists:
 	# g.goals.tracker_lines() -> [{text, progress 0..1, value_text, color}]
+	# an active job comes first, then goal chains, then other jobs
+	var con = g.S.get("contracts", {})
+	var jobs: Array = con.get("active", []) if typeof(con) == TYPE_DICTIONARY else []
+	if not jobs.is_empty():
+		rows.append([C_GOLD, str(jobs[0].get("text", "Job")), g.jobs.where_text(jobs[0])])
 	var gl = g.get("goals")
 	if gl != null and gl.has_method("tracker_lines"):
 		for e in gl.tracker_lines():
@@ -772,13 +778,10 @@ func update_tracker():
 		corp_lbl.text = "CORP LV %d" % int(cl.get("level", 1))
 		corp_bar.value = float(cl.get("frac", 0.0))
 		corp_bar.queue_redraw()
-	var con = g.S.get("contracts", {})
-	if typeof(con) == TYPE_DICTIONARY:
-		for o in con.get("active", []):
-			if rows.size() >= 2:
-				break
-			if rows.size() < 3:
-				rows.append([C_GOLD, str(o.get("text", "Contract")), ""])
+	for o in jobs.slice(1):
+		if rows.size() >= 2:
+			break
+		rows.append([C_GOLD, str(o.get("text", "Job")), g.jobs.where_text(o)])
 	var eg = g.get("endgame")
 	if eg != null and rows.size() < 3:
 		rows.append([C_CYAN, "Galaxy share", "%.1f%%" % (eg.galaxy_share() * 100.0)])
@@ -819,8 +822,9 @@ func refresh_hud():
 		hud_left.add_theme_color_override("font_color", C_GOLD)
 	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP" + ("" if g.touch else "\nstock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  +" + g.fmt(g.royalty()) + "/s")
 	var st: Dictionary = g.ship.st
-	var c: int = g.total(S.cargo)
-	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
+	var crates: int = g.jobs.reserved()
+	var c: int = g.total(S.cargo) + crates
+	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap) + ("  %d CRATES" % crates if crates > 0 else ""))
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
 	var fu: float = g.fuel.frac()
@@ -1227,7 +1231,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
+		"research": "Technology", "market": "Market", "jobs": "Job board", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -1251,6 +1255,7 @@ func refresh():
 		"industry": build_industry()
 		"research": build_research()
 		"market": build_market()
+		"jobs": build_jobs()
 		"galaxy": build_galaxy()
 		"factions": build_factions()
 		"military": build_military()
@@ -1951,34 +1956,7 @@ func build_research():
 
 func build_market():
 	var wi := int(g.S.current)
-	body.add_child(header("Contracts"))
-	var c: Dictionary = g.S.contracts
-	if c.active.is_empty():
-		body.add_child(lbl("No active contracts. Accept up to three.", 8, C_DIM))
-	for o in c.active:
-		var p := bar(100, 6, Color("#7be07b"))
-		add_live(p, func(): return g.economy.progress_of(o))
-		p.value = g.economy.progress_of(o)
-		var r: Dictionary = o.reward
-		var reward = g.fmt(float(r.credits)) + " CR" + (" • " + str(int(r.rp)) + " RP" if float(r.rp) > 0 else "") + (" • " + str(r.bp) + " BP" if int(r.bp) > 0 else "") + (" • " + g.db.mats_text(r.items) if not r.items.is_empty() else "")
-		var inf := vbox([lbl(o.text, 8, C_TEXT), lbl(g.economy.faction_name(o.faction) + " • " + reward, 8, C_DIM)])
-		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var row := hbox([inf, p])
-		if str(o.kind) in ["deliver", "rare"]:
-			row.add_child(btn("Deliver from stock", func(): g.economy.try_complete(o), g.economy.progress_of(o) < 1.0, "Uses corporate stock (set the policy to KEEP or AUTO)", 8))
-		row.add_child(btn("Abandon", func(): g.economy.abandon(int(o.id)), false, "", 8))
-		body.add_child(row)
-	body.add_child(lbl("OFFERS", 8, C_ACC))
-	for o in c.offers:
-		var r: Dictionary = o.reward
-		var reward = g.fmt(float(r.credits)) + " CR" + (" • " + str(int(r.rp)) + " RP" if float(r.rp) > 0 else "") + (" • " + str(r.bp) + " BP" if int(r.bp) > 0 else "") + (" • " + g.db.mats_text(r.items) if not r.items.is_empty() else "") + " • +" + str(int(r.rep)) + " rep"
-		var inf := vbox([lbl(o.text, 8, C_TEXT), lbl(g.economy.faction_name(o.faction) + " • " + reward, 8, C_DIM)])
-		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_child(hbox([inf, btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= 3, "", 8)]))
-	var reps: Array = []
-	for f in g.db.data.FACTIONS:
-		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
-	body.add_child(wrap_lbl("Reputation: " + "  •  ".join(reps) + "   (every 100 rep: +2% sale prices, max +10%)", 8, C_DIM, 600))
+	body.add_child(hbox([wrap_lbl("Contracts and jobs have moved to the Job board.", 8, C_DIM, 420), btn("Open job board (Z)", func(): open("jobs"), false, "", 8)]))
 	body.add_child(header("Market at " + g.db.planets[wi].name))
 	for e in g.S.market.events:
 		body.add_child(lbl("• " + e.text + " (" + str(int(e.time)) + "s)", 8, C_GOLD))
@@ -2000,6 +1978,100 @@ func build_market():
 		grid.add_child(pr)
 	body.add_child(grid)
 	body.add_child(lbl("* imported by this planet: +15%. Prices never fall below 60% of base value and recover over time.", 8, C_DIM))
+
+# ------------------------------------------------------------- job board
+
+var jobs_filter := "all"
+
+func job_reward_text(o: Dictionary, rep := false) -> String:
+	var r: Dictionary = o.reward
+	var parts: Array = [g.fmt(float(r.credits)) + " CR"]
+	if float(r.rp) > 0:
+		parts.append(str(int(r.rp)) + " RP")
+	if int(r.bp) > 0:
+		parts.append(str(r.bp) + " BP")
+	if not r.items.is_empty():
+		parts.append(g.db.mats_text(r.items))
+	if r.has("blueprint"):
+		parts.append("blueprint")
+	if rep:
+		parts.append(("+%d standing" % int(6.0 * (1.0 + 0.5 * int(o.get("tier", 0))))) if g.factions.is_ai(str(o.faction)) else ("+%d rep" % int(r.rep)))
+	return "  •  ".join(parts)
+
+func job_chip(o: Dictionary) -> Label:
+	var t := int(o.get("tier", 0))
+	var l := lbl(str(g.jobs.KIND_NAMES.get(str(o.kind), "Job")).to_upper() + "\n" + str(g.jobs.TIER_NAMES[t]).to_upper(), 8, Color(g.jobs.TIER_COL[t]))
+	l.custom_minimum_size.x = 92
+	return l
+
+func build_jobs():
+	var c: Dictionary = g.S.contracts
+	var cap: int = g.jobs.MAX_ACTIVE
+	body.add_child(header("Active jobs  %d/%d" % [c.active.size(), cap]))
+	if c.active.is_empty():
+		body.add_child(lbl("No active jobs. Take up to %d from the board below." % cap, 8, C_DIM))
+	for o in c.active:
+		var p := bar(100, 6, Color("#7be07b"))
+		add_live(p, func(): return g.economy.progress_of(o))
+		p.value = g.economy.progress_of(o)
+		var sub := lbl("", 8, C_DIM)
+		var poster: String = g.economy.faction_name(o.faction)
+		add_live(sub, func():
+			var wt: String = g.jobs.where_text(o)
+			var st := ""
+			if str(o.kind) == "haul":
+				st = "  •  crates aboard" if str(o.get("stage", "")) == "carry" else "  •  collect at your station"
+			return poster + "  •  " + job_reward_text(o) + st + ("  •  " + wt if wt != "" else ""))
+		sub.text = poster
+		var inf := vbox([lbl(o.text, 8, C_TEXT), sub])
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row := hbox([job_chip(o), inf, p])
+		if g.jobs.is_field(o):
+			var tg: Dictionary = g.jobs.target(o)
+			var here := not tg.is_empty() and int(tg.planet) == int(g.S.current)
+			row.add_child(btn("Track", func(): g.jobs.track(o), not here, "Set a waypoint to the job's next stop" if here else "Travel to " + str(g.db.planets[int(tg.get("planet", 0))].name) + " from the Galaxy map first", 8))
+		elif str(o.kind) in ["deliver", "rare"]:
+			row.add_child(btn("Deliver from stock", func(): g.economy.try_complete(o), g.economy.progress_of(o) < 1.0, "Uses corporate stock (set the policy to KEEP or AUTO)", 8))
+		row.add_child(btn("Abandon", func(): g.economy.abandon(int(o.id)), false, "", 8))
+		body.add_child(row)
+	body.add_child(header("Job board"))
+	var fl := HBoxContainer.new()
+	for f in g.jobs.FILTERS:
+		var key: String = f[0]
+		var b := btn(f[1], func(): jobs_filter = key, false, "", 8)
+		if key == jobs_filter:
+			b.add_theme_stylebox_override("normal", theme_res.get_stylebox("pressed", "Button"))
+			b.add_theme_color_override("font_color", C_GOLD)
+		fl.add_child(b)
+	body.add_child(fl)
+	var shown := 0
+	for o in c.offers:
+		if jobs_filter != "all" and g.jobs.category(o) != jobs_filter:
+			continue
+		shown += 1
+		var inf := vbox([lbl(o.text, 8, C_TEXT), lbl(g.economy.faction_name(o.faction) + "  •  " + job_reward_text(o, true), 8, C_DIM)])
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lk: bool = g.jobs.locked(o)
+		var right: Control
+		if lk:
+			right = lbl(g.jobs.tier_need(str(o.faction), int(o.tier)).to_upper(), 8, Color("#b38a3a"))
+		else:
+			right = btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= cap, "" if c.active.size() < cap else "You already have %d jobs" % cap, 8)
+		body.add_child(hbox([job_chip(o), inf, right]))
+	if shown == 0:
+		body.add_child(lbl("Nothing posted in this category right now. New jobs arrive every few minutes.", 8, C_DIM))
+	body.add_child(header("Reputation"))
+	var rows: Array = []
+	for f in g.db.data.FACTIONS:
+		var t: int = g.jobs.tier_unlocked(f.key)
+		rows.append("%s %d rep: %s jobs%s" % [f.name, int(g.S.rep.get(f.key, 0.0)), g.jobs.TIER_NAMES[t], ("" if t >= 2 else " (next at %d)" % (100 if t == 0 else 300))])
+	for k in ["rust", "concord"]:
+		if g.factions.is_ai(k):
+			var t2: int = g.jobs.tier_unlocked(k)
+			rows.append("%s %s: %s jobs%s" % [g.factions.def(k).name, g.factions.tier(k), g.jobs.TIER_NAMES[t2], ("" if t2 >= 2 else " (next at %s)" % ("Friendly" if t2 == 0 else "Allied"))])
+	for r in rows:
+		body.add_child(lbl(r, 8, C_DIM))
+	body.add_child(wrap_lbl("Hauling: collect sealed crates at your station; they take hold space and are lost if your drone is destroyed. Bounties: hunt the named Vharr raider, with your fleet's help if you like. Salvage: hold your drone over the wreck until it's stripped. Every 100 division rep also adds 2% to sale prices (max +10%).", 8, C_DIM, 640))
 
 # ------------------------------------------------------------- galaxy tab
 

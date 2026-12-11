@@ -267,6 +267,8 @@ const ICONS := {
 		"..WWWWWWWW..", "............", "..OOOOOOOO..", "..OOOOOOOO..", "............", "............"],
 	"race": ["............", ".G..........", ".GWWGGWWGG..", ".GWWGGWWGG..", ".GGGWWGGWW..", ".GGGWWGGWW..",
 		".GWWGGWWGG..", ".G..........", ".G..........", ".G..........", "GGG.........", "............"],
+	"jobs": ["............", "..GGGGGGGG..", "..GWWWWWWG..", "..GWOOOOWG..", "..GWWWWWWG..", "..GWCCCWWG..",
+		"..GWWWWWWG..", "..GWCCCCWG..", "..GWWWWWWG..", "..GWCCWWWG..", "..GGGOOGGG..", "............"],
 	"alert": ["............", ".....OO.....", "....OOOO....", "....OGGO....", "...OOGGOO...", "...OOGGOO...",
 		"..OOOGGOOO..", "..OOOOOOOO..", ".OOOOGGOOOO.", ".OOOOOOOOOO.", "............", "............"],
 	"overlay": ["............", ".CCCC..CCCC.", ".C........C.", ".C..OOOO..C.", ".C.O....O.C.", "...O.WW.O...",
