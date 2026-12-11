@@ -1164,6 +1164,7 @@ func build_window():
 	scroll.add_child(body)
 	win.hide()
 	modal = PanelContainer.new()
+	modal.add_theme_stylebox_override("panel", Style.panel(C_ACC, 18.0))
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	modal.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -2471,51 +2472,84 @@ func build_racing():
 	body.add_child(lbl("Races %d   •   Wins %d   •   Podiums %d   •   Drones lost %d" % [int(c.races), int(c.wins), int(c.podiums), int(c.lost)], 8))
 	body.add_child(lbl("Best race " + best + "   •   Best lap " + best_lap + "   •   Prize money " + g.fmt(float(c.prizes)) + " CR   •   Spent " + g.fmt(float(c.spent)) + " CR", 8, C_DIM))
 
+## "While you were away": a report card with headline stat tiles, then the
+## details (ores, belts, raids, trade, galaxy news).
 func show_offline(rep: Dictionary):
 	for c in modal.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(460, 0)
+	v.custom_minimum_size = Vector2(560, 0)
+	v.add_theme_constant_override("separation", 6)
 	modal.add_child(v)
 	var secs := int(rep.seconds)
-	v.add_child(lbl("WHILE YOU WERE AWAY", 16, C_ACC))
-	v.add_child(lbl("Beltbreaker " + g.version_label(), 8, C_DIM))
-	v.add_child(lbl(str(secs / 3600) + "h " + str(secs / 60 % 60) + "m of autonomous operation" + (" (capped at 8h)" if rep.capped else ""), 8, C_DIM))
+	var plate := title_lbl("WHILE YOU WERE AWAY", 16, Style.INK)
+	plate.add_theme_stylebox_override("normal", Style.title_plate(C_ACC))
+	plate.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(plate)
+	v.add_child(lbl("%dh %02dm of autonomous operation%s  •  %s" % [secs / 3600, secs / 60 % 60, " (capped at 8h)" if rep.capped else "", g.version_label()], 8, C_DIM))
 	var total := 0
 	for i in rep.extracted:
 		total += int(rep.extracted[i])
-	v.add_child(lbl("Minerals extracted: " + str(total), 16))
+	var tiles := [["CREDITS", g.fmt(float(rep.credits)) + " CR", C_GOLD], ["ORE MINED", g.fmt(float(total)), C_ACC],
+		["BATCHES", str(int(rep.processed)), C_CYAN], ["RESEARCH", str(int(rep.rp)) + " RP", C_GOOD]]
+	if float(rep.get("colony", 0.0)) > 0.0:
+		tiles.append(["COLONY TAX", g.fmt(float(rep.colony)) + " CR", C_GOLD])
+	var trd: Dictionary = rep.get("trade", {})
+	if int(trd.get("trips", 0)) > 0:
+		tiles.append(["TRADE", g.fmt(float(trd.credits)) + " CR", C_GOLD])
+	var grid := GridContainer.new()
+	grid.columns = 4 if tiles.size() == 4 else mini(tiles.size(), 3)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	for t in tiles:
+		var tile := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.04, 0.07, 0.11, 0.9)
+		st.border_color = Color(t[2], 0.7)
+		st.border_width_top = 2
+		st.content_margin_left = 10
+		st.content_margin_right = 10
+		st.content_margin_top = 5
+		st.content_margin_bottom = 6
+		tile.add_theme_stylebox_override("panel", st)
+		tile.custom_minimum_size.x = 134 if tiles.size() == 4 else 180
+		var k := lbl(t[0], 8, C_DIM)
+		k.add_theme_font_override("font", ui_caps)
+		var val := lbl(t[1], 16, t[2])
+		tile.add_child(vbox([k, val]))
+		grid.add_child(tile)
+	v.add_child(grid)
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 3)
 	var parts: Array = []
 	for i in rep.extracted:
 		parts.append(str(rep.extracted[i]) + " " + g.db.res(int(i)).name)
 	if not parts.is_empty():
-		v.add_child(wrap_lbl(", ".join(parts), 8, C_DIM, 440))
-	v.add_child(lbl("Production batches completed: " + str(rep.processed), 16))
-	v.add_child(lbl("Credits earned: " + g.fmt(float(rep.credits)), 16, C_GOLD))
-	v.add_child(lbl("Research gained: " + str(int(rep.rp)), 16))
+		details.add_child(wrap_lbl("Ore: " + ", ".join(parts), 8, C_TEXT, 540))
 	if not rep.cleared.is_empty():
-		v.add_child(lbl("Belts cleared: " + ", ".join(rep.cleared), 16, Color("#7be07b")))
+		details.add_child(wrap_lbl("Belts cleared: " + ", ".join(rep.cleared), 8, C_GOOD, 540))
 	var mil: Dictionary = rep.get("military", {})
 	if int(mil.get("raids", 0)) > 0:
-		pass
-	if float(rep.get("colony", 0.0)) > 0.0:
-		v.add_child(lbl("Colony taxes: " + g.fmt(float(rep.colony)) + " CR", 16, C_GOLD))
-	if int(mil.get("raids", 0)) > 0:
-		v.add_child(lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 16, C_BAD if float(mil.lost) > 0.0 else C_GOOD))
-	var trd: Dictionary = rep.get("trade", {})
+		details.add_child(wrap_lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 8, C_BAD if float(mil.lost) > 0.0 else C_GOOD, 540))
 	if int(trd.get("trips", 0)) > 0:
 		var gp: Array = []
 		for f in trd.goods:
 			if int(trd.goods[f]) > 0:
 				gp.append("%d %s" % [int(trd.goods[f]), g.ftech.GOODS[f].name])
-		v.add_child(lbl("Trade: %d freighter trips, %s CR from %d units sold" % [int(trd.trips), g.fmt(float(trd.credits)), int(trd.sold)], 16, C_GOLD))
-		v.add_child(wrap_lbl(("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, C_DIM, 440))
+		details.add_child(wrap_lbl("Trade: %d freighter trips sold %d units. " % [int(trd.trips), int(trd.sold)] + ("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, C_TEXT, 540))
 	var gch: Array = rep.get("galaxy", {}).get("changes", [])
 	if not gch.is_empty():
-		v.add_child(lbl("Across the galaxy:", 16, C_TEXT))
-		v.add_child(wrap_lbl(", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, C_DIM, 440))
-	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
-	v.add_child(btn("Continue", func(): modal.hide()))
+		details.add_child(wrap_lbl("Across the galaxy: " + ", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, C_CYAN, 540))
+	if details.get_child_count() > 0:
+		v.add_child(header("Details"))
+		v.add_child(details)
+	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, Color(C_DIM, 0.8), 540))
+	var go := btn("CONTINUE", func(): modal.hide(), false, "", 16)
+	go.add_theme_font_override("font", ui_caps)
+	go.custom_minimum_size = Vector2(200, 36)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(go)
 	modal.show()
 
 func apply_scale(s: float):

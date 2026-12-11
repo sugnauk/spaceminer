@@ -413,6 +413,9 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
+		if args[i] == "--away" and i + 1 < args.size():
+			# dev: simulate hours offline and show the report
+			ui.show_offline(saver.offline(float(args[i + 1]) * 3600.0))
 		if args[i] == "--settings-page" and i + 1 < args.size():
 			ui.settings_page = args[i + 1]
 		if args[i] == "--open" and i + 1 < args.size():
