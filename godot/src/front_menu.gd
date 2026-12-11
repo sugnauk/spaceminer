@@ -1,0 +1,301 @@
+extends Control
+## Front-end menus in the neon style: the title screen shown at launch and
+## the pause card shown on Esc. The title screen sits over the live game
+## world (the camera hangs in the tilted orbital view while it is up), and the
+## pause card floats over a dimmed screen. Settings and Achievements open in
+## the normal command window and return here when closed.
+
+const Style = preload("res://src/ui_style.gd")
+
+var g
+var ui
+var mode := ""          # "", "title" or "pause"
+var back := ""          # menu to return to when a window opened from here closes
+var on_start: Callable  # called once when the title screen is dismissed
+var hidden_hud: Array = []
+var shade: ColorRect
+var holder: Control
+var focus_first: Button
+var fade := 0.0
+
+func _init(game, owner_ui):
+	g = game
+	ui = owner_ui
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+func active() -> bool:
+	return mode != ""
+
+## True while the title screen, or a window opened from it, is up.
+func title_active() -> bool:
+	return mode == "title" or back == "title"
+
+# ------------------------------------------------------------------ title
+
+## Show the title screen. `cb` runs once when the player continues or starts.
+func show_title(cb: Callable):
+	on_start = cb
+	mode = "title"
+	_hide_hud(true)
+	_build()
+
+func _start():
+	g.audio.play("tick", Vector2.ZERO)
+	mode = ""
+	visible = false
+	_hide_hud(false)
+	if on_start.is_valid():
+		var cb := on_start
+		on_start = Callable()
+		cb.call()
+
+# ------------------------------------------------------------------ pause
+
+func show_pause():
+	mode = "pause"
+	ui.menu = true
+	_build()
+
+func resume():
+	mode = ""
+	visible = false
+	ui.menu = false
+
+## A window (Settings, Achievements, Drone racing) opened from a menu: hide
+## the menu and come back to it when that window closes.
+func open_window(t: String):
+	back = mode
+	visible = false
+	if mode == "pause":
+		ui.menu = false
+	mode = ""
+	ui.open(t)
+
+## Called by the UI when a command window closes.
+func window_closed():
+	if back == "":
+		return
+	var b := back
+	back = ""
+	if b == "title":
+		mode = "title"
+		_build()
+	elif b == "pause":
+		show_pause()
+
+# ---------------------------------------------------------------- layout
+
+func _hide_hud(on: bool):
+	if on:
+		hidden_hud.clear()
+		for c in ui.root.get_children():
+			if c == self or c == ui.win or c == ui.modal or c == ui.flash_rect:
+				continue
+			if c is CanvasItem and c.visible:
+				hidden_hud.append(c)
+				c.visible = false
+		if ui.touch_ctrl and ui.touch_ctrl.visible:
+			hidden_hud.append(ui.touch_ctrl)
+			ui.touch_ctrl.visible = false
+	else:
+		for c in hidden_hud:
+			if is_instance_valid(c):
+				c.visible = true
+		hidden_hud.clear()
+
+func _build():
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	visible = true
+	fade = 0.0
+	modulate.a = 0.0
+	shade = ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	if mode == "title":
+		_build_title()
+	else:
+		_build_pause()
+	if focus_first and not g.touch:
+		var f := focus_first
+		(func():
+			if is_instance_valid(f) and f.is_inside_tree() and f.is_visible_in_tree():
+				f.grab_focus()).call_deferred()
+
+func _process(dt: float):
+	if visible and fade < 1.0:
+		fade = minf(1.0, fade + dt * 4.0)
+		modulate.a = fade
+
+## Left-hand column over a dark gradient; the world shows on the right.
+func _build_title():
+	shade.color = Color(0, 0, 0, 0)
+	var grad := TextureRect.new()
+	grad.texture = _side_gradient()
+	grad.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	grad.anchor_right = 0.62
+	grad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	grad.stretch_mode = TextureRect.STRETCH_SCALE
+	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(grad)
+	# hazard keyline down the left edge
+	var hz := Style.hazard_rect(ui.C_ACC, 6)
+	hz.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	hz.offset_right = 6
+	hz.modulate.a = 0.8
+	add_child(hz)
+	holder = VBoxContainer.new()
+	holder.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	holder.offset_left = 64
+	holder.offset_right = 64 + 440
+	holder.alignment = BoxContainer.ALIGNMENT_CENTER
+	holder.add_theme_constant_override("separation", 8)
+	add_child(holder)
+	var logo: TextureRect = ui.logo_rect(420)
+	holder.add_child(logo)
+	var tag: Label = ui.lbl("INDUSTRIAL ASTEROID MINING", 8, ui.C_CYAN)
+	tag.add_theme_font_override("font", ui.ui_caps)
+	holder.add_child(tag)
+	holder.add_child(ui.spacer(22))
+	var has_save: bool = FileAccess.file_exists(g.saver.PATH)
+	focus_first = null
+	if has_save:
+		holder.add_child(_menu_btn("CONTINUE", _save_summary(), func(): _start(), true))
+		holder.add_child(_menu_btn("NEW GAME", "Erase this save and start over", func(): ui.confirm_reset()))
+	else:
+		holder.add_child(_menu_btn("START", "Your corporation's first prospecting licence", func(): _start(), true))
+	holder.add_child(_menu_btn("SETTINGS", "Audio, display, accessibility and controls", func(): open_window("settings")))
+	if OS.get_name() != "Web":
+		holder.add_child(_menu_btn("QUIT", "", func(): get_tree().quit()))
+	holder.add_child(ui.spacer(26))
+	var hint: Label = ui.lbl("Enter to continue  •  Esc for settings" if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
+	holder.add_child(hint)
+	# version, bottom-left
+	var ver: Label = ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.8))
+	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	ver.position = Vector2(64, -28)
+	ver.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(ver)
+
+## Centred card over the dimmed game: logo, actions, session stats.
+func _build_pause():
+	shade.color = Color(0.0, 0.01, 0.03, 0.62)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(cc)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Style.panel(ui.C_ACC, 22.0))
+	cc.add_child(card)
+	holder = VBoxContainer.new()
+	holder.custom_minimum_size.x = 360
+	holder.add_theme_constant_override("separation", 6)
+	card.add_child(holder)
+	var plate: Label = ui.title_lbl("PAUSED", 16, Style.INK)
+	plate.add_theme_stylebox_override("normal", Style.title_plate(ui.C_ACC))
+	plate.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	holder.add_child(plate)
+	var logo: TextureRect = ui.logo_rect(270)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.add_child(logo)
+	holder.add_child(ui.spacer(6))
+	focus_first = null
+	holder.add_child(_menu_btn("RESUME", "", func(): resume(), true))
+	holder.add_child(_menu_btn("SETTINGS", "", func(): open_window("settings")))
+	holder.add_child(_menu_btn("ACHIEVEMENTS", "", func(): open_window("achievements")))
+	holder.add_child(_menu_btn("DRONE RACING", "", func(): open_window("racing")))
+	holder.add_child(_menu_btn("SAVE GAME", "", func():
+		g.save_now()
+		g.notify("Game saved", ui.C_GOOD)
+		resume()))
+	if OS.get_name() != "Web":
+		holder.add_child(_menu_btn("SAVE AND QUIT", "", func():
+			g.save_now()
+			get_tree().quit()))
+	holder.add_child(ui.spacer(8))
+	var t := int(g.S.play_time)
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 18)
+	for s in [["PLAY TIME", "%dh %02dm" % [t / 3600, t / 60 % 60], ui.C_TEXT], ["EARNED", g.fmt(float(g.S.earned)) + " CR", ui.C_GOLD], ["ROCKS", str(int(g.S.stats.rocks)), ui.C_CYAN]]:
+		var k: Label = ui.lbl(s[0], 8, ui.C_DIM)
+		k.add_theme_font_override("font", ui.ui_caps)
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var v: Label = ui.lbl(s[1], 8, s[2])
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stats.add_child(ui.vbox([k, v]))
+	holder.add_child(stats)
+	var ver: Label = ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.7))
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	holder.add_child(ver)
+
+## Big neon menu button: caps label on the left, an optional dim subtitle on
+## the right, orange keyline when hovered or focused.
+func _menu_btn(text: String, sub: String, cb: Callable, first := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 44 if mode == "title" else 36)
+	b.add_theme_font_override("font", ui.ui_caps)
+	b.add_theme_font_size_override("font_size", ui.fs(16) - (2 if mode == "title" else 5))
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", ui.C_ACC)
+	b.add_theme_color_override("font_focus_color", ui.C_ACC)
+	b.add_theme_stylebox_override("normal", Style.button("normal", ui.C_ACC, 16.0))
+	b.add_theme_stylebox_override("hover", Style.button("hover", ui.C_ACC, 16.0))
+	b.add_theme_stylebox_override("focus", Style.button("hover", ui.C_ACC, 16.0))
+	b.add_theme_stylebox_override("pressed", Style.button("pressed", ui.C_ACC, 16.0))
+	b.focus_mode = Control.FOCUS_ALL
+	if sub != "":
+		var s: Label = ui.lbl(sub, 8, ui.C_DIM)
+		s.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+		s.offset_right = -16
+		s.offset_left = -300
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		s.clip_text = true
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(s)
+	b.pressed.connect(func():
+		g.audio.play("tick", Vector2.ZERO)
+		cb.call())
+	b.mouse_entered.connect(func():
+		if b.is_inside_tree():
+			b.grab_focus())
+	if first:
+		focus_first = b
+	return b
+
+## "Kestrel • 240.8K CR • 3h 12m" for the Continue button.
+func _save_summary() -> String:
+	var hull: Dictionary = g.db.data.HULLS[int(g.S.hull_id)] if int(g.S.hull_id) < g.db.data.HULLS.size() else {}
+	var t := int(g.S.play_time)
+	return "%s  •  %s CR  •  %dh %02dm" % [str(hull.get("name", "Prospector")), g.fmt(float(g.S.credits)), t / 3600, t / 60 % 60]
+
+## Horizontal fade from near-black on the left to clear on the right.
+func _side_gradient() -> Texture2D:
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.0, 0.015, 0.035, 0.94))
+	gr.set_color(1, Color(0.0, 0.015, 0.035, 0.0))
+	gr.add_point(0.55, Color(0.0, 0.015, 0.035, 0.78))
+	var t := GradientTexture2D.new()
+	t.gradient = gr
+	t.width = 256
+	t.height = 4
+	return t
+
+func _input(e):
+	if not visible or mode == "":
+		return
+	if ui.modal.visible:
+		return
+	if e.is_action_pressed("menu"):
+		get_viewport().set_input_as_handled()
+		if mode == "pause":
+			resume()
+		else:
+			open_window("settings")

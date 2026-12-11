@@ -54,6 +54,7 @@ var galaxy_ctrl
 var right_col: VBoxContainer
 var touch_ctrl
 var portrait: PanelContainer
+var front  # title screen and pause card (src/front_menu.gd)
 
 # Colour language of the voxel concept sheets: white/light-grey armour,
 # gunmetal structure, orange safety accents, amber glow, blue/cyan emissives.
@@ -120,6 +121,8 @@ func _ready():
 	build_hud()
 	touch_ctrl = Touch.new(g)
 	add_child(touch_ctrl)
+	front = preload("res://src/front_menu.gd").new(g, self)
+	root.add_child(front)
 	build_window()
 	portrait = PanelContainer.new()
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -965,7 +968,7 @@ func mouse_over_ui() -> bool:
 	return c != null and c != root
 
 func blocking() -> bool:
-	return menu or (modal != null and modal.visible) or capture != "" or (portrait != null and portrait.visible)
+	return menu or (front != null and front.title_active()) or (modal != null and modal.visible) or capture != "" or (portrait != null and portrait.visible)
 
 func minimap_bottom() -> float:
 	return minimap.global_position.y + minimap.size.y * ui_scale
@@ -1114,6 +1117,9 @@ func toggle(t: String):
 		open(t)
 
 func open(t: String):
+	if t == "menu":
+		front.show_pause()
+		return
 	tab = t
 	if hub_of(t) != "":
 		last_tab = t
@@ -1125,6 +1131,8 @@ func close():
 	tab = ""
 	if menu:
 		menu = false
+	if front:
+		front.window_closed()
 
 func escape():
 	if capture != "":
@@ -1134,9 +1142,10 @@ func escape():
 		modal.hide()
 	elif win.visible:
 		close()
-	else:
-		menu = true
-		open("menu")
+	elif front and front.mode == "pause":
+		front.resume()
+	elif front and not front.title_active():
+		front.show_pause()
 
 func refresh():
 	if not win.visible:
@@ -1147,7 +1156,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -1180,7 +1189,6 @@ func refresh():
 		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
-		"menu": build_menu()
 	await get_tree().process_frame
 	scroll.scroll_vertical = keep
 
@@ -2249,21 +2257,6 @@ func build_achievements():
 	for a in g.db.data.ACHIEVEMENTS:
 		var on: bool = g.S.achievements.get(a.key, false)
 		body.add_child(hbox([lbl(("★ " if on else "  ") + a.name, 16, C_GOLD if on else C_DIM), lbl(a.desc, 8, C_TEXT if on else C_DIM)]))
-
-func build_menu():
-	body.add_child(logo_rect(360))
-	body.add_child(lbl("INDUSTRIAL ASTEROID MINING  //  " + g.version_label(), 8, C_DIM))
-	body.add_child(spacer(4))
-	body.add_child(btn("Resume", func(): close()))
-	body.add_child(btn("Drone racing  [L]", func(): menu = false; open("racing")))
-	body.add_child(btn("Settings", func(): menu = false; open("settings")))
-	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))
-	body.add_child(btn("Save now", func(): g.save_now(); g.notify("Game saved")))
-	if OS.get_name() != "Web":
-		body.add_child(btn("Save and quit", func(): g.save_now(); get_tree().quit()))
-	body.add_child(spacer(10))
-	var t := int(g.S.play_time)
-	body.add_child(lbl("Play time " + str(t / 3600) + "h " + str(t / 60 % 60) + "m • " + g.fmt(float(g.S.earned)) + " CR earned • " + str(int(g.S.stats.rocks)) + " rocks broken", 8, C_DIM))
 
 ## Drone racing: buy racing drones and launch into the circuit for prize money.
 func build_racing():

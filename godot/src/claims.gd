@@ -194,7 +194,7 @@ func draw(d, wi: int):
 			if str(s.owner) != "" or i % 2 == 0:
 				ci.draw_line(p0, p1, col, (5.0 if str(s.owner) != "" else 2.5) * px)
 		var tag := c + Vector2.from_angle(mid_angle(k)) * (rout + 70.0 * maxf(1.0, px * 0.6))
-		if far and not d.behind(tag):
+		if far and not d.behind(tag) and not g.title_up():
 			var held := str(s.owner) != "" and not mine
 			var name := "SECTOR %d  %s" % [k + 1, "HOME" if bool(s.home) else ("YOURS" if mine else (str(g.factions.def(str(s.owner)).short).to_upper() if held else "OPEN"))]
 			var fs := maxi(16, int(13.0 * px) / 8 * 8)

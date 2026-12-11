@@ -81,6 +81,9 @@ var settings: Dictionary = {}
 var rt: Array = []
 var time := 0.0
 var camera: Camera2D
+const PLAY_ZOOM := 0.85
+const TITLE_ZOOM := 0.2
+var cam_ease := 0.0
 var zoom := 0.85
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
@@ -213,10 +216,22 @@ func _ready():
 	add_child(scenes)
 	fit_window()
 	apply_settings()
-	if not report.is_empty():
-		ui.show_offline(report)
-	if not smoke:
-		ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
+	var begin := func():
+		if not report.is_empty():
+			ui.show_offline(report)
+		if not smoke:
+			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
+	# title screen at launch (dev flags skip it unless --title is given)
+	var uargs := OS.get_cmdline_user_args()
+	if not smoke and (uargs.is_empty() or "--title" in uargs):
+		zoom = TITLE_ZOOM
+		zoom_target = TITLE_ZOOM
+		ui.front.show_title(func():
+			zoom_target = PLAY_ZOOM
+			cam_ease = 2.0
+			begin.call())
+	else:
+		begin.call()
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
 		if args[i] == "--zoom":
@@ -818,6 +833,17 @@ func _process(dt: float):
 	if S.is_empty():
 		return
 	dt = minf(dt, 0.1)
+	if ui and ui.front and ui.front.title_active() and not scenes.in_mode():
+		# title screen: the world keeps turning under a slow orbital camera
+		input_dir = Vector2.ZERO
+		sim_step(dt)
+		update_camera(dt, Vector2.ZERO)
+		ui.tick(dt)
+		audio.tick(dt)
+		queue_redraw()
+		bg.queue_redraw()
+		planet_view.step()
+		return
 	if paused or (ui and ui.blocking()):
 		if ui:
 			ui.tick(dt)
@@ -849,9 +875,33 @@ func _process(dt: float):
 		trigger = false
 		aim = false
 	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
-	# camera
-	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
-	var lead: Vector2 = S.velocity * 0.15
+	update_camera(dt, S.velocity * 0.15)
+	save_t += dt
+	if save_t > 20.0:
+		save_t = 0.0
+		save_now()
+	ui.tick(dt)
+	audio.tick(dt)
+	queue_redraw()
+	bg.queue_redraw()
+	planet_view.step()
+
+
+## True while the title screen is up (world labels stay hidden under it).
+func title_up() -> bool:
+	return ui != null and ui.front != null and ui.front.title_active()
+
+## Camera follow, zoom easing and the orbital tilt (zooming out past play
+## distance eases into an oblique look at the planet and its ring).
+func update_camera(dt: float, lead: Vector2):
+	var k := 10.0
+	if ui and ui.front and ui.front.title_active():
+		k = 1.2
+	elif cam_ease > 0.0:
+		# the swoop down from the title screen's orbital view
+		cam_ease -= dt
+		k = 2.2
+	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * k))
 	# orbital view: zooming out past play distance eases the camera into an
 	# oblique look at the planet and its ring (the ring plane squashes into an
 	# ellipse); play itself always happens top-down
@@ -863,15 +913,6 @@ func _process(dt: float):
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
 	camera.zoom = Vector2.ONE * zoom
-	save_t += dt
-	if save_t > 20.0:
-		save_t = 0.0
-		save_now()
-	ui.tick(dt)
-	audio.tick(dt)
-	queue_redraw()
-	bg.queue_redraw()
-	planet_view.step()
 
 ## One simulation frame. Input is passed in so tests can drive the ship.
 var bot_fire := false
