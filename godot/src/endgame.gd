@@ -146,6 +146,8 @@ func check_milestones():
 				g.earn(float(m[2]))
 			g.S.rp = float(g.S.rp) + float(m[3])
 			g.notify("Milestone: %s (%s)" % [m[1], CAT_NAMES[cat]], Color("#ffd27a"))
+			if g.goals:
+				g.goals.on_milestone(cat, t)
 			g.progress.show_banner("MILESTONE: " + str(m[1]).to_upper(), CAT_NAMES[cat] + " tier %d" % (t + 1), Color("#ffd27a"), 3)
 
 func milestone_count() -> int:

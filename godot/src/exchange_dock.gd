@@ -212,6 +212,9 @@ func dock() -> bool:
 	var wi := int(g.S.current)
 	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
 	want_zone = ""
+	if g.galaxy.owner(g.galaxy.system_of(wi)) == "concord":
+		opts["style"] = "white"
+		opts["sub"] = "Aurelian Concord showroom · all vendors"
 	g.S.velocity = Vector2.ZERO
 	var sc = g.get("scenes")
 	if sc != null and sc.has_method("enter") and sc.modes.has("station_interior"):

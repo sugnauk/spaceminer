@@ -23,6 +23,8 @@ const FTech = preload("res://src/ftech.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
+const Goals = preload("res://src/goals.gd")
+const RewardLayer = preload("res://src/reward_layer.gd")
 const Saver = preload("res://src/save.gd")
 const Drawer = preload("res://src/draw.gd")
 const Background = preload("res://src/background.gd")
@@ -50,6 +52,9 @@ var fuel
 var industry
 var economy
 var progress
+var goals                   # corporation goals, craft orders and corp level
+var goals_ui                # Craft & goals panel (Industry window)
+var rewards                 # level-up / unlock cards and reward toasts
 var saver
 var drawer
 var claims
@@ -132,14 +137,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "command": "Command (last window)",
 }
 
 func _ready():
@@ -172,6 +177,7 @@ func _ready():
 	industry.animate = not smoke
 	economy = Economy.new(self)
 	progress = Progress.new(self)
+	goals = Goals.new(self)
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
@@ -209,6 +215,9 @@ func _ready():
 	layer.add_child(bg)
 	ui = UI.new(self)
 	add_child(ui)
+	goals_ui = preload("res://src/ui_craft.gd").new(self)
+	rewards = RewardLayer.new(self)
+	add_child(rewards)
 	scenes = Scenes.new(self)
 	add_child(scenes)
 	fit_window()
@@ -223,6 +232,29 @@ func _ready():
 			zoom = float(args[i + 1])
 			zoom_target = zoom
 	for i in range(args.size()):
+		if args[i] == "--craft-demo":
+			# dev: a stocked bench for screenshots (-- --demo --craft-demo [--bench KEY] [--card level|tier])
+			for k in range(db.res_count):
+				if not db.is_money(k):
+					S.stock[k] = 0 if db.tier(k) >= 4 else (60 if db.tier(k) <= 2 else 14)
+					if db.tier(k) <= 3:
+						S.discovered[str(k)] = true
+			for t in ["steel", "refining", "electronics"]:
+				S.research[t] = true
+			goals.state().tiers = {"1": true, "2": true, "3": true}
+			for c in db.data.RECIPES:
+				goals.state().seen[c.key] = true
+			goals.cards.clear()
+		if args[i] == "--no-cards":
+			goals.cards.clear()
+			goals.toasts.clear()
+		if args[i] == "--bench" and i + 1 < args.size():
+			rewards.open_bench.call_deferred(args[i + 1])
+		if args[i] == "--card" and i + 1 < args.size():
+			if args[i + 1] == "level":
+				goals.add_xp(goals.xp_need(int(goals.state().level)) - float(goals.state().xp) + 5.0)
+			else:
+				goals.state().tiers.erase("3")
 		if args[i] == "--demo":
 			demo()
 		if args[i] == "--hull" and i + 1 < args.size():
@@ -743,7 +775,11 @@ func on_collect(t: int, n: int, pos: Vector2):
 	S.stats.mined = int(S.stats.get("mined", 0)) + n
 	progress.collected(t, n, pos)
 	var r: int = db.rarity(t)
-	float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + db.res(t).name, db.rarity_color(r) if r >= 1 else res_color(t))
+	if db.is_money(t):
+		# money ores read as cash; crafting ores keep their material colour
+		float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + db.res(t).name + "  $", Color("#ffd27a"))
+	else:
+		float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + db.res(t).name, db.rarity_color(r) if r >= 1 else res_color(t))
 	audio.play("collect", pos, -10.0 + r * 2.0)
 	industry.flow_of(int(S.current)).mined = float(industry.flow_of(int(S.current)).mined) + n
 
@@ -933,6 +969,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	diplomacy.step(dt)
 	trade.step(dt)
 	progress.step(dt)
+	goals.step(dt)
 	earn(royalty() * dt)
 	step_effects(dt)
 
@@ -992,13 +1029,27 @@ func buy_upgrade(key: String) -> bool:
 			var lvl := int(S.upgrades[key])
 			if lvl >= int(u.max):
 				return false
-			if not industry.pay(price(u.base, u.grow, lvl), {}):
+			if not industry.pay(price(u.base, u.grow, lvl), upgrade_mats(lvl)):
 				return false
 			S.upgrades[key] = lvl + 1
 			ship.compute()
 			audio.play("upgrade", S.player)
 			return true
 	return false
+
+## Ship upgrades cost credits plus crafting materials from level 2 on; the
+## material climbs the tiers as the level rises.
+const UPGRADE_MATS := [[], [], ["Iron", 8], ["Iron", 14], ["Refined iron", 4], ["Refined iron", 8], ["Steel", 3], ["Steel", 6],
+	["Titanium alloy", 4], ["Titanium alloy", 8], ["Cobalt", 12], ["Electronics", 4], ["Iridium", 6], ["Superconductor", 2], ["Void matter", 6]]
+
+func upgrade_mats(lvl: int) -> Dictionary:
+	var e: Array = UPGRADE_MATS[clampi(lvl, 0, UPGRADE_MATS.size() - 1)]
+	if e.is_empty():
+		return {}
+	for i in range(db.res_count):
+		if str(db.res(i).name) == str(e[0]):
+			return {str(i): int(e[1])}
+	return {}
 
 func unit_discount(kind: int) -> float:
 	var n := 0
@@ -1096,6 +1147,8 @@ func equip_lock(slot: String, i: int) -> String:
 	var m: Dictionary = db.eq(slot, i)
 	if m.has("research") and not has_tech(m.research):
 		return "Research " + db.tech_by_key[m.research].name
+	if m.get("craft", 0) and not S.owned[slot].has(i):
+		return "Craft it at the bench (X)"
 	return ""
 
 func equip(slot: String, i: int) -> bool:

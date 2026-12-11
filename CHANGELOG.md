@@ -2,6 +2,32 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.12.0 (2026-12-11)
+
+- Ores now come in two kinds. Money ores (stone, silver, gold, platinum, palladium, gems and void crystal) always sell for credits, and every belt has some. Crafting ores (iron, copper, nickel, titanium, cobalt, iridium, void matter and more) always go to your materials stock, so you never have to choose between selling and crafting.
+- The exchange trades crafting materials: buy at the market price and sell back at half.
+- New crafting bench (X): put materials into a 3×3 grid, Minecraft style, to make parts and gear. Click a recipe in the book to fill the grid, or place materials by hand; the shape can sit anywhere on the grid.
+- Crafting tiers follow rarity: Iron, Titanium, Cobalt, Iridium and Exotic. Finding your first ore of a new tier reveals its recipes.
+- New craft-only gear: Iron drill head, Cobalt drill head, Titanium cargo pod, Cobalt thrusters and Iridium core. Legendary gear (Thermal lance, Graviton disruptor, Dark matter drive, Dimensional hold, Helium-3 and Zero-point cores, Quantum surveyor, Singularity funnel, Phase-change sink) is now crafted at the bench, not bought. Ships are still bought with credits.
+- Ship upgrades from level 3 cost credits plus crafting materials, climbing the tiers as they level.
+- Corporation level: earn XP from mining, crafting, research, contracts, milestones and permits. Every level pays credits and research, plus a blueprint every fourth level, with a level-up card.
+- Next goal tracker: it always names a goal (craft a piece of gear, get a jump permit, supply a megastructure stage) and the next step towards it.
+- Industry window: Craft & goals shows each goal's full recipe tree, what you have and what's missing. "Make it" sets plants on Auto to work through the chain and keeps the ore it needs; the order finishes by itself.
+- Auto plants no longer get stuck on one recipe: goods piling up in stock give way, so refined iron is made even while copper wire is worth more.
+- Crafting popups, combo counts, reward toasts, and new recipe and new tier cards.
+
+## v0.11.0 (2026-12-11)
+
+- Exchanges in Aurelian Concord systems are now a bright white showroom with teal light lines
+- Mining colonies are now dug into a big asteroid, with lit window bands, a hangar mouth, drill rigs, a habitat dome and an ore conveyor down to a loading pad
+- Logistics hubs now have a container port: stacked freight containers, gantry cranes, a control tower and a freighter at the docking arms
+
+## v0.10.1 (2026-12-11)
+
+- The exchange's shop screens now use the neon UI kit. Each brand has a glowing sign over its bay, and its display cards glow in the brand's colours: Outfitter orange, Rustbanner rust, Concord gold, Drone Fleets teal and Habitat purple.
+- Buy cards show the brand name, the item in bold, and a lit [E] BUY strip with the price. Locked or owned items get a status chip, and a failed buy flashes the card red.
+- The hall header and the dock gate glow in exchange blue, and the controls line uses key chips.
+
 ## v0.10.0 (2026-12-11)
 
 - The trade exchange is now a big walkable showroom hall: a hero ship turns on a central pad under a ring light, and an upper deck has the dock gate, a noodle bar, a lounge and giant screens

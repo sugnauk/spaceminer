@@ -6,7 +6,9 @@
    "value": 3,
    "rarity": 0,
    "cat": "mineral",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Iron",
@@ -14,7 +16,9 @@
    "value": 7,
    "rarity": 0,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Copper",
@@ -22,7 +26,9 @@
    "value": 12,
    "rarity": 0,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Titanium",
@@ -30,7 +36,9 @@
    "value": 24,
    "rarity": 1,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Cobalt",
@@ -38,7 +46,9 @@
    "value": 40,
    "rarity": 1,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 3
   },
   {
    "name": "Crystal",
@@ -46,7 +56,9 @@
    "value": 65,
    "rarity": 2,
    "cat": "crystal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 3
   },
   {
    "name": "Iridium",
@@ -54,7 +66,9 @@
    "value": 110,
    "rarity": 2,
    "cat": "precious",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 4
   },
   {
    "name": "Void matter",
@@ -62,7 +76,9 @@
    "value": 180,
    "rarity": 3,
    "cat": "exotic",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 4
   },
   {
    "name": "Tungsten",
@@ -70,7 +86,9 @@
    "value": 32,
    "rarity": 1,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Ice",
@@ -78,7 +96,9 @@
    "value": 18,
    "rarity": 0,
    "cat": "ice",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Hydrogen",
@@ -86,7 +106,9 @@
    "value": 30,
    "rarity": 1,
    "cat": "gas",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Platinum",
@@ -94,7 +116,9 @@
    "value": 100,
    "rarity": 2,
    "cat": "precious",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Void crystal",
@@ -102,7 +126,9 @@
    "value": 1000,
    "rarity": 4,
    "cat": "exotic",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Ancient relic",
@@ -110,7 +136,9 @@
    "value": 10000,
    "rarity": 5,
    "cat": "exotic",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 5
   },
   {
    "name": "Nickel",
@@ -118,7 +146,9 @@
    "value": 9,
    "rarity": 0,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Silicon",
@@ -126,7 +156,9 @@
    "value": 8,
    "rarity": 0,
    "cat": "mineral",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Aluminium",
@@ -134,7 +166,9 @@
    "value": 10,
    "rarity": 0,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Lithium",
@@ -142,7 +176,9 @@
    "value": 22,
    "rarity": 1,
    "cat": "metal",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Gold",
@@ -150,7 +186,9 @@
    "value": 85,
    "rarity": 2,
    "cat": "precious",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Silver",
@@ -158,7 +196,9 @@
    "value": 45,
    "rarity": 1,
    "cat": "precious",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Palladium",
@@ -166,7 +206,9 @@
    "value": 140,
    "rarity": 3,
    "cat": "precious",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Uranium",
@@ -174,7 +216,9 @@
    "value": 95,
    "rarity": 2,
    "cat": "radioactive",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 3
   },
   {
    "name": "Thorium",
@@ -182,7 +226,9 @@
    "value": 60,
    "rarity": 1,
    "cat": "radioactive",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Methane ice",
@@ -190,7 +236,9 @@
    "value": 20,
    "rarity": 0,
    "cat": "ice",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Helium-3",
@@ -198,7 +246,9 @@
    "value": 160,
    "rarity": 3,
    "cat": "gas",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 3
   },
   {
    "name": "Nitrogen ice",
@@ -206,7 +256,9 @@
    "value": 16,
    "rarity": 0,
    "cat": "ice",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Ruby",
@@ -214,7 +266,9 @@
    "value": 120,
    "rarity": 2,
    "cat": "crystal",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Emerald",
@@ -222,7 +276,9 @@
    "value": 150,
    "rarity": 3,
    "cat": "crystal",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Diamond",
@@ -230,7 +286,9 @@
    "value": 260,
    "rarity": 3,
    "cat": "crystal",
-   "source": "rock"
+   "source": "rock",
+   "use": "money",
+   "tier": 0
   },
   {
    "name": "Neutronium",
@@ -238,7 +296,9 @@
    "value": 600,
    "rarity": 4,
    "cat": "exotic",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 5
   },
   {
    "name": "Dark matter",
@@ -246,7 +306,9 @@
    "value": 1400,
    "rarity": 4,
    "cat": "exotic",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 5
   },
   {
    "name": "Chronite",
@@ -254,7 +316,9 @@
    "value": 3000,
    "rarity": 5,
    "cat": "exotic",
-   "source": "rock"
+   "source": "rock",
+   "use": "craft",
+   "tier": 5
   },
   {
    "name": "Refined iron",
@@ -262,7 +326,9 @@
    "value": 40,
    "rarity": 0,
    "cat": "refined",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Steel",
@@ -270,7 +336,9 @@
    "value": 130,
    "rarity": 1,
    "cat": "refined",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Copper wire",
@@ -278,7 +346,9 @@
    "value": 50,
    "rarity": 0,
    "cat": "refined",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Titanium alloy",
@@ -286,7 +356,9 @@
    "value": 120,
    "rarity": 1,
    "cat": "refined",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Silicon wafer",
@@ -294,7 +366,9 @@
    "value": 45,
    "rarity": 0,
    "cat": "refined",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Electronics",
@@ -302,7 +376,9 @@
    "value": 320,
    "rarity": 2,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Machinery",
@@ -310,7 +386,9 @@
    "value": 480,
    "rarity": 2,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Fuel cells",
@@ -318,7 +396,9 @@
    "value": 170,
    "rarity": 1,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Superconductor",
@@ -326,7 +406,9 @@
    "value": 800,
    "rarity": 3,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 4
   },
   {
    "name": "Advanced components",
@@ -334,7 +416,9 @@
    "value": 1900,
    "rarity": 3,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 3
   },
   {
    "name": "Quantum core",
@@ -342,7 +426,9 @@
    "value": 5600,
    "rarity": 4,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 4
   },
   {
    "name": "Hull plating",
@@ -350,7 +436,9 @@
    "value": 520,
    "rarity": 2,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 2
   },
   {
    "name": "Drone parts",
@@ -358,7 +446,9 @@
    "value": 1150,
    "rarity": 3,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 3
   },
   {
    "name": "Coolant",
@@ -366,7 +456,9 @@
    "value": 90,
    "rarity": 1,
    "cat": "refined",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 1
   },
   {
    "name": "Exotic alloy",
@@ -374,8 +466,996 @@
    "value": 1800,
    "rarity": 4,
    "cat": "component",
-   "source": "made"
+   "source": "made",
+   "use": "craft",
+   "tier": 5
   }
+ ],
+ "CRAFT": [
+  {
+   "key": "r_ref_iron",
+   "recipe": "ref_iron",
+   "grid": [
+    null,
+    [
+     1,
+     1
+    ],
+    null,
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     1
+    ],
+    null,
+    null,
+    [
+     1,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "32": 1
+   }
+  },
+  {
+   "key": "r_wire",
+   "recipe": "wire",
+   "grid": [
+    null,
+    [
+     2,
+     1
+    ],
+    null,
+    null,
+    [
+     2,
+     1
+    ],
+    null,
+    null,
+    [
+     2,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "34": 1
+   }
+  },
+  {
+   "key": "r_wafer",
+   "recipe": "wafer",
+   "grid": [
+    null,
+    [
+     15,
+     1
+    ],
+    null,
+    [
+     15,
+     1
+    ],
+    [
+     15,
+     1
+    ],
+    null,
+    null,
+    [
+     15,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "36": 1
+   }
+  },
+  {
+   "key": "r_ti_alloy",
+   "recipe": "ti_alloy",
+   "grid": [
+    null,
+    [
+     3,
+     1
+    ],
+    null,
+    [
+     16,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    null,
+    null,
+    [
+     3,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "35": 1
+   },
+   "research": "refining"
+  },
+  {
+   "key": "r_coolant",
+   "recipe": "coolant",
+   "grid": [
+    null,
+    [
+     9,
+     1
+    ],
+    null,
+    [
+     25,
+     1
+    ],
+    [
+     9,
+     1
+    ],
+    null,
+    null,
+    [
+     25,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "45": 1
+   },
+   "research": "refining"
+  },
+  {
+   "key": "r_steel",
+   "recipe": "steel",
+   "grid": [
+    null,
+    [
+     14,
+     1
+    ],
+    null,
+    [
+     32,
+     1
+    ],
+    [
+     14,
+     1
+    ],
+    null,
+    null,
+    [
+     32,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "33": 1
+   },
+   "research": "steel"
+  },
+  {
+   "key": "r_machinery",
+   "recipe": "machinery",
+   "grid": [
+    null,
+    [
+     33,
+     1
+    ],
+    null,
+    [
+     34,
+     1
+    ],
+    [
+     33,
+     1
+    ],
+    null,
+    null,
+    [
+     34,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "38": 1
+   },
+   "research": "steel"
+  },
+  {
+   "key": "r_electronics",
+   "recipe": "electronics",
+   "grid": [
+    null,
+    [
+     36,
+     1
+    ],
+    null,
+    [
+     34,
+     1
+    ],
+    [
+     36,
+     1
+    ],
+    null,
+    null,
+    [
+     17,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "37": 1
+   },
+   "research": "electronics"
+  },
+  {
+   "key": "r_fuel",
+   "recipe": "fuel",
+   "grid": [
+    [
+     17,
+     1
+    ],
+    [
+     10,
+     1
+    ],
+    null,
+    [
+     23,
+     1
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     23,
+     1
+    ],
+    null,
+    [
+     10,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "39": 1
+   },
+   "research": "electronics"
+  },
+  {
+   "key": "r_plating",
+   "recipe": "plating",
+   "grid": [
+    null,
+    [
+     8,
+     1
+    ],
+    null,
+    [
+     33,
+     1
+    ],
+    [
+     8,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    null,
+    [
+     33,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "43": 1
+   },
+   "research": "steel"
+  },
+  {
+   "key": "r_drone_parts",
+   "recipe": "drone_parts",
+   "grid": [
+    null,
+    [
+     4,
+     1
+    ],
+    null,
+    [
+     38,
+     1
+    ],
+    [
+     4,
+     1
+    ],
+    null,
+    null,
+    [
+     37,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "44": 1
+   },
+   "research": "advanced_mfg"
+  },
+  {
+   "key": "r_supercon",
+   "recipe": "supercon",
+   "grid": [
+    null,
+    [
+     5,
+     1
+    ],
+    null,
+    [
+     37,
+     1
+    ],
+    [
+     5,
+     1
+    ],
+    null,
+    null,
+    [
+     6,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "40": 1
+   },
+   "research": "advanced_mfg"
+  },
+  {
+   "key": "r_adv_comp",
+   "recipe": "adv_comp",
+   "grid": [
+    [
+     38,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    null,
+    [
+     37,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     5,
+     1
+    ],
+    null,
+    [
+     37,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "41": 1
+   },
+   "research": "advanced_mfg"
+  },
+  {
+   "key": "r_quantum",
+   "recipe": "quantum",
+   "grid": [
+    [
+     41,
+     1
+    ],
+    [
+     7,
+     1
+    ],
+    null,
+    [
+     40,
+     1
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     40,
+     1
+    ],
+    null,
+    [
+     7,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "42": 1
+   },
+   "research": "quantum_fab"
+  },
+  {
+   "key": "r_exotic_alloy",
+   "recipe": "exotic_alloy",
+   "grid": [
+    null,
+    [
+     7,
+     1
+    ],
+    null,
+    [
+     35,
+     1
+    ],
+    [
+     7,
+     1
+    ],
+    [
+     29,
+     1
+    ],
+    null,
+    [
+     35,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "46": 1
+   },
+   "research": "quantum_fab"
+  },
+  {
+   "key": "r_relic_study",
+   "recipe": "relic_study",
+   "grid": [
+    null,
+    [
+     37,
+     1
+    ],
+    null,
+    null,
+    [
+     37,
+     1
+    ],
+    null,
+    null,
+    [
+     13,
+     1
+    ],
+    null
+   ],
+   "out": {
+    "42": 2
+   },
+   "research": "xeno"
+  },
+  {
+   "key": "g_weapon_11",
+   "grid": [
+    null,
+    [
+     32,
+     1
+    ],
+    null,
+    [
+     32,
+     1
+    ],
+    [
+     34,
+     1
+    ],
+    [
+     32,
+     1
+    ],
+    null,
+    [
+     14,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "weapon",
+    11
+   ]
+  },
+  {
+   "key": "g_cargo_7",
+   "grid": [
+    [
+     35,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    null,
+    [
+     35,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     35,
+     1
+    ]
+   ],
+   "eq": [
+    "cargo",
+    7
+   ]
+  },
+  {
+   "key": "g_weapon_12",
+   "grid": [
+    null,
+    [
+     4,
+     2
+    ],
+    null,
+    [
+     4,
+     2
+    ],
+    [
+     33,
+     1
+    ],
+    [
+     4,
+     2
+    ],
+    null,
+    [
+     34,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "weapon",
+    12
+   ]
+  },
+  {
+   "key": "g_engine_7",
+   "grid": [
+    [
+     33,
+     1
+    ],
+    null,
+    [
+     33,
+     1
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     38,
+     1
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     4,
+     2
+    ],
+    null,
+    [
+     4,
+     2
+    ]
+   ],
+   "eq": [
+    "engine",
+    7
+   ]
+  },
+  {
+   "key": "g_reactor_7",
+   "grid": [
+    [
+     6,
+     2
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     40,
+     1
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     6,
+     2
+    ],
+    [
+     35,
+     1
+    ],
+    [
+     6,
+     2
+    ]
+   ],
+   "eq": [
+    "reactor",
+    7
+   ]
+  },
+  {
+   "key": "g_weapon_9",
+   "grid": [
+    null,
+    [
+     6,
+     1
+    ],
+    null,
+    [
+     40,
+     1
+    ],
+    [
+     6,
+     1
+    ],
+    [
+     40,
+     1
+    ],
+    null,
+    [
+     6,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "weapon",
+    9
+   ],
+   "research": "thermal_lance"
+  },
+  {
+   "key": "g_weapon_10",
+   "grid": [
+    null,
+    [
+     29,
+     1
+    ],
+    null,
+    [
+     29,
+     1
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     42,
+     1
+    ],
+    null,
+    [
+     29,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "weapon",
+    10
+   ],
+   "research": "graviton"
+  },
+  {
+   "key": "g_engine_6",
+   "grid": [
+    null,
+    [
+     30,
+     1
+    ],
+    null,
+    null,
+    [
+     30,
+     1
+    ],
+    null,
+    null,
+    [
+     46,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "engine",
+    6
+   ],
+   "research": "dark_drive"
+  },
+  {
+   "key": "g_cargo_6",
+   "grid": [
+    null,
+    null,
+    null,
+    null,
+    [
+     42,
+     1
+    ],
+    null,
+    null,
+    null,
+    null
+   ],
+   "eq": [
+    "cargo",
+    6
+   ],
+   "research": "zero_point"
+  },
+  {
+   "key": "g_reactor_5",
+   "grid": [
+    null,
+    [
+     24,
+     2
+    ],
+    null,
+    [
+     24,
+     2
+    ],
+    [
+     24,
+     2
+    ],
+    [
+     40,
+     1
+    ],
+    null,
+    [
+     24,
+     2
+    ],
+    null
+   ],
+   "eq": [
+    "reactor",
+    5
+   ],
+   "research": "he3"
+  },
+  {
+   "key": "g_reactor_6",
+   "grid": [
+    null,
+    [
+     42,
+     1
+    ],
+    null,
+    null,
+    [
+     42,
+     1
+    ],
+    null,
+    null,
+    [
+     31,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "reactor",
+    6
+   ],
+   "research": "zero_point"
+  },
+  {
+   "key": "g_scanner_5",
+   "grid": [
+    null,
+    [
+     29,
+     1
+    ],
+    null,
+    [
+     42,
+     1
+    ],
+    [
+     29,
+     1
+    ],
+    null,
+    null,
+    [
+     29,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "scanner",
+    5
+   ],
+   "research": "quantum_fab"
+  },
+  {
+   "key": "g_tractor_6",
+   "grid": [
+    null,
+    [
+     30,
+     1
+    ],
+    null,
+    null,
+    [
+     30,
+     1
+    ],
+    null,
+    null,
+    [
+     42,
+     1
+    ],
+    null
+   ],
+   "eq": [
+    "tractor",
+    6
+   ],
+   "research": "singularity"
+  },
+  {
+   "key": "g_cooling_5",
+   "grid": [
+    null,
+    [
+     45,
+     5
+    ],
+    null,
+    [
+     45,
+     5
+    ],
+    [
+     45,
+     5
+    ],
+    [
+     46,
+     1
+    ],
+    null,
+    [
+     45,
+     5
+    ],
+    null
+   ],
+   "eq": [
+    "cooling",
+    5
+   ],
+   "research": "singularity"
+  }
+ ],
+ "TIER_NAMES": [
+  "",
+  "Iron",
+  "Titanium",
+  "Cobalt",
+  "Iridium",
+  "Exotic"
  ],
  "RARITY": [
   "common",
@@ -478,7 +1558,7 @@
    "inp": {
     "36": 2,
     "34": 1,
-    "19": 1
+    "17": 1
    },
    "out": {
     "37": 1
@@ -549,7 +1629,7 @@
     "38": 1,
     "37": 2,
     "35": 2,
-    "18": 1
+    "5": 1
    },
    "out": {
     "41": 1
@@ -790,9 +1870,9 @@
     "research": "heavy_laser",
     "mats": {
      "33": 4,
-     "26": 2
+     "5": 2
     },
-    "desc": "Upgraded continuous beam with ruby focusing optics."
+    "desc": "Upgraded continuous beam with crystal focusing optics."
    },
    {
     "name": "Thermal lance",
@@ -806,9 +1886,10 @@
     "research": "thermal_lance",
     "mats": {
      "40": 2,
-     "28": 2
+     "6": 3
     },
-    "desc": "Diamond-focused industrial beam."
+    "craft": 1,
+    "desc": "Iridium-focused industrial beam."
    },
    {
     "name": "Graviton disruptor",
@@ -824,7 +1905,32 @@
      "42": 1,
      "29": 4
     },
+    "craft": 1,
     "desc": "Unique: shakes rocks apart from within. Ignores hardness and pulls loose ore inward."
+   },
+   {
+    "name": "Iron drill head",
+    "kind": "beam",
+    "dmg": 1.6,
+    "range": 135,
+    "energy": 4,
+    "heat": 4,
+    "cost": 0,
+    "mass": 3,
+    "craft": 1,
+    "desc": "Hand-made drill head. Tough, simple and cheap to build."
+   },
+   {
+    "name": "Cobalt drill head",
+    "kind": "beam",
+    "dmg": 2.9,
+    "range": 170,
+    "energy": 7,
+    "heat": 6,
+    "cost": 0,
+    "mass": 4,
+    "craft": 1,
+    "desc": "Cobalt-edged beam head: cuts hard rock fast."
    }
   ],
   "engine": [
@@ -911,7 +2017,19 @@
      "30": 2,
      "46": 1
     },
+    "craft": 1,
     "desc": "Exotic propulsion with almost no inertia penalty."
+   },
+   {
+    "name": "Cobalt thrusters",
+    "thrust": 1.9,
+    "speed": 1.6,
+    "turn": 1.3,
+    "energy": 3,
+    "mass": 4,
+    "cost": 0,
+    "craft": 1,
+    "desc": "Cobalt-lined nozzles: strong and quick."
    }
   ],
   "cargo": [
@@ -977,7 +2095,17 @@
     "mats": {
      "42": 1
     },
+    "craft": 1,
     "desc": "+520 capacity folded into subspace."
+   },
+   {
+    "name": "Titanium cargo pod",
+    "cap": 110,
+    "mass": 3,
+    "energy": 1,
+    "cost": 0,
+    "craft": 1,
+    "desc": "+110 capacity in a light titanium shell."
    }
   ],
   "reactor": [
@@ -1048,6 +2176,7 @@
      "24": 8,
      "40": 1
     },
+    "craft": 1,
     "desc": "Clean, enormous output."
    },
    {
@@ -1062,7 +2191,18 @@
      "42": 2,
      "31": 1
     },
+    "craft": 1,
     "desc": "Exotic energy tap."
+   },
+   {
+    "name": "Iridium core",
+    "output": 30,
+    "capacitor": 170,
+    "heat": 0,
+    "mass": 4,
+    "cost": 0,
+    "craft": 1,
+    "desc": "Iridium-shielded core: strong, cool output."
    }
   ],
   "scanner": [
@@ -1119,8 +2259,8 @@
     "research": "prospecting",
     "mats": {
      "37": 2,
-     "27": 2,
-     "11": 4
+     "5": 3,
+     "6": 2
     },
     "desc": "Wide sweep, +35% rare finds."
    },
@@ -1137,8 +2277,9 @@
     "research": "quantum_fab",
     "mats": {
      "42": 1,
-     "20": 6
+     "29": 3
     },
+    "craft": 1,
     "desc": "Reveals all rare cores on the minimap."
    }
   ],
@@ -1223,6 +2364,7 @@
      "30": 2,
      "42": 1
     },
+    "craft": 1,
     "desc": "Exotic: drags whole ore fields in."
    }
   ],
@@ -1373,6 +2515,7 @@
      "46": 1,
      "45": 20
     },
+    "craft": 1,
     "desc": "Exotic heat sink."
    }
   ],
@@ -2926,7 +4069,8 @@
       1,
       2,
       14,
-      15
+      15,
+      19
      ],
      "radius": 1150
     },
@@ -2945,7 +4089,9 @@
       3,
       8,
       14,
-      22
+      22,
+      19,
+      18
      ],
      "radius": 1430
     },
@@ -2964,7 +4110,9 @@
       4,
       3,
       25,
-      23
+      23,
+      19,
+      26
      ],
      "radius": 1650
     },
@@ -2982,7 +4130,8 @@
       4,
       5,
       15,
-      26
+      26,
+      18
      ],
      "radius": 1850
     },
@@ -3000,7 +4149,8 @@
       6,
       11,
       10,
-      24
+      24,
+      27
      ],
      "radius": 2100
     },

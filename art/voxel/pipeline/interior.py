@@ -1692,6 +1692,31 @@ MODELS = {
 }
 
 
+# ================================================ white Concord showroom
+# The same hall kit re-skinned for the bright Concord exchanges: dark metal
+# becomes white panelling, amber light lines become Concord teal.
+WHITE_SWAP = {"gunmetal2": "white", "gunmetal": "white2", "dark": "ivory2",
+              "steel2": "white2", "window": "teal_glow", "window_dim": "teal_glow_dim",
+              "cyan": "teal_glow", "cyan_dim": "teal_glow_dim"}
+
+
+def whiten(build, extra=None):
+    def b():
+        m = build()
+        g = m.g.copy()
+        for a, w in dict(WHITE_SWAP, **(extra or {})).items():
+            m.g[g == M[a]] = M[w]
+        return m
+    return b
+
+
+for _n in ("vx_int_floor_dark", "vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
+           "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
+           "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
+           "vx_int_ringlight"):
+    MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white"} if "floor" in _n else None)
+
+
 def resolve(a):
     if a in MODELS:
         return a

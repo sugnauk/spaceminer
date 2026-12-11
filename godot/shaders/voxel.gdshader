@@ -38,6 +38,7 @@ uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock mat
 uniform float voxel_world = 1.5;                // world units per voxel
 uniform float view_tan = 0.0;                   // tan(view angle from straight down)
 uniform float bands = 6.0;                      // light quantisation (pixel-art banding)
+uniform float grain = 0.12;                     // per-voxel albedo jitter
 uniform int light_count = 0;
 uniform vec4 light_pos[12];                     // xy world, z height above plane, w radius
 uniform vec4 light_col[12];                     // rgb, a intensity
@@ -235,7 +236,7 @@ void fragment() {
 		if (atlas && li >= 48 && (mat == 3 || mat == 4))
 			albedo = texelFetch(tints, ivec2(li, 0), 0).rgb * (mat == 4 ? 0.74 : 1.0);
 	}
-	albedo *= 0.94 + 0.12 * hash(vec2(c) + float(mat));
+	albedo *= 1.0 - grain * 0.5 + grain * hash(vec2(c) + float(mat));
 	if (side) {
 		// faint seams between voxel layers when voxels are big on screen
 		albedo *= (fract(hz) < 0.12 && px < 0.45) ? 0.86 : 1.0;

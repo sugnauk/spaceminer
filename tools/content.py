@@ -79,12 +79,12 @@ RECIPES = [
  dict(key="coolant", building="refinery", time=3.0, inp=mats({"Ice":2,"Nitrogen ice":2}), out=mats({"Coolant":1}), research="refining"),
  dict(key="steel", building="factory", time=6.0, inp=mats({"Refined iron":2,"Nickel":2}), out=mats({"Steel":1}), research="steel"),
  dict(key="machinery", building="factory", time=9.0, inp=mats({"Steel":2,"Copper wire":2}), out=mats({"Machinery":1}), research="steel"),
- dict(key="electronics", building="factory", time=8.0, inp=mats({"Silicon wafer":2,"Copper wire":1,"Silver":1}), out=mats({"Electronics":1}), research="electronics"),
+ dict(key="electronics", building="factory", time=8.0, inp=mats({"Silicon wafer":2,"Copper wire":1,"Lithium":1}), out=mats({"Electronics":1}), research="electronics"),
  dict(key="fuel", building="factory", time=6.0, inp=mats({"Hydrogen":3,"Lithium":1,"Methane ice":2}), out=mats({"Fuel cells":1}), research="electronics"),
  dict(key="plating", building="factory", time=8.0, inp=mats({"Steel":2,"Titanium alloy":1,"Tungsten":2}), out=mats({"Hull plating":1}), research="steel"),
  dict(key="drone_parts", building="factory", time=10.0, inp=mats({"Electronics":1,"Machinery":1,"Cobalt":2}), out=mats({"Drone parts":1}), research="advanced_mfg"),
  dict(key="supercon", building="factory", time=12.0, inp=mats({"Crystal":2,"Electronics":1,"Iridium":1}), out=mats({"Superconductor":1}), research="advanced_mfg"),
- dict(key="adv_comp", building="factory", time=14.0, inp=mats({"Machinery":1,"Electronics":2,"Titanium alloy":2,"Gold":1}), out=mats({"Advanced components":1}), research="advanced_mfg"),
+ dict(key="adv_comp", building="factory", time=14.0, inp=mats({"Machinery":1,"Electronics":2,"Titanium alloy":2,"Crystal":1}), out=mats({"Advanced components":1}), research="advanced_mfg"),
  dict(key="quantum", building="factory", time=20.0, inp=mats({"Superconductor":2,"Advanced components":1,"Void matter":3}), out=mats({"Quantum core":1}), research="quantum_fab"),
  dict(key="exotic_alloy", building="factory", time=16.0, inp=mats({"Void matter":2,"Neutronium":1,"Titanium alloy":2}), out=mats({"Exotic alloy":1}), research="quantum_fab"),
  dict(key="relic_study", building="factory", time=30.0, inp=mats({"Ancient relic":1,"Electronics":2}), out=mats({"Quantum core":2}), research="xeno"),
@@ -115,9 +115,9 @@ EQ = {
   dict(name="Piercing beam", kind="pierce", dmg=1.0, range=300, energy=7, heat=6, cost=1400, mass=4, research="optics", mats=m(Refined_iron=8), desc="Long beam that cuts through every rock on its line."),
   dict(name="Chain laser", kind="chain", dmg=1.15, range=160, energy=9, heat=8, cost=2200, mass=4, research="chain", mats=m(Copper_wire=10), desc="Arcs to four nearby rocks at falling strength. Shreds fragments."),
   dict(name="Industrial cutter", kind="wide", dmg=0.85, range=135, energy=15, heat=11, cost=3600, mass=8, research="wide", mats=m(Steel=6), desc="Wide cutting arc that hits every rock in front of the ship."),
-  dict(name="Heavy mining laser", kind="beam", dmg=2.2, range=185, energy=7, heat=6, cost=2600, mass=5, research="heavy_laser", mats=m(Steel=4, Ruby=2), desc="Upgraded continuous beam with ruby focusing optics."),
-  dict(name="Thermal lance", kind="beam", dmg=4.0, range=210, energy=12, heat=11, cost=9000, mass=6, research="thermal_lance", mats=m(Superconductor=2, Diamond=2), desc="Diamond-focused industrial beam."),
-  dict(name="Graviton disruptor", kind="graviton", dmg=3.2, range=230, energy=13, heat=5, cost=15000, mass=7, research="graviton", mats=m(Quantum_core=1, Neutronium=4), desc="Unique: shakes rocks apart from within. Ignores hardness and pulls loose ore inward."),
+  dict(name="Heavy mining laser", kind="beam", dmg=2.2, range=185, energy=7, heat=6, cost=2600, mass=5, research="heavy_laser", mats=m(Steel=4, Crystal=2), desc="Upgraded continuous beam with crystal focusing optics."),
+  dict(name="Thermal lance", kind="beam", dmg=4.0, range=210, energy=12, heat=11, cost=9000, mass=6, research="thermal_lance", mats=m(Superconductor=2, Iridium=3), craft=1, desc="Iridium-focused industrial beam."),
+  dict(name="Graviton disruptor", kind="graviton", dmg=3.2, range=230, energy=13, heat=5, cost=15000, mass=7, research="graviton", mats=m(Quantum_core=1, Neutronium=4), craft=1, desc="Unique: shakes rocks apart from within. Ignores hardness and pulls loose ore inward."),
  ],
  "engine": [
   dict(name="Ion drive", thrust=1.0, speed=1.0, turn=1.0, energy=1, mass=2, cost=0, desc="Starter drive."),
@@ -126,7 +126,7 @@ EQ = {
   dict(name="Vector thrusters", thrust=1.35, speed=1.2, turn=1.8, energy=2, mass=3, cost=900, research="vector", desc="Gimballed nozzles: superb turning and braking."),
   dict(name="Heavy fusion drive", thrust=2.4, speed=1.45, turn=0.9, energy=5, mass=9, cost=6000, research="heavy_drive", mats=m(Machinery=2, Fuel_cells=4), desc="Built for capital hulls: huge thrust, heavy."),
   dict(name="Cryo-hardened drive", thrust=1.4, speed=1.35, turn=1.1, energy=2, mass=4, cost=2400, research="cryo", mats=m(Coolant=6), desc="Ignores frozen-planet acceleration loss."),
-  dict(name="Dark matter drive", thrust=2.6, speed=2.2, turn=1.4, energy=6, mass=4, cost=22000, research="dark_drive", mats=m(Dark_matter=2, Exotic_alloy=1), desc="Exotic propulsion with almost no inertia penalty."),
+  dict(name="Dark matter drive", thrust=2.6, speed=2.2, turn=1.4, energy=6, mass=4, cost=22000, research="dark_drive", mats=m(Dark_matter=2, Exotic_alloy=1), craft=1, desc="Exotic propulsion with almost no inertia penalty."),
  ],
  "cargo": [
   dict(name="Standard hold", cap=0, mass=0, energy=0, cost=0, desc="Basic hold."),
@@ -135,7 +135,7 @@ EQ = {
   dict(name="Bulk container racks", cap=220, mass=10, energy=0, cost=1600, mats=m(Steel=4), desc="+220 capacity, very heavy."),
   dict(name="Ore compactor", cap=90, mass=3, energy=2, cost=1100, desc="+90 capacity; cargo weighs half as much."),
   dict(name="Shielded hold", cap=60, mass=3, energy=1, cost=1900, research="prospecting", desc="+60 capacity; rare and better minerals sell for +10%."),
-  dict(name="Dimensional hold", cap=520, mass=1, energy=6, cost=30000, research="zero_point", mats=m(Quantum_core=1), desc="+520 capacity folded into subspace."),
+  dict(name="Dimensional hold", cap=520, mass=1, energy=6, cost=30000, research="zero_point", mats=m(Quantum_core=1), craft=1, desc="+520 capacity folded into subspace."),
  ],
  "reactor": [
   dict(name="Fission core", output=9, capacitor=60, heat=0, mass=3, cost=0, desc="Starter reactor."),
@@ -143,16 +143,16 @@ EQ = {
   dict(name="Antimatter core", output=26, capacitor=140, heat=1, mass=4, cost=3000, desc="High output."),
   dict(name="Thorium breeder", output=34, capacitor=100, heat=5, mass=8, cost=5200, research="breeder", mats=m(Thorium=10, Uranium=4, Steel=4), desc="Huge output but adds heat."),
   dict(name="Supercapacitor stack", output=12, capacitor=420, heat=0, mass=5, cost=2600, research="capacitors", mats=m(Copper_wire=12), desc="Low output, enormous reserve for burst weapons."),
-  dict(name="Helium-3 fusion core", output=48, capacitor=200, heat=1, mass=6, cost=12000, research="he3", mats=m(Helium_3=8, Superconductor=1), desc="Clean, enormous output."),
-  dict(name="Zero-point core", output=80, capacitor=320, heat=0, mass=3, cost=40000, research="zero_point", mats=m(Quantum_core=2, Chronite=1), desc="Exotic energy tap."),
+  dict(name="Helium-3 fusion core", output=48, capacitor=200, heat=1, mass=6, cost=12000, research="he3", mats=m(Helium_3=8, Superconductor=1), craft=1, desc="Clean, enormous output."),
+  dict(name="Zero-point core", output=80, capacitor=320, heat=0, mass=3, cost=40000, research="zero_point", mats=m(Quantum_core=2, Chronite=1), craft=1, desc="Exotic energy tap."),
  ],
  "scanner": [
   dict(name="Basic sensor", range=320, rare=0.0, energy=0, mass=1, cost=0, desc="Short-range telemetry."),
   dict(name="Mineral scanner", range=420, rare=0.0, labels=1, energy=1, mass=1, cost=550, desc="Labels rocks with their composition."),
   dict(name="Deep-core scanner", range=520, rare=0.15, labels=2, energy=2, mass=2, cost=2000, research="prospecting", desc="Shows ore quantities and rare cores; +15% rare finds."),
   dict(name="Faraday scanner", range=480, rare=0.05, labels=1, shield=1, energy=1, mass=2, cost=1800, research="faraday", desc="Immune to magnetic interference."),
-  dict(name="Prospector array", range=700, rare=0.35, labels=2, energy=3, mass=3, cost=6500, research="prospecting", mats=m(Electronics=2, Emerald=2, Platinum=4), desc="Wide sweep, +35% rare finds."),
-  dict(name="Quantum surveyor", range=1100, rare=0.5, labels=2, shield=1, reveal=1, energy=4, mass=2, cost=24000, research="quantum_fab", mats=m(Quantum_core=1, Palladium=6), desc="Reveals all rare cores on the minimap."),
+  dict(name="Prospector array", range=700, rare=0.35, labels=2, energy=3, mass=3, cost=6500, research="prospecting", mats=m(Electronics=2, Crystal=3, Iridium=2), desc="Wide sweep, +35% rare finds."),
+  dict(name="Quantum surveyor", range=1100, rare=0.5, labels=2, shield=1, reveal=1, energy=4, mass=2, cost=24000, research="quantum_fab", mats=m(Quantum_core=1, Neutronium=3), craft=1, desc="Reveals all rare cores on the minimap."),
  ],
  "tractor": [
   dict(name="Tractor beam", reach=55, rate=14, streams=3, energy=1, mass=1, cost=0, desc="Basic ore retrieval."),
@@ -161,7 +161,7 @@ EQ = {
   dict(name="Vortex collector", reach=110, rate=70, streams=10, energy=4, mass=4, cost=2800, research="logistics1", desc="Short reach, enormous throughput."),
   dict(name="Long-reach tether", reach=360, rate=16, streams=3, energy=2, mass=2, cost=1900, research="graviton_basics", desc="Pulls ore from very far away."),
   dict(name="Swarm tractor", reach=240, rate=55, streams=14, energy=4, mass=3, cost=7500, research="swarm", mats=m(Drone_parts=1), desc="Many parallel micro-beams."),
-  dict(name="Singularity funnel", reach=420, rate=140, streams=20, energy=7, mass=3, cost=36000, research="singularity", mats=m(Dark_matter=2, Quantum_core=1), desc="Exotic: drags whole ore fields in."),
+  dict(name="Singularity funnel", reach=420, rate=140, streams=20, energy=7, mass=3, cost=36000, research="singularity", mats=m(Dark_matter=2, Quantum_core=1), craft=1, desc="Exotic: drags whole ore fields in."),
  ],
  "bay": [
   dict(name="Empty bay", drones=[], energy=0, mass=0, cost=0, desc="No companions."),
@@ -178,7 +178,7 @@ EQ = {
   dict(name="Active coolant loop", cool=15, buffer=110, energy=2, mass=2, cost=1200, desc="Pumped coolant for sustained mining."),
   dict(name="Cryogenic chiller", cool=30, buffer=120, energy=6, mass=5, cost=4800, research="cryo", mats=m(Coolant=10), desc="Industrial cooling for continuous plasma work."),
   dict(name="Thermal recycler", cool=12, buffer=130, recycle=0.5, energy=0, mass=3, cost=3400, research="thermal_reg", desc="Turns half of removed heat back into energy."),
-  dict(name="Phase-change sink", cool=40, buffer=300, energy=3, mass=2, cost=26000, research="singularity", mats=m(Exotic_alloy=1, Coolant=20), desc="Exotic heat sink."),
+  dict(name="Phase-change sink", cool=40, buffer=300, energy=3, mass=2, cost=26000, research="singularity", mats=m(Exotic_alloy=1, Coolant=20), craft=1, desc="Exotic heat sink."),
  ],
  "aux": [
   dict(name="None", energy=0, mass=0, cost=0, desc="Empty auxiliary mount."),
@@ -346,11 +346,11 @@ MEGA = [
 # anomalous desert ocean toxic magnetic.
 SYSTEMS = [
  dict(key="kepler", name="Kepler Reach", star="#ffe9a8", nebula=["#1b2d4f","#3a2f6b","#16485a"], desc="Home system. Gentle belts for a new corporation.", planets=[
-  dict(name="Terra", type="temperate", color="#3f92a7", shade="#244b6a", land="#61977c", count=84, hard=1, resources=[0,0,1,1,2,14,15], radius=1150),
-  dict(name="Vulcan", type="volcanic", color="#c26b42", shade="#643849", land="#f3a34d", count=115, hard=1.45, resources=[1,2,2,3,8,14,22], radius=1430),
-  dict(name="Cryos", type="frozen", color="#84d3df", shade="#3b6597", land="#d4e4f3", count=150, hard=2.1, resources=[9,9,10,4,3,25,23], radius=1650),
-  dict(name="Amethyst", type="crystalline", color="#9860bd", shade="#4b346f", land="#d791d0", count=190, hard=3, resources=[3,4,4,5,15,26], radius=1850),
-  dict(name="Hyperion", type="gas", color="#d4af70", shade="#76545a", land="#ead9a6", count=230, hard=4.3, resources=[4,5,6,11,10,24], radius=2100),
+  dict(name="Terra", type="temperate", color="#3f92a7", shade="#244b6a", land="#61977c", count=84, hard=1, resources=[0,0,1,1,2,14,15,19], radius=1150),
+  dict(name="Vulcan", type="volcanic", color="#c26b42", shade="#643849", land="#f3a34d", count=115, hard=1.45, resources=[1,2,2,3,8,14,22,19,18], radius=1430),
+  dict(name="Cryos", type="frozen", color="#84d3df", shade="#3b6597", land="#d4e4f3", count=150, hard=2.1, resources=[9,9,10,4,3,25,23,19,26], radius=1650),
+  dict(name="Amethyst", type="crystalline", color="#9860bd", shade="#4b346f", land="#d791d0", count=190, hard=3, resources=[3,4,4,5,15,26,18], radius=1850),
+  dict(name="Hyperion", type="gas", color="#d4af70", shade="#76545a", land="#ead9a6", count=230, hard=4.3, resources=[4,5,6,11,10,24,27], radius=2100),
   dict(name="Nyx", type="rogue", color="#717f9f", shade="#303753", land="#a2b2c4", count=280, hard=6, resources=[4,5,6,6,19,21], radius=2350),
   dict(name="Helios", type="metallic", color="#c7a55f", shade="#766042", land="#f3dba3", count=330, hard=8, resources=[5,6,11,7,18,20], radius=2600),
   dict(name="Oblivion", type="anomalous", color="#704a96", shade="#28213d", land="#e875a9", count=390, hard=11, resources=[6,7,7,12,29], radius=2850),
@@ -447,6 +447,102 @@ MASTERY = [
  dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+20% top speed, afterburner free"]),
 ]
 
+# ---------------------------------------------------------------- crafting
+# Every raw ore is either a money ore (always sold for credits, never used in
+# a recipe) or a crafting ore (kept as a material; the exchange buys it back
+# at half price). Tiers follow rarity: 1 Iron, 2 Titanium, 3 Cobalt,
+# 4 Iridium, 5 Exotic. A manufactured good takes the tier of its rarest input.
+MONEY = {"Stone", "Silver", "Gold", "Platinum", "Palladium", "Ruby", "Emerald", "Diamond", "Void crystal"}
+ORE_TIER = {
+ "Iron":1, "Copper":1, "Nickel":1, "Silicon":1, "Aluminium":1, "Ice":1, "Methane ice":1, "Nitrogen ice":1,
+ "Titanium":2, "Lithium":2, "Hydrogen":2, "Tungsten":2, "Thorium":2,
+ "Cobalt":3, "Crystal":3, "Uranium":3, "Helium-3":3,
+ "Iridium":4, "Void matter":4,
+ "Neutronium":5, "Dark matter":5, "Chronite":5, "Ancient relic":5,
+}
+TIER_NAMES = ["", "Iron", "Titanium", "Cobalt", "Iridium", "Exotic"]
+
+# New craft-only gear, appended so older equipment indices never move.
+EQ["weapon"].append(dict(name="Iron drill head", kind="beam", dmg=1.6, range=135, energy=4, heat=4, cost=0, mass=3, craft=1, desc="Hand-made drill head. Tough, simple and cheap to build."))
+EQ["weapon"].append(dict(name="Cobalt drill head", kind="beam", dmg=2.9, range=170, energy=7, heat=6, cost=0, mass=4, craft=1, desc="Cobalt-edged beam head: cuts hard rock fast."))
+EQ["cargo"].append(dict(name="Titanium cargo pod", cap=110, mass=3, energy=1, cost=0, craft=1, desc="+110 capacity in a light titanium shell."))
+EQ["engine"].append(dict(name="Cobalt thrusters", thrust=1.9, speed=1.6, turn=1.3, energy=3, mass=4, cost=0, craft=1, desc="Cobalt-lined nozzles: strong and quick."))
+EQ["reactor"].append(dict(name="Iridium core", output=30, capacitor=170, heat=0, mass=4, cost=0, craft=1, desc="Iridium-shielded core: strong, cool output."))
+
+# Hand-drawn 3x3 patterns: rows of three characters, legend maps a character
+# to a resource name (one unit per cell unless the legend gives [name, n]).
+SHAPED = [
+ dict(eq=["weapon", "Iron drill head"], rows=[" R ", "RWR", " N "], legend={"R":"Refined iron", "W":"Copper wire", "N":"Nickel"}),
+ dict(eq=["cargo", "Titanium cargo pod"], rows=["TTT", "T T", "TTT"], legend={"T":"Titanium alloy"}),
+ dict(eq=["weapon", "Cobalt drill head"], rows=[" C ", "CSC", " W "], legend={"C":["Cobalt", 2], "S":"Steel", "W":"Copper wire"}),
+ dict(eq=["engine", "Cobalt thrusters"], rows=["S S", "CMC", "C C"], legend={"S":"Steel", "C":["Cobalt", 2], "M":"Machinery"}),
+ dict(eq=["reactor", "Iridium core"], rows=["IXI", "XQX", "IXI"], legend={"I":["Iridium", 2], "X":"Titanium alloy", "Q":"Superconductor"}),
+]
+FILL = [4, 1, 7, 3, 5, 0, 2, 6, 8]
+
+def auto_grid(inp):
+    """Lay out an input dict {res index str: n} on the 3x3 grid."""
+    grid = [None] * 9
+    items = sorted(inp.items(), key=lambda kv: (-kv[1], int(kv[0])))
+    free = list(FILL)
+    left = len(items)
+    for k, n in items:
+        share = max(1, (len(free) - (left - 1)))
+        cells = 1
+        for c in range(min(share, n, 4), 0, -1):
+            if n % c == 0:
+                cells = c
+                break
+        for _ in range(cells):
+            grid[free.pop(0)] = [int(k), n // cells]
+        left -= 1
+    return grid
+
+def build_craft():
+    out = []
+    for r in RECIPES:
+        o = dict(key="r_" + r["key"], recipe=r["key"], grid=auto_grid(r["inp"]), out=r["out"])
+        if "research" in r:
+            o["research"] = r["research"]
+        out.append(o)
+    for sp in SHAPED:
+        grid = []
+        for row in sp["rows"]:
+            for ch in row:
+                if ch == " ":
+                    grid.append(None)
+                else:
+                    v = sp["legend"][ch]
+                    name, n = (v, 1) if isinstance(v, str) else v
+                    grid.append([RI[name], n])
+        slot, name = sp["eq"]
+        idx = [e["name"] for e in EQ[slot]].index(name)
+        out.append(dict(key="g_%s_%d" % (slot, idx), grid=grid, eq=[slot, idx]))
+    shaped = {tuple(sp["eq"]) for sp in SHAPED}
+    for slot, items in EQ.items():
+        for i, e in enumerate(items):
+            if e.get("craft") and (slot, e["name"]) not in shaped:
+                o = dict(key="g_%s_%d" % (slot, i), grid=auto_grid(e["mats"]), eq=[slot, i])
+                if "research" in e:
+                    o["research"] = e["research"]
+                out.append(o)
+    return out
+
+def res_tier(i, seen=()):
+    name = RES[i][0]
+    if name in ORE_TIER:
+        return ORE_TIER[name]
+    if RES[i][5] == "rock":
+        return 0
+    best = 1
+    for r in RECIPES:
+        if str(i) in r["out"] and r["key"] != "relic_study":
+            for k in r["inp"]:
+                if int(k) not in seen:
+                    best = max(best, res_tier(int(k), seen + (i,)))
+            return best
+    return best
+
 def validate():
     used = set()
     for r in RECIPES:
@@ -482,6 +578,13 @@ def validate():
     for b in STRUCTURES: need(b.get("research"), b["name"])
     for r in RECIPES: need(r.get("research"), r["key"])
     for mg in MEGA: need(mg.get("research"), mg["key"])
+    for k in used:
+        assert RES[k][0] not in MONEY, ("money ore used in a recipe", RES[k][0])
+    for r in RES:
+        if r[5] == "rock" and r[0] not in MONEY:
+            assert r[0] in ORE_TIER, ("crafting ore without a tier", r[0])
+    for c in build_craft():
+        assert sum(1 for x in c["grid"] if x) <= 9 and any(c["grid"]), c["key"]
     eq_total = sum(len(v) for v in EQ.values())
     assert eq_total >= 60, eq_total
     assert len(HULLS) >= 20
@@ -499,7 +602,9 @@ def main():
                 _e["cost"] = int(round(_e["cost"] * 1.5 / 50.0) * 50)
     unused, eq_total = validate()
     out = dict(
-        RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5]) for r in RES],
+        RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
+                  use="money" if r[0] in MONEY else "craft", tier=res_tier(i)) for i, r in enumerate(RES)],
+        CRAFT=build_craft(), TIER_NAMES=TIER_NAMES,
         RARITY=R, RECIPES=RECIPES, UP=UP, EQUIPMENT=EQ, HULLS=HULLS, UNITS=UNITS,
         STRUCTURES=STRUCTURES, TECH=TECH, UNIQUE=UNIQUE_BLUEPRINTS, MEGA=MEGA,
         SYSTEMS=SYSTEMS, ENV=ENV, FACTIONS=FACTIONS, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,

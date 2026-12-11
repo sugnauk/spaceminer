@@ -49,17 +49,41 @@ func refresh_needed():
 		if int(c.get("res", -1)) >= 0:
 			needed[int(c.res)] = true
 
-## Policy decision for delivered resources.
+## Delivered ore: money ores are always sold, crafting materials are always
+## kept (the exchange buys surplus back at half price when storage is full).
 func keep(i: int) -> bool:
-	var pol := str(g.S.policy[i])
-	if pol == "sell":
+	return not g.db.is_money(i)
+
+## Crafting materials trade at the exchange: bought at the market price,
+## sold back at half of it.
+const MATERIAL_SALE := 0.5
+
+func sell_material(i: int, n: int, wi: int, player := false) -> float:
+	return g.economy.sell(i, n, wi, player) * (MATERIAL_SALE if not g.db.is_money(i) else 1.0)
+
+func material_buy_price(i: int) -> float:
+	return ceilf(g.economy.price(i, int(g.S.current)))
+
+func buy_material(i: int, n: int) -> bool:
+	if g.db.is_money(i) or n <= 0:
 		return false
-	if pol == "keep":
-		return true
-	var have := int(g.S.stock[i])
-	if is_made(i):
-		return have < 200
-	return needed.has(i) and have < 500
+	if storage_cap() - stock_total() < n:
+		g.notify("Not enough storage for " + str(n) + " " + str(g.db.res(i).name), Color("#ff6b4a"))
+		return false
+	if not pay(material_buy_price(i) * n, {}):
+		return false
+	g.S.stock[i] = int(g.S.stock[i]) + n
+	g.audio.play("deliver", Vector2.ZERO)
+	return true
+
+func sell_stock(i: int, n: int) -> float:
+	n = mini(n, int(g.S.stock[i]))
+	if n <= 0:
+		return 0.0
+	g.S.stock[i] = int(g.S.stock[i]) - n
+	var cr := sell_material(i, n, int(g.S.current), true)
+	g.earn(cr)
+	return cr
 
 ## Deliver a hold: keep what industry needs, sell the rest. Empties `hold`.
 func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player := false) -> float:
@@ -69,10 +93,12 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	var revenue := 0.0
 	var room := storage_cap() - stock_total()
 	var kept := 0
+	var value := 0.0
 	for i in range(hold.size()):
 		var k := int(hold[i])
 		if k <= 0:
 			continue
+		value += float(g.db.res(i).value) * k
 		g.progress.discover(i, pos)
 		if keep(i) and room > 0:
 			var s := mini(k, room)
@@ -81,7 +107,7 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 			kept += s
 			k -= s
 		if k > 0:
-			revenue += g.economy.sell(i, k, wi, player)
+			revenue += sell_material(i, k, wi, player)
 		hold[i] = 0
 	for b in g.S.worlds[wi].structures:
 		if b.key == "refinery":
@@ -89,7 +115,8 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	bonus += g.galaxy.sell_bonus(wi)
 	revenue = round(revenue * (1.0 + bonus))
 	g.earn(revenue)
-	g.S.stats.sold = int(g.S.stats.get("sold", 0)) + n
+	g.S.stats.sold = int(g.S.stats.get("sold", 0)) + n - kept
+	g.S.stats.delivered = int(g.S.stats.get("delivered", 0)) + n
 	var f: Dictionary = flow_of(wi)
 	f.delivered = float(f.delivered) + n
 	if vis:
@@ -98,6 +125,8 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 		if kept > 0:
 			g.float_text(pos + Vector2(0, -48), "+" + str(kept) + " to stock", Color("#9fe8ff"))
 		g.audio.play("deliver", pos)
+	if g.goals:
+		g.goals.on_delivered(value, pos, player, vis)
 	return revenue
 
 ## ---- Animated intake -------------------------------------------------------
@@ -277,6 +306,8 @@ func build(key: String, wi: int) -> bool:
 	g.fx_explosion(pos, 26.0, -1)
 	refresh_needed()
 	g.progress.check_contracts()
+	if g.goals:
+		g.goals.add_xp(float(b.cost) / 20.0, pos if wi == int(g.S.current) else null)
 	return true
 
 ## Field drop-offs go out in the belt near the player; station modules attach
@@ -322,14 +353,21 @@ func has_inputs(r: Dictionary) -> bool:
 
 ## Auto mode: run the most valuable recipe whose inputs are in stock.
 func auto_recipe(building: String) -> Dictionary:
+	if g.goals:
+		var goal: Dictionary = g.goals.pick_recipe(building)
+		if not goal.is_empty():
+			return goal
 	var best: Dictionary = {}
 	var bv := -1.0
 	for r in available_recipes(building):
 		if not has_inputs(r):
 			continue
+		# most valuable first, but goods already piling up in stock give way,
+		# so one plant rotates through its recipes instead of starving the
+		# cheaper ones (refined iron used to wait forever behind copper wire)
 		var v := 0.0
 		for k in r.out:
-			v += float(g.db.res(int(k)).value) * int(r.out[k])
+			v += float(g.db.res(int(k)).value) * int(r.out[k]) / (1.0 + float(g.S.stock[int(k)]) / 40.0)
 		if v > bv:
 			bv = v
 			best = r
@@ -432,7 +470,7 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) + s
 			room -= s
 			if n - s > 0:
-				g.earn(g.economy.sell(int(k), n - s, wi, false))
+				g.earn(sell_material(int(k), n - s, wi, false))
 			if b.key == "refinery":
 				g.S.stats.refined = int(g.S.stats.get("refined", 0)) + n
 			else:
@@ -440,6 +478,8 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 			if int(k) == 42:
 				g.progress.unlock_achievement("quantum")
 			g.progress.discover(int(k), b.p)
+			if g.goals:
+				g.goals.on_crafted(int(k), n, wi, b.p)
 		var f: Dictionary = flow_of(wi)
 		f.processed = float(f.processed) + 1.0
 		if wi == int(g.S.current):
@@ -487,6 +527,8 @@ func mega_step(dt: float):
 			m.progress = 0.0
 			m.stage = int(m.stage) + 1
 			g.progress.unlock_achievement("mega_stage")
+			if g.goals:
+				g.goals.add_xp(float(s.credits) / 40.0 + 200.0)
 			if int(m.stage) >= def.stages.size():
 				g.notify(def.name + " complete!", Color("#ffd27a"))
 				g.progress.unlock_achievement("mega")
