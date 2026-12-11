@@ -165,7 +165,7 @@ func make_contract() -> Dictionary:
 		"rare":
 			var pool: Array = []
 			for i in available_resources():
-				if g.db.rarity(int(i)) >= 2:
+				if g.db.rarity(int(i)) >= 2 and not g.db.is_money(int(i)):
 					pool.append(int(i))
 			if pool.is_empty():
 				return {}
@@ -260,5 +260,8 @@ func complete(o: Dictionary):
 	g.S.stats.contracts = int(g.S.contracts.done)
 	g.notify("Contract fulfilled for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
+	if g.goals:
+		g.goals.add_xp(float(r.credits) / 30.0 + 40.0)
+		g.goals.toast("contract", "Contract fulfilled", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(float(r.credits) / 30.0 + 40.0)) + " XP", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")

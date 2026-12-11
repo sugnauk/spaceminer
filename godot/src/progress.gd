@@ -49,6 +49,9 @@ func research(key: String) -> bool:
 	g.industry.refresh_needed()
 	if g.S.research.size() >= 20:
 		unlock_achievement("research20")
+	if g.goals:
+		g.goals.add_xp(float(t.rp) * 0.5)
+		g.goals.toast("research", "Research complete", str(t.name), Color("#a6c8ff"))
 	return true
 
 ## First-time discoveries grant research points; rare+ finds get a banner.
@@ -62,6 +65,8 @@ func discover(i: int, pos: Vector2):
 			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + str(int(rp)) + " research", g.db.rarity_color(r), r)
 		else:
 			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + str(int(rp)) + " RP)", g.db.rarity_color(r))
+		if g.goals:
+			g.goals.add_xp(20.0 * (r + 1), pos if not g.smoke else null)
 		var ach := ["", "", "rare", "epic", "legendary", "mythic"]
 		if ach[r] != "":
 			unlock_achievement(ach[r])
@@ -152,6 +157,9 @@ func unlock_achievement(key: String):
 	for a in g.db.data.ACHIEVEMENTS:
 		if a.key == key:
 			g.notify("Achievement: " + a.name, Color("#ffb340"))
+			if g.goals:
+				g.goals.add_xp(60.0)
+				g.goals.toast("achievement", "Achievement: " + str(a.name), str(a.desc) + " · +60 XP", Color("#ffb340"))
 			g.audio.play("achievement", Vector2.ZERO)
 
 func units_total() -> int:
@@ -167,7 +175,7 @@ func check_achievements():
 	if n >= 100: unlock_achievement("fleet100")
 	if n >= 300: unlock_achievement("fleet300")
 	if int(g.S.stats.get("rocks", 0)) >= 1: unlock_achievement("first_rock")
-	if int(g.S.stats.get("sold", 0)) >= 1: unlock_achievement("first_sale")
+	if int(g.S.stats.get("sold", 0)) + int(g.S.stats.get("delivered", 0)) >= 1: unlock_achievement("first_sale")
 	if int(g.S.stats.get("refined", 0)) >= 1: unlock_achievement("refine")
 	if int(g.S.stats.get("manufactured", 0)) >= 1: unlock_achievement("component")
 	if float(g.S.earned) >= 1e6: unlock_achievement("million")
@@ -205,8 +213,8 @@ func tutorial_step():
 	match str(TUTORIAL[i].key):
 		"move": ok = g.S.player.length() > 150.0
 		"mine": ok = int(g.S.stats.get("rocks", 0)) >= 1 or g.ship.firing and g.ship.fire_time > 0.6
-		"collect": ok = g.total(g.S.cargo) > 0 or int(g.S.stats.get("sold", 0)) > 0
-		"sell": ok = int(g.S.stats.get("sold", 0)) > 0
+		"collect": ok = g.total(g.S.cargo) > 0 or int(g.S.stats.get("sold", 0)) + int(g.S.stats.get("delivered", 0)) > 0
+		"sell": ok = int(g.S.stats.get("sold", 0)) + int(g.S.stats.get("delivered", 0)) > 0
 		"upgrade":
 			for k in g.S.upgrades:
 				if int(g.S.upgrades[k]) > 0:
