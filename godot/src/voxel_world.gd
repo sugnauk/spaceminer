@@ -474,6 +474,7 @@ func volume(k: int) -> Dictionary:
 
 ## Rock volume k from its baked cache (assets/voxel/vx_rock_NN.vol, written
 ## by tools/bake_volumes.gd), falling back to decoding the volume texture.
+## Exports ship only the cache (export_presets.cfg leaves out *_vol.png).
 ## Decoding walks 96 x 96 x 64 voxels in script, about 50 ms a rock on a
 ## desktop and several times that in the browser, so the game ships the cache.
 ## Thread-safe: touches no scene or GPU state, so the preloader can run it on a

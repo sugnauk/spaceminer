@@ -11,7 +11,7 @@ const REF := Vector2(1920, 1080)          # splash picture coordinates
 const EMITTER := Vector2(1006, 600)       # mining laser tip
 const IMPACT := Vector2(1340, 682)        # where the beam hits the rock
 const STAR := Vector2(1511, 207)          # the glint after the logo
-const MAX_WAIT := 12.0                    # never hold the player longer than this
+const MAX_WAIT := 12.0                    # never hold the player longer than this (x2.5 in the browser)
 const TIPS := ["Warming up the mining lasers", "Compiling shaders", "Charting the belt", "Spinning up the drones"]
 
 var g
@@ -49,7 +49,7 @@ func done() -> bool:
 func _process(dt: float):
 	t += dt
 	var ld = g.loader
-	var loading: bool = ld != null and ld.busy() and t < MAX_WAIT
+	var loading: bool = ld != null and ld.busy() and t < MAX_WAIT * (2.5 if OS.has_feature("web") else 1.0)
 	if ld:
 		total = maxi(total, ld.pending())
 	if not loading and fade == 0.0:
@@ -89,7 +89,9 @@ func progress() -> float:
 	var ld = g.loader
 	if ld == null:
 		return 1.0
-	return clampf(1.0 - float(ld.pending()) / float(total), 0.0, 1.0) * 0.9 + (0.1 if g.visible else 0.0)
+	var p := clampf(1.0 - float(ld.pending()) / float(total), 0.0, 1.0) * 0.9 + (0.1 if g.visible else 0.0)
+	# in the browser the page's download bar fills the first 75% in the same place
+	return 0.75 + 0.25 * p if OS.has_feature("web") else p
 
 func _draw_view():
 	var size := view.size

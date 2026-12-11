@@ -234,7 +234,7 @@ func _ready():
 		# stream the first planet's art and compile shaders behind an animated
 		# screen instead of stalling the first frames of play
 		loader.warm_shaders()
-		loader.prepare_planet(int(S.current))
+		loader.prepare_planet(int(S.current), S.player)
 		if not "--no-loading" in OS.get_cmdline_user_args():
 			loading = preload("res://src/loading_screen.gd").new(self)
 			add_child(loading)

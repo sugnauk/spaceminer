@@ -256,11 +256,11 @@ const engine = new Engine(GODOT_CONFIG);
 		setStatusMode('progress');
 		engine.startGame({
 			'onProgress': function (current, total) {
-				// the download fills the first 90%; the game's own loading
+				// the download fills the first 75%; the game's own loading
 				// screen picks the bar up from there, in the same place
 				if (current > 0 && total > 0) {
 					statusFill.classList.remove('indeterminate');
-					statusFill.style.width = (90 * current / total).toFixed(1) + '%';
+					statusFill.style.width = (75 * current / total).toFixed(1) + '%';
 					const mb = (n) => (n / 1048576).toFixed(1);
 					statusText.textContent = current >= total
 						? 'Starting engine'

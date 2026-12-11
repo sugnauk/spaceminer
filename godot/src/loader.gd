@@ -22,6 +22,10 @@ const MODE_ART := {"station_interior": ["vx_int_", "vx_chr_", "vx_holo_"], "race
 ## Rock images up to this size are cheap (about 2 ms) and are still built on
 ## the spot when a fragment appears; bigger ones always go through the loader.
 const SYNC_ROCK_N := 48
+## Rock images prepared before a planet is shown: those within this distance
+## of the camera (the default play view is about 1,100 units across).
+const NEAR_ROCKS := 1000.0
+var later_rocks := -1         # planet whose remaining rock images load in play
 
 var g
 var threads := false
@@ -41,6 +45,7 @@ var stats := {"sprites": 0, "rocks": 0, "shaders": 0, "jobs": 0, "misses": 0}
 ## needs instead of loading the whole art set up front.
 const WARM_CACHE := "user://warm_cache.json"
 var learned := {}
+var preloading := false
 var learned_dirty := false
 var learned_t := 0.0
 
@@ -68,9 +73,11 @@ func context() -> String:
 	return "planet:" + str(int(g.S.current))
 
 func _on_miss(name_: String):
-	stats.misses += 1
-	if g.perf:
-		g.perf.note("sprite:" + name_)
+	if not preloading:
+		# loaded mid-frame: a hitch the loader did not see coming
+		stats.misses += 1
+		if g.perf:
+			g.perf.note("sprite:" + name_)
 	var ctx := context()
 	var list: Array = learned.get(ctx, [])
 	if not name_ in list:
@@ -131,7 +138,11 @@ func want_sprite(name: String):
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 			tex_wait[name] = path
 			return
-	jobs.append(func(): v.sprite(name); stats.sprites += 1)
+	jobs.append(func():
+		preloading = true
+		v.sprite(name)
+		preloading = false
+		stats.sprites += 1)
 
 ## The space art for the play view, in first-use order. On PC all of it
 ## streams in on worker threads (about 70 MB of textures); the browser build
@@ -144,7 +155,10 @@ func want_space_art(wi := -1):
 			want_sprite(n)
 		return
 	var vw = g.vworld
-	var base: Array = [vw.hull_name(), "vx_station", "vx_crusher", "vx_cargo_pod"] + names_with(["vx_refinery", "vx_drone_"])
+	# the station ring and its furniture show on every planet (about 14 MB);
+	# faction ships and outposts come from what earlier visits learned
+	var base: Array = [vw.hull_name()] + names_with(["vx_station", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
+		"vx_struct_", "vx_unit_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_"])
 	var w: Dictionary = g.S.worlds[wi]
 	for u in w.units:
 		base.append(vw.unit_name(str(g.db.unit(int(u.kind)).key)))
@@ -165,19 +179,25 @@ func want_mode_art(mode: String):
 			want_sprite(n)
 
 ## Everything a planet needs on screen: its belt, rock images, space art.
-func prepare_planet(wi: int):
+## Rock images near `at` (where the camera will be) come first; the rest of
+## the belt follows in the background once play starts (see _process).
+func prepare_planet(wi: int, at := Vector2.ZERO):
 	if g.vworld == null:
 		return
 	g.rocks.ensure(wi)
 	want_space_art(wi)
-	want_rocks(wi)
+	want_rocks(wi, at, NEAR_ROCKS)
+	later_rocks = wi
 
-## Rock images for every rock on a planet (fragments are built as they appear).
-func want_rocks(wi: int):
+## Rock images for a planet's rocks within `radius` of `at` (all of them by
+## default); fragments are built as they appear.
+func want_rocks(wi: int, at := Vector2.ZERO, radius := INF):
 	var vw = g.vworld
 	if vw == null:
 		return
 	for r in g.S.worlds[wi].rocks:
+		if radius < INF and (r.p as Vector2).distance_to(at) > radius:
+			continue
 		var k: int = vw.variant(r)
 		if not vw.vols.has(k):
 			vw.volume(k)          # about 1 ms from the baked cache
@@ -258,7 +278,9 @@ func _process(dt: float):
 		learned_t = 0.0
 		save_learned()
 	var t0 := Time.get_ticks_usec()
-	var limit := (12.0 if covered() else budget_ms) * 1000.0
+	# a loading screen can spend most of the frame (it still animates at
+	# 20+ fps); a sequence keeps its animation smooth; play gets a sliver
+	var limit := (40.0 if g.get("loading") != null and is_instance_valid(g.loading) else (12.0 if covered() else budget_ms)) * 1000.0
 	# finished threaded texture loads: hand them to the voxel layer
 	for name_ in tex_wait.keys():
 		var path: String = tex_wait[name_]
@@ -285,6 +307,12 @@ func _process(dt: float):
 			stats.rocks += 1
 		if Time.get_ticks_usec() - t0 > limit:
 			return
+	# once a planet is on screen and its near rocks are done, queue the rest
+	if later_rocks >= 0 and not covered() and jobs.is_empty() and rock_wait.is_empty():
+		var wi := later_rocks
+		later_rocks = -1
+		if wi == int(g.S.current):
+			want_rocks(wi)
 	# main-thread jobs (the browser build does everything here)
 	while not jobs.is_empty() and Time.get_ticks_usec() - t0 < limit:
 		var j: Callable = jobs.pop_front()
