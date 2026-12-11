@@ -129,6 +129,7 @@ func draw_world(node):
 	draw_player()
 	draw_effects()
 	draw_foreground(vs)
+	draw_near_rocks(vs)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
@@ -156,6 +157,43 @@ func draw_foreground(vs: Vector2):
 		var p: Vector2 = tl + Vector2(sp.x / 1600.0 * vs.x, sp.y / 1000.0 * vs.y)
 		var sz: float = (2.0 + floorf(float(m[1]) * 3.0)) / g.zoom
 		ci.draw_rect(Rect2(p, Vector2(sz, sz)), Color(0.75, 0.82, 0.95, 0.07 + 0.08 * float(m[1])))
+
+## Out-of-focus asteroids above the play plane, between camera and ring.
+## They slide past faster than the world and scale up with their height,
+## and fade out toward the middle of the screen so they never hide play.
+var near_rocks: Array = []     # [radius fraction, angle, height, tex]
+var near_planet := -1
+func draw_near_rocks(vs: Vector2):
+	var wi := int(g.S.current)
+	var p: Dictionary = g.db.planets[wi]
+	if near_planet != wi:
+		near_planet = wi
+		near_rocks.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(p.seed) + 77
+		for k in range(16):
+			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
+			near_rocks.append([0.45 + rng.randf() * 0.65, rng.randf() * TAU, 0.45 + rng.randf() * 0.5, ImageTexture.create_from_image(img)])
+	var R := float(p.radius)
+	var cam: Vector2 = g.camera.position
+	var motion := 0.4 if g.settings.get("motion", false) else 1.0
+	var centre := cam
+	var reach := vs.length() * 0.5
+	for n in near_rocks:
+		var d := R * float(n[0])
+		var om := 18.0 * sqrt(1150.0 / d) / d
+		var pr := Vector2.from_angle(float(n[1]) + g.time * om) * d
+		var k: float = float(n[2]) * motion
+		var pos := cam + (pr - cam) * (1.0 + k)
+		var tx: Texture2D = n[3]
+		var sc := PX * (1.0 + k * 2.0)
+		var rad := tx.get_size().x * sc * 0.5
+		if not view.grow(rad).has_point(pos):
+			continue
+		var off := clampf(((pos - centre).length() - reach * 0.35) / (reach * 0.55), 0.0, 1.0)
+		if off <= 0.0:
+			continue
+		tex(tx, pos, float(n[1]) * 3.0 + g.time * 0.05, sc, Color(0.1, 0.105, 0.14, 0.9 * off))
 
 func flicker(seed_v: float) -> float:
 	return 0.8 + 0.2 * sin(g.time * 37.0 + seed_v * 13.0) + 0.1 * sin(g.time * 91.0 + seed_v)

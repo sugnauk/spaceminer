@@ -44,8 +44,8 @@ func _draw():
 	var PR := float(g.db.planets[wi].radius)
 	var pc := Color(g.db.planets[wi].color)
 	draw_arc(c, PR * 0.75 * s, 0, TAU, 48, Color(0.75, 0.68, 0.55, 0.08 * (1.0 - g.rocks.clearance(wi) * 0.8)), PR * 0.5 * s)
-	draw_circle(c, PR * 0.4 * s, pc.darkened(0.45))
-	draw_circle(c - Vector2(1, 1) * PR * 0.08 * s, PR * 0.3 * s, pc.darkened(0.2))
+	draw_circle(c, PR * 0.62 * s, pc.darkened(0.45))
+	draw_circle(c - Vector2(1, 1) * PR * 0.12 * s, PR * 0.48 * s, pc.darkened(0.2))
 	for k in range(8):
 		var a := k * TAU / 8.0
 		draw_line(c + Vector2.from_angle(a) * float(g.db.planets[wi].radius) * 0.45 * s, c + Vector2.from_angle(a) * R, Color(0.4, 0.6, 0.8, 0.15), 1.0)

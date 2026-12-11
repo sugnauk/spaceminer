@@ -10,13 +10,20 @@ const PLANET_SHADER := preload("res://shaders/planet.gdshader")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
 const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
-const SIZE := 0.4           # planet radius as a fraction of the belt radius
-const PARALLAX := 0.18      # fraction of camera motion the planet follows
+const SIZE := 0.62          # planet radius as a fraction of the belt radius
+const PARALLAX := 0.3       # fraction of camera motion the planet follows (its depth)
+const RING_H := 1.3         # ring plane height above the planet centre, in planet radii
+## Depth layers of decorative ring debris between the planet and the play
+## plane: [parallax, count, brightness]. Deeper = slower, smaller, hazier.
+const LAYERS := [[0.2, 320, 0.42], [0.1, 200, 0.62]]
 
 var g
 var planet_rect: ColorRect
 var ring_rect: ColorRect
 var orbit: Node2D           # habitat / industrial rings around the planet
+var debris: Node2D          # deep ring debris (parallax layers)
+var debris_items: Array = []   # [layer, radius fraction, angle, tex index, spin]
+var debris_tex: Array = []
 var planet_i := -1
 var radius := 460.0
 
@@ -35,6 +42,9 @@ func _init(game):
 	orbit = Node2D.new()
 	orbit.draw.connect(_draw_orbit)
 	add_child(orbit)
+	debris = Node2D.new()
+	debris.draw.connect(_draw_debris)
+	add_child(debris)
 	ring_rect = ColorRect.new()
 	ring_rect.material = ShaderMaterial.new()
 	ring_rect.material.shader = RING_SHADER
@@ -116,6 +126,11 @@ func set_planet(i: int):
 	m.set_shader_parameter("cloud_amt", cloud_amt)
 	m.set_shader_parameter("sea", sea)
 	m.set_shader_parameter("edge_glow", edge)
+	m.set_shader_parameter("ring_r", 1.0 / SIZE)
+	m.set_shader_parameter("ring_h", RING_H)
+	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
+	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
+	build_debris(p, i)
 	# ring dust: tinted by the planet's dominant mineral tones
 	var rh := roundf(R * 1.12 / PX) * PX
 	ring_rect.size = Vector2(rh, rh) * 2.0
@@ -140,7 +155,9 @@ func step():
 	var pm: ShaderMaterial = planet_rect.material
 	pm.set_shader_parameter("lights", clampf((clear - 0.05) * 1.25, 0.0, 1.0))
 	ring_rect.material.set_shader_parameter("clear", clear)
+	pm.set_shader_parameter("clear", clear)
 	orbit.queue_redraw()
+	debris.queue_redraw()
 
 ## Orbital habitat ring (planet cleared) and the industrial ring megastructure,
 ## both circling the planet at its depth.
@@ -171,3 +188,46 @@ func _draw_orbit():
 			var q := (c + Vector2.from_angle(a) * rr2).round()
 			orbit.draw_rect(Rect2(q - Vector2(4, 4), Vector2(8, 8)), Color("#8a7a5a"))
 			orbit.draw_rect(Rect2(q - Vector2(4, 4), Vector2(8, 3)), Color("#d0b080"))
+
+## Decorative debris: small rocks in the planet's tones, deeper in the ring
+## than the play plane. Purely visual; it holds no ore and never changes.
+func build_debris(p: Dictionary, wi: int):
+	debris_tex.clear()
+	debris_items.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed) + 515
+	var res: Array = p.get("resources", [0])
+	for k in range(10):
+		var t := int(res[k % res.size()])
+		var rd: Dictionary = g.db.res(t)
+		var img: Image = P.rock(k % P.SHAPES, k % 4, Color(rd.color), str(rd.get("cat", "metal")), Color(rd.color).darkened(0.3), str(p.type), false)
+		debris_tex.append(ImageTexture.create_from_image(img))
+	for li in range(LAYERS.size()):
+		for k in range(int(LAYERS[li][1])):
+			var rf := 0.5 + sqrt(rng.randf()) * 0.52
+			debris_items.append([li, rf, rng.randf() * TAU, rng.randi() % debris_tex.size(), rng.randf() * TAU])
+
+func _draw_debris():
+	if debris_items.is_empty() or g.camera == null:
+		return
+	var R := float(g.db.planets[planet_i].radius)
+	var cam: Vector2 = g.camera.position
+	var vs: Vector2 = get_viewport_rect().size / g.zoom
+	var view := Rect2(cam - vs / 2.0, vs).grow(40)
+	var t: float = g.time
+	var fade: float = 1.0 - g.rocks.clearance(planet_i) * 0.7
+	for it in debris_items:
+		var L: Array = LAYERS[it[0]]
+		var f: float = L[0] * motion()
+		var d: float = R * float(it[1])
+		var om := 18.0 * sqrt(1150.0 / d) / d
+		var pr := Vector2.from_angle(float(it[2]) + t * om) * d
+		var pos := (pr * (1.0 - f) + cam * f).round()
+		if not view.has_point(pos):
+			continue
+		var tx: Texture2D = debris_tex[it[3]]
+		var b: float = L[2]
+		var haze := Color(b * 0.92, b * 0.95, b * 1.1, fade)
+		debris.draw_set_transform(pos, float(it[4]) + t * 0.1, Vector2.ONE)
+		debris.draw_texture(tx, -tx.get_size() / 2.0, haze)
+	debris.draw_set_transform(Vector2.ZERO)

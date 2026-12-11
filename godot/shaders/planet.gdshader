@@ -18,6 +18,11 @@ uniform float lights = 0.0;
 uniform float edge_glow = 0.0;
 uniform float spin = 0.006;
 uniform vec3 light_dir = vec3(-0.55, -0.6, 0.58);
+uniform float relief = 0.6;       // strength of terrain bump lighting
+uniform float ring_r = 1.6;       // ring outer radius in planet radii
+uniform float ring_h = 1.3;       // height of the ring plane above the planet centre, planet radii
+uniform float ring_seed = 0.0;
+uniform float clear = 0.0;        // ring clearance: its shadow fades with the dust
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.13));
@@ -79,6 +84,28 @@ vec3 voro(vec3 p) {
 vec3 ramp(float v, int start, int count) {
 	int i = start + int(clamp(v, 0.0, 0.999) * float(count));
 	return pal[i].rgb;
+}
+
+float rh1(float x) {
+	return fract(sin(x * 127.1 + ring_seed * 3.7) * 43758.5453);
+}
+
+float rn1(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(rh1(i), rh1(i + 1.0), f);
+}
+
+// Same radial lanes as ring.gdshader, so the shadow matches the dust.
+float ring_density(float r) {
+	if (r < 0.42 || r > 1.1) {
+		return 0.0;
+	}
+	float d = rn1(r * 9.0) * 0.4 + rn1(r * 41.0) * 0.4 + rn1(r * 140.0) * 0.25;
+	d *= smoothstep(0.42, 0.53, r) * (1.0 - smoothstep(0.97, 1.1, r));
+	d *= smoothstep(0.08, 0.2, abs(fract(r * 6.3 + 0.37) - 0.5));
+	return d;
 }
 
 vec3 turn(vec3 n, float ang) {
@@ -189,20 +216,55 @@ void fragment() {
 			}
 			land = true;
 		}
+		bool water = kind == 0 && !land && r >= 0.13;
+		// terrain relief: bend the normal along the height field's gradient
+		vec3 nb = n;
+		if (relief > 0.0 && !water) {
+			float e = 0.035;
+			vec3 grad = vec3(fbm(sp + vec3(e, 0.0, 0.0), 4), fbm(sp + vec3(0.0, e, 0.0), 4), fbm(sp + vec3(0.0, 0.0, e), 4)) - vec3(fbm(sp, 4));
+			grad /= e;
+			grad = vec3(cos(-TIME * spin) * grad.x - sin(-TIME * spin) * grad.y, sin(-TIME * spin) * grad.x + cos(-TIME * spin) * grad.y, grad.z);
+			nb = normalize(n - (grad - n * dot(grad, n)) * relief * 0.12);
+		}
+		float cshadow = 0.0;
 		if (cloud_amt > 0.0) {
 			vec3 cs = turn(n, TIME * spin * 1.7);
 			float c = fbm(cs * 3.1 + vec3(seed + 20.0), 4);
 			if (c > 1.0 - cloud_amt * 0.5) {
 				col = mix(col, cloud.rgb, c > 1.0 - cloud_amt * 0.32 ? 0.9 : 0.55);
 				land = false;
+				water = false;
+				nb = n;
+			} else {
+				// clouds cast shadows a little way from the sun
+				vec3 cs2 = turn(normalize(n - L * 0.05), TIME * spin * 1.7);
+				if (fbm(cs2 * 3.1 + vec3(seed + 20.0), 4) > 1.0 - cloud_amt * 0.5) {
+					cshadow = 1.0;
+				}
 			}
 		}
+		// the ring casts its lanes across the planet: trace toward the sun
+		float rshadow = 0.0;
+		float t = (ring_h - n.z) / max(L.z, 0.05);
+		vec2 hit = n.xy + L.xy * t;
+		rshadow = ring_density(length(hit) / ring_r) * (1.0 - clear * 0.85);
 		// banded terminator lighting, cool night side
-		float lit = clamp(dot(n, L) * 0.95 + 0.22, 0.0, 1.0);
-		float band = floor(lit * 5.0 + 0.35) / 5.0;
-		vec3 shaded = col * mix(0.16, 1.0, band) + vec3(0.015, 0.025, 0.06) * (1.0 - band);
-		if (n.z < 0.3 && lit > 0.35) {
-			shaded = mix(shaded, rim.rgb, 0.28);
+		float lit = clamp(dot(nb, L) * 0.95 + 0.22, 0.0, 1.0);
+		lit *= 1.0 - cshadow * 0.3;
+		lit *= 1.0 - floor(rshadow * 3.0) / 3.0 * 0.45;
+		float band = floor(lit * 6.0 + 0.35) / 6.0;
+		vec3 shaded = col * mix(0.13, 1.0, band) + vec3(0.015, 0.025, 0.06) * (1.0 - band);
+		// atmospheric haze thickens toward the limb on the day side
+		float limb = pow(1.0 - n.z, 2.0);
+		float day = clamp(dot(n, L) + 0.3, 0.0, 1.0);
+		shaded = mix(shaded, rim.rgb * 0.9, floor(limb * day * 4.0) / 4.0 * 0.55);
+		// sun glint on open water
+		if (water) {
+			vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
+			float spec = pow(max(dot(n, hv), 0.0), 60.0) * (1.0 - rshadow);
+			if (spec > 0.25) {
+				shaded = mix(shaded, vec3(1.0, 0.97, 0.88), spec > 0.6 ? 0.75 : 0.35);
+			}
 		}
 		shaded = mix(shaded, emit, clamp(em, 0.0, 1.0));
 		// civilisation: lights appear on dark land as the ring is cleared
