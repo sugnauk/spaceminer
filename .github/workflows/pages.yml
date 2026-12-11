@@ -1,0 +1,68 @@
+name: Deploy Godot Web to Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/pages.yml'
+      - 'index.html'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.8-rc3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and templates
+        run: |
+          BASE="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl --fail --location --retry 3 "$BASE/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          curl --fail --location --retry 3 "$BASE/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/4.8.rc3"
+      - name: Import and test
+        run: |
+          godot --headless --path godot --editor --import --quit
+          timeout 60 godot --headless --path godot -- --smoke
+      - name: Export Web
+        run: |
+          mkdir -p godot/build/web
+          godot --headless --path godot --export-release Web build/web/index.html
+          test -s godot/build/web/index.html
+          test -s godot/build/web/index.wasm
+          test -s godot/build/web/index.pck
+          mkdir -p godot/build/web/classic
+          cp index.html godot/build/web/classic/index.html
+          touch godot/build/web/.nojekyll
+      - name: Upload downloadable web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Beltbreaker-Godot-Web
+          path: godot/build/web/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: godot/build/web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
