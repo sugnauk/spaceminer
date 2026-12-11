@@ -20,6 +20,7 @@ func ok(cond: bool, what: String):
 func fresh():
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
+	g.fleet.c_pr = {}
 	g.industry.flow = {}
 	g.rebuild_all()
 	g.ship.compute()
@@ -32,7 +33,7 @@ func run():
 		return
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
-		test_processing, test_market, test_contracts, test_ship, test_units, test_save, test_offline, test_progression,
+		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
 		test_galaxy, test_fuel, test_layout_v6, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
@@ -684,6 +685,38 @@ func test_units():
 	for u in w.units:
 		tasks[g.fleet.task(u)] = true
 	ok(tasks.size() >= 2, "units report distinct tasks")
+
+## Mass fleets: prices and power draw climb steeply, an underpowered grid
+## weakens the fleet, and upgrades are the efficient way to scale.
+func test_fleet_scaling():
+	var w: Dictionary = g.world()
+	var c0: int = g.unit_cost(0)
+	for i in range(10):
+		w.units.append(g.fleet.new_unit(0, Vector2.ZERO))
+	var c10: int = g.unit_cost(0)
+	for i in range(20):
+		w.units.append(g.fleet.new_unit(0, Vector2.ZERO))
+	var c30: int = g.unit_cost(0)
+	print("  drone price: 1st %d, 11th %d, 31st %d" % [c0, c10, c30])
+	ok(c10 >= c0 * 8 and c30 >= c10 * 6, "drone prices climb steeply with fleet size")
+	var p30: float = g.industry.fleet_power(0)
+	for i in range(30):
+		w.units.append(g.fleet.new_unit(0, Vector2.ZERO))
+	var p60: float = g.industry.fleet_power(0)
+	ok(p60 > p30 * 3.0, "fleet power draw grows faster than fleet size (%.1f -> %.1f)" % [p30, p60])
+	g.fleet.c_pr.erase(0)
+	var dm_low: float = g.fleet.damage_mult(0)
+	ok(g.industry.power_ratio(0) < 1.0 and dm_low < 1.0, "an underpowered grid weakens the fleet (x%.2f)" % dm_low)
+	g.S.upgrades.fleetPower = 8
+	ok(g.industry.fleet_power(0) < p60 * 0.5, "Fleet power routing cuts vehicle draw")
+	g.S.upgrades.fleetPower = 0
+	for i in range(4):
+		w.structures.append({"key": "power", "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	g.fleet.c_pr.erase(0)
+	ok(is_equal_approx(g.fleet.damage_mult(0), 1.0), "power stations restore full fleet output")
+	g.S.upgrades.droneTech = 4
+	g.fleet.c_pr.erase(0)
+	ok(is_equal_approx(g.fleet.damage_mult(0), 2.4), "Drone engineering gives +35% per level")
 
 # ------------------------------------------------------------------- save
 

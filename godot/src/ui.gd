@@ -1057,6 +1057,8 @@ func build_fleet_tab():
 			option(res_names, maxi(0, res_ids.find(int(f.pref))), func(i): f.pref = res_ids[i])]))
 	body.add_child(btn("+ New fleet", func(): g.S.fleets.append({"name": "Fleet " + str(g.S.fleets.size() + 1), "sector": -1, "behavior": "balanced", "pref": -1}), g.S.fleets.size() >= 8, "", 8))
 	body.add_child(header("Build vehicles"))
+	var fpw: Vector2 = g.industry.power(wi)
+	body.add_child(wrap_lbl("Vehicles draw %d of this planet's %d power (grid demand %d). Each extra vehicle raises every vehicle's draw; an underpowered grid slows the fleet and cuts its mining. Prices climb steeply with each unit of a kind." % [int(g.industry.fleet_power(wi)), int(fpw.x), int(fpw.y)], 8, C_BAD if fpw.x < fpw.y else C_DIM, 600))
 	body.add_child(hbox([lbl("Assign new vehicles to:", 8, C_DIM), option(fleet_names, build_fleet, func(i): build_fleet = i)]))
 	for k in range(g.db.data.UNITS.size()):
 		var u: Dictionary = g.db.unit(k)
@@ -1065,7 +1067,7 @@ func build_fleet_tab():
 		var mats: Dictionary = u.get("mats", {})
 		var b := btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8)
 		b.custom_minimum_size.x = 120
-		var stats := str(u.role).to_upper() + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
+		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
 		var inf := vbox([lbl(u.name + "  ×" + str(counts.get(k, 0)), 8, C_TEXT if lock == "" else C_DIM), wrap_lbl(u.desc, 8, C_DIM, 300), lbl(stats + ("   " + lock if lock != "" else ""), 8, C_BAD if lock != "" else C_DIM)])
 		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var ic := icon(g.drawer.unit_sprite(k).tex, 2.0)
@@ -1124,7 +1126,7 @@ func build_industry():
 	var wi := int(g.S.current)
 	var w: Dictionary = g.world()
 	var pw: Vector2 = g.industry.power(wi)
-	body.add_child(lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, C_BAD if pw.x < pw.y else C_DIM))
+	body.add_child(lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand (vehicles " + str(int(g.industry.fleet_power(wi))) + ")" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, C_BAD if pw.x < pw.y else C_DIM))
 	body.add_child(header("Station position on the ring"))
 	var local: int = g.rocks.local_ore(wi)
 	var total: int = g.rocks.remaining(w)

@@ -53,8 +53,10 @@ func move_cargo(from: Array, to: Array, n: int, cap: int) -> int:
 			room -= k
 	return moved
 
+## Brownout: an underpowered grid slows vehicles (down to half speed) and
+## cuts their mining damage in proportion to the shortfall.
 func speed(u: Dictionary, wi: int) -> float:
-	var s := float(spec(u).spd)
+	var s := float(spec(u).spd) * (0.5 + 0.5 * c_power(wi))
 	if g.has_tech("chrono"):
 		s *= 1.2
 	if g.mega_done("logistics_gate"):
@@ -63,8 +65,15 @@ func speed(u: Dictionary, wi: int) -> float:
 		s *= 1.15
 	return s
 
+var c_pr := {}   # wi -> grid power ratio, refreshed once per world step
+
+func c_power(wi: int) -> float:
+	if not c_pr.has(wi):
+		c_pr[wi] = g.industry.power_ratio(wi)
+	return float(c_pr[wi])
+
 func damage_mult(wi: int) -> float:
-	var m := 1.0 + int(g.S.upgrades.droneTech) * 0.25
+	var m := (1.0 + int(g.S.upgrades.droneTech) * 0.35) * c_power(wi)
 	if g.has_tech("swarm_coord"):
 		m *= 1.15
 	if wi == int(g.S.current):
@@ -194,6 +203,7 @@ var c_centres := {}
 func step_world(wi: int, dt: float, vis: bool):
 	var w: Dictionary = g.S.worlds[wi]
 	rebuild_claims(wi)
+	c_pr[wi] = g.industry.power_ratio(wi)
 	c_dm = damage_mult(wi)
 	c_transports = []
 	c_centres = {}
