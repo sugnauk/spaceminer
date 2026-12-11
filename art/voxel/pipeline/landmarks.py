@@ -1145,6 +1145,173 @@ def build_dec_pdturret_base():
 
 # ================================================================ main
 
+# ================================================================ rockhold
+# Mining colony dug into a large asteroid: terraced cuts, lit window bands in
+# the rock faces, a hangar mouth on the camera side, a habitat dome and drill
+# rigs on top, an ore conveyor down to a loading pad.
+
+
+def build_rockhold():
+    m = V.Model(104, 90, 40)
+    L = KL.Lights()
+    x, y, z = m._grid()
+    rnd = np.random.default_rng(11)
+    # lumpy body: ellipsoid plus a few blobs, warped by low-frequency noise
+    warp = (np.sin(x * 0.21 + 1.3) * np.cos(y * 0.17) + np.sin(y * 0.33 + z * 0.2)) * 0.09
+    d = ((x + 6) / 40.0) ** 2 + ((y - 2) / 34.0) ** 2 + ((z + 4) / 34.0) ** 2 + warp
+    body = d <= 1.0
+    for (cx, cy, cz, r) in ((22, 14, 6, 18), (-30, -12, 2, 16), (8, -20, 0, 17)):
+        body |= ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) <= r * r
+    body &= z <= 33
+    # terraces: flat dug shelves at three heights
+    X, Y = m.xy()
+    R = np.hypot(X + 6, Y - 2)
+    body &= ~((z > 26) & (R[:, :, None] > 14))
+    body &= ~((z > 18) & (R[:, :, None] > 26) & (Y[:, :, None] < 10))
+    rock = np.array([M["rock1"], M["rock2"], M["rock3"], M["rock4"]])
+    m.g[body] = rock[rnd.integers(0, 4, size=body.shape)][body]
+    h = m.heights()
+    # terrace floors paved
+    m.paint_top((h == 27) | (h == 19), "deck")
+    m.paint_top(((h == 27) | (h == 19)) & ((np.floor(X) + np.floor(Y)) % 6 == 0), "deck2")
+    # window bands cut into the south-facing rock
+    for zz in (8, 12, 16, 22, 30):
+        for i in range(m.sx):
+            for j in range(m.sy):
+                k = zz
+                if k >= m.sz or not m.g[i, j, k]:
+                    continue
+                if j > 0 and m.g[i, j - 1, k] == 0 and (i + zz) % 4 != 0:
+                    m.g[i, j, k] = M["window"] if (i // 3 + zz) % 3 else M["window_dim"]
+    # hangar mouth on the south face, framed with hazard and lamps
+    hx0, hx1 = -20, -2
+    for (i, j) in zip(*np.nonzero((X >= hx0) & (X <= hx1))):
+        col = m.g[i, :, 4:13]
+        occ = np.nonzero(col.any(axis=1))[0]
+        if occ.size:
+            j0 = occ[0]
+            m.g[i, j0:j0 + 10, 4:13] = 0
+            m.g[i, j0 + 10, 4:13] = M["dark"]
+            m.g[i, j0:j0 + 10, 3] = M["deck2"]
+            m.g[i, j0, 13] = M["hazard" if (i // 2) % 2 else "hazard_k"]
+            if (i % 6) == 0:
+                L.add(m, X[i, 0], j0 - m.sy / 2 + 0.5, 13, "lamp_amber")
+    # habitat dome on the top terrace
+    m.ellipsoid((-6, 2, 27), (9, 9, 7), "glass", only_empty=True)
+    m.cylinder((-6, 2, 27), 9.5, 1, "z", "white2")
+    for q in range(8):
+        a = q * TAU / 8
+        L.add(m, -6 + 9.5 * math.cos(a), 2 + 9.5 * math.sin(a), 28, "cyan")
+    # drill rigs on the shelves: lattice tower with a lit drill head
+    for (rx, ry) in ((26, 10), (-34, -8), (14, -18)):
+        i, j = K.idx(m, rx, ry)
+        base = int(m.heights()[i, j]) if K.inside(m, i, j) else 0
+        m.box(rx - 3, ry - 3, base, rx + 3, ry + 3, base + 1, "gunmetal")
+        for (dx, dy) in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+            K.column(m, rx + dx, ry + dy, base + 1, min(base + 11, m.sz - 3), "steel2")
+        m.box(rx - 2, ry - 2, base + 4, rx + 2, ry + 2, base + 4, "orange")
+        m.box(rx - 2, ry - 2, min(base + 11, m.sz - 3), rx + 2, ry + 2, min(base + 12, m.sz - 2), "orange2")
+        K.column(m, rx, ry, base - 2, base + 1, "laser")
+        L.add(m, rx, ry, min(base + 13, m.sz - 1), "lamp_red")
+    # ore conveyor from the hangar down to a loading pad on the south-east
+    for t in range(40):
+        f = t / 39.0
+        cx, cy = -10 + f * 40, -30 - f * 6
+        K.vox(m, cx, cy, 4, "gunmetal")
+        K.vox(m, cx, cy - 1, 4, "gunmetal")
+        K.vox(m, cx, cy, 5, "ore_grey" if t % 3 else "copper")
+    lamps = K2.round_pad(m, 36, -30, 9.0, 3, accent="orange", n_lamps=6)
+    for (lx, ly) in lamps:
+        L.pts.append((lx, ly, 3))
+    KL.shuttle(m, 36, -30, 3, 0.6, L=12, W=7, lights=L, stripe="orange")
+    L.finish(m)
+    return m
+
+
+# ================================================================ logistics hub
+
+
+def build_logihub():
+    """Cargo port: a deck of container stacks in livery and freight colours,
+    two gantry cranes over the yard, a control tower and two docking arms with
+    a freighter tied up."""
+    m = V.Model(110, 86, 34)
+    L = KL.Lights()
+    X, Y = m.xy()
+    D = 3
+    deck, edge = K2.skirt_deck(m, B.chamfer(-54, -41, 54, 41, 8), B.chamfer(-52, -39, 52, 39, 7), D, seed=4)
+    # yard markings
+    m.paint_top(deck & (np.abs(Y + 2) < 0.6), "hazard")
+    m.paint_top(deck & (np.abs(X - 10) < 0.6) & (Y > -30), "white2")
+    # container stacks: 3 x 6 bays of 8x4 containers, 1-3 high
+    rnd = random.Random(5)
+    cols = ["orange", "blue", "teal", "rust", "white2", "olive", "red", "orange"]
+    for bx in range(7):
+        for by in range(4):
+            cx = -46 + bx * 10
+            cy = -28 + by * 7
+            if by == 2:
+                continue
+            n = rnd.choice([1, 2, 2, 3])
+            for k in range(n):
+                mat = rnd.choice(cols)
+                z0 = D + k * 4
+                m.box(cx, cy, z0, cx + 8, cy + 4, z0 + 3, mat)
+                # ribs + doors on the south face
+                for q in range(0, 9, 2):
+                    K.column(m, cx + q, cy, z0, z0 + 3, mat + "2" if mat + "2" in M else "gunmetal")
+                m.box(cx, cy, z0 + 3, cx + 8, cy + 4, z0 + 3, mat)
+    # gantry cranes spanning the yard
+    for gx in (-38, -10):
+        for gy in (-32, 4):
+            m.box(gx - 1, gy - 1, D, gx + 1, gy + 1, 20, "orange")
+            m.box(gx + 18 - 1, gy - 1, D, gx + 18 + 1, gy + 1, 20, "orange")
+        m.box(gx - 1, -32, 20, gx + 19, -31, 22, "orange2")
+        m.box(gx - 1, 3, 20, gx + 19, 4, 22, "orange2")
+        m.box(gx - 1, -32, 21, gx + 1, 4, 22, "orange")
+        m.box(gx + 17, -32, 21, gx + 19, 4, 22, "orange")
+        # trolley with a hanging spreader and a container
+        tx = gx + 6 + rnd.randint(0, 6)
+        m.box(tx - 2, -14, 22, tx + 2, -10, 24, "gunmetal")
+        for zz in range(14, 22):
+            K.vox(m, tx, -12, zz, "steel")
+        m.box(tx - 4, -14, 13, tx + 4, -10, 13, "hazard")
+        m.box(tx - 4, -14, 10, tx + 4, -10, 12, "blue")
+        L.add(m, gx, -32, 23, "lamp_amber")
+        L.add(m, gx + 18, 4, 23, "lamp_amber")
+    # control tower on the east end
+    K2.prism(m, K2.ngon(28, 22, 6, 8), D, 22, "white")
+    tm = K2.poly_mask(m, K2.ngon(28, 22, 6, 8))
+    KL.drum_windows(m, 28, 22, 6.2, 6, 18, n=20, every=3, lit_every=2, row_every=4)
+    m.cylinder((28, 22, 22), 8.0, 4, "z", "glass")
+    m.cylinder((28, 22, 26), 8.4, 1, "z", "white2")
+    for q in range(10):
+        a = q * TAU / 10
+        L.add(m, 28 + 8.4 * math.cos(a), 22 + 8.4 * math.sin(a), 26, "cyan")
+    K.column(m, 28, 22, 27, 32, "steel")
+    L.add(m, 28, 22, 33, "lamp_red")
+    # docking arms reaching east with a freighter tied up
+    for ay in (-26, -6):
+        m.box(40, ay - 2, D + 4, 54, ay + 2, D + 6, "gunmetal")
+        m.box(40, ay - 2, D + 7, 54, ay + 2, D + 7, "orange")
+        L.add(m, 54, ay, D + 8, "lamp_green")
+    m.box(30, -36, D, 52, 4, D, "gunmetal2")
+    # freighter hull (long box with a cockpit)
+    m.box(32, -22, D + 1, 52, -10, D + 7, "white")
+    m.box(32, -22, D + 8, 52, -10, D + 8, "white2")
+    for q in range(4):
+        m.box(34 + q * 4, -20, D + 9, 36 + q * 4, -12, D + 11, cols[q])
+    m.box(30, -19, D + 2, 32, -13, D + 6, "glass")
+    for zz in (D + 3, D + 5):
+        L.add(m, 52.5, -16, zz, "engine")
+    # deck lamps
+    for q in range(10):
+        L.top(m, -50 + q * 11, -38, "lamp_amber")
+    K2.finish_edge(m, edge, D, seed=8, n=10, free=deck & (X < 30))
+    L.finish(m)
+    return m
+
+
 MODELS = {
     "vx_lm_elevator": build_elevator,
     "vx_lm_statue": build_statue,
@@ -1156,6 +1323,8 @@ MODELS = {
     "vx_lm_forge": build_forge,
     "vx_lm_bazaar": build_bazaar,
     "vx_lm_bastion": build_bastion,
+    "vx_lm_rockhold": build_rockhold,
+    "vx_lm_logihub": build_logihub,
     "vx_dec_hab": build_dec_hab,
     "vx_dec_antenna": build_dec_antenna,
     "vx_dec_tanks": build_dec_tanks,

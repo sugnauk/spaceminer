@@ -61,6 +61,7 @@ var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
 var flash := 0.0
 var leaving := false
+var white := false           # bright Concord showroom variant
 var rng := RandomNumberGenerator.new()
 
 func setup(game, o := {}):
@@ -68,8 +69,9 @@ func setup(game, o := {}):
 	opts = o
 	items = Items.new(g)
 	rng.seed = 4242 + int(o.get("wi", 0))
+	white = str(o.get("style", "")) == "white" or OS.get_cmdline_user_args().has("--ex-white")
 	bg = ColorRect.new()
-	bg.color = Color("#05070a")
+	bg.color = Color("#d8dcdc") if white else Color("#05070a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	world = Node2D.new()
@@ -79,7 +81,8 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
 	vox.material.set_shader_parameter("sun_power", 0.95)
 	vox.material.set_shader_parameter("bands", 14.0)
-	vox.material.set_shader_parameter("amb_col", Color(0.26, 0.27, 0.32))
+	vox.material.set_shader_parameter("grain", 0.03 if white else 0.12)
+	vox.material.set_shader_parameter("amb_col", Color(0.74, 0.76, 0.78) if white else Color(0.26, 0.27, 0.32))
 	for i in range(Items.ZONES.size()):
 		vox.set_tint(ZONE_SLOT + i, Items.ZONES[i].livery)
 	vox.set_tint(HALL_SLOT, Color("#c9a24a"))
@@ -138,14 +141,20 @@ func on_stairs(p: Vector2) -> bool:
 	var z := floor_z(p)
 	return p.y >= DECK_D * T - 2.0 and p.y <= (DECK_D + 2) * T and z > 0.5 and z < DECK_Z - 0.5
 
+## The hall kit model to use: its white twin in a Concord showroom.
+func sk(nm: String) -> String:
+	if white and vox.has_sprite(nm + "_white"):
+		return nm + "_white"
+	return nm
+
 func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := -1.0):
 	var z := floor_z(p) if lift < 0.0 else lift
-	props.append([nm, p, ang, slot, z])
+	props.append([sk(nm), p, ang, slot, z])
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
 
 func add_static(nm: String, p: Vector2, slot: int, ang := 0.0, lift := 0.0, order := 0.0):
-	statics.append([nm, p, ang, slot, lift, order])
+	statics.append([sk(nm), p, ang, slot, lift, order])
 
 func build():
 	var rw := W * T
@@ -495,7 +504,7 @@ func draw_statics(v):
 	for st in statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	for l in lamps:
-		v.add_light(l, floor_z(l) + 40.0, 190.0, Color(1.0, 0.86, 0.66), 0.7)
+		v.add_light(l, floor_z(l) + 40.0, 190.0, Color(0.9, 0.97, 1.0) if white else Color(1.0, 0.86, 0.66), 0.35 if white else 0.7)
 
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
@@ -512,30 +521,30 @@ func draw_room(v):
 		var stair := false
 		for sx in STAIR_X:
 			if x == sx:
-				v.put("vx_int_stairs_wide", Vector2((x + 1) * T, dy + T), 0.0, 1.0, tint(HALL_SLOT), 0.0, dy + 2.0 * T - 1.0)
+				v.put(sk("vx_int_stairs_wide"), Vector2((x + 1) * T, dy + T), 0.0, 1.0, tint(HALL_SLOT), 0.0, dy + 2.0 * T - 1.0)
 			if x == sx or x == sx + 1:
 				stair = true
 		if stair:
 			continue
-		v.put("vx_int_deck_front", p, 0.0, 1.0, tint(HALL_SLOT), 0.0, p.y)
-		v.put("vx_int_rail", Vector2(p.x, dy - 2.0), 0.0, 1.0, tint(HALL_SLOT), DECK_Z, dy - 2.0)
+		v.put(sk("vx_int_deck_front"), p, 0.0, 1.0, tint(HALL_SLOT), 0.0, p.y)
+		v.put(sk("vx_int_rail"), Vector2(p.x, dy - 2.0), 0.0, 1.0, tint(HALL_SLOT), DECK_Z, dy - 2.0)
 	for x in range(W):
 		var fp := Vector2((x + 0.5) * T, H * T + 3.0)
 		if visible_at(fp, 30.0):
-			v.put("vx_int_wall_front", fp, 0.0, 1.0, tint(HALL_SLOT), 0.0, fp.y)
+			v.put(sk("vx_int_wall_front"), fp, 0.0, 1.0, tint(HALL_SLOT), 0.0, fp.y)
 	for y in range(H):
 		var z := DECK_Z if y < DECK_D else 0.0
 		for wx in [-3.0, W * T + 3.0]:
 			var sp := Vector2(wx, (y + 0.5) * T)
 			if visible_at(sp, 30.0, z):
-				v.put("vx_int_wall_side", sp, 0.0, 1.0, tint(HALL_SLOT), z)
+				v.put(sk("vx_int_wall_side"), sp, 0.0, 1.0, tint(HALL_SLOT), z)
 	for pr in props:
 		if visible_at(pr[1], 60.0, pr[4]):
 			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[1].y)
 	# the ring light over the hero pad
 	var hc := shop_centre(2)
 	if visible_at(hc, 120.0, 70.0):
-		v.put("vx_int_ringlight", hc, 0.0, 1.0, Color(0, 0, 0, 1), 74.0, hc.y - HERO_R)
+		v.put(sk("vx_int_ringlight"), hc, 0.0, 1.0, Color(0, 0, 0, 1), 74.0, hc.y - HERO_R)
 	# displays
 	for d in displays:
 		if d.get("browse", false) or not visible_at(d.p, 60.0, floor_z(d.p)):
@@ -581,7 +590,7 @@ func draw_room(v):
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(8, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 190.0, Color(1.0, 0.86, 0.66), 0.75)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 190.0, Color(0.9, 0.97, 1.0) if white else Color(1.0, 0.86, 0.66), 0.4 if white else 0.75)
 	v.add_light(hc, 90.0, 260.0, Color(0.9, 0.95, 1.0), 1.1)
 	v.add_light(door + Vector2(0, 6), DECK_Z + 20.0, 70.0, Color(0.4, 0.9, 1.0), 0.8)
 	if near is Dictionary:
