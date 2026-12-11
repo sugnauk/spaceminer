@@ -227,6 +227,7 @@ func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
 func draw_station(v, w: Dictionary):
 	v.put("vx_station", Vector2.ZERO, 0.0)
 	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, 1.0, true)
+	draw_links(v, w)
 	var lvl: int = g.drawer.station_level(w)
 	for i in range(mini(lvl, HUB_MODULES.size())):
 		for m in HUB_MODULES[i]:
@@ -234,6 +235,86 @@ func draw_station(v, w: Dictionary):
 				v.put(m[0], m[1], 0.0, m[2])
 	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0):
 		v.add_light(b, 30.0, 60.0, Color(1.0, 0.85, 0.6), 0.6)
+
+# ------------------------------------------------- connectors and transport
+# Ring buildings hang off the hub on open glass transit tubes with trams
+# running in them; outlying field structures (depots, refineries, terminals)
+# are served by cargo ferries. Both run faster and busier while the building
+# they serve is working, so the traffic shows the station's activity.
+
+const LINK_SEG := 24.0       # tube segment length (16 voxels)
+const LINK_Z := 6.0          # tube floor height (4 voxels)
+const HUB_R := 56.0          # tube start on the hub's deck rim
+
+func links(w: Dictionary) -> Array:
+	var out: Array = []   # [from, to, working, field, uid]
+	var k := 0
+	for b in w.structures:
+		var working := str(b.get("status", "")) in ["working", "researching"]
+		var field: bool = g.db.struct_by_key[b.key].has("field")
+		var d: Vector2 = b.p
+		if field:
+			out.append([d.normalized() * HUB_R, d, working, true, k])
+		else:
+			var half: Vector2 = layer.size_of(struct_name(b)) * 0.5 if has_struct(b) else Vector2(40, 40)
+			var reach := minf(half.x, half.y) * 0.85
+			out.append([d.normalized() * HUB_R, d - d.normalized() * reach, working, false, k])
+		k += 1
+	return out
+
+func draw_links(v, w: Dictionary):
+	if not v.has_sprite("vx_link_tube"):
+		return
+	var t: float = g.time
+	for l in links(w):
+		var a: Vector2 = l[0]
+		var e: Vector2 = l[1]
+		var dir := (e - a).normalized()
+		var ang := dir.angle()
+		var L := a.distance_to(e)
+		if l[3]:
+			draw_ferries(v, a, e, l[2], int(l[4]))
+			continue
+		if not g.drawer.visible((a + e) * 0.5, L * 0.5 + 40.0):
+			continue
+		var n := maxi(1, int(ceil(L / LINK_SEG)))
+		var step := L / n
+		for i in range(n):
+			var c := a + dir * (step * (i + 0.5))
+			v.put("vx_link_tube", c, ang, 1.0, Color(0, 0, 0, 1), 0.0, c.y)
+		v.put("vx_link_pylon", e, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, e.y + 0.05)
+		# trams shuttle back and forth; a working building gets a second car
+		var cars := 2 if l[2] else 1
+		var speed := 0.32 if l[2] else 0.16
+		for c2 in range(cars):
+			var ph := fmod(t * speed + float(l[4]) * 0.37 + c2 * 0.5, 2.0)
+			var f := ph if ph < 1.0 else 2.0 - ph
+			f = smoothstep(0.0, 1.0, f) * 0.9 + 0.05
+			var tp := a + dir * L * f
+			v.put("vx_link_tram", tp, ang if ph < 1.0 else ang + PI, 1.0, Color(0, 0, 0, 1), LINK_Z, tp.y + 0.3)
+
+## Cargo ferries fly ore between the hub and an outlying structure.
+func draw_ferries(v, a: Vector2, e: Vector2, working: bool, uid: int):
+	if not v.has_sprite("vx_link_ferry"):
+		return
+	var t: float = g.time
+	var n := 2 if working else 1
+	var L := a.distance_to(e)
+	var dur := maxf(6.0, L / 70.0)
+	for i in range(n):
+		var ph := fmod(t / dur + uid * 0.29 + i * 0.5, 2.0)
+		var out := ph < 1.0
+		var f := smoothstep(0.0, 1.0, ph if out else 2.0 - ph)
+		var side := (e - a).orthogonal().normalized() * (10.0 if out else -10.0)
+		var p := a.lerp(e, f) + side * sin(f * PI)
+		if not g.drawer.visible(p, 30):
+			continue
+		var heading := (e - a).angle() if out else (a - e).angle()
+		var h := 18.0 + 14.0 * sin(f * PI)
+		v.put("vx_link_ferry", p, heading, 1.0, Color(0, 0, 0, 1), h, p.y + h * 0.01)
+		ferry_fx.append([p - Vector2(0, h * layer.view_tan), heading, clampf(sin(f * PI) * 2.0, 0.3, 1.0)])
+
+var ferry_fx: Array = []   # [screen pos, heading, thrust] for this frame's plumes
 
 func draw_crusher(v, c: Vector2):
 	var kick := float(g.industry.crusher_kick.get(c, 0.0))
@@ -838,6 +919,16 @@ func draw_fx():
 					for k in range(6):
 						var r := fmod(t * 40.0 + k * 20.0, 120.0)
 						fx.draw_arc(gp, r, 0, TAU, 32, Color(0.35, 0.8, 1.0, 0.25 * (1.0 - r / 120.0)), 3.0)
+	# cargo ferry plumes
+	for fe in ferry_fx:
+		var back := Vector2.from_angle(float(fe[1]) + PI)
+		plume(fe[0] + back * 11.0, back, fe[2], Color(0.3, 0.6, 1.0), 0.35)
+	ferry_fx.clear()
+	# tube pylon lamps blink
+	if has_station() and layer.has_sprite("vx_link_pylon"):
+		for l in links(g.world()):
+			if not l[3] and fmod(t + float(l[4]) * 0.7, 2.0) < 0.15:
+				halo(l[1] - Vector2(0, 21.0 * layer.view_tan), 5.0, Color(1.0, 0.8, 0.4), 0.7)
 	# gravity clamps: a cyan field ties each cargo pod to the hull, brighter as the hold fills
 	if has_hull():
 		var ang2 := float(g.S.facing)
