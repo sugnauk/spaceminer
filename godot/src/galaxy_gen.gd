@@ -263,7 +263,28 @@ static func generate(db, seed_v: int, total: int) -> Dictionary:
 	for i in range(HOME, n):
 		if arch[i] == "":
 			arch[i] = "industrial"
-	# a commercial capital is neutral ground: never inside a faction's region
+	# a free port (centralised exchange) always lies within two jumps of Kepler
+	# Reach, so every player can reach one early
+	var dk := _bfs(adj, [0])
+	var early := false
+	for i in range(HOME, n):
+		if arch[i] == "commercial" and int(dk[i]) <= 2:
+			early = true
+	if not early:
+		var best_e := -1
+		for j in _generated_neighbours(adj, 0):
+			if not protect[j] and arch[j] != "stronghold" and (best_e < 0 or pos[0].distance_to(pos[j]) < pos[0].distance_to(pos[best_e])):
+				best_e = j
+		if best_e >= 0:
+			var was: String = arch[best_e]
+			arch[best_e] = "commercial"
+			if was != "industrial" and was != "":
+				# keep the archetype it displaced somewhere else
+				for i in range(n - 1, HOME - 1, -1):
+					if arch[i] == "industrial" and not protect[i] and i != best_e:
+						arch[i] = was
+						break
+		# a commercial capital is neutral ground: never inside a faction's region
 	for i in range(HOME, n):
 		if arch[i] == "commercial":
 			faction[i] = ""

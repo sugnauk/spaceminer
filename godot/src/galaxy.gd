@@ -53,6 +53,7 @@ func _init_state(s: Dictionary):
 			continue
 		if str(sy.faction) != "":
 			s.owner[str(si)] = str(sy.faction)
+			s.strength[str(si)] = g.gsim.garrison_cap(si) * (0.8 if bool(sy.capital) else 0.5)
 		if bool(sy.capital):
 			s.known[str(si)] = maxi(1, int(s.known.get(str(si), 0)))
 	for si in range(g.db.home_systems):
@@ -141,6 +142,9 @@ func permit(si: int) -> Dictionary:
 	var sy := sys(si)
 	var r := float(sy.rank)
 	var mult: float = {"commercial": 0.3, "junction": 0.8, "frontier": 1.2, "stronghold": 1.5}.get(str(sy.archetype), 1.0)
+	if str(sy.archetype) == "commercial":
+		# free ports: an open jump licence, credits only
+		return {"credits": roundf(15000.0 * pow(1.12, maxf(0.0, r - 6.0)) / 1000.0) * 1000.0, "mats": {}}
 	var credits := roundf(40000.0 * pow(1.16, maxf(0.0, r - 6.0)) * mult / 1000.0) * 1000.0
 	var tier := clampi(int((r - 3.0) / 6.0) + 1, 1, 4)
 	var mats := {}
@@ -338,3 +342,25 @@ func step_probes(dt: float):
 			s.probes.erase(p)
 			reveal(int(p.to), 2)
 			g.notify("Survey complete: " + str(sys(int(p.to)).name), Color("#9fe8ff"))
+
+# ------------------------------------------------------------- exchanges
+
+## Neutral commercial capitals: the centralised NPC exchanges where every
+## kind of upgrade is sold. Docking scenes (walkable stations) enter these.
+func exchanges() -> Array:
+	var out: Array = []
+	for si in range(count()):
+		if archetype(si) == "commercial":
+			out.append(si)
+	return out
+
+## Closest exchange by lane jumps from a system (-1 if none).
+func nearest_exchange(si: int) -> int:
+	var best := -1
+	var bd := 1 << 30
+	for e in exchanges():
+		var d := hops(si, e)
+		if d >= 0 and d < bd:
+			bd = d
+			best = e
+	return best

@@ -23,8 +23,8 @@ extends CanvasLayer
 ##            "scene": "res://interior/interior.tscn", "sequence": "airlock",
 ##            "exit_sequence": "airlock", "keep_sim": true})
 ##        g.scenes.enter("station_interior", {"wi": wi})
-##        g.scenes.exit()
-##    The scene loads on a background thread while the in-sequence plays. At
+##        g.scenes.exit({"exit_label": "DRONE LOST", "crashed": true})
+##    Sequences read the enter / exit opts as tr.opts. The scene loads on a background thread while the in-sequence plays. At
 ##    the midpoint the space view, HUD and windows are hidden, the instance is
 ##    added under this layer's `stage` node and, if it has
 ##    `setup(game, opts)`, that is called. exit() plays the out-sequence and
@@ -106,13 +106,13 @@ func go(name: String) -> bool:
 
 ## Play a sequence; `mid` fires once at the midpoint behind the veil, and
 ## `ready` (optional) must return true before the sequence moves past it.
-func transition(kind: String, label: String, mid: Callable, ready := Callable(), sub := "") -> bool:
+func transition(kind: String, label: String, mid: Callable, ready := Callable(), sub := "", opts := {}) -> bool:
 	if busy():
 		return false
 	var seq = sequences.get(kind, sequences.fade)
 	var dur := float(seq.get("duration")) if seq.get("duration") != null else 1.6
 	trans = {"kind": kind, "seq": seq, "label": label, "sub": sub, "mid": mid, "ready": ready, "t": 0.0, "dur": dur,
-		"done": false, "steer": Vector2.ZERO, "hold": 0.0}
+		"done": false, "steer": Vector2.ZERO, "hold": 0.0, "opts": opts}
 	if g.smoke:
 		_finish_now()
 	return true
@@ -147,7 +147,7 @@ func enter(name: String, opts := {}) -> bool:
 		ResourceLoader.load_threaded_request(path)
 	var ready := func() -> bool:
 		return path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
-	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")))
+	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
 
 func _mount(name: String, opts: Dictionary):
 	var def: Dictionary = modes[name]
@@ -167,12 +167,17 @@ func _mount(name: String, opts: Dictionary):
 			mode_node.setup(g, opts)
 
 ## Leave the current mode: out-sequence, free the scene, back to space.
-func exit() -> bool:
+## opts reach the sequence as tr.opts (e.g. {"exit_label": "DRONE LOST",
+## "crashed": true}); the enter opts are merged underneath.
+func exit(opts := {}) -> bool:
 	if not in_mode() or busy():
 		return false
 	var def: Dictionary = modes[mode]
 	var seq := str(def.exit_sequence) if str(def.exit_sequence) != "" else str(def.sequence)
-	return transition(seq, str(mode_opts.get("exit_label", "")), _unmount)
+	var o: Dictionary = mode_opts.duplicate()
+	o.merge(opts, true)
+	o["exiting"] = true
+	return transition(seq, str(o.get("exit_label", "")), _unmount, Callable(), str(o.get("exit_sub", "")), o)
 
 func _unmount():
 	if mode_node:

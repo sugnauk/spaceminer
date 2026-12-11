@@ -331,7 +331,7 @@ func free_for_faction(si: int) -> bool:
 
 func at_war_or_rival_edge(f: String, o: String, mine: float, theirs: float) -> bool:
 	if at_war(f, o):
-		return mine > theirs * 1.4
+		return mine > theirs * 1.15
 	if rivals(f, o):
 		return mine > theirs * 3.0
 	return false
