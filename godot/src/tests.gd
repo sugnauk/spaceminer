@@ -29,6 +29,10 @@ func fresh():
 	g.ship.compute()
 
 func run():
+	if "--balance" in OS.get_cmdline_user_args():
+		preload("res://src/balance_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--measure" in OS.get_cmdline_user_args():
 		fresh()
 		measure_clear()
@@ -37,9 +41,11 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_stress, test_perf, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_stress, test_perf, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
+	if "--goals-only" in OS.get_cmdline_user_args():
+		suites = [test_goals]
 	if "--galaxy-only" in OS.get_cmdline_user_args():
 		suites = [test_galaxy_stage6]
 	if "--perf-only" in OS.get_cmdline_user_args():
@@ -1215,6 +1221,7 @@ func test_colonies():
 	ok(float(co.colony(0).funds) > 0.0, "the colony keeps a share of taxes as its budget")
 	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
 	g.S.stock[39] = 0
+	co.colony(0).pop = 2000.0
 	for i in range(1200):
 		co.step(0, 1.0)
 	ok(float(co.colony(0).get("met", 1.0)) < 0.5, "without Fuel cells the colony goes short")
@@ -1307,7 +1314,7 @@ func test_colonies():
 	for s in secs:
 		if str(s.owner) == "":
 			empty0 += 1
-	co.step_expansion(vp, 2000.0)
+	co.step_expansion(vp, 2500.0)
 	var empty1 := 0
 	for s in secs:
 		if str(s.owner) == "":
@@ -1424,6 +1431,7 @@ func test_exchange():
 	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
 	var yard_door: bool = room.player.p.distance_to(room.shop_entry(2)) < 1.0
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
+	ok(not room.white and room.sk("vx_int_floor_dark") == "vx_int_floor_dark", "the home exchange is the dark showroom")
 	var up: Dictionary = {}
 	for d in room.displays:
 		if d.item.kind == "upgrade" and d.item.key == "cargo":
@@ -1638,6 +1646,10 @@ func test_progression():
 	ok(g.S.achievements.size() > 0, "achievements unlock")
 
 ## Stage 6: procedural galaxy, simulation levels, faction strategy (tests_galaxy.gd).
+## Crafting and progression (tests_goals.gd).
+func test_goals():
+	preload("res://src/tests_goals.gd").new(g, self).run_all()
+
 func test_galaxy_stage6():
 	preload("res://src/tests_galaxy.gd").new(g, self).run_all()
 

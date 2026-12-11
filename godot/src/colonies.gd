@@ -22,7 +22,7 @@ const TEMPLATES := {
 	"manufacturing": {"name": "Manufacturing colony", "col": Color("#ff9a4a"),
 		"desc": "Factory decks. Workers fill production targets 2.5x faster."},
 	"commercial": {"name": "Commercial colony", "col": Color("#ffd45e"),
-		"desc": "A trade port. Taxes are 50% higher."},
+		"desc": "A trade port. Taxes are 75% higher."},
 	"research": {"name": "Research colony", "col": Color("#7fd6ff"),
 		"desc": "Laboratories. Scientists add research points from the population."},
 	"fortress": {"name": "Military fortress", "col": Color("#ff5d6c"),
@@ -30,7 +30,7 @@ const TEMPLATES := {
 	"logistics": {"name": "Logistics hub", "col": Color("#b18cff"),
 		"desc": "Docks and depots. Every colony needs 15% fewer goods (up to 45% with three)."},
 	"balanced": {"name": "Balanced colony", "col": Color("#7dffa8"),
-		"desc": "A ring habitat. Population can grow 50% larger, with a little extra tax and research."},
+		"desc": "A ring habitat. Population can grow 50% larger and adds a little research."},
 }
 const ORDER := ["mining", "manufacturing", "commercial", "research", "fortress", "logistics", "balanced"]
 
@@ -59,9 +59,9 @@ const TARGETABLE := [33, 37, 38, 39, 43, 44]
 
 ## Tax policy: credits per person per second, and the effect on growth.
 const POLICY := {
-	"low": {"name": "Low taxes", "tax": 0.012, "growth": 1.4},
-	"normal": {"name": "Normal taxes", "tax": 0.02, "growth": 1.0},
-	"high": {"name": "High taxes", "tax": 0.03, "growth": 0.5},
+	"low": {"name": "Low taxes", "tax": 0.004, "growth": 1.4},
+	"normal": {"name": "Normal taxes", "tax": 0.006, "growth": 1.0},
+	"high": {"name": "High taxes", "tax": 0.009, "growth": 0.5},
 }
 
 const COLONY_SECTORS := 4
@@ -71,7 +71,10 @@ const CAP := [0.0, 2500.0, 9000.0]
 ## Goods each 1000 people use per minute: Fuel cells for power, plus
 ## Electronics once the colony is a hub.
 const DEMAND := {39: 1.0, 37: 0.5}
-const EXPAND_TIME := {"vharr": 900.0, "rust": 1500.0, "concord": 2100.0}
+const EXPAND_TIME := {"vharr": 2400.0, "rust": 3600.0, "concord": 4800.0}
+## Base growth a second (logistic): a supplied colony on normal taxes
+## reaches hub size in about 50 minutes and fills up in about 90.
+const GROWTH := 0.001
 
 func _init(game):
 	g = game
@@ -111,14 +114,20 @@ func count(min_stage := 1) -> int:
 
 # ---------------------------------------------------------------- founding
 
-func colony_cost() -> float:
-	return 60000.0 * pow(1.6, count(1))
+## Settling costs more on later planets and for each colony you already run.
+func colony_cost(wi := -1) -> float:
+	return 90000.0 * pow(1.6, count(1)) * _rank_mult(wi)
+
+func _rank_mult(wi: int) -> float:
+	if wi < 0:
+		wi = int(g.S.current)
+	return pow(1.0 + g.db.rank(wi), 0.7)
 
 func colony_mats() -> Dictionary:
 	return {"33": 40, "37": 10, "39": 12}
 
-func hub_cost() -> float:
-	return 250000.0 * pow(1.5, count(2))
+func hub_cost(wi := -1) -> float:
+	return 250000.0 * pow(1.5, count(2)) * _rank_mult(wi)
 
 func hub_mats() -> Dictionary:
 	return {"43": 30, "38": 10, "41": 4}
@@ -128,12 +137,12 @@ func found_lock(wi: int) -> String:
 		return "Already settled"
 	if g.claims.owned_count(wi) < COLONY_SECTORS:
 		return "Hold %d sectors on this planet (%d now)" % [COLONY_SECTORS, g.claims.owned_count(wi)]
-	return g.industry.missing_text(colony_cost(), colony_mats())
+	return g.industry.missing_text(colony_cost(wi), colony_mats())
 
 func found(wi: int, t: String) -> bool:
 	if not TEMPLATES.has(t) or found_lock(wi) != "":
 		return false
-	if not g.industry.pay(colony_cost(), colony_mats()):
+	if not g.industry.pay(colony_cost(wi), colony_mats()):
 		return false
 	var c := colony(wi)
 	c.stage = 1
@@ -157,12 +166,12 @@ func hub_lock(wi: int) -> String:
 		return "Needs %d people (%d now)" % [int(HUB_POP), int(colony(wi).pop)]
 	if g.claims.owned_count(wi) < HUB_SECTORS:
 		return "Hold %d sectors on this planet (%d now)" % [HUB_SECTORS, g.claims.owned_count(wi)]
-	return g.industry.missing_text(hub_cost(), hub_mats())
+	return g.industry.missing_text(hub_cost(wi), hub_mats())
 
 func raise_hub(wi: int) -> bool:
 	if hub_lock(wi) != "":
 		return false
-	if not g.industry.pay(hub_cost(), hub_mats()):
+	if not g.industry.pay(hub_cost(wi), hub_mats()):
 		return false
 	colony(wi).stage = 2
 	# a hub always has a shipyard
@@ -245,11 +254,10 @@ func tax_rate(wi: int) -> float:
 	if stage(wi) < 1:
 		return 0.0
 	var c := colony(wi)
-	var r: float = float(c.pop) * float(POLICY[str(c.policy)].tax) * efficiency(region(wi))
+	# later planets are richer markets: taxes rise with planet rank
+	var r: float = float(c.pop) * float(POLICY[str(c.policy)].tax) * efficiency(region(wi)) * (1.0 + 0.15 * g.db.rank(wi))
 	if has_bonus(wi, "commercial"):
-		r *= 1.5
-	elif has_bonus(wi, "balanced"):
-		r *= 1.15
+		r *= 1.75
 	if g.S.worlds[wi].get("done", false):
 		r *= 1.25  # a cleared belt becomes a services economy
 	return r
@@ -321,13 +329,13 @@ func step(wi: int, dt: float):
 		met = got_total / want_total
 	c.met = met
 	var cap := pop_cap(wi)
-	var r: float = 0.004 * float(POLICY[str(c.policy)].growth) * (0.25 + 0.75 * met)
+	var r: float = GROWTH * float(POLICY[str(c.policy)].growth) * (0.25 + 0.75 * met)
 	if has_bonus(wi, "balanced"):
 		r *= 1.2
 	if pop < cap:
 		pop += r * pop * (1.0 - pop / cap) * dt
 	if met < 0.4 or pop > cap:
-		pop -= pop * 0.001 * dt
+		pop -= pop * 0.0002 * dt
 	c.pop = clampf(pop, 50.0, maxf(cap, 50.0))
 	# taxes: the colony keeps its budget share for its own projects
 	var t := tax_rate(wi) * dt

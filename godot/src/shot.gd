@@ -23,6 +23,17 @@ func _ready():
 	if "--nohud" in OS.get_cmdline_user_args():
 		g.ui.visible = false
 	await get_tree().create_timer(delay).timeout
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		if args[i] == "--shot-near":
+			# dev: stand at display N inside the exchange (or "door")
+			for room in _rooms(g):
+				if args[i + 1] == "door":
+					room.player.p = room.door + Vector2(0, 12)
+				else:
+					var d: Dictionary = room.displays[int(args[i + 1]) % room.displays.size()]
+					room.player.p = d.p + Vector2(0, 14)
+			await get_tree().create_timer(1.0).timeout
 	if zooms.is_empty():
 		await _grab(path)
 	else:
@@ -38,3 +49,11 @@ func _grab(p: String):
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(p)
 	print("shot: ", p)
+
+func _rooms(n: Node) -> Array:
+	var out: Array = []
+	for c in n.get_children():
+		if "displays" in c and "player" in c:
+			out.append(c)
+		out.append_array(_rooms(c))
+	return out

@@ -1149,12 +1149,12 @@ const THEMES := {
 	"bastion": ["crimson", "vx_lm_bastion", "tube", ["vx_dec_pdturret_base", "vx_dec_radiator", "vx_dec_antenna", "vx_dec_crates"], ["vx_struct_power", "vx_struct_depot", "vx_struct_shipyard"]],
 	"habitat": ["teal", "vx_lm_greenhouse", "bridge", ["vx_dec_greenhouse", "vx_dec_hab", "vx_dec_pad", "vx_dec_antenna"], ["vx_struct_lab", "vx_struct_terminal", "vx_struct_power"]],
 	# stage 5 template names
-	"mining": ["ochre", "vx_lm_forge", "tube", ["vx_dec_tanks", "vx_dec_crates", "vx_dec_radiator", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_power", "vx_struct_terminal"]],
+	"mining": ["ochre", "vx_lm_rockhold", "tube", ["vx_dec_tanks", "vx_dec_crates", "vx_dec_radiator", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_power", "vx_struct_terminal"]],
 	"manufacturing": ["orange", "vx_lm_forge", "pipe", ["vx_dec_tanks", "vx_dec_crates", "vx_dec_radiator", "vx_dec_hab"], ["vx_struct_depot", "vx_struct_power", "vx_struct_factory"]],
 	"commercial": ["magenta", "vx_lm_bazaar", "bridge", ["vx_dec_billboard", "vx_dec_pad", "vx_dec_crates", "vx_dec_hab"], ["vx_struct_terminal", "vx_struct_tradeport", "vx_struct_depot"]],
 	"research": ["gold", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_billboard", "vx_dec_hab", "vx_dec_pad"], ["vx_struct_terminal", "vx_struct_lab", "vx_struct_power"]],
 	"fortress": ["crimson", "vx_lm_bastion", "tube", ["vx_dec_pdturret_base", "vx_dec_radiator", "vx_dec_antenna", "vx_dec_crates"], ["vx_struct_power", "vx_struct_depot", "vx_struct_shipyard"]],
-	"logistics": ["violet", "vx_lm_bazaar", "pipe", ["vx_dec_pad", "vx_dec_crates", "vx_dec_tanks", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_terminal", "vx_struct_tradeport"]],
+	"logistics": ["violet", "vx_lm_logihub", "pipe", ["vx_dec_pad", "vx_dec_crates", "vx_dec_tanks", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_terminal", "vx_struct_tradeport"]],
 	"balanced": ["teal", "vx_lm_greenhouse", "bridge", ["vx_dec_greenhouse", "vx_dec_hab", "vx_dec_pad", "vx_dec_antenna"], ["vx_struct_lab", "vx_struct_terminal", "vx_struct_power"]],
 }
 ## No colony yet: the planet's environment sets the theme.
@@ -1209,6 +1209,10 @@ func look(wi: int) -> Dictionary:
 		lk.link = "tube"
 	if str(col.get("form", "")) == "ring":
 		lk.landmark = "vx_lm_habring"
+	elif str(col.get("form", "")) == "asteroid":
+		lk.landmark = "vx_lm_rockhold"
+	# the colony's own landmark is its headline piece: drawn larger
+	lk["land_sc"] = 1.4 if lk.landmark in ["vx_lm_rockhold", "vx_lm_logihub"] else 1.0
 	# modules: one model per level, mirrored pair, drawn from the theme's pool
 	var pool: Array = th[4] if th.size() > 4 else MOD_POOL
 	var mods: Array = []
@@ -1238,7 +1242,8 @@ func look(wi: int) -> Dictionary:
 	lk["land_ang"] = [0.0, PI * 0.5, PI, PI * 1.5][rng.randi() % 4]
 	# a pair of small props flank the landmark
 	var side := Vector2.from_angle(la).orthogonal()
-	lk["flank"] = [["vx_dec_pad" if rng.randf() < 0.5 else dpool[0], lk.land_pos + side * 110.0], [dpool[1 % dpool.size()], lk.land_pos - side * 110.0]]
+	var fl := 150.0 if lk.landmark in ["vx_lm_rockhold", "vx_lm_logihub"] else 110.0
+	lk["flank"] = [["vx_dec_pad" if rng.randf() < 0.5 else dpool[0], lk.land_pos + side * fl], [dpool[1 % dpool.size()], lk.land_pos - side * fl]]
 	looks[key] = lk
 	return lk
 
@@ -1259,9 +1264,10 @@ func draw_settlement(v, lk: Dictionary, lvl: int):
 		if v.has_sprite(d[0]) and g.drawer.visible(d[1], 40):
 			v.put(d[0], d[1], d[2], 1.0, liv)
 	var lp: Vector2 = lk.land_pos
-	if v.has_sprite(lk.landmark) and g.drawer.visible(lp, 120):
-		v.put(lk.landmark, lp, lk.land_ang, 1.0, liv)
-		for b in v.anchor(lk.landmark, "beacon", lp, lk.land_ang):
+	var lsc := float(lk.get("land_sc", 1.0))
+	if v.has_sprite(lk.landmark) and g.drawer.visible(lp, 120.0 * lsc):
+		v.put(lk.landmark, lp, lk.land_ang, lsc, liv)
+		for b in v.anchor(lk.landmark, "beacon", lp, lk.land_ang, lsc):
 			v.add_light(b, 40.0, 90.0, livery_color().lightened(0.3), 0.5)
 	for f in lk.flank:
 		if v.has_sprite(f[0]) and g.drawer.visible(f[1], 40):

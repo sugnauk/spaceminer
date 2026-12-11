@@ -1,0 +1,237 @@
+extends RefCounted
+## Crafting and progression checks: money ores versus crafting materials,
+## the crafting bench, craft-only gear, upgrade materials, goals and "Make it"
+## orders, corporation levels and save compatibility. Run by tests.gd.
+
+var g
+var t      # tests.gd harness (ok, fresh, step)
+
+func _init(game, harness):
+	g = game
+	t = harness
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+func run_all():
+	for s in [test_split, test_material_trade, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
+			test_goal_plan, test_make_it, test_corp_level, test_save_compat]:
+		t.fresh()
+		s.call()
+
+func idx(name: String) -> int:
+	for i in range(g.db.res_count):
+		if str(g.db.res(i).name) == name:
+			return i
+	return -1
+
+func test_split():
+	var money := 0
+	for i in range(g.db.res_count):
+		if g.db.is_money(i):
+			money += 1
+			ok(str(g.db.res(i).source) == "rock", "money ores are mined (%s)" % g.db.res(i).name)
+	ok(money >= 6, "several money ores (%d)" % money)
+	# no recipe, gear or upgrade ever asks for a money ore
+	var clean := true
+	for c in g.db.data.CRAFT:
+		for k in g.goals.craft_mats(c):
+			clean = clean and not g.db.is_money(int(k))
+	for r in g.db.data.RECIPES:
+		for k in r.inp:
+			clean = clean and not g.db.is_money(int(k))
+	for s in g.db.data.EQUIPMENT:
+		for e in g.db.data.EQUIPMENT[s]:
+			for k in e.get("mats", {}):
+				clean = clean and not g.db.is_money(int(k))
+	for l in range(g.UPGRADE_MATS.size()):
+		for k in g.upgrade_mats(l):
+			clean = clean and not g.db.is_money(int(k))
+	ok(clean, "no recipe, gear or upgrade uses a money ore")
+	# every early belt has both kinds
+	for pi in range(3):
+		var has_money := false
+		var has_craft := false
+		for r in g.db.planets[pi].resources:
+			has_money = has_money or g.db.is_money(int(r))
+			has_craft = has_craft or not g.db.is_money(int(r))
+		ok(has_money and has_craft, "%s spawns money and crafting ores" % g.db.planets[pi].name)
+	# delivery: money sold, materials kept
+	var silver := idx("Silver")
+	var iron := idx("Iron")
+	var hold: Array = g.empty_cargo()
+	hold[silver] = 5
+	hold[iron] = 7
+	var cr0 := float(g.S.credits)
+	g.industry.deliver(0, hold, Vector2.ZERO, false)
+	ok(int(g.S.stock[silver]) == 0 and float(g.S.credits) > cr0, "money ore sold on delivery")
+	ok(int(g.S.stock[iron]) == 7, "crafting ore kept on delivery")
+
+func test_material_trade():
+	var iron := idx("Iron")
+	g.S.credits = 10000.0
+	var price: float = g.industry.material_buy_price(iron)
+	ok(g.industry.buy_material(iron, 10), "buy crafting ore at the exchange")
+	ok(int(g.S.stock[iron]) == 10 and absf(float(g.S.credits) - (10000.0 - price * 10.0)) < 0.01, "paid full price")
+	var cr := float(g.S.credits)
+	var got: float = g.industry.sell_stock(iron, 10)
+	ok(int(g.S.stock[iron]) == 0 and got > 0.0 and got <= price * 10.0 * 0.5 + 0.01, "sold back at half price or less (%.0f of %.0f)" % [got, price * 10.0])
+	ok(absf(float(g.S.credits) - cr - got) < 0.01, "sale credited")
+	ok(not g.industry.buy_material(idx("Gold"), 1), "money ores can't be bought as materials")
+
+func test_bench():
+	var iron := idx("Iron")
+	var ri := idx("Refined iron")
+	var c: Dictionary = g.goals.craft_by_key("r_ref_iron")
+	ok(not c.is_empty(), "bench has the refined iron recipe")
+	ok(not g.goals.can_craft(c), "can't craft without materials")
+	g.S.stock[iron] = 10
+	ok(g.goals.craft("r_ref_iron", 5) == 2, "crafts as many as the materials allow")
+	ok(int(g.S.stock[iron]) == 2 and int(g.S.stock[ri]) == 2, "bench consumes inputs and adds outputs")
+	# research-gated recipes stay locked
+	var st: Dictionary = g.goals.craft_by_key("r_steel")
+	ok(g.goals.craft_lock(st) != "", "steel needs its research")
+	g.S.research["steel"] = true
+	ok(g.goals.craft_lock(st) == "", "research unlocks it")
+	var xp0 := float(g.goals.state().xp) + float(g.goals.state().level) * 1e6
+	g.S.stock[ri] = 4
+	g.S.stock[idx("Nickel")] = 4
+	ok(g.goals.craft("r_steel", 1) == 1, "steel crafted at the bench")
+	ok(float(g.goals.state().xp) + float(g.goals.state().level) * 1e6 > xp0, "crafting earns XP")
+
+func test_grid_match():
+	var c: Dictionary = g.goals.craft_by_key("r_ref_iron")
+	var cells: Array = []
+	for cell in c.grid:
+		cells.append(-1 if cell == null else int(cell[0]))
+	ok(g.goals.match_grid(cells).get("key", "") == "r_ref_iron", "the recipe's own pattern matches")
+	# the same shape shifted one column still matches (Minecraft rule)
+	var gear: Dictionary = g.goals.craft_by_key("g_weapon_11")
+	var gc: Array = []
+	for cell in gear.grid:
+		gc.append(-1 if cell == null else int(cell[0]))
+	ok(g.goals.match_grid(gc).get("key", "") == "g_weapon_11", "drill head pattern matches")
+	var empty: Array = []
+	empty.resize(9)
+	empty.fill(-1)
+	ok(g.goals.match_grid(empty).is_empty(), "an empty grid matches nothing")
+	var shifted: Array = empty.duplicate()
+	shifted[0] = idx("Iron")
+	shifted[1] = idx("Iron")
+	var shifted2: Array = empty.duplicate()
+	shifted2[7] = idx("Iron")
+	shifted2[8] = idx("Iron")
+	ok(g.goals._norm(shifted) == g.goals._norm(shifted2), "patterns are compared after shifting to the corner")
+
+func test_craft_gear():
+	var key := "g_weapon_11"
+	var c: Dictionary = g.goals.craft_by_key(key)
+	var slot := str(c.eq[0])
+	var i := int(c.eq[1])
+	ok(g.db.eq(slot, i).get("craft", 0) == 1, "drill head is craft-only")
+	g.S.credits = 1e9
+	ok(g.equip_lock(slot, i) != "" and not g.equip(slot, i), "craft-only gear can't be bought")
+	for k in g.goals.craft_mats(c):
+		g.S.stock[int(k)] = int(g.goals.craft_mats(c)[k])
+	ok(g.goals.craft(key) == 1, "gear crafted")
+	ok(g.S.owned[slot].has(i), "crafted gear is owned")
+	ok(g.equip(slot, i) and int(g.S.equipment[slot]) == i, "crafted gear can be fitted")
+	ok(g.goals.craft_lock(c) != "", "a piece is only crafted once")
+	# legendary gear is craft-only
+	var legendary := 0
+	for s in g.db.data.EQUIPMENT:
+		for e in g.db.data.EQUIPMENT[s]:
+			if float(e.get("cost", 0)) >= 12000.0:
+				ok(int(e.get("craft", 0)) == 1, "%s is craft-only" % e.name)
+				legendary += 1
+	ok(legendary >= 6, "legendary gear found (%d)" % legendary)
+	# hulls stay credit-only
+	var hull_craft := false
+	for h in g.db.data.HULLS:
+		hull_craft = hull_craft or h.get("craft", 0)
+	ok(not hull_craft, "ships are bought with credits")
+
+func test_upgrade_mats():
+	g.S.credits = 1e9
+	ok(g.buy_upgrade("laser") and g.buy_upgrade("laser"), "first two upgrade levels need only credits")
+	ok(not g.upgrade_mats(2).is_empty(), "level 3 needs materials")
+	ok(not g.buy_upgrade("laser"), "blocked without materials")
+	for k in g.upgrade_mats(2):
+		g.S.stock[int(k)] = int(g.upgrade_mats(2)[k])
+	ok(g.buy_upgrade("laser") and int(g.S.upgrades.laser) == 3, "credits plus materials buy the upgrade")
+
+func test_goal_plan():
+	g.S.research["steel"] = true
+	var p: Dictionary = g.goals.plan("permit:1")
+	ok(not p.is_empty(), "the next home system has a permit goal")
+	var steel := idx("Steel")
+	var found := false
+	for n in p.items:
+		if int(n.res) == steel:
+			found = true
+			ok(n.kids.size() == 2, "steel expands into refined iron and nickel")
+	ok(found, "permit plan lists steel")
+	ok(p.raws.has(idx("Iron")) and p.raws.has(idx("Nickel")), "plan names the ores to mine")
+	ok(p.locks.size() > 0, "plan says a plant or research is still missing")
+	ok(not p.ready and float(p.frac) < 0.5, "an empty stock is far from ready")
+	ok(g.goals.tracker_lines().size() >= 1, "tracker has a goal line")
+	ok(g.goals.candidates().size() >= 1, "there is always a goal on offer")
+
+func test_make_it():
+	g.S.credits = 1e9
+	g.S.research["refining"] = true
+	g.industry.build("refinery", 0)
+	g.industry.build("power", 0)
+	var iron := idx("Iron")
+	var copper := idx("Copper")
+	var si := idx("Silicon")
+	g.S.stock[iron] = 40
+	g.S.stock[copper] = 40
+	g.S.stock[si] = 40
+	g.goals.craft_order(idx("Refined iron"), 3)
+	g.goals.refresh()
+	var r: Dictionary = g.industry.auto_recipe("refinery")
+	ok(str(r.get("key", "")) == "ref_iron", "a running order steers Auto plants (picked %s)" % r.get("key", "none"))
+	ok(g.goals.wants(iron), "the order keeps the ore it needs")
+	for k in range(200):
+		g.industry.step(0.1)
+		g.goals.step(0.1)
+	ok(int(g.S.stock[idx("Refined iron")]) >= 3, "plants made the order")
+	ok(not g.goals.running(), "the order finished by itself")
+	# without an order Auto no longer starves cheap recipes forever
+	g.S.stock[idx("Copper wire")] = 400
+	ok(str(g.industry.auto_recipe("refinery").get("key", "")) != "wire", "Auto rotates away from piled-up goods")
+
+func test_corp_level():
+	var c: Dictionary = g.goals.state()
+	var lv := int(c.level)
+	var cr := float(g.S.credits)
+	g.goals.add_xp(g.goals.xp_need(lv) + 1.0)
+	ok(int(c.level) == lv + 1, "enough XP levels up")
+	ok(float(g.S.credits) > cr, "a level pays credits")
+	ok(g.goals.xp_need(lv + 1) > g.goals.xp_need(lv), "each level needs more XP")
+	var cl: Dictionary = g.goals.corp_level()
+	ok(int(cl.level) == lv + 1 and float(cl.frac) >= 0.0 and float(cl.frac) < 1.0, "corp_level for the HUD")
+	# tier reveal state seeds silently
+	g.goals.check_tiers()
+	ok(c.has("tiers"), "tiers tracked")
+
+func test_save_compat():
+	# an older save has no corp state: it is created on demand at a fair level
+	g.S.erase("corp")
+	g.S.earned = 2e5
+	g.S.stock[idx("Gold")] = 10
+	var cr := float(g.S.credits)
+	var c: Dictionary = g.goals.state()
+	ok(int(c.level) > 1, "an older save starts above level 1 (%d)" % int(c.level))
+	ok(int(g.S.stock[idx("Gold")]) == 0 and float(g.S.credits) > cr, "money ores in an older stock are cashed in")
+	var path := "user://test_goals.save"
+	g.goals.add_xp(10.0)
+	var lv := int(c.level)
+	ok(g.saver.save(path), "save with corp state")
+	g.S = g.new_state(true)
+	ok(g.saver.load_game(path), "load")
+	ok(g.S.has("corp") and int(g.S.corp.level) == lv, "corp level survives a save")
+	for e in ["", ".bak1", ".bak2"]:
+		if FileAccess.file_exists(path + e):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
