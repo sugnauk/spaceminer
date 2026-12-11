@@ -89,14 +89,14 @@ func ore_in(wi: int, k: int) -> int:
 
 func claim_cost(wi: int) -> float:
 	var extra := maxi(0, owned_count(wi) - (2 * HOME + 1))
-	return float(g.price(250.0 * pow(wi + 1, 1.3) * (1.0 + g.fmod("claim_cost")), 1.55, extra)) * _cm(wi)
+	return float(g.price(250.0 * pow(g.db.rank(wi) + 1.0, 1.3) * (1.0 + g.fmod("claim_cost")), 1.55, extra)) * _cm(wi)
 
 func _cm(wi: int) -> float:
 	return g.colonies.cost_mult(wi) if g.get("colonies") != null else 1.0
 
 func outpost_cost(wi: int) -> float:
 	var depot := float(g.db.struct_by_key["depot"].cost)
-	return float(g.price(depot * 2.5 * pow(wi + 1, 0.6) * (1.0 + g.fmod("outpost_cost")), 1.0, 0)) * _cm(wi)
+	return float(g.price(depot * 2.5 * pow(g.db.rank(wi) + 1.0, 0.6) * (1.0 + g.fmod("outpost_cost")), 1.0, 0)) * _cm(wi)
 
 ## Why a sector cannot be claimed right now ("" when it can).
 func claim_lock(wi: int, k: int) -> String:

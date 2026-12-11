@@ -106,7 +106,19 @@ func holdings(pi: int) -> Array:
 	var first := int(g.db.systems[si].first)
 	if pi == first and si == 0:
 		return []
-	return HOLDINGS[si % HOLDINGS.size()]
+	if g.db.is_home(si):
+		return HOLDINGS[si]
+	# generated systems: whoever holds the system holds most of its rings;
+	# the Clans keep trading posts in every free port
+	var sy: Dictionary = g.db.systems[si]
+	var who: String = g.galaxy.owner(si)
+	if str(sy.archetype) == "commercial":
+		return [["rust", 2], ["concord", 1]]
+	if not is_ai(who):
+		return []
+	if str(sy.archetype) == "stronghold":
+		return [[who, 9]]
+	return [[who, 7 if bool(sy.protected) else 4]]
 
 ## Give a world's untouched sectors to the factions that hold them. Runs once
 ## per world (also for worlds whose sectors existed before factions).

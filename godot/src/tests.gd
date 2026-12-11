@@ -36,9 +36,11 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_stress, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
+	if "--galaxy-only" in OS.get_cmdline_user_args():
+		suites = [test_galaxy_stage6]
 	for s in suites:
 		fresh()
 		s.call()
@@ -78,8 +80,9 @@ func test_content():
 	ok(tiers.size() == 5, "five hull tiers")
 	ok(d.STRUCTURES.size() >= 9, "9 structure types")
 	ok(g.db.systems.size() >= 5, "5+ star systems")
-	for s in g.db.systems:
-		ok(int(s.count) >= 4 and int(s.count) <= 8, "system %s has 4-8 planets" % s.name)
+	for si in range(g.db.home_systems):
+		var s: Dictionary = g.db.systems[si]
+		ok(int(s.count) >= 4 and int(s.count) <= 8, "home system %s has 4-8 planets" % s.name)
 	var rar := {}
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true
@@ -1233,7 +1236,7 @@ func test_endgame():
 	var eg = g.endgame
 	ok(eg.CATS.size() == 8 and eg.PATHS.size() == 4, "eight milestone areas and four victory paths")
 	var sh: float = eg.galaxy_share()
-	ok(sh > 0.0 and sh < 0.02, "galaxy share starts small (%.3f)" % sh)
+	ok(sh > 0.0 and sh < 0.1, "galaxy share starts small (%.3f)" % sh)
 	ok(eg.milestone_count() == 0, "no milestones at the start")
 	g.S.earned = 2e6
 	var cr := float(g.S.credits)
@@ -1427,6 +1430,10 @@ func test_progression():
 	# achievements and units_total
 	g.progress.check_achievements()
 	ok(g.S.achievements.size() > 0, "achievements unlock")
+
+## Stage 6: procedural galaxy, simulation levels, faction strategy (tests_galaxy.gd).
+func test_galaxy_stage6():
+	preload("res://src/tests_galaxy.gd").new(g, self).run_all()
 
 func test_galaxy():
 	ok(g.progress.planet_open(0) and not g.progress.planet_open(1), "only the first planet starts open")

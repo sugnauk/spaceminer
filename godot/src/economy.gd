@@ -159,8 +159,8 @@ func make_contract() -> Dictionary:
 			var sec := int(counts.keys()[randi() % counts.size()])
 			o.planet = pi
 			o.sector = sec
-			reward.credits = round(250.0 * pow(pi + 1, 1.6) * (1.0 + int(counts[sec]) / 20.0))
-			reward.rp = round(20.0 * (pi + 1))
+			reward.credits = round(250.0 * pow(g.db.rank(pi) + 1.0, 1.6) * (1.0 + int(counts[sec]) / 20.0))
+			reward.rp = round(20.0 * (g.db.rank(pi) + 1.0))
 			o.text = "Clear sector " + str(sec + 1) + " of " + g.db.planets[pi].name + " (" + str(counts[sec]) + " rocks)"
 		"rare":
 			var pool: Array = []
