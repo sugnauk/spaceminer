@@ -1,0 +1,30 @@
+{
+ "name": "vx_link_pipe",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 11,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {
+  "a": [
+   [
+    -12.0,
+    0.0
+   ]
+  ],
+  "b": [
+   [
+    12.0,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    -5.25,
+    -6.0
+   ]
+  ]
+ },
+ "parts": {}
+}

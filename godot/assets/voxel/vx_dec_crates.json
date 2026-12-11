@@ -1,0 +1,22 @@
+{
+ "name": "vx_dec_crates",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 22,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    15.75,
+    -9.75
+   ],
+   [
+    -17.25,
+    -12.75
+   ]
+  ]
+ },
+ "parts": {}
+}

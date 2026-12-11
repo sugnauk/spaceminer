@@ -1,0 +1,24 @@
+{
+ "name": "vx_link_cablecar",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 8,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {
+  "cable": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "windows": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

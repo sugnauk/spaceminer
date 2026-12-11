@@ -1,0 +1,37 @@
+{
+ "name": "vx_dec_pdturret_base",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 24,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {
+  "mount": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    8.8,
+    -8.8
+   ],
+   [
+    -8.8,
+    -8.8
+   ],
+   [
+    -8.8,
+    8.8
+   ],
+   [
+    8.8,
+    8.8
+   ]
+  ]
+ },
+ "parts": {},
+ "mount_z": 6
+}
