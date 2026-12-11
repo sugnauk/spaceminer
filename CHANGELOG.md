@@ -2,6 +2,41 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.14.0 (2026-12-11)
+
+- Softer, glassier interface click, plus new sounds for opening and closing windows, notifications, alerts and the title screen swoop.
+- The soundtrack muffles behind menus, the pause card and the title screen, and opens back up when you return to flight.
+- The "While you were away" report is now a neon card: credits, ore mined, production batches, research (and colony tax and trade when you have them) as headline tiles, with ores, raids, trade and galaxy news in a details section below.
+- Mining and weapon hits throw glowing spark streaks and leave a molten glow where the beam bites, and chipped rock kicks up dust.
+- Explosions now have a fireball core, a glowing shockwave, hot sparks and lingering smoke. Reduced motion still thins them out.
+- Settings are split into Audio, Display, Accessibility, Controls and Game tabs, with ON/OFF switches, volume percentages and a short line explaining each option.
+- New display options: fullscreen and a 1.25x interface scale.
+- Key bindings are laid out in two columns, and the key you're rebinding is highlighted.
+- Achievements are now a grid of badges with a progress bar, unlocked ones first.
+- New title screen: the game opens on an orbital view of your home planet with Continue, New game, Settings and Quit, then the camera swoops down into your ship.
+- Continue shows your ship, credits and play time; New game asks you to hold to confirm before erasing your save.
+- The pause menu (Esc) is now a compact neon card with Resume, Settings, Achievements, Drone racing and Save, plus your play time, earnings and rocks broken.
+- Settings and Achievements opened from the title screen or pause card return you there when closed.
+- Notifications are now slim neon cards with a colour-coded edge that fade in, and repeats stack into one card ("×3") instead of filling the column.
+- Tutorial steps show as an objective card above the command bar with a step counter, readable over busy asteroid fields.
+- The "Tutorial complete" line now clears itself after a few seconds instead of staying on screen for good.
+
+## v0.13.0 (2026-12-11)
+
+- Animated loading screen: the splash comes to life (pulsing mining beam, sparks, glinting star) with a real progress bar while the first planet's art loads and shaders warm up, so play starts smooth instead of freezing for a second.
+- The browser version has a matching animated loading page that shows download progress in MB.
+- No more freeze on the first zoom out to the orbital view (about 1.4 s before), or when arriving at a planet (about 0.55 s before): the next planet is prepared while the jump tunnel plays, and travelling within a system now uses the tunnel too.
+- Mining with a big fleet costs less: asteroid carving shares a per-frame budget, and rock volume data loads from a small baked cache instead of being decoded at run time.
+- The space simulation steps 10 times a second while you're inside the exchange or racing, leaving the frame to the scene on screen.
+
+## v0.12.1 (2026-12-11)
+
+- Balance: colonies grow more slowly (hub size in about 50 minutes, full in about 90) and pay less tax per person, so a colony pays for itself in one to three hours instead of 25 minutes. Settling later planets costs more and earns more.
+- Balance: commercial colonies now clearly earn the most tax (+75%). Balanced ring habitats trade their tax bonus for population and research.
+- Balance: faction raids now always launch at their full strength, funded from the faction's home space, instead of fizzling when the local treasury was empty. They come less often (about every 7 to 10 minutes at mid escalation) and still grow with your territory.
+- Balance: the Vharr incursion starts a little later and its waves ramp more evenly.
+- Balance: AI factions spread into empty sectors about three times more slowly.
+
 ## v0.12.0 (2026-12-11)
 
 - Ores now come in two kinds. Money ores (stone, silver, gold, platinum, palladium, gems and void crystal) always sell for credits, and every belt has some. Crafting ores (iron, copper, nickel, titanium, cobalt, iridium, void matter and more) always go to your materials stock, so you never have to choose between selling and crafting.

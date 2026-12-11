@@ -45,13 +45,15 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--goals-only" in OS.get_cmdline_user_args():
 		suites = [test_goals]
 	if "--galaxy-only" in OS.get_cmdline_user_args():
 		suites = [test_galaxy_stage6]
+	if "--perf-only" in OS.get_cmdline_user_args():
+		suites = [test_perf]
 	for s in suites:
 		fresh()
 		s.call()
@@ -60,6 +62,10 @@ func run():
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
+		s.call()
+	var uit = preload("res://src/tests_ui.gd").new(self)
+	for s in uit.suites():
+		fresh()
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
@@ -1513,22 +1519,39 @@ func test_racing():
 	ok(cr.state == "crashed", "hitting a rock with no hull left destroys the drone")
 	var lost0 := int(c.lost)
 	ok(cr.settle(g.S) == 0.0 and int(c.drones) == 0 and int(c.lost) == lost0 + 1, "a crash loses the drone and pays nothing")
-	# the mode: enter behind the uplink, sim keeps running, everything freed on exit
-	g.S.credits = 10000.0
-	RS.buy_drone(g.S)
-	var p0: Vector2 = g.S.player
-	ok(RE.start(g) == "", "launching into a race")
-	ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view")
-	var hub = RE.hub(g)
-	ok(hub.mode_node != null and hub.mode_node.sim != null, "the race scene is mounted")
-	var pt0 := float(g.S.play_time)
-	step(0.1, 20)
-	ok(float(g.S.play_time) > pt0 + 1.9 and g.S.player.distance_to(p0) < 1.0, "the game keeps running with the ship parked while racing")
-	ok(ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png"), "race art is loaded while racing")
-	ok(RE.leave(g, false), "leaving the race")
-	ok(not RE.racing(g) and not g.scenes.in_mode() and g.visible and hub.mode_node == null, "back in the belt after the race")
-	ok(not ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png") and not ResourceLoader.has_cached("res://assets/voxel/vx_race_vharr.png"), "race art is unloaded on exit")
-	ok(hub.stage.get_child_count() == 0, "no race nodes left behind")
+	# the mode, in both views: enter behind the uplink, sim keeps running, everything freed on exit
+	for view in [["classic", "res://assets/voxel/vx_race_drone.png", "res://assets/voxel/vx_race_vharr.png"],
+			["3d", "res://assets/race3d/race_drone.mesh", "res://assets/race3d/rock_00.mesh"]]:
+		g.settings.race_view = view[0]
+		g.S.credits = 1e6
+		RS.buy_drone(g.S)
+		var p0: Vector2 = g.S.player
+		ok(RE.start(g) == "", "launching into a race (%s view)" % view[0])
+		ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view (%s)" % view[0])
+		var hub = RE.hub(g)
+		ok(hub.mode_node != null and hub.mode_node.sim != null, "the race scene is mounted (%s)" % view[0])
+		var pt0 := float(g.S.play_time)
+		step(0.1, 20)
+		ok(float(g.S.play_time) > pt0 + 1.9 and g.S.player.distance_to(p0) < 1.0, "the game keeps running with the ship parked while racing (%s)" % view[0])
+		ok(ResourceLoader.has_cached(view[1]), "race art is loaded while racing (%s)" % view[0])
+		ok(RE.leave(g, false), "leaving the race (%s)" % view[0])
+		ok(not RE.racing(g) and not g.scenes.in_mode() and g.visible and hub.mode_node == null, "back in the belt after the race (%s)" % view[0])
+		ok(not ResourceLoader.has_cached(view[1]) and not ResourceLoader.has_cached(view[2]), "race art is unloaded on exit (%s)" % view[0])
+		ok(hub.stage.get_child_count() == 0, "no race nodes left behind (%s)" % view[0])
+	g.settings.erase("race_view")
+	# stakes scale with progress, and a race pays at the stake it launched with
+	var m0: Dictionary = RS.money({"earned": 0.0})
+	var m1: Dictionary = RS.money({"earned": 4.0e6})
+	ok(is_equal_approx(float(m0.fee), RS.RULES.fee) and float(m1.fee) > float(m0.fee) * 8.0 and float(m1.prizes[0]) > float(m1.fee), "racing stakes grow with lifetime earnings")
+	var S2 := {"credits": 1e9, "earned": 4.0e6}
+	RS.buy_drone(S2)
+	RS.pay_fee(S2)
+	S2.earned = 1.0e9
+	var r2 = RS.new(7)
+	r2.state = "finished"
+	r2.place = 1
+	r2.drone.time = 50.0
+	ok(is_equal_approx(r2.settle(S2), float(m1.prizes[0])), "a race pays the prize of the stake it launched at")
 
 func test_save():
 	g.S.credits = 1234.0
@@ -1873,6 +1896,33 @@ func test_ui_kit():
 	var skin: Theme = Style.skin(base, Style.EXCHANGE)
 	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
 	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")
+
+## Performance pass: baked caches stay in sync with the art, and the loader
+## does its work and then goes idle.
+func test_perf():
+	var VW = preload("res://src/voxel_world.gd")
+	var same := true
+	for k in range(VW.ROCK_VARIANTS):
+		var a: Dictionary = VW.load_volume(k)
+		var b: Dictionary = VW.decode_volume(k)
+		for key in ["s", "z", "top", "bot", "tmat", "mat", "top_max"]:
+			if a.get(key) != b.get(key):
+				same = false
+	ok(same, "Baked rock volumes match their volume textures (run tools/bake_volumes.gd)")
+	ok(g.loader != null and g.loader.all_sprites.size() > 100, "Loader finds the voxel sprite manifests")
+	ok(not g.loader.busy(), "Loader is idle when nothing was asked for")
+	var vw = VW.new(g)
+	g.vworld = vw
+	g.loader.want_rocks(int(g.S.current))
+	g.loader.want_sprite("vx_station")
+	ok(g.loader.busy(), "Loader queues the planet's rock images and art")
+	g.loader.finish()
+	ok(not g.loader.busy() and vw.rock_cache.size() > 0 and vw.layer.sprites.get("vx_station") != null, "Loader finishes rock images and sprites")
+	var r: Dictionary = g.S.worlds[int(g.S.current)].rocks[0]
+	ok(vw.rock_tex(r)[0] != null, "Rock images come from the loader's cache")
+	g.vworld = null
+	vw.layer.free()
+	vw.fx.free()
 	var in_hub := true
 	for tb in g.ui.TABS:
 		in_hub = in_hub and g.ui.hub_of(tb[0]) != ""

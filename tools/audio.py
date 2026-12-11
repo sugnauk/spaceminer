@@ -160,8 +160,9 @@ def sfx():
     write_wav("clear", norm(notes([67, 72, 76, 79, 84], 0.12, 0.6, wave_fn=lambda f, d: saw(f, d) * 0.4, decay=0.3), 0.6))
     write_wav("contract", norm(notes([79, 86], 0.1, 0.4, decay=0.2), 0.5))
     write_wav("achievement", norm(notes([84, 88, 91, 96], 0.07, 0.5, wave_fn=bell, decay=0.25), 0.5))
-    n = int(SR * 0.03)
-    write_wav("tick", norm(square(2000, 0.03) * env(n, 0.001, 0.008), 0.25))
+    # interface click: a soft glassy tap (two sines), not a harsh square blip
+    n = int(SR * 0.04)
+    write_wav("tick", norm((sine(1450, 0.04) + 0.45 * sine(2900, 0.04)) * env(n, 0.001, 0.009), 0.22))
     n = int(SR * 1.0)
     write_wav("warp", norm(highpass(noise(n), 400) * env(n, 0.4, 0.3) * 0.5 + sine(np.linspace(100, 1200, n), 1.0) * env(n, 0.5, 0.3) * 0.4, 0.6))
     n = int(SR * 0.6)
@@ -176,6 +177,37 @@ def sfx():
     n = int(SR * 0.5)
     grind = lp_fast(noise(n), 700) * (0.6 + 0.4 * square(18, 0.5)) * env(n, 0.01, 0.2)
     write_wav("crunch", norm(grind, 0.6))
+    ui_sounds()
+
+def ui_sounds():
+    """Neon interface set: window open/close, toasts, alerts, title swoop."""
+    # window open: quick rising filtered sweep with a soft two-note chime
+    n = int(SR * 0.22)
+    sweep = sine(np.linspace(500, 1300, n), 0.22) * env(n, 0.004, 0.05) * 0.5
+    chime = (sine(midi(88), 0.22) + 0.4 * sine(midi(95), 0.22)) * env(n, 0.03, 0.06) * 0.35
+    write_wav("ui_open", norm(sweep + chime + highpass(noise(n), 3000) * env(n, 0.001, 0.02) * 0.15, 0.35))
+    # window close: the same sweep falling
+    n = int(SR * 0.16)
+    write_wav("ui_close", norm(sine(np.linspace(1100, 420, n), 0.16) * env(n, 0.003, 0.04) * 0.6 + highpass(noise(n), 2500) * env(n, 0.001, 0.015) * 0.12, 0.3))
+    # notification: soft glassy blip, a fifth apart
+    n = int(SR * 0.2)
+    b = np.zeros(n)
+    for k, m in enumerate([86, 93]):
+        s0 = int(SR * k * 0.05); nn = n - s0
+        b[s0:] += (sine(midi(m), nn / SR) + 0.3 * sine(midi(m) * 2.76, nn / SR)) * env(nn, 0.002, 0.05)
+    write_wav("notify", norm(b, 0.3))
+    # alert: low two-tone klaxon blip for bad news
+    n = int(SR * 0.34)
+    a = np.zeros(n)
+    for k, f in enumerate([660, 520]):
+        s0 = int(SR * k * 0.14); m = int(SR * 0.16)
+        a[s0:s0 + m] += (square(f, 0.16, 0.4) * 0.35 + sine(f, 0.16)) * env(m, 0.003, 0.06)
+    write_wav("alert", norm(lp_fast(a, 2600), 0.4))
+    # title swoop: airy whoosh falling from orbit, with a low thrust swell
+    n = int(SR * 1.6)
+    air = highpass(lp_fast(noise(n), 2200), 300) * env(n, 0.5, 0.5, total=1.6)
+    rumble = sine(np.linspace(70, 45, n), 1.6) * env(n, 0.6, 0.6, total=1.6)
+    write_wav("swoop", norm(air * 0.7 + rumble * 0.5, 0.6))
 
 # ----------------------------------------------------------------- music
 BPM = 96

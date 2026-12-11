@@ -7,6 +7,7 @@ extends RefCounted
 
 const RaceSim = preload("res://src/race_sim.gd")
 const SCENE := "res://src/race_view.gd"
+const SCENE_3D := "res://src/race_view3d.gd"
 
 ## The transition layer: the stage 6 one if present, else the stand-in.
 static func hub(g):
@@ -24,6 +25,11 @@ static func start(g) -> String:
 	var h = hub(g)
 	if h.busy() or h.in_mode():
 		return "A transition is already running"
+	# 3D voxel view by default; the classic sprite-scaled view on request
+	var classic: bool = str(g.settings.get("race_view", "3d")) == "classic" or "--race-2d" in OS.get_cmdline_user_args()
+	h.modes.race.scene = SCENE if classic else SCENE_3D
+	if not classic:
+		load(SCENE_3D).prefetch()
 	if not h.enter("race", {"label": RaceSim.COURSE_NAME.to_upper(), "sub": "Drone uplink"}):
 		return "Couldn't open the race"
 	RaceSim.pay_fee(g.S)
