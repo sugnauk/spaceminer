@@ -744,17 +744,22 @@ def _head_human(m, hair="gunmetal2"):
     m.g[i, j, 15] = M["ivory2"]
 
 
-def build_character(kind, pose):
+def build_character(kind, pose, arms=True):
     s = STYLES[kind]
     m = V.Model(10, 8, 20)
+    climb = pose.startswith("climb")
     if pose == "idle":
         fa, fb, aa, ab = 0.0, 0.0, 0.0, 0.0
+    elif pose == "climb0":
+        fa, fb, aa, ab = 0.0, 0.0, -1.5, 1.5
+    elif pose == "climb1":
+        fa, fb, aa, ab = 0.0, 0.0, 1.5, -1.5
     elif pose == "walk0":
         fa, fb, aa, ab = 2.0, -2.0, -1.5, 1.5
     else:
         fa, fb, aa, ab = -2.0, 2.0, 1.5, -1.5
     # legs: A = +y side, B = -y side
-    for (y0, y1, f) in ((1, 3, fa), (-3, -1, fb)):
+    for (y0, y1, f) in (() if climb else ((1, 3, fa), (-3, -1, fb))):
         KI.limb(m, y0, y1, 2, 5, f, f * 0.5, 2, s["shin"])
         KI.limb(m, y0, y1, 5, 8, f * 0.5, 0, 2, s["thigh"])
         bx = int(round(f))
@@ -767,7 +772,7 @@ def build_character(kind, pose):
     m.box(-2, -3, 8, 2, 3, 13, s["torso"])
     m.box(-1, -1, 13, 1, 1, 14, "gunmetal")
     # arms
-    for (y0, y1, a) in ((3, 4, aa), (-4, -3, ab)):
+    for (y0, y1, a) in (((3, 4, aa), (-4, -3, ab)) if arms else ()):
         KI.limb(m, y0, y1, 7, 12, a, 0, 2, s["arm"])
         bx = int(round(a))
         m.box(bx - 1, y0, 5, bx + 1, y1, 7, s["hand"])
@@ -791,6 +796,8 @@ def build_character(kind, pose):
         m.box(1, 2, 15, 3, 3, 18, "window_dim", only_solid=True)
         m.paint_top(K.rect_mask(m, -3, -1, 3, 1), "orange")
         m.box(-3, -1, 16, -2, 1, 18, "cyan_dim", only_solid=True)
+        if climb:
+            _climb_legs(m, s, raised_a=(pose == "climb0"))
     elif kind == "keeper":
         # overalls: gunmetal bib + orange apron on the front, straps
         m.box(-2, -3, 7, 2, 3, 10, "gunmetal")
@@ -831,6 +838,315 @@ def build_character(kind, pose):
     return m
 
 
+# ================================================================ two-floor exchange (mezzanine kit)
+# Mezzanine deck surface at z = DECK_Z (24 voxels = 36 wu) on the north half
+# of the hall; vx_int_stairs links the floors.
+
+DECK_Z = 24
+
+
+def build_deck_front():
+    """South facade of the mezzanine (16 x 4 x 24), detail on -y: tile-edge
+    columns, recessed amber band, fascia lip with a row of downlights."""
+    m = V.Model(16, 4, DECK_Z)
+    L = KL.Lights()
+    m.box(-8, -2, 0, 8, 2, DECK_Z, "gunmetal2")
+    # panels recessed one (row j=1), lip stays at j=0
+    KI.face_cells(m, -6, 6, 2, 19, 0, j=0)
+    KI.face_cells(m, -6, 6, 2, 11, "white", j=1)
+    KI.face_cells(m, -6, 6, 14, 19, "white", j=1)
+    KI.face_cells(m, -6, 6, 2, 3, "white2", j=1)
+    KI.face_cells(m, -6, 6, 17, 18, "orange", j=1)
+    KI.face_cells(m, -0.9, -0.1, 3, 11, "white2", j=1)
+    KI.face_cells(m, -0.9, -0.1, 14, 17, "white2", j=1)
+    # recessed lit band (two deep) with amber lamps
+    KI.face_cells(m, -6, 6, 11, 14, 0, j=1)
+    KI.face_cells(m, -6, 6, 11, 14, "gunmetal", j=2)
+    KI.face_cells(m, -6, 6, 12, 13, "window_dim", j=2)
+    for x in (-4.5, -1.5, 1.5, 4.5):
+        L.add(m, x, 0.5, 12, "lamp_amber")
+    # structural columns at the tile edges (2 + 2 when tiled)
+    for x0 in (-8, 6):
+        m.box(x0, -2, 0, x0 + 2, 2, DECK_Z, "gunmetal")
+        KI.face_cells(m, x0, x0 + 2, 0, 2, "gunmetal2")
+        KI.face_cells(m, x0, x0 + 2, 11, 12, "orange2")
+        xb = x0 + (1 if x0 < 0 else 0)
+        for z in (4, 8, 15):
+            KI.face_cells(m, xb, xb + 1, z, z + 1, "steel")
+    L.add(m, -6.5, -1.5, 9, "cyan")
+    L.add(m, 6.5, -1.5, 9, "cyan")
+    # fascia (under-lip edge, white face, orange line, steel top edge)
+    KI.face_cells(m, -8, 8, 19, 20, 0, j=0)
+    KI.face_cells(m, -8, 8, 20, 21, "gunmetal", j=0)
+    KI.face_cells(m, -8, 8, 21, 23, "white", j=0)
+    KI.face_cells(m, -8, 8, 22, 23, "orange", j=0)
+    KI.face_cells(m, -8, 8, 23, 24, "steel", j=0)
+    KI.face_cells(m, -6, 6, 19, 20, "gunmetal2", j=1)
+    for x in (-5.5, -2.5, 0.5, 3.5):
+        L.add(m, x, -1.5, 19, "lamp_white")
+        K.vox(m, x + 1, -1.5, 19, "lamp_white")
+    m.paint_top(K.rect_mask(m, -8, -2, 8, 2), "gunmetal2")
+    m.paint_top(K.rect_mask(m, -8, -2, 8, -1), "steel")
+    m.paint_top(K.rect_mask(m, -8, -1, 8, 0), "orange")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_deck_slab():
+    """Raised deck tile: 16 x 16 x 24 solid block, top 2 layers = floor plate,
+    gunmetal structure sides (ribs, a steel band under the plate)."""
+    m = V.Model(16, 16, DECK_Z)
+    m.box(-8, -8, 0, 8, 8, DECK_Z - 2, "gunmetal")
+    m.g[:, :, DECK_Z - 2:DECK_Z] = build_floor().g
+    edge = K.ring_of_rect(m, -8, -8, 8, 8)
+    X, Y = K.xy(m)
+    rib = edge & ((np.floor(X + 8) % 4 == 0) | (np.floor(Y + 8) % 4 == 0))
+    m.g[rib, 2:DECK_Z - 3] = M["gunmetal2"]
+    m.g[edge, 0:2] = M["gunmetal2"]
+    m.g[edge, DECK_Z - 3] = M["steel2"]
+    m.g[edge, 10] = M["gunmetal2"]
+    return m
+
+
+def _rail(L=16):
+    """Glass railing along x: 2 deep, 6 tall, posts at the tile joint and centre."""
+    m = V.Model(L, 2, 6)
+    h = L / 2.0
+    m.box(-h, -1, 0, h, 1, 1, "gunmetal2")
+    m.box(-h, 0, 1, h, 1, 5, "glass")
+    X, _Y = K.xy(m)
+    for i in range(m.sx):
+        for z in range(1, 5):
+            if (i + z) % 7 in (0, 1) and (i // 7) % 2 == 0:
+                m.g[i, 1, z] = M["solar_line"]
+    for x0 in (-h, -0.5, h - 1):
+        m.box(x0, -1, 0, x0 + 1, 1, 6, "gunmetal")
+    m.box(-h, -1, 5, h, 1, 6, "white")
+    m.paint_top(K.rect_mask(m, -h, 0, h, 1), "orange")
+    for x0 in (-h, -0.5, h - 1):
+        m.paint_top(K.rect_mask(m, x0, -1, x0 + 1, 1), "steel")
+    return m
+
+
+def build_rail():
+    return _rail(16)
+
+
+def build_rail_side():
+    a = _rail(16)
+    m = V.Model(2, 16, 6)
+    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
+    return m
+
+
+def build_stairs():
+    """Straight stair, 16 wide x 32 deep: z=0 at the south (-y) end up to
+    the mezzanine (z=24) at the north end; 12 steps of 2, orange nosing,
+    gunmetal stringers with a cyan tread glow and small handrails."""
+    rise, steps = DECK_Z, 12
+    m = V.Model(16, 32, DECK_Z + 6)
+    X, Y = K.xy(m)
+    J = np.floor(Y + 16).astype(int)
+    k = np.minimum(J * steps // 32, steps - 1)
+    H = 2 * (k + 1)
+    first = np.zeros_like(J, bool)
+    first[:, 1:] = k[:, 1:] != k[:, :-1]
+    first[:, 0] = True
+    inner = np.abs(X) < 6
+    for i in range(m.sx):
+        for j in range(m.sy):
+            h = H[i, j]
+            if inner[i, j]:
+                m.g[i, j, 0:h] = M["gunmetal2"]
+                m.g[i, j, h - 1] = M["steel"] if h < rise else M["deck"]
+                if first[i, j]:
+                    m.g[i, j, h - 1] = M["orange"]       # nosing
+                    m.g[i, j, h - 2] = M["dark"]         # shadowed riser
+                elif first[i, min(j + 1, m.sy - 1)] and h < rise:
+                    m.g[i, j, h - 1] = M["steel2"]       # back of the tread
+            else:
+                hs = min(h + 2, rise + 2)
+                m.g[i, j, 0:hs] = M["gunmetal"]
+                m.g[i, j, hs - 1] = M["white2"]
+                if abs(X[i, j]) < 7:
+                    m.g[i, j, h] = M["cyan_dim"]
+                # handrail: posts every 8 rows, continuous rail 4 above the cheek
+                if abs(X[i, j]) > 7:
+                    if j % 8 == 3 or j == m.sy - 1:
+                        m.g[i, j, hs:hs + 3] = M["gunmetal2"]
+                    m.g[i, j, hs + 3] = M["white"]
+                    if first[i, j]:
+                        m.g[i, j, hs + 3] = M["orange"]
+    # south face of the stringers (seen first)
+    for x0 in (-8, 6):
+        m.box(x0, -16, 0, x0 + 2, -15, 1, "gunmetal2")
+    m.anchor("bottom", 0, -16)
+    m.anchor("top", 0, 16)
+    m.extra["rise"] = rise
+    return m
+
+
+def _low_wall2(h=7):
+    """Partition wall 16 x 4 x h: white faces, gunmetal skirting and joint
+    posts, orange cap (recoloured per shop)."""
+    m = V.Model(16, 4, h)
+    m.box(-8, -2, 0, 8, 2, h, "gunmetal2")
+    for j in (0, 3):
+        m.g[:, j, 1:h - 1] = M["white"]
+        m.g[:, j, 0] = M["gunmetal2"]
+        m.g[:, j, h - 2] = M["white2"]
+    X, _Y = K.xy(m)
+    seam = np.abs(X[:, 0] + 0.0) < 0.6
+    m.g[np.nonzero(seam)[0][:1], 0, 1:h - 2] = M["white2"]
+    m.g[np.nonzero(seam)[0][:1], 3, 1:h - 2] = M["white2"]
+    for x in (-4.5, 3.5):
+        i, _j = K.idx(m, x, 0)
+        m.g[i:i + 2, 0, 0] = M["cyan_dim"]
+        m.g[i:i + 2, 3, 0] = M["cyan_dim"]
+    m.g[:, :, h - 1] = M["gunmetal"]
+    m.g[:, 1:3, h - 1] = M["orange"]
+    for x0 in (-8, 7):
+        m.box(x0, -2, 0, x0 + 1, 2, h, "gunmetal")
+        m.paint_top(K.rect_mask(m, x0, -2, x0 + 1, 2), "steel")
+    return m
+
+
+def build_wall_low():
+    return _low_wall2(7)
+
+
+def build_wall_low_side():
+    a = _low_wall2(7)
+    m = V.Model(4, 16, 7)
+    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
+    return m
+
+
+def build_doorway():
+    """Shop-front partition with a centred 8-voxel door gap and two lamp posts."""
+    m = _low_wall2(7)
+    L = KL.Lights()
+    X, _Y = K.xy(m)
+    gap = np.abs(X[:, 0]) < 4
+    m.g[gap] = 0
+    for x0 in (-6, 4):
+        m.box(x0, -2, 0, x0 + 2, 2, 7, "gunmetal")
+        m.box(x0, -2, 0, x0 + 2, 2, 1, "gunmetal2")
+        m.paint_top(K.rect_mask(m, x0, -2, x0 + 2, 2), "steel")
+        xi = x0 + 1.5 if x0 < 0 else x0 + 0.5           # inner column (gap side)
+        for yy in (-1.5, 1.5):
+            for z in range(1, 6):
+                K.vox(m, xi, yy, z, "cyan_dim")
+        L.add(m, xi, -0.5, 6, "cyan")
+        L.add(m, xi, 0.5, 6, "cyan")
+    L.finish(m, beacon=False)
+    m.anchor("door", 0, 0)
+    return m
+
+
+def build_mat():
+    m = V.Model(12, 8, 1)
+    m.box(-6, -4, 0, 6, 4, 1, "gunmetal2")
+    X, Y = K.xy(m)
+    m.g[K.ring_of_rect(m, -6, -4, 6, 4), 0] = M["orange"]
+    ribs = K.rect_mask(m, -5, -3, 5, 3) & (np.floor(X + 6) % 2 == 0)
+    m.g[ribs, 0] = M["dark"]
+    # chevron pointing north (into the shop)
+    chev = (np.abs(np.abs(X) - (1.5 - Y)) < 0.6) & (np.abs(Y) < 2)
+    m.g[chev, 0] = M["orange2"]
+    return m
+
+
+# ---------------------------------------------------------------- animated characters
+
+
+def _repose(src, sz, split, drop=0, shift=None):
+    """Copy src into a new model of height sz: layers >= split move down by
+    `drop` and forward (+x) by shift(z) voxels (lean); lower layers stay."""
+    m = V.Model(src.sx, src.sy, sz)
+    for z in range(src.sz):
+        layer = src.g[:, :, z]
+        if z < split:
+            m.g[:, :, z] = layer
+            continue
+        dx = shift(z) if shift else 0
+        lay = np.zeros_like(layer)
+        if dx > 0:
+            lay[dx:] = layer[:-dx]
+        else:
+            lay[:] = layer
+        nz = z - drop
+        if 0 <= nz < sz:
+            sel = lay != 0
+            m.g[:, :, nz][sel] = lay[sel]
+    m.extra.update(src.extra)
+    return m
+
+
+def _arm_down(m, side, dz=0, a=0.0, x_sh=0):
+    s = STYLES["keeper"]
+    y0, y1 = (3, 4) if side > 0 else (-4, -3)
+    KI.limb(m, y0, y1, 7 - dz, 12 - dz, a + x_sh, x_sh, 2, s["arm"])
+    bx = int(round(a + x_sh))
+    m.box(bx - 1, y0, 5 - dz, bx + 1, y1, 7 - dz, s["hand"])
+
+
+def _arm_up(m, hx):
+    """-y arm raised high (the side the camera sees), hand at x = hx."""
+    s = STYLES["keeper"]
+    KI.limb(m, -4, -3, 11, 18, 0, hx, 2, s["arm"])
+    bx = int(round(hx))
+    m.box(bx - 1, -4, 18, bx + 1, -3, 21, s["hand"])
+    K.vox(m, bx - 0.5, -3.5, 20, "ivory2")
+
+
+def build_keeper(pose):
+    base = build_character("keeper", "idle", arms=False)
+    if pose == "idle0":
+        m = _repose(base, 20, 99)
+        _arm_down(m, 1)
+        _arm_down(m, -1)
+    elif pose == "idle1":                         # breathe out: torso, head, shoulders down one
+        m = _repose(base, 20, 9, drop=1)
+        _arm_down(m, 1, dz=1, a=-0.5)
+        _arm_down(m, -1, dz=1, a=-0.5)
+    elif pose in ("wave0", "wave1"):
+        m = _repose(base, 21, 99)
+        _arm_down(m, 1)
+        _arm_up(m, -1.5 if pose == "wave0" else 2.5)
+    elif pose == "bow":                           # lean forward, head lowered, hands clasped in front
+        m = _repose(base, 20, 10, drop=2, shift=lambda z: 1 if z < 13 else 2)
+        for (y0, y1) in ((2, 4), (-4, -2)):
+            KI.limb(m, y0, y1, 6, 11, 3, 1, 2, "white2")
+        m.box(2, -2, 5, 4, 2, 7, "ivory")
+    elif pose == "point":                         # -y arm presenting along +x
+        m = _repose(base, 20, 99)
+        _arm_down(m, 1)
+        m.box(-1, -4, 11, 4, -3, 13, "white2")
+        m.box(4, -4, 11, 5, -3, 13, "ivory")
+        m.box(3, -3, 11, 5, -2, 12, "ivory")
+        K.vox(m, 4.5, -3.5, 13, "ivory")
+    else:
+        raise ValueError(pose)
+    m.extra["facing"] = "+x"
+    return m
+
+
+def _climb_legs(m, s, raised_a=True):
+    """Player climbing a step: one knee high (foot up and forward on the
+    next tread), the other leg straight and planted."""
+    for (y0, y1, up) in ((1, 3, raised_a), (-3, -1, not raised_a)):
+        if up:
+            m.box(2, y0, 3, 5, y1, 5, s["boot"], only_empty=True)       # foot on the step
+            m.box(2, y0, 5, 4, y1, 8, s["shin"], only_empty=True)       # shin up to the knee
+            m.box(0, y0, 7, 4, y1, 9, s["thigh"], only_empty=True)      # thigh forward
+            m.box(3, y0, 8, 4, y1, 9, s["pad"], only_empty=True)        # knee pad
+        else:
+            m.box(-1, y0, 0, 2, y1, 2, s["boot"], only_empty=True)
+            m.box(-1, y0, 2, 1, y1, 5, s["shin"], only_empty=True)
+            m.box(-1, y0, 5, 1, y1, 8, s["thigh"], only_empty=True)
+
+
 # ================================================================ registry
 
 
@@ -868,6 +1184,23 @@ MODELS = {
     "vx_chr_player_walk1": lambda: build_character("player", "walk1"),
     "vx_chr_keeper": lambda: build_character("keeper", "idle"),
     "vx_chr_crew": lambda: build_character("crew", "idle"),
+    "vx_int_deck_front": build_deck_front,
+    "vx_int_deck_slab": build_deck_slab,
+    "vx_int_rail": build_rail,
+    "vx_int_rail_side": build_rail_side,
+    "vx_int_stairs": build_stairs,
+    "vx_int_doorway": build_doorway,
+    "vx_int_wall_low": build_wall_low,
+    "vx_int_wall_low_side": build_wall_low_side,
+    "vx_int_mat": build_mat,
+    "vx_chr_keeper_idle0": lambda: build_keeper("idle0"),
+    "vx_chr_keeper_idle1": lambda: build_keeper("idle1"),
+    "vx_chr_keeper_wave0": lambda: build_keeper("wave0"),
+    "vx_chr_keeper_wave1": lambda: build_keeper("wave1"),
+    "vx_chr_keeper_bow": lambda: build_keeper("bow"),
+    "vx_chr_keeper_point": lambda: build_keeper("point"),
+    "vx_chr_player_climb0": lambda: build_character("player", "climb0"),
+    "vx_chr_player_climb1": lambda: build_character("player", "climb1"),
 }
 
 

@@ -37,7 +37,7 @@ func _init(game, r):
 	credits = UI.lbl("", 10, UI.C_TEXT)
 	hb.add_child(credits)
 	add_child(header)
-	hint = UI.lbl("WASD walk  ·  E buy at a display  ·  dock gate (west) to leave", 8, UI.C_DIM)
+	hint = UI.lbl("WASD walk  ·  E buy at a display  ·  dock gate (upper deck, west) to leave", 8, UI.C_DIM)
 	hint.position = Vector2(18, 0)
 	add_child(hint)
 	for z in Items.ZONES:
@@ -66,8 +66,8 @@ func refresh():
 	credits.text = g.fmt(float(g.S.credits)) + " CR"
 	hint.position.y = get_viewport_rect().size.y - 30
 	for i in range(zone_lbls.size()):
-		var x0: float = (room.BAY_X0 + i * room.BAY_W + 3.0) * room.T
-		var sp: Vector2 = room.to_screen(Vector2(x0, -4.0), 25.0 * 1.5)
+		var tag: Array = room.zone_tag(i)
+		var sp: Vector2 = room.to_screen(tag[0], tag[1])
 		var l: Control = zone_lbls[i]
 		l.position = sp - Vector2(l.size.x * 0.5, l.size.y)
 	var n = room.near
@@ -104,8 +104,8 @@ func refresh():
 				card_box.add_child(UI.lbl("[E] %s  ·  %s" % [inf.verb, price], 10, UI.C_TEXT))
 	var at: Vector2
 	if n is String:
-		at = room.to_screen(room.door, 30.0)
+		at = room.to_screen(room.door, room.DECK_Z + 30.0)
 	else:
-		at = room.to_screen(n.p, 26.0)
+		at = room.to_screen(n.p, room.floor_z(n.p) + 26.0)
 	card.reset_size()
 	card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 10.0)).round()

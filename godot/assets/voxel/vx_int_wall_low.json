@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_wall_low",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 6,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_mat",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 10,
+ "pad": 1,
+ "depth": 1,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
