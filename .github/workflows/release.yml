@@ -1,0 +1,45 @@
+name: Release version and patch notes
+# On every merge to main: turn changes/*.md fragments into a version bump,
+# a CHANGELOG.md section and a GitHub release, then redeploy the web build
+# so the game shows the new version.
+on:
+  push:
+    branches: [main]
+    paths: ['changes/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Bump version and write the changelog
+        id: bump
+        run: |
+          git pull --ff-only origin main
+          VER=$(python3 tools/release.py | tail -1)
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+      - name: Commit, tag and publish the release
+        if: steps.bump.outputs.version != 'no changes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.bump.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A changes CHANGELOG.md godot/project.godot
+          git commit -m "Release v$VER"
+          for i in 1 2 3; do git push origin HEAD:main && break; git pull --rebase origin main; done
+          git tag "v$VER" && git push origin "v$VER"
+          gh release create "v$VER" --title "Beltbreaker v$VER" --notes-file release_notes.md
+          gh workflow run pages.yml --ref main
