@@ -1,0 +1,77 @@
+{
+ "name": "vx_struct_power",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 54,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {
+  "core": [
+   [
+    -9.0,
+    -0.0
+   ]
+  ],
+  "steam": [
+   [
+    27.75,
+    -16.5
+   ],
+   [
+    27.75,
+    17.25
+   ]
+  ],
+  "lights": [
+   [
+    36.75,
+    -18.75
+   ],
+   [
+    36.75,
+    15.0
+   ],
+   [
+    43.5,
+    24.0
+   ],
+   [
+    36.0,
+    28.5
+   ],
+   [
+    17.25,
+    21.75
+   ],
+   [
+    -32.25,
+    -27.75
+   ],
+   [
+    -32.25,
+    27.75
+   ],
+   [
+    47.25,
+    -26.25
+   ],
+   [
+    47.25,
+    26.25
+   ]
+  ],
+  "windows": [
+   [
+    14.25,
+    29.25
+   ],
+   [
+    11.25,
+    24.75
+   ]
+  ]
+ },
+ "parts": {},
+ "notes": "anchors: core (reactor glow light, warm yellow), steam (cooling tower mouths), lights (blink), windows."
+}

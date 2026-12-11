@@ -195,7 +195,13 @@ func _ready():
 			S.permits[str(db.system_of(pi))] = true
 			travel(pi)
 		if args[i] == "--at" and i + 1 < args.size():
-			# dev: park beside the first structure of a kind (e.g. --at depot)
+			# dev: park beside the first structure of a kind (e.g. --at depot, --at hub)
+			if args[i + 1] == "space":
+				S.player = Vector2(-260, -40)
+				camera.position = S.player
+			if args[i + 1] == "hub":
+				S.player = Vector2(0, 60)
+				camera.position = S.player
 			for b in world().structures:
 				if b.key == args[i + 1]:
 					S.player = b.p + Vector2(-70, 30)

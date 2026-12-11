@@ -1,0 +1,18 @@
+{
+ "name": "vx_cargo_pod",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "clamp": [
+   [
+    -4.5,
+    0.75
+   ]
+  ]
+ },
+ "parts": {}
+}

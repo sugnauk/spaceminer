@@ -10,9 +10,17 @@ const ROCK_VARIANTS := 10
 const DECK := 6.0          # refinery deck height (voxels) that its moving parts stand on
 
 ## Vehicle kinds with voxel models (content.json UNITS keys).
+## Unit models: these three keep their drone names, the rest are vx_unit_<key>.
 const UNIT_SPRITES := {"drone": "vx_drone_miner", "collector": "vx_drone_collector", "robot": "vx_drone_robot"}
-const HULL_SPRITES := {"prospector": "vx_ship_prospector"}
+## Hull models are vx_ship_<key> (see hull_name).
+## Structures use vx_struct_<key> when that model exists (see struct_name).
 const STRUCT_SPRITES := {"refinery": "vx_refinery"}
+## Hub station add-on modules by station level: [model, offset, scale].
+const HUB_MODULES := [
+	[["vx_struct_power", Vector2(-92, -34), 0.42], ["vx_struct_power", Vector2(92, -34), 0.42]],
+	[["vx_struct_terminal", Vector2(-96, 40), 0.4], ["vx_struct_terminal", Vector2(96, 40), 0.4]],
+	[["vx_struct_depot", Vector2(-58, -86), 0.38], ["vx_struct_depot", Vector2(58, -86), 0.38]],
+]
 
 var g
 var layer             # Voxel node (lit voxel objects, behind the game node's own drawing)
@@ -42,14 +50,35 @@ func redraw():
 	layer.queue_redraw()
 	fx.queue_redraw()
 
+func unit_name(key: String) -> String:
+	return str(UNIT_SPRITES.get(key, "vx_unit_" + key))
+
 func has_unit(u: Dictionary) -> bool:
-	return UNIT_SPRITES.has(str(g.db.unit(int(u.kind)).key))
+	return layer.has_sprite(unit_name(str(g.db.unit(int(u.kind)).key)))
 
 func has_hull() -> bool:
-	return HULL_SPRITES.has(str(g.db.hull(int(g.S.hull_id)).key))
+	return layer.has_sprite(hull_name())
+
+func hull_name() -> String:
+	return "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
+
+func struct_name(b: Dictionary) -> String:
+	var key := str(b.key)
+	return str(STRUCT_SPRITES[key]) if STRUCT_SPRITES.has(key) else "vx_struct_" + key
 
 func has_struct(b: Dictionary) -> bool:
-	return STRUCT_SPRITES.has(str(b.key))
+	return layer.has_sprite(struct_name(b))
+
+func has_station() -> bool:
+	return layer.has_sprite("vx_station")
+
+## Crusher positions: the hub's and one per drop-off structure.
+func crushers() -> Array:
+	var out: Array = [g.industry.HUB_CRUSHER]
+	for b in g.world().structures:
+		if g.db.struct_by_key[b.key].has("dropoff"):
+			out.append(g.industry.crusher_pos(b.p))
+	return out
 
 # ------------------------------------------------------------ voxel layer
 
@@ -60,9 +89,18 @@ func draw_layer(v):
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
+	if has_station() and d.visible(Vector2.ZERO, 260):
+		draw_station(v, w)
 	for b in w.structures:
 		if has_struct(b) and d.visible(b.p, 140):
-			draw_refinery(v, b)
+			if str(b.key) == "refinery":
+				draw_refinery(v, b)
+			else:
+				draw_struct(v, b)
+	if layer.has_sprite("vx_crusher"):
+		for c in crushers():
+			if d.visible(c, 60):
+				draw_crusher(v, c)
 	for o in w.ore:
 		if d.visible(o.p, 8) and not d.behind(o.p):
 			draw_ore(v, o)
@@ -73,16 +111,16 @@ func draw_layer(v):
 			alive[int(r.id)] = true
 	burst_destroyed(alive)
 	for u in w.units:
-		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 40) and not d.behind(u.p):
+		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
 			draw_unit(v, u)
 	if has_hull():
-		var name: String = HULL_SPRITES[str(g.db.hull(int(g.S.hull_id)).key)]
-		v.put(name, g.S.player, float(g.S.facing))
+		v.put(hull_name(), g.S.player, float(g.S.facing))
+		draw_cargo_pods(v)
 	# local lights: mining impacts and laser flares light nearby voxels
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
 	if has_hull() and float(g.ship.thrust_vis) > 0.05:
-		for p in v.anchor("vx_ship_prospector", "engine", g.S.player, float(g.S.facing)):
+		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing)):
 			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), float(g.ship.thrust_vis))
 
 func rock_tone(tone: String) -> Color:
@@ -97,7 +135,7 @@ func rock_tone(tone: String) -> Color:
 
 func draw_unit(v, u: Dictionary):
 	var key := str(g.db.unit(int(u.kind)).key)
-	var name: String = UNIT_SPRITES[key]
+	var name := unit_name(key)
 	var ang := float(u.angle)
 	v.put(name, u.p, ang)
 	if key == "robot":
@@ -147,9 +185,89 @@ func draw_refinery(v, b: Dictionary):
 		var fl := 0.8 + 0.2 * sin(t * 13.0) + 0.1 * sin(t * 31.0)
 		v.add_light(f, 14.0, 70.0, Color(1.0, 0.5, 0.15), (1.2 if working else 0.4) * fl)
 
+## Any structure model: body plus its animated parts from the manifest
+## (spinning dishes, a swinging assembly arm).
+func draw_struct(v, b: Dictionary):
+	var name := struct_name(b)
+	var s = v.sprite(name)
+	var p: Vector2 = b.p
+	var working := str(b.get("status", "")) in ["working", "researching"]
+	v.put(name, p, 0.0)
+	draw_parts(v, s, p, 1.0, working)
+	for f in v.anchor(name, "furnace", p, 0.0) + v.anchor(name, "core", p, 0.0):
+		var fl := 0.85 + 0.15 * sin(g.time * 11.0)
+		v.add_light(f, 14.0, 60.0, Color(1.0, 0.6, 0.2), (1.0 if working else 0.35) * fl)
+
+func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
+	var t: float = g.time
+	var o := p.y + 0.5
+	for key in s.parts:
+		var pt: Dictionary = s.parts[key]
+		if not pt.has("sprite"):
+			continue
+		var lift := float(pt.get("lift", float(pt.get("z", 0.0)) * VOXEL)) * sc
+		var at := p + Vector2(pt.pos[0], pt.pos[1]) * sc
+		var a := 0.0
+		if pt.get("spin", false):
+			var rpm := float(pt.get("rpm", 6.0)) * (1.0 if working else 0.35)
+			a = t * rpm * TAU / 60.0 * float(pt.get("dir", 1.0))
+		elif pt.has("swing_deg"):
+			var sw: Array = pt.swing_deg
+			var k := 0.5 + 0.5 * sin(t * 0.6)
+			a = deg_to_rad(lerpf(float(sw[0]), float(sw[1]), smoothstep(0.1, 0.9, k)) if working else float(pt.get("rest_deg", sw[0])))
+		if pt.has("pivot"):
+			at -= (Vector2(pt.pivot[0], pt.pivot[1]) * sc).rotated(a)
+		v.put(str(pt.sprite), at, a, sc, Color(0, 0, 0, 1), lift, o + 0.1)
+
+## The hub station, its rotating radar and the modules it grows with level.
+func draw_station(v, w: Dictionary):
+	v.put("vx_station", Vector2.ZERO, 0.0)
+	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, 1.0, true)
+	var lvl: int = g.drawer.station_level(w)
+	for i in range(mini(lvl, HUB_MODULES.size())):
+		for m in HUB_MODULES[i]:
+			if v.has_sprite(m[0]):
+				v.put(m[0], m[1], 0.0, m[2])
+	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0):
+		v.add_light(b, 30.0, 60.0, Color(1.0, 0.85, 0.6), 0.6)
+
+func draw_crusher(v, c: Vector2):
+	var kick := float(g.industry.crusher_kick.get(c, 0.0))
+	var busy := kick > 0.0
+	var o := c + (Vector2(signf(sin(g.time * 70.0)), 0.0) if busy else Vector2.ZERO)
+	var s = v.sprite("vx_crusher")
+	v.put("vx_crusher", o, 0.0)
+	for key in s.parts:
+		var pt: Dictionary = s.parts[key]
+		var a: float = g.time * (10.0 if busy else 1.2) * float(pt.get("dir", 1.0))
+		v.put(str(pt.sprite), o + Vector2(pt.pos[0], pt.pos[1]), a, 1.0, Color(0, 0, 0, 1), float(pt.get("z", 0)) * VOXEL, o.y + 0.1)
+
+## The hold rides in cargo pods clamped to the hull by gravity (one per
+## ~30 units of capacity, at least two, up to the hull's six mounts).
+func pod_count() -> int:
+	return clampi(int(ceil(float(g.ship.st.cap) / 30.0)), 2, 6)
+
+func pod_mounts() -> Array:
+	var s = layer.sprite(hull_name())
+	var out: Array = []
+	if s == null or not layer.has_sprite("vx_cargo_pod"):
+		return out
+	var mounts: Array = s.anchors.get("cargo", [])
+	for i in range(mini(pod_count(), mounts.size())):
+		out.append(Vector2(mounts[i][0], mounts[i][1]))
+	return out
+
+func draw_cargo_pods(v):
+	var ang := float(g.S.facing)
+	var bob := sin(g.time * 2.2) * 0.6
+	for m in pod_mounts():
+		var local: Vector2 = m + Vector2(0, signf(m.y) * bob)
+		# the pod's clamp lugs face +y (port mounts are flipped to face the hull)
+		var a := ang + (PI if m.y < 0.0 else 0.0)
+		v.put("vx_cargo_pod", g.S.player + local.rotated(ang), a, 1.0, Color(0, 0, 0, 1), 0.0, g.S.player.y + 0.2)
+
 func hull_half_length() -> float:
-	var name: String = HULL_SPRITES[str(g.db.hull(int(g.S.hull_id)).key)]
-	return layer.size_of(name).x * 0.56
+	return layer.size_of(hull_name()).x * 0.56
 
 # --------------------------------------------------------------- loose ore
 # Small voxel nuggets (2-4 voxels across), tinted by the ore's resource
@@ -477,14 +595,17 @@ func draw_fx():
 		var th := float(g.ship.thrust_vis)
 		var ang := float(g.S.facing)
 		var back := Vector2.from_angle(ang + PI)
-		for p in layer.anchor("vx_ship_prospector", "engine", g.S.player, ang):
-			plume(p, back, th, Color(0.3, 0.6, 1.0), 1.0)
+		var hsc := clampf(layer.size_of(hull_name()).x / 78.0, 0.8, 1.8)
+		for p in layer.anchor(hull_name(), "engine", g.S.player, ang):
+			plume(p, back, th, Color(0.3, 0.6, 1.0), hsc)
 	for u in g.world().units:
-		if has_unit(u) and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 40):
+		if has_unit(u) and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140):
 			var key := str(g.db.unit(int(u.kind)).key)
 			var R: Dictionary = g.fleet.R(u)
-			for p in layer.anchor(UNIT_SPRITES[key], "engine", u.p, float(u.angle)):
-				plume(p, Vector2.from_angle(float(u.angle) + PI), float(R.get("th", 0.0)), Color(0.3, 0.6, 1.0), 0.5)
+			var nm := unit_name(key)
+			var psc := clampf(layer.size_of(nm).x / 70.0, 0.45, 1.4)
+			for p in layer.anchor(nm, "engine", u.p, float(u.angle)):
+				plume(p, Vector2.from_angle(float(u.angle) + PI), float(R.get("th", 0.0)), Color(0.3, 0.6, 1.0), psc)
 	# beam bloom
 	for b in g.beams:
 		var a: Vector2 = b[0]
@@ -500,17 +621,53 @@ func draw_fx():
 	for b in w.structures:
 		if has_struct(b) and g.drawer.visible(b.p, 140):
 			var working := str(b.get("status", "")) in ["working", "researching"]
-			for f in layer.anchor("vx_refinery", "furnace", b.p, 0.0):
+			var nm := struct_name(b)
+			for f in layer.anchor(nm, "furnace", b.p, 0.0) + layer.anchor(nm, "core", b.p, 0.0):
 				halo(f, 26.0 + sin(t * 9.0) * 2.0, Color(1.0, 0.45, 0.12), 0.5 if working else 0.2)
+			if working:
+				for sp in layer.anchor(nm, "sparks", b.p, 0.0):
+					if randf() < 0.3:
+						halo(sp, randf_range(4.0, 9.0), Color(1.0, 0.85, 0.5), 0.8)
 			var i := 0
-			for l in layer.anchor("vx_refinery", "lights", b.p, 0.0):
+			for l in layer.anchor(nm, "lights", b.p, 0.0):
 				if fmod(t + i * 0.37, 1.6) < 0.25:
 					halo(l, 6.0, Color(1.0, 0.75, 0.35), 0.6)
 				i += 1
+	# hub docking ring chase lights and crusher hazard strips
+	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
+		var k2 := 0
+		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0):
+			if int(t * 8.0) % 12 == k2:
+				halo(l, 7.0, Color(1.0, 0.88, 0.5), 0.8)
+			k2 += 1
+		var bc: Array = layer.anchor("vx_station", "beacon", Vector2.ZERO, 0.0)
+		if not bc.is_empty() and fmod(t, 1.4) < 0.18:
+			halo(bc[0], 10.0, Color(1, 0.3, 0.25), 0.8)
+	if layer.has_sprite("vx_crusher"):
+		for c in crushers():
+			if g.drawer.visible(c, 60):
+				var busy := float(g.industry.crusher_kick.get(c, 0.0)) > 0.0
+				var k3 := 0
+				for l in layer.anchor("vx_crusher", "strip", c, 0.0):
+					if (k3 + int(t * (14.0 if busy else 3.0))) % 4 < 2:
+						halo(l, 3.5, Color(1.0, 0.8, 0.3), 0.6)
+					k3 += 1
+				for e in layer.anchor("vx_crusher", "emitters", c, 0.0):
+					halo(e, 6.0, Color(0.3, 0.95, 0.85), 0.25 + 0.2 * sin(t * 6.0))
+	# gravity clamps: a cyan field ties each cargo pod to the hull, brighter as the hold fills
+	if has_hull():
+		var ang2 := float(g.S.facing)
+		var fill := clampf(float(g.total(g.S.cargo)) / maxf(1.0, float(g.ship.st.cap)), 0.0, 1.0)
+		for m in pod_mounts():
+			var pp: Vector2 = g.S.player + m.rotated(ang2)
+			var root: Vector2 = g.S.player + Vector2(m.x, m.y * 0.45).rotated(ang2)
+			var pulse := 0.5 + 0.5 * sin(t * 4.0 + m.x)
+			fx.draw_line(root, pp, Color(0.25, 0.9, 1.0, 0.12 + 0.1 * pulse), 4.0)
+			halo(pp, 5.0 + 3.0 * fill, Color(0.3, 0.95, 1.0), 0.25 + 0.3 * fill * pulse)
 	# ship nav lamps
 	if has_hull():
 		var i2 := 0
-		for l in layer.anchor("vx_ship_prospector", "lights", g.S.player, float(g.S.facing)):
+		for l in layer.anchor(hull_name(), "lights", g.S.player, float(g.S.facing)):
 			var on := fmod(t + i2 * 0.45, 1.3) < 0.2
 			halo(l, 7.0 if on else 3.5, [Color(1.0, 0.7, 0.3), Color(1, 0.25, 0.25), Color(0.3, 1.0, 0.45)][i2 % 3], 0.7 if on else 0.25)
 			i2 += 1

@@ -145,8 +145,13 @@ func draw_world(node):
 			else:
 				draw_rock(r, tone)
 	for u in w.units:
-		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p) and not (vw and vw.has_unit(u)):
-			draw_unit(u)
+		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):
+			if vw and vw.has_unit(u):
+				# voxel units carry their hold on board; only the refuelling hose stays
+				if str(g.db.unit(int(u.kind)).key) == "tanker" and g.fleet.R(u).get("hose", false):
+					hose(u.p + Vector2.from_angle(float(u.angle)) * 15.0, g.S.player)
+			else:
+				draw_unit(u)
 	draw_tractor()
 	draw_grav_links()
 	draw_intake(w)
@@ -272,12 +277,17 @@ func draw_station(w: Dictionary):
 	if not visible(Vector2.ZERO, 200):
 		return
 	# visible expansion: modules connect to the hub with trusses
+	var vox: bool = g.vworld != null and g.vworld.has_station()
+	var r0 := 56.0 if vox else 34.0
+	var r1 := 46.0 if vox else 22.0
 	for b in w.structures:
 		if not g.db.struct_by_key[b.key].has("field"):
 			var d: Vector2 = b.p
-			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#4d5d6e"), 5.0)
-			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#7d8fa0"), 2.0)
+			ci.draw_line(d.normalized() * r0, d - d.normalized() * r1, Color("#4d5d6e"), 5.0)
+			ci.draw_line(d.normalized() * r0, d - d.normalized() * r1, Color("#7d8fa0"), 2.0)
 	var hc: Vector2 = g.industry.HUB_CRUSHER
+	if g.vworld and g.vworld.has_station():
+		return  # the voxel hub, its modules, crusher and lamps are drawn by vworld
 	ci.draw_line(Vector2(0, 20), hc - Vector2(0, 14), Color("#4d5d6e"), 6.0)
 	ci.draw_line(Vector2(0, 20), hc - Vector2(0, 14), Color("#7d8fa0"), 2.0)
 	var lvl := station_level(w)
@@ -701,7 +711,7 @@ func draw_grav_links():
 ## Ore crusher: authored body plus procedurally animated meshing rollers,
 ## shake while crushing, and chasing hazard lights on the output chute.
 func draw_crusher(c: Vector2):
-	if not visible(c, 60):
+	if not visible(c, 60) or (g.vworld and g.vworld.layer.has_sprite("vx_crusher")):
 		return
 	var kick := float(g.industry.crusher_kick.get(c, 0.0))
 	var busy := kick > 0.0
@@ -850,7 +860,7 @@ func draw_labels(w: Dictionary, wi: int):
 			if visible(b.p, 60) and g.zoom >= 0.6:
 				var ly := 30.0
 				if g.vworld and g.vworld.has_struct(b):
-					ly = g.vworld.layer.size_of(g.vworld.STRUCT_SPRITES[b.key]).y * 0.5 + 8.0
+					ly = g.vworld.layer.size_of(g.vworld.struct_name(b)).y * 0.5 + 8.0
 				label(b.p + Vector2(0, ly), g.db.struct_by_key[b.key].name, Color(0.8, 0.9, 1.0, 0.7))
 	for f in g.floats:
 		label(f.p, f.text, Color(f.col, clampf(float(f.life), 0.0, 1.0)))

@@ -1,0 +1,118 @@
+{
+ "name": "vx_crusher",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 32,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -23.25,
+    -17.25
+   ],
+   [
+    23.25,
+    -18.75
+   ],
+   [
+    -24.75,
+    18.75
+   ]
+  ],
+  "mouth": [
+   [
+    -9.0,
+    -3.0
+   ]
+  ],
+  "emitters": [
+   [
+    18.0,
+    -10.5
+   ],
+   [
+    18.0,
+    7.5
+   ]
+  ],
+  "strip": [
+   [
+    -18.75,
+    17.25
+   ],
+   [
+    -13.2,
+    17.25
+   ],
+   [
+    -7.65,
+    17.25
+   ],
+   [
+    -2.1,
+    17.25
+   ],
+   [
+    3.45,
+    17.25
+   ],
+   [
+    9.0,
+    17.25
+   ],
+   [
+    14.55,
+    17.25
+   ],
+   [
+    20.1,
+    17.25
+   ]
+  ]
+ },
+ "parts": {
+  "gear_l": {
+   "sprite": "vx_crusher_gear",
+   "pos": [
+    -15.0,
+    -3.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "z": 4,
+   "spin": true,
+   "dir": 1,
+   "rpm": 30
+  },
+  "gear_r": {
+   "sprite": "vx_crusher_gear",
+   "pos": [
+    -3.0,
+    -3.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "z": 4,
+   "spin": true,
+   "dir": -1,
+   "rpm": 30
+  }
+ },
+ "gears": [
+  [
+   -15.0,
+   -3.0
+  ],
+  [
+   -3.0,
+   -3.0
+  ]
+ ],
+ "notes": "parts gear_l / gear_r: same sprite, counter-rotating (dir), sit in the hopper throat (z = layer). anchors: mouth (hopper), strip (8 hazard lights, chase left to right), emitters (gravity beams), lights."
+}
