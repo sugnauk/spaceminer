@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_planter_big",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -17,6 +17,7 @@ var queue: Array = []     # pending draws, sorted far-to-near before drawing
 var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
 var tints_tex: ImageTexture
+var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
 
 func _init(game = null):
 	g = game
@@ -49,8 +50,24 @@ func sprite(name: String):
 		if f != null:
 			s = JSON.parse_string(f.get_as_text())
 			s.tex = load(DIR + name + ".png")
+			if on_miss.is_valid():
+				on_miss.call(name)
+			if g != null and g.get("perf"):
+				g.perf.note("sprite:" + name)
 	sprites[name] = s
 	return s
+
+## Register a sprite whose texture was loaded elsewhere (the background loader).
+func adopt(name: String, tex: Texture2D):
+	if sprites.get(name) != null:
+		return
+	var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
+	if f == null:
+		return
+	var s = JSON.parse_string(f.get_as_text())
+	if s is Dictionary:
+		s.tex = tex
+		sprites[name] = s
 
 ## World-space footprint of a sprite.
 func size_of(name: String) -> Vector2:
@@ -126,3 +143,62 @@ func _draw():
 	material.set_shader_parameter("light_count", lights.size())
 	material.set_shader_parameter("light_pos", lp)
 	material.set_shader_parameter("light_col", lc)
+
+## Static voxel content (floors, walls, anything that never moves) ray-marched
+## once into a texture instead of every frame. Add it to the same scaled parent
+## as the live Voxel node, before it, so live objects draw on top:
+##     floor = Voxel.Baked.new(vox, Rect2(-24, -24, 768, 432), draw_floors)
+##     world.add_child(floor); world.move_child(floor, vox.get_index())
+##     floor.bake(world.scale)          # again whenever world.scale changes
+## draw_floors(v) is an ordinary draw_fn (v.put / v.add_light). The pixel
+## shader is the costly part of the voxel look; a full-screen floor drawn live
+## costs more than everything standing on it.
+class Baked extends Node2D:
+	const MAX_PX := 4096          # WebGL 2 guarantees at least this
+	var vp: SubViewport
+	var holder: Node2D
+	var vox: Node2D
+	var live: Node2D
+	var rect: Rect2
+	var baked_scale := Vector2.ZERO
+
+	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
+		live = live_vox
+		rect = r
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		show_behind_parent = live.show_behind_parent
+		vp = SubViewport.new()
+		vp.transparent_bg = true
+		vp.disable_3d = true
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(vp)
+		holder = Node2D.new()
+		vp.add_child(holder)
+		vox = live.get_script().new(null)
+		vox.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		vox.draw_fn = draw
+		holder.add_child(vox)
+
+	## Render at the scale the parent shows it (world units -> screen pixels).
+	func bake(world_scale: Vector2, view_tan: float):
+		var mult := 1.0
+		if is_inside_tree():
+			mult = get_viewport().get_final_transform().get_scale().x
+		var px := world_scale * maxf(mult, 0.25)
+		var big := maxf(rect.size.x * px.x, rect.size.y * px.y)
+		if big > MAX_PX:
+			px *= MAX_PX / big
+		baked_scale = world_scale
+		# the live layer's look (sun, ambient, tints) as it is now; an own copy
+		# because lights and the view angle are set per canvas item
+		vox.material = live.material.duplicate()
+		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
+		holder.scale = px
+		holder.position = -rect.position * px
+		vox.view_tan = view_tan
+		vox.queue_redraw()
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		queue_redraw()
+
+	func _draw():
+		draw_texture_rect(vp.get_texture(), rect, false)

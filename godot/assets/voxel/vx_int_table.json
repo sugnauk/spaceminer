@@ -1,0 +1,28 @@
+{
+ "name": "vx_int_table",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 12,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "seats": [
+   [
+    -8.25,
+    0.0
+   ],
+   [
+    8.25,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    0.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {}
+}
