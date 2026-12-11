@@ -278,12 +278,12 @@ func test_aggregate_conservation():
 	for k in range(10):
 		w.units.append(g.fleet.new_unit(k % 2, Vector2.from_angle(k) * 300.0))
 	var before: int = g.rocks.remaining(w)
-	var sold0 := int(g.S.stats.sold)
+	var sold0 := int(g.S.stats.get("delivered", 0))
 	var moved := 0
 	for i in range(40):
 		moved += g.gsim.aggregate(d, 5.0)
 	var after: int = g.rocks.remaining(w)
-	var sold := int(g.S.stats.sold) - sold0
+	var sold := int(g.S.stats.get("delivered", 0)) - sold0
 	ok(moved > 0, "a distant fleet produces (%d ore in 200 s)" % moved)
 	ok(before - after == moved and sold == moved, "aggregate ore conserved: %d left the belt, %d delivered" % [before - after, sold])
 	var rate: float = g.saver.throughput(d)

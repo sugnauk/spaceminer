@@ -1273,7 +1273,9 @@ func build_upgrades():
 		var lvl := int(g.S.upgrades[u.key])
 		var cost: int = g.price(u.base, u.grow, lvl)
 		var maxed := lvl >= int(u.max)
-		var b := shop_gate(btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost), "outfit", not maxed, g.fmt(cost) + " CR")
+		var um: Dictionary = g.upgrade_mats(lvl)
+		var ptxt: String = g.fmt(cost) + " CR" + ("" if um.is_empty() else "\n+ " + g.db.mats_text(um))
+		var b := shop_gate(btn(("MAX" if maxed else ptxt), func(): g.buy_upgrade(u.key), maxed or not g.industry.can_pay(cost, um), g.industry.missing_text(cost, um)), "outfit", not maxed, ptxt)
 		b.custom_minimum_size.x = 140
 		var info := vbox([lbl(u.name + "  Lv " + str(lvl) + "/" + str(int(u.max)), 16), lbl(u.desc, 8, C_DIM)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1556,6 +1558,8 @@ func build_fleet_tab():
 func build_industry():
 	var wi := int(g.S.current)
 	var w: Dictionary = g.world()
+	if g.goals_ui:
+		g.goals_ui.build(body)
 	var pw: Vector2 = g.industry.power(wi)
 	body.add_child(lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand (vehicles " + str(int(g.industry.fleet_power(wi))) + ")" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, C_BAD if pw.x < pw.y else C_DIM))
 	body.add_child(header("Station position on the ring"))
@@ -1593,7 +1597,7 @@ func build_industry():
 		var row := hbox([icon(g.drawer.building_sprite(b.key).tex, 1.0), lbl(def.name, 8)])
 		if b.key in ["refinery", "factory"]:
 			var recs: Array = g.industry.available_recipes(b.key)
-			var names := ["Auto (most valuable)"]
+			var names := ["Auto (goal first, then best value)"]
 			var keys := ["auto"]
 			for r in recs:
 				keys.append(r.key)
@@ -1608,31 +1612,29 @@ func build_industry():
 		row.add_child(st)
 		body.add_child(row)
 	body.add_child(header("Corporate stock"))
-	body.add_child(wrap_lbl("Policies: AUTO keeps what your plants, contracts and megastructures need (and up to 200 manufactured goods) and sells the rest. SELL always sells on delivery. KEEP always stores.", 8, C_DIM, 700))
+	body.add_child(wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for the bench (X) and your plants. The exchange buys materials back at half price and sells them at full price.", 8, C_DIM, 700))
 	var sg := GridContainer.new()
-	sg.columns = 4
+	sg.columns = 3
 	for i in range(g.db.res_count):
+		if g.db.is_money(i):
+			continue
 		var have := int(g.S.stock[i])
 		if have <= 0 and not g.S.discovered.get(str(i), false):
 			continue
 		var r: Dictionary = g.db.res(i)
-		var name := lbl(r.name, 8, g.db.rarity_color(g.db.rarity(i)))
-		name.custom_minimum_size.x = 110
+		var name := lbl(r.name + "  T" + str(g.db.tier(i)), 8, g.db.rarity_color(g.db.rarity(i)))
+		name.custom_minimum_size.x = 120
 		var cnt := lbl("", 8, C_TEXT)
-		cnt.custom_minimum_size.x = 54
+		cnt.custom_minimum_size.x = 40
 		add_live(cnt, func(): return str(int(g.S.stock[i])))
 		cnt.text = str(have)
-		var pol := str(g.S.policy[i])
-		var pb2 := btn(pol.to_upper(), func():
-			var order := ["auto", "sell", "keep"]
-			g.S.policy[i] = order[(order.find(str(g.S.policy[i])) + 1) % 3], false, "Click to cycle policy", 8)
-		pb2.custom_minimum_size.x = 44
-		var sell := btn("Sell", func():
-			var n := int(g.S.stock[i])
-			g.S.stock[i] = 0
-			g.earn(g.economy.sell(i, n, wi)), have <= 0, "Sell all at " + str(int(g.economy.price(i, wi))) + " CR each", 8)
-		var cell := hbox([name, cnt, pb2, sell])
-		cell.custom_minimum_size.x = 250
+		var bp: float = g.industry.material_buy_price(i)
+		var buy := shop_gate(btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0, "10 for " + g.fmt(bp * 10.0) + " CR", 8), "gear", true, "Buy")
+		var sell := shop_gate(btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0, "Half price: about " + g.fmt(g.economy.price(i, wi) * 0.5) + " CR each", 8), "gear", true, "Sell")
+		buy.custom_minimum_size.x = 52
+		sell.custom_minimum_size.x = 52
+		var cell := hbox([name, cnt, buy, sell])
+		cell.custom_minimum_size.x = 300
 		sg.add_child(cell)
 	body.add_child(sg)
 	body.add_child(header("Megastructures"))
@@ -1743,7 +1745,7 @@ func build_colonies():
 	body.add_child(header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
 		var lock: String = co.found_lock(wi)
-		body.add_child(lbl("Founding costs %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost()), 8, C_TEXT))
+		body.add_child(lbl("Founding costs %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost(wi)), 8, C_TEXT))
 		for t in co.ORDER:
 			var d: Dictionary = co.TEMPLATES[t]
 			var b := btn("Found a " + str(d.name) + " " + str(co.FORM_NAMES[co.FORMS[t]]), func(): co.found(wi, t), lock != "", lock if lock != "" else str(d.desc), 8)
@@ -1805,7 +1807,7 @@ func build_colonies():
 		body.add_child(btn("Apply these settings to the %d other colon%s in this system" % [others, "y" if others == 1 else "ies"], func(): co.apply_region(wi), others <= 0, "Regional administration: one set of policies for the whole system.", 8))
 		if st == 1:
 			var hl: String = co.hub_lock(wi)
-			body.add_child(btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost()), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
+			body.add_child(btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
 	body.add_child(header("YOUR SETTLEMENTS"))
 	var any := false
 	for k in range(g.S.worlds.size()):
@@ -2154,7 +2156,12 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(lbl("You are here.", 8, C_ACC))
 	elif open:
 		if si == here:
-			side.add_child(btn("Travel here", func(): g.travel(pi); close(), false, "", 16))
+			side.add_child(btn("Travel here", func():
+				close()
+				if g.scenes:
+					g.scenes.jump(pi)
+				else:
+					g.travel(pi), false, "", 16))
 		else:
 			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
 			side.add_child(btn("Jump here", func():

@@ -175,6 +175,8 @@ func buy_permit(si: int) -> bool:
 	g.S.permits[str(si)] = true
 	reveal(si, 1)
 	g.notify("Jump permit granted: " + str(sys(si).name), Color("#ffd27a"))
+	if g.goals:
+		g.goals.add_xp(300.0 + float(p.credits) / 60.0)
 	g.audio.play("clear", Vector2.ZERO)
 	return true
 

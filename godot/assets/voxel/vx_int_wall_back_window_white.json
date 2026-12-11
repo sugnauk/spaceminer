@@ -1,0 +1,30 @@
+{
+ "name": "vx_int_wall_back_window_white",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 6,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -6.75,
+    2.25
+   ],
+   [
+    -2.25,
+    2.25
+   ],
+   [
+    2.25,
+    2.25
+   ],
+   [
+    6.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}
