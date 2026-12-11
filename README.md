@@ -5,6 +5,8 @@ A top-down 16-bit pixel-art incremental space mining and automation game, built 
 **Play in the browser:** https://sugnauk.github.io/spaceminer/
 The original HTML5 version is still available at https://sugnauk.github.io/spaceminer/classic/
 
+To check which build you are playing, look at the welcome notice in the bottom-left when the game loads, or open the menu (Esc). It shows the version and the commit and date of the deploy, for example `v0.5.0 • build 1a2b3c4 (2026-12-11)`. If it still shows an older build after an update, refresh the page; GitHub Pages can cache the old files for a few minutes.
+
 ## Play
 
 - **Browser:** open the link above. Progress saves in the browser.

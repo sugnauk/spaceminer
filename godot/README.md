@@ -45,6 +45,8 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 
 ## Saves
 
+The game version is `application/config/version` in `project.godot`; bump it for notable releases. `src/build_info.gd` says `dev` locally, and the build and Pages workflows overwrite it with the commit and date before exporting, so the welcome notice and the menu name the exact deploy.
+
 `user://beltbreaker.save` is written atomically with two rotating backups (`.bak1`, `.bak2`). Corrupt saves fall back to a backup. Saves from the earlier Godot version (no version field) are migrated: progress, credits, hulls, equipment, research, rocks and vehicles are kept and the new systems and planets are added.
 
 ## Testing

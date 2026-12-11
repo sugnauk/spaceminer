@@ -463,10 +463,10 @@ func diagnose(wi: int) -> String:
 
 var note_items: Array = []
 
-func notify(text: String, col := C_TEXT):
+func notify(text: String, col := C_TEXT, secs := 6.0):
 	var l := lbl(text, 8, col)
 	notes.add_child(l)
-	note_items.append([l, 6.0])
+	note_items.append([l, secs])
 	while note_items.size() > 7:
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
@@ -1267,7 +1267,8 @@ func build_achievements():
 		body.add_child(hbox([lbl(("★ " if on else "  ") + a.name, 16, C_GOLD if on else C_DIM), lbl(a.desc, 8, C_TEXT if on else C_DIM)]))
 
 func build_menu():
-	body.add_child(lbl("BELTBREAKER " + g.VERSION_LABEL + " • GODOT 4.8", 16, C_ACC))
+	body.add_child(lbl("BELTBREAKER • GODOT 4.8", 16, C_ACC))
+	body.add_child(lbl(g.version_label(), 8, C_DIM))
 	body.add_child(btn("Resume", func(): close()))
 	body.add_child(btn("Settings", func(): menu = false; open("settings")))
 	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))
@@ -1286,6 +1287,7 @@ func show_offline(rep: Dictionary):
 	modal.add_child(v)
 	var secs := int(rep.seconds)
 	v.add_child(lbl("WHILE YOU WERE AWAY", 16, C_ACC))
+	v.add_child(lbl("Beltbreaker " + g.version_label(), 8, C_DIM))
 	v.add_child(lbl(str(secs / 3600) + "h " + str(secs / 60 % 60) + "m of autonomous operation" + (" (capped at 8h)" if rep.capped else ""), 8, C_DIM))
 	var total := 0
 	for i in rep.extracted:
