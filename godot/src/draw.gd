@@ -205,17 +205,37 @@ func draw_foreground(vs: Vector2):
 ## and fade out toward the middle of the screen so they never hide play.
 var near_rocks: Array = []     # [radius fraction, angle, height, tex]
 var near_planet := -1
+var near_cache := {}           # planet -> near_rocks list, built by near_rock_jobs
+const NEAR_ROCK_COUNT := 48
+
+## The near rocks of a planet as small jobs (about 8 ms each to generate), so
+## the loader can build them behind a loading screen or the jump tunnel instead
+## of in one 400 ms frame on arrival.
+func near_rock_jobs(wi: int) -> Array:
+	if near_cache.has(wi):
+		return []
+	var p: Dictionary = g.db.planets[wi]
+	var list: Array = []
+	near_cache[wi] = list
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed) + 77
+	var jobs: Array = []
+	for k in range(NEAR_ROCK_COUNT):
+		var entry := [rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, null]
+		list.append(entry)
+		jobs.append(func():
+			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
+			entry[3] = ImageTexture.create_from_image(img))
+	return jobs
+
 func draw_near_rocks(vs: Vector2):
 	var wi := int(g.S.current)
-	var p: Dictionary = g.db.planets[wi]
 	if near_planet != wi:
 		near_planet = wi
-		near_rocks.clear()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(p.seed) + 77
-		for k in range(48):
-			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
-			near_rocks.append([rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, ImageTexture.create_from_image(img)])
+		for j in near_rock_jobs(wi):
+			# not prepared by the loader (tests, tools): build them now
+			j.call()
+		near_rocks = near_cache[wi]
 	var rg: Dictionary = g.rocks.ring(wi)
 	var cam: Vector2 = g.camera.position
 	var motion := 0.4 if g.settings.get("motion", false) else 1.0
@@ -228,6 +248,8 @@ func draw_near_rocks(vs: Vector2):
 		var k: float = float(n[2]) * motion
 		var pos := cam + (pr - cam) * (1.0 + k)
 		var tx: Texture2D = n[3]
+		if tx == null:
+			continue
 		var sc := PX * (1.0 + k * 2.0)
 		var rad := tx.get_size().x * sc * 0.5
 		if not view.grow(rad).has_point(pos):

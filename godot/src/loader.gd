@@ -187,6 +187,8 @@ func prepare_planet(wi: int, at := Vector2.ZERO):
 	g.rocks.ensure(wi)
 	want_space_art(wi)
 	want_rocks(wi, at, NEAR_ROCKS)
+	if g.drawer:
+		jobs.append_array(g.drawer.near_rock_jobs(wi))
 	later_rocks = wi
 
 ## Rock images for a planet's rocks within `radius` of `at` (all of them by
