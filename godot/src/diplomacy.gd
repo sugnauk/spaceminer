@@ -364,6 +364,8 @@ func step(dt: float):
 ## same ring, a bought sector, a leased one, treaties and foreign tech.
 func dev_demo():
 	var wi := int(g.db.systems[0].first) + 1
+	for key in ["trade", "diplo", "ftech", "fgoods"]:
+		g.S.erase(key)       # start clean even over a save from an earlier demo
 	for si in range(3):
 		g.S.permits[str(si)] = true
 	g.S.unlocked = maxi(int(g.S.unlocked), int(g.db.systems[2].first) + 1)
