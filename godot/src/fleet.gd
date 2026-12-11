@@ -230,6 +230,10 @@ func step_world(wi: int, dt: float, vis: bool):
 		if float(u.get("transit", 0.0)) > 0.0:
 			u.transit = maxf(0.0, float(u.transit) - dt)
 			continue
+		if float(u.get("disabled", 0.0)) > 0.0:
+			# knocked out by raiders: drifts until its systems reboot
+			u.disabled = maxf(0.0, float(u.disabled) - dt)
+			continue
 		match role(u):
 			"miner": miner(wi, w, u, dt, vis)
 			"collector": collector(wi, w, u, dt, vis)

@@ -295,6 +295,8 @@ func offline(elapsed: float) -> Dictionary:
 		if g.S.worlds[wi].done and not was:
 			rep.cleared.append(g.db.planets[wi].name)
 	g.progress.check_contracts()
+	# raids while away: never ships or territory, at most a tenth of the earnings
+	rep.military = g.combat.offline(t, float(g.S.credits) - credits0)
 	rep.credits = float(g.S.credits) - credits0
 	rep.rp = float(g.S.rp) - rp0
 	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0

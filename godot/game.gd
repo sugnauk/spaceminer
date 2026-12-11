@@ -9,6 +9,8 @@ const Fleet = preload("res://src/fleet.gd")
 const Fuel = preload("res://src/fuel.gd")
 const Claims = preload("res://src/claims.gd")
 const Factions = preload("res://src/factions.gd")
+const Combat = preload("res://src/combat.gd")
+const CombatView = preload("res://src/combat_view.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -41,6 +43,8 @@ var saver
 var drawer
 var claims
 var factions
+var combat
+var combat_view
 var audio
 var ui
 var bg
@@ -106,14 +110,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "command": "Command (last window)",
 }
 
 func _ready():
@@ -131,6 +135,8 @@ func _ready():
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
 	factions = Factions.new(self)
+	combat = Combat.new(self)
+	combat_view = CombatView.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -195,6 +201,21 @@ func _ready():
 			S.player = claims.centre(int(S.current), int(args[i + 1])) + Vector2(-160, 120)
 			paused = true  # the flight border would pull the ship straight home
 			camera.position = S.player
+		if args[i] == "--battle":
+			# dev: a shipyard building a destroyer and a fight near the station, for renders
+			var bw := int(S.current)
+			if combat.shipyard(bw).is_empty():
+				world().structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+			combat.navy().queue.append({"cls": "destroyer", "wi": bw, "prog": 0.55, "fleet": 0})
+			combat.navy().fleets[0].doctrine = "aggressive"
+			var mine := ["gunship", "frigate", "destroyer", "fighter", "fighter", "corvette", "cruiser"]
+			var theirs := ["fighter", "corvette", "destroyer", "fighter", "corvette", "cruiser"]
+			for k in range(mine.size()):
+				combat.spawn(bw, "you", mine[k], Vector2(120 + k * 40, 200 + (k % 3) * 35))
+			for k in range(theirs.size()):
+				var e: Dictionary = combat.spawn(bw, "vharr", theirs[k], Vector2(160 + k * 45, 330 + (k % 2) * 40))
+				e.raid = true
+			world().wrecks = [{"p": Vector2(-120, 260), "fac": "vharr", "cls": "corvette", "t": 0.0}]
 		if args[i] == "--claims":
 			# dev: two extra claimed sectors and an outpost, for renders
 			var c0 := float(S.credits)
@@ -724,8 +745,10 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) <= 20.0:
 				waypoint = null
-	var thrusting: float = ship.fly(input_dir, dt)
-	var shooting: bool = ship.fire(dt, trigger, aim, mouse)
+	var down: bool = combat.flag_down()
+	var thrusting: float = ship.fly(Vector2.ZERO if down else input_dir, dt)
+	var shooting: bool = ship.fire(dt, trigger and not down, aim, mouse)
+	combat.step_player(wi, dt, trigger)
 	var pulling: bool = ship.tractor(dt)
 	ship.transfer(dt, unload)
 	ship.power(dt, shooting, thrusting, pulling)
@@ -740,6 +763,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	rocks.step_ore(w, dt)
 	grav_links.clear()
 	fleet.step_world(wi, dt, true)
+	combat.step_queue(dt)
+	combat.step_world(wi, dt, true)
 	industry.step_intake(wi, dt)
 	# other planets: throttled simulation (off-screen optimisation)
 	slow_acc += dt
@@ -756,6 +781,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			if q.units.is_empty() and q.rocks.is_empty():
 				continue
 			factions.step_world(i, sdt)
+			combat.step_world(i, sdt, false)
 			rocks.orbit(q, sdt)
 			if not q.units.is_empty():
 				rocks.rebuild(i)
@@ -795,7 +821,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:

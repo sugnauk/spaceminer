@@ -1,0 +1,885 @@
+extends RefCounted
+## Combat core (factions stage 3). Pure simulation: no drawing in the logic,
+## so other views (a 3D cockpit later) can drive the same fights.
+##
+##  * Ten warship classes with a counter table, built at shipyards from
+##    credits plus manufactured parts, in a visible construction queue.
+##  * Player war fleets with doctrines (defensive, aggressive, escort,
+##    interception, siege), a retreat threshold, repairs at the station and
+##    automatic replacement of losses.
+##  * Raids by hostile factions, paid from their treasury, announced ahead,
+##    escalating with the player's territory and progress. Raiders steal
+##    cargo and disable civilian vehicles; they never destroy them and never
+##    touch the station or home sectors (the protected foundation).
+##  * Destroyed warships leave wrecks. Salvaging foreign wrecks yields tech
+##    fragments; four unlock a faction module for all your warships.
+##  * Sieges take faction outposts, turning their sector into yours.
+##  * Battles are saved with the world and resume on return; offline time
+##    never destroys ships or removes territory (raids are resolved as a
+##    capped ore loss).
+
+const SIZE := {"fighter": "small", "interceptor": "small", "gunship": "light", "corvette": "light", "frigate": "medium",
+	"destroyer": "medium", "cruiser": "heavy", "battleship": "heavy", "carrier": "capital", "dreadnought": "capital", "pdturret": "light"}
+
+## hp, shield, dps, range, speed, command points, build seconds, credits, parts {res index: n}
+const CLASSES := {
+	"fighter":     {"name": "Fighter", "hp": 60.0, "sh": 0.0, "dps": 9.0, "rng": 140.0, "spd": 240.0, "cp": 1, "time": 20.0, "cost": 1500.0, "mats": {32: 6, 34: 4}, "unlock": 1,
+		"role": "Interception and cheap defence"},
+	"interceptor": {"name": "Interceptor", "hp": 70.0, "sh": 10.0, "dps": 11.0, "rng": 150.0, "spd": 330.0, "cp": 1, "time": 28.0, "cost": 2400.0, "mats": {32: 6, 34: 6, 39: 1}, "unlock": 1,
+		"role": "Pursuit and rapid response"},
+	"gunship":     {"name": "Gunship", "hp": 160.0, "sh": 20.0, "dps": 16.0, "rng": 170.0, "spd": 180.0, "cp": 2, "time": 45.0, "cost": 4000.0, "mats": {33: 4, 34: 6}, "unlock": 1,
+		"role": "Anti-fighter and civilian escort"},
+	"corvette":    {"name": "Corvette", "hp": 220.0, "sh": 30.0, "dps": 20.0, "rng": 190.0, "spd": 200.0, "cp": 2, "time": 60.0, "cost": 6000.0, "mats": {33: 6, 37: 1, 39: 2}, "unlock": 2,
+		"role": "Patrols and raiding"},
+	"frigate":     {"name": "Frigate", "hp": 420.0, "sh": 90.0, "dps": 22.0, "rng": 220.0, "spd": 150.0, "cp": 3, "time": 90.0, "cost": 12000.0, "mats": {33: 10, 37: 3, 45: 4}, "unlock": 3,
+		"role": "Fleet support: shields and repairs nearby ships"},
+	"destroyer":   {"name": "Destroyer", "hp": 480.0, "sh": 60.0, "dps": 40.0, "rng": 260.0, "spd": 150.0, "cp": 3, "time": 110.0, "cost": 18000.0, "mats": {43: 4, 37: 4, 39: 4}, "unlock": 3,
+		"role": "Anti-capital strike"},
+	"cruiser":     {"name": "Cruiser", "hp": 1100.0, "sh": 200.0, "dps": 60.0, "rng": 260.0, "spd": 120.0, "cp": 5, "time": 180.0, "cost": 40000.0, "mats": {43: 10, 38: 4, 37: 6}, "unlock": 5,
+		"role": "Versatile medium-heavy combat"},
+	"battleship":  {"name": "Battleship", "hp": 2600.0, "sh": 500.0, "dps": 120.0, "rng": 300.0, "spd": 85.0, "cp": 8, "time": 300.0, "cost": 90000.0, "mats": {43: 24, 38: 8, 40: 4}, "unlock": 7,
+		"role": "Sustained heavy firepower"},
+	"carrier":     {"name": "Carrier", "hp": 2200.0, "sh": 400.0, "dps": 30.0, "rng": 320.0, "spd": 80.0, "cp": 8, "time": 320.0, "cost": 110000.0, "mats": {43: 18, 44: 6, 41: 2}, "unlock": 9, "foreign": true,
+		"role": "Launches fighter wings"},
+	"dreadnought": {"name": "Dreadnought", "hp": 7000.0, "sh": 1500.0, "dps": 300.0, "rng": 340.0, "spd": 60.0, "cp": 14, "time": 600.0, "cost": 300000.0, "mats": {46: 8, 43: 40, 42: 2, 41: 4}, "unlock": 12, "foreign": true,
+		"role": "Capital-class superiority"},
+	"pdturret":    {"name": "Point-defence battery", "hp": 300.0, "sh": 60.0, "dps": 14.0, "rng": 240.0, "spd": 0.0, "cp": 1, "time": 30.0, "cost": 3000.0, "mats": {33: 4, 34: 4}, "unlock": 1,
+		"role": "Static defence at the station", "static": true},
+}
+const ORDER := ["fighter", "interceptor", "gunship", "corvette", "frigate", "destroyer", "cruiser", "battleship", "carrier", "dreadnought", "pdturret"]
+
+## Damage multiplier by attacker class against target size.
+const COUNTER := {
+	"fighter":     {"small": 1.0, "light": 0.9, "medium": 1.0, "heavy": 1.3, "capital": 1.5},
+	"interceptor": {"small": 2.0, "light": 1.2, "medium": 0.6, "heavy": 0.4, "capital": 0.4},
+	"gunship":     {"small": 2.6, "light": 1.2, "medium": 0.6, "heavy": 0.4, "capital": 0.3},
+	"corvette":    {"small": 1.2, "light": 1.5, "medium": 1.1, "heavy": 0.6, "capital": 0.5},
+	"frigate":     {"small": 1.2, "light": 1.0, "medium": 1.0, "heavy": 0.8, "capital": 0.7},
+	"destroyer":   {"small": 0.3, "light": 0.6, "medium": 1.2, "heavy": 2.2, "capital": 2.6},
+	"cruiser":     {"small": 0.8, "light": 1.1, "medium": 1.3, "heavy": 1.0, "capital": 0.9},
+	"battleship":  {"small": 0.25, "light": 0.6, "medium": 1.2, "heavy": 1.4, "capital": 1.3},
+	"carrier":     {"small": 1.0, "light": 1.0, "medium": 1.0, "heavy": 1.0, "capital": 1.0},
+	"dreadnought": {"small": 0.2, "light": 0.5, "medium": 1.2, "heavy": 1.5, "capital": 1.6},
+	"pdturret":    {"small": 2.4, "light": 1.4, "medium": 0.7, "heavy": 0.4, "capital": 0.3},
+}
+const DOCTRINES := ["defensive", "aggressive", "escort", "interception", "siege"]
+const DOCTRINE_TEXT := {"defensive": "Hold near the station and outposts; engage what comes close.",
+	"aggressive": "Hunt every enemy ship on the planet.", "escort": "Shadow your haulers and miners.",
+	"interception": "Fly fast to raiders attacking your vehicles.", "siege": "Attack a faction outpost and take its sector."}
+
+## Faction modules unlocked by salvage (four fragments each).
+const TECH := {
+	"vharr_lance":    {"fac": "vharr", "name": "Vharr lance emitters", "desc": "+25% warship damage (energy weapons)."},
+	"vharr_regen":    {"fac": "vharr", "name": "Self-repairing armour", "desc": "Warships regenerate 1% hull a second out of combat."},
+	"rust_scrap":     {"fac": "rust", "name": "Salvaged plating", "desc": "Repairs at the station are free and twice as fast."},
+	"rust_salvage":   {"fac": "rust", "name": "Scavenger rigs", "desc": "+50% salvage from wrecks."},
+	"concord_shield": {"fac": "concord", "name": "Concord shield lattice", "desc": "+40% warship shields."},
+	"concord_focus":  {"fac": "concord", "name": "Precision focusing", "desc": "+30% weapon range."},
+}
+const FRAGMENTS := 4
+const STATION_SAFE := 420.0   # raiders never enter this radius of the station
+const REPAIR_RADIUS := 260.0
+const WARNING := 45.0
+const OUTPOST_HP := {"vharr": 2400.0, "rust": 1800.0, "concord": 3200.0}
+
+## Classes each faction prefers in its raids (from cheap to heavy).
+const FAC_MIX := {"vharr": ["fighter", "corvette", "destroyer", "fighter", "cruiser", "dreadnought"],
+	"rust": ["gunship", "corvette", "fighter", "frigate", "cruiser", "battleship"],
+	"concord": ["interceptor", "frigate", "cruiser", "battleship", "carrier"]}
+
+var g
+var retarget := 0.0
+
+func _init(game):
+	g = game
+
+func cls(k: String) -> Dictionary:
+	return CLASSES.get(k, CLASSES.fighter)
+
+# ------------------------------------------------------------ player state
+
+func navy() -> Dictionary:
+	if not g.S.has("navy"):
+		g.S.navy = {}
+	var n: Dictionary = g.S.navy
+	if not n.has("queue"):
+		n.queue = []
+		n.fleets = [{"name": "Home guard", "doctrine": "defensive", "retreat": 0.3, "target": [-1, -1], "auto": true, "want": {}}]
+		n.tech = {}
+		n.frag = {}
+		n.next = 1
+	return n
+
+## Combat effects need the tech active (integrated); build unlocks only
+## need it owned. Foreign tech (stage 4) owns the store when present.
+func _ftech():
+	return g.get("ftech")
+
+func has_tech(k: String) -> bool:
+	var f = _ftech()
+	if f != null:
+		return f.active(k)
+	return navy().tech.get(k, false)
+
+func owns_tech(k: String) -> bool:
+	var f = _ftech()
+	if f != null:
+		return f.owned(k)
+	return navy().tech.get(k, false)
+
+func foreign_count() -> int:
+	var n := 0
+	for k in TECH:
+		if owns_tech(k):
+			n += 1
+	return n
+
+## Diplomacy (stage 4) can forbid raids during truces and pacts.
+func raids_allowed(fac: String, wi: int) -> bool:
+	var d = g.get("diplomacy")
+	return d == null or d.raids_allowed(fac, wi)
+
+## Strength of a war fleet: summed hp+shields times dps, for escort risk.
+func fleet_power(fi: int) -> float:
+	var p := 0.0
+	for w in g.S.worlds:
+		for s in w.get("warships", []):
+			if str(s.fac) == "you" and int(s.get("fleet", 0)) == fi:
+				p += sqrt(float(s.hp + s.get("sh", 0.0)) * dps(s))
+	return p
+
+func shipyard(wi: int) -> Dictionary:
+	for b in g.S.worlds[wi].structures:
+		if b.key == "shipyard":
+			return b
+	return {}
+
+func command_cap() -> int:
+	var n := 0
+	for wi in range(g.S.worlds.size()):
+		if not g.S.worlds[wi].get("stub", false):
+			n += g.claims.owned_count(wi)
+	return 10 + 2 * n
+
+func command_used() -> int:
+	var n := 0
+	for w in g.S.worlds:
+		for s in w.get("warships", []):
+			if str(s.fac) == "you":
+				n += int(cls(str(s.cls)).cp)
+	for q in navy().queue:
+		n += int(cls(str(q.cls)).cp)
+	return n
+
+func build_lock(k: String, wi: int) -> String:
+	var c := cls(k)
+	if k != "pdturret" and shipyard(wi).is_empty():
+		return "Needs a shipyard on this planet"
+	if int(g.S.unlocked) < int(c.unlock):
+		return "Unlocks after charting %d planets" % int(c.unlock)
+	if c.get("foreign", false) and foreign_count() == 0:
+		return "Needs a faction technology (salvage foreign wrecks)"
+	if command_used() + int(c.cp) > command_cap():
+		return "Command points full (%d/%d): claim more sectors" % [command_used(), command_cap()]
+	return g.industry.missing_text(float(c.cost), mats(k))
+
+func mats(k: String) -> Dictionary:
+	var out := {}
+	var m: Dictionary = cls(k).mats
+	for i in m:
+		out[str(i)] = int(m[i])
+	return out
+
+## Order a warship; it is built in the shipyard queue on this planet.
+func order(k: String, wi: int, fleet_i := 0) -> bool:
+	if build_lock(k, wi) != "":
+		return false
+	if not g.industry.pay(float(cls(k).cost), mats(k)):
+		return false
+	var n := navy()
+	n.queue.append({"cls": k, "wi": wi, "prog": 0.0, "fleet": fleet_i})
+	g.notify("%s ordered at %s" % [cls(k).name, g.db.planets[wi].name], Color("#ffc457"))
+	return true
+
+func step_queue(dt: float):
+	var n := navy()
+	var busy := {}
+	for q in n.queue.duplicate():
+		var wi := int(q.wi)
+		if busy.has(wi):
+			continue  # one hull at a time per shipyard
+		busy[wi] = true
+		q.prog = float(q.prog) + dt / float(cls(str(q.cls)).time)
+		if float(q.prog) >= 1.0:
+			n.queue.erase(q)
+			var at: Vector2 = shipyard(wi).get("p", Vector2(0, -120)) if str(q.cls) != "pdturret" else turret_spot(wi)
+			var s := spawn(wi, "you", str(q.cls), at)
+			s.fleet = int(q.fleet)
+			if wi == int(g.S.current):
+				g.notify("%s launched" % cls(str(q.cls)).name, Color("#8fe07a"))
+
+## The hull being built at a planet's shipyard, for the construction view.
+func building(wi: int) -> Dictionary:
+	for q in navy().queue:
+		if int(q.wi) == wi:
+			return q
+	return {}
+
+func turret_spot(wi: int) -> Vector2:
+	var k := 0
+	for s in g.S.worlds[wi].get("warships", []):
+		if str(s.cls) == "pdturret":
+			k += 1
+	return Vector2.from_angle(k * 2.4 + 0.6) * (230.0 + 40.0 * (k / 6))
+
+# ------------------------------------------------------------------ ships
+
+func spawn(wi: int, fac: String, k: String, p: Vector2) -> Dictionary:
+	var w: Dictionary = g.S.worlds[wi]
+	if not w.has("warships"):
+		w.warships = []
+	var c := cls(k)
+	var n := navy()
+	var s := {"id": int(n.next), "fac": fac, "cls": k, "p": p, "a": -PI / 2, "hp": max_hp(fac, k), "sh": max_sh(fac, k), "tid": -1, "fleet": 0, "state": "idle", "cool": 0.0, "kills": 0}
+	n.next = int(n.next) + 1
+	w.warships.append(s)
+	return s
+
+func max_hp(fac: String, k: String) -> float:
+	return float(cls(k).hp) * (1.15 if fac == "vharr" else 1.0)
+
+func max_sh(fac: String, k: String) -> float:
+	var m := 1.0
+	if fac == "concord":
+		m = 1.6
+	elif fac == "you" and has_tech("concord_shield"):
+		m = 1.4
+	return float(cls(k).sh) * m
+
+func dps(s: Dictionary) -> float:
+	var d := float(cls(str(s.cls)).dps)
+	if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_lance")):
+		d *= 1.25
+	return d
+
+func reach(s: Dictionary) -> float:
+	var r := float(cls(str(s.cls)).rng)
+	if str(s.fac) == "concord" or (str(s.fac) == "you" and has_tech("concord_focus")):
+		r *= 1.3
+	return r
+
+func hostile(a: String, b: String) -> bool:
+	if a == b:
+		return false
+	if a == "you" or b == "you":
+		var o := b if a == "you" else a
+		return g.factions.standing(o) <= -50.0 or o == "vharr"
+	return (a == "vharr") != (b == "vharr")  # everyone fights the Vharr
+
+func enemies_present(wi: int, fac := "you") -> bool:
+	for s in g.S.worlds[wi].get("warships", []):
+		if hostile(fac, str(s.fac)):
+			return true
+	return false
+
+## Apply damage: shields first, then hull. Returns true if destroyed.
+func hit(wi: int, s: Dictionary, amt: float) -> bool:
+	s.calm = 0.0
+	var sh := float(s.sh)
+	if sh > 0.0:
+		var a := minf(sh, amt)
+		s.sh = sh - a
+		amt -= a
+	s.hp = float(s.hp) - amt
+	return float(s.hp) <= 0.0
+
+func destroy(wi: int, s: Dictionary):
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships.erase(s)
+	if not w.has("wrecks"):
+		w.wrecks = []
+	if str(s.cls) != "pdturret":
+		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
+	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
+	if wi == int(g.S.current):
+		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
+	# automatic reinforcement: replace losses where a shipyard and parts allow
+	if str(s.fac) == "you" and not s.has("from"):
+		var fl: Dictionary = navy().fleets[clampi(int(s.fleet), 0, navy().fleets.size() - 1)]
+		if fl.get("auto", true):
+			for yi in range(g.S.worlds.size()):
+				if not shipyard(yi).is_empty() and order(str(s.cls), yi, int(s.fleet)):
+					break
+
+# --------------------------------------------------------------- stepping
+
+func step_world(wi: int, dt: float, vis: bool):
+	var w: Dictionary = g.S.worlds[wi]
+	if w.get("stub", false):
+		return
+	step_raids(wi, dt)
+	var ships: Array = w.get("warships", [])
+	if ships.is_empty() and w.get("outpost_hp", {}).is_empty():
+		step_wrecks(wi, dt)
+		return
+	var fleets: Array = navy().fleets
+	var dead: Array = []
+	for s in ships:
+		if float(s.hp) <= 0.0:
+			continue
+		var c := cls(str(s.cls))
+		s.cool = maxf(0.0, float(s.cool) - dt)
+		s.calm = float(s.get("calm", 0.0)) + dt
+		# shields recharge out of combat; Vharr armour knits itself
+		if float(s.calm) > 4.0:
+			s.sh = minf(max_sh(str(s.fac), str(s.cls)), float(s.sh) + max_sh(str(s.fac), str(s.cls)) * 0.08 * dt)
+			if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_regen")):
+				s.hp = minf(max_hp(str(s.fac), str(s.cls)), float(s.hp) + max_hp(str(s.fac), str(s.cls)) * 0.01 * dt)
+		if str(s.fac) == "you":
+			player_ship(wi, w, s, fleets[clampi(int(s.fleet), 0, fleets.size() - 1)], dt)
+		else:
+			ai_ship(wi, w, s, dt)
+		# fire at the current target
+		var t: Dictionary = find(w, int(s.tid))
+		if not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
+			var mult: float = COUNTER[str(s.cls)][SIZE[str(t.cls)]]
+			if hit(wi, t, dps(s) * mult * dt):
+				dead.append(t)
+				s.kills = int(s.kills) + 1
+				s.tid = -1
+			if vis:
+				var fc: Color = g.factions.def(str(s.fac)).get("glow", Color("#ffb347")) if str(s.fac) != "you" else Color("#ffb347")
+				g.add_beam(s.p, t.p, fc, clampf(sqrt(dps(s)) * 0.35, 1.0, 5.0), "unit")
+		elif int(s.get("siege", -1)) >= 0:
+			siege_fire(wi, w, s, dt, vis)
+		# frigates shield and patch up nearby friends
+		if str(s.cls) == "frigate":
+			for o in ships:
+				if o != s and str(o.fac) == str(s.fac) and o.p.distance_squared_to(s.p) < 250.0 * 250.0:
+					o.hp = minf(max_hp(str(o.fac), str(o.cls)), float(o.hp) + 3.0 * dt)
+		# carriers keep a wing of fighters in the air
+		if str(s.cls) == "carrier" and float(s.cool) <= 0.0 and enemies_near(w, s, 900.0):
+			s.cool = 20.0
+			var wing := 0
+			for o in ships:
+				if str(o.get("from", -1)) == str(s.id):
+					wing += 1
+			if wing < 4:
+				var f := spawn(wi, str(s.fac), "fighter", s.p)
+				f.from = int(s.id)
+				f.fleet = int(s.fleet)
+	for t in dead:
+		if ships.has(t):
+			destroy(wi, t)
+	step_wrecks(wi, dt)
+
+func find(w: Dictionary, id: int) -> Dictionary:
+	if id < 0:
+		return {}
+	for s in w.get("warships", []):
+		if int(s.id) == id:
+			return s
+	return {}
+
+func enemies_near(w: Dictionary, s: Dictionary, r: float) -> bool:
+	for o in w.warships:
+		if hostile(str(s.fac), str(o.fac)) and o.p.distance_squared_to(s.p) < r * r:
+			return true
+	return false
+
+## Nearest hostile warship within `r` of `centre` (r < 0: anywhere).
+func nearest_enemy(w: Dictionary, s: Dictionary, centre: Vector2, r: float, prefer_raiders := false) -> Dictionary:
+	var best: Dictionary = {}
+	var bd := INF
+	for o in w.warships:
+		if not hostile(str(s.fac), str(o.fac)):
+			continue
+		var d: float = o.p.distance_squared_to(centre)
+		if r >= 0.0 and d > r * r:
+			continue
+		if prefer_raiders and o.get("raid", false):
+			d *= 0.25
+		# counters: prefer what this class is good against
+		d /= float(COUNTER[str(s.cls)][SIZE[str(o.cls)]])
+		if d < bd:
+			bd = d
+			best = o
+	return best
+
+func fly(s: Dictionary, to: Vector2, dt: float, boost := 1.0) -> bool:
+	var spd := float(cls(str(s.cls)).spd) * boost
+	if spd <= 0.0:
+		return false
+	var d: Vector2 = to - s.p
+	if d.length() < 8.0:
+		return true
+	s.a = d.angle()
+	s.p = s.p + d.normalized() * minf(d.length(), spd * dt)
+	return false
+
+func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: float):
+	var c := cls(str(s.cls))
+	var static_ship: bool = c.get("static", false)
+	var frac := float(s.hp) / max_hp("you", str(s.cls))
+	# retreat when badly damaged, repair at the station
+	if not static_ship and (s.state == "retreat" or frac < float(fl.get("retreat", 0.3))):
+		s.state = "retreat"
+		s.tid = -1
+		if fly(s, Vector2(0, 120), dt) or s.p.length() < REPAIR_RADIUS:
+			repair(s, dt)
+			if float(s.hp) >= max_hp("you", str(s.cls)) * 0.98:
+				s.state = "idle"
+		return
+	if s.p.length() < REPAIR_RADIUS and not enemies_near(w, s, 600.0):
+		repair(s, dt)
+	var doctrine := str(fl.get("doctrine", "defensive"))
+	var t: Dictionary = find(w, int(s.tid))
+	if t.is_empty() or (retarget_due(s, dt)):
+		var anchor := Vector2.ZERO
+		var r := 900.0
+		match doctrine:
+			"aggressive": r = -1.0
+			"interception": r = -1.0
+			"escort":
+				anchor = escort_point(w, s)
+				r = 600.0
+			"siege":
+				r = 500.0
+				anchor = siege_point(wi, fl)
+		if static_ship:
+			anchor = s.p
+			r = reach(s)
+		t = nearest_enemy(w, s, anchor if r >= 0.0 else s.p, r, doctrine == "interception")
+		s.tid = int(t.get("id", -1))
+	if static_ship:
+		return
+	if not t.is_empty():
+		s.state = "engage"
+		if s.p.distance_to(t.p) > reach(s) * 0.8:
+			fly(s, t.p, dt, 1.3 if doctrine == "interception" else 1.0)
+		return
+	s.state = "idle"
+	match doctrine:
+		"siege":
+			var k := int(fl.get("target", [-1, -1])[1]) if int(fl.get("target", [-1, -1])[0]) == wi else -1
+			if k >= 0 and g.factions.is_ai(g.claims.owner(wi, k)):
+				s.siege = k
+				var op: Vector2 = g.claims.centre(wi, k)
+				if s.p.distance_to(op) > reach(s) * 0.8:
+					fly(s, op, dt)
+				return
+			s.siege = -1
+			fly(s, patrol_spot(s, Vector2(0, 160)), dt)
+		"escort":
+			fly(s, patrol_spot(s, escort_point(w, s)), dt)
+		_:
+			fly(s, patrol_spot(s, Vector2(0, 160)), dt)
+
+func retarget_due(s: Dictionary, dt: float) -> bool:
+	s.rt = float(s.get("rt", 0.0)) - dt
+	if float(s.rt) <= 0.0:
+		s.rt = 0.6
+		return true
+	return false
+
+func patrol_spot(s: Dictionary, centre: Vector2) -> Vector2:
+	var a := float(int(s.id) % 12) * TAU / 12.0
+	return centre + Vector2.from_angle(a) * (60.0 + float(int(s.id) % 5) * 22.0)
+
+func escort_point(w: Dictionary, s: Dictionary) -> Vector2:
+	var us: Array = w.units
+	if us.is_empty():
+		return Vector2.ZERO
+	return us[int(s.id) % us.size()].p
+
+func siege_point(wi: int, fl: Dictionary) -> Vector2:
+	var tg: Array = fl.get("target", [-1, -1])
+	if int(tg[0]) == wi and int(tg[1]) >= 0:
+		return g.claims.centre(wi, int(tg[1]))
+	return Vector2.ZERO
+
+func repair(s: Dictionary, dt: float):
+	var mh := max_hp("you", str(s.cls))
+	if float(s.hp) >= mh:
+		return
+	var rate := mh * 0.05 * (2.0 if has_tech("rust_scrap") else 1.0)
+	var add := minf(mh - float(s.hp), rate * dt)
+	var cost := 0.0 if has_tech("rust_scrap") else add * float(cls(str(s.cls)).cost) / mh * 0.15
+	if float(g.S.credits) < cost:
+		return
+	g.S.credits = float(g.S.credits) - cost
+	s.hp = float(s.hp) + add
+
+## Siege: damage the faction outpost of the target sector; at zero it falls.
+func siege_fire(wi: int, w: Dictionary, s: Dictionary, dt: float, vis: bool):
+	var k := int(s.siege)
+	var o: String = g.claims.owner(wi, k)
+	if not g.factions.is_ai(o):
+		s.siege = -1
+		return
+	var op: Vector2 = g.claims.centre(wi, k)
+	if s.p.distance_to(op) > reach(s):
+		return
+	if not w.has("outpost_hp"):
+		w.outpost_hp = {}
+	var key := str(k)
+	var hp := float(w.outpost_hp.get(key, OUTPOST_HP.get(o, 2000.0) * (1.0 + 0.15 * wi)))
+	var mult: float = COUNTER[str(s.cls)]["capital"]
+	hp -= dps(s) * mult * dt
+	if vis:
+		g.add_beam(s.p, op, Color("#ffb347"), 2.0, "unit")
+	if not w.get("defended", {}).has(key):
+		# the faction scrambles defenders from its treasury
+		if not w.has("defended"):
+			w.defended = {}
+		w.defended[key] = true
+		launch(wi, o, budget(o, 0.35), op, false)
+		g.factions.change(o, -20.0, "siege")
+		alert("%s outpost in sector %d is under siege" % [g.factions.def(o).short, k + 1], g.factions.color(o))
+	if hp <= 0.0:
+		capture(wi, k, o)
+		w.outpost_hp.erase(key)
+		w.get("defended", {}).erase(key)
+	else:
+		w.outpost_hp[key] = hp
+
+func capture(wi: int, k: int, fac: String):
+	var sec: Dictionary = g.claims.sectors(wi)[k]
+	sec.owner = "you"
+	sec.stage = 2
+	sec["captured"] = fac
+	var w: Dictionary = g.S.worlds[wi]
+	w.structures.append({"key": "depot", "p": g.claims.centre(wi, k), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": g.time, "outpost": k, "captured": fac})
+	w.npcs = w.get("npcs", []).filter(func(n): return int(n.home) != k)
+	g.factions.change(fac, -25.0, "war")
+	for d in g.factions.DEFS:
+		if d.key != fac and d.key != "vharr" and fac != "vharr":
+			g.factions.change(str(d.key), -5.0, "")
+	g.S.stats["sectors_captured"] = int(g.S.stats.get("sectors_captured", 0)) + 1
+	alert("Sector %d captured from the %s: their outpost is yours" % [k + 1, g.factions.def(fac).name], Color("#8fe07a"), false)
+
+# -------------------------------------------------------------------- AI
+
+func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
+	var t: Dictionary = find(w, int(s.tid))
+	if t.is_empty() or retarget_due(s, dt):
+		t = nearest_enemy(w, s, s.p, 1400.0)
+		s.tid = int(t.get("id", -1))
+	if not t.is_empty():
+		if s.p.distance_to(t.p) > reach(s) * 0.8:
+			fly(s, t.p, dt)
+		return
+	# your flagship drone is fair game when it comes close
+	if wi == int(g.S.current) and not flag_down() and hostile(str(s.fac), "you") and s.p.distance_to(g.S.player) < 500.0:
+		s.state = "engage"
+		if s.p.distance_to(g.S.player) > reach(s) * 0.8:
+			fly(s, g.S.player, dt)
+		else:
+			hit_player(dps(s) * float(COUNTER[str(s.cls)][flag_size()]) * dt, str(s.fac))
+			if wi == int(g.S.current):
+				g.add_beam(s.p, g.S.player, g.factions.def(str(s.fac)).get("glow", Color.RED), 2.0, "unit")
+		return
+	if s.get("raid", false):
+		raid_civilians(wi, w, s, dt)
+	else:
+		fly(s, patrol_spot(s, s.get("home", s.p)), dt)
+
+## Raiders go for vehicles outside the station's safe zone, steal their
+## cargo and knock them out for a while; then they leave with the haul.
+func raid_civilians(wi: int, w: Dictionary, s: Dictionary, dt: float):
+	s.life = float(s.get("life", 0.0)) + dt
+	var home: Vector2 = s.get("home", s.p)
+	if float(s.life) > 150.0 or float(s.get("loot", 0.0)) >= 60.0 * float(cls(str(s.cls)).cp):
+		if fly(s, home, dt):
+			g.factions.econ(str(s.fac)).credits = float(g.factions.econ(str(s.fac)).credits) + float(s.get("loot_v", 0.0))
+			w.warships.erase(s)
+		return
+	var best: Dictionary = {}
+	var bd := INF
+	for u in w.units:
+		if float(u.get("transit", 0.0)) > 0.0 or u.p.length() < STATION_SAFE or u.get("disabled", 0.0) > 0.0:
+			continue
+		if g.claims.sectors(wi)[g.claims.sector_at(wi, u.p)].get("home", false) and u.p.length() < STATION_SAFE * 2.0:
+			continue
+		var d: float = u.p.distance_squared_to(s.p)
+		if d < bd:
+			bd = d
+			best = u
+	if best.is_empty():
+		fly(s, patrol_spot(s, home), dt)
+		return
+	if s.p.distance_to(best.p) > 60.0:
+		fly(s, best.p, dt)
+		return
+	var taken := 0
+	var value := 0.0
+	for i in range(best.cargo.size()):
+		var n := int(best.cargo[i])
+		if n > 0:
+			taken += n
+			value += n * float(g.db.res(i).value)
+			best.cargo[i] = 0
+	best.disabled = 40.0
+	s.loot = float(s.get("loot", 0.0)) + taken
+	s.loot_v = float(s.get("loot_v", 0.0)) + value
+	g.S.stats["raided"] = int(g.S.stats.get("raided", 0)) + taken
+	if wi == int(g.S.current) and taken > 0:
+		g.notify("%s raiders stole %d ore from a %s" % [g.factions.def(str(s.fac)).short, taken, g.db.unit(int(best.kind)).name], g.factions.color(str(s.fac)))
+
+## How much a faction can spend on an attack.
+func budget(fac: String, share: float) -> float:
+	return float(g.factions.econ(fac).credits) * share
+
+## Send ships worth up to `credits` from `at`, paid from the treasury.
+func launch(wi: int, fac: String, credits: float, at: Vector2, raid: bool) -> int:
+	var e: Dictionary = g.factions.econ(fac)
+	var mix: Array = FAC_MIX.get(fac, FAC_MIX.rust)
+	var n := 0
+	var spent := 0.0
+	var i := 0
+	while i < 24:
+		var k: String = mix[i % mix.size()]
+		i += 1
+		var c := float(cls(k).cost)
+		if spent + c > credits or c > float(e.credits):
+			if c > credits:
+				continue
+			break
+		spent += c
+		e.credits = float(e.credits) - c
+		var s := spawn(wi, fac, k, at + Vector2.from_angle(i * 1.7) * 40.0)
+		s.raid = raid
+		s.home = at
+		n += 1
+	return n
+
+## Hostile factions plan raids on planets where they have a base, or
+## (when the player has grown large) from deep space. Escalation follows
+## the player's territory and progress; early planets stay quiet.
+func threat(wi: int) -> Array:
+	var out: Array = []
+	var secs: Array = g.claims.sectors(wi)
+	var present := {}
+	for s in secs:
+		if g.factions.is_ai(str(s.owner)):
+			present[str(s.owner)] = true
+	for d in g.factions.DEFS:
+		var k: String = d.key
+		var angry: bool = k == "vharr" or g.factions.standing(k) <= -50.0
+		if angry and raids_allowed(k, wi) and (present.has(k) or (k == "vharr" and escalation() >= 3.0)):
+			out.append(k)
+	return out
+
+func escalation() -> float:
+	var owned := 0
+	for wi in range(g.S.worlds.size()):
+		if not g.S.worlds[wi].get("stub", false):
+			owned += g.claims.owned_count(wi) - 3
+	return float(owned) / 4.0 + float(int(g.S.unlocked) - 1) / 5.0
+
+func step_raids(wi: int, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var foes := threat(wi)
+	if foes.is_empty():
+		w.erase("raid")
+		return
+	if not w.has("raid"):
+		w.raid = {"t": 360.0 / (1.0 + escalation() * 0.3), "warned": false}
+	var r: Dictionary = w.raid
+	r.t = float(r.t) - dt
+	if not r.warned and float(r.t) <= WARNING:
+		r.warned = true
+		r.fac = foes[randi() % foes.size()]
+		r.size = minf(budget(str(r.fac), 0.5), 2500.0 * pow(1.0 + escalation(), 1.6))
+		r.at = raid_origin(wi, str(r.fac))
+		if true:
+			alert("%s raid inbound at %s in %ds" % [g.factions.def(str(r.fac)).name, g.db.planets[wi].name, int(r.t)], g.factions.color(str(r.fac)))
+	if float(r.t) <= 0.0:
+		var n := 0
+		if r.has("fac") and raids_allowed(str(r.fac), wi):
+			n = launch(wi, str(r.fac), float(r.size), r.at, true)
+			if n > 0:
+				allies_defend(wi)
+		g.S.stats["raids"] = int(g.S.stats.get("raids", 0)) + (1 if n > 0 else 0)
+		w.raid = {"t": randf_range(300.0, 600.0) / (1.0 + escalation() * 0.3), "warned": false}
+
+## Allies (stage 4 alliance treaties) send a small defence wing.
+func allies_defend(wi: int):
+	var d = g.get("diplomacy")
+	if d == null:
+		return
+	var base: Vector2 = g.rocks.ring(wi).c + Vector2.from_angle(g.rocks.base_angle()) * 300.0
+	for fac in d.allies_defend(wi):
+		var mix: Array = FAC_MIX.get(str(fac), FAC_MIX.rust)
+		for i in range(3):
+			var s := spawn(wi, str(fac), mix[i % mix.size()], base + Vector2.from_angle(i * 2.1) * 40.0)
+			s.ally = true
+		alert("The %s send ships to help defend %s" % [g.factions.def(str(fac)).name, g.db.planets[wi].name], g.factions.color(str(fac)), false)
+
+func raid_origin(wi: int, fac: String) -> Vector2:
+	var secs: Array = g.claims.sectors(wi)
+	for k in range(secs.size()):
+		if str(secs[k].owner) == fac:
+			return g.claims.centre(wi, k)
+	return g.claims.centre(wi, 6, float(g.rocks.ring(wi).w))
+
+## Urgent alerts stand apart from routine notices.
+func alert(text: String, col: Color, urgent := true):
+	g.notify(("⚠ " if urgent else "") + text, col)
+	if urgent:
+		g.progress.show_banner(text.to_upper(), "Military alert", col, 4)
+		g.S.stats["alerts"] = int(g.S.stats.get("alerts", 0)) + 1
+
+# ---------------------------------------------------------------- salvage
+
+func step_wrecks(wi: int, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var wrecks: Array = w.get("wrecks", [])
+	if wrecks.is_empty():
+		return
+	var calm := not enemies_present(wi)
+	for x in wrecks.duplicate():
+		x.t = float(x.t) + dt
+		if str(x.fac) == "you":
+			# holding the field recovers half the cost of your losses
+			if calm and float(x.t) > 20.0:
+				var back := float(cls(str(x.cls)).cost) * 0.5
+				g.earn(back)
+				wrecks.erase(x)
+				if wi == int(g.S.current):
+					g.notify("Recovered %s CR from a lost %s" % [g.fmt(back), cls(str(x.cls)).name], Color("#8fe07a"))
+		elif wi == int(g.S.current) and g.S.player.distance_to(x.p) < 70.0:
+			salvage(wi, x)
+		elif float(x.t) > 900.0:
+			wrecks.erase(x)
+
+func salvage(wi: int, x: Dictionary):
+	var w: Dictionary = g.S.worlds[wi]
+	w.wrecks.erase(x)
+	var c := cls(str(x.cls))
+	var mult := 1.5 if has_tech("rust_salvage") else 1.0
+	g.earn(float(c.cost) * 0.2 * mult)
+	for i in c.mats:
+		var n := int(round(int(c.mats[i]) * 0.3 * mult))
+		g.S.stock[int(i)] = int(g.S.stock[int(i)]) + n
+	g.S.stats["salvaged"] = int(g.S.stats.get("salvaged", 0)) + 1
+	var fac := str(x.fac)
+	var n2 := navy()
+	var gain := 2 if SIZE[str(x.cls)] in ["heavy", "capital"] else 1
+	if _ftech() != null:
+		_ftech().add_salvage(fac, gain)
+		g.notify("Salvaged a %s %s: parts and %s goods recovered" % [g.factions.def(fac).short, c.name, g.factions.def(fac).short], g.factions.color(fac))
+		return
+	n2.frag[fac] = int(n2.frag.get(fac, 0)) + gain
+	g.notify("Salvaged a %s %s: parts recovered, +%d %s tech fragment%s" % [g.factions.def(fac).short, c.name, gain, g.factions.def(fac).short, "" if gain == 1 else "s"], g.factions.color(fac))
+	while int(n2.frag[fac]) >= FRAGMENTS:
+		var next := ""
+		for k in TECH:
+			if TECH[k].fac == fac and not has_tech(k):
+				next = k
+				break
+		if next == "":
+			break
+		n2.frag[fac] = int(n2.frag[fac]) - FRAGMENTS
+		n2.tech[next] = true
+		alert("Reverse-engineered %s: %s" % [TECH[next].name, TECH[next].desc], g.factions.color(fac), false)
+
+# ---------------------------------------------------------------- offline
+
+## Offline time never destroys ships or territory. Each planet under threat
+## compares its defence to the raid threat; the shortfall costs ore,
+## capped at a tenth of what was earned offline.
+func offline(t: float, earned: float) -> Dictionary:
+	var rep := {"raids": 0, "repelled": 0, "lost": 0.0}
+	for wi in range(mini(int(g.S.unlocked), g.S.worlds.size())):
+		var w: Dictionary = g.S.worlds[wi]
+		if w.get("stub", false) or threat(wi).is_empty():
+			continue
+		var raids := int(t / 480.0)
+		var defence := 0.0
+		for s in w.get("warships", []):
+			if str(s.fac) == "you":
+				defence += float(cls(str(s.cls)).cost)
+		var att := 2500.0 * pow(1.0 + escalation(), 1.6)
+		for i in range(raids):
+			rep.raids = int(rep.raids) + 1
+			if defence >= att:
+				rep.repelled = int(rep.repelled) + 1
+			else:
+				rep.lost = float(rep.lost) + att * 0.05 * (1.0 - defence / att)
+	rep.lost = minf(float(rep.lost), maxf(0.0, earned) * 0.1)
+	g.S.credits = float(g.S.credits) - float(rep.lost)
+	return rep
+
+# ---------------------------------------------------------- your flagship
+
+## Your own ship is a remotely piloted drone too: it can be shot down in
+## live play. You relaunch at the station after a short reconnect and pay
+## a replacement fee: a quarter of the hull price, capped at a fifth of
+## your credits so a loss never spirals. Offline time never touches it.
+const RELAUNCH := 8.0
+
+func flag_size() -> String:
+	var m := float(g.db.hull(int(g.S.hull_id)).mass)
+	return "small" if m < 15.0 else ("light" if m < 30.0 else ("medium" if m < 60.0 else ("heavy" if m < 100.0 else "capital")))
+
+func flag_max() -> float:
+	return 120.0 + 12.0 * float(g.db.hull(int(g.S.hull_id)).mass)
+
+func flag_hp() -> float:
+	return float(g.S.get("flag_hp", flag_max()))
+
+func flag_down() -> bool:
+	return float(g.S.get("relaunch", 0.0)) > 0.0
+
+func replacement_fee() -> float:
+	var price := float(g.db.hull(int(g.S.hull_id)).price)
+	return minf(maxf(100.0, price * 0.25), maxf(0.0, float(g.S.credits)) * 0.2)
+
+func hit_player(amt: float, from: String):
+	if flag_down():
+		return
+	g.S.flag_calm = 0.0
+	g.S.flag_hp = flag_hp() - amt
+	if float(g.S.flag_hp) > 0.0:
+		return
+	var fee := replacement_fee()
+	g.S.credits = float(g.S.credits) - fee
+	g.fx_explosion(g.S.player, 40.0, -1)
+	for i in range(g.S.cargo.size()):
+		g.S.cargo[i] = 0
+	g.S.relaunch = RELAUNCH
+	g.S.flag_hp = flag_max()
+	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
+	alert("Drone link lost to the %s: relaunching a replacement (%s CR)" % [g.factions.def(from).short, g.fmt(fee)], Color("#ff6b4a"))
+
+## Per frame on the current planet: relaunch timer, hull recovery, and your
+## weapon turning on enemy warships while you hold fire.
+func step_player(wi: int, dt: float, trigger: bool):
+	if flag_down():
+		g.S.relaunch = float(g.S.relaunch) - dt
+		g.S.player = Vector2(0, 60)
+		g.S.velocity = Vector2.ZERO
+		if not flag_down():
+			g.notify("Replacement drone online", Color("#8fe07a"))
+		return
+	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
+	if float(g.S.flag_calm) > 5.0 and flag_hp() < flag_max():
+		g.S.flag_hp = minf(flag_max(), flag_hp() + flag_max() * 0.05 * dt)
+	if not trigger:
+		return
+	var w: Dictionary = g.S.worlds[wi]
+	var best: Dictionary = {}
+	var bd := 300.0 * 300.0
+	for s in w.get("warships", []):
+		if hostile("you", str(s.fac)):
+			var d: float = s.p.distance_squared_to(g.S.player)
+			if d < bd:
+				bd = d
+				best = s
+	if best.is_empty():
+		return
+	var dmg := float(g.ship.st.get("dmg", 10.0)) * 0.6
+	if hit(wi, best, dmg * dt):
+		destroy(wi, best)
+	g.add_beam(g.S.player, best.p, Color("#ffb347"), 2.5, "unit")

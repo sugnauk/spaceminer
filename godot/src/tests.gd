@@ -36,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -877,6 +877,203 @@ func test_regen():
 	g.rocks.regen(0, 3600.0 * 200.0)
 	var back := float(g.rocks.remaining(w)) / init
 	ok(back >= g.rocks.REGEN_CAP - 0.02 and back < g.rocks.REGEN_CAP + 0.02, "regeneration stops at a quarter of the belt (%.2f)" % back)
+
+# ----------------------------------------------------------------- combat
+
+## Fight two groups on a planet until one side is gone; returns the winner.
+func battle(wi: int, a: Array, b: Array, limit := 120.0) -> String:
+	var cb = g.combat
+	g.S.worlds[wi].warships = []
+	for i in range(a.size()):
+		var s: Dictionary = cb.spawn(wi, "you", a[i], Vector2(2000 + i * 20, 2000))
+		s.fleet = 0
+	for i in range(b.size()):
+		cb.spawn(wi, "vharr", b[i], Vector2(2000 + i * 20, 2150))
+	cb.navy().fleets[0].doctrine = "aggressive"
+	cb.navy().fleets[0].retreat = 0.0
+	cb.navy().fleets[0].auto = false
+	var t := 0.0
+	while t < limit:
+		cb.step_world(wi, 0.1, false)
+		t += 0.1
+		var sides := {}
+		for s in g.S.worlds[wi].warships:
+			sides[str(s.fac)] = true
+		if sides.size() < 2:
+			return "you" if sides.has("you") else ("vharr" if sides.has("vharr") else "none")
+	return "draw"
+
+func test_combat():
+	var cb = g.combat
+	ok(cb.ORDER.size() == 11, "ten warship classes plus point defence")
+	var special := ["frigate", "carrier", "cruiser"]
+	for k in cb.ORDER:
+		var best := 0.0
+		for sz in cb.COUNTER[k]:
+			best = maxf(best, float(cb.COUNTER[k][sz]))
+		ok(best >= 1.4 or k in special, "%s has a job it is best at" % k)
+	ok(cb.threat(0).is_empty() and cb.escalation() < 1.0, "the home planet starts peaceful")
+	# shipyard queue
+	ok(cb.build_lock("fighter", 0).begins_with("Needs a shipyard"), "warships need a shipyard")
+	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(0, -200), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	g.S.credits = 1e7
+	ok(cb.build_lock("fighter", 0) != "", "warships need factory parts")
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 500
+	var steel0 := int(g.S.stock[33])
+	ok(cb.order("gunship", 0), "a gunship can be ordered with credits and parts")
+	ok(int(g.S.stock[33]) == steel0 - 4, "parts are taken from stock")
+	ok(not cb.building(0).is_empty(), "the hull shows in the shipyard while it is built")
+	ok(cb.build_lock("dreadnought", 0) != "", "capital ships need progress and faction tech")
+	for i in range(50):
+		cb.step_queue(1.0)
+	var built := 0
+	for s in g.S.worlds[0].get("warships", []):
+		if str(s.cls) == "gunship":
+			built += 1
+	ok(built == 1 and cb.building(0).is_empty(), "the gunship launches when finished")
+	# counters
+	var vp := int(g.db.systems[3].first)
+	g.S.unlocked = vp + 1
+	g.rocks.ensure(vp)
+	ok(battle(vp, ["gunship", "gunship", "gunship"], ["fighter", "fighter", "fighter", "fighter", "fighter", "fighter", "fighter", "fighter"]) == "you", "gunships beat a larger fighter swarm")
+	ok(battle(vp, ["destroyer", "destroyer", "destroyer", "destroyer", "destroyer"], ["battleship"]) == "you", "destroyers beat a battleship of equal cost")
+	ok(battle(vp, ["fighter", "fighter", "fighter", "fighter", "fighter", "fighter"], ["destroyer"]) == "you", "fighters beat a lone destroyer")
+	ok(battle(vp, ["battleship"], ["corvette", "corvette", "corvette"]) == "you", "a battleship beats a few corvettes")
+	var lost := int(g.S.stats.get("ships_lost", 0)) + int(g.S.stats.get("ships_destroyed", 0))
+	ok(lost > 0 and g.S.worlds[vp].wrecks.size() > 0, "destroyed ships leave wrecks")
+	# carriers launch fighters, frigates mend
+	g.S.worlds[vp].warships = []
+	var car: Dictionary = cb.spawn(vp, "you", "carrier", Vector2(2000, 2000))
+	cb.spawn(vp, "vharr", "cruiser", Vector2(2000, 2500))
+	cb.step_world(vp, 0.1, false)
+	var wing := 0
+	for s in g.S.worlds[vp].warships:
+		if int(s.get("from", -1)) == int(car.id):
+			wing += 1
+	ok(wing == 1, "a carrier launches fighters when enemies are near")
+	g.S.worlds[vp].warships = []
+	cb.spawn(vp, "you", "frigate", Vector2(3000, 3000))
+	var hurt: Dictionary = cb.spawn(vp, "you", "cruiser", Vector2(3050, 3000))
+	hurt.hp = 500.0
+	for i in range(20):
+		cb.step_world(vp, 0.5, false)
+	ok(float(hurt.hp) > 500.0, "frigates repair nearby ships")
+	# retreat and repair
+	g.S.worlds[vp].warships = []
+	cb.navy().fleets[0].retreat = 0.3
+	var dmg: Dictionary = cb.spawn(vp, "you", "corvette", Vector2(1500, 0))
+	dmg.hp = 30.0
+	var c0 := float(g.S.credits)
+	for i in range(200):
+		cb.step_world(vp, 0.1, false)
+	ok(dmg.p.length() < cb.REPAIR_RADIUS + 20.0 and float(dmg.hp) > 30.0, "damaged ships retreat to the station and repair")
+	ok(float(g.S.credits) < c0, "repairs cost credits")
+	# salvage and faction tech
+	g.S.worlds[vp].warships = []
+	g.S.worlds[vp].wrecks = []
+	g.S.current = vp
+	for i in range(4):
+		g.S.worlds[vp].wrecks.append({"p": Vector2(100 + i, 0), "fac": "vharr", "cls": "corvette", "t": 0.0})
+	g.S.player = Vector2(100, 0)
+	for i in range(5):
+		cb.step_wrecks(vp, 0.1)
+	ok(g.S.worlds[vp].wrecks.is_empty() and cb.has_tech("vharr_lance"), "four salvaged wrecks reverse-engineer a Vharr module")
+	ok(cb.build_lock("carrier", 0) == "" or not cb.build_lock("carrier", 0).begins_with("Needs a faction"), "faction tech opens capital ships")
+	# your own wrecks are recovered when you hold the field
+	var e0 := float(g.S.credits)
+	g.S.worlds[vp].wrecks.append({"p": Vector2(900, 900), "fac": "you", "cls": "frigate", "t": 0.0})
+	cb.step_wrecks(vp, 25.0)
+	ok(g.S.worlds[vp].wrecks.is_empty() and float(g.S.credits) - e0 >= 5999.0, "holding the field recovers half the cost of your losses")
+	g.S.current = 0
+	g.S.player = Vector2.ZERO
+	# raids: warned first, steal and disable, never destroy, never at the station
+	var w: Dictionary = g.S.worlds[vp]
+	w.warships = []
+	ok(cb.threat(vp).has("vharr"), "the Vharr threaten planets they live on")
+	g.factions.econ("vharr").credits = 50000.0
+	w.erase("raid")
+	cb.step_raids(vp, 0.1)
+	w.raid.t = 50.0
+	var al := int(g.S.stats.get("alerts", 0))
+	cb.step_raids(vp, 10.0)
+	ok(w.raid.warned and int(g.S.stats.get("alerts", 0)) == al + 1 and w.warships.is_empty(), "a raid is announced before it arrives")
+	cb.step_raids(vp, 45.0)
+	var raiders := 0
+	for s in w.warships:
+		if s.get("raid", false):
+			raiders += 1
+	ok(raiders > 0 and float(g.factions.econ("vharr").credits) < 50000.0, "raiders launch, paid from the Vharr treasury (%d)" % raiders)
+	var far: Dictionary = g.fleet.new_unit(3, w.warships[0].p + Vector2(80, 0))
+	far.cargo[1] = 30
+	var safe: Dictionary = g.fleet.new_unit(3, Vector2(60, 0))
+	safe.cargo[1] = 30
+	w.units = [far, safe]
+	for i in range(300):
+		cb.step_world(vp, 0.1, false)
+	ok(int(far.cargo[1]) == 0 and float(far.get("disabled", 0.0)) > 0.0 and int(g.S.stats.get("raided", 0)) >= 30, "raiders steal cargo and disable vehicles")
+	ok(w.units.size() == 2 and int(safe.cargo[1]) == 30, "vehicles are never destroyed and the station is safe")
+	# siege a Vharr outpost
+	w.warships = []
+	var k := 6
+	cb.navy().fleets[0].doctrine = "siege"
+	cb.navy().fleets[0].target = [vp, k]
+	cb.navy().fleets[0].retreat = 0.0
+	g.factions.econ("vharr").credits = 0.0
+	for i in range(3):
+		cb.spawn(vp, "you", "destroyer", g.claims.centre(vp, k) + Vector2(150 + i * 20, 0))
+	for i in range(600):
+		cb.step_world(vp, 0.25, false)
+	ok(g.claims.owner(vp, k) == "you" and g.claims.has_outpost(vp, k), "a siege captures the faction's sector and outpost")
+	# your flagship drone can be shot down; the fee is capped, you relaunch
+	g.S.current = vp
+	w.warships = []
+	g.S.player = Vector2(1500, 1500)
+	g.S.flag_hp = 5.0
+	g.S.credits = 1000.0
+	g.S.cargo[1] = 10
+	cb.spawn(vp, "vharr", "destroyer", Vector2(1560, 1500))
+	for i in range(30):
+		cb.step_world(vp, 0.1, false)
+	ok(cb.flag_down() and int(g.S.stats.get("drones_lost", 0)) == 1 and int(g.S.cargo[1]) == 0, "the flagship drone can be destroyed, losing its cargo")
+	ok(float(g.S.credits) >= 799.0, "the replacement fee is capped at a fifth of your credits")
+	for i in range(100):
+		cb.step_player(vp, 0.1, false)
+	ok(not cb.flag_down() and g.S.player.length() < 100.0 and cb.flag_hp() == cb.flag_max(), "a replacement drone relaunches at the station")
+	w.warships = []
+	g.S.current = 0
+	g.S.player = Vector2.ZERO
+	# performance: a 120-ship battle
+	w.warships = []
+	for i in range(60):
+		cb.spawn(vp, "you", cb.ORDER[i % 10], Vector2(2000 + (i % 10) * 30, 2000 + (i / 10) * 30))
+		cb.spawn(vp, "vharr", cb.ORDER[(i + 3) % 10], Vector2(2000 + (i % 10) * 30, 2600 + (i / 10) * 30))
+	var t0 := Time.get_ticks_usec()
+	for i in range(20):
+		cb.step_world(vp, 0.05, false)
+	var per := float(Time.get_ticks_usec() - t0) / 20000.0
+	print("  combat: 120 warships step in %.2f ms" % per)
+	ok(per < 25.0, "a 120-ship battle steps in under 25 ms (%.2f)" % per)
+	w.warships = []
+	# offline never destroys ships
+	var n0 := 0
+	for ww in g.S.worlds:
+		n0 += ww.get("warships", []).size()
+	var orep: Dictionary = cb.offline(8 * 3600.0, 10000.0)
+	var n1 := 0
+	for ww in g.S.worlds:
+		n1 += ww.get("warships", []).size()
+	ok(n1 == n0 and float(orep.lost) <= 1000.0 and int(orep.raids) > 0, "offline raids cost at most a tenth of earnings and no ships")
+	# battles persist through a save
+	cb.spawn(vp, "vharr", "corvette", Vector2(1800, 1800)).raid = true
+	var path := "user://test_combat.save"
+	var ships: int = g.S.worlds[vp].warships.size()
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(g.S.worlds[vp].get("warships", []).size() == ships and cb.has_tech("vharr_lance"), "warships, raiders and tech survive a save")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
 # ------------------------------------------------------------------- save
 

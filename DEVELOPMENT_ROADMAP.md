@@ -117,6 +117,20 @@ Code: `godot/src/factions.gd`; the window is Factions (H).
 - Tests: faction starting tiers, Vharr holdings on an Aurora planet, faction sectors locked, miners strip only their own sectors and fund their treasury, poaching, gifts and the tribute cap, faction contracts, save round trip, and belt regrowth (none on a fresh belt, about 1.2% an hour, small and common rocks, stops at 25%).
 - Dev flag `--visit-sector <k>` parks the (paused) ship beside a ring sector for renders.
 
+## Combat core (factions stage 3)
+
+Every ship is a remotely piloted drone: losses cost money, never lives.
+
+- `src/combat.gd` (pure sim) and `src/combat_view.gd` (drawing). Ten warship classes (fighter to dreadnought, plus point-defence batteries) with roles, a counter table and command points (10 + 2 per owned sector).
+- Shipyards build one hull at a time from credits and factory parts. War fleets have doctrines (defensive, aggressive, escort, interception, siege), a retreat threshold and optional auto-replacement of losses.
+- Hostile factions raid only where they hold a base, or from deep space once your territory is large. Raids are announced 45 s ahead, steal cargo and disable drones, and never enter 420 px of your station. Sieges capture faction sectors.
+- Wrecks: your own refund half their cost once the field is calm; foreign wrecks give parts and tech fragments (four unlock a faction tech; carriers and dreadnoughts need one).
+- Flagship drone: can be destroyed, losing its cargo; it relaunches at the station after 8 s for a fee of 25% of the hull price, capped at 20% of credits.
+- Offline: no ship or territory losses; raid losses are capped at 10% of what was earned.
+- Hooks for stage 4 (null-checked): `diplomacy.raids_allowed`, `diplomacy.allies_defend`, `ftech.active/owned/add_salvage`.
+- Tests: `test_combat` (counters, repair, salvage, raids, sieges, flagship, offline, saves). A 120-ship battle steps in about 10 ms.
+- Dev flag `--battle` sets up a skirmish and a shipyard build for renders. Military window: J.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.
