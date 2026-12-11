@@ -21,7 +21,8 @@ func test_front_menu():
 	var started := [0]
 	fm.show_title(func(): started[0] += 1)
 	ok(fm.title_active() and ui.blocking(), "Title screen blocks play")
-	ok(not ui.left_col.visible and not ui.cmd_bar.visible, "Title screen hides the HUD")
+	ui.refresh_hud()
+	ok(not ui.left_col.visible and not ui.cmd_bar.visible and not ui.tut_card.visible, "Title screen hides the HUD and objective card")
 	fm.open_window("settings")
 	ok(ui.win.visible and ui.tab == "settings" and fm.title_active(), "Settings opens over the title screen")
 	ui.close()

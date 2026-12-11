@@ -838,7 +838,7 @@ func refresh_hud():
 	fb.col = Color("#ff8a4a") if blink else Color("#9be37a")
 	# stranded: offer the rescue tug
 	var str_on: bool = g.fuel.stranded()
-	strand_box.visible = str_on
+	strand_box.visible = str_on and not (front != null and front.title_active())
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
 		strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  [R]")
@@ -870,7 +870,7 @@ func refresh_hud():
 	var ti := int(S.tutorial)
 	var tn: int = g.progress.TUTORIAL.size() - 1
 	tut_head.text = ("OBJECTIVE  %d / %d" % [ti + 1, tn]) if ti < tn else "TRAINING COMPLETE"
-	tut_card.visible = tut.text != "" and not win.visible and not (g.scenes != null and g.scenes.in_mode())
+	tut_card.visible = tut.text != "" and not (front != null and front.title_active()) and not win.visible and not (g.scenes != null and g.scenes.in_mode())
 	var bn: Dictionary = g.progress.banner
 	if bn.has("time"):
 		banner.text = bn.text
