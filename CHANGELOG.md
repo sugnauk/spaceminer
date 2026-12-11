@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.13.0 (2026-12-11)
+
+- Animated loading screen: the splash comes to life (pulsing mining beam, sparks, glinting star) with a real progress bar while the first planet's art loads and shaders warm up, so play starts smooth instead of freezing for a second.
+- The browser version has a matching animated loading page that shows download progress in MB.
+- No more freeze on the first zoom out to the orbital view (about 1.4 s before), or when arriving at a planet (about 0.55 s before): the next planet is prepared while the jump tunnel plays, and travelling within a system now uses the tunnel too.
+- Mining with a big fleet costs less: asteroid carving shares a per-frame budget, and rock volume data loads from a small baked cache instead of being decoded at run time.
+- The space simulation steps 10 times a second while you're inside the exchange or racing, leaving the frame to the scene on screen.
+
 ## v0.12.1 (2026-12-11)
 
 - Balance: colonies grow more slowly (hub size in about 50 minutes, full in about 90) and pay less tax per person, so a colony pays for itself in one to three hours instead of 25 minutes. Settling later planets costs more and earns more.
