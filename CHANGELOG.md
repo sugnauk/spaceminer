@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.10.0 (2026-12-11)
+
+- The trade exchange is now a big walkable showroom hall: a hero ship turns on a central pad under a ring light, and an upper deck has the dock gate, a noodle bar, a lounge and giant screens
+- Each brand has its own compact shop on a round platform, with one big display, its range on plinths and the till at the front: Outfitter, Rustbanner Works, Concord Yards, Drone Fleets and Habitat Works
+- Wide stairs to the upper deck, and you now walk up them instead of passing underneath
+- The whole interior is voxel built, and floors are drawn once instead of every frame so the exchange runs smoother in the browser
+- Much bigger roaming area: you can now fly the whole asteroid ring round each planet and well out into open space beyond it, instead of a small circle round the station.
+- Every system hides eight discoveries spread round the ring and out in open space: derelict hulks (credits and fuel), signal caches (a spill of the planet's rarest ore) and rich veins (five rare rocks). Fly close to claim one.
+- Field depots and sector outposts now refuel your ship at half the station's rate, so long trips round the ring don't strand you.
+- The minimap now follows your ship, shows undiscovered signals, and points back to the station when it's off the map.
+
 ## v0.9.0 (2026-12-11)
 
 - New neon HUD layout. A pilot card (top-left) shows your ship, flight mode, cargo, fuel, energy and heat. A tracker pins your contracts and galaxy share. Credits, RP, BP and stock sit in a ledger above the minimap, with Overlay and Map buttons below it.
