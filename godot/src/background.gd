@@ -7,6 +7,7 @@ extends Node2D
 
 const P = preload("res://src/procgen.gd")
 const NEBULA_SHADER := preload("res://shaders/nebula.gdshader")
+const SUN_SHADER := preload("res://shaders/sun.gdshader")
 
 var g
 var planet_i := -1
@@ -19,6 +20,7 @@ var dust: Array = []
 var sys_i := -1
 var cache := {}
 var nebula: ColorRect
+var sun_rect: ColorRect      # blazing star (voxel look); classic draws a soft glow
 
 const STAR_TINTS := [Color("#cfe0ff"), Color("#ffffff"), Color("#fff1d0"), Color("#ffd2a0"), Color("#a8c4ff")]
 
@@ -40,6 +42,11 @@ func _init(game):
 	nebula.material = ShaderMaterial.new()
 	nebula.material.shader = NEBULA_SHADER
 	add_child(nebula)
+	sun_rect = ColorRect.new()
+	sun_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sun_rect.material = ShaderMaterial.new()
+	sun_rect.material.shader = SUN_SHADER
+	add_child(sun_rect)
 
 func _ready():
 	set_planet(int(g.S.current))
@@ -96,10 +103,23 @@ func _draw():
 		draw_texture_rect(galaxy_tex[i], Rect2(gp.floor(), Vector2(80, 80)), false, Color(1, 1, 1, 0.5))
 	# the system's star: a soft stepped glow in the upper left
 	var s: Dictionary = g.db.systems[sys_i]
-	var sun := (Vector2(vs.x * 0.06, vs.y * 0.09) - cam * 0.004 * motion).floor()
-	for ring in [[26.0, 0.05], [16.0, 0.09], [9.0, 0.18]]:
-		draw_circle(sun, ring[0], Color(Color(s.star), ring[1]))
-	draw_circle(sun, 3.0, Color(s.star).lightened(0.6))
+	var sun := (Vector2(vs.x * 0.2, vs.y * 0.24) - cam * 0.004 * motion).floor()
+	var v = g.get("voxel")
+	if v == null:
+		v = g.get("hd2d")
+	var epic: bool = v == null or bool(v)
+	sun_rect.visible = epic
+	if epic:
+		sun_rect.size = vs
+		var sm: ShaderMaterial = sun_rect.material
+		sm.set_shader_parameter("centre", sun * k)
+		sm.set_shader_parameter("radius", 24.0 * k)
+		sm.set_shader_parameter("block", 2.0 * k)
+		sm.set_shader_parameter("tint", Color(s.star).lerp(Color("#ffd9a0"), 0.35))
+	else:
+		for ring in [[26.0, 0.05], [16.0, 0.09], [9.0, 0.18]]:
+			draw_circle(sun, ring[0], Color(Color(s.star), ring[1]))
+		draw_circle(sun, 3.0, Color(s.star).lightened(0.6))
 	# distant moon, lit from the star's side
 	if moon_tex:
 		var ma = g.time * 0.01 + planet_i

@@ -147,6 +147,15 @@ float cloud_at(vec2 cell) {
 	return texture(atlas, (cell + vec2(0.5, 0.5 + 4.0 * vox)) / atlas_size).r;
 }
 
+// Settlements: tiles whose city priority clears the current threshold are
+// built up; the most important ones rise as towers.
+float city_level(vec4 ax, float cityamt) {
+	if (kind != 0 || ax.g <= 1.0 - cityamt * 0.6) {
+		return 0.0;
+	}
+	return 1.0 + step(0.965, ax.g) + step(0.99, ax.g);
+}
+
 vec3 q_to_spx(vec2 qq, float ct, float st, float rot, out float rr) {
 	rr = length(qq) / body;
 	vec3 nv_ = vec3(qq / body, sqrt(max(0.0, 1.0 - rr * rr)));
@@ -207,6 +216,24 @@ vec3 side_texture(vec3 top, float mat, float t, float H, vec2 f) {
 	return c * mix(0.72, 1.0, base);
 }
 
+// Built-up block: rooftops split by streets on top, a window grid on the
+// sides (windows are lit at night in fragment()).
+vec3 city_texture(vec2 cell, vec2 f, float face, float t, float H) {
+	float k = hash(vec3(cell * 0.41, 7.0));
+	if (face > 0.0) {
+		vec3 facade = mix(vec3(0.52, 0.53, 0.56), vec3(0.66, 0.6, 0.52), k);
+		vec2 w = vec2(fract(f.x * 3.0), fract(t * 2.0));
+		float win = step(0.25, w.x) * step(w.x, 0.75);
+		return facade * mix(1.0, 0.42, win) * mix(0.8, 1.0, clamp(t / max(H, 0.5), 0.0, 1.0));
+	}
+	vec2 sub = floor(f * 2.0);
+	float kr = hash(vec3(cell * 0.29, 3.0) + vec3(sub, 0.0));
+	vec3 roof = kr > 0.6 ? vec3(0.66, 0.38, 0.27) : (kr > 0.25 ? vec3(0.6, 0.6, 0.63) : vec3(0.36, 0.38, 0.42));
+	vec2 g = fract(f * 2.0);
+	float street = 1.0 - step(0.12, g.x) * step(0.12, g.y);
+	return mix(roof, vec3(0.2, 0.2, 0.22), street);
+}
+
 void fragment() {
 	vec2 pcell = floor(UV * res);
 	vec2 q = ((pcell + 0.5) / res) * 2.0 - 1.0;
@@ -222,8 +249,8 @@ void fragment() {
 		vec2 dir = normalize(q);
 		float side = dot(dir, normalize(L.xy + vec2(1e-4)));
 		float sunw = clamp(side * 0.6 + 0.5, 0.0, 1.0);
-		float glow = exp(-h * 34.0) * 0.9 + exp(-h * 9.0) * 0.22;
-		glow *= mix(0.2, 1.0, sunw * sunw) * atmo;
+		float glow = exp(-h * 30.0) * 1.0 + exp(-h * 8.0) * 0.3;
+		glow *= mix(0.12, 1.25, sunw * sunw * sunw) * atmo;
 		vec3 c = mix(rim.rgb, vec3(0.78, 0.96, 1.0), exp(-h * 50.0) * 0.6);
 		c = mix(c, sunset, smoothstep(0.55, 0.0, abs(side + 0.05)) * 0.45 * exp(-h * 25.0));
 		float a = clamp(glow, 0.0, 1.0);
@@ -251,12 +278,13 @@ void fragment() {
 	// pixel back to its own; the first that reaches it wins.
 	float face = 0.0;
 	float hit_t = 0.0;
+	float cityamt = clamp(base_lights + lights, 0.0, 1.2);
 	float H = surf_at(cell).a * 4.0;
 	float u = body * 0.5 / max(vox, 1.0);
 	bool lifted = quality > 0 && tile_px >= 3.0 && kind != 3;
 	if (lifted) {
 		H = 0.0;
-		for (int k = 6; k >= 0; k--) {
+		for (int k = 12; k >= 0; k--) {
 			float t = float(k) * 0.5;
 			float rr;
 			vec3 pj = q_to_spx(q + vec2(0.0, t * u), ct, st, rotA, rr);
@@ -269,7 +297,7 @@ void fragment() {
 			float sd_;
 			float mj_;
 			vtile(pj, vox, Ls, cj, fj, e_, sd_, mj_);
-			float Hj = floor(surf_at(cj).a * 4.0 + 0.5);
+			float Hj = floor(surf_at(cj).a * 4.0 + 0.5) + city_level(aux_at(cj), cityamt);
 			if (Hj >= t - 0.01) {
 				float rr2;
 				vec3 ptop = q_to_spx(q + vec2(0.0, Hj * u), ct, st, rotA, rr2);
@@ -298,8 +326,12 @@ void fragment() {
 	float mat = floor(ax.a * 8.0 + 0.5);
 	bool water = mat < 0.5 && kind == 0;
 	vec3 nvox = turn(s, -rotA);
+	float built = city_level(ax, cityamt);
+	if (built > 0.0) {
+		mat = 8.0;
+	}
 	if (lifted || kind == 3) {
-		col = face > 0.0 ? side_texture(col, mat, hit_t, H, fin) : (kind == 3 ? col : top_texture(col, mat, cell, fin, TIME, tile_px >= 10.0 ? 4.0 : (tile_px >= 5.0 ? 2.0 : 1.0)));
+		col = mat > 7.5 ? city_texture(cell, fin, face, hit_t, H) : face > 0.0 ? side_texture(col, mat, hit_t, H, fin) : (kind == 3 ? col : top_texture(col, mat, cell, fin, TIME, tile_px >= 10.0 ? 4.0 : (tile_px >= 5.0 ? 2.0 : 1.0)));
 	}
 	// emissive features pulse a little
 	vec3 emit = vec3(0.0);
@@ -367,14 +399,16 @@ void fragment() {
 	lit *= 1.0 - cshadow * 0.35;
 	lit *= 1.0 - rshadow * 0.55;
 	float term = smoothstep(0.35, 0.0, abs(ndl - 0.02));
-	vec3 sunc = mix(vec3(1.0, 0.98, 0.94), sunset, term * 0.7 * atmo);
+	vec3 sunk = vec3(1.0, 0.945, 0.84) * 1.35;                 // warm, powerful key light
+	vec3 sunc = mix(sunk, sunset * 1.3, term * 0.75 * atmo);
+	lit = pow(lit, 0.85);
 	vec3 shaded;
 	if (face > 0.0) {
-		shaded = col * (0.46 * dayf * (1.0 - cshadow * 0.3) * (1.0 - rshadow * 0.5) + 0.07) * sunc + col * vec3(0.04, 0.06, 0.12);
+		shaded = col * (0.5 * dayf * (1.0 - cshadow * 0.3) * (1.0 - rshadow * 0.5) + 0.05) * sunc + col * vec3(0.1, 0.16, 0.3) * 0.2;
 	} else {
-		shaded = col * lit * sunc * 1.08 + col * vec3(0.03, 0.05, 0.1) * (1.0 - wrap);
+		shaded = col * lit * sunc + col * vec3(0.1, 0.16, 0.3) * 0.25 * (1.0 - wrap);
 		// bevel: lit rim toward the sun, dark seam away from it
-		if (lifted && !water && tile_px >= 6.0 && tedge / tpx < 1.0) {
+		if (lifted && !water && mat < 7.5 && tile_px >= 6.0 && tedge / tpx < 1.0) {
 			shaded = tside > 0.0 ? shaded + col * 0.24 * wrap : shaded * 0.7;
 		}
 	}
@@ -383,24 +417,35 @@ void fragment() {
 		float spec = pow(max(dot(n, hv), 0.0), 180.0) * (1.0 - rshadow) * (1.0 - cshadow);
 		float fres = pow(1.0 - max(dot(nvox, V), 0.0), 4.0);
 		shaded += rim.rgb * fres * 0.25 * wrap;
-		shaded += vec3(1.0, 0.92, 0.78) * step(0.3, spec) * 0.7;
+		shaded += vec3(1.0, 0.92, 0.78) * step(0.3, spec) * 1.1;
+		shaded += vec3(1.0, 0.85, 0.6) * pow(max(dot(n, hv), 0.0), 40.0) * 0.35 * (1.0 - cshadow);
 		shaded += vec3(1.0, 0.92, 0.78) * pow(max(dot(nvox, hv), 0.0), 18.0) * 0.08;
 	} else if (ax.b > 0.0 && face < 0.5) {
 		vec3 hv = normalize(L + V);
 		shaded += hi.rgb * pow(max(dot(nvox, hv), 0.0), 40.0) * 0.3 * ax.b * (1.0 - rshadow);
 	}
-	// city blocks on the night side, spreading as the ring clears
-	float cityamt = clamp(base_lights + lights, 0.0, 1.2);
-	if (kind == 0 && ax.g > 0.0 && cityamt > 0.0 && face < 0.5) {
-		float night = smoothstep(0.1, -0.1, ndl);
-		if (ax.g > 1.0 - cityamt * 0.6 && night > 0.5) {
-			float hb = hash(vec3(cell, 9.0));
-			vec3 lc = hb > 0.9 ? vec3(1.0, 0.95, 0.82) : vec3(1.0, 0.66, 0.28);
-			// windows: a lit sub-grid inside the block
-			vec2 sub = floor(fin * 3.0);
-			float win = lifted ? step(0.35, hash(vec3(cell, 1.0) + vec3(sub, 0.0))) : 1.0;
-			emit = lc * mix(0.55, 1.0, win);
-			em = night * (1.0 - step(0.5, cden) * 0.8);
+	// settlements: lit windows on the night side (and a few by day),
+	// glowing streets on the roofs
+	if (built > 0.0) {
+		float night = smoothstep(0.15, -0.1, ndl);
+		float hb = hash(vec3(cell, 9.0));
+		vec3 lc = hb > 0.85 ? vec3(1.0, 0.95, 0.82) : vec3(1.0, 0.64, 0.26);
+		float glow = 0.0;
+		if (face > 0.0) {
+			vec2 w = vec2(fract(fin.x * 3.0), fract(hit_t * 2.0));
+			float win = step(0.25, w.x) * step(w.x, 0.75);
+			float on = step(0.3, hash(vec3(cell, floor(hit_t * 2.0)) + vec3(floor(fin.x * 3.0), 0.0, 2.0)));
+			glow = win * on * mix(0.12, 1.0, night);
+		} else if (lifted) {
+			vec2 g = fract(fin * 2.0);
+			float street = 1.0 - step(0.12, g.x) * step(0.12, g.y);
+			glow = street * night * 0.9 + step(0.92, hash(vec3(cell, 4.0) + vec3(floor(fin * 4.0), 0.0))) * night;
+		} else {
+			glow = night * step(0.3, hb);
+		}
+		if (glow > 0.0) {
+			emit = lc;
+			em = max(em, glow * (1.0 - step(0.5, cden) * 0.8));
 		}
 	}
 	shaded = mix(shaded, emit, clamp(em, 0.0, 1.0));
@@ -421,7 +466,7 @@ void fragment() {
 	float dayhaze = smoothstep(-0.25, 0.4, dot(n, L));
 	vec3 sky = mix(rim.rgb, vec3(0.75, 0.93, 1.0), 0.25);
 	shaded = mix(shaded, sky * 1.1, clamp(limb * dayhaze * 0.6 + (1.0 - mu) * 0.04 * dayhaze, 0.0, 0.8) * atmo);
-	shaded += sky * pow(1.0 - mu, 6.0) * dayhaze * 0.55 * atmo;
+	shaded += sky * pow(1.0 - mu, 6.0) * dayhaze * 0.9 * atmo;
 	shaded += sunset * term * limb * 0.4 * atmo;
 	shaded += rim.rgb * pow(1.0 - mu, 4.0) * 0.08 * (1.0 - dayhaze) * atmo;
 	shaded = quant(max(shaded, vec3(0.0)), levels, 0.0);

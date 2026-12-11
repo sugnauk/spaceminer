@@ -167,7 +167,7 @@ func set_planet(i: int):
 	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
 	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
 	bake(m, packed, kind, hi, cloud_amt, sea, edge, float(int(p.seed) % 97) * 1.37)
-	m.set_shader_parameter("base_lights", 0.2 if kind in ["temperate", "ocean"] else 0.0)
+	m.set_shader_parameter("base_lights", 0.35 if kind in ["temperate", "ocean"] else 0.0)
 	m.set_shader_parameter("atmo", 0.35 if kind in ["rogue", "metallic", "crystalline"] else 1.0)
 	build_debris(p, i)
 	# ring dust: tinted by the planet's dominant mineral tones
