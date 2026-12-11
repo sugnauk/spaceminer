@@ -80,6 +80,7 @@ var rt: Array = []
 var time := 0.0
 var camera: Camera2D
 var zoom := 0.85
+var perf = null            # dev: --profile frame-time profiler (src/perf.gd)
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
@@ -147,8 +148,13 @@ func _ready():
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	get_window().size_changed.connect(fit_window)
+	var pargs := OS.get_cmdline_user_args()
+	var pi_ := pargs.find("--profile")
+	if pi_ >= 0 and pi_ + 1 < pargs.size():
+		perf = preload("res://src/perf.gd").new(self, pargs[pi_ + 1])
 	fit_window()
 	db = DB.new()
+	pmark("content db")
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
@@ -171,13 +177,16 @@ func _ready():
 	progress = Progress.new(self)
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
+	pmark("systems")
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
 	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
 	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
+	pmark("audio")
 	S = new_state(true)
+	pmark("new state")
 	var report := {}
 	var loaded := false
 	if not smoke and saver.load_game():
@@ -188,26 +197,33 @@ func _ready():
 			report = saver.offline(elapsed)
 	rebuild_all()
 	ship.compute()
+	pmark("load save + rebuild")
 	camera = Camera2D.new()
 	camera.position = S.player
 	add_child(camera)
 	camera.make_current()
 	planet_view = PlanetView.new(self)
 	add_child(planet_view)
+	pmark("planet view")
 	if voxel:
 		vworld = preload("res://src/voxel_world.gd").new(self)
 		vworld.attach(self)
+		pmark("voxel world")
 	exchange = preload("res://src/exchange_dock.gd").new(self)
 	add_child(exchange)
+	pmark("exchange")
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
 	bg = Background.new(self)
 	layer.add_child(bg)
+	pmark("background")
 	ui = UI.new(self)
 	add_child(ui)
+	pmark("ui")
 	scenes = Scenes.new(self)
 	add_child(scenes)
+	pmark("scenes")
 	fit_window()
 	apply_settings()
 	if not report.is_empty():
@@ -389,11 +405,18 @@ func _ready():
 			ui.open.call_deferred(args[i + 1])
 		if args[i] == "--touch":
 			set_touch.call_deferred(true)
+	if perf:
+		pmark("dev flags")
+		add_child(perf)
 	if smoke:
 		var t = Tests.new(self)
 		t.run()
 
 ## Developer showcase (--demo): a running mid-game operation for screenshots.
+func pmark(label: String):
+	if perf:
+		perf.mark(label)
+
 func demo():
 	S.credits = 250000.0
 	S.rp = 4000.0

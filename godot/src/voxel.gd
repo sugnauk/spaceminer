@@ -49,6 +49,8 @@ func sprite(name: String):
 		if f != null:
 			s = JSON.parse_string(f.get_as_text())
 			s.tex = load(DIR + name + ".png")
+			if g != null and g.get("perf"):
+				g.perf.note("sprite:" + name)
 	sprites[name] = s
 	return s
 
