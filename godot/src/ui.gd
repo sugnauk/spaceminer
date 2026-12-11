@@ -825,7 +825,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "racing": "Drone racing", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
 	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
@@ -846,6 +846,7 @@ func refresh():
 		"factions": build_factions()
 		"military": build_military()
 		"colonies": build_colonies()
+		"racing": build_racing()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -1647,6 +1648,7 @@ func build_menu():
 	body.add_child(lbl("INDUSTRIAL ASTEROID MINING  //  " + g.version_label(), 8, C_DIM))
 	body.add_child(spacer(4))
 	body.add_child(btn("Resume", func(): close()))
+	body.add_child(btn("Drone racing  [L]", func(): menu = false; open("racing")))
 	body.add_child(btn("Settings", func(): menu = false; open("settings")))
 	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))
 	body.add_child(btn("Save now", func(): g.save_now(); g.notify("Game saved")))
@@ -1655,6 +1657,41 @@ func build_menu():
 	body.add_child(spacer(10))
 	var t := int(g.S.play_time)
 	body.add_child(lbl("Play time " + str(t / 3600) + "h " + str(t / 60 % 60) + "m • " + g.fmt(float(g.S.earned)) + " CR earned • " + str(int(g.S.stats.rocks)) + " rocks broken", 8, C_DIM))
+
+## Drone racing: buy racing drones and launch into the circuit for prize money.
+func build_racing():
+	var RS = preload("res://src/race_sim.gd")
+	var c: Dictionary = RS.career(g.S)
+	var R: Dictionary = RS.RULES
+	body.add_child(wrap_lbl("Every ship you fly is a remote drone. On the racing circuit you pilot a small, nimble racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, C_DIM, 640))
+	body.add_child(spacer(6))
+	body.add_child(header(RS.COURSE_NAME.to_upper() + "  //  %d LAPS" % RS.LAPS))
+	body.add_child(lbl("Entry fee " + g.fmt(R.fee) + " CR   •   Prizes  1st " + g.fmt(R.prizes[0]) + "  2nd " + g.fmt(R.prizes[1]) + "  3rd " + g.fmt(R.prizes[2]) + " CR", 8, C_GOLD))
+	body.add_child(lbl("Missed hoop: +%.1f s   •   Hoops refill boost   •   Three hard impacts destroy the drone" % RS.MISS_PENALTY, 8, C_DIM))
+	body.add_child(spacer(6))
+	body.add_child(lbl("Racing drones in your hangar: %d" % int(c.drones), 16, C_TEXT if int(c.drones) > 0 else C_BAD))
+	var can_buy: bool = float(g.S.credits) >= float(R.drone)
+	var buy := func():
+		if RS.buy_drone(g.S):
+			g.notify("Racing drone delivered to the paddock", C_GOOD)
+		refresh()
+	var launch := func():
+		var why: String = preload("res://src/race_entry.gd").start(g)
+		if why != "":
+			g.notify(why, C_BAD)
+	body.add_child(hbox([
+		btn("Buy racing drone  (" + g.fmt(R.drone) + " CR)", buy, not can_buy, "A racing drone. If it crashes, it's lost."),
+		btn("Launch into a race", launch, RS.entry_lock(g.S) != "", RS.entry_lock(g.S)),
+	]))
+	var lock: String = RS.entry_lock(g.S)
+	if lock != "":
+		body.add_child(lbl(lock, 8, C_BAD))
+	body.add_child(spacer(8))
+	body.add_child(header("CAREER"))
+	var best := "-" if float(c.best) <= 0.0 else "%d:%05.2f" % [int(c.best) / 60, fmod(float(c.best), 60.0)]
+	var best_lap := "-" if float(c.best_lap) <= 0.0 else "%d:%05.2f" % [int(c.best_lap) / 60, fmod(float(c.best_lap), 60.0)]
+	body.add_child(lbl("Races %d   •   Wins %d   •   Podiums %d   •   Drones lost %d" % [int(c.races), int(c.wins), int(c.podiums), int(c.lost)], 8))
+	body.add_child(lbl("Best race " + best + "   •   Best lap " + best_lap + "   •   Prize money " + g.fmt(float(c.prizes)) + " CR   •   Spent " + g.fmt(float(c.spent)) + " CR", 8, C_DIM))
 
 func show_offline(rep: Dictionary):
 	for c in modal.get_children():

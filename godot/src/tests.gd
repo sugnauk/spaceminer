@@ -36,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_racing, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -1179,6 +1179,85 @@ func test_colonies():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
 # ------------------------------------------------------------------- save
+
+func test_racing():
+	var RS = preload("res://src/race_sim.gd")
+	var RE = preload("res://src/race_entry.gd")
+	var r = RS.new(7)
+	ok(r.length > 4000.0 and r.pts.size() > 300, "race course is a long closed loop (%d units)" % int(r.length))
+	ok(r.pts[0].distance_to(r.pts[r.pts.size() - 1]) < RS.STEP * 1.5, "race course closes on itself")
+	ok(r.hoops.size() >= 12, "race course has 12+ hoops (%d)" % r.hoops.size())
+	var obstacles := 0
+	var clear := true
+	for rk in r.rocks:
+		if rk.hit:
+			obstacles += 1
+			for h in r.hoops:
+				var d := Vector3(float(h.u) - float(rk.u), float(h.v) - float(rk.v), float(h.s) - float(rk.s)).length()
+				if d < float(rk.r) + float(h.r) * 0.5:
+					clear = false
+	ok(obstacles >= 8, "obstacle rocks on the racing line (%d)" % obstacles)
+	ok(clear, "every hoop leaves a way past its obstacle")
+	# the autopilot can fly a clean-ish race to the flag
+	var n := 0
+	while r.state in ["countdown", "race"] and n < 60 * 240:
+		var ap: Array = r.autopilot()
+		r.step(1.0 / 60.0, ap[0], ap[1], ap[2], false)
+		n += 1
+	ok(r.state == "finished", "autopilot finishes the race (%s)" % r.state)
+	ok(r.results.size() == 4 and r.place >= 1 and r.place <= 4, "four drones are placed")
+	ok(int(r.drone.hoops_hit) > int(r.drone.hoops_missed), "most hoops are flown through (%d hit, %d missed)" % [int(r.drone.hoops_hit), int(r.drone.hoops_missed)])
+	var sorted := true
+	for i in range(1, r.results.size()):
+		sorted = sorted and float(r.results[i].time) >= float(r.results[i - 1].time)
+	ok(sorted, "results are sorted by time")
+	ok(float(r.drone.time) > r.race_t - 0.01 + float(r.drone.penalty) - 0.1, "missed hoops add time penalties")
+	# money: drones, fees, prizes
+	g.S.credits = 3000.0
+	var c: Dictionary = RS.career(g.S)
+	ok(RS.entry_lock(g.S) != "", "no racing without a racing drone")
+	ok(RS.buy_drone(g.S) and int(c.drones) == 1 and is_equal_approx(float(g.S.credits), 3000.0 - RS.RULES.drone), "buying a racing drone costs its price")
+	ok(RS.entry_lock(g.S) == "", "a drone and the fee let you race")
+	var cr0 := float(g.S.credits)
+	ok(RS.pay_fee(g.S) and is_equal_approx(float(g.S.credits), cr0 - RS.RULES.fee), "the entry fee is paid at launch")
+	r.place = 1
+	var prize: float = r.settle(g.S)
+	ok(is_equal_approx(prize, RS.RULES.prizes[0]) and int(c.wins) == 1 and int(c.drones) == 1, "a win pays first prize and keeps the drone")
+	# crash: fly a fragile drone straight into an obstacle
+	var cr = RS.new(7)
+	cr.state = "race"
+	var rock = null
+	for rk in cr.rocks:
+		if rk.hit:
+			rock = rk
+			break
+	cr.drone.s = float(rock.s) - 60.0
+	cr.drone.dist = cr.drone.s
+	cr.drone.u = float(rock.u)
+	cr.drone.v = float(rock.v)
+	cr.drone.speed = RS.CRUISE
+	cr.drone.hull = 1.0
+	for i in range(60):
+		cr.step(1.0 / 60.0, 0.0, 0.0, false, false)
+	ok(cr.state == "crashed", "hitting a rock with no hull left destroys the drone")
+	var lost0 := int(c.lost)
+	ok(cr.settle(g.S) == 0.0 and int(c.drones) == 0 and int(c.lost) == lost0 + 1, "a crash loses the drone and pays nothing")
+	# the mode: enter behind the uplink, sim keeps running, everything freed on exit
+	g.S.credits = 10000.0
+	RS.buy_drone(g.S)
+	var p0: Vector2 = g.S.player
+	ok(RE.start(g) == "", "launching into a race")
+	ok(RE.racing(g) and g.away and not g.visible, "the race replaces the space view")
+	var hub = RE.hub(g)
+	ok(hub.mode_node != null and hub.mode_node.sim != null, "the race scene is mounted")
+	var pt0 := float(g.S.play_time)
+	step(0.1, 20)
+	ok(float(g.S.play_time) > pt0 + 1.9 and g.S.player.distance_to(p0) < 1.0, "the game keeps running with the ship parked while racing")
+	ok(ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png"), "race art is loaded while racing")
+	ok(RE.leave(g, false), "leaving the race")
+	ok(not RE.racing(g) and not g.away and g.visible and hub.mode_node == null, "back in the belt after the race")
+	ok(not ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png") and not ResourceLoader.has_cached("res://assets/voxel/vx_race_vharr.png"), "race art is unloaded on exit")
+	ok(hub.stage.get_child_count() == 0, "no race nodes left behind")
 
 func test_save():
 	g.S.credits = 1234.0

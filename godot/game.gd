@@ -22,6 +22,8 @@ const PlanetView = preload("res://src/planet_view.gd")
 const Audio = preload("res://src/audio.gd")
 const UI = preload("res://src/ui.gd")
 const Tests = preload("res://src/tests.gd")
+const RaceSim = preload("res://src/race_sim.gd")
+const RaceEntry = preload("res://src/race_entry.gd")
 
 const BuildInfo = preload("res://src/build_info.gd")
 
@@ -66,6 +68,7 @@ var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
 var paused := false
+var away := false           # a mode scene (drone racing) replaces the space view
 var overlay := false
 var smoke := false
 var slow_acc := 0.0
@@ -112,14 +115,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_racing": [KEY_L], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_racing": "Drone racing", "command": "Command (last window)",
 }
 
 func _ready():
@@ -234,6 +237,11 @@ func _ready():
 			claims.claim(int(S.current), 3)
 			claims.build_outpost(int(S.current), 2)
 			S.credits = c0
+		if args[i] == "--race":
+			# dev: own a racing drone and launch straight into a race
+			RaceSim.career(S).drones = maxi(1, int(RaceSim.career(S).drones))
+			S.credits = maxf(float(S.credits), 5000.0)
+			(func(): RaceEntry.start(self)).call_deferred()
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":
@@ -703,6 +711,16 @@ func _process(dt: float):
 		return
 	if smoke:
 		return
+	if away:
+		# a mode scene is showing: the ship stays parked, everything else runs
+		input_dir = Vector2.ZERO
+		S.velocity = Vector2.ZERO
+		sim_step(dt)
+		save_t += dt
+		if save_t > 20.0:
+			save_t = 0.0
+			save_now()
+		return
 	if fps_probe > 0:
 		fps_probe += 1
 		if fps_probe == 60:
@@ -823,6 +841,8 @@ func _draw():
 		vworld.redraw()
 
 func _unhandled_input(event):
+	if away:
+		return
 	if event.is_action_pressed("menu"):
 		ui.escape()
 		return
@@ -842,7 +862,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_racing", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:
