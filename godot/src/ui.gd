@@ -714,7 +714,7 @@ func update_alerts():
 		var a: Dictionary = eg.state().arc
 		if not a.is_empty() and not a.get("done", false) and int(a.get("wi", -1)) >= 0:
 			list.append([C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
-	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and S.player.length() > g.fuel.DOCK_R * 3.0
+	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	if low and not g.fuel.stranded():
 		list.append([C_ACC, "BINGO FUEL  •  not enough to get home\n[R] return now"])
 	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
@@ -806,7 +806,7 @@ func refresh_hud():
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
 	var fu: float = g.fuel.frac()
-	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and S.player.length() > g.fuel.DOCK_R * 3.0
+	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	var ftxt := str(int(S.fuel))
 	if g.rescue_active():
 		ftxt = "TOW"

@@ -37,7 +37,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_stress, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--galaxy-only" in OS.get_cmdline_user_args():
@@ -409,12 +409,13 @@ func test_fuel():
 	w.units.erase(u)
 	# flight border: holds the player, not vehicles
 	var lim: float = ship.border()
+	var bc: Vector2 = ship.border_centre()
 	S.fuel = float(ship.st.fuel_cap)
-	S.player = Vector2(lim - 20.0, 0)
+	S.player = bc + Vector2(lim - 20.0, 0)
 	S.velocity = Vector2(300, 0)
 	for i in range(120):
 		ship.fly(Vector2(1, 0), dt)
-	ok(Vector2(S.player).length() <= lim + 0.01, "the player cannot fly past the border")
+	ok(Vector2(S.player).distance_to(bc) <= lim + 0.01, "the player cannot fly past the border")
 	ok(ship.border_hit > 0.0, "touching the border shows the shimmer")
 	var v: Dictionary = g.fleet.new_unit(3, Vector2(lim - 20.0, 0))
 	for i in range(120):
@@ -422,6 +423,97 @@ func test_fuel():
 	ok(Vector2(v.p).length() > lim + 100.0, "vehicles fly past the border")
 	S.player = Vector2.ZERO
 	S.velocity = Vector2.ZERO
+
+## Roaming: the flight area covers the whole ring and open space beyond it,
+## field depots refuel, the minimap follows the player and the seeded
+## discoveries are spread round the system.
+func test_roaming():
+	fresh()
+	var S: Dictionary = g.S
+	var ship = g.ship
+	var dt := 1.0 / 60.0
+	for wi in [0, 4, 29]:
+		var rg: Dictionary = g.rocks.ring(wi)
+		var lim: float = ship.border()
+		S.current = wi
+		lim = ship.border()
+		var far := Vector2(rg.c).distance_to(Vector2.ZERO) + float(rg.out)
+		ok(lim > far - Vector2(rg.c).length() and ship.border_centre() == Vector2(rg.c), "world %d: the border is centred on the planet" % wi)
+		ok(lim >= float(rg.out) + 1000.0, "world %d: the whole ring plus open space is flyable (%.0f)" % [wi, lim])
+		# the far side of the ring is now reachable
+		var opp: Vector2 = Vector2(rg.c) * 2.0
+		ok(opp.distance_to(ship.border_centre()) < lim, "world %d: the far side of the ring is inside the border" % wi)
+	S.current = 0
+	ship.compute()
+	var old_lim := float(g.db.planets[0].radius) + 400.0
+	ok(ship.border() > old_lim * 3.0, "the flight area is several times wider than before (%.0f vs %.0f)" % [ship.border(), old_lim])
+	# field depots refuel at half rate
+	var w: Dictionary = S.worlds[0]
+	var dep := {"key": "depot", "p": Vector2(1800, -900)}
+	w.structures.append(dep)
+	S.player = Vector2(dep.p) + Vector2(30, 0)
+	S.velocity = Vector2.ZERO
+	S.fuel = 10.0
+	ok(g.fuel.at_station(), "a field depot counts as a refuelling point")
+	ok(is_equal_approx(g.fuel.pump_rate(), g.fuel.REFUEL_RATE * 0.5), "field depots pump at half rate")
+	ok(g.fuel.pump_dist() < 40.0, "fuel range is measured to the nearest pump")
+	g.fuel.step(1.0)
+	ok(float(S.fuel) > 10.0, "the tank fills at a field depot")
+	w.structures.erase(dep)
+	S.player = Vector2(1800, -900)
+	ok(not g.fuel.at_station(), "open space is not a refuelling point")
+	# the minimap follows the player and its click maps back
+	var mm = load("res://src/minimap.gd").new(g)
+	mm.size = Vector2(176, 176)
+	ok(mm.to_map(S.player).distance_to(mm.size * 0.5) < 0.01, "the minimap is centred on the player")
+	var back: Vector2 = mm.focus() + (mm.to_map(Vector2(2000, -1500)) - mm.size * 0.5) / mm.scale_f()
+	ok(back.distance_to(Vector2(2000, -1500)) < 0.5, "minimap clicks map back to world positions")
+	mm.free()
+	# discoveries: seeded, spread out, inside the border, claimed once
+	var dsc = g.discoveries
+	var list: Array = dsc.pois(0)
+	ok(list.size() == dsc.COUNT, "each system has %d points of interest" % dsc.COUNT)
+	dsc.cache.erase(0)
+	ok(str(dsc.pois(0)) == str(list), "points of interest are seeded (same every time)")
+	var inside := true
+	var clear := true
+	var outer := 0
+	var kinds := {}
+	for p in list:
+		inside = inside and Vector2(p.p).distance_to(ship.border_centre()) < ship.border() - 100.0
+		clear = clear and Vector2(p.p).length() > 400.0
+		outer += 1 if p.outer else 0
+		kinds[p.kind] = true
+	ok(inside, "every point of interest is inside the border")
+	ok(clear, "points of interest are away from the station")
+	ok(outer > 0 and outer < list.size(), "some are in the ring, some out in open space (%d outer)" % outer)
+	ok(kinds.size() >= 2, "more than one kind of discovery per system")
+	var der := {}
+	for p in list:
+		if p.kind == "derelict":
+			der = p
+	if der.is_empty():
+		der = list[0]
+		der.kind = "derelict"
+	var c0 := float(S.credits)
+	S.fuel = 1.0
+	dsc.step(0, Vector2(der.p) + Vector2(40, 0))
+	ok(dsc.is_found(0, int(der.id)), "flying close claims a discovery")
+	ok(float(S.credits) >= c0 + dsc.salvage_value(0) - 0.5 and float(S.fuel) > 1.0, "a derelict pays credits and fuel")
+	var c1 := float(S.credits)
+	dsc.step(0, Vector2(der.p))
+	ok(float(S.credits) == c1, "a discovery pays only once")
+	var nr: int = w.rocks.size()
+	for p in list:
+		if p.kind == "vein":
+			dsc.claim(0, p)
+			ok(w.rocks.size() == nr + 5, "a rich vein adds five rare rocks")
+			break
+	var saved: String = var_to_str(S.worlds[0].pois_found)
+	ok(str_to_var(saved).has(int(der.id)), "found discoveries are kept in the save")
+	S.player = Vector2.ZERO
+	S.velocity = Vector2.ZERO
+	S.fuel = g.fuel.cap()
 
 ## v6 moved the planet from the station's lower left to straight above it:
 ## a v5 save turns about the station so everything keeps its place relative
