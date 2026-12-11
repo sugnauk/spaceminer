@@ -139,7 +139,7 @@ const ACTION_NAMES := {
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
 }
 
 func _ready():
@@ -661,15 +661,28 @@ func reset_progress():
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 	if OS.has_feature("web"):
-		# user:// lives in the browser's IndexedDB; writing a file schedules the
-		# sync that also carries the deletions over, so leave an empty
-		# placeholder (it loads as "no save") and give the sync time to finish.
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		if f:
-			f.store_var({})
-			f.close()
-		await get_tree().create_timer(1.5).timeout
-		JavaScriptBridge.eval("location.reload()")
+		# user:// is a copy in memory of the browser's IndexedDB, and Godot
+		# does not reliably copy deletions back before the page goes away.
+		# Delete the save records from IndexedDB directly, then reload once
+		# the deletion has committed.
+		var keys: Array = []
+		for e in ["", ".bak1", ".bak2", ".tmp"]:
+			keys.append(ProjectSettings.globalize_path(path + e))
+		JavaScriptBridge.eval("""(function(keys){
+			var done = function(){ location.reload(); };
+			try {
+				var req = indexedDB.open('/userfs');
+				req.onerror = done;
+				req.onsuccess = function(){
+					try {
+						var tx = req.result.transaction('FILE_DATA', 'readwrite');
+						var st = tx.objectStore('FILE_DATA');
+						keys.forEach(function(k){ st.delete(k); });
+						tx.oncomplete = done; tx.onerror = done; tx.onabort = done;
+					} catch (e) { done(); }
+				};
+			} catch (e) { done(); }
+		})(%s);""" % JSON.stringify(keys))
 	else:
 		get_tree().reload_current_scene()
 

@@ -26,7 +26,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
-| U · B · N · I · T · K · G · H | Upgrades · Shipyard · Fleet · Industry · Research · Market · Galaxy · Factions |
+| U · N · I · T · H · G · K | Command hubs: Ship · Fleet · Industry · Research · Factions · Galaxy · Exchange (buyer's guide). B, J, C, Y and L jump straight to Shipyard, Military, Colonies, Goals and Racing |
 | L | Drone racing (buy a racing drone, launch into a race) |
 | E | Reopen the last command window |
 | O | Logistics overlay with bottleneck diagnosis |
