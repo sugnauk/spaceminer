@@ -102,6 +102,21 @@ First stage of the factions, colonisation and combat design. Code: `godot/src/cl
 - Tests check the home sectors, the sector mapping, that vehicles only pick claimed rocks, claim adjacency, cost and escalation, outposts as drop-offs, and that claims survive a save. The clearance probe (bot claims next to its income) clears the first planet in about 43 min, in line with the 41 min before.
 - Dev flag `--claims` claims two extra sectors and builds an outpost for renders.
 
+## Factions and standing (factions stage 2)
+
+Code: `godot/src/factions.gd`; the window is Factions (H).
+
+- Three AI factions: the Vharr Swarm (enemy, starts at -60, Hostile), the Rustbanner Clans (neutral, 0) and the Aurelian Concord (friendly, +20). Standing runs from -100 to +100 in five tiers: Hostile, Wary, Neutral, Friendly, Allied.
+- Territory: factions hold ring sectors on the planets of their home systems: Kepler Reach has one Rustbanner sector on each planet after Terra, Ember Verge 4 Rustbanner, Glacier Drift 2 Concord + 2 Rustbanner, Aurora Expanse 5 Vharr, Eidolon Rift 4 Concord + 2 Vharr. Holdings fill from the far side of the ring, so the player's three home sectors stay free. A faction sector cannot be claimed (buying and force come in stages 3 and 4). Seeding happens once per world, so stage 1 saves pick it up.
+- Faction miners (two per held sector) strip rocks in their own sectors only and carry the ore to their outpost. What they take is counted (`stats.faction_mined`) and funds the faction's treasury (`S.fac_econ`), which later stages spend on fleets and expansion.
+- Standing changes: gifts (+6; Vharr tribute +4 but never above Wary), contracts posted by the Clans and the Concord (+6), and mining a rock in a faction's sector (-3, with a notice at most every 45 s).
+- The old contract factions are the player's own divisions; their reputation and sale bonus are unchanged.
+- Visuals: voxel faction outposts and miners (`vx_<faction>_outpost`, `vx_<faction>_hauler`), voxel claim beacons, and claimed outposts use `vx_struct_outpost`. Sector bands take the owner's colour; hand-drawn silhouettes remain as the classic-mode fallback.
+- **Belt regrowth:** once a belt is 85% cleared (or done), small common rocks drift back in at 1.2% of the original ore per hour, up to 25% of the original belt. It runs offline too (inside the existing 8 h cap). This replaces "asteroids never respawn" at Angus's request.
+- **Repeatable tests:** each suite seeds the global RNG and rock fragmentation draws from it, so smoke runs give the same result every time (the autoplay checks used to fail about one run in three).
+- Tests: faction starting tiers, Vharr holdings on an Aurora planet, faction sectors locked, miners strip only their own sectors and fund their treasury, poaching, gifts and the tribute cap, faction contracts, save round trip, and belt regrowth (none on a fresh belt, about 1.2% an hour, small and common rocks, stops at 25%).
+- Dev flag `--visit-sector <k>` parks the (paused) ship beside a ring sector for renders.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.

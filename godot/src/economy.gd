@@ -122,6 +122,11 @@ func make_contract() -> Dictionary:
 	var scale := 1.0 + top * 0.6
 	var kinds := ["deliver", "deliver", "clear", "rare", "build"]
 	var kind: String = kinds[randi() % kinds.size()]
+	# the Rustbanner Clans and the Concord also post work in their territory
+	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
+	if ai != "":
+		fac = {"key": ai}
+		kind = "deliver"
 	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": ""}
 	c.next = int(o.id) + 1
 	var reward := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0 + top * 2.0}
@@ -189,6 +194,8 @@ func make_contract() -> Dictionary:
 	return o
 
 func faction_name(key: String) -> String:
+	if g.factions.is_ai(key):
+		return str(g.factions.def(key).name)
 	for f in g.db.data.FACTIONS:
 		if f.key == key:
 			return f.name
@@ -245,7 +252,10 @@ func complete(o: Dictionary):
 	g.S.blueprints = int(g.S.blueprints) + int(r.bp)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
-	g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
+	if g.factions.is_ai(str(o.faction)):
+		g.factions.change(str(o.faction), 6.0, "contract")
+	else:
+		g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
 	g.notify("Contract fulfilled for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))

@@ -8,6 +8,7 @@ const Ship = preload("res://src/ship.gd")
 const Fleet = preload("res://src/fleet.gd")
 const Fuel = preload("res://src/fuel.gd")
 const Claims = preload("res://src/claims.gd")
+const Factions = preload("res://src/factions.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -39,6 +40,7 @@ var progress
 var saver
 var drawer
 var claims
+var factions
 var audio
 var ui
 var bg
@@ -104,14 +106,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "command": "Command (last window)",
 }
 
 func _ready():
@@ -128,6 +130,7 @@ func _ready():
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
+	factions = Factions.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -187,6 +190,11 @@ func _ready():
 			if not int(args[i + 1]) in S.hull_owned:
 				S.hull_owned.append(int(args[i + 1]))
 			ship.compute()
+		if args[i] == "--visit-sector" and i + 1 < args.size():
+			# dev: park beside a ring sector's middle (renders of faction outposts)
+			S.player = claims.centre(int(S.current), int(args[i + 1])) + Vector2(-160, 120)
+			paused = true  # the flight border would pull the ship straight home
+			camera.position = S.player
 		if args[i] == "--claims":
 			# dev: two extra claimed sectors and an outpost, for renders
 			var c0 := float(S.credits)
@@ -398,7 +406,7 @@ func new_state(gen: bool) -> Dictionary:
 		"upgrades": {}, "equipment": {}, "owned": {}, "research": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
 		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
 		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
-		"rep": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
+		"rep": {}, "standing": {}, "gifts": {}, "fac_econ": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
 		"fleets": [{"name": "Alpha fleet", "sector": -1, "behavior": "balanced", "pref": -1}],
 		"achievements": {}, "tutorial": 0, "discovered": {}, "next_uid": 1,
 		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0, "rescues": 0},
@@ -700,6 +708,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var wi := int(S.current)
 	var w: Dictionary = S.worlds[wi]
 	rocks.orbit(w, dt)
+	factions.step_world(wi, dt)
+	rocks.regen(wi, dt)
 	rocks.rebuild(wi)
 	var home: Dictionary = fleet.dropoff(w, S.player)
 	if input_dir.length() > 0.1:
@@ -742,8 +752,10 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			var q: Dictionary = S.worlds[i]
 			if not q.get("intake", []).is_empty():
 				industry.flush_intake(i)
+			rocks.regen(i, sdt)
 			if q.units.is_empty() and q.rocks.is_empty():
 				continue
+			factions.step_world(i, sdt)
 			rocks.orbit(q, sdt)
 			if not q.units.is_empty():
 				rocks.rebuild(i)
@@ -783,7 +795,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:

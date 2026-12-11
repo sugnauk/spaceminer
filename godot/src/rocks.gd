@@ -301,7 +301,7 @@ func peel(wi: int, r: Dictionary, from: Vector2, vis: bool):
 	var frag_total := int(amount * 0.6)
 	var loose := amount - frag_total
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng.seed = randi()  # from the global sequence, so seeded test runs repeat
 	for i in range(3):
 		var n := frag_total / 3 + (frag_total % 3 if i == 0 else 0)
 		if n <= 0:
@@ -342,6 +342,8 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 	w.rocks.erase(r)
 	rt(wi).by_id.erase(int(r.id))
 	g.S.stats.rocks = int(g.S.stats.get("rocks", 0)) + 1
+	if by_player:
+		g.factions.on_player_break(wi, r.p)
 	if r.has("layers"):
 		g.S.stats.formations = int(g.S.stats.get("formations", 0)) + 1
 		g.notify(str(r.get("name", "Formation")) + " has been broken apart!", Color("#ffd27a"))
@@ -356,7 +358,7 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 		if by_player and g.has_tech("resonance"):
 			nfrag += 1
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng.seed = randi()  # from the global sequence, so seeded test runs repeat
 	if nfrag > 0:
 		var frag_total := int(amount * 0.6)
 		var loose := amount - frag_total
@@ -458,3 +460,47 @@ func relocate(wi: int) -> float:
 		o.p = c + (o.p - c).rotated(turn)
 	rebuild(wi)
 	return turn
+
+# ----------------------------------------------------------- regeneration
+
+## Belts regenerate very slowly once they are nearly cleared: small, common
+## debris and comet fragments drift back into the ring, up to a quarter of
+## the original belt. The big payoff stays in the first clearing, but a
+## finished planet never runs completely dry. Ore enters only here.
+const REGEN_START := 0.85     # clearance at which debris starts drifting in
+const REGEN_CAP := 0.25       # stops once this share of the original ore is back
+const REGEN_PER_HOUR := 0.012 # share of the original ore that drifts in per hour
+
+func regen(wi: int, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	if w.get("stub", false) or (not w.done and clearance(wi) < REGEN_START):
+		return
+	var init := float(w.get("initial", 0))
+	if init <= 0.0 or float(remaining(w)) >= init * REGEN_CAP:
+		w.regen_acc = 0.0
+		return
+	w.regen_acc = float(w.get("regen_acc", 0.0)) + init * REGEN_PER_HOUR / 3600.0 * dt
+	var rg: Dictionary = ring(wi)
+	var p: Dictionary = g.db.planets[wi]
+	var common: Array = []
+	for t in p.resources:
+		if g.db.rarity(int(t)) <= 1:
+			common.append(int(t))
+	if common.is_empty():
+		common = [int(p.resources[0])]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = randi()
+	var added := 0
+	while float(w.regen_acc) >= 6.0 and float(remaining(w)) < init * REGEN_CAP:
+		var size := float(rng.randi_range(14, 24))
+		var amount := maxi(3, roundi((size / 3.0 + 4.0) * 0.6))
+		var pos: Vector2 = rg.c + Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(float(rg["in"]) * float(rg["in"]), float(rg.out) * float(rg.out), rng.randf()))
+		add_rock(w, pos, size, roll_type(rng, common), -1, amount, wi, rng, false)
+		w.regen_acc = float(w.regen_acc) - amount
+		added += amount
+	if added > 0:
+		if not w.get("regen_noted", false) and wi == int(g.S.current):
+			w.regen_noted = true
+			g.notify("Debris and comet fragments are drifting back into %s's ring" % p.name, Color("#9fd0ff"))
+		if g.rt.size() > wi:
+			rebuild(wi)

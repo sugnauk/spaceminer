@@ -67,7 +67,7 @@ const C_STEEL := Color("#3d4859")
 const C_GUN := Color("#1c232e")
 const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"]]
+	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -793,7 +793,7 @@ func toggle(t: String):
 
 func open(t: String):
 	tab = t
-	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy"]:
+	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions"]:
 		last_tab = t
 	win.show()
 	refresh()
@@ -825,7 +825,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
 	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
@@ -843,6 +843,7 @@ func refresh():
 		"research": build_research()
 		"market": build_market()
 		"galaxy": build_galaxy()
+		"factions": build_factions()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -1235,8 +1236,9 @@ func build_sectors(wi: int):
 	for k in range(cl.SECTORS):
 		var s: Dictionary = cl.sectors(wi)[k]
 		var mine: bool = cl.owned(wi, k)
-		var state := "Home (station)" if bool(s.home) else ("Yours" + (", outpost" if cl.has_outpost(wi, k) else ", beacon") if mine else "Unclaimed")
-		var name := lbl("Sector %d  •  %s  •  %s ore" % [k + 1, state, g.fmt(float(cl.ore_in(wi, k)))], 8, C_GOLD if mine else C_DIM)
+		var other: bool = g.factions.is_ai(str(s.owner))
+		var state := "Home (station)" if bool(s.home) else ("Yours" + (", outpost" if cl.has_outpost(wi, k) else ", beacon") if mine else ("Held by " + str(g.factions.def(str(s.owner)).short) if other else "Unclaimed"))
+		var name := lbl("Sector %d  •  %s  •  %s ore" % [k + 1, state, g.fmt(float(cl.ore_in(wi, k)))], 8, C_GOLD if mine else (g.factions.color(str(s.owner)) if other else C_DIM))
 		name.custom_minimum_size.x = 250
 		var act: Button
 		if not mine:
@@ -1249,6 +1251,33 @@ func build_sectors(wi: int):
 		cell.custom_minimum_size.x = 360
 		grid.add_child(cell)
 	body.add_child(grid)
+
+## Factions window: standing, territory and gifts for the three AI factions,
+## and the player's own divisions.
+func build_factions():
+	var fx = g.factions
+	body.add_child(wrap_lbl("Three factions share the galaxy with you. They hold ring sectors in their home systems and mine them with their own ships. Gifts and their contracts raise standing; mining rocks in their sectors lowers it.", 8, C_DIM, 760))
+	for d in fx.DEFS:
+		var key: String = d.key
+		var v: float = fx.standing(key)
+		body.add_child(header(str(d.name).to_upper() + "  •  " + str(d.role)))
+		var sb2 := bar(240, 8, d.col)
+		sb2.value = (v + 100.0) / 200.0
+		var held: int = fx.sectors_of(key)
+		var info := vbox([wrap_lbl(str(d.desc), 8, C_DIM, 520),
+			hbox([lbl("Standing %+d  %s" % [int(v), fx.tier(key)], 8, d.col), sb2]),
+			lbl("Holds %d sector%s on the planets you have charted  •  treasury %s CR from %s ore mined" % [held, "" if held == 1 else "s", g.fmt(float(fx.econ(key).credits)), g.fmt(float(fx.econ(key).mined))], 8, C_DIM)])
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lock: String = fx.gift_lock(key)
+		var gb := btn(("Pay tribute  " if key == "vharr" else "Send gift  ") + g.fmt(fx.gift_cost(key)) + " CR", func(): fx.gift(key), lock != "",
+			lock if lock != "" else ("Tribute calms the Vharr, but never past Wary." if key == "vharr" else "Raises standing by 6."), 8)
+		gb.custom_minimum_size = Vector2(200, 30)
+		body.add_child(hbox([info, gb]))
+	body.add_child(header("YOUR DIVISIONS"))
+	var reps: Array = []
+	for f in g.db.data.FACTIONS:
+		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
+	body.add_child(wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, C_DIM, 760))
 
 # ----------------------------------------------------------- research tab
 

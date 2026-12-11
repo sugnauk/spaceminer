@@ -18,6 +18,8 @@ func ok(cond: bool, what: String):
 		printerr("FAIL: " + what)
 
 func fresh():
+	# every suite starts from the same random sequence, so runs are repeatable
+	seed(1234)
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
 	g.fleet.c_pr = {}
@@ -34,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -779,6 +781,103 @@ func test_fleet_scaling():
 	g.fleet.c_pr.erase(0)
 	ok(is_equal_approx(g.fleet.damage_mult(0), 2.4), "Drone engineering gives +35% per level")
 
+# --------------------------------------------------------------- factions
+
+func test_factions():
+	var fx = g.factions
+	var cl = g.claims
+	ok(fx.standing("vharr") < -50.0 and fx.tier("vharr") == "Hostile", "the Vharr start hostile")
+	ok(fx.tier("rust") == "Neutral" and fx.tier("concord") == "Friendly", "the Clans start neutral, the Concord friendly")
+	ok(cl.owned_count(0) == 3 and fx.sectors_of("rust") == 0, "the home planet has no faction sectors")
+	# a planet in the Vharr system
+	var vp := int(g.db.systems[3].first)
+	g.S.unlocked = vp + 1
+	g.rocks.ensure(vp)
+	var held := 0
+	for s in cl.sectors(vp):
+		if str(s.owner) == "vharr":
+			held += 1
+	ok(held == 5, "the Vharr hold 5 sectors around %s (%d)" % [g.db.planets[vp].name, held])
+	ok(cl.owned(vp, 0) and cl.owned(vp, 1) and cl.owned(vp, cl.SECTORS - 1), "the player's home sectors stay free")
+	ok(cl.owner(vp, 6) == "vharr" and cl.claim_lock(vp, 6).begins_with("Held by"), "a faction sector cannot be claimed")
+	# their miners strip only their own sectors
+	var w: Dictionary = g.S.worlds[vp]
+	var before := {}
+	for k in range(cl.SECTORS):
+		before[k] = cl.ore_in(vp, k)
+	for i in range(600):
+		fx.step_world(vp, 0.25)
+	ok(w.npcs.size() == held * fx.NPC_PER_SECTOR, "two faction miners per held sector (%d)" % w.npcs.size())
+	var taken := 0
+	var outside := 0
+	for k in range(cl.SECTORS):
+		var d: int = int(before[k]) - cl.ore_in(vp, k)
+		if cl.owner(vp, k) == "vharr":
+			taken += d
+		else:
+			outside += absi(d)
+	ok(taken > 0 and outside == 0, "faction miners strip their own sectors only (%d taken, %d elsewhere)" % [taken, outside])
+	ok(int(g.S.stats.get("faction_mined", 0)) == taken, "ore they take is counted")
+	ok(int(fx.econ("vharr").mined) == taken and float(fx.econ("vharr").credits) > 0.0, "their mining funds their treasury")
+	# poaching
+	var r0: float = fx.standing("rust")
+	var rp := int(g.db.systems[1].first)
+	g.S.unlocked = maxi(int(g.S.unlocked), rp + 1)
+	g.rocks.ensure(rp)
+	fx.on_player_break(rp, cl.centre(rp, 6))
+	ok(cl.owner(rp, 6) == "rust" and fx.standing("rust") < r0, "mining in the Clans' sector costs standing")
+	# gifts
+	g.S.credits = 1e7
+	var c0: float = fx.gift_cost("concord")
+	var s0: float = fx.standing("concord")
+	ok(fx.gift("concord") and fx.standing("concord") > s0 and fx.gift_cost("concord") > c0, "gifts raise standing and grow in price")
+	for i in range(40):
+		fx.gift("vharr")
+	ok(fx.standing("vharr") <= -16.0 and fx.tier("vharr") == "Wary", "tribute never makes the Vharr friendly (%d)" % int(fx.standing("vharr")))
+	# their contracts
+	var ai := ""
+	for i in range(80):
+		var o: Dictionary = g.economy.make_contract()
+		if not o.is_empty() and fx.is_ai(str(o.faction)):
+			ai = str(o.faction)
+			var st: float = fx.standing(ai)
+			g.economy.complete(o)
+			ok(fx.standing(ai) > st, "a faction contract raises standing with them")
+			break
+	ok(ai != "", "the Clans and the Concord post contracts")
+	# standing and territory survive a save
+	var path := "user://test_factions.save"
+	var v0: float = fx.standing("rust")
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(absf(fx.standing("rust") - v0) < 0.01 and cl.owner(vp, 6) == "vharr", "standing and faction sectors survive a save")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+
+func test_regen():
+	var w: Dictionary = g.world()
+	var init := float(w.initial)
+	g.rocks.regen(0, 3600.0)
+	ok(g.rocks.remaining(w) == int(init), "a fresh belt does not regenerate")
+	# strip the belt down to 5%
+	while float(g.rocks.remaining(w)) > init * 0.05:
+		w.rocks.pop_back()
+	var n0: int = w.rocks.size()
+	var r0: int = g.rocks.remaining(w)
+	g.rocks.regen(0, 3600.0)
+	var gained: int = g.rocks.remaining(w) - r0
+	ok(gained > 0 and absf(float(gained) - init * g.rocks.REGEN_PER_HOUR) < 12.0, "a cleared belt regains about %.1f%% an hour (%d of %d)" % [g.rocks.REGEN_PER_HOUR * 100.0, gained, int(init)])
+	var small := true
+	for i in range(n0, w.rocks.size()):
+		var r: Dictionary = w.rocks[i]
+		if float(r.size) > 24.0 or g.db.rarity(int(r.type)) > 1 or r.has("layers"):
+			small = false
+	ok(small, "regenerated rocks are small and common")
+	g.rocks.regen(0, 3600.0 * 200.0)
+	var back := float(g.rocks.remaining(w)) / init
+	ok(back >= g.rocks.REGEN_CAP - 0.02 and back < g.rocks.REGEN_CAP + 0.02, "regeneration stops at a quarter of the belt (%.2f)" % back)
+
 # ------------------------------------------------------------------- save
 
 func test_save():
@@ -842,7 +941,7 @@ func test_offline():
 	ok(float(g.S.credits) > c0, "offline earns credits")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
-	# a world can be exhausted but never refilled
+	# a world can be exhausted; only the slow regrowth (capped) comes back
 	fresh()
 	w = g.world()
 	for i in range(80):
@@ -850,7 +949,7 @@ func test_offline():
 		w.units.append(g.fleet.new_unit(5, Vector2.ZERO))
 	for k in range(40):
 		g.saver.offline(8 * 3600.0)
-	ok(g.rocks.remaining(w) == 0 or g.rocks.remaining(w) < int(w.initial) / 4, "offline output bounded by finite rocks")
+	ok(float(g.rocks.remaining(w)) <= float(w.initial) * g.rocks.REGEN_CAP + 30.0, "offline output bounded by finite rocks and the regrowth cap")
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
