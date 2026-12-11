@@ -15,6 +15,9 @@ const LIVERY := Color("#c9a24a")
 
 var g
 var armed := true
+var want_zone := ""           # the shop an auto-route is heading for
+var route_pi := -1            # planet an auto-route is travelling to first
+var shop_anywhere := false    # dev/tests: allow buying away from an exchange
 var seq
 # fallback host (no g.scenes)
 var stage: Node2D
@@ -59,6 +62,66 @@ func inside() -> bool:
 func busy() -> bool:
 	return not tr.is_empty() or (g.get("scenes") != null and g.scenes.has_method("busy") and g.scenes.busy())
 
+# ------------------------------------------------------- shopping rules
+
+## Purchases happen only inside an exchange.
+func can_buy() -> bool:
+	return shop_anywhere or inside()
+
+func zone_name(zone: String) -> String:
+	for z in preload("res://interior/shop_items.gd").ZONES:
+		if z.id == zone:
+			return str(z.name).capitalize()
+	return "the exchange"
+
+## The nearest exchange: [planet index, position], or [] when none is open.
+func nearest() -> Array:
+	var cur := int(g.S.current)
+	var here: Array = spots(cur)
+	if not here.is_empty():
+		var best: Vector2 = here[0]
+		for p in here:
+			if g.S.player.distance_to(p) < g.S.player.distance_to(best):
+				best = p
+		return [cur, best]
+	var si: int = g.db.system_of(cur)
+	var best_pi := -1
+	var best_d := INF
+	for pi in range(g.db.planets.size()):
+		if pi == cur or not g.progress.planet_open(pi) or spots(pi).is_empty():
+			continue
+		var d := absf(float(g.db.system_of(pi) - si)) * 100.0 + absf(float(pi - cur))
+		if d < best_d:
+			best_d = d
+			best_pi = pi
+	return [] if best_pi < 0 else [best_pi, spots(best_pi)[0]]
+
+## One click from any buy button: autopilot to the nearest exchange (jumping
+## there first if it is at another planet), dock, and walk in at that shop.
+func route_to(zone: String) -> bool:
+	if inside() or busy():
+		return false
+	var n := nearest()
+	if n.is_empty():
+		g.notify("No trade exchange in reach yet: chart more of the galaxy", Color("#ff6b4a"))
+		return false
+	want_zone = zone
+	if g.ui.has_method("close"):
+		g.ui.close()
+	if int(n[0]) == int(g.S.current):
+		armed = true
+		g.set_waypoint(n[1])
+		g.notify("Autopilot: docking at the exchange (" + zone_name(zone) + ")", Color("#56d8ff"))
+	else:
+		route_pi = int(n[0])
+		g.notify("Route to the " + str(g.db.planets[route_pi].name) + " exchange (" + zone_name(zone) + ")", Color("#56d8ff"))
+		var sc = g.get("scenes")
+		if sc != null and sc.has_method("jump"):
+			sc.jump(route_pi)
+		else:
+			g.travel(route_pi)
+	return true
+
 # ------------------------------------------------------------ docking
 
 func _process(dt: float):
@@ -69,6 +132,13 @@ func _process(dt: float):
 		return
 	if inside() or busy():
 		return
+	if route_pi >= 0 and int(g.S.current) == route_pi:
+		# arrived at the exchange's planet: fly the last leg
+		route_pi = -1
+		var sp: Array = spots(int(g.S.current))
+		if not sp.is_empty():
+			armed = true
+			g.set_waypoint(sp[0])
 	for p in spots(int(g.S.current)):
 		var d: float = g.S.player.distance_to(p)
 		if d > REARM_R:
@@ -83,7 +153,8 @@ func dock() -> bool:
 		return false
 	armed = false
 	var wi := int(g.S.current)
-	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors"}
+	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
+	want_zone = ""
 	g.S.velocity = Vector2.ZERO
 	var sc = g.get("scenes")
 	if sc != null and sc.has_method("enter") and sc.modes.has("station_interior"):

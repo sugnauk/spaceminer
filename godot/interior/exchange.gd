@@ -79,6 +79,14 @@ func setup(game, o := {}):
 	build()
 	panel = ShopPanel.new(g, self)
 	add_child(panel)
+	# auto-routed here for a shop: walk in at its door
+	var zone := str(o.get("zone", ""))
+	for zi in range(Items.ZONES.size()):
+		if Items.ZONES[zi].id == zone:
+			for r in ROOMS:
+				if r[0] == zi:
+					player.p = Vector2((r[1] + r[3] / 2 + 0.5) * T, (r[2] + r[4]) * T + 20.0)
+					player.face = -PI * 0.5
 	# dev: stand at display N (renders)
 	var args := OS.get_cmdline_user_args()
 	var i := args.find("--ex-at")

@@ -276,6 +276,20 @@ func make_theme() -> Theme:
 
 # ------------------------------------------------------------- helpers
 
+## Purchases happen only at a trade exchange, in person. Away from one, a buy
+## button becomes a route button: autopilot to the nearest exchange and arrive
+## at the shop (zone) that sells it. Free actions (fitting owned gear, flying
+## an owned hull) stay available everywhere.
+func shop_gate(b: Button, zone: String, purchase: bool, price := "") -> Button:
+	if not purchase or g.exchange == null or g.exchange.can_buy():
+		return b
+	var name: String = g.exchange.zone_name(zone)
+	var r := btn((price + "  ›  " if price != "" else "") + "Route to " + name, func(): g.exchange.route_to(zone), false,
+		"Sold in person at a trade exchange (" + name + "). Click to autopilot to the nearest one and dock at the shop.", 8)
+	r.custom_minimum_size = b.custom_minimum_size
+	r.add_theme_color_override("font_color", C_CYAN)
+	return r
+
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -864,7 +878,7 @@ func build_upgrades():
 		var lvl := int(g.S.upgrades[u.key])
 		var cost: int = g.price(u.base, u.grow, lvl)
 		var maxed := lvl >= int(u.max)
-		var b := btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost)
+		var b := shop_gate(btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost), "outfit", not maxed, g.fmt(cost) + " CR")
 		b.custom_minimum_size.x = 140
 		var info := vbox([lbl(u.name + "  Lv " + str(lvl) + "/" + str(int(u.max)), 16), lbl(u.desc, 8, C_DIM)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -932,7 +946,7 @@ func build_shipyard():
 		var owned2: bool = g.S.hull_owned.has(sel_hull)
 		var mats: Dictionary = h.get("mats", {})
 		var label = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel_hull)) + " CR" + ("" if mats.is_empty() else " + " + g.db.mats_text(mats))
-		mid.add_child(btn(label, func(): g.select_hull(sel_hull), lock != "" or (not owned2 and not g.industry.can_pay(g.hull_cost(sel_hull), mats)), g.industry.missing_text(g.hull_cost(sel_hull), mats)))
+		mid.add_child(shop_gate(btn(label, func(): g.select_hull(sel_hull), lock != "" or (not owned2 and not g.industry.can_pay(g.hull_cost(sel_hull), mats)), g.industry.missing_text(g.hull_cost(sel_hull), mats)), "yard", not owned2, label))
 		if lock != "":
 			mid.add_child(lbl(lock, 8, C_BAD))
 	# mastery
@@ -977,7 +991,7 @@ func build_shipyard():
 		var mats2: Dictionary = e.get("mats", {})
 		var price_t = "ACTIVE" if i == curi else ("Fit" if owned3 else g.fmt(float(e.cost)) + " CR" + ("" if mats2.is_empty() else " + mats"))
 		var tip2: String = e.desc + "\n" + eq_summary(sel_slot, e) + ("\nCost: " + g.db.mats_text(mats2) if not mats2.is_empty() else "") + ("\n" + lk if lk != "" else "")
-		var eb := btn(price_t, func(): g.equip(sel_slot, i), i == curi or lk != "" or (not owned3 and not g.industry.can_pay(float(e.cost), mats2)), tip2, 8)
+		var eb := shop_gate(btn(price_t, func(): g.equip(sel_slot, i), i == curi or lk != "" or (not owned3 and not g.industry.can_pay(float(e.cost), mats2)), tip2, 8), "gear", not owned3 and lk == "", str(price_t))
 		eb.custom_minimum_size.x = 92
 		var info := vbox([lbl(e.name, 8, C_GOLD if i == curi else (C_TEXT if lk == "" else C_DIM)), wrap_lbl(eq_summary(sel_slot, e), 8, C_DIM, 220), wrap_lbl(eq_delta(sel_slot, items[curi], e), 8, Color("#9fe8ff"), 220)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1072,7 +1086,7 @@ func build_fleet_tab():
 		var cost: int = g.unit_cost(k)
 		var lock: String = g.unit_lock(k)
 		var mats: Dictionary = u.get("mats", {})
-		var b := btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8)
+		var b := shop_gate(btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8), "fleet", lock == "", g.fmt(cost) + " CR")
 		b.custom_minimum_size.x = 120
 		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
 		var inf := vbox([lbl(u.name + "  ×" + str(counts.get(k, 0)), 8, C_TEXT if lock == "" else C_DIM), wrap_lbl(u.desc, 8, C_DIM, 300), lbl(stats + ("   " + lock if lock != "" else ""), 8, C_BAD if lock != "" else C_DIM)])
@@ -1151,7 +1165,7 @@ func build_industry():
 	for b in g.db.data.STRUCTURES:
 		var ok: bool = g.industry.can_build(b.key)
 		var tip: String = b.desc + ("" if ok else "\nRequires research: " + g.db.tech_by_key[b.research].name)
-		var bt := btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8)
+		var bt := shop_gate(btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8), "modules", ok, b.name + "\n" + g.fmt(float(b.cost)) + " CR")
 		bt.custom_minimum_size = Vector2(190, 34)
 		grid.add_child(bt)
 	body.add_child(grid)
