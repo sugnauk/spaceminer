@@ -110,7 +110,7 @@ func step_nearby(sdt: float):
 		var q: Dictionary = g.S.worlds[i]
 		if not q.get("intake", []).is_empty():
 			g.industry.flush_intake(i)
-		g.rocks.regen(i, sdt)
+		regen(i, sdt, 10.0)
 		hook("colonies", "step_expansion", [i, sdt])
 		if q.units.is_empty() and q.rocks.is_empty():
 			continue
@@ -118,11 +118,26 @@ func step_nearby(sdt: float):
 		g.factions.step_world(i, sdt)
 		hook("combat", "step_world", [i, sdt, false])
 		g.rocks.orbit(q, sdt)
+		if q.get("agg_dirty", false):
+			q.erase("agg_dirty")
+			g.rocks.rebuild(i)
+			g.fleet.rebuild_claims(i)
 		if not q.units.is_empty():
 			g.rocks.rebuild(i)
 			g.rocks.step_ore(q, sdt)
 			g.fleet.step_world(i, sdt, false)
 	last.near = n
+
+## Belt regrowth runs at a rate per hour, but checking it means summing the
+## whole belt; off-screen worlds batch it every `every` seconds.
+func regen(wi: int, dt: float, every: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var acc := float(w.get("regen_dt", 0.0)) + dt
+	if acc < every:
+		w["regen_dt"] = acc
+		return
+	w["regen_dt"] = 0.0
+	g.rocks.regen(wi, acc)
 
 ## Per-world steps other stages add (combat, colonies), null-checked so the
 ## service runs with or without them.
@@ -141,7 +156,7 @@ func step_distant(ddt: float):
 		var w: Dictionary = g.S.worlds[i]
 		if not w.get("intake", []).is_empty():
 			g.industry.flush_intake(i)
-		g.rocks.regen(i, ddt)
+		regen(i, ddt, 60.0)
 		hook("colonies", "step_expansion", [i, ddt])
 		# raid planning is a timer, cheap enough everywhere; once raiders arrive
 		# the world has warships and moves up to nearby detail
@@ -162,11 +177,46 @@ func aggregate(wi: int, dt: float) -> int:
 	if whole <= 0:
 		return 0
 	var hold: Array = g.empty_cargo()
-	var got: int = g.saver.extract(wi, whole, hold)
+	var got: int = extract_fast(w, whole, hold)
 	if got > 0:
 		g.industry.deliver(wi, hold, Vector2.ZERO, false)
 		var f: Dictionary = g.industry.flow_of(wi)
 		f.mined = float(f.mined) + got
+	return got
+
+## Take `amount` ore from loose chunks, then rocks from the end of the list
+## (constant time per rock; which rock goes first doesn't matter when nothing
+## is drawn). Same layer handling and counting as the offline extract.
+func extract_fast(w: Dictionary, amount: int, hold: Array) -> int:
+	var got := 0
+	while got < amount and not w.ore.is_empty():
+		var o: Dictionary = w.ore[w.ore.size() - 1]
+		var k := mini(int(o.n), amount - got)
+		hold[int(o.type)] = int(hold[int(o.type)]) + k
+		o.n = int(o.n) - k
+		got += k
+		if int(o.n) <= 0:
+			w.ore.pop_back()
+	while got < amount and not w.rocks.is_empty():
+		var r: Dictionary = w.rocks[w.rocks.size() - 1]
+		var k := mini(int(r.amount), amount - got)
+		hold[int(r.type)] = int(hold[int(r.type)]) + k
+		r.amount = int(r.amount) - k
+		got += k
+		r.hp = float(r.max) * float(r.amount) / maxf(1.0, float(r.get("a0", 1)))
+		if int(r.amount) <= 0:
+			if r.has("layers") and not r.layers.is_empty():
+				var nx: Dictionary = r.layers.pop_front()
+				r.type = int(nx.type)
+				r.amount = int(nx.amount)
+				r.a0 = int(nx.amount)
+				r.hp = float(nx.hp)
+				r.max = float(nx.hp)
+			else:
+				w.rocks.pop_back()
+				g.S.stats.rocks = int(g.S.stats.get("rocks", 0)) + 1
+	if got > 0:
+		w["agg_dirty"] = true
 	return got
 
 # ---------------------------------------------------------------- strategy
@@ -225,6 +275,11 @@ func systems_of(f: String) -> Array:
 			out.append(int(k))
 	return out
 
+## Galaxy share 0..1, value-weighted (the long-term score). "you" and
+## "player" both mean the player; faction keys work too.
+func share(who: String) -> float:
+	return g.galaxy.share("player" if who == "you" else who)
+
 ## Hostile strength next to a system: what threatens it.
 func threat(si: int) -> float:
 	var t := 0.0
@@ -279,6 +334,12 @@ func strategy(dt: float, offline := false):
 			s.strength[str(si)] = cur + buy
 			budget -= buy * STRENGTH_COST
 			e.credits = float(e.credits) - buy * STRENGTH_COST
+		# garrisons above what a system supports (after a victory or a returning
+		# fleet) shrink back towards it
+		for si in mine:
+			var over := float(s.strength.get(str(si), 0.0)) - garrison_cap(si)
+			if over > 0.0:
+				s.strength[str(si)] = garrison_cap(si) + over * maxf(0.0, 1.0 - 0.05 * dt)
 		# a broke faction's garrisons wither instead of the treasury going negative
 		if float(e.credits) < 0.0:
 			for si in mine:

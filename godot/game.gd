@@ -51,6 +51,7 @@ var combat
 var combat_view
 var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
+var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
 var colonies
 var audio
@@ -148,6 +149,7 @@ func _ready():
 	combat_view = CombatView.new(self)
 	galaxy = Galaxy.new(self)
 	gsim = GalaxySim.new(self)
+	galaxy_sim = gsim
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)

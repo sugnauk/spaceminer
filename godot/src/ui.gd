@@ -1837,6 +1837,10 @@ func show_offline(rep: Dictionary):
 		v.add_child(lbl("Colony taxes: " + g.fmt(float(rep.colony)) + " CR", 16, C_GOLD))
 	if int(mil.get("raids", 0)) > 0:
 		v.add_child(lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 16, C_BAD if float(mil.lost) > 0.0 else C_GOOD))
+	var gch: Array = rep.get("galaxy", {}).get("changes", [])
+	if not gch.is_empty():
+		v.add_child(lbl("Across the galaxy:", 16, C_TEXT))
+		v.add_child(wrap_lbl(", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, C_DIM, 440))
 	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
 	v.add_child(btn("Continue", func(): modal.hide()))
 	modal.show()

@@ -65,6 +65,17 @@ func _init(game):
 
 # ------------------------------------------------------------ registries
 
+func _ready():
+	# dev: --jump-demo starts a jump to Kepler's generated neighbour after 2 s
+	if "--jump-demo" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(2.0).timeout
+		for j in g.db.systems[g.db.system_of(int(g.S.current))].lanes:
+			if not g.db.is_home(int(j)):
+				g.S.permits[str(j)] = true
+				g.galaxy.reveal(int(j), 1)
+				jump(int(g.db.systems[int(j)].first))
+				break
+
 func register_view(name: String, enter: Callable, exit: Callable):
 	views[name] = {"enter": enter, "exit": exit}
 
@@ -303,13 +314,17 @@ class JumpTunnel extends Seq:
 		# the ship, seen from behind, steering in the tunnel
 		if strength > 0.05:
 			var sp2 := size * 0.5 + steer * size * 0.18 + Vector2(0, size.y * 0.16)
-			var w := 26.0 * (0.6 + 0.4 * strength)
-			var body := PackedVector2Array([sp2 + Vector2(0, -w * 0.5), sp2 + Vector2(w, w * 0.35), sp2 + Vector2(0, w * 0.15), sp2 + Vector2(-w, w * 0.35)])
-			ci.draw_colored_polygon(body, Color(0.85, 0.55, 0.25, strength))
-			ci.draw_polyline(body + PackedVector2Array([body[0]]), Color(0.1, 0.08, 0.1, strength), 2.0)
+			var sp: Dictionary = g.drawer.hull_sprite(int(g.S.hull_id))
+			var tex: Texture2D = sp.tex
+			var sc := 4.0 * (0.7 + 0.3 * strength)
 			var flick := 0.7 + 0.3 * sin(t * 40.0)
-			ci.draw_circle(sp2 + Vector2(-w * 0.45, w * 0.32), 4.0 * flick, Color(0.5, 0.8, 1.0, strength))
-			ci.draw_circle(sp2 + Vector2(w * 0.45, w * 0.32), 4.0 * flick, Color(0.5, 0.8, 1.0, strength))
+			# engine glow trails behind (towards the viewer), then the hull, nose up
+			var half := tex.get_size() * sc * 0.5
+			ci.draw_circle(sp2 + Vector2(0, half.x * 0.9), 10.0 * flick * strength, Color(0.5, 0.8, 1.0, 0.35 * strength))
+			ci.draw_circle(sp2 + Vector2(0, half.x * 0.9), 5.0 * flick, Color(0.85, 0.95, 1.0, 0.9 * strength))
+			ci.draw_set_transform(sp2, -PI / 2.0 + steer.x * 0.35, Vector2(sc, sc))
+			ci.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, strength))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# the flash that hides the swap
 		var flash := clampf(1.0 - absf(k - 0.5) / 0.07, 0.0, 1.0) * (0.35 if reduced else 0.9)
 		if flash > 0.0:
