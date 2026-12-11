@@ -99,6 +99,131 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 		g.audio.play("deliver", pos)
 	return revenue
 
+## ---- Animated intake -------------------------------------------------------
+## On the visible planet, a delivered hold is not sold instantly: it is split
+## into chunks that gravity beams drag into an ore crusher. Each chunk is
+## stocked or sold (through `deliver`) only once it has been crushed, so ore is
+## never lost or duplicated. Off-screen, offline and test paths stay instant.
+const INTAKE_MAX := 60          # queued chunks per world; past this the oldest pay out at once
+const HUB_CRUSHER := Vector2(0, 104)
+var animate := true             # false in headless test runs
+var crusher_kick := {}          # crusher position -> seconds of crushing animation left
+
+## The crusher that serves a drop-off point. Field drop-offs carry theirs on
+## the hub-facing side: neighbouring structures sit along the ring and further
+## out, so that side is always clear.
+func crusher_pos(dp: Vector2) -> Vector2:
+	return HUB_CRUSHER if dp == Vector2.ZERO else (dp - dp.normalized() * 50.0).round()
+
+## Hopper mouth (where beams release a chunk) for a crusher at `c`.
+static func hopper(c: Vector2) -> Vector2:
+	return c + Vector2(0, -12)
+
+func intake(w: Dictionary) -> Array:
+	if not w.has("intake"):
+		w["intake"] = []
+	return w.intake
+
+## Deliver through the crusher. Returns the revenue paid now (0 when queued).
+func receive(wi: int, hold: Array, pos: Vector2, dp: Vector2, vis: bool, bonus := 0.0, player := false) -> float:
+	var n = g.total(hold)
+	if n == 0:
+		return 0.0
+	if not vis or not animate or wi != int(g.S.current):
+		return deliver(wi, hold, pos, vis, bonus, player)
+	var q := intake(g.S.worlds[wi])
+	var per := maxi(1, int(ceil(float(n) / 6.0)))
+	var to := crusher_pos(dp)
+	var k := 0
+	for i in range(hold.size()):
+		var left := int(hold[i])
+		hold[i] = 0
+		while left > 0:
+			var take := mini(left, per)
+			left -= take
+			var out := Vector2.from_angle(randf() * TAU)
+			q.append({"t": i, "n": take, "p": pos + out * randf_range(2.0, 10.0), "v": out * randf_range(30.0, 90.0),
+				"to": to, "s": 0, "age": -k * 0.09, "seed": randf() * TAU, "bonus": bonus, "player": player})
+			k += 1
+	while q.size() > INTAKE_MAX:
+		crush(wi, q.pop_front(), false)
+	return 0.0
+
+## Pay out one chunk: stock or sell it via `deliver`.
+func crush(wi: int, c: Dictionary, vis: bool):
+	var hold: Array = g.empty_cargo()
+	hold[int(c.t)] = int(c.n)
+	deliver(wi, hold, c.to, vis, float(c.bonus), bool(c.player))
+
+## Pay out every queued chunk at once (save load, travel, off-screen worlds).
+func flush_intake(wi: int):
+	var w: Dictionary = g.S.worlds[wi]
+	var q: Array = w.get("intake", [])
+	for c in q:
+		crush(wi, c, false)
+	q.clear()
+
+## Chunk states: 0 = held in a gravity beam, 1 = dropping through the hopper,
+## 2 = between the crusher rollers.
+func step_intake(wi: int, dt: float):
+	var q: Array = g.S.worlds[wi].get("intake", [])
+	for key in crusher_kick.keys():
+		crusher_kick[key] = float(crusher_kick[key]) - dt
+		if crusher_kick[key] <= 0.0:
+			crusher_kick.erase(key)
+	# the rollers take one chunk at a time; the rest settle in the hopper
+	var busy := {}
+	for c in q:
+		if int(c.s) == 2:
+			busy[c.to] = true
+	var i := 0
+	while i < q.size():
+		var c: Dictionary = q[i]
+		c.age = float(c.age) + dt
+		var to: Vector2 = c.to
+		var mouth := hopper(to)
+		if int(c.s) == 0:
+			var v: Vector2 = c.v
+			if float(c.age) > 0.0:
+				var d: Vector2 = mouth - c.p
+				var L := d.length()
+				if L < 6.0 or float(c.age) > 8.0:
+					c.s = 1
+					c.p = mouth + Vector2(randf_range(-5.0, 5.0), 0)
+					c.v = Vector2.ZERO
+					i += 1
+					continue
+				var dir := d / L
+				# spring pull with a lazy orbit so chunks visibly swing in the beam
+				v += dir * (240.0 + minf(L, 400.0) * 2.2) * dt
+				v += dir.orthogonal() * sin(float(c.age) * 3.0 + float(c.seed)) * 90.0 * dt
+				v *= exp(-2.6 * dt)
+				v = v.limit_length(maxf(60.0, L * 4.0))
+			else:
+				v *= exp(-3.0 * dt)
+			c.v = v
+			c.p = c.p + v * dt
+		elif int(c.s) == 1:
+			c.p = Vector2(move_toward(c.p.x, to.x, 20.0 * dt * (0.0 if busy.has(to) else 1.0)), minf(c.p.y + 46.0 * dt, to.y - 6.0))
+			if c.p.y >= to.y - 6.0 and not busy.has(to):
+				c.s = 2
+				c.age = 0.0
+				c.p = Vector2(to.x, to.y - 4.0)
+				busy[to] = true
+		else:
+			crusher_kick[to] = 0.3
+			if randf() < 0.5:
+				g.part(to + Vector2(randf_range(-6, 6), randf_range(-4, 4)), Vector2(randf_range(-30, 30), randf_range(-40, -10)), 0.4, Color(0.62, 0.6, 0.58, 0.55), 2.0)
+			if float(c.age) >= 0.25:
+				crush(wi, c, true)
+				var col: Color = g.res_color(int(c.t))
+				for k in range(6):
+					g.part(to + Vector2(randf_range(-3, 3), 16), Vector2(randf_range(-22, 22), randf_range(40, 90)), randf_range(0.4, 0.8), col.darkened(randf() * 0.35), 2.0)
+				g.audio.play("crunch", to)
+				q.remove_at(i)
+				continue
+		i += 1
+
 func flow_of(wi: int) -> Dictionary:
 	if not flow.has(wi):
 		flow[wi] = {"mined": 0.0, "delivered": 0.0, "processed": 0.0, "r_mined": 0.0, "r_delivered": 0.0, "r_processed": 0.0}

@@ -50,6 +50,9 @@ func load_game(path := PATH) -> bool:
 		if s.is_empty():
 			continue
 		g.S = migrate(s)
+		# ore that was mid-way into a crusher when the game saved pays out now
+		for wi in range(g.S.worlds.size()):
+			g.industry.flush_intake(wi)
 		if p != path:
 			g.notify("Main save was unreadable: restored from backup", Color("#ff8a4a"))
 		return true

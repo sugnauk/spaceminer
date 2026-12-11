@@ -33,7 +33,7 @@ All keys can be remapped in Menu → Settings.
 
 ## What is in the game
 
-- **Mining:** asteroids orbit at different speeds, crack progressively, split into drifting fragments and spill ore that you pull in with a tractor beam. Nine weapon types behave differently (beams, plasma, sticky charges, lances, pulses, chain, graviton and more), limited by reactor energy and heat.
+- **Mining:** asteroids orbit at different speeds, crack progressively, split into drifting fragments and spill ore that you pull in with a gravity beam. Delivered ore is dragged by gravity beams into animated ore crushers at the station and field depots, and pays out as it is crushed. Nine weapon types behave differently (beams, plasma, sticky charges, lances, pulses, chain, graviton and more), limited by reactor energy and heat.
 - **Finite belts:** nothing respawns, and ore is never duplicated. Each planet has named multi-layer formations to break open.
 - **Ships:** 20 hulls in five tiers, 66 equipment items in nine slots that also appear on the ship, four saved loadouts, and mastery with five specialisation paths.
 - **Automation:** 14 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.

@@ -52,6 +52,7 @@ var parts: Array = []
 var part_i := 0
 var floats: Array = []
 var transfers: Array = []
+var grav_links: Array = []      # [unit position, ore] pairs pulled by vehicle gravity beams this step
 var rings: Array = []
 var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
@@ -85,6 +86,7 @@ func _ready():
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
 	industry = Industry.new(self)
+	industry.animate = not smoke
 	economy = Economy.new(self)
 	progress = Progress.new(self)
 	saver = Saver.new(self)
@@ -126,6 +128,19 @@ func _ready():
 			demo()
 		if args[i] == "--overlay":
 			overlay = true
+		if args[i] == "--at" and i + 1 < args.size():
+			# dev: park beside the first structure of a kind (e.g. --at depot)
+			for b in world().structures:
+				if b.key == args[i + 1]:
+					S.player = b.p + Vector2(-70, 30)
+					camera.position = S.player
+					break
+		if args[i] == "--dock":
+			# dev: arrive at the hub with a full hold to watch the crusher intake
+			for k in range(6):
+				S.cargo[k * 2] = int(ship.st.cap) / 6
+			S.player = Vector2(-50, 55)
+			camera.position = S.player
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
 			S.player = r.p + Vector2(float(r.size) + 50.0, 10.0)
@@ -500,12 +515,14 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var dock_r := 80.0 if home.key == "hub" else 55.0
 	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
 		var n := total(S.cargo)
-		industry.deliver(wi, S.cargo, S.player, not smoke, 0.0, true)
+		industry.receive(wi, S.cargo, S.player, home.p, not smoke, 0.0, true)
 		progress.mastery_xp(n * 0.5)
 		if ship.autopilot and waypoint == null:
 			ship.autopilot = false
 	rocks.step_ore(w, dt)
+	grav_links.clear()
 	fleet.step_world(wi, dt, true)
+	industry.step_intake(wi, dt)
 	# other planets: throttled simulation (off-screen optimisation)
 	slow_acc += dt
 	if slow_acc >= 0.25:
@@ -515,6 +532,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			if i == wi:
 				continue
 			var q: Dictionary = S.worlds[i]
+			if not q.get("intake", []).is_empty():
+				industry.flush_intake(i)
 			if q.units.is_empty() and q.rocks.is_empty():
 				continue
 			rocks.orbit(q, sdt)
@@ -757,6 +776,7 @@ func travel(i: int) -> bool:
 			u.tid = -1
 			u.state = "idle"
 			companions.append(u)
+	industry.flush_intake(int(S.current))
 	S.current = i
 	world().units.append_array(companions)
 	S.player = Vector2.ZERO

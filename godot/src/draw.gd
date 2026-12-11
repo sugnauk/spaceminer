@@ -42,7 +42,8 @@ func building_sprite(key: String) -> Dictionary:
 		var col := Color("#75d8c2")
 		if g.db.struct_by_key.has(key):
 			col = Color(g.db.struct_by_key[key].color)
-		spr[k] = S.build(S.BUILDINGS[key], Color("#8b9fb3"), col)
+		# the crusher grid is authored whole (asymmetric top/bottom), the rest are half-grids
+		spr[k] = S.build(S.BUILDINGS[key], Color("#8b9fb3"), col, key != "crusher")
 	return spr[k]
 
 func part_sprite(key: String, accent: Color) -> Dictionary:
@@ -120,6 +121,8 @@ func draw_world(node):
 		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140):
 			draw_unit(u)
 	draw_tractor()
+	draw_grav_links()
+	draw_intake(w)
 	draw_transfer_links()
 	draw_beams()
 	draw_shots()
@@ -185,6 +188,9 @@ func draw_station(w: Dictionary):
 			var d: Vector2 = b.p
 			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#4d5d6e"), 5.0)
 			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#7d8fa0"), 2.0)
+	var hc: Vector2 = g.industry.HUB_CRUSHER
+	ci.draw_line(Vector2(0, 20), hc - Vector2(0, 14), Color("#4d5d6e"), 6.0)
+	ci.draw_line(Vector2(0, 20), hc - Vector2(0, 14), Color("#7d8fa0"), 2.0)
 	var lvl := station_level(w)
 	if lvl >= 1:
 		for s in [-1.0, 1.0]:
@@ -201,6 +207,7 @@ func draw_station(w: Dictionary):
 		var dep := building_sprite("depot")
 		for k in range(4):
 			tex(dep.tex, Vector2.from_angle(PI / 4 + k * PI / 2) * 70.0, 0.0, PX * 0.75)
+	draw_crusher(hc)
 	# docking platform chase lights
 	for k in range(12):
 		var on := int(g.time * 8.0) % 12 == k
@@ -217,6 +224,11 @@ func station_level(w: Dictionary) -> int:
 func draw_structure(b: Dictionary, wi: int):
 	var sp := building_sprite(b.key)
 	var working := str(b.get("status", "")) in ["working", "researching"]
+	if g.db.struct_by_key[b.key].has("dropoff"):
+		var cp: Vector2 = g.industry.crusher_pos(b.p)
+		ci.draw_line(b.p, cp, Color("#4d5d6e"), 5.0)
+		ci.draw_line(b.p, cp, Color("#7d8fa0"), 2.0)
+		draw_crusher(cp)
 	tex(sp.tex, b.p, 0.0, PX)
 	lights(sp, b.p, 0.0)
 	glow(sp, b.p, 0.0, 1.0 if working else 0.15, Color(g.db.struct_by_key[b.key].color))
@@ -462,15 +474,103 @@ func draw_tractor():
 	for o in ship.pulled:
 		if int(o.get("n", 0)) <= 0:
 			continue
-		var p: Vector2 = o.p
-		var mid := (pos + p) / 2.0 + (p - pos).orthogonal().normalized() * sin(g.time * 8.0 + i) * 6.0
-		var col := Color(0.55, 0.9, 1.0, 0.35)
-		ci.draw_polyline(PackedVector2Array([pos, mid, p]), col, 2.0)
-		var t := fmod(g.time * 2.5 + i * 0.3, 1.0)
-		ci.draw_rect(Rect2(pos.lerp(p, 1.0 - t) - Vector2.ONE, Vector2(2, 2)), Color(0.8, 1, 1, 0.8))
+		grav_beam(pos, o.p, i * 1.7, 1.0)
 		i += 1
 	if not ship.pulled.is_empty():
-		ci.draw_arc(pos, float(ship.st.reach), 0, TAU, 48, Color(0.55, 0.9, 1.0, 0.07), 1.0)
+		ci.draw_arc(pos, float(ship.st.reach), 0, TAU, 48, Color(GRAV, 0.08), 1.0)
+
+## Gravity beam from emitter `a` to a held object at `b`: a rippling graviton
+## stream with pressure rings travelling back toward the emitter.
+const GRAV := Color("#b58cff")
+func grav_beam(a: Vector2, b: Vector2, seed_v: float, strength := 1.0):
+	var d := b - a
+	var L := d.length()
+	if L < 3.0:
+		return
+	var nrm := d.orthogonal() / L
+	var n := clampi(int(L / 6.0), 4, 28)
+	var pts := PackedVector2Array()
+	for k in range(n + 1):
+		var f := float(k) / n
+		var wob := sin(f * 11.0 - g.time * 16.0 + seed_v) * 2.5 * sin(f * PI) * strength
+		pts.append((a + d * f + nrm * wob).round())
+	ci.draw_polyline(pts, Color(GRAV, 0.18 * strength + 0.06), 5.0)
+	ci.draw_polyline(pts, Color(GRAV.lightened(0.55), 0.8 * strength), 1.0)
+	for k in range(3):
+		var f := 1.0 - fmod(g.time * 1.8 + k / 3.0 + seed_v * 0.37, 1.0)
+		var r := 1.5 + 3.5 * f
+		var a_ring := (1.0 - absf(f - 0.5) * 1.6) * 0.7 * strength
+		ci.draw_arc((a + d * f).round(), r, 0, TAU, 10, Color(GRAV.lightened(0.3), a_ring), 1.0)
+	# grip at the held end
+	ci.draw_arc(b.round(), 5.0 + sin(g.time * 12.0 + seed_v), 0, TAU, 12, Color(GRAV, 0.45 * strength), 1.0)
+
+## Vehicles reeling in loose ore.
+func draw_grav_links():
+	var i := 0
+	for l in g.grav_links:
+		var o: Dictionary = l[1]
+		if int(o.get("n", 0)) > 0 and visible(o.p, 40):
+			grav_beam(l[0], o.p, i * 2.3, 0.7)
+		i += 1
+
+## Ore crusher: authored body plus procedurally animated meshing rollers,
+## shake while crushing, and chasing hazard lights on the output chute.
+func draw_crusher(c: Vector2):
+	if not visible(c, 60):
+		return
+	var kick := float(g.industry.crusher_kick.get(c, 0.0))
+	var busy := kick > 0.0
+	var off := Vector2(signf(sin(g.time * 70.0)), 0.0) if busy else Vector2.ZERO
+	var sp := building_sprite("crusher")
+	var o := c + off
+	tex(sp.tex, o, 0.0, PX)
+	var spin: float = g.time * (10.0 if busy else 1.2)
+	gear(o + Vector2(-5, -4), spin)
+	gear(o + Vector2(5, -4), -spin + 0.5)
+	for k in range(8):
+		var on := (k + int(g.time * (14.0 if busy else 3.0))) % 4 < 2
+		px_rect(o + Vector2((8 + k - 11.5) * PX, 16), Color("#f2c84b") if on else Color("#2a2c33"))
+	var pulse := 0.25 + 0.2 * sin(g.time * 6.0)
+	for e in [Vector2(-19, -16), Vector2(19, -16)]:
+		ci.draw_circle(o + e, 4.0, Color(GRAV, pulse))
+
+func gear(cw: Vector2, a: float):
+	var dark := Color("#4d463e")
+	var mid := Color("#7d7265")
+	var lit := Color("#c8baa4")
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			px_rect(cw + Vector2(x, y) * PX, mid if (x + y) % 2 == 0 else dark)
+	for k in range(6):
+		var d := (Vector2.from_angle(a + k * TAU / 6.0) * 2.4).round()
+		px_rect(cw + d * PX, lit if k % 2 == 0 else mid)
+	px_rect(cw, Color("#20242c"))
+
+func px_rect(center: Vector2, col: Color):
+	ci.draw_rect(Rect2((center - Vector2.ONE * PX / 2.0).round(), Vector2.ONE * PX), col)
+
+## Delivered ore on its way into the crushers.
+func draw_intake(w: Dictionary):
+	var i := 0
+	for c in w.get("intake", []):
+		var p: Vector2 = c.p
+		var to: Vector2 = c.to
+		i += 1
+		if not visible(p, 60):
+			continue
+		var t := int(c.t)
+		var n := int(c.n)
+		var sc := 0 if n < 3 else (1 if n < 8 else 2)
+		var st := int(c.s)
+		if st == 0:
+			if float(c.age) > 0.0:
+				var e := to + Vector2(-19.0 if p.x < to.x else 19.0, -16.0)
+				grav_beam(e, p, float(c.seed))
+			tex(ore_sprite(t, sc), p.round(), floorf(fposmod(float(c.age) * 3.0 + float(c.seed), 4.0)) * PI / 2.0, PX)
+		elif st == 1:
+			tex(ore_sprite(t, mini(sc, 1)), p.round(), 0.0, PX)
+		elif int(g.time * 20.0 + i) % 2 == 0:
+			tex(ore_sprite(t, 0), (p + Vector2(randf_range(-2, 2), 0)).round(), 0.0, PX)
 
 func draw_transfer_links():
 	for t in g.transfers:

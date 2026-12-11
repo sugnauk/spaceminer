@@ -210,6 +210,58 @@ func test_delivery():
 		g.rocks.step_ore(w, 1.0 / 60.0)
 	ok(int(g.S.cargo[0]) == 4 and w.ore.is_empty(), "tractor collects ore into cargo (%d)" % int(g.S.cargo[0]))
 
+	test_intake()
+
+## Animated crusher intake: delivered ore is held in gravity beams, then crushed
+## and paid out. Nothing may be lost or duplicated on the way.
+func test_intake():
+	fresh()
+	var ind = g.industry
+	ind.animate = true
+	var w: Dictionary = g.world()
+	var hold: Array = g.empty_cargo()
+	hold[0] = 37
+	hold[3] = 9
+	var c0 := float(g.S.credits)
+	var f0 := float(ind.flow_of(0).delivered)
+	ind.receive(0, hold, Vector2(300, 0), Vector2.ZERO, true, 0.0, true)
+	var queued := 0
+	for c in w.intake:
+		queued += int(c.n)
+	ok(g.total(hold) == 0, "intake empties the hold at once")
+	ok(queued == 46 and w.intake.size() >= 2, "intake queues every unit as chunks (%d in %d)" % [queued, w.intake.size()])
+	ok(float(g.S.credits) == c0, "intake pays nothing before crushing")
+	var mid_seen := false
+	for i in range(600):
+		ind.step_intake(0, 1.0 / 60.0)
+		if not w.intake.is_empty() and int(w.intake[0].s) >= 1:
+			mid_seen = true
+		if w.intake.is_empty():
+			break
+	ok(mid_seen, "chunks reach the crusher hopper")
+	ok(w.intake.is_empty(), "every chunk is crushed within 10 s")
+	ok(float(g.S.credits) > c0, "crushed ore pays out")
+	ok(int(float(ind.flow_of(0).delivered) - f0) == 46, "crushed ore counted exactly once")
+	# hidden/off-screen deliveries stay instant
+	hold[1] = 5
+	ind.receive(0, hold, Vector2.ZERO, Vector2.ZERO, false)
+	ok(w.intake.is_empty() and g.total(hold) == 0, "invisible delivery bypasses the crusher")
+	# queue cap: oldest chunks pay out instead of piling up
+	for k in range(30):
+		hold[2] = 12
+		ind.receive(0, hold, Vector2(200, 0), Vector2.ZERO, true)
+	ok(w.intake.size() <= ind.INTAKE_MAX, "intake queue is capped")
+	# a save taken mid-crush pays the queued ore on load
+	var left := 0
+	for c in w.intake:
+		left += int(c.n)
+	var f1 := float(ind.flow_of(0).delivered)
+	ok(g.saver.save("user://test_intake.save"), "save with queued intake")
+	ok(g.saver.load_game("user://test_intake.save"), "load with queued intake")
+	ok(g.world().get("intake", []).is_empty(), "load flushes the crusher queue")
+	ok(int(float(ind.flow_of(0).delivered) - f1) == left, "flushed intake keeps every unit (%d)" % left)
+	ind.animate = false
+
 # ------------------------------------------------------------- processing
 
 func test_processing():
