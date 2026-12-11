@@ -1,0 +1,30 @@
+name: Build Beltbreaker
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test mining and campaign simulation
+        run: node tests/smoke.cjs
+      - name: Package standalone game
+        run: |
+          mkdir -p dist
+          cp index.html README.md dist/
+      - name: Upload playable browser game
+        uses: actions/upload-artifact@v4
+        with:
+          name: Beltbreaker-web
+          path: dist/
+          if-no-files-found: error
