@@ -1,0 +1,154 @@
+{
+ "name": "vx_hub_cross",
+ "voxel": 1.5,
+ "w": 74,
+ "h": 74,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {
+  "smoke": [
+   [
+    9.75,
+    9.75
+   ],
+   [
+    3.75,
+    15.75
+   ]
+  ],
+  "dock_lights": [
+   [
+    46.5,
+    -0.0
+   ],
+   [
+    40.27,
+    -23.25
+   ],
+   [
+    23.25,
+    -40.27
+   ],
+   [
+    0.0,
+    -46.5
+   ],
+   [
+    -23.25,
+    -40.27
+   ],
+   [
+    -40.27,
+    -23.25
+   ],
+   [
+    -46.5,
+    -0.0
+   ],
+   [
+    -40.27,
+    23.25
+   ],
+   [
+    -23.25,
+    40.27
+   ],
+   [
+    -0.0,
+    46.5
+   ],
+   [
+    23.25,
+    40.27
+   ],
+   [
+    40.27,
+    23.25
+   ]
+  ],
+  "lights": [
+   [
+    51.0,
+    9.0
+   ],
+   [
+    51.0,
+    -9.0
+   ],
+   [
+    41.25,
+    -7.5
+   ],
+   [
+    9.0,
+    -51.0
+   ],
+   [
+    -9.0,
+    -51.0
+   ],
+   [
+    7.5,
+    -41.25
+   ],
+   [
+    -51.0,
+    -9.0
+   ],
+   [
+    -51.0,
+    9.0
+   ],
+   [
+    -41.25,
+    7.5
+   ],
+   [
+    -9.0,
+    51.0
+   ],
+   [
+    9.0,
+    51.0
+   ],
+   [
+    -7.5,
+    41.25
+   ],
+   [
+    0.75,
+    -0.75
+   ]
+  ],
+  "windows": [
+   [
+    0.0,
+    3.75
+   ]
+  ],
+  "beacon": [
+   [
+    0.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {
+  "dish": {
+   "sprite": "vx_station_dish",
+   "pos": [
+    -24.0,
+    39.52
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "spin": true,
+   "rpm": 8,
+   "lift": 15.0
+  }
+ },
+ "notes": "anchors: dock_lights (12, in order k*TAU/12 from +x, radius 31 voxels, same as vx_station), lights (blink), windows, beacon (mast top), smoke (stack mouths). parts: dish = vx_station_dish radar, spins about its centre; lift = mount height (game px)."
+}

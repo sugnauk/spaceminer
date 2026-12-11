@@ -23,6 +23,7 @@ render_mode unshaded;
 // voxel.gd) so tall columns can project outside the footprint. Per draw, the
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
 // index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
+// Volume atlases use r >= 48/255 as a livery slot (see voxel_world.gd).
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
 uniform sampler2D tints : filter_nearest;       // 64 x 1: mineral colours
@@ -228,6 +229,11 @@ void fragment() {
 	} else {
 		albedo = texelFetch(palette, ivec2(mat, 0), 0).rgb;
 		if (mat >= 33 && mat <= 38) albedo *= rock_tint;
+		// settlement livery: models drawn with tint index >= 48 swap their
+		// orange safety paint (materials 3, 4) for that tint slot's colour
+		int li = int(vcol.r * 255.0 + 0.5);
+		if (atlas && li >= 48 && (mat == 3 || mat == 4))
+			albedo = texelFetch(tints, ivec2(li, 0), 0).rgb * (mat == 4 ? 0.74 : 1.0);
 	}
 	albedo *= 0.94 + 0.12 * hash(vec2(c) + float(mat));
 	if (side) {
