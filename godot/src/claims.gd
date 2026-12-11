@@ -35,6 +35,8 @@ func sectors(wi: int) -> Array:
 			var home := mini(k, SECTORS - k) <= HOME
 			a.append({"owner": PLAYER if home else "", "stage": 0, "home": home})
 		w.sectors = a
+	if not w.get("factions_seeded", false) and g.factions != null:
+		g.factions.seed_sectors(wi, w.sectors)
 	return w.sectors
 
 func width() -> float:
@@ -97,7 +99,7 @@ func claim_lock(wi: int, k: int) -> String:
 	if owner(wi, k) == PLAYER:
 		return "Already yours"
 	if owner(wi, k) != "":
-		return "Owned by another faction"
+		return "Held by the " + str(g.factions.def(owner(wi, k)).get("name", "another faction"))
 	if not borders_owned(wi, k):
 		return "Must border a sector you own"
 	if float(g.S.credits) < claim_cost(wi):
@@ -171,25 +173,26 @@ func draw(d, wi: int):
 			ci.draw_line(b0, b1, Color(0.7, 0.8, 0.95, 0.18), 2.0 * px)
 		# ownership band just outside the ring
 		var mine := str(s.owner) == PLAYER
-		var col: Color = OWNER_COL.get(str(s.owner), Color(0.9, 0.3, 0.3))
-		col.a = 0.55 if mine else 0.18
+		var col: Color = OWNER_COL[str(s.owner)] if OWNER_COL.has(str(s.owner)) else g.factions.color(str(s.owner))
+		col.a = 0.55 if mine or str(s.owner) != "" else 0.18
 		var steps := 16
 		for i in range(steps):
-			var gap := 0.0 if mine else 0.08
+			var gap := 0.0 if str(s.owner) != "" else 0.08
 			var t0 := a0 + width() * (float(i) + gap + (0.02 if i == 0 else 0.0)) / steps
 			var t1 := a0 + width() * (float(i) + 1.0 - gap - (0.02 if i == steps - 1 else 0.0)) / steps
 			var p0 := c + Vector2.from_angle(t0) * (rout + 24.0)
 			var p1 := c + Vector2.from_angle(t1) * (rout + 24.0)
 			if not d.visible((p0 + p1) * 0.5, 60.0) or d.behind((p0 + p1) * 0.5):
 				continue
-			if mine or i % 2 == 0:
-				ci.draw_line(p0, p1, col, (5.0 if mine else 2.5) * px)
+			if str(s.owner) != "" or i % 2 == 0:
+				ci.draw_line(p0, p1, col, (5.0 if str(s.owner) != "" else 2.5) * px)
 		var tag := c + Vector2.from_angle(mid_angle(k)) * (rout + 70.0 * maxf(1.0, px * 0.6))
 		if far and not d.behind(tag):
-			var name := "SECTOR %d  %s" % [k + 1, "HOME" if bool(s.home) else ("YOURS" if mine else "OPEN")]
+			var held := str(s.owner) != "" and not mine
+			var name := "SECTOR %d  %s" % [k + 1, "HOME" if bool(s.home) else ("YOURS" if mine else (str(g.factions.def(str(s.owner)).short).to_upper() if held else "OPEN"))]
 			var fs := maxi(16, int(13.0 * px) / 8 * 8)
 			ci.draw_string(d.font(), tag - Vector2(name.length() * fs * 0.3, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 0.95))
-		if mine and not bool(s.home):
+		if mine and not bool(s.home) and not voxel_ok("vx_struct_beacon"):
 			draw_beacon(d, wi, k, px)
 
 func draw_beacon(d, wi: int, k: int, px: float):
@@ -211,3 +214,22 @@ func draw_beacon(d, wi: int, k: int, px: float):
 	var pulse := 0.5 + 0.5 * sin(float(g.time) * 3.0 + k)
 	ci.draw_circle(top, (5.0 + pulse * 5.0) * sc, Color(1.0, 0.6, 0.24, 0.18 + pulse * 0.2))
 	ci.draw_circle(top, 3.0 * sc, Color("#ffd9a0"))
+
+func beacon_pos(wi: int, k: int) -> Vector2:
+	return centre(wi, k, float(g.rocks.ring(wi).w) * 0.5 + 40.0)
+
+func voxel_ok(name: String) -> bool:
+	return g.vworld != null and g.vworld.layer.has_sprite(name)
+
+## Voxel beacons in claimed sectors (when the voxel layer is on).
+func draw_voxel(v, wi: int):
+	if not v.has_sprite("vx_struct_beacon"):
+		return
+	var secs := sectors(wi)
+	for k in range(SECTORS):
+		if str(secs[k].owner) == PLAYER and not bool(secs[k].home):
+			var p := beacon_pos(wi, k)
+			if g.drawer.visible(p, 60.0) and not g.drawer.behind(p):
+				v.put("vx_struct_beacon", p, mid_angle(k))
+				for l in v.anchor("vx_struct_beacon", "lamp", p, mid_angle(k)):
+					v.add_light(l, 8.0, 50.0, OWNER_COL[PLAYER], 0.6 + 0.4 * sin(float(g.time) * 3.0 + k))

@@ -126,6 +126,7 @@ func draw_world(node):
 	draw_development(w, wi)
 	draw_megastructures(wi)
 	g.claims.draw(self, wi)
+	g.factions.draw(self, wi)
 	draw_station(w)
 	for b in w.structures:
 		if visible(b.p, 80) and not (vw and vw.has_struct(b)):

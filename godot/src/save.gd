@@ -261,6 +261,9 @@ func offline(elapsed: float) -> Dictionary:
 	var credits0 := float(g.S.credits)
 	var rp0 := float(g.S.rp)
 	var made0 := int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0))
+	# belts that were nearly cleared drift back slowly while away (capped)
+	for wi in range(mini(int(g.S.unlocked), g.S.worlds.size())):
+		g.rocks.regen(wi, t)
 	var slices := 24
 	var dt := t / slices
 	for s in range(slices):
