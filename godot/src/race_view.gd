@@ -46,12 +46,17 @@ var flash := 0.0
 var flash_col := Color.WHITE
 var smoke := false
 var bot := false               # dev: --race-bot flies the drone for screenshots
+var fps_probe := -1            # dev: --fps measures the race frame time
+var fps_t0 := 0
+var sky_planet := true         # the 2D backdrop draws the planet (the 3D view has a real one)
 
 func setup(game, _opts := {}):
 	g = game
 	smoke = g.smoke
 	var args := OS.get_cmdline_user_args()
 	bot = "--race-bot" in args
+	if "--fps" in args:
+		fps_probe = 0
 	build()
 	if "--race-crash" in args:
 		sim.drone.hull = 1.0
@@ -215,6 +220,13 @@ func _process(dt: float):
 	build_frame()
 	sky.queue_redraw()
 	hud.queue_redraw()
+	if fps_probe >= 0:
+		# dev: --fps prints the race's average frame time (and on the web, to the console)
+		fps_probe += 1
+		if fps_probe == 60:
+			fps_t0 = Time.get_ticks_usec()
+		elif fps_probe == 360:
+			print("race fps probe: %.2f ms per frame (%s view)" % [(Time.get_ticks_usec() - fps_t0) / 300000.0, "3d" if not sky_planet else "classic"])
 
 func on_event(e: Dictionary):
 	match str(e.kind):
@@ -533,7 +545,7 @@ class SkyPass extends Control:
 		# the planet the circuit orbits, low on the horizon
 		var pd := Vector3(0.55, -0.12, 1.0).normalized()
 		var pz := pd.dot(cb.z)
-		if pz > 0.05:
+		if pz > 0.05 and view.sky_planet:
 			var pp: Vector2 = view.centre + Vector2(pd.dot(cb.x), -pd.dot(cb.y)) * view.focal / pz
 			var pr: float = view.focal * 0.3
 			var lit := Vector2(-1, -0.6).normalized()     # toward the sun
@@ -546,7 +558,7 @@ class SkyPass extends Control:
 				for i in range(25):
 					var a := base - PI / 2.0 + PI * float(i) / 24.0
 					poly.append(pp + Vector2.from_angle(a) * pr)
-				for i in range(25):
+				for i in range(1, 24):
 					var a := base + PI / 2.0 - PI * float(i) / 24.0
 					var e := Vector2.from_angle(a - base)
 					poly.append(pp + Vector2(e.x * pr * float(band[0]), e.y * pr).rotated(base))
@@ -660,7 +672,7 @@ class Hud extends Control:
 			y += 24
 			draw_string(f, Vector2(x, y), "The feed cut out. Nobody was aboard: it was a remote drone.", HORIZONTAL_ALIGNMENT_LEFT, 364, fs, Color(0.85, 0.88, 0.92))
 			y += 16
-			draw_string(f, Vector2(x, y), "Lost: one racing drone (%s CR to replace) and the %s CR entry fee." % [g.fmt(float(sim.RULES.drone)), g.fmt(float(sim.RULES.fee))], HORIZONTAL_ALIGNMENT_LEFT, 364, fs, Color(0.85, 0.88, 0.92))
+			draw_string(f, Vector2(x, y), "Lost: one racing drone (%s CR to replace) and the %s CR entry fee." % [g.fmt(float(sim.money(g.S).drone)), g.fmt(float(sim.money(g.S, float(c.get("stake", 1.0))).fee))], HORIZONTAL_ALIGNMENT_LEFT, 364, fs, Color(0.85, 0.88, 0.92))
 			y += 16
 			draw_string(f, Vector2(x, y), "Racing drones left: %d" % int(c.drones), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.55, 0.62, 0.7))
 		else:
@@ -674,11 +686,11 @@ class Hud extends Control:
 				draw_string(f, Vector2(x + 250, y), view.fmt_t(float(r.time)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 				y += 14
 			y += 6
-			draw_string(f, Vector2(x, y), "Prize  +%s CR   (entry fee %s CR)" % [g.fmt(view.prize), g.fmt(float(sim.RULES.fee))], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffc457"))
+			draw_string(f, Vector2(x, y), "Prize  +%s CR   (entry fee %s CR)" % [g.fmt(view.prize), g.fmt(float(sim.money(g.S, float(c.get("stake", 1.0))).fee))], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffc457"))
 			y += 14
 			draw_string(f, Vector2(x, y), "Hoops %d hit, %d missed  •  %d impacts" % [int(sim.drone.hoops_hit), int(sim.drone.hoops_missed), int(sim.drone.hits)], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.55, 0.62, 0.7))
 		var again: bool = sim.state == "finished" and sim.entry_lock(g.S) == ""
-		var hint := ("R  RACE AGAIN (%s CR)    •    " % g.fmt(float(sim.RULES.fee)) if again else "") + "ENTER  RETURN TO THE BELT"
+		var hint := ("R  RACE AGAIN (%s CR)    •    " % g.fmt(float(sim.money(g.S).fee)) if again else "") + "ENTER  RETURN TO THE BELT"
 		if g.touch:
 			hint = "TAP THE RIGHT SIDE TO RETURN"
 		draw_string(f, Vector2(box.position.x, box.end.y - 12), hint, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fs, Color(0.56, 0.86, 1.0))

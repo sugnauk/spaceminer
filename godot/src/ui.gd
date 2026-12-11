@@ -2269,12 +2269,20 @@ func build_menu():
 func build_racing():
 	var RS = preload("res://src/race_sim.gd")
 	var c: Dictionary = RS.career(g.S)
-	var R: Dictionary = RS.RULES
+	var R: Dictionary = RS.money(g.S)
 	body.add_child(wrap_lbl("Every ship you fly is a remote drone. On the racing circuit you pilot a small, nimble racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, C_DIM, 640))
 	body.add_child(spacer(6))
 	body.add_child(header(RS.COURSE_NAME.to_upper() + "  //  %d LAPS" % RS.LAPS))
 	body.add_child(lbl("Entry fee " + g.fmt(R.fee) + " CR   •   Prizes  1st " + g.fmt(R.prizes[0]) + "  2nd " + g.fmt(R.prizes[1]) + "  3rd " + g.fmt(R.prizes[2]) + " CR", 8, C_GOLD))
+	body.add_child(lbl("Stakes grow with your corporation's earnings: currently x%.1f of the rookie purse" % float(R.k), 8, C_DIM))
 	body.add_child(lbl("Missed hoop: +%.1f s   •   Hoops refill boost   •   Three hard impacts destroy the drone" % RS.MISS_PENALTY, 8, C_DIM))
+	var classic: bool = str(g.settings.get("race_view", "3d")) == "classic"
+	var flip := func():
+		g.settings.race_view = "3d" if classic else "classic"
+		g.saver.save_settings()
+		refresh()
+	body.add_child(hbox([lbl("Race view: " + ("Classic (sprite-scaled)" if classic else "3D voxel"), 8, C_TEXT),
+		btn("Switch to " + ("3D" if classic else "classic"), flip, false, "The classic view is lighter on slow devices.")]))
 	body.add_child(spacer(6))
 	body.add_child(lbl("Racing drones in your hangar: %d" % int(c.drones), 16, C_TEXT if int(c.drones) > 0 else C_BAD))
 	var can_buy: bool = float(g.S.credits) >= float(R.drone)
