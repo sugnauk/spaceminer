@@ -42,8 +42,8 @@ func _draw():
 	var w: Dictionary = g.S.worlds[wi]
 	var c := size * 0.5
 	var R := size.x * 0.5 - 2.0
-	draw_circle(c, R, Color(0.03, 0.06, 0.1, 0.9))
-	draw_arc(c, R, 0, TAU, 48, Color("#2c4a66"), 2.0)
+	draw_circle(c, R, Color(0.04, 0.055, 0.08, 0.92))
+	draw_arc(c, R, 0, TAU, 48, Color("#3d4859"), 2.0)
 	var magnetic: bool = g.db.planets[wi].env.has("magnetic") and not g.ship.st.get("shielded", false)
 	var s := scale_f()
 	var rg: Dictionary = g.rocks.ring(wi)
@@ -67,7 +67,11 @@ func _draw():
 				draw_rect(Rect2(q - Vector2(2, 2), Vector2(cell, cell)), pc.darkened(0.6 - lit * 0.35))
 			elif d > rin and d < rout:
 				draw_rect(Rect2(q - Vector2(2, 2), Vector2(cell, cell)), Color(0.75, 0.68, 0.55, band_a))
-	draw_arc(c, R, 0, TAU, 48, Color("#2c4a66"), 2.0)
+	draw_arc(c, R, 0, TAU, 48, Color("#4b5768"), 2.0)
+	# orange bezel ticks at the cardinal points, like the concept sheet gauges
+	for k in range(4):
+		var ang := k * PI / 2.0 - PI / 4.0
+		draw_arc(c, R + 1.0, ang - 0.12, ang + 0.12, 6, Color("#f39a2b"), 3.0)
 	# asteroid concentration heat map
 	var bins := {}
 	for r in w.rocks:
@@ -122,4 +126,4 @@ func _draw():
 	var tri := PackedVector2Array([pp + Vector2.from_angle(f) * 6.0, pp + Vector2.from_angle(f + 2.5) * 4.0, pp + Vector2.from_angle(f - 2.5) * 4.0])
 	draw_colored_polygon(tri, Color.WHITE)
 	if magnetic:
-		draw_string(g.ui.font, Vector2(8, size.y - 6), "SENSOR STORM", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.6, 0.6, 0.6 + 0.4 * sin(g.time * 6)))
+		draw_string(g.ui.ui_bold, Vector2(8, size.y - 6), "SENSOR STORM", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(1, 0.6, 0.6, 0.6 + 0.4 * sin(g.time * 6)))

@@ -54,23 +54,41 @@ var right_col: VBoxContainer
 var touch_ctrl
 var portrait: PanelContainer
 
-const C_TEXT := Color("#d8e6ee")
-const C_DIM := Color("#7f93a6")
-const C_ACC := Color("#59d6c3")
-const C_GOLD := Color("#ffe08a")
-const C_BAD := Color("#ff8a6a")
+# Colour language of the voxel concept sheets: white/light-grey armour,
+# gunmetal structure, orange safety accents, amber glow, blue/cyan emissives.
+const C_TEXT := Color("#e3e8ee")
+const C_DIM := Color("#8d99a8")
+const C_ACC := Color("#f39a2b")
+const C_GOLD := Color("#ffc457")
+const C_BAD := Color("#ff6b4a")
+const C_CYAN := Color("#56d8ff")
+const C_GOOD := Color("#8fe07a")
+const C_STEEL := Color("#3d4859")
+const C_GUN := Color("#1c232e")
+const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"]]
 
+## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
 	var value := 0.0
 	var col := Color.WHITE
-	var back := Color("#16202c")
+	var back := Color("#0a0e14")
 	func _draw():
-		draw_rect(Rect2(Vector2.ZERO, size), back)
-		draw_rect(Rect2(Vector2.ONE, Vector2((size.x - 2) * clampf(value, 0.0, 1.0), size.y - 2)), col)
-		for x in range(4, int(size.x), 4):
-			draw_rect(Rect2(Vector2(x, 1), Vector2(1, size.y - 2)), Color(0, 0, 0, 0.18))
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, back)
+		var w := (size.x - 2.0) * clampf(value, 0.0, 1.0)
+		if w > 0.0:
+			draw_rect(Rect2(Vector2.ONE, Vector2(w, size.y - 2.0)), col.darkened(0.25))
+			draw_rect(Rect2(Vector2.ONE, Vector2(w, maxf(1.0, (size.y - 2.0) * 0.45))), col)
+			# soft emissive bloom at the leading edge
+			draw_rect(Rect2(Vector2(1.0 + w - 2.0, 1.0), Vector2(2.0, size.y - 2.0)), col.lightened(0.5))
+		var step := 6.0 if size.y > 5.0 else 4.0
+		var x := step
+		while x < size.x - 1.0:
+			draw_rect(Rect2(Vector2(x, 1), Vector2(1, size.y - 2)), Color(0, 0, 0, 0.45))
+			x += step
+		draw_rect(r, Color("#3d4859"), false, 1.0)
 
 func _init(game):
 	g = game
@@ -80,6 +98,7 @@ func _ready():
 	font = FontGen.build()
 	theme_res = make_theme()
 	root = Control.new()
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = theme_res
@@ -99,7 +118,9 @@ func _ready():
 	portrait.add_child(pc)
 	var pl := lbl("ROTATE YOUR DEVICE\n\nBeltbreaker is played in landscape.", 16, C_ACC)
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pc.add_child(pl)
+	var plogo := logo_rect(260)
+	plogo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pc.add_child(vbox([plogo, spacer(12), pl]))
 	portrait.add_theme_stylebox_override("panel", sb(Color("#050a12"), Color("#050a12")))
 	add_child(portrait)
 	portrait.hide()
@@ -108,6 +129,82 @@ func _ready():
 	refresh_hud()
 
 # ------------------------------------------------------------------ theme
+
+var ui_font: Font
+var ui_bold: Font
+var ui_title: Font
+var tab_btns := {}
+
+## Interface text sizes. The layout was built on the 5x7 pixel font's
+## 8/16/32 steps; these are the matching sizes in the industrial typeface.
+## The touch layout is drawn larger, so its text steps are smaller.
+func fs(size: int) -> int:
+	var t: bool = g != null and g.touch
+	if size <= 8:
+		return 11 if t else 14
+	if size <= 16:
+		return 16 if t else 20
+	return 30 if t else 38
+
+## Re-apply text sizes after switching between the desktop and touch layouts.
+func resize_text(n: Node):
+	if n.has_meta("fs") and n is Control:
+		n.add_theme_font_size_override("font_size", fs(int(n.get_meta("fs"))))
+	for c in n.get_children():
+		resize_text(c)
+
+func make_fonts():
+	var fb: Array[Font] = [font]
+	var semi: FontFile = load("res://assets/fonts/Rajdhani-SemiBold.ttf").duplicate()
+	semi.fallbacks = fb
+	semi.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	semi.hinting = TextServer.HINTING_LIGHT
+	ui_font = semi
+	var bold: FontFile = load("res://assets/fonts/Rajdhani-Bold.ttf").duplicate()
+	bold.fallbacks = fb
+	ui_bold = bold
+	var exo := FontVariation.new()
+	exo.base_font = load("res://assets/fonts/Exo2-Italic.ttf")
+	exo.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 850}
+	exo.fallbacks = fb
+	ui_title = exo
+
+## Chamfered industrial frame drawn into a 9-patch: gunmetal plate, steel
+## keyline, cut top-left and bottom-right corners, optional orange corner tab.
+func plate(fill_top: Color, fill_bot: Color, edge: Color, tab: Color = Color(0, 0, 0, 0), cut := 5, margin := 6.0) -> StyleBoxTexture:
+	var n := 24
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(n):
+		var fill := fill_top.lerp(fill_bot, float(y) / float(n - 1))
+		for x in range(n):
+			# outside the chamfers stays clear
+			if x + y < cut or (n - 1 - x) + (n - 1 - y) < cut:
+				continue
+			var on_edge := x == 0 or y == 0 or x == n - 1 or y == n - 1 or x + y == cut or (n - 1 - x) + (n - 1 - y) == cut
+			img.set_pixel(x, y, edge if on_edge else fill)
+	if tab.a > 0.0:
+		# orange accent on the cut corner and along the top edge
+		for k in range(cut + 1):
+			img.set_pixel(k, cut - k, tab)
+			if cut - k + 1 < n:
+				img.set_pixel(k, cut - k + 1, tab)
+		for x in range(cut, cut + 6):
+			img.set_pixel(x, 0, tab)
+			img.set_pixel(x, 1, tab)
+	var st := StyleBoxTexture.new()
+	st.texture = ImageTexture.create_from_image(img)
+	st.texture_margin_left = 8
+	st.texture_margin_right = 8
+	st.texture_margin_top = 8
+	st.texture_margin_bottom = 8
+	st.content_margin_left = margin
+	st.content_margin_right = margin
+	st.content_margin_top = margin * 0.55
+	st.content_margin_bottom = margin * 0.55
+	st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return st
 
 func sb(bg: Color, border: Color, bw := 2, margin := 6) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -123,45 +220,58 @@ func sb(bg: Color, border: Color, bw := 2, margin := 6) -> StyleBoxFlat:
 	return s
 
 func make_theme() -> Theme:
+	if ui_font == null:
+		make_fonts()
 	var t := Theme.new()
-	t.default_font = font
-	t.default_font_size = 8
-	t.set_stylebox("panel", "PanelContainer", sb(Color(0.035, 0.06, 0.1, 0.94), Color("#2c4a66")))
-	t.set_stylebox("panel", "Panel", sb(Color(0.035, 0.06, 0.1, 0.94), Color("#2c4a66")))
+	t.default_font = ui_font
+	t.default_font_size = fs(8)
+	var panel := plate(Color(0.08, 0.1, 0.14, 0.97), Color(0.04, 0.055, 0.08, 0.97), C_STEEL, C_ACC, 6, 8)
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_stylebox("panel", "Panel", panel)
 	# larger padding on touch screens gives finger-sized targets
-	var m := 10 if g.touch else 6
-	t.set_stylebox("normal", "Button", sb(Color("#13233a"), Color("#2f5577"), 2, m))
-	t.set_stylebox("hover", "Button", sb(Color("#1b3452"), C_ACC, 2, m))
-	t.set_stylebox("pressed", "Button", sb(Color("#0f1c2e"), C_ACC, 2, m))
-	t.set_stylebox("disabled", "Button", sb(Color("#0d1522"), Color("#1d2c3c"), 2, m))
-	t.set_stylebox("focus", "Button", sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0))
-	t.set_color("font_color", "Button", C_TEXT)
-	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_disabled_color", "Button", Color("#56687a"))
+	var m := 10.0 if g.touch else 7.0
+	var b_norm := plate(Color("#2a323f"), Color("#1a2029"), Color("#4b5768"), Color(0, 0, 0, 0), 4, m)
+	var b_hover := plate(Color("#343e4d"), Color("#222a35"), C_ACC, C_ACC, 4, m)
+	var b_press := plate(Color("#6a3c10"), Color("#3c220a"), C_ACC, C_GOLD, 4, m)
+	var b_off := plate(Color("#151a22"), Color("#11151c"), Color("#283040"), Color(0, 0, 0, 0), 4, m)
+	for k in ["Button", "OptionButton"]:
+		t.set_stylebox("normal", k, b_norm)
+		t.set_stylebox("hover", k, b_hover)
+		t.set_stylebox("pressed", k, b_press)
+		t.set_stylebox("hover_pressed", k, b_press)
+		t.set_stylebox("disabled", k, b_off)
+		t.set_stylebox("focus", k, StyleBoxEmpty.new())
+		t.set_color("font_color", k, C_TEXT)
+		t.set_color("font_hover_color", k, Color.WHITE)
+		t.set_color("font_pressed_color", k, Color.WHITE)
+		t.set_color("font_hover_pressed_color", k, Color.WHITE)
+		t.set_color("font_disabled_color", k, Color("#5a6472"))
+		t.set_font("font", k, ui_bold)
 	t.set_color("font_color", "Label", C_TEXT)
-	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.85))
+	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.8))
 	t.set_constant("shadow_offset_x", "Label", 1)
 	t.set_constant("shadow_offset_y", "Label", 1)
-	t.set_stylebox("normal", "LineEdit", sb(Color("#0a1422"), Color("#2f5577")))
-	t.set_stylebox("focus", "LineEdit", sb(Color("#0a1422"), C_ACC))
-	t.set_stylebox("normal", "OptionButton", sb(Color("#13233a"), Color("#2f5577")))
-	t.set_stylebox("hover", "OptionButton", sb(Color("#1b3452"), C_ACC))
-	t.set_stylebox("pressed", "OptionButton", sb(Color("#0f1c2e"), C_ACC))
-	t.set_stylebox("focus", "OptionButton", sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0))
-	t.set_stylebox("panel", "PopupMenu", sb(Color("#0c1626"), Color("#2f5577")))
-	t.set_stylebox("hover", "PopupMenu", sb(Color("#1b3452"), C_ACC))
-	t.set_stylebox("panel", "TooltipPanel", sb(Color("#0c1626"), C_ACC))
-	t.set_font_size("font_size", "TooltipLabel", 8)
-	t.set_stylebox("slider", "HSlider", sb(Color("#13233a"), Color("#2f5577"), 1, 2))
-	t.set_stylebox("grabber_area", "HSlider", sb(C_ACC.darkened(0.4), C_ACC, 1, 2))
-	t.set_stylebox("grabber_area_highlight", "HSlider", sb(C_ACC, C_ACC, 1, 2))
+	t.set_stylebox("normal", "LineEdit", plate(Color("#0b0f15"), Color("#0b0f15"), Color("#4b5768"), Color(0, 0, 0, 0), 3, 6))
+	t.set_stylebox("focus", "LineEdit", plate(Color("#0b0f15"), Color("#0b0f15"), C_ACC, Color(0, 0, 0, 0), 3, 6))
+	t.set_color("caret_color", "LineEdit", C_ACC)
+	t.set_stylebox("panel", "PopupMenu", plate(Color("#1a2029"), Color("#11151c"), Color("#4b5768"), C_ACC, 4, 6))
+	t.set_stylebox("hover", "PopupMenu", sb(Color("#4a2c0e"), C_ACC, 1, 4))
+	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	t.set_stylebox("panel", "TooltipPanel", plate(Color("#1a2029"), Color("#11151c"), C_ACC, C_ACC, 4, 8))
+	t.set_font_size("font_size", "TooltipLabel", fs(8))
+	t.set_font_size("font_size", "PopupMenu", fs(8))
+	t.set_stylebox("slider", "HSlider", sb(Color("#0b0f15"), Color("#4b5768"), 1, 2))
+	t.set_stylebox("grabber_area", "HSlider", sb(C_ACC.darkened(0.35), C_ACC, 1, 2))
+	t.set_stylebox("grabber_area_highlight", "HSlider", sb(C_ACC, C_GOLD, 1, 2))
 	t.set_constant("separation", "VBoxContainer", 4)
 	t.set_constant("separation", "HBoxContainer", 6)
-	t.set_stylebox("scroll", "VScrollBar", sb(Color("#0a1422"), Color("#1d2c3c"), 1, 2))
-	t.set_stylebox("grabber", "VScrollBar", sb(Color("#2f5577"), Color("#2f5577"), 1, 2))
-	t.set_stylebox("grabber_highlight", "VScrollBar", sb(C_ACC, C_ACC, 1, 2))
-	t.set_stylebox("scroll", "HScrollBar", sb(Color("#0a1422"), Color("#1d2c3c"), 1, 2))
-	t.set_stylebox("grabber", "HScrollBar", sb(Color("#2f5577"), Color("#2f5577"), 1, 2))
+	t.set_constant("h_separation", "GridContainer", 4)
+	t.set_constant("v_separation", "GridContainer", 4)
+	for k in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", k, sb(Color("#0b0f15"), Color("#232a35"), 1, 2))
+		t.set_stylebox("grabber", k, sb(Color("#4b5768"), Color("#4b5768"), 1, 2))
+		t.set_stylebox("grabber_highlight", k, sb(C_ACC, C_ACC, 1, 2))
+		t.set_stylebox("grabber_pressed", k, sb(C_GOLD, C_GOLD, 1, 2))
 	return t
 
 # ------------------------------------------------------------- helpers
@@ -169,7 +279,10 @@ func make_theme() -> Theme:
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
+	l.set_meta("fs", size)
+	if size >= 16:
+		l.add_theme_font_override("font", ui_bold)
 	l.add_theme_color_override("font_color", col)
 	return l
 
@@ -184,7 +297,8 @@ func btn(text: String, cb: Callable, disabled := false, tip := "", size := 8) ->
 	b.text = text
 	b.disabled = disabled
 	b.tooltip_text = tip
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", fs(size))
+	b.set_meta("fs", size)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func():
 		cb.call()
@@ -219,9 +333,28 @@ func icon(t: Texture2D, scale := 2.0) -> TextureRect:
 	r.custom_minimum_size = Vector2(minf(96.0, t.get_width() * scale), minf(48.0, t.get_height() * scale))
 	return r
 
+## Section heading in the concept-sheet style: orange "//" and caps.
 func header(text: String) -> Label:
-	var l := lbl(text.to_upper(), 16, C_ACC)
+	var l := lbl("//  " + text.to_upper(), 16, C_ACC)
 	return l
+
+## Big display text in the logo's heavy italic face.
+func title_lbl(text: String, size := 32, col := Color.WHITE) -> Label:
+	var l := lbl(text, size, col)
+	l.add_theme_font_override("font", ui_title)
+	return l
+
+## The BELTBREAKER wordmark (assets/brand/logo.png, built by tools/brand.py).
+func logo_rect(w := 320.0) -> TextureRect:
+	var t: Texture2D = load("res://assets/brand/logo.png")
+	var r := TextureRect.new()
+	r.texture = t
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	r.custom_minimum_size = Vector2(w, w * t.get_height() / t.get_width())
+	r.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return r
 
 func spacer(h := 6.0) -> Control:
 	var c := Control.new()
@@ -233,12 +366,12 @@ func add_live(node: Object, fn: Callable):
 
 func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 	var o := OptionButton.new()
-	o.add_theme_font_size_override("font_size", 8)
+	o.add_theme_font_size_override("font_size", fs(8))
 	o.focus_mode = Control.FOCUS_NONE
 	for it in items:
 		o.add_item(str(it))
 	o.select(clampi(selected, 0, items.size() - 1))
-	o.get_popup().add_theme_font_size_override("font_size", 8)
+	o.get_popup().add_theme_font_size_override("font_size", fs(8))
 	o.item_selected.connect(func(i):
 		cb.call(i)
 		refresh())
@@ -254,15 +387,17 @@ func build_hud():
 	root.add_child(left)
 	var lv := VBoxContainer.new()
 	left.add_child(lv)
-	hud_left = lbl("", 16, C_GOLD)
+	hud_left = title_lbl("", 16, C_GOLD)
 	lv.add_child(hud_left)
 	hud_sub = lbl("", 8, C_DIM)
 	lv.add_child(hud_sub)
-	for k in [["cargo", "CARGO", "#ffe08a"], ["energy", "ENERGY", "#7fd8ff"], ["heat", "HEAT", "#ff8a4a"], ["fuel", "FUEL", "#9be37a"], ["mastery", "MASTERY", "#c79bff"]]:
+	for k in [["cargo", "CARGO", "#ffb43c"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"], ["fuel", "FUEL", "#8fe07a"], ["mastery", "MASTERY", "#b98cff"]]:
 		var l := lbl(k[1], 8, C_DIM)
-		l.custom_minimum_size.x = 56
-		var b := bar(150, 8, Color(k[2]))
-		var v := lbl("", 8, C_DIM)
+		l.add_theme_font_override("font", ui_bold)
+		l.custom_minimum_size.x = 60
+		var b := bar(150, 9, Color(k[2]))
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var v := lbl("", 8, C_TEXT)
 		bars[k[0]] = [b, v]
 		lv.add_child(hbox([l, b, v]))
 	hud_ship = lv
@@ -273,13 +408,13 @@ func build_hud():
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(top)
-	title = lbl("", 16, Color.WHITE)
+	title = title_lbl("", 16, Color.WHITE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(title)
 	title_sub = lbl("", 8, C_DIM)
 	title_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(title_sub)
-	clear_bar = bar(160, 4, Color("#7be07b"))
+	clear_bar = bar(180, 5, C_ACC)
 	var cc := CenterContainer.new()
 	cc.add_child(clear_bar)
 	top.add_child(cc)
@@ -319,7 +454,7 @@ func build_hud():
 	strand_box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	strand_box.position.y += 70
 	strand_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var sl := lbl("OUT OF FUEL", 16, C_BAD)
+	var sl := title_lbl("OUT OF FUEL", 32, C_BAD)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	strand_box.add_child(sl)
 	var sl2 := lbl("Your ship is drifting. A tug can tow you home for a fee (on credit if you\ncannot pay: you then mine off the debt), or a refuelling drone can reach you.", 8, C_TEXT)
@@ -335,7 +470,7 @@ func build_hud():
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(hint)
-	banner = lbl("", 32, C_GOLD)
+	banner = title_lbl("", 32, C_GOLD)
 	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	banner.position.y = 90
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -510,7 +645,7 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 	var l := lbl(text, 8, col)
 	notes.add_child(l)
 	note_items.append([l, secs])
-	while note_items.size() > 7:
+	while note_items.size() > (4 if g.touch else 7):
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
 
@@ -556,6 +691,7 @@ func apply_touch():
 	portrait.theme = theme_res
 	touch_ctrl.visible = t
 	dock.visible = not t
+	resize_text(root)
 	var ms := 112.0 if t else 176.0
 	minimap.custom_minimum_size = Vector2(ms, ms)
 	minimap.size = Vector2(ms, ms)
@@ -570,9 +706,9 @@ func apply_touch():
 	if t:
 		tut.anchor_top = 0.0
 		tut.anchor_bottom = 0.0
-		tut.offset_top = 50
-		tut.offset_bottom = 60
-		tut.add_theme_font_size_override("font_size", 8)
+		tut.offset_top = 62
+		tut.offset_bottom = 72
+		tut.add_theme_font_size_override("font_size", fs(8))
 	else:
 		tut.anchor_top = 1.0
 		tut.anchor_bottom = 1.0
@@ -580,7 +716,7 @@ func apply_touch():
 		tut.offset_bottom = -40
 		tut.autowrap_mode = TextServer.AUTOWRAP_OFF
 		tut.custom_minimum_size.x = 0
-		tut.add_theme_font_size_override("font_size", 16)
+		tut.add_theme_font_size_override("font_size", fs(16))
 	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var bp: Control = bottleneck.get_meta("panel")
 	if t:
@@ -622,13 +758,15 @@ func build_window():
 	win.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	win_title = lbl("", 16, C_ACC)
+	win_title = title_lbl("", 16, Color.WHITE)
 	win_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(win_title)
 	win_credits = lbl("", 8, C_GOLD)
 	top.add_child(win_credits)
 	for t in TABS:
-		top.add_child(btn(t[1], func(): open(t[0]), false, "", 8))
+		var tb := btn(t[1], func(): open(t[0]), false, "", 8)
+		tab_btns[t[0]] = tb
+		top.add_child(tb)
 	top.add_child(btn("X", func(): close(), false, "Close [Esc]", 16))
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -688,7 +826,15 @@ func refresh():
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
 		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
-	win_title.text = str(names.get(tab, tab)).to_upper()
+	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
+	for k in tab_btns:
+		var tb: Button = tab_btns[k]
+		if k == tab:
+			tb.add_theme_stylebox_override("normal", theme_res.get_stylebox("pressed", "Button"))
+			tb.add_theme_stylebox_override("hover", theme_res.get_stylebox("pressed", "Button"))
+		else:
+			tb.remove_theme_stylebox_override("normal")
+			tb.remove_theme_stylebox_override("hover")
 	match tab:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
@@ -899,7 +1045,7 @@ func build_fleet_tab():
 		var name := LineEdit.new()
 		name.text = f.name
 		name.custom_minimum_size.x = 150
-		name.add_theme_font_size_override("font_size", 8)
+		name.add_theme_font_size_override("font_size", fs(8))
 		name.text_submitted.connect(func(t): f.name = t; name.release_focus(); refresh())
 		name.focus_exited.connect(func(): f.name = name.text)
 		var sectors := ["All sectors"]
@@ -1310,8 +1456,9 @@ func build_achievements():
 		body.add_child(hbox([lbl(("★ " if on else "  ") + a.name, 16, C_GOLD if on else C_DIM), lbl(a.desc, 8, C_TEXT if on else C_DIM)]))
 
 func build_menu():
-	body.add_child(lbl("BELTBREAKER • GODOT 4.8", 16, C_ACC))
-	body.add_child(lbl(g.version_label(), 8, C_DIM))
+	body.add_child(logo_rect(360))
+	body.add_child(lbl("INDUSTRIAL ASTEROID MINING  //  " + g.version_label(), 8, C_DIM))
+	body.add_child(spacer(4))
 	body.add_child(btn("Resume", func(): close()))
 	body.add_child(btn("Settings", func(): menu = false; open("settings")))
 	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))

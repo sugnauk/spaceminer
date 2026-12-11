@@ -17,10 +17,12 @@ var pinch_dist := 0.0
 
 const STICK_R := 46.0
 const DEAD := 0.14
-const C_FILL := Color(0.35, 0.85, 0.78, 0.16)
-const C_LINE := Color(0.35, 0.85, 0.78, 0.55)
-const C_ON := Color(0.35, 0.85, 0.78, 0.45)
-const C_TEXT := Color(0.85, 0.95, 0.95, 0.9)
+# gunmetal pads with steel rims; orange when held (voxel concept palette)
+const C_FILL := Color(0.11, 0.14, 0.18, 0.55)
+const C_LINE := Color(0.62, 0.68, 0.76, 0.6)
+const C_ON := Color(0.95, 0.6, 0.17, 0.5)
+const C_HOT := Color(1.0, 0.77, 0.34, 0.95)
+const C_TEXT := Color(0.9, 0.93, 0.96, 0.95)
 
 func _init(game):
 	g = game
@@ -199,7 +201,7 @@ func _process(_dt):
 func _draw():
 	if not active():
 		return
-	var font: Font = g.ui.font
+	var font: Font = g.ui.ui_bold
 	# stick: ghost where it rests, live where the thumb is
 	var base := stick_origin if stick_finger >= 0 else Vector2(84, size.y - 84)
 	var a := 1.0 if stick_finger >= 0 else 0.55
@@ -210,23 +212,25 @@ func _draw():
 		var tip := base + dir * (STICK_R - 7.0)
 		draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 2.0 + dir.orthogonal() * 4.0, tip - dir * 2.0 - dir.orthogonal() * 4.0]), Color(C_LINE, 0.5 * a))
 	var knob := base + stick_vec.limit_length(1.0) * STICK_R
-	draw_circle(knob, 18.0, Color(0.35, 0.85, 0.78, 0.35 * a + 0.1))
-	draw_arc(knob, 18.0, 0, TAU, 24, Color(0.75, 1.0, 0.95, 0.8 * a), 2.0)
+	draw_circle(knob, 18.0, Color(0.95, 0.6, 0.17, 0.3 * a + 0.1))
+	draw_arc(knob, 18.0, 0, TAU, 24, Color(C_HOT, 0.85 * a), 2.0)
 	for b in buttons():
 		var held: bool = is_held(b[0]) or (b[0] == "overlay" and g.overlay)
 		var c: Vector2 = b[2]
 		var r: float = b[3]
 		if r > 14.0:
 			draw_circle(c, r, C_ON if held else C_FILL)
-			draw_arc(c, r, 0, TAU, 40, C_LINE if not held else Color(0.75, 1.0, 0.95, 0.95), 2.0)
+			draw_arc(c, r, 0, TAU, 40, C_LINE if not held else C_HOT, 2.0)
+			draw_arc(c, r - 4.0, -PI * 0.75, -PI * 0.55, 8, Color(0.95, 0.6, 0.17, 0.8), 2.0)
 		else:
 			var rect := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
-			draw_rect(rect, Color(0.03, 0.07, 0.11, 0.75) if not held else C_ON)
-			draw_rect(rect, C_LINE, false, 1.0)
+			draw_rect(rect, Color(0.07, 0.09, 0.12, 0.8) if not held else C_ON)
+			draw_rect(rect, C_LINE if not held else C_HOT, false, 1.0)
+			draw_rect(Rect2(rect.position, Vector2(6, 2)), Color(0.95, 0.6, 0.17, 0.9))
 		var label: String = b[1]
-		var fs := 8
+		var fs: int = 13 if r > 14.0 else 9
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, c + Vector2(-w / 2.0, 3.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_TEXT)
+		draw_string(font, c + Vector2(-w / 2.0, 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_TEXT)
 	# mining state ring on the MINE button
 	if g.ship.firing:
 		var mb: Array = buttons()[0]
