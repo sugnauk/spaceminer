@@ -25,6 +25,9 @@ var title: Label
 var clear_bar
 var hint: Label
 var tut: Label
+var tut_head: Label
+var tut_card: PanelContainer
+var tut_done_t := 0.0
 var strand_box: VBoxContainer
 var strand_btn: Button
 var notes: VBoxContainer
@@ -599,14 +602,26 @@ func build_hud():
 	notes.position = Vector2(10, -150)
 	notes.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notes.add_theme_constant_override("separation", 1)
+	notes.add_theme_constant_override("separation", 3)
 	root.add_child(notes)
-	tut = lbl("", 16, C_GOLD)
-	tut.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	tut.position.y = -54
-	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# tutorial objective card above the command bar
+	tut_card = PanelContainer.new()
+	tut_card.add_theme_stylebox_override("panel", Style.panel(C_ACC, 14.0))
+	tut_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tvb := VBoxContainer.new()
+	tvb.add_theme_constant_override("separation", 1)
+	tut_card.add_child(tvb)
+	tut_head = lbl("", 8, C_ACC)
+	tut_head.add_theme_font_override("font", ui_caps)
+	tut_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tvb.add_child(tut_head)
+	tut = lbl("", 16, Color.WHITE)
 	tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(tut)
+	tvb.add_child(tut)
+	root.add_child(tut_card)
 	# alerts: hazard-striped cards, bottom-right
 	alerts = VBoxContainer.new()
 	alerts.anchor_left = 1.0
@@ -785,9 +800,9 @@ func place_top():
 		var hi: float = right_col.global_position.x - 6.0
 		cx = (lo + hi) / 2.0
 		tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tut.custom_minimum_size.x = maxf(80.0, hi - lo)
-		tut.size.x = tut.custom_minimum_size.x
-		tut.position.x = cx - tut.size.x / 2.0
+		tut.custom_minimum_size.x = maxf(80.0, hi - lo - 30.0)
+		tut_card.size.x = tut.custom_minimum_size.x + 30.0
+		tut_card.position.x = cx - tut_card.size.x / 2.0
 	top_bar.position.x = cx - top_bar.size.x / 2.0
 
 func refresh_hud():
@@ -852,6 +867,10 @@ func refresh_hud():
 	hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
 		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
 	tut.text = g.progress.tutorial_text()
+	var ti := int(S.tutorial)
+	var tn: int = g.progress.TUTORIAL.size() - 1
+	tut_head.text = ("OBJECTIVE  %d / %d" % [ti + 1, tn]) if ti < tn else "TRAINING COMPLETE"
+	tut_card.visible = tut.text != "" and not (g.scenes != null and g.scenes.in_mode())
 	var bn: Dictionary = g.progress.banner
 	if bn.has("time"):
 		banner.text = bn.text
@@ -926,27 +945,70 @@ func diagnose(wi: int) -> String:
 
 var note_items: Array = []
 
+## Event toast: a slim glass card with a colour-coded edge, sliding in from
+## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
-	var pip := ColorRect.new()
-	pip.color = col if col != C_TEXT else C_CYAN
-	pip.custom_minimum_size = Vector2(5, 5)
-	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := hbox([pip, lbl(text, 8, col)])
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notes.add_child(l)
-	note_items.append([l, secs])
+	var tint: Color = col if col != C_TEXT else C_CYAN
+	if not note_items.is_empty():
+		var last: Array = note_items[-1]
+		if is_instance_valid(last[0]) and last[0].get_meta("text", "") == text:
+			var n := int(last[0].get_meta("count", 1)) + 1
+			last[0].set_meta("count", n)
+			last[0].get_meta("label").text = text + "  ×" + str(n)
+			last[1] = maxf(float(last[1]), secs)
+			return
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _toast_box(tint))
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var l := lbl(text, 8, col if col != C_TEXT else C_TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	card.add_child(l)
+	card.set_meta("text", text)
+	card.set_meta("label", l)
+	notes.add_child(card)
+	if not g.settings.get("motion", false):
+		card.modulate.a = 0.0
+		var tw := card.create_tween()
+		tw.tween_property(card, "modulate:a", 1.0, 0.18)
+	note_items.append([card, secs])
 	while note_items.size() > (4 if g.touch else 7):
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
+
+var _toast_cache := {}
+func _toast_box(tint: Color) -> StyleBoxFlat:
+	var k := tint.to_html()
+	if not _toast_cache.has(k):
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.02, 0.04, 0.07, 0.82)
+		st.border_color = tint
+		st.border_width_left = 3
+		st.content_margin_left = 9
+		st.content_margin_right = 10
+		st.content_margin_top = 3
+		st.content_margin_bottom = 3
+		st.shadow_color = Color(tint.r, tint.g, tint.b, 0.18)
+		st.shadow_size = 3
+		_toast_cache[k] = st
+	return _toast_cache[k]
 
 func tick(dt: float):
 	var vs := get_viewport().get_visible_rect().size
 	portrait.visible = g.touch and vs.y > vs.x
 	refresh_hud()
+	# the closing "training complete" line clears itself after a while
+	if int(g.S.tutorial) == g.progress.TUTORIAL.size() - 1:
+		tut_done_t += dt
+		if tut_done_t > 15.0:
+			g.S.tutorial = g.progress.TUTORIAL.size()
+	else:
+		tut_done_t = 0.0
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
 		var l: Control = n[0]
-		l.modulate.a = clampf(float(n[1]), 0.0, 1.0)
+		if float(n[1]) < 1.0:
+			l.modulate.a = clampf(float(n[1]), 0.0, 1.0)
 		if float(n[1]) <= 0:
 			note_items.erase(n)
 			l.queue_free()
@@ -1013,25 +1075,27 @@ func apply_touch():
 	right_col.offset_right = -8.0
 	hint.visible = false
 	# offsets (not position) so the layout holds whatever the root size is
-	tut.anchor_left = 0.5
-	tut.anchor_right = 0.5
-	tut.offset_left = 0
-	tut.offset_right = 0
+	tut_card.anchor_left = 0.5
+	tut_card.anchor_right = 0.5
+	tut_card.offset_left = 0
+	tut_card.offset_right = 0
 	if t:
-		tut.anchor_top = 0.0
-		tut.anchor_bottom = 0.0
-		tut.offset_top = 62
-		tut.offset_bottom = 72
+		tut_card.anchor_top = 0.0
+		tut_card.anchor_bottom = 0.0
+		tut_card.offset_top = 64
+		tut_card.offset_bottom = 64
+		tut_card.grow_vertical = Control.GROW_DIRECTION_END
 		tut.add_theme_font_size_override("font_size", fs(8))
 	else:
-		tut.anchor_top = 1.0
-		tut.anchor_bottom = 1.0
-		tut.offset_top = -128
-		tut.offset_bottom = -112
+		tut_card.anchor_top = 1.0
+		tut_card.anchor_bottom = 1.0
+		tut_card.offset_top = -104
+		tut_card.offset_bottom = -104
+		tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		tut.autowrap_mode = TextServer.AUTOWRAP_OFF
 		tut.custom_minimum_size.x = 0
-		tut.add_theme_font_size_override("font_size", fs(16))
-	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		tut.add_theme_font_size_override("font_size", fs(16) - 2)
+	tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var bp: Control = bottleneck.get_meta("panel")
 	if t:
 		bp.anchor_left = 0.0

@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu]
+	return [test_front_menu, test_toasts]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -40,3 +40,25 @@ func test_front_menu():
 	ui.open("menu")
 	ok(fm.mode == "pause", "Opening the old menu tab shows the pause card")
 	fm.resume()
+
+func test_toasts():
+	var ui = g.ui
+	for n in ui.note_items:
+		n[0].queue_free()
+	ui.note_items.clear()
+	ui.notify("Toast check", ui.C_GOOD)
+	ui.notify("Toast check", ui.C_GOOD)
+	ok(ui.note_items.size() == 1 and ui.note_items[0][0].get_meta("label").text.ends_with("×2"), "Repeated notifications stack into one toast")
+	for i in range(12):
+		ui.notify("Toast %d" % i)
+	ok(ui.note_items.size() <= 7, "Toast column stays capped")
+	var last: int = g.progress.TUTORIAL.size() - 1
+	g.S.tutorial = 0
+	ui.refresh_hud()
+	ok(ui.tut_card.visible and ui.tut_head.text.begins_with("OBJECTIVE  1 /"), "Tutorial shows as an objective card with a step counter")
+	g.S.tutorial = last
+	for i in range(20):
+		ui.tick(1.0)
+	ok(int(g.S.tutorial) == last + 1 and g.progress.tutorial_text() == "", "Training complete card clears itself")
+	ui.refresh_hud()
+	ok(not ui.tut_card.visible, "Objective card hides once training is done")
