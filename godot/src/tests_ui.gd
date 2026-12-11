@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts]
+	return [test_front_menu, test_toasts, test_settings_pages]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -62,3 +62,26 @@ func test_toasts():
 	ok(int(g.S.tutorial) == last + 1 and g.progress.tutorial_text() == "", "Training complete card clears itself")
 	ui.refresh_hud()
 	ok(not ui.tut_card.visible, "Objective card hides once training is done")
+
+func test_settings_pages():
+	var ui = g.ui
+	for p in ui.SETTINGS_PAGES:
+		ui.settings_page = p[0]
+		ui.open("settings")
+		ok(ui.body.get_child_count() > 2, "Settings page %s builds" % p[0])
+	ui.settings_page = "access"
+	ui.open("settings")
+	var before: bool = g.settings.get("motion", false)
+	var sw: Button = null
+	for c in ui.body.get_children():
+		if c is PanelContainer and c.get_child(0).get_child(0).get_child(0).text == "Reduced motion":
+			sw = c.get_child(0).get_child(1)
+	ok(sw != null and sw.text == ("ON" if before else "OFF"), "Reduced motion switch shows its state")
+	if sw:
+		sw.pressed.emit()
+		ok(g.settings.get("motion", false) != before, "Switch toggles the setting")
+		g.settings.motion = before
+	ui.open("achievements")
+	ok(ui.body.get_child_count() >= 3, "Achievements page builds as a badge grid")
+	ui.close()
+	ui.settings_page = "audio"

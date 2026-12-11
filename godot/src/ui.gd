@@ -870,7 +870,7 @@ func refresh_hud():
 	var ti := int(S.tutorial)
 	var tn: int = g.progress.TUTORIAL.size() - 1
 	tut_head.text = ("OBJECTIVE  %d / %d" % [ti + 1, tn]) if ti < tn else "TRAINING COMPLETE"
-	tut_card.visible = tut.text != "" and not (g.scenes != null and g.scenes.in_mode())
+	tut_card.visible = tut.text != "" and not win.visible and not (g.scenes != null and g.scenes.in_mode())
 	var bn: Dictionary = g.progress.banner
 	if bn.has("time"):
 		banner.text = bn.text
@@ -2199,65 +2199,151 @@ func fill_galaxy_side(side: VBoxContainer):
 
 # ------------------------------------------------------ settings and menu
 
-func slider(name: String, key: String, lo: float, hi: float) -> HBoxContainer:
+var settings_page := "audio"
+const SETTINGS_PAGES := [["audio", "Audio"], ["display", "Display"], ["access", "Accessibility"], ["controls", "Controls"], ["game", "Game"]]
+
+## One settings row: name and a dim explanation on the left, the control on
+## the right, on a faint glass strip.
+func setting_row(name: String, desc: String, ctrl: Control) -> PanelContainer:
+	var row := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.06, 0.1, 0.15, 0.55)
+	st.border_color = Color(Style.NEON.r, Style.NEON.g, Style.NEON.b, 0.18)
+	st.border_width_bottom = 1
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 5
+	st.content_margin_bottom = 5
+	row.add_theme_stylebox_override("panel", st)
+	row.custom_minimum_size.x = 640
+	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	row.add_child(h)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(lbl(name, 8, C_TEXT))
+	if desc != "":
+		v.add_child(wrap_lbl(desc, 8, C_DIM, 380))
+	h.add_child(v)
+	ctrl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ctrl)
+	return row
+
+## ON/OFF switch: a lit accent pill when on, a dark steel one when off.
+func switch(on: bool, cb: Callable) -> Button:
+	var b := btn("ON" if on else "OFF", cb, false, "", 8)
+	b.custom_minimum_size = Vector2(72, 24)
+	b.add_theme_font_override("font", ui_caps)
+	if on:
+		b.add_theme_stylebox_override("normal", Style.button("pressed", C_ACC, 6.0))
+		b.add_theme_stylebox_override("hover", Style.button("pressed", C_ACC, 6.0))
+		b.add_theme_color_override("font_color", Style.INK)
+		b.add_theme_color_override("font_hover_color", Style.INK)
+	else:
+		b.add_theme_color_override("font_color", C_DIM)
+	return b
+
+func slider(name: String, key: String, lo: float, hi: float, desc := "") -> Control:
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = 0.05
 	s.value = float(g.settings.get(key, 1.0))
 	s.custom_minimum_size = Vector2(200, 16)
+	var pct := lbl("%d%%" % int(round(s.value * 100.0)), 8, C_CYAN)
+	pct.custom_minimum_size.x = 44
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	s.value_changed.connect(func(v):
+		pct.text = "%d%%" % int(round(v * 100.0))
 		g.settings[key] = v
 		g.apply_settings()
 		g.saver.save_settings())
-	var l := lbl(name, 8, C_TEXT)
-	l.custom_minimum_size.x = 160
-	return hbox([l, s])
+	return setting_row(name, desc, hbox([s, pct]))
 
-func check(name: String, key: String, tip := "") -> Button:
-	var on: bool = g.settings.get(key, false)
-	return btn(("[X] " if on else "[ ] ") + name, func():
-		g.settings[key] = not g.settings.get(key, false)
+func check(name: String, key: String, tip := "", default := false) -> Control:
+	var on: bool = g.settings.get(key, default)
+	return setting_row(name, tip, switch(on, func():
+		g.settings[key] = not g.settings.get(key, default)
 		g.apply_settings()
-		g.saver.save_settings(), false, tip, 8)
+		g.saver.save_settings()))
 
 func build_settings():
-	body.add_child(header("Audio"))
-	body.add_child(slider("Master volume", "master", 0, 1))
-	body.add_child(slider("Music", "music", 0, 1))
-	body.add_child(slider("Ambience", "ambience", 0, 1))
-	body.add_child(slider("Sound effects", "sfx", 0, 1))
-	body.add_child(header("Accessibility"))
-	body.add_child(slider("Screen shake", "shake", 0, 1))
-	body.add_child(check("Flashing effects", "flash", "Turn off to remove screen flashes and fast light blinking"))
-	body.add_child(check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks"))
-	body.add_child(check("Colour assistance (ore symbols)", "colorblind", "Adds category symbols to scanned rocks"))
-	body.add_child(check("Flight assist", "assist", "Arcade handling (on) or full inertia (off)"))
-	body.add_child(check("Tutorial hints", "tutorial"))
-	var scales := [1.0, 1.5, 2.0]
-	body.add_child(hbox([lbl("Interface scale", 8), option(["1x", "1.5x", "2x"], maxi(0, scales.find(float(g.settings.get("ui_scale", 1.0)))), func(i):
-		g.settings.ui_scale = scales[i]
-		g.apply_settings()
-		g.saver.save_settings())]))
-	var tmodes := ["auto", "on", "off"]
-	body.add_child(hbox([lbl("Touch controls", 8), option(["Auto (phones, tablets, any touch)", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
-		g.settings.touch = tmodes[i]
-		g.saver.save_settings()
-		g.set_touch(g.detect_touch()))]))
-	body.add_child(btn("Restart tutorial", func(): g.S.tutorial = 0; g.settings.tutorial = true, false, "", 8))
-	body.add_child(header("Progress"))
-	body.add_child(btn("Reset progress…", func(): confirm_reset(), false, "Erase your save and start a new game", 8))
-	body.add_child(header("Controls (click to rebind)"))
-	for a in g.ACTIONS:
-		var ev: Array = InputMap.action_get_events(a)
-		var key_name := "—"
-		if not ev.is_empty() and ev[0] is InputEventKey:
-			key_name = OS.get_keycode_string(ev[0].physical_keycode)
-		var b := btn("Press a key…" if capture == a else key_name, func(): capture = a, false, "", 8)
-		b.custom_minimum_size.x = 120
-		var l := lbl(g.ACTION_NAMES[a], 8)
-		l.custom_minimum_size.x = 200
-		body.add_child(hbox([l, b]))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
+	for p in SETTINGS_PAGES:
+		var tb := btn(p[1], func():
+			settings_page = p[0]
+			capture = "", false, "", 8)
+		tb.add_theme_font_override("font", ui_caps)
+		var on: bool = settings_page == p[0]
+		tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, on))
+		tb.add_theme_stylebox_override("hover", Style.tab_line(C_ACC if on else C_STEEL_LIGHT, true))
+		tb.add_theme_color_override("font_color", Color.WHITE if on else C_DIM)
+		tabs.add_child(tb)
+	body.add_child(tabs)
+	body.add_child(spacer(6))
+	match settings_page:
+		"audio":
+			body.add_child(slider("Master volume", "master", 0, 1, "Overall loudness"))
+			body.add_child(slider("Music", "music", 0, 1, "Procedural soundtrack"))
+			body.add_child(slider("Ambience", "ambience", 0, 1, "Engine hum, station and belt atmosphere"))
+			body.add_child(slider("Sound effects", "sfx", 0, 1, "Lasers, impacts, pickups and interface"))
+		"display":
+			var scales := [1.0, 1.25, 1.5, 2.0]
+			body.add_child(setting_row("Interface scale", "Size of the HUD and windows", option(["1x", "1.25x", "1.5x", "2x"], maxi(0, scales.find(float(g.settings.get("ui_scale", 1.0)))), func(i):
+				g.settings.ui_scale = scales[i]
+				g.apply_settings()
+				g.saver.save_settings()
+				refresh())))
+			if not g.touch:
+				var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+				body.add_child(setting_row("Fullscreen", "", switch(full, func():
+					g.toggle_fullscreen()
+					refresh.call_deferred())))
+			var tmodes := ["auto", "on", "off"]
+			body.add_child(setting_row("Touch controls", "Auto shows them on phones and tablets, or whenever the screen is touched", option(["Auto", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
+				g.settings.touch = tmodes[i]
+				g.saver.save_settings()
+				g.set_touch(g.detect_touch()))))
+		"access":
+			body.add_child(slider("Screen shake", "shake", 0, 1, "How hard impacts and explosions shake the camera"))
+			body.add_child(check("Flashing effects", "flash", "Turn off to remove screen flashes and fast light blinking", true))
+			body.add_child(check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks and no sliding interface"))
+			body.add_child(check("Colour assistance", "colorblind", "Adds category symbols to scanned rocks so ore types never rely on colour alone"))
+		"controls":
+			body.add_child(check("Flight assist", "assist", "Arcade handling (on) or full inertia (off). V toggles it in flight.", true))
+			body.add_child(wrap_lbl("Click a key, then press the new key. Esc cancels.", 8, C_DIM, 640))
+			body.add_child(spacer(2))
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.add_theme_constant_override("h_separation", 24)
+			grid.add_theme_constant_override("v_separation", 2)
+			for a in g.ACTIONS:
+				var ev: Array = InputMap.action_get_events(a)
+				var key_name := "—"
+				if not ev.is_empty() and ev[0] is InputEventKey:
+					key_name = OS.get_keycode_string(ev[0].physical_keycode)
+				var b := btn("Press a key…" if capture == a else key_name, func(): capture = a, false, "", 8)
+				b.custom_minimum_size.x = 110
+				if capture == a:
+					b.add_theme_color_override("font_color", C_ACC)
+				var l := lbl(g.ACTION_NAMES[a], 8)
+				l.custom_minimum_size.x = 210
+				grid.add_child(hbox([l, b]))
+			body.add_child(grid)
+		"game":
+			body.add_child(check("Tutorial hints", "tutorial", "Show the objective card for the opening steps", true))
+			body.add_child(setting_row("Restart tutorial", "Run the opening objectives again from the first step", btn("Restart", func():
+				g.S.tutorial = 0
+				g.settings.tutorial = true
+				g.saver.save_settings(), false, "", 8)))
+			body.add_child(spacer(8))
+			body.add_child(header("Danger zone"))
+			var rb := btn("Reset progress…", func(): confirm_reset(), false, "Erase your save and start a new game", 8)
+			rb.add_theme_color_override("font_color", C_BAD)
+			body.add_child(setting_row("Reset progress", "Erase your save and its backups and start a brand new game. Settings are kept.", rb))
 
 ## Confirmation for wiping the save: the button has to be held for a few
 ## seconds, so a stray click or tap can never erase progress.
@@ -2314,13 +2400,41 @@ func _input(e):
 
 func build_achievements():
 	var n := 0
-	for a in g.db.data.ACHIEVEMENTS:
+	var all: Array = g.db.data.ACHIEVEMENTS
+	for a in all:
 		if g.S.achievements.get(a.key, false):
 			n += 1
-	body.add_child(lbl(str(n) + "/" + str(g.db.data.ACHIEVEMENTS.size()) + " unlocked", 16, C_GOLD))
-	for a in g.db.data.ACHIEVEMENTS:
+	var head := hbox([lbl("%d / %d" % [n, all.size()], 16, C_GOLD), lbl("  UNLOCKED", 8, C_DIM)])
+	body.add_child(head)
+	var pb := bar(640, 6, C_GOLD)
+	pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pb.value = float(n) / maxf(1.0, all.size())
+	body.add_child(pb)
+	body.add_child(spacer(6))
+	var grid := GridContainer.new()
+	grid.columns = 2 if g.touch else (4 if root.size.x > 1340 else 3)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	# unlocked first, then the rest in content order
+	var order: Array = all.filter(func(a): return g.S.achievements.get(a.key, false)) + all.filter(func(a): return not g.S.achievements.get(a.key, false))
+	for a in order:
 		var on: bool = g.S.achievements.get(a.key, false)
-		body.add_child(hbox([lbl(("★ " if on else "  ") + a.name, 16, C_GOLD if on else C_DIM), lbl(a.desc, 8, C_TEXT if on else C_DIM)]))
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", Style.panel(C_GOLD if on else Color(0, 0, 0, 0), 10.0, Color(C_GOLD, 0.9) if on else Color(C_STEEL_LIGHT, 0.6)))
+		card.custom_minimum_size = Vector2(300, 62)
+		var badge := lbl("★" if on else "◇", 32, C_GOLD if on else Color(C_STEEL_LIGHT, 0.9))
+		badge.custom_minimum_size.x = 40
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var nm := lbl(str(a.name).to_upper(), 8, Color.WHITE if on else C_DIM)
+		nm.add_theme_font_override("font", ui_caps)
+		var info := vbox([nm, wrap_lbl(str(a.desc), 8, C_TEXT if on else Color(C_DIM, 0.8), 230)])
+		info.add_theme_constant_override("separation", 1)
+		var h := hbox([badge, info])
+		h.add_theme_constant_override("separation", 8)
+		card.add_child(h)
+		grid.add_child(card)
 
 ## Drone racing: buy racing drones and launch into the circuit for prize money.
 func build_racing():

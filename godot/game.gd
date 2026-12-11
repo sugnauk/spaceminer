@@ -413,6 +413,8 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
+		if args[i] == "--settings-page" and i + 1 < args.size():
+			ui.settings_page = args[i + 1]
 		if args[i] == "--open" and i + 1 < args.size():
 			ui.open.call_deferred(args[i + 1])
 		if args[i] == "--touch":
