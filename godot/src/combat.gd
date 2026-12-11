@@ -262,6 +262,8 @@ func dps(s: Dictionary) -> float:
 	var d := float(cls(str(s.cls)).dps)
 	if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_lance")):
 		d *= 1.25
+	if str(s.fac) == "you" and has_tech("rust_jury"):
+		d *= 1.15
 	return d
 
 func reach(s: Dictionary) -> float:

@@ -37,8 +37,16 @@ func run():
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
 		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_exchange, test_stress, test_autoplay]
+	if "--diplo" in OS.get_cmdline_user_args():
+		suites = []      # dev: only the stage 4 suites
 	for s in suites:
 		fresh()
+		s.call()
+	var dip = preload("res://src/tests_diplomacy.gd").new(self)   # held so its callables stay valid
+	for s in dip.suites():
+		fresh()
+		if "--diplo" in OS.get_cmdline_user_args():
+			print("  suite " + s.get_method())
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():

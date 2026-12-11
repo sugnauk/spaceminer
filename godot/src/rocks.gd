@@ -263,7 +263,7 @@ func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags 
 			mult *= 2.0
 		if g.has_tech("resonance"):
 			mult *= 2.0
-		amt *= mult
+		amt *= mult * (1.0 + g.fmod("formation_dmg"))
 	r.hp = float(r.hp) - amt
 	r["hit"] = 0.12
 	var a0 := float(r.get("a0", r.amount))
@@ -386,6 +386,8 @@ func spawn_ore(w: Dictionary, p: Vector2, t: int, n: int, v: Vector2):
 	if n <= 0:
 		return
 	w.ore.append({"p": p, "v": v, "type": t, "n": n})
+	if g.diplomacy != null:
+		g.diplomacy.on_ore(w, p, t, n)
 	var f: Dictionary = g.industry.flow_of(int(w.get("planet", 0)))
 	f.mined = float(f.mined) + n
 
