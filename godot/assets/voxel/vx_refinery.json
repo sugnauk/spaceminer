@@ -1,0 +1,181 @@
+{
+ "name": "vx_refinery",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 66,
+ "pad": 1,
+ "depth": 34,
+ "anchors": {
+  "intake": [
+   [
+    -37.5,
+    -24.0
+   ]
+  ],
+  "furnace": [
+   [
+    31.5,
+    -24.0
+   ]
+  ],
+  "smoke": [
+   [
+    34.5,
+    -33.0
+   ],
+   [
+    34.5,
+    -3.0
+   ]
+  ],
+  "lights": [
+   [
+    -15.2,
+    16.99
+   ],
+   [
+    -22.99,
+    9.2
+   ],
+   [
+    -34.01,
+    9.2
+   ],
+   [
+    -41.8,
+    16.99
+   ],
+   [
+    -41.8,
+    28.01
+   ],
+   [
+    -34.01,
+    35.8
+   ],
+   [
+    -22.99,
+    35.8
+   ],
+   [
+    -15.2,
+    28.01
+   ],
+   [
+    38.25,
+    35.25
+   ],
+   [
+    20.25,
+    18.75
+   ],
+   [
+    -47.25,
+    -32.25
+   ],
+   [
+    47.25,
+    32.25
+   ],
+   [
+    -38.25,
+    38.25
+   ],
+   [
+    47.25,
+    -38.25
+   ]
+  ],
+  "dock": [
+   [
+    -28.5,
+    22.5
+   ]
+  ],
+  "windows": [
+   [
+    18.0,
+    36.75
+   ],
+   [
+    10.5,
+    11.25
+   ],
+   [
+    -3.75,
+    23.25
+   ],
+   [
+    12.75,
+    29.25
+   ],
+   [
+    12.75,
+    17.25
+   ]
+  ]
+ },
+ "parts": {
+  "drum": {
+   "sprite": "vx_refinery_drum",
+   "pos": [
+    -12.0,
+    -24.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "spin": true,
+   "rpm": 20
+  },
+  "crane": {
+   "sprite": "vx_refinery_crane",
+   "pos": [
+    -15.0,
+    -0.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "angle_deg": 0.0,
+   "rest_deg": 0.0,
+   "swing_deg": [
+    121.0,
+    226.8
+   ]
+  },
+  "conveyor": {
+   "sprite": "vx_refinery_conveyor_%d",
+   "frames": 4,
+   "fps": 8,
+   "pos": [
+    15.0,
+    -24.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "direction": [
+    1,
+    0
+   ]
+  },
+  "fan": {
+   "sprite": "vx_refinery_fan",
+   "pos": [
+    33.0,
+    25.5
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "spin": true,
+   "rpm": 60
+  }
+ },
+ "notes": "parts: pos = pivot on the body (game px from body centre); pivot = pivot in the part sprite px from its centre; angle_deg clockwise from +x. Crane: parks at rest_deg (= angle_deg, along the rail, clear of the dock pad) and works between swing_deg [dock, hopper] (through 180). Conveyor frames loop, ore moves +x into the furnace mouth. Parts draw above the body. anchors: furnace (flicker light), windows, lights (blink), intake, smoke (stack tops), dock (pad centre)."
+}

@@ -41,6 +41,11 @@ var audio
 var ui
 var bg
 var planet_view
+## Voxel presentation (voxel models lit in real time, asteroids carved voxel
+## by voxel). Visual only: the simulation and saves are identical either way.
+## Off with the "graphics" setting = "classic" or the --classic flag.
+var voxel := true
+var vworld                  # VoxelWorld when voxel is on
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -113,6 +118,7 @@ func _ready():
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
+	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
 	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
@@ -134,6 +140,9 @@ func _ready():
 	camera.make_current()
 	planet_view = PlanetView.new(self)
 	add_child(planet_view)
+	if voxel:
+		vworld = preload("res://src/voxel_world.gd").new(self)
+		vworld.attach(self)
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
@@ -155,6 +164,12 @@ func _ready():
 	for i in range(args.size()):
 		if args[i] == "--demo":
 			demo()
+		if args[i] == "--hull" and i + 1 < args.size():
+			# dev: fly a given hull (index into HULLS) for renders
+			S.hull_id = int(args[i + 1])
+			if not int(args[i + 1]) in S.hull_owned:
+				S.hull_owned.append(int(args[i + 1]))
+			ship.compute()
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":
@@ -227,6 +242,8 @@ func _ready():
 			S.facing = PI
 			camera.position = S.player
 			bot_fire = true
+		if args[i] == "--shot" and i + 1 < args.size():
+			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--open" and i + 1 < args.size():
 			ui.open.call_deferred(args[i + 1])
 	if smoke:
@@ -702,6 +719,8 @@ func _draw():
 	if S.is_empty() or camera == null:
 		return
 	drawer.draw_world(self)
+	if vworld:
+		vworld.redraw()
 
 func _unhandled_input(event):
 	if event.is_action_pressed("menu"):

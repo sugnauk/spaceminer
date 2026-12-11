@@ -1,0 +1,46 @@
+{
+ "name": "drone_collector",
+ "w": 32,
+ "h": 26,
+ "files": {
+  "albedo": "drone_collector_albedo.png",
+  "normal": "drone_collector_normal.png",
+  "emit": "drone_collector_emit.png",
+  "glow": "drone_collector_glow.png"
+ },
+ "anchors": {
+  "engine": [
+   [
+    -14.6,
+    -9.0
+   ],
+   [
+    -14.6,
+    9.0
+   ]
+  ],
+  "tractor": [
+   [
+    6.5,
+    -0.0
+   ]
+  ],
+  "lights": [
+   [
+    -7.6,
+    -9.0
+   ],
+   [
+    -7.6,
+    9.0
+   ],
+   [
+    -6.3,
+    -0.0
+   ]
+  ]
+ },
+ "pivots": {},
+ "glow_pad": 9,
+ "accent": "#6fbcff"
+}

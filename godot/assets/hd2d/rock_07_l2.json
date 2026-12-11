@@ -1,0 +1,23 @@
+{
+ "name": "rock_07_l2",
+ "w": 48,
+ "h": 48,
+ "files": {
+  "albedo": "rock_07_l2_albedo.png",
+  "normal": "rock_07_l2_normal.png",
+  "emit": "rock_07_l2_emit.png",
+  "mask": "rock_07_l2_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 16.37,
+ "radius_max": 22.15,
+ "lod": 2,
+ "variant": 7,
+ "kind": "crystal",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

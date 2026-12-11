@@ -1,0 +1,23 @@
+{
+ "name": "rock_03_l1",
+ "w": 96,
+ "h": 96,
+ "files": {
+  "albedo": "rock_03_l1_albedo.png",
+  "normal": "rock_03_l1_normal.png",
+  "emit": "rock_03_l1_emit.png",
+  "mask": "rock_03_l1_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 33.83,
+ "radius_max": 44.75,
+ "lod": 1,
+ "variant": 3,
+ "kind": "cratered",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "name": "ship_prospector",
+ "w": 64,
+ "h": 40,
+ "files": {
+  "albedo": "ship_prospector_albedo.png",
+  "normal": "ship_prospector_normal.png",
+  "emit": "ship_prospector_emit.png",
+  "glow": "ship_prospector_glow.png"
+ },
+ "anchors": {
+  "engine": [
+   [
+    -30.6,
+    -11.3
+   ],
+   [
+    -30.6,
+    11.3
+   ]
+  ],
+  "muzzle": [
+   [
+    29.9,
+    -0.0
+   ]
+  ],
+  "tractor": [
+   [
+    9.0,
+    11.6
+   ]
+  ],
+  "lights": [
+   [
+    16.6,
+    -11.4
+   ],
+   [
+    16.6,
+    11.4
+   ],
+   [
+    -17.6,
+    -13.0
+   ],
+   [
+    -17.6,
+    13.0
+   ],
+   [
+    17.0,
+    -0.0
+   ],
+   [
+    -22.5,
+    -0.0
+   ]
+  ]
+ },
+ "pivots": {},
+ "glow_pad": 9
+}

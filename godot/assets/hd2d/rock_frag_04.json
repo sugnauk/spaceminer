@@ -1,0 +1,12 @@
+{
+ "name": "rock_frag_04",
+ "w": 18,
+ "h": 18,
+ "files": {
+  "albedo": "rock_frag_04_albedo.png",
+  "normal": "rock_frag_04_normal.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 5.61
+}

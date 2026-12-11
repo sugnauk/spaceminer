@@ -1,0 +1,14 @@
+{
+ "name": "refinery_drum",
+ "w": 20,
+ "h": 20,
+ "files": {
+  "albedo": "refinery_drum_albedo.png",
+  "normal": "refinery_drum_normal.png",
+  "emit": "refinery_drum_emit.png",
+  "glow": "refinery_drum_glow.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "glow_pad": 12
+}
