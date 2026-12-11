@@ -2,7 +2,9 @@ name: Build Godot 4.8
 on:
   push:
     branches: [main]
-    paths: ['godot/**', '.github/workflows/godot.yml']
+    paths: ['godot/**', 'tools/**', '.github/workflows/godot.yml']
+  pull_request:
+    paths: ['godot/**', 'tools/**', '.github/workflows/godot.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,17 +28,29 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates"
           mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/4.8.rc3"
           godot --version
+      - name: Validate generated content
+        run: |
+          python3 tools/content.py
+          git diff --exit-code godot/content.json
       - name: Import project
         run: godot --headless --path godot --editor --import --quit
-      - name: Run native simulation smoke checks
-        run: timeout 60 godot --headless --path godot -- --smoke
-      - name: Export Windows and Linux
+      - name: Compile every script
         run: |
-          mkdir -p godot/build/windows godot/build/linux
+          for f in godot/game.gd godot/src/*.gd; do
+            out=$(timeout 60 godot --headless --path godot --check-only --script "res://${f#godot/}" 2>&1)
+            if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out"; exit 1; fi
+          done
+      - name: Run automated test suite
+        run: timeout 600 godot --headless --path godot -- --smoke
+      - name: Export Windows, Linux and Web
+        run: |
+          mkdir -p godot/build/windows godot/build/linux godot/build/web
           godot --headless --path godot --export-release "Windows Desktop" build/windows/Beltbreaker.exe
           godot --headless --path godot --export-release "Linux" build/linux/Beltbreaker.x86_64
+          godot --headless --path godot --export-release Web build/web/index.html
           test -s godot/build/windows/Beltbreaker.exe
           test -s godot/build/linux/Beltbreaker.x86_64
+          test -s godot/build/web/index.wasm
       - uses: actions/upload-artifact@v4
         with:
           name: Beltbreaker-Godot-Windows
@@ -46,4 +60,9 @@ jobs:
         with:
           name: Beltbreaker-Godot-Linux
           path: godot/build/linux/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beltbreaker-Godot-Web
+          path: godot/build/web/
           if-no-files-found: error
