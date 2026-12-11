@@ -899,6 +899,8 @@ func draw_development(w: Dictionary, wi: int):
 			label(hub + Vector2(0, 50), "COMMERCIAL HUB", Color("#ffd08a"))
 
 func draw_megastructures(wi: int):
+	if g.vworld and g.vworld.has_megas():
+		return  # drawn in voxel by vworld
 	for key in g.S.mega:
 		var m: Dictionary = g.S.mega[key]
 		if int(m.planet) != wi:

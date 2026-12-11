@@ -91,6 +91,8 @@ func draw_layer(v):
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
 	if has_station() and d.visible(Vector2.ZERO, 260):
 		draw_station(v, w)
+	if has_megas():
+		draw_megas(v, wi)
 	for b in w.structures:
 		if has_struct(b) and d.visible(b.p, 140):
 			if str(b.key) == "refinery":
@@ -110,6 +112,8 @@ func draw_layer(v):
 			draw_rock(v, r)
 			alive[int(r.id)] = true
 	burst_destroyed(alive)
+	step_debris()
+	draw_debris(v)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
 			draw_unit(v, u)
@@ -265,6 +269,55 @@ func draw_cargo_pods(v):
 		# the pod's clamp lugs face +y (port mounts are flipped to face the hull)
 		var a := ang + (PI if m.y < 0.0 else 0.0)
 		v.put("vx_cargo_pod", g.S.player + local.rotated(ang), a, 1.0, Color(0, 0, 0, 1), 0.0, g.S.player.y + 0.2)
+
+# ------------------------------------------------------------ megastructures
+
+const MEGA_POS := {"orbital_shipyard": Vector2(-560, 420), "refinery_complex": Vector2(560, 420),
+	"logistics_gate": Vector2(0, -680), "industrial_ring": Vector2(0, 640)}
+
+func has_megas() -> bool:
+	return layer.has_sprite("vx_mega_gate_seg")
+
+## [key, position, built fraction, finished stages, stage count] for this planet.
+func megas(wi: int) -> Array:
+	var out: Array = []
+	for key in g.S.mega:
+		var m: Dictionary = g.S.mega[key]
+		if int(m.planet) != wi or not MEGA_POS.has(key):
+			continue
+		var stages: int = g.db.mega_by_key[key].stages.size()
+		var done := int(m.stage)
+		var frac := (done + float(m.progress) if m.funded else float(done)) / stages
+		out.append([key, MEGA_POS[key], frac, done, stages])
+	return out
+
+## Megastructures assemble piece by piece as their stages are funded.
+func draw_megas(v, wi: int):
+	for me in megas(wi):
+		var key: String = me[0]
+		var pos: Vector2 = me[1]
+		var frac: float = me[2]
+		if not g.drawer.visible(pos, 300):
+			continue
+		match key:
+			"logistics_gate":
+				var segs := 24
+				for k in range(segs):
+					var f := float(k) / segs
+					if f >= frac:
+						continue
+					var a := k * TAU / segs
+					v.put("vx_mega_gate_seg", pos + Vector2.from_angle(a) * 130.0, a + PI / 2)
+			"industrial_ring":
+				var n := int(frac * 8.0 + 0.999)
+				for k in range(n):
+					v.put("vx_mega_ring_seg", pos + Vector2((k - 3.5) * 52.0, 0), 0.0)
+			_:
+				var model := "vx_struct_shipyard" if key == "orbital_shipyard" else "vx_refinery"
+				var parts := maxi(1, int(frac * 4.0 + 0.999))
+				for k in range(parts):
+					var off := Vector2((k % 2 - 0.5) * 120.0, (k / 2 - 0.5) * 100.0)
+					v.put(model, pos + off, 0.0, 0.85)
 
 func hull_half_length() -> float:
 	return layer.size_of(hull_name()).x * 0.56
@@ -514,7 +567,7 @@ func carve(r: Dictionary, frac: float):
 			data[best * 4 + 1] = interior(vd, s, n, bi, bj, nh)
 		st.removed += 1.0
 		touched = touched.merge(Rect2i(bi - 2, bj - 2, 5, 5))
-		spawn_debris(r, bi, bj, n, old_mat)
+		spawn_debris(r, bi, bj, n, old_mat, nh + 1.0)
 	bake_ao(data, hs, n, touched)
 	st.tex.update(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data))
 
@@ -549,23 +602,122 @@ func impact_point(r: Dictionary) -> Vector2:
 		best = r.p + (g.S.player - r.p).normalized() * float(r.size) * 0.7
 	return best
 
-var pal_cache: Image
-func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int):
-	if g.parts.size() > 600 or randf() > 0.55:
+# --------------------------------------------------------- voxel debris
+# Real cubes knocked off the rocks as they are lasered and ground down. Each
+# tumbles away from the impact; rock cubes then burn up (glow, shrink, gone),
+# ore cubes near the player are tractored into the hull as collected ore.
+# Pooled and capped so a big fleet mining at once stays cheap.
+
+const MAX_DEBRIS := 420
+const M_EMBER := 49
+const M_MOLTEN := 31
+var debris: Array = []      # {p, z, v, vz, a, av, m, tint, s, life, max, ore, hot}
+var debris_i := 0
+var cube_tex := {}          # "mat|size" -> ImageTexture
+var last_t := -1.0
+
+func cube(m: int, size: int) -> Texture2D:
+	var key := "%d|%d" % [m, size]
+	if cube_tex.has(key):
+		return cube_tex[key]
+	var n := size + 2
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(size):
+		for x in range(size):
+			# a bevelled cube: corners a voxel lower so it reads as a chunk
+			var edge := (x == 0 or x == size - 1) and (y == 0 or y == size - 1) and size > 2
+			img.set_pixel(x + 1, y + 1, Color8(size - (1 if edge else 0), m, 225, 255))
+	cube_tex[key] = ImageTexture.create_from_image(img)
+	return cube_tex[key]
+
+func add_debris(d: Dictionary):
+	d.max = d.life
+	if debris.size() < MAX_DEBRIS:
+		debris.append(d)
+	else:
+		debris[debris_i] = d
+		debris_i = (debris_i + 1) % MAX_DEBRIS
+
+## A voxel carved off rock `r` at column (i, j), height h (voxels): throw it.
+func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
+	if g.settings.get("motion", false) and randf() < 0.6:
 		return
 	var local := (Vector2(i, j) + Vector2(0.5, 0.5) - Vector2(n, n) * 0.5) * VOXEL
 	var p: Vector2 = r.p + local.rotated(float(r.spin))
 	var out: Vector2 = (p - r.p).normalized()
-	var col: Color
-	if m >= 240:
-		col = g.res_color(int(r.type) if m != 242 else maxi(0, int(r.get("sec", -1)))).lightened(0.2)
-	else:
-		if pal_cache == null:
-			pal_cache = load("res://assets/voxel/palette.png").get_image()
-		col = pal_cache.get_pixel(m, 0) * 0.9
-	g.part(p, out.rotated(randf_range(-0.8, 0.8)) * randf_range(12, 45) + Vector2(randf_range(-6, 6), randf_range(-6, 6)), randf_range(0.6, 1.4), col, VOXEL * randf_range(1.0, 2.0))
+	var imp := impact_point(r)
+	var away: Vector2 = (p - imp).normalized() if p.distance_to(imp) > 0.5 else out
+	var ore := m >= 240
+	var tint := 0.0
+	if ore:
+		tint = float(int(r.type) if m != 242 else maxi(0, int(r.get("sec", -1)))) / 255.0
+	var lasered: bool = not g.beams.is_empty() and p.distance_to(imp) < 30.0
+	add_debris({"p": p, "z": h * VOXEL, "v": (away * 0.7 + out * 0.3).normalized().rotated(randf_range(-0.6, 0.6)) * randf_range(18, 60),
+		"vz": randf_range(8, 40), "a": randf() * TAU, "av": randf_range(-9, 9), "m": m, "tint": tint,
+		"s": 1 if randf() < 0.7 else 2, "life": randf_range(0.9, 1.8), "max": 0.0, "ore": ore,
+		"hot": randf_range(0.2, 0.5) if lasered and not ore and randf() < 0.3 else 0.0})
 
-## A rock that vanished since the last frame broke apart: throw voxels.
+## Step the debris (called once per redraw; dt from the game clock).
+func step_debris():
+	var t: float = g.time
+	var dt := clampf(t - last_t, 0.0, 0.1) if last_t >= 0.0 else 0.0
+	last_t = t
+	if dt <= 0.0:
+		return
+	var pl: Vector2 = g.S.player
+	var keep: Array = []
+	for d in debris:
+		d.life -= dt
+		if d.life <= 0.0:
+			if d.ore and d.get("pulled", false):
+				halo_q.append([d.p, 0.3])
+			continue
+		var drag := pow(0.35, dt)
+		d.v *= drag
+		d.p += d.v * dt
+		d.z = maxf(0.0, d.z + d.vz * dt)
+		d.vz *= drag
+		d.a += d.av * dt
+		d.hot = maxf(0.0, float(d.hot) - dt)
+		if d.ore:
+			# ore cubes drift to the player's ship when it's close and pull them in
+			var to: Vector2 = pl - d.p
+			if to.length() < 240.0 and has_hull():
+				d.pulled = true
+				d.v += to.normalized() * 420.0 * dt
+				d.vz -= d.z * 3.0 * dt
+				if to.length() < 14.0:
+					halo_q.append([d.p, 0.5])
+					continue
+				d.life = maxf(d.life, 0.2)
+		keep.append(d)
+	debris = keep
+	debris_i = 0
+
+var halo_q: Array = []   # [pos, strength] collection flashes for the fx layer
+
+func draw_debris(v):
+	for d in debris:
+		if not g.drawer.visible(d.p, 10):
+			continue
+		var f: float = clampf(float(d.life) / maxf(0.01, d.max), 0.0, 1.0)
+		var m: int = int(d.m)
+		var sc := 1.0
+		if not d.ore:
+			# burn-up: the last 40% of a rock cube's life it glows and shrinks away
+			if f < 0.28:
+				m = M_EMBER if f > 0.1 else M_MOLTEN
+				sc = maxf(0.2, f / 0.28)
+			if d.hot > 0.0:
+				m = M_MOLTEN
+		else:
+			sc = 1.0 if f > 0.2 else maxf(0.3, f / 0.2)
+		v.put_tex(cube(m, int(d.s)), d.p, d.a, sc, Color(d.tint, 0, 0, 1), float(d.s) + 1.0, d.z, d.p.y + d.z * 0.01)
+
+## A rock that vanished since the last frame broke apart: it bursts into
+## a shower of cubes from its body plus a flash and shock ring.
+var shocks: Array = []   # [pos, radius, age]
 func burst_destroyed(alive: Dictionary):
 	for id in seen_rocks.keys():
 		if alive.has(id):
@@ -577,13 +729,17 @@ func burst_destroyed(alive: Dictionary):
 		var size: float = info[1]
 		if not g.drawer.visible(p, size):
 			continue
-		var c: Color = g.res_color(int(info[2]))
-		for k in range(int(clampf(size * 0.8, 10, 50))):
+		shocks.append([p, size, 0.0])
+		var tint := float(int(info[2])) / 255.0
+		for k in range(int(clampf(size * 1.1, 14, 70))):
 			var a := randf() * TAU
-			var rr := randf() * size * 0.8
-			var col := Color(0.42, 0.38, 0.35) if randf() < 0.7 else c
-			g.part(p + Vector2.from_angle(a) * rr, Vector2.from_angle(a) * randf_range(15, 70), randf_range(0.8, 1.8), col, VOXEL * randf_range(1.2, 2.6))
-
+			var rr := sqrt(randf()) * size * 0.8
+			var ore := randf() < 0.25
+			add_debris({"p": p + Vector2.from_angle(a) * rr, "z": randf_range(0.0, size * 0.6), "v": Vector2.from_angle(a) * randf_range(25, 95),
+				"vz": randf_range(-10, 50), "a": randf() * TAU, "av": randf_range(-12, 12), "m": 240 if ore else 33 + randi() % 4,
+				"tint": tint if ore else 0.0, "s": 1 + randi() % 3, "life": randf_range(1.0, 2.2), "max": 0.0, "ore": ore,
+				"hot": randf_range(0.0, 0.35) if randf() < 0.3 else 0.0})
+		
 # ------------------------------------------------------------- additive fx
 
 func draw_fx():
@@ -606,6 +762,23 @@ func draw_fx():
 			var psc := clampf(layer.size_of(nm).x / 70.0, 0.45, 1.4)
 			for p in layer.anchor(nm, "engine", u.p, float(u.angle)):
 				plume(p, Vector2.from_angle(float(u.angle) + PI), float(R.get("th", 0.0)), Color(0.3, 0.6, 1.0), psc)
+	# rock break-up: flash and an expanding dust ring; hot cubes glow
+	var keep_s: Array = []
+	for sh in shocks:
+		sh[2] += 1.0 / 60.0
+		var k: float = sh[2] / 0.6
+		if k < 1.0:
+			fx.draw_arc(sh[0], sh[1] * (0.6 + 1.6 * k), 0, TAU, 32, Color(1.0, 0.7, 0.4, 0.35 * (1.0 - k)), 3.0 * (1.0 - k) + 1.0)
+			halo(sh[0], sh[1] * (1.0 - k) * 0.9, Color(1.0, 0.6, 0.3), 0.5 * (1.0 - k))
+			keep_s.append(sh)
+	shocks = keep_s
+	for hq in halo_q:
+		halo(hq[0], 6.0, Color(0.3, 0.95, 1.0), hq[1])
+	halo_q.clear()
+	for d in debris:
+		if not d.ore and (d.hot > 0.0 or d.life / maxf(0.01, d.max) < 0.28) and g.drawer.visible(d.p, 10):
+			var lp: Vector2 = d.p - Vector2(0, d.z * layer.view_tan)
+			halo(lp, 2.5 + d.s, Color(1.0, 0.5, 0.15), 0.35)
 	# beam bloom
 	for b in g.beams:
 		var a: Vector2 = b[0]
@@ -654,6 +827,16 @@ func draw_fx():
 					k3 += 1
 				for e in layer.anchor("vx_crusher", "emitters", c, 0.0):
 					halo(e, 6.0, Color(0.3, 0.95, 0.85), 0.25 + 0.2 * sin(t * 6.0))
+	# megastructures: a finished gate ripples; unbuilt gate arc shows as scaffold
+	if has_megas():
+		for me in megas(int(g.S.current)):
+			if me[0] == "logistics_gate" and g.drawer.visible(me[1], 300):
+				var gp: Vector2 = me[1]
+				fx.draw_arc(gp, 130.0, TAU * float(me[2]), TAU, 32, Color(0.4, 0.6, 0.8, 0.12), 2.0)
+				if int(me[3]) >= int(me[4]):
+					for k in range(6):
+						var r := fmod(t * 40.0 + k * 20.0, 120.0)
+						fx.draw_arc(gp, r, 0, TAU, 32, Color(0.35, 0.8, 1.0, 0.25 * (1.0 - r / 120.0)), 3.0)
 	# gravity clamps: a cyan field ties each cargo pod to the hull, brighter as the hold fills
 	if has_hull():
 		var ang2 := float(g.S.facing)
