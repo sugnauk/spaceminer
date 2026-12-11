@@ -91,7 +91,8 @@ func draw_layer(v):
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
-	if has_station() and d.visible(Vector2.ZERO, 260):
+	apply_livery(wi)
+	if has_station() and d.visible(Vector2.ZERO, 520):
 		draw_station(v, w)
 	if has_megas():
 		draw_megas(v, wi)
@@ -201,7 +202,7 @@ func draw_struct(v, b: Dictionary):
 	var s = v.sprite(name)
 	var p: Vector2 = b.p
 	var working := str(b.get("status", "")) in ["working", "researching"]
-	v.put(name, p, 0.0)
+	v.put(name, p, 0.0, 1.0, liv)
 	draw_parts(v, s, p, 1.0, working)
 	for f in v.anchor(name, "furnace", p, 0.0) + v.anchor(name, "core", p, 0.0):
 		var fl := 0.85 + 0.15 * sin(g.time * 11.0)
@@ -226,18 +227,21 @@ func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
 			a = deg_to_rad(lerpf(float(sw[0]), float(sw[1]), smoothstep(0.1, 0.9, k)) if working else float(pt.get("rest_deg", sw[0])))
 		if pt.has("pivot"):
 			at -= (Vector2(pt.pivot[0], pt.pivot[1]) * sc).rotated(a)
-		v.put(str(pt.sprite), at, a, sc, Color(0, 0, 0, 1), lift, o + 0.1)
+		v.put(str(pt.sprite), at, a, sc, liv, lift, o + 0.1)
 
 ## The hub station, its rotating radar and the modules it grows with level.
 func draw_station(v, w: Dictionary):
-	v.put("vx_station", Vector2.ZERO, 0.0)
+	var lk := look(int(g.S.current))
+	v.put("vx_station", Vector2.ZERO, 0.0, 1.0, liv)
 	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, 1.0, true)
 	draw_links(v, w)
 	var lvl: int = g.drawer.station_level(w)
-	for i in range(mini(lvl, HUB_MODULES.size())):
-		for m in HUB_MODULES[i]:
+	var mods: Array = lk.mods
+	for i in range(mini(lvl, mods.size())):
+		for m in mods[i]:
 			if v.has_sprite(m[0]):
-				v.put(m[0], m[1], 0.0, m[2])
+				v.put(m[0], m[1], 0.0, m[2], liv)
+	draw_settlement(v, lk, lvl)
 	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0):
 		v.add_light(b, 30.0, 60.0, Color(1.0, 0.85, 0.6), 0.6)
 
@@ -271,6 +275,9 @@ func draw_links(v, w: Dictionary):
 	if not v.has_sprite("vx_link_tube"):
 		return
 	var t: float = g.time
+	var style := str(look(int(g.S.current)).link)
+	cable_fx.clear()
+	pipe_fx.clear()
 	for l in links(w):
 		var a: Vector2 = l[0]
 		var e: Vector2 = l[1]
@@ -282,12 +289,22 @@ func draw_links(v, w: Dictionary):
 			continue
 		if not g.drawer.visible((a + e) * 0.5, L * 0.5 + 40.0):
 			continue
+		if style == "cable" and v.has_sprite("vx_link_cablepylon"):
+			draw_cableway(v, a, e, l[2], int(l[4]))
+			continue
+		var seg: String = {"bridge": "vx_link_bridge", "pipe": "vx_link_pipe"}.get(style, "vx_link_tube")
+		if not v.has_sprite(seg):
+			seg = "vx_link_tube"
 		var n := maxi(1, int(ceil(L / LINK_SEG)))
 		var step := L / n
 		for i in range(n):
 			var c := a + dir * (step * (i + 0.5))
-			v.put("vx_link_tube", c, ang, 1.0, Color(0, 0, 0, 1), 0.0, c.y)
-		v.put("vx_link_pylon", e, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, e.y + 0.05)
+			v.put(seg, c, ang, 1.0, liv, 0.0, c.y)
+		v.put("vx_link_pylon", e, 0.0, 1.0, liv, 0.0, e.y + 0.05)
+		if seg == "vx_link_pipe":
+			# pipelines carry pulses of product instead of trams
+			pipe_fx.append([a, e, 0.5 if l[2] else 0.2, int(l[4])])
+			continue
 		# trams shuttle back and forth; a working building gets a second car
 		var cars := 2 if l[2] else 1
 		var speed := 0.32 if l[2] else 0.16
@@ -894,6 +911,8 @@ func draw_fx():
 					halo(l, 6.0, Color(1.0, 0.75, 0.35), 0.6)
 				i += 1
 	# hub docking ring chase lights and crusher hazard strips
+	if has_station():
+		draw_settlement_fx(look(int(g.S.current)))
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
 		var k2 := 0
 		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0):
@@ -968,3 +987,287 @@ func halo(p: Vector2, r: float, col: Color, a: float):
 	fx.draw_circle(p, r, Color(col, a * 0.18))
 	fx.draw_circle(p, r * 0.55, Color(col, a * 0.3))
 	fx.draw_circle(p, r * 0.22, Color(col.lightened(0.5), a * 0.6))
+
+# ------------------------------------------------------- faction ships & fx
+# Helpers for the factions/combat code. Ships go in the voxel layer (call
+# from draw_layer hooks); beams, bolts and plumes go in the additive fx layer
+# (call from draw_fx hooks or queue them). Styles come from faction_style.gd.
+
+const FStyle = preload("res://src/faction_style.gd")
+
+## Draw a faction warship of a class; returns the model name used.
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0) -> String:
+	var name := FStyle.ship(fac, cls)
+	v.put(name, pos, ang, 1.0, Color(0, 0, clampf(flash, 0.0, 1.0), 1))
+	return name
+
+## Engine plumes for a faction ship (fx layer).
+func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
+	var st: Dictionary = FStyle.fx(fac).plume
+	var sc := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(st.len)
+	var back := Vector2.from_angle(ang + PI)
+	for p in layer.anchor(name, "engine", pos, ang):
+		faction_plume(p, back, th, st, sc)
+
+func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: float):
+	var col: Color = st.col
+	match str(st.shape):
+		"flare":
+			plume(p, back, th * 0.7, col, sc * 1.35)
+		"ragged":
+			plume(p + back.orthogonal() * randf_range(-1.0, 1.0), back, th * randf_range(0.6, 1.1), col, sc)
+		"ring":
+			plume(p, back, th, col, sc * 0.8)
+			fx.draw_arc(p, 4.0 * sc, 0, TAU, 12, Color(col, 0.35 * maxf(0.3, th)), 1.0)
+		_:
+			plume(p, back, th, col, sc)
+
+## A continuous weapon beam from a to e (fx layer).
+func faction_beam(fac: String, a: Vector2, e: Vector2, power := 1.0):
+	var st: Dictionary = FStyle.fx(fac).beam
+	var col: Color = st.col
+	var w := float(st.width) * power
+	match str(st.shape):
+		"pulse":
+			var n := int(a.distance_to(e) / 10.0)
+			for k in range(n):
+				if (k + int(g.time * 30.0)) % 3 == 0:
+					fx.draw_line(a.lerp(e, float(k) / n), a.lerp(e, float(k + 1) / n), Color(col, 0.8), w * 1.6)
+		"twin":
+			var off := (e - a).orthogonal().normalized() * w * 1.2
+			for s in [-1.0, 1.0]:
+				fx.draw_line(a + off * s, e + off * s * 0.3, Color(col, 0.18), w * 3.0)
+				fx.draw_line(a + off * s, e + off * s * 0.3, Color(st.core, 0.85), w * 0.6)
+		"lance":
+			fx.draw_line(a, e, Color(col, 0.15), w * 5.0)
+			fx.draw_line(a, e, Color(col, 0.45), w * 2.0)
+			fx.draw_line(a, e, Color(st.core, 0.9), w * 0.8)
+			var L := a.distance_to(e)
+			for k in range(int(L / 40.0)):
+				var f := fmod(float(k) * 40.0 + g.time * 220.0, L) / L
+				fx.draw_arc(a.lerp(e, f), w * 2.2, 0, TAU, 10, Color(col, 0.5), 1.0)
+		"chain":
+			var pts := PackedVector2Array([a])
+			var n2 := 6
+			for k in range(1, n2):
+				pts.append(a.lerp(e, float(k) / n2) + (e - a).orthogonal().normalized() * randf_range(-6, 6))
+			pts.append(e)
+			fx.draw_polyline(pts, Color(col, 0.25), w * 3.0)
+			fx.draw_polyline(pts, Color(st.core, 0.9), w * 0.7)
+		_:
+			fx.draw_line(a, e, Color(col, 0.15), w * 4.5)
+			fx.draw_line(a, e, Color(st.core, 0.9), w * 0.8)
+	halo(e, 6.0 + w * 2.5, FStyle.fx(fac).hit.col, 0.5)
+
+## A projectile at p moving along dir (fx layer).
+func faction_bolt(fac: String, p: Vector2, dir: Vector2):
+	var st: Dictionary = FStyle.fx(fac).bolt
+	var col: Color = st.col
+	var d := dir.normalized()
+	match str(st.style):
+		"plasma":
+			halo(p, float(st.size) * 2.5, col, 0.8)
+		"slug":
+			fx.draw_line(p - d * float(st.len), p, Color(col, 0.35), float(st.size))
+			fx.draw_circle(p, float(st.size) * 0.6, Color(1.0, 0.95, 0.8, 0.9))
+		"needle":
+			fx.draw_line(p - d * float(st.len), p, Color(col, 0.8), float(st.size))
+		_:
+			fx.draw_line(p - d * float(st.len), p, Color(col, 0.6), float(st.size) * 1.5)
+			fx.draw_line(p - d * float(st.len) * 0.5, p, Color(1, 1, 0.9, 0.9), float(st.size) * 0.6)
+
+## Concord shield shimmer around a ship (fx layer); hit 0..1 brightens it.
+func faction_shield(fac: String, pos: Vector2, radius: float, hit := 0.0):
+	var st = FStyle.fx(fac).shield
+	if st == null:
+		return
+	fx.draw_arc(pos, radius, 0, TAU, 32, Color(st.col, float(st.alpha) + hit * 0.5), 1.5 + hit * 2.0)
+
+# ------------------------------------------------------------ settlements
+# Every planet's station is the same hub, themed per settlement: a livery
+# colour on the safety paint of the hub, buildings and connectors, a module
+# mix, a connector style, decor props in the ring gaps and one landmark out
+# past the outer ring. The colony template (factions colonies) drives it when
+# there is one; otherwise the planet's environment and seed do.
+
+const LIVERY_SLOT := 63      # tints slot written with the current livery
+const LIVERIES := {
+	"orange": Color("#e0631c"), "crimson": Color("#c8303a"), "gold": Color("#d9a522"),
+	"teal": Color("#1fa89a"), "sky": Color("#3a8fd8"), "violet": Color("#8a4ad0"),
+	"lime": Color("#7cba2a"), "magenta": Color("#d03a8a"), "ochre": Color("#c08a3a"),
+	"steel": Color("#7d8a99"), "indigo": Color("#4a5ad0"), "aqua": Color("#2ab8d0"),
+}
+## Colony templates: livery, landmark, connector style, decor pool, module pool.
+const THEMES := {
+	"foundry": ["orange", "vx_lm_forge", "pipe", ["vx_dec_tanks", "vx_dec_crates", "vx_dec_radiator", "vx_dec_hab"], ["vx_struct_depot", "vx_struct_power", "vx_struct_factory"]],
+	"bazaar": ["magenta", "vx_lm_bazaar", "bridge", ["vx_dec_billboard", "vx_dec_pad", "vx_dec_crates", "vx_dec_hab"], ["vx_struct_terminal", "vx_struct_tradeport", "vx_struct_depot"]],
+	"spire": ["gold", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_billboard", "vx_dec_hab", "vx_dec_pad"], ["vx_struct_terminal", "vx_struct_lab", "vx_struct_power"]],
+	"bastion": ["crimson", "vx_lm_bastion", "tube", ["vx_dec_pdturret_base", "vx_dec_radiator", "vx_dec_antenna", "vx_dec_crates"], ["vx_struct_power", "vx_struct_depot", "vx_struct_shipyard"]],
+	"habitat": ["teal", "vx_lm_greenhouse", "bridge", ["vx_dec_greenhouse", "vx_dec_hab", "vx_dec_pad", "vx_dec_antenna"], ["vx_struct_lab", "vx_struct_terminal", "vx_struct_power"]],
+}
+## No colony yet: the planet's environment sets the theme.
+const ENV_THEMES := {
+	"temperate": ["orange", "vx_lm_statue", "tube", ["vx_dec_hab", "vx_dec_pad", "vx_dec_greenhouse", "vx_dec_crates"]],
+	"volcanic": ["crimson", "vx_lm_forge", "pipe", ["vx_dec_radiator", "vx_dec_tanks", "vx_dec_crates", "vx_dec_hab"]],
+	"frozen": ["sky", "vx_lm_icetower", "cable", ["vx_dec_tanks", "vx_dec_radiator", "vx_dec_hab", "vx_dec_antenna"]],
+	"crystalline": ["violet", "vx_lm_megadish", "bridge", ["vx_dec_antenna", "vx_dec_hab", "vx_dec_crates", "vx_dec_billboard"]],
+	"gas": ["teal", "vx_lm_habring", "tube", ["vx_dec_tanks", "vx_dec_pad", "vx_dec_hab", "vx_dec_radiator"]],
+	"rogue": ["steel", "vx_lm_megadish", "tube", ["vx_dec_antenna", "vx_dec_radiator", "vx_dec_hab", "vx_dec_pdturret_base"]],
+	"metallic": ["gold", "vx_lm_statue", "pipe", ["vx_dec_crates", "vx_dec_tanks", "vx_dec_hab", "vx_dec_pad"]],
+	"anomalous": ["magenta", "vx_lm_megadish", "cable", ["vx_dec_antenna", "vx_dec_billboard", "vx_dec_hab", "vx_dec_radiator"]],
+	"desert": ["ochre", "vx_lm_solarfarm", "bridge", ["vx_dec_crates", "vx_dec_pad", "vx_dec_hab", "vx_dec_radiator"]],
+	"ocean": ["aqua", "vx_lm_habring", "bridge", ["vx_dec_greenhouse", "vx_dec_pad", "vx_dec_hab", "vx_dec_tanks"]],
+	"toxic": ["lime", "vx_lm_greenhouse", "pipe", ["vx_dec_greenhouse", "vx_dec_tanks", "vx_dec_hab", "vx_dec_radiator"]],
+	"magnetic": ["indigo", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_hab", "vx_dec_pad", "vx_dec_radiator"]],
+}
+const MOD_POOL := ["vx_struct_power", "vx_struct_terminal", "vx_struct_depot"]
+const MOD_SLOTS := [[Vector2(-92, -34), Vector2(92, -34)], [Vector2(-96, 40), Vector2(96, 40)], [Vector2(-58, -86), Vector2(58, -86)]]
+## Decor sits in the inner ring's gaps (between ring-0 building slots).
+const DECOR_SLOTS := [Vector2(130, 75), Vector2(-130, 75), Vector2(-130, -75), Vector2(130, -75)]
+
+var liv := Color(0, 0, 0, 1)   # tint colour that selects the livery slot
+var looks := {}                # cache key -> look
+var livery_applied := Color(0, 0, 0, 0)
+var cable_fx: Array = []       # [a, e] cable spans (ground positions) this frame
+var pipe_fx: Array = []        # [a, e, speed, uid] pipelines this frame
+
+## Colony info from the factions thread when present.
+func colony_info(wi: int) -> Dictionary:
+	var c = g.get("colonies")
+	if c != null and c.has_method("colony_look"):
+		var d = c.colony_look(wi)
+		if d is Dictionary and int(d.get("stage", 0)) > 0:
+			return d
+	return {}
+
+func look(wi: int) -> Dictionary:
+	var col := colony_info(wi)
+	var key := str(wi) + "|" + str(col.get("template", "")) + "|" + str(col.get("form", "")) + "|" + str(col.get("stage", 0))
+	if looks.has(key):
+		return looks[key]
+	var pl: Dictionary = g.db.planets[wi]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(col.get("seed", int(pl.get("seed", wi * 977)))) * 31 + 7
+	var th: Array = THEMES.get(str(col.get("template", "")), [])
+	if th.is_empty():
+		th = ENV_THEMES.get(str(pl.type), ENV_THEMES.temperate)
+	var lk := {"livery": str(th[0]), "landmark": str(th[1]), "link": str(th[2])}
+	if wi == 0 and col.is_empty():
+		lk.livery = "orange"
+		lk.link = "tube"
+	if str(col.get("form", "")) == "ring":
+		lk.landmark = "vx_lm_habring"
+	# modules: one model per level, mirrored pair, drawn from the theme's pool
+	var pool: Array = th[4] if th.size() > 4 else MOD_POOL
+	var mods: Array = []
+	var off := rng.randi() % pool.size()
+	for i in range(MOD_SLOTS.size()):
+		var m: String = pool[(off + i) % pool.size()]
+		if not layer.has_sprite(m):
+			m = MOD_POOL[i]
+		var sc := 0.42 if m != "vx_struct_shipyard" else 0.3
+		mods.append([[m, MOD_SLOTS[i][0], sc], [m, MOD_SLOTS[i][1], sc]])
+	lk["mods"] = mods
+	# decor: shuffled theme pool across the ring gaps, grown with station level
+	var dpool: Array = (th[3] as Array).duplicate()
+	for i in range(dpool.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var tmp = dpool[i]
+		dpool[i] = dpool[j]
+		dpool[j] = tmp
+	var decor: Array = []
+	for i in range(DECOR_SLOTS.size()):
+		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i], (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
+	lk["decor"] = decor
+	# landmark above the hub, past the outer ring, on the clear planet side
+	# (the belt and the megastructures lie below)
+	var la := deg_to_rad([-60.0, -76.0, -104.0, -120.0][rng.randi() % 4])
+	lk["land_pos"] = Vector2.from_angle(la) * 390.0
+	lk["land_ang"] = [0.0, PI * 0.5, PI, PI * 1.5][rng.randi() % 4]
+	# a pair of small props flank the landmark
+	var side := Vector2.from_angle(la).orthogonal()
+	lk["flank"] = [["vx_dec_pad" if rng.randf() < 0.5 else dpool[0], lk.land_pos + side * 110.0], [dpool[1 % dpool.size()], lk.land_pos - side * 110.0]]
+	looks[key] = lk
+	return lk
+
+func apply_livery(wi: int):
+	var c: Color = LIVERIES.get(str(look(wi).livery), LIVERIES.orange)
+	if c != livery_applied:
+		layer.set_tint(LIVERY_SLOT, c)
+		livery_applied = c
+	liv = Color(float(LIVERY_SLOT) / 255.0, 0, 0, 1)
+
+func livery_color() -> Color:
+	return livery_applied if livery_applied.a > 0.0 else LIVERIES.orange
+
+func draw_settlement(v, lk: Dictionary, lvl: int):
+	var nd := mini(DECOR_SLOTS.size(), 1 + lvl)
+	for i in range(nd):
+		var d: Array = lk.decor[i]
+		if v.has_sprite(d[0]) and g.drawer.visible(d[1], 40):
+			v.put(d[0], d[1], d[2], 1.0, liv)
+	var lp: Vector2 = lk.land_pos
+	if v.has_sprite(lk.landmark) and g.drawer.visible(lp, 120):
+		v.put(lk.landmark, lp, lk.land_ang, 1.0, liv)
+		for b in v.anchor(lk.landmark, "beacon", lp, lk.land_ang):
+			v.add_light(b, 40.0, 90.0, livery_color().lightened(0.3), 0.5)
+	for f in lk.flank:
+		if v.has_sprite(f[0]) and g.drawer.visible(f[1], 40):
+			v.put(f[0], f[1], 0.0, 1.0, liv)
+
+const CABLE_LIFT := 40.0     # cable height above the plane (world units)
+const CAR_LIFT := 30.0       # gondola centre height
+
+## Cable-car line: pylons at both ends, gondolas shuttling under the cable.
+func draw_cableway(v, a: Vector2, e: Vector2, working: bool, uid: int):
+	var dir := (e - a).normalized()
+	var ang := dir.angle()
+	var L := a.distance_to(e)
+	var p0 := a + dir * 8.0
+	v.put("vx_link_cablepylon", p0, ang, 1.0, liv, 0.0, p0.y + 0.05)
+	v.put("vx_link_cablepylon", e, ang, 1.0, liv, 0.0, e.y + 0.05)
+	cable_fx.append([p0, e])
+	if not v.has_sprite("vx_link_cablecar"):
+		return
+	var cars := 2 if working else 1
+	var speed := 0.22 if working else 0.11
+	for c2 in range(cars):
+		var ph := fmod(g.time * speed * 60.0 / maxf(L, 40.0) + float(uid) * 0.37 + c2 * 0.5, 2.0)
+		var f := ph if ph < 1.0 else 2.0 - ph
+		f = smoothstep(0.0, 1.0, f) * 0.84 + 0.08
+		var tp := p0.lerp(e, f)
+		var sag := sin(f * PI) * 4.0
+		v.put("vx_link_cablecar", tp, ang, 1.0, liv, CAR_LIFT - sag, tp.y + 0.3)
+
+## Glow for settlement pieces: cables, pipeline pulses, landmark lights.
+func draw_settlement_fx(lk: Dictionary):
+	var t: float = g.time
+	var vt: float = layer.view_tan
+	for cb in cable_fx:
+		var a: Vector2 = cb[0] - Vector2(0, CABLE_LIFT * vt)
+		var e: Vector2 = cb[1] - Vector2(0, CABLE_LIFT * vt)
+		var prev := a
+		for i in range(1, 9):
+			var f := i / 8.0
+			var q := a.lerp(e, f) + Vector2(0, sin(f * PI) * 4.0 * vt)
+			fx.draw_line(prev, q, Color(0.55, 0.6, 0.65, 0.5), 1.0)
+			prev = q
+	for pf in pipe_fx:
+		var a2: Vector2 = pf[0]
+		var e2: Vector2 = pf[1]
+		var L := a2.distance_to(e2)
+		var n := maxi(1, int(L / 60.0))
+		for i in range(n):
+			var f := fmod(t * float(pf[2]) * 60.0 / maxf(L, 40.0) + float(i) / n + pf[3] * 0.13, 1.0)
+			var q := a2.lerp(e2, f) - Vector2(0, 7.0 * vt)
+			halo(q, 5.0, livery_color().lightened(0.4), 0.45)
+	var lp: Vector2 = lk.land_pos
+	if layer.has_sprite(lk.landmark) and g.drawer.visible(lp, 120):
+		var i2 := 0
+		for l in layer.anchor(lk.landmark, "lights", lp, lk.land_ang):
+			if fmod(t * 0.8 + i2 * 0.61, 2.2) < 0.3:
+				halo(l, 5.0, Color(1.0, 0.8, 0.45), 0.5)
+			i2 += 1
+		var bc: Array = layer.anchor(lk.landmark, "beacon", lp, lk.land_ang)
+		if not bc.is_empty() and fmod(t + 0.7, 1.8) < 0.2:
+			halo(bc[0], 11.0, livery_color().lightened(0.3), 0.8)

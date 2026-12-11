@@ -67,7 +67,7 @@ const C_STEEL := Color("#3d4859")
 const C_GUN := Color("#1c232e")
 const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"]]
+	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -793,7 +793,7 @@ func toggle(t: String):
 
 func open(t: String):
 	tab = t
-	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military"]:
+	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military", "colonies"]:
 		last_tab = t
 	win.show()
 	refresh()
@@ -825,7 +825,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
 	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
@@ -845,6 +845,7 @@ func refresh():
 		"galaxy": build_galaxy()
 		"factions": build_factions()
 		"military": build_military()
+		"colonies": build_colonies()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -1281,6 +1282,48 @@ func build_factions():
 	body.add_child(wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, C_DIM, 760))
 
 var war_fleet := 0
+
+## Colonies window: found a colony from a template, raise hubs, set taxes.
+func build_colonies():
+	var co = g.colonies
+	var wi := int(g.S.current)
+	body.add_child(wrap_lbl("Settle a planet where you hold %d sectors. Colonies live in space, as orbital stations, ring habitats or colonies dug into large asteroids. Each colony follows a template that sets its bonus and its station's look. Population grows when you supply Fuel cells (and Electronics at hubs) and pays taxes, so a planet keeps earning after its belt is cleared. Colonies let you claim sectors two steps from your own; a hub reaches the whole planet and stops factions spreading there. Each hub supports two more colonies (%d of %d used, tax efficiency %d%%)." % [co.COLONY_SECTORS, co.count(1), co.admin_cap(), int(co.efficiency() * 100.0)], 8, C_DIM, 760))
+	var st: int = co.stage(wi)
+	body.add_child(header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
+	if st == 0:
+		var lock: String = co.found_lock(wi)
+		body.add_child(lbl("Founding costs %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost()), 8, C_TEXT))
+		for t in co.ORDER:
+			var d: Dictionary = co.TEMPLATES[t]
+			var b := btn("Found a " + str(d.name) + " " + str(co.FORM_NAMES[co.FORMS[t]]), func(): co.found(wi, t), lock != "", lock if lock != "" else str(d.desc), 8)
+			b.custom_minimum_size = Vector2(240, 30)
+			var info := wrap_lbl(str(d.desc), 8, d.col, 480)
+			body.add_child(hbox([b, info]))
+	else:
+		var c: Dictionary = co.colony(wi)
+		var d: Dictionary = co.TEMPLATES[str(c.template)]
+		body.add_child(lbl(str(d.name) + ": " + str(d.desc), 8, d.col))
+		var pb := bar(240, 8, d.col)
+		add_live(pb, func(): return float(c.pop) / maxf(1.0, co.pop_cap(wi)))
+		body.add_child(hbox([lbl("Population %d of %d" % [int(c.pop), int(co.pop_cap(wi))], 8, C_TEXT), pb]))
+		body.add_child(lbl("Taxes %s CR/s  •  goods supplied %d%%  •  earned %s CR in total" % [g.fmt(co.tax_rate(wi)), int(float(c.get("met", 1.0)) * 100.0), g.fmt(float(c.made))], 8, C_DIM))
+		var pols: Array = ["low", "normal", "high"]
+		var names: Array = []
+		for p in pols:
+			names.append(co.POLICY[p].name)
+		body.add_child(hbox([lbl("Tax policy", 8, C_TEXT), option(names, pols.find(str(c.policy)), func(i): co.set_policy(wi, pols[i]))]))
+		if st == 1:
+			var hl: String = co.hub_lock(wi)
+			body.add_child(btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost()), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
+	body.add_child(header("YOUR SETTLEMENTS"))
+	var any := false
+	for k in range(g.S.worlds.size()):
+		if co.stage(k) > 0:
+			any = true
+			var c2: Dictionary = co.colony(k)
+			body.add_child(lbl("%s  •  %s %s  •  %d people  •  %s CR/s" % [g.db.planets[k].name, co.TEMPLATES[str(c2.template)].name, co.STAGES[co.stage(k)].to_lower(), int(c2.pop), g.fmt(co.tax_rate(k))], 8, co.TEMPLATES[str(c2.template)].col))
+	if not any:
+		body.add_child(lbl("None yet.", 8, C_DIM))
 
 ## Military window: shipyard queue, war fleets and doctrines, salvaged tech.
 func build_military():
@@ -1788,6 +1831,10 @@ func show_offline(rep: Dictionary):
 	if not rep.cleared.is_empty():
 		v.add_child(lbl("Belts cleared: " + ", ".join(rep.cleared), 16, Color("#7be07b")))
 	var mil: Dictionary = rep.get("military", {})
+	if int(mil.get("raids", 0)) > 0:
+		pass
+	if float(rep.get("colony", 0.0)) > 0.0:
+		v.add_child(lbl("Colony taxes: " + g.fmt(float(rep.colony)) + " CR", 16, C_GOLD))
 	if int(mil.get("raids", 0)) > 0:
 		v.add_child(lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 16, C_BAD if float(mil.lost) > 0.0 else C_GOOD))
 	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))

@@ -301,6 +301,7 @@ func offline(elapsed: float) -> Dictionary:
 		if g.S.worlds[wi].done and not was:
 			rep.cleared.append(g.db.planets[wi].name)
 	g.progress.check_contracts()
+	rep.colony = g.colonies.offline(t)
 	# raids while away: never ships or territory, at most a tenth of the earnings
 	rep.military = g.combat.offline(t, float(g.S.credits) - credits0)
 	# the factions' galaxy-level strategy, in coarse steps (never touches yours)

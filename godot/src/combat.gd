@@ -159,7 +159,8 @@ func command_cap() -> int:
 	for wi in range(g.S.worlds.size()):
 		if not g.S.worlds[wi].get("stub", false):
 			n += g.claims.owned_count(wi)
-	return 10 + 2 * n
+	var bonus: int = g.colonies.command_bonus() if g.get("colonies") != null else 0
+	return 10 + 2 * n + bonus
 
 func command_used() -> int:
 	var n := 0
@@ -209,7 +210,8 @@ func step_queue(dt: float):
 		if busy.has(wi):
 			continue  # one hull at a time per shipyard
 		busy[wi] = true
-		q.prog = float(q.prog) + dt / float(cls(str(q.cls)).time)
+		var sp: float = g.colonies.yard_speed(wi) if g.get("colonies") != null else 1.0
+		q.prog = float(q.prog) + dt * sp / float(cls(str(q.cls)).time)
 		if float(q.prog) >= 1.0:
 			n.queue.erase(q)
 			var at: Vector2 = shipyard(wi).get("p", Vector2(0, -120)) if str(q.cls) != "pdturret" else turret_spot(wi)

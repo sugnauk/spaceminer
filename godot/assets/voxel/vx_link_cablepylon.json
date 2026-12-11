@@ -1,0 +1,28 @@
+{
+ "name": "vx_link_cablepylon",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 12,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {
+  "cable": [
+   [
+    0.0,
+    6.0
+   ],
+   [
+    0.0,
+    -6.0
+   ]
+  ],
+  "lights": [
+   [
+    0.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {}
+}

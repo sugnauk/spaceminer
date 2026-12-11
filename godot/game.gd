@@ -14,6 +14,7 @@ const CombatView = preload("res://src/combat_view.gd")
 const Galaxy = preload("res://src/galaxy.gd")
 const GalaxySim = preload("res://src/galaxy_sim.gd")
 const Scenes = preload("res://src/scenes.gd")
+const Colonies = preload("res://src/colonies.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -51,6 +52,7 @@ var combat_view
 var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var scenes                  # view switching and jump transitions
+var colonies
 var audio
 var ui
 var bg
@@ -116,14 +118,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "command": "Command (last window)",
 }
 
 func _ready():
@@ -142,6 +144,7 @@ func _ready():
 	claims = Claims.new(self)
 	factions = Factions.new(self)
 	combat = Combat.new(self)
+	colonies = Colonies.new(self)
 	combat_view = CombatView.new(self)
 	galaxy = Galaxy.new(self)
 	gsim = GalaxySim.new(self)
@@ -211,6 +214,13 @@ func _ready():
 			S.player = claims.centre(int(S.current), int(args[i + 1])) + Vector2(-160, 120)
 			paused = true  # the flight border would pull the ship straight home
 			camera.position = S.player
+		if args[i] == "--colony" and i + 1 < args.size():
+			# dev: settle the current planet with a template, for renders
+			var cw := int(S.current)
+			var cc: Dictionary = colonies.colony(cw)
+			cc.stage = 2 if "--hub" in args else 1
+			cc.template = args[i + 1]
+			cc.pop = 3000.0
 		if args[i] == "--battle":
 			# dev: a shipyard building a destroyer and a fight near the station, for renders
 			var bw := int(S.current)
@@ -244,6 +254,11 @@ func _ready():
 			S.unlocked = maxi(int(S.unlocked), pi + 1)
 			S.permits[str(db.system_of(pi))] = true
 			travel(pi)
+		if args[i] == "--settle":
+			# dev: a grown station ring on the current planet, for renders
+			var sw: Dictionary = world()
+			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
+				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -256,6 +271,9 @@ func _ready():
 				camera.position = S.player
 			if args[i + 1].begins_with("mega"):
 				S.player = [Vector2(-560, 300), Vector2(560, 300), Vector2(0, -540), Vector2(0, 520)][int(args[i + 1].substr(4))]
+				camera.position = S.player
+			if args[i + 1] == "landmark" and vworld != null:
+				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
 				camera.position = S.player
 			if args[i + 1] == "hub":
 				S.player = Vector2(0, 60)
@@ -802,6 +820,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	fleet.step_world(wi, dt, true)
 	combat.step_queue(dt)
 	combat.step_world(wi, dt, true)
+	colonies.step_all(dt)
+	colonies.step_expansion(wi, dt)
 	industry.step_intake(wi, dt)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
 	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
@@ -840,7 +860,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:

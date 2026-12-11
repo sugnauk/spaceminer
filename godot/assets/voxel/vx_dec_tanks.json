@@ -1,0 +1,22 @@
+{
+ "name": "vx_dec_tanks",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 24,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -8.25,
+    -9.75
+   ],
+   [
+    14.25,
+    14.25
+   ]
+  ]
+ },
+ "parts": {}
+}

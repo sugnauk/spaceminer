@@ -1,0 +1,22 @@
+{
+ "name": "vx_dec_radiator",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 20,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -18.75,
+    11.25
+   ],
+   [
+    18.75,
+    -11.25
+   ]
+  ]
+ },
+ "parts": {}
+}
