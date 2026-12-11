@@ -364,3 +364,11 @@ func nearest_exchange(si: int) -> int:
 			bd = d
 			best = e
 	return best
+
+## Where exchange stations stand at a planet (world positions), for docking:
+## every planet of a free-port system has one beside its hub, and Terra keeps
+## the home cluster's starting trading post so shops are open from minute one.
+func exchange_spots(wi: int) -> Array:
+	if wi == 0 or archetype(system_of(wi)) == "commercial":
+		return [Vector2(-560, -110)]
+	return []

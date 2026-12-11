@@ -207,6 +207,7 @@ func test_archetype_effects():
 	ok(g.galaxy.sell_bonus(int(g.db.systems[cm].first)) > 0.0, "free ports pay more for ore")
 	ok(g.galaxy.permit(cm).mats.is_empty(), "free ports need no goods for the permit")
 	ok(g.galaxy.exchanges().has(cm) and g.galaxy.nearest_exchange(0) >= 0, "exchanges are exposed for docking")
+	ok(not g.galaxy.exchange_spots(int(g.db.systems[cm].first)).is_empty() and not g.galaxy.exchange_spots(0).is_empty() and g.galaxy.exchange_spots(1).is_empty(), "exchange stations stand at free ports and Terra")
 	var rl := first_of("relic")
 	ok(g.galaxy.relic_luck(int(g.db.systems[rl].first)) > 1.0, "relic systems improve rare-core luck")
 	ok(g.galaxy.defence_mult(first_of("chokepoint")) > 1.0, "chokepoints favour defenders")

@@ -45,13 +45,15 @@ var trans := {}            # running transition
 var mode := ""             # active mode ("" = the space game)
 var mode_node: Node = null
 var mode_opts := {}
-var stage: Node            # parent of mode scene instances
+var stage: Node2D          # parent of mode scene instances
 var veil: Control
 
 func _init(game):
 	g = game
 	layer = 60
-	stage = Node.new()
+	# a Node2D (not a plain Node) so mounted scenes draw in tree order, under
+	# the veil, and the swap never shows through the sequence
+	stage = Node2D.new()
 	stage.name = "ModeStage"
 	add_child(stage)
 	veil = Veil.new(self)
