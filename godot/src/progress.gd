@@ -7,14 +7,14 @@ var tick := 0.0
 var banner := {}     # current discovery banner for the HUD {text, sub, color, time}
 
 const TUTORIAL := [
-	{"text": "Fly with W A S D (or the arrow keys).", "key": "move"},
-	{"text": "Hold SPACE near an asteroid to mine it, or hold the left mouse button over one.", "key": "mine"},
+	{"text": "Fly with W A S D (or the arrow keys).", "touch": "Drag your left thumb anywhere on the left to fly.", "key": "move"},
+	{"text": "Hold SPACE near an asteroid to mine it, or hold the left mouse button over one.", "touch": "Fly close to an asteroid and hold MINE.", "key": "mine"},
 	{"text": "Fly over the loose ore: your tractor beam pulls it into the hold.", "key": "collect"},
-	{"text": "Return to the station (press R for autopilot) to sell your cargo.", "key": "sell"},
-	{"text": "Press U and buy an upgrade.", "key": "upgrade"},
-	{"text": "Press N (Fleet) and build your first mining drone.", "key": "drone"},
+	{"text": "Return to the station (press R for autopilot) to sell your cargo.", "touch": "Tap HOME to fly back to the station and sell your cargo.", "key": "sell"},
+	{"text": "Press U and buy an upgrade.", "touch": "Tap CMD, open Upgrades and buy one.", "key": "upgrade"},
+	{"text": "Press N (Fleet) and build your first mining drone.", "touch": "In CMD, open Fleet and build your first mining drone.", "key": "drone"},
 	{"text": "Build a collector drone too: drones cut, collectors haul.", "key": "collector"},
-	{"text": "Tutorial complete. Clear the belt, research (T) and grow your industry (I).", "key": "done"},
+	{"text": "Tutorial complete. Clear the belt, research (T) and grow your industry (I).", "touch": "Tutorial complete. Clear the belt, then research and grow your industry from CMD.", "key": "done"},
 ]
 
 func _init(game):
@@ -195,7 +195,7 @@ func tutorial_text() -> String:
 	var i := int(g.S.tutorial)
 	if i < 0 or i >= TUTORIAL.size() or not g.settings.get("tutorial", true):
 		return ""
-	return TUTORIAL[i].text
+	return str(TUTORIAL[i].get("touch", TUTORIAL[i].text)) if g.touch else str(TUTORIAL[i].text)
 
 func tutorial_step():
 	var i := int(g.S.tutorial)

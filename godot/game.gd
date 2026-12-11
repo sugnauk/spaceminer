@@ -103,6 +103,7 @@ func _ready():
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
+	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
@@ -128,6 +129,7 @@ func _ready():
 	layer.add_child(bg)
 	ui = UI.new(self)
 	add_child(ui)
+	fit_window()
 	apply_settings()
 	if not report.is_empty():
 		ui.show_offline(report)
@@ -210,13 +212,56 @@ func demo():
 ## Pixel-perfect scaling that fills any window: pick the largest integer
 ## factor that keeps at least the 960x540 base view, then expand the view to
 ## the window. Done in code because integer stretch letterboxes on the web.
+## On touch screens the base view is 640x360 so text and buttons stay
+## finger-sized on a phone held in landscape.
 func fit_window():
 	var win := get_window()
 	var ws: Vector2i = win.size
 	if ws.x <= 0 or ws.y <= 0:
 		return
-	var k := maxi(1, floori(minf(ws.x / 960.0, ws.y / 540.0)))
-	win.content_scale_size = Vector2i(ws.x / k, ws.y / k)
+	var base_h := 360.0 if touch else 540.0
+	var base_w := base_h * 16.0 / 9.0
+	var k := floori(minf(ws.x / base_w, ws.y / base_h))
+	if k >= 1:
+		win.content_scale_size = Vector2i(ws.x / k, ws.y / k)
+	else:
+		# smaller than the base view: shrink to fit rather than crop
+		win.content_scale_size = Vector2i(roundi(ws.x * base_h / ws.y), int(base_h))
+
+## Touch controls: "auto" turns them on for phones and tablets and whenever
+## the screen is touched, and off again when a keyboard key is pressed.
+var touch := false
+
+func touch_auto() -> bool:
+	return str(settings.get("touch", "auto")) == "auto"
+
+func detect_touch() -> bool:
+	match str(settings.get("touch", "auto")):
+		"on": return true
+		"off": return false
+	if not DisplayServer.is_touchscreen_available():
+		return false
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+func set_touch(on: bool):
+	if on == touch:
+		return
+	touch = on
+	if not on:
+		ui.touch_ctrl.release_all()
+	fit_window()
+	ui.apply_touch()
+
+func return_home():
+	waypoint = null
+	ship.autopilot = true
+
+func toggle_fullscreen():
+	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if OS.has_feature("web") and not full:
+		# Android browsers allow an orientation lock once fullscreen
+		JavaScriptBridge.eval("try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}")
 
 func rebuild_all():
 	for wi in range(S.worlds.size()):
@@ -495,7 +540,7 @@ func _process(dt: float):
 		elif fps_probe == 300:
 			print("fps probe: %.2f ms per frame, %d rocks" % [(Time.get_ticks_usec() - fps_t0) / 240000.0, S.worlds[int(S.current)].rocks.size()])
 	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
+	var aim = not touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
 	var trigger = Input.is_action_pressed("mine") or aim
 	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
 	# camera
@@ -601,8 +646,7 @@ func _unhandled_input(event):
 	if ui.blocking():
 		return
 	if event.is_action_pressed("return"):
-		waypoint = null
-		ship.autopilot = true
+		return_home()
 	elif event.is_action_pressed("autopilot"):
 		ship.autopilot = waypoint != null
 	elif event.is_action_pressed("assist"):
