@@ -1,0 +1,26 @@
+{
+ "name": "vx_dec_billboard",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 16,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -6.0,
+    -0.0
+   ],
+   [
+    -17.25,
+    -8.25
+   ],
+   [
+    17.25,
+    3.75
+   ]
+  ]
+ },
+ "parts": {}
+}

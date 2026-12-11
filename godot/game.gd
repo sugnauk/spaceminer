@@ -244,6 +244,11 @@ func _ready():
 			S.unlocked = maxi(int(S.unlocked), pi + 1)
 			S.permits[str(db.system_of(pi))] = true
 			travel(pi)
+		if args[i] == "--settle":
+			# dev: a grown station ring on the current planet, for renders
+			var sw: Dictionary = world()
+			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
+				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -256,6 +261,9 @@ func _ready():
 				camera.position = S.player
 			if args[i + 1].begins_with("mega"):
 				S.player = [Vector2(-560, 300), Vector2(560, 300), Vector2(0, -540), Vector2(0, 520)][int(args[i + 1].substr(4))]
+				camera.position = S.player
+			if args[i + 1] == "landmark" and vworld != null:
+				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
 				camera.position = S.player
 			if args[i + 1] == "hub":
 				S.player = Vector2(0, 60)
