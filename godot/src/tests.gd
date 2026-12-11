@@ -1260,6 +1260,9 @@ func test_endgame():
 		g.S.research[t.key] = true
 	for k in g.combat.TECH:
 		g.combat.navy().tech[k] = true
+	if g.ftech != null:
+		for d in g.ftech.DEFS:
+			g.ftech.grant(str(d.key), "test")
 	eg.check_victory()
 	ok(eg.won("technology"), "technological victory with every tech")
 	# war arc

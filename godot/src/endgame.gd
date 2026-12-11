@@ -30,7 +30,7 @@ const MILESTONES := {
 const PATHS := {
 	"territory": {"name": "Territorial victory", "desc": "Hold half of every sector in the galaxy."},
 	"economy": {"name": "Economic victory", "desc": "Earn 50 billion credits with colonies paying 2,000 CR a second in taxes."},
-	"technology": {"name": "Technological victory", "desc": "Research every technology and acquire all six faction technologies."},
+	"technology": {"name": "Technological victory", "desc": "Research every technology and acquire every faction technology."},
 	"diplomacy": {"name": "Diplomatic victory", "desc": "Be Allied with the Rustbanner Clans and the Concord while the Vharr are no longer Hostile."},
 }
 
@@ -76,7 +76,16 @@ func colony_taxes() -> float:
 	return n
 
 func foreign_tech() -> int:
+	var f = g.get("ftech")
+	if f != null:
+		return f.owned_count()
 	return g.combat.foreign_count()
+
+func foreign_total() -> int:
+	var f = g.get("ftech")
+	if f != null:
+		return f.DEFS.size()
+	return g.combat.TECH.size()
 
 func allies() -> int:
 	var n := 0
@@ -151,7 +160,7 @@ func path_progress(p: String) -> float:
 		"economy":
 			return clampf(minf(float(g.S.earned) / 5e10, colony_taxes() / 2000.0), 0.0, 1.0)
 		"technology":
-			var total: int = g.db.data.TECH.size() + 6
+			var total: int = g.db.data.TECH.size() + foreign_total()
 			return clampf(float(g.S.research.size() + foreign_tech()) / float(total), 0.0, 1.0)
 		"diplomacy":
 			var v := float(allies()) / 2.0 * 0.8
