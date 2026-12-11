@@ -201,6 +201,9 @@ func _process(dt: float):
 		prize = sim.settle(g.S)
 		if prize > 0.0:
 			g.earn(prize)
+		# race XP for the corp level (goals.gd), on a finish only
+		if sim.state == "finished" and g.get("goals") != null and g.goals.has_method("on_race"):
+			g.goals.on_race(sim.place)
 		if "--race-auto-exit" in OS.get_cmdline_user_args():
 			get_tree().create_timer(1.5).timeout.connect(finish_exit)
 	update_camera(dt)
