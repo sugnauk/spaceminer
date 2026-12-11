@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.11.0 (2026-12-11)
+
+- Exchanges in Aurelian Concord systems are now a bright white showroom with teal light lines
+- Mining colonies are now dug into a big asteroid, with lit window bands, a hangar mouth, drill rigs, a habitat dome and an ore conveyor down to a loading pad
+- Logistics hubs now have a container port: stacked freight containers, gantry cranes, a control tower and a freighter at the docking arms
+
+## v0.10.1 (2026-12-11)
+
+- The exchange's shop screens now use the neon UI kit. Each brand has a glowing sign over its bay, and its display cards glow in the brand's colours: Outfitter orange, Rustbanner rust, Concord gold, Drone Fleets teal and Habitat purple.
+- Buy cards show the brand name, the item in bold, and a lit [E] BUY strip with the price. Locked or owned items get a status chip, and a failed buy flashes the card red.
+- The hall header and the dock gate glow in exchange blue, and the controls line uses key chips.
+
 ## v0.10.0 (2026-12-11)
 
 - The trade exchange is now a big walkable showroom hall: a hero ship turns on a central pad under a ring light, and an upper deck has the dock gate, a noodle bar, a lounge and giant screens
