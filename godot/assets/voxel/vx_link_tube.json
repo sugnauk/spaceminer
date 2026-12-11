@@ -1,0 +1,24 @@
+{
+ "name": "vx_link_tube",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 11,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {
+  "a": [
+   [
+    -12.0,
+    0.0
+   ]
+  ],
+  "b": [
+   [
+    12.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

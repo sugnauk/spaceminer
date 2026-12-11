@@ -1,0 +1,11 @@
+{
+ "name": "vx_link_tram",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 8,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

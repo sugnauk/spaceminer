@@ -282,7 +282,7 @@ func draw_station(w: Dictionary):
 	var r0 := 56.0 if vox else 34.0
 	var r1 := 46.0 if vox else 22.0
 	for b in w.structures:
-		if not g.db.struct_by_key[b.key].has("field"):
+		if not g.db.struct_by_key[b.key].has("field") and not vox:
 			var d: Vector2 = b.p
 			ci.draw_line(d.normalized() * r0, d - d.normalized() * r1, Color("#4d5d6e"), 5.0)
 			ci.draw_line(d.normalized() * r0, d - d.normalized() * r1, Color("#7d8fa0"), 2.0)
