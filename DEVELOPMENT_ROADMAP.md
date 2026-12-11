@@ -189,6 +189,14 @@ Code: `src/galaxy_gen.gd` (seeded generation, pure data), `src/galaxy.gd` (fog, 
 - **Benchmark (300 systems, 1,134 planets):** generation 420-480 ms (once per load), faction strategy about 5 ms per step (every 2 s), the aggregate step for 20 distant fleets about 13 ms (every 5 s), service overhead about 0.01 ms a frame.
 - **Left for full size:** spread the 5-second aggregate step over frames so it never hitches; make stub worlds lazy (1,134 stubs are fine, several thousand would bloat saves); cache `combat.escalation()`, which loops every world each call; draw the map's lanes and labels with level of detail past about 100 systems; tune faction expansion rates for a big galaxy. Dev flags: `--jump-demo`, and on the map `--map-overlay`, `--map-zoom`, `--map-system`, `--reveal`, `--map-sim`.
 
+## Roaming area (done)
+
+- The flight border is a circle round the planet covering the whole ring plus 1,400 units of open space (it was the planet radius plus 400 round the station). `ship.border()` and `ship.border_centre()`.
+- Fuel: field depots and outposts refuel at half rate (`fuel.pump()`, `pump_dist()`); the bingo warning and the fuel-home estimate measure to the nearest pump.
+- Minimap follows the player; station and signals show as edge pips when off the map.
+- `src/discoveries.gd`: 8 seeded points of interest per world (derelict, cache, vein), positions from the planet seed, found ids saved in `w.pois_found`, so old saves need no migration.
+- Dev flags: `--poi N`, `--farside`.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.

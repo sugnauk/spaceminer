@@ -6,11 +6,11 @@ extends RefCounted
 ## trade module (g.trade) knows a kind, its prices and rules win.
 
 const ZONES := [
-	{"id": "outfit", "name": "OUTFITTER", "sub": "Pilot ship upgrades", "livery": Color("#1fa89a")},
-	{"id": "gear", "name": "DRILL & GEAR", "sub": "Mining equipment", "livery": Color("#d9a522")},
-	{"id": "yard", "name": "SHIPYARD", "sub": "Hulls and combat ships", "livery": Color("#3a8fd8")},
-	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Drones and fleet craft", "livery": Color("#7cba2a")},
-	{"id": "modules", "name": "STATION MODULES", "sub": "Kits for your home stations", "livery": Color("#8a4ad0")},
+	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's own fitters · ship upgrades", "livery": Color("#e0631c")},
+	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and mining gear", "livery": Color("#b5452a")},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls and combat ships", "livery": Color("#d9b45a")},
+	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Concord Fleetworks · drones and fleet craft", "livery": Color("#1fa89a")},
+	{"id": "modules", "name": "HABITAT WORKS", "sub": "Kits for your home stations", "livery": Color("#8a4ad0")},
 ]
 const UP_HOLO := {"laser": "vx_holo_laser", "engine": "vx_holo_engine", "cargo": "vx_holo_cargo", "tractor": "vx_holo_tractor",
 	"range": "vx_holo_range", "refine": "vx_holo_refine", "droneTech": "vx_holo_droneTech", "fleetPower": "vx_holo_fleetPower", "fuel": "vx_holo_fuel"}
