@@ -2,7 +2,7 @@
 
 Status values: **Not started** · **In progress** · **Implemented** (the code runs in the game) · **Verified** (covered by an automated test, marked T, or a recorded render check, marked R).
 
-Automated tests live in `godot/src/tests.gd` and run with `godot --headless --path godot -- --smoke`. Render checks are xvfb captures of the running game (`--demo`, `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--fps`, `--gallery`, `--cargo <fraction>`, `--near <unit>` developer flags).
+Automated tests live in `godot/src/tests.gd` and run with `godot --headless --path godot -- --smoke`. Render checks are xvfb captures of the running game (`--demo`, `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--fps`, `--gallery`, `--cargo <fraction>`, `--near <unit>`, `--fuel <fraction>`, `--strand`, `--rescue`, `--border` developer flags).
 
 | # | Objective | Status | Notes |
 |---|---|---|---|
@@ -67,6 +67,17 @@ Belts were small discs around the station and a planet cleared in about 10 minut
 - **Relocate station** (Industry window) brings the richest remaining arc round to the station. It turns the ring rather than moving the station, so vehicles and structures stay with the base. Its cost scales with the planet. Tests check that ore is conserved and that ore comes back within reach.
 - **Orbital view:** zooming out past play distance tilts the camera into a Saturn-style oblique view centred on the planet. The world is squashed vertically, the planet is drawn round and lit in the tilted frame, and it hides the far side of the ring and anything on it. Play stays top-down when zoomed in, and mouse and touch input go through the game node's transform so aiming and waypoints stay correct while tilted.
 - Save version 5 regenerates each reached planet in the new layout. It removes whole rocks until the planet's clearance matches what it was before, and keeps loose ore, vehicles with their cargo, and structures. A test checks the carry-over on a legacy save.
+
+## Fuel, rescue and the flight border (post-overhaul)
+
+Code: `godot/src/fuel.gd` (refuelling, warnings, rescue tug, refuelling drone) and the flight model in `godot/src/ship.gd`.
+
+- **Fuel:** the tank holds 60 x sqrt(hull mass / 10), +40% per Fuel tanks upgrade level; bigger hulls burn proportionally more, so range per tank depends on the upgrade, not the hull. Thrust burns 1 x sqrt(mass / 10) per second at full thrust, x3 while boosting; drifting burns nothing. Docking at the station (not field depots) refuels at 60 per second for free. Old saves start with a full tank.
+- **Warnings:** a low-fuel warning at 25%, a "bingo" warning once the tank can no longer cover the flight home at cruise (with a 25% margin), and a blinking fuel bar. Below half a tank, R and HOME head for the station rather than the nearest depot.
+- **Stranded:** an empty tank cuts thrust and the ship drifts to a stop. R, HOME or the on-screen button call a rescue tug: 300 x (planet + 1)^1.3 + 20% of credits, never more than you have. The tug flies out, latches on with a cable, tows the ship home and refills it.
+- **Refuelling drone** (Orbital refuelling, 320 RP, after Transfer protocols; 1800 CR): escorts the ship, pumps 22 fuel per second through a hose once the tank is below 65% (or empty), carries 120 fuel shown in its towed tank, and flies home to refill when dry, leaving you on your own meanwhile.
+- **Flight-control border:** the player ship is held within the planet radius + 400 of the station (it was already clamped there silently). It now pushes back softly and shimmers at the contact point; vehicles are not limited.
+- Tests cover burn and drift, the upgrade, no thrust when dry, stranding, the fee (charged once and capped by credits), the tow home and refill, station refuelling, the drone's research gate, conservation of fuel and its tank limit, its refill trip, the border holding the player, and vehicles passing it. The autoplay bot never strands (its lowest fuel is about half a tank) and the early milestones are unchanged.
 
 ## External cargo storage (post-overhaul)
 

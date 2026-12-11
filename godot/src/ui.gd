@@ -24,6 +24,8 @@ var title: Label
 var clear_bar
 var hint: Label
 var tut: Label
+var strand_box: VBoxContainer
+var strand_btn: Button
 var notes: VBoxContainer
 var banner: Label
 var banner_sub: Label
@@ -256,7 +258,7 @@ func build_hud():
 	lv.add_child(hud_left)
 	hud_sub = lbl("", 8, C_DIM)
 	lv.add_child(hud_sub)
-	for k in [["cargo", "CARGO", "#ffe08a"], ["energy", "ENERGY", "#7fd8ff"], ["heat", "HEAT", "#ff8a4a"], ["mastery", "MASTERY", "#c79bff"]]:
+	for k in [["cargo", "CARGO", "#ffe08a"], ["energy", "ENERGY", "#7fd8ff"], ["heat", "HEAT", "#ff8a4a"], ["fuel", "FUEL", "#9be37a"], ["mastery", "MASTERY", "#c79bff"]]:
 		var l := lbl(k[1], 8, C_DIM)
 		l.custom_minimum_size.x = 56
 		var b := bar(150, 8, Color(k[2]))
@@ -310,6 +312,23 @@ func build_hud():
 	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(tut)
+	# out of fuel prompt
+	strand_box = VBoxContainer.new()
+	strand_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	strand_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	strand_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	strand_box.position.y += 70
+	strand_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var sl := lbl("OUT OF FUEL", 16, C_BAD)
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	strand_box.add_child(sl)
+	var sl2 := lbl("Your ship is drifting. A tug can tow you home for a fee,\nor a refuelling drone can reach you if you own one.", 8, C_TEXT)
+	sl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	strand_box.add_child(sl2)
+	strand_btn = btn("Call rescue tug", func(): g.fuel.call_rescue(), false, "", 16)
+	strand_box.add_child(strand_btn)
+	root.add_child(strand_box)
+	strand_box.hide()
 	hint = lbl("", 8, C_DIM)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.position.y = -22
@@ -373,6 +392,25 @@ func refresh_hud():
 	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
+	var fu: float = g.fuel.frac()
+	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and S.player.length() > g.fuel.DOCK_R * 3.0
+	var ftxt := str(int(S.fuel))
+	if g.rescue_active():
+		ftxt = "TOW"
+	elif float(S.fuel) <= 0.0:
+		ftxt = "EMPTY"
+	elif low:
+		ftxt += "  BINGO"
+	set_bar("fuel", fu, ftxt)
+	var fb: Bar = bars.fuel[0]
+	var blink := (fu < 0.25 or low) and fmod(g.time, 0.8) < 0.4
+	fb.col = Color("#ff8a4a") if blink else Color("#9be37a")
+	# stranded: offer the rescue tug
+	var str_on: bool = g.fuel.stranded()
+	strand_box.visible = str_on
+	if str_on:
+		var fee := mini(g.fuel.rescue_fee(), int(floor(float(S.credits))))
+		strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + ("" if g.touch else "  [R]")
 	var lvl: int = g.progress.mastery_level()
 	var th: Array = g.progress.thresholds()
 	var xp := float(g.progress.mastery().xp)

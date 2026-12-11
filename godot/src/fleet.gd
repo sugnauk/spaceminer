@@ -226,6 +226,7 @@ func step_world(wi: int, dt: float, vis: bool):
 			"minehauler", "capital": minehauler(wi, w, u, dt, vis)
 			"refiner": refiner(wi, w, u, dt, vis)
 			"platform": platform(wi, w, u, dt, vis)
+			"tanker": g.fuel.tanker(wi, w, u, dt, vis)
 	# Seed swarm blueprint: drone factories assemble free drones over time.
 	if g.has_tech("seed_swarm"):
 		var fabs := 0

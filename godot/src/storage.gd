@@ -234,7 +234,7 @@ func tank(c: Vector2, f: float, cargo: Array):
 	ci.draw_circle(c, r, BED)
 	if f > 0.01:
 		# molten ore: the dominant resource if any is aboard, else slag
-		var col := Color("#ff9a3c")
+		var col := Color("#ff9a3c") if not cargo.is_empty() or f < 0.0 else Color("#9be37a")
 		var dom := -1
 		for t in range(cargo.size()):
 			if int(cargo[t]) > 0 and (dom < 0 or int(cargo[t]) > int(cargo[dom])):

@@ -33,7 +33,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_save, test_offline, test_progression,
-		test_galaxy, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -284,6 +284,121 @@ func test_storage():
 	var p1: Array = st.player_style(30)
 	var p2: Array = st.player_style(400)
 	ok(int(p2[1]) > int(p1[1]), "a bigger hold tows more hoppers")
+
+## Fuel: thrust burns it, the station refills it, an empty tank strands
+## the ship, the rescue tug charges a capped fee and tows it home, the
+## refuelling drone tops it up from a limited tank, and the flight border
+## holds the player but not vehicles.
+func test_fuel():
+	var S: Dictionary = g.S
+	var ship = g.ship
+	var dt := 1.0 / 60.0
+	ship.compute()
+	var cap := float(ship.st.fuel_cap)
+	ok(cap > 0.0 and is_equal_approx(float(S.fuel), cap), "a new game starts with a full tank (%.0f)" % cap)
+	S.player = Vector2(600, 0)
+	S.velocity = Vector2.ZERO
+	var f0 := float(S.fuel)
+	for i in range(60):
+		ship.fly(Vector2.ZERO, dt)
+	ok(is_equal_approx(float(S.fuel), f0), "drifting burns no fuel")
+	for i in range(120):
+		ship.fly(Vector2(0, 1), dt)
+	var burned := f0 - float(S.fuel)
+	ok(burned > 0.5 and burned < 3.0, "two seconds of thrust burn a little fuel (%.2f)" % burned)
+	S.upgrades.fuel = 3
+	ship.compute()
+	ok(float(ship.st.fuel_cap) > cap * 2.0, "Fuel tanks upgrade enlarges the tank")
+	S.upgrades.fuel = 0
+	ship.compute()
+	# empty tank: no thrust, stranded
+	S.fuel = 0.0
+	S.player = Vector2(700, 0)
+	S.velocity = Vector2.ZERO
+	for i in range(60):
+		ship.fly(Vector2(1, 0), dt)
+	ok(Vector2(S.velocity).length() < 0.01, "an empty tank gives no thrust")
+	ok(g.fuel.stranded(), "out of fuel away from the station is stranded")
+	# rescue: fee charged, capped by credits, towed home and refilled
+	S.credits = 10000.0
+	var fee: int = g.fuel.rescue_fee()
+	ok(fee >= 300, "the rescue fee is substantial (%d CR)" % fee)
+	g.return_home()
+	ok(not g.fuel.rescue.is_empty(), "R calls the rescue tug when stranded")
+	ok(is_equal_approx(float(S.credits), 10000.0 - fee), "the rescue fee is charged once")
+	var t := 0.0
+	while not g.fuel.rescue.is_empty() and t < 30.0:
+		ship.fly(Vector2(1, 0), dt)
+		g.fuel.step(dt)
+		t += dt
+	ok(g.fuel.rescue.is_empty() and Vector2(S.player).length() < 90.0, "the tug tows the ship home (%.1f s)" % t)
+	ok(is_equal_approx(float(S.fuel), float(ship.st.fuel_cap)), "the tank is refilled after a tow")
+	S.fuel = 0.0
+	S.player = Vector2(700, 0)
+	S.credits = 50.0
+	g.fuel.call_rescue()
+	ok(float(S.credits) >= 0.0 and float(S.credits) < 1.0, "a rescue you cannot afford takes what you have, never more")
+	g.fuel.rescue = {}
+	# station refuel
+	S.player = Vector2(20, 0)
+	S.fuel = 10.0
+	for i in range(240):
+		g.fuel.step(dt)
+	ok(is_equal_approx(float(S.fuel), float(ship.st.fuel_cap)), "docking at the station refuels")
+	# refuelling drone
+	var w: Dictionary = g.world()
+	var tk := -1
+	for k in range(g.db.data.UNITS.size()):
+		if str(g.db.unit(k).key) == "tanker":
+			tk = k
+	ok(tk >= 0 and str(g.db.unit(tk).get("research", "")) == "refuel", "the refuelling drone is unlocked by research")
+	var u: Dictionary = g.fleet.new_unit(tk, Vector2(650, 0))
+	w.units.append(u)
+	S.player = Vector2(700, 0)
+	S.velocity = Vector2.ZERO
+	S.fuel = 0.0
+	var tank := float(g.db.unit(tk).tank)
+	for i in range(600):
+		g.fuel.tanker(0, w, u, dt, false)
+	ok(float(S.fuel) > 0.0, "the drone refuels a stranded ship (%.0f)" % float(S.fuel))
+	ok(float(u.fuel) < tank and float(u.fuel) + float(S.fuel) <= tank + 0.01, "fuel is moved, not created")
+	# keep the ship's tank empty so the drone pumps until its own runs dry
+	var went_home := false
+	var total_given := tank - float(u.fuel) - float(S.fuel)
+	for i in range(2400):
+		S.fuel = 0.0
+		g.fuel.tanker(0, w, u, dt, false)
+		total_given += float(S.fuel)
+		if u.state == "refill":
+			went_home = true
+			break
+	ok(total_given <= tank + 0.01, "the drone's tank limits what it can give (%.0f of %.0f)" % [total_given, tank])
+	ok(went_home, "an empty drone heads home to refill")
+	S.fuel = 0.0
+	var given := 0.0
+	for i in range(1500):
+		g.fuel.tanker(0, w, u, dt, false)
+		if u.state == "escort":
+			break
+		given = float(S.fuel)
+	ok(given == 0.0, "a drone gives nothing while it is away refilling")
+	ok(float(u.fuel) >= tank - 0.01 and u.state == "escort", "the drone refills at the station and returns to escort")
+	w.units.erase(u)
+	# flight border: holds the player, not vehicles
+	var lim: float = ship.border()
+	S.fuel = float(ship.st.fuel_cap)
+	S.player = Vector2(lim - 20.0, 0)
+	S.velocity = Vector2(300, 0)
+	for i in range(120):
+		ship.fly(Vector2(1, 0), dt)
+	ok(Vector2(S.player).length() <= lim + 0.01, "the player cannot fly past the border")
+	ok(ship.border_hit > 0.0, "touching the border shows the shimmer")
+	var v: Dictionary = g.fleet.new_unit(3, Vector2(lim - 20.0, 0))
+	for i in range(120):
+		g.fleet.move(v, Vector2(lim + 600.0, 0), 200.0, dt)
+	ok(Vector2(v.p).length() > lim + 100.0, "vehicles fly past the border")
+	S.player = Vector2.ZERO
+	S.velocity = Vector2.ZERO
 
 func test_intake():
 	fresh()
@@ -705,6 +820,7 @@ func test_stress():
 ## upgrades, first equipment, drones, collectors). The bot flies perfectly, so
 ## a human is slower; the bounds below are the human targets from objective 37.
 func test_autoplay():
+	var min_fuel := INF
 	var tm := {"first_sale": -1.0, "first_equipment": -1.0, "first_drone": -1.0, "autonomous": -1.0}
 	var dt := 1.0 / 30.0
 	var t := 0.0
@@ -733,6 +849,7 @@ func test_autoplay():
 		g.bot_fire = not full and loose.is_empty() and auto_check < 0.0
 		if dir != Vector2.ZERO:
 			g.S.facing = to.angle()
+		min_fuel = minf(min_fuel, float(g.S.fuel))
 		g.sim_step(dt)
 		if tm.first_sale < 0 and float(g.S.earned) > 0:
 			tm.first_sale = t
@@ -770,11 +887,13 @@ func test_autoplay():
 			break
 	g.bot_fire = false
 	g.input_dir = Vector2.ZERO
+	print("  autoplay: lowest fuel %.0f of %.0f" % [min_fuel, float(g.ship.st.fuel_cap)])
 	print("  autoplay: first sale %.0fs, first equipment %.0fs, first drone %.0fs, autonomous fleet %.0fs" % [tm.first_sale, tm.first_equipment, tm.first_drone, tm.autonomous])
 	ok(tm.first_sale > 0 and tm.first_sale < 120, "first delivery within 2 minutes")
 	ok(tm.first_equipment > 60 and tm.first_equipment < 300, "first equipment upgrade within 1-5 minutes")
 	ok(tm.first_drone > tm.first_equipment and tm.first_drone < 600, "first drone within 10 minutes")
 	ok(tm.autonomous > 0 and tm.autonomous < 1500, "autonomous mining operation within 25 minutes")
+	ok(int(g.S.stats.get("rescues", 0)) == 0 and float(g.S.fuel) > 0.0, "the early loop never strands the ship (fuel %.0f)" % float(g.S.fuel))
 
 ## Balance probe (not part of the suite): a bot plays planet 0 like an engaged
 ## player, flying and mining while it keeps buying upgrades and a mixed fleet,

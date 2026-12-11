@@ -32,7 +32,7 @@ func hull_sprite(i: int) -> Dictionary:
 		spr[key] = S.build(S.SHIPS[h.key], S.TIER_HULL[int(h.tier) - 1], Color(h.color))
 	return spr[key]
 
-const ROLE_HULL := {"miner": "#a3b8c8", "collector": "#9fb2c8", "robot": "#a99d8c", "transport": "#a49a86", "minehauler": "#8f9bb0", "capital": "#6f7d8c", "refiner": "#9a8f80", "platform": "#7c8a99"}
+const ROLE_HULL := {"miner": "#a3b8c8", "collector": "#9fb2c8", "robot": "#a99d8c", "transport": "#a49a86", "minehauler": "#8f9bb0", "capital": "#6f7d8c", "refiner": "#9a8f80", "platform": "#7c8a99", "tanker": "#a8b4a0"}
 
 func unit_sprite(kind: int) -> Dictionary:
 	var u: Dictionary = g.db.unit(kind)
@@ -149,6 +149,8 @@ func draw_world(node):
 	draw_beams()
 	draw_shots()
 	draw_player()
+	draw_rescue()
+	draw_border()
 	draw_effects()
 	if g.tilt < 0.5:
 		draw_foreground(vs)
@@ -424,6 +426,11 @@ func draw_unit(u: Dictionary):
 	var pos: Vector2 = u.p
 	var ang := float(u.angle)
 	var cap: int = g.fleet.capacity(u)
+	if str(spec.key) == "tanker":
+		# its own fuel tank, towed, with the level showing what it has left
+		storage.draw(R, ["tank", 1, 0, 0], pos, ang, sp.w * PX * 0.5, [], 1, int(u.uid))
+		if R.get("hose", false):
+			hose(pos + Vector2.from_angle(ang) * sp.w * PX * 0.5, g.S.player)
 	if cap > 0:
 		if str(spec.key) == "refinery":
 			# a refinery ship processes ore as it scoops, so its tank shows
@@ -552,6 +559,63 @@ func draw_player():
 		ci.draw_arc(pos, sp.w * 1.3, 0, TAU, 20, Color(1.0, 0.45, 0.2, 0.3 + 0.2 * sin(g.time * 10)), 2.0)
 	if not ship.transfer_to.is_empty():
 		g.add_transfer(pos, ship.transfer_to.p)
+
+## Fuel hose from a refuelling drone to the ship, with fuel pulses flowing.
+func hose(a: Vector2, b: Vector2):
+	var mid := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 6.0 * sin(g.time * 3.0)
+	ci.draw_polyline(PackedVector2Array([a, mid, b]), Color("#3d4a3a"), 3.0)
+	ci.draw_polyline(PackedVector2Array([a, mid, b]), Color("#6f8f5f"), 1.0)
+	for k in range(3):
+		var t := fmod(g.time * 1.5 + k / 3.0, 1.0)
+		var p := (a.lerp(mid, t)).lerp(mid.lerp(b, t), t)
+		ci.draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(3, 3)), Color("#9be37a"))
+
+## Rescue tug: flies out from the station, latches on with a tow cable and
+## hauls the ship home.
+func draw_rescue():
+	var rs: Dictionary = g.fuel.rescue
+	if rs.is_empty():
+		return
+	var sp: Dictionary = tug_sprite()
+	var pl: Vector2 = g.S.player
+	var tp: Vector2 = rs.p
+	var ang := (Vector2.ZERO - tp).angle() if rs.phase == "tow" else (pl - tp).angle()
+	if rs.phase == "tow":
+		var hook: Vector2 = tp - Vector2.from_angle(ang) * float(sp.w) * PX * 0.5
+		ci.draw_line(hook, pl, Color("#2b2f36"), 3.0)
+		ci.draw_line(hook, pl, Color("#c9b98a"), 1.0)
+	flames(sp, tp, ang, 1.0)
+	tex(sp.tex, tp, ang, PX)
+	lights(sp, tp, ang)
+	# hazard beacon
+	if fmod(g.time, 0.6) < 0.3:
+		ci.draw_circle(tp, 3.0, Color("#ffb347"))
+		ci.draw_circle(tp, 9.0, Color(1.0, 0.7, 0.3, 0.15))
+
+func tug_sprite() -> Dictionary:
+	if not spr.has("tug"):
+		spr["tug"] = S.build(S.SHIPS["tug"], Color("#a49a86"), Color("#ffb347"))
+	return spr["tug"]
+
+## The flight-control border is invisible until the ship pushes against
+## it: then a short arc of field nodes shimmers around the contact point.
+func draw_border():
+	var hit: float = g.ship.border_hit
+	if hit <= 0.01:
+		return
+	var R: float = g.ship.border()
+	var a0: float = g.S.player.angle()
+	var n := 15
+	for k in range(n):
+		var t := float(k - n / 2) / float(n / 2)
+		var a := a0 + t * 0.12
+		var fade := (1.0 - absf(t)) * hit
+		var p := (Vector2.from_angle(a) * R).floor()
+		var flick := 0.6 + 0.4 * sin(g.time * 12.0 + k)
+		ci.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(0.55, 0.85, 1.0, 0.7 * fade * flick))
+		if k < n - 1:
+			var q := (Vector2.from_angle(a0 + float(k + 1 - n / 2) / float(n / 2) * 0.12) * R).floor()
+			ci.draw_line(p, q, Color(0.55, 0.85, 1.0, 0.35 * fade), 1.0)
 
 func draw_tractor():
 	var ship = g.ship

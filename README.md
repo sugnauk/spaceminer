@@ -24,7 +24,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | Shift | Afterburner |
 | V | Flight assist on (arcade) / off (full inertia) |
 | F | Transfer cargo to a nearby transport |
-| R | Autopilot to the nearest drop-off |
+| R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
 | U · B · N · I · T · K · G | Upgrades · Shipyard · Fleet · Industry · Research · Market · Galaxy |
 | E | Reopen the last command window |
@@ -42,7 +42,7 @@ Touch controls appear automatically on phones and tablets, or whenever the scree
 | Left thumb anywhere on the left half | Floating stick: fly |
 | MINE (hold) | Mine the nearest asteroid |
 | BOOST (hold) · DROP (hold) | Afterburner · transfer cargo to a nearby transport |
-| HOME | Autopilot to the nearest drop-off |
+| HOME | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Tap open space · tap the minimap | Set a waypoint |
 | Pinch · + / − | Zoom |
 | CMD · MAP · MENU · INFO | Command windows · galaxy map · menu · logistics overlay |
@@ -57,7 +57,9 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 - **Finite belts:** nothing respawns, and ore is never duplicated. Each planet has named multi-layer formations to break open.
 - **Ships:** 20 hulls in five tiers, 66 equipment items in nine slots that also appear on the ship, four saved loadouts, and mastery with five specialisation paths.
 - **Visible cargo:** holds live outside the hull and fill up as you watch. Your ship tows a train of open ore hoppers that grows with your hold, collector drones drag cargo nets that swell, transports pull ore wagons, mining barges carry side skips, refinery ships tow a glowing tank, and capital ships and platforms carry container racks. The lumps are coloured by resource, so you can read a load at a glance.
-- **Automation:** 14 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
+- **Fuel:** your ship burns fuel whenever it thrusts (boost burns it three times as fast) and refuels free at the station. Warnings tell you when fuel is low and when you no longer have enough to get home. Run dry and you drift; a rescue tug will tow you home for a big fee (a base charge plus a fifth of your credits, never more than you have). Later, Orbital refuelling research unlocks a refuelling drone that escorts you and tops you up through a hose, but it carries only 120 fuel and has to fly home to refill. The Fuel tanks upgrade enlarges your tank.
+- **Flight-control border:** your ship can't fly beyond an invisible border around the station (it shimmers when you push against it), but your vehicles can, so the far reaches of the ring are worked by your fleet.
+- **Automation:** 15 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
 - **Industry:** 9 structure types, 16 refining and manufacturing recipes, stock policies, power and storage, plus four multi-stage megastructures.
 - **Economy and progress:** 47 resources in six rarity tiers, 49 technologies in seven branches, a market that reacts to what you sell, faction contracts and reputation, achievements, and a short tutorial.
 - **Campaign:** 30 planets across five star systems with different environments, a galaxy map, and jump permits between systems. Cleared planets visibly develop.
