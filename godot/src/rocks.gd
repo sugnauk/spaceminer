@@ -1,0 +1,359 @@
+extends RefCounted
+## Asteroids: generation, orbital motion, spatial partitioning, damage,
+## progressive destruction, fragmentation and loose ore physics.
+##
+## Resource conservation rules (tested in tests.gd):
+##  * ore only moves between rock.amount, formation layers, loose chunks,
+##    vehicle holds and the corporate stock; it is never created;
+##  * asteroids are finite and never respawn.
+
+const CELL := 160.0
+const FORMATION_NAMES := ["Colossus", "Monolith", "Leviathan Shoal", "Titan's Knuckle", "The Anvil", "Cathedral", "Old Grandfather", "Ironheart", "The Spire", "Hollow Crown"]
+
+var g # main game node
+
+func _init(game):
+	g = game
+
+func hardness(pi: int) -> float:
+	var p: Dictionary = g.db.planets[pi]
+	return float(p.hard) * (1.25 if p.env.has("hard") else 1.0)
+
+func rock_hp(size: float, pi: int) -> float:
+	return (32.0 + size * 2.7) * hardness(pi)
+
+## Weighted resource roll: rarer minerals appear less often.
+func roll_type(rng: RandomNumberGenerator, list: Array) -> int:
+	var weights := [1.0, 0.7, 0.45, 0.25, 0.08, 0.025]
+	var total := 0.0
+	for t in list:
+		total += weights[g.db.rarity(int(t))]
+	var x := rng.randf() * total
+	for t in list:
+		x -= weights[g.db.rarity(int(t))]
+		if x <= 0:
+			return int(t)
+	return int(list[0])
+
+func gen_world(pi: int) -> Dictionary:
+	var p: Dictionary = g.db.planets[pi]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed)
+	var w := {"rocks": [], "ore": [], "units": [], "structures": [], "done": false, "next_id": 0, "initial": 0, "planet": pi, "time": 0.0, "demand": []}
+	var count := int(p.count)
+	var dense: bool = p.env.has("dense")
+	var radius := float(p.radius)
+	for j in range(count):
+		var pos := Vector2.from_angle(rng.randf() * TAU) * radius * (0.5 + sqrt(rng.randf()) * 0.5)
+		var size := float(rng.randi_range(14, 40) + (24 if rng.randf() < 0.13 else 0))
+		if dense:
+			size = size * 0.75
+			# gas giant belts gather into a bright ring band
+			pos = Vector2.from_angle(rng.randf() * TAU) * radius * rng.randf_range(0.72, 0.95)
+		if p.type == "desert":
+			size *= 1.15
+		var t := roll_type(rng, p.resources)
+		var sec := -1
+		if rng.randf() < 0.3:
+			sec = roll_type(rng, p.resources)
+			if sec == t:
+				sec = -1
+		var amount := roundi(size / 3.0 + 4) * (2 if dense else 1)
+		if p.env.has("hard"):
+			amount = roundi(amount * 1.2)
+		add_rock(w, pos, size, t, sec, amount, pi, rng, rng.randf() < 0.045)
+	# unique formations: peaceful boss encounters
+	var nform := 1 + int(p.env.get("formations", 0))
+	for f in range(nform):
+		var ang := rng.randf() * TAU
+		var fsize := 80.0 + minf(80.0, pi * 3.5) + rng.randf() * 20.0
+		var types: Array = p.resources.duplicate()
+		types.sort_custom(func(a, b): return g.db.rarity(int(a)) < g.db.rarity(int(b)))
+		var layers: Array = []
+		var nl := 3 + (1 if pi >= 4 else 0)
+		for li in range(nl):
+			var lt := int(types[mini(types.size() - 1, roundi(float(li) / (nl - 1) * (types.size() - 1)))])
+			var lam := roundi(fsize * (1.4 - li * 0.15))
+			layers.append({"type": lt, "amount": lam, "hp": rock_hp(fsize, pi) * (4.0 + li * 1.5)})
+		var first: Dictionary = layers.pop_front()
+		var r := add_rock(w, Vector2.from_angle(ang) * radius * 0.78, fsize, int(first.type), -1, int(first.amount), pi, rng, true)
+		r.hp = first.hp
+		r.max = first.hp
+		r["layers"] = layers
+		r["name"] = FORMATION_NAMES[(pi + f * 3) % FORMATION_NAMES.size()]
+		r["spin_w"] = 0.02
+	w.initial = remaining(w)
+	# planetary demand: two imports this planet pays more for
+	for i in range(2):
+		w.demand.append(int(p.resources[rng.randi_range(0, p.resources.size() - 1)]))
+	return w
+
+func add_rock(w: Dictionary, pos: Vector2, size: float, t: int, sec: int, amount: int, pi: int, rng: RandomNumberGenerator, rare: bool) -> Dictionary:
+	var hp := rock_hp(size, pi)
+	var id := int(w.next_id)
+	w.next_id = id + 1
+	var r := {"id": id, "p": pos, "size": size, "hp": hp, "max": hp, "type": t, "sec": sec, "amount": amount, "a0": amount, "chip": 0.0,
+		"spin": rng.randf() * TAU, "spin_w": rng.randf_range(0.04, 0.5) * (1.0 if rng.randf() < 0.5 else -1.0) * (24.0 / maxf(14.0, size)),
+		"speed": rng.randf_range(14, 23), "rare": rare, "shape": rng.randi_range(0, 7), "drift": Vector2.ZERO}
+	w.rocks.append(r)
+	return r
+
+## Total ore still on a world (rocks, formation layers, loose chunks).
+func remaining(w: Dictionary) -> int:
+	var n := 0
+	for r in w.rocks:
+		n += int(r.amount)
+		for l in r.get("layers", []):
+			n += int(l.amount)
+	for o in w.ore:
+		n += int(o.n)
+	return n
+
+func clearance(wi: int) -> float:
+	var w: Dictionary = g.S.worlds[wi]
+	if w.done:
+		return 1.0
+	var init := maxf(1.0, float(w.get("initial", 1)))
+	return clampf(1.0 - float(remaining(w)) / init, 0.0, 1.0)
+
+## Differential orbital motion. Inner rocks orbit faster (v ~ 1/sqrt(r)).
+func orbit(w: Dictionary, dt: float):
+	var anomalous: bool = g.db.planets[int(w.planet)].type == "anomalous"
+	w.time = float(w.get("time", 0.0)) + dt
+	for r in w.rocks:
+		var p: Vector2 = r.p
+		var dist := maxf(200.0, p.length())
+		var v := float(r.speed) * sqrt(1150.0 / dist)
+		p = p.rotated(v * dt / dist)
+		var drift: Vector2 = r.get("drift", Vector2.ZERO)
+		if drift.length_squared() > 0.25:
+			p += drift * dt
+			r.drift = drift * exp(-1.1 * dt)
+		if anomalous:
+			p += p.normalized() * sin(float(w.time) * 0.3 + int(r.id)) * 3.0 * dt
+		r.p = p
+		r.spin = fposmod(float(r.spin) + float(r.get("spin_w", 0.1)) * dt, TAU)
+
+func rt(wi: int) -> Dictionary:
+	while g.rt.size() <= wi:
+		g.rt.append({"grid": {}, "by_id": {}, "ore_grid": {}, "claims": {}, "ore_claims": {}})
+	return g.rt[wi]
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+
+func rebuild(wi: int):
+	var c := rt(wi)
+	var grid := {}
+	var by_id := {}
+	for r in g.S.worlds[wi].rocks:
+		var k := cell(r.p)
+		if grid.has(k):
+			grid[k].append(r)
+		else:
+			grid[k] = [r]
+		by_id[int(r.id)] = r
+	var og := {}
+	for o in g.S.worlds[wi].ore:
+		var k := cell(o.p)
+		if og.has(k):
+			og[k].append(o)
+		else:
+			og[k] = [o]
+	c.grid = grid
+	c.by_id = by_id
+	c.ore_grid = og
+
+## Rocks whose centres lie within `radius` (+ their own size) of pos.
+func query(wi: int, pos: Vector2, radius: float, ore := false) -> Array:
+	var c := rt(wi)
+	var grid: Dictionary = c.ore_grid if ore else c.grid
+	var out: Array = []
+	var reach := radius + (0.0 if ore else 170.0)
+	var a := cell(pos - Vector2(reach, reach))
+	var b := cell(pos + Vector2(reach, reach))
+	var r2 := radius * radius
+	for x in range(a.x, b.x + 1):
+		for y in range(a.y, b.y + 1):
+			var k := Vector2i(x, y)
+			if not grid.has(k):
+				continue
+			for r in grid[k]:
+				var lim := radius if ore else radius + float(r.size)
+				if pos.distance_squared_to(r.p) <= lim * lim:
+					out.append(r)
+	return out
+
+func nearest(wi: int, pos: Vector2, radius: float, filter := Callable(), ore := false) -> Dictionary:
+	var best: Dictionary = {}
+	var bd := INF
+	for r in query(wi, pos, radius, ore):
+		if filter.is_valid() and not filter.call(r):
+			continue
+		var d := pos.distance_squared_to(r.p) - (0.0 if ore else float(r.size) * float(r.size))
+		if d < bd:
+			bd = d
+			best = r
+	return best
+
+func by_id(wi: int, id: int) -> Dictionary:
+	return rt(wi).by_id.get(id, {})
+
+## Apply mining damage. flags: 1 = ignores hardness/formation armour,
+## 2 = double damage against formations. src = who is mining (for effects).
+func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags := 0, by_player := false):
+	if float(r.hp) <= 0 or amt <= 0:
+		return
+	if r.has("layers"):
+		var mult := 1.0 if flags & 1 else 0.3
+		if flags & 2:
+			mult *= 2.0
+		if g.has_tech("resonance"):
+			mult *= 2.0
+		amt *= mult
+	r.hp = float(r.hp) - amt
+	r["hit"] = 0.12
+	var a0 := float(r.get("a0", r.amount))
+	var ratio := 0.5 if g.has_tech("fracture") else 0.35
+	r.chip = float(r.get("chip", 0.0)) + amt / maxf(1.0, float(r.max)) * a0 * ratio
+	var batch := maxf(1.0, ceilf(a0 / 10.0))
+	var w: Dictionary = g.S.worlds[wi]
+	while float(r.chip) >= batch and int(r.amount) > batch:
+		r.chip = float(r.chip) - batch
+		var n := int(batch)
+		r.amount = int(r.amount) - n
+		var dir = (from - r.p).normalized() if from != r.p else Vector2.RIGHT
+		dir = dir.rotated(randf_range(-0.9, 0.9))
+		spawn_ore(w, r.p + dir * float(r.size) * 0.9, pick_type(r), n, dir * randf_range(25, 60))
+		if vis:
+			g.fx_debris(r.p + dir * float(r.size) * 0.8, dir, int(r.type), 3)
+	if vis and randf() < 0.25:
+		g.fx_debris(r.p + (from - r.p).normalized() * float(r.size) * 0.85, (from - r.p).normalized(), int(r.type), 1)
+	if float(r.hp) <= 0:
+		if r.has("layers") and not r.layers.is_empty():
+			peel(wi, r, from, vis)
+		else:
+			shatter(wi, r, from, vis, by_player)
+
+func pick_type(r: Dictionary) -> int:
+	if int(r.get("sec", -1)) >= 0 and randf() < 0.25:
+		return int(r.sec)
+	return int(r.type)
+
+## A formation loses its outer layer: ore bursts out, shell fragments break
+## away and the next mineral layer is exposed.
+func peel(wi: int, r: Dictionary, from: Vector2, vis: bool):
+	var w: Dictionary = g.S.worlds[wi]
+	var amount := int(r.amount)
+	var frag_total := int(amount * 0.6)
+	var loose := amount - frag_total
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for i in range(3):
+		var n := frag_total / 3 + (frag_total % 3 if i == 0 else 0)
+		if n <= 0:
+			continue
+		var ang := rng.randf() * TAU
+		var size := float(r.size) * 0.28
+		var f := add_rock(w, r.p + Vector2.from_angle(ang) * float(r.size) * 0.9, size, int(r.type), -1, n, int(w.planet), rng, false)
+		f.drift = Vector2.from_angle(ang) * rng.randf_range(30, 60)
+	burst(w, r.p, int(r.type), loose, float(r.size))
+	r.size = float(r.size) * 0.84
+	var next: Dictionary = r.layers.pop_front()
+	r.type = int(next.type)
+	r.amount = int(next.amount)
+	r.a0 = int(next.amount)
+	r.hp = float(next.hp)
+	r.max = float(next.hp)
+	r.chip = 0.0
+	if vis:
+		g.fx_explosion(r.p, float(r.size) * 1.2, int(r.type))
+		g.shake(9.0)
+		g.audio.play("break_big", r.p)
+	g.notify(str(r.get("name", "Formation")) + ": layer breached, " + g.db.res(int(r.type)).name + " exposed", g.db.rarity_color(g.db.rarity(int(r.type))))
+	g.progress.discover(int(r.type), r.p)
+
+func burst(w: Dictionary, p: Vector2, t: int, amount: int, spread: float):
+	var pieces := mini(8, maxi(1, amount))
+	var left := amount
+	for j in range(pieces):
+		var n := ceili(float(left) / (pieces - j))
+		left -= n
+		if n > 0:
+			var dir := Vector2.from_angle(j * TAU / pieces + randf() * 0.4)
+			spawn_ore(w, p + dir * spread * 0.6, t, n, dir * randf_range(20, 55))
+
+## Break a rock into fragments and loose ore, conserving its full amount.
+func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := false):
+	var w: Dictionary = g.S.worlds[wi]
+	w.rocks.erase(r)
+	rt(wi).by_id.erase(int(r.id))
+	g.S.stats.rocks = int(g.S.stats.get("rocks", 0)) + 1
+	if r.has("layers"):
+		g.S.stats.formations = int(g.S.stats.get("formations", 0)) + 1
+		g.notify(str(r.get("name", "Formation")) + " has been broken apart!", Color("#ffd27a"))
+		g.progress.unlock_achievement("formation")
+	var amount := int(r.amount)
+	var size := float(r.size)
+	var nfrag := 0
+	if size >= 20.0 and amount >= 6:
+		nfrag = 2 + (1 if size >= 34.0 else 0)
+		if g.db.planets[int(w.planet)].env.has("shatter"):
+			nfrag += 1
+		if by_player and g.has_tech("resonance"):
+			nfrag += 1
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	if nfrag > 0:
+		var frag_total := int(amount * 0.6)
+		var loose := amount - frag_total
+		var base_n := frag_total / nfrag
+		for i in range(nfrag):
+			var n := base_n + (frag_total - base_n * nfrag if i == 0 else 0)
+			var ang = (from - r.p).angle() + PI + rng.randf_range(-1.6, 1.6) if from != r.p else rng.randf() * TAU
+			var fsize := maxf(8.0, size * sqrt(0.7 / nfrag) * rng.randf_range(0.85, 1.15))
+			var f := add_rock(w, r.p + Vector2.from_angle(ang) * size * 0.45, fsize, int(r.type), int(r.get("sec", -1)), n, int(w.planet), rng, false)
+			f.drift = Vector2.from_angle(ang) * rng.randf_range(22, 50)
+			f["frag"] = true
+		burst(w, r.p, pick_type(r), loose, size)
+	else:
+		burst(w, r.p, pick_type(r), amount, size)
+	if r.rare:
+		g.progress.rare_core(w, r, vis)
+	if vis:
+		g.fx_explosion(r.p, size, int(r.type))
+		g.shake(clampf(size / 14.0, 0.5, 10.0))
+		g.audio.play("break_big" if size > 34 else "break", r.p)
+	if by_player:
+		g.progress.mastery_xp(size * 0.25)
+
+func spawn_ore(w: Dictionary, p: Vector2, t: int, n: int, v: Vector2):
+	if n <= 0:
+		return
+	w.ore.append({"p": p, "v": v, "type": t, "n": n})
+	var f: Dictionary = g.industry.flow_of(int(w.get("planet", 0)))
+	f.mined = float(f.mined) + n
+
+## Loose ore: drift with damping, merge when the field gets crowded.
+func step_ore(w: Dictionary, dt: float):
+	var damp := exp(-1.4 * dt)
+	for o in w.ore:
+		var v: Vector2 = o.get("v", Vector2.ZERO)
+		if v.length_squared() > 0.01:
+			o.p = o.p + v * dt
+			o.v = v * damp
+	if w.ore.size() > 700:
+		merge_ore(w)
+
+func merge_ore(w: Dictionary):
+	var buckets := {}
+	var kept: Array = []
+	for o in w.ore:
+		var k := Vector3i(floori(o.p.x / 40.0), floori(o.p.y / 40.0), int(o.type))
+		if buckets.has(k):
+			buckets[k].n = int(buckets[k].n) + int(o.n)
+			o.n = 0
+		else:
+			buckets[k] = o
+			kept.append(o)
+	w.ore = kept

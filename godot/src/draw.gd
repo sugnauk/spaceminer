@@ -1,0 +1,684 @@
+extends RefCounted
+## World rendering. All sprites share one pixel density (PX world units per
+## sprite pixel) and are drawn with nearest filtering. Only objects inside
+## the camera rectangle are drawn.
+
+const S = preload("res://src/sprites.gd")
+const P = preload("res://src/procgen.gd")
+const PX := 2.0
+
+var g
+var spr := {}          # key -> {tex, anchors, w, h}
+var rock_tex := {}
+var crack_tex := {}
+var part_tex := {}
+var view := Rect2()
+var ci                  # canvas item being drawn (the game node)
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------ sprite cache
+
+func hull_sprite(i: int) -> Dictionary:
+	var h: Dictionary = g.db.hull(i)
+	var key: String = "hull_" + str(h.key)
+	if not spr.has(key):
+		spr[key] = S.build(S.SHIPS[h.key], S.TIER_HULL[int(h.tier) - 1], Color(h.color))
+	return spr[key]
+
+const ROLE_HULL := {"miner": "#a3b8c8", "collector": "#9fb2c8", "robot": "#a99d8c", "transport": "#a49a86", "minehauler": "#8f9bb0", "capital": "#6f7d8c", "refiner": "#9a8f80", "platform": "#7c8a99"}
+
+func unit_sprite(kind: int) -> Dictionary:
+	var u: Dictionary = g.db.unit(kind)
+	var key: String = "unit_" + str(u.key)
+	if not spr.has(key):
+		spr[key] = S.build(S.SHIPS[u.key], Color(ROLE_HULL.get(u.role, "#9fb2c2")), Color(u.color))
+	return spr[key]
+
+func building_sprite(key: String) -> Dictionary:
+	var k := "b_" + key
+	if not spr.has(k):
+		var col := Color("#75d8c2")
+		if g.db.struct_by_key.has(key):
+			col = Color(g.db.struct_by_key[key].color)
+		spr[k] = S.build(S.BUILDINGS[key], Color("#8b9fb3"), col)
+	return spr[k]
+
+func part_sprite(key: String, accent: Color) -> Dictionary:
+	var k := key + accent.to_html()
+	if not part_tex.has(k):
+		part_tex[k] = S.part(key, Color("#8fa3b5"), accent)
+	return part_tex[k]
+
+func anchors(key: String, ch: String) -> Array:
+	var k := "hull_" + key
+	if not spr.has(k):
+		for i in range(g.db.data.HULLS.size()):
+			if g.db.hull(i).key == key:
+				hull_sprite(i)
+	return spr.get(k, {"anchors": {}}).anchors.get(ch, [])
+
+func unit_muzzle(u: Dictionary) -> Vector2:
+	var sp := unit_sprite(int(u.kind))
+	var w: Array = sp.anchors.W
+	if w.is_empty():
+		return u.p
+	var a: Vector2 = w[int(u.uid) % w.size()]
+	return u.p + (a * PX).rotated(float(u.angle))
+
+func rock_texture(r: Dictionary, tone: String) -> Array:
+	var sc := P.size_class(float(r.size))
+	var key := str(int(r.get("shape", 0))) + "|" + str(sc) + "|" + str(int(r.type)) + "|" + str(int(r.get("sec", -1))) + "|" + tone + "|" + str(r.rare)
+	if not rock_tex.has(key):
+		var res: Dictionary = g.db.res(int(r.type))
+		var sec := Color(0, 0, 0, 0)
+		if int(r.get("sec", -1)) >= 0:
+			sec = Color(g.db.res(int(r.sec)).color)
+		var img := P.rock(int(r.get("shape", 0)), sc, Color(res.color), str(res.cat), sec, tone, bool(r.rare))
+		rock_tex[key] = ImageTexture.create_from_image(img)
+	return [rock_tex[key], sc]
+
+func cracks(shape: int, sc: int, stage: int) -> Array:
+	var key := str(shape) + "|" + str(sc) + "|" + str(stage)
+	if not crack_tex.has(key):
+		var c := P.cracks(shape, sc, stage)
+		crack_tex[key] = [ImageTexture.create_from_image(c[0]), ImageTexture.create_from_image(c[1])]
+	return crack_tex[key]
+
+func tex(t: Texture2D, pos: Vector2, angle: float, scale: float, mod := Color.WHITE):
+	ci.draw_set_transform(pos, angle, Vector2.ONE * scale)
+	ci.draw_texture(t, -t.get_size() / 2.0, mod)
+	ci.draw_set_transform(Vector2.ZERO)
+
+func visible(p: Vector2, r: float) -> bool:
+	return view.grow(r).has_point(p)
+
+# ---------------------------------------------------------------- draw
+
+func draw_world(node):
+	ci = node
+	var cam: Camera2D = g.camera
+	var vs: Vector2 = node.get_viewport_rect().size / g.zoom
+	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var tone: String = g.db.planets[wi].type
+	draw_development(w, wi)
+	draw_megastructures(wi)
+	draw_station(w)
+	for b in w.structures:
+		if visible(b.p, 80):
+			draw_structure(b, wi)
+	for o in w.ore:
+		if visible(o.p, 8):
+			draw_ore(o)
+	for r in w.rocks:
+		if visible(r.p, float(r.size) * 1.3):
+			draw_rock(r, tone)
+	for u in w.units:
+		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140):
+			draw_unit(u)
+	draw_tractor()
+	draw_transfer_links()
+	draw_beams()
+	draw_shots()
+	draw_player()
+	draw_effects()
+	draw_labels(w, wi)
+	if g.overlay:
+		draw_overlay(w, wi)
+	if g.waypoint != null:
+		var wp: Vector2 = g.waypoint
+		var s := 10.0 + sin(g.time * 5.0) * 2.0
+		ci.draw_arc(wp, s / g.zoom * 0.6, 0, TAU, 16, Color("#ffe08a"), 2.0 / g.zoom)
+		ci.draw_line(g.S.player, wp, Color(1, 0.88, 0.54, 0.25), 1.0 / g.zoom)
+
+func flicker(seed_v: float) -> float:
+	return 0.8 + 0.2 * sin(g.time * 37.0 + seed_v * 13.0) + 0.1 * sin(g.time * 91.0 + seed_v)
+
+## Exhaust flames at every nozzle anchor; length follows actual thrust.
+func flames(sp: Dictionary, pos: Vector2, angle: float, thrust: float, scale := 1.0, col := Color("#ffb347")):
+	if thrust <= 0.02:
+		return
+	var back := Vector2.from_angle(angle + PI)
+	var i := 0
+	for a in sp.anchors.E:
+		var base: Vector2 = pos + (a * PX).rotated(angle) + back * PX * 0.5
+		var length := (3.0 + 9.0 * thrust) * PX * scale * flicker(i + pos.x * 0.01)
+		ci.draw_line(base, base + back * length, Color(col, 0.55), PX * 1.6 * scale)
+		ci.draw_line(base, base + back * length * 0.65, Color(1, 0.85, 0.4, 0.9), PX * scale)
+		ci.draw_line(base, base + back * length * 0.3, Color(1, 1, 0.9, 1), PX * 0.6 * scale)
+		i += 1
+
+## Blinking navigation and industrial lights.
+func lights(sp: Dictionary, pos: Vector2, angle: float, scale := 1.0):
+	var i := 0
+	for a in sp.anchors.l:
+		var phase := fmod(g.time + i * 0.37 + pos.x * 0.001, 1.4)
+		if phase < 0.18 or (g.settings.get("flash", true) == false and phase < 0.7):
+			var p: Vector2 = pos + (a * PX * scale).rotated(angle)
+			var col := Color("#ff5f5f") if a.y < 0 else Color("#6fff9f")
+			ci.draw_circle(p, PX * 2.5 * scale, Color(col, 0.25))
+			ci.draw_rect(Rect2(p - Vector2.ONE * PX * 0.5 * scale, Vector2.ONE * PX * scale), col.lightened(0.4))
+		i += 1
+
+## Glow cores pulse with activity (reactors, furnaces, crusher maws).
+func glow(sp: Dictionary, pos: Vector2, angle: float, activity: float, col := Color("#ffd27a"), scale := 1.0):
+	if activity <= 0.01:
+		return
+	var pulse := 0.6 + 0.4 * sin(g.time * 6.0)
+	for a in sp.anchors.x:
+		var p: Vector2 = pos + (a * PX * scale).rotated(angle)
+		ci.draw_rect(Rect2(p - Vector2.ONE * PX * 0.5 * scale, Vector2.ONE * PX * scale), Color(col.lightened(0.3), activity * pulse))
+	if not sp.anchors.x.is_empty():
+		var c: Vector2 = pos + (sp.anchors.x[0] * PX * scale).rotated(angle)
+		ci.draw_circle(c, 6.0 * scale * PX, Color(col, 0.12 * activity * pulse))
+
+func draw_station(w: Dictionary):
+	var sp := building_sprite("station")
+	if not visible(Vector2.ZERO, 200):
+		return
+	# visible expansion: modules connect to the hub with trusses
+	for b in w.structures:
+		if not g.db.struct_by_key[b.key].has("field"):
+			var d: Vector2 = b.p
+			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#4d5d6e"), 5.0)
+			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#7d8fa0"), 2.0)
+	var lvl := station_level(w)
+	if lvl >= 1:
+		for s in [-1.0, 1.0]:
+			var sol := building_sprite("power")
+			tex(sol.tex, Vector2(0, s * 62), 0.0, PX)
+	tex(sp.tex, Vector2.ZERO, 0.0, PX)
+	lights(sp, Vector2.ZERO, 0.0)
+	glow(sp, Vector2.ZERO, 0.0, 1.0, Color("#9fe8ff"))
+	if lvl >= 2:
+		var ring := building_sprite("terminal")
+		tex(ring.tex, Vector2(-76, 0), PI / 2, PX)
+		tex(ring.tex, Vector2(76, 0), -PI / 2, PX)
+	if lvl >= 3:
+		var dep := building_sprite("depot")
+		for k in range(4):
+			tex(dep.tex, Vector2.from_angle(PI / 4 + k * PI / 2) * 70.0, 0.0, PX * 0.75)
+	# docking platform chase lights
+	for k in range(12):
+		var on := int(g.time * 8.0) % 12 == k
+		var p := Vector2.from_angle(k * TAU / 12.0) * 46.0
+		ci.draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffe08a") if on else Color("#3a4a5a"))
+
+func station_level(w: Dictionary) -> int:
+	var ups := 0
+	for k in g.S.upgrades:
+		ups += int(g.S.upgrades[k])
+	var n: int = w.structures.size() + ups / 8 + g.progress.units_total() / 25
+	return mini(3, n / 3)
+
+func draw_structure(b: Dictionary, wi: int):
+	var sp := building_sprite(b.key)
+	var working := str(b.get("status", "")) in ["working", "researching"]
+	tex(sp.tex, b.p, 0.0, PX)
+	lights(sp, b.p, 0.0)
+	glow(sp, b.p, 0.0, 1.0 if working else 0.15, Color(g.db.struct_by_key[b.key].color))
+	if working and b.key in ["refinery", "factory"] and randf() < 0.2:
+		g.part(b.p + Vector2(randf_range(-20, 20), -sp.h), Vector2(randf_range(-6, 6), -25), 1.2, Color(0.6, 0.6, 0.65, 0.5), 3.0)
+
+## Loose ore nuggets: small hand-shaped pixel sprites per mineral category.
+var ore_tex := {}
+const NUGGETS := [
+	[".##.", "####", "###.", ".#.."],
+	[".###.", "#####", "#####", ".####", "..#.."],
+	["..##...", ".#####.", "#######", "######.", ".#####.", "..##..."],
+]
+const CRYSTAL := [
+	["..#.", ".##.", "###.", ".#.."],
+	["..#..", ".###.", "#####", ".###.", "..#.."],
+	["...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."],
+]
+
+func ore_sprite(t: int, sc: int) -> Texture2D:
+	var key := t * 4 + sc
+	if ore_tex.has(key):
+		return ore_tex[key]
+	var res: Dictionary = g.db.res(t)
+	var col := Color(res.color)
+	var cat := str(res.get("cat", "metal"))
+	var rows: Array = CRYSTAL[sc] if cat in ["crystal", "exotic", "radioactive"] else NUGGETS[sc]
+	var n: int = rows.size()
+	var img := Image.create(n + 2, n + 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(n):
+		var row: String = rows[y]
+		for x in range(row.length()):
+			if row[x] == "#":
+				# top-left lighting, shared with every other sprite
+				var shade := 0.25 - (float(x) + float(y)) / float(2 * n) * 0.6
+				var c := col.lightened(shade) if shade > 0 else col.darkened(-shade)
+				if cat == "ice":
+					c = c.lerp(Color("#e6f6ff"), 0.25)
+				img.set_pixel(x + 1, y + 1, c)
+	# one-pixel dark outline like the ships and rocks
+	var out := img.duplicate()
+	for y in range(n + 2):
+		for x in range(n + 2):
+			if img.get_pixel(x, y).a > 0:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < n + 2 and q.y < n + 2 and img.get_pixel(q.x, q.y).a > 0:
+					out.set_pixel(x, y, Color(0.04, 0.05, 0.08, 0.9))
+					break
+	# specular glint
+	out.set_pixel(2, 2 if n > 4 else 1, col.lightened(0.75))
+	var tx := ImageTexture.create_from_image(out)
+	ore_tex[key] = tx
+	return tx
+
+func draw_ore(o: Dictionary):
+	var t := int(o.type)
+	var n := int(o.n)
+	var sc := 0 if n < 3 else (1 if n < 8 else 2)
+	var p: Vector2 = o.p.round()
+	var r: int = g.db.rarity(t)
+	if r >= 3:
+		ci.draw_circle(p, 6.0 + sc * 2.0, Color(g.res_color(t), 0.16 + 0.1 * sin(g.time * 5.0 + p.x)))
+	var spin := fposmod(p.x * 0.37 + p.y * 0.21, 4.0)
+	tex(ore_sprite(t, sc), p, floorf(spin) * PI / 2.0, PX)
+
+func draw_rock(r: Dictionary, tone: String):
+	var t := rock_texture(r, tone)
+	var tx: Texture2D = t[0]
+	var sc: int = t[1]
+	# every rock is drawn at the shared pixel density; size classes are fine
+	# enough that the sprite stays within ~12% of the collision radius
+	var scale := PX
+	var frac := clampf(float(r.hp) / maxf(1.0, float(r.max)), 0.0, 1.0)
+	var pos: Vector2 = r.p
+	if frac < 0.25 and not g.settings.get("motion", false):
+		pos += Vector2(randf_range(-1.2, 1.2), randf_range(-1.2, 1.2)) * (1.0 - frac * 4.0) * 1.5
+	var hit := float(r.get("hit", 0.0))
+	var mod := Color.WHITE
+	if hit > 0:
+		r.hit = hit - 0.016
+		mod = Color(1.35, 1.3, 1.25)
+	tex(tx, pos, float(r.spin), scale, mod)
+	var stage := 0 if frac > 0.75 else (1 if frac > 0.5 else (2 if frac > 0.25 else 3))
+	if stage > 0:
+		var c := cracks(int(r.get("shape", 0)), sc, stage)
+		tex(c[0], pos, float(r.spin), scale)
+		var vein: Color = g.res_color(int(r.type)).lightened(0.25)
+		vein.a = 0.7 + 0.3 * sin(g.time * 4.0 + float(r.id))
+		tex(c[1], pos, float(r.spin), scale, vein)
+	if r.has("layers"):
+		# formation: layer ring and integrity bar
+		var total_layers = 1 + r.layers.size()
+		ci.draw_arc(r.p, float(r.size) + 8.0, 0, TAU, 48, Color(g.res_color(int(r.type)), 0.25), 2.0)
+		var wbar := float(r.size) * 1.6
+		var y := float(r.size) + 14.0
+		ci.draw_rect(Rect2(r.p + Vector2(-wbar / 2, y), Vector2(wbar, 5)), Color("#16202c"))
+		ci.draw_rect(Rect2(r.p + Vector2(-wbar / 2, y), Vector2(wbar * frac, 5)), g.res_color(int(r.type)))
+		for k in range(total_layers):
+			ci.draw_rect(Rect2(r.p + Vector2(-wbar / 2 + k * 8, y + 7), Vector2(6, 3)), g.res_color(int(r.layers[k - 1].type) if k > 0 else int(r.type)))
+	elif frac < 1.0:
+		var wbar2 := float(r.size) * 1.4
+		ci.draw_rect(Rect2(r.p + Vector2(-wbar2 / 2, float(r.size) + 5), Vector2(wbar2, 3)), Color("#16202c"))
+		ci.draw_rect(Rect2(r.p + Vector2(-wbar2 / 2, float(r.size) + 5), Vector2(wbar2 * frac, 3)), g.res_color(int(r.type)))
+
+func draw_unit(u: Dictionary):
+	var sp := unit_sprite(int(u.kind))
+	var R: Dictionary = g.fleet.R(u)
+	var spec: Dictionary = g.db.unit(int(u.kind))
+	var pos: Vector2 = u.p
+	var ang := float(u.angle)
+	flames(sp, pos, ang, float(R.th))
+	tex(sp.tex, pos, ang, PX)
+	lights(sp, pos, ang)
+	var active := 1.0 if int(u.get("tid", -1)) >= 0 or u.state in ["attached", "anchored"] else 0.2
+	glow(sp, pos, ang, active, Color(spec.color))
+	match str(spec.key):
+		"robot", "deeprobot", "titan":
+			# articulated drilling arms move only while attached
+			if u.state == "attached":
+				var arm := float(R.arm)
+				for k in [-1.0, 1.0]:
+					var root := pos + Vector2.from_angle(ang + k * 0.9) * 5.0
+					var tip := root + Vector2.from_angle(ang + k * (0.4 + 0.3 * sin(arm + k))) * 9.0
+					ci.draw_line(root, tip, Color("#7d7265"), 2.0)
+					ci.draw_rect(Rect2(tip - Vector2.ONE, Vector2(2, 2)), Color("#ffd27a"))
+		"crusher":
+			var spin = g.time * (8.0 if active > 0.5 else 1.0) + float(R.arm) * 10.0
+			R.arm = maxf(0.0, float(R.arm) - 0.02)
+			var mouth: Vector2 = pos + Vector2.from_angle(ang) * 26.0
+			for k in range(4):
+				var d := Vector2.from_angle(spin + k * PI / 2) * 6.0
+				ci.draw_line(mouth - d, mouth + d, Color("#4d463e"), 2.0)
+		"carrier":
+			# hangar doors open while its wing is out
+			for a in sp.anchors.d:
+				var p: Vector2 = pos + (a * PX).rotated(ang)
+				ci.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color("#ffe08a") if active > 0.5 and fmod(g.time, 1.0) < 0.6 else Color("#1b1f27"))
+		"excavator":
+			var swing := sin(g.time * (2.0 if active > 0.5 else 0.3)) * 0.35
+			var base: Vector2 = pos + Vector2.from_angle(ang) * 30.0
+			var elbow := base + Vector2.from_angle(ang + swing) * 40.0
+			var tip := elbow + Vector2.from_angle(ang - swing * 1.5) * 30.0
+			ci.draw_line(base, elbow, Color("#7d7265"), 5.0)
+			ci.draw_line(elbow, tip, Color("#9c8f7d"), 4.0)
+			ci.draw_circle(tip, 5.0, Color("#4d463e"))
+		"platform":
+			var arm2 := float(R.arm)
+			for k in range(4):
+				var d2 := Vector2.from_angle(arm2 + k * PI / 2)
+				ci.draw_line(pos + d2 * 30.0, pos + d2 * 60.0, Color("#7d8a99"), 6.0)
+				ci.draw_rect(Rect2(pos + d2 * 60.0 - Vector2(4, 4), Vector2(8, 8)), Color("#b8f0ff"))
+		"collector", "shuttle", "freighter", "hauler":
+			if float(R.door) > 0.0:
+				R.door = maxf(0.0, float(R.door) - 0.03)
+				var back: Vector2 = pos - Vector2.from_angle(ang) * sp.w * 0.5
+				ci.draw_rect(Rect2(back - Vector2(2, 3), Vector2(4, 6)), Color(0.6, 0.9, 1.0, float(R.door) * 0.6))
+	if u.get("companion", false):
+		ci.draw_arc(pos, sp.w * 1.2, 0, TAU, 12, Color(0.5, 1, 0.8, 0.25), 1.0)
+
+## Equipment overlays: installed parts appear on the hull.
+func ship_parts(h: Dictionary, sp: Dictionary) -> Array:
+	var eq: Dictionary = g.S.equipment
+	var out: Array = []
+	var w: float = sp.w
+	var hh: float = sp.h
+	var accent := Color(h.color)
+	var cargo := int(eq.cargo)
+	if cargo >= 1:
+		var key := "pod_big" if cargo in [2, 3, 6] else "pod"
+		out.append([key, Vector2(-w * 0.12, -hh * 0.5 - 1), accent])
+		out.append([key, Vector2(-w * 0.12, hh * 0.5 + 1), accent])
+		if cargo == 3:
+			out.append([key, Vector2(-w * 0.32, -hh * 0.5 - 1), accent])
+			out.append([key, Vector2(-w * 0.32, hh * 0.5 + 1), accent])
+	var engine := int(eq.engine)
+	if engine >= 1:
+		out.append(["nacelle", Vector2(-w * 0.45, -hh * 0.32), accent])
+		out.append(["nacelle", Vector2(-w * 0.45, hh * 0.32), accent])
+	if engine in [2, 4, 6]:
+		out.append(["nacelle", Vector2(-w * 0.5, 0), accent])
+	if int(eq.cooling) >= 1:
+		out.append(["radiator", Vector2(-w * 0.05, -hh * 0.5 - 2), Color("#d06a4a")])
+		out.append(["radiator", Vector2(-w * 0.05, hh * 0.5 + 2), Color("#d06a4a")])
+	if int(eq.scanner) >= 1:
+		out.append(["dish" if int(eq.scanner) >= 2 else "antenna", Vector2(w * 0.05, -hh * 0.5 - 2), accent])
+	if int(eq.bay) >= 1:
+		out.append(["bay", Vector2(-w * 0.25, 0), accent])
+	if int(eq.tractor) >= 2:
+		out.append(["ring", Vector2(w * 0.42, 0), Color("#9fe8ff")])
+	if g.db.eq("aux", int(eq.aux)).has("frost"):
+		out.append(["jacket", Vector2(-w * 0.35, 0), accent])
+	if int(h.mounts) >= 2 or int(eq.weapon) >= 1:
+		var n := maxi(1, int(h.mounts) - 1)
+		for k in range(n):
+			var side := -1.0 if k % 2 == 0 else 1.0
+			out.append(["turret", Vector2(w * (0.18 - 0.12 * (k / 2)), side * hh * 0.28), Color(g.ship.beam_color())])
+	return out
+
+func draw_player():
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	var sp := hull_sprite(int(g.S.hull_id))
+	var pos: Vector2 = g.S.player
+	var ang := float(g.S.facing)
+	var ship = g.ship
+	flames(sp, pos, ang, float(ship.thrust_vis), 1.0, Color("#7fd8ff") if ship.boost else Color("#ffb347"))
+	# RCS puffs from directional thrusters
+	var lat: Vector2 = ship.lateral_vis
+	if lat.length() > 0.15 or absf(float(ship.turn_vis)) > 0.2:
+		var side := -signf(lat.y) if absf(lat.y) > 0.1 else signf(float(ship.turn_vis))
+		for fx in [0.3, -0.3]:
+			var p: Vector2 = pos + Vector2(sp.w * fx * PX, side * sp.h * 0.5 * PX).rotated(ang)
+			var d: Vector2 = Vector2(0, side).rotated(ang)
+			ci.draw_line(p, p + d * (4.0 + randf() * 3.0), Color(0.85, 0.95, 1.0, 0.7), 2.0)
+	for pt in ship_parts(h, sp):
+		var ps := part_sprite(pt[0], pt[2])
+		tex(ps.tex, pos + (pt[1] * PX).rotated(ang), ang, PX)
+	tex(sp.tex, pos, ang, PX)
+	lights(sp, pos, ang)
+	glow(sp, pos, ang, 1.0 if ship.firing else 0.3, Color(h.color))
+	# cargo door slides open while the tractor delivers ore
+	if float(ship.door) > 0.05:
+		var back: Vector2 = pos + Vector2(-sp.w * 0.3 * PX, 0).rotated(ang)
+		var open := float(ship.door) * 5.0
+		ci.draw_line(back + Vector2(0, -open).rotated(ang), back + Vector2(0, open).rotated(ang), Color(0.6, 0.9, 1.0, 0.8), 3.0)
+	# weapon charge-up glow at the muzzles
+	if ship.firing and float(ship.fire_time) < 0.4 or ship.charge_cd > 0.6:
+		for i in range(maxi(1, int(ship.st.mounts))):
+			var m: Vector2 = ship.muzzle_world(i)
+			var c := clampf(float(ship.fire_time) / 0.25, 0.0, 1.0)
+			ci.draw_circle(m, 2.0 + 5.0 * c, Color(ship.beam_color(), 0.35 + 0.4 * c))
+	if ship.overheated:
+		ci.draw_arc(pos, sp.w * 1.3, 0, TAU, 20, Color(1.0, 0.45, 0.2, 0.3 + 0.2 * sin(g.time * 10)), 2.0)
+	if not ship.transfer_to.is_empty():
+		g.add_transfer(pos, ship.transfer_to.p)
+
+func draw_tractor():
+	var ship = g.ship
+	var pos: Vector2 = g.S.player
+	var i := 0
+	for o in ship.pulled:
+		if int(o.get("n", 0)) <= 0:
+			continue
+		var p: Vector2 = o.p
+		var mid := (pos + p) / 2.0 + (p - pos).orthogonal().normalized() * sin(g.time * 8.0 + i) * 6.0
+		var col := Color(0.55, 0.9, 1.0, 0.35)
+		ci.draw_polyline(PackedVector2Array([pos, mid, p]), col, 2.0)
+		var t := fmod(g.time * 2.5 + i * 0.3, 1.0)
+		ci.draw_rect(Rect2(pos.lerp(p, 1.0 - t) - Vector2.ONE, Vector2(2, 2)), Color(0.8, 1, 1, 0.8))
+		i += 1
+	if not ship.pulled.is_empty():
+		ci.draw_arc(pos, float(ship.st.reach), 0, TAU, 48, Color(0.55, 0.9, 1.0, 0.07), 1.0)
+
+func draw_transfer_links():
+	for t in g.transfers:
+		var a: Vector2 = t[0]
+		var b: Vector2 = t[1]
+		ci.draw_line(a, b, Color(1, 0.88, 0.54, 0.35), 1.5)
+		for k in range(3):
+			var f := fmod(g.time * 2.0 + k / 3.0, 1.0)
+			ci.draw_rect(Rect2(a.lerp(b, f) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffe08a"))
+
+func draw_beams():
+	for b in g.beams:
+		var a: Vector2 = b[0]
+		var e: Vector2 = b[1]
+		var col: Color = b[2]
+		var w: float = b[3]
+		var kind: String = b[4]
+		if kind == "chain":
+			var pts := PackedVector2Array([a])
+			var n := 5
+			for k in range(1, n):
+				var p := a.lerp(e, float(k) / n) + (e - a).orthogonal().normalized() * randf_range(-6, 6)
+				pts.append(p)
+			pts.append(e)
+			ci.draw_polyline(pts, Color(col, 0.35), w * 2.5)
+			ci.draw_polyline(pts, col.lightened(0.4), maxf(1.0, w * 0.7))
+		elif kind == "graviton":
+			ci.draw_line(a, e, Color(col, 0.25), w * 2.0)
+			for k in range(4):
+				var f := fmod(g.time * 1.5 + k * 0.25, 1.0)
+				ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
+		else:
+			var jitter := (e - a).orthogonal().normalized() * sin(g.time * 50.0) * w * 0.15
+			ci.draw_line(a, e + jitter, Color(col, 0.22), w * 2.6)
+			ci.draw_line(a, e + jitter, Color(col, 0.85), w)
+			ci.draw_line(a, e + jitter, Color(1, 1, 1, 0.9), maxf(1.0, w * 0.35))
+		if kind != "wide" or col.a > 0.5:
+			var flare := w * (1.6 + 0.6 * sin(g.time * 30.0))
+			ci.draw_circle(e, flare, Color(col.lightened(0.5), 0.6))
+			ci.draw_circle(e, flare * 0.45, Color(1, 1, 1, 0.9))
+
+func draw_shots():
+	for s in g.shots:
+		var col: Color = s.col
+		if s.has("stuck"):
+			var blink := fmod(g.time * 8.0, 1.0) < 0.5
+			ci.draw_circle(s.p, 4.0, Color("#ff5f5f") if blink else Color("#ffd27a"))
+			ci.draw_arc(s.p, 8.0 + (0.8 - float(s.fuse)) * 20.0, 0, TAU, 12, Color(1, 0.8, 0.4, 0.4), 1.0)
+		elif s.kind == "charge":
+			ci.draw_circle(s.p, 3.5, col)
+		else:
+			var t: Dictionary = g.rocks.by_id(int(g.S.current), int(s.t))
+			var dir = Vector2.RIGHT if t.is_empty() else (t.p - s.p).normalized()
+			ci.draw_line(s.p - dir * 10.0, s.p, Color(col, 0.9), 2.5 if s.get("crit", false) else 1.5)
+
+func draw_effects():
+	for p in g.parts:
+		var a := clampf(float(p.life) / float(p.max), 0.0, 1.0)
+		var s := float(p.s)
+		ci.draw_rect(Rect2(p.p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(p.col, a))
+	for r in g.rings:
+		ci.draw_arc(r.p, float(r.r), 0, TAU, 24, Color(r.col, clampf(float(r.life) * 2.0, 0.0, 1.0)), 2.0)
+
+func font() -> Font:
+	return g.ui.font if g.ui else ThemeDB.fallback_font
+
+func label(p: Vector2, text: String, col: Color, size := 8):
+	var f := font()
+	var s := maxi(8, int(size / maxf(0.5, g.zoom)) / 8 * 8)
+	ci.draw_string(f, p - Vector2(text.length() * s * 0.375, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, col)
+
+func draw_labels(w: Dictionary, wi: int):
+	var st: Dictionary = g.ship.st
+	var labels := int(st.get("labels", 0))
+	var magnetic: bool = g.db.planets[wi].env.has("magnetic") and not st.get("shielded", false)
+	var blind: bool = g.settings.get("colorblind", false)
+	if g.zoom >= 0.45:
+		for r in w.rocks:
+			if r.has("layers") and visible(r.p, 200):
+				label(r.p + Vector2(0, -float(r.size) - 14), str(r.get("name", "Formation")).to_upper() + "  " + str(1 + r.layers.size()) + " layers", Color("#ffd27a"))
+			if (labels > 0 or blind) and visible(r.p, 40) and g.S.player.distance_to(r.p) < float(st.get("scan", 300)):
+				var txt: String = g.db.res(int(r.type)).name if labels > 0 else ""
+				if blind:
+					txt = CAT_GLYPH.get(str(g.db.res(int(r.type)).cat), "?") + " " + txt
+				if labels >= 2:
+					txt += " " + str(int(r.amount))
+				if r.rare and labels >= 1:
+					txt = "★ " + txt
+				var off := Vector2(randf_range(-6, 6), randf_range(-3, 3)) if magnetic else Vector2.ZERO
+				label(r.p + Vector2(0, -float(r.size) - 4) + off, txt, g.db.rarity_color(g.db.rarity(int(r.type))) if not magnetic else Color(0.7, 0.7, 0.9, 0.6))
+		for b in w.structures:
+			if visible(b.p, 60) and g.zoom >= 0.6:
+				label(b.p + Vector2(0, 30), g.db.struct_by_key[b.key].name, Color(0.8, 0.9, 1.0, 0.7))
+	for f in g.floats:
+		label(f.p, f.text, Color(f.col, clampf(float(f.life), 0.0, 1.0)))
+
+const CAT_GLYPH := {"mineral": "o", "metal": "#", "precious": "$", "crystal": "*", "ice": "~", "gas": "%", "exotic": "@", "radioactive": "!", "refined": "=", "component": "&"}
+
+## Planetary transformation driven by clearance.
+func draw_development(w: Dictionary, wi: int):
+	var c: float = g.rocks.clearance(wi)
+	var R := float(g.db.planets[wi].radius)
+	if c >= 0.25:
+		for k in range(8):
+			var p := Vector2.from_angle((k + 0.5) * TAU / 8.0) * R * 1.05
+			if visible(p, 20):
+				ci.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color("#5a6a7a"))
+				if fmod(g.time + k * 0.2, 2.0) < 0.2:
+					ci.draw_circle(p, 6.0, Color(1, 0.4, 0.4, 0.6))
+	if c >= 0.5:
+		var lanes := 4 if c < 0.75 else 8
+		var ship := unit_sprite(3)
+		for k in range(lanes):
+			var end := Vector2.from_angle((k + 0.5) * TAU / 8.0) * R * 1.05
+			var f := fmod(g.time * 0.03 + k * 0.37, 1.0)
+			var out := k % 2 == 0
+			var p := end * (f if out else 1.0 - f)
+			if visible(Vector2.ZERO, R * 1.2):
+				ci.draw_line(Vector2.ZERO, end, Color(0.6, 0.8, 1.0, 0.05), 2.0)
+			if visible(p, 30):
+				tex(ship.tex, p, end.angle() + (0.0 if out else PI), PX)
+	if c >= 0.75:
+		var hub := Vector2(R * 0.32, -R * 0.22)
+		if visible(hub, 150):
+			var tp := building_sprite("tradeport")
+			tex(tp.tex, hub, 0.0, PX * 2.0)
+			lights(tp, hub, 0.0, 2.0)
+			label(hub + Vector2(0, 50), "COMMERCIAL HUB", Color("#ffd08a"))
+
+func draw_megastructures(wi: int):
+	for key in g.S.mega:
+		var m: Dictionary = g.S.mega[key]
+		if int(m.planet) != wi:
+			continue
+		var def: Dictionary = g.db.mega_by_key[key]
+		var stages: int = def.stages.size()
+		var done := int(m.stage)
+		var frac := (done + float(m.progress) if m.funded else float(done)) / stages
+		var pos := Vector2.ZERO
+		match key:
+			"orbital_shipyard": pos = Vector2(-560, 420)
+			"refinery_complex": pos = Vector2(560, 420)
+			"logistics_gate": pos = Vector2(0, -680)
+			"industrial_ring": pos = Vector2(0, 640)
+		if not visible(pos, 300):
+			continue
+		match key:
+			"logistics_gate":
+				var segs := 24
+				for k in range(segs):
+					var built := float(k) / segs < frac
+					var a0 := k * TAU / segs
+					ci.draw_arc(pos, 130.0, a0, a0 + TAU / segs * 0.85, 4, Color("#9fb3c8") if built else Color(0.5, 0.6, 0.7, 0.2), 10.0 if built else 2.0)
+				if done >= stages:
+					for k in range(6):
+						var r := fmod(g.time * 40.0 + k * 20.0, 120.0)
+						ci.draw_arc(pos, r, 0, TAU, 32, Color(0.6, 0.5, 1.0, 0.3 * (1.0 - r / 120.0)), 3.0)
+			"industrial_ring":
+				var sp := building_sprite("factory")
+				for k in range(int(frac * 8.0 + 0.999)):
+					tex(sp.tex, pos + Vector2((k - 3.5) * 52.0, 0), 0.0, PX)
+				ci.draw_line(pos + Vector2(-210, 0), pos + Vector2(-210 + 420 * frac, 0), Color("#ffd27a"), 3.0)
+			_:
+				var sp2 := building_sprite("shipyard" if key == "orbital_shipyard" else "refinery")
+				var parts := maxi(1, int(frac * 4.0 + 0.999))
+				for k in range(4):
+					var off := Vector2((k % 2 - 0.5) * 90.0, (k / 2 - 0.5) * 70.0)
+					if k < parts:
+						tex(sp2.tex, pos + off, 0.0, PX * 1.4, Color(1, 1, 1, 1.0 if k < done else 0.55))
+						glow(sp2, pos + off, 0.0, 1.0 if k < done else 0.0, Color("#ffd27a"), 1.4)
+					else:
+						ci.draw_rect(Rect2(pos + off - Vector2(40, 28), Vector2(80, 56)), Color(0.6, 0.7, 0.8, 0.25), false, 1.0)
+		label(pos + Vector2(0, -150 if key == "logistics_gate" else -80), def.name.to_upper() + "  " + str(done) + "/" + str(stages), Color("#ffd27a"))
+
+## Logistics overlay: assignments, routes, structure status and sectors.
+func draw_overlay(w: Dictionary, wi: int):
+	var R := float(g.db.planets[wi].radius)
+	for k in range(8):
+		var a := k * TAU / 8.0
+		ci.draw_line(Vector2.from_angle(a) * R * 0.45, Vector2.from_angle(a) * R * 1.02, Color(0.6, 0.8, 1.0, 0.12), 2.0)
+	var counts := {}
+	for r in w.rocks:
+		var s: int = g.sector_of(r.p)
+		counts[s] = int(counts.get(s, 0)) + int(r.amount)
+	for k in range(8):
+		var p := Vector2.from_angle((k + 0.5) * TAU / 8.0) * R * 0.98
+		label(p, "S" + str(k + 1) + ": " + str(int(counts.get(k, 0))) + " ore", Color(0.7, 0.85, 1.0, 0.8), 16)
+	for u in w.units:
+		var role: String = g.fleet.role(u)
+		var t: Dictionary = g.rocks.by_id(wi, int(u.get("tid", -1)))
+		if not t.is_empty():
+			ci.draw_line(u.p, t.p, Color(0.4, 1.0, 0.6, 0.35), 1.5)
+		elif u.state == "return":
+			ci.draw_line(u.p, g.fleet.dropoff(w, u.p).p, Color(1.0, 0.85, 0.4, 0.4), 1.5)
+		elif role in ["collector", "transport"] and not g.fleet.R(u).ore.is_empty():
+			ci.draw_line(u.p, g.fleet.R(u).ore.get("p", u.p), Color(0.5, 0.8, 1.0, 0.3), 1.0)
+		var cap: int = g.fleet.capacity(u)
+		if cap > 0:
+			var f := float(g.total(u.cargo)) / cap
+			ci.draw_rect(Rect2(u.p + Vector2(-8, 10), Vector2(16, 2)), Color("#16202c"))
+			ci.draw_rect(Rect2(u.p + Vector2(-8, 10), Vector2(16 * f, 2)), Color("#ffe08a") if f < 0.9 else Color("#ff8a4a"))
+	ci.draw_circle(Vector2.ZERO, 80.0, Color(1, 0.85, 0.4, 0.06))
+	for b in w.structures:
+		var col := Color("#7be07b") if str(b.get("status", "")) in ["working", "researching"] else Color("#ff8a4a")
+		if g.db.struct_by_key[b.key].has("dropoff"):
+			ci.draw_arc(b.p, 55.0, 0, TAU, 24, Color(1, 0.85, 0.4, 0.4), 1.5)
+		if b.key in ["refinery", "factory", "lab"]:
+			label(b.p + Vector2(0, -36), str(b.get("status", "idle")), col, 8)
+	for o in w.ore:
+		if visible(o.p, 4):
+			ci.draw_circle(o.p, 5.0, Color(1, 0.6, 0.3, 0.25))

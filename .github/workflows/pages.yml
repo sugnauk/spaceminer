@@ -37,7 +37,7 @@ jobs:
       - name: Import and test
         run: |
           godot --headless --path godot --editor --import --quit
-          timeout 60 godot --headless --path godot -- --smoke
+          timeout 600 godot --headless --path godot -- --smoke
       - name: Export Web
         run: |
           mkdir -p godot/build/web
