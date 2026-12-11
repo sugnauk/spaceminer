@@ -134,9 +134,12 @@ Every ship is a remotely piloted drone: losses cost money, never lives.
 ## Colonies and influence (factions stage 5)
 
 - `src/colonies.gd`: settle a planet where you hold four sectors. Colonies are always in space, as orbital stations, ring habitats or asteroid colonies, never on a planet's surface.
-- Five templates (Foundry, Bazaar, Research spire, Bastion, Habitat), each with its own bonus. `colony_look(wi)` gives views the template, form, seed and city-light level, so every settled planet can look different.
+- Seven templates: mining (asteroid colony), manufacturing, commercial, research, military fortress, logistics hub and balanced (ring habitat), each with its own bonus. `colony_look(wi)` gives views the template, form, seed and city-light level, so every settled planet can look different.
+- Per-colony budgets: a colony keeps a chosen share of its taxes and spends it on automatic build priorities (claims, outposts, point defence, a fleet requirement, production targets), top first.
+- Production targets run real factory recipes from your stock while it is below target. Manufacturing colonies work 2.5x faster.
+- Regional administration: colonies are grouped by star system. Each system supports two colonies plus two per hub, and settings can be applied to every colony in a system at once.
 - Population grows when you supply Fuel cells (plus Electronics at hubs) and pays taxes under a chosen policy. Cleared belts pay 25% more, and their outposts are refitted as housing.
-- Hubs (seven sectors and 1,500 people) add a shipyard and command points, reach the whole planet and stop faction spread there. Each hub supports two more colonies; beyond that, tax efficiency falls.
+- Hubs (seven sectors and 1,500 people) add a shipyard and command points, reach the whole planet and stop faction spread there. Beyond a system's admin cap, tax efficiency falls.
 - Influence: a colony lets you claim two sectors out from your own. AI factions spread slowly into empty sectors beside theirs, the Vharr fastest; a border pact from stage 4 stops it.
 - Offline: colonies keep paying taxes. Tests: `test_colonies`. Window: C. Dev flag: `--colony <template> [--hub]`.
 
