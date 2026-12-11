@@ -194,7 +194,7 @@ func reset():
 	for i in range(RIVALS.size()):
 		var rv: Array = RIVALS[i]
 		rivals.append({"name": rv[0], "sprite": rv[1], "glow": rv[2], "pace": rv[3], "boosty": rv[4],
-			"s": 30.0 + 34.0 * i, "dist": 30.0 + 34.0 * i, "u": [-34.0, 34.0, 0.0][i], "v": [-8.0, -8.0, 14.0][i],
+			"s": 50.0 + 40.0 * i, "dist": 50.0 + 40.0 * i, "u": [-34.0, 34.0, 0.0][i], "v": [-8.0, -8.0, 14.0][i],
 			"speed": 0.0, "hoop": 0, "time": 0.0, "steer": 0.0, "wob": rng.randf_range(0.0, TAU), "boosting": false})
 	# your drone starts at the back of the grid: overtake all three to win
 	for h in hoops:
@@ -418,6 +418,23 @@ func autopilot() -> Array:
 
 # ------------------------------------------------------------ money helpers
 
+## How far the stakes scale with your progress: 1 for a new corporation,
+## growing with the square root of lifetime earnings (40k CR -> 1x,
+## 4M CR -> 10x), so prizes stay worth racing for all game.
+static func stake(S: Dictionary) -> float:
+	return clampf(sqrt(maxf(float(S.get("earned", 0.0)), 1.0) / 40000.0), 1.0, 250.0)
+
+## Entry fee, drone price and prizes at your current progress, rounded to
+## tidy numbers. k overrides the scale (a race keeps the stake it launched with).
+static func money(S: Dictionary, k := -1.0) -> Dictionary:
+	if k <= 0.0:
+		k = stake(S)
+	var r := func(x: float) -> float:
+		var m := pow(10.0, floor(log(maxf(x, 1.0)) / log(10.0)) - 1.0)
+		return round(x / m) * m
+	return {"k": k, "fee": r.call(RULES.fee * k), "drone": r.call(RULES.drone * k),
+		"prizes": [r.call(RULES.prizes[0] * k), r.call(RULES.prizes[1] * k), r.call(RULES.prizes[2] * k), 0.0]}
+
 ## Racing career state inside the shared save.
 static func career(S: Dictionary) -> Dictionary:
 	if not S.has("racing") or typeof(S.racing) != TYPE_DICTIONARY:
@@ -436,17 +453,19 @@ static func entry_lock(S: Dictionary) -> String:
 	var c := career(S)
 	if int(c.drones) < 1:
 		return "You need a racing drone"
-	if float(S.credits) < float(RULES.fee):
-		return "Entry fee is " + str(int(RULES.fee)) + " CR"
+	var fee := float(money(S).fee)
+	if float(S.credits) < fee:
+		return "Entry fee is " + str(int(fee)) + " CR"
 	return ""
 
 static func buy_drone(S: Dictionary) -> bool:
 	var c := career(S)
-	if float(S.credits) < float(RULES.drone):
+	var price := float(money(S).drone)
+	if float(S.credits) < price:
 		return false
-	S.credits = float(S.credits) - float(RULES.drone)
+	S.credits = float(S.credits) - price
 	c.drones = int(c.drones) + 1
-	c.spent = float(c.spent) + float(RULES.drone)
+	c.spent = float(c.spent) + price
 	return true
 
 ## Pay the entry fee when the drone launches.
@@ -454,8 +473,10 @@ static func pay_fee(S: Dictionary) -> bool:
 	if entry_lock(S) != "":
 		return false
 	var c := career(S)
-	S.credits = float(S.credits) - float(RULES.fee)
-	c.spent = float(c.spent) + float(RULES.fee)
+	var m := money(S)
+	S.credits = float(S.credits) - float(m.fee)
+	c.spent = float(c.spent) + float(m.fee)
+	c.stake = float(m.k)          # the race pays out at the stake it launched with
 	c.races = int(c.races) + 1
 	return true
 
@@ -468,7 +489,7 @@ func settle(S: Dictionary) -> float:
 		return 0.0
 	if state != "finished":
 		return 0.0     # abandoned mid-race: the fee is gone, the drone flies home
-	var prize := float(RULES.prizes[clampi(place - 1, 0, 3)])
+	var prize := float(money(S, float(c.get("stake", 1.0))).prizes[clampi(place - 1, 0, 3)])
 	c.prizes = float(c.prizes) + prize
 	if place == 1:
 		c.wins = int(c.wins) + 1

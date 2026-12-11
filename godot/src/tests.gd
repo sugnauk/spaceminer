@@ -1515,22 +1515,39 @@ func test_racing():
 	ok(cr.state == "crashed", "hitting a rock with no hull left destroys the drone")
 	var lost0 := int(c.lost)
 	ok(cr.settle(g.S) == 0.0 and int(c.drones) == 0 and int(c.lost) == lost0 + 1, "a crash loses the drone and pays nothing")
-	# the mode: enter behind the uplink, sim keeps running, everything freed on exit
-	g.S.credits = 10000.0
-	RS.buy_drone(g.S)
-	var p0: Vector2 = g.S.player
-	ok(RE.start(g) == "", "launching into a race")
-	ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view")
-	var hub = RE.hub(g)
-	ok(hub.mode_node != null and hub.mode_node.sim != null, "the race scene is mounted")
-	var pt0 := float(g.S.play_time)
-	step(0.1, 20)
-	ok(float(g.S.play_time) > pt0 + 1.9 and g.S.player.distance_to(p0) < 1.0, "the game keeps running with the ship parked while racing")
-	ok(ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png"), "race art is loaded while racing")
-	ok(RE.leave(g, false), "leaving the race")
-	ok(not RE.racing(g) and not g.scenes.in_mode() and g.visible and hub.mode_node == null, "back in the belt after the race")
-	ok(not ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png") and not ResourceLoader.has_cached("res://assets/voxel/vx_race_vharr.png"), "race art is unloaded on exit")
-	ok(hub.stage.get_child_count() == 0, "no race nodes left behind")
+	# the mode, in both views: enter behind the uplink, sim keeps running, everything freed on exit
+	for view in [["classic", "res://assets/voxel/vx_race_drone.png", "res://assets/voxel/vx_race_vharr.png"],
+			["3d", "res://assets/race3d/race_drone.mesh", "res://assets/race3d/rock_00.mesh"]]:
+		g.settings.race_view = view[0]
+		g.S.credits = 1e6
+		RS.buy_drone(g.S)
+		var p0: Vector2 = g.S.player
+		ok(RE.start(g) == "", "launching into a race (%s view)" % view[0])
+		ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view (%s)" % view[0])
+		var hub = RE.hub(g)
+		ok(hub.mode_node != null and hub.mode_node.sim != null, "the race scene is mounted (%s)" % view[0])
+		var pt0 := float(g.S.play_time)
+		step(0.1, 20)
+		ok(float(g.S.play_time) > pt0 + 1.9 and g.S.player.distance_to(p0) < 1.0, "the game keeps running with the ship parked while racing (%s)" % view[0])
+		ok(ResourceLoader.has_cached(view[1]), "race art is loaded while racing (%s)" % view[0])
+		ok(RE.leave(g, false), "leaving the race (%s)" % view[0])
+		ok(not RE.racing(g) and not g.scenes.in_mode() and g.visible and hub.mode_node == null, "back in the belt after the race (%s)" % view[0])
+		ok(not ResourceLoader.has_cached(view[1]) and not ResourceLoader.has_cached(view[2]), "race art is unloaded on exit (%s)" % view[0])
+		ok(hub.stage.get_child_count() == 0, "no race nodes left behind (%s)" % view[0])
+	g.settings.erase("race_view")
+	# stakes scale with progress, and a race pays at the stake it launched with
+	var m0: Dictionary = RS.money({"earned": 0.0})
+	var m1: Dictionary = RS.money({"earned": 4.0e6})
+	ok(is_equal_approx(float(m0.fee), RS.RULES.fee) and float(m1.fee) > float(m0.fee) * 8.0 and float(m1.prizes[0]) > float(m1.fee), "racing stakes grow with lifetime earnings")
+	var S2 := {"credits": 1e9, "earned": 4.0e6}
+	RS.buy_drone(S2)
+	RS.pay_fee(S2)
+	S2.earned = 1.0e9
+	var r2 = RS.new(7)
+	r2.state = "finished"
+	r2.place = 1
+	r2.drone.time = 50.0
+	ok(is_equal_approx(r2.settle(S2), float(m1.prizes[0])), "a race pays the prize of the stake it launched at")
 
 func test_save():
 	g.S.credits = 1234.0
