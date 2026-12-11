@@ -3,11 +3,14 @@ shader_type canvas_item;
 // same Keplerian speeds as the rocks (inner faster than outer) and thins out
 // as the ring is cleared. Drawn on the world's 2-unit pixel grid.
 
-uniform float R = 1150.0;          // belt radius (world units)
+uniform float r_in = 2900.0;       // ring inner edge (world units, from the planet)
+uniform float r_out = 3900.0;      // ring outer edge
 uniform float half_size = 1300.0;  // quad half-size (world units)
 uniform float clear = 0.0;
 uniform vec4 tint : source_color = vec4(0.8, 0.75, 0.65, 1.0);
 uniform float seed = 0.0;
+uniform float sy = 1.0;            // vertical squash of the ring plane (orbital view)
+uniform float occ_r = 0.0;         // planet radius: hides the far side of the ring behind it
 
 float h1(float x) {
 	return fract(sin(x * 127.1 + seed * 3.7) * 43758.5453);
@@ -35,14 +38,18 @@ void fragment() {
 	vec2 w = (UV * 2.0 - 1.0) * half_size;
 	w = floor(w / 2.0) * 2.0 + 1.0;
 	float d = length(w);
-	float r = d / R;
-	if (r < 0.42 || r > 1.1) {
+	float x = (d - r_in) / (r_out - r_in);
+	if (x < -0.06 || x > 1.06) {
+		discard;
+	}
+	// in the tilted view the far half of the ring passes behind the planet
+	if (sy < 0.99 && w.y < 0.0 && length(vec2(w.x, w.y * sy)) < occ_r) {
 		discard;
 	}
 	// radial structure: broad lanes, fine ringlets and a few gaps
-	float dens = n1(r * 9.0) * 0.4 + n1(r * 41.0) * 0.4 + n1(r * 140.0) * 0.25;
-	dens *= smoothstep(0.42, 0.53, r) * (1.0 - smoothstep(0.97, 1.1, r));
-	dens *= smoothstep(0.08, 0.2, abs(fract(r * 6.3 + 0.37) - 0.5));
+	float dens = n1(x * 6.0) * 0.4 + n1(x * 28.0) * 0.4 + n1(x * 95.0) * 0.25;
+	dens *= smoothstep(-0.06, 0.08, x) * (1.0 - smoothstep(0.92, 1.06, x));
+	dens *= smoothstep(0.08, 0.2, abs(fract(x * 4.3 + 0.37) - 0.5));
 	// clumps orbit at the rocks' speed: rotate each radius by its own angle
 	float dd = max(d, 200.0);
 	float om = 18.0 * sqrt(1150.0 / dd) / dd;
@@ -52,7 +59,7 @@ void fragment() {
 	float v = dens * (0.45 + clump * 0.9);
 	float level = floor(v * 4.0) / 4.0;
 	float keep = 1.0 - clear * 0.85;
-	float alpha = level * 0.17 * keep;
+	float alpha = level * mix(0.55, 0.17, (sy - 0.36) / 0.64) * keep;
 	vec3 col = tint.rgb * (0.75 + level * 0.5);
 	// rare ice glints
 	float g = h2(floor(wr / 2.0));

@@ -92,6 +92,17 @@ func tex(t: Texture2D, pos: Vector2, angle: float, scale: float, mod := Color.WH
 	ci.draw_texture(t, -t.get_size() / 2.0, mod)
 	ci.draw_set_transform(Vector2.ZERO)
 
+## Orbital view: is a point on the far side of the ring, behind the planet?
+var occ_on := false
+var occ_c := Vector2.ZERO
+var occ_r := 0.0
+var occ_sy := 1.0
+func behind(p: Vector2) -> bool:
+	if not occ_on:
+		return false
+	var d := p - occ_c
+	return d.y < 0.0 and Vector2(d.x, d.y * occ_sy).length() < occ_r
+
 func visible(p: Vector2, r: float) -> bool:
 	return view.grow(r).has_point(p)
 
@@ -100,7 +111,7 @@ func visible(p: Vector2, r: float) -> bool:
 func draw_world(node):
 	ci = node
 	var cam: Camera2D = g.camera
-	var vs: Vector2 = node.get_viewport_rect().size / g.zoom
+	var vs: Vector2 = node.get_viewport_rect().size / g.zoom / Vector2(1.0, g.tilt_sy())
 	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -111,14 +122,19 @@ func draw_world(node):
 	for b in w.structures:
 		if visible(b.p, 80):
 			draw_structure(b, wi)
+	occ_on = g.tilt > 0.01
+	if occ_on:
+		occ_c = g.planet_view.centre()
+		occ_r = g.planet_view.radius
+		occ_sy = g.tilt_sy()
 	for o in w.ore:
-		if visible(o.p, 8):
+		if visible(o.p, 8) and not behind(o.p):
 			draw_ore(o)
 	for r in w.rocks:
-		if visible(r.p, float(r.size) * 1.3):
+		if visible(r.p, float(r.size) * 1.3) and not behind(r.p):
 			draw_rock(r, tone)
 	for u in w.units:
-		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140):
+		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):
 			draw_unit(u)
 	draw_tractor()
 	draw_grav_links()
@@ -128,8 +144,9 @@ func draw_world(node):
 	draw_shots()
 	draw_player()
 	draw_effects()
-	draw_foreground(vs)
-	draw_near_rocks(vs)
+	if g.tilt < 0.5:
+		draw_foreground(vs)
+		draw_near_rocks(vs)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
@@ -171,18 +188,18 @@ func draw_near_rocks(vs: Vector2):
 		near_rocks.clear()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(p.seed) + 77
-		for k in range(16):
+		for k in range(48):
 			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
-			near_rocks.append([0.45 + rng.randf() * 0.65, rng.randf() * TAU, 0.45 + rng.randf() * 0.5, ImageTexture.create_from_image(img)])
-	var R := float(p.radius)
+			near_rocks.append([rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, ImageTexture.create_from_image(img)])
+	var rg: Dictionary = g.rocks.ring(wi)
 	var cam: Vector2 = g.camera.position
 	var motion := 0.4 if g.settings.get("motion", false) else 1.0
 	var centre := cam
 	var reach := vs.length() * 0.5
 	for n in near_rocks:
-		var d := R * float(n[0])
+		var d := lerpf(float(rg["in"]), float(rg.out), float(n[0]))
 		var om := 18.0 * sqrt(1150.0 / d) / d
-		var pr := Vector2.from_angle(float(n[1]) + g.time * om) * d
+		var pr: Vector2 = rg.c + Vector2.from_angle(float(n[1]) + g.time * om) * d
 		var k: float = float(n[2]) * motion
 		var pos := cam + (pr - cam) * (1.0 + k)
 		var tx: Texture2D = n[3]

@@ -836,6 +836,16 @@ func build_industry():
 	var w: Dictionary = g.world()
 	var pw: Vector2 = g.industry.power(wi)
 	body.add_child(lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, C_BAD if pw.x < pw.y else C_DIM))
+	body.add_child(header("Station position on the ring"))
+	var local: int = g.rocks.local_ore(wi)
+	var total: int = g.rocks.remaining(w)
+	var share := 0.0 if total <= 0 else float(local) / float(total)
+	body.add_child(lbl("The ring turns past the station: a full turn takes about %d min. Ore within reach now: %s of %s left on the ring." % [int(g.ring_turn_minutes(wi)), g.fmt(float(local)), g.fmt(float(total))], 8, C_DIM))
+	var rc: float = g.relocate_cost(wi)
+	var rb := btn("Relocate station to the richest arc\n" + g.fmt(rc) + " CR", func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
+		"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)
+	rb.custom_minimum_size = Vector2(300, 34)
+	body.add_child(rb)
 	body.add_child(header("Construct at " + g.db.planets[wi].name))
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -1070,7 +1080,7 @@ func fill_galaxy_side(side: VBoxContainer):
 		elif pi == int(g.S.current):
 			side.add_child(lbl("You are here.", 8, C_ACC))
 		else:
-			side.add_child(lbl("Locked: clear 75% of the previous belt.", 8, C_BAD))
+			side.add_child(lbl("Locked: clear 40% of the previous ring.", 8, C_BAD))
 
 # ------------------------------------------------------ settings and menu
 

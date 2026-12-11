@@ -19,10 +19,12 @@ uniform float edge_glow = 0.0;
 uniform float spin = 0.006;
 uniform vec3 light_dir = vec3(-0.55, -0.6, 0.58);
 uniform float relief = 0.6;       // strength of terrain bump lighting
-uniform float ring_r = 1.6;       // ring outer radius in planet radii
+uniform float ring_in = 1.7;      // ring inner edge in planet radii
+uniform float ring_out = 2.3;     // ring outer edge in planet radii
 uniform float ring_h = 1.3;       // height of the ring plane above the planet centre, planet radii
 uniform float ring_seed = 0.0;
 uniform float clear = 0.0;        // ring clearance: its shadow fades with the dust
+uniform float tilt = 0.0;         // view tilt (radians): 0 = looking down the pole
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.13));
@@ -98,14 +100,15 @@ float rn1(float x) {
 }
 
 // Same radial lanes as ring.gdshader, so the shadow matches the dust.
-float ring_density(float r) {
-	if (r < 0.42 || r > 1.1) {
+float ring_density(float d) {
+	float x = (d - ring_in) / (ring_out - ring_in);
+	if (x < -0.06 || x > 1.06) {
 		return 0.0;
 	}
-	float d = rn1(r * 9.0) * 0.4 + rn1(r * 41.0) * 0.4 + rn1(r * 140.0) * 0.25;
-	d *= smoothstep(0.42, 0.53, r) * (1.0 - smoothstep(0.97, 1.1, r));
-	d *= smoothstep(0.08, 0.2, abs(fract(r * 6.3 + 0.37) - 0.5));
-	return d;
+	float v = rn1(x * 6.0) * 0.4 + rn1(x * 28.0) * 0.4 + rn1(x * 95.0) * 0.25;
+	v *= smoothstep(-0.06, 0.08, x) * (1.0 - smoothstep(0.92, 1.06, x));
+	v *= smoothstep(0.08, 0.2, abs(fract(x * 4.3 + 0.37) - 0.5));
+	return v;
 }
 
 vec3 turn(vec3 n, float ang) {
@@ -126,7 +129,16 @@ void fragment() {
 		a = floor(clamp(a, 0.0, 1.0) * 3.0 + 0.5) / 3.0;
 		COLOR = vec4(rim.rgb, a * 0.42 * side);
 	} else {
-		vec3 n = vec3(q / body, sqrt(max(0.0, 1.0 - r * r)));
+		// view-space normal, then into the planet's frame (pole tipped toward
+		// the top of the screen by the view tilt); light and view follow
+		vec3 nv = vec3(q / body, sqrt(max(0.0, 1.0 - r * r)));
+		float ct = cos(tilt);
+		float st = sin(tilt);
+		vec3 n = vec3(nv.x, nv.y * ct + nv.z * st, -nv.y * st + nv.z * ct);
+		vec3 Lv = L;
+		L = vec3(Lv.x, Lv.y * ct + Lv.z * st, -Lv.y * st + Lv.z * ct);
+		vec3 V = vec3(0.0, st, ct);
+		float pr = length(n.xy) * (n.z < 0.0 ? 2.0 : 1.0);
 		vec3 s = turn(n, TIME * spin);
 		vec3 sp = s * 2.3 + vec3(seed);
 		float h = fbm(sp, 5);
@@ -139,8 +151,8 @@ void fragment() {
 			// oceans and continents, polar ice cap in the middle of the disc
 			// small, ragged polar cap under the station
 			float cap = 0.1 + (fbm(sp * 7.0 + 2.0, 5) - 0.5) * 0.2;
-			if (r < cap) {
-				col = r < cap - 0.035 ? pal[7].rgb : mix(pal[7].rgb, pal[2].rgb, 0.35);
+			if (pr < cap) {
+				col = pr < cap - 0.035 ? pal[7].rgb : mix(pal[7].rgb, pal[2].rgb, 0.35);
 			} else if (h < sea - 0.07) {
 				col = pal[0].rgb;
 			} else if (h < sea - 0.015) {
@@ -168,13 +180,13 @@ void fragment() {
 			land = h > 0.55;
 		} else if (kind == 3) {
 			// latitude bands are rings around the pole; a vortex sits on it
-			float colat = asin(clamp(r, 0.0, 1.0));
+			float colat = acos(clamp(n.z, -1.0, 1.0));
 			float warp = (fbm(sp * vec3(1.0, 1.0, 3.0), 4) - 0.5) * 0.3;
 			float v = sin((colat + warp) * 13.0) * 0.5 + 0.5;
 			col = ramp(v * 0.75 + h2 * 0.3, 0, 5);
 			float ang = atan(s.y, s.x);
-			float swirl = sin(ang * 2.0 + log(max(r, 0.01)) * 7.0 - TIME * 0.4);
-			if (r < 0.16 && swirl > 0.2) {
+			float swirl = sin(ang * 2.0 + log(max(pr, 0.01)) * 7.0 - TIME * 0.4);
+			if (pr < 0.16 && swirl > 0.2) {
 				col = mix(col, pal[0].rgb, 0.6);
 			}
 			if (length(s.xy - vec2(0.48, 0.22)) < 0.11 + warp * 0.2) {
@@ -209,14 +221,14 @@ void fragment() {
 			// dark crust with an auroral oval circling the magnetic pole
 			col = ramp(h * 1.2 - 0.1, 0, 4);
 			float oval = 0.34 + (fbm(vec3(s.xy * 3.0, TIME * 0.05) + seed, 3) - 0.5) * 0.22;
-			float d = abs(r - oval);
+			float d = abs(pr - oval);
 			if (d < 0.035) {
 				emit = d < 0.014 ? pal[5].rgb : pal[4].rgb;
 				em = 0.55 + 0.35 * sin(TIME * 1.7 + atan(n.y, n.x) * 5.0);
 			}
 			land = true;
 		}
-		bool water = kind == 0 && !land && r >= 0.13;
+		bool water = kind == 0 && !land && pr >= 0.13;
 		// terrain relief: bend the normal along the height field's gradient
 		vec3 nb = n;
 		if (relief > 0.0 && !water) {
@@ -245,9 +257,9 @@ void fragment() {
 		}
 		// the ring casts its lanes across the planet: trace toward the sun
 		float rshadow = 0.0;
-		float t = (ring_h - n.z) / max(L.z, 0.05);
+		float t = (ring_h * (1.0 - tilt / 1.2) - n.z) / max(L.z, 0.05);
 		vec2 hit = n.xy + L.xy * t;
-		rshadow = ring_density(length(hit) / ring_r) * (1.0 - clear * 0.85);
+		rshadow = ring_density(length(hit)) * (1.0 - clear * 0.85);
 		// banded terminator lighting, cool night side
 		float lit = clamp(dot(nb, L) * 0.95 + 0.22, 0.0, 1.0);
 		lit *= 1.0 - cshadow * 0.3;
@@ -255,15 +267,15 @@ void fragment() {
 		float band = floor(lit * 6.0 + 0.35) / 6.0;
 		vec3 shaded = col * mix(0.13, 1.0, band) + vec3(0.015, 0.025, 0.06) * (1.0 - band);
 		// atmospheric haze thickens toward the limb on the day side
-		float limb = pow(1.0 - n.z, 2.0);
+		float limb = pow(1.0 - nv.z, 2.0);
 		float day = clamp(dot(n, L) + 0.3, 0.0, 1.0);
 		shaded = mix(shaded, rim.rgb * 0.9, floor(limb * day * 4.0) / 4.0 * 0.55);
 		// sun glint on open water
 		if (water) {
-			vec3 hv = normalize(L + vec3(0.0, 0.0, 1.0));
-			float spec = pow(max(dot(n, hv), 0.0), 60.0) * (1.0 - rshadow);
-			if (spec > 0.25) {
-				shaded = mix(shaded, vec3(1.0, 0.97, 0.88), spec > 0.6 ? 0.75 : 0.35);
+			vec3 hv = normalize(L + V);
+			float spec = pow(max(dot(n, hv), 0.0), 400.0) * (1.0 - rshadow);
+			if (spec > 0.35) {
+				shaded = mix(shaded, vec3(1.0, 0.97, 0.88), spec > 0.6 ? 0.4 : 0.14);
 			}
 		}
 		shaded = mix(shaded, emit, clamp(em, 0.0, 1.0));

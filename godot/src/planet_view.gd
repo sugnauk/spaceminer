@@ -10,12 +10,12 @@ const PLANET_SHADER := preload("res://shaders/planet.gdshader")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
 const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
-const SIZE := 0.62          # planet radius as a fraction of the belt radius
-const PARALLAX := 0.3       # fraction of camera motion the planet follows (its depth)
-const RING_H := 1.3         # ring plane height above the planet centre, in planet radii
+const SIZE := 0.5           # planet radius as a fraction of the ring's centre-line radius
+const PARALLAX := 0.15      # fraction of camera motion the planet follows (its depth)
+const RING_H := 1.2         # ring plane height above the planet centre, in planet radii
 ## Depth layers of decorative ring debris between the planet and the play
 ## plane: [parallax, count, brightness]. Deeper = slower, smaller, hazier.
-const LAYERS := [[0.2, 320, 0.42], [0.1, 200, 0.62]]
+const LAYERS := [[0.12, 900, 0.42], [0.06, 600, 0.62]]
 
 var g
 var planet_rect: ColorRect
@@ -51,9 +51,14 @@ func _init(game):
 	ring_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ring_rect)
 
+var ring_c := Vector2.ZERO
+
+## Where the planet appears: its true centre pulled toward the camera by its
+## depth below the ring plane (perspective parallax).
 func centre() -> Vector2:
 	var cam: Vector2 = g.camera.position if g.camera else Vector2.ZERO
-	return cam * PARALLAX * motion()
+	var f: float = PARALLAX * motion() * (1.0 - g.tilt)
+	return ring_c * (1.0 - f) + cam * f
 
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
@@ -61,8 +66,10 @@ func motion() -> float:
 func set_planet(i: int):
 	planet_i = i
 	var p: Dictionary = g.db.planets[i]
+	var rg: Dictionary = g.rocks.ring(i)
+	ring_c = rg.c
 	var R := float(p.radius)
-	radius = roundf(R * SIZE / PX) * PX
+	radius = roundf(float(rg.r) * SIZE / PX) * PX
 	var half := roundf(radius / BODY / PX) * PX
 	planet_rect.size = Vector2(half, half) * 2.0
 	var m: ShaderMaterial = planet_rect.material
@@ -126,17 +133,19 @@ func set_planet(i: int):
 	m.set_shader_parameter("cloud_amt", cloud_amt)
 	m.set_shader_parameter("sea", sea)
 	m.set_shader_parameter("edge_glow", edge)
-	m.set_shader_parameter("ring_r", 1.0 / SIZE)
+	m.set_shader_parameter("ring_in", float(rg["in"]) / radius)
+	m.set_shader_parameter("ring_out", float(rg.out) / radius)
 	m.set_shader_parameter("ring_h", RING_H)
 	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
 	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
 	build_debris(p, i)
 	# ring dust: tinted by the planet's dominant mineral tones
-	var rh := roundf(R * 1.12 / PX) * PX
+	var rh := roundf((float(rg.out) + 120.0) / PX) * PX
 	ring_rect.size = Vector2(rh, rh) * 2.0
-	ring_rect.position = -Vector2(rh, rh)
+	ring_rect.position = rg.c - Vector2(rh, rh)
 	var rm: ShaderMaterial = ring_rect.material
-	rm.set_shader_parameter("R", R)
+	rm.set_shader_parameter("r_in", float(rg["in"]))
+	rm.set_shader_parameter("r_out", float(rg.out))
 	rm.set_shader_parameter("half_size", rh)
 	rm.set_shader_parameter("seed", float(int(p.seed) % 61))
 	var dust := Color("#b9aa94")
@@ -150,7 +159,15 @@ func step():
 	if wi != planet_i:
 		set_planet(wi)
 	var c := centre().round()
-	planet_rect.position = c - planet_rect.size / 2.0
+	# the world is squashed in the orbital view; the planet stays round
+	var sy: float = g.tilt_sy()
+	planet_rect.scale = Vector2(1.0, 1.0 / sy)
+	planet_rect.position = Vector2(c.x - planet_rect.size.x / 2.0, c.y - planet_rect.size.y / 2.0 / sy)
+	var pm0: ShaderMaterial = planet_rect.material
+	pm0.set_shader_parameter("tilt", acos(clampf(sy, 0.0, 1.0)))
+	var rm0: ShaderMaterial = ring_rect.material
+	rm0.set_shader_parameter("sy", sy)
+	rm0.set_shader_parameter("occ_r", radius)
 	var clear: float = g.rocks.clearance(wi)
 	var pm: ShaderMaterial = planet_rect.material
 	pm.set_shader_parameter("lights", clampf((clear - 0.05) * 1.25, 0.0, 1.0))
@@ -204,24 +221,26 @@ func build_debris(p: Dictionary, wi: int):
 		debris_tex.append(ImageTexture.create_from_image(img))
 	for li in range(LAYERS.size()):
 		for k in range(int(LAYERS[li][1])):
-			var rf := 0.5 + sqrt(rng.randf()) * 0.52
+			var rf := rng.randf()
 			debris_items.append([li, rf, rng.randf() * TAU, rng.randi() % debris_tex.size(), rng.randf() * TAU])
 
 func _draw_debris():
 	if debris_items.is_empty() or g.camera == null:
 		return
-	var R := float(g.db.planets[planet_i].radius)
+	var rg: Dictionary = g.rocks.ring(planet_i)
 	var cam: Vector2 = g.camera.position
-	var vs: Vector2 = get_viewport_rect().size / g.zoom
+	var vs: Vector2 = get_viewport_rect().size / g.zoom / Vector2(1.0, g.tilt_sy())
 	var view := Rect2(cam - vs / 2.0, vs).grow(40)
 	var t: float = g.time
-	var fade: float = 1.0 - g.rocks.clearance(planet_i) * 0.7
+	var fade: float = (1.0 - g.rocks.clearance(planet_i) * 0.7) * (1.0 - g.tilt)
+	if fade <= 0.02:
+		return
 	for it in debris_items:
 		var L: Array = LAYERS[it[0]]
 		var f: float = L[0] * motion()
-		var d: float = R * float(it[1])
+		var d: float = lerpf(float(rg["in"]), float(rg.out), float(it[1]))
 		var om := 18.0 * sqrt(1150.0 / d) / d
-		var pr := Vector2.from_angle(float(it[2]) + t * om) * d
+		var pr: Vector2 = rg.c + Vector2.from_angle(float(it[2]) + t * om) * d
 		var pos := (pr * (1.0 - f) + cam * f).round()
 		if not view.has_point(pos):
 			continue

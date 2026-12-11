@@ -5,7 +5,7 @@ extends RefCounted
 var g
 const PATH := "user://beltbreaker.save"
 const SETTINGS := "user://settings.cfg"
-const VERSION := 4
+const VERSION := 5
 const OFFLINE_CAP := 8.0 * 3600.0
 var offline_report := {}
 
@@ -145,12 +145,61 @@ func migrate(s: Dictionary) -> Dictionary:
 		if not w.has("time"):
 			w.time = 0.0
 	s.next_uid = uid
+	if int(s.get("version", 0)) < 5:
+		ring_migrate(s)
 	while s.worlds.size() < g.db.planets.size():
-		s.worlds.append(g.rocks.gen_world(s.worlds.size()))
+		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
 		s.fleets = fresh.fleets
 	s.version = VERSION
 	return s
+
+## v5: belts became wide rings circling a planet off to the side. Each planet
+## that was reached is regenerated in the new layout and trimmed (whole rocks
+## removed) to the same clearance it had, so progress carries over. Loose ore,
+## vehicles with their cargo, and structures are kept and moved beside the
+## station. Planets never reached become stubs that generate on unlock.
+func ring_migrate(s: Dictionary):
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	for wi in range(s.worlds.size()):
+		var w: Dictionary = s.worlds[wi]
+		var init := maxf(1.0, float(w.get("initial", 1)))
+		var cl := 1.0 if w.done else clampf(1.0 - float(g.rocks.remaining(w)) / init, 0.0, 1.0)
+		var reached: bool = wi < int(s.get("unlocked", 1)) or cl > 0.001 or not w.units.is_empty() or not w.structures.is_empty()
+		if not reached:
+			s.worlds[wi] = g.rocks.stub_world(wi)
+			continue
+		var fresh: Dictionary = g.rocks.gen_world(wi)
+		var loose := 0
+		for o in w.ore:
+			loose += int(o.n)
+			o.p = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60.0, 220.0)
+			o.v = Vector2.ZERO
+		var target := roundi(float(fresh.initial) * (1.0 - cl)) - loose
+		var left: int = g.rocks.remaining(fresh)
+		var order: Array = fresh.rocks.duplicate()
+		order.shuffle()
+		for r in order:
+			if left <= target:
+				break
+			var n := int(r.amount)
+			for l in r.get("layers", []):
+				n += int(l.amount)
+			fresh.rocks.erase(r)
+			left -= n
+		w.rocks = fresh.rocks
+		w.next_id = fresh.next_id
+		w.initial = fresh.initial
+		for u in w.units:
+			u.p = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 160.0)
+			u.tid = -1
+			u.state = "idle"
+		var k := 0
+		for b in w.structures:
+			if g.db.struct_by_key.get(b.key, {}).has("field"):
+				b.p = g.rocks.field_spot(wi, k)
+				k += 1
 
 func pad(a, n: int) -> Array:
 	var out: Array = a if a is Array else []

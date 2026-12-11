@@ -22,7 +22,9 @@ func _process(dt):
 		queue_redraw()
 
 func scale_f() -> float:
-	return (size.x * 0.5 - 6.0) / (float(g.db.planets[int(g.S.current)].radius) + 300.0)
+	# the map shows the station's stretch of ring: about the band width around it
+	var rg: Dictionary = g.rocks.ring(int(g.S.current))
+	return (size.x * 0.5 - 6.0) / (float(rg.w) + 900.0)
 
 func to_map(p: Vector2) -> Vector2:
 	return size * 0.5 + p * scale_f()
@@ -31,6 +33,9 @@ func _gui_input(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		g.set_waypoint((e.position - size * 0.5) / scale_f())
 		accept_event()
+
+func inside(p: Vector2) -> bool:
+	return p.distance_to(size * 0.5) < size.x * 0.5 - 5.0
 
 func _draw():
 	var wi := int(g.S.current)
@@ -41,14 +46,28 @@ func _draw():
 	draw_arc(c, R, 0, TAU, 48, Color("#2c4a66"), 2.0)
 	var magnetic: bool = g.db.planets[wi].env.has("magnetic") and not g.ship.st.get("shielded", false)
 	var s := scale_f()
-	var PR := float(g.db.planets[wi].radius)
+	var rg: Dictionary = g.rocks.ring(wi)
 	var pc := Color(g.db.planets[wi].color)
-	draw_arc(c, PR * 0.75 * s, 0, TAU, 48, Color(0.75, 0.68, 0.55, 0.08 * (1.0 - g.rocks.clearance(wi) * 0.8)), PR * 0.5 * s)
-	draw_circle(c, PR * 0.62 * s, pc.darkened(0.45))
-	draw_circle(c - Vector2(1, 1) * PR * 0.12 * s, PR * 0.48 * s, pc.darkened(0.2))
-	for k in range(8):
-		var a := k * TAU / 8.0
-		draw_line(c + Vector2.from_angle(a) * float(g.db.planets[wi].radius) * 0.45 * s, c + Vector2.from_angle(a) * R, Color(0.4, 0.6, 0.8, 0.15), 1.0)
+	var cc := to_map(rg.c)
+	# planet and ring band, painted in cells so they stay inside the map disc
+	var pr := float(rg.r) * 0.5 * s
+	var rin := float(rg["in"]) * s
+	var rout := float(rg.out) * s
+	var band_a: float = 0.12 * (1.0 - g.rocks.clearance(wi) * 0.8)
+	var cell := 4.0
+	var cn := int(R / cell)
+	for y in range(-cn, cn + 1):
+		for x in range(-cn, cn + 1):
+			var q := c + Vector2(x, y) * cell
+			if q.distance_to(c) > R - 3.0:
+				continue
+			var d := q.distance_to(cc)
+			if d < pr:
+				var lit := clampf(((q - cc) / pr).dot(Vector2(-0.6, -0.6)) + 0.4, 0.0, 1.0)
+				draw_rect(Rect2(q - Vector2(2, 2), Vector2(cell, cell)), pc.darkened(0.6 - lit * 0.35))
+			elif d > rin and d < rout:
+				draw_rect(Rect2(q - Vector2(2, 2), Vector2(cell, cell)), Color(0.75, 0.68, 0.55, band_a))
+	draw_arc(c, R, 0, TAU, 48, Color("#2c4a66"), 2.0)
 	# asteroid concentration heat map
 	var bins := {}
 	for r in w.rocks:
@@ -57,10 +76,14 @@ func _draw():
 	for b in bins:
 		var v := clampf(float(bins[b]) / 60.0, 0.15, 1.0)
 		var p := c + Vector2(b) * 6.0
+		if p.distance_to(c) > R - 4.0:
+			continue
 		if magnetic:
 			p += Vector2(randf_range(-3, 3), randf_range(-3, 3))
 		draw_rect(Rect2(p, Vector2(6, 6)), Color(0.75, 0.68, 0.55, v * 0.55))
 	for r in w.rocks:
+		if not inside(to_map(r.p)):
+			continue
 		if r.has("layers"):
 			var p := to_map(r.p)
 			draw_arc(p, 5.0, 0, TAU, 12, Color("#ffd27a"), 2.0)
@@ -68,9 +91,13 @@ func _draw():
 			draw_rect(Rect2(to_map(r.p) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffce69"))
 	for o in w.ore:
 		var p := to_map(o.p)
+		if not inside(p):
+			continue
 		draw_rect(Rect2(p, Vector2(1, 1)), Color(g.db.res(int(o.type)).color))
 	draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), Color("#75d8c2"))
 	for b in w.structures:
+		if not inside(to_map(b.p)):
+			continue
 		draw_rect(Rect2(to_map(b.p) - Vector2(2, 2), Vector2(4, 4)), Color(g.db.struct_by_key[b.key].color))
 	var n := 0
 	for u in w.units:
@@ -81,12 +108,16 @@ func _draw():
 			break
 		var role: String = g.fleet.role(u)
 		var p := to_map(u.p)
+		if not inside(p):
+			continue
 		var sz := 2.0 if role in ["capital", "platform"] else 1.0
 		draw_rect(Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz) + Vector2.ONE), Color(ROLE_COL.get(role, "#ffffff")))
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
 		draw_arc(wp, 4.0, 0, TAU, 10, Color("#ffe08a"), 1.5)
 	var pp := to_map(g.S.player)
+	if not inside(pp):
+		pp = c + (pp - c).normalized() * (size.x * 0.5 - 7.0)
 	var f := float(g.S.facing)
 	var tri := PackedVector2Array([pp + Vector2.from_angle(f) * 6.0, pp + Vector2.from_angle(f + 2.5) * 4.0, pp + Vector2.from_angle(f - 2.5) * 4.0])
 	draw_colored_polygon(tri, Color.WHITE)

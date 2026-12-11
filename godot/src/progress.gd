@@ -246,13 +246,18 @@ func buy_permit(si: int) -> bool:
 	g.audio.play("clear", Vector2.ZERO)
 	return true
 
+## Clearance that charts the next planet. Rings are large and take a long
+## time to clear completely, so the campaign opens up well before that.
+const UNLOCK_AT := 0.4
+
 func check_planets():
 	for i in range(g.S.worlds.size()):
 		var w: Dictionary = g.S.worlds[i]
 		if i >= int(g.S.unlocked):
 			break
+		g.rocks.ensure(i)
 		var c: float = g.rocks.clearance(i)
-		if c >= 0.75 and int(g.S.unlocked) == i + 1 and i + 1 < g.db.planets.size():
+		if c >= UNLOCK_AT and int(g.S.unlocked) == i + 1 and i + 1 < g.db.planets.size():
 			g.S.unlocked = i + 2
 			var nxt: Dictionary = g.db.planets[i + 1]
 			if system_open(int(nxt.system)):

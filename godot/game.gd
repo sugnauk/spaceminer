@@ -38,6 +38,8 @@ var rt: Array = []
 var time := 0.0
 var camera: Camera2D
 var zoom := 0.85
+var fps_probe := 0          # dev: --fps prints the average frame time
+var fps_t0 := 0
 var zoom_target := 0.85
 var paused := false
 var overlay := false
@@ -54,7 +56,14 @@ var parts: Array = []
 var part_i := 0
 var floats: Array = []
 var transfers: Array = []
-var grav_links: Array = []      # [unit position, ore] pairs pulled by vehicle gravity beams this step
+var grav_links: Array = []
+var tilt := 0.0                 # 0 = top-down play view, 1 = full orbital view
+const TILT_FROM := 0.3          # zoom where the camera starts to tilt
+const TILT_FULL := 0.12         # zoom where the tilt is complete
+const TILT_K := 0.36            # vertical squash of the ring plane at full tilt
+
+func tilt_sy() -> float:
+	return lerpf(1.0, TILT_K, tilt)      # [unit position, ore] pairs pulled by vehicle gravity beams this step
 var rings: Array = []
 var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
@@ -130,6 +139,8 @@ func _ready():
 	for i in range(args.size()):
 		if args[i] == "--demo":
 			demo()
+		if args[i] == "--fps":
+			fps_probe = 1
 		if args[i] == "--overlay":
 			overlay = true
 		if args[i] == "--planet" and i + 1 < args.size():
@@ -237,8 +248,9 @@ func new_state(gen: bool) -> Dictionary:
 		s.loadouts.append({})
 	if gen:
 		S = s
+		# only the first ring exists at the start; the rest generate on unlock
 		for i in range(db.planets.size()):
-			s.worlds.append(rocks.gen_world(i))
+			s.worlds.append(rocks.gen_world(i) if i == 0 else rocks.stub_world(i))
 	return s
 
 func setup_input():
@@ -476,14 +488,27 @@ func _process(dt: float):
 		return
 	if smoke:
 		return
+	if fps_probe > 0:
+		fps_probe += 1
+		if fps_probe == 60:
+			fps_t0 = Time.get_ticks_usec()
+		elif fps_probe == 300:
+			print("fps probe: %.2f ms per frame, %d rocks" % [(Time.get_ticks_usec() - fps_t0) / 240000.0, S.worlds[int(S.current)].rocks.size()])
 	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
 	var trigger = Input.is_action_pressed("mine") or aim
-	sim_step(dt, trigger, aim, get_global_mouse_position(), Input.is_action_pressed("unload"))
+	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
 	# camera
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
 	var lead: Vector2 = S.velocity * 0.15
-	camera.position = camera.position.lerp(S.player + lead, minf(1.0, dt * 6))
+	# orbital view: zooming out past play distance eases the camera into an
+	# oblique look at the planet and its ring (the ring plane squashes into an
+	# ellipse); play itself always happens top-down
+	var tt := clampf((TILT_FROM - zoom) / (TILT_FROM - TILT_FULL), 0.0, 1.0)
+	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
+	scale = Vector2(1.0, tilt_sy())
+	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, tilt * 0.9)
+	camera.position = camera.position.lerp(focus, minf(1.0, dt * 6))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
 	camera.zoom = Vector2.ONE * zoom
@@ -595,7 +620,7 @@ func _unhandled_input(event):
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_target = clampf(zoom_target / 1.13, 0.08, 2.4)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			set_waypoint(get_global_mouse_position())
+			set_waypoint(get_local_mouse_position())
 
 func set_waypoint(p: Vector2):
 	waypoint = p
@@ -775,9 +800,36 @@ func apply_loadout(slot: int) -> String:
 			skipped.append(k)
 	return "Loadout applied" + ("" if skipped.is_empty() else " (not owned: " + ", ".join(skipped) + ")")
 
+## Station relocation along the ring (see rocks.relocate).
+func relocate_cost(wi: int) -> float:
+	return roundf(1500.0 * pow(float(wi + 1), 1.4))
+
+func ring_turn_minutes(wi: int) -> float:
+	var rin := float(rocks.ring(wi)["in"])
+	return TAU / (18.0 * sqrt(1150.0 / rin) / rin) / 60.0
+
+func relocate_station() -> bool:
+	var wi := int(S.current)
+	var cost := relocate_cost(wi)
+	if float(S.credits) < cost:
+		return false
+	var turn: float = rocks.relocate(wi)
+	if turn == 0.0:
+		notify("The station is already beside the richest arc")
+		return false
+	S.credits = float(S.credits) - cost
+	for u in world().units:
+		fleet.claim(wi, u, -1)
+	flash(Color("#b58cff"), 0.5)
+	shake(6.0)
+	audio.play("warp", S.player)
+	notify("Station relocated %d° along the ring" % int(absf(rad_to_deg(turn))), Color("#b58cff"))
+	return true
+
 func travel(i: int) -> bool:
 	if not progress.planet_open(i) or i == int(S.current):
 		return false
+	rocks.ensure(i)
 	var w := world()
 	var companions: Array = []
 	for u in w.units.duplicate():

@@ -283,13 +283,11 @@ func build(key: String, wi: int) -> bool:
 func place(w: Dictionary, b: Dictionary, wi: int) -> Vector2:
 	var radius := float(g.db.planets[wi].radius)
 	if b.has("field"):
-		var sec: int = g.sector_of(g.S.player) if wi == int(g.S.current) else w.structures.size() % 8
-		var n := 0
+		var k := 0
 		for o in w.structures:
-			if g.db.struct_by_key[o.key].has("field") and g.sector_of(o.p) == sec:
-				n += 1
-		var ang := (sec + 0.5) * TAU / 8.0 + (n % 3 - 1) * 0.09
-		return Vector2.from_angle(ang) * radius * (0.6 + 0.07 * (n / 3))
+			if g.db.struct_by_key[o.key].has("field"):
+				k += 1
+		return g.rocks.field_spot(wi, k)
 	var slot := 0
 	for o in w.structures:
 		if not g.db.struct_by_key[o.key].has("field"):
