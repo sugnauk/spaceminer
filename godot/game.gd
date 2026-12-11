@@ -274,6 +274,8 @@ func _ready():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--open" and i + 1 < args.size():
 			ui.open.call_deferred(args[i + 1])
+		if args[i] == "--touch":
+			set_touch.call_deferred(true)
 	if smoke:
 		var t = Tests.new(self)
 		t.run()
