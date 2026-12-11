@@ -36,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_exchange, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -1179,6 +1179,33 @@ func test_colonies():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
 # ------------------------------------------------------------------- save
+
+func test_exchange():
+	# dock at the home exchange, buy at physical displays, undock: everything
+	# the interior loaded is freed and buying goes through the game's own rules
+	var ex = g.exchange
+	ok(not ex.spots(0).is_empty(), "home planet has a trade exchange")
+	g.S.credits = 50000.0
+	ok(ex.dock() and ex.inside(), "docking mounts the exchange interior")
+	var room = ex.node if ex.node != null else g.scenes.mode_node
+	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
+	var up: Dictionary = {}
+	for d in room.displays:
+		if d.item.kind == "upgrade" and d.item.key == "cargo":
+			up = d
+	var lvl := int(g.S.upgrades.cargo)
+	room.near = up
+	room.interact()
+	ok(int(g.S.upgrades.cargo) == lvl + 1, "buying at a display applies the upgrade")
+	ok(float(g.S.credits) < 50000.0, "the display charges its price")
+	g.S.credits = 0.0
+	room.near = up
+	room.interact()
+	ok(int(g.S.upgrades.cargo) == lvl + 1, "no credits, no sale")
+	var info: Dictionary = room.items.info({"kind": "hull", "key": 1})
+	ok(float(info.price) > 0.0 and str(info.name) != "", "shipyard displays price hulls")
+	ok(ex.undock() and not ex.inside(), "undocking unloads the interior")
+	ok(g.visible and not g.paused, "space play resumes after undocking")
 
 func test_save():
 	g.S.credits = 1234.0

@@ -1,0 +1,25 @@
+{
+ "name": "vx_int_pedestal",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 12,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {
+  "holo": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "holo_z": 6
+}

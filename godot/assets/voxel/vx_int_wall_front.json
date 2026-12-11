@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_wall_front",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 6,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

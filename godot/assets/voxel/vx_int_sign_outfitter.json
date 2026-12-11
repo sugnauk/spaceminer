@@ -1,0 +1,23 @@
+{
+ "name": "vx_int_sign_outfitter",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 6,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -17.25,
+    2.25
+   ],
+   [
+    17.25,
+    2.25
+   ]
+  ]
+ },
+ "parts": {},
+ "mount_z": 14
+}

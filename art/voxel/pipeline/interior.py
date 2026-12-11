@@ -1,0 +1,895 @@
+"""Beltbreaker walkable station INTERIORS: modular rooms, the outfitter shop,
+holo upgrade displays, props and little characters (player corp style:
+white armour panels, gunmetal structure, orange livery, amber strips, cyan
+utility glow). Drawn by the game's fixed 40-degree camera (HD-2D diorama).
+
+Run from the repo root:
+    python3 art/voxel/pipeline/interior.py [names...] [--fast]
+names: any model below (or the short form without vx_int_ / vx_); none = all.
+--fast skips Blender (.blend + preview renders).
+
+Grid: a floor tile is 16x16 voxels (depth 2). Layer z=0 of every other model
+is the deck it stands on. Axes as voxlib: x = east (right on screen),
++y voxel = NORTH (up the data map, game -y), z = up. The camera sees top faces
+and SOUTH (-y) faces, so:
+  - back walls (16 wide, 4 deep, 24 tall) sit on a tile's north edge and face
+    the room with their -y face;
+  - side walls (4 x 16, 5 tall) and front walls (16 x 4, 5 tall) are low
+    cutaway walls (symmetric, either face can face the room);
+  - signs, racks, counters, kiosks put their detailed face on -y.
+Characters face +x (like ships) so the game can rotate them.
+
+Anchors (game px from the body centre):
+  "lights"    every lamp voxel (walls, signs, lamps, screens)
+  "door"      vx_int_wall_back_door: floor point in front of the door
+  "holo"      vx_int_pedestal: top centre; manifest "holo_z" = top layer
+  "keeper", "customer", "screen"   vx_int_counter
+  "use"       vx_int_terminal: where a character stands to use it
+  "seat"      vx_int_bench
+Manifest extras: vx_int_sign_outfitter "mount_z" (suggested layer on a back
+wall), characters "facing": "+x", holo items "float_z" (suggested hover).
+"""
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
+
+import kit_int as KI  # noqa: E402
+import kit_lm as KL  # noqa: E402
+import kit_station as K  # noqa: E402
+import kit_station2 as K2  # noqa: E402
+import voxlib as V  # noqa: E402
+
+M = V.M
+
+
+# ================================================================ floors
+
+
+def _deck(m):
+    m.box(-8, -8, 0, 8, 8, 2, "deck")
+    full = K.rect_mask(m, -8, -8, 8, 8)
+    K.seam_plating(m, full, a="deck", b="deck", cell=8, seam="deck2", hatch=0.0, offset=(-8, -8))
+    X, Y = K.xy(m)
+    lu, lv = np.floor(X + 8) % 8, np.floor(Y + 8) % 8
+    bolts = full & np.isin(lu, (1, 7)) & np.isin(lv, (1, 7))
+    m.paint_top(bolts, "steel2")
+    return full, lu, lv
+
+
+def build_floor():
+    m = V.Model(16, 16, 2)
+    _deck(m)
+    return m
+
+
+def build_floor_hazard():
+    """Deck tile with an orange/black stripe band on its NORTH (+y) edge
+    (in front of a back-wall door); rotate the sprite for other edges."""
+    m = V.Model(16, 16, 2)
+    full, lu, lv = _deck(m)
+    band = K.rect_mask(m, -8, 4, 8, 8)
+    m.box(-8, 4, 0, 8, 8, 2, "deck")
+    KI.stripes(m, K.rect_mask(m, -8, 5, 8, 8), "orange", "hazard_k", period=4)
+    m.paint_top(K.rect_mask(m, -8, 4, 8, 5), "gunmetal2")
+    m.paint_top(band & K.rect_mask(m, -8, 7, 8, 8), "orange2")
+    return m
+
+
+def build_floor_grate():
+    m = V.Model(16, 16, 2)
+    m.box(-8, -8, 0, 8, 8, 1, "cyan_dim")
+    X, Y = K.xy(m)
+    d = np.hypot(X, Y)
+    m.g[(d < 4.5), 0] = M["cyan"]
+    full = K.rect_mask(m, -8, -8, 8, 8)
+    lu, lv = np.floor(X + 8), np.floor(Y + 8)
+    bars = full & ((lu % 2 == 0) | (lv % 4 == 0))
+    m.g[bars, 1] = M["steel2"]
+    m.g[bars & (lv % 4 == 0), 1] = M["gunmetal"]
+    frame = K.ring_of_rect(m, -8, -8, 8, 8, 1)
+    m.g[frame, 0] = M["gunmetal2"]
+    m.g[frame, 1] = M["gunmetal"]
+    for (cx, cy) in ((-7.5, -7.5), (7.5, -7.5), (-7.5, 7.5), (7.5, 7.5)):
+        K.vox(m, cx, cy, 1, "steel")
+    return m
+
+
+# ================================================================ walls
+
+
+def _wall_back(m, L, strip=True):
+    """Back wall body: 16 wide (x), 4 deep (y, face row j=0 at -y), 24 tall."""
+    m.box(-8, -1, 0, 8, 2, 24, "gunmetal2")
+    m.box(-8, -1, 0, 8, 0, 24, "white2")           # row behind the face (insets)
+    m.box(-8, -2, 0, 8, -1, 24, "white")           # face
+    # skirting with a cyan foot glow
+    KI.face_cells(m, -8, 8, 0, 3, "gunmetal2")
+    KI.face_cells(m, -6, 6, 1, 2, "cyan_dim")
+    # orange livery band
+    KI.face_cells(m, -8, 8, 4, 6, "orange")
+    KI.face_cells(m, -8, 8, 3, 4, "orange2")
+    # pilasters (tile joints: 2 + 2 = 4 wide when tiled)
+    for x0 in (-8, 6):
+        m.box(x0, -2, 0, x0 + 2, 2, 24, "gunmetal")
+        KI.face_cells(m, x0, x0 + 2, 4, 6, "orange2")
+        for z in (8, 12, 16):
+            KI.face_cells(m, x0 + (1 if x0 < 0 else 0), x0 + (2 if x0 < 0 else 1), z, z + 1, "steel")
+    # amber light strip under a gunmetal header
+    KI.face_cells(m, -8, 8, 18, 19, "gunmetal")
+    if strip:
+        KI.face_cells(m, -6, 6, 19, 20, "window_dim")
+        for x in (-4.5, -1.5, 1.5, 4.5):
+            L.add(m, x, -1.5, 19, "lamp_amber")
+    KI.face_cells(m, -8, 8, 20, 21, "gunmetal")
+    # cap: steel lip on the room side, gunmetal2 top with an orange line
+    m.box(-8, -2, 21, 8, 2, 24, "gunmetal")
+    top = K.rect_mask(m, -8, -2, 8, 2)
+    m.paint_top(top, "gunmetal2")
+    m.paint_top(K.rect_mask(m, -8, -2, 8, -1), "steel")
+    m.paint_top(K.rect_mask(m, -8, 0, 8, 1), "orange")
+
+
+def _insets(m, panels):
+    for (x0, x1, z0, z1) in panels:
+        KI.face_cells(m, x0, x1, z0, z1, 0, 0)
+
+
+def build_wall_back():
+    m = V.Model(16, 4, 24)
+    L = KL.Lights()
+    _wall_back(m, L)
+    # recessed panels (two per tile, lower and upper)
+    _insets(m, [(-5, -1, 7, 12), (1, 5, 7, 12), (-5, -1, 13, 17), (1, 5, 13, 17)])
+    # a small cyan status light between the panels
+    KI.face_cells(m, -0.9, 0.9, 12, 13, "cyan")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_wall_back_window():
+    m = V.Model(16, 4, 24)
+    L = KL.Lights()
+    _wall_back(m, L)
+    # opening x -6..6, z 6..17: two rows carved, glass at row j=2
+    X, _Y = K.xy(m)
+    cols = (X[:, 0] > -6) & (X[:, 0] < 6)
+    m.g[cols, 0:2, 6:18] = 0
+    rnd = random.Random(4)
+    for i in np.nonzero(cols)[0]:
+        for z in range(6, 18):
+            t = (z - 6) / 11.0
+            m.g[i, 2, z] = M["glass"] if (t < 0.45 or (t < 0.7 and rnd.random() < 0.5)) else M["dark"]
+    # a curve of a distant planet limb in the lower corner
+    for i in np.nonzero(cols)[0]:
+        for z in range(6, 18):
+            x = X[i, 0]
+            d = math.hypot(x + 9.0, z - 1.0)
+            if d < 9.5:
+                m.g[i, 2, z] = M["blue2"] if d < 8.6 else M["blue"]
+    stars = [(-4.5, 15), (-1.5, 12), (2.5, 16), (4.5, 11), (0.5, 9), (3.5, 7), (-3.5, 17)]
+    for (x, z) in stars:
+        i, _j = K.idx(m, x, 0)
+        m.g[i, 2, z] = M["lamp_white"]
+    # mullion (recessed one) and sill / header
+    KI.face_cells(m, -1, 1, 6, 18, "gunmetal", j=1)
+    KI.face_cells(m, -6, 6, 5, 6, "gunmetal")
+    KI.face_cells(m, -6, 6, 18, 19, "gunmetal")
+    for z in range(6, 18):
+        KI.face_cells(m, -6.9, -6, z, z + 1, "white2")
+        KI.face_cells(m, 6, 6.9, z, z + 1, "white2")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_wall_back_door():
+    m = V.Model(16, 4, 24)
+    L = KL.Lights()
+    _wall_back(m, L)
+    X, _Y = K.xy(m)
+    door = (X[:, 0] > -5) & (X[:, 0] < 5)
+    m.g[door, 0, 0:15] = 0
+    m.g[door, 1, 0:15] = M["white2"]                    # closed leaves, recessed one
+    m.g[door, 1, 0] = M["steel"]
+    m.g[door, 1, 6:8] = M["orange"]
+    m.g[door, 1, 11:13] = M["steel2"]
+    seam = door & (np.abs(X[:, 0]) < 1)
+    m.g[seam, 1, 0:15] = M["dark"]
+    for x in (-3.5, -2.5, 2.5, 3.5):
+        i, _j = K.idx(m, x, 0)
+        m.g[i, 1, 9:11] = M["window_dim"]
+    # threshold plate
+    m.g[door, 0, 0] = M["steel2"]
+    # cyan frame glow
+    KI.face_cells(m, -6, -5, 0, 16, "cyan")
+    KI.face_cells(m, 5, 6, 0, 16, "cyan")
+    KI.face_cells(m, -6, 6, 15, 16, "cyan")
+    # hazard lintel + status lamp
+    for z in (16, 17):
+        for i in np.nonzero((X[:, 0] > -6) & (X[:, 0] < 6))[0]:
+            m.g[i, 0, z] = M["orange"] if (i + z) % 4 < 2 else M["hazard_k"]
+    L.add(m, -0.5, -1.5, 17, "lamp_green")
+    L.add(m, 0.5, -1.5, 17, "lamp_green")
+    L.finish(m, beacon=False)
+    m.anchor("door", 0, -4)
+    return m
+
+
+def _low_wall(h=5):
+    """16 wide (x), 4 thick (y), h tall cutaway wall, same on both faces."""
+    m = V.Model(16, 4, h)
+    m.box(-8, -2, 0, 8, 2, h, "gunmetal2")
+    for j in (0, 3):
+        m.g[:, j, 1:h - 1] = M["white"]
+        m.g[:, j, 0] = M["gunmetal2"]
+        m.g[:, j, 2] = M["orange"]
+    X, _Y = K.xy(m)
+    # foot glow every 8
+    for x in (-4.5, 3.5):
+        i, _j = K.idx(m, x, 0)
+        m.g[i:i + 2, 0, 0] = M["cyan_dim"]
+        m.g[i:i + 2, 3, 0] = M["cyan_dim"]
+    # cut top: white2 skin edges, dark structural core with an orange line
+    m.g[:, 0, h - 1] = M["white2"]
+    m.g[:, 3, h - 1] = M["white2"]
+    m.g[:, 1, h - 1] = M["gunmetal"]
+    m.g[:, 2, h - 1] = M["gunmetal"]
+    # joint posts
+    for x0 in (-8, 7):
+        m.box(x0, -2, 0, x0 + 1, 2, h, "gunmetal")
+        m.paint_top(K.rect_mask(m, x0, -2, x0 + 1, 2), "steel")
+    return m
+
+
+def build_wall_front():
+    return _low_wall(5)
+
+
+def build_wall_side():
+    a = _low_wall(5)
+    m = V.Model(4, 16, 5)
+    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
+    return m
+
+
+def build_wall_corner():
+    m = V.Model(4, 4, 24)
+    L = KL.Lights()
+    m.box(-2, -2, 0, 2, 2, 24, "gunmetal")
+    KI.shell_paint(m, 3, 18, "white")
+    m.box(-1, -2, 3, 1, 2, 18, "white")
+    m.box(-2, -1, 3, 2, 1, 18, "white")
+    for z0, z1, mat in ((0, 3, "gunmetal2"), (3, 4, "orange2"), (4, 6, "orange"), (18, 19, "gunmetal"),
+                        (20, 21, "gunmetal")):
+        m.box(-1, -2, z0, 1, 2, z1, mat)
+        m.box(-2, -1, z0, 2, 1, z1, mat)
+    m.box(-1, -2, 19, 1, 2, 20, "window_dim")
+    m.box(-2, -1, 19, 2, 1, 20, "window_dim")
+    L.add(m, -0.5, -1.5, 19, "lamp_amber")
+    m.paint_top(K.rect_mask(m, -2, -2, 2, 2), "gunmetal2")
+    m.paint_top(K.rect_mask(m, -1, -1, 1, 1), "orange")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_wall_corner_low():
+    m = V.Model(4, 4, 5)
+    m.box(-2, -2, 0, 2, 2, 5, "gunmetal")
+    m.box(-1, -2, 1, 1, 2, 4, "white")
+    m.box(-2, -1, 1, 2, 1, 4, "white")
+    m.box(-1, -2, 2, 1, 2, 3, "orange")
+    m.box(-2, -1, 2, 2, 1, 3, "orange")
+    m.paint_top(K.rect_mask(m, -2, -2, 2, 2), "steel")
+    m.paint_top(K.rect_mask(m, -1, -1, 1, 1), "gunmetal2")
+    return m
+
+
+# ================================================================ shop
+
+
+def build_counter():
+    m = V.Model(32, 10, 9)
+    L = KL.Lights()
+    m.box(-15, -4, 0, 15, 4, 1, "gunmetal2")                 # recessed kick
+    m.box(-15, -4, 1, 15, 4, 6, "white")
+    m.box(-15, -4, 1, 15, -3, 2, "white2")
+    X, _Y = K.xy(m)
+    for x in (-9, -3, 3, 9):
+        KI.face_cells(m, x - 0.9, x - 0.1, 2, 6, "white2", j=1)
+    KI.face_cells(m, -14, 14, 4, 5, "orange", j=1)
+    KI.face_cells(m, -1.9, 1.9, 2, 4, "cyan_dim", j=1)       # glowing corp mark
+    # ends: gunmetal posts with orange stripe
+    for x0 in (-16, 15):
+        m.box(x0, -5, 0, x0 + 1, 5, 6, "gunmetal")
+        m.box(x0, -5, 3, x0 + 1, 5, 4, "orange")
+    # top slab, overhang one, orange trim edge
+    m.box(-16, -5, 6, 16, 5, 7, "gunmetal")
+    top = K.rect_mask(m, -16, -5, 16, 5)
+    m.paint_top(top, "white2")
+    m.paint_top(K.ring_of_rect(m, -16, -5, 16, 5), "orange")
+    m.paint_top(K.rect_mask(m, -15, 1, 15, 4), "white")
+    # terminal: monitor on the keeper side, screen facing the customer (-y)
+    m.box(-5, 0, 7, 5, 3, 9, "gunmetal2")
+    m.box(-4, 0, 7, 4, 1, 9, "cyan")
+    sc = K.rect_mask(m, -4, 0, 4, 2)
+    m.paint_top(sc, "cyan_dim")
+    m.paint_top(K.rect_mask(m, -3, 0, 3, 1), "cyan")
+    m.paint_top(K.rect_mask(m, -4, 2, 4, 3), "gunmetal")
+    L.add(m, 0.5, 0.5, 8, "cyan")
+    # payment pad and a parts crate on the counter
+    m.box(7, -3, 7, 10, -1, 8, "gunmetal2")
+    L.add(m, 8.5, -2.5, 7, "lamp_green")
+    K.vox(m, 7.5, -2.5, 7, "cyan_dim")
+    m.box(-13, -2, 7, -9, 1, 9, "orange")
+    m.paint_top(K.rect_mask(m, -13, -2, -9, 1), "orange2")
+    m.paint_top(K.rect_mask(m, -12, -1, -10, 0), "gunmetal2")
+    m.box(-7, -3, 7, -6, -1, 8, "steel")
+    L.finish(m, beacon=False)
+    m.anchor("screen", 0, 0.5)
+    m.anchor("keeper", 0, 8)
+    m.anchor("customer", 0, -8)
+    return m
+
+
+def build_pedestal():
+    m = V.Model(10, 10, 6)
+    L = KL.Lights()
+    K2.prism(m, KI.octagon(0, 0, 5.3), 0, 1, "gunmetal2")
+    K2.prism(m, KI.octagon(0, 0, 4.4), 1, 5, "white")
+    KI.shell_paint(m, 2, 3, "orange")
+    KI.shell_paint(m, 1, 2, "white2")
+    K2.prism(m, KI.octagon(0, 0, 4.4), 5, 6, "gunmetal")
+    KI.disc_layer(m, 0, 0, 2.2, 3.4, 5, "cyan")
+    KI.disc_layer(m, 0, 0, 0, 2.2, 5, "dark")
+    KI.disc_layer(m, 0, 0, 0, 1.0, 5, "cyan_dim")
+    L.add(m, 0.5, 0.5, 5, "cyan_dim")
+    L.finish(m, beacon=False)
+    m.anchors.pop("lights", None)
+    m.anchor("holo", 0, 0)
+    m.anchor("lights", 0, 0)
+    m.extra["holo_z"] = 6
+    return m
+
+
+FONT = {
+    "S": ["111", "100", "111", "001", "111"],
+    "H": ["101", "101", "111", "101", "101"],
+    "O": ["111", "101", "101", "101", "111"],
+    "P": ["111", "101", "111", "100", "100"],
+}
+
+
+def build_sign_outfitter():
+    """Wall-mounted SHOP sign, face on -y; standing 8 tall, mount it on a
+    back wall at manifest mount_z (layers above the deck)."""
+    m = V.Model(24, 4, 8)
+    L = KL.Lights()
+    m.box(-12, -1, 0, 12, 2, 8, "gunmetal2")
+    m.box(-12, -2, 0, 12, -1, 8, "gunmetal")
+    X, _Y = K.xy(m)
+    inner = (X[:, 0] > -11) & (X[:, 0] < 11)
+    m.g[inner, 0, 1:7] = 0
+    m.g[inner, 1, 1:7] = M["dark"]
+    # letters (raised back to the face row), 3x5 font, rows top->bottom z6..z2
+    word = "SHOP"
+    for k, ch in enumerate(word):
+        x0 = -8 + k * 4
+        for r, row in enumerate(FONT[ch]):
+            z = 6 - r
+            for c, bit in enumerate(row):
+                if bit == "1":
+                    i, _j = K.idx(m, x0 + c + 0.5, 0)
+                    m.g[i, 0, z] = M["window"]
+    # small glowing arrows either side, pointing at the word
+    for (xs, d) in ((-10.5, 1), (10.5, -1)):
+        for r, dx in enumerate((0, 1, 0)):
+            z = 5 - r
+            i, _j = K.idx(m, xs + d * dx, 0)
+            m.g[i, 0, z] = M["ember"]
+    # top: lamp pins and an orange line
+    m.paint_top(K.rect_mask(m, -11, -1, 11, 0), "orange")
+    for x in (-11.5, 11.5):
+        L.add(m, x, -1.5, 7, "lamp_amber")
+    # wall brackets on the back
+    for x in (-8, 7):
+        m.box(x, 1, 2, x + 1, 2, 6, "steel")
+    L.finish(m, beacon=False)
+    m.extra["mount_z"] = 14
+    return m
+
+
+def build_rack():
+    """Wall shelving (back against +y): parts and crates on four shelves."""
+    m = V.Model(16, 6, 16)
+    L = KL.Lights()
+    m.box(-7, 2, 0, 7, 3, 16, "gunmetal2")                   # back panel
+    for x0 in (-8, 7):
+        m.box(x0, -3, 0, x0 + 1, 3, 16, "gunmetal")
+    for z in (0, 5, 10, 15):
+        m.box(-7, -3, z, 7, 2, z + 1, "steel2")
+        m.box(-7, -3, z, 7, -2, z + 1, "orange")
+    # bottom shelf: crates
+    m.box(-6, -2, 1, -1, 2, 5, "orange")
+    m.box(-6, -2, 3, -1, 2, 4, "orange2")
+    m.box(-6, -2, 1, -5, -1, 5, "gunmetal2")
+    m.box(-2, -2, 1, -1, -1, 5, "gunmetal2")
+    m.box(0, -2, 1, 4, 1, 4, "white")
+    m.box(0, -2, 2, 4, 1, 3, "white2")
+    m.box(4, -2, 1, 6, 0, 3, "teal")
+    # middle shelf: canister + nozzle part
+    m.cylinder((-6, -0.5, 7.5), 1.5, 5, "x", "steel")
+    m.cylinder((-6, -0.5, 7.5), 1.55, 0.8, "x", "orange", only_solid=True)
+    m.cylinder((-2.2, -0.5, 7.5), 1.55, 0.8, "x", "orange", only_solid=True)
+    m.cylinder((3.5, -0.5, 6), 2.4, 3, "z", "steel2", r2=1.3)
+    K.vox(m, 3.5, -0.5, 8, "engine_dim")
+    K.vox(m, 3.5, -0.5, 9, "engine_dim")
+    # top shelf: small boxes, a coil and a lens
+    m.box(-6, -2, 11, -3, 1, 14, "brass")
+    m.box(-2, -2, 11, 1, 0, 13, "white2")
+    m.cylinder((4, -0.5, 11), 1.5, 2, "z", "copper")
+    K.vox(m, 4, -0.5, 13, "gunmetal")
+    m.box(1.5, -2, 11, 2.5, -1, 12, "laser")
+    # top of the unit: crate and hazard edge
+    K.hazard(m, K.rect_mask(m, -7, -3, 7, -2) & (m.heights() == 16), period=4)
+    # cyan price tags on the shelf lips
+    for (x, z) in ((-3.5, 5), (2.5, 5), (-4.5, 10), (3.5, 10), (-0.5, 0)):
+        L.add(m, x, -2.5, z, "cyan")
+    L.finish(m, beacon=False)
+    return m
+
+
+# ================================================================ holo items
+
+
+def _holo(m, float_z=3):
+    m.extra["float_z"] = float_z
+    m.extra["holo"] = True
+    return m
+
+
+def build_holo_laser():
+    """Mining-laser emitter along +x: housing, three focusing prongs, an
+    orange crystal at the focus and a short beam."""
+    m = V.Model(12, 8, 8)
+    m.cylinder((-6, 0, 4), 2.2, 5, "x", "cyan_dim")
+    for x in (-5.5, -3.2):
+        m.cylinder((x, 0, 4), 2.6, 0.8, "x", "cyan")
+    m.cylinder((-1.2, 0, 4), 2.8, 0.9, "x", "cyan_dim")
+    for k in range(3):
+        a = math.pi / 2 + k * math.tau / 3
+        KL.line3(m, (-0.8, 2.4 * math.cos(a), 4 + 2.4 * math.sin(a)), (2.4, 0.9 * math.cos(a), 4 + 0.9 * math.sin(a)),
+                 "cyan_dim")
+    m.ellipsoid((2.2, 0, 4), (1.3, 1.1, 1.1), "ember")
+    m.cylinder((3.0, 0, 4), 0.8, 3.0, "x", "laser")
+    return _holo(m)
+
+
+def build_holo_engine():
+    m = V.Model(10, 10, 9)
+    # bell along -x
+    m.cylinder((-5, 0, 4.5), 4.4, 5.0, "x", "cyan_dim", r2=2.2)
+    x, y, z = m._grid()
+    inner = (x < -1.8) & (np.hypot(y, z - 4.5) < 3.4 + (x + 5) * -0.35)
+    m.carve(inner)
+    m.fill((x < -1.5) & (x > -2.6) & (np.hypot(y, z - 4.5) < 3.0), "engine")
+    for xr in (-4.6, -2.8):
+        m.fill((np.abs(x - xr) < 0.5) & (np.hypot(y, z - 4.5) < 4.6) & (np.hypot(y, z - 4.5) > 3.0), "cyan")
+    # combustion chamber + injector head
+    m.cylinder((0, 0, 4.5), 2.4, 3.5, "x", "cyan_dim")
+    m.cylinder((1.5, 0, 4.5), 2.7, 0.9, "x", "cyan")
+    m.cylinder((3.5, 0, 4.5), 1.6, 1.4, "x", "cyan")
+    m.cylinder((4.5, 0, 4.5), 1.0, 0.5, "x", "engine")
+    return _holo(m)
+
+
+def build_holo_cargo():
+    m = V.Model(9, 9, 8)
+    m.box(-4, -4, 0, 4, 4, 7, "cyan_dim")
+    X, Y = K.xy(m)
+    edge = K.ring_of_rect(m, -4, -4, 4, 4)
+    corner = (np.abs(np.abs(X) - 3.5) < 0.1) & (np.abs(np.abs(Y) - 3.5) < 0.1)
+    m.g[corner, 0:7] = M["cyan"]
+    m.g[edge, 0] = M["cyan"]
+    m.g[edge, 6] = M["cyan"]
+    m.g[edge, 3] = M["cyan"]
+    # cross straps on top + amber label
+    m.paint_top(K.rect_mask(m, -0.5, -4, 0.5, 4) | K.rect_mask(m, -4, -0.5, 4, 0.5), "cyan")
+    m.paint_top(K.rect_mask(m, -3, -3, -1, -1), "window")
+    # handles (holes) on the -y face
+    m.g[K.rect_mask(m, -2, -4, 2, -3), 4] = 0
+    return _holo(m)
+
+
+def build_holo_tractor():
+    """Flat tractor emitter ring with beam pulses holding a little ore chunk."""
+    m = V.Model(10, 10, 9)
+    KI.disc_layer(m, 0, 0, 3.1, 4.7, 7, "tractor_dim")
+    KI.disc_layer(m, 0, 0, 2.3, 3.1, 6, "cyan_dim")
+    for k in range(4):
+        a = math.pi / 4 + k * math.tau / 4
+        K.vox(m, 3.9 * math.cos(a), 3.9 * math.sin(a), 8, "tractor")
+    KI.disc_layer(m, 0, 0, 1.6, 2.3, 4, "tractor_dim")
+    KI.disc_layer(m, 0, 0, 1.0, 1.7, 2, "tractor_dim")
+    m.ellipsoid((0, 0, 1.0), (1.3, 1.1, 1.0), "ore_grey")
+    K.vox(m, 0.5, -0.5, 1, "tractor")
+    return _holo(m, 2)
+
+
+def build_holo_range():
+    """Optics scope along +x: eyepiece, slim tube, big objective lens."""
+    m = V.Model(12, 8, 8)
+    m.cylinder((-6, 0, 4), 1.2, 9.5, "x", "cyan_dim")
+    m.cylinder((-6, 0, 4), 1.9, 1.6, "x", "cyan_dim")
+    m.cylinder((-6, 0, 4), 2.0, 0.6, "x", "cyan")
+    m.cylinder((0.5, 0, 4), 1.4, 3.2, "x", "cyan_dim", r2=2.9)
+    m.cylinder((3.7, 0, 4), 3.0, 0.8, "x", "cyan")
+    m.cylinder((4.5, 0, 4), 2.2, 0.8, "x", "engine_dim")
+    # elevation and windage turrets
+    m.box(-3, -1, 5, -1, 1, 7, "cyan_dim")
+    m.box(-3, -1, 6, -1, 1, 7, "cyan")
+    m.box(-3, -4, 3, -1, -1, 5, "cyan_dim")
+    return _holo(m)
+
+
+def build_holo_refine():
+    """Upright credit coin facing -y (face reads from the angled camera)."""
+    m = V.Model(10, 6, 10)
+    KI.disc_xz(m, 0, 5, 4.7, -1, 1, "window")
+    KI.disc_xz(m, 0, 5, 3.7, -1, 1, "window_dim")
+    # raised credit glyph on the front: a ring with a bar through it
+    KI.ring_xz(m, 0, 5, 1.2, 2.3, -2, -1, "lamp_amber")
+    m.box(-0.5, -2, 1.5, 0.5, -1, 8.5, "lamp_amber")
+    m.box(-1.5, -3, 0, 1.5, 3, 0.9, "window_dim")              # little stand glint
+    m.carve((m.g == M["window_dim"]) & (np.arange(m.sz)[None, None, :] < 1))
+    # mirror glyph on the back
+    KI.ring_xz(m, 0, 5, 1.2, 2.3, 1, 2, "lamp_amber")
+    return _holo(m)
+
+
+def build_holo_droneTech():
+    m = V.Model(10, 10, 7)
+    m.ellipsoid((0, 0, 3.5), (2.6, 2.1, 1.7), "cyan_dim")
+    m.ellipsoid((-0.3, 0, 4.8), (1.4, 1.2, 0.9), "cyan")
+    for (sx, sy) in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        KL.line3(m, (sx * 1.2, sy * 1.0, 3.6), (sx * 3.4, sy * 3.4, 4.2), "cyan_dim")
+        KI.disc_layer(m, sx * 3.4, sy * 3.4, 1.0, 1.9, 4, "cyan")
+        K.vox(m, sx * 3.4, sy * 3.4, 4, "cyan_dim")
+    K.vox(m, 2.3, -0.5, 3, "window")
+    K.vox(m, 2.3, 0.5, 3, "window")
+    m.box(-1.5, -2, 1, 1.5, -1.5, 2, "cyan_dim")
+    m.box(-1.5, 1.5, 1, 1.5, 2, 2, "cyan_dim")
+    return _holo(m)
+
+
+def build_holo_fleetPower():
+    m = V.Model(8, 8, 10)
+    m.cylinder((0, 0, 0), 2.7, 8, "z", "cyan_dim")
+    for z in (0, 7):
+        m.cylinder((0, 0, z), 2.75, 1, "z", "cyan", only_solid=True)
+    m.cylinder((0, 0, 8), 1.3, 2, "z", "cyan")
+    K.vox(m, 0, 0, 9, "plasma")
+    # charge bars on the -y face (and wrap)
+    x, y, z = m._grid()
+    for zb in (2, 4, 6):
+        m.fill((np.abs(z - zb - 0.5) < 0.5) & (y < -0.8) & (np.abs(x) < 2.0), "green_glow_dim", only_solid=True)
+        m.fill((np.abs(z - zb - 0.5) < 0.5) & (y > 0.8) & (np.abs(x) < 2.0), "green_glow_dim", only_solid=True)
+    return _holo(m)
+
+
+def build_holo_fuel():
+    m = V.Model(10, 8, 8)
+    m.cylinder((-3, 0, 3.6), 2.8, 6, "x", "window_dim")
+    m.ellipsoid((-3, 0, 3.6), (1.6, 2.8, 2.8), "window_dim")
+    m.ellipsoid((3, 0, 3.6), (1.6, 2.8, 2.8), "window_dim")
+    for xb in (-2.5, 1.5):
+        m.cylinder((xb, 0, 3.6), 2.95, 1, "x", "window")
+    # valve and hand wheel on top
+    m.cylinder((0, 0, 6), 0.8, 1.2, "z", "cyan")
+    KI.disc_layer(m, 0, 0, 0.9, 1.9, 7, "cyan")
+    # feet
+    m.box(-3, -2, 0, -2, 2, 1, "cyan_dim")
+    m.box(2, -2, 0, 3, 2, 1, "cyan_dim")
+    return _holo(m)
+
+
+# ================================================================ props
+
+
+def build_plant():
+    m = V.Model(8, 8, 13)
+    KI.round_box(m, -4, -4, 0, 4, 4, 5, "white", r=0)
+    KI.shell_paint(m, 1, 2, "orange")
+    KI.shell_paint(m, 0, 1, "gunmetal2")
+    m.paint_top(K.ring_of_rect(m, -4, -4, 4, 4), "white2")
+    K.sink(m, K.rect_mask(m, -3, -3, 3, 3), "rust2")
+    rnd = random.Random(7)
+    m.cylinder((0, 0, 4), 0.6, 3, "z", "olive2")
+    blobs = [((0, 0, 8.5), (3.4, 3.4, 2.6)), ((0.8, -0.6, 10.5), (2.4, 2.4, 1.8)),
+             ((-2.4, 1.6, 6.5), (1.8, 1.8, 1.4)), ((2.4, 2.0, 6.8), (1.6, 1.6, 1.2)),
+             ((1.8, -2.6, 6.6), (1.5, 1.5, 1.2))]
+    for (c, r) in blobs:
+        m.ellipsoid(c, r, "banner")
+    x, y, z = m._grid()
+    leaf = m.g == M["banner"]
+    noise = np.random.RandomState(3).rand(*m.g.shape)
+    m.g[leaf & (noise < 0.18) & (z > 6)] = 0
+    leaf = m.g == M["banner"]
+    m.g[leaf & (noise > 0.72)] = M["olive"]
+    h = m.heights()
+    tops = (h >= 9)
+    m.paint_top(tops & (np.random.RandomState(5).rand(m.sx, m.sy) < 0.35), "olive")
+    for (fx, fy) in ((-1.5, 1.5), (1.5, -0.5), (0.5, 2.5)):
+        i, j = K.idx(m, fx, fy)
+        if rnd.random() < 1 and h[i, j] > 0:
+            m.g[i, j, h[i, j] - 1] = M["orange"]
+    return m
+
+
+def build_bench():
+    m = V.Model(14, 6, 6)
+    for x0 in (-6, 4):
+        m.box(x0, -2, 0, x0 + 2, 2, 2, "gunmetal")
+    m.box(-7, -3, 2, 7, 1, 3, "white")
+    m.box(-7, -3, 2, 7, -2, 3, "orange")
+    m.paint_top(K.rect_mask(m, -7, -2, 7, 1), "white")
+    m.paint_top(K.rect_mask(m, -6, -2, 6, 0), "white2")
+    m.box(-7, 1, 2, 7, 3, 6, "gunmetal")
+    m.box(-7, 1, 3, 7, 2, 5, "white")
+    m.box(-7, 1, 4, 7, 2, 5, "orange")
+    m.paint_top(K.rect_mask(m, -7, 1, 7, 3), "gunmetal2")
+    m.anchor("seat", -3, -1)
+    m.anchor("seat", 3, -1)
+    return m
+
+
+def _crate(m, x0, y0, z0, x1, y1, z1, mat, edge="gunmetal2", top=None):
+    m.box(x0, y0, z0, x1, y1, z1, mat)
+    X, Y = K.xy(m)
+    corner = ((np.abs(X - x0 - 0.5) < 0.1) | (np.abs(X - x1 + 0.5) < 0.1)) & \
+             ((np.abs(Y - y0 - 0.5) < 0.1) | (np.abs(Y - y1 + 0.5) < 0.1))
+    m.g[corner, int(z0):int(z1)] = M[edge]
+    ring = K.ring_of_rect(m, x0, y0, x1, y1)
+    m.g[ring, int(z1) - 1] = M[edge]
+    m.g[ring, int(z0)] = M[edge]
+    if top:
+        m.paint_top(K.rect_mask(m, x0 + 1, y0 + 1, x1 - 1, y1 - 1), top)
+
+
+def build_crates():
+    m = V.Model(14, 12, 10)
+    m.box(-7, -6, 0, 7, 6, 1, "gunmetal2")
+    K.hazard(m, K.ring_of_rect(m, -7, -6, 7, 6))
+    _crate(m, -6, -5, 1, 0, 1, 7, "orange", top="orange2")
+    KI.face_cells(m, -4, -2, 3, 5, "white", j=1)
+    _crate(m, -5, -4, 7, -1, 0, 10, "white", edge="steel2", top="white2")
+    _crate(m, 1, -5, 1, 6, 0, 5, "white2", edge="gunmetal")
+    KI.face_cells(m, 1, 6, 2, 3, "orange", j=1)
+    _crate(m, 1, 1, 1, 5, 5, 4, "teal", edge="teal2", top="teal2")
+    _crate(m, -6, 2, 1, -2, 5, 3, "blue", edge="blue2")
+    K.vox(m, 3.5, -2.5, 5, "lamp_amber")
+    m.anchor("lights", 3.5, -2.5)
+    return m
+
+
+def build_terminal():
+    m = V.Model(6, 6, 13)
+    L = KL.Lights()
+    m.box(-3, -3, 0, 3, 3, 1, "gunmetal2")
+    m.paint_top(K.ring_of_rect(m, -3, -3, 3, 3), "orange")
+    m.box(-1, -1, 1, 1, 2, 8, "white")
+    m.box(-1, -1, 4, 1, 2, 5, "orange")
+    m.box(-3, -1, 8, 3, 2, 13, "gunmetal")
+    m.box(-3, -2, 8, 3, -1, 11, "gunmetal")
+    # stepped (slanted) screen, facing -y and up
+    m.box(-2, -2, 9, 2, -1, 11, "cyan")
+    m.box(-2, -2, 9, 2, -1, 10, "cyan_dim")
+    m.box(-2, -1, 11, 2, 0, 12, "cyan")
+    m.paint_top(K.rect_mask(m, -2, -1, 2, 0), "cyan_dim")
+    m.paint_top(K.rect_mask(m, -3, 0, 3, 2), "gunmetal2")
+    m.paint_top(K.rect_mask(m, -0.9, 0.5, 0.9, 1.5), "orange")
+    L.add(m, 0.5, -1.5, 10, "cyan")
+    L.finish(m, beacon=False)
+    m.anchor("use", 0, -5)
+    return m
+
+
+def build_lamp():
+    m = V.Model(4, 4, 14)
+    L = KL.Lights()
+    m.box(-2, -2, 0, 2, 2, 2, "gunmetal2")
+    m.box(-2, -2, 1, 2, 2, 2, "orange")
+    m.box(-2, -2, 2, 2, 2, 12, "window_dim")
+    X, Y = K.xy(m)
+    corner = (np.abs(np.abs(X) - 1.5) < 0.1) & (np.abs(np.abs(Y) - 1.5) < 0.1)
+    m.g[corner, 2:12] = M["gunmetal"]
+    m.g[:, :, 2] = np.where(m.g[:, :, 2] != 0, M["white"], 0)
+    m.box(-2, -2, 12, 2, 2, 13, "gunmetal")
+    m.box(-2, -2, 13, 2, 2, 14, "white2")
+    L.add(m, -0.5, -0.5, 13, "lamp_amber")
+    L.add(m, 0.5, 0.5, 13, "lamp_amber")
+    m.g[K.rect_mask(m, -1, -1, 1, 1), 13] = M["lamp_amber"]
+    L.finish(m, beacon=False)
+    return m
+
+
+# ================================================================ characters
+
+STYLES = {
+    "player": dict(boot="gunmetal", shin="white2", thigh="white", belt="gunmetal", torso="white",
+                   pack="gunmetal", pad="orange", arm="white", hand="gunmetal", head="helmet"),
+    "keeper": dict(boot="gunmetal2", shin="gunmetal", thigh="gunmetal", belt="orange2", torso="white2",
+                   pack=None, pad=None, arm="white2", hand="ivory", head="headset"),
+    "crew": dict(boot="gunmetal2", shin="steel2", thigh="steel", belt="gunmetal2", torso="steel",
+                 pack=None, pad="steel2", arm="steel", hand="gunmetal2", head="cap"),
+}
+
+
+def _head_human(m, hair="gunmetal2"):
+    KI.round_box(m, -3, -3, 14, 3, 3, 20, "ivory")
+    x, y, z = m._grid()
+    head = m.g == M["ivory"]
+    hairm = head & ((z > 18) | (x < -1) | ((np.abs(y) > 2) & (z > 16.5)) | ((x < 0.5) & (z > 17)))
+    m.g[hairm] = M[hair]
+    # eyes and a cheek line on the +x face
+    for yy in (-1.5, 1.5):
+        i, j = K.idx(m, 2.5, yy)
+        m.g[i, j, 16] = M["dark"]
+    i, j = K.idx(m, 2.5, -0.5)
+    m.g[i, j, 15] = M["ivory2"]
+    i, j = K.idx(m, 2.5, 0.5)
+    m.g[i, j, 15] = M["ivory2"]
+
+
+def build_character(kind, pose):
+    s = STYLES[kind]
+    m = V.Model(10, 8, 20)
+    if pose == "idle":
+        fa, fb, aa, ab = 0.0, 0.0, 0.0, 0.0
+    elif pose == "walk0":
+        fa, fb, aa, ab = 2.0, -2.0, -1.5, 1.5
+    else:
+        fa, fb, aa, ab = -2.0, 2.0, 1.5, -1.5
+    # legs: A = +y side, B = -y side
+    for (y0, y1, f) in ((1, 3, fa), (-3, -1, fb)):
+        KI.limb(m, y0, y1, 2, 5, f, f * 0.5, 2, s["shin"])
+        KI.limb(m, y0, y1, 5, 8, f * 0.5, 0, 2, s["thigh"])
+        bx = int(round(f))
+        lift = 1 if f < -0.5 else 0
+        m.box(bx - 1, y0, lift, bx + 2, y1, 2, s["boot"])
+        if lift:
+            m.box(bx - 1, y0, 0, bx + 1, y1, 1, s["boot"])
+    # hips / belt and torso
+    m.box(-2, -3, 7, 2, 3, 8, s["belt"])
+    m.box(-2, -3, 8, 2, 3, 13, s["torso"])
+    m.box(-1, -1, 13, 1, 1, 14, "gunmetal")
+    # arms
+    for (y0, y1, a) in ((3, 4, aa), (-4, -3, ab)):
+        KI.limb(m, y0, y1, 7, 12, a, 0, 2, s["arm"])
+        bx = int(round(a))
+        m.box(bx - 1, y0, 5, bx + 1, y1, 7, s["hand"])
+    if kind == "player":
+        m.box(-3, -2, 8, -2, 2, 13, "gunmetal")
+        m.box(-3, -1, 10, -2, 1, 12, "cyan_dim")
+        m.box(1, -3, 7, 2, -1, 8, "lamp_amber")       # belt buckle lights
+        K.vox(m, 1.5, 0.5, 11, "cyan")                 # chest lamp
+        m.box(1, -3, 9, 2, 3, 10, "white2")
+        for yy in ((-4, -2), (2, 4)):
+            m.box(-2, yy[0], 11, 2, yy[1], 14, s["pad"])
+            oy = yy[0] if yy[0] < 0 else yy[1] - 1      # outer row rises one more
+            m.box(-2, oy, 14, 2, oy + 1, 15, s["pad"])
+        # helmet
+        KI.round_box(m, -3, -3, 14, 3, 3, 20, "white")
+        x, y, z = m._grid()
+        m.fill((z < 15) & (m.g == M["white"]), "gunmetal")
+        m.box(2, -2, 15, 3, 2, 18, "window")
+        m.box(2, -2, 17, 3, 2, 18, "lamp_amber")
+        m.box(1, -3, 15, 3, -2, 18, "window_dim", only_solid=True)
+        m.box(1, 2, 15, 3, 3, 18, "window_dim", only_solid=True)
+        m.paint_top(K.rect_mask(m, -3, -1, 3, 1), "orange")
+        m.box(-3, -1, 16, -2, 1, 18, "cyan_dim", only_solid=True)
+    elif kind == "keeper":
+        # overalls: gunmetal bib + orange apron on the front, straps
+        m.box(-2, -3, 7, 2, 3, 10, "gunmetal")
+        m.box(1, -2, 3, 2, 2, 12, "orange")
+        m.box(1, -2, 3, 2, 2, 4, "orange2")
+        m.box(-2, -2, 10, 2, -1, 13, "gunmetal")
+        m.box(-2, 1, 10, 2, 2, 13, "gunmetal")
+        m.box(1, -1, 9, 2, 1, 10, "white")             # apron pocket
+        for yy in ((-4, -3), (3, 4)):
+            m.box(-1, yy[0], 11, 1, yy[1], 13, "white2")
+        _head_human(m, hair="rust2")
+        # headset: band over the top, cyan ear cups, mic boom
+        m.box(-1, -3, 19, 0, 3, 20, "cyan_dim")
+        for yy in ((-4, -3), (3, 4)):
+            m.box(-1, yy[0], 15, 1, yy[1], 18, "cyan")
+        m.box(-1, -3, 18, 0, 3, 19, "cyan_dim", only_solid=True)
+        m.box(1, -4, 15, 3, -3, 16, "gunmetal")
+        K.vox(m, 2.5, -3.5, 15, "cyan")
+    else:  # crew
+        x, y, z = m._grid()
+        torso = (z >= 8) & (z < 13) & (np.abs(y) < 3)
+        m.fill(torso & (np.abs(np.abs(y) - 1.5) < 0.6), "cyan_dim", only_solid=True)
+        m.box(-2, -3, 12, 2, 3, 13, "steel2")
+        for yy in ((-4, -3), (3, 4)):
+            m.box(-1, yy[0], 11, 1, yy[1], 13, s["pad"])
+            m.box(-1, yy[0], 9, 1, yy[1], 10, "cyan_dim", only_solid=True)
+        m.box(-2, -3, 7, 2, 3, 8, "gunmetal2")
+        K.vox(m, 1.5, -2.5, 11, "cyan")
+        _head_human(m, hair="dark")
+        # cap with forward brim
+        m.box(-3, -3, 19, 3, 3, 20, "steel2")
+        x, y, z = m._grid()
+        m.fill((z > 18) & (z < 19) & (m.g != 0), "steel2")
+        m.box(3, -2, 18, 5, 2, 19, "steel2")
+        KI.round_box(m, -3, -3, 19, 3, 3, 20, "steel2", r=0)
+        m.box(-3, -1, 19, 3, 0, 20, "cyan_dim")
+    m.extra["facing"] = "+x"
+    return m
+
+
+# ================================================================ registry
+
+
+MODELS = {
+    "vx_int_floor": build_floor,
+    "vx_int_floor_hazard": build_floor_hazard,
+    "vx_int_floor_grate": build_floor_grate,
+    "vx_int_wall_back": build_wall_back,
+    "vx_int_wall_back_window": build_wall_back_window,
+    "vx_int_wall_back_door": build_wall_back_door,
+    "vx_int_wall_side": build_wall_side,
+    "vx_int_wall_corner": build_wall_corner,
+    "vx_int_wall_corner_low": build_wall_corner_low,
+    "vx_int_wall_front": build_wall_front,
+    "vx_int_counter": build_counter,
+    "vx_int_pedestal": build_pedestal,
+    "vx_int_sign_outfitter": build_sign_outfitter,
+    "vx_int_rack": build_rack,
+    "vx_holo_laser": build_holo_laser,
+    "vx_holo_engine": build_holo_engine,
+    "vx_holo_cargo": build_holo_cargo,
+    "vx_holo_tractor": build_holo_tractor,
+    "vx_holo_range": build_holo_range,
+    "vx_holo_refine": build_holo_refine,
+    "vx_holo_droneTech": build_holo_droneTech,
+    "vx_holo_fleetPower": build_holo_fleetPower,
+    "vx_holo_fuel": build_holo_fuel,
+    "vx_int_plant": build_plant,
+    "vx_int_bench": build_bench,
+    "vx_int_crates": build_crates,
+    "vx_int_terminal": build_terminal,
+    "vx_int_lamp": build_lamp,
+    "vx_chr_player_idle": lambda: build_character("player", "idle"),
+    "vx_chr_player_walk0": lambda: build_character("player", "walk0"),
+    "vx_chr_player_walk1": lambda: build_character("player", "walk1"),
+    "vx_chr_keeper": lambda: build_character("keeper", "idle"),
+    "vx_chr_crew": lambda: build_character("crew", "idle"),
+}
+
+
+def resolve(a):
+    if a in MODELS:
+        return a
+    for p in ("vx_int_", "vx_holo_", "vx_chr_", "vx_"):
+        if p + a in MODELS:
+            return p + a
+    sys.exit("unknown model %s (choose from %s)" % (a, ", ".join(MODELS)))
+
+
+def main():
+    args = sys.argv[1:]
+    fast = "--fast" in args
+    names = [resolve(a) for a in args if not a.startswith("--")] or list(MODELS)
+    for n in names:
+        m = MODELS[n]()
+        man = m.export(n, blend=not fast, preview=not fast)
+        print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"],
+              {k: len(v) for k, v in man["anchors"].items()})
+
+
+if __name__ == "__main__":
+    main()
