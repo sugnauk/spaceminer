@@ -302,6 +302,8 @@ func scoop(wi: int, w: Dictionary, u: Dictionary, reach: float, dt: float) -> bo
 		if int(o.n) <= 0:
 			continue
 		o.p = o.p.move_toward(u.p, 380.0 * dt)
+		if wi == int(g.S.current) and g.grav_links.size() < 160:
+			g.grav_links.append([u.p, o])
 		if u.p.distance_to(o.p) <= 12.0:
 			var n := mini(room, int(o.n))
 			hold[int(o.type)] = int(hold[int(o.type)]) + n
@@ -354,7 +356,7 @@ func deliver_home(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool) -
 	if move(u, d.p, speed(u, wi), dt) or u.p.distance_to(d.p) < 45.0:
 		var n = g.total(u.cargo)
 		u.hauled = float(u.hauled) + n
-		g.industry.deliver(wi, u.cargo, u.p, vis)
+		g.industry.receive(wi, u.cargo, u.p, d.p, vis)
 		u.state = "idle"
 		return true
 	return false

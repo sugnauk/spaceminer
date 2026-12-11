@@ -12,6 +12,7 @@ const Progress = preload("res://src/progress.gd")
 const Saver = preload("res://src/save.gd")
 const Drawer = preload("res://src/draw.gd")
 const Background = preload("res://src/background.gd")
+const PlanetView = preload("res://src/planet_view.gd")
 const Audio = preload("res://src/audio.gd")
 const UI = preload("res://src/ui.gd")
 const Tests = preload("res://src/tests.gd")
@@ -30,12 +31,15 @@ var drawer
 var audio
 var ui
 var bg
+var planet_view
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
 var time := 0.0
 var camera: Camera2D
 var zoom := 0.85
+var fps_probe := 0          # dev: --fps prints the average frame time
+var fps_t0 := 0
 var zoom_target := 0.85
 var paused := false
 var overlay := false
@@ -52,6 +56,14 @@ var parts: Array = []
 var part_i := 0
 var floats: Array = []
 var transfers: Array = []
+var grav_links: Array = []
+var tilt := 0.0                 # 0 = top-down play view, 1 = full orbital view
+const TILT_FROM := 0.3          # zoom where the camera starts to tilt
+const TILT_FULL := 0.12         # zoom where the tilt is complete
+const TILT_K := 0.36            # vertical squash of the ring plane at full tilt
+
+func tilt_sy() -> float:
+	return lerpf(1.0, TILT_K, tilt)      # [unit position, ore] pairs pulled by vehicle gravity beams this step
 var rings: Array = []
 var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
@@ -85,11 +97,13 @@ func _ready():
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
 	industry = Industry.new(self)
+	industry.animate = not smoke
 	economy = Economy.new(self)
 	progress = Progress.new(self)
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
+	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
@@ -106,6 +120,8 @@ func _ready():
 	camera.position = S.player
 	add_child(camera)
 	camera.make_current()
+	planet_view = PlanetView.new(self)
+	add_child(planet_view)
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
@@ -113,6 +129,7 @@ func _ready():
 	layer.add_child(bg)
 	ui = UI.new(self)
 	add_child(ui)
+	fit_window()
 	apply_settings()
 	if not report.is_empty():
 		ui.show_offline(report)
@@ -124,8 +141,29 @@ func _ready():
 	for i in range(args.size()):
 		if args[i] == "--demo":
 			demo()
+		if args[i] == "--fps":
+			fps_probe = 1
 		if args[i] == "--overlay":
 			overlay = true
+		if args[i] == "--planet" and i + 1 < args.size():
+			# dev: jump straight to planet N (ignores unlocks) for renders
+			var pi := int(args[i + 1])
+			S.unlocked = maxi(int(S.unlocked), pi + 1)
+			S.permits[str(db.system_of(pi))] = true
+			travel(pi)
+		if args[i] == "--at" and i + 1 < args.size():
+			# dev: park beside the first structure of a kind (e.g. --at depot)
+			for b in world().structures:
+				if b.key == args[i + 1]:
+					S.player = b.p + Vector2(-70, 30)
+					camera.position = S.player
+					break
+		if args[i] == "--dock":
+			# dev: arrive at the hub with a full hold to watch the crusher intake
+			for k in range(6):
+				S.cargo[k * 2] = int(ship.st.cap) / 6
+			S.player = Vector2(-50, 55)
+			camera.position = S.player
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
 			S.player = r.p + Vector2(float(r.size) + 50.0, 10.0)
@@ -174,13 +212,56 @@ func demo():
 ## Pixel-perfect scaling that fills any window: pick the largest integer
 ## factor that keeps at least the 960x540 base view, then expand the view to
 ## the window. Done in code because integer stretch letterboxes on the web.
+## On touch screens the base view is 640x360 so text and buttons stay
+## finger-sized on a phone held in landscape.
 func fit_window():
 	var win := get_window()
 	var ws: Vector2i = win.size
 	if ws.x <= 0 or ws.y <= 0:
 		return
-	var k := maxi(1, floori(minf(ws.x / 960.0, ws.y / 540.0)))
-	win.content_scale_size = Vector2i(ws.x / k, ws.y / k)
+	var base_h := 360.0 if touch else 540.0
+	var base_w := base_h * 16.0 / 9.0
+	var k := floori(minf(ws.x / base_w, ws.y / base_h))
+	if k >= 1:
+		win.content_scale_size = Vector2i(ws.x / k, ws.y / k)
+	else:
+		# smaller than the base view: shrink to fit rather than crop
+		win.content_scale_size = Vector2i(roundi(ws.x * base_h / ws.y), int(base_h))
+
+## Touch controls: "auto" turns them on for phones and tablets and whenever
+## the screen is touched, and off again when a keyboard key is pressed.
+var touch := false
+
+func touch_auto() -> bool:
+	return str(settings.get("touch", "auto")) == "auto"
+
+func detect_touch() -> bool:
+	match str(settings.get("touch", "auto")):
+		"on": return true
+		"off": return false
+	if not DisplayServer.is_touchscreen_available():
+		return false
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+func set_touch(on: bool):
+	if on == touch:
+		return
+	touch = on
+	if not on:
+		ui.touch_ctrl.release_all()
+	fit_window()
+	ui.apply_touch()
+
+func return_home():
+	waypoint = null
+	ship.autopilot = true
+
+func toggle_fullscreen():
+	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if OS.has_feature("web") and not full:
+		# Android browsers allow an orientation lock once fullscreen
+		JavaScriptBridge.eval("try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}")
 
 func rebuild_all():
 	for wi in range(S.worlds.size()):
@@ -212,8 +293,9 @@ func new_state(gen: bool) -> Dictionary:
 		s.loadouts.append({})
 	if gen:
 		S = s
+		# only the first ring exists at the start; the rest generate on unlock
 		for i in range(db.planets.size()):
-			s.worlds.append(rocks.gen_world(i))
+			s.worlds.append(rocks.gen_world(i) if i == 0 else rocks.stub_world(i))
 	return s
 
 func setup_input():
@@ -447,17 +529,31 @@ func _process(dt: float):
 			ui.tick(dt)
 		queue_redraw()
 		bg.queue_redraw()
+		planet_view.step()
 		return
 	if smoke:
 		return
+	if fps_probe > 0:
+		fps_probe += 1
+		if fps_probe == 60:
+			fps_t0 = Time.get_ticks_usec()
+		elif fps_probe == 300:
+			print("fps probe: %.2f ms per frame, %d rocks" % [(Time.get_ticks_usec() - fps_t0) / 240000.0, S.worlds[int(S.current)].rocks.size()])
 	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
+	var aim = not touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
 	var trigger = Input.is_action_pressed("mine") or aim
-	sim_step(dt, trigger, aim, get_global_mouse_position(), Input.is_action_pressed("unload"))
+	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
 	# camera
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
 	var lead: Vector2 = S.velocity * 0.15
-	camera.position = camera.position.lerp(S.player + lead, minf(1.0, dt * 6))
+	# orbital view: zooming out past play distance eases the camera into an
+	# oblique look at the planet and its ring (the ring plane squashes into an
+	# ellipse); play itself always happens top-down
+	var tt := clampf((TILT_FROM - zoom) / (TILT_FROM - TILT_FULL), 0.0, 1.0)
+	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
+	scale = Vector2(1.0, tilt_sy())
+	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, tilt * 0.9)
+	camera.position = camera.position.lerp(focus, minf(1.0, dt * 6))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
 	camera.zoom = Vector2.ONE * zoom
@@ -469,6 +565,7 @@ func _process(dt: float):
 	audio.tick(dt)
 	queue_redraw()
 	bg.queue_redraw()
+	planet_view.step()
 
 ## One simulation frame. Input is passed in so tests can drive the ship.
 var bot_fire := false
@@ -500,12 +597,14 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var dock_r := 80.0 if home.key == "hub" else 55.0
 	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
 		var n := total(S.cargo)
-		industry.deliver(wi, S.cargo, S.player, not smoke, 0.0, true)
+		industry.receive(wi, S.cargo, S.player, home.p, not smoke, 0.0, true)
 		progress.mastery_xp(n * 0.5)
 		if ship.autopilot and waypoint == null:
 			ship.autopilot = false
 	rocks.step_ore(w, dt)
+	grav_links.clear()
 	fleet.step_world(wi, dt, true)
+	industry.step_intake(wi, dt)
 	# other planets: throttled simulation (off-screen optimisation)
 	slow_acc += dt
 	if slow_acc >= 0.25:
@@ -515,6 +614,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			if i == wi:
 				continue
 			var q: Dictionary = S.worlds[i]
+			if not q.get("intake", []).is_empty():
+				industry.flush_intake(i)
 			if q.units.is_empty() and q.rocks.is_empty():
 				continue
 			rocks.orbit(q, sdt)
@@ -545,8 +646,7 @@ func _unhandled_input(event):
 	if ui.blocking():
 		return
 	if event.is_action_pressed("return"):
-		waypoint = null
-		ship.autopilot = true
+		return_home()
 	elif event.is_action_pressed("autopilot"):
 		ship.autopilot = waypoint != null
 	elif event.is_action_pressed("assist"):
@@ -564,7 +664,7 @@ func _unhandled_input(event):
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom_target = clampf(zoom_target / 1.13, 0.08, 2.4)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			set_waypoint(get_global_mouse_position())
+			set_waypoint(get_local_mouse_position())
 
 func set_waypoint(p: Vector2):
 	waypoint = p
@@ -744,9 +844,36 @@ func apply_loadout(slot: int) -> String:
 			skipped.append(k)
 	return "Loadout applied" + ("" if skipped.is_empty() else " (not owned: " + ", ".join(skipped) + ")")
 
+## Station relocation along the ring (see rocks.relocate).
+func relocate_cost(wi: int) -> float:
+	return roundf(1500.0 * pow(float(wi + 1), 1.4))
+
+func ring_turn_minutes(wi: int) -> float:
+	var rin := float(rocks.ring(wi)["in"])
+	return TAU / (18.0 * sqrt(1150.0 / rin) / rin) / 60.0
+
+func relocate_station() -> bool:
+	var wi := int(S.current)
+	var cost := relocate_cost(wi)
+	if float(S.credits) < cost:
+		return false
+	var turn: float = rocks.relocate(wi)
+	if turn == 0.0:
+		notify("The station is already beside the richest arc")
+		return false
+	S.credits = float(S.credits) - cost
+	for u in world().units:
+		fleet.claim(wi, u, -1)
+	flash(Color("#b58cff"), 0.5)
+	shake(6.0)
+	audio.play("warp", S.player)
+	notify("Station relocated %d° along the ring" % int(absf(rad_to_deg(turn))), Color("#b58cff"))
+	return true
+
 func travel(i: int) -> bool:
 	if not progress.planet_open(i) or i == int(S.current):
 		return false
+	rocks.ensure(i)
 	var w := world()
 	var companions: Array = []
 	for u in w.units.duplicate():
@@ -757,6 +884,7 @@ func travel(i: int) -> bool:
 			u.tid = -1
 			u.state = "idle"
 			companions.append(u)
+	industry.flush_intake(int(S.current))
 	S.current = i
 	world().units.append_array(companions)
 	S.player = Vector2.ZERO

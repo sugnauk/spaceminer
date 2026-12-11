@@ -12,6 +12,50 @@ const FORMATION_NAMES := ["Colossus", "Monolith", "Leviathan Shoal", "Titan's Kn
 
 var g # main game node
 
+## Ring geometry. The station (world origin) sits just inside the inner edge
+## of a wide ring that circles the planet off to the side; the belt turns
+## slowly past the station, so every arc of it comes round in time.
+const RING_SCALE := 3.0      # ring centre-line radius / planet "radius" from content
+const RING_WIDTH := 0.9      # band width / planet radius
+const BASE_GAP := 110.0      # clear space between the station and the inner edge
+const RING_DIR := 0.75 * PI  # direction from the station to the planet (lower left)
+const COUNT_SCALE := 12.0    # rocks per planet relative to the content count
+var ring_cache := {}
+
+func ring(pi: int) -> Dictionary:
+	if not ring_cache.has(pi):
+		var R := float(g.db.planets[pi].radius)
+		var rr := R * RING_SCALE
+		var w := R * RING_WIDTH
+		var d := rr - w * 0.5 - BASE_GAP
+		ring_cache[pi] = {"c": (Vector2.from_angle(RING_DIR) * d).round(), "r": rr, "w": w, "in": rr - w * 0.5, "out": rr + w * 0.5, "R": R}
+	return ring_cache[pi]
+
+## Angle (around the planet) of the ring arc right beside the station.
+func base_angle() -> float:
+	return RING_DIR + PI
+
+## Field structures sit on the ring's centre line either side of the station,
+## so the belt streams past them.
+func field_spot(pi: int, k: int) -> Vector2:
+	var rg := ring(pi)
+	var off := (float(k / 2 + 1) * 0.07) * (1.0 if k % 2 == 0 else -1.0)
+	return (rg.c + Vector2.from_angle(base_angle() + off) * float(rg["in"]) * 1.0 + Vector2.from_angle(base_angle() + off) * float(rg.w) * 0.3).round()
+
+## A world that has not been generated yet (planets not yet reached).
+func stub_world(pi: int) -> Dictionary:
+	return {"rocks": [], "ore": [], "units": [], "structures": [], "done": false, "next_id": 0, "initial": 0, "planet": pi, "time": 0.0, "demand": [], "stub": true}
+
+## Generate a reached planet's ring on demand.
+func ensure(pi: int):
+	var w: Dictionary = g.S.worlds[pi]
+	if w.get("stub", false):
+		var fresh := gen_world(pi)
+		for k in fresh:
+			w[k] = fresh[k]
+		w.erase("stub")
+		rebuild(pi)
+
 func _init(game):
 	g = game
 
@@ -40,16 +84,19 @@ func gen_world(pi: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(p.seed)
 	var w := {"rocks": [], "ore": [], "units": [], "structures": [], "done": false, "next_id": 0, "initial": 0, "planet": pi, "time": 0.0, "demand": []}
-	var count := int(p.count)
+	var count := int(float(p.count) * COUNT_SCALE)
 	var dense: bool = p.env.has("dense")
-	var radius := float(p.radius)
+	var ring_g := ring(pi)
+	var c: Vector2 = ring_g.c
+	var rin: float = ring_g["in"]
+	var rout: float = ring_g.out
 	for j in range(count):
-		var pos := Vector2.from_angle(rng.randf() * TAU) * radius * (0.5 + sqrt(rng.randf()) * 0.5)
+		var pos: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(rin * rin, rout * rout, rng.randf()))
 		var size := float(rng.randi_range(14, 40) + (24 if rng.randf() < 0.13 else 0))
 		if dense:
 			size = size * 0.75
 			# gas giant belts gather into a bright ring band
-			pos = Vector2.from_angle(rng.randf() * TAU) * radius * rng.randf_range(0.72, 0.95)
+			pos = c + Vector2.from_angle(rng.randf() * TAU) * float(ring_g.r) * rng.randf_range(0.9, 1.1)
 		if p.type == "desert":
 			size *= 1.15
 		var t := roll_type(rng, p.resources)
@@ -76,7 +123,7 @@ func gen_world(pi: int) -> Dictionary:
 			var lam := roundi(fsize * (1.4 - li * 0.15))
 			layers.append({"type": lt, "amount": lam, "hp": rock_hp(fsize, pi) * (4.0 + li * 1.5)})
 		var first: Dictionary = layers.pop_front()
-		var r := add_rock(w, Vector2.from_angle(ang) * radius * 0.78, fsize, int(first.type), -1, int(first.amount), pi, rng, true)
+		var r := add_rock(w, c + Vector2.from_angle(ang) * float(ring_g.r), fsize, int(first.type), -1, int(first.amount), pi, rng, true)
 		r.hp = first.hp
 		r.max = first.hp
 		r["layers"] = layers
@@ -111,6 +158,8 @@ func remaining(w: Dictionary) -> int:
 
 func clearance(wi: int) -> float:
 	var w: Dictionary = g.S.worlds[wi]
+	if w.get("stub", false):
+		return 0.0
 	if w.done:
 		return 1.0
 	var init := maxf(1.0, float(w.get("initial", 1)))
@@ -119,19 +168,20 @@ func clearance(wi: int) -> float:
 ## Differential orbital motion. Inner rocks orbit faster (v ~ 1/sqrt(r)).
 func orbit(w: Dictionary, dt: float):
 	var anomalous: bool = g.db.planets[int(w.planet)].type == "anomalous"
+	var c: Vector2 = ring(int(w.planet)).c
 	w.time = float(w.get("time", 0.0)) + dt
 	for r in w.rocks:
-		var p: Vector2 = r.p
-		var dist := maxf(200.0, p.length())
+		var q: Vector2 = r.p - c
+		var dist := maxf(200.0, q.length())
 		var v := float(r.speed) * sqrt(1150.0 / dist)
-		p = p.rotated(v * dt / dist)
+		q = q.rotated(v * dt / dist)
 		var drift: Vector2 = r.get("drift", Vector2.ZERO)
 		if drift.length_squared() > 0.25:
-			p += drift * dt
+			q += drift * dt
 			r.drift = drift * exp(-1.1 * dt)
 		if anomalous:
-			p += p.normalized() * sin(float(w.time) * 0.3 + int(r.id)) * 3.0 * dt
-		r.p = p
+			q += q.normalized() * sin(float(w.time) * 0.3 + int(r.id)) * 3.0 * dt
+		r.p = c + q
 		r.spin = fposmod(float(r.spin) + float(r.get("spin_w", 0.1)) * dt, TAU)
 
 func rt(wi: int) -> Dictionary:
@@ -357,3 +407,51 @@ func merge_ore(w: Dictionary):
 			buckets[k] = o
 			kept.append(o)
 	w.ore = kept
+
+## ---- Station relocation ---------------------------------------------------
+## Moving the station along the ring is done by turning the belt instead: the
+## richest remaining arc is brought round to just upstream of the station.
+## Ore is only moved, never created. Returns the angle turned (0 if none).
+const RELOCATE_BINS := 48
+func best_arc(wi: int) -> float:
+	var w: Dictionary = g.S.worlds[wi]
+	var c: Vector2 = ring(wi).c
+	var bins: Array = []
+	bins.resize(RELOCATE_BINS)
+	bins.fill(0.0)
+	for r in w.rocks:
+		var a := fposmod((r.p - c).angle(), TAU)
+		var n := float(r.amount)
+		for l in r.get("layers", []):
+			n += float(l.amount)
+		bins[int(a / TAU * RELOCATE_BINS) % RELOCATE_BINS] += n
+	var best := 0
+	var bv := -1.0
+	for i in range(RELOCATE_BINS):
+		# score an arc with its neighbours so a single rock does not win
+		var v: float = bins[i] + 0.5 * (bins[(i + 1) % RELOCATE_BINS] + bins[(i - 1 + RELOCATE_BINS) % RELOCATE_BINS])
+		if v > bv:
+			bv = v
+			best = i
+	return (best + 0.5) * TAU / RELOCATE_BINS
+
+## Ore within `reach` of the station: what the operation can work right now.
+func local_ore(wi: int, reach := 1800.0) -> int:
+	var n := 0
+	for r in g.S.worlds[wi].rocks:
+		if r.p.length() < reach:
+			n += int(r.amount)
+	return n
+
+func relocate(wi: int) -> float:
+	var w: Dictionary = g.S.worlds[wi]
+	var c: Vector2 = ring(wi).c
+	var turn := wrapf(base_angle() - 0.12 - best_arc(wi), -PI, PI)
+	if absf(turn) < 0.05:
+		return 0.0
+	for r in w.rocks:
+		r.p = c + (r.p - c).rotated(turn)
+	for o in w.ore:
+		o.p = c + (o.p - c).rotated(turn)
+	rebuild(wi)
+	return turn

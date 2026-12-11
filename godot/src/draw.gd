@@ -42,7 +42,8 @@ func building_sprite(key: String) -> Dictionary:
 		var col := Color("#75d8c2")
 		if g.db.struct_by_key.has(key):
 			col = Color(g.db.struct_by_key[key].color)
-		spr[k] = S.build(S.BUILDINGS[key], Color("#8b9fb3"), col)
+		# the crusher grid is authored whole (asymmetric top/bottom), the rest are half-grids
+		spr[k] = S.build(S.BUILDINGS[key], Color("#8b9fb3"), col, key != "crusher")
 	return spr[k]
 
 func part_sprite(key: String, accent: Color) -> Dictionary:
@@ -91,6 +92,17 @@ func tex(t: Texture2D, pos: Vector2, angle: float, scale: float, mod := Color.WH
 	ci.draw_texture(t, -t.get_size() / 2.0, mod)
 	ci.draw_set_transform(Vector2.ZERO)
 
+## Orbital view: is a point on the far side of the ring, behind the planet?
+var occ_on := false
+var occ_c := Vector2.ZERO
+var occ_r := 0.0
+var occ_sy := 1.0
+func behind(p: Vector2) -> bool:
+	if not occ_on:
+		return false
+	var d := p - occ_c
+	return d.y < 0.0 and Vector2(d.x, d.y * occ_sy).length() < occ_r
+
 func visible(p: Vector2, r: float) -> bool:
 	return view.grow(r).has_point(p)
 
@@ -99,7 +111,7 @@ func visible(p: Vector2, r: float) -> bool:
 func draw_world(node):
 	ci = node
 	var cam: Camera2D = g.camera
-	var vs: Vector2 = node.get_viewport_rect().size / g.zoom
+	var vs: Vector2 = node.get_viewport_rect().size / g.zoom / Vector2(1.0, g.tilt_sy())
 	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -110,21 +122,31 @@ func draw_world(node):
 	for b in w.structures:
 		if visible(b.p, 80):
 			draw_structure(b, wi)
+	occ_on = g.tilt > 0.01
+	if occ_on:
+		occ_c = g.planet_view.centre()
+		occ_r = g.planet_view.radius
+		occ_sy = g.tilt_sy()
 	for o in w.ore:
-		if visible(o.p, 8):
+		if visible(o.p, 8) and not behind(o.p):
 			draw_ore(o)
 	for r in w.rocks:
-		if visible(r.p, float(r.size) * 1.3):
+		if visible(r.p, float(r.size) * 1.3) and not behind(r.p):
 			draw_rock(r, tone)
 	for u in w.units:
-		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140):
+		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):
 			draw_unit(u)
 	draw_tractor()
+	draw_grav_links()
+	draw_intake(w)
 	draw_transfer_links()
 	draw_beams()
 	draw_shots()
 	draw_player()
 	draw_effects()
+	if g.tilt < 0.5:
+		draw_foreground(vs)
+		draw_near_rocks(vs)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
@@ -133,6 +155,62 @@ func draw_world(node):
 		var s := 10.0 + sin(g.time * 5.0) * 2.0
 		ci.draw_arc(wp, s / g.zoom * 0.6, 0, TAU, 16, Color("#ffe08a"), 2.0 / g.zoom)
 		ci.draw_line(g.S.player, wp, Color(1, 0.88, 0.54, 0.25), 1.0 / g.zoom)
+
+## Foreground dust between the camera and the ring plane: it slides past
+## faster than the world, which sells the depth below it.
+var motes: Array = []
+func draw_foreground(vs: Vector2):
+	if motes.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4242
+		for i in range(26):
+			motes.append([Vector2(rng.randf() * 1600, rng.randf() * 1000), rng.randf()])
+	var cam: Vector2 = g.camera.position
+	var motion := 0.4 if g.settings.get("motion", false) else 1.0
+	var tl := cam - vs / 2.0
+	for m in motes:
+		var depth := 1.35 + 0.4 * float(m[1])
+		var sp := Vector2(fposmod(m[0].x - cam.x * depth * motion * g.zoom, 1600.0), fposmod(m[0].y - cam.y * depth * motion * g.zoom, 1000.0))
+		var p: Vector2 = tl + Vector2(sp.x / 1600.0 * vs.x, sp.y / 1000.0 * vs.y)
+		var sz: float = (2.0 + floorf(float(m[1]) * 3.0)) / g.zoom
+		ci.draw_rect(Rect2(p, Vector2(sz, sz)), Color(0.75, 0.82, 0.95, 0.07 + 0.08 * float(m[1])))
+
+## Out-of-focus asteroids above the play plane, between camera and ring.
+## They slide past faster than the world and scale up with their height,
+## and fade out toward the middle of the screen so they never hide play.
+var near_rocks: Array = []     # [radius fraction, angle, height, tex]
+var near_planet := -1
+func draw_near_rocks(vs: Vector2):
+	var wi := int(g.S.current)
+	var p: Dictionary = g.db.planets[wi]
+	if near_planet != wi:
+		near_planet = wi
+		near_rocks.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(p.seed) + 77
+		for k in range(48):
+			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
+			near_rocks.append([rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, ImageTexture.create_from_image(img)])
+	var rg: Dictionary = g.rocks.ring(wi)
+	var cam: Vector2 = g.camera.position
+	var motion := 0.4 if g.settings.get("motion", false) else 1.0
+	var centre := cam
+	var reach := vs.length() * 0.5
+	for n in near_rocks:
+		var d := lerpf(float(rg["in"]), float(rg.out), float(n[0]))
+		var om := 18.0 * sqrt(1150.0 / d) / d
+		var pr: Vector2 = rg.c + Vector2.from_angle(float(n[1]) + g.time * om) * d
+		var k: float = float(n[2]) * motion
+		var pos := cam + (pr - cam) * (1.0 + k)
+		var tx: Texture2D = n[3]
+		var sc := PX * (1.0 + k * 2.0)
+		var rad := tx.get_size().x * sc * 0.5
+		if not view.grow(rad).has_point(pos):
+			continue
+		var off := clampf(((pos - centre).length() - reach * 0.35) / (reach * 0.55), 0.0, 1.0)
+		if off <= 0.0:
+			continue
+		tex(tx, pos, float(n[1]) * 3.0 + g.time * 0.05, sc, Color(0.1, 0.105, 0.14, 0.9 * off))
 
 func flicker(seed_v: float) -> float:
 	return 0.8 + 0.2 * sin(g.time * 37.0 + seed_v * 13.0) + 0.1 * sin(g.time * 91.0 + seed_v)
@@ -185,6 +263,9 @@ func draw_station(w: Dictionary):
 			var d: Vector2 = b.p
 			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#4d5d6e"), 5.0)
 			ci.draw_line(d.normalized() * 34.0, d - d.normalized() * 22.0, Color("#7d8fa0"), 2.0)
+	var hc: Vector2 = g.industry.HUB_CRUSHER
+	ci.draw_line(Vector2(0, 20), hc - Vector2(0, 14), Color("#4d5d6e"), 6.0)
+	ci.draw_line(Vector2(0, 20), hc - Vector2(0, 14), Color("#7d8fa0"), 2.0)
 	var lvl := station_level(w)
 	if lvl >= 1:
 		for s in [-1.0, 1.0]:
@@ -201,6 +282,7 @@ func draw_station(w: Dictionary):
 		var dep := building_sprite("depot")
 		for k in range(4):
 			tex(dep.tex, Vector2.from_angle(PI / 4 + k * PI / 2) * 70.0, 0.0, PX * 0.75)
+	draw_crusher(hc)
 	# docking platform chase lights
 	for k in range(12):
 		var on := int(g.time * 8.0) % 12 == k
@@ -217,6 +299,11 @@ func station_level(w: Dictionary) -> int:
 func draw_structure(b: Dictionary, wi: int):
 	var sp := building_sprite(b.key)
 	var working := str(b.get("status", "")) in ["working", "researching"]
+	if g.db.struct_by_key[b.key].has("dropoff"):
+		var cp: Vector2 = g.industry.crusher_pos(b.p)
+		ci.draw_line(b.p, cp, Color("#4d5d6e"), 5.0)
+		ci.draw_line(b.p, cp, Color("#7d8fa0"), 2.0)
+		draw_crusher(cp)
 	tex(sp.tex, b.p, 0.0, PX)
 	lights(sp, b.p, 0.0)
 	glow(sp, b.p, 0.0, 1.0 if working else 0.15, Color(g.db.struct_by_key[b.key].color))
@@ -462,15 +549,103 @@ func draw_tractor():
 	for o in ship.pulled:
 		if int(o.get("n", 0)) <= 0:
 			continue
-		var p: Vector2 = o.p
-		var mid := (pos + p) / 2.0 + (p - pos).orthogonal().normalized() * sin(g.time * 8.0 + i) * 6.0
-		var col := Color(0.55, 0.9, 1.0, 0.35)
-		ci.draw_polyline(PackedVector2Array([pos, mid, p]), col, 2.0)
-		var t := fmod(g.time * 2.5 + i * 0.3, 1.0)
-		ci.draw_rect(Rect2(pos.lerp(p, 1.0 - t) - Vector2.ONE, Vector2(2, 2)), Color(0.8, 1, 1, 0.8))
+		grav_beam(pos, o.p, i * 1.7, 1.0)
 		i += 1
 	if not ship.pulled.is_empty():
-		ci.draw_arc(pos, float(ship.st.reach), 0, TAU, 48, Color(0.55, 0.9, 1.0, 0.07), 1.0)
+		ci.draw_arc(pos, float(ship.st.reach), 0, TAU, 48, Color(GRAV, 0.08), 1.0)
+
+## Gravity beam from emitter `a` to a held object at `b`: a rippling graviton
+## stream with pressure rings travelling back toward the emitter.
+const GRAV := Color("#b58cff")
+func grav_beam(a: Vector2, b: Vector2, seed_v: float, strength := 1.0):
+	var d := b - a
+	var L := d.length()
+	if L < 3.0:
+		return
+	var nrm := d.orthogonal() / L
+	var n := clampi(int(L / 6.0), 4, 28)
+	var pts := PackedVector2Array()
+	for k in range(n + 1):
+		var f := float(k) / n
+		var wob := sin(f * 11.0 - g.time * 16.0 + seed_v) * 2.5 * sin(f * PI) * strength
+		pts.append((a + d * f + nrm * wob).round())
+	ci.draw_polyline(pts, Color(GRAV, 0.18 * strength + 0.06), 5.0)
+	ci.draw_polyline(pts, Color(GRAV.lightened(0.55), 0.8 * strength), 1.0)
+	for k in range(3):
+		var f := 1.0 - fmod(g.time * 1.8 + k / 3.0 + seed_v * 0.37, 1.0)
+		var r := 1.5 + 3.5 * f
+		var a_ring := (1.0 - absf(f - 0.5) * 1.6) * 0.7 * strength
+		ci.draw_arc((a + d * f).round(), r, 0, TAU, 10, Color(GRAV.lightened(0.3), a_ring), 1.0)
+	# grip at the held end
+	ci.draw_arc(b.round(), 5.0 + sin(g.time * 12.0 + seed_v), 0, TAU, 12, Color(GRAV, 0.45 * strength), 1.0)
+
+## Vehicles reeling in loose ore.
+func draw_grav_links():
+	var i := 0
+	for l in g.grav_links:
+		var o: Dictionary = l[1]
+		if int(o.get("n", 0)) > 0 and visible(o.p, 40):
+			grav_beam(l[0], o.p, i * 2.3, 0.7)
+		i += 1
+
+## Ore crusher: authored body plus procedurally animated meshing rollers,
+## shake while crushing, and chasing hazard lights on the output chute.
+func draw_crusher(c: Vector2):
+	if not visible(c, 60):
+		return
+	var kick := float(g.industry.crusher_kick.get(c, 0.0))
+	var busy := kick > 0.0
+	var off := Vector2(signf(sin(g.time * 70.0)), 0.0) if busy else Vector2.ZERO
+	var sp := building_sprite("crusher")
+	var o := c + off
+	tex(sp.tex, o, 0.0, PX)
+	var spin: float = g.time * (10.0 if busy else 1.2)
+	gear(o + Vector2(-5, -4), spin)
+	gear(o + Vector2(5, -4), -spin + 0.5)
+	for k in range(8):
+		var on := (k + int(g.time * (14.0 if busy else 3.0))) % 4 < 2
+		px_rect(o + Vector2((8 + k - 11.5) * PX, 16), Color("#f2c84b") if on else Color("#2a2c33"))
+	var pulse := 0.25 + 0.2 * sin(g.time * 6.0)
+	for e in [Vector2(-19, -16), Vector2(19, -16)]:
+		ci.draw_circle(o + e, 4.0, Color(GRAV, pulse))
+
+func gear(cw: Vector2, a: float):
+	var dark := Color("#4d463e")
+	var mid := Color("#7d7265")
+	var lit := Color("#c8baa4")
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			px_rect(cw + Vector2(x, y) * PX, mid if (x + y) % 2 == 0 else dark)
+	for k in range(6):
+		var d := (Vector2.from_angle(a + k * TAU / 6.0) * 2.4).round()
+		px_rect(cw + d * PX, lit if k % 2 == 0 else mid)
+	px_rect(cw, Color("#20242c"))
+
+func px_rect(center: Vector2, col: Color):
+	ci.draw_rect(Rect2((center - Vector2.ONE * PX / 2.0).round(), Vector2.ONE * PX), col)
+
+## Delivered ore on its way into the crushers.
+func draw_intake(w: Dictionary):
+	var i := 0
+	for c in w.get("intake", []):
+		var p: Vector2 = c.p
+		var to: Vector2 = c.to
+		i += 1
+		if not visible(p, 60):
+			continue
+		var t := int(c.t)
+		var n := int(c.n)
+		var sc := 0 if n < 3 else (1 if n < 8 else 2)
+		var st := int(c.s)
+		if st == 0:
+			if float(c.age) > 0.0:
+				var e := to + Vector2(-19.0 if p.x < to.x else 19.0, -16.0)
+				grav_beam(e, p, float(c.seed))
+			tex(ore_sprite(t, sc), p.round(), floorf(fposmod(float(c.age) * 3.0 + float(c.seed), 4.0)) * PI / 2.0, PX)
+		elif st == 1:
+			tex(ore_sprite(t, mini(sc, 1)), p.round(), 0.0, PX)
+		elif int(g.time * 20.0 + i) % 2 == 0:
+			tex(ore_sprite(t, 0), (p + Vector2(randf_range(-2, 2), 0)).round(), 0.0, PX)
 
 func draw_transfer_links():
 	for t in g.transfers:

@@ -7,12 +7,15 @@ const FontGen = preload("res://src/font.gd")
 const Minimap = preload("res://src/minimap.gd")
 const Preview = preload("res://src/preview.gd")
 const Galaxy = preload("res://src/galaxy_map.gd")
+const Touch = preload("res://src/touch.gd")
 
 var g
 var font: FontFile
 var theme_res: Theme
 var root: Control
 var hud_left: Label
+var hud_panel: PanelContainer
+var top_bar: VBoxContainer
 var hud_ship: VBoxContainer
 var hud_sub: Label
 var title_sub: Label
@@ -45,6 +48,9 @@ var sel_hull := -1
 var sel_slot := "weapon"
 var build_fleet := 0
 var galaxy_ctrl
+var right_col: VBoxContainer
+var touch_ctrl
+var portrait: PanelContainer
 
 const C_TEXT := Color("#d8e6ee")
 const C_DIM := Color("#7f93a6")
@@ -82,7 +88,20 @@ func _ready():
 	flash_rect.color = Color(0, 0, 0, 0)
 	root.add_child(flash_rect)
 	build_hud()
+	touch_ctrl = Touch.new(g)
+	add_child(touch_ctrl)
 	build_window()
+	portrait = PanelContainer.new()
+	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var pc := CenterContainer.new()
+	portrait.add_child(pc)
+	var pl := lbl("ROTATE YOUR DEVICE\n\nBeltbreaker is played in landscape.", 16, C_ACC)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pc.add_child(pl)
+	portrait.add_theme_stylebox_override("panel", sb(Color("#050a12"), Color("#050a12")))
+	add_child(portrait)
+	portrait.hide()
+	apply_touch()
 	shown_credits = float(g.S.credits)
 	refresh_hud()
 
@@ -107,10 +126,12 @@ func make_theme() -> Theme:
 	t.default_font_size = 8
 	t.set_stylebox("panel", "PanelContainer", sb(Color(0.035, 0.06, 0.1, 0.94), Color("#2c4a66")))
 	t.set_stylebox("panel", "Panel", sb(Color(0.035, 0.06, 0.1, 0.94), Color("#2c4a66")))
-	t.set_stylebox("normal", "Button", sb(Color("#13233a"), Color("#2f5577")))
-	t.set_stylebox("hover", "Button", sb(Color("#1b3452"), C_ACC))
-	t.set_stylebox("pressed", "Button", sb(Color("#0f1c2e"), C_ACC))
-	t.set_stylebox("disabled", "Button", sb(Color("#0d1522"), Color("#1d2c3c")))
+	# larger padding on touch screens gives finger-sized targets
+	var m := 10 if g.touch else 6
+	t.set_stylebox("normal", "Button", sb(Color("#13233a"), Color("#2f5577"), 2, m))
+	t.set_stylebox("hover", "Button", sb(Color("#1b3452"), C_ACC, 2, m))
+	t.set_stylebox("pressed", "Button", sb(Color("#0f1c2e"), C_ACC, 2, m))
+	t.set_stylebox("disabled", "Button", sb(Color("#0d1522"), Color("#1d2c3c"), 2, m))
 	t.set_stylebox("focus", "Button", sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0))
 	t.set_color("font_color", "Button", C_TEXT)
 	t.set_color("font_hover_color", "Button", Color.WHITE)
@@ -225,6 +246,7 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 
 func build_hud():
 	var left := PanelContainer.new()
+	hud_panel = left
 	left.position = Vector2(8, 8)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(left)
@@ -243,6 +265,7 @@ func build_hud():
 		lv.add_child(hbox([l, b, v]))
 	hud_ship = lv
 	var top := VBoxContainer.new()
+	top_bar = top
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.position.y = 8
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -260,6 +283,7 @@ func build_hud():
 	top.add_child(cc)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var right := VBoxContainer.new()
+	right_col = right
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right.position = Vector2(-188, 8)
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -322,8 +346,23 @@ func build_hud():
 	bp.visible = false
 	bottleneck.set_meta("panel", bp)
 
+## On the small touch layout the status panel fills the top-left, so the
+## planet title and tutorial line centre on the free space beside it.
+func place_top():
+	var cx: float = root.size.x / 2.0
+	if g.touch:
+		var lo: float = hud_panel.position.x + hud_panel.size.x + 6.0
+		var hi: float = right_col.global_position.x - 6.0
+		cx = (lo + hi) / 2.0
+		tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tut.custom_minimum_size.x = maxf(80.0, hi - lo)
+		tut.size.x = tut.custom_minimum_size.x
+		tut.position.x = cx - tut.size.x / 2.0
+	top_bar.position.x = cx - top_bar.size.x / 2.0
+
 func refresh_hud():
 	var S: Dictionary = g.S
+	place_top()
 	var cr := float(S.credits)
 	shown_credits = lerpf(shown_credits, cr, 0.25) if absf(cr - shown_credits) > 1.0 else cr
 	var cap: int = g.industry.storage_cap()
@@ -433,6 +472,8 @@ func notify(text: String, col := C_TEXT):
 		o[0].queue_free()
 
 func tick(dt: float):
+	var vs := get_viewport().get_visible_rect().size
+	portrait.visible = g.touch and vs.y > vs.x
 	refresh_hud()
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
@@ -459,7 +500,66 @@ func mouse_over_ui() -> bool:
 	return c != null and c != root
 
 func blocking() -> bool:
-	return menu or (modal != null and modal.visible) or capture != ""
+	return menu or (modal != null and modal.visible) or capture != "" or (portrait != null and portrait.visible)
+
+func minimap_bottom() -> float:
+	return minimap.global_position.y + minimap.size.y * ui_scale
+
+## Switch the HUD between the desktop and the landscape touch layout.
+func apply_touch():
+	var t: bool = g.touch
+	theme_res = make_theme()
+	root.theme = theme_res
+	portrait.theme = theme_res
+	touch_ctrl.visible = t
+	dock.visible = not t
+	var ms := 112.0 if t else 176.0
+	minimap.custom_minimum_size = Vector2(ms, ms)
+	minimap.size = Vector2(ms, ms)
+	right_col.offset_left = -(ms + 12.0)
+	right_col.offset_right = -8.0
+	hint.visible = not t
+	# offsets (not position) so the layout holds whatever the root size is
+	tut.anchor_left = 0.5
+	tut.anchor_right = 0.5
+	tut.offset_left = 0
+	tut.offset_right = 0
+	if t:
+		tut.anchor_top = 0.0
+		tut.anchor_bottom = 0.0
+		tut.offset_top = 50
+		tut.offset_bottom = 60
+		tut.add_theme_font_size_override("font_size", 8)
+	else:
+		tut.anchor_top = 1.0
+		tut.anchor_bottom = 1.0
+		tut.offset_top = -56
+		tut.offset_bottom = -40
+		tut.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tut.custom_minimum_size.x = 0
+		tut.add_theme_font_size_override("font_size", 16)
+	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var bp: Control = bottleneck.get_meta("panel")
+	if t:
+		bp.anchor_left = 0.0
+		bp.anchor_right = 0.0
+		bp.anchor_top = 0.0
+		bp.anchor_bottom = 0.0
+		bp.offset_left = 8
+		bp.offset_top = 136
+		bp.grow_horizontal = Control.GROW_DIRECTION_END
+		bp.grow_vertical = Control.GROW_DIRECTION_END
+	else:
+		bp.anchor_left = 1.0
+		bp.anchor_right = 1.0
+		bp.anchor_top = 1.0
+		bp.anchor_bottom = 1.0
+		bp.offset_right = -8
+		bp.offset_bottom = -72
+		bp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		bp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	if win.visible:
+		refresh()
 
 # -------------------------------------------------------------- windows
 
@@ -570,7 +670,7 @@ func build_upgrades():
 		var maxed := lvl >= int(u.max)
 		var b := btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost)
 		b.custom_minimum_size.x = 140
-		var info := vbox([lbl(u.name + "  Lv " + str(lvl) + "/" + str(u.max), 16), lbl(u.desc, 8, C_DIM)])
+		var info := vbox([lbl(u.name + "  Lv " + str(lvl) + "/" + str(int(u.max)), 16), lbl(u.desc, 8, C_DIM)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var pb := bar(120, 6, C_ACC)
 		pb.value = float(lvl) / float(u.max)
@@ -836,6 +936,16 @@ func build_industry():
 	var w: Dictionary = g.world()
 	var pw: Vector2 = g.industry.power(wi)
 	body.add_child(lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, C_BAD if pw.x < pw.y else C_DIM))
+	body.add_child(header("Station position on the ring"))
+	var local: int = g.rocks.local_ore(wi)
+	var total: int = g.rocks.remaining(w)
+	var share := 0.0 if total <= 0 else float(local) / float(total)
+	body.add_child(lbl("The ring turns past the station: a full turn takes about %d min. Ore within reach now: %s of %s left on the ring." % [int(g.ring_turn_minutes(wi)), g.fmt(float(local)), g.fmt(float(total))], 8, C_DIM))
+	var rc: float = g.relocate_cost(wi)
+	var rb := btn("Relocate station to the richest arc\n" + g.fmt(rc) + " CR", func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
+		"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)
+	rb.custom_minimum_size = Vector2(300, 34)
+	body.add_child(rb)
 	body.add_child(header("Construct at " + g.db.planets[wi].name))
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -1070,7 +1180,7 @@ func fill_galaxy_side(side: VBoxContainer):
 		elif pi == int(g.S.current):
 			side.add_child(lbl("You are here.", 8, C_ACC))
 		else:
-			side.add_child(lbl("Locked: clear 75% of the previous belt.", 8, C_BAD))
+			side.add_child(lbl("Locked: clear 40% of the previous ring.", 8, C_BAD))
 
 # ------------------------------------------------------ settings and menu
 
@@ -1114,6 +1224,11 @@ func build_settings():
 		g.settings.ui_scale = scales[i]
 		g.apply_settings()
 		g.saver.save_settings())]))
+	var tmodes := ["auto", "on", "off"]
+	body.add_child(hbox([lbl("Touch controls", 8), option(["Auto (phones, tablets, any touch)", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
+		g.settings.touch = tmodes[i]
+		g.saver.save_settings()
+		g.set_touch(g.detect_touch()))]))
 	body.add_child(btn("Restart tutorial", func(): g.S.tutorial = 0; g.settings.tutorial = true, false, "", 8))
 	body.add_child(header("Controls (click to rebind)"))
 	for a in g.ACTIONS:
@@ -1128,6 +1243,12 @@ func build_settings():
 		body.add_child(hbox([l, b]))
 
 func _input(e):
+	# automatic touch mode follows the last kind of input used
+	if g.touch_auto():
+		if e is InputEventScreenTouch and e.pressed and not g.touch:
+			g.set_touch(true)
+		elif e is InputEventKey and e.pressed and not e.echo and g.touch:
+			g.set_touch(false)
 	if capture != "" and e is InputEventKey and e.pressed:
 		if e.physical_keycode != KEY_ESCAPE:
 			g.rebind(capture, e.physical_keycode)

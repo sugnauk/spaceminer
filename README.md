@@ -13,7 +13,7 @@ The original HTML5 version is still available at https://sugnauk.github.io/space
 
 ## Controls
 
-All keys can be remapped in Menu → Settings.
+All keys can be remapped in Menu → Settings. Touch controls are described below the keyboard table.
 
 | Input | Action |
 |---|---|
@@ -31,9 +31,27 @@ All keys can be remapped in Menu → Settings.
 | Esc | Close window / menu |
 | Mouse wheel | Zoom |
 
+### Touch (phones and tablets, landscape)
+
+Touch controls appear automatically on phones and tablets, or whenever the screen is touched; pressing a key switches back. You can force them on or off in Menu → Settings. Turn the device sideways: in portrait the game pauses and asks you to rotate.
+
+| Touch | Action |
+|---|---|
+| Left thumb anywhere on the left half | Floating stick: fly |
+| MINE (hold) | Mine the nearest asteroid |
+| BOOST (hold) · DROP (hold) | Afterburner · transfer cargo to a nearby transport |
+| HOME | Autopilot to the nearest drop-off |
+| Tap open space · tap the minimap | Set a waypoint |
+| Pinch · + / − | Zoom |
+| CMD · MAP · MENU · INFO | Command windows · galaxy map · menu · logistics overlay |
+| FULL | Fullscreen (in the browser; Android also locks landscape) |
+
+Steering and the hold buttons work at the same time, so you can fly with one thumb while mining with the other.
+
 ## What is in the game
 
-- **Mining:** asteroids orbit at different speeds, crack progressively, split into drifting fragments and spill ore that you pull in with a tractor beam. Nine weapon types behave differently (beams, plasma, sticky charges, lances, pulses, chain, graviton and more), limited by reactor energy and heat.
+- **Mining:** asteroids orbit at different speeds, crack progressively, split into drifting fragments and spill ore that you pull in with a gravity beam. Delivered ore is dragged by gravity beams into animated ore crushers at the station and field depots, and pays out as it is crushed. Nine weapon types behave differently (beams, plasma, sticky charges, lances, pulses, chain, graviton and more), limited by reactor energy and heat.
+- **Planetary rings:** your station sits at the edge of a huge ring of asteroids that circles a planet off to the side. The ring turns slowly past the station, so you work through all of it over time; strip your stretch too fast and you can relocate the station to the richest arc. Zoom right out and the camera tilts into an orbital view of the whole planet and its ring. Ring dust thins and city lights spread across the planet's night side as you clear it.
 - **Finite belts:** nothing respawns, and ore is never duplicated. Each planet has named multi-layer formations to break open.
 - **Ships:** 20 hulls in five tiers, 66 equipment items in nine slots that also appear on the ship, four saved loadouts, and mastery with five specialisation paths.
 - **Automation:** 14 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
@@ -41,7 +59,7 @@ All keys can be remapped in Menu → Settings.
 - **Economy and progress:** 47 resources in six rarity tiers, 49 technologies in seven branches, a market that reacts to what you sell, faction contracts and reputation, achievements, and a short tutorial.
 - **Campaign:** 30 planets across five star systems with different environments, a galaxy map, and jump permits between systems. Cleared planets visibly develop.
 - **Offline progress:** up to 8 hours, limited by your fleet's real mining and hauling capacity and the ore that is left, with a report when you return.
-- **Accessibility:** remappable keys, interface scale, colour-assist ore symbols, reduced motion, and screen-shake and flash settings. Volume sliders for music, ambience and effects.
+- **Accessibility:** landscape touch controls for phones and tablets, remappable keys, interface scale, colour-assist ore symbols, reduced motion, and screen-shake and flash settings. Volume sliders for music, ambience and effects.
 
 ## Development
 

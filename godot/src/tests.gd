@@ -25,6 +25,11 @@ func fresh():
 	g.ship.compute()
 
 func run():
+	if "--measure" in OS.get_cmdline_user_args():
+		fresh()
+		measure_clear()
+		g.get_tree().quit(0)
+		return
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_save, test_offline, test_progression,
@@ -81,6 +86,7 @@ func test_generation():
 	var shapes := {}
 	var sizes := {}
 	for wi in range(g.S.worlds.size()):
+		g.rocks.ensure(wi)
 		var w: Dictionary = g.S.worlds[wi]
 		ok(w.rocks.size() > 10, "world %d has asteroids" % wi)
 		ok(int(w.initial) == g.rocks.remaining(w), "world %d initial matches remaining" % wi)
@@ -101,27 +107,58 @@ func test_generation():
 
 func test_orbit():
 	var w: Dictionary = g.world()
+	var rg: Dictionary = g.rocks.ring(0)
+	var c: Vector2 = rg.c
 	var inner: Dictionary = {}
 	var outer: Dictionary = {}
+	var in_band := true
 	for r in w.rocks:
+		var d: float = (r.p - c).length()
+		if d < float(rg["in"]) - 1.0 or d > float(rg.out) + 1.0:
+			in_band = false
 		if r.has("layers"):
 			continue
-		if inner.is_empty() or r.p.length() < inner.p.length():
+		if inner.is_empty() or d < (inner.p - c).length():
 			inner = r
-		if outer.is_empty() or r.p.length() > outer.p.length():
+		if outer.is_empty() or d > (outer.p - c).length():
 			outer = r
-	var ri: float = inner.p.length()
-	var ro: float = outer.p.length()
-	var ai: float = inner.p.angle()
-	var ao: float = outer.p.angle()
+	ok(in_band, "every rock starts inside the ring band")
+	ok(c.length() < float(rg["in"]) and c.length() > float(rg["in"]) - 400.0, "station sits just inside the ring's inner edge")
+	ok(w.rocks.size() >= int(g.db.planets[0].count) * 5, "ring holds several times the old belt (%d rocks)" % w.rocks.size())
+	var ri: float = (inner.p - c).length()
+	var ro: float = (outer.p - c).length()
+	var ai: float = (inner.p - c).angle()
+	var ao: float = (outer.p - c).angle()
 	var si := float(inner.speed)
 	var so := float(outer.speed)
 	for i in range(60):
 		g.rocks.orbit(w, 0.1)
-	ok(absf(inner.p.length() - ri) < 0.5 and absf(outer.p.length() - ro) < 0.5, "orbits preserve radius")
-	var wi_ := absf(angle_difference(ai, inner.p.angle())) / si
-	var wo_ := absf(angle_difference(ao, outer.p.angle())) / so
+	ok(absf((inner.p - c).length() - ri) < 0.5 and absf((outer.p - c).length() - ro) < 0.5, "orbits preserve radius around the planet")
+	var wi_ := absf(angle_difference(ai, (inner.p - c).angle())) / si
+	var wo_ := absf(angle_difference(ao, (outer.p - c).angle())) / so
 	ok(wi_ > wo_, "inner orbits are faster (differential rotation)")
+	# the ring turns slowly: a full revolution near the station takes 20-60 minutes
+	var om := 18.0 * sqrt(1150.0 / float(rg["in"])) / float(rg["in"])
+	ok(TAU / om > 1200.0 and TAU / om < 3600.0, "ring revolution near the station takes %.0f min" % (TAU / om / 60.0))
+	# unreached planets are stubs until unlocked, then generate
+	ok(g.S.worlds[3].get("stub", false) and g.rocks.clearance(3) == 0.0, "unreached planets are stubs at 0%")
+	g.S.unlocked = 4
+	g.progress.check_planets()
+	ok(not g.S.worlds[3].get("stub", false) and g.S.worlds[3].rocks.size() > 0, "a planet's ring generates when it is reached")
+	# relocation turns the belt: ore conserved, a rich arc brought to the station
+	fresh()
+	w = g.world()
+	var total: int = g.rocks.remaining(w)
+	var local0: int = g.rocks.local_ore(0)
+	for r in w.rocks.duplicate():
+		if r.p.length() < 2500.0 and not r.has("layers"):
+			w.rocks.erase(r)
+	var trimmed: int = g.rocks.remaining(w)
+	var turn: float = g.rocks.relocate(0)
+	ok(absf(turn) > 0.05, "relocation turns the ring")
+	ok(g.rocks.remaining(w) == trimmed, "relocation conserves ore")
+	ok(g.rocks.local_ore(0) > 0, "relocation brings ore back within reach (%d, was %d)" % [g.rocks.local_ore(0), local0])
+	ok(total > trimmed, "test trimmed the local arc")
 
 # ------------------------------------------------------------ conservation
 
@@ -209,6 +246,58 @@ func test_delivery():
 		g.ship.tractor(1.0 / 60.0)
 		g.rocks.step_ore(w, 1.0 / 60.0)
 	ok(int(g.S.cargo[0]) == 4 and w.ore.is_empty(), "tractor collects ore into cargo (%d)" % int(g.S.cargo[0]))
+
+	test_intake()
+
+## Animated crusher intake: delivered ore is held in gravity beams, then crushed
+## and paid out. Nothing may be lost or duplicated on the way.
+func test_intake():
+	fresh()
+	var ind = g.industry
+	ind.animate = true
+	var w: Dictionary = g.world()
+	var hold: Array = g.empty_cargo()
+	hold[0] = 37
+	hold[3] = 9
+	var c0 := float(g.S.credits)
+	var f0 := float(ind.flow_of(0).delivered)
+	ind.receive(0, hold, Vector2(300, 0), Vector2.ZERO, true, 0.0, true)
+	var queued := 0
+	for c in w.intake:
+		queued += int(c.n)
+	ok(g.total(hold) == 0, "intake empties the hold at once")
+	ok(queued == 46 and w.intake.size() >= 2, "intake queues every unit as chunks (%d in %d)" % [queued, w.intake.size()])
+	ok(float(g.S.credits) == c0, "intake pays nothing before crushing")
+	var mid_seen := false
+	for i in range(600):
+		ind.step_intake(0, 1.0 / 60.0)
+		if not w.intake.is_empty() and int(w.intake[0].s) >= 1:
+			mid_seen = true
+		if w.intake.is_empty():
+			break
+	ok(mid_seen, "chunks reach the crusher hopper")
+	ok(w.intake.is_empty(), "every chunk is crushed within 10 s")
+	ok(float(g.S.credits) > c0, "crushed ore pays out")
+	ok(int(float(ind.flow_of(0).delivered) - f0) == 46, "crushed ore counted exactly once")
+	# hidden/off-screen deliveries stay instant
+	hold[1] = 5
+	ind.receive(0, hold, Vector2.ZERO, Vector2.ZERO, false)
+	ok(w.intake.is_empty() and g.total(hold) == 0, "invisible delivery bypasses the crusher")
+	# queue cap: oldest chunks pay out instead of piling up
+	for k in range(30):
+		hold[2] = 12
+		ind.receive(0, hold, Vector2(200, 0), Vector2.ZERO, true)
+	ok(w.intake.size() <= ind.INTAKE_MAX, "intake queue is capped")
+	# a save taken mid-crush pays the queued ore on load
+	var left := 0
+	for c in w.intake:
+		left += int(c.n)
+	var f1 := float(ind.flow_of(0).delivered)
+	ok(g.saver.save("user://test_intake.save"), "save with queued intake")
+	ok(g.saver.load_game("user://test_intake.save"), "load with queued intake")
+	ok(g.world().get("intake", []).is_empty(), "load flushes the crusher queue")
+	ok(int(float(ind.flow_of(0).delivered) - f1) == left, "flushed intake keeps every unit (%d)" % left)
+	ind.animate = false
 
 # ------------------------------------------------------------- processing
 
@@ -435,7 +524,11 @@ func test_save():
 	ok(m.stock.size() == g.db.res_count and int(m.stock[13]) == 14, "stock padded, legacy values kept")
 	ok(m.equipment.has("tractor") and m.equipment.has("scanner") and not m.equipment.has("utility"), "utility slot split")
 	ok(float(m.credits) == 500.0 and int(m.hull_id) == 1 and int(m.upgrades.laser) == 2, "legacy progress preserved")
-	ok(int(m.worlds[0].rocks[0].amount) == 14 and m.worlds[0].units[0].has("uid"), "legacy rocks and units kept")
+	var lw: Dictionary = m.worlds[0]
+	var lcl := 1.0 - float(g.rocks.remaining(lw)) / float(lw.initial)
+	ok(m.worlds[0].units[0].has("uid") and lw.ore.size() == 1 and int(lw.ore[0].n) == 3, "legacy units and loose ore kept")
+	ok(absf(lcl - 0.95) < 0.03, "legacy clearance carried into the new ring (%.2f)" % lcl)
+	ok(m.worlds[5].get("stub", false), "unreached legacy planets become stubs")
 	ok(m.worlds[0].units[0].cargo.size() == g.db.res_count, "unit cargo padded")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak1"))
@@ -648,3 +741,62 @@ func test_autoplay():
 	ok(tm.first_equipment > 60 and tm.first_equipment < 300, "first equipment upgrade within 1-5 minutes")
 	ok(tm.first_drone > tm.first_equipment and tm.first_drone < 600, "first drone within 10 minutes")
 	ok(tm.autonomous > 0 and tm.autonomous < 1500, "autonomous mining operation within 25 minutes")
+
+## Balance probe (not part of the suite): a bot plays planet 0 like an engaged
+## player, flying and mining while it keeps buying upgrades and a mixed fleet,
+## and reports clearance over time. Run with `-- --measure`.
+func measure_clear(limit := 3.0 * 3600.0):
+	var dt := 1.0 / 20.0
+	var t := 0.0
+	g.settings.assist = true
+	var marks := [0.25, 0.5, 0.75, 0.9, 0.99]
+	var mi := 0
+	var mix := {0: 4, 1: 2, 2: 2, 3: 1, 6: 1}
+	var buy_t := 0.0
+	while t < limit:
+		t += dt
+		var st: Dictionary = g.ship.st
+		var full: bool = g.total(g.S.cargo) >= int(st.cap)
+		var target := Vector2.ZERO
+		var loose: Dictionary = g.rocks.nearest(0, g.S.player, 600.0, Callable(), true)
+		if not full:
+			if not loose.is_empty():
+				target = loose.p
+			else:
+				var r: Dictionary = g.rocks.nearest(0, g.S.player, 6000.0, func(x): return not x.has("layers"))
+				target = r.p if not r.is_empty() else Vector2.ZERO
+		var to: Vector2 = target - g.S.player
+		var dir := to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO
+		g.input_dir = dir
+		g.bot_fire = not full and loose.is_empty()
+		if dir != Vector2.ZERO:
+			g.S.facing = to.angle()
+		g.sim_step(dt)
+		buy_t += dt
+		if buy_t >= 1.0:
+			buy_t = 0.0
+			for k in ["laser", "cargo", "engine", "tractor"]:
+				if int(g.S.upgrades.get(k, 0)) < 8:
+					g.buy_upgrade(k)
+			var have := {}
+			for u in g.world().units:
+				have[int(u.kind)] = int(have.get(int(u.kind), 0)) + 1
+			var best := -1
+			var low := 1e9
+			for kind in mix:
+				var ratio := float(have.get(kind, 0)) / float(mix[kind])
+				if ratio < low and g.unit_lock(kind) == "":
+					low = ratio
+					best = kind
+			if best >= 0:
+				g.buy_unit(best)
+		var c: float = g.rocks.clearance(0)
+		while mi < marks.size() and c >= marks[mi]:
+			print("  clear %d%% at %.1f min (units %d, earned %s)" % [int(marks[mi] * 100), t / 60.0, g.world().units.size(), g.fmt(float(g.S.earned))])
+			mi += 1
+		if int(t / dt) % int(600.0 / dt) == 0:
+			print("    t=%.0f min clear=%.1f%% units=%d credits=%s cargo=%d pos=%s local=%d" % [t / 60.0, c * 100.0, g.world().units.size(), g.fmt(float(g.S.credits)), g.total(g.S.cargo), str(g.S.player.round()), g.rocks.local_ore(0)])
+		if mi >= marks.size():
+			break
+	g.bot_fire = false
+	g.input_dir = Vector2.ZERO

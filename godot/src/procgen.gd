@@ -278,7 +278,7 @@ static func planet(kind: String, seed_v: int, size: int, tint: Color = Color.TRA
 				var dist := sqrt(dd)
 				if dist < 1.0 + 3.0 / R and kind != "rogue":
 					var a := 1.0 - (dist - 1.0) * R / 3.0
-					if dither(x, y) < a * 0.8:
+					if 0.5 < a * 0.8:
 						base.set_pixel(x, y, Color(rim, 0.55 * a))
 				continue
 			var z := sqrt(1.0 - dd)
@@ -298,66 +298,66 @@ static func planet(kind: String, seed_v: int, size: int, tint: Color = Color.TRA
 					elif h < sea:
 						col = Color(pal.sea) if h < sea - 0.025 else Color(pal.shore)
 					else:
-						col = ramp(_cols(pal.land), (h - sea) / (1.0 - sea) * 1.6 + h2 * 0.2, x, y)
+						col = _flat(_cols(pal.land), (h - sea) / (1.0 - sea) * 1.6 + h2 * 0.2, x, y)
 						is_land = true
-					if h2 > 0.62 and dither(x, y) < (h2 - 0.62) * 5.0:
+					if h2 > 0.62 and 0.5 < (h2 - 0.62) * 5.0:
 						col = Color(pal.cloud)
 				"volcanic":
-					col = ramp(_cols(pal.crust), h * 0.9 + h2 * 0.2, x, y)
+					col = _flat(_cols(pal.crust), h * 0.9 + h2 * 0.2, x, y)
 					var crack := absf(n2.get_noise_3d(p.x * 1.4, p.y * 1.4, z * 1.4))
 					if crack < 0.05:
-						glow.set_pixel(x, y, ramp(_cols(pal.lava), 1.0 - crack * 20.0, x, y))
+						glow.set_pixel(x, y, _flat(_cols(pal.lava), 1.0 - crack * 20.0, x, y))
 						col = Color(pal.lava[0])
 					if h > 0.72:
-						col = Color(pal.cloud) if dither(x, y) < 0.5 else col
+						col = Color(pal.cloud) if 0.5 < 0.5 else col
 					is_land = h > 0.4
 				"frozen":
-					col = ramp(_cols(pal.ice), h * 0.8 + 0.25, x, y)
+					col = _flat(_cols(pal.ice), h * 0.8 + 0.25, x, y)
 					if absf(n2.get_noise_3d(p.x, p.y, z)) < 0.035:
 						col = Color(pal.crack)
 					is_land = h > 0.5
 				"crystalline":
 					var cv := cell.get_noise_3d(p.x, p.y, z) * 0.5 + 0.5
-					col = ramp(_cols(pal.facets), cv * 0.7 + h * 0.4, x, y)
+					col = _flat(_cols(pal.facets), cv * 0.7 + h * 0.4, x, y)
 					if cv > 0.92 and lit > 0.5:
 						glow.set_pixel(x, y, Color(pal.glow[0]))
 					is_land = true
 				"gas", "toxic":
 					var warp := n.get_noise_3d(p.x * 0.6, p.y * 2.0, z) * 0.18
 					var bandv := sin((p.y + warp) * (9.0 + rng.randf() * 0.0)) * 0.5 + 0.5
-					col = ramp(_cols(pal.bands), bandv * 0.75 + h2 * 0.3, x, y)
+					col = _flat(_cols(pal.bands), bandv * 0.75 + h2 * 0.3, x, y)
 					if kind == "gas" and (p - storm).length() < 0.16 * (1.0 + warp):
 						col = Color(pal.storm).lightened(0.15 if h2 > 0.5 else 0.0)
-					if kind == "toxic" and h2 > 0.6 and dither(x, y) < 0.6:
+					if kind == "toxic" and h2 > 0.6 and 0.5 < 0.6:
 						col = Color(pal.cloud)
 				"rogue", "magnetic":
-					col = ramp(_cols(pal.crust), h, x, y)
+					col = _flat(_cols(pal.crust), h, x, y)
 					if absf(p.y) > 0.62 and h2 > 0.45:
 						var aur: Array = _cols(pal.aurora)
 						glow.set_pixel(x, y, aur[int(h2 * 10) % aur.size()])
 					is_land = true
 				"metallic":
 					var cv := cell.get_noise_3d(p.x, p.y, z) * 0.5 + 0.5
-					col = ramp(_cols(pal.plates), cv * 0.6 + h * 0.4, x, y)
+					col = _flat(_cols(pal.plates), cv * 0.6 + h * 0.4, x, y)
 					if absf(cv - 0.5) < 0.02:
 						col = col.darkened(0.4)
 					is_land = true
 				"anomalous":
 					var sw := n.get_noise_3d(p.x + h2 * 0.6, p.y - h2 * 0.6, z)
-					col = ramp(_cols(pal.swirl), sw * 0.5 + 0.5, x, y)
+					col = _flat(_cols(pal.swirl), sw * 0.5 + 0.5, x, y)
 					if absf(sw) < 0.03:
 						glow.set_pixel(x, y, Color(pal.glow[0]))
 					is_land = true
 				"desert":
 					var dune := sin((p.x * 3.0 + h * 4.0)) * 0.5 + 0.5
-					col = ramp(_cols(pal.dunes), dune * 0.5 + h * 0.5, x, y)
-					if h2 > 0.7 and dither(x, y) < 0.4:
+					col = _flat(_cols(pal.dunes), dune * 0.5 + h * 0.5, x, y)
+					if h2 > 0.7 and 0.5 < 0.4:
 						col = Color(pal.cloud)
 					is_land = true
 			if tint.a > 0:
 				col = col.lerp(tint, 0.18)
 			# terminator lighting with dithered night side
-			var shade := band(lit, 5, x, y)
+			var shade := clampi(int(lit * 5.0 + 0.35), 0, 4)
 			col = col.darkened([0.72, 0.5, 0.28, 0.1, 0.0][shade])
 			if z < 0.22 and lit > 0.3:
 				col = col.lerp(rim, 0.35)
@@ -365,6 +365,9 @@ static func planet(kind: String, seed_v: int, size: int, tint: Color = Color.TRA
 			if is_land and lit < 0.55 and rng.randf() < 0.07:
 				lights.set_pixel(x, y, Color("#ffd27a") if rng.randf() < 0.7 else Color("#fff2c8"))
 	return {"base": base, "lights": lights, "glow": glow}
+
+static func _flat(cols: Array, v: float, _x: int, _y: int) -> Color:
+	return cols[clampi(int(clampf(v, 0.0, 0.999) * cols.size()), 0, cols.size() - 1)]
 
 ## Planetary ring sprite (drawn as two halves around the planet).
 static func ring(size: int, seed_v: int, col: Color) -> Image:
