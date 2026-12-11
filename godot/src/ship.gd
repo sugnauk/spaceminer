@@ -270,7 +270,7 @@ func muzzle_world(i: int) -> Vector2:
 	var m: Array = muzzles()
 	var S: Dictionary = g.S
 	if g.vworld and g.vworld.has_hull():
-		var vm: Array = g.vworld.layer.anchor(g.vworld.HULL_SPRITES[str(g.db.hull(int(S.hull_id)).key)], "muzzle", S.player, float(S.facing))
+		var vm: Array = g.vworld.layer.anchor(g.vworld.hull_name(), "muzzle", S.player, float(S.facing))
 		if not vm.is_empty():
 			return vm[i % vm.size()]
 	if m.is_empty():

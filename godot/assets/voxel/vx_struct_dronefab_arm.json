@@ -1,0 +1,22 @@
+{
+ "name": "vx_struct_dronefab_arm",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 11,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    18.75,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "pivot": [
+  -13.5,
+  0.0
+ ]
+}

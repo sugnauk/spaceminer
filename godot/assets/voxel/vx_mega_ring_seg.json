@@ -1,0 +1,28 @@
+{
+ "name": "vx_mega_ring_seg",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 28,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -24.0,
+    -6.0
+   ],
+   [
+    24.0,
+    -6.0
+   ]
+  ],
+  "smoke": [
+   [
+    15.0,
+    -10.5
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -75,7 +75,7 @@ func _gui_input(e):
 		accept_event()
 
 func _draw():
-	var f: Font = g.ui.font
+	var f: Font = g.ui.ui_bold
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.07))
 	for i in range(160):
 		var p := Vector2(fposmod(i * 131.0, size.x), fposmod(i * 71.0 + i * i * 0.3, size.y))
@@ -98,12 +98,12 @@ func _draw():
 			for pi in range(int(s.first), int(s.first) + int(s.count)):
 				if g.S.worlds[pi].done:
 					cleared += 1
-			draw_string(f, p + Vector2(-60, 34), s.name.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 120, 16, Color(1, 1, 1, a))
+			draw_string(f, p + Vector2(-60, 34), s.name.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 120, g.ui.fs(16), Color(1, 1, 1, a))
 			var sub := str(cleared) + "/" + str(s.count) + " cleared" if open else "LOCKED"
-			draw_string(f, p + Vector2(-60, 50), sub, HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(0.8, 0.9, 1.0, a) if open else Color(1, 0.6, 0.5, a))
+			draw_string(f, p + Vector2(-60, 50), sub, HORIZONTAL_ALIGNMENT_CENTER, 120, g.ui.fs(8), Color(0.8, 0.9, 1.0, a) if open else Color(1, 0.6, 0.5, a))
 			if si == g.db.system_of(int(g.S.current)):
 				draw_arc(p, 20.0, 0, TAU, 24, Color(0.5, 1, 0.8, a), 2.0)
-		draw_string(f, Vector2(10, 20), "GALAXY  (click a system, scroll in to zoom, right-drag to pan)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.7, 0.8, 0.9, a))
+		draw_string(f, Vector2(10, 20), "GALAXY  (click a system, scroll in to zoom, right-drag to pan)", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(0.7, 0.8, 0.9, a))
 	if zoom > 0.02:
 		var s: Dictionary = g.db.systems[sys_sel]
 		var c := size * 0.5
@@ -129,20 +129,20 @@ func _draw():
 			if pi == planet_sel:
 				draw_arc(p, 30.0, 0, TAU, 24, Color(1, 0.88, 0.54, zoom), 1.0)
 			var clear: float = g.rocks.clearance(pi)
-			draw_string(f, p + Vector2(-50, 34), g.db.planets[pi].name, HORIZONTAL_ALIGNMENT_CENTER, 100, 8, Color(1, 1, 1, zoom))
+			draw_string(f, p + Vector2(-50, 34), g.db.planets[pi].name, HORIZONTAL_ALIGNMENT_CENTER, 100, g.ui.fs(8), Color(1, 1, 1, zoom))
 			if open or w.done:
 				draw_rect(Rect2(p + Vector2(-20, 38), Vector2(40, 3)), Color(0.1, 0.15, 0.2, zoom))
 				draw_rect(Rect2(p + Vector2(-20, 38), Vector2(40 * clear, 3)), Color(0.48, 0.88, 0.48, zoom))
 				# infrastructure + fleet markers
 				var units: int = w.units.size()
 				if units > 0:
-					draw_string(f, p + Vector2(22, -12), str(units) + "v", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.46, 0.9, 0.8, zoom))
+					draw_string(f, p + Vector2(22, -12), str(units) + "v", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(0.46, 0.9, 0.8, zoom))
 				if not w.structures.is_empty():
-					draw_string(f, p + Vector2(22, -2), str(w.structures.size()) + "s", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.75, 0.62, 0.97, zoom))
+					draw_string(f, p + Vector2(22, -2), str(w.structures.size()) + "s", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(0.75, 0.62, 0.97, zoom))
 				var j := 0
 				for r in g.db.planets[pi].resources:
 					draw_rect(Rect2(p + Vector2(-20 + j * 6, 44), Vector2(4, 4)), Color(Color(g.db.res(int(r)).color), zoom))
 					j += 1
 			else:
-				draw_string(f, p + Vector2(-50, 44), "LOCKED", HORIZONTAL_ALIGNMENT_CENTER, 100, 8, Color(1, 0.6, 0.5, zoom))
-		draw_string(f, Vector2(10, 20), s.name.to_upper() + "  (scroll out for the galaxy)", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.7, 0.8, 0.9, zoom))
+				draw_string(f, p + Vector2(-50, 44), "LOCKED", HORIZONTAL_ALIGNMENT_CENTER, 100, g.ui.fs(8), Color(1, 0.6, 0.5, zoom))
+		draw_string(f, Vector2(10, 20), s.name.to_upper() + "  (scroll out for the galaxy)", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(0.7, 0.8, 0.9, zoom))

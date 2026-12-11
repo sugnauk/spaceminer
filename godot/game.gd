@@ -205,8 +205,22 @@ func _ready():
 			S.unlocked = maxi(int(S.unlocked), pi + 1)
 			S.permits[str(db.system_of(pi))] = true
 			travel(pi)
+		if args[i] == "--megas":
+			# dev: every megastructure on this planet, part-built, for renders
+			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
+			for k in st:
+				S.mega[k] = {"planet": int(S.current), "stage": st[k][0], "progress": st[k][1], "funded": st[k][1] > 0.0}
 		if args[i] == "--at" and i + 1 < args.size():
-			# dev: park beside the first structure of a kind (e.g. --at depot)
+			# dev: park beside the first structure of a kind (e.g. --at depot, --at hub)
+			if args[i + 1] == "space":
+				S.player = Vector2(-260, -40)
+				camera.position = S.player
+			if args[i + 1].begins_with("mega"):
+				S.player = [Vector2(-560, 300), Vector2(560, 300), Vector2(0, -540), Vector2(0, 520)][int(args[i + 1].substr(4))]
+				camera.position = S.player
+			if args[i + 1] == "hub":
+				S.player = Vector2(0, 60)
+				camera.position = S.player
 			for b in world().structures:
 				if b.key == args[i + 1]:
 					S.player = b.p + Vector2(-70, 30)
@@ -271,6 +285,8 @@ func _ready():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--open" and i + 1 < args.size():
 			ui.open.call_deferred(args[i + 1])
+		if args[i] == "--touch":
+			set_touch.call_deferred(true)
 	if smoke:
 		var t = Tests.new(self)
 		t.run()
@@ -820,10 +836,11 @@ func unit_cost(kind: int) -> int:
 	for x in world().units:
 		if int(x.kind) == kind and not x.get("companion", false):
 			count += 1
-	# Polynomial growth keeps large automated fleets (hundreds of vehicles)
-	# reachable while each extra unit still costs more than the last.
+	# The first few of each kind stay cheap, then a steep quadratic term and a
+	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
+	# upgrades (Drone engineering, Fleet power routing) are the better path.
 	var k := float(u.grow) - 1.0
-	var mult := 1.0 + k * count + k * k * count * count * 0.1
+	var mult := (1.0 + k * count + k * k * count * count * 0.3) * pow(1.025, count)
 	return roundi(float(u.price) * mult / 5.0) * 5 * (1.0 - unit_discount(kind))
 
 func unit_lock(kind: int) -> String:
