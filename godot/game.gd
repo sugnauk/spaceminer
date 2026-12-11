@@ -12,6 +12,7 @@ const Progress = preload("res://src/progress.gd")
 const Saver = preload("res://src/save.gd")
 const Drawer = preload("res://src/draw.gd")
 const Background = preload("res://src/background.gd")
+const PlanetView = preload("res://src/planet_view.gd")
 const Audio = preload("res://src/audio.gd")
 const UI = preload("res://src/ui.gd")
 const Tests = preload("res://src/tests.gd")
@@ -30,6 +31,7 @@ var drawer
 var audio
 var ui
 var bg
+var planet_view
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -108,6 +110,8 @@ func _ready():
 	camera.position = S.player
 	add_child(camera)
 	camera.make_current()
+	planet_view = PlanetView.new(self)
+	add_child(planet_view)
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
@@ -128,6 +132,12 @@ func _ready():
 			demo()
 		if args[i] == "--overlay":
 			overlay = true
+		if args[i] == "--planet" and i + 1 < args.size():
+			# dev: jump straight to planet N (ignores unlocks) for renders
+			var pi := int(args[i + 1])
+			S.unlocked = maxi(int(S.unlocked), pi + 1)
+			S.permits[str(db.system_of(pi))] = true
+			travel(pi)
 		if args[i] == "--at" and i + 1 < args.size():
 			# dev: park beside the first structure of a kind (e.g. --at depot)
 			for b in world().structures:
@@ -462,6 +472,7 @@ func _process(dt: float):
 			ui.tick(dt)
 		queue_redraw()
 		bg.queue_redraw()
+		planet_view.step()
 		return
 	if smoke:
 		return
@@ -484,6 +495,7 @@ func _process(dt: float):
 	audio.tick(dt)
 	queue_redraw()
 	bg.queue_redraw()
+	planet_view.step()
 
 ## One simulation frame. Input is passed in so tests can drive the ship.
 var bot_fire := false

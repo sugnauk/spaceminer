@@ -128,6 +128,7 @@ func draw_world(node):
 	draw_shots()
 	draw_player()
 	draw_effects()
+	draw_foreground(vs)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
@@ -136,6 +137,25 @@ func draw_world(node):
 		var s := 10.0 + sin(g.time * 5.0) * 2.0
 		ci.draw_arc(wp, s / g.zoom * 0.6, 0, TAU, 16, Color("#ffe08a"), 2.0 / g.zoom)
 		ci.draw_line(g.S.player, wp, Color(1, 0.88, 0.54, 0.25), 1.0 / g.zoom)
+
+## Foreground dust between the camera and the ring plane: it slides past
+## faster than the world, which sells the depth below it.
+var motes: Array = []
+func draw_foreground(vs: Vector2):
+	if motes.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4242
+		for i in range(26):
+			motes.append([Vector2(rng.randf() * 1600, rng.randf() * 1000), rng.randf()])
+	var cam: Vector2 = g.camera.position
+	var motion := 0.4 if g.settings.get("motion", false) else 1.0
+	var tl := cam - vs / 2.0
+	for m in motes:
+		var depth := 1.35 + 0.4 * float(m[1])
+		var sp := Vector2(fposmod(m[0].x - cam.x * depth * motion * g.zoom, 1600.0), fposmod(m[0].y - cam.y * depth * motion * g.zoom, 1000.0))
+		var p: Vector2 = tl + Vector2(sp.x / 1600.0 * vs.x, sp.y / 1000.0 * vs.y)
+		var sz: float = (2.0 + floorf(float(m[1]) * 3.0)) / g.zoom
+		ci.draw_rect(Rect2(p, Vector2(sz, sz)), Color(0.75, 0.82, 0.95, 0.07 + 0.08 * float(m[1])))
 
 func flicker(seed_v: float) -> float:
 	return 0.8 + 0.2 * sin(g.time * 37.0 + seed_v * 13.0) + 0.1 * sin(g.time * 91.0 + seed_v)

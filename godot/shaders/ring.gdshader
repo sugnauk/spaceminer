@@ -1,0 +1,68 @@
+shader_type canvas_item;
+// The planet's ring as fine dust between the asteroids. It shears with the
+// same Keplerian speeds as the rocks (inner faster than outer) and thins out
+// as the ring is cleared. Drawn on the world's 2-unit pixel grid.
+
+uniform float R = 1150.0;          // belt radius (world units)
+uniform float half_size = 1300.0;  // quad half-size (world units)
+uniform float clear = 0.0;
+uniform vec4 tint : source_color = vec4(0.8, 0.75, 0.65, 1.0);
+uniform float seed = 0.0;
+
+float h1(float x) {
+	return fract(sin(x * 127.1 + seed * 3.7) * 43758.5453);
+}
+
+float n1(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(h1(i), h1(i + 1.0), f);
+}
+
+float h2(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453);
+}
+
+float n2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void fragment() {
+	vec2 w = (UV * 2.0 - 1.0) * half_size;
+	w = floor(w / 2.0) * 2.0 + 1.0;
+	float d = length(w);
+	float r = d / R;
+	if (r < 0.42 || r > 1.1) {
+		discard;
+	}
+	// radial structure: broad lanes, fine ringlets and a few gaps
+	float dens = n1(r * 9.0) * 0.4 + n1(r * 41.0) * 0.4 + n1(r * 140.0) * 0.25;
+	dens *= smoothstep(0.42, 0.53, r) * (1.0 - smoothstep(0.97, 1.1, r));
+	dens *= smoothstep(0.08, 0.2, abs(fract(r * 6.3 + 0.37) - 0.5));
+	// clumps orbit at the rocks' speed: rotate each radius by its own angle
+	float dd = max(d, 200.0);
+	float om = 18.0 * sqrt(1150.0 / dd) / dd;
+	float a = -TIME * om;
+	vec2 wr = vec2(cos(a) * w.x - sin(a) * w.y, sin(a) * w.x + cos(a) * w.y);
+	float clump = n2(wr * 0.012) * 0.6 + n2(wr * 0.05) * 0.4;
+	float v = dens * (0.45 + clump * 0.9);
+	float level = floor(v * 4.0) / 4.0;
+	float keep = 1.0 - clear * 0.85;
+	float alpha = level * 0.17 * keep;
+	vec3 col = tint.rgb * (0.75 + level * 0.5);
+	// rare ice glints
+	float g = h2(floor(wr / 2.0));
+	if (g > 0.9985 && dens > 0.25) {
+		float tw = 0.5 + 0.5 * sin(TIME * 3.0 + g * 900.0);
+		col = vec3(0.92, 0.97, 1.0);
+		alpha = max(alpha, 0.55 * tw * keep);
+	}
+	if (alpha <= 0.004) {
+		discard;
+	}
+	COLOR = vec4(col, alpha);
+}
