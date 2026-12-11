@@ -36,7 +36,7 @@ func stranded() -> bool:
 ## credits. If you cannot pay, the tug comes anyway and you go into debt,
 ## which your mining and sales pay off (nothing can be bought meanwhile).
 func rescue_fee() -> int:
-	var base := 300.0 * pow(float(int(g.S.current) + 1), 1.3)
+	var base := 300.0 * pow(g.db.rank(int(g.S.current)) + 1.0, 1.3)
 	return int(round(base + maxf(0.0, float(g.S.credits)) * 0.2))
 
 func in_debt() -> bool:

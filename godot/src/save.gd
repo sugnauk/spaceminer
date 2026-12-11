@@ -49,6 +49,12 @@ func load_game(path := PATH) -> bool:
 		var s := read(p)
 		if s.is_empty():
 			continue
+		# the generated galaxy comes from the save's own seed and size, so planet
+		# indices past the home cluster mean the same worlds they did when saved
+		var gal = s.get("galaxy", {})
+		if not gal is Dictionary:
+			gal = {}
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
 		g.S = migrate(s)
 		# ore that was mid-way into a crusher when the game saved pays out now
 		for wi in range(g.S.worlds.size()):

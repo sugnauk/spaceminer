@@ -11,6 +11,9 @@ const Claims = preload("res://src/claims.gd")
 const Factions = preload("res://src/factions.gd")
 const Combat = preload("res://src/combat.gd")
 const CombatView = preload("res://src/combat_view.gd")
+const Galaxy = preload("res://src/galaxy.gd")
+const GalaxySim = preload("res://src/galaxy_sim.gd")
+const Scenes = preload("res://src/scenes.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -45,6 +48,9 @@ var claims
 var factions
 var combat
 var combat_view
+var galaxy                  # procedural galaxy: fog, permits, routes, ownership
+var gsim                    # simulation service: active / nearby / distant levels
+var scenes                  # view switching and jump transitions
 var audio
 var ui
 var bg
@@ -137,6 +143,8 @@ func _ready():
 	factions = Factions.new(self)
 	combat = Combat.new(self)
 	combat_view = CombatView.new(self)
+	galaxy = Galaxy.new(self)
+	gsim = GalaxySim.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -176,6 +184,8 @@ func _ready():
 	layer.add_child(bg)
 	ui = UI.new(self)
 	add_child(ui)
+	scenes = Scenes.new(self)
+	add_child(scenes)
 	fit_window()
 	apply_settings()
 	if not report.is_empty():
@@ -416,6 +426,7 @@ func toggle_fullscreen():
 		JavaScriptBridge.eval("try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}")
 
 func rebuild_all():
+	galaxy.state()
 	for wi in range(S.worlds.size()):
 		rocks.rebuild(wi)
 	industry.refresh_needed()
@@ -430,6 +441,7 @@ func new_state(gen: bool) -> Dictionary:
 		"rep": {}, "standing": {}, "gifts": {}, "fac_econ": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
 		"fleets": [{"name": "Alpha fleet", "sector": -1, "behavior": "balanced", "pref": -1}],
 		"achievements": {}, "tutorial": 0, "discovered": {}, "next_uid": 1,
+		"galaxy": {"seed": db.DEFAULT_GALAXY_SEED, "size": db.GALAXY_SYSTEMS},
 		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0, "rescues": 0},
 	}
 	for i in range(db.res_count):
@@ -444,11 +456,24 @@ func new_state(gen: bool) -> Dictionary:
 	for i in range(4):
 		s.loadouts.append({})
 	if gen:
+		# a new game gets its own galaxy (tests keep the default seed)
+		if not smoke:
+			s.galaxy.seed = randi() % 1000000000
+		s.galaxy.size = galaxy_size_arg()
+		db.build_galaxy(int(s.galaxy.seed), int(s.galaxy.size))
 		S = s
 		# only the first ring exists at the start; the rest generate on unlock
 		for i in range(db.planets.size()):
 			s.worlds.append(rocks.gen_world(i) if i == 0 else rocks.stub_world(i))
 	return s
+
+## Galaxy size for a new game: db.GALAXY_SYSTEMS, or --galaxy-size N (dev).
+func galaxy_size_arg() -> int:
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		if args[i] == "--galaxy-size":
+			return int(args[i + 1])
+	return db.GALAXY_SYSTEMS
 
 func setup_input():
 	for a in ACTIONS:
@@ -529,7 +554,7 @@ func royalty() -> float:
 	var n := 0.0
 	for i in range(S.worlds.size()):
 		if S.worlds[i].done:
-			var r := 2.0 * (i + 1) * (i + 1)
+			var r := 2.0 * pow(db.rank(i) + 1.0, 2)
 			var ring: Dictionary = S.mega.get("industrial_ring", {})
 			if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
 				r *= 3.0
@@ -766,27 +791,9 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	combat.step_queue(dt)
 	combat.step_world(wi, dt, true)
 	industry.step_intake(wi, dt)
-	# other planets: throttled simulation (off-screen optimisation)
-	slow_acc += dt
-	if slow_acc >= 0.25:
-		var sdt := slow_acc
-		slow_acc = 0.0
-		for i in range(mini(int(S.unlocked), S.worlds.size())):
-			if i == wi:
-				continue
-			var q: Dictionary = S.worlds[i]
-			if not q.get("intake", []).is_empty():
-				industry.flush_intake(i)
-			rocks.regen(i, sdt)
-			if q.units.is_empty() and q.rocks.is_empty():
-				continue
-			factions.step_world(i, sdt)
-			combat.step_world(i, sdt, false)
-			rocks.orbit(q, sdt)
-			if not q.units.is_empty():
-				rocks.rebuild(i)
-				rocks.step_ore(q, sdt)
-				fleet.step_world(i, sdt, false)
+	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
+	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
+	gsim.step(dt)
 	industry.step(dt)
 	industry.mega_step(dt)
 	economy.step(dt)
@@ -1013,7 +1020,7 @@ func apply_loadout(slot: int) -> String:
 
 ## Station relocation along the ring (see rocks.relocate).
 func relocate_cost(wi: int) -> float:
-	return roundf(1500.0 * pow(float(wi + 1), 1.4))
+	return roundf(1500.0 * pow(db.rank(wi) + 1.0, 1.4))
 
 func ring_turn_minutes(wi: int) -> float:
 	var rin := float(rocks.ring(wi)["in"])
@@ -1063,6 +1070,7 @@ func travel(i: int) -> bool:
 	rocks.rebuild(i)
 	ship.compute()
 	bg.set_planet(i)
+	galaxy.arrive(db.system_of(i))
 	audio.play("warp", Vector2.ZERO)
 	notify("Arrived at " + db.planets[i].name + " (" + db.systems[db.system_of(i)].name + ")", Color("#9fe8ff"))
 	return true

@@ -1,0 +1,467 @@
+extends RefCounted
+## Galaxy simulation service (stage 6): runs every world and the factions'
+## galaxy-level strategy, at three levels of detail.
+##
+##   Level 0, active:  the planet you are at. Full physics and rendering,
+##                     run by game.sim_step itself.
+##   Level 1, nearby:  other planets of your system and of systems one lane
+##                     away. The real simulation (rocks, fleets, faction
+##                     miners) stepped at 4 Hz with nothing drawn.
+##   Level 2, distant: everything else. No positions move and no ship,
+##                     projectile or particle is simulated: each fleet's
+##                     sustainable throughput (the offline model) removes ore
+##                     from the belt and delivers it every few seconds.
+##
+## The service owns the off-screen clock, so it keeps the economy running
+## whatever view is open (the top-down system, the galaxy map, and later
+## docking, interiors or racing). It has no drawing code.
+##
+## Faction strategy: each AI faction earns from the systems it holds, pays
+## upkeep on its garrisons, buys strength up to what its systems can support,
+## expands into free neighbouring systems and sends fleets against factions it
+## is at war with. Fleets travel along lanes and fight battles that can change
+## who owns a system, except in protected home regions. It never attacks the
+## player (raids on the player belong to the combat stage) and offline it can
+## never take territory from the player.
+
+var g
+var near_acc := 0.0
+var dist_acc := 0.0
+var strat_acc := 0.0
+var live_t := 0.0
+var live: Array = []            # worlds that are not stubs (refreshed every second)
+var last := {"near": 0, "distant": 0, "ms": 0.0}
+
+const NEAR_DT := 0.25
+const DIST_DT := 5.0
+const STRAT_DT := 2.0
+
+## Faction temperament: share of treasury spent on garrisons each step, on
+## expansion, and how readily it attacks.
+const PERSONA := {
+	"vharr": {"mil": 0.55, "expand": 0.5, "aggr": 1.0},
+	"rust": {"mil": 0.35, "expand": 0.3, "aggr": 0.25},
+	"concord": {"mil": 0.45, "expand": 0.2, "aggr": 0.15},
+}
+const WARS := [["vharr", "rust"], ["vharr", "concord"]]
+const RIVALS := [["rust", "concord"]]          # skirmish only with a big edge
+const STRENGTH_COST := 12.0                   # credits per point of garrison
+const UPKEEP := 0.004                         # credits per point per second
+const BATTLE_K := 0.05                        # losses per second per enemy point
+
+func _init(game):
+	g = game
+
+func gs() -> Dictionary:
+	return g.galaxy.state()
+
+# ------------------------------------------------------------------ levels
+
+## Simulation level of a world: 0 active, 1 nearby, 2 distant.
+func level(wi: int) -> int:
+	var cur := int(g.S.current)
+	if wi == cur:
+		return 0
+	var si: int = g.db.system_of(wi)
+	var here: int = g.db.system_of(cur)
+	if si == here or g.db.systems[here].lanes.has(si):
+		return 1
+	# a world with warships in it (a garrison or a battle) keeps nearby detail
+	# wherever it is, so fights resolve and persist instead of freezing
+	if not g.S.worlds[wi].get("warships", []).is_empty():
+		return 1
+	return 2
+
+func refresh_live():
+	live.clear()
+	for wi in range(g.S.worlds.size()):
+		var w: Dictionary = g.S.worlds[wi]
+		if not w.get("stub", false) or not w.get("intake", []).is_empty():
+			live.append(wi)
+
+func step(dt: float):
+	live_t -= dt
+	if live_t <= 0.0 or live.is_empty():
+		live_t = 1.0
+		refresh_live()
+	near_acc += dt
+	dist_acc += dt
+	strat_acc += dt
+	if near_acc >= NEAR_DT:
+		var t0 := Time.get_ticks_usec()
+		step_nearby(near_acc)
+		near_acc = 0.0
+		last.ms = (Time.get_ticks_usec() - t0) / 1000.0
+	if dist_acc >= DIST_DT:
+		step_distant(dist_acc)
+		dist_acc = 0.0
+	if strat_acc >= STRAT_DT:
+		strategy(strat_acc)
+		strat_acc = 0.0
+	g.galaxy.step_probes(dt)
+
+## Level 1: the real per-world simulation, throttled, nothing drawn.
+func step_nearby(sdt: float):
+	var wi_cur := int(g.S.current)
+	var n := 0
+	for i in live:
+		if i == wi_cur or level(i) != 1:
+			continue
+		var q: Dictionary = g.S.worlds[i]
+		if not q.get("intake", []).is_empty():
+			g.industry.flush_intake(i)
+		g.rocks.regen(i, sdt)
+		hook("colonies", "step_expansion", [i, sdt])
+		if q.units.is_empty() and q.rocks.is_empty():
+			continue
+		n += 1
+		g.factions.step_world(i, sdt)
+		hook("combat", "step_world", [i, sdt, false])
+		g.rocks.orbit(q, sdt)
+		if not q.units.is_empty():
+			g.rocks.rebuild(i)
+			g.rocks.step_ore(q, sdt)
+			g.fleet.step_world(i, sdt, false)
+	last.near = n
+
+## Per-world steps other stages add (combat, colonies), null-checked so the
+## service runs with or without them.
+func hook(mod: String, fn: String, args: Array):
+	var m = g.get(mod)
+	if m != null and m.has_method(fn):
+		m.callv(fn, args)
+
+## Level 2: aggregate economy. Ore leaves the belt at the fleet's sustainable
+## rate (the same model as offline progress) and is delivered at once.
+func step_distant(ddt: float):
+	var n := 0
+	for i in live:
+		if level(i) != 2:
+			continue
+		var w: Dictionary = g.S.worlds[i]
+		if not w.get("intake", []).is_empty():
+			g.industry.flush_intake(i)
+		g.rocks.regen(i, ddt)
+		hook("colonies", "step_expansion", [i, ddt])
+		# raid planning is a timer, cheap enough everywhere; once raiders arrive
+		# the world has warships and moves up to nearby detail
+		hook("combat", "step_raids", [i, ddt])
+		if w.units.is_empty() or w.done:
+			continue
+		n += 1
+		aggregate(i, ddt)
+	last.distant = n
+
+## Remove and deliver one aggregate step of a world's production. Returns ore moved.
+func aggregate(wi: int, dt: float) -> int:
+	var w: Dictionary = g.S.worlds[wi]
+	var key := "agg_acc"
+	var amt := float(w.get(key, 0.0)) + g.saver.throughput(wi) * dt * 0.7
+	var whole := int(amt)
+	w[key] = amt - whole
+	if whole <= 0:
+		return 0
+	var hold: Array = g.empty_cargo()
+	var got: int = g.saver.extract(wi, whole, hold)
+	if got > 0:
+		g.industry.deliver(wi, hold, Vector2.ZERO, false)
+		var f: Dictionary = g.industry.flow_of(wi)
+		f.mined = float(f.mined) + got
+	return got
+
+# ---------------------------------------------------------------- strategy
+
+func persona(f: String) -> Dictionary:
+	return PERSONA.get(f, {"mil": 0.4, "expand": 0.2, "aggr": 0.2})
+
+func at_war(a: String, b: String) -> bool:
+	for p in WARS:
+		if (p[0] == a and p[1] == b) or (p[0] == b and p[1] == a):
+			return true
+	return false
+
+func rivals(a: String, b: String) -> bool:
+	for p in RIVALS:
+		if (p[0] == a and p[1] == b) or (p[0] == b and p[1] == a):
+			return true
+	return false
+
+## Garrison a system can support: bigger for valuable systems and strongholds,
+## never unlimited (home regions included).
+func garrison_cap(si: int) -> float:
+	var sy: Dictionary = g.db.systems[si]
+	var c := 40.0 + float(sy.value) * 2.5
+	if str(sy.archetype) == "stronghold":
+		c *= 2.0
+	return c
+
+## Credits a system yields its owner per second.
+func income(si: int) -> float:
+	return 2.0 + 0.35 * float(g.db.systems[si].value)
+
+## Garrison strength a faction has in a system (0 if it does not hold it).
+## The combat stage reads this to size raids.
+func strength(f: String, si: int) -> float:
+	if str(gs().owner.get(str(si), "")) != f:
+		return 0.0
+	return float(gs().strength.get(str(si), 0.0))
+
+func total_strength(f: String) -> float:
+	var s := gs()
+	var t := 0.0
+	for k in s.owner:
+		if str(s.owner[k]) == f:
+			t += float(s.strength.get(k, 0.0))
+	for fl in s.fleets:
+		if str(fl.fac) == f:
+			t += float(fl.strength)
+	return t
+
+func systems_of(f: String) -> Array:
+	var out: Array = []
+	var s := gs()
+	for k in s.owner:
+		if str(s.owner[k]) == f:
+			out.append(int(k))
+	return out
+
+## Hostile strength next to a system: what threatens it.
+func threat(si: int) -> float:
+	var t := 0.0
+	var me: String = g.galaxy.owner(si)
+	for j in g.db.systems[si].lanes:
+		var o := str(gs().owner.get(str(j), ""))
+		if o == "" or o == me:
+			continue
+		if me == "player":
+			if g.factions.tier(o) in ["Hostile", "Wary"]:
+				t += float(gs().strength.get(str(j), 0.0))
+		elif at_war(o, me) or me == "":
+			t += float(gs().strength.get(str(j), 0.0)) * (1.0 if at_war(o, me) else 0.3)
+	for fl in gs().fleets:
+		if int(fl.to) == si:
+			t += float(fl.strength)
+	return t
+
+func rng_for(tick: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(gs().seed) * 1000003 + tick * 7919
+	return r
+
+## One strategic step for every faction.
+func strategy(dt: float, offline := false):
+	var s := gs()
+	s.tick = int(s.get("tick", 0)) + 1
+	var rng := rng_for(int(s.tick))
+	for f in PERSONA:
+		var e: Dictionary = g.factions.econ(f)
+		var mine := systems_of(f)
+		var inc := 0.0
+		var upkeep := 0.0
+		for si in mine:
+			inc += income(si)
+			upkeep += float(s.strength.get(str(si), 0.0)) * UPKEEP
+		for fl in s.fleets:
+			if str(fl.fac) == f:
+				upkeep += float(fl.strength) * UPKEEP
+		e.credits = float(e.credits) + (inc - upkeep) * dt
+		var p := persona(f)
+		# garrisons: strengthen threatened borders first, then the rest
+		var budget := maxf(0.0, float(e.credits)) * float(p.mil)
+		mine.sort_custom(func(a, b): return threat(a) > threat(b))
+		for si in mine:
+			var cur := float(s.strength.get(str(si), 0.0))
+			var room := garrison_cap(si) - cur
+			if room <= 0.0 or budget < STRENGTH_COST:
+				continue
+			var buy := minf(room, budget / STRENGTH_COST)
+			buy = minf(buy, garrison_cap(si) * 0.05 * dt)  # shipyards take time
+			s.strength[str(si)] = cur + buy
+			budget -= buy * STRENGTH_COST
+			e.credits = float(e.credits) - buy * STRENGTH_COST
+		# a broke faction's garrisons wither instead of the treasury going negative
+		if float(e.credits) < 0.0:
+			for si in mine:
+				s.strength[str(si)] = float(s.strength.get(str(si), 0.0)) * 0.98
+			e.credits = 0.0
+		expand(f, p, rng, offline)
+		attack(f, p, rng)
+	move_fleets(dt)
+	battles(dt, offline)
+
+## Claim the best free neighbouring system the treasury can afford.
+func expand(f: String, p: Dictionary, rng: RandomNumberGenerator, offline: bool):
+	var s := gs()
+	var e: Dictionary = g.factions.econ(f)
+	if rng.randf() > float(p.expand) * 0.2:
+		return
+	var best := -1
+	var best_score := -1e9
+	for si in systems_of(f):
+		for j in g.db.systems[si].lanes:
+			j = int(j)
+			if not free_for_faction(j):
+				continue
+			var sc := float(g.db.systems[j].value) - expand_cost(j) / 100.0
+			if f == "concord" and str(g.db.systems[j].archetype) == "relic":
+				sc += 40.0
+			if sc > best_score:
+				best_score = sc
+				best = j
+	if best < 0 or float(e.credits) < expand_cost(best):
+		return
+	e.credits = float(e.credits) - expand_cost(best)
+	s.owner[str(best)] = f
+	s.strength[str(best)] = garrison_cap(best) * 0.15
+	flip_sectors(best, "", f)
+	if not offline and g.galaxy.known(best) >= 1:
+		g.notify("%s expanded into %s" % [g.factions.def(f).name, g.db.systems[best].name], g.factions.color(f))
+
+func expand_cost(si: int) -> float:
+	return 300.0 + float(g.db.systems[si].value) * 30.0
+
+## Systems a faction may settle peacefully: generated, unclaimed, not a free
+## port and not the player's.
+func free_for_faction(si: int) -> bool:
+	if g.db.is_home(si) or str(g.db.systems[si].archetype) == "commercial":
+		return false
+	if str(gs().owner.get(str(si), "")) != "":
+		return false
+	return g.galaxy.player_sector_share(si) < 0.5
+
+func at_war_or_rival_edge(f: String, o: String, mine: float, theirs: float) -> bool:
+	if at_war(f, o):
+		return mine > theirs * 1.4
+	if rivals(f, o):
+		return mine > theirs * 3.0
+	return false
+
+## Send a fleet from a strong border system against a weaker enemy system.
+func attack(f: String, p: Dictionary, rng: RandomNumberGenerator):
+	var s := gs()
+	if rng.randf() > float(p.aggr) * 0.25:
+		return
+	for fl in s.fleets:
+		if str(fl.fac) == f:
+			return   # one offensive at a time keeps fronts readable
+	var best: Array = []
+	var best_ratio := 0.0
+	for si in systems_of(f):
+		var mine := float(s.strength.get(str(si), 0.0))
+		for j in g.db.systems[si].lanes:
+			j = int(j)
+			var o := str(s.owner.get(str(j), ""))
+			if o == "" or o == f or o == "player" or g.db.is_home(j):
+				continue
+			if s.contested.has(str(j)):
+				continue
+			var theirs := float(s.strength.get(str(j), 0.0)) * g.galaxy.defence_mult(j)
+			if not at_war_or_rival_edge(f, o, mine, theirs):
+				continue
+			var ratio := mine / maxf(1.0, theirs)
+			if ratio > best_ratio:
+				best_ratio = ratio
+				best = [si, j]
+	if best.is_empty():
+		return
+	var from: int = best[0]
+	var to: int = best[1]
+	var send := float(s.strength.get(str(from), 0.0)) * 0.6
+	s.strength[str(from)] = float(s.strength.get(str(from), 0.0)) - send
+	var d: float = g.db.systems[from].pos.distance_to(g.db.systems[to].pos)
+	var eta := 20.0 + d * 120.0
+	s.fleets.append({"fac": f, "from": from, "to": to, "strength": send, "eta": eta, "total": eta})
+
+func move_fleets(dt: float):
+	var s := gs()
+	for fl in s.fleets.duplicate():
+		fl.eta = float(fl.eta) - dt
+		if float(fl.eta) > 0.0:
+			continue
+		s.fleets.erase(fl)
+		var to := int(fl.to)
+		var o := str(s.owner.get(str(to), ""))
+		if o == str(fl.fac):
+			s.strength[str(to)] = float(s.strength.get(str(to), 0.0)) + float(fl.strength)
+		elif o == "" or o == "player":
+			# target changed hands to someone they won't fight: go home
+			var back := int(fl.from)
+			if str(s.owner.get(str(back), "")) == str(fl.fac):
+				s.strength[str(back)] = float(s.strength.get(str(back), 0.0)) + float(fl.strength)
+		else:
+			var c: Dictionary = s.contested.get(str(to), {})
+			if c.is_empty():
+				s.contested[str(to)] = {"att": str(fl.fac), "def": o, "s": float(fl.strength), "from": int(fl.from), "t": 0.0}
+				if g.galaxy.known(to) >= 1:
+					g.notify("%s fleet attacks %s at %s" % [g.factions.def(str(fl.fac)).short, g.factions.def(o).short, g.db.systems[to].name], Color("#ff8a4a"))
+			else:
+				c.s = float(c.s) + float(fl.strength)
+
+## Battles between factions: Lanchester-style attrition with the defender's
+## terrain bonus. Protected home regions never fall: their garrison holds at a
+## floor and the attack breaks off.
+func battles(dt: float, offline: bool):
+	var s := gs()
+	for k in s.contested.keys():
+		var si := int(k)
+		var c: Dictionary = s.contested[k]
+		c.t = float(c.t) + dt
+		var att := float(c.s)
+		var def_s := float(s.strength.get(k, 0.0))
+		var dm: float = g.galaxy.defence_mult(si)
+		att = maxf(0.0, att - BATTLE_K * def_s * dm * dt)
+		def_s = maxf(0.0, def_s - BATTLE_K * float(c.s) * dt / dm)
+		var floor_s := garrison_cap(si) * 0.15 if g.galaxy.protected(si) else 0.0
+		def_s = maxf(def_s, floor_s)
+		c.s = att
+		s.strength[k] = def_s
+		if att <= 0.5 or (floor_s > 0.0 and c.t > 120.0):
+			# attack broken (or a home region outlasted it): survivors go home
+			s.contested.erase(k)
+			var back := int(c.from)
+			if att > 0.5 and str(s.owner.get(str(back), "")) == str(c.att):
+				s.strength[str(back)] = float(s.strength.get(str(back), 0.0)) + att
+			continue
+		if def_s <= 0.5 and floor_s == 0.0:
+			s.contested.erase(k)
+			var old := str(s.owner.get(k, ""))
+			s.owner[k] = str(c.att)
+			s.strength[k] = att
+			flip_sectors(si, old, str(c.att))
+			if not offline and g.galaxy.known(si) >= 1:
+				g.notify("%s took %s from the %s" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short], Color("#ff8a4a"))
+
+## Hand ring sectors of reached planets to a system's new owner.
+func flip_sectors(si: int, from: String, to: String):
+	for pi in g.galaxy.planets_of(si):
+		var w: Dictionary = g.S.worlds[pi]
+		if w.get("stub", false) or not w.has("sectors"):
+			continue
+		var changed := false
+		for sec in w.sectors:
+			if from != "" and str(sec.owner) == from:
+				sec.owner = to
+				changed = true
+		if changed:
+			w.erase("npcs")
+
+# ----------------------------------------------------------------- offline
+
+## Faction strategy while the player was away, in coarse steps. It never
+## touches the player's ships or territory (rule: offline play can't take
+## anything from you).
+func offline(seconds: float) -> Dictionary:
+	var steps := clampi(int(seconds / 60.0), 0, 480)
+	var before := {}
+	for k in gs().owner:
+		before[k] = str(gs().owner[k])
+	var dt := seconds / maxf(1.0, steps)
+	for i in range(steps):
+		strategy(dt, true)
+	g.galaxy.step_probes(seconds)
+	var changes: Array = []
+	for k in gs().owner:
+		var now := str(gs().owner[k])
+		if str(before.get(k, "")) != now:
+			changes.append("%s now held by the %s" % [g.db.systems[int(k)].name, g.factions.def(now).get("short", now)])
+	return {"changes": changes}

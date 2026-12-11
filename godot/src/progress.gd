@@ -86,13 +86,13 @@ func rare_core(w: Dictionary, r: Dictionary, vis: bool):
 	g.S.blueprints = int(g.S.blueprints) + 1
 	g.S.rp = float(g.S.rp) + 15.0
 	g.earn(80.0)
-	var luck := 1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0
+	var luck := (1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0) * g.galaxy.relic_luck(int(w.planet))
 	if randf() < 0.18 * luck:
 		var t := 13 if randf() < 0.05 * luck else 12
 		g.rocks.spawn_ore(w, r.p, t, 1, Vector2.ZERO)
 	var pi := int(w.planet)
 	for u in g.db.data.UNIQUE:
-		if g.S.uniques.get(u.key, false) or pi < int(u.min_planet):
+		if g.S.uniques.get(u.key, false) or g.db.rank(pi) < float(u.min_planet):
 			continue
 		if randf() < 0.12 * luck:
 			g.S.uniques[u.key] = true
@@ -230,40 +230,42 @@ func tutorial_step():
 func system_open(si: int) -> bool:
 	return si == 0 or g.S.permits.get(str(si), false)
 
+## Home cluster planets open one after another as rings are cleared; every
+## planet of a generated system opens with its jump permit.
 func planet_open(pi: int) -> bool:
-	return pi < int(g.S.unlocked) and system_open(g.db.system_of(pi))
+	var si: int = g.db.system_of(pi)
+	if not g.db.is_home(si):
+		return system_open(si)
+	return pi < int(g.S.unlocked) and system_open(si)
 
 func buy_permit(si: int) -> bool:
-	var p: Dictionary = g.db.PERMITS[si]
-	if system_open(si) or si >= g.db.systems.size():
+	if si < 0 or si >= g.db.systems.size():
 		return false
-	if int(g.db.systems[si].first) > int(g.S.unlocked) - 1:
-		return false
-	if not g.industry.pay(float(p.credits), p.mats):
-		return false
-	g.S.permits[str(si)] = true
-	g.notify("Jump permit granted: " + g.db.systems[si].name, Color("#ffd27a"))
-	g.audio.play("clear", Vector2.ZERO)
-	return true
+	return g.galaxy.buy_permit(si)
 
 ## Clearance that charts the next planet. Rings are large and take a long
 ## time to clear completely, so the campaign opens up well before that.
 const UNLOCK_AT := 0.4
 
 func check_planets():
+	var home_n: int = g.db.home_planets
 	for i in range(g.S.worlds.size()):
 		var w: Dictionary = g.S.worlds[i]
-		if i >= int(g.S.unlocked):
-			break
-		g.rocks.ensure(i)
-		var c: float = g.rocks.clearance(i)
-		if c >= UNLOCK_AT and int(g.S.unlocked) == i + 1 and i + 1 < g.db.planets.size():
-			g.S.unlocked = i + 2
-			var nxt: Dictionary = g.db.planets[i + 1]
-			if system_open(int(nxt.system)):
-				g.notify("New planet charted: " + nxt.name, Color("#9fe8ff"))
-			else:
-				g.notify("Route found to " + g.db.systems[int(nxt.system)].name + ": buy a jump permit in the Galaxy map", Color("#ffd27a"))
+		if i < home_n:
+			if i >= int(g.S.unlocked):
+				continue
+			g.rocks.ensure(i)
+			var c: float = g.rocks.clearance(i)
+			if c >= UNLOCK_AT and int(g.S.unlocked) == i + 1 and i + 1 < home_n:
+				g.S.unlocked = i + 2
+				var nxt: Dictionary = g.db.planets[i + 1]
+				if system_open(int(nxt.system)):
+					g.notify("New planet charted: " + nxt.name, Color("#9fe8ff"))
+				else:
+					g.notify("Route found to " + g.db.systems[int(nxt.system)].name + ": buy a jump permit in the Galaxy map", Color("#ffd27a"))
+		elif w.get("stub", false) or not planet_open(i):
+			# generated planets are only checked once reached
+			continue
 		if w.done or not w.rocks.is_empty() or not w.ore.is_empty():
 			continue
 		if i == int(g.S.current) and g.total(g.S.cargo) > 0:
@@ -275,10 +277,12 @@ func check_planets():
 		if busy:
 			continue
 		w.done = true
-		g.S.unlocked = maxi(int(g.S.unlocked), mini(i + 2, g.db.planets.size()))
-		var reward := 500.0 * pow(i + 1, 2)
+		if i < home_n:
+			g.S.unlocked = maxi(int(g.S.unlocked), mini(i + 2, home_n))
+		var rk: float = g.db.rank(i)
+		var reward := 500.0 * pow(rk + 1.0, 2)
 		g.earn(reward)
-		g.S.rp = float(g.S.rp) + 100.0 * (i + 1)
+		g.S.rp = float(g.S.rp) + 100.0 * (rk + 1.0)
 		show_banner("BELT CLEARED: " + g.db.planets[i].name.to_upper(), "+" + g.fmt(reward) + " CR, royalties now flow", Color("#7be07b"), 3)
 		g.audio.play("clear", Vector2.ZERO)
 		g.save_now()

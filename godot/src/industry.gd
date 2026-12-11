@@ -86,6 +86,7 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	for b in g.S.worlds[wi].structures:
 		if b.key == "refinery":
 			bonus += 0.06
+	bonus += g.galaxy.sell_bonus(wi)
 	revenue = round(revenue * (1.0 + bonus))
 	g.earn(revenue)
 	g.S.stats.sold = int(g.S.stats.get("sold", 0)) + n

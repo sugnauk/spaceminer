@@ -29,36 +29,84 @@ const PERMITS := [
 	{"credits": 3000000, "mats": {"42": 4, "41": 12, "46": 4}},       # Quantum core, Advanced components, Exotic alloy
 ]
 
+## Galaxy size for new games: total star systems including the 5-system home
+## cluster. The single setting that scales the galaxy (300+ works unchanged);
+## a save keeps the size and seed it was started with. Dev: --galaxy-size N.
+const GALAXY_SYSTEMS := 25
+const DEFAULT_GALAXY_SEED := 20261211
+const GalaxyGen = preload("res://src/galaxy_gen.gd")
+var home_systems := 0
+var home_planets := 0
+var galaxy_seed := -1
+var galaxy_total := 0
+var lanes: Array = []        # [[a, b], ...] system index pairs
+
 func _init():
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))
 	res_count = data.RES.size()
-	var idx := 0
 	for si in range(data.SYSTEMS.size()):
-		var s: Dictionary = data.SYSTEMS[si]
-		var sys := s.duplicate()
-		sys["index"] = si
-		sys["first"] = idx
-		sys["count"] = s.planets.size()
-		systems.append(sys)
-		for pi in range(s.planets.size()):
-			var p: Dictionary = s.planets[pi].duplicate()
-			var cols: Array = TYPE_COLORS.get(p.type, TYPE_COLORS["temperate"])
-			if not p.has("color"):
-				p["color"] = cols[0]
-				p["shade"] = cols[1]
-				p["land"] = cols[2]
-			p["system"] = si
-			p["index"] = idx
-			p["seed"] = 5181 + idx * 491
-			p["env"] = data.ENV.get(p.type, {})
-			planets.append(p)
-			idx += 1
+		_add_system(data.SYSTEMS[si])
+	home_systems = systems.size()
+	home_planets = planets.size()
 	for t in data.TECH:
 		tech_by_key[t.key] = t
 	for b in data.STRUCTURES:
 		struct_by_key[b.key] = b
 	for m in data.MEGA:
 		mega_by_key[m.key] = m
+
+func _add_system(s: Dictionary):
+	var si := systems.size()
+	var idx := planets.size()
+	var sys := s.duplicate()
+	sys.erase("planets")
+	sys["index"] = si
+	sys["first"] = idx
+	sys["count"] = s.planets.size()
+	systems.append(sys)
+	for pi in range(s.planets.size()):
+		var p: Dictionary = s.planets[pi].duplicate()
+		var cols: Array = TYPE_COLORS.get(p.type, TYPE_COLORS["temperate"])
+		if not p.has("color"):
+			p["color"] = cols[0]
+			p["shade"] = cols[1]
+			p["land"] = cols[2]
+		p["system"] = si
+		p["index"] = idx
+		if not p.has("seed"):
+			p["seed"] = 5181 + idx * 491
+		if not p.has("rank"):
+			p["rank"] = float(idx)
+		p["env"] = data.ENV.get(p.type, {})
+		planets.append(p)
+		idx += 1
+
+## Rebuild the generated part of the galaxy for a save's seed and size. The
+## home cluster (systems 0-4, planets 0-29) never changes, so every existing
+## planet index stays valid. Cheap: a 25-system galaxy builds in a few ms.
+func build_galaxy(seed_v: int, total: int):
+	total = GalaxyGen.size_ok(total)
+	if seed_v == galaxy_seed and total == galaxy_total:
+		return
+	systems.resize(home_systems)
+	planets.resize(home_planets)
+	var gen: Dictionary = GalaxyGen.generate(self, seed_v, total)
+	for h in range(home_systems):
+		systems[h].merge(gen.home[h], true)
+	for s in gen.systems:
+		_add_system(s)
+	lanes = gen.lanes
+	galaxy_seed = seed_v
+	galaxy_total = total
+
+func is_home(si: int) -> bool:
+	return si < home_systems
+
+## Difficulty rank of a planet on the home cluster's scale (planet index
+## there; generated planets get a rank from their distance to home). Prices,
+## rewards and royalties use it instead of the raw planet index.
+func rank(pi: int) -> float:
+	return float(planets[pi].get("rank", pi))
 
 func res(i: int) -> Dictionary:
 	return data.RES[i]

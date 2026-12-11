@@ -112,6 +112,12 @@ func gen_world(pi: int) -> Dictionary:
 		if p.env.has("hard"):
 			amount = roundi(amount * 1.2)
 		add_rock(w, pos, size, t, sec, amount, pi, rng, rng.randf() < 0.045)
+	# abandoned industrial territory: a collapsed company stripped part of the belt
+	var dep := float(p.get("depleted", 0.0))
+	if dep > 0.0:
+		for j in range(w.rocks.size() - 1, -1, -1):
+			if rng.randf() < dep:
+				w.rocks.remove_at(j)
 	# unique formations: peaceful boss encounters
 	var nform := 1 + int(p.env.get("formations", 0))
 	for f in range(nform):
