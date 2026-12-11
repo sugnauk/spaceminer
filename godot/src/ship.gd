@@ -192,9 +192,10 @@ func fly(dir: Vector2, dt: float):
 	# player ship cannot cross (vehicles can); it pushes back softly
 	var p: Vector2 = S.player + v * dt
 	var lim := border()
-	if p.length() > lim:
-		var n := p.normalized()
-		p = n * lim
+	var bc := border_centre()
+	if p.distance_to(bc) > lim:
+		var n := (p - bc).normalized()
+		p = bc + n * lim
 		var out := v.dot(n)
 		if out > 0.0:
 			v -= n * out * 1.6
@@ -205,14 +206,21 @@ func fly(dir: Vector2, dt: float):
 	return used
 
 ## Radius of the flight-control border around the station.
+## The flight area is a circle round the planet: the whole ring and open
+## space beyond it (it used to be a small circle round the station).
+const BORDER_MARGIN := 1400.0
+
 func border() -> float:
-	return float(g.db.planets[int(g.S.current)].radius) + 400.0
+	return float(g.rocks.ring(int(g.S.current)).out) + BORDER_MARGIN
+
+func border_centre() -> Vector2:
+	return g.rocks.ring(int(g.S.current)).c
 
 var border_hit := 0.0      # 1 on contact, fades; drives the shimmer
 
 ## Fuel needed to fly home from here at cruise, with a margin.
 func fuel_to_home() -> float:
-	return g.S.player.length() / maxf(1.0, float(st.top)) * float(st.burn) * 1.25 + 2.0
+	return g.fuel.pump_dist() / maxf(1.0, float(st.top)) * float(st.burn) * 1.25 + 2.0
 
 func brownout_factor() -> float:
 	return brownout

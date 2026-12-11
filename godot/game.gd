@@ -12,6 +12,7 @@ const Factions = preload("res://src/factions.gd")
 const Combat = preload("res://src/combat.gd")
 const CombatView = preload("res://src/combat_view.gd")
 const Galaxy = preload("res://src/galaxy.gd")
+const Discoveries = preload("res://src/discoveries.gd")
 const GalaxySim = preload("res://src/galaxy_sim.gd")
 const Scenes = preload("res://src/scenes.gd")
 const Colonies = preload("res://src/colonies.gd")
@@ -55,6 +56,7 @@ var claims
 var factions
 var combat
 var combat_view
+var discoveries             # seeded points of interest round each ring
 var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
@@ -142,7 +144,7 @@ const ACTION_NAMES := {
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
 }
 
 func _ready():
@@ -173,6 +175,7 @@ func _ready():
 	trade = Trade.new(self)
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
+	discoveries = Discoveries.new(self)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)
@@ -405,8 +408,18 @@ func _ready():
 		if args[i] == "--border":
 			# dev: ram the flight-control border to show the shimmer
 			var lim: float = ship.border()
-			S.player = Vector2.from_angle(-0.9) * (lim - 30.0)
+			S.player = ship.border_centre() + Vector2.from_angle(-0.9) * (lim - 30.0)
 			S.velocity = Vector2.from_angle(-0.9) * 400.0
+			camera.position = S.player
+		if args[i] == "--poi" and i + 1 < args.size():
+			# dev: park beside discovery N of this system
+			var pl: Array = discoveries.pois(int(S.current))
+			var pp: Dictionary = pl[int(args[i + 1]) % pl.size()]
+			S.player = pp.p + Vector2(160, 60)
+			camera.position = S.player
+		if args[i] == "--farside":
+			# dev: the far side of the ring, opposite the station
+			S.player = Vector2(rocks.ring(int(S.current)).c) * 2.0 + Vector2(0, -float(rocks.ring(int(S.current)).w) * 0.2)
 			camera.position = S.player
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
@@ -686,15 +699,28 @@ func reset_progress():
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 	if OS.has_feature("web"):
-		# user:// lives in the browser's IndexedDB; writing a file schedules the
-		# sync that also carries the deletions over, so leave an empty
-		# placeholder (it loads as "no save") and give the sync time to finish.
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		if f:
-			f.store_var({})
-			f.close()
-		await get_tree().create_timer(1.5).timeout
-		JavaScriptBridge.eval("location.reload()")
+		# user:// is a copy in memory of the browser's IndexedDB, and Godot
+		# does not reliably copy deletions back before the page goes away.
+		# Delete the save records from IndexedDB directly, then reload once
+		# the deletion has committed.
+		var keys: Array = []
+		for e in ["", ".bak1", ".bak2", ".tmp"]:
+			keys.append(ProjectSettings.globalize_path(path + e))
+		JavaScriptBridge.eval("""(function(keys){
+			var done = function(){ location.reload(); };
+			try {
+				var req = indexedDB.open('/userfs');
+				req.onerror = done;
+				req.onsuccess = function(){
+					try {
+						var tx = req.result.transaction('FILE_DATA', 'readwrite');
+						var st = tx.objectStore('FILE_DATA');
+						keys.forEach(function(k){ st.delete(k); });
+						tx.oncomplete = done; tx.onerror = done; tx.onabort = done;
+					} catch (e) { done(); }
+				};
+			} catch (e) { done(); }
+		})(%s);""" % JSON.stringify(keys))
 	else:
 		get_tree().reload_current_scene()
 
@@ -924,6 +950,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	ship.transfer(dt, unload)
 	ship.power(dt, shooting, thrusting, pulling)
 	fuel.step(dt)
+	discoveries.step(wi, S.player)
 	var dock_r := 80.0 if home.key == "hub" else 55.0
 	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
 		var n := total(S.cargo)

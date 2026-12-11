@@ -2,6 +2,29 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.10.0 (2026-12-11)
+
+- The trade exchange is now a big walkable showroom hall: a hero ship turns on a central pad under a ring light, and an upper deck has the dock gate, a noodle bar, a lounge and giant screens
+- Each brand has its own compact shop on a round platform, with one big display, its range on plinths and the till at the front: Outfitter, Rustbanner Works, Concord Yards, Drone Fleets and Habitat Works
+- Wide stairs to the upper deck, and you now walk up them instead of passing underneath
+- The whole interior is voxel built, and floors are drawn once instead of every frame so the exchange runs smoother in the browser
+- Much bigger roaming area: you can now fly the whole asteroid ring round each planet and well out into open space beyond it, instead of a small circle round the station.
+- Every system hides eight discoveries spread round the ring and out in open space: derelict hulks (credits and fuel), signal caches (a spill of the planet's rarest ore) and rich veins (five rare rocks). Fly close to claim one.
+- Field depots and sector outposts now refuel your ship at half the station's rate, so long trips round the ring don't strand you.
+- The minimap now follows your ship, shows undiscovered signals, and points back to the station when it's off the map.
+
+## v0.9.0 (2026-12-11)
+
+- New neon HUD layout. A pilot card (top-left) shows your ship, flight mode, cargo, fuel, energy and heat. A tracker pins your contracts and galaxy share. Credits, RP, BP and stock sit in a ledger above the minimap, with Overlay and Map buttons below it.
+- The column of window buttons is replaced by a command bar of seven hubs along the bottom: Ship, Fleet, Industry, Research, Factions, Galaxy and Exchange. Each hub's window shows only its own tabs, and the old keys (B, J, C, Y, L) still jump straight to their tab.
+- Alerts for raids, the Vharr offensive, low fuel and debt now appear as hazard-striped cards in the bottom-right.
+- The event log has colour-coded markers.
+- Shopping happens only in person at an exchange. Away from one, shop lists and buy buttons are hidden, and the Exchange hub (K) opens a buyer's guide. It recommends what's worth buying next and can route you to the right shop.
+
+## v0.8.1 (2026-12-11)
+
+- Fixed Reset progress in the browser version: it now really erases your save, so the game restarts fresh instead of loading your old progress.
+
 ## v0.8.0 (2026-12-11)
 
 - New: drone racing. Press L (or Menu → Drone racing) to buy a racing drone and race it around the Shardline Circuit against three faction rivals for prize money, in a chase view behind your drone.

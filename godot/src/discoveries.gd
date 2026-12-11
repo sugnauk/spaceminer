@@ -1,0 +1,131 @@
+extends RefCounted
+## Discoveries: seeded points of interest spread round each system's ring and
+## the open space beyond it, so the larger flight area has things to find.
+## Positions come from the planet's seed (nothing to save); only the ids of
+## the ones already found are stored, in w["pois_found"].
+
+var g
+var cache := {}   # wi -> Array of poi dicts
+
+const COUNT := 8
+const PICK_R := 90.0          # fly this close to claim one
+const NEAR_STATION := 0.4     # radians either side of the station kept clear
+const KINDS := {
+	"derelict": {"name": "Derelict hulk", "col": "#9fd3ff"},
+	"cache": {"name": "Signal cache", "col": "#ffd27a"},
+	"vein": {"name": "Rich vein", "col": "#c79bff"},
+}
+
+func _init(game):
+	g = game
+
+## The points of interest of a world, found or not.
+func pois(wi: int) -> Array:
+	if cache.has(wi):
+		return cache[wi]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(g.db.planets[wi].seed) * 7919 + 17
+	var rg: Dictionary = g.rocks.ring(wi)
+	var c: Vector2 = rg.c
+	var out := float(rg.out)
+	var lim: float = out + g.ship.BORDER_MARGIN
+	var list: Array = []
+	for k in range(COUNT):
+		# spread evenly round the planet with jitter, skipping the station's arc
+		var span := TAU - NEAR_STATION * 2.0
+		var off := NEAR_STATION + span * (float(k) + rng.randf_range(0.15, 0.85)) / float(COUNT)
+		var ang: float = g.rocks.base_angle() + off
+		var outer := rng.randf() < 0.45
+		var r: float
+		if outer:
+			r = rng.randf_range(out + 250.0, lim - 250.0)
+		else:
+			r = rng.randf_range(float(rg["in"]) + 40.0, out - 40.0)
+		var roll := rng.randf()
+		var kind := "derelict" if roll < 0.4 else ("cache" if roll < 0.75 else "vein")
+		list.append({"id": k, "kind": kind, "p": (c + Vector2.from_angle(ang) * r).round(), "outer": outer})
+	cache[wi] = list
+	return list
+
+func found(wi: int) -> Array:
+	var w: Dictionary = g.S.worlds[wi]
+	if not w.has("pois_found"):
+		w["pois_found"] = []
+	return w.pois_found
+
+func is_found(wi: int, id: int) -> bool:
+	return found(wi).has(id)
+
+func open(wi: int) -> Array:
+	var res: Array = []
+	for p in pois(wi):
+		if not is_found(wi, int(p.id)):
+			res.append(p)
+	return res
+
+## Credits a derelict is worth on this world.
+func salvage_value(wi: int) -> float:
+	return roundf(150.0 + 70.0 * g.db.rank(wi))
+
+## Called every frame with the player's position.
+func step(wi: int, pos: Vector2):
+	if g.S.worlds[wi].get("stub", false):
+		return
+	for p in pois(wi):
+		if pos.distance_to(p.p) < PICK_R and not is_found(wi, int(p.id)):
+			claim(wi, p)
+
+func claim(wi: int, p: Dictionary):
+	found(wi).append(int(p.id))
+	var w: Dictionary = g.S.worlds[wi]
+	var pl: Dictionary = g.db.planets[wi]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(pl.seed) + int(p.id) * 131
+	var msg := ""
+	match str(p.kind):
+		"derelict":
+			var v := salvage_value(wi)
+			g.S.credits = float(g.S.credits) + v
+			g.S.fuel = minf(g.fuel.cap(), float(g.S.fuel) + g.fuel.cap() * 0.25)
+			msg = "Derelict salvaged: +%d cr and a quarter tank of fuel" % int(v)
+		"cache":
+			# the planet's rarest resource spills out around the cache
+			var t := rarest(pl.resources)
+			g.rocks.burst(w, p.p, t, 18 + int(g.db.rank(wi)) * 2, 60.0)
+			msg = "Signal cache cracked: %s spilled out" % g.db.res(t).name
+		"vein":
+			var t := rarest(pl.resources)
+			for i in range(5):
+				var q: Vector2 = p.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 140.0)
+				var size := rng.randf_range(26.0, 44.0)
+				g.rocks.add_rock(w, q, size, t, -1, roundi(size / 2.0 + 8), wi, rng, true)
+			g.rocks.rebuild(wi)
+			msg = "Rich vein charted: five %s rocks" % g.db.res(t).name
+	g.S.stats["discoveries"] = int(g.S.stats.get("discoveries", 0)) + 1
+	g.notify(msg, Color(KINDS[p.kind].col))
+	if not g.smoke:
+		g.float_text(p.p, KINDS[p.kind].name.to_upper(), Color(KINDS[p.kind].col))
+
+func rarest(list: Array) -> int:
+	var best := int(list[0])
+	for t in list:
+		if g.db.rarity(int(t)) > g.db.rarity(best):
+			best = int(t)
+	return best
+
+## World view: a pulsing beacon on each open point of interest in view.
+func draw(d, wi: int):
+	var ci = d.ci
+	for p in open(wi):
+		if not d.visible(p.p, 60):
+			continue
+		var col := Color(KINDS[p.kind].col)
+		# sized in screen pixels so the beacon reads at any zoom
+		var k := 1.0 / maxf(0.3, g.zoom)
+		var s := (12.0 + sin(g.time * 3.0 + float(p.id)) * 2.5) * k
+		var pts := PackedVector2Array([p.p + Vector2(0, -s), p.p + Vector2(s, 0), p.p + Vector2(0, s), p.p + Vector2(-s, 0), p.p + Vector2(0, -s)])
+		ci.draw_polyline(pts, col, 2.0 * k)
+		ci.draw_circle(p.p, 3.0 * k, col)
+		var ping := fmod(g.time * 0.6 + float(p.id) * 0.13, 1.0)
+		ci.draw_arc(p.p, s * (1.2 + ping * 2.5), 0, TAU, 32, Color(col, 0.5 * (1.0 - ping)), 1.5 * k)
+		d.label(p.p + Vector2(0, -s - 8.0 * k), KINDS[p.kind].name.to_upper(), col, 12)

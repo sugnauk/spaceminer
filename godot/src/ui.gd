@@ -70,9 +70,10 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"]]
+	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
+	["racing", "Racing", "L"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -258,19 +259,57 @@ func make_theme() -> Theme:
 
 # ------------------------------------------------------------- helpers
 
-## Purchases happen only at a trade exchange, in person. Away from one, a buy
-## button becomes a route button: autopilot to the nearest exchange and arrive
-## at the shop (zone) that sells it. Free actions (fitting owned gear, flying
-## an owned hull) stay available everywhere.
-func shop_gate(b: Button, zone: String, purchase: bool, price := "") -> Button:
-	if not purchase or g.exchange == null or g.exchange.can_buy():
-		return b
-	var name: String = g.exchange.zone_name(zone)
-	var r := btn((price + "  ›  " if price != "" else "") + "Route to " + name, func(): g.exchange.route_to(zone), false,
-		"Sold in person at a trade exchange (" + name + "). Click to autopilot to the nearest one and dock at the shop.", 8)
-	r.custom_minimum_size = b.custom_minimum_size
-	r.add_theme_color_override("font_color", C_CYAN)
-	return r
+## Purchases happen only in person, at a shop terminal inside a trade
+## exchange. Away from one, buy buttons and unowned items are hidden and the
+## window points to the buyer's guide [K], which can route you to the shop.
+## Free actions (fitting owned gear, flying an owned hull) work everywhere.
+func remote_shop() -> bool:
+	return g.exchange != null and not g.exchange.can_buy()
+
+func shop_gate(b: Button, _zone: String, purchase: bool, _price := "") -> Button:
+	if purchase and remote_shop():
+		b.visible = false
+	return b
+
+## One line in place of a shop list: where to buy, plus guide and route links.
+func guide_note(zone: String, what: String) -> HBoxContainer:
+	var name: String = g.exchange.zone_name(zone) if g.exchange != null else "the exchange"
+	var t := wrap_lbl(what + " are bought in person at " + name + ", inside a trade exchange.", 8, C_CYAN, 420)
+	var gb := btn("Buyer's guide  [K]", func(): open("guide"), false, "What is worth buying next", 8)
+	var rb := btn("Route to " + name, func(): g.exchange.route_to(zone); close(), false, "Autopilot to the nearest exchange and walk in at this shop", 8)
+	rb.add_theme_color_override("font_color", C_CYAN)
+	return hbox([t, gb, rb])
+
+## Buyer's guide: what is worth buying next, with a route to each shop.
+func build_guide():
+	if g.exchange == null:
+		body.add_child(lbl("No exchange is reachable yet.", 8, C_DIM))
+		return
+	if g.exchange.can_buy():
+		body.add_child(wrap_lbl("You are inside the exchange. Walk up to a shop terminal to buy.", 16, C_CYAN, 760))
+	else:
+		body.add_child(wrap_lbl("Ships, gear, drones and station modules are sold in person at the trade exchanges. Here is what is worth buying next for how you play right now. Pick one to fly there: autopilot takes you to the nearest exchange and you walk in at the right shop.", 8, C_DIM, 760))
+		var rb := btn("Route to the nearest exchange", func(): g.exchange.route_to("outfit"); close(), false, "", 16)
+		rb.add_theme_color_override("font_color", C_CYAN)
+		body.add_child(rb)
+	body.add_child(header("Worth buying next"))
+	var adv: Array = g.exchange.advice()
+	if adv.is_empty():
+		body.add_child(lbl("Nothing stands out right now. Keep mining and check back.", 8, C_DIM))
+	var cr := float(g.S.credits)
+	for i in range(adv.size()):
+		var a: Dictionary = adv[i]
+		var price := float(a.price)
+		var afford := cr >= price
+		var num := lbl(str(i + 1), 16, C_ACC)
+		num.custom_minimum_size.x = 24
+		var info := vbox([lbl(str(a.title), 16, Color.WHITE), wrap_lbl(str(a.why), 8, C_DIM, 520),
+			lbl(str(a.shop) + "  •  " + g.fmt(price) + " CR" + ("" if afford else "  (need " + g.fmt(price - cr) + " more)"), 8, C_GOLD if afford else C_DIM)])
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := btn("Route to " + str(a.shop), func(): g.exchange.route_to(str(a.zone)); close(), g.exchange.can_buy(), "", 8)
+		b.add_theme_color_override("font_color", C_CYAN)
+		b.custom_minimum_size.x = 190
+		body.add_child(hbox([num, info, b]))
 
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
@@ -386,28 +425,98 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 
 # ------------------------------------------------------------------ HUD
 
+## Command hubs: one button each on the command bar; each hub's window shows
+## only its own sub-tabs. The old per-window keys still open their sub-tab.
+const HUBS := [
+	["ship", "Ship", "U", ["upgrades", "shipyard"]],
+	["fleet", "Fleet", "N", ["fleet", "military"]],
+	["industry", "Industry", "I", ["industry"]],
+	["research", "Research", "T", ["research"]],
+	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
+	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
+	["exchange", "Exchange", "K", ["guide", "market"]],
+]
+var left_col: VBoxContainer
+var ledger: PanelContainer
+var ship_name: Label
+var ship_sub: Label
+var tracker: PanelContainer
+var tracker_rows: VBoxContainer
+var alerts: VBoxContainer
+var alert_cards: Array = []
+var hub_btns := {}
+var cmd_bar: PanelContainer
+var corp_row: HBoxContainer
+var corp_lbl: Label
+var corp_bar
+
+func hub_of(t: String) -> String:
+	for h in HUBS:
+		if t in h[3]:
+			return h[0]
+	return ""
+
+func hud_card() -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pc
+
+## Neon HUD. Each zone has one job: pilot card (your ship, top-left),
+## tracker (pinned goals), location (top-centre), ledger and minimap
+## (top-right), alerts (bottom-right), tutorial / context line and the
+## event log (bottom), and the command bar of hubs (bottom-centre).
 func build_hud():
-	var left := PanelContainer.new()
+	left_col = VBoxContainer.new()
+	left_col.position = Vector2(8, 8)
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_col.add_theme_constant_override("separation", 8)
+	root.add_child(left_col)
+	# pilot card
+	var left := hud_card()
 	hud_panel = left
-	left.position = Vector2(8, 8)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(left)
+	left_col.add_child(left)
 	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 3)
 	left.add_child(lv)
-	hud_left = title_lbl("", 16, C_GOLD)
-	lv.add_child(hud_left)
-	hud_sub = lbl("", 8, C_DIM)
-	lv.add_child(hud_sub)
-	for k in [["cargo", "CARGO", "#ffb43c"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"], ["fuel", "FUEL", "#8fe07a"], ["mastery", "MASTERY", "#b98cff"]]:
-		var l := lbl(k[1], 8, C_DIM)
-		l.add_theme_font_override("font", ui_bold)
-		l.custom_minimum_size.x = 60
-		var b := bar(150, 9, Color(k[2]))
+	ship_name = lbl("", 16, Color.WHITE)
+	ship_name.add_theme_font_override("font", ui_caps)
+	lv.add_child(ship_name)
+	ship_sub = lbl("", 8, C_DIM)
+	lv.add_child(ship_sub)
+	for k in [["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"]]:
+		var l := lbl(k[1], 8, Color("#8fd8ff"))
+		l.add_theme_font_override("font", ui_caps)
+		l.custom_minimum_size.x = 62
+		var b := bar(150, 8, Color(k[2]))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var v := lbl("", 8, C_TEXT)
+		v.custom_minimum_size.x = 56
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bars[k[0]] = [b, v]
 		lv.add_child(hbox([l, b, v]))
 	hud_ship = lv
+	# tracker: pinned goals
+	tracker = hud_card()
+	left_col.add_child(tracker)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 2)
+	tracker.add_child(tv)
+	var th := lbl("TRACKER", 8, C_ACC)
+	th.add_theme_font_override("font", ui_caps)
+	tv.add_child(th)
+	tracker_rows = VBoxContainer.new()
+	tracker_rows.add_theme_constant_override("separation", 2)
+	tv.add_child(tracker_rows)
+	for i in range(3):
+		var dot := ColorRect.new()
+		dot.custom_minimum_size = Vector2(6, 6)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var tl := lbl("", 8, C_TEXT)
+		tl.custom_minimum_size.x = 230
+		tl.clip_text = true
+		var tr := lbl("", 8, C_TEXT)
+		tracker_rows.add_child(hbox([dot, tl, tr]))
+	# location
 	var top := VBoxContainer.new()
 	top_bar = top
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -426,35 +535,68 @@ func build_hud():
 	cc.add_child(clear_bar)
 	top.add_child(cc)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# ledger and minimap
 	var right := VBoxContainer.new()
 	right_col = right
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right.position = Vector2(-188, 8)
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.add_theme_constant_override("separation", 10)
 	root.add_child(right)
+	ledger = hud_card()
+	right.add_child(ledger)
+	var gv := VBoxContainer.new()
+	gv.add_theme_constant_override("separation", 0)
+	ledger.add_child(gv)
+	hud_left = title_lbl("", 16, C_GOLD)
+	gv.add_child(hud_left)
+	hud_sub = lbl("", 8, C_DIM)
+	gv.add_child(hud_sub)
+	# corporation level (filled by g.goals.corp_level() when that exists)
+	corp_lbl = lbl("", 8, Color("#8fd8ff"))
+	corp_lbl.add_theme_font_override("font", ui_caps)
+	corp_bar = bar(90, 6, C_CYAN)
+	corp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	corp_row = hbox([corp_lbl, corp_bar])
+	corp_row.hide()
+	gv.add_child(corp_row)
 	minimap = Minimap.new(g)
 	right.add_child(minimap)
+	var mrow := HBoxContainer.new()
+	mrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	mrow.add_theme_constant_override("separation", 4)
+	right.add_child(mrow)
+	var ob := btn("Overlay O", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8)
+	ob.icon = Style.icon("overlay", C_ACC, 1)
+	mrow.add_child(ob)
+	mrow.add_child(btn("Map M", func(): toggle("galaxy"), false, "Galaxy map", 8))
+	# command bar
+	cmd_bar = PanelContainer.new()
+	cmd_bar.anchor_left = 0.5
+	cmd_bar.anchor_right = 0.5
+	cmd_bar.anchor_top = 1.0
+	cmd_bar.anchor_bottom = 1.0
+	cmd_bar.offset_bottom = -6
+	cmd_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	cmd_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(cmd_bar)
 	dock = VBoxContainer.new()
-	right.add_child(dock)
-	for t in TABS:
-		var b := btn(t[1] + " [" + t[2] + "]", func(): toggle(t[0]), false, "", 8)
-		b.custom_minimum_size.x = 176
-		b.icon = Style.icon(TAB_ICONS.get(t[0], "alert"), C_ACC, 2)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		dock.add_child(b)
-	var ob := btn("Overlay [O]", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8)
-	ob.icon = Style.icon("overlay", C_ACC, 2)
-	ob.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	dock.add_child(ob)
-	var mb := btn("Menu [Esc]", func(): escape(), false, "", 8)
-	mb.icon = Style.icon("menu", C_ACC, 2)
-	mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	dock.add_child(mb)
+	cmd_bar.add_child(dock)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	dock.add_child(row)
+	for h in HUBS:
+		var hb := hub_button(h[0], h[1], h[2], func(): toggle(h[3][0]))
+		hub_btns[h[0]] = hb
+		row.add_child(hb)
+	row.add_child(hub_button("menu", "Menu", "Esc", func(): escape()))
+	# event log
 	notes = VBoxContainer.new()
 	notes.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	notes.position = Vector2(10, -150)
 	notes.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notes.add_theme_constant_override("separation", 1)
 	root.add_child(notes)
 	tut = lbl("", 16, C_GOLD)
 	tut.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -462,6 +604,33 @@ func build_hud():
 	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(tut)
+	# alerts: hazard-striped cards, bottom-right
+	alerts = VBoxContainer.new()
+	alerts.anchor_left = 1.0
+	alerts.anchor_right = 1.0
+	alerts.anchor_top = 1.0
+	alerts.anchor_bottom = 1.0
+	alerts.offset_right = -10
+	alerts.offset_bottom = -80
+	alerts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	alerts.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	alerts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alerts.add_theme_constant_override("separation", 6)
+	root.add_child(alerts)
+	for i in range(3):
+		var card := PanelContainer.new()
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var row2 := HBoxContainer.new()
+		var hz := Style.hazard_rect(C_ACC, 8)
+		row2.add_child(hz)
+		var al := lbl("", 8, C_TEXT)
+		al.custom_minimum_size.x = 250
+		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row2.add_child(al)
+		card.add_child(row2)
+		card.hide()
+		alerts.add_child(card)
+		alert_cards.append([card, hz, al])
 	# out of fuel prompt
 	strand_box = VBoxContainer.new()
 	strand_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -515,12 +684,101 @@ func build_hud():
 	bp.visible = false
 	bottleneck.set_meta("panel", bp)
 
+## Command bar button: glowing hub icon over the hub name, key hint in the corner.
+func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
+	var b := btn(text.to_upper(), cb, false, text + "  [" + key + "]", 8)
+	b.icon = Style.icon(id, C_ACC, 2)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.custom_minimum_size = Vector2(74 if id != "menu" else 58, 50)
+	b.add_theme_font_override("font", ui_caps)
+	b.add_theme_font_size_override("font_size", fs(8) - 3)
+	var k := lbl(key, 8, Color("#bff6ff"))
+	k.add_theme_font_size_override("font_size", fs(8) - 4)
+	k.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	k.position = Vector2(-4 - 8.0 * key.length(), 1)
+	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(k)
+	return b
+
+## Show the alert cards: raids, the Vharr offensive, fuel and debt.
+func update_alerts():
+	var S: Dictionary = g.S
+	var list: Array = []
+	var w: Dictionary = g.world()
+	var r: Dictionary = w.get("raid", {})
+	if r.get("warned", false) and r.has("fac"):
+		list.append([C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet [N]" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t)))]])
+	var eg = g.get("endgame")
+	if eg != null:
+		var a: Dictionary = eg.state().arc
+		if not a.is_empty() and not a.get("done", false) and int(a.get("wi", -1)) >= 0:
+			list.append([C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
+	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
+	if low and not g.fuel.stranded():
+		list.append([C_ACC, "BINGO FUEL  •  not enough to get home\n[R] return now"])
+	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
+		list.append([C_ACC, "FUEL %d%%  •  [R] return to refuel" % int(g.fuel.frac() * 100.0)])
+	if float(S.credits) < 0.0:
+		list.append([C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
+	for i in range(alert_cards.size()):
+		var c: Array = alert_cards[i]
+		if i < list.size():
+			c[0].show()
+			var col: Color = list[i][0]
+			if c[1].get_meta("col", Color.BLACK) != col:
+				c[1].texture = Style.hazard(col)
+				c[1].set_meta("col", col)
+			c[2].text = list[i][1]
+			c[2].add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.35))
+		else:
+			c[0].hide()
+
+## Tracker: up to three pinned goals (contracts, galaxy share, races).
+func update_tracker():
+	var rows: Array = []
+	# goal chains from the progression system come first, when it exists:
+	# g.goals.tracker_lines() -> [{text, progress 0..1, value_text, color}]
+	var gl = g.get("goals")
+	if gl != null and gl.has_method("tracker_lines"):
+		for e in gl.tracker_lines():
+			if rows.size() >= 2:
+				break
+			var v: String = str(e.get("value_text", ""))
+			if v == "" and e.has("progress"):
+				v = "%d%%" % int(float(e.progress) * 100.0)
+			rows.append([e.get("color", C_ACC), str(e.get("text", "")), v])
+	if gl != null and gl.has_method("corp_level"):
+		var cl: Dictionary = gl.corp_level()
+		corp_row.show()
+		corp_lbl.text = "CORP LV %d" % int(cl.get("level", 1))
+		corp_bar.value = float(cl.get("frac", 0.0))
+		corp_bar.queue_redraw()
+	var con = g.S.get("contracts", {})
+	if typeof(con) == TYPE_DICTIONARY:
+		for o in con.get("active", []):
+			if rows.size() >= 2:
+				break
+			if rows.size() < 3:
+				rows.append([C_GOLD, str(o.get("text", "Contract")), ""])
+	var eg = g.get("endgame")
+	if eg != null and rows.size() < 3:
+		rows.append([C_CYAN, "Galaxy share", "%.1f%%" % (eg.galaxy_share() * 100.0)])
+	for i in range(tracker_rows.get_child_count()):
+		var row: HBoxContainer = tracker_rows.get_child(i)
+		row.visible = i < rows.size()
+		if i < rows.size():
+			row.get_child(0).color = rows[i][0]
+			row.get_child(1).text = rows[i][1]
+			row.get_child(2).text = rows[i][2]
+	tracker.visible = not rows.is_empty() and not g.touch
+
 ## On the small touch layout the status panel fills the top-left, so the
 ## planet title and tutorial line centre on the free space beside it.
 func place_top():
 	var cx: float = root.size.x / 2.0
 	if g.touch:
-		var lo: float = hud_panel.position.x + hud_panel.size.x + 6.0
+		var lo: float = hud_panel.global_position.x + hud_panel.size.x * ui_scale + 6.0
 		var hi: float = right_col.global_position.x - 6.0
 		cx = (lo + hi) / 2.0
 		tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -541,14 +799,14 @@ func refresh_hud():
 	else:
 		hud_left.text = g.fmt(shown_credits) + " CR"
 		hud_left.add_theme_color_override("font_color", C_GOLD)
-	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP  •  stock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  royalties " + g.fmt(g.royalty()) + "/s"
+	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP" + ("" if g.touch else "\nstock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  +" + g.fmt(g.royalty()) + "/s")
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
 	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
 	var fu: float = g.fuel.frac()
-	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and S.player.length() > g.fuel.DOCK_R * 3.0
+	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	var ftxt := str(int(S.fuel))
 	if g.rescue_active():
 		ftxt = "TOW"
@@ -566,12 +824,6 @@ func refresh_hud():
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
 		strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  [R]")
-	var lvl: int = g.progress.mastery_level()
-	var th: Array = g.progress.thresholds()
-	var xp := float(g.progress.mastery().xp)
-	var lo := 0.0 if lvl == 0 else float(th[lvl - 1])
-	var hi := float(th[mini(lvl, th.size() - 1)])
-	set_bar("mastery", 1.0 if lvl >= 5 else (xp - lo) / maxf(1.0, hi - lo), "Lv " + str(lvl))
 	var wi := int(S.current)
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
@@ -580,6 +832,20 @@ func refresh_hud():
 	clear_bar.value = g.rocks.clearance(wi)
 	clear_bar.queue_redraw()
 	var h: Dictionary = g.db.hull(int(S.hull_id))
+	ship_name.text = str(h.name).to_upper() + "  ·  " + str(h.get("role", ""))
+	ship_sub.text = ("Assist" if g.settings.get("assist", true) else "Inertial") + " flight  •  " + g.ship.E("weapon").name + \
+		("  •  AUTOPILOT" if g.ship.autopilot else "") + ("  •  PAUSED" if g.paused else "") + ("  •  Mastery " + str(g.progress.mastery_level()) if g.progress.mastery_level() > 0 else "")
+	update_alerts()
+	update_tracker()
+	var open_hub := hub_of(tab) if win.visible else ""
+	for k in hub_btns:
+		var hb: Button = hub_btns[k]
+		if k == open_hub:
+			hb.add_theme_stylebox_override("normal", theme_res.get_stylebox("hover", "Button"))
+			hb.add_theme_color_override("font_color", C_ACC)
+		else:
+			hb.remove_theme_stylebox_override("normal")
+			hb.remove_theme_color_override("font_color")
 	hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
 		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
 	tut.text = g.progress.tutorial_text()
@@ -598,6 +864,7 @@ func refresh_hud():
 	bp.visible = g.overlay
 	if g.overlay:
 		bottleneck.text = diagnose(wi)
+	alerts.offset_bottom = -80.0 - (bp.size.y + 8.0 if bp.visible and not g.touch else 0.0)
 
 func set_bar(k: String, v: float, text: String):
 	var b: Bar = bars[k][0]
@@ -657,7 +924,12 @@ func diagnose(wi: int) -> String:
 var note_items: Array = []
 
 func notify(text: String, col := C_TEXT, secs := 6.0):
-	var l := lbl(text, 8, col)
+	var pip := ColorRect.new()
+	pip.color = col if col != C_TEXT else C_CYAN
+	pip.custom_minimum_size = Vector2(5, 5)
+	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var l := hbox([pip, lbl(text, 8, col)])
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notes.add_child(l)
 	note_items.append([l, secs])
 	while note_items.size() > (4 if g.touch else 7):
@@ -670,7 +942,7 @@ func tick(dt: float):
 	refresh_hud()
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
-		var l: Label = n[0]
+		var l: Control = n[0]
 		l.modulate.a = clampf(float(n[1]), 0.0, 1.0)
 		if float(n[1]) <= 0:
 			note_items.erase(n)
@@ -706,13 +978,37 @@ func apply_touch():
 	portrait.theme = theme_res
 	touch_ctrl.visible = t
 	dock.visible = not t
+	cmd_bar.visible = not t
+	alerts.visible = not t
+	right_col.get_child(2).visible = not t
+	# on touch the credits ride in the pilot card (the right column holds
+	# the touch buttons under the minimap); on desktop they get the ledger
+	var into: Node = hud_ship if t else ledger.get_child(0)
+	for i in range(2):
+		var n: Control = [hud_left, hud_sub][i]
+		if n.get_parent() != into:
+			n.get_parent().remove_child(n)
+			into.add_child(n)
+			into.move_child(n, i)
+	ledger.visible = not t
+	# the compact touch card keeps to credits and gauges
+	ship_name.visible = not t
+	ship_sub.visible = not t
+	while note_items.size() > (4 if t else 7):
+		var o: Array = note_items.pop_front()
+		o[0].queue_free()
+	# windows sit between the top HUD and the command bar on desktop
+	win.anchor_top = 0.1 if t else 0.0
+	win.anchor_bottom = 0.9 if t else 1.0
+	win.offset_top = 0.0 if t else 92.0
+	win.offset_bottom = 0.0 if t else -96.0
 	resize_text(root)
 	var ms := 112.0 if t else 176.0
 	minimap.custom_minimum_size = Vector2(ms, ms)
 	minimap.size = Vector2(ms, ms)
 	right_col.offset_left = -(ms + 12.0)
 	right_col.offset_right = -8.0
-	hint.visible = not t
+	hint.visible = false
 	# offsets (not position) so the layout holds whatever the root size is
 	tut.anchor_left = 0.5
 	tut.anchor_right = 0.5
@@ -727,8 +1023,8 @@ func apply_touch():
 	else:
 		tut.anchor_top = 1.0
 		tut.anchor_bottom = 1.0
-		tut.offset_top = -56
-		tut.offset_bottom = -40
+		tut.offset_top = -128
+		tut.offset_bottom = -112
 		tut.autowrap_mode = TextServer.AUTOWRAP_OFF
 		tut.custom_minimum_size.x = 0
 		tut.add_theme_font_size_override("font_size", fs(16))
@@ -810,6 +1106,8 @@ func build_window():
 func toggle(t: String):
 	if t == "command":
 		t = last_tab
+	elif t == "market":
+		t = "guide"
 	if win.visible and tab == t:
 		close()
 	else:
@@ -817,7 +1115,7 @@ func toggle(t: String):
 
 func open(t: String):
 	tab = t
-	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military", "colonies", "goals"]:
+	if hub_of(t) != "":
 		last_tab = t
 	win.show()
 	refresh()
@@ -849,10 +1147,15 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
+	var hub := hub_of(tab)
+	for h in HUBS:
+		if h[0] == hub:
+			win_title.text = str(h[1]).to_upper() + "  //  " + str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
+		tb.visible = hub != "" and hub_of(k) == hub
 		if k == tab:
 			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, true))
 			tb.add_theme_stylebox_override("hover", Style.tab_line(C_ACC, true))
@@ -874,6 +1177,7 @@ func refresh():
 		"colonies": build_colonies()
 		"goals": build_goals()
 		"racing": build_racing()
+		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -884,6 +1188,8 @@ func refresh():
 
 func build_upgrades():
 	body.add_child(wrap_lbl("Upgrades improve your own ship and the whole fleet. Costs grow per level.", 8, C_DIM, 600))
+	if remote_shop():
+		body.add_child(guide_note("outfit", "Upgrades"))
 	for u in g.db.data.UP:
 		var lvl := int(g.S.upgrades[u.key])
 		var cost: int = g.price(u.base, u.grow, lvl)
@@ -914,8 +1220,11 @@ func hull_stats(i: int) -> Dictionary:
 		"Turn rate": float(h.turn), "Weapon mounts": float(h.mounts), "Companions": float(h.drones), "Cooling x": float(h.cool), "Reactor x": float(h.energy), "Mass": float(h.mass)}
 
 func build_shipyard():
-	if sel_hull < 0:
+	var remote := remote_shop()
+	if sel_hull < 0 or (remote and not g.S.hull_owned.has(sel_hull)):
 		sel_hull = int(g.S.hull_id)
+	if remote:
+		body.add_child(guide_note("yard", "New hulls and equipment"))
 	var cols := HBoxContainer.new()
 	body.add_child(cols)
 	# hull list
@@ -924,12 +1233,19 @@ func build_shipyard():
 	cols.add_child(list)
 	var tiers := ["", "TIER 1 CIVILIAN PROSPECTORS", "TIER 2 COMMERCIAL VESSELS", "TIER 3 SPECIALIST INDUSTRIAL", "TIER 4 HEAVY CAPITAL", "TIER 5 EXOTIC"]
 	for t in range(1, 6):
+		var any := false
+		for i in range(g.db.data.HULLS.size()):
+			any = any or (int(g.db.hull(i).tier) == t and (not remote or g.S.hull_owned.has(i)))
+		if not any:
+			continue
 		list.add_child(lbl(tiers[t], 8, C_ACC))
 		for i in range(g.db.data.HULLS.size()):
 			var h: Dictionary = g.db.hull(i)
 			if int(h.tier) != t:
 				continue
 			var owned: bool = g.S.hull_owned.has(i)
+			if remote and not owned:
+				continue
 			var tag = " [ACTIVE]" if i == int(g.S.hull_id) else (" (owned)" if owned else "  " + g.fmt(g.hull_cost(i)) + " CR")
 			var b := btn(h.name + tag, func(): sel_hull = i, false, h.desc + "\nRole: " + h.role, 8)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -997,6 +1313,8 @@ func build_shipyard():
 	for i in range(items.size()):
 		var e: Dictionary = items[i]
 		var owned3: bool = g.S.owned[sel_slot].has(i)
+		if remote and not owned3 and i != curi:
+			continue
 		var lk: String = g.equip_lock(sel_slot, i)
 		var mats2: Dictionary = e.get("mats", {})
 		var price_t = "ACTIVE" if i == curi else ("Fit" if owned3 else g.fmt(float(e.cost)) + " CR" + ("" if mats2.is_empty() else " + mats"))
@@ -1090,8 +1408,11 @@ func build_fleet_tab():
 	body.add_child(header("Build vehicles"))
 	var fpw: Vector2 = g.industry.power(wi)
 	body.add_child(wrap_lbl("Vehicles draw %d of this planet's %d power (grid demand %d). Each extra vehicle raises every vehicle's draw; an underpowered grid slows the fleet and cuts its mining. Prices climb steeply with each unit of a kind." % [int(g.industry.fleet_power(wi)), int(fpw.x), int(fpw.y)], 8, C_BAD if fpw.x < fpw.y else C_DIM, 600))
-	body.add_child(hbox([lbl("Assign new vehicles to:", 8, C_DIM), option(fleet_names, build_fleet, func(i): build_fleet = i)]))
-	for k in range(g.db.data.UNITS.size()):
+	if remote_shop():
+		body.add_child(guide_note("fleet", "Drones and vehicles"))
+	else:
+		body.add_child(hbox([lbl("Assign new vehicles to:", 8, C_DIM), option(fleet_names, build_fleet, func(i): build_fleet = i)]))
+	for k in range(0 if remote_shop() else g.db.data.UNITS.size()):
 		var u: Dictionary = g.db.unit(k)
 		var cost: int = g.unit_cost(k)
 		var lock: String = g.unit_lock(k)
@@ -1170,9 +1491,11 @@ func build_industry():
 	body.add_child(rb)
 	build_sectors(wi)
 	body.add_child(header("Construct at " + g.db.planets[wi].name))
+	if remote_shop():
+		body.add_child(guide_note("modules", "Station modules"))
 	var grid := GridContainer.new()
 	grid.columns = 3
-	for b in g.db.data.STRUCTURES:
+	for b in ([] if remote_shop() else g.db.data.STRUCTURES):
 		var ok: bool = g.industry.can_build(b.key)
 		var tip: String = b.desc + ("" if ok else "\nRequires research: " + g.db.tech_by_key[b.research].name)
 		var bt := shop_gate(btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8), "modules", ok, b.name + "\n" + g.fmt(float(b.cost)) + " CR")

@@ -26,8 +26,22 @@ func cap() -> float:
 func frac() -> float:
 	return clampf(float(g.S.fuel) / maxf(1.0, cap()), 0.0, 1.0)
 
+## Refuelling points: the station, and (at half rate) every field drop-off
+## (depots and sector outposts), so the whole ring can be worked.
+const DEPOT_R := 70.0
+
+func pump() -> Dictionary:
+	return g.fleet.dropoff(g.world(), g.S.player)
+
+func pump_dist() -> float:
+	return g.S.player.distance_to(pump().p)
+
 func at_station() -> bool:
-	return g.S.player.length() < DOCK_R
+	var pm := pump()
+	return g.S.player.distance_to(pm.p) < (DOCK_R if str(pm.key) == "hub" else DEPOT_R)
+
+func pump_rate() -> float:
+	return REFUEL_RATE if str(pump().key) == "hub" else REFUEL_RATE * 0.5
 
 func stranded() -> bool:
 	return float(g.S.fuel) <= 0.0 and not at_station() and rescue.is_empty()
@@ -47,7 +61,7 @@ func step(dt: float):
 	var c := cap()
 	if at_station() and rescue.is_empty() and float(S.fuel) < c:
 		var before := float(S.fuel)
-		S.fuel = minf(c, before + REFUEL_RATE * dt)
+		S.fuel = minf(c, before + pump_rate() * dt)
 		if before < c * 0.98 and float(S.fuel) >= c and not g.smoke:
 			g.notify("Refuelled", Color("#9be37a"))
 	var f := float(S.fuel)
@@ -58,9 +72,9 @@ func step(dt: float):
 		warned_dry = false
 	if f < c * 0.25 and f > 0.0 and not warned_low:
 		warned_low = true
-		g.notify("Fuel low: return to the station to refuel", Color("#ffb347"))
+		g.notify("Fuel low: refuel at the station or a field depot (R)", Color("#ffb347"))
 		g.audio.play("overheat", S.player)
-	if f > 0.0 and not warned_bingo and S.player.length() > DOCK_R * 3.0 and f < g.ship.fuel_to_home():
+	if f > 0.0 and not warned_bingo and pump_dist() > DOCK_R * 3.0 and f < g.ship.fuel_to_home():
 		warned_bingo = true
 		g.notify("Bingo fuel: not enough to fly home at cruise. Turn back now (R)", Color("#ff8a4a"))
 	if stranded() and not warned_dry:
