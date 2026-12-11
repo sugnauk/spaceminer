@@ -1,4 +1,5 @@
 bump: minor
-- New UI style kit: one shared look for every screen (gunmetal panels, white armour title plates, hazard stripes, status chips, voxel-style icons, vendor tints for shops).
-- Command windows get a white armour title plate and underlined tabs; section headers are cleaner tracked caps.
-- Command buttons now carry pixel icons for each hub.
+- New neon UI style kit: holographic glass panels with glowing cyan keylines and orange corner brackets, lit buttons, glowing gauges, titles and icons, all in the corp orange, white and gunmetal.
+- Command windows get a white armour title plate and underlined tabs; section headers are cleaner tracked caps with a soft glow.
+- Command buttons now carry glowing pixel icons for each hub.
+- Shop panels can re-tint the kit per vendor (blue at neutral exchanges, faction colours at faction vendors).

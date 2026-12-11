@@ -84,7 +84,10 @@ class Bar extends Control:
 		draw_rect(r, back)
 		var w := (size.x - 2.0) * clampf(value, 0.0, 1.0)
 		if w > 0.0:
-			draw_rect(Rect2(Vector2.ONE, Vector2(w, size.y - 2.0)), col.darkened(0.25))
+			# neon bloom around the lit segment
+			draw_rect(Rect2(Vector2(-1, -2), Vector2(w + 4.0, size.y + 4.0)), Color(col.r, col.g, col.b, 0.18))
+			draw_rect(Rect2(Vector2(0, -1), Vector2(w + 2.0, size.y + 2.0)), Color(col.r, col.g, col.b, 0.22))
+			draw_rect(Rect2(Vector2.ONE, Vector2(w, size.y - 2.0)), col.darkened(0.1))
 			draw_rect(Rect2(Vector2.ONE, Vector2(w, maxf(1.0, (size.y - 2.0) * 0.45))), col)
 			# soft emissive bloom at the leading edge
 			draw_rect(Rect2(Vector2(1.0 + w - 2.0, 1.0), Vector2(2.0, size.y - 2.0)), col.lightened(0.5))
@@ -93,7 +96,7 @@ class Bar extends Control:
 		while x < size.x - 1.0:
 			draw_rect(Rect2(Vector2(x, 1), Vector2(1, size.y - 2)), Color(0, 0, 0, 0.45))
 			x += step
-		draw_rect(r, Color("#3d4859"), false, 1.0)
+		draw_rect(r, Color(0.24, 0.91, 1.0, 0.35), false, 1.0)
 
 func _init(game):
 	g = game
@@ -209,10 +212,10 @@ func make_theme() -> Theme:
 	t.set_stylebox("panel", "Panel", panel)
 	# larger padding on touch screens gives finger-sized targets
 	var m := 10.0 if g.touch else 7.0
-	var b_norm := plate(Color("#2a323f"), Color("#1a2029"), Color("#4b5768"), Color(0, 0, 0, 0), 4, m)
-	var b_hover := plate(Color("#343e4d"), Color("#222a35"), C_ACC, C_ACC, 4, m)
-	var b_press := plate(Color("#6a3c10"), Color("#3c220a"), C_ACC, C_GOLD, 4, m)
-	var b_off := plate(Color("#151a22"), Color("#11151c"), Color("#283040"), Color(0, 0, 0, 0), 4, m)
+	var b_norm := Style.button("normal", C_ACC, m)
+	var b_hover := Style.button("hover", C_ACC, m)
+	var b_press := Style.button("pressed", C_ACC, m)
+	var b_off := Style.button("disabled", C_ACC, m)
 	for k in ["Button", "OptionButton"]:
 		t.set_stylebox("normal", k, b_norm)
 		t.set_stylebox("hover", k, b_hover)
@@ -222,8 +225,8 @@ func make_theme() -> Theme:
 		t.set_stylebox("focus", k, StyleBoxEmpty.new())
 		t.set_color("font_color", k, C_TEXT)
 		t.set_color("font_hover_color", k, Color.WHITE)
-		t.set_color("font_pressed_color", k, Color.WHITE)
-		t.set_color("font_hover_pressed_color", k, Color.WHITE)
+		t.set_color("font_pressed_color", k, Style.INK)
+		t.set_color("font_hover_pressed_color", k, Style.INK)
 		t.set_color("font_disabled_color", k, Color("#5a6472"))
 		t.set_font("font", k, ui_bold)
 	t.set_color("font_color", "Label", C_TEXT)
@@ -317,12 +320,21 @@ func header(text: String) -> Label:
 	var l := lbl(text.to_upper(), 16, C_ACC)
 	l.add_theme_font_override("font", ui_caps)
 	l.add_theme_stylebox_override("normal", Style.section_line())
+	l.add_theme_color_override("font_shadow_color", Color(C_ACC.r, C_ACC.g, C_ACC.b, 0.4))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+	l.add_theme_constant_override("shadow_outline_size", 5)
 	return l
 
 ## Big display text in the logo's heavy italic face.
 func title_lbl(text: String, size := 32, col := Color.WHITE) -> Label:
 	var l := lbl(text, size, col)
 	l.add_theme_font_override("font", ui_title)
+	# neon halo: a soft shadow outline in the glow colour
+	l.add_theme_color_override("font_shadow_color", Color(Style.NEON.r, Style.NEON.g, Style.NEON.b, 0.45) if col == Color.WHITE else Color(col.r, col.g, col.b, 0.4))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+	l.add_theme_constant_override("shadow_outline_size", 7)
 	return l
 
 ## The BELTBREAKER wordmark (assets/brand/logo.png, built by tools/brand.py).
@@ -750,7 +762,7 @@ func build_window():
 	# white armour title plate with the corp accent bar
 	win_title = title_lbl("", 16, Style.INK)
 	win_title.add_theme_stylebox_override("normal", Style.title_plate(C_ACC))
-	win_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	win_title.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
 	top.add_child(win_title)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
