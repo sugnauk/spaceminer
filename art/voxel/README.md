@@ -1,0 +1,26 @@
+# Beltbreaker voxel art pipeline
+
+Models are built procedurally in Python (`pipeline/`), at 1.5 world units per
+voxel, and exported by `voxlib.Model.export()` to:
+
+- `godot/assets/voxel/<name>.png` + `.json`: top-down data map the game draws
+  with `godot/shaders/voxel.gdshader` (R height, G material, B AO, A solid) and
+  its manifest (anchors, animated parts).
+- `art/voxel/source/<name>.vox` (MagicaVoxel, editable) and `<name>.blend`.
+- `art/voxel/previews/<name>.png`: Blender 3/4 and top-down beauty render.
+
+Asteroids (`asteroids.py`) also export full 3D volumes (`vx_rock_0k_vol.png`,
+Z slices side by side) that `godot/src/voxel_world.gd` carves voxel by voxel as
+rocks are mined.
+
+| Script | Builds |
+|---|---|
+| `ships.py` | starter ship `vx_ship_prospector`, drones (miner, collector, robot + arm) |
+| `refinery.py` | `vx_refinery` + drum, crane, conveyor frames, fan |
+| `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
+
+Review in the game shader:
+`godot --path godot -s res://tools/voxel_sheet.gd -- out.png name1,name2 1.0,2.5`
+(re-import first after new PNGs: `godot --headless --path godot --editor --import --quit`).
+Screenshots of the running game: `-- --demo --hull 0 --fire --shot out.png --shot-zooms 0.85,2`.
+The classic pixel look is still available: settings `graphics = "classic"` or `-- --classic`.

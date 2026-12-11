@@ -122,25 +122,30 @@ func draw_world(node):
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	var tone: String = g.db.planets[wi].type
+	var vw = g.vworld
 	draw_development(w, wi)
 	draw_megastructures(wi)
 	draw_station(w)
 	for b in w.structures:
-		if visible(b.p, 80):
+		if visible(b.p, 80) and not (vw and vw.has_struct(b)):
 			draw_structure(b, wi)
 	occ_on = g.tilt > 0.01
 	if occ_on:
 		occ_c = g.planet_view.centre()
 		occ_r = g.planet_view.radius
 		occ_sy = g.tilt_sy()
-	for o in w.ore:
-		if visible(o.p, 8) and not behind(o.p):
-			draw_ore(o)
+	if not vw:
+		for o in w.ore:
+			if visible(o.p, 8) and not behind(o.p):
+				draw_ore(o)
 	for r in w.rocks:
 		if visible(r.p, float(r.size) * 1.3) and not behind(r.p):
-			draw_rock(r, tone)
+			if vw:
+				rock_bars(r)
+			else:
+				draw_rock(r, tone)
 	for u in w.units:
-		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):
+		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p) and not (vw and vw.has_unit(u)):
 			draw_unit(u)
 	draw_tractor()
 	draw_grav_links()
@@ -405,6 +410,11 @@ func draw_rock(r: Dictionary, tone: String):
 		var vein: Color = g.res_color(int(r.type)).lightened(0.25)
 		vein.a = 0.7 + 0.3 * sin(g.time * 4.0 + float(r.id))
 		tex(c[1], pos, float(r.spin), scale, vein)
+	rock_bars(r)
+
+## Formation rings and integrity bars (shared by the classic and voxel looks).
+func rock_bars(r: Dictionary):
+	var frac := clampf(float(r.hp) / maxf(1.0, float(r.max)), 0.0, 1.0)
 	if r.has("layers"):
 		# formation: layer ring and integrity bar
 		var total_layers = 1 + r.layers.size()
@@ -529,6 +539,10 @@ func draw_player():
 	var ang := float(g.S.facing)
 	var ship = g.ship
 	var cap := int(ship.st.cap)
+	if g.vworld and g.vworld.has_hull():
+		# the voxel hull carries its hold inside (towed pods are classic art)
+		draw_player_fx(sp, pos, ang)
+		return
 	storage.draw(player_rt, storage.player_style(cap), pos, ang, sp.w * PX * 0.5, g.S.cargo, cap, 1)
 	flames(sp, pos, ang, float(ship.thrust_vis), 1.0, Color("#7fd8ff") if ship.boost else Color("#ffb347"))
 	# RCS puffs from directional thrusters
@@ -545,6 +559,11 @@ func draw_player():
 	tex(sp.tex, pos, ang, PX)
 	lights(sp, pos, ang)
 	glow(sp, pos, ang, 1.0 if ship.firing else 0.3, Color(h.color))
+	draw_player_fx(sp, pos, ang)
+
+## Door, charge and overheat effects drawn over either look of the player ship.
+func draw_player_fx(sp: Dictionary, pos: Vector2, ang: float):
+	var ship = g.ship
 	# cargo door slides open while the tractor delivers ore
 	if float(ship.door) > 0.05:
 		var back: Vector2 = pos + Vector2(-sp.w * 0.3 * PX, 0).rotated(ang)
@@ -829,7 +848,10 @@ func draw_labels(w: Dictionary, wi: int):
 				label(r.p + Vector2(0, -float(r.size) - 4) + off, txt, g.db.rarity_color(g.db.rarity(int(r.type))) if not magnetic else Color(0.7, 0.7, 0.9, 0.6))
 		for b in w.structures:
 			if visible(b.p, 60) and g.zoom >= 0.6:
-				label(b.p + Vector2(0, 30), g.db.struct_by_key[b.key].name, Color(0.8, 0.9, 1.0, 0.7))
+				var ly := 30.0
+				if g.vworld and g.vworld.has_struct(b):
+					ly = g.vworld.layer.size_of(g.vworld.STRUCT_SPRITES[b.key]).y * 0.5 + 8.0
+				label(b.p + Vector2(0, ly), g.db.struct_by_key[b.key].name, Color(0.8, 0.9, 1.0, 0.7))
 	for f in g.floats:
 		label(f.p, f.text, Color(f.col, clampf(float(f.life), 0.0, 1.0)))
 

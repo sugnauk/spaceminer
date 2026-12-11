@@ -104,7 +104,17 @@ void fragment() {
 		if (mat >= 240) {
 			int ti = int(((mat == 242) ? vcol.g : vcol.r) * 255.0 + 0.5);
 			albedo = texelFetch(tints, ivec2(ti, 0), 0).rgb;
-			emit = (mat == 241) ? 0.55 : ((mat == 243) ? 0.9 : 0.12);
+			// minerals are brilliant: push the resource colour's saturation
+			float lum = dot(albedo, vec3(0.3, 0.55, 0.15));
+			albedo = clamp(mix(vec3(lum), albedo, 1.8), 0.0, 1.0);
+			// pale ores (stone, silicon...) still grow coloured gem crystals
+			float sat = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
+			if (mat == 241 && sat < 0.2) {
+				int gi = ti % 4;
+				vec3 gem = gi == 0 ? vec3(0.2, 0.95, 0.85) : (gi == 1 ? vec3(0.7, 0.35, 1.0) : (gi == 2 ? vec3(1.0, 0.62, 0.15) : vec3(0.35, 0.75, 1.0)));
+				albedo = gem;
+			}
+			emit = (mat == 241) ? 0.4 : ((mat == 243) ? 0.8 : 0.1);
 			metal = 0.5;
 		} else {
 			albedo = texelFetch(palette, ivec2(mat, 0), 0).rgb;
