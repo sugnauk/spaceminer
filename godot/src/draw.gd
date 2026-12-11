@@ -861,9 +861,29 @@ func draw_effects():
 	for p in g.parts:
 		var a := clampf(float(p.life) / float(p.max), 0.0, 1.0)
 		var s := float(p.s)
-		ci.draw_rect(Rect2(p.p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(p.col, a))
+		match int(p.get("k", 0)):
+			1:  # spark: a short glowing streak along its velocity
+				var tail: Vector2 = p.v * 0.035
+				ci.draw_line(p.p - tail, p.p, Color(p.col, a * 0.35), s * 2.4)
+				ci.draw_line(p.p - tail, p.p, Color(p.col.lightened(0.4), a), s)
+			2:  # smoke: swells as it fades
+				var r := s * (1.6 - a * 0.6)
+				ci.draw_circle(p.p, r, Color(p.col, a * 0.22))
+				ci.draw_circle(p.p, r * 0.6, Color(p.col, a * 0.18))
+			3:  # ember: hot glowing dot
+				ci.draw_circle(p.p, s * (0.6 + a * 0.6), Color(p.col, a * 0.3))
+				ci.draw_circle(p.p, s * 0.35, Color(1, 1, 1, a * 0.85))
+			_:
+				ci.draw_rect(Rect2(p.p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(p.col, a))
 	for r in g.rings:
-		ci.draw_arc(r.p, float(r.r), 0, TAU, 24, Color(r.col, clampf(float(r.life) * 2.0, 0.0, 1.0)), 2.0)
+		var ra := clampf(float(r.life) * 2.0, 0.0, 1.0)
+		if r.get("fill", false):
+			var fa := clampf(float(r.life) / 0.28, 0.0, 1.0)
+			ci.draw_circle(r.p, float(r.r), Color(r.col, fa * 0.45))
+			ci.draw_circle(r.p, float(r.r) * 0.55, Color(1, 0.95, 0.8, fa * 0.8))
+		else:
+			ci.draw_arc(r.p, float(r.r), 0, TAU, 32, Color(r.col, ra * 0.35), 6.0)
+			ci.draw_arc(r.p, float(r.r), 0, TAU, 32, Color(r.col, ra), 2.0)
 
 func font() -> Font:
 	return g.ui.font if g.ui else ThemeDB.fallback_font

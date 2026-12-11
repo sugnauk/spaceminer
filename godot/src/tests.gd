@@ -59,6 +59,10 @@ func run():
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
 		s.call()
+	var uit = preload("res://src/tests_ui.gd").new(self)
+	for s in uit.suites():
+		fresh()
+		s.call()
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
 		print("Beltbreaker tests: %d checks passed in %d ms" % [passed, ms])

@@ -25,6 +25,9 @@ var title: Label
 var clear_bar
 var hint: Label
 var tut: Label
+var tut_head: Label
+var tut_card: PanelContainer
+var tut_done_t := 0.0
 var strand_box: VBoxContainer
 var strand_btn: Button
 var notes: VBoxContainer
@@ -54,6 +57,7 @@ var galaxy_ctrl
 var right_col: VBoxContainer
 var touch_ctrl
 var portrait: PanelContainer
+var front  # title screen and pause card (src/front_menu.gd)
 
 # Colour language of the voxel concept sheets: white/light-grey armour,
 # gunmetal structure, orange safety accents, amber glow, blue/cyan emissives.
@@ -120,6 +124,8 @@ func _ready():
 	build_hud()
 	touch_ctrl = Touch.new(g)
 	add_child(touch_ctrl)
+	front = preload("res://src/front_menu.gd").new(g, self)
+	root.add_child(front)
 	build_window()
 	portrait = PanelContainer.new()
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -596,14 +602,26 @@ func build_hud():
 	notes.position = Vector2(10, -150)
 	notes.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notes.add_theme_constant_override("separation", 1)
+	notes.add_theme_constant_override("separation", 3)
 	root.add_child(notes)
-	tut = lbl("", 16, C_GOLD)
-	tut.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	tut.position.y = -54
-	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# tutorial objective card above the command bar
+	tut_card = PanelContainer.new()
+	tut_card.add_theme_stylebox_override("panel", Style.panel(C_ACC, 14.0))
+	tut_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tvb := VBoxContainer.new()
+	tvb.add_theme_constant_override("separation", 1)
+	tut_card.add_child(tvb)
+	tut_head = lbl("", 8, C_ACC)
+	tut_head.add_theme_font_override("font", ui_caps)
+	tut_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tvb.add_child(tut_head)
+	tut = lbl("", 16, Color.WHITE)
 	tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(tut)
+	tvb.add_child(tut)
+	root.add_child(tut_card)
 	# alerts: hazard-striped cards, bottom-right
 	alerts = VBoxContainer.new()
 	alerts.anchor_left = 1.0
@@ -782,9 +800,9 @@ func place_top():
 		var hi: float = right_col.global_position.x - 6.0
 		cx = (lo + hi) / 2.0
 		tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tut.custom_minimum_size.x = maxf(80.0, hi - lo)
-		tut.size.x = tut.custom_minimum_size.x
-		tut.position.x = cx - tut.size.x / 2.0
+		tut.custom_minimum_size.x = maxf(80.0, hi - lo - 30.0)
+		tut_card.size.x = tut.custom_minimum_size.x + 30.0
+		tut_card.position.x = cx - tut_card.size.x / 2.0
 	top_bar.position.x = cx - top_bar.size.x / 2.0
 
 func refresh_hud():
@@ -820,7 +838,7 @@ func refresh_hud():
 	fb.col = Color("#ff8a4a") if blink else Color("#9be37a")
 	# stranded: offer the rescue tug
 	var str_on: bool = g.fuel.stranded()
-	strand_box.visible = str_on
+	strand_box.visible = str_on and not (front != null and front.title_active())
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
 		strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  [R]")
@@ -849,6 +867,10 @@ func refresh_hud():
 	hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
 		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
 	tut.text = g.progress.tutorial_text()
+	var ti := int(S.tutorial)
+	var tn: int = g.progress.TUTORIAL.size() - 1
+	tut_head.text = ("OBJECTIVE  %d / %d" % [ti + 1, tn]) if ti < tn else "TRAINING COMPLETE"
+	tut_card.visible = tut.text != "" and not (front != null and front.title_active()) and not win.visible and not (g.scenes != null and g.scenes.in_mode())
 	var bn: Dictionary = g.progress.banner
 	if bn.has("time"):
 		banner.text = bn.text
@@ -923,27 +945,72 @@ func diagnose(wi: int) -> String:
 
 var note_items: Array = []
 
+## Event toast: a slim glass card with a colour-coded edge, sliding in from
+## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
-	var pip := ColorRect.new()
-	pip.color = col if col != C_TEXT else C_CYAN
-	pip.custom_minimum_size = Vector2(5, 5)
-	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := hbox([pip, lbl(text, 8, col)])
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notes.add_child(l)
-	note_items.append([l, secs])
+	var tint: Color = col if col != C_TEXT else C_CYAN
+	if g.audio and not g.smoke:
+		g.audio.play("alert" if col == C_BAD else "notify", Vector2.ZERO, -6.0)
+	if not note_items.is_empty():
+		var last: Array = note_items[-1]
+		if is_instance_valid(last[0]) and last[0].get_meta("text", "") == text:
+			var n := int(last[0].get_meta("count", 1)) + 1
+			last[0].set_meta("count", n)
+			last[0].get_meta("label").text = text + "  ×" + str(n)
+			last[1] = maxf(float(last[1]), secs)
+			return
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _toast_box(tint))
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var l := lbl(text, 8, col if col != C_TEXT else C_TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	card.add_child(l)
+	card.set_meta("text", text)
+	card.set_meta("label", l)
+	notes.add_child(card)
+	if not g.settings.get("motion", false):
+		card.modulate.a = 0.0
+		var tw := card.create_tween()
+		tw.tween_property(card, "modulate:a", 1.0, 0.18)
+	note_items.append([card, secs])
 	while note_items.size() > (4 if g.touch else 7):
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
+
+var _toast_cache := {}
+func _toast_box(tint: Color) -> StyleBoxFlat:
+	var k := tint.to_html()
+	if not _toast_cache.has(k):
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.02, 0.04, 0.07, 0.82)
+		st.border_color = tint
+		st.border_width_left = 3
+		st.content_margin_left = 9
+		st.content_margin_right = 10
+		st.content_margin_top = 3
+		st.content_margin_bottom = 3
+		st.shadow_color = Color(tint.r, tint.g, tint.b, 0.18)
+		st.shadow_size = 3
+		_toast_cache[k] = st
+	return _toast_cache[k]
 
 func tick(dt: float):
 	var vs := get_viewport().get_visible_rect().size
 	portrait.visible = g.touch and vs.y > vs.x
 	refresh_hud()
+	# the closing "training complete" line clears itself after a while
+	if int(g.S.tutorial) == g.progress.TUTORIAL.size() - 1:
+		tut_done_t += dt
+		if tut_done_t > 15.0:
+			g.S.tutorial = g.progress.TUTORIAL.size()
+	else:
+		tut_done_t = 0.0
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
 		var l: Control = n[0]
-		l.modulate.a = clampf(float(n[1]), 0.0, 1.0)
+		if float(n[1]) < 1.0:
+			l.modulate.a = clampf(float(n[1]), 0.0, 1.0)
 		if float(n[1]) <= 0:
 			note_items.erase(n)
 			l.queue_free()
@@ -965,7 +1032,7 @@ func mouse_over_ui() -> bool:
 	return c != null and c != root
 
 func blocking() -> bool:
-	return menu or (modal != null and modal.visible) or capture != "" or (portrait != null and portrait.visible)
+	return menu or (front != null and front.title_active()) or (modal != null and modal.visible) or capture != "" or (portrait != null and portrait.visible)
 
 func minimap_bottom() -> float:
 	return minimap.global_position.y + minimap.size.y * ui_scale
@@ -1010,25 +1077,27 @@ func apply_touch():
 	right_col.offset_right = -8.0
 	hint.visible = false
 	# offsets (not position) so the layout holds whatever the root size is
-	tut.anchor_left = 0.5
-	tut.anchor_right = 0.5
-	tut.offset_left = 0
-	tut.offset_right = 0
+	tut_card.anchor_left = 0.5
+	tut_card.anchor_right = 0.5
+	tut_card.offset_left = 0
+	tut_card.offset_right = 0
 	if t:
-		tut.anchor_top = 0.0
-		tut.anchor_bottom = 0.0
-		tut.offset_top = 62
-		tut.offset_bottom = 72
+		tut_card.anchor_top = 0.0
+		tut_card.anchor_bottom = 0.0
+		tut_card.offset_top = 64
+		tut_card.offset_bottom = 64
+		tut_card.grow_vertical = Control.GROW_DIRECTION_END
 		tut.add_theme_font_size_override("font_size", fs(8))
 	else:
-		tut.anchor_top = 1.0
-		tut.anchor_bottom = 1.0
-		tut.offset_top = -128
-		tut.offset_bottom = -112
+		tut_card.anchor_top = 1.0
+		tut_card.anchor_bottom = 1.0
+		tut_card.offset_top = -104
+		tut_card.offset_bottom = -104
+		tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		tut.autowrap_mode = TextServer.AUTOWRAP_OFF
 		tut.custom_minimum_size.x = 0
-		tut.add_theme_font_size_override("font_size", fs(16))
-	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		tut.add_theme_font_size_override("font_size", fs(16) - 2)
+	tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var bp: Control = bottleneck.get_meta("panel")
 	if t:
 		bp.anchor_left = 0.0
@@ -1097,6 +1166,7 @@ func build_window():
 	scroll.add_child(body)
 	win.hide()
 	modal = PanelContainer.new()
+	modal.add_theme_stylebox_override("panel", Style.panel(C_ACC, 18.0))
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	modal.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -1114,6 +1184,11 @@ func toggle(t: String):
 		open(t)
 
 func open(t: String):
+	if t == "menu":
+		front.show_pause()
+		return
+	if not win.visible:
+		g.audio.play("ui_open", Vector2.ZERO, -4.0)
 	tab = t
 	if hub_of(t) != "":
 		last_tab = t
@@ -1121,10 +1196,14 @@ func open(t: String):
 	refresh()
 
 func close():
+	if win.visible:
+		g.audio.play("ui_close", Vector2.ZERO, -4.0)
 	win.hide()
 	tab = ""
 	if menu:
 		menu = false
+	if front:
+		front.window_closed()
 
 func escape():
 	if capture != "":
@@ -1134,9 +1213,10 @@ func escape():
 		modal.hide()
 	elif win.visible:
 		close()
-	else:
-		menu = true
-		open("menu")
+	elif front and front.mode == "pause":
+		front.resume()
+	elif front and not front.title_active():
+		front.show_pause()
 
 func refresh():
 	if not win.visible:
@@ -1147,7 +1227,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -1180,7 +1260,6 @@ func refresh():
 		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
-		"menu": build_menu()
 	await get_tree().process_frame
 	scroll.scroll_vertical = keep
 
@@ -2134,65 +2213,151 @@ func fill_galaxy_side(side: VBoxContainer):
 
 # ------------------------------------------------------ settings and menu
 
-func slider(name: String, key: String, lo: float, hi: float) -> HBoxContainer:
+var settings_page := "audio"
+const SETTINGS_PAGES := [["audio", "Audio"], ["display", "Display"], ["access", "Accessibility"], ["controls", "Controls"], ["game", "Game"]]
+
+## One settings row: name and a dim explanation on the left, the control on
+## the right, on a faint glass strip.
+func setting_row(name: String, desc: String, ctrl: Control) -> PanelContainer:
+	var row := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.06, 0.1, 0.15, 0.55)
+	st.border_color = Color(Style.NEON.r, Style.NEON.g, Style.NEON.b, 0.18)
+	st.border_width_bottom = 1
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 5
+	st.content_margin_bottom = 5
+	row.add_theme_stylebox_override("panel", st)
+	row.custom_minimum_size.x = 640
+	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	row.add_child(h)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(lbl(name, 8, C_TEXT))
+	if desc != "":
+		v.add_child(wrap_lbl(desc, 8, C_DIM, 380))
+	h.add_child(v)
+	ctrl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ctrl)
+	return row
+
+## ON/OFF switch: a lit accent pill when on, a dark steel one when off.
+func switch(on: bool, cb: Callable) -> Button:
+	var b := btn("ON" if on else "OFF", cb, false, "", 8)
+	b.custom_minimum_size = Vector2(72, 24)
+	b.add_theme_font_override("font", ui_caps)
+	if on:
+		b.add_theme_stylebox_override("normal", Style.button("pressed", C_ACC, 6.0))
+		b.add_theme_stylebox_override("hover", Style.button("pressed", C_ACC, 6.0))
+		b.add_theme_color_override("font_color", Style.INK)
+		b.add_theme_color_override("font_hover_color", Style.INK)
+	else:
+		b.add_theme_color_override("font_color", C_DIM)
+	return b
+
+func slider(name: String, key: String, lo: float, hi: float, desc := "") -> Control:
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = 0.05
 	s.value = float(g.settings.get(key, 1.0))
 	s.custom_minimum_size = Vector2(200, 16)
+	var pct := lbl("%d%%" % int(round(s.value * 100.0)), 8, C_CYAN)
+	pct.custom_minimum_size.x = 44
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	s.value_changed.connect(func(v):
+		pct.text = "%d%%" % int(round(v * 100.0))
 		g.settings[key] = v
 		g.apply_settings()
 		g.saver.save_settings())
-	var l := lbl(name, 8, C_TEXT)
-	l.custom_minimum_size.x = 160
-	return hbox([l, s])
+	return setting_row(name, desc, hbox([s, pct]))
 
-func check(name: String, key: String, tip := "") -> Button:
-	var on: bool = g.settings.get(key, false)
-	return btn(("[X] " if on else "[ ] ") + name, func():
-		g.settings[key] = not g.settings.get(key, false)
+func check(name: String, key: String, tip := "", default := false) -> Control:
+	var on: bool = g.settings.get(key, default)
+	return setting_row(name, tip, switch(on, func():
+		g.settings[key] = not g.settings.get(key, default)
 		g.apply_settings()
-		g.saver.save_settings(), false, tip, 8)
+		g.saver.save_settings()))
 
 func build_settings():
-	body.add_child(header("Audio"))
-	body.add_child(slider("Master volume", "master", 0, 1))
-	body.add_child(slider("Music", "music", 0, 1))
-	body.add_child(slider("Ambience", "ambience", 0, 1))
-	body.add_child(slider("Sound effects", "sfx", 0, 1))
-	body.add_child(header("Accessibility"))
-	body.add_child(slider("Screen shake", "shake", 0, 1))
-	body.add_child(check("Flashing effects", "flash", "Turn off to remove screen flashes and fast light blinking"))
-	body.add_child(check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks"))
-	body.add_child(check("Colour assistance (ore symbols)", "colorblind", "Adds category symbols to scanned rocks"))
-	body.add_child(check("Flight assist", "assist", "Arcade handling (on) or full inertia (off)"))
-	body.add_child(check("Tutorial hints", "tutorial"))
-	var scales := [1.0, 1.5, 2.0]
-	body.add_child(hbox([lbl("Interface scale", 8), option(["1x", "1.5x", "2x"], maxi(0, scales.find(float(g.settings.get("ui_scale", 1.0)))), func(i):
-		g.settings.ui_scale = scales[i]
-		g.apply_settings()
-		g.saver.save_settings())]))
-	var tmodes := ["auto", "on", "off"]
-	body.add_child(hbox([lbl("Touch controls", 8), option(["Auto (phones, tablets, any touch)", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
-		g.settings.touch = tmodes[i]
-		g.saver.save_settings()
-		g.set_touch(g.detect_touch()))]))
-	body.add_child(btn("Restart tutorial", func(): g.S.tutorial = 0; g.settings.tutorial = true, false, "", 8))
-	body.add_child(header("Progress"))
-	body.add_child(btn("Reset progress…", func(): confirm_reset(), false, "Erase your save and start a new game", 8))
-	body.add_child(header("Controls (click to rebind)"))
-	for a in g.ACTIONS:
-		var ev: Array = InputMap.action_get_events(a)
-		var key_name := "—"
-		if not ev.is_empty() and ev[0] is InputEventKey:
-			key_name = OS.get_keycode_string(ev[0].physical_keycode)
-		var b := btn("Press a key…" if capture == a else key_name, func(): capture = a, false, "", 8)
-		b.custom_minimum_size.x = 120
-		var l := lbl(g.ACTION_NAMES[a], 8)
-		l.custom_minimum_size.x = 200
-		body.add_child(hbox([l, b]))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 2)
+	for p in SETTINGS_PAGES:
+		var tb := btn(p[1], func():
+			settings_page = p[0]
+			capture = "", false, "", 8)
+		tb.add_theme_font_override("font", ui_caps)
+		var on: bool = settings_page == p[0]
+		tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, on))
+		tb.add_theme_stylebox_override("hover", Style.tab_line(C_ACC if on else C_STEEL_LIGHT, true))
+		tb.add_theme_color_override("font_color", Color.WHITE if on else C_DIM)
+		tabs.add_child(tb)
+	body.add_child(tabs)
+	body.add_child(spacer(6))
+	match settings_page:
+		"audio":
+			body.add_child(slider("Master volume", "master", 0, 1, "Overall loudness"))
+			body.add_child(slider("Music", "music", 0, 1, "Procedural soundtrack"))
+			body.add_child(slider("Ambience", "ambience", 0, 1, "Engine hum, station and belt atmosphere"))
+			body.add_child(slider("Sound effects", "sfx", 0, 1, "Lasers, impacts, pickups and interface"))
+		"display":
+			var scales := [1.0, 1.25, 1.5, 2.0]
+			body.add_child(setting_row("Interface scale", "Size of the HUD and windows", option(["1x", "1.25x", "1.5x", "2x"], maxi(0, scales.find(float(g.settings.get("ui_scale", 1.0)))), func(i):
+				g.settings.ui_scale = scales[i]
+				g.apply_settings()
+				g.saver.save_settings()
+				refresh())))
+			if not g.touch:
+				var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+				body.add_child(setting_row("Fullscreen", "", switch(full, func():
+					g.toggle_fullscreen()
+					refresh.call_deferred())))
+			var tmodes := ["auto", "on", "off"]
+			body.add_child(setting_row("Touch controls", "Auto shows them on phones and tablets, or whenever the screen is touched", option(["Auto", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
+				g.settings.touch = tmodes[i]
+				g.saver.save_settings()
+				g.set_touch(g.detect_touch()))))
+		"access":
+			body.add_child(slider("Screen shake", "shake", 0, 1, "How hard impacts and explosions shake the camera"))
+			body.add_child(check("Flashing effects", "flash", "Turn off to remove screen flashes and fast light blinking", true))
+			body.add_child(check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks and no sliding interface"))
+			body.add_child(check("Colour assistance", "colorblind", "Adds category symbols to scanned rocks so ore types never rely on colour alone"))
+		"controls":
+			body.add_child(check("Flight assist", "assist", "Arcade handling (on) or full inertia (off). V toggles it in flight.", true))
+			body.add_child(wrap_lbl("Click a key, then press the new key. Esc cancels.", 8, C_DIM, 640))
+			body.add_child(spacer(2))
+			var grid := GridContainer.new()
+			grid.columns = 2
+			grid.add_theme_constant_override("h_separation", 24)
+			grid.add_theme_constant_override("v_separation", 2)
+			for a in g.ACTIONS:
+				var ev: Array = InputMap.action_get_events(a)
+				var key_name := "—"
+				if not ev.is_empty() and ev[0] is InputEventKey:
+					key_name = OS.get_keycode_string(ev[0].physical_keycode)
+				var b := btn("Press a key…" if capture == a else key_name, func(): capture = a, false, "", 8)
+				b.custom_minimum_size.x = 110
+				if capture == a:
+					b.add_theme_color_override("font_color", C_ACC)
+				var l := lbl(g.ACTION_NAMES[a], 8)
+				l.custom_minimum_size.x = 210
+				grid.add_child(hbox([l, b]))
+			body.add_child(grid)
+		"game":
+			body.add_child(check("Tutorial hints", "tutorial", "Show the objective card for the opening steps", true))
+			body.add_child(setting_row("Restart tutorial", "Run the opening objectives again from the first step", btn("Restart", func():
+				g.S.tutorial = 0
+				g.settings.tutorial = true
+				g.saver.save_settings(), false, "", 8)))
+			body.add_child(spacer(8))
+			body.add_child(header("Danger zone"))
+			var rb := btn("Reset progress…", func(): confirm_reset(), false, "Erase your save and start a new game", 8)
+			rb.add_theme_color_override("font_color", C_BAD)
+			body.add_child(setting_row("Reset progress", "Erase your save and its backups and start a brand new game. Settings are kept.", rb))
 
 ## Confirmation for wiping the save: the button has to be held for a few
 ## seconds, so a stray click or tap can never erase progress.
@@ -2249,28 +2414,41 @@ func _input(e):
 
 func build_achievements():
 	var n := 0
-	for a in g.db.data.ACHIEVEMENTS:
+	var all: Array = g.db.data.ACHIEVEMENTS
+	for a in all:
 		if g.S.achievements.get(a.key, false):
 			n += 1
-	body.add_child(lbl(str(n) + "/" + str(g.db.data.ACHIEVEMENTS.size()) + " unlocked", 16, C_GOLD))
-	for a in g.db.data.ACHIEVEMENTS:
+	var head := hbox([lbl("%d / %d" % [n, all.size()], 16, C_GOLD), lbl("  UNLOCKED", 8, C_DIM)])
+	body.add_child(head)
+	var pb := bar(640, 6, C_GOLD)
+	pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pb.value = float(n) / maxf(1.0, all.size())
+	body.add_child(pb)
+	body.add_child(spacer(6))
+	var grid := GridContainer.new()
+	grid.columns = 2 if g.touch else (4 if root.size.x > 1340 else 3)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	body.add_child(grid)
+	# unlocked first, then the rest in content order
+	var order: Array = all.filter(func(a): return g.S.achievements.get(a.key, false)) + all.filter(func(a): return not g.S.achievements.get(a.key, false))
+	for a in order:
 		var on: bool = g.S.achievements.get(a.key, false)
-		body.add_child(hbox([lbl(("★ " if on else "  ") + a.name, 16, C_GOLD if on else C_DIM), lbl(a.desc, 8, C_TEXT if on else C_DIM)]))
-
-func build_menu():
-	body.add_child(logo_rect(360))
-	body.add_child(lbl("INDUSTRIAL ASTEROID MINING  //  " + g.version_label(), 8, C_DIM))
-	body.add_child(spacer(4))
-	body.add_child(btn("Resume", func(): close()))
-	body.add_child(btn("Drone racing  [L]", func(): menu = false; open("racing")))
-	body.add_child(btn("Settings", func(): menu = false; open("settings")))
-	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))
-	body.add_child(btn("Save now", func(): g.save_now(); g.notify("Game saved")))
-	if OS.get_name() != "Web":
-		body.add_child(btn("Save and quit", func(): g.save_now(); get_tree().quit()))
-	body.add_child(spacer(10))
-	var t := int(g.S.play_time)
-	body.add_child(lbl("Play time " + str(t / 3600) + "h " + str(t / 60 % 60) + "m • " + g.fmt(float(g.S.earned)) + " CR earned • " + str(int(g.S.stats.rocks)) + " rocks broken", 8, C_DIM))
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", Style.panel(C_GOLD if on else Color(0, 0, 0, 0), 10.0, Color(C_GOLD, 0.9) if on else Color(C_STEEL_LIGHT, 0.6)))
+		card.custom_minimum_size = Vector2(300, 62)
+		var badge := lbl("★" if on else "◇", 32, C_GOLD if on else Color(C_STEEL_LIGHT, 0.9))
+		badge.custom_minimum_size.x = 40
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var nm := lbl(str(a.name).to_upper(), 8, Color.WHITE if on else C_DIM)
+		nm.add_theme_font_override("font", ui_caps)
+		var info := vbox([nm, wrap_lbl(str(a.desc), 8, C_TEXT if on else Color(C_DIM, 0.8), 230)])
+		info.add_theme_constant_override("separation", 1)
+		var h := hbox([badge, info])
+		h.add_theme_constant_override("separation", 8)
+		card.add_child(h)
+		grid.add_child(card)
 
 ## Drone racing: buy racing drones and launch into the circuit for prize money.
 func build_racing():
@@ -2307,51 +2485,84 @@ func build_racing():
 	body.add_child(lbl("Races %d   •   Wins %d   •   Podiums %d   •   Drones lost %d" % [int(c.races), int(c.wins), int(c.podiums), int(c.lost)], 8))
 	body.add_child(lbl("Best race " + best + "   •   Best lap " + best_lap + "   •   Prize money " + g.fmt(float(c.prizes)) + " CR   •   Spent " + g.fmt(float(c.spent)) + " CR", 8, C_DIM))
 
+## "While you were away": a report card with headline stat tiles, then the
+## details (ores, belts, raids, trade, galaxy news).
 func show_offline(rep: Dictionary):
 	for c in modal.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(460, 0)
+	v.custom_minimum_size = Vector2(560, 0)
+	v.add_theme_constant_override("separation", 6)
 	modal.add_child(v)
 	var secs := int(rep.seconds)
-	v.add_child(lbl("WHILE YOU WERE AWAY", 16, C_ACC))
-	v.add_child(lbl("Beltbreaker " + g.version_label(), 8, C_DIM))
-	v.add_child(lbl(str(secs / 3600) + "h " + str(secs / 60 % 60) + "m of autonomous operation" + (" (capped at 8h)" if rep.capped else ""), 8, C_DIM))
+	var plate := title_lbl("WHILE YOU WERE AWAY", 16, Style.INK)
+	plate.add_theme_stylebox_override("normal", Style.title_plate(C_ACC))
+	plate.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(plate)
+	v.add_child(lbl("%dh %02dm of autonomous operation%s  •  %s" % [secs / 3600, secs / 60 % 60, " (capped at 8h)" if rep.capped else "", g.version_label()], 8, C_DIM))
 	var total := 0
 	for i in rep.extracted:
 		total += int(rep.extracted[i])
-	v.add_child(lbl("Minerals extracted: " + str(total), 16))
+	var tiles := [["CREDITS", g.fmt(float(rep.credits)) + " CR", C_GOLD], ["ORE MINED", g.fmt(float(total)), C_ACC],
+		["BATCHES", str(int(rep.processed)), C_CYAN], ["RESEARCH", str(int(rep.rp)) + " RP", C_GOOD]]
+	if float(rep.get("colony", 0.0)) > 0.0:
+		tiles.append(["COLONY TAX", g.fmt(float(rep.colony)) + " CR", C_GOLD])
+	var trd: Dictionary = rep.get("trade", {})
+	if int(trd.get("trips", 0)) > 0:
+		tiles.append(["TRADE", g.fmt(float(trd.credits)) + " CR", C_GOLD])
+	var grid := GridContainer.new()
+	grid.columns = 4 if tiles.size() == 4 else mini(tiles.size(), 3)
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	for t in tiles:
+		var tile := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.04, 0.07, 0.11, 0.9)
+		st.border_color = Color(t[2], 0.7)
+		st.border_width_top = 2
+		st.content_margin_left = 10
+		st.content_margin_right = 10
+		st.content_margin_top = 5
+		st.content_margin_bottom = 6
+		tile.add_theme_stylebox_override("panel", st)
+		tile.custom_minimum_size.x = 134 if tiles.size() == 4 else 180
+		var k := lbl(t[0], 8, C_DIM)
+		k.add_theme_font_override("font", ui_caps)
+		var val := lbl(t[1], 16, t[2])
+		tile.add_child(vbox([k, val]))
+		grid.add_child(tile)
+	v.add_child(grid)
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 3)
 	var parts: Array = []
 	for i in rep.extracted:
 		parts.append(str(rep.extracted[i]) + " " + g.db.res(int(i)).name)
 	if not parts.is_empty():
-		v.add_child(wrap_lbl(", ".join(parts), 8, C_DIM, 440))
-	v.add_child(lbl("Production batches completed: " + str(rep.processed), 16))
-	v.add_child(lbl("Credits earned: " + g.fmt(float(rep.credits)), 16, C_GOLD))
-	v.add_child(lbl("Research gained: " + str(int(rep.rp)), 16))
+		details.add_child(wrap_lbl("Ore: " + ", ".join(parts), 8, C_TEXT, 540))
 	if not rep.cleared.is_empty():
-		v.add_child(lbl("Belts cleared: " + ", ".join(rep.cleared), 16, Color("#7be07b")))
+		details.add_child(wrap_lbl("Belts cleared: " + ", ".join(rep.cleared), 8, C_GOOD, 540))
 	var mil: Dictionary = rep.get("military", {})
 	if int(mil.get("raids", 0)) > 0:
-		pass
-	if float(rep.get("colony", 0.0)) > 0.0:
-		v.add_child(lbl("Colony taxes: " + g.fmt(float(rep.colony)) + " CR", 16, C_GOLD))
-	if int(mil.get("raids", 0)) > 0:
-		v.add_child(lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 16, C_BAD if float(mil.lost) > 0.0 else C_GOOD))
-	var trd: Dictionary = rep.get("trade", {})
+		details.add_child(wrap_lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 8, C_BAD if float(mil.lost) > 0.0 else C_GOOD, 540))
 	if int(trd.get("trips", 0)) > 0:
 		var gp: Array = []
 		for f in trd.goods:
 			if int(trd.goods[f]) > 0:
 				gp.append("%d %s" % [int(trd.goods[f]), g.ftech.GOODS[f].name])
-		v.add_child(lbl("Trade: %d freighter trips, %s CR from %d units sold" % [int(trd.trips), g.fmt(float(trd.credits)), int(trd.sold)], 16, C_GOLD))
-		v.add_child(wrap_lbl(("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, C_DIM, 440))
+		details.add_child(wrap_lbl("Trade: %d freighter trips sold %d units. " % [int(trd.trips), int(trd.sold)] + ("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, C_TEXT, 540))
 	var gch: Array = rep.get("galaxy", {}).get("changes", [])
 	if not gch.is_empty():
-		v.add_child(lbl("Across the galaxy:", 16, C_TEXT))
-		v.add_child(wrap_lbl(", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, C_DIM, 440))
-	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
-	v.add_child(btn("Continue", func(): modal.hide()))
+		details.add_child(wrap_lbl("Across the galaxy: " + ", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, C_CYAN, 540))
+	if details.get_child_count() > 0:
+		v.add_child(header("Details"))
+		v.add_child(details)
+	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, Color(C_DIM, 0.8), 540))
+	var go := btn("CONTINUE", func(): modal.hide(), false, "", 16)
+	go.add_theme_font_override("font", ui_caps)
+	go.custom_minimum_size = Vector2(200, 36)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(go)
 	modal.show()
 
 func apply_scale(s: float):
