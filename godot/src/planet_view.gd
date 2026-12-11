@@ -80,8 +80,14 @@ func centre() -> Vector2:
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
 
-## The voxel (HD-2D) look, unless the player picked the classic graphics.
+## Planets always use the 16-bit pixel-art shader (owner's call: it looks
+## best and is the lightest); the voxel planet shader and its atlas bake are
+## kept in the repo but switched off. Set USE_VOXEL_PLANET to bring it back.
+const USE_VOXEL_PLANET := false
+
 func voxel_look() -> bool:
+	if not USE_VOXEL_PLANET:
+		return false
 	var v = g.get("voxel")
 	if v == null:
 		v = g.get("hd2d")
@@ -166,7 +172,8 @@ func set_planet(i: int):
 	m.set_shader_parameter("ring_h", RING_H)
 	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
 	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
-	bake(m, packed, kind, hi, cloud_amt, sea, edge, float(int(p.seed) % 97) * 1.37)
+	if voxel_look():
+		bake(m, packed, kind, hi, cloud_amt, sea, edge, float(int(p.seed) % 97) * 1.37)
 	m.set_shader_parameter("base_lights", 0.35 if kind in ["temperate", "ocean"] else 0.0)
 	m.set_shader_parameter("atmo", 0.35 if kind in ["rogue", "metallic", "crystalline"] else 1.0)
 	build_debris(p, i)
