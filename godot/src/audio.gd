@@ -15,7 +15,8 @@ var stems := {}
 var layer_vol := {"pad": 1.0, "arp": 0.0, "bass": 0.0, "drums": 0.0}
 
 const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1], "pulse": [4, 0.04], "clamp": [2, 0.2],
-	"crunch": [2, 0.25], "deliver": [2, 0.15], "explode": [3, 0.08], "build": [2, 0.2], "tick": [2, 0.05]}
+	"crunch": [2, 0.25], "deliver": [2, 0.15], "explode": [3, 0.08], "build": [2, 0.2], "tick": [2, 0.05],
+	"notify": [1, 1.5], "alert": [1, 0.6], "ui_open": [1, 0.08], "ui_close": [1, 0.08], "swoop": [1, 1.0]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
 	"overheat": 6, "warp": 6, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1}
 
@@ -30,7 +31,8 @@ func _ready():
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Master")
 	var names := ["pulse", "launch", "explode", "break", "break_big", "collect", "deliver", "upgrade", "equip", "build",
-		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch"]
+		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
+		"ui_open", "ui_close", "notify", "alert", "swoop"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
@@ -75,7 +77,23 @@ func _ready():
 			stems[n] = p
 	for n in stems:
 		stems[n].play()
+	# menus muffle the soundtrack behind them, like a helmet visor closing
+	var mi := AudioServer.get_bus_index("Music")
+	if mi >= 0 and AudioServer.get_bus_effect_count(mi) == 0:
+		muffle = AudioEffectLowPassFilter.new()
+		muffle.cutoff_hz = 20000.0
+		AudioServer.add_bus_effect(mi, muffle)
 	apply_volumes()
+
+var muffle: AudioEffectLowPassFilter
+
+func _process(dt: float):
+	if muffle == null or g.ui == null:
+		return
+	var menu: bool = g.ui.blocking() or (g.ui.win != null and g.ui.win.visible) or g.paused
+	var target := 1100.0 if menu else 20000.0
+	# ease in log space so the sweep sounds even
+	muffle.cutoff_hz = exp(lerpf(log(muffle.cutoff_hz), log(target), minf(1.0, dt * 5.0)))
 
 func _done(p):
 	var n := str(p.get_meta("name", ""))

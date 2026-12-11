@@ -42,7 +42,7 @@ func show_title(cb: Callable):
 	_build()
 
 func _start():
-	g.audio.play("tick", Vector2.ZERO)
+	g.audio.play("swoop", Vector2.ZERO, -2.0)
 	mode = ""
 	visible = false
 	_hide_hud(false)

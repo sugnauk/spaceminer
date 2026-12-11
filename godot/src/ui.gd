@@ -949,6 +949,8 @@ var note_items: Array = []
 ## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
 	var tint: Color = col if col != C_TEXT else C_CYAN
+	if g.audio and not g.smoke:
+		g.audio.play("alert" if col == C_BAD else "notify", Vector2.ZERO, -6.0)
 	if not note_items.is_empty():
 		var last: Array = note_items[-1]
 		if is_instance_valid(last[0]) and last[0].get_meta("text", "") == text:
@@ -1185,6 +1187,8 @@ func open(t: String):
 	if t == "menu":
 		front.show_pause()
 		return
+	if not win.visible:
+		g.audio.play("ui_open", Vector2.ZERO, -4.0)
 	tab = t
 	if hub_of(t) != "":
 		last_tab = t
@@ -1192,6 +1196,8 @@ func open(t: String):
 	refresh()
 
 func close():
+	if win.visible:
+		g.audio.play("ui_close", Vector2.ZERO, -4.0)
 	win.hide()
 	tab = ""
 	if menu:
