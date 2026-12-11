@@ -2077,7 +2077,12 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(lbl("You are here.", 8, C_ACC))
 	elif open:
 		if si == here:
-			side.add_child(btn("Travel here", func(): g.travel(pi); close(), false, "", 16))
+			side.add_child(btn("Travel here", func():
+				close()
+				if g.scenes:
+					g.scenes.jump(pi)
+				else:
+					g.travel(pi), false, "", 16))
 		else:
 			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
 			side.add_child(btn("Jump here", func():

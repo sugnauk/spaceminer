@@ -30,6 +30,8 @@ var fx: Node2D        # additive glow on top of the world
 var vols := {}
 var rock_cache := {}  # "variant|N" -> ImageTexture (pristine)
 var rock_state := {}  # rock id -> {img, tex, n, s, v, removed, last_p, ...}
+const CARVE_PER_FRAME := 72   # voxels carved per frame across all rocks
+var carve_left := CARVE_PER_FRAME
 var seen_rocks := {}  # id -> last position (for break-up bursts)
 
 func _init(game):
@@ -87,6 +89,7 @@ func crushers() -> Array:
 func draw_layer(v):
 	if g.S.is_empty():
 		return
+	carve_left = CARVE_PER_FRAME
 	var d = g.drawer
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -465,9 +468,33 @@ func draw_ore(v, o: Dictionary):
 func volume(k: int) -> Dictionary:
 	if vols.has(k):
 		return vols[k]
+	var vd := load_volume(k)
+	vols[k] = vd
+	return vd
+
+## Rock volume k from its baked cache (assets/voxel/vx_rock_NN.vol, written
+## by tools/bake_volumes.gd), falling back to decoding the volume texture.
+## Exports ship only the cache (export_presets.cfg leaves out *_vol.png).
+## Decoding walks 96 x 96 x 64 voxels in script, about 50 ms a rock on a
+## desktop and several times that in the browser, so the game ships the cache.
+## Thread-safe: touches no scene or GPU state, so the preloader can run it on a
+## worker thread.
+static func load_volume(k: int) -> Dictionary:
 	var name := "vx_rock_%02d" % k
-	var man = layer.sprite(name)
-	var img: Image = load("res://assets/voxel/" + name + "_vol.png").get_image()
+	var f := FileAccess.open_compressed(Voxel.DIR + name + ".vol", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if f != null:
+		var vd = f.get_var()
+		if vd is Dictionary and int(vd.get("bake", 0)) == VOL_BAKE:
+			return vd
+	return decode_volume(k)
+
+const VOL_BAKE := 1      # bump when decode_volume's output changes
+
+static func decode_volume(k: int) -> Dictionary:
+	var name := "vx_rock_%02d" % k
+	var man: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Voxel.DIR + name + ".json"))
+	var res = load(Voxel.DIR + name + "_vol.png")
+	var img: Image = res if res is Image else res.get_image()
 	img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
 	var S := int(man.vol_size[0])
@@ -503,9 +530,7 @@ func volume(k: int) -> Dictionary:
 	var tm := 0
 	for q in range(S * S):
 		tm = maxi(tm, top[q])
-	var vd := {"s": S, "z": Z, "mat": mat, "top": top, "bot": bot, "tmat": tmat, "r": float(man.radius), "top_max": tm}
-	vols[k] = vd
-	return vd
+	return {"bake": VOL_BAKE, "s": S, "z": Z, "mat": mat, "top": top, "bot": bot, "tmat": tmat, "r": float(man.radius), "top_max": tm}
 
 func variant(r: Dictionary) -> int:
 	return (int(r.get("shape", 0)) * 7 + int(r.id)) % ROCK_VARIANTS
@@ -574,6 +599,11 @@ func rock_tex(r: Dictionary) -> Array:
 		return [st.tex, st]
 	var key := str(k) + "|" + str(n)
 	if not rock_cache.has(key):
+		var ld = g.get("loader") if g else null
+		if ld != null and n > ld.SYNC_ROCK_N:
+			# big image: built off the main thread (or in slices), shown when ready
+			ld.want_rock(k, s, n)
+			return [null, null]
 		rock_cache[key] = ImageTexture.create_from_image(build_rock_image(vd, s, n))
 	return [rock_cache[key], null]
 
@@ -583,13 +613,15 @@ func draw_rock(v, r: Dictionary):
 		carve(r, frac)
 	var t := rock_tex(r)
 	var pos: Vector2 = r.p
+	seen_rocks[int(r.id)] = [pos, float(r.size), int(r.type)]
+	if t[0] == null:
+		return
 	var hit := float(r.get("hit", 0.0))
 	if hit > 0.0:
 		r.hit = hit - 0.016
 	var tint := Color(float(r.type) / 255.0, float(maxi(0, int(r.get("sec", -1)))) / 255.0, clampf(hit * 3.0, 0.0, 0.5), 1.0)
 	var vd := volume(variant(r))
 	v.put_tex(t[0], pos, float(r.spin), 1.0, tint, float(vd.top_max) * rock_scale(r, vd) + 1.0)
-	seen_rocks[int(r.id)] = [pos, float(r.size), int(r.type)]
 
 # ----------------------------------------------------- voxel-by-voxel mining
 
@@ -617,7 +649,11 @@ func carve(r: Dictionary, frac: float):
 		rock_state[id] = st
 	# carve up to ~45% of the visible volume by the time the rock breaks
 	var target: float = (1.0 - frac) * float(st.total) * 0.45
-	var budget := 60
+	# voxels are shared out across every rock carved this frame, so a fleet
+	# mining at once costs the same as one ship; rocks catch up next frame
+	var budget := mini(60, carve_left)
+	if budget <= 0:
+		return
 	if st.removed >= target:
 		return
 	var impact := impact_point(r)
@@ -628,15 +664,18 @@ func carve(r: Dictionary, frac: float):
 	var touched := Rect2i(int(lp.x) - 4, int(lp.y) - 4, 9, 9)
 	while st.removed < target and budget > 0:
 		budget -= 1
+		carve_left -= 1
 		# best column: tallest within a small radius of the impact, nearest first
 		var best := -1
 		var best_score := -1e9
 		var c := Vector2i(int(clampf(lp.x, 0, n - 1)), int(clampf(lp.y, 0, n - 1)))
 		var rad := 2 + int(st.removed / maxf(1.0, float(st.total)) * 14.0)
-		for j in range(c.y - rad, c.y + rad + 1):
+		# wide craters sample every other column (a quarter of the work)
+		var stp := 1 if rad <= 5 else 2
+		for j in range(c.y - rad, c.y + rad + 1, stp):
 			if j < 0 or j >= n:
 				continue
-			for i in range(c.x - rad, c.x + rad + 1):
+			for i in range(c.x - rad, c.x + rad + 1, stp):
 				if i < 0 or i >= n:
 					continue
 				var h := hs[j * n + i]

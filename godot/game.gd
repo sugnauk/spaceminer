@@ -66,6 +66,10 @@ var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
+var loader                  # background loading and warm-up (src/loader.gd)
+var loading                 # animated start-up screen while the loader works
+const MODE_SIM_STEP := 0.1  # simulation step while a mode scene covers space
+var mode_acc := 0.0
 var colonies
 var endgame
 var diplomacy
@@ -87,6 +91,7 @@ var rt: Array = []
 var time := 0.0
 var camera: Camera2D
 var zoom := 0.85
+var perf = null            # dev: --profile frame-time profiler (src/perf.gd)
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
@@ -154,8 +159,13 @@ func _ready():
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	get_window().size_changed.connect(fit_window)
+	var pargs := OS.get_cmdline_user_args()
+	var pi_ := pargs.find("--profile")
+	if pi_ >= 0 and pi_ + 1 < pargs.size():
+		perf = preload("res://src/perf.gd").new(self, pargs[pi_ + 1])
 	fit_window()
 	db = DB.new()
+	pmark("content db")
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
@@ -180,13 +190,16 @@ func _ready():
 	goals = Goals.new(self)
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
+	pmark("systems")
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
 	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
 	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
+	pmark("audio")
 	S = new_state(true)
+	pmark("new state")
 	var report := {}
 	var loaded := false
 	if not smoke and saver.load_game():
@@ -197,29 +210,47 @@ func _ready():
 			report = saver.offline(elapsed)
 	rebuild_all()
 	ship.compute()
+	pmark("load save + rebuild")
 	camera = Camera2D.new()
 	camera.position = S.player
 	add_child(camera)
 	camera.make_current()
 	planet_view = PlanetView.new(self)
 	add_child(planet_view)
+	pmark("planet view")
 	if voxel:
 		vworld = preload("res://src/voxel_world.gd").new(self)
 		vworld.attach(self)
+		pmark("voxel world")
 	exchange = preload("res://src/exchange_dock.gd").new(self)
 	add_child(exchange)
+	pmark("exchange")
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
 	bg = Background.new(self)
 	layer.add_child(bg)
+	pmark("background")
 	ui = UI.new(self)
 	add_child(ui)
+	pmark("ui")
 	goals_ui = preload("res://src/ui_craft.gd").new(self)
 	rewards = RewardLayer.new(self)
 	add_child(rewards)
 	scenes = Scenes.new(self)
 	add_child(scenes)
+	pmark("scenes")
+	loader = preload("res://src/loader.gd").new(self)
+	add_child(loader)
+	if vworld and not smoke:
+		# stream the first planet's art and compile shaders behind an animated
+		# screen instead of stalling the first frames of play
+		loader.warm_shaders()
+		loader.prepare_planet(int(S.current), S.player)
+		if not "--no-loading" in OS.get_cmdline_user_args():
+			loading = preload("res://src/loading_screen.gd").new(self)
+			add_child(loading)
+	pmark("loader")
 	fit_window()
 	apply_settings()
 	if not report.is_empty():
@@ -434,11 +465,18 @@ func _ready():
 			ui.open.call_deferred(args[i + 1])
 		if args[i] == "--touch":
 			set_touch.call_deferred(true)
+	if perf:
+		pmark("dev flags")
+		add_child(perf)
 	if smoke:
 		var t = Tests.new(self)
 		t.run()
 
 ## Developer showcase (--demo): a running mid-game operation for screenshots.
+func pmark(label: String):
+	if perf:
+		perf.mark(label)
+
 func demo():
 	S.credits = 250000.0
 	S.rp = 4000.0
@@ -866,9 +904,14 @@ func _process(dt: float):
 	if scenes.in_mode():
 		# a mode scene (interior, race...) is on screen: the simulation keeps
 		# running with the ship parked, unless the mode holds it
+		# at 10 steps a second: nothing of space is drawn, so the frame time
+		# goes to the scene on screen (the browser build especially)
 		if not scenes.sim_held():
-			input_dir = Vector2.ZERO
-			sim_step(dt)
+			mode_acc += dt
+			if mode_acc >= MODE_SIM_STEP:
+				input_dir = Vector2.ZERO
+				sim_step(minf(mode_acc, 0.25))
+				mode_acc = 0.0
 		return
 	if fps_probe > 0:
 		fps_probe += 1
