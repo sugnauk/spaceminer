@@ -1,0 +1,301 @@
+extends RefCounted
+## Versioned saves with atomic writes, rotating backups, migration of older
+## saves and bounded offline progression.
+
+var g
+const PATH := "user://beltbreaker.save"
+const SETTINGS := "user://settings.cfg"
+const VERSION := 4
+const OFFLINE_CAP := 8.0 * 3600.0
+var offline_report := {}
+
+func _init(game):
+	g = game
+
+func save(path := PATH) -> bool:
+	g.S.version = VERSION
+	g.S.time_saved = Time.get_unix_time_from_system()
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_var(g.S)
+	f.close()
+	# rotate backups: .bak1 -> .bak2, current -> .bak1, tmp -> current
+	var dir := DirAccess.open("user://")
+	if dir:
+		var name := path.get_file()
+		if FileAccess.file_exists(path + ".bak1"):
+			dir.rename(name + ".bak1", name + ".bak2")
+		if FileAccess.file_exists(path):
+			dir.rename(name, name + ".bak1")
+		dir.rename(name + ".tmp", name)
+	return true
+
+func read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var s = f.get_var()
+	if not s is Dictionary or not s.has("worlds") or not s.worlds is Array:
+		return {}
+	return s
+
+## Load the newest readable save, falling back to backups.
+func load_game(path := PATH) -> bool:
+	for p in [path, path + ".bak1", path + ".bak2"]:
+		var s := read(p)
+		if s.is_empty():
+			continue
+		g.S = migrate(s)
+		if p != path:
+			g.notify("Main save was unreadable: restored from backup", Color("#ff8a4a"))
+		return true
+	return false
+
+## Bring any older save up to VERSION while keeping its progress.
+func migrate(s: Dictionary) -> Dictionary:
+	var fresh: Dictionary = g.new_state(false)
+	var v := int(s.get("version", 0))
+	var rc: int = g.db.res_count
+	# fill missing top-level keys
+	for k in fresh:
+		if not s.has(k):
+			s[k] = fresh[k]
+	for k in fresh.stats:
+		if not s.stats.has(k):
+			s.stats[k] = 0
+	if v < 4:
+		# legacy equipment: utility slot split into tractor + scanner
+		var util := int(s.equipment.get("utility", 0))
+		var owned_util: Array = s.owned.get("utility", [0])
+		s.equipment["tractor"] = 1 if util == 1 else 0
+		s.equipment["scanner"] = 1 if util == 2 else 0
+		s.owned["tractor"] = [0, 1] if owned_util.has(1) else [0]
+		s.owned["scanner"] = [0, 1] if owned_util.has(2) else [0]
+		s.equipment.erase("utility")
+		s.owned.erase("utility")
+	for slot in g.db.slots:
+		if not s.equipment.has(slot):
+			s.equipment[slot] = 0
+		if not s.owned.has(slot):
+			s.owned[slot] = [0]
+	for k in fresh.upgrades:
+		if not s.upgrades.has(k):
+			s.upgrades[k] = 0
+	s.cargo = pad(s.cargo, rc)
+	s.stock = pad(s.stock, rc)
+	s.policy = pad_str(s.policy, rc)
+	s.market.mult = pad_f(s.market.get("mult", []), rc, 1.0)
+	s.market.sold = pad_f(s.market.get("sold", []), rc, 0.0)
+	if not s.market.has("events"):
+		s.market.events = []
+	# worlds: upgrade legacy entries, append planets that did not exist
+	var uid := int(s.get("next_uid", 1))
+	for wi in range(s.worlds.size()):
+		var w: Dictionary = s.worlds[wi]
+		if not w.has("planet"):
+			w.planet = wi
+		var maxid := -1
+		for r in w.rocks:
+			maxid = maxi(maxid, int(r.id))
+			if not r.has("a0"):
+				r.a0 = int(r.amount)
+				r.sec = -1
+				r.chip = 0.0
+				r.shape = int(r.id) % 8
+				r.spin_w = (0.08 + int(r.id) % 9 * 0.015) * (1.0 if int(r.id) % 2 == 0 else -1.0)
+				r.drift = Vector2.ZERO
+		if not w.has("next_id"):
+			w.next_id = maxid + 1
+		for o in w.ore:
+			if not o.has("v"):
+				o.v = Vector2.ZERO
+		for u in w.units:
+			if not u.has("uid"):
+				u.uid = uid
+				uid += 1
+				u.fleet = 0
+				u.state = "return" if u.get("returning", false) else "idle"
+				u.tid = -1
+				u.mined = 0.0
+				u.hauled = 0.0
+				u.transit = 0.0
+				u.erase("returning")
+				u.erase("sector")
+			u.cargo = pad(u.cargo, rc)
+		for b in w.structures:
+			if not b.has("recipe"):
+				b.recipe = "auto"
+				b.prog = 0.0
+				b.busy = ""
+				b.status = "idle"
+		if not w.has("initial"):
+			var rem: int = g.rocks.remaining(w)
+			var p: Dictionary = g.db.planets[wi]
+			var frac := float(w.rocks.size()) / maxf(1.0, float(p.count))
+			w.initial = maxi(rem, roundi(rem / maxf(0.05, frac))) if not w.done else maxi(1, rem)
+		if not w.has("demand"):
+			w.demand = []
+		if not w.has("time"):
+			w.time = 0.0
+	s.next_uid = uid
+	while s.worlds.size() < g.db.planets.size():
+		s.worlds.append(g.rocks.gen_world(s.worlds.size()))
+	if s.fleets.is_empty():
+		s.fleets = fresh.fleets
+	s.version = VERSION
+	return s
+
+func pad(a, n: int) -> Array:
+	var out: Array = a if a is Array else []
+	while out.size() < n:
+		out.append(0)
+	return out
+
+func pad_f(a, n: int, v: float) -> Array:
+	var out: Array = a if a is Array else []
+	while out.size() < n:
+		out.append(v)
+	return out
+
+func pad_str(a, n: int) -> Array:
+	var out: Array = a if a is Array else []
+	while out.size() < n:
+		out.append("auto")
+	return out
+
+# -------------------------------------------------------------- offline
+
+## Bounded offline progression. Uses estimated throughput of the existing
+## fleet, then removes exactly that much ore from real asteroids (nearest to
+## drop-offs first), delivers it and runs processing in time slices.
+func offline(elapsed: float) -> Dictionary:
+	var t := minf(elapsed, OFFLINE_CAP)
+	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "rp": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
+	if t < 60.0:
+		return {}
+	var credits0 := float(g.S.credits)
+	var rp0 := float(g.S.rp)
+	var made0 := int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0))
+	var slices := 24
+	var dt := t / slices
+	for s in range(slices):
+		for wi in range(g.S.worlds.size()):
+			var w: Dictionary = g.S.worlds[wi]
+			if w.units.is_empty() or w.done:
+				continue
+			var rate := throughput(wi)
+			var amount := int(rate * dt * 0.7)
+			if amount <= 0:
+				continue
+			var hold: Array = g.empty_cargo()
+			var got := extract(wi, amount, hold)
+			for i in range(hold.size()):
+				if int(hold[i]) > 0:
+					rep.extracted[i] = int(rep.extracted.get(i, 0)) + int(hold[i])
+			if got > 0:
+				g.industry.deliver(wi, hold, Vector2.ZERO, false)
+		# processing, labs, market recovery, megastructures
+		var sub := dt / 10.0
+		for k in range(10):
+			g.industry.step(sub)
+			g.economy.step(sub)
+			g.industry.mega_step(sub)
+		g.earn(g.royalty() * dt)
+	for wi in range(g.S.worlds.size()):
+		var was: bool = g.S.worlds[wi].done
+		g.progress.check_planets()
+		if g.S.worlds[wi].done and not was:
+			rep.cleared.append(g.db.planets[wi].name)
+	g.progress.check_contracts()
+	rep.credits = float(g.S.credits) - credits0
+	rep.rp = float(g.S.rp) - rp0
+	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0
+	return rep
+
+## Ore per second a world's fleet can sustainably extract AND haul.
+func throughput(wi: int) -> float:
+	var w: Dictionary = g.S.worlds[wi]
+	if w.rocks.is_empty() and w.ore.is_empty():
+		return 0.0
+	var hp_per_ore := 0.0
+	var n := 0
+	for r in w.rocks:
+		hp_per_ore += float(r.max) / maxf(1.0, float(r.get("a0", r.amount)))
+		n += 1
+		if n > 60:
+			break
+	hp_per_ore = hp_per_ore / maxf(1, n) if n > 0 else 1.0
+	var mine := 0.0
+	var haul := 0.0
+	var dist := float(g.db.planets[wi].radius) * 0.75
+	for b in w.structures:
+		if g.db.struct_by_key[b.key].has("dropoff"):
+			dist = minf(dist, float(g.db.planets[wi].radius) * 0.3)
+	var dm: float = g.fleet.damage_mult(wi)
+	for u in w.units:
+		var sp: Dictionary = g.db.unit(int(u.kind))
+		mine += float(sp.dmg) * dm / hp_per_ore
+		if int(sp.cap) > 0:
+			haul += float(g.fleet.capacity(u)) * float(sp.spd) / (2.0 * dist + 200.0)
+		if sp.role == "refiner":
+			haul += 1000.0
+	return minf(mine, haul)
+
+## Remove up to `amount` ore from loose chunks then rocks into `hold`.
+func extract(wi: int, amount: int, hold: Array) -> int:
+	var w: Dictionary = g.S.worlds[wi]
+	var got := 0
+	for o in w.ore.duplicate():
+		if got >= amount:
+			break
+		var k := mini(int(o.n), amount - got)
+		hold[int(o.type)] = int(hold[int(o.type)]) + k
+		o.n = int(o.n) - k
+		got += k
+		if int(o.n) <= 0:
+			w.ore.erase(o)
+	if got >= amount:
+		return got
+	var rocks: Array = w.rocks.duplicate()
+	rocks.sort_custom(func(a, b): return a.p.length_squared() < b.p.length_squared())
+	for r in rocks:
+		if got >= amount:
+			break
+		var k := mini(int(r.amount), amount - got)
+		hold[int(r.type)] = int(hold[int(r.type)]) + k
+		r.amount = int(r.amount) - k
+		got += k
+		r.hp = float(r.max) * float(r.amount) / maxf(1.0, float(r.get("a0", 1)))
+		if int(r.amount) <= 0:
+			if r.has("layers") and not r.layers.is_empty():
+				var nx: Dictionary = r.layers.pop_front()
+				r.type = int(nx.type)
+				r.amount = int(nx.amount)
+				r.a0 = int(nx.amount)
+				r.hp = float(nx.hp)
+				r.max = float(nx.hp)
+			else:
+				w.rocks.erase(r)
+				g.S.stats.rocks = int(g.S.stats.get("rocks", 0)) + 1
+	return got
+
+# -------------------------------------------------------------- settings
+
+func load_settings() -> Dictionary:
+	var d := {"master": 0.8, "music": 0.6, "ambience": 0.6, "sfx": 0.8, "shake": 1.0, "flash": true, "motion": false,
+		"ui_scale": 1.0, "colorblind": false, "assist": true, "tutorial": true, "binds": {}}
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS) == OK:
+		for k in d:
+			d[k] = cf.get_value("settings", k, d[k])
+	return d
+
+func save_settings():
+	var cf := ConfigFile.new()
+	for k in g.settings:
+		cf.set_value("settings", k, g.settings[k])
+	cf.save(SETTINGS)

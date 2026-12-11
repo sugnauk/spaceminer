@@ -1,665 +1,757 @@
 extends Node2D
-const Art = preload("res://art.gd")
-const SAVE = "user://beltbreaker.save"
-const HULL_KEYS = ["prospector","mule","cutter","nomad","dreadminer","wraith"]
-var data: Dictionary
-var worlds: Array = []
-var upgrades: Dictionary = {}
-var equipment: Dictionary = {}
-var owned: Dictionary = {}
-var research: Dictionary = {}
-var hull_owned: Array = [0]
-var hull_id = 0
-var credits = 0.0
-var blueprints = 0
-var current = 0
-var unlocked = 1
-var player = Vector2.ZERO
-var velocity = Vector2.ZERO
-var facing = 0.0
-var cargo: Array = []
-var zoom = 0.85
-var returning = false
-var tick = 0.0
-var hud_tick = 0.0
-var save_tick = 0.0
-var sprites: Dictionary = {}
-var beams: Array = []
-var particles: Array = []
-var stars: Array = []
+## Beltbreaker main node: owns the save state (S), runs the simulation loop and
+## exposes helpers and player commands to the modules in res://src.
+
+const DB = preload("res://src/db.gd")
+const Rocks = preload("res://src/rocks.gd")
+const Ship = preload("res://src/ship.gd")
+const Fleet = preload("res://src/fleet.gd")
+const Industry = preload("res://src/industry.gd")
+const Economy = preload("res://src/economy.gd")
+const Progress = preload("res://src/progress.gd")
+const Saver = preload("res://src/save.gd")
+const Drawer = preload("res://src/draw.gd")
+const Background = preload("res://src/background.gd")
+const Audio = preload("res://src/audio.gd")
+const UI = preload("res://src/ui.gd")
+const Tests = preload("res://src/tests.gd")
+
+const VERSION_LABEL := "v0.4"
+
+var db
+var rocks
+var ship
+var fleet
+var industry
+var economy
+var progress
+var saver
+var drawer
+var audio
+var ui
+var bg
+var S: Dictionary = {}
+var settings: Dictionary = {}
+var rt: Array = []
+var time := 0.0
 var camera: Camera2D
-var hud: Label
-var info: Label
-var shop: PanelContainer
-var list: VBoxContainer
-var tab = "Upgrades"
-var msg = ""
-var msg_time = 0.0
-var mined = 0
-var sold = 0
+var zoom := 0.85
+var zoom_target := 0.85
+var paused := false
+var overlay := false
+var smoke := false
+var slow_acc := 0.0
+var save_t := 0.0
+var input_dir := Vector2.ZERO
+var waypoint = null
+
+# effects
+var beams: Array = []
+var shots: Array = []
+var parts: Array = []
+var part_i := 0
+var floats: Array = []
+var transfers: Array = []
+var rings: Array = []
+var shake_amt := 0.0
+var flash_col := Color(0, 0, 0, 0)
+var cam_offset := Vector2.ZERO
+
+const ACTIONS := {
+	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
+	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
+	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "command": [KEY_E],
+}
+const ACTION_NAMES := {
+	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
+	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
+	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
+	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "command": "Command (last window)",
+}
 
 func _ready():
-	data = JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))
+	smoke = "--smoke" in OS.get_cmdline_user_args() or "--test" in OS.get_cmdline_user_args()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for h in HULL_KEYS:
-		sprites[h] = Art.texture(h)
-	for u in data.UNITS:
-		sprites[u.key] = Art.texture(u.key)
-	for i in range(data.RES.size()):
-		for key in ["rock_a","rock_b","rock_c"]:
-			sprites[key+str(i)] = Art.texture(key, Color(data.RES[i].color))
-	new_game()
-	load_game()
+	db = DB.new()
+	rocks = Rocks.new(self)
+	ship = Ship.new(self)
+	fleet = Fleet.new(self)
+	industry = Industry.new(self)
+	economy = Economy.new(self)
+	progress = Progress.new(self)
+	saver = Saver.new(self)
+	drawer = Drawer.new(self)
+	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
+	setup_input()
+	audio = Audio.new(self)
+	add_child(audio)
+	S = new_state(true)
+	var report := {}
+	if not smoke and saver.load_game():
+		var elapsed := Time.get_unix_time_from_system() - float(S.get("time_saved", 0.0))
+		if elapsed > 60.0 and float(S.get("time_saved", 0.0)) > 0.0:
+			rebuild_all()
+			report = saver.offline(elapsed)
+	rebuild_all()
+	ship.compute()
 	camera = Camera2D.new()
-	camera.position = player
-	camera.zoom = Vector2.ONE*zoom
+	camera.position = S.player
 	add_child(camera)
 	camera.make_current()
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 881
-	for i in range(350):
-		stars.append(Vector2(rng.randf_range(-5000,5000),rng.randf_range(-5000,5000)))
-	make_ui()
-	update_hud()
-	if "--smoke" in OS.get_cmdline_user_args():
-		run_smoke()
+	var layer := CanvasLayer.new()
+	layer.layer = -10
+	add_child(layer)
+	bg = Background.new(self)
+	layer.add_child(bg)
+	ui = UI.new(self)
+	add_child(ui)
+	apply_settings()
+	if not report.is_empty():
+		ui.show_offline(report)
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		if args[i] == "--zoom":
+			zoom = float(args[i + 1])
+			zoom_target = zoom
+	for i in range(args.size()):
+		if args[i] == "--demo":
+			demo()
+		if args[i] == "--overlay":
+			overlay = true
+		if args[i] == "--fire":
+			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
+			S.player = r.p + Vector2(float(r.size) + 50.0, 10.0)
+			S.facing = PI
+			camera.position = S.player
+			bot_fire = true
+		if args[i] == "--open" and i + 1 < args.size():
+			ui.open.call_deferred(args[i + 1])
+	if smoke:
+		var t = Tests.new(self)
+		t.run()
+
+## Developer showcase (--demo): a running mid-game operation for screenshots.
+func demo():
+	S.credits = 250000.0
+	S.rp = 4000.0
+	S.blueprints = 6
+	for i in range(db.res_count):
+		S.stock[i] = 40
+	S.hull_owned = [0, 2, 9]
+	S.hull_id = 9
+	S.equipment.weapon = 1
+	S.upgrades.laser = 4
+	var w: Dictionary = world()
+	for k in ["refinery", "power", "lab", "depot", "factory", "dronefab"]:
+		var def: Dictionary = db.struct_by_key[k]
+		if def.has("research"):
+			S.research[def.research] = true
+		industry.build(k, 0)
+	S.research["refining"] = true
+	for i in range(10):
+		w.units.append(fleet.new_unit(0, Vector2.from_angle(i) * 500.0))
+	for i in range(4):
+		w.units.append(fleet.new_unit(1, Vector2.from_angle(i) * 400.0))
+	for i in range(3):
+		w.units.append(fleet.new_unit(2, Vector2.from_angle(i * 2) * 600.0))
+	w.units.append(fleet.new_unit(3, Vector2(600, 0)))
+	w.units.append(fleet.new_unit(6, Vector2(-600, 0)))
+	S.player = Vector2(700, 200)
+	camera.position = S.player
+	ship.compute()
+	rebuild_all()
+	for k in range(600):
+		sim_step(1.0 / 30.0)
+
+func rebuild_all():
+	for wi in range(S.worlds.size()):
+		rocks.rebuild(wi)
+	industry.refresh_needed()
+
+func new_state(gen: bool) -> Dictionary:
+	var s := {
+		"version": 4, "time_saved": 0.0, "play_time": 0.0, "credits": 0.0, "earned": 0.0, "rp": 0.0, "blueprints": 0,
+		"uniques": {}, "current": 0, "unlocked": 1, "permits": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
+		"upgrades": {}, "equipment": {}, "owned": {}, "research": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
+		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
+		"energy": 60.0, "heat": 0.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
+		"rep": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
+		"fleets": [{"name": "Alpha fleet", "sector": -1, "behavior": "balanced", "pref": -1}],
+		"achievements": {}, "tutorial": 0, "discovered": {}, "next_uid": 1,
+		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0},
+	}
+	for i in range(db.res_count):
+		s.policy.append("auto")
+		s.market.mult.append(1.0)
+		s.market.sold.append(0.0)
+	for u in db.data.UP:
+		s.upgrades[u.key] = 0
+	for slot in db.slots:
+		s.equipment[slot] = 0
+		s.owned[slot] = [0]
+	for i in range(4):
+		s.loadouts.append({})
+	if gen:
+		S = s
+		for i in range(db.planets.size()):
+			s.worlds.append(rocks.gen_world(i))
+	return s
+
+func setup_input():
+	for a in ACTIONS:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+		InputMap.action_erase_events(a)
+		var keys: Array = ACTIONS[a]
+		var bound = settings.get("binds", {}).get(a, null)
+		if bound != null:
+			keys = [int(bound)]
+		for k in keys:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(a, ev)
+
+func rebind(action: String, keycode: int):
+	settings.binds[action] = keycode
+	setup_input()
+	saver.save_settings()
+
+func apply_settings():
+	if ui:
+		ui.apply_scale(float(settings.get("ui_scale", 1.0)))
+	audio.apply_volumes()
+
+## Test helpers
+func procgen_size(size: float) -> int:
+	return drawer.P.size_class(size)
+
+func ore_merge_check(w: Dictionary):
+	rocks.merge_ore(w)
+
+# --------------------------------------------------------------- helpers
+
+func world(i := -1) -> Dictionary:
+	return S.worlds[int(S.current) if i < 0 else i]
 
 func empty_cargo() -> Array:
 	var a: Array = []
-	a.resize(data.RES.size())
+	a.resize(db.res_count if db else 47)
 	a.fill(0)
 	return a
 
-func new_game():
-	worlds.clear()
-	for i in range(data.PLANETS.size()):
-		var p = data.PLANETS[i]
-		var rng = RandomNumberGenerator.new()
-		rng.seed = 5181+i*491
-		var rocks: Array = []
-		for j in range(int(p.count)):
-			var pos = Vector2.from_angle(rng.randf()*TAU)*float(p.radius)*(0.5+sqrt(rng.randf())*0.5)
-			var size = rng.randi_range(14,40)+(24 if rng.randf()<0.13 else 0)
-			var hp = (32+size*2.7)*float(p.hard)
-			rocks.append({"id":j,"p":pos,"size":size,"hp":hp,"max":hp,"type":int(p.resources[rng.randi_range(0,p.resources.size()-1)]),"amount":roundi(size/3.0+4),"spin":rng.randf()*TAU,"speed":rng.randf_range(14,23),"rare":rng.randf()<0.045})
-		worlds.append({"rocks":rocks,"ore":[],"units":[],"structures":[],"done":false})
-	for u in data.UP:
-		upgrades[u.key] = 0
-	for k in data.EQUIPMENT:
-		equipment[k] = 0
-		owned[k] = [0]
-	cargo = empty_cargo()
-
-func world() -> Dictionary:
-	return worlds[current]
-
 func total(a: Array) -> int:
-	var n = 0
+	var n := 0
 	for v in a:
 		n += int(v)
 	return n
 
-func module(k: String) -> int:
-	return int(equipment[k])
+func has_tech(k: String) -> bool:
+	return S.research.get(k, false)
 
-func capacity() -> int:
-	return 30+int(upgrades.cargo)*18+int(data.HULLS[hull_id].cap)+[0,40,140][module("cargo")]
+func mega_done(k: String) -> bool:
+	var m: Dictionary = S.mega.get(k, {})
+	return not m.is_empty() and int(m.stage) >= db.mega_by_key[k].stages.size()
+
+func sector_of(p: Vector2) -> int:
+	return int(fposmod(p.angle(), TAU) / TAU * 8)
+
+func earn(x: float):
+	S.credits = float(S.credits) + x
+	S.earned = float(S.earned) + maxf(0.0, x)
+
+func fmt(x: float) -> String:
+	var a := absf(x)
+	if a >= 1e9:
+		return str(snappedf(x / 1e9, 0.01)) + "B"
+	if a >= 1e6:
+		return str(snappedf(x / 1e6, 0.01)) + "M"
+	if a >= 1e4:
+		return str(snappedf(x / 1e3, 0.1)) + "K"
+	return str(int(x))
 
 func price(base: float, growth: float, count: int) -> int:
-	return roundi(base*pow(growth,count)/5.0)*5
-
-func spend(n: float) -> bool:
-	if credits<n:
-		return false
-	credits-=n
-	return true
-
-func nearest(pos: Vector2, items: Array, max_range: float = INF, sector_id: int = -1) -> Dictionary:
-	var best: Dictionary = {}
-	var d = max_range*max_range
-	for a in items:
-		if sector_id>=0 and sector(a.p)!=sector_id:
-			continue
-		var dd = pos.distance_squared_to(a.p)
-		if dd<d:
-			d=dd
-			best=a
-	return best
-
-func sector(p: Vector2) -> int:
-	return int(fposmod(p.angle(),TAU)/TAU*8)
-
-func port(w: Dictionary, pos: Vector2) -> Vector2:
-	var best = Vector2.ZERO
-	for b in w.structures:
-		if b.key!="factory" and pos.distance_squared_to(b.p)<pos.distance_squared_to(best):
-			best=b.p
-	return best
-
-func deliver(w: Dictionary, hold: Array):
-	var n = total(hold)
-	if n==0:
-		return
-	var revenue = 0.0
-	for i in range(hold.size()):
-		revenue+=hold[i]*float(data.RES[i].value)
-		hold[i]=0
-	var local_bonus=0.0
-	for b in w.structures:
-		if b.key=="refinery":
-			local_bonus+=0.12
-	credits+=round(revenue*(1+int(upgrades.refine)*0.18+local_bonus))
-	sold+=n
-
-func damage(w: Dictionary, r: Dictionary, amount: float, visible: bool):
-	if r.hp<=0:
-		return
-	r.hp-=amount
-	if r.hp>0:
-		return
-	w.rocks.erase(r)
-	mined+=1
-	var left=int(r.amount)
-	for j in range(6):
-		var n=ceili(float(left)/(6-j))
-		left-=n
-		if n>0:
-			w.ore.append({"p":r.p+Vector2.from_angle(j*TAU/6)*float(r.size)*0.65,"type":r.type,"n":n})
-	if r.rare:
-		blueprints+=1
-		credits+=80
-		if randf()<0.18:
-			w.ore.append({"p":r.p,"type":13 if randf()<0.05 else 12,"n":1})
-		if visible:
-			notify("Rare blueprint recovered")
-	if visible:
-		for i in range(15):
-			particles.append({"p":r.p,"v":Vector2.from_angle(randf()*TAU)*randf_range(30,130),"life":randf_range(0.2,0.65),"type":r.type})
-
-func collect(w: Dictionary, pos: Vector2, hold: Array, limit: int, reach: float, dt: float):
-	var room=limit-total(hold)
-	if room<=0:
-		return
-	for i in range(w.ore.size()-1,-1,-1):
-		var o=w.ore[i]
-		if pos.distance_to(o.p)>reach:
-			continue
-		o.p=o.p.move_toward(pos,380*dt)
-		if pos.distance_to(o.p)>12:
-			continue
-		var n=mini(room,int(o.n))
-		hold[int(o.type)]+=n
-		o.n-=n
-		room-=n
-		if o.n<=0:
-			w.ore.remove_at(i)
-		if room<=0:
-			break
-
-func orbit(w: Dictionary, dt: float):
-	for r in w.rocks:
-		r.p=r.p.rotated(float(r.speed)*dt/maxf(1,r.p.length()))
-		r.spin=fposmod(float(r.spin)+dt*(0.08+int(r.id)%9*0.015),TAU)
-
-func add_unit(w: Dictionary, kind: int, companion: bool = false):
-	w.units.append({"kind":kind,"p":player if companion else Vector2.ZERO,"angle":0.0,"cargo":empty_cargo(),"returning":false,"sector":-1,"companion":companion})
-
-func unit_step(w: Dictionary,u: Dictionary,dt: float,visible: bool):
-	var spec=data.UNITS[int(u.kind)]
-	var hold=u.cargo
-	var stock=total(hold)
-	var cap=int(spec.cap)
-	var home=port(w,u.p)
-	var target: Dictionary={}
-	var mining=false
-	if spec.key=="refinery" and stock>0:
-		deliver(w,hold)
-		stock=0
-	if u.returning or (cap>0 and stock>=cap) or (stock>0 and w.rocks.is_empty() and w.ore.is_empty()):
-		u.returning=true
-		if u.p.distance_to(home)<45:
-			deliver(w,hold)
-			u.returning=false
-		else:
-			move_unit(u,home,float(spec.spd),dt)
-			return
-	if cap>0 and not w.ore.is_empty():
-		target=nearest(u.p,w.ore,INF,int(u.sector))
-		if target.is_empty():
-			target=nearest(u.p,w.ore)
-	if float(spec.dmg)>0 and not w.rocks.is_empty() and (target.is_empty() or (u.p.distance_to(target.p)>180 and stock<cap*0.65)):
-		var pool=w.rocks
-		if spec.key=="robot":
-			var large=pool.filter(func(r): return r.size>=35)
-			if not large.is_empty():
-				pool=large
-		target=nearest(u.p,pool,INF,int(u.sector))
-		if target.is_empty():
-			target=nearest(u.p,pool)
-		mining=true
-	if not target.is_empty():
-		var reach=130.0 if spec.key in ["crusher","carrier","excavator"] else 75.0
-		if mining and u.p.distance_to(target.p)<reach+float(target.size)*0.35:
-			u.angle=u.p.angle_to_point(target.p)
-			if visible:
-				beams.append([u.p,target.p,Color(spec.color)])
-			var dmg=float(spec.dmg)*(1+int(upgrades.droneTech)*0.4)*dt
-			damage(w,target,dmg,visible)
-			if spec.key=="excavator":
-				for r in w.rocks.duplicate():
-					if r!=target and r.p.distance_to(target.p)<105:
-						damage(w,r,dmg*0.45,visible)
-		else:
-			move_unit(u,target.p,float(spec.spd),dt)
-	elif stock>0:
-		u.returning=true
-	else:
-		move_unit(u,player if u.companion and visible else home+Vector2.from_angle(float(u.kind))*80,float(spec.spd)*0.5,dt)
-	if cap>0:
-		collect(w,u.p,hold,cap,50,dt)
-
-func move_unit(u: Dictionary,p: Vector2,speed: float,dt: float):
-	if u.p.distance_to(p)>1:
-		u.angle=u.p.angle_to_point(p)
-		u.p=u.p.move_toward(p,speed*dt)
+	return roundi(base * pow(growth, count) / 5.0) * 5
 
 func royalty() -> float:
-	var n=0.0
-	for i in range(worlds.size()):
-		if worlds[i].done:
-			n+=2*(i+1)*(i+1)
+	var n := 0.0
+	for i in range(S.worlds.size()):
+		if S.worlds[i].done:
+			var r := 2.0 * (i + 1) * (i + 1)
+			var ring: Dictionary = S.mega.get("industrial_ring", {})
+			if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
+				r *= 3.0
+			n += r
 	return n
 
-func check_finish(w: Dictionary,i: int):
-	if w.done or not w.rocks.is_empty() or not w.ore.is_empty():
-		return
-	if i==current and total(cargo)>0:
-		return
-	for u in w.units:
-		if total(u.cargo)>0:
-			return
-	w.done=true
-	unlocked=maxi(unlocked,mini(i+2,worlds.size()))
-	credits+=500*(i+1)*(i+1)
-	notify("Contract complete: "+data.PLANETS[i].name)
-	save_game()
+func notify(text: String, col := Color("#a7e2d6")):
+	if ui:
+		ui.notify(text, col)
 
-func _process(dt):
-	if data.is_empty():
+func save_now():
+	if not smoke:
+		saver.save()
+
+# ---------------------------------------------------------------- effects
+
+func add_beam(a: Vector2, b: Vector2, col: Color, w: float, kind: String):
+	if beams.size() < 600:
+		beams.append([a, b, col, w, kind])
+
+func add_shot(d: Dictionary):
+	if shots.size() < 300:
+		d["life"] = 2.0
+		shots.append(d)
+
+func add_transfer(a: Vector2, b: Vector2):
+	if transfers.size() < 200:
+		transfers.append([a, b, 0.25])
+
+func part(p: Vector2, v: Vector2, life: float, col: Color, size := 2.0):
+	if settings.get("motion", false) and randf() < 0.6:
 		return
-	tick+=dt
-	beams.clear()
-	var w=world()
-	for i in range(unlocked):
-		orbit(worlds[i],dt)
-	var direction=Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
-	if direction.length()>0:
-		returning=false
-	if returning:
-		var home=port(w,player)
-		direction=player.direction_to(home) if player.distance_to(home)>15 else Vector2.ZERO
-		if direction==Vector2.ZERO:
-			returning=false
-	var speed=(200+int(upgrades.engine)*27)*float(data.HULLS[hull_id].spd)*[1.0,1.32,1.75][module("engine")]
-	velocity=velocity.lerp(direction.normalized()*speed,minf(1,dt*5.4))
-	player=(player+velocity*dt).limit_length(float(data.PLANETS[current].radius)+300)
-	if direction.length()>0:
-		facing=direction.angle()
-	var fire=Input.is_physical_key_pressed(KEY_SPACE)
-	var mouse=Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not shop.visible
-	var reach=150+int(upgrades.range)*32+[0,-35,35,95][module("weapon")]
-	if fire or mouse:
-		var r=nearest(player,w.rocks,reach+30) if fire else nearest(get_global_mouse_position(),w.rocks,75)
-		if not r.is_empty() and player.distance_to(r.p)<=reach+float(r.size):
-			facing=player.angle_to_point(r.p)
-			beams.append([player,r.p,Color("#a1ffe1")])
-			var dmg=45*pow(1.65,int(upgrades.laser))*float(data.HULLS[hull_id].hp)*[1.0,2.1,1.6,4.3][module("weapon")]*dt
-			damage(w,r,dmg,true)
-			if module("weapon")==2:
-				for other in w.rocks.duplicate():
-					if other!=r and other.p.distance_to(r.p)<100:
-						damage(w,other,dmg*0.65,true)
-	collect(w,player,cargo,capacity(),42+int(upgrades.tractor)*24+(95 if module("utility")==1 else 0),dt)
-	if player.distance_to(port(w,player))<56:
-		deliver(w,cargo)
-	for i in range(unlocked):
-		var q=worlds[i]
-		for u in q.units:
-			unit_step(q,u,dt,i==current)
-		check_finish(q,i)
-	credits+=royalty()*dt
-	for i in range(particles.size()-1,-1,-1):
-		var p=particles[i]
-		p.p+=p.v*dt
-		p.life-=dt
-		if p.life<=0:
-			particles.remove_at(i)
-	camera.position=camera.position.lerp(player,minf(1,dt*8))
-	camera.zoom=Vector2.ONE*zoom
-	msg_time=maxf(0,msg_time-dt)
-	hud_tick+=dt
-	save_tick+=dt
-	if hud_tick>0.2:
-		hud_tick=0
-		update_hud()
-	if save_tick>8:
-		save_tick=0
-		save_game()
+	if parts.size() < 1400:
+		parts.append({"p": p, "v": v, "life": life, "max": life, "col": col, "s": size})
+	else:
+		parts[part_i] = {"p": p, "v": v, "life": life, "max": life, "col": col, "s": size}
+		part_i = (part_i + 1) % parts.size()
+
+func res_color(t: int) -> Color:
+	return Color(db.res(t).color) if t >= 0 else Color("#9fe8ff")
+
+func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
+	for i in range(n):
+		part(p, dir.rotated(randf_range(-0.8, 0.8)) * randf_range(30, 110), randf_range(0.3, 0.9), res_color(t).darkened(randf() * 0.4), 2.0)
+
+func fx_spark(p: Vector2, col: Color, power: float):
+	var n := clampi(int(log(power + 1.0)), 1, 4)
+	for i in range(n):
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(40, 160), randf_range(0.08, 0.25), col.lightened(0.5), 1.5)
+
+func fx_explosion(p: Vector2, size: float, t: int):
+	var n := clampi(int(size * 0.8), 6, 50)
+	for i in range(n):
+		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
+	rings.append({"p": p, "r": size * 0.4, "max": size * 1.8, "life": 0.45, "col": Color("#fff2c8")})
+
+func shake(a: float):
+	shake_amt = minf(18.0, shake_amt + a * float(settings.get("shake", 1.0)) * (0.3 if settings.get("motion", false) else 1.0))
+
+func flash(col: Color, a: float):
+	if settings.get("flash", true):
+		flash_col = Color(col, a)
+
+func float_text(p: Vector2, text: String, col: Color):
+	if floats.size() < 60:
+		floats.append({"p": p, "text": text, "col": col, "life": 1.4})
+
+func on_collect(t: int, n: int, pos: Vector2):
+	S.stats.mined = int(S.stats.get("mined", 0)) + n
+	progress.collected(t, n, pos)
+	var r: int = db.rarity(t)
+	float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + db.res(t).name, db.rarity_color(r) if r >= 1 else res_color(t))
+	audio.play("collect", pos, -10.0 + r * 2.0)
+	industry.flow_of(int(S.current)).mined = float(industry.flow_of(int(S.current)).mined) + n
+
+func step_effects(dt: float):
+	var wi := int(S.current)
+	for s in shots.duplicate():
+		var t: Dictionary = rocks.by_id(wi, int(s.t))
+		s.life = float(s.life) - dt
+		if s.has("stuck"):
+			s.fuse = float(s.fuse) - dt
+			if not t.is_empty():
+				s.p = t.p + s.off
+			if float(s.fuse) <= 0.0:
+				shots.erase(s)
+				var n := 0
+				for r in rocks.query(wi, s.p, 95.0):
+					var f := 1.0 - minf(1.0, s.p.distance_to(r.p) / (95.0 + float(r.size)))
+					rocks.damage(wi, r, float(s.dmg) * (0.4 + f), s.p, true, int(s.flags), true)
+					n += 1
+				fx_explosion(s.p, 40.0, -1)
+				shake(3.0)
+				audio.play("explode", s.p)
+			continue
+		if t.is_empty() or float(s.life) <= 0.0:
+			shots.erase(s)
+			continue
+		var to: Vector2 = t.p - s.p
+		var step := float(s.speed) * dt
+		if to.length() <= step + float(t.size) * 0.8:
+			if s.kind == "charge":
+				s.stuck = true
+				s.fuse = 0.8
+				s.off = (s.p - t.p).limit_length(float(t.size) * 0.85)
+				audio.play("clamp", s.p, -8.0)
+			else:
+				shots.erase(s)
+				rocks.damage(wi, t, float(s.dmg), s.p, true, int(s.flags), true)
+				fx_spark(s.p, s.col, float(s.dmg) * (3.0 if s.get("crit", false) else 1.0))
+				if s.get("crit", false):
+					float_text(s.p, "CRIT", Color("#fff2c8"))
+		else:
+			s.p = s.p + to.normalized() * step
+	for i in range(parts.size() - 1, -1, -1):
+		var p: Dictionary = parts[i]
+		p.life = float(p.life) - dt
+		if float(p.life) <= 0:
+			parts.remove_at(i)
+			continue
+		p.p = p.p + p.v * dt
+		p.v = p.v * exp(-1.5 * dt)
+	part_i = 0
+	for f in floats.duplicate():
+		f.life = float(f.life) - dt
+		f.p = f.p + Vector2(0, -26 * dt)
+		if float(f.life) <= 0:
+			floats.erase(f)
+	for t in transfers.duplicate():
+		t[2] = float(t[2]) - dt
+		if float(t[2]) <= 0:
+			transfers.erase(t)
+	for r in rings.duplicate():
+		r.life = float(r.life) - dt
+		r.r = lerpf(float(r.r), float(r.max), minf(1.0, dt * 8))
+		if float(r.life) <= 0:
+			rings.erase(r)
+	shake_amt = maxf(0.0, shake_amt - dt * 30.0)
+	flash_col.a = maxf(0.0, flash_col.a - dt * 1.5)
+
+# ------------------------------------------------------------- main loop
+
+func _process(dt: float):
+	if S.is_empty():
+		return
+	dt = minf(dt, 0.1)
+	if paused or (ui and ui.blocking()):
+		if ui:
+			ui.tick(dt)
+		queue_redraw()
+		bg.queue_redraw()
+		return
+	if smoke:
+		return
+	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
+	var trigger = Input.is_action_pressed("mine") or aim
+	sim_step(dt, trigger, aim, get_global_mouse_position(), Input.is_action_pressed("unload"))
+	# camera
+	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
+	var lead: Vector2 = S.velocity * 0.15
+	camera.position = camera.position.lerp(S.player + lead, minf(1.0, dt * 6))
+	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
+	camera.offset = cam_offset
+	camera.zoom = Vector2.ONE * zoom
+	save_t += dt
+	if save_t > 20.0:
+		save_t = 0.0
+		save_now()
+	ui.tick(dt)
+	audio.tick(dt)
 	queue_redraw()
+	bg.queue_redraw()
 
-func sprite(key: String,pos: Vector2,angle: float,size: float):
-	var tex: Texture2D=sprites[key]
-	draw_set_transform(pos,angle,Vector2.ONE*size)
-	draw_texture(tex,-tex.get_size()/2)
-	draw_set_transform(Vector2.ZERO)
+## One simulation frame. Input is passed in so tests can drive the ship.
+var bot_fire := false
+func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, unload := false):
+	time += dt
+	S.play_time = float(S.play_time) + dt
+	beams.clear()
+	trigger = trigger or bot_fire
+	var wi := int(S.current)
+	var w: Dictionary = S.worlds[wi]
+	rocks.orbit(w, dt)
+	rocks.rebuild(wi)
+	var home: Dictionary = fleet.dropoff(w, S.player)
+	if input_dir.length() > 0.1:
+		ship.autopilot = false
+	if ship.autopilot:
+		var dest: Vector2 = home.p if waypoint == null else waypoint
+		var d: float = S.player.distance_to(dest)
+		input_dir = S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0) if d > 20.0 else Vector2.ZERO
+		if d <= 20.0:
+			ship.autopilot = false
+			if waypoint != null and S.player.distance_to(waypoint) <= 20.0:
+				waypoint = null
+	var thrusting: float = ship.fly(input_dir, dt)
+	var shooting: bool = ship.fire(dt, trigger, aim, mouse)
+	var pulling: bool = ship.tractor(dt)
+	ship.transfer(dt, unload)
+	ship.power(dt, shooting, thrusting, pulling)
+	var dock_r := 80.0 if home.key == "hub" else 55.0
+	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
+		var n := total(S.cargo)
+		industry.deliver(wi, S.cargo, S.player, not smoke, 0.0, true)
+		progress.mastery_xp(n * 0.5)
+		if ship.autopilot and waypoint == null:
+			ship.autopilot = false
+	rocks.step_ore(w, dt)
+	fleet.step_world(wi, dt, true)
+	# other planets: throttled simulation (off-screen optimisation)
+	slow_acc += dt
+	if slow_acc >= 0.25:
+		var sdt := slow_acc
+		slow_acc = 0.0
+		for i in range(mini(int(S.unlocked), S.worlds.size())):
+			if i == wi:
+				continue
+			var q: Dictionary = S.worlds[i]
+			if q.units.is_empty() and q.rocks.is_empty():
+				continue
+			rocks.orbit(q, sdt)
+			if not q.units.is_empty():
+				rocks.rebuild(i)
+				rocks.step_ore(q, sdt)
+				fleet.step_world(i, sdt, false)
+	industry.step(dt)
+	industry.mega_step(dt)
+	economy.step(dt)
+	progress.step(dt)
+	earn(royalty() * dt)
+	step_effects(dt)
 
 func _draw():
-	if data.is_empty() or camera==null:
+	if S.is_empty() or camera == null:
 		return
-	var w=world()
-	for s in stars:
-		var q=s+camera.position*0.2
-		draw_rect(Rect2(q,Vector2(2,2)),Color("#344a63"))
-	var p=data.PLANETS[current]
-	var center=camera.position*0.8+Vector2(350,-220)/zoom
-	var radius=175/zoom
-	draw_circle(center,radius+4/zoom,Color("#1c3349"))
-	draw_circle(center,radius,Color(p.shade))
-	draw_circle(center-Vector2(13,12)/zoom,radius*0.91,Color(p.color))
-	for j in range(12):
-		var pos=center+Vector2(sin(j*4.1)*0.55,cos(j*7.2)*0.6)*radius
-		draw_rect(Rect2(pos,Vector2(radius*0.25,radius*0.055)),Color(p.land))
-	draw_station(Vector2.ZERO,Color("#75d8c2"))
-	for b in w.structures:
-		draw_station(b.p,Color("#e7b772") if b.key=="refinery" else Color("#a68de8"))
-	for r in w.rocks:
-		var key=["rock_a","rock_b","rock_c"][int(r.id)%3]+str(int(r.type))
-		sprite(key,r.p,float(r.spin),float(r.size)/7)
-		if r.hp<r.max:
-			draw_rect(Rect2(r.p+Vector2(-r.size, r.size+5),Vector2(r.size*2,3)),Color("#25374b"))
-			draw_rect(Rect2(r.p+Vector2(-r.size,r.size+5),Vector2(r.size*2*r.hp/r.max,3)),Color(data.RES[int(r.type)].color))
-		if module("utility")==2 and player.distance_to(r.p)<340:
-			draw_string(ThemeDB.fallback_font,r.p+Vector2(-20,-r.size-8),("★ " if r.rare else "")+data.RES[int(r.type)].name,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#e9e2ad"))
-	for o in w.ore:
-		draw_rect(Rect2(o.p-Vector2(3,3),Vector2(6,6)),Color(data.RES[int(o.type)].color))
-	for u in w.units:
-		sprite(data.UNITS[int(u.kind)].key,u.p,float(u.angle),1.6+int(u.kind)*0.22)
-	for b in beams:
-		draw_line(b[0],b[1],b[2],2)
-		draw_line(b[0],b[1],Color("#d6fff0"),0.7)
-	for a in particles:
-		draw_rect(Rect2(a.p,Vector2(3,3)),Color(data.RES[int(a.type)].color))
-	sprite(HULL_KEYS[hull_id],player,facing,2.5+hull_id*0.22)
-
-func draw_station(pos: Vector2,color: Color):
-	draw_rect(Rect2(pos-Vector2(36,36),Vector2(72,72)),Color("#253b50"))
-	draw_rect(Rect2(pos-Vector2(29,29),Vector2(58,58)),Color("#526b80"))
-	draw_rect(Rect2(pos-Vector2(22,22),Vector2(44,44)),Color("#192a3c"))
-	draw_rect(Rect2(pos-Vector2(12,12),Vector2(24,24)),color)
-	for i in range(4):
-		var v=Vector2.from_angle(i*PI/2)
-		draw_line(pos+v*34,pos+v*58,Color("#687e90"),14)
-		draw_line(pos+v*50,pos+v*58,color,8)
-
-func notify(s: String):
-	msg=s
-	msg_time=4
-
-func make_ui():
-	var layer=CanvasLayer.new()
-	add_child(layer)
-	var root=Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	layer.add_child(root)
-	var panel=PanelContainer.new()
-	panel.position=Vector2(12,12)
-	root.add_child(panel)
-	hud=Label.new()
-	hud.add_theme_font_size_override("font_size",16)
-	panel.add_child(hud)
-	info=Label.new()
-	info.position=Vector2(12,485)
-	info.add_theme_color_override("font_color",Color("#a7e2d6"))
-	root.add_child(info)
-	var bar=HBoxContainer.new()
-	bar.position=Vector2(620,12)
-	root.add_child(bar)
-	for name in ["Command","Planets","Return"]:
-		var button=Button.new()
-		button.text=name
-		button.pressed.connect(func():
-			if name=="Return":
-				returning=true
-			else:
-				tab="Planets" if name=="Planets" else "Upgrades"
-				shop.visible=not shop.visible if name=="Command" else true
-				refresh_shop()
-		)
-		bar.add_child(button)
-	shop=PanelContainer.new()
-	shop.position=Vector2(572,54)
-	shop.size=Vector2(376,470)
-	root.add_child(shop)
-	var v=VBoxContainer.new()
-	shop.add_child(v)
-	for group in [["Upgrades","Loadout","Fleet","Industry"],["Hulls","Research","Planets","Close"]]:
-		var row=HBoxContainer.new()
-		v.add_child(row)
-		for name in group:
-			var btn=Button.new()
-			btn.text=name
-			btn.pressed.connect(func():
-				if name=="Close":
-					shop.hide()
-				else:
-					tab=name
-					refresh_shop()
-			)
-			row.add_child(btn)
-	var scroll=ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(350,390)
-	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	v.add_child(scroll)
-	list=VBoxContainer.new()
-	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	shop.hide()
-
-func update_hud():
-	var p=data.PLANETS[current]
-	hud.text="BELTBREAKER  V0.3 • GODOT 4.8  |  "+p.name.to_upper()+"\n"+str(int(credits))+" CR  |  Cargo "+str(total(cargo))+"/"+str(capacity())+"\nClearance "+str(snappedf(100*(1-float(world().rocks.size())/float(p.count)),0.1))+"%  |  Fleet "+str(world().units.size())+"\nBlueprints "+str(blueprints)+"  |  Royalties "+str(int(royalty()))+"/s"
-	info.text=msg if msg_time>0 else "WASD move • SPACE mine • E command • M planets • R return • wheel zoom"
+	drawer.draw_world(self)
 
 func _unhandled_input(event):
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode:
-			KEY_E:
-				shop.visible=not shop.visible
-				refresh_shop()
-			KEY_M:
-				tab="Planets"
-				shop.show()
-				refresh_shop()
-			KEY_R:
-				returning=true
-			KEY_ESCAPE:
-				shop.hide()
+	if event.is_action_pressed("menu"):
+		ui.escape()
+		return
+	if event.is_action_pressed("pause"):
+		paused = not paused
+		notify("Paused" if paused else "Resumed")
+		return
+	if ui.blocking():
+		return
+	if event.is_action_pressed("return"):
+		waypoint = null
+		ship.autopilot = true
+	elif event.is_action_pressed("autopilot"):
+		ship.autopilot = waypoint != null
+	elif event.is_action_pressed("assist"):
+		settings.assist = not settings.get("assist", true)
+		notify("Flight assist " + ("ON: arcade handling" if settings.assist else "OFF: full inertia"))
+		saver.save_settings()
+	elif event.is_action_pressed("overlay"):
+		overlay = not overlay
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "command"]:
+		if event.is_action_pressed(a):
+			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:
-		if event.button_index==MOUSE_BUTTON_WHEEL_UP:
-			zoom=clampf(zoom*1.13,0.13,1.8)
-		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
-			zoom=clampf(zoom/1.13,0.13,1.8)
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_target = clampf(zoom_target * 1.13, 0.08, 2.4)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_target = clampf(zoom_target / 1.13, 0.08, 2.4)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			set_waypoint(get_global_mouse_position())
 
-func offer(title: String,desc: String,cost: int,action: Callable,locked: bool=false):
-	var button=Button.new()
-	button.text=title+"  |  "+(str(cost)+" CR" if cost>0 else "SELECT")+"\n"+desc
-	button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	button.disabled=locked
-	button.pressed.connect(func():
-		action.call()
-		update_hud()
-		refresh_shop()
-		save_game()
-	)
-	list.add_child(button)
+func set_waypoint(p: Vector2):
+	waypoint = p
+	ship.autopilot = true
+	notify("Waypoint set: autopilot engaged (Q to resume, any thrust to cancel)")
 
-func power(slot: String,index: int) -> bool:
-	var n=0
-	for k in data.EQUIPMENT:
-		if k!="reactor":
-			n+=int(data.EQUIPMENT[k][index if k==slot else module(k)].power)
-	return n<=int(data.EQUIPMENT.reactor[index if slot=="reactor" else module("reactor")].capacity)
+func _notification(what):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if not S.is_empty():
+			save_now()
 
-func equip(slot: String,i: int):
-	var m=data.EQUIPMENT[slot][i]
-	if not power(slot,i) or (m.has("research") and not research.get(m.research,false)):
-		return
-	if slot=="cargo" and total(cargo)>capacity()-[0,40,140][module("cargo")]+[0,40,140][i]:
-		return
-	if not owned[slot].has(i):
-		if not spend(float(m.cost)):
-			return
-		owned[slot].append(i)
-	equipment[slot]=i
-	if slot=="bay":
-		for u in world().units.duplicate():
-			if u.companion:
-				deliver(world(),u.cargo)
-				world().units.erase(u)
-		if i==1 or i==3:
-			add_unit(world(),0,true)
-		if i==2 or i==3:
-			add_unit(world(),1,true)
+# -------------------------------------------------------------- commands
 
-func refresh_shop():
-	for child in list.get_children():
-		list.remove_child(child)
-		child.queue_free()
-	match tab:
-		"Upgrades":
-			for u in data.UP:
-				var cost=price(u.base,u.grow,upgrades[u.key])
-				offer(u.name+" Lv "+str(upgrades[u.key]),u.desc,cost,func():
-					if upgrades[u.key]<int(u.max) and spend(cost):
-						upgrades[u.key]+=1
-				,upgrades[u.key]>=int(u.max))
-		"Fleet":
-			for i in range(data.UNITS.size()):
-				var u=data.UNITS[i]
-				var count=world().units.filter(func(x): return int(x.kind)==i).size()
-				var discount=minf(0.45,world().structures.filter(func(x): return x.key=="factory").size()*0.15)
-				var cost=roundi(price(u.price,u.grow,count)*(1-discount))
-				offer(u.name+" ×"+str(count),u.desc,cost,func():
-					if world().units.size()<100 and (i!=9 or research.get("industrial",false)) and spend(cost):
-						add_unit(world(),i)
-						if i==7:
-							for j in range(4 if research.get("carrier",false) else 2):
-								add_unit(world(),j%2)
-				,i==9 and not research.get("industrial",false))
-		"Hulls":
-			for i in range(data.HULLS.size()):
-				var h=data.HULLS[i]
-				var cost=0 if hull_owned.has(i) else int(h.price)
-				offer(h.name+(" [ACTIVE]" if i==hull_id else ""),h.desc,cost,func():
-					if total(cargo)<=capacity()-int(data.HULLS[hull_id].cap)+int(h.cap) and spend(cost):
-						if not hull_owned.has(i):
-							hull_owned.append(i)
-						hull_id=i
-				,h.has("research") and not research.get(h.research,false))
-		"Loadout":
-			for slot in data.EQUIPMENT:
-				for i in range(data.EQUIPMENT[slot].size()):
-					var m=data.EQUIPMENT[slot][i]
-					offer(slot.to_upper()+": "+m.name+(" [ACTIVE]" if module(slot)==i else ""),str(m.get("power",m.get("capacity",0)))+" power",0 if owned[slot].has(i) else int(m.cost),func(): equip(slot,i),not power(slot,i) or (m.has("research") and not research.get(m.research,false)))
-		"Industry":
-			for b in data.STRUCTURES:
-				offer(b.name,b.desc,int(b.cost),func():
-					if world().structures.size()<16 and spend(float(b.cost)):
-						var pos=Vector2.from_angle((sector(player)+0.5)*TAU/8)*float(data.PLANETS[current].radius)*0.67
-						pos+=Vector2(65,50)*world().structures.size()
-						world().structures.append({"key":b.key,"p":pos})
-				)
-			for i in range(9):
-				offer("Sector "+str(i+1) if i<8 else "All sectors","Fleet priority",0,func():
-					for u in world().units:
-						u.sector=i if i<8 else -1
-				)
-		"Research":
-			for r in data.RESEARCH:
-				offer(r.name,str(int(r.n))+" blueprints",0,func():
-					if blueprints>=int(r.n) and not research.get(r.key,false):
-						blueprints-=int(r.n)
-						research[r.key]=true
-				,research.get(r.key,false))
-		"Planets":
-			for i in range(data.PLANETS.size()):
-				var p=data.PLANETS[i]
-				offer(p.name,p.type+(" • CLEARED" if worlds[i].done else " • "+str(worlds[i].rocks.size())+" rocks"),0,func():
-					if i<unlocked and total(cargo)==0:
-						var companions: Array=[]
-						for u in world().units.duplicate():
-							if u.companion:
-								deliver(world(),u.cargo)
-								world().units.erase(u)
-								u.p=Vector2.ZERO
-								companions.append(u)
-						current=i
-						world().units.append_array(companions)
-						player=Vector2.ZERO
-						velocity=Vector2.ZERO
-						camera.position=player
-						particles.clear()
-						shop.hide()
-				,i>=unlocked or i==current)
+func buy_upgrade(key: String) -> bool:
+	for u in db.data.UP:
+		if u.key == key:
+			var lvl := int(S.upgrades[key])
+			if lvl >= int(u.max):
+				return false
+			if not industry.pay(price(u.base, u.grow, lvl), {}):
+				return false
+			S.upgrades[key] = lvl + 1
+			ship.compute()
+			audio.play("upgrade", S.player)
+			return true
+	return false
 
-func save_game():
-	var f=FileAccess.open(SAVE,FileAccess.WRITE)
-	if f:
-		f.store_var({"worlds":worlds,"upgrades":upgrades,"equipment":equipment,"owned":owned,"research":research,"hull_owned":hull_owned,"hull_id":hull_id,"credits":credits,"blueprints":blueprints,"current":current,"unlocked":unlocked,"player":player,"cargo":cargo,"mined":mined,"sold":sold})
+func unit_discount(kind: int) -> float:
+	var n := 0
+	for b in world().structures:
+		if b.key in ["factory", "dronefab"]:
+			n += 1
+	var d := minf(0.4, n * 0.1)
+	if db.unit(kind).role in ["capital", "platform"] and mega_done("orbital_shipyard"):
+		d += 0.2
+	return d
 
-func load_game():
-	if not FileAccess.file_exists(SAVE) or "--smoke" in OS.get_cmdline_user_args():
-		return
-	var f=FileAccess.open(SAVE,FileAccess.READ)
-	if not f:
-		return
-	var s=f.get_var()
-	if not s is Dictionary or not s.has("worlds"):
-		return
-	worlds=s.worlds
-	upgrades=s.upgrades
-	equipment=s.equipment
-	owned=s.owned
-	research=s.research
-	hull_owned=s.hull_owned
-	hull_id=s.hull_id
-	credits=s.credits
-	blueprints=s.blueprints
-	current=s.current
-	unlocked=s.unlocked
-	player=s.player
-	cargo=s.cargo
-	mined=s.mined
-	sold=s.sold
+func unit_cost(kind: int) -> int:
+	var u: Dictionary = db.unit(kind)
+	var count := 0
+	for x in world().units:
+		if int(x.kind) == kind and not x.get("companion", false):
+			count += 1
+	# Polynomial growth keeps large automated fleets (hundreds of vehicles)
+	# reachable while each extra unit still costs more than the last.
+	var k := float(u.grow) - 1.0
+	var mult := 1.0 + k * count + k * k * count * count * 0.1
+	return roundi(float(u.price) * mult / 5.0) * 5 * (1.0 - unit_discount(kind))
 
-func run_smoke():
-	assert(worlds.size()==8)
-	var w=world()
-	var r=w.rocks[0]
-	var before=r.p
-	orbit(w,1.0)
-	assert(before.distance_to(r.p)>10)
-	assert(absf(before.length()-r.p.length())<0.01)
-	damage(w,r,r.hp+1,false)
-	assert(not w.rocks.has(r))
-	assert(not w.ore.is_empty())
-	var hold=empty_cargo()
-	for i in range(200):
-		collect(w,r.p,hold,100,100,0.033)
-	assert(total(hold)>0)
-	deliver(w,hold)
-	assert(credits>0 and total(hold)==0)
-	assert(not power("weapon",3))
-	print("Godot smoke: generation, orbit, destruction, collection, delivery and reactor limits passed")
-	get_tree().quit()
+func unit_lock(kind: int) -> String:
+	var u: Dictionary = db.unit(kind)
+	if u.has("research") and not has_tech(u.research):
+		return "Research " + db.tech_by_key[u.research].name
+	if u.has("needs"):
+		var ok := false
+		for b in world().structures:
+			if b.key == u.needs:
+				ok = true
+		if not ok:
+			return "Needs a " + db.struct_by_key[u.needs].name + " here"
+	if world().units.size() >= 400:
+		return "Planet fleet limit (400)"
+	return ""
+
+func buy_unit(kind: int, fleet_i := 0) -> bool:
+	if unit_lock(kind) != "":
+		return false
+	var u: Dictionary = db.unit(kind)
+	if not industry.pay(unit_cost(kind), u.get("mats", {})):
+		return false
+	var w := world()
+	w.units.append(fleet.new_unit(kind, Vector2.ZERO, fleet_i))
+	if u.key == "carrier":
+		for j in range(4 if has_tech("carrier") else 2):
+			w.units.append(fleet.new_unit(j % 2, Vector2.ZERO, fleet_i))
+	audio.play("build", Vector2.ZERO)
+	return true
+
+func hull_cost(i: int) -> float:
+	var h: Dictionary = db.hull(i)
+	var c := float(h.price)
+	for w in S.worlds:
+		for b in w.structures:
+			if b.key == "shipyard":
+				c *= 0.9
+				return c * (0.75 if mega_done("orbital_shipyard") else 1.0)
+	return c * (0.75 if mega_done("orbital_shipyard") else 1.0)
+
+func hull_lock(i: int) -> String:
+	var h: Dictionary = db.hull(i)
+	if h.has("research") and not has_tech(h.research):
+		return "Research " + db.tech_by_key[h.research].name
+	if int(h.tier) >= 3 and not S.hull_owned.has(i):
+		for w in S.worlds:
+			for b in w.structures:
+				if b.key == "shipyard":
+					return ""
+		return "Needs a Shipyard"
+	return ""
+
+func select_hull(i: int) -> bool:
+	var h: Dictionary = db.hull(i)
+	if not S.hull_owned.has(i):
+		if hull_lock(i) != "" or not industry.pay(hull_cost(i), h.get("mats", {})):
+			return false
+		S.hull_owned.append(i)
+		audio.play("upgrade", S.player)
+	var old := int(S.hull_id)
+	S.hull_id = i
+	ship.compute()
+	if total(S.cargo) > int(ship.st.cap):
+		S.hull_id = old
+		ship.compute()
+		notify("Unload your cargo before switching to a smaller hold")
+		return false
+	rebuild_companions()
+	return true
+
+func equip_lock(slot: String, i: int) -> String:
+	var m: Dictionary = db.eq(slot, i)
+	if m.has("research") and not has_tech(m.research):
+		return "Research " + db.tech_by_key[m.research].name
+	return ""
+
+func equip(slot: String, i: int) -> bool:
+	var m: Dictionary = db.eq(slot, i)
+	if equip_lock(slot, i) != "":
+		return false
+	var owned: Array = S.owned[slot]
+	if not owned.has(i):
+		if not industry.pay(float(m.cost), m.get("mats", {})):
+			return false
+		owned.append(i)
+	var old := int(S.equipment[slot])
+	S.equipment[slot] = i
+	ship.compute()
+	if total(S.cargo) > int(ship.st.cap):
+		S.equipment[slot] = old
+		ship.compute()
+		notify("Unload your cargo before fitting a smaller hold")
+		return false
+	if slot == "bay":
+		rebuild_companions()
+	audio.play("equip", S.player)
+	return true
+
+## Companion units follow the player: bay drones + hull drone cradles.
+func rebuild_companions():
+	var w := world()
+	for u in w.units.duplicate():
+		if u.get("companion", false):
+			industry.deliver(int(S.current), u.cargo, u.p, false)
+			fleet.claim(int(S.current), u, -1)
+			w.units.erase(u)
+	var kinds: Array = db.eq("bay", int(S.equipment.bay)).drones.duplicate()
+	var extra := int(db.hull(int(S.hull_id)).drones) + (2 if ship.spec("command") >= 3 else 0)
+	for i in range(extra):
+		kinds.append(0 if i % 2 == 0 else 1)
+	for k in kinds:
+		w.units.append(fleet.new_unit(int(k), S.player, 0, true))
+
+func save_loadout(slot: int, name: String):
+	S.loadouts[slot] = {"name": name, "hull": int(S.hull_id), "equipment": S.equipment.duplicate()}
+
+func apply_loadout(slot: int) -> String:
+	var l: Dictionary = S.loadouts[slot]
+	if l.is_empty():
+		return "Empty loadout"
+	if not S.hull_owned.has(int(l.hull)):
+		return "Hull not owned"
+	select_hull(int(l.hull))
+	var skipped: Array = []
+	for k in l.equipment:
+		if S.owned.get(k, [0]).has(int(l.equipment[k])):
+			equip(k, int(l.equipment[k]))
+		else:
+			skipped.append(k)
+	return "Loadout applied" + ("" if skipped.is_empty() else " (not owned: " + ", ".join(skipped) + ")")
+
+func travel(i: int) -> bool:
+	if not progress.planet_open(i) or i == int(S.current):
+		return false
+	var w := world()
+	var companions: Array = []
+	for u in w.units.duplicate():
+		if u.get("companion", false):
+			fleet.claim(int(S.current), u, -1)
+			w.units.erase(u)
+			u.p = Vector2.ZERO
+			u.tid = -1
+			u.state = "idle"
+			companions.append(u)
+	S.current = i
+	world().units.append_array(companions)
+	S.player = Vector2.ZERO
+	S.velocity = Vector2.ZERO
+	camera.position = S.player
+	waypoint = null
+	parts.clear()
+	shots.clear()
+	rocks.rebuild(i)
+	ship.compute()
+	bg.set_planet(i)
+	audio.play("warp", Vector2.ZERO)
+	notify("Arrived at " + db.planets[i].name + " (" + db.systems[db.system_of(i)].name + ")", Color("#9fe8ff"))
+	return true

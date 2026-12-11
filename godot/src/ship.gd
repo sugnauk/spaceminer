@@ -1,0 +1,433 @@
+extends RefCounted
+## The player's spacecraft: derived statistics, flight model, reactor and
+## capacitor, heat, mining weapons, tractor beam and cargo transfer.
+
+var g
+var st: Dictionary = {}          # cached derived statistics
+var firing := false
+var fire_time := 0.0             # seconds the trigger has been held (beam charge-up)
+var pulse_cd := 0.0
+var charge_cd := 0.0
+var thrust_vis := 0.0            # 0..1, drives flame length
+var lateral_vis := Vector2.ZERO  # RCS puffs
+var turn_vis := 0.0
+var door := 0.0                  # cargo door opening 0..1
+var target_id := -1
+var brownout := 1.0
+var overheated := false
+var tractor_budget := 0.0
+var pulled: Array = []           # ore chunks currently in the tractor beam
+var transfer_to: Dictionary = {} # unit receiving a cargo transfer
+var transfer_flow := 0.0
+var autopilot := false
+var boost := false
+
+func _init(game):
+	g = game
+
+func E(slot: String) -> Dictionary:
+	return g.db.eq(slot, int(g.S.equipment.get(slot, 0)))
+
+## Specialisation rank (0..3) of the active hull for a mastery path.
+func spec(path: String) -> int:
+	var m: Dictionary = g.progress.mastery()
+	if str(m.get("spec", "")) != path:
+		return 0
+	var lvl := int(g.progress.mastery_level())
+	return 3 if lvl >= 5 else (2 if lvl >= 3 else (1 if lvl >= 1 else 0))
+
+func compute():
+	var S: Dictionary = g.S
+	var h: Dictionary = g.db.hull(int(S.hull_id))
+	var up: Dictionary = S.upgrades
+	var pi := int(S.current)
+	var envd: Dictionary = g.db.planets[pi].env
+	var s := {}
+	var mass := float(h.mass)
+	var draw := 0.0
+	for slot in g.db.slots:
+		var e := E(slot)
+		mass += float(e.get("mass", 0))
+		if slot in ["scanner", "bay", "cooling", "aux", "cargo"]:
+			draw += float(e.get("energy", 0)) * 0.5
+	s.mass = mass
+	var eng := E("engine")
+	var expl := spec("exploration")
+	var lvl_e := 1.0 + 0.09 * int(up.engine)
+	var accel_env := float(envd.get("accel", 1.0))
+	if E("aux").has("frost") or eng.name == "Cryo-hardened drive":
+		accel_env = 1.0
+	s.thrust = 9000.0 * float(h.thrust) * float(eng.thrust) * lvl_e * accel_env * (1.2 if expl >= 2 else 1.0)
+	s.top = 200.0 * float(h.spd) * float(eng.speed) * lvl_e * (1.1 if expl >= 1 else 1.0) * (1.2 if expl >= 3 else 1.0)
+	s.turn = float(h.turn) * float(eng.turn)
+	s.engine_energy = float(eng.energy) * (0.7 if expl >= 2 else 1.0)
+	var haul := spec("hauling")
+	s.cap = int((30 + int(up.cargo) * 18 + int(h.cap) + int(E("cargo").cap)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)))
+	var cm := 0.05
+	if E("cargo").name == "Ore compactor":
+		cm *= 0.5
+	if haul >= 2:
+		cm *= 0.7
+	if str(h.get("special", "")) == "phase":
+		cm = 0.0
+	s.cargo_mass = cm
+	var w := E("weapon")
+	var ext := spec("extraction")
+	var dmg := 45.0 * pow(1.3, int(up.laser)) * float(h.hp) * float(w.dmg)
+	dmg *= (1.15 if ext >= 1 else 1.0) * (1.25 if ext >= 3 else 1.0)
+	if E("aux").has("overclock"):
+		dmg *= 1.3
+	if str(h.get("special", "")) == "formation":
+		s.formation = true
+	s.dmg = dmg
+	s.kind = str(w.kind)
+	s.range = float(w.range) + int(up.range) * 24.0
+	var envE := float(envd.get("energy", 1.0))
+	s.w_energy = float(w.energy) * envE
+	s.w_heat = float(w.heat) * (1.5 if E("aux").has("overclock") else 1.0) * (0.8 if ext >= 2 else 1.0) * float(envd.get("heat", 1.0))
+	s.mounts = int(h.mounts)
+	s.pulse_rate = 0.1 if str(h.get("special", "")) == "pulse" else 0.12
+	var r := E("reactor")
+	s.reactor = float(r.output) * float(h.energy)
+	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_tech("capacitors") else 1.0)
+	s.reactor_heat = float(r.get("heat", 0))
+	var c := E("cooling")
+	var cool_env := float(envd.get("cool", 1.0))
+	if envd.has("heat") and E("aux").has("frost"):
+		cool_env *= 1.15
+	s.cool = float(c.cool) * float(h.cool) * (1.2 if g.has_tech("thermal_reg") else 1.0) * cool_env
+	s.heat_cap = float(c.buffer)
+	s.recycle = float(c.get("recycle", 0.0))
+	var t := E("tractor")
+	var lode := 1.6 if str(h.get("special", "")) == "tractor" else 1.0
+	s.reach = (float(t.reach) + int(up.tractor) * 24.0) * lode
+	s.rate = float(t.rate) * (1.0 + 0.15 * int(up.tractor)) * lode
+	s.streams = int(t.streams) + (2 if lode > 1 else 0)
+	s.tractor_energy = float(t.energy)
+	var sc := E("scanner")
+	s.scan = float(sc.range) * (0.75 if envd.has("dark") else 1.0)
+	s.labels = int(sc.get("labels", 0))
+	s.shielded = sc.has("shield")
+	s.reveal = sc.has("reveal")
+	var hunt := spec("hunting")
+	s.rare = float(sc.rare) + float(E("aux").get("rare_bonus", 0.0)) + (0.4 if str(h.get("special", "")) == "rare" else 0.0) + (0.15 if hunt >= 1 else 0.0) + (0.2 if hunt >= 3 else 0.0)
+	s.draw = draw
+	s.boost = float(E("aux").get("boost", 1.0))
+	s.free_boost = expl >= 3
+	s.pump = E("aux").has("pump")
+	s.sale = float(E("aux").get("sale", 0.0))
+	st = s
+	if float(S.energy) > s.capacitor:
+		S.energy = s.capacitor
+
+func mass_now() -> float:
+	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
+
+## Flight. dir = desired direction (input or autopilot), length 0..1.
+func fly(dir: Vector2, dt: float):
+	var S: Dictionary = g.S
+	var v: Vector2 = S.velocity
+	var accel := float(st.thrust) / mass_now()
+	var top := float(st.top)
+	boost = Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost)
+	if boost:
+		top *= float(st.boost)
+		accel *= 1.5
+		if not st.free_boost:
+			S.energy = float(S.energy) - 25.0 * dt
+	accel *= brownout_factor()
+	var turn_rate := float(st.turn) * 1.6 / sqrt(mass_now() / 12.0)
+	var facing := float(S.facing)
+	var want_face := facing
+	if dir.length() > 0.05:
+		want_face = dir.angle()
+	if firing and target_id >= 0:
+		var r: Dictionary = g.rocks.by_id(int(S.current), target_id)
+		if not r.is_empty():
+			want_face = (r.p - S.player).angle()
+	var diff := wrapf(want_face - facing, -PI, PI)
+	var step := clampf(diff, -turn_rate * dt, turn_rate * dt)
+	facing += step
+	turn_vis = lerpf(turn_vis, signf(step) if absf(diff) > 0.05 else 0.0, minf(1.0, dt * 8))
+	S.facing = facing
+	var assist: bool = g.settings.get("assist", true)
+	var thrust_dir := Vector2.ZERO
+	if assist:
+		var target_v := dir.limit_length(1.0) * top
+		var dv := target_v - v
+		var maxdv := accel * dt * 1.6
+		thrust_dir = dv.normalized() if dv.length() > 1.0 else Vector2.ZERO
+		v += dv.limit_length(maxdv)
+	else:
+		var fwd := Vector2.from_angle(facing)
+		if dir.length() > 0.05:
+			var align := maxf(0.0, fwd.dot(dir.normalized()))
+			v += fwd * accel * align * dt
+			v += dir.normalized() * accel * 0.35 * dt # lateral RCS
+			thrust_dir = dir.normalized()
+		v *= exp(-0.12 * dt)
+		v = v.limit_length(top * 1.3)
+	S.velocity = v
+	var fwdv := Vector2.from_angle(facing)
+	thrust_vis = lerpf(thrust_vis, clampf(thrust_dir.dot(fwdv), 0.0, 1.0) * (1.5 if boost else 1.0), minf(1.0, dt * 10))
+	lateral_vis = lateral_vis.lerp(thrust_dir.rotated(-facing) if thrust_dir.dot(fwdv) < 0.6 else Vector2.ZERO, minf(1.0, dt * 10))
+	var limit := float(g.db.planets[int(S.current)].radius) + 400.0
+	S.player = (S.player + v * dt).limit_length(limit)
+	return thrust_dir.length()
+
+func brownout_factor() -> float:
+	return brownout
+
+## Reactor, capacitor, heat. demand_w = weapon fraction active this frame.
+func power(dt: float, weapon_on: bool, thrusting: float, pulling: bool):
+	var S: Dictionary = g.S
+	var demand := float(st.draw)
+	if weapon_on:
+		demand += float(st.w_energy)
+	demand += float(st.engine_energy) * thrusting * 1.5
+	if pulling:
+		demand += float(st.tractor_energy)
+	var regen := float(st.reactor)
+	var e := float(S.energy) + (regen - demand) * dt
+	if e <= 0.0:
+		brownout = clampf(regen / maxf(0.01, demand), 0.25, 1.0)
+		e = 0.0
+	else:
+		brownout = 1.0
+	var h := float(S.heat)
+	if weapon_on:
+		h += float(st.w_heat) * dt
+	h += float(st.reactor_heat) * dt
+	var removed := minf(h, float(st.cool) * dt)
+	h -= removed
+	e += removed * float(st.recycle)
+	S.energy = clampf(e, 0.0, float(st.capacitor))
+	S.heat = maxf(0.0, h)
+	if h >= float(st.heat_cap):
+		if not overheated:
+			g.notify("Weapon overheated: output reduced until it cools", Color("#ff8a4a"))
+			g.audio.play("overheat", S.player)
+		overheated = true
+	elif h < float(st.heat_cap) * 0.6:
+		overheated = false
+
+func weapon_factor() -> float:
+	return brownout * (0.4 if overheated else 1.0)
+
+const BEAM_COLORS := {"beam": "#a1ffe1", "plasma": "#ff8a3d", "charge": "#ffd27a", "lance": "#ff7ad9", "pulse": "#9fe8ff", "pierce": "#e0a0ff", "chain": "#a0c8ff", "wide": "#ffe08a", "graviton": "#b38cff"}
+
+func beam_color() -> Color:
+	var w := E("weapon")
+	if w.name == "Heavy mining laser":
+		return Color("#7fd8ff")
+	if w.name == "Thermal lance":
+		return Color("#ffd27a")
+	return Color(BEAM_COLORS.get(str(st.kind), "#a1ffe1"))
+
+func muzzles() -> Array:
+	return g.drawer.anchors(g.db.hull(int(g.S.hull_id)).key, "W")
+
+func muzzle_world(i: int) -> Vector2:
+	var m: Array = muzzles()
+	var S: Dictionary = g.S
+	if m.is_empty():
+		return S.player
+	var a: Vector2 = m[i % m.size()]
+	return S.player + (a * g.drawer.PX).rotated(float(S.facing))
+
+## Select a target: mouse aim or the nearest rock (sticky).
+func pick_target(aim: bool, mouse: Vector2) -> Dictionary:
+	var wi := int(g.S.current)
+	var range_v := float(st.range)
+	if aim:
+		var r: Dictionary = g.rocks.nearest(wi, mouse, 90.0)
+		if not r.is_empty() and g.S.player.distance_to(r.p) <= range_v + float(r.size):
+			return r
+		return {}
+	var cur: Dictionary = g.rocks.by_id(wi, target_id)
+	if not cur.is_empty() and g.S.player.distance_to(cur.p) <= range_v + float(cur.size) + 20.0:
+		return cur
+	return g.rocks.nearest(wi, g.S.player, range_v + 30.0)
+
+func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
+	pulse_cd = maxf(0.0, pulse_cd - dt)
+	charge_cd = maxf(0.0, charge_cd - dt)
+	if not trigger:
+		fire_time = 0.0
+		firing = false
+		target_id = -1
+		return false
+	var r := pick_target(aim, mouse)
+	if r.is_empty():
+		firing = false
+		fire_time = 0.0
+		return false
+	firing = true
+	target_id = int(r.id)
+	fire_time += dt
+	var wi := int(g.S.current)
+	var charge := clampf(fire_time / 0.25, 0.15, 1.0)
+	var dps := float(st.dmg) * weapon_factor()
+	var flags := 0
+	if st.kind in ["lance", "graviton"]:
+		flags |= 1
+	if st.has("formation"):
+		flags |= 2
+	var col := beam_color()
+	var origin := muzzle_world(0)
+	var width := clampf(log(dps) * 0.55, 1.5, 9.0)
+	match str(st.kind):
+		"beam", "lance", "plasma", "graviton":
+			var d := dps * dt * charge
+			if st.kind == "plasma" and float(r.size) >= 30:
+				d *= 1.4
+			hit(wi, r, d, origin, flags)
+			g.add_beam(origin, r.p, col, width * (1.6 if st.kind == "plasma" else 1.0) * charge, str(st.kind))
+			if st.kind == "graviton":
+				for o in g.rocks.query(wi, g.S.player, 220.0, true):
+					o.v = o.get("v", Vector2.ZERO) + (g.S.player - o.p).normalized() * 220.0 * dt
+			# extra weapon mounts fire secondary beams at neighbours
+			var others: Array = g.rocks.query(wi, r.p, 140.0)
+			var m := 1
+			for o in others:
+				if m >= int(st.mounts):
+					break
+				if o == r or g.S.player.distance_to(o.p) > float(st.range) + float(o.size):
+					continue
+				var mo := muzzle_world(m)
+				hit(wi, o, d * 0.6, mo, flags)
+				g.add_beam(mo, o.p, col, width * 0.7 * charge, str(st.kind))
+				m += 1
+		"pulse":
+			var rate := float(st.pulse_rate)
+			while pulse_cd <= 0.0:
+				pulse_cd += rate
+				var n := int(st.mounts)
+				for k in range(n):
+					var crit := randf() < 0.15
+					var dd := dps * rate * (2.0 if crit else 1.0) / n * (1.0 + 0.25 * (n - 1))
+					g.add_shot({"p": muzzle_world(k), "t": int(r.id), "dmg": dd, "kind": "pulse", "col": col, "speed": 1400.0, "crit": crit, "flags": flags})
+				g.audio.play("pulse", g.S.player, -8.0)
+		"charge":
+			if charge_cd <= 0.0:
+				charge_cd = 1.0
+				g.add_shot({"p": origin, "t": int(r.id), "dmg": dps * 1.0 * (1.0 + 0.25 * (int(st.mounts) - 1)), "kind": "charge", "col": col, "speed": 620.0, "flags": flags})
+				g.audio.play("launch", g.S.player)
+		"pierce":
+			var dir = (r.p - origin).normalized()
+			var end = origin + dir * float(st.range)
+			var mult := 1.0 + 0.25 * (int(st.mounts) - 1)
+			for o in g.rocks.query(wi, origin + dir * float(st.range) * 0.5, float(st.range) * 0.5 + 40.0):
+				var q := Geometry2D.get_closest_point_to_segment(o.p, origin, end)
+				if q.distance_to(o.p) <= float(o.size):
+					hit(wi, o, dps * dt * charge * mult, origin, flags)
+			g.add_beam(origin, end, col, width * charge, "pierce")
+		"chain":
+			var cur := r
+			var from := origin
+			var strength := 1.0 + 0.25 * (int(st.mounts) - 1)
+			var hitset := {}
+			for hop in range(5):
+				hit(wi, cur, dps * dt * charge * strength, from, flags)
+				g.add_beam(from, cur.p, col, width * strength * 0.8, "chain")
+				hitset[int(cur.id)] = true
+				strength *= 0.6
+				var nxt: Dictionary = g.rocks.nearest(wi, cur.p, 120.0, func(o): return not hitset.has(int(o.id)))
+				if nxt.is_empty():
+					break
+				from = cur.p
+				cur = nxt
+		"wide":
+			var fwd = (r.p - origin).normalized()
+			var mult := 1.0 + 0.25 * (int(st.mounts) - 1)
+			var n := 0
+			for o in g.rocks.query(wi, origin, float(st.range)):
+				var to: Vector2 = o.p - origin
+				if to.normalized().dot(fwd) > 0.82 and to.length() <= float(st.range) + float(o.size):
+					hit(wi, o, dps * dt * charge * mult, origin, flags)
+					if n < 6:
+						g.add_beam(origin, o.p, col, width * 0.7, "wide")
+					n += 1
+			g.add_beam(origin, origin + fwd.rotated(0.6) * float(st.range), Color(col, 0.25), 1.0, "wide")
+			g.add_beam(origin, origin + fwd.rotated(-0.6) * float(st.range), Color(col, 0.25), 1.0, "wide")
+	return true
+
+func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
+	var size := float(r.size)
+	g.rocks.damage(wi, r, d, from, true, flags, true)
+	if randf() < 0.5:
+		var p: Vector2 = r.p + (from - r.p).normalized() * size * 0.85
+		g.fx_spark(p, beam_color(), d)
+
+## Tractor beam: pull up to `streams` chunks, accelerating them into the hold.
+func tractor(dt: float) -> bool:
+	var S: Dictionary = g.S
+	var wi := int(S.current)
+	var room: int = int(st.cap) - g.total(S.cargo)
+	pulled.clear()
+	if room <= 0:
+		door = maxf(0.0, door - dt * 2)
+		return false
+	tractor_budget = minf(float(st.rate), tractor_budget + float(st.rate) * dt)
+	var near: Array = g.rocks.query(wi, S.player, float(st.reach), true)
+	near.sort_custom(func(a, b): return S.player.distance_squared_to(a.p) < S.player.distance_squared_to(b.p))
+	var hold: Array = S.cargo
+	var any := false
+	for o in near:
+		if pulled.size() >= int(st.streams):
+			break
+		if int(o.n) <= 0:
+			continue
+		pulled.append(o)
+		any = true
+		var to: Vector2 = S.player - o.p
+		var d := to.length()
+		var pull := 260.0 + 900.0 * (1.0 - d / float(st.reach))
+		var v: Vector2 = o.get("v", Vector2.ZERO)
+		v += to.normalized() * pull * dt
+		v = v.limit_length(520.0)
+		o.v = v + S.velocity * minf(1.0, dt * 3) # match ship drift
+		if d < 14.0 and tractor_budget >= 1.0:
+			var n := mini(mini(int(o.n), room), int(tractor_budget))
+			hold[int(o.type)] = int(hold[int(o.type)]) + n
+			o.n = int(o.n) - n
+			room -= n
+			tractor_budget -= n
+			g.on_collect(int(o.type), n, S.player)
+			if int(o.n) <= 0:
+				S.worlds[wi].ore.erase(o)
+			if room <= 0:
+				break
+	door = clampf(door + (dt * 4 if any else -dt * 2), 0.0, 1.0)
+	return any
+
+## Transfer cargo into a nearby transport vehicle (field logistics).
+func transfer(dt: float, request: bool) -> bool:
+	var S: Dictionary = g.S
+	transfer_to = {}
+	var amount = g.total(S.cargo)
+	if amount <= 0:
+		return false
+	var auto = amount >= int(st.cap) * 0.9
+	if not request and not auto:
+		return false
+	var reach := 170.0 if st.pump else 80.0
+	var best: Dictionary = {}
+	var bd := INF
+	for u in S.worlds[int(S.current)].units:
+		if not g.fleet.is_transport(u):
+			continue
+		var room: int = g.fleet.capacity(u) - g.total(u.cargo)
+		var d: float = S.player.distance_to(u.p)
+		if room > 0 and d < reach and d < bd:
+			bd = d
+			best = u
+	if best.is_empty():
+		return false
+	transfer_to = best
+	transfer_flow += (90.0 if st.pump else 30.0) * dt
+	var moved = g.fleet.move_cargo(S.cargo, best.cargo, int(transfer_flow), g.fleet.capacity(best))
+	transfer_flow -= moved
+	if moved > 0:
+		g.S.stats.transferred = int(g.S.stats.get("transferred", 0)) + moved
+	return true

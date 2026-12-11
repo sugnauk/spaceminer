@@ -1,0 +1,297 @@
+extends RefCounted
+## Research, discoveries, rare cores and unique blueprints, ship mastery,
+## achievements, tutorial, planetary clearance and system permits.
+
+var g
+var tick := 0.0
+var banner := {}     # current discovery banner for the HUD {text, sub, color, time}
+
+const TUTORIAL := [
+	{"text": "Fly with W A S D (or the arrow keys).", "key": "move"},
+	{"text": "Hold SPACE near an asteroid to mine it, or hold the left mouse button over one.", "key": "mine"},
+	{"text": "Fly over the loose ore: your tractor beam pulls it into the hold.", "key": "collect"},
+	{"text": "Return to the station (press R for autopilot) to sell your cargo.", "key": "sell"},
+	{"text": "Press U and buy an upgrade.", "key": "upgrade"},
+	{"text": "Press N (Fleet) and build your first mining drone.", "key": "drone"},
+	{"text": "Build a collector drone too: drones cut, collectors haul.", "key": "collector"},
+	{"text": "Tutorial complete. Clear the belt, research (T) and grow your industry (I).", "key": "done"},
+]
+
+func _init(game):
+	g = game
+
+func has(key: String) -> bool:
+	return g.S.research.get(key, false)
+
+func tech_state(t: Dictionary) -> String:
+	if has(t.key):
+		return "done"
+	for q in t.req:
+		if not has(q):
+			return "locked"
+	if t.has("blueprint") and not g.S.uniques.get(t.blueprint, false):
+		return "blueprint"
+	return "available"
+
+func can_research(t: Dictionary) -> bool:
+	return tech_state(t) == "available" and float(g.S.rp) >= float(t.rp) and int(g.S.blueprints) >= int(t.get("bp", 0))
+
+func research(key: String) -> bool:
+	var t: Dictionary = g.db.tech_by_key[key]
+	if not can_research(t):
+		return false
+	g.S.rp = float(g.S.rp) - float(t.rp)
+	g.S.blueprints = int(g.S.blueprints) - int(t.get("bp", 0))
+	g.S.research[key] = true
+	g.notify("Research complete: " + t.name, Color("#a6c8ff"))
+	g.audio.play("research", Vector2.ZERO)
+	g.ship.compute()
+	g.industry.refresh_needed()
+	if g.S.research.size() >= 20:
+		unlock_achievement("research20")
+	return true
+
+## First-time discoveries grant research points; rare+ finds get a banner.
+func discover(i: int, pos: Vector2):
+	var r: int = g.db.rarity(i)
+	if not g.S.discovered.get(str(i), false):
+		g.S.discovered[str(i)] = true
+		var rp := 10.0 * pow(r + 1, 2)
+		g.S.rp = float(g.S.rp) + rp
+		if r >= 2:
+			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + str(int(rp)) + " research", g.db.rarity_color(r), r)
+		else:
+			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + str(int(rp)) + " RP)", g.db.rarity_color(r))
+		var ach := ["", "", "rare", "epic", "legendary", "mythic"]
+		if ach[r] != "":
+			unlock_achievement(ach[r])
+
+## Called whenever ore enters the player's hold.
+func collected(i: int, n: int, pos: Vector2):
+	var r: int = g.db.rarity(i)
+	discover(i, pos)
+	if r >= 3:
+		show_banner(g.db.rarity_name(i).to_upper() + " FIND", str(n) + " " + g.db.res(i).name, g.db.rarity_color(r), r)
+	mastery_xp(n * (1.0 + r))
+
+func show_banner(text: String, sub: String, col: Color, r: int):
+	banner = {"text": text, "sub": sub, "color": col, "time": 4.0, "r": r}
+	g.audio.play("discover_big" if r >= 4 else "discover", g.S.player)
+	if r >= 3:
+		g.flash(col, 0.35)
+		g.shake(4.0)
+
+## A rare core: blueprints, research and a chance at a unique schematic.
+func rare_core(w: Dictionary, r: Dictionary, vis: bool):
+	g.S.blueprints = int(g.S.blueprints) + 1
+	g.S.rp = float(g.S.rp) + 15.0
+	g.earn(80.0)
+	var luck := 1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0
+	if randf() < 0.18 * luck:
+		var t := 13 if randf() < 0.05 * luck else 12
+		g.rocks.spawn_ore(w, r.p, t, 1, Vector2.ZERO)
+	var pi := int(w.planet)
+	for u in g.db.data.UNIQUE:
+		if g.S.uniques.get(u.key, false) or pi < int(u.min_planet):
+			continue
+		if randf() < 0.12 * luck:
+			g.S.uniques[u.key] = true
+			show_banner("UNIQUE BLUEPRINT", u.name, Color("#ffb340"), 4)
+			break
+	if vis:
+		g.notify("Rare core recovered: +1 blueprint, +15 RP", Color("#ffce69"))
+
+# ---------------------------------------------------------------- mastery
+
+func mastery() -> Dictionary:
+	var key := str(int(g.S.hull_id))
+	if not g.S.mastery.has(key):
+		g.S.mastery[key] = {"xp": 0.0, "spec": ""}
+	return g.S.mastery[key]
+
+func thresholds() -> Array:
+	var t := int(g.db.hull(int(g.S.hull_id)).tier)
+	var base := [150.0, 600.0, 1800.0, 4500.0, 10000.0]
+	var out: Array = []
+	for b in base:
+		out.append(b * (0.6 + 0.4 * t))
+	return out
+
+func mastery_level() -> int:
+	var xp := float(mastery().xp)
+	var lvl := 0
+	for th in thresholds():
+		if xp >= th:
+			lvl += 1
+	return lvl
+
+func mastery_xp(n: float):
+	var m := mastery()
+	var before := mastery_level()
+	m.xp = float(m.xp) + n
+	var after := mastery_level()
+	if after > before:
+		g.notify(g.db.hull(int(g.S.hull_id)).name + " mastery " + str(after) + (": choose a specialisation in the Shipyard" if str(m.spec) == "" else ""), Color("#9ff7ff"))
+		g.audio.play("upgrade", g.S.player)
+		g.ship.compute()
+		if after >= 5:
+			unlock_achievement("mastery")
+
+func choose_spec(key: String):
+	var m := mastery()
+	if mastery_level() >= 1:
+		m.spec = key
+		g.ship.compute()
+
+# ----------------------------------------------------------- achievements
+
+func unlock_achievement(key: String):
+	if g.S.achievements.get(key, false):
+		return
+	g.S.achievements[key] = true
+	for a in g.db.data.ACHIEVEMENTS:
+		if a.key == key:
+			g.notify("Achievement: " + a.name, Color("#ffb340"))
+			g.audio.play("achievement", Vector2.ZERO)
+
+func units_total() -> int:
+	var n := 0
+	for w in g.S.worlds:
+		n += w.units.size()
+	return n
+
+func check_achievements():
+	var n := units_total()
+	if n >= 1: unlock_achievement("first_drone")
+	if n >= 25: unlock_achievement("fleet25")
+	if n >= 100: unlock_achievement("fleet100")
+	if n >= 300: unlock_achievement("fleet300")
+	if int(g.S.stats.get("rocks", 0)) >= 1: unlock_achievement("first_rock")
+	if int(g.S.stats.get("sold", 0)) >= 1: unlock_achievement("first_sale")
+	if int(g.S.stats.get("refined", 0)) >= 1: unlock_achievement("refine")
+	if int(g.S.stats.get("manufactured", 0)) >= 1: unlock_achievement("component")
+	if float(g.S.earned) >= 1e6: unlock_achievement("million")
+	if float(g.S.earned) >= 1e9: unlock_achievement("billion")
+	if int(g.S.stats.get("transferred", 0)) >= 1000: unlock_achievement("logistics")
+	for h in g.S.hull_owned:
+		if int(g.db.hull(int(h)).tier) >= 5:
+			unlock_achievement("tier5")
+	for w in g.S.worlds:
+		if w.done:
+			unlock_achievement("clear1")
+	for s in g.db.systems:
+		var all := true
+		for k in range(int(s.first), int(s.first) + int(s.count)):
+			if not g.S.worlds[k].done:
+				all = false
+		if all:
+			unlock_achievement("clear_system")
+	if g.db.system_of(int(g.S.current)) >= 1:
+		unlock_achievement("system2")
+
+# --------------------------------------------------------------- tutorial
+
+func tutorial_text() -> String:
+	var i := int(g.S.tutorial)
+	if i < 0 or i >= TUTORIAL.size() or not g.settings.get("tutorial", true):
+		return ""
+	return TUTORIAL[i].text
+
+func tutorial_step():
+	var i := int(g.S.tutorial)
+	if i < 0 or i >= TUTORIAL.size() - 1:
+		return
+	var ok := false
+	match str(TUTORIAL[i].key):
+		"move": ok = g.S.player.length() > 150.0
+		"mine": ok = int(g.S.stats.get("rocks", 0)) >= 1 or g.ship.firing and g.ship.fire_time > 0.6
+		"collect": ok = g.total(g.S.cargo) > 0 or int(g.S.stats.get("sold", 0)) > 0
+		"sell": ok = int(g.S.stats.get("sold", 0)) > 0
+		"upgrade":
+			for k in g.S.upgrades:
+				if int(g.S.upgrades[k]) > 0:
+					ok = true
+		"drone":
+			for w in g.S.worlds:
+				for u in w.units:
+					if int(u.kind) == 0:
+						ok = true
+		"collector":
+			for w in g.S.worlds:
+				for u in w.units:
+					if int(u.kind) == 1:
+						ok = true
+	if ok:
+		g.S.tutorial = i + 1
+		g.audio.play("tick", Vector2.ZERO)
+
+# ------------------------------------------------------- clearance/permits
+
+func system_open(si: int) -> bool:
+	return si == 0 or g.S.permits.get(str(si), false)
+
+func planet_open(pi: int) -> bool:
+	return pi < int(g.S.unlocked) and system_open(g.db.system_of(pi))
+
+func buy_permit(si: int) -> bool:
+	var p: Dictionary = g.db.PERMITS[si]
+	if system_open(si) or si >= g.db.systems.size():
+		return false
+	if int(g.db.systems[si].first) > int(g.S.unlocked) - 1:
+		return false
+	if not g.industry.pay(float(p.credits), p.mats):
+		return false
+	g.S.permits[str(si)] = true
+	g.notify("Jump permit granted: " + g.db.systems[si].name, Color("#ffd27a"))
+	g.audio.play("clear", Vector2.ZERO)
+	return true
+
+func check_planets():
+	for i in range(g.S.worlds.size()):
+		var w: Dictionary = g.S.worlds[i]
+		if i >= int(g.S.unlocked):
+			break
+		var c: float = g.rocks.clearance(i)
+		if c >= 0.75 and int(g.S.unlocked) == i + 1 and i + 1 < g.db.planets.size():
+			g.S.unlocked = i + 2
+			var nxt: Dictionary = g.db.planets[i + 1]
+			if system_open(int(nxt.system)):
+				g.notify("New planet charted: " + nxt.name, Color("#9fe8ff"))
+			else:
+				g.notify("Route found to " + g.db.systems[int(nxt.system)].name + ": buy a jump permit in the Galaxy map", Color("#ffd27a"))
+		if w.done or not w.rocks.is_empty() or not w.ore.is_empty():
+			continue
+		if i == int(g.S.current) and g.total(g.S.cargo) > 0:
+			continue
+		var busy := false
+		for u in w.units:
+			if g.total(u.cargo) > 0:
+				busy = true
+		if busy:
+			continue
+		w.done = true
+		g.S.unlocked = maxi(int(g.S.unlocked), mini(i + 2, g.db.planets.size()))
+		var reward := 500.0 * pow(i + 1, 2)
+		g.earn(reward)
+		g.S.rp = float(g.S.rp) + 100.0 * (i + 1)
+		show_banner("BELT CLEARED: " + g.db.planets[i].name.to_upper(), "+" + g.fmt(reward) + " CR, royalties now flow", Color("#7be07b"), 3)
+		g.audio.play("clear", Vector2.ZERO)
+		g.save_now()
+
+func check_contracts():
+	for o in g.S.contracts.active.duplicate():
+		if str(o.kind) in ["clear", "build"]:
+			g.economy.try_complete(o)
+
+func step(dt: float):
+	tick += dt
+	if banner.has("time"):
+		banner.time = float(banner.time) - dt
+		if float(banner.time) <= 0:
+			banner = {}
+	if tick >= 1.0:
+		tick = 0.0
+		check_achievements()
+		tutorial_step()
+		check_planets()
+		check_contracts()

@@ -1,0 +1,1200 @@
+extends CanvasLayer
+## Interface: pixel theme, HUD, notifications, discovery banner, minimap,
+## command windows (upgrades, shipyard, fleet, industry, research, market &
+## contracts, galaxy, settings, achievements), pause menu and reports.
+
+const FontGen = preload("res://src/font.gd")
+const Minimap = preload("res://src/minimap.gd")
+const Preview = preload("res://src/preview.gd")
+const Galaxy = preload("res://src/galaxy_map.gd")
+
+var g
+var font: FontFile
+var theme_res: Theme
+var root: Control
+var hud_left: Label
+var hud_ship: VBoxContainer
+var hud_sub: Label
+var title_sub: Label
+var bars := {}
+var title: Label
+var clear_bar
+var hint: Label
+var tut: Label
+var notes: VBoxContainer
+var banner: Label
+var banner_sub: Label
+var flash_rect: ColorRect
+var minimap
+var dock: VBoxContainer
+var win: PanelContainer
+var win_title: Label
+var win_credits: Label
+var body: VBoxContainer
+var scroll: ScrollContainer
+var bottleneck: Label
+var modal: PanelContainer
+var tab := ""
+var last_tab := "upgrades"
+var live: Array = []
+var live_t := 0.0
+var shown_credits := 0.0
+var menu := false
+var capture := ""
+var sel_hull := -1
+var sel_slot := "weapon"
+var build_fleet := 0
+var galaxy_ctrl
+
+const C_TEXT := Color("#d8e6ee")
+const C_DIM := Color("#7f93a6")
+const C_ACC := Color("#59d6c3")
+const C_GOLD := Color("#ffe08a")
+const C_BAD := Color("#ff8a6a")
+const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
+	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"]]
+
+class Bar extends Control:
+	var value := 0.0
+	var col := Color.WHITE
+	var back := Color("#16202c")
+	func _draw():
+		draw_rect(Rect2(Vector2.ZERO, size), back)
+		draw_rect(Rect2(Vector2.ONE, Vector2((size.x - 2) * clampf(value, 0.0, 1.0), size.y - 2)), col)
+		for x in range(4, int(size.x), 4):
+			draw_rect(Rect2(Vector2(x, 1), Vector2(1, size.y - 2)), Color(0, 0, 0, 0.18))
+
+func _init(game):
+	g = game
+	layer = 5
+
+func _ready():
+	font = FontGen.build()
+	theme_res = make_theme()
+	root = Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = theme_res
+	add_child(root)
+	flash_rect = ColorRect.new()
+	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.color = Color(0, 0, 0, 0)
+	root.add_child(flash_rect)
+	build_hud()
+	build_window()
+	shown_credits = float(g.S.credits)
+	refresh_hud()
+
+# ------------------------------------------------------------------ theme
+
+func sb(bg: Color, border: Color, bw := 2, margin := 6) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(0)
+	s.content_margin_left = margin
+	s.content_margin_right = margin
+	s.content_margin_top = margin * 0.6
+	s.content_margin_bottom = margin * 0.6
+	s.anti_aliasing = false
+	return s
+
+func make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = font
+	t.default_font_size = 8
+	t.set_stylebox("panel", "PanelContainer", sb(Color(0.035, 0.06, 0.1, 0.94), Color("#2c4a66")))
+	t.set_stylebox("panel", "Panel", sb(Color(0.035, 0.06, 0.1, 0.94), Color("#2c4a66")))
+	t.set_stylebox("normal", "Button", sb(Color("#13233a"), Color("#2f5577")))
+	t.set_stylebox("hover", "Button", sb(Color("#1b3452"), C_ACC))
+	t.set_stylebox("pressed", "Button", sb(Color("#0f1c2e"), C_ACC))
+	t.set_stylebox("disabled", "Button", sb(Color("#0d1522"), Color("#1d2c3c")))
+	t.set_stylebox("focus", "Button", sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0))
+	t.set_color("font_color", "Button", C_TEXT)
+	t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_disabled_color", "Button", Color("#56687a"))
+	t.set_color("font_color", "Label", C_TEXT)
+	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.85))
+	t.set_constant("shadow_offset_x", "Label", 1)
+	t.set_constant("shadow_offset_y", "Label", 1)
+	t.set_stylebox("normal", "LineEdit", sb(Color("#0a1422"), Color("#2f5577")))
+	t.set_stylebox("focus", "LineEdit", sb(Color("#0a1422"), C_ACC))
+	t.set_stylebox("normal", "OptionButton", sb(Color("#13233a"), Color("#2f5577")))
+	t.set_stylebox("hover", "OptionButton", sb(Color("#1b3452"), C_ACC))
+	t.set_stylebox("pressed", "OptionButton", sb(Color("#0f1c2e"), C_ACC))
+	t.set_stylebox("focus", "OptionButton", sb(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0))
+	t.set_stylebox("panel", "PopupMenu", sb(Color("#0c1626"), Color("#2f5577")))
+	t.set_stylebox("hover", "PopupMenu", sb(Color("#1b3452"), C_ACC))
+	t.set_stylebox("panel", "TooltipPanel", sb(Color("#0c1626"), C_ACC))
+	t.set_font_size("font_size", "TooltipLabel", 8)
+	t.set_stylebox("slider", "HSlider", sb(Color("#13233a"), Color("#2f5577"), 1, 2))
+	t.set_stylebox("grabber_area", "HSlider", sb(C_ACC.darkened(0.4), C_ACC, 1, 2))
+	t.set_stylebox("grabber_area_highlight", "HSlider", sb(C_ACC, C_ACC, 1, 2))
+	t.set_constant("separation", "VBoxContainer", 4)
+	t.set_constant("separation", "HBoxContainer", 6)
+	t.set_stylebox("scroll", "VScrollBar", sb(Color("#0a1422"), Color("#1d2c3c"), 1, 2))
+	t.set_stylebox("grabber", "VScrollBar", sb(Color("#2f5577"), Color("#2f5577"), 1, 2))
+	t.set_stylebox("grabber_highlight", "VScrollBar", sb(C_ACC, C_ACC, 1, 2))
+	t.set_stylebox("scroll", "HScrollBar", sb(Color("#0a1422"), Color("#1d2c3c"), 1, 2))
+	t.set_stylebox("grabber", "HScrollBar", sb(Color("#2f5577"), Color("#2f5577"), 1, 2))
+	return t
+
+# ------------------------------------------------------------- helpers
+
+func lbl(text: String, size := 8, col := C_TEXT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func wrap_lbl(text: String, size := 8, col := C_DIM, width := 300.0) -> Label:
+	var l := lbl(text, size, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = width
+	return l
+
+func btn(text: String, cb: Callable, disabled := false, tip := "", size := 8) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.disabled = disabled
+	b.tooltip_text = tip
+	b.add_theme_font_size_override("font_size", size)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func():
+		cb.call()
+		g.audio.play("tick", Vector2.ZERO)
+		refresh())
+	return b
+
+func hbox(children: Array) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	for c in children:
+		h.add_child(c)
+	return h
+
+func vbox(children: Array) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	for c in children:
+		v.add_child(c)
+	return v
+
+func bar(w: float, h: float, col: Color) -> Bar:
+	var b := Bar.new()
+	b.custom_minimum_size = Vector2(w, h)
+	b.col = col
+	return b
+
+func icon(t: Texture2D, scale := 2.0) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = t
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(minf(96.0, t.get_width() * scale), minf(48.0, t.get_height() * scale))
+	return r
+
+func header(text: String) -> Label:
+	var l := lbl(text.to_upper(), 16, C_ACC)
+	return l
+
+func spacer(h := 6.0) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	return c
+
+func add_live(node: Object, fn: Callable):
+	live.append([node, fn])
+
+func option(items: Array, selected: int, cb: Callable) -> OptionButton:
+	var o := OptionButton.new()
+	o.add_theme_font_size_override("font_size", 8)
+	o.focus_mode = Control.FOCUS_NONE
+	for it in items:
+		o.add_item(str(it))
+	o.select(clampi(selected, 0, items.size() - 1))
+	o.get_popup().add_theme_font_size_override("font_size", 8)
+	o.item_selected.connect(func(i):
+		cb.call(i)
+		refresh())
+	return o
+
+# ------------------------------------------------------------------ HUD
+
+func build_hud():
+	var left := PanelContainer.new()
+	left.position = Vector2(8, 8)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(left)
+	var lv := VBoxContainer.new()
+	left.add_child(lv)
+	hud_left = lbl("", 16, C_GOLD)
+	lv.add_child(hud_left)
+	hud_sub = lbl("", 8, C_DIM)
+	lv.add_child(hud_sub)
+	for k in [["cargo", "CARGO", "#ffe08a"], ["energy", "ENERGY", "#7fd8ff"], ["heat", "HEAT", "#ff8a4a"], ["mastery", "MASTERY", "#c79bff"]]:
+		var l := lbl(k[1], 8, C_DIM)
+		l.custom_minimum_size.x = 56
+		var b := bar(150, 8, Color(k[2]))
+		var v := lbl("", 8, C_DIM)
+		bars[k[0]] = [b, v]
+		lv.add_child(hbox([l, b, v]))
+	hud_ship = lv
+	var top := VBoxContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	top.position.y = 8
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(top)
+	title = lbl("", 16, Color.WHITE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.add_child(title)
+	title_sub = lbl("", 8, C_DIM)
+	title_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.add_child(title_sub)
+	clear_bar = bar(160, 4, Color("#7be07b"))
+	var cc := CenterContainer.new()
+	cc.add_child(clear_bar)
+	top.add_child(cc)
+	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var right := VBoxContainer.new()
+	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	right.position = Vector2(-188, 8)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	root.add_child(right)
+	minimap = Minimap.new(g)
+	right.add_child(minimap)
+	dock = VBoxContainer.new()
+	right.add_child(dock)
+	for t in TABS:
+		var b := btn(t[1] + " [" + t[2] + "]", func(): toggle(t[0]), false, "", 8)
+		b.custom_minimum_size.x = 176
+		dock.add_child(b)
+	dock.add_child(btn("Overlay [O]", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8))
+	dock.add_child(btn("Menu [Esc]", func(): escape(), false, "", 8))
+	notes = VBoxContainer.new()
+	notes.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	notes.position = Vector2(10, -150)
+	notes.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(notes)
+	tut = lbl("", 16, C_GOLD)
+	tut.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tut.position.y = -54
+	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(tut)
+	hint = lbl("", 8, C_DIM)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.position.y = -22
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(hint)
+	banner = lbl("", 32, C_GOLD)
+	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	banner.position.y = 90
+	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(banner)
+	banner_sub = lbl("", 16, C_TEXT)
+	banner_sub.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	banner_sub.position.y = 130
+	banner_sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(banner_sub)
+	var bp := PanelContainer.new()
+	bp.anchor_left = 1.0
+	bp.anchor_right = 1.0
+	bp.anchor_top = 1.0
+	bp.anchor_bottom = 1.0
+	bp.offset_right = -8
+	bp.offset_bottom = -72
+	bp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	bp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bp)
+	bottleneck = lbl("", 8, C_TEXT)
+	bottleneck.custom_minimum_size.x = 300
+	bottleneck.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bp.add_child(bottleneck)
+	bp.visible = false
+	bottleneck.set_meta("panel", bp)
+
+func refresh_hud():
+	var S: Dictionary = g.S
+	var cr := float(S.credits)
+	shown_credits = lerpf(shown_credits, cr, 0.25) if absf(cr - shown_credits) > 1.0 else cr
+	var cap: int = g.industry.storage_cap()
+	hud_left.text = g.fmt(shown_credits) + " CR"
+	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP  •  stock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  royalties " + g.fmt(g.royalty()) + "/s"
+	var st: Dictionary = g.ship.st
+	var c: int = g.total(S.cargo)
+	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
+	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
+	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
+	var lvl: int = g.progress.mastery_level()
+	var th: Array = g.progress.thresholds()
+	var xp := float(g.progress.mastery().xp)
+	var lo := 0.0 if lvl == 0 else float(th[lvl - 1])
+	var hi := float(th[mini(lvl, th.size() - 1)])
+	set_bar("mastery", 1.0 if lvl >= 5 else (xp - lo) / maxf(1.0, hi - lo), "Lv " + str(lvl))
+	var wi := int(S.current)
+	var p: Dictionary = g.db.planets[wi]
+	var env: Dictionary = p.env
+	title.text = p.name.to_upper()
+	title_sub.text = g.db.systems[int(p.system)].name + "  •  " + str(env.get("label", "")) + "  •  " + str(int(g.rocks.clearance(wi) * 100.0)) + "% cleared"
+	clear_bar.value = g.rocks.clearance(wi)
+	clear_bar.queue_redraw()
+	var h: Dictionary = g.db.hull(int(S.hull_id))
+	hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
+		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
+	tut.text = g.progress.tutorial_text()
+	var bn: Dictionary = g.progress.banner
+	if bn.has("time"):
+		banner.text = bn.text
+		banner_sub.text = bn.sub
+		var a := clampf(float(bn.time), 0.0, 1.0)
+		banner.add_theme_color_override("font_color", Color(bn.color, a))
+		banner_sub.add_theme_color_override("font_color", Color(C_TEXT, a))
+	else:
+		banner.text = ""
+		banner_sub.text = ""
+	flash_rect.color = g.flash_col
+	var bp: Control = bottleneck.get_meta("panel")
+	bp.visible = g.overlay
+	if g.overlay:
+		bottleneck.text = diagnose(wi)
+
+func set_bar(k: String, v: float, text: String):
+	var b: Bar = bars[k][0]
+	b.value = v
+	b.queue_redraw()
+	bars[k][1].text = text
+
+## Identify whether mining, transport or processing limits the operation.
+func diagnose(wi: int) -> String:
+	var w: Dictionary = g.S.worlds[wi]
+	var f: Dictionary = g.industry.flow_of(wi)
+	var loose := 0
+	for o in w.ore:
+		loose += int(o.n)
+	var miners := 0
+	var idle_m := 0
+	var haulers := 0
+	var full_h := 0
+	for u in w.units:
+		var r: String = g.fleet.role(u)
+		if r in ["miner", "robot", "capital", "minehauler", "platform"]:
+			miners += 1
+			if int(u.get("tid", -1)) < 0 and u.state != "attached" and u.state != "anchored":
+				idle_m += 1
+		if g.fleet.capacity(u) > 0:
+			haulers += 1
+			if g.total(u.cargo) >= g.fleet.capacity(u) * 0.9:
+				full_h += 1
+	var starved := 0
+	var plants := 0
+	for b in w.structures:
+		if b.key in ["refinery", "factory"]:
+			plants += 1
+			if str(b.get("status", "")).begins_with("starved"):
+				starved += 1
+	var out = "LOGISTICS — " + g.db.planets[wi].name.to_upper() + "\n"
+	out += "Ore released " + str(snappedf(float(f.r_mined), 0.1)) + "/s • delivered " + str(snappedf(float(f.r_delivered), 0.1)) + "/s • batches " + str(snappedf(float(f.r_processed) * 60.0, 0.1)) + "/min\n"
+	out += "Miners " + str(miners) + " (" + str(idle_m) + " idle) • carriers " + str(haulers) + " (" + str(full_h) + " full) • loose ore " + str(loose) + "\n"
+	out += "Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()) + " • power " + str(int(g.industry.power(wi).x)) + "/" + str(int(g.industry.power(wi).y)) + "\n"
+	var diag := ""
+	if w.rocks.is_empty() and loose == 0:
+		diag = "Belt exhausted."
+	elif loose > 150 and loose > float(f.r_delivered) * 20.0:
+		diag = "BOTTLENECK: TRANSPORT. Ore is piling up; add collectors, shuttles or a field depot."
+	elif miners == 0 or (idle_m == 0 and haulers > miners * 2 and loose < 30):
+		diag = "BOTTLENECK: MINING. Carriers are waiting for ore; add miners or robots."
+	elif plants > 0 and starved == plants:
+		diag = "BOTTLENECK: PROCESSING INPUTS. Plants are starved; set policies to keep inputs."
+	elif g.industry.stock_total() >= g.industry.storage_cap() * 0.95:
+		diag = "BOTTLENECK: STORAGE. Build storage depots or sell stock."
+	elif g.industry.power(wi).x < g.industry.power(wi).y:
+		diag = "BOTTLENECK: POWER. Build a power station."
+	else:
+		diag = "Operation balanced."
+	return out + diag
+
+var note_items: Array = []
+
+func notify(text: String, col := C_TEXT):
+	var l := lbl(text, 8, col)
+	notes.add_child(l)
+	note_items.append([l, 6.0])
+	while note_items.size() > 7:
+		var o: Array = note_items.pop_front()
+		o[0].queue_free()
+
+func tick(dt: float):
+	refresh_hud()
+	for n in note_items.duplicate():
+		n[1] = float(n[1]) - dt
+		var l: Label = n[0]
+		l.modulate.a = clampf(float(n[1]), 0.0, 1.0)
+		if float(n[1]) <= 0:
+			note_items.erase(n)
+			l.queue_free()
+	live_t += dt
+	if live_t > 0.25 and win.visible:
+		live_t = 0.0
+		win_credits.text = g.fmt(float(g.S.credits)) + " CR  •  " + str(int(g.S.rp)) + " RP   "
+		for e in live:
+			if is_instance_valid(e[0]):
+				var v = e[1].call()
+				if e[0] is Label:
+					e[0].text = str(v)
+				elif e[0] is Bar:
+					e[0].value = float(v)
+					e[0].queue_redraw()
+
+func mouse_over_ui() -> bool:
+	var c := get_viewport().gui_get_hovered_control()
+	return c != null and c != root
+
+func blocking() -> bool:
+	return menu or (modal != null and modal.visible) or capture != ""
+
+# -------------------------------------------------------------- windows
+
+func build_window():
+	win = PanelContainer.new()
+	win.set_anchors_preset(Control.PRESET_FULL_RECT)
+	win.anchor_left = 0.02
+	win.anchor_right = 0.985
+	win.anchor_top = 0.1
+	win.anchor_bottom = 0.9
+	win.offset_left = 0
+	win.offset_right = 0
+	win.offset_top = 0
+	win.offset_bottom = 0
+	root.add_child(win)
+	var v := VBoxContainer.new()
+	win.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	win_title = lbl("", 16, C_ACC)
+	win_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(win_title)
+	win_credits = lbl("", 8, C_GOLD)
+	top.add_child(win_credits)
+	for t in TABS:
+		top.add_child(btn(t[1], func(): open(t[0]), false, "", 8))
+	top.add_child(btn("X", func(): close(), false, "Close [Esc]", 16))
+	scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	v.add_child(scroll)
+	body = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	win.hide()
+	modal = PanelContainer.new()
+	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	modal.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	modal.grow_vertical = Control.GROW_DIRECTION_BOTH
+	root.add_child(modal)
+	modal.hide()
+
+func toggle(t: String):
+	if t == "command":
+		t = last_tab
+	if win.visible and tab == t:
+		close()
+	else:
+		open(t)
+
+func open(t: String):
+	tab = t
+	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy"]:
+		last_tab = t
+	win.show()
+	refresh()
+
+func close():
+	win.hide()
+	tab = ""
+	if menu:
+		menu = false
+
+func escape():
+	if capture != "":
+		capture = ""
+		refresh()
+	elif modal.visible:
+		modal.hide()
+	elif win.visible:
+		close()
+	else:
+		menu = true
+		open("menu")
+
+func refresh():
+	if not win.visible:
+		return
+	var keep := scroll.scroll_vertical
+	live.clear()
+	for c in body.get_children():
+		body.remove_child(c)
+		c.queue_free()
+	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+	win_title.text = str(names.get(tab, tab)).to_upper()
+	match tab:
+		"upgrades": build_upgrades()
+		"shipyard": build_shipyard()
+		"fleet": build_fleet_tab()
+		"industry": build_industry()
+		"research": build_research()
+		"market": build_market()
+		"galaxy": build_galaxy()
+		"settings": build_settings()
+		"achievements": build_achievements()
+		"menu": build_menu()
+	await get_tree().process_frame
+	scroll.scroll_vertical = keep
+
+# ---------------------------------------------------------- upgrades tab
+
+func build_upgrades():
+	body.add_child(wrap_lbl("Upgrades improve your own ship and the whole fleet. Costs grow per level.", 8, C_DIM, 600))
+	for u in g.db.data.UP:
+		var lvl := int(g.S.upgrades[u.key])
+		var cost: int = g.price(u.base, u.grow, lvl)
+		var maxed := lvl >= int(u.max)
+		var b := btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost)
+		b.custom_minimum_size.x = 140
+		var info := vbox([lbl(u.name + "  Lv " + str(lvl) + "/" + str(u.max), 16), lbl(u.desc, 8, C_DIM)])
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var pb := bar(120, 6, C_ACC)
+		pb.value = float(lvl) / float(u.max)
+		body.add_child(hbox([info, pb, b]))
+
+# ---------------------------------------------------------- shipyard tab
+
+func stat_line(name: String, a: float, b: float, fmt := "%d") -> HBoxContainer:
+	var d := b - a
+	var col := C_TEXT if absf(d) < 0.001 else (Color("#7be07b") if d > 0 else C_BAD)
+	var l1 := lbl(name, 8, C_DIM)
+	l1.custom_minimum_size.x = 110
+	var l2 := lbl(fmt % b, 8, col)
+	l2.custom_minimum_size.x = 70
+	var l3 := lbl(("" if absf(d) < 0.001 else ("+" if d > 0 else "") + fmt % d), 8, col)
+	return hbox([l1, l2, l3])
+
+func hull_stats(i: int) -> Dictionary:
+	var h: Dictionary = g.db.hull(i)
+	return {"Mining power": 45.0 * float(h.hp), "Cargo bonus": float(h.cap), "Top speed": 200.0 * float(h.spd), "Accel (t/m)": float(h.thrust) / float(h.mass) * 100.0,
+		"Turn rate": float(h.turn), "Weapon mounts": float(h.mounts), "Companions": float(h.drones), "Cooling x": float(h.cool), "Reactor x": float(h.energy), "Mass": float(h.mass)}
+
+func build_shipyard():
+	if sel_hull < 0:
+		sel_hull = int(g.S.hull_id)
+	var cols := HBoxContainer.new()
+	body.add_child(cols)
+	# hull list
+	var list := VBoxContainer.new()
+	list.custom_minimum_size.x = 240
+	cols.add_child(list)
+	var tiers := ["", "TIER 1 CIVILIAN PROSPECTORS", "TIER 2 COMMERCIAL VESSELS", "TIER 3 SPECIALIST INDUSTRIAL", "TIER 4 HEAVY CAPITAL", "TIER 5 EXOTIC"]
+	for t in range(1, 6):
+		list.add_child(lbl(tiers[t], 8, C_ACC))
+		for i in range(g.db.data.HULLS.size()):
+			var h: Dictionary = g.db.hull(i)
+			if int(h.tier) != t:
+				continue
+			var owned: bool = g.S.hull_owned.has(i)
+			var tag = " [ACTIVE]" if i == int(g.S.hull_id) else (" (owned)" if owned else "  " + g.fmt(g.hull_cost(i)) + " CR")
+			var b := btn(h.name + tag, func(): sel_hull = i, false, h.desc + "\nRole: " + h.role, 8)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			if i == sel_hull:
+				b.add_theme_color_override("font_color", C_GOLD)
+			list.add_child(hbox([icon(g.drawer.hull_sprite(i).tex, 1.0), b]))
+	# preview and stats
+	var mid := VBoxContainer.new()
+	mid.custom_minimum_size.x = 300
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(mid)
+	var pv = Preview.new(g)
+	pv.hull = sel_hull
+	mid.add_child(pv)
+	var h: Dictionary = g.db.hull(sel_hull)
+	mid.add_child(lbl(h.name.to_upper() + "  •  " + h.role, 16, C_GOLD))
+	mid.add_child(wrap_lbl(h.desc + (". Special: " + str(h.special) if h.has("special") else ""), 8, C_DIM, 290))
+	var a := hull_stats(int(g.S.hull_id))
+	var b2 := hull_stats(sel_hull)
+	for k in a:
+		mid.add_child(stat_line(k, float(a[k]), float(b2[k]), "%.1f" if float(b2[k]) < 10 else "%d"))
+	var lock: String = g.hull_lock(sel_hull)
+	if sel_hull != int(g.S.hull_id):
+		var owned2: bool = g.S.hull_owned.has(sel_hull)
+		var mats: Dictionary = h.get("mats", {})
+		var label = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel_hull)) + " CR" + ("" if mats.is_empty() else " + " + g.db.mats_text(mats))
+		mid.add_child(btn(label, func(): g.select_hull(sel_hull), lock != "" or (not owned2 and not g.industry.can_pay(g.hull_cost(sel_hull), mats)), g.industry.missing_text(g.hull_cost(sel_hull), mats)))
+		if lock != "":
+			mid.add_child(lbl(lock, 8, C_BAD))
+	# mastery
+	mid.add_child(spacer())
+	var m: Dictionary = g.progress.mastery()
+	mid.add_child(lbl("MASTERY " + str(g.progress.mastery_level()) + "/5  (" + str(int(m.xp)) + " xp)  " + g.db.hull(int(g.S.hull_id)).name, 8, Color("#c79bff")))
+	var specs := HBoxContainer.new()
+	for sp in g.db.data.MASTERY:
+		var active: bool = str(m.spec) == sp.key
+		var tip: String = sp.desc + ":\nRank 1 (Lv1): " + sp.ranks[0] + "\nRank 2 (Lv3): " + sp.ranks[1] + "\nRank 3 (Lv5): " + sp.ranks[2]
+		var sb2 := btn(("> " if active else "") + sp.name, func(): g.progress.choose_spec(sp.key), g.progress.mastery_level() < 1, tip, 8)
+		specs.add_child(sb2)
+	mid.add_child(specs)
+	if str(m.spec) != "":
+		var rank: int = g.ship.spec(str(m.spec))
+		for sp in g.db.data.MASTERY:
+			if sp.key == m.spec:
+				for r in range(3):
+					mid.add_child(lbl(("✓ " if rank > r else "  ") + sp.ranks[r], 8, Color("#7be07b") if rank > r else C_DIM))
+	# equipment
+	var eqcol := VBoxContainer.new()
+	eqcol.custom_minimum_size.x = 330
+	eqcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(eqcol)
+	eqcol.add_child(lbl("EQUIPMENT", 16, C_ACC))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	for slot in g.db.slots:
+		var cur: Dictionary = g.db.eq(slot, int(g.S.equipment[slot]))
+		var sbn := btn(slot.to_upper() + "\n" + cur.name, func(): sel_slot = slot, false, "", 8)
+		sbn.custom_minimum_size = Vector2(110, 30)
+		if slot == sel_slot:
+			sbn.add_theme_color_override("font_color", C_GOLD)
+		grid.add_child(sbn)
+	eqcol.add_child(grid)
+	var items: Array = g.db.data.EQUIPMENT[sel_slot]
+	var curi := int(g.S.equipment[sel_slot])
+	for i in range(items.size()):
+		var e: Dictionary = items[i]
+		var owned3: bool = g.S.owned[sel_slot].has(i)
+		var lk: String = g.equip_lock(sel_slot, i)
+		var mats2: Dictionary = e.get("mats", {})
+		var price_t = "ACTIVE" if i == curi else ("Fit" if owned3 else g.fmt(float(e.cost)) + " CR" + ("" if mats2.is_empty() else " + mats"))
+		var tip2: String = e.desc + "\n" + eq_summary(sel_slot, e) + ("\nCost: " + g.db.mats_text(mats2) if not mats2.is_empty() else "") + ("\n" + lk if lk != "" else "")
+		var eb := btn(price_t, func(): g.equip(sel_slot, i), i == curi or lk != "" or (not owned3 and not g.industry.can_pay(float(e.cost), mats2)), tip2, 8)
+		eb.custom_minimum_size.x = 92
+		var info := vbox([lbl(e.name, 8, C_GOLD if i == curi else (C_TEXT if lk == "" else C_DIM)), wrap_lbl(eq_summary(sel_slot, e), 8, C_DIM, 220), wrap_lbl(eq_delta(sel_slot, items[curi], e), 8, Color("#9fe8ff"), 220)])
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		eqcol.add_child(hbox([info, eb]))
+	eqcol.add_child(spacer())
+	eqcol.add_child(lbl("LOADOUTS", 8, C_ACC))
+	for k in range(4):
+		var l: Dictionary = g.S.loadouts[k]
+		var name: String = l.get("name", "Loadout " + str(k + 1))
+		var text = name + (": " + g.db.hull(int(l.hull)).name if not l.is_empty() else " (empty)")
+		var row := hbox([lbl(text, 8), btn("Save", func(): g.save_loadout(k, "Loadout " + str(k + 1)), false, "Store current hull and equipment", 8),
+			btn("Apply", func(): g.notify(g.apply_loadout(k)), l.is_empty(), "", 8)])
+		eqcol.add_child(row)
+
+func eq_summary(slot: String, e: Dictionary) -> String:
+	match slot:
+		"weapon": return str(e.kind).to_upper() + " dmg x" + str(e.dmg) + " • range " + str(e.range) + " • " + str(e.energy) + " E/s • " + str(e.heat) + " heat/s"
+		"engine": return "thrust x" + str(e.thrust) + " • speed x" + str(e.speed) + " • turn x" + str(e.turn) + " • mass " + str(e.mass)
+		"cargo": return "+" + str(e.cap) + " cargo • mass " + str(e.mass)
+		"reactor": return str(e.output) + " E/s • capacitor " + str(e.capacitor) + (" • +" + str(e.heat) + " heat/s" if int(e.heat) > 0 else "")
+		"scanner": return "range " + str(e.range) + " • rare +" + str(int(float(e.rare) * 100)) + "%"
+		"tractor": return "reach " + str(e.reach) + " • " + str(e.rate) + " ore/s • " + str(e.streams) + " streams"
+		"bay": return str(e.drones.size()) + " companions"
+		"cooling": return str(e.cool) + " cooling/s • buffer " + str(e.buffer)
+		"aux": return str(e.desc)
+	return ""
+
+func eq_delta(slot: String, a: Dictionary, b: Dictionary) -> String:
+	var keys := {"weapon": ["dmg", "range", "energy", "heat"], "engine": ["thrust", "speed", "turn", "mass"], "cargo": ["cap", "mass"], "reactor": ["output", "capacitor"],
+		"scanner": ["range", "rare"], "tractor": ["reach", "rate", "streams"], "cooling": ["cool", "buffer"], "bay": [], "aux": []}
+	var parts: Array = []
+	for k in keys[slot]:
+		var d := float(b.get(k, 0)) - float(a.get(k, 0))
+		if absf(d) > 0.001:
+			parts.append(k + " " + ("+" if d > 0 else "") + str(snappedf(d, 0.01)))
+	return "vs fitted: " + (", ".join(parts) if not parts.is_empty() else "same")
+
+# -------------------------------------------------------------- fleet tab
+
+func build_fleet_tab():
+	var w: Dictionary = g.world()
+	var wi := int(g.S.current)
+	var counts := {}
+	for u in w.units:
+		counts[int(u.kind)] = int(counts.get(int(u.kind), 0)) + 1
+	var info := lbl("", 8, C_DIM)
+	add_live(info, func():
+		var mined := 0.0
+		var hauled := 0.0
+		for u in w.units:
+			mined += float(u.mined)
+			hauled += float(u.hauled)
+		return str(w.units.size()) + " vehicles at " + g.db.planets[wi].name + " • " + str(g.progress.units_total()) + " corporation-wide • lifetime here: " + g.fmt(mined) + " ore cut, " + g.fmt(hauled) + " hauled")
+	info.text = "…"
+	body.add_child(info)
+	body.add_child(header("Fleets"))
+	var fleet_names: Array = []
+	for f in g.S.fleets:
+		fleet_names.append(f.name)
+	var res_names := ["Any resource"]
+	var res_ids := [-1]
+	for r in g.db.planets[wi].resources:
+		if not res_ids.has(int(r)):
+			res_ids.append(int(r))
+			res_names.append(g.db.res(int(r)).name)
+	for fi in range(g.S.fleets.size()):
+		var f: Dictionary = g.S.fleets[fi]
+		var n := 0
+		for u in w.units:
+			if int(u.get("fleet", 0)) == fi:
+				n += 1
+		var name := LineEdit.new()
+		name.text = f.name
+		name.custom_minimum_size.x = 150
+		name.add_theme_font_size_override("font_size", 8)
+		name.text_submitted.connect(func(t): f.name = t; name.release_focus(); refresh())
+		name.focus_exited.connect(func(): f.name = name.text)
+		var sectors := ["All sectors"]
+		for k in range(8):
+			sectors.append("Sector " + str(k + 1))
+		body.add_child(hbox([name, lbl(str(n) + " here", 8, C_DIM),
+			option(sectors, int(f.sector) + 1, func(i): f.sector = i - 1),
+			option(g.fleet.BEHAVIORS, g.fleet.BEHAVIORS.find(str(f.behavior)), func(i): f.behavior = g.fleet.BEHAVIORS[i]),
+			option(res_names, maxi(0, res_ids.find(int(f.pref))), func(i): f.pref = res_ids[i])]))
+	body.add_child(btn("+ New fleet", func(): g.S.fleets.append({"name": "Fleet " + str(g.S.fleets.size() + 1), "sector": -1, "behavior": "balanced", "pref": -1}), g.S.fleets.size() >= 8, "", 8))
+	body.add_child(header("Build vehicles"))
+	body.add_child(hbox([lbl("Assign new vehicles to:", 8, C_DIM), option(fleet_names, build_fleet, func(i): build_fleet = i)]))
+	for k in range(g.db.data.UNITS.size()):
+		var u: Dictionary = g.db.unit(k)
+		var cost: int = g.unit_cost(k)
+		var lock: String = g.unit_lock(k)
+		var mats: Dictionary = u.get("mats", {})
+		var b := btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8)
+		b.custom_minimum_size.x = 120
+		var stats := str(u.role).to_upper() + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
+		var inf := vbox([lbl(u.name + "  ×" + str(counts.get(k, 0)), 8, C_TEXT if lock == "" else C_DIM), wrap_lbl(u.desc, 8, C_DIM, 300), lbl(stats + ("   " + lock if lock != "" else ""), 8, C_BAD if lock != "" else C_DIM)])
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var ic := icon(g.drawer.unit_sprite(k).tex, 2.0)
+		ic.custom_minimum_size = Vector2(64, 28)
+		body.add_child(hbox([ic, inf, b]))
+	body.add_child(header("Vehicles"))
+	var open_planets: Array = []
+	var open_names: Array = ["Relocate…"]
+	for pi in range(g.db.planets.size()):
+		if g.progress.planet_open(pi) and pi != wi:
+			open_planets.append(pi)
+			open_names.append("→ " + g.db.planets[pi].name)
+	for k in counts:
+		var u: Dictionary = g.db.unit(int(k))
+		var kk := int(k)
+		body.add_child(hbox([lbl(u.name + " ×" + str(counts[k]), 8, C_TEXT),
+			option(["Assign all to…"] + fleet_names, 0, func(i):
+				if i > 0:
+					for x in w.units:
+						if int(x.kind) == kk and not x.get("companion", false):
+							x.fleet = i - 1),
+			option(open_names, 0, func(i):
+				if i > 0:
+					var moved := 0
+					for x in w.units.duplicate():
+						if int(x.kind) == kk and not x.get("companion", false):
+							g.fleet.relocate(x, wi, open_planets[i - 1])
+							moved += 1
+					g.notify(str(moved) + " " + u.name + " relocating to " + g.db.planets[open_planets[i - 1]].name))]))
+	var shown := 0
+	for x in w.units:
+		if shown >= 40:
+			body.add_child(lbl("… and " + str(w.units.size() - 40) + " more", 8, C_DIM))
+			break
+		shown += 1
+		var u: Dictionary = g.db.unit(int(x.kind))
+		var cap: int = g.fleet.capacity(x)
+		var task := lbl("", 8, C_DIM)
+		task.custom_minimum_size.x = 160
+		add_live(task, func(): return g.fleet.task(x) + ("  " + str(g.total(x.cargo)) + "/" + str(cap) if cap > 0 else ""))
+		task.text = g.fleet.task(x)
+		var prod := lbl("", 8, C_DIM)
+		add_live(prod, func(): return "cut " + g.fmt(float(x.mined)) + " • hauled " + g.fmt(float(x.hauled)))
+		var nm := lbl(u.name + " #" + str(x.uid) + (" (escort)" if x.get("companion", false) else ""), 8, C_TEXT)
+		nm.custom_minimum_size.x = 170
+		var row := hbox([nm, option(fleet_names, int(x.get("fleet", 0)), func(i): x.fleet = i), task, prod])
+		if not x.get("companion", false):
+			row.add_child(option(open_names, 0, func(i):
+				if i > 0:
+					g.fleet.relocate(x, wi, open_planets[i - 1])))
+		body.add_child(row)
+
+# ----------------------------------------------------------- industry tab
+
+func build_industry():
+	var wi := int(g.S.current)
+	var w: Dictionary = g.world()
+	var pw: Vector2 = g.industry.power(wi)
+	body.add_child(lbl("Power " + str(int(pw.x)) + " supply / " + str(int(pw.y)) + " demand" + ("  (UNDERPOWERED)" if pw.x < pw.y else "") + "   •   Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()), 8, C_BAD if pw.x < pw.y else C_DIM))
+	body.add_child(header("Construct at " + g.db.planets[wi].name))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	for b in g.db.data.STRUCTURES:
+		var ok: bool = g.industry.can_build(b.key)
+		var tip: String = b.desc + ("" if ok else "\nRequires research: " + g.db.tech_by_key[b.research].name)
+		var bt := btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8)
+		bt.custom_minimum_size = Vector2(190, 34)
+		grid.add_child(bt)
+	body.add_child(grid)
+	body.add_child(header("Installations here"))
+	if w.structures.is_empty():
+		body.add_child(lbl("None yet. Field depots shorten hauling; refineries and plants turn ore into products.", 8, C_DIM))
+	for b in w.structures:
+		var def: Dictionary = g.db.struct_by_key[b.key]
+		var st := lbl("", 8, C_DIM)
+		st.custom_minimum_size.x = 260
+		add_live(st, func(): return str(b.get("status", "")))
+		st.text = str(b.get("status", ""))
+		var row := hbox([icon(g.drawer.building_sprite(b.key).tex, 1.0), lbl(def.name, 8)])
+		if b.key in ["refinery", "factory"]:
+			var recs: Array = g.industry.available_recipes(b.key)
+			var names := ["Auto (most valuable)"]
+			var keys := ["auto"]
+			for r in recs:
+				keys.append(r.key)
+				var outs: Array = []
+				for k in r.out:
+					outs.append(g.db.res(int(k)).name)
+				names.append(", ".join(outs) + " ← " + g.db.mats_text(r.inp))
+			row.add_child(option(names, maxi(0, keys.find(str(b.get("recipe", "auto")))), func(i): b.recipe = keys[i]))
+			var pb := bar(80, 6, C_GOLD)
+			add_live(pb, func(): return float(b.get("prog", 0.0)))
+			row.add_child(pb)
+		row.add_child(st)
+		body.add_child(row)
+	body.add_child(header("Corporate stock"))
+	body.add_child(wrap_lbl("Policies: AUTO keeps what your plants, contracts and megastructures need (and up to 200 manufactured goods) and sells the rest. SELL always sells on delivery. KEEP always stores.", 8, C_DIM, 700))
+	var sg := GridContainer.new()
+	sg.columns = 4
+	for i in range(g.db.res_count):
+		var have := int(g.S.stock[i])
+		if have <= 0 and not g.S.discovered.get(str(i), false):
+			continue
+		var r: Dictionary = g.db.res(i)
+		var name := lbl(r.name, 8, g.db.rarity_color(g.db.rarity(i)))
+		name.custom_minimum_size.x = 110
+		var cnt := lbl("", 8, C_TEXT)
+		cnt.custom_minimum_size.x = 54
+		add_live(cnt, func(): return str(int(g.S.stock[i])))
+		cnt.text = str(have)
+		var pol := str(g.S.policy[i])
+		var pb2 := btn(pol.to_upper(), func():
+			var order := ["auto", "sell", "keep"]
+			g.S.policy[i] = order[(order.find(str(g.S.policy[i])) + 1) % 3], false, "Click to cycle policy", 8)
+		pb2.custom_minimum_size.x = 44
+		var sell := btn("Sell", func():
+			var n := int(g.S.stock[i])
+			g.S.stock[i] = 0
+			g.earn(g.economy.sell(i, n, wi)), have <= 0, "Sell all at " + str(int(g.economy.price(i, wi))) + " CR each", 8)
+		var cell := hbox([name, cnt, pb2, sell])
+		cell.custom_minimum_size.x = 250
+		sg.add_child(cell)
+	body.add_child(sg)
+	body.add_child(header("Megastructures"))
+	for m in g.db.data.MEGA:
+		var stt: Dictionary = g.industry.mega_state(m.key)
+		var ok2: bool = g.has_tech(m.research)
+		var line := vbox([lbl(m.name, 16, C_GOLD if ok2 else C_DIM), lbl(m.desc, 8, C_DIM)])
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var right := VBoxContainer.new()
+		if stt.is_empty():
+			right.add_child(btn("Survey site at " + g.db.planets[wi].name, func(): g.industry.mega_start(m.key, wi), not ok2, "Requires " + g.db.tech_by_key[m.research].name, 8))
+		elif int(stt.stage) >= m.stages.size():
+			right.add_child(lbl("COMPLETE at " + g.db.planets[int(stt.planet)].name, 8, Color("#7be07b")))
+		else:
+			var s: Dictionary = m.stages[int(stt.stage)]
+			right.add_child(lbl("Stage " + str(int(stt.stage) + 1) + "/" + str(m.stages.size()) + ": " + s.name + " (" + g.db.planets[int(stt.planet)].name + ")", 8))
+			if stt.funded:
+				var pb3 := bar(180, 6, C_GOLD)
+				add_live(pb3, func(): return float(stt.progress))
+				right.add_child(pb3)
+			else:
+				right.add_child(lbl(g.fmt(float(s.credits)) + " CR + " + g.db.mats_text(s.mats), 8, C_DIM))
+				right.add_child(btn("Supply stage", func(): g.industry.mega_fund(m.key), not g.industry.can_pay(float(s.credits), s.mats), g.industry.missing_text(float(s.credits), s.mats), 8))
+		body.add_child(hbox([line, right]))
+
+# ----------------------------------------------------------- research tab
+
+func build_research():
+	var top := lbl("", 16, C_TEXT)
+	add_live(top, func(): return str(int(g.S.rp)) + " research points  •  " + str(int(g.S.blueprints)) + " blueprints  •  " + str(g.S.research.size()) + "/" + str(g.db.data.TECH.size()) + " technologies")
+	top.text = "…"
+	body.add_child(top)
+	body.add_child(wrap_lbl("Research points come from laboratories, discoveries, rare cores, contracts and cleared belts. Blueprints come from rare asteroid cores. Gold-bordered entries need a unique blueprint found in the field.", 8, C_DIM, 760))
+	var cols := HBoxContainer.new()
+	body.add_child(cols)
+	var branches := ["Mining", "Engineering", "Robotics", "Logistics", "Manufacturing", "Energy", "Exotic"]
+	for br in branches:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size.x = 150
+		col.add_child(lbl(br.to_upper(), 8, C_ACC))
+		for t in g.db.data.TECH:
+			if t.branch != br:
+				continue
+			var stt: String = g.progress.tech_state(t)
+			var reqs: Array = []
+			for q in t.req:
+				reqs.append(g.db.tech_by_key[q].name)
+			var tip: String = t.desc + ("\nRequires: " + ", ".join(reqs) if not reqs.is_empty() else "") + ("\nNeeds unique blueprint" if t.has("blueprint") else "")
+			var cost := str(int(t.rp)) + " RP" + (" + " + str(t.bp) + " BP" if int(t.get("bp", 0)) > 0 else "")
+			var b := btn(t.name + "\n" + ("DONE" if stt == "done" else ("BLUEPRINT NEEDED" if stt == "blueprint" else cost)), func(): g.progress.research(t.key), not g.progress.can_research(t), tip, 8)
+			b.custom_minimum_size = Vector2(146, 30)
+			b.clip_text = true
+			if stt == "done":
+				b.add_theme_color_override("font_disabled_color", Color("#7be07b"))
+			elif stt == "locked":
+				b.add_theme_color_override("font_disabled_color", Color("#3e4e5e"))
+			elif stt == "blueprint":
+				b.add_theme_color_override("font_disabled_color", Color("#b38a3a"))
+			col.add_child(b)
+		cols.add_child(col)
+	body.add_child(header("Unique blueprints"))
+	for u in g.db.data.UNIQUE:
+		var found: bool = g.S.uniques.get(u.key, false)
+		body.add_child(lbl(("★ " + u.name if found else "? Undiscovered (found in rare cores beyond planet " + str(int(u.min_planet) + 1) + ")"), 8, C_GOLD if found else C_DIM))
+
+# ------------------------------------------------------------- market tab
+
+func build_market():
+	var wi := int(g.S.current)
+	body.add_child(header("Contracts"))
+	var c: Dictionary = g.S.contracts
+	if c.active.is_empty():
+		body.add_child(lbl("No active contracts. Accept up to three.", 8, C_DIM))
+	for o in c.active:
+		var p := bar(100, 6, Color("#7be07b"))
+		add_live(p, func(): return g.economy.progress_of(o))
+		p.value = g.economy.progress_of(o)
+		var r: Dictionary = o.reward
+		var reward = g.fmt(float(r.credits)) + " CR" + (" • " + str(int(r.rp)) + " RP" if float(r.rp) > 0 else "") + (" • " + str(r.bp) + " BP" if int(r.bp) > 0 else "") + (" • " + g.db.mats_text(r.items) if not r.items.is_empty() else "")
+		var inf := vbox([lbl(o.text, 8, C_TEXT), lbl(g.economy.faction_name(o.faction) + " • " + reward, 8, C_DIM)])
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row := hbox([inf, p])
+		if str(o.kind) in ["deliver", "rare"]:
+			row.add_child(btn("Deliver from stock", func(): g.economy.try_complete(o), g.economy.progress_of(o) < 1.0, "Uses corporate stock (set the policy to KEEP or AUTO)", 8))
+		row.add_child(btn("Abandon", func(): g.economy.abandon(int(o.id)), false, "", 8))
+		body.add_child(row)
+	body.add_child(lbl("OFFERS", 8, C_ACC))
+	for o in c.offers:
+		var r: Dictionary = o.reward
+		var reward = g.fmt(float(r.credits)) + " CR" + (" • " + str(int(r.rp)) + " RP" if float(r.rp) > 0 else "") + (" • " + str(r.bp) + " BP" if int(r.bp) > 0 else "") + (" • " + g.db.mats_text(r.items) if not r.items.is_empty() else "") + " • +" + str(int(r.rep)) + " rep"
+		var inf := vbox([lbl(o.text, 8, C_TEXT), lbl(g.economy.faction_name(o.faction) + " • " + reward, 8, C_DIM)])
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(hbox([inf, btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= 3, "", 8)]))
+	var reps: Array = []
+	for f in g.db.data.FACTIONS:
+		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
+	body.add_child(wrap_lbl("Reputation: " + "  •  ".join(reps) + "   (every 100 rep: +2% sale prices, max +10%)", 8, C_DIM, 600))
+	body.add_child(header("Market at " + g.db.planets[wi].name))
+	for e in g.S.market.events:
+		body.add_child(lbl("• " + e.text + " (" + str(int(e.time)) + "s)", 8, C_GOLD))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	var demand: Array = g.world().get("demand", [])
+	for i in range(g.db.res_count):
+		if not g.S.discovered.get(str(i), false):
+			continue
+		var r: Dictionary = g.db.res(i)
+		var pr := lbl("", 8, C_TEXT)
+		add_live(pr, func():
+			var m: float = g.economy.mult(i)
+			var arrow := "↑" if m > 1.03 else ("↓" if m < 0.97 else "•")
+			return r.name + ("*" if demand.has(i) else "") + "  " + str(int(g.economy.price(i, wi))) + " CR " + arrow + " " + str(int(m * 100)) + "%")
+		pr.text = r.name
+		pr.add_theme_color_override("font_color", g.db.rarity_color(g.db.rarity(i)))
+		pr.custom_minimum_size.x = 250
+		grid.add_child(pr)
+	body.add_child(grid)
+	body.add_child(lbl("* imported by this planet: +15%. Prices never fall below 60% of base value and recover over time.", 8, C_DIM))
+
+# ------------------------------------------------------------- galaxy tab
+
+func build_galaxy():
+	var h := HBoxContainer.new()
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(h)
+	galaxy_ctrl = Galaxy.new(g)
+	galaxy_ctrl.custom_minimum_size = Vector2(560, 380)
+	galaxy_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(galaxy_ctrl)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 250
+	h.add_child(side)
+	galaxy_ctrl.on_select = func(): fill_galaxy_side(side)
+	fill_galaxy_side(side)
+
+func fill_galaxy_side(side: VBoxContainer):
+	for c in side.get_children():
+		c.queue_free()
+	var si: int = galaxy_ctrl.sys_sel
+	var s: Dictionary = g.db.systems[si]
+	side.add_child(lbl(s.name.to_upper(), 16, Color(s.star)))
+	side.add_child(wrap_lbl(s.desc, 8, C_DIM, 240))
+	if not g.progress.system_open(si):
+		var p: Dictionary = g.db.PERMITS[si]
+		side.add_child(lbl("JUMP PERMIT REQUIRED", 8, C_BAD))
+		side.add_child(wrap_lbl(g.fmt(float(p.credits)) + " CR + " + g.db.mats_text(p.mats), 8, C_TEXT, 240))
+		var reachable: bool = int(s.first) <= int(g.S.unlocked) - 1
+		side.add_child(btn("Buy jump permit", func(): g.progress.buy_permit(si); fill_galaxy_side(side), not reachable or not g.industry.can_pay(float(p.credits), p.mats),
+			"Chart the previous system's last planet first" if not reachable else g.industry.missing_text(float(p.credits), p.mats), 8))
+	var pi: int = galaxy_ctrl.planet_sel
+	if pi >= 0:
+		var pl: Dictionary = g.db.planets[pi]
+		var w: Dictionary = g.S.worlds[pi]
+		side.add_child(spacer())
+		side.add_child(lbl(pl.name.to_upper(), 16, C_GOLD))
+		side.add_child(lbl(str(pl.env.get("label", "")) + " • hardness " + str(pl.hard), 8, C_TEXT))
+		side.add_child(wrap_lbl(str(pl.env.get("desc", "")), 8, C_DIM, 240))
+		side.add_child(lbl(str(int(g.rocks.clearance(pi) * 100)) + "% cleared • " + str(w.rocks.size()) + " rocks left", 8, C_TEXT))
+		side.add_child(lbl(str(w.units.size()) + " vehicles • " + str(w.structures.size()) + " installations", 8, C_TEXT))
+		var f: Dictionary = g.industry.flow_of(pi)
+		side.add_child(lbl("Production: " + str(snappedf(float(f.r_delivered), 0.1)) + " ore/s delivered", 8, C_TEXT))
+		var names: Array = []
+		for r in pl.resources:
+			var nm: String = g.db.res(int(r)).name
+			if not names.has(nm):
+				names.append(nm)
+		side.add_child(wrap_lbl("Resources: " + ", ".join(names), 8, C_DIM, 240))
+		if g.progress.planet_open(pi) and pi != int(g.S.current):
+			side.add_child(btn("Travel here", func(): g.travel(pi); close(), false, "", 16))
+		elif pi == int(g.S.current):
+			side.add_child(lbl("You are here.", 8, C_ACC))
+		else:
+			side.add_child(lbl("Locked: clear 75% of the previous belt.", 8, C_BAD))
+
+# ------------------------------------------------------ settings and menu
+
+func slider(name: String, key: String, lo: float, hi: float) -> HBoxContainer:
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = 0.05
+	s.value = float(g.settings.get(key, 1.0))
+	s.custom_minimum_size = Vector2(200, 16)
+	s.value_changed.connect(func(v):
+		g.settings[key] = v
+		g.apply_settings()
+		g.saver.save_settings())
+	var l := lbl(name, 8, C_TEXT)
+	l.custom_minimum_size.x = 160
+	return hbox([l, s])
+
+func check(name: String, key: String, tip := "") -> Button:
+	var on: bool = g.settings.get(key, false)
+	return btn(("[X] " if on else "[ ] ") + name, func():
+		g.settings[key] = not g.settings.get(key, false)
+		g.apply_settings()
+		g.saver.save_settings(), false, tip, 8)
+
+func build_settings():
+	body.add_child(header("Audio"))
+	body.add_child(slider("Master volume", "master", 0, 1))
+	body.add_child(slider("Music", "music", 0, 1))
+	body.add_child(slider("Ambience", "ambience", 0, 1))
+	body.add_child(slider("Sound effects", "sfx", 0, 1))
+	body.add_child(header("Accessibility"))
+	body.add_child(slider("Screen shake", "shake", 0, 1))
+	body.add_child(check("Flashing effects", "flash", "Turn off to remove screen flashes and fast light blinking"))
+	body.add_child(check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks"))
+	body.add_child(check("Colour assistance (ore symbols)", "colorblind", "Adds category symbols to scanned rocks"))
+	body.add_child(check("Flight assist", "assist", "Arcade handling (on) or full inertia (off)"))
+	body.add_child(check("Tutorial hints", "tutorial"))
+	var scales := [1.0, 1.5, 2.0]
+	body.add_child(hbox([lbl("Interface scale", 8), option(["1x", "1.5x", "2x"], maxi(0, scales.find(float(g.settings.get("ui_scale", 1.0)))), func(i):
+		g.settings.ui_scale = scales[i]
+		g.apply_settings()
+		g.saver.save_settings())]))
+	body.add_child(btn("Restart tutorial", func(): g.S.tutorial = 0; g.settings.tutorial = true, false, "", 8))
+	body.add_child(header("Controls (click to rebind)"))
+	for a in g.ACTIONS:
+		var ev: Array = InputMap.action_get_events(a)
+		var key_name := "—"
+		if not ev.is_empty() and ev[0] is InputEventKey:
+			key_name = OS.get_keycode_string(ev[0].physical_keycode)
+		var b := btn("Press a key…" if capture == a else key_name, func(): capture = a, false, "", 8)
+		b.custom_minimum_size.x = 120
+		var l := lbl(g.ACTION_NAMES[a], 8)
+		l.custom_minimum_size.x = 200
+		body.add_child(hbox([l, b]))
+
+func _input(e):
+	if capture != "" and e is InputEventKey and e.pressed:
+		if e.physical_keycode != KEY_ESCAPE:
+			g.rebind(capture, e.physical_keycode)
+		capture = ""
+		get_viewport().set_input_as_handled()
+		refresh()
+
+func build_achievements():
+	var n := 0
+	for a in g.db.data.ACHIEVEMENTS:
+		if g.S.achievements.get(a.key, false):
+			n += 1
+	body.add_child(lbl(str(n) + "/" + str(g.db.data.ACHIEVEMENTS.size()) + " unlocked", 16, C_GOLD))
+	for a in g.db.data.ACHIEVEMENTS:
+		var on: bool = g.S.achievements.get(a.key, false)
+		body.add_child(hbox([lbl(("★ " if on else "  ") + a.name, 16, C_GOLD if on else C_DIM), lbl(a.desc, 8, C_TEXT if on else C_DIM)]))
+
+func build_menu():
+	body.add_child(lbl("BELTBREAKER " + g.VERSION_LABEL + " • GODOT 4.8", 16, C_ACC))
+	body.add_child(btn("Resume", func(): close()))
+	body.add_child(btn("Settings", func(): menu = false; open("settings")))
+	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))
+	body.add_child(btn("Save now", func(): g.save_now(); g.notify("Game saved")))
+	if OS.get_name() != "Web":
+		body.add_child(btn("Save and quit", func(): g.save_now(); get_tree().quit()))
+	body.add_child(spacer(10))
+	var t := int(g.S.play_time)
+	body.add_child(lbl("Play time " + str(t / 3600) + "h " + str(t / 60 % 60) + "m • " + g.fmt(float(g.S.earned)) + " CR earned • " + str(int(g.S.stats.rocks)) + " rocks broken", 8, C_DIM))
+
+func show_offline(rep: Dictionary):
+	for c in modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(460, 0)
+	modal.add_child(v)
+	var secs := int(rep.seconds)
+	v.add_child(lbl("WHILE YOU WERE AWAY", 16, C_ACC))
+	v.add_child(lbl(str(secs / 3600) + "h " + str(secs / 60 % 60) + "m of autonomous operation" + (" (capped at 8h)" if rep.capped else ""), 8, C_DIM))
+	var total := 0
+	for i in rep.extracted:
+		total += int(rep.extracted[i])
+	v.add_child(lbl("Minerals extracted: " + str(total), 16))
+	var parts: Array = []
+	for i in rep.extracted:
+		parts.append(str(rep.extracted[i]) + " " + g.db.res(int(i)).name)
+	if not parts.is_empty():
+		v.add_child(wrap_lbl(", ".join(parts), 8, C_DIM, 440))
+	v.add_child(lbl("Production batches completed: " + str(rep.processed), 16))
+	v.add_child(lbl("Credits earned: " + g.fmt(float(rep.credits)), 16, C_GOLD))
+	v.add_child(lbl("Research gained: " + str(int(rep.rp)), 16))
+	if not rep.cleared.is_empty():
+		v.add_child(lbl("Belts cleared: " + ", ".join(rep.cleared), 16, Color("#7be07b")))
+	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
+	v.add_child(btn("Continue", func(): modal.hide()))
+	modal.show()
+
+func apply_scale(s: float):
+	ui_scale = s
+	_fit_root()
+
+var ui_scale := 1.0
+
+func _fit_root():
+	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	root.scale = Vector2.ONE * ui_scale
+	root.size = get_viewport().get_visible_rect().size / ui_scale
+
+func _notification(what):
+	if what == NOTIFICATION_READY:
+		get_viewport().size_changed.connect(_fit_root)

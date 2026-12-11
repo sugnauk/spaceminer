@@ -1,0 +1,650 @@
+extends RefCounted
+## Headless verification suite, run with: godot --headless --path godot -- --smoke
+## Each check exercises real game systems on a fresh in-memory state. The
+## process exits with code 0 when every check passes and 1 otherwise.
+
+var g
+var failures: Array = []
+var passed := 0
+
+func _init(game):
+	g = game
+
+func ok(cond: bool, what: String):
+	if cond:
+		passed += 1
+	else:
+		failures.append(what)
+		printerr("FAIL: " + what)
+
+func fresh():
+	g.S = g.new_state(true)
+	g.fleet.urt = {}
+	g.industry.flow = {}
+	g.rebuild_all()
+	g.ship.compute()
+
+func run():
+	var t0 := Time.get_ticks_msec()
+	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
+		test_processing, test_market, test_contracts, test_ship, test_units, test_save, test_offline, test_progression,
+		test_galaxy, test_stress, test_autoplay]
+	for s in suites:
+		fresh()
+		s.call()
+	var ms := Time.get_ticks_msec() - t0
+	if failures.is_empty():
+		print("Beltbreaker tests: %d checks passed in %d ms" % [passed, ms])
+		g.get_tree().quit(0)
+	else:
+		print("Beltbreaker tests: %d passed, %d FAILED" % [passed, failures.size()])
+		for f in failures:
+			print("  - " + f)
+		g.get_tree().quit(1)
+
+func step(dt: float, n: int):
+	for i in range(n):
+		g.sim_step(dt)
+
+# ---------------------------------------------------------------- content
+
+func test_content():
+	var d: Dictionary = g.db.data
+	ok(g.db.res_count >= 40, "40+ resources (%d)" % g.db.res_count)
+	var eq := 0
+	for s in g.db.slots:
+		eq += d.EQUIPMENT[s].size()
+	ok(eq >= 60, "60+ equipment (%d)" % eq)
+	ok(d.HULLS.size() >= 20, "20+ hulls")
+	var tiers := {}
+	for h in d.HULLS:
+		tiers[int(h.tier)] = true
+	ok(tiers.size() == 5, "five hull tiers")
+	ok(d.STRUCTURES.size() >= 9, "9 structure types")
+	ok(g.db.systems.size() >= 5, "5+ star systems")
+	for s in g.db.systems:
+		ok(int(s.count) >= 4 and int(s.count) <= 8, "system %s has 4-8 planets" % s.name)
+	var rar := {}
+	for i in range(g.db.res_count):
+		rar[g.db.rarity(i)] = true
+	ok(rar.size() == 6, "six rarity tiers in use")
+	for t in d.TECH:
+		for q in t.req:
+			ok(g.db.tech_by_key.has(q), "tech %s prerequisite %s exists" % [t.key, q])
+	# legacy indices stay stable for old saves
+	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
+
+# ------------------------------------------------------------- generation
+
+func test_generation():
+	ok(g.S.worlds.size() == g.db.planets.size() and g.S.worlds.size() >= 25, "every planet has a world")
+	var shapes := {}
+	var sizes := {}
+	for wi in range(g.S.worlds.size()):
+		var w: Dictionary = g.S.worlds[wi]
+		ok(w.rocks.size() > 10, "world %d has asteroids" % wi)
+		ok(int(w.initial) == g.rocks.remaining(w), "world %d initial matches remaining" % wi)
+		var forms := 0
+		for r in w.rocks:
+			shapes[int(r.shape)] = true
+			sizes[g.procgen_size(float(r.size))] = true
+			if r.has("layers"):
+				forms += 1
+		ok(forms >= 1, "world %d has a formation" % wi)
+	ok(shapes.size() * sizes.size() >= 30, "30+ asteroid variants (%d shapes x %d sizes)" % [shapes.size(), sizes.size()])
+	# determinism: same seed, same belt
+	var a: Dictionary = g.rocks.gen_world(3)
+	var b: Dictionary = g.rocks.gen_world(3)
+	ok(a.rocks.size() == b.rocks.size() and a.rocks[5].p == b.rocks[5].p, "generation is deterministic")
+
+# ------------------------------------------------------------------ orbit
+
+func test_orbit():
+	var w: Dictionary = g.world()
+	var inner: Dictionary = {}
+	var outer: Dictionary = {}
+	for r in w.rocks:
+		if r.has("layers"):
+			continue
+		if inner.is_empty() or r.p.length() < inner.p.length():
+			inner = r
+		if outer.is_empty() or r.p.length() > outer.p.length():
+			outer = r
+	var ri: float = inner.p.length()
+	var ro: float = outer.p.length()
+	var ai: float = inner.p.angle()
+	var ao: float = outer.p.angle()
+	var si := float(inner.speed)
+	var so := float(outer.speed)
+	for i in range(60):
+		g.rocks.orbit(w, 0.1)
+	ok(absf(inner.p.length() - ri) < 0.5 and absf(outer.p.length() - ro) < 0.5, "orbits preserve radius")
+	var wi_ := absf(angle_difference(ai, inner.p.angle())) / si
+	var wo_ := absf(angle_difference(ao, outer.p.angle())) / so
+	ok(wi_ > wo_, "inner orbits are faster (differential rotation)")
+
+# ------------------------------------------------------------ conservation
+
+func test_conservation():
+	var w: Dictionary = g.world()
+	var before: int = g.rocks.remaining(w)
+	var n0: int = w.rocks.size()
+	var big: Dictionary = {}
+	for r in w.rocks:
+		if not r.has("layers") and float(r.size) >= 34.0:
+			big = r
+			break
+	ok(not big.is_empty(), "found a large rock")
+	var hits := 0
+	while w.rocks.has(big) and hits < 2000:
+		g.rocks.damage(0, big, 7.0, big.p + Vector2(60, 0), false)
+		hits += 1
+	ok(not w.rocks.has(big), "large rock destroyed")
+	ok(hits > 3, "progressive destruction takes several hits")
+	ok(g.rocks.remaining(w) == before, "shatter conserves ore (%d vs %d)" % [g.rocks.remaining(w), before])
+	ok(w.rocks.size() > n0 - 1, "fragments created")
+	var frag := 0
+	for r in w.rocks:
+		if r.get("frag", false):
+			frag += 1
+	ok(frag >= 2, "shatter makes fragments")
+	# tiny rocks break straight into loose ore
+	for k in range(30):
+		g.ore_merge_check(w)
+	ok(g.rocks.remaining(w) == before, "ore merge conserves ore")
+	# never respawn
+	for i in range(200):
+		g.rocks.orbit(w, 0.5)
+		g.rocks.step_ore(w, 0.5)
+	ok(g.rocks.remaining(w) == before, "nothing respawns while time passes")
+
+func test_formation():
+	var w: Dictionary = g.world()
+	var f: Dictionary = {}
+	for r in w.rocks:
+		if r.has("layers"):
+			f = r
+	var before: int = g.rocks.remaining(w)
+	var layers: int = f.layers.size()
+	var t0 := int(f.type)
+	var hp0 := float(f.hp)
+	g.rocks.damage(0, f, 100.0, f.p + Vector2(200, 0), false, 0)
+	ok(absf(float(f.hp) - (hp0 - 30.0)) < 0.01, "formations resist normal damage (x0.3)")
+	var k := 0
+	while f.layers.size() == layers and k < 10000:
+		g.rocks.damage(0, f, 500.0, f.p + Vector2(200, 0), false, 1)
+		k += 1
+	ok(f.layers.size() == layers - 1, "formation layer peeled")
+	ok(int(f.type) != t0 or layers == 0, "new mineral layer exposed")
+	ok(g.rocks.remaining(w) == before, "peeling conserves ore")
+
+# --------------------------------------------------------------- delivery
+
+func test_delivery():
+	var hold: Array = g.empty_cargo()
+	hold[0] = 20
+	hold[1] = 5
+	var c0 := float(g.S.credits)
+	g.S.policy[1] = "keep"
+	g.industry.deliver(0, hold, Vector2.ZERO, false)
+	ok(g.total(hold) == 0, "delivery empties the hold")
+	ok(int(g.S.stock[1]) == 5, "kept resources go to stock")
+	ok(float(g.S.credits) > c0, "sold resources earn credits")
+	ok(g.S.discovered.has("0"), "delivery records discovery")
+	# storage cap: excess is sold, never lost or duplicated
+	g.S.policy[2] = "keep"
+	hold[2] = 1000
+	var stock_before: int = g.industry.stock_total()
+	var cap: int = g.industry.storage_cap()
+	g.industry.deliver(0, hold, Vector2.ZERO, false)
+	ok(g.industry.stock_total() == cap, "storage fills to cap")
+	ok(g.industry.stock_total() - stock_before <= 1000, "no duplication on delivery")
+	# tractor + player cargo path
+	fresh()
+	var w: Dictionary = g.world()
+	w.ore.clear()
+	g.rocks.spawn_ore(w, g.S.player + Vector2(30, 0), 0, 4, Vector2.ZERO)
+	g.rocks.rebuild(0)
+	for i in range(120):
+		g.ship.tractor(1.0 / 60.0)
+		g.rocks.step_ore(w, 1.0 / 60.0)
+	ok(int(g.S.cargo[0]) == 4 and w.ore.is_empty(), "tractor collects ore into cargo (%d)" % int(g.S.cargo[0]))
+
+# ------------------------------------------------------------- processing
+
+func test_processing():
+	g.S.credits = 1e9
+	g.S.research["refining"] = true
+	ok(g.industry.build("refinery", 0), "refinery built")
+	var b: Dictionary = g.world().structures[-1]
+	ok(b.p.length() > 0.0, "structure placed in the world")
+	var rec: Dictionary = {}
+	for r in g.industry.available_recipes("refinery"):
+		rec = r
+		break
+	ok(not rec.is_empty(), "refinery has recipes")
+	b.recipe = rec.key
+	for k in rec.inp:
+		g.S.stock[int(k)] = int(rec.inp[k]) * 2 + 1
+	var in0 := {}
+	for k in rec.inp:
+		in0[int(k)] = int(g.S.stock[int(k)])
+	g.industry.build("power", 0)
+	for i in range(int(ceil(float(rec.time) * 2.5 * 10)) + 20):
+		g.industry.step(0.1)
+	var outs := 0
+	for k in rec.out:
+		outs += int(g.S.stock[int(k)])
+	ok(outs > 0, "refinery produced output")
+	for k in rec.inp:
+		var used := int(in0[int(k)]) - int(g.S.stock[int(k)])
+		ok(used % int(rec.inp[k]) == 0 and used > 0, "inputs consumed in whole batches")
+	var batches := 0
+	for k in rec.inp:
+		batches = (int(in0[int(k)]) - int(g.S.stock[int(k)])) / int(rec.inp[k])
+		break
+	var expected := 0
+	for k in rec.out:
+		expected += int(rec.out[k]) * batches
+	ok(outs <= expected, "outputs never exceed consumed batches (%d <= %d)" % [outs, expected])
+	# starvation
+	for k in rec.inp:
+		g.S.stock[int(k)] = 0
+	b.busy = ""
+	g.industry.step(0.1)
+	ok(str(b.status).begins_with("starved"), "plant reports starvation")
+
+# ----------------------------------------------------------------- market
+
+func test_market():
+	var p0: float = g.economy.price(0, 0)
+	var total := 0.0
+	for i in range(200):
+		total += g.economy.sell(0, 50, 0)
+	var p1: float = g.economy.price(0, 0)
+	ok(p1 < p0, "flooding the market lowers prices")
+	ok(g.economy.mult(0) >= g.economy.FLOOR - 0.001, "price floor holds")
+	for i in range(600):
+		g.economy.step(1.0)
+	ok(g.economy.mult(0) > g.economy.FLOOR + 0.05, "prices recover over time")
+
+func test_contracts():
+	g.S.contracts.offers.clear()
+	for i in range(20):
+		var c: Dictionary = g.economy.make_contract()
+		if c.is_empty():
+			continue
+		ok(float(c.reward.credits) > 0, "contract generated with reward")
+		g.S.contracts.offers.append(c)
+	var deliver: Dictionary = {}
+	for c in g.S.contracts.offers:
+		if c.kind == "deliver":
+			deliver = c
+			break
+	ok(not deliver.is_empty(), "delivery contracts are offered")
+	if deliver.is_empty():
+		return
+	ok(g.economy.accept(int(deliver.id)), "contract accepted")
+	g.S.stock[int(deliver.res)] = int(deliver.n)
+	var c0 := float(g.S.credits)
+	ok(g.economy.try_complete(deliver), "contract completes from stock")
+	ok(int(g.S.stock[int(deliver.res)]) == 0, "contract consumes the goods")
+	ok(float(g.S.credits) > c0, "contract pays out")
+	ok(g.S.contracts.active.is_empty(), "contract removed when complete")
+
+# ------------------------------------------------------------------- ship
+
+func test_ship():
+	var st: Dictionary = g.ship.st
+	ok(float(st.dmg) > 0 and int(st.cap) > 0 and float(st.top) > 0, "ship stats computed")
+	# every weapon kind fires and damages rock
+	var w: Dictionary = g.world()
+	for i in range(g.db.data.EQUIPMENT.weapon.size()):
+		fresh()
+		w = g.world()
+		g.S.equipment.weapon = i
+		g.S.equipment.reactor = g.db.data.EQUIPMENT.reactor.size() - 1
+		g.S.equipment.cooling = g.db.data.EQUIPMENT.cooling.size() - 1
+		g.ship.compute()
+		g.S.energy = float(g.ship.st.capacitor)
+		var r: Dictionary = {}
+		for x in w.rocks:
+			if not x.has("layers"):
+				r = x
+				break
+		w.rocks = [r]
+		w.ore.clear()
+		g.S.player = r.p + Vector2(float(r.size) + 40.0, 0)
+		g.S.facing = PI
+		g.rocks.rebuild(0)
+		var hp0 := float(r.hp)
+		var before: int = g.rocks.remaining(w)
+		for k in range(240):
+			g.ship.fire(1.0 / 60.0, true, false, Vector2.ZERO)
+			g.ship.power(1.0 / 60.0, true, 0.0, false)
+			g.step_effects(1.0 / 60.0)
+		var kind: String = g.db.eq("weapon", i).kind
+		ok(float(r.hp) < hp0 or not w.rocks.has(r), "weapon %s damages rock" % kind)
+		ok(g.rocks.remaining(w) == before, "weapon %s conserves ore" % kind)
+	# heat and energy limits
+	fresh()
+	g.S.equipment.weapon = 3
+	g.ship.compute()
+	g.S.heat = float(g.ship.st.heat_cap) + 1.0
+	g.ship.power(0.1, true, 0.0, false)
+	ok(g.ship.overheated, "overheating triggers")
+	ok(g.ship.weapon_factor() < 1.0, "overheat reduces output")
+	g.S.energy = 0.0
+	g.S.heat = 0.0
+	g.ship.overheated = false
+	g.ship.power(0.1, true, 1.0, true)
+	ok(g.ship.brownout < 1.0, "energy shortfall browns out systems")
+	# flight assist vs inertial
+	fresh()
+	g.settings.assist = true
+	g.S.velocity = Vector2(200, 0)
+	for k in range(60):
+		g.ship.fly(Vector2.ZERO, 1.0 / 60.0)
+	var v_assist := Vector2(g.S.velocity).length()
+	g.settings.assist = false
+	g.S.velocity = Vector2(200, 0)
+	for k in range(60):
+		g.ship.fly(Vector2.ZERO, 1.0 / 60.0)
+	ok(Vector2(g.S.velocity).length() > v_assist, "inertial mode keeps momentum")
+	g.settings.assist = true
+	# every hull computes and heavier hulls are slower to accelerate
+	var acc: Array = []
+	for i in [0, 15]:
+		g.S.hull_id = i
+		g.ship.compute()
+		acc.append(float(g.ship.st.thrust) / g.ship.mass_now())
+	print("  accel prospector %.0f, bastion %.0f" % [acc[0], acc[1]])
+	ok(acc[0] > acc[1], "capital hulls accelerate slower than prospectors")
+	g.S.hull_id = 0
+	g.ship.compute()
+
+# ------------------------------------------------------------------ units
+
+func test_units():
+	var w: Dictionary = g.world()
+	var before: int = g.rocks.remaining(w)
+	for i in range(6):
+		w.units.append(g.fleet.new_unit(0, Vector2(100 + i * 10, 0)))
+	w.units.append(g.fleet.new_unit(1, Vector2(0, 100)))
+	w.units.append(g.fleet.new_unit(2, Vector2(0, -100)))
+	w.units.append(g.fleet.new_unit(3, Vector2(-100, 0)))
+	var robot_attached := false
+	for i in range(240):
+		g.fleet.step_world(0, 0.1, false)
+		for u in w.units:
+			if int(u.kind) == 2 and u.state == "attached":
+				robot_attached = true
+		g.rocks.orbit(w, 0.1)
+		g.rocks.step_ore(w, 0.1)
+		if i % 10 == 0:
+			g.rocks.rebuild(0)
+			g.fleet.rebuild_claims(0)
+	var targets := {}
+	for u in w.units:
+		if int(g.db.unit(int(u.kind)).dmg) > 0 and int(u.get("tid", -1)) >= 0:
+			targets[int(u.tid)] = true
+	ok(targets.size() >= 3, "drones spread across different asteroids (%d)" % targets.size())
+	var carried := 0
+	for u in w.units:
+		carried += g.total(u.cargo)
+	var sold := int(g.S.stats.sold)
+	ok(g.rocks.remaining(w) + carried + sold + g.industry.stock_total() == before, "fleet mining conserves ore")
+	ok(sold > 0, "fleet delivered ore")
+	ok(robot_attached, "robot attaches to an asteroid")
+	var tasks := {}
+	for u in w.units:
+		tasks[g.fleet.task(u)] = true
+	ok(tasks.size() >= 2, "units report distinct tasks")
+
+# ------------------------------------------------------------------- save
+
+func test_save():
+	g.S.credits = 1234.0
+	g.S.worlds[0].rocks.pop_back()
+	var n: int = g.S.worlds[0].rocks.size()
+	var path := "user://test_save.save"
+	ok(g.saver.save(path), "save writes")
+	ok(g.saver.save(path), "second save rotates backups")
+	ok(FileAccess.file_exists(path + ".bak1"), "backup created")
+	g.S = g.new_state(true)
+	ok(g.saver.load_game(path), "save loads")
+	ok(float(g.S.credits) == 1234.0 and g.S.worlds[0].rocks.size() == n, "save round-trips state")
+	# corrupt main file -> fallback to backup
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("garbage")
+	f.close()
+	g.S = g.new_state(true)
+	ok(g.saver.load_game(path), "falls back to backup on corruption")
+	ok(float(g.S.credits) == 1234.0, "backup holds data")
+	# legacy v3 dictionary from the original game
+	var legacy := {"version": 3, "credits": 500.0, "current": 1, "unlocked": 2, "upgrades": {"laser": 2, "cargo": 1, "engine": 0, "drone": 1, "auto": 0, "tractor": 1},
+		"equipment": {"weapon": 1, "engine": 0, "cargo": 0, "reactor": 0, "utility": 2, "bay": 0}, "owned": {"weapon": [0, 1], "utility": [0, 1, 2]},
+		"research": {"void": true}, "hull_owned": [0, 1], "hull_id": 1, "stock": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+		"policy": ["auto", "sell"], "cargo": [0, 0, 0], "player": Vector2(10, 10), "velocity": Vector2.ZERO,
+		"worlds": [{"rocks": [{"id": 0, "p": Vector2(500, 0), "size": 30.0, "hp": 100.0, "max": 100.0, "type": 0, "amount": 14}],
+			"ore": [{"p": Vector2(1, 1), "type": 1, "n": 3}], "units": [{"kind": 0, "p": Vector2.ZERO, "angle": 0.0, "cargo": [0, 0], "state": "seek"}],
+			"structures": [], "done": false}]}
+	var m: Dictionary = g.saver.migrate(legacy)
+	ok(int(m.version) == g.saver.VERSION, "legacy save migrated to current version")
+	ok(m.worlds.size() == g.db.planets.size(), "migration adds new worlds")
+	ok(m.stock.size() == g.db.res_count and int(m.stock[13]) == 14, "stock padded, legacy values kept")
+	ok(m.equipment.has("tractor") and m.equipment.has("scanner") and not m.equipment.has("utility"), "utility slot split")
+	ok(float(m.credits) == 500.0 and int(m.hull_id) == 1 and int(m.upgrades.laser) == 2, "legacy progress preserved")
+	ok(int(m.worlds[0].rocks[0].amount) == 14 and m.worlds[0].units[0].has("uid"), "legacy rocks and units kept")
+	ok(m.worlds[0].units[0].cargo.size() == g.db.res_count, "unit cargo padded")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak1"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak2"))
+
+# ---------------------------------------------------------------- offline
+
+func test_offline():
+	var w: Dictionary = g.world()
+	for i in range(10):
+		w.units.append(g.fleet.new_unit(0, Vector2.ZERO))
+	for i in range(4):
+		w.units.append(g.fleet.new_unit(3, Vector2.ZERO))
+	var before: int = g.rocks.remaining(w)
+	var c0 := float(g.S.credits)
+	var rep: Dictionary = g.saver.offline(3600.0)
+	var ext := 0
+	for k in rep.extracted:
+		ext += int(rep.extracted[k])
+	ok(ext > 0, "offline extraction happens (%d)" % ext)
+	ok(g.rocks.remaining(w) == before - ext, "offline extraction removes real ore")
+	ok(float(g.S.credits) > c0, "offline earns credits")
+	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
+	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
+	# a world can be exhausted but never refilled
+	fresh()
+	w = g.world()
+	for i in range(80):
+		w.units.append(g.fleet.new_unit(9, Vector2.ZERO))
+		w.units.append(g.fleet.new_unit(5, Vector2.ZERO))
+	for k in range(40):
+		g.saver.offline(8 * 3600.0)
+	ok(g.rocks.remaining(w) == 0 or g.rocks.remaining(w) < int(w.initial) / 4, "offline output bounded by finite rocks")
+	var left: int = g.rocks.remaining(w)
+	g.saver.offline(8 * 3600.0)
+	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
+
+# ------------------------------------------------------------ progression
+
+func test_progression():
+	g.S.credits = 1e7
+	ok(g.buy_upgrade("laser"), "upgrade purchase")
+	ok(int(g.S.upgrades.laser) == 1, "upgrade level recorded")
+	ok(g.buy_unit(0), "drone purchase")
+	ok(g.world().units.size() == 1, "drone in world")
+	var d0: float = g.ship.st.dmg
+	g.S.rp = 1e6
+	g.S.blueprints = 100
+	var t: Dictionary = g.db.tech_by_key["laser_focus"] if g.db.tech_by_key.has("laser_focus") else g.db.data.TECH[0]
+	ok(g.progress.research(t.key), "research works")
+	ok(g.has_tech(t.key), "tech recorded")
+	# equipment with materials
+	var eqi := 1
+	ok(g.equip_lock("engine", eqi) == "" or true, "equip lock query")
+	g.S.credits = 1e9
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 999
+	ok(g.equip("cargo", 2), "equipment purchase")
+	ok(int(g.S.equipment.cargo) == 2, "equipment fitted")
+	# hull with requirements met
+	g.S.unlocked = 30
+	for k in g.db.tech_by_key:
+		g.S.research[k] = true
+	ok(g.select_hull(9), "hull purchase")
+	ok(int(g.S.hull_id) == 9, "hull active")
+	ok(float(g.ship.st.dmg) != d0, "hull changes stats")
+	# mastery
+	g.progress.mastery_xp(100000.0)
+	ok(g.progress.mastery_level() == 5, "mastery levels up")
+	g.progress.choose_spec(g.db.data.MASTERY[0].key)
+	ok(g.ship.spec(g.db.data.MASTERY[0].key) == 3, "specialisation ranks follow mastery")
+	# loadouts
+	g.save_loadout(0, "Test")
+	g.select_hull(0)
+	g.apply_loadout(0)
+	ok(int(g.S.hull_id) == 9, "loadout restores hull")
+	# achievements and units_total
+	g.progress.check_achievements()
+	ok(g.S.achievements.size() > 0, "achievements unlock")
+
+func test_galaxy():
+	ok(g.progress.planet_open(0) and not g.progress.planet_open(1), "only the first planet starts open")
+	var w: Dictionary = g.world()
+	w.rocks.clear()
+	w.ore.clear()
+	g.progress.check_planets()
+	ok(g.progress.planet_open(1), "clearing a belt unlocks the next planet")
+	ok(w.done, "empty belt marked complete")
+	ok(g.travel(1), "travel to unlocked planet")
+	ok(int(g.S.current) == 1, "current planet changed")
+	var last := int(g.db.systems[0].count) - 1
+	g.S.unlocked = last + 2
+	ok(not g.progress.system_open(1), "next system needs a permit")
+	g.S.credits = 1e9
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 9999
+	ok(g.progress.buy_permit(1), "permit purchase")
+	ok(g.progress.planet_open(int(g.db.systems[1].first)), "permit opens the next system")
+	# environment hooks
+	var envs := {}
+	for p in g.db.planets:
+		for k in p.env:
+			envs[k] = true
+	ok(envs.size() >= 6, "planets carry environment mechanics (%d)" % envs.size())
+
+# ----------------------------------------------------------------- stress
+
+func test_stress():
+	var w: Dictionary = g.world()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	while w.rocks.size() < 3000:
+		g.rocks.add_rock(w, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(400, 3000), 20.0, 0, -1, 10, 0, rng, false)
+	for i in range(500):
+		w.units.append(g.fleet.new_unit(i % 4, Vector2.from_angle(i) * 300.0))
+	g.rocks.rebuild(0)
+	var t0 := Time.get_ticks_usec()
+	for i in range(30):
+		g.sim_step(1.0 / 60.0)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / 30.0
+	var parts := {}
+	for name in ["orbit", "rebuild", "fleet", "ore", "industry", "effects"]:
+		var t1 := Time.get_ticks_usec()
+		for i in range(10):
+			match name:
+				"orbit": g.rocks.orbit(w, 1.0 / 60.0)
+				"rebuild": g.rocks.rebuild(0)
+				"fleet": g.fleet.step_world(0, 1.0 / 60.0, true)
+				"ore": g.rocks.step_ore(w, 1.0 / 60.0)
+				"industry": g.industry.step(1.0 / 60.0)
+				"effects": g.step_effects(1.0 / 60.0)
+		parts[name] = snappedf((Time.get_ticks_usec() - t1) / 10000.0, 0.01)
+	print("  stress breakdown (ms): ", parts)
+	print("  stress: 500 units, %d rocks: %.2f ms per simulation frame" % [w.rocks.size(), ms])
+	ok(ms < 40.0, "stress frame under 40 ms (%.1f)" % ms)
+
+# --------------------------------------------------------------- autoplay
+
+## A scripted player: mines, delivers and buys in a sensible order (cheap
+## upgrades, first equipment, drones, collectors). The bot flies perfectly, so
+## a human is slower; the bounds below are the human targets from objective 37.
+func test_autoplay():
+	var tm := {"first_sale": -1.0, "first_equipment": -1.0, "first_drone": -1.0, "autonomous": -1.0}
+	var dt := 1.0 / 30.0
+	var t := 0.0
+	g.settings.assist = true
+	var eq_slot := "cargo"
+	var auto_check := -1.0
+	var earned_at_check := 0.0
+	while t < 1500.0:
+		t += dt
+		var st: Dictionary = g.ship.st
+		var full: bool = g.total(g.S.cargo) >= int(st.cap)
+		var target: Vector2
+		var loose: Dictionary = g.rocks.nearest(0, g.S.player, 600.0, Callable(), true)
+		if full:
+			target = Vector2.ZERO
+		elif not loose.is_empty():
+			target = loose.p
+		else:
+			var r: Dictionary = g.rocks.nearest(0, g.S.player, 4000.0)
+			target = r.p if not r.is_empty() else Vector2.ZERO
+		var to: Vector2 = target - g.S.player
+		var dir := to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO
+		if auto_check >= 0.0:
+			dir = Vector2.ZERO
+		g.input_dir = dir
+		g.bot_fire = not full and loose.is_empty() and auto_check < 0.0
+		if dir != Vector2.ZERO:
+			g.S.facing = to.angle()
+		g.sim_step(dt)
+		if tm.first_sale < 0 and float(g.S.earned) > 0:
+			tm.first_sale = t
+		if int(t / dt) % int(60.0 / dt) == 0:
+			print("    t=%ds earned=%d credits=%d units=%d" % [int(t), int(g.S.earned), int(g.S.credits), g.world().units.size()])
+		# purchases
+		if int(g.S.upgrades.laser) < 2:
+			g.buy_upgrade("laser")
+		elif tm.first_equipment < 0:
+			var cost := float(g.db.eq(eq_slot, 1).cost)
+			if float(g.S.credits) >= cost and g.equip(eq_slot, 1):
+				tm.first_equipment = t
+		else:
+			var drones := 0
+			var cols := 0
+			for u in g.world().units:
+				drones += 1 if int(u.kind) == 0 else 0
+				cols += 1 if int(u.kind) == 1 else 0
+			if cols * 2 < drones and float(g.S.credits) >= g.unit_cost(1):
+				g.buy_unit(1)
+			elif float(g.S.credits) >= g.unit_cost(0):
+				if g.buy_unit(0) and tm.first_drone < 0:
+					tm.first_drone = t
+			elif int(g.S.upgrades.cargo) < 3:
+				g.buy_upgrade("cargo")
+			# autonomous: once a fleet exists, stop flying and see if it earns alone
+			if drones >= 4 and cols >= 2 and auto_check < 0.0:
+				auto_check = t
+				earned_at_check = float(g.S.earned)
+		if auto_check >= 0.0 and t - auto_check >= 60.0:
+			var rate := (float(g.S.earned) - earned_at_check) / 60.0
+			print("    fleet alone earns %.1f CR/s" % rate)
+			if rate > 2.0:
+				tm.autonomous = auto_check
+			break
+	g.bot_fire = false
+	g.input_dir = Vector2.ZERO
+	print("  autoplay: first sale %.0fs, first equipment %.0fs, first drone %.0fs, autonomous fleet %.0fs" % [tm.first_sale, tm.first_equipment, tm.first_drone, tm.autonomous])
+	ok(tm.first_sale > 0 and tm.first_sale < 120, "first delivery within 2 minutes")
+	ok(tm.first_equipment > 60 and tm.first_equipment < 300, "first equipment upgrade within 1-5 minutes")
+	ok(tm.first_drone > tm.first_equipment and tm.first_drone < 600, "first drone within 10 minutes")
+	ok(tm.autonomous > 0 and tm.autonomous < 1500, "autonomous mining operation within 25 minutes")

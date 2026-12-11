@@ -1,0 +1,254 @@
+extends RefCounted
+## Dynamic market (bounded prices, saturation and recovery, demand events)
+## and contracts with faction reputation.
+
+var g
+const FLOOR := 0.6
+const CEIL := 1.6
+
+func _init(game):
+	g = game
+
+func mult(i: int) -> float:
+	var m := float(g.S.market.mult[i])
+	for e in g.S.market.events:
+		if int(e.res) == i:
+			m *= float(e.mult)
+	return clampf(m, FLOOR, CEIL + 0.4)
+
+func rep_bonus() -> float:
+	var best := 0.0
+	for k in g.S.rep:
+		best = maxf(best, float(g.S.rep[k]))
+	return minf(0.1, floorf(best / 100.0) * 0.02)
+
+## Unit price at a planet, including every modifier. Never below 60% of base.
+func price(i: int, wi: int, player := false) -> float:
+	var base := float(g.db.res(i).value)
+	var p := base * mult(i)
+	var f := 1.0 + int(g.S.upgrades.refine) * 0.08 + rep_bonus()
+	var w: Dictionary = g.S.worlds[wi]
+	for b in w.structures:
+		if b.key == "tradeport":
+			f += 0.08
+			break
+	f += float(g.db.planets[wi].env.get("value", 1.0)) - 1.0
+	if w.get("demand", []).has(i):
+		f += 0.15
+	var ring: Dictionary = g.S.mega.get("industrial_ring", {})
+	if not ring.is_empty() and int(ring.planet) == wi and g.mega_done("industrial_ring"):
+		f += 0.25
+	if player:
+		f += float(g.ship.st.get("sale", 0.0))
+		if g.ship.E("cargo").name == "Shielded hold" and g.db.rarity(i) >= 1:
+			f += 0.1
+	return maxf(base * FLOOR, p * f)
+
+func volume(i: int) -> float:
+	return 600.0 / sqrt(float(g.db.res(i).value))
+
+## Sell n units: returns credits and applies market saturation.
+func sell(i: int, n: int, wi: int, player := false) -> float:
+	if n <= 0:
+		return 0.0
+	var v := price(i, wi, player) * n
+	var m: Array = g.S.market.mult
+	m[i] = maxf(FLOOR, float(m[i]) - n / volume(i) * 0.1)
+	g.S.market.sold[i] = float(g.S.market.sold[i]) + n
+	return v
+
+func step(dt: float):
+	var mk: Dictionary = g.S.market
+	for i in range(mk.mult.size()):
+		mk.mult[i] = float(mk.mult[i]) + (1.0 - float(mk.mult[i])) * 0.02 * dt
+		mk.sold[i] = float(mk.sold[i]) * exp(-dt / 60.0)
+	for e in mk.events.duplicate():
+		e.time = float(e.time) - dt
+		if float(e.time) <= 0:
+			mk.events.erase(e)
+	mk.t = float(mk.get("t", 60.0)) - dt
+	if float(mk.t) <= 0:
+		mk.t = randf_range(75.0, 130.0)
+		if mk.events.size() < 3:
+			new_event()
+	var c: Dictionary = g.S.contracts
+	c.refresh = float(c.get("refresh", 30.0)) - dt
+	var limit := offer_limit()
+	if float(c.refresh) <= 0 or c.offers.size() < limit:
+		if float(c.refresh) <= 0:
+			c.refresh = 150.0
+			if c.offers.size() >= limit and not c.offers.is_empty():
+				c.offers.pop_front()
+		while c.offers.size() < limit:
+			var o := make_contract()
+			if o.is_empty():
+				break
+			c.offers.append(o)
+
+func available_resources() -> Array:
+	var out := {}
+	for pi in range(mini(int(g.S.unlocked), g.db.planets.size())):
+		for r in g.db.planets[pi].resources:
+			out[int(r)] = true
+	return out.keys()
+
+func new_event():
+	var res := available_resources()
+	if res.is_empty():
+		return
+	var i := int(res[randi() % res.size()])
+	var pi := randi() % mini(int(g.S.unlocked), g.db.planets.size())
+	var pname: String = g.db.planets[pi].name
+	var up := randf() < 0.7
+	var m := randf_range(1.25, 1.6) if up else randf_range(0.75, 0.85)
+	var text = (pname + " shortage: " if up else "Glut from " + pname + ": ") + g.db.res(i).name + " " + ("+" if up else "") + str(roundi((m - 1.0) * 100)) + "%"
+	g.S.market.events.append({"res": i, "mult": m, "time": randf_range(150.0, 300.0), "text": text})
+	g.notify("Market: " + text, Color("#ffe08a") if up else Color("#9fb3c8"))
+
+# ----------------------------------------------------------------- contracts
+
+func offer_limit() -> int:
+	var n := 3
+	for w in g.S.worlds:
+		for b in w.structures:
+			if b.key == "tradeport":
+				return 6
+	return n
+
+func make_contract() -> Dictionary:
+	var c: Dictionary = g.S.contracts
+	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
+	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
+	var scale := 1.0 + top * 0.6
+	var kinds := ["deliver", "deliver", "clear", "rare", "build"]
+	var kind: String = kinds[randi() % kinds.size()]
+	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": ""}
+	c.next = int(o.id) + 1
+	var reward := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0 + top * 2.0}
+	match kind:
+		"deliver":
+			var pool := available_resources()
+			for r in g.db.data.RECIPES:
+				if not r.has("research") or g.has_tech(r.research):
+					for k in r.out:
+						pool.append(int(k))
+			var i := int(pool[randi() % pool.size()])
+			var value := float(g.db.res(i).value)
+			o.res = i
+			o.n = maxi(3, roundi(60.0 * scale / sqrt(value / 6.0)))
+			reward.credits = round(value * o.n * 2.2)
+			reward.rp = round(5.0 * scale)
+			o.text = "Deliver " + str(o.n) + " " + g.db.res(i).name
+		"clear":
+			var pi := -1
+			for k in range(top, -1, -1):
+				if not g.S.worlds[k].done and not g.S.worlds[k].rocks.is_empty():
+					pi = k
+					break
+			if pi < 0:
+				return {}
+			var counts := {}
+			for r in g.S.worlds[pi].rocks:
+				var s: int = g.sector_of(r.p)
+				counts[s] = int(counts.get(s, 0)) + 1
+			var sec := int(counts.keys()[randi() % counts.size()])
+			o.planet = pi
+			o.sector = sec
+			reward.credits = round(250.0 * pow(pi + 1, 1.6) * (1.0 + int(counts[sec]) / 20.0))
+			reward.rp = round(20.0 * (pi + 1))
+			o.text = "Clear sector " + str(sec + 1) + " of " + g.db.planets[pi].name + " (" + str(counts[sec]) + " rocks)"
+		"rare":
+			var pool: Array = []
+			for i in available_resources():
+				if g.db.rarity(int(i)) >= 2:
+					pool.append(int(i))
+			if pool.is_empty():
+				return {}
+			var i := int(pool[randi() % pool.size()])
+			o.res = i
+			o.n = maxi(1, roundi(8.0 / (g.db.rarity(i) - 1)))
+			reward.credits = round(float(g.db.res(i).value) * o.n * 3.0)
+			reward.bp = 1
+			reward.rp = round(30.0 * scale)
+			o.text = "Recover " + str(o.n) + " " + g.db.res(i).name + " (" + g.db.rarity_name(i) + ")"
+		"build":
+			var opts: Array = []
+			for b in g.db.data.STRUCTURES:
+				if g.industry.can_build(b.key):
+					opts.append(b)
+			var b: Dictionary = opts[randi() % opts.size()]
+			var pi := randi() % (top + 1)
+			o.key = b.key
+			o.planet = pi
+			reward.credits = round(float(b.cost) * 0.8)
+			var comp := [32, 34, 36, 33, 37, 38]
+			var item := int(comp[mini(comp.size() - 1, top / 3)])
+			reward.items = {str(item): 4 + top}
+			o.text = "Build a " + b.name + " at " + g.db.planets[pi].name
+	o.reward = reward
+	return o
+
+func faction_name(key: String) -> String:
+	for f in g.db.data.FACTIONS:
+		if f.key == key:
+			return f.name
+	return key
+
+func accept(id: int) -> bool:
+	var c: Dictionary = g.S.contracts
+	if c.active.size() >= 3:
+		return false
+	for o in c.offers:
+		if int(o.id) == id:
+			c.offers.erase(o)
+			c.active.append(o)
+			g.industry.refresh_needed()
+			return true
+	return false
+
+func abandon(id: int):
+	for o in g.S.contracts.active:
+		if int(o.id) == id:
+			g.S.contracts.active.erase(o)
+			return
+
+func progress_of(o: Dictionary) -> float:
+	match str(o.kind):
+		"deliver", "rare":
+			return clampf(float(g.S.stock[int(o.res)]) / maxf(1.0, int(o.n)), 0.0, 1.0)
+		"clear":
+			var n := 0
+			for r in g.S.worlds[int(o.planet)].rocks:
+				if g.sector_of(r.p) == int(o.sector):
+					n += 1
+			return 1.0 if n == 0 else 0.0
+		"build":
+			for b in g.S.worlds[int(o.planet)].structures:
+				if b.key == o.key:
+					return 1.0
+	return 0.0
+
+## Deliver contracts consume stock; others complete when the world matches.
+func try_complete(o: Dictionary) -> bool:
+	if progress_of(o) < 1.0:
+		return false
+	if str(o.kind) in ["deliver", "rare"]:
+		g.S.stock[int(o.res)] = int(g.S.stock[int(o.res)]) - int(o.n)
+	complete(o)
+	return true
+
+func complete(o: Dictionary):
+	var r: Dictionary = o.reward
+	g.S.contracts.active.erase(o)
+	g.earn(float(r.credits))
+	g.S.rp = float(g.S.rp) + float(r.rp)
+	g.S.blueprints = int(g.S.blueprints) + int(r.bp)
+	for k in r.items:
+		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
+	g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
+	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
+	g.S.stats.contracts = int(g.S.contracts.done)
+	g.notify("Contract fulfilled for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
+	g.audio.play("contract", Vector2.ZERO)
+	if int(g.S.contracts.done) >= 10:
+		g.progress.unlock_achievement("contracts10")
