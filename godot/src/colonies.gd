@@ -527,6 +527,9 @@ func draw(d, wi: int):
 	var s := stage(wi)
 	if s < 1:
 		return
+	# the voxel world draws real per-template stations; this ring is the fallback
+	if g.get("voxel") and g.vworld != null and g.vworld.has_method("has_station") and g.vworld.has_station():
+		return
 	var ci: CanvasItem = d.ci
 	var c := colony(wi)
 	var col: Color = TEMPLATES[str(c.template)].col
