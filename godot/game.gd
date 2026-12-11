@@ -559,8 +559,32 @@ func notify(text: String, col := Color("#a7e2d6")):
 		ui.notify(text, col)
 
 func save_now():
-	if not smoke:
+	if not smoke and not resetting:
 		saver.save()
+
+var resetting := false
+
+## Erase the save (main file, backups and any half-written temp file) and
+## restart into a fresh game. Settings and key bindings are kept.
+func reset_progress():
+	resetting = true
+	paused = true
+	var path: String = saver.PATH
+	for e in ["", ".bak1", ".bak2", ".tmp"]:
+		if FileAccess.file_exists(path + e):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+	if OS.has_feature("web"):
+		# user:// lives in the browser's IndexedDB; writing a file schedules the
+		# sync that also carries the deletions over, so leave an empty
+		# placeholder (it loads as "no save") and give the sync time to finish.
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			f.store_var({})
+			f.close()
+		await get_tree().create_timer(1.5).timeout
+		JavaScriptBridge.eval("location.reload()")
+	else:
+		get_tree().reload_current_scene()
 
 # ---------------------------------------------------------------- effects
 
