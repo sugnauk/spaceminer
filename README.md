@@ -1,43 +1,81 @@
 # BELTBREAKER
-A standalone 2D pixel-art asteroid mining and automation game. Start as a lone prospector, clear finite planetary asteroid belts, and build an industrial fleet. Eight contracts make up a complete campaign.
+
+A top-down 16-bit pixel-art incremental space mining and automation game, built in Godot 4.8. Start as a lone prospector with one small ship, break apart finite asteroid belts, and grow an industrial operation: drone fleets, surface robots, cargo haulers, refineries and factories, across five star systems.
+
+**Play in the browser:** https://sugnauk.github.io/spaceminer/
+The original HTML5 version is still available at https://sugnauk.github.io/spaceminer/classic/
 
 ## Play
-Open `index.html` in a modern browser. No installation, packages, server, build process, or external assets required. Alternatively, clone the repository and serve its root with `python3 -m http.server 8000`, then open http://localhost:8000.
 
-For GitHub Pages: repository Settings → Pages → Deploy from a branch → main → / (root). The game itself requires no backend.
+- **Browser:** open the link above. Progress saves in the browser.
+- **Windows / Linux:** download the `Beltbreaker-Godot-Windows` or `Beltbreaker-Godot-Linux` artifact from the latest successful **Build Godot 4.8** run on the repository's Actions tab.
+- **From source:** open `godot/project.godot` in Godot 4.8 and run the main scene.
 
 ## Controls
+
+All keys can be remapped in Menu → Settings.
+
 | Input | Action |
 |---|---|
-| WASD / arrow keys | Fly |
-| Hold Space | Auto-target and mine nearby rocks |
-| Hold left mouse | Aim and mine |
-| E | Open orbital command |
-| M | Planet selection |
-| R | Toggle return-to-station autopilot |
+| W A S D / arrow keys | Thrust |
+| Space / hold left mouse | Mine (auto-target, or aim with the mouse) |
+| Shift | Afterburner |
+| V | Flight assist on (arcade) / off (full inertia) |
+| F | Transfer cargo to a nearby transport |
+| R | Autopilot to the nearest drop-off |
+| Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
+| U · B · N · I · T · K · G | Upgrades · Shipyard · Fleet · Industry · Research · Market · Galaxy |
+| E | Reopen the last command window |
+| O | Logistics overlay with bottleneck diagnosis |
+| P | Pause |
+| Esc | Close window / menu |
 | Mouse wheel | Zoom |
-| Escape | Close panel / pause |
-| Touch | On-screen directional and mining controls |
 
-## Campaign
-- Eight distinct planets, each with a finite, persistent asteroid belt.
-- Fourteen ore types, including legendary void crystals and ancient relics, plus rare research blueprints.
-- Six switchable ship hulls, seven upgrade tracks, six modular equipment slots and ten autonomous fleet unit types. Reactor power constrains equipment. Rare blueprint research unlocks the Wraith hull, Void lance and planetary excavator.
-- Physically simulated mining, ore collection, cargo transport and refinery deposits.
-- Fleet operations continue on unlocked planets while the game is running.
-- A belt is complete only after every asteroid is destroyed and all its ore is delivered.
-- Build orbital depots, refineries and manufacturing hubs; assign fleet sector priorities and deploy carriers with support drones.
-- Clearance rewards and recurring in-game royalties unlock and fund the next contract. Completing all eight belts wins the campaign.
-- Local browser autosave every eight seconds and on important actions. No offline income or server-side synchronization.
+## What is in the game
+
+- **Mining:** asteroids orbit at different speeds, crack progressively, split into drifting fragments and spill ore that you pull in with a tractor beam. Nine weapon types behave differently (beams, plasma, sticky charges, lances, pulses, chain, graviton and more), limited by reactor energy and heat.
+- **Finite belts:** nothing respawns, and ore is never duplicated. Each planet has named multi-layer formations to break open.
+- **Ships:** 20 hulls in five tiers, 66 equipment items in nine slots that also appear on the ship, four saved loadouts, and mastery with five specialisation paths.
+- **Automation:** 14 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
+- **Industry:** 9 structure types, 16 refining and manufacturing recipes, stock policies, power and storage, plus four multi-stage megastructures.
+- **Economy and progress:** 47 resources in six rarity tiers, 49 technologies in seven branches, a market that reacts to what you sell, faction contracts and reputation, achievements, and a short tutorial.
+- **Campaign:** 30 planets across five star systems with different environments, a galaxy map, and jump permits between systems. Cleared planets visibly develop.
+- **Offline progress:** up to 8 hours, limited by your fleet's real mining and hauling capacity and the ore that is left, with a report when you return.
+- **Accessibility:** remappable keys, interface scale, colour-assist ore symbols, reduced motion, and screen-shake and flash settings. Volume sliders for music, ambience and effects.
 
 ## Development
-The complete game is contained in index.html. HTML/CSS provide the command interface; JavaScript and Canvas 2D provide the simulation and original procedural pixel sprites. No dependencies.
 
-Run the simulation smoke tests with Node.js 18 or later:
+| Path | Contents |
+|---|---|
+| `godot/game.gd` | Save-state schema, main loop (`sim_step`), effects, purchase commands |
+| `godot/src/` | One module per system (rocks, ship, fleet, industry, economy, progress, save, art, audio, UI, tests); see `godot/README.md` |
+| `tools/content.py` | Generates and validates `godot/content.json` (resources, equipment, hulls, vehicles, tech, planets) |
+| `tools/audio.py` | Synthesizes the sound effects and music stems |
+| `index.html`, `tests/` | The original HTML5 game and its Node smoke test |
+| `DEVELOPMENT_ROADMAP.md` | Status of each overhaul objective and how it was verified |
+
+Run the Godot test suite (about 290 checks, including a stress test and a scripted playthrough of the early game):
+
+```sh
+godot --headless --path godot -- --smoke
+```
+
+After editing content, regenerate it; CI fails if `content.json` and the generator disagree:
+
+```sh
+python3 tools/content.py
+```
+
+The original HTML5 game's test:
+
 ```sh
 node tests/smoke.cjs
 ```
-Tests use a stubbed browser environment and cover generation, manual mining, collection, selling, autonomous fleet clearance, planetary unlocking, victory, save serialization, loadouts, power constraints, depots, recurring income and canvas rendering. They are not a substitute for browser playtesting or balancing.
 
-## Release status
-Expanded campaign implementation with original procedural pixel art and fully finite asteroid belts. The current engine is HTML5 Canvas, not Godot. The planets are backdrop bodies with explorable orbital sectors, not landable worlds. Further visual polish, gameplay balancing, browser/device QA, audio production and platform packaging are not yet complete.
+### CI and deployment
+
+On pushes to `main` and on pull requests, **Build Godot 4.8** checks the generated content, compiles every script, runs the test suite and exports Windows, Linux and Web builds. **Deploy Godot Web to Pages** publishes the Web build to GitHub Pages, with the HTML5 game under `/classic`.
+
+## Status
+
+The 50 overhaul objectives are tracked in `DEVELOPMENT_ROADMAP.md`. Most are implemented and covered by automated tests or screenshot checks. Still open: balancing beyond the early game (planet clearance is not yet measured), tests for megastructures and individual planet environments, and listening tests for the synthesized audio.
