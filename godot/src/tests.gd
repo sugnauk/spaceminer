@@ -36,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -1072,6 +1072,109 @@ func test_combat():
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
 	ok(g.S.worlds[vp].get("warships", []).size() == ships and cb.has_tech("vharr_lance"), "warships, raiders and tech survive a save")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+
+# --------------------------------------------------------------- colonies
+
+func test_colonies():
+	var co = g.colonies
+	ok(co.ORDER.size() == 5, "five colony templates")
+	ok(co.stage(0) == 0 and co.tax_rate(0) == 0.0, "planets start unsettled")
+	ok(co.found_lock(0).begins_with("Hold 4 sectors"), "a colony needs four sectors on the planet")
+	ok(not co.in_reach(0, 3) and co.in_reach(0, 2), "without a colony you can only claim next to your sectors")
+	g.S.credits = 1e7
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 500
+	ok(g.claims.claim(0, 2), "claim a fourth sector")
+	ok(co.found_lock(0) == "", "now a colony can be founded")
+	var c0 := float(g.S.credits)
+	ok(co.found(0, "bastion") and co.stage(0) == 1 and co.template(0) == "bastion", "found a Bastion colony")
+	ok(float(g.S.credits) < c0 and int(g.S.stock[33]) == 460, "founding costs credits and materials")
+	ok(co.colony_look(0).template == "bastion" and co.colony_look(0).seed != co.colony(1).seed, "each colony has its own look and seed")
+	ok(co.in_reach(0, 4) and not co.in_reach(0, 5), "a colony reaches two sectors out")
+	ok(g.combat.command_cap() == 10 + 2 * 4 + 4, "a Bastion adds command points")
+	# growth from supplied goods
+	var p0 := float(co.colony(0).pop)
+	var cr0 := float(g.S.credits)
+	for i in range(600):
+		co.step(0, 1.0)
+	var p1 := float(co.colony(0).pop)
+	ok(p1 > p0 * 1.5, "a supplied colony grows (%d -> %d)" % [int(p0), int(p1)])
+	ok(float(g.S.credits) > cr0, "colonies pay taxes")
+	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
+	# shortage
+	g.S.stock[39] = 0
+	for i in range(1200):
+		co.step(0, 1.0)
+	ok(float(co.colony(0).get("met", 1.0)) < 0.5 and float(co.colony(0).pop) < p1 * 2.0, "without Fuel cells growth stalls")
+	g.S.stock[39] = 5000
+	# taxes policy
+	co.set_policy(0, "high")
+	var hi: float = co.tax_rate(0)
+	co.set_policy(0, "low")
+	ok(co.tax_rate(0) < hi, "lower taxes earn less")
+	co.set_policy(0, "normal")
+	# hub
+	ok(co.hub_lock(0) != "", "a hub needs more people and sectors")
+	co.colony(0).pop = 2000.0
+	for k in [3, 4, 10]:
+		g.claims.claim(0, k)
+	ok(g.claims.owned_count(0) >= 7, "seven sectors held")
+	ok(co.hub_lock(0) == "", "a hub can be raised (" + co.hub_lock(0) + ")")
+	ok(co.raise_hub(0) and co.stage(0) == 2 and co.in_reach(0, 6), "a hub reaches the whole planet")
+	ok(co.admin_cap() == 4, "a hub supports two more colonies")
+	# admin efficiency
+	for wi in [1, 2, 3, 4, 5]:
+		co.colony(wi).stage = 1
+		co.colony(wi).template = "habitat"
+		co.colony(wi).pop = 1000.0
+	ok(co.efficiency() < 1.0, "too many colonies for your hubs lowers tax efficiency")
+	for wi in [1, 2, 3, 4, 5]:
+		co.colony(wi).stage = 0
+	# templates
+	co.colony(1).stage = 1
+	co.colony(1).template = "foundry"
+	co.colony(1).pop = 2000.0
+	ok(co.cost_mult(1) < 1.0, "a Foundry makes claims cheaper")
+	var hp0 := int(g.S.stock[43])
+	for i in range(120):
+		co.step(1, 1.0)
+	ok(int(g.S.stock[43]) > hp0, "a Foundry turns Steel into Hull plating")
+	co.colony(1).template = "spire"
+	var rp0 := float(g.S.rp)
+	co.step(1, 10.0)
+	ok(float(g.S.rp) > rp0, "a Research spire adds research")
+	co.colony(1).stage = 0
+	# post-clear economy
+	var t0: float = co.tax_rate(0)
+	g.S.worlds[0].done = true
+	ok(co.tax_rate(0) > t0, "a cleared belt pays more in taxes")
+	g.S.worlds[0].done = false
+	# faction spread
+	var vp := 19
+	var secs: Array = g.claims.sectors(vp)
+	var empty0 := 0
+	for s in secs:
+		if str(s.owner) == "":
+			empty0 += 1
+	g.S.worlds[vp].stub = false
+	co.step_expansion(vp, 2000.0)
+	var empty1 := 0
+	for s in secs:
+		if str(s.owner) == "":
+			empty1 += 1
+	ok(empty1 < empty0, "factions spread into empty sectors over time")
+	g.S.worlds[vp].stub = true
+	ok(co.colony_look(0).form == "orbital" and co.FORMS.foundry == "asteroid" and co.FORMS.habitat == "ring", "colonies are stations, ring habitats or asteroid colonies, never on the surface")
+	# offline taxes and save
+	var gain: float = co.offline(3600.0)
+	ok(gain > 0.0, "colonies pay taxes offline")
+	var path := "user://test_col.save"
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(co.stage(0) == 2 and co.template(0) == "bastion", "colonies survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 

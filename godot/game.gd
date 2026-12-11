@@ -11,6 +11,7 @@ const Claims = preload("res://src/claims.gd")
 const Factions = preload("res://src/factions.gd")
 const Combat = preload("res://src/combat.gd")
 const CombatView = preload("res://src/combat_view.gd")
+const Colonies = preload("res://src/colonies.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -45,6 +46,7 @@ var claims
 var factions
 var combat
 var combat_view
+var colonies
 var audio
 var ui
 var bg
@@ -110,14 +112,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "command": "Command (last window)",
 }
 
 func _ready():
@@ -136,6 +138,7 @@ func _ready():
 	claims = Claims.new(self)
 	factions = Factions.new(self)
 	combat = Combat.new(self)
+	colonies = Colonies.new(self)
 	combat_view = CombatView.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
@@ -201,6 +204,13 @@ func _ready():
 			S.player = claims.centre(int(S.current), int(args[i + 1])) + Vector2(-160, 120)
 			paused = true  # the flight border would pull the ship straight home
 			camera.position = S.player
+		if args[i] == "--colony" and i + 1 < args.size():
+			# dev: settle the current planet with a template, for renders
+			var cw := int(S.current)
+			var cc: Dictionary = colonies.colony(cw)
+			cc.stage = 2 if "--hub" in args else 1
+			cc.template = args[i + 1]
+			cc.pop = 3000.0
 		if args[i] == "--battle":
 			# dev: a shipyard building a destroyer and a fight near the station, for renders
 			var bw := int(S.current)
@@ -765,6 +775,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	fleet.step_world(wi, dt, true)
 	combat.step_queue(dt)
 	combat.step_world(wi, dt, true)
+	colonies.step_all(dt)
+	colonies.step_expansion(wi, dt)
 	industry.step_intake(wi, dt)
 	# other planets: throttled simulation (off-screen optimisation)
 	slow_acc += dt
@@ -778,6 +790,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			if not q.get("intake", []).is_empty():
 				industry.flush_intake(i)
 			rocks.regen(i, sdt)
+			colonies.step_expansion(i, sdt)
 			if q.units.is_empty() and q.rocks.is_empty():
 				continue
 			factions.step_world(i, sdt)
@@ -821,7 +834,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:

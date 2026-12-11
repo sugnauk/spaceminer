@@ -131,6 +131,15 @@ Every ship is a remotely piloted drone: losses cost money, never lives.
 - Tests: `test_combat` (counters, repair, salvage, raids, sieges, flagship, offline, saves). A 120-ship battle steps in about 10 ms.
 - Dev flag `--battle` sets up a skirmish and a shipyard build for renders. Military window: J.
 
+## Colonies and influence (factions stage 5)
+
+- `src/colonies.gd`: settle a planet where you hold four sectors. Colonies are always in space, as orbital stations, ring habitats or asteroid colonies, never on a planet's surface.
+- Five templates (Foundry, Bazaar, Research spire, Bastion, Habitat), each with its own bonus. `colony_look(wi)` gives views the template, form, seed and city-light level, so every settled planet can look different.
+- Population grows when you supply Fuel cells (plus Electronics at hubs) and pays taxes under a chosen policy. Cleared belts pay 25% more, and their outposts are refitted as housing.
+- Hubs (seven sectors and 1,500 people) add a shipyard and command points, reach the whole planet and stop faction spread there. Each hub supports two more colonies; beyond that, tax efficiency falls.
+- Influence: a colony lets you claim two sectors out from your own. AI factions spread slowly into empty sectors beside theirs, the Vharr fastest; a border pact from stage 4 stops it.
+- Offline: colonies keep paying taxes. Tests: `test_colonies`. Window: C. Dev flag: `--colony <template> [--hub]`.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.
