@@ -5,6 +5,7 @@
  "h": 8,
  "pad": 1,
  "depth": 8,
+ "volume_atlas": true,
  "anchors": {
   "tip": [
    [

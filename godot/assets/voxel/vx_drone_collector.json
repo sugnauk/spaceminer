@@ -5,6 +5,7 @@
  "h": 20,
  "pad": 1,
  "depth": 10,
+ "volume_atlas": true,
  "anchors": {
   "tractor": [
    [

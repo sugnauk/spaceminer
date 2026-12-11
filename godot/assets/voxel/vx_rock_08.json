@@ -5,6 +5,7 @@
  "h": 98,
  "pad": 1,
  "depth": 64,
+ "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "radius": 36.41,

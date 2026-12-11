@@ -31,7 +31,10 @@ func _initialize():
 	var world := Node2D.new()
 	root.add_child(world)
 	world.add_child(bg)
+	# the game's angled camera: 40 degrees from straight down
+	world.scale = Vector2(1.0, 0.766)
 	layer = Voxel.new(null)
+	layer.view_tan = tan(acos(0.766))
 	layer.show_behind_parent = false
 	layer.draw_fn = _draw_sheet
 	world.add_child(layer)

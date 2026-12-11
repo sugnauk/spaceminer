@@ -5,6 +5,7 @@
  "h": 38,
  "pad": 1,
  "depth": 18,
+ "volume_atlas": true,
  "anchors": {
   "muzzle": [
    [
