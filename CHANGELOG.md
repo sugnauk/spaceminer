@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.15.1 (2026-12-11)
+
+- Every gameplay loop now pays corporation XP: warship kills and salvage, sector claims, founding colonies and raising hubs, trade runs, treaties, races, discoveries, surveys and the first visit to each system.
+- New goals: found a colony once you hold enough sectors, raise its habitat hub, and build the strongest warship your shipyard can make.
+- Dev: a loop probe (`--smoke --loops`) plays one round of every loop and flags any that are cut off.
+
 ## v0.15.0 (2026-12-11)
 
 - Drone racing is now real 3D: your drone, the three rivals and the asteroids are 3D voxel models in a chase view, rendered at a chunky pixel resolution. It runs lighter than the old view. The old sprite-scaled view is still a switch in the racing window.
