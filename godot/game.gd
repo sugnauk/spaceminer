@@ -468,7 +468,7 @@ func make_ui():
 
 func update_hud():
 	var p=data.PLANETS[current]
-	hud.text="BELTBREAKER  |  "+p.name.to_upper()+"\n"+str(int(credits))+" CR  |  Cargo "+str(total(cargo))+"/"+str(capacity())+"\nClearance "+str(snappedf(100*(1-float(world().rocks.size())/float(p.count)),0.1))+"%  |  Fleet "+str(world().units.size())+"\nBlueprints "+str(blueprints)+"  |  Royalties "+str(int(royalty()))+"/s"
+	hud.text="BELTBREAKER  V0.3 • GODOT 4.8  |  "+p.name.to_upper()+"\n"+str(int(credits))+" CR  |  Cargo "+str(total(cargo))+"/"+str(capacity())+"\nClearance "+str(snappedf(100*(1-float(world().rocks.size())/float(p.count)),0.1))+"%  |  Fleet "+str(world().units.size())+"\nBlueprints "+str(blueprints)+"  |  Royalties "+str(int(royalty()))+"/s"
 	info.text=msg if msg_time>0 else "WASD move • SPACE mine • E command • M planets • R return • wheel zoom"
 
 func _unhandled_input(event):
