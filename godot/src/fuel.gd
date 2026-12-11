@@ -15,6 +15,7 @@ var rescue := {}              # {phase: "out" | "tow", p: tug position, fee}
 var warned_low := false
 var warned_bingo := false
 var warned_dry := false
+var was_debt := false
 
 func _init(game):
 	g = game
@@ -32,10 +33,14 @@ func stranded() -> bool:
 	return float(g.S.fuel) <= 0.0 and not at_station() and rescue.is_empty()
 
 ## Rescue fee: a base that grows with the planet plus a fifth of your
-## credits. Never more than you have, so nobody is stranded for good.
+## credits. If you cannot pay, the tug comes anyway and you go into debt,
+## which your mining and sales pay off (nothing can be bought meanwhile).
 func rescue_fee() -> int:
 	var base := 300.0 * pow(float(int(g.S.current) + 1), 1.3)
-	return int(round(base + float(g.S.credits) * 0.2))
+	return int(round(base + maxf(0.0, float(g.S.credits)) * 0.2))
+
+func in_debt() -> bool:
+	return float(g.S.credits) < 0.0
 
 func step(dt: float):
 	var S: Dictionary = g.S
@@ -61,17 +66,25 @@ func step(dt: float):
 	if stranded() and not warned_dry:
 		warned_dry = true
 		g.notify("Out of fuel: you are drifting. Call a rescue tug (R) or wait for a refuelling drone", Color("#ff8a6a"))
+	if in_debt():
+		was_debt = true
+	elif was_debt:
+		was_debt = false
+		g.notify("Debt paid off. You can buy again", Color("#7be07b"))
 	step_rescue(dt)
 
 func call_rescue():
 	if not stranded():
 		return
-	var fee := mini(rescue_fee(), int(floor(float(g.S.credits))))
+	var fee := rescue_fee()
 	g.S.credits = float(g.S.credits) - fee
 	g.S.stats["rescues"] = int(g.S.stats.get("rescues", 0)) + 1
 	rescue = {"phase": "out", "p": Vector2(0, -30), "fee": fee}
 	g.ship.autopilot = false
 	g.notify("Rescue tug launched: " + str(fee) + " CR", Color("#ffe08a"))
+	if in_debt():
+		was_debt = true
+		g.notify("In debt: " + g.fmt(-float(g.S.credits)) + " CR. Purchases are frozen until mining pays it off", Color("#ff8a6a"))
 	g.audio.play("warp", g.S.player)
 
 func step_rescue(dt: float):

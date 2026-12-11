@@ -149,6 +149,7 @@ func draw_world(node):
 	draw_beams()
 	draw_shots()
 	draw_player()
+	draw_beacon()
 	draw_rescue()
 	draw_border()
 	draw_effects()
@@ -569,6 +570,21 @@ func hose(a: Vector2, b: Vector2):
 		var t := fmod(g.time * 1.5 + k / 3.0, 1.0)
 		var p := (a.lerp(mid, t)).lerp(mid.lerp(b, t), t)
 		ci.draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(3, 3)), Color("#9be37a"))
+
+## Zoomed out, the station is a speck at the front of the ring: a pulsing
+## beacon (constant size on screen) marks it.
+func draw_beacon():
+	var k := clampf((0.35 - float(g.zoom)) / 0.2, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var z := float(g.zoom)
+	var pulse := fmod(g.time * 0.8, 1.0)
+	var col := Color("#59d6c3")
+	ci.draw_arc(Vector2.ZERO, (12.0 + 30.0 * pulse) / z, 0, TAU, 32, Color(col, (1.0 - pulse) * 0.8 * k), 2.0 / z)
+	ci.draw_arc(Vector2.ZERO, 10.0 / z, 0, TAU, 24, Color(col, 0.9 * k), 2.0 / z)
+	ci.draw_circle(Vector2.ZERO, 4.0 / z, Color(1, 1, 1, 0.9 * k))
+	# a thin mast of light so the base reads above the ring dust
+	ci.draw_line(Vector2.ZERO, Vector2(0, -40.0 / z), Color(col, 0.5 * k), 2.0 / z)
 
 ## Rescue tug: flies out from the station, latches on with a tow cable and
 ## hauls the ship home.

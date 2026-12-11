@@ -322,7 +322,7 @@ func build_hud():
 	var sl := lbl("OUT OF FUEL", 16, C_BAD)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	strand_box.add_child(sl)
-	var sl2 := lbl("Your ship is drifting. A tug can tow you home for a fee,\nor a refuelling drone can reach you if you own one.", 8, C_TEXT)
+	var sl2 := lbl("Your ship is drifting. A tug can tow you home for a fee (on credit if you\ncannot pay: you then mine off the debt), or a refuelling drone can reach you.", 8, C_TEXT)
 	sl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	strand_box.add_child(sl2)
 	strand_btn = btn("Call rescue tug", func(): g.fuel.call_rescue(), false, "", 16)
@@ -385,7 +385,12 @@ func refresh_hud():
 	var cr := float(S.credits)
 	shown_credits = lerpf(shown_credits, cr, 0.25) if absf(cr - shown_credits) > 1.0 else cr
 	var cap: int = g.industry.storage_cap()
-	hud_left.text = g.fmt(shown_credits) + " CR"
+	if float(S.credits) < 0.0:
+		hud_left.text = "DEBT " + g.fmt(-shown_credits) + " CR"
+		hud_left.add_theme_color_override("font_color", C_BAD)
+	else:
+		hud_left.text = g.fmt(shown_credits) + " CR"
+		hud_left.add_theme_color_override("font_color", C_GOLD)
 	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP  •  stock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  royalties " + g.fmt(g.royalty()) + "/s"
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
@@ -409,8 +414,8 @@ func refresh_hud():
 	var str_on: bool = g.fuel.stranded()
 	strand_box.visible = str_on
 	if str_on:
-		var fee := mini(g.fuel.rescue_fee(), int(floor(float(S.credits))))
-		strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + ("" if g.touch else "  [R]")
+		var fee: int = g.fuel.rescue_fee()
+		strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  [R]")
 	var lvl: int = g.progress.mastery_level()
 	var th: Array = g.progress.thresholds()
 	var xp := float(g.progress.mastery().xp)

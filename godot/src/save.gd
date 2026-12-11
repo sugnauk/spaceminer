@@ -5,7 +5,7 @@ extends RefCounted
 var g
 const PATH := "user://beltbreaker.save"
 const SETTINGS := "user://settings.cfg"
-const VERSION := 5
+const VERSION := 6
 const OFFLINE_CAP := 8.0 * 3600.0
 var offline_report := {}
 
@@ -147,12 +147,41 @@ func migrate(s: Dictionary) -> Dictionary:
 	s.next_uid = uid
 	if int(s.get("version", 0)) < 5:
 		ring_migrate(s)
+	elif int(s.get("version", 0)) < 6:
+		rotate_layout(s, g.rocks.RING_DIR - g.rocks.OLD_RING_DIR)
 	while s.worlds.size() < g.db.planets.size():
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
 		s.fleets = fresh.fleets
 	s.version = VERSION
 	return s
+
+## v6: the planet moved from the station's lower left to straight above it.
+## Everything in each world turns about the station by the same angle, so
+## the ring, its rocks, ore, vehicles and structures keep their places
+## relative to the planet. Fleet sectors (eighths around the station) are
+## renumbered to cover the same ground.
+func rotate_layout(s: Dictionary, delta: float):
+	for w in s.worlds:
+		for key in ["rocks", "ore", "units", "structures", "intake"]:
+			for item in w.get(key, []):
+				if item is Dictionary:
+					rotate_fields(item, delta)
+	s.player = Vector2(s.player).rotated(delta)
+	s.velocity = Vector2(s.velocity).rotated(delta)
+	s.facing = float(s.facing) + delta
+	var shift := int(round(delta / (TAU / 8.0)))
+	for fl in s.fleets:
+		if int(fl.get("sector", -1)) >= 0:
+			fl.sector = posmod(int(fl.sector) + shift, 8)
+
+func rotate_fields(d: Dictionary, delta: float):
+	for k in d:
+		var v = d[k]
+		if v is Vector2 and v.is_finite():
+			d[k] = v.rotated(delta)
+		elif k in ["angle"] and (v is float or v is int):
+			d[k] = float(v) + delta
 
 ## v5: belts became wide rings circling a planet off to the side. Each planet
 ## that was reached is regenerated in the new layout and trimmed (whole rocks

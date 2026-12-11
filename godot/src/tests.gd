@@ -33,7 +33,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -336,9 +336,17 @@ func test_fuel():
 	S.fuel = 0.0
 	S.player = Vector2(700, 0)
 	S.credits = 50.0
+	var fee2: int = g.fuel.rescue_fee()
 	g.fuel.call_rescue()
-	ok(float(S.credits) >= 0.0 and float(S.credits) < 1.0, "a rescue you cannot afford takes what you have, never more")
+	ok(not g.fuel.rescue.is_empty(), "the tug comes even if you cannot pay")
+	ok(is_equal_approx(float(S.credits), 50.0 - fee2) and g.fuel.in_debt(), "an unaffordable rescue puts you in debt (%.0f CR)" % float(S.credits))
 	g.fuel.rescue = {}
+	ok(not g.industry.pay(1.0, {}), "nothing can be bought while in debt")
+	g.earn(-float(S.credits) + 5.0)
+	ok(not g.fuel.in_debt(), "earnings pay the debt off")
+	S.credits = -500.0
+	ok(g.fuel.rescue_fee() == int(round(300.0 * pow(float(int(S.current) + 1), 1.3))), "debt does not shrink the next fee below the base")
+	S.credits = 0.0
 	# station refuel
 	S.player = Vector2(20, 0)
 	S.fuel = 10.0
@@ -399,6 +407,44 @@ func test_fuel():
 	ok(Vector2(v.p).length() > lim + 100.0, "vehicles fly past the border")
 	S.player = Vector2.ZERO
 	S.velocity = Vector2.ZERO
+
+## v6 moved the planet from the station's lower left to straight above it:
+## a v5 save turns about the station so everything keeps its place relative
+## to the ring.
+func test_layout_v6():
+	var rg: Dictionary = g.rocks.ring(0)
+	ok(absf(Vector2(rg.c).angle() - (-PI / 2.0)) < 0.01, "the planet sits straight above the station")
+	ok(Vector2(rg.c).y < 0.0, "the station is at the bottom of the ring")
+	var w: Dictionary = g.world()
+	var orig: Array = []
+	for r in w.rocks.slice(0, 20):
+		orig.append(Vector2(r.p))
+	var s: Dictionary = g.S.duplicate(true)
+	var d: float = g.rocks.OLD_RING_DIR - g.rocks.RING_DIR
+	g.saver.rotate_layout(s, d)          # what a v5 save looked like
+	s.fleets[0].sector = 3
+	s.version = 5
+	var units0 := 0
+	for q in s.worlds:
+		units0 += q.units.size()
+	s = g.saver.migrate(s)
+	var worst := 0.0
+	for i in range(orig.size()):
+		worst = maxf(worst, Vector2(s.worlds[0].rocks[i].p).distance_to(orig[i]))
+	ok(worst < 0.5, "v5 rocks land back on the ring (off by %.2f)" % worst)
+	var units1 := 0
+	for q in s.worlds:
+		units1 += q.units.size()
+	ok(units0 == units1 and s.worlds[0].rocks.size() == w.rocks.size(), "nothing is lost in the turn")
+	var c: Vector2 = rg.c
+	var inband := 0
+	for r in s.worlds[0].rocks:
+		var dd := Vector2(r.p).distance_to(c)
+		if dd >= float(rg["in"]) - 60.0 and dd <= float(rg.out) + 60.0:
+			inband += 1
+	ok(inband == s.worlds[0].rocks.size(), "every migrated rock is in the ring band")
+	ok(int(s.fleets[0].sector) == posmod(3 + int(round((g.rocks.RING_DIR - g.rocks.OLD_RING_DIR) / (TAU / 8.0))), 8), "fleet sectors are renumbered to the same ground")
+	ok(int(s.version) == g.saver.VERSION, "the save is brought up to date")
 
 func test_intake():
 	fresh()
