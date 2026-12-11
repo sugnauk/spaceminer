@@ -776,9 +776,15 @@ func draw_transfer_links():
 			var f := fmod(g.time * 2.0 + k / 3.0, 1.0)
 			ci.draw_rect(Rect2(a.lerp(b, f) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffe08a"))
 
+## Voxel hulls are solid: beams leave the emitter at hull height, not the
+## ground plane, so lift the start by the camera's height projection.
+func beam_lift() -> Vector2:
+	return Vector2(0, -10.0 * g.vworld.layer.view_tan) if g.vworld else Vector2.ZERO
+
 func draw_beams():
+	var lift := beam_lift()
 	for b in g.beams:
-		var a: Vector2 = b[0]
+		var a: Vector2 = b[0] + lift
 		var e: Vector2 = b[1]
 		var col: Color = b[2]
 		var w: float = b[3]

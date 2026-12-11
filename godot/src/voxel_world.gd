@@ -780,8 +780,9 @@ func draw_fx():
 			var lp: Vector2 = d.p - Vector2(0, d.z * layer.view_tan)
 			halo(lp, 2.5 + d.s, Color(1.0, 0.5, 0.15), 0.35)
 	# beam bloom
+	var lift: Vector2 = g.drawer.beam_lift()
 	for b in g.beams:
-		var a: Vector2 = b[0]
+		var a: Vector2 = b[0] + lift
 		var e: Vector2 = b[1]
 		var col: Color = b[2]
 		var w: float = b[3]
