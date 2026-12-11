@@ -21,12 +21,13 @@ For GitHub Pages: repository Settings → Pages → Deploy from a branch → mai
 
 ## Campaign
 - Eight distinct planets, each with a finite, persistent asteroid belt.
-- Eight ore types with increasing values, and rare research blueprints.
-- Five switchable ship hulls, seven upgrade tracks and eight automated fleet unit types.
+- Fourteen ore types, including legendary void crystals and ancient relics, plus rare research blueprints.
+- Six switchable ship hulls, seven upgrade tracks, six modular equipment slots and ten autonomous fleet unit types. Reactor power constrains equipment. Rare blueprint research unlocks the Wraith hull, Void lance and planetary excavator.
 - Physically simulated mining, ore collection, cargo transport and refinery deposits.
 - Fleet operations continue on unlocked planets while the game is running.
 - A belt is complete only after every asteroid is destroyed and all its ore is delivered.
-- Clearance rewards unlock the next contract. Completing all eight belts wins the campaign.
+- Build orbital depots, refineries and manufacturing hubs; assign fleet sector priorities and deploy carriers with support drones.
+- Clearance rewards and recurring in-game royalties unlock and fund the next contract. Completing all eight belts wins the campaign.
 - Local browser autosave every eight seconds and on important actions. No offline income or server-side synchronization.
 
 ## Development
@@ -36,7 +37,7 @@ Run the simulation smoke tests with Node.js 18 or later:
 ```sh
 node tests/smoke.cjs
 ```
-Tests use a stubbed browser environment and cover generation, manual mining, collection, selling, autonomous fleet clearance, planetary unlocking, victory and save serialization. They are not a substitute for browser playtesting or balancing.
+Tests use a stubbed browser environment and cover generation, manual mining, collection, selling, autonomous fleet clearance, planetary unlocking, victory, save serialization, loadouts, power constraints, depots, recurring income and canvas rendering. They are not a substitute for browser playtesting or balancing.
 
 ## Release status
-Initial complete campaign implementation. Further visual polish, gameplay balancing, browser/device QA, audio production and platform packaging are not yet complete.
+Expanded campaign implementation with original procedural pixel art and fully finite asteroid belts. The current engine is HTML5 Canvas, not Godot. The planets are backdrop bodies with explorable orbital sectors, not landable worlds. Further visual polish, gameplay balancing, browser/device QA, audio production and platform packaging are not yet complete.
