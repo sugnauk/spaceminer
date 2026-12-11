@@ -1827,6 +1827,8 @@ func build_settings():
 		g.saver.save_settings()
 		g.set_touch(g.detect_touch()))]))
 	body.add_child(btn("Restart tutorial", func(): g.S.tutorial = 0; g.settings.tutorial = true, false, "", 8))
+	body.add_child(header("Progress"))
+	body.add_child(btn("Reset progress…", func(): confirm_reset(), false, "Erase your save and start a new game", 8))
 	body.add_child(header("Controls (click to rebind)"))
 	for a in g.ACTIONS:
 		var ev: Array = InputMap.action_get_events(a)
@@ -1838,6 +1840,45 @@ func build_settings():
 		var l := lbl(g.ACTION_NAMES[a], 8)
 		l.custom_minimum_size.x = 200
 		body.add_child(hbox([l, b]))
+
+## Confirmation for wiping the save: the button has to be held for a few
+## seconds, so a stray click or tap can never erase progress.
+func confirm_reset():
+	for c in modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(420, 0)
+	modal.add_child(v)
+	v.add_child(lbl("RESET PROGRESS?", 16, C_BAD))
+	v.add_child(wrap_lbl("This permanently erases your save, including its backups, and starts a brand new game. Credits, ships, research, fleets, factions and colonies are all lost. Your settings and key bindings are kept.", 8, C_TEXT, 400))
+	v.add_child(spacer(4))
+	v.add_child(wrap_lbl("Hold the button below for 3 seconds to confirm.", 8, C_DIM, 400))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(400, 8)
+	bar.modulate = C_BAD
+	v.add_child(bar)
+	var hold := Button.new()
+	hold.text = "Hold to erase save"
+	hold.add_theme_font_size_override("font_size", fs(8))
+	hold.add_theme_color_override("font_color", C_BAD)
+	hold.focus_mode = Control.FOCUS_NONE
+	var tw := [null]
+	hold.button_down.connect(func():
+		tw[0] = create_tween()
+		tw[0].tween_property(bar, "value", 100.0, 3.0).from(0.0)
+		tw[0].tween_callback(func():
+			if modal.visible:
+				hold.disabled = true
+				hold.text = "Erasing…"
+				g.reset_progress()))
+	hold.button_up.connect(func():
+		if tw[0] and bar.value < 100.0:
+			tw[0].kill()
+			bar.value = 0.0)
+	v.add_child(hold)
+	v.add_child(btn("Cancel", func(): modal.hide()))
+	modal.show()
 
 func _input(e):
 	# automatic touch mode follows the last kind of input used
