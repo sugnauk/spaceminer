@@ -81,12 +81,19 @@ func refresh():
 	if n is String:
 		key = "door"
 	else:
-		key = str(n.item) + str(n.info) + str(g.S.credits)
+		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(room.hero.cat) if room.hero != null else "")
 	if key != str(shown):
 		shown = key
 		for c in card_box.get_children():
 			c.queue_free()
-		if n is String:
+		if n is Dictionary and n.get("browse", false):
+			var hero = room.hero
+			var stock: Array = room.items.stock("yard")
+			card_box.add_child(UI.lbl("SHIP CATALOGUE", 8, UI.C_CYAN))
+			if hero != null and not stock.is_empty():
+				card_box.add_child(UI.lbl("%d / %d  ·  %s on the pad" % [int(hero.cat) + 1, stock.size(), str(room.items.info(hero.item).name)], 10, UI.C_GOLD))
+			card_box.add_child(UI.lbl("[E] Show the next hull", 8, UI.C_TEXT))
+		elif n is String:
 			card_box.add_child(UI.lbl("DOCK GATE", 10, UI.C_CYAN))
 			card_box.add_child(UI.lbl("[E] Return to your ship", 8, UI.C_TEXT))
 		else:

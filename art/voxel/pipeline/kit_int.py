@@ -123,3 +123,50 @@ def disc_xz(m, cx, cz, r, y0, y1, mat):
 def octagon(cx, cy, r):
     return [(cx + r * math.cos(math.pi / 8 + k * math.tau / 8), cy + r * math.sin(math.pi / 8 + k * math.tau / 8))
             for k in range(8)]
+
+
+# ---------------------------------------------------------- expo hall kit
+
+
+def disc_slab(m, cx, cy, r, z0, z1, mat, r0=0.0):
+    """Solid round slab (or annulus r0..r) of columns, layers z0..z1-1."""
+    sel = K.disc_mask(m, cx, cy, r0, r) if r0 > 0 else K.disc_mask(m, cx, cy, r)
+    m.g[sel, int(z0):int(z1)] = mat_id(mat)
+    return sel
+
+
+def radial_seams(m, cx, cy, r0, r1, n, z, mat, phase=0.0, width=0.55):
+    """Thin radial seam lines (n spokes) between radii r0..r1 on layer z
+    (only where solid)."""
+    X, Y = K.xy(m)
+    dx, dy = X - cx, Y - cy
+    d = np.hypot(dx, dy)
+    sel = np.zeros(d.shape, bool)
+    for k in range(n):
+        a = phase + k * math.tau / n
+        ux, uy = math.cos(a), math.sin(a)
+        along = dx * ux + dy * uy
+        perp = np.abs(-dx * uy + dy * ux)
+        sel |= (along > 0) & (perp < width) & (d >= r0) & (d < r1)
+    sel &= m.g[:, :, int(z)] != 0
+    m.g[sel, int(z)] = mat_id(mat)
+    return sel
+
+
+def ellipse_mask(m, a, b, cx=0.0, cy=0.0):
+    """Columns inside the ellipse with semi-axes a (x) and b (y)."""
+    X, Y = K.xy(m)
+    return ((X - cx) / a) ** 2 + ((Y - cy) / b) ** 2 <= 1.0
+
+
+def pixel_face(m, x0, z_top, rows, cmap, j=0):
+    """Pixel art on row j (0 = the -y face): rows are strings top -> bottom
+    starting at layer z_top, columns from centred x0; cmap maps a character
+    to a material ('.' / ' ' = leave)."""
+    for r, row in enumerate(rows):
+        z = z_top - r
+        for c, ch in enumerate(row):
+            if ch in cmap:
+                i, _j = K.idx(m, x0 + c + 0.5, 0)
+                if K.inside(m, i, j, z):
+                    m.g[i, j, z] = mat_id(cmap[ch])

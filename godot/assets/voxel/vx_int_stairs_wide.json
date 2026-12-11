@@ -1,0 +1,25 @@
+{
+ "name": "vx_int_stairs_wide",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {
+  "bottom": [
+   [
+    0.0,
+    24.0
+   ]
+  ],
+  "top": [
+   [
+    0.0,
+    -24.0
+   ]
+  ]
+ },
+ "parts": {},
+ "rise": 24
+}

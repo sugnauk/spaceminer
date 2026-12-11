@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_banner",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 6,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -2.25,
+    0.75
+   ],
+   [
+    2.25,
+    0.75
+   ]
+  ]
+ },
+ "parts": {}
+}
