@@ -47,6 +47,10 @@ func _init(game, r):
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(l)
 		zone_lbls.append(l)
+		if room.white:
+			outline(l)
+	if room.white:
+		outline(hint)
 	card = PanelContainer.new()
 	card.add_theme_stylebox_override("panel", card_style)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -54,6 +58,13 @@ func _init(game, r):
 	card.add_child(card_box)
 	card.visible = false
 	add_child(card)
+
+## Dark outline so labels read on the bright Concord showroom floor.
+func outline(c: Control):
+	var ls: Array = [c] if c is Label else c.get_children()
+	for x in ls:
+		x.add_theme_constant_override("outline_size", 6)
+		x.add_theme_color_override("font_outline_color", Color(0.05, 0.07, 0.1, 0.9))
 
 func nope(_d):
 	nope_t = 0.6

@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_wall_side_white",
+ "voxel": 1.5,
+ "w": 6,
+ "h": 18,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

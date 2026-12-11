@@ -1422,6 +1422,7 @@ func test_exchange():
 	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
 	var yard_door: bool = room.player.p.distance_to(room.shop_entry(2)) < 1.0
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
+	ok(not room.white and room.sk("vx_int_floor_dark") == "vx_int_floor_dark", "the home exchange is the dark showroom")
 	var up: Dictionary = {}
 	for d in room.displays:
 		if d.item.kind == "upgrade" and d.item.key == "cargo":
