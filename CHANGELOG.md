@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.6.0 (2026-12-11)
+
+- Seven colony templates: mining, manufacturing, commercial, research, military fortress, logistics hub and balanced.
+- Colonies keep a share of their taxes as a budget and spend it automatically on claims, outposts, defences, a fleet requirement and production targets.
+- Regional administration by star system, with settings applied to every colony in a system at once.
+
 ## v0.5.0 (2026-12-11)
 
 - Ring sectors, claims and outposts (factions stage 1).
