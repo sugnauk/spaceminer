@@ -2275,7 +2275,7 @@ func build_racing():
 	body.add_child(wrap_lbl("Every ship you fly is a remote drone. On the racing circuit you pilot a small, nimble racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, C_DIM, 640))
 	body.add_child(spacer(6))
 	body.add_child(header(RS.COURSE_NAME.to_upper() + "  //  %d LAPS" % RS.LAPS))
-	body.add_child(lbl("Entry fee " + g.fmt(RS.fee(g.S)) + " CR   •   Prizes  1st " + g.fmt(RS.prize_for(g.S, 1)) + "  2nd " + g.fmt(RS.prize_for(g.S, 2)) + "  3rd " + g.fmt(RS.prize_for(g.S, 3)) + " CR" + ("   •   stakes ×%.1f" % RS.purse(g.S) if RS.purse(g.S) > 1.05 else ""), 8, C_GOLD))
+	body.add_child(lbl("Entry fee " + g.fmt(R.fee) + " CR   •   Prizes  1st " + g.fmt(R.prizes[0]) + "  2nd " + g.fmt(R.prizes[1]) + "  3rd " + g.fmt(R.prizes[2]) + " CR", 8, C_GOLD))
 	body.add_child(lbl("Missed hoop: +%.1f s   •   Hoops refill boost   •   Three hard impacts destroy the drone" % RS.MISS_PENALTY, 8, C_DIM))
 	body.add_child(spacer(6))
 	body.add_child(lbl("Racing drones in your hangar: %d" % int(c.drones), 16, C_TEXT if int(c.drones) > 0 else C_BAD))

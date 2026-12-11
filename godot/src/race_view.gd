@@ -196,8 +196,6 @@ func _process(dt: float):
 		prize = sim.settle(g.S)
 		if prize > 0.0:
 			g.earn(prize)
-		if sim.state == "finished" and g.get("goals") != null:
-			g.goals.on_race(int(sim.place))
 		if "--race-auto-exit" in OS.get_cmdline_user_args():
 			get_tree().create_timer(1.5).timeout.connect(finish_exit)
 	update_camera(dt)
@@ -662,7 +660,7 @@ class Hud extends Control:
 			y += 24
 			draw_string(f, Vector2(x, y), "The feed cut out. Nobody was aboard: it was a remote drone.", HORIZONTAL_ALIGNMENT_LEFT, 364, fs, Color(0.85, 0.88, 0.92))
 			y += 16
-			draw_string(f, Vector2(x, y), "Lost: one racing drone (%s CR to replace) and the %s CR entry fee." % [g.fmt(float(sim.RULES.drone)), g.fmt(sim.fee(g.S))], HORIZONTAL_ALIGNMENT_LEFT, 364, fs, Color(0.85, 0.88, 0.92))
+			draw_string(f, Vector2(x, y), "Lost: one racing drone (%s CR to replace) and the %s CR entry fee." % [g.fmt(float(sim.RULES.drone)), g.fmt(float(sim.RULES.fee))], HORIZONTAL_ALIGNMENT_LEFT, 364, fs, Color(0.85, 0.88, 0.92))
 			y += 16
 			draw_string(f, Vector2(x, y), "Racing drones left: %d" % int(c.drones), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.55, 0.62, 0.7))
 		else:
@@ -676,11 +674,11 @@ class Hud extends Control:
 				draw_string(f, Vector2(x + 250, y), view.fmt_t(float(r.time)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 				y += 14
 			y += 6
-			draw_string(f, Vector2(x, y), "Prize  +%s CR   (entry fee %s CR)" % [g.fmt(view.prize), g.fmt(sim.fee(g.S))], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffc457"))
+			draw_string(f, Vector2(x, y), "Prize  +%s CR   (entry fee %s CR)" % [g.fmt(view.prize), g.fmt(float(sim.RULES.fee))], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffc457"))
 			y += 14
 			draw_string(f, Vector2(x, y), "Hoops %d hit, %d missed  •  %d impacts" % [int(sim.drone.hoops_hit), int(sim.drone.hoops_missed), int(sim.drone.hits)], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.55, 0.62, 0.7))
 		var again: bool = sim.state == "finished" and sim.entry_lock(g.S) == ""
-		var hint := ("R  RACE AGAIN (%s CR)    •    " % g.fmt(sim.fee(g.S)) if again else "") + "ENTER  RETURN TO THE BELT"
+		var hint := ("R  RACE AGAIN (%s CR)    •    " % g.fmt(float(sim.RULES.fee)) if again else "") + "ENTER  RETURN TO THE BELT"
 		if g.touch:
 			hint = "TAP THE RIGHT SIDE TO RETURN"
 		draw_string(f, Vector2(box.position.x, box.end.y - 12), hint, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fs, Color(0.56, 0.86, 1.0))

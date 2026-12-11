@@ -431,25 +431,13 @@ static func career(S: Dictionary) -> Dictionary:
 			c[k] = 0.0
 	return c
 
-## Purse multiplier: the circuit's stakes grow with your corporation, so a
-## race stays worth flying late in the game. 1x until 250K CR earned, then
-## the square root of earnings (4x at 4M, 20x at 100M), capped at 25x.
-static func purse(S: Dictionary) -> float:
-	return clampf(sqrt(float(S.get("earned", 0.0)) / 250000.0), 1.0, 25.0)
-
-static func fee(S: Dictionary) -> float:
-	return roundf(float(RULES.fee) * purse(S))
-
-static func prize_for(S: Dictionary, place: int) -> float:
-	return roundf(float(RULES.prizes[clampi(place - 1, 0, 3)]) * purse(S))
-
 ## Why you can't race right now ("" when you can).
 static func entry_lock(S: Dictionary) -> String:
 	var c := career(S)
 	if int(c.drones) < 1:
 		return "You need a racing drone"
-	if float(S.credits) < fee(S):
-		return "Entry fee is " + str(int(fee(S))) + " CR"
+	if float(S.credits) < float(RULES.fee):
+		return "Entry fee is " + str(int(RULES.fee)) + " CR"
 	return ""
 
 static func buy_drone(S: Dictionary) -> bool:
@@ -466,9 +454,8 @@ static func pay_fee(S: Dictionary) -> bool:
 	if entry_lock(S) != "":
 		return false
 	var c := career(S)
-	var f := fee(S)
-	S.credits = float(S.credits) - f
-	c.spent = float(c.spent) + f
+	S.credits = float(S.credits) - float(RULES.fee)
+	c.spent = float(c.spent) + float(RULES.fee)
 	c.races = int(c.races) + 1
 	return true
 
@@ -481,7 +468,7 @@ func settle(S: Dictionary) -> float:
 		return 0.0
 	if state != "finished":
 		return 0.0     # abandoned mid-race: the fee is gone, the drone flies home
-	var prize := prize_for(S, place)
+	var prize := float(RULES.prizes[clampi(place - 1, 0, 3)])
 	c.prizes = float(c.prizes) + prize
 	if place == 1:
 		c.wins = int(c.wins) + 1

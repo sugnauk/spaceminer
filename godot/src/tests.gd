@@ -1490,10 +1490,10 @@ func test_racing():
 	ok(RS.buy_drone(g.S) and int(c.drones) == 1 and is_equal_approx(float(g.S.credits), 3000.0 - RS.RULES.drone), "buying a racing drone costs its price")
 	ok(RS.entry_lock(g.S) == "", "a drone and the fee let you race")
 	var cr0 := float(g.S.credits)
-	ok(RS.pay_fee(g.S) and is_equal_approx(float(g.S.credits), cr0 - RS.fee(g.S)), "the entry fee is paid at launch")
+	ok(RS.pay_fee(g.S) and is_equal_approx(float(g.S.credits), cr0 - RS.RULES.fee), "the entry fee is paid at launch")
 	r.place = 1
 	var prize: float = r.settle(g.S)
-	ok(is_equal_approx(prize, RS.prize_for(g.S, 1)) and int(c.wins) == 1 and int(c.drones) == 1, "a win pays first prize and keeps the drone")
+	ok(is_equal_approx(prize, RS.RULES.prizes[0]) and int(c.wins) == 1 and int(c.drones) == 1, "a win pays first prize and keeps the drone")
 	# crash: fly a fragile drone straight into an obstacle
 	var cr = RS.new(7)
 	cr.state = "race"
@@ -1902,8 +1902,8 @@ func test_ui_kit():
 	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "exchange", "K opens the Exchange hub at the buyer's guide")
 	g.ui.close()
 
-## Gameplay loops feed each other: every loop pays corp XP, racing stakes grow
-## with the corporation, and colonies and warships show up as goals.
+## Gameplay loops feed each other: every loop pays corp XP, and colonies and
+## warships show up as goals.
 func test_loops():
 	g.S.credits = 5.0e6
 	for i in range(g.db.res_count):
@@ -1959,14 +1959,7 @@ func test_loops():
 	var x1: float = xp.call()
 	g.galaxy.arrive(2)
 	ok(x1 > x0 and is_equal_approx(xp.call(), x1), "the first visit to a system pays XP, later visits don't")
-	# racing
-	var RS = preload("res://src/race_sim.gd")
-	g.S.earned = 0.0
-	ok(is_equal_approx(RS.purse(g.S), 1.0) and is_equal_approx(RS.fee(g.S), RS.RULES.fee), "racing stakes start at the base fee")
-	g.S.earned = 4.0e6
-	ok(is_equal_approx(RS.purse(g.S), 4.0) and is_equal_approx(RS.prize_for(g.S, 1), RS.RULES.prizes[0] * 4.0), "racing stakes grow with what the corporation has earned")
-	g.S.earned = 1.0e12
-	ok(is_equal_approx(RS.purse(g.S), 25.0), "racing stakes are capped")
+	# racing (the race views call on_race at the flag)
 	x0 = xp.call()
 	g.goals.on_race(1)
 	ok(xp.call() > x0, "finishing a race pays corp XP")
