@@ -89,6 +89,19 @@ Every vehicle that carries ore shows its hold outside the hull, and the hold vis
 - The old hull-mounted cargo pods are gone; the hold upgrades now show as a longer hopper train.
 - Tests check that the fill matches the hold, the resource shares, the interleaving, that a single unit of ore still shows, that every hauling vehicle has storage, and that a bigger hold tows more hoppers. Visuals were checked in captures with the `--gallery` and `--cargo <fraction>` developer flags, and frame time was unchanged.
 
+## Ring sectors and claims (factions stage 1)
+
+First stage of the factions, colonisation and combat design. Code: `godot/src/claims.gd`.
+
+- Each planet's ring is split into 12 sectors fixed in space around the planet; the belt turns through them. Sector 1 is the arc beside the station. The station's sector and its two neighbours start as yours (they cover everything the player ship can reach), so early play is unchanged.
+- Vehicles only pick rocks in sectors you own; the player ship can mine anywhere. Extraction platforms anchor only in owned sectors.
+- **Claim** (Industry window, Ring sectors): a new claim must border a sector you own. It costs 250 x (planet + 1)^1.3, x1.55 for each claim beyond the home three.
+- **Outpost:** a drop-off depot built in the middle of a claimed sector (2.5 x the depot price, scaled by planet), so vehicles working there unload nearby.
+- The ring shows sector borders and an ownership band (solid orange for yours, dashed grey for open), sector names when zoomed out, and a beacon pylon in each claimed sector.
+- Saves: `w.sectors` is created on first use, so older saves need no migration and start with the three home sectors. Offline throughput is unchanged.
+- Tests check the home sectors, the sector mapping, that vehicles only pick claimed rocks, claim adjacency, cost and escalation, outposts as drop-offs, and that claims survive a save. The clearance probe (bot claims next to its income) clears the first planet in about 43 min, in line with the 41 min before.
+- Dev flag `--claims` claims two extra sectors and builds an outpost for renders.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.

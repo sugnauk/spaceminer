@@ -7,6 +7,7 @@ const Rocks = preload("res://src/rocks.gd")
 const Ship = preload("res://src/ship.gd")
 const Fleet = preload("res://src/fleet.gd")
 const Fuel = preload("res://src/fuel.gd")
+const Claims = preload("res://src/claims.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -37,6 +38,7 @@ var economy
 var progress
 var saver
 var drawer
+var claims
 var audio
 var ui
 var bg
@@ -125,6 +127,7 @@ func _ready():
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
+	claims = Claims.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -184,6 +187,14 @@ func _ready():
 			if not int(args[i + 1]) in S.hull_owned:
 				S.hull_owned.append(int(args[i + 1]))
 			ship.compute()
+		if args[i] == "--claims":
+			# dev: two extra claimed sectors and an outpost, for renders
+			var c0 := float(S.credits)
+			S.credits = 1e9
+			claims.claim(int(S.current), 2)
+			claims.claim(int(S.current), 3)
+			claims.build_outpost(int(S.current), 2)
+			S.credits = c0
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":
