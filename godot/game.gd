@@ -75,6 +75,11 @@ const ACTION_NAMES := {
 func _ready():
 	smoke = "--smoke" in OS.get_cmdline_user_args() or "--test" in OS.get_cmdline_user_args()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	get_window().size_changed.connect(fit_window)
+	fit_window()
 	db = DB.new()
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
@@ -165,6 +170,17 @@ func demo():
 	rebuild_all()
 	for k in range(600):
 		sim_step(1.0 / 30.0)
+
+## Pixel-perfect scaling that fills any window: pick the largest integer
+## factor that keeps at least the 960x540 base view, then expand the view to
+## the window. Done in code because integer stretch letterboxes on the web.
+func fit_window():
+	var win := get_window()
+	var ws: Vector2i = win.size
+	if ws.x <= 0 or ws.y <= 0:
+		return
+	var k := maxi(1, floori(minf(ws.x / 960.0, ws.y / 540.0)))
+	win.content_scale_size = Vector2i(ws.x / k, ws.y / k)
 
 func rebuild_all():
 	for wi in range(S.worlds.size()):
