@@ -14,6 +14,8 @@ var font: FontFile
 var theme_res: Theme
 var root: Control
 var hud_left: Label
+var hud_panel: PanelContainer
+var top_bar: VBoxContainer
 var hud_ship: VBoxContainer
 var hud_sub: Label
 var title_sub: Label
@@ -244,6 +246,7 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 
 func build_hud():
 	var left := PanelContainer.new()
+	hud_panel = left
 	left.position = Vector2(8, 8)
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(left)
@@ -262,6 +265,7 @@ func build_hud():
 		lv.add_child(hbox([l, b, v]))
 	hud_ship = lv
 	var top := VBoxContainer.new()
+	top_bar = top
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.position.y = 8
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -342,8 +346,23 @@ func build_hud():
 	bp.visible = false
 	bottleneck.set_meta("panel", bp)
 
+## On the small touch layout the status panel fills the top-left, so the
+## planet title and tutorial line centre on the free space beside it.
+func place_top():
+	var cx: float = root.size.x / 2.0
+	if g.touch:
+		var lo: float = hud_panel.position.x + hud_panel.size.x + 6.0
+		var hi: float = right_col.global_position.x - 6.0
+		cx = (lo + hi) / 2.0
+		tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tut.custom_minimum_size.x = maxf(80.0, hi - lo)
+		tut.size.x = tut.custom_minimum_size.x
+		tut.position.x = cx - tut.size.x / 2.0
+	top_bar.position.x = cx - top_bar.size.x / 2.0
+
 func refresh_hud():
 	var S: Dictionary = g.S
+	place_top()
 	var cr := float(S.credits)
 	shown_credits = lerpf(shown_credits, cr, 0.25) if absf(cr - shown_credits) > 1.0 else cr
 	var cap: int = g.industry.storage_cap()
@@ -516,6 +535,8 @@ func apply_touch():
 		tut.anchor_bottom = 1.0
 		tut.offset_top = -56
 		tut.offset_bottom = -40
+		tut.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tut.custom_minimum_size.x = 0
 		tut.add_theme_font_size_override("font_size", 16)
 	tut.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var bp: Control = bottleneck.get_meta("panel")

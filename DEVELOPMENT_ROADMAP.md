@@ -2,7 +2,7 @@
 
 Status values: **Not started** · **In progress** · **Implemented** (the code runs in the game) · **Verified** (covered by an automated test, marked T, or a recorded render check, marked R).
 
-Automated tests live in `godot/src/tests.gd` and run with `godot --headless --path godot -- --smoke`. Render checks are xvfb captures of the running game (`--demo`, `--open <window>`, `--fire`, `--overlay`, `--zoom <z>` developer flags).
+Automated tests live in `godot/src/tests.gd` and run with `godot --headless --path godot -- --smoke`. Render checks are xvfb captures of the running game (`--demo`, `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--fps` developer flags).
 
 | # | Objective | Status | Notes |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Automated tests live in `godot/src/tests.gd` and run with `godot --headless --pa
 | 34 | Technology tree | Verified | 49 technologies in 7 branches with prerequisites, RP/blueprint costs and unique-blueprint gates. Prerequisite integrity and research are tested (T). |
 | 35 | Dynamic economy | Verified | Per-resource saturation, 60% floor, recovery, events, planetary demand. Tested (T). |
 | 36 | Contracts | Verified | Deliver, clear, rare and build contracts from 4 factions with credits, RP, blueprints, items and reputation. A test covers the delivery path end to end (T). |
-| 37 | Economic balancing | In progress | A scripted autoplay test checks early milestones. A perfect bot reaches first sale at ~27s, first equipment at ~2 min, first drone at ~3 min and a self-sustaining fleet at ~5-6 min; a human should take roughly twice as long, which is within the 1-2 / 3-5 / 5-10 / 15-25 minute targets. Planet-clearance time (30-60 min) and later game are not yet measured. |
+| 37 | Economic balancing | In progress | A scripted autoplay test checks early milestones. A perfect bot reaches first sale at ~27s, first equipment at ~2 min, first drone at ~3 min and a self-sustaining fleet at ~5-6 min; a human should take roughly twice as long, which is within the 1-2 / 3-5 / 5-10 / 15-25 minute targets. A planet-clearance probe (`-- --smoke --measure`, a bot that mines, sells and buys drones greedily) clears the first ring 25% at 17.5 min, 50% at 24 min, 90% at 38 min and 99% at 41 min; a human should take noticeably longer. The later game is not yet measured. |
 | 38 | Offline progression | Verified | Capped at 8h, limited by fleet mining and hauling throughput, real ore removal, storage and processing; detailed report on return. Tests check conservation, cap and no refill (T). |
 | 39 | Multiple solar systems | Verified | 5 systems with 5-8 planets each (30 planets), with jump permits. Tested (T). |
 | 40 | Galaxy map | Implemented | Galaxy and system zoom levels, planet thumbnails, clearance, vehicles, installations, resources, travel and permits (R). |
@@ -61,10 +61,11 @@ Automated tests live in `godot/src/tests.gd` and run with `godot --headless --pa
 
 Belts were small discs around the station and a planet cleared in about 10 minutes, so the layout changed:
 
-- The planet sits off to the side. Its ring is three times its old belt radius and holds six times as many rocks, and it turns slowly past the station.
+- The planet sits off to the side. Its ring is three times its old belt radius and holds twelve times as many rocks (about 1,000 on the first planet), and it turns slowly past the station. The clearance probe went from about 10 min to 41 min for the first planet.
 - Rings are generated when a planet is first reached, which keeps saves small. Unreached planets count as 0% cleared.
 - The next planet charts at 40% clearance (it was 75%).
 - **Relocate station** (Industry window) brings the richest remaining arc round to the station. It turns the ring rather than moving the station, so vehicles and structures stay with the base. Its cost scales with the planet. Tests check that ore is conserved and that ore comes back within reach.
+- **Orbital view:** zooming out past play distance tilts the camera into a Saturn-style oblique view centred on the planet. The world is squashed vertically, the planet is drawn round and lit in the tilted frame, and it hides the far side of the ring and anything on it. Play stays top-down when zoomed in, and mouse and touch input go through the game node's transform so aiming and waypoints stay correct while tilted.
 - Save version 5 regenerates each reached planet in the new layout. It removes whole rocks until the planet's clearance matches what it was before, and keeps loose ore, vehicles with their cargo, and structures. A test checks the carry-over on a legacy save.
 
 ## Starting-point audit

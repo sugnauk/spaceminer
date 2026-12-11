@@ -55,4 +55,4 @@ godot --headless --path godot -- --smoke
 
 Runs about 290 checks: content counts, generation, orbits, ore conservation through destruction, formations, delivery, processing, the market, contracts, every weapon, energy and heat, flight modes, fleet AI, save/backup/migration, offline progression, progression purchases, planets and permits, a 500-unit / 3000-rock stress frame, and a scripted autoplay that measures early milestone times.
 
-Developer flags for screenshots: `-- --demo` (a running mid-game operation), `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--dock` (arrive at the hub with a full hold to watch the crusher), `--at <structure key>` (park beside a structure, e.g. `--at depot`), `--planet <n>` (jump to planet n).
+Developer flags for screenshots: `-- --demo` (a running mid-game operation), `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--dock` (arrive at the hub with a full hold to watch the crusher), `--at <structure key>` (park beside a structure, e.g. `--at depot`), `--planet <n>` (jump to planet n), `--fps` (print the average frame time). Zoom below 0.3 (for example `--zoom 0.1`) to see the tilted orbital view.
