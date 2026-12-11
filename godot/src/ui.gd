@@ -8,6 +8,7 @@ const Minimap = preload("res://src/minimap.gd")
 const Preview = preload("res://src/preview.gd")
 const Galaxy = preload("res://src/galaxy_map.gd")
 const Touch = preload("res://src/touch.gd")
+const Style = preload("res://src/ui_style.gd")
 
 var g
 var font: FontFile
@@ -66,8 +67,12 @@ const C_GOOD := Color("#8fe07a")
 const C_STEEL := Color("#3d4859")
 const C_GUN := Color("#1c232e")
 const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
+const C_STEEL_LIGHT := Color("#566377")
+## Hub icon for each command window (see ui_style.gd ICONS).
+const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"]]
+	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -79,7 +84,10 @@ class Bar extends Control:
 		draw_rect(r, back)
 		var w := (size.x - 2.0) * clampf(value, 0.0, 1.0)
 		if w > 0.0:
-			draw_rect(Rect2(Vector2.ONE, Vector2(w, size.y - 2.0)), col.darkened(0.25))
+			# neon bloom around the lit segment
+			draw_rect(Rect2(Vector2(-1, -2), Vector2(w + 4.0, size.y + 4.0)), Color(col.r, col.g, col.b, 0.18))
+			draw_rect(Rect2(Vector2(0, -1), Vector2(w + 2.0, size.y + 2.0)), Color(col.r, col.g, col.b, 0.22))
+			draw_rect(Rect2(Vector2.ONE, Vector2(w, size.y - 2.0)), col.darkened(0.1))
 			draw_rect(Rect2(Vector2.ONE, Vector2(w, maxf(1.0, (size.y - 2.0) * 0.45))), col)
 			# soft emissive bloom at the leading edge
 			draw_rect(Rect2(Vector2(1.0 + w - 2.0, 1.0), Vector2(2.0, size.y - 2.0)), col.lightened(0.5))
@@ -88,7 +96,7 @@ class Bar extends Control:
 		while x < size.x - 1.0:
 			draw_rect(Rect2(Vector2(x, 1), Vector2(1, size.y - 2)), Color(0, 0, 0, 0.45))
 			x += step
-		draw_rect(r, Color("#3d4859"), false, 1.0)
+		draw_rect(r, Color(0.24, 0.91, 1.0, 0.35), false, 1.0)
 
 func _init(game):
 	g = game
@@ -133,6 +141,7 @@ func _ready():
 var ui_font: Font
 var ui_bold: Font
 var ui_title: Font
+var ui_caps: Font
 var tab_btns := {}
 
 ## Interface text sizes. The layout was built on the 5x7 pixel font's
@@ -168,43 +177,16 @@ func make_fonts():
 	exo.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 850}
 	exo.fallbacks = fb
 	ui_title = exo
+	# tracked-out bold caps for section headers and labels
+	var caps := FontVariation.new()
+	caps.base_font = bold
+	caps.spacing_glyph = 2
+	ui_caps = caps
 
 ## Chamfered industrial frame drawn into a 9-patch: gunmetal plate, steel
 ## keyline, cut top-left and bottom-right corners, optional orange corner tab.
 func plate(fill_top: Color, fill_bot: Color, edge: Color, tab: Color = Color(0, 0, 0, 0), cut := 5, margin := 6.0) -> StyleBoxTexture:
-	var n := 24
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in range(n):
-		var fill := fill_top.lerp(fill_bot, float(y) / float(n - 1))
-		for x in range(n):
-			# outside the chamfers stays clear
-			if x + y < cut or (n - 1 - x) + (n - 1 - y) < cut:
-				continue
-			var on_edge := x == 0 or y == 0 or x == n - 1 or y == n - 1 or x + y == cut or (n - 1 - x) + (n - 1 - y) == cut
-			img.set_pixel(x, y, edge if on_edge else fill)
-	if tab.a > 0.0:
-		# orange accent on the cut corner and along the top edge
-		for k in range(cut + 1):
-			img.set_pixel(k, cut - k, tab)
-			if cut - k + 1 < n:
-				img.set_pixel(k, cut - k + 1, tab)
-		for x in range(cut, cut + 6):
-			img.set_pixel(x, 0, tab)
-			img.set_pixel(x, 1, tab)
-	var st := StyleBoxTexture.new()
-	st.texture = ImageTexture.create_from_image(img)
-	st.texture_margin_left = 8
-	st.texture_margin_right = 8
-	st.texture_margin_top = 8
-	st.texture_margin_bottom = 8
-	st.content_margin_left = margin
-	st.content_margin_right = margin
-	st.content_margin_top = margin * 0.55
-	st.content_margin_bottom = margin * 0.55
-	st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	return st
+	return Style.plate(fill_top, fill_bot, edge, tab, cut, margin)
 
 func sb(bg: Color, border: Color, bw := 2, margin := 6) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -225,15 +207,15 @@ func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = ui_font
 	t.default_font_size = fs(8)
-	var panel := plate(Color(0.08, 0.1, 0.14, 0.97), Color(0.04, 0.055, 0.08, 0.97), C_STEEL, C_ACC, 6, 8)
+	var panel := Style.panel(C_ACC, 8)
 	t.set_stylebox("panel", "PanelContainer", panel)
 	t.set_stylebox("panel", "Panel", panel)
 	# larger padding on touch screens gives finger-sized targets
 	var m := 10.0 if g.touch else 7.0
-	var b_norm := plate(Color("#2a323f"), Color("#1a2029"), Color("#4b5768"), Color(0, 0, 0, 0), 4, m)
-	var b_hover := plate(Color("#343e4d"), Color("#222a35"), C_ACC, C_ACC, 4, m)
-	var b_press := plate(Color("#6a3c10"), Color("#3c220a"), C_ACC, C_GOLD, 4, m)
-	var b_off := plate(Color("#151a22"), Color("#11151c"), Color("#283040"), Color(0, 0, 0, 0), 4, m)
+	var b_norm := Style.button("normal", C_ACC, m)
+	var b_hover := Style.button("hover", C_ACC, m)
+	var b_press := Style.button("pressed", C_ACC, m)
+	var b_off := Style.button("disabled", C_ACC, m)
 	for k in ["Button", "OptionButton"]:
 		t.set_stylebox("normal", k, b_norm)
 		t.set_stylebox("hover", k, b_hover)
@@ -243,8 +225,8 @@ func make_theme() -> Theme:
 		t.set_stylebox("focus", k, StyleBoxEmpty.new())
 		t.set_color("font_color", k, C_TEXT)
 		t.set_color("font_hover_color", k, Color.WHITE)
-		t.set_color("font_pressed_color", k, Color.WHITE)
-		t.set_color("font_hover_pressed_color", k, Color.WHITE)
+		t.set_color("font_pressed_color", k, Style.INK)
+		t.set_color("font_hover_pressed_color", k, Style.INK)
 		t.set_color("font_disabled_color", k, Color("#5a6472"))
 		t.set_font("font", k, ui_bold)
 	t.set_color("font_color", "Label", C_TEXT)
@@ -275,6 +257,20 @@ func make_theme() -> Theme:
 	return t
 
 # ------------------------------------------------------------- helpers
+
+## Purchases happen only at a trade exchange, in person. Away from one, a buy
+## button becomes a route button: autopilot to the nearest exchange and arrive
+## at the shop (zone) that sells it. Free actions (fitting owned gear, flying
+## an owned hull) stay available everywhere.
+func shop_gate(b: Button, zone: String, purchase: bool, price := "") -> Button:
+	if not purchase or g.exchange == null or g.exchange.can_buy():
+		return b
+	var name: String = g.exchange.zone_name(zone)
+	var r := btn((price + "  ›  " if price != "" else "") + "Route to " + name, func(): g.exchange.route_to(zone), false,
+		"Sold in person at a trade exchange (" + name + "). Click to autopilot to the nearest one and dock at the shop.", 8)
+	r.custom_minimum_size = b.custom_minimum_size
+	r.add_theme_color_override("font_color", C_CYAN)
+	return r
 
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
@@ -335,13 +331,24 @@ func icon(t: Texture2D, scale := 2.0) -> TextureRect:
 
 ## Section heading in the concept-sheet style: orange "//" and caps.
 func header(text: String) -> Label:
-	var l := lbl("//  " + text.to_upper(), 16, C_ACC)
+	var l := lbl(text.to_upper(), 16, C_ACC)
+	l.add_theme_font_override("font", ui_caps)
+	l.add_theme_stylebox_override("normal", Style.section_line())
+	l.add_theme_color_override("font_shadow_color", Color(C_ACC.r, C_ACC.g, C_ACC.b, 0.4))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+	l.add_theme_constant_override("shadow_outline_size", 5)
 	return l
 
 ## Big display text in the logo's heavy italic face.
 func title_lbl(text: String, size := 32, col := Color.WHITE) -> Label:
 	var l := lbl(text, size, col)
 	l.add_theme_font_override("font", ui_title)
+	# neon halo: a soft shadow outline in the glow colour
+	l.add_theme_color_override("font_shadow_color", Color(Style.NEON.r, Style.NEON.g, Style.NEON.b, 0.45) if col == Color.WHITE else Color(col.r, col.g, col.b, 0.4))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+	l.add_theme_constant_override("shadow_outline_size", 7)
 	return l
 
 ## The BELTBREAKER wordmark (assets/brand/logo.png, built by tools/brand.py).
@@ -432,9 +439,17 @@ func build_hud():
 	for t in TABS:
 		var b := btn(t[1] + " [" + t[2] + "]", func(): toggle(t[0]), false, "", 8)
 		b.custom_minimum_size.x = 176
+		b.icon = Style.icon(TAB_ICONS.get(t[0], "alert"), C_ACC, 2)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		dock.add_child(b)
-	dock.add_child(btn("Overlay [O]", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8))
-	dock.add_child(btn("Menu [Esc]", func(): escape(), false, "", 8))
+	var ob := btn("Overlay [O]", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8)
+	ob.icon = Style.icon("overlay", C_ACC, 2)
+	ob.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	dock.add_child(ob)
+	var mb := btn("Menu [Esc]", func(): escape(), false, "", 8)
+	mb.icon = Style.icon("menu", C_ACC, 2)
+	mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	dock.add_child(mb)
 	notes = VBoxContainer.new()
 	notes.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	notes.position = Vector2(10, -150)
@@ -758,9 +773,14 @@ func build_window():
 	win.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	win_title = title_lbl("", 16, Color.WHITE)
-	win_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# white armour title plate with the corp accent bar
+	win_title = title_lbl("", 16, Style.INK)
+	win_title.add_theme_stylebox_override("normal", Style.title_plate(C_ACC))
+	win_title.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
 	top.add_child(win_title)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
 	win_credits = lbl("", 8, C_GOLD)
 	top.add_child(win_credits)
 	top.add_child(btn("X", func(): close(), false, "Close [Esc]", 16))
@@ -797,7 +817,7 @@ func toggle(t: String):
 
 func open(t: String):
 	tab = t
-	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military", "colonies"]:
+	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military", "colonies", "goals"]:
 		last_tab = t
 	win.show()
 	refresh()
@@ -829,16 +849,18 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
-	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+	win_title.text = str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
 		if k == tab:
-			tb.add_theme_stylebox_override("normal", theme_res.get_stylebox("pressed", "Button"))
-			tb.add_theme_stylebox_override("hover", theme_res.get_stylebox("pressed", "Button"))
+			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, true))
+			tb.add_theme_stylebox_override("hover", Style.tab_line(C_ACC, true))
+			tb.add_theme_color_override("font_color", Color.WHITE)
 		else:
-			tb.remove_theme_stylebox_override("normal")
-			tb.remove_theme_stylebox_override("hover")
+			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, false))
+			tb.add_theme_stylebox_override("hover", Style.tab_line(C_STEEL_LIGHT, true))
+			tb.add_theme_color_override("font_color", C_DIM)
 	match tab:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
@@ -850,6 +872,8 @@ func refresh():
 		"factions": build_factions()
 		"military": build_military()
 		"colonies": build_colonies()
+		"goals": build_goals()
+		"racing": build_racing()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -864,7 +888,7 @@ func build_upgrades():
 		var lvl := int(g.S.upgrades[u.key])
 		var cost: int = g.price(u.base, u.grow, lvl)
 		var maxed := lvl >= int(u.max)
-		var b := btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost)
+		var b := shop_gate(btn(("MAX" if maxed else g.fmt(cost) + " CR"), func(): g.buy_upgrade(u.key), maxed or float(g.S.credits) < cost), "outfit", not maxed, g.fmt(cost) + " CR")
 		b.custom_minimum_size.x = 140
 		var info := vbox([lbl(u.name + "  Lv " + str(lvl) + "/" + str(int(u.max)), 16), lbl(u.desc, 8, C_DIM)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -932,7 +956,7 @@ func build_shipyard():
 		var owned2: bool = g.S.hull_owned.has(sel_hull)
 		var mats: Dictionary = h.get("mats", {})
 		var label = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel_hull)) + " CR" + ("" if mats.is_empty() else " + " + g.db.mats_text(mats))
-		mid.add_child(btn(label, func(): g.select_hull(sel_hull), lock != "" or (not owned2 and not g.industry.can_pay(g.hull_cost(sel_hull), mats)), g.industry.missing_text(g.hull_cost(sel_hull), mats)))
+		mid.add_child(shop_gate(btn(label, func(): g.select_hull(sel_hull), lock != "" or (not owned2 and not g.industry.can_pay(g.hull_cost(sel_hull), mats)), g.industry.missing_text(g.hull_cost(sel_hull), mats)), "yard", not owned2, label))
 		if lock != "":
 			mid.add_child(lbl(lock, 8, C_BAD))
 	# mastery
@@ -977,7 +1001,7 @@ func build_shipyard():
 		var mats2: Dictionary = e.get("mats", {})
 		var price_t = "ACTIVE" if i == curi else ("Fit" if owned3 else g.fmt(float(e.cost)) + " CR" + ("" if mats2.is_empty() else " + mats"))
 		var tip2: String = e.desc + "\n" + eq_summary(sel_slot, e) + ("\nCost: " + g.db.mats_text(mats2) if not mats2.is_empty() else "") + ("\n" + lk if lk != "" else "")
-		var eb := btn(price_t, func(): g.equip(sel_slot, i), i == curi or lk != "" or (not owned3 and not g.industry.can_pay(float(e.cost), mats2)), tip2, 8)
+		var eb := shop_gate(btn(price_t, func(): g.equip(sel_slot, i), i == curi or lk != "" or (not owned3 and not g.industry.can_pay(float(e.cost), mats2)), tip2, 8), "gear", not owned3 and lk == "", str(price_t))
 		eb.custom_minimum_size.x = 92
 		var info := vbox([lbl(e.name, 8, C_GOLD if i == curi else (C_TEXT if lk == "" else C_DIM)), wrap_lbl(eq_summary(sel_slot, e), 8, C_DIM, 220), wrap_lbl(eq_delta(sel_slot, items[curi], e), 8, Color("#9fe8ff"), 220)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1072,7 +1096,7 @@ func build_fleet_tab():
 		var cost: int = g.unit_cost(k)
 		var lock: String = g.unit_lock(k)
 		var mats: Dictionary = u.get("mats", {})
-		var b := btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8)
+		var b := shop_gate(btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8), "fleet", lock == "", g.fmt(cost) + " CR")
 		b.custom_minimum_size.x = 120
 		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
 		var inf := vbox([lbl(u.name + "  ×" + str(counts.get(k, 0)), 8, C_TEXT if lock == "" else C_DIM), wrap_lbl(u.desc, 8, C_DIM, 300), lbl(stats + ("   " + lock if lock != "" else ""), 8, C_BAD if lock != "" else C_DIM)])
@@ -1151,7 +1175,7 @@ func build_industry():
 	for b in g.db.data.STRUCTURES:
 		var ok: bool = g.industry.can_build(b.key)
 		var tip: String = b.desc + ("" if ok else "\nRequires research: " + g.db.tech_by_key[b.research].name)
-		var bt := btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8)
+		var bt := shop_gate(btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8), "modules", ok, b.name + "\n" + g.fmt(float(b.cost)) + " CR")
 		bt.custom_minimum_size = Vector2(190, 34)
 		grid.add_child(bt)
 	body.add_child(grid)
@@ -1272,6 +1296,41 @@ func build_factions():
 	dip_ui.build_factions(body)
 
 var war_fleet := 0
+
+## Goals window: galaxy share, victory paths, milestones and the war arc.
+func build_goals():
+	var eg = g.endgame
+	var share: float = eg.galaxy_share()
+	body.add_child(wrap_lbl("Galaxy share is the main measure of your corporation: the part of every ring sector in the galaxy that you hold. Milestones mark progress in eight areas. Each victory path can be won once, and you can keep playing after winning.", 8, C_DIM, 760))
+	var sb := bar(300, 10, C_GOLD)
+	sb.value = share
+	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body.add_child(hbox([lbl("Galaxy share %.1f%%" % (share * 100.0), 16, C_GOLD), sb]))
+	body.add_child(header("VICTORY PATHS"))
+	for p in eg.PATHS:
+		var pb := bar(220, 8, Color("#7be07b") if eg.won(p) else C_GOLD)
+		pb.value = eg.path_progress(p)
+		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var nm: String = str(eg.PATHS[p].name) + ("  (WON)" if eg.won(p) else "  %d%%" % int(eg.path_progress(p) * 100.0))
+		var info := vbox([lbl(nm, 8, Color("#7be07b") if eg.won(p) else C_TEXT), wrap_lbl(str(eg.PATHS[p].desc), 8, C_DIM, 460)])
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(hbox([info, pb]))
+	body.add_child(header("MILESTONES  •  %d of %d" % [eg.milestone_count(), eg.CATS.size() * 3]))
+	for cat in eg.CATS:
+		var parts: Array = []
+		for t in range(3):
+			var m: Array = eg.MILESTONES[cat][t]
+			parts.append(("✓ " if eg.reached(cat, t) else "○ ") + str(m[1]))
+		body.add_child(hbox([lbl(str(eg.CAT_NAMES[cat]), 8, C_TEXT), lbl("   ".join(parts), 8, C_GOLD if eg.tier_of(cat) > 0 else C_DIM)]))
+	var a: Dictionary = eg.state().arc
+	body.add_child(header("VHARR INCURSION"))
+	var txt := "Quiet for now. The Vharr launch a major offensive once your territory grows large."
+	if a.get("done", false):
+		txt = "Broken. The Vharr offensive was defeated."
+	elif not a.is_empty():
+		txt = "Under way against %s: wave %d of %d%s." % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, eg.ARC_WAVES, " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
+	body.add_child(wrap_lbl(txt, 8, C_TEXT, 760))
+	body.add_child(wrap_lbl("Concord relic sites: %d recovered. Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate." % int(g.S.stats.get("relics", 0)), 8, C_DIM, 760))
 
 ## Colonies window: found a colony from a template, raise hubs, set taxes.
 func build_colonies():
@@ -1540,58 +1599,208 @@ func build_market():
 
 # ------------------------------------------------------------- galaxy tab
 
+## Strategic map view state (overlay, zoom, pan, selection); kept across
+## window rebuilds so orders don't reset the map.
+var gmap := {}
+
 func build_galaxy():
+	galaxy_ctrl = Galaxy.new(g)     # first: it reads dev flags into gmap
+	var bar := HBoxContainer.new()
+	body.add_child(bar)
+	var cur_ov := str(gmap.get("overlay", "territory"))
+	for o in Galaxy.OVERLAYS:
+		var ok: String = o
+		var b := btn(Galaxy.OVERLAY_NAMES[o], func(): gmap.overlay = ok, false, "Map overlay: " + Galaxy.OVERLAY_NAMES[o], 8)
+		if o == cur_ov:
+			b.add_theme_stylebox_override("normal", theme_res.get_stylebox("pressed", "Button"))
+			b.add_theme_color_override("font_color", C_GOLD)
+		bar.add_child(b)
 	var h := HBoxContainer.new()
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(h)
-	galaxy_ctrl = Galaxy.new(g)
-	galaxy_ctrl.custom_minimum_size = Vector2(560, 380)
+	# size from the window itself: the scroll area may not be laid out yet
+	var avail: Vector2 = win.size - Vector2(24, 60) if win.size.x > 100 else Vector2(900, 460)
+	galaxy_ctrl.custom_minimum_size = Vector2(maxf(560.0, avail.x - 320.0), maxf(360.0, avail.y - 46.0))
 	galaxy_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(galaxy_ctrl)
+	# the side panel scrolls on its own so a long panel never stretches the map
+	var side_scroll := ScrollContainer.new()
+	side_scroll.custom_minimum_size = Vector2(300, galaxy_ctrl.custom_minimum_size.y)
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	h.add_child(side_scroll)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 250
-	h.add_child(side)
+	side.custom_minimum_size.x = 286
+	side_scroll.add_child(side)
 	galaxy_ctrl.on_select = func(): fill_galaxy_side(side)
 	fill_galaxy_side(side)
+
+func galaxy_share_line() -> String:
+	var parts: Array = ["You %.1f%%" % (g.galaxy.share("player") * 100.0)]
+	for d in g.factions.DEFS:
+		parts.append("%s %.0f%%" % [d.short, g.galaxy.share(d.key) * 100.0])
+	return "  ".join(parts)
 
 func fill_galaxy_side(side: VBoxContainer):
 	for c in side.get_children():
 		c.queue_free()
 	var si: int = galaxy_ctrl.sys_sel
 	var s: Dictionary = g.db.systems[si]
-	side.add_child(lbl(s.name.to_upper(), 16, Color(s.star)))
-	side.add_child(wrap_lbl(s.desc, 8, C_DIM, 240))
-	if not g.progress.system_open(si):
-		var p: Dictionary = g.db.PERMITS[si]
-		side.add_child(lbl("JUMP PERMIT REQUIRED", 8, C_BAD))
-		side.add_child(wrap_lbl(g.fmt(float(p.credits)) + " CR + " + g.db.mats_text(p.mats), 8, C_TEXT, 240))
-		var reachable: bool = int(s.first) <= int(g.S.unlocked) - 1
-		side.add_child(btn("Buy jump permit", func(): g.progress.buy_permit(si); fill_galaxy_side(side), not reachable or not g.industry.can_pay(float(p.credits), p.mats),
-			"Chart the previous system's last planet first" if not reachable else g.industry.missing_text(float(p.credits), p.mats), 8))
-	var pi: int = galaxy_ctrl.planet_sel
-	if pi >= 0:
-		var pl: Dictionary = g.db.planets[pi]
-		var w: Dictionary = g.S.worlds[pi]
-		side.add_child(spacer())
-		side.add_child(lbl(pl.name.to_upper(), 16, C_GOLD))
-		side.add_child(lbl(str(pl.env.get("label", "")) + " • hardness " + str(pl.hard), 8, C_TEXT))
-		side.add_child(wrap_lbl(str(pl.env.get("desc", "")), 8, C_DIM, 240))
-		side.add_child(lbl(str(int(g.rocks.clearance(pi) * 100)) + "% cleared • " + str(w.rocks.size()) + " rocks left", 8, C_TEXT))
-		side.add_child(lbl(str(w.units.size()) + " vehicles • " + str(w.structures.size()) + " installations", 8, C_TEXT))
-		var f: Dictionary = g.industry.flow_of(pi)
-		side.add_child(lbl("Production: " + str(snappedf(float(f.r_delivered), 0.1)) + " ore/s delivered", 8, C_TEXT))
+	var here: int = g.db.system_of(int(g.S.current))
+	var kn: int = g.galaxy.known(si)
+	side.add_child(lbl("GALAXY SHARE", 8, C_DIM))
+	side.add_child(wrap_lbl(galaxy_share_line(), 8, C_TEXT, 280))
+	side.add_child(spacer(4))
+	if kn < 1:
+		side.add_child(lbl("UNCHARTED SYSTEM", 16, C_DIM))
+		side.add_child(wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, C_DIM, 280))
+		return
+	side.add_child(lbl(str(s.name).to_upper(), 16, Color(s.star)))
+	side.add_child(lbl(g.galaxy.archetype_label(si), 8, C_CYAN))
+	side.add_child(wrap_lbl(str(s.desc), 8, C_DIM, 280))
+	var o: String = g.galaxy.owner(si)
+	var otxt := "Owner: "
+	if o == "player":
+		otxt += "you"
+	elif o == "":
+		otxt += "unclaimed" if str(s.archetype) != "commercial" else "neutral free port"
+	else:
+		otxt += str(g.factions.def(o).name) + " (" + g.factions.tier(o) + ")"
+	side.add_child(lbl(otxt, 8, galaxy_ctrl.owner_color(o)))
+	if bool(s.protected) and not g.db.is_home(si):
+		side.add_child(lbl("Protected home region: it cannot fall", 8, C_DIM))
+	if bool(s.capital) and not g.db.is_home(si):
+		side.add_child(lbl("Faction capital", 8, C_GOLD))
+	var vals: Array = []
+	for x in g.db.systems:
+		vals.append(float(x.value))
+	vals.sort()
+	vals.reverse()
+	var rank := vals.find(g.galaxy.value(si)) + 1
+	side.add_child(lbl("Strategic value %d  (#%d of %d)" % [int(g.galaxy.value(si)), rank, vals.size()], 8, C_TEXT))
+	var hp: int = g.galaxy.hops(here, si)
+	side.add_child(lbl("You are here" if si == here else ("%d jumps from here" % hp if hp >= 0 else "No known route"), 8, C_ACC if si == here else C_TEXT))
+	var gs: Dictionary = g.galaxy.state()
+	var gar := float(gs.strength.get(str(si), 0.0))
+	var th: float = g.gsim.threat(si)
+	if gar > 0.5 or th > 0.5:
+		side.add_child(lbl("Garrison %d   •   threat %d" % [int(gar), int(th)], 8, C_BAD if th > gar else C_TEXT))
+	if gs.contested.has(str(si)):
+		var c: Dictionary = gs.contested[str(si)]
+		side.add_child(lbl("CONTESTED: %s attack %s (%d vs %d)" % [g.factions.def(str(c.att)).get("short", c.att), g.factions.def(str(c.get("def", ""))).get("short", "?"), int(c.s), int(gar)], 8, C_BAD))
+	if kn >= 2:
 		var names: Array = []
-		for r in pl.resources:
-			var nm: String = g.db.res(int(r)).name
-			if not names.has(nm):
-				names.append(nm)
-		side.add_child(wrap_lbl("Resources: " + ", ".join(names), 8, C_DIM, 240))
-		if g.progress.planet_open(pi) and pi != int(g.S.current):
+		var best := 0
+		for pi in g.galaxy.planets_of(si):
+			for r in g.db.planets[pi].resources:
+				var nm: String = g.db.res(int(r)).name
+				if not names.has(nm):
+					names.append(nm)
+				best = maxi(best, g.db.rarity(int(r)))
+		side.add_child(lbl("%d planets  •  best find: %s" % [int(s.count), g.db.data.RARITY[best]], 8, g.db.rarity_color(best)))
+		side.add_child(wrap_lbl("Resources: " + ", ".join(names), 8, C_DIM, 280))
+	else:
+		side.add_child(lbl("%d planets, not surveyed" % int(s.count), 8, C_DIM))
+	# ---- orders
+	side.add_child(spacer(4))
+	side.add_child(lbl("ORDERS", 8, C_DIM))
+	if si != here:
+		var jlock := ""
+		if not g.progress.system_open(si):
+			jlock = "Needs a jump permit"
+		elif g.galaxy.route(here, si).is_empty():
+			jlock = "No route through open systems"
+		elif g.galaxy.entry_planet(si) < 0:
+			jlock = "No open planet there yet"
+		side.add_child(btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
+			close()
+			g.galaxy.jump(si), jlock != "", jlock, 8))
+	if not g.progress.system_open(si):
+		var pm: Dictionary = g.galaxy.permit(si)
+		var plock: String = g.galaxy.permit_lock(si)
+		side.add_child(wrap_lbl("Jump permit: " + g.fmt(float(pm.credits)) + " CR + " + g.db.mats_text(pm.mats), 8, C_TEXT, 280))
+		side.add_child(btn("Buy jump permit", func(): g.galaxy.buy_permit(si), plock != "" or not g.industry.can_pay(float(pm.credits), pm.mats),
+			plock if plock != "" else g.industry.missing_text(float(pm.credits), pm.mats), 8))
+	if kn < 2:
+		var slock: String = g.galaxy.survey_lock(si)
+		var sc: float = g.galaxy.survey_cost(si)
+		side.add_child(btn("Send survey probe (" + g.fmt(sc) + " CR)", func(): g.galaxy.survey(si), slock != "" or float(g.S.credits) < sc, slock, 8))
+	if galaxy_ctrl.zoom_target < 0.5:
+		side.add_child(btn("Open system view", func(): galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
+	else:
+		side.add_child(btn("Back to galaxy map", func(): galaxy_ctrl.close_system(), false, "Or scroll out", 8))
+	# ---- planet
+	var pi: int = galaxy_ctrl.planet_sel
+	if pi < 0 or g.db.system_of(pi) != si or kn < 2:
+		return
+	var pl: Dictionary = g.db.planets[pi]
+	var w: Dictionary = g.S.worlds[pi]
+	side.add_child(spacer())
+	side.add_child(lbl(pl.name.to_upper(), 16, C_GOLD))
+	side.add_child(lbl(str(pl.env.get("label", "")) + " • hardness " + str(pl.hard), 8, C_TEXT))
+	side.add_child(wrap_lbl(str(pl.env.get("desc", "")), 8, C_DIM, 280))
+	side.add_child(lbl(str(int(g.rocks.clearance(pi) * 100)) + "% cleared • " + str(w.rocks.size()) + " rocks left", 8, C_TEXT))
+	side.add_child(lbl(str(w.units.size()) + " vehicles • " + str(w.structures.size()) + " installations", 8, C_TEXT))
+	var f: Dictionary = g.industry.flow_of(pi)
+	side.add_child(lbl("Production: " + str(snappedf(float(f.r_delivered), 0.1)) + " ore/s delivered", 8, C_TEXT))
+	var pnames: Array = []
+	for r in pl.resources:
+		var nm2: String = g.db.res(int(r)).name
+		if not pnames.has(nm2):
+			pnames.append(nm2)
+	side.add_child(wrap_lbl("Resources: " + ", ".join(pnames), 8, C_DIM, 280))
+	var open: bool = g.progress.planet_open(pi)
+	if pi == int(g.S.current):
+		side.add_child(lbl("You are here.", 8, C_ACC))
+	elif open:
+		if si == here:
 			side.add_child(btn("Travel here", func(): g.travel(pi); close(), false, "", 16))
-		elif pi == int(g.S.current):
-			side.add_child(lbl("You are here.", 8, C_ACC))
 		else:
-			side.add_child(lbl("Locked: clear 40% of the previous ring.", 8, C_BAD))
+			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
+			side.add_child(btn("Jump here", func():
+				close()
+				g.galaxy.jump(si, pi), tl != "", tl, 16))
+	elif g.db.is_home(si):
+		side.add_child(lbl("Locked: clear 40% of the previous ring.", 8, C_BAD))
+	else:
+		side.add_child(lbl("Locked: buy this system's jump permit.", 8, C_BAD))
+	if not open:
+		return
+	# fleet order: send a whole fleet from the current planet here
+	if pi != int(g.S.current):
+		var cw: Dictionary = g.world()
+		var fnames: Array = ["Relocate fleet here…"]
+		var counts: Array = []
+		for fi in range(g.S.fleets.size()):
+			var n := 0
+			for x in cw.units:
+				if int(x.get("fleet", 0)) == fi and not x.get("companion", false):
+					n += 1
+			counts.append(n)
+			fnames.append("%s (%d)" % [g.S.fleets[fi].name, n])
+		var cur_wi := int(g.S.current)
+		side.add_child(option(fnames, 0, func(i):
+			if i <= 0:
+				return
+			var moved := 0
+			for x in cw.units.duplicate():
+				if int(x.get("fleet", 0)) == i - 1 and not x.get("companion", false):
+					g.fleet.relocate(x, cur_wi, pi)
+					moved += 1
+			g.notify("%d vehicles of %s relocating to %s" % [moved, g.S.fleets[i - 1].name, pl.name])))
+	# colony order: claim the next free sector bordering yours
+	if not w.get("stub", false):
+		var k_free := -1
+		var klock := ""
+		for k in range(g.claims.sectors(pi).size()):
+			var lk: String = g.claims.claim_lock(pi, k)
+			if lk == "" or lk == "Not enough credits":
+				k_free = k
+				klock = lk
+				break
+		if k_free >= 0:
+			var cc: float = g.claims.claim_cost(pi)
+			side.add_child(btn("Claim next free sector (" + g.fmt(cc) + " CR)", func(): g.claims.claim(pi, k_free), klock != "", klock if klock != "" else "Claims sector %d of %s" % [k_free + 1, pl.name], 8))
+		else:
+			side.add_child(lbl("No claimable sector borders yours here.", 8, C_DIM))
 
 # ------------------------------------------------------ settings and menu
 
@@ -1641,6 +1850,8 @@ func build_settings():
 		g.saver.save_settings()
 		g.set_touch(g.detect_touch()))]))
 	body.add_child(btn("Restart tutorial", func(): g.S.tutorial = 0; g.settings.tutorial = true, false, "", 8))
+	body.add_child(header("Progress"))
+	body.add_child(btn("Reset progress…", func(): confirm_reset(), false, "Erase your save and start a new game", 8))
 	body.add_child(header("Controls (click to rebind)"))
 	for a in g.ACTIONS:
 		var ev: Array = InputMap.action_get_events(a)
@@ -1652,6 +1863,45 @@ func build_settings():
 		var l := lbl(g.ACTION_NAMES[a], 8)
 		l.custom_minimum_size.x = 200
 		body.add_child(hbox([l, b]))
+
+## Confirmation for wiping the save: the button has to be held for a few
+## seconds, so a stray click or tap can never erase progress.
+func confirm_reset():
+	for c in modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(420, 0)
+	modal.add_child(v)
+	v.add_child(lbl("RESET PROGRESS?", 16, C_BAD))
+	v.add_child(wrap_lbl("This permanently erases your save, including its backups, and starts a brand new game. Credits, ships, research, fleets, factions and colonies are all lost. Your settings and key bindings are kept.", 8, C_TEXT, 400))
+	v.add_child(spacer(4))
+	v.add_child(wrap_lbl("Hold the button below for 3 seconds to confirm.", 8, C_DIM, 400))
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(400, 8)
+	bar.modulate = C_BAD
+	v.add_child(bar)
+	var hold := Button.new()
+	hold.text = "Hold to erase save"
+	hold.add_theme_font_size_override("font_size", fs(8))
+	hold.add_theme_color_override("font_color", C_BAD)
+	hold.focus_mode = Control.FOCUS_NONE
+	var tw := [null]
+	hold.button_down.connect(func():
+		tw[0] = create_tween()
+		tw[0].tween_property(bar, "value", 100.0, 3.0).from(0.0)
+		tw[0].tween_callback(func():
+			if modal.visible:
+				hold.disabled = true
+				hold.text = "Erasing…"
+				g.reset_progress()))
+	hold.button_up.connect(func():
+		if tw[0] and bar.value < 100.0:
+			tw[0].kill()
+			bar.value = 0.0)
+	v.add_child(hold)
+	v.add_child(btn("Cancel", func(): modal.hide()))
+	modal.show()
 
 func _input(e):
 	# automatic touch mode follows the last kind of input used
@@ -1682,6 +1932,7 @@ func build_menu():
 	body.add_child(lbl("INDUSTRIAL ASTEROID MINING  //  " + g.version_label(), 8, C_DIM))
 	body.add_child(spacer(4))
 	body.add_child(btn("Resume", func(): close()))
+	body.add_child(btn("Drone racing  [L]", func(): menu = false; open("racing")))
 	body.add_child(btn("Settings", func(): menu = false; open("settings")))
 	body.add_child(btn("Achievements", func(): menu = false; open("achievements")))
 	body.add_child(btn("Save now", func(): g.save_now(); g.notify("Game saved")))
@@ -1690,6 +1941,41 @@ func build_menu():
 	body.add_child(spacer(10))
 	var t := int(g.S.play_time)
 	body.add_child(lbl("Play time " + str(t / 3600) + "h " + str(t / 60 % 60) + "m • " + g.fmt(float(g.S.earned)) + " CR earned • " + str(int(g.S.stats.rocks)) + " rocks broken", 8, C_DIM))
+
+## Drone racing: buy racing drones and launch into the circuit for prize money.
+func build_racing():
+	var RS = preload("res://src/race_sim.gd")
+	var c: Dictionary = RS.career(g.S)
+	var R: Dictionary = RS.RULES
+	body.add_child(wrap_lbl("Every ship you fly is a remote drone. On the racing circuit you pilot a small, nimble racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, C_DIM, 640))
+	body.add_child(spacer(6))
+	body.add_child(header(RS.COURSE_NAME.to_upper() + "  //  %d LAPS" % RS.LAPS))
+	body.add_child(lbl("Entry fee " + g.fmt(R.fee) + " CR   •   Prizes  1st " + g.fmt(R.prizes[0]) + "  2nd " + g.fmt(R.prizes[1]) + "  3rd " + g.fmt(R.prizes[2]) + " CR", 8, C_GOLD))
+	body.add_child(lbl("Missed hoop: +%.1f s   •   Hoops refill boost   •   Three hard impacts destroy the drone" % RS.MISS_PENALTY, 8, C_DIM))
+	body.add_child(spacer(6))
+	body.add_child(lbl("Racing drones in your hangar: %d" % int(c.drones), 16, C_TEXT if int(c.drones) > 0 else C_BAD))
+	var can_buy: bool = float(g.S.credits) >= float(R.drone)
+	var buy := func():
+		if RS.buy_drone(g.S):
+			g.notify("Racing drone delivered to the paddock", C_GOOD)
+		refresh()
+	var launch := func():
+		var why: String = preload("res://src/race_entry.gd").start(g)
+		if why != "":
+			g.notify(why, C_BAD)
+	body.add_child(hbox([
+		btn("Buy racing drone  (" + g.fmt(R.drone) + " CR)", buy, not can_buy, "A racing drone. If it crashes, it's lost."),
+		btn("Launch into a race", launch, RS.entry_lock(g.S) != "", RS.entry_lock(g.S)),
+	]))
+	var lock: String = RS.entry_lock(g.S)
+	if lock != "":
+		body.add_child(lbl(lock, 8, C_BAD))
+	body.add_child(spacer(8))
+	body.add_child(header("CAREER"))
+	var best := "-" if float(c.best) <= 0.0 else "%d:%05.2f" % [int(c.best) / 60, fmod(float(c.best), 60.0)]
+	var best_lap := "-" if float(c.best_lap) <= 0.0 else "%d:%05.2f" % [int(c.best_lap) / 60, fmod(float(c.best_lap), 60.0)]
+	body.add_child(lbl("Races %d   •   Wins %d   •   Podiums %d   •   Drones lost %d" % [int(c.races), int(c.wins), int(c.podiums), int(c.lost)], 8))
+	body.add_child(lbl("Best race " + best + "   •   Best lap " + best_lap + "   •   Prize money " + g.fmt(float(c.prizes)) + " CR   •   Spent " + g.fmt(float(c.spent)) + " CR", 8, C_DIM))
 
 func show_offline(rep: Dictionary):
 	for c in modal.get_children():
@@ -1730,6 +2016,10 @@ func show_offline(rep: Dictionary):
 				gp.append("%d %s" % [int(trd.goods[f]), g.ftech.GOODS[f].name])
 		v.add_child(lbl("Trade: %d freighter trips, %s CR from %d units sold" % [int(trd.trips), g.fmt(float(trd.credits)), int(trd.sold)], 16, C_GOLD))
 		v.add_child(wrap_lbl(("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, C_DIM, 440))
+	var gch: Array = rep.get("galaxy", {}).get("changes", [])
+	if not gch.is_empty():
+		v.add_child(lbl("Across the galaxy:", 16, C_TEXT))
+		v.add_child(wrap_lbl(", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, C_DIM, 440))
 	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
 	v.add_child(btn("Continue", func(): modal.hide()))
 	modal.show()

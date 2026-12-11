@@ -11,7 +11,11 @@ const Claims = preload("res://src/claims.gd")
 const Factions = preload("res://src/factions.gd")
 const Combat = preload("res://src/combat.gd")
 const CombatView = preload("res://src/combat_view.gd")
+const Galaxy = preload("res://src/galaxy.gd")
+const GalaxySim = preload("res://src/galaxy_sim.gd")
+const Scenes = preload("res://src/scenes.gd")
 const Colonies = preload("res://src/colonies.gd")
+const Endgame = preload("res://src/endgame.gd")
 const Diplomacy = preload("res://src/diplomacy.gd")
 const Trade = preload("res://src/trade.gd")
 const FTech = preload("res://src/ftech.gd")
@@ -25,6 +29,8 @@ const PlanetView = preload("res://src/planet_view.gd")
 const Audio = preload("res://src/audio.gd")
 const UI = preload("res://src/ui.gd")
 const Tests = preload("res://src/tests.gd")
+const RaceSim = preload("res://src/race_sim.gd")
+const RaceEntry = preload("res://src/race_entry.gd")
 
 const BuildInfo = preload("res://src/build_info.gd")
 
@@ -49,7 +55,12 @@ var claims
 var factions
 var combat
 var combat_view
+var galaxy                  # procedural galaxy: fog, permits, routes, ownership
+var gsim                    # simulation service: active / nearby / distant levels
+var galaxy_sim              # same object as gsim (name other stages use)
+var scenes                  # view switching and jump transitions
 var colonies
+var endgame
 var diplomacy
 var trade
 var ftech
@@ -62,6 +73,7 @@ var planet_view
 ## Off with the "graphics" setting = "classic" or the --classic flag.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
+var exchange                # trade exchanges: docking and the walkable interior
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -118,14 +130,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
 }
 
 func _ready():
@@ -145,10 +157,14 @@ func _ready():
 	factions = Factions.new(self)
 	combat = Combat.new(self)
 	colonies = Colonies.new(self)
+	endgame = Endgame.new(self)
 	combat_view = CombatView.new(self)
 	diplomacy = Diplomacy.new(self)
 	trade = Trade.new(self)
 	ftech = FTech.new(self)
+	galaxy = Galaxy.new(self)
+	gsim = GalaxySim.new(self)
+	galaxy_sim = gsim
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -181,6 +197,8 @@ func _ready():
 	if voxel:
 		vworld = preload("res://src/voxel_world.gd").new(self)
 		vworld.attach(self)
+	exchange = preload("res://src/exchange_dock.gd").new(self)
+	add_child(exchange)
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
@@ -188,6 +206,8 @@ func _ready():
 	layer.add_child(bg)
 	ui = UI.new(self)
 	add_child(ui)
+	scenes = Scenes.new(self)
+	add_child(scenes)
 	fit_window()
 	apply_settings()
 	if not report.is_empty():
@@ -213,6 +233,15 @@ func _ready():
 			S.player = claims.centre(int(S.current), int(args[i + 1])) + Vector2(-160, 120)
 			paused = true  # the flight border would pull the ship straight home
 			camera.position = S.player
+		if args[i] == "--relic":
+			# dev: park beside this planet's Concord relic site, half excavated
+			var rw := int(S.current)
+			var rr: Dictionary = endgame.relic(rw)
+			if not rr.is_empty():
+				rr.prog = 0.45
+				S.player = endgame.relic_pos(rw) + Vector2(-60, 40)
+				paused = true
+				camera.position = S.player
 		if args[i] == "--colony" and i + 1 < args.size():
 			# dev: settle the current planet with a template, for renders
 			var cw := int(S.current)
@@ -249,6 +278,11 @@ func _ready():
 			diplomacy.dev_demo()
 		if args[i] == "--fac-page" and i + 1 < args.size():
 			ui.dip_page(args[i + 1])
+		if args[i] == "--race":
+			# dev: own a racing drone and launch straight into a race
+			RaceSim.career(S).drones = maxi(1, int(RaceSim.career(S).drones))
+			S.credits = maxf(float(S.credits), 5000.0)
+			(func(): RaceEntry.start(self)).call_deferred()
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":
@@ -264,6 +298,9 @@ func _ready():
 			var sw: Dictionary = world()
 			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
+		if args[i] == "--exchange":
+			# dev: dock at the exchange straight away, for renders
+			exchange.dock()
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -279,6 +316,9 @@ func _ready():
 				camera.position = S.player
 			if args[i + 1] == "landmark" and vworld != null:
 				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
+				camera.position = S.player
+			if args[i + 1] == "exchange":
+				S.player = exchange.spots(int(S.current))[0] + Vector2(0, 130)
 				camera.position = S.player
 			if args[i + 1] == "hub":
 				S.player = Vector2(0, 60)
@@ -449,6 +489,7 @@ func toggle_fullscreen():
 		JavaScriptBridge.eval("try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}")
 
 func rebuild_all():
+	galaxy.state()
 	for wi in range(S.worlds.size()):
 		rocks.rebuild(wi)
 	industry.refresh_needed()
@@ -463,6 +504,7 @@ func new_state(gen: bool) -> Dictionary:
 		"rep": {}, "standing": {}, "gifts": {}, "fac_econ": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
 		"fleets": [{"name": "Alpha fleet", "sector": -1, "behavior": "balanced", "pref": -1}],
 		"achievements": {}, "tutorial": 0, "discovered": {}, "next_uid": 1,
+		"galaxy": {"seed": db.DEFAULT_GALAXY_SEED, "size": db.GALAXY_SYSTEMS},
 		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0, "rescues": 0},
 	}
 	for i in range(db.res_count):
@@ -477,11 +519,24 @@ func new_state(gen: bool) -> Dictionary:
 	for i in range(4):
 		s.loadouts.append({})
 	if gen:
+		# a new game gets its own galaxy (tests keep the default seed)
+		if not smoke:
+			s.galaxy.seed = randi() % 1000000000
+		s.galaxy.size = galaxy_size_arg()
+		db.build_galaxy(int(s.galaxy.seed), int(s.galaxy.size))
 		S = s
 		# only the first ring exists at the start; the rest generate on unlock
 		for i in range(db.planets.size()):
 			s.worlds.append(rocks.gen_world(i) if i == 0 else rocks.stub_world(i))
 	return s
+
+## Galaxy size for a new game: db.GALAXY_SYSTEMS, or --galaxy-size N (dev).
+func galaxy_size_arg() -> int:
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		if args[i] == "--galaxy-size":
+			return int(args[i + 1])
+	return db.GALAXY_SYSTEMS
 
 func setup_input():
 	for a in ACTIONS:
@@ -566,7 +621,7 @@ func royalty() -> float:
 	var n := 0.0
 	for i in range(S.worlds.size()):
 		if S.worlds[i].done:
-			var r := 2.0 * (i + 1) * (i + 1)
+			var r := 2.0 * pow(db.rank(i) + 1.0, 2)
 			var ring: Dictionary = S.mega.get("industrial_ring", {})
 			if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
 				r *= 3.0
@@ -578,8 +633,32 @@ func notify(text: String, col := Color("#a7e2d6")):
 		ui.notify(text, col)
 
 func save_now():
-	if not smoke:
+	if not smoke and not resetting:
 		saver.save()
+
+var resetting := false
+
+## Erase the save (main file, backups and any half-written temp file) and
+## restart into a fresh game. Settings and key bindings are kept.
+func reset_progress():
+	resetting = true
+	paused = true
+	var path: String = saver.PATH
+	for e in ["", ".bak1", ".bak2", ".tmp"]:
+		if FileAccess.file_exists(path + e):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+	if OS.has_feature("web"):
+		# user:// lives in the browser's IndexedDB; writing a file schedules the
+		# sync that also carries the deletions over, so leave an empty
+		# placeholder (it loads as "no save") and give the sync time to finish.
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			f.store_var({})
+			f.close()
+		await get_tree().create_timer(1.5).timeout
+		JavaScriptBridge.eval("location.reload()")
+	else:
+		get_tree().reload_current_scene()
 
 # ---------------------------------------------------------------- effects
 
@@ -722,6 +801,13 @@ func _process(dt: float):
 		return
 	if smoke:
 		return
+	if scenes.in_mode():
+		# a mode scene (interior, race...) is on screen: the simulation keeps
+		# running with the ship parked, unless the mode holds it
+		if not scenes.sim_held():
+			input_dir = Vector2.ZERO
+			sim_step(dt)
+		return
 	if fps_probe > 0:
 		fps_probe += 1
 		if fps_probe == 60:
@@ -731,6 +817,11 @@ func _process(dt: float):
 	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var aim = not touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
 	var trigger = Input.is_action_pressed("mine") or aim
+	if scenes.busy():
+		# mid-jump: the ship coasts while the transition plays
+		input_dir = Vector2.ZERO
+		trigger = false
+		aim = false
 	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
 	# camera
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
@@ -804,29 +895,11 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	combat.step_world(wi, dt, true)
 	colonies.step_all(dt)
 	colonies.step_expansion(wi, dt)
+	endgame.step(wi, dt, S.player)
 	industry.step_intake(wi, dt)
-	# other planets: throttled simulation (off-screen optimisation)
-	slow_acc += dt
-	if slow_acc >= 0.25:
-		var sdt := slow_acc
-		slow_acc = 0.0
-		for i in range(mini(int(S.unlocked), S.worlds.size())):
-			if i == wi:
-				continue
-			var q: Dictionary = S.worlds[i]
-			if not q.get("intake", []).is_empty():
-				industry.flush_intake(i)
-			rocks.regen(i, sdt)
-			colonies.step_expansion(i, sdt)
-			if q.units.is_empty() and q.rocks.is_empty():
-				continue
-			factions.step_world(i, sdt)
-			combat.step_world(i, sdt, false)
-			rocks.orbit(q, sdt)
-			if not q.units.is_empty():
-				rocks.rebuild(i)
-				rocks.step_ore(q, sdt)
-				fleet.step_world(i, sdt, false)
+	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
+	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
+	gsim.step(dt)
 	industry.step(dt)
 	industry.mega_step(dt)
 	economy.step(dt)
@@ -863,7 +936,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:
@@ -1055,7 +1128,7 @@ func apply_loadout(slot: int) -> String:
 
 ## Station relocation along the ring (see rocks.relocate).
 func relocate_cost(wi: int) -> float:
-	return roundf(1500.0 * pow(float(wi + 1), 1.4))
+	return roundf(1500.0 * pow(db.rank(wi) + 1.0, 1.4))
 
 func ring_turn_minutes(wi: int) -> float:
 	var rin := float(rocks.ring(wi)["in"])
@@ -1105,6 +1178,7 @@ func travel(i: int) -> bool:
 	rocks.rebuild(i)
 	ship.compute()
 	bg.set_planet(i)
+	galaxy.arrive(db.system_of(i))
 	audio.play("warp", Vector2.ZERO)
 	notify("Arrived at " + db.planets[i].name + " (" + db.systems[db.system_of(i)].name + ")", Color("#9fe8ff"))
 	return true

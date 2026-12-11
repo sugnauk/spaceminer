@@ -1,0 +1,12 @@
+{
+ "name": "vx_chr_keeper_point",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 10,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x"
+}

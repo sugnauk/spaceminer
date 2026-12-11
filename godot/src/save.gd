@@ -49,6 +49,12 @@ func load_game(path := PATH) -> bool:
 		var s := read(p)
 		if s.is_empty():
 			continue
+		# the generated galaxy comes from the save's own seed and size, so planet
+		# indices past the home cluster mean the same worlds they did when saved
+		var gal = s.get("galaxy", {})
+		if not gal is Dictionary:
+			gal = {}
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
 		g.S = migrate(s)
 		# ore that was mid-way into a crusher when the game saved pays out now
 		for wi in range(g.S.worlds.size()):
@@ -300,6 +306,8 @@ func offline(elapsed: float) -> Dictionary:
 	rep.colony = g.colonies.offline(t)
 	# raids while away: never ships or territory, at most a tenth of the earnings
 	rep.military = g.combat.offline(t, float(g.S.credits) - credits0)
+	# the factions' galaxy-level strategy, in coarse steps (never touches yours)
+	rep.galaxy = g.gsim.offline(t)
 	rep.credits = float(g.S.credits) - credits0
 	rep.rp = float(g.S.rp) - rp0
 	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0

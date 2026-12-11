@@ -1,0 +1,40 @@
+{
+ "name": "vx_int_counter",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 12,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -0.75
+   ],
+   [
+    12.75,
+    3.75
+   ]
+  ],
+  "screen": [
+   [
+    0.0,
+    -0.75
+   ]
+  ],
+  "keeper": [
+   [
+    0.0,
+    -12.0
+   ]
+  ],
+  "customer": [
+   [
+    0.0,
+    12.0
+   ]
+  ]
+ },
+ "parts": {}
+}

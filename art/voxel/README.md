@@ -18,6 +18,7 @@ rocks are mined.
 | `ships.py` | starter ship `vx_ship_prospector`, drones (miner, collector, robot + arm) |
 | `refinery.py` | `vx_refinery` + drum, crane, conveyor frames, fan |
 | `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
+| `racers.py` | racing drones: `vx_race_drone` (yours) and the Rustbanner, Vharr and Concord rivals |
 
 Review in the game shader:
 `godot --path godot -s res://tools/voxel_sheet.gd -- out.png name1,name2 1.0,2.5`

@@ -1,0 +1,346 @@
+extends CanvasLayer
+## Scene and transition layer (stage 6). The one place that switches what the
+## player is looking at, and that hides every load behind a live sequence so
+## play never stops for a loading screen. The simulation service
+## (galaxy_sim.gd, driven by game.sim_step) keeps the economy, fleets and
+## factions running whatever is on screen.
+##
+## Three kinds of things plug in here:
+##
+##  * Sequences: animated (optionally interactive) transitions. A sequence is
+##    any object with `func draw(ci: Control, k: float, tr: Dictionary)`
+##    (k runs 0..1, the swap happens at 0.5 behind a full veil) and optional
+##    `var duration`, `func input(tr, dir: Vector2, dt)`. Built in: "jump"
+##    (a steerable hyperspace tunnel) and "fade". Other threads add theirs:
+##        g.scenes.register_sequence("airlock", AirlockSeq.new())
+##        g.scenes.register_sequence("uplink", UplinkSeq.new())
+##    If a load is still running at the midpoint, the sequence simply keeps
+##    playing (k holds at 0.5) until it is ready: loading looks like play.
+##
+##  * Modes: full scenes shown instead of the space view (station interiors,
+##    racing, later a cockpit). Register once, then enter and exit:
+##        g.scenes.register_mode("station_interior", {
+##            "scene": "res://interior/interior.tscn", "sequence": "airlock",
+##            "exit_sequence": "airlock", "keep_sim": true})
+##        g.scenes.enter("station_interior", {"wi": wi})
+##        g.scenes.exit({"exit_label": "DRONE LOST", "crashed": true})
+##    Sequences read the enter / exit opts as tr.opts. The scene loads on a background thread while the in-sequence plays. At
+##    the midpoint the space view, HUD and windows are hidden, the instance is
+##    added under this layer's `stage` node and, if it has
+##    `setup(game, opts)`, that is called. exit() plays the out-sequence and
+##    queue_frees the instance (everything it loaded goes with it). With
+##    keep_sim (default) the simulation keeps ticking with the ship parked;
+##    keep_sim false pauses it. In smoke tests sequences complete instantly.
+##
+##  * Views: lightweight switches inside the space game ("system", "galaxy").
+##
+## Jumps between systems are the first user: g.scenes.jump(pi).
+
+var g
+var view := "system"
+var views := {}            # name -> {"enter": Callable, "exit": Callable}
+var modes := {}            # name -> {"scene", "sequence", "exit_sequence", "keep_sim"}
+var sequences := {}        # name -> sequence object
+var trans := {}            # running transition
+var mode := ""             # active mode ("" = the space game)
+var mode_node: Node = null
+var mode_opts := {}
+var stage: Node2D          # parent of mode scene instances
+var veil: Control
+
+func _init(game):
+	g = game
+	layer = 60
+	# a Node2D (not a plain Node) so mounted scenes draw in tree order, under
+	# the veil, and the swap never shows through the sequence
+	stage = Node2D.new()
+	stage.name = "ModeStage"
+	add_child(stage)
+	veil = Veil.new(self)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(veil)
+	register_view("system", Callable(), Callable())
+	register_view("galaxy", func(): g.ui.open("galaxy"), func(): g.ui.close())
+	register_sequence("jump", JumpTunnel.new())
+	register_sequence("fade", Fade.new())
+
+# ------------------------------------------------------------ registries
+
+func _ready():
+	# dev: --jump-demo starts a jump to Kepler's generated neighbour after 2 s
+	if "--jump-demo" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(2.0).timeout
+		for j in g.db.systems[g.db.system_of(int(g.S.current))].lanes:
+			if not g.db.is_home(int(j)):
+				g.S.permits[str(j)] = true
+				g.galaxy.reveal(int(j), 1)
+				jump(int(g.db.systems[int(j)].first))
+				break
+
+func register_view(name: String, enter: Callable, exit: Callable):
+	views[name] = {"enter": enter, "exit": exit}
+
+func register_sequence(name: String, seq):
+	sequences[name] = seq
+
+func register_mode(name: String, def: Dictionary):
+	var d := {"scene": "", "sequence": "fade", "exit_sequence": "", "keep_sim": true}
+	d.merge(def, true)
+	modes[name] = d
+
+# ----------------------------------------------------------------- state
+
+func busy() -> bool:
+	return not trans.is_empty()
+
+## True while a mode scene (interior, race...) replaces the space view.
+func in_mode() -> bool:
+	return mode != ""
+
+## The simulation is held only by a mode registered with keep_sim false.
+func sim_held() -> bool:
+	return in_mode() and not bool(modes.get(mode, {}).get("keep_sim", true))
+
+## Switch view inside the space game (no transition).
+func go(name: String) -> bool:
+	if not views.has(name) or name == view:
+		return false
+	var old: Dictionary = views[view]
+	if old.exit.is_valid():
+		old.exit.call()
+	view = name
+	var nw: Dictionary = views[name]
+	if nw.enter.is_valid():
+		nw.enter.call()
+	return true
+
+# ----------------------------------------------------------- transitions
+
+## Play a sequence; `mid` fires once at the midpoint behind the veil, and
+## `ready` (optional) must return true before the sequence moves past it.
+func transition(kind: String, label: String, mid: Callable, ready := Callable(), sub := "", opts := {}) -> bool:
+	if busy():
+		return false
+	var seq = sequences.get(kind, sequences.fade)
+	var dur := float(seq.get("duration")) if seq.get("duration") != null else 1.6
+	trans = {"kind": kind, "seq": seq, "label": label, "sub": sub, "mid": mid, "ready": ready, "t": 0.0, "dur": dur,
+		"done": false, "steer": Vector2.ZERO, "hold": 0.0, "opts": opts}
+	if g.smoke:
+		_finish_now()
+	return true
+
+func _finish_now():
+	if trans.ready.is_valid():
+		while not trans.ready.call():
+			OS.delay_msec(5)
+	if trans.mid.is_valid():
+		trans.mid.call()
+	trans = {}
+
+## Jump to a planet in another system: a live tunnel, travel behind the veil.
+func jump(pi: int) -> bool:
+	if not g.progress.planet_open(pi) or pi == int(g.S.current) or busy():
+		return false
+	if g.smoke:
+		return g.travel(pi)
+	var si: int = g.db.system_of(pi)
+	if view != "system":
+		go("system")
+	g.audio.play("warp", Vector2.ZERO)
+	return transition("jump", str(g.db.systems[si].name).to_upper(), func(): g.travel(pi), Callable(), g.galaxy.archetype_label(si))
+
+## Enter a registered mode scene behind its sequence.
+func enter(name: String, opts := {}) -> bool:
+	if not modes.has(name) or in_mode() or busy():
+		return false
+	var def: Dictionary = modes[name]
+	var path := str(def.scene)
+	if path != "":
+		ResourceLoader.load_threaded_request(path)
+	var ready := func() -> bool:
+		return path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
+
+func _mount(name: String, opts: Dictionary):
+	var def: Dictionary = modes[name]
+	mode = name
+	mode_opts = opts
+	_space_visible(false)
+	var path := str(def.scene)
+	if path != "":
+		var res = ResourceLoader.load_threaded_get(path)
+		if res is PackedScene:
+			mode_node = res.instantiate()
+		elif res is Script:
+			mode_node = res.new()
+	if mode_node:
+		stage.add_child(mode_node)
+		if mode_node.has_method("setup"):
+			mode_node.setup(g, opts)
+
+## Leave the current mode: out-sequence, free the scene, back to space.
+## opts reach the sequence as tr.opts (e.g. {"exit_label": "DRONE LOST",
+## "crashed": true}); the enter opts are merged underneath.
+func exit(opts := {}) -> bool:
+	if not in_mode() or busy():
+		return false
+	var def: Dictionary = modes[mode]
+	var seq := str(def.exit_sequence) if str(def.exit_sequence) != "" else str(def.sequence)
+	var o: Dictionary = mode_opts.duplicate()
+	o.merge(opts, true)
+	o["exiting"] = true
+	return transition(seq, str(o.get("exit_label", "")), _unmount, Callable(), str(o.get("exit_sub", "")), o)
+
+func _unmount():
+	if mode_node:
+		# headless tests finish transitions at once, so free at once there too
+		if g.smoke:
+			mode_node.free()
+		else:
+			mode_node.queue_free()
+	mode_node = null
+	mode = ""
+	mode_opts = {}
+	_space_visible(true)
+
+func _space_visible(on: bool):
+	g.visible = on
+	if g.ui:
+		g.ui.visible = on
+		if not on:
+			g.ui.close()
+	if g.bg:
+		g.bg.get_parent().visible = on
+	if g.planet_view:
+		g.planet_view.visible = on
+	if not on:
+		g.S.velocity = Vector2.ZERO
+
+func _process(dt: float):
+	if trans.is_empty():
+		return
+	var seq = trans.seq
+	if seq.has_method("input") and not g.smoke:
+		var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		seq.input(trans, dir, dt)
+	var half := float(trans.dur) * 0.5
+	var nt := float(trans.t) + dt
+	if not trans.done and nt >= half:
+		# hold at the midpoint (still animating) until the load is ready
+		if trans.ready.is_valid() and not trans.ready.call():
+			trans.hold = float(trans.hold) + dt
+			trans.t = half - 0.0001
+			veil.queue_redraw()
+			return
+		trans.done = true
+		if trans.mid.is_valid():
+			trans.mid.call()
+	trans.t = nt
+	if float(trans.t) >= float(trans.dur):
+		trans = {}
+	veil.queue_redraw()
+
+class Veil extends Control:
+	var hub
+	func _init(h):
+		hub = h
+	func _process(_dt):
+		if not hub.trans.is_empty():
+			queue_redraw()
+	func _draw():
+		var tr: Dictionary = hub.trans
+		if tr.is_empty():
+			return
+		var k: float = clampf(float(tr.t) / float(tr.dur), 0.0, 1.0)
+		tr.seq.draw(self, k, tr)
+
+## Shared helpers for sequences.
+class Seq extends RefCounted:
+	var duration := 1.6
+	static func veil_alpha(k: float, width := 0.22) -> float:
+		return clampf(1.0 - absf(k - 0.5) / width, 0.0, 1.0)
+	static func title(ci: Control, tr: Dictionary, k: float, g):
+		if not tr.done:
+			return
+		var a := clampf((k - 0.5) / 0.15, 0.0, 1.0) * clampf((1.0 - k) / 0.2, 0.0, 1.0)
+		var f: Font = g.ui.ui_bold
+		ci.draw_string(f, Vector2(0, ci.size.y * 0.42), str(tr.label), HORIZONTAL_ALIGNMENT_CENTER, ci.size.x, g.ui.fs(24), Color(1, 1, 1, a))
+		ci.draw_string(f, Vector2(0, ci.size.y * 0.42 + 26), str(tr.sub).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, ci.size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a))
+
+class Fade extends Seq:
+	func draw(ci: Control, k: float, tr: Dictionary):
+		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.02, 0.03, 0.08, veil_alpha(k, 0.4)))
+		title(ci, tr, k, ci.hub.g)
+
+## Hyperspace: the ship flies a live tunnel of streaking stars and lane rings.
+## WASD / the stick steers the ship inside the tunnel and the tunnel bends
+## towards it, so the jump plays rather than waits. The system changes behind
+## a blue-white flash at the midpoint; if anything is still loading, the
+## tunnel simply carries on.
+class JumpTunnel extends Seq:
+	func _init():
+		duration = 2.4
+	func input(tr: Dictionary, dir: Vector2, dt: float):
+		var s: Vector2 = tr.steer
+		s = (s + dir * dt * 1.6).limit_length(1.0)
+		s = s.lerp(Vector2.ZERO, minf(1.0, dt * 0.9))
+		tr.steer = s
+	func draw(ci: Control, k: float, tr: Dictionary):
+		var g = ci.hub.g
+		var size := ci.size
+		var reduced: bool = g.settings.get("motion", false)
+		var steer: Vector2 = tr.steer
+		var c := size * 0.5 - steer * size * 0.12
+		var t := float(tr.t) + float(tr.hold)
+		var strength := sin(clampf(k, 0.0, 1.0) * PI)
+		# the tunnel darkens the world on the way in and out
+		var dark := clampf(strength * 1.4, 0.0, 1.0)
+		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.06, 0.9 * dark))
+		# lane rings rushing past
+		var reach := size.length() * 0.6
+		for i in range(10):
+			var z := fposmod(float(i) / 10.0 + t * 0.9, 1.0)
+			var r := z * z * reach
+			var col := Color(0.35, 0.6, 1.0, 0.35 * strength * z)
+			var ring_c := c + steer * size * 0.12 * z
+			ci.draw_arc(ring_c, r, 0.0, TAU, 48, col, 1.0 + 3.0 * z)
+		# star streaks
+		if not reduced:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 77
+			for i in range(180):
+				var a := rng.randf() * TAU
+				var sp := rng.randf_range(0.3, 1.0)
+				var r0 := fposmod(rng.randf() + t * 1.4 * sp, 1.0)
+				var r1 := minf(1.2, r0 + 0.1 * strength * sp)
+				var dir := Vector2.from_angle(a)
+				var tint := Color(0.62, 0.86, 1.0) if i % 5 else Color(1.0, 0.8, 0.6)
+				ci.draw_line(c + dir * r0 * r0 * reach, c + dir * r1 * r1 * reach, Color(tint, 0.7 * strength), 1.0 + 2.0 * sp * strength)
+		# the ship, seen from behind, steering in the tunnel
+		if strength > 0.05:
+			var sp2 := size * 0.5 + steer * size * 0.18 + Vector2(0, size.y * 0.16)
+			var sp: Dictionary = g.drawer.hull_sprite(int(g.S.hull_id))
+			var tex: Texture2D = sp.tex
+			var sc := 4.0 * (0.7 + 0.3 * strength)
+			var flick := 0.7 + 0.3 * sin(t * 40.0)
+			# engine glow trails behind (towards the viewer), then the hull, nose up
+			var half := tex.get_size() * sc * 0.5
+			ci.draw_circle(sp2 + Vector2(0, half.x * 0.9), 10.0 * flick * strength, Color(0.5, 0.8, 1.0, 0.35 * strength))
+			ci.draw_circle(sp2 + Vector2(0, half.x * 0.9), 5.0 * flick, Color(0.85, 0.95, 1.0, 0.9 * strength))
+			ci.draw_set_transform(sp2, -PI / 2.0 + steer.x * 0.35, Vector2(sc, sc))
+			ci.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, strength))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# the flash that hides the swap
+		var flash := clampf(1.0 - absf(k - 0.5) / 0.07, 0.0, 1.0) * (0.35 if reduced else 0.9)
+		if flash > 0.0:
+			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.92, 1.0, flash))
+		var f: Font = g.ui.ui_bold
+		if not tr.done:
+			var a2 := clampf(k / 0.15, 0.0, 1.0)
+			var txt := "JUMPING TO " + str(tr.label)
+			if float(tr.hold) > 0.0:
+				txt += "  •  LANE STABILISING"
+			ci.draw_string(f, Vector2(0, size.y * 0.12), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2))
+			ci.draw_string(f, Vector2(0, size.y * 0.12 + 14), "STEER WITH WASD", HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2 * 0.5))
+		title(ci, tr, k, g)

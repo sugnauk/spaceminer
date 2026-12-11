@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_lamp",
+ "voxel": 1.5,
+ "w": 6,
+ "h": 6,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -0.75,
+    0.75
+   ],
+   [
+    0.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {}
+}

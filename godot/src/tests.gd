@@ -25,6 +25,7 @@ func fresh():
 	g.fleet.c_pr = {}
 	g.industry.flow = {}
 	g.rebuild_all()
+	g.ship.autopilot = false
 	g.ship.compute()
 
 func run():
@@ -36,9 +37,11 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_stress, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
+	if "--galaxy-only" in OS.get_cmdline_user_args():
+		suites = [test_galaxy_stage6]
 	for s in suites:
 		fresh()
 		s.call()
@@ -78,8 +81,9 @@ func test_content():
 	ok(tiers.size() == 5, "five hull tiers")
 	ok(d.STRUCTURES.size() >= 9, "9 structure types")
 	ok(g.db.systems.size() >= 5, "5+ star systems")
-	for s in g.db.systems:
-		ok(int(s.count) >= 4 and int(s.count) <= 8, "system %s has 4-8 planets" % s.name)
+	for si in range(g.db.home_systems):
+		var s: Dictionary = g.db.systems[si]
+		ok(int(s.count) >= 4 and int(s.count) <= 8, "home system %s has 4-8 planets" % s.name)
 	var rar := {}
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true
@@ -1227,7 +1231,203 @@ func test_colonies():
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
+# ---------------------------------------------------------------- endgame
+
+func test_endgame():
+	var eg = g.endgame
+	ok(eg.CATS.size() == 8 and eg.PATHS.size() == 4, "eight milestone areas and four victory paths")
+	var sh: float = eg.galaxy_share()
+	ok(sh > 0.0 and sh < 0.1, "galaxy share starts small (%.3f)" % sh)
+	ok(eg.milestone_count() == 0, "no milestones at the start")
+	g.S.earned = 2e6
+	var cr := float(g.S.credits)
+	eg.check_milestones()
+	ok(eg.reached("economy", 0) and not eg.reached("economy", 1), "earning a million reaches the first economy milestone")
+	var n1: int = eg.milestone_count()
+	eg.check_milestones()
+	ok(eg.milestone_count() == n1, "milestones are awarded once")
+	g.S.stats["ships_destroyed"] = 60
+	eg.check_milestones()
+	ok(eg.tier_of("military") == 2 and float(g.S.credits) > cr, "military milestones pay out")
+	# victory paths
+	for p in eg.PATHS:
+		ok(not eg.won(p) and eg.path_progress(p) < 1.0, p + " victory is not yet won")
+	g.factions.change("rust", 200.0)
+	g.factions.change("concord", 200.0)
+	g.S.standing["vharr"] = -20.0
+	ok(is_equal_approx(eg.path_progress("diplomacy"), 1.0), "allied with both and the Vharr calmed completes diplomacy")
+	eg.check_victory()
+	ok(eg.won("diplomacy"), "diplomatic victory is won")
+	eg.check_victory()
+	ok(eg.state().victories.size() == 1, "a victory is only won once, and play continues")
+	for t in g.db.data.TECH:
+		g.S.research[t.key] = true
+	for k in g.combat.TECH:
+		g.combat.navy().tech[k] = true
+	if g.ftech != null:
+		for d in g.ftech.DEFS:
+			g.ftech.grant(str(d.key), "test")
+	eg.check_victory()
+	ok(eg.won("technology"), "technological victory with every tech")
+	# war arc
+	var vp := 19
+	g.S.unlocked = 20
+	g.S.worlds[vp].stub = false
+	for k in range(12):
+		g.claims.sectors(vp)[k].owner = "you"
+	for wi in [20, 21, 22]:
+		g.S.worlds[wi].stub = false
+		for k in range(12):
+			g.claims.sectors(wi)[k].owner = "you"
+	g.S.standing["vharr"] = -80.0
+	ok(g.combat.escalation() >= eg.ARC_ESCALATION, "large territory raises escalation (%.1f)" % g.combat.escalation())
+	eg.step_arc(1.0)
+	var a: Dictionary = eg.state().arc
+	ok(not a.is_empty() and int(a.wave) == 0, "the Vharr incursion is announced")
+	eg.step_arc(100.0)
+	ok(a.get("live", false) and eg.vharr_present(int(a.wi)), "wave one strikes")
+	for wave in range(eg.ARC_WAVES):
+		for s in g.S.worlds[int(a.wi)].warships.duplicate():
+			if str(s.fac) == "vharr":
+				g.S.worlds[int(a.wi)].warships.erase(s)
+		eg.step_arc(1.0)
+		if not a.get("done", false):
+			eg.step_arc(200.0)
+	ok(a.get("done", false) and int(g.S.stats.get("arc_won", 0)) == 1, "beating three waves breaks the incursion")
+	# relic sites
+	ok(eg.relic(0).is_empty(), "no relic sites on the first planets")
+	var r: Dictionary = eg.relic(vp)
+	ok(not r.is_empty(), "a relic site on a later planet")
+	var rp := float(g.S.rp)
+	eg.step_relic(vp, 5.0, Vector2(99999, 99999))
+	ok(float(r.prog) == 0.0, "excavation needs your ship at the site")
+	for i in range(25):
+		eg.step_relic(vp, 1.0, eg.relic_pos(vp))
+	ok(r.done and float(g.S.rp) > rp, "holding position excavates the relic for research")
+	# save
+	var path := "user://test_end.save"
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(eg.won("diplomacy") and eg.reached("economy", 0) and eg.state().arc.get("done", false), "milestones, victories and the arc survive a save")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+
 # ------------------------------------------------------------------- save
+
+func test_exchange():
+	# dock at the home exchange, buy at physical displays, undock: everything
+	# the interior loaded is freed and buying goes through the game's own rules
+	var ex = g.exchange
+	ok(not ex.spots(0).is_empty(), "home planet has a trade exchange")
+	g.S.credits = 50000.0
+	ok(not ex.can_buy(), "no buying away from an exchange")
+	var adv: Array = ex.advice()
+	ok(not adv.is_empty() and adv.size() <= 6 and str(adv[0].title) != "" and str(adv[0].shop) != "", "the buyer's guide has advice")
+	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.spots(0)[0]) < 1.0, "a buy button routes the autopilot to the exchange")
+	ok(ex.dock() and ex.inside() and ex.can_buy(), "docking mounts the exchange interior, where buying works")
+	var room = ex.node if ex.node != null else g.scenes.mode_node
+	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
+	var yard_door := false
+	for r in room.ROOMS:
+		if r[0] == 2 and room.player.p.distance_to(Vector2((r[1] + r[3] / 2 + 0.5) * room.T, (r[2] + r[4]) * room.T + 20.0)) < 1.0:
+			yard_door = true
+	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
+	var up: Dictionary = {}
+	for d in room.displays:
+		if d.item.kind == "upgrade" and d.item.key == "cargo":
+			up = d
+	var lvl := int(g.S.upgrades.cargo)
+	room.near = up
+	room.interact()
+	ok(int(g.S.upgrades.cargo) == lvl + 1, "buying at a display applies the upgrade")
+	ok(float(g.S.credits) < 50000.0, "the display charges its price")
+	g.S.credits = 0.0
+	room.near = up
+	room.interact()
+	ok(int(g.S.upgrades.cargo) == lvl + 1, "no credits, no sale")
+	var info: Dictionary = room.items.info({"kind": "hull", "key": 1})
+	ok(float(info.price) > 0.0 and str(info.name) != "", "shipyard displays price hulls")
+	ok(ex.undock() and not ex.inside(), "undocking unloads the interior")
+	ok(g.visible and not g.paused, "space play resumes after undocking")
+func test_racing():
+	var RS = preload("res://src/race_sim.gd")
+	var RE = preload("res://src/race_entry.gd")
+	var r = RS.new(7)
+	ok(r.length > 4000.0 and r.pts.size() > 300, "race course is a long closed loop (%d units)" % int(r.length))
+	ok(r.pts[0].distance_to(r.pts[r.pts.size() - 1]) < RS.STEP * 1.5, "race course closes on itself")
+	ok(r.hoops.size() >= 12, "race course has 12+ hoops (%d)" % r.hoops.size())
+	var obstacles := 0
+	var clear := true
+	for rk in r.rocks:
+		if rk.hit:
+			obstacles += 1
+			for h in r.hoops:
+				var d := Vector3(float(h.u) - float(rk.u), float(h.v) - float(rk.v), float(h.s) - float(rk.s)).length()
+				if d < float(rk.r) + float(h.r) * 0.5:
+					clear = false
+	ok(obstacles >= 8, "obstacle rocks on the racing line (%d)" % obstacles)
+	ok(clear, "every hoop leaves a way past its obstacle")
+	# the autopilot can fly a clean-ish race to the flag
+	var n := 0
+	while r.state in ["countdown", "race"] and n < 60 * 240:
+		var ap: Array = r.autopilot()
+		r.step(1.0 / 60.0, ap[0], ap[1], ap[2], false)
+		n += 1
+	ok(r.state == "finished", "autopilot finishes the race (%s)" % r.state)
+	ok(r.results.size() == 4 and r.place >= 1 and r.place <= 4, "four drones are placed")
+	ok(int(r.drone.hoops_hit) > int(r.drone.hoops_missed), "most hoops are flown through (%d hit, %d missed)" % [int(r.drone.hoops_hit), int(r.drone.hoops_missed)])
+	var sorted := true
+	for i in range(1, r.results.size()):
+		sorted = sorted and float(r.results[i].time) >= float(r.results[i - 1].time)
+	ok(sorted, "results are sorted by time")
+	ok(float(r.drone.time) > r.race_t - 0.01 + float(r.drone.penalty) - 0.1, "missed hoops add time penalties")
+	# money: drones, fees, prizes
+	g.S.credits = 3000.0
+	var c: Dictionary = RS.career(g.S)
+	ok(RS.entry_lock(g.S) != "", "no racing without a racing drone")
+	ok(RS.buy_drone(g.S) and int(c.drones) == 1 and is_equal_approx(float(g.S.credits), 3000.0 - RS.RULES.drone), "buying a racing drone costs its price")
+	ok(RS.entry_lock(g.S) == "", "a drone and the fee let you race")
+	var cr0 := float(g.S.credits)
+	ok(RS.pay_fee(g.S) and is_equal_approx(float(g.S.credits), cr0 - RS.RULES.fee), "the entry fee is paid at launch")
+	r.place = 1
+	var prize: float = r.settle(g.S)
+	ok(is_equal_approx(prize, RS.RULES.prizes[0]) and int(c.wins) == 1 and int(c.drones) == 1, "a win pays first prize and keeps the drone")
+	# crash: fly a fragile drone straight into an obstacle
+	var cr = RS.new(7)
+	cr.state = "race"
+	var rock = null
+	for rk in cr.rocks:
+		if rk.hit:
+			rock = rk
+			break
+	cr.drone.s = float(rock.s) - 60.0
+	cr.drone.dist = cr.drone.s
+	cr.drone.u = float(rock.u)
+	cr.drone.v = float(rock.v)
+	cr.drone.speed = RS.CRUISE
+	cr.drone.hull = 1.0
+	for i in range(60):
+		cr.step(1.0 / 60.0, 0.0, 0.0, false, false)
+	ok(cr.state == "crashed", "hitting a rock with no hull left destroys the drone")
+	var lost0 := int(c.lost)
+	ok(cr.settle(g.S) == 0.0 and int(c.drones) == 0 and int(c.lost) == lost0 + 1, "a crash loses the drone and pays nothing")
+	# the mode: enter behind the uplink, sim keeps running, everything freed on exit
+	g.S.credits = 10000.0
+	RS.buy_drone(g.S)
+	var p0: Vector2 = g.S.player
+	ok(RE.start(g) == "", "launching into a race")
+	ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view")
+	var hub = RE.hub(g)
+	ok(hub.mode_node != null and hub.mode_node.sim != null, "the race scene is mounted")
+	var pt0 := float(g.S.play_time)
+	step(0.1, 20)
+	ok(float(g.S.play_time) > pt0 + 1.9 and g.S.player.distance_to(p0) < 1.0, "the game keeps running with the ship parked while racing")
+	ok(ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png"), "race art is loaded while racing")
+	ok(RE.leave(g, false), "leaving the race")
+	ok(not RE.racing(g) and not g.scenes.in_mode() and g.visible and hub.mode_node == null, "back in the belt after the race")
+	ok(not ResourceLoader.has_cached("res://assets/voxel/vx_race_drone.png") and not ResourceLoader.has_cached("res://assets/voxel/vx_race_vharr.png"), "race art is unloaded on exit")
+	ok(hub.stage.get_child_count() == 0, "no race nodes left behind")
 
 func test_save():
 	g.S.credits = 1234.0
@@ -1345,6 +1545,10 @@ func test_progression():
 	# achievements and units_total
 	g.progress.check_achievements()
 	ok(g.S.achievements.size() > 0, "achievements unlock")
+
+## Stage 6: procedural galaxy, simulation levels, faction strategy (tests_galaxy.gd).
+func test_galaxy_stage6():
+	preload("res://src/tests_galaxy.gd").new(g, self).run_all()
 
 func test_galaxy():
 	ok(g.progress.planet_open(0) and not g.progress.planet_open(1), "only the first planet starts open")
@@ -1546,3 +1750,21 @@ func measure_clear(limit := 3.0 * 3600.0):
 			break
 	g.bot_fire = false
 	g.input_dir = Vector2.ZERO
+
+# ---------------------------------------------------------------- UI kit
+
+func test_ui_kit():
+	var Style = preload("res://src/ui_style.gd")
+	for k in Style.ICONS:
+		var rows: Array = Style.ICONS[k]
+		var ok_rows := rows.size() == 12
+		for r in rows:
+			ok_rows = ok_rows and String(r).length() == 12
+		ok(ok_rows, "UI icon %s is 12x12" % k)
+	var t: Texture2D = Style.icon("ship", Style.ACCENT, 3)
+	ok(t.get_width() == 36 and t.get_height() == 36, "UI icons scale by whole pixels")
+	ok(Style.icon("ship", Style.ACCENT, 3) == t, "UI icons are cached")
+	var base: Theme = g.ui.theme_res
+	var skin: Theme = Style.skin(base, Style.EXCHANGE)
+	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
+	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")

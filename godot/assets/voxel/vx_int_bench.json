@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_bench",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 8,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {
+  "seat": [
+   [
+    -4.5,
+    1.5
+   ],
+   [
+    4.5,
+    1.5
+   ]
+  ]
+ },
+ "parts": {}
+}
