@@ -548,7 +548,7 @@ func refresh_hud():
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
 	var fu: float = g.fuel.frac()
-	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and S.player.length() > g.fuel.DOCK_R * 3.0
+	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	var ftxt := str(int(S.fuel))
 	if g.rescue_active():
 		ftxt = "TOW"

@@ -172,6 +172,7 @@ func draw_world(node):
 	if g.tilt < 0.5:
 		draw_foreground(vs)
 		draw_near_rocks(vs)
+	g.discoveries.draw(self, wi)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
@@ -655,17 +656,18 @@ func draw_border():
 	if hit <= 0.01:
 		return
 	var R: float = g.ship.border()
-	var a0: float = g.S.player.angle()
+	var bc: Vector2 = g.ship.border_centre()
+	var a0: float = (g.S.player - bc).angle()
 	var n := 15
 	for k in range(n):
 		var t := float(k - n / 2) / float(n / 2)
 		var a := a0 + t * 0.12
 		var fade := (1.0 - absf(t)) * hit
-		var p := (Vector2.from_angle(a) * R).floor()
+		var p := (bc + Vector2.from_angle(a) * R).floor()
 		var flick := 0.6 + 0.4 * sin(g.time * 12.0 + k)
 		ci.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(0.55, 0.85, 1.0, 0.7 * fade * flick))
 		if k < n - 1:
-			var q := (Vector2.from_angle(a0 + float(k + 1 - n / 2) / float(n / 2) * 0.12) * R).floor()
+			var q := (bc + Vector2.from_angle(a0 + float(k + 1 - n / 2) / float(n / 2) * 0.12) * R).floor()
 			ci.draw_line(p, q, Color(0.55, 0.85, 1.0, 0.35 * fade), 1.0)
 
 func draw_tractor():

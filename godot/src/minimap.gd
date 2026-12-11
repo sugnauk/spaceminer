@@ -26,12 +26,16 @@ func scale_f() -> float:
 	var rg: Dictionary = g.rocks.ring(int(g.S.current))
 	return (size.x * 0.5 - 6.0) / (float(rg.w) + 900.0)
 
+## The map follows the player, so it works anywhere in the (large) system.
+func focus() -> Vector2:
+	return Vector2(g.S.player)
+
 func to_map(p: Vector2) -> Vector2:
-	return size * 0.5 + p * scale_f()
+	return size * 0.5 + (p - focus()) * scale_f()
 
 func _gui_input(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		g.set_waypoint((e.position - size * 0.5) / scale_f())
+		g.set_waypoint(focus() + (e.position - size * 0.5) / scale_f())
 		accept_event()
 
 func inside(p: Vector2) -> bool:
@@ -74,8 +78,13 @@ func _draw():
 		draw_arc(c, R + 1.0, ang - 0.12, ang + 0.12, 6, Color("#f39a2b"), 3.0)
 	# asteroid concentration heat map
 	var bins := {}
+	var fo := focus()
+	var span := (R + 6.0) / s
 	for r in w.rocks:
-		var b := Vector2i(floori(r.p.x * s / 6.0), floori(r.p.y * s / 6.0))
+		var rp: Vector2 = r.p - fo
+		if absf(rp.x) > span or absf(rp.y) > span:
+			continue
+		var b := Vector2i(floori(rp.x * s / 6.0), floori(rp.y * s / 6.0))
 		bins[b] = int(bins.get(b, 0)) + int(r.amount)
 	for b in bins:
 		var v := clampf(float(bins[b]) / 60.0, 0.15, 1.0)
@@ -98,7 +107,13 @@ func _draw():
 		if not inside(p):
 			continue
 		draw_rect(Rect2(p, Vector2(1, 1)), Color(g.db.res(int(o.type)).color))
-	draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), Color("#75d8c2"))
+	var hub := to_map(Vector2.ZERO)
+	if inside(hub):
+		draw_rect(Rect2(hub - Vector2(3, 3), Vector2(6, 6)), Color("#75d8c2"))
+	else:
+		# edge pointer back to the station
+		var hp := c + (hub - c).normalized() * (R - 6.0)
+		draw_circle(hp, 3.0, Color("#75d8c2"))
 	for b in w.structures:
 		if not inside(to_map(b.p)):
 			continue
@@ -116,6 +131,14 @@ func _draw():
 			continue
 		var sz := 2.0 if role in ["capital", "platform"] else 1.0
 		draw_rect(Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz) + Vector2.ONE), Color(ROLE_COL.get(role, "#ffffff")))
+	# open points of interest: hollow diamonds, edge pips when off the map
+	for poi in g.discoveries.open(wi):
+		var q := to_map(poi.p)
+		var pc2 := Color(g.discoveries.KINDS[poi.kind].col)
+		if not inside(q):
+			q = c + (q - c).normalized() * (R - 5.0)
+			pc2.a = 0.55
+		draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0)
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
 		draw_arc(wp, 4.0, 0, TAU, 10, Color("#ffe08a"), 1.5)
