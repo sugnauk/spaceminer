@@ -289,6 +289,8 @@ func offline(elapsed: float) -> Dictionary:
 			g.economy.step(sub)
 			g.industry.mega_step(sub)
 		g.earn(g.royalty() * dt)
+		g.trade.offline_step(dt, rep)
+	g.diplomacy.step(t)
 	for wi in range(g.S.worlds.size()):
 		var was: bool = g.S.worlds[wi].done
 		g.progress.check_planets()

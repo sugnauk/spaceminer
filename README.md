@@ -26,7 +26,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
-| U · B · N · I · T · K · G | Upgrades · Shipyard · Fleet · Industry · Research · Market · Galaxy |
+| U · B · N · I · T · K · G · H | Upgrades · Shipyard · Fleet · Industry · Research · Market · Galaxy · Factions |
 | E | Reopen the last command window |
 | O | Logistics overlay with bottleneck diagnosis |
 | P | Pause |
@@ -62,6 +62,7 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 - **Automation:** 15 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
 - **Industry:** 9 structure types, 16 refining and manufacturing recipes, stock policies, power and storage, plus four multi-stage megastructures.
 - **Economy and progress:** 47 resources in six rarity tiers, 49 technologies in seven branches, a market that reacts to what you sell, faction contracts and reputation, achievements, and a short tutorial.
+- **Diplomacy and trade:** three AI factions with standing. Sign border pacts, open trade, non-aggression pacts and alliances; buy the Vharr off with ore tribute for a truce; buy or lease faction sectors; run freighter trade routes to faction ports (they keep running offline and can be raided in Vharr space); and buy, reverse-engineer or salvage twelve foreign technologies, which you integrate into your corporation's slots instead of climbing skill trees. Factions window: H.
 - **Campaign:** 30 planets across five star systems with different environments, a galaxy map, and jump permits between systems. Cleared planets visibly develop.
 - **Offline progress:** up to 8 hours, limited by your fleet's real mining and hauling capacity and the ore that is left, with a report when you return.
 - **Accessibility:** landscape touch controls for phones and tablets, remappable keys, interface scale, colour-assist ore symbols, reduced motion, and screen-shake and flash settings. Volume sliders for music, ambience and effects.

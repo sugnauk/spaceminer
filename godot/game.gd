@@ -13,6 +13,9 @@ const Combat = preload("res://src/combat.gd")
 const CombatView = preload("res://src/combat_view.gd")
 const Colonies = preload("res://src/colonies.gd")
 const Endgame = preload("res://src/endgame.gd")
+const Diplomacy = preload("res://src/diplomacy.gd")
+const Trade = preload("res://src/trade.gd")
+const FTech = preload("res://src/ftech.gd")
 const Industry = preload("res://src/industry.gd")
 const Economy = preload("res://src/economy.gd")
 const Progress = preload("res://src/progress.gd")
@@ -49,6 +52,9 @@ var combat
 var combat_view
 var colonies
 var endgame
+var diplomacy
+var trade
+var ftech
 var audio
 var ui
 var bg
@@ -143,6 +149,9 @@ func _ready():
 	colonies = Colonies.new(self)
 	endgame = Endgame.new(self)
 	combat_view = CombatView.new(self)
+	diplomacy = Diplomacy.new(self)
+	trade = Trade.new(self)
+	ftech = FTech.new(self)
 	industry = Industry.new(self)
 	industry.animate = not smoke
 	economy = Economy.new(self)
@@ -248,6 +257,10 @@ func _ready():
 			claims.claim(int(S.current), 3)
 			claims.build_outpost(int(S.current), 2)
 			S.credits = c0
+		if args[i] == "--diplo-demo":
+			diplomacy.dev_demo()
+		if args[i] == "--fac-page" and i + 1 < args.size():
+			ui.dip_page(args[i + 1])
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":
@@ -532,6 +545,10 @@ func total(a: Array) -> int:
 
 func has_tech(k: String) -> bool:
 	return S.research.get(k, false)
+
+## Bonus from integrated foreign technology (0 when none).
+func fmod(k: String) -> float:
+	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
 	var m: Dictionary = S.mega.get(k, {})
@@ -826,6 +843,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	industry.step(dt)
 	industry.mega_step(dt)
 	economy.step(dt)
+	diplomacy.step(dt)
+	trade.step(dt)
 	progress.step(dt)
 	earn(royalty() * dt)
 	step_effects(dt)

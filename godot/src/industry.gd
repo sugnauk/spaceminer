@@ -354,6 +354,7 @@ func fleet_power(wi: int) -> float:
 
 func power(wi: int) -> Vector2:
 	var supply := float(HUB_POWER)
+	var boost: float = 1.0 + g.fmod("power")
 	var demand := fleet_power(wi)
 	for b in g.S.worlds[wi].structures:
 		var p := float(g.db.struct_by_key[b.key].get("power", 0))
@@ -361,7 +362,7 @@ func power(wi: int) -> Vector2:
 			supply -= p
 		else:
 			demand += p
-	return Vector2(supply, demand)
+	return Vector2(supply * boost, demand)
 
 func power_ratio(wi: int) -> float:
 	var p := power(wi)
@@ -382,7 +383,7 @@ func step(dt: float):
 		for b in w.structures:
 			match b.key:
 				"lab":
-					g.S.rp = float(g.S.rp) + 1.2 * ratio * dt
+					g.S.rp = float(g.S.rp) + 1.2 * ratio * dt * (1.0 + g.fmod("rp"))
 					b.status = "researching" if ratio > 0 else "no power"
 				"refinery", "factory":
 					process(b, wi, dt * ratio * complex, ratio)
