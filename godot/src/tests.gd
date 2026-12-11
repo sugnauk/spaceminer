@@ -36,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_stress, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--galaxy-only" in OS.get_cmdline_user_args():
@@ -1635,3 +1635,21 @@ func measure_clear(limit := 3.0 * 3600.0):
 			break
 	g.bot_fire = false
 	g.input_dir = Vector2.ZERO
+
+# ---------------------------------------------------------------- UI kit
+
+func test_ui_kit():
+	var Style = preload("res://src/ui_style.gd")
+	for k in Style.ICONS:
+		var rows: Array = Style.ICONS[k]
+		var ok_rows := rows.size() == 12
+		for r in rows:
+			ok_rows = ok_rows and String(r).length() == 12
+		ok(ok_rows, "UI icon %s is 12x12" % k)
+	var t: Texture2D = Style.icon("ship", Style.ACCENT, 3)
+	ok(t.get_width() == 36 and t.get_height() == 36, "UI icons scale by whole pixels")
+	ok(Style.icon("ship", Style.ACCENT, 3) == t, "UI icons are cached")
+	var base: Theme = g.ui.theme_res
+	var skin: Theme = Style.skin(base, Style.EXCHANGE)
+	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
+	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")
