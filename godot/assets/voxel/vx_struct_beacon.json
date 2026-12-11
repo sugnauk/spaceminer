@@ -1,0 +1,24 @@
+{
+ "name": "vx_struct_beacon",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {
+  "lamp": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "lights": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}
