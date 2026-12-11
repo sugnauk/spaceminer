@@ -303,6 +303,8 @@ func offline(elapsed: float) -> Dictionary:
 	g.progress.check_contracts()
 	# raids while away: never ships or territory, at most a tenth of the earnings
 	rep.military = g.combat.offline(t, float(g.S.credits) - credits0)
+	# the factions' galaxy-level strategy, in coarse steps (never touches yours)
+	rep.galaxy = g.gsim.offline(t)
 	rep.credits = float(g.S.credits) - credits0
 	rep.rp = float(g.S.rp) - rp0
 	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0

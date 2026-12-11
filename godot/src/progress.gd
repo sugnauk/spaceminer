@@ -86,7 +86,7 @@ func rare_core(w: Dictionary, r: Dictionary, vis: bool):
 	g.S.blueprints = int(g.S.blueprints) + 1
 	g.S.rp = float(g.S.rp) + 15.0
 	g.earn(80.0)
-	var luck := (1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0) * g.galaxy.relic_luck(int(w.planet))
+	var luck: float = (1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0) * g.galaxy.relic_luck(int(w.planet))
 	if randf() < 0.18 * luck:
 		var t := 13 if randf() < 0.05 * luck else 12
 		g.rocks.spawn_ore(w, r.p, t, 1, Vector2.ZERO)

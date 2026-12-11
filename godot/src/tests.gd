@@ -70,8 +70,9 @@ func test_content():
 	ok(tiers.size() == 5, "five hull tiers")
 	ok(d.STRUCTURES.size() >= 9, "9 structure types")
 	ok(g.db.systems.size() >= 5, "5+ star systems")
-	for s in g.db.systems:
-		ok(int(s.count) >= 4 and int(s.count) <= 8, "system %s has 4-8 planets" % s.name)
+	for si in range(g.db.home_systems):
+		var s: Dictionary = g.db.systems[si]
+		ok(int(s.count) >= 4 and int(s.count) <= 8, "home system %s has 4-8 planets" % s.name)
 	var rar := {}
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true

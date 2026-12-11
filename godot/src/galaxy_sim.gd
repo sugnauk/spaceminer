@@ -156,7 +156,7 @@ func step_distant(ddt: float):
 func aggregate(wi: int, dt: float) -> int:
 	var w: Dictionary = g.S.worlds[wi]
 	var key := "agg_acc"
-	var amt := float(w.get(key, 0.0)) + g.saver.throughput(wi) * dt * 0.7
+	var amt: float = float(w.get(key, 0.0)) + float(g.saver.throughput(wi)) * dt * 0.7
 	var whole := int(amt)
 	w[key] = amt - whole
 	if whole <= 0:
@@ -355,7 +355,7 @@ func attack(f: String, p: Dictionary, rng: RandomNumberGenerator):
 				continue
 			if s.contested.has(str(j)):
 				continue
-			var theirs := float(s.strength.get(str(j), 0.0)) * g.galaxy.defence_mult(j)
+			var theirs: float = float(s.strength.get(str(j), 0.0)) * float(g.galaxy.defence_mult(j))
 			if not at_war_or_rival_edge(f, o, mine, theirs):
 				continue
 			var ratio := mine / maxf(1.0, theirs)

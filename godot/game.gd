@@ -710,6 +710,13 @@ func _process(dt: float):
 		return
 	if smoke:
 		return
+	if scenes.in_mode():
+		# a mode scene (interior, race...) is on screen: the simulation keeps
+		# running with the ship parked, unless the mode holds it
+		if not scenes.sim_held():
+			input_dir = Vector2.ZERO
+			sim_step(dt)
+		return
 	if fps_probe > 0:
 		fps_probe += 1
 		if fps_probe == 60:
@@ -719,6 +726,11 @@ func _process(dt: float):
 	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var aim = not touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
 	var trigger = Input.is_action_pressed("mine") or aim
+	if scenes.busy():
+		# mid-jump: the ship coasts while the transition plays
+		input_dir = Vector2.ZERO
+		trigger = false
+		aim = false
 	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
 	# camera
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
