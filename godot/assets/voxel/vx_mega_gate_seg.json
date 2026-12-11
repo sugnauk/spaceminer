@@ -1,0 +1,24 @@
+{
+ "name": "vx_mega_gate_seg",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 16,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {
+  "coil": [
+   [
+    0.0,
+    9.0
+   ]
+  ],
+  "lights": [
+   [
+    0.0,
+    -9.75
+   ]
+  ]
+ },
+ "parts": {}
+}

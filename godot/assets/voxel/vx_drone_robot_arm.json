@@ -1,7 +1,7 @@
 {
  "name": "vx_drone_robot_arm",
  "voxel": 1.5,
- "w": 20,
+ "w": 18,
  "h": 8,
  "pad": 1,
  "depth": 8,
@@ -9,7 +9,7 @@
  "anchors": {
   "tip": [
    [
-    13.5,
+    12.0,
     0.0
    ]
   ]

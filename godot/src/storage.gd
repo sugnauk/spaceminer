@@ -165,12 +165,17 @@ func chain(rt: Dictionary, pos: Vector2, ang: float, back: float, n: int, gap: f
 func hopper(c: Vector2, a: float, cols: int, rows: int, fill: Array, seed_v: int, boxy := false):
 	var L := cols * CELL + PAD * 2.0
 	var W := rows * CELL + PAD * 2.0
+	# the voxel look lights the hold steel so empty hoppers do not read as holes
+	var vox: bool = g.voxel
+	var frame := Color("#5d6878") if vox else FRAME
+	var frame_hi := Color("#a3afbd") if vox else FRAME_HI
+	var bed := Color("#2c333d") if vox else BED
 	ci.draw_set_transform(c, a, Vector2.ONE)
 	var o := Vector2(-L / 2.0, -W / 2.0)
 	ci.draw_rect(Rect2(o - Vector2(1, 1), Vector2(L + 2, W + 2)), Color(0, 0, 0, 0.5))
-	ci.draw_rect(Rect2(o, Vector2(L, W)), FRAME)
-	ci.draw_rect(Rect2(o, Vector2(L, 2)), FRAME_HI)
-	ci.draw_rect(Rect2(o, Vector2(2, W)), FRAME_HI)
+	ci.draw_rect(Rect2(o, Vector2(L, W)), frame)
+	ci.draw_rect(Rect2(o, Vector2(L, 2)), frame_hi)
+	ci.draw_rect(Rect2(o, Vector2(2, W)), frame_hi)
 	if boxy:
 		# corner castings
 		for k in [Vector2(0, 0), Vector2(L - 2, 0), Vector2(0, W - 2), Vector2(L - 2, W - 2)]:
@@ -180,7 +185,7 @@ func hopper(c: Vector2, a: float, cols: int, rows: int, fill: Array, seed_v: int
 		for x in range(1, cols):
 			ci.draw_rect(Rect2(o + Vector2(PAD + x * CELL - 1, 0), Vector2(2, PAD)), Color("#252c36"))
 			ci.draw_rect(Rect2(o + Vector2(PAD + x * CELL - 1, W - PAD), Vector2(2, PAD)), Color("#252c36"))
-	ci.draw_rect(Rect2(o + Vector2(PAD, PAD), Vector2(L - PAD * 2.0, W - PAD * 2.0)), BED)
+	ci.draw_rect(Rect2(o + Vector2(PAD, PAD), Vector2(L - PAD * 2.0, W - PAD * 2.0)), bed)
 	# lumps of ore heap up from the rear (low x) toward the tether end;
 	# positions are seeded per hopper so the pile stays put as it grows
 	var n := cols * rows * LUMPS
