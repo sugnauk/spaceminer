@@ -67,7 +67,7 @@ const C_STEEL := Color("#3d4859")
 const C_GUN := Color("#1c232e")
 const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"]]
+	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "L"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -793,7 +793,7 @@ func toggle(t: String):
 
 func open(t: String):
 	tab = t
-	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military", "colonies"]:
+	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military", "colonies", "goals"]:
 		last_tab = t
 	win.show()
 	refresh()
@@ -825,7 +825,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
 	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
@@ -846,6 +846,7 @@ func refresh():
 		"factions": build_factions()
 		"military": build_military()
 		"colonies": build_colonies()
+		"goals": build_goals()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -1282,6 +1283,41 @@ func build_factions():
 	body.add_child(wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, C_DIM, 760))
 
 var war_fleet := 0
+
+## Goals window: galaxy share, victory paths, milestones and the war arc.
+func build_goals():
+	var eg = g.endgame
+	var share: float = eg.galaxy_share()
+	body.add_child(wrap_lbl("Galaxy share is the main measure of your corporation: the part of every ring sector in the galaxy that you hold. Milestones mark progress in eight areas. Each victory path can be won once, and you can keep playing after winning.", 8, C_DIM, 760))
+	var sb := bar(300, 10, C_GOLD)
+	sb.value = share
+	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body.add_child(hbox([lbl("Galaxy share %.1f%%" % (share * 100.0), 16, C_GOLD), sb]))
+	body.add_child(header("VICTORY PATHS"))
+	for p in eg.PATHS:
+		var pb := bar(220, 8, Color("#7be07b") if eg.won(p) else C_GOLD)
+		pb.value = eg.path_progress(p)
+		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var nm: String = str(eg.PATHS[p].name) + ("  (WON)" if eg.won(p) else "  %d%%" % int(eg.path_progress(p) * 100.0))
+		var info := vbox([lbl(nm, 8, Color("#7be07b") if eg.won(p) else C_TEXT), wrap_lbl(str(eg.PATHS[p].desc), 8, C_DIM, 460)])
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(hbox([info, pb]))
+	body.add_child(header("MILESTONES  •  %d of %d" % [eg.milestone_count(), eg.CATS.size() * 3]))
+	for cat in eg.CATS:
+		var parts: Array = []
+		for t in range(3):
+			var m: Array = eg.MILESTONES[cat][t]
+			parts.append(("✓ " if eg.reached(cat, t) else "○ ") + str(m[1]))
+		body.add_child(hbox([lbl(str(eg.CAT_NAMES[cat]), 8, C_TEXT), lbl("   ".join(parts), 8, C_GOLD if eg.tier_of(cat) > 0 else C_DIM)]))
+	var a: Dictionary = eg.state().arc
+	body.add_child(header("VHARR INCURSION"))
+	var txt := "Quiet for now. The Vharr launch a major offensive once your territory grows large."
+	if a.get("done", false):
+		txt = "Broken. The Vharr offensive was defeated."
+	elif not a.is_empty():
+		txt = "Under way against %s: wave %d of %d%s." % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, eg.ARC_WAVES, " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
+	body.add_child(wrap_lbl(txt, 8, C_TEXT, 760))
+	body.add_child(wrap_lbl("Concord relic sites: %d recovered. Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate." % int(g.S.stats.get("relics", 0)), 8, C_DIM, 760))
 
 ## Colonies window: found a colony from a template, raise hubs, set taxes.
 func build_colonies():

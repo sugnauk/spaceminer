@@ -126,6 +126,7 @@ func draw_world(node):
 	draw_development(w, wi)
 	draw_megastructures(wi)
 	g.colonies.draw(self, wi)
+	g.endgame.draw(self, wi)
 	g.claims.draw(self, wi)
 	g.factions.draw(self, wi)
 	draw_station(w)

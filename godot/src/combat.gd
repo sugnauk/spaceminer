@@ -349,7 +349,10 @@ func step_world(wi: int, dt: float, vis: bool):
 				dead.append(t)
 				s.kills = int(s.kills) + 1
 				s.tid = -1
-			if vis:
+			if vis and g.vworld != null and g.vworld.has_method("faction_beam"):
+				s.fx_to = t.p
+				s.fx_t = float(g.time)
+			elif vis:
 				var fc: Color = g.factions.def(str(s.fac)).get("glow", Color("#ffb347")) if str(s.fac) != "you" else Color("#ffb347")
 				g.add_beam(s.p, t.p, fc, clampf(sqrt(dps(s)) * 0.35, 1.0, 5.0), "unit")
 		elif int(s.get("siege", -1)) >= 0:
@@ -774,7 +777,12 @@ func salvage(wi: int, x: Dictionary):
 		return
 	n2.frag[fac] = int(n2.frag.get(fac, 0)) + gain
 	g.notify("Salvaged a %s %s: parts recovered, +%d %s tech fragment%s" % [g.factions.def(fac).short, c.name, gain, g.factions.def(fac).short, "" if gain == 1 else "s"], g.factions.color(fac))
-	while int(n2.frag[fac]) >= FRAGMENTS:
+	check_fragments(fac)
+
+## Four fragments of a faction unlock its next technology.
+func check_fragments(fac: String):
+	var n2 := navy()
+	while int(n2.frag.get(fac, 0)) >= FRAGMENTS:
 		var next := ""
 		for k in TECH:
 			if TECH[k].fac == fac and not has_tech(k):

@@ -36,7 +36,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -1216,6 +1216,85 @@ func test_colonies():
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
 	ok(co.stage(0) == 2 and co.template(0) == "fortress" and co.colony(0).fleet_req.has("fighter"), "colonies and their settings survive a save")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+
+# ---------------------------------------------------------------- endgame
+
+func test_endgame():
+	var eg = g.endgame
+	ok(eg.CATS.size() == 8 and eg.PATHS.size() == 4, "eight milestone areas and four victory paths")
+	var sh: float = eg.galaxy_share()
+	ok(sh > 0.0 and sh < 0.02, "galaxy share starts small (%.3f)" % sh)
+	ok(eg.milestone_count() == 0, "no milestones at the start")
+	g.S.earned = 2e6
+	var cr := float(g.S.credits)
+	eg.check_milestones()
+	ok(eg.reached("economy", 0) and not eg.reached("economy", 1), "earning a million reaches the first economy milestone")
+	var n1: int = eg.milestone_count()
+	eg.check_milestones()
+	ok(eg.milestone_count() == n1, "milestones are awarded once")
+	g.S.stats["ships_destroyed"] = 60
+	eg.check_milestones()
+	ok(eg.tier_of("military") == 2 and float(g.S.credits) > cr, "military milestones pay out")
+	# victory paths
+	for p in eg.PATHS:
+		ok(not eg.won(p) and eg.path_progress(p) < 1.0, p + " victory is not yet won")
+	g.factions.change("rust", 200.0)
+	g.factions.change("concord", 200.0)
+	g.S.standing["vharr"] = -20.0
+	ok(is_equal_approx(eg.path_progress("diplomacy"), 1.0), "allied with both and the Vharr calmed completes diplomacy")
+	eg.check_victory()
+	ok(eg.won("diplomacy"), "diplomatic victory is won")
+	eg.check_victory()
+	ok(eg.state().victories.size() == 1, "a victory is only won once, and play continues")
+	for t in g.db.data.TECH:
+		g.S.research[t.key] = true
+	for k in g.combat.TECH:
+		g.combat.navy().tech[k] = true
+	eg.check_victory()
+	ok(eg.won("technology"), "technological victory with every tech")
+	# war arc
+	var vp := 19
+	g.S.unlocked = 20
+	g.S.worlds[vp].stub = false
+	for k in range(12):
+		g.claims.sectors(vp)[k].owner = "you"
+	for wi in [20, 21, 22]:
+		g.S.worlds[wi].stub = false
+		for k in range(12):
+			g.claims.sectors(wi)[k].owner = "you"
+	g.S.standing["vharr"] = -80.0
+	ok(g.combat.escalation() >= eg.ARC_ESCALATION, "large territory raises escalation (%.1f)" % g.combat.escalation())
+	eg.step_arc(1.0)
+	var a: Dictionary = eg.state().arc
+	ok(not a.is_empty() and int(a.wave) == 0, "the Vharr incursion is announced")
+	eg.step_arc(100.0)
+	ok(a.get("live", false) and eg.vharr_present(int(a.wi)), "wave one strikes")
+	for wave in range(eg.ARC_WAVES):
+		for s in g.S.worlds[int(a.wi)].warships.duplicate():
+			if str(s.fac) == "vharr":
+				g.S.worlds[int(a.wi)].warships.erase(s)
+		eg.step_arc(1.0)
+		if not a.get("done", false):
+			eg.step_arc(200.0)
+	ok(a.get("done", false) and int(g.S.stats.get("arc_won", 0)) == 1, "beating three waves breaks the incursion")
+	# relic sites
+	ok(eg.relic(0).is_empty(), "no relic sites on the first planets")
+	var r: Dictionary = eg.relic(vp)
+	ok(not r.is_empty(), "a relic site on a later planet")
+	var rp := float(g.S.rp)
+	eg.step_relic(vp, 5.0, Vector2(99999, 99999))
+	ok(float(r.prog) == 0.0, "excavation needs your ship at the site")
+	for i in range(25):
+		eg.step_relic(vp, 1.0, eg.relic_pos(vp))
+	ok(r.done and float(g.S.rp) > rp, "holding position excavates the relic for research")
+	# save
+	var path := "user://test_end.save"
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(eg.won("diplomacy") and eg.reached("economy", 0) and eg.state().arc.get("done", false), "milestones, victories and the arc survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 

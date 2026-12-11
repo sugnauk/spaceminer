@@ -143,6 +143,14 @@ Every ship is a remotely piloted drone: losses cost money, never lives.
 - Influence: a colony lets you claim two sectors out from your own. AI factions spread slowly into empty sectors beside theirs, the Vharr fastest; a border pact from stage 4 stops it.
 - Offline: colonies keep paying taxes. Tests: `test_colonies`. Window: C. Dev flag: `--colony <template> [--hub]`.
 
+## Endgame (factions stage 7)
+
+- `src/endgame.gd`: galaxy share (from `galaxy_sim.share("you")` when stage 6 is present, otherwise owned sectors out of all sectors), 24 milestones in eight areas with credit and research rewards, and four victory paths. Each path is won once, and play continues afterwards.
+- Vharr incursion war arc: triggered by escalation, with three escalating waves against your most valuable planet. It pauses during a truce, and breaking it pays 500K CR and standing with the other factions.
+- Concord relic sites: one per charted planet from the fourth on. Hold your ship within range for 20 s to excavate it for research and Concord tech (via `ftech.add_salvage` when present).
+- Combat visuals now use `FStyle`: faction ship models and plumes, faction beams, shipyard scaffold and hull stages, and wreck models.
+- Goals window: L. Tests: `test_endgame`. Dev flag: `--relic`.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.

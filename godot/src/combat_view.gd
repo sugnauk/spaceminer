@@ -24,10 +24,28 @@ func model(s: Dictionary) -> Array:
 	return ["vx_%s_%s" % [fac, str(m2[0])], float(m2[1])]
 
 func has_model(s: Dictionary) -> bool:
-	return g.vworld != null and g.vworld.layer.has_sprite(str(model(s)[0]))
+	if g.vworld == null:
+		return false
+	var c := str(s.cls)
+	return g.vworld.layer.has_sprite(FStyle.ship(str(s.fac), "turret" if c == "pdturret" else c)) or g.vworld.layer.has_sprite(str(model(s)[0]))
+
+func wreck_model(x: Dictionary) -> String:
+	var sz := str(g.combat.SIZE.get(str(x.cls), "small"))
+	var k := "small" if sz in ["small", "light"] else ("medium" if sz == "medium" else "large")
+	return str(FStyle.WRECKS[k])
 
 func glow(fac: String) -> Color:
 	return Color("#56d8ff") if fac == "you" else Color(g.factions.def(fac).glow)
+
+const FStyle = preload("res://src/faction_style.gd")
+
+## Faction-styled model for a warship ("" when the layer lacks it).
+func styled(v, s: Dictionary) -> String:
+	var c := str(s.cls)
+	var name := FStyle.ship(str(s.fac), "turret" if c == "pdturret" else c)
+	if c == "pdturret" and str(s.fac) != "you":
+		name = FStyle.ship(str(s.fac), "frigate")
+	return name if v.has_sprite(name) else ""
 
 ## Voxel pass (called from the voxel layer).
 func draw_voxel(v, wi: int):
@@ -36,17 +54,40 @@ func draw_voxel(v, wi: int):
 	for s in w.get("warships", []):
 		if not d.visible(s.p, 160.0) or d.behind(s.p):
 			continue
-		var m := model(s)
-		if not v.has_sprite(str(m[0])):
-			continue
-		v.put(str(m[0]), s.p, float(s.a), float(m[1]))
-		if str(s.state) != "idle" or str(s.fac) != "you":
-			for e in v.anchor(str(m[0]), "engine", s.p, float(s.a), float(m[1])):
-				v.add_light(e - Vector2.from_angle(float(s.a)) * 6.0, 5.0, 40.0, glow(str(s.fac)), 0.8)
+		var fac := str(s.fac)
+		var nm := styled(v, s)
+		if nm != "" and g.vworld.has_method("draw_ship"):
+			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
+			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, float(s.a), hitf)
+			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
+				g.vworld.ship_plumes(fac, nm, s.p, float(s.a), 0.8)
+		else:
+			var m := model(s)
+			if not v.has_sprite(str(m[0])):
+				continue
+			v.put(str(m[0]), s.p, float(s.a), float(m[1]))
+			if str(s.state) != "idle" or fac != "you":
+				for e in v.anchor(str(m[0]), "engine", s.p, float(s.a), float(m[1])):
+					v.add_light(e - Vector2.from_angle(float(s.a)) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
+			g.vworld.faction_beam(fac, s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
+	for x in w.get("wrecks", []):
+		var wm := wreck_model(x)
+		if d.visible(x.p, 80.0) and not d.behind(x.p) and v.has_sprite(wm):
+			v.put(wm, x.p, float(x.p.x) * 0.013, 1.0)
 	# the hull taking shape in each shipyard
 	var q: Dictionary = g.combat.building(wi)
 	var yard: Dictionary = g.combat.shipyard(wi)
 	if not q.is_empty() and not yard.is_empty() and str(q.cls) != "pdturret":
+		var c0: Vector2 = yard.p + Vector2(0, -70)
+		if v.has_sprite(FStyle.BUILD_SCAFFOLD):
+			v.put(FStyle.BUILD_SCAFFOLD, c0, 0.0, 1.0)
+			var stage := clampi(int(float(q.prog) * 3.0), 0, 2)
+			if float(q.prog) < 0.85 and v.has_sprite(FStyle.BUILD_STAGES[stage]):
+				v.put(FStyle.BUILD_STAGES[stage], c0, 0.0, 1.0)
+			elif v.has_sprite(FStyle.ship("you", str(q.cls))):
+				v.put(FStyle.ship("you", str(q.cls)), c0, 0.0, 1.0)
+			return
 		var nm: String = "vx_war_" + str(PLAYER_MODEL.get(str(q.cls), ["fighter"])[0])
 		if v.has_sprite(nm):
 			v.put(nm, yard.p + Vector2(0, -70), 0.0, float(PLAYER_MODEL[str(q.cls)][1]) * (0.55 + 0.45 * float(q.prog)))
@@ -58,6 +99,10 @@ func draw(d, wi: int):
 	var px := 1.0 / maxf(0.05, float(g.zoom))
 	for x in w.get("wrecks", []):
 		if d.visible(x.p, 40.0) and not d.behind(x.p):
+			if g.vworld != null and g.vworld.layer.has_sprite(wreck_model(x)):
+				if str(x.fac) != "you":
+					d.label(x.p + Vector2(0, -22), "WRECK", Color(0.8, 0.8, 0.7, 0.8), 8)
+				continue
 			var c := Color(0.45, 0.42, 0.4)
 			for i in range(5):
 				var a := float(i) * 1.3 + float(x.p.x) * 0.01
