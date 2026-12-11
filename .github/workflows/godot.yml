@@ -1,0 +1,49 @@
+name: Build Godot 4.8
+on:
+  push:
+    branches: [main]
+    paths: ['godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.8-rc3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and matching export templates
+        run: |
+          BASE="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl --fail --location --retry 3 "$BASE/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          curl --fail --location --retry 3 "$BASE/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/4.8.rc3"
+          godot --version
+      - name: Import project
+        run: godot --headless --path godot --editor --import --quit
+      - name: Run native simulation smoke checks
+        run: timeout 60 godot --headless --path godot -- --smoke
+      - name: Export Windows and Linux
+        run: |
+          mkdir -p godot/build/windows godot/build/linux
+          godot --headless --path godot --export-release "Windows Desktop" build/windows/Beltbreaker.exe
+          godot --headless --path godot --export-release "Linux" build/linux/Beltbreaker.x86_64
+          test -s godot/build/windows/Beltbreaker.exe
+          test -s godot/build/linux/Beltbreaker.x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beltbreaker-Godot-Windows
+          path: godot/build/windows/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beltbreaker-Godot-Linux
+          path: godot/build/linux/
+          if-no-files-found: error
