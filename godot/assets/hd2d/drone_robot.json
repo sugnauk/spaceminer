@@ -1,0 +1,47 @@
+{
+ "name": "drone_robot",
+ "w": 28,
+ "h": 28,
+ "files": {
+  "albedo": "drone_robot_albedo.png",
+  "normal": "drone_robot_normal.png",
+  "emit": "drone_robot_emit.png",
+  "glow": "drone_robot_glow.png"
+ },
+ "anchors": {
+  "engine": [
+   [
+    -12.2,
+    -2.6
+   ],
+   [
+    -12.2,
+    2.6
+   ]
+  ],
+  "arm": [
+   [
+    5.2,
+    -4.6
+   ],
+   [
+    5.2,
+    4.6
+   ]
+  ],
+  "lights": [
+   [
+    -0.8,
+    -0.0
+   ],
+   [
+    9.6,
+    -0.0
+   ]
+  ]
+ },
+ "pivots": {},
+ "glow_pad": 9,
+ "accent": "#f6a573",
+ "arm_sprite": "drone_robot_arm"
+}

@@ -1,0 +1,23 @@
+{
+ "name": "rock_00_l1",
+ "w": 96,
+ "h": 96,
+ "files": {
+  "albedo": "rock_00_l1_albedo.png",
+  "normal": "rock_00_l1_normal.png",
+  "emit": "rock_00_l1_emit.png",
+  "mask": "rock_00_l1_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 33.44,
+ "radius_max": 44.73,
+ "lod": 1,
+ "variant": 0,
+ "kind": "potato",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

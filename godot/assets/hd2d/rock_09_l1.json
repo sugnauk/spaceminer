@@ -1,0 +1,23 @@
+{
+ "name": "rock_09_l1",
+ "w": 96,
+ "h": 96,
+ "files": {
+  "albedo": "rock_09_l1_albedo.png",
+  "normal": "rock_09_l1_normal.png",
+  "emit": "rock_09_l1_emit.png",
+  "mask": "rock_09_l1_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 36.77,
+ "radius_max": 44.3,
+ "lod": 1,
+ "variant": 9,
+ "kind": "icy",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

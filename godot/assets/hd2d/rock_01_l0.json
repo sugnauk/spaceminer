@@ -1,0 +1,23 @@
+{
+ "name": "rock_01_l0",
+ "w": 192,
+ "h": 192,
+ "files": {
+  "albedo": "rock_01_l0_albedo.png",
+  "normal": "rock_01_l0_normal.png",
+  "emit": "rock_01_l0_emit.png",
+  "mask": "rock_01_l0_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 42.45,
+ "radius_max": 90.5,
+ "lod": 0,
+ "variant": 1,
+ "kind": "shard",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

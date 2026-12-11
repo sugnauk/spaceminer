@@ -1,0 +1,23 @@
+{
+ "name": "rock_05_l0",
+ "w": 192,
+ "h": 192,
+ "files": {
+  "albedo": "rock_05_l0_albedo.png",
+  "normal": "rock_05_l0_normal.png",
+  "emit": "rock_05_l0_emit.png",
+  "mask": "rock_05_l0_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 71.49,
+ "radius_max": 90.51,
+ "lod": 0,
+ "variant": 5,
+ "kind": "cleft",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

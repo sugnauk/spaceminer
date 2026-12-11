@@ -1,0 +1,23 @@
+{
+ "name": "rock_02_l0",
+ "w": 192,
+ "h": 192,
+ "files": {
+  "albedo": "rock_02_l0_albedo.png",
+  "normal": "rock_02_l0_normal.png",
+  "emit": "rock_02_l0_emit.png",
+  "mask": "rock_02_l0_mask.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "radius": 70.52,
+ "radius_max": 90.73,
+ "lod": 0,
+ "variant": 2,
+ "kind": "blocky",
+ "mask": {
+  "r": "vein",
+  "g": "crystal",
+  "b": "crack order (visible when damage >= v)"
+ }
+}

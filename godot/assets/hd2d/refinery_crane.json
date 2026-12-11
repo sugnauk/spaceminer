@@ -1,0 +1,14 @@
+{
+ "name": "refinery_crane",
+ "w": 40,
+ "h": 12,
+ "files": {
+  "albedo": "refinery_crane_albedo.png",
+  "normal": "refinery_crane_normal.png",
+  "emit": "refinery_crane_emit.png",
+  "glow": "refinery_crane_glow.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "glow_pad": 12
+}

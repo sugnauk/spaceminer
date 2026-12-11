@@ -41,6 +41,10 @@ var audio
 var ui
 var bg
 var planet_view
+## HD-2D presentation (pre-rendered, normal-mapped sprites with real-time
+## lighting). Visual only: the simulation and saves are identical either way.
+## Off with the "graphics" setting = "classic" or the --classic flag.
+var hd2d := true
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -113,6 +117,7 @@ func _ready():
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
+	hd2d = str(settings.get("graphics", "hd2d")) != "classic" and not "--classic" in OS.get_cmdline_user_args()
 	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
@@ -227,6 +232,8 @@ func _ready():
 			S.facing = PI
 			camera.position = S.player
 			bot_fire = true
+		if args[i] == "--shot" and i + 1 < args.size():
+			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--open" and i + 1 < args.size():
 			ui.open.call_deferred(args[i + 1])
 	if smoke:

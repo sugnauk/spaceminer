@@ -1,0 +1,26 @@
+{
+ "name": "drone_robot_arm",
+ "w": 22,
+ "h": 8,
+ "files": {
+  "albedo": "drone_robot_arm_albedo.png",
+  "normal": "drone_robot_arm_normal.png",
+  "emit": "drone_robot_arm_emit.png",
+  "glow": "drone_robot_arm_glow.png"
+ },
+ "anchors": {
+  "muzzle": [
+   [
+    9.2,
+    -0.0
+   ]
+  ]
+ },
+ "pivots": {
+  "shoulder": [
+   -6.0,
+   -0.0
+  ]
+ },
+ "glow_pad": 9
+}

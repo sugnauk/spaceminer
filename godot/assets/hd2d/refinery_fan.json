@@ -1,0 +1,14 @@
+{
+ "name": "refinery_fan",
+ "w": 14,
+ "h": 14,
+ "files": {
+  "albedo": "refinery_fan_albedo.png",
+  "normal": "refinery_fan_normal.png",
+  "emit": "refinery_fan_emit.png",
+  "glow": "refinery_fan_glow.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "glow_pad": 12
+}

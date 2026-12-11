@@ -1,0 +1,54 @@
+{
+ "name": "drone_miner",
+ "w": 28,
+ "h": 24,
+ "files": {
+  "albedo": "drone_miner_albedo.png",
+  "normal": "drone_miner_normal.png",
+  "emit": "drone_miner_emit.png",
+  "glow": "drone_miner_glow.png"
+ },
+ "anchors": {
+  "engine": [
+   [
+    -12.2,
+    -7.0
+   ],
+   [
+    -12.2,
+    7.0
+   ]
+  ],
+  "muzzle": [
+   [
+    12.9,
+    -0.0
+   ]
+  ],
+  "lights": [
+   [
+    5.0,
+    -0.0
+   ],
+   [
+    5.0,
+    -7.0
+   ],
+   [
+    5.0,
+    7.0
+   ],
+   [
+    -6.0,
+    -7.0
+   ],
+   [
+    -6.0,
+    7.0
+   ]
+  ]
+ },
+ "pivots": {},
+ "glow_pad": 9,
+ "accent": "#76e4ca"
+}

@@ -1,0 +1,215 @@
+{
+ "name": "refinery_body",
+ "w": 144,
+ "h": 116,
+ "files": {
+  "albedo": "refinery_body_albedo.png",
+  "normal": "refinery_body_normal.png",
+  "emit": "refinery_body_emit.png",
+  "glow": "refinery_body_glow.png"
+ },
+ "anchors": {
+  "furnace": [
+   [
+    19.5,
+    -19.0
+   ],
+   [
+    33.0,
+    -16.0
+   ]
+  ],
+  "windows": [
+   [
+    -19.0,
+    39.0
+   ],
+   [
+    -12,
+    32
+   ],
+   [
+    10,
+    46
+   ],
+   [
+    6,
+    35.4
+   ]
+  ],
+  "lights": [
+   [
+    -32.79,
+    22.53
+   ],
+   [
+    -40.53,
+    14.79
+   ],
+   [
+    -51.47,
+    14.79
+   ],
+   [
+    -59.21,
+    22.53
+   ],
+   [
+    -59.21,
+    33.47
+   ],
+   [
+    -51.47,
+    41.21
+   ],
+   [
+    -40.53,
+    41.21
+   ],
+   [
+    -32.79,
+    33.47
+   ],
+   [
+    -58.0,
+    -9.0
+   ],
+   [
+    -38.0,
+    -29.0
+   ],
+   [
+    61.4,
+    -30.6
+   ],
+   [
+    61.4,
+    -15.6
+   ],
+   [
+    61.4,
+    -0.6
+   ],
+   [
+    64.2,
+    39
+   ],
+   [
+    -63.5,
+    -46.0
+   ],
+   [
+    59.0,
+    -50
+   ],
+   [
+    -56,
+    -33
+   ],
+   [
+    -16,
+    -36.5
+   ],
+   [
+    46,
+    -33
+   ],
+   [
+    46,
+    24
+   ],
+   [
+    -33,
+    24
+   ],
+   [
+    -57,
+    -9
+   ]
+  ],
+  "intake": [
+   [
+    -48.0,
+    -19.0
+   ]
+  ],
+  "smoke": [
+   [
+    41.5,
+    -28.5
+   ],
+   [
+    41.5,
+    -5.0
+   ]
+  ],
+  "dock": [
+   [
+    -46.0,
+    28.0
+   ]
+  ]
+ },
+ "pivots": {},
+ "glow_pad": 12,
+ "parts": {
+  "drum": {
+   "sprite": "refinery_drum",
+   "pos": [
+    -24.0,
+    -19.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "spin": true
+  },
+  "crane": {
+   "sprite": "refinery_crane",
+   "pos": [
+    -33.0,
+    4.0
+   ],
+   "pivot": [
+    -11.0,
+    0
+   ],
+   "angle_deg": 118.4,
+   "swing_deg": [
+    118.4,
+    236.9
+   ]
+  },
+  "conveyor": {
+   "sprite": "refinery_conveyor_%d",
+   "frames": 6,
+   "fps": 10,
+   "pos": [
+    1.0,
+    -19.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "direction": [
+    1,
+    0
+   ]
+  },
+  "fan": {
+   "sprite": "refinery_fan",
+   "pos": [
+    4.0,
+    15.0
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "spin": true
+  }
+ },
+ "notes": "parts: pos = pivot in body sprite px (game axes); pivot = pivot in part sprite px from the part centre; angle_deg clockwise from +x; conveyor frames loop left->right"
+}

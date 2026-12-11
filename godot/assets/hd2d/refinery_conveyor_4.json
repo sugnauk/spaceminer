@@ -1,0 +1,14 @@
+{
+ "name": "refinery_conveyor_4",
+ "w": 28,
+ "h": 8,
+ "files": {
+  "albedo": "refinery_conveyor_4_albedo.png",
+  "normal": "refinery_conveyor_4_normal.png",
+  "emit": "refinery_conveyor_4_emit.png",
+  "glow": "refinery_conveyor_4_glow.png"
+ },
+ "anchors": {},
+ "pivots": {},
+ "glow_pad": 12
+}
