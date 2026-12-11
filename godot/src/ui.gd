@@ -763,11 +763,15 @@ func build_window():
 	top.add_child(win_title)
 	win_credits = lbl("", 8, C_GOLD)
 	top.add_child(win_credits)
+	top.add_child(btn("X", func(): close(), false, "Close [Esc]", 16))
+	# the tabs get a row of their own and wrap, so the window never grows
+	# past the screen as windows are added
+	var tabs := HFlowContainer.new()
+	v.add_child(tabs)
 	for t in TABS:
 		var tb := btn(t[1], func(): open(t[0]), false, "", 8)
 		tab_btns[t[0]] = tb
-		top.add_child(tb)
-	top.add_child(btn("X", func(): close(), false, "Close [Esc]", 16))
+		tabs.add_child(tb)
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -1254,32 +1258,18 @@ func build_sectors(wi: int):
 		grid.add_child(cell)
 	body.add_child(grid)
 
-## Factions window: standing, territory and gifts for the three AI factions,
-## and the player's own divisions.
+## Factions window (stage 4 pages live in ui_diplomacy.gd).
+var dip_ui
+
+func dip_page(p: String):
+	if dip_ui == null:
+		dip_ui = preload("res://src/ui_diplomacy.gd").new(self)
+	dip_ui.page = p
+
 func build_factions():
-	var fx = g.factions
-	body.add_child(wrap_lbl("Three factions share the galaxy with you. They hold ring sectors in their home systems and mine them with their own ships. Gifts and their contracts raise standing; mining rocks in their sectors lowers it.", 8, C_DIM, 760))
-	for d in fx.DEFS:
-		var key: String = d.key
-		var v: float = fx.standing(key)
-		body.add_child(header(str(d.name).to_upper() + "  •  " + str(d.role)))
-		var sb2 := bar(240, 8, d.col)
-		sb2.value = (v + 100.0) / 200.0
-		var held: int = fx.sectors_of(key)
-		var info := vbox([wrap_lbl(str(d.desc), 8, C_DIM, 520),
-			hbox([lbl("Standing %+d  %s" % [int(v), fx.tier(key)], 8, d.col), sb2]),
-			lbl("Holds %d sector%s on the planets you have charted  •  treasury %s CR from %s ore mined" % [held, "" if held == 1 else "s", g.fmt(float(fx.econ(key).credits)), g.fmt(float(fx.econ(key).mined))], 8, C_DIM)])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var lock: String = fx.gift_lock(key)
-		var gb := btn(("Pay tribute  " if key == "vharr" else "Send gift  ") + g.fmt(fx.gift_cost(key)) + " CR", func(): fx.gift(key), lock != "",
-			lock if lock != "" else ("Tribute calms the Vharr, but never past Wary." if key == "vharr" else "Raises standing by 6."), 8)
-		gb.custom_minimum_size = Vector2(200, 30)
-		body.add_child(hbox([info, gb]))
-	body.add_child(header("YOUR DIVISIONS"))
-	var reps: Array = []
-	for f in g.db.data.FACTIONS:
-		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
-	body.add_child(wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, C_DIM, 760))
+	if dip_ui == null:
+		dip_ui = preload("res://src/ui_diplomacy.gd").new(self)
+	dip_ui.build_factions(body)
 
 var war_fleet := 0
 
@@ -1416,7 +1406,8 @@ func build_research():
 	add_live(top, func(): return str(int(g.S.rp)) + " research points  •  " + str(int(g.S.blueprints)) + " blueprints  •  " + str(g.S.research.size()) + "/" + str(g.db.data.TECH.size()) + " technologies")
 	top.text = "…"
 	body.add_child(top)
-	body.add_child(wrap_lbl("Research points come from laboratories, discoveries, rare cores, contracts and cleared belts. Blueprints come from rare asteroid cores. Gold-bordered entries need a unique blueprint found in the field.", 8, C_DIM, 760))
+	body.add_child(wrap_lbl("Research points come from laboratories, discoveries, rare cores, contracts and cleared belts. Blueprints come from rare asteroid cores. Gold-bordered entries need a unique blueprint found in the field. There are no skill trees: beyond your corporation's own technology, progress comes from the other factions' technology, below.", 8, C_DIM, 760))
+	body.add_child(header("CORPORATION TECHNOLOGY  •  modular equipment, adaptable manufacturing, conventional weapons"))
 	var cols := HBoxContainer.new()
 	body.add_child(cols)
 	var branches := ["Mining", "Engineering", "Robotics", "Logistics", "Manufacturing", "Energy", "Exotic"]
@@ -1448,6 +1439,10 @@ func build_research():
 	for u in g.db.data.UNIQUE:
 		var found: bool = g.S.uniques.get(u.key, false)
 		body.add_child(lbl(("★ " + u.name if found else "? Undiscovered (found in rare cores beyond planet " + str(int(u.min_planet) + 1) + ")"), 8, C_GOLD if found else C_DIM))
+	if dip_ui == null:
+		dip_ui = preload("res://src/ui_diplomacy.gd").new(self)
+	dip_ui.build_ftech(body)
+
 
 # ------------------------------------------------------------- market tab
 
@@ -1687,6 +1682,14 @@ func show_offline(rep: Dictionary):
 		v.add_child(lbl("Colony taxes: " + g.fmt(float(rep.colony)) + " CR", 16, C_GOLD))
 	if int(mil.get("raids", 0)) > 0:
 		v.add_child(lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 16, C_BAD if float(mil.lost) > 0.0 else C_GOOD))
+	var trd: Dictionary = rep.get("trade", {})
+	if int(trd.get("trips", 0)) > 0:
+		var gp: Array = []
+		for f in trd.goods:
+			if int(trd.goods[f]) > 0:
+				gp.append("%d %s" % [int(trd.goods[f]), g.ftech.GOODS[f].name])
+		v.add_child(lbl("Trade: %d freighter trips, %s CR from %d units sold" % [int(trd.trips), g.fmt(float(trd.credits)), int(trd.sold)], 16, C_GOLD))
+		v.add_child(wrap_lbl(("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, C_DIM, 440))
 	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
 	v.add_child(btn("Continue", func(): modal.hide()))
 	modal.show()

@@ -56,7 +56,7 @@ func move_cargo(from: Array, to: Array, n: int, cap: int) -> int:
 ## Brownout: an underpowered grid slows vehicles (down to half speed) and
 ## cuts their mining damage in proportion to the shortfall.
 func speed(u: Dictionary, wi: int) -> float:
-	var s := float(spec(u).spd) * (0.5 + 0.5 * c_power(wi))
+	var s: float = float(spec(u).spd) * (0.5 + 0.5 * c_power(wi)) * (1.0 + g.fmod("drone_speed"))
 	if g.has_tech("chrono"):
 		s *= 1.2
 	if g.mega_done("logistics_gate"):

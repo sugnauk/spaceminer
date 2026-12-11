@@ -128,6 +128,7 @@ func draw_world(node):
 	g.colonies.draw(self, wi)
 	g.claims.draw(self, wi)
 	g.factions.draw(self, wi)
+	g.trade.draw(self, wi)
 	draw_station(w)
 	for b in w.structures:
 		if visible(b.p, 80) and not (vw and vw.has_struct(b)):

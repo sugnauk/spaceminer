@@ -142,9 +142,11 @@ func sectors_of(key: String) -> int:
 func on_player_break(wi: int, p: Vector2):
 	var k: int = g.claims.sector_at(wi, p)
 	var o: String = g.claims.owner(wi, k)
-	if not is_ai(o):
+	if not is_ai(o) or (g.diplomacy != null and g.diplomacy.leased(wi, k)):
 		return
 	change(o, -POACH_LOSS, "poaching")
+	if g.ftech != null:
+		g.ftech.on_poach(o)
 	var t := float(g.S.play_time)
 	if t - float(poach_note.get(o, -999.0)) > 45.0:
 		poach_note[o] = t
@@ -216,6 +218,10 @@ func step_world(wi: int, dt: float):
 			dead.append(n)
 			continue
 		var port: Vector2 = g.claims.centre(wi, k)
+		if secs[k].has("lease"):
+			# the sector is leased to the player: their miners stand down
+			move(n, port, dt)
+			continue
 		if n.state == "home":
 			if move(n, port, dt):
 				n.load = 0.0
