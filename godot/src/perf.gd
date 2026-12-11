@@ -20,12 +20,14 @@ var section := "boot"       # current scenario step, for grouping
 var sections := {}          # section -> PackedFloat32Array of frame ms
 var cpu := PackedFloat32Array()   # script process time per frame (ms)
 var zones := {}             # label -> total usec, for zone()
+var fz := {}                # this frame's zones
 
 ## Adds the time since t0 (usec) to a named zone; returns now so calls chain:
 ##   var t := Time.get_ticks_usec(); work(); t = perf.zone("work", t)
 func zone(label: String, t0: int) -> int:
 	var now := Time.get_ticks_usec()
 	zones[label] = zones.get(label, 0) + (now - t0)
+	fz[label] = fz.get(label, 0) + (now - t0)
 	return now
 
 func _init(game, p: String):
@@ -51,6 +53,8 @@ func _ready():
 	phases.append(["engine boot before main scene", float(Time.get_ticks_msec()) - _sum_phases()])
 	if "--perf-run" in OS.get_cmdline_user_args():
 		_run.call_deferred()
+	elif "--perf-exchange" in OS.get_cmdline_user_args():
+		_run_exchange.call_deferred()
 
 func _sum_phases() -> float:
 	var s := 0.0
@@ -66,6 +70,7 @@ func _process(_dt: float):
 		phases.append(["first frame", (now - t_last) / 1000.0])
 		t_last = now
 		pending.clear()
+		fz.clear()
 		return
 	var ms := (now - t_last) / 1000.0
 	t_last = now
@@ -75,8 +80,17 @@ func _process(_dt: float):
 		sections[section] = PackedFloat32Array()
 	sections[section].append(ms)
 	if ms > SPIKE_MS:
-		spikes.append({"ms": snappedf(ms, 0.1), "section": section, "events": pending.duplicate()})
+		spikes.append({"ms": snappedf(ms, 0.1), "process_ms": snappedf(cpu[cpu.size() - 1], 0.1), "section": section, "events": pending.duplicate(), "top": _top(fz)})
 	pending.clear()
+	fz.clear()
+
+static func _top(z: Dictionary) -> Array:
+	var ks := z.keys()
+	ks.sort_custom(func(a, b): return z[a] > z[b])
+	var out: Array = []
+	for k in ks.slice(0, 4):
+		out.append([k, snappedf(z[k] / 1000.0, 0.1)])
+	return out
 
 static func stats(a: PackedFloat32Array) -> Dictionary:
 	if a.is_empty():
@@ -128,6 +142,45 @@ func _step(name_: String):
 	section = name_
 	note("step:" + name_)
 
+## Dock at the exchange, walk the concourse and both floors, leave.
+func _run_exchange():
+	_step("settle")
+	await _wait(2.5)
+	_step("dock")
+	note("dock")
+	g.exchange.dock()
+	var sc = g.get("scenes")
+	await _wait(0.2)
+	while sc != null and sc.busy():
+		await get_tree().process_frame
+	_step("walk")
+	for a in ["move_right", "move_up", "move_left", "move_down"]:
+		Input.action_press(a)
+		await _wait(2.0)
+		Input.action_release(a)
+	_step("stand")
+	await _wait(2.0)
+	_step("leave")
+	if sc != null:
+		sc.exit()
+		while sc.busy():
+			await get_tree().process_frame
+	await _wait(1.0)
+	_step("done")
+	save()
+	get_tree().quit()
+
+## Travel the way the player does: through the jump sequence when there is one.
+func _go(pi: int):
+	note("travel:" + str(pi))
+	var sc = g.get("scenes")
+	if sc != null and sc.has_method("jump"):
+		sc.jump(pi)
+		while sc.busy():
+			await get_tree().process_frame
+	else:
+		g.travel(pi)
+
 ## Fixed scenario so before/after runs are comparable.
 func _run():
 	_step("settle")
@@ -160,13 +213,11 @@ func _run():
 		g.S.permits[k] = true
 	if g.S.has("permits"):
 		g.S.permits[str(g.db.system_of(1))] = true
-	note("travel:1")
-	g.travel(1)
-	await _wait(3.0)
+	await _go(1)
+	await _wait(2.0)
 	_step("travel_back")
-	note("travel:0")
-	g.travel(0)
-	await _wait(3.0)
+	await _go(0)
+	await _wait(2.0)
 	_step("done")
 	save()
 	get_tree().quit()

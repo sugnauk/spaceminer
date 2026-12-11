@@ -59,6 +59,10 @@ var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
+var loader                  # background loading and warm-up (src/loader.gd)
+var loading                 # animated start-up screen while the loader works
+const MODE_SIM_STEP := 0.1  # simulation step while a mode scene covers space
+var mode_acc := 0.0
 var colonies
 var endgame
 var diplomacy
@@ -224,6 +228,17 @@ func _ready():
 	scenes = Scenes.new(self)
 	add_child(scenes)
 	pmark("scenes")
+	loader = preload("res://src/loader.gd").new(self)
+	add_child(loader)
+	if vworld and not smoke:
+		# stream the first planet's art and compile shaders behind an animated
+		# screen instead of stalling the first frames of play
+		loader.warm_shaders()
+		loader.prepare_planet(int(S.current))
+		if not "--no-loading" in OS.get_cmdline_user_args():
+			loading = preload("res://src/loading_screen.gd").new(self)
+			add_child(loading)
+	pmark("loader")
 	fit_window()
 	apply_settings()
 	if not report.is_empty():
@@ -827,9 +842,14 @@ func _process(dt: float):
 	if scenes.in_mode():
 		# a mode scene (interior, race...) is on screen: the simulation keeps
 		# running with the ship parked, unless the mode holds it
+		# at 10 steps a second: nothing of space is drawn, so the frame time
+		# goes to the scene on screen (the browser build especially)
 		if not scenes.sim_held():
-			input_dir = Vector2.ZERO
-			sim_step(dt)
+			mode_acc += dt
+			if mode_acc >= MODE_SIM_STEP:
+				input_dir = Vector2.ZERO
+				sim_step(minf(mode_acc, 0.25))
+				mode_acc = 0.0
 		return
 	if fps_probe > 0:
 		fps_probe += 1
