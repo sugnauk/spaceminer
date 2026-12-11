@@ -968,3 +968,98 @@ func halo(p: Vector2, r: float, col: Color, a: float):
 	fx.draw_circle(p, r, Color(col, a * 0.18))
 	fx.draw_circle(p, r * 0.55, Color(col, a * 0.3))
 	fx.draw_circle(p, r * 0.22, Color(col.lightened(0.5), a * 0.6))
+
+# ------------------------------------------------------- faction ships & fx
+# Helpers for the factions/combat code. Ships go in the voxel layer (call
+# from draw_layer hooks); beams, bolts and plumes go in the additive fx layer
+# (call from draw_fx hooks or queue them). Styles come from faction_style.gd.
+
+const FStyle = preload("res://src/faction_style.gd")
+
+## Draw a faction warship of a class; returns the model name used.
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0) -> String:
+	var name := FStyle.ship(fac, cls)
+	v.put(name, pos, ang, 1.0, Color(0, 0, clampf(flash, 0.0, 1.0), 1))
+	return name
+
+## Engine plumes for a faction ship (fx layer).
+func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
+	var st: Dictionary = FStyle.fx(fac).plume
+	var sc := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(st.len)
+	var back := Vector2.from_angle(ang + PI)
+	for p in layer.anchor(name, "engine", pos, ang):
+		faction_plume(p, back, th, st, sc)
+
+func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: float):
+	var col: Color = st.col
+	match str(st.shape):
+		"flare":
+			plume(p, back, th * 0.7, col, sc * 1.35)
+		"ragged":
+			plume(p + back.orthogonal() * randf_range(-1.0, 1.0), back, th * randf_range(0.6, 1.1), col, sc)
+		"ring":
+			plume(p, back, th, col, sc * 0.8)
+			fx.draw_arc(p, 4.0 * sc, 0, TAU, 12, Color(col, 0.35 * maxf(0.3, th)), 1.0)
+		_:
+			plume(p, back, th, col, sc)
+
+## A continuous weapon beam from a to e (fx layer).
+func faction_beam(fac: String, a: Vector2, e: Vector2, power := 1.0):
+	var st: Dictionary = FStyle.fx(fac).beam
+	var col: Color = st.col
+	var w := float(st.width) * power
+	match str(st.shape):
+		"pulse":
+			var n := int(a.distance_to(e) / 10.0)
+			for k in range(n):
+				if (k + int(g.time * 30.0)) % 3 == 0:
+					fx.draw_line(a.lerp(e, float(k) / n), a.lerp(e, float(k + 1) / n), Color(col, 0.8), w * 1.6)
+		"twin":
+			var off := (e - a).orthogonal().normalized() * w * 1.2
+			for s in [-1.0, 1.0]:
+				fx.draw_line(a + off * s, e + off * s * 0.3, Color(col, 0.18), w * 3.0)
+				fx.draw_line(a + off * s, e + off * s * 0.3, Color(st.core, 0.85), w * 0.6)
+		"lance":
+			fx.draw_line(a, e, Color(col, 0.15), w * 5.0)
+			fx.draw_line(a, e, Color(col, 0.45), w * 2.0)
+			fx.draw_line(a, e, Color(st.core, 0.9), w * 0.8)
+			var L := a.distance_to(e)
+			for k in range(int(L / 40.0)):
+				var f := fmod(float(k) * 40.0 + g.time * 220.0, L) / L
+				fx.draw_arc(a.lerp(e, f), w * 2.2, 0, TAU, 10, Color(col, 0.5), 1.0)
+		"chain":
+			var pts := PackedVector2Array([a])
+			var n2 := 6
+			for k in range(1, n2):
+				pts.append(a.lerp(e, float(k) / n2) + (e - a).orthogonal().normalized() * randf_range(-6, 6))
+			pts.append(e)
+			fx.draw_polyline(pts, Color(col, 0.25), w * 3.0)
+			fx.draw_polyline(pts, Color(st.core, 0.9), w * 0.7)
+		_:
+			fx.draw_line(a, e, Color(col, 0.15), w * 4.5)
+			fx.draw_line(a, e, Color(st.core, 0.9), w * 0.8)
+	halo(e, 6.0 + w * 2.5, FStyle.fx(fac).hit.col, 0.5)
+
+## A projectile at p moving along dir (fx layer).
+func faction_bolt(fac: String, p: Vector2, dir: Vector2):
+	var st: Dictionary = FStyle.fx(fac).bolt
+	var col: Color = st.col
+	var d := dir.normalized()
+	match str(st.style):
+		"plasma":
+			halo(p, float(st.size) * 2.5, col, 0.8)
+		"slug":
+			fx.draw_line(p - d * float(st.len), p, Color(col, 0.35), float(st.size))
+			fx.draw_circle(p, float(st.size) * 0.6, Color(1.0, 0.95, 0.8, 0.9))
+		"needle":
+			fx.draw_line(p - d * float(st.len), p, Color(col, 0.8), float(st.size))
+		_:
+			fx.draw_line(p - d * float(st.len), p, Color(col, 0.6), float(st.size) * 1.5)
+			fx.draw_line(p - d * float(st.len) * 0.5, p, Color(1, 1, 0.9, 0.9), float(st.size) * 0.6)
+
+## Concord shield shimmer around a ship (fx layer); hit 0..1 brightens it.
+func faction_shield(fac: String, pos: Vector2, radius: float, hit := 0.0):
+	var st = FStyle.fx(fac).shield
+	if st == null:
+		return
+	fx.draw_arc(pos, radius, 0, TAU, 32, Color(st.col, float(st.alpha) + hit * 0.5), 1.5 + hit * 2.0)
