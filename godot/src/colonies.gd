@@ -17,24 +17,45 @@ var g
 const STAGES := ["Outpost station", "Colony", "Hub"]
 
 const TEMPLATES := {
-	"foundry": {"name": "Foundry", "col": Color("#ff9a4a"),
-		"desc": "Heavy industry. Workers turn Steel into Hull plating, and claims and outposts here cost 40% less."},
-	"bazaar": {"name": "Bazaar", "col": Color("#ffd45e"),
+	"mining": {"name": "Mining colony", "col": Color("#c9a26b"),
+		"desc": "Built into a large asteroid. Claims and outposts here cost 40% less, and its budget claims and builds first."},
+	"manufacturing": {"name": "Manufacturing colony", "col": Color("#ff9a4a"),
+		"desc": "Factory decks. Workers fill production targets 2.5x faster."},
+	"commercial": {"name": "Commercial colony", "col": Color("#ffd45e"),
 		"desc": "A trade port. Taxes are 50% higher."},
-	"spire": {"name": "Research spire", "col": Color("#7fd6ff"),
-		"desc": "Scientists add research points from the population."},
-	"bastion": {"name": "Bastion", "col": Color("#ff5d6c"),
-		"desc": "A fortress. +4 command points and the shipyard here builds 30% faster."},
-	"habitat": {"name": "Habitat", "col": Color("#7dffa8"),
-		"desc": "Living space. Population can grow 80% larger and grows faster."},
+	"research": {"name": "Research colony", "col": Color("#7fd6ff"),
+		"desc": "Laboratories. Scientists add research points from the population."},
+	"fortress": {"name": "Military fortress", "col": Color("#ff5d6c"),
+		"desc": "+4 command points, the shipyard here builds 30% faster and its budget keeps defences manned."},
+	"logistics": {"name": "Logistics hub", "col": Color("#b18cff"),
+		"desc": "Docks and depots. Every colony needs 15% fewer goods (up to 45% with three)."},
+	"balanced": {"name": "Balanced colony", "col": Color("#7dffa8"),
+		"desc": "A ring habitat. Population can grow 50% larger, with a little extra tax and research."},
 }
-const ORDER := ["foundry", "bazaar", "spire", "bastion", "habitat"]
+const ORDER := ["mining", "manufacturing", "commercial", "research", "fortress", "logistics", "balanced"]
 
 ## Colonies are always in space, never on a planet's surface: an orbital
 ## station, a ring habitat, or a colony dug into a large asteroid. The
 ## planet below can show city lights that grow with the population.
-const FORMS := {"foundry": "asteroid", "bazaar": "orbital", "spire": "orbital", "bastion": "orbital", "habitat": "ring"}
+const FORMS := {"mining": "asteroid", "manufacturing": "orbital", "commercial": "orbital", "research": "orbital",
+	"fortress": "orbital", "logistics": "orbital", "balanced": "ring"}
 const FORM_NAMES := {"orbital": "orbital station", "ring": "ring habitat", "asteroid": "asteroid colony"}
+
+## Automatic build priorities, spent from the colony's own budget.
+const JOBS := {"claims": "Claim sectors in reach", "outposts": "Build outposts", "defence": "Keep point defence manned",
+	"fleet": "Keep the fleet requirement", "targets": "Fill production targets"}
+const DEFAULT_JOBS := {
+	"mining": ["claims", "outposts", "defence", "fleet"],
+	"manufacturing": ["targets", "defence", "outposts", "claims"],
+	"commercial": ["outposts", "claims", "defence", "fleet"],
+	"research": ["defence", "claims", "outposts", "fleet"],
+	"fortress": ["defence", "fleet", "claims", "outposts"],
+	"logistics": ["outposts", "claims", "defence", "fleet"],
+	"balanced": ["claims", "outposts", "defence", "fleet"],
+}
+const BUDGET_SHARES := [0.0, 0.1, 0.25, 0.5]
+## Goods the colony workers can make toward production targets.
+const TARGETABLE := [33, 37, 38, 39, 43, 44]
 
 ## Tax policy: credits per person per second, and the effect on growth.
 const POLICY := {
@@ -59,7 +80,16 @@ func colony(wi: int) -> Dictionary:
 	var w: Dictionary = g.S.worlds[wi]
 	if not w.has("colony"):
 		w.colony = {"stage": 0, "template": "", "seed": hash(str(g.db.planets[wi].name)) & 0xffff, "pop": 0.0, "policy": "normal", "made": 0.0}
-	return w.colony
+	var c: Dictionary = w.colony
+	if not c.has("budget"):
+		c.budget = 0.25   # share of taxes the colony keeps for its own projects
+		c.funds = 0.0
+		c.jobs = (DEFAULT_JOBS.get(str(c.template), DEFAULT_JOBS.balanced) as Array).duplicate()
+		c.turrets = 2
+		c.fleet_req = {}
+		c.targets = {}
+		c.tick = 0.0
+	return c
 
 func stage(wi: int) -> int:
 	if wi >= g.S.worlds.size():
@@ -109,6 +139,9 @@ func found(wi: int, t: String) -> bool:
 	c.stage = 1
 	c.template = t
 	c.pop = 200.0
+	c.jobs = (DEFAULT_JOBS[t] as Array).duplicate()
+	if t == "manufacturing":
+		c.targets = {"43": 20, "39": 30}
 	g.S.stats["colonies"] = int(g.S.stats.get("colonies", 0)) + 1
 	g.notify("%s founded as a %s colony" % [g.db.planets[wi].name, TEMPLATES[t].name], TEMPLATES[t].col)
 	if g.progress != null and g.progress.has_method("show_banner"):
@@ -144,22 +177,57 @@ func set_policy(wi: int, p: String):
 
 # ---------------------------------------------------------------- admin
 
-## Regional administration: each hub supports two more colonies. Beyond
-## that, every colony's taxes fall.
-func admin_cap() -> int:
-	return 2 + 2 * count(2)
+## Regional administration: colonies are grouped by star system. Each
+## system supports two colonies plus two per hub in it; beyond that, taxes
+## in that system fall. Settings can be applied to a whole region at once.
+func region(wi: int) -> int:
+	return int(g.db.system_of(wi))
 
-func efficiency() -> float:
-	var n := count(1)
-	if n <= admin_cap():
+func region_worlds(r: int) -> Array:
+	var out: Array = []
+	for wi in range(g.S.worlds.size()):
+		if region(wi) == r and stage(wi) >= 1:
+			out.append(wi)
+	return out
+
+func admin_cap(r := -1) -> int:
+	if r < 0:
+		r = region(int(g.S.current))
+	var hubs := 0
+	for wi in region_worlds(r):
+		if stage(wi) >= 2:
+			hubs += 1
+	return 2 + 2 * hubs
+
+func efficiency(r := -1) -> float:
+	if r < 0:
+		r = region(int(g.S.current))
+	var n := region_worlds(r).size()
+	if n <= admin_cap(r):
 		return 1.0
-	return float(admin_cap()) / float(n)
+	return float(admin_cap(r)) / float(n)
+
+## Copy one colony's policy, budget, priorities, defence, fleet
+## requirement and targets to every colony in its system.
+func apply_region(wi: int) -> int:
+	var src := colony(wi)
+	var n := 0
+	for k in region_worlds(region(wi)):
+		if k == wi:
+			continue
+		var c := colony(k)
+		for key in ["policy", "budget", "turrets"]:
+			c[key] = src[key]
+		for key in ["jobs", "fleet_req", "targets"]:
+			c[key] = src[key].duplicate(true)
+		n += 1
+	return n
 
 func pop_cap(wi: int) -> float:
 	var s := stage(wi)
 	var cap: float = CAP[mini(s, 2)]
-	if has_bonus(wi, "habitat"):
-		cap *= 1.8
+	if has_bonus(wi, "balanced"):
+		cap *= 1.5
 	# post-clear: once the belt is cleared, outposts are refitted as housing
 	if g.S.worlds[wi].get("done", false):
 		cap *= 1.0 + 0.1 * outposts(wi)
@@ -177,9 +245,11 @@ func tax_rate(wi: int) -> float:
 	if stage(wi) < 1:
 		return 0.0
 	var c := colony(wi)
-	var r: float = float(c.pop) * float(POLICY[str(c.policy)].tax) * efficiency()
-	if has_bonus(wi, "bazaar"):
+	var r: float = float(c.pop) * float(POLICY[str(c.policy)].tax) * efficiency(region(wi))
+	if has_bonus(wi, "commercial"):
 		r *= 1.5
+	elif has_bonus(wi, "balanced"):
+		r *= 1.15
 	if g.S.worlds[wi].get("done", false):
 		r *= 1.25  # a cleared belt becomes a services economy
 	return r
@@ -198,19 +268,26 @@ func in_reach(wi: int, k: int) -> bool:
 	return false
 
 func cost_mult(wi: int) -> float:
-	return 0.6 if has_bonus(wi, "foundry") else 1.0
+	return 0.6 if has_bonus(wi, "mining") else 1.0
 
 func command_bonus() -> int:
 	var n := 0
 	for wi in range(g.S.worlds.size()):
-		if has_bonus(wi, "bastion"):
+		if has_bonus(wi, "fortress"):
 			n += 4
 		if stage(wi) >= 2:
 			n += 4
 	return n
 
 func yard_speed(wi: int) -> float:
-	return 1.3 if has_bonus(wi, "bastion") else 1.0
+	return 1.3 if has_bonus(wi, "fortress") else 1.0
+
+func demand_mult() -> float:
+	var n := 0
+	for wi in range(g.S.worlds.size()):
+		if has_bonus(wi, "logistics"):
+			n += 1
+	return 1.0 - 0.15 * mini(n, 3)
 
 # ---------------------------------------------------------------- simulation
 
@@ -229,7 +306,7 @@ func step(wi: int, dt: float):
 	for i in DEMAND:
 		if i == 37 and stage(wi) < 2:
 			continue
-		var want: float = float(DEMAND[i]) * pop / 1000.0 * dt / 60.0
+		var want: float = float(DEMAND[i]) * demand_mult() * pop / 1000.0 * dt / 60.0
 		c["debt_%d" % i] = float(c.get("debt_%d" % i, 0.0)) + want
 		var take := mini(int(c["debt_%d" % i]), int(g.S.stock[i]))
 		g.S.stock[i] = int(g.S.stock[i]) - take
@@ -245,29 +322,148 @@ func step(wi: int, dt: float):
 	c.met = met
 	var cap := pop_cap(wi)
 	var r: float = 0.004 * float(POLICY[str(c.policy)].growth) * (0.25 + 0.75 * met)
-	if has_bonus(wi, "habitat"):
-		r *= 1.3
+	if has_bonus(wi, "balanced"):
+		r *= 1.2
 	if pop < cap:
 		pop += r * pop * (1.0 - pop / cap) * dt
 	if met < 0.4 or pop > cap:
 		pop -= pop * 0.001 * dt
 	c.pop = clampf(pop, 50.0, maxf(cap, 50.0))
-	# taxes
+	# taxes: the colony keeps its budget share for its own projects
 	var t := tax_rate(wi) * dt
 	if t > 0.0:
-		g.earn(t)
+		var keep := t * float(c.budget)
+		c.funds = minf(float(c.funds) + keep, 2.0e6)
+		g.earn(t - keep)
 		c.made = float(c.made) + t
 		g.S.stats["colony_tax"] = float(g.S.stats.get("colony_tax", 0.0)) + t
-	# template work
-	if has_bonus(wi, "spire"):
+	if has_bonus(wi, "research"):
 		g.S.rp = float(g.S.rp) + float(c.pop) * 0.0004 * dt
-	if has_bonus(wi, "foundry"):
-		c.forge = float(c.get("forge", 0.0)) + float(c.pop) / 1000.0 * dt / 30.0
-		while float(c.forge) >= 1.0 and int(g.S.stock[33]) >= 3:
-			c.forge = float(c.forge) - 1.0
-			g.S.stock[33] = int(g.S.stock[33]) - 3
-			g.S.stock[43] = int(g.S.stock[43]) + 1
-		c.forge = minf(float(c.forge), 5.0)
+	elif has_bonus(wi, "balanced"):
+		g.S.rp = float(g.S.rp) + float(c.pop) * 0.0001 * dt
+	produce(wi, dt)
+	c.tick = float(c.tick) + dt
+	if float(c.tick) >= 5.0:
+		c.tick = 0.0
+		automate(wi)
+
+## Production targets: workers run factory recipes for targeted goods
+## while stock is below target, using real inputs from your stock.
+func produce(wi: int, dt: float):
+	var c := colony(wi)
+	if (c.targets as Dictionary).is_empty():
+		return
+	var rate := float(c.pop) / 1000.0 * (2.5 if has_bonus(wi, "manufacturing") else 1.0)
+	c.work = minf(float(c.get("work", 0.0)) + rate * dt, 200.0)
+	for key in c.targets:
+		var i := int(key)
+		if int(g.S.stock[i]) >= int(c.targets[key]):
+			continue
+		var r := recipe_for(i)
+		if r.is_empty():
+			continue
+		var cost := float(r.get("time", 6.0)) * 4.0
+		while float(c.work) >= cost and int(g.S.stock[i]) < int(c.targets[key]) and g.industry.has_inputs(r):
+			c.work = float(c.work) - cost
+			for k in r.inp:
+				g.S.stock[int(k)] = int(g.S.stock[int(k)]) - int(r.inp[k])
+			for k in r.out:
+				g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.out[k])
+			g.S.stats["colony_made"] = int(g.S.stats.get("colony_made", 0)) + 1
+
+func recipe_for(i: int) -> Dictionary:
+	for r in g.db.data.RECIPES:
+		if r.building == "factory" and (r.out as Dictionary).has(str(i)) and r.key != "relic_study":
+			return r
+	return {}
+
+func set_target(wi: int, i: int, n: int):
+	var c := colony(wi)
+	if n <= 0:
+		c.targets.erase(str(i))
+	else:
+		c.targets[str(i)] = n
+
+## Spend the colony's own funds on its build priorities, top first.
+func automate(wi: int):
+	var c := colony(wi)
+	for job in c.jobs:
+		if job_step(wi, str(job)):
+			return
+
+func _spend(c: Dictionary, cost: float, act: Callable) -> bool:
+	if float(c.funds) < cost:
+		return false
+	g.S.credits = float(g.S.credits) + cost
+	c.funds = float(c.funds) - cost
+	var before := float(g.S.credits)
+	var done: bool = act.call()
+	if not done:
+		g.S.credits = float(g.S.credits) - cost
+		c.funds = float(c.funds) + cost
+	else:
+		# refund any part of the float the action did not use
+		var left := float(g.S.credits) - (before - cost)
+		if left > 0.0:
+			g.S.credits = float(g.S.credits) - left
+			c.funds = float(c.funds) + left
+	return done
+
+func job_step(wi: int, job: String) -> bool:
+	var c := colony(wi)
+	var n: int = g.claims.SECTORS
+	match job:
+		"claims":
+			for k in range(n):
+				if g.claims.owner(wi, k) == "" and in_reach(wi, k):
+					return _spend(c, g.claims.claim_cost(wi), func(): return g.claims.claim(wi, k))
+		"outposts":
+			for k in range(n):
+				if g.claims.outpost_lock(wi, k) in ["", "Not enough credits"]:
+					return _spend(c, g.claims.outpost_cost(wi), func(): return g.claims.build_outpost(wi, k))
+		"defence":
+			if g.combat != null and count_ships(wi, "pdturret") < int(c.turrets):
+				return _spend(c, float(g.combat.cls("pdturret").cost), func(): return g.combat.order("pdturret", wi))
+		"fleet":
+			if g.combat != null:
+				for k in c.fleet_req:
+					if count_ships(wi, str(k)) < int(c.fleet_req[k]):
+						return _spend(c, float(g.combat.cls(str(k)).cost), func(): return g.combat.order(str(k), wi))
+	return false
+
+func count_ships(wi: int, cls: String) -> int:
+	var n := 0
+	for s in g.S.worlds[wi].get("warships", []):
+		if str(s.fac) == "you" and str(s.cls) == cls:
+			n += 1
+	for q in g.combat.navy().queue:
+		if int(q.wi) == wi and str(q.cls) == cls:
+			n += 1
+	return n
+
+func set_fleet_req(wi: int, cls: String, n: int):
+	var c := colony(wi)
+	if n <= 0:
+		c.fleet_req.erase(cls)
+	else:
+		c.fleet_req[cls] = n
+
+func move_job(wi: int, job: String, dir: int):
+	var j: Array = colony(wi).jobs
+	var i := j.find(job)
+	if i < 0:
+		j.append(job)
+		return
+	var k := clampi(i + dir, 0, j.size() - 1)
+	j.remove_at(i)
+	j.insert(k, job)
+
+func toggle_job(wi: int, job: String):
+	var j: Array = colony(wi).jobs
+	if j.has(job):
+		j.erase(job)
+	else:
+		j.append(job)
 
 # ---------------------------------------------------------------- faction spread
 
@@ -330,6 +526,9 @@ func colony_look(wi: int) -> Dictionary:
 func draw(d, wi: int):
 	var s := stage(wi)
 	if s < 1:
+		return
+	# the voxel world draws real per-template stations; this ring is the fallback
+	if g.get("voxel") and g.vworld != null and g.vworld.has_method("has_station") and g.vworld.has_station():
 		return
 	var ci: CanvasItem = d.ci
 	var c := colony(wi)

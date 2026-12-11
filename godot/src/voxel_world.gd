@@ -1108,6 +1108,14 @@ const THEMES := {
 	"spire": ["gold", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_billboard", "vx_dec_hab", "vx_dec_pad"], ["vx_struct_terminal", "vx_struct_lab", "vx_struct_power"]],
 	"bastion": ["crimson", "vx_lm_bastion", "tube", ["vx_dec_pdturret_base", "vx_dec_radiator", "vx_dec_antenna", "vx_dec_crates"], ["vx_struct_power", "vx_struct_depot", "vx_struct_shipyard"]],
 	"habitat": ["teal", "vx_lm_greenhouse", "bridge", ["vx_dec_greenhouse", "vx_dec_hab", "vx_dec_pad", "vx_dec_antenna"], ["vx_struct_lab", "vx_struct_terminal", "vx_struct_power"]],
+	# stage 5 template names
+	"mining": ["ochre", "vx_lm_forge", "tube", ["vx_dec_tanks", "vx_dec_crates", "vx_dec_radiator", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_power", "vx_struct_terminal"]],
+	"manufacturing": ["orange", "vx_lm_forge", "pipe", ["vx_dec_tanks", "vx_dec_crates", "vx_dec_radiator", "vx_dec_hab"], ["vx_struct_depot", "vx_struct_power", "vx_struct_factory"]],
+	"commercial": ["magenta", "vx_lm_bazaar", "bridge", ["vx_dec_billboard", "vx_dec_pad", "vx_dec_crates", "vx_dec_hab"], ["vx_struct_terminal", "vx_struct_tradeport", "vx_struct_depot"]],
+	"research": ["gold", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_billboard", "vx_dec_hab", "vx_dec_pad"], ["vx_struct_terminal", "vx_struct_lab", "vx_struct_power"]],
+	"fortress": ["crimson", "vx_lm_bastion", "tube", ["vx_dec_pdturret_base", "vx_dec_radiator", "vx_dec_antenna", "vx_dec_crates"], ["vx_struct_power", "vx_struct_depot", "vx_struct_shipyard"]],
+	"logistics": ["violet", "vx_lm_bazaar", "pipe", ["vx_dec_pad", "vx_dec_crates", "vx_dec_tanks", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_terminal", "vx_struct_tradeport"]],
+	"balanced": ["teal", "vx_lm_greenhouse", "bridge", ["vx_dec_greenhouse", "vx_dec_hab", "vx_dec_pad", "vx_dec_antenna"], ["vx_struct_lab", "vx_struct_terminal", "vx_struct_power"]],
 }
 ## No colony yet: the planet's environment sets the theme.
 const ENV_THEMES := {

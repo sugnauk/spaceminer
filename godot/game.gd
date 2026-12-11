@@ -213,6 +213,8 @@ func _ready():
 			var cc: Dictionary = colonies.colony(cw)
 			cc.stage = 2 if "--hub" in args else 1
 			cc.template = args[i + 1]
+			cc.jobs = (colonies.DEFAULT_JOBS[args[i + 1]] as Array).duplicate()
+			cc.pop = 2000.0
 			cc.pop = 3000.0
 		if args[i] == "--battle":
 			# dev: a shipyard building a destroyer and a fight near the station, for renders

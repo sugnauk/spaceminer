@@ -1287,7 +1287,7 @@ var war_fleet := 0
 func build_colonies():
 	var co = g.colonies
 	var wi := int(g.S.current)
-	body.add_child(wrap_lbl("Settle a planet where you hold %d sectors. Colonies live in space, as orbital stations, ring habitats or colonies dug into large asteroids. Each colony follows a template that sets its bonus and its station's look. Population grows when you supply Fuel cells (and Electronics at hubs) and pays taxes, so a planet keeps earning after its belt is cleared. Colonies let you claim sectors two steps from your own; a hub reaches the whole planet and stops factions spreading there. Each hub supports two more colonies (%d of %d used, tax efficiency %d%%)." % [co.COLONY_SECTORS, co.count(1), co.admin_cap(), int(co.efficiency() * 100.0)], 8, C_DIM, 760))
+	body.add_child(wrap_lbl("Settle a planet where you hold %d sectors. Colonies live in space, as orbital stations, ring habitats or colonies dug into large asteroids. Each colony follows a template that sets its bonus and its station's look. Population grows when you supply Fuel cells (and Electronics at hubs) and pays taxes, so a planet keeps earning after its belt is cleared. Colonies let you claim sectors two steps from your own; a hub reaches the whole planet and stops factions spreading there. Colonies are run by star system: each system supports two colonies plus two per hub (this system: %d of %d, tax efficiency %d%%)." % [co.COLONY_SECTORS, co.region_worlds(co.region(wi)).size(), co.admin_cap(co.region(wi)), int(co.efficiency(co.region(wi)) * 100.0)], 8, C_DIM, 760))
 	var st: int = co.stage(wi)
 	body.add_child(header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
@@ -1312,6 +1312,46 @@ func build_colonies():
 		for p in pols:
 			names.append(co.POLICY[p].name)
 		body.add_child(hbox([lbl("Tax policy", 8, C_TEXT), option(names, pols.find(str(c.policy)), func(i): co.set_policy(wi, pols[i]))]))
+		# budget and automation
+		body.add_child(header("BUDGET AND AUTOMATION"))
+		var shares: Array = []
+		for sh in co.BUDGET_SHARES:
+			shares.append("Keep %d%% of taxes" % int(sh * 100.0))
+		var fl := lbl("Colony funds: %s CR" % g.fmt(float(c.funds)), 8, C_GOLD)
+		add_live(fl, func(): return "Colony funds: %s CR" % g.fmt(float(c.funds)))
+		body.add_child(hbox([lbl("Budget", 8, C_TEXT), option(shares, co.BUDGET_SHARES.find(float(c.budget)), func(i): c.budget = co.BUDGET_SHARES[i]), fl]))
+		body.add_child(wrap_lbl("The colony spends its funds on these jobs automatically, top first. Untick a job to stop it.", 8, C_DIM, 760))
+		var jobs_all: Array = (c.jobs as Array).duplicate()
+		for jk in co.JOBS:
+			if not jobs_all.has(jk):
+				jobs_all.append(jk)
+		for jk in jobs_all:
+			var on: bool = (c.jobs as Array).has(jk)
+			var row := hbox([check_btn(str(co.JOBS[jk]), on, func(_v): co.toggle_job(wi, jk))])
+			if on:
+				row.add_child(btn("▲", func(): co.move_job(wi, jk, -1), false, "Raise priority", 8))
+				row.add_child(btn("▼", func(): co.move_job(wi, jk, 1), false, "Lower priority", 8))
+			body.add_child(row)
+		var tn: Array = ["0", "1", "2", "4", "6"]
+		body.add_child(hbox([lbl("Point-defence batteries to keep", 8, C_TEXT), option(tn, tn.find(str(int(c.turrets))), func(i): c.turrets = int(tn[i]))]))
+		var fcls: Array = ["fighter", "gunship", "corvette", "frigate", "destroyer", "cruiser"]
+		var fr := hbox([lbl("Fleet requirement", 8, C_TEXT)])
+		for fk in fcls:
+			var have := int((c.fleet_req as Dictionary).get(fk, 0))
+			var opts: Array = ["%s 0" % g.combat.cls(fk).name, "%s 2" % g.combat.cls(fk).name, "%s 4" % g.combat.cls(fk).name, "%s 8" % g.combat.cls(fk).name]
+			fr.add_child(option(opts, [0, 2, 4, 8].find(have) if [0, 2, 4, 8].has(have) else 0, func(i): co.set_fleet_req(wi, fk, [0, 2, 4, 8][i])))
+		body.add_child(fr)
+		var tr := hbox([lbl("Production targets", 8, C_TEXT)])
+		for ri in co.TARGETABLE:
+			var cur := int((c.targets as Dictionary).get(str(ri), 0))
+			var lv: Array = [0, 20, 50, 100]
+			var o2: Array = []
+			for x in lv:
+				o2.append("%s %s" % [g.db.res(ri).name, "off" if x == 0 else str(x)])
+			tr.add_child(option(o2, lv.find(cur) if lv.has(cur) else 0, func(i): co.set_target(wi, ri, lv[i])))
+		body.add_child(tr)
+		var others: int = co.region_worlds(co.region(wi)).size() - 1
+		body.add_child(btn("Apply these settings to the %d other colon%s in this system" % [others, "y" if others == 1 else "ies"], func(): co.apply_region(wi), others <= 0, "Regional administration: one set of policies for the whole system.", 8))
 		if st == 1:
 			var hl: String = co.hub_lock(wi)
 			body.add_child(btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost()), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
