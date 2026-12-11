@@ -160,6 +160,7 @@ func draw_world(node):
 	draw_transfer_links()
 	draw_beams()
 	draw_shots()
+	g.combat_view.draw(self, wi)
 	draw_player()
 	draw_beacon()
 	draw_rescue()

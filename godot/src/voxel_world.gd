@@ -103,6 +103,7 @@ func draw_layer(v):
 				draw_struct(v, b)
 	g.claims.draw_voxel(v, wi)
 	g.factions.draw_voxel(v, wi)
+	g.combat_view.draw_voxel(v, wi)
 	if layer.has_sprite("vx_crusher"):
 		for c in crushers():
 			if d.visible(c, 60):

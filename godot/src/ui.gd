@@ -67,7 +67,7 @@ const C_STEEL := Color("#3d4859")
 const C_GUN := Color("#1c232e")
 const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"]]
+	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -793,7 +793,7 @@ func toggle(t: String):
 
 func open(t: String):
 	tab = t
-	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions"]:
+	if t in ["upgrades", "shipyard", "fleet", "industry", "research", "market", "galaxy", "factions", "military"]:
 		last_tab = t
 	win.show()
 	refresh()
@@ -825,7 +825,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
+		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
 	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
@@ -844,6 +844,7 @@ func refresh():
 		"market": build_market()
 		"galaxy": build_galaxy()
 		"factions": build_factions()
+		"military": build_military()
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"menu": build_menu()
@@ -1279,6 +1280,92 @@ func build_factions():
 		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
 	body.add_child(wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, C_DIM, 760))
 
+var war_fleet := 0
+
+## Military window: shipyard queue, war fleets and doctrines, salvaged tech.
+func build_military():
+	var cb = g.combat
+	var wi := int(g.S.current)
+	var nv: Dictionary = cb.navy()
+	var yard: bool = not cb.shipyard(wi).is_empty()
+	body.add_child(wrap_lbl("Warships are built from credits and factory parts at a shipyard, one hull at a time. Command points (%d of %d used) grow with the sectors you hold. Raids only come where hostile factions live, or once your territory is large; your station and home sectors can never be taken." % [cb.command_used(), cb.command_cap()], 8, C_DIM, 760))
+	body.add_child(header("Shipyard at " + g.db.planets[wi].name + ("" if yard else "  (none: build one in Industry)")))
+	for q in nv.queue:
+		var row := hbox([lbl(str(cb.cls(str(q.cls)).name) + " at " + g.db.planets[int(q.wi)].name, 8, C_TEXT)])
+		var pb := bar(160, 6, C_GOLD)
+		add_live(pb, func(): return float(q.prog))
+		pb.value = float(q.prog)
+		row.add_child(pb)
+		body.add_child(row)
+	var names: Array = []
+	for f in nv.fleets:
+		names.append(str(f.name))
+	body.add_child(hbox([lbl("Assign new warships to:", 8, C_DIM), option(names, clampi(war_fleet, 0, names.size() - 1), func(i): war_fleet = i)]))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	for k in cb.ORDER:
+		var c: Dictionary = cb.cls(k)
+		var lock: String = cb.build_lock(k, wi)
+		var mt: String = g.db.mats_text(cb.mats(k))
+		var b := btn(str(c.name) + "\n" + g.fmt(float(c.cost)) + " CR + " + mt, func(): cb.order(k, wi, war_fleet), lock != "", lock if lock != "" else str(c.role), 8)
+		b.custom_minimum_size = Vector2(250, 34)
+		var best: Array = []
+		for sz in ["small", "light", "medium", "heavy", "capital"]:
+			if float(cb.COUNTER[k][sz]) >= 1.4:
+				best.append(sz)
+		var inf := vbox([lbl(str(c.role), 8, C_TEXT if lock == "" else C_DIM), lbl("Strong vs %s  •  %d CP" % ["/".join(best) if not best.is_empty() else "all-round", int(c.cp)], 8, C_DIM)])
+		inf.custom_minimum_size.x = 250
+		grid.add_child(hbox([b, inf]))
+	body.add_child(grid)
+	body.add_child(header("War fleets"))
+	for fi in range(nv.fleets.size()):
+		var f: Dictionary = nv.fleets[fi]
+		var counts := {}
+		for w in g.S.worlds:
+			for s in w.get("warships", []):
+				if str(s.fac) == "you" and int(s.fleet) == fi:
+					counts[str(s.cls)] = int(counts.get(str(s.cls), 0)) + 1
+		var comp: Array = []
+		for k in counts:
+			comp.append(str(counts[k]) + " " + str(cb.cls(k).name))
+		var docs: Array = cb.DOCTRINES
+		var tgt_names := ["No siege target"]
+		var tgt_keys := [[-1, -1]]
+		var secs: Array = g.claims.sectors(wi)
+		for k in range(secs.size()):
+			if g.factions.is_ai(str(secs[k].owner)):
+				tgt_names.append("Sector %d (%s)" % [k + 1, g.factions.def(str(secs[k].owner)).short])
+				tgt_keys.append([wi, k])
+		var cur := 0
+		for i in range(tgt_keys.size()):
+			if tgt_keys[i] == f.get("target", [-1, -1]):
+				cur = i
+		var retreats := [0.1, 0.3, 0.5]
+		body.add_child(hbox([lbl(str(f.name), 8, C_GOLD),
+			option(docs.map(func(x): return x.capitalize()), maxi(0, docs.find(str(f.doctrine))), func(i): f.doctrine = docs[i]),
+			option(["Retreat at 10%", "Retreat at 30%", "Retreat at 50%"], maxi(0, retreats.find(float(f.get("retreat", 0.3)))), func(i): f.retreat = retreats[i]),
+			option(tgt_names, cur, func(i): f.target = tgt_keys[i]),
+			check_btn("Replace losses", f.get("auto", true), func(on): f.auto = on)]))
+		body.add_child(lbl(("  " + ", ".join(comp)) if not comp.is_empty() else "  No ships yet", 8, C_DIM))
+		body.add_child(lbl("  " + str(cb.DOCTRINE_TEXT[str(f.doctrine)]), 8, C_DIM))
+	body.add_child(btn("+ New war fleet", func(): nv.fleets.append({"name": "Battle group " + str(nv.fleets.size()), "doctrine": "aggressive", "retreat": 0.3, "target": [-1, -1], "auto": true, "want": {}}), nv.fleets.size() >= 4, "", 8))
+	body.add_child(header("Faction technology"))
+	body.add_child(wrap_lbl("Salvage foreign wrecks (fly your ship over them) for tech fragments. Every %d fragments reverse-engineer a faction module for all your warships. Carriers and dreadnoughts need at least one." % cb.FRAGMENTS, 8, C_DIM, 760))
+	for k in cb.TECH:
+		var t: Dictionary = cb.TECH[k]
+		var got: bool = cb.has_tech(k)
+		body.add_child(lbl(("✓ " if got else "  ") + str(t.name) + "  •  " + str(t.desc) + ("" if got else "  (%s fragments: %d/%d)" % [g.factions.def(str(t.fac)).short, int(nv.frag.get(str(t.fac), 0)), cb.FRAGMENTS]), 8, g.factions.color(str(t.fac)) if got else C_DIM))
+
+func check_btn(text: String, on: bool, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = ("[x] " if on else "[ ] ") + text
+	b.add_theme_font_size_override("font_size", 8)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func():
+		cb.call(not on)
+		refresh())
+	return b
+
 # ----------------------------------------------------------- research tab
 
 func build_research():
@@ -1550,6 +1637,9 @@ func show_offline(rep: Dictionary):
 	v.add_child(lbl("Research gained: " + str(int(rep.rp)), 16))
 	if not rep.cleared.is_empty():
 		v.add_child(lbl("Belts cleared: " + ", ".join(rep.cleared), 16, Color("#7be07b")))
+	var mil: Dictionary = rep.get("military", {})
+	if int(mil.get("raids", 0)) > 0:
+		v.add_child(lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 16, C_BAD if float(mil.lost) > 0.0 else C_GOOD))
 	v.add_child(wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, C_DIM, 440))
 	v.add_child(btn("Continue", func(): modal.hide()))
 	modal.show()

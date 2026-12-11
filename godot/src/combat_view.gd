@@ -1,0 +1,130 @@
+extends RefCounted
+## Drawing for the combat simulation (combat.gd holds no drawing code).
+## Voxel models where the voxel layer has them, hand-drawn silhouettes
+## otherwise; health bars, wrecks, sieges and raid warnings on top.
+
+const PLAYER_MODEL := {"fighter": ["fighter", 1.0], "interceptor": ["fighter", 0.85], "gunship": ["gunship", 1.0], "corvette": ["gunship", 1.15],
+	"frigate": ["frigate", 1.0], "destroyer": ["frigate", 1.15], "cruiser": ["battleship", 0.75], "battleship": ["battleship", 1.0],
+	"carrier": ["carrier", 1.0], "dreadnought": ["battleship", 1.35], "pdturret": ["pdturret", 1.0]}
+const AI_MODEL := {"fighter": ["fighter", 1.0], "interceptor": ["fighter", 0.85], "gunship": ["raider", 1.0], "corvette": ["raider", 1.15],
+	"frigate": ["frigate", 1.0], "destroyer": ["frigate", 1.15], "cruiser": ["capital", 0.7], "battleship": ["capital", 1.0],
+	"carrier": ["capital", 1.05], "dreadnought": ["capital", 1.3], "pdturret": ["frigate", 0.6]}
+
+var g
+
+func _init(game):
+	g = game
+
+func model(s: Dictionary) -> Array:
+	var fac := str(s.fac)
+	if fac == "you":
+		var m: Array = PLAYER_MODEL.get(str(s.cls), ["fighter", 1.0])
+		return ["vx_war_" + str(m[0]), float(m[1])]
+	var m2: Array = AI_MODEL.get(str(s.cls), ["fighter", 1.0])
+	return ["vx_%s_%s" % [fac, str(m2[0])], float(m2[1])]
+
+func has_model(s: Dictionary) -> bool:
+	return g.vworld != null and g.vworld.layer.has_sprite(str(model(s)[0]))
+
+func glow(fac: String) -> Color:
+	return Color("#56d8ff") if fac == "you" else Color(g.factions.def(fac).glow)
+
+## Voxel pass (called from the voxel layer).
+func draw_voxel(v, wi: int):
+	var d = g.drawer
+	var w: Dictionary = g.S.worlds[wi]
+	for s in w.get("warships", []):
+		if not d.visible(s.p, 160.0) or d.behind(s.p):
+			continue
+		var m := model(s)
+		if not v.has_sprite(str(m[0])):
+			continue
+		v.put(str(m[0]), s.p, float(s.a), float(m[1]))
+		if str(s.state) != "idle" or str(s.fac) != "you":
+			for e in v.anchor(str(m[0]), "engine", s.p, float(s.a), float(m[1])):
+				v.add_light(e - Vector2.from_angle(float(s.a)) * 6.0, 5.0, 40.0, glow(str(s.fac)), 0.8)
+	# the hull taking shape in each shipyard
+	var q: Dictionary = g.combat.building(wi)
+	var yard: Dictionary = g.combat.shipyard(wi)
+	if not q.is_empty() and not yard.is_empty() and str(q.cls) != "pdturret":
+		var nm: String = "vx_war_" + str(PLAYER_MODEL.get(str(q.cls), ["fighter"])[0])
+		if v.has_sprite(nm):
+			v.put(nm, yard.p + Vector2(0, -70), 0.0, float(PLAYER_MODEL[str(q.cls)][1]) * (0.55 + 0.45 * float(q.prog)))
+
+## 2D pass: silhouettes (classic mode), bars, wrecks, sieges and warnings.
+func draw(d, wi: int):
+	var ci: CanvasItem = d.ci
+	var w: Dictionary = g.S.worlds[wi]
+	var px := 1.0 / maxf(0.05, float(g.zoom))
+	for x in w.get("wrecks", []):
+		if d.visible(x.p, 40.0) and not d.behind(x.p):
+			var c := Color(0.45, 0.42, 0.4)
+			for i in range(5):
+				var a := float(i) * 1.3 + float(x.p.x) * 0.01
+				ci.draw_line(x.p + Vector2.from_angle(a) * 4.0, x.p + Vector2.from_angle(a) * (10.0 + i * 2.0), c, 3.0)
+			ci.draw_circle(x.p, 3.0, glow(str(x.fac)) * Color(1, 1, 1, 0.5 + 0.5 * sin(float(g.time) * 4.0)))
+			if str(x.fac) != "you":
+				d.label(x.p + Vector2(0, -22), "WRECK", Color(0.8, 0.8, 0.7, 0.8), 8)
+	for s in w.get("warships", []):
+		if not d.visible(s.p, 80.0) or d.behind(s.p):
+			continue
+		var size := sqrt(float(g.combat.cls(str(s.cls)).hp)) / 8.0
+		if not has_model(s):
+			if str(s.fac) == "you":
+				draw_player_ship(ci, s, size)
+			else:
+				g.factions.draw_ship(ci, s.p, float(s.a), str(s.fac), clampf(size, 0.8, 6.0))
+		var mh: float = g.combat.max_hp(str(s.fac), str(s.cls))
+		if float(s.hp) < mh * 0.999 or str(s.state) == "engage":
+			var wbar := 18.0 + size * 6.0
+			var at: Vector2 = s.p + Vector2(-wbar * 0.5, -14.0 - size * 6.0)
+			ci.draw_rect(Rect2(at, Vector2(wbar, 3.0 * px * 0.5 + 2.0)), Color(0, 0, 0, 0.6))
+			ci.draw_rect(Rect2(at, Vector2(wbar * clampf(float(s.hp) / mh, 0.0, 1.0), 2.0 * px * 0.5 + 1.5)), Color("#8fe07a") if str(s.fac) == "you" else glow(str(s.fac)))
+		if str(s.fac) != "you" and s.get("raid", false):
+			ci.draw_arc(s.p, 16.0 + size * 5.0, 0, TAU, 16, Color(glow(str(s.fac)), 0.5), 1.5 * px * 0.5 + 1.0)
+	# outposts under siege
+	for key in w.get("outpost_hp", {}):
+		var k := int(key)
+		var p: Vector2 = g.claims.centre(wi, k)
+		var o: String = g.claims.owner(wi, k)
+		if not g.factions.is_ai(o) or d.behind(p):
+			continue
+		var full: float = g.combat.OUTPOST_HP.get(o, 2000.0) * (1.0 + 0.15 * wi)
+		var f := clampf(float(w.outpost_hp[key]) / full, 0.0, 1.0)
+		ci.draw_rect(Rect2(p + Vector2(-50, -70), Vector2(100, 6)), Color(0, 0, 0, 0.7))
+		ci.draw_rect(Rect2(p + Vector2(-50, -70), Vector2(100 * f, 6)), glow(o))
+		d.label(p + Vector2(0, -80), "UNDER SIEGE", Color("#ff6b4a"), 8)
+	# shipyard scaffold around the hull being built
+	var q: Dictionary = g.combat.building(wi)
+	var yard: Dictionary = g.combat.shipyard(wi)
+	if not q.is_empty() and not yard.is_empty() and str(q.cls) != "pdturret":
+		var c0: Vector2 = yard.p + Vector2(0, -70)
+		var r := 26.0 + sqrt(float(g.combat.cls(str(q.cls)).hp)) * 0.8
+		var sc := Color(0.35, 0.75, 1.0, 0.55)
+		for i in range(4):
+			var a := PI / 4.0 + i * PI / 2.0
+			ci.draw_line(c0 + Vector2.from_angle(a) * r, c0 + Vector2.from_angle(a) * r * 0.6, sc, 2.0)
+		ci.draw_rect(Rect2(c0 - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2)), sc, false, 1.5)
+		if not has_model({"fac": "you", "cls": str(q.cls)}):
+			draw_player_ship(ci, {"p": c0, "a": 0.0}, (sqrt(float(g.combat.cls(str(q.cls)).hp)) / 8.0) * (0.5 + 0.5 * float(q.prog)))
+		ci.draw_rect(Rect2(c0 + Vector2(-r, r * 0.6 + 4.0), Vector2(r * 2.0 * float(q.prog), 3.0)), Color("#ffc457"))
+		d.label(c0 + Vector2(0, r * 0.6 + 18.0), "BUILDING %s %d%%" % [str(g.combat.cls(str(q.cls)).name).to_upper(), int(float(q.prog) * 100.0)], Color("#ffc457"), 8)
+	# raid warning: where the attack will come from
+	var rd: Dictionary = w.get("raid", {})
+	if rd.get("warned", false) and rd.has("at"):
+		var p2: Vector2 = rd.at
+		var pulse := 0.5 + 0.5 * sin(float(g.time) * 6.0)
+		ci.draw_arc(p2, 60.0 + pulse * 30.0, 0, TAU, 24, Color(g.factions.color(str(rd.fac)), 0.6), 3.0 * px * 0.5 + 1.0)
+		d.label(p2 + Vector2(0, -110), "RAID INBOUND  %ds" % int(maxf(0.0, float(rd.t))), g.factions.color(str(rd.fac)), 16)
+
+func draw_player_ship(ci: CanvasItem, s: Dictionary, size: float):
+	var f := Vector2.from_angle(float(s.a))
+	var r := f.orthogonal()
+	var k := clampf(size, 0.8, 6.0)
+	var p: Vector2 = s.p
+	var pts := PackedVector2Array([p + f * 13 * k, p + r * 6 * k, p - f * 9 * k + r * 7 * k, p - f * 9 * k - r * 7 * k, p - r * 6 * k])
+	ci.draw_colored_polygon(pts, Color("#d8d4ca"))
+	pts.append(pts[0])
+	ci.draw_polyline(pts, Color("#3d4859"), 1.2 * k)
+	ci.draw_line(p - f * 2 * k + r * 4 * k, p - f * 2 * k - r * 4 * k, Color("#f39a2b"), 2.5 * k)
+	ci.draw_circle(p - f * 9 * k, 2.2 * k, Color("#56d8ff"))
