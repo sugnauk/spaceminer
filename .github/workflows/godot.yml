@@ -42,6 +42,8 @@ jobs:
           done
       - name: Run automated test suite
         run: timeout 600 godot --headless --path godot -- --smoke
+      - name: Stamp build version
+        run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/build_info.gd
       - name: Export Windows, Linux and Web
         run: |
           mkdir -p godot/build/windows godot/build/linux godot/build/web

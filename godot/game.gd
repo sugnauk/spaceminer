@@ -17,7 +17,14 @@ const Audio = preload("res://src/audio.gd")
 const UI = preload("res://src/ui.gd")
 const Tests = preload("res://src/tests.gd")
 
-const VERSION_LABEL := "v0.4"
+const BuildInfo = preload("res://src/build_info.gd")
+
+## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
+func version_label() -> String:
+	var v := "v" + str(ProjectSettings.get_setting("application/config/version", "0"))
+	if BuildInfo.COMMIT == "dev":
+		return v + " • dev build"
+	return v + " • build " + BuildInfo.COMMIT + (" (" + BuildInfo.DATE + ")" if BuildInfo.DATE != "" else "")
 
 var db
 var rocks
@@ -109,7 +116,9 @@ func _ready():
 	add_child(audio)
 	S = new_state(true)
 	var report := {}
+	var loaded := false
 	if not smoke and saver.load_game():
+		loaded = true
 		var elapsed := Time.get_unix_time_from_system() - float(S.get("time_saved", 0.0))
 		if elapsed > 60.0 and float(S.get("time_saved", 0.0)) > 0.0:
 			rebuild_all()
@@ -133,6 +142,8 @@ func _ready():
 	apply_settings()
 	if not report.is_empty():
 		ui.show_offline(report)
+	if not smoke:
+		ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
 		if args[i] == "--zoom":
