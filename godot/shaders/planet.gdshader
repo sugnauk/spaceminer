@@ -251,6 +251,7 @@ void fragment() {
 		float sunw = clamp(side * 0.6 + 0.5, 0.0, 1.0);
 		float glow = exp(-h * 30.0) * 1.0 + exp(-h * 8.0) * 0.3;
 		glow *= mix(0.12, 1.25, sunw * sunw * sunw) * atmo;
+		glow *= smoothstep(1.0 / body, 1.0 / body - 0.06, r);   // reach zero inside the quad
 		vec3 c = mix(rim.rgb, vec3(0.78, 0.96, 1.0), exp(-h * 50.0) * 0.6);
 		c = mix(c, sunset, smoothstep(0.55, 0.0, abs(side + 0.05)) * 0.45 * exp(-h * 25.0));
 		float a = clamp(glow, 0.0, 1.0);
