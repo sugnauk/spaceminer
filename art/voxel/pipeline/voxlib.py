@@ -4,7 +4,8 @@ Models are built procedurally in Python as 3D grids of material ids and
 exported three ways:
 
   godot/assets/voxel/<name>.png    game data map, one texel per voxel column
-                                   (seen from above):
+                                   (seen from above), followed by the voxel
+                                   layers as slices (see volume_atlas):
                                      R = height of the top voxel (voxels, 0..255)
                                      G = material id of the top voxel (palette row)
                                      B = baked ambient occlusion (255 = open)
@@ -271,15 +272,33 @@ class Model:
         img[pad:pad + self.sy, pad:pad + self.sx] = body
         return img
 
+    def volume_atlas(self, pad=1):
+        """Data map followed by one slice per voxel layer (z = 0 .. depth-1),
+        side by side: the game's angled camera reads side faces from them.
+        Slice texels: R = material id, A = 255 where solid."""
+        top = self.data_map(pad)
+        H, W = top.shape[:2]
+        out = np.zeros((H, W * (1 + self.sz), 4), np.uint8)
+        out[:, :W] = top
+        for z in range(self.sz):
+            sl = self.g[:, :, z].T[::-1]                    # rows = -y
+            blk = np.zeros((H, W, 4), np.uint8)
+            blk[pad:pad + self.sy, pad:pad + self.sx, 0] = sl
+            blk[pad:pad + self.sy, pad:pad + self.sx, 3] = np.where(sl > 0, 255, 0)
+            out[:, W * (1 + z):W * (2 + z)] = blk
+        return out
+
     def export(self, name, blend=True, preview=True, pad=1):
         from PIL import Image
         os.makedirs(OUT, exist_ok=True)
         os.makedirs(SOURCE, exist_ok=True)
         write_palette()
-        img = self.data_map(pad)
+        img = self.volume_atlas(pad)
         Image.fromarray(img, "RGBA").save(os.path.join(OUT, name + ".png"))
-        man = {"name": name, "voxel": VOXEL, "w": int(img.shape[1]), "h": int(img.shape[0]),
-               "pad": pad, "depth": int(self.sz), "anchors": self.anchors, "parts": self.parts}
+        w = int(img.shape[1]) // (1 + self.sz)
+        man = {"name": name, "voxel": VOXEL, "w": w, "h": int(img.shape[0]),
+               "pad": pad, "depth": int(self.sz), "volume_atlas": True,
+               "anchors": self.anchors, "parts": self.parts}
         man.update(self.extra)
         with open(os.path.join(OUT, name + ".json"), "w") as f:
             json.dump(man, f, indent=1)

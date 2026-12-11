@@ -2,14 +2,27 @@ shader_type canvas_item;
 render_mode unshaded;
 // Beltbreaker voxel renderer. Draws a voxel object from its top-down data map
 // (one texel per voxel column: R = height in voxels, G = material id, B = baked
-// ambient occlusion, A = column present) as bevelled voxel tops with height
-// shading, cast shadows from the sun, emissive materials and local lights.
-// Works at any zoom and rotation: the texel <-> screen mapping comes from
-// screen-space derivatives, so the sun stays fixed while objects spin.
+// ambient occlusion, A = column present).
 //
-// Per draw, the modulate colour carries: r = primary tint index / 255,
-// g = secondary tint index / 255, b = heat / flash (0..1), a = opacity.
-// Tint indices look up `tints` (resource colours) for material ids 240-243.
+// The camera looks down at an angle (view_tan = tan of the angle from straight
+// down; the game squashes the world vertically by cos of the same angle). Each
+// pixel casts a ray through the height field with a 2D DDA, so columns show
+// their front and side faces as well as their bevelled tops. Lighting: a warm
+// sun with cast shadows, cool ambient, emissive materials and local lights.
+// The texel <-> screen mapping comes from screen-space derivatives, so objects
+// can spin while the sun and camera stay fixed.
+//
+// Two texture layouts:
+//  * volume atlas (models): the data map followed by `depth` slices side by
+//    side (slice texel R = material, A = solid). Rays test real voxel
+//    occupancy, so overhangs, masts and wings show correctly. Flagged by
+//    modulate g = 1.
+//  * column map (asteroids, nuggets): A also encodes each column's bottom,
+//    bottom = (1 - A) * 255 (A >= 0.5 = present), for convex rocks.
+// Draw with the source region enlarged by a margin on every side (see
+// voxel.gd) so tall columns can project outside the footprint. Per draw, the
+// modulate colour carries: r = primary tint index / 255, g = secondary tint
+// index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
 uniform sampler2D tints : filter_nearest;       // 64 x 1: mineral colours
@@ -18,10 +31,12 @@ uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shar
 uniform float sun_power = 1.35;
 uniform vec3 rim_col : source_color = vec3(1.0, 0.48, 0.2);     // #FF7A33 warm rim on sun-facing edges
 uniform vec3 amb_col : source_color = vec3(0.102, 0.165, 0.302); // #1A2A4D cool fill
+uniform vec3 fill_dir = vec3(0.25, 0.75, 0.6);   // camera-side fill so faces turned to the viewer read
+uniform vec3 fill_col : source_color = vec3(0.42, 0.46, 0.56);
 uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock materials
 uniform float voxel_world = 1.5;                // world units per voxel
+uniform float view_tan = 0.0;                   // tan(view angle from straight down)
 uniform float bands = 6.0;                      // light quantisation (pixel-art banding)
-uniform float outline_px = 1.0;
 uniform int light_count = 0;
 uniform vec4 light_pos[12];                     // xy world, z height above plane, w radius
 uniform vec4 light_col[12];                     // rgb, a intensity
@@ -30,7 +45,7 @@ varying vec2 world_pos;
 varying vec4 vcol;
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	world_pos = VERTEX;          // the voxel layer is unscaled under the game node: local = world
 	vcol = COLOR;
 }
 
@@ -48,122 +63,216 @@ float hgt(sampler2D tex, ivec2 c, ivec2 size) {
 	return d.a > 0.5 ? d.r * 255.0 : 0.0;
 }
 
-void fragment() {
-	ivec2 size = textureSize(TEXTURE, 0);
-	vec2 p = UV * vec2(size);
-	ivec2 c = ivec2(floor(p));
-	vec2 f = fract(p);
-	// texel-space change per screen pixel (columns: d/dx, d/dy)
-	vec2 dpx = dFdx(p);
-	vec2 dpy = dFdy(p);
-	float px = max(length(dpx), length(dpy));     // texels per screen pixel
-	vec4 d = cell(TEXTURE, c, size);
-	if (d.a < 0.5) {
-		// thin dark outline just outside the silhouette
-		float w = outline_px * px;
-		bool o = (f.x < w && hgt(TEXTURE, c + ivec2(-1, 0), size) > 0.0) || (1.0 - f.x < w && hgt(TEXTURE, c + ivec2(1, 0), size) > 0.0)
-			|| (f.y < w && hgt(TEXTURE, c + ivec2(0, -1), size) > 0.0) || (1.0 - f.y < w && hgt(TEXTURE, c + ivec2(0, 1), size) > 0.0);
-		if (!o) discard;
-		COLOR = vec4(0.02, 0.025, 0.04, 0.85 * vcol.a);
-	} else {
-		float h = d.r * 255.0;
-		int mat = int(d.g * 255.0 + 0.5);
-		float ao = d.b;
-		// world (screen) direction -> texel direction: t = J * s
-		mat2 J = mat2(dpx, dpy);
-		mat2 Ji = inverse(J);
-		vec2 sxy = normalize(sun_dir.xy);
-		vec2 lt = normalize(J * sxy);                       // sun direction in texel space
-		float slope = sun_dir.z / max(length(sun_dir.xy), 1e-3);   // voxels up per voxel across
+// material of voxel (c, z) in a volume atlas (0 = empty)
+int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
+	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y || z < 0) return 0;
+	vec4 d = texelFetch(tex, ivec2(c.x + size.x * (1 + z), c.y), 0);
+	return d.a > 0.5 ? int(d.r * 255.0 + 0.5) : 0;
+}
 
-		// per-voxel bevels: strong where the neighbour is lower, faint on flat runs
+void fragment() {
+	ivec2 tsize = textureSize(TEXTURE, 0);
+	float flash = (1.0 - vcol.a) * 2.0;
+	float zmax = max(vcol.b * 255.0, 1.0);
+	bool atlas = vcol.g > 0.998;
+	int depth = int(zmax + 0.5);
+	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
+	vec2 p0 = UV * vec2(tsize);                 // ground-level texel position of this pixel
+	vec2 dpx = dFdx(p0);
+	vec2 dpy = dFdy(p0);
+	float px = max(length(dpx), length(dpy));   // texels per screen pixel
+	mat2 J = mat2(dpx, dpy);                    // screen -> texel
+	mat2 Ji = inverse(J);
+	mat2 Jw = mat2(dFdx(world_pos), dFdy(world_pos));   // screen -> world
+	int vmat = -1;                              // material at a hit inside the volume
+
+	// ---- ray through the height field ---------------------------------
+	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
+	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
+	float k = view_tan;
+	bool hit = false;
+	bool side = false;
+	vec2 hp = p0;                               // hit ground position (texels)
+	float hz = 0.0;                             // hit height (voxels)
+	vec2 sn = vec2(0.0);                        // side face normal (texel space)
+	ivec2 c = ivec2(floor(p0));
+	if (k < 1e-3) {
+		float h0 = hgt(TEXTURE, c, size);
+		hit = h0 > 0.0;
+		hz = h0;
+	} else {
+		vec2 a = p0 + dn * zmax * k;            // ray start (top of the bound)
+		vec2 dir = -dn;                         // ground travel per unit of t
+		float len = zmax * k;                   // ground length to p0
+		c = ivec2(floor(a));
+		vec2 stp = sign(dir);
+		vec2 inv = 1.0 / max(abs(dir), vec2(1e-6));
+		vec2 nb = (vec2(c) + max(stp, 0.0) - a) * stp;    // distance to next boundary per axis
+		vec2 tmax = nb * inv;
+		vec2 tdel = inv;
+		float t = 0.0;
+		int axis = -1;
+		for (int i = 0; i < 160; i++) {
+			float zin = zmax - t / k;           // ray height entering this cell
+			float tout = min(tmax.x, tmax.y);
+			float tend = min(tout, len);
+			float zout = zmax - tend / k;
+			if (atlas) {
+				// exact voxels: the ray spans heights zout..zin inside this cell
+				int z0 = int(floor(zin - 1e-4));
+				int z1 = int(floor(max(zout, 0.0)));
+				for (int zz = 0; zz < 4; zz++) {
+					int z = z0 - zz;
+					if (z < z1 || z < 0) break;
+					int m = vox(TEXTURE, c, z, size);
+					if (m > 0) {
+						hit = true;
+						vmat = m;
+						if (zz == 0 && axis >= 0) {
+							side = true; hz = zin; hp = a + dir * t;
+							sn = axis == 0 ? vec2(-stp.x, 0.0) : vec2(0.0, -stp.y);
+						} else {
+							hz = min(float(z + 1), zin);
+							hp = a + dir * ((zmax - hz) * k);
+						}
+						break;
+					}
+				}
+				if (hit) break;
+			} else {
+				vec4 dd = cell(TEXTURE, c, size);
+				float h = dd.a > 0.5 ? dd.r * 255.0 : 0.0;
+				float b = (1.0 - dd.a) * 255.0;          // column bottom
+				if (h > 0.0 && zout <= h && zin >= b) {
+					if (h >= zin && axis >= 0) {
+						hit = true; side = true; hz = zin; hp = a + dir * t;
+						sn = axis == 0 ? vec2(-stp.x, 0.0) : vec2(0.0, -stp.y);
+						break;
+					}
+					if (h >= zout && h <= zin) {
+						hit = true; hz = h; hp = a + dir * ((zmax - h) * k);
+						break;
+					}
+					if (h > zin) {                       // started inside the column
+						hit = true; hz = zin; hp = a + dir * t;
+						break;
+					}
+				}
+			}
+			if (tout >= len) break;
+			t = tout;
+			if (tmax.x < tmax.y) { tmax.x += tdel.x; c.x += int(stp.x); axis = 0; }
+			else { tmax.y += tdel.y; c.y += int(stp.y); axis = 1; }
+		}
+	}
+	if (!hit) discard;
+
+	vec4 d = cell(TEXTURE, c, size);
+	float h = d.r * 255.0;
+	int mat = int(d.g * 255.0 + 0.5);
+	float ao = d.b;
+	if (vmat > 0) {
+		mat = vmat;
+		if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
+	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && hz < h - 3.0))) {
+		// rock sides: strata from the rock tones (crystals and veins only cap
+		// the top few voxels of a column)
+		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
+	}
+	vec2 f = fract(hp);
+	vec2 sxy = normalize(sun_dir.xy);
+	vec2 lt = normalize(J * sxy);               // sun direction in texel space
+	float slope = sun_dir.z / max(length(sun_dir.xy), 1e-3);
+
+	vec3 n;
+	vec2 grad = vec2(0.0);
+	if (side) {
+		// side face: flat, darker toward its foot
+		n = vec3(sn, 0.0);
+		ao = mix(ao, 1.0, 0.3) * (0.75 + 0.25 * clamp(hz / max(h, 1.0), 0.0, 1.0));
+	} else {
+		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
 		float hl = hgt(TEXTURE, c + ivec2(-1, 0), size), hr = hgt(TEXTURE, c + ivec2(1, 0), size);
 		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
-		// Crisp per-voxel bevels when a voxel spans several screen pixels; when
-		// voxels get small, fade them out in favour of a smooth height-gradient
-		// normal so nothing shimmers.
 		float bev = smoothstep(0.55, 0.3, px);
-		float e = clamp(1.6 * px, 0.12, 0.3);               // bevel width in texels
-		float grid = 0.18;                                  // faint grid between equal heights
+		float e = clamp(1.6 * px, 0.12, 0.3);
+		float grid = 0.18;
 		vec2 tilt = vec2(0.0);
-		float kl = h > hl ? 1.0 : grid, kr = h > hr ? 1.0 : grid;
-		float ku = h > hu ? 1.0 : grid, kd = h > hd ? 1.0 : grid;
-		if (f.x < e) tilt.x -= kl;
-		if (f.x > 1.0 - e) tilt.x += kr;
-		if (f.y < e) tilt.y -= ku;
-		if (f.y > 1.0 - e) tilt.y += kd;
-		vec2 grad = vec2(hr - hl, hd - hu) * 0.5;           // height slope (voxels per voxel)
-		grad = clamp(grad, vec2(-3.0), vec2(3.0));
-		vec3 n = normalize(vec3(tilt * 1.1 * bev - grad * 0.55, 1.0));   // texel space, z up
-
-		// albedo
-		vec3 albedo;
-		vec4 prow = texelFetch(palette, ivec2(mat, 1), 0);
-		float emit = prow.r * 4.0;
-		float metal = prow.g;
-		if (mat >= 240) {
-			int ti = int(((mat == 242) ? vcol.g : vcol.r) * 255.0 + 0.5);
-			albedo = texelFetch(tints, ivec2(ti, 0), 0).rgb;
-			// minerals are brilliant: push the resource colour's saturation
-			float lum = dot(albedo, vec3(0.3, 0.55, 0.15));
-			albedo = clamp(mix(vec3(lum), albedo, 1.8), 0.0, 1.0);
-			// pale ores (stone, silicon...) still grow coloured gem crystals
-			float sat = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
-			if (mat == 241 && sat < 0.2) {
-				int gi = ti % 4;
-				vec3 gem = gi == 0 ? vec3(0.2, 0.95, 0.85) : (gi == 1 ? vec3(0.7, 0.35, 1.0) : (gi == 2 ? vec3(1.0, 0.62, 0.15) : vec3(0.35, 0.75, 1.0)));
-				albedo = gem;
-			}
-			emit = (mat == 241) ? 0.4 : ((mat == 243) ? 0.8 : 0.1);
-			metal = 0.5;
-		} else {
-			albedo = texelFetch(palette, ivec2(mat, 0), 0).rgb;
-			if (mat >= 33 && mat <= 38) albedo *= rock_tint;
-		}
-		albedo *= 0.94 + 0.12 * hash(vec2(c) + float(mat));   // per-voxel tone jitter
-
-		// sun: banded lambert, cast shadow marched across the height field
-		vec3 L = normalize(vec3(lt * length(sun_dir.xy), sun_dir.z));
-		float diff = max(dot(n, L), 0.0);
-		float shadow = 1.0;
-		vec2 q = p;
-		for (int i = 1; i <= 14; i++) {
-			q += lt * 0.6;
-			float rise = h + slope * 0.6 * float(i);
-			if (hgt(TEXTURE, ivec2(floor(q)), size) > rise + 0.05) { shadow = 0.25; break; }
-		}
-		float lit = diff * shadow;
-		lit = floor(lit * bands + 0.5) / bands;
-		// height shading: taller voxels catch a little more light
-		float hs = 0.82 + 0.18 * clamp(h / 12.0, 0.0, 1.0);
-		vec3 col = albedo * (amb_col * (0.6 + 1.0 * ao) + sun_col * sun_power * lit) * hs;
-		// warm rim on steep slopes and silhouette edges that face the sun
-		float slope_k = clamp(length(grad) / 2.5, 0.0, 1.0);
-		float rim = max(dot(normalize(-grad + 1e-5), lt), 0.0) * slope_k * shadow;
-		col += rim_col * rim * rim * 0.35;
-		// metal glint
-		vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-		col += sun_col * metal * pow(max(dot(n, H), 0.0), 28.0) * 0.6 * shadow;
-
-		// local lights (mining impacts, engines, furnaces), in world space
-		// (texel space and world space are both +y down, so only rotation/scale differ)
-		vec2 nw = normalize(Ji * n.xy + vec2(1e-5)) * length(n.xy);
-		vec3 nW = normalize(vec3(nw, n.z));
-		float hw = h * voxel_world;
-		for (int i = 0; i < 12; i++) {
-			if (i >= light_count) break;
-			vec4 lp = light_pos[i];
-			vec3 Lv = vec3(lp.xy - world_pos, lp.z - hw);
-			float dist = length(Lv);
-			float att = clamp(1.0 - dist / lp.w, 0.0, 1.0);
-			att *= att;
-			float ld = max(dot(nW, Lv / max(dist, 1e-3)), 0.0);
-			col += albedo * light_col[i].rgb * light_col[i].a * ld * att * 2.0;
-		}
-
-		// emissive and heat
-		col += albedo * emit;
-		col = mix(col, vec3(1.0, 0.75, 0.45), vcol.b * 0.6);
-		COLOR = vec4(col, vcol.a);
+		if (f.x < e) tilt.x -= h > hl ? 1.0 : grid;
+		if (f.x > 1.0 - e) tilt.x += h > hr ? 1.0 : grid;
+		if (f.y < e) tilt.y -= h > hu ? 1.0 : grid;
+		if (f.y > 1.0 - e) tilt.y += h > hd ? 1.0 : grid;
+		grad = clamp(vec2(hr - hl, hd - hu) * 0.5, vec2(-3.0), vec2(3.0));
+		n = normalize(vec3(tilt * 1.1 * bev - grad * 0.55, 1.0));
 	}
+
+	// albedo
+	vec3 albedo;
+	vec4 prow = texelFetch(palette, ivec2(mat, 1), 0);
+	float emit = prow.r * 4.0;
+	float metal = prow.g;
+	if (mat >= 240) {
+		int ti = int(((mat == 242) ? vcol.g : vcol.r) * 255.0 + 0.5);
+		albedo = texelFetch(tints, ivec2(ti, 0), 0).rgb;
+		// minerals are brilliant: push the resource colour's saturation
+		float lum = dot(albedo, vec3(0.3, 0.55, 0.15));
+		albedo = clamp(mix(vec3(lum), albedo, 1.8), 0.0, 1.0);
+		// pale ores (stone, silicon...) still grow coloured gem crystals
+		float sat = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
+		if (mat == 241 && sat < 0.2) {
+			int gi = ti % 4;
+			albedo = gi == 0 ? vec3(0.2, 0.95, 0.85) : (gi == 1 ? vec3(0.7, 0.35, 1.0) : (gi == 2 ? vec3(1.0, 0.62, 0.15) : vec3(0.35, 0.75, 1.0)));
+		}
+		emit = (mat == 241) ? 0.4 : ((mat == 243) ? 0.8 : 0.1);
+		metal = 0.5;
+	} else {
+		albedo = texelFetch(palette, ivec2(mat, 0), 0).rgb;
+		if (mat >= 33 && mat <= 38) albedo *= rock_tint;
+	}
+	albedo *= 0.94 + 0.12 * hash(vec2(c) + float(mat));
+	if (side) {
+		// faint seams between voxel layers when voxels are big on screen
+		albedo *= (fract(hz) < 0.12 && px < 0.45) ? 0.86 : 1.0;
+	}
+
+	// sun with a cast shadow marched across the height field from the hit point
+	vec3 L = normalize(vec3(lt * length(sun_dir.xy), sun_dir.z));
+	float diff = max(dot(n, L), 0.0);
+	float shadow = 1.0;
+	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
+	for (int i = 1; i <= 16; i++) {
+		q += lt * 0.6;
+		float rise = hz + slope * 0.6 * float(i);
+		if (hgt(TEXTURE, ivec2(floor(q)), size) > rise + 0.05) { shadow = 0.25; break; }
+	}
+	float lit = floor(diff * shadow * bands + 0.5) / bands;
+	float hs = 0.82 + 0.18 * clamp(hz / 12.0, 0.0, 1.0);
+	vec2 fl2 = normalize(J * normalize(fill_dir.xy)) * length(fill_dir.xy);
+	float fill = max(dot(n, normalize(vec3(fl2, fill_dir.z))), 0.0);
+	vec3 col = albedo * (amb_col * (0.6 + 1.0 * ao) + fill_col * fill * 0.4 * ao + sun_col * sun_power * lit) * hs;
+	// warm rim on sun-facing slopes and side faces
+	float rim = side ? max(dot(sn, lt), 0.0) * 0.6 : max(dot(normalize(-grad + 1e-5), lt), 0.0) * clamp(length(grad) / 2.5, 0.0, 1.0);
+	col += rim_col * rim * rim * 0.35 * shadow;
+	vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+	col += sun_col * metal * pow(max(dot(n, H), 0.0), 28.0) * 0.6 * shadow;
+
+	// local lights (mining impacts, engines, furnaces) in world space
+	vec2 wp = world_pos + Jw * (Ji * (hp - p0));        // world ground position of the hit
+	vec2 nw = length(n.xy) > 1e-4 ? normalize(Jw * (Ji * n.xy)) * length(n.xy) : vec2(0.0);
+	vec3 nW = normalize(vec3(nw, n.z));
+	float hw = hz * voxel_world;
+	for (int i = 0; i < 12; i++) {
+		if (i >= light_count) break;
+		vec4 lp = light_pos[i];
+		vec3 Lv = vec3(lp.xy - wp, lp.z - hw);
+		float dist = length(Lv);
+		float att = clamp(1.0 - dist / lp.w, 0.0, 1.0);
+		att *= att;
+		float ld = max(dot(nW, Lv / max(dist, 1e-3)), 0.0);
+		col += albedo * light_col[i].rgb * light_col[i].a * ld * att * 2.0;
+	}
+
+	col += albedo * emit;
+	col = mix(col, vec3(1.0, 0.75, 0.45), flash * 0.6);
+	COLOR = vec4(col, 1.0);
 }

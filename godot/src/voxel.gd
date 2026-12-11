@@ -13,6 +13,8 @@ var g                      # game node (may be null in tools)
 var sprites := {}          # name -> {tex, w, h, anchors, parts, ...}
 var lights: Array = []     # [Vector2 pos, height, radius, Color, intensity]
 var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
+var queue: Array = []     # pending draws, sorted far-to-near before drawing
+var view_tan := 0.0        # tan(camera angle from straight down)
 var tints_img: Image
 var tints_tex: ImageTexture
 
@@ -50,24 +52,45 @@ func sprite(name: String):
 	sprites[name] = s
 	return s
 
-## World-space size of a sprite.
+## World-space footprint of a sprite.
 func size_of(name: String) -> Vector2:
 	var s = sprite(name)
 	return Vector2(s.w, s.h) * VOXEL if s != null else Vector2.ZERO
 
-## Draw a voxel sprite centred at pos. tint: r/g = mineral tint indices
-## (/255), b = heat flash, a = opacity.
-func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1)):
+## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
+## tint indices (/255), b = heat flash (0..1). lift raises it (world units)
+## above the plane, e.g. machinery standing on a deck. order: sort key
+## override (defaults to pos.y, so nearer objects draw over farther ones).
+func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null):
 	var s = sprite(name)
 	if s == null:
 		return
-	put_tex(s.tex, pos, angle, scale, tint)
+	var atlas: bool = s.get("volume_atlas", false)
+	if atlas:
+		tint.g = 1.0              # tells the shader the texture is a volume atlas
+	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0)
 
-func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1)):
-	var size := t.get_size() * VOXEL * scale
-	draw_set_transform(pos, angle)
-	draw_texture_rect(t, Rect2(-size / 2.0, size), false, tint)
+func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0):
+	var p := pos - Vector2(0, lift * view_tan)
+	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w])
+
+func _flush():
+	queue.sort_custom(func(a, b): return a[0] < b[0])
+	for q in queue:
+		var t: Texture2D = q[1]
+		var scale: float = q[4]
+		var tint: Color = q[5]
+		var zmax: float = minf(q[6], 255.0)
+		var m := ceilf(zmax * view_tan) + 1.0                # texels the tops can project
+		var ts := t.get_size()
+		if q[7] > 0.0:
+			ts.x = q[7]
+		var size := (ts + Vector2(m, m) * 2.0) * VOXEL * scale
+		draw_set_transform(q[2], q[3])
+		draw_texture_rect_region(t, Rect2(-size / 2.0, size), Rect2(-m, -m, ts.x + 2.0 * m, ts.y + 2.0 * m),
+			Color(tint.r, tint.g, zmax / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
 	draw_set_transform(Vector2.ZERO)
+	queue.clear()
 
 ## Anchor points of a sprite in world space.
 func anchor(name: String, key: String, pos: Vector2, angle: float, scale := 1.0) -> Array:
@@ -85,8 +108,13 @@ func add_light(pos: Vector2, height: float, radius: float, col: Color, intensity
 
 func _draw():
 	lights.clear()
+	queue.clear()
+	if g != null and g.has_method("tilt_sy"):
+		view_tan = tan(acos(clampf(g.tilt_sy(), 0.05, 1.0)))
+	material.set_shader_parameter("view_tan", view_tan)
 	if draw_fn.is_valid():
 		draw_fn.call(self)
+	_flush()
 	var lp := PackedVector4Array()
 	var lc := PackedVector4Array()
 	for l in lights:

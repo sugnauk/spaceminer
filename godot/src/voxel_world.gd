@@ -7,6 +7,7 @@ extends RefCounted
 const Voxel = preload("res://src/voxel.gd")
 const VOXEL := 1.5
 const ROCK_VARIANTS := 10
+const DECK := 6.0          # refinery deck height (voxels) that its moving parts stand on
 
 ## Vehicle kinds with voxel models (content.json UNITS keys).
 const UNIT_SPRITES := {"drone": "vx_drone_miner", "collector": "vx_drone_collector", "robot": "vx_drone_robot"}
@@ -111,7 +112,7 @@ func draw_unit(v, u: Dictionary):
 			var a := ang + side * (0.35 + swing)
 			# the arm sprite's pivot is at its root; offset so the root sits on the mount
 			var piv: Vector2 = Vector2(10.5, 0).rotated(a)
-			v.put("vx_drone_robot_arm", m + piv, a)
+			v.put("vx_drone_robot_arm", m + piv, a, 1.0, Color(0, 0, 0, 1), 3.0, u.p.y + 0.1)
 			k += 1
 
 func draw_refinery(v, b: Dictionary):
@@ -122,23 +123,25 @@ func draw_refinery(v, b: Dictionary):
 	var working := str(b.get("status", "")) in ["working", "researching"]
 	v.put("vx_refinery", p, 0.0)
 	var parts: Dictionary = s.parts
+	var lift := DECK * VOXEL
+	var o := p.y + 0.5
 	var t: float = g.time
 	if parts.has("drum"):
 		var dr: Dictionary = parts.drum
-		v.put(dr.sprite, p + Vector2(dr.pos[0], dr.pos[1]), t * (2.4 if working else 0.3))
+		v.put(dr.sprite, p + Vector2(dr.pos[0], dr.pos[1]), t * (2.4 if working else 0.3), 1.0, Color(0, 0, 0, 1), lift * 0.5, o)
 	if parts.has("fan"):
 		var fa: Dictionary = parts.fan
-		v.put(fa.sprite, p + Vector2(fa.pos[0], fa.pos[1]), t * 6.0)
+		v.put(fa.sprite, p + Vector2(fa.pos[0], fa.pos[1]), t * 6.0, 1.0, Color(0, 0, 0, 1), lift, o)
 	if parts.has("conveyor"):
 		var cv: Dictionary = parts.conveyor
 		var fr := int(t * float(cv.fps)) % int(cv.frames) if working else 0
-		v.put(str(cv.sprite) % fr, p + Vector2(cv.pos[0], cv.pos[1]), 0.0)
+		v.put(str(cv.sprite) % fr, p + Vector2(cv.pos[0], cv.pos[1]), 0.0, 1.0, Color(0, 0, 0, 1), lift * 0.5, o)
 	if parts.has("crane"):
 		var cr: Dictionary = parts.crane
 		var sw: Array = cr.swing_deg
 		var k := 0.5 + 0.5 * sin(t * 0.35)
 		var deg: float = lerpf(float(sw[0]), float(sw[1]), smoothstep(0.1, 0.9, k)) if working else float(cr.rest_deg)
-		v.put(cr.sprite, p + Vector2(cr.pos[0], cr.pos[1]), deg_to_rad(deg))
+		v.put(cr.sprite, p + Vector2(cr.pos[0], cr.pos[1]), deg_to_rad(deg), 1.0, Color(0, 0, 0, 1), lift, o + 0.1)
 	# furnace glow lights the deck around it
 	for f in v.anchor("vx_refinery", "furnace", p, 0.0):
 		var fl := 0.8 + 0.2 * sin(t * 13.0) + 0.1 * sin(t * 31.0)
@@ -220,7 +223,10 @@ func volume(k: int) -> Dictionary:
 			top[y * S + x] = t
 			bot[y * S + x] = 0 if b == 255 else b
 			tmat[y * S + x] = tm
-	var vd := {"s": S, "z": Z, "mat": mat, "top": top, "bot": bot, "tmat": tmat, "r": float(man.radius)}
+	var tm := 0
+	for q in range(S * S):
+		tm = maxi(tm, top[q])
+	var vd := {"s": S, "z": Z, "mat": mat, "top": top, "bot": bot, "tmat": tmat, "r": float(man.radius), "top_max": tm}
 	vols[k] = vd
 	return vd
 
@@ -249,10 +255,11 @@ func build_rock_image(vd: Dictionary, s: float, n: int) -> Image:
 			if cx < 0 or cy < 0 or cx >= S or cy >= S or top[cy * S + cx] == 0:
 				continue
 			var h := maxf(1.0, round(float(top[cy * S + cx]) * s))
+			var b := clampf(floor(float(vd.bot[cy * S + cx]) * s), 0.0, minf(h - 1.0, 127.0))
 			hs[j * n + i] = h
 			data[o] = int(minf(h, 255.0))
 			data[o + 1] = tmat[cy * S + cx]
-			data[o + 3] = 255
+			data[o + 3] = 255 - int(b)           # bottom of the column, for the angled camera
 	bake_ao(data, hs, n)
 	return Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data)
 
@@ -303,7 +310,8 @@ func draw_rock(v, r: Dictionary):
 	if hit > 0.0:
 		r.hit = hit - 0.016
 	var tint := Color(float(r.type) / 255.0, float(maxi(0, int(r.get("sec", -1)))) / 255.0, clampf(hit * 3.0, 0.0, 0.5), 1.0)
-	v.put_tex(t[0], pos, float(r.spin), 1.0, tint)
+	var vd := volume(variant(r))
+	v.put_tex(t[0], pos, float(r.spin), 1.0, tint, float(vd.top_max) * rock_scale(r, vd) + 1.0)
 	seen_rocks[int(r.id)] = [pos, float(r.size), int(r.type)]
 
 # ----------------------------------------------------- voxel-by-voxel mining
