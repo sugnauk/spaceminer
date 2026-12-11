@@ -237,6 +237,58 @@ vec3 vtile(vec3 p, float N, vec3 ls, out float edge, out float side, out float m
 	return normalize(dm + du * c.x + dv * c.y);
 }
 
+// Screen point (quad space, -1..1) to the matching point on the sphere, in
+// the planet's turning frame. rr > 1 means off the disc.
+vec3 q_to_spx(vec2 qq, float ct, float st, float rot, out float rr) {
+	rr = length(qq) / body;
+	vec3 nv_ = vec3(qq / body, sqrt(max(0.0, 1.0 - rr * rr)));
+	vec3 n_ = vec3(nv_.x, nv_.y * ct + nv_.z * st, -nv_.y * st + nv_.z * ct);
+	return turn(n_, rot);
+}
+
+// Block height (in voxel layers) of the tile whose centre is s: the sea is
+// layer 0, land 1, mountains and ice caps 2. Must agree with the colour
+// rules in fragment() so tops, sides and colours line up.
+float hlev(vec3 s) {
+	vec3 sp = s * 2.3 + vec3(mod(seed, 17.0));
+	if (kind == 0) {
+		vec3 wv = vec3(fbm(sp * 0.9 + 11.0, octs(3)), fbm(sp * 0.9 + 23.0, octs(3)), fbm(sp * 0.9 + 37.0, octs(3))) - 0.5;
+		vec3 cp = sp + wv * 1.25;
+		float h = fbm(cp, octs(6));
+		float lat = abs(s.z);
+		float cap = 0.935 + (fbm(sp * 5.0 + 2.0, octs(4)) - 0.5) * 0.08;
+		if (lat > cap) {
+			return 2.0;
+		}
+		if (h < sea) {
+			return 0.0;
+		}
+		float e = (h - sea) / (1.0 - sea);
+		float mtn = ridged(cp * 2.2 + 5.0, octs(4));
+		return 1.0 + step(0.55, mtn) * step(0.08, e);
+	}
+	if (kind == 3) {
+		return 0.0;
+	}
+	float h = fbm(sp, octs(5));
+	return step(0.47, h) + step(0.6, h);
+}
+
+// Cloud deck density at a turning-frame point (0, 0.6 thin, 1 thick).
+float cloud_den(vec3 cpx, float cvox, vec3 cLs, out float ce, out float cside, out float cmaj) {
+	ce = 1e3;
+	cside = 0.0;
+	cmaj = 1.0;
+	vec3 cs = cvox > 0.0 ? vtile(cpx, cvox, cLs, ce, cside, cmaj) : cpx;
+	float sd0 = mod(seed, 17.0);
+	vec3 cw = cyclones(cs, sd0 + 9.0);
+	vec3 cq = cw * 3.0 + vec3(sd0 + 20.0);
+	vec3 cwarp = vec3(fbm(cq * 0.7, octs(3)), fbm(cq * 0.7 + 5.2, octs(3)), 0.0) - 0.5;
+	float c = fbm(cq + cwarp * 1.6, octs(5));
+	float thr = 0.68 - cloud_amt * 0.3;
+	return step(thr, c) * (c > thr + 0.08 ? 1.0 : 0.6);
+}
+
 void fragment() {
 	vec2 cell = floor(UV * res);
 	vec2 q = ((cell + 0.5) / res) * 2.0 - 1.0;
@@ -271,7 +323,6 @@ void fragment() {
 		vec3 V = vec3(0.0, st, ct);
 		float rotA = TIME * spin;
 		vec3 spx = turn(n, rotA);                 // pixel point in the turning frame
-		// voxel cell: everything below is sampled at the cell centre
 		vec3 Ls = turn(L, rotA);
 		float pix = 1.0 / max(res * body * 0.5, 1.0);   // one planet pixel, in sphere units
 		float mu0 = max(nv.z, 0.25);
@@ -281,6 +332,51 @@ void fragment() {
 		float tmaj = 1.0;
 		if (vox > 0.0) {
 			s = vtile(spx, vox, Ls, tedge, tside, tmaj);
+		}
+		float big0 = step(4.0 * pix / max(abs(tmaj), 0.5), 1.0 / max(vox, 1.0));
+		// Raised blocks: each tile is a column (sea 0, land 1, peaks 2 layers)
+		// seen slightly from the south, so a block's top sits u higher on
+		// screen per layer and its south side fills the gap. Walk from the
+		// nearest possible column to this pixel's own; the first column that
+		// reaches the pixel wins.
+		float face = 0.0;                          // 0 top, 1 south side
+		float layer = 0.0;
+		float u = body * 0.6 / max(vox, 1.0);      // one layer, in quad units
+		if (vox > 0.0 && big0 > 0.0 && quality > 0 && kind != 3) {
+			for (int k = 4; k >= 0; k--) {
+				float t = float(k) * 0.5;
+				float rr;
+				vec3 pj = q_to_spx(q + vec2(0.0, t * u), ct, st, rotA, rr);
+				if (rr > 1.0) {
+					continue;
+				}
+				float e_;
+				float sd_;
+				float mj_;
+				vec3 T = vtile(pj, vox, Ls, e_, sd_, mj_);
+				float H = hlev(T);
+				if (H >= t - 0.01) {
+					float rr2;
+					vec3 ptop = q_to_spx(q + vec2(0.0, H * u), ct, st, rotA, rr2);
+					float e2;
+					float sd2;
+					float mj2;
+					vec3 T2 = vtile(ptop, vox, Ls, e2, sd2, mj2);
+					if (rr2 <= 1.0 && length(T2 - T) < 1e-4) {
+						spx = ptop;
+					} else {
+						spx = pj;
+						face = 1.0;
+						tedge = 1e3;
+					}
+					layer = H;
+					s = vtile(spx, vox, Ls, tedge, tside, tmaj);
+					if (face > 0.0) {
+						tedge = 1e3;
+					}
+					break;
+				}
+			}
 		}
 		float tpx = pix / max(abs(tmaj), 0.5) / mu0;    // one pixel in face units
 		float big = step(4.0 * tpx, 1.0 / max(vox, 1.0)); // tiles wide enough to show seams
@@ -446,51 +542,74 @@ void fragment() {
 		float cden = 0.0;
 		float cshadow = 0.0;
 		vec2 cbv = vec2(1e3, 0.0);
+		float cface = 0.0;
 		if (cloud_amt > 0.0) {
 			float crot = TIME * spin * 1.7;
 			float cvox = vox * cloud_vox;
-			vec3 cpx = turn(n, crot);
 			vec3 cLs = turn(L, crot);
 			float ce;
 			float cside;
 			float cmaj;
-			vec3 cs = cvox > 0.0 ? vtile(cpx, cvox, cLs, ce, cside, cmaj) : cpx;
-			vec3 cw = cyclones(cs, sd0 + 9.0);
-			vec3 cq = cw * 3.0 + vec3(sd0 + 20.0);
-			vec3 cwarp = vec3(fbm(cq * 0.7, octs(3)), fbm(cq * 0.7 + 5.2, octs(3)), 0.0) - 0.5;
-			float c = fbm(cq + cwarp * 1.6, octs(5));
-			float thr = 0.68 - cloud_amt * 0.3;
-			cden = step(thr, c) * (c > thr + 0.08 ? 1.0 : 0.6);
-			// shadow: the deck a little way toward the sun
-			vec3 cpx2 = turn(normalize(n - L * 0.04), crot);
-			float ce2;
-			float cside2;
-			float cmaj2;
-			vec3 cs2 = cvox > 0.0 ? vtile(cpx2, cvox, cLs, ce2, cside2, cmaj2) : cpx2;
-			vec3 cq2 = cyclones(cs2, sd0 + 9.0) * 3.0 + vec3(sd0 + 20.0);
-			vec3 cwarp2 = vec3(fbm(cq2 * 0.7, octs(2)), fbm(cq2 * 0.7 + 5.2, octs(2)), 0.0) - 0.5;
-			float c2 = fbm(cq2 + cwarp2 * 1.6, octs(4));
-			cshadow = step(thr, c2) * (1.0 - step(0.01, cden));
+			bool lifted = vox > 0.0 && big0 > 0.0 && quality > 0;
+			float hc = lifted ? 3.3 : 0.0;          // deck floats above the peaks
+			float th = 1.2;                         // deck thickness, in layers
+			float rr;
+			vec3 cpx = q_to_spx(q + vec2(0.0, (hc + th) * u * (lifted ? 1.0 : 0.0)), ct, st, crot, rr);
+			cden = rr <= 1.0 ? cloud_den(cpx, cvox, cLs, ce, cside, cmaj) : 0.0;
 			if (cden > 0.0 && cvox > 0.0) {
 				float ctpx = pix / max(abs(cmaj), 0.5) / mu0;
 				cbv = vec2(ce / ctpx, cside * step(4.0 * ctpx, 1.0 / cvox));
 			}
+			if (cden <= 0.0 && lifted) {
+				// the deck's south face
+				for (int k = 0; k < 3; k++) {
+					vec3 cpx3 = q_to_spx(q + vec2(0.0, (hc + th * 0.4 * float(k)) * u), ct, st, crot, rr);
+					float ce3;
+					float cs3;
+					float cm3;
+					float d3 = rr <= 1.0 ? cloud_den(cpx3, cvox, cLs, ce3, cs3, cm3) : 0.0;
+					if (d3 > 0.0) {
+						cden = d3;
+						cface = 1.0;
+						break;
+					}
+				}
+			}
+			// shadow on the ground: the deck a little way toward the sun
+			vec3 cpx2 = turn(normalize(n - L * 0.05), crot);
+			float ce2;
+			float cside2;
+			float cmaj2;
+			cshadow = cloud_den(cpx2, cvox, cLs, ce2, cside2, cmaj2) > 0.0 ? 1.0 : 0.0;
+			cshadow *= 1.0 - step(0.01, cden);
 		}
 		// the ring casts its lanes across the planet: trace toward the sun
 		float t = (ring_h * (1.0 - tilt / 1.2) - n.z) / max(L.z, 0.05);
 		vec2 hit = n.xy + L.xy * t;
 		float rshadow = ring_density(length(hit)) * (1.0 - clear * 0.85);
-		// lighting on the flat voxel face (smooth wrap keeps a soft terminator)
-		float ndl = dot(nvox, L);
+		// lighting on the flat voxel face (smooth wrap keeps a soft terminator);
+		// south sides face down the screen
+		vec3 nface = nvox;
+		if (face > 0.0) {
+			vec3 dvw = normalize(vec3(0.0, 1.0, 0.0) - nv * nv.y + vec3(0.0, 0.0, 0.25));
+			vec3 dpl = vec3(dvw.x, dvw.y * ct + dvw.z * st, -dvw.y * st + dvw.z * ct);
+			nface = normalize(dpl - nvox * dot(dpl, nvox) * 0.6);
+		}
+		float ndl = dot(nface, L);
 		float diff = clamp(ndl, 0.0, 1.0);
 		float wrap = clamp((ndl + 0.18) / 1.18, 0.0, 1.0);
 		float lit = mix(diff, wrap, 0.4);
-		lit *= 1.0 - cshadow * 0.55;
+		lit *= 1.0 - cshadow * 0.35;
 		lit *= 1.0 - rshadow * 0.55;
 		float term = smoothstep(0.35, 0.0, abs(ndl - 0.02));
 		vec3 sunc = mix(vec3(1.0, 0.98, 0.94), sunset, term * 0.7 * atmo);
 		vec3 shaded = col * lit * sunc * 1.08;
 		shaded += col * vec3(0.03, 0.05, 0.1) * (1.0 - wrap);
+		if (face > 0.0) {
+			// side faces: darker, with skylight fill so they stay readable
+			float dayf = smoothstep(-0.2, 0.3, dot(nvox, L));
+			shaded = col * (0.38 * dayf + 0.06) * sunc + col * vec3(0.04, 0.06, 0.12);
+		}
 		// block edges: lit rim toward the sun, dark seam away from it
 		if (edge > 0.0) {
 			float k = (water ? 0.0 : 1.0) * clamp(step_h, 0.2, 1.5);
@@ -514,7 +633,7 @@ void fragment() {
 		}
 		// civilisation: whole voxels light up on the night side
 		float cityamt = clamp(base_lights + lights, 0.0, 1.2);
-		if (land && cityamt > 0.0 && kind == 0) {
+		if (land && cityamt > 0.0 && kind == 0 && face < 0.5) {
 			float night = smoothstep(0.1, -0.1, ndl);
 			float cl = hash(tid * 0.731 + 5.0);
 			float region = fbm(sp * 3.5 + 71.0, octs(3));
@@ -530,10 +649,12 @@ void fragment() {
 		shaded = mix(shaded, emit, clamp(em, 0.0, 1.0));
 		// clouds over everything: their own voxel faces and bevels
 		if (cden > 0.0) {
-			float clit = wrap * (1.0 - rshadow * 0.5);
+			float clit = clamp((dot(n, L) + 0.18) / 1.18, 0.0, 1.0) * (1.0 - rshadow * 0.5);
 			vec3 ccol = mix(cloud.rgb * vec3(0.8, 0.85, 0.92), cloud.rgb, step(0.8, cden));
 			vec3 cl = ccol * (clit * mix(vec3(1.0), sunc, 0.5) * 1.22 + vec3(0.03, 0.04, 0.08));
-			if (cbv.x < 1.0 && cbv.y != 0.0) {
+			if (cface > 0.0) {
+				cl = ccol * vec3(0.72, 0.78, 0.92) * (smoothstep(-0.2, 0.3, dot(n, L)) * 0.62 + 0.1);
+			} else if (cbv.x < 1.0 && cbv.y != 0.0) {
 				cl = cbv.y > 0.0 ? cl + vec3(0.12) * clit : cl * 0.72;
 			}
 			shaded = mix(shaded, cl, 0.95);

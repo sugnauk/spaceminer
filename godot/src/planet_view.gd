@@ -7,6 +7,7 @@ extends Node2D
 
 const P = preload("res://src/procgen.gd")
 const PLANET_SHADER := preload("res://shaders/planet.gdshader")
+const PLANET_SHADER_CLASSIC := preload("res://shaders/planet_classic.gdshader")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
 const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
@@ -64,8 +65,19 @@ func centre() -> Vector2:
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
 
+## The voxel (HD-2D) look, unless the player picked the classic graphics.
+func voxel_look() -> bool:
+	var v = g.get("voxel")
+	if v == null:
+		v = g.get("hd2d")
+	return v == null or bool(v)
+
 func set_planet(i: int):
 	planet_i = i
+	var voxel: bool = voxel_look()
+	var want: Shader = PLANET_SHADER if voxel else PLANET_SHADER_CLASSIC
+	if planet_rect.material.shader != want:
+		planet_rect.material.shader = want
 	var p: Dictionary = g.db.planets[i]
 	var rg: Dictionary = g.rocks.ring(i)
 	ring_c = rg.c
@@ -160,7 +172,7 @@ func set_planet(i: int):
 
 func step():
 	var wi := int(g.S.current)
-	if wi != planet_i:
+	if wi != planet_i or voxel_look() != (planet_rect.material.shader == PLANET_SHADER):
 		set_planet(wi)
 	var c := centre().round()
 	# the world is squashed in the orbital view; the planet stays round
