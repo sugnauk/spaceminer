@@ -33,6 +33,10 @@ func run():
 		preload("res://src/balance_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
+	if "--loops" in OS.get_cmdline_user_args():
+		preload("res://src/loop_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--measure" in OS.get_cmdline_user_args():
 		fresh()
 		measure_clear()
@@ -41,7 +45,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_stress, test_perf, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--goals-only" in OS.get_cmdline_user_args():
@@ -1947,3 +1951,65 @@ func test_perf():
 	g.ui.toggle("market")
 	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "exchange", "K opens the Exchange hub at the buyer's guide")
 	g.ui.close()
+
+## Gameplay loops feed each other: every loop pays corp XP, and colonies and
+## warships show up as goals.
+func test_loops():
+	g.S.credits = 5.0e6
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 400
+	var xp := func() -> float:
+		var c: Dictionary = g.goals.state()
+		var x := float(c.xp)
+		for l in range(1, int(c.level)):
+			x += g.goals.xp_need(l)
+		return x
+	# territory
+	var x0: float = xp.call()
+	var claimed := false
+	for k in range(g.claims.sectors(0).size()):
+		if g.claims.claim(0, k):
+			claimed = true
+			break
+	ok(claimed and xp.call() > x0, "claiming a sector pays corp XP")
+	# colonies, and the colony goal once enough sectors are held
+	for pass_i in range(3):
+		for k in range(g.claims.sectors(0).size()):
+			if g.claims.owned_count(0) < g.colonies.COLONY_SECTORS:
+				g.claims.claim(0, k)
+	g.S.current = 0
+	ok(g.goals.candidates().has("colony:0"), "holding enough sectors puts a colony on the goal list")
+	x0 = xp.call()
+	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1 and xp.call() > x0, "finishing the colony goal founds it and pays XP")
+	# combat: kills and salvage
+	var cb = g.combat
+	var e: Dictionary = cb.spawn(0, "vharr", "corvette", Vector2(1500, 0))
+	x0 = xp.call()
+	cb.destroy(0, e)
+	ok(xp.call() > x0, "destroying an enemy warship pays corp XP")
+	x0 = xp.call()
+	var wr: Array = g.S.worlds[0].wrecks
+	cb.salvage(0, wr[wr.size() - 1])
+	ok(xp.call() > x0, "salvaging a wreck pays corp XP")
+	# warship goal once a shipyard stands
+	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	var ship_goal := ""
+	for k in g.goals.candidates():
+		if str(k).begins_with("ship:"):
+			ship_goal = str(k)
+	ok(ship_goal != "" and not g.goals.goal_def(ship_goal).is_empty(), "a shipyard puts a warship on the goal list (%s)" % ship_goal)
+	# exploration
+	x0 = xp.call()
+	var open: Array = g.discoveries.open(0)
+	if not open.is_empty():
+		g.discoveries.claim(0, open[0])
+	ok(open.is_empty() or xp.call() > x0, "a discovery pays corp XP")
+	x0 = xp.call()
+	g.galaxy.arrive(2)
+	var x1: float = xp.call()
+	g.galaxy.arrive(2)
+	ok(x1 > x0 and is_equal_approx(xp.call(), x1), "the first visit to a system pays XP, later visits don't")
+	# racing (the race views call on_race at the flag)
+	x0 = xp.call()
+	g.goals.on_race(1)
+	ok(xp.call() > x0, "finishing a race pays corp XP")

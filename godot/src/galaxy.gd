@@ -86,6 +86,12 @@ func _chart_neighbours(s: Dictionary, si: int):
 ## and strip any derelicts in an abandoned system.
 func arrive(si: int):
 	var s := state()
+	if not s.has("visited"):
+		s.visited = {}
+	if not s.visited.has(str(si)):
+		s.visited[str(si)] = true
+		if si != 0 and g.get("goals") != null:
+			g.goals.on_system()
 	reveal(si, 2)
 	_chart_neighbours(s, si)
 	if str(sys(si).archetype) == "abandoned" and not s.salvaged.get(str(si), false):
@@ -343,6 +349,8 @@ func step_probes(dt: float):
 		if float(p.eta) <= 0.0:
 			s.probes.erase(p)
 			reveal(int(p.to), 2)
+			if g.get("goals") != null:
+				g.goals.on_survey()
 			g.notify("Survey complete: " + str(sys(int(p.to)).name), Color("#9fe8ff"))
 
 # ------------------------------------------------------------- exchanges

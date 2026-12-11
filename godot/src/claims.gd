@@ -116,7 +116,10 @@ func claim_lock(wi: int, k: int) -> String:
 func claim(wi: int, k: int) -> bool:
 	if claim_lock(wi, k) != "":
 		return false
-	g.S.credits = float(g.S.credits) - claim_cost(wi)
+	var paid := claim_cost(wi)
+	g.S.credits = float(g.S.credits) - paid
+	if g.get("goals") != null:
+		g.goals.on_claim(paid)
 	var s: Dictionary = sectors(wi)[k]
 	s.owner = PLAYER
 	s.stage = 1

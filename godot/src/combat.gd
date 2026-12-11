@@ -307,6 +307,8 @@ func destroy(wi: int, s: Dictionary):
 	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
+	if hostile(str(s.fac), "you") and g.get("goals") != null:
+		g.goals.on_kill(float(cls(str(s.cls)).cost), s.p if wi == int(g.S.current) and not g.smoke else null)
 	# automatic reinforcement: replace losses where a shipyard and parts allow
 	if str(s.fac) == "you" and not s.has("from"):
 		var fl: Dictionary = navy().fleets[clampi(int(s.fleet), 0, navy().fleets.size() - 1)]
@@ -780,6 +782,8 @@ func salvage(wi: int, x: Dictionary):
 		var n := int(round(int(c.mats[i]) * 0.3 * mult))
 		g.S.stock[int(i)] = int(g.S.stock[int(i)]) + n
 	g.S.stats["salvaged"] = int(g.S.stats.get("salvaged", 0)) + 1
+	if g.get("goals") != null:
+		g.goals.on_salvage(float(c.cost), x.p if not g.smoke else null)
 	var fac := str(x.fac)
 	var n2 := navy()
 	var gain := 2 if SIZE[str(x.cls)] in ["heavy", "capital"] else 1

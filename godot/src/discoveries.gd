@@ -77,6 +77,8 @@ func step(wi: int, pos: Vector2):
 
 func claim(wi: int, p: Dictionary):
 	found(wi).append(int(p.id))
+	if g.get("goals") != null:
+		g.goals.on_discovery(float(g.db.rank(wi)), p.p if wi == int(g.S.current) and not g.smoke else null)
 	var w: Dictionary = g.S.worlds[wi]
 	var pl: Dictionary = g.db.planets[wi]
 	var rng := RandomNumberGenerator.new()

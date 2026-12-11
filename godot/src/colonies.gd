@@ -142,8 +142,11 @@ func found_lock(wi: int) -> String:
 func found(wi: int, t: String) -> bool:
 	if not TEMPLATES.has(t) or found_lock(wi) != "":
 		return false
-	if not g.industry.pay(colony_cost(wi), colony_mats()):
+	var paid := colony_cost(wi)
+	if not g.industry.pay(paid, colony_mats()):
 		return false
+	if g.get("goals") != null:
+		g.goals.on_colony(paid, false)
 	var c := colony(wi)
 	c.stage = 1
 	c.template = t
@@ -171,8 +174,11 @@ func hub_lock(wi: int) -> String:
 func raise_hub(wi: int) -> bool:
 	if hub_lock(wi) != "":
 		return false
-	if not g.industry.pay(hub_cost(wi), hub_mats()):
+	var paid := hub_cost(wi)
+	if not g.industry.pay(paid, hub_mats()):
 		return false
+	if g.get("goals") != null:
+		g.goals.on_colony(paid, true)
 	colony(wi).stage = 2
 	# a hub always has a shipyard
 	if g.combat != null and g.combat.shipyard(wi).is_empty():
