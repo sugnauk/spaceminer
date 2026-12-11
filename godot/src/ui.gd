@@ -8,6 +8,7 @@ const Minimap = preload("res://src/minimap.gd")
 const Preview = preload("res://src/preview.gd")
 const Galaxy = preload("res://src/galaxy_map.gd")
 const Touch = preload("res://src/touch.gd")
+const Style = preload("res://src/ui_style.gd")
 
 var g
 var font: FontFile
@@ -66,6 +67,10 @@ const C_GOOD := Color("#8fe07a")
 const C_STEEL := Color("#3d4859")
 const C_GUN := Color("#1c232e")
 const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
+const C_STEEL_LIGHT := Color("#566377")
+## Hub icon for each command window (see ui_style.gd ICONS).
+const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"]]
 
@@ -133,6 +138,7 @@ func _ready():
 var ui_font: Font
 var ui_bold: Font
 var ui_title: Font
+var ui_caps: Font
 var tab_btns := {}
 
 ## Interface text sizes. The layout was built on the 5x7 pixel font's
@@ -168,43 +174,16 @@ func make_fonts():
 	exo.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 850}
 	exo.fallbacks = fb
 	ui_title = exo
+	# tracked-out bold caps for section headers and labels
+	var caps := FontVariation.new()
+	caps.base_font = bold
+	caps.spacing_glyph = 2
+	ui_caps = caps
 
 ## Chamfered industrial frame drawn into a 9-patch: gunmetal plate, steel
 ## keyline, cut top-left and bottom-right corners, optional orange corner tab.
 func plate(fill_top: Color, fill_bot: Color, edge: Color, tab: Color = Color(0, 0, 0, 0), cut := 5, margin := 6.0) -> StyleBoxTexture:
-	var n := 24
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in range(n):
-		var fill := fill_top.lerp(fill_bot, float(y) / float(n - 1))
-		for x in range(n):
-			# outside the chamfers stays clear
-			if x + y < cut or (n - 1 - x) + (n - 1 - y) < cut:
-				continue
-			var on_edge := x == 0 or y == 0 or x == n - 1 or y == n - 1 or x + y == cut or (n - 1 - x) + (n - 1 - y) == cut
-			img.set_pixel(x, y, edge if on_edge else fill)
-	if tab.a > 0.0:
-		# orange accent on the cut corner and along the top edge
-		for k in range(cut + 1):
-			img.set_pixel(k, cut - k, tab)
-			if cut - k + 1 < n:
-				img.set_pixel(k, cut - k + 1, tab)
-		for x in range(cut, cut + 6):
-			img.set_pixel(x, 0, tab)
-			img.set_pixel(x, 1, tab)
-	var st := StyleBoxTexture.new()
-	st.texture = ImageTexture.create_from_image(img)
-	st.texture_margin_left = 8
-	st.texture_margin_right = 8
-	st.texture_margin_top = 8
-	st.texture_margin_bottom = 8
-	st.content_margin_left = margin
-	st.content_margin_right = margin
-	st.content_margin_top = margin * 0.55
-	st.content_margin_bottom = margin * 0.55
-	st.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	st.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	return st
+	return Style.plate(fill_top, fill_bot, edge, tab, cut, margin)
 
 func sb(bg: Color, border: Color, bw := 2, margin := 6) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -225,7 +204,7 @@ func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = ui_font
 	t.default_font_size = fs(8)
-	var panel := plate(Color(0.08, 0.1, 0.14, 0.97), Color(0.04, 0.055, 0.08, 0.97), C_STEEL, C_ACC, 6, 8)
+	var panel := Style.panel(C_ACC, 8)
 	t.set_stylebox("panel", "PanelContainer", panel)
 	t.set_stylebox("panel", "Panel", panel)
 	# larger padding on touch screens gives finger-sized targets
@@ -335,7 +314,9 @@ func icon(t: Texture2D, scale := 2.0) -> TextureRect:
 
 ## Section heading in the concept-sheet style: orange "//" and caps.
 func header(text: String) -> Label:
-	var l := lbl("//  " + text.to_upper(), 16, C_ACC)
+	var l := lbl(text.to_upper(), 16, C_ACC)
+	l.add_theme_font_override("font", ui_caps)
+	l.add_theme_stylebox_override("normal", Style.section_line())
 	return l
 
 ## Big display text in the logo's heavy italic face.
@@ -432,9 +413,17 @@ func build_hud():
 	for t in TABS:
 		var b := btn(t[1] + " [" + t[2] + "]", func(): toggle(t[0]), false, "", 8)
 		b.custom_minimum_size.x = 176
+		b.icon = Style.icon(TAB_ICONS.get(t[0], "alert"), C_ACC, 2)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		dock.add_child(b)
-	dock.add_child(btn("Overlay [O]", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8))
-	dock.add_child(btn("Menu [Esc]", func(): escape(), false, "", 8))
+	var ob := btn("Overlay [O]", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8)
+	ob.icon = Style.icon("overlay", C_ACC, 2)
+	ob.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	dock.add_child(ob)
+	var mb := btn("Menu [Esc]", func(): escape(), false, "", 8)
+	mb.icon = Style.icon("menu", C_ACC, 2)
+	mb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	dock.add_child(mb)
 	notes = VBoxContainer.new()
 	notes.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	notes.position = Vector2(10, -150)
@@ -758,9 +747,14 @@ func build_window():
 	win.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	win_title = title_lbl("", 16, Color.WHITE)
-	win_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# white armour title plate with the corp accent bar
+	win_title = title_lbl("", 16, Style.INK)
+	win_title.add_theme_stylebox_override("normal", Style.title_plate(C_ACC))
+	win_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	top.add_child(win_title)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
 	win_credits = lbl("", 8, C_GOLD)
 	top.add_child(win_credits)
 	for t in TABS:
@@ -826,15 +820,17 @@ func refresh():
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
 		"research": "Technology", "market": "Market & contracts", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "settings": "Settings", "achievements": "Achievements", "menu": "Paused"}
-	win_title.text = "//  " + str(names.get(tab, tab)).to_upper()
+	win_title.text = str(names.get(tab, tab)).to_upper()
 	for k in tab_btns:
 		var tb: Button = tab_btns[k]
 		if k == tab:
-			tb.add_theme_stylebox_override("normal", theme_res.get_stylebox("pressed", "Button"))
-			tb.add_theme_stylebox_override("hover", theme_res.get_stylebox("pressed", "Button"))
+			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, true))
+			tb.add_theme_stylebox_override("hover", Style.tab_line(C_ACC, true))
+			tb.add_theme_color_override("font_color", Color.WHITE)
 		else:
-			tb.remove_theme_stylebox_override("normal")
-			tb.remove_theme_stylebox_override("hover")
+			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, false))
+			tb.add_theme_stylebox_override("hover", Style.tab_line(C_STEEL_LIGHT, true))
+			tb.add_theme_color_override("font_color", C_DIM)
 	match tab:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()

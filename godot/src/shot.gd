@@ -20,6 +20,8 @@ func _init(game, p: String):
 				zooms.append(float(z))
 
 func _ready():
+	if "--nohud" in OS.get_cmdline_user_args():
+		g.ui.visible = false
 	await get_tree().create_timer(delay).timeout
 	if zooms.is_empty():
 		await _grab(path)
