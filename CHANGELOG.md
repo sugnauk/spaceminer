@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.8.1 (2026-12-11)
+
+- Fixed Reset progress in the browser version: it now really erases your save, so the game restarts fresh instead of loading your old progress.
+
 ## v0.8.0 (2026-12-11)
 
 - New: drone racing. Press L (or Menu → Drone racing) to buy a racing drone and race it around the Shardline Circuit against three faction rivals for prize money, in a chase view behind your drone.
