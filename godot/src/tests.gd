@@ -34,7 +34,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_stress, test_autoplay]
 	for s in suites:
 		fresh()
 		s.call()
@@ -686,6 +686,67 @@ func test_units():
 		tasks[g.fleet.task(u)] = true
 	ok(tasks.size() >= 2, "units report distinct tasks")
 
+# ----------------------------------------------------------------- claims
+
+func test_claims():
+	var cl = g.claims
+	var w: Dictionary = g.world()
+	var n: int = cl.SECTORS
+	ok(cl.owned_count(0) == 3 and cl.owned(0, 0) and cl.owned(0, 1) and cl.owned(0, n - 1), "station sector and its neighbours start claimed")
+	ok(cl.sector_at(0, Vector2.ZERO) == 0, "the station sits in sector 1")
+	var counts := {}
+	for r in w.rocks:
+		var k: int = cl.sector_at(0, r.p)
+		counts[k] = int(counts.get(k, 0)) + 1
+	ok(counts.size() == n, "rocks fill all %d sectors (%d)" % [n, counts.size()])
+	for k in range(n):
+		ok(cl.sector_at(0, cl.centre(0, k)) == k, "sector %d centre maps back to itself" % (k + 1))
+	var far := n / 2
+	ok(cl.claim_lock(0, far) != "", "a sector that borders no claim cannot be claimed")
+	# vehicles near an unclaimed sector still only pick claimed rocks
+	var u: Dictionary = g.fleet.new_unit(0, cl.centre(0, far))
+	w.units.append(u)
+	var picked := 0
+	var bad := 0
+	for i in range(20):
+		var r: Dictionary = g.fleet.choose_rock(0, u, cl.centre(0, far + (i % 3) - 1))
+		if not r.is_empty():
+			picked += 1
+			if not cl.owned(0, cl.sector_at(0, r.p)):
+				bad += 1
+	ok(picked > 0 and bad == 0, "vehicles only pick rocks in claimed sectors (%d picked, %d outside)" % [picked, bad])
+	ok(g.fleet.densest(0) == Vector2.ZERO or cl.can_mine(0, g.fleet.densest(0)), "platforms anchor inside claimed sectors")
+	# claiming
+	g.S.credits = 1.0
+	ok(not cl.claim(0, 2), "a claim needs credits")
+	g.S.credits = 1e6
+	var c1: float = cl.claim_cost(0)
+	ok(cl.claim(0, 2), "a bordering sector can be claimed")
+	ok(absf(float(g.S.credits) - (1e6 - c1)) < 0.5, "the claim is charged once")
+	ok(cl.owned(0, 2) and cl.owned_count(0) == 4, "the sector is now yours")
+	ok(cl.claim_cost(0) > c1, "each claim costs more than the last")
+	ok(cl.claim_lock(0, 3) == "", "claims extend along the ring")
+	ok(not cl.claim(0, 2), "a sector cannot be claimed twice")
+	# outposts
+	ok(cl.outpost_lock(0, 0) != "", "no outpost in the station's own sector")
+	var ns: int = w.structures.size()
+	ok(cl.build_outpost(0, 2), "an outpost can be built in a claimed sector")
+	ok(w.structures.size() == ns + 1 and cl.has_outpost(0, 2), "the outpost is a structure")
+	var ob: Dictionary = w.structures[ns]
+	ok(cl.sector_at(0, ob.p) == 2, "the outpost stands inside its sector")
+	ok(g.fleet.dropoff(w, ob.p + Vector2(30, 0)) == ob, "the outpost is a drop-off for vehicles working there")
+	ok(not cl.build_outpost(0, 2), "one outpost per sector")
+	ok(cl.outpost_lock(0, far) != "", "no outpost in an unclaimed sector")
+	# claims survive a save and old saves get home sectors
+	var path := "user://test_claims.save"
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(cl.owned(0, 2) and cl.has_outpost(0, 2), "claims and outposts survive a save")
+	g.S.worlds[0].erase("sectors")
+	ok(cl.owned_count(0) == 3, "saves from before claims start with the home sectors")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 ## Mass fleets: prices and power draw climb steeply, an underpowered grid
 ## weakens the fleet, and upgrades are the efficient way to scale.
 func test_fleet_scaling():
@@ -1022,6 +1083,11 @@ func measure_clear(limit := 3.0 * 3600.0):
 					best = kind
 			if best >= 0:
 				g.buy_unit(best)
+			# extend claims along the ring once they are cheap next to income
+			for k in range(g.claims.SECTORS):
+				if g.claims.claim_lock(0, k) == "" and float(g.S.credits) > 3.0 * g.claims.claim_cost(0):
+					g.claims.claim(0, k)
+					break
 		var c: float = g.rocks.clearance(0)
 		while mi < marks.size() and c >= marks[mi]:
 			print("  clear %d%% at %.1f min (units %d, earned %s)" % [int(marks[mi] * 100), t / 60.0, g.world().units.size(), g.fmt(float(g.S.earned))])

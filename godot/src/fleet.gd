@@ -114,7 +114,7 @@ func dropoff(w: Dictionary, pos: Vector2) -> Dictionary:
 	return best
 
 ## Score-based target choice with claims so units spread out.
-func choose_rock(wi: int, u: Dictionary, near_pos: Vector2) -> Dictionary:
+func choose_rock(wi: int, u: Dictionary, near_pos: Vector2, whole := false) -> Dictionary:
 	var w: Dictionary = g.S.worlds[wi]
 	var fl := fleet_of(u)
 	var sp := spec(u)
@@ -125,12 +125,15 @@ func choose_rock(wi: int, u: Dictionary, near_pos: Vector2) -> Dictionary:
 	var sector := int(fl.get("sector", -1))
 	var claims: Dictionary = g.rocks.rt(wi).claims
 	var cands: Array = g.rocks.query(wi, near_pos, 700.0)
-	if cands.size() < 4:
+	if cands.size() < 4 or whole:
 		cands = w.rocks
 	var best: Dictionary = {}
 	var bs := -INF
 	var checked := 0
 	for r in cands:
+		# vehicles only work sectors the corporation has claimed
+		if not g.claims.can_mine(wi, r.p):
+			continue
 		checked += 1
 		if checked > 260:
 			break
@@ -168,8 +171,11 @@ func choose_rock(wi: int, u: Dictionary, near_pos: Vector2) -> Dictionary:
 	if best.is_empty() and sector >= 0 and cands != w.rocks:
 		# nothing left in the assigned sector nearby: search the whole belt
 		for r2 in w.rocks:
-			if g.sector_of(r2.p) == sector:
+			if g.sector_of(r2.p) == sector and g.claims.can_mine(wi, r2.p):
 				return r2
+	if best.is_empty() and sector < 0 and cands != w.rocks:
+		# everything nearby lies in unclaimed sectors: look across the claims
+		return choose_rock(wi, u, near_pos, true)
 	return best
 
 func claim(wi: int, u: Dictionary, rid: int):
@@ -603,6 +609,8 @@ func densest(wi: int) -> Vector2:
 	var best := Vector2.ZERO
 	var bn := -1
 	for k in grid:
+		if not g.claims.can_mine(wi, (Vector2(k) + Vector2(0.5, 0.5)) * g.rocks.CELL):
+			continue
 		var n := 0
 		for r in grid[k]:
 			n += int(r.amount)
