@@ -721,13 +721,16 @@ func add_transfer(a: Vector2, b: Vector2):
 	if transfers.size() < 200:
 		transfers.append([a, b, 0.25])
 
-func part(p: Vector2, v: Vector2, life: float, col: Color, size := 2.0):
+## Particle kinds: 0 chip (square), 1 spark (glowing streak along its
+## velocity), 2 smoke (soft puff that swells and fades), 3 ember (glowing dot).
+func part(p: Vector2, v: Vector2, life: float, col: Color, size := 2.0, kind := 0):
 	if settings.get("motion", false) and randf() < 0.6:
 		return
+	var d := {"p": p, "v": v, "life": life, "max": life, "col": col, "s": size, "k": kind}
 	if parts.size() < 1400:
-		parts.append({"p": p, "v": v, "life": life, "max": life, "col": col, "s": size})
+		parts.append(d)
 	else:
-		parts[part_i] = {"p": p, "v": v, "life": life, "max": life, "col": col, "s": size}
+		parts[part_i] = d
 		part_i = (part_i + 1) % parts.size()
 
 func res_color(t: int) -> Color:
@@ -735,17 +738,31 @@ func res_color(t: int) -> Color:
 
 func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
 	for i in range(n):
-		part(p, dir.rotated(randf_range(-0.8, 0.8)) * randf_range(30, 110), randf_range(0.3, 0.9), res_color(t).darkened(randf() * 0.4), 2.0)
+		part(p, dir.rotated(randf_range(-0.8, 0.8)) * randf_range(30, 110), randf_range(0.3, 0.9), res_color(t).darkened(randf() * 0.4), randf_range(1.5, 3.0))
+	# a little rock dust with every chip
+	if randf() < 0.5:
+		part(p, dir * randf_range(8, 20), randf_range(0.5, 0.9), Color("#8a8590"), 3.0, 2)
 
 func fx_spark(p: Vector2, col: Color, power: float):
 	var n := clampi(int(log(power + 1.0)), 1, 4)
 	for i in range(n):
-		part(p, Vector2.from_angle(randf() * TAU) * randf_range(40, 160), randf_range(0.08, 0.25), col.lightened(0.5), 1.5)
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(60, 220), randf_range(0.1, 0.3), col.lightened(0.5), 1.5, 1)
+	# molten glow where the beam bites
+	if randf() < 0.35:
+		part(p, Vector2.ZERO, 0.18, col.lightened(0.3), 5.0, 3)
 
 func fx_explosion(p: Vector2, size: float, t: int):
 	var n := clampi(int(size * 0.8), 6, 50)
 	for i in range(n):
 		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
+	# hot sparks flung outwards
+	for i in range(clampi(int(size * 0.3), 3, 16)):
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
+	# smoke that lingers after the flash
+	for i in range(clampi(int(size * 0.15), 2, 8)):
+		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45), 2)
+	# fireball core, then the shockwave
+	rings.append({"p": p, "r": size * 0.2, "max": size * 0.9, "life": 0.28, "col": Color("#ffb347"), "fill": true})
 	rings.append({"p": p, "r": size * 0.4, "max": size * 1.8, "life": 0.45, "col": Color("#fff2c8")})
 
 func shake(a: float):
