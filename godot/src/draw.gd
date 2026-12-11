@@ -206,17 +206,37 @@ func draw_foreground(vs: Vector2):
 ## and fade out toward the middle of the screen so they never hide play.
 var near_rocks: Array = []     # [radius fraction, angle, height, tex]
 var near_planet := -1
+var near_cache := {}           # planet -> near_rocks list, built by near_rock_jobs
+const NEAR_ROCK_COUNT := 48
+
+## The near rocks of a planet as small jobs (about 8 ms each to generate), so
+## the loader can build them behind a loading screen or the jump tunnel instead
+## of in one 400 ms frame on arrival.
+func near_rock_jobs(wi: int) -> Array:
+	if near_cache.has(wi):
+		return []
+	var p: Dictionary = g.db.planets[wi]
+	var list: Array = []
+	near_cache[wi] = list
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(p.seed) + 77
+	var jobs: Array = []
+	for k in range(NEAR_ROCK_COUNT):
+		var entry := [rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, null]
+		list.append(entry)
+		jobs.append(func():
+			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
+			entry[3] = ImageTexture.create_from_image(img))
+	return jobs
+
 func draw_near_rocks(vs: Vector2):
 	var wi := int(g.S.current)
-	var p: Dictionary = g.db.planets[wi]
 	if near_planet != wi:
 		near_planet = wi
-		near_rocks.clear()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(p.seed) + 77
-		for k in range(48):
-			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
-			near_rocks.append([rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, ImageTexture.create_from_image(img)])
+		for j in near_rock_jobs(wi):
+			# not prepared by the loader (tests, tools): build them now
+			j.call()
+		near_rocks = near_cache[wi]
 	var rg: Dictionary = g.rocks.ring(wi)
 	var cam: Vector2 = g.camera.position
 	var motion := 0.4 if g.settings.get("motion", false) else 1.0
@@ -229,6 +249,8 @@ func draw_near_rocks(vs: Vector2):
 		var k: float = float(n[2]) * motion
 		var pos := cam + (pr - cam) * (1.0 + k)
 		var tx: Texture2D = n[3]
+		if tx == null:
+			continue
 		var sc := PX * (1.0 + k * 2.0)
 		var rad := tx.get_size().x * sc * 0.5
 		if not view.grow(rad).has_point(pos):
@@ -839,9 +861,29 @@ func draw_effects():
 	for p in g.parts:
 		var a := clampf(float(p.life) / float(p.max), 0.0, 1.0)
 		var s := float(p.s)
-		ci.draw_rect(Rect2(p.p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(p.col, a))
+		match int(p.get("k", 0)):
+			1:  # spark: a short glowing streak along its velocity
+				var tail: Vector2 = p.v * 0.035
+				ci.draw_line(p.p - tail, p.p, Color(p.col, a * 0.35), s * 2.4)
+				ci.draw_line(p.p - tail, p.p, Color(p.col.lightened(0.4), a), s)
+			2:  # smoke: swells as it fades
+				var r := s * (1.6 - a * 0.6)
+				ci.draw_circle(p.p, r, Color(p.col, a * 0.22))
+				ci.draw_circle(p.p, r * 0.6, Color(p.col, a * 0.18))
+			3:  # ember: hot glowing dot
+				ci.draw_circle(p.p, s * (0.6 + a * 0.6), Color(p.col, a * 0.3))
+				ci.draw_circle(p.p, s * 0.35, Color(1, 1, 1, a * 0.85))
+			_:
+				ci.draw_rect(Rect2(p.p - Vector2(s, s) * 0.5, Vector2(s, s)), Color(p.col, a))
 	for r in g.rings:
-		ci.draw_arc(r.p, float(r.r), 0, TAU, 24, Color(r.col, clampf(float(r.life) * 2.0, 0.0, 1.0)), 2.0)
+		var ra := clampf(float(r.life) * 2.0, 0.0, 1.0)
+		if r.get("fill", false):
+			var fa := clampf(float(r.life) / 0.28, 0.0, 1.0)
+			ci.draw_circle(r.p, float(r.r), Color(r.col, fa * 0.45))
+			ci.draw_circle(r.p, float(r.r) * 0.55, Color(1, 0.95, 0.8, fa * 0.8))
+		else:
+			ci.draw_arc(r.p, float(r.r), 0, TAU, 32, Color(r.col, ra * 0.35), 6.0)
+			ci.draw_arc(r.p, float(r.r), 0, TAU, 32, Color(r.col, ra), 2.0)
 
 func font() -> Font:
 	return g.ui.font if g.ui else ThemeDB.fallback_font

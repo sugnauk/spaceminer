@@ -66,6 +66,10 @@ var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
+var loader                  # background loading and warm-up (src/loader.gd)
+var loading                 # animated start-up screen while the loader works
+const MODE_SIM_STEP := 0.1  # simulation step while a mode scene covers space
+var mode_acc := 0.0
 var colonies
 var endgame
 var diplomacy
@@ -86,7 +90,11 @@ var settings: Dictionary = {}
 var rt: Array = []
 var time := 0.0
 var camera: Camera2D
+const PLAY_ZOOM := 0.85
+const TITLE_ZOOM := 0.2
+var cam_ease := 0.0
 var zoom := 0.85
+var perf = null            # dev: --profile frame-time profiler (src/perf.gd)
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
@@ -154,8 +162,13 @@ func _ready():
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	get_window().content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	get_window().size_changed.connect(fit_window)
+	var pargs := OS.get_cmdline_user_args()
+	var pi_ := pargs.find("--profile")
+	if pi_ >= 0 and pi_ + 1 < pargs.size():
+		perf = preload("res://src/perf.gd").new(self, pargs[pi_ + 1])
 	fit_window()
 	db = DB.new()
+	pmark("content db")
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	fleet = Fleet.new(self)
@@ -180,13 +193,16 @@ func _ready():
 	goals = Goals.new(self)
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
+	pmark("systems")
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
 	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
 	touch = detect_touch() and not smoke
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
+	pmark("audio")
 	S = new_state(true)
+	pmark("new state")
 	var report := {}
 	var loaded := false
 	if not smoke and saver.load_game():
@@ -197,35 +213,65 @@ func _ready():
 			report = saver.offline(elapsed)
 	rebuild_all()
 	ship.compute()
+	pmark("load save + rebuild")
 	camera = Camera2D.new()
 	camera.position = S.player
 	add_child(camera)
 	camera.make_current()
 	planet_view = PlanetView.new(self)
 	add_child(planet_view)
+	pmark("planet view")
 	if voxel:
 		vworld = preload("res://src/voxel_world.gd").new(self)
 		vworld.attach(self)
+		pmark("voxel world")
 	exchange = preload("res://src/exchange_dock.gd").new(self)
 	add_child(exchange)
+	pmark("exchange")
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
 	bg = Background.new(self)
 	layer.add_child(bg)
+	pmark("background")
 	ui = UI.new(self)
 	add_child(ui)
+	pmark("ui")
 	goals_ui = preload("res://src/ui_craft.gd").new(self)
 	rewards = RewardLayer.new(self)
 	add_child(rewards)
 	scenes = Scenes.new(self)
 	add_child(scenes)
+	pmark("scenes")
+	loader = preload("res://src/loader.gd").new(self)
+	add_child(loader)
+	if vworld and not smoke:
+		# stream the first planet's art and compile shaders behind an animated
+		# screen instead of stalling the first frames of play
+		loader.warm_shaders()
+		loader.prepare_planet(int(S.current), S.player)
+		if not "--no-loading" in OS.get_cmdline_user_args():
+			loading = preload("res://src/loading_screen.gd").new(self)
+			add_child(loading)
+	pmark("loader")
 	fit_window()
 	apply_settings()
-	if not report.is_empty():
-		ui.show_offline(report)
-	if not smoke:
-		ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
+	var begin := func():
+		if not report.is_empty():
+			ui.show_offline(report)
+		if not smoke:
+			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
+	# title screen at launch (dev flags skip it unless --title is given)
+	var uargs := OS.get_cmdline_user_args()
+	if not smoke and (uargs.is_empty() or "--title" in uargs):
+		zoom = TITLE_ZOOM
+		zoom_target = TITLE_ZOOM
+		ui.front.show_title(func():
+			zoom_target = PLAY_ZOOM
+			cam_ease = 2.0
+			begin.call())
+	else:
+		begin.call()
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
 		if args[i] == "--zoom":
@@ -430,15 +476,27 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
+		if args[i] == "--away" and i + 1 < args.size():
+			# dev: simulate hours offline and show the report
+			ui.show_offline(saver.offline(float(args[i + 1]) * 3600.0))
+		if args[i] == "--settings-page" and i + 1 < args.size():
+			ui.settings_page = args[i + 1]
 		if args[i] == "--open" and i + 1 < args.size():
 			ui.open.call_deferred(args[i + 1])
 		if args[i] == "--touch":
 			set_touch.call_deferred(true)
+	if perf:
+		pmark("dev flags")
+		add_child(perf)
 	if smoke:
 		var t = Tests.new(self)
 		t.run()
 
 ## Developer showcase (--demo): a running mid-game operation for screenshots.
+func pmark(label: String):
+	if perf:
+		perf.mark(label)
+
 func demo():
 	S.credits = 250000.0
 	S.rp = 4000.0
@@ -733,13 +791,16 @@ func add_transfer(a: Vector2, b: Vector2):
 	if transfers.size() < 200:
 		transfers.append([a, b, 0.25])
 
-func part(p: Vector2, v: Vector2, life: float, col: Color, size := 2.0):
+## Particle kinds: 0 chip (square), 1 spark (glowing streak along its
+## velocity), 2 smoke (soft puff that swells and fades), 3 ember (glowing dot).
+func part(p: Vector2, v: Vector2, life: float, col: Color, size := 2.0, kind := 0):
 	if settings.get("motion", false) and randf() < 0.6:
 		return
+	var d := {"p": p, "v": v, "life": life, "max": life, "col": col, "s": size, "k": kind}
 	if parts.size() < 1400:
-		parts.append({"p": p, "v": v, "life": life, "max": life, "col": col, "s": size})
+		parts.append(d)
 	else:
-		parts[part_i] = {"p": p, "v": v, "life": life, "max": life, "col": col, "s": size}
+		parts[part_i] = d
 		part_i = (part_i + 1) % parts.size()
 
 func res_color(t: int) -> Color:
@@ -747,17 +808,31 @@ func res_color(t: int) -> Color:
 
 func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
 	for i in range(n):
-		part(p, dir.rotated(randf_range(-0.8, 0.8)) * randf_range(30, 110), randf_range(0.3, 0.9), res_color(t).darkened(randf() * 0.4), 2.0)
+		part(p, dir.rotated(randf_range(-0.8, 0.8)) * randf_range(30, 110), randf_range(0.3, 0.9), res_color(t).darkened(randf() * 0.4), randf_range(1.5, 3.0))
+	# a little rock dust with every chip
+	if randf() < 0.5:
+		part(p, dir * randf_range(8, 20), randf_range(0.5, 0.9), Color("#8a8590"), 3.0, 2)
 
 func fx_spark(p: Vector2, col: Color, power: float):
 	var n := clampi(int(log(power + 1.0)), 1, 4)
 	for i in range(n):
-		part(p, Vector2.from_angle(randf() * TAU) * randf_range(40, 160), randf_range(0.08, 0.25), col.lightened(0.5), 1.5)
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(60, 220), randf_range(0.1, 0.3), col.lightened(0.5), 1.5, 1)
+	# molten glow where the beam bites
+	if randf() < 0.35:
+		part(p, Vector2.ZERO, 0.18, col.lightened(0.3), 5.0, 3)
 
 func fx_explosion(p: Vector2, size: float, t: int):
 	var n := clampi(int(size * 0.8), 6, 50)
 	for i in range(n):
 		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
+	# hot sparks flung outwards
+	for i in range(clampi(int(size * 0.3), 3, 16)):
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
+	# smoke that lingers after the flash
+	for i in range(clampi(int(size * 0.15), 2, 8)):
+		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45), 2)
+	# fireball core, then the shockwave
+	rings.append({"p": p, "r": size * 0.2, "max": size * 0.9, "life": 0.28, "col": Color("#ffb347"), "fill": true})
 	rings.append({"p": p, "r": size * 0.4, "max": size * 1.8, "life": 0.45, "col": Color("#fff2c8")})
 
 func shake(a: float):
@@ -854,6 +929,17 @@ func _process(dt: float):
 	if S.is_empty():
 		return
 	dt = minf(dt, 0.1)
+	if ui and ui.front and ui.front.title_active() and not scenes.in_mode():
+		# title screen: the world keeps turning under a slow orbital camera
+		input_dir = Vector2.ZERO
+		sim_step(dt)
+		update_camera(dt, Vector2.ZERO)
+		ui.tick(dt)
+		audio.tick(dt)
+		queue_redraw()
+		bg.queue_redraw()
+		planet_view.step()
+		return
 	if paused or (ui and ui.blocking()):
 		if ui:
 			ui.tick(dt)
@@ -866,9 +952,14 @@ func _process(dt: float):
 	if scenes.in_mode():
 		# a mode scene (interior, race...) is on screen: the simulation keeps
 		# running with the ship parked, unless the mode holds it
+		# at 10 steps a second: nothing of space is drawn, so the frame time
+		# goes to the scene on screen (the browser build especially)
 		if not scenes.sim_held():
-			input_dir = Vector2.ZERO
-			sim_step(dt)
+			mode_acc += dt
+			if mode_acc >= MODE_SIM_STEP:
+				input_dir = Vector2.ZERO
+				sim_step(minf(mode_acc, 0.25))
+				mode_acc = 0.0
 		return
 	if fps_probe > 0:
 		fps_probe += 1
@@ -885,9 +976,33 @@ func _process(dt: float):
 		trigger = false
 		aim = false
 	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
-	# camera
-	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 10))
-	var lead: Vector2 = S.velocity * 0.15
+	update_camera(dt, S.velocity * 0.15)
+	save_t += dt
+	if save_t > 20.0:
+		save_t = 0.0
+		save_now()
+	ui.tick(dt)
+	audio.tick(dt)
+	queue_redraw()
+	bg.queue_redraw()
+	planet_view.step()
+
+
+## True while the title screen is up (world labels stay hidden under it).
+func title_up() -> bool:
+	return ui != null and ui.front != null and ui.front.title_active()
+
+## Camera follow, zoom easing and the orbital tilt (zooming out past play
+## distance eases into an oblique look at the planet and its ring).
+func update_camera(dt: float, lead: Vector2):
+	var k := 10.0
+	if ui and ui.front and ui.front.title_active():
+		k = 1.2
+	elif cam_ease > 0.0:
+		# the swoop down from the title screen's orbital view
+		cam_ease -= dt
+		k = 2.2
+	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * k))
 	# orbital view: zooming out past play distance eases the camera into an
 	# oblique look at the planet and its ring (the ring plane squashes into an
 	# ellipse); play itself always happens top-down
@@ -899,15 +1014,6 @@ func _process(dt: float):
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
 	camera.zoom = Vector2.ONE * zoom
-	save_t += dt
-	if save_t > 20.0:
-		save_t = 0.0
-		save_now()
-	ui.tick(dt)
-	audio.tick(dt)
-	queue_redraw()
-	bg.queue_redraw()
-	planet_view.step()
 
 ## One simulation frame. Input is passed in so tests can drive the ship.
 var bot_fire := false

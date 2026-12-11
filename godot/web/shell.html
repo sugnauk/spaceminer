@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: $GODOT_SPLASH_COLOR;
+	overflow: hidden;
+	visibility: hidden;
+}
+
+/* Beltbreaker: the boot splash, cover-fitted exactly as the in-game loading
+   screen draws it, brought to life while the game downloads. Positions are
+   percentages of the 1920 x 1080 splash picture. */
+#bb-stage {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: max(100vw, 177.78vh);
+	height: max(56.25vw, 100vh);
+	transform: translate(-50%, -50%);
+}
+
+#status-splash {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+#bb-impact {
+	position: absolute;
+	left: 69.79%;
+	top: 63.15%;
+	width: 4%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(255, 240, 200, 0.95) 0%, rgba(255, 160, 60, 0.55) 35%, rgba(255, 120, 30, 0) 70%);
+	animation: bb-pulse 0.23s infinite alternate ease-in-out;
+}
+
+#bb-star {
+	position: absolute;
+	left: 78.7%;
+	top: 19.17%;
+	width: 6%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	background:
+		linear-gradient(90deg, transparent 0%, #fff 50%, transparent 100%) center / 100% 3px no-repeat,
+		linear-gradient(0deg, transparent 0%, #fff 50%, transparent 100%) center / 3px 100% no-repeat;
+	animation: bb-glint 2.4s infinite ease-in-out;
+}
+
+#bb-bar {
+	position: absolute;
+	left: 3.96%;
+	width: 92.08%;
+	top: 93.5%;
+	height: 1.3%;
+	background: rgba(26, 36, 51, 0.9);
+}
+
+#bb-fill {
+	height: 100%;
+	width: 0%;
+	background: repeating-linear-gradient(-45deg, #ff8c1f 0 14px, #c9620f 14px 28px);
+	background-size: 40px 100%;
+	animation: bb-stripes 0.6s linear infinite;
+	transition: width 0.25s ease-out;
+}
+
+#bb-fill.indeterminate {
+	width: 100%;
+	opacity: 0.55;
+}
+
+#bb-text {
+	position: absolute;
+	left: 3.96%;
+	top: 89.3%;
+	color: #bfd0e6;
+	font: 600 clamp(10px, 1.35vw, 22px) 'Rajdhani', 'Segoe UI', Arial, sans-serif;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+@keyframes bb-pulse { from { opacity: 0.55; transform: translate(-50%, -50%) scale(0.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } }
+@keyframes bb-glint { 0%, 70%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 85% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); } }
+@keyframes bb-stripes { from { background-position: 0 0; } to { background-position: 40px 0; } }
+@media (prefers-reduced-motion: reduce) { #bb-impact, #bb-star, #bb-fill { animation: none; } }
+
+#status-notice {
+	display: none;
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<div id="bb-stage">
+				<img id="status-splash" src="$GODOT_SPLASH" alt="">
+				<div id="bb-impact"></div>
+				<div id="bb-star"></div>
+				<div id="bb-text">Downloading</div>
+				<div id="bb-bar"><div id="bb-fill" class="indeterminate"></div></div>
+			</div>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusFill = document.getElementById('bb-fill');
+	const statusText = document.getElementById('bb-text');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				// the download fills the first 75%; the game's own loading
+				// screen picks the bar up from there, in the same place
+				if (current > 0 && total > 0) {
+					statusFill.classList.remove('indeterminate');
+					statusFill.style.width = (75 * current / total).toFixed(1) + '%';
+					const mb = (n) => (n / 1048576).toFixed(1);
+					statusText.textContent = current >= total
+						? 'Starting engine'
+						: 'Downloading ' + mb(current) + ' / ' + mb(total) + ' MB';
+				} else {
+					statusFill.classList.add('indeterminate');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>

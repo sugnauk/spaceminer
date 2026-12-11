@@ -1,0 +1,333 @@
+extends Node
+## Background loading and warm-up (performance pass). Keeps expensive first
+## uses (voxel textures, rock images, shader compiles) out of play frames:
+##
+##  * On PC the work runs on worker threads (ResourceLoader threaded loads,
+##    WorkerThreadPool); only the cheap hand-over to the GPU runs here.
+##  * In the browser (single-threaded export) the same work is cut into small
+##    jobs and run a few milliseconds per frame.
+##  * Scene changes (startup, jumps, docking, racing) wait behind their
+##    animated sequences until busy() is false, so the first frame after a
+##    swap has nothing left to load.
+##
+## Visual only: nothing here changes the simulation or saves.
+
+const VX_DIR := "res://assets/voxel/"
+## Sprite groups by first use, most urgent first. Mode-only art (the exchange
+## interior, racing) loads when that mode is entered instead.
+const PLAN := ["vx_ship_", "vx_station", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
+	"vx_cargo", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
+	"vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_"]
+const MODE_ART := {"station_interior": ["vx_int_", "vx_chr_", "vx_holo_"], "race": ["vx_race_", "vx_rock_"]}
+## Rock images up to this size are cheap (about 2 ms) and are still built on
+## the spot when a fragment appears; bigger ones always go through the loader.
+const SYNC_ROCK_N := 48
+## Rock images prepared before a planet is shown: those within this distance
+## of the camera (the default play view is about 1,100 units across).
+const NEAR_ROCKS := 1000.0
+var later_rocks := -1         # planet whose remaining rock images load in play
+
+var g
+var threads := false
+var budget_ms := 2.0          # main-thread work per frame in play
+var boost := 0                # > 0 while a loading screen or sequence covers the view
+var jobs: Array = []          # main-thread jobs (Callables), oldest first
+var tex_wait := {}            # sprite name -> png path (threaded texture load)
+var rock_wait := {}           # rock key -> {"id": task id, "img": Image, ...}
+var queued := {}              # sprite names / rock keys already asked for
+var all_sprites: Array = []   # every voxel sprite shipped with the game
+var warm_vp: SubViewport
+var warmed := false
+var stats := {"sprites": 0, "rocks": 0, "shaders": 0, "jobs": 0, "misses": 0}
+## Sprites that were still loaded mid-frame, by where they were needed
+## ("planet:3", "mode:race"). Kept in user://warm_cache.json (not the save),
+## so the next visit preloads them: the browser build learns what each place
+## needs instead of loading the whole art set up front.
+const WARM_CACHE := "user://warm_cache.json"
+var learned := {}
+var preloading := false
+var learned_dirty := false
+var learned_t := 0.0
+
+func _init(game):
+	g = game
+	name = "Loader"
+	process_priority = -100
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	threads = OS.has_feature("threads") and not OS.has_feature("web") and not "--no-threads" in OS.get_cmdline_user_args()
+	all_sprites = list_sprites()
+	if not g.smoke:
+		var txt := FileAccess.get_file_as_string(WARM_CACHE)
+		var d = JSON.parse_string(txt) if txt != "" else null
+		if d is Dictionary:
+			learned = d
+
+func _ready():
+	if g.vworld:
+		g.vworld.layer.on_miss = _on_miss
+
+func context() -> String:
+	var sc = g.get("scenes")
+	if sc != null and sc.in_mode():
+		return "mode:" + str(sc.mode)
+	return "planet:" + str(int(g.S.current))
+
+func _on_miss(name_: String):
+	if not preloading:
+		# loaded mid-frame: a hitch the loader did not see coming
+		stats.misses += 1
+		if g.perf:
+			g.perf.note("sprite:" + name_)
+	var ctx := context()
+	var list: Array = learned.get(ctx, [])
+	if not name_ in list:
+		list.append(name_)
+		learned[ctx] = list
+		learned_dirty = true
+
+func save_learned():
+	if not learned_dirty or g.smoke:
+		return
+	learned_dirty = false
+	var f := FileAccess.open(WARM_CACHE, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(learned))
+
+func _notification(what):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_EXIT_TREE:
+		save_learned()
+
+## True while anything asked for is still loading.
+func busy() -> bool:
+	return not jobs.is_empty() or not tex_wait.is_empty() or not rock_wait.is_empty()
+
+## Pending work, for progress bars.
+func pending() -> int:
+	return jobs.size() + tex_wait.size() + rock_wait.size()
+
+static func list_sprites() -> Array:
+	var out: Array = []
+	var d := DirAccess.open(VX_DIR)
+	if d == null:
+		return out
+	for f in d.get_files():
+		# exports keep the .json manifests; every voxel sprite has one
+		if f.ends_with(".json"):
+			out.append(f.get_basename())
+	out.sort()
+	return out
+
+func names_with(prefixes: Array) -> Array:
+	var out: Array = []
+	for p in prefixes:
+		for n in all_sprites:
+			if n.begins_with(p) and not n in out:
+				out.append(n)
+	return out
+
+# ------------------------------------------------------------- requests
+
+## Load a voxel sprite before it is first drawn.
+func want_sprite(name: String):
+	var v = g.vworld.layer if g.vworld else null
+	if v == null or queued.has(name) or v.sprites.has(name):
+		return
+	queued[name] = true
+	if threads:
+		var path := VX_DIR + name + ".png"
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+			tex_wait[name] = path
+			return
+	jobs.append(func():
+		preloading = true
+		v.sprite(name)
+		preloading = false
+		stats.sprites += 1)
+
+## The space art for the play view, in first-use order. On PC all of it
+## streams in on worker threads (about 70 MB of textures); the browser build
+## takes what the current place visibly uses plus what earlier visits learned.
+func want_space_art(wi := -1):
+	if wi < 0:
+		wi = int(g.S.current)
+	if threads:
+		for n in names_with(PLAN):
+			want_sprite(n)
+		return
+	var vw = g.vworld
+	# the station ring and its furniture show on every planet (about 14 MB);
+	# faction ships and outposts come from what earlier visits learned
+	var base: Array = [vw.hull_name()] + names_with(["vx_station", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
+		"vx_struct_", "vx_unit_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_"])
+	var w: Dictionary = g.S.worlds[wi]
+	for u in w.units:
+		base.append(vw.unit_name(str(g.db.unit(int(u.kind)).key)))
+	for b in w.structures:
+		base.append(vw.struct_name(b))
+	base.append_array(learned.get("planet:" + str(wi), []))
+	for n in base:
+		if n in all_sprites:
+			want_sprite(n)
+
+## Art a mode scene (exchange interior, race) uses, before it mounts.
+func want_mode_art(mode: String):
+	var names: Array = learned.get("mode:" + mode, []) if not threads else []
+	if names.is_empty():
+		names = names_with(MODE_ART.get(mode, []))
+	for n in names:
+		if n in all_sprites:
+			want_sprite(n)
+
+## Everything a planet needs on screen: its belt, rock images, space art.
+## Rock images near `at` (where the camera will be) come first; the rest of
+## the belt follows in the background once play starts (see _process).
+func prepare_planet(wi: int, at := Vector2.ZERO):
+	if g.vworld == null:
+		return
+	g.rocks.ensure(wi)
+	want_space_art(wi)
+	want_rocks(wi, at, NEAR_ROCKS)
+	if g.drawer:
+		jobs.append_array(g.drawer.near_rock_jobs(wi))
+	later_rocks = wi
+
+## Rock images for a planet's rocks within `radius` of `at` (all of them by
+## default); fragments are built as they appear.
+func want_rocks(wi: int, at := Vector2.ZERO, radius := INF):
+	var vw = g.vworld
+	if vw == null:
+		return
+	for r in g.S.worlds[wi].rocks:
+		if radius < INF and (r.p as Vector2).distance_to(at) > radius:
+			continue
+		var k: int = vw.variant(r)
+		if not vw.vols.has(k):
+			vw.volume(k)          # about 1 ms from the baked cache
+		var vd: Dictionary = vw.vols[k]
+		var s: float = vw.rock_scale(r, vd)
+		var n := int(ceil(float(vd.s) * s)) + 2
+		want_rock(k, s, n)
+
+func want_rock(k: int, s: float, n: int):
+	var vw = g.vworld
+	var key := str(k) + "|" + str(n)
+	if queued.has(key) or vw.rock_cache.has(key):
+		return
+	queued[key] = true
+	var vd: Dictionary = vw.volume(k)
+	if threads:
+		# the worker writes only into its own box; the main thread reads it
+		# once the task has completed
+		var box := [null]
+		var id := WorkerThreadPool.add_task(func(): box[0] = vw.build_rock_image(vd, s, n), false, "rock image")
+		rock_wait[key] = {"id": id, "box": box}
+	else:
+		jobs.append(func(): vw.rock_cache[key] = ImageTexture.create_from_image(vw.build_rock_image(vd, s, n)); stats.rocks += 1)
+
+# ---------------------------------------------------------------- shaders
+
+## Compile every canvas shader once, off screen, so the first orbital zoom or
+## jump does not stall on the driver compiling it (up to 1.5 s measured).
+func warm_shaders():
+	if warmed:
+		return
+	warmed = true
+	warm_vp = SubViewport.new()
+	warm_vp.size = Vector2i(8, 8)
+	warm_vp.transparent_bg = true
+	warm_vp.disable_3d = true
+	warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(warm_vp)
+	var d := DirAccess.open("res://shaders/")
+	if d == null:
+		return
+	var tex: Texture2D = PlaceholderTexture2D.new()
+	for f in d.get_files():
+		var fn := f.trim_suffix(".remap")
+		if not fn.ends_with(".gdshader"):
+			continue
+		var sh = load("res://shaders/" + fn)
+		if not sh is Shader:
+			continue
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		# draw it the ways the game does: a plain rect and a textured rect
+		var rect := ColorRect.new()
+		rect.size = Vector2(8, 8)
+		rect.material = m
+		warm_vp.add_child(rect)
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.size = Vector2(8, 8)
+		tr.material = m
+		warm_vp.add_child(tr)
+		stats.shaders += 1
+	# drop the viewport once it has drawn
+	get_tree().create_timer(0.5, true, false, true).timeout.connect(func():
+		if is_instance_valid(warm_vp):
+			warm_vp.queue_free()
+			warm_vp = null)
+
+# ------------------------------------------------------------- per frame
+
+func covered() -> bool:
+	var sc = g.get("scenes")
+	return boost > 0 or (sc != null and sc.busy())
+
+func _process(dt: float):
+	learned_t += dt
+	if learned_t > 30.0:
+		learned_t = 0.0
+		save_learned()
+	var t0 := Time.get_ticks_usec()
+	# a loading screen can spend most of the frame (it still animates at
+	# 20+ fps); a sequence keeps its animation smooth; play gets a sliver
+	var limit := (40.0 if g.get("loading") != null and is_instance_valid(g.loading) else (12.0 if covered() else budget_ms)) * 1000.0
+	# finished threaded texture loads: hand them to the voxel layer
+	for name_ in tex_wait.keys():
+		var path: String = tex_wait[name_]
+		var st := ResourceLoader.load_threaded_get_status(path)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		tex_wait.erase(name_)
+		var tex = ResourceLoader.load_threaded_get(path) if st == ResourceLoader.THREAD_LOAD_LOADED else null
+		if g.vworld and tex is Texture2D:
+			g.vworld.layer.adopt(name_, tex)
+			stats.sprites += 1
+		if Time.get_ticks_usec() - t0 > limit:
+			return
+	# finished rock images: upload them
+	for key in rock_wait.keys():
+		var job: Dictionary = rock_wait[key]
+		if not WorkerThreadPool.is_task_completed(job.id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(job.id)
+		rock_wait.erase(key)
+		var img = job.box[0]
+		if g.vworld and img is Image:
+			g.vworld.rock_cache[key] = ImageTexture.create_from_image(img)
+			stats.rocks += 1
+		if Time.get_ticks_usec() - t0 > limit:
+			return
+	# once a planet is on screen and its near rocks are done, queue the rest
+	if later_rocks >= 0 and not covered() and jobs.is_empty() and rock_wait.is_empty():
+		var wi := later_rocks
+		later_rocks = -1
+		if wi == int(g.S.current):
+			want_rocks(wi)
+	# main-thread jobs (the browser build does everything here)
+	while not jobs.is_empty() and Time.get_ticks_usec() - t0 < limit:
+		var j: Callable = jobs.pop_front()
+		j.call()
+		stats.jobs += 1
+		if g.perf:
+			g.perf.note("load job")
+
+## Block until everything asked for is loaded (headless tests, tools).
+func finish():
+	while busy():
+		boost = 1
+		_process(0.0)
+		if busy():
+			OS.delay_msec(1)
+	boost = 0

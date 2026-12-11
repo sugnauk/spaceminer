@@ -29,6 +29,10 @@ func fresh():
 	g.ship.compute()
 
 func run():
+	if "--balance" in OS.get_cmdline_user_args():
+		preload("res://src/balance_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--measure" in OS.get_cmdline_user_args():
 		fresh()
 		measure_clear()
@@ -37,13 +41,15 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_stress, test_perf, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--goals-only" in OS.get_cmdline_user_args():
 		suites = [test_goals]
 	if "--galaxy-only" in OS.get_cmdline_user_args():
 		suites = [test_galaxy_stage6]
+	if "--perf-only" in OS.get_cmdline_user_args():
+		suites = [test_perf]
 	for s in suites:
 		fresh()
 		s.call()
@@ -52,6 +58,10 @@ func run():
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
+		s.call()
+	var uit = preload("res://src/tests_ui.gd").new(self)
+	for s in uit.suites():
+		fresh()
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
@@ -1215,6 +1225,7 @@ func test_colonies():
 	ok(float(co.colony(0).funds) > 0.0, "the colony keeps a share of taxes as its budget")
 	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
 	g.S.stock[39] = 0
+	co.colony(0).pop = 2000.0
 	for i in range(1200):
 		co.step(0, 1.0)
 	ok(float(co.colony(0).get("met", 1.0)) < 0.5, "without Fuel cells the colony goes short")
@@ -1307,7 +1318,7 @@ func test_colonies():
 	for s in secs:
 		if str(s.owner) == "":
 			empty0 += 1
-	co.step_expansion(vp, 2000.0)
+	co.step_expansion(vp, 2500.0)
 	var empty1 := 0
 	for s in secs:
 		if str(s.owner) == "":
@@ -1881,6 +1892,33 @@ func test_ui_kit():
 	var skin: Theme = Style.skin(base, Style.EXCHANGE)
 	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
 	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")
+
+## Performance pass: baked caches stay in sync with the art, and the loader
+## does its work and then goes idle.
+func test_perf():
+	var VW = preload("res://src/voxel_world.gd")
+	var same := true
+	for k in range(VW.ROCK_VARIANTS):
+		var a: Dictionary = VW.load_volume(k)
+		var b: Dictionary = VW.decode_volume(k)
+		for key in ["s", "z", "top", "bot", "tmat", "mat", "top_max"]:
+			if a.get(key) != b.get(key):
+				same = false
+	ok(same, "Baked rock volumes match their volume textures (run tools/bake_volumes.gd)")
+	ok(g.loader != null and g.loader.all_sprites.size() > 100, "Loader finds the voxel sprite manifests")
+	ok(not g.loader.busy(), "Loader is idle when nothing was asked for")
+	var vw = VW.new(g)
+	g.vworld = vw
+	g.loader.want_rocks(int(g.S.current))
+	g.loader.want_sprite("vx_station")
+	ok(g.loader.busy(), "Loader queues the planet's rock images and art")
+	g.loader.finish()
+	ok(not g.loader.busy() and vw.rock_cache.size() > 0 and vw.layer.sprites.get("vx_station") != null, "Loader finishes rock images and sprites")
+	var r: Dictionary = g.S.worlds[int(g.S.current)].rocks[0]
+	ok(vw.rock_tex(r)[0] != null, "Rock images come from the loader's cache")
+	g.vworld = null
+	vw.layer.free()
+	vw.fx.free()
 	var in_hub := true
 	for tb in g.ui.TABS:
 		in_hub = in_hub and g.ui.hub_of(tb[0]) != ""

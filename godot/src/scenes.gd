@@ -148,7 +148,18 @@ func jump(pi: int) -> bool:
 	if view != "system":
 		go("system")
 	g.audio.play("warp", Vector2.ZERO)
-	return transition("jump", str(g.db.systems[si].name).to_upper(), func(): g.travel(pi), Callable(), g.galaxy.archetype_label(si))
+	# the destination's belt, rock images and art load while the tunnel plays;
+	# the tunnel holds at its midpoint until they are ready
+	var ld = g.get("loader")
+	if ld != null:
+		ld.prepare_planet(pi)
+	var ready := func() -> bool: return ld == null or not ld.busy()
+	var label := str(g.db.systems[si].name).to_upper()
+	var sub: String = g.galaxy.archetype_label(si)
+	if si == g.db.system_of(int(g.S.current)):
+		label = str(g.db.planets[pi].name).to_upper()
+		sub = str(g.db.systems[si].name)
+	return transition("jump", label, func(): g.travel(pi), ready, sub)
 
 ## Enter a registered mode scene behind its sequence.
 func enter(name: String, opts := {}) -> bool:
@@ -158,8 +169,11 @@ func enter(name: String, opts := {}) -> bool:
 	var path := str(def.scene)
 	if path != "":
 		ResourceLoader.load_threaded_request(path)
+	var ld = g.get("loader")
+	if ld != null:
+		ld.want_mode_art(name)
 	var ready := func() -> bool:
-		return path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+		return (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
 	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
 
 func _mount(name: String, opts: Dictionary):

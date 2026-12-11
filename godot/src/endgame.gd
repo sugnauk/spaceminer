@@ -34,7 +34,7 @@ const PATHS := {
 	"diplomacy": {"name": "Diplomatic victory", "desc": "Be Allied with the Rustbanner Clans and the Concord while the Vharr are no longer Hostile."},
 }
 
-const ARC_ESCALATION := 4.0
+const ARC_ESCALATION := 5.0
 const ARC_WAVES := 3
 const RELIC_EXCAVATE := 20.0
 const RELIC_RANGE := 140.0
@@ -221,7 +221,7 @@ func step_arc(dt: float):
 	a.t = float(a.t) - dt
 	if float(a.t) > 0.0:
 		return
-	var size: float = 20000.0 * pow(2.2, int(a.wave)) * (1.0 + g.combat.escalation() * 0.25)
+	var size: float = 25000.0 * pow(2.0, int(a.wave)) * (1.0 + g.combat.escalation() * 0.25)
 	var e: Dictionary = g.factions.econ("vharr")
 	e.credits = float(e.credits) + size  # the war chest comes from the Vharr homeworlds
 	var n: int = g.combat.launch(wi, "vharr", size, g.combat.raid_origin(wi, "vharr"), true)
