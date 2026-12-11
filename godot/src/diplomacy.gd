@@ -92,6 +92,8 @@ func sign_treaty(fac: String, key: String) -> bool:
 		st().treaties[fac] = {}
 	st().treaties[fac][key] = float(g.S.play_time)
 	g.factions.change(fac, 3.0, "treaty")
+	if g.get("goals") != null:
+		g.goals.on_treaty(fac)
 	g.notify("%s signed with the %s" % [treaty_def(key).name, g.factions.def(fac).name], g.factions.color(fac))
 	g.audio.play("upgrade", Vector2.ZERO)
 	return true

@@ -33,6 +33,10 @@ func run():
 		preload("res://src/balance_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
+	if "--loops" in OS.get_cmdline_user_args():
+		preload("res://src/loop_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--measure" in OS.get_cmdline_user_args():
 		fresh()
 		measure_clear()
@@ -41,7 +45,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--goals-only" in OS.get_cmdline_user_args():
@@ -1486,10 +1490,10 @@ func test_racing():
 	ok(RS.buy_drone(g.S) and int(c.drones) == 1 and is_equal_approx(float(g.S.credits), 3000.0 - RS.RULES.drone), "buying a racing drone costs its price")
 	ok(RS.entry_lock(g.S) == "", "a drone and the fee let you race")
 	var cr0 := float(g.S.credits)
-	ok(RS.pay_fee(g.S) and is_equal_approx(float(g.S.credits), cr0 - RS.RULES.fee), "the entry fee is paid at launch")
+	ok(RS.pay_fee(g.S) and is_equal_approx(float(g.S.credits), cr0 - RS.fee(g.S)), "the entry fee is paid at launch")
 	r.place = 1
 	var prize: float = r.settle(g.S)
-	ok(is_equal_approx(prize, RS.RULES.prizes[0]) and int(c.wins) == 1 and int(c.drones) == 1, "a win pays first prize and keeps the drone")
+	ok(is_equal_approx(prize, RS.prize_for(g.S, 1)) and int(c.wins) == 1 and int(c.drones) == 1, "a win pays first prize and keeps the drone")
 	# crash: fly a fragile drone straight into an obstacle
 	var cr = RS.new(7)
 	cr.state = "race"
@@ -1897,3 +1901,72 @@ func test_ui_kit():
 	g.ui.toggle("market")
 	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "exchange", "K opens the Exchange hub at the buyer's guide")
 	g.ui.close()
+
+## Gameplay loops feed each other: every loop pays corp XP, racing stakes grow
+## with the corporation, and colonies and warships show up as goals.
+func test_loops():
+	g.S.credits = 5.0e6
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 400
+	var xp := func() -> float:
+		var c: Dictionary = g.goals.state()
+		var x := float(c.xp)
+		for l in range(1, int(c.level)):
+			x += g.goals.xp_need(l)
+		return x
+	# territory
+	var x0: float = xp.call()
+	var claimed := false
+	for k in range(g.claims.sectors(0).size()):
+		if g.claims.claim(0, k):
+			claimed = true
+			break
+	ok(claimed and xp.call() > x0, "claiming a sector pays corp XP")
+	# colonies, and the colony goal once enough sectors are held
+	for pass_i in range(3):
+		for k in range(g.claims.sectors(0).size()):
+			if g.claims.owned_count(0) < g.colonies.COLONY_SECTORS:
+				g.claims.claim(0, k)
+	g.S.current = 0
+	ok(g.goals.candidates().has("colony:0"), "holding enough sectors puts a colony on the goal list")
+	x0 = xp.call()
+	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1 and xp.call() > x0, "finishing the colony goal founds it and pays XP")
+	# combat: kills and salvage
+	var cb = g.combat
+	var e: Dictionary = cb.spawn(0, "vharr", "corvette", Vector2(1500, 0))
+	x0 = xp.call()
+	cb.destroy(0, e)
+	ok(xp.call() > x0, "destroying an enemy warship pays corp XP")
+	x0 = xp.call()
+	var wr: Array = g.S.worlds[0].wrecks
+	cb.salvage(0, wr[wr.size() - 1])
+	ok(xp.call() > x0, "salvaging a wreck pays corp XP")
+	# warship goal once a shipyard stands
+	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	var ship_goal := ""
+	for k in g.goals.candidates():
+		if str(k).begins_with("ship:"):
+			ship_goal = str(k)
+	ok(ship_goal != "" and not g.goals.goal_def(ship_goal).is_empty(), "a shipyard puts a warship on the goal list (%s)" % ship_goal)
+	# exploration
+	x0 = xp.call()
+	var open: Array = g.discoveries.open(0)
+	if not open.is_empty():
+		g.discoveries.claim(0, open[0])
+	ok(open.is_empty() or xp.call() > x0, "a discovery pays corp XP")
+	x0 = xp.call()
+	g.galaxy.arrive(2)
+	var x1: float = xp.call()
+	g.galaxy.arrive(2)
+	ok(x1 > x0 and is_equal_approx(xp.call(), x1), "the first visit to a system pays XP, later visits don't")
+	# racing
+	var RS = preload("res://src/race_sim.gd")
+	g.S.earned = 0.0
+	ok(is_equal_approx(RS.purse(g.S), 1.0) and is_equal_approx(RS.fee(g.S), RS.RULES.fee), "racing stakes start at the base fee")
+	g.S.earned = 4.0e6
+	ok(is_equal_approx(RS.purse(g.S), 4.0) and is_equal_approx(RS.prize_for(g.S, 1), RS.RULES.prizes[0] * 4.0), "racing stakes grow with what the corporation has earned")
+	g.S.earned = 1.0e12
+	ok(is_equal_approx(RS.purse(g.S), 25.0), "racing stakes are capped")
+	x0 = xp.call()
+	g.goals.on_race(1)
+	ok(xp.call() > x0, "finishing a race pays corp XP")

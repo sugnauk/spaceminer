@@ -112,7 +112,12 @@ func test_treaties():
 	ok(dp.treaty_lock("concord", "alliance").begins_with("Needs standing"), "an alliance needs Allied standing")
 	var c0 := float(g.S.credits)
 	var cost: float = dp.treaty_cost("nonaggression")
-	ok(dp.sign_treaty("concord", "nonaggression") and absf(c0 - float(g.S.credits) - cost) < 0.01, "sign a non-aggression pact")
+	var lv0 := int(g.goals.state().level)
+	var signed: bool = dp.sign_treaty("concord", "nonaggression")
+	var lvl_pay := 0.0     # a treaty pays corp XP, which can level up and pay credits
+	for l in range(lv0, int(g.goals.state().level)):
+		lvl_pay += float(g.goals.level_reward(l).credits)
+	ok(signed and absf(c0 - float(g.S.credits) + lvl_pay - cost) < 0.01, "sign a non-aggression pact")
 	ok(not dp.raids_allowed("concord", 0) and dp.raids_allowed("rust", 0), "a pact stops that faction's raids only")
 	ok(dp.sign_treaty("rust", "border") and dp.border_frozen("rust") and dp.border_pact("rust"), "a border pact freezes the border")
 	ok(dp.treaty_lock("rust", "trade").begins_with("Needs"), "open trade needs better standing")

@@ -173,6 +173,46 @@ func on_crafted(res: int, n: int, wi: int, pos: Vector2):
 				if int(it.res) == res:
 					g.float_text(pos + Vector2(0, -60), "%s %d/%d" % [str(g.db.res(res).name), mini(int(g.S.stock[res]), int(it.need)), int(it.need)], Color("#9fe8ff"))
 
+## The other loops pay XP too, so every activity moves the corporation on.
+## Rates follow the rest of the file: about 1 XP per 30 CR of value.
+const RACE_XP := [300.0, 180.0, 120.0, 60.0]
+
+func on_kill(cost: float, pos = null):
+	add_xp(cost / 30.0, pos, "kill")
+
+func on_salvage(cost: float, pos = null):
+	add_xp(20.0 + cost / 100.0, pos, "salvage")
+
+func on_claim(cost: float, pos = null):
+	add_xp(50.0 + cost / 20.0, pos, "sector")
+
+func on_colony(cost: float, hub: bool):
+	var xp := (1500.0 if hub else 600.0) + cost / 60.0
+	add_xp(xp)
+	toast("colony", "Habitat hub raised" if hub else "Colony founded", "+%d XP" % int(xp), Color("#7be07b"))
+
+func on_trade_trip(credits: float):
+	add_xp(credits / 40.0)
+
+func on_treaty(fac: String):
+	add_xp(250.0)
+	toast("treaty", "Treaty signed with the " + str(g.factions.def(fac).name), "+250 XP", g.factions.color(fac))
+
+func on_race(place: int):
+	var xp: float = RACE_XP[clampi(place - 1, 0, 3)] * (1.0 + 0.1 * float(int(state().level) - 1))
+	add_xp(xp)
+	toast("race", "Race finished: place %d" % place, "+%d XP" % int(xp), Color("#ffc457"))
+
+func on_discovery(rank: float, pos = null):
+	add_xp(40.0 + 20.0 * rank, pos, "find")
+
+func on_survey():
+	add_xp(150.0)
+
+func on_system():
+	add_xp(200.0)
+	toast("system", "New system charted", "+200 XP", Color("#9fe8ff"))
+
 func on_milestone(cat: String, tier: int):
 	add_xp(150.0 * pow(3.0, tier))
 	toast("milestone", "Milestone reached", "+%d XP" % int(150.0 * pow(3.0, tier)), Color("#ffd27a"))
@@ -205,6 +245,17 @@ func candidates() -> Array:
 		if si != home_next and not g.db.is_home(si) and g.galaxy.permit_lock(si) == "":
 			out.append("permit:" + str(si))
 			extra += 1
+	# settle the planet you hold, then raise its hub; build up the navy
+	var wi := int(g.S.current)
+	var co = g.get("colonies")
+	if co != null:
+		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= co.COLONY_SECTORS:
+			out.append("colony:%d" % wi)
+		elif co.stage(wi) == 1 and _only_short(co.hub_lock(wi)):
+			out.append("hub:%d" % wi)
+	var ship := next_warship(wi)
+	if ship != "":
+		out.append("ship:%s:%d" % [ship, wi])
 	for key in g.S.mega:
 		var m: Dictionary = g.S.mega[key]
 		if not m.funded and int(m.stage) < g.db.mega_by_key[key].stages.size():
@@ -217,6 +268,25 @@ func candidates() -> Array:
 	if cur != "" and not out.has(cur) and goal_def(cur).size() > 0:
 		out.push_front(cur)
 	return out.slice(0, MAX_GOALS)
+
+## A lock that only asks for credits or materials (what a plan can gather).
+func _only_short(lock: String) -> bool:
+	return lock == "" or lock.begins_with("Need ")
+
+## The strongest warship this planet's shipyard could build if it had the parts.
+func next_warship(wi: int) -> String:
+	var cb = g.get("combat")
+	if cb == null or cb.shipyard(wi).is_empty():
+		return ""
+	var best := ""
+	var best_cost := -1.0
+	for k in cb.CLASSES:
+		if k == "pdturret":
+			continue
+		if _only_short(cb.build_lock(k, wi)) and float(cb.cls(k).cost) > best_cost:
+			best = k
+			best_cost = float(cb.cls(k).cost)
+	return best
 
 ## {key, title, sub, mats, credits, xp} for a goal key, or {} if it is gone.
 func goal_def(key: String) -> Dictionary:
@@ -252,6 +322,28 @@ func goal_def(key: String) -> Dictionary:
 				return {}
 			return {"key": key, "title": "Craft " + craft_name(cr), "sub": "tier %d %s gear" % [craft_tier(cr), g.db.tier_name(craft_tier(cr))],
 				"mats": craft_mats(cr), "credits": 0.0, "xp": gear_xp(cr) / 8.0, "done_text": "Crafted"}
+		"colony", "hub":
+			var co = g.get("colonies")
+			var wi := int(p[1])
+			if co == null or wi < 0 or wi >= g.S.worlds.size():
+				return {}
+			var hub := p[0] == "hub"
+			if hub and (co.stage(wi) != 1 or not _only_short(co.hub_lock(wi))):
+				return {}
+			if not hub and (co.stage(wi) != 0 or not _only_short(co.found_lock(wi))):
+				return {}
+			var cost: float = co.hub_cost(wi) if hub else co.colony_cost(wi)
+			return {"key": key, "title": ("Raise a habitat hub at " if hub else "Found a colony at ") + str(g.db.planets[wi].name),
+				"sub": "bigger station, a shipyard and more command points" if hub else "a balanced orbital colony (open Colonies, C, to pick another template)",
+				"mats": co.hub_mats() if hub else co.colony_mats(), "credits": cost, "xp": (1500.0 if hub else 600.0) + cost / 60.0,
+				"done_text": "Hub raised" if hub else "Colony founded"}
+		"ship":
+			var cb = g.get("combat")
+			if cb == null or p.size() < 3 or not cb.CLASSES.has(p[1]) or not _only_short(cb.build_lock(p[1], int(p[2]))):
+				return {}
+			var sc: Dictionary = cb.cls(p[1])
+			return {"key": key, "title": "Build a " + str(sc.name), "sub": "warship for your navy at " + str(g.db.planets[int(p[2])].name),
+				"mats": cb.mats(p[1]), "credits": float(sc.cost), "xp": float(sc.cost) / 30.0, "done_text": "Warship ordered"}
 		"craft":
 			if p.size() < 3:
 				return {}
@@ -464,6 +556,12 @@ func complete(key: String) -> bool:
 					ok = g.economy.try_complete(o)
 		"craft":
 			ok = true
+		"colony":
+			ok = g.colonies.found(int(parts[1]), "balanced")
+		"hub":
+			ok = g.colonies.raise_hub(int(parts[1]))
+		"ship":
+			ok = g.combat.order(parts[1], int(parts[2]))
 		"gear":
 			ok = craft(parts[1]) > 0
 	if not ok:
@@ -475,7 +573,7 @@ func complete(key: String) -> bool:
 		c.run = false
 	cache = {}
 	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "+%d XP" % int(def.xp), Color("#7be07b"), "map" if parts[0] == "permit" else "")
-	if parts[0] in ["craft", "mega"]:
+	if parts[0] in ["craft", "mega", "ship"]:
 		add_xp(float(def.xp))     # permits and contracts pay XP in their own hooks
 	refresh()
 	return true
