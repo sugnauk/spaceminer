@@ -166,7 +166,7 @@ Code: `src/diplomacy.gd` (treaties, truces, land), `src/trade.gd` (routes, freig
 - Vharr incursion war arc: triggered by escalation, with three escalating waves against your most valuable planet. It pauses during a truce, and breaking it pays 500K CR and standing with the other factions.
 - Concord relic sites: one per charted planet from the fourth on. Hold your ship within range for 20 s to excavate it for research and Concord tech (via `ftech.add_salvage` when present).
 - Combat visuals now use `FStyle`: faction ship models and plumes, faction beams, shipyard scaffold and hull stages, and wreck models.
-- Goals window: L. Tests: `test_endgame`. Dev flag: `--relic`.
+- Goals window: Y. Tests: `test_endgame`. Dev flag: `--relic`.
 ## Procedural galaxy and strategic map (factions stage 6)
 
 Code: `src/galaxy_gen.gd` (seeded generation, pure data), `src/galaxy.gd` (fog, permits, routes, ownership, archetype effects, surveys), `src/galaxy_sim.gd` (simulation levels and faction strategy), `src/scenes.gd` (scene and transition layer), `src/galaxy_map.gd` (strategic map). Tests: `src/tests_galaxy.gd` (run alone with `-- --smoke --galaxy-only`).

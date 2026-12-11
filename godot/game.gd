@@ -29,6 +29,8 @@ const PlanetView = preload("res://src/planet_view.gd")
 const Audio = preload("res://src/audio.gd")
 const UI = preload("res://src/ui.gd")
 const Tests = preload("res://src/tests.gd")
+const RaceSim = preload("res://src/race_sim.gd")
+const RaceEntry = preload("res://src/race_entry.gd")
 
 const BuildInfo = preload("res://src/build_info.gd")
 
@@ -128,14 +130,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_L], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Market & contracts", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "command": "Command (last window)",
 }
 
 func _ready():
@@ -276,6 +278,11 @@ func _ready():
 			diplomacy.dev_demo()
 		if args[i] == "--fac-page" and i + 1 < args.size():
 			ui.dip_page(args[i + 1])
+		if args[i] == "--race":
+			# dev: own a racing drone and launch straight into a race
+			RaceSim.career(S).drones = maxi(1, int(RaceSim.career(S).drones))
+			S.credits = maxf(float(S.credits), 5000.0)
+			(func(): RaceEntry.start(self)).call_deferred()
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":
@@ -929,7 +936,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:

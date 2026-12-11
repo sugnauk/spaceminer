@@ -194,7 +194,11 @@ func exit(opts := {}) -> bool:
 
 func _unmount():
 	if mode_node:
-		mode_node.queue_free()
+		# headless tests finish transitions at once, so free at once there too
+		if g.smoke:
+			mode_node.free()
+		else:
+			mode_node.queue_free()
 	mode_node = null
 	mode = ""
 	mode_opts = {}
