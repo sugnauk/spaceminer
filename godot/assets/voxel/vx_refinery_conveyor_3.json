@@ -1,0 +1,10 @@
+{
+ "name": "vx_refinery_conveyor_3",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 10,
+ "pad": 1,
+ "depth": 6,
+ "anchors": {},
+ "parts": {}
+}

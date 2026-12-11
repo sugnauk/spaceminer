@@ -1,0 +1,33 @@
+{
+ "name": "vx_drone_robot",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 10,
+ "anchors": {
+  "arm": [
+   [
+    3.3,
+    -7.2
+   ],
+   [
+    3.3,
+    7.2
+   ]
+  ],
+  "lights": [
+   [
+    -3.75,
+    -3.75
+   ]
+  ]
+ },
+ "parts": {
+  "arm": {
+   "sprite": "vx_drone_robot_arm",
+   "mounts": "arm",
+   "mirror_starboard": true
+  }
+ }
+}

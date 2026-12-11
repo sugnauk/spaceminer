@@ -1,0 +1,19 @@
+{
+ "name": "vx_rock_09",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 98,
+ "pad": 1,
+ "depth": 64,
+ "anchors": {},
+ "parts": {},
+ "radius": 33.49,
+ "variant": 9,
+ "kind": "icy faceted",
+ "volume": "vx_rock_09_vol.png",
+ "vol_size": [
+  96,
+  96,
+  64
+ ]
+}

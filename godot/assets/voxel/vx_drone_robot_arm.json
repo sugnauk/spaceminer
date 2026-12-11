@@ -1,0 +1,21 @@
+{
+ "name": "vx_drone_robot_arm",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 8,
+ "pad": 1,
+ "depth": 8,
+ "anchors": {
+  "tip": [
+   [
+    13.5,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "pivot": [
+  -10.5,
+  0.0
+ ]
+}

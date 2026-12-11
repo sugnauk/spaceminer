@@ -1,0 +1,19 @@
+{
+ "name": "vx_rock_00",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 98,
+ "pad": 1,
+ "depth": 64,
+ "anchors": {},
+ "parts": {},
+ "radius": 33.88,
+ "variant": 0,
+ "kind": "lumpy potato",
+ "volume": "vx_rock_00_vol.png",
+ "vol_size": [
+  96,
+  96,
+  64
+ ]
+}

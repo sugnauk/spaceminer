@@ -1,0 +1,17 @@
+{
+ "name": "test_ship",
+ "voxel": 3.0,
+ "w": 28,
+ "h": 20,
+ "pad": 1,
+ "depth": 8,
+ "anchors": {
+  "engine": [
+   [
+    -39.0,
+    -12.0
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -1,0 +1,19 @@
+{
+ "name": "vx_rock_07",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 98,
+ "pad": 1,
+ "depth": 64,
+ "anchors": {},
+ "parts": {},
+ "radius": 32.93,
+ "variant": 7,
+ "kind": "crystal-heavy",
+ "volume": "vx_rock_07_vol.png",
+ "vol_size": [
+  96,
+  96,
+  64
+ ]
+}

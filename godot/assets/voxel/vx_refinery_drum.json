@@ -1,0 +1,10 @@
+{
+ "name": "vx_refinery_drum",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 20,
+ "pad": 1,
+ "depth": 12,
+ "anchors": {},
+ "parts": {}
+}

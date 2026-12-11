@@ -1,0 +1,351 @@
+"""Beltbreaker voxel pipeline: model, export and preview voxel art.
+
+Models are built procedurally in Python as 3D grids of material ids and
+exported three ways:
+
+  godot/assets/voxel/<name>.png    game data map, one texel per voxel column
+                                   (seen from above):
+                                     R = height of the top voxel (voxels, 0..255)
+                                     G = material id of the top voxel (palette row)
+                                     B = baked ambient occlusion (255 = open)
+                                     A = 255 where a column exists, 0 = empty
+  godot/assets/voxel/<name>.json   size, voxel size, anchors (game px), parts
+  art/voxel/source/<name>.vox      MagicaVoxel file (editable)
+  art/voxel/source/<name>.blend    Blender scene of the bevelled voxel mesh
+  art/voxel/previews/<name>.png    Blender beauty render for review (3/4 view)
+
+The game (godot/shaders/voxel.gdshader) draws the data map with per-voxel
+bevels, height shading, cast shadows from the top-left sun, emissive
+materials and local lights, rotated freely. One shared palette
+(godot/assets/voxel/palette.png) holds every material.
+
+Axes: x = forward (ships face +x), y = left (up the image), z = up toward the
+camera. Game sprite-local coordinates: gx = x, gy = -y, centred, scaled by
+VOXEL world units per voxel.
+"""
+import json
+import math
+import os
+import struct
+
+import numpy as np
+
+VOXEL = 1.5                                   # world units per voxel (finer cuboids for PC quality)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # art/voxel
+REPO = os.path.dirname(os.path.dirname(ROOT))
+OUT = os.path.join(REPO, "godot", "assets", "voxel")
+SOURCE = os.path.join(ROOT, "source")
+PREVIEW = os.path.join(ROOT, "previews")
+
+# ------------------------------------------------------------------ palette
+# name: (sRGB hex, emissive strength, metal 0..1)
+# Ids are stable: append new materials at the end; 240+ are reserved for
+# per-object tints (asteroid minerals) resolved by the shader.
+MATERIALS = [
+    ("empty", "#000000", 0, 0),
+    ("white", "#d9dbd6", 0, 0.1),
+    ("white2", "#c3c6c3", 0, 0.1),
+    ("orange", "#e0631c", 0, 0.1),
+    ("orange2", "#b84a16", 0, 0.1),
+    ("gunmetal", "#3b4049", 0, 0.7),
+    ("gunmetal2", "#2b2f37", 0, 0.7),
+    ("steel", "#727b86", 0, 0.8),
+    ("steel2", "#5a626d", 0, 0.8),
+    ("dark", "#16191f", 0, 0.3),
+    ("glass", "#1d3a4f", 0, 0.9),
+    ("window", "#ffb547", 1.6, 0),          # glowing amber window
+    ("engine", "#57b8ff", 2.2, 0),          # electric-blue engine core
+    ("engine_rim", "#2f6fae", 0.6, 0.6),
+    ("tractor", "#3ff2d6", 1.8, 0),         # turquoise tractor emitter
+    ("laser", "#ff8a2a", 2.0, 0),           # orange mining laser tip
+    ("lamp_red", "#ff3b3b", 2.0, 0),
+    ("lamp_green", "#47ff7a", 2.0, 0),
+    ("lamp_amber", "#ffc04a", 2.0, 0),
+    ("hazard", "#e8b21c", 0, 0.1),
+    ("hazard_k", "#1c1d20", 0, 0.1),
+    ("brass", "#a87a3a", 0, 0.8),
+    ("copper", "#b5653a", 0, 0.8),
+    ("solar", "#1f3d7a", 0.15, 0.9),
+    ("solar_line", "#8fa6c8", 0, 0.9),
+    ("radiator", "#9aa3ab", 0, 0.6),
+    ("pipe", "#868e97", 0, 0.8),
+    ("teal", "#3fbfa8", 0, 0.2),            # drone accents
+    ("blue", "#3d8fdc", 0, 0.2),
+    ("rust", "#d07a45", 0, 0.2),
+    ("furnace", "#ff7a1a", 2.6, 0),         # molten furnace mouth
+    ("molten", "#ffd24a", 3.0, 0),
+    ("ore_grey", "#8a8378", 0, 0.1),        # conveyor ore
+    ("rock1", "#6e6358", 0, 0),             # asteroid rock tones (tinted per planet)
+    ("rock2", "#5b5149", 0, 0),
+    ("rock3", "#4a423b", 0, 0),
+    ("rock4", "#857a6d", 0, 0),
+    ("rock_ice", "#a9c3d6", 0, 0.2),
+    ("rock_metal", "#4a4c52", 0, 0.6),
+    ("deck", "#4c535d", 0, 0.6),
+    ("deck2", "#434951", 0, 0.6),
+    ("lamp_white", "#e8f4ff", 2.0, 0),
+    ("lamp_blue", "#4aa8ff", 2.0, 0),
+    ("teal2", "#2a8576", 0, 0.3),           # darker drone accents (trim, seams)
+    ("blue2", "#2a5f99", 0, 0.3),
+    ("rust2", "#93502c", 0, 0.3),
+    ("window_dim", "#96601e", 1.0, 0),      # softer glows for larger lit areas
+    ("engine_dim", "#2a5c88", 1.3, 0),      # (stay saturated in the game shader)
+    ("tractor_dim", "#2a9682", 1.0, 0),
+    ("ember", "#b8441a", 1.1, 0),           # refinery heat-vent slats (dimmer than furnace)
+    ("lamp_red_dim", "#8a2226", 1.0, 0),    # halos around hot nav-lamp cores
+    ("lamp_green_dim", "#1f8a48", 1.0, 0),
+]
+TINT_VEIN = 240        # tinted by the rock's primary mineral
+TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
+TINT_VEIN2 = 242       # secondary mineral
+TINT_CORE = 243        # rich ore core (revealed when mined), glowing
+M = {name: i for i, (name, *_r) in enumerate(MATERIALS)}
+M.update({"vein": TINT_VEIN, "crystal": TINT_CRYSTAL, "vein2": TINT_VEIN2, "core": TINT_CORE})
+
+
+def hex_rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def write_palette():
+    """palette.png, 256 x 2: row 0 = sRGB colour, row 1 = (emissive/4, metal, 0)."""
+    from PIL import Image
+    img = np.zeros((2, 256, 4), np.uint8)
+    for i, (name, col, emit, metal) in enumerate(MATERIALS):
+        img[0, i, :3] = hex_rgb(col)
+        img[0, i, 3] = 255
+        img[1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, "palette.png"))
+
+
+# ------------------------------------------------------------------- model
+
+
+class Model:
+    """A voxel grid. Coordinates are integer voxel indices; helpers accept
+    centred coordinates (origin at the grid centre in x and y, z from 0)."""
+
+    def __init__(self, sx, sy, sz):
+        self.g = np.zeros((sx, sy, sz), np.uint8)
+        self.sx, self.sy, self.sz = sx, sy, sz
+        self.cx, self.cy = sx / 2.0, sy / 2.0
+        self.anchors = {}
+        self.parts = {}
+        self.extra = {}
+
+    # centred float coords -> index arrays
+    def _grid(self):
+        x = np.arange(self.sx)[:, None, None] + 0.5 - self.cx
+        y = np.arange(self.sy)[None, :, None] + 0.5 - self.cy
+        z = np.arange(self.sz)[None, None, :] + 0.5
+        return x, y, z
+
+    def fill(self, mask, mat, only_empty=False, only_solid=False):
+        m = M[mat] if isinstance(mat, str) else mat
+        if only_empty:
+            mask = mask & (self.g == 0)
+        if only_solid:
+            mask = mask & (self.g != 0)
+        self.g[mask] = m
+        return self
+
+    def box(self, x0, y0, z0, x1, y1, z1, mat, **kw):
+        """Solid box between centred corners (inclusive of x0..x1 cells)."""
+        x, y, z = self._grid()
+        mask = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1) & (z >= z0) & (z <= z1)
+        return self.fill(mask, mat, **kw)
+
+    def ellipsoid(self, c, r, mat, **kw):
+        x, y, z = self._grid()
+        d = ((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2
+        return self.fill(d <= 1.0, mat, **kw)
+
+    def cylinder(self, c, r, length, axis, mat, r2=None, **kw):
+        """Cylinder (or cone frustum r -> r2) from centre c along axis 'x','y','z'
+        for `length` voxels in the positive direction."""
+        x, y, z = self._grid()
+        p = {"x": x - c[0], "y": y - c[1], "z": z - c[2]}
+        a = p[axis]
+        o = [p[k] for k in "xyz" if k != axis]
+        t = np.clip(a / max(length, 1e-6), 0, 1)
+        rr = r if r2 is None else r + (r2 - r) * t
+        mask = (a >= 0) & (a <= length) & (o[0] ** 2 + o[1] ** 2 <= rr ** 2)
+        return self.fill(mask, mat, **kw)
+
+    def polygon(self, pts, z0, z1, mat, **kw):
+        """Extrude a 2D polygon (centred x, y points) between z0 and z1."""
+        x, y, z = self._grid()
+        xs = x[:, :, 0]
+        ys = y[:, :, 0]
+        inside = np.zeros((self.sx, self.sy), bool)
+        n = len(pts)
+        for i in range(n):
+            x1, y1 = pts[i]
+            x2, y2 = pts[(i + 1) % n]
+            cond = ((y1 > ys) != (y2 > ys)) & (xs < (x2 - x1) * (ys - y1) / (y2 - y1 + 1e-9) + x1)
+            inside ^= cond
+        zz = z[0, 0, :]
+        zm = (zz >= z0) & (zz <= z1)
+        mask = inside[:, :, None] & zm[None, None, :]
+        return self.fill(mask, mat, **kw)
+
+    def paint_top(self, mask2d, mat, depth=1):
+        """Repaint the top `depth` voxels of columns where mask2d is true."""
+        h = self.heights()
+        m = M[mat] if isinstance(mat, str) else mat
+        for (i, j) in zip(*np.nonzero(mask2d & (h > 0))):
+            for k in range(depth):
+                z = h[i, j] - 1 - k
+                if z >= 0 and self.g[i, j, z]:
+                    self.g[i, j, z] = m
+        return self
+
+    def xy(self):
+        x, y, _ = self._grid()
+        return x[:, :, 0], y[:, :, 0]
+
+    def mirror_y(self):
+        """Mirror the +y half onto the -y half (symmetric hulls)."""
+        half = self.sy // 2
+        self.g[:, :half, :] = self.g[:, ::-1, :][:, :half, :]
+        return self
+
+    def carve(self, mask):
+        self.g[mask] = 0
+        return self
+
+    def heights(self):
+        occ = self.g != 0
+        top = np.where(occ.any(axis=2), self.sz - np.argmax(occ[:, :, ::-1], axis=2), 0)
+        return top
+
+    def anchor(self, name, x, y, z=0):
+        """Record an anchor at centred voxel coords (x, y): stored in game px."""
+        self.anchors.setdefault(name, []).append([round(x * VOXEL, 2), round(-y * VOXEL, 2)])
+
+    # ------------------------------------------------------------ export
+
+    def ao(self):
+        """Ambient occlusion for each column's top face: fraction of open sky
+        in a hemisphere of rays, 0..1."""
+        h = self.heights()
+        occ = self.g != 0
+        dirs = []
+        for k in range(16):
+            a = k * math.tau / 16
+            for el in (0.35, 0.8):
+                dirs.append((math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el)))
+        res = np.ones(h.shape, np.float32)
+        ii, jj = np.nonzero(h)
+        if len(ii) == 0:
+            return res
+        hits = np.zeros(len(ii), np.float32)
+        for d in dirs:
+            blocked = np.zeros(len(ii), bool)
+            for s in range(1, 7):
+                px = np.round(ii + 0.5 + d[0] * s * 1.2 - 0.5).astype(int)
+                py = np.round(jj + 0.5 + d[1] * s * 1.2 - 0.5).astype(int)
+                pz = np.round(h[ii, jj] + d[2] * s * 1.2 - 0.5).astype(int)
+                ok = (px >= 0) & (px < self.sx) & (py >= 0) & (py < self.sy) & (pz >= 0) & (pz < self.sz)
+                b = np.zeros(len(ii), bool)
+                b[ok] = occ[px[ok], py[ok], pz[ok]]
+                blocked |= b
+            hits += blocked
+        res[ii, jj] = 1.0 - hits / len(dirs)
+        return res
+
+    def data_map(self, pad=1):
+        """RGBA uint8 image (rows = -y, top row = max y), padded by `pad`."""
+        h = self.heights()
+        occ = self.g != 0
+        top = np.zeros(h.shape, np.uint8)
+        ii, jj = np.nonzero(h)
+        top[ii, jj] = self.g[ii, jj, h[ii, jj] - 1]
+        ao = self.ao()
+        img = np.zeros((self.sy + 2 * pad, self.sx + 2 * pad, 4), np.uint8)
+        # image row r corresponds to y index sy-1-r ; column c to x index c
+        body = np.stack([h, top, np.clip(ao * 255, 0, 255), np.where(h > 0, 255, 0)], axis=-1).astype(np.uint8)
+        body = body.transpose(1, 0, 2)[::-1]
+        img[pad:pad + self.sy, pad:pad + self.sx] = body
+        return img
+
+    def export(self, name, blend=True, preview=True, pad=1):
+        from PIL import Image
+        os.makedirs(OUT, exist_ok=True)
+        os.makedirs(SOURCE, exist_ok=True)
+        write_palette()
+        img = self.data_map(pad)
+        Image.fromarray(img, "RGBA").save(os.path.join(OUT, name + ".png"))
+        man = {"name": name, "voxel": VOXEL, "w": int(img.shape[1]), "h": int(img.shape[0]),
+               "pad": pad, "depth": int(self.sz), "anchors": self.anchors, "parts": self.parts}
+        man.update(self.extra)
+        with open(os.path.join(OUT, name + ".json"), "w") as f:
+            json.dump(man, f, indent=1)
+        write_vox(self.g, os.path.join(SOURCE, name + ".vox"))
+        if blend or preview:
+            try:
+                import vox_blender
+                vox_blender.build_and_render(self.g, name, save=blend, render=preview)
+            except ImportError:
+                pass
+        return man
+
+
+# --------------------------------------------------------------- .vox file
+
+
+def write_vox(grid, path):
+    """MagicaVoxel .vox (version 150) with this pipeline's palette."""
+    sx, sy, sz = grid.shape
+    ii, jj, kk = np.nonzero(grid)
+    vox = bytearray()
+    for i, j, k in zip(ii, jj, kk):
+        c = int(grid[i, j, k])
+        vox += struct.pack("<BBBB", min(i, 255), min(j, 255), min(k, 255), c if c else 1)
+    size = struct.pack("<iii", min(sx, 256), min(sy, 256), min(sz, 256))
+    xyzi = struct.pack("<i", len(ii)) + bytes(vox)
+    rgba = bytearray()
+    for idx in range(1, 257):
+        if idx < len(MATERIALS):
+            r, g, b = hex_rgb(MATERIALS[idx][1])
+        elif idx in (TINT_VEIN, TINT_VEIN2):
+            r, g, b = (220, 160, 70)
+        elif idx in (TINT_CRYSTAL, TINT_CORE):
+            r, g, b = (80, 230, 220)
+        else:
+            r, g, b = (255, 0, 255)
+        rgba += struct.pack("<BBBB", r, g, b, 255)
+
+    def chunk(cid, content, children=b""):
+        return cid + struct.pack("<ii", len(content), len(children)) + content + children
+
+    body = chunk(b"SIZE", size) + chunk(b"XYZI", xyzi) + chunk(b"RGBA", bytes(rgba))
+    data = b"VOX " + struct.pack("<i", 150) + chunk(b"MAIN", b"", body)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def read_vox(path):
+    """Load a MagicaVoxel file back into a grid (round-trip editing)."""
+    data = open(path, "rb").read()
+    pos = 8
+    size = None
+    grid = None
+    while pos < len(data):
+        cid = data[pos:pos + 4]
+        n, m = struct.unpack("<ii", data[pos + 4:pos + 12])
+        content = data[pos + 12:pos + 12 + n]
+        if cid == b"MAIN":
+            pos += 12
+            continue
+        if cid == b"SIZE":
+            size = struct.unpack("<iii", content)
+            grid = np.zeros(size, np.uint8)
+        elif cid == b"XYZI":
+            cnt = struct.unpack("<i", content[:4])[0]
+            arr = np.frombuffer(content[4:4 + cnt * 4], np.uint8).reshape(-1, 4)
+            grid[arr[:, 0], arr[:, 1], arr[:, 2]] = arr[:, 3]
+        pos += 12 + n + m
+    return grid

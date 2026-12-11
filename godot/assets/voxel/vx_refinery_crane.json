@@ -1,0 +1,10 @@
+{
+ "name": "vx_refinery_crane",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 14,
+ "pad": 1,
+ "depth": 14,
+ "anchors": {},
+ "parts": {}
+}
