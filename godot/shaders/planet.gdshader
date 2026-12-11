@@ -1,12 +1,14 @@
 shader_type canvas_item;
-// HD-2D planet. A pixel-snapped sphere (one shading sample per planet pixel,
-// so it keeps its pixel-art grain) lit like a cinematic matte painting:
-// domain-warped continents with biomes and snow-capped ranges, swirling
-// cloud decks with cyclones that cast shadows, Rayleigh-style atmospheric
-// scattering (bright cyan limb, warm terminator, soft outer glow), ocean
-// sun glint, and city lights on the night side. Gas giants get turbulent
-// sheared bands and a great storm. Used for the world planet (seen from
-// above its pole, under the ring) and for distant backdrop giants (tilted).
+// Voxel planet with an HD-2D finish. The surface and the cloud deck are built
+// from 3D voxel cells that turn with the planet: each cell takes one colour
+// and one flat face normal, with a one-pixel bevel (lit edge toward the sun,
+// dark edge away), so the world reads as stacked blocks like the voxel ships
+// and asteroids. Over that sits smooth cinematic light: Rayleigh-style
+// atmospheric scattering (bright cyan limb, warm terminator, soft outer glow),
+// cloud shadows, ring shadows, ocean sun glint and night-side city blocks.
+// Gas giants get turbulent sheared bands and a great storm. Used for the
+// world planet (seen from above its pole, under the ring) and for distant
+// backdrop giants (tilted toward the camera).
 
 uniform float res = 440.0;        // planet pixels across the quad
 uniform float body = 0.88;        // planet radius / quad half-size
@@ -35,6 +37,8 @@ uniform float storm = 1.0;        // cyclone / great-storm strength
 uniform float base_lights = 0.18; // city lights present before any clearing (inhabited worlds)
 uniform float levels = 14.0;      // light quantisation steps (pixel-art banding)
 uniform float fade = 1.0;         // overall opacity (backdrop planets)
+uniform float vox = 60.0;         // voxels per planet radius (0 = smooth)
+uniform float cloud_vox = 0.6;    // cloud voxel size relative to surface voxels (fraction of vox)
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.13));
@@ -189,6 +193,50 @@ vec3 quant(vec3 c, float n, float d) {
 	return floor(c * n + 0.5 + d * 0.6) / n;
 }
 
+
+// Cube-sphere voxel tiles: project onto the dominant cube face and cut that
+// face into an N x N grid, so blocks stay square and distort only gently
+// toward the face corners (a voxel planet, not a triangulated lattice).
+// Returns the tile centre direction; edge = distance to the nearest tile
+// border in face units, side = +1 if that border faces the light.
+vec3 vtile(vec3 p, float N, vec3 ls, out float edge, out float side, out float major) {
+	vec3 a = abs(p);
+	vec3 du;
+	vec3 dv;
+	vec3 dm;
+	if (a.x >= a.y && a.x >= a.z) {
+		dm = vec3(sign(p.x), 0.0, 0.0);
+		du = vec3(0.0, 1.0, 0.0);
+		dv = vec3(0.0, 0.0, 1.0);
+	} else if (a.y >= a.z) {
+		dm = vec3(0.0, sign(p.y), 0.0);
+		du = vec3(1.0, 0.0, 0.0);
+		dv = vec3(0.0, 0.0, 1.0);
+	} else {
+		dm = vec3(0.0, 0.0, sign(p.z));
+		du = vec3(1.0, 0.0, 0.0);
+		dv = vec3(0.0, 1.0, 0.0);
+	}
+	float m = dot(p, dm);
+	major = m;
+	vec2 uv = vec2(dot(p, du), dot(p, dv)) / m;
+	vec2 g = uv * N;
+	vec2 f = fract(g);
+	vec2 c = (floor(g) + 0.5) / N;
+	float e0 = f.x;
+	float e1 = 1.0 - f.x;
+	float e2 = f.y;
+	float e3 = 1.0 - f.y;
+	edge = e0;
+	side = -dot(ls, du);
+	if (e1 < edge) { edge = e1; side = dot(ls, du); }
+	if (e2 < edge) { edge = e2; side = -dot(ls, dv); }
+	if (e3 < edge) { edge = e3; side = dot(ls, dv); }
+	edge /= N;
+	side = side > 0.0 ? 1.0 : -1.0;
+	return normalize(dm + du * c.x + dv * c.y);
+}
+
 void fragment() {
 	vec2 cell = floor(UV * res);
 	vec2 q = ((cell + 0.5) / res) * 2.0 - 1.0;
@@ -199,19 +247,20 @@ void fragment() {
 	float st = sin(tilt);
 	vec3 Lp = vec3(L.x, L.y * ct + L.z * st, -L.y * st + L.z * ct);
 	vec3 sunset = vec3(1.0, 0.48, 0.2);
+	float sd0 = mod(seed, 17.0);
 	if (r > 1.0) {
 		// outer atmosphere: exponential glow, brightest on the sunward limb,
-		// warm where the terminator meets the limb
+		// warm where the terminator meets the limb; stepped, not dithered
 		float h = r - 1.0;
 		vec2 dir = normalize(q);
 		float side = dot(dir, normalize(L.xy + vec2(1e-4)));
 		float sunw = clamp(side * 0.6 + 0.5, 0.0, 1.0);
-		float glow = exp(-h * 38.0) * 0.95 + exp(-h * 11.0) * 0.28;
-		glow *= mix(0.18, 1.0, sunw * sunw) * atmo;
-		vec3 c = mix(rim.rgb, vec3(0.75, 0.95, 1.0), exp(-h * 60.0) * 0.6);
+		float glow = exp(-h * 34.0) * 0.9 + exp(-h * 9.0) * 0.22;
+		glow *= mix(0.2, 1.0, sunw * sunw) * atmo;
+		vec3 c = mix(rim.rgb, vec3(0.78, 0.96, 1.0), exp(-h * 50.0) * 0.6);
 		c = mix(c, sunset, smoothstep(0.55, 0.0, abs(side + 0.05)) * 0.45 * exp(-h * 25.0));
 		float a = clamp(glow, 0.0, 1.0);
-		a = floor(a * 10.0 + 0.5 + dth) / 10.0;
+		a = floor(a * 12.0 + 0.5) / 12.0;
 		COLOR = vec4(c * 1.15, a * fade);
 	} else {
 		// view-space normal, then into the planet's frame (pole tipped toward
@@ -220,9 +269,25 @@ void fragment() {
 		vec3 n = vec3(nv.x, nv.y * ct + nv.z * st, -nv.y * st + nv.z * ct);
 		L = Lp;
 		vec3 V = vec3(0.0, st, ct);
-		float pr = length(n.xy) * (n.z < 0.0 ? 2.0 : 1.0);
-		vec3 s = turn(n, TIME * spin);
-		vec3 sp = s * 2.3 + vec3(seed);
+		float rotA = TIME * spin;
+		vec3 spx = turn(n, rotA);                 // pixel point in the turning frame
+		// voxel cell: everything below is sampled at the cell centre
+		vec3 Ls = turn(L, rotA);
+		float pix = 1.0 / max(res * body * 0.5, 1.0);   // one planet pixel, in sphere units
+		float mu0 = max(nv.z, 0.25);
+		vec3 s = spx;
+		float tedge = 1e3;
+		float tside = 0.0;
+		float tmaj = 1.0;
+		if (vox > 0.0) {
+			s = vtile(spx, vox, Ls, tedge, tside, tmaj);
+		}
+		float tpx = pix / max(abs(tmaj), 0.5) / mu0;    // one pixel in face units
+		float big = step(4.0 * tpx, 1.0 / max(vox, 1.0)); // tiles wide enough to show seams
+		vec3 nvox = turn(s, -rotA);                // voxel face normal, planet frame
+		vec3 tid = floor(s * 997.0);
+		float pr = length(nvox.xy) * (nvox.z < 0.0 ? 2.0 : 1.0);
+		vec3 sp = s * 2.3 + vec3(sd0);
 		float h = 0.5;
 		float h2 = fbm(sp * 1.7 + 4.0, octs(3));
 		vec3 col = pal[0].rgb;
@@ -230,116 +295,112 @@ void fragment() {
 		float em = 0.0;
 		bool land = false;
 		bool water = false;
-		float rough = 0.0;         // extra relief for mountains
+		float rough = 0.0;
 		float gloss = 0.0;
+		float step_h = 0.0;                        // terrace height: stronger bevel on high blocks
 		if (kind == 0) {
-			// continents: domain-warped fbm so coastlines meander
 			vec3 wv = vec3(fbm(sp * 0.9 + 11.0, octs(3)), fbm(sp * 0.9 + 23.0, octs(3)), fbm(sp * 0.9 + 37.0, octs(3))) - 0.5;
 			vec3 cp = sp + wv * 1.25;
 			h = fbm(cp, octs(6));
 			float mtn = ridged(cp * 2.2 + 5.0, octs(4));
-			float lat = abs(n.z);                       // 1 at the pole (screen centre when top-down)
+			float lat = abs(nvox.z);
 			float moist = fbm(sp * 1.3 + 51.0, octs(3));
-			float cap = 0.86 + (fbm(sp * 5.0 + 2.0, octs(4)) - 0.5) * 0.12;
+			float cap = 0.935 + (fbm(sp * 5.0 + 2.0, octs(4)) - 0.5) * 0.08;
 			if (h < sea) {
-				// ocean depth gradient with a bright shelf along the coast
 				float dpt = clamp((sea - h) / 0.16, 0.0, 1.0);
-				col = mix(pal[2].rgb, pal[1].rgb, smoothstep(0.0, 0.25, dpt));
-				col = mix(col, pal[0].rgb, smoothstep(0.25, 1.0, dpt));
+				dpt = floor(dpt * 4.0) / 4.0;           // depth terraces
+				col = mix(pal[2].rgb, pal[1].rgb, smoothstep(0.0, 0.3, dpt));
+				col = mix(col, pal[0].rgb, smoothstep(0.3, 1.0, dpt));
 				water = true;
 				gloss = 1.0;
 				if (lat > cap + 0.03) {
-					col = mix(pal[7].rgb, pal[2].rgb, 0.25);  // pack ice
+					col = mix(pal[7].rgb, pal[2].rgb, 0.25);
 					water = false;
+					step_h = 0.4;
 				}
 			} else {
 				land = true;
 				float e = (h - sea) / (1.0 - sea);
-				float temp = 1.0 - lat * 0.95 - e * 0.55 + (moist - 0.5) * 0.15;
-				vec3 forest = mix(pal[3].rgb, pal[3].rgb * vec3(0.7, 0.85, 0.7), 0.4);
+				float temp = 1.0 - pow(lat, 8.0) * 0.9 - e * 0.55 + (moist - 0.5) * 0.15;
+				vec3 forest = pal[3].rgb * vec3(0.82, 0.92, 0.82);
 				vec3 grass = pal[4].rgb;
 				vec3 steppe = pal[5].rgb;
 				vec3 desert = mix(pal[6].rgb, vec3(0.86, 0.7, 0.47), 0.45);
 				vec3 tundra = mix(pal[5].rgb, vec3(0.55, 0.55, 0.5), 0.6);
-				col = mix(desert, steppe, smoothstep(0.32, 0.45, moist));
-				col = mix(col, grass, smoothstep(0.45, 0.55, moist));
-				col = mix(col, forest, smoothstep(0.56, 0.66, moist));
-				// beaches and lowland
-				col = mix(mix(pal[6].rgb, vec3(0.85, 0.8, 0.6), 0.5), col, smoothstep(0.0, 0.035, e));
-				col = mix(col, tundra, smoothstep(0.45, 0.25, temp));
-				// mountain ranges: rock then snow
-				float m = smoothstep(0.42, 0.75, mtn) * smoothstep(0.04, 0.25, e);
+				col = mix(desert, steppe, step(0.4, moist));
+				col = mix(col, grass, step(0.5, moist));
+				col = mix(col, forest, step(0.6, moist));
+				col = mix(mix(pal[6].rgb, vec3(0.85, 0.8, 0.6), 0.5), col, step(0.03, e));
+				col = mix(col, tundra, step(temp, 0.33));
+				float m = step(0.55, mtn) * step(0.08, e);
 				col = mix(col, vec3(0.46, 0.42, 0.38), m * 0.85);
 				rough = m;
-				float snow = smoothstep(0.62, 0.8, mtn * 0.6 + e * 0.6 + lat * 0.5) * smoothstep(0.1, 0.3, e) + smoothstep(0.3, 0.12, temp);
+				float snow = step(0.78, mtn * 0.6 + e * 0.7) * step(0.2, e) + step(temp, 0.2);
 				col = mix(col, pal[7].rgb, clamp(snow, 0.0, 1.0) * 0.92);
+				// per-block colour jitter, like hand-placed voxels
+				col *= 0.94 + 0.12 * hash(tid * 0.37 + 3.0);
+				step_h = 0.5 + floor(e * 4.0) * 0.25 + m * 0.5;
 				h = 0.5 + e * 0.5 + m * 0.25;
 			}
 			if (lat > cap) {
-				col = mix(col, pal[7].rgb, smoothstep(cap, cap + 0.02, lat));
+				col = pal[7].rgb * (0.95 + 0.08 * hash(tid * 0.37));
 				land = false;
 				water = false;
+				step_h = 0.6;
 			}
 		} else if (kind == 1) {
-			// cooling crust split by glowing lava channels, active calderas
 			h = fbm(sp, octs(5));
-			col = ramp(h * 1.1 + h2 * 0.2 - 0.15, 0, 4);
+			col = ramp(floor((h * 1.1 + h2 * 0.2 - 0.15) * 5.0) / 5.0, 0, 4);
 			float crack = abs(fbm(sp * 1.4 + 9.0, octs(4)) - 0.5);
-			float glow = smoothstep(0.03, 0.0, crack);
-			emit = mix(hi.rgb, pal[5].rgb, smoothstep(0.012, 0.0, crack));
+			float glow = step(crack, 0.018);
+			emit = mix(hi.rgb, pal[5].rgb, step(crack, 0.007));
 			em = glow * (0.75 + 0.25 * sin(TIME * 2.0 + h * 20.0));
 			vec3 vv = voro(sp * 1.1 + 3.0);
-			float cal = smoothstep(0.16, 0.05, vv.x) * step(0.7, vv.z);
+			float cal = step(vv.x, 0.12) * step(0.7, vv.z);
 			emit = mix(emit, pal[5].rgb, cal);
 			em = max(em, cal * (0.8 + 0.2 * sin(TIME * 3.0 + vv.z * 40.0)));
 			land = h > 0.45;
-			rough = 0.6;
+			step_h = 0.6 + floor(h * 4.0) * 0.2;
 		} else if (kind == 2) {
 			h = fbm(sp, octs(5));
-			col = ramp(h * 1.1 + 0.1, 0, 4);
-			float cr = abs(h2 - 0.5);
-			col = mix(col, pal[4].rgb, smoothstep(0.016, 0.004, cr));
+			col = ramp(floor((h * 1.1 + 0.1) * 5.0) / 5.0, 0, 4);
+			col = mix(col, pal[4].rgb, step(abs(h2 - 0.5), 0.016));
 			land = h > 0.55;
 			gloss = 0.5;
+			step_h = 0.5;
 		} else if (kind == 3) {
-			// banded giant: latitude bands sheared by turbulent jets, eddies
-			// along the band edges and one great storm
 			vec3 ts = s;
-			float colat0 = acos(clamp(n.z, -1.0, 1.0));
-			float jet = sin(colat0 * 9.0) * TIME * spin * 3.0;   // bands slide past each other
-			ts = turn(ts, jet);
-			vec3 tp = ts * 2.3 + vec3(seed);
+			float colat0 = acos(clamp(nvox.z, -1.0, 1.0));
+			ts = turn(ts, sin(colat0 * 9.0) * rotA * 3.0);
+			vec3 tp = ts * 2.3 + vec3(sd0);
 			vec3 tw = vec3(fbm(tp * vec3(2.0, 2.0, 5.0), octs(4)), fbm(tp * vec3(2.0, 2.0, 5.0) + 17.0, octs(4)), 0.0) - 0.5;
-			vec3 sw = cyclones(normalize(ts + tw * 0.06), seed + 3.0);
+			vec3 sw = normalize(ts + tw * 0.06);
 			float colat = acos(clamp(sw.z, -1.0, 1.0));
-			float turb = fbm(sw * vec3(3.0, 3.0, 11.0) + seed, octs(5));
+			float turb = fbm(sw * vec3(3.0, 3.0, 11.0) + sd0, octs(5));
 			float v = sin((colat + (turb - 0.5) * 0.35) * 14.0 + sin(colat * 5.0) * 1.3) * 0.5 + 0.5;
 			col = ramp(v * 0.8 + (turb - 0.5) * 0.5 + 0.1, 0, 5);
-			// fine streaks
-			float streak = fbm(vec3(colat * 60.0, atan(sw.y, sw.x) * 2.0, seed), octs(3));
+			float streak = fbm(vec3(colat * 60.0, atan(sw.y, sw.x) * 2.0, sd0), octs(3));
 			col *= 0.88 + streak * 0.24;
-			// great storm: an oval vortex in the southern mid-latitudes
 			float slon = atan(ts.y, ts.x);
-			vec2 so = vec2(colat - 1.95, slon - (seed * 0.7)) ;
+			vec2 so = vec2(colat - 1.95, slon - sd0 * 0.7);
 			so.y = mod(so.y + 3.14159, 6.28318) - 3.14159;
 			so *= vec2(1.0 / 0.13, 1.0 / 0.26);
-			float sd = length(so);
-			if (sd < 1.6 && storm > 0.0) {
-				float ang = atan(so.y, so.x) + sd * 3.5 - TIME * 0.6;
+			float sdist = length(so);
+			if (sdist < 1.6 && storm > 0.0) {
+				float ang = atan(so.y, so.x) + sdist * 3.5 - TIME * 0.6;
 				float sp_ = sin(ang * 2.0) * 0.5 + 0.5;
 				vec3 sc = mix(hi.rgb, hi.rgb * 0.6 + vec3(0.25, 0.1, 0.05), sp_);
-				col = mix(col, mix(sc, pal[4].rgb, smoothstep(0.8, 1.6, sd) * 0.6), smoothstep(1.6, 0.7, sd) * storm);
-				col = mix(col, col * 0.75, smoothstep(0.12, 0.0, abs(sd - 1.15)) * storm);
+				col = mix(col, mix(sc, pal[4].rgb, smoothstep(0.8, 1.6, sdist) * 0.6), smoothstep(1.6, 0.7, sdist) * storm);
+				col = mix(col, col * 0.75, smoothstep(0.12, 0.0, abs(sdist - 1.15)) * storm);
 			}
-			// polar vortex when seen from the pole
 			float ang = atan(s.y, s.x);
 			float swirl = sin(ang * 2.0 + log(max(pr, 0.01)) * 7.0 - TIME * 0.4);
 			if (pr < 0.16 && swirl > 0.2) {
 				col = mix(col, pal[0].rgb, 0.5);
 			}
 			h = turb;
+			step_h = 0.25;
 		} else if (kind == 4) {
-			// crystal facets / metal plates
 			h = fbm(sp, octs(5));
 			vec3 v = voro(sp * 1.6);
 			col = ramp(v.z * 0.75 + h * 0.35, 0, 5);
@@ -347,136 +408,146 @@ void fragment() {
 			if (v.y < 0.06) {
 				if (edge_glow > 0.5) {
 					emit = hi.rgb;
-					em = (0.6 + 0.4 * sin(TIME * 1.5 + v.z * 30.0)) * smoothstep(0.06, 0.0, v.y);
+					em = 0.6 + 0.4 * sin(TIME * 1.5 + v.z * 30.0);
 				} else {
 					col *= 0.55;
 				}
 			}
 			land = true;
+			step_h = 0.4 + v.z * 0.8;
 		} else if (kind == 5) {
 			float w = fbm(sp + vec3(fbm(sp * 1.3, octs(3))) * 1.6 + vec3(0.0, 0.0, TIME * 0.02), octs(4));
 			h = w;
-			col = ramp(w * 1.3 - 0.15, 0, 5);
-			float e = smoothstep(0.02, 0.0, abs(w - 0.5));
+			col = ramp(floor((w * 1.3 - 0.15) * 6.0) / 6.0, 0, 5);
 			emit = hi.rgb;
-			em = e * 0.9;
+			em = step(abs(w - 0.5), 0.02) * 0.9;
 			land = true;
+			step_h = 0.5;
 		} else if (kind == 6) {
 			h = fbm(sp, octs(5));
 			float dune = sin(sp.x * 7.0 + h * 9.0) * 0.5 + 0.5;
-			col = ramp(dune * 0.45 + h * 0.75 - 0.1, 0, 5);
+			col = ramp(floor((dune * 0.45 + h * 0.75 - 0.1) * 6.0) / 6.0, 0, 5);
 			land = true;
-			rough = 0.3;
+			step_h = 0.5 + floor(h * 4.0) * 0.15;
 		} else {
-			// dark crust with an auroral oval circling the magnetic pole
 			h = fbm(sp, octs(5));
-			col = ramp(h * 1.2 - 0.1, 0, 4);
-			float oval = 0.34 + (fbm(vec3(s.xy * 3.0, TIME * 0.05) + seed, 3) - 0.5) * 0.22;
+			col = ramp(floor((h * 1.2 - 0.1) * 5.0) / 5.0, 0, 4);
+			float oval = 0.34 + (fbm(vec3(s.xy * 3.0, TIME * 0.05) + sd0, 3) - 0.5) * 0.22;
 			float d = abs(pr - oval);
-			float a = smoothstep(0.045, 0.0, d);
-			emit = mix(pal[4].rgb, pal[5].rgb, smoothstep(0.02, 0.0, d));
-			em = a * (0.55 + 0.35 * sin(TIME * 1.7 + atan(n.y, n.x) * 5.0));
+			emit = mix(pal[4].rgb, pal[5].rgb, step(d, 0.018));
+			em = step(d, 0.04) * (0.55 + 0.35 * sin(TIME * 1.7 + atan(nvox.y, nvox.x) * 5.0));
 			land = true;
+			step_h = 0.5;
 		}
-		// terrain relief: bend the normal along the height field's gradient
-		vec3 nb = n;
-		float rel = relief * (1.0 + rough * 1.5);
-		if (rel > 0.0 && !water && quality > 0) {
-			float e = 0.03;
-			vec3 base = sp + vec3(0.0, 0.0, 0.0);
-			float h0 = fbm(base * 1.6, octs(4));
-			vec3 grad = vec3(fbm(base * 1.6 + vec3(e, 0.0, 0.0), octs(4)), fbm(base * 1.6 + vec3(0.0, e, 0.0), octs(4)), h0) - vec3(h0);
-			grad.z = 0.0;
-			grad /= e;
-			grad = vec3(cos(-TIME * spin) * grad.x - sin(-TIME * spin) * grad.y, sin(-TIME * spin) * grad.x + cos(-TIME * spin) * grad.y, grad.z);
-			nb = normalize(n - (grad - n * dot(grad, n)) * rel * 0.1);
-		}
-		// cloud deck: domain-warped, spiralling around cyclones, with shadows
+		// voxel bevel on the surface blocks
+		vec2 bv = vec2(tedge / tpx, tside);
+		float edge = step(bv.x, 1.0) * big;
+		// cloud deck: its own coarser voxel grid, a little above the surface
 		float cden = 0.0;
 		float cshadow = 0.0;
+		vec2 cbv = vec2(1e3, 0.0);
 		if (cloud_amt > 0.0) {
-			vec3 cs = turn(n, TIME * spin * 1.7);
-			vec3 cw = cyclones(cs, seed + 9.0);
-			vec3 cq = cw * 3.0 + vec3(seed + 20.0);
+			float crot = TIME * spin * 1.7;
+			float cvox = vox * cloud_vox;
+			vec3 cpx = turn(n, crot);
+			vec3 cLs = turn(L, crot);
+			float ce;
+			float cside;
+			float cmaj;
+			vec3 cs = cvox > 0.0 ? vtile(cpx, cvox, cLs, ce, cside, cmaj) : cpx;
+			vec3 cw = cyclones(cs, sd0 + 9.0);
+			vec3 cq = cw * 3.0 + vec3(sd0 + 20.0);
 			vec3 cwarp = vec3(fbm(cq * 0.7, octs(3)), fbm(cq * 0.7 + 5.2, octs(3)), 0.0) - 0.5;
 			float c = fbm(cq + cwarp * 1.6, octs(5));
-			// streaky along latitude: stretch noise in the azimuthal direction
-			float thr = 1.0 - cloud_amt * 0.62;
-			cden = smoothstep(thr, thr + 0.16, c);
-			// shadow: sample the deck a little way toward the sun
-			vec3 cs2 = turn(normalize(n - L * 0.035), TIME * spin * 1.7);
-			vec3 cq2 = cyclones(cs2, seed + 9.0) * 3.0 + vec3(seed + 20.0);
-			float c2 = fbm(cq2 + cwarp * 1.6, octs(4));
-			cshadow = smoothstep(thr, thr + 0.16, c2) * (1.0 - cden);
+			float thr = 0.68 - cloud_amt * 0.3;
+			cden = step(thr, c) * (c > thr + 0.08 ? 1.0 : 0.6);
+			// shadow: the deck a little way toward the sun
+			vec3 cpx2 = turn(normalize(n - L * 0.04), crot);
+			float ce2;
+			float cside2;
+			float cmaj2;
+			vec3 cs2 = cvox > 0.0 ? vtile(cpx2, cvox, cLs, ce2, cside2, cmaj2) : cpx2;
+			vec3 cq2 = cyclones(cs2, sd0 + 9.0) * 3.0 + vec3(sd0 + 20.0);
+			vec3 cwarp2 = vec3(fbm(cq2 * 0.7, octs(2)), fbm(cq2 * 0.7 + 5.2, octs(2)), 0.0) - 0.5;
+			float c2 = fbm(cq2 + cwarp2 * 1.6, octs(4));
+			cshadow = step(thr, c2) * (1.0 - step(0.01, cden));
+			if (cden > 0.0 && cvox > 0.0) {
+				float ctpx = pix / max(abs(cmaj), 0.5) / mu0;
+				cbv = vec2(ce / ctpx, cside * step(4.0 * ctpx, 1.0 / cvox));
+			}
 		}
 		// the ring casts its lanes across the planet: trace toward the sun
 		float t = (ring_h * (1.0 - tilt / 1.2) - n.z) / max(L.z, 0.05);
 		vec2 hit = n.xy + L.xy * t;
 		float rshadow = ring_density(length(hit)) * (1.0 - clear * 0.85);
-		// lighting
-		float ndl = dot(n, L);
-		float diff = clamp(dot(nb, L), 0.0, 1.0);
+		// lighting on the flat voxel face (smooth wrap keeps a soft terminator)
+		float ndl = dot(nvox, L);
+		float diff = clamp(ndl, 0.0, 1.0);
 		float wrap = clamp((ndl + 0.18) / 1.18, 0.0, 1.0);
-		float lit = mix(diff, wrap, 0.45);
+		float lit = mix(diff, wrap, 0.4);
 		lit *= 1.0 - cshadow * 0.55;
 		lit *= 1.0 - rshadow * 0.55;
-		// surface colour, then the cloud deck on top (lit by its own wrap)
-		vec3 surf = col;
-		float clit = wrap * (1.0 - rshadow * 0.5);
-		vec3 ccol = mix(cloud.rgb * vec3(0.62, 0.7, 0.82), cloud.rgb, smoothstep(0.0, 1.0, cden));
-		// warm light near the terminator
 		float term = smoothstep(0.35, 0.0, abs(ndl - 0.02));
 		vec3 sunc = mix(vec3(1.0, 0.98, 0.94), sunset, term * 0.7 * atmo);
-		vec3 shaded = surf * lit * sunc * 1.08;
-		// ambient: cool skylight on the night side
-		shaded += surf * vec3(0.03, 0.05, 0.1) * (1.0 - wrap);
-		// ocean: fresnel sky reflection and sun glint
+		vec3 shaded = col * lit * sunc * 1.08;
+		shaded += col * vec3(0.03, 0.05, 0.1) * (1.0 - wrap);
+		// block edges: lit rim toward the sun, dark seam away from it
+		if (edge > 0.0) {
+			float k = (water ? 0.0 : 1.0) * clamp(step_h, 0.2, 1.5);
+			if (bv.y > 0.0) {
+				shaded += col * 0.28 * k * wrap;
+			} else {
+				shaded *= 1.0 - 0.32 * k;
+			}
+		}
 		if (water) {
-			vec3 hv = normalize(L + V);
-			float spec = pow(max(dot(n, hv), 0.0), 220.0) * (1.0 - rshadow) * (1.0 - cshadow);
-			float fres = pow(1.0 - max(dot(n, V), 0.0), 4.0);
+			vec3 V2 = V;
+			vec3 hv = normalize(L + V2);
+			float spec = pow(max(dot(n, hv), 0.0), 180.0) * (1.0 - rshadow) * (1.0 - cshadow);
+			float fres = pow(1.0 - max(dot(nvox, V2), 0.0), 4.0);
 			shaded += rim.rgb * fres * 0.25 * wrap;
-			shaded += vec3(1.0, 0.92, 0.78) * spec * 1.6;
-			shaded += vec3(1.0, 0.92, 0.78) * pow(max(dot(n, hv), 0.0), 18.0) * 0.08 * gloss;
+			shaded += vec3(1.0, 0.92, 0.78) * step(0.3, spec) * 0.7;
+			shaded += vec3(1.0, 0.92, 0.78) * pow(max(dot(nvox, hv), 0.0), 18.0) * 0.08;
 		} else if (gloss > 0.0) {
 			vec3 hv = normalize(L + V);
-			shaded += hi.rgb * pow(max(dot(nb, hv), 0.0), 40.0) * 0.3 * gloss * (1.0 - rshadow);
+			shaded += hi.rgb * pow(max(dot(nvox, hv), 0.0), 40.0) * 0.3 * gloss * (1.0 - rshadow);
 		}
-		// civilisation: city lights on the night-side land, spreading as the ring clears
+		// civilisation: whole voxels light up on the night side
 		float cityamt = clamp(base_lights + lights, 0.0, 1.2);
-		if (land && cityamt > 0.0) {
-			float night = smoothstep(0.12, -0.12, ndl);
-			vec3 cg = sp * 38.0;
-			float cl = hash(floor(cg));
+		if (land && cityamt > 0.0 && kind == 0) {
+			float night = smoothstep(0.1, -0.1, ndl);
+			float cl = hash(tid * 0.731 + 5.0);
 			float region = fbm(sp * 3.5 + 71.0, octs(3));
-			float dens = smoothstep(0.62 - cityamt * 0.25, 0.75, region);
-			// sprawl along a network of corridors
-			float road = smoothstep(0.035, 0.0, abs(fbm(sp * 6.0 + 13.0, octs(3)) - 0.5)) * smoothstep(0.5 - cityamt * 0.2, 0.62, region);
-			float city = max(step(1.0 - dens * 0.55, cl), road * step(0.55, cl));
-			vec3 lc = cl > 0.93 ? vec3(1.0, 0.95, 0.82) : vec3(1.0, 0.68, 0.3);
-			emit = mix(emit, lc, city * night);
-			em = max(em, city * night * (1.0 - cden * 0.8));
+			float dens = smoothstep(0.64 - cityamt * 0.25, 0.8, region);
+			float road = step(abs(fbm(sp * 6.0 + 13.0, octs(3)) - 0.5), 0.03) * step(0.52 - cityamt * 0.2, region);
+			float city = max(step(1.0 - dens * 0.6, cl), road * step(0.4, cl));
+			vec3 lc = cl > 0.95 ? vec3(1.0, 0.95, 0.82) : vec3(1.0, 0.66, 0.28);
+			if (city * night > 0.5) {
+				emit = lc * (edge > 0.0 ? 0.7 : 1.0);
+				em = night * (1.0 - step(0.5, cden) * 0.8);
+			}
 		}
 		shaded = mix(shaded, emit, clamp(em, 0.0, 1.0));
-		// clouds over everything except the emissive glow
+		// clouds over everything: their own voxel faces and bevels
 		if (cden > 0.0) {
-			vec3 cl = ccol * (clit * sunc * 1.12 + vec3(0.02, 0.03, 0.06));
-			shaded = mix(shaded, cl, cden * 0.94);
+			float clit = wrap * (1.0 - rshadow * 0.5);
+			vec3 ccol = mix(cloud.rgb * vec3(0.8, 0.85, 0.92), cloud.rgb, step(0.8, cden));
+			vec3 cl = ccol * (clit * mix(vec3(1.0), sunc, 0.5) * 1.22 + vec3(0.03, 0.04, 0.08));
+			if (cbv.x < 1.0 && cbv.y != 0.0) {
+				cl = cbv.y > 0.0 ? cl + vec3(0.12) * clit : cl * 0.72;
+			}
+			shaded = mix(shaded, cl, 0.95);
 		}
-		// atmospheric scattering: haze thickens toward the limb on the day side,
-		// a thin warm band rides the terminator
+		// atmospheric scattering over the blocks
 		float mu = max(nv.z, 0.0);
 		float limb = pow(1.0 - mu, 2.2);
-		float dayhaze = smoothstep(-0.25, 0.4, ndl);
+		float dayhaze = smoothstep(-0.25, 0.4, dot(n, L));
 		vec3 sky = mix(rim.rgb, vec3(0.75, 0.93, 1.0), 0.25);
-		shaded = mix(shaded, sky * 1.1, clamp(limb * dayhaze * 0.85 + (1.0 - mu) * 0.08 * dayhaze, 0.0, 0.9) * atmo);
-		shaded += sky * pow(1.0 - mu, 6.0) * dayhaze * 0.6 * atmo;
+		shaded = mix(shaded, sky * 1.1, clamp(limb * dayhaze * 0.6 + (1.0 - mu) * 0.04 * dayhaze, 0.0, 0.8) * atmo);
+		shaded += sky * pow(1.0 - mu, 6.0) * dayhaze * 0.55 * atmo;
 		shaded += sunset * term * limb * 0.4 * atmo;
-		// night side keeps a faint cool rim of scattered light
 		shaded += rim.rgb * pow(1.0 - mu, 4.0) * 0.08 * (1.0 - dayhaze) * atmo;
-		// pixel-art treatment: quantise per channel with a light ordered dither
-		shaded = quant(max(shaded, vec3(0.0)), levels, dth);
-		// a crisp one-pixel lit rim on the sunward edge
+		shaded = quant(max(shaded, vec3(0.0)), levels, 0.0);
 		COLOR = vec4(shaded, fade);
 	}
 }

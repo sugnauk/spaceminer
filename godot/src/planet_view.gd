@@ -13,6 +13,7 @@ const BODY := 0.88          # planet radius / planet quad half-size
 const SIZE := 0.5           # planet radius as a fraction of the ring's centre-line radius
 const PARALLAX := 0.15      # fraction of camera motion the planet follows (its depth)
 const RING_H := 1.2         # ring plane height above the planet centre, in planet radii
+const VOX_PX := 36.0        # world pixels per surface voxel (matches the voxel ships and rocks)
 ## Depth layers of decorative ring debris between the planet and the play
 ## plane: [parallax, count, brightness]. Deeper = slower, smaller, hazier.
 const LAYERS := [[0.12, 900, 0.42], [0.06, 600, 0.62]]
@@ -138,6 +139,9 @@ func set_planet(i: int):
 	m.set_shader_parameter("ring_h", RING_H)
 	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
 	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
+	m.set_shader_parameter("vox", roundf(radius / VOX_PX))
+	m.set_shader_parameter("base_lights", 0.08 if kind in ["temperate", "ocean"] else 0.0)
+	m.set_shader_parameter("atmo", 0.35 if kind in ["rogue", "metallic", "crystalline"] else 1.0)
 	build_debris(p, i)
 	# ring dust: tinted by the planet's dominant mineral tones
 	var rh := roundf((float(rg.out) + 120.0) / PX) * PX
