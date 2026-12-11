@@ -334,9 +334,27 @@ func auto_recipe(building: String) -> Dictionary:
 			best = r
 	return best
 
+## Vehicles draw from the planet grid. Each one's draw grows with the size of
+## the planet's fleet (coordination overhead), so total demand rises roughly
+## with the square of fleet size: small fleets are nearly free, mass fleets
+## need many power stations or the Fleet power routing upgrade.
+const FLEET_POWER_BASE := 0.5
+const FLEET_POWER_PER_UNIT := 1.0 / 25.0
+
+func fleet_power(wi: int) -> float:
+	var base := 0.0
+	var n := 0
+	for u in g.S.worlds[wi].units:
+		if u.get("companion", false):
+			continue
+		base += float(g.db.unit(int(u.kind)).get("power", 0.0))
+		n += 1
+	var eff := maxf(0.2, 1.0 - 0.07 * int(g.S.upgrades.get("fleetPower", 0)))
+	return base * (FLEET_POWER_BASE + n * FLEET_POWER_PER_UNIT) * eff
+
 func power(wi: int) -> Vector2:
 	var supply := float(HUB_POWER)
-	var demand := 0.0
+	var demand := fleet_power(wi)
 	for b in g.S.worlds[wi].structures:
 		var p := float(g.db.struct_by_key[b.key].get("power", 0))
 		if p < 0:

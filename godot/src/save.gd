@@ -316,12 +316,14 @@ func throughput(wi: int) -> float:
 	for b in w.structures:
 		if g.db.struct_by_key[b.key].has("dropoff"):
 			dist = minf(dist, float(g.db.planets[wi].radius) * 0.3)
+	g.fleet.c_pr[wi] = g.industry.power_ratio(wi)
 	var dm: float = g.fleet.damage_mult(wi)
+	var sp_mult: float = 0.5 + 0.5 * g.fleet.c_power(wi)
 	for u in w.units:
 		var sp: Dictionary = g.db.unit(int(u.kind))
 		mine += float(sp.dmg) * dm / hp_per_ore
 		if int(sp.cap) > 0:
-			haul += float(g.fleet.capacity(u)) * float(sp.spd) / (2.0 * dist + 200.0)
+			haul += float(g.fleet.capacity(u)) * float(sp.spd) * sp_mult / (2.0 * dist + 200.0)
 		if sp.role == "refiner":
 			haul += 1000.0
 	return minf(mine, haul)

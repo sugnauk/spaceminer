@@ -98,7 +98,8 @@ UP = [
  dict(key="tractor", name="Tractor emitters", desc="+24 tractor reach and +15% pull throughput.", base=100, grow=1.65, max=10),
  dict(key="range", name="Beam optics", desc="+24 weapon range per level.", base=100, grow=1.65, max=10),
  dict(key="refine", name="Sales network", desc="+8% sale revenue per level, fleet-wide.", base=240, grow=1.85, max=12),
- dict(key="droneTech", name="Drone engineering", desc="+25% autonomous mining damage per level.", base=300, grow=1.8, max=12),
+ dict(key="droneTech", name="Drone engineering", desc="+35% autonomous mining damage per level.", base=300, grow=1.6, max=15),
+ dict(key="fleetPower", name="Fleet power routing", desc="-7% vehicle power draw per level.", base=500, grow=1.7, max=8),
  dict(key="fuel", name="Fuel tanks", desc="+40% fuel capacity per level. Refuel free at the station.", base=70, grow=1.6, max=10),
 ]
 
@@ -217,21 +218,21 @@ HULLS = [
 
 # Autonomous vehicles. Legacy indices 0-9 preserved. size = sprite length in world units.
 UNITS = [
- dict(key="drone", name="Mining drone", role="miner", desc="Cuts small and medium rocks into loose ore.", price=420, grow=1.38, spd=205, dmg=17, cap=0, color="#76e4ca", pref="small"),
- dict(key="collector", name="Collector drone", role="collector", desc="Collects floating ore and returns it to a drop-off.", price=340, grow=1.38, spd=225, dmg=0, cap=16, color="#6fbcff"),
- dict(key="robot", name="Surface robot", role="robot", desc="Lands on a rock and strips its surface, spilling ore.", price=1100, grow=1.45, spd=137, dmg=40, cap=0, color="#f6a573", robot="surface"),
- dict(key="shuttle", name="Cargo shuttle", role="transport", desc="Collects ore and accepts transfers from miners in the field.", price=950, grow=1.42, spd=185, dmg=0, cap=60, color="#e1cf82"),
- dict(key="barge", name="Mining barge", role="minehauler", desc="Mines and carries its own ore; unloads into transports.", price=1200, grow=1.52, spd=112, dmg=120, cap=75, color="#bc9ef9", pref="medium"),
- dict(key="freighter", name="Heavy freighter", role="transport", desc="Huge field transport and collector.", price=2200, grow=1.52, spd=145, dmg=0, cap=220, color="#82c6b3", needs="dronefab"),
- dict(key="crusher", name="Asteroid crusher", role="capital", desc="Swallows fragments whole and grinds large rocks with drum cutters.", price=5400, grow=1.6, spd=100, dmg=350, cap=180, color="#f48389", needs="shipyard", pref="large"),
- dict(key="carrier", name="Drone carrier", role="capital", desc="Launches its own drone wing and mines large rocks.", price=11000, grow=1.65, spd=125, dmg=650, cap=320, color="#f4d894", needs="shipyard", pref="large"),
- dict(key="refinery", name="Refinery ship", role="refiner", desc="Collects ore and refines it in place; no return trips.", price=3800, grow=1.55, spd=125, dmg=0, cap=90, color="#f3b778", needs="dronefab"),
- dict(key="excavator", name="Planetary excavator", role="capital", desc="Wide-area extraction arm with immense storage.", price=18000, grow=1.75, spd=85, dmg=1200, cap=700, color="#eaa3ff", research="industrial", needs="shipyard", pref="large"),
- dict(key="deeprobot", name="Deep-core driller", role="robot", desc="Drills deep: works through hard rocks and formation cores.", price=900, grow=1.5, spd=120, dmg=70, cap=0, color="#ffcf6a", robot="deep", research="deep_drill", needs="dronefab"),
- dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", research="titan", needs="dronefab"),
- dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, spd=40, dmg=900, cap=900, color="#b8f0ff", research="platforms", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
- dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, spd=170, dmg=0, cap=360, color="#d8e6a0", research="logistics1", needs="dronefab", hauler=1),
- dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, spd=260, dmg=0, cap=0, color="#9be37a", research="refuel", tank=120),
+ dict(key="drone", name="Mining drone", role="miner", desc="Cuts small and medium rocks into loose ore.", price=420, grow=1.38, power=0.4, spd=205, dmg=17, cap=0, color="#76e4ca", pref="small"),
+ dict(key="collector", name="Collector drone", role="collector", desc="Collects floating ore and returns it to a drop-off.", price=340, grow=1.38, power=0.3, spd=225, dmg=0, cap=16, color="#6fbcff"),
+ dict(key="robot", name="Surface robot", role="robot", desc="Lands on a rock and strips its surface, spilling ore.", price=1100, grow=1.45, power=0.8, spd=137, dmg=40, cap=0, color="#f6a573", robot="surface"),
+ dict(key="shuttle", name="Cargo shuttle", role="transport", desc="Collects ore and accepts transfers from miners in the field.", price=950, grow=1.42, power=0.6, spd=185, dmg=0, cap=60, color="#e1cf82"),
+ dict(key="barge", name="Mining barge", role="minehauler", desc="Mines and carries its own ore; unloads into transports.", price=1200, grow=1.52, power=1.2, spd=112, dmg=120, cap=75, color="#bc9ef9", pref="medium"),
+ dict(key="freighter", name="Heavy freighter", role="transport", desc="Huge field transport and collector.", price=2200, grow=1.52, power=1.5, spd=145, dmg=0, cap=220, color="#82c6b3", needs="dronefab"),
+ dict(key="crusher", name="Asteroid crusher", role="capital", desc="Swallows fragments whole and grinds large rocks with drum cutters.", price=5400, grow=1.6, power=3, spd=100, dmg=350, cap=180, color="#f48389", needs="shipyard", pref="large"),
+ dict(key="carrier", name="Drone carrier", role="capital", desc="Launches its own drone wing and mines large rocks.", price=11000, grow=1.65, power=5, spd=125, dmg=650, cap=320, color="#f4d894", needs="shipyard", pref="large"),
+ dict(key="refinery", name="Refinery ship", role="refiner", desc="Collects ore and refines it in place; no return trips.", price=3800, grow=1.55, power=2.5, spd=125, dmg=0, cap=90, color="#f3b778", needs="dronefab"),
+ dict(key="excavator", name="Planetary excavator", role="capital", desc="Wide-area extraction arm with immense storage.", price=18000, grow=1.75, power=6, spd=85, dmg=1200, cap=700, color="#eaa3ff", research="industrial", needs="shipyard", pref="large"),
+ dict(key="deeprobot", name="Deep-core driller", role="robot", desc="Drills deep: works through hard rocks and formation cores.", price=900, grow=1.5, power=1, spd=120, dmg=70, cap=0, color="#ffcf6a", robot="deep", research="deep_drill", needs="dronefab"),
+ dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, power=2, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", research="titan", needs="dronefab"),
+ dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, power=10, spd=40, dmg=900, cap=900, color="#b8f0ff", research="platforms", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
+ dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, power=1.2, spd=170, dmg=0, cap=360, color="#d8e6a0", research="logistics1", needs="dronefab", hauler=1),
+ dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, power=0.4, spd=260, dmg=0, cap=0, color="#9be37a", research="refuel", tank=120),
 ]
 
 STRUCTURES = [
