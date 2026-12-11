@@ -1,0 +1,22 @@
+{
+ "name": "vx_war_pdturret",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {
+  "muzzle": [
+   [
+    10.5,
+    -1.5
+   ],
+   [
+    10.5,
+    1.5
+   ]
+  ]
+ },
+ "parts": {}
+}

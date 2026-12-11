@@ -95,6 +95,29 @@ MATERIALS = [
     ("ember", "#b8441a", 1.1, 0),           # refinery heat-vent slats (dimmer than furnace)
     ("lamp_red_dim", "#8a2226", 1.0, 0),    # halos around hot nav-lamp cores
     ("lamp_green_dim", "#1f8a48", 1.0, 0),
+    # --- factions (concept sheets factions_a..d) ---
+    ("cyan", "#5ce8ff", 2.0, 0),            # player utility glow (true cyan)
+    ("cyan_dim", "#2a8fa8", 1.1, 0),
+    ("red", "#b3122a", 0, 0.3),             # Vharr armour
+    ("red2", "#7a0c1e", 0, 0.4),
+    ("red_dark", "#2a0a10", 0, 0.5),
+    ("red_glow", "#ff2a3a", 2.4, 0),        # Vharr emissive
+    ("red_glow_dim", "#9a1424", 1.2, 0),
+    ("ivory", "#e6dcc4", 0, 0.1),           # Concord armour
+    ("ivory2", "#c9bc9e", 0, 0.15),
+    ("gold", "#d6a03a", 0, 0.85),
+    ("gold2", "#9c6f24", 0, 0.85),
+    ("teal_glow", "#3cf0e0", 2.2, 0),       # Concord emissive
+    ("teal_glow_dim", "#1f9a92", 1.1, 0),
+    ("olive", "#5d6236", 0, 0.3),           # Rustbanner armour
+    ("olive2", "#40452a", 0, 0.35),
+    ("ochre", "#b9822e", 0, 0.4),
+    ("ochre2", "#7f5620", 0, 0.45),
+    ("rusty", "#7a4128", 0, 0.5),
+    ("banner", "#3f6b3a", 0, 0.05),         # cloth banners
+    ("green_glow", "#3cff8a", 2.2, 0),      # Rustbanner emissive
+    ("green_glow_dim", "#1f9a52", 1.1, 0),
+    ("plasma", "#ffd9a0", 2.8, 0),          # muzzle flash / plasma cores
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
