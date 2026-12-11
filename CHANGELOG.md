@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.15.0 (2026-12-11)
+
+- Drone racing is now real 3D: your drone, the three rivals and the asteroids are 3D voxel models in a chase view, rendered at a chunky pixel resolution. It runs lighter than the old view. The old sprite-scaled view is still a switch in the racing window.
+- The planet behind the circuit is a real lit globe with an atmosphere and a ring, instead of a flat disc.
+- Racing fees, drone prices and prizes now grow with your corporation's lifetime earnings, and each race pays at the stakes it launched with.
+- The starting grid is spaced out so the rivals no longer block your view at the start.
+
 ## v0.14.0 (2026-12-11)
 
 - Softer, glassier interface click, plus new sounds for opening and closing windows, notifications, alerts and the title screen swoop.
