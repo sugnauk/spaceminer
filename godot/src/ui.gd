@@ -1666,7 +1666,7 @@ func build_colonies():
 	body.add_child(header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
 		var lock: String = co.found_lock(wi)
-		body.add_child(lbl("Founding costs %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost()), 8, C_TEXT))
+		body.add_child(lbl("Founding costs %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost(wi)), 8, C_TEXT))
 		for t in co.ORDER:
 			var d: Dictionary = co.TEMPLATES[t]
 			var b := btn("Found a " + str(d.name) + " " + str(co.FORM_NAMES[co.FORMS[t]]), func(): co.found(wi, t), lock != "", lock if lock != "" else str(d.desc), 8)
@@ -1728,7 +1728,7 @@ func build_colonies():
 		body.add_child(btn("Apply these settings to the %d other colon%s in this system" % [others, "y" if others == 1 else "ies"], func(): co.apply_region(wi), others <= 0, "Regional administration: one set of policies for the whole system.", 8))
 		if st == 1:
 			var hl: String = co.hub_lock(wi)
-			body.add_child(btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost()), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
+			body.add_child(btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
 	body.add_child(header("YOUR SETTLEMENTS"))
 	var any := false
 	for k in range(g.S.worlds.size()):

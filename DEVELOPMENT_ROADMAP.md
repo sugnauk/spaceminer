@@ -197,6 +197,14 @@ Code: `src/galaxy_gen.gd` (seeded generation, pure data), `src/galaxy.gd` (fog, 
 - `src/discoveries.gd`: 8 seeded points of interest per world (derelict, cache, vein), positions from the planet seed, found ids saved in `w.pois_found`, so old saves need no migration.
 - Dev flags: `--poi N`, `--farside`.
 
+## Balance pass (after v0.10)
+
+- Probe: `godot --headless --path godot -- --smoke --balance [--income]` prints opening-hour income, colony growth and payback by planet and template, raid sizes and timing by escalation, incursion waves and milestone rewards (`src/balance_probe.gd`).
+- Baseline: about 120K CR is earned in the first hour on Terra.
+- Colonies: growth 0.001/s logistic (hub size around 50 min, full around 90 min). Tax per person is 0.004, 0.006 or 0.009 by policy, times 1 + 0.15 x planet rank. Cost is 90K x 1.6^colonies x (1 + rank)^0.7. Payback runs from about 75 min (Terra, commercial) to 3 h (later planets).
+- Raids: size = min(2500(1+e)^1.6, 3000(1+e)^1.3 + half the local treasury), with home space paying any shortfall. The first raid comes after 600/(1+0.15e) s, then every 600 to 1000/(1+0.15e) s.
+- Incursion at escalation 5; waves of 25K, 50K and 100K x (1 + 0.25e). Faction spread: Vharr 40 min, Rustbanner 60 min and Concord 80 min per sector.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.

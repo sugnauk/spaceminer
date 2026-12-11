@@ -633,6 +633,12 @@ func raid_civilians(wi: int, w: Dictionary, s: Dictionary, dt: float):
 	if wi == int(g.S.current) and taken > 0:
 		g.notify("%s raiders stole %d ore from a %s" % [g.factions.def(str(s.fac)).short, taken, g.db.unit(int(best.kind)).name], g.factions.color(str(s.fac)))
 
+## A raid's value in credits: grows with escalation, topped up from the
+## faction's local treasury, and capped.
+func raid_size(fac: String) -> float:
+	var esc := escalation()
+	return minf(2500.0 * pow(1.0 + esc, 1.6), 3000.0 * pow(1.0 + esc, 1.3) + budget(fac, 0.5))
+
 ## How much a faction can spend on an attack.
 func budget(fac: String, share: float) -> float:
 	return float(g.factions.econ(fac).credits) * share
@@ -691,24 +697,28 @@ func step_raids(wi: int, dt: float):
 		w.erase("raid")
 		return
 	if not w.has("raid"):
-		w.raid = {"t": 360.0 / (1.0 + escalation() * 0.3), "warned": false}
+		w.raid = {"t": 600.0 / (1.0 + escalation() * 0.15), "warned": false}
 	var r: Dictionary = w.raid
 	r.t = float(r.t) - dt
 	if not r.warned and float(r.t) <= WARNING:
 		r.warned = true
 		r.fac = foes[randi() % foes.size()]
-		r.size = minf(budget(str(r.fac), 0.5), 2500.0 * pow(1.0 + escalation(), 1.6))
+		# raids are funded from the faction's home space: its treasury here
+		# tops them up, but a raid never needs local income to launch
+		r.size = raid_size(str(r.fac))
 		r.at = raid_origin(wi, str(r.fac))
 		if true:
 			alert("%s raid inbound at %s in %ds" % [g.factions.def(str(r.fac)).name, g.db.planets[wi].name, int(r.t)], g.factions.color(str(r.fac)))
 	if float(r.t) <= 0.0:
 		var n := 0
 		if r.has("fac") and raids_allowed(str(r.fac), wi):
+			var fe: Dictionary = g.factions.econ(str(r.fac))
+			fe.credits = maxf(float(fe.credits), float(r.size))  # home space pays the rest
 			n = launch(wi, str(r.fac), float(r.size), r.at, true)
 			if n > 0:
 				allies_defend(wi)
 		g.S.stats["raids"] = int(g.S.stats.get("raids", 0)) + (1 if n > 0 else 0)
-		w.raid = {"t": randf_range(300.0, 600.0) / (1.0 + escalation() * 0.3), "warned": false}
+		w.raid = {"t": randf_range(600.0, 1000.0) / (1.0 + escalation() * 0.15), "warned": false}
 
 ## Allies (stage 4 alliance treaties) send a small defence wing.
 func allies_defend(wi: int):

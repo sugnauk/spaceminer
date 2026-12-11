@@ -29,6 +29,10 @@ func fresh():
 	g.ship.compute()
 
 func run():
+	if "--balance" in OS.get_cmdline_user_args():
+		preload("res://src/balance_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--measure" in OS.get_cmdline_user_args():
 		fresh()
 		measure_clear()
@@ -1215,6 +1219,7 @@ func test_colonies():
 	ok(float(co.colony(0).funds) > 0.0, "the colony keeps a share of taxes as its budget")
 	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
 	g.S.stock[39] = 0
+	co.colony(0).pop = 2000.0
 	for i in range(1200):
 		co.step(0, 1.0)
 	ok(float(co.colony(0).get("met", 1.0)) < 0.5, "without Fuel cells the colony goes short")
@@ -1307,7 +1312,7 @@ func test_colonies():
 	for s in secs:
 		if str(s.owner) == "":
 			empty0 += 1
-	co.step_expansion(vp, 2000.0)
+	co.step_expansion(vp, 2500.0)
 	var empty1 := 0
 	for s in secs:
 		if str(s.owner) == "":
