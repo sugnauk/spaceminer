@@ -37,11 +37,13 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_perf, test_stress, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--galaxy-only" in OS.get_cmdline_user_args():
 		suites = [test_galaxy_stage6]
+	if "--perf-only" in OS.get_cmdline_user_args():
+		suites = [test_perf]
 	for s in suites:
 		fresh()
 		s.call()
@@ -1768,3 +1770,30 @@ func test_ui_kit():
 	var skin: Theme = Style.skin(base, Style.EXCHANGE)
 	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
 	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")
+
+## Performance pass: baked caches stay in sync with the art, and the loader
+## does its work and then goes idle.
+func test_perf():
+	var VW = preload("res://src/voxel_world.gd")
+	var same := true
+	for k in range(VW.ROCK_VARIANTS):
+		var a: Dictionary = VW.load_volume(k)
+		var b: Dictionary = VW.decode_volume(k)
+		for key in ["s", "z", "top", "bot", "tmat", "mat", "top_max"]:
+			if a.get(key) != b.get(key):
+				same = false
+	ok(same, "Baked rock volumes match their volume textures (run tools/bake_volumes.gd)")
+	ok(g.loader != null and g.loader.all_sprites.size() > 100, "Loader finds the voxel sprite manifests")
+	ok(not g.loader.busy(), "Loader is idle when nothing was asked for")
+	var vw = VW.new(g)
+	g.vworld = vw
+	g.loader.want_rocks(int(g.S.current))
+	g.loader.want_sprite("vx_station")
+	ok(g.loader.busy(), "Loader queues the planet's rock images and art")
+	g.loader.finish()
+	ok(not g.loader.busy() and vw.rock_cache.size() > 0 and vw.layer.sprites.get("vx_station") != null, "Loader finishes rock images and sprites")
+	var r: Dictionary = g.S.worlds[int(g.S.current)].rocks[0]
+	ok(vw.rock_tex(r)[0] != null, "Rock images come from the loader's cache")
+	g.vworld = null
+	vw.layer.free()
+	vw.fx.free()
