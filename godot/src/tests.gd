@@ -1768,3 +1768,31 @@ func test_ui_kit():
 	var skin: Theme = Style.skin(base, Style.EXCHANGE)
 	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
 	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")
+	var in_hub := true
+	for tb in g.ui.TABS:
+		in_hub = in_hub and g.ui.hub_of(tb[0]) != ""
+	ok(in_hub, "Every command window belongs to a command hub")
+	# shopping is in person only: away from an exchange buy buttons hide
+	if g.exchange != null:
+		var was: bool = g.exchange.shop_anywhere
+		g.exchange.shop_anywhere = false
+		if not g.exchange.can_buy():
+			var b: Button = g.ui.shop_gate(Button.new(), "outfit", true)
+			ok(not b.visible, "Buy buttons are hidden away from an exchange")
+			var f: Button = g.ui.shop_gate(Button.new(), "gear", false)
+			ok(f.visible, "Fitting owned gear works anywhere")
+			b.free()
+			f.free()
+			g.ui.open("guide")
+			ok(g.ui.body.get_child_count() > 2, "Buyer's guide lists recommendations")
+			g.ui.open("shipyard")
+			var hulls_shown := 0
+			for i in range(g.db.data.HULLS.size()):
+				if g.S.hull_owned.has(i):
+					hulls_shown += 1
+			ok(hulls_shown >= 1, "Shipyard still shows owned hulls")
+			g.ui.close()
+		g.exchange.shop_anywhere = was
+	g.ui.toggle("market")
+	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "exchange", "K opens the Exchange hub at the buyer's guide")
+	g.ui.close()
