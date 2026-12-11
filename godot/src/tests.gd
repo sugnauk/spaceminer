@@ -37,7 +37,7 @@ func run():
 	var t0 := Time.get_ticks_msec()
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_perf, test_stress, test_autoplay]
+		test_galaxy, test_fuel, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_stress, test_perf, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--galaxy-only" in OS.get_cmdline_user_args():
