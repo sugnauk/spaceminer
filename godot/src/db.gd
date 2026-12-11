@@ -111,6 +111,17 @@ func rank(pi: int) -> float:
 func res(i: int) -> Dictionary:
 	return data.RES[i]
 
+## Money ores always sell for credits; everything else is a crafting material.
+func is_money(i: int) -> bool:
+	return str(data.RES[i].get("use", "craft")) == "money"
+
+## Crafting tier 1..5 (Iron, Titanium, Cobalt, Iridium, Exotic); 0 for money ores.
+func tier(i: int) -> int:
+	return int(data.RES[i].get("tier", 0))
+
+func tier_name(t: int) -> String:
+	return str(data.TIER_NAMES[clampi(t, 0, data.TIER_NAMES.size() - 1)])
+
 func rarity_name(i: int) -> String:
 	return data.RARITY[int(data.RES[i].rarity)]
 

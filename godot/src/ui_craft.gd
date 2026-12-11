@@ -1,0 +1,172 @@
+extends RefCounted
+## Craft & goals panel at the top of the Industry window: the goal list, the
+## selected goal's full recipe tree (what is in stock, what is missing, where
+## it comes from), the "Make it" production order and the recipe book.
+## Built with the helpers in ui.gd; the data comes from goals.gd.
+
+var g
+var pick := ""            # goal shown in the tree (defaults to the current goal)
+var book_open := false
+
+func _init(game):
+	g = game
+
+func build(body: VBoxContainer):
+	var ui = g.ui
+	var goals = g.goals
+	var cl: Dictionary = goals.corp_level()
+	var lv: Control = ui.bar(220, 8, ui.C_CYAN)
+	lv.value = float(cl.frac)
+	ui.add_live(lv, func(): return float(goals.corp_level().frac))
+	lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var lvt: Label = ui.lbl("", 8, ui.C_TEXT)
+	ui.add_live(lvt, func():
+		var c: Dictionary = goals.corp_level()
+		return "%s / %s XP   next: %s" % [g.fmt(c.xp), g.fmt(c.next), goals.reward_text(goals.level_reward(int(c.level)))])
+	var lvl: Label = ui.lbl("CORP LV %d" % int(cl.level), 16, ui.C_CYAN)
+	ui.add_live(lvl, func(): return "CORP LV %d" % int(goals.corp_level().level))
+	body.add_child(ui.hbox([lvl, lv, lvt]))
+	body.add_child(ui.header("Craft & goals"))
+	var keys: Array = goals.candidates()
+	var cur: String = goals.current_key()
+	if pick == "" or not keys.has(pick):
+		pick = cur
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	body.add_child(row)
+	# goal list
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 250
+	row.add_child(left)
+	if keys.is_empty():
+		left.add_child(ui.wrap_lbl("No open goals right now. Chart the galaxy for jump permits, survey a megastructure or pick a craft order from the recipe book below.", 8, ui.C_DIM, 240))
+	for k in keys:
+		var d: Dictionary = goals.goal_def(k)
+		var p: Dictionary = goals.plan(k)
+		var mark := "▶ " if k == cur else ""
+		var tag := "  READY" if p.get("ready", false) else "  %d%%" % int(float(p.get("frac", 0.0)) * 100.0)
+		var b: Button = ui.btn(mark + str(d.title) + tag + "\n" + str(d.sub) + " · +" + g.fmt(float(d.xp)) + " XP", func(): pick = k, false, "Show this goal's recipe tree", 8)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(250, 34)
+		if k == pick:
+			b.add_theme_color_override("font_color", ui.C_ACC)
+		left.add_child(b)
+	# recipe tree for the picked goal
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(right)
+	if pick == "":
+		return
+	var plan: Dictionary = goals.plan(pick)
+	if plan.is_empty():
+		return
+	var def: Dictionary = plan.def
+	var pb: Control = ui.bar(260, 8, ui.C_GOOD if plan.ready else ui.C_GOLD)
+	pb.value = float(plan.frac)
+	pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right.add_child(ui.hbox([ui.lbl(str(def.title), 16, ui.C_GOLD), pb, ui.lbl("%d%%" % int(plan.frac * 100.0), 8, ui.C_TEXT)]))
+	for n in plan.items:
+		add_node(right, n)
+	if float(def.credits) > 0.0:
+		var ok: bool = plan.credits_ok
+		right.add_child(ui.lbl(("✓ " if ok else "○ ") + g.fmt(float(def.credits)) + " CR" + ("" if ok else "  (have " + g.fmt(float(g.S.credits)) + ")"), 8, ui.C_GOOD if ok else ui.C_TEXT))
+	for l in plan.locks:
+		var lk: Label = ui.lbl("! " + str(l), 8, ui.C_BAD)
+		if str(l).begins_with("Buy a") and g.exchange != null:
+			right.add_child(ui.hbox([lk, ui.btn("Route to Station Modules", func(): g.exchange.route_to("modules"), false, "Autopilot to the exchange's module shop", 8)]))
+		elif str(l).begins_with("Research"):
+			right.add_child(ui.hbox([lk, ui.btn("Open Research", func(): ui.open("research"), false, "", 8)]))
+		else:
+			right.add_child(lk)
+	# actions
+	var acts := HBoxContainer.new()
+	right.add_child(ui.spacer(4))
+	right.add_child(acts)
+	var running: bool = goals.running() and str(goals.state().goal) == pick
+	if plan.ready:
+		var fb: Button = ui.btn("✓ FINISH: " + str(def.title), func(): goals.complete(pick), false, "Everything is in stock", 16)
+		fb.add_theme_color_override("font_color", ui.C_GOOD)
+		acts.add_child(fb)
+	elif running:
+		acts.add_child(ui.btn("■ Stop order", func(): goals.toggle_run(), false, "Plants go back to their usual Auto choice", 16))
+	else:
+		var mb: Button = ui.btn("▶ MAKE IT", func():
+			goals.set_goal(pick, true)
+			g.notify("Production order: " + str(def.title) + ". Auto plants now work on it.", Color("#ffd27a")), false,
+			"Plants on Auto work through this chain, ore it needs is kept instead of sold, and it finishes by itself when everything is in stock", 16)
+		mb.add_theme_color_override("font_color", ui.C_ACC)
+		acts.add_child(mb)
+	if pick.begins_with("gear:"):
+		acts.add_child(ui.btn("Open bench [X]", func(): g.rewards.open_bench(pick.substr(5)), false, "Show it on the crafting bench", 8))
+	if pick != str(goals.state().goal):
+		acts.add_child(ui.btn("Track in HUD", func(): goals.set_goal(pick, false), false, "Show this goal in the HUD tracker", 8))
+	for r in plan.raws:
+		acts.add_child(ui.btn("Send drones for " + str(g.db.res(int(r)).name), func(): goals.send_drones(int(r)), false, "Alpha fleet prefers this ore (" + str(int(plan.raws[r])) + " short)", 8))
+	var eta: float = goals.eta(plan)
+	if eta > 0.0:
+		acts.add_child(ui.lbl("   ETA ≈ %d:%02d of plant time" % [int(eta) / 60, int(eta) % 60], 8, ui.C_DIM))
+	if running:
+		right.add_child(ui.wrap_lbl("Order running: plants on Auto make this chain first, and ore it needs is kept instead of sold. It finishes by itself.", 8, ui.C_CYAN, 520))
+	# recipe book
+	body.add_child(ui.btn(("▼ " if book_open else "► ") + "Recipe book", func(): book_open = not book_open, false, "Every recipe, and craft orders", 8))
+	if book_open:
+		build_book(body)
+
+func add_node(box: VBoxContainer, n: Dictionary):
+	var ui = g.ui
+	var res := int(n.res)
+	var nm := str(g.db.res(res).name)
+	var done := int(n.short) <= 0
+	var col: Color = ui.C_GOOD if done else (ui.C_BAD if str(n.lock) != "" else (ui.C_GOLD if n.made else ui.C_TEXT))
+	var where := ""
+	if not done:
+		if n.made and not n.recipe.is_empty():
+			where = "%s · %ss each" % [str(g.db.struct_by_key[n.recipe.building].name), str(n.recipe.time)]
+		elif not n.made:
+			where = "mine it" + (" · found on " + spots(res) if spots(res) != "" else "")
+	var pad := Control.new()
+	pad.custom_minimum_size.x = 16.0 * int(n.depth)
+	var l: Label = ui.lbl(("✓ " if done else "○ ") + "%s  %d/%d" % [nm, int(n.have), int(n.need)], 8, col)
+	l.custom_minimum_size.x = 190
+	var b: Control = ui.bar(70, 5, col)
+	b.value = float(n.have) / maxf(1.0, float(n.need))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(ui.hbox([pad, l, b, ui.lbl("  " + where, 8, ui.C_DIM)]))
+	for k in n.kids:
+		add_node(box, k)
+
+## Open planets whose belts carry this ore (first two).
+func spots(res: int) -> String:
+	var out: Array = []
+	for pi in range(mini(int(g.S.unlocked), g.db.planets.size())):
+		if g.db.planets[pi].get("resources", []).has(res) or g.db.planets[pi].get("resources", []).has(float(res)):
+			out.append(str(g.db.planets[pi].name))
+			if out.size() >= 2:
+				break
+	return ", ".join(out)
+
+func build_book(body: VBoxContainer):
+	var ui = g.ui
+	var grid := GridContainer.new()
+	grid.columns = 2
+	for r in g.db.data.RECIPES:
+		var outs: Array = []
+		var res := -1
+		for k in r.out:
+			outs.append(str(g.db.res(int(k)).name))
+			res = int(k)
+		var unlocked: bool = not r.has("research") or g.has_tech(r.research)
+		var txt: String = ", ".join(outs) + "  ←  " + g.db.mats_text(r.inp)
+		var info: Label = ui.lbl(txt, 8, ui.C_TEXT if unlocked else ui.C_DIM)
+		info.custom_minimum_size.x = 360
+		var act: Control
+		if not unlocked:
+			act = ui.lbl("🔒 research " + str(g.db.tech_by_key[r.research].name), 8, ui.C_DIM)
+		else:
+			var h := HBoxContainer.new()
+			for n in [5, 20]:
+				h.add_child(ui.btn("Make %d" % n, func(): g.goals.craft_order(res, int(g.S.stock[res]) + n), false, "Craft order: plants on Auto make %d more %s" % [n, ", ".join(outs)], 8))
+			act = h
+		grid.add_child(info)
+		grid.add_child(act)
+	body.add_child(grid)

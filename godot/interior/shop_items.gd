@@ -61,7 +61,7 @@ func gear_index(slot: String) -> int:
 	var list: Array = g.db.data.EQUIPMENT[slot]
 	var owned: Array = g.S.owned[slot]
 	for i in range(list.size()):
-		if not owned.has(i):
+		if not owned.has(i) and not list[i].get("craft", 0):     # craft-only gear comes from the bench
 			return i
 	return list.size() - 1
 
@@ -79,6 +79,11 @@ func info(item: Dictionary) -> Dictionary:
 					var lvl := int(g.S.upgrades[item.key])
 					d.name = "%s  Lv %d" % [u.name, lvl + 1]
 					d.desc = str(u.desc)
+					var um: Dictionary = g.upgrade_mats(lvl)
+					if not um.is_empty() and lvl < int(u.max):
+						d.desc += " Also needs " + g.db.mats_text(um) + "."
+						if not g.industry.can_pay(0.0, um):
+							d.lock = g.industry.missing_text(0.0, um)
 					d.price = float(g.price(u.base, u.grow, lvl))
 					if lvl >= int(u.max):
 						d.lock = "Fully upgraded"
