@@ -248,9 +248,43 @@ func test_delivery():
 	ok(int(g.S.cargo[0]) == 4 and w.ore.is_empty(), "tractor collects ore into cargo (%d)" % int(g.S.cargo[0]))
 
 	test_intake()
+	test_storage()
 
 ## Animated crusher intake: delivered ore is held in gravity beams, then crushed
 ## and paid out. Nothing may be lost or duplicated on the way.
+## External storage: the lumps shown match how full the hold is and what
+## is in it, and every hauling vehicle has a storage style.
+func test_storage():
+	var st = g.drawer.storage
+	var cargo: Array = g.empty_cargo()
+	ok(st.cells(cargo, 100, 40).is_empty(), "empty hold shows no ore")
+	cargo[0] = 25
+	cargo[3] = 25
+	var c: Array = st.cells(cargo, 100, 40)
+	ok(c.size() == 20, "half-full hold fills half the lumps (" + str(c.size()) + "/40)")
+	var a := 0
+	for col in c:
+		if col == g.res_color(0):
+			a += 1
+	ok(a == 10, "lumps split by resource share (" + str(a) + "/20)")
+	ok(c[0] != c[1], "resources are interleaved, not grouped")
+	cargo[3] = 75
+	ok(st.cells(cargo, 100, 40).size() == 40, "full hold fills every lump")
+	cargo = g.empty_cargo()
+	cargo[5] = 1
+	ok(st.cells(cargo, 1000, 40).size() == 1, "a single unit of ore still shows")
+	var styles := {}
+	for k in range(g.db.data.UNITS.size()):
+		var spec: Dictionary = g.db.unit(k)
+		if int(spec.cap) > 0:
+			var sty: Array = st.unit_style(str(spec.key), int(spec.cap))
+			styles[sty[0]] = true
+			ok(int(sty[1]) >= 1, spec.key + " has external storage")
+	ok(styles.size() >= 5, "five storage styles in use (" + str(styles.keys()) + ")")
+	var p1: Array = st.player_style(30)
+	var p2: Array = st.player_style(400)
+	ok(int(p2[1]) > int(p1[1]), "a bigger hold tows more hoppers")
+
 func test_intake():
 	fresh()
 	var ind = g.industry

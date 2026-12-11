@@ -175,6 +175,34 @@ func _ready():
 				S.cargo[k * 2] = int(ship.st.cap) / 6
 			S.player = Vector2(-50, 55)
 			camera.position = S.player
+		if args[i] == "--cargo" and i + 1 < args.size():
+			# dev: fill every hold to a fraction to show the external storage
+			var f := float(args[i + 1])
+			S.cargo = empty_cargo()
+			for k in range(4):
+				S.cargo[k * 3] = int(int(ship.st.cap) * f / 4.0)
+			for u in S.worlds[int(S.current)].units:
+				var c: int = fleet.capacity(u)
+				u.cargo = empty_cargo()
+				for k in range(3):
+					u.cargo[k * 4 + 1] = int(c * f / 3.0)
+		if args[i] == "--gallery":
+			# dev: one of every vehicle in a column beside the player
+			var wg: Dictionary = S.worlds[int(S.current)]
+			S.player = Vector2(0, 700)
+			for k in range(db.data.UNITS.size()):
+				var u: Dictionary = fleet.new_unit(k, S.player + Vector2(-160 + (k % 2) * 320, -330 + (k / 2) * 95))
+				u.angle = 0.0
+				wg.units.append(u)
+			S.player += Vector2(0, -20)
+			camera.position = S.player
+		if args[i] == "--near" and i + 1 < args.size():
+			# dev: park beside the first vehicle of a kind, e.g. --near collector
+			for u in S.worlds[int(S.current)].units:
+				if str(db.unit(int(u.kind)).key) == args[i + 1]:
+					S.player = u.p + Vector2(0, 90)
+					camera.position = S.player
+					break
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
 			S.player = r.p + Vector2(float(r.size) + 50.0, 10.0)

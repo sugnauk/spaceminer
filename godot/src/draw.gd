@@ -5,6 +5,7 @@ extends RefCounted
 
 const S = preload("res://src/sprites.gd")
 const P = preload("res://src/procgen.gd")
+const Storage = preload("res://src/storage.gd")
 const PX := 2.0
 
 var g
@@ -15,8 +16,12 @@ var part_tex := {}
 var view := Rect2()
 var ci                  # canvas item being drawn (the game node)
 
+var storage
+var player_rt := {}     # towed chain of the player's hoppers
+
 func _init(game):
 	g = game
+	storage = Storage.new(game)
 
 # ------------------------------------------------------------ sprite cache
 
@@ -110,6 +115,7 @@ func visible(p: Vector2, r: float) -> bool:
 
 func draw_world(node):
 	ci = node
+	storage.ci = node
 	var cam: Camera2D = g.camera
 	var vs: Vector2 = node.get_viewport_rect().size / g.zoom / Vector2(1.0, g.tilt_sy())
 	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
@@ -417,6 +423,16 @@ func draw_unit(u: Dictionary):
 	var spec: Dictionary = g.db.unit(int(u.kind))
 	var pos: Vector2 = u.p
 	var ang := float(u.angle)
+	var cap: int = g.fleet.capacity(u)
+	if cap > 0:
+		if str(spec.key) == "refinery":
+			# a refinery ship processes ore as it scoops, so its tank shows
+			# throughput: it fills as ore goes in and drains as it refines
+			var hauled := float(u.get("hauled", 0.0))
+			var last := float(R.get("last_hauled", hauled))
+			R.last_hauled = hauled
+			R.lvl = clampf(float(R.get("lvl", 0.0)) + (hauled - last) / cap * 4.0 - 0.0015, 0.0, 1.0)
+		storage.draw(R, storage.unit_style(str(spec.key), cap), pos, ang, sp.w * PX * 0.5, u.cargo, cap, int(u.uid))
 	flames(sp, pos, ang, float(R.th))
 	tex(sp.tex, pos, ang, PX)
 	lights(sp, pos, ang)
@@ -473,14 +489,7 @@ func ship_parts(h: Dictionary, sp: Dictionary) -> Array:
 	var w: float = sp.w
 	var hh: float = sp.h
 	var accent := Color(h.color)
-	var cargo := int(eq.cargo)
-	if cargo >= 1:
-		var key := "pod_big" if cargo in [2, 3, 6] else "pod"
-		out.append([key, Vector2(-w * 0.12, -hh * 0.5 - 1), accent])
-		out.append([key, Vector2(-w * 0.12, hh * 0.5 + 1), accent])
-		if cargo == 3:
-			out.append([key, Vector2(-w * 0.32, -hh * 0.5 - 1), accent])
-			out.append([key, Vector2(-w * 0.32, hh * 0.5 + 1), accent])
+	# cargo holds are towed behind the ship (see storage.gd), not hull pods
 	var engine := int(eq.engine)
 	if engine >= 1:
 		out.append(["nacelle", Vector2(-w * 0.45, -hh * 0.32), accent])
@@ -511,6 +520,8 @@ func draw_player():
 	var pos: Vector2 = g.S.player
 	var ang := float(g.S.facing)
 	var ship = g.ship
+	var cap := int(ship.st.cap)
+	storage.draw(player_rt, storage.player_style(cap), pos, ang, sp.w * PX * 0.5, g.S.cargo, cap, 1)
 	flames(sp, pos, ang, float(ship.thrust_vis), 1.0, Color("#7fd8ff") if ship.boost else Color("#ffb347"))
 	# RCS puffs from directional thrusters
 	var lat: Vector2 = ship.lateral_vis

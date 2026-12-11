@@ -2,7 +2,7 @@
 
 Status values: **Not started** · **In progress** · **Implemented** (the code runs in the game) · **Verified** (covered by an automated test, marked T, or a recorded render check, marked R).
 
-Automated tests live in `godot/src/tests.gd` and run with `godot --headless --path godot -- --smoke`. Render checks are xvfb captures of the running game (`--demo`, `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--fps` developer flags).
+Automated tests live in `godot/src/tests.gd` and run with `godot --headless --path godot -- --smoke`. Render checks are xvfb captures of the running game (`--demo`, `--open <window>`, `--fire`, `--overlay`, `--zoom <z>`, `--fps`, `--gallery`, `--cargo <fraction>`, `--near <unit>` developer flags).
 
 | # | Objective | Status | Notes |
 |---|---|---|---|
@@ -67,6 +67,15 @@ Belts were small discs around the station and a planet cleared in about 10 minut
 - **Relocate station** (Industry window) brings the richest remaining arc round to the station. It turns the ring rather than moving the station, so vehicles and structures stay with the base. Its cost scales with the planet. Tests check that ore is conserved and that ore comes back within reach.
 - **Orbital view:** zooming out past play distance tilts the camera into a Saturn-style oblique view centred on the planet. The world is squashed vertically, the planet is drawn round and lit in the tilted frame, and it hides the far side of the ring and anything on it. Play stays top-down when zoomed in, and mouse and touch input go through the game node's transform so aiming and waypoints stay correct while tilted.
 - Save version 5 regenerates each reached planet in the new layout. It removes whole rocks until the planet's clearance matches what it was before, and keeps loose ore, vehicles with their cargo, and structures. A test checks the carry-over on a legacy save.
+
+## External cargo storage (post-overhaul)
+
+Every vehicle that carries ore shows its hold outside the hull, and the hold visibly fills and empties (`godot/src/storage.gd`). It is purely a view of the existing cargo arrays, so capacity, balance and saves are unchanged.
+
+- Styles: towed hopper trains (the player ship, with 1-6 hoppers by hold size; shuttles, freighters and haulers), a towed cargo net that swells (collectors), side-slung skips (barges), a towed tank that shows processing throughput (refinery ships, which refine as they scoop), and container racks (capital ships and platforms).
+- Towed parts follow on a rope chain. Ore lumps sit at seeded positions, fill from the rear forward, and interleave resources in proportion. The lump colours are cached until the hold changes.
+- The old hull-mounted cargo pods are gone; the hold upgrades now show as a longer hopper train.
+- Tests check that the fill matches the hold, the resource shares, the interleaving, that a single unit of ore still shows, that every hauling vehicle has storage, and that a bigger hold tows more hoppers. Visuals were checked in captures with the `--gallery` and `--cargo <fraction>` developer flags, and frame time was unchanged.
 
 ## Starting-point audit
 
