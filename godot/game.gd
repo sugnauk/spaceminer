@@ -71,6 +71,7 @@ var planet_view
 ## Off with the "graphics" setting = "classic" or the --classic flag.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
+var exchange                # trade exchanges: docking and the walkable interior
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -194,6 +195,8 @@ func _ready():
 	if voxel:
 		vworld = preload("res://src/voxel_world.gd").new(self)
 		vworld.attach(self)
+	exchange = preload("res://src/exchange_dock.gd").new(self)
+	add_child(exchange)
 	var layer := CanvasLayer.new()
 	layer.layer = -10
 	add_child(layer)
@@ -288,6 +291,9 @@ func _ready():
 			var sw: Dictionary = world()
 			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
+		if args[i] == "--exchange":
+			# dev: dock at the exchange straight away, for renders
+			exchange.dock()
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -303,6 +309,9 @@ func _ready():
 				camera.position = S.player
 			if args[i + 1] == "landmark" and vworld != null:
 				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
+				camera.position = S.player
+			if args[i + 1] == "exchange":
+				S.player = exchange.spots(int(S.current))[0] + Vector2(0, 130)
 				camera.position = S.player
 			if args[i + 1] == "hub":
 				S.player = Vector2(0, 60)

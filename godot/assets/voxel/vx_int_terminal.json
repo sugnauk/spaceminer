@@ -1,0 +1,24 @@
+{
+ "name": "vx_int_terminal",
+ "voxel": 1.5,
+ "w": 8,
+ "h": 8,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    2.25
+   ]
+  ],
+  "use": [
+   [
+    0.0,
+    7.5
+   ]
+  ]
+ },
+ "parts": {}
+}

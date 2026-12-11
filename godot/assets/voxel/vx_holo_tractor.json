@@ -1,0 +1,13 @@
+{
+ "name": "vx_holo_tractor",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 12,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "float_z": 2,
+ "holo": true
+}

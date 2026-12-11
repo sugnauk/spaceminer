@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_rail",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 4,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

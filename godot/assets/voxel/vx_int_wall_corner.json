@@ -1,0 +1,18 @@
+{
+ "name": "vx_int_wall_corner",
+ "voxel": 1.5,
+ "w": 6,
+ "h": 6,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -0.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}
