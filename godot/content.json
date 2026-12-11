@@ -1,0 +1,588 @@
+{
+  "RES": [
+    {
+      "name": "Stone",
+      "color": "#a4a5ae",
+      "value": 3
+    },
+    {
+      "name": "Iron",
+      "color": "#b8d0db",
+      "value": 7
+    },
+    {
+      "name": "Copper",
+      "color": "#dc915e",
+      "value": 12
+    },
+    {
+      "name": "Titanium",
+      "color": "#6cb6f7",
+      "value": 24
+    },
+    {
+      "name": "Cobalt",
+      "color": "#8d8dfc",
+      "value": 40
+    },
+    {
+      "name": "Crystal",
+      "color": "#db86f7",
+      "value": 65
+    },
+    {
+      "name": "Iridium",
+      "color": "#f6d774",
+      "value": 110
+    },
+    {
+      "name": "Void matter",
+      "color": "#ff829f",
+      "value": 180
+    },
+    {
+      "name": "Tungsten",
+      "color": "#9caeb6",
+      "value": 32
+    },
+    {
+      "name": "Ice",
+      "color": "#b5edff",
+      "value": 18
+    },
+    {
+      "name": "Hydrogen",
+      "color": "#79e8e8",
+      "value": 30
+    },
+    {
+      "name": "Platinum",
+      "color": "#eee5ff",
+      "value": 100
+    },
+    {
+      "name": "Void crystal",
+      "color": "#f3a8ff",
+      "value": 1000
+    },
+    {
+      "name": "Ancient relic",
+      "color": "#ffce69",
+      "value": 10000
+    }
+  ],
+  "PLANETS": [
+    {
+      "name": "Terra",
+      "type": "Temperate",
+      "color": "#3f92a7",
+      "shade": "#244b6a",
+      "land": "#61977c",
+      "count": 84,
+      "hard": 1,
+      "resources": [
+        0,
+        0,
+        1,
+        1,
+        2
+      ],
+      "radius": 1150
+    },
+    {
+      "name": "Vulcan",
+      "type": "Volcanic",
+      "color": "#c26b42",
+      "shade": "#643849",
+      "land": "#f3a34d",
+      "count": 115,
+      "hard": 1.45,
+      "resources": [
+        1,
+        2,
+        2,
+        3,
+        8
+      ],
+      "radius": 1430
+    },
+    {
+      "name": "Cryos",
+      "type": "Frozen",
+      "color": "#84d3df",
+      "shade": "#3b6597",
+      "land": "#d4e4f3",
+      "count": 150,
+      "hard": 2.1,
+      "resources": [
+        9,
+        9,
+        10,
+        4,
+        3
+      ],
+      "radius": 1650
+    },
+    {
+      "name": "Amethyst",
+      "type": "Crystalline",
+      "color": "#9860bd",
+      "shade": "#4b346f",
+      "land": "#d791d0",
+      "count": 190,
+      "hard": 3,
+      "resources": [
+        3,
+        4,
+        4,
+        5
+      ],
+      "radius": 1850
+    },
+    {
+      "name": "Hyperion",
+      "type": "Gas giant",
+      "color": "#d4af70",
+      "shade": "#76545a",
+      "land": "#ead9a6",
+      "count": 230,
+      "hard": 4.3,
+      "resources": [
+        4,
+        5,
+        6,
+        11
+      ],
+      "radius": 2100
+    },
+    {
+      "name": "Nyx",
+      "type": "Rogue",
+      "color": "#717f9f",
+      "shade": "#303753",
+      "land": "#a2b2c4",
+      "count": 280,
+      "hard": 6,
+      "resources": [
+        4,
+        5,
+        6,
+        6
+      ],
+      "radius": 2350
+    },
+    {
+      "name": "Helios",
+      "type": "Metallic",
+      "color": "#c7a55f",
+      "shade": "#766042",
+      "land": "#f3dba3",
+      "count": 330,
+      "hard": 8,
+      "resources": [
+        5,
+        6,
+        11,
+        7
+      ],
+      "radius": 2600
+    },
+    {
+      "name": "Oblivion",
+      "type": "Anomalous",
+      "color": "#704a96",
+      "shade": "#28213d",
+      "land": "#e875a9",
+      "count": 390,
+      "hard": 11,
+      "resources": [
+        6,
+        7,
+        7
+      ],
+      "radius": 2850
+    }
+  ],
+  "UP": [
+    {
+      "key": "laser",
+      "name": "Mining laser",
+      "desc": "Increase beam damage by 65% per level.",
+      "base": 60,
+      "grow": 1.85,
+      "max": 15
+    },
+    {
+      "key": "engine",
+      "name": "Ion engine",
+      "desc": "Faster flight and acceleration.",
+      "base": 85,
+      "grow": 1.65,
+      "max": 10
+    },
+    {
+      "key": "cargo",
+      "name": "Cargo compression",
+      "desc": "+18 units of cargo capacity.",
+      "base": 60,
+      "grow": 1.65,
+      "max": 12
+    },
+    {
+      "key": "tractor",
+      "name": "Tractor array",
+      "desc": "Wider automatic ore collection radius.",
+      "base": 110,
+      "grow": 1.7,
+      "max": 10
+    },
+    {
+      "key": "range",
+      "name": "Beam optics",
+      "desc": "+32 mining range per level.",
+      "base": 105,
+      "grow": 1.7,
+      "max": 10
+    },
+    {
+      "key": "refine",
+      "name": "Refinery",
+      "desc": "+18% sale revenue per level, across the fleet.",
+      "base": 240,
+      "grow": 1.9,
+      "max": 12
+    },
+    {
+      "key": "droneTech",
+      "name": "Drone engineering",
+      "desc": "+40% autonomous mining damage per level.",
+      "base": 320,
+      "grow": 1.85,
+      "max": 12
+    }
+  ],
+  "HULLS": [
+    {
+      "name": "Prospector",
+      "price": 0,
+      "hp": 1,
+      "cap": 0,
+      "spd": 1,
+      "color": "#77e1cf",
+      "desc": "Light starter vessel"
+    },
+    {
+      "name": "Mule",
+      "price": 450,
+      "hp": 1.15,
+      "cap": 30,
+      "spd": 0.95,
+      "color": "#e1b56a",
+      "desc": "Heavy cargo conversion"
+    },
+    {
+      "name": "Cutter",
+      "price": 1400,
+      "hp": 2,
+      "cap": 18,
+      "spd": 1.13,
+      "color": "#f58e70",
+      "desc": "Dedicated mining vessel"
+    },
+    {
+      "name": "Nomad",
+      "price": 3800,
+      "hp": 2.7,
+      "cap": 65,
+      "spd": 1.15,
+      "color": "#a5a4ff",
+      "desc": "Deep-space industrial ship"
+    },
+    {
+      "name": "Dreadminer",
+      "price": 14500,
+      "hp": 4.5,
+      "cap": 150,
+      "spd": 1,
+      "color": "#f6d779",
+      "desc": "Capital-class extraction platform"
+    },
+    {
+      "name": "Wraith",
+      "price": 6500,
+      "hp": 5.5,
+      "cap": 90,
+      "spd": 1.4,
+      "color": "#e49eff",
+      "desc": "Rare alien blueprint hull",
+      "research": "void"
+    }
+  ],
+  "UNITS": [
+    {
+      "key": "drone",
+      "name": "Mining drone",
+      "desc": "Cuts asteroids into ore.",
+      "price": 125,
+      "grow": 1.48,
+      "spd": 205,
+      "dmg": 17,
+      "cap": 0,
+      "color": "#76e4ca"
+    },
+    {
+      "key": "collector",
+      "name": "Collector drone",
+      "desc": "Collects floating ore and returns it.",
+      "price": 100,
+      "grow": 1.45,
+      "spd": 225,
+      "dmg": 0,
+      "cap": 16,
+      "color": "#6fbcff"
+    },
+    {
+      "key": "robot",
+      "name": "Mining robot",
+      "desc": "Heavy cutter; targets large asteroids.",
+      "price": 360,
+      "grow": 1.5,
+      "spd": 137,
+      "dmg": 52,
+      "cap": 0,
+      "color": "#f6a573"
+    },
+    {
+      "key": "shuttle",
+      "name": "Cargo shuttle",
+      "desc": "Carries large loads to the station.",
+      "price": 320,
+      "grow": 1.48,
+      "spd": 185,
+      "dmg": 0,
+      "cap": 60,
+      "color": "#e1cf82"
+    },
+    {
+      "key": "barge",
+      "name": "Mining barge",
+      "desc": "Mines and transports its own ore.",
+      "price": 1200,
+      "grow": 1.55,
+      "spd": 112,
+      "dmg": 120,
+      "cap": 75,
+      "color": "#bc9ef9"
+    },
+    {
+      "key": "freighter",
+      "name": "Heavy freighter",
+      "desc": "Massive automated ore collection.",
+      "price": 2200,
+      "grow": 1.55,
+      "spd": 145,
+      "dmg": 0,
+      "cap": 220,
+      "color": "#82c6b3"
+    },
+    {
+      "key": "crusher",
+      "name": "Asteroid crusher",
+      "desc": "Devastating mining beam and cargo bay.",
+      "price": 5400,
+      "grow": 1.65,
+      "spd": 100,
+      "dmg": 350,
+      "cap": 180,
+      "color": "#f48389"
+    },
+    {
+      "key": "carrier",
+      "name": "Drone carrier",
+      "desc": "Powerful autonomous capital ship.",
+      "price": 11000,
+      "grow": 1.7,
+      "spd": 125,
+      "dmg": 650,
+      "cap": 320,
+      "color": "#f4d894"
+    },
+    {
+      "key": "refinery",
+      "name": "Refinery ship",
+      "desc": "Collects ore and refines it in place; no return trip.",
+      "price": 3800,
+      "grow": 1.6,
+      "spd": 125,
+      "dmg": 0,
+      "cap": 90,
+      "color": "#f3b778"
+    },
+    {
+      "key": "excavator",
+      "name": "Planetary excavator",
+      "desc": "Wide-area extraction with immense storage. Research required.",
+      "price": 18000,
+      "grow": 1.8,
+      "spd": 85,
+      "dmg": 1200,
+      "cap": 700,
+      "color": "#eaa3ff"
+    }
+  ],
+  "EQUIPMENT": {
+    "weapon": [
+      {
+        "name": "Mining laser",
+        "cost": 0,
+        "power": 2
+      },
+      {
+        "name": "Plasma cutter",
+        "cost": 420,
+        "power": 4
+      },
+      {
+        "name": "Seismic charge",
+        "cost": 950,
+        "power": 5
+      },
+      {
+        "name": "Void lance",
+        "cost": 4500,
+        "power": 7,
+        "research": "void"
+      }
+    ],
+    "engine": [
+      {
+        "name": "Ion drive",
+        "cost": 0,
+        "power": 1
+      },
+      {
+        "name": "Pulse thrusters",
+        "cost": 300,
+        "power": 2
+      },
+      {
+        "name": "Warp impulse",
+        "cost": 1800,
+        "power": 4
+      }
+    ],
+    "cargo": [
+      {
+        "name": "Standard hold",
+        "cost": 0,
+        "power": 0
+      },
+      {
+        "name": "Compression bay",
+        "cost": 380,
+        "power": 1
+      },
+      {
+        "name": "Quantum hold",
+        "cost": 2400,
+        "power": 3
+      }
+    ],
+    "utility": [
+      {
+        "name": "Tractor beam",
+        "cost": 0,
+        "power": 1
+      },
+      {
+        "name": "Magnetic field",
+        "cost": 250,
+        "power": 2
+      },
+      {
+        "name": "Mineral scanner",
+        "cost": 550,
+        "power": 2
+      }
+    ],
+    "reactor": [
+      {
+        "name": "Fission core",
+        "cost": 0,
+        "capacity": 6
+      },
+      {
+        "name": "Fusion core",
+        "cost": 650,
+        "capacity": 11
+      },
+      {
+        "name": "Antimatter core",
+        "cost": 3000,
+        "capacity": 18
+      }
+    ],
+    "bay": [
+      {
+        "name": "Empty bay",
+        "cost": 0,
+        "power": 0
+      },
+      {
+        "name": "Mining companion",
+        "cost": 500,
+        "power": 2
+      },
+      {
+        "name": "Collector companion",
+        "cost": 700,
+        "power": 2
+      },
+      {
+        "name": "Dual drone bay",
+        "cost": 1800,
+        "power": 4
+      }
+    ]
+  },
+  "RESEARCH": [
+    {
+      "key": "void",
+      "name": "Void lance & Wraith hull",
+      "n": 2
+    },
+    {
+      "key": "industrial",
+      "name": "Excavator technology",
+      "n": 3
+    },
+    {
+      "key": "carrier",
+      "name": "Advanced carrier doctrine",
+      "n": 2
+    }
+  ],
+  "STRUCTURES": [
+    {
+      "key": "depot",
+      "name": "Orbital depot",
+      "cost": 650,
+      "color": "#6cd8c3",
+      "desc": "Local drop-off for every ship; cuts hauling distance."
+    },
+    {
+      "key": "refinery",
+      "name": "Refinery complex",
+      "cost": 1800,
+      "color": "#f0bf6f",
+      "desc": "+12% local ore revenue and local drop-off."
+    },
+    {
+      "key": "factory",
+      "name": "Manufacturing hub",
+      "cost": 3200,
+      "color": "#be9ef8",
+      "desc": "Reduces fleet construction prices by 15% per hub (max 45%)."
+    }
+  ]
+}
