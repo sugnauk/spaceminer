@@ -79,7 +79,7 @@ func compute():
 		dmg *= 1.3
 	if str(h.get("special", "")) == "formation":
 		s.formation = true
-	s.dmg = dmg
+	s.dmg = dmg * (1.0 + g.fmod("mining_dmg"))
 	s.kind = str(w.kind)
 	s.range = float(w.range) + int(up.range) * 24.0
 	var envE := float(envd.get("energy", 1.0))
@@ -88,7 +88,7 @@ func compute():
 	s.mounts = int(h.mounts)
 	s.pulse_rate = 0.1 if str(h.get("special", "")) == "pulse" else 0.12
 	var r := E("reactor")
-	s.reactor = float(r.output) * float(h.energy)
+	s.reactor = float(r.output) * float(h.energy) * (1.0 + g.fmod("reactor"))
 	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_tech("capacitors") else 1.0)
 	s.reactor_heat = float(r.get("heat", 0))
 	var c := E("cooling")
@@ -101,7 +101,7 @@ func compute():
 	var t := E("tractor")
 	var lode := 1.6 if str(h.get("special", "")) == "tractor" else 1.0
 	s.reach = (float(t.reach) + int(up.tractor) * 24.0) * lode
-	s.rate = float(t.rate) * (1.0 + 0.15 * int(up.tractor)) * lode
+	s.rate = float(t.rate) * (1.0 + 0.15 * int(up.tractor)) * lode * (1.0 + g.fmod("tractor"))
 	s.streams = int(t.streams) + (2 if lode > 1 else 0)
 	s.tractor_energy = float(t.energy)
 	var sc := E("scanner")

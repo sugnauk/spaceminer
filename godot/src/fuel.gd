@@ -37,7 +37,7 @@ func stranded() -> bool:
 ## which your mining and sales pay off (nothing can be bought meanwhile).
 func rescue_fee() -> int:
 	var base := 300.0 * pow(float(int(g.S.current) + 1), 1.3)
-	return int(round(base + maxf(0.0, float(g.S.credits)) * 0.2))
+	return int(round((base + maxf(0.0, float(g.S.credits)) * 0.2) * (1.0 + g.fmod("rescue_fee"))))
 
 func in_debt() -> bool:
 	return float(g.S.credits) < 0.0
