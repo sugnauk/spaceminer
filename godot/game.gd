@@ -418,6 +418,13 @@ func _ready():
 				S.cargo[k * 2] = int(ship.st.cap) / 6
 			S.player = Vector2(-50, 55)
 			camera.position = S.player
+		if args[i] == "--grinder":
+			# dev: watch the hub's ore grinder work (deliveries keep arriving)
+			dev_grinder = 0.01
+			S.player = industry.HUB_CRUSHER + Vector2(-110, 24)
+			camera.position = S.player
+			var wr: Dictionary = world()
+			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.HUB_CRUSHER) > 120.0 + float(r.size))
 		if args[i] == "--cargo" and i + 1 < args.size():
 			# dev: fill every hold to a fraction to show the external storage
 			var f := float(args[i + 1])
@@ -1015,6 +1022,8 @@ func update_camera(dt: float, lead: Vector2):
 	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
 	scale = Vector2(1.0, tilt_sy())
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, tilt * 0.9)
+	if dev_grinder > 0.0:
+		focus = industry.HUB_CRUSHER + Vector2(0, 12)     # dev (--grinder): frame the grinder
 	camera.position = camera.position.lerp(focus, minf(1.0, dt * 6))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
@@ -1022,6 +1031,7 @@ func update_camera(dt: float, lead: Vector2):
 
 ## One simulation frame. Input is passed in so tests can drive the ship.
 var bot_fire := false
+var dev_grinder := 0.0          # dev (--grinder): seconds to the next demo delivery
 func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, unload := false):
 	time += dt
 	S.play_time = float(S.play_time) + dt
@@ -1072,6 +1082,14 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	colonies.step_expansion(wi, dt)
 	endgame.step(wi, dt, S.player)
 	industry.step_intake(wi, dt)
+	if dev_grinder > 0.0:
+		dev_grinder -= dt
+		if dev_grinder <= 0.0:
+			dev_grinder = 1.6
+			var hold: Array = empty_cargo()
+			hold[randi() % 6] = 14
+			hold[randi() % 6] += 10
+			industry.receive(wi, hold, industry.HUB_CRUSHER + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
 	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
 	gsim.step(dt)

@@ -775,8 +775,24 @@ func gear(cw: Vector2, a: float):
 func px_rect(center: Vector2, col: Color):
 	ci.draw_rect(Rect2((center - Vector2.ONE * PX / 2.0).round(), Vector2.ONE * PX), col)
 
-## Delivered ore on its way into the crushers.
+## Delivered ore on its way into the crushers. With the voxel grinder the
+## chunks are voxel nuggets (voxel_world.gd); only the gravity beams are drawn
+## here, from the grinder's mast tops to the lifted chunks.
 func draw_intake(w: Dictionary):
+	var vw = g.vworld
+	if vw and vw.has_grinder():
+		for c in w.get("intake", []):
+			if int(c.s) == 0 and float(c.age) > 0.0 and visible(c.p, 60):
+				var em: Array = vw.grind_emitters(c.to)
+				if em.is_empty():
+					continue
+				var at: Vector2 = vw.intake_screen(c)
+				var e: Vector2 = em[0]
+				for x in em:
+					if x.distance_squared_to(at) < e.distance_squared_to(at):
+						e = x
+				grav_beam(e, at, float(c.seed))
+		return
 	var i := 0
 	for c in w.get("intake", []):
 		var p: Vector2 = c.p
@@ -921,6 +937,64 @@ func draw_labels(w: Dictionary, wi: int):
 				label(b.p + Vector2(0, ly), g.db.struct_by_key[b.key].name, Color(0.8, 0.9, 1.0, 0.7))
 	for f in g.floats:
 		label(f.p, f.text, Color(f.col, clampf(float(f.life), 0.0, 1.0)))
+	draw_grinder_readouts(w)
+
+## Ore grinder readout: a small HUD-style panel over each working grinder
+## tallying what the last loads paid (credits, units kept as stock) and the
+## chunks still queued, in the HUD's own font. It replaces the per-chunk
+## floating numbers and fades a few seconds after the grinder goes quiet.
+var hud_font: FontFile
+func draw_grinder_readouts(w: Dictionary):
+	var vw = g.vworld
+	if not vw or not vw.has_grinder() or g.zoom < 0.6:
+		return
+	if hud_font == null:
+		hud_font = load("res://assets/fonts/Rajdhani-Bold.ttf")
+	var ind = g.industry
+	for c in ind.grind_tally.keys():
+		var ty: Dictionary = ind.grind_tally[c]
+		var queued := 0
+		for q in w.get("intake", []):
+			if q.to == c:
+				queued += 1
+		var age: float = g.time - float(ty.t)
+		if queued > 0:
+			age = 0.0
+		if age > 4.0:
+			ind.grind_tally.erase(c)
+			continue
+		if not visible(c, 80):
+			continue
+		var a := clampf(1.0 - (age - 2.5) / 1.5, 0.0, 1.0)
+		# panel hangs just below the grinder's front kerb, pointer up to it
+		var anchor_p: Vector2 = c + Vector2(0, vw.layer.size_of("vx_crusher").y * 0.5 + 4.0)
+		ci.draw_set_transform(anchor_p, 0.0, Vector2(1.0 / g.zoom, 1.0 / (g.zoom * g.tilt_sy())))
+		var lines: Array = []
+		if float(ty.cr) > 0.0:
+			lines.append(["+" + g.fmt(float(ty.cr)) + " CR", Color("#ffd27a")])
+		if int(ty.stock) > 0:
+			lines.append(["+" + str(int(ty.stock)) + " to stock", Color("#9fe8ff")])
+		if float(ty.get("xp", 0.0)) > 0.0:
+			lines.append(["+" + str(int(ty.xp)) + " XP", Color("#7fe6ff")])
+		var wpx := 168.0
+		var hpx := 30.0 + 20.0 * lines.size() + (14.0 if queued > 0 else 4.0)
+		var r := Rect2(Vector2(-wpx * 0.5, 10.0), Vector2(wpx, hpx))
+		ci.draw_line(Vector2(0, 0), Vector2(0, 10), Color(0.25, 0.75, 0.85, 0.7 * a), 1.0)
+		ci.draw_rect(r, Color(0.03, 0.07, 0.11, 0.85 * a))
+		ci.draw_rect(r, Color(0.25, 0.75, 0.85, 0.7 * a), false, 1.0)
+		ci.draw_rect(Rect2(r.position, Vector2(3, hpx)), Color(1.0, 0.55, 0.15, 0.9 * a))
+		ci.draw_string(hud_font, r.position + Vector2(12, 20), "ORE GRINDER", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.62, 0.25, a))
+		var busy := float(ind.crusher_kick.get(c, 0.0)) > 0.0
+		ci.draw_string(hud_font, r.position + Vector2(wpx - 80, 20), "GRINDING" if busy else ("FEEDING" if queued > 0 else "DONE"),
+			HORIZONTAL_ALIGNMENT_RIGHT, 70, 12, Color(0.3, 0.95, 0.85, 0.9 * a) if queued > 0 else Color(0.7, 0.8, 0.85, 0.7 * a))
+		var y := 42.0
+		for ln in lines:
+			ci.draw_string(hud_font, r.position + Vector2(12, y), ln[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(ln[1], a))
+			y += 20.0
+		# queue pips: one per chunk still in the beams or the hopper
+		for k in range(mini(queued, 16)):
+			ci.draw_rect(Rect2(r.position + Vector2(12 + k * 9, hpx - 12), Vector2(6, 6)), Color(0.3, 0.95, 0.85, 0.85 * a))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 const CAT_GLYPH := {"mineral": "o", "metal": "#", "precious": "$", "crystal": "*", "ice": "~", "gas": "%", "exotic": "@", "radioactive": "!", "refined": "=", "component": "&"}
 

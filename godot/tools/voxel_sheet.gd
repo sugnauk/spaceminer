@@ -52,6 +52,14 @@ func _draw_sheet(v):
 		for k in range(rots.size()):
 			var p := Vector2(x + span * 0.5, (k - 1) * span)
 			v.put(n, p, rots[k], 1.0, Color(4.0 / 255.0, 9.0 / 255.0, 0, 1))
+			# manifest parts at rest (first frame), so a body reviews with its rolls, belts and arms
+			var s = v.sprite(n)
+			for key in s.get("parts", {}):
+				var pt: Dictionary = s.parts[key]
+				var pn := str(pt.sprite) % 0 if pt.has("frames") else str(pt.sprite)
+				var at: Vector2 = p + Vector2(pt.pos[0], pt.pos[1]).rotated(rots[k])
+				v.put(pn, at, rots[k] + deg_to_rad(float(pt.get("angle_deg", 0.0))), 1.0, Color(0, 0, 0, 1),
+					float(pt.get("z", 0)) * 1.5, p.y + 0.1)
 		v.add_light(Vector2(x + span * 0.5 + sz.x * 0.25, span * 1.2), 18.0, span * 0.9, Color(1.0, 0.55, 0.2), 1.2)
 		x += span
 	cam.position = Vector2(x * 0.5, 0)

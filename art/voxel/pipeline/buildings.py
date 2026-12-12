@@ -13,9 +13,13 @@ Exports (godot/assets/voxel/, see voxlib.Model.export):
                         berth, welding gantries, tower cranes, fab shop
   vx_struct_tradeport   orbital trade port: domed market hub, four docking
                         arms, container stacks, holo-sign
-  vx_crusher            small ore crusher: hopper funnel, gear throat,
-                        hazard light strip, two gravity emitters
-  vx_crusher_gear       crusher gear part (pivot at its centre)
+  vx_crusher            ore grinder: stepped hopper over a roll well, drive
+                        block with flywheel, conveyor trough, receiving bin,
+                        control cab, gravel silos, two gravity masts,
+                        hazard light strip
+  vx_crusher_gear       grinding roll part (pivot at its centre)
+  vx_crusher_fly        drive flywheel part (pivot at its centre)
+  vx_crusher_belt_0-3   looping conveyor belt frames (gravel moves +x)
 
 Manifest "parts" follow refinery.py: pos = where the part's pivot sits on the
 body (game px from body centre, x = vx * VOXEL, y = -vy * VOXEL); pivot =
@@ -675,14 +679,28 @@ def build_tradeport():
     return m
 
 
-# ================================================================ crusher
+# ================================================================ ore grinder
+# The hub's ore grinder (game name: crusher). Read from above, left to right:
+# gravity masts haul delivered chunks into the deep stepped hopper, two
+# counter-rotating toothed grinding rolls in its throat chew them, the gravel
+# leaves through a wall port onto the conveyor and drops into the receiving
+# bin on the right. The flywheel on the drive block south of the hopper spins
+# the rolls; control cab and gravel silos fill the rest of the deck.
 
-C_SIZE = (36, 30, 20)
+C_SIZE = (46, 34, 24)
 C_DECK = 3
-C_GEARS = [(-10.0, 2.0), (-2.0, 2.0)]
-C_THROAT = (-14.5, -2.5, 2.5, 6.5)
-C_EMIT = [(12.0, 7.0), (12.0, -5.0)]
-C_GEAR_Z = 4
+C_HOP = (-21, -5, -1, 15)          # hopper housing (x0 y0 x1 y1)
+C_THROAT = (-18.5, 1.5, -3.5, 9.5)  # roll well at the bottom of the funnel
+C_ROLLS = [(-14.5, 5.5), (-7.5, 5.5)]
+C_ROLL_Z = 4                        # well floor: rolls sit on this layer
+C_RIM_Z = 15                        # funnel rim height
+C_BELT = (-1, 2, 13, 9)             # conveyor trough inner (x0 y0 x1 y1)
+C_BELT_Z = 4
+C_BIN = (13, 0, 21, 11)             # receiving bin
+C_FLY = (-14.0, -9.5)
+C_FLY_Z = 8
+C_EMIT = [(-20.0, 14.0), (1.5, 12.5), (1.5, -2.5)]
+C_EMIT_Z = 18
 
 
 def build_crusher():
@@ -690,97 +708,215 @@ def build_crusher():
     m = V.Model(sx, sy, sz)
     X, Y = K.xy(m)
     D = C_DECK
-    m.polygon(B.chamfer(-17, -14, 17, 14, 4), 0, D - 1, "gunmetal2")
-    m.polygon(B.chamfer(-16, -13, 16, 13, 3), 0, D, "gunmetal")
+    m.polygon(B.chamfer(-22, -16, 22, 16, 4), 0, D - 1, "gunmetal2")
+    m.polygon(B.chamfer(-21, -15, 21, 15, 3), 0, D, "gunmetal")
     dm = m.heights() == D
     K.seam_plating(m, dm & K.erode(dm, 1), cell=6, seed=2, hatch=0.0)
 
-    # ---- crusher housing with the hopper funnel on top
-    hx0, hy0, hx1, hy1 = -17, -10, 6, 13
-    m.box(hx0 + 1, hy0, 0, hx1, hy1, 11, "white")
-    m.box(hx0 + 1, hy0, 6, hx1, hy1, 8, "orange", only_solid=True)
-    # funnel: stepped walls rising outward, hazard rim
-    m.box(hx0 + 1, hy0 + 1, 10, hx1, hy1, 14, "steel2")
-    m.box(hx0 + 1, hy1 - 3, 14, hx1, hy1, 16, "steel2")               # tall back wall
+    # ---- hopper housing: white walls, orange band, stepped funnel down to the roll well
+    hx0, hy0, hx1, hy1 = C_HOP
+    m.box(hx0, hy0, 0, hx1, hy1, C_RIM_Z - 3, "white")
+    m.box(hx0, hy0, 7, hx1, hy1, 9, "orange", only_solid=True)
+    m.box(hx0, hy0, C_RIM_Z - 3, hx1, hy1, C_RIM_Z - 1, "steel2")
+    m.box(hx0, hy1 - 2, C_RIM_Z - 1, hx1, hy1, C_RIM_Z + 1, "steel2")          # tall back wall
     tx0, ty0, tx1, ty1 = C_THROAT
-    steps = [(4.0, 12), (2.5, 10), (1.0, 8)]
-    m.g[K.rect_mask(m, hx0 + 3, hy0 + 3, hx1 - 2, hy1 - 2), 12:] = 0
-    m.g[K.rect_mask(m, hx0 + 3, hy0 + 1, hx1 - 2, hy0 + 3), 12:] = 0      # low front lip
-    for (pad_, z) in steps:
-        msk = K.rect_mask(m, tx0 - pad_, ty0 - pad_, tx1 + pad_, ty1 + pad_)
-        m.g[msk, z:] = 0
-    m.paint_top(K.rect_mask(m, hx0 + 3, hy0 + 3, hx1 - 2, hy1 - 2) & ~K.rect_mask(m, tx0, ty0, tx1, ty1),
-                "steel")
-    m.paint_top(K.rect_mask(m, tx0 - 1, ty0 - 1, tx1 + 1, ty1 + 1) & ~K.rect_mask(m, tx0, ty0, tx1, ty1),
-                "orange")
-    ledges = K.rect_mask(m, tx0 - 4, ty0 - 4, tx1 + 4, ty1 + 4) & ~K.rect_mask(m, tx0, ty0, tx1, ty1)
-    m.paint_top(ledges & ((np.floor(X) + np.floor(Y)) % 4 == 0) & ~K.rect_mask(m, tx0 - 1, ty0 - 1, tx1 + 1, ty1 + 1),
-                "steel2")
-    # housing walls: vertical white2 ribs on the outer shell, rivet rows
-    shell = K.ring_of_rect(m, hx0 + 1, hy0, hx1, hy1)
+    m.g[K.rect_mask(m, hx0 + 2, hy0 + 2, hx1 - 2, hy1 - 2), C_RIM_Z - 2:] = 0     # funnel mouth
+    for (pad_, z) in ((3.0, 12), (1.5, 9), (0.0, C_ROLL_Z)):
+        m.g[K.rect_mask(m, tx0 - pad_, ty0 - pad_, tx1 + pad_, ty1 + pad_), z:] = 0
+    throat = K.rect_mask(m, tx0, ty0, tx1, ty1)
+    m.paint_top(throat, "dark")
+    # funnel step faces: steel treads, white2 nosing, grate dashes
+    for (pad_, z) in ((3.0, 12), (1.5, 9)):
+        ring = K.ring_of_rect(m, tx0 - pad_ - 1.5, ty0 - pad_ - 1.5, tx1 + pad_ + 1.5, ty1 + pad_ + 1.5, w=1.5)
+        m.paint_top(ring & (m.heights() == z), "steel")
+        m.paint_top(ring & (m.heights() == z) & ((np.floor(X) + np.floor(Y)) % 3 == 0), "steel2")
+    m.paint_top(K.ring_of_rect(m, tx0 - 1, ty0 - 1, tx1 + 1, ty1 + 1) & (m.heights() == 9), "orange")
+    # wall ribs and the hazard rim
+    shell = K.ring_of_rect(m, hx0, hy0, hx1, hy1)
     rib = shell & ((np.floor(X) + np.floor(Y)) % 4 == 0)
     ii, jj = np.nonzero(rib)
-    for z in range(D, 11):
+    for z in range(D, C_RIM_Z - 3):
         sel = m.g[ii, jj, z] == V.M["white"]
         m.g[ii[sel], jj[sel], z] = V.M["white2"]
-    throat = K.rect_mask(m, tx0, ty0, tx1, ty1)
-    m.g[throat, C_GEAR_Z:] = 0
-    m.paint_top(throat, "dark")
-    rim = K.ring_of_rect(m, hx0 + 1, hy0 + 1, hx1, hy1, w=2)
-    K.hazard(m, rim, period=6)
-    for (px_, py_) in ((hx0 + 2, hy0 + 2), (hx1 - 1, hy0 + 2), (hx0 + 2, hy1 - 1), (hx1 - 1, hy1 - 1)):
-        m.box(px_ - 1, py_ - 1, 0, px_ + 1, py_ + 1, 17 if py_ > 0 else 15, "steel")
+    K.hazard(m, K.ring_of_rect(m, hx0, hy0, hx1, hy1, w=2) & (m.heights() >= C_RIM_Z), period=6)
+    for (px_, py_) in ((hx0 + 1, hy0 + 1), (hx1 - 1, hy0 + 1), (hx1 - 1, hy1 - 1)):
+        m.box(px_ - 1, py_ - 1, 0, px_ + 1, py_ + 1, C_RIM_Z + (3 if py_ > 0 else 1), "steel")
         m.paint_top(K.rect_mask(m, px_ - 1, py_ - 1, px_ + 1, py_ + 1), "orange")
-    # funnel step faces: light steel with darker grate dashes
-    for (pad_, z) in steps:
-        ring = K.ring_of_rect(m, tx0 - pad_, ty0 - pad_, tx1 + pad_, ty1 + pad_, w=1.5)
-        m.paint_top(ring & (m.heights() == z), "white2")
-    lamp(m, hx0 + 1.5, hy1 - 1.5, "lamp_amber")
-    m.anchor("mouth", (tx0 + tx1) / 2, (ty0 + ty1) / 2)
+    lamp(m, hx1 - 1, hy1 - 1, "lamp_amber")
+    cx, cy = (tx0 + tx1) / 2, (ty0 + ty1) / 2
+    m.anchor("mouth", cx, cy)
+    m.anchor("nip", cx, cy)
+    # gravel port in the east wall feeding the belt
+    m.g[K.rect_mask(m, hx1 - 2, C_BELT[1] + 1, hx1 + 0.5, C_BELT[3] - 1), C_BELT_Z:C_BELT_Z + 4] = 0
+    m.paint_top(K.rect_mask(m, hx1 - 2, C_BELT[1] + 1, hx1 + 0.5, C_BELT[3] - 1) & (m.heights() <= C_BELT_Z + 1), "dark")
 
-    # ---- drive / emitter section east: motor block, two gravity emitters
-    m.box(6, -10, 0, 16, 12, 8, "white2")
-    m.box(6, -10, 4, 16, 12, 5, "orange", only_solid=True)
-    m.paint_top(K.rect_mask(m, 6, -10, 16, 12), "white")
-    m.paint_top(K.ring_of_rect(m, 6, -10, 16, 12), "white2")
-    m.box(6, -1, 8, 12, 3, 11, "gunmetal")
-    m.cylinder((6, 1.0, 9.5), 1.8, 6, "x", "copper")
-    K.louvre(m, 6, -1, 9, 3, along="x")
+    # ---- drive block south of the hopper: flywheel well, drive belt, louvres, exhaust
+    m.box(-21, -14, 0, -1, -6, 7, "white2")
+    m.box(-21, -14, 3, -1, -6, 4, "orange", only_solid=True)
+    m.paint_top(K.rect_mask(m, -21, -14, -1, -6), "white")
+    m.paint_top(K.ring_of_rect(m, -21, -14, -1, -6), "white2")
+    fx_, fy_ = C_FLY
+    K.sink(m, K.disc_mask(m, fx_, fy_, 4.6), "gunmetal2", depth=1)
+    m.paint_top(K.disc_mask(m, fx_, fy_, 4.6, 5.2), "hazard_k")
+    # drive belt: dark band from the flywheel up the hopper wall to the roll axle
+    for (bx, by) in ((fx_ - 3.2, -5.6), (fx_ + 3.2, -5.6)):
+        m.box(bx - 0.5, -6, D, bx + 0.5, -4, 10, "gunmetal2")
+    K.louvre(m, -8, -13, -3, -7, along="x")
+    m.box(-6, -12, 7, -3, -8, 9, "gunmetal")
+    K.rivets(m, K.ring_of_rect(m, -6, -12, -3, -8), every=2, mat="steel2")
+    K.chimney(m, -19.0, -12.0, 1.6, 7, 13, band="orange", lamp="lamp_red")
+    m.anchor("vent", -19.0, -12.0)
+
+    # ---- conveyor trough east of the hopper: walls with chevron caps, dark floor
+    bx0, by0, bx1, by1 = C_BELT
+    m.box(bx0, by0 - 1, 0, bx1, by1 + 1, C_BELT_Z + 2, "steel2")
+    m.g[K.rect_mask(m, bx0, by0, bx1, by1), C_BELT_Z:] = 0
+    m.paint_top(K.rect_mask(m, bx0, by0, bx1, by1), "dark")
+    K.chevrons(m, K.rect_mask(m, bx0, by1, bx1, by1 + 1), along="x", period=4)
+    K.chevrons(m, K.rect_mask(m, bx0, by0 - 1, bx1, by0), along="x", period=4)
+    # gantry arch over the belt with a lamp
+    for gx in (5.0,):
+        m.box(gx - 1, by0 - 1, C_BELT_Z + 2, gx + 1, by0, 11, "gunmetal")
+        m.box(gx - 1, by1, C_BELT_Z + 2, gx + 1, by1 + 1, 11, "gunmetal")
+        m.box(gx - 1, by0 - 1, 10, gx + 1, by1 + 1, 11, "orange")
+        m.paint_top(K.rect_mask(m, gx - 1, by0 - 1, gx + 1, by1 + 1) & ((np.floor(Y)) % 2 == 0), "orange2")
+        lamp(m, gx, (by0 + by1) / 2, "lamp_amber")
+    m.anchor("belt_in", bx0 + 0.5, (by0 + by1) / 2)
+    m.anchor("belt_out", bx1 - 0.5, (by0 + by1) / 2)
+
+    # ---- receiving bin: open-top box, gravel heap inside
+    rx0, ry0, rx1, ry1 = C_BIN
+    m.box(rx0, ry0, 0, rx1, ry1, 10, "white")
+    m.box(rx0, ry0, 5, rx1, ry1, 6, "orange", only_solid=True)
+    m.g[K.rect_mask(m, rx0 + 1.5, ry0 + 1.5, rx1 - 1.5, ry1 - 1.5), 4:] = 0
+    rng = random.Random(9)
+    bcx, bcy = (rx0 + rx1) / 2, (ry0 + ry1) / 2
+    heap = K.rect_mask(m, rx0 + 1.5, ry0 + 1.5, rx1 - 1.5, ry1 - 1.5)
+    for (i, j) in zip(*np.nonzero(heap)):
+        d = math.hypot(X[i, j] - bcx, Y[i, j] - bcy)
+        h = int(max(4, 9 - d * 1.1 + rng.random() * 1.5))
+        m.g[i, j, 4:h] = V.M[rng.choice(["ore_grey", "rock1", "rock4", "rock2", "ore_grey"])]
+    m.paint_top(K.ring_of_rect(m, rx0, ry0, rx1, ry1), "white2")
+    K.hazard(m, K.ring_of_rect(m, rx0, ry0, rx1, ry1) & (np.floor(X) == rx0), period=4)
+    m.anchor("bin", bcx, bcy)
+    lamp(m, rx1 - 0.5, ry1 - 0.5, "lamp_red")
+
+    # ---- control cab north of the belt: amber window strip, roof AC, antenna
+    B.block(m, 4, 10, 12, 15, 9, band="orange", seed=11, cell=4)
+    K.window_strip(m, 4, 12, 10, along="x", pane=2, bright=2)
+    m.anchor("windows", 8, 10.5)
+    K.hvac(m, 6, 12, 9, 14, 9, h=2)
+    K.antenna(m, 11.0, 14.0, 9, 14, tip="lamp_red")
+    m.anchor("lights", 11.0, 14.0)
+
+    # ---- gravel silos south of the belt, piped to the bin
+    for (sx_, sy_) in ((7.0, -8.5), (15.0, -8.5)):
+        K.silo(m, sx_, sy_, 3.8, D, 12)
+    K.pipe_x(m, 3, 19, -3.5, 6)
+    K.pipe_y(m, -3.5, 0, 17.5, 6)
+
+    # ---- gravity masts (hopper's north-west corner, either side of the belt port):
+    # tall gunmetal posts with tractor discs on top
     for (ex, ey) in C_EMIT:
-        m.cylinder((ex, ey, 8), 3.6, 3, "z", "gunmetal")
-        m.paint_top(K.disc_mask(m, ex, ey, 3.6), "gunmetal")
-        m.paint_top(K.disc_mask(m, ex, ey, 2.6, 3.4), "tractor_dim")
-        K.sink(m, K.disc_mask(m, ex, ey, 1.8), "dark")
+        m.cylinder((ex, ey, 0), 1.3, C_EMIT_Z - 3, "z", "gunmetal2")
+        m.cylinder((ex, ey, C_EMIT_Z - 3), 2.6, 2, "z", "gunmetal")
+        m.paint_top(K.disc_mask(m, ex, ey, 2.6), "gunmetal")
+        m.paint_top(K.disc_mask(m, ex, ey, 1.9, 2.6), "tractor_dim")
         m.paint_top(K.disc_mask(m, ex, ey, 1.0), "tractor")
-        K.rivets(m, K.disc_mask(m, ex, ey, 3.2, 3.6), every=2, mat="steel2")
         m.anchor("emitters", ex, ey)
 
-    # ---- hazard light strip along the south front (8 lamps)
-    m.box(-15, -13, 0, 15, -10, 7, "gunmetal2")
-    K.chevrons(m, K.rect_mask(m, -15, -13, 15, -10), along="x", centre=-11.5, period=4)
-    for k in range(8):
-        lx = -13.0 + k * 3.7
-        K.vox(m, lx, -11.5, 7, "lamp_amber" if k % 2 == 0 else "hazard_k")
-        K.vox(m, lx + 1, -11.5, 7, "lamp_amber" if k % 2 == 0 else "hazard_k")
-        m.anchor("strip", lx + 0.5, -11.5)
-    for (lx, ly) in ((15.5, 12.5), (-16.5, -12.5)):
+    # ---- hazard light strip along the south kerb (10 lamps)
+    m.box(-19, -16, 0, 19, -15, 4, "gunmetal2")
+    K.chevrons(m, K.rect_mask(m, -19, -16, 19, -15), along="x", centre=0, period=4)
+    for k in range(10):
+        lx = -17.5 + k * 3.9
+        K.vox(m, lx, -15.5, 4, "lamp_amber" if k % 2 == 0 else "hazard_k")
+        m.anchor("strip", lx, -15.5)
+    for (lx, ly) in ((20.5, 13.5), (-21.5, -14.5)):
         lamp(m, lx, ly, "lamp_red")
 
     m.parts = {
-        "gear_l": dict(sprite="vx_crusher_gear", pos=gp(*C_GEARS[0]), pivot=[0, 0], z=C_GEAR_Z, spin=True,
+        "gear_l": dict(sprite="vx_crusher_gear", pos=gp(*C_ROLLS[0]), pivot=[0, 0], z=C_ROLL_Z, spin=True,
                        dir=1, rpm=30),
-        "gear_r": dict(sprite="vx_crusher_gear", pos=gp(*C_GEARS[1]), pivot=[0, 0], z=C_GEAR_Z, spin=True,
+        "gear_r": dict(sprite="vx_crusher_gear", pos=gp(*C_ROLLS[1]), pivot=[0, 0], z=C_ROLL_Z, spin=True,
                        dir=-1, rpm=30),
+        "fly": dict(sprite="vx_crusher_fly", pos=gp(*C_FLY), pivot=[0, 0], z=C_FLY_Z - 1, spin=True, dir=1),
+        "belt": dict(sprite="vx_crusher_belt_%d", pos=gp((C_BELT[0] + C_BELT[2]) / 2, (C_BELT[1] + C_BELT[3]) / 2),
+                     pivot=[0, 0], z=C_BELT_Z, frames=4, fps=10),
     }
-    m.extra = {"gears": [gp(*g) for g in C_GEARS],
-               "notes": "parts gear_l / gear_r: same sprite, counter-rotating (dir), sit in the hopper throat "
-                        "(z = layer). anchors: mouth (hopper), strip (8 hazard lights, chase left to right), "
-                        "emitters (gravity beams), lights."}
+    m.extra = {"emit_z": C_EMIT_Z, "rim_z": C_RIM_Z, "roll_z": C_ROLL_Z, "belt_z": C_BELT_Z,
+               "notes": "Ore grinder. parts: gear_l / gear_r grinding rolls (same sprite, counter-rotating) in the "
+                        "hopper throat; fly = drive flywheel; belt = 4 looping conveyor frames (gravel moves +x). "
+                        "anchors: mouth / nip (hopper centre, roll nip), belt_in / belt_out (conveyor ends), bin "
+                        "(receiving bin), emitters (gravity mast tops at emit_z voxels), strip (10 hazard lights, "
+                        "chase left to right), vent (exhaust), windows, lights."}
     return m
 
 
 def build_crusher_gear():
-    return B.gear_sprite(n=8, h=6, teeth=9, body="white2", tooth="steel")
+    """Grinding roll seen from above: hardened steel teeth around a gunmetal
+    drum, orange hub; hazard tips on one side make the spin readable."""
+    n = 9
+    m = V.Model(n, n, 6)
+    X, Y = K.xy(m)
+    r = np.hypot(X, Y)
+    a = np.arctan2(Y, X)
+    body = r < 3.0
+    tooth = (r < 4.4) & (np.cos(9 * a) > 0.1) & ~body
+    ridge = body & (np.abs(np.sin(3 * a)) * r < 0.7) & (r > 1.2)
+    h = np.zeros(r.shape, int)
+    mat = np.zeros(r.shape, int)
+    h[tooth], mat[tooth] = 4, V.M["steel"]
+    h[body], mat[body] = 5, V.M["gunmetal"]
+    h[ridge], mat[ridge] = 6, V.M["steel2"]
+    hub = r < 1.2
+    h[hub], mat[hub] = 6, V.M["orange"]
+    for i in range(n):
+        for j in range(n):
+            if h[i, j]:
+                m.g[i, j, :h[i, j]] = V.M["gunmetal2"]
+                m.g[i, j, h[i, j] - 1] = mat[i, j]
+    m.paint_top(tooth & (np.abs(a) < 0.8) & (r > 3.6), "hazard")
+    m.paint_top(r < 0.6, "orange2")
+    return m
+
+
+def build_crusher_fly():
+    """Drive flywheel: heavy rim, four spokes, orange hub with a hazard mark."""
+    n = 9
+    m = V.Model(n, n, 4)
+    X, Y = K.xy(m)
+    r = np.hypot(X, Y)
+    a = np.arctan2(Y, X)
+    rim = (r < 4.4) & (r > 3.2)
+    spoke = (r <= 3.2) & (np.abs(np.sin(2 * a)) * r < 0.6)
+    hub = r < 1.4
+    for msk, hh, mat in ((rim, 3, "steel"), (spoke, 2, "steel2"), (hub, 4, "orange")):
+        ii, jj = np.nonzero(msk)
+        m.g[ii, jj, 0:hh - 1] = V.M["gunmetal2"]
+        m.g[ii, jj, hh - 1] = V.M[mat]
+    m.paint_top(rim & (np.abs(a) < 0.45), "hazard")
+    m.paint_top(r < 0.6, "orange2")
+    return m
+
+
+def build_crusher_belt(frame):
+    """Conveyor belt frame (trough inner size): cleats every 4 voxels move one
+    voxel a frame, so 4 frames loop; static side rollers."""
+    x0, y0, x1, y1 = C_BELT
+    L, W = x1 - x0, y1 - y0
+    m = V.Model(L, W, 3)
+    m.g[:, :, 0] = V.M["gunmetal2"]
+    for i in range(L):
+        if (i - frame) % 4 == 0:
+            m.g[i, 1:W - 1, 0:2] = V.M["dark"]
+            m.g[i, 1:W - 1, 1] = V.M["gunmetal"]
+    for i in range(L):
+        for j in (0, W - 1):
+            m.g[i, j, 0:2] = V.M["steel2"]
+            if i % 2 == 0:
+                m.g[i, j, 2] = V.M["steel"]
+    return m
 
 
 # ================================================================ main
@@ -793,6 +929,8 @@ MODELS = {
     "vx_struct_tradeport": build_tradeport,
     "vx_crusher": build_crusher,
     "vx_crusher_gear": build_crusher_gear,
+    "vx_crusher_fly": build_crusher_fly,
+    **{"vx_crusher_belt_%d" % f: (lambda f=f: build_crusher_belt(f)) for f in range(4)},
 }
 
 
