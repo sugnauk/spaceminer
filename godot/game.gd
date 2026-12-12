@@ -245,8 +245,6 @@ func _ready():
 	add_child(rewards)
 	scenes = Scenes.new(self)
 	add_child(scenes)
-	scenes.register_sequence("airlock", exchange.seq)
-	scenes.register_mode("hangar", {"scene": "res://interior/hangar.tscn", "sequence": "airlock", "exit_sequence": "airlock", "keep_sim": true})
 	pmark("scenes")
 	loader = preload("res://src/loader.gd").new(self)
 	add_child(loader)
@@ -386,7 +384,7 @@ func _ready():
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
-			get_tree().create_timer(1.5).timeout.connect(func(): print("hangar enter: ", scenes.enter("hangar", {"bay": 1, "label": "HANGAR"}), " ", scenes.modes.keys()))
+			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()

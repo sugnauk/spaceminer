@@ -1557,8 +1557,12 @@ func test_exchange():
 	var adv: Array = ex.advice()
 	ok(not adv.is_empty() and adv.size() <= 6 and str(adv[0].title) != "" and str(adv[0].shop) != "", "the buyer's guide has advice")
 	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.spots(0)[0]) < 1.0, "a buy button routes the autopilot to the exchange")
-	ok(ex.dock() and ex.inside() and ex.can_buy(), "docking mounts the exchange interior, where buying works")
-	var room = ex.node if ex.node != null else g.scenes.mode_node
+	ok(ex.dock() and ex.inside() and ex.in_hangar() and not ex.can_buy(), "docking lands you in a hangar bay; no shopping there")
+	var hg = ex.node
+	ok(hg.bay >= 0 and hg.bay < hg.BAYS and hg.traffic.size() == hg.BAYS - 1, "the hangar has several bays and the others hold traffic")
+	test_hangar_walk(hg)
+	ok(ex.to_concourse() and ex.inside() and not ex.in_hangar() and ex.can_buy(), "the hangar lift takes you up to the concourse, where buying works")
+	var room = ex.node
 	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
 	var yard_door: bool = room.player.p.distance_to(room.shop_entry(2)) < 1.0
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
@@ -1578,8 +1582,43 @@ func test_exchange():
 	ok(int(g.S.upgrades.cargo) == lvl + 1, "no credits, no sale")
 	var info: Dictionary = room.items.info({"kind": "hull", "key": 1})
 	ok(float(info.price) > 0.0 and str(info.name) != "", "shipyard displays price hulls")
-	ok(ex.undock() and not ex.inside(), "undocking unloads the interior")
+	ok(ex.undock() and ex.in_hangar() and ex.node.player.p.distance_to(ex.node.LIFT_P * ex.node.T) < 30.0, "leaving the concourse takes the lift back down to your bay")
+	ex.node.start_launch()
+	ok(ex.launch_done() and not ex.inside(), "launching from the bay unloads the hangar")
 	ok(g.visible and not g.paused, "space play resumes after undocking")
+
+## Walk the hangar on a coarse grid: from the pilot seat, out of the ship
+## and to the concourse lift (and from a whole-parked hull's boarding spot).
+func test_hangar_walk(hg):
+	var start: Vector2 = hg.player.p
+	if hg.ship != null:
+		ok(hg.player.seated and start.distance_to(hg.ship.seat_p) < 1.0, "a hull with an interior lands you in the pilot seat")
+		ok(hg.ship.floor_z(hg.ship.seat_p) > 0.0 and hg.ship.floor_z(hg.ship.tile(3.5, 16.9)) < 1.0, "the ship deck is raised and the ramp comes down to the floor")
+		start = hg.ship.seat_p + Vector2(0, 14)
+	var goal: Vector2 = hg.LIFT_P * hg.T
+	var step := 6.0
+	var seen := {}
+	var q: Array = [start]
+	seen[Vector2i(start / step)] = true
+	var found := false
+	var bench := hg.ship == null
+	while not q.is_empty() and seen.size() < 60000:
+		var p: Vector2 = q.pop_front()
+		if hg.ship != null and p.distance_to(hg.ship.bench_p + Vector2(0, 14)) < 20.0:
+			bench = true
+		if p.distance_to(goal) < 20.0:
+			found = true
+			break
+		for d in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+			var np: Vector2 = p + d
+			var key := Vector2i(np / step)
+			if seen.has(key) or hg.blocked(np, 6.0):
+				continue
+			seen[key] = true
+			q.append(np)
+	ok(found, "you can walk from your ship to the concourse lift")
+	ok(bench, "the crafting bench aboard can be reached on foot")
+
 func test_racing():
 	var RS = preload("res://src/race_sim.gd")
 	var RE = preload("res://src/race_entry.gd")

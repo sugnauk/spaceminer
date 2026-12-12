@@ -5,6 +5,8 @@ extends RefCounted
 ## hold fills) and the stern ramp down to the hangar floor. Used by the
 ## hangar deck (docked) and, later, flight (walking aboard in space).
 ##
+## Containers in the cargo bay follow how full the hold is.
+##
 ## Grid: 7 tiles wide (cols 0..6), nose at row 0, deck to row 14, ramp rows
 ## 15..16. Origin: the ship's centre column, nose edge.
 
@@ -48,7 +50,7 @@ func tile(c: float, r: float) -> Vector2:
 func row_span(r: int) -> Array:
 	return ROWS[r] if r >= 0 and r < ROWS.size() else []
 
-func build(_room):
+func build(_room, fill := 0.5):
 	# deck slabs (baked), the nose model over rows 0..1
 	for r in range(ROWS.size()):
 		var sp: Array = ROWS[r]
@@ -129,7 +131,8 @@ func build(_room):
 	cargo_p = tile(3.5, 11.5)
 	var spots := [Vector2(0.6, 10.0), Vector2(0.6, 11.0), Vector2(0.6, 12.0), Vector2(6.4, 10.0), Vector2(6.4, 11.0),
 		Vector2(6.4, 12.0), Vector2(1.5, 10.0), Vector2(5.5, 10.0), Vector2(0.6, 13.2), Vector2(6.4, 13.2)]
-	for i in range(spots.size()):
+	var n := clampi(int(ceil(fill * spots.size())), 0, spots.size())
+	for i in range(n):
 		var bp := tile(spots[i].x, spots[i].y)
 		props.append(["vx_int_cargo_box" if i % 3 != 2 else "vx_int_cargo_box_small", bp, 0.0, DECK_Z, bp.y])
 		solids.append(Rect2(bp - Vector2(10, 8), Vector2(20, 16)))
@@ -154,10 +157,15 @@ func blocked(box: Rect2, p: Vector2) -> bool:
 	for s in solids:
 		if s.intersects(box):
 			return true
-	# the deck's side skirts: only the ramp joins the deck to the floor
-	var a := on_deck(p)
-	var b := on_deck(box.get_center())
-	return a != b and not _ramp_zone(p) and not _ramp_zone(box.get_center())
+	# the deck's side skirts: a body can't straddle the deck edge, except on
+	# the ramp, which joins the deck to the hangar floor
+	if _ramp_zone(p):
+		return false
+	var a := on_deck(box.position)
+	for c in [box.position + Vector2(box.size.x, 0), box.position + Vector2(0, box.size.y), box.end, p]:
+		if on_deck(c) != a:
+			return true
+	return false
 
 func _ramp_zone(p: Vector2) -> bool:
 	var q := (p - o) / T
