@@ -1141,6 +1141,15 @@ func draw_fx():
 					halo(lifted(np_, grind_z("roll_z", 4.0) + 2.0), 9.0 + sin(t * 40.0) * 2.0, Color(1.0, 0.6, 0.2), 0.55)
 					if randf() < 0.5:
 						halo(lifted(np_ + Vector2(randf_range(-7, 7), randf_range(-3, 3)), grind_z("roll_z", 4.0) + 6.0), randf_range(2.0, 4.0), Color(1.0, 0.85, 0.5), 0.9)
+				# drop zone: a slow dashed cyan ring around the grinder while you carry ore nearby
+				var carry: int = g.total(g.S.cargo)
+				var zr: float = g.industry.DROP_R_GRINDER
+				var dpl: float = g.S.player.distance_to(c)
+				if carry > 0 and dpl < zr * 2.5:
+					var za := clampf((zr * 2.5 - dpl) / zr, 0.0, 1.0) * (1.0 if dpl > zr else 0.6)
+					for k in range(24):
+						var a0 := k * TAU / 24.0 + t * 0.15
+						fx.draw_arc(c, zr, a0, a0 + TAU / 48.0, 4, Color(0.3, 0.95, 0.85, 0.35 * za), 2.0)
 				for vt in layer.anchor("vx_crusher", "vent", c, 0.0):
 					if busy and randf() < 0.3:
 						halo(lifted(vt, 13.0 * VOXEL), 4.0, Color(1.0, 0.5, 0.2), 0.35)
