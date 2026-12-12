@@ -177,6 +177,8 @@ func draw_world(node):
 	g.universe.draw(self, wi)
 	g.pilot.draw(self, wi)
 	g.contraband.draw(self, wi)
+	g.salvage.draw(self, wi)
+	g.explore.draw(self, wi)
 	g.jobs.draw(self, wi)
 	draw_labels(w, wi)
 	if g.overlay:

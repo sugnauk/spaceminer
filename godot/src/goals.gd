@@ -696,6 +696,8 @@ func craft_lock(c: Dictionary) -> String:
 		return "Research " + str(g.db.tech_by_key[c.research].name)
 	if c.has("eq") and g.S.owned[str(c.eq[0])].has(int(c.eq[1])):
 		return "Already built"
+	if c.has("eq") and g.get("salvage") != null and not g.salvage.has_bp(str(c.key)):
+		return "Blueprint needed: salvage derelicts and wrecks"
 	return ""
 
 func can_craft(c: Dictionary, times := 1) -> bool:

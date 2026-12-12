@@ -251,7 +251,9 @@ func travel_lock(to_wi: int) -> String:
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
 	if not g.progress.planet_open(to_wi):
-		return "Not charted"
+		var lock: String = g.explore.chart_lock(to_wi) if g.get("explore") != null else "Not charted"
+		if lock != "":
+			return lock
 	if drive() + 0.001 < drive_cost(to_wi):
 		return "Not enough drive fuel (%d needed)" % int(ceil(drive_cost(to_wi)))
 	return ""
@@ -262,11 +264,14 @@ func go(to_wi: int) -> bool:
 	if travel_lock(to_wi) != "":
 		g.notify(travel_lock(to_wi), Color("#ff8a4a"))
 		return false
+	var same: bool = g.db.system_of(to_wi) == g.db.system_of(int(g.S.current))
+	# an uncharted system next to one you know: jumping in charts it
+	if not g.progress.planet_open(to_wi) and g.get("explore") != null:
+		g.explore.chart(g.db.system_of(to_wi))
 	var started: bool = g.scenes.jump(to_wi) if g.scenes != null else g.travel(to_wi)
 	if started:
 		burn(to_wi)
 		if g.bus:
-			var same: bool = g.db.system_of(to_wi) == g.db.system_of(int(g.S.current))
 			g.bus.emit_event("location_entered", {"wi": to_wi, "site": "", "how": "lightspeed" if same else "jump"})
 	return started
 

@@ -831,6 +831,8 @@ func salvage(wi: int, x: Dictionary):
 		var n := int(round(int(c.mats[i]) * 0.3 * mult))
 		g.S.stock[int(i)] = int(g.S.stock[int(i)]) + n
 	g.S.stats["salvaged"] = int(g.S.stats.get("salvaged", 0)) + 1
+	if g.get("salvage") != null:
+		g.salvage.on_wreck(x)
 	if g.get("goals") != null:
 		g.goals.on_salvage(float(c.cost), x.p if not g.smoke else null)
 	var fac := str(x.fac)

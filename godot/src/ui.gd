@@ -893,7 +893,7 @@ func refresh_hud():
 	set_bar("shield", (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max()), "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
 	pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "")
 	var lt: Array = []
-	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text()]:
+	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text()]:
 		if t_ != "":
 			lt.append(t_)
 	law_lbl.text = "  ".join(lt)

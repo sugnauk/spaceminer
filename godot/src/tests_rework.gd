@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_career_ui]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_career_ui]
 
 func run_all():
 	for s in suites():
@@ -98,6 +98,8 @@ func test_fixtures():
 		ok(units2 == units, "fixture %s keeps its vehicles (%d)" % [name, units])
 		ok(g.S.has("universe") and g.S.universe.home_open, "fixture %s opens the home cluster" % name)
 		ok(g.progress.planet_open(g.db.home_planets - 1), "fixture %s: every home planet is open" % name)
+		ok(g.S.salvage.bps.size() == g.salvage.gear_recipes().size(), "fixture %s keeps every gear recipe (no blueprint gate)" % name)
+		ok(g.S.has("pilot") and g.S.has("law") and g.S.has("merchant") and g.S.has("plots"), "fixture %s gains the career stores" % name)
 		# ten simulated minutes run without errors and keep the books straight
 		var c0 := float(g.S.credits)
 		t.step(0.1, 50)
@@ -692,3 +694,107 @@ func test_plots():
 				veins += 1
 	ok(veins > 0, "restricted Cindrite veins exist (%d plots)" % veins)
 	ok(pp.career_lines().size() >= 2, "the pilot record lists plots")
+
+# ---------------------------------------------------------------- salvage
+
+func test_salvage():
+	var sv = g.salvage
+	var u = g.universe
+	ok(sv.st().bps.size() == sv.STARTER_BPS, "new pilots start with %d gear blueprints" % sv.STARTER_BPS)
+	var locked: Dictionary = {}
+	for c in sv.gear_recipes():
+		if not sv.has_bp(str(c.key)) and not g.S.owned[str(c.eq[0])].has(int(c.eq[1])):
+			locked = c
+			break
+	if not locked.is_empty():
+		ok(g.goals.craft_lock(locked).begins_with("Blueprint"), "gear without its blueprint can't be crafted")
+		sv.st().bps[str(locked.key)] = true
+		ok(not g.goals.craft_lock(locked).begins_with("Blueprint"), "a found blueprint unlocks the recipe")
+	var before: int = sv.st().bps.size()
+	var k: String = sv.grant_bp()
+	ok(k != "" and sv.st().bps.size() == before + 1, "salvage can grant a new blueprint")
+	var hulk: Dictionary = {}
+	for wi in range(g.db.home_planets):
+		for st in u.sites(wi):
+			if str(st.kind) == "derelict":
+				hulk = st
+		if not hulk.is_empty():
+			break
+	ok(not hulk.is_empty(), "the home cluster has a derelict hulk")
+	if hulk.is_empty():
+		return
+	g.travel(int(hulk.wi))
+	g.S.player = hulk.p + Vector2(60, 0)
+	ok(sv.target_hulk().get("id", "") == hulk.id, "a hulk in beam range is the salvage target")
+	for i in range(int(sv.CUT_TIME / 0.5) + 1):
+		sv.step(0.5, true, false)
+	ok(sv.components_left(str(hulk.id)) == sv.COMPONENTS - 1 and not sv.st().rack.is_empty(), "holding the beam cuts a component free")
+	sv.step(0.5, false, false)
+	ok(sv.cut_t < 0.5, "letting go stops the cut")
+	for i in range(int(sv.CUT_TIME / 0.5) * 3):
+		sv.step(0.5, true, false)
+	ok(sv.components_left(str(hulk.id)) == 0, "a hulk holds three components")
+	ok(sv.target_hulk().is_empty(), "a stripped hulk can't be salvaged again")
+	g.S.play_time = float(g.S.play_time) + sv.RESPAWN + 1.0
+	ok(sv.components_left(str(hulk.id)) == sv.COMPONENTS, "a fresh hulk drifts in later")
+	var v: float = sv.rack_value()
+	var cr := float(g.S.credits)
+	sv.step(0.1, false, true)
+	ok(v > 0.0 and is_equal_approx(float(g.S.credits), cr + v) and sv.rack_value() == 0.0, "docking sells the salvage rack")
+	ok(sv.career_lines().size() >= 2, "the pilot record lists salvage")
+	g.travel(0)
+
+# ---------------------------------------------------------------- explore
+
+func test_explore():
+	var ex = g.explore
+	var u = g.universe
+	var gen := -1
+	for si in range(g.db.home_systems, g.db.systems.size()):
+		if g.galaxy.reachable(si):
+			gen = si
+			break
+	ok(gen >= 0, "an uncharted system sits on a lane from the home cluster")
+	if gen < 0:
+		return
+	var wi: int = u.station_planet(gen)
+	g.galaxy.state().known.erase(str(gen))
+	ok(ex.chart_lock(wi) != "", "a system that is not on your map can't be jumped to")
+	g.galaxy.reveal(gen, 1)
+	# jump from the open neighbour (long routes take several jumps of fuel)
+	for j in g.galaxy.sys(gen).lanes:
+		if g.progress.system_open(int(j)):
+			g.travel(int(g.db.systems[int(j)].first))
+			break
+	u.st().drive = u.DRIVE_TANK
+	ok(ex.chart_lock(wi) == "" and u.travel_lock(wi) == "", "a mapped neighbour can be jumped to without a permit")
+	u.st().drive = u.DRIVE_TANK
+	ok(u.go(wi) and int(g.S.current) == wi and g.progress.system_open(gen), "jumping in charts the system and opens it")
+	ok(ex.data_value() >= ex.CHART_VALUE, "charting logs exploration data")
+	# signals at a wild planet
+	var sig_wi := -1
+	for w2 in range(g.db.home_planets):
+		if ex.signals(w2).size() > 0:
+			sig_wi = w2
+			break
+	ok(sig_wi >= 0, "planets carry scanner signals")
+	if sig_wi < 0:
+		return
+	g.travel(sig_wi)
+	var s0: Dictionary = ex.signals(sig_wi)[0]
+	ok(not ex.found(str(s0.id)), "signals are hidden until you ping")
+	ex.ping_cd = 0.0
+	ok(ex.ping() >= 1 and ex.found(str(s0.id)), "a scanner ping reveals the planet's signals")
+	ok(ex.ping() == -1, "the scanner has a cooldown")
+	ok(ex.st().ratings.has(str(sig_wi)), "a ping learns the planet's colony rating")
+	var d0: float = ex.data_value()
+	g.S.player = s0.p
+	for i in range(int(ex.RESOLVE_TIME / 0.5) + 1):
+		ex.step(0.5, false)
+	ok(ex.done(str(s0.id)) and ex.data_value() > d0, "holding position at a signal resolves it")
+	var cr := float(g.S.credits)
+	var v: float = ex.data_value()
+	ex.step(0.1, true)
+	ok(is_equal_approx(float(g.S.credits), cr + v) and ex.data_value() == 0.0, "docking sells exploration data")
+	ok(ex.career_lines().size() >= 2, "the pilot record lists exploration")
+	g.travel(0)
