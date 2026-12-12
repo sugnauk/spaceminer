@@ -419,7 +419,7 @@ func bite(r: Dictionary, from: Vector2) -> Vector2:
 func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
 	var size := float(r.size)
 	g.rocks.damage(wi, r, d, from, true, flags, true)
-	if randf() < 0.5:
+	if randf() < 0.35:
 		var p: Vector2 = r.p + (from - r.p).normalized() * size * 0.85
 		g.fx_spark(p, beam_color(), d)
 

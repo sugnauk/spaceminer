@@ -940,6 +940,10 @@ func add_debris(d: Dictionary):
 func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
 	if g.settings.get("motion", false) and randf() < 0.6:
 		return
+	# only some carved voxels fly: enough to read as rock breaking up without
+	# a cloud that hides the ship and the rock (and fewer cubes to draw)
+	if randf() < 0.55:
+		return
 	var local := (Vector2(i, j) + Vector2(0.5, 0.5) - Vector2(n, n) * 0.5) * VOXEL
 	var p: Vector2 = r.p + local.rotated(float(r.spin))
 	var out: Vector2 = (p - r.p).normalized()
@@ -950,9 +954,9 @@ func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
 	if ore:
 		tint = float(int(r.type) if m != 242 else maxi(0, int(r.get("sec", -1)))) / 255.0
 	var lasered: bool = not g.beams.is_empty() and p.distance_to(imp) < 30.0
-	add_debris({"p": p, "z": h * VOXEL, "v": (away * 0.7 + out * 0.3).normalized().rotated(randf_range(-0.6, 0.6)) * randf_range(18, 60),
-		"vz": randf_range(8, 40), "a": randf() * TAU, "av": randf_range(-9, 9), "m": m, "tint": tint,
-		"s": 1 if randf() < 0.7 else 2, "life": randf_range(0.9, 1.8), "max": 0.0, "ore": ore,
+	add_debris({"p": p, "z": h * VOXEL, "v": (away * 0.7 + out * 0.3).normalized().rotated(randf_range(-0.6, 0.6)) * randf_range(14, 42),
+		"vz": randf_range(6, 28), "a": randf() * TAU, "av": randf_range(-9, 9), "m": m, "tint": tint,
+		"s": 1 if randf() < 0.8 else 2, "life": randf_range(0.6, 1.2), "max": 0.0, "ore": ore,
 		"hot": randf_range(0.2, 0.5) if lasered and not ore and randf() < 0.3 else 0.0})
 
 ## Step the debris (called once per redraw; dt from the game clock).
@@ -1031,7 +1035,7 @@ func burst_destroyed(alive: Dictionary):
 			continue
 		shocks.append([p, size, 0.0])
 		var tint := float(int(info[2])) / 255.0
-		for k in range(int(clampf(size * 1.1, 14, 70))):
+		for k in range(int(clampf(size * 0.65, 8, 40))):
 			var a := randf() * TAU
 			var rr := sqrt(randf()) * size * 0.8
 			var ore := randf() < 0.25
@@ -1069,16 +1073,16 @@ func draw_fx():
 		var k: float = sh[2] / 0.6
 		if k < 1.0:
 			fx.draw_arc(sh[0], sh[1] * (0.6 + 1.6 * k), 0, TAU, 32, Color(1.0, 0.7, 0.4, 0.35 * (1.0 - k)), 3.0 * (1.0 - k) + 1.0)
-			halo(sh[0], sh[1] * (1.0 - k) * 0.9, Color(1.0, 0.6, 0.3), 0.5 * (1.0 - k))
+			halo(sh[0], sh[1] * (1.0 - k) * 0.6, Color(1.0, 0.6, 0.3), 0.35 * (1.0 - k))
 			keep_s.append(sh)
 	shocks = keep_s
 	for hq in halo_q:
 		halo(hq[0], 6.0, Color(0.3, 0.95, 1.0), hq[1])
 	halo_q.clear()
 	for d in debris:
-		if not d.ore and not d.get("grind", false) and (d.hot > 0.0 or d.life / maxf(0.01, d.max) < 0.28) and g.drawer.visible(d.p, 10):
+		if not d.ore and not d.get("grind", false) and d.hot > 0.0 and g.drawer.visible(d.p, 10):
 			var lp: Vector2 = d.p - Vector2(0, d.z * layer.view_tan)
-			halo(lp, 2.5 + d.s, Color(1.0, 0.5, 0.15), 0.35)
+			halo(lp, 1.5 + d.s, Color(1.0, 0.5, 0.15), 0.3)
 	# beam bloom
 	for b in g.beams:
 		var a: Vector2 = b[0] + g.drawer.beam_lift(b.size() > 5 and b[5])

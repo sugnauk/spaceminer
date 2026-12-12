@@ -285,7 +285,7 @@ func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags 
 		dir = dir.rotated(randf_range(-0.9, 0.9))
 		spawn_ore(w, r.p + dir * float(r.size) * 0.9, pick_type(r), n, dir * randf_range(25, 60))
 		if vis:
-			g.fx_debris(r.p + dir * float(r.size) * 0.8, dir, int(r.type), 3)
+			g.fx_debris(r.p + dir * float(r.size) * 0.8, dir, int(r.type), 2)
 	if vis and randf() < 0.25:
 		g.fx_debris(r.p + (from - r.p).normalized() * float(r.size) * 0.85, (from - r.p).normalized(), int(r.type), 1)
 	if float(r.hp) <= 0:
@@ -326,7 +326,7 @@ func peel(wi: int, r: Dictionary, from: Vector2, vis: bool):
 	r.max = float(next.hp)
 	r.chip = 0.0
 	if vis:
-		g.fx_explosion(r.p, float(r.size) * 1.2, int(r.type))
+		g.fx_explosion(r.p, float(r.size) * 1.2, int(r.type), true)
 		g.shake(9.0)
 		g.audio.play("break_big", r.p)
 		g.mfx.fracture(r.p, float(r.size), g.res_color(int(r.type)), false)
@@ -383,7 +383,7 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 	if r.rare:
 		g.progress.rare_core(w, r, vis)
 	if vis:
-		g.fx_explosion(r.p, size, int(r.type))
+		g.fx_explosion(r.p, size, int(r.type), true)
 		g.shake(clampf(size / 14.0, 0.5, 10.0))
 		g.audio.play("break_big" if size > 34 else "break", r.p)
 		if by_player and r.id == g.ship.target_id:

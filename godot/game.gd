@@ -838,26 +838,29 @@ func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
 		part(p, dir * randf_range(8, 20), randf_range(0.5, 0.9), Color("#8a8590"), 3.0, 2)
 
 func fx_spark(p: Vector2, col: Color, power: float):
-	var n := clampi(int(log(power + 1.0)), 1, 4)
+	var n := clampi(int(log(power + 1.0)), 1, 2)
 	for i in range(n):
-		part(p, Vector2.from_angle(randf() * TAU) * randf_range(60, 220), randf_range(0.1, 0.3), col.lightened(0.5), 1.5, 1)
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(50, 160), randf_range(0.08, 0.22), col.lightened(0.5), 1.2, 1)
 	# molten glow where the beam bites
-	if randf() < 0.35:
-		part(p, Vector2.ZERO, 0.18, col.lightened(0.3), 5.0, 3)
+	if randf() < 0.2:
+		part(p, Vector2.ZERO, 0.15, col.lightened(0.3), 3.5, 3)
 
-func fx_explosion(p: Vector2, size: float, t: int):
-	var n := clampi(int(size * 0.8), 6, 50)
+## Rocks (rock = true) burst smaller: the voxel layer throws real cubes for
+## them, so the 2D chips, smoke and rings stay light and don't hide the view.
+func fx_explosion(p: Vector2, size: float, t: int, rock := false):
+	var k := 0.5 if rock else 1.0
+	var n := clampi(int(size * 0.8 * k), 4, 50)
 	for i in range(n):
 		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
 	# hot sparks flung outwards
-	for i in range(clampi(int(size * 0.3), 3, 16)):
+	for i in range(clampi(int(size * 0.3 * k), 2, 16)):
 		part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
 	# smoke that lingers after the flash
-	for i in range(clampi(int(size * 0.15), 2, 8)):
-		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45), 2)
+	for i in range(clampi(int(size * 0.15 * k), 1, 8)):
+		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45) * (0.7 if rock else 1.0), 2)
 	# fireball core, then the shockwave
-	rings.append({"p": p, "r": size * 0.2, "max": size * 0.9, "life": 0.28, "col": Color("#ffb347"), "fill": true})
-	rings.append({"p": p, "r": size * 0.4, "max": size * 1.8, "life": 0.45, "col": Color("#fff2c8")})
+	rings.append({"p": p, "r": size * 0.2, "max": size * (0.55 if rock else 0.9), "life": 0.28, "col": Color("#ffb347"), "fill": true})
+	rings.append({"p": p, "r": size * 0.4, "max": size * (1.2 if rock else 1.8), "life": 0.45 if not rock else 0.35, "col": Color("#fff2c8")})
 
 func shake(a: float):
 	shake_amt = minf(18.0, shake_amt + a * float(settings.get("shake", 1.0)) * (0.3 if settings.get("motion", false) else 1.0))

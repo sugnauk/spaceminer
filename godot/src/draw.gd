@@ -874,26 +874,25 @@ func draw_beams():
 	if g.mfx != null:
 		g.mfx.draw_gauge(ci)
 
-## Over the voxel-cube beam: only light, so it glows without flattening it:
-## loose sparks off its length and a stepped flash at the bite.
+## Over the voxel-cube beam: a thin hot core line (what makes it read as a
+## laser) and a small flash at the bite; no loose sparks to clutter the view.
 func beam_glow(a: Vector2, e: Vector2, col: Color, w: float, kind: String):
 	var L := a.distance_to(e)
 	var sp: float = g.mfx.spool
-	if L < 2.0 or sp < 0.7:
+	if L < 2.0:
 		return
-	var t: float = g.time
-	var dir := (e - a) / L
-	var nrm := dir.orthogonal()
-	for k in range(int(L / 45.0) + 1):
-		if randf() < 0.4:
-			var f := randf()
-			var p := a.lerp(e, f) + nrm * randf_range(-w * 1.8, w * 1.8)
-			ci.draw_rect(Rect2(p, Vector2(1.5, 1.5)), Color(col.lightened(0.7), 0.8))
-	var fs := maxf(3.0, w) * (1.0 + 0.35 * float(int(t * 18.0) % 2))
-	ci.draw_rect(Rect2(e - Vector2(fs, fs) * 0.5, Vector2(fs, fs)), Color(1, 1, 1, 0.9))
+	var end := a.lerp(e, minf(1.0, 0.25 + sp))
+	# crisp laser core over the voxel bar: a hot coloured line and a white centre
+	var cw := 1.6 if w <= 4.5 else 2.4
+	ci.draw_line(a, end, Color(col.lightened(0.45), 0.9), cw)
+	ci.draw_line(a, end, Color(1, 1, 1, 0.95), maxf(1.0, cw * 0.45))
+	if sp < 0.99:
+		return
+	var fs := 2.0 + minf(w, 6.0) * 0.5
+	ci.draw_rect(Rect2(e - Vector2(fs, fs) * 0.5, Vector2(fs, fs)), Color(1, 1, 1, 0.95))
 	if kind == "graviton":
 		for k in range(4):
-			var f := fmod(t * 1.5 + k * 0.25, 1.0)
+			var f := fmod(g.time * 1.5 + k * 0.25, 1.0)
 			ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
 
 ## The player's mining beam, built from square blocks to match the voxel

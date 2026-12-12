@@ -159,7 +159,7 @@ func draw_voxel(v):
 	draw_beams3d(v)
 
 const BEAM_SLOT := 60        # tints slot carrying the beam colour (material 243 glows in it)
-const MAX_CUBES := 130       # cube budget for all of the player's beams in a frame
+const MAX_CUBES := 110       # cube budget for all of the player's beams in a frame
 const BEAM_KINDS := ["beam", "lance", "plasma", "pierce", "graviton", "wide"]
 var beam_col := Color(0, 0, 0, 0)
 
@@ -167,12 +167,12 @@ var beam_col := Color(0, 0, 0, 0)
 func beams3d() -> bool:
 	return active()
 
-## The player's beams as a solid bar of glowing voxel cubes running from the
-## barrel (at head height) down to the bite on the rock's flank, so the beam
-## has real depth, side faces and draws in the lit world. It grows out of the
-## barrel as the head spools, a pulse of fatter cubes runs down it, and the
-## bite boils with a cluster of molten cubes. Cubes come from the shared
-## cached textures and are capped per frame, so cost stays flat.
+## The player's beams as a straight bar of glowing voxel cubes laid edge to
+## edge from the barrel (at head height) down to the bite on the rock's
+## flank, so the beam has real depth and draws in the lit world; draw.gd lays
+## a crisp white-hot core line over it. It grows out of the barrel as the
+## head spools. Cubes come from the shared cached textures and are capped
+## per frame, so cost stays flat.
 func draw_beams3d(v):
 	var col: Color = g.ship.beam_color()
 	if col != beam_col:
@@ -196,43 +196,24 @@ func draw_beams3d(v):
 		if L < 2.0:
 			continue
 		var ang := (e - a).angle()
-		var size := 3 + int(w > 3.5)
-		var step := maxf(float(size) * 1.5, L / 28.0)
-		var nrm := (e - a).orthogonal() / L
-		var orbit := float(size) * 1.5 * 1.25
-		var spin := t * (9.0 if str(b[4]) != "lance" else 14.0)
+		# a clean, steady bar: unbevelled cubes laid edge to edge, no wobble
+		var size := 2 if w <= 4.5 else 3
+		var step := float(size) * 1.5
 		var n := mini(int(L / step) + 1, budget)
 		var reach := L * minf(1.0, 0.25 + spool)   # grows out of the barrel while spooling
 		var h0 := lift()
-		var pulse := fmod(t * 3.0, 1.0)
 		for k in range(n):
 			var d := float(k) * step
 			if d > reach:
 				break
 			var f := d / L
-			var p := a.lerp(e, f)
-			var z := h0 * (1.0 - f)
-			# stepped flicker plus a pulse of fat cubes running toward the rock
-			var sc := 1.0 + 0.15 * float((k + int(t * 20.0)) % 3 == 0)
-			var dp := absf(f - pulse)
-			if dp < 0.06:
-				sc += 0.6 * (1.0 - dp / 0.06)
-			v.put_tex(vw.cube(243, size), p, ang, sc, tint, float(size) + 1.0, z, top + k)
+			v.put_tex(vw.cube(243, size), a.lerp(e, f), ang, 1.0, tint, float(size) + 1.0, h0 * (1.0 - f), top + k)
 			budget -= 1
-			# two smaller cubes spiral round the core every other step, so the
-			# beam has volume from every side and visibly twists as it runs
-			if k % 2 == 0 and budget > 1 and size > 1:
-				for s2 in [0.0, PI]:
-					var ph: float = spin + s2 - f * 9.0
-					var q := p + nrm * cos(ph) * orbit
-					var zq := maxf(0.0, z + sin(ph) * orbit)
-					v.put_tex(vw.cube(243, size - 1), q, ang, 1.0, tint, float(size), zq, top + k + (0.5 if sin(ph) > 0.0 else -0.5))
-					budget -= 1
-		# the bite boils: a few molten and beam-coloured cubes jitter at the rock face
-		if reach >= L:
-			for j in range(mini(4, budget)):
-				var o := Vector2(randf_range(-3, 3), randf_range(-3, 3))
-				v.put_tex(vw.cube(31 if j % 2 else 243, 1 + j % 2), e + o, randf() * TAU, 1.0, tint, 3.0, randf_range(0.0, 3.0), top + 200 + j)
+		# the bite: a couple of molten cubes flicker at the rock face
+		if reach >= L and budget > 1:
+			for j in range(2):
+				var o := Vector2(randf_range(-2, 2), randf_range(-2, 2))
+				v.put_tex(vw.cube(31 if j else 243, 1), e + o, randf() * TAU, 1.0, tint, 2.0, randf_range(0.0, 2.0), top + 200 + j)
 				budget -= 1
 		if lit < 2:
 			v.add_light(a.lerp(e, 0.5), h0 * 0.5, 50.0 + w * 6.0, col, 0.9 * spool)
@@ -277,16 +258,16 @@ func draw_fx(fx: Node2D, halo: Callable):
 		var h := float(rock_heat[id])
 		var ip: Vector2 = g.vworld.impact_point(r) - Vector2(0, float(r.size) * 0.45 * g.vworld.layer.view_tan)
 		var hot := Color(1.0, 0.25 + 0.5 * h, 0.08 + 0.4 * h * h)
-		halo.call(ip, 4.0 + float(r.size) * 0.22 * h, hot, 0.25 + 0.4 * h)
-		if h > 0.5 and randf() < h * 0.6:
+		halo.call(ip, 3.0 + float(r.size) * 0.16 * h, hot, 0.2 + 0.35 * h)
+		if h > 0.6 and randf() < h * 0.3:
 			halo.call(ip + Vector2.from_angle(randf() * TAU) * randf() * float(r.size) * 0.3, randf_range(2.0, 4.0), Color(1.0, 0.85, 0.5), 0.9)
 	for c in cracks:
 		var k := float(c.t) / 0.7
 		var rr := float(c.r)
-		halo.call(c.p, rr * (1.4 - k), Color(c.col).lightened(0.4), 0.9 * (1.0 - k))
+		halo.call(c.p, rr * (0.8 - 0.6 * k), Color(c.col).lightened(0.4), 0.55 * (1.0 - k))
 		# a square voxel shockwave
 		var s := rr * (0.8 + 2.6 * k)
-		var n := 20
+		var n := 14
 		for j in range(n):
 			var q: Vector2 = c.p + Vector2.from_angle(TAU * j / n + k) * s
 			var bs := 4.0 * (1.0 - k) + 1.0
