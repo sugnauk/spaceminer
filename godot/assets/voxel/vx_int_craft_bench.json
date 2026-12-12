@@ -1,0 +1,28 @@
+{
+ "name": "vx_int_craft_bench",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 16,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -0.75
+   ],
+   [
+    21.75,
+    -6.75
+   ]
+  ],
+  "use": [
+   [
+    0.0,
+    15.0
+   ]
+  ]
+ },
+ "parts": {}
+}

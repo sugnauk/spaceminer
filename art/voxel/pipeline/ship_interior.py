@@ -1,0 +1,542 @@
+"""Beltbreaker walkable SHIP INTERIORS and station HANGARS: the deck kit for
+the cutaway interiors of the bigger hulls (bridge, crafting room, cargo bay,
+loading ramp) and the hangar bays an exchange docks ships in.
+
+Run from the repo root:
+    python3 art/voxel/pipeline/ship_interior.py [names...] [--fast]
+
+Same grid and axes as interior.py: a floor tile is 16x16 voxels, x = east,
++y voxel = NORTH, z = up; the fixed 40-degree camera sees top faces and the
+SOUTH (-y) faces. Ships face north (nose up the screen), so the stern ramp
+opens south toward the camera.
+
+The ship deck is raised: every ship floor tile is a 16x16 slab DECK_H voxels
+tall (its south face is the hull skirt you see from the hangar floor). Hull
+walls stand from the hangar floor (z=0) so their outer face reads as the hull
+side; their cut top shows the interior. Player-corp style: white hull panels,
+gunmetal structure, orange livery, cyan utility glow.
+
+Anchors (game px from the model centre):
+  "seat"      vx_int_pilot_seat: where the pilot sits
+  "use"       vx_int_craft_bench / vx_int_helm: where a character stands
+  "top", "bottom"   vx_int_ship_ramp; manifest "rise"
+  "lights"    lamp voxels
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
+
+import interior as I  # noqa: E402
+import kit_int as KI  # noqa: E402
+import kit_lm as KL  # noqa: E402
+import kit_station as K  # noqa: E402
+import voxlib as V  # noqa: E402
+
+M = V.M
+DECK_H = 6          # ship deck height in voxels (9 wu)
+WALL_H = DECK_H + 7
+
+
+# ================================================================ decks
+
+
+def _slab(m, top="gunmetal"):
+    """Raised ship deck slab: plated top, hull skirt on the sides."""
+    m.box(-8, -8, 0, 8, 8, DECK_H, "gunmetal2")
+    full = K.rect_mask(m, -8, -8, 8, 8)
+    K.seam_plating(m, full, a=top, b=top, cell=8, seam="gunmetal2", hatch=0.0, offset=(-8, -8))
+    X, Y = K.xy(m)
+    lu, lv = np.floor(X + 8) % 8, np.floor(Y + 8) % 8
+    m.paint_top(full & np.isin(lu, (1, 6)) & np.isin(lv, (1, 6)), "steel2")
+    # skirt: dark foot under the plating (hull walls carry the livery)
+    m.g[K.ring_of_rect(m, -8, -8, 8, 8), 0] = M["dark"]
+    return full, lu, lv
+
+
+def build_ship_floor():
+    m = V.Model(16, 16, DECK_H)
+    _slab(m)
+    return m
+
+
+def build_ship_cargo():
+    """Cargo deck: gold tie-down grid on dark plating."""
+    m = V.Model(16, 16, DECK_H)
+    full, lu, lv = _slab(m, top="gunmetal2")
+    X, Y = K.xy(m)
+    gu, gv = np.floor(X + 8), np.floor(Y + 8)
+    grid = full & ((gu % 8 == 0) | (gv % 8 == 0))
+    m.paint_top(grid, "gold2")
+    m.paint_top(full & (gu % 8 == 0) & (gv % 8 == 0), "lamp_amber")
+    return m
+
+
+def build_ship_hall():
+    """Corridor deck: plating with a cyan guide strip down the middle (N-S)."""
+    m = V.Model(16, 16, DECK_H)
+    full, lu, lv = _slab(m)
+    m.paint_top(K.rect_mask(m, -1, -8, 1, 8), "gunmetal2")
+    X, Y = K.xy(m)
+    m.paint_top(K.rect_mask(m, -1, -8, 1, 8) & (np.floor(Y + 8) % 4 < 2), "cyan_dim")
+    return m
+
+
+# ================================================================ hull
+
+
+def _hull_wall(L, lamp=True):
+    """L long (x) hull wall, 4 thick, standing from the hangar floor. The -y
+    face is the hull exterior seen from the hangar (white with livery), the
+    +y face the interior; the cut top shows structure."""
+    m = V.Model(L, 6, WALL_H)
+    h = L // 2
+    m.box(-h, -3, 0, h, 3, WALL_H, "gunmetal2")
+    for j, outer in ((0, True), (5, False)):
+        if outer:
+            m.g[:, j, 1:WALL_H - 1] = M["white"]
+            m.g[:, j, 0] = M["dark"]
+            m.g[:, j, 3] = M["orange"]
+            m.g[:, j, 4] = M["orange2"]
+            m.g[:, j, WALL_H - 2] = M["white2"]
+        else:
+            m.g[:, j, DECK_H:WALL_H - 1] = M["gunmetal"]
+            m.g[:, j, DECK_H + 4] = M["steel2"]
+    X, _Y = K.xy(m)
+    # panel joints on the outer skin
+    for x in range(-h, h, 8):
+        i, _j = K.idx(m, x + 0.5, 0)
+        m.g[i, 0, 1:WALL_H - 2] = M["white2"]
+    # cut top: dark core between white skins, orange inner trim
+    m.g[:, 0, WALL_H - 1] = M["white"]
+    m.g[:, 1, WALL_H - 1] = M["white"]
+    m.g[:, 2, WALL_H - 1] = M["white2"]
+    m.g[:, 3, WALL_H - 1] = M["orange"]
+    m.g[:, 4, WALL_H - 1] = M["gunmetal"]
+    m.g[:, 5, WALL_H - 1] = M["gunmetal"]
+    if lamp:
+        for x in range(-h + 4, h, 8):
+            K.vox(m, x + 0.5, 2.5, DECK_H + 5, "cyan")
+            m.anchor("lights", x + 0.5, 2.5)
+    return m
+
+
+def build_hull_ew():
+    return _hull_wall(16)
+
+
+def build_hull_ns():
+    a = _hull_wall(16)
+    m = V.Model(6, 16, WALL_H)
+    m.g = np.ascontiguousarray(a.g.transpose(1, 0, 2))
+    m.anchors = {"lights": [[p[1], p[0]] for p in a.anchors.get("lights", [])]}
+    return m
+
+
+def build_bulkhead():
+    """Interior partition across the ship (16 wide) with an open lit hatch
+    in the middle (6 voxels wide)."""
+    m = V.Model(16, 4, WALL_H)
+    L = KL.Lights()
+    m.box(-8, -2, DECK_H, 8, 2, WALL_H, "gunmetal")
+    m.g[:, 0, DECK_H:WALL_H] = M["white2"]
+    m.g[:, 0, DECK_H + 1] = M["gunmetal2"]
+    m.box(-3, -2, DECK_H, 3, 2, WALL_H, "empty")
+    for x0 in (-4, 3):
+        m.box(x0, -2, DECK_H, x0 + 1, 2, WALL_H, "orange")
+        m.box(x0, -2, DECK_H, x0 + 1, -1, DECK_H + 2, "hazard_k")
+    m.box(-4, -2, WALL_H - 1, 4, 2, WALL_H, "gunmetal2")
+    L.add(m, -3.5, -1.5, WALL_H - 2, "lamp_green")
+    L.add(m, 3.5, -1.5, WALL_H - 2, "lamp_green")
+    m.paint_top(K.rect_mask(m, -8, -2, 8, 2), "gunmetal2")
+    m.paint_top(K.rect_mask(m, -8, -1, 8, 1) & ~K.rect_mask(m, -4, -2, 4, 2), "dark")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_ship_nose():
+    """The bridge's glazed nose: 80 wide, 28 deep, a tapered deck slab with a
+    low glass sill round its north edge (cut away so the bridge shows)."""
+    m = V.Model(80, 32, WALL_H + 2)
+    X, Y = K.xy(m)
+    # taper: full width at the south edge, 36 wide at the tip
+    half = 40 - np.clip(Y + 10, 0, 26) / 26.0 * 22.0
+    shape = (np.abs(X) < half) & (Y < 16)
+    for z in range(DECK_H):
+        m.g[shape, z] = M["gunmetal2"]
+    full = shape
+    K.seam_plating(m, full, a="gunmetal", b="gunmetal", cell=8, seam="gunmetal2", hatch=0.0, offset=(-40, -16))
+    rim = full & ~K.erode(full, 3)
+    rim &= Y > -14          # open to the rest of the ship at the south edge
+    for z in range(DECK_H):
+        m.g[rim, z] = M["white"]
+    for z in range(DECK_H, WALL_H + 2):
+        m.g[rim, z] = M["glass"]
+    m.g[rim, 2] = M["orange"]
+    m.g[rim, 3] = M["orange2"]
+    # mullions every 10 along x, white frame on top
+    mull = rim & (np.floor(X + 40) % 10 < 2)
+    for z in range(DECK_H, WALL_H + 2):
+        m.g[mull, z] = M["white2"]
+    m.g[rim, WALL_H + 1] = M["white2"]
+    edge = rim & ~K.erode(full, 1)
+    for z in range(DECK_H, WALL_H + 1):
+        m.g[edge & (np.floor(X + 40) % 10 >= 2), z] = M["window"]
+    # nav lamps on the tip corners
+    L = KL.Lights()
+    L.add(m, -16.5, 14.5, WALL_H + 1, "lamp_red")
+    L.add(m, 16.5, 14.5, WALL_H + 1, "lamp_green")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_ship_engine():
+    """Stern engine pod: 24 wide, 24 long, nozzle glowing to the south."""
+    m = V.Model(24, 24, 16)
+    L = KL.Lights()
+    m.box(-11, -8, 0, 11, 12, 15, "gunmetal")
+    KI.shell_paint(m, 1, 14, "white")
+    m.box(-11, -8, 4, 11, 12, 6, "orange")
+    m.box(-12, -12, 2, 12, -8, 14, "gunmetal2")
+    # nozzle ring facing -y
+    X, Y = K.xy(m)
+    x, y, z = m._grid()
+    ring = (np.hypot(x, z - 8) < 6) & (y < -8)
+    core = (np.hypot(x, z - 8) < 4) & (y < -8)
+    m.g[ring] = M["engine_rim"]
+    m.g[core] = M["engine"]
+    m.g[core & (y < -10)] = M["engine_dim"]
+    m.paint_top(K.rect_mask(m, -11, -8, 11, 12), "white2")
+    m.paint_top(K.rect_mask(m, -9, -6, 9, 10), "gunmetal2")
+    K.vent_grille(m, -7, -4, 7, 8, 15, glow="engine_dim", along="x")
+    L.add(m, 0.5, -11.5, 15, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_ship_ramp():
+    """Stern loading ramp: 48 wide, 32 long, from the deck (north end) down
+    to the hangar floor (south end); rails and hazard stripes."""
+    m = V.Model(48, 32, DECK_H + 4)
+    X, Y = K.xy(m)
+    t = (Y + 16) / 32.0                       # 0 south .. 1 north
+    h = np.clip(np.floor(t * DECK_H) + 1, 1, DECK_H).astype(int)
+    full = K.rect_mask(m, -22, -16, 22, 16)
+    for i, j in zip(*np.nonzero(full)):
+        m.g[i, j, :h[i, j]] = M["gunmetal2"]
+    top = full
+    for i, j in zip(*np.nonzero(top)):
+        m.g[i, j, h[i, j] - 1] = M["steel"]
+    ribs = top & (np.floor(Y + 16) % 3 == 0)
+    for i, j in zip(*np.nonzero(ribs)):
+        m.g[i, j, h[i, j] - 1] = M["steel2"]
+    edge = top & (np.abs(X) > 20)
+    s = (np.floor(X) + np.floor(Y)) % 4 < 2
+    for i, j in zip(*np.nonzero(edge)):
+        m.g[i, j, h[i, j] - 1] = M["orange"] if s[i, j] else M["hazard_k"]
+    # side rails
+    for x0 in (-24, 22):
+        sel = K.rect_mask(m, x0, -12, x0 + 2, 16)
+        for i, j in zip(*np.nonzero(sel)):
+            m.g[i, j, :h[i, j] + 3] = M["gunmetal"]
+            m.g[i, j, h[i, j] + 2] = M["orange"]
+    L = KL.Lights()
+    L.add(m, -23.5, -11.5, int(h[K.idx(m, -23.5, -11.5)]) + 3, "lamp_amber")
+    L.add(m, 22.5, -11.5, int(h[K.idx(m, 22.5, -11.5)]) + 3, "lamp_amber")
+    L.finish(m, beacon=False)
+    m.anchor("top", 0, -14)
+    m.anchor("bottom", 0, 14)
+    m.extra["rise"] = DECK_H
+    return m
+
+
+# ================================================================ bridge
+
+
+def build_helm():
+    """Flight console: a wide low desk with angled cyan screens facing the
+    pilot (south) and a holo nav orb in the middle."""
+    m = V.Model(44, 10, 11)
+    L = KL.Lights()
+    X, Y = K.xy(m)
+    m.box(-21, -3, 0, 21, 5, 6, "gunmetal")
+    m.box(-22, -4, 5, 22, 5, 7, "gunmetal2")
+    m.paint_top(K.rect_mask(m, -22, -4, 22, 5), "gunmetal")
+    m.paint_top(K.ring_of_rect(m, -22, -4, 22, 5), "orange")
+    for cx in (-14, 0, 14):
+        m.box(cx - 5, 1, 7, cx + 5, 4, 10, "gunmetal2")
+        m.box(cx - 4, 1, 7, cx + 4, 2, 10, "cyan")
+        m.box(cx - 4, 1, 7, cx + 4, 2, 8, "cyan_dim")
+        m.paint_top(K.rect_mask(m, cx - 4, 1, cx + 4, 3), "cyan_dim")
+        m.paint_top(K.rect_mask(m, cx - 3, 1, cx + 3, 2), "cyan")
+        L.add(m, cx + 0.5, 1.5, 9, "cyan")
+    # button rows on the desk
+    for x in range(-20, 21, 3):
+        K.vox(m, x + 0.5, -2.5, 6, "lamp_amber" if x % 2 else "lamp_green")
+    KI.face_cells(m, -20, 20, 2, 3, "orange", j=1)
+    L.finish(m, beacon=False)
+    m.anchor("use", 0, -9)
+    return m
+
+
+def build_pilot_seat():
+    """Pilot seat facing north: base, cushion, high back on the south side
+    (the camera looks over it), armrests with flight sticks."""
+    m = V.Model(12, 12, 16)
+    L = KL.Lights()
+    m.box(-2, -2, 0, 2, 2, 4, "gunmetal")
+    m.box(-4, -4, 0, 4, 4, 1, "gunmetal2")
+    m.box(-4, -3, 4, 4, 4, 6, "dark")
+    m.paint_top(K.rect_mask(m, -3, -2, 3, 3), "gunmetal2")
+    # back
+    m.box(-4, -5, 4, 4, -3, 15, "white")
+    m.box(-4, -5, 4, 4, -4, 15, "white2")
+    m.box(-3, -3, 6, 3, -2, 14, "dark")
+    m.box(-4, -5, 9, 4, -3, 10, "orange")
+    m.box(-2, -5, 15, 2, -3, 16, "white")
+    # armrests and sticks
+    for sx in (-1, 1):
+        x0 = 4 if sx > 0 else -6
+        m.box(x0, -3, 5, x0 + 2, 4, 8, "gunmetal")
+        m.paint_top(K.rect_mask(m, x0, -3, x0 + 2, 4), "orange")
+        m.box(x0, 2, 8, x0 + 2, 4, 11, "gunmetal2")
+        L.add(m, x0 + 0.5, 3.5, 11, "lamp_red" if sx < 0 else "cyan")
+    L.finish(m, beacon=False)
+    m.anchor("seat", 0, 1)
+    m.extra["facing"] = "-y"
+    return m
+
+
+def build_crew_seat():
+    m = build_pilot_seat()
+    m.g[m.g == M["orange"]] = M["steel2"]
+    return m
+
+
+# ================================================================ habitation
+
+
+def build_craft_bench():
+    """Crafting bench: a workbench against the north wall with a pegboard,
+    a vice, a fabricator arm over a glowing work plate and parts bins."""
+    m = V.Model(32, 14, 20)
+    L = KL.Lights()
+    m.box(-15, -2, 0, 15, 6, 7, "gunmetal")
+    m.box(-16, -3, 7, 16, 6, 8, "steel")
+    m.paint_top(K.rect_mask(m, -16, -3, 16, 6), "steel2")
+    m.paint_top(K.ring_of_rect(m, -16, -3, 16, 6), "orange")
+    KI.face_cells(m, -14, 14, 2, 3, "orange", j=1)
+    for x in (-10, 0, 10):
+        KI.face_cells(m, x - 3, x + 3, 3, 6, "gunmetal2", j=1)
+        KI.face_cells(m, x - 0.5, x + 0.5, 4, 5, "steel", j=1)
+    # pegboard back with tools
+    m.box(-16, 5, 8, 16, 7, 20, "gunmetal2")
+    m.box(-15, 5, 9, 15, 6, 19, "dark")
+    for (x, z0, z1, mat) in ((-12, 12, 18, "steel"), (-9, 13, 18, "orange"), (-6, 11, 17, "steel2"),
+                             (9, 12, 18, "steel"), (12, 14, 18, "red")):
+        m.box(x, 5, z0, x + 1, 6, z1, mat)
+    # glowing work plate + fabricator arm
+    m.box(-4, -1, 8, 4, 4, 9, "cyan_dim")
+    m.paint_top(K.rect_mask(m, -3, 0, 3, 3), "cyan")
+    m.box(-1, 3, 9, 1, 5, 16, "gunmetal")
+    m.box(-1, 0, 15, 1, 4, 17, "gunmetal")
+    m.box(-1, 0, 13, 1, 1, 15, "orange")
+    L.add(m, 0.5, 0.5, 12, "cyan")
+    # vice and a part on the left, bins on the right
+    m.box(-13, -1, 8, -8, 3, 10, "gunmetal2")
+    m.box(-12, 0, 10, -9, 2, 11, "copper")
+    for i, mat in enumerate(("orange", "teal", "blue")):
+        x0 = 7 + i * 3
+        m.box(x0, -2, 8, x0 + 3, 2, 11, mat)
+        m.paint_top(K.rect_mask(m, x0, -2, x0 + 3, 2), "dark")
+    L.add(m, 14.5, 4.5, 19, "lamp_amber")
+    L.finish(m, beacon=False)
+    m.anchor("use", 0, -10)
+    return m
+
+
+def build_bunk():
+    """Crew bunk and locker along a side wall (long in y)."""
+    m = V.Model(14, 30, 12)
+    L = KL.Lights()
+    m.box(-7, -15, 0, 7, 9, 4, "gunmetal2")
+    m.box(-6, -14, 4, 6, 8, 6, "white2")
+    m.box(-6, 4, 6, 6, 8, 7, "white")
+    m.box(-6, -14, 6, 6, -2, 7, "orange2")
+    m.box(-7, -15, 4, 7, -14, 7, "gunmetal")
+    # locker at the north end
+    m.box(-7, 9, 0, 7, 15, 12, "gunmetal")
+    m.box(-7, 9, 1, 7, 10, 11, "white")
+    m.box(-0.5, 9, 1, 0.5, 10, 11, "gunmetal2")
+    L.add(m, 3.5, 9.5, 8, "lamp_green")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_cargo_box():
+    """One standard cargo container (12x12, 10 tall), livery-tinted orange."""
+    m = V.Model(14, 14, 11)
+    I._crate(m, -6, -6, 0, 6, 6, 10, "orange", edge="gunmetal2", top="orange2")
+    KI.face_cells(m, -4, 4, 3, 7, "white", j=1)
+    KI.face_cells(m, -3, 3, 4, 6, "dark", j=1)
+    m.paint_top(K.rect_mask(m, -2, -2, 2, 2), "gunmetal2")
+    return m
+
+
+def build_cargo_box_small():
+    m = V.Model(10, 10, 8)
+    I._crate(m, -4, -4, 0, 4, 4, 7, "white", edge="gunmetal2", top="white2")
+    KI.face_cells(m, -3, 3, 2, 3, "orange", j=1)
+    return m
+
+
+# ================================================================ hangar
+
+
+def build_bay_floor():
+    """Hangar landing deck: dark plating with a big painted pad ring corner
+    pattern every 4 tiles (plain tile)."""
+    m = V.Model(16, 16, 2)
+    m.box(-8, -8, 0, 8, 8, 2, "deck2")
+    full = K.rect_mask(m, -8, -8, 8, 8)
+    K.seam_plating(m, full, a="gunmetal2", b="gunmetal2", cell=16, seam="dark", hatch=0.0, offset=(-8, -8))
+    X, Y = K.xy(m)
+    m.paint_top(full & (np.abs(X + 0.5) < 1) & (np.abs(Y + 0.5) < 1), "gunmetal")
+    return m
+
+
+def build_bay_edge():
+    """Pad boundary: a yellow line on the tile's north edge (rotate)."""
+    m = build_bay_floor()
+    m.paint_top(K.rect_mask(m, -8, 5, 8, 7), "gold")
+    return m
+
+
+def build_bay_door():
+    """Hangar space door, 128 wide (8 tiles): a tall frame round a
+    shimmering atmosphere field with stars beyond, hazard-striped sill,
+    beacons. Back-wall depth 4, room-facing -y."""
+    m = V.Model(128, 4, 36)
+    L = KL.Lights()
+    m.box(-64, -2, 0, 64, 2, 36, "gunmetal")
+    m.box(-56, -2, 2, 56, 2, 31, "empty")
+    m.box(-56, 1, 2, 56, 2, 31, "dark")
+    rng = np.random.RandomState(5)
+    for _ in range(45):
+        x = rng.randint(-56, 56)
+        z = rng.randint(3, 31)
+        i, _j = K.idx(m, x + 0.5, 0)
+        m.g[i, 3, z] = M[rng.choice(["lamp_white", "window_dim", "window_dim", "teal_glow_dim"])]
+    X, _Y = K.xy(m)
+    m.g[(np.abs(X[:, 0]) < 56), 2, 2] = M["teal_glow_dim"]
+    for x0 in (-64, 56):
+        m.box(x0, -2, 0, x0 + 8, -1, 36, "white")
+        m.box(x0 + 2, -2, 6, x0 + 6, -1, 28, "orange")
+        m.box(x0 + 3, -2, 8, x0 + 5, -1, 26, "orange2")
+    m.box(-64, -2, 31, 64, -1, 36, "white")
+    m.box(-64, -2, 33, 64, -1, 34, "orange")
+    sill = K.rect_mask(m, -56, -2, 56, 2)
+    s = (np.floor(X) % 6) < 3
+    m.g[sill & s, 0:2] = M["hazard"]
+    m.g[sill & ~s, 0:2] = M["hazard_k"]
+    for x in (-60.5, -30.5, -0.5, 29.5, 59.5):
+        L.add(m, x, -1.5, 35, "lamp_red" if abs(x) > 50 else "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_bay_door_shut():
+    m = build_bay_door()
+    X, _Y = K.xy(m)
+    for z in range(2, 31):
+        band = M["steel2"] if z % 3 == 0 else M["gunmetal2"]
+        m.g[np.abs(X[:, 0]) < 56, 0:4, z] = band
+    return m
+
+
+def build_clamp():
+    """Landing clamp: a low yellow-black block with a cyan lock light."""
+    m = V.Model(8, 8, 4)
+    m.box(-4, -4, 0, 4, 4, 2, "gunmetal2")
+    m.box(-3, -3, 2, 3, 3, 4, "hazard")
+    K.hazard(m, K.rect_mask(m, -3, -3, 3, 3))
+    K.vox(m, 0.5, 0.5, 3, "cyan")
+    m.anchor("lights", 0.5, 0.5)
+    return m
+
+
+def build_bay_console():
+    """Bay control post with a holo bay number plate."""
+    m = V.Model(8, 8, 16)
+    L = KL.Lights()
+    m.box(-3, -3, 0, 3, 3, 2, "gunmetal2")
+    m.box(-1, -1, 2, 1, 2, 12, "gunmetal")
+    m.box(-4, -2, 12, 4, 2, 16, "gunmetal2")
+    m.box(-3, -2, 13, 3, -1, 15, "cyan")
+    m.paint_top(K.rect_mask(m, -4, -2, 4, 2), "orange")
+    L.add(m, 0.5, -1.5, 14, "cyan")
+    L.finish(m, beacon=False)
+    m.anchor("use", 0, -6)
+    return m
+
+
+def build_fuel_cart():
+    """Ground crew fuel cart with a hose reel."""
+    m = V.Model(16, 10, 9)
+    L = KL.Lights()
+    m.box(-7, -4, 1, 7, 4, 5, "orange")
+    m.box(-7, -4, 1, 7, -3, 2, "gunmetal2")
+    for x in (-5, 5):
+        for y in (-4, 4):
+            m.box(x - 1, y - 1, 0, x + 1, y, 2, "dark")
+    m.box(-6, -3, 5, 0, 3, 8, "white")
+    x, y, z = m._grid()
+    reel = (np.hypot(x - 4, z - 6) < 2.6) & (np.abs(y) < 2)
+    m.g[reel] = M["gunmetal"]
+    m.g[reel & (np.hypot(x - 4, z - 6) < 1.4)] = M["red"]
+    L.add(m, -6.5, -3.5, 7, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+MODELS = {
+    "vx_int_ship_floor": build_ship_floor,
+    "vx_int_ship_cargo": build_ship_cargo,
+    "vx_int_ship_hall": build_ship_hall,
+    "vx_int_hull_ew": build_hull_ew,
+    "vx_int_hull_ns": build_hull_ns,
+    "vx_int_bulkhead": build_bulkhead,
+    "vx_int_ship_nose": build_ship_nose,
+    "vx_int_ship_engine": build_ship_engine,
+    "vx_int_ship_ramp": build_ship_ramp,
+    "vx_int_helm": build_helm,
+    "vx_int_pilot_seat": build_pilot_seat,
+    "vx_int_crew_seat": build_crew_seat,
+    "vx_int_craft_bench": build_craft_bench,
+    "vx_int_bunk": build_bunk,
+    "vx_int_cargo_box": build_cargo_box,
+    "vx_int_cargo_box_small": build_cargo_box_small,
+    "vx_int_bay_floor": build_bay_floor,
+    "vx_int_bay_edge": build_bay_edge,
+    "vx_int_bay_door": build_bay_door,
+    "vx_int_bay_door_shut": build_bay_door_shut,
+    "vx_int_clamp": build_clamp,
+    "vx_int_bay_console": build_bay_console,
+    "vx_int_fuel_cart": build_fuel_cart,
+}
+
+
+def main():
+    args = sys.argv[1:]
+    fast = "--fast" in args
+    names = [a if a in MODELS else "vx_int_" + a for a in args if not a.startswith("--")] or list(MODELS)
+    for n in names:
+        m = MODELS[n]()
+        man = m.export(n, blend=not fast, preview=not fast)
+        print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"])
+
+
+if __name__ == "__main__":
+    main()

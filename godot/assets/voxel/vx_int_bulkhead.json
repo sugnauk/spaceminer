@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_bulkhead",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 6,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -5.25,
+    2.25
+   ],
+   [
+    5.25,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

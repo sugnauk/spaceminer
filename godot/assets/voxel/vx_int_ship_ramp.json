@@ -1,0 +1,35 @@
+{
+ "name": "vx_int_ship_ramp",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 34,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -35.25,
+    17.25
+   ],
+   [
+    33.75,
+    17.25
+   ]
+  ],
+  "top": [
+   [
+    0.0,
+    21.0
+   ]
+  ],
+  "bottom": [
+   [
+    0.0,
+    -21.0
+   ]
+  ]
+ },
+ "parts": {},
+ "rise": 6
+}
