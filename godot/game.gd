@@ -43,6 +43,8 @@ const Universe = preload("res://src/universe.gd")
 const Pilot = preload("res://src/pilot.gd")
 const Law = preload("res://src/law.gd")
 const Contraband = preload("res://src/contraband.gd")
+const Merchant = preload("res://src/merchant.gd")
+const Plots = preload("res://src/plots.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -58,6 +60,8 @@ var universe                # security, orbital sites, stations, drive (src/univ
 var pilot
 var law
 var contraband
+var merchant
+var plots
 var rocks
 var ship
 var fleet
@@ -67,6 +71,7 @@ var economy
 var progress
 var goals                   # corporation goals, craft orders and corp level
 var goals_ui                # Craft & goals panel (Industry window)
+var career_ui
 var rewards                 # level-up / unlock cards and reward toasts
 var saver
 var drawer
@@ -216,6 +221,11 @@ func _ready():
 	contraband = Contraband.new(self)
 	stores.register(contraband)
 	contraband.connect_bus()
+	merchant = Merchant.new(self)
+	stores.register(merchant)
+	merchant.connect_bus()
+	plots = Plots.new(self)
+	stores.register(plots)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -272,6 +282,7 @@ func _ready():
 	add_child(ui)
 	pmark("ui")
 	goals_ui = preload("res://src/ui_craft.gd").new(self)
+	career_ui = preload("res://src/ui_career.gd").new(self)
 	rewards = RewardLayer.new(self)
 	add_child(rewards)
 	scenes = Scenes.new(self)
@@ -1135,6 +1146,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	pilot.step(dt, fuel.at_station())
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
+	merchant.step(dt)
+	plots.step(dt)
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)

@@ -85,10 +85,10 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"], ["jobs", "Missions", "Z"]]
+	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -445,13 +445,13 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 ## Command hubs: one button each on the command bar; each hub's window shows
 ## only its own sub-tabs. The old per-window keys still open their sub-tab.
 const HUBS := [
-	["ship", "Ship", "U", ["upgrades", "shipyard"]],
+	["ship", "Ship", "U", ["upgrades", "shipyard", "career"]],
 	["fleet", "Fleet", "N", ["fleet", "military"]],
 	["industry", "Industry", "I", ["industry", "jobs"]],
 	["research", "Research", "T", ["research"]],
 	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
 	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
-	["exchange", "Exchange", "K", ["guide", "market"]],
+	["exchange", "Exchange", "K", ["guide", "market", "trade"]],
 ]
 var left_col: VBoxContainer
 var ledger: PanelContainer
@@ -892,7 +892,11 @@ func refresh_hud():
 	set_bar("hull", g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()), ("CLAIM %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp())))
 	set_bar("shield", (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max()), "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
 	pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "")
-	law_lbl.text = "  ".join([g.law.hud_text(), g.contraband.hud_text()]).strip_edges()
+	var lt: Array = []
+	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text()]:
+		if t_ != "":
+			lt.append(t_)
+	law_lbl.text = "  ".join(lt)
 	var cb_ = g.contraband
 	fence_box.visible = cb_.black_market() and not jail_now()
 	if fence_box.visible:
@@ -1341,7 +1345,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
+		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -1375,6 +1379,8 @@ func refresh():
 		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
+		"trade": g.career_ui.build_trade(body)
+		"career": g.career_ui.build_career(body)
 	await get_tree().process_frame
 	scroll.scroll_vertical = keep
 

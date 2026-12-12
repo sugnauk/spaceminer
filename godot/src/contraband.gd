@@ -233,7 +233,7 @@ var scan_cool := 0.0
 # ----------------------------------------------------------- black market
 
 func black_market() -> bool:
-	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.fuel.at_station()
+	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
 
 func price(k: String) -> float:
 	var si := str(g.db.system_of(int(g.S.current)))

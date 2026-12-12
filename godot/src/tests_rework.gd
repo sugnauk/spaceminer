@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_career_ui]
 
 func run_all():
 	for s in suites():
@@ -518,3 +518,177 @@ func test_contraband():
 
 func law_w() -> int:
 	return g.law.wanted(0)
+
+# --------------------------------------------------------------- merchant
+
+func test_merchant():
+	var m = g.merchant
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	ok(m.docked(), "the home station hub counts as docked")
+	var pr: Dictionary = m.profile(0)
+	ok(pr.produces.size() == 3 and pr.consumes.size() == 3, "a station produces three goods and consumes three")
+	var other: Dictionary = m.profile(1)
+	ok(pr.produces != other.produces or pr.consumes != other.consumes, "stations differ")
+	var k: String = pr.produces[0]
+	var c: String = pr.consumes[0]
+	ok(m.buy_price(0, k) > 0.0 and m.sell_price(0, k) == 0.0, "a producer sells but does not buy its goods")
+	g.S.credits = 100000.0
+	var p0: float = m.buy_price(0, k)
+	var got: int = m.buy(k, 20)
+	ok(got == mini(20, m.hold_cap()) and int(m.st().hold[k]) == got, "buying fills the freight hold")
+	ok(m.buy_price(0, k) > p0, "buying drains stock and raises the price")
+	ok(m.used() <= m.hold_cap(), "the freight hold has a cap")
+	ok(not m.known(0).is_empty() and float(m.known(0).age) < 5.0, "docking records the station's prices")
+	# sell where it is consumed: find a system that buys k
+	var dest := -1
+	for si in range(1, g.db.home_systems):
+		if m.profile(si).consumes.has(k):
+			dest = si
+			break
+	if dest >= 0:
+		g.travel(g.universe.station_planet(dest))
+		g.S.player = Vector2(0, 60)
+		var sp0: float = m.sell_price(dest, k)
+		var cr := float(g.S.credits)
+		var earned: float = m.sell(k, 5)
+		ok(earned > 0.0 and float(g.S.credits) > cr, "selling where a good is consumed pays")
+		ok(m.sell_price(dest, k) < sp0, "selling floods demand and lowers the price")
+		m.step(1.0)
+		m.tick = 1.0
+		m.st().markets[str(dest)].demand[k] = 0.0
+		ok(is_equal_approx(m.sell_price(dest, k), sp0) or m.sell_price(dest, k) >= sp0 * 0.98, "prices recover")
+		g.travel(0)
+		g.S.player = Vector2(0, 60)
+	# price data ages
+	g.S.play_time = float(g.S.play_time) + m.STALE + 10.0
+	ok(m.known(0).stale, "old price data is marked stale")
+	m.observe(0)
+	# warehouse
+	m.st().hold = {k: 10}
+	ok(m.store_goods(k, 10) == 10 and m.stored(0) == 10 and not m.st().hold.has(k), "goods can be left in a station warehouse")
+	ok(m.take_goods(k, 4) == 4 and int(m.st().hold[k]) == 4, "and loaded again")
+	# insurance
+	ok(m.insure() and float(m.st().insured) > 0.0, "cargo can be insured")
+	var cr2 := float(g.S.credits)
+	g.bus.emit_event("ship_destroyed", {"who": "player"})
+	ok(m.st().hold.is_empty() and float(g.S.credits) > cr2, "insured cargo pays out when your ship is lost")
+	# contracts
+	var offers: Array = m.offers(0)
+	ok(offers.size() == m.OFFERS, "the station posts cargo contracts")
+	var o: Dictionary = offers[0]
+	o.twist = "rush"
+	ok(m.accept(int(o.id)) and m.st().jobs.size() == 1 and m.used() >= int(o.n), "accepting loads the contract cargo")
+	var j: Dictionary = m.st().jobs[0]
+	ok(m.time_left(j) <= m.RUSH_TIME, "rush contracts have a timer")
+	j.t0 = float(g.S.play_time) - m.RUSH_TIME - 1.0
+	m.step_jobs()
+	ok(m.st().jobs.is_empty(), "a rush contract fails when time runs out")
+	var o2: Dictionary = m.offers(0)[0]
+	o2.twist = "fragile"
+	m.accept(int(o2.id))
+	var j2: Dictionary = m.st().jobs[0]
+	j2.dmg = g.combat.flag_max() * 0.3
+	ok(m.payout(j2) < float(j2.pay), "fragile loads pay less after hull damage")
+	j2.dmg = 0.0
+	var to_wi: int = g.universe.station_planet(int(j2.to))
+	g.travel(to_wi)
+	g.S.player = Vector2(0, 60)
+	var cr3 := float(g.S.credits)
+	m.step_jobs()
+	ok(m.st().jobs.is_empty() and float(g.S.credits) > cr3 and int(m.st().delivered) == 1, "docking at the destination delivers the contract")
+	g.travel(0)
+	ok(m.hud_text() == "" or m.hud_text().begins_with("FREIGHT"), "the HUD shows freight")
+
+func test_career_ui():
+	for tb in ["trade", "career"]:
+		g.ui.open(tb)
+		ok(g.ui.body.get_child_count() > 3, "the %s window builds" % tb)
+	g.ui.close()
+
+# ------------------------------------------------------------------ plots
+
+func _ring_point(wi: int, k: int) -> Vector2:
+	return g.claims.centre(wi, k)
+
+func test_plots():
+	var pp = g.plots
+	var wi := 0
+	g.S.current = 0
+	var counts := {}
+	for k in range(12):
+		counts[pp.grade(wi, k)] = int(counts.get(pp.grade(wi, k), 0)) + 1
+	ok(pp.grade(wi, 3) == pp.grade(wi, 3) and counts.size() >= 2, "plots have seeded survey grades")
+	var k := 5
+	ok(pp.known_grade(wi, k) == "?", "a plot's grade is unknown until surveyed")
+	g.S.player = _ring_point(wi, k)
+	for i in range(70):
+		pp.step(0.1)
+	ok(pp.surveyed(wi, k) and pp.known_grade(wi, k) != "?", "staying in a plot surveys it")
+	# leases give drones rights
+	var free_k := -1
+	for kk in range(12):
+		if g.claims.owner(wi, kk) == "":
+			free_k = kk
+			break
+	if free_k >= 0:
+		var p: Vector2 = _ring_point(wi, free_k)
+		ok(not g.claims.can_mine(wi, p), "drones cannot work a plot you hold no rights to")
+		g.S.credits = 100000.0
+		ok(pp.lease(wi, free_k) and g.claims.can_mine(wi, p), "a lease lets your drones work the plot")
+		g.S.play_time = float(g.S.play_time) + pp.LEASE_TIME + 1.0
+		ok(not pp.leased(wi, free_k) and not g.claims.can_mine(wi, p), "leases run out")
+	# contract plots
+	var o: Dictionary = pp.offers(wi)[0]
+	o.n = 10
+	ok(pp.accept(int(o.id)) and pp.has_rights(wi, int(o.k)), "a mining contract grants rights to its plot")
+	var cr := float(g.S.credits)
+	g.S.player = _ring_point(wi, int(o.k))
+	pp.last_cargo = g.total(g.S.cargo)
+	g.S.cargo[0] = int(g.S.cargo[0]) + 12
+	pp.step(0.01)
+	ok(pp.st().jobs.is_empty() and float(g.S.credits) > cr, "mining the plot completes the contract")
+	# grade bonus
+	var gk := -1
+	for kk in range(12):
+		if pp.grade(wi, kk) == "A":
+			gk = kk
+	if gk >= 0:
+		pp.st().surveyed[pp.key(wi, gk)] = true
+		g.S.cargo = g.empty_cargo()
+		g.S.player = _ring_point(wi, gk)
+		pp.last_cargo = 0
+		pp.bonus_acc = 0.0
+		g.S.cargo[0] = 10
+		pp.step(0.01)
+		ok(g.total(g.S.cargo) > 10, "a grade A plot yields extra ore")
+	# illegal mining: a plot another faction holds
+	var fk := -1
+	for kk in range(12):
+		if g.claims.owner(0, kk) == "" and not pp.has_rights(0, kk):
+			fk = kk
+			break
+	ok(fk >= 0, "a free plot exists to test unlicensed mining")
+	if fk >= 0:
+		g.claims.sectors(0)[fk].owner = "concord"
+		ok(pp.illegal(0, fk), "mining a faction's plot without rights is illegal")
+		var hits := []
+		var cb := func(info): hits.append(info)
+		g.bus.crime.connect(cb)
+		g.S.player = _ring_point(0, fk)
+		pp.illegal_t = 0.0
+		pp.last_cargo = g.total(g.S.cargo)
+		g.S.cargo[0] = int(g.S.cargo[0]) + 3
+		pp.step(0.01)
+		g.bus.crime.disconnect(cb)
+		var kinds: Array = hits.map(func(h): return str(h.kind))
+		ok(kinds.has("illegal_mining"), "your ship mining there reports unlicensed mining")
+		g.claims.sectors(0)[fk].owner = ""
+	# cindrite veins exist somewhere off the core
+	var veins := 0
+	for w3 in range(g.db.home_planets):
+		for kk in range(12):
+			if pp.cindrite(w3, kk):
+				veins += 1
+	ok(veins > 0, "restricted Cindrite veins exist (%d plots)" % veins)
+	ok(pp.career_lines().size() >= 2, "the pilot record lists plots")

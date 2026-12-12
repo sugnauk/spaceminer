@@ -72,7 +72,7 @@ func owned_count(wi: int) -> int:
 ## Vehicles may work this spot.
 func can_mine(wi: int, p: Vector2) -> bool:
 	var k := sector_at(wi, p)
-	return owned(wi, k) or (g.diplomacy != null and g.diplomacy.leased(wi, k))
+	return owned(wi, k) or (g.diplomacy != null and g.diplomacy.leased(wi, k)) or (g.get("plots") != null and g.plots.has_rights(wi, k))
 
 func borders_owned(wi: int, k: int) -> bool:
 	return owned(wi, k - 1) or owned(wi, k + 1)

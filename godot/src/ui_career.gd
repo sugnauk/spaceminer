@@ -1,0 +1,158 @@
+extends RefCounted
+## Career windows for the rework: the Trade terminal (commodities, cargo
+## contracts, warehouse, price data) and the Pilot record (combat loadout,
+## law, contraband, plots, salvage and exploration). Built with ui.gd's
+## helpers; the data lives in merchant.gd, pilot.gd, law.gd and friends.
+
+var g
+
+func _init(game):
+	g = game
+
+func _age(t: float) -> String:
+	if t < 90.0:
+		return "%ds ago" % int(t)
+	if t < 5400.0:
+		return "%dm ago" % int(t / 60.0)
+	return "%dh ago" % int(t / 3600.0)
+
+# ------------------------------------------------------------ trade terminal
+
+func build_trade(body: VBoxContainer):
+	var ui = g.ui
+	var m = g.merchant
+	var si: int = m.here_si()
+	var at: bool = m.docked()
+	var sname: String = g.universe.station_name(si)
+	body.add_child(ui.wrap_lbl("Buy where a station produces, sell where it consumes. Prices move as you trade and recover over time; what you know about other stations is only as fresh as your last visit.", 8, ui.C_DIM, 620))
+	body.add_child(ui.header("%s  //  freight %d/%d  //  %s" % [sname.to_upper(), m.used(), m.hold_cap(), "DOCKED" if at else "NOT DOCKED: fly to the station hub to trade"]))
+	var ev: String = m.event_text(si)
+	if ev != "":
+		body.add_child(ui.lbl("Station event: " + ev, 8, ui.C_GOLD))
+	for k in m.ORDER:
+		var bp: float = m.buy_price(si, k)
+		var sp: float = m.sell_price(si, k)
+		var have := int(m.st().hold.get(k, 0))
+		if bp <= 0.0 and sp <= 0.0 and have == 0:
+			continue
+		var name_l: Label = ui.lbl(str(m.GOODS[k].name), 8, ui.C_TEXT)
+		name_l.custom_minimum_size.x = 150
+		var info: Label = ui.lbl(("sells %s" % g.fmt(bp) if bp > 0.0 else "") + ("   buys %s" % g.fmt(sp) if sp > 0.0 else "") + ("   hold %d" % have if have > 0 else ""), 8, ui.C_DIM)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row: HBoxContainer = ui.hbox([name_l, info])
+		if bp > 0.0:
+			row.add_child(ui.btn("Buy 10", func(): m.buy(k, 10), not at or m.room() <= 0, "", 8))
+			row.add_child(ui.btn("Fill", func(): m.buy(k, m.room()), not at or m.room() <= 0, "", 8))
+		if sp > 0.0 and have > 0:
+			row.add_child(ui.btn("Sell all", func(): m.sell(k, have), not at, "", 8))
+		if at and have > 0:
+			row.add_child(ui.btn("Store", func(): m.store_goods(k, have), false, "Put it in this station's warehouse", 8))
+		body.add_child(row)
+	var hv: float = m.hold_value()
+	if hv > 0.0:
+		var ins: float = float(m.st().insured)
+		body.add_child(ui.hbox([ui.lbl("Cargo value %s CR%s" % [g.fmt(hv), ("  //  insured for %s" % g.fmt(ins)) if ins > 0.0 else ""], 8, ui.C_TEXT),
+			ui.btn("Insure cargo: %s CR" % g.fmt(roundf(hv * m.INSURE_RATE)), func(): m.insure(), ins >= hv, "Pays out 80% of the value if your ship is destroyed", 8)]))
+	# warehouse
+	var wh: Dictionary = m.warehouse(si)
+	if not wh.is_empty():
+		body.add_child(ui.header("Warehouse  %d/%d" % [m.stored(si), m.WAREHOUSE]))
+		for k in wh:
+			body.add_child(ui.hbox([ui.lbl("%s  x%d" % [str(m.GOODS[k].name), int(wh[k])], 8, ui.C_TEXT), ui.btn("Load", func(): m.take_goods(k, int(wh[k])), not at, "", 8)]))
+	# contracts
+	body.add_child(ui.header("Cargo contracts"))
+	for j in m.st().jobs:
+		var tl: float = m.time_left(j)
+		body.add_child(ui.lbl("ACTIVE: %d %s to %s  //  %s CR%s" % [int(j.n), str(m.GOODS[j.res].name), g.universe.station_name(int(j.to)), g.fmt(m.payout(j)), ("  //  %ds left" % int(tl)) if tl < INF else ""], 8, ui.C_GOOD))
+	if at:
+		for o in m.offers(si):
+			var tw: String = str(m.TWIST_TEXT[o.twist])
+			var inf: VBoxContainer = ui.vbox([ui.lbl("%d %s to %s (%d jumps)" % [int(o.n), str(m.GOODS[o.res].name), g.universe.station_name(int(o.to)), int(o.hops)], 8, ui.C_TEXT),
+				ui.lbl("%s CR%s" % [g.fmt(float(o.pay)), ("  //  " + tw) if tw != "" else ""], 8, ui.C_GOLD if tw != "" else ui.C_DIM)])
+			inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			body.add_child(ui.hbox([inf, ui.btn("Accept", func(): m.accept(int(o.id)), m.room() < int(o.n), "", 8)]))
+	else:
+		body.add_child(ui.lbl("Dock at a station to see its contract board.", 8, ui.C_DIM))
+	# price data
+	body.add_child(ui.header("Price data"))
+	for s2 in range(g.db.systems.size()):
+		var kn: Dictionary = m.known(s2)
+		if kn.is_empty():
+			continue
+		var best_b := ""
+		var best_s := ""
+		for k in m.ORDER:
+			var pr: Array = kn.prices[k]
+			if float(pr[0]) > 0.0:
+				best_b += "%s %s  " % [str(m.GOODS[k].name).split(" ")[-1], g.fmt(float(pr[0]))]
+			if float(pr[1]) > 0.0:
+				best_s += "%s %s  " % [str(m.GOODS[k].name).split(" ")[-1], g.fmt(float(pr[1]))]
+		var col: Color = ui.C_DIM if kn.stale else ui.C_TEXT
+		body.add_child(ui.lbl("%s  (%s%s)" % [g.universe.station_name(s2), _age(float(kn.age)), ", stale" if kn.stale else ""], 8, ui.C_CYAN))
+		body.add_child(ui.wrap_lbl("Sells: " + best_b + "\nBuys: " + best_s, 8, col, 620))
+
+# ------------------------------------------------------------- pilot record
+
+func build_career(body: VBoxContainer):
+	var ui = g.ui
+	var pl = g.pilot
+	var law = g.law
+	body.add_child(ui.header("Ship and loadout"))
+	body.add_child(ui.lbl(pl.hud_line(), 8, ui.C_TEXT))
+	body.add_child(ui.wrap_lbl("Power: 1 weapons, 2 shields, 3 engines, 4 balance. 5 fires a missile once the lock ring turns red, 6 drops flares, 7 toggles weapons free (firing on lawful ships is a crime).", 8, ui.C_DIM, 620))
+	var rc: float = pl.repair_cost()
+	if rc > 0.0:
+		body.add_child(ui.btn("Repair subsystems: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+	body.add_child(ui.lbl("Deaths %d  //  sites cleared %d" % [int(pl.st().deaths), int(pl.st().get("sites_cleared", 0))], 8, ui.C_DIM))
+	body.add_child(ui.header("Law"))
+	var any := false
+	for k in law.st().wanted:
+		any = true
+		body.add_child(ui.lbl("Wanted %d in %s" % [int(law.st().wanted[k]), g.galaxy.sys(int(k)).name], 8, ui.C_BAD))
+	for k in law.st().fines:
+		any = true
+		body.add_child(ui.lbl("Fines %s CR in %s (paid when you dock there)" % [g.fmt(float(law.st().fines[k].amount)), g.galaxy.sys(int(k)).name], 8, ui.C_GOLD))
+	if not any:
+		body.add_child(ui.lbl("Clean record.", 8, ui.C_GOOD))
+	if law.bounty_on_you() > 0.0:
+		body.add_child(ui.lbl("Bounty on your head: %s CR. Hunters will come." % g.fmt(law.bounty_on_you()), 8, ui.C_BAD))
+	body.add_child(ui.lbl("Sentences served %d  //  escapes %d" % [int(law.st().served), int(law.st().escapes)], 8, ui.C_DIM))
+	var cb = g.contraband
+	if cb.total() > 0:
+		body.add_child(ui.header("Contraband"))
+		for where in ["hold", "hidden"]:
+			for k in cb.st()[where]:
+				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), "shielded" if where == "hidden" else "open hold"], 8, ui.C_TEXT))
+		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, ui.C_DIM))
+	build_plots(body)
+	for extra in ["plots", "salvage", "explore", "merc"]:
+		var mod = g.get(extra)
+		if mod != null and mod.has_method("career_lines"):
+			var lines: Array = mod.career_lines()
+			if not lines.is_empty():
+				body.add_child(ui.header(str(lines[0])))
+				for i in range(1, lines.size()):
+					body.add_child(ui.lbl(str(lines[i]), 8, ui.C_TEXT))
+
+func build_plots(body: VBoxContainer):
+	var ui = g.ui
+	var pp = g.plots
+	var wi := int(g.S.current)
+	body.add_child(ui.header("Plots at %s" % str(g.db.planets[wi].name)))
+	body.add_child(ui.wrap_lbl("Fly through a plot in the ring to survey it. Lease one for 30 minutes and your drones work it; mining a plot another faction holds without rights is unlicensed mining.", 8, ui.C_DIM, 620))
+	for k in range(g.claims.SECTORS):
+		var own: String = g.claims.owner(wi, k)
+		var who := "yours" if own == g.claims.PLAYER else ("free" if own == "" else str(g.factions.def(own).get("short", own)))
+		var rights := ""
+		if pp.leased(wi, k):
+			rights = "leased %dm" % int(pp.lease_left(wi, k) / 60.0)
+		elif not pp.contract_on(wi, k).is_empty():
+			rights = "contract"
+		var cind := "  CINDRITE" if pp.surveyed(wi, k) and pp.cindrite(wi, k) else ""
+		var row: HBoxContainer = ui.hbox([ui.lbl("Plot %d  grade %s  %s%s  %s" % [k + 1, pp.known_grade(wi, k), who, cind, rights], 8, ui.C_TEXT)])
+		if own != g.claims.PLAYER:
+			row.add_child(ui.btn("Lease: %s CR" % g.fmt(pp.lease_cost(wi, k)), func(): pp.lease(wi, k), float(g.S.credits) < pp.lease_cost(wi, k), "30 minutes of mining rights", 8))
+		body.add_child(row)
+	body.add_child(ui.header("Mining contracts"))
+	for o in pp.offers(wi):
+		body.add_child(ui.hbox([ui.lbl("Mine %d units in plot %d  //  %s CR" % [int(o.n), int(o.k) + 1, g.fmt(float(o.pay))], 8, ui.C_TEXT), ui.btn("Accept", func(): pp.accept(int(o.id)), false, "", 8)]))
