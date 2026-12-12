@@ -90,6 +90,8 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	var n = g.total(hold)
 	if n == 0:
 		return 0.0
+	if g.get("jobs") != null:
+		g.jobs.on_delivered(hold)
 	var revenue := 0.0
 	var room := storage_cap() - stock_total()
 	var kept := 0

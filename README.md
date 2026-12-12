@@ -26,7 +26,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
-| U · N · I · T · H · G · Z · K | Command hubs: Ship · Fleet · Industry · Research · Factions · Galaxy · Jobs · Exchange (buyer's guide). B, J, C, Y and L jump straight to Shipyard, Military, Colonies, Goals and Racing |
+| U · N · I · T · H · G · K | Command hubs: Ship · Fleet · Industry · Research · Factions · Galaxy · Exchange (buyer's guide). Z opens Missions. B, J, C, Y and L jump straight to Shipyard, Military, Colonies, Goals and Racing |
 | L | Drone racing (buy a racing drone, launch into a race) |
 | E | Reopen the last command window |
 | O | Logistics overlay with bottleneck diagnosis |
@@ -65,7 +65,7 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 - **Automation:** 15 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
 - **Industry:** 9 structure types, 16 refining and manufacturing recipes, stock policies, power and storage, plus four multi-stage megastructures.
 - **Economy and progress:** 47 resources in six rarity tiers, 49 technologies in seven branches, a market that reacts to what you sell, faction contracts and reputation, achievements, and a short tutorial.
-- **Job board (Z):** mining, supply, construction, hauling, bounty and salvage jobs from your divisions, the Rustbanner Clans and the Concord. Haul sealed crates from your station to a drop site (they take hold space and are lost with your drone), hunt named Vharr raiders, or hold your drone over a wreck to strip it. Jobs come in Standard, Priority and Elite tiers; higher tiers pay more, add escorts and unlock with reputation. Jobs pay credits, research and crafting materials, and the active job leads the tracker with its distance.
+- **Missions (Industry window, or Z):** every mission is about mining, and most send you travelling. Extraction missions chart a prize rock of a rare ore on another planet (guarded by Vharr claim-jumpers on harder tiers): break it and bring the ore home. Bounties send you to hunt claim-jumpers camped on another planet's outer rim, Elite ones in other systems. Salvage and prospecting missions send you to wrecks and signals. Ore orders, clearance and expansion work round it out. Missions come in Standard, Priority and Elite tiers that unlock with reputation, and pay more the further you travel.
 - **Diplomacy and trade:** three AI factions with standing. Sign border pacts, open trade, non-aggression pacts and alliances; buy the Vharr off with ore tribute for a truce; buy or lease faction sectors; run freighter trade routes to faction ports (they keep running offline and can be raided in Vharr space); and buy, reverse-engineer or salvage twelve foreign technologies, which you integrate into your corporation's slots instead of climbing skill trees. Factions window: H.
 - **Campaign:** 30 planets across five star systems with different environments, a galaxy map, and jump permits between systems. Cleared planets visibly develop.
 - **Offline progress:** up to 8 hours, limited by your fleet's real mining and hauling capacity and the ore that is left, with a report when you return.
