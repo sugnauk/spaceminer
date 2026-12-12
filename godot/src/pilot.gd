@@ -1,0 +1,594 @@
+extends RefCounted
+## Piloted combat (rework milestone 2). You fly your own ship into fights;
+## there is no remote drone any more.
+##
+##  * Shields in two faces (front and rear). A hit lands on the face turned
+##    towards the attacker; what gets through hits the hull.
+##  * Power routing: six pips shared between weapons, shields and engines
+##    (keys 1, 2, 3; 4 balances). Two pips is normal output, four is +50%,
+##    none is half.
+##  * Subsystems (engines, weapons, shields, power) take damage when the hull
+##    is hit and work worse until repaired at a station.
+##  * Missiles lock on over 1.5 s and home in; flares spoof incoming ones.
+##    Enemy gunships and heavier fire missiles at you.
+##  * Hostile orbital sites (Rustbanner hideouts, Vharr nests) send defenders
+##    when you come close. Clear them all for a bounty; they return in 20 min.
+##  * Arriving by lightspeed can drop you into an ambush away from core space.
+##  * Badly hurt enemy ships can be disabled instead of destroyed; fly over a
+##    disabled ship to strip it (boarding comes later in the rework).
+##  * Dying: your cargo is lost, you wake in the med bay at the last station
+##    you docked at and your insurer replaces the ship after a claim wait
+##    (or now, for an expedite fee).
+##
+## State: S.pilot (store). Missiles in flight are runtime only.
+
+var g
+var store_key := "pilot"
+
+const PIP_TOTAL := 6
+const PIP_MAX := 4
+const SYSTEMS := ["wep", "shd", "eng"]
+const SUBSYSTEMS := ["engines", "weapons", "shields", "power"]
+const SHIELD_DELAY := 3.0          # seconds without hits before shields recharge
+const CLAIM_TIME := 90.0           # insurance claim wait, seconds
+const CLAIM_REPEAT := 45.0         # extra wait per recent death (cooldown fades)
+const MISSILE_LOCK := 1.5
+const MISSILE_RANGE := 700.0
+const MISSILE_SPEED := 420.0
+const MISSILE_DMG := 90.0          # your missiles, against warships
+const ENEMY_MISSILE_DMG := 40.0
+const MISSILE_PRICE := 350.0
+const FLARE_PRICE := 60.0
+const FLARE_TIME := 1.6
+const SITE_TRIGGER := 1100.0       # defenders launch when you come this close
+const SITE_RESPAWN := 1200.0       # 20 minutes
+const SITE_BOUNTY := {"core": 900.0, "frontier": 1600.0, "outer": 2600.0}
+const AMBUSH := {"core": 0.0, "frontier": 0.12, "outer": 0.25}
+const MISSILE_CLASSES := ["gunship", "corvette", "destroyer", "cruiser", "battleship"]
+
+# runtime ----------------------------------------------------------------
+var m_pos := PackedVector2Array()
+var m_vel := PackedVector2Array()
+var m_life := PackedFloat32Array()
+var m_tgt := PackedInt32Array()      # warship id, -1 = the player, -2 = spoofed
+var m_own := PackedByteArray()       # 0 = yours, 1 = enemy
+var flare_t := 0.0
+var flare_cd := 0.0
+var lock_id := -1
+var lock_t := 0.0
+var ambush_t := -1.0                 # seconds to a pending ambush
+var site_t := 0.0
+var shield_flash := Vector2.ZERO     # x = front, y = rear (fades)
+var docked_rearm := false
+var weapons_free := false           # fire on lawful ships too (a crime)
+var rng := RandomNumberGenerator.new()
+
+func _init(game):
+	g = game
+	rng.seed = 7731
+
+## Hooked up once the bus exists (game.gd calls this after creating us).
+func connect_bus():
+	g.bus.location_entered.connect(_on_enter)
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"sh_f": -1.0, "sh_r": -1.0, "pips": {"wep": 2, "shd": 2, "eng": 2}, "missiles": 4, "flares": 6,
+		"sub": {"engines": 1.0, "weapons": 1.0, "shields": 1.0, "power": 1.0}, "calm": 99.0,
+		"med_wi": 0, "deaths": 0, "heat": 0.0, "kills": 0, "sites_cleared": 0, "claim_fee": 0.0}
+
+func store_migrate(_s: Dictionary, _from_version: int):
+	pass
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+# ------------------------------------------------------------------ power
+
+func pips(k: String) -> int:
+	return int(st().pips.get(k, 2))
+
+## Output of a system from its pips: 0 -> 0.5, 2 -> 1.0, 4 -> 1.5.
+func pip_mult(k: String) -> float:
+	return 0.5 + 0.25 * float(pips(k))
+
+## Move one pip into a system, taken from whichever other has the most.
+func add_pip(k: String) -> bool:
+	var p: Dictionary = st().pips
+	if int(p[k]) >= PIP_MAX:
+		return false
+	var from := ""
+	for o in SYSTEMS:
+		if o != k and int(p[o]) > 0 and (from == "" or int(p[o]) > int(p[from])):
+			from = o
+	if from == "":
+		return false
+	p[from] = int(p[from]) - 1
+	p[k] = int(p[k]) + 1
+	return true
+
+func balance_pips():
+	st().pips = {"wep": 2, "shd": 2, "eng": 2}
+
+func sub(k: String) -> float:
+	return float(st().sub.get(k, 1.0))
+
+## A damaged subsystem still works, but worse (40% at zero).
+func sub_factor(k: String) -> float:
+	return 0.4 + 0.6 * clampf(sub(k), 0.0, 1.0)
+
+func weapon_mult() -> float:
+	return pip_mult("wep") * sub_factor("weapons") * lerpf(0.8, 1.0, sub(("power")))
+
+func engine_mult() -> float:
+	return sqrt(pip_mult("eng")) * sub_factor("engines")
+
+# ---------------------------------------------------------------- shields
+
+func hull_mass() -> float:
+	return float(g.db.hull(int(g.S.hull_id)).mass)
+
+## Each shield face; heavier hulls carry bigger generators.
+func shield_max() -> float:
+	return (40.0 + 2.5 * hull_mass()) * sub_factor("shields")
+
+func shield(face: String) -> float:
+	var v := float(st().get("sh_" + face, -1.0))
+	return shield_max() if v < 0.0 else minf(v, shield_max())
+
+## Which face an attacker at `from` hits: "f" if it is ahead of the nose.
+func face_towards(from: Vector2) -> String:
+	var fwd := Vector2.from_angle(float(g.S.get("facing", 0.0)))
+	return "f" if fwd.dot(from - (g.S.player as Vector2)) >= 0.0 else "r"
+
+## Damage to the player ship. Shields first (the facing side), then the hull
+## (combat.gd keeps the hull value), with a chance to hurt a subsystem.
+## Returns true if the ship was destroyed.
+func take_hit(amt: float, from: Vector2, fac: String) -> bool:
+	if g.combat.flag_down() or amt <= 0.0:
+		return false
+	var s := st()
+	s.calm = 0.0
+	var face := face_towards(from) if from != Vector2.INF else "f"
+	var sh := shield(face)
+	var absorbed := minf(sh, amt)
+	s["sh_" + face] = sh - absorbed
+	if face == "f":
+		shield_flash.x = 1.0
+	else:
+		shield_flash.y = 1.0
+	amt -= absorbed
+	if amt <= 0.0:
+		return false
+	g.S.flag_calm = 0.0
+	g.S.flag_hp = g.combat.flag_hp() - amt
+	# a fraction of hull damage lands on a subsystem
+	if rng.randf() < clampf(amt / 25.0, 0.05, 0.6):
+		var k: String = SUBSYSTEMS[rng.randi() % SUBSYSTEMS.size()]
+		s.sub[k] = maxf(0.0, float(s.sub[k]) - clampf(amt / g.combat.flag_max() * 2.5, 0.03, 0.35))
+	if float(g.S.flag_hp) > 0.0:
+		return false
+	die(fac)
+	return true
+
+# ------------------------------------------------------------------ death
+
+func claim_time() -> float:
+	return CLAIM_TIME + CLAIM_REPEAT * minf(4.0, float(st().get("heat", 0.0)))
+
+func expedite_fee() -> float:
+	var price := float(g.db.hull(int(g.S.hull_id)).price)
+	return roundf(maxf(250.0, price * 0.12))
+
+## Ship destroyed: cargo is gone, you wake in the med bay of the last station
+## you docked at, and the insurer replaces the hull after the claim wait.
+func die(by: String):
+	var s := st()
+	g.fx_explosion(g.S.player, 40.0, -1)
+	for i in range(g.S.cargo.size()):
+		g.S.cargo[i] = 0
+	if g.get("jobs") != null:
+		g.jobs.on_drone_lost()
+	s.deaths = int(s.deaths) + 1
+	s.heat = float(s.get("heat", 0.0)) + 1.0
+	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
+	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
+	g.S.relaunch = claim_time()
+	g.S.flag_hp = g.combat.flag_max()
+	s.sh_f = -1.0
+	s.sh_r = -1.0
+	for k in SUBSYSTEMS:
+		s.sub[k] = 1.0
+	s.missiles = maxi(int(s.missiles), 2)
+	clear_missiles()
+	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": g.S.player, "wi": int(g.S.current), "by": by})
+	if g.get("law") != null and g.law.on_player_death(by):
+		return
+	var med := int(s.get("med_wi", 0))
+	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
+		g.travel(med)
+	g.S.player = Vector2(0, 60)
+	g.S.velocity = Vector2.ZERO
+	var who: String = g.factions.def(by).get("short", by) if by != "" else "enemy fire"
+	g.combat.alert("Ship destroyed by %s. You wake in the med bay; insurance claim filed (%ds, or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"))
+
+func claim_pending() -> bool:
+	return g.combat.flag_down()
+
+## Pay to have the replacement hull delivered now.
+func expedite() -> bool:
+	if not claim_pending():
+		return false
+	var fee := expedite_fee()
+	if float(g.S.credits) < fee:
+		g.notify("Not enough credits to expedite the claim", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - fee
+	g.S.relaunch = 0.0
+	g.notify("Claim expedited: your replacement ship is on the pad", Color("#8fe07a"))
+	return true
+
+# ------------------------------------------------------------- missiles
+
+func missiles_max() -> int:
+	return 2 + int(hull_mass() / 12.0)
+
+func flares_max() -> int:
+	return 6
+
+func launch_missile(from: Vector2, vel: Vector2, target: int, own: int):
+	m_pos.append(from)
+	m_vel.append(vel)
+	m_life.append(6.0)
+	m_tgt.append(target)
+	m_own.append(own)
+
+func clear_missiles():
+	m_pos.clear()
+	m_vel.clear()
+	m_life.clear()
+	m_tgt.clear()
+	m_own.clear()
+
+func _remove_missile(i: int):
+	m_pos.remove_at(i)
+	m_vel.remove_at(i)
+	m_life.remove_at(i)
+	m_tgt.remove_at(i)
+	m_own.remove_at(i)
+
+func locked() -> bool:
+	return lock_id >= 0 and lock_t >= MISSILE_LOCK
+
+## Fire a missile at the locked target.
+func fire_missile() -> bool:
+	var s := st()
+	if claim_pending() or int(s.missiles) <= 0 or not locked():
+		if int(s.missiles) <= 0:
+			g.notify("Missile racks empty: rearm at a station", Color("#ff8a4a"))
+		elif not locked():
+			g.notify("No missile lock", Color("#ffd27a"))
+		return false
+	s.missiles = int(s.missiles) - 1
+	var fwd := Vector2.from_angle(float(g.S.facing))
+	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0)
+	return true
+
+func drop_flares() -> bool:
+	var s := st()
+	if claim_pending() or flare_cd > 0.0 or int(s.flares) <= 0:
+		return false
+	s.flares = int(s.flares) - 1
+	flare_t = FLARE_TIME
+	flare_cd = 2.5
+	# every enemy missile already chasing you has a good chance to bite
+	for i in range(m_pos.size()):
+		if m_tgt[i] == -1 and rng.randf() < 0.75:
+			m_tgt[i] = -2
+	return true
+
+## Ships your weapons may engage: hostiles, or anything but your own when
+## weapons are free.
+func targetable(o: Dictionary) -> bool:
+	if o.get("disabled", false) or str(o.fac) == "you":
+		return false
+	return weapons_free or g.combat.foe_of_player(o)
+
+## Keep a lock on the hostile closest to the nose, within range.
+func update_lock(dt: float):
+	var w: Dictionary = g.S.worlds[int(g.S.current)]
+	var fwd := Vector2.from_angle(float(g.S.facing))
+	var best := -1
+	var bd := MISSILE_RANGE
+	for o in w.get("warships", []):
+		if not targetable(o):
+			continue
+		var d: Vector2 = o.p - g.S.player
+		var l := d.length()
+		if l < bd and fwd.dot(d / maxf(1.0, l)) > 0.7:
+			bd = l
+			best = int(o.id)
+	if best != lock_id:
+		lock_id = best
+		lock_t = 0.0
+	elif best >= 0:
+		lock_t += dt
+
+func step_missiles(dt: float):
+	if m_pos.is_empty():
+		return
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var i := m_pos.size() - 1
+	while i >= 0:
+		m_life[i] -= dt
+		var tp := Vector2.INF
+		var t: Dictionary = {}
+		if m_tgt[i] == -1:
+			tp = g.S.player
+		elif m_tgt[i] >= 0:
+			t = g.combat.find(w, m_tgt[i])
+			if not t.is_empty():
+				tp = t.p
+		var v: Vector2 = m_vel[i]
+		if tp != Vector2.INF:
+			var want := (tp - m_pos[i]).normalized() * MISSILE_SPEED
+			v = v.lerp(want, minf(1.0, dt * 2.6))
+		m_vel[i] = v
+		m_pos[i] += v * dt
+		var hit := false
+		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
+			hit = true
+			if m_tgt[i] == -1:
+				take_hit(ENEMY_MISSILE_DMG, m_pos[i] - v, "rust")
+			elif not t.is_empty():
+				g.combat.player_damage(wi, t, MISSILE_DMG)
+			g.fx_explosion(m_pos[i], 14.0, -1)
+		if hit or m_life[i] <= 0.0:
+			_remove_missile(i)
+		i -= 1
+
+## Gunships and heavier ships fire missiles at you from medium range.
+func enemy_missiles(w: Dictionary, dt: float):
+	for o in w.get("warships", []):
+		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES:
+			continue
+		o.mcool = float(o.get("mcool", rng.randf_range(2.0, 6.0))) - dt
+		if float(o.mcool) > 0.0:
+			continue
+		var d: float = o.p.distance_to(g.S.player)
+		if d < 650.0 and d > 120.0:
+			o.mcool = rng.randf_range(8.0, 12.0)
+			launch_missile(o.p, Vector2.from_angle(float(o.a)) * 120.0, -1, 1)
+		else:
+			o.mcool = 1.0
+
+## Rearm missiles and flares at a station, paying for what you take.
+func rearm() -> float:
+	var s := st()
+	var need_m: int = maxi(0, missiles_max() - int(s.missiles))
+	var need_f: int = maxi(0, flares_max() - int(s.flares))
+	var spent := 0.0
+	while need_m > 0 and float(g.S.credits) >= MISSILE_PRICE:
+		g.S.credits = float(g.S.credits) - MISSILE_PRICE
+		s.missiles = int(s.missiles) + 1
+		spent += MISSILE_PRICE
+		need_m -= 1
+	while need_f > 0 and float(g.S.credits) >= FLARE_PRICE:
+		g.S.credits = float(g.S.credits) - FLARE_PRICE
+		s.flares = int(s.flares) + 1
+		spent += FLARE_PRICE
+		need_f -= 1
+	return spent
+
+## Subsystem repairs at a station: 400 CR for a fully wrecked one.
+func repair_cost() -> float:
+	var c := 0.0
+	for k in SUBSYSTEMS:
+		c += (1.0 - sub(k)) * 400.0
+	return roundf(c)
+
+func repair_all() -> bool:
+	var c := repair_cost()
+	if c <= 0.0 or float(g.S.credits) < c:
+		return false
+	g.S.credits = float(g.S.credits) - c
+	for k in SUBSYSTEMS:
+		st().sub[k] = 1.0
+	return true
+
+# ------------------------------------------------------- site encounters
+
+func _sec(wi: int) -> String:
+	return g.universe.security_of_planet(wi)
+
+## Hostile site defenders still alive for `id`.
+func defenders(w: Dictionary, id: String) -> int:
+	var n := 0
+	for o in w.get("warships", []):
+		if str(o.get("site", "")) == id and float(o.hp) > 0.0:
+			n += 1
+	return n
+
+func site_cleared(id: String) -> bool:
+	var ss: Dictionary = g.universe.site_state(id)
+	var t := float(ss.get("cleared_t", -1.0))
+	return t >= 0.0 and float(g.S.play_time) - t < SITE_RESPAWN
+
+func site_fac(site: Dictionary) -> String:
+	var f := str(g.universe.SITES[site.kind].fac)
+	return "rust" if f == "bandits" else f
+
+## Launch a site's defenders.
+func spawn_defenders(wi: int, site: Dictionary):
+	var sec := _sec(wi)
+	var fac := site_fac(site)
+	var n: int = {"core": 2, "frontier": 3, "outer": 4}.get(sec, 3) + int(g.combat.escalation())
+	var mix: Array = ["fighter", "gunship", "fighter", "corvette", "gunship", "frigate"] if fac == "rust" else ["fighter", "fighter", "corvette", "fighter", "destroyer", "fighter"]
+	for i in range(mini(n, 6)):
+		var p: Vector2 = site.p + Vector2.from_angle(TAU * i / float(n)) * 90.0
+		var o: Dictionary = g.combat.spawn(wi, fac, mix[i % mix.size()], p)
+		o.site = str(site.id)
+		o.aggro = true
+		o.home = site.p
+	# a turret on the site itself
+	var tur: Dictionary = g.combat.spawn(wi, fac, "pdturret", site.p + Vector2(0, -30))
+	tur.site = str(site.id)
+	tur.aggro = true
+	tur.home = site.p
+	var ss: Dictionary = g.universe.site_state(str(site.id))
+	ss.engaged = true
+	g.combat.alert("%s defenders launching" % str(site.name), Color("#ff6a5a"), false)
+
+func step_sites(wi: int):
+	var w: Dictionary = g.S.worlds[wi]
+	for site in g.universe.sites(wi):
+		if not site.hostile:
+			continue
+		var id := str(site.id)
+		var ss: Dictionary = g.universe.site_state(id)
+		var alive := defenders(w, id)
+		if ss.get("engaged", false):
+			if alive == 0:
+				ss.engaged = false
+				ss.cleared_t = float(g.S.play_time)
+				var pay: float = SITE_BOUNTY.get(_sec(wi), 1500.0)
+				g.earn(pay)
+				st().sites_cleared = int(st().get("sites_cleared", 0)) + 1
+				g.notify("%s cleared: +%s CR bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
+				g.bus.emit_event("contract", {"id": id, "kind": "site", "state": "done", "wi": wi, "pay": pay})
+			elif (g.S.player as Vector2).distance_to(site.p) > SITE_TRIGGER * 2.5:
+				# you left: the defenders go back inside and wait
+				for o in w.warships.duplicate():
+					if str(o.get("site", "")) == id:
+						w.warships.erase(o)
+				ss.engaged = false
+		elif not site_cleared(id) and not claim_pending() and (g.S.player as Vector2).distance_to(site.p) < SITE_TRIGGER:
+			spawn_defenders(wi, site)
+
+# ---------------------------------------------------------------- ambush
+
+func _on_enter(info: Dictionary):
+	if str(info.get("how", "")) in ["lightspeed", "jump"]:
+		var chance: float = AMBUSH.get(_sec(int(info.get("wi", g.S.current))), 0.0)
+		if rng.randf() < chance:
+			ambush_t = 4.0
+
+func spring_ambush(wi: int):
+	var n := 2 + (1 if _sec(wi) == "outer" else 0)
+	var a := rng.randf() * TAU
+	for i in range(n):
+		var p: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(a + i * 0.4) * 520.0
+		var o: Dictionary = g.combat.spawn(wi, "rust", ["fighter", "gunship", "corvette"][i % 3], p)
+		o.aggro = true
+		o.ambush = true
+		o.home = p
+	g.combat.alert("Interdicted! Rustbanner raiders dropping in", Color("#ff6a5a"))
+
+# ------------------------------------------------------------ disable/loot
+
+## Strip a disabled ship you fly over: credits and parts, then it is scuttled.
+func loot(wi: int, o: Dictionary):
+	var c: Dictionary = g.combat.cls(str(o.cls))
+	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16))
+	g.earn(pay)
+	g.notify("Stripped the disabled %s: +%s CR in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
+	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})
+	o.looted = true
+	g.combat.destroy(wi, o)
+
+# ------------------------------------------------------------------ step
+
+func step(dt: float, docked: bool):
+	var s := st()
+	var wi := int(g.S.current)
+	shield_flash = shield_flash.move_toward(Vector2.ZERO, dt * 2.0)
+	flare_t = maxf(0.0, flare_t - dt)
+	flare_cd = maxf(0.0, flare_cd - dt)
+	s.heat = maxf(0.0, float(s.get("heat", 0.0)) - dt / 600.0)
+	if docked:
+		s.med_wi = wi
+		if not docked_rearm:
+			docked_rearm = true
+			var spent := rearm()
+			if repair_cost() > 0.0 and repair_all():
+				g.notify("Subsystems repaired at the station", Color("#8fe07a"))
+			if spent > 0.0:
+				g.notify("Rearmed: -%s CR" % g.fmt(spent), Color("#ffd27a"))
+	else:
+		docked_rearm = false
+	if claim_pending():
+		clear_missiles()
+		return
+	# shields recharge after a quiet spell, faster with shield pips
+	s.calm = float(s.calm) + dt
+	if float(s.calm) > SHIELD_DELAY:
+		var rate := shield_max() * 0.12 * pip_mult("shd") * dt
+		for f in ["f", "r"]:
+			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
+	update_lock(dt)
+	var w: Dictionary = g.S.worlds[wi]
+	enemy_missiles(w, dt)
+	step_missiles(dt)
+	if ambush_t >= 0.0:
+		ambush_t -= dt
+		if ambush_t < 0.0:
+			spring_ambush(wi)
+	site_t += dt
+	if site_t >= 1.0:
+		site_t = 0.0
+		step_sites(wi)
+	# fly over a disabled ship to strip it
+	for o in w.get("warships", []).duplicate():
+		if o.get("disabled", false) and o.p.distance_to(g.S.player) < 50.0:
+			loot(wi, o)
+
+## True while a hostile ship is close enough that your guns take priority
+## over the mining laser.
+func engaged() -> bool:
+	var w: Dictionary = g.S.worlds[int(g.S.current)]
+	for o in w.get("warships", []):
+		if g.combat.foe_of_player(o) and not o.get("disabled", false) and o.p.distance_squared_to(g.S.player) < 320.0 * 320.0:
+			return true
+	return false
+
+# ---------------------------------------------------------------- drawing
+
+func draw(dr, _wi: int):
+	var ci: CanvasItem = dr.ci
+	var lw := 1.5 / maxf(0.25, g.zoom)
+	for i in range(m_pos.size()):
+		var col := Color("#ffd27a") if m_own[i] == 0 else Color("#ff5a4a")
+		var tail: Vector2 = m_pos[i] - m_vel[i].normalized() * 14.0
+		ci.draw_line(tail, m_pos[i], Color(col, 0.6), lw * 1.5)
+		ci.draw_rect(Rect2(m_pos[i] - Vector2(2, 2), Vector2(4, 4)), col)
+	if claim_pending():
+		return
+	var p: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	if shield_flash.x > 0.01:
+		ci.draw_arc(p, 30.0, face - 1.2, face + 1.2, 16, Color(0.5, 0.85, 1.0, shield_flash.x * 0.8), lw * 2.0)
+	if shield_flash.y > 0.01:
+		ci.draw_arc(p, 30.0, face + PI - 1.2, face + PI + 1.2, 16, Color(0.5, 0.85, 1.0, shield_flash.y * 0.8), lw * 2.0)
+	if flare_t > 0.0:
+		var k := FLARE_TIME - flare_t
+		for j in range(4):
+			var fp := p - Vector2.from_angle(face + (j - 1.5) * 0.5) * (20.0 + k * 90.0)
+			ci.draw_rect(Rect2(fp - Vector2(2, 2), Vector2(4, 4)), Color(1.0, 0.8, 0.4, flare_t / FLARE_TIME))
+	if lock_id >= 0:
+		var t: Dictionary = g.combat.find(g.S.worlds[int(g.S.current)], lock_id)
+		if not t.is_empty():
+			var r := lerpf(40.0, 18.0, clampf(lock_t / MISSILE_LOCK, 0.0, 1.0))
+			var c := Color("#ff5a4a") if locked() else Color("#ffd27a")
+			ci.draw_arc(t.p, r, 0, TAU, 20, c, lw)
+
+## One line for the HUD: shields, power and ordnance.
+func hud_line() -> String:
+	var s := st()
+	var p: Dictionary = s.pips
+	var worst := ""
+	for k in SUBSYSTEMS:
+		if sub(k) < 0.7:
+			worst += " %s %d%%" % [k.substr(0, 3).to_upper(), int(sub(k) * 100.0)]
+	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else ""]

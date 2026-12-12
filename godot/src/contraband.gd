@@ -1,0 +1,303 @@
+extends RefCounted
+## Contraband (rework milestone 4). The Rustbanner Clans run drug labs in
+## their hideouts and fly product through the frontier. Beat them, take the
+## goods, and try to sell them where nobody asks questions.
+##
+##  * Goods: Starsalt (stimulant crystals), Driftmoss (narcotic spores),
+##    Burnrush (combat stims) and Vharr spawnglass (alien biotech). Cindrite,
+##    the restricted ore, belongs to plots (milestone 6) but sells here too.
+##  * Sources: a cleared Rustbanner hideout leaves its lab stash; a cleared
+##    Vharr nest leaves spawnglass; Rustbanner ships sometimes drop crates.
+##    Fly over a stash or crate to load it.
+##  * Holds: a smuggler's hold (open: scans see it) and a shielded
+##    compartment you buy at a station (scans miss it, except a deep scan).
+##  * Police scans: checkpoints and police ships scan you in lawful space;
+##    customs scan some dockings. Found goods are confiscated and reported.
+##    Flying off before a scan finishes is evading (a crime of its own).
+##  * Black markets: stations in the Outer Rim buy everything. Prices drop as
+##    you sell into one market and recover over time.
+##
+## State: S.contraband (store). Crates and stashes in space are runtime.
+
+var g
+var store_key := "contraband"
+
+const GOODS := {
+	"starsalt": {"name": "Starsalt", "price": 220.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in Clan labs."},
+	"driftmoss": {"name": "Driftmoss", "price": 160.0, "col": Color("#8fe07a"), "desc": "Narcotic spores grown on hulls in the dark."},
+	"burnrush": {"name": "Burnrush", "price": 340.0, "col": Color("#ff7a3a"), "desc": "Combat stims. Banned in every Concord system."},
+	"spawnglass": {"name": "Vharr spawnglass", "price": 900.0, "col": Color("#c08cff"), "desc": "Living alien glass. Researchers and cults pay well."},
+	"cindrite": {"name": "Cindrite", "price": 480.0, "col": Color("#ff4a6a"), "desc": "Restricted ore: unstable, and illegal to mine or carry."},
+}
+const HOLD := 40                  # smuggler's hold, units
+const COMPARTMENT := [0, 10, 25, 50]
+const COMPARTMENT_PRICE := [0.0, 6000.0, 18000.0, 45000.0]
+const SCAN_TIME := 3.0
+const SCAN_RANGE := 380.0
+const EVADE_RANGE := 750.0
+const DEEP_SCAN := 0.15           # chance a core-space scan finds the compartment
+const CUSTOMS := {"core": 0.5, "frontier": 0.25, "outer": 0.0}
+const HEAVY := 20                 # units found that count as trafficking
+const PICKUP := 60.0
+
+var rng := RandomNumberGenerator.new()
+var crates: Array = []            # [{wi, p, goods {k: n}}]
+var scan_t := -1.0                # running scan countdown
+var scan_from := Vector2.ZERO
+var scan_by := ""
+var tick := 0.0
+var dock_scanned := false
+
+func _init(game):
+	g = game
+	rng.seed = 4321
+
+func connect_bus():
+	g.bus.contract.connect(_on_contract)
+	g.bus.ship_destroyed.connect(_on_destroyed)
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"hold": {}, "hidden": {}, "compartment": 0, "sold": {}, "earned": 0.0, "confiscated": 0}
+
+func store_migrate(_s: Dictionary, _from_version: int):
+	pass
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+# ------------------------------------------------------------------ holds
+
+func count(where := "hold") -> int:
+	var n := 0
+	for k in st()[where]:
+		n += int(st()[where][k])
+	return n
+
+func total() -> int:
+	return count("hold") + count("hidden")
+
+func compartment_cap() -> int:
+	return COMPARTMENT[clampi(int(st().compartment), 0, COMPARTMENT.size() - 1)]
+
+## Load goods: the shielded compartment fills first, the rest goes in the
+## open hold. Returns what fitted.
+func add(k: String, n: int) -> int:
+	var s := st()
+	var put := 0
+	var room_h := compartment_cap() - count("hidden")
+	var a := mini(n, maxi(0, room_h))
+	if a > 0:
+		s.hidden[k] = int(s.hidden.get(k, 0)) + a
+		put += a
+	var b := mini(n - a, maxi(0, HOLD - count("hold")))
+	if b > 0:
+		s.hold[k] = int(s.hold.get(k, 0)) + b
+		put += b
+	return put
+
+func buy_compartment() -> bool:
+	var lvl := int(st().compartment) + 1
+	if lvl >= COMPARTMENT.size():
+		return false
+	var price: float = COMPARTMENT_PRICE[lvl]
+	if float(g.S.credits) < price:
+		return false
+	g.S.credits = float(g.S.credits) - price
+	st().compartment = lvl
+	g.notify("Shielded compartment fitted: %d units hidden from scans" % compartment_cap(), Color("#8fe07a"))
+	return true
+
+# ---------------------------------------------------------------- sources
+
+func drop(wi: int, p: Vector2, goods: Dictionary):
+	crates.append({"wi": wi, "p": p, "goods": goods})
+
+func _on_contract(info: Dictionary):
+	if str(info.get("kind", "")) != "site" or str(info.get("state", "")) != "done":
+		return
+	var site: Dictionary = g.universe.site(str(info.get("id", "")))
+	if site.is_empty():
+		return
+	if str(site.kind) == "hideout":
+		var k: String = ["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]
+		drop(int(site.wi), site.p, {k: rng.randi_range(6, 14)})
+		g.notify("The lab's stash is unguarded: fly over it to load it", Color("#ffd27a"))
+	elif str(site.kind) == "nest":
+		drop(int(site.wi), site.p, {"spawnglass": rng.randi_range(2, 4)})
+		g.notify("Spawnglass is growing in the dead nest", Color("#c08cff"))
+
+func _on_destroyed(info: Dictionary):
+	if str(info.get("who", "")) != "rust" or info.get("looted", false):
+		return
+	var cls := str(info.get("cls", ""))
+	if cls == "pdturret" or rng.randf() > 0.35:
+		return
+	var k: String = ["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]
+	drop(int(info.get("wi", g.S.current)), info.get("p", Vector2.ZERO), {k: rng.randi_range(2, 5)})
+
+func pickup(wi: int):
+	for c in crates.duplicate():
+		if int(c.wi) != wi or (g.S.player as Vector2).distance_to(c.p) > PICKUP:
+			continue
+		var got := 0
+		var left := {}
+		for k in c.goods:
+			var n := int(c.goods[k])
+			var a := add(k, n)
+			got += a
+			if a < n:
+				left[k] = n - a
+		if got > 0:
+			g.notify("Loaded %d units of contraband" % got, Color("#ffd27a"))
+		if left.is_empty():
+			crates.erase(c)
+		else:
+			c.goods = left
+			if got == 0:
+				g.notify("No room in your hold", Color("#ff8a4a"))
+
+# ------------------------------------------------------------------ scans
+
+func scanner_near() -> Dictionary:
+	var wi := int(g.S.current)
+	var si: int = g.db.system_of(wi)
+	if not g.universe.lawful(si):
+		return {}
+	for s in g.universe.sites(wi):
+		if str(s.kind) == "checkpoint" and (g.S.player as Vector2).distance_to(s.p) < SCAN_RANGE:
+			return {"p": s.p, "by": "checkpoint"}
+	for o in g.S.worlds[wi].get("warships", []):
+		if o.get("police", false) and o.p.distance_to(g.S.player) < SCAN_RANGE:
+			return {"p": o.p, "by": "police"}
+	return {}
+
+func start_scan(from: Vector2, by: String):
+	scan_t = SCAN_TIME
+	scan_from = from
+	scan_by = by
+	g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
+
+## Run the scan now: what it finds is confiscated and reported.
+func resolve_scan() -> Dictionary:
+	scan_t = -1.0
+	var s := st()
+	var wi := int(g.S.current)
+	var found: Dictionary = s.hold.duplicate()
+	var deep: bool = g.universe.security(g.db.system_of(wi)) == "core" and rng.randf() < DEEP_SCAN
+	if deep:
+		for k in s.hidden:
+			found[k] = int(found.get(k, 0)) + int(s.hidden[k])
+		s.hidden = {}
+	s.hold = {}
+	var n := 0
+	for k in found:
+		n += int(found[k])
+	g.bus.emit_event("scanned", {"by": scan_by, "wi": wi, "found": found})
+	if n > 0:
+		s.confiscated = int(s.confiscated) + n
+		g.law.report("contraband_heavy" if n >= HEAVY else "contraband", wi, g.S.player, {"witnessed": true, "amount": n})
+		g.combat.alert("Scan found %d units of contraband%s: confiscated" % [n, " (deep scan)" if deep else ""], Color("#ff5a4a"))
+	else:
+		g.notify("Scan clear", Color("#8fe07a"))
+	return found
+
+func step_scan(dt: float, docked: bool):
+	if scan_t >= 0.0:
+		scan_t -= dt
+		if (g.S.player as Vector2).distance_to(scan_from) > EVADE_RANGE and scan_by != "customs":
+			scan_t = -1.0
+			if total() > 0:
+				g.law.report("evade_scan", -1, Vector2.INF, {"witnessed": true})
+			return
+		if scan_t <= 0.0:
+			resolve_scan()
+		return
+	if docked:
+		if not dock_scanned:
+			dock_scanned = true
+			var sec: String = g.universe.security(g.db.system_of(int(g.S.current)))
+			if rng.randf() < float(CUSTOMS.get(sec, 0.0)):
+				start_scan(g.S.player, "customs")
+	else:
+		dock_scanned = false
+		var sc := scanner_near()
+		# you are only scanned once per approach
+		if not sc.is_empty() and not g.law.in_prison():
+			start_scan(sc.p, str(sc.by))
+			scan_cool = 60.0
+
+var scan_cool := 0.0
+
+# ----------------------------------------------------------- black market
+
+func black_market() -> bool:
+	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.fuel.at_station()
+
+func price(k: String) -> float:
+	var si := str(g.db.system_of(int(g.S.current)))
+	var sold := float(st().sold.get(si, {}).get(k, 0.0))
+	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0))
+
+func sale_value() -> float:
+	var v := 0.0
+	for where in ["hold", "hidden"]:
+		for k in st()[where]:
+			v += price(k) * int(st()[where][k])
+	return v
+
+## Sell everything at an Outer Rim black market.
+func sell_all() -> float:
+	if not black_market():
+		return 0.0
+	var s := st()
+	var si := str(g.db.system_of(int(g.S.current)))
+	if not s.sold.has(si):
+		s.sold[si] = {}
+	var got := 0.0
+	for where in ["hold", "hidden"]:
+		for k in s[where]:
+			var n := int(s[where][k])
+			for i in range(n):
+				var p := price(k)
+				got += p
+				s.sold[si][k] = float(s.sold[si].get(k, 0.0)) + 1.0
+			g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": si, "res": k, "amount": n, "credits": got, "illegal": true})
+		s[where] = {}
+	if got > 0.0:
+		g.earn(got)
+		s.earned = float(s.earned) + got
+		g.notify("Fenced the goods: +%s CR" % g.fmt(got), Color("#ffd27a"))
+	return got
+
+func step(dt: float, docked: bool):
+	scan_cool = maxf(0.0, scan_cool - dt)
+	tick += dt
+	if tick >= 0.25:
+		pickup(int(g.S.current))
+		tick = 0.0
+	if scan_t >= 0.0 or scan_cool <= 0.0 or docked:
+		step_scan(dt, docked)
+	# markets recover about one unit a minute
+	for si in st().sold:
+		for k in st().sold[si]:
+			st().sold[si][k] = maxf(0.0, float(st().sold[si][k]) - dt / 60.0)
+
+func draw(dr, wi: int):
+	for c in crates:
+		if int(c.wi) != wi or not dr.visible(c.p, 40):
+			continue
+		var k: String = c.goods.keys()[0]
+		var col: Color = GOODS[k].col
+		dr.ci.draw_rect(Rect2(c.p - Vector2(6, 6), Vector2(12, 12)), Color(col, 0.85))
+		dr.ci.draw_rect(Rect2(c.p - Vector2(9, 9), Vector2(18, 18)), Color(col, 0.4 + 0.3 * sin(g.time * 4.0)), false, 1.5)
+	if scan_t >= 0.0:
+		var r := lerpf(10.0, 60.0, 1.0 - scan_t / SCAN_TIME)
+		dr.ci.draw_arc(g.S.player, r, 0, TAU, 24, Color(0.5, 0.85, 1.0, 0.7), 1.5 / maxf(0.25, g.zoom))
+
+func hud_text() -> String:
+	var t := total()
+	if t <= 0:
+		return ""
+	return "CONTRABAND %d (%d hidden)" % [t, count("hidden")]

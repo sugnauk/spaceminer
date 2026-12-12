@@ -30,6 +30,17 @@ var tut_card: PanelContainer
 var tut_done_t := 0.0
 var strand_box: VBoxContainer
 var strand_btn: Button
+var claim_box: VBoxContainer
+var claim_lbl: Label
+var claim_btn: Button
+var pilot_lbl: Label
+var law_lbl: Label
+var prison_box: VBoxContainer
+var prison_lbl: Label
+var prison_btn: Button
+var fence_box: VBoxContainer
+var fence_btn: Button
+var comp_btn: Button
 var notes: VBoxContainer
 var banner: Label
 var banner_sub: Label
@@ -489,7 +500,7 @@ func build_hud():
 	lv.add_child(ship_name)
 	ship_sub = lbl("", 8, C_DIM)
 	lv.add_child(ship_sub)
-	for k in [["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"]]:
+	for k in [["hull", "HULL", "#ff6a5a"], ["shield", "SHIELD", "#7fd3ff"], ["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"]]:
 		var l := lbl(k[1], 8, Color("#8fd8ff"))
 		l.add_theme_font_override("font", ui_caps)
 		l.custom_minimum_size.x = 62
@@ -500,6 +511,10 @@ func build_hud():
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bars[k[0]] = [b, v]
 		lv.add_child(hbox([l, b, v]))
+	pilot_lbl = lbl("", 8, C_DIM)
+	lv.add_child(pilot_lbl)
+	law_lbl = lbl("", 8, C_BAD)
+	lv.add_child(law_lbl)
 	hud_ship = lv
 	# tracker: pinned goals
 	tracker = hud_card()
@@ -666,6 +681,56 @@ func build_hud():
 	strand_box.add_child(strand_btn)
 	root.add_child(strand_box)
 	strand_box.hide()
+	# ship destroyed: insurance claim prompt
+	claim_box = VBoxContainer.new()
+	claim_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	claim_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	claim_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	claim_box.position.y += 70
+	claim_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var cl := title_lbl("SHIP DESTROYED", 32, C_BAD)
+	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	claim_box.add_child(cl)
+	claim_lbl = lbl("", 8, C_TEXT)
+	claim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	claim_box.add_child(claim_lbl)
+	claim_btn = btn("Expedite claim", func(): g.pilot.expedite(), false, "", 16)
+	claim_box.add_child(claim_btn)
+	root.add_child(claim_box)
+	claim_box.hide()
+	# Gravelock prison
+	prison_box = VBoxContainer.new()
+	prison_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	prison_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	prison_box.position.y += 90
+	prison_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var pt := title_lbl("GRAVELOCK PRISON", 16, C_BAD)
+	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prison_box.add_child(pt)
+	prison_lbl = lbl("", 8, C_TEXT)
+	prison_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prison_box.add_child(prison_lbl)
+	prison_btn = btn("Attempt escape", func(): g.law.try_escape(), false, "", 8)
+	prison_box.add_child(prison_btn)
+	root.add_child(prison_box)
+	prison_box.hide()
+	# Outer Rim black market (docked)
+	fence_box = VBoxContainer.new()
+	fence_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	fence_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	fence_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	fence_box.position.y -= 120
+	fence_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ft := lbl("BLACK MARKET", 8, C_GOLD)
+	ft.add_theme_font_override("font", ui_caps)
+	ft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fence_box.add_child(ft)
+	fence_btn = btn("Fence contraband", func(): g.contraband.sell_all(), false, "", 8)
+	fence_box.add_child(fence_btn)
+	comp_btn = btn("Fit shielded compartment", func(): g.contraband.buy_compartment(), false, "", 8)
+	fence_box.add_child(comp_btn)
+	root.add_child(fence_box)
+	fence_box.hide()
 	hint = lbl("", 8, C_DIM)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.position.y = -22
@@ -822,6 +887,32 @@ func refresh_hud():
 	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP" + ("" if g.touch else "\nstock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  +" + g.fmt(g.royalty()) + "/s")
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
+	var pl = g.pilot
+	var claim: bool = pl.claim_pending()
+	set_bar("hull", g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()), ("CLAIM %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp())))
+	set_bar("shield", (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max()), "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
+	pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "")
+	law_lbl.text = "  ".join([g.law.hud_text(), g.contraband.hud_text()]).strip_edges()
+	var cb_ = g.contraband
+	fence_box.visible = cb_.black_market() and not jail_now()
+	if fence_box.visible:
+		fence_btn.visible = cb_.total() > 0
+		fence_btn.text = "Fence %d units: %s CR" % [cb_.total(), g.fmt(cb_.sale_value())]
+		var lv_ := int(cb_.st().compartment) + 1
+		comp_btn.visible = lv_ < cb_.COMPARTMENT.size()
+		if comp_btn.visible:
+			comp_btn.text = "Fit shielded compartment (%d units): %s CR" % [cb_.COMPARTMENT[lv_], g.fmt(cb_.COMPARTMENT_PRICE[lv_])]
+	law_lbl.visible = law_lbl.text != ""
+	var jail: bool = g.law.in_prison()
+	prison_box.visible = jail and not (front != null and front.title_active())
+	if jail:
+		var pr: Dictionary = g.law.st().prison
+		prison_lbl.text = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d" % [int(g.law.sentence()) / 60, int(g.law.sentence()) % 60, int(g.law.MERIT_SECONDS), int(pr.get("merits", 0))]
+		prison_btn.visible = pr.get("kit", false)
+	claim_box.visible = claim and not (front != null and front.title_active())
+	if claim:
+		claim_lbl.text = "Your cargo is lost. You woke in the med bay at %s.\nThe insurer delivers a replacement hull in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))]
+		claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
 	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
@@ -899,6 +990,9 @@ func font_col(c: Control, col: Color):
 	if not c.has_meta("font_col") or c.get_meta("font_col") != col:
 		c.set_meta("font_col", col)
 		c.add_theme_color_override("font_color", col)
+
+func jail_now() -> bool:
+	return g.law.in_prison()
 
 func set_bar(k: String, v: float, text: String):
 	var b: Bar = bars[k][0]

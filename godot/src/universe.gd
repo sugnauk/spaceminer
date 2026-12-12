@@ -246,6 +246,10 @@ func drive_cost(to_wi: int) -> float:
 func travel_lock(to_wi: int) -> String:
 	if to_wi == int(g.S.current):
 		return "You are here"
+	if g.get("law") != null and g.law.in_prison():
+		return "You are serving time in Gravelock"
+	if g.get("pilot") != null and g.pilot.claim_pending():
+		return "Waiting on your insurance claim"
 	if not g.progress.planet_open(to_wi):
 		return "Not charted"
 	if drive() + 0.001 < drive_cost(to_wi):

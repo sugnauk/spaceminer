@@ -40,6 +40,9 @@ const BuildInfo = preload("res://src/build_info.gd")
 const Bus = preload("res://src/bus.gd")
 const Stores = preload("res://src/stores.gd")
 const Universe = preload("res://src/universe.gd")
+const Pilot = preload("res://src/pilot.gd")
+const Law = preload("res://src/law.gd")
+const Contraband = preload("res://src/contraband.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -52,6 +55,9 @@ var db
 var bus                     # event bus between systems (src/bus.gd)
 var stores                  # the rework's save sections (src/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/universe.gd)
+var pilot
+var law
+var contraband
 var rocks
 var ship
 var fleet
@@ -156,6 +162,7 @@ const ACTIONS := {
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
 	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E],
+	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
@@ -163,6 +170,7 @@ const ACTION_NAMES := {
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
 	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Missions", "command": "Command (last window)",
+	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)",
 }
 
 func _ready():
@@ -199,6 +207,15 @@ func _ready():
 	galaxy = Galaxy.new(self)
 	universe = Universe.new(self)
 	stores.register(universe)
+	pilot = Pilot.new(self)
+	stores.register(pilot)
+	pilot.connect_bus()
+	law = Law.new(self)
+	stores.register(law)
+	law.connect_bus()
+	contraband = Contraband.new(self)
+	stores.register(contraband)
+	contraband.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -1106,7 +1123,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 				waypoint = null
 	var down: bool = combat.flag_down()
 	var thrusting: float = ship.fly(Vector2.ZERO if down else input_dir, dt)
-	var shooting: bool = ship.fire(dt, trigger and not down, aim, mouse)
+	# with a hostile in gun range your weapons take over from the mining laser
+	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged(), aim, mouse)
 	combat.step_player(wi, dt, trigger)
 	var pulling: bool = ship.tractor(dt)
 	ship.transfer(dt, unload)
@@ -1114,6 +1132,9 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	fuel.step(dt)
 	discoveries.step(wi, S.player)
 	universe.step(dt)
+	pilot.step(dt, fuel.at_station())
+	law.step(dt, fuel.at_station())
+	contraband.step(dt, fuel.at_station())
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
@@ -1178,6 +1199,21 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
+	elif event.is_action_pressed("pip_wep"):
+		pilot.add_pip("wep")
+	elif event.is_action_pressed("pip_shd"):
+		pilot.add_pip("shd")
+	elif event.is_action_pressed("pip_eng"):
+		pilot.add_pip("eng")
+	elif event.is_action_pressed("pip_reset"):
+		pilot.balance_pips()
+	elif event.is_action_pressed("missile"):
+		pilot.fire_missile()
+	elif event.is_action_pressed("flares"):
+		pilot.drop_flares()
+	elif event.is_action_pressed("weapons_free"):
+		pilot.weapons_free = not pilot.weapons_free
+		notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
 	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "win_jobs", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))

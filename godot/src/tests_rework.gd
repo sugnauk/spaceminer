@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband]
 
 func run_all():
 	for s in suites():
@@ -185,3 +185,336 @@ func test_drive():
 	u.st().drive = 50.0
 	ok(u.go(other) and int(g.S.current) == other, "travelling by lightspeed arrives")
 	ok(is_equal_approx(u.drive(), 50.0 - c), "the trip burns drive fuel")
+
+# ---------------------------------------------------------- piloted combat
+
+func test_pilot():
+	var pl = g.pilot
+	var cb = g.combat
+	g.S.player = Vector2(2000, 0)
+	g.S.facing = 0.0
+	ok(pl.pip_mult("wep") == 1.0, "two pips is normal output")
+	ok(pl.add_pip("wep") and pl.pips("wep") == 3 and pl.pips("shd") + pl.pips("eng") == 3, "a pip moves into weapons from another system")
+	ok(pl.weapon_mult() > 1.2, "more weapon pips hit harder")
+	pl.add_pip("wep")
+	ok(not pl.add_pip("wep"), "a system holds at most four pips")
+	pl.balance_pips()
+	ok(pl.pips("eng") == 2, "power can be balanced again")
+	var hull: float = cb.flag_hp()
+	var full: float = pl.shield_max()
+	pl.take_hit(10.0, Vector2(2100, 0), "rust")
+	ok(is_equal_approx(pl.shield("f"), full - 10.0) and is_equal_approx(pl.shield("r"), full) and cb.flag_hp() == hull, "a hit from ahead lands on the front shield")
+	pl.take_hit(10.0, Vector2(1900, 0), "rust")
+	ok(is_equal_approx(pl.shield("r"), full - 10.0), "a hit from behind lands on the rear shield")
+	pl.take_hit(full + 30.0, Vector2(2100, 0), "rust")
+	ok(cb.flag_hp() < hull and cb.flag_hp() > 0.0, "damage past the shield reaches the hull")
+	g.S.worlds[int(g.S.current)].warships = []
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	pl.st().sh_r = full - 10.0
+	for i in range(50):
+		pl.step(0.1, false)
+	ok(pl.shield("r") > full - 10.0, "shields recharge after a quiet spell (%.0f of %.0f)" % [pl.shield("r"), full])
+	# missiles: lock, fire, hit
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	g.S.flag_hp = cb.flag_max()
+	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2400, 0))
+	foe.aggro = true
+	ok(cb.foe_of_player(foe), "an aggressive Rustbanner ship is your enemy")
+	ok(pl.engaged() == false, "a ship 400 away does not take over your guns yet")
+	for i in range(20):
+		pl.update_lock(0.1)
+	ok(pl.locked(), "a missile lock builds on the ship ahead")
+	var n0: int = int(pl.st().missiles)
+	var hp0: float = float(foe.hp) + float(foe.sh)
+	ok(pl.fire_missile() and int(pl.st().missiles) == n0 - 1, "firing uses a missile")
+	foe.p = Vector2(2400, 0)
+	for i in range(40):
+		pl.step_missiles(0.05)
+		foe.p = Vector2(2400, 0)
+	ok(float(foe.hp) + float(foe.sh) < hp0 or not w.warships.has(foe), "the missile hits its target")
+	# flares spoof incoming missiles
+	pl.clear_missiles()
+	for i in range(8):
+		pl.launch_missile(Vector2(2600, 0), Vector2.ZERO, -1, 1)
+	pl.flare_cd = 0.0
+	ok(pl.drop_flares(), "flares drop")
+	var spoofed := 0
+	for i in range(pl.m_tgt.size()):
+		if pl.m_tgt[i] == -2:
+			spoofed += 1
+	ok(spoofed >= 3, "flares spoof most incoming missiles (%d of 8)" % spoofed)
+	pl.clear_missiles()
+	# disabled ships can be stripped
+	w.warships = []
+	var d: Dictionary = cb.spawn(wi, "rust", "gunship", g.S.player + Vector2(20, 0))
+	d.aggro = true
+	d.disabled = true
+	var cr := float(g.S.credits)
+	pl.step(0.1, false)
+	ok(not w.warships.has(d) and float(g.S.credits) > cr, "flying over a disabled ship strips it for credits")
+	# close hostiles take over the trigger from the mining laser
+	var e: Dictionary = cb.spawn(wi, "rust", "fighter", g.S.player + Vector2(100, 0))
+	e.aggro = true
+	ok(pl.engaged(), "a hostile in gun range takes over your weapons")
+	w.warships = []
+	# ambush
+	pl.spring_ambush(wi)
+	var amb := 0
+	for o in w.warships:
+		if o.get("ambush", false):
+			amb += 1
+	ok(amb >= 2, "an ambush drops raiders near you")
+	w.warships = []
+	# rearm and repair at a station
+	pl.st().missiles = 0
+	pl.st().sub.engines = 0.5
+	g.S.credits = 10000.0
+	pl.docked_rearm = false
+	pl.step(0.1, true)
+	ok(int(pl.st().missiles) == pl.missiles_max() and pl.sub("engines") == 1.0 and float(g.S.credits) < 10000.0, "docking rearms and repairs for credits")
+	ok(pl.st().med_wi == wi, "docking sets your med bay")
+	ok(pl.hud_line().begins_with("SHD"), "the HUD shows shields, power and ordnance")
+
+func test_sites_combat():
+	var pl = g.pilot
+	var u = g.universe
+	var cb = g.combat
+	# find a hostile site in the home cluster
+	var site: Dictionary = {}
+	for wi in range(g.db.home_planets):
+		for s in u.sites(wi):
+			if s.hostile:
+				site = s
+				break
+		if not site.is_empty():
+			break
+	ok(not site.is_empty(), "the home cluster has a hostile site")
+	if site.is_empty():
+		return
+	var wi := int(site.wi)
+	g.travel(wi)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	g.S.player = site.p + Vector2(600, 0)
+	pl.step_sites(wi)
+	var n: int = pl.defenders(w, str(site.id))
+	ok(n >= 3, "coming close to %s launches its defenders (%d)" % [str(site.name), n])
+	var cr := float(g.S.credits)
+	for o in w.warships.duplicate():
+		if str(o.get("site", "")) == str(site.id):
+			cb.destroy(wi, o)
+	pl.step_sites(wi)
+	ok(pl.site_cleared(str(site.id)) and float(g.S.credits) > cr, "clearing every defender pays a bounty")
+	pl.step_sites(wi)
+	ok(pl.defenders(w, str(site.id)) == 0, "a cleared site stays quiet")
+	g.S.play_time = float(g.S.play_time) + pl.SITE_RESPAWN + 1.0
+	ok(not pl.site_cleared(str(site.id)), "defenders return after 20 minutes")
+	w.warships = []
+	g.travel(0)
+
+# -------------------------------------------------------------------- law
+
+func _law_step(docked := false):
+	g.law.tick = 1.0
+	g.law.step(0.01, docked)
+
+func test_law():
+	var law = g.law
+	var u = g.universe
+	var outer_si: int = u.HOME_SECURITY.find("outer")
+	var outer_wi := int(g.db.systems[outer_si].first)
+	law.on_crime({"kind": "murder", "wi": outer_wi, "p": Vector2.ZERO})
+	ok(law.wanted(outer_si) == 0, "the Outer Rim has no law: crimes there go unreported")
+	law.on_crime({"kind": "assault", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	ok(law.wanted(0) == 1, "a witnessed assault is wanted level 1")
+	law.on_crime({"kind": "assault", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	ok(law.wanted(0) == 1, "more assaults don't stack: the crime stat is not touchy")
+	law.on_crime({"kind": "murder", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	ok(law.wanted(0) == 3 and law.bounty_on_you() > 0.0, "murder raises it to 3 and posts a bounty on you")
+	ok(law.wanted(2) == 0, "wanted levels are per jurisdiction")
+	ok(law.hud_text().contains("WANTED 3"), "the HUD shows your wanted level")
+	law.set_wanted(0, 0)
+	law.on_crime({"kind": "trespass", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	ok(law.fines(0) == 500.0 and law.wanted(0) == 0, "trespass is a fine, not a warrant")
+	g.S.credits = 5000.0
+	law.on_dock()
+	ok(law.fines(0) == 0.0 and float(g.S.credits) == 4500.0, "fines are paid when you dock")
+	law.set_wanted(0, 1)
+	law.on_dock()
+	ok(law.wanted(0) == 0 and float(g.S.credits) == 4500.0 - law.settle_fee(), "wanted level 1 can be settled at the station")
+	# unpaid fines become a warrant
+	law.on_crime({"kind": "illegal_mining", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	law.st().fines["0"].since = float(g.S.play_time) - law.FINE_GRACE - 1.0
+	_law_step()
+	ok(law.wanted(0) == 1, "fines left unpaid for 30 minutes turn into wanted level 1")
+	# police respond at wanted 2+
+	var w: Dictionary = g.S.worlds[0]
+	w.warships = []
+	g.S.player = Vector2(1500, 0)
+	law.set_wanted(0, 2)
+	law.police_t = 0.0
+	_law_step()
+	ok(law.police_here(w) > 0, "police launch at wanted level 2")
+	var cop: Dictionary = {}
+	for o in w.warships:
+		if o.get("police", false):
+			cop = o
+	ok(not cop.is_empty() and g.combat.foe_of_player(cop), "police attack a wanted pilot")
+	law.set_wanted(0, 0)
+	_law_step()
+	ok(law.police_here(w) == 0, "police stand down once you are no longer wanted")
+	# shooting a police ship is a serious crime (it witnesses itself)
+	var c2: Dictionary = g.combat.spawn(0, "concord", "interceptor", g.S.player + Vector2(100, 0))
+	c2.police = true
+	g.combat.player_damage(0, c2, 5.0)
+	ok(law.wanted(0) == 2, "assaulting an officer is wanted level 2")
+	law.set_wanted(0, 0)
+	w.warships = []
+	# a lawful ship needs weapons free to be targeted at all
+	var trader: Dictionary = g.combat.spawn(0, "concord", "frigate", g.S.player + Vector2(120, 0))
+	ok(not g.pilot.targetable(trader), "lawful ships are safe from your guns by default")
+	g.pilot.weapons_free = true
+	ok(g.pilot.targetable(trader), "weapons free lets you fire on anyone")
+	g.pilot.weapons_free = false
+	w.warships = []
+	# wipe a level at a comms relay
+	var relay: Dictionary = {}
+	for wi in range(g.db.home_planets):
+		if not u.lawful(g.db.system_of(wi)):
+			continue
+		for st in u.sites(wi):
+			if str(st.kind) == "relay":
+				relay = st
+		if not relay.is_empty():
+			break
+	if not relay.is_empty():
+		g.travel(int(relay.wi))
+		var si: int = g.db.system_of(int(relay.wi))
+		law.set_wanted(si, 3)
+		g.S.player = relay.p
+		for i in range(21):
+			_law_step()
+		ok(law.wanted(si) == 2 and law.relay_down(str(relay.id)), "hacking a comms relay wipes one level and knocks it out")
+		law.set_wanted(si, 0)
+		g.S.worlds[int(relay.wi)].warships = []
+		g.travel(0)
+
+func test_prison():
+	var law = g.law
+	law.set_wanted(0, 3)
+	g.S.cargo[0] = 5
+	g.pilot.die("concord")
+	ok(law.in_prison() and int(g.S.current) == law.prison_wi(), "dying with wanted 3 sends you to Gravelock prison")
+	ok(law.max_wanted() == 0 and not g.pilot.claim_pending(), "the sentence replaces the insurance claim and wipes the record")
+	ok(is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "the sentence is four minutes per wanted level")
+	ok(g.ship.border() == law.YARD_RADIUS and g.ship.border_centre() == law.yard(), "you are held inside the prison yard")
+	ok(g.universe.travel_lock(0) != "", "you cannot leave by lightspeed")
+	var left: float = law.sentence()
+	g.S.cargo[1] = 10
+	law.step(1.0, false)
+	ok(law.st().prison.merits == 10 and law.sentence() < left - 30.0, "mined ore earns merits that cut the sentence")
+	law.st().prison.kit = true
+	var before: float = law.sentence()
+	var out: bool = law.try_escape()
+	if out:
+		ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
+	else:
+		ok(law.in_prison() and law.sentence() > before, "a failed escape extends the sentence")
+	law.set_wanted(law.here(), 0)
+	if not law.in_prison():
+		law.imprison()
+	law.st().prison.left = 0.5
+	law.step(1.0, false)
+	ok(not law.in_prison() and law.max_wanted() == 0, "serving the sentence frees you with a clean record")
+	g.travel(0)
+
+# ------------------------------------------------------------- contraband
+
+func test_contraband():
+	var cb = g.contraband
+	var u = g.universe
+	ok(cb.add("starsalt", 10) == 10 and cb.count("hold") == 10 and cb.count("hidden") == 0, "goods go in the open hold without a compartment")
+	ok(cb.add("driftmoss", 100) == cb.HOLD - 10, "the smuggler's hold has a limit")
+	cb.st().hold = {}
+	g.S.credits = 100000.0
+	ok(cb.buy_compartment() and cb.compartment_cap() == 10, "a shielded compartment can be fitted")
+	cb.add("burnrush", 15)
+	ok(cb.count("hidden") == 10 and cb.count("hold") == 5, "the compartment fills first")
+	# a cleared hideout leaves its stash
+	var hide: Dictionary = {}
+	for wi in range(g.db.home_planets):
+		for st in u.sites(wi):
+			if str(st.kind) == "hideout":
+				hide = st
+		if not hide.is_empty():
+			break
+	cb.crates.clear()
+	if not hide.is_empty():
+		g.bus.emit_event("contract", {"id": hide.id, "kind": "site", "state": "done", "wi": hide.wi})
+		ok(cb.crates.size() == 1 and int(cb.crates[0].wi) == int(hide.wi), "a cleared Rustbanner hideout leaves its lab stash")
+		g.travel(int(hide.wi))
+		var before: int = cb.total()
+		g.S.player = hide.p
+		cb.pickup(int(hide.wi))
+		ok(cb.total() > before, "flying over the stash loads it")
+		g.travel(0)
+	# scans: the open hold is found, the compartment is not (frontier: no deep scan)
+	g.S.current = 0
+	cb.st().hold = {"starsalt": 5}
+	cb.st().hidden = {"burnrush": 10}
+	var w0 := law_w()
+	cb.scan_by = "police"
+	var found: Dictionary = cb.resolve_scan()
+	ok(int(found.get("starsalt", 0)) == 5 and cb.count("hold") == 0 and cb.count("hidden") == 10, "a scan finds the open hold but not the shielded compartment")
+	ok(g.law.wanted(0) == w0 + 1, "contraband found is a crime")
+	g.law.set_wanted(0, 0)
+	# evading a scan
+	cb.st().hold = {"starsalt": 2}
+	cb.start_scan(g.S.player, "police")
+	g.S.player = g.S.player + Vector2(cb.EVADE_RANGE + 50.0, 0)
+	cb.step_scan(0.1, false)
+	ok(g.law.wanted(0) == 1 and cb.count("hold") == 2, "flying off before a scan finishes is evading")
+	g.law.set_wanted(0, 0)
+	# checkpoints scan you in lawful space
+	var cp: Dictionary = {}
+	for wi in range(g.db.home_planets):
+		if not u.lawful(g.db.system_of(wi)):
+			continue
+		for st in u.sites(wi):
+			if str(st.kind) == "checkpoint":
+				cp = st
+		if not cp.is_empty():
+			break
+	if not cp.is_empty():
+		g.travel(int(cp.wi))
+		g.S.player = cp.p + Vector2(100, 0)
+		cb.scan_cool = 0.0
+		cb.scan_t = -1.0
+		cb.step_scan(0.1, false)
+		ok(cb.scan_t > 0.0, "passing a customs checkpoint starts a scan")
+		cb.scan_t = -1.0
+		g.travel(0)
+	# black market in the Outer Rim
+	ok(not cb.black_market(), "lawful stations have no black market")
+	var outer_si: int = u.HOME_SECURITY.find("outer")
+	var owi: int = u.station_planet(outer_si)
+	g.travel(owi)
+	g.S.player = Vector2(0, 60)
+	ok(cb.black_market(), "Outer Rim stations run a black market")
+	cb.st().hold = {"burnrush": 10}
+	cb.st().hidden = {}
+	var p0: float = cb.price("burnrush")
+	var cr := float(g.S.credits)
+	var got: float = cb.sell_all()
+	ok(got > 0.0 and is_equal_approx(float(g.S.credits), cr + got) and cb.total() == 0, "fencing pays credits")
+	var p1: float = cb.price("burnrush")
+	ok(p1 < p0, "selling into a market lowers its price")
+	cb.step(600.0, false)
+	ok(cb.price("burnrush") > p1, "prices recover over time")
+	g.travel(0)
+
+func law_w() -> int:
+	return g.law.wanted(0)

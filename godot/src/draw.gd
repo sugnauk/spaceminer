@@ -175,6 +175,8 @@ func draw_world(node):
 		draw_near_rocks(vs)
 	g.discoveries.draw(self, wi)
 	g.universe.draw(self, wi)
+	g.pilot.draw(self, wi)
+	g.contraband.draw(self, wi)
 	g.jobs.draw(self, wi)
 	draw_labels(w, wi)
 	if g.overlay:

@@ -280,6 +280,42 @@ func hostile(a: String, b: String) -> bool:
 		return g.factions.standing(o) <= -50.0 or o == "vharr"
 	return (a == "vharr") != (b == "vharr")  # everyone fights the Vharr
 
+## True for a warship that fights your own ship: its faction is hostile to
+## you, or it is an aggressive site defender or ambusher (Rustbanner gangs
+## shoot at everyone, whatever their Clan's standing).
+func foe_of_player(o: Dictionary) -> bool:
+	if str(o.fac) == "you":
+		return false
+	return o.get("aggro", false) or hostile(str(o.fac), "you")
+
+func _foes(a: Dictionary, b: Dictionary) -> bool:
+	if str(a.fac) == "you":
+		return foe_of_player(b)
+	if str(b.fac) == "you":
+		return foe_of_player(a)
+	return hostile(str(a.fac), str(b.fac))
+
+## Your guns (beam or missile) on a warship. Badly hurt ships may lose power
+## and drift disabled instead of exploding, ready to be stripped.
+func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
+	# shooting police or a lawful ship is a crime (the law decides if anyone saw)
+	var lawful_victim: bool = t.get("police", false) or not foe_of_player(t)
+	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
+		t.assaulted = true
+		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
+	if hit(wi, t, amt):
+		if lawful_victim and g.get("law") != null:
+			g.law.report("police_kill" if t.get("police", false) else "murder", wi, t.p, {"victim": str(t.fac)})
+		destroy(wi, t)
+		return true
+	var c := cls(str(t.cls))
+	if not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < max_hp(str(t.fac), str(t.cls)) * 0.3 and randf() < 0.004 * amt:
+		t.disabled = true
+		t.tid = -1
+		t.sh = 0.0
+		g.notify("%s disabled: fly over it to strip it" % str(c.name), Color("#ffd27a"))
+	return false
+
 func enemies_present(wi: int, fac := "you") -> bool:
 	for s in g.S.worlds[wi].get("warships", []):
 		if hostile(fac, str(s.fac)):
@@ -305,6 +341,8 @@ func destroy(wi: int, s: Dictionary):
 	if str(s.cls) != "pdturret":
 		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
 	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
+	if g.get("bus") != null and not s.get("looted", false):
+		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "", "site": str(s.get("site", ""))})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 	if g.get("jobs") != null:
@@ -343,6 +381,9 @@ func step_world(wi: int, dt: float, vis: bool):
 			s.sh = minf(max_sh(str(s.fac), str(s.cls)), float(s.sh) + max_sh(str(s.fac), str(s.cls)) * 0.08 * dt)
 			if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_regen")):
 				s.hp = minf(max_hp(str(s.fac), str(s.cls)), float(s.hp) + max_hp(str(s.fac), str(s.cls)) * 0.01 * dt)
+		if s.get("disabled", false):
+			s.tid = -1
+			continue
 		if str(s.fac) == "you":
 			player_ship(wi, w, s, fleets[clampi(int(s.fleet), 0, fleets.size() - 1)], dt)
 		else:
@@ -394,7 +435,7 @@ func find(w: Dictionary, id: int) -> Dictionary:
 
 func enemies_near(w: Dictionary, s: Dictionary, r: float) -> bool:
 	for o in w.warships:
-		if hostile(str(s.fac), str(o.fac)) and o.p.distance_squared_to(s.p) < r * r:
+		if _foes(s, o) and o.p.distance_squared_to(s.p) < r * r:
 			return true
 	return false
 
@@ -403,7 +444,7 @@ func nearest_enemy(w: Dictionary, s: Dictionary, centre: Vector2, r: float, pref
 	var best: Dictionary = {}
 	var bd := INF
 	for o in w.warships:
-		if not hostile(str(s.fac), str(o.fac)):
+		if not _foes(s, o) or o.get("disabled", false):
 			continue
 		var d: float = o.p.distance_squared_to(centre)
 		if r >= 0.0 and d > r * r:
@@ -580,13 +621,15 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 		if s.p.distance_to(t.p) > reach(s) * 0.8:
 			fly(s, t.p, dt)
 		return
-	# your flagship drone is fair game when it comes close
-	if wi == int(g.S.current) and not flag_down() and hostile(str(s.fac), "you") and s.p.distance_to(g.S.player) < 500.0:
+	# your own ship is fair game when it comes close (site defenders and
+	# ambushers see further and come looking)
+	var sight := 750.0 if s.get("aggro", false) else 500.0
+	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
 		if s.p.distance_to(g.S.player) > reach(s) * 0.8:
 			fly(s, g.S.player, dt)
 		else:
-			hit_player(dps(s) * float(COUNTER[str(s.cls)][flag_size()]) * dt, str(s.fac))
+			hit_player(dps(s) * float(COUNTER[str(s.cls)][flag_size()]) * dt, str(s.fac), s.p)
 			if wi == int(g.S.current):
 				g.add_beam(s.p, g.S.player, g.factions.def(str(s.fac)).get("glow", Color.RED), 2.0, "unit")
 		return
@@ -868,7 +911,10 @@ func replacement_fee() -> float:
 	var price := float(g.db.hull(int(g.S.hull_id)).price)
 	return minf(maxf(100.0, price * 0.25), maxf(0.0, float(g.S.credits)) * 0.2)
 
-func hit_player(amt: float, from: String):
+func hit_player(amt: float, from: String, at := Vector2.INF):
+	if g.get("pilot") != null:
+		g.pilot.take_hit(amt, at, from)
+		return
 	if flag_down():
 		return
 	g.S.flag_calm = 0.0
@@ -895,7 +941,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 		g.S.player = Vector2(0, 60)
 		g.S.velocity = Vector2.ZERO
 		if not flag_down():
-			g.notify("Replacement drone online", Color("#8fe07a"))
+			g.notify("Insurance claim approved: your replacement ship is ready", Color("#8fe07a"))
 		return
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
 	if float(g.S.flag_calm) > 5.0 and flag_hp() < flag_max():
@@ -906,7 +952,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	var best: Dictionary = {}
 	var bd := 300.0 * 300.0
 	for s in w.get("warships", []):
-		if hostile("you", str(s.fac)):
+		if g.pilot.targetable(s):
 			var d: float = s.p.distance_squared_to(g.S.player)
 			if d < bd:
 				bd = d
@@ -914,6 +960,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	if best.is_empty():
 		return
 	var dmg := float(g.ship.st.get("dmg", 10.0)) * 0.6
-	if hit(wi, best, dmg * dt):
-		destroy(wi, best)
+	if g.get("pilot") != null:
+		dmg *= g.pilot.weapon_mult()
+	player_damage(wi, best, dmg * dt)
 	g.add_beam(g.S.player, best.p, Color("#ffb347"), 2.5, "unit")

@@ -1290,22 +1290,27 @@ func test_combat():
 	for i in range(600):
 		cb.step_world(vp, 0.25, false)
 	ok(g.claims.owner(vp, k) == "you" and g.claims.has_outpost(vp, k), "a siege captures the faction's sector and outpost")
-	# your flagship drone can be shot down; the fee is capped, you relaunch
+	# your own ship can be shot down: cargo lost, you wake in the med bay at
+	# the last station and the insurer replaces the hull after a claim wait
 	g.S.current = vp
 	w.warships = []
 	g.S.player = Vector2(1500, 1500)
 	g.S.flag_hp = 5.0
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	g.pilot.st().med_wi = 0
 	g.S.credits = 1000.0
 	g.S.cargo[1] = 10
 	cb.spawn(vp, "vharr", "destroyer", Vector2(1560, 1500))
 	for i in range(30):
 		cb.step_world(vp, 0.1, false)
-	ok(cb.flag_down() and int(g.S.stats.get("drones_lost", 0)) == 1 and int(g.S.cargo[1]) == 0, "the flagship drone can be destroyed, losing its cargo")
-	ok(float(g.S.credits) >= 799.0, "the replacement fee is capped at a fifth of your credits")
-	for i in range(100):
-		cb.step_player(vp, 0.1, false)
-	ok(not cb.flag_down() and g.S.player.length() < 100.0 and cb.flag_hp() == cb.flag_max(), "a replacement drone relaunches at the station")
-	w.warships = []
+	ok(cb.flag_down() and int(g.S.stats.get("drones_lost", 0)) == 1 and int(g.S.cargo[1]) == 0, "your ship can be destroyed, losing its cargo")
+	ok(int(g.S.current) == 0 and g.S.player.length() < 100.0, "you wake in the med bay at the last station you docked at")
+	ok(float(g.S.credits) == 1000.0, "the insurer replaces the hull without a charge")
+	var fee: float = g.pilot.expedite_fee()
+	ok(g.pilot.expedite() and not cb.flag_down() and is_equal_approx(float(g.S.credits), 1000.0 - fee), "an expedite fee skips the claim wait")
+	ok(cb.flag_hp() == cb.flag_max(), "the replacement ship has a full hull")
+	g.S.worlds[vp].warships = []
 	g.S.current = 0
 	g.S.player = Vector2.ZERO
 	# performance: a 120-ship battle
