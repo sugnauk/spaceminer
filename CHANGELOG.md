@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.17.0 (2026-12-12)
+
+- The hub's ore grinder is rebuilt in voxel style: a deep stepped hopper with two toothed grinding rolls, a flywheel drive, a conveyor, a receiving bin, gravel silos and three gravity masts.
+- Delivered ore now arrives as voxel chunks pulled in by beams from the masts, sinks down the hopper and is ground in the rolls with voxel chips, dust and a hot glow at the nip.
+- Ground gravel rides the conveyor into the bin while the belt and flywheel run.
+- A new Ore Grinder readout under the grinder tallies credits, stock and XP from each load and shows the chunks still queued, replacing the old floating pixel numbers.
+
 ## v0.16.0 (2026-12-12)
 
 - New Job board (Z), a Jobs hub on the command bar: mining, supply, construction, hauling, bounty and salvage jobs from your divisions, the Rustbanner Clans and the Concord. Contracts have moved here from the Market tab.
