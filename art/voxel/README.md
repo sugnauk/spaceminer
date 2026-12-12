@@ -18,6 +18,7 @@ rocks are mined.
 | `ships.py` | starter ship `vx_ship_prospector`, drones (miner, collector, robot + arm) |
 | `refinery.py` | `vx_refinery` + drum, crane, conveyor frames, fan |
 | `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
+| `laser_heads.py` | mining laser heads `vx_lhead_*` (one per weapon style), drawn on the hull's mining hardpoints |
 | `racers.py` | racing drones: `vx_race_drone` (yours) and the Rustbanner, Vharr and Concord rivals |
 
 Review in the game shader:

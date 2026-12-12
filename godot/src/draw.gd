@@ -824,18 +824,30 @@ func draw_transfer_links():
 			ci.draw_rect(Rect2(a.lerp(b, f) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffe08a"))
 
 ## Voxel hulls are solid: beams leave the emitter at hull height, not the
-## ground plane, so lift the start by the camera's height projection.
-func beam_lift() -> Vector2:
-	return Vector2(0, -10.0 * g.vworld.layer.view_tan) if g.vworld else Vector2.ZERO
+## ground plane, so lift the start by the camera's height projection. The
+## player's beams leave the voxel laser head's barrel, a little higher.
+func beam_lift(own := false) -> Vector2:
+	if not g.vworld:
+		return Vector2.ZERO
+	var h := 10.0
+	if own and g.mfx != null and g.mfx.active():
+		h = g.mfx.lift()
+	return Vector2(0, -h * g.vworld.layer.view_tan)
 
 func draw_beams():
-	var lift := beam_lift()
 	for b in g.beams:
-		var a: Vector2 = b[0] + lift
+		var own: bool = b.size() > 5 and b[5]
+		var a: Vector2 = b[0] + beam_lift(own)
 		var e: Vector2 = b[1]
 		var col: Color = b[2]
 		var w: float = b[3]
 		var kind: String = b[4]
+		if own and kind in ["beam", "lance", "plasma", "pierce", "graviton"] or (own and kind == "wide" and col.a > 0.5):
+			if g.mfx != null and g.mfx.beams3d():
+				beam_glow(a, e, col, w, kind)   # the cubes themselves are in the voxel layer
+			else:
+				voxel_beam(a, e, col, w, kind)
+			continue
 		if kind == "chain":
 			var pts := PackedVector2Array([a])
 			var n := 5
@@ -859,6 +871,90 @@ func draw_beams():
 			var flare := w * (1.6 + 0.6 * sin(g.time * 30.0))
 			ci.draw_circle(e, flare, Color(col.lightened(0.5), 0.6))
 			ci.draw_circle(e, flare * 0.45, Color(1, 1, 1, 0.9))
+	if g.mfx != null:
+		g.mfx.draw_gauge(ci)
+
+## Over the voxel-cube beam: a thin hot core line (what makes it read as a
+## laser) and a small flash at the bite; no loose sparks to clutter the view.
+func beam_glow(a: Vector2, e: Vector2, col: Color, w: float, kind: String):
+	var L := a.distance_to(e)
+	var sp: float = g.mfx.spool
+	if L < 2.0:
+		return
+	var end := a.lerp(e, minf(1.0, 0.25 + sp))
+	# crisp laser core over the voxel bar: a hot coloured line and a white centre
+	var cw := 1.6 if w <= 4.5 else 2.4
+	ci.draw_line(a, end, Color(col.lightened(0.45), 0.9), cw)
+	ci.draw_line(a, end, Color(1, 1, 1, 0.95), maxf(1.0, cw * 0.45))
+	if sp < 0.99:
+		return
+	var fs := 2.0 + minf(w, 6.0) * 0.5
+	ci.draw_rect(Rect2(e - Vector2(fs, fs) * 0.5, Vector2(fs, fs)), Color(1, 1, 1, 0.95))
+	if kind == "graviton":
+		for k in range(4):
+			var f := fmod(g.time * 1.5 + k * 0.25, 1.0)
+			ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
+
+## The player's mining beam, built from square blocks to match the voxel
+## world: a stepped glow sheath, a hard bright core, energy blocks pouring
+## down it toward the rock, a few loose sparks at its edge, and a cross-shaped
+## voxel flare where it bites. Width and brightness ramp with the spool-up.
+func voxel_beam(a: Vector2, e: Vector2, col: Color, w: float, kind: String):
+	var L := a.distance_to(e)
+	if L < 2.0:
+		return
+	var sp: float = g.mfx.spool if g.mfx != null else 1.0
+	var t: float = g.time
+	# quantised flicker: the width steps rather than wobbles
+	var flick := 1.0 + 0.12 * float(int(t * 24.0) % 3 - 1)
+	var cw := maxf(1.5, w * (0.35 + 0.65 * sp) * flick)
+	if kind == "plasma":
+		cw *= 1.2
+	ci.draw_set_transform(a, (e - a).angle())
+	# sheath: two stepped glow bands
+	ci.draw_rect(Rect2(0, -cw * 1.9, L, cw * 3.8), Color(col, 0.10 * sp))
+	ci.draw_rect(Rect2(0, -cw * 1.2, L, cw * 2.4), Color(col, 0.28 + 0.2 * sp))
+	# core
+	ci.draw_rect(Rect2(0, -cw * 0.5, L, cw), Color(col.lightened(0.25), 0.95))
+	ci.draw_rect(Rect2(0, -cw * 0.2, L, cw * 0.4), Color(1, 1, 1, 0.95))
+	# energy blocks flowing down the beam
+	var gap := maxf(14.0, cw * 5.0)
+	var speed := 520.0 + 300.0 * sp
+	var off := fmod(t * speed, gap)
+	var bs := cw * 1.7
+	var x := off
+	while x < L - bs:
+		var fade := clampf(x / 20.0, 0.0, 1.0)
+		ci.draw_rect(Rect2(x, -bs * 0.5, bs * 1.4, bs), Color(col.lightened(0.6), 0.55 * fade * sp))
+		x += gap
+	# loose sparks off the beam's edge (lance: rings of force instead)
+	if kind == "lance":
+		var ring := 30.0
+		var ro := fmod(t * 260.0, ring)
+		var rx := ro
+		while rx < L:
+			ci.draw_rect(Rect2(rx, -cw * 2.2, 2.0, cw * 4.4), Color(col, 0.45))
+			rx += ring
+	else:
+		for k in range(int(L / 40.0) + 1):
+			if randf() < 0.5 * sp:
+				var px := randf() * L
+				var py := randf_range(-cw * 2.2, cw * 2.2)
+				var ps := randf_range(1.0, 2.0)
+				ci.draw_rect(Rect2(px, py, ps, ps), Color(col.lightened(0.7), 0.8))
+	# bite: a cross-shaped voxel flare that pulses in steps
+	var pulse := 1.0 + 0.3 * float(int(t * 18.0) % 2)
+	var fs := cw * 1.5 * pulse * (0.5 + 0.5 * sp)
+	ci.draw_rect(Rect2(L - fs, -fs, fs * 2.0, fs * 2.0), Color(col.lightened(0.4), 0.45))
+	ci.draw_rect(Rect2(L - fs * 0.55, -fs * 0.55, fs * 1.1, fs * 1.1), Color(1, 1, 1, 0.95))
+	ci.draw_rect(Rect2(L - fs * 2.6, -cw * 0.35, fs * 5.2, cw * 0.7), Color(col.lightened(0.6), 0.7))
+	ci.draw_rect(Rect2(L - cw * 0.35, -fs * 2.6, cw * 0.7, fs * 5.2), Color(col.lightened(0.6), 0.7))
+	ci.draw_set_transform(Vector2.ZERO)
+	# graviton keeps its pressure rings over the core
+	if kind == "graviton":
+		for k in range(4):
+			var f := fmod(t * 1.5 + k * 0.25, 1.0)
+			ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
 
 func draw_shots():
 	for s in g.shots:

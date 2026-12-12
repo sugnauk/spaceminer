@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_ship_nose",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 34,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -24.75,
+    -21.75
+   ],
+   [
+    24.75,
+    -21.75
+   ]
+  ]
+ },
+ "parts": {}
+}

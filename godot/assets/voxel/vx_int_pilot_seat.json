@@ -1,0 +1,29 @@
+{
+ "name": "vx_int_pilot_seat",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 14,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -8.25,
+    -5.25
+   ],
+   [
+    6.75,
+    -5.25
+   ]
+  ],
+  "seat": [
+   [
+    0.0,
+    -1.5
+   ]
+  ]
+ },
+ "parts": {},
+ "facing": "-y"
+}
