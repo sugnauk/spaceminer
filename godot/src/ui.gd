@@ -74,10 +74,10 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "jobs"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"], ["jobs", "Job board", "Z"]]
+	["racing", "Racing", "L"], ["jobs", "Missions", "Z"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -436,11 +436,10 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 const HUBS := [
 	["ship", "Ship", "U", ["upgrades", "shipyard"]],
 	["fleet", "Fleet", "N", ["fleet", "military"]],
-	["industry", "Industry", "I", ["industry"]],
+	["industry", "Industry", "I", ["industry", "jobs"]],
 	["research", "Research", "T", ["research"]],
 	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
 	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
-	["jobs", "Jobs", "Z", ["jobs"]],
 	["exchange", "Exchange", "K", ["guide", "market"]],
 ]
 var left_col: VBoxContainer
@@ -822,9 +821,8 @@ func refresh_hud():
 		hud_left.add_theme_color_override("font_color", C_GOLD)
 	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP" + ("" if g.touch else "\nstock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  +" + g.fmt(g.royalty()) + "/s")
 	var st: Dictionary = g.ship.st
-	var crates: int = g.jobs.reserved()
-	var c: int = g.total(S.cargo) + crates
-	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap) + ("  %d CRATES" % crates if crates > 0 else ""))
+	var c: int = g.total(S.cargo)
+	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
 	var fu: float = g.fuel.frac()
@@ -1231,7 +1229,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market", "jobs": "Job board", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
+		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -1956,7 +1954,7 @@ func build_research():
 
 func build_market():
 	var wi := int(g.S.current)
-	body.add_child(hbox([wrap_lbl("Contracts and jobs have moved to the Job board.", 8, C_DIM, 420), btn("Open job board (Z)", func(): open("jobs"), false, "", 8)]))
+	body.add_child(hbox([wrap_lbl("Contracts are now missions, in the Industry window.", 8, C_DIM, 420), btn("Open missions (Z)", func(): open("jobs"), false, "", 8)]))
 	body.add_child(header("Market at " + g.db.planets[wi].name))
 	for e in g.S.market.events:
 		body.add_child(lbl("• " + e.text + " (" + str(int(e.time)) + "s)", 8, C_GOLD))
@@ -2007,9 +2005,9 @@ func job_chip(o: Dictionary) -> Label:
 func build_jobs():
 	var c: Dictionary = g.S.contracts
 	var cap: int = g.jobs.MAX_ACTIVE
-	body.add_child(header("Active jobs  %d/%d" % [c.active.size(), cap]))
+	body.add_child(header("Active missions  %d/%d" % [c.active.size(), cap]))
 	if c.active.is_empty():
-		body.add_child(lbl("No active jobs. Take up to %d from the board below." % cap, 8, C_DIM))
+		body.add_child(lbl("No active missions. Take up to %d from the board below." % cap, 8, C_DIM))
 	for o in c.active:
 		var p := bar(100, 6, Color("#7be07b"))
 		add_live(p, func(): return g.economy.progress_of(o))
@@ -2019,8 +2017,8 @@ func build_jobs():
 		add_live(sub, func():
 			var wt: String = g.jobs.where_text(o)
 			var st := ""
-			if str(o.kind) == "haul":
-				st = "  •  crates aboard" if str(o.get("stage", "")) == "carry" else "  •  collect at your station"
+			if str(o.kind) == "extract" and int(o.get("got", 0)) > 0:
+				st = "  •  %d/%d delivered" % [int(o.got), int(o.n)]
 			return poster + "  •  " + job_reward_text(o) + st + ("  •  " + wt if wt != "" else ""))
 		sub.text = poster
 		var inf := vbox([lbl(o.text, 8, C_TEXT), sub])
@@ -2029,12 +2027,24 @@ func build_jobs():
 		if g.jobs.is_field(o):
 			var tg: Dictionary = g.jobs.target(o)
 			var here := not tg.is_empty() and int(tg.planet) == int(g.S.current)
-			row.add_child(btn("Track", func(): g.jobs.track(o), not here, "Set a waypoint to the job's next stop" if here else "Travel to " + str(g.db.planets[int(tg.get("planet", 0))].name) + " from the Galaxy map first", 8))
+			if here:
+				row.add_child(btn("Track", func(): g.jobs.track(o), false, "Set a waypoint to the mission's next stop", 8))
+			else:
+				var dest := int(tg.get("planet", 0))
+				row.add_child(btn("Travel", func():
+					if gmap.is_empty():
+						gmap.overlay = "territory"
+						gmap.gz = 1.0
+						gmap.pan = Vector2.ZERO
+						gmap.level = 0.0
+					gmap.sys = g.db.system_of(dest)
+					gmap.planet = dest
+					open("galaxy"), false, "Open the Galaxy map on " + str(g.db.planets[dest].name) + " to travel there", 8))
 		elif str(o.kind) in ["deliver", "rare"]:
 			row.add_child(btn("Deliver from stock", func(): g.economy.try_complete(o), g.economy.progress_of(o) < 1.0, "Uses corporate stock (set the policy to KEEP or AUTO)", 8))
 		row.add_child(btn("Abandon", func(): g.economy.abandon(int(o.id)), false, "", 8))
 		body.add_child(row)
-	body.add_child(header("Job board"))
+	body.add_child(header("Mission board"))
 	var fl := HBoxContainer.new()
 	for f in g.jobs.FILTERS:
 		var key: String = f[0]
@@ -2056,7 +2066,7 @@ func build_jobs():
 		if lk:
 			right = lbl(g.jobs.tier_need(str(o.faction), int(o.tier)).to_upper(), 8, Color("#b38a3a"))
 		else:
-			right = btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= cap, "" if c.active.size() < cap else "You already have %d jobs" % cap, 8)
+			right = btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= cap, "" if c.active.size() < cap else "You already have %d missions" % cap, 8)
 		body.add_child(hbox([job_chip(o), inf, right]))
 	if shown == 0:
 		body.add_child(lbl("Nothing posted in this category right now. New jobs arrive every few minutes.", 8, C_DIM))
@@ -2064,14 +2074,14 @@ func build_jobs():
 	var rows: Array = []
 	for f in g.db.data.FACTIONS:
 		var t: int = g.jobs.tier_unlocked(f.key)
-		rows.append("%s %d rep: %s jobs%s" % [f.name, int(g.S.rep.get(f.key, 0.0)), g.jobs.TIER_NAMES[t], ("" if t >= 2 else " (next at %d)" % (100 if t == 0 else 300))])
+		rows.append("%s %d rep: %s missions%s" % [f.name, int(g.S.rep.get(f.key, 0.0)), g.jobs.TIER_NAMES[t], ("" if t >= 2 else " (next at %d)" % (100 if t == 0 else 300))])
 	for k in ["rust", "concord"]:
 		if g.factions.is_ai(k):
 			var t2: int = g.jobs.tier_unlocked(k)
-			rows.append("%s %s: %s jobs%s" % [g.factions.def(k).name, g.factions.tier(k), g.jobs.TIER_NAMES[t2], ("" if t2 >= 2 else " (next at %s)" % ("Friendly" if t2 == 0 else "Allied"))])
+			rows.append("%s %s: %s missions%s" % [g.factions.def(k).name, g.factions.tier(k), g.jobs.TIER_NAMES[t2], ("" if t2 >= 2 else " (next at %s)" % ("Friendly" if t2 == 0 else "Allied"))])
 	for r in rows:
 		body.add_child(lbl(r, 8, C_DIM))
-	body.add_child(wrap_lbl("Hauling: collect sealed crates at your station; they take hold space and are lost if your drone is destroyed. Bounties: hunt the named Vharr raider, with your fleet's help if you like. Salvage: hold your drone over the wreck until it's stripped. Every 100 division rep also adds 2% to sale prices (max +10%).", 8, C_DIM, 640))
+	body.add_child(wrap_lbl("Every mission is about mining, and most send you somewhere else. Extraction: break the marked prize rock and bring its ore home; harder ones are guarded. Bounties: claim-jumpers camp on another planet's outer rim, often in another system; any kill counts, yours or your fleet's. Salvage and prospecting: fly to the site. The further you travel, the more it pays. Every 100 division rep also adds 2% to sale prices (max +10%).", 8, C_DIM, 640))
 
 # ------------------------------------------------------------- galaxy tab
 
