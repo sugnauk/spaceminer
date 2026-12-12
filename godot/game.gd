@@ -433,6 +433,9 @@ func _ready():
 			camera.position = S.player
 			var wr: Dictionary = world()
 			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.HUB_CRUSHER) > 120.0 + float(r.size))
+		if args[i] == "--face" and i + 1 < args.size():
+			# dev: point the ship at an angle in degrees (0 = right, 180 = left)
+			S.facing = deg_to_rad(float(args[i + 1]))
 		if args[i] == "--cargo" and i + 1 < args.size():
 			# dev: fill every hold to a fraction to show the external storage
 			var f := float(args[i + 1])

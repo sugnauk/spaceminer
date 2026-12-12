@@ -527,7 +527,10 @@ func draw_cargo_pods(v):
 		var local: Vector2 = m + Vector2(0, signf(m.y) * bob)
 		# the pod's clamp lugs face +y (port mounts are flipped to face the hull)
 		var a := ang + (PI if m.y < 0.0 else 0.0)
-		v.put("vx_cargo_pod", g.S.player + local.rotated(ang), a, 1.0, Color(0, 0, 0, 1), 0.0, g.S.player.y + 0.2)
+		# sort by the pod's own depth: pods on the far side of the hull draw
+		# behind it, so they never show through when the ship turns
+		var p: Vector2 = g.S.player + local.rotated(ang)
+		v.put("vx_cargo_pod", p, a, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 
 # ------------------------------------------------------------ megastructures
 
@@ -1227,6 +1230,10 @@ func draw_fx():
 			var pp: Vector2 = g.S.player + m.rotated(ang2)
 			var root: Vector2 = g.S.player + Vector2(m.x, m.y * 0.45).rotated(ang2)
 			var pulse := 0.5 + 0.5 * sin(t * 4.0 + m.x)
+			# the effects layer draws over every voxel, so a far-side pod's
+			# field would show through the hull: only near-side pods glow
+			if pp.y < root.y - 2.0:
+				continue
 			fx.draw_line(root, pp, Color(0.25, 0.9, 1.0, 0.12 + 0.1 * pulse), 4.0)
 			halo(pp, 5.0 + 3.0 * fill, Color(0.3, 0.95, 1.0), 0.25 + 0.3 * fill * pulse)
 	# ship nav lamps
