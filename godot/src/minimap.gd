@@ -139,6 +139,14 @@ func _draw():
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
 		draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0)
+	# active job sites: filled squares, edge pips when off the map
+	for js in g.jobs.map_sites(wi):
+		var jq := to_map(js.p)
+		var jc: Color = js.col
+		if not inside(jq):
+			jq = c + (jq - c).normalized() * (R - 5.0)
+			jc.a = 0.6
+		draw_rect(Rect2(jq - Vector2(2.5, 2.5), Vector2(5, 5)), jc)
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
 		draw_arc(wp, 4.0, 0, TAU, 10, Color("#ffe08a"), 1.5)

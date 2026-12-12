@@ -307,6 +307,8 @@ func destroy(wi: int, s: Dictionary):
 	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
+	if g.get("jobs") != null:
+		g.jobs.on_kill(s)
 	if hostile(str(s.fac), "you") and g.get("goals") != null:
 		g.goals.on_kill(float(cls(str(s.cls)).cost), s.p if wi == int(g.S.current) and not g.smoke else null)
 	# automatic reinforcement: replace losses where a shipyard and parts allow
@@ -874,6 +876,8 @@ func hit_player(amt: float, from: String):
 	g.fx_explosion(g.S.player, 40.0, -1)
 	for i in range(g.S.cargo.size()):
 		g.S.cargo[i] = 0
+	if g.get("jobs") != null:
+		g.jobs.on_drone_lost()
 	g.S.relaunch = RELAUNCH
 	g.S.flag_hp = flag_max()
 	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1

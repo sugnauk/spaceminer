@@ -205,6 +205,17 @@ Code: `src/galaxy_gen.gd` (seeded generation, pure data), `src/galaxy.gd` (fog, 
 - Raids: size = min(2500(1+e)^1.6, 3000(1+e)^1.3 + half the local treasury), with home space paying any shortfall. The first raid comes after 600/(1+0.15e) s, then every 600 to 1000/(1+0.15e) s.
 - Incursion at escalation 5; waves of 25K, 50K and 100K x (1 + 0.25e). Faction spread: Vharr 40 min, Rustbanner 60 min and Concord 80 min per sector.
 
+## Job board (Star Citizen parity, phase 1)
+
+Code: `godot/src/jobs.gd`, generation in `economy.make_contract`, window `ui.build_jobs` (Jobs hub, Z). Tests: `test_jobs` (run alone with `-- --smoke --jobs-only`). Dev flag: `--jobs` takes one job of each field kind and parks the ship at the salvage wreck.
+
+- Contracts become jobs on a board of 6 offers (10 with a trade port), up to 5 active. The old kinds (supply, rare ore, clearance, construction) are unchanged apart from tiers.
+- New field kinds: **haul** (load N sealed crates at your station once the hold has room, deliver to a named site on a planet of this system; crates take hold space and mass, and a destroyed drone loses them and fails the job), **bounty** (a named Vharr raider, Fighter / Corvette + 1 / Destroyer + 2 escorts by tier, spawns at its site when you are on that planet; any kill pays, yours or your fleet's; it respawns if missing), **salvage** (hold within 95 units of a voxel wreck for 12 / 18 / 25 s; pays refined parts).
+- Tiers: Standard, Priority, Elite pay x1, x1.8, x3 and give more rep. Division rep 100 / 300, or Friendly / Allied standing with the Clans and the Concord, unlocks them. Locked offers stay on the board with what they need. A failed job costs 5 rep or 2 standing.
+- Every field job also pays crafting ores. Rewards may carry `reward.blueprint`, granted through `goals.grant_blueprint` and picked from `goals.blueprint_pool(tier)` when the crafting system provides them (both null-guarded).
+- Job sites show as beacons with labels in the world and squares on the minimap; Track sets the waypoint; the first active job leads the tracker with its distance.
+- Saves: all state lives on the contract dicts in `S.contracts`, so no migration.
+
 ## Starting-point audit
 
 - `godot/game.gd` (665 lines): a single script holding the whole simulation. It has 8 planets with seeded, finite, orbiting asteroids, a manual laser, 10 autonomous unit types, 3 structure types, 3 research keys, 6 hulls and equipment in 6 slots limited by reactor power. Delivered ore was sold at once. Saves used `store_var` with no version field.

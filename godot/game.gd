@@ -13,6 +13,7 @@ const Combat = preload("res://src/combat.gd")
 const CombatView = preload("res://src/combat_view.gd")
 const Galaxy = preload("res://src/galaxy.gd")
 const Discoveries = preload("res://src/discoveries.gd")
+const Jobs = preload("res://src/jobs.gd")
 const GalaxySim = preload("res://src/galaxy_sim.gd")
 const Scenes = preload("res://src/scenes.gd")
 const Colonies = preload("res://src/colonies.gd")
@@ -62,6 +63,7 @@ var factions
 var combat
 var combat_view
 var discoveries             # seeded points of interest round each ring
+var jobs                    # job board: hauling, bounty and salvage jobs
 var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
@@ -145,14 +147,14 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Job board", "command": "Command (last window)",
 }
 
 func _ready():
@@ -184,6 +186,7 @@ func _ready():
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
 	discoveries = Discoveries.new(self)
+	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)
@@ -474,6 +477,8 @@ func _ready():
 			S.facing = PI
 			camera.position = S.player
 			bot_fire = true
+		if args[i] == "--jobs":
+			jobs.dev_demo()
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
@@ -1050,6 +1055,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	ship.power(dt, shooting, thrusting, pulling)
 	fuel.step(dt)
 	discoveries.step(wi, S.player)
+	jobs.step(wi, S.player, dt)
 	var dock_r := 80.0 if home.key == "hub" else 55.0
 	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
 		var n := total(S.cargo)
@@ -1106,7 +1112,7 @@ func _unhandled_input(event):
 		saver.save_settings()
 	elif event.is_action_pressed("overlay"):
 		overlay = not overlay
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "win_jobs", "command"]:
 		if event.is_action_pressed(a):
 			ui.toggle(a.replace("win_", ""))
 	if event is InputEventMouseButton and event.pressed:
