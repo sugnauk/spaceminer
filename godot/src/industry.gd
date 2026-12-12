@@ -90,6 +90,8 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	var n = g.total(hold)
 	if n == 0:
 		return 0.0
+	if g.get("jobs") != null:
+		g.jobs.on_delivered(hold)
 	var revenue := 0.0
 	var room := storage_cap() - stock_total()
 	var kept := 0
@@ -171,6 +173,16 @@ func hopper(c: Vector2) -> Vector2:
 
 func nip(c: Vector2) -> Vector2:
 	return c + Vector2(grind_geo.nip)
+
+## Ore drop zone: the player's hold unloads anywhere this close to the drop-off
+## or to its grinder, so you can sweep past instead of threading the station.
+const DROP_R_HUB := 170.0
+const DROP_R_FIELD := 110.0
+const DROP_R_GRINDER := 130.0
+
+func in_drop_zone(home: Dictionary, p: Vector2) -> bool:
+	var r := DROP_R_HUB if str(home.key) == "hub" else DROP_R_FIELD
+	return p.distance_to(home.p) < r or p.distance_to(crusher_pos(home.p)) < DROP_R_GRINDER
 
 func intake(w: Dictionary) -> Array:
 	if not w.has("intake"):

@@ -38,7 +38,8 @@ func pump_dist() -> float:
 
 func at_station() -> bool:
 	var pm := pump()
-	return g.S.player.distance_to(pm.p) < (DOCK_R if str(pm.key) == "hub" else DEPOT_R)
+	# the pumps reach as far as the ore drop zone, so unloading always tops you up
+	return g.S.player.distance_to(pm.p) < (DOCK_R if str(pm.key) == "hub" else DEPOT_R) or g.industry.in_drop_zone(pm, g.S.player)
 
 func pump_rate() -> float:
 	return REFUEL_RATE if str(pump().key) == "hub" else REFUEL_RATE * 0.5

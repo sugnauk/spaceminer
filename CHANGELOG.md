@@ -2,6 +2,29 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.19.0 (2026-12-12)
+
+- The job board is now the mission board. It sits in the Industry window (or press Z), and every mission is about mining.
+- Extraction missions: a prize rock of a rare ore is charted on another planet. Break it and bring the ore home. On harder missions, Vharr claim-jumpers guard it.
+- Bounties: claim-jumper gangs set up camp on another planet's outer rim, and Elite gangs in other star systems. Fly out and hunt them down.
+- Salvage and prospecting missions send you to wrecks and signals on other planets.
+- Missions pay more the further you travel.
+- Accepting a mission no longer switches on the autopilot. Track sets a waypoint, and Travel opens the Galaxy map on the destination.
+- Crate hauling jobs are gone because they took up your ore hold. Any you had are cancelled without penalty.
+- The Jobs button is gone from the command bar.
+
+## v0.18.0 (2026-12-12)
+
+- Smoother browser play: asteroids, the HUD and the belt simulation do much less work each frame.
+- New Settings > Display > Render resolution (browser): Auto lowers the resolution on sharp, high-DPI screens when frames run slow, Fast always draws at page resolution, Full never lowers it.
+- The status panel refreshes 10 times a second instead of every frame, and credits count up a little faster.
+
+## v0.17.1 (2026-12-12)
+
+- The ore drop zone is much bigger: your hold unloads within 170 of the station (was 80), 110 of field drop-offs (was 55), or anywhere near the ore grinder.
+- A dashed ring around the grinder shows the drop zone while you carry ore nearby.
+- Refuelling now reaches as far as the drop zone, so unloading always tops up your tank.
+
 ## v0.17.0 (2026-12-12)
 
 - The hub's ore grinder is rebuilt in voxel style: a deep stepped hopper with two toothed grinding rolls, a flywheel drive, a conveyor, a receiving bin, gravel silos and three gravity masts.

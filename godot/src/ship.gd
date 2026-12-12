@@ -128,7 +128,7 @@ func compute():
 		S.energy = s.capacitor
 
 func mass_now() -> float:
-	return float(st.mass) + (g.total(g.S.cargo) + g.jobs.reserved()) * float(st.cargo_mass)
+	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
 
 ## Flight. dir = desired direction (input or autopilot), length 0..1.
 func fly(dir: Vector2, dt: float):
@@ -427,7 +427,7 @@ func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
 func tractor(dt: float) -> bool:
 	var S: Dictionary = g.S
 	var wi := int(S.current)
-	var room: int = int(st.cap) - g.total(S.cargo) - g.jobs.reserved()
+	var room: int = int(st.cap) - g.total(S.cargo)
 	pulled.clear()
 	if room <= 0:
 		door = maxf(0.0, door - dt * 2)
