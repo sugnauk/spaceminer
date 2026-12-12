@@ -111,6 +111,7 @@ func draw_layer(v):
 				draw_refinery(v, b)
 			else:
 				draw_struct(v, b)
+	g.universe.draw_voxel(v, wi)
 	g.claims.draw_voxel(v, wi)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)

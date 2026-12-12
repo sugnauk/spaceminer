@@ -5,7 +5,8 @@ extends RefCounted
 var g
 const PATH := "user://beltbreaker.save"
 const SETTINGS := "user://settings.cfg"
-const VERSION := 6
+## 7: the rework (careers, law, locations); saves are written zstd-compressed.
+const VERSION := 7
 const OFFLINE_CAP := 8.0 * 3600.0
 var offline_report := {}
 
@@ -16,13 +17,15 @@ func save(path := PATH) -> bool:
 	g.S.version = VERSION
 	g.S.time_saved = Time.get_unix_time_from_system()
 	var tmp := path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	# compressed: a late game with many generated rings is about a fifth of
+	# its raw size (a 19 MB save becomes under 4 MB)
+	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return false
 	f.store_var(g.S)
 	f.close()
 	# rotate backups: .bak1 -> .bak2, current -> .bak1, tmp -> current
-	var dir := DirAccess.open("user://")
+	var dir := DirAccess.open(path.get_base_dir())
 	if dir:
 		var name := path.get_file()
 		if FileAccess.file_exists(path + ".bak1"):
@@ -35,7 +38,10 @@ func save(path := PATH) -> bool:
 func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
-	var f := FileAccess.open(path, FileAccess.READ)
+	# version 7 saves are compressed; older ones are plain store_var
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if f == null:
+		f = FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
 	var s = f.get_var()
@@ -55,6 +61,9 @@ func load_game(path := PATH) -> bool:
 		if not gal is Dictionary:
 			gal = {}
 		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
+		var old_v := int(s.get("version", 0))
+		if old_v < VERSION:
+			keep_old(p, old_v)
 		g.S = migrate(s)
 		# ore that was mid-way into a crusher when the game saved pays out now
 		for wi in range(g.S.worlds.size()):
@@ -63,6 +72,22 @@ func load_game(path := PATH) -> bool:
 			g.notify("Main save was unreadable: restored from backup", Color("#ff8a4a"))
 		return true
 	return false
+
+## Before an older save is converted, a copy of the file is kept beside it
+## as beltbreaker.v<old>.save (once), so an upgrade can always be undone.
+func keep_old(p: String, old_v: int):
+	var dst := PATH.get_basename() + ".v%d.save" % old_v
+	if FileAccess.file_exists(dst) or not FileAccess.file_exists(p):
+		return
+	var src := FileAccess.open(p, FileAccess.READ)
+	if src == null:
+		return
+	var bytes := src.get_buffer(src.get_length())
+	src.close()
+	var out := FileAccess.open(dst, FileAccess.WRITE)
+	if out != null:
+		out.store_buffer(bytes)
+		out.close()
 
 ## Bring any older save up to VERSION while keeping its progress.
 func migrate(s: Dictionary) -> Dictionary:
@@ -159,6 +184,9 @@ func migrate(s: Dictionary) -> Dictionary:
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
 		s.fleets = fresh.fleets
+	# the rework's own stores (law, universe, careers...) convert themselves,
+	# each in its own step, in a fixed order (src/stores.gd)
+	g.stores.migrate(s, v)
 	s.version = VERSION
 	return s
 

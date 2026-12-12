@@ -244,7 +244,9 @@ func planet_open(pi: int) -> bool:
 	var si: int = g.db.system_of(pi)
 	if not g.db.is_home(si):
 		return system_open(si)
-	return pi < int(g.S.unlocked) and system_open(si)
+	# the whole home cluster is open from the start (rework); S.unlocked only
+	# tracks how far you have flown
+	return system_open(si)
 
 func buy_permit(si: int) -> bool:
 	if si < 0 or si >= g.db.systems.size():
@@ -259,20 +261,10 @@ func check_planets():
 	var home_n: int = g.db.home_planets
 	for i in range(g.S.worlds.size()):
 		var w: Dictionary = g.S.worlds[i]
-		if i < home_n:
-			if i >= int(g.S.unlocked):
-				continue
-			g.rocks.ensure(i)
-			var c: float = g.rocks.clearance(i)
-			if c >= UNLOCK_AT and int(g.S.unlocked) == i + 1 and i + 1 < home_n:
-				g.S.unlocked = i + 2
-				var nxt: Dictionary = g.db.planets[i + 1]
-				if system_open(int(nxt.system)):
-					g.notify("New planet charted: " + nxt.name, Color("#9fe8ff"))
-				else:
-					g.notify("Route found to " + g.db.systems[int(nxt.system)].name + ": buy a jump permit in the Galaxy map", Color("#ffd27a"))
-		elif w.get("stub", false) or not planet_open(i):
-			# generated planets are only checked once reached
+		# the rework opens the whole home cluster from the start: rings are
+		# generated when first visited, and clearing one no longer gates the
+		# next planet (it still pays and starts royalties)
+		if w.get("stub", false) or not planet_open(i):
 			continue
 		if w.done or not w.rocks.is_empty() or not w.ore.is_empty():
 			continue
@@ -285,8 +277,6 @@ func check_planets():
 		if busy:
 			continue
 		w.done = true
-		if i < home_n:
-			g.S.unlocked = maxi(int(g.S.unlocked), mini(i + 2, home_n))
 		var rk: float = g.db.rank(i)
 		var reward := 500.0 * pow(rk + 1.0, 2)
 		g.earn(reward)

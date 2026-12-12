@@ -1,0 +1,42 @@
+extends Node
+## Event bus: systems announce what happened here instead of calling each
+## other through game.gd. Combat, mining and salvage emit crimes without
+## knowing the law system exists; the law system listens. New systems from
+## the rework talk through this; older modules are wired in where the
+## rework touches them.
+##
+## Payloads are plain dictionaries so tests can emit and inspect them.
+
+## A possible crime: {kind, wi, p (Vector2), victim (faction key or ""),
+## amount, witnessed (bool, optional)}. The law system decides whether anyone
+## saw it and what it costs.
+signal crime(info: Dictionary)
+## Cargo sold at a station: {wi, station, res, amount, credits, illegal}.
+signal cargo_sold(info: Dictionary)
+## Something was destroyed: {who ("player" or a faction key), cls, p, wi, by}.
+signal ship_destroyed(info: Dictionary)
+## The player arrived somewhere: {wi, site (key or ""), how ("lightspeed",
+## "jump", "launch", "respawn")}.
+signal location_entered(info: Dictionary)
+## A scan of the player's hold: {by, wi, found (Dictionary res -> amount)}.
+signal scanned(info: Dictionary)
+## A contract changed state: {id, kind, state ("accepted", "done", "failed")}.
+signal contract(info: Dictionary)
+
+var log_enabled := false
+var history: Array = []          # recent events (tests and debugging)
+const HISTORY := 64
+
+func _init():
+	name = "Bus"
+
+## Emit through here so every event is also kept in a short history.
+func emit_event(sig: String, info: Dictionary):
+	if log_enabled:
+		history.append([sig, info])
+		if history.size() > HISTORY:
+			history.pop_front()
+	emit_signal(sig, info)
+
+func clear_history():
+	history.clear()

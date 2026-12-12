@@ -2256,19 +2256,15 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(lbl("You are here.", 8, C_ACC))
 	elif open:
 		if si == here:
-			side.add_child(btn("Travel here", func():
+			var ll: String = g.universe.travel_lock(pi)
+			side.add_child(btn("Lightspeed here (%d drive fuel)" % int(g.universe.drive_cost(pi)), func():
 				close()
-				if g.scenes:
-					g.scenes.jump(pi)
-				else:
-					g.travel(pi), false, "", 16))
+				g.universe.go(pi), ll != "", ll, 16))
 		else:
 			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
 			side.add_child(btn("Jump here", func():
 				close()
 				g.galaxy.jump(si, pi), tl != "", tl, 16))
-	elif g.db.is_home(si):
-		side.add_child(lbl("Locked: clear 40% of the previous ring.", 8, C_BAD))
 	else:
 		side.add_child(lbl("Locked: buy this system's jump permit.", 8, C_BAD))
 	if not open:

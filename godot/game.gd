@@ -37,6 +37,9 @@ const RaceSim = preload("res://src/race_sim.gd")
 const RaceEntry = preload("res://src/race_entry.gd")
 
 const BuildInfo = preload("res://src/build_info.gd")
+const Bus = preload("res://src/bus.gd")
+const Stores = preload("res://src/stores.gd")
+const Universe = preload("res://src/universe.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -46,6 +49,9 @@ func version_label() -> String:
 	return v + " • build " + BuildInfo.COMMIT + (" (" + BuildInfo.DATE + ")" if BuildInfo.DATE != "" else "")
 
 var db
+var bus                     # event bus between systems (src/bus.gd)
+var stores                  # the rework's save sections (src/stores.gd)
+var universe                # security, orbital sites, stations, drive (src/universe.gd)
 var rocks
 var ship
 var fleet
@@ -173,6 +179,9 @@ func _ready():
 	fit_window()
 	db = DB.new()
 	pmark("content db")
+	bus = Bus.new()
+	add_child(bus)
+	stores = Stores.new(self)
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	mfx = preload("res://src/mining_fx.gd").new(self)
@@ -188,6 +197,8 @@ func _ready():
 	trade = Trade.new(self)
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
+	universe = Universe.new(self)
+	stores.register(universe)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -507,6 +518,14 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--jobs":
 			jobs.dev_demo()
+		if args[i] == "--write-save" and i + 1 < args.size():
+			# dev: run a few seconds, write the save to a path and quit
+			# (makes the fixture saves in tests/fixtures/)
+			var out: String = args[i + 1]
+			get_tree().create_timer(4.0).timeout.connect(func():
+				saver.save(out)
+				print("save written: ", out)
+				get_tree().quit())
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
@@ -654,6 +673,10 @@ func new_state(gen: bool) -> Dictionary:
 		s.owned[slot] = [0]
 	for i in range(4):
 		s.loadouts.append({})
+	if stores != null:
+		stores.fill_new(s)
+		# the rework opens the whole home cluster from the start
+		universe.open_home(s)
 	if gen:
 		# a new game gets its own galaxy (tests keep the default seed)
 		if not smoke:
@@ -1090,6 +1113,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	ship.power(dt, shooting, thrusting, pulling)
 	fuel.step(dt)
 	discoveries.step(wi, S.player)
+	universe.step(dt)
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
@@ -1402,6 +1426,8 @@ func travel(i: int) -> bool:
 			companions.append(u)
 	industry.flush_intake(int(S.current))
 	S.current = i
+	if i < db.home_planets:
+		S.unlocked = maxi(int(S.unlocked), i + 1)   # how far into the cluster you have flown
 	world().units.append_array(companions)
 	S.player = Vector2.ZERO
 	S.velocity = Vector2.ZERO

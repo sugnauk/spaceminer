@@ -1,0 +1,323 @@
+extends RefCounted
+## Universe (rework milestone 1): security levels, the two orbital sites at
+## every planet, a station in every system, lightspeed travel and drive fuel.
+##
+## The galaxy, systems and planets already exist (galaxy_gen.gd, db.gd).
+## This module adds what the career game needs on top of them:
+##  * security(si): "core", "frontier" or "outer" (Outer Rim). Core space has
+##    police and checkpoint scans, the Outer Rim has no law at all.
+##  * sites(wi): exactly two small orbital sites per planet, seeded, each with
+##    its own kind (relay, depot, derelict, hideout...), its own missions and
+##    its own defenders. Positions sit in the open space round the ring.
+##  * station_planet(si): every system has a station (an exchange you dock at
+##    through the hangar) on one planet.
+##  * Lightspeed: inside a system you travel between planets with the drive;
+##    between systems you jump. Both burn drive fuel, which is separate from
+##    thruster fuel and refills at stations.
+##
+## State: S.universe (a store, see stores.gd).
+
+var g
+var store_key := "universe"
+
+const DRIVE_TANK := 100.0          # drive fuel, every hull
+const DRIVE_LIGHTSPEED := 6.0      # per trip to another planet in the system
+const DRIVE_JUMP := 22.0           # per lane crossed to another system
+const DRIVE_PRICE := 4.0           # credits per unit at a station
+const SITE_RANGE := 260.0          # how close counts as "at" a site
+
+## Orbital site kinds. weight: per security level [core, frontier, outer].
+## fac: who holds it ("bandits" = Rustbanner gangs, "vharr", "concord",
+## "police", "" = nobody). hostile: its defenders attack on sight.
+const SITES := {
+	"relay": {"name": "Comms relay", "model": "vx_struct_terminal", "deco": "vx_dec_antenna", "w": [3, 2, 1], "fac": "police", "hostile": false,
+		"desc": "Carries crime reports for the system. Knock it out and crimes here go unreported."},
+	"survey": {"name": "Survey satellite", "model": "vx_struct_lab", "deco": "vx_dec_antenna", "w": [2, 2, 2], "fac": "", "hostile": false,
+		"desc": "An old science platform with sensor logs worth recovering."},
+	"depot": {"name": "Mining depot", "model": "vx_struct_depot", "deco": "vx_dec_tanks", "w": [2, 3, 1], "fac": "", "hostile": false,
+		"desc": "Claim office and ore drop for the plots round this planet."},
+	"derelict": {"name": "Derelict hulk", "model": "vx_wreck_large", "deco": "", "w": [1, 2, 3], "fac": "", "hostile": false,
+		"desc": "An abandoned ship section. Salvage, black boxes and sometimes rare tech."},
+	"hideout": {"name": "Rustbanner hideout", "model": "vx_rust_outpost", "deco": "vx_dec_crates", "w": [0, 2, 4], "fac": "bandits", "hostile": true,
+		"desc": "A hollowed rock where a Clan gang runs a drug lab. Turrets and raiders guard it."},
+	"research": {"name": "Research platform", "model": "vx_concord_outpost", "deco": "vx_dec_radiator", "w": [3, 1, 0], "fac": "concord", "hostile": false,
+		"desc": "A Concord science post. Escorts, samples and relic leads."},
+	"fuel": {"name": "Fuel stop", "model": "vx_struct_power", "deco": "vx_dec_tanks", "w": [2, 2, 2], "fac": "", "hostile": false,
+		"desc": "Unmanned service platform: drive fuel and thruster fuel at a markup."},
+	"nest": {"name": "Vharr nest", "model": "vx_vharr_outpost", "deco": "", "w": [0, 1, 2], "fac": "vharr", "hostile": true,
+		"desc": "Alien growth seeded on a moonlet. The swarm defends it."},
+	"checkpoint": {"name": "Customs checkpoint", "model": "vx_struct_beacon", "deco": "vx_dec_pdturret_base", "w": [3, 1, 0], "fac": "police", "hostile": false,
+		"desc": "Faction scanner buoy. Ships passing close are scanned for contraband."},
+}
+const SEC_NAMES := {"core": "Core", "frontier": "Frontier", "outer": "Outer Rim"}
+const SEC_COLORS := {"core": Color("#7fd3ff"), "frontier": Color("#ffd27a"), "outer": Color("#ff7a5a")}
+## The home cluster's security (Kepler Reach, Ember Verge, Glacier Drift,
+## Aurora Expanse, Eidolon Rift): you start on the Frontier, the Concord holds
+## Glacier Drift, the Clans and the Vharr make the rest lawless.
+const HOME_SECURITY := ["frontier", "outer", "core", "outer", "frontier"]
+
+var site_cache := {}       # wi -> Array of site dictionaries (positions are seeded)
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"drive": DRIVE_TANK, "sites": {}, "trips": 0, "home_open": false}
+
+## Older saves: the whole home cluster opens (the rework starts you with five
+## systems), and the drive starts full.
+func store_migrate(s: Dictionary, from_version: int):
+	if from_version < 7:
+		open_home(s)
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+## Every planet of the home cluster is open from the start: no clearance
+## gate, no permits. (S.unlocked stays: it now records how far into the
+## cluster you have flown, which older systems use to scale prices.)
+func open_home(s: Dictionary):
+	if not s.has("permits") or not s.permits is Dictionary:
+		s.permits = {}
+	for si in range(g.db.systems.size()):
+		if g.db.is_home(si):
+			s.permits[str(si)] = true
+	if s.has(store_key):
+		s[store_key].home_open = true
+
+# --------------------------------------------------------------- security
+
+func security(si: int) -> String:
+	if g.db.is_home(si):
+		return HOME_SECURITY[si % HOME_SECURITY.size()]
+	var arch: String = g.galaxy.archetype(si)
+	var own: String = g.galaxy.owner(si)
+	if own == "concord" or arch == "commercial":
+		return "core"
+	if own == "rustbanner" or own == "vharr" or arch == "frontier":
+		return "outer"
+	return "frontier"
+
+func security_of_planet(wi: int) -> String:
+	return security(g.db.system_of(wi))
+
+func security_name(si: int) -> String:
+	return SEC_NAMES[security(si)]
+
+func lawful(si: int) -> bool:
+	return security(si) != "outer"
+
+# ---------------------------------------------------------------- stations
+
+## The planet that holds a system's station. Terra keeps the home station;
+## free ports keep theirs; every other system's station is on its first
+## planet.
+func station_planet(si: int) -> int:
+	return int(g.db.systems[si].first)
+
+func has_station(wi: int) -> bool:
+	return wi == 0 or station_planet(g.db.system_of(wi)) == wi
+
+## What kind of station it is, by security: a Core station has a full hangar,
+## showroom and outfitter; a Frontier station a general store and refinery;
+## an Outer Rim station a fence and a black market.
+func station_kind(si: int) -> String:
+	match security(si):
+		"core": return "core"
+		"outer": return "outer"
+	return "frontier"
+
+func station_name(si: int) -> String:
+	var base := str(g.db.systems[si].name).split(" ")[0]
+	match station_kind(si):
+		"core": return base + " Exchange"
+		"outer": return base + " Freeport"
+	return base + " Station"
+
+# ------------------------------------------------------------------- sites
+
+## The planet's two orbital sites: [{id, kind, name, p, fac, hostile}].
+func sites(wi: int) -> Array:
+	if site_cache.has(wi):
+		return site_cache[wi]
+	var si: int = g.db.system_of(wi)
+	var sec := security(si)
+	var col: int = ["core", "frontier", "outer"].find(sec)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(g.db.planets[wi].get("seed", wi * 7919)) * 31 + 4049
+	var kinds: Array = []
+	while kinds.size() < 2:
+		var k := _pick(rng, col, kinds)
+		kinds.append(k)
+	var rg: Dictionary = g.rocks.ring(wi)
+	var out: Array = []
+	var a0 := rng.randf() * TAU
+	for i in range(2):
+		var k: String = kinds[i]
+		# opposite sides of the planet, in the open space past the ring, never
+		# on the station's side (the station sits by the ring's near edge)
+		var a := a0 + PI * i + rng.randf_range(-0.5, 0.5)
+		var rad := float(rg.out) + rng.randf_range(420.0, 900.0)
+		var p: Vector2 = (rg.c + Vector2.from_angle(a) * rad).round()
+		var d: Dictionary = SITES[k]
+		var tag := "%s-%d" % [String.chr(65 + rng.randi() % 26), 1 + rng.randi() % 9]
+		out.append({"id": "%d:%d" % [wi, i], "kind": k, "wi": wi, "name": str(d.name) + " " + tag, "p": p,
+			"fac": str(d.fac), "hostile": bool(d.hostile)})
+	site_cache[wi] = out
+	return out
+
+func _pick(rng: RandomNumberGenerator, col: int, taken: Array) -> String:
+	var total := 0
+	for k in SITES:
+		if not taken.has(k):
+			total += int(SITES[k].w[col])
+	var r := rng.randi() % maxi(1, total)
+	for k in SITES:
+		if taken.has(k):
+			continue
+		r -= int(SITES[k].w[col])
+		if r < 0:
+			return k
+	return "survey"
+
+func site(id: String) -> Dictionary:
+	var parts := id.split(":")
+	if parts.size() != 2:
+		return {}
+	var wi := int(parts[0])
+	if wi < 0 or wi >= g.db.planets.size():
+		return {}
+	for s in sites(wi):
+		if s.id == id:
+			return s
+	return {}
+
+## Saved state of a site: {visited, cleared_t, ...}.
+func site_state(id: String) -> Dictionary:
+	var all: Dictionary = st().sites
+	if not all.has(id):
+		all[id] = {"visited": false, "cleared_t": -1.0}
+	return all[id]
+
+## The site the player is at right now, or {}.
+func site_here() -> Dictionary:
+	for s in sites(int(g.S.current)):
+		if (g.S.player as Vector2).distance_to(s.p) < SITE_RANGE:
+			return s
+	return {}
+
+var pump_t := 0.0
+
+## Called every sim step (cheap: two distance checks).
+func step(dt: float):
+	pump_t += dt
+	if pump_t >= 1.0:
+		pump_t = 0.0
+		var mk := near_pump()
+		if mk > 0.0 and drive() < DRIVE_TANK - 0.5:
+			var spent := refuel_drive(mk)
+			if spent > 0.0 and drive() >= DRIVE_TANK - 0.5:
+				g.notify("Drive fuel topped up (%s CR)" % g.fmt(spent), Color("#9fe8ff"))
+	var s := site_here()
+	if not s.is_empty():
+		var ss := site_state(s.id)
+		if not ss.visited:
+			ss.visited = true
+			g.notify("Arrived at " + str(s.name) + ": " + str(SITES[s.kind].desc), SEC_COLORS[security_of_planet(int(s.wi))])
+			if g.bus:
+				g.bus.emit_event("location_entered", {"wi": int(s.wi), "site": s.id, "how": "fly"})
+
+# ------------------------------------------------------------ drive fuel
+
+func drive() -> float:
+	return float(st().drive)
+
+func drive_cost(to_wi: int) -> float:
+	var here: int = g.db.system_of(int(g.S.current))
+	var there: int = g.db.system_of(to_wi)
+	if here == there:
+		return DRIVE_LIGHTSPEED
+	var hops: int = g.galaxy.hops(here, there)
+	return DRIVE_JUMP * float(maxi(1, hops))
+
+## Why a trip cannot start ("" when it can).
+func travel_lock(to_wi: int) -> String:
+	if to_wi == int(g.S.current):
+		return "You are here"
+	if not g.progress.planet_open(to_wi):
+		return "Not charted"
+	if drive() + 0.001 < drive_cost(to_wi):
+		return "Not enough drive fuel (%d needed)" % int(ceil(drive_cost(to_wi)))
+	return ""
+
+## Travel to a planet the way the player does: lightspeed inside the system,
+## a jump through the tunnel to another system. Checks and burns drive fuel.
+func go(to_wi: int) -> bool:
+	if travel_lock(to_wi) != "":
+		g.notify(travel_lock(to_wi), Color("#ff8a4a"))
+		return false
+	var started: bool = g.scenes.jump(to_wi) if g.scenes != null else g.travel(to_wi)
+	if started:
+		burn(to_wi)
+		if g.bus:
+			var same: bool = g.db.system_of(to_wi) == g.db.system_of(int(g.S.current))
+			g.bus.emit_event("location_entered", {"wi": to_wi, "site": "", "how": "lightspeed" if same else "jump"})
+	return started
+
+## Burn drive fuel for a trip that has just started.
+func burn(to_wi: int):
+	var s := st()
+	s.drive = maxf(0.0, float(s.drive) - drive_cost(to_wi))
+	s.trips = int(s.trips) + 1
+
+## Fill the drive tank at a station or fuel stop. Returns credits spent.
+func refuel_drive(markup := 1.0) -> float:
+	var s := st()
+	var need := DRIVE_TANK - float(s.drive)
+	if need <= 0.01:
+		return 0.0
+	var price := DRIVE_PRICE * markup
+	var afford := need
+	if price > 0.0:
+		afford = minf(need, maxf(0.0, float(g.S.credits)) / price)
+	if afford <= 0.0:
+		return 0.0
+	s.drive = float(s.drive) + afford
+	var cost := afford * price
+	g.S.credits = float(g.S.credits) - cost
+	return cost
+
+## Near a station (or your home station) the drive tops up when you dock,
+## and at a fuel stop when you hold position there.
+func near_pump() -> float:
+	if g.fuel.at_station() and str(g.fuel.pump().key) == "hub":
+		return 1.0
+	var s := site_here()
+	if not s.is_empty() and s.kind == "fuel":
+		return 1.5
+	return 0.0
+
+# ------------------------------------------------------------------ drawing
+
+func draw_voxel(v, wi: int):
+	for s in sites(wi):
+		if not g.drawer.visible(s.p, 220):
+			continue
+		var d: Dictionary = SITES[s.kind]
+		v.put(str(d.model), s.p, 0.0, 1.0)
+		if str(d.deco) != "":
+			v.put(str(d.deco), s.p + Vector2(46, 22), 0.0, 0.8)
+
+func draw(dr, wi: int):
+	var near := 0.55
+	for s in sites(wi):
+		var col: Color = SEC_COLORS[security_of_planet(wi)] if not s.hostile else Color("#ff6a5a")
+		var vis: bool = dr.visible(s.p, 400)
+		if not vis:
+			continue
+		var r := 90.0
+		dr.ci.draw_arc(s.p, r, 0, TAU, 40, Color(col, 0.35), 2.0 / maxf(0.2, g.zoom))
+		if g.zoom < near or (g.S.player as Vector2).distance_to(s.p) < 500.0:
+			dr.label(s.p + Vector2(0, -r - 10), str(s.name).to_upper(), col, 8 if g.zoom >= near else int(clampf(8.0 / g.zoom, 8, 60)))

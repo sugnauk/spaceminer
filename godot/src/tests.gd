@@ -56,17 +56,24 @@ func run():
 		suites = [test_contracts, test_jobs]
 	if "--perf-only" in OS.get_cmdline_user_args():
 		suites = [test_perf]
+	var rework = preload("res://src/tests_rework.gd").new(g, self)   # held so its callables stay valid
+	var rework_only := "--rework-only" in OS.get_cmdline_user_args()
+	if rework_only:
+		suites = []
 	for s in suites:
 		fresh()
 		s.call()
+	for s in rework.suites():
+		fresh()
+		s.call()
 	var dip = preload("res://src/tests_diplomacy.gd").new(self)   # held so its callables stay valid
-	for s in dip.suites():
+	for s in (dip.suites() if not rework_only else []):
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
 		s.call()
 	var uit = preload("res://src/tests_ui.gd").new(self)
-	for s in uit.suites():
+	for s in (uit.suites() if not rework_only else []):
 		fresh()
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
@@ -175,9 +182,9 @@ func test_orbit():
 	ok(TAU / om > 1200.0 and TAU / om < 3600.0, "ring revolution near the station takes %.0f min" % (TAU / om / 60.0))
 	# unreached planets are stubs until unlocked, then generate
 	ok(g.S.worlds[3].get("stub", false) and g.rocks.clearance(3) == 0.0, "unreached planets are stubs at 0%")
-	g.S.unlocked = 4
-	g.progress.check_planets()
+	g.travel(3)
 	ok(not g.S.worlds[3].get("stub", false) and g.S.worlds[3].rocks.size() > 0, "a planet's ring generates when it is reached")
+	g.travel(0)
 	# relocation turns the belt: ore conserved, a rich arc brought to the station
 	fresh()
 	w = g.world()
@@ -1856,23 +1863,18 @@ func test_galaxy_stage6():
 	preload("res://src/tests_galaxy.gd").new(g, self).run_all()
 
 func test_galaxy():
-	ok(g.progress.planet_open(0) and not g.progress.planet_open(1), "only the first planet starts open")
+	ok(g.progress.planet_open(0) and g.progress.planet_open(1) and g.progress.planet_open(g.db.home_planets - 1), "the whole home cluster starts open")
+	ok(g.S.worlds[1].get("stub", false), "rings are only generated when first visited")
 	var w: Dictionary = g.world()
 	w.rocks.clear()
 	w.ore.clear()
 	g.progress.check_planets()
-	ok(g.progress.planet_open(1), "clearing a belt unlocks the next planet")
 	ok(w.done, "empty belt marked complete")
-	ok(g.travel(1), "travel to unlocked planet")
+	ok(g.travel(1), "travel to another planet")
 	ok(int(g.S.current) == 1, "current planet changed")
-	var last := int(g.db.systems[0].count) - 1
-	g.S.unlocked = last + 2
-	ok(not g.progress.system_open(1), "next system needs a permit")
-	g.S.credits = 1e9
-	for i in range(g.db.res_count):
-		g.S.stock[i] = 9999
-	ok(g.progress.buy_permit(1), "permit purchase")
-	ok(g.progress.planet_open(int(g.db.systems[1].first)), "permit opens the next system")
+	ok(g.progress.system_open(1), "the next home system needs no permit")
+	var gen: int = g.db.home_systems
+	ok(not g.progress.system_open(gen), "generated systems are not open from the start")
 	# environment hooks
 	var envs := {}
 	for p in g.db.planets:
