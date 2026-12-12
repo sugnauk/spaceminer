@@ -386,7 +386,7 @@ func extract(wi: int, amount: int, hold: Array) -> int:
 
 func load_settings() -> Dictionary:
 	var d := {"master": 0.8, "music": 0.6, "ambience": 0.6, "sfx": 0.8, "shake": 1.0, "flash": true, "motion": false,
-		"ui_scale": 1.0, "colorblind": false, "assist": true, "tutorial": true, "touch": "auto", "binds": {}}
+		"ui_scale": 1.0, "colorblind": false, "assist": true, "tutorial": true, "touch": "auto", "render": "auto", "binds": {}}
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS) == OK:
 		for k in d:

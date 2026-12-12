@@ -170,6 +170,37 @@ const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
 
+// Render resolution. The engine sizes the canvas from devicePixelRatio every
+// frame, so capping it here renders fewer pixels on high-DPI screens and the
+// browser scales the picture up. The game drives it (Settings > Display >
+// Render resolution, and Auto steps down when frames run long).
+(function () {
+	const desc = Object.getOwnPropertyDescriptor(Window.prototype, 'devicePixelRatio')
+		|| Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+	const native = () => (desc && desc.get ? desc.get.call(window) : 1) || 1;
+	let cap = Infinity;
+	try { if (localStorage.getItem('bb_render') === 'fast') cap = 1; } catch (e) { /* storage blocked */ }
+	const apply = () => {
+		const r = native() / Math.min(native(), cap);
+		// a whole-number upscale stays crisp; anything else is smoothed
+		document.getElementById('canvas').style.imageRendering = r > 1 && Math.abs(r - Math.round(r)) < 0.01 ? 'pixelated' : 'auto';
+	};
+	try {
+		Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(native(), cap) });
+	} catch (e) { /* read-only in this browser: full resolution */ }
+	window.bbRender = {
+		native: native,
+		ratio: () => Math.min(native(), cap),
+		cap: (c, mode) => {
+			cap = c > 0 ? c : Infinity;
+			try { if (mode) localStorage.setItem('bb_render', mode); } catch (e) { /* storage blocked */ }
+			apply();
+			return Math.min(native(), cap);
+		},
+	};
+	apply();
+})();
+
 (function () {
 	const statusOverlay = document.getElementById('status');
 	const statusFill = document.getElementById('bb-fill');
@@ -254,7 +285,13 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
+		// dev: index.html?perf runs the profiler's fixed scenario and prints the
+		// report to the browser console (?perf=exchange for the exchange one)
+		const qs = new URLSearchParams(window.location.search);
+		const devArgs = qs.has('perf') ? ['--', '--profile', 'user://perf.json', qs.get('perf') === 'exchange' ? '--perf-exchange' : '--perf-run'] : [];
+		if (devArgs.length && qs.get('args')) devArgs.push(...qs.get('args').split(','));
 		engine.startGame({
+			'args': devArgs,
 			'onProgress': function (current, total) {
 				// the download fills the first 75%; the game's own loading
 				// screen picks the bar up from there, in the same place

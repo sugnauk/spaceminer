@@ -152,6 +152,7 @@ func add_rock(w: Dictionary, pos: Vector2, size: float, t: int, sec: int, amount
 		"spin": rng.randf() * TAU, "spin_w": rng.randf_range(0.04, 0.5) * (1.0 if rng.randf() < 0.5 else -1.0) * (24.0 / maxf(14.0, size)),
 		"speed": rng.randf_range(14, 23), "rare": rare, "shape": rng.randi_range(0, 7), "drift": Vector2.ZERO}
 	w.rocks.append(r)
+	ver += 1
 	return r
 
 ## Total ore still on a world (rocks, formation layers, loose chunks).
@@ -165,14 +166,24 @@ func remaining(w: Dictionary) -> int:
 		n += int(o.n)
 	return n
 
+var clear_memo := {}
+
 func clearance(wi: int) -> float:
 	var w: Dictionary = g.S.worlds[wi]
 	if w.get("stub", false):
 		return 0.0
 	if w.done:
 		return 1.0
+	# the HUD, minimap, ring art and regrowth all ask every frame: count the
+	# ore once a frame (re-counted at once if rocks or ore come or go)
+	var key := Vector4i(Engine.get_process_frames(), w.rocks.size(), w.ore.size(), ver)
+	var m: Array = clear_memo.get(wi, [])
+	if not g.smoke and not m.is_empty() and m[0] == key:
+		return m[1]
 	var init := maxf(1.0, float(w.get("initial", 1)))
-	return clampf(1.0 - float(remaining(w)) / init, 0.0, 1.0)
+	var c := clampf(1.0 - float(remaining(w)) / init, 0.0, 1.0)
+	clear_memo[wi] = [key, c]
+	return c
 
 ## Differential orbital motion. Inner rocks orbit faster (v ~ 1/sqrt(r)).
 func orbit(w: Dictionary, dt: float):
@@ -201,8 +212,21 @@ func rt(wi: int) -> Dictionary:
 func cell(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / CELL), floori(p.y / CELL))
 
-func rebuild(wi: int):
+## Bumped whenever a rock or loose ore is added, so a lazy rebuild never
+## misses one (removals change the array sizes).
+var ver := 0
+
+## Rebuilds the spatial grids. lazy (the per-frame call from sim_step):
+## when nothing was added or removed, only every other frame. Rocks drift a
+## pixel or two a frame and queries re-check true distances, so a grid one
+## frame old finds the same rocks.
+func rebuild(wi: int, lazy := false):
 	var c := rt(wi)
+	var w: Dictionary = g.S.worlds[wi]
+	var sig := Vector3i(w.rocks.size(), w.ore.size(), ver)
+	if lazy and c.get("sig") == sig and Engine.get_process_frames() % 2 == 1:
+		return
+	c.sig = sig
 	var grid := {}
 	var by_id := {}
 	for r in g.S.worlds[wi].rocks:
@@ -392,6 +416,7 @@ func spawn_ore(w: Dictionary, p: Vector2, t: int, n: int, v: Vector2):
 	if n <= 0:
 		return
 	w.ore.append({"p": p, "v": v, "type": t, "n": n})
+	ver += 1
 	if g.diplomacy != null:
 		g.diplomacy.on_ore(w, p, t, n)
 	var f: Dictionary = g.industry.flow_of(int(w.get("planet", 0)))
@@ -484,7 +509,8 @@ func regen(wi: int, dt: float):
 	if w.get("stub", false) or (not w.done and clearance(wi) < REGEN_START):
 		return
 	var init := float(w.get("initial", 0))
-	if init <= 0.0 or float(remaining(w)) >= init * REGEN_CAP:
+	var full: bool = float(remaining(w)) >= init * REGEN_CAP if w.done else clearance(wi) <= 1.0 - REGEN_CAP
+	if init <= 0.0 or full:
 		w.regen_acc = 0.0
 		return
 	w.regen_acc = float(w.get("regen_acc", 0.0)) + init * REGEN_PER_HOUR / 3600.0 * dt
