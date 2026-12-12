@@ -120,13 +120,13 @@ func make_contract() -> Dictionary:
 	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
-	var kinds := ["deliver", "deliver", "clear", "rare", "build", "haul", "haul", "bounty", "bounty", "salvage", "salvage"]
+	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build"]
 	var kind: String = kinds[randi() % kinds.size()]
 	# the Rustbanner Clans and the Concord also post work in their territory
 	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
 	if ai != "":
 		fac = {"key": ai}
-		kind = ["deliver", "deliver", "haul", "bounty", "salvage"][randi() % 5]
+		kind = ["deliver", "extract", "jumpers"][randi() % 3]
 	var tier: int = g.jobs.roll_tier()
 	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	c.next = int(o.id) + 1
@@ -272,17 +272,17 @@ func complete(o: Dictionary):
 	if r.has("blueprint"):
 		var gl = g.get("goals")
 		if gl != null and gl.has_method("grant_blueprint"):
-			gl.grant_blueprint(str(r.blueprint), "Job for " + faction_name(str(o.faction)))
+			gl.grant_blueprint(str(r.blueprint), "Mission for " + faction_name(str(o.faction)))
 	if g.factions.is_ai(str(o.faction)):
 		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
 	else:
 		g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
-	g.notify("Job complete for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
+	g.notify("Mission complete for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
 	if g.goals:
 		g.goals.add_xp(float(r.credits) / 30.0 + 40.0)
-		g.goals.toast("contract", "Job complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(float(r.credits) / 30.0 + 40.0)) + " XP", Color("#7be07b"))
+		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(float(r.credits) / 30.0 + 40.0)) + " XP", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")
