@@ -1,74 +1,134 @@
 {
  "name": "vx_crusher",
  "voxel": 1.5,
- "w": 38,
- "h": 32,
+ "w": 48,
+ "h": 36,
  "pad": 1,
- "depth": 20,
+ "depth": 24,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
-    -23.25,
-    -17.25
+    -3.0,
+    -21.0
    ],
    [
-    23.25,
-    -18.75
+    7.5,
+    -8.25
    ],
    [
-    -24.75,
-    18.75
+    30.75,
+    -15.75
+   ],
+   [
+    16.5,
+    -21.0
+   ],
+   [
+    30.75,
+    -20.25
+   ],
+   [
+    -32.25,
+    21.75
    ]
   ],
   "mouth": [
    [
-    -9.0,
-    -3.0
+    -16.5,
+    -8.25
+   ]
+  ],
+  "nip": [
+   [
+    -16.5,
+    -8.25
+   ]
+  ],
+  "vent": [
+   [
+    -28.5,
+    18.0
+   ]
+  ],
+  "belt_in": [
+   [
+    -0.75,
+    -8.25
+   ]
+  ],
+  "belt_out": [
+   [
+    18.75,
+    -8.25
+   ]
+  ],
+  "bin": [
+   [
+    25.5,
+    -8.25
+   ]
+  ],
+  "windows": [
+   [
+    12.0,
+    -15.75
    ]
   ],
   "emitters": [
    [
-    18.0,
-    -10.5
+    -30.0,
+    -21.0
    ],
    [
-    18.0,
-    7.5
+    2.25,
+    -18.75
+   ],
+   [
+    2.25,
+    3.75
    ]
   ],
   "strip": [
    [
-    -18.75,
-    17.25
+    -26.25,
+    23.25
    ],
    [
-    -13.2,
-    17.25
+    -20.4,
+    23.25
    ],
    [
-    -7.65,
-    17.25
+    -14.55,
+    23.25
    ],
    [
-    -2.1,
-    17.25
+    -8.7,
+    23.25
    ],
    [
-    3.45,
-    17.25
+    -2.85,
+    23.25
    ],
    [
-    9.0,
-    17.25
+    3.0,
+    23.25
    ],
    [
-    14.55,
-    17.25
+    8.85,
+    23.25
    ],
    [
-    20.1,
-    17.25
+    14.7,
+    23.25
+   ],
+   [
+    20.55,
+    23.25
+   ],
+   [
+    26.4,
+    23.25
    ]
   ]
  },
@@ -76,8 +136,8 @@
   "gear_l": {
    "sprite": "vx_crusher_gear",
    "pos": [
-    -15.0,
-    -3.0
+    -21.75,
+    -8.25
    ],
    "pivot": [
     0,
@@ -91,8 +151,8 @@
   "gear_r": {
    "sprite": "vx_crusher_gear",
    "pos": [
-    -3.0,
-    -3.0
+    -11.25,
+    -8.25
    ],
    "pivot": [
     0,
@@ -102,17 +162,39 @@
    "spin": true,
    "dir": -1,
    "rpm": 30
+  },
+  "fly": {
+   "sprite": "vx_crusher_fly",
+   "pos": [
+    -21.0,
+    14.25
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "z": 7,
+   "spin": true,
+   "dir": 1
+  },
+  "belt": {
+   "sprite": "vx_crusher_belt_%d",
+   "pos": [
+    9.0,
+    -8.25
+   ],
+   "pivot": [
+    0,
+    0
+   ],
+   "z": 4,
+   "frames": 4,
+   "fps": 10
   }
  },
- "gears": [
-  [
-   -15.0,
-   -3.0
-  ],
-  [
-   -3.0,
-   -3.0
-  ]
- ],
- "notes": "parts gear_l / gear_r: same sprite, counter-rotating (dir), sit in the hopper throat (z = layer). anchors: mouth (hopper), strip (8 hazard lights, chase left to right), emitters (gravity beams), lights."
+ "emit_z": 18,
+ "rim_z": 15,
+ "roll_z": 4,
+ "belt_z": 4,
+ "notes": "Ore grinder. parts: gear_l / gear_r grinding rolls (same sprite, counter-rotating) in the hopper throat; fly = drive flywheel; belt = 4 looping conveyor frames (gravel moves +x). anchors: mouth / nip (hopper centre, roll nip), belt_in / belt_out (conveyor ends), bin (receiving bin), emitters (gravity mast tops at emit_z voxels), strip (10 hazard lights, chase left to right), vent (exhaust), windows, lights."
 }

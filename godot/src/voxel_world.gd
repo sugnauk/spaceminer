@@ -111,10 +111,11 @@ func draw_layer(v):
 	g.trade.draw_voxel(v, wi)
 	if g.exchange != null:
 		g.exchange.draw_voxel(v, wi)
-	if layer.has_sprite("vx_crusher"):
+	if has_grinder():
 		for c in crushers():
 			if d.visible(c, 60):
 				draw_crusher(v, c)
+		draw_intake(v, w)
 	for o in w.ore:
 		if d.visible(o.p, 8) and not d.behind(o.p):
 			draw_ore(v, o)
@@ -344,16 +345,164 @@ func draw_ferries(v, a: Vector2, e: Vector2, working: bool, uid: int):
 
 var ferry_fx: Array = []   # [screen pos, heading, thrust] for this frame's plumes
 
+# ------------------------------------------------------------ ore grinder
+# The hub's ore grinder (vx_crusher, art/voxel/pipeline/buildings.py): gravity
+# masts haul delivered chunks (voxel nuggets) into the hopper, they sink to the
+# toothed rolls and are ground, chips and dust spray from the throat, and the
+# gravel rides the conveyor into the receiving bin. The simulation is in
+# industry.gd (step_intake); everything here is presentation.
+
+const GRAVEL_SPEED := 16.0      # belt speed, world units / s (matches the belt frames)
+var gravel: Array = []          # {c, x, y, m, tint, a, s}: cubes riding a grinder belt
+var grind_geo_set := false
+
+func has_grinder() -> bool:
+	return layer.has_sprite("vx_crusher")
+
+## Feed the model's anchors to the simulation once, so chunks fall where the
+## rolls are drawn.
+func sync_grind_geo():
+	if grind_geo_set or not has_grinder():
+		return
+	grind_geo_set = true
+	var mo: Array = layer.anchor("vx_crusher", "mouth", Vector2.ZERO, 0.0)
+	var ni: Array = layer.anchor("vx_crusher", "nip", Vector2.ZERO, 0.0)
+	if not mo.is_empty() and not ni.is_empty():
+		g.industry.grind_geo = {"mouth": mo[0], "nip": ni[0]}
+
+func grind_z(key: String, fallback: float) -> float:
+	var s = layer.sprite("vx_crusher")
+	return float(s.get(key, fallback)) * VOXEL if s != null else fallback * VOXEL
+
+## Belt frames advance while anything rides the belt or the rolls are busy.
+func belt_running(c: Vector2) -> bool:
+	if float(g.industry.crusher_kick.get(c, 0.0)) > 0.0:
+		return true
+	for gr in gravel:
+		if gr.c == c:
+			return true
+	return false
+
 func draw_crusher(v, c: Vector2):
+	sync_grind_geo()
 	var kick := float(g.industry.crusher_kick.get(c, 0.0))
 	var busy := kick > 0.0
-	var o := c + (Vector2(signf(sin(g.time * 70.0)), 0.0) if busy else Vector2.ZERO)
+	# a one-voxel shudder while the rolls bite
+	var o := c + (Vector2(signf(sin(g.time * 70.0)) * 0.75, 0.0) if busy else Vector2.ZERO)
 	var s = v.sprite("vx_crusher")
 	v.put("vx_crusher", o, 0.0)
+	var running := belt_running(c)
 	for key in s.parts:
 		var pt: Dictionary = s.parts[key]
-		var a: float = g.time * (10.0 if busy else 1.2) * float(pt.get("dir", 1.0))
-		v.put(str(pt.sprite), o + Vector2(pt.pos[0], pt.pos[1]), a, 1.0, Color(0, 0, 0, 1), float(pt.get("z", 0)) * VOXEL, o.y + 0.1)
+		var at: Vector2 = o + Vector2(pt.pos[0], pt.pos[1])
+		var lift := float(pt.get("z", 0)) * VOXEL
+		if pt.has("frames"):
+			var fr := int(g.time * float(pt.get("fps", 8))) % int(pt.frames) if running else 0
+			v.put(str(pt.sprite) % fr, at, 0.0, 1.0, Color(0, 0, 0, 1), lift, o.y + 0.05)
+		else:
+			var rate := (10.0 if busy else 1.2) if str(key).begins_with("gear") else (7.0 if busy else 1.5)
+			var a: float = g.time * rate * float(pt.get("dir", 1.0))
+			v.put(str(pt.sprite), at, a, 1.0, Color(0, 0, 0, 1), lift, o.y + 0.1)
+	draw_gravel(v, c)
+
+## Delivered chunks on their way in: voxel nuggets held in the beams at mast
+## height, sinking down the funnel to the rolls, then shaking apart in the nip.
+func draw_intake(v, w: Dictionary):
+	var rim := grind_z("rim_z", 15.0)
+	var roll := grind_z("roll_z", 4.0) + 3.0 * VOXEL
+	var emit := grind_z("emit_z", 15.0)
+	for c in w.get("intake", []):
+		var p: Vector2 = c.p
+		if not g.drawer.visible(p, 60):
+			continue
+		var n := int(c.n)
+		var sc := 0 if n < 3 else (1 if n < 8 else 2)
+		var tint := Color(float(c.t) / 255.0, 0, 0, 1)
+		var st := int(c.s)
+		if st == 0:
+			var spin := float(c.age) * 3.0 + float(c.seed)
+			var z := lerpf(emit * 0.6, rim + 4.0, clampf(float(c.age) * 0.8, 0.0, 1.0))
+			v.put_tex(nugget(sc), p, spin, 1.3, tint, 8.0, z, p.y + z * 0.01 + 0.2)
+		elif st == 1:
+			var z := lerpf(rim, roll, smoothstep(0.0, 1.0, float(c.get("drop", 0.0))))
+			v.put_tex(nugget(0 if sc < 2 else 1), p, float(c.seed), 1.0, tint, 8.0, z, c.to.y + 0.3)
+		else:
+			var k := clampf(float(c.age) / 0.25, 0.0, 1.0)
+			var jig := Vector2(randf_range(-1.0, 1.0), randf_range(-0.6, 0.6))
+			v.put_tex(nugget(0 if sc < 2 else 1), p + jig, randf() * TAU, 1.0 - 0.6 * k, tint, 8.0, roll - k * 2.0, c.to.y + 0.3)
+
+## Lifted screen point of a ground-plane position at height z (world units).
+func lifted(p: Vector2, z: float) -> Vector2:
+	return p - Vector2(0, z * layer.view_tan)
+
+## Mast tops for the gravity beams (screen space, lifted to the emitter discs).
+func grind_emitters(c: Vector2) -> Array:
+	var out: Array = []
+	var z := grind_z("emit_z", 15.0)
+	for e in layer.anchor("vx_crusher", "emitters", c, 0.0):
+		out.append(lifted(e, z))
+	return out
+
+## Where a held chunk is drawn (screen space), for the beam's grip end.
+func intake_screen(c: Dictionary) -> Vector2:
+	var rim := grind_z("rim_z", 15.0)
+	var emit := grind_z("emit_z", 15.0)
+	return lifted(c.p, lerpf(emit * 0.6, rim + 4.0, clampf(float(c.age) * 0.8, 0.0, 1.0)))
+
+## While a chunk is in the rolls: grey dust cubes kick up out of the throat.
+func grind_fx(to: Vector2, c: Dictionary, _dt: float):
+	if randf() > 0.6 or (g.settings.get("motion", false) and randf() < 0.6):
+		return
+	var np_: Vector2 = g.industry.nip(to)
+	var roll := grind_z("roll_z", 4.0)
+	add_debris({"p": np_ + Vector2(randf_range(-6, 6), randf_range(-3, 3)), "z": roll + 2.0, "v": Vector2(randf_range(-16, 16), randf_range(-10, 10)),
+		"vz": randf_range(30, 60), "a": randf() * TAU, "av": randf_range(-8, 8), "m": 32 + randi() % 2, "tint": 0.0,
+		"s": 1, "life": randf_range(0.35, 0.6), "max": 0.0, "ore": false, "hot": 0.0, "grind": true})
+
+## A chunk is ground: a burst of ore-tinted chips out of the throat, and its
+## gravel drops onto the belt toward the bin.
+func grind_out(to: Vector2, c: Dictionary):
+	var np_: Vector2 = g.industry.nip(to)
+	var roll := grind_z("roll_z", 4.0)
+	var tint := float(c.t) / 255.0
+	for k in range(5):
+		add_debris({"p": np_ + Vector2(randf_range(-4, 4), randf_range(-2, 2)), "z": roll + 3.0, "v": Vector2(randf_range(-20, 20), randf_range(-14, 14)),
+			"vz": randf_range(40, 80), "a": randf() * TAU, "av": randf_range(-12, 12), "m": 240, "tint": tint,
+			"s": 1, "life": randf_range(0.3, 0.5), "max": 0.0, "ore": false, "hot": 0.0, "grind": true})
+	var bi: Array = layer.anchor("vx_crusher", "belt_in", Vector2.ZERO, 0.0)
+	var bo: Array = layer.anchor("vx_crusher", "belt_out", Vector2.ZERO, 0.0)
+	if bi.is_empty() or bo.is_empty():
+		return
+	for k in range(clampi(int(c.n) / 2, 2, 6)):
+		gravel.append({"c": to, "x": float(bi[0].x) - k * 3.0 - randf() * 2.0, "end": float(bo[0].x), "y": float(bi[0].y) + randf_range(-3.5, 3.5),
+			"m": 240 if randf() < 0.6 else 32 + randi() % 4, "tint": tint, "a": randf() * TAU, "s": 1 + int(randf() < 0.5)})
+
+## Gravel riding the belt; at the end it tips into the bin.
+func draw_gravel(v, c: Vector2):
+	var bz := grind_z("belt_z", 4.0) + 2.0 * VOXEL
+	var dt := clampf(g.time - gravel_t, 0.0, 0.1)
+	gravel_t = g.time
+	var keep: Array = []
+	for gr in gravel:
+		if gr.c != c:
+			keep.append(gr)
+			continue
+		gr.x = float(gr.x) + GRAVEL_SPEED * dt
+		if float(gr.x) > float(gr.end):
+			var bin: Array = layer.anchor("vx_crusher", "bin", c, 0.0)
+			if not bin.is_empty():
+				add_debris({"p": c + Vector2(float(gr.end), float(gr.y)), "z": bz, "v": (bin[0] - (c + Vector2(float(gr.end), float(gr.y)))) * 1.6,
+					"vz": 10.0, "a": float(gr.a), "av": randf_range(-6, 6), "m": int(gr.m), "tint": float(gr.tint),
+					"s": int(gr.s), "life": 0.45, "max": 0.0, "ore": false, "hot": 0.0, "grind": true})
+			continue
+		keep.append(gr)
+		var x0: float = layer.anchor("vx_crusher", "belt_in", Vector2.ZERO, 0.0)[0].x
+		if float(gr.x) >= x0:
+			var p := c + Vector2(float(gr.x), float(gr.y))
+			v.put_tex(cube(int(gr.m), int(gr.s)), p, float(gr.a), 1.0, Color(float(gr.tint), 0, 0, 1), float(gr.s) + 1.0, bz, c.y + 0.08)
+	gravel = keep
+
+var gravel_t := 0.0
 
 ## The hold rides in cargo pods clamped to the hull by gravity (one per
 ## ~30 units of capacity, at least two, up to the hull's six mounts).
@@ -849,7 +998,10 @@ func draw_debris(v):
 		var f: float = clampf(float(d.life) / maxf(0.01, d.max), 0.0, 1.0)
 		var m: int = int(d.m)
 		var sc := 1.0
-		if not d.ore:
+		if d.get("grind", false):
+			# grinder chips, dust and gravel: settle and shrink away, no burn-up
+			sc = 1.0 if f > 0.3 else maxf(0.25, f / 0.3)
+		elif not d.ore:
 			# burn-up: the last 40% of a rock cube's life it glows and shrinks away
 			if f < 0.28:
 				m = M_EMBER if f > 0.1 else M_MOLTEN
@@ -921,7 +1073,7 @@ func draw_fx():
 		halo(hq[0], 6.0, Color(0.3, 0.95, 1.0), hq[1])
 	halo_q.clear()
 	for d in debris:
-		if not d.ore and (d.hot > 0.0 or d.life / maxf(0.01, d.max) < 0.28) and g.drawer.visible(d.p, 10):
+		if not d.ore and not d.get("grind", false) and (d.hot > 0.0 or d.life / maxf(0.01, d.max) < 0.28) and g.drawer.visible(d.p, 10):
 			var lp: Vector2 = d.p - Vector2(0, d.z * layer.view_tan)
 			halo(lp, 2.5 + d.s, Color(1.0, 0.5, 0.15), 0.35)
 	# beam bloom
@@ -966,17 +1118,32 @@ func draw_fx():
 		var bc: Array = layer.anchor("vx_station", "beacon", Vector2.ZERO, 0.0)
 		if not bc.is_empty() and fmod(t, 1.4) < 0.18:
 			halo(bc[0], 10.0, Color(1, 0.3, 0.25), 0.8)
-	if layer.has_sprite("vx_crusher"):
+	if has_grinder():
+		var ez := grind_z("emit_z", 15.0)
 		for c in crushers():
 			if g.drawer.visible(c, 60):
 				var busy := float(g.industry.crusher_kick.get(c, 0.0)) > 0.0
 				var k3 := 0
 				for l in layer.anchor("vx_crusher", "strip", c, 0.0):
 					if (k3 + int(t * (14.0 if busy else 3.0))) % 4 < 2:
-						halo(l, 3.5, Color(1.0, 0.8, 0.3), 0.6)
+						halo(lifted(l, 4.0 * VOXEL), 3.5, Color(1.0, 0.8, 0.3), 0.6)
 					k3 += 1
+				var holding := false
+				for q in g.world().get("intake", []):
+					if q.to == c and int(q.s) == 0:
+						holding = true
+						break
 				for e in layer.anchor("vx_crusher", "emitters", c, 0.0):
-					halo(e, 6.0, Color(0.3, 0.95, 0.85), 0.25 + 0.2 * sin(t * 6.0))
+					halo(lifted(e, ez), 7.0 if holding else 5.0, Color(0.3, 0.95, 0.85), (0.55 if holding else 0.25) + 0.15 * sin(t * 6.0))
+				# the nip glows hot and throws sparks while the rolls bite
+				if busy:
+					var np_: Vector2 = g.industry.nip(c)
+					halo(lifted(np_, grind_z("roll_z", 4.0) + 2.0), 9.0 + sin(t * 40.0) * 2.0, Color(1.0, 0.6, 0.2), 0.55)
+					if randf() < 0.5:
+						halo(lifted(np_ + Vector2(randf_range(-7, 7), randf_range(-3, 3)), grind_z("roll_z", 4.0) + 6.0), randf_range(2.0, 4.0), Color(1.0, 0.85, 0.5), 0.9)
+				for vt in layer.anchor("vx_crusher", "vent", c, 0.0):
+					if busy and randf() < 0.3:
+						halo(lifted(vt, 13.0 * VOXEL), 4.0, Color(1.0, 0.5, 0.2), 0.35)
 	# megastructures: a finished gate ripples; unbuilt gate arc shows as scaffold
 	if has_megas():
 		for me in megas(int(g.S.current)):

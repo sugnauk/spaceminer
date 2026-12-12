@@ -22,6 +22,7 @@ func _init(game, p: String):
 func _ready():
 	if "--nohud" in OS.get_cmdline_user_args():
 		g.ui.visible = false
+		g.rewards.visible = false
 	await get_tree().create_timer(delay).timeout
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):

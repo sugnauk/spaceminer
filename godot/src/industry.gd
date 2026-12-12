@@ -120,13 +120,27 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	var f: Dictionary = flow_of(wi)
 	f.delivered = float(f.delivered) + n
 	if vis:
-		if revenue > 0:
-			g.float_text(pos + Vector2(0, -30), "+" + g.fmt(revenue) + " CR", Color("#ffe08a"))
-		if kept > 0:
-			g.float_text(pos + Vector2(0, -48), "+" + str(kept) + " to stock", Color("#9fe8ff"))
+		if paying_at != null:
+			# ground by the voxel grinder: its readout panel tallies the payout
+			var ty: Dictionary = grind_tally.get(paying_at, {"cr": 0.0, "stock": 0, "t": 0.0})
+			ty.cr = float(ty.cr) + revenue
+			ty.stock = int(ty.stock) + kept
+			ty.t = g.time
+			grind_tally[paying_at] = ty
+		else:
+			if revenue > 0:
+				g.float_text(pos + Vector2(0, -30), "+" + g.fmt(revenue) + " CR", Color("#ffe08a"))
+			if kept > 0:
+				g.float_text(pos + Vector2(0, -48), "+" + str(kept) + " to stock", Color("#9fe8ff"))
 		g.audio.play("deliver", pos)
 	if g.goals:
-		g.goals.on_delivered(value, pos, player, vis)
+		if vis and paying_at != null and player:
+			# the grinder readout shows the XP; no floating number
+			var ty: Dictionary = grind_tally[paying_at]
+			ty["xp"] = float(ty.get("xp", 0.0)) + maxf(1.0, roundf(value / 30.0))
+			g.goals.on_delivered(value, pos, player, false)
+		else:
+			g.goals.on_delivered(value, pos, player, vis)
 	return revenue
 
 ## ---- Animated intake -------------------------------------------------------
@@ -135,9 +149,11 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 ## stocked or sold (through `deliver`) only once it has been crushed, so ore is
 ## never lost or duplicated. Off-screen, offline and test paths stay instant.
 const INTAKE_MAX := 60          # queued chunks per world; past this the oldest pay out at once
-const HUB_CRUSHER := Vector2(0, 104)
+const HUB_CRUSHER := Vector2(0, 110)
 var animate := true             # false in headless test runs
 var crusher_kick := {}          # crusher position -> seconds of crushing animation left
+var grind_tally := {}           # crusher position -> {cr, stock, t}: recent payout for the grinder readout
+var paying_at = null            # crusher position while a ground chunk pays out
 
 ## The crusher that serves a drop-off point. Field drop-offs carry theirs on
 ## the hub-facing side: neighbouring structures sit along the ring and further
@@ -145,9 +161,16 @@ var crusher_kick := {}          # crusher position -> seconds of crushing animat
 func crusher_pos(dp: Vector2) -> Vector2:
 	return HUB_CRUSHER if dp == Vector2.ZERO else (dp - dp.normalized() * 50.0).round()
 
-## Hopper mouth (where beams release a chunk) for a crusher at `c`.
-static func hopper(c: Vector2) -> Vector2:
-	return c + Vector2(0, -12)
+## Grinder geometry, offsets from the crusher position: the hopper mouth
+## (where beams release a chunk) and the roll nip (where it is ground). The
+## voxel grinder replaces these with its model's anchors (voxel_world.gd).
+var grind_geo := {"mouth": Vector2(0, -12), "nip": Vector2(0, -4)}
+
+func hopper(c: Vector2) -> Vector2:
+	return c + Vector2(grind_geo.mouth)
+
+func nip(c: Vector2) -> Vector2:
+	return c + Vector2(grind_geo.nip)
 
 func intake(w: Dictionary) -> Array:
 	if not w.has("intake"):
@@ -183,7 +206,10 @@ func receive(wi: int, hold: Array, pos: Vector2, dp: Vector2, vis: bool, bonus :
 func crush(wi: int, c: Dictionary, vis: bool):
 	var hold: Array = g.empty_cargo()
 	hold[int(c.t)] = int(c.n)
+	if vis and g.vworld != null and g.vworld.has_grinder():
+		paying_at = c.to
 	deliver(wi, hold, c.to, vis, float(c.bonus), bool(c.player))
+	paying_at = null
 
 ## Pay out every queued chunk at once (save load, travel, off-screen worlds).
 func flush_intake(wi: int):
@@ -234,21 +260,31 @@ func step_intake(wi: int, dt: float):
 			c.v = v
 			c.p = c.p + v * dt
 		elif int(c.s) == 1:
-			c.p = Vector2(move_toward(c.p.x, to.x, 20.0 * dt * (0.0 if busy.has(to) else 1.0)), minf(c.p.y + 46.0 * dt, to.y - 6.0))
-			if c.p.y >= to.y - 6.0 and not busy.has(to):
+			# settle down the funnel toward the roll nip; wait there while the rolls are busy
+			var np_ := nip(to)
+			var sp := (20.0 if busy.has(to) else 46.0) * dt
+			c.p = c.p.move_toward(np_ + (Vector2(cos(float(c.seed)) * 4.0, -3.0) if busy.has(to) else Vector2.ZERO), sp)
+			c["drop"] = minf(1.0, float(c.get("drop", 0.0)) + dt * 1.6)
+			if c.p.distance_to(np_) < 1.5 and float(c.drop) >= 1.0 and not busy.has(to):
 				c.s = 2
 				c.age = 0.0
-				c.p = Vector2(to.x, to.y - 4.0)
+				c.p = np_
 				busy[to] = true
 		else:
 			crusher_kick[to] = 0.3
-			if randf() < 0.5:
+			var vox: bool = g.vworld != null and g.vworld.has_grinder()
+			if vox:
+				g.vworld.grind_fx(to, c, dt)
+			elif randf() < 0.5:
 				g.part(to + Vector2(randf_range(-6, 6), randf_range(-4, 4)), Vector2(randf_range(-30, 30), randf_range(-40, -10)), 0.4, Color(0.62, 0.6, 0.58, 0.55), 2.0)
 			if float(c.age) >= 0.25:
 				crush(wi, c, true)
-				var col: Color = g.res_color(int(c.t))
-				for k in range(6):
-					g.part(to + Vector2(randf_range(-3, 3), 16), Vector2(randf_range(-22, 22), randf_range(40, 90)), randf_range(0.4, 0.8), col.darkened(randf() * 0.35), 2.0)
+				if vox:
+					g.vworld.grind_out(to, c)
+				else:
+					var col: Color = g.res_color(int(c.t))
+					for k in range(6):
+						g.part(to + Vector2(randf_range(-3, 3), 16), Vector2(randf_range(-22, 22), randf_range(40, 90)), randf_range(0.4, 0.8), col.darkened(randf() * 0.35), 2.0)
 				g.audio.play("crunch", to)
 				q.remove_at(i)
 				continue

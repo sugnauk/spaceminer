@@ -1,0 +1,11 @@
+{
+ "name": "vx_crusher_belt_0",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 9,
+ "pad": 1,
+ "depth": 3,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
