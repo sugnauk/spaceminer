@@ -18,7 +18,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"crunch": [2, 0.25], "deliver": [2, 0.15], "explode": [3, 0.08], "build": [2, 0.2], "tick": [2, 0.05],
 	"notify": [1, 1.5], "alert": [1, 0.6], "ui_open": [1, 0.08], "ui_close": [1, 0.08], "swoop": [1, 1.0]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
-	"overheat": 6, "warp": 6, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1}
+	"overheat": 6, "warp": 6, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3}
 
 func _init(game):
 	g = game
@@ -32,7 +32,7 @@ func _ready():
 			AudioServer.set_bus_send(i, "Master")
 	var names := ["pulse", "launch", "explode", "break", "break_big", "collect", "deliver", "upgrade", "equip", "build",
 		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
-		"ui_open", "ui_close", "notify", "alert", "swoop"]
+		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
@@ -156,8 +156,10 @@ func tick(dt: float):
 	var firing: bool = g.ship.firing and str(g.ship.st.get("kind", "")) in ["beam", "plasma", "lance", "graviton", "pierce", "chain", "wide"]
 	if loops.has("laser_loop"):
 		var lp: AudioStreamPlayer = loops.laser_loop
-		lp.volume_db = lerpf(lp.volume_db, -10.0 if firing else -80.0, minf(1.0, dt * 12))
-		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85}.get(str(g.ship.st.get("kind", "")), 1.0)
+		# the beam spools up: its hum swells and climbs to pitch with the head's charge
+		var sp: float = g.mfx.spool if g.mfx != null else 1.0
+		lp.volume_db = lerpf(lp.volume_db, -16.0 + 7.0 * sp if firing else -80.0, minf(1.0, dt * 12))
+		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85}.get(str(g.ship.st.get("kind", "")), 1.0) * (0.75 + 0.25 * sp)
 	if loops.has("engine_loop"):
 		var ep: AudioStreamPlayer = loops.engine_loop
 		var th := float(g.ship.thrust_vis)

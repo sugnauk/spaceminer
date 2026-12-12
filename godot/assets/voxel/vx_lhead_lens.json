@@ -1,0 +1,30 @@
+{
+ "name": "vx_lhead_lens",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    10.65,
+    -0.0
+   ]
+  ],
+  "coils": [
+   [
+    -1.5,
+    -4.8
+   ]
+  ],
+  "vents": [
+   [
+    -4.8,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}
