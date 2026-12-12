@@ -286,7 +286,7 @@ func hostile(a: String, b: String) -> bool:
 func foe_of_player(o: Dictionary) -> bool:
 	if str(o.fac) == "you":
 		return false
-	return o.get("aggro", false) or hostile(str(o.fac), "you")
+	return o.get("aggro", false) or o.get("outlaw", false) or hostile(str(o.fac), "you")
 
 func _foes(a: Dictionary, b: Dictionary) -> bool:
 	if str(a.fac) == "you":
@@ -304,6 +304,7 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
 	if hit(wi, t, amt):
+		t.by_player = true
 		if lawful_victim and g.get("law") != null:
 			g.law.report("police_kill" if t.get("police", false) else "murder", wi, t.p, {"victim": str(t.fac)})
 		destroy(wi, t)
@@ -342,7 +343,7 @@ func destroy(wi: int, s: Dictionary):
 		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
 	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if g.get("bus") != null and not s.get("looted", false):
-		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "", "site": str(s.get("site", ""))})
+		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", ""))})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 	if g.get("jobs") != null:
@@ -384,7 +385,9 @@ func step_world(wi: int, dt: float, vis: bool):
 		if s.get("disabled", false):
 			s.tid = -1
 			continue
-		if str(s.fac) == "you":
+		if s.get("scripted", false):
+			pass     # moved by merc.gd (convoys, traders, wingmen); still fires at its target
+		elif str(s.fac) == "you":
 			player_ship(wi, w, s, fleets[clampi(int(s.fleet), 0, fleets.size() - 1)], dt)
 		else:
 			ai_ship(wi, w, s, dt)
@@ -613,6 +616,15 @@ func capture(wi: int, k: int, fac: String):
 # -------------------------------------------------------------------- AI
 
 func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
+	# raiders sent after a convoy go for it first
+	if s.has("prey"):
+		var pr: Dictionary = find(w, int(s.prey))
+		if not pr.is_empty():
+			s.tid = int(pr.id)
+			if s.p.distance_to(pr.p) > reach(s) * 0.8:
+				fly(s, pr.p, dt)
+			return
+		s.erase("prey")
 	var t: Dictionary = find(w, int(s.tid))
 	if t.is_empty() or retarget_due(s, dt):
 		t = nearest_enemy(w, s, s.p, 1400.0)

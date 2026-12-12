@@ -22,14 +22,15 @@ static func start(g) -> String:
 	var lock: String = RaceSim.entry_lock(g.S)
 	if lock != "":
 		return lock
+	# a station event: you sign up at a station's race office
+	if g.get("fuel") != null and not g.fuel.at_station():
+		return "Races start from a station: dock first"
 	var h = hub(g)
 	if h.busy() or h.in_mode():
 		return "A transition is already running"
-	# 3D voxel view by default; the classic sprite-scaled view on request
-	var classic: bool = str(g.settings.get("race_view", "3d")) == "classic" or "--race-2d" in OS.get_cmdline_user_args()
-	h.modes.race.scene = SCENE if classic else SCENE_3D
-	if not classic:
-		load(SCENE_3D).prefetch()
+	# racing is a 3D station event (the classic 2D view was retired in v0.22)
+	h.modes.race.scene = SCENE_3D
+	load(SCENE_3D).prefetch()
 	if not h.enter("race", {"label": RaceSim.COURSE_NAME.to_upper(), "sub": "Drone uplink"}):
 		return "Couldn't open the race"
 	RaceSim.pay_fee(g.S)

@@ -1709,8 +1709,7 @@ func test_racing():
 	var lost0 := int(c.lost)
 	ok(cr.settle(g.S) == 0.0 and int(c.drones) == 0 and int(c.lost) == lost0 + 1, "a crash loses the drone and pays nothing")
 	# the mode, in both views: enter behind the uplink, sim keeps running, everything freed on exit
-	for view in [["classic", "res://assets/voxel/vx_race_drone.png", "res://assets/voxel/vx_race_vharr.png"],
-			["3d", "res://assets/race3d/race_drone.mesh", "res://assets/race3d/rock_00.mesh"]]:
+	for view in [["3d", "res://assets/race3d/race_drone.mesh", "res://assets/race3d/rock_00.mesh"]]:
 		g.settings.race_view = view[0]
 		g.S.credits = 1e6
 		RS.buy_drone(g.S)
@@ -1924,6 +1923,8 @@ func test_stress():
 ## upgrades, first equipment, drones, collectors). The bot flies perfectly, so
 ## a human is slower; the bounds below are the human targets from objective 37.
 func test_autoplay():
+	# fixed seed: the pacing windows are checked on one reproducible run
+	seed(20260)
 	var min_fuel := INF
 	var tm := {"first_sale": -1.0, "first_equipment": -1.0, "first_drone": -1.0, "autonomous": -1.0}
 	var dt := 1.0 / 30.0

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_career_ui]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui]
 
 func run_all():
 	for s in suites():
@@ -653,7 +653,7 @@ func test_plots():
 	# grade bonus
 	var gk := -1
 	for kk in range(12):
-		if pp.grade(wi, kk) == "A":
+		if pp.grade(wi, kk) == "A" and not g.claims.sectors(wi)[kk].get("home", false):
 			gk = kk
 	if gk >= 0:
 		pp.st().surveyed[pp.key(wi, gk)] = true
@@ -798,3 +798,162 @@ func test_explore():
 	ok(is_equal_approx(float(g.S.credits), cr + v) and ex.data_value() == 0.0, "docking sells exploration data")
 	ok(ex.career_lines().size() >= 2, "the pilot record lists exploration")
 	g.travel(0)
+
+# ------------------------------------------------------- mercenary/pirate
+
+func test_merc():
+	var mc = g.merc
+	var cb = g.combat
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	mc.st().cz_t = 9999.0
+	mc.st().trader_t = 9999.0
+	# escort
+	var esc: Dictionary = {}
+	for i in range(6):
+		for o in mc.offers(wi):
+			if str(o.kind) == "escort":
+				esc = o
+		if not esc.is_empty():
+			break
+		mc.st().offers.erase(str(wi))
+	ok(not esc.is_empty(), "the board posts escort contracts")
+	if not esc.is_empty():
+		ok(mc.accept(int(esc.id)), "an escort contract can be taken")
+		var j: Dictionary = mc.job(int(esc.id))
+		var f: Dictionary = cb.find(w, int(j.ship))
+		ok(not f.is_empty() and f.get("convoy", false), "the freighter launches from the station")
+		var cr := float(g.S.credits)
+		var raided := false
+		for i in range(2000):
+			g.S.player = f.p + Vector2(0, 80)
+			mc.step(0.1)
+			if j.get("raided", false) and not raided:
+				raided = true
+				# clear the raiders for the test
+				for o in w.warships.duplicate():
+					if o.has("prey"):
+						w.warships.erase(o)
+			if mc.job(int(esc.id)).is_empty():
+				break
+		ok(raided, "raiders come for the convoy on the way")
+		ok(mc.job(int(esc.id)).is_empty() and float(g.S.credits) > cr, "the freighter arrives and the escort pays")
+	# raiders go for their prey
+	w.warships = []
+	var f2: Dictionary = cb.spawn(wi, "concord", "frigate", Vector2(2000, 0))
+	var r: Dictionary = cb.spawn(wi, "rust", "gunship", Vector2(2100, 0))
+	r.aggro = true
+	r.prey = int(f2.id)
+	cb.ai_ship(wi, w, r, 0.1)
+	ok(int(r.tid) == int(f2.id), "raiders target the convoy they were sent for")
+	w.warships = []
+	# bounty
+	var bo: Dictionary = {}
+	for i in range(8):
+		for o in mc.offers(wi):
+			if str(o.kind) == "bounty":
+				bo = o
+		if not bo.is_empty():
+			break
+		mc.st().offers.erase(str(wi))
+	ok(not bo.is_empty(), "the board posts bounty contracts")
+	if not bo.is_empty():
+		mc.accept(int(bo.id))
+		var bj: Dictionary = mc.job(int(bo.id))
+		g.travel(int(bj.wi))
+		var bw: Dictionary = g.S.worlds[int(bj.wi)]
+		bw.warships = []
+		g.S.player = bj.p + Vector2(300, 0)
+		mc.step(0.1)
+		var ace: Dictionary = {}
+		for o in bw.warships:
+			if int(o.get("bounty", -1)) == int(bo.id):
+				ace = o
+		ok(not ace.is_empty(), "the outlaw ace waits at the target")
+		var cr2 := float(g.S.credits)
+		cb.destroy(int(bj.wi), ace)
+		mc.step(0.1)
+		ok(mc.job(int(bo.id)).is_empty() and float(g.S.credits) > cr2, "killing the ace pays the bounty")
+		bw.warships = []
+		g.travel(0)
+		wi = 0
+		w = g.S.worlds[0]
+	# conflict zone bonds
+	mc.start_cz(wi)
+	var vh: Dictionary = {}
+	var n_c := 0
+	for o in w.warships:
+		if str(o.get("cz", "")) == "vharr":
+			vh = o
+		elif str(o.get("cz", "")) == "concord":
+			n_c += 1
+	ok(not vh.is_empty() and n_c > 0, "a conflict zone pits the Concord against the Vharr")
+	var cr3 := float(g.S.credits)
+	cb.player_damage(wi, vh, 1e6)
+	ok(float(g.S.credits) > cr3 and float(mc.st().bonds) > 0.0, "a Vharr kill in the zone pays a combat bond")
+	w.warships = []
+	mc.st().cz = {}
+	# wingmen
+	g.S.credits = 100000.0
+	ok(mc.hire_wingman(), "a wingman can be hired")
+	var wing: Dictionary = {}
+	for o in w.warships:
+		if o.get("wing", false):
+			wing = o
+	ok(not wing.is_empty() and str(wing.fac) == "you", "the wingman flies with you")
+	g.S.player = Vector2(1500, 0)
+	wing.p = Vector2(1400, 300)
+	var e: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(1700, 0))
+	e.aggro = true
+	mc.step_wing(w, 0.1)
+	ok(int(wing.tid) == int(e.id), "the wingman engages what threatens you")
+	w.warships.erase(e)
+	var cr4 := float(g.S.credits)
+	mc.tick = 1.0
+	mc.step(0.01)
+	ok(float(g.S.credits) < cr4, "wingmen draw a wage")
+	mc.dismiss_wingmen()
+	w.warships = []
+	ok(mc.career_lines().size() >= 2, "the pilot record lists mercenary work")
+
+func test_pirate():
+	var mc = g.merc
+	var cb = g.combat
+	var wi := 0
+	var w: Dictionary = g.S.worlds[0]
+	w.warships = []
+	mc.st().cz_t = 9999.0
+	mc.spawn_trader(wi)
+	var tr: Dictionary = {}
+	for o in w.warships:
+		if o.get("trader", false):
+			tr = o
+	ok(not tr.is_empty() and tr.get("scripted", false), "traders run lanes through lawful space")
+	var p0: Vector2 = tr.p
+	mc.step(1.0)
+	ok(tr.p != p0, "a trader moves along its lane")
+	g.S.player = tr.p + Vector2(200, 0)
+	var lawful: bool = str(tr.fac) != "rust"
+	var w0: int = g.law.wanted(0)
+	var hits := []
+	var cbk := func(info): hits.append(str(info.kind))
+	g.bus.crime.connect(cbk)
+	ok(mc.interdict() and not tr.get("scripted", true), "interdiction pulls a trader out of its run")
+	if lawful:
+		ok(hits.has("piracy"), "interdicting a lawful trader is piracy")
+	tr.disabled = true
+	var freight0: int = g.merchant.used() + g.contraband.total()
+	g.S.player = tr.p
+	g.pilot.loot(wi, tr)
+	g.bus.crime.disconnect(cbk)
+	ok(g.merchant.used() + g.contraband.total() > freight0 and not w.warships.has(tr), "boarding a disabled trader takes its cargo")
+	g.law.set_wanted(0, 0)
+	# Clan runners are fair game
+	var runner: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2000, 0))
+	runner.outlaw = true
+	ok(cb.foe_of_player(runner) and g.pilot.targetable(runner), "Rustbanner runners can be attacked without weapons free")
+	w.warships = []
+	g.merchant.st().hold = {}
+	g.contraband.st().hold = {}
+	g.contraband.st().hidden = {}

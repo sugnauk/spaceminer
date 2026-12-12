@@ -125,6 +125,7 @@ func build_career(body: VBoxContainer):
 				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), "shielded" if where == "hidden" else "open hold"], 8, ui.C_TEXT))
 		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, ui.C_DIM))
 	build_plots(body)
+	build_merc(body)
 	for extra in ["plots", "salvage", "explore", "merc"]:
 		var mod = g.get(extra)
 		if mod != null and mod.has_method("career_lines"):
@@ -156,3 +157,16 @@ func build_plots(body: VBoxContainer):
 	body.add_child(ui.header("Mining contracts"))
 	for o in pp.offers(wi):
 		body.add_child(ui.hbox([ui.lbl("Mine %d units in plot %d  //  %s CR" % [int(o.n), int(o.k) + 1, g.fmt(float(o.pay))], 8, ui.C_TEXT), ui.btn("Accept", func(): pp.accept(int(o.id)), false, "", 8)]))
+
+func build_merc(body: VBoxContainer):
+	var ui = g.ui
+	var mc = g.merc
+	var wi := int(g.S.current)
+	body.add_child(ui.header("Mercenary board"))
+	body.add_child(ui.wrap_lbl("Escorts and bounties pay on completion. Key 9 interdicts a passing trader (piracy in lawful space); disable it and fly over to board.", 8, ui.C_DIM, 620))
+	for o in mc.offers(wi):
+		body.add_child(ui.hbox([ui.lbl(mc.describe(o).capitalize(), 8, ui.C_TEXT), ui.btn("Accept", func(): mc.accept(int(o.id)), false, "", 8)]))
+	var full: bool = mc.st().wing.size() >= mc.WING_MAX
+	body.add_child(ui.hbox([ui.lbl("Wingmen %d/%d  (%s CR a minute each)" % [mc.st().wing.size(), mc.WING_MAX, g.fmt(mc.WING_WAGE)], 8, ui.C_TEXT),
+		ui.btn("Hire: %s CR" % g.fmt(mc.WING_HIRE), func(): mc.hire_wingman(), full or float(g.S.credits) < mc.WING_HIRE, "", 8),
+		ui.btn("Dismiss", func(): mc.dismiss_wingmen(), mc.st().wing.is_empty(), "", 8)]))

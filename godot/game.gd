@@ -47,6 +47,7 @@ const Merchant = preload("res://src/merchant.gd")
 const Plots = preload("res://src/plots.gd")
 const Salvage = preload("res://src/salvage.gd")
 const Explore = preload("res://src/explore.gd")
+const Merc = preload("res://src/merc.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -66,6 +67,7 @@ var merchant
 var plots
 var salvage
 var explore
+var merc
 var rocks
 var ship
 var fleet
@@ -171,7 +173,7 @@ const ACTIONS := {
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
 	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E],
-	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8],
+	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
@@ -179,7 +181,7 @@ const ACTION_NAMES := {
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
 	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Missions", "command": "Command (last window)",
-	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping",
+	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping", "interdict": "Interdict a trader",
 }
 
 func _ready():
@@ -234,6 +236,9 @@ func _ready():
 	stores.register(salvage)
 	explore = Explore.new(self)
 	stores.register(explore)
+	merc = Merc.new(self)
+	stores.register(merc)
+	merc.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -1158,6 +1163,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	plots.step(dt)
 	salvage.step(dt, trigger, fuel.at_station())
 	explore.step(dt, fuel.at_station())
+	merc.step(dt)
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
@@ -1234,6 +1240,8 @@ func _unhandled_input(event):
 		pilot.fire_missile()
 	elif event.is_action_pressed("flares"):
 		pilot.drop_flares()
+	elif event.is_action_pressed("interdict"):
+		merc.interdict()
 	elif event.is_action_pressed("ping"):
 		explore.ping()
 	elif event.is_action_pressed("weapons_free"):

@@ -25,7 +25,7 @@ var g
 var store_key := "plots"
 
 const GRADES := ["A", "B", "C", "D"]
-const GRADE_BONUS := {"A": 0.5, "B": 0.25, "C": 0.1, "D": 0.0}
+const GRADE_BONUS := {"A": 0.3, "B": 0.15, "C": 0.05, "D": 0.0}
 const GRADE_WEIGHT := [1, 3, 4, 3]
 const SURVEY_TIME := 6.0
 const LEASE_TIME := 1800.0
@@ -82,6 +82,9 @@ func grade(wi: int, k: int) -> String:
 	return "D"
 
 func cindrite(wi: int, k: int) -> bool:
+	# never round the home station, never in plots you start with
+	if wi == 0 or g.claims.sectors(wi)[posmod(k, g.claims.SECTORS)].get("home", false):
+		return false
 	var r := _seed(wi, k)
 	r.randi()
 	var sec: String = g.universe.security_of_planet(wi)
@@ -171,7 +174,8 @@ func _mined(wi: int, k: int, n: int):
 	st().mined = int(st().mined) + n
 	var s := st()
 	# survey grade bonus
-	if surveyed(wi, k) or g.claims.owned(wi, k):
+	# (the three home plots by the station are ordinary ground: no grade bonus)
+	if surveyed(wi, k) and not g.claims.sectors(wi)[posmod(k, g.claims.SECTORS)].get("home", false):
 		bonus_acc += n * float(GRADE_BONUS[grade(wi, k)])
 		var extra := int(bonus_acc)
 		if extra > 0:

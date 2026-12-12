@@ -82,6 +82,7 @@ func test_settings_pages():
 		sw.pressed.emit()
 		ok(g.settings.get("motion", false) != before, "Switch toggles the setting")
 		g.settings.motion = before
+		g.saver.save_settings()
 	ui.open("achievements")
 	ok(ui.body.get_child_count() >= 3, "Achievements page builds as a badge grid")
 	ui.close()

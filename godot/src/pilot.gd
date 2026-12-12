@@ -490,6 +490,8 @@ func spring_ambush(wi: int):
 
 ## Strip a disabled ship you fly over: credits and parts, then it is scuttled.
 func loot(wi: int, o: Dictionary):
+	if g.get("merc") != null:
+		g.merc.board(o)
 	var c: Dictionary = g.combat.cls(str(o.cls))
 	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16))
 	g.earn(pay)
@@ -549,7 +551,9 @@ func step(dt: float, docked: bool):
 func engaged() -> bool:
 	var w: Dictionary = g.S.worlds[int(g.S.current)]
 	for o in w.get("warships", []):
-		if g.combat.foe_of_player(o) and not o.get("disabled", false) and o.p.distance_squared_to(g.S.player) < 320.0 * 320.0:
+		# passive outlaws (Clan runners on their lane) don't take over the trigger
+		var threat: bool = o.get("aggro", false) or (str(o.fac) != "you" and g.combat.hostile(str(o.fac), "you"))
+		if threat and not o.get("disabled", false) and o.p.distance_squared_to(g.S.player) < 320.0 * 320.0:
 			return true
 	return false
 
