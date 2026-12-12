@@ -1,0 +1,18 @@
+{
+ "name": "vx_int_clamp",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 10,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {}
+}

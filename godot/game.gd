@@ -387,6 +387,9 @@ func _ready():
 			var sw: Dictionary = world()
 			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
+		if args[i] == "--hangar":
+			# dev: docked in a station hangar straight away, for renders
+			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()

@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_hull_ew",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 8,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -5.25,
+    -3.75
+   ],
+   [
+    6.75,
+    -3.75
+   ]
+  ]
+ },
+ "parts": {}
+}

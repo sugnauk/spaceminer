@@ -1,0 +1,18 @@
+{
+ "name": "vx_int_bunk",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 32,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    5.25,
+    -14.25
+   ]
+  ]
+ },
+ "parts": {}
+}
