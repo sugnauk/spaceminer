@@ -1085,10 +1085,13 @@ func draw_fx():
 		var e: Vector2 = b[1]
 		var col: Color = b[2]
 		var w: float = b[3]
-		fx.draw_line(a, e, Color(col, 0.1), w * 4.5)
-		fx.draw_line(a, e, Color(col, 0.2), w * 2.2)
+		if b.size() > 5 and b[5] and g.mfx.beams3d():
+			fx.draw_line(a, e, Color(col, 0.07 * g.mfx.spool), w * 5.0)   # soft air-glow round the voxel cubes
+		else:
+			fx.draw_line(a, e, Color(col, 0.1), w * 4.5)
+			fx.draw_line(a, e, Color(col, 0.2), w * 2.2)
 		if b.size() > 5 and b[5]:
-			halo(e, 6.0 + w * 1.4 + float(int(t * 18.0) % 2) * 2.0, col, 0.4)   # voxel_beam draws its own flare
+			halo(e, 5.0 + w * 1.2 + float(int(t * 18.0) % 2) * 2.0, col, 0.28)   # voxel_beam draws its own flare
 		else:
 			halo(e, 10.0 + w * 2.5 + sin(t * 40.0) * 2.0, col, 0.45)
 		halo(a, 8.0 + w * 2.0, col, 0.35)

@@ -843,7 +843,10 @@ func draw_beams():
 		var w: float = b[3]
 		var kind: String = b[4]
 		if own and kind in ["beam", "lance", "plasma", "pierce", "graviton"] or (own and kind == "wide" and col.a > 0.5):
-			voxel_beam(a, e, col, w, kind)
+			if g.mfx != null and g.mfx.beams3d():
+				beam_glow(a, e, col, w, kind)   # the cubes themselves are in the voxel layer
+			else:
+				voxel_beam(a, e, col, w, kind)
 			continue
 		if kind == "chain":
 			var pts := PackedVector2Array([a])
@@ -870,6 +873,28 @@ func draw_beams():
 			ci.draw_circle(e, flare * 0.45, Color(1, 1, 1, 0.9))
 	if g.mfx != null:
 		g.mfx.draw_gauge(ci)
+
+## Over the voxel-cube beam: only light, so it glows without flattening it:
+## loose sparks off its length and a stepped flash at the bite.
+func beam_glow(a: Vector2, e: Vector2, col: Color, w: float, kind: String):
+	var L := a.distance_to(e)
+	var sp: float = g.mfx.spool
+	if L < 2.0 or sp < 0.7:
+		return
+	var t: float = g.time
+	var dir := (e - a) / L
+	var nrm := dir.orthogonal()
+	for k in range(int(L / 45.0) + 1):
+		if randf() < 0.4:
+			var f := randf()
+			var p := a.lerp(e, f) + nrm * randf_range(-w * 1.8, w * 1.8)
+			ci.draw_rect(Rect2(p, Vector2(1.5, 1.5)), Color(col.lightened(0.7), 0.8))
+	var fs := maxf(3.0, w) * (1.0 + 0.35 * float(int(t * 18.0) % 2))
+	ci.draw_rect(Rect2(e - Vector2(fs, fs) * 0.5, Vector2(fs, fs)), Color(1, 1, 1, 0.9))
+	if kind == "graviton":
+		for k in range(4):
+			var f := fmod(t * 1.5 + k * 0.25, 1.0)
+			ci.draw_arc(a.lerp(e, f), 4.0 + f * 8.0, 0, TAU, 12, Color(col, 0.6 * (1.0 - f)), 1.5)
 
 ## The player's mining beam, built from square blocks to match the voxel
 ## world: a stepped glow sheath, a hard bright core, energy blocks pouring

@@ -156,6 +156,87 @@ func draw_voxel(v):
 	if spool > 0.05:
 		for i in range(pv.size()):
 			v.add_light(tip(i), lift(), 40.0 + 30.0 * spool, g.ship.beam_color(), 0.8 * spool)
+	draw_beams3d(v)
+
+const BEAM_SLOT := 60        # tints slot carrying the beam colour (material 243 glows in it)
+const MAX_CUBES := 130       # cube budget for all of the player's beams in a frame
+const BEAM_KINDS := ["beam", "lance", "plasma", "pierce", "graviton", "wide"]
+var beam_col := Color(0, 0, 0, 0)
+
+## True when the player's beams are drawn as voxel cubes (draw.gd skips them).
+func beams3d() -> bool:
+	return active()
+
+## The player's beams as a solid bar of glowing voxel cubes running from the
+## barrel (at head height) down to the bite on the rock's flank, so the beam
+## has real depth, side faces and draws in the lit world. It grows out of the
+## barrel as the head spools, a pulse of fatter cubes runs down it, and the
+## bite boils with a cluster of molten cubes. Cubes come from the shared
+## cached textures and are capped per frame, so cost stays flat.
+func draw_beams3d(v):
+	var col: Color = g.ship.beam_color()
+	if col != beam_col:
+		beam_col = col
+		v.set_tint(BEAM_SLOT, col)
+	var t: float = g.time
+	var vw = g.vworld
+	var budget := MAX_CUBES
+	var tint := Color(float(BEAM_SLOT) / 255.0, 0, 0, 1)
+	var top: float = g.S.player.y + 100000.0
+	var lit := 0
+	for b in g.beams:
+		if budget <= 0:
+			break
+		if not (b.size() > 5 and b[5]) or not str(b[4]) in BEAM_KINDS or Color(b[2]).a < 0.5:
+			continue
+		var a: Vector2 = b[0]
+		var e: Vector2 = b[1]
+		var w: float = b[3]
+		var L := a.distance_to(e)
+		if L < 2.0:
+			continue
+		var ang := (e - a).angle()
+		var size := 3 + int(w > 3.5)
+		var step := maxf(float(size) * 1.5, L / 28.0)
+		var nrm := (e - a).orthogonal() / L
+		var orbit := float(size) * 1.5 * 1.25
+		var spin := t * (9.0 if str(b[4]) != "lance" else 14.0)
+		var n := mini(int(L / step) + 1, budget)
+		var reach := L * minf(1.0, 0.25 + spool)   # grows out of the barrel while spooling
+		var h0 := lift()
+		var pulse := fmod(t * 3.0, 1.0)
+		for k in range(n):
+			var d := float(k) * step
+			if d > reach:
+				break
+			var f := d / L
+			var p := a.lerp(e, f)
+			var z := h0 * (1.0 - f)
+			# stepped flicker plus a pulse of fat cubes running toward the rock
+			var sc := 1.0 + 0.15 * float((k + int(t * 20.0)) % 3 == 0)
+			var dp := absf(f - pulse)
+			if dp < 0.06:
+				sc += 0.6 * (1.0 - dp / 0.06)
+			v.put_tex(vw.cube(243, size), p, ang, sc, tint, float(size) + 1.0, z, top + k)
+			budget -= 1
+			# two smaller cubes spiral round the core every other step, so the
+			# beam has volume from every side and visibly twists as it runs
+			if k % 2 == 0 and budget > 1 and size > 1:
+				for s2 in [0.0, PI]:
+					var ph: float = spin + s2 - f * 9.0
+					var q := p + nrm * cos(ph) * orbit
+					var zq := maxf(0.0, z + sin(ph) * orbit)
+					v.put_tex(vw.cube(243, size - 1), q, ang, 1.0, tint, float(size), zq, top + k + (0.5 if sin(ph) > 0.0 else -0.5))
+					budget -= 1
+		# the bite boils: a few molten and beam-coloured cubes jitter at the rock face
+		if reach >= L:
+			for j in range(mini(4, budget)):
+				var o := Vector2(randf_range(-3, 3), randf_range(-3, 3))
+				v.put_tex(vw.cube(31 if j % 2 else 243, 1 + j % 2), e + o, randf() * TAU, 1.0, tint, 3.0, randf_range(0.0, 3.0), top + 200 + j)
+				budget -= 1
+		if lit < 2:
+			v.add_light(a.lerp(e, 0.5), h0 * 0.5, 50.0 + w * 6.0, col, 0.9 * spool)
+			lit += 1
 
 ## Additive glow layer: charge at the barrel, capacitor lamps, hot vents,
 ## the heat pool on the rock and the fracture flash.
