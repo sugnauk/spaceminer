@@ -86,6 +86,7 @@ var planet_view
 ## Off with the "graphics" setting = "classic" or the --classic flag.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
+var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var S: Dictionary = {}
 var settings: Dictionary = {}
@@ -173,6 +174,7 @@ func _ready():
 	pmark("content db")
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
+	mfx = preload("res://src/mining_fx.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
@@ -478,8 +480,18 @@ func _ready():
 			# dev: the far side of the ring, opposite the station
 			S.player = Vector2(rocks.ring(int(S.current)).c) * 2.0 + Vector2(0, -float(rocks.ring(int(S.current)).w) * 0.2)
 			camera.position = S.player
+		if args[i] == "--weapon" and i + 1 < args.size():
+			# dev: fit weapon N (index into EQUIPMENT.weapon) for renders
+			S.equipment["weapon"] = int(args[i + 1])
+			ship.compute()
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
+			if "--fire-big" in args:
+				# dev: a big rock that holds out for the whole capture
+				r = rocks.nearest(int(S.current), S.player, 5000.0, func(o): return float(o.size) >= 34.0 and not o.has("layers"))
+				r.max = float(r.max) * 40.0
+				r.hp = float(r.max) * 0.45
+				ship.target_id = int(r.id)
 			S.player = r.p + Vector2(float(r.size) + 50.0, 10.0)
 			S.facing = PI
 			camera.position = S.player
@@ -790,9 +802,9 @@ func reset_progress():
 
 # ---------------------------------------------------------------- effects
 
-func add_beam(a: Vector2, b: Vector2, col: Color, w: float, kind: String):
+func add_beam(a: Vector2, b: Vector2, col: Color, w: float, kind: String, own := false):
 	if beams.size() < 600:
-		beams.append([a, b, col, w, kind])
+		beams.append([a, b, col, w, kind, own])
 
 func add_shot(d: Dictionary):
 	if shots.size() < 300:
@@ -987,7 +999,8 @@ func _process(dt: float):
 		input_dir = Vector2.ZERO
 		trigger = false
 		aim = false
-	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
+	sim_step(dt * mfx.time_scale(dt), trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
+	mfx.step(dt)
 	update_camera(dt, S.velocity * 0.15)
 	save_t += dt
 	if save_t > 20.0:

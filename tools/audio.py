@@ -95,10 +95,13 @@ def sfx():
     # Loops (integer number of cycles so they wrap cleanly)
     d = 1.0
     f = 110.0
-    x = 0.5 * saw(f, d) + 0.3 * square(f * 2, d, 0.3) + 0.2 * sine(f * 3, d)
-    x *= 0.8 + 0.2 * sine(6.0, d)
-    x += 0.08 * noise(len(x))
-    write_wav("laser_loop", norm(lp_fast(x, 2400), 0.6))
+    # mining beam hum: a heavy sub under a detuned saw pair and a buzzing
+    # upper partial, throbbing at 6 Hz (8 Hz on the crackle) like a beam under load
+    x = 0.45 * saw(f, d) + 0.3 * saw(111.0, d) + 0.25 * square(f * 2, d, 0.3) + 0.15 * sine(f * 4, d)
+    x += 0.55 * sine(f / 2, d)
+    x *= 0.75 + 0.25 * sine(6.0, d)
+    x += 0.12 * noise(len(x)) * (0.6 + 0.4 * sine(8.0, d))
+    write_wav("laser_loop", norm(lp_fast(x, 2600), 0.7))
     x = 0.6 * sine(55.0, d) + 0.25 * sine(110.0, d) + 0.5 * lp_fast(noise(int(SR * d)), 300)
     write_wav("engine_loop", norm(x, 0.6))
     x = 0.4 * sine(50.0, 2.0) + 0.2 * sine(100.0, 2.0)
@@ -290,7 +293,40 @@ def music():
         write_ogg(name, fn())
         print("music", name)
 
+def mining_sfx():
+    """Mining laser set: spool-up charge and the fracture boom (own random
+    stream, so the other sounds stay exactly as they were)."""
+    r = np.random.default_rng(77)
+    nz = lambda n: r.uniform(-1, 1, n)
+    # spool-up: a rising capacitor whine over a swelling low thrum, ending in a click
+    d = 0.45
+    n = int(SR * d)
+    fr = np.geomspace(180, 1400, n)
+    whine = sine(fr, d) * 0.5 + square(fr * 0.5, d, 0.25) * 0.2
+    thrum = sine(np.linspace(40, 75, n), d) * 0.6
+    sw = np.linspace(0, 1, n) ** 1.6
+    x = (whine + thrum) * sw + lp_fast(nz(n), 1200) * 0.15 * sw
+    click = int(SR * 0.012)
+    x[-click:] += highpass(nz(click), 2000) * 0.8
+    write_wav("laser_spool", norm(x * env(n, 0.02, 10, r=0.02), 0.6))
+    # fracture: a sharp crack, a deep sub drop and a scatter of falling grit
+    d = 1.2
+    n = int(SR * d)
+    crack = highpass(nz(n), 1500) * env(n, 0.0005, 0.025)
+    sub = sine(np.geomspace(95, 28, n), d) * env(n, 0.003, 0.45)
+    body = lp_fast(nz(n), 700) * env(n, 0.002, 0.3) * 0.8
+    grit = np.zeros(n)
+    for k in range(18):
+        s0 = int(SR * r.uniform(0.08, 0.9)); m = int(SR * 0.03)
+        grit[s0:s0 + m] += highpass(nz(m), 2500) * env(m, 0.001, 0.008) * r.uniform(0.15, 0.4)
+    write_wav("fracture", norm(crack * 0.9 + sub * 1.1 + body + grit, 0.95))
+
 if __name__ == "__main__":
+    import sys
+    if "--mining" in sys.argv:
+        mining_sfx()
+        raise SystemExit
+    mining_sfx()
     sfx()
     print("sfx done")
     music()

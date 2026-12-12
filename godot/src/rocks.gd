@@ -329,6 +329,7 @@ func peel(wi: int, r: Dictionary, from: Vector2, vis: bool):
 		g.fx_explosion(r.p, float(r.size) * 1.2, int(r.type))
 		g.shake(9.0)
 		g.audio.play("break_big", r.p)
+		g.mfx.fracture(r.p, float(r.size), g.res_color(int(r.type)), false)
 	g.notify(str(r.get("name", "Formation")) + ": layer breached, " + g.db.res(int(r.type)).name + " exposed", g.db.rarity_color(g.db.rarity(int(r.type))))
 	g.progress.discover(int(r.type), r.p)
 
@@ -385,6 +386,8 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 		g.fx_explosion(r.p, size, int(r.type))
 		g.shake(clampf(size / 14.0, 0.5, 10.0))
 		g.audio.play("break_big" if size > 34 else "break", r.p)
+		if by_player and r.id == g.ship.target_id:
+			g.mfx.fracture(r.p, size, g.res_color(int(r.type)), true)
 	if by_player:
 		g.progress.mastery_xp(size * 0.25)
 

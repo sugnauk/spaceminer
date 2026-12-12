@@ -133,6 +133,7 @@ func draw_layer(v):
 	if has_hull():
 		v.put(hull_name(), g.S.player, float(g.S.facing))
 		draw_cargo_pods(v)
+		g.mfx.draw_voxel(v)
 	# local lights: mining impacts and laser flares light nearby voxels
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
@@ -768,7 +769,7 @@ func draw_rock(v, r: Dictionary):
 	var hit := float(r.get("hit", 0.0))
 	if hit > 0.0:
 		r.hit = hit - 0.016
-	var tint := Color(float(r.type) / 255.0, float(maxi(0, int(r.get("sec", -1)))) / 255.0, clampf(hit * 3.0, 0.0, 0.5), 1.0)
+	var tint := Color(float(r.type) / 255.0, float(maxi(0, int(r.get("sec", -1)))) / 255.0, clampf(hit * 1.5, 0.0, 0.22), 1.0)
 	var vd := volume(variant(r))
 	v.put_tex(t[0], pos, float(r.spin), 1.0, tint, float(vd.top_max) * rock_scale(r, vd) + 1.0)
 
@@ -887,6 +888,8 @@ func impact_point(r: Dictionary) -> Vector2:
 	var bd := 1e18
 	for b in g.beams:
 		var e: Vector2 = b[1]
+		if b.size() > 5 and b[5]:
+			e.y += float(r.size) * 0.45 * layer.view_tan   # the player's beam is drawn raised onto the flank
 		var dd := e.distance_squared_to(r.p)
 		if dd < bd and dd < pow(float(r.size) * 1.6, 2):
 			bd = dd
@@ -1077,16 +1080,19 @@ func draw_fx():
 			var lp: Vector2 = d.p - Vector2(0, d.z * layer.view_tan)
 			halo(lp, 2.5 + d.s, Color(1.0, 0.5, 0.15), 0.35)
 	# beam bloom
-	var lift: Vector2 = g.drawer.beam_lift()
 	for b in g.beams:
-		var a: Vector2 = b[0] + lift
+		var a: Vector2 = b[0] + g.drawer.beam_lift(b.size() > 5 and b[5])
 		var e: Vector2 = b[1]
 		var col: Color = b[2]
 		var w: float = b[3]
 		fx.draw_line(a, e, Color(col, 0.1), w * 4.5)
 		fx.draw_line(a, e, Color(col, 0.2), w * 2.2)
-		halo(e, 10.0 + w * 2.5 + sin(t * 40.0) * 2.0, col, 0.45)
+		if b.size() > 5 and b[5]:
+			halo(e, 6.0 + w * 1.4 + float(int(t * 18.0) % 2) * 2.0, col, 0.4)   # voxel_beam draws its own flare
+		else:
+			halo(e, 10.0 + w * 2.5 + sin(t * 40.0) * 2.0, col, 0.45)
 		halo(a, 8.0 + w * 2.0, col, 0.35)
+	g.mfx.draw_fx(fx, halo)
 	# refinery furnace and lamps
 	var w: Dictionary = g.world()
 	for b in w.structures:

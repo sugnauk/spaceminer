@@ -275,6 +275,8 @@ func muzzles() -> Array:
 	return g.drawer.anchors(g.db.hull(int(g.S.hull_id)).key, "W")
 
 func muzzle_world(i: int) -> Vector2:
+	if g.mfx != null and g.mfx.active():
+		return g.mfx.tip(i)
 	var m: Array = muzzles()
 	var S: Dictionary = g.S
 	if g.vworld and g.vworld.has_hull():
@@ -333,7 +335,7 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 			if st.kind == "plasma" and float(r.size) >= 30:
 				d *= 1.4
 			hit(wi, r, d, origin, flags)
-			g.add_beam(origin, r.p, col, width * (1.6 if st.kind == "plasma" else 1.0) * charge, str(st.kind))
+			g.add_beam(origin, bite(r, origin), col, width * (1.6 if st.kind == "plasma" else 1.0) * charge, str(st.kind), true)
 			if st.kind == "graviton":
 				for o in g.rocks.query(wi, g.S.player, 220.0, true):
 					o.v = o.get("v", Vector2.ZERO) + (g.S.player - o.p).normalized() * 220.0 * dt
@@ -347,7 +349,7 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 					continue
 				var mo := muzzle_world(m)
 				hit(wi, o, d * 0.6, mo, flags)
-				g.add_beam(mo, o.p, col, width * 0.7 * charge, str(st.kind))
+				g.add_beam(mo, bite(o, mo), col, width * 0.7 * charge, str(st.kind), true)
 				m += 1
 		"pulse":
 			var rate := float(st.pulse_rate)
@@ -359,11 +361,13 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 					var dd := dps * rate * (2.0 if crit else 1.0) / n * (1.0 + 0.25 * (n - 1))
 					g.add_shot({"p": muzzle_world(k), "t": int(r.id), "dmg": dd, "kind": "pulse", "col": col, "speed": 1400.0, "crit": crit, "flags": flags})
 				g.audio.play("pulse", g.S.player, -8.0)
+				g.mfx.kick()
 		"charge":
 			if charge_cd <= 0.0:
 				charge_cd = 1.0
 				g.add_shot({"p": origin, "t": int(r.id), "dmg": dps * 1.0 * (1.0 + 0.25 * (int(st.mounts) - 1)), "kind": "charge", "col": col, "speed": 620.0, "flags": flags})
 				g.audio.play("launch", g.S.player)
+				g.mfx.kick()
 		"pierce":
 			var dir = (r.p - origin).normalized()
 			var end = origin + dir * float(st.range)
@@ -372,7 +376,7 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 				var q := Geometry2D.get_closest_point_to_segment(o.p, origin, end)
 				if q.distance_to(o.p) <= float(o.size):
 					hit(wi, o, dps * dt * charge * mult, origin, flags)
-			g.add_beam(origin, end, col, width * charge, "pierce")
+			g.add_beam(origin, end, col, width * charge, "pierce", true)
 		"chain":
 			var cur := r
 			var from := origin
@@ -380,7 +384,7 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 			var hitset := {}
 			for hop in range(5):
 				hit(wi, cur, dps * dt * charge * strength, from, flags)
-				g.add_beam(from, cur.p, col, width * strength * 0.8, "chain")
+				g.add_beam(from, cur.p, col, width * strength * 0.8, "chain", true)
 				hitset[int(cur.id)] = true
 				strength *= 0.6
 				var nxt: Dictionary = g.rocks.nearest(wi, cur.p, 120.0, func(o): return not hitset.has(int(o.id)))
@@ -397,11 +401,20 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 				if to.normalized().dot(fwd) > 0.82 and to.length() <= float(st.range) + float(o.size):
 					hit(wi, o, dps * dt * charge * mult, origin, flags)
 					if n < 6:
-						g.add_beam(origin, o.p, col, width * 0.7, "wide")
+						g.add_beam(origin, o.p, col, width * 0.7, "wide", true)
 					n += 1
 			g.add_beam(origin, origin + fwd.rotated(0.6) * float(st.range), Color(col, 0.25), 1.0, "wide")
 			g.add_beam(origin, origin + fwd.rotated(-0.6) * float(st.range), Color(col, 0.25), 1.0, "wide")
 	return true
+
+## Where a beam from `from` meets the rock: on its near face, not its centre.
+## In the voxel view rocks have height, so the bite is raised onto their
+## sunlit flank (purely where the beam is drawn; damage is unchanged).
+func bite(r: Dictionary, from: Vector2) -> Vector2:
+	var p: Vector2 = r.p + (from - r.p).normalized() * float(r.size) * 0.45
+	if g.vworld:
+		p.y -= float(r.size) * 0.45 * g.vworld.layer.view_tan
+	return p
 
 func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
 	var size := float(r.size)

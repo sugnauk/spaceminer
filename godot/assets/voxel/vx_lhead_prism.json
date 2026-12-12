@@ -1,0 +1,30 @@
+{
+ "name": "vx_lhead_prism",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 16,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    12.6,
+    -0.0
+   ]
+  ],
+  "coils": [
+   [
+    6.0,
+    0.0
+   ]
+  ],
+  "vents": [
+   [
+    -5.25,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}
