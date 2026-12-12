@@ -69,6 +69,7 @@ var gsim                    # simulation service: active / nearby / distant leve
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
 var loader                  # background loading and warm-up (src/loader.gd)
+var render_scale            # web: canvas resolution cap (src/render_scale.gd)
 var loading                 # animated start-up screen while the loader works
 const MODE_SIM_STEP := 0.1  # simulation step while a mode scene covers space
 var mode_acc := 0.0
@@ -248,6 +249,8 @@ func _ready():
 	pmark("scenes")
 	loader = preload("res://src/loader.gd").new(self)
 	add_child(loader)
+	render_scale = preload("res://src/render_scale.gd").new(self)
+	add_child(render_scale)
 	if vworld and not smoke:
 		# stream the first planet's art and compile shaders behind an animated
 		# screen instead of stalling the first frames of play
@@ -421,7 +424,7 @@ func _ready():
 		if args[i] == "--grinder":
 			# dev: watch the hub's ore grinder work (deliveries keep arriving)
 			dev_grinder = 0.01
-			S.player = industry.HUB_CRUSHER + Vector2(-110, 24)
+			S.player = industry.HUB_CRUSHER + Vector2(-200, 40)
 			camera.position = S.player
 			var wr: Dictionary = world()
 			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.HUB_CRUSHER) > 120.0 + float(r.size))
@@ -1042,7 +1045,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	rocks.orbit(w, dt)
 	factions.step_world(wi, dt)
 	rocks.regen(wi, dt)
-	rocks.rebuild(wi)
+	rocks.rebuild(wi, true)
 	var home: Dictionary = fleet.dropoff(w, S.player)
 	if input_dir.length() > 0.1:
 		ship.autopilot = false
@@ -1066,8 +1069,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	fuel.step(dt)
 	discoveries.step(wi, S.player)
 	jobs.step(wi, S.player, dt)
-	var dock_r := 80.0 if home.key == "hub" else 55.0
-	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
+	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
 		industry.receive(wi, S.cargo, S.player, home.p, not smoke, 0.0, true)
 		progress.mastery_xp(n * 0.5)

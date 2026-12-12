@@ -811,14 +811,14 @@ func refresh_hud():
 	var S: Dictionary = g.S
 	place_top()
 	var cr := float(S.credits)
-	shown_credits = lerpf(shown_credits, cr, 0.25) if absf(cr - shown_credits) > 1.0 else cr
+	shown_credits = lerpf(shown_credits, cr, 0.6) if absf(cr - shown_credits) > 1.0 else cr
 	var cap: int = g.industry.storage_cap()
 	if float(S.credits) < 0.0:
 		hud_left.text = "DEBT " + g.fmt(-shown_credits) + " CR"
-		hud_left.add_theme_color_override("font_color", C_BAD)
+		font_col(hud_left, C_BAD)
 	else:
 		hud_left.text = g.fmt(shown_credits) + " CR"
-		hud_left.add_theme_color_override("font_color", C_GOLD)
+		font_col(hud_left, C_GOLD)
 	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP" + ("" if g.touch else "\nstock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  +" + g.fmt(g.royalty()) + "/s")
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
@@ -858,14 +858,17 @@ func refresh_hud():
 	update_alerts()
 	update_tracker()
 	var open_hub := hub_of(tab) if win.visible else ""
-	for k in hub_btns:
-		var hb: Button = hub_btns[k]
-		if k == open_hub:
-			hb.add_theme_stylebox_override("normal", theme_res.get_stylebox("hover", "Button"))
-			hb.add_theme_color_override("font_color", C_ACC)
-		else:
-			hb.remove_theme_stylebox_override("normal")
-			hb.remove_theme_color_override("font_color")
+	if open_hub != lit_hub:
+		# theme overrides relayout the button: touch them only on a change
+		lit_hub = open_hub
+		for k in hub_btns:
+			var hb: Button = hub_btns[k]
+			if k == open_hub:
+				hb.add_theme_stylebox_override("normal", theme_res.get_stylebox("hover", "Button"))
+				hb.add_theme_color_override("font_color", C_ACC)
+			else:
+				hb.remove_theme_stylebox_override("normal")
+				hb.remove_theme_color_override("font_color")
 	hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
 		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
 	tut.text = g.progress.tutorial_text()
@@ -878,17 +881,24 @@ func refresh_hud():
 		banner.text = bn.text
 		banner_sub.text = bn.sub
 		var a := clampf(float(bn.time), 0.0, 1.0)
-		banner.add_theme_color_override("font_color", Color(bn.color, a))
-		banner_sub.add_theme_color_override("font_color", Color(C_TEXT, a))
+		font_col(banner, Color(bn.color, a))
+		font_col(banner_sub, Color(C_TEXT, a))
 	else:
 		banner.text = ""
 		banner_sub.text = ""
-	flash_rect.color = g.flash_col
 	var bp: Control = bottleneck.get_meta("panel")
 	bp.visible = g.overlay
 	if g.overlay:
 		bottleneck.text = diagnose(wi)
 	alerts.offset_bottom = -80.0 - (bp.size.y + 8.0 if bp.visible and not g.touch else 0.0)
+
+## Set a label's colour override only when it changes: every override call
+## re-themes and relayouts the control, which was a large share of the
+## browser build's frame time when done for the whole HUD every frame.
+func font_col(c: Control, col: Color):
+	if not c.has_meta("font_col") or c.get_meta("font_col") != col:
+		c.set_meta("font_col", col)
+		c.add_theme_color_override("font_color", col)
 
 func set_bar(k: String, v: float, text: String):
 	var b: Bar = bars[k][0]
@@ -997,10 +1007,18 @@ func _toast_box(tint: Color) -> StyleBoxFlat:
 		_toast_cache[k] = st
 	return _toast_cache[k]
 
+var hud_t := 0.0
+var lit_hub := "-"
+const HUD_STEP := 0.1      # HUD text refreshes 10 times a second
+
 func tick(dt: float):
 	var vs := get_viewport().get_visible_rect().size
 	portrait.visible = g.touch and vs.y > vs.x
-	refresh_hud()
+	flash_rect.color = g.flash_col
+	hud_t += dt
+	if hud_t >= HUD_STEP:
+		hud_t = 0.0
+		refresh_hud()
 	# the closing "training complete" line clears itself after a while
 	if int(g.S.tutorial) == g.progress.TUTORIAL.size() - 1:
 		tut_done_t += dt
@@ -2398,6 +2416,13 @@ func build_settings():
 				body.add_child(setting_row("Fullscreen", "", switch(full, func():
 					g.toggle_fullscreen()
 					refresh.call_deferred())))
+			if OS.has_feature("web") and g.render_scale:
+				var rmodes := ["auto", "full", "fast"]
+				var nat: float = g.render_scale.native()
+				body.add_child(setting_row("Render resolution", "Auto drops the resolution on sharp (high-DPI) screens when frames run slow. Fast always draws one pixel per screen point." + (" This screen is %.3gx." % nat if nat > 1.01 else " This screen is standard DPI, so all three look the same."), option(["Auto", "Full", "Fast"], maxi(0, rmodes.find(str(g.settings.get("render", "auto")))), func(i):
+					g.settings.render = rmodes[i]
+					g.saver.save_settings()
+					g.render_scale.apply())))
 			var tmodes := ["auto", "on", "off"]
 			body.add_child(setting_row("Touch controls", "Auto shows them on phones and tablets, or whenever the screen is touched", option(["Auto", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
 				g.settings.touch = tmodes[i]

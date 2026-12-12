@@ -134,6 +134,8 @@ func save():
 	if f:
 		f.store_string(JSON.stringify(report(), "  "))
 		print("profile: ", path)
+	if OS.has_feature("web"):
+		print("PERF_REPORT " + JSON.stringify(report()))
 
 func _wait(secs: float):
 	await get_tree().create_timer(secs, true, false, true).timeout
