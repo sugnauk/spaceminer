@@ -663,6 +663,16 @@ func test_plots():
 		pp.bonus_acc = 0.0
 		g.S.cargo[0] = 10
 		pp.step(0.01)
+		ok(g.total(g.S.cargo) == 10 or pp.has_rights(wi, gk), "no grade bonus without rights to the plot")
+		g.S.credits = 100000.0
+		if not pp.has_rights(wi, gk):
+			pp.lease(wi, gk)
+		g.S.cargo = g.empty_cargo()
+		g.S.player = _ring_point(wi, gk)
+		pp.last_cargo = 0
+		pp.bonus_acc = 0.0
+		g.S.cargo[0] = 10
+		pp.step(0.01)
 		ok(g.total(g.S.cargo) > 10, "a grade A plot yields extra ore")
 	# illegal mining: a plot another faction holds
 	var fk := -1

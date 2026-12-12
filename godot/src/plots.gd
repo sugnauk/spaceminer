@@ -5,7 +5,7 @@ extends RefCounted
 ## sector outright, this adds:
 ##  * Survey grades A to D (seeded per plot). Unknown until you fly through
 ##    the plot with the ship (a survey takes 6 seconds inside it). The grade
-##    adds a share of extra ore to what your ship mines there.
+##    adds a share of extra ore to what your ship mines on plots you hold rights to.
 ##  * Leases: pay for 30 minutes of rights to a plot, priced by its grade.
 ##    Your drones (vehicles) work leased plots like owned ones.
 ##  * Contract plots: a station posts a job to mine N units from a given
@@ -175,7 +175,9 @@ func _mined(wi: int, k: int, n: int):
 	var s := st()
 	# survey grade bonus
 	# (the three home plots by the station are ordinary ground: no grade bonus)
-	if surveyed(wi, k) and not g.claims.sectors(wi)[posmod(k, g.claims.SECTORS)].get("home", false):
+	# the grade pays off on plots you work by right (owned, leased or under
+	# contract), surveyed, and not the three ordinary home plots by the station
+	if surveyed(wi, k) and has_rights(wi, k) and not g.claims.sectors(wi)[posmod(k, g.claims.SECTORS)].get("home", false):
 		bonus_acc += n * float(GRADE_BONUS[grade(wi, k)])
 		var extra := int(bonus_acc)
 		if extra > 0:
