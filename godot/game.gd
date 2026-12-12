@@ -426,7 +426,7 @@ func _ready():
 		if args[i] == "--grinder":
 			# dev: watch the hub's ore grinder work (deliveries keep arriving)
 			dev_grinder = 0.01
-			S.player = industry.HUB_CRUSHER + Vector2(-110, 24)
+			S.player = industry.HUB_CRUSHER + Vector2(-200, 40)
 			camera.position = S.player
 			var wr: Dictionary = world()
 			wr.rocks = wr.rocks.filter(func(r): return r.p.distance_to(industry.HUB_CRUSHER) > 120.0 + float(r.size))
@@ -1071,8 +1071,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	fuel.step(dt)
 	discoveries.step(wi, S.player)
 	jobs.step(wi, S.player, dt)
-	var dock_r := 80.0 if home.key == "hub" else 55.0
-	if S.player.distance_to(home.p) < dock_r and total(S.cargo) > 0:
+	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
 		industry.receive(wi, S.cargo, S.player, home.p, not smoke, 0.0, true)
 		progress.mastery_xp(n * 0.5)
