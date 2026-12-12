@@ -91,10 +91,34 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w])
 
+## Ground pass: drawn before everything else, grouped by texture so quads
+## that share a texture go out in one draw call. Used for rocks when zoomed
+## out, where their exact overlap order cannot be seen.
+var ground: Array = []
+func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: float):
+	ground.append([t.get_rid().get_id(), t, pos, angle, 1.0, tint, zmax, -1.0])
+
+var drawn := 0              # voxel quads drawn last frame (dev stats)
+var switches := 0           # texture changes between them (each one is a new draw call)
+var unique := 0             # distinct textures among them
+
 func _flush():
 	queue.sort_custom(func(a, b): return a[0] < b[0])
+	if not ground.is_empty():
+		ground.sort_custom(func(a, b): return a[0] < b[0])
+		ground.append_array(queue)
+		queue = ground
+		ground = []
+	drawn = queue.size()
+	switches = 0
+	var last: Texture2D = null
+	var seen := {}
 	for q in queue:
+		seen[q[1]] = true
 		var t: Texture2D = q[1]
+		if t != last:
+			switches += 1
+			last = t
 		var scale: float = q[4]
 		var tint: Color = q[5]
 		var zmax: float = minf(q[6], 255.0)
@@ -107,6 +131,7 @@ func _flush():
 		draw_texture_rect_region(t, Rect2(-size / 2.0, size), Rect2(-m, -m, ts.x + 2.0 * m, ts.y + 2.0 * m),
 			Color(tint.r, tint.g, zmax / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
 	draw_set_transform(Vector2.ZERO)
+	unique = seen.size()
 	queue.clear()
 
 ## Anchor points of a sprite in world space.
@@ -126,6 +151,7 @@ func add_light(pos: Vector2, height: float, radius: float, col: Color, intensity
 func _draw():
 	lights.clear()
 	queue.clear()
+	ground.clear()
 	if g != null and g.has_method("tilt_sy"):
 		view_tan = tan(acos(clampf(g.tilt_sy(), 0.05, 1.0)))
 	material.set_shader_parameter("view_tan", view_tan)

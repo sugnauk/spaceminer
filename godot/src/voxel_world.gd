@@ -23,6 +23,7 @@ const HUB_MODULES := [
 ]
 
 var g
+var far               # FarRocks: zoomed-out rocks as one batch of dots (far_rocks.gd)
 var layer             # Voxel node (lit voxel objects, behind the game node's own drawing)
 var fx: Node2D        # additive glow on top of the world
 
@@ -30,6 +31,9 @@ var fx: Node2D        # additive glow on top of the world
 var vols := {}
 var rock_cache := {}  # "variant|N" -> ImageTexture (pristine)
 var rock_state := {}  # rock id -> {img, tex, n, s, v, removed, last_p, ...}
+## Zoomed out further than this, vehicles draw as dots in the far batch.
+const FAR_UNIT_ZOOM := 0.2
+const UNIT_DOT := Color(0.62, 0.9, 1.0)
 const CARVE_PER_FRAME := 72   # voxels carved per frame across all rocks
 var carve_left := CARVE_PER_FRAME
 var seen_rocks := {}  # id -> last position (for break-up bursts)
@@ -45,6 +49,8 @@ func _init(game):
 	fx.draw.connect(draw_fx)
 
 func attach(parent: Node):
+	far = preload("res://src/far_rocks.gd").new(g)
+	parent.add_child(far)
 	parent.add_child(layer)
 	parent.add_child(fx)
 
@@ -120,16 +126,30 @@ func draw_layer(v):
 		if d.visible(o.p, 8) and not d.behind(o.p):
 			draw_ore(v, o)
 	var alive := {}
+	var lod: bool = far != null and far.active()
+	if far != null:
+		far.begin()
 	for r in w.rocks:
 		if d.visible(r.p, float(r.size) * 1.3) and not d.behind(r.p):
-			draw_rock(v, r)
+			if lod and far.wants(r):
+				far.add(r.p, float(r.size), int(r.type))
+				var sr = seen_rocks.get(int(r.id))
+				if sr != null:
+					sr[0] = r.p
+			else:
+				draw_rock(v, r)
 			alive[int(r.id)] = true
 	burst_destroyed(alive)
 	step_debris()
 	draw_debris(v)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and has_unit(u) and d.visible(u.p, 140) and not d.behind(u.p):
-			draw_unit(v, u)
+			if lod and far.z() < FAR_UNIT_ZOOM:
+				far.add_col(u.p, 7.0 / far.z(), UNIT_DOT)
+			else:
+				draw_unit(v, u)
+	if far != null:
+		far.finish()
 	if has_hull():
 		v.put(hull_name(), g.S.player, float(g.S.facing))
 		draw_cargo_pods(v)
@@ -806,7 +826,11 @@ func draw_rock(v, r: Dictionary):
 	if hit > 0.0:
 		r.hit = hit - 0.016
 	var sec := int(r.get("sec", -1))
-	v.put_tex(tex, pos, float(r.spin), 1.0, Color(float(r.type) / 255.0, float(maxi(0, sec)) / 255.0, clampf(hit * 1.5, 0.0, 0.22), 1.0), info.zmax)
+	var tint := Color(float(r.type) / 255.0, float(maxi(0, sec)) / 255.0, clampf(hit * 1.5, 0.0, 0.22), 1.0)
+	if far != null and far.active():
+		v.put_ground(tex, pos, float(r.spin), tint, info.zmax)
+	else:
+		v.put_tex(tex, pos, float(r.spin), 1.0, tint, info.zmax)
 
 # ----------------------------------------------------- voxel-by-voxel mining
 
@@ -1034,6 +1058,7 @@ func step_debris():
 var halo_q: Array = []   # [pos, strength] collection flashes for the fx layer
 
 func draw_debris(v):
+	var zoomed_out: bool = far != null and far.active()
 	for d in debris:
 		if not g.drawer.visible(d.p, 10):
 			continue
@@ -1052,7 +1077,11 @@ func draw_debris(v):
 				m = M_MOLTEN
 		else:
 			sc = 1.0 if f > 0.2 else maxf(0.3, f / 0.2)
-		v.put_tex(cube(m, int(d.s)), d.p, d.a, sc, Color(d.tint, 0, 0, 1), float(d.s) + 1.0, d.z, d.p.y + d.z * 0.01)
+		if zoomed_out:
+			# too small to see their order: batch them with the rocks
+			v.put_ground(cube(m, int(d.s)), d.p - Vector2(0, d.z * v.view_tan), d.a, Color(d.tint, 0, 0, 1), float(d.s) + 1.0)
+		else:
+			v.put_tex(cube(m, int(d.s)), d.p, d.a, sc, Color(d.tint, 0, 0, 1), float(d.s) + 1.0, d.z, d.p.y + d.z * 0.01)
 
 ## A rock that vanished since the last frame broke apart: it bursts into
 ## a shower of cubes from its body plus a flash and shock ring.
@@ -1254,12 +1283,41 @@ func plume(p: Vector2, back: Vector2, th: float, col: Color, scale: float):
 		var f := float(s) / steps
 		var q := p + back * length * f
 		var r := (3.2 - 2.2 * f) * scale * (0.6 + 0.6 * k)
-		fx.draw_circle(q, r, Color(col.lerp(Color(0.85, 0.95, 1.0), 1.0 - f), 0.5 * k * (1.0 - f)))
+		fx.draw_texture_rect(disc_tex(), Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.lerp(Color(0.85, 0.95, 1.0), 1.0 - f), 0.5 * k * (1.0 - f)))
 
+## A soft glow: one textured quad. Textured quads batch into a handful of
+## draw calls; the three stacked circles this used to draw were three
+## separate polygon draw calls each, and the effects layer drew hundreds.
 func halo(p: Vector2, r: float, col: Color, a: float):
-	fx.draw_circle(p, r, Color(col, a * 0.18))
-	fx.draw_circle(p, r * 0.55, Color(col, a * 0.3))
-	fx.draw_circle(p, r * 0.22, Color(col.lightened(0.5), a * 0.6))
+	fx.draw_texture_rect(halo_tex(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.lightened(0.15), clampf(a, 0.0, 1.0)))
+
+var _halo_tex: Texture2D
+var _disc_tex: Texture2D
+
+## Radial profile matching the old three circles (radius 1, 0.55 and 0.22
+## at 18%, 30% and 60% alpha), with soft edges.
+func halo_tex() -> Texture2D:
+	if _halo_tex == null:
+		_halo_tex = _radial(64, func(d: float) -> float:
+			return 0.18 * _soft(d, 1.0) + 0.3 * _soft(d, 0.55) + 0.6 * _soft(d, 0.22))
+	return _halo_tex
+
+func disc_tex() -> Texture2D:
+	if _disc_tex == null:
+		_disc_tex = _radial(32, func(d: float) -> float: return _soft(d, 1.0))
+	return _disc_tex
+
+static func _soft(d: float, r: float) -> float:
+	return clampf((r - d) / maxf(0.04, r * 0.18), 0.0, 1.0)
+
+static func _radial(n: int, alpha: Callable) -> Texture2D:
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := float(n) / 2.0
+	for y in range(n):
+		for x in range(n):
+			var d := Vector2(x + 0.5 - c, y + 0.5 - c).length() / c
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(float(alpha.call(d)), 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
 
 # ------------------------------------------------------- faction ships & fx
 # Helpers for the factions/combat code. Ships go in the voxel layer (call

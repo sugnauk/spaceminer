@@ -57,9 +57,11 @@ func _init(game):
 	bake_vp.add_child(bake_rect)
 	add_child(bake_vp)
 	orbit = Node2D.new()
+	orbit.name = "Orbit"
 	orbit.draw.connect(_draw_orbit)
 	add_child(orbit)
 	debris = Node2D.new()
+	debris.name = "RingDebris"
 	debris.draw.connect(_draw_debris)
 	add_child(debris)
 	ring_rect = ColorRect.new()
@@ -289,6 +291,9 @@ func build_debris(p: Dictionary, wi: int):
 		for k in range(int(LAYERS[li][1])):
 			var rf := rng.randf()
 			debris_items.append([li, rf, rng.randf() * TAU, rng.randi() % debris_tex.size(), rng.randf() * TAU])
+	# grouped by layer, then texture: same-texture quads in a row batch into
+	# one draw call (their order inside a layer cannot be seen)
+	debris_items.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[3] < b[3]))
 
 func _draw_debris():
 	if debris_items.is_empty() or g.camera == null:

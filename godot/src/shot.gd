@@ -41,6 +41,11 @@ func _ready():
 		for z in zooms:
 			g.zoom = z
 			g.zoom_target = z
+			# the camera only eases while the sim runs; a blocking window
+			# (the away report) would leave it at the old zoom
+			if g.camera != null:
+				for k in range(40):
+					g.update_camera(0.1, Vector2.ZERO)
 			await get_tree().create_timer(1.2).timeout
 			await _grab(path.get_basename() + "_z" + str(z) + ".png")
 	get_tree().quit()
@@ -49,7 +54,39 @@ func _grab(p: String):
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(p)
-	print("shot: ", p)
+	if "--shot-breakdown" in OS.get_cmdline_user_args():
+		await _breakdown()
+	print("shot: ", p, " draw calls: ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		" objects: ", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		" voxel quads: ", g.vworld.layer.drawn if g.vworld else 0, " texture switches: ", g.vworld.layer.switches if g.vworld else 0, " unique: ", g.vworld.layer.unique if g.vworld else 0)
+
+## Dev (--shot-breakdown): draw calls saved by hiding each canvas node in turn.
+func _breakdown():
+	var base := _calls()
+	var nodes: Array = []
+	for c in get_tree().root.get_children():
+		nodes.append(c)
+		for cc in c.get_children():
+			nodes.append(cc)
+			for ccc in cc.get_children():
+				nodes.append(ccc)
+	for n in nodes:
+		if not (n is CanvasItem or n is CanvasLayer) or not n.visible:
+			continue
+		n.visible = false
+		var c := await _calls_after()
+		n.visible = true
+		await _calls_after()
+		if base - c > 5:
+			print("  hide ", n.get_path(), " (", n.get_class(), " ", n.get_script().resource_path if n.get_script() else "", "): -", base - c, " draw calls")
+
+func _calls() -> float:
+	return Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+
+func _calls_after() -> float:
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	return _calls()
 
 func _rooms(n: Node) -> Array:
 	var out: Array = []
