@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.21.0 (2026-12-12)
+
+- Docking at a trade exchange is now a procedure: the station grants you one of four hangar bays and the autopilot flies you in while the hangar loads, so there's no loading screen.
+- Your ship lands through the bay's atmosphere field and settles on the clamps, with a docking checklist on screen.
+- Bigger hulls (Nomad, Packhorse and every tier 3 and up) have walkable interiors: a glazed bridge with the pilot seat, a crew room with a crafting bench and a bunk, and a cargo bay that fills with containers as your hold fills.
+- You start in the pilot seat. Walk aft and down the stern ramp, then take the lift up to the shops. The dock gate takes you back down to your bay.
+- To leave, sit back in the pilot seat and press Space: the bay door opens and your ship launches. Smaller hulls park whole and you board them at the foot of the bay.
+- The other bays are busy: other ships land, park and launch, ground crew walk the hangar, and ships fly in and out of the exchange in space.
+
 ## v0.20.0 (2026-12-12)
 
 - Every mining weapon now has its own voxel laser head on your ship's hardpoints: nine designs, from the starter lens turret to coil-wrapped heavy lasers, finned thermal lances, plasma nozzles, triple pulse barrels, a crystal prism, a graviton ring and a charge launcher.
