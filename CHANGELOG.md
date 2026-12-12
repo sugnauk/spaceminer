@@ -2,6 +2,27 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.22.0 (2026-12-12)
+
+- The big rework: Beltbreaker is now a space career game. Mining is one of five careers alongside merchant, salvager, explorer and mercenary or pirate, and you can switch between them any time.
+- You fly your own ship now, not a remote drone. If it is destroyed you lose your cargo, wake in the med bay at the last station you docked at, and your insurer replaces the hull after a claim wait (or straight away for an expedite fee).
+- All five home systems are open from the start. Every ship has a lightspeed drive with its own drive fuel, which you refill at stations and fuel stops. You cross a system by lightspeed and jump between systems.
+- Every system has a security level (Core, Frontier or Outer Rim) and a station. Every planet has two orbital sites: comms relays, survey satellites, mining depots, derelict hulks, fuel stops, research platforms, customs checkpoints, Rustbanner hideouts and Vharr nests.
+- Combat has front and rear shields and power routing: keys 1, 2 and 3 put power into weapons, shields or engines, and 4 balances it. Subsystems take damage. Missiles lock on and fire with 5, and flares (6) spoof incoming missiles.
+- Hideouts and nests launch defenders when you get close, and clearing them pays a bounty. Arriving away from Core space can drop you into an ambush. Badly damaged ships can be disabled: fly over one to strip it.
+- Crime stat: you get a wanted level from 0 to 5 in each system, but only if someone sees the crime (police, a comms relay, or most of Core space). Small offences are fines. At wanted 2 the police hunt you, and from wanted 3 there is a bounty on you and Rustbanner hunters come after it. You can wipe a level by hacking a comms relay.
+- Die with wanted 3 or more and you go to Gravelock prison. Mine the yard to earn merits that cut your sentence, or find a cutting charge and try to escape.
+- The Rustbanner Clans are the bandits. Their labs make Starsalt, Driftmoss and Burnrush, and Vharr nests grow spawnglass. You can take these and sell them at Outer Rim black markets. Checkpoints, police and customs scan your hold, and a shielded compartment hides what is inside. Flying off during a scan counts as evading it.
+- Merchant: eight commodities with their own prices at every station. Prices move as you buy and sell, station events push them further, and you only know a station's prices from your last visit. There are cargo contracts with twists (rush, fragile, ambush, no questions asked), cargo insurance and station warehouses. It all lives in the new Trade terminal.
+- Miner: plots have survey grades from A to D, which you learn by flying through them. You can lease a plot for 30 minutes or take a mining contract, and your drones will work it. Mining a plot another faction holds without rights is unlicensed mining. Restricted Cindrite veins are contraband.
+- Salvager: hold the salvage beam on a derelict hulk to cut out its components. Hulks can also hold black boxes, blueprints and rare tech. Gear crafting at the bench now needs a blueprint, but old saves keep every recipe they had.
+- Explorer: charting replaces jump permits. Jump to any mapped neighbouring system to chart it. The scanner ping (8) reveals relic beacons, rare mineral fields, colony survey sites and lost probes. Exploration data sells at stations, and research platforms pay more for it.
+- Mercenary and pirate: take escort and bounty contracts, fight in Concord against Vharr conflict zones for combat bonds, and hire up to two wingmen. Or turn pirate: interdict traders (9), disable them with weapons free (7) and board them. Rustbanner supply runners are fair game.
+- New Pilot record window (Ship hub) with your loadout, law record, contraband, plots, the mercenary board and wingmen.
+- Drone racing is now a 3D station event: you start races from a station, and the old 2D view is gone.
+- Saves are compressed (version 7). Older saves are upgraded automatically, and a copy of the old file is kept next to it.
+- Zoomed-out views draw far less: asteroids, debris and glow effects are batched, which cuts draw calls by up to 87% at the widest zoom.
+
 ## v0.21.1 (2026-12-12)
 
 - Cargo pods on the far side of your ship now sit behind the hull instead of showing through it when you turn.
