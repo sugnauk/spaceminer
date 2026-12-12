@@ -301,11 +301,17 @@ func _draw_debris():
 	var fade: float = (1.0 - g.rocks.clearance(planet_i) * 0.7) * (1.0 - g.tilt)
 	if fade <= 0.02:
 		return
+	var mo: float = motion()
 	for it in debris_items:
 		var L: Array = LAYERS[it[0]]
-		var f: float = L[0] * motion()
-		var d: float = lerpf(float(rg["in"]), float(rg.out), float(it[1]))
-		var om := 18.0 * sqrt(1150.0 / d) / d
+		var f: float = L[0] * mo
+		if it.size() < 7:
+			# ring radius and orbit rate never change for a planet: worked out once
+			var dd: float = lerpf(float(rg["in"]), float(rg.out), float(it[1]))
+			it.append(dd)
+			it.append(18.0 * sqrt(1150.0 / dd) / dd)
+		var d: float = it[5]
+		var om: float = it[6]
 		var pr: Vector2 = rg.c + Vector2.from_angle(float(it[2]) + t * om) * d
 		var pos := (pr * (1.0 - f) + cam * f).round()
 		if not view.has_point(pos):

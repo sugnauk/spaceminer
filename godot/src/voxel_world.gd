@@ -756,21 +756,53 @@ func rock_tex(r: Dictionary) -> Array:
 		rock_cache[key] = ImageTexture.create_from_image(build_rock_image(vd, s, n))
 	return [rock_cache[key], null]
 
+## Per-rock draw data that only changes with the rock's size: variant, scale,
+## image size, cache key and depth bound (saves recomputing them for every
+## rock every frame, which mattered in the browser build).
+var rock_info := {}   # rock id -> {size, k, s, n, key, zmax, tex}
+
+func info_of(r: Dictionary) -> Dictionary:
+	var id := int(r.id)
+	var info = rock_info.get(id)
+	var k := variant(r)
+	if info != null and info.size == float(r.size) and info.k == k:
+		return info
+	var vd := volume(k)
+	var s := rock_scale(r, vd)
+	var n := int(ceil(float(vd.s) * s)) + 2
+	info = {"size": float(r.size), "k": k, "s": s, "n": n, "key": str(k) + "|" + str(n),
+		"zmax": float(vd.top_max) * s + 1.0, "tex": null}
+	rock_info[id] = info
+	return info
+
 func draw_rock(v, r: Dictionary):
-	var frac := clampf(float(r.hp) / maxf(1.0, float(r.max)), 0.0, 1.0)
-	if frac < 0.999:
-		carve(r, frac)
-	var t := rock_tex(r)
+	var hp := float(r.hp)
+	var mx := float(r.max)
+	if hp < mx * 0.999:
+		carve(r, clampf(hp / maxf(1.0, mx), 0.0, 1.0))
+	var info := info_of(r)
 	var pos: Vector2 = r.p
-	seen_rocks[int(r.id)] = [pos, float(r.size), int(r.type)]
-	if t[0] == null:
-		return
+	var id := int(r.id)
+	var seen = seen_rocks.get(id)
+	if seen == null:
+		seen_rocks[id] = [pos, float(r.size), int(r.type)]
+	else:
+		seen[0] = pos
+		seen[1] = float(r.size)
+	var tex: Texture2D = info.tex
+	var st = rock_state.get(id)
+	if st != null and st.n == info.n:
+		tex = st.tex
+	elif tex == null:
+		tex = rock_tex(r)[0]
+		if tex == null:
+			return
+		info.tex = tex
 	var hit := float(r.get("hit", 0.0))
 	if hit > 0.0:
 		r.hit = hit - 0.016
-	var tint := Color(float(r.type) / 255.0, float(maxi(0, int(r.get("sec", -1)))) / 255.0, clampf(hit * 3.0, 0.0, 0.5), 1.0)
-	var vd := volume(variant(r))
-	v.put_tex(t[0], pos, float(r.spin), 1.0, tint, float(vd.top_max) * rock_scale(r, vd) + 1.0)
+	var sec := int(r.get("sec", -1))
+	v.put_tex(tex, pos, float(r.spin), 1.0, Color(float(r.type) / 255.0, float(maxi(0, sec)) / 255.0, clampf(hit * 3.0, 0.0, 0.5), 1.0), info.zmax)
 
 # ----------------------------------------------------- voxel-by-voxel mining
 
@@ -1022,6 +1054,7 @@ func burst_destroyed(alive: Dictionary):
 		var info: Array = seen_rocks[id]
 		seen_rocks.erase(id)
 		rock_state.erase(id)
+		rock_info.erase(id)
 		var p: Vector2 = info[0]
 		var size: float = info[1]
 		if not g.drawer.visible(p, size):
