@@ -87,6 +87,7 @@ var planet_view
 ## Off with the "graphics" setting = "classic" or the --classic flag.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
+var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var S: Dictionary = {}
 var settings: Dictionary = {}
@@ -174,6 +175,7 @@ func _ready():
 	pmark("content db")
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
+	mfx = preload("res://src/mining_fx.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
@@ -481,8 +483,18 @@ func _ready():
 			# dev: the far side of the ring, opposite the station
 			S.player = Vector2(rocks.ring(int(S.current)).c) * 2.0 + Vector2(0, -float(rocks.ring(int(S.current)).w) * 0.2)
 			camera.position = S.player
+		if args[i] == "--weapon" and i + 1 < args.size():
+			# dev: fit weapon N (index into EQUIPMENT.weapon) for renders
+			S.equipment["weapon"] = int(args[i + 1])
+			ship.compute()
 		if args[i] == "--fire":
 			var r: Dictionary = rocks.nearest(int(S.current), S.player, 5000.0)
+			if "--fire-big" in args:
+				# dev: a big rock that holds out for the whole capture
+				r = rocks.nearest(int(S.current), S.player, 5000.0, func(o): return float(o.size) >= 34.0 and not o.has("layers"))
+				r.max = float(r.max) * 40.0
+				r.hp = float(r.max) * 0.45
+				ship.target_id = int(r.id)
 			S.player = r.p + Vector2(float(r.size) + 50.0, 10.0)
 			S.facing = PI
 			camera.position = S.player
@@ -793,9 +805,9 @@ func reset_progress():
 
 # ---------------------------------------------------------------- effects
 
-func add_beam(a: Vector2, b: Vector2, col: Color, w: float, kind: String):
+func add_beam(a: Vector2, b: Vector2, col: Color, w: float, kind: String, own := false):
 	if beams.size() < 600:
-		beams.append([a, b, col, w, kind])
+		beams.append([a, b, col, w, kind, own])
 
 func add_shot(d: Dictionary):
 	if shots.size() < 300:
@@ -829,26 +841,29 @@ func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
 		part(p, dir * randf_range(8, 20), randf_range(0.5, 0.9), Color("#8a8590"), 3.0, 2)
 
 func fx_spark(p: Vector2, col: Color, power: float):
-	var n := clampi(int(log(power + 1.0)), 1, 4)
+	var n := clampi(int(log(power + 1.0)), 1, 2)
 	for i in range(n):
-		part(p, Vector2.from_angle(randf() * TAU) * randf_range(60, 220), randf_range(0.1, 0.3), col.lightened(0.5), 1.5, 1)
+		part(p, Vector2.from_angle(randf() * TAU) * randf_range(50, 160), randf_range(0.08, 0.22), col.lightened(0.5), 1.2, 1)
 	# molten glow where the beam bites
-	if randf() < 0.35:
-		part(p, Vector2.ZERO, 0.18, col.lightened(0.3), 5.0, 3)
+	if randf() < 0.2:
+		part(p, Vector2.ZERO, 0.15, col.lightened(0.3), 3.5, 3)
 
-func fx_explosion(p: Vector2, size: float, t: int):
-	var n := clampi(int(size * 0.8), 6, 50)
+## Rocks (rock = true) burst smaller: the voxel layer throws real cubes for
+## them, so the 2D chips, smoke and rings stay light and don't hide the view.
+func fx_explosion(p: Vector2, size: float, t: int, rock := false):
+	var k := 0.5 if rock else 1.0
+	var n := clampi(int(size * 0.8 * k), 4, 50)
 	for i in range(n):
 		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
 	# hot sparks flung outwards
-	for i in range(clampi(int(size * 0.3), 3, 16)):
+	for i in range(clampi(int(size * 0.3 * k), 2, 16)):
 		part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
 	# smoke that lingers after the flash
-	for i in range(clampi(int(size * 0.15), 2, 8)):
-		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45), 2)
+	for i in range(clampi(int(size * 0.15 * k), 1, 8)):
+		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45) * (0.7 if rock else 1.0), 2)
 	# fireball core, then the shockwave
-	rings.append({"p": p, "r": size * 0.2, "max": size * 0.9, "life": 0.28, "col": Color("#ffb347"), "fill": true})
-	rings.append({"p": p, "r": size * 0.4, "max": size * 1.8, "life": 0.45, "col": Color("#fff2c8")})
+	rings.append({"p": p, "r": size * 0.2, "max": size * (0.55 if rock else 0.9), "life": 0.28, "col": Color("#ffb347"), "fill": true})
+	rings.append({"p": p, "r": size * 0.4, "max": size * (1.2 if rock else 1.8), "life": 0.45 if not rock else 0.35, "col": Color("#fff2c8")})
 
 func shake(a: float):
 	shake_amt = minf(18.0, shake_amt + a * float(settings.get("shake", 1.0)) * (0.3 if settings.get("motion", false) else 1.0))
@@ -990,7 +1005,8 @@ func _process(dt: float):
 		input_dir = Vector2.ZERO
 		trigger = false
 		aim = false
-	sim_step(dt, trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
+	sim_step(dt * mfx.time_scale(dt), trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
+	mfx.step(dt)
 	update_camera(dt, S.velocity * 0.15)
 	save_t += dt
 	if save_t > 20.0:

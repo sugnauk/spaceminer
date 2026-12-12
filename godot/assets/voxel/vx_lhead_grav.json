@@ -1,0 +1,34 @@
+{
+ "name": "vx_lhead_grav",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 18,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    10.5,
+    0.0
+   ]
+  ],
+  "coils": [
+   [
+    9.0,
+    -5.1
+   ],
+   [
+    9.0,
+    5.1
+   ]
+  ],
+  "vents": [
+   [
+    -6.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}
