@@ -222,3 +222,22 @@ Code: `godot/src/jobs.gd`, generation in `economy.make_contract`, window `ui.bui
 - `godot/art.gd`: 19 small ASCII pixel grids, with rocks recoloured per mineral.
 - `godot/content.json`: 14 resources, 8 planets, 7 upgrade tracks, hulls, units, equipment, research and structures.
 - CI: `godot.yml` exports for Windows and Linux. `pages.yml` exports the Web build to GitHub Pages and keeps the classic HTML game at `/classic`.
+
+
+## v0.22 rework: space career game
+
+The plan and its milestones live in the project's planning doc. Every milestone is a module in `godot/src/` with its own save store (`stores.gd`) and talks to the others through the event bus (`bus.gd`). The checks are in `godot/src/tests_rework.gd` (run with `-- --smoke --rework-only`).
+
+| # | Milestone | Status | Module | Notes |
+|---|---|---|---|---|
+| M0 | Foundations | Verified | `bus.gd`, `stores.gd`, `save.gd`, `far_rocks.gd` | Event bus, domain stores, compressed save v7 with backup of the old file, four v0.21 fixture saves that must migrate (T). Zoomed-out batching: draw calls 2,716 → ~351 at zoom 0.12 (R). |
+| M1 | Universe | Verified | `universe.gd` | Home cluster open, security levels, a station per system, 2 seeded orbital sites per planet, lightspeed drive and drive fuel (T). |
+| M2 | Piloted combat | Verified | `pilot.gd` | Shield faces, power pips, subsystems, missiles/flares, site defenders and bounties, ambush, disable and strip, death, med bay and insurance (T). |
+| M3 | Law | Verified | `law.gd` | Wanted 0-5 per jurisdiction, witnesses and relays, fines, police, hunters, Gravelock prison with merits and escape (T). |
+| M4 | Contraband | Verified | `contraband.gd` | Lab stashes, crates, open hold vs shielded compartment, scans and evasion, Outer Rim black markets (T). |
+| M5 | Merchant | Verified | `merchant.gd`, `ui_career.gd` | Per-station commodities, saturation and recovery, events, aging price data, contracts with twists, insurance, warehouses (T). |
+| M6 | Miner | Verified | `plots.gd` | Survey grades, leases, contract plots, unlicensed mining, Cindrite (T). |
+| M7 | Salvager and crafting | Verified | `salvage.gd` | Derelict stripping with the salvage beam, black boxes, rare tech, blueprint-gated gear crafting (old saves keep all recipes) (T). |
+| M8 | Explorer | Verified | `explore.gd` | Charting replaces permits, scanner ping, signals, relics, colony ratings, data sales (T). |
+| M9 | Mercenary and pirate | Verified | `merc.gd` | Escorts, bounties, conflict zones and bonds, wingmen, traders, interdiction and boarding, Clan runners; classic 2D racing view removed (T). |
+| M10 | Balance and migration | Verified | | Early-game pacing checks pass on a fixed seed; home plots carry no grade bonus or Cindrite; v0.21 fixtures migrate and run (T). |

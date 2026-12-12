@@ -30,6 +30,17 @@ var tut_card: PanelContainer
 var tut_done_t := 0.0
 var strand_box: VBoxContainer
 var strand_btn: Button
+var claim_box: VBoxContainer
+var claim_lbl: Label
+var claim_btn: Button
+var pilot_lbl: Label
+var law_lbl: Label
+var prison_box: VBoxContainer
+var prison_lbl: Label
+var prison_btn: Button
+var fence_box: VBoxContainer
+var fence_btn: Button
+var comp_btn: Button
 var notes: VBoxContainer
 var banner: Label
 var banner_sub: Label
@@ -74,10 +85,10 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"], ["jobs", "Missions", "Z"]]
+	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -434,13 +445,13 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 ## Command hubs: one button each on the command bar; each hub's window shows
 ## only its own sub-tabs. The old per-window keys still open their sub-tab.
 const HUBS := [
-	["ship", "Ship", "U", ["upgrades", "shipyard"]],
+	["ship", "Ship", "U", ["upgrades", "shipyard", "career"]],
 	["fleet", "Fleet", "N", ["fleet", "military"]],
 	["industry", "Industry", "I", ["industry", "jobs"]],
 	["research", "Research", "T", ["research"]],
 	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
 	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
-	["exchange", "Exchange", "K", ["guide", "market"]],
+	["exchange", "Exchange", "K", ["guide", "market", "trade"]],
 ]
 var left_col: VBoxContainer
 var ledger: PanelContainer
@@ -489,7 +500,7 @@ func build_hud():
 	lv.add_child(ship_name)
 	ship_sub = lbl("", 8, C_DIM)
 	lv.add_child(ship_sub)
-	for k in [["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"]]:
+	for k in [["hull", "HULL", "#ff6a5a"], ["shield", "SHIELD", "#7fd3ff"], ["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"], ["energy", "ENERGY", "#56d8ff"], ["heat", "HEAT", "#ff6a2a"]]:
 		var l := lbl(k[1], 8, Color("#8fd8ff"))
 		l.add_theme_font_override("font", ui_caps)
 		l.custom_minimum_size.x = 62
@@ -500,6 +511,10 @@ func build_hud():
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bars[k[0]] = [b, v]
 		lv.add_child(hbox([l, b, v]))
+	pilot_lbl = lbl("", 8, C_DIM)
+	lv.add_child(pilot_lbl)
+	law_lbl = lbl("", 8, C_BAD)
+	lv.add_child(law_lbl)
 	hud_ship = lv
 	# tracker: pinned goals
 	tracker = hud_card()
@@ -666,6 +681,56 @@ func build_hud():
 	strand_box.add_child(strand_btn)
 	root.add_child(strand_box)
 	strand_box.hide()
+	# ship destroyed: insurance claim prompt
+	claim_box = VBoxContainer.new()
+	claim_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	claim_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	claim_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	claim_box.position.y += 70
+	claim_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var cl := title_lbl("SHIP DESTROYED", 32, C_BAD)
+	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	claim_box.add_child(cl)
+	claim_lbl = lbl("", 8, C_TEXT)
+	claim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	claim_box.add_child(claim_lbl)
+	claim_btn = btn("Expedite claim", func(): g.pilot.expedite(), false, "", 16)
+	claim_box.add_child(claim_btn)
+	root.add_child(claim_box)
+	claim_box.hide()
+	# Gravelock prison
+	prison_box = VBoxContainer.new()
+	prison_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	prison_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	prison_box.position.y += 90
+	prison_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var pt := title_lbl("GRAVELOCK PRISON", 16, C_BAD)
+	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prison_box.add_child(pt)
+	prison_lbl = lbl("", 8, C_TEXT)
+	prison_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prison_box.add_child(prison_lbl)
+	prison_btn = btn("Attempt escape", func(): g.law.try_escape(), false, "", 8)
+	prison_box.add_child(prison_btn)
+	root.add_child(prison_box)
+	prison_box.hide()
+	# Outer Rim black market (docked)
+	fence_box = VBoxContainer.new()
+	fence_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	fence_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	fence_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	fence_box.position.y -= 120
+	fence_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ft := lbl("BLACK MARKET", 8, C_GOLD)
+	ft.add_theme_font_override("font", ui_caps)
+	ft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fence_box.add_child(ft)
+	fence_btn = btn("Fence contraband", func(): g.contraband.sell_all(), false, "", 8)
+	fence_box.add_child(fence_btn)
+	comp_btn = btn("Fit shielded compartment", func(): g.contraband.buy_compartment(), false, "", 8)
+	fence_box.add_child(comp_btn)
+	root.add_child(fence_box)
+	fence_box.hide()
 	hint = lbl("", 8, C_DIM)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.position.y = -22
@@ -822,6 +887,36 @@ func refresh_hud():
 	hud_sub.text = str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP" + ("" if g.touch else "\nstock " + str(g.industry.stock_total()) + "/" + str(cap) + "  •  +" + g.fmt(g.royalty()) + "/s")
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
+	var pl = g.pilot
+	var claim: bool = pl.claim_pending()
+	set_bar("hull", g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()), ("CLAIM %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp())))
+	set_bar("shield", (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max()), "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
+	pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "")
+	var lt: Array = []
+	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text()]:
+		if t_ != "":
+			lt.append(t_)
+	law_lbl.text = "  ".join(lt)
+	var cb_ = g.contraband
+	fence_box.visible = cb_.black_market() and not jail_now()
+	if fence_box.visible:
+		fence_btn.visible = cb_.total() > 0
+		fence_btn.text = "Fence %d units: %s CR" % [cb_.total(), g.fmt(cb_.sale_value())]
+		var lv_ := int(cb_.st().compartment) + 1
+		comp_btn.visible = lv_ < cb_.COMPARTMENT.size()
+		if comp_btn.visible:
+			comp_btn.text = "Fit shielded compartment (%d units): %s CR" % [cb_.COMPARTMENT[lv_], g.fmt(cb_.COMPARTMENT_PRICE[lv_])]
+	law_lbl.visible = law_lbl.text != ""
+	var jail: bool = g.law.in_prison()
+	prison_box.visible = jail and not (front != null and front.title_active())
+	if jail:
+		var pr: Dictionary = g.law.st().prison
+		prison_lbl.text = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d" % [int(g.law.sentence()) / 60, int(g.law.sentence()) % 60, int(g.law.MERIT_SECONDS), int(pr.get("merits", 0))]
+		prison_btn.visible = pr.get("kit", false)
+	claim_box.visible = claim and not (front != null and front.title_active())
+	if claim:
+		claim_lbl.text = "Your cargo is lost. You woke in the med bay at %s.\nThe insurer delivers a replacement hull in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))]
+		claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
 	set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
 	set_bar("energy", float(S.energy) / maxf(1.0, float(st.capacitor)), str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
 	set_bar("heat", float(S.heat) / maxf(1.0, float(st.heat_cap)), "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
@@ -899,6 +994,9 @@ func font_col(c: Control, col: Color):
 	if not c.has_meta("font_col") or c.get_meta("font_col") != col:
 		c.set_meta("font_col", col)
 		c.add_theme_color_override("font_color", col)
+
+func jail_now() -> bool:
+	return g.law.in_prison()
 
 func set_bar(k: String, v: float, text: String):
 	var b: Bar = bars[k][0]
@@ -1247,7 +1345,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements"}
+		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -1281,6 +1379,8 @@ func refresh():
 		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
+		"trade": g.career_ui.build_trade(body)
+		"career": g.career_ui.build_career(body)
 	await get_tree().process_frame
 	scroll.scroll_vertical = keep
 
@@ -2256,19 +2356,15 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(lbl("You are here.", 8, C_ACC))
 	elif open:
 		if si == here:
-			side.add_child(btn("Travel here", func():
+			var ll: String = g.universe.travel_lock(pi)
+			side.add_child(btn("Lightspeed here (%d drive fuel)" % int(g.universe.drive_cost(pi)), func():
 				close()
-				if g.scenes:
-					g.scenes.jump(pi)
-				else:
-					g.travel(pi), false, "", 16))
+				g.universe.go(pi), ll != "", ll, 16))
 		else:
 			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
 			side.add_child(btn("Jump here", func():
 				close()
 				g.galaxy.jump(si, pi), tl != "", tl, 16))
-	elif g.db.is_home(si):
-		side.add_child(lbl("Locked: clear 40% of the previous ring.", 8, C_BAD))
 	else:
 		side.add_child(lbl("Locked: buy this system's jump permit.", 8, C_BAD))
 	if not open:
@@ -2562,19 +2658,12 @@ func build_racing():
 	var RS = preload("res://src/race_sim.gd")
 	var c: Dictionary = RS.career(g.S)
 	var R: Dictionary = RS.money(g.S)
-	body.add_child(wrap_lbl("Every ship you fly is a remote drone. On the racing circuit you pilot a small, nimble racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, C_DIM, 640))
+	body.add_child(wrap_lbl("Station racing event: you take the controls of a small, nimble remote racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, C_DIM, 640))
 	body.add_child(spacer(6))
 	body.add_child(header(RS.COURSE_NAME.to_upper() + "  //  %d LAPS" % RS.LAPS))
 	body.add_child(lbl("Entry fee " + g.fmt(R.fee) + " CR   •   Prizes  1st " + g.fmt(R.prizes[0]) + "  2nd " + g.fmt(R.prizes[1]) + "  3rd " + g.fmt(R.prizes[2]) + " CR", 8, C_GOLD))
 	body.add_child(lbl("Stakes grow with your corporation's earnings: currently x%.1f of the rookie purse" % float(R.k), 8, C_DIM))
 	body.add_child(lbl("Missed hoop: +%.1f s   •   Hoops refill boost   •   Three hard impacts destroy the drone" % RS.MISS_PENALTY, 8, C_DIM))
-	var classic: bool = str(g.settings.get("race_view", "3d")) == "classic"
-	var flip := func():
-		g.settings.race_view = "3d" if classic else "classic"
-		g.saver.save_settings()
-		refresh()
-	body.add_child(hbox([lbl("Race view: " + ("Classic (sprite-scaled)" if classic else "3D voxel"), 8, C_TEXT),
-		btn("Switch to " + ("3D" if classic else "classic"), flip, false, "The classic view is lighter on slow devices.")]))
 	body.add_child(spacer(6))
 	body.add_child(lbl("Racing drones in your hangar: %d" % int(c.drones), 16, C_TEXT if int(c.drones) > 0 else C_BAD))
 	var can_buy: bool = float(g.S.credits) >= float(R.drone)

@@ -1,0 +1,448 @@
+extends RefCounted
+## Merchant career (rework milestone 5): commodity trading between stations.
+##
+##  * Commodities: eight legal goods, separate from ore. Every station
+##    produces three (it sells them cheap) and consumes three (it buys them
+##    dear); the rest it does not trade. Which ones is seeded per system.
+##  * Prices move: buying drains a station's stock and raises its price,
+##    selling floods its demand and lowers its price; both recover over about
+##    fifteen minutes. Station events (shortages, gluts) push prices further.
+##  * You only know a station's prices from your last visit: the trade
+##    terminal shows how old each reading is. Data older than 30 minutes is
+##    marked stale.
+##  * Freight hold: your ship's cargo rating in units of freight, separate
+##    from the ore hold. Bigger hulls carry more.
+##  * Cargo contracts: haul a load from this station to another one. Twists:
+##    rush (a timer, pays more), fragile (hull damage cuts the pay), ambush
+##    (raiders wait at the drop) and hidden (the load is laced with
+##    contraband: pays best, and a scan will find it).
+##  * Cargo insurance: 6% of the hold's value; if you die, 80% is refunded.
+##  * Warehouses: store freight at any station (500 units each).
+##  * Automated routes are the freighter routes in trade.gd.
+##
+## State: S.merchant (store).
+
+var g
+var store_key := "merchant"
+
+const GOODS := {
+	"food": {"name": "Hydroponic food", "price": 22.0},
+	"water": {"name": "Water ice", "price": 14.0},
+	"meds": {"name": "Medical supplies", "price": 64.0},
+	"parts": {"name": "Machine parts", "price": 48.0},
+	"coolant": {"name": "Reactor coolant", "price": 38.0},
+	"plating": {"name": "Hull plating", "price": 56.0},
+	"textiles": {"name": "Luxury textiles", "price": 90.0},
+	"cores": {"name": "Data cores", "price": 120.0},
+}
+const ORDER := ["food", "water", "meds", "parts", "coolant", "plating", "textiles", "cores"]
+const STOCK := 400.0              # a producer's full stock
+const RECOVER := 900.0            # seconds for prices to settle back
+const STALE := 1800.0
+const WAREHOUSE := 500
+const INSURE_RATE := 0.06
+const INSURE_REFUND := 0.8
+const OFFERS := 4
+const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden"]
+const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7}
+const TWIST_TEXT := {"": "", "rush": "RUSH: deliver within the time limit", "fragile": "FRAGILE: hull damage cuts the pay",
+	"ambush": "Reports of raiders near the drop", "hidden": "No questions asked: don't get scanned"}
+const RUSH_TIME := 420.0
+const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25}
+
+var rng := RandomNumberGenerator.new()
+var market_cache := {}            # si -> {produces: [], consumes: []}
+var tick := 0.0
+var docked_si := -1
+
+func _init(game):
+	g = game
+	rng.seed = 2468
+
+func connect_bus():
+	g.bus.ship_destroyed.connect(_on_destroyed)
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"hold": {}, "paid": {}, "markets": {}, "seen": {}, "events": {}, "offers": {}, "jobs": [],
+		"warehouses": {}, "insured": 0.0, "next_id": 1, "profit": 0.0, "delivered": 0, "event_t": 120.0}
+
+func store_migrate(_s: Dictionary, _from_version: int):
+	pass
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+# ---------------------------------------------------------------- markets
+
+## What a system's station produces and consumes (seeded).
+func profile(si: int) -> Dictionary:
+	if market_cache.has(si):
+		return market_cache[si]
+	var r := RandomNumberGenerator.new()
+	r.seed = si * 7717 + 31
+	var pool: Array = ORDER.duplicate()
+	for i in range(pool.size() - 1, 0, -1):
+		var j := r.randi_range(0, i)
+		var t = pool[i]
+		pool[i] = pool[j]
+		pool[j] = t
+	var noise := {}
+	for k in ORDER:
+		noise[k] = r.randf_range(0.9, 1.1)
+	var p := {"produces": pool.slice(0, 3), "consumes": pool.slice(3, 6), "noise": noise}
+	market_cache[si] = p
+	return p
+
+## Live state of a station's market: {stock {k}, demand {k}}; demand
+## counts units sold there recently.
+func market(si: int) -> Dictionary:
+	var m: Dictionary = st().markets
+	var key := str(si)
+	if not m.has(key):
+		var stock := {}
+		var demand := {}
+		for k in profile(si).produces:
+			stock[k] = STOCK
+		for k in profile(si).consumes:
+			demand[k] = 0.0
+		m[key] = {"stock": stock, "demand": demand}
+	return m[key]
+
+func event_mult(si: int, k: String) -> float:
+	var e: Dictionary = st().events.get(str(si), {})
+	if e.is_empty() or str(e.res) != k:
+		return 1.0
+	return float(EVENTS.get(str(e.kind), 1.0))
+
+## Price the station sells to you at (0 = it does not sell this).
+func buy_price(si: int, k: String) -> float:
+	var pr := profile(si)
+	if not pr.produces.has(k):
+		return 0.0
+	var stock := float(market(si).stock.get(k, STOCK))
+	var scarce := 1.0 + 0.6 * (1.0 - stock / STOCK)
+	return roundf(float(GOODS[k].price) * 0.75 * float(pr.noise[k]) * scarce * event_mult(si, k) * 10.0) / 10.0
+
+## Price the station pays you (0 = it does not buy this).
+func sell_price(si: int, k: String) -> float:
+	var pr := profile(si)
+	if not pr.consumes.has(k):
+		return 0.0
+	var dem := float(market(si).demand.get(k, 0.0))
+	var sat := clampf(1.0 - dem / 600.0, 0.55, 1.0)
+	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * sat * event_mult(si, k) * 10.0) / 10.0
+
+# ------------------------------------------------------------------ docking
+
+func docked() -> bool:
+	return g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
+
+func here_si() -> int:
+	return g.db.system_of(int(g.S.current))
+
+## Record what you can see at the station you are docked at.
+func observe(si: int):
+	var prices := {}
+	for k in ORDER:
+		prices[k] = [buy_price(si, k), sell_price(si, k)]
+	st().seen[str(si)] = {"t": float(g.S.play_time), "prices": prices}
+
+## Last known prices at a station: {t, age, stale, prices} or {}.
+func known(si: int) -> Dictionary:
+	var s: Dictionary = st().seen.get(str(si), {})
+	if s.is_empty():
+		return {}
+	var age := float(g.S.play_time) - float(s.t)
+	return {"t": s.t, "age": age, "stale": age > STALE, "prices": s.prices}
+
+# -------------------------------------------------------------- freight hold
+
+func hold_cap() -> int:
+	return int(g.ship.st.get("cap", 40))
+
+func used() -> int:
+	var n := 0
+	for k in st().hold:
+		n += int(st().hold[k])
+	for j in st().jobs:
+		n += int(j.n)
+	return n
+
+func room() -> int:
+	return maxi(0, hold_cap() - used())
+
+func buy(k: String, n: int) -> int:
+	if not docked():
+		return 0
+	var si := here_si()
+	var p := buy_price(si, k)
+	if p <= 0.0:
+		return 0
+	var mk := market(si)
+	var got := 0
+	var spent := 0.0
+	while got < n and room() > 0 and float(mk.stock[k]) >= 1.0 and float(g.S.credits) >= buy_price(si, k):
+		var u := buy_price(si, k)
+		g.S.credits = float(g.S.credits) - u
+		spent += u
+		mk.stock[k] = float(mk.stock[k]) - 1.0
+		st().hold[k] = int(st().hold.get(k, 0)) + 1
+		got += 1
+	if got > 0:
+		st().paid[k] = float(st().paid.get(k, 0.0)) + spent
+		observe(si)
+	return got
+
+func sell(k: String, n: int) -> float:
+	if not docked():
+		return 0.0
+	var si := here_si()
+	if sell_price(si, k) <= 0.0:
+		return 0.0
+	var have := int(st().hold.get(k, 0))
+	n = mini(n, have)
+	if n <= 0:
+		return 0.0
+	var mk := market(si)
+	var got := 0.0
+	for i in range(n):
+		got += sell_price(si, k)
+		mk.demand[k] = float(mk.demand[k]) + 1.0
+	var avg := float(st().paid.get(k, 0.0)) / maxf(1.0, float(have))
+	st().paid[k] = maxf(0.0, float(st().paid.get(k, 0.0)) - avg * n)
+	st().hold[k] = have - n
+	if int(st().hold[k]) <= 0:
+		st().hold.erase(k)
+		st().paid.erase(k)
+	g.earn(got)
+	st().profit = float(st().profit) + got - avg * n
+	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": str(si), "res": k, "amount": n, "credits": got, "illegal": false})
+	observe(si)
+	return got
+
+func hold_value() -> float:
+	var v := 0.0
+	for k in st().hold:
+		v += float(GOODS[k].price) * int(st().hold[k])
+	return v
+
+## Insure what is in the hold right now.
+func insure() -> bool:
+	var v := hold_value()
+	var fee := roundf(v * INSURE_RATE)
+	if v <= 0.0 or float(g.S.credits) < fee:
+		return false
+	g.S.credits = float(g.S.credits) - fee
+	st().insured = v
+	g.notify("Cargo insured for %s CR" % g.fmt(v), Color("#8fe07a"))
+	return true
+
+# --------------------------------------------------------------- warehouses
+
+func warehouse(si: int) -> Dictionary:
+	var w: Dictionary = st().warehouses
+	if not w.has(str(si)):
+		w[str(si)] = {}
+	return w[str(si)]
+
+func stored(si: int) -> int:
+	var n := 0
+	var w := warehouse(si)
+	for k in w:
+		n += int(w[k])
+	return n
+
+func store_goods(k: String, n: int) -> int:
+	if not docked():
+		return 0
+	var si := here_si()
+	n = mini(mini(n, int(st().hold.get(k, 0))), WAREHOUSE - stored(si))
+	if n <= 0:
+		return 0
+	var w := warehouse(si)
+	w[k] = int(w.get(k, 0)) + n
+	st().hold[k] = int(st().hold[k]) - n
+	if int(st().hold[k]) <= 0:
+		st().hold.erase(k)
+	return n
+
+func take_goods(k: String, n: int) -> int:
+	if not docked():
+		return 0
+	var w := warehouse(here_si())
+	n = mini(mini(n, int(w.get(k, 0))), room())
+	if n <= 0:
+		return 0
+	w[k] = int(w[k]) - n
+	if int(w[k]) <= 0:
+		w.erase(k)
+	st().hold[k] = int(st().hold.get(k, 0)) + n
+	return n
+
+# ---------------------------------------------------------------- contracts
+
+## Systems with a station you can reach (open), other than `si`.
+func destinations(si: int) -> Array:
+	var out: Array = []
+	for s2 in range(g.db.systems.size()):
+		if s2 != si and g.progress.system_open(s2):
+			out.append(s2)
+	return out
+
+func offers(si: int) -> Array:
+	var o: Dictionary = st().offers
+	if not o.has(str(si)) or o[str(si)].is_empty():
+		o[str(si)] = []
+		var dests := destinations(si)
+		if dests.is_empty():
+			return o[str(si)]
+		for i in range(OFFERS):
+			o[str(si)].append(make_offer(si, dests[rng.randi() % dests.size()]))
+	return o[str(si)]
+
+func make_offer(from_si: int, to_si: int) -> Dictionary:
+	var k: String = ORDER[rng.randi() % ORDER.size()]
+	var n := rng.randi_range(8, 30)
+	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
+	var tw: String = TWISTS[rng.randi() % TWISTS.size()]
+	var pay := roundf((350.0 + 260.0 * hops + n * float(GOODS[k].price) * 0.35) * float(TWIST_PAY[tw]) / 10.0) * 10.0
+	var id := int(st().next_id)
+	st().next_id = id + 1
+	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops}
+
+func accept(id: int) -> bool:
+	if not docked():
+		return false
+	var si := here_si()
+	var list: Array = offers(si)
+	for o in list:
+		if int(o.id) == id:
+			if room() < int(o.n):
+				g.notify("Not enough room in your freight hold", Color("#ff8a4a"))
+				return false
+			list.erase(o)
+			var j: Dictionary = o.duplicate()
+			j.t0 = float(g.S.play_time)
+			j.hull0 = g.combat.flag_hp()
+			j.dmg = 0.0
+			st().jobs.append(j)
+			if str(j.twist) == "hidden":
+				g.contraband.add("starsalt", 4)
+			g.bus.emit_event("contract", {"id": "haul:%d" % id, "kind": "haul", "state": "accepted"})
+			g.notify("Contract accepted: %d %s to %s" % [int(j.n), str(GOODS[j.res].name), g.universe.station_name(int(j.to))], Color("#8fe07a"))
+			return true
+	return false
+
+func time_left(j: Dictionary) -> float:
+	if str(j.twist) != "rush":
+		return INF
+	return RUSH_TIME - (float(g.S.play_time) - float(j.t0))
+
+## Pay for a delivered contract (fragile loads lose pay with damage).
+func payout(j: Dictionary) -> float:
+	var p := float(j.pay)
+	if str(j.twist) == "fragile":
+		p *= clampf(1.0 - float(j.dmg) / maxf(1.0, g.combat.flag_max()) * 1.5, 0.3, 1.0)
+	return roundf(p)
+
+func fail(j: Dictionary, why: String):
+	st().jobs.erase(j)
+	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed"})
+	g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
+
+func step_jobs():
+	var si := here_si()
+	var at := docked()
+	for j in st().jobs.duplicate():
+		if time_left(j) <= 0.0:
+			fail(j, "out of time")
+			continue
+		# fragile: track hull lost since pickup
+		var hp: float = g.combat.flag_hp()
+		if hp < float(j.hull0):
+			j.dmg = float(j.dmg) + float(j.hull0) - hp
+		j.hull0 = hp
+		if str(j.twist) == "ambush" and not j.get("sprung", false) and int(g.S.current) == g.universe.station_planet(int(j.to)) and not at:
+			j.sprung = true
+			g.pilot.ambush_t = 2.0
+		if at and int(j.to) == si:
+			var pay := payout(j)
+			g.earn(pay)
+			st().jobs.erase(j)
+			st().delivered = int(st().delivered) + 1
+			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done"})
+			g.notify("Delivered %d %s: +%s CR" % [int(j.n), str(GOODS[j.res].name), g.fmt(pay)], Color("#8fe07a"))
+
+# ------------------------------------------------------------------- death
+
+func _on_destroyed(info: Dictionary):
+	if str(info.get("who", "")) != "player":
+		return
+	var s := st()
+	var lost := hold_value()
+	if float(s.insured) > 0.0 and lost > 0.0:
+		var refund := roundf(minf(lost, float(s.insured)) * INSURE_REFUND)
+		g.earn(refund)
+		g.notify("Cargo insurance paid out %s CR" % g.fmt(refund), Color("#8fe07a"))
+	s.hold = {}
+	s.paid = {}
+	s.insured = 0.0
+	for j in s.jobs.duplicate():
+		fail(j, "cargo lost with your ship")
+
+# -------------------------------------------------------------------- step
+
+func step(dt: float):
+	tick += dt
+	if tick < 1.0:
+		return
+	var dt1 := tick
+	tick = 0.0
+	var s := st()
+	# markets recover
+	for key in s.markets:
+		var mk: Dictionary = s.markets[key]
+		for k in mk.stock:
+			mk.stock[k] = minf(STOCK, float(mk.stock[k]) + STOCK * dt1 / RECOVER)
+		for k in mk.demand:
+			mk.demand[k] = maxf(0.0, float(mk.demand[k]) - 600.0 * dt1 / RECOVER)
+	# station events come and go
+	s.event_t = float(s.event_t) - dt1
+	for key in s.events.keys():
+		if float(g.S.play_time) > float(s.events[key].until):
+			s.events.erase(key)
+	if float(s.event_t) <= 0.0:
+		s.event_t = rng.randf_range(180.0, 360.0)
+		var open := destinations(-1)
+		if not open.is_empty():
+			var si: int = open[rng.randi() % open.size()]
+			var kinds: Array = EVENTS.keys()
+			var kind: String = kinds[rng.randi() % kinds.size()]
+			var pr := profile(si)
+			var pool: Array = pr.consumes if kind != "glut" else pr.produces
+			s.events[str(si)] = {"kind": kind, "res": pool[rng.randi() % pool.size()], "until": float(g.S.play_time) + rng.randf_range(600.0, 1200.0)}
+	var at := docked()
+	if at:
+		var si := here_si()
+		observe(si)
+		if docked_si != si:
+			docked_si = si
+			if s.offers.has(str(si)) and s.offers[str(si)].size() < 2:
+				s.offers.erase(str(si))
+	else:
+		docked_si = -1
+	step_jobs()
+
+func event_text(si: int) -> String:
+	var e: Dictionary = st().events.get(str(si), {})
+	if e.is_empty():
+		return ""
+	return "%s: %s" % [str(e.kind).capitalize(), str(GOODS[e.res].name)]
+
+func hud_text() -> String:
+	var n := used()
+	if n <= 0:
+		return ""
+	return "FREIGHT %d/%d%s" % [n, hold_cap(), ("  JOBS %d" % st().jobs.size()) if not st().jobs.is_empty() else ""]

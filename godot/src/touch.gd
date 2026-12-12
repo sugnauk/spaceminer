@@ -39,6 +39,9 @@ func buttons() -> Array:
 		["boost", "BOOST", Vector2(W - 146, H - 40), 25.0, true],
 		["unload", "DROP", Vector2(W - 140, H - 108), 23.0, true],
 		["home", "HOME", Vector2(W - 60, H - 146), 23.0, false],
+		["missile", "MSL", Vector2(W - 216, H - 40), 20.0, false],
+		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
+		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
 	]
 	# small square buttons in two columns under the minimap
 	var small := [["cmd", "CMD"], ["map", "MAP"], ["menu", "MENU"], ["overlay", "INFO"], ["zoom_in", "+"], ["zoom_out", "-"]]
@@ -180,6 +183,9 @@ func release_all():
 func tap(id: String):
 	match id:
 		"home": g.return_home()
+		"missile": g.pilot.fire_missile()
+		"flares": g.pilot.drop_flares()
+		"ping": g.explore.ping()
 		"cmd": g.ui.toggle("command")
 		"map": g.ui.toggle("galaxy")
 		"menu": g.ui.escape()

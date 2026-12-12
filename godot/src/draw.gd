@@ -146,7 +146,8 @@ func draw_world(node):
 	for r in w.rocks:
 		if visible(r.p, float(r.size) * 1.3) and not behind(r.p):
 			if vw:
-				rock_bars(r)
+				if float(r.hp) < float(r.max) * 0.999 or r.has("layers"):
+					rock_bars(r)
 			else:
 				draw_rock(r, tone)
 	for u in w.units:
@@ -173,6 +174,11 @@ func draw_world(node):
 		draw_foreground(vs)
 		draw_near_rocks(vs)
 	g.discoveries.draw(self, wi)
+	g.universe.draw(self, wi)
+	g.pilot.draw(self, wi)
+	g.contraband.draw(self, wi)
+	g.salvage.draw(self, wi)
+	g.explore.draw(self, wi)
 	g.jobs.draw(self, wi)
 	draw_labels(w, wi)
 	if g.overlay:

@@ -237,6 +237,10 @@ func jump(si: int, pi := -1) -> bool:
 		pi = entry_planet(si)
 	if pi < 0 or route(here, si).is_empty():
 		return false
+	# the player's own trips burn drive fuel (universe.gd); tests drive the
+	# tunnel directly
+	if g.get("universe") != null and not g.smoke:
+		return g.universe.go(pi)
 	if g.scenes and g.scenes.has_method("jump"):
 		return g.scenes.jump(pi)
 	return g.travel(pi)
@@ -248,7 +252,12 @@ func jump(si: int, pi := -1) -> bool:
 ## you hold at least half the ring sectors of its reached planets.
 func owner(si: int) -> String:
 	if g.db.is_home(si):
-		return "player" if g.progress.system_open(si) else ""
+		# the rework opens the whole home cluster from the start, so being able
+		# to fly there no longer means you hold it: Kepler Reach is yours, the
+		# rest are yours once you hold half their sectors
+		if si == 0:
+			return "player"
+		return "player" if g.progress.system_open(si) and player_sector_share(si) >= 0.5 else ""
 	var s := state()
 	var o := str(s.owner.get(str(si), ""))
 	if o == "player" or o == "":
@@ -379,6 +388,7 @@ func nearest_exchange(si: int) -> int:
 ## every planet of a free-port system has one beside its hub, and Terra keeps
 ## the home cluster's starting trading post so shops are open from minute one.
 func exchange_spots(wi: int) -> Array:
-	if wi == 0 or archetype(system_of(wi)) == "commercial":
+	var u = g.get("universe")
+	if (u != null and u.has_station(wi)) or wi == 0 or archetype(system_of(wi)) == "commercial":
 		return [Vector2(-560, -110)]
 	return []

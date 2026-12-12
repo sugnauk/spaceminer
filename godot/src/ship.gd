@@ -146,6 +146,10 @@ func fly(dir: Vector2, dt: float):
 		if not st.free_boost:
 			S.energy = float(S.energy) - 25.0 * dt
 	accel *= brownout_factor()
+	if g.get("pilot") != null:
+		var em: float = g.pilot.engine_mult()
+		accel *= em
+		top *= lerpf(1.0, em, 0.5)
 	var turn_rate := float(st.turn) * 1.6 / sqrt(mass_now() / 12.0)
 	var facing := float(S.facing)
 	var want_face := facing
@@ -211,9 +215,13 @@ func fly(dir: Vector2, dt: float):
 const BORDER_MARGIN := 1400.0
 
 func border() -> float:
+	if g.get("law") != null and g.law.in_prison():
+		return g.law.YARD_RADIUS
 	return float(g.rocks.ring(int(g.S.current)).out) + BORDER_MARGIN
 
 func border_centre() -> Vector2:
+	if g.get("law") != null and g.law.in_prison():
+		return g.law.yard()
 	return g.rocks.ring(int(g.S.current)).c
 
 var border_hit := 0.0      # 1 on contact, fades; drives the shimmer

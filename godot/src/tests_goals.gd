@@ -162,8 +162,15 @@ func test_upgrade_mats():
 
 func test_goal_plan():
 	g.S.research["steel"] = true
+	# home systems start open in the rework; close one again to exercise the
+	# planner on its (old) permit recipe
+	ok(g.goals.plan("permit:1").is_empty(), "open home systems need no permit goal")
+	g.S.permits.erase("1")
+	g.goals.cache = {}
 	var p: Dictionary = g.goals.plan("permit:1")
-	ok(not p.is_empty(), "the next home system has a permit goal")
+	g.S.permits["1"] = true
+	g.goals.cache = {}
+	ok(not p.is_empty(), "a closed system has a permit goal")
 	var steel := idx("Steel")
 	var found := false
 	for n in p.items:
