@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.21.1 (2026-12-12)
+
+- Cargo pods on the far side of your ship now sit behind the hull instead of showing through it when you turn.
+- Their gravity-clamp glow no longer shines through the hull either.
+
 ## v0.21.0 (2026-12-12)
 
 - Docking at a trade exchange is now a procedure: the station grants you one of four hangar bays and the autopilot flies you in while the hangar loads, so there's no loading screen.
