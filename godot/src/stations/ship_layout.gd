@@ -271,8 +271,8 @@ func build(_room, fill := 0.5):
 		for c in range(c0, c1 + 1):
 			if absf(c + 0.5 - cc) < 0.6:
 				props.append(["vx_int_bulkhead", tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
-				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(7, 6)))
-				solids.append(Rect2(tile(c + 1, r) - Vector2(7, 3), Vector2(7, 6)))
+				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
+				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
 			else:
 				props.append(["vx_int_hull_ew", tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
@@ -354,7 +354,9 @@ func furnish(r0: int, r1: int, items: Array, every := 2) -> Array:
 				var f: Array = FIT[queue[i]]
 				var w: int = f[0]
 				var rr: int = f[1]
-				if x + w <= run and rr <= maxi(hgt, 1) and r + rr - 1 <= r1:
+				# deep fittings stand against the hull so they never wall off
+				# the walkway in front of the others
+				if x + w <= run and rr <= maxi(hgt, 1) and r + rr - 1 <= r1 and (rr == 1 or x == 0):
 					place(str(queue[i]), side, x, r)
 					x += w
 					queue.remove_at(i)

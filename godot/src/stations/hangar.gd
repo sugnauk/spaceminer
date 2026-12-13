@@ -514,6 +514,7 @@ func ramp_low() -> Vector2:
 func setup_bots():
 	if g == null or g.get("hold") == null:
 		return
+	g.hold.settle()                     # after a hull change
 	var n := 2
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	if ShipLayout.size_rank(str(h.get("cls", "M"))) >= 2:

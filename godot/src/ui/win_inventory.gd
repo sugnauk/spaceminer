@@ -136,6 +136,7 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 
 func build_hold(box: VBoxContainer, after: Callable, width: float):
 	var ho = g.hold
+	ho.settle()
 	var lay: Dictionary = ho.layout()
 	box.add_child(ui.header("Cargo hold  //  %d cells" % int(lay.cells)))
 	box.add_child(ui.wrap_lbl("Each cell holds %d units. Goods ride in 1x1, 1x2 and 2x2 crates; loader robots carry them on and off when you dock." % ho.cell_units(), 8, ui.C_DIM, width))
