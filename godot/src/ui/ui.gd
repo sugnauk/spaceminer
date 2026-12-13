@@ -658,6 +658,10 @@ func open(t: String):
 			gmap.planet = int(g.S.current)
 	if not win.visible:
 		g.audio.play("ui_open", Vector2.ZERO, -4.0)
+		if not g.settings.get("motion", false) and not g.smoke:
+			# a quick wrist-up fade; Reduced motion makes it a cut
+			win.modulate.a = 0.0
+			win.create_tween().tween_property(win, "modulate:a", 1.0, 0.15)
 	tab = dest
 	hub.shown(dest)
 	win.show()

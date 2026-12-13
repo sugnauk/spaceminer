@@ -5246,7 +5246,7 @@ func test_hub_apps():
 		ui.open("c_active")
 		ok(ui.body.find_children("*", "Button", true, false).size() > 2, "the Active tab builds with its actions")
 		g.ground.abandon()
-		ca.tracker_lines()
+		ca.tracker_lines(true)
 		ok(ca.st().pins.is_empty(), "a finished job drops off the tracker")
 	ui.close()
 	# the old boards are filtered views of the list

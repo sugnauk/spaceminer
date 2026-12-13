@@ -270,6 +270,7 @@ func pinned(key: String) -> bool:
 	return st().pins.has(key)
 
 func toggle_pin(key: String):
+	_lines_ms = -100000
 	var p: Array = st().pins
 	if p.has(key):
 		p.erase(key)
@@ -278,11 +279,23 @@ func toggle_pin(key: String):
 		while p.size() > MAX_PINS:
 			p.pop_front()
 
-## Pinned jobs for the HUD's objective tracker: [colour, title, where].
-func tracker_lines() -> Array:
-	var out: Array = []
+## Pinned jobs for the HUD's objective tracker: [colour, title, reward].
+## The HUD asks 10 times a second, so the answer is kept for a second.
+var _lines: Array = []
+var _lines_ms := -100000
+
+func tracker_lines(fresh := false) -> Array:
 	if st().pins.is_empty():
-		return out
+		return []
+	var now := Time.get_ticks_msec()
+	if not fresh and now - _lines_ms < 1000:
+		return _lines
+	_lines_ms = now
+	_lines = _tracker_lines()
+	return _lines
+
+func _tracker_lines() -> Array:
+	var out: Array = []
 	var by := {}
 	for e in entries():
 		by[e.key] = e

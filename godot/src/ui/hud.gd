@@ -350,7 +350,13 @@ func update_tracker():
 	# an active job comes first, then goal chains, then other jobs
 	var con = g.S.get("contracts", {})
 	var jobs: Array = con.get("active", []) if typeof(con) == TYPE_DICTIONARY else []
-	if not jobs.is_empty():
+	# v0.28: jobs pinned in the Wristlink's Contracts app come first
+	if g.get("contracts_app") != null:
+		for p in g.contracts_app.tracker_lines():
+			if rows.size() < 3:
+				rows.append(p)
+	var pinned := rows.map(func(r): return str(r[1]))
+	if not jobs.is_empty() and rows.size() < 3 and not pinned.has(str(jobs[0].get("text", "Job"))):
 		rows.append([ui.C_GOLD, str(jobs[0].get("text", "Job")), g.jobs.where_text(jobs[0])])
 	var gl = g.get("goals")
 	if gl != null and gl.has_method("tracker_lines"):
