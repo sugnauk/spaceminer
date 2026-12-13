@@ -421,11 +421,21 @@ func _surface(n: Node) -> Dictionary:
 	var m: Dictionary = n.map
 	var W := int(m.w)
 	var H := int(m.h)
-	var rect := Rect2(0, 0, W * T, H * T)
-	var r := Raster.new(rect)
 	var lv: PackedByteArray = m.lv
 	var surf: PackedByteArray = m.surf
 	var block: PackedByteArray = m.block
+	# crop to the ground you can walk (the ridge and edges are scenery)
+	var lo := Vector2i(W, H)
+	var hi := Vector2i(-1, -1)
+	for y in range(H):
+		for x in range(W):
+			if block[y * W + x] == 0:
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, y))
+	var rect := Rect2(0, 0, W * T, H * T)
+	if hi.x >= lo.x:
+		rect = Rect2(Vector2(lo - Vector2i(1, 1)) * T, Vector2(hi - lo + Vector2i(3, 3)) * T).intersection(rect)
+	var r := Raster.new(rect)
 	var edge := 3
 	for y in range(H):
 		for x in range(W):

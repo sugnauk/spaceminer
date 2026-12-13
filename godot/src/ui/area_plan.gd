@@ -55,7 +55,9 @@ static func draw_plan(ci: CanvasItem, g, info: Dictionary, fi: int, view: Rect2,
 						var tr: bool = m.tracked
 						var r0 := (7.0 + 2.0 * sin(t * 5.0)) if tr else 5.0
 						mk.diamond(ci, mp, r0, mk.MISSION if tr else m.col, true)
-	# points of interest
+	# points of interest: every icon first (and kept clear), then their labels
+	var tags: Array = []
+	var icons: Array = []
 	for poi in f.pois:
 		var pp: Vector2 = poi.p
 		var c: Vector2 = to.call(pp)
@@ -69,10 +71,19 @@ static func draw_plan(ci: CanvasItem, g, info: Dictionary, fi: int, view: Rect2,
 		if minor:
 			r = 4.0
 		_icon(ci, c, r, str(poi.kind), col)
+		icons.append(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0))
 		if poi.has("tag"):
-			_label(ci, font, fsz - (2 if big else 1), str(poi.tag), c + Vector2(0, r + fsz * 0.75), col.lerp(Color.WHITE, 0.3), dst, placed, 0)
+			tags.append([str(poi.tag), c + Vector2(0, r + fsz * 0.75), col, 0, fsz - (2 if big else 1)])
 		elif big and not minor:
-			_label(ci, font, fsz - 2, str(poi.name), c + Vector2(r + 4, 0), col.lerp(Color.WHITE, 0.3), dst, placed, 1)
+			tags.append([str(poi.name), c + Vector2(r + 4, 0), col, 1, fsz - 2])
+	placed.append_array(icons)
+	for tg in tags:
+		var lc: Color = (tg[2] as Color).lerp(Color.WHITE, 0.3)
+		if not _label(ci, font, int(tg[4]), str(tg[0]), tg[1], lc, dst, placed, int(tg[3])) and int(tg[3]) == 1:
+			# crowded: try above, then below the icon
+			var ic: Vector2 = (tg[1] as Vector2) - Vector2(10.5, 0)
+			if not _label(ci, font, int(tg[4]), str(tg[0]), ic - Vector2(0, fsz + 2.0), lc, dst, placed, 0):
+				_label(ci, font, int(tg[4]), str(tg[0]), ic + Vector2(0, fsz + 2.0), lc, dst, placed, 0)
 	# the route
 	var gd: Dictionary = am.guide(info)
 	if not gd.is_empty():
