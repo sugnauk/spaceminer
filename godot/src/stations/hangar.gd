@@ -34,6 +34,7 @@ const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
+const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 
@@ -789,11 +790,14 @@ func interact():
 		"board":
 			start_launch()
 		"bench":
-			open_bench()
+			open_craft("ship")
 		"cargo":
 			open_inventory("hold")
 		"storage":
-			open_inventory(InvWin.focus_for(str(near.get("what", ""))))
+			if str(near.get("what", "")) == "galley":
+				open_craft("galley")
+			else:
+				open_inventory(InvWin.focus_for(str(near.get("what", ""))))
 		"lift":
 			var host = g.get("exchange")
 			if host != null and host.has_method("to_concourse"):
@@ -827,6 +831,16 @@ func start_launch():
 		launch = 1.0
 
 # ------------------------------------------------------------ inventory
+
+## The crafting bench aboard (v0.26): ship mods, weapons and munitions at
+## the bench, cooking at the galley. The material grid (X) opens from it.
+func open_craft(ctx: String):
+	if modal != null:
+		return
+	modal = CraftWin.Bench.new(g, self, ctx)
+	add_child(modal)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	modal.closed.connect(func(): modal = null)
 
 func open_inventory(focus := ""):
 	if modal != null:

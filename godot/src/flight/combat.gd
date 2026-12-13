@@ -1021,5 +1021,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 		dmg = float(g.ship.st.get("dmg", 10.0)) * 0.3   # mining beam only
 	if g.get("pilot") != null:
 		dmg *= g.pilot.weapon_mult()
+	if g.get("crafting") != null:
+		dmg = g.crafting.round_damage(wi, best, dmg, dt)
 	player_damage(wi, best, dmg * dt)
 	g.add_beam(g.S.player, best.p, Color("#ffb347"), 2.5, "unit")

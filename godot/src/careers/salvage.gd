@@ -168,6 +168,12 @@ func strip(site: Dictionary):
 		grant_bp()
 		msg += ". Rare tech inside! +150 RP"
 	g.notify(msg, Color("#ffd27a"))
+	# v0.26 crafting: parts for the bench, and a crafting blueprint at the end
+	var cr = g.get("crafting")
+	if cr != null:
+		cr.salvage_parts(1, 0.5)
+		if int(ss.stripped) >= COMPONENTS:
+			cr.roll("derelict", 2)
 	if int(ss.stripped) >= COMPONENTS:
 		if not ss.get("box_done", false):
 			ss.box_done = true
@@ -187,6 +193,10 @@ func on_wreck(_x: Dictionary):
 		g.notify("Black box recovered from the wreck", Color("#56d8ff"))
 	if rng.randf() < WRECK_BP:
 		grant_bp()
+	var cr = g.get("crafting")
+	if cr != null:
+		cr.salvage_parts(1, 0.3)
+		cr.roll("wreck", 1)
 
 func rack_value() -> float:
 	var v := 0.0

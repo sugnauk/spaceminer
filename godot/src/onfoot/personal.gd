@@ -58,6 +58,15 @@ const WEAPONS := {
 	"rifle": {"name": "Lancer rifle", "price": 3200, "dmg": 22.0, "rate": 5.0, "spread": 0.03, "mag": 30, "reload": 2.0, "range": 520.0, "pellets": 1},
 	"shotgun": {"name": "Breacher shotgun", "price": 2400, "dmg": 9.0, "rate": 1.4, "spread": 0.32, "mag": 6, "reload": 2.4, "range": 220.0, "pellets": 8},
 	"energy": {"name": "Voidcaster", "price": 0, "dmg": 40.0, "rate": 2.2, "spread": 0.02, "mag": 10, "reload": 1.8, "range": 600.0, "pellets": 1, "rare": true},
+	# v0.26 unique weapons: crafted from blueprints only (src/careers/crafting.gd).
+	# bounce: wall ricochets; charge: seconds of held fire for a full charge
+	# (charge_k extra damage) and pierce: targets a shot passes through;
+	# burst: seconds before the slug splits into frags; leech: share of
+	# damage dealt that comes back as health.
+	"caromel": {"name": "Corvane Caromel", "price": 0, "dmg": 16.0, "rate": 3.2, "spread": 0.04, "mag": 14, "reload": 1.1, "range": 460.0, "pellets": 1, "rare": true, "craft": true, "bounce": 2, "col": "#ffb36a"},
+	"arc9": {"name": "Helix Arc-9", "price": 0, "dmg": 30.0, "rate": 1.6, "spread": 0.01, "mag": 8, "reload": 2.2, "range": 650.0, "pellets": 1, "rare": true, "craft": true, "charge": 1.2, "charge_k": 1.2, "pierce": 2, "col": "#7fe6ff"},
+	"scatterhawk": {"name": "WarTech Scatterhawk", "price": 0, "dmg": 9.0, "rate": 2.5, "spread": 0.05, "mag": 16, "reload": 1.8, "range": 380.0, "pellets": 1, "rare": true, "craft": true, "burst": 0.16, "frags": 6, "col": "#ff6a4a"},
+	"leech": {"name": "Umbra Leech", "price": 0, "dmg": 7.0, "rate": 10.0, "spread": 0.1, "mag": 40, "reload": 1.5, "range": 300.0, "pellets": 1, "rare": true, "craft": true, "leech": 0.15, "col": "#b06aff"},
 }
 const RARITY := ["common", "rare", "epic", "relic"]
 const RARITY_MULT := [1.0, 1.15, 1.32, 1.55]
@@ -82,6 +91,13 @@ const FOODS := {
 	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true, "dmg": 0.06},
 	# v0.25: grown in your base's hydroponics garden, never sold
 	"greens": {"name": "Base-grown greens", "price": 0, "hp": 12.0, "mins": 15.0, "local": true},
+	# v0.26 galley meals: cooked from food packs (crafting.gd), never sold.
+	# Stronger and longer than anything off a stall, and they mix buffs.
+	"stirfry": {"name": "Garden stir-fry", "price": 0, "hp": 30.0, "mins": 30.0, "local": true, "meal": true, "heal": 50.0, "cut": 0.06},
+	"powerbowl": {"name": "Spacer's power bowl", "price": 0, "hp": 25.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.10, "spd": 0.08},
+	"habstew": {"name": "Hab stew", "price": 0, "hp": 50.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
+	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "hp": 20.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
+	"brawler": {"name": "Brawler's feast", "price": 0, "hp": 40.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
 }
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5

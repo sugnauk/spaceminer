@@ -220,6 +220,8 @@ func stock(zone: String) -> Array:
 		"ordnance":
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
+			# v0.26: the station's crafting spot (crafting.gd)
+			out.append({"kind": "fabricator", "key": ""})
 	# the system's speciality: its culture adds one item to a shop
 	# capitals have the capital shopping district: every shop fully stocked;
 	# ordinary stations carry a smaller range (the speciality always shows)
@@ -474,6 +476,15 @@ func info(item: Dictionary) -> Dictionary:
 			d.verb = "Browse"
 			d.model = "vx_decor_bonsai"
 			d.scale = -15.0
+		"fabricator":
+			d.name = "Fabricator bench"
+			var crf = g.get("crafting")
+			d.desc = "Craft ship mods, unique weapons and munitions from your blueprints, and buy basic blueprints."
+			if crf != null:
+				d.desc += " You own %d of %d blueprints." % [crf.owned_count(), crf.bps().size()]
+			d.verb = "Use"
+			d.model = "vx_int_craft_bench"
+			d.scale = -14.0
 		"missile":
 			d.name = "Missile"
 			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)

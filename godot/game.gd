@@ -58,6 +58,7 @@ const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
 const Hold = preload("res://src/flight/hold.gd")
 const Gear = preload("res://src/onfoot/gear.gd")
+const Crafting = preload("res://src/careers/crafting.gd")
 const Damage = preload("res://src/flight/damage.gd")
 const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
@@ -90,6 +91,7 @@ var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
 var hold                    # cargo crates and the hidden hold (src/flight/hold.gd)
 var gear                    # body slots and ship storage (src/onfoot/gear.gd)
+var crafting                # v0.26 blueprints, bench jobs, mods, munitions, meals (src/careers/crafting.gd)
 var damage                  # ship damage model: failures, wear, repair spots (src/flight/damage.gd)
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
@@ -203,7 +205,7 @@ const ACTIONS := {
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
 	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E], "wristlink": [KEY_TAB],
-	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
+	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9], "missile_cycle": [KEY_0],
 }
 const ACTION_NAMES := {
 	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
@@ -211,7 +213,7 @@ const ACTION_NAMES := {
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
 	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Missions", "command": "Command (last window)", "wristlink": "Wristlink (mission board anywhere)",
-	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping", "interdict": "Interdict a trader",
+	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping", "interdict": "Interdict a trader", "missile_cycle": "Cycle special missiles",
 }
 
 func _init():
@@ -290,6 +292,8 @@ func _ready():
 	stores.register(hold)
 	gear = Gear.new(self)
 	stores.register(gear)
+	crafting = Crafting.new(self)
+	stores.register(crafting)
 	damage = Damage.new(self)
 	stores.register(damage)
 	damage.connect_bus()
@@ -1152,6 +1156,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	base.step(dt, unload)
 	self.home.step(dt)
 	personal.step(dt)
+	crafting.step(dt)
 	ground.step(dt)
 	roles.step(dt, fuel.at_station())
 	jobs.step(wi, S.player, dt)
@@ -1230,6 +1235,8 @@ func _unhandled_input(event):
 		pilot.fire_missile()
 	elif event.is_action_pressed("flares"):
 		pilot.drop_flares()
+	elif event.is_action_pressed("missile_cycle"):
+		crafting.cycle_missile()
 	elif event.is_action_pressed("interdict"):
 		merc.interdict()
 	elif event.is_action_pressed("ping"):

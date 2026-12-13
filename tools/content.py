@@ -512,6 +512,142 @@ def auto_grid(inp):
         left -= 1
     return grid
 
+# ---------------------------------------------------------------------------
+# Crafting v0.26 (issue #63): blueprints you own (dropped by vaults, bosses,
+# derelicts and high-tier missions; a few sold at station fabricators) for
+# small ship mods, unique on-foot weapons, special munitions and galley meals.
+# Balance rule: materials at base value plus bench time (TIME_VALUE CR a
+# second) lands at 60-90% of the shop price where a shop equivalent exists.
+# Unique items (weapons, special munitions, meals) are craft-only.
+CRAFT_TIME_VALUE = 8.0
+# keep in step with refit.gd MOD_PRICE and pilot.gd MISSILE_PRICE
+MOD_REF = {"S": 3000, "M": 8000, "L": 20000, "XL": 45000, "X": 90000}
+MOD_GRADE_K = [0.03, 0.04, 0.05]          # Mk I, II, III
+MOD_GRADE_REF = [0.75, 1.0, 1.35]         # shop-equivalent share of a bought mod
+MOD_SLOTS = {"S": 2, "M": 2, "L": 3, "XL": 3, "X": 4}
+# a mod for a bigger hull takes this many times the class-S materials; the
+# bench time grows with the square root of the price step (MOD_REF ratio)
+MOD_MAT_SCALE = {"S": 1.0, "M": 2.8, "L": 7.5, "XL": 18.0, "X": 36.0}
+MISSILE_REF = 350
+MOD_STATS = [
+ # stat, name, what it does, materials for Mk I / Mk II / Mk III (class S)
+ ("rate", "Fire-control tune", "gun fire rate",
+  [{"Steel":4, "Copper wire":6, "Electronics":1, "Silicon wafer":4},
+   {"Machinery":1, "Steel":4, "Electronics":2},
+   {"Superconductor":1, "Machinery":1, "Electronics":3}]),
+ ("speed", "Thruster tune", "top speed",
+  [{"Steel":4, "Copper wire":6, "Fuel cells":3},
+   {"Machinery":1, "Steel":4, "Fuel cells":4},
+   {"Superconductor":1, "Machinery":1, "Fuel cells":3, "Helium-3":2}]),
+ ("turn", "Gyro tune", "agility",
+  [{"Steel":4, "Copper wire":6, "Machinery":1},
+   {"Machinery":2, "Steel":4, "Copper wire":4},
+   {"Superconductor":1, "Machinery":2, "Electronics":1, "Cobalt":2}]),
+ ("regen", "Shield cycler", "shield regeneration",
+  [{"Steel":4, "Copper wire":6, "Coolant":3, "Electronics":1},
+   {"Machinery":1, "Steel":4, "Coolant":4, "Electronics":1},
+   {"Superconductor":1, "Machinery":1, "Coolant":6, "Electronics":1}]),
+ ("cargo", "Hold baffles", "cargo capacity",
+  [{"Steel":4, "Copper wire":6, "Titanium alloy":4},
+   {"Machinery":1, "Steel":4, "Titanium alloy":6},
+   {"Superconductor":1, "Machinery":1, "Titanium alloy":8}]),
+ ("mining", "Beam focus", "mining power",
+  [{"Steel":4, "Copper wire":6, "Coolant":2, "Silicon wafer":6},
+   {"Machinery":1, "Steel":4, "Crystal":6, "Electronics":1},
+   {"Superconductor":1, "Machinery":1, "Crystal":6, "Iridium":4}]),
+ ("hull", "Frame bracing", "hull strength",
+  [{"Steel":4, "Copper wire":6, "Refined iron":12},
+   {"Machinery":1, "Steel":4, "Hull plating":1, "Tungsten":6},
+   {"Superconductor":1, "Machinery":1, "Hull plating":2}]),
+]
+MOD_TIME = [45, 75, 120]
+CRAFT_WEAPONS = [
+ dict(gun="caromel", name="Corvane Caromel ricochet pistol", tier=2, time=60, mats={"Titanium alloy":4, "Electronics":1, "Copper wire":4},
+      desc="Rounds bounce off walls twice: hit guards behind cover."),
+ dict(gun="arc9", name="Helix Arc-9 charge rifle", tier=3, time=90, mats={"Superconductor":1, "Titanium alloy":4, "Electronics":2},
+      desc="Charges between shots: after 1.2 s of quiet a shot hits 2.2x harder. Every slug punches through two targets."),
+ dict(gun="scatterhawk", name="WarTech Scatterhawk carbine", tier=2, time=75, mats={"Steel":6, "Machinery":1, "Tungsten":8},
+      desc="Fires a flechette slug that bursts into six fragments a short way out."),
+ dict(gun="leech", name="Umbra Leech SMG", tier=3, time=75, mats={"Electronics":2, "Void matter":2, "Steel":4},
+      desc="Every hit draws back 15% of its damage as health."),
+]
+CRAFT_MUNITIONS = [
+ dict(mun="missile", name="Missile pair", n=2, ref=2 * MISSILE_REF, tier=1, time=20, mats={"Steel":2, "Fuel cells":1},
+      desc="Two standard missiles for your racks, made at the bench instead of bought."),
+ dict(mun="emp", name="EMP missile pair", n=2, ref=0, tier=2, time=25, mats={"Electronics":2, "Fuel cells":1, "Steel":2},
+      desc="Knocks the target's shields out completely, then 40 damage."),
+ dict(mun="cluster", name="Cluster missile pair", n=2, ref=0, tier=2, time=30, mats={"Steel":4, "Fuel cells":2, "Machinery":1},
+      desc="Splits on impact: 90 to the target and 60 to every hostile near it."),
+ dict(mun="ap", name="Armour-piercing rounds", n=60, ref=0, tier=1, time=30, mats={"Tungsten":10, "Steel":3},
+      desc="60 seconds of gunfire at +25% damage once the target's shields are down."),
+ dict(mun="incendiary", name="Incendiary rounds", n=60, ref=0, tier=2, time=30, mats={"Hydrogen":6, "Methane ice":6, "Fuel cells":2},
+      desc="60 seconds of gunfire that sets hulls burning: 12 damage a second for 4 seconds."),
+]
+# Meals: ingredients are food packs from your pouch and the ship's fridge
+# (garden greens, food-court takeaways). Effects live in personal.gd FOODS.
+CRAFT_MEALS = [
+ dict(food="stirfry", name="Garden stir-fry", tier=1, time=10, ing={"greens":2, "noodles":1}),
+ dict(food="powerbowl", name="Spacer's power bowl", tier=1, time=12, ing={"greens":1, "skewers":1, "coffee":1}),
+ dict(food="habstew", name="Hab stew", tier=2, time=15, ing={"greens":1, "ration":1, "bun":1}),
+ dict(food="navbreakfast", name="Navigator's breakfast", tier=1, time=10, ing={"greens":1, "coffee":1, "bun":1}),
+ dict(food="brawler", name="Brawler's feast", tier=2, time=15, ing={"greens":1, "burger":2}),
+]
+CRAFT_STARTER = ["mod_speed_1", "mod_mining_1", "mun_missile", "meal_stirfry"]
+
+def build_crafting():
+    bps = []
+    for stat, nm, what, grades in MOD_STATS:
+        for g, md in enumerate(grades):
+            mk = g + 1
+            src = ["shop", "derelict", "mission"] if mk == 1 else (["derelict", "mission", "vault", "boss"] if mk == 2 else ["vault", "boss", "mission"])
+            bps.append(dict(key="mod_%s_%d" % (stat, mk), kind="mod", stat=stat, mk=mk, name="%s Mk %s" % (nm, "I" * mk if mk < 4 else str(mk)),
+                            desc="+%d%% %s on the ship it is fitted to." % (round(MOD_GRADE_K[g] * 100), what),
+                            tier=mk, sources=src, price=1500 if mk == 1 else 0, mats=mats(md), time=MOD_TIME[g]))
+    for w in CRAFT_WEAPONS:
+        bps.append(dict(key="gun_" + w["gun"], kind="weapon", gun=w["gun"], name=w["name"], desc=w["desc"], tier=w["tier"],
+                        sources=["vault", "boss", "mission"], price=0, mats=mats(w["mats"]), time=w["time"]))
+    for mu in CRAFT_MUNITIONS:
+        sold = mu["mun"] in ("missile", "ap")
+        bps.append(dict(key="mun_" + mu["mun"], kind="munition", mun=mu["mun"], n=mu["n"], ref=mu["ref"], name=mu["name"], desc=mu["desc"],
+                        tier=mu["tier"], sources=(["shop", "derelict", "mission"] if sold else ["derelict", "mission", "vault", "boss"]),
+                        price=(1200 if sold else 0), mats=mats(mu["mats"]), time=mu["time"]))
+    for ml in CRAFT_MEALS:
+        bps.append(dict(key="meal_" + ml["food"], kind="meal", food=ml["food"], name=ml["name"], desc="", tier=ml["tier"],
+                        sources=["shop", "derelict", "mission"], price=400, mats={}, ing=ml["ing"], time=ml["time"]))
+    return dict(bps=bps, time_value=CRAFT_TIME_VALUE, mod_ref=MOD_REF, grade_k=MOD_GRADE_K, grade_ref=MOD_GRADE_REF,
+                slots=MOD_SLOTS, mat_scale=MOD_MAT_SCALE, starter=CRAFT_STARTER)
+
+def class_factor(cls):
+    return MOD_REF[cls] / MOD_REF["S"]
+
+def craft_cost(bp, cls="S"):
+    """Materials at base value plus bench time, for a hull class (mods scale)."""
+    f = class_factor(cls) if bp["kind"] == "mod" else 1.0
+    ms = MOD_MAT_SCALE[cls] if bp["kind"] == "mod" else 1.0
+    v = sum(RES[int(k)][2] * -(-n * ms // 1) for k, n in bp["mats"].items())
+    return v + bp["time"] * (f ** 0.5) * CRAFT_TIME_VALUE
+
+def shop_ref(bp, cls="S"):
+    if bp["kind"] == "mod":
+        return MOD_REF[cls] * MOD_GRADE_REF[bp["mk"] - 1]
+    return bp.get("ref", 0)
+
+def validate_crafting():
+    c = build_crafting()
+    keys = {b["key"] for b in c["bps"]}
+    assert len(keys) == len(c["bps"])
+    for k in c["starter"]:
+        assert k in keys, k
+    for b in c["bps"]:
+        for k in b["mats"]:
+            assert RES[int(k)][0] not in MONEY, ("money ore in a crafting blueprint", b["key"])
+        for cls in (MOD_REF if b["kind"] == "mod" else ["S"]):
+            ref = shop_ref(b, cls)
+            if ref:
+                r = craft_cost(b, cls) / ref
+                assert 0.6 <= r <= 0.9, ("crafting cost out of range", b["key"], cls, round(r, 3))
+    return c
+
 def build_craft():
     out = []
     for r in RECIPES:
@@ -625,10 +761,11 @@ def main():
             elif _e["cost"] >= 5000:
                 _e["cost"] = int(round(_e["cost"] * EQ_TOP_SCALE / 250.0) * 250)
     unused, eq_total = validate()
+    crafting = validate_crafting()
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
                   use="money" if r[0] in MONEY else "craft", tier=res_tier(i)) for i, r in enumerate(RES)],
-        CRAFT=build_craft(), TIER_NAMES=TIER_NAMES,
+        CRAFT=build_craft(), TIER_NAMES=TIER_NAMES, CRAFTING=crafting,
         RARITY=R, RECIPES=RECIPES, UP=UP, EQUIPMENT=EQ, HULLS=HULLS, UNITS=UNITS,
         STRUCTURES=STRUCTURES, TECH=TECH, UNIQUE=UNIQUE_BLUEPRINTS, MEGA=MEGA,
         SYSTEMS=SYSTEMS, ENV=ENV, FACTIONS=FACTIONS, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,

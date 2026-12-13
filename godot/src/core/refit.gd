@@ -68,14 +68,25 @@ static func paint_color(S: Dictionary, i: int) -> Color:
 static func mods_of(S: Dictionary, i: int) -> Array:
 	return S.get("mods", {}).get(str(i), [])
 
-## Stat multiplier from a hull's mods (1.0 with none).
+## Crafted mod grades (v0.26, crafting.gd): Mk I/II/III bonus.
+const CRAFT_GRADES := [0.0, 0.03, 0.04, 0.05]
+
+## Bonus from the crafted mod on a stat of a hull (0 with none).
+static func craft_k(S: Dictionary, i: int, stat: String) -> float:
+	var f = S.get("crafting", {}).get("fitted", {}).get(str(i), {})
+	if not f is Dictionary:
+		return 0.0
+	return float(CRAFT_GRADES[clampi(int(f.get(stat, 0)), 0, CRAFT_GRADES.size() - 1)])
+
+## Stat multiplier from a hull's mods (1.0 with none). A bought mod and a
+## crafted one on the same stat don't stack: the better one counts.
 static func mult(S: Dictionary, i: int, stat: String) -> float:
-	var k := 1.0
+	var k := 0.0
 	for key in mods_of(S, i):
 		var m := mod_def(str(key))
 		if str(m.get("stat", "")) == stat:
 			k += float(m.k)
-	return k
+	return 1.0 + maxf(k, craft_k(S, i, stat))
 
 func paint_price(i: int, key: String) -> float:
 	var h: Dictionary = g.db.hull(i)
@@ -147,6 +158,8 @@ func strip(i: int):
 	for k in ["paint", "paints", "mods"]:
 		if g.S.has(k):
 			g.S[k].erase(str(i))
+	if g.S.has("crafting") and g.S.crafting.has("fitted"):
+		g.S.crafting.fitted.erase(str(i))
 
 # ------------------------------------------------- hull sheet text
 ## Shared by the shipyard window and the exchange showroom cards.
