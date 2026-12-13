@@ -177,18 +177,16 @@ func test_fog_permits():
 	ok(charted, "arriving charts the neighbours")
 	if far >= 0:
 		ok(gal.permit_lock(far) == "", "a neighbour of an open system can be permitted")
-	# survey probe
+	# survey probes were removed: one left in flight by an older save lands on load
 	var target := -1
 	for si in range(5, gal.count()):
 		if gal.known(si) == 1:
 			target = si
 			break
-	ok(target >= 0 and gal.survey(target), "launch a survey probe")
-	ok(gal.known(target) == 1 and not gal.survey(target), "probe takes time and can't be doubled")
+	ok(target >= 0, "a charted but unsurveyed system exists")
+	g.S.galaxy.probes = [{"from": 0, "to": target, "eta": 50.0, "total": 50.0}]
+	ok(gal.known(target) == 2 and not gal.state().has("probes"), "an old save's probe in flight surveys its system and is dropped")
 	g.gsim.step(1.0)
-	for i in range(int(gal.PROBE_SECONDS_PER_JUMP * 8)):
-		gal.step_probes(1.0)
-	ok(gal.known(target) == 2 and gal.state().probes.is_empty(), "the probe surveys the system on arrival")
 	# routes
 	var r: Array = gal.route(0, n)
 	ok(r.size() == 2 and r[0] == 0 and r[1] == n, "route along a lane")

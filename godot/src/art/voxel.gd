@@ -225,6 +225,11 @@ class Baked extends Node2D:
 	var live: Node2D
 	var rect: Rect2
 	var baked_scale := Vector2.ZERO
+	## v0.55 calm floors: set true on interior floor layers. Tile borders read
+	## flush (no bevel grid between tiles), no per-voxel edge grid, smooth
+	## light instead of pixel-art banding and less grain, so a floor is one
+	## quiet HD surface under the characters and props.
+	var calm := false
 
 	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
 		live = live_vox
@@ -256,6 +261,8 @@ class Baked extends Node2D:
 		# the live layer's look (sun, ambient, tints) as it is now; an own copy
 		# because lights and the view angle are set per canvas item
 		vox.material = live.material.duplicate()
+		if calm:
+			calm_floor(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		holder.scale = px
 		holder.position = -rect.position * px
@@ -266,3 +273,9 @@ class Baked extends Node2D:
 
 	func _draw():
 		draw_texture_rect(vp.get_texture(), rect, false)
+
+	static func calm_floor(m: ShaderMaterial):
+		m.set_shader_parameter("flush_edges", true)
+		m.set_shader_parameter("grid_k", 0.0)
+		m.set_shader_parameter("bands", 32.0)
+		m.set_shader_parameter("grain", 0.04)
