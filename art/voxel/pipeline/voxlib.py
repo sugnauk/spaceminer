@@ -143,6 +143,11 @@ MATERIALS = [
     ("umbra_black2", "#0c0b0f", 0, 0.4),
     ("umbra_violet", "#5b3a8a", 0, 0.5),
     ("umbra_seam", "#b46cff", 2.0, 0),
+    # v0.29 interior floor plating: matte (low metal) so lit voxel tops keep
+    # the dark station mood; kit_rough.floor_tile() maps deck tones onto them
+    ("floor", "#2c3036", 0, 0.2),
+    ("floor2", "#24272c", 0, 0.2),
+    ("floor3", "#363a41", 0, 0.25),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

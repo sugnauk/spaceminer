@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_ship_floor_v3",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

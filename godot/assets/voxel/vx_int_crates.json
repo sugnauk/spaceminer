@@ -4,7 +4,7 @@
  "w": 16,
  "h": 14,
  "pad": 1,
- "depth": 10,
+ "depth": 11,
  "volume_atlas": true,
  "anchors": {
   "lights": [

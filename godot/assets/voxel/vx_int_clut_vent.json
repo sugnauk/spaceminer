@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_clut_vent",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 10,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
