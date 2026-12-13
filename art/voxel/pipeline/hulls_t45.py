@@ -624,16 +624,9 @@ def worldbreaker():
     return m
 
 
-MODELS = {
-    "vx_ship_dreadminer": dreadminer,
-    "vx_ship_wraith": wraith,
-    "vx_ship_leviathan": leviathan,
-    "vx_ship_bastion": bastion,
-    "vx_ship_monarch": monarch,
-    "vx_ship_eclipse": eclipse,
-    "vx_ship_paragon": paragon,
-    "vx_ship_worldbreaker": worldbreaker,
-}
+# v0.24: every hull here is superseded by the brand_*.py scripts (see BRANDS.md).
+# The builders are kept for reference; nothing is exported from this file.
+MODELS = {}
 
 
 def main(args):
