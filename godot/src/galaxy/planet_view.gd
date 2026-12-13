@@ -6,7 +6,7 @@ extends Node2D
 ## Draws behind the world (show_behind_parent on the game node).
 
 const P = preload("res://src/galaxy/procgen.gd")
-const PLANET_SHADER := preload("res://shaders/planet.gdshader")
+const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
 const PLANET_SHADER_CLASSIC := preload("res://shaders/planet_classic.gdshader")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
 const PX := 2.0
@@ -14,11 +14,6 @@ const BODY := 0.88          # planet radius / planet quad half-size
 const SIZE := 0.5           # planet radius as a fraction of the ring's centre-line radius
 const PARALLAX := 0.15      # fraction of camera motion the planet follows (its depth)
 const RING_H := 1.2         # ring plane height above the planet centre, in planet radii
-## World pixels per surface voxel tile: finer on desktop (the long-term
-## target), coarser on the web build to keep the atlas and fill rate light.
-const VOX_PX := 18.0
-const VOX_PX_WEB := 22.0
-const BAKE_SHADER := preload("res://shaders/planet_bake.gdshader")
 ## Depth layers of decorative ring debris between the planet and the play
 ## plane: [parallax, count, brightness]. Deeper = slower, smaller, hazier.
 const LAYERS := [[0.12, 900, 0.42], [0.06, 600, 0.62]]
@@ -31,8 +26,8 @@ var debris: Node2D          # deep ring debris (parallax layers)
 var debris_items: Array = []   # [layer, radius fraction, angle, tex index, spin]
 var debris_tex: Array = []
 var planet_i := -1
-var bake_vp: SubViewport    # tile atlas of the current planet, baked once per planet
-var bake_rect: ColorRect
+var hd                      # PlanetHD: the HD look (baked atlases, smooth light)
+var classic_mat: ShaderMaterial   # the original pixel-art planet, for Classic graphics
 var radius := 460.0
 
 ## Shader settings per planet type: kind, palette keys, extras.
@@ -42,20 +37,15 @@ const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3
 func _init(game):
 	g = game
 	show_behind_parent = true
+	hd = PlanetHD.new()
+	hd.name = "PlanetHD"
+	add_child(hd)
+	classic_mat = ShaderMaterial.new()
+	classic_mat.shader = PLANET_SHADER_CLASSIC
 	planet_rect = ColorRect.new()
-	planet_rect.material = ShaderMaterial.new()
-	planet_rect.material.shader = PLANET_SHADER
+	planet_rect.material = hd.material
 	planet_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(planet_rect)
-	bake_vp = SubViewport.new()
-	bake_vp.transparent_bg = true
-	bake_vp.disable_3d = true
-	bake_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	bake_rect = ColorRect.new()
-	bake_rect.material = ShaderMaterial.new()
-	bake_rect.material.shader = BAKE_SHADER
-	bake_vp.add_child(bake_rect)
-	add_child(bake_vp)
 	orbit = Node2D.new()
 	orbit.name = "Orbit"
 	orbit.draw.connect(_draw_orbit)
@@ -82,14 +72,9 @@ func centre() -> Vector2:
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
 
-## Planets always use the 16-bit pixel-art shader (owner's call: it looks
-## best and is the lightest); the voxel planet shader and its atlas bake are
-## kept in the repo but switched off. Set USE_VOXEL_PLANET to bring it back.
-const USE_VOXEL_PLANET := false
-
-func voxel_look() -> bool:
-	if not USE_VOXEL_PLANET:
-		return false
+## The HD planet is the normal look; the Classic graphics setting keeps the
+## original pixel-art planet.
+func hd_look() -> bool:
 	var v = g.get("voxel")
 	if v == null:
 		v = g.get("hd2d")
@@ -97,10 +82,10 @@ func voxel_look() -> bool:
 
 func set_planet(i: int):
 	planet_i = i
-	var voxel: bool = voxel_look()
-	var want: Shader = PLANET_SHADER if voxel else PLANET_SHADER_CLASSIC
-	if planet_rect.material.shader != want:
-		planet_rect.material.shader = want
+	var use_hd: bool = hd_look()
+	var want: ShaderMaterial = hd.material if use_hd else classic_mat
+	if planet_rect.material != want:
+		planet_rect.material = want
 	var p: Dictionary = g.db.planets[i]
 	var rg: Dictionary = g.rocks.ring(i)
 	ring_c = rg.c
@@ -108,7 +93,15 @@ func set_planet(i: int):
 	radius = roundf(float(rg.r) * SIZE / PX) * PX
 	var half := roundf(radius / BODY / PX) * PX
 	planet_rect.size = Vector2(half, half) * 2.0
-	var m: ShaderMaterial = planet_rect.material
+	if use_hd:
+		hd.show_planet(PlanetHD.describe(p))
+		var hm: ShaderMaterial = hd.material
+		hm.set_shader_parameter("body", radius / half)
+		hm.set_shader_parameter("ring_in", float(rg["in"]) / radius)
+		hm.set_shader_parameter("ring_out", float(rg.out) / radius)
+		hm.set_shader_parameter("ring_h", RING_H)
+		hm.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
+	var m: ShaderMaterial = classic_mat
 	m.set_shader_parameter("res", half * 2.0 / PX)
 	m.set_shader_parameter("body", radius / half)
 	m.set_shader_parameter("seed", float(int(p.seed) % 97) * 1.37)
@@ -174,8 +167,6 @@ func set_planet(i: int):
 	m.set_shader_parameter("ring_h", RING_H)
 	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
 	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
-	if voxel_look():
-		bake(m, packed, kind, hi, cloud_amt, sea, edge, float(int(p.seed) % 97) * 1.37)
 	m.set_shader_parameter("base_lights", 0.35 if kind in ["temperate", "ocean"] else 0.0)
 	m.set_shader_parameter("atmo", 0.35 if kind in ["rogue", "metallic", "crystalline"] else 1.0)
 	build_debris(p, i)
@@ -194,37 +185,9 @@ func set_planet(i: int):
 		dust = Color(g.db.res(int(res[0])).color).lerp(Color("#c8bca8"), 0.55)
 	rm.set_shader_parameter("tint", dust)
 
-## Bake the planet's tile atlas (surface, block heights, materials, cities,
-## clouds) into bake_vp once; the planet shader then only samples it.
-func bake(m: ShaderMaterial, packed: PackedColorArray, kind: String, hi: Color, cloud_amt: float, sea: float, edge: float, seed: float):
-	var vpx := VOX_PX_WEB if OS.has_feature("web") else VOX_PX
-	var n := clampf(roundf(radius / vpx), 8.0, 340.0)
-	if kind in ["gas", "toxic"]:
-		n = clampf(n * 1.5, 8.0, 340.0)   # smooth bands: finer, flat tiles
-	var cn := roundf(n * 0.6)
-	var sz := Vector2i(int(n) * 12, int(n) * 4 + int(cn) * 2)
-	bake_vp.size = sz
-	bake_rect.size = Vector2(sz)
-	var b: ShaderMaterial = bake_rect.material
-	b.set_shader_parameter("N", n)
-	b.set_shader_parameter("cN", cn)
-	b.set_shader_parameter("size", Vector2(sz))
-	b.set_shader_parameter("kind", int(KINDS.get(kind, 0)))
-	b.set_shader_parameter("pal", packed)
-	b.set_shader_parameter("hi", hi)
-	b.set_shader_parameter("cloud_amt", cloud_amt)
-	b.set_shader_parameter("sea", sea)
-	b.set_shader_parameter("seed", seed)
-	b.set_shader_parameter("edge_glow", edge)
-	bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	m.set_shader_parameter("atlas", bake_vp.get_texture())
-	m.set_shader_parameter("atlas_size", Vector2(sz))
-	m.set_shader_parameter("vox", n)
-	m.set_shader_parameter("cvox", cn)
-
 func step():
 	var wi := int(g.S.current)
-	if wi != planet_i or voxel_look() != (planet_rect.material.shader == PLANET_SHADER):
+	if wi != planet_i or hd_look() != (planet_rect.material == hd.material):
 		set_planet(wi)
 	var c := centre().round()
 	# the world is squashed in the orbital view; the planet stays round

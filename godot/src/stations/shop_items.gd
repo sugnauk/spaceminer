@@ -168,7 +168,7 @@ func stock(zone: String) -> Array:
 					out.append({"kind": "torso", "key": k})
 		"helmets":
 			for k in p.HELMETS if p != null else {}:
-				if k != "" and not p.HELMETS[k].get("rare", false):
+				if k != "" and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false):
 					out.append({"kind": "helmet", "key": k})
 		"guns":
 			for k in p.WEAPONS if p != null else {}:

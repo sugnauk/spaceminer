@@ -2,6 +2,110 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.36.2 (2026-12-13)
+
+- Crystalline planets are now proper worlds: rocky continents, violet mineral seas, glittering crystal plains that glow faintly at night, ice caps and light clouds.
+- Metallic planets are now iron worlds: rusted highlands, dark shiny basalt basins, craters and frost caps, instead of a ball of plates.
+- Craters on rocky planets no longer show straight-line seams.
+
+## v0.36.1 (2026-12-13)
+
+- The Ship Sales Hall has two new lifts, set into the mezzanine wall on either side of the grand stair at the head of the nave, looking down the hall to the capital ship stage.
+- Walk up to either lift and press E to pick a floor: any floor of the station (Concourse, Food Court, Outfitters, Shipworks) or straight down to the hangar.
+
+## v0.36.0 (2026-12-13)
+
+- People, outfits and furniture now have the same chunky voxel texture as the plants. Suits, clothes, armour and helmets show their colours in two tones, with uneven folds and pouches, and hair has loose tufts. Faces get a nose and ears. Your pilot, shopkeepers, crew, the crowd and enemies all get it, and every design and colour scheme stays the same.
+- Benches, chairs, stools, tables, sofas, beds, shelves, lamps, counters, ship seats and bunks have wood grain, darker undersides, chipped corners and two-tone surfaces. The park bench is rebuilt with scrolled iron ends, gapped slats, bolts and a railed back.
+
+## v0.35.2 (2026-12-13)
+
+- Slightly fewer cubes fly off when you mine a rock or break one apart (about a quarter fewer), so the view stays clearer.
+
+## v0.35.1 (2026-12-13)
+
+- The ship sales hall floor is now worn voxel plating: the central aisle and the upper mezzanine use the same chipped, hatch-and-vent deck tiles as the exchange, with the aisle trim and markings drawn on top. The makers' showroom carpets keep their colours.
+
+## v0.35.0 (2026-12-13)
+
+- Planets are now high definition all the time: smooth lighting, terrain relief with layered strata, mountains and craters instead of flat pixel bands.
+- A real day and night side, with a warm glow along the terminator and city lights twinkling across the night side as you clear the ring.
+- Atmospheres glow blue on the sunlit limb and redden at the edge of night; oceans catch a sun glint.
+- Clouds float above the ground, drift on their own and cast shadows; the ring still casts its lanes across the planet.
+- Fly low or zoom in (or use photo mode) and fine surface detail fades in instead of blurring.
+- Every planet type has its own HD look: lava channels, ice cracks, gas giant bands and storms, crystal and metal facets, auroras.
+- The giant planet in the backdrop gets the same HD treatment.
+- Classic graphics keeps the original pixel-art planets.
+
+## v0.34.1 (2026-12-13)
+
+- Loose ore now looks like small broken-off pieces of the crystals on the asteroids, in each ore's own crystal colour: sharp spires for gems, precious and exotic ores, stubby crystals on a nub of rock for metals, blunt hex columns for ice.
+- The coloured chips that fly off a rock while you mine no longer home in on your ship. They were only dust and never reached your hold, so now they tumble away and fade, and the only thing your tractor pulls in is real ore.
+
+## v0.34.0 (2026-12-13)
+
+- Fixed docking at trade exchanges: the landing lane flew your ship up to the hangar door and then stalled there, because the station's solid hull kept pushing you back out. The approach now takes you through the door into the hangar.
+- Station traffic now has somewhere to go: every NPC ship has a real job, a callsign and a cargo, and flies between real stations instead of looping in and out of the exchange.
+- Ships ask for the lane, wait their turn in a holding circle if it is busy, fly in through the hangar door and stay docked while they load, then fly out along the corridor toward where they are going and jump out of the system.
+- They really travel: a hauler you watch leave arrives at the other station after the lane jumps, docks, loads a return cargo and comes home.
+- Cargo haulers and passenger couriers run between stations one or two jumps apart, busiest toward capitals and free ports.
+- Mining teams fly out to the belt in pairs, cut rock for a while and bring the ore home. They don't take rock from your belt.
+- Police pairs patrol the lanes, holding area and checkpoints of lawful systems. Fly close to one and it scans you for contraband (a blue scan beam locks on to your ship).
+- If you're wanted (level 2 or more) in that system, any patrol that spots you breaks off its route to intercept you and joins the fight as police warships. It returns to its station after the chase.
+- In the Outer Rim, bandit runners smuggle between freeports and slip out to hideouts.
+- Traffic uses the whole fleet: the rework hulls plus Concord, Rustbanner and Vharr haulers, raiders and fighters where those factions run the system.
+- How busy a station is follows its size and type: capitals and free ports are busy, Outer Rim freeports quiet.
+- Fly close to an NPC ship to see its callsign and what it's doing.
+- Customs only scan you when you dock at a public station in lawful space. Landing at your own base never gets you scanned, and lawless freeports don't scan at all.
+
+## v0.33.0 (2026-12-13)
+
+- On-foot areas look properly 3D: station, hangar, home base and ship floors are now worn, uneven voxel plating with lifted plates, hatches, vents, cable runs and scuffed patches, and no two neighbouring tiles look the same.
+- The big planter tree is back in the exchange's lounges and front rows (the original, chunkier one).
+- New chunky set dressing: crate stacks, drums, gas canisters, cable coils, tool junk, sacks, pipe runs, fan units, leafy bushes and reed planters fill hangar walkways, exchange cargo corners, home base rooms and the sales hall.
+- Walls, the small potted plant and the old crate stack get weathered, uneven faces to match.
+
+## v0.32.0 (2026-12-13)
+
+- Your pilot wears the original white spacer's helmet and life-support pack again, in your suit's old white. Take it off at any mirror or from your inventory.
+- Bare heads and hair are a size smaller, so a head fits the helmet's old outline (station crowds too).
+- Your home base has one hangar: you land in your ship's bay and launch from its console (or press launch beside it). No more lift down to a second hangar.
+- Launch in any berthed ship from its bay, and open your cargo hold from the bay console.
+- The lift in the command hub only appears while the ship you fly is too big for every bay you've built.
+- A new game wakes you beside your ship, and the guided start sends you back to its bay to launch.
+
+## v0.31.0 (2026-12-13)
+
+- Asteroid belts now slowly grow back after mining, whoever did the mining. Half of what's missing returns in about 10 hours of play, so your mining still leaves a mark but no orbit stays empty for good.
+- New asteroids drift into the emptiest stretches of the ring first, and never pop in right beside your ship.
+- Regrown asteroids can carry any of the planet's minerals, but formations and rare cores never come back.
+- Belts keep growing back while you're away, and the away report shows how much ore returned.
+- A ring now counts as cleared once only the last 5% of its ore is left, so the belt-cleared reward is still reachable while rocks drift back in.
+
+## v0.30.0 (2026-12-13)
+
+- Crashing now damages your ship, based on how fast you hit. Rocks, stations, buildings and other ships all count.
+- Gentle bumps while docking or mining do nothing. A knock at cruise speed mostly hits your shields, and a boosted head-on crash is serious.
+- Crash damage works like gunfire: it drains shields, then hull, can knock out subsystems, and leaves structural damage you repair in the hangar.
+- Only a crash faster than cruise speed can destroy your ship. Slower crashes always leave you at least 1 hull.
+- Ship-on-ship hits use your combined closing speed, and the ship you hit takes damage too. Smaller ships come off worse, and ramming counts as an attack in the eyes of the law.
+- Other ships are now solid, apart from your own escorts and disabled hulks.
+- Autopilot stops just outside a station's hull instead of flying into it, and steers around rocks on the way.
+
+## v0.29.0 (2026-12-13)
+
+- The older ships get the same treatment as the 32 maker hulls: your navy's warships, every Rustbanner, Vharr and Concord ship and your fleet units (freighters, haulers, tankers, shuttles, barges, excavators and the rest) now have deep nozzles that idle when parked, plus wear and fittings in their faction's style.
+- Rustbanner ships are the most battered of all: rust streaks, chipped olive paint, welded-on hatches and tally marks, with green-glowing engines. Vharr warships stay sleek and menacing with red engines, a few sensor blisters and kill marks. Concord ships stay clean and polished with gold caps and teal engines. Navy ships and fleet units sit in between, with hull numbers, service hatches and soot round the engines.
+- Small thrusters keep a bright glow instead of disappearing into the deeper nozzles.
+
+## v0.28.0 (2026-12-13)
+
+- Ship engines have real depth now: every nozzle has a lipped, petalled mouth, a sooty bore, a bright injector ring and a hot core deep inside, and the bigger bells a centre plug. Housings get cooling ribs and heat-blued metal by the lip.
+- Running engines shimmer. Parked ships (hangar bays, your home base, the sales hall and showroom displays, and your own ship's stern engines when you're landed) idle on a slow-breathing blue pilot light with the injector ring cooling to a dull ember, instead of blazing at full power.
+- All 32 ships look lived in: replaced panels in a slightly different shade, chipped paint on exposed edges, soot and heat staining ahead of the engines and round the guns, dirt and oil streaks on the decks and running down the sides.
+- New practical fittings on every hull: access hatches with handles and status lamps, vent grilles, service and fuel caps, sensor blisters, antenna whips with beacon lamps, tie-down rings, hazard patches, stencilled hull numbers and kill marks.
+- Each maker wears differently: Optimus miners are the most battered and rust-streaked, Atlas haulers dirty and stencilled, WarTech warships tidy with soot round the guns and kill marks, Helix explorers nearly spotless, Corvane command ships polished with gold fittings, and Umbra stealth ships stay clean apart from a patchwork of black tiles.
+
 ## v0.27.1 (2026-12-13)
 
 - The on-foot camera is a little more top-down (55° instead of 65°) in stations, hangars, ship interiors, derelicts and your home base. Flight is unchanged.

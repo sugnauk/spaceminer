@@ -29,6 +29,7 @@ extends RefCounted
 ## 0..deck-1, ramp rows deck..deck+1. Origin: the ship's centre column,
 ## nose edge. The layout is centred on the given point.
 
+const Vary := preload("res://src/art/vx_vary.gd")
 const T := 24.0
 const V := 1.5
 const DECK_Z := 9.0              # 6 voxels
@@ -284,7 +285,7 @@ func build(_room, fill := 0.5):
 				nm = "vx_int_ship_cargo"
 			elif sp[2] != "bridge" and absf(c + 0.5 - cc) < 0.6:
 				nm = "vx_int_ship_hall"
-			statics.append([nm, tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
+			statics.append([Vary.tile(nm, c, r), tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
 	var nose_rows := last_row("nose") + 1
 	statics.append(["vx_int_ship_nose", tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
 	statics.append(["vx_int_ship_ramp", tile(cc, deck + 1.0), 0.0, 0.0, -8000.0 + o.y + deck * T, minf(1.0, maxf(0.75, ns))])
@@ -692,13 +693,14 @@ func draw_statics(v):
 func draw_live(v, room):
 	for pr in props:
 		if room.visible_at(pr[1], 80.0, pr[3]):
-			v.put(pr[0], pr[1], pr[2], 1.0, Color(56.0 / 255.0, 0, 0, 1), pr[3], pr[4])
+			# the ship is parked: its stern engines idle on a pilot light
+			v.put(pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])
 	for cp in crate_props:
 		if room.visible_at(cp[1], 60.0, cp[3]):
 			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
 	for bs in bay_ships:
 		if room.visible_at(bs[1], float(bs[2]), DECK_Z):
-			v.put(bs[0], bs[1], -PI * 0.5, hull_k("S"), Color(0, 0, 0, 1), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
+			v.put(bs[0], bs[1], -PI * 0.5, hull_k("S"), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
 	draw_storage(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():

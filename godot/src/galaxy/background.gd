@@ -8,9 +8,7 @@ extends Node2D
 const P = preload("res://src/galaxy/procgen.gd")
 const NEBULA_SHADER := preload("res://shaders/nebula.gdshader")
 const SUN_SHADER := preload("res://shaders/sun.gdshader")
-const PLANET_SHADER := preload("res://shaders/planet.gdshader")
-const BAKE_SHADER := preload("res://shaders/planet_bake.gdshader")
-const GIANT_N := 96.0         # atlas tiles per half cube face for the backdrop giant
+const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
 
 var g
 var planet_i := -1
@@ -25,8 +23,7 @@ var cache := {}
 var nebula: ColorRect
 var sun_rect: ColorRect      # blazing star (voxel look); classic draws a soft glow
 var giant: ColorRect        # a huge banded giant far behind everything (voxel look)
-var giant_vp: SubViewport
-var giant_bake: ColorRect
+var giant_hd                # PlanetHD renderer for the giant
 
 const STAR_TINTS := [Color("#cfe0ff"), Color("#ffffff"), Color("#fff1d0"), Color("#ffd2a0"), Color("#a8c4ff")]
 
@@ -53,19 +50,11 @@ func _init(game):
 	sun_rect.material = ShaderMaterial.new()
 	sun_rect.material.shader = SUN_SHADER
 	add_child(sun_rect)
-	giant_vp = SubViewport.new()
-	giant_vp.transparent_bg = true
-	giant_vp.disable_3d = true
-	giant_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	giant_bake = ColorRect.new()
-	giant_bake.material = ShaderMaterial.new()
-	giant_bake.material.shader = BAKE_SHADER
-	giant_vp.add_child(giant_bake)
-	add_child(giant_vp)
+	giant_hd = PlanetHD.new(384)
+	add_child(giant_hd)
 	giant = ColorRect.new()
 	giant.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	giant.material = ShaderMaterial.new()
-	giant.material.shader = PLANET_SHADER
+	giant.material = giant_hd.material
 	add_child(giant)
 
 func _ready():
@@ -101,44 +90,17 @@ func set_planet(i: int):
 ## otherwise a sickly toxic giant, so it never mirrors the planet underfoot.
 func bake_giant(si: int, p: Dictionary):
 	var kind := "toxic" if str(p.type) == "gas" else "gas"
-	var pal: Dictionary = P.PLANET_PALETTES[kind]
-	var packed := PackedColorArray()
-	for c in pal.bands:
-		packed.append(Color(c))
-	while packed.size() < 8:
-		packed.append(packed[packed.size() - 1])
-	var hi := Color(pal.get("storm", pal.bands[4]))
-	var n := GIANT_N
-	var sz := Vector2i(int(n) * 12, int(n) * 4 + 2)
-	giant_vp.size = sz
-	giant_bake.size = Vector2(sz)
-	var b: ShaderMaterial = giant_bake.material
-	b.set_shader_parameter("N", n)
-	b.set_shader_parameter("cN", 1.0)
-	b.set_shader_parameter("size", Vector2(sz))
-	b.set_shader_parameter("kind", 3)
-	b.set_shader_parameter("pal", packed)
-	b.set_shader_parameter("hi", hi)
-	b.set_shader_parameter("cloud_amt", 0.0)
-	b.set_shader_parameter("seed", float(si) * 5.3 + 2.0)
-	giant_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var m: ShaderMaterial = giant.material
-	m.set_shader_parameter("atlas", giant_vp.get_texture())
-	m.set_shader_parameter("atlas_size", Vector2(sz))
-	m.set_shader_parameter("vox", n)
-	m.set_shader_parameter("cvox", 1.0)
-	m.set_shader_parameter("kind", 3)
-	m.set_shader_parameter("pal", packed)
-	m.set_shader_parameter("hi", hi)
-	m.set_shader_parameter("rim", Color(pal.get("rim", "#ffd9a0")))
-	m.set_shader_parameter("cloud_amt", 0.0)
+	var d: Dictionary = PlanetHD.describe({"seed": si * 31 + 7}, kind)
+	d.cloud_amt = 0.0
+	d.spin = 0.002
+	d.atmo = 0.8
+	d.base_lights = 0.0
+	giant_hd.show_planet(d)
+	var m: ShaderMaterial = giant_hd.material
 	m.set_shader_parameter("lights", 0.0)
-	m.set_shader_parameter("base_lights", 0.0)
-	m.set_shader_parameter("spin", 0.002)
 	m.set_shader_parameter("ring_in", 50.0)
 	m.set_shader_parameter("ring_out", 51.0)
 	m.set_shader_parameter("tilt", 1.25)
-	m.set_shader_parameter("atmo", 0.8)
 	m.set_shader_parameter("body", 0.9)
 	m.set_shader_parameter("fade", 0.82)   # a little nebula haze in front: reads as far away
 
@@ -184,8 +146,6 @@ func _draw():
 		var gc := (Vector2(vs.x * 1.0, vs.y * -0.08) - cam * 0.006 * motion).floor()
 		giant.position = gc - Vector2(half, half)
 		giant.size = Vector2(half, half) * 2.0
-		var gm: ShaderMaterial = giant.material
-		gm.set_shader_parameter("res", roundf(half * 2.0 / 2.0))
 	if epic:
 		sun_rect.size = vs
 		var sm: ShaderMaterial = sun_rect.material

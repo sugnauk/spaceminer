@@ -20,6 +20,7 @@ import numpy as np  # noqa: E402
 
 import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -82,65 +83,106 @@ def body(pose, s=None):
 
 
 def head(shape):
-    """Head with the skin painted orange (skin tone slot), eyes dark."""
+    """Head with the skin painted orange (skin tone slot), eyes dark.
+    v0.28: a size smaller (4 x 4 x 5) so head plus hair fills the same
+    6 x 6 x 6 space as the original spacer's helmet."""
     m = _model()
     if shape == "round":
-        KI.round_box(m, -3, -3, 14, 3, 3, 20, "orange")
+        KI.round_box(m, -2, -2, 14, 2, 2, 19, "orange")
     elif shape == "square":
-        m.box(-3, -3, 14, 3, 3, 20, "orange")
+        m.box(-2, -2, 14, 2, 2, 19, "orange")
     else:  # long
-        KI.round_box(m, -3, -2, 14, 3, 2, 20, "orange")
-        m.box(-2, -3, 15, 2, 3, 19, "orange")
+        KI.round_box(m, -2, -2, 14, 2, 2, 20, "orange")
+        m.box(-2, -1, 14, 2, 1, 20, "orange")
     for yy in (-1.5, 1.5):
-        i, j = K.idx(m, 2.5, yy)
+        i, j = K.idx(m, 1.5, yy)
         m.g[i, j, 17] = M["dark"]
-    i, j = K.idx(m, 2.5, 0.5)
-    m.g[i, j, 15] = M["orange2"]
-    i, j = K.idx(m, 2.5, -0.5)
-    m.g[i, j, 15] = M["orange2"]
+    for yy in (0.5, -0.5):
+        i, j = K.idx(m, 1.5, yy)
+        m.g[i, j, 15] = M["orange2"]
+    # v0.35 depth: a nose one voxel proud, ears, a brow shadow over the eyes
+    K.vox(m, 2.5, 0.5, 16, "orange")
+    for yy in (-2.5, 2.5):
+        K.vox(m, -0.5, yy, 16, "orange2")
+    for yy in (-1.5, 1.5):
+        i, j = K.idx(m, 1.5, yy)
+        if m.g[i, j, 18]:
+            m.g[i, j, 18] = M["orange2"]
     m.extra["facing"] = "+x"
     return m
 
 
 def hair(style):
-    """Hair as a shell over the head, orange (hair colour slot)."""
+    """Hair as a thin shell over the (v0.28 smaller) head, orange (hair
+    colour slot). Head plus hair stays inside the original helmet's
+    6 x 6 x 6 box, apart from the long styles down the back."""
     m = _model()
-    x, y, z = m._grid()
     if style == "buzz":
-        m.box(-3, -3, 19, 3, 3, 20, "orange")
-        m.box(-4, -3, 16, -3, 3, 20, "orange")
+        m.box(-2, -2, 19, 2, 2, 20, "orange")
+        m.box(-3, -2, 16, -2, 2, 19, "orange")
     elif style == "crop":
-        m.box(-3, -4, 19, 3, 4, 21, "orange")
-        m.box(-4, -4, 16, -3, 4, 21, "orange")
-        m.box(-3, -4, 17, 2, -3, 20, "orange")
-        m.box(-3, 3, 17, 2, 4, 20, "orange")
-        m.box(2, -3, 19, 4, 3, 21, "orange")           # fringe
+        m.box(-2, -3, 19, 2, 3, 20, "orange")
+        m.box(-3, -3, 16, -2, 3, 20, "orange")
+        m.box(-2, -3, 17, 1, -2, 19, "orange")
+        m.box(-2, 2, 17, 1, 3, 19, "orange")
+        m.box(1, -2, 19, 3, 2, 20, "orange")            # fringe
     elif style == "mohawk":
-        m.box(-4, -1, 19, 3, 1, 22, "orange")
-        m.box(-4, -1, 15, -3, 1, 20, "orange")
+        m.box(-3, -1, 19, 2, 1, 21, "orange")
+        m.box(-3, -1, 15, -2, 1, 19, "orange")
     elif style == "long":
-        m.box(-3, -4, 19, 3, 4, 21, "orange")
-        m.box(-5, -4, 10, -3, 4, 21, "orange")          # down the back
-        m.box(-3, -4, 13, 1, -3, 20, "orange")
-        m.box(-3, 3, 13, 1, 4, 20, "orange")
+        m.box(-2, -3, 19, 2, 3, 20, "orange")
+        m.box(-4, -3, 11, -2, 3, 20, "orange")          # down the back
+        m.box(-2, -3, 14, 1, -2, 19, "orange")
+        m.box(-2, 2, 14, 1, 3, 19, "orange")
     elif style == "bun":
-        m.box(-3, -3, 19, 3, 3, 20, "orange")
-        m.box(-4, -3, 16, -3, 3, 20, "orange")
-        KI.round_box(m, -6, -2, 17, -3, 2, 21, "orange")
+        m.box(-2, -2, 19, 2, 2, 20, "orange")
+        m.box(-3, -2, 16, -2, 2, 19, "orange")
+        KI.round_box(m, -5, -1, 17, -2, 1, 20, "orange")
     elif style == "braids":
-        m.box(-3, -4, 19, 3, 4, 21, "orange")
-        for yy in (-4, 3):
-            m.box(-4, yy, 9, -2, yy + 1, 20, "orange")
-            for zz in range(10, 20, 3):
-                m.box(-4, yy, zz, -2, yy + 1, zz + 1, "orange2")
+        m.box(-2, -3, 19, 2, 3, 20, "orange")
+        for yy in (-3, 2):
+            m.box(-3, yy, 10, -1, yy + 1, 19, "orange")
+            for zz in range(11, 19, 3):
+                m.box(-3, yy, zz, -1, yy + 1, zz + 1, "orange2")
+    _strands(m, seed=sum(map(ord, style)))
     m.extra["facing"] = "+x"
     return m
+
+
+def _strands(m, seed=1, tuft=0.3):
+    """v0.35: hair reads as strands and tufts, not a painted cap: loose
+    voxels proud of the top, and the slot colour dappled with its shade."""
+    rnd = np.random.RandomState(seed)
+    h = m.heights()
+    for (i, j) in zip(*np.nonzero(h > 0)):
+        k = h[i, j]
+        if k < m.sz and m.g[i, j, k - 1] == M["orange"] and rnd.rand() < tuft:
+            m.g[i, j, k] = M["orange"] if rnd.rand() < 0.6 else M["orange2"]
+    KR.finish(m, seed=seed, dapple=0.0, livery=0.35, bump=0.12, zmin=12)
 
 
 def helmet(style):
     """Helmets cover the head; orange is the helmet paint slot."""
     m = _model()
-    if style == "visor":                # open pilot's cap and visor band
+    if style == "classic":              # the original spacer's helmet and pack
+        KI.round_box(m, -3, -3, 14, 3, 3, 20, "white")
+        x, y, z = m._grid()
+        m.fill((z < 15) & (m.g == M["white"]), "gunmetal")
+        m.box(2, -2, 15, 3, 2, 18, "window")
+        m.box(2, -2, 17, 3, 2, 18, "lamp_amber")
+        m.box(1, -3, 15, 3, -2, 18, "window_dim", only_solid=True)
+        m.box(1, 2, 15, 3, 3, 18, "window_dim", only_solid=True)
+        m.paint_top(K.rect_mask(m, -3, -1, 3, 1), "orange")
+        m.box(-3, -1, 16, -2, 1, 18, "cyan_dim", only_solid=True)
+        # shoulder pads in the helmet's paint, the outer row one higher
+        for yy in ((-4, -2), (2, 4)):
+            m.box(-2, yy[0], 11, 2, yy[1], 14, "orange")
+            oy = yy[0] if yy[0] < 0 else yy[1] - 1
+            m.box(-2, oy, 14, 2, oy + 1, 15, "orange")
+        # life-support pack on the back
+        m.box(-3, -2, 8, -2, 2, 13, "gunmetal")
+        m.box(-3, -1, 10, -2, 1, 12, "cyan_dim")
+    elif style == "visor":                # open pilot's cap and visor band
         m.box(-3, -4, 19, 3, 4, 21, "orange")
         m.box(-4, -4, 17, -3, 4, 21, "orange")
         m.box(2, -3, 17, 4, 3, 18, "window")
@@ -397,13 +439,30 @@ for _h in ("round", "square", "long"):
     MODELS["vx_chr_head_" + _h] = (lambda h=_h: head(h))
 for _h in ("buzz", "crop", "mohawk", "long", "bun", "braids"):
     MODELS["vx_chr_hair_" + _h] = (lambda h=_h: hair(h))
-for _h in ("visor", "dome", "combat", "bounty", "relic"):
+for _h in ("classic", "visor", "dome", "combat", "bounty", "relic"):
     MODELS["vx_chr_helmet_" + _h] = (lambda h=_h: helmet(h))
 for _t in ("jacket", "coat", "hoodie", "light", "medium", "heavy", "stealth"):
     MODELS["vx_chr_torso_" + _t] = (lambda t=_t: torso(t))
 for _e in ENEMY:
     for _p in ("idle", "walk0", "walk1", "aim"):
         MODELS["vx_chr_%s_%s" % (_e, _p)] = (lambda e=_e, p=_p: enemy(e, p))
+
+
+def _finish_person(build, seed, livery=0.34, dapple=0.28, bump=0.08):
+    """v0.35: suits, clothes, armour and enemies get the plants' surface:
+    the colour slot dappled with its own shade, two-tone metal and cloth,
+    the underside of every panel and fold a shade darker. Shapes and
+    colour schemes stay as designed."""
+    def b():
+        return KR.finish(build(), seed=seed, dapple=dapple, light=0.35, livery=livery, shade=0.7,
+                         keep=("dark", "ivory", "ivory2"), bump=bump)
+    return b
+
+
+for _n in list(MODELS):
+    if _n.startswith(("vx_chr_body_", "vx_chr_torso_", "vx_chr_helmet_")) or \
+            any(_n.startswith("vx_chr_%s_" % _e) for _e in ENEMY):
+        MODELS[_n] = _finish_person(MODELS[_n], seed=sum(map(ord, _n)))
 MODELS["vx_int_lift"] = build_lift
 for _s in ("arch", "awning", "neon", "pillars"):
     MODELS["vx_int_shopfront_" + _s] = (lambda s=_s: build_shopfront(s))

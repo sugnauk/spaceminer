@@ -32,6 +32,7 @@ import numpy as np  # noqa: E402
 import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -193,24 +194,52 @@ def build_ship_nose():
 
 
 def build_ship_engine():
-    """Stern engine pod: 24 wide, 24 long, nozzle glowing to the south."""
+    """Stern engine pod: 24 wide, 24 long, nozzle facing south. A deep bell
+    (kit_hulls.bell): petalled lip, sooty bore, layered glow and a centre
+    plug, cooling ribs and heat-blued metal, idling on a pilot light while
+    the ship is parked (voxel.gd ENGINES_IDLE). Service hatch, vent grille,
+    pipe runs and grime on top."""
+    import kit_hulls as H
     m = V.Model(24, 24, 16)
     L = KL.Lights()
     m.box(-11, -8, 0, 11, 12, 15, "gunmetal")
     KI.shell_paint(m, 1, 14, "white")
     m.box(-11, -8, 4, 11, 12, 6, "orange")
-    m.box(-12, -12, 2, 12, -8, 14, "gunmetal2")
-    # nozzle ring facing -y
-    X, Y = K.xy(m)
+    m.box(-12, -8, 2, 12, -7, 14, "gunmetal2")
+    # the bell, built facing -x in a scratch model and turned to face -y
+    b = V.Model(24, 24, 16)
+    H.bell(b, -12, 0, 8, 6.2, length=6)
+    g = np.rot90(b.g, 1, (0, 1))
+    m.g[g != 0] = g[g != 0]
+    # carve the bore through the bulkhead behind the lip too
     x, y, z = m._grid()
-    ring = (np.hypot(x, z - 8) < 6) & (y < -8)
-    core = (np.hypot(x, z - 8) < 4) & (y < -8)
-    m.g[ring] = M["engine_rim"]
-    m.g[core] = M["engine"]
-    m.g[core & (y < -10)] = M["engine_dim"]
+    rr = np.hypot(x, z - 8)
+    m.g[(rr < 5.4) & (y < -9) & (y > -12)] = 0
+    m.g[(rr < 5.4) & (rr >= 4.6) & (y < -9) & (y > -10)] = M["engine_rim"]
     m.paint_top(K.rect_mask(m, -11, -8, 11, 12), "white2")
     m.paint_top(K.rect_mask(m, -9, -6, 9, 10), "gunmetal2")
     K.vent_grille(m, -7, -4, 7, 8, 15, glow="engine_dim", along="x")
+    # service hatch, pipe runs and wear on the roof
+    X, Y = K.xy(m)
+    hatch = K.rect_mask(m, 3, 4, 9, 9)
+    m.paint_top(hatch, "white")
+    m.paint_top(hatch & ~K.rect_mask(m, 4, 5, 8, 8), "dark")
+    m.paint_top(K.rect_mask(m, 6, 6, 7, 7), "bare_metal")
+    for px in (-10.5, 10.5):
+        m.g[(np.abs(x - px) < 0.6) & (y > -8) & (y < 11) & (np.abs(z - 12.5) < 0.6)] = M["pipe"]
+        m.g[(np.abs(x - px) < 0.9) & (np.mod(np.floor(y), 5) == 0) & (y > -8) & (y < 11) &
+            (np.abs(z - 12.5) < 0.9)] = M["steel2"]
+    h = m.heights()
+    rng = np.random.default_rng(7)
+    for (i, j) in zip(*np.nonzero(h > 0)):
+        top = m.g[i, j, h[i, j] - 1]
+        if top in (M["white"], M["white2"]) and rng.random() < 0.07:
+            m.g[i, j, h[i, j] - 1] = M["grime"] if rng.random() < 0.7 else M["bare_metal"]
+    # soot creeping back over the roof from the nozzle
+    near = (Y < -4) & (h > 0)
+    for (i, j) in zip(*np.nonzero(near)):
+        if rng.random() < 0.3 and m.g[i, j, h[i, j] - 1] in (M["white"], M["white2"], M["gunmetal2"]):
+            m.g[i, j, h[i, j] - 1] = M["soot"]
     L.add(m, 0.5, -11.5, 15, "lamp_amber")
     L.finish(m, beacon=False)
     return m
@@ -554,10 +583,10 @@ MODELS = {
     "vx_int_ship_engine": build_ship_engine,
     "vx_int_ship_ramp": build_ship_ramp,
     "vx_int_helm": build_helm,
-    "vx_int_pilot_seat": build_pilot_seat,
-    "vx_int_crew_seat": build_crew_seat,
-    "vx_int_craft_bench": build_craft_bench,
-    "vx_int_bunk": build_bunk,
+    "vx_int_pilot_seat": KR.finished(build_pilot_seat, seed=35, dapple=0.18, nick=0.04, shade=0.5),
+    "vx_int_crew_seat": KR.finished(build_crew_seat, seed=36, dapple=0.18, nick=0.04, shade=0.5),
+    "vx_int_craft_bench": KR.finished(build_craft_bench, seed=37, dapple=0.16, nick=0.03, shade=0.5, grain=0.6),
+    "vx_int_bunk": KR.finished(build_bunk, seed=38, dapple=0.18, nick=0.04, shade=0.5),
     "vx_int_cargo_box": build_cargo_box,
     "vx_int_cargo_box_small": build_cargo_box_small,
     "vx_int_bay_floor": build_bay_floor,
@@ -570,6 +599,14 @@ MODELS = {
     "vx_int_bay_console": build_bay_console,
     "vx_int_fuel_cart": build_fuel_cart,
 }
+
+# v0.29 rough finish: worn, uneven deck plating with variants
+KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=8, features=("hatch", "cable", "scuff"))
+KR.add_floor_variants(MODELS, "vx_int_bay_floor", build_bay_floor, 33, plates=0,
+                      features=("hatch", "drain", "cable", "scuff"))
+MODELS["vx_int_bay_edge"] = KR.floor_tile(build_bay_edge, 35)
+MODELS["vx_int_ship_cargo"] = KR.floor_tile(build_ship_cargo, 36, plates=8)
+MODELS["vx_int_ship_hall"] = KR.floor_tile(build_ship_hall, 37)
 
 
 def main():

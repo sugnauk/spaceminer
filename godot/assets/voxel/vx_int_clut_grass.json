@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_clut_grass",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 14,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

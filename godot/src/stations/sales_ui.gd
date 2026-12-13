@@ -9,6 +9,8 @@ extends RefCounted
 ##    purchases.insure, customising refit.gd's paint and mods, renting
 ##    rentals.gd. Upgrades are fitted on the concourse, so that tab points
 ##    there.
+##  * LiftPicker: the floor picker of the two lifts beside the capital
+##    stage: every floor of the station, or the hangar.
 ##  * Desk: the sales desk's catalogue of every hull, by maker, and your
 ##    rental (return it early here).
 
@@ -89,7 +91,7 @@ class Overlay extends Control:
 		hint = HBoxContainer.new()
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint.add_theme_constant_override("separation", 6)
-		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["zoom_in", "zoom"], ["LIFT", "by the doors, back to the concourse"]]:
+		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["zoom_in", "zoom"], ["LIFT", "by the grand stair: any floor · by the doors: concourse"]]:
 			var kc := chip(part[0], Style.NEON)
 			if part[0] != "LIFT":
 				kc.set_meta("action", part[0])
@@ -154,6 +156,12 @@ class Overlay extends Control:
 				card.add_theme_stylebox_override("panel", Style.glass(Color(0.04, 0.1, 0.14, 0.95), Color(0.02, 0.04, 0.07, 0.97), Style.NEON, Style.NEON, 12, 10.0))
 				card_box.add_child(UI.title_lbl("LIFT", 16, Color.WHITE))
 				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.NEON), UI.lbl("Back to the concourse", 8, UI.C_TEXT)]))
+				return
+			"stage_lift":
+				card.add_theme_stylebox_override("panel", Style.glass(Color(0.04, 0.1, 0.14, 0.95), Color(0.02, 0.04, 0.07, 0.97), Style.NEON, Style.NEON, 12, 10.0))
+				card_box.add_child(UI.title_lbl("LIFT", 16, Color.WHITE))
+				card_box.add_child(UI.wrap_lbl("Goes to every floor of the station.", 8, UI.C_DIM, 220))
+				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.NEON), UI.lbl("Pick a floor", 8, UI.C_TEXT)]))
 				return
 			"desk":
 				card.add_theme_stylebox_override("panel", Style.glass(Color(0.1, 0.07, 0.03, 0.95), Color(0.05, 0.03, 0.02, 0.97), Style.ACCENT, Style.ACCENT, 12, 10.0))
@@ -230,6 +238,10 @@ class Overlay extends Control:
 		var lsp: Vector2 = room.to_screen(room.LIFT_P * room.T, 96.0)
 		if scr.has_point(lsp):
 			draw_sign(lsp, "▼ LIFT TO CONCOURSE", Style.NEON, pulse)
+		for k in range(room.STAGE_LIFTS.size()):
+			var ssp: Vector2 = room.to_screen((room.STAGE_LIFTS[k] as Vector2) * room.T, 120.0)
+			if scr.has_point(ssp):
+				draw_sign(ssp, "LIFT · ALL FLOORS", Style.NEON, pulse)
 
 	func draw_sign(at: Vector2, text: String, col: Color, a: float):
 		var f: Font = g.ui.ui_caps
@@ -458,6 +470,38 @@ class Deal extends CharPanels.Base:
 # --------------------------------------------------------------- desk
 
 ## The sales desk: your rental and the catalogue of every hull, by maker.
+# --------------------------------------------------------------- lift
+
+## The floor picker of a stage lift: one button per floor (the hall itself
+## marked as here), the hangar, or back to your ship outside a station.
+class LiftPicker extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+		(panel.get_child(0) as Control).custom_minimum_size = Vector2(330, 320)
+
+	func rebuild():
+		clear()
+		var UI = g.ui
+		heading("LIFT", "Pick a floor.")
+		var here: Button = UI.btn("SHIP SALES HALL  ·  you are here", func(): pass)
+		here.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		here.disabled = true
+		box.add_child(here)
+		for d in room.lift_dests():
+			var to := int(d.to)
+			var b: Button = UI.btn(str(d.label), func(): pick(to))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.tooltip_text = str(d.sub)
+			box.add_child(b)
+			box.add_child(UI.lbl("   " + str(d.sub), 8, UI.C_DIM))
+		box.add_child(HSeparator.new())
+		box.add_child(UI.btn("Close", close))
+
+	func pick(to: int):
+		var r = room
+		close()
+		r.ride_to(to)
+
 class Desk extends CharPanels.Base:
 	func _init(game, r):
 		super(game, r)

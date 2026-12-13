@@ -31,6 +31,8 @@ extends Node2D
 ## the mezzanine edge and stairs, 11..33 the atrium.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Vary := preload("res://src/art/vx_vary.gd")
+const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -73,7 +75,7 @@ const FLOORS := [
 ]
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
-const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_decor_tree_small", "seat": "vx_decor_chair_cafe"}
+const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
 var VIEW_DEG := 55.0          # fixed on-foot camera, degrees from straight down (65 in v0.23, steepened to 55 in v0.27.1)
 var ZOOM := 4.2
 const REACH := 24.0             # how close you must stand to a display
@@ -196,6 +198,13 @@ func setup(game, o := {}):
 	if zi >= 0:
 		player.p = shop_entry(zi)
 		player.face = -PI * 0.5 if Items.ZONES[zi].row == "n" else PI * 0.5
+	# the sales hall's stage lifts drop you at a floor's lift lobby
+	# (one ride only, so later swaps that copy these opts don't repeat it)
+	var af := int(o.get("floor", -1))
+	o.erase("floor")
+	if af > 0 and af < FLOORS.size():
+		player.p = lift_front(lift_on(af))
+		player.face = PI * 0.5
 	# dev: start on a floor (--ex-floor N), stand somewhere (--ex-xy, tiles
 	# on that floor), at a display (--ex-at)
 	var ef := args.find("--ex-floor")
@@ -317,6 +326,10 @@ func lamp(p: Vector2):
 func glow(p: Vector2, r: float, c: Color):
 	glows[bf].append([p, r, c])
 
+## v0.29 set dressing: one clutter piece (src/art/clutter.gd) as a prop.
+func _clut_add(m: String, p: Vector2, solid: Vector2):
+	add_prop(m, p, HALL_SLOT, 0.0, solid)
+
 ## Seating or a plant at a decor spot (stand-in model from DECOR_MODEL).
 func decor(kind: String, p: Vector2, ang := 0.0, solid := Vector2.ZERO):
 	DECOR_SPOTS.append({"floor": FLOORS[bf].id, "kind": kind, "p": p, "ang": ang})
@@ -426,7 +439,7 @@ func build_floor(f: int):
 				nm = "vx_int_floor_line"
 			elif _in_isle(ais, x + 0.5, y + 0.5):
 				nm = "vx_int_floor_plaza"
-			add_static(nm, p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
+			add_static(Vary.tile(nm, x, y, f), p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
 	# ---- back wall: windows onto space behind the mezzanine shops
 	for x in range(w):
 		add_prop("vx_int_wall_back_window" if x % 4 == 1 else "vx_int_wall_back", Vector2((x + 0.5) * T, o - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
@@ -624,7 +637,7 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 			add_spot("watch", hp + Vector2(-2.2 * T, 1.8 * T), -PI * 0.5, lane_bot)
 			add_spot("watch", hp + Vector2(2.2 * T, 1.8 * T), -PI * 0.5, lane_bot)
 		"crates":
-			add_prop("vx_int_crates", at(f, cx - 2.0, mid), HALL_SLOT, 0.0, Vector2(22, 18))
+			Clutter.pile(_clut_add, "cargo", at(f, cx - 2.4, mid), 2, Vector2.RIGHT, 22.0)
 			add_prop("vx_int_loader_bot", at(f, cx + 0.4, mid + 0.3), HALL_SLOT, PI, Vector2(20, 16))
 			add_prop("vx_int_fuel_cart", at(f, cx + 2.6, mid), HALL_SLOT, 0.0, Vector2(26, 16))
 			add_spot("watch", at(f, cx - 0.8, bot + 0.2), -PI * 0.5, lane_bot)
@@ -691,7 +704,10 @@ func build_ship(f: int):
 		decor("bench", at(f, x, 3.2), 0.0, Vector2(20, 10))
 		add_spot("sit", at(f, x, 3.2) + Vector2(4.5, 3.0), PI * 0.5, 0)
 	for x in [43.0, 47.0, 51.0, 55.0]:
-		add_prop("vx_int_crate_2x2" if int(x) % 2 == 1 else "vx_int_crates", at(f, x, ROW_S + 3.0), HALL_SLOT, 0.0, Vector2(30, 24))
+		if int(x) % 2 == 1:
+			add_prop("vx_int_crate_2x2", at(f, x, ROW_S + 3.0), HALL_SLOT, 0.0, Vector2(30, 24))
+		else:
+			Clutter.pile(_clut_add, "cargo", at(f, x, ROW_S + 3.0), 2, Vector2.RIGHT, 22.0)
 	add_prop("vx_int_loader_bot", at(f, 49.0, ROW_S + 1.4), HALL_SLOT, 0.0, Vector2(20, 16))
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
@@ -724,12 +740,14 @@ func fill_rows(f: int):
 			add_spot("watch", p + Vector2(0, -14), PI * 0.5, 3)
 		elif k == 1:
 			decor("planter", p, 0.0, Vector2(26, 18))
+			Clutter.pile(_clut_add, "green", p + Vector2(1.25 * T, 0.5 * T), 1)
 		else:
 			decor("bench", p + Vector2(0, 0.6 * T), PI, Vector2(20, 10))
 			add_spot("sit", p + Vector2(4.5, 0.6 * T - 3.0), -PI * 0.5, 3)
 		c0 += 3
 	# west end of the mezzanine (above the lift lobby)
 	decor("planter", at(f, 1.6, 5.6), 0.0, Vector2(26, 18))
+	Clutter.pile(_clut_add, "green", at(f, 1.4, 3.4), 1)
 	# south-west corner of the lobby
 	decor("plant", at(f, 1.2, ROW_S + 0.6), 0.0, Vector2(12, 10))
 	decor("bench", at(f, 4.0, ROW_S + 3.0), 0.0, Vector2(20, 10))
@@ -1279,6 +1297,8 @@ func draw_room(v):
 			dtint = Color(float(slot) / 255.0, 0, fl2, 1)
 		elif kind == "food":
 			dtint = Color(float(ZONE_SLOT + 2) / 255.0, 0, fl2, 1)
+		if m.begins_with("vx_ship_"):
+			dtint = v.engines(dtint, v.ENGINES_IDLE)
 		v.put(m, d.p, ang, sc * pop, dtint, dz + float(d.h) * V + bob, d.p.y + 0.2)
 	# people
 	for k in keepers:

@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+import lived_in  # noqa: E402
 import kit_ships as K  # noqa: E402
 import kit_hulls as H  # noqa: E402
 import kit_hulls_t45 as C  # noqa: E402
@@ -641,7 +642,8 @@ def yard_hull():
 
 def cold_engines(m):
     """Unlit engines and windows for a hull still on the slip."""
-    rep = {"engine": "gunmetal2", "engine_dim": "dark", "engine_rim": "steel2", "window": "dark",
+    rep = {"engine": "gunmetal2", "engine_dim": "dark", "engine_rim": "steel2", "engine_hot": "steel2",
+           "engine_ring": "gunmetal2", "engine_halo": "dark", "window": "dark",
            "window_dim": "gunmetal2", "lamp_blue": "dark", "cyan_dim": "dark"}
     for a, b in rep.items():
         m.g[m.g == V.M[a]] = V.M[b]
@@ -945,6 +947,7 @@ def main(args):
     names = [a for a in args if not a.startswith("--")]
     for n in names or MODELS:
         m = MODELS[n]()
+        lived_in.finish(m, n)
         man = m.export(n, blend=not fast, preview=not fast)
         h = m.heights()
         print("%-20s %dx%dx%d voxels, max h %d, anchors %s" % (

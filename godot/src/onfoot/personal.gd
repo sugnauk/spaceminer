@@ -33,6 +33,9 @@ const HAIR := {
 }
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
+	# v0.28: the original white spacer's helmet and life-support pack, the
+	# look every pilot starts in. Cosmetic (no shield), never sold.
+	"classic": {"name": "Spacer's helmet", "price": 0, "shield": 0.0, "starter": true},
 	"visor": {"name": "Pilot's visor cap", "price": 150, "shield": 10.0},
 	"dome": {"name": "EVA dome", "price": 400, "shield": 25.0},
 	"combat": {"name": "Marine helmet", "price": 1800, "shield": 45.0},
@@ -110,9 +113,26 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 0, "helmet": "", "helmet_col": 9, "torso": "", "torso_col": 9},
-		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "dome"], "torso": [""]},
+	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9},
+		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""]},
 		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
+
+## v0.28: older saves get the spacer's helmet, and wear it if they had no
+## helmet on (the bare head was the default look before).
+func store_migrate(s: Dictionary, _from_version: int):
+	var c = s.get(store_key)
+	if not c is Dictionary or not c.get("owned") is Dictionary or not c.get("look") is Dictionary:
+		return
+	var own = c.owned.get("helmet")
+	if not own is Array or (own as Array).has("classic"):
+		return
+	(own as Array).append("classic")
+	if str(c.look.get("helmet", "")) == "":
+		c.look.helmet = "classic"
+		if int(c.look.get("helmet_col", 9)) == 9:
+			c.look.helmet_col = 0
+		if int(c.look.get("suit_col", 0)) == 0:
+			c.look.suit_col = 8         # the original white flight suit
 
 func st() -> Dictionary:
 	return g.stores.section(self)
