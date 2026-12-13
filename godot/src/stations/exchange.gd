@@ -442,7 +442,7 @@ func build_floor(f: int):
 			add_static(Vary.tile(nm, x, y, f), p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
 	# ---- back wall: windows onto space behind the mezzanine shops
 	for x in range(w):
-		add_prop("vx_int_wall_back_window" if x % 4 == 1 else "vx_int_wall_back", Vector2((x + 0.5) * T, o - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
+		add_prop("vx_int_wall_back_window" if x % 4 == 1 else Vary.tile("vx_int_wall_back", x, int(o), 21), Vector2((x + 0.5) * T, o - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	# ---- mezzanine edge: facade (service bays in it), railing, stairs
 	var bays: Array = fd.get("bays", [])
 	for x in range(w):
@@ -454,7 +454,7 @@ func build_floor(f: int):
 			if x >= int(bx) and x < int(bx) + 6:
 				in_bay = true
 		if not in_bay:
-			var fm := "vx_int_deck_front"
+			var fm: String = Vary.tile("vx_int_deck_front", x, f, 25)
 			if x % 7 == 3 and x > 10:
 				fm = "vx_int_wall_back_door"
 			elif x % 7 == 5 and x > 10:
