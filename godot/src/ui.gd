@@ -2340,7 +2340,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	var w: Dictionary = g.S.worlds[pi]
 	side.add_child(spacer())
 	side.add_child(lbl(pl.name.to_upper(), 16, C_GOLD))
-	side.add_child(lbl(str(pl.env.get("label", "")) + " • hardness " + str(pl.hard), 8, C_TEXT))
+	side.add_child(lbl(str(pl.env.get("label", "")) + " • " + g.rocks.belt_name(pi) + " • hardness " + str(pl.hard), 8, C_TEXT))
 	side.add_child(wrap_lbl(str(pl.env.get("desc", "")), 8, C_DIM, 280))
 	side.add_child(lbl(str(int(g.rocks.clearance(pi) * 100)) + "% cleared • " + str(w.rocks.size()) + " rocks left", 8, C_TEXT))
 	side.add_child(lbl(str(w.units.size()) + " vehicles • " + str(w.structures.size()) + " installations", 8, C_TEXT))

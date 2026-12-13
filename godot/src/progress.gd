@@ -266,7 +266,7 @@ func check_planets():
 		# next planet (it still pays and starts royalties)
 		if w.get("stub", false) or not planet_open(i):
 			continue
-		if w.done or not w.rocks.is_empty() or not w.ore.is_empty():
+		if w.done or w.get("no_belt", false) or not w.rocks.is_empty() or not w.ore.is_empty():
 			continue
 		if i == int(g.S.current) and g.total(g.S.cargo) > 0:
 			continue

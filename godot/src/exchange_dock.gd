@@ -502,7 +502,7 @@ static func dock_steps(b: int) -> Array:
 func draw_voxel(v, wi: int):
 	if not v.has_sprite(MODEL):
 		return
-	v.set_tint(SLOT, LIVERY)
+	v.set_tint(SLOT, livery(wi))
 	for p in spots(wi):
 		if g.drawer.visible(p, 420):
 			v.put(MODEL, p, 0.0, SCALE, Color(float(SLOT) / 255.0, 0, 0, 1))
@@ -511,6 +511,13 @@ func draw_voxel(v, wi: int):
 			# the hangar door glows on the south face
 			v.add_light(p + Vector2(0, DOOR_D - 6.0), 20.0, 120.0, Color(0.4, 0.75, 1.0), 0.9)
 			draw_traffic(v, p)
+
+## The exchange's colours follow the system's culture (v0.23).
+func livery(wi: int) -> Color:
+	var gx = g.get("galaxy")
+	if gx != null and gx.has_method("culture"):
+		return Color(str(gx.culture(g.db.system_of(wi)).hall))
+	return LIVERY
 
 ## Other ships using the exchange: each joins the lane from out in space,
 ## slows down it and passes in through the hangar door; later one comes

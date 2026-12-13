@@ -66,6 +66,11 @@ const FOODS := {
 	"noodles": {"name": "Belt noodles", "price": 25, "hp": 15.0, "mins": 10.0},
 	"skewers": {"name": "Grav-grill skewers", "price": 40, "hp": 20.0, "mins": 12.0},
 	"tea": {"name": "Spice tea", "price": 15, "hp": 8.0, "mins": 20.0},
+	# local dishes: only in their culture's food courts
+	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "hp": 18.0, "mins": 30.0, "local": true},
+	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "hp": 30.0, "mins": 8.0, "local": true},
+	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "hp": 40.0, "mins": 15.0, "local": true},
+	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true},
 }
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5

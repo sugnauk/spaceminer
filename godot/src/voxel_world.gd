@@ -1506,6 +1506,9 @@ func look(wi: int) -> Dictionary:
 	if wi == 0 and col.is_empty():
 		lk.livery = "orange"
 		lk.link = "tube"
+	elif col.is_empty() and g.get("galaxy") != null and g.galaxy.has_method("culture"):
+		# stations without a colony wear their system's culture (v0.23)
+		lk.livery = str(g.galaxy.culture(g.db.system_of(wi)).livery)
 	if str(col.get("form", "")) == "ring":
 		lk.landmark = "vx_lm_habring"
 	elif str(col.get("form", "")) == "asteroid":

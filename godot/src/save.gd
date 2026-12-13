@@ -7,9 +7,10 @@ const PATH := "user://beltbreaker.save"
 const SETTINGS := "user://settings.cfg"
 ## 7: the rework (careers, law, locations); saves are written zstd-compressed.
 ## 8: one chosen home base (S.base); old saves keep outposts where they built.
-const VERSION := 8
+const VERSION := 9
 const OFFLINE_CAP := 8.0 * 3600.0
 var offline_report := {}
+const OFFLINE_MINING := false   # v0.23: no passive drone income
 
 func _init(game):
 	g = game
@@ -331,7 +332,8 @@ func offline(elapsed: float) -> Dictionary:
 	for s in range(slices):
 		for wi in range(g.S.worlds.size()):
 			var w: Dictionary = g.S.worlds[wi]
-			if w.units.is_empty() or w.done:
+			# v0.23: parked vehicles don't mine while you're away
+			if w.units.is_empty() or w.done or not OFFLINE_MINING:
 				continue
 			var rate := throughput(wi)
 			var amount := int(rate * dt * 0.7)

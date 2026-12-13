@@ -173,7 +173,7 @@ func generate():
 	for key in tiles:
 		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
 		var roll := rng.randf()
-		var nm := "vx_int_floor_dark" if roll < 0.7 else ("vx_int_floor_grate" if roll < 0.92 else "vx_int_floor_hazard")
+		var nm := "vx_int_floor_dark" if roll < 0.9 else "vx_int_ship_floor"
 		statics.append([nm, p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
 	for key in tiles:
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:

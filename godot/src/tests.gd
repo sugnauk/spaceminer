@@ -128,6 +128,9 @@ func test_generation():
 	for wi in range(g.S.worlds.size()):
 		g.rocks.ensure(wi)
 		var w: Dictionary = g.S.worlds[wi]
+		if g.rocks.belt(wi) == "none":
+			ok(w.rocks.is_empty() and w.get("no_belt", false), "world %d has no belt" % wi)
+			continue
 		ok(w.rocks.size() > 10, "world %d has asteroids" % wi)
 		ok(int(w.initial) == g.rocks.remaining(w), "world %d initial matches remaining" % wi)
 		var forms := 0
@@ -139,8 +142,8 @@ func test_generation():
 		ok(forms >= 1, "world %d has a formation" % wi)
 	ok(shapes.size() * sizes.size() >= 30, "30+ asteroid variants (%d shapes x %d sizes)" % [shapes.size(), sizes.size()])
 	# determinism: same seed, same belt
-	var a: Dictionary = g.rocks.gen_world(3)
-	var b: Dictionary = g.rocks.gen_world(3)
+	var a: Dictionary = g.rocks.gen_world(belted(3))
+	var b: Dictionary = g.rocks.gen_world(belted(3))
 	ok(a.rocks.size() == b.rocks.size() and a.rocks[5].p == b.rocks[5].p, "generation is deterministic")
 
 # ------------------------------------------------------------------ orbit
@@ -181,9 +184,10 @@ func test_orbit():
 	var om := 18.0 * sqrt(1150.0 / float(rg["in"])) / float(rg["in"])
 	ok(TAU / om > 1200.0 and TAU / om < 3600.0, "ring revolution near the station takes %.0f min" % (TAU / om / 60.0))
 	# unreached planets are stubs until unlocked, then generate
-	ok(g.S.worlds[3].get("stub", false) and g.rocks.clearance(3) == 0.0, "unreached planets are stubs at 0%")
-	g.travel(3)
-	ok(not g.S.worlds[3].get("stub", false) and g.S.worlds[3].rocks.size() > 0, "a planet's ring generates when it is reached")
+	var wb := belted(3)
+	ok(g.S.worlds[wb].get("stub", false) and g.rocks.clearance(wb) == 0.0, "unreached planets are stubs at 0%")
+	g.travel(wb)
+	ok(not g.S.worlds[wb].get("stub", false) and g.S.worlds[wb].rocks.size() > 0, "a planet's ring generates when it is reached")
 	g.travel(0)
 	# relocation turns the belt: ore conserved, a rich arc brought to the station
 	fresh()
@@ -919,16 +923,35 @@ func test_ship():
 	g.S.hull_id = 0
 	g.ship.compute()
 
+## The first planet from `from` on that has an asteroid belt.
+func belted(from: int) -> int:
+	for i in range(from, g.db.planets.size()):
+		if g.rocks.belt(i) != "none":
+			return i
+	return 0
+
 # ------------------------------------------------------------------ units
 
 func test_units():
 	var w: Dictionary = g.world()
 	var before: int = g.rocks.remaining(w)
+	# parked at the base, vehicles don't mine on their own (v0.23)
+	var parked: Dictionary = g.fleet.new_unit(0, Vector2(100, 0))
+	w.units.append(parked)
+	for i in range(30):
+		g.fleet.step_world(0, 0.1, false)
+	ok(g.fleet.parked(parked) and parked.state == "parked" and int(parked.tid) < 0 and g.rocks.remaining(w) == before, "parked vehicles wait at the base and mine nothing")
+	w.units.erase(parked)
+	# brought along as your wing, they mine and haul
+	var wing := func(k: int, p: Vector2):
+		var u: Dictionary = g.fleet.new_unit(k, p, 0, true)
+		u.hired = true
+		w.units.append(u)
 	for i in range(6):
-		w.units.append(g.fleet.new_unit(0, Vector2(100 + i * 10, 0)))
-	w.units.append(g.fleet.new_unit(1, Vector2(0, 100)))
-	w.units.append(g.fleet.new_unit(2, Vector2(0, -100)))
-	w.units.append(g.fleet.new_unit(3, Vector2(-100, 0)))
+		wing.call(0, Vector2(100 + i * 10, 0))
+	wing.call(1, Vector2(0, 100))
+	wing.call(2, Vector2(0, -100))
+	wing.call(3, Vector2(-100, 0))
 	var robot_attached := false
 	for i in range(240):
 		g.fleet.step_world(0, 0.1, false)
@@ -1844,20 +1867,11 @@ func test_offline():
 	var ext := 0
 	for k in rep.extracted:
 		ext += int(rep.extracted[k])
-	ok(ext > 0, "offline extraction happens (%d)" % ext)
-	ok(g.rocks.remaining(w) == before - ext, "offline extraction removes real ore")
-	ok(float(g.S.credits) > c0, "offline earns credits")
+	ok(ext == 0 and g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
-	# a world can be exhausted; only the slow regrowth (capped) comes back
 	fresh()
 	w = g.world()
-	for i in range(80):
-		w.units.append(g.fleet.new_unit(9, Vector2.ZERO))
-		w.units.append(g.fleet.new_unit(5, Vector2.ZERO))
-	for k in range(40):
-		g.saver.offline(8 * 3600.0)
-	ok(float(g.rocks.remaining(w)) <= float(w.initial) * g.rocks.REGEN_CAP + 30.0, "offline output bounded by finite rocks and the regrowth cap")
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
@@ -2022,6 +2036,9 @@ func test_autoplay():
 			for u in g.world().units:
 				drones += 1 if int(u.kind) == 0 else 0
 				cols += 1 if int(u.kind) == 1 else 0
+			# bring new vehicles out of the base into your wing
+			g.fleet.hire(0, 99)
+			g.fleet.hire(1, 99)
 			if cols * 2 < drones and float(g.S.credits) >= g.unit_cost(1):
 				g.buy_unit(1)
 			elif float(g.S.credits) >= g.unit_cost(0):
@@ -2029,13 +2046,14 @@ func test_autoplay():
 					tm.first_drone = t
 			elif int(g.S.upgrades.cargo) < 3:
 				g.buy_upgrade("cargo")
-			# autonomous: once a fleet exists, stop flying and see if it earns alone
-			if drones >= 4 and cols >= 2 and auto_check < 0.0:
+			# v0.23: no passive fleet; once a mining wing flies with you, keep
+			# flying a minute and check the run earns more with it
+			if drones >= 4 and cols >= 2 and auto_check < 0.0 and g.fleet.wing().size() >= 4:
 				auto_check = t
 				earned_at_check = float(g.S.earned)
 		if auto_check >= 0.0 and t - auto_check >= 60.0:
 			var rate := (float(g.S.earned) - earned_at_check) / 60.0
-			print("    fleet alone earns %.1f CR/s" % rate)
+			print("    run with a wing earns %.1f CR/s" % rate)
 			if rate > 2.0:
 				tm.autonomous = auto_check
 			break
@@ -2046,7 +2064,7 @@ func test_autoplay():
 	ok(tm.first_sale > 0 and tm.first_sale < 120, "first delivery within 2 minutes")
 	ok(tm.first_equipment > 60 and tm.first_equipment < 300, "first equipment upgrade within 1-5 minutes")
 	ok(tm.first_drone > tm.first_equipment and tm.first_drone < 600, "first drone within 10 minutes")
-	ok(tm.autonomous > 0 and tm.autonomous < 1500, "autonomous mining operation within 25 minutes")
+	ok(tm.autonomous > 0 and tm.autonomous < 1500, "a mining wing flying with you within 25 minutes")
 	ok(int(g.S.stats.get("rescues", 0)) == 0 and float(g.S.fuel) > 0.0, "the early loop never strands the ship (fuel %.0f)" % float(g.S.fuel))
 
 ## Balance probe (not part of the suite): a bot plays planet 0 like an engaged

@@ -94,7 +94,8 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("amb_col", Color(0.74, 0.76, 0.78) if white else Color(0.26, 0.27, 0.32))
 	for i in range(Items.SECTORS.size()):
 		vox.set_tint(ZONE_SLOT + i, Items.SECTORS[i].livery)
-	vox.set_tint(HALL_SLOT, Color("#c9a24a"))
+	var cu: Dictionary = items.culture()
+	vox.set_tint(HALL_SLOT, Color(str(cu.get("hall", "#c9a24a"))))
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
 	build()

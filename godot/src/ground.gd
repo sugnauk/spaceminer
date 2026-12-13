@@ -105,6 +105,7 @@ func offers(key: String) -> Array:
 	return s.offers[key]
 
 func make_offer(illegal: bool) -> Dictionary:
+	var cu: Dictionary = g.galaxy.culture(system_here()) if g.get("galaxy") != null else {}
 	var keys: Array = []
 	for k in TYPES:
 		if bool(TYPES[k].legal) != illegal:
@@ -112,6 +113,11 @@ func make_offer(illegal: bool) -> Dictionary:
 	var ty: String = keys[rng.randi() % keys.size()]
 	var td: Dictionary = TYPES[ty]
 	var foe: String = td.foes[rng.randi() % td.foes.size()]
+	# local trouble: the culture decides who holds the derelicts round here
+	for f in cu.get("foes", []):
+		if td.foes.has(f) and rng.randf() < 0.6:
+			foe = f
+			break
 	var tier := 1 + rng.randi() % 3
 	var ws := worlds_here()
 	var wi: int = ws[rng.randi() % ws.size()]
@@ -120,7 +126,7 @@ func make_offer(illegal: bool) -> Dictionary:
 	var base_pay := 900.0 + 700.0 * tier + 40.0 * float(g.db.planets[wi].get("tier", 0))
 	var site: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
-		"reward": snappedf(base_pay * float(td.pay), 50.0), "seed": rng.randi(), "site": site,
+		"reward": snappedf(base_pay * float(td.pay) * (float(cu.get("illegal", 1.0)) if illegal else 1.0), 50.0), "seed": rng.randi(), "site": site,
 		"name": "%s: %s" % [str(td.name), site], "desc": str(td.desc) % str(FOES[foe].name)}
 	if ty == "bounty":
 		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]

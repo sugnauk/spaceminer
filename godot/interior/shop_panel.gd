@@ -45,7 +45,11 @@ func _init(game, r):
 	top.add_child(Style.icon_rect("exchange", 2, Style.EXCHANGE))
 	top.add_child(UI.title_lbl(str(room.opts.get("label", "TRADE EXCHANGE")).to_upper(), 16, Color.WHITE))
 	hb.add_child(top)
-	hb.add_child(UI.lbl(str(room.opts.get("sub", "Neutral trade concourse")), 8, UI.C_DIM))
+	var cu: Dictionary = room.items.culture()
+	var sub_t := str(room.opts.get("sub", "Neutral trade concourse"))
+	if not cu.is_empty():
+		sub_t = "%s · %s" % [str(cu.name), "CAPITAL SHOPPING DISTRICT" if bool(cu.capital) else "station high street"]
+	hb.add_child(UI.lbl(sub_t, 8, UI.C_DIM))
 	credits = UI.title_lbl("", 16, UI.C_GOLD)
 	hb.add_child(credits)
 	add_child(header)

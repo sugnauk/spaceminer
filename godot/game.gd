@@ -460,6 +460,15 @@ func _ready():
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()
+		if args[i] == "--concourse":
+			# dev: straight onto the high street, for renders
+			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--derelict":
+			# dev: straight into an on-foot site, for renders
+			var gm: Dictionary = ground.make_offer(false)
+			gm.wi = int(S.current)
+			ground.st().active = gm
+			ground.board.call_deferred()
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -1329,9 +1338,14 @@ func unit_discount(kind: int) -> float:
 func unit_cost(kind: int) -> int:
 	var u: Dictionary = db.unit(kind)
 	var count := 0
-	for x in world().units:
-		if int(x.kind) == kind and not x.get("companion", false):
-			count += 1
+	var seen := {}
+	for wl in [world(), S.worlds[base.st().wi] if base != null else world()]:
+		if seen.has(wl.planet):
+			continue
+		seen[wl.planet] = true
+		for x in wl.units:
+			if int(x.kind) == kind and (not x.get("companion", false) or x.get("hired", false)):
+				count += 1
 	# The first few of each kind stay cheap, then a steep quadratic term and a
 	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
 	# upgrades (Drone engineering, Fleet power routing) are the better path.
@@ -1360,7 +1374,8 @@ func buy_unit(kind: int, fleet_i := 0) -> bool:
 	var u: Dictionary = db.unit(kind)
 	if not industry.pay(unit_cost(kind), u.get("mats", {})):
 		return false
-	var w := world()
+	# v0.23: new vehicles are delivered to your home base and park there
+	var w: Dictionary = S.worlds[base.st().wi] if base != null and int(base.st().wi) >= 0 else world()
 	w.units.append(fleet.new_unit(kind, Vector2.ZERO, fleet_i))
 	if u.key == "carrier":
 		for j in range(4 if has_tech("carrier") else 2):
@@ -1442,7 +1457,7 @@ func equip(slot: String, i: int) -> bool:
 func rebuild_companions():
 	var w := world()
 	for u in w.units.duplicate():
-		if u.get("companion", false):
+		if u.get("companion", false) and not u.get("hired", false):
 			industry.deliver(int(S.current), u.cargo, u.p, false)
 			fleet.claim(int(S.current), u, -1)
 			w.units.erase(u)

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts]
 
 func run_all():
 	for s in suites():
@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 8, "save version 8")
+	ok(g.saver.VERSION == 9, "save version 9")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -89,7 +89,7 @@ func test_fixtures():
 		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
 		g.S = g.saver.migrate(s)
 		g.rebuild_all()
-		ok(int(g.S.version) == 8, "fixture %s migrates to v8" % name)
+		ok(int(g.S.version) == 9, "fixture %s migrates to v9" % name)
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
 		ok(float(g.S.credits) == credits, "fixture %s keeps its credits" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
@@ -1109,3 +1109,29 @@ func test_ground():
 	ok(g.law.in_prison() and g.scenes.mode == "", "dying with a crimestat wakes you in prison")
 	g.law.release(false)
 	gr.abandon()
+
+## Systems differ: cultures (station colours, prices, local food and gear,
+## capital districts) and belts (some planets have none).
+func test_cultures_belts():
+	var gx = g.galaxy
+	var keys := {}
+	for si in range(gx.count()):
+		keys[gx.culture_key(si)] = true
+	ok(keys.size() >= 3, "several cultures across the galaxy (%d)" % keys.size())
+	ok(gx.culture(2).key == "concord" and gx.culture(1).key == "rust", "the Core is Concord, the Outer Rim Rustbanner")
+	ok(float(gx.culture(1).markup) < float(gx.culture(2).markup), "Rustbanner is cheaper than the Concord")
+	ok(gx.is_capital(g.db.system_of(int(g.base.st().wi))), "your home system has a capital shopping district")
+	var kinds := {}
+	var none := 0
+	for pi in range(g.db.planets.size()):
+		var b: String = g.rocks.belt(pi)
+		kinds[b] = true
+		if b == "none":
+			none += 1
+	ok(kinds.size() >= 3 and none > 0, "belts differ between planets and some have none (%d none)" % none)
+	ok(g.rocks.belt(0) != "none" and g.rocks.belt(0) != "sparse", "the home planet keeps a full belt")
+	for pi in range(g.db.planets.size()):
+		if g.rocks.belt(pi) == "none":
+			var w: Dictionary = g.rocks.gen_world(pi)
+			ok(w.rocks.is_empty() and w.get("no_belt", false), "a beltless planet has no rocks")
+			break

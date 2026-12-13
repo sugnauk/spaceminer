@@ -166,6 +166,20 @@ func build_plots(body: VBoxContainer):
 	hrow.add_child(ui.btn("Rent: %s CR" % g.fmt(bs.rent_cost()), func(): bs.call_hauler(false), lock != "" or float(g.S.credits) < bs.rent_cost(), "A hauler and crew for this run", 8))
 	hrow.add_child(ui.btn("Send home", func(): bs.send_home(h), h.is_empty() or bs.hold_n(h) == 0, "Fly the load to your base", 8))
 	body.add_child(hrow)
+	# your own vehicles: parked at the base until you bring them on a run
+	var fl = g.fleet
+	body.add_child(ui.header("Mining wing"))
+	body.add_child(ui.wrap_lbl("Your vehicles stay parked at your base and earn nothing on their own. Bring some along for a run: they fly out to you, mine and haul around you, and go home when you send them. Wing %d/%d." % [fl.wing().size(), fl.wing_size()], 8, ui.C_DIM, 620))
+	var pc: Dictionary = fl.parked_counts()
+	if pc.is_empty():
+		body.add_child(ui.lbl("No vehicles parked at your base", 8, ui.C_DIM))
+	for k in pc:
+		var kk := int(k)
+		var full: bool = fl.wing().size() >= fl.wing_size()
+		body.add_child(ui.hbox([ui.lbl("%s ×%d parked" % [str(g.db.unit(kk).name), int(pc[k])], 8, ui.C_TEXT),
+			ui.btn("Bring 1", func(): fl.hire(kk, 1), full, "", 8),
+			ui.btn("Bring all", func(): fl.hire(kk, 99), full, "", 8)]))
+	body.add_child(ui.btn("Send the wing home (%d)" % fl.wing().size(), func(): fl.send_wing_home(), fl.wing().is_empty(), "", 8))
 
 func build_merc(body: VBoxContainer):
 	var ui = g.ui

@@ -64,6 +64,23 @@ func store_migrate(s: Dictionary, from_version: int):
 			if i != 0 and not w.get("stub", false) and (not (w.get("units", []) as Array).is_empty() or not (w.get("structures", []) as Array).is_empty()):
 				leg.append(i)
 		b.legacy = leg
+	if from_version < 9:
+		# v0.23: vehicles stop mining on their own and fly home to park
+		var b9: Dictionary = s[store_key]
+		var home: int = int(b9.get("wi", 0))
+		var parked_roles: Array = g.fleet.PARKED_ROLES
+		for i in range(s.worlds.size()):
+			if i == home:
+				continue
+			var w9: Dictionary = s.worlds[i]
+			for u in (w9.get("units", []) as Array).duplicate():
+				if u.get("companion", false) or not parked_roles.has(str(g.db.unit(int(u.kind)).role)):
+					continue
+				w9.units.erase(u)
+				u.tid = -1
+				u.state = "idle"
+				u.p = Vector2.ZERO
+				s.worlds[home].units.append(u)
 
 func st() -> Dictionary:
 	return g.stores.section(self)

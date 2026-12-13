@@ -163,8 +163,14 @@ func stock(zone: String) -> Array:
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
 	# the system's speciality: its culture adds one item to a shop
+	# capitals have the capital shopping district: every shop fully stocked;
+	# ordinary stations carry a smaller range (the speciality always shows)
+	var cap: int = 6 if cu.is_empty() or bool(cu.get("capital", false)) else 4
+	out = out.slice(0, cap)
 	for extra in cu.get("extras", []):
-		if str(extra.get("zone", "")) == zone and out.size() < 6:
+		if str(extra.get("zone", "")) == zone and not out.has(extra.item):
+			if out.size() >= cap:
+				out.pop_back()
 			out.append(extra.item)
 	return out.slice(0, 6)
 

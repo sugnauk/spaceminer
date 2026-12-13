@@ -392,3 +392,63 @@ func exchange_spots(wi: int) -> Array:
 	if (u != null and u.has_station(wi)) or wi == 0 or archetype(system_of(wi)) == "commercial":
 		return [Vector2(-950, -160)]
 	return []
+
+# --------------------------------------------------------------- cultures
+## v0.23: every system has a culture, from who runs it. It shows in its
+## stations' colours and themes, what its shops carry and charge, the local
+## food, how strict the law is and which on-foot contracts are going.
+## Capitals (faction capitals and free-port commercial capitals) have the
+## capital shopping district: every shop fully stocked.
+const CULTURES := {
+	"concord": {"name": "Concord Core", "law": "strict", "markup": 1.15, "livery": "sky", "hall": "#d8e4f0",
+		"food": "orbit_tea", "illegal": 0.6, "foes": ["guard"], "desc": "Clean white spires, strict law, pricey but safe."},
+	"rust": {"name": "Rustbanner Holds", "law": "lax", "markup": 0.85, "livery": "ochre", "hall": "#8a5a32",
+		"food": "scrap_stew", "illegal": 1.6, "foes": ["rust", "bandit"], "desc": "Welded-together rust towers. Cheap, loud and lawless."},
+	"vharr": {"name": "Vharr Reach", "law": "none", "markup": 1.0, "livery": "violet", "hall": "#5a3a7a",
+		"food": "hive_jelly", "illegal": 1.3, "foes": ["husk"], "desc": "Stations grown over with alien resin. Husks haunt the derelicts."},
+	"traders": {"name": "Free Port", "law": "normal", "markup": 0.95, "livery": "gold", "hall": "#c9a24a",
+		"food": "port_dumplings", "illegal": 1.0, "foes": ["bandit", "guard"], "desc": "Gilded neutral exchanges where everything is for sale."},
+	"frontier": {"name": "Frontier", "law": "normal", "markup": 1.0, "livery": "orange", "hall": "#c9a24a",
+		"food": "", "illegal": 1.0, "foes": ["bandit", "rust"], "desc": "Working stations at the edge of charted space."},
+}
+
+func culture_key(si: int) -> String:
+	if si < 0 or si >= count():
+		return "frontier"
+	if si == 2:
+		return "concord"
+	if si == 1:
+		return "rust"
+	if archetype(si) == "commercial":
+		return "traders"
+	var o := owner(si)
+	if CULTURES.has(o):
+		return o
+	var fh := str(sys(si).get("faction", sys(si).get("home_of", "")))
+	if CULTURES.has(fh):
+		return fh
+	return "frontier"
+
+func is_capital(si: int) -> bool:
+	if si < 0 or si >= count():
+		return false
+	# faction and free-port capitals, the Concord core, and your home system
+	if g.get("base") != null and g.db.system_of(int(g.base.st().wi)) == si:
+		return true
+	return bool(sys(si).get("capital", false)) or archetype(si) == "commercial" or si == 2
+
+func culture(si: int) -> Dictionary:
+	var k := culture_key(si)
+	var c: Dictionary = CULTURES[k].duplicate()
+	c["key"] = k
+	c["capital"] = is_capital(si)
+	var extras: Array = []
+	if str(c.food) != "":
+		extras.append({"zone": "noodles", "item": {"kind": "food", "key": str(c.food)}})
+	match k:
+		"rust":
+			extras.append({"zone": "guns", "item": {"kind": "gun", "key": "shotgun"}})
+		"concord":
+			extras.append({"zone": "armour", "item": {"kind": "torso", "key": "heavy"}})
+	c["extras"] = extras
+	return c
