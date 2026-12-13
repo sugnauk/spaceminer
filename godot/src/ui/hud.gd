@@ -527,7 +527,7 @@ func update_alerts():
 		list.append([ui.C_BAD, "\n".join(fails)])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
-		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet %s" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("win_fleet")]])
+		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet (Wristlink %s)" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("wristlink")]])
 	var eg = g.get("endgame")
 	if eg != null:
 		var a: Dictionary = eg.state().arc
@@ -820,23 +820,20 @@ func _prompt_line():
 	if not prompts.visible:
 		return
 	var items: Array = []
+	# v0.58: the interact key leads when there is something to use here
+	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
+	if not it.is_empty():
+		var held := str(it.get("held", ""))
+		items.append([key("use"), str(it.text) + (("  (" + held + ")") if held != "" else ""), func(): g.do_action("use")])
 	var wl := act(["wristlink"])
 	items.append([key(wl), "Wristlink", func():
 		if g.get("wristlink") != null:
 			g.wristlink.toggle()])
 	items.append([key(["win_map", "win_galaxy"]), "Map", func(): ui.toggle("win_map")])
-	items.append([key(["command_wheel", "quick_menu"]), "Commands", func(): g.controls.open_quick()])
+	items.append([key(["command_wheel", "quick_menu"]), "Pilot console", func(): g.controls.open_quick()])
 	var ct := comms_target()
 	if ct != "":
 		items.append([key(["comms_yes"]), {"fence": "Black market", "prison": "Prison: your options"}.get(ct, ct), func(): open_comms()])
-	var lp: String = g.landing.prompt() if g.get("landing") != null else ""
-	if lp != "":
-		items.append([key("land"), lp, func(): g.do_action("land")])
-	if g.waypoint != null and not g.ship.autopilot:
-		items.append([key("autopilot"), "Autopilot to waypoint", func(): g.do_action("autopilot")])
-	# v0.47: on autopilot or parked you can get up and walk the ship
-	if g.get("aboard") != null and g.aboard.leave_lock() == "":
-		items.append([key("leave_seat"), "Walk the ship", func(): g.do_action("leave_seat")])
 	if g.total(g.S.cargo) > 0:
 		items.append([key("unload"), "Unload to transport", null])
 	var low: bool = g.fuel.frac() < 0.3

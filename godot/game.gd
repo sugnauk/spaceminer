@@ -56,6 +56,7 @@ const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Flagship = preload("res://src/careers/flagship.gd")
 const Aboard = preload("res://src/flight/aboard.gd")
+const Interact = preload("res://src/flight/interact.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
@@ -96,6 +97,7 @@ var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
+var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
@@ -308,6 +310,7 @@ func _ready():
 	flagship = Flagship.new(self)
 	stores.register(flagship)
 	aboard = Aboard.new(self)
+	interact = Interact.new(self)
 	personal = Personal.new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -801,6 +804,9 @@ func _ready():
 				saver.save(out)
 				print("save written: ", out)
 				get_tree().quit())
+		if args[i] == "--console":
+			# dev: open the pilot console, for renders
+			get_tree().create_timer(2.0).timeout.connect(func(): controls.open_quick())
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/core/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
@@ -1373,7 +1379,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1393,6 +1399,8 @@ func do_action(a: String):
 		"pause":
 			paused = not paused
 			notify("Paused" if paused else "Resumed")
+		"use":
+			interact.use()
 		"return":
 			return_home()
 		"autopilot":
@@ -1434,7 +1442,7 @@ func do_action(a: String):
 func set_waypoint(p: Vector2):
 	waypoint = p
 	ship.autopilot = true
-	notify(controls.fill("Waypoint set: autopilot engaged ({autopilot} to resume, any thrust to cancel)"))
+	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:

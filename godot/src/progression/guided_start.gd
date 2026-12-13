@@ -469,6 +469,12 @@ func move_keys() -> String:
 func use_key() -> String:
 	return key("interact", "E")
 
+## In flight the same idea is the "use" action (E / A / USE, v0.58).
+func use_key_flight() -> String:
+	if g.touch:
+		return "USE"
+	return key("use", "E")
+
 func launch_key() -> String:
 	return key("launch", "SPACE")
 
@@ -522,27 +528,27 @@ func objective() -> Array:
 			if not st_.is_empty() and int(g.sites.planet_of(st_)) != int(g.S.current):
 				return [hd, "Now a fight on the ground. Travel to %s, then land at %s." % [str(g.db.planets[int(g.sites.planet_of(st_))].name), sn],
 					"The route is in Contracts (%s): select the job and press Route.%s" % [key("win_contracts", "J"), pay]]
-			return [hd, "Now a fight on the ground. Land at %s: fly into the marked descent corridor and press %s." % [sn, key("land", "L")],
-				"Or press Land and the autopilot flies you there. Over the site, press %s again to auto-land.%s" % [key("land", "L"), pay]]
+			return [hd, "Now a fight on the ground. Fly into the marked landing zone and press %s to land at %s." % [use_key_flight(), sn],
+				"Or press Land and the autopilot flies you there. On the final approach, %s auto-lands.%s" % [use_key_flight(), pay]]
 		"ground":
 			var m := ground_job()
 			var foe := str(g.ground.FOES.get(str(m.get("foe", "bandit")), g.ground.FOES.bandit).name).to_lower() if not m.is_empty() else "hostiles"
 			if not on_foot():
 				if str(s.site) == "":
 					return [hd, "Now a fight on foot. Fly to the marked derelict and slow down to board it.", "%s have taken it over. Your contract pays %s CR." % [foe.capitalize(), g.fmt(float(s.ground_pay))]]
-				return [hd, "Land at %s to finish the job." % site_name(), "Press %s at the planet to pick the site." % key("land", "L")]
+				return [hd, "Land at %s to finish the job." % site_name(), "Fly into the planet's landing zone (the dashed ring) and press %s." % use_key_flight()]
 			var fire := "Tap FIRE to shoot." if g.touch else "Click (or %s) to fire." % key("fire", "F")
 			var goal := "Clear out the %s, then press %s at your ship to take off." % [foe, use_key()]
 			if str(m.get("type", "")) == "rescue":
 				goal = "Rescue the survivors: fight through the %s, press %s to rally them and lead them to your ship." % [foe, use_key()]
 			return [hd, goal, "%s Cover halves the damage you take. %s rolls, %s is a health shot, %s reloads. Pays %s CR." % [fire, key("roll", "SPACE"), key("medpen", "Q"), key("reload", "R"), g.fmt(float(s.ground_pay))]]
 		"dock":
-			return [hd, "Fly home and land on your base's pad to dock.", "Slow down over the green landing pad. %s flies you home." % key("return", "R")]
+			return [hd, "Fly home and press %s over your base's landing pad to dock." % use_key_flight(), "The green ring is the pad. %s flies you home." % key("return", "R")]
 		"careers":
 			var paid := float(s.pay) + float(s.ground_pay)
 			var lines: Array = []
 			for c in CAREERS:
-				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "8") if str(c[2]).contains("%s") else str(c[2])])
+				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "V") if str(c[2]).contains("%s") else str(c[2])])
 			return ["TRAINING COMPLETE", "Two contracts paid: +%s CR. Fighting is the main road, but not the only one." % g.fmt(paid),
 				"\n".join(lines) + "\nMore fights wait on the Combat ladder in Contracts (%s)." % key("win_contracts", "J")]
 	return [hd, "", ""]
@@ -599,7 +605,7 @@ func build_card():
 	for c in CAREERS:
 		var id := str(c[0])
 		var cb := _button(str(c[1]), func(): pick_career(id))
-		cb.tooltip_text = str(c[2]) % key("ping", "8") if str(c[2]).contains("%s") else str(c[2])
+		cb.tooltip_text = str(c[2]) % key("ping", "V") if str(c[2]).contains("%s") else str(c[2])
 		career_row.add_child(cb)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

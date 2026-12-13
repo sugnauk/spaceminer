@@ -465,7 +465,7 @@ func board(o: Dictionary) -> bool:
 	if str(o.fac) != "rust" and not o.get("outlaw", false) and not o.get("pirated", false):
 		o.pirated = true
 		g.law.report("piracy", int(g.S.current), o.p, {"victim": str(o.fac)})
-	g.notify(g.controls.fill("Hold cracked open: %d crate%s adrift. {haul} sends your loader drones" % [made, "" if made == 1 else "s"]), Color("#ffb347"))
+	g.notify(g.controls.fill("Hold cracked open: %d crate%s adrift. {use} sends your loader drones" % [made, "" if made == 1 else "s"]), Color("#ffb347"))
 	return true
 
 # ------------------------------------------------------------------ wingmen

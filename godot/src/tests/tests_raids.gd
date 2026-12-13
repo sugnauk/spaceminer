@@ -73,7 +73,7 @@ func test_drones():
 		var base := mini(h.MAX_BAYS, 1 + g.hold.cells() / h.BAY_CELLS) if g.hold.cells() >= h.MIN_CELLS else 0
 		ok(h.bays() == base + 1, "a salvage hull carries one more drone")
 	var ctl: Dictionary = g.controls.by_id.get("haul", {})
-	ok(not ctl.is_empty() and str(ctl.ctx) == "flight", "the haul key is a flight key")
+	ok(not ctl.is_empty() and str(ctl.ctx) == "flight" and str(ctl.via.get("kb", "")) == "use", "sending drones is a flight command on the interact key")
 
 func test_spill_and_haul():
 	_space()
