@@ -69,6 +69,14 @@ func open(tab := "") -> bool:
 	g.ui.open(page if page != "" else "wristlink")
 	return true
 
+## Open one app of the hub by its id (routes.gd APPS: home, contracts, map,
+## inventory, ship, ...). The touch Wristlink bar calls this.
+func open_app(app: String) -> bool:
+	if app == "map":
+		open_map()
+		return true
+	return open(app)
+
 func close():
 	if is_open():
 		g.ui.close()

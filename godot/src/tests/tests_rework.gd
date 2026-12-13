@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28]
 
 func run_all():
 	for s in suites():
@@ -5414,3 +5414,342 @@ func test_hud_v028():
 	leave_home_base()
 	g.settings.hud_style = st0
 
+
+# ------------------------------------------------------- v0.28 kiosks
+
+## #98 (v0.28): every counter shares the kiosk frame (src/ui/kiosk.gd on
+## CharPanels.Base): brand-tinted kit plate on the right, header with
+## standing, Q / E tabs, big action bars (Enter presses the lit one), and the
+## exchange display card in the same style with clickable bars.
+func test_kiosk_v28():
+	var K = preload("res://src/ui/kiosk.gd")
+	var CP = preload("res://src/stations/char_panels.gd")
+	var was_touch: bool = g.touch
+	g.set_touch(false)
+	# the frame on a plain counter (Security office)
+	var desk = CP.LawDesk.new(g, null)
+	g.add_child(desk)
+	desk.layout()
+	var vs: Vector2 = desk.get_viewport_rect().size
+	ok(desk.frame != null and desk.frame.get_theme_stylebox("panel") == K.frame(desk.accent()), "a counter is drawn in the kiosk frame, tinted in its colour")
+	ok(desk.head_title.text == "SECURITY OFFICE" and desk.head_icon != null, "the header carries the counter's icon and name")
+	ok(desk.frame.position.x > 0.0 and desk.frame.size.x <= maxf(K.DESK_MAX, vs.x * 0.72) and absf(desk.frame.position.x + desk.frame.size.x - (vs.x - 10.0)) < 1.0, "the kiosk sits on the right, the world stays visible on the left")
+	ok(desk.frame.size.y <= vs.y - 64.0, "and fits the screen's height (the list scrolls)")
+	ok(desk.box.get_child_count() > 3, "the Security office still lists your record and standing")
+	ok(_press(desk, "Leave counter"), "the footer's Leave counter closes the kiosk")
+	ok(desk.is_queued_for_deletion(), "and it goes")
+	desk.free()
+	# the record owed is paid from the lit action bar with Enter
+	g.law.set_wanted(int(g.law.here()), 1)
+	var desk2 = CP.LawDesk.new(g, null)
+	g.add_child(desk2)
+	var pb: Button = desk2.primary()
+	if pb != null:
+		var cr0 := float(g.S.credits)
+		var enter := InputEventKey.new()
+		enter.keycode = KEY_ENTER
+		enter.pressed = true
+		desk2._unhandled_input(enter)
+		ok(float(g.S.credits) <= cr0 and pb.text.begins_with("Pay everything"), "Enter presses the lit bar (pay your fines)")
+	desk2.free()
+	g.law.set_wanted(int(g.law.here()), 0)
+	# touch: the kiosk fills the right 60% with finger-sized bars
+	g.set_touch(true)
+	var desk3 = CP.LawDesk.new(g, null)
+	g.add_child(desk3)
+	desk3.layout()
+	vs = desk3.get_viewport_rect().size
+	var leave: Button = null
+	for b in desk3.footer.find_children("*", "Button", true, false):
+		leave = b
+	ok(absf(desk3.frame.size.x - minf(vs.x * K.TOUCH_SHARE, vs.x - 16.0)) < 1.0, "on touch the kiosk fills the right 60%")
+	ok(leave != null and leave.custom_minimum_size.y >= K.TOUCH_BAR_H, "and leaving is a finger-sized bar")
+	desk3.free()
+	g.set_touch(false)
+	# sales hall: the deal sheet is a kiosk with tabs, deltas and action bars
+	var ex = g.exchange
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	g.S.credits = 3000000.0
+	if ex.inside():
+		_leave_station()
+	g.travel(0)
+	ok(ex.dock() and g.sales_hall_enter(), "into the sales hall")
+	var room = ex.node
+	if room == null or not room.has_method("display_of"):
+		return
+	var mule: Dictionary = room.display_of(1)
+	room.player.p = room.stand_spot(mule)
+	room.update_near()
+	room.interact()
+	var m = room.modal
+	ok(m != null and m.kiosk_tabs().size() == 5 and m.tab_row.visible, "the deal kiosk has Buy, Rent, Upgrade, Insure and Customise tabs")
+	var sheet := false
+	for c in m.box.get_children():
+		if c is GridContainer and c.columns == 3:
+			sheet = true
+	ok(sheet, "with a stat sheet against the ship you fly")
+	var q := InputEventKey.new()
+	q.keycode = KEY_E
+	q.physical_keycode = KEY_E
+	q.pressed = true
+	m._unhandled_input(q)
+	ok(m.tab == "rent", "E browses to the next tab")
+	var rb := InputEventJoypadButton.new()
+	rb.button_index = JOY_BUTTON_LEFT_SHOULDER
+	rb.pressed = true
+	m._unhandled_input(rb)
+	ok(m.tab == "buy", "pad LB browses back")
+	var buy: Button = m.primary()
+	ok(buy != null and buy.text.begins_with("Buy ·") and buy.has_meta("key_chip"), "Buy is the lit action bar with its key")
+	var cr := float(g.S.credits)
+	var enter2 := InputEventKey.new()
+	enter2.keycode = KEY_ENTER
+	enter2.pressed = true
+	m._unhandled_input(enter2)
+	ok(g.S.hull_owned.has(1) and float(g.S.credits) < cr, "Enter at the deal kiosk buys the hull")
+	m.close()
+	m.free()
+	# the sales desk: one tab per maker
+	var desk4 = preload("res://src/stations/sales_ui.gd").Desk.new(g, room)
+	room.add_child(desk4)
+	var all_rows: int = desk4.box.get_child_count()
+	ok(desk4.kiosk_tabs().size() == room.ZONES.size() + 1, "the sales desk has a tab for every maker")
+	desk4.pick_tab(str(room.ZONES[0].brand))
+	ok(desk4.box.get_child_count() < all_rows and desk4.box.get_child_count() > 1, "a maker's tab lists only its hulls")
+	desk4.free()
+	room.leave()
+	_leave_station()
+	g.S.hull_id = old_hull
+	g.S.hull_owned = old_owned
+	g.ship.compute()
+	# deltas: a reactor against the one fitted
+	var rows: Array = K.equipment_rows(g, "reactor", 1)
+	var out_row: Array = []
+	for r in rows:
+		if str(r[0]) == "Power output":
+			out_row = r
+	ok(not out_row.is_empty() and str(out_row[1]) == K.num_text(float(g.db.data.EQUIPMENT.reactor[1].output)), "the stat sheet shows a part's numbers")
+	if int(g.S.equipment.reactor) != 1:
+		ok(str(out_row[2]) != "" and out_row[3] != null, "and how they differ from what's fitted")
+	# the exchange display card: kiosk style, its buy bar clicks
+	var sr = _station_room()
+	if sr == null:
+		return
+	g.S.credits = 3000000.0
+	var disp = null
+	for d in sr.displays:
+		if str(d.item.kind) == "equipment" and int(d.fl) == 3:
+			var inf: Dictionary = sr.items.info(d.item)
+			if str(inf.lock) == "" and not inf.get("short", false) and float(inf.price) > 0.0:
+				disp = d
+				break
+	ok(disp != null, "the shipworks has equipment on display")
+	if disp != null:
+		sr.ride(3)
+		sr.player.p = disp.p + Vector2(0, 10)
+		sr.update_near()
+		sr.panel.refresh()
+		ok(sr.panel.card.visible and sr.near == disp, "standing at a display shows its card")
+		var use: Button = null
+		var grid := false
+		for c in sr.panel.card_box.get_children():
+			if c is Button and c.has_meta("use_bar"):
+				use = c
+			if c is GridContainer:
+				grid = true
+		ok(use != null and grid, "the card has a stat sheet and a buy bar")
+		var cvs: Vector2 = sr.get_viewport_rect().size
+		ok(absf(sr.panel.card.position.x + sr.panel.card.size.x - (cvs.x - 12.0)) < 1.5, "on desktop the card is a kiosk on the right")
+		var c0 := float(g.S.credits)
+		if use != null:
+			use.pressed.emit()
+		ok(float(g.S.credits) < c0, "clicking the buy bar buys the part")
+	_leave_station()
+	g.S.credits = old_cr
+	g.set_touch(was_touch)
+
+# ----------------------------------------------------- v0.28 touch on foot
+
+func _touch_at(foot, i: int, pos: Vector2, down: bool):
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = pos
+	e.pressed = down
+	foot.get_viewport().push_input(e, true)
+
+func _drag_to(foot, i: int, pos: Vector2):
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = pos
+	foot.get_viewport().push_input(e, true)
+
+## Tap a touch button by id (press and lift on its centre).
+func _tap_button(foot, id: String, i := 3) -> bool:
+	for b in foot.buttons():
+		if str(b[0]) == id:
+			_touch_at(foot, i, b[2], true)
+			_touch_at(foot, i, b[2], false)
+			return true
+	return false
+
+## #98 decision 10: on-foot touch controls (stick, USE, the Wristlink bar;
+## in combat aim drag with assist, FIRE, ROLL, RLD, HEAL), driven here by
+## simulated InputEventScreenTouch / InputEventScreenDrag events.
+func test_touch_foot_v28():
+	var tc = g.ui.touch_ctrl
+	var foot = tc.foot
+	ok(foot != null and foot.is_inside_tree() and foot.get_parent() is CanvasLayer, "the on-foot touch layout has its own layer")
+	var was_touch: bool = g.touch
+	g.set_touch(true)
+	# flight: the WRIST square opens the Wristlink
+	if g.exchange.inside():
+		_leave_station()
+	g.S.player = Vector2(9000, -7000)
+	tc.tap("cmd")
+	ok(g.wristlink.is_open(), "in flight the WRIST square opens the Wristlink")
+	g.wristlink.close()
+	ok(not foot.active(), "the on-foot layout sleeps in flight")
+	# the concourse
+	var room = _station_room()
+	if room == null:
+		return
+	ok(foot.active() and not tc.active(), "on foot the foot layout takes over from the flight one")
+	var W: float = foot.size.x
+	var H: float = foot.size.y
+	ok(foot.bar().size() == 6 and not foot.combat(), "outside a fight: the stick, USE and the Wristlink bar")
+	# stick
+	var p0: Vector2 = room.player.p
+	var at := Vector2(70, H - 70)
+	_touch_at(foot, 0, at, true)
+	_drag_to(foot, 0, at + Vector2(foot.STICK_R, 0))
+	ok(g.controls.move_vector().x > 0.8, "dragging the left thumb walks (move %.2f)" % g.controls.move_vector().x)
+	room.walk(0.2)
+	ok(room.player.p.x > p0.x, "and the character moves")
+	_touch_at(foot, 0, at + Vector2(foot.STICK_R, 0), false)
+	ok(g.controls.move_vector() == Vector2.ZERO, "lifting the thumb stops")
+	# the copy of a touch the engine sends as a mouse click stays out of the scene
+	var cr := float(g.S.credits)
+	room.player.p = room.lift_front(room.lift_to(0, 1))
+	room.update_near()
+	var fl0: int = room.fl
+	var click := InputEventMouseButton.new()
+	click.device = foot.EMULATED
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = at
+	foot.get_viewport().push_input(click, true)
+	ok(room.fl == fl0 and float(g.S.credits) == cr, "a thumb on the stick doesn't also click the lift")
+	# USE is the E key
+	ok(room.near is Dictionary and _tap_button(foot, "use"), "USE shows at a lift")
+	ok(room.fl != fl0, "tapping USE rides the lift")
+	# the bar opens the Wristlink; the layout gets out of the way
+	var jobs: Array = []
+	for b in foot.bar():
+		if str(b[0]) == "contracts":
+			jobs = b
+	var jc: Vector2 = (jobs[3] as Rect2).get_center()
+	_touch_at(foot, 2, jc, true)
+	_touch_at(foot, 2, jc, false)
+	ok(g.wristlink.is_open() and not foot.active(), "JOBS on the bar opens the Wristlink, and the controls step aside")
+	g.wristlink.close()
+	ok(foot.active(), "back when it closes")
+	room.open_modal(preload("res://src/stations/char_panels.gd").LawDesk.new(g, room))
+	ok(not foot.active(), "a kiosk hides the touch controls (its bars are tapped instead)")
+	var md = room.modal
+	md.close()
+	md.free()
+	room.modal = null
+	# MENU pauses, and the pause card shows over the scene
+	ok(_tap_button(foot, "menu") and g.ui.menu, "MENU opens the pause menu on foot")
+	foot._process(0.0)
+	ok(g.ui.visible and g.ui.front.is_visible_in_tree() and not foot.active(), "the pause card is visible over the station")
+	g.ui.escape()
+	foot._process(0.0)
+	ok(not g.ui.menu and not g.ui.visible and foot.active(), "resuming hides it and the controls come back")
+	_leave_station()
+	# derelict combat
+	var gr = g.ground
+	gr.abandon()
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.wi = int(g.S.current)
+	gr.accept(str(m.id))
+	g.S.player = gr.site_pos(gr.active())
+	g.S.velocity = Vector2.ZERO
+	gr.armed = true
+	gr.step(0.1)
+	var dr = g.scenes.mode_node
+	ok(g.scenes.mode == "derelict" and dr != null, "boarding a derelict")
+	if dr == null:
+		g.set_touch(was_touch)
+		return
+	ok(foot.active() and foot.combat() and foot.bar().is_empty(), "in a fight the bar folds away")
+	var ids: Array = foot.buttons().map(func(b): return str(b[0]))
+	ok(ids.has("fire") and ids.has("roll") and ids.has("reload") and ids.has("medpen") and ids.has("use"), "FIRE, ROLL, RLD, HEAL and USE")
+	# a guard in sight just off to the right, everyone else down
+	for e in dr.enemies:
+		e.dead = true
+	var guard: Dictionary = dr.enemies[0]
+	guard.dead = false
+	var placed := false
+	for ri in range(dr.rooms.size()):
+		var c: Vector2 = dr.room_centre(ri)
+		for off in [Vector2(70, 12), Vector2(-70, 12), Vector2(12, 60), Vector2(12, -60)]:
+			if not placed and dr.floor_at(c) and dr.floor_at(c + off) and dr.los(c, c + off):
+				dr.player.p = c
+				guard.p = c + off
+				placed = true
+	ok(placed, "a guard stands in sight")
+	var to_guard: Vector2 = ((guard.p as Vector2) - (dr.player.p as Vector2)).normalized()
+	# the emulated mouse button is bound to fire: on touch only FIRE fires
+	Input.action_press("fire")
+	ok(not tc.fire_held(), "on touch the first finger's mouse copy doesn't fire")
+	Input.action_release("fire")
+	# FIRE with no aim: assist turns to the guard
+	ok(_touch_fire(foot, true), "FIRE pressed")
+	ok(tc.fire_held() and foot.target == guard, "FIRE fires and aim assist picks the guard in sight")
+	ok(g.controls.aim_vector().normalized().dot(to_guard) > 0.98, "the aim turns onto the guard")
+	dr.step_player(1.0 / 60.0)
+	ok(dr.aim.dot(to_guard) > 0.98, "and the character aims there")
+	_touch_fire(foot, false)
+	ok(not tc.fire_held(), "lifting FIRE stops")
+	# aim drag: close to the guard's line snaps onto it, a long drag fires
+	var ap := Vector2(W * 0.72, H * 0.45)
+	var off_line: Vector2 = to_guard.rotated(0.18)
+	_touch_at(foot, 1, ap, true)
+	_drag_to(foot, 1, ap + off_line * foot.AIM_R * 0.4)
+	var av: Vector2 = g.controls.aim_vector().normalized()
+	ok(av.dot(to_guard) > off_line.dot(to_guard), "a drag near the guard is pulled onto them (assist)")
+	ok(not tc.fire_held(), "a short drag only aims")
+	_drag_to(foot, 1, ap + off_line * foot.AIM_R)
+	ok(tc.fire_held(), "dragging further out fires")
+	var far: Vector2 = to_guard.rotated(PI * 0.5)
+	_drag_to(foot, 1, ap + far * foot.AIM_R)
+	ok(g.controls.aim_vector().normalized().dot(far) > 0.98 and foot.target == null, "aiming well away from anyone: no assist")
+	_touch_at(foot, 1, ap + far * foot.AIM_R, false)
+	ok(not tc.fire_held() and g.controls.aim_vector() == Vector2.ZERO, "lifting the aim thumb stops aiming and firing")
+	# ROLL, RLD, HEAL
+	dr.player.roll_cd = 0.0
+	_tap_button(foot, "roll")
+	ok(float(dr.player.roll) > 0.0, "ROLL dodges")
+	dr.player.ammo = 1
+	dr.player.reload = 0.0
+	_tap_button(foot, "reload")
+	ok(float(dr.player.reload) > 0.0, "RLD reloads")
+	g.personal.st().medpens = 1
+	dr.player.hp = 10.0
+	_tap_button(foot, "medpen")
+	ok(float(dr.player.hp) > 10.0 and int(g.personal.st().medpens) == 0, "HEAL uses a health shot")
+	dr.leave()
+	gr.abandon()
+	ok(not foot.active(), "the layout sleeps again back in space")
+	g.set_touch(was_touch)
+
+func _touch_fire(foot, down: bool) -> bool:
+	for b in foot.buttons():
+		if str(b[0]) == "fire":
+			_touch_at(foot, 4, b[2], down)
+			return true
+	return false
