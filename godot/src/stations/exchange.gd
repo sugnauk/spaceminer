@@ -1279,6 +1279,8 @@ func draw_room(v):
 			dtint = Color(float(slot) / 255.0, 0, fl2, 1)
 		elif kind == "food":
 			dtint = Color(float(ZONE_SLOT + 2) / 255.0, 0, fl2, 1)
+		if m.begins_with("vx_ship_"):
+			dtint = v.engines(dtint, v.ENGINES_IDLE)
 		v.put(m, d.p, ang, sc * pop, dtint, dz + float(d.h) * V + bob, d.p.y + 0.2)
 	# people
 	for k in keepers:

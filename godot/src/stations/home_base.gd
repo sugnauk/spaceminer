@@ -746,7 +746,7 @@ func draw_room(v):
 	# hulls in their bays
 	for b in bays:
 		if visible_at(b.p, 300.0):
-			v.put(str(b.model), b.p, 0.0, float(b.scale), tint(int(b.slot)), 4.0, float(b.p.y))
+			v.put(str(b.model), b.p, 0.0, float(b.scale), v.engines(tint(int(b.slot)), v.ENGINES_IDLE), 4.0, float(b.p.y))
 			v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, Color(1.0, 0.8, 0.55), 0.6)
 	# the workshop shows the ship you fly on its platform, as a hologram
 	for hp in hull_spot:

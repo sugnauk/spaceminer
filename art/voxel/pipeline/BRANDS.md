@@ -56,3 +56,9 @@ Every ship is fully flyable solo. Each one must read as unique at a glance: diff
   - New: `seat` (the pilot seat, in the cockpit) and `door` (boarding hatch or ramp foot).
 - Plenty of detail, as in the best existing hulls (`hulls_t13.py`, `hulls_t45.py`, `kit_hulls*.py`): panel seams, greebles, vents, lamps, windows, layered plating. Do not make plain boxes.
 - Review renders: `python3 art/voxel/pipeline/preview_quick.py vx_ship_<key> --m <metres per voxel>` writes `art/voxel/previews/quick/vx_ship_<key>.png`. Look at it and iterate until the ship looks great.
+
+## Engines and wear (v0.28)
+
+- Every `kit_hulls.bell` is a real nozzle: petalled lip, a bore 1-3 voxels deep (soot at the mouth, glowing rim inside), layered glow at the bottom (`engine_halo`, `engine_ring`, `engine`, `engine_hot`), a centre plug on big bells and a stator cross on mid-size ones, cooling ribs and `heat_blue` / `heat_gold` metal ahead of the lip.
+- The engine glows (`engine`, `engine_rim`, `engine_hot`, `engine_ring`, `engine_halo`) idle when a ship is drawn with `voxel.gd` `ENGINES_IDLE` (parked): a breathing blue pilot light and an ember ring. Keep `engine_dim` for windows and trims that should stay lit.
+- `lived_in.finish(m, name)` runs on every hull before export (see its docstring). Brand wear: Optimus heavy, Atlas dirty, WarTech tidy, Helix spotless, Corvane polished, Umbra none.
