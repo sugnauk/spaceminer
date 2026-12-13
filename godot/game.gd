@@ -1139,7 +1139,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var w: Dictionary = S.worlds[wi]
 	rocks.orbit(w, dt)
 	factions.step_world(wi, dt)
-	rocks.regen(wi, dt)
+	gsim.regen(wi, dt, 2.0)   # belt regrowth, batched (it sums the whole belt)
 	rocks.rebuild(wi, true)
 	var home: Dictionary = fleet.dropoff(w, S.player)
 	if input_dir.length() > 0.1:

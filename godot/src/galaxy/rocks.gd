@@ -5,7 +5,8 @@ extends RefCounted
 ## Resource conservation rules (tested in tests.gd):
 ##  * ore only moves between rock.amount, formation layers, loose chunks,
 ##    vehicle holds and the corporate stock; it is never created;
-##  * asteroids are finite and never respawn.
+##  * the only source of new ore is regen(): belts slowly grow back toward
+##    their original size (see the regeneration section at the end).
 
 const CELL := 160.0
 const FORMATION_NAMES := ["Colossus", "Monolith", "Leviathan Shoal", "Titan's Knuckle", "The Anvil", "Cathedral", "Old Grandfather", "Ironheart", "The Spire", "Hollow Crown"]
@@ -552,45 +553,107 @@ func relocate(wi: int) -> float:
 
 # ----------------------------------------------------------- regeneration
 
-## Belts regenerate very slowly once they are nearly cleared: small, common
-## debris and comet fragments drift back into the ring, up to a quarter of
-## the original belt. The big payoff stays in the first clearing, but a
-## finished planet never runs completely dry. Ore enters only here.
-const REGEN_START := 0.85     # clearance at which debris starts drifting in
-const REGEN_CAP := 0.25       # stops once this share of the original ore is back
-const REGEN_PER_HOUR := 0.012 # share of the original ore that drifts in per hour
+## Belts slowly grow back. Whatever took the ore (you, your drones, offline
+## extraction, or NPC mining teams), the ring drifts back toward its original
+## size: fresh asteroids wander in from the planet's wider debris field,
+## favouring the emptiest arcs. Growth is proportional to what is missing, so
+## a stripped arc refills fastest and a lightly mined one barely changes.
+## Formations and rare cores never come back, so the first clearing stays the
+## big payoff. Ore enters only here; every other path conserves it.
+##
+## Pace: half of the missing ore returns in REGEN_HALF_LIFE of game time
+## (about 7% an hour, 40% over a full 8-hour away cap). A session's mining
+## still shows the next day, but no orbit stays empty for good.
+##
+## NPC miners: remove ore any normal way (damage(), save.extract(), editing
+## rock amounts); regen() measures remaining() against the original belt and
+## refills whatever is missing. regrowth_per_hour() gives the current rate.
+const REGEN_CAP := 0.9                   # grows back to this share of the original belt
+const REGEN_HALF_LIFE := 10.0 * 3600.0   # seconds for half the missing ore to return
+const REGEN_BINS := 24                   # arcs compared when placing new rocks
+const REGEN_NOTE_AT := 0.5               # clearance before the "drifting back" note
 
-func regen(wi: int, dt: float):
+func _regen_target(w: Dictionary) -> float:
+	if w.get("stub", false) or w.get("no_belt", false):
+		return 0.0
+	return float(w.get("initial", 0)) * REGEN_CAP
+
+## Ore per hour currently drifting back into a world's ring.
+func regrowth_per_hour(wi: int) -> float:
 	var w: Dictionary = g.S.worlds[wi]
-	if w.get("stub", false) or (not w.done and clearance(wi) < REGEN_START):
-		return
-	var init := float(w.get("initial", 0))
-	var full: bool = float(remaining(w)) >= init * REGEN_CAP if w.done else clearance(wi) <= 1.0 - REGEN_CAP
-	if init <= 0.0 or full:
+	var miss := _regen_target(w) - float(remaining(w))
+	if miss <= 0.0:
+		return 0.0
+	return miss * (1.0 - exp(-3600.0 * log(2.0) / REGEN_HALF_LIFE))
+
+## Grow a world's belt back by dt seconds of game time (any dt: a frame, a
+## batched off-screen step, or a whole away period). Returns ore added.
+func regen(wi: int, dt: float) -> int:
+	var w: Dictionary = g.S.worlds[wi]
+	var target := _regen_target(w)
+	if target <= 0.0 or dt <= 0.0:
+		return 0
+	var have := float(remaining(w))
+	if have >= target:
 		w.regen_acc = 0.0
-		return
-	w.regen_acc = float(w.get("regen_acc", 0.0)) + init * REGEN_PER_HOUR / 3600.0 * dt
+		return 0
+	w.regen_acc = float(w.get("regen_acc", 0.0)) + (target - have) * (1.0 - exp(-dt * log(2.0) / REGEN_HALF_LIFE))
+	if float(w.regen_acc) < 6.0:
+		return 0
 	var rg: Dictionary = ring(wi)
 	var p: Dictionary = g.db.planets[wi]
-	var common: Array = []
-	for t in p.resources:
-		if g.db.rarity(int(t)) <= 1:
-			common.append(int(t))
-	if common.is_empty():
-		common = [int(p.resources[0])]
+	var dense: bool = p.env.has("dense")
 	var rng := RandomNumberGenerator.new()
-	rng.seed = randi()
+	rng.seed = randi()  # from the global sequence, so seeded test runs repeat
+	# ore per arc, so new rocks go where the belt is thinnest
+	var c: Vector2 = rg.c
+	var bins: Array = []
+	bins.resize(REGEN_BINS)
+	bins.fill(0.0)
+	for r in w.rocks:
+		bins[int(fposmod((r.p - c).angle(), TAU) / TAU * REGEN_BINS) % REGEN_BINS] += float(r.amount)
+	var here := wi == int(g.S.current)
 	var added := 0
-	while float(w.regen_acc) >= 6.0 and float(remaining(w)) < init * REGEN_CAP:
-		var size := float(rng.randi_range(14, 24))
-		var amount := maxi(3, roundi((size / 3.0 + 4.0) * 0.6))
-		var pos: Vector2 = rg.c + Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(float(rg["in"]) * float(rg["in"]), float(rg.out) * float(rg.out), rng.randf()))
-		add_rock(w, pos, size, roll_type(rng, common), -1, amount, wi, rng, false)
+	while float(w.regen_acc) >= 6.0 and have < target:
+		var size := float(rng.randi_range(14, 32))
+		if dense:
+			size *= 0.75
+		if p.type == "desert":
+			size *= 1.15
+		var amount := roundi(size / 3.0 + 4) * (2 if dense else 1)
+		if p.env.has("hard"):
+			amount = roundi(amount * 1.2)
+		var t := roll_type(rng, p.resources)
+		var sec := -1
+		if rng.randf() < 0.3:
+			sec = roll_type(rng, p.resources)
+			if sec == t:
+				sec = -1
+		var pos := Vector2.ZERO
+		for attempt in range(4):
+			# the thinnest of three random arcs
+			var b := rng.randi() % REGEN_BINS
+			for k in range(2):
+				var o := rng.randi() % REGEN_BINS
+				if float(bins[o]) < float(bins[b]):
+					b = o
+			var ang := (float(b) + rng.randf()) * TAU / REGEN_BINS
+			var rad := sqrt(lerpf(float(rg["in"]) * float(rg["in"]), float(rg.out) * float(rg.out), rng.randf()))
+			if dense:
+				rad = float(rg.r) * rng.randf_range(0.9, 1.1)
+			pos = c + Vector2.from_angle(ang) * rad
+			# don't pop a rock into view right beside the player
+			if not here or pos.distance_to(g.S.player) > 1400.0:
+				bins[b] = float(bins[b]) + amount
+				break
+		add_rock(w, pos, size, t, sec, amount, wi, rng, false)
 		w.regen_acc = float(w.regen_acc) - amount
+		have += amount
 		added += amount
 	if added > 0:
-		if not w.get("regen_noted", false) and wi == int(g.S.current):
+		if here and not w.get("regen_noted", false) and clearance(wi) >= REGEN_NOTE_AT:
 			w.regen_noted = true
-			g.notify("Debris and comet fragments are drifting back into %s's ring" % p.name, Color("#9fd0ff"))
+			g.notify("Fresh asteroids are drifting back into %s's ring" % p.name, Color("#9fd0ff"))
 		if g.rt.size() > wi:
 			rebuild(wi)
+	return added
