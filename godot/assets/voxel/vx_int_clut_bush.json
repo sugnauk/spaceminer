@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_clut_bush",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

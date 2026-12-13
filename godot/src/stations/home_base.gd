@@ -31,6 +31,8 @@ extends Node2D
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Vary := preload("res://src/art/vx_vary.gd")
+const Clutter := preload("res://src/art/clutter.gd")
 const Home := preload("res://src/careers/home.gd")
 const Refit := preload("res://src/core/refit.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -363,7 +365,12 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	elif lx >= 2 and ly >= 2 and lx <= rect.size.x - 3 and ly <= rect.size.y - 3:
 		nm = "vx_int_floor_shop"
 		slot = int(r.slot)
-	r.statics.append([nm, p, 0.0, slot, 0.0, -10000.0 + p.y])
+	r.statics.append([Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
+
+## v0.29 set dressing: n chunky clutter pieces from a kit (src/art/clutter.gd)
+## at a room-local tile spot, clear of doors and decor spots.
+func _clut(r: Dictionary, kit: String, fx_: float, fy: float, n := 1):
+	Clutter.pile(func(m: String, p: Vector2, sz: Vector2): add_prop(m, p, int(r.slot), 0.0, sz), kit, at(r, fx_, fy), n)
 
 ## Furniture, displays and the spots you use, per kind of room. Room-local
 ## tile coordinates; door approaches (N/S columns 4-6, W/E rows 3-5 of each
@@ -408,6 +415,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 				for xx in [3.6, 5.2, 6.8, 8.3]:
 					crate_spots.append([at(r, xx, yy), at(r, xx, yy).y])
 			npcs.append({"p": at(r, 5.0, 2.4), "model": "vx_int_loader_bot", "slot": rs, "face": 0.0, "t": 1.0})
+			_clut(r, "cargo", 1.3, 6.6)
 		"trophy":
 			add_prop("vx_int_banner", at(r, 2.5, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
 			add_prop("vx_int_banner", at(r, 7.5, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
@@ -432,15 +440,22 @@ func build_room(r: Dictionary, berth: Dictionary):
 				add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
 				add_station("hydro", pp + Vector2(0, 22), r, "Garden: pick food packs")
 			add_prop("vx_int_plant", at(r, 5.0, 0.6), rs, 0.0, Vector2(12, 10))
+			_clut(r, "green", 1.2, 0.8)
+			_clut(r, "green", 8.8, 0.8)
 			add_station("galley", at(r, 5.0, 1.8), r, "Galley: cook meals from your greens")
 			npcs.append({"p": at(r, 5.0, 4.2), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
 		"reactor":
 			add_prop("vx_struct_power", at(r, 5.0, 3.6), rs, 0.0, Vector2(84, 60), 0.0, null, 0.85)
 			add_station("utility", at(r, 5.0, 6.4), r, "Reactor: +8 power")
+			_clut(r, "wall", 1.6, 0.6)
+			_clut(r, "work", 8.5, 0.8)
+			_clut(r, "cargo", 1.4, 7.3)
 		"lifesup":
 			add_prop("vx_dec_tanks", at(r, 3.2, 3.2), rs, 0.0, Vector2(54, 44), 0.0, null, 1.4)
 			add_prop("vx_dec_radiator", at(r, 7.2, 3.2), rs, 0.0, Vector2(50, 34), 0.0, null, 1.1)
 			add_station("utility", at(r, 5.0, 6.2), r, "Life support: +8")
+			_clut(r, "wall", 1.8, 0.6)
+			_clut(r, "work", 8.6, 7.2)
 		"ore":
 			add_prop("vx_crusher", at(r, 5.0, 3.8), rs, 0.0, Vector2(66, 46), 0.0, null, 0.9)
 			add_prop("vx_refinery_conveyor_0", at(r, 9.6, 3.8), rs, 0.0, Vector2(24, 14))
@@ -449,6 +464,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_station("ore", at(r, 9.5, 1.8), r, "Ore line: stock and refining")
 			add_prop("vx_int_crates", at(r, 20.0, 6.2), FLOOR_SLOT, 0.0, Vector2(22, 18))
 			add_prop("vx_int_cargo_box", at(r, 20.0, 1.4), FLOOR_SLOT, 0.0, Vector2(22, 22))
+			_clut(r, "cargo", 17.5, 6.6, 2)
 		"armoury":
 			for xx in [2.5, 9.0, 13.0, 20.1]:
 				var wp := at(r, xx, 0.6)
