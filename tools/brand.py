@@ -31,8 +31,11 @@ OPTIONS = os.path.join(ROOT, "art", "brand", "options")
 WEB = os.path.join(OUT, "web")
 
 # The game title as the wordmark spells it, and the strapline under it.
-NAME = "BELTBREAKER"
-TAGLINE = "MINE  //  TRADE  //  FIGHT  //  BUILD"
+# Two lines: the big word and the smaller, letter-spaced line under it.
+NAME = "GALAXY"
+SUBNAME = "AT LARGE"
+MONOGRAM = "G"
+TAGLINE = "EXPLORE  //  TRADE  //  FIGHT  //  GO ROGUE"
 
 NAVY = (9, 14, 22)
 GUN = (46, 54, 66)
@@ -87,51 +90,89 @@ def starfield(W, H, seed=3):
 
 
 
-def logo_steel(text=None, width=1600):
-    """Wordmark: heavy italic, brushed-steel fill, dark keyline, orange swoosh
-    and a spark, on a transparent background. Returns (image, spark centre)."""
-    text = text or NAME
-    size = int(width * 0.135 * min(1.0, 11.0 / max(6, len(text))))
+def title_mask(width, main=None, sub=None):
+    """Mask of the two-line title: MAIN in the heavy italic, SUB beneath in
+    the condensed bold, letter-spaced to the width of MAIN. Returns
+    (mask, main box, sub box, main size)."""
+    main = main or NAME
+    sub = SUBNAME if sub is None else sub
+    size = int(width * 0.22 * min(1.0, 7.0 / max(4, len(main))))
     f = exo(size)
+    bb = f.getbbox(main)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
     pad = int(size * 0.5)
-    bbox = f.getbbox(text)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    W, H = tw + pad * 2, th + pad * 2
-    org = (pad - bbox[0], pad - bbox[1])
+    fs = raj(int(size * 0.46))
+    sb = fs.getbbox(sub) if sub else (0, 0, 0, 0)
+    sh = sb[3] - sb[1]
+    gap = int(size * 0.16)
+    W, H = tw + pad * 2, th + (gap + sh if sub else 0) + pad * 2
     mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(mask).text(org, text, font=f, fill=255)
+    d = ImageDraw.Draw(mask)
+    d.text((pad - bb[0], pad - bb[1]), main, font=f, fill=255)
+    sub_box = None
+    if sub:
+        # track the letters out so the line spans most of the main word,
+        # slanted to match the italic above
+        chars = list(sub)
+        widths = [fs.getlength(c) for c in chars]
+        span = tw * 0.66
+        track = (span - sum(widths)) / max(1, len(chars) - 1)
+        x = pad + (tw - span) / 2 + th * 0.06
+        y = pad + th + gap
+        layer = Image.new("L", (W, H), 0)
+        dl = ImageDraw.Draw(layer)
+        for c, w in zip(chars, widths):
+            dl.text((x - sb[0], y - sb[1]), c, font=fs, fill=255)
+            x += w + track
+        layer = layer.transform((W, H), Image.AFFINE, (1, 0.18, -0.18 * (y + sh), 0, 1, 0), Image.BICUBIC)
+        mask = Image.fromarray(np.maximum(np.asarray(mask), np.asarray(layer)))
+        sub_box = (pad + (tw - span) / 2, y, pad + (tw + span) / 2, y + sh)
+    return mask, (pad, pad, pad + tw, pad + th), sub_box, size
+
+
+def logo_steel(text=None, width=1600):
+    """Title wordmark: brushed-steel GALAXY with a dark keyline, AT LARGE in
+    orange beneath, an orange swoosh and a spark, on a transparent
+    background. Returns (image, spark centre)."""
+    mask, mb, sbx, size = title_mask(width, text)
+    W, H = mask.size
+    th = mb[3] - mb[1]
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    # orange swoosh under the word: a tapered band that sweeps up to the right
+    # orange swoosh sweeping up behind the lower edge of the main word
     sw = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(sw)
-    y0 = pad + th * 1.10
     top, bot = [], []
+    y0 = mb[3] + th * 0.02
     for k in range(80):
         t = k / 79.0
-        x = pad * 0.35 + t * (tw + pad * 1.1)
-        y = y0 + th * 0.04 * (1 - t) - th * 0.30 * t ** 3
-        r = th * (0.015 + 0.11 * np.sin(np.pi * min(1.0, t * 1.1)) ** 0.9)
+        x = mb[0] - size * 0.3 + t * (mb[2] - mb[0] + size * 0.7)
+        y = y0 + th * 0.04 * (1 - t) - th * 0.42 * t ** 3
+        r = th * (0.012 + 0.07 * np.sin(np.pi * min(1.0, t * 1.1)) ** 0.9)
         top.append((x, y - r))
         bot.append((x, y + r))
-    d.polygon(top + bot[::-1], fill=255)
+    ImageDraw.Draw(sw).polygon(top + bot[::-1], fill=255)
     sw = sw.filter(ImageFilter.GaussianBlur(1.0))
-    glow = sw.filter(ImageFilter.GaussianBlur(size * 0.08))
-    img.paste(Image.new("RGBA", (W, H), ORANGE + (255,)), (0, 0), glow.point(lambda v: v * 0.6))
+    img.paste(Image.new("RGBA", (W, H), ORANGE + (255,)), (0, 0), sw.filter(ImageFilter.GaussianBlur(size * 0.08)).point(lambda v: v * 0.5))
     img.paste(Image.new("RGBA", (W, H), ORANGE + (255,)), (0, 0), sw)
     stroke = mask.filter(ImageFilter.MaxFilter(int(size * 0.07) | 1))
     shadow = stroke.filter(ImageFilter.GaussianBlur(size * 0.04))
-    img.paste(Image.new("RGBA", (W, H), (0, 0, 0, 255)), (int(size * 0.03), int(size * 0.05)), shadow.point(lambda v: v * 0.8))
-    img.paste(Image.new("RGBA", (W, H), (18, 22, 30, 255)), (0, 0), stroke)
+    img.paste(Image.new("RGBA", (W, H), (0, 0, 0, 255)), (int(size * 0.03), int(size * 0.05)), shadow.point(lambda v: v * 0.85))
+    img.paste(Image.new("RGBA", (W, H), (14, 18, 26, 255)), (0, 0), stroke)
     rim = mask.filter(ImageFilter.MaxFilter(int(size * 0.035) | 1))
-    img.paste(vgrad(W, H, [(0, (90, 96, 108)), (0.6, (60, 64, 74)), (1, ORANGE)]).convert("RGBA"), (0, 0), rim)
-    fy0, fy1 = pad / H, (pad + th) / H
+    img.paste(vgrad(W, H, [(0, (90, 96, 108)), (mb[3] / H, (60, 64, 74)), (1, (60, 64, 74))]).convert("RGBA"), (0, 0), rim)
+    fy0, fy1 = mb[1] / H, mb[3] / H
     steel = vgrad(W, H, [(0, WHITE), (fy0, (252, 253, 255)), (fy0 + (fy1 - fy0) * 0.45, (206, 212, 222)),
                          (fy0 + (fy1 - fy0) * 0.52, (150, 158, 172)), (fy0 + (fy1 - fy0) * 0.8, (222, 228, 236)),
                          (fy1, (176, 184, 198)), (1, (176, 184, 198))])
     noise = (np.random.default_rng(7).normal(0, 5, (H, W))).astype(np.int16)
     sa = np.clip(np.asarray(steel).astype(np.int16) + noise[:, :, None], 0, 255).astype(np.uint8)
-    img.paste(Image.fromarray(sa, "RGB").convert("RGBA"), (0, 0), mask)
-    cx, cy, r = pad + tw + pad * 0.42, y0 - th * 0.30, th * 0.34
+    main_m = mask.copy()
+    if sbx:
+        ImageDraw.Draw(main_m).rectangle([0, int(sbx[1] - size * 0.04), W, H], fill=0)
+    img.paste(Image.fromarray(sa, "RGB").convert("RGBA"), (0, 0), main_m)
+    if sbx:
+        sub_m = Image.fromarray(np.where(np.asarray(main_m) > 0, 0, np.asarray(mask)).astype(np.uint8))
+        img.paste(vgrad(W, H, [(0, AMBER), (sbx[1] / H, (255, 196, 96)), (sbx[3] / H, ORANGE), (1, ORANGE)]).convert("RGBA"), (0, 0), sub_m)
+    cx, cy, r = mb[2] + size * 0.18, mb[1] + th * 0.08, th * 0.30
     spark(img, cx, cy, r, size)
     bb = img.getbbox()
     return img.crop(bb), (cx - bb[0], cy - bb[1])
@@ -168,23 +209,8 @@ def logo_voxel(style):
     return out.crop(bb), (sx - bb[0], sy - bb[1])
 
 
-def logo_lockup(text=None):
-    """Emblem (voxel ship over a cut asteroid) left of the steel wordmark."""
-    em = Image.open(os.path.join(RENDERS, "emblem.png")).convert("RGBA")
-    em = bloom(em.crop(em.getbbox()), 0.7, (6, 20))
-    word, sp = logo_steel(text, 1600)
-    eh = int(word.height * 1.35)
-    em = em.resize((int(em.width * eh / em.height), eh), Image.LANCZOS)
-    gap = int(word.height * 0.08)
-    W, H = em.width + gap + word.width, max(eh, word.height)
-    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    out.alpha_composite(em, (0, (H - eh) // 2))
-    out.alpha_composite(word, (em.width + gap, (H - word.height) // 2))
-    return out, (sp[0] + em.width + gap, sp[1] + (H - word.height) // 2)
-
-
-LOGOS = {"steel": logo_steel, "lockup": logo_lockup,
-         "voxel_armour": lambda t=None: logo_voxel("armour"), "voxel_ore": lambda t=None: logo_voxel("ore")}
+LOGOS = {"steel": logo_steel,
+         "voxel_armour": lambda t=None: logo_voxel("armour"), "voxel_neon": lambda t=None: logo_voxel("neon")}
 LOGO_STYLE = "steel"
 
 
@@ -227,27 +253,41 @@ def vignette(img, strength=0.55):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
 
-def key_art(W, H):
-    """Starfield, nebula, the hero render (cover-fitted) and its bloom."""
+# HD planets behind the battle: (render, centre x, centre y, diameter), as
+# fractions of the splash width (x, size) and height (y)
+PLANETS = [("planet_gas", 0.13, 0.30, 0.30), ("planet_frozen", 0.60, 0.40, 0.05),
+           ("planet_temperate", 0.84, 1.08, 0.74)]
+
+
+def place_planet(img, name, cx, cy, d):
+    W, H = img.size
+    pl = Image.open(os.path.join(RENDERS, name + ".png")).convert("RGBA")
+    pl = pl.crop(pl.getbbox())
+    s = int(W * d)
+    pl = pl.resize((s, s), Image.LANCZOS)
+    img.alpha_composite(pl, (int(W * cx - s / 2), int(H * cy - s / 2)))
+
+
+def key_art(W, H, scene="battle"):
+    """Stars, nebula, the game's HD planets and the voxel battle render
+    (cover-fitted) with bloom. Returns (image, overlay points in px)."""
     img = starfield(W, H)
     img.alpha_composite(nebula(W, H))
-    hero = Image.open(os.path.join(RENDERS, "hero.png")).convert("RGBA")
-    meta = json.load(open(os.path.join(RENDERS, "hero.json")))
+    for name, cx, cy, d in PLANETS:
+        place_planet(img, name, cx, cy, d)
+    hero = Image.open(os.path.join(RENDERS, scene + ".png")).convert("RGBA")
+    meta = json.load(open(os.path.join(RENDERS, scene + ".json")))
     sc = max(W / hero.width, H / hero.height)
     if sc != 1:
         hero = hero.resize((round(hero.width * sc), round(hero.height * sc)), Image.LANCZOS)
     off = ((W - hero.width) // 2, (H - hero.height) // 2)
     sc = hero.width / meta.pop("size")[0]       # points are in full-size render px
-    img.alpha_composite(bloom(hero, 0.7, (6, 22, 70), 1.1), off)
+    img.alpha_composite(bloom(hero, 0.78, (5, 16, 50), 0.8), off)
     pts = {k: (v[0] * sc + off[0], v[1] * sc + off[1]) for k, v in meta.items()}
-    # hot impact flare where the beams meet the rock
     ix, iy = pts["impact"]
     fl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(fl).ellipse([ix - 60, iy - 60, ix + 60, iy + 60], fill=AMBER + (200,))
-    img.alpha_composite(fl.filter(ImageFilter.GaussianBlur(26)))
-    fl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(fl).ellipse([ix - 14, iy - 14, ix + 14, iy + 14], fill=(255, 244, 214, 255))
-    img.alpha_composite(fl.filter(ImageFilter.GaussianBlur(5)))
+    ImageDraw.Draw(fl).ellipse([ix - 40, iy - 40, ix + 40, iy + 40], fill=(255, 90, 80, 170))
+    img.alpha_composite(fl.filter(ImageFilter.GaussianBlur(20)))
     return img, pts
 
 
@@ -257,7 +297,7 @@ def splash(W=1920, H=1080, style=None, name=None):
     # darken the top band so the wordmark sits on calm space
     top = vgrad(W, H, [(0, (0, 0, 0)), (0.42, (0, 0, 0)), (0.62, (0, 0, 0))]).convert("L")
     shade = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(shade).rectangle([0, 0, W, H * 0.45], fill=150)
+    ImageDraw.Draw(shade).rectangle([0, 0, W, H * 0.42], fill=175)
     shade = shade.filter(ImageFilter.GaussianBlur(H * 0.12))
     img.paste(Image.new("RGBA", (W, H), (3, 5, 10, 255)), (0, 0), shade)
     del top
@@ -309,18 +349,16 @@ def badge_frame(img, S):
 
 
 def icon_art(S=1024):
-    """Large app icon: the voxel miner lasering a crystal rock, in the badge."""
+    """Large app icon: the voxel Nightjar over the limb of an HD planet, in
+    the badge."""
     bg = starfield(S, S, seed=9)
     bg.alpha_composite(nebula(S, S, seed=2))
-    r = Image.open(os.path.join(RENDERS, "icon.png")).convert("RGBA")
-    meta = json.load(open(os.path.join(RENDERS, "icon.json")))
-    r = r.resize((S, S), Image.LANCZOS)
-    k = S / meta["size"][0]
-    bg.alpha_composite(bloom(r, 0.7, (S // 170, S // 50, S // 18), 1.1))
-    ix, iy = meta["impact"][0] * k, meta["impact"][1] * k
-    fl = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(fl).ellipse([ix - 40 * k, iy - 40 * k, ix + 40 * k, iy + 40 * k], fill=AMBER + (200,))
-    bg.alpha_composite(fl.filter(ImageFilter.GaussianBlur(18 * k)))
+    pl = Image.open(os.path.join(RENDERS, "planet_temperate.png")).convert("RGBA")
+    pl = pl.crop(pl.getbbox())
+    d = int(S * 1.5)
+    bg.alpha_composite(pl.resize((d, d), Image.LANCZOS), (int(-S * 0.95), int(S * 0.5)))
+    r = Image.open(os.path.join(RENDERS, "icon.png")).convert("RGBA").resize((S, S), Image.LANCZOS)
+    bg.alpha_composite(bloom(r, 0.78, (S // 170, S // 50, S // 18), 0.8))
     bg = vignette(bg, 0.45)
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     out.paste(bg, (0, 0), chamfer_mask(S))

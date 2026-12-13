@@ -13,8 +13,8 @@ Needs Blender's Python module: `pip install bpy` (Python 3.13 -> bpy 5.x).
     python3 tools/brand_render.py               # every scene, full size
     python3 tools/brand_render.py hero --quick  # one scene, small and fast
 
-Scenes: hero (16:9 loading screen), icon (square app icon), word (the
-voxel-built BELTBREAKER wordmark), emblem (ship and rock badge for the logo).
+Scenes: battle (16:9 loading screen), icon (square app icon), word_armour and
+word_neon (the voxel-built title), hero (the older mining scene).
 Re-run it after ship, station or rock models change to refresh the art.
 """
 import json
@@ -37,7 +37,7 @@ SRC = os.path.join(ROOT, "art", "voxel", "source")
 OUT = os.path.join(ROOT, "art", "brand", "renders")
 FONTS = os.path.join(ROOT, "godot", "assets", "fonts")
 QUICK = "--quick" in sys.argv
-NAME = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--name=")), "BELTBREAKER").upper()
+
 
 # metres per voxel by hull class (art/voxel/pipeline/BRANDS.md)
 SCALE = {"prospector": 0.18, "sparrow": 0.18, "kestrel": 0.18, "swift": 0.18, "cutter": 0.18,
@@ -200,6 +200,79 @@ def lasers(ship, muzzles, hit, radius=0.3):
     return tips
 
 
+def anchors(name, key):
+    """A model's anchors from its game manifest, in mesh coordinates (voxels,
+    centred: game px / voxel size, y flipped)."""
+    d = json.load(open(os.path.join(ROOT, "godot", "assets", "voxel", name + ".json")))
+    v = float(d.get("voxel", 1.5))
+    return [(a[0] / v, -a[1] / v, 0.0) for a in d["anchors"].get(key, [])]
+
+
+def fade_material(name, rgb, strength):
+    """Emission that fades out along the object's generated Z (base to tip)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    pw = nt.nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    pw.inputs[1].default_value = 1.6
+    e = nt.nodes.new("ShaderNodeEmission")
+    e.inputs[0].default_value = (*rgb, 1)
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = strength
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    o = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+    nt.links.new(sep.outputs["Z"], inv.inputs[1])
+    nt.links.new(inv.outputs[0], pw.inputs[0])
+    nt.links.new(pw.outputs[0], mul.inputs[0])
+    nt.links.new(mul.outputs[0], e.inputs[1])
+    nt.links.new(pw.outputs[0], mix.inputs[0])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(e.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], o.inputs[0])
+    return m
+
+
+def streak(a, b, r0, r1, rgb, strength, name="streak"):
+    """Tapered glowing streak from a (bright, radius r0) to b (faded, r1)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=r0, radius2=r1, depth=d.length, location=(a + b) / 2)
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    ob.data.materials.append(fade_material(name + "_m", rgb, strength))
+    ob.visible_shadow = False
+    return ob
+
+
+def engines(ship, name, length, radius, rgb=(0.35, 0.7, 1.0), strength=12.0):
+    """Engine trails streaming back (-x) from the model's engine anchors."""
+    out = []
+    back = (ship.matrix_world.to_3x3() @ Vector((-1, 0, 0))).normalized()
+    for k, a in enumerate(anchors(name, "engine")):
+        p = ship.matrix_world @ Vector(a)
+        out.append(streak(p, p + back * length, radius, radius * 0.15, rgb, strength, "%s_trail%d" % (name, k)))
+        light_point(p, radius * 400, rgb, radius, "%s_glow%d" % (name, k))
+    return out
+
+
+def bolt(a, direction, length, radius, rgb, strength=30.0, name="bolt"):
+    """A plasma / cannon bolt: short streak, bright head at a."""
+    a = Vector(a)
+    return streak(a, a - Vector(direction).normalized() * length, radius, radius * 0.3, rgb, strength, name)
+
+
 def to_px(p):
     """World point -> pixel in the full-size render (top-left origin)."""
     from bpy_extras.object_utils import world_to_camera_view
@@ -348,45 +421,45 @@ def scene_hero():
 
 
 def scene_icon():
-    """App icon: the miner big in frame, three-quarter front, its twin lasers
-    biting a crystal rock at the right edge."""
+    """App icon: the Nightjar stealth bomber, big and three-quarter on,
+    engines lit. Transparent: tools/brand.py puts an HD planet behind it."""
     reset((1024, 1024), 160)
-    ship = load("vx_ship_dreadminer", loc=(0, 0, 0), rot=(6, -6, -28))
-    rock = load("vx_rock_03", loc=(46, -22, 14), rot=(18, 10, 160), scale=0.36)
-    hit = rock.location + Vector((-12, 2, -4))
-    lasers(ship, DREAD_MUZZLES, hit, 0.35)
-    light_point(hit + Vector((-4, -4, 0)), 4000, (1.0, 0.55, 0.2), 3, "impact")
-    light_sun((48, 0, -128), 5.0, (1.0, 0.95, 0.88), 2.5, "key")
-    light_sun((70, 0, 70), 2.0, (0.45, 0.65, 1.0), 8, "rim")
-    camera((-46, -84, 84), (12, -4, -4), lens=58)
-    render("icon", {"impact": to_px(hit)})
+    nj = load("vx_ship_nightjar", loc=(0, 0, 0), rot=(-14, 10, 214), scale=0.3)
+    engines(nj, "vx_ship_nightjar", 30, 0.8, (0.7, 0.4, 1.0), 1.6)
+    light_area((10, -30, 40), (0, 0, 0), 30, 1.2e5, (0.85, 0.85, 1.0), "nj_key")
+    light_sun((40, 0, -60), 5.0, (1.0, 0.95, 0.88), 2.5, "key")
+    light_sun((70, 0, 150), 2.0, (0.45, 0.65, 1.0), 8, "rim")
+    camera((-6, -58, 34), (2, 2, -1), lens=50)
+    render("icon", {"centre": to_px(nj.location)})
 
 
-def word_grid(text, height_vox, depth):
-    """Rasterise text with the game's heavy italic face into a voxel slab."""
-    from PIL import Image, ImageDraw, ImageFont
-    f = ImageFont.truetype(os.path.join(FONTS, "Exo2-Italic.ttf"), height_vox * 4)
-    try:
-        f.set_variation_by_axes([900])
-    except Exception:
-        pass
-    bb = f.getbbox(text)
-    W, H = bb[2] - bb[0] + 8, bb[3] - bb[1] + 8
-    im = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(im).text((4 - bb[0], 4 - bb[1]), text, font=f, fill=255)
-    im = im.resize((max(1, W // 4), max(1, H // 4)), Image.BOX)
-    a = np.asarray(im) > 110
-    a = a[::-1, :].T          # x right, y up
-    sx, sy = a.shape
-    g = np.zeros((sx, sy, depth), np.uint8)
-    return a, g
+def word_grid(main_height_vox, depth):
+    """Rasterise the two-line title (tools/brand.py title_mask: heavy italic
+    main word, tracked line beneath) into a voxel slab. Returns
+    (main-word mask, sub-line mask, empty grid), x right, y up."""
+    sys.path.insert(0, HERE)
+    import brand
+    from PIL import Image
+    mask, mb, sbx, size = brand.title_mask(1600)
+    k = main_height_vox / float(mb[3] - mb[1])
+    W, H = mask.size
+    small = mask.resize((max(1, int(W * k)), max(1, int(H * k))), Image.BOX)
+    a = np.asarray(small) > 110
+    split = int((mb[3] + (sbx[1] if sbx else H)) / 2 * k)
+    main = a.copy()
+    main[split:, :] = False
+    sub = a & ~main
+    flip = lambda m: m[::-1, :].T
+    main, sub = flip(main), flip(sub)
+    return main, sub, np.zeros(main.shape + (depth,), np.uint8)
 
 
 def scene_word(style):
     """Voxel wordmark. style 'armour': white armour face, orange bevel band,
-    gunmetal back plate. style 'ore': belt rock with glowing ore veins."""
-    reset((2400, 720), 160)
-    a, g = word_grid(NAME, 40, 14)
+    gunmetal back plate. style 'neon': matte black with glowing violet seams."""
+    reset((2000, 1000), 160)
+    main, sub, g = word_grid(30, 14)
+    a = main | sub
     M = V.M
     sx, sy, sz = g.shape
     from scipy.ndimage import binary_dilation  # noqa
@@ -395,34 +468,28 @@ def scene_word(style):
         g[back, 0:4] = M["gunmetal2"]
         g[a, 4:14] = M["white2"]
         g[a, 13] = M["white"]
-        # orange safety band through the lower third of the letters
-        band = np.zeros_like(a)
-        band[:, int(sy * 0.24):int(sy * 0.36)] = True
-        g[a & band, 4:14] = M["orange"]
-        # panel seams: a dark groove across the upper letters
+        # the line beneath is orange armour; a groove seams the main word
+        g[sub, 4:14] = M["orange"]
+        ys = np.nonzero(main.any(axis=0))[0]
         seam = np.zeros_like(a)
-        seam[:, int(sy * 0.62)] = True
-        g[a & seam, 13] = M["steel2"]
+        seam[:, int(ys.min() + (ys.max() - ys.min()) * 0.5)] = True
+        g[main & seam, 13] = M["steel2"]
         # cyan seam light along the backplate edge
         edge = back & ~binary_dilation(a, iterations=1)
         g[edge, 3] = M["cyan"]
     else:
-        rng = np.random.default_rng(3)
-        rocks = [M["rock1"], M["rock2"], M["rock3"], M["rock4"]]
-        noise = np.kron(rng.integers(0, 4, (sx // 3 + 1, sy // 3 + 1)), np.ones((3, 3), int))[:sx, :sy]
-        for k in range(4):
-            g[a & (noise == k), 0:14] = rocks[k]
-        # ore veins: diagonal sine bands, glowing crystals poking out
-        X, Y = np.meshgrid(np.arange(sx), np.arange(sy), indexing="ij")
-        vein = np.abs(np.sin(X * 0.13 + Y * 0.21) + 0.6 * np.sin(X * 0.05 - Y * 0.3)) < 0.18
-        g[a & vein, 9:14] = M["ochre"]
-        g[a & vein, 13] = M["window"]
-        cry = a & (rng.random(a.shape) < 0.0035)
-        for x, y in zip(*np.nonzero(cry)):
-            g[max(0, x - 1):x + 2, max(0, y - 1):y + 2, 13] = M["teal_glow"]
-        # chipped top edge: knock random voxels off the face
-        chip = a & (rng.random(a.shape) < 0.05)
-        g[chip, 13] = 0
+        # stealth: matte black voxels, glowing violet seams on the face edges,
+        # cyan line beneath (the Umbra / Helix palettes)
+        g[a, 0:14] = M["umbra_black"]
+        face_edge = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))
+        g[main & face_edge, 13] = M["umbra_seam"]
+        ys = np.nonzero(main.any(axis=0))[0]
+        g[main, 13 - 1] = M["umbra_black2"]
+        mid = np.zeros_like(a)
+        mid[:, int(ys.min() + (ys.max() - ys.min()) * 0.42)] = True
+        g[main & mid, 13] = M["umbra_seam"]
+        g[sub, 4:14] = M["umbra_black"]
+        g[sub, 13] = M["helix_glow"]
     ob = VB.build_mesh(g, "word")
     for mod in ob.modifiers:
         if mod.type == "BEVEL":
@@ -435,29 +502,67 @@ def scene_word(style):
     light_area((sx * 0.6, sx * 0.5, sx * 0.2), (0, 0, 0), sx * 0.5, 4e5, (0.45, 0.65, 1.0), "rim")
     light_area((0, -sx * 0.6, -sx * 0.5), (0, 0, 0), sx * 0.6, 1.2e5, (1.0, 0.6, 0.3), "under")
     # frame the whole word: fit its width with a little margin
-    span = sx * 1.08
+    span = max(sx * 1.08, sy * 2.15)
     dist = span / (2 * math.tan(math.atan(36 / (2 * 70)))) 
     camera((-dist * 0.06, -dist, -dist * 0.10), (0, 0, 0), lens=70)
     render("word_" + style)
 
 
-def scene_emblem():
-    """Square emblem for the logo lockup: Prospector over a split asteroid."""
-    reset((1024, 1024), 160)
-    rock = load("vx_rock_03", loc=(8, 10, -2), rot=(18, 10, 40), scale=0.42)
-    ship = load("vx_ship_prospector", loc=(-24, -22, -8), rot=(6, -10, 36), scale=0.2)
-    nose = ship.matrix_world @ Vector((42, 0, -4))
-    hit = rock.location + Vector((-14, -12, -2))
-    beam(nose, hit, 0.3, rgb=(1.0, 0.5, 0.12), strength=25)
-    light_point(hit + Vector((-4, -4, 0)), 4000, (1.0, 0.55, 0.2), 3, "impact")
-    light_sun((48, 0, -128), 4.2, (1.0, 0.95, 0.88), 2.5, "key")
-    light_sun((70, 0, 70), 1.6, (0.45, 0.65, 1.0), 8, "rim")
-    camera((-14, -96, 30), (-4, 0, 0), lens=50)
-    render("emblem", {"impact": to_px(hit)})
+def scene_battle():
+    """Loading screen, Galaxy at Large: an Umbra Nightjar stealth bomber
+    banks across the foreground with two fighters on its tail, while a Concord
+    capital and a Vharr capital trade fire behind. Transparent: tools/brand.py
+    puts the HD planets (tools/brand_planet.gd) and stars behind it. The top
+    third stays clear for the title."""
+    reset((1920, 1080), 160)
+    # foreground: the bomber diving left toward camera, engines toward the far side
+    nj = load("vx_ship_nightjar", loc=(-20, 74, 7), rot=(-16, 6, 205), scale=0.42)
+    light_area((-10, 44, 50), (-20, 74, 7), 30, 1.5e5, (0.85, 0.85, 1.0), "nj_key")
+    engines(nj, "vx_ship_nightjar", 30, 0.8, (0.7, 0.4, 1.0), 1.6)
+    # pursuers: WarTech Talon and Kestrel, guns hot
+    ta = load("vx_ship_talon", loc=(34, 92, 6), rot=(-20, 4, 212), scale=0.2)
+    engines(ta, "vx_ship_talon", 30, 0.7, (0.35, 0.7, 1.0), 2.2)
+    ke = load("vx_ship_kestrel", loc=(40, 150, 26), rot=(-16, 0, 208), scale=0.2)
+    engines(ke, "vx_ship_kestrel", 30, 0.6, (0.35, 0.7, 1.0), 2.2)
+    for ship, nm in ((ta, "vx_ship_talon"), (ke, "vx_ship_kestrel")):
+        fwd = (ship.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+        for k, m in enumerate(anchors(nm, "muzzle")[:2]):
+            p = ship.matrix_world @ Vector(m)
+            for j in range(2):
+                bolt(p + fwd * (10 + j * 16 + k * 4), fwd, 6, 0.35, (1.0, 0.55, 0.2), 9, "%s_b%d%d" % (nm, k, j))
+    # midground: capitals trading fire
+    cc = load("vx_concord_capital", loc=(-150, 520, -40), rot=(4, 6, 18), scale=1.5)
+    engines(cc, "vx_concord_capital", 60, 2.4, (0.3, 0.95, 0.9), 3)
+    vc = load("vx_vharr_capital", loc=(190, 600, -10), rot=(-4, -8, 196), scale=1.5)
+    engines(vc, "vx_vharr_capital", 60, 2.4, (1.0, 0.25, 0.3), 3)
+    wb = load("vx_war_battleship", loc=(-330, 700, -60), rot=(2, 4, 24), scale=1.2)
+    engines(wb, "vx_war_battleship", 50, 2.0, (0.35, 0.7, 1.0), 3)
+    # beams between the capitals
+    hits = []
+    for k in range(3):
+        a = vc.matrix_world @ Vector((60 - k * 30, 10 - k * 8, 6))
+        b = cc.matrix_world @ Vector((20 + k * 26, -6 + k * 5, 4))
+        beam(a, b, 0.7, (1.0, 0.2, 0.25), 7, "vbeam%d" % k)
+        hits.append((a, b))
+    for k in range(2):
+        a = cc.matrix_world @ Vector((50 - k * 40, -8, 8))
+        b = vc.matrix_world @ Vector((-10 + k * 40, 6, 4))
+        bolt(a + (b - a) * (0.35 + k * 0.25), b - a, 18, 0.9, (0.3, 1.0, 0.9), 8, "cbolt%d" % k)
+    # far traffic for depth
+    for k, (nm, loc) in enumerate((("vx_ship_vesper", (-60, 330, 10)), ("vx_ship_swift", (40, 380, 30)),
+                                   ("vx_rust_raider", (230, 420, -50)), ("vx_ship_wraith", (-170, 260, -40)))):
+        sh = load(nm, loc=loc, rot=(0, 0, 200 if k % 2 else 20), scale=0.25)
+        engines(sh, nm, 20, 0.6, (0.35, 0.7, 1.0), 2.2)
+    light_sun((40, 0, -60), 5.0, (1.0, 0.95, 0.88), 2.5, "key")      # sun from the right
+    light_sun((70, 0, 150), 1.6, (0.45, 0.65, 1.0), 8, "rim")
+    light_sun((130, 0, -20), 0.6, (0.4, 0.6, 1.0), 20, "planetshine")
+    camera((0, -40, 30), (10, 300, -6), lens=34)
+    # the loading screen pulses the first Vharr beam and throws sparks where it hits
+    render("battle", {"emitter": to_px(hits[0][0]), "impact": to_px(hits[0][1]), "nightjar": to_px(nj.location)})
 
 
-SCENES = {"hero": scene_hero, "icon": scene_icon, "emblem": scene_emblem,
-          "word_armour": lambda: scene_word("armour"), "word_ore": lambda: scene_word("ore")}
+SCENES = {"battle": scene_battle, "hero": scene_hero, "icon": scene_icon,
+          "word_armour": lambda: scene_word("armour"), "word_neon": lambda: scene_word("neon")}
 
 if __name__ == "__main__":
     picks = [a for a in sys.argv[1:] if not a.startswith("--")] or list(SCENES)
