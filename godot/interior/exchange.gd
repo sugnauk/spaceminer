@@ -35,8 +35,8 @@ const SHOP_D := 5               # shop depth (tiles)
 ## Street rows per floor: [north shops first row, street first row, south shops first row]
 const ROWS_UP := [0, 5, 10]
 const ROWS_DOWN := [17, 22, 29]
-const VIEW_DEG := 40.0
-const ZOOM := 3.0
+var VIEW_DEG := 40.0
+var ZOOM := 3.0
 const REACH := 24.0             # how close you must stand to a display
 const SPEED := 104.0            # walking speed (wu/s)
 const ZONE_SLOT := 48           # sector livery slots: 48 + sector index
@@ -79,6 +79,10 @@ func setup(game, o := {}):
 	items = Items.new(g)
 	rng.seed = 4242 + int(o.get("wi", 0))
 	white = str(o.get("style", "")) == "white" or OS.get_cmdline_user_args().has("--ex-white")
+	var va := OS.get_cmdline_user_args().find("--ex-view")
+	if va >= 0:
+		VIEW_DEG = float(OS.get_cmdline_user_args()[va + 1])
+		ZOOM = float(OS.get_cmdline_user_args()[va + 2])
 	bg = ColorRect.new()
 	bg.color = Color("#d8dcdc") if white else Color("#05070a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
