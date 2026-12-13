@@ -1,0 +1,26 @@
+{
+ "name": "vx_int_showroom_gate",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 14,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -75.75,
+    8.25
+   ],
+   [
+    75.75,
+    8.25
+   ],
+   [
+    0.75,
+    8.25
+   ]
+  ]
+ },
+ "parts": {}
+}

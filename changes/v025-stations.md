@@ -1,0 +1,4 @@
+- Stations are now huge four-floor landing zones joined by lifts: the Concourse (hangar lift, contracts, the doors to the ship sales hall), the Food Court, the Outfitters (clothes, armour, helmets, guns) and the Shipworks (upgrades, mining gear, drones, base kits, hauler hire and BOLT & BEEP).
+- Each floor has a mezzanine of shops above an open atrium, with amber lighting, wayfinding signs, holo displays, service bays and a lift lobby.
+- The Food Court has cafes, noodle bars, ready-food counters, a bar and an arcade corner. Food heals you and gives a short on-foot fight buff: coffee for speed, burgers for gun damage, ration boxes for armour.
+- Stations are alive: crowds walk between shops, queue at counters, sit and eat at tables, lean on the railings, watch the holo displays and ride the lifts.

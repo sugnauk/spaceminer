@@ -172,9 +172,8 @@ func eat(k: String) -> bool:
 		_add(st().fridge, k, -1)
 	else:
 		return false
-	p().st().fed = float(f.mins) * 60.0
-	p().st().fed_hp = float(f.hp)
-	g.notify("%s: +%d health on foot for %d minutes" % [str(f.name), int(f.hp), int(f.mins)], Color("#8fe07a"))
+	p().apply_food(k)
+	g.notify("%s: %s on foot for %d minutes" % [str(f.name), p().food_text(f), int(f.mins)], Color("#8fe07a"))
 	return true
 
 ## A food stall: eat now, or (already fed) pack it to take away into the
