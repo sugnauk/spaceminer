@@ -168,7 +168,7 @@ func choose_base():
 		var o: Dictionary = g.base.OPTIONS[i]
 		var si := int(o.si)
 		var sysname: String = str(g.db.systems[si].name)
-		var wi := int(g.db.systems[si].first)
+		var wi: int = g.universe.station_planet(si)
 		var sec: String = g.universe.security(si)
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_STEEL_LIGHT, 8.0))

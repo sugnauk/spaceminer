@@ -41,7 +41,7 @@ const FEE_BASE := 60.0              # CR at a landing zone, times payscale.cost_
 const CORRIDOR_R := 260.0           # how close to the descent marker counts as inside
 const MOON_MARGIN := 140.0          # past the moon's visible edge you can still begin
 const CLS_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 4}
-const KIND_NAMES := {"lz": "Landing zone", "outpost": "Outpost", "camp": "Hostile camp", "crash": "Crash site", "ore": "Ore field"}
+const KIND_NAMES := {"city": "Capital city", "lz": "Landing zone", "outpost": "Outpost", "camp": "Hostile camp", "crash": "Crash site", "ore": "Ore field"}
 const LAW_NAMES := {"nofire": "No-fire zone", "system": "System law", "lawless": "Lawless"}
 const MODE := "landing"
 const CURTAIN_FADE := 0.45          # s for the dark curtain to close or open
@@ -117,6 +117,8 @@ func st() -> Dictionary:
 # ------------------------------------------------------------------ data
 
 func sites() -> Array:
+	if g.get("sites") != null:
+		return g.sites.all()
 	var s = g.db.data.get("SITES", null)
 	if s is Array and not (s as Array).is_empty():
 		return s
@@ -223,6 +225,10 @@ func in_corridor() -> String:
 
 # ------------------------------------------------------------------ rules
 
+## Landing zones and capital cities: big pads, fees, the shuttle for capitals.
+static func is_port(s: Dictionary) -> bool:
+	return str(s.get("kind", "")) in ["lz", "city"]
+
 func hull_cls(hid := -1) -> String:
 	if hid < 0:
 		hid = int(g.S.hull_id)
@@ -244,7 +250,7 @@ func size_lock(s: Dictionary, hid := -1) -> String:
 	var max_cls := str(s.get("max_cls", "M"))
 	var rank: int = CLS_RANK.get(cls, 0)
 	if rank >= CLS_RANK.XL:
-		return "" if kind == "lz" else "Capital ships stay in orbit: the shuttle only flies to landing zones"
+		return "" if kind in ["lz", "city"] else "Capital ships stay in orbit: the shuttle only flies to landing zones"
 	if cls == "L" and str(g.db.hull(hid).get("key", "")) == "harrow" and kind in ["camp", "outpost"]:
 		return ""
 	if rank > int(CLS_RANK.get(max_cls, 1)):
@@ -254,7 +260,7 @@ func size_lock(s: Dictionary, hid := -1) -> String:
 	return ""
 
 func fee(s: Dictionary, hid := -1) -> float:
-	if str(s.get("kind", "")) != "lz":
+	if not is_port(s):
 		return 0.0
 	return float(roundi(FEE_BASE * g.pay.cost_mult(hid) / 10.0) * 10)
 
@@ -290,11 +296,11 @@ func assign_pad(key: String, hid := -1) -> int:
 		return 1
 	if hid < 0:
 		hid = int(g.S.hull_id)
-	if hull_cls(hid) == "L" and str(s.get("kind", "")) == "lz":
+	if hull_cls(hid) == "L" and is_port(s):
 		return pads
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(s.get("seed", 1)) * 97 + int(st().landings) * 13 + hid
-	var small := pads - 1 if str(s.get("kind", "")) == "lz" else pads
+	var small := pads - 1 if is_port(s) else pads
 	return 1 + rng.randi() % maxi(1, small)
 
 # ------------------------------------------------------------------ state

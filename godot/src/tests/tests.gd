@@ -58,8 +58,11 @@ func run():
 		suites = [test_perf]
 	if "--suits-only" in OS.get_cmdline_user_args():
 		suites = []
+	var planets_only := "--planets-only" in OS.get_cmdline_user_args()
+	if planets_only:
+		suites = []
 	var rework = preload("res://src/tests/tests_rework.gd").new(g, self)   # held so its callables stay valid
-	var rework_only := "--rework-only" in OS.get_cmdline_user_args() or "--suits-only" in OS.get_cmdline_user_args()
+	var rework_only := "--rework-only" in OS.get_cmdline_user_args() or "--suits-only" in OS.get_cmdline_user_args() or planets_only
 	if rework_only:
 		suites = []
 	var only_old := "--autoplay-only" in OS.get_cmdline_user_args() or "--economy-only" in OS.get_cmdline_user_args()
@@ -87,7 +90,7 @@ func run():
 		for s in rework.suites():
 			if s.get_method() == only:
 				s.call()
-	for s in (rework.suites() if not only_old and not suits_only else []):
+	for s in (rework.suites() if not only_old and not suits_only and not planets_only else []):
 		fresh()
 		s.call()
 	var dip = preload("res://src/tests/tests_diplomacy.gd").new(self)   # held so its callables stay valid
@@ -97,11 +100,15 @@ func run():
 			print("  suite " + s.get_method())
 		s.call()
 	var suit = preload("res://src/tests/tests_suits.gd").new(self)    # v0.35 suits and loot
-	for s in (suit.suites() if not only_old else []):
+	for s in (suit.suites() if not only_old and not planets_only else []):
 		fresh()
 		s.call()
 	var raids = preload("res://src/tests/tests_raids.gd").new(self)    # v0.38 cargo raids in space
-	for s in (raids.suites() if not only_old else []):
+	for s in (raids.suites() if not only_old and not planets_only else []):
+		fresh()
+		s.call()
+	var pl = preload("res://src/tests/tests_planets.gd").new(self)    # v0.48 capital planets and cities
+	for s in (pl.suites() if not only_old else []):
 		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)

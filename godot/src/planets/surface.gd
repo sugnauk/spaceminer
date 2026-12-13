@@ -22,6 +22,8 @@ const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
+const CityShop := preload("res://src/planets/city_shop.gd")
+const ShopItems := preload("res://src/stations/shop_items.gd")
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
 var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
@@ -55,6 +57,9 @@ var look := {}
 var ridge_y := 0.0               # world y of the ridge line drawn against the sky
 var started := false
 var calm := false                # dev: --surface-calm holds everyone still for review shots
+var modal = null                 # an open shop counter (city_shop.gd), v0.48
+var showcase: Array = []         # capital showroom displays: [{p, model, k}]
+var ship_solid := Rect2()
 
 func setup(game, o := {}):
 	g = game
@@ -93,6 +98,7 @@ func setup(game, o := {}):
 	add_child(bg)
 	world = Node2D.new()
 	add_child(world)
+	map.mat_swap = g.sites.capitals.STYLE_MATS.get(str(map.get("style", "meadow")), {}) if g.get("sites") != null else {}
 	terrain = Terrain.new(map, look)
 	world.add_child(terrain)
 	shade = Node2D.new()
@@ -115,6 +121,9 @@ func setup(game, o := {}):
 	if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0:
 		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
 	g.personal.apply_tints(vox)
+	if str(map.kind) == "city":
+		for sc in range(ShopItems.SECTORS.size()):
+			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
 	generate()
 	terrain.lamps = []
 	for l in map.lamps:
@@ -150,6 +159,23 @@ func setup(game, o := {}):
 ## Light and sky per body: Terra under a high morning sun, Selka in hard
 ## airless light with black shadows and Terra overhead.
 func site_look() -> Dictionary:
+	var lk := _base_look()
+	# v0.48 capital cities stand on every kind of world: tint the sky, the
+	# far ranges and the rock to the planet's type
+	var tints := {
+		"desert": {"zenith": Color(0.42, 0.5, 0.66), "haze": Color(0.9, 0.8, 0.64), "ranges": Color(0.62, 0.46, 0.32), "rock_tint": Color(1.12, 0.94, 0.76)},
+		"metallic": {"zenith": Color(0.4, 0.46, 0.58), "haze": Color(0.84, 0.78, 0.66), "ranges": Color(0.55, 0.47, 0.36), "rock_tint": Color(1.08, 0.98, 0.82)},
+		"volcanic": {"zenith": Color(0.3, 0.17, 0.14), "haze": Color(0.74, 0.46, 0.3), "ranges": Color(0.32, 0.2, 0.18), "rock_tint": Color(0.82, 0.74, 0.72), "rim_col": Color(1.0, 0.55, 0.3)},
+		"toxic": {"zenith": Color(0.28, 0.34, 0.12), "haze": Color(0.68, 0.72, 0.38), "ranges": Color(0.36, 0.4, 0.2), "rock_tint": Color(0.92, 0.96, 0.8)},
+		"frozen": {"zenith": Color(0.34, 0.55, 0.82), "haze": Color(0.88, 0.93, 0.98), "ranges": Color(0.62, 0.7, 0.8), "rock_tint": Color(0.9, 0.96, 1.06)},
+		"ocean": {"zenith": Color(0.18, 0.4, 0.74), "haze": Color(0.7, 0.82, 0.92)},
+		"crystalline": {"zenith": Color(0.06, 0.02, 0.1), "haze": Color(0.2, 0.1, 0.28), "rock_tint": Color(0.96, 0.86, 1.12)},
+		"anomalous": {"zenith": Color(0.08, 0.01, 0.08), "haze": Color(0.26, 0.08, 0.22), "rock_tint": Color(0.98, 0.84, 1.04)},
+	}
+	lk.merge(tints.get(str(site.get("ptype", "")), {}), true)
+	return lk
+
+func _base_look() -> Dictionary:
 	if int(map.biome) == 1:
 		return {"sun_dir": Vector3(-0.66, 0.22, 0.72), "sun_col": Color(1.0, 0.98, 0.94), "sun_power": 1.05, "amb_col": Color(0.1, 0.105, 0.13),
 			"fill_col": Color(0.2, 0.21, 0.25), "rim_col": Color(0.9, 0.85, 0.8), "rock_tint": Color(0.86, 0.86, 0.88),
@@ -184,8 +210,15 @@ func generate():
 	for c in map.crates:
 		crates.append({"p": c.p, "rare": c.rare, "open": false})
 	for p in map.npcs:
-		npcs.append({"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,
-			"model": "vx_chr_guard" if npcs.size() % 2 == 0 else "vx_chr_crew"})
+		var nd := {"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,
+			"model": "vx_chr_guard" if npcs.size() % 2 == 0 else "vx_chr_crew"}
+		for z in map.get("npc_zones", []):
+			if (z as Rect2).grow(4.0).has_point(p):
+				nd.zone = z
+				nd.model = "vx_chr_guard" if npcs.size() % 4 == 0 else "vx_chr_crew"
+				break
+		npcs.append(nd)
+	_showcase()
 	_place_ship()
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
@@ -231,6 +264,33 @@ func generate():
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
 
+## Capital showroom: the maker's hulls on the display platforms, scaled to
+## fit (smallest class first, so the line-up reads S, M, L).
+func _showcase():
+	showcase = []
+	if not map.has("displays") or g.get("sites") == null:
+		return
+	var mk: String = g.sites.capitals.maker(g.db.system_of(g.sites.planet_of(site)))
+	var pick: Array = []
+	for cls in ["S", "M", "L"]:
+		for i in range(g.db.data.HULLS.size()):
+			var h: Dictionary = g.db.hull(i)
+			if str(h.get("cls", "")) == cls and g.sites.capitals.maker_builds(mk, i) and not pick.has(i):
+				pick.append(i)
+				break
+	for i in range(g.db.data.HULLS.size()):
+		if pick.size() >= (map.displays as Array).size():
+			break
+		if g.sites.capitals.maker_builds(mk, i) and not pick.has(i):
+			pick.append(i)
+	for j in range(mini(pick.size(), (map.displays as Array).size())):
+		var h2: Dictionary = g.db.hull(int(pick[j]))
+		var model := "vx_ship_" + str(h2.key)
+		var spr = vox.sprite(model)
+		var w: float = float(spr.w) if spr != null else 80.0
+		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))), 118.0 / maxf(1.0, w * V))
+		showcase.append({"p": map.displays[j].p, "model": model, "k": k, "name": str(h2.name)})
+
 ## Your ship on its pad: the pad the tower gave you (1-based), else the
 ## first that fits the hull.
 func _place_ship():
@@ -253,7 +313,10 @@ func _place_ship():
 	var beam := dims.y * V * ship_k
 	var c: Vector2 = ship_pad.c
 	ramp_p = c + Vector2(0, ship_len * 0.5 + 16.0)
-	solids.append(Rect2(c - Vector2(beam * 0.38, ship_len * 0.44), Vector2(beam * 0.76, ship_len * 0.86)))
+	if ship_solid.size != Vector2.ZERO:
+		solids.erase(ship_solid)
+	ship_solid = Rect2(c - Vector2(beam * 0.38, ship_len * 0.44), Vector2(beam * 0.76, ship_len * 0.86))
+	solids.append(ship_solid)
 
 func _dev_spot(spot: String):
 	var p = null
@@ -275,6 +338,15 @@ func _dev_spot(spot: String):
 				p = Vector2(map.yard.get_center()) * T + Vector2(0, 4.0 * T)
 		"ridge":
 			p = Vector2(map.focus.x, (Gen.RIDGE + 4) * T)
+		"market":
+			if map.has("streets"):
+				p = Vector2(map.streets[0].get_center()) * T + Vector2(0, 2.0 * T)
+		"showroom":
+			if map.has("showroom"):
+				p = Vector2(map.showroom.get_center()) * T + Vector2(0, 6.0 * T)
+		"port":
+			if map.has("concourse"):
+				p = Vector2(map.concourse.get_center()) * T + Vector2(0, 2.0 * T)
 		"town":
 			if map.has("plaza"):
 				p = Vector2(map.plaza.get_center().x, map.plaza.end.y + 3) * T
@@ -347,7 +419,7 @@ func _process(dt: float):
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
-	if not dead and not leaving and not busy:
+	if not dead and not leaving and not busy and modal == null:
 		step_player(dt)
 	for e in enemies:
 		if not e.dead and not calm:
@@ -409,6 +481,9 @@ func step_npcs(dt: float):
 		n.wait = float(n.wait) - dt
 		if float(n.wait) <= 0.0:
 			n.to = map.focus + Vector2(rng.randf_range(-20, 20) * T, rng.randf_range(-6, 4) * T)
+			if n.has("zone"):
+				var zr: Rect2 = n.zone
+				n.to = zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y)
 			if blocked(n.to, 6.0):
 				n.to = n.p
 			n.wait = rng.randf_range(4.0, 9.0)
@@ -631,7 +706,7 @@ func update_near():
 			return
 
 func interact():
-	if near == null or leaving:
+	if near == null or leaving or modal != null:
 		return
 	match str(near.kind):
 		"sf_revive":
@@ -664,6 +739,8 @@ func use_ship():
 func use_kiosk(k: Dictionary):
 	var wi: int = g.sites.planet_of(site)
 	match str(k.kind):
+		"sf_shop", "sf_showroom":
+			open_shop(str(k.get("zone", "")))
 		"sf_contracts":
 			g.ui.open("c_onfoot")
 		"sf_fab":
@@ -707,6 +784,24 @@ func use_kiosk(k: Dictionary):
 			elif r <= 0.0:
 				g.notify("Nothing to sell: bring ore in your backpack or salvage on your rack", Color("#a7e2d6"))
 	g.audio.play("tick", Vector2.ZERO)
+
+## A capital city's shop counter (city_shop.gd), over the scene.
+func open_shop(zone: String):
+	if modal != null:
+		modal.queue_free()
+	var m = CityShop.new(g, self, zone)
+	m.on_bought = func(item):
+		if str(item.get("kind", "")) == "hull":
+			_replace_ship()
+	modal = m
+	add_child(m)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	m.closed.connect(func(): modal = null)
+
+## A new hull from the showroom stands on your pad at once.
+func _replace_ship():
+	_place_ship()
+	exit_p = ramp_p
 
 func leave():
 	if leaving:
@@ -753,6 +848,10 @@ func draw_room(v):
 		if visible_at(c.p, 40.0):
 			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
 			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
+	for d in showcase:
+		if visible_at(d.p, 80.0):
+			v.put(d.model, d.p, -PI * 0.5 + 0.35 * sin(t * 0.3), float(d.k), Color(0, 0, 0, 1), ground_lift(d.p) + 8.0, d.p.y + 30.0)
+			v.add_light(d.p, ground_lift(d.p) + 40.0, 90.0, Color(0.7, 0.85, 1.0), 0.5)
 	# your ship on its pad, gear down
 	var c0: Vector2 = ship_pad.c
 	if visible_at(c0, ship_len):
@@ -917,3 +1016,25 @@ func feed_suit():
 		var np: Vector2 = near.at
 		at = world.position + (np - Vector2(0, 30.0 + ground_lift(np) * vox.view_tan)) * world.scale
 	suit.set_prompt(prompt, at)
+
+## v0.48: shop names over a capital city's counters, so you can find your
+## way down the street (the exchange's neon signs, in the open air).
+func draw_hud():
+	super()
+	if str(map.get("kind", "")) != "city" or g.ui == null or g.ui.ui_caps == null:
+		return
+	var f: Font = g.ui.ui_caps
+	var vt: float = vox.view_tan
+	for k in kiosks:
+		if not k.has("zone") or not visible_at(k.p, 60.0):
+			continue
+		var wp: Vector2 = k.p - Vector2(0, (ground_lift(k.p) + 46.0) * vt)
+		var sp: Vector2 = world.position + wp * world.scale
+		var txt := str(k.label).split(" · ")[0].to_upper()
+		var fs := 11
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var col := Color("#ffd27a") if str(k.kind) == "sf_showroom" else Color("#bfeaff")
+		if near is Dictionary and near.get("k") == k:
+			col = Color.WHITE
+		hud.draw_rect(Rect2(sp - Vector2(w * 0.5 + 6.0, 13.0), Vector2(w + 12.0, 18.0)), Color(0.02, 0.04, 0.08, 0.72))
+		hud.draw_string(f, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)

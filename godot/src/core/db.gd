@@ -80,6 +80,31 @@ func _add_system(s: Dictionary):
 		p["env"] = data.ENV.get(p.type, {})
 		planets.append(p)
 		idx += 1
+	sys["capital_planet"] = _pick_capital(sys)
+
+## v0.48 capital planets: the planet a system's main station orbits and its
+## capital city stands on. Content marks it (capital=True on a planet); a
+## generated system takes its most livable world (never a gas giant), the
+## first such on a tie.
+const LIVABLE := ["temperate", "ocean", "desert", "frozen", "metallic", "crystalline", "magnetic", "toxic", "volcanic", "rogue", "anomalous"]
+
+func _pick_capital(sys: Dictionary) -> int:
+	var first := int(sys.first)
+	var best := first
+	var best_k := 999
+	for pi in range(first, first + int(sys.count)):
+		var p: Dictionary = planets[pi]
+		if bool(p.get("capital", false)):
+			return pi
+		var k := LIVABLE.find(str(p.type))
+		if k >= 0 and k < best_k:
+			best_k = k
+			best = pi
+	return best
+
+## The capital planet of a system (global planet index).
+func capital_planet(si: int) -> int:
+	return int(systems[si].get("capital_planet", systems[si].first))
 
 ## Rebuild the generated part of the galaxy for a save's seed and size. The
 ## home cluster (systems 0-4, planets 0-29) never changes, so every existing
