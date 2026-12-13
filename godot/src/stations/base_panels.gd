@@ -89,8 +89,8 @@ class Hud extends Control:
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
-			var top: Vector2 = (Vector2(r.rect.position) + Vector2(float(r.rect.size.x) * 0.5, 0.0)) * room.T
-			var sp: Vector2 = room.to_screen(top, 46.0)
+			var top: Vector2 = (Vector2(r.rect.position) + Vector2(float(r.rect.size.x) * 0.5, 0.2)) * room.T
+			var sp: Vector2 = room.to_screen(top, 30.0)
 			var c: Control = s[0]
 			c.visible = scr.has_point(sp)
 			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()

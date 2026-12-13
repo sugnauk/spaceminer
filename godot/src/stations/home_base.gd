@@ -167,7 +167,7 @@ func style(v, col: Color, k: float):
 	v.material.set_shader_parameter("sun_power", 0.9)
 	v.material.set_shader_parameter("bands", 14.0)
 	v.material.set_shader_parameter("grain", 0.08)
-	v.material.set_shader_parameter("amb_col", Color(str(th.amb)).lightened(0.15))
+	v.material.set_shader_parameter("amb_col", Color(str(th.amb)).lightened(0.3))
 	if k > 0.0:
 		v.material.set_shader_parameter("palette", themed_palette(col, k))
 
@@ -302,6 +302,8 @@ func build():
 			# the outer wall has windows onto space; inner walls are lower
 			var inner := tiles.has(q + Vector2i(0, -3)) or tiles.has(q + Vector2i(0, -2))
 			var nm := "vx_int_hull_ew" if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else "vx_int_wall_back")
+			if not (room_by_id[int(tiles[q])].rect as Rect2i).has_point(q):
+				nm = "vx_int_wall_low"         # doorways and corridor arms stay low
 			walls.append([nm, c + Vector2(0, -T * 0.5 - (1.0 if inner else 4.5)), c.y - T * 0.5 - 2.0])
 		if not tiles.has(q + Vector2i(0, 1)):
 			walls.append(["vx_int_wall_low", c + Vector2(0, T * 0.5 + 2.0), c.y + T * 0.5 + 2.0])
@@ -517,6 +519,12 @@ func _process(dt: float):
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, 18.0 * vt)
 	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
+	# keep the base on screen: no wide margins of empty space
+	var hw := vs.x * 0.5 / ZOOM
+	var hh := vs.y * 0.5 / (ZOOM * sy)
+	var bx := bounds_w.grow(2.0 * T)
+	cam.x = clampf(cam.x, minf(bx.position.x + hw, bx.get_center().x), maxf(bx.end.x - hw, bx.get_center().x))
+	cam.y = clampf(cam.y, minf(bx.position.y - 3.0 * T + hh, bx.get_center().y), maxf(bx.end.y - hh, bx.get_center().y))
 	world.scale = Vector2(ZOOM, ZOOM * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -696,7 +704,7 @@ func draw_statics(v, r: Dictionary):
 	for st in r.statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	var c := (Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T
-	v.add_light(c, 50.0, 200.0, Color(1.0, 0.9, 0.75), 0.55)
+	v.add_light(c, 50.0, 220.0 + float(r.rect.size.x) * 6.0, Color(1.0, 0.9, 0.75), 0.8)
 
 ## Walls (their own layer, under everything that stands in the rooms).
 func draw_walls(v):

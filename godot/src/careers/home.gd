@@ -727,6 +727,17 @@ func dev_full():
 		for k in ["Hanging fern", "Lounge chair", "Neon sign", "Holo poster"]:
 			h.items.append({"kind": "decor", "key": k.to_snake_case(), "name": k})
 	h.pantry = 3
+	var args := OS.get_cmdline_user_args()
+	var ti := args.find("--bw-theme")
+	if ti >= 0 and ti + 1 < args.size() and THEMES.has(args[ti + 1]):
+		h.theme = args[ti + 1]
+	# a few trophies for the trophy room
+	var ach: Array = g.db.data.get("ACHIEVEMENTS", [])
+	for i in range(mini(5, ach.size())):
+		g.S.achievements[str(ach[i].key)] = true
+	g.pilot.st().kills = maxi(int(g.pilot.st().get("kills", 0)), 60)
+	if g.get("ground") != null:
+		g.ground.st().done = maxi(int(g.ground.st().done), 3)
 
 # ------------------------------------------------------------------- text
 

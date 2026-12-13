@@ -85,8 +85,13 @@ func open_map():
 	add_child(map)
 	map.tree_exited.connect(func(): map = null)
 
-func _unhandled_input(e: InputEvent):
-	if g == null or g.S.is_empty():
+## _input, not _unhandled_input: Tab would otherwise go to the GUI's focus
+## navigation whenever a button has focus.
+func _input(e: InputEvent):
+	if g == null or g.S.is_empty() or g.ui == null or str(g.ui.capture) != "":
+		return
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo is LineEdit or fo is TextEdit:
 		return
 	if e.is_action_pressed("wristlink") and not e.is_echo():
 		toggle()
