@@ -127,7 +127,7 @@ func passive():
 	tr.buy_freighter()
 	var kp := int(g.db.systems[0].first) + 1     # chart the Clans' port on the second planet
 	g.S.unlocked = maxi(int(g.S.unlocked), kp + 1)
-	g.S.permits["0"] = true
+	g.progress.open_system(0)
 	g.rocks.ensure(kp)
 	var ports: Array = tr.ports()
 	if ports.is_empty():
