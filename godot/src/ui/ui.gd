@@ -36,17 +36,17 @@ var bars := {}
 var title: Label
 var clear_bar
 var hint: Label
-var strand_box: VBoxContainer
+var strand_box: Control
 var strand_btn: Button
-var claim_box: VBoxContainer
+var claim_box: Control
 var claim_lbl: Label
 var claim_btn: Button
 var pilot_lbl: Label
 var law_lbl: Label
-var prison_box: VBoxContainer
+var prison_box: Control
 var prison_lbl: Label
 var prison_btn: Button
-var fence_box: VBoxContainer
+var fence_box: Control
 var fence_btn: Button
 var comp_btn: Button
 var notes: VBoxContainer
@@ -478,6 +478,11 @@ var tracker: PanelContainer
 var tracker_rows: VBoxContainer
 var alerts: VBoxContainer
 var alert_cards: Array = []
+var hub_btns := {}
+var cmd_bar: PanelContainer
+## The old 8-button command bar shows while this is on. The Wristlink hub
+## switches it off with set_command_bar(false) (hud.gd command_bar_on()).
+var show_command_bar := false
 var corp_row: HBoxContainer
 var corp_lbl: Label
 var corp_bar
@@ -499,6 +504,8 @@ func place_top():
 
 func refresh_hud():
 	return w_hud.refresh_hud()
+func set_command_bar(on: bool):
+	return w_hud.set_command_bar(on)
 func font_col(c: Control, col: Color):
 	if not c.has_meta("font_col") or c.get_meta("font_col") != col:
 		c.set_meta("font_col", col)
@@ -518,13 +525,14 @@ func diagnose(wi: int) -> String:
 	return w_hud.diagnose(wi)
 
 var note_items: Array = []
+const NOTE_LOG_MAX := 80
 
 ## Event toast: a slim glass card with a colour-coded edge, sliding in from
 ## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
 	var tint: Color = col if col != C_TEXT else C_CYAN
 	note_log.append([float(g.S.get("play_time", 0.0)) if not g.S.is_empty() else 0.0, text, col])
-	if note_log.size() > 80:
+	if note_log.size() > NOTE_LOG_MAX:
 		note_log.pop_front()
 	if g.audio and not g.smoke:
 		g.audio.play("alert" if col == C_BAD else "notify", Vector2.ZERO, -6.0)
@@ -539,7 +547,7 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _toast_box(tint))
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	card.size_flags_horizontal = Control.SIZE_SHRINK_END if not g.touch else Control.SIZE_SHRINK_BEGIN
 	var l := lbl(text, 8, col if col != C_TEXT else C_TEXT)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	card.add_child(l)
@@ -551,7 +559,7 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 		var tw := card.create_tween()
 		tw.tween_property(card, "modulate:a", 1.0, 0.18)
 	note_items.append([card, secs])
-	while note_items.size() > (4 if g.touch else 7):
+	while note_items.size() > (4 if g.touch else 6):
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
 
@@ -569,6 +577,7 @@ func tick(dt: float):
 	if hud_t >= HUD_STEP:
 		hud_t = 0.0
 		refresh_hud()
+	w_hud.frame(dt)
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
 		var l: Control = n[0]
