@@ -51,6 +51,7 @@ const Salvage = preload("res://src/careers/salvage.gd")
 const Explore = preload("res://src/careers/explore.gd")
 const Merc = preload("res://src/careers/merc.gd")
 const Haul = preload("res://src/flight/haul.gd")
+const Boarding = preload("res://src/careers/boarding.gd")
 const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -88,6 +89,7 @@ var salvage
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
+var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
@@ -208,11 +210,21 @@ func play_angle() -> float:
 ## Vertical squash of the world: the single source of truth for the camera
 ## angle (planet, ring and voxel shaders all read it).
 func tilt_sy() -> float:
+	if photo != null and photo.sy_override > 0.0:
+		return photo.sy_override      # photo mode's own camera tilt
 	return lerpf(cos(deg_to_rad(play_angle())), TILT_K, tilt)      # [unit position, ore] pairs pulled by vehicle gravity beams this step
 var rings: Array = []
 var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
 var cam_offset := Vector2.ZERO
+
+## The view in world units, for culling (wider while photo mode rolls the
+## camera, so the turned corners stay filled).
+func view_world() -> Vector2:
+	var vs := get_viewport_rect().size
+	if photo != null and photo.rolled():
+		vs = Vector2.ONE * vs.length()
+	return vs / zoom / Vector2(1.0, tilt_sy())
 
 ## Input actions, their default keys and pad buttons, rebinding and the
 ## on-screen prompts live in src/core/controls.gd (g.controls).
@@ -282,6 +294,8 @@ func _ready():
 	merc.connect_bus()
 	haul = Haul.new(self)
 	stores.register(haul)
+	boarding = Boarding.new(self)
+	stores.register(boarding)
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
@@ -590,6 +604,11 @@ func _ready():
 			var pk: String = ["satchel", "fieldpack", "mule"][personal.suit_class()]
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
+		if args[i] == "--board":
+			# dev: a disabled cargo ship beside you, then aboard it on foot
+			# (-- --board [gunship|corvette|frigate|cruiser] [lawful])
+			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
+			boarding.dev_board.call_deferred(bc, "lawful" in args)
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)

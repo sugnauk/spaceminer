@@ -4868,7 +4868,37 @@ func test_photo_mode():
 	ok(g.camera.position.distance_to(cam0) > 50.0 and g.zoom > z0 * 1.4 and g.S.player == pl0, "the camera pans and zooms; the ship stays put")
 	for i in range(40):
 		p.move_camera(Vector2(5000, 0), 2.0)
-	ok(p.pan.length() <= p.SPACE_REACH + 0.1 and g.zoom <= z0 * p.SPACE_ZOOM.y + 0.001, "the camera keeps within reach of the ship")
+	ok(p.pan.length() <= p.reach() + 0.1 and p.reach() >= p.SPACE_REACH and g.zoom <= z0 * p.SPACE_ZOOM.y + 0.001, "the camera keeps within reach of the ship")
+	# ---- camera angles (v0.46): tilt, roll, the sun and presets
+	var sy0: float = g.tilt_sy()
+	ok(is_equal_approx(p.pitch, rad_to_deg(acos(sy0))), "photo mode starts at the game's own camera tilt")
+	p.turn_camera(15.0, 10.0)
+	ok(is_equal_approx(g.tilt_sy(), cos(deg_to_rad(p.pitch))) and g.tilt_sy() < sy0 and is_equal_approx(g.scale.y, g.tilt_sy()), "tilting squashes the world the way the game's camera does (every shader reads g.tilt_sy())")
+	ok(is_equal_approx(p.roll, 10.0) and not g.camera.ignore_rotation and absf(g.camera.global_rotation - deg_to_rad(10.0)) < 0.001 and p.rolled(), "rolling turns the camera by exactly the roll")
+	var vw: Vector2 = g.view_world()
+	ok(vw.x > g.get_viewport_rect().size.x / g.zoom * 1.05, "a rolled camera culls a wider view, so the corners stay filled")
+	p.turn_camera(500.0, -500.0)
+	ok(p.pitch == p.PITCH.y and p.roll == -p.ROLL_MAX, "tilt and roll stop at their limits")
+	var mats: Array = p._planet_mats()
+	ok(not mats.is_empty(), "photo mode finds the planet materials")
+	p.apply_preset(1)
+	ok(str(p.PRESETS[p.preset][0]) == "eclipse" and p.sun_on and p.sun_dir().z < -0.5, "the eclipse preset puts the sun behind the planet")
+	mats = p._planet_mats()
+	var lit := not mats.is_empty()
+	for pm in mats:
+		var ld = (pm as ShaderMaterial).get_shader_parameter("light_dir")
+		lit = lit and ld is Vector3 and (ld as Vector3).is_equal_approx(p.sun_dir())
+	ok(lit, "and the planet, moon and giant are lit from there")
+	ok(((g.camera.position as Vector2) - g.planet_view.ring_c).length() < 1.0 and absf(g.zoom * g.planet_view.radius - 0.3 * g.get_viewport_rect().size.y) < 1.0, "it frames the planet under the belt")
+	p.set_sun(0.0, 1.0)
+	ok(p.sun_dir().z > 0.9 and p.sun_dir().x > 0.0, "the sun can go in front of the planet too")
+	p.apply_preset(4)
+	ok(p.pitch == 0.0 and p.roll == 0.0 and not p.sun_on and is_equal_approx(g.tilt_sy(), 1.0), "the top-down preset looks straight down with the game's sun")
+	p.turn_camera(30.0, 20.0)
+	p.reset_camera()
+	ok(is_equal_approx(p.pitch, rad_to_deg(acos(sy0))) and p.roll == 0.0 and p.pan == Vector2.ZERO, "reset puts the camera angle back too")
+	p.set_sun(-60.0, -0.8)
+	p.turn_camera(20.0, 15.0)
 	p.toggle_hide()
 	ok(p.hiding_self(), "your ship can be hidden")
 	var old_f := [p.filter, p.frame, p.vignette, p.bloom, p.tilt]
@@ -4896,6 +4926,11 @@ func test_photo_mode():
 	p._unhandled_input(ev)
 	ok(not p.active and not p.hiding_self(), "the photo key leaves photo mode")
 	ok(not g.paused and g.ui.visible and g.rewards.visible == rv and g.camera.position == cam0 and is_equal_approx(g.zoom, z0) and is_equal_approx(g.zoom_target, zt0), "leaving restores the camera, zoom, HUD and pause state exactly")
+	ok(p.sy_override == 0.0 and is_equal_approx(g.tilt_sy(), sy0) and g.camera.rotation == 0.0 and g.camera.ignore_rotation and not p.rolled(), "and the game's own camera tilt and an unturned camera")
+	var unlit := true
+	for pm in p._planet_mats():
+		unlit = unlit and (pm as ShaderMaterial).get_shader_parameter("light_dir") == null
+	ok(unlit, "and the game's own sun on the planets")
 	g.paused = true
 	p.enter()
 	p.exit()
@@ -4918,12 +4953,16 @@ func test_photo_mode():
 		p.move_camera(Vector2(-300, 200), 1.5)
 		ok(room.world.position != wpos and room.view_rect != vr and room.player.p == pp, "the free camera moves the view, not you")
 		ok(is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x), "zooming keeps the on-foot camera angle")
+		var vr1: Rect2 = room.view_rect
+		p.turn_camera(20.0, 12.0)
+		ok(is_equal_approx(room.world.rotation, -deg_to_rad(12.0)) and is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x) and p.sy_override == 0.0, "on foot the camera rolls but keeps its fixed tilt")
+		ok(room.view_rect.size.x > vr1.size.x and room.view_rect.size.y > vr1.size.y, "the scene culls the turned view's whole box")
 		p.toggle_hide()
 		ok(p.hiding_self() and str(p.w.hide.text).begins_with("Show yourself"), "you can hide your character")
 		p._rebake(room, room.world.scale)
 		p.rebaked = true
 		ok(p.exit(), "and leave again")
-		ok(room.world.position == wpos and room.world.scale == wsc and room.view_rect == vr and room.process_mode == proc and room.panel.visible == pv and g.paused == gp,
+		ok(room.world.position == wpos and room.world.scale == wsc and room.world.rotation == 0.0 and room.view_rect == vr and room.process_mode == proc and room.panel.visible == pv and g.paused == gp,
 			"leaving restores the scene's camera, panel, process and pause state")
 		_leave_station()
 	# ---- on foot: a scene mode (derelict boarding)
