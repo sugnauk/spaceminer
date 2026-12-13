@@ -37,7 +37,7 @@ const GRID_MAX := Vector2i(5, 4)
 ## - draws), accent colour for the room's carpet and a line of what it does.
 const MODULES := {
 	"core": {"name": "Command hub", "size": [1, 1], "cost": 0, "power": 10, "life": 6, "col": "#3a8fd8", "unique": true,
-		"desc": "The heart of the base: the lift down to your hangar and the base planner."},
+		"desc": "The heart of the base: the base planner. Your ships launch from their hangar bays."},
 	"corridor": {"name": "Corridor", "size": [1, 1], "cost": 400, "power": 0, "life": 0, "col": "#5a6270",
 		"desc": "Joins modules that aren't side by side."},
 	"hangar_s": {"name": "Hangar bay S", "size": [1, 1], "cost": 6000, "power": -1, "life": 0, "col": "#e0823a", "bay": "S",
@@ -407,6 +407,14 @@ func berths() -> Dictionary:
 				out[int(c.id)] = int(hi)
 				break
 	return out
+
+## The bay (cell id) a hull is berthed in, or -1 when it has none.
+func bay_of(hi: int) -> int:
+	var b := berths()
+	for id in b:
+		if int(b[id]) == hi:
+			return int(id)
+	return -1
 
 ## Hulls you own with no bay to berth in.
 func unberthed() -> Array:
