@@ -6,12 +6,17 @@ extends RefCounted
 ## walkable shops and the remote shortcut can never disagree. When the trade
 ## module (g.trade) knows a kind, its prices and rules win.
 ##
-## Upper floor, the Promenade (the fun stuff): style quarter (barber,
-## clothes with the wardrobe mirror), the armoury (armour, helmets, guns,
-## pharmacy), the food court, the contract office and BOLT & BEEP, the
-## companion bot shop (v0.24, east end beside the stairs).
-## Lower floor, Industrial Row (the serious stuff): ship upgrades, mining
-## tools and ship systems, the shipyard, drones, station kits, hauler hire.
+## v0.25: the station is a stack of floors joined by lifts (see
+## exchange.gd FLOORS). Each floor has a raised mezzanine with a row of
+## shops along its back (row "n") and an open atrium with a row of shops
+## along its front (row "s"):
+##   Concourse (lobby): hangar lift, contract hub, back room, Concord Yards
+##     and the doors to the ship sales hall.
+##   Food court (food): cafes, noodle bars, ready food and a bar; food
+##     heals and gives on-foot fight buffs (personal.gd FOODS).
+##   Outfitters (gear): barber, clothes, armour, helmets, guns, health shots.
+##   Shipworks (ship): ship upgrades, mining gear, systems, ordnance,
+##     drones, base kits, hauler hire and BOLT & BEEP, the companion bot shop.
 ##
 ## Each system's culture (galaxy.culture) changes what some shops carry and
 ## their prices; see stock().
@@ -26,35 +31,48 @@ const SECTORS := [
 	{"id": "ship", "name": "SHIP WORKS", "livery": Color("#e0631c")},
 	{"id": "yard", "name": "YARDS & FLEETS", "livery": Color("#1fa89a")},
 	{"id": "services", "name": "SERVICES", "livery": Color("#3a8fd8")},
+	{"id": "home", "name": "HOME & GARDEN", "livery": Color("#5fae4a")},
 ]
-## Shops. floor: "up" or "down"; row: "n" (north side of the street, facing
-## south) or "s" (south side, facing north); col: west edge in tiles; front:
-## shopfront model. id is what stock() and auto-routing use.
+## Shops. floor: the FLOORS id it is on; row: "n" (back of the
+## mezzanine, facing south) or "s" (front of the atrium, facing north); col:
+## west edge in tiles; front: shopfront model; ctr: what the keeper stands
+## behind (counter, noodlebar or bar). id is what stock() and auto-routing use.
 const ZONES := [
-	# --- Promenade (upper floor)
-	{"id": "barber", "name": "FADE & FLUX", "sub": "Barber · hair styles", "sector": 0, "floor": "up", "row": "n", "col": 4, "front": "neon"},
-	{"id": "threads", "name": "NEBULA THREADS", "sub": "Clothes · wardrobe mirror", "sector": 0, "floor": "up", "row": "n", "col": 12, "front": "arch"},
-	{"id": "armour", "name": "IRONHIDE", "sub": "Body armour", "sector": 1, "floor": "up", "row": "n", "col": 20, "front": "pillars"},
-	{"id": "helmets", "name": "HALO HELMS", "sub": "Helmets and visors", "sector": 1, "floor": "up", "row": "n", "col": 28, "front": "neon"},
-	{"id": "guns", "name": "KESSLER ARMS", "sub": "Personal weapons", "sector": 1, "floor": "up", "row": "n", "col": 36, "front": "pillars"},
-	{"id": "pharmacy", "name": "MEDI-SPARK", "sub": "Health shots", "sector": 1, "floor": "up", "row": "n", "col": 44, "front": "arch"},
-	{"id": "noodles", "name": "BELT NOODLES", "sub": "Hot food", "sector": 2, "floor": "up", "row": "s", "col": 4, "front": "awning"},
-	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and tea", "sector": 2, "floor": "up", "row": "s", "col": 12, "front": "awning"},
-	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "up", "row": "s", "col": 28, "front": "pillars"},
-	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "up", "row": "s", "col": 36, "front": "neon"},
-	{"id": "bots", "name": "BOLT & BEEP", "sub": "Companion bots", "sector": 4, "floor": "up", "row": "s", "col": 48, "front": "neon"},
-	# --- Industrial Row (lower floor)
-	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "down", "row": "n", "col": 4, "front": "arch"},
-	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "down", "row": "n", "col": 12, "front": "arch"},
-	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and scanners", "sector": 3, "floor": "down", "row": "n", "col": 28, "front": "pillars"},
-	{"id": "systems", "name": "RUSTBANNER SYSTEMS", "sub": "Engines, reactors, holds", "sector": 3, "floor": "down", "row": "n", "col": 36, "front": "pillars"},
-	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls · full range at the showroom", "sector": 4, "floor": "down", "row": "s", "col": 4, "front": "neon"},
-	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Drones and fleet craft", "sector": 4, "floor": "down", "row": "s", "col": 12, "front": "awning"},
-	{"id": "modules", "name": "HABITAT WORKS", "sub": "Kits for your base", "sector": 4, "floor": "down", "row": "s", "col": 20, "front": "arch"},
-	{"id": "haulers", "name": "HAULAGE OFFICE", "sub": "Hire a hauler and crew", "sector": 5, "floor": "down", "row": "s", "col": 28, "front": "awning"},
-	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Missiles and flares", "sector": 1, "floor": "down", "row": "s", "col": 36, "front": "pillars"},
-	{"id": "food2", "name": "DOCKSIDE CAFE", "sub": "Tea and noodles", "sector": 2, "floor": "down", "row": "s", "col": 44, "front": "awning"},
+	# --- Concourse
+	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "lobby", "row": "n", "col": 10, "front": "pillars"},
+	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "lobby", "row": "n", "col": 26, "front": "neon"},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls · full range in the sales hall", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
+	# --- Food court
+	{"id": "cafe", "name": "LONG HAUL ROASTERS", "sub": "Coffee and buns", "sector": 2, "floor": "food", "row": "n", "col": 4, "front": "arch"},
+	{"id": "noodles", "name": "BELT NOODLES", "sub": "Hot noodles · broth", "sector": 2, "floor": "food", "row": "n", "col": 12, "front": "awning", "ctr": "noodlebar"},
+	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and tea", "sector": 2, "floor": "food", "row": "n", "col": 20, "front": "awning", "ctr": "noodlebar"},
+	{"id": "bar", "name": "THE SLAG PIT", "sub": "Bar · stout and fizz", "sector": 2, "floor": "food", "row": "n", "col": 28, "front": "neon", "ctr": "bar"},
+	{"id": "food2", "name": "DOCKSIDE CAFE", "sub": "Tea and noodles", "sector": 2, "floor": "food", "row": "s", "col": 8, "front": "awning", "ctr": "noodlebar"},
+	{"id": "rations", "name": "RATION RUN", "sub": "Ready food · burgers", "sector": 2, "floor": "food", "row": "s", "col": 16, "front": "neon"},
+	# --- Outfitters
+	{"id": "barber", "name": "FADE & FLUX", "sub": "Barber · hair styles", "sector": 0, "floor": "gear", "row": "n", "col": 4, "front": "neon"},
+	{"id": "threads", "name": "NEBULA THREADS", "sub": "Clothes · wardrobe mirror", "sector": 0, "floor": "gear", "row": "n", "col": 12, "front": "arch"},
+	{"id": "helmets", "name": "HALO HELMS", "sub": "Helmets and visors", "sector": 1, "floor": "gear", "row": "n", "col": 20, "front": "neon"},
+	{"id": "armour", "name": "IRONHIDE", "sub": "Body armour", "sector": 1, "floor": "gear", "row": "s", "col": 8, "front": "pillars"},
+	{"id": "guns", "name": "KESSLER ARMS", "sub": "Personal weapons", "sector": 1, "floor": "gear", "row": "s", "col": 16, "front": "pillars"},
+	{"id": "pharmacy", "name": "MEDI-SPARK", "sub": "Health shots", "sector": 1, "floor": "gear", "row": "s", "col": 24, "front": "arch"},
+	# --- Shipworks
+	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 4, "front": "arch"},
+	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 12, "front": "arch"},
+	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and scanners", "sector": 3, "floor": "ship", "row": "n", "col": 20, "front": "pillars"},
+	{"id": "systems", "name": "RUSTBANNER SYSTEMS", "sub": "Engines, reactors, holds", "sector": 3, "floor": "ship", "row": "n", "col": 28, "front": "pillars"},
+	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Missiles and flares", "sector": 1, "floor": "ship", "row": "n", "col": 36, "front": "pillars"},
+	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Drones and fleet craft", "sector": 4, "floor": "ship", "row": "s", "col": 8, "front": "awning"},
+	{"id": "modules", "name": "HABITAT WORKS", "sub": "Kits for your base", "sector": 4, "floor": "ship", "row": "s", "col": 16, "front": "arch"},
+	{"id": "haulers", "name": "HAULAGE OFFICE", "sub": "Hire a hauler and crew", "sector": 5, "floor": "ship", "row": "s", "col": 24, "front": "awning"},
+	{"id": "bots", "name": "BOLT & BEEP", "sub": "Companion bots", "sector": 4, "floor": "ship", "row": "s", "col": 32, "front": "neon"},
+	# v0.25: decor shop on the shipworks floor
+	{"id": "decor", "name": "GREEN THUMB", "sub": "Decor & Plants · furniture for your ship and base", "sector": 6, "floor": "ship", "row": "s", "col": 44, "front": "garden"},
 ]
+## The small dish each food shows on its display.
+const FOOD_MODEL := {"noodles": "vx_int_food_bowl", "skewers": "vx_int_food_skewer", "tea": "vx_int_food_cup", "coffee": "vx_int_food_cup",
+	"bun": "vx_int_food_burger", "ration": "vx_int_food_box", "burger": "vx_int_food_burger", "brew": "vx_int_food_mug", "fizz": "vx_int_food_mug",
+	"orbit_tea": "vx_int_food_cup", "scrap_stew": "vx_int_food_bowl", "hive_jelly": "vx_int_food_box", "port_dumplings": "vx_int_food_box"}
 const UP_HOLO := {"laser": "vx_holo_laser", "engine": "vx_holo_engine", "cargo": "vx_holo_cargo", "tractor": "vx_holo_tractor",
 	"range": "vx_holo_range", "refine": "vx_holo_refine", "droneTech": "vx_holo_droneTech", "fleetPower": "vx_holo_fleetPower", "fuel": "vx_holo_fuel"}
 const GEAR_SLOTS := ["weapon", "tractor", "scanner", "cargo", "engine", "reactor", "cooling", "aux", "bay"]
@@ -162,6 +180,16 @@ func stock(zone: String) -> Array:
 		"noodles":
 			out.append({"kind": "food", "key": "noodles"})
 			out.append({"kind": "food", "key": "tea"})
+		"cafe":
+			out.append({"kind": "food", "key": "coffee"})
+			out.append({"kind": "food", "key": "bun"})
+			out.append({"kind": "food", "key": "tea"})
+		"rations":
+			out.append({"kind": "food", "key": "ration"})
+			out.append({"kind": "food", "key": "burger"})
+		"bar":
+			out.append({"kind": "food", "key": "brew"})
+			out.append({"kind": "food", "key": "fizz"})
 		"grill", "food2":
 			out.append({"kind": "food", "key": "skewers"})
 			out.append({"kind": "food", "key": "tea"})
@@ -179,6 +207,12 @@ func stock(zone: String) -> Array:
 				for k in cm.ORDER:
 					out.append({"kind": "bot", "key": k})
 				out.append({"kind": "botchip", "key": ""})
+		"decor":
+			# the catalogue stand (everything) first, then featured pieces
+			# that change from station to station
+			out.append({"kind": "decor_cat", "key": ""})
+			for k in decor_featured(5):
+				out.append({"kind": "decor", "key": k})
 		"ordnance":
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
@@ -193,6 +227,25 @@ func stock(zone: String) -> Array:
 				out.pop_back()
 			out.append(extra.item)
 	return out.slice(0, 6)
+
+## Featured decor at this station: a plant first, then a mix, picked by
+## the station so each exchange shows a different selection.
+func decor_featured(n: int) -> Array:
+	var Decor = load("res://src/stations/decor.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9001 + int(g.S.current) * 31
+	var plants: Array = Decor.keys_in("plant")
+	var rest: Array = []
+	for k in Decor.CATALOGUE:
+		if str(Decor.CATALOGUE[k].cat) != "plant" or k == "tree_big":
+			rest.append(k)
+	var out: Array = [plants[rng.randi() % plants.size()]]
+	while out.size() < n and not rest.is_empty():
+		var k = rest[rng.randi() % rest.size()]
+		rest.erase(k)
+		if not out.has(k):
+			out.append(k)
+	return out
 
 func _trade_has(item: Dictionary) -> bool:
 	var t = g.get("trade")
@@ -339,14 +392,14 @@ func info(item: Dictionary) -> Dictionary:
 		"food":
 			var f: Dictionary = p.FOODS.get(str(item.key), {})
 			d.name = str(f.get("name", item.key))
-			d.desc = "+%d health on foot for %d minutes." % [int(f.hp), int(f.mins)]
+			d.desc = "%s on foot for %d minutes." % [p.food_text(f), int(f.mins)]
 			d.price = float(f.get("price", 0)) * markup("food")
 			d.verb = "Eat"
 			if g.get("gear") != null and float(p.st().fed) > 0.0:
 				d.desc += " You've eaten: it's packed to take away (pouch, then your ship's fridge)."
 				d.verb = "Take away"
-			d.model = "vx_holo_refine"
-			d.scale = -10.0
+			d.model = FOOD_MODEL.get(str(item.key), "vx_holo_refine")
+			d.scale = 1.0
 		"wardrobe":
 			d.name = "Wardrobe mirror"
 			d.desc = "Change your hair, skin, head, suit and clothes colours and what you wear."
@@ -389,6 +442,22 @@ func info(item: Dictionary) -> Dictionary:
 			else:
 				d.desc = "+10%% turret aim for %s (now %d%%). Two chips per bot." % [str(tb.name), int(round(cm2.aim(tb) * 100.0))]
 				d.price = cm2.chip_price(tb)
+		"decor":
+			var dc = g.get("decor")
+			var di: Dictionary = dc.info(str(item.key)) if dc != null else {}
+			d.name = str(di.get("name", item.key))
+			d.desc = str(di.get("desc", "")) + " Place it from Decorate aboard your ship."
+			d.price = float(di.get("price", 0))
+			if dc != null and dc.total(str(item.key)) > 0:
+				d.desc += " You own %d." % dc.total(str(item.key))
+			d.model = str(di.get("model", ""))
+			d.scale = -15.0
+		"decor_cat":
+			d.name = "Full catalogue"
+			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
+			d.verb = "Browse"
+			d.model = "vx_decor_bonsai"
+			d.scale = -15.0
 		"missile":
 			d.name = "Missile"
 			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)
@@ -451,6 +520,8 @@ func buy(item: Dictionary) -> bool:
 		"botchip":
 			var tb: Dictionary = chip_target()
 			return not tb.is_empty() and g.companions.buy_chip(int(tb.id))
+		"decor":
+			return g.get("decor") != null and g.decor.buy(str(item.key))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false

@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_stool",
+ "voxel": 1.5,
+ "w": 10,
+ "h": 10,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

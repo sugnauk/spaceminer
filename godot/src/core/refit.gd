@@ -96,7 +96,7 @@ func paints_owned(i: int) -> Array:
 
 ## Buy (or re-apply an owned) scheme on an owned hull. "" = factory, free.
 func apply_paint(i: int, key: String) -> bool:
-	if not g.S.hull_owned.has(i) or (key != "" and paint_def(key).is_empty()):
+	if not g.S.hull_owned.has(i) or rented(i) or (key != "" and paint_def(key).is_empty()):
 		return false
 	if not g.S.has("paint"):
 		g.S.paint = {}
@@ -118,8 +118,12 @@ func apply_paint(i: int, key: String) -> bool:
 	g.audio.play("equip", g.S.player)
 	return true
 
+## Rented hulls (rentals.gd) can't be customised.
+func rented(i: int) -> bool:
+	return g.get("purchases") != null and g.purchases.get("rentals") != null and g.purchases.rentals.is_rented(i)
+
 func can_mod(i: int, key: String) -> bool:
-	return g.S.hull_owned.has(i) and not mod_def(key).is_empty() and not mods_of(g.S, i).has(key)
+	return g.S.hull_owned.has(i) and not rented(i) and not mod_def(key).is_empty() and not mods_of(g.S, i).has(key)
 
 func buy_mod(i: int, key: String) -> bool:
 	if not can_mod(i, key):

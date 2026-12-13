@@ -1,0 +1,31 @@
+{
+ "name": "vx_decor_tree_big",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 48,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    11.03,
+    -11.03
+   ],
+   [
+    -11.03,
+    -11.03
+   ],
+   [
+    -11.03,
+    11.03
+   ],
+   [
+    11.03,
+    11.03
+   ]
+  ]
+ },
+ "parts": {},
+ "sway": true
+}

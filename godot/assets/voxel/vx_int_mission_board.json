@@ -1,0 +1,26 @@
+{
+ "name": "vx_int_mission_board",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 8,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    2.25
+   ],
+   [
+    -21.75,
+    2.25
+   ],
+   [
+    21.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

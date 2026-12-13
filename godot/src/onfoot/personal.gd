@@ -62,15 +62,26 @@ const WEAPONS := {
 const RARITY := ["common", "rare", "epic", "relic"]
 const RARITY_MULT := [1.0, 1.15, 1.32, 1.55]
 const RARITY_COL := ["#c8c8c8", "#4aa8ff", "#b06aff", "#ffcf4a"]
+## Food (v0.25): health on foot for a while, plus a small fight buff:
+## dmg (+gun damage), spd (+move speed), cut (less damage taken). Every
+## meal also patches up injuries (heal). Only the last meal counts.
 const FOODS := {
-	"noodles": {"name": "Belt noodles", "price": 25, "hp": 15.0, "mins": 10.0},
-	"skewers": {"name": "Grav-grill skewers", "price": 40, "hp": 20.0, "mins": 12.0},
-	"tea": {"name": "Spice tea", "price": 15, "hp": 8.0, "mins": 20.0},
+	"noodles": {"name": "Belt noodles", "price": 25, "hp": 15.0, "mins": 10.0, "heal": 30.0},
+	"skewers": {"name": "Grav-grill skewers", "price": 40, "hp": 20.0, "mins": 12.0, "dmg": 0.05},
+	"tea": {"name": "Spice tea", "price": 15, "hp": 8.0, "mins": 20.0, "cut": 0.03},
+	"coffee": {"name": "Long-haul coffee", "price": 20, "hp": 5.0, "mins": 15.0, "spd": 0.10},
+	"bun": {"name": "Hab-bakery bun", "price": 18, "hp": 12.0, "mins": 15.0, "heal": 20.0},
+	"ration": {"name": "Hot ration box", "price": 35, "hp": 30.0, "mins": 15.0, "cut": 0.05},
+	"burger": {"name": "Mass-driver burger", "price": 45, "hp": 25.0, "mins": 12.0, "dmg": 0.08},
+	"brew": {"name": "Slag-pit stout", "price": 30, "hp": 10.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
+	"fizz": {"name": "Ion fizz", "price": 18, "hp": 5.0, "mins": 10.0, "spd": 0.08},
 	# local dishes: only in their culture's food courts
-	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "hp": 18.0, "mins": 30.0, "local": true},
-	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "hp": 30.0, "mins": 8.0, "local": true},
-	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "hp": 40.0, "mins": 15.0, "local": true},
-	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true},
+	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "hp": 18.0, "mins": 30.0, "local": true, "cut": 0.05},
+	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "hp": 30.0, "mins": 8.0, "local": true, "heal": 40.0},
+	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "hp": 40.0, "mins": 15.0, "local": true, "spd": 0.06},
+	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true, "dmg": 0.06},
+	# v0.25: grown in your base's hydroponics garden, never sold
+	"greens": {"name": "Base-grown greens", "price": 0, "hp": 12.0, "mins": 15.0, "local": true},
 }
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5
@@ -85,7 +96,7 @@ func _init(game):
 func store_default() -> Dictionary:
 	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 0, "helmet": "", "helmet_col": 9, "torso": "", "torso_col": 9},
 		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "dome"], "torso": [""]},
-		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "carry": []}
+		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -157,10 +168,37 @@ func max_hp() -> float:
 	return BASE_HP + float(t.hp) + food
 
 func damage_cut() -> float:
-	return float(TORSO.get(str(look().torso), TORSO[""]).cut)
+	return minf(0.6, float(TORSO.get(str(look().torso), TORSO[""]).cut) + food_buff("cut"))
 
 func speed_mult() -> float:
-	return float(TORSO.get(str(look().torso), TORSO[""]).speed)
+	return float(TORSO.get(str(look().torso), TORSO[""]).speed) * (1.0 + food_buff("spd"))
+
+## The buff your last meal gives while it lasts (dmg, spd or cut), else 0.
+func food_buff(stat: String) -> float:
+	if float(st().fed) <= 0.0:
+		return 0.0
+	return float(FOODS.get(str(st().get("fed_key", "")), {}).get(stat, 0.0))
+
+## A dish's effect as a short line: "+15 health, +10% speed".
+static func food_text(f: Dictionary) -> String:
+	var parts: Array = ["+%d health" % int(f.get("hp", 0))]
+	if float(f.get("dmg", 0.0)) != 0.0:
+		parts.append("%+d%% gun damage" % int(round(float(f.dmg) * 100.0)))
+	if float(f.get("spd", 0.0)) != 0.0:
+		parts.append("%+d%% speed" % int(round(float(f.spd) * 100.0)))
+	if float(f.get("cut", 0.0)) != 0.0:
+		parts.append("%d%% less damage" % int(round(float(f.cut) * 100.0)))
+	return ", ".join(parts)
+
+## Eat a dish now: its health and buff for its minutes; patches injuries.
+func apply_food(key: String):
+	var f: Dictionary = FOODS.get(key, {})
+	st().fed = float(f.get("mins", 0.0)) * 60.0
+	st().fed_hp = float(f.get("hp", 0.0))
+	st()["fed_key"] = key
+	var rl = g.get("roles")
+	if rl != null and rl.has_method("injury") and rl.injury() > 0.0:
+		rl.set_injury(rl.injury() - float(f.get("heal", float(f.get("hp", 0.0)) * 2.0)))
 
 func max_shield() -> float:
 	return float(HELMETS.get(str(look().helmet), HELMETS[""]).shield)
@@ -175,7 +213,7 @@ func gun() -> Dictionary:
 func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
-	base.dmg = float(base.dmg) * m
+	base.dmg = float(base.dmg) * m * (1.0 + food_buff("dmg"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
 	return base
 
@@ -220,9 +258,8 @@ func eat(key: String) -> bool:
 	if f.is_empty() or float(g.S.credits) < float(f.price):
 		return false
 	g.S.credits = float(g.S.credits) - float(f.price)
-	st().fed = float(f.mins) * 60.0
-	st().fed_hp = float(f.hp)
-	g.notify("%s: +%d health on foot for %d minutes" % [str(f.name), int(f.hp), int(f.mins)], Color("#8fe07a"))
+	apply_food(key)
+	g.notify("%s: %s on foot for %d minutes" % [str(f.name), food_text(f), int(f.mins)], Color("#8fe07a"))
 	return true
 
 func step(dt: float):

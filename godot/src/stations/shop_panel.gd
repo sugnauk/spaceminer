@@ -18,6 +18,11 @@ var hint: HBoxContainer
 var zone_lbls: Array = []
 var lift_lbls: Array = []
 var lift_arrow: Label
+var floor_lbl: Label
+var way_lbls: Array = []        # one per wayfinding pylon
+var extra_lbls: Array = []      # [label, room point, height, floor]: arcade, sales hall
+var banner: Label
+var veil: ColorRect
 var shown = null
 var nope_t := 0.0
 var card_styles := {}
@@ -50,6 +55,9 @@ func _init(game, r):
 	if not cu.is_empty():
 		sub_t = "%s · %s" % [str(cu.name), "CAPITAL SHOPPING DISTRICT" if bool(cu.capital) else "station high street"]
 	hb.add_child(UI.lbl(sub_t, 8, UI.C_DIM))
+	floor_lbl = UI.lbl("", 8, Color("#ffcf8a"))
+	floor_lbl.add_theme_font_override("font", UI.ui_caps)
+	hb.add_child(floor_lbl)
 	credits = UI.title_lbl("", 16, UI.C_GOLD)
 	hb.add_child(credits)
 	add_child(header)
@@ -57,7 +65,7 @@ func _init(game, r):
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_constant_override("separation", 6)
-	for part in [["WASD", "walk"], ["E", "buy or use"], ["LIFT", "west end of each street, down to the hangar"]]:
+	for part in [["WASD", "walk"], ["E", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"]]:
 		hint.add_child(key_chip(part[0], Style.NEON))
 		hint.add_child(UI.lbl(part[1] + "   ", 8, UI.C_DIM))
 	hint.position = Vector2(18, 0)
@@ -82,19 +90,50 @@ func _init(game, r):
 		sign.add_child(l)
 		add_child(sign)
 		zone_lbls.append(sign)
-	# big lift signs: the way back to the hangar, impossible to miss
-	for _lp in room.LIFTS:
+	# lift signs: where each lift goes (cyan for the hangar, amber between floors)
+	for l in room.lifts:
+		var hangar: bool = int(l.to) == -1
+		var col: Color = Style.NEON if hangar else Color("#ffb347")
 		var ls := PanelContainer.new()
-		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8), Color(0.01, 0.05, 0.08, 0.9), Style.NEON, Style.NEON, 10, 8.0, 3))
+		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8) if hangar else Color(0.12, 0.07, 0.02, 0.8), Color(0.01, 0.05, 0.08, 0.9), col, col, 10, 8.0, 3))
 		ls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ll: Label = UI.lbl("▼ LIFT TO HANGAR", 16, Style.NEON.lightened(0.5))
+		var ll: Label = UI.lbl(("▼ LIFT TO HANGAR" if hangar else ("▲ " if int(l.to) > int(l.fl) else "▼ ") + str(l.label)), 8, col.lightened(0.5))
 		ll.add_theme_font_override("font", UI.ui_caps)
-		glow(ll, Style.NEON, 8)
+		glow(ll, col, 6)
 		ls.add_child(ll)
 		add_child(ls)
 		lift_lbls.append(ls)
+	# wayfinding: every floor and what's on it, this one lit
+	for sg in room.signs:
+		var wp := PanelContainer.new()
+		wp.add_theme_stylebox_override("panel", Style.glass(Color(0.06, 0.05, 0.04, 0.82), Color(0.03, 0.03, 0.03, 0.9), Color("#ffb347"), Color(0, 0, 0, 0), 0, 6.0, 2))
+		wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var wb := VBoxContainer.new()
+		wb.add_theme_constant_override("separation", 0)
+		for k in range(room.FLOORS.size() - 1, -1, -1):
+			var fd: Dictionary = room.FLOORS[k]
+			var here: bool = k == int(sg.fl)
+			var txt := "L%d  %s%s" % [int(fd.lv), str(fd.name), "  · YOU ARE HERE" if here else ""]
+			var wl: Label = UI.lbl(txt, 8, Color("#ffcf8a") if here else UI.C_TEXT)
+			if here:
+				wl.add_theme_font_override("font", UI.ui_caps)
+			wb.add_child(wl)
+		wp.add_child(wb)
+		add_child(wp)
+		way_lbls.append(wp)
+	# the sales hall doors and the arcade corner
+	add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
+	for f in range(room.FLOORS.size()):
+		if room.FLOORS[f].id == "food":
+			add_extra("ARCADE", "5 CR a round", Color("#b06aff"), room.at(f, 28.0, room.ROW_S + 3.4), 36.0, f)
+	banner = UI.title_lbl("", 16, Color("#ffcf8a"))
+	banner.add_theme_font_override("font", UI.ui_caps)
+	glow(banner, Color("#ffb347"), 10)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(banner)
 	# arrow at the screen edge pointing to the nearest lift when it's off screen
-	lift_arrow = UI.lbl("◀ LIFT", 16, Style.NEON.lightened(0.5))
+	lift_arrow = UI.lbl("◀ LIFTS", 16, Style.NEON.lightened(0.5))
 	lift_arrow.add_theme_font_override("font", UI.ui_caps)
 	glow(lift_arrow, Style.NEON, 8)
 	lift_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,6 +145,30 @@ func _init(game, r):
 	card.add_child(card_box)
 	card.visible = false
 	add_child(card)
+	veil = ColorRect.new()
+	veil.color = Color(0, 0, 0, 0)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(veil)
+
+## A big neon sign over a room point (shown on its floor only).
+func add_extra(title: String, sub_t: String, col: Color, p: Vector2, h: float, f: int):
+	var UI = g.ui
+	var sign := PanelContainer.new()
+	sign.add_theme_stylebox_override("panel", Style.glass(Color(0.03, 0.05, 0.08, 0.6), Color(0.02, 0.03, 0.05, 0.75), col.lightened(0.25), Color(0, 0, 0, 0), 0, 8.0, 3))
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := VBoxContainer.new()
+	l.add_theme_constant_override("separation", 0)
+	var nm: Label = UI.lbl(title, 16, col.lightened(0.45))
+	nm.add_theme_font_override("font", UI.ui_caps)
+	glow(nm, col)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_child(nm)
+	var sub: Label = UI.lbl(sub_t, 8, UI.C_TEXT)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_child(sub)
+	sign.add_child(l)
+	add_child(sign)
+	extra_lbls.append([sign, p, h, f])
 
 ## Soft neon halo on a label in the given colour.
 func glow(l: Label, col: Color, size := 6):
@@ -151,28 +214,52 @@ func refresh():
 	hint.position.y = get_viewport_rect().size.y - 30
 	var vs := get_viewport_rect().size
 	var scr := Rect2(Vector2(-200, -100), vs + Vector2(400, 200))
+	var f: int = room.fl
+	var fd: Dictionary = room.FLOORS[f]
+	floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), str(fd.name), str(fd.sub)]
 	for i in range(zone_lbls.size()):
 		var tag: Array = room.zone_tag(i)
 		var sp: Vector2 = room.to_screen(tag[0], tag[1])
 		var l: Control = zone_lbls[i]
-		l.visible = scr.has_point(sp)
+		l.visible = room.zone_floor(i) == f and scr.has_point(sp)
 		l.position = sp - Vector2(l.size.x * 0.5, l.size.y)
 	var any_lift := false
 	var pulse := 0.75 + 0.25 * sin(room.t * 4.0)
 	for i in range(lift_lbls.size()):
-		var lp: Vector2 = room.LIFTS[i] * room.T
+		var lf: Dictionary = room.lifts[i]
+		var lp: Vector2 = lf.p
 		var sp2: Vector2 = room.to_screen(lp, room.floor_z(lp) + 64.0)
 		var l2: Control = lift_lbls[i]
-		l2.visible = scr.has_point(sp2)
-		l2.modulate.a = pulse
-		any_lift = any_lift or Rect2(Vector2.ZERO, vs).has_point(sp2)
+		l2.visible = int(lf.fl) == f and scr.has_point(sp2)
+		l2.modulate.a = pulse if int(lf.to) == -1 else 0.9
+		any_lift = any_lift or (l2.visible and Rect2(Vector2.ZERO, vs).has_point(sp2))
 		l2.position = sp2 - Vector2(l2.size.x * 0.5, l2.size.y)
+	for i in range(way_lbls.size()):
+		var sgp: Vector2 = room.signs[i].p
+		var sp3: Vector2 = room.to_screen(sgp, room.floor_z(sgp) + 62.0)
+		var l3: Control = way_lbls[i]
+		l3.visible = int(room.signs[i].fl) == f and sgp.distance_to(room.player.p) < 9.0 * room.T and Rect2(Vector2.ZERO, vs).grow(40).has_point(sp3)
+		l3.position = sp3 - Vector2(l3.size.x * 0.5, l3.size.y)
+	for e in extra_lbls:
+		var sp4: Vector2 = room.to_screen(e[1], e[2])
+		var l4: Control = e[0]
+		l4.visible = int(e[3]) == f and scr.has_point(sp4)
+		l4.position = sp4 - Vector2(l4.size.x * 0.5, l4.size.y)
+	var since: float = room.t - float(room.arrived_t)
+	banner.visible = since < 2.6
+	if banner.visible:
+		banner.text = "LEVEL %d · %s" % [int(fd.lv), str(fd.name)]
+		banner.modulate.a = clampf(minf(since * 3.0, (2.6 - since) * 1.5), 0.0, 1.0)
+		banner.reset_size()
+		banner.position = Vector2((vs.x - banner.size.x) * 0.5, 64.0)
+	veil.size = vs
+	veil.color.a = clampf(float(room.fade), 0.0, 1.0)
 	lift_arrow.visible = not any_lift
 	if lift_arrow.visible:
 		var tgt: Vector2 = room.to_screen(room.nearest_lift(), 0.0)
 		var left: bool = tgt.x < vs.x * 0.5
-		lift_arrow.text = "◀ LIFT" if left else "LIFT ▶"
-		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 90.0, vs.y - 60.0))
+		lift_arrow.text = "◀ LIFTS" if left else "LIFTS ▶"
+		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 150.0, vs.y - 60.0))
 		lift_arrow.modulate.a = pulse
 	var n = room.near
 	if n == null:
@@ -187,19 +274,32 @@ func refresh():
 		style = zone_style(int(n.zone))
 	card.add_theme_stylebox_override("panel", style)
 	var key := ""
-	if n is String or str(n.get("kind", "")) == "lift":
-		key = "door"
+	if n is String or str(n.get("kind", "")) in ["lift", "arcade"]:
+		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
-		key = str(n.item) + str(n.info) + str(g.S.credits) 
+		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(g.home.deliver_on()) if g.get("home") != null else "")
 	if key != str(shown):
 		shown = key
 		for c in card_box.get_children():
 			c.queue_free()
-		if key == "door":
-			var h2: Label = UI.lbl("LIFT TO HANGAR", 8, Style.EXCHANGE.lightened(0.4))
+		if key.begins_with("door"):
+			var to := int(n.get("to", -1)) if n is Dictionary else -1
+			var title := "LIFT TO HANGAR"
+			var what := "Return to your ship"
+			if n is Dictionary and str(n.get("kind", "")) == "arcade":
+				title = "ARCADE · ASTRO BLASTER"
+				what = "Play a round (5 CR)"
+			elif to == -2:
+				title = "SHIP SALES HALL"
+				what = "Walk in and browse every hull"
+			elif to >= 0:
+				var tf: Dictionary = room.FLOORS[to]
+				title = "LIFT · LEVEL %d" % int(tf.lv)
+				what = "%s: %s" % [str(tf.name).capitalize(), str(tf.sub)]
+			var h2: Label = UI.lbl(title, 8, Style.EXCHANGE.lightened(0.4))
 			h2.add_theme_font_override("font", UI.ui_caps)
 			card_box.add_child(h2)
-			card_box.add_child(hbox_of([key_chip("E", Style.EXCHANGE), UI.lbl("Return to your ship", 8, UI.C_TEXT)]))
+			card_box.add_child(hbox_of([key_chip("E", Style.EXCHANGE), UI.lbl(what, 8, UI.C_TEXT)]))
 		else:
 			var inf: Dictionary = room.items.info(n.item)
 			var z: Dictionary = Items.ZONES[int(n.zone)]
@@ -220,9 +320,16 @@ func refresh():
 				card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
 			else:
 				var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
-				card_box.add_child(buy_strip("[E]  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
+				var hm = g.get("home")
+				if hm != null and hm.deliverable(n.item) and hm.deliver_on():
+					card_box.add_child(buy_strip("[E]  DELIVER TO BASE  ·  %s" % price, col, true))
+					card_box.add_child(UI.lbl("[B] delivery off  ·  lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
+				else:
+					card_box.add_child(buy_strip("[E]  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
+					if hm != null and hm.deliverable(n.item):
+						card_box.add_child(UI.lbl("[B] deliver to your base instead", 8, UI.C_DIM))
 	var at: Vector2
-	if key == "door":
+	if key.begins_with("door"):
 		var dp: Vector2 = n.p if n is Dictionary else room.door
 		at = room.to_screen(dp, room.floor_z(dp) + 40.0)
 	else:

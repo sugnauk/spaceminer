@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_arcade",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 10,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    2.25
+   ],
+   [
+    -0.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

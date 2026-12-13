@@ -1,0 +1,750 @@
+extends RefCounted
+## Your walkable home base (v0.25, tickets #88 #93 #71 #89).
+##
+## The base is a set of modules on a grid. Each module is a room you can walk
+## (src/stations/home_base.gd): hangar bays sized for your hulls, ore
+## processing, storage, the armoury, the ship workshop, the trophy room,
+## mission ops, a firing range, the hire hall, hydroponics, quarters, and
+## the reactor and life support that keep it all running. Corridors join
+## modules that aren't side by side.
+##
+## Building (#71): buy a module with credits and place it on a free grid
+## cell that touches the base. Every module draws on two utilities, power
+## and life support (simple capacity numbers); the command hub, reactors,
+## life support plants and hydroponics supply them, and a module only goes
+## down when there is capacity for it. Themes tint the walls and floors.
+##
+## Delivery (#89): shop purchases (armour, helmets, guns, ship equipment,
+## and anything another system orders with order_item) can be sent to the
+## base. They land after a delay that grows with the distance from your
+## base, and then sit in the armoury (guns, armour) or storage.
+##
+## Decor (another ticket): each room keeps free tiles (decor_spots) and the
+## base stores what is placed on them (place_decor). The scene draws a
+## placed item's key as a voxel sprite when one exists.
+##
+## State: S.base.home (inside the base store, filled in for older saves).
+
+var g
+
+## Cell size in tiles (the scene's rooms are carved inside their cells).
+const CW := 12
+const CH := 10
+const GRID_MIN := Vector2i(-5, -4)
+const GRID_MAX := Vector2i(5, 4)
+
+## Modules: name, size in cells, price, power and life support (+ supplies,
+## - draws), accent colour for the room's carpet and a line of what it does.
+const MODULES := {
+	"core": {"name": "Command hub", "size": [1, 1], "cost": 0, "power": 10, "life": 6, "col": "#3a8fd8", "unique": true,
+		"desc": "The heart of the base: the lift down to your hangar and the base planner."},
+	"corridor": {"name": "Corridor", "size": [1, 1], "cost": 400, "power": 0, "life": 0, "col": "#5a6270",
+		"desc": "Joins modules that aren't side by side."},
+	"hangar_s": {"name": "Hangar bay S", "size": [1, 1], "cost": 6000, "power": -1, "life": 0, "col": "#e0823a", "bay": "S",
+		"desc": "Berths one small hull."},
+	"hangar_m": {"name": "Hangar bay M", "size": [2, 1], "cost": 15000, "power": -2, "life": 0, "col": "#e0823a", "bay": "M",
+		"desc": "Berths one medium hull (or a small one)."},
+	"hangar_l": {"name": "Hangar bay L", "size": [2, 2], "cost": 40000, "power": -3, "life": 0, "col": "#e0823a", "bay": "L",
+		"desc": "Berths one large hull."},
+	"hangar_xl": {"name": "Hangar bay XL", "size": [3, 2], "cost": 90000, "power": -4, "life": -1, "col": "#e0823a", "bay": "XL",
+		"desc": "Berths a capital hull."},
+	"ore": {"name": "Ore processing", "size": [2, 1], "cost": 12000, "power": -3, "life": -1, "col": "#b5653a",
+		"desc": "Crusher and refinery line: watch your ore stock and refining jobs."},
+	"storage": {"name": "Storage", "size": [1, 1], "cost": 3000, "power": -1, "life": 0, "col": "#d9a522",
+		"desc": "Crates for deliveries, ship equipment and decor."},
+	"armoury": {"name": "Armoury", "size": [2, 1], "cost": 9000, "power": -1, "life": -1, "col": "#c8303a",
+		"desc": "Armour stands and weapon walls: everything you own, on show."},
+	"workshop": {"name": "Ship workshop", "size": [2, 1], "cost": 14000, "power": -2, "life": -1, "col": "#e0631c",
+		"desc": "Repairs at a discount, paint jobs, mods and fitting stored equipment."},
+	"trophy": {"name": "Trophy room", "size": [1, 1], "cost": 5000, "power": -1, "life": -1, "col": "#ffcf4a",
+		"desc": "Achievements, kill tallies and finished contracts on display."},
+	"ops": {"name": "Mission ops", "size": [1, 1], "cost": 7000, "power": -2, "life": -1, "col": "#2ab8d0",
+		"desc": "A holo map table: the mission board and the galaxy map."},
+	"range": {"name": "Firing range", "size": [2, 1], "cost": 8000, "power": -2, "life": -1, "col": "#7cba2a",
+		"desc": "Test your guns on foot against pop-up targets."},
+	"hire": {"name": "Hire hall", "size": [1, 1], "cost": 6000, "power": -1, "life": -2, "col": "#8a4ad0",
+		"desc": "Sign on crew and call parked haulers and drones into your wing."},
+	"hydro": {"name": "Hydroponics", "size": [1, 1], "cost": 4500, "power": -1, "life": 3, "col": "#4ec26a",
+		"desc": "A garden that freshens the air and grows food packs."},
+	"quarters": {"name": "Personal quarters", "size": [1, 1], "cost": 2500, "power": -1, "life": -1, "col": "#d03a8a",
+		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
+	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
+		"desc": "+8 power."},
+	"lifesup": {"name": "Life support", "size": [1, 1], "cost": 5000, "power": -1, "life": 8, "col": "#7fe6ff",
+		"desc": "+8 life support."},
+}
+## Order modules appear in the planner.
+const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore", "storage", "armoury", "workshop",
+	"trophy", "ops", "range", "hire", "hydro", "quarters", "reactor", "lifesup"]
+
+## What a new base (and an older save's base) starts with.
+const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
+
+## Wall and floor palettes.
+const THEMES := {
+	"steel": {"name": "Station steel", "wall": "#8a96a6", "floor": "#4a5260", "trim": "#56d8ff", "amb": "#3c424e"},
+	"ember": {"name": "Ember forge", "wall": "#a86a48", "floor": "#4a3428", "trim": "#ffb347", "amb": "#4a3a30"},
+	"glacier": {"name": "Glacier white", "wall": "#dfe8ee", "floor": "#9aa8b4", "trim": "#7fe6ff", "amb": "#7c8894"},
+	"verdant": {"name": "Verdant", "wall": "#6e9a6a", "floor": "#34463a", "trim": "#8fe07a", "amb": "#38463c"},
+	"midnight": {"name": "Midnight neon", "wall": "#3a3f5c", "floor": "#1c1e2c", "trim": "#d03aff", "amb": "#24263a"},
+}
+const THEME_PRICE := 2500.0
+const SELL_BACK := 0.5
+
+## Hangar bay classes, smallest first. X-class hulls berth in an XL bay.
+const BAY_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 3}
+
+## Delivery: base time, per jump between systems, and another planet in
+## your base's own system.
+const DELIVER_BASE := 30.0
+const DELIVER_HOP := 45.0
+const DELIVER_PLANET := 15.0
+const DELIVER_MAX := 600.0
+const DELIVERABLE := ["torso", "helmet", "gun", "equipment", "medpen", "decor"]
+
+const GUNS_PER_ARMOURY := 16
+const ITEMS_PER_STORAGE := 24
+const HYDRO_GROW := 240.0          # seconds per food pack, per garden
+const HYDRO_MAX := 6               # packs a garden holds
+const REPAIR_DISCOUNT := 0.75
+
+var _hangar_fn := ""               # hangar.gd's own size mapping, when it has one
+var _hangar_script = null
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------------ store
+
+static func default_home() -> Dictionary:
+	var cells: Array = []
+	var id := 1
+	for s in STARTER:
+		cells.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
+		id += 1
+	return {"v": 1, "cells": cells, "next_id": id, "theme": "steel", "guns": [], "items": [], "orders": [],
+		"deliver": false, "hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0}
+
+## Fill in a base section's home (older saves, damaged saves): every field
+## gets its default, cells with unknown modules are dropped, and a base
+## without a command hub gets the starter layout back.
+static func ensure(b: Dictionary) -> Dictionary:
+	if not b.has("home") or not b.home is Dictionary or (b.home as Dictionary).is_empty():
+		b["home"] = default_home()
+	var h: Dictionary = b.home
+	var d: Dictionary = default_home()
+	for k in d:
+		if not h.has(k) or typeof(h[k]) != typeof(d[k]):
+			h[k] = d[k]
+	var good: Array = []
+	var has_core := false
+	for c in h.cells:
+		if c is Dictionary and MODULES.has(str(c.get("key", ""))):
+			good.append(c)
+			has_core = has_core or str(c.key) == "core"
+	h.cells = good if has_core else d.cells
+	if not THEMES.has(str(h.theme)):
+		h.theme = "steel"
+	var top := 0
+	for c in h.cells:
+		top = maxi(top, int(c.id))
+	h.next_id = maxi(int(h.next_id), top + 1)
+	return h
+
+func st() -> Dictionary:
+	return ensure(g.base.st())
+
+# ---------------------------------------------------------------- modules
+
+static func size_of(key: String) -> Vector2i:
+	var s: Array = MODULES.get(key, MODULES.corridor).size
+	return Vector2i(int(s[0]), int(s[1]))
+
+func cells() -> Array:
+	return st().cells
+
+func cell(id: int) -> Dictionary:
+	for c in cells():
+		if int(c.id) == id:
+			return c
+	return {}
+
+func cells_of(key: String) -> Array:
+	var out: Array = []
+	for c in cells():
+		if str(c.key) == key:
+			out.append(c)
+	return out
+
+func has_module(key: String) -> bool:
+	return not cells_of(key).is_empty()
+
+## Grid squares a module covers.
+static func covers(key: String, x: int, y: int) -> Array:
+	var out: Array = []
+	var s := size_of(key)
+	for yy in range(s.y):
+		for xx in range(s.x):
+			out.append(Vector2i(x + xx, y + yy))
+	return out
+
+## Grid square -> cell id.
+func occupancy(skip := -1) -> Dictionary:
+	var occ := {}
+	for c in cells():
+		if int(c.id) == skip:
+			continue
+		for q in covers(str(c.key), int(c.x), int(c.y)):
+			occ[q] = int(c.id)
+	return occ
+
+## Grid squares covered by every module (for the scene's bounds).
+func bounds() -> Rect2i:
+	var r := Rect2i()
+	var first := true
+	for c in cells():
+		var s := size_of(str(c.key))
+		var cr := Rect2i(int(c.x), int(c.y), s.x, s.y)
+		r = cr if first else r.merge(cr)
+		first = false
+	return r
+
+## Supplied and drawn power and life support: {power: Vector2(cap, use), life: ...}.
+func utilities(extra := "", without := -1) -> Dictionary:
+	var pc := 0
+	var pu := 0
+	var lc := 0
+	var lu := 0
+	var keys: Array = []
+	for c in cells():
+		if int(c.id) != without:
+			keys.append(str(c.key))
+	if extra != "":
+		keys.append(extra)
+	for k in keys:
+		var m: Dictionary = MODULES[k]
+		var p := int(m.power)
+		var l := int(m.life)
+		if p > 0:
+			pc += p
+		else:
+			pu -= p
+		if l > 0:
+			lc += l
+		else:
+			lu -= l
+	return {"power": Vector2i(pc, pu), "life": Vector2i(lc, lu)}
+
+func utilities_ok(u: Dictionary) -> bool:
+	return (u.power as Vector2i).y <= (u.power as Vector2i).x and (u.life as Vector2i).y <= (u.life as Vector2i).x
+
+## Why a module can't go at grid square (x, y) ("" when it can).
+func place_lock(key: String, x: int, y: int) -> String:
+	if not MODULES.has(key):
+		return "Unknown module"
+	var m: Dictionary = MODULES[key]
+	if m.get("unique", false) and has_module(key):
+		return "You already have one"
+	var occ := occupancy()
+	var touches := false
+	for q in covers(key, x, y):
+		if q.x < GRID_MIN.x or q.y < GRID_MIN.y or q.x > GRID_MAX.x or q.y > GRID_MAX.y:
+			return "Outside the base's plot"
+		if occ.has(q):
+			return "That space is taken"
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if occ.has(q + d):
+				touches = true
+	if not touches:
+		return "Must join the base (build a corridor)"
+	var u := utilities(key)
+	if (u.power as Vector2i).y > (u.power as Vector2i).x:
+		return "Not enough power: build a reactor"
+	if (u.life as Vector2i).y > (u.life as Vector2i).x:
+		return "Not enough life support: build life support or hydroponics"
+	if float(g.S.credits) < float(m.cost):
+		return "Not enough credits"
+	return ""
+
+## Buy and place a module. Returns its cell id (or -1).
+func place(key: String, x: int, y: int) -> int:
+	if place_lock(key, x, y) != "":
+		return -1
+	var h := st()
+	g.S.credits = float(g.S.credits) - float(MODULES[key].cost)
+	var id := int(h.next_id)
+	h.next_id = id + 1
+	h.cells.append({"id": id, "key": key, "x": x, "y": y})
+	return id
+
+## Every free square where a module fits (for the planner).
+func free_spots(key: String) -> Array:
+	var out: Array = []
+	var cr := float(g.S.credits)
+	g.S.credits = 1e15                 # ask about space and utilities only
+	for y in range(GRID_MIN.y, GRID_MAX.y + 1):
+		for x in range(GRID_MIN.x, GRID_MAX.x + 1):
+			if place_lock(key, x, y) == "":
+				out.append(Vector2i(x, y))
+	g.S.credits = cr
+	return out
+
+## Why a module can't be sold ("" when it can): not the hub, nothing left
+## cut off, and the utilities must still hold.
+func remove_lock(id: int) -> String:
+	var c := cell(id)
+	if c.is_empty():
+		return "No such module"
+	if str(c.key) == "core":
+		return "The command hub stays"
+	if not utilities_ok(utilities("", id)):
+		return "Other modules need its power or life support"
+	# everything else must still connect to the hub
+	var occ := occupancy(id)
+	var hub: Dictionary = cells_of("core")[0]
+	var start := Vector2i(int(hub.x), int(hub.y))
+	var seen := {start: true}
+	var todo: Array = [start]
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = q + d
+			if occ.has(n) and not seen.has(n):
+				seen[n] = true
+				todo.append(n)
+	for q in occ:
+		if not seen.has(q):
+			return "That would cut off other modules"
+	return ""
+
+func remove(id: int) -> bool:
+	if remove_lock(id) != "":
+		return false
+	var c := cell(id)
+	g.S.credits = float(g.S.credits) + float(MODULES[str(c.key)].cost) * SELL_BACK
+	cells().erase(c)
+	var keep: Array = []
+	for dd in st().decor:
+		if int(dd.get("room", -1)) != id:
+			keep.append(dd)
+	st().decor = keep
+	return true
+
+## Doors between modules that share an edge: [{a, b, q (grid square of a),
+## d (direction from a to b)}], one per neighbouring pair.
+func links() -> Array:
+	var out: Array = []
+	var occ := occupancy()
+	var done := {}
+	for q in occ:
+		for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+			var n: Vector2i = q + d
+			if occ.has(n) and int(occ[n]) != int(occ[q]):
+				var pair := "%d-%d" % [mini(occ[q], occ[n]), maxi(occ[q], occ[n])]
+				if done.has(pair + str(q)):
+					continue
+				done[pair + str(q)] = true
+				out.append({"a": int(occ[q]), "b": int(occ[n]), "q": q, "d": d})
+	return out
+
+# ----------------------------------------------------------------- themes
+
+func theme() -> Dictionary:
+	return THEMES[str(st().theme)]
+
+func set_theme(key: String) -> bool:
+	if not THEMES.has(key) or key == str(st().theme):
+		return false
+	if float(g.S.credits) < THEME_PRICE:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - THEME_PRICE
+	st().theme = key
+	return true
+
+# ----------------------------------------------------------- hangar bays
+
+## A hull's bay class ("S", "M", "L", "XL"). Uses the hangar's own mapping
+## when hangar.gd has a static hangar_size_for(), else the hull's class.
+func bay_class_for(hi: int) -> String:
+	if _hangar_fn == "":
+		_hangar_fn = "-"
+		var sc = load("res://src/stations/hangar.gd")
+		if sc is GDScript:
+			for m in (sc as GDScript).get_script_method_list():
+				if str(m.name) == "hangar_size_for" and (int(m.flags) & METHOD_FLAG_STATIC) != 0:
+					_hangar_fn = "hangar_size_for"
+					_hangar_script = sc
+	if _hangar_fn != "-" and _hangar_script != null:
+		var v = _hangar_script.call(_hangar_fn, hi)
+		if v is String and BAY_RANK.has(str(v)):
+			return "XL" if str(v) == "X" else str(v)
+	var cls := str(g.db.hull(hi).get("cls", "S"))
+	if cls == "X":
+		return "XL"
+	return cls if BAY_RANK.has(cls) else "S"
+
+## Owned hulls berthed in your bays: {cell id: hull index}. Biggest hulls
+## take the bays first; a hull goes in the smallest bay it fits.
+func berths() -> Dictionary:
+	var out := {}
+	var bays: Array = []
+	for c in cells():
+		var m: Dictionary = MODULES[str(c.key)]
+		if m.has("bay"):
+			bays.append(c)
+	bays.sort_custom(func(a, b): return int(BAY_RANK[MODULES[str(a.key)].bay]) < int(BAY_RANK[MODULES[str(b.key)].bay]))
+	var hulls: Array = (g.S.hull_owned as Array).duplicate()
+	hulls.sort_custom(func(a, b): return int(BAY_RANK[bay_class_for(int(a))]) > int(BAY_RANK[bay_class_for(int(b))]))
+	var used := {}
+	for hi in hulls:
+		var need := int(BAY_RANK[bay_class_for(int(hi))])
+		for c in bays:
+			if used.has(int(c.id)):
+				continue
+			if int(BAY_RANK[MODULES[str(c.key)].bay]) >= need:
+				used[int(c.id)] = true
+				out[int(c.id)] = int(hi)
+				break
+	return out
+
+## Hulls you own with no bay to berth in.
+func unberthed() -> Array:
+	var b := berths()
+	var out: Array = []
+	for hi in g.S.hull_owned:
+		if not b.values().has(int(hi)):
+			out.append(int(hi))
+	return out
+
+# ---------------------------------------------------------------- armoury
+
+func gun_cap() -> int:
+	return cells_of("armoury").size() * GUNS_PER_ARMOURY
+
+func item_cap() -> int:
+	return cells_of("storage").size() * ITEMS_PER_STORAGE
+
+func guns() -> Array:
+	return st().guns
+
+## Hang a carried gun in the base armoury (the last gun stays on you).
+func gun_to_base(i: int) -> bool:
+	var gs: Array = g.personal.st().guns
+	if i < 0 or i >= gs.size() or gs.size() <= 1 or guns().size() >= gun_cap():
+		return false
+	guns().append(gs[i])
+	gs.remove_at(i)
+	var ps: Dictionary = g.personal.st()
+	ps.gun = clampi(int(ps.gun) if int(ps.gun) < i else int(ps.gun) - 1, 0, gs.size() - 1)
+	return true
+
+func gun_from_base(i: int) -> bool:
+	var gs: Array = g.personal.st().guns
+	if i < 0 or i >= guns().size() or gs.size() >= int(g.gear.BODY_GUNS):
+		return false
+	gs.append(guns()[i])
+	guns().remove_at(i)
+	return true
+
+## What the armoury shows: guns on the walls, armour and helmets you own
+## but aren't wearing on the stands.
+func armoury_display() -> Dictionary:
+	var out := {"guns": [], "armour": [], "helmets": []}
+	for gd in guns():
+		out.guns.append(str(gd.get("key", "pistol")))
+	if g.get("gear") != null:
+		out.armour = g.gear.stored_armour() + g.gear.stored_clothes()
+		out.helmets = g.gear.stored_helmets()
+	return out
+
+# ---------------------------------------------------------------- storage
+
+func items() -> Array:
+	return st().items
+
+## Ship equipment waiting in storage: owned modules you aren't flying with.
+func stored_equipment() -> Array:
+	var out: Array = []
+	for slot in g.S.owned:
+		if not g.S.equipment.has(slot):
+			continue
+		for i in g.S.owned[slot]:
+			if int(i) != int(g.S.equipment[slot]):
+				out.append({"slot": str(slot), "i": int(i), "name": str(g.db.eq(str(slot), int(i)).name)})
+	return out
+
+# --------------------------------------------------------------- delivery
+
+func deliver_on() -> bool:
+	return bool(st().deliver)
+
+func toggle_deliver() -> bool:
+	st().deliver = not bool(st().deliver)
+	return bool(st().deliver)
+
+func deliverable(item: Dictionary) -> bool:
+	return DELIVERABLE.has(str(item.get("kind", "")))
+
+## Seconds a delivery from planet wi takes to reach your base.
+func delivery_time(wi: int) -> float:
+	var bw: int = g.base.base_wi()
+	if wi == bw:
+		return DELIVER_BASE
+	var a: int = g.db.system_of(wi)
+	var b: int = g.db.system_of(bw)
+	if a == b:
+		return DELIVER_BASE + DELIVER_PLANET
+	var hops := 3
+	if g.get("galaxy") != null:
+		var h: int = g.galaxy.hops(a, b)
+		if h > 0:
+			hops = h
+	return minf(DELIVER_MAX, DELIVER_BASE + DELIVER_HOP * hops)
+
+func orders() -> Array:
+	return st().orders
+
+## Order something to the base: pay now, it lands after delivery_time.
+## Other systems (decor shop) call this directly with their own kind.
+func order_item(kind: String, key, name: String, price: float, from_wi := -1) -> bool:
+	if from_wi < 0:
+		from_wi = int(g.S.current)
+	if float(g.S.credits) < price:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - price
+	var eta := delivery_time(from_wi)
+	orders().append({"kind": kind, "key": key, "name": name, "price": price, "eta": eta, "total": eta, "from": from_wi})
+	g.notify("Delivering to your base: %s (lands in %s)" % [name, eta_text(eta)], Color("#7fd3ff"))
+	return true
+
+## A shop display's item, sent to the base instead of handed over.
+func order_shop(info: Dictionary, item: Dictionary) -> bool:
+	if not deliverable(item):
+		return false
+	var kind := str(item.kind)
+	if kind in ["torso", "helmet"] and g.personal.owns(kind, str(item.key)):
+		g.notify("You already own that", Color("#ff8a4a"))
+		return false
+	if kind == "equipment":
+		var sl := str(item.key)
+		var gi := _gear_index(sl)
+		if gi < 0 or (g.S.owned[sl] as Array).has(gi):
+			g.notify("Nothing new to deliver", Color("#ff8a4a"))
+			return false
+		return order_item(kind, [sl, gi], str(info.get("name", "Equipment")), float(info.get("price", 0.0)))
+	return order_item(kind, item.key, str(info.get("name", kind.capitalize())), float(info.get("price", 0.0)))
+
+func _gear_index(slot: String) -> int:
+	var items_s = preload("res://src/stations/shop_items.gd").new(g)
+	return int(items_s.gear_index(slot))
+
+static func eta_text(s: float) -> String:
+	var n := int(ceil(s))
+	return "%d:%02d" % [n / 60, n % 60]
+
+## Where a delivered item ends up, as the notice says it.
+func receive(o: Dictionary) -> String:
+	var kind := str(o.kind)
+	var where := "storage"
+	match kind:
+		"torso", "helmet":
+			g.personal.grant(kind, str(o.key))
+			where = "the armoury"
+		"gun":
+			if guns().size() < gun_cap():
+				guns().append({"key": str(o.key), "r": 0})
+				where = "the armoury"
+			else:
+				g.personal.st().guns.append({"key": str(o.key), "r": 0})
+				where = "your locker (armoury full)"
+		"equipment":
+			var k: Array = o.key
+			var owned: Array = g.S.owned[str(k[0])]
+			if not owned.has(int(k[1])):
+				owned.append(int(k[1]))
+			where = "storage (fit it at the workshop)"
+		"medpen":
+			if g.get("gear") != null:
+				g.gear.st().medcab = int(g.gear.st().medcab) + 1
+			where = "the med cabinet"
+		_:
+			items().append({"kind": kind, "key": o.key, "name": str(o.name)})
+	st().delivered = int(st().delivered) + 1
+	return where
+
+func step(dt: float):
+	var h := st()
+	for o in (h.orders as Array).duplicate():
+		o.eta = float(o.eta) - dt
+		if float(o.eta) <= 0.0:
+			h.orders.erase(o)
+			var where := receive(o)
+			g.notify("Delivery landed at your base: %s, in %s" % [str(o.name), where], Color("#8fe07a"))
+	# the gardens grow food packs
+	var gardens := cells_of("hydro").size()
+	if gardens > 0 and int(h.pantry) < HYDRO_MAX * gardens:
+		h.hydro = float(h.hydro) + dt * gardens
+		while float(h.hydro) >= HYDRO_GROW and int(h.pantry) < HYDRO_MAX * gardens:
+			h.hydro = float(h.hydro) - HYDRO_GROW
+			h.pantry = int(h.pantry) + 1
+
+# ------------------------------------------------------------ room actions
+
+## Pick the garden's food packs: into your pouch, then the ship's fridge.
+func harvest() -> int:
+	var h := st()
+	var n := 0
+	while int(h.pantry) > 0:
+		var gs: Dictionary = g.gear.st()
+		var room_p: bool = g.gear.count(gs.pouch) < int(g.gear.POUCH_MAX)
+		var room_f: bool = g.gear.count(gs.fridge) < int(g.gear.capacity().get("food", 0))
+		if not room_p and not room_f:
+			break
+		g.gear._add(gs.pouch if room_p else gs.fridge, "greens", 1)
+		h.pantry = int(h.pantry) - 1
+		n += 1
+	return n
+
+## Station repairs at a discount in your own workshop.
+func repair_cost() -> float:
+	return roundf(float(g.pilot.repair_cost()) * REPAIR_DISCOUNT)
+
+func repair() -> bool:
+	var c := repair_cost()
+	if c <= 0.0 or float(g.S.credits) < c:
+		return false
+	g.S.credits = float(g.S.credits) - c
+	for k in g.pilot.SUBSYSTEMS:
+		g.pilot.st().sub[k] = 1.0
+	if g.get("damage") != null:
+		g.damage.repaired()
+	return true
+
+## Rest in your bunk: heals on-foot injuries and makes the base your med bay.
+func rest():
+	if g.get("roles") != null:
+		g.roles.set_injury(0.0)
+	g.pilot.st().med_wi = g.base.base_wi()
+
+## Trophies for the trophy room: [{name, desc, tier}] (tier 0..3 picks the
+## stand: plaque, bronze, silver, gold).
+func trophies() -> Array:
+	var out: Array = []
+	for a in g.db.data.get("ACHIEVEMENTS", []):
+		if g.S.achievements.get(str(a.key), false):
+			out.append({"name": str(a.name), "desc": str(a.get("desc", "")), "tier": 0, "kind": "achievement"})
+	var kills := int(g.pilot.st().get("kills", 0))
+	for m in [[10, 1], [50, 2], [200, 3]]:
+		if kills >= int(m[0]):
+			out.append({"name": "%d kills" % int(m[0]), "desc": "Ships destroyed in combat", "tier": int(m[1]), "kind": "kills"})
+	var done := 0
+	var hidden := 0
+	if g.get("ground") != null:
+		done = int(g.ground.st().get("done", 0))
+		hidden = int(g.ground.st().get("done_illegal", 0))
+	for m in [[1, 1], [10, 2], [25, 3]]:
+		if done >= int(m[0]):
+			out.append({"name": "%d contract%s" % [int(m[0]), "" if int(m[0]) == 1 else "s"], "desc": "On-foot contracts finished", "tier": int(m[1]), "kind": "contracts"})
+	if hidden >= 1:
+		out.append({"name": "Back-room job", "desc": "A job for hidden sources", "tier": 2, "kind": "contracts"})
+	return out
+
+# ------------------------------------------------------------------ decor
+
+## Free floor tiles a room keeps for decor, in room-local tiles from the
+## room's north-west floor tile. The scene never puts its own props there.
+func decor_spots(id: int) -> Array:
+	var c := cell(id)
+	if c.is_empty() or str(c.key) == "corridor":
+		return []
+	var r := room_rect_tiles(c)
+	var w := r.size.x
+	var h := r.size.y
+	var out: Array = [Vector2i(0, 1), Vector2i(w - 1, 1), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]
+	# multi-cell rooms: the floor where two cells meet, along the south wall
+	for k in range(1, size_of(str(c.key)).x):
+		out.append(Vector2i(k * CW - 1, h - 1))
+	return out
+
+## A module's walkable floor in base tiles (inside its cells, 1-tile walls).
+static func room_rect_tiles(c: Dictionary) -> Rect2i:
+	var s := size_of(str(c.key))
+	return Rect2i(int(c.x) * CW + 1, int(c.y) * CH + 1, s.x * CW - 2, s.y * CH - 2)
+
+func decor_in(id: int) -> Array:
+	var out: Array = []
+	for d in st().decor:
+		if int(d.get("room", -1)) == id:
+			out.append(d)
+	return out
+
+## Put a decor item (its sprite key) on one of a room's free spots.
+func place_decor(id: int, spot: Vector2i, key: String) -> bool:
+	if not decor_spots(id).has(spot):
+		return false
+	for d in decor_in(id):
+		if Vector2i(int(d.x), int(d.y)) == spot:
+			return false
+	st().decor.append({"room": id, "x": spot.x, "y": spot.y, "key": key})
+	return true
+
+func remove_decor(id: int, spot: Vector2i) -> bool:
+	for d in decor_in(id):
+		if Vector2i(int(d.x), int(d.y)) == spot:
+			st().decor.erase(d)
+			return true
+	return false
+
+# -------------------------------------------------------------------- dev
+
+## Dev (--base-walk): every kind of module built, for renders and checks.
+const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2], ["hangar_s", 1, -2], ["reactor", 2, -2],
+	["reactor", 3, -2], ["workshop", 1, -1], ["lifesup", 3, -1], ["hydro", -4, 0], ["armoury", -3, 0], ["storage", -1, 0],
+	["hangar_m", 1, 0], ["hire", 3, 0], ["range", -4, 1], ["ore", -2, 1], ["quarters", 0, 1], ["ops", 1, 1], ["trophy", 2, 1],
+	["corridor", 3, 1]]
+
+func dev_full():
+	var h := st()
+	var out: Array = []
+	var id := 1
+	for s in DEV_LAYOUT:
+		out.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
+		id += 1
+	h.cells = out
+	h.next_id = id
+	for k in [3, 4, 14, 16]:
+		if k < g.db.data.HULLS.size() and not (g.S.hull_owned as Array).has(k):
+			g.S.hull_owned.append(k)
+	if h.guns.is_empty():
+		for k in ["rifle", "smg", "shotgun", "pistol", "rifle"]:
+			h.guns.append({"key": k, "r": 0})
+	for sl in ["torso", "helmet"]:
+		for k in (["light", "medium", "heavy", "coat"] if sl == "torso" else ["visor", "combat", "dome"]):
+			g.personal.grant(sl, k)
+	if h.items.is_empty():
+		for k in ["Hanging fern", "Lounge chair", "Neon sign", "Holo poster"]:
+			h.items.append({"kind": "decor", "key": k.to_snake_case(), "name": k})
+	h.pantry = 3
+	var args := OS.get_cmdline_user_args()
+	var ti := args.find("--bw-theme")
+	if ti >= 0 and ti + 1 < args.size() and THEMES.has(args[ti + 1]):
+		h.theme = args[ti + 1]
+	# a few trophies for the trophy room
+	var ach: Array = g.db.data.get("ACHIEVEMENTS", [])
+	for i in range(mini(5, ach.size())):
+		g.S.achievements[str(ach[i].key)] = true
+	g.pilot.st().kills = maxi(int(g.pilot.st().get("kills", 0)), 60)
+	if g.get("ground") != null:
+		g.ground.st().done = maxi(int(g.ground.st().done), 3)
+
+# ------------------------------------------------------------------- text
+
+func utility_text() -> String:
+	var u := utilities()
+	return "Power %d/%d  ·  Life support %d/%d" % [(u.power as Vector2i).y, (u.power as Vector2i).x, (u.life as Vector2i).y, (u.life as Vector2i).x]
+
+func career_lines() -> Array:
+	return ["Home base", "%d modules  ·  %s" % [cells().size(), utility_text()],
+		"Deliveries landed %d  ·  %d in transit" % [int(st().delivered), orders().size()]]
