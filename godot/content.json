@@ -5503,6 +5503,7 @@
    "planets": [
     {
      "name": "Terra",
+     "capital": true,
      "type": "temperate",
      "color": "#3f92a7",
      "shade": "#244b6a",
@@ -5698,6 +5699,7 @@
     },
     {
      "name": "Forgeheart",
+     "capital": true,
      "type": "metallic",
      "count": 360,
      "hard": 17,
@@ -5810,6 +5812,7 @@
     },
     {
      "name": "Boreal",
+     "capital": true,
      "type": "temperate",
      "count": 420,
      "hard": 33,
@@ -5881,6 +5884,7 @@
     },
     {
      "name": "Lumen",
+     "capital": true,
      "type": "crystalline",
      "count": 480,
      "hard": 46,
@@ -6006,6 +6010,7 @@
     },
     {
      "name": "Terminus",
+     "capital": true,
      "type": "anomalous",
      "count": 660,
      "hard": 92,

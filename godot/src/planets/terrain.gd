@@ -167,8 +167,10 @@ func _make(c: Vector2i) -> Dictionary:
 		pr.append(Vector4.ZERO)
 	mt.set_shader_parameter("pads", pr)
 	mt.set_shader_parameter("pad_n", mini(6, (map.pads as Array).size()))
+	# v0.47: a ground style swaps the meadow materials for sand, ash or snow
+	var swap: Dictionary = map.get("mat_swap", {})
 	for k in MAT:
-		mt.set_shader_parameter("m_" + str(k), int(MAT[k]))
+		mt.set_shader_parameter("m_" + str(k), int(MAT[str(swap.get(k, k))]))
 	rect.material = mt
 	vp.add_child(rect)
 	add_child(vp)

@@ -45,6 +45,12 @@ const PAD_L := 24
 static func biome_of(site: Dictionary) -> int:
 	return 1 if str(site.get("biome", "")) == "lunar" else 0
 
+## Ground style (capitals.gd GROUND): which ground and scatter a site gets.
+static func style_of(site: Dictionary) -> String:
+	if site.has("ground"):
+		return str(site.ground)
+	return "regolith" if biome_of(site) == 1 else "meadow"
+
 ## The whole site as data:
 ## {w, h, lv, ramp, surf, block (PackedByteArray W*H), biome, pads [{c, size, n, big}],
 ##  props [[model, p, angle, scale, slot, solid]], solids [Rect2], covers [Rect2],
@@ -55,7 +61,7 @@ static func biome_of(site: Dictionary) -> int:
 static func generate(site: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
-	var m := {"w": W, "h": H, "biome": biome_of(site), "kind": str(site.get("kind", "outpost")), "pads": [], "props": [], "solids": [],
+	var m := {"w": W, "h": H, "biome": biome_of(site), "style": style_of(site), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
 		"covers": [], "kiosks": [], "ore": [], "salvage": [], "lamps": [], "rooms": [], "foes": [], "crates": [], "npcs": [],
 		"survivors": [], "boss_p": Vector2.ZERO, "stamps": []}
 	var lv := PackedByteArray()
@@ -135,6 +141,8 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var kind: String = m.kind
 	var cx := W / 2
 	match kind:
+		"city":
+			_plan_city(m)
 		"lz":
 			# plaza in the middle, the control tower on its north side,
 			# three pads south of it and the large pad to the east
@@ -294,6 +302,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			_fill_surf(m, st.r, int(st.surf))
 	var cx := W / 2
 	match str(m.kind):
+		"city":
+			_city(m, site, rng)
 		"lz":
 			_lz(m, rng)
 		"outpost":
@@ -367,6 +377,137 @@ static func _lz(m: Dictionary, rng: RandomNumberGenerator):
 	_prop(m, "vx_ter_solar", Vector2(cx + 31.0 * T, top + 5.0 * T), 0.0, 1.0, Vector2(80, 30))
 	for i in range(4):
 		_prop(m, "vx_int_crates", Vector2(cx + (26.0 + 2.5 * i) * T, top + 9.0 * T), 0.0, 1.0, Vector2(24, 16))
+
+# ------------------------------------------------------------- capital city
+
+## Capital city (v0.47, src/planets/capitals.gd): three districts on one
+## level. The market quarter (two streets of specialist shops, west), the
+## ship showroom and upgrade yard (east), and the spaceport (a concourse
+## with the tower, then five pads, the last one large, along the south).
+const CITY_STREETS := [Rect2i(8, 23, 54, 7), Rect2i(8, 39, 54, 7)]
+const CITY_SHOWROOM := Rect2i(66, 23, 54, 22)
+const CITY_CONCOURSE := Rect2i(8, 50, 112, 5)
+## Shops on each street, west to east (shop_items.gd ZONES ids).
+const CITY_SHOPS := [["cafe", "noodles", "grill", "bar", "rations", "law"],
+	["barber", "threads", "helmets", "armour", "guns", "pharmacy"]]
+## The showroom's north row: ship upgrades and fleet shops.
+const CITY_YARD := ["outfit", "outfit2", "gear", "systems", "ordnance", "fleet", "bots", "decor"]
+const CITY_FRONTS := {"arch": "vx_int_shopfront_arch", "neon": "vx_int_shopfront_neon", "awning": "vx_int_shopfront_awning",
+	"pillars": "vx_int_shopfront_pillars", "garden": "vx_int_shopfront_garden"}
+## Tint slots for the shop sectors' liveries (voxel tints 48..53 and 55).
+static func sector_slot(sector: int) -> int:
+	return 48 + sector if sector < 6 else 55
+
+static func _plan_city(m: Dictionary):
+	_stamp(m, Rect2i(5, 14, W - 10, 70), 2, SURF_GROUND)
+	m.streets = CITY_STREETS
+	m.showroom = CITY_SHOWROOM
+	m.concourse = CITY_CONCOURSE
+	m.plaza = CITY_CONCOURSE
+	for r in CITY_STREETS:
+		_stamp(m, r, 2, SURF_PLAZA)
+	_stamp(m, CITY_SHOWROOM, 2, SURF_PLAZA)
+	_stamp(m, CITY_CONCOURSE, 2, SURF_PLAZA)
+	var xs := [10, 28, 46, 64]
+	for i in range(xs.size()):
+		var r := Rect2i(xs[i], 59, PAD, PAD)
+		_stamp(m, r, 2, SURF_PAD)
+		m.pads.append({"r": r, "c": Vector2(r.get_center()) * T, "size": PAD, "n": i + 1, "big": false})
+	var rl := Rect2i(88, 58, PAD_L, PAD_L)
+	_stamp(m, rl, 2, SURF_PAD)
+	m.pads.append({"r": rl, "c": Vector2(rl.get_center()) * T, "size": PAD_L, "n": 5, "big": true})
+
+## One shop: its building, a shopfront in its sector's livery and the
+## counter on the street (a kiosk that opens the shop, city_shop.gd).
+static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 120.0):
+	var Items = load("res://src/stations/shop_items.gd")
+	var zi: int = Items.zone_index(zone)
+	if zi < 0:
+		return
+	var z: Dictionary = Items.ZONES[zi]
+	var slot := sector_slot(int(z.sector))
+	_prop(m, "vx_ter_shop", Vector2(x, top - 22.0), 0.0, w / 123.0, Vector2(w, 46))
+	_prop(m, CITY_FRONTS.get(str(z.get("front", "arch")), "vx_int_shopfront_arch"), Vector2(x, top + 6.0), 0.0, w / 171.0, Vector2.ZERO, slot)
+	var ctr := "vx_int_counter"
+	if str(z.get("ctr", "")) == "noodlebar" or str(z.get("ctr", "")) == "bar":
+		ctr = "vx_int_galley"
+	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": Vector2(x, top + 30.0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr})
+	_prop(m, ctr, Vector2(x, top + 30.0), 0.0, 1.0, Vector2(30, 10))
+	m.lamps.append(Vector2(x, top + 40.0))
+
+static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
+	var style := str(m.get("style", "meadow"))
+	# --- market quarter: two streets of shops, gardens between them
+	for si in range(CITY_STREETS.size()):
+		var st: Rect2i = CITY_STREETS[si]
+		var top := float(st.position.y) * T
+		var shops: Array = CITY_SHOPS[si]
+		for i in range(shops.size()):
+			_city_shop(m, str(shops[i]), (float(st.position.x) + 4.5 + 9.0 * i) * T, top)
+		for i in range(7):
+			var lp := Vector2((float(st.position.x) + 0.5 + 9.0 * i) * T, float(st.end.y) * T - 8.0)
+			_prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
+			m.lamps.append(lp)
+		m.npc_zones.append(Rect2(Vector2(st.position) * T + Vector2(T, 2.0 * T), Vector2(st.size) * T - Vector2(2.0 * T, 3.0 * T)))
+	# the strip between the streets: planters, benches and tables
+	for i in range(6):
+		var gp := Vector2((12.5 + 9.0 * i) * T, 32.0 * T)
+		_prop(m, "vx_int_planter_big", gp, 0.0, 1.0, Vector2(30, 14))
+		_prop(m, "vx_int_bench", gp + Vector2(0, 26), 0.0, 1.0, Vector2(26, 8))
+	# --- showroom and upgrade yard
+	var sr: Rect2i = CITY_SHOWROOM
+	var stop := float(sr.position.y) * T
+	var step := float(sr.size.x - 2) / float(CITY_YARD.size())
+	for i in range(CITY_YARD.size()):
+		_city_shop(m, str(CITY_YARD[i]), (float(sr.position.x) + 1.0 + step * (i + 0.5)) * T, stop, step * T - 10.0)
+	# three display platforms with the maker's hulls, and the sales desk
+	m.displays = []
+	for i in range(3):
+		var dp := Vector2((float(sr.position.x) + 9.0 + 18.0 * i) * T, (float(sr.position.y) + 12.0) * T)
+		_prop(m, "vx_int_platform_hero", dp, 0.0, 0.9, Vector2(120, 70))
+		m.displays.append({"p": dp, "i": i})
+		m.lamps.append(dp + Vector2(0, 60))
+	var desk := Vector2(float(sr.get_center().x) * T, (float(sr.end.y) - 2.0) * T)
+	m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "p": desk, "label": str(site.get("maker", "Ship")) + " showroom · every hull for sale", "model": "vx_int_kiosk_brand"})
+	_prop(m, "vx_int_counter", desk, 0.0, 1.3, Vector2(44, 12))
+	_prop(m, "vx_int_holo_globe", desk + Vector2(-3.0 * T, 0), 0.0, 1.0, Vector2(20, 14))
+	m.npc_zones.append(Rect2(Vector2(sr.position) * T + Vector2(2.0 * T, 4.0 * T), Vector2(sr.size) * T - Vector2(4.0 * T, 6.0 * T)))
+	# --- spaceport: the concourse under the tower, then the pads
+	var cc: Rect2i = CITY_CONCOURSE
+	var ctop := float(cc.position.y) * T
+	var cx := float(W / 2) * T
+	_prop(m, "vx_struct_terminal", Vector2(cx, ctop - 40.0), 0.0, 1.0, Vector2(92, 40))
+	m.tower = Vector2(cx, ctop - 40.0)
+	_kiosk(m, "sf_tower", Vector2(cx, ctop + 16.0), str(site.get("name", "City")) + " Tower desk", "vx_int_terminal")
+	var port := [["sf_contracts", "Contract board", "vx_int_mission_board", Vector2(60, 10), -40.0], ["sf_med", "Med bay", "vx_int_med_station", Vector2(26, 12), -26.0],
+		["sf_trade", "Ore & salvage buyer", "vx_int_terminal", Vector2(14, 12), -14.0], ["sf_fab", "Fabricator", "vx_int_craft_bench", Vector2(26, 14), 14.0],
+		["sf_galley", "Galley", "vx_int_galley", Vector2(30, 14), 26.0], ["sf_outfit", "Outfitter", "vx_int_kiosk_brand", Vector2(14, 12), 40.0]]
+	for k in port:
+		var kp := Vector2(cx + float(k[4]) * T, ctop + 22.0)
+		_kiosk(m, str(k[0]), kp, str(k[1]), str(k[2]), k[3])
+	for i in range(14):
+		var lp := Vector2((float(cc.position.x) + 1.0 + 8.0 * i) * T, float(cc.end.y) * T - 6.0)
+		_prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
+		m.lamps.append(lp)
+	m.npc_zones.append(Rect2(Vector2(cc.position) * T + Vector2(T, T), Vector2(cc.size) * T - Vector2(2.0 * T, 2.0 * T)))
+	_kiosk(m, "sf_fuel", Vector2(float(m.pads[4].r.position.x - 3) * T, float(m.pads[4].r.position.y + 4) * T), "Fuel & repair", "vx_int_fuel_cart", Vector2(26, 16))
+	for pd in m.pads:
+		var r: Rect2i = pd.r
+		_path(m, Vector2i(r.get_center().x - 1, cc.end.y), Vector2i(r.get_center().x - 1, r.position.y), 3)
+	# walks between the districts
+	_path(m, Vector2i(63, 23), Vector2i(63, cc.position.y), 3)
+	# --- skyline behind the shops: towers and the city's landmark
+	var skyline := ["vx_struct_tradeport", "vx_struct_lab", "vx_lm_habring", "vx_struct_depot", "vx_struct_shipyard", "vx_struct_lab"]
+	var mark: String = {"meadow": "vx_lm_statue", "sand": "vx_lm_bazaar", "ash": "vx_lm_forge", "snow": "vx_lm_icetower"}.get(style, "vx_lm_bazaar")
+	for i in range(skyline.size()):
+		var bp := Vector2((14.0 + 20.0 * i + rng.randf_range(-2.0, 2.0)) * T, 16.5 * T)
+		_prop(m, mark if i == 2 else str(skyline[i]), bp, 0.0, 1.0, Vector2(110, 40))
+	# townsfolk: more of them than a landing zone
+	for z in m.npc_zones:
+		var zr: Rect2 = z
+		for i in range(6):
+			m.npcs.append(zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y))
+	m.focus_city = true
 
 static func _outpost(m: Dictionary, rng: RandomNumberGenerator):
 	var y: Rect2i = m.yard
@@ -621,8 +762,12 @@ static func _free(m: Dictionary, p: Vector2, r: float) -> bool:
 static func _scatter(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var lunar: bool = m.biome == 1
 	var kinds: Array
+	var style := str(m.get("style", "meadow"))
 	if lunar:
 		kinds = [["vx_ter_rock_l0", 26.0, 0.30], ["vx_ter_rock_l1", 18.0, 0.35], ["vx_ter_rock_l2", 12.0, 0.35]]
+	elif style != "meadow":
+		# deserts, ash and ice: boulders and scree, no trees or grass
+		kinds = [["vx_ter_boulder_0", 22.0, 0.3], ["vx_ter_boulder_1", 14.0, 0.3], ["vx_ter_rock_l1", 18.0, 0.2], ["vx_ter_rock_l2", 12.0, 0.2]]
 	else:
 		kinds = [["vx_ter_tree_0", 18.0, 0.18], ["vx_ter_tree_1", 16.0, 0.12], ["vx_ter_boulder_0", 22.0, 0.14], ["vx_ter_boulder_1", 14.0, 0.14],
 			["vx_ter_bush", 10.0, 0.2], ["vx_ter_grass", 0.0, 0.22]]

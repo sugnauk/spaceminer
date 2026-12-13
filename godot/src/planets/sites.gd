@@ -22,11 +22,15 @@ const DRILL_S := 70.0            # seconds of drilling to fill the backpack
 const PACK_MIN := 12
 const PACK_MAX := 600
 
+const Capitals := preload("res://src/planets/capitals.gd")
+
 var g
 var store_key := "surface"
+var capitals                     # Capitals: capital planets and their cities (v0.47)
 
 func _init(game):
 	g = game
+	capitals = Capitals.new(game)
 
 func store_default() -> Dictionary:
 	return {"backpack": {}, "stripped": {}, "visits": {}, "mined": 0, "stowed": 0, "salvaged": 0}
@@ -39,8 +43,12 @@ func st() -> Dictionary:
 
 # ------------------------------------------------------------------ sites
 
+## Hand-placed sites (content.json SITES), then the capital cities built
+## from the galaxy (capitals.gd, v0.47).
 func all() -> Array:
-	return g.db.data.get("SITES", [])
+	var out: Array = (g.db.data.get("SITES", []) as Array).duplicate()
+	out.append_array(capitals.sites())
+	return out
 
 func site(key: String) -> Dictionary:
 	for s in all():
@@ -56,7 +64,8 @@ func sites_on(body: String) -> Array:
 func planet_of(s: Dictionary) -> int:
 	var want := str(s.get("planet", s.get("body", ""))).to_lower()
 	for i in range(g.db.planets.size()):
-		if str(g.db.planets[i].name).to_lower() == want:
+		var nm := str(g.db.planets[i].name).to_lower()
+		if nm == want or nm.replace(" ", "_") == want:
 			return i
 	return 0
 
