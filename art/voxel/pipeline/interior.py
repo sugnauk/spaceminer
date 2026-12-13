@@ -1557,11 +1557,11 @@ def _hall_floor(m):
     """Dark gunmetal hall tile: plain top, a recessed 1-voxel seam only on
     the west (-x) and south (-y) edges (so tiling gives one seam per joint)."""
     m.box(-8, -8, 0, 8, 8, 2, "gunmetal2")
+    # v0.38: a soft flush seam a shade lighter, not a sunk dark groove, so
+    # a floor reads as one calm surface rather than a grid
     seam = K.rect_mask(m, -8, -8, -7, 8) | K.rect_mask(m, -8, -8, 8, -7)
-    m.g[seam, 1] = 0
-    m.g[seam, 0] = M["dark"]
+    m.g[seam, 1] = M["floor"]
     X, Y = K.xy(m)
-    m.paint_top(K.rect_mask(m, -7, -7, -6, -6), "gunmetal")    # corner fleck
     return X, Y
 
 
@@ -1875,13 +1875,13 @@ for _n in list(MODELS):
 
 # v0.29 rough finish: hall floors are worn, uneven plating with variants
 # (the game picks one per tile by position, src/art/vx_vary.gd)
-KR.add_floor_variants(MODELS, "vx_int_floor_dark", build_floor_dark, 3, plates=8,
+KR.add_floor_variants(MODELS, "vx_int_floor_dark", build_floor_dark, 3, plates=0,
                       features=("hatch", "vent", "cable", "scuff"))
 MODELS["vx_int_floor_line"] = KR.floor_tile(build_floor_line, 5)
 MODELS["vx_int_floor_line_corner"] = KR.floor_tile(build_floor_line_corner, 6)
-MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7, plates=8)
-MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8, chip=0.0, bump=0.0, dapple=0.2)
-MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9, plates=8)
+MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7)
+MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8, chip=0.0, bump=0.0, dapple=0.08)
+MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9)
 for _k, _f in enumerate(WALL_FITTINGS):
     MODELS["vx_int_wall_back_v%d" % (_k + 2)] = build_wall_back_fitted(_f, 70 + _k)
     MODELS["vx_int_deck_front_v%d" % (_k + 2)] = KR.wrap(build_deck_front_fitted(_f, 80 + _k), seed=90 + _k, grow_by=0,

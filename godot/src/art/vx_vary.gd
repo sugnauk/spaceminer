@@ -21,12 +21,12 @@ const VARIANTS := {
 }
 ## per-tile share of plain cells where the default PLAIN is wrong
 const PLAIN_OF := {
-	"vx_int_wall_back": 25,
-	"vx_int_deck_front": 30,
-	"vx_int_hull_ew": 35,
+	"vx_int_wall_back": 50,
+	"vx_int_deck_front": 55,
+	"vx_int_hull_ew": 55,
 }
 ## share of cells (out of 100) that get a plain tile
-const PLAIN := 76
+const PLAIN := 90
 
 static func cell_hash(x: int, y: int, salt := 0) -> int:
 	var h := (x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)
