@@ -1,0 +1,242 @@
+extends RefCounted
+## Player purchases and fitting: upgrades, drones and vehicles, hulls,
+## equipment, loadouts, companions and station relocation. Split out of
+## game.gd, which keeps forwarders with the same names.
+
+const Game := preload("res://game.gd")
+
+var g: Game
+
+func _init(game):
+	g = game
+
+func buy_upgrade(key: String) -> bool:
+	for u in g.db.data.UP:
+		if u.key == key:
+			var lvl := int(g.S.upgrades[key])
+			if lvl >= int(u.max):
+				return false
+			if not g.industry.pay(g.price(u.base, u.grow, lvl), g.upgrade_mats(lvl)):
+				return false
+			g.S.upgrades[key] = lvl + 1
+			g.ship.compute()
+			g.audio.play("upgrade", g.S.player)
+			return true
+	return false
+
+## Ship upgrades cost credits plus crafting materials from level 2 on; the
+## material climbs the tiers as the level rises.
+
+
+func upgrade_mats(lvl: int) -> Dictionary:
+	var e: Array = g.UPGRADE_MATS[clampi(lvl, 0, g.UPGRADE_MATS.size() - 1)]
+	if e.is_empty():
+		return {}
+	for i in range(g.db.res_count):
+		if str(g.db.res(i).name) == str(e[0]):
+			return {str(i): int(e[1])}
+	return {}
+
+
+func unit_discount(kind: int) -> float:
+	var n := 0
+	for b in g.world().structures:
+		if b.key in ["factory", "dronefab"]:
+			n += 1
+	var d := minf(0.4, n * 0.1)
+	if g.db.unit(kind).role in ["capital", "platform"] and g.mega_done("orbital_shipyard"):
+		d += 0.2
+	return d
+
+
+func unit_cost(kind: int) -> int:
+	var u: Dictionary = g.db.unit(kind)
+	var count := 0
+	var seen := {}
+	for wl in [g.world(), g.S.worlds[g.base.st().wi] if g.base != null else g.world()]:
+		if seen.has(wl.planet):
+			continue
+		seen[wl.planet] = true
+		for x in wl.units:
+			if int(x.kind) == kind and (not x.get("companion", false) or x.get("hired", false)):
+				count += 1
+	# The first few of each kind stay cheap, then a steep quadratic term and a
+	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
+	# upgrades (Drone engineering, Fleet power routing) are the better path.
+	var k := float(u.grow) - 1.0
+	var mult := (1.0 + k * count + k * k * count * count * 0.3) * pow(1.025, count)
+	return roundi(float(u.price) * mult / 5.0) * 5 * (1.0 - g.unit_discount(kind))
+
+
+func unit_lock(kind: int) -> String:
+	var u: Dictionary = g.db.unit(kind)
+	if u.has("research") and not g.has_tech(u.research):
+		return "Research " + g.db.tech_by_key[u.research].name
+	if u.has("needs"):
+		var ok := false
+		for b in g.world().structures:
+			if b.key == u.needs:
+				ok = true
+		if not ok:
+			return "Needs a " + g.db.struct_by_key[u.needs].name + " here"
+	if g.world().units.size() >= 400:
+		return "Planet fleet limit (400)"
+	return ""
+
+
+func buy_unit(kind: int, fleet_i := 0) -> bool:
+	if g.unit_lock(kind) != "":
+		return false
+	var u: Dictionary = g.db.unit(kind)
+	if not g.industry.pay(g.unit_cost(kind), u.get("mats", {})):
+		return false
+	# v0.23: new vehicles are delivered to your home base and park there
+	var w: Dictionary = g.S.worlds[g.base.st().wi] if g.base != null and int(g.base.st().wi) >= 0 else g.world()
+	w.units.append(g.fleet.new_unit(kind, Vector2.ZERO, fleet_i))
+	if u.key == "carrier":
+		for j in range(4 if g.has_tech("carrier") else 2):
+			w.units.append(g.fleet.new_unit(j % 2, Vector2.ZERO, fleet_i))
+	g.audio.play("build", Vector2.ZERO)
+	return true
+
+
+func hull_cost(i: int) -> float:
+	var h: Dictionary = g.db.hull(i)
+	var c := float(h.price)
+	for w in g.S.worlds:
+		for b in w.structures:
+			if b.key == "shipyard":
+				c *= 0.9
+				return c * (0.75 if g.mega_done("orbital_shipyard") else 1.0)
+	return c * (0.75 if g.mega_done("orbital_shipyard") else 1.0)
+
+
+func hull_lock(i: int) -> String:
+	var h: Dictionary = g.db.hull(i)
+	if h.has("research") and not g.has_tech(h.research):
+		return "Research " + g.db.tech_by_key[h.research].name
+	if int(h.tier) >= 3 and not g.S.hull_owned.has(i):
+		for w in g.S.worlds:
+			for b in w.structures:
+				if b.key == "shipyard":
+					return ""
+		return "Needs a Shipyard"
+	return ""
+
+
+func select_hull(i: int) -> bool:
+	var h: Dictionary = g.db.hull(i)
+	if not g.S.hull_owned.has(i):
+		if g.hull_lock(i) != "" or not g.industry.pay(g.hull_cost(i), h.get("mats", {})):
+			return false
+		g.S.hull_owned.append(i)
+		g.audio.play("upgrade", g.S.player)
+	var old := int(g.S.hull_id)
+	g.S.hull_id = i
+	g.ship.compute()
+	if g.total(g.S.cargo) > int(g.ship.st.cap):
+		g.S.hull_id = old
+		g.ship.compute()
+		g.notify("Unload your cargo before switching to a smaller hold")
+		return false
+	g.rebuild_companions()
+	return true
+
+
+func equip_lock(slot: String, i: int) -> String:
+	var m: Dictionary = g.db.eq(slot, i)
+	if m.has("research") and not g.has_tech(m.research):
+		return "Research " + g.db.tech_by_key[m.research].name
+	if m.get("craft", 0) and not g.S.owned[slot].has(i):
+		return "Craft it at the bench (X)"
+	return ""
+
+
+func equip(slot: String, i: int) -> bool:
+	var m: Dictionary = g.db.eq(slot, i)
+	if g.equip_lock(slot, i) != "":
+		return false
+	var owned: Array = g.S.owned[slot]
+	if not owned.has(i):
+		if not g.industry.pay(float(m.cost), m.get("mats", {})):
+			return false
+		owned.append(i)
+	var old := int(g.S.equipment[slot])
+	g.S.equipment[slot] = i
+	g.ship.compute()
+	if g.total(g.S.cargo) > int(g.ship.st.cap):
+		g.S.equipment[slot] = old
+		g.ship.compute()
+		g.notify("Unload your cargo before fitting a smaller hold")
+		return false
+	if slot == "bay":
+		g.rebuild_companions()
+	g.audio.play("equip", g.S.player)
+	return true
+
+## Companion units follow the player: bay drones + hull drone cradles.
+
+
+func rebuild_companions():
+	var w := g.world()
+	for u in w.units.duplicate():
+		if u.get("companion", false) and not u.get("hired", false):
+			g.industry.deliver(int(g.S.current), u.cargo, u.p, false)
+			g.fleet.claim(int(g.S.current), u, -1)
+			w.units.erase(u)
+	var kinds: Array = g.db.eq("bay", int(g.S.equipment.bay)).drones.duplicate()
+	var extra := int(g.db.hull(int(g.S.hull_id)).drones) + (2 if g.ship.spec("command") >= 3 else 0)
+	for i in range(extra):
+		kinds.append(0 if i % 2 == 0 else 1)
+	for k in kinds:
+		w.units.append(g.fleet.new_unit(int(k), g.S.player, 0, true))
+
+
+func save_loadout(slot: int, name: String):
+	g.S.loadouts[slot] = {"name": name, "hull": int(g.S.hull_id), "equipment": g.S.equipment.duplicate()}
+
+
+func apply_loadout(slot: int) -> String:
+	var l: Dictionary = g.S.loadouts[slot]
+	if l.is_empty():
+		return "Empty loadout"
+	if not g.S.hull_owned.has(int(l.hull)):
+		return "Hull not owned"
+	g.select_hull(int(l.hull))
+	var skipped: Array = []
+	for k in l.equipment:
+		if g.S.owned.get(k, [0]).has(int(l.equipment[k])):
+			g.equip(k, int(l.equipment[k]))
+		else:
+			skipped.append(k)
+	return "Loadout applied" + ("" if skipped.is_empty() else " (not owned: " + ", ".join(skipped) + ")")
+
+## Station relocation along the ring (see rocks.relocate).
+
+
+func relocate_cost(wi: int) -> float:
+	return roundf(1500.0 * pow(g.db.rank(wi) + 1.0, 1.4))
+
+
+func ring_turn_minutes(wi: int) -> float:
+	var rin := float(g.rocks.ring(wi)["in"])
+	return TAU / (18.0 * sqrt(1150.0 / rin) / rin) / 60.0
+
+
+func relocate_station() -> bool:
+	var wi := int(g.S.current)
+	var cost := g.relocate_cost(wi)
+	if float(g.S.credits) < cost:
+		return false
+	var turn: float = g.rocks.relocate(wi)
+	if turn == 0.0:
+		g.notify("The station is already beside the richest arc")
+		return false
+	g.S.credits = float(g.S.credits) - cost
+	for u in g.world().units:
+		g.fleet.claim(wi, u, -1)
+	g.flash(Color("#b58cff"), 0.5)
+	g.shake(6.0)
+	g.audio.play("warp", g.S.player)
+	g.notify("Station relocated %d° along the ring" % int(absf(rad_to_deg(turn))), Color("#b58cff"))
+	return true

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders every authored sprite into a contact sheet PNG for review.
 ## godot --headless --path godot --script res://tools/art_sheet.gd -- out.png
-const S = preload("res://src/sprites.gd")
+const S = preload("res://src/art/sprites.gd")
 func _initialize():
 	var out = "user://sheet.png"
 	var args = OS.get_cmdline_user_args()

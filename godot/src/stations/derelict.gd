@@ -1,0 +1,864 @@
+extends Node2D
+## On-foot combat in a derelict or guarded station (v0.23). A twin-stick
+## shooter in the same tilted voxel view as the exchange: WASD to move, the
+## mouse to aim, left button to shoot, right button to aim down sights (tighter
+## spread, slower walk, the camera leans out), Space to roll (a moment of
+## invulnerability), R to reload, Q for a health shot, E to use things,
+## mouse wheel or 1-5 to switch guns.
+##
+## The station is generated from the contract's seed: rooms on a 3x3 grid
+## joined by corridors, cover (barricades and cases) in every room, loot
+## crates, and the objective in the room farthest from the airlock. Cover
+## halves the damage you take from the far side of it; armour adds health
+## and cuts damage; the helmet's shield soaks hits and recharges.
+##
+## Guards patrol their room until they see or hear you, then take cover,
+## shoot from it and now and then break out to flank. Husks just charge.
+## Mounted by g.scenes ("derelict" mode, see src/onfoot/ground.gd) and freed on exit.
+
+const Voxel := preload("res://src/art/voxel.gd")
+const Style := preload("res://src/ui/ui_style.gd")
+
+const T := 24.0
+const V := 1.5
+const CW := 15                  # cell size in tiles (3x3 cells)
+const CH := 11
+const MW := CW * 3
+const MH := CH * 3
+const VIEW_DEG := 65.0         # same low fixed camera as the high street
+const ZOOM := 3.4
+const SPEED := 112.0
+const ROLL_T := 0.32
+const ROLL_CD := 0.9
+const ROLL_SPEED := 300.0
+const GUN_H := 21.0             # muzzle height (wu)
+const SHIELD_DELAY := 3.0
+const SHIELD_RATE := 18.0
+const SEE_R := 380.0
+const HEAR_R := 330.0
+const BULLET_SPEED := 900.0
+const RUST_SLOT := 62
+const SITE_SLOT := 63
+
+var g
+var opts := {}
+var mission := {}
+var foe := {}
+var vox
+var floor_layer
+var world: Node2D
+var fx_node: Node2D
+var bg: ColorRect
+var hud: Control
+var rng := RandomNumberGenerator.new()
+var t := 0.0
+var tiles := {}                 # Vector2i -> 1 floor
+var rooms: Array = []           # Rect2i (tiles)
+var start_room := 0
+var goal_room := 0
+var solids: Array = []          # Rect2 (props that block movement and shots)
+var covers: Array = []          # Rect2 (cover: blocks movement, halves damage)
+var statics: Array = []
+var props: Array = []
+var lamps: Array = []
+var enemies: Array = []
+var crates: Array = []          # {p, rare, open}
+var bullets: Array = []         # {p, v, dmg, from_player, life}
+var sparks: Array = []          # {p, t, col}
+var objective := {}             # {kind, p, done, taken}
+var crew := {}                  # rescue target {p, following}
+var exit_p := Vector2.ZERO
+var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
+	"since_hit": 99.0, "roll": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.ZERO, "cool": 0.0, "reload": 0.0, "ammo": 0, "aim": false}
+var aim := Vector2.RIGHT
+var cam := Vector2.ZERO
+var view_rect := Rect2()
+var baked_scale := Vector2.ZERO
+var dead := false
+var leaving := false
+var alarm := false
+var loot_log: Array = []
+var prompt := ""
+var near = null                 # {kind, ...}
+var hurt_flash := 0.0
+var free_later := true            # scenes: we leave from inside our own calls
+
+func setup(game, o := {}):
+	g = game
+	opts = o
+	mission = o.get("mission", g.ground.active() if g.get("ground") != null else {})
+	if mission.is_empty():
+		mission = {"type": "clear", "foe": "bandit", "tier": 1, "seed": 7, "illegal": false, "name": "Training", "site": "Test site", "wi": int(g.S.current), "reward": 0}
+	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
+	rng.seed = int(mission.seed)
+	bg = ColorRect.new()
+	bg.color = Color("#040507")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	world = Node2D.new()
+	add_child(world)
+	vox = Voxel.new(null)
+	vox.draw_fn = draw_room
+	vox.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
+	vox.material.set_shader_parameter("sun_power", 0.55)
+	vox.material.set_shader_parameter("bands", 12.0)
+	vox.material.set_shader_parameter("grain", 0.16)
+	vox.material.set_shader_parameter("amb_col", Color(0.16, 0.16, 0.2))
+	vox.set_tint(RUST_SLOT, Color("#6a4a36") if str(mission.foe) != "guard" else Color("#3a4a5a"))
+	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
+	g.personal.apply_tints(vox)
+	generate()
+	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, MW * T + 80, MH * T + 100), draw_statics)
+	world.add_child(floor_layer)
+	world.add_child(vox)
+	fx_node = Node2D.new()
+	fx_node.draw.connect(draw_fx)
+	world.add_child(fx_node)
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.draw.connect(draw_hud)
+	add_child(hud)
+	player.hp = g.personal.max_hp()
+	player.shield = g.personal.max_shield()
+	player.ammo = int(stats().mag)
+	cam = player.p
+	_process(0.0)
+
+func stats() -> Dictionary:
+	return g.personal.gun_stats(g.personal.gun())
+
+# ------------------------------------------------------------- generation
+
+func room_centre(i: int) -> Vector2:
+	var r: Rect2i = rooms[i]
+	return (Vector2(r.position) + Vector2(r.size) * 0.5) * T
+
+func carve(r: Rect2i):
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			tiles[Vector2i(x, y)] = 1
+
+func corridor(a: Vector2i, b: Vector2i):
+	var x0 := mini(a.x, b.x)
+	var x1 := maxi(a.x, b.x)
+	carve(Rect2i(x0 - 1, a.y - 1, x1 - x0 + 3, 3))
+	var y0 := mini(a.y, b.y)
+	var y1 := maxi(a.y, b.y)
+	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
+
+func generate():
+	# rooms: one per cell of a 3x3 grid, random size inside it
+	for cy in range(3):
+		for cx in range(3):
+			var w := rng.randi_range(8, CW - 3)
+			var h := rng.randi_range(6, CH - 3)
+			var x := cx * CW + rng.randi_range(1, CW - w - 1)
+			var y := cy * CH + rng.randi_range(1, CH - h - 1)
+			rooms.append(Rect2i(x, y, w, h))
+	for r in rooms:
+		carve(r)
+	# corridors: a snake through every cell, plus two shortcuts
+	var order := [0, 1, 2, 5, 4, 3, 6, 7, 8]
+	for i in range(order.size() - 1):
+		corridor(Vector2i(room_centre(order[i]) / T), Vector2i(room_centre(order[i + 1]) / T))
+	for k in range(2):
+		var a := rng.randi_range(0, 5)
+		corridor(Vector2i(room_centre(a) / T), Vector2i(room_centre(a + 3) / T))
+	start_room = 6 if rng.randf() < 0.5 else 0
+	goal_room = 2 if start_room == 6 else 8
+	exit_p = room_centre(start_room)
+	player.p = exit_p + Vector2(0, T)
+	# floors (baked) and walls around them
+	for key in tiles:
+		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
+		var roll := rng.randf()
+		var nm := "vx_int_floor_dark" if roll < 0.9 else "vx_int_ship_floor"
+		statics.append([nm, p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
+	for key in tiles:
+		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+			var n: Vector2i = key + d
+			if tiles.has(n):
+				continue
+			var c := (Vector2(key) + Vector2(0.5, 0.5)) * T
+			if d.y == -1:
+				props.append(["vx_int_hull_ew", c + Vector2(0, -T * 0.5), 0.0, RUST_SLOT, 0.0, c.y - T * 0.5])
+			elif d.y == 1:
+				props.append(["vx_int_wall_low", c + Vector2(0, T * 0.5), 0.0, RUST_SLOT, 0.0, c.y + T * 0.5])
+			elif d.x == -1:
+				props.append(["vx_int_hull_ns", c + Vector2(-T * 0.5, 0), 0.0, RUST_SLOT, 0.0, c.y])
+			else:
+				props.append(["vx_int_hull_ns", c + Vector2(T * 0.5, 0), 0.0, RUST_SLOT, 0.0, c.y])
+	# airlock
+	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
+	lamps.append(exit_p)
+	# every room: cover, junk, a lamp and its guards
+	var tier := int(mission.tier)
+	for i in range(rooms.size()):
+		var r: Rect2i = rooms[i]
+		var c := room_centre(i)
+		lamps.append(c)
+		if i == start_room:
+			continue
+		var nc := rng.randi_range(2, 4)
+		for k in range(nc):
+			var p := Vector2((r.position.x + rng.randf_range(1.5, r.size.x - 1.5)) * T, (r.position.y + rng.randf_range(1.5, r.size.y - 1.5)) * T)
+			if p.distance_to(c) < 30.0 and i == goal_room:
+				continue
+			var cases := rng.randf() < 0.4
+			var sz := Vector2(32, 14) if not cases else Vector2(26, 20)
+			covers.append(Rect2(p - sz * 0.5, sz))
+			props.append(["vx_int_cover_cases" if cases else "vx_int_cover_barricade", p, 0.0, RUST_SLOT, 0.0, p.y])
+		if rng.randf() < 0.6:
+			var jp := Vector2((r.position.x + 1.0) * T, (r.position.y + 0.8) * T)
+			solids.append(Rect2(jp - Vector2(12, 8), Vector2(24, 16)))
+			props.append(["vx_int_crates" if rng.randf() < 0.5 else "vx_int_rack", jp, 0.0, RUST_SLOT, 0.0, jp.y])
+		# loot crate in most rooms
+		if rng.randf() < 0.65 or i == goal_room:
+			var lp := Vector2((r.end.x - 1.2) * T, (r.position.y + 1.0) * T)
+			crates.append({"p": lp, "rare": i == goal_room and str(mission.type) == "vault", "open": false})
+			solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
+		var n := rng.randi_range(1, 2) + tier - 1 + (2 if i == goal_room else 0)
+		for k in range(n):
+			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
+	# objective
+	var gp := room_centre(goal_room)
+	match str(mission.type):
+		"core":
+			objective = {"kind": "core", "p": gp, "done": false, "taken": false}
+		"vault":
+			objective = {"kind": "vault", "p": gp, "done": false, "taken": false}
+			solids.append(Rect2(gp - Vector2(16, 10), Vector2(32, 20)))
+		"rescue":
+			objective = {"kind": "rescue", "p": gp, "done": false, "taken": false}
+			crew = {"p": gp, "following": false, "face": 0.0, "walk": 0.0}
+		"bounty":
+			objective = {"kind": "bounty", "p": gp, "done": false, "taken": false}
+			var b := spawn_enemy(gp, goal_room)
+			b.boss = true
+			b.hp = float(foe.hp) * 4.0 + 60.0 * tier
+			b.max_hp = b.hp
+			b.dmg = float(foe.dmg) * 1.5
+			b.name = str(mission.get("boss", "The boss"))
+		_:
+			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
+
+func spawn_enemy(p: Vector2, room: int) -> Dictionary:
+	var tier := int(mission.tier)
+	var e := {"p": p, "room": room, "face": rng.randf() * TAU, "walk": 0.0, "hp": float(foe.hp) * (0.85 + 0.15 * tier), "max_hp": float(foe.hp) * (0.85 + 0.15 * tier),
+		"dmg": float(foe.dmg) * (0.85 + 0.15 * tier), "state": "patrol", "to": p, "wait": rng.randf_range(0.5, 3.0), "cool": rng.randf_range(0.5, 1.5),
+		"flank": rng.randf_range(4.0, 8.0), "hit": 0.0, "boss": false, "name": "", "dead": false, "moving": false}
+	enemies.append(e)
+	return e
+
+# ------------------------------------------------------------- geometry
+
+func floor_at(p: Vector2) -> bool:
+	return tiles.has(Vector2i(floori(p.x / T), floori(p.y / T)))
+
+func blocked(p: Vector2, r: float) -> bool:
+	for d in [Vector2(r, 0), Vector2(-r, 0), Vector2(0, r * 0.6), Vector2(0, -r * 0.6)]:
+		if not floor_at(p + d):
+			return true
+	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
+	for s in solids:
+		if s.intersects(box):
+			return true
+	for s in covers:
+		if s.intersects(box):
+			return true
+	return false
+
+## Clear line between two points (walls and big props block it; cover does not).
+func los(a: Vector2, b: Vector2) -> bool:
+	var d := b - a
+	var n := int(d.length() / 8.0) + 1
+	for i in range(1, n):
+		var q := a + d * (float(i) / n)
+		if not floor_at(q):
+			return false
+		for s in solids:
+			if s.has_point(q):
+				return false
+	return true
+
+## Damage scale for a target at p shot from `from`: cover between halves it.
+func cover_mult(p: Vector2, from: Vector2) -> float:
+	for c in covers:
+		if c.grow(14.0).has_point(p):
+			var cc: Vector2 = c.get_center()
+			if (cc - p).dot(from - p) > 0.0:
+				return 0.5
+	return 1.0
+
+func move(p: Vector2, step: Vector2, r: float) -> Vector2:
+	if not blocked(p + Vector2(step.x, 0), r):
+		p.x += step.x
+	if not blocked(p + Vector2(0, step.y), r):
+		p.y += step.y
+	return p
+
+# ------------------------------------------------------------- step
+
+func _process(dt: float):
+	if g == null:
+		return
+	t += dt
+	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
+	var busy: bool = g.get("scenes") != null and g.scenes.busy()
+	if not dead and not leaving and not busy:
+		step_player(dt)
+	for e in enemies:
+		if not e.dead:
+			step_enemy(e, dt)
+	step_bullets(dt)
+	if not crew.is_empty() and crew.following:
+		var d: Vector2 = player.p - crew.p
+		crew.moving = d.length() > 30.0
+		if crew.moving:
+			crew.face = d.angle()
+			crew.p = move(crew.p, d.normalized() * SPEED * 0.95 * dt, 6.0)
+			crew.walk += SPEED * dt
+	for s in sparks:
+		s.t -= dt
+	sparks = sparks.filter(func(s): return s.t > 0.0)
+	check_objective()
+	update_near()
+	# camera
+	var vs := get_viewport_rect().size
+	var sy := cos(deg_to_rad(VIEW_DEG))
+	var vt := tan(deg_to_rad(VIEW_DEG))
+	var focus: Vector2 = player.p - Vector2(0, GUN_H * vt) + (aim * 70.0 if player.aim else aim * 24.0)
+	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
+	world.scale = Vector2(ZOOM, ZOOM * sy)
+	world.position = (vs * 0.5 - cam * world.scale).round()
+	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
+	bg.size = vs
+	vox.view_tan = vt
+	if world.scale != baked_scale:
+		baked_scale = world.scale
+		floor_layer.bake(world.scale, vt)
+	vox.queue_redraw()
+	fx_node.queue_redraw()
+	hud.queue_redraw()
+
+func mouse_room() -> Vector2:
+	var m := get_viewport().get_mouse_position()
+	var q: Vector2 = (m - world.position) / world.scale
+	return q + Vector2(0, GUN_H * vox.view_tan)
+
+func step_player(dt: float):
+	var p: Vector2 = player.p
+	player.since_hit = float(player.since_hit) + dt
+	if float(player.since_hit) > SHIELD_DELAY:
+		player.shield = minf(g.personal.max_shield(), float(player.shield) + SHIELD_RATE * dt)
+	player.roll_cd = maxf(0.0, float(player.roll_cd) - dt)
+	player.cool = maxf(0.0, float(player.cool) - dt)
+	var gs := stats()
+	if float(player.reload) > 0.0:
+		player.reload = float(player.reload) - dt
+		if float(player.reload) <= 0.0:
+			player.ammo = int(gs.mag)
+	if not g.smoke:
+		var ma := mouse_room() - p
+		if ma.length() > 4.0:
+			aim = ma.normalized()
+	player.aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if float(player.roll) > 0.0:
+		player.roll = float(player.roll) - dt
+		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
+	else:
+		player.moving = dir.length() > 0.1
+		if player.moving:
+			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
+			var step: Vector2 = dir * sp * dt
+			p = move(p, step, 7.0)
+			player.walk = float(player.walk) + step.length()
+		player.face = aim.angle()
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not g.smoke:
+			fire()
+	player.p = p
+
+func _unhandled_input(e: InputEvent):
+	if dead or leaving or g == null:
+		return
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_SPACE:
+				roll()
+			KEY_R:
+				reload()
+			KEY_Q:
+				medpen()
+			KEY_E:
+				interact()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+				var i: int = e.keycode - KEY_1
+				if i < g.personal.st().guns.size():
+					g.personal.st().gun = i
+					player.ammo = int(stats().mag)
+					player.reload = 0.0
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			g.personal.cycle_gun(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+			player.ammo = int(stats().mag)
+			player.reload = 0.0
+
+func roll():
+	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0:
+		return
+	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
+	player.roll = ROLL_T
+	player.roll_cd = ROLL_CD
+
+func reload():
+	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag):
+		return
+	player.reload = float(stats().reload)
+	g.audio.play("clamp", Vector2.ZERO)
+
+func medpen() -> bool:
+	var s: Dictionary = g.personal.st()
+	if int(s.medpens) <= 0 or float(player.hp) >= g.personal.max_hp():
+		return false
+	s.medpens = int(s.medpens) - 1
+	player.hp = minf(g.personal.max_hp(), float(player.hp) + g.personal.MEDPEN_HEAL)
+	sparks.append({"p": player.p, "t": 0.5, "col": Color(0.4, 1.0, 0.5)})
+	g.audio.play("collect", Vector2.ZERO)
+	return true
+
+func fire() -> bool:
+	if float(player.cool) > 0.0 or float(player.reload) > 0.0:
+		return false
+	var gs := stats()
+	if int(player.ammo) <= 0:
+		reload()
+		return false
+	player.ammo = int(player.ammo) - 1
+	player.cool = 1.0 / float(gs.rate)
+	var spread: float = float(gs.spread) * (0.4 if player.aim else 1.0)
+	for k in range(int(gs.pellets)):
+		var a := aim.angle() + rng.randf_range(-spread, spread)
+		bullets.append({"p": player.p + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": float(gs.dmg), "player": true,
+			"life": float(gs.range) / BULLET_SPEED, "col": Color(gs.get("col", "#ffd27a"))})
+	g.audio.play("pulse", Vector2.ZERO, -6.0)
+	alert_near(player.p, HEAR_R)
+	if int(player.ammo) <= 0:
+		reload()
+	return true
+
+func alert_near(p: Vector2, r: float):
+	for e in enemies:
+		if not e.dead and e.state == "patrol" and e.p.distance_to(p) < r:
+			e.state = "fight"
+
+func hurt_player(dmg: float, from: Vector2):
+	if dead or float(player.roll) > 0.0:
+		return
+	dmg *= cover_mult(player.p, from) * (1.0 - g.personal.damage_cut())
+	player.since_hit = 0.0
+	var sh: float = minf(float(player.shield), dmg)
+	player.shield = float(player.shield) - sh
+	player.hp = float(player.hp) - (dmg - sh)
+	hurt_flash = 1.0
+	if float(player.hp) <= 0.0:
+		die()
+
+func die():
+	if dead:
+		return
+	dead = true
+	player.hp = 0.0
+	var where: String = g.ground.on_death()
+	g.audio.play("explode", Vector2.ZERO)
+	if g.get("scenes") != null:
+		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": "Gravelock" if where == "prison" else "You were knocked out"})
+
+# ------------------------------------------------------------- enemies
+
+func sees(e: Dictionary) -> bool:
+	return e.p.distance_to(player.p) < SEE_R and los(e.p, player.p)
+
+func step_enemy(e: Dictionary, dt: float):
+	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
+	e.cool = float(e.cool) - dt
+	var melee: bool = float(foe.rate) <= 0.0
+	e.moving = false
+	if dead:
+		return
+	if e.state == "patrol":
+		if sees(e) or alarm:
+			e.state = "fight"
+			g.audio.play("alert", Vector2.ZERO, -8.0)
+			alert_near(e.p, 220.0)
+		else:
+			e.wait = float(e.wait) - dt
+			if float(e.wait) <= 0.0:
+				var r: Rect2i = rooms[int(e.room)]
+				e.to = Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T)
+				e.wait = rng.randf_range(2.0, 5.0)
+			walk_to(e, e.to, float(foe.speed) * 0.5, dt)
+			return
+	var d: Vector2 = player.p - e.p
+	var see := sees(e)
+	if melee:
+		walk_to(e, player.p, float(foe.speed), dt)
+		if d.length() < float(foe.range) + 6.0 and float(e.cool) <= 0.0:
+			e.cool = 0.8
+			hurt_player(float(e.dmg), e.p)
+		return
+	e.flank = float(e.flank) - dt
+	# pick a spot: behind cover from you, or a flank now and then
+	if float(e.flank) <= 0.0 or e.to.distance_to(e.p) < 4.0 and not see:
+		e.flank = rng.randf_range(5.0, 9.0)
+		e.to = flank_spot(e) if rng.randf() < 0.35 else cover_spot(e)
+	if see and float(e.cool) <= 0.0 and d.length() < float(foe.range):
+		e.cool = 1.0 / float(foe.rate) * rng.randf_range(0.8, 1.4)
+		e.face = d.angle()
+		var a := d.angle() + rng.randf_range(-0.12, 0.12)
+		bullets.append({"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
+			"life": float(foe.range) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")})
+	elif not see:
+		e.to = player.p if e.to.distance_to(e.p) < 6.0 else e.to
+	walk_to(e, e.to, float(foe.speed), dt)
+	if see:
+		e.face = d.angle()
+
+func walk_to(e: Dictionary, to: Vector2, sp: float, dt: float):
+	var d: Vector2 = to - e.p
+	if d.length() < 4.0:
+		return
+	var np := move(e.p, d.normalized() * sp * dt, 6.0)
+	if np.distance_to(e.p) < sp * dt * 0.3:
+		e.to = e.p + Vector2.from_angle(rng.randf() * TAU) * 40.0
+	e.walk = float(e.walk) + np.distance_to(e.p)
+	e.face = d.angle()
+	e.p = np
+	e.moving = true
+
+## A spot behind the nearest cover, on the side away from you.
+func cover_spot(e: Dictionary) -> Vector2:
+	var best: Vector2 = e.p
+	var bd := 240.0
+	for c in covers:
+		var cc: Vector2 = c.get_center()
+		var dd: float = cc.distance_to(e.p)
+		if dd < bd:
+			var away: Vector2 = (cc - player.p).normalized()
+			var spot: Vector2 = cc + away * (maxf(c.size.x, c.size.y) * 0.5 + 12.0)
+			if not blocked(spot, 6.0):
+				bd = dd
+				best = spot
+	return best
+
+## Swing round your side.
+func flank_spot(e: Dictionary) -> Vector2:
+	var d: Vector2 = player.p - e.p
+	var side := d.orthogonal().normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+	var spot: Vector2 = player.p - d.normalized() * 110.0 + side * 120.0
+	return spot if not blocked(spot, 6.0) else cover_spot(e)
+
+func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
+	e.hp = float(e.hp) - dmg * cover_mult(e.p, from)
+	e.hit = 1.0
+	if e.state == "patrol":
+		e.state = "fight"
+	if float(e.hp) <= 0.0:
+		e.dead = true
+		g.audio.play("break", Vector2.ZERO)
+		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
+		# they sometimes drop a few credits
+		if rng.randf() < 0.5:
+			var c := rng.randi_range(20, 60) * int(mission.tier)
+			g.S.credits = float(g.S.credits) + c
+			loot_log.append("%d CR" % c)
+
+func step_bullets(dt: float):
+	for b in bullets:
+		var np: Vector2 = b.p + b.v * dt
+		b.life = float(b.life) - dt
+		if not los(b.p, np):
+			b.life = -1.0
+			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
+			continue
+		if b.player:
+			for e in enemies:
+				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
+					hurt_enemy(e, float(b.dmg), player.p)
+					b.life = -1.0
+					break
+		elif Geometry2D.get_closest_point_to_segment(player.p, b.p, np).distance_to(player.p) < 9.0:
+			hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0)
+			b.life = -1.0
+		b.p = np
+	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
+
+# ------------------------------------------------------------- objective
+
+func alive() -> int:
+	var n := 0
+	for e in enemies:
+		if not e.dead:
+			n += 1
+	return n
+
+func check_objective():
+	if objective.done:
+		return
+	match str(objective.kind):
+		"clear":
+			objective.done = alive() == 0
+		"bounty":
+			for e in enemies:
+				if e.boss and e.dead:
+					objective.done = true
+		"core", "vault":
+			objective.done = objective.taken
+		"rescue":
+			objective.done = crew.following and crew.p.distance_to(exit_p) < 60.0
+	if objective.done:
+		g.audio.play("contract", Vector2.ZERO)
+
+func objective_text() -> String:
+	var done: bool = objective.done or (str(objective.kind) in ["core", "vault"] and objective.taken)
+	if done:
+		return "Done: return to the airlock (E) to finish the contract"
+	match str(objective.kind):
+		"clear":
+			return "Clear the station: %d hostiles left" % alive()
+		"bounty":
+			return "Take down %s" % str(mission.get("boss", "the boss"))
+		"core":
+			return "Find the data core and take it (E)"
+		"vault":
+			return "Find the vault and crack it (E)"
+		"rescue":
+			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (E to free them)"
+	return ""
+
+func update_near():
+	near = null
+	prompt = ""
+	var p: Vector2 = player.p
+	if p.distance_to(exit_p) < 40.0:
+		near = {"kind": "exit"}
+		prompt = "[E] Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
+		return
+	for c in crates:
+		if not c.open and p.distance_to(c.p) < 30.0:
+			near = {"kind": "crate", "c": c}
+			prompt = "[E] Open the %s" % ("vault" if c.rare else "crate")
+			return
+	if not objective.taken and str(objective.kind) in ["core", "vault"] and p.distance_to(objective.p) < 34.0:
+		near = {"kind": "objective"}
+		prompt = "[E] Take the data core" if objective.kind == "core" else "[E] Crack the vault"
+		return
+	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
+		near = {"kind": "crew"}
+		prompt = "[E] Free the crew"
+
+func interact():
+	if near == null:
+		return
+	match str(near.kind):
+		"exit":
+			leave()
+		"crate":
+			open_crate(near.c)
+		"objective":
+			objective.taken = true
+			if objective.kind == "vault":
+				vault_loot()
+			g.ground.crime(mission)
+			raise_alarm()
+		"crew":
+			crew.following = true
+			g.notify("The crew is following you: get them to the airlock", Color("#8fe07a"))
+
+## Taking the prize trips the alarm: everyone hunts you and more arrive.
+func raise_alarm():
+	alarm = true
+	for e in enemies:
+		if not e.dead:
+			e.state = "fight"
+	for k in range(2 + int(mission.tier)):
+		spawn_enemy(exit_p + Vector2(rng.randf_range(-40, 40), rng.randf_range(-20, 20)), start_room).state = "fight"
+	g.audio.play("alert", Vector2.ZERO)
+
+func roll_rarity(bonus := 0) -> int:
+	var r := rng.randf() * 100.0 - 6.0 * (int(mission.tier) + bonus)
+	if r < 2.0:
+		return 3
+	if r < 10.0:
+		return 2
+	if r < 32.0:
+		return 1
+	return 0
+
+func open_crate(c: Dictionary):
+	c.open = true
+	g.audio.play("collect", Vector2.ZERO)
+	var cr := rng.randi_range(80, 300) * int(mission.tier)
+	g.S.credits = float(g.S.credits) + cr
+	var got := ["%d CR" % cr]
+	if rng.randf() < 0.4 and int(g.personal.st().medpens) < g.personal.MEDPEN_MAX:
+		g.personal.st().medpens = int(g.personal.st().medpens) + 1
+		got.append("health shot")
+	if rng.randf() < 0.35 or c.rare:
+		var keys := ["pistol", "smg", "rifle", "shotgun"]
+		var rar := roll_rarity(2 if c.rare else 0)
+		var k: String = "energy" if rar >= 2 and rng.randf() < 0.4 else keys[rng.randi() % keys.size()]
+		g.personal.add_gun(k, rar)
+		got.append(g.personal.gun_name({"key": k, "r": rar}))
+	if c.rare:
+		vault_loot()
+	loot_log.append_array(got)
+	g.notify("Found: " + ", ".join(got), Color("#ffcf4a"))
+
+## Relic gear only vaults and bosses carry.
+func vault_loot():
+	var pool := [["helmet", "bounty"], ["helmet", "relic"], ["torso", "stealth"]]
+	var pick: Array = pool[rng.randi() % pool.size()]
+	if g.personal.owns(pick[0], pick[1]):
+		g.personal.add_gun("energy", 3)
+		loot_log.append("Relic Voidcaster")
+	else:
+		g.personal.grant(pick[0], pick[1])
+		var cat: Dictionary = g.personal.catalogue(pick[0])
+		loot_log.append(str(cat.get(pick[1], {}).get("name", pick[1])))
+
+func leave():
+	if leaving:
+		return
+	var note := ""
+	if objective.done:
+		if not loot_log.is_empty():
+			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
+		g.ground.complete(note)
+	leaving = true
+	if g.get("scenes") != null:
+		g.scenes.exit({"exit_label": "UNDOCKING", "exit_sub": str(mission.site)})
+
+# ------------------------------------------------------------- draw
+
+func visible_at(p: Vector2, r: float) -> bool:
+	return view_rect.grow(r).has_point(p)
+
+func tint(slot: int) -> Color:
+	return Color(float(slot) / 255.0, 0, 0, 1)
+
+func draw_statics(v):
+	for st in statics:
+		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
+
+func frame(base: String, e: Dictionary) -> String:
+	if not e.moving:
+		return base + "_aim" if e.state == "fight" else base + "_idle"
+	return base + ("_walk0" if int(float(e.walk) / 9.0) % 2 == 0 else "_walk1")
+
+func draw_room(v):
+	for pr in props:
+		if visible_at(pr[1], 60.0):
+			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+	for c in crates:
+		if visible_at(c.p, 40.0):
+			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
+			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), 0.0, c.p.y)
+			if not c.open:
+				v.add_light(c.p, 20.0, 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
+	if str(objective.kind) == "core" and not objective.taken:
+		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
+		if v.has_sprite("vx_holo_range"):
+			v.put("vx_holo_range", objective.p, t * 1.5, 0.8, Color(0, 0, 0, 1), 14.0 + sin(t * 2.0) * 1.5, objective.p.y + 0.2)
+		v.add_light(objective.p, 20.0, 80.0, Color(0.4, 0.9, 1.0), 1.0)
+	if str(objective.kind) == "vault":
+		v.put("vx_int_loot_crate_rare", objective.p, 0.0, 2.0, Color(0, 0, 0, 1), 0.0, objective.p.y)
+		if not objective.taken:
+			v.add_light(objective.p, 24.0, 90.0, Color(0.8, 0.4, 1.0), 1.0)
+	var mdl := str(foe.model)
+	for e in enemies:
+		if not visible_at(e.p, 30.0):
+			continue
+		if e.dead:
+			continue
+		var tn := Color(0, 0, 0.6 * float(e.hit), 1)
+		v.put(frame(mdl, e), e.p, e.face, 1.25 if e.boss else 1.0, tn, 0.0, e.p.y + 0.1)
+	if not crew.is_empty():
+		var cm := "vx_chr_crew"
+		v.put(cm, crew.p, crew.face, 1.0, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1)
+	if not dead:
+		var pose := "aim"
+		if player.moving and float(player.roll) <= 0.0:
+			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
+		var lift := 0.0
+		if float(player.roll) > 0.0:
+			lift = sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
+	# lights
+	var ls := lamps.duplicate()
+	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
+	for i in range(mini(6, ls.size())):
+		v.add_light(ls[i], 50.0, 200.0, Color(1.0, 0.75, 0.55), 0.7)
+	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), 0.5)
+	v.add_light(exit_p, 30.0, 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
+	var nb := 0
+	for b in bullets:
+		if nb < 10 and visible_at(b.p, 20.0):
+			v.add_light(b.p, GUN_H, 40.0, b.col, 0.8)
+			nb += 1
+
+## Bullets, muzzle sparks and the aim line, over the voxels (room space,
+## lifted to gun height).
+func draw_fx():
+	var lift := Vector2(0, -GUN_H * vox.view_tan)
+	for b in bullets:
+		var tail: Vector2 = b.p - b.v.normalized() * 14.0
+		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
+	for s in sparks:
+		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
+	if player.aim and not dead:
+		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	for e in enemies:
+		if not e.dead and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
+			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
+			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
+			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+
+func draw_hud():
+	var UI = g.ui
+	var font: Font = UI.ui_bold if UI.get("ui_bold") != null else ThemeDB.fallback_font
+	var vs := get_viewport_rect().size
+	# top: contract and objective
+	hud.draw_string(font, Vector2(20, 30), str(mission.name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+	hud.draw_string(font, Vector2(20, 50), objective_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#ffcf4a") if objective.done else Color("#a7e2d6"))
+	# bottom left: health, shield, gun
+	var x := 20.0
+	var y := vs.y - 70.0
+	var mh: float = g.personal.max_hp()
+	hud.draw_rect(Rect2(x, y, 220, 12), Color(0, 0, 0, 0.6))
+	hud.draw_rect(Rect2(x, y, 220.0 * clampf(float(player.hp) / mh, 0.0, 1.0), 12), Color("#ff5a4a"))
+	hud.draw_string(font, Vector2(x + 4, y + 10), "HP %d / %d" % [int(player.hp), int(mh)], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+	var ms: float = g.personal.max_shield()
+	if ms > 0.0:
+		hud.draw_rect(Rect2(x, y - 10, 220, 6), Color(0, 0, 0, 0.6))
+		hud.draw_rect(Rect2(x, y - 10, 220.0 * float(player.shield) / ms, 6), Color("#4ac8ff"))
+	var gd: Dictionary = g.personal.gun()
+	var rc: Color = Color(g.personal.RARITY_COL[int(gd.get("r", 0))])
+	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
+	hud.draw_string(font, Vector2(x, y + 32), "%s   %s" % [g.personal.gun_name(gd), ammo], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rc)
+	hud.draw_string(font, Vector2(x, y + 50), "Health shots %d  ·  Q heal  ·  Space roll  ·  R reload  ·  RMB aim  ·  1-5 guns" % int(g.personal.st().medpens), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	if prompt != "":
+		hud.draw_string(font, Vector2(vs.x * 0.5 - 140, vs.y * 0.5 + 70), prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+	# crosshair
+	var m := get_viewport().get_mouse_position()
+	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
+	if hurt_flash > 0.0:
+		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
+
+## For tests: aim at a point and fire one shot.
+func shoot_at(p: Vector2) -> bool:
+	aim = (p - player.p).normalized()
+	player.cool = 0.0
+	return fire()

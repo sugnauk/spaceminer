@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path godot -s res://tools/voxel_sheet.gd -- out.png name1,name2 [zooms]
 ## Writes out_z<zoom>.png for each zoom (default 1,2.5).
 
-const Voxel = preload("res://src/voxel.gd")
+const Voxel = preload("res://src/art/voxel.gd")
 
 var names: PackedStringArray
 var out := "/tmp/voxel_sheet.png"

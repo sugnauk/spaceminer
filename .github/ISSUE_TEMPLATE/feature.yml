@@ -1,0 +1,27 @@
+name: Feature or change
+description: Something new for the game, or a change to how it works
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first so the same feature isn't built twice. Add an `area:` label after creating it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: What the player gets, in a few sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: input
+    id: files
+    attributes:
+      label: Likely files
+      description: Helps spot overlap with other work. See the code map in CONTRIBUTING.md.

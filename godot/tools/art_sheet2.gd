@@ -1,6 +1,6 @@
 extends SceneTree
 ## Contact sheet for generated art (rocks, damage stages, planets, nebula).
-const P = preload("res://src/procgen.gd")
+const P = preload("res://src/galaxy/procgen.gd")
 func _initialize():
 	var out = OS.get_cmdline_user_args()[0]
 	var sheet = Image.create(1400, 1000, false, Image.FORMAT_RGBA8)

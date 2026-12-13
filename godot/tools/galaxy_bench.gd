@@ -5,7 +5,7 @@ func _init():
 	var args := OS.get_cmdline_user_args()
 	var total := int(args[0]) if args.size() > 0 else 25
 	var seeds := int(args[1]) if args.size() > 1 else 5
-	var db = load("res://src/db.gd").new()
+	var db = load("res://src/core/db.gd").new()
 	for s in range(seeds):
 		var t0 := Time.get_ticks_usec()
 		db.galaxy_seed = -1

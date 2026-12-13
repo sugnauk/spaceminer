@@ -36,14 +36,14 @@ jobs:
         run: godot --headless --path godot --editor --import --quit
       - name: Compile every script
         run: |
-          for f in godot/game.gd godot/src/*.gd; do
+          for f in godot/game.gd $(find godot/src -name "*.gd" | sort); do
             out=$(timeout 60 godot --headless --path godot --check-only --script "res://${f#godot/}" 2>&1)
             if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out"; exit 1; fi
           done
       - name: Run automated test suite
         run: timeout 600 godot --headless --path godot -- --smoke
       - name: Stamp build version
-        run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/build_info.gd
+        run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/core/build_info.gd
       - name: Export Windows, Linux and Web
         run: |
           mkdir -p godot/build/windows godot/build/linux godot/build/web
