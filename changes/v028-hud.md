@@ -1,0 +1,15 @@
+bump: minor
+- New Visor HUD in flight: shield and hull gauges curve round the left of your ship, energy and heat round the right, with power pips underneath and your speed and flight mode above.
+- Prefer the old layout? Settings > Display > Flight HUD switches back to a compact corner card.
+- A target box now brackets the nearest hostile with its name, faction, distance, hull and shield, and a ring that fills as your missile locks on.
+- Your wanted level is a crimestat chip under the location (five pips, plus any fine, bounty or prison time) instead of a red text line.
+- Objectives (contracts, goals and the tutorial step) sit top-left; credits, the radar and notifications sit top-right, with a weapon block bottom-right and a cargo and fuel strip at the bottom.
+- A prompt line bottom-left shows Wristlink, Map, Commands and whatever you can do right now, with live key chips you can also click.
+- Gravelock prison is a card now. It opens when you are jailed and folds into the crimestat chip, and the comms key (Enter) brings it back.
+- The black market is now a comms panel (Enter near an Outer Rim fence) instead of buttons in the middle of the HUD.
+- Out of fuel and Ship destroyed are proper danger cards, and a controller can reach their buttons.
+- Travel events arrive as a comms card. Answers are rebindable (Comms: answer / ignore under Flight in Controls), and on a controller B takes the choice the timer won't make for you.
+- Level-up and recipe cards use the new reward card, and reward toasts join the one notification stack.
+- New Suit HUD on foot (home base, hangar, trade exchange and derelict boarding): a place chip, credits, a crimestat chip, vitals (health, armour, meal buff, health shots), and one floating prompt over whatever you can use.
+- Derelict boarding shows your contract, gun, ammo and squad in the Suit HUD in place of the old plain-text readout, and docking steps show in the hangar's objective panel.
+- Airlock transitions use the game's own fonts.

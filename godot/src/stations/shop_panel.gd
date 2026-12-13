@@ -22,6 +22,7 @@ var floor_lbl: Label
 var way_lbls: Array = []        # one per wayfinding pylon
 var extra_lbls: Array = []      # [label, room point, height, floor]: arcade, sales hall
 var banner: Label
+var suit                        # the Suit HUD (src/ui/suit_hud.gd, v0.28): place, credits, vitals
 var veil: ColorRect
 var shown = null
 var nope_t := 0.0
@@ -74,6 +75,11 @@ func _init(game, r):
 		hint.add_child(UI.lbl(part[1] + "   ", 8, UI.C_DIM))
 	hint.position = Vector2(18, 0)
 	add_child(hint)
+	# v0.28: the Suit HUD carries the place, credits and routes instead
+	header.visible = false
+	hint.visible = false
+	suit = preload("res://src/ui/suit_hud.gd").new(g)
+	add_child(suit)
 	# neon brand signs over each shop bay
 	for zi in range(Items.ZONES.size()):
 		var z: Dictionary = Items.ZONES[zi]
@@ -228,6 +234,7 @@ func refresh():
 	var f: int = room.fl
 	var fd: Dictionary = room.FLOORS[f]
 	floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), str(fd.name), str(fd.sub)]
+	suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), str(fd.name).capitalize(), str(fd.sub)])
 	for i in range(zone_lbls.size()):
 		var tag: Array = room.zone_tag(i)
 		var sp: Vector2 = room.to_screen(tag[0], tag[1])

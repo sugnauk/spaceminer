@@ -1,11 +1,27 @@
 extends CanvasLayer
-## Travel event card (v0.26): the prompt for a travel event (distress call,
-## interdiction, derelict, meteor storm) with its two choices and the time
-## left to answer, then a compact status line while the event runs. Sits
-## top-centre under the location title. Enter answers yes, Backspace no.
+## Travel event comms card (v0.26, restyled v0.28): the prompt for a travel
+## event (distress call, interdiction, derelict, meteor storm) with its two
+## choices and the time left to answer, then a compact status line while the
+## event runs. It is the visor's comms card: top-centre under the location,
+## the HUD kit's choice card with the same key chips as the prompt line.
+##
+## The answers are rebindable actions (Settings > Controls > Flight):
+##   comms_yes  Enter / pad B   answer, fight, mark it, ride it out
+##   comms_no   Backspace       ignore, escape, fly out
+## With no event asking, comms_yes opens what the visor offers instead (the
+## black market or the prison card: hud.gd comms_target()).
+## Pad B is the only pad button free in flight, so comms_no has no pad
+## default: on a pad B takes the choice the timer would not make (answer a
+## beacon or mark a wreck; escape an interdiction or fly out of a storm),
+## and letting the timer run out takes the other. Bind a pad button to
+## comms_no and B goes back to plain "yes".
 ## The rules live in src/flight/travel_events.gd (g.travel_events.prompt()).
 
 const Style = preload("res://src/ui/ui_style.gd")
+const Kit = preload("res://src/ui/hud_kit.gd")
+
+const YES := "comms_yes"
+const NO := "comms_no"
 
 var g
 var root: Control
@@ -23,49 +39,64 @@ func _init(game):
 	layer = 6
 	name = "EventPrompt"
 
+## The two answer actions, registered with the key map so they show (and
+## rebind) under Flight in Settings > Controls.
+func register_actions():
+	if g.get("controls") == null:
+		return
+	if not g.controls.by_id.has(YES):
+		g.controls.register(YES, "Comms: answer / fight / accept (travel events, black market, prison)", "Flight", "flight", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B])
+	if not g.controls.by_id.has(NO):
+		g.controls.register(NO, "Comms: ignore / escape / fly out (travel events)", "Flight", "flight", [KEY_BACKSPACE], [], {"pad": YES})
+
 func _ready():
+	register_actions()
 	root = Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if g.ui != null and g.ui.get("theme_res") != null:
 		root.theme = g.ui.theme_res
 	add_child(root)
-	card = PanelContainer.new()
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(card)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	card.add_child(vb)
-	title = g.ui.lbl("", 16, Color.WHITE)
-	if g.ui.ui_caps != null:
-		title.add_theme_font_override("font", g.ui.ui_caps)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(title)
-	body = g.ui.wrap_lbl("", 8, g.ui.C_TEXT, 320.0)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(body)
+	var c := Kit.Card.new(g.ui, "choice", 360.0)
+	card = c
+	title = c.title
+	title.add_theme_font_size_override("font_size", g.ui.fs(16))
+	body = c.body
 	timer = ProgressBar.new()
 	timer.show_percentage = false
-	timer.custom_minimum_size = Vector2(320, 4)
+	timer.custom_minimum_size = Vector2(360, 4)
 	timer.max_value = 1.0
 	timer.step = 0.0
-	vb.add_child(timer)
-	row = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
-	vb.add_child(row)
-	yes_btn = Button.new()
-	yes_btn.focus_mode = Control.FOCUS_NONE
-	yes_btn.pressed.connect(func(): _answer(true))
-	row.add_child(yes_btn)
-	no_btn = Button.new()
-	no_btn.focus_mode = Control.FOCUS_NONE
-	no_btn.pressed.connect(func(): _answer(false))
-	row.add_child(no_btn)
+	c.box.add_child(timer)
+	c.box.move_child(timer, c.row.get_index())
+	row = c.row
+	yes_btn = c.add_button("", func(): _answer(true), true)
+	no_btn = c.add_button("", func(): _answer(false))
+	root.add_child(card)
 	card.hide()
 
 func _answer(yes: bool):
 	if g.travel_events.answer(yes) and g.audio != null:
 		g.audio.play("tick", Vector2.ZERO)
+
+## "[Enter]" / "[B]" for an answer, or "" when it has no key on this device.
+func chip(action: String) -> String:
+	if g.get("controls") == null or not g.controls.by_id.has(action):
+		return ""
+	var k: String = g.controls.label(action)
+	return "" if k == "—" or k == "" else "  [" + k + "]"
+
+## True while a pad shows prompts and comms_no has no pad button of its own:
+## B then takes the choice the timer would not make.
+func pad_split() -> bool:
+	if g.get("controls") == null or g.controls.shown_device() != "pad":
+		return false
+	return g.controls.bindings(NO, "pad").is_empty()
+
+## The answer pad B gives: the opposite of what running out the timer does
+## (travel_events.gd: an ambush or storm defaults to yes, the rest to no).
+func pad_answer() -> bool:
+	var ev: Dictionary = g.travel_events.ev if g.get("travel_events") != null else {}
+	return not (str(ev.get("kind", "")) in ["ambush", "storm"])
 
 func _process(_dt: float):
 	if g.S.is_empty() or g.get("travel_events") == null:
@@ -82,32 +113,46 @@ func _process(_dt: float):
 	root.size = get_viewport().get_visible_rect().size / s
 	var asking := float(p.left) >= 0.0
 	var col: Color = p.col
-	var key := "%s|%s|%s" % [str(p.title), str(asking), col.to_html()]
+	var dev: String = g.controls.shown_device() if g.get("controls") != null else "kb"
+	var key := "%s|%s|%s|%s" % [str(p.title), str(asking), col.to_html(), dev]
 	if key != sig:
 		sig = key
-		card.add_theme_stylebox_override("panel", Style.panel(col, 10.0))
-		title.text = str(p.title)
-		title.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.3))
-		yes_btn.text = "%s  [Enter]" % str(p.yes)
-		no_btn.text = "%s  [Backspace]" % str(p.no)
-	body.text = str(p.body)
+		(card as Kit.Card).set_variant("choice", col)
+		(card as Kit.Card).set_text("COMMS  ·  INCOMING" if asking else "COMMS", str(p.title), str(p.body))
+		var pad_yes: bool = pad_answer()
+		if pad_split():
+			yes_btn.text = str(p.yes) + (chip(YES) if pad_yes else "")
+			no_btn.text = str(p.no) + ("" if pad_yes else chip(YES))
+		else:
+			yes_btn.text = str(p.yes) + chip(YES)
+			no_btn.text = str(p.no) + chip(NO)
+	if body.text != str(p.body):
+		body.text = str(p.body)
 	row.visible = asking
 	timer.visible = asking
 	if asking:
 		timer.value = float(p.left) / float(g.travel_events.PROMPT_TIME)
 	card.show()
 	card.reset_size()
-	card.position = Vector2(round((root.size.x - card.size.x) * 0.5), 92.0)
+	card.position = Vector2(round((root.size.x - card.size.x) * 0.5), 112.0)
 
 func _unhandled_input(event):
-	if not card.visible or not row.visible:
-		return
 	if g.ui != null and g.ui.blocking():
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-			_answer(true)
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_BACKSPACE:
-			_answer(false)
-			get_viewport().set_input_as_handled()
+	if g.get("controls") == null or g.controls.on_foot():
+		return
+	if not (event is InputEventKey or event is InputEventJoypadButton):
+		return
+	var yes: bool = g.controls.by_id.has(YES) and event.is_action_pressed(YES) and not event.is_echo()
+	var no: bool = g.controls.by_id.has(NO) and event.is_action_pressed(NO) and not event.is_echo()
+	if not yes and not no:
+		return
+	if card.visible and row.visible:
+		if yes and event is InputEventJoypadButton and pad_split():
+			_answer(pad_answer())
+		else:
+			_answer(yes)
+		get_viewport().set_input_as_handled()
+	elif yes and g.ui.get("w_hud") != null and g.ui.w_hud.comms_target() != "":
+		g.ui.w_hud.open_comms()
+		get_viewport().set_input_as_handled()

@@ -697,12 +697,7 @@ func draw(dr, _wi: int):
 		for j in range(4):
 			var fp := p - Vector2.from_angle(face + (j - 1.5) * 0.5) * (20.0 + k * 90.0)
 			ci.draw_rect(Rect2(fp - Vector2(2, 2), Vector2(4, 4)), Color(1.0, 0.8, 0.4, flare_t / FLARE_TIME))
-	if lock_id >= 0:
-		var t: Dictionary = g.combat.find(g.S.worlds[int(g.S.current)], lock_id)
-		if not t.is_empty():
-			var r := lerpf(40.0, 18.0, clampf(lock_t / MISSILE_LOCK, 0.0, 1.0))
-			var c := Color("#ff5a4a") if locked() else Color("#ffd27a")
-			ci.draw_arc(t.p, r, 0, TAU, 20, c, lw)
+	# the missile lock ring is drawn by the visor's target box (src/ui/visor.gd)
 
 ## One line for the HUD: shields, power and ordnance.
 func hud_line() -> String:

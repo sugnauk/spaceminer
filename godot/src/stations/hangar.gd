@@ -33,6 +33,7 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
@@ -1204,10 +1205,13 @@ class Stars extends Node2D:
 			var p := Vector2(fposmod(q.x * vs.x + drift.x, vs.x), fposmod(q.y * vs.y + drift.y, vs.y))
 			draw_circle(p, float(s[1]), Color(0.8, 0.88, 1.0, float(s[2])))
 
-## Bay numbers, the docking card while landing, the prompt for what you're at.
+## Bay numbers and lift signs in the world; the place chip, the docking
+## steps and the prompt are on the Suit HUD (src/ui/suit_hud.gd, v0.28).
 class Hud extends Control:
 	var room
 	var font: Font
+	var suit
+	var suit_t := 1.0
 	func _init(r):
 		room = r
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1215,9 +1219,44 @@ class Hud extends Control:
 		font = ThemeDB.fallback_font
 		if r.g != null and r.g.get("ui") != null and r.g.ui.get("ui_caps") != null:
 			font = r.g.ui.ui_caps
+			suit = preload("res://src/ui/suit_hud.gd").new(r.g)
+			add_child(suit)
+
+	func _process(dt: float):
+		suit_t += dt
+		if suit == null or suit_t < 0.1:
+			return
+		suit_t = 0.0
+		var g = room.g
+		var where: String = "Docking arm A" if room.external else ("Pad 0%d" if room.size == "S_pad" else "Bay 0%d") % (room.bay + 1)
+		suit.set_place(str(room.opts.get("label", "EXCHANGE")) + "  ·  " + str(room.spec.name), "%s  ·  %s" % [where, str(g.db.hull(int(g.S.hull_id)).name)])
+		if room.arrive >= 0.0:
+			var steps: Array = room.Dock.dock_steps(room.bay)
+			var lines: Array = []
+			for i in range(steps.size()):
+				var st0: float = steps[i][1]
+				var st1: float = steps[i + 1][1] if i + 1 < steps.size() else 1.0
+				var done: bool = room.arrive >= st1 or i == 0
+				var cur: bool = room.arrive >= st0 and not done
+				lines.append([("✓  " if done else ("›  " if cur else "·  ")) + str(steps[i][0]), Style.GOOD if done else (Color.WHITE if cur else Style.DIM)])
+			suit.set_objective("DOCKING  ·  " + str(room.opts.get("label", "HANGAR")), lines)
+			suit.set_prompt("")
+			return
+		suit.set_objective("", [])
+		var msg := ""
+		if room.launch >= 0.0:
+			msg = "Launching  ·  bay door open"
+		elif g.get("damage") != null and g.damage.busy():
+			msg = "Repairing…  %d%%" % int(g.damage.fix_progress() * 100.0)
+		elif room.player.seated:
+			msg = g.controls.fill("{interact} Leave pilot seat   {launch} Launch")
+		elif room.near is Dictionary:
+			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+				"lift": "{interact} Lift to the concourse", "board": "{interact} Board and launch"}.get(str(room.near.kind), "")
+			msg = g.controls.fill(msg)
+		suit.set_prompt(msg)
 
 	func _draw():
-		var f := ThemeDB.fallback_font
 		for b in range(room.BAYS):
 			if room.external:
 				break
@@ -1231,43 +1270,7 @@ class Hud extends Control:
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))
 		var lp: Vector2 = room.to_screen(room.LIFT_P * room.T, 30.0)
 		draw_string(font, lp + Vector2(-60, -10), "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.5, 0.95, 1.0))
-		var vs := get_viewport_rect().size
 		if room.arrive >= 0.0:
-			_card(f, room.arrive)
 			return
-		if room.ship != null and room.arrive < 0.0 and room.launch < 0.0 and room.g.get("damage") != null:
-			room.g.damage.draw_hangar_fx(self, room, f)
-		var msg := ""
-		if room.launch >= 0.0:
-			msg = "Launching  ·  bay door open"
-		elif room.g.get("damage") != null and room.g.damage.busy():
-			msg = "Repairing…  %d%%" % int(room.g.damage.fix_progress() * 100.0)
-		elif room.player.seated:
-			msg = room.g.controls.fill("{interact} Leave pilot seat     {launch} Launch")
-		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
-				"lift": "{interact} Lift to the concourse", "board": "{interact} Board and launch"}.get(str(room.near.kind), "")
-			msg = room.g.controls.fill(msg)
-		else:
-			msg = room.g.controls.label("move") + " walk"
-		var w := 380.0
-		draw_rect(Rect2(vs.x * 0.5 - w * 0.5, vs.y - 64, w, 32), Color(0.02, 0.04, 0.07, 0.85))
-		draw_rect(Rect2(vs.x * 0.5 - w * 0.5, vs.y - 64, w, 32), Color(0.4, 0.9, 1.0, 0.8), false, 1.5)
-		draw_string(f, Vector2(vs.x * 0.5 - w * 0.5, vs.y - 42), msg, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Color.WHITE)
-		draw_string(font, Vector2(18, 32), str(room.opts.get("label", "EXCHANGE")) + "  ·  " + str(room.spec.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffb347"))
-		draw_string(f, Vector2(18, 52), ("%s  ·  %s" % ["Docking arm A" if room.external else ("Pad 0%d" if room.size == "S_pad" else "Bay 0%d") % (room.bay + 1), str(room.g.db.hull(int(room.g.S.hull_id)).name)]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 0.8, 0.9))
-
-	func _card(f: Font, a: float):
-		var steps: Array = room.Dock.dock_steps(room.bay)
-		var bx := Rect2(18, 18, 380, 30 + steps.size() * 24)
-		draw_rect(bx, Color(0.02, 0.04, 0.07, 0.88))
-		draw_rect(bx, Color(1.0, 0.7, 0.3, 0.9), false, 1.5)
-		draw_string(f, Vector2(30, 40), "DOCKING  ·  " + str(room.opts.get("label", "HANGAR")), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#ffb347"))
-		for i in range(steps.size()):
-			var st0: float = steps[i][1]
-			var st1: float = steps[i + 1][1] if i + 1 < steps.size() else 1.0
-			var done: bool = a >= st1 or i == 0
-			var cur: bool = a >= st0 and not done
-			var mark := "✓" if done else ("›" if cur else "·")
-			var col := Color(0.55, 0.95, 0.6) if done else (Color.WHITE if cur else Color(0.5, 0.55, 0.65))
-			draw_string(f, Vector2(32, 66 + i * 24), mark + "  " + str(steps[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+		if room.ship != null and room.launch < 0.0 and room.g != null and room.g.get("damage") != null:
+			room.g.damage.draw_hangar_fx(self, room, room.g.ui.ui_bold if room.g.get("ui") != null else font)

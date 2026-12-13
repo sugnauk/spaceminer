@@ -2,13 +2,15 @@ extends CanvasLayer
 ## Reward and crafting layer, above the HUD (its own CanvasLayer):
 ## - the crafting bench (X): materials, a 3x3 grid, the output slot and the
 ##   recipe book, Minecraft style;
-## - level-up, new-recipe and new-tier cards with a burst of rays;
-## - short stacked reward toasts;
-## - a small goal line and corp level bar, drawn only while the HUD has no
-##   tracker of its own (the neon HUD reads g.goals.tracker_lines()).
+## - level-up, new-recipe and new-tier cards (the HUD kit's reward card,
+##   hud_kit.gd) with a burst of rays;
+## - reward toasts, which go into the one notification stack (ui.notify).
+## v0.28: the fallback MiniTracker is gone; the visor's objective tracker
+## reads g.goals.tracker_lines() itself.
 ## Data and rules live in goals.gd.
 
 const Style = preload("res://src/ui/ui_style.gd")
+const Kit = preload("res://src/ui/hud_kit.gd")
 
 var g
 var root: Control
@@ -16,8 +18,6 @@ var bench: PanelContainer
 var card: PanelContainer
 var card_t := 0.0
 var burst: Control
-var toast_box: VBoxContainer
-var mini: Control
 var held := -1                  # material picked up for the grid
 var cells: Array = []           # 9 resource indices (-1 empty)
 var needs: Array = []           # per-cell amount wanted by the auto-filled recipe
@@ -41,14 +41,6 @@ func _ready():
 	burst = Burst.new()
 	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(burst)
-	mini = MiniTracker.new()
-	mini.g = g
-	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(mini)
-	toast_box = VBoxContainer.new()
-	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_box.add_theme_constant_override("separation", 4)
-	root.add_child(toast_box)
 	fit()
 	get_viewport().size_changed.connect(fit)
 
@@ -57,10 +49,6 @@ func fit():
 	root.scale = Vector2.ONE * s
 	root.size = get_viewport().get_visible_rect().size / s
 	burst.size = root.size
-	toast_box.position = Vector2(root.size.x - 232, 150)
-	toast_box.size = Vector2(224, 10)
-	mini.position = Vector2(8, 166)
-	mini.size = Vector2(230, 40)
 	if bench:
 		place_center(bench)
 	if card:
@@ -76,12 +64,6 @@ func is_open() -> bool:
 func _process(dt: float):
 	if root.scale.x != g.ui.ui_scale:
 		fit()
-	mini.visible = not g.ui.has_method("update_tracker") and not is_open() and not g.ui.win.visible
-	if mini.visible and g.ui.get("hud_panel") != null:
-		var hp: Control = g.ui.hud_panel
-		mini.position = Vector2(hp.position.x, hp.position.y + hp.size.y + 6.0)
-		mini.size.x = maxf(240.0, hp.size.x)
-	mini.queue_redraw()
 	# cards: one at a time, a few seconds each (click to dismiss)
 	if card != null:
 		card_t -= dt
@@ -91,13 +73,11 @@ func _process(dt: float):
 			close_card()
 	elif not g.goals.cards.is_empty() and not g.paused:
 		show_card(g.goals.cards.pop_front())
-	# toasts mirror goals.toasts
-	var sig := ""
+	# new goals.toasts go into the notification stack, once each
 	for t in g.goals.toasts:
-		sig += str(t.text) + "|"
-	if sig != toast_sig:
-		toast_sig = sig
-		build_toasts()
+		if not t.has("shown"):
+			t["shown"] = true
+			push_toast(t)
 
 func _unhandled_input(e):
 	if e.is_action_pressed("win_craft") and not g.ui.blocking():
@@ -109,46 +89,22 @@ func _unhandled_input(e):
 
 # ---------------------------------------------------------------- toasts
 
-func build_toasts():
-	for c in toast_box.get_children():
-		c.queue_free()
-	for t in g.goals.toasts:
-		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", Style.panel(t.col, 6.0))
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 0)
-		var head: Label = g.ui.lbl(str(t.text), 8, Color.WHITE)
-		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		head.custom_minimum_size.x = 206
-		v.add_child(head)
-		v.add_child(g.ui.lbl(str(t.sub), 8, t.col))
-		p.add_child(v)
-		toast_box.add_child(p)
+## A reward toast as a notification: "Recipe unlocked · Fusion core".
+func push_toast(t: Dictionary):
+	var sub := str(t.get("sub", ""))
+	g.ui.notify(str(t.text) + ("  ·  " + sub if sub != "" else ""), t.get("col", Style.ACCENT))
 
 # ----------------------------------------------------------------- cards
 
 func show_card(c: Dictionary):
-	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", Style.panel(Style.ACCENT, 14.0))
-	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 6)
-	card.add_child(v)
 	var kind := str(c.kind)
+	var k := Kit.Card.new(g.ui, "reward", 340.0, Style.ACCENT if kind == "level" else Style.CYAN)
+	card = k
 	var cap: String = {"level": "CORPORATION", "recipe": "NEW RECIPE", "tier": "CRAFTING"}.get(kind, "")
-	var l1: Label = g.ui.lbl(cap, 8, Style.ACCENT)
-	l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(l1)
-	var t := Label.new()
-	t.text = str(c.title)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_override("font", g.ui.ui_title)
-	t.add_theme_font_size_override("font_size", 34 if kind == "level" else 22)
-	t.add_theme_color_override("font_color", Color.WHITE)
-	t.add_theme_color_override("font_outline_color", Color(1.0, 0.55, 0.15, 0.6))
-	t.add_theme_constant_override("outline_size", 6)
-	v.add_child(t)
+	k.set_text(cap, str(c.title), "")
+	k.title.add_theme_font_size_override("font_size", 34 if kind == "level" else 22)
+	k.title.add_theme_color_override("font_outline_color", Color(1.0, 0.55, 0.15, 0.6))
+	k.title.add_theme_constant_override("outline_size", 6)
 	if kind == "level":
 		var r: Dictionary = c.reward
 		var row := HBoxContainer.new()
@@ -158,26 +114,19 @@ func show_card(c: Dictionary):
 		row.add_child(chip("+" + str(int(r.rp)) + " RP", "research"))
 		if int(r.bp) > 0:
 			row.add_child(chip(str(int(r.bp)) + " BLUEPRINT", "for tech"))
-		v.add_child(row)
-		var nx: Label = g.ui.lbl(str(c.next), 8, Style.DIM)
-		nx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(nx)
+		k.box.add_child(row)
+		k.box.move_child(row, k.body.get_index())
+		k.body.text = str(c.next)
+		k.body.add_theme_color_override("font_color", Style.DIM)
 	else:
-		var b: Label = g.ui.lbl(str(c.get("body", "")), 8, Style.CYAN)
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size.x = 320
-		v.add_child(b)
-	var row2 := HBoxContainer.new()
-	row2.alignment = BoxContainer.ALIGNMENT_CENTER
+		k.body.text = str(c.get("body", ""))
+		k.body.add_theme_color_override("font_color", Style.CYAN)
+	k.body.visible = k.body.text != ""
 	if kind != "level":
-		var ob: Button = g.ui.btn("OPEN BENCH  " + g.controls.hotkey("win_craft"), func(): open_bench(), false, "", 8)
-		ob.pressed.connect(close_card)
-		row2.add_child(ob)
-	var cb: Button = g.ui.btn("CONTINUE", func(): pass, false, "", 8)
-	cb.pressed.connect(close_card)
-	row2.add_child(cb)
-	v.add_child(row2)
+		k.add_button("OPEN BENCH  " + g.controls.hotkey("win_craft"), func():
+			open_bench()
+			close_card(), true)
+	k.add_button("CONTINUE", func(): close_card())
 	root.add_child(card)
 	place_center(card)
 	card_t = 5.0 if kind == "level" else 4.5
@@ -226,31 +175,6 @@ class Burst extends Control:
 		# a quick expanding ring at the start
 		if t < 0.8:
 			draw_arc(center, 40.0 + t * 400.0, 0.0, TAU, 48, Color(col.r, col.g, col.b, (0.8 - t)), 3.0)
-
-# ------------------------------------------------------ fallback tracker
-
-class MiniTracker extends Control:
-	var g
-	func _draw():
-		if g == null or g.goals == null:
-			return
-		var f: Font = g.ui.ui_font
-		var lines: Array = g.goals.tracker_lines()
-		var cl: Dictionary = g.goals.corp_level()
-		var h := 20.0 + 22.0 * lines.size()
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, h)), Color(0.02, 0.04, 0.07, 0.78))
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, h)), Color(0.24, 0.91, 1.0, 0.45), false, 1.0)
-		draw_string(f, Vector2(8, 14), "CORP LV %d" % int(cl.level), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#56d8ff"))
-		var bx := 84.0
-		draw_rect(Rect2(bx, 6, size.x - bx - 10, 7), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(bx, 6, (size.x - bx - 10) * float(cl.frac), 7), Color("#56d8ff"))
-		var y := 20.0
-		for l in lines:
-			draw_string(f, Vector2(8, y + 12), str(l.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 76, 12, l.color)
-			var vt := str(l.value_text)
-			draw_string(f, Vector2(size.x - 68, y + 12), vt, HORIZONTAL_ALIGNMENT_RIGHT, 60, 12, Color.WHITE)
-			draw_rect(Rect2(8, y + 16, (size.x - 16) * clampf(float(l.progress), 0.0, 1.0), 2), Color(l.color, 0.8))
-			y += 22.0
 
 # ------------------------------------------------------------------ bench
 

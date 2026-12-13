@@ -476,6 +476,11 @@ func refresh_card():
 	card.visible = shown()
 	if not card.visible:
 		return
+	# v0.28: in space the step rides in the visor's objective tracker
+	var vh = g.ui.get("w_hud")
+	if vh != null and vh.has_method("guided_here") and vh.guided_here():
+		card.visible = false
+		return
 	var o := objective()
 	head.text = str(o[0])
 	text.text = str(o[1])

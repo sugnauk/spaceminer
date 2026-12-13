@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_hud_v028]
 
 func run_all():
 	for s in suites():
@@ -4961,3 +4961,141 @@ func _texts(n: Node) -> Array:
 	for c in n.find_children("*", "Label", true, false):
 		out.append(str(c.text))
 	return out
+
+## v0.28 (#98): the Visor HUD in flight, the Suit HUD on foot, cards in
+## place of HUD boxes and rebindable comms answers.
+func test_hud_v028():
+	var ui = g.ui
+	var vh = ui.w_hud
+	var st0 := str(g.settings.get("hud_style", "visor"))
+	g.settings.hud_style = "visor"
+	ui.refresh_hud()
+	vh.frame(0.016)
+	ok(vh.hud_style() == "visor" and vh.gauges != null and vh.gauges.visible, "visor: gauges sit round the ship")
+	ok(not ui.hud_panel.visible or g.touch, "visor: the corner card is folded away")
+	var hp: float = g.combat.flag_hp() / maxf(1.0, g.combat.flag_max())
+	ok(is_equal_approx(float(vh.gauges.v.hull), hp) and str(vh.gauges.t.hull).begins_with("HULL"), "visor: the hull gauge reads the ship's hull")
+	ok(vh.gauges.pips.size() == 3 and int(vh.gauges.pip_max) == int(g.pilot.PIP_MAX), "visor: power pips under the ship")
+	var sp: Vector2 = (g.get_global_transform_with_canvas() * Vector2(g.S.player)) / ui.ui_scale
+	ok(vh.gauges.position.distance_to(sp.round()) < 1.5, "visor: the gauges follow the ship on screen")
+	g.settings.hud_style = "card"
+	ui.refresh_hud()
+	vh.frame(0.016)
+	ok(ui.hud_panel.visible and not vh.gauges.visible, "settings: the compact corner card replaces the gauges")
+	g.settings.hud_style = "visor"
+	ui.refresh_hud()
+	# the old command bar stays behind one switch for the Wristlink hub
+	ui.set_command_bar(false)
+	ok(not ui.cmd_bar.visible and not ui.show_command_bar, "the command bar switches off (ui.set_command_bar)")
+	ui.set_command_bar(true)
+	ok(ui.cmd_bar.visible == not g.touch, "...and back on")
+	# crimestat chip
+	g.law.set_wanted(g.law.here(), 2)
+	ui.refresh_hud()
+	ok(vh.crime.visible and int(vh.crime.level) == 2, "crimestat chip shows wanted level 2 as two pips")
+	g.law.set_wanted(g.law.here(), 0)
+	g.law.st().fines = {}
+	ui.refresh_hud()
+	ok(not vh.crime.visible or g.law.bounty_on_you() > 0.0, "crimestat chip hides at zero")
+	# target box: the nearest hostile in range
+	var foe: Dictionary = g.combat.spawn(int(g.S.current), "rust", "gunship", Vector2(g.S.player) + Vector2(200, 0))
+	foe["aggro"] = true
+	g.pilot.lock_id = -1
+	ui.refresh_hud()
+	ok(vh.target.visible and int(vh.target_id) == int(foe.id) and str(vh.target.name_t) == "GUNSHIP", "target box: brackets on the nearest hostile")
+	g.pilot.lock_id = int(foe.id)
+	g.pilot.lock_t = g.pilot.MISSILE_LOCK * 0.5
+	ui.refresh_hud()
+	ok(is_equal_approx(float(vh.target.lock), 0.5) and not vh.target.locked, "target box: the lock ring fills as the missile locks")
+	g.pilot.lock_t = g.pilot.MISSILE_LOCK
+	ui.refresh_hud()
+	ok(vh.target.locked and str(vh.wpn_ord.text).contains("LOCKED"), "target box and weapon block show the lock")
+	g.combat.destroy(int(g.S.current), foe)
+	g.pilot.lock_id = -1
+	ui.refresh_hud()
+	ok(not vh.target.visible, "target box goes with the target")
+	# prompt line: routes with live key chips, clickable
+	var texts: Array = _texts(vh.prompts)
+	ok(texts.has("Wristlink") and texts.has("Map") and texts.has("Commands"), "prompt line: Wristlink, Map and Commands %s" % str(texts))
+	ok(texts.has(g.controls.label("wristlink")), "prompt line: the key chips follow the bindings")
+	# notifications: under the radar, with a history
+	var n0: int = ui.note_log.size()
+	g.notify("HUD test notice")
+	ok(ui.note_log.size() == mini(n0 + 1, ui.NOTE_LOG_MAX) and str(ui.note_log[-1].text) == "HUD test notice", "notifications keep a history for the Wristlink")
+	ok(ui.notes.get_parent() == ui.right_col, "notifications stack under the radar")
+	# reward toasts go into the same stack; the fallback tracker is gone
+	g.goals.toasts.append({"kind": "test", "text": "Toast test", "sub": "into the stack", "col": Color.WHITE, "action": "", "t": 6.0})
+	g.rewards._process(0.0)
+	ok(str(ui.note_items[-1][0].get_meta("text", "")).begins_with("Toast test"), "reward toasts arrive as notifications")
+	ok(g.rewards.get("mini") == null, "the reward layer's mini tracker is retired")
+	# prison: a danger card once, then the comms key brings it back
+	g.law.set_wanted(0, 3)
+	g.pilot.die("concord")
+	ui.refresh_hud()
+	ok(g.law.in_prison() and ui.prison_box.visible and ui.prison_box.get("variant") == "danger", "prison: a danger card opens")
+	ok(vh.comms_target() == "prison" and vh.crime.visible and str(vh.crime.note.text).begins_with("GRAVELOCK"), "prison: the crimestat chip counts down the sentence")
+	vh.close_prison()
+	ui.refresh_hud()
+	ok(not ui.prison_box.visible, "prison: the card folds away and stays folded")
+	var pn = g.get_node_or_null("EventPrompt")
+	var ek := InputEventKey.new()
+	ek.keycode = KEY_ENTER
+	ek.physical_keycode = KEY_ENTER
+	ek.pressed = true
+	if pn != null:
+		pn._unhandled_input(ek)
+	ok(ui.prison_box.visible, "prison: the comms key reopens it")
+	g.law.release(false)
+	ui.refresh_hud()
+	ok(not ui.prison_box.visible and not ui.fence_box.visible, "prison: the card goes on release; no fence box in the HUD")
+	# comms answers are rebindable actions with no clashes
+	var c = g.controls
+	ok(c.by_id.has("comms_yes") and c.by_id.has("comms_no"), "comms answers are actions in the key map")
+	ok(c.bindings("comms_yes", "kb").has(c.spec_of(ek)) and not c.bindings("comms_yes", "pad").is_empty(), "comms yes: Enter, and a pad button")
+	ok(c.conflicts("comms_yes", "kb").is_empty() and c.conflicts("comms_yes", "pad").is_empty() and c.conflicts("comms_no", "kb").is_empty(), "comms keys clash with nothing in flight")
+	if pn != null:
+		var te = g.travel_events
+		_tev_start("distress")
+		pn._process(0.0)
+		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).contains("[" + c.label("comms_yes", "kb") + "]"), "the comms card shows the answer keys")
+		c.set_binding("comms_yes", "kb", ["k%d" % KEY_Y])
+		pn.sig = ""
+		pn._process(0.0)
+		ok(str(pn.yes_btn.text).contains("[Y]"), "the comms card follows a rebind")
+		var ky := InputEventKey.new()
+		ky.keycode = KEY_Y
+		ky.physical_keycode = KEY_Y
+		ky.pressed = true
+		pn._unhandled_input(ky)
+		ok(not te.ev.is_empty() and str(te.ev.stage) == "active", "the rebound key answers the call")
+		c.reset("comms_yes")
+		te.ev = {}
+		pn._process(0.0)
+		ok(not pn.card.visible, "the card closes with the event")
+	# Suit HUD on foot: derelict combat
+	g.ground.ensure_mode()
+	if g.scenes.enter("derelict", {}):
+		var dr = g.scenes.mode_node
+		dr.feed_suit()
+		dr.suit.refresh()
+		var su = dr.suit
+		ok(su != null and su.get_parent() == dr.hud, "derelict: the Suit HUD replaces the raw drawn HUD (under the scene's HUD for photo mode)")
+		ok(str(su.place_title.text) == str(dr.mission.name).to_upper() and su.objective.visible, "derelict: contract and objective top-left")
+		ok(su.weapon.visible and str(su.ammo_lbl.text).contains("/"), "derelict: weapon block with ammo")
+		ok(str(su.hp_lbl.text) == "%d / %d" % [int(dr.player.hp), int(g.personal.max_hp())], "derelict: vitals read the fight")
+		su.set_prompt("[E] Revive Ana  [R] Reload")
+		var pt: Array = _texts(su.prompt_line)
+		ok(su.prompt_box.visible and pt.has("E") and pt.has("Revive Ana") and pt.has("R"), "the world prompt splits into key chips %s" % str(pt))
+		su.set_prompt("")
+		ok(not su.prompt_box.visible, "and hides with nothing to use")
+		g.scenes.exit()
+	# Suit HUD at the home base
+	var room = enter_home_base()
+	if room != null and room.get("hud") != null:
+		room.hud.refresh()
+		room.hud.suit.refresh()
+		ok(str(room.hud.suit.place_title.text).begins_with("HOME BASE") and not room.hud.suit.weapon.visible, "home base: place chip, no combat block")
+		ok(str(room.hud.suit.credits.text).ends_with("CR"), "home base: credits top-right")
+	leave_home_base()
+	g.settings.hud_style = st0
+
