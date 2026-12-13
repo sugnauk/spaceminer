@@ -13,12 +13,12 @@ static func _tex(img: Image) -> ImageTexture:
 
 ## A lumpy lit rock: noise-displaced silhouette, smooth normals, soft
 ## terminator, a rim of light and mineral flecks in `fleck`.
-static func rock(seed_v: int, size: int, base: Color, fleck: Color) -> ImageTexture:
+static func rock(seed_v: int, size: int, base: Color, fleck: Color, bump := 1.0) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var n := FastNoiseLite.new()
 	n.seed = seed_v
-	n.frequency = 2.2
-	n.fractal_octaves = 4
+	n.frequency = 1.4
+	n.fractal_octaves = 2      # a lumpy but smooth silhouette
 	var fine := FastNoiseLite.new()
 	fine.seed = seed_v + 17
 	fine.frequency = 9.0
@@ -32,7 +32,7 @@ static func rock(seed_v: int, size: int, base: Color, fleck: Color) -> ImageText
 		for x in range(size):
 			var q := Vector2((x + 0.5 - c) / (c * 0.92), (y + 0.5 - c) / (c * 0.92)) / squash
 			var ang := q.angle()
-			var edge := 0.78 + n.get_noise_2d(cos(ang) * 1.3, sin(ang) * 1.3) * 0.28
+			var edge := 0.8 + n.get_noise_2d(cos(ang) * 1.3, sin(ang) * 1.3) * 0.22
 			var r := q.length() / edge
 			if r >= 1.0:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
@@ -44,10 +44,10 @@ static func rock(seed_v: int, size: int, base: Color, fleck: Color) -> ImageText
 			var h0 := fine.get_noise_2d(q.x, q.y)
 			var hx := fine.get_noise_2d(q.x + e, q.y) - h0
 			var hy := fine.get_noise_2d(q.x, q.y + e) - h0
-			nrm = (nrm - Vector3(hx, hy, 0.0) / e * 0.06).normalized()
+			nrm = (nrm - Vector3(hx, hy, 0.0) / e * 0.06 * bump).normalized()
 			var lit := clampf(nrm.dot(L) * 0.9 + 0.12, 0.0, 1.0)
-			var col := base.darkened(0.15 - h0 * 0.25)
-			if fine.get_noise_2d(q.x * 2.3 + 9.0, q.y * 2.3) > 0.42:
+			var col := base.darkened(0.15 - h0 * 0.25 * bump)
+			if bump > 0.0 and fine.get_noise_2d(q.x * 2.3 + 9.0, q.y * 2.3) > 0.42:
 				col = col.lerp(fleck, 0.7)
 			var rim := pow(1.0 - z, 3.0) * clampf(Vector2(nrm.x, nrm.y).normalized().dot(Vector2(L.x, L.y)), 0.0, 1.0)
 			var out := col * (0.18 + lit * 1.0) + Color(0.6, 0.7, 0.85) * rim * 0.35

@@ -191,6 +191,8 @@ func draw_world(node):
 	if g.tilt < 0.5:
 		draw_foreground(vs)
 		draw_near_rocks(vs)
+	elif near_node:
+		near_node.visible = false
 	g.discoveries.draw(self, wi)
 	g.universe.draw(self, wi)
 	g.pilot.draw(self, wi)
@@ -228,8 +230,8 @@ func draw_foreground(vs: Vector2):
 		var depth := 1.35 + 0.4 * float(m[1])
 		var sp := Vector2(fposmod(m[0].x - cam.x * depth * motion * g.zoom, 1600.0), fposmod(m[0].y - cam.y * depth * motion * g.zoom, 1000.0))
 		var p: Vector2 = tl + Vector2(sp.x / 1600.0 * vs.x, sp.y / 1000.0 * vs.y)
-		var sz: float = (2.0 + floorf(float(m[1]) * 3.0)) / g.zoom
-		ci.draw_rect(Rect2(p, Vector2(sz, sz)), Color(0.75, 0.82, 0.95, 0.07 + 0.08 * float(m[1])))
+		var sz: float = (2.0 + float(m[1]) * 3.0) / g.zoom
+		ci.draw_circle(p, sz * 0.5, Color(0.75, 0.82, 0.95, 0.07 + 0.08 * float(m[1])), true, -1.0, true)
 
 ## Out-of-focus asteroids above the play plane, between camera and ring.
 ## They slide past faster than the world and scale up with their height,
@@ -252,12 +254,25 @@ func near_rock_jobs(wi: int) -> Array:
 	rng.seed = int(p.seed) + 77
 	var jobs: Array = []
 	for k in range(NEAR_ROCK_COUNT):
-		var entry := [rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, null]
+		# [radius fraction, angle, height, texture, drawn size]
+		var entry := [rng.randf(), rng.randf() * TAU, 0.45 + rng.randf() * 0.5, null, float(P.ROCK_SIZES[6 + k % 3] + 4)]
 		list.append(entry)
+		var shape := k % NEAR_SHAPES
 		jobs.append(func():
-			var img: Image = P.rock(k % P.SHAPES, 6 + k % 3, Color("#6a6460"), "metal", Color("#4a4440"), str(p.type), false)
-			entry[3] = ImageTexture.create_from_image(img))
+			# HD lit rocks, shared by every planet; each is made once
+			if near_tex.size() <= shape or near_tex[shape] == null:
+				while near_tex.size() <= shape:
+					near_tex.append(null)
+				near_tex[shape] = SpaceSprites.rock(7300 + shape * 29, NEAR_PX, Color(0.55, 0.53, 0.52), Color(0.7, 0.7, 0.74), 0.0)
+			entry[3] = near_tex[shape])
 	return jobs
+
+const SpaceSprites = preload("res://src/galaxy/space_sprites.gd")
+const NEAR_SHAPES := 6
+const NEAR_PX := 96
+static var near_tex: Array = []
+var near_node: Node2D        # draws the near rocks with smooth, mipmapped filtering
+var near_vs := Vector2.ZERO
 
 func draw_near_rocks(vs: Vector2):
 	var wi := int(g.S.current)
@@ -267,6 +282,22 @@ func draw_near_rocks(vs: Vector2):
 			# not prepared by the loader (tests, tools): build them now
 			j.call()
 		near_rocks = near_cache[wi]
+	if near_node == null:
+		near_node = Node2D.new()
+		near_node.name = "NearRocks"
+		near_node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		near_node.z_index = 20
+		near_node.draw.connect(_draw_near_rocks)
+		ci.add_child(near_node)
+	near_node.visible = true
+	near_vs = vs
+	near_node.queue_redraw()
+
+func _draw_near_rocks():
+	var vs := near_vs
+	var wi := int(g.S.current)
+	if near_rocks.is_empty() or g.camera == null:
+		return
 	var rg: Dictionary = g.rocks.ring(wi)
 	var cam: Vector2 = g.camera.position
 	var motion := 0.4 if g.settings.get("motion", false) else 1.0
@@ -281,14 +312,15 @@ func draw_near_rocks(vs: Vector2):
 		var tx: Texture2D = n[3]
 		if tx == null:
 			continue
-		var sc := PX * (1.0 + k * 2.0)
-		var rad := tx.get_size().x * sc * 0.5
-		if not view.grow(rad).has_point(pos):
+		var sz: float = float(n[4]) * PX * (1.0 + k * 2.0)
+		if not view.grow(sz * 0.5).has_point(pos):
 			continue
 		var off := clampf(((pos - centre).length() - reach * 0.35) / (reach * 0.55), 0.0, 1.0)
 		if off <= 0.0:
 			continue
-		tex(tx, pos, float(n[1]) * 3.0 + g.time * 0.05, sc, Color(0.1, 0.105, 0.14, 0.9 * off))
+		near_node.draw_set_transform(pos, float(n[1]) * 3.0 + g.time * 0.05, Vector2.ONE)
+		near_node.draw_texture_rect(tx, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false, Color(0.1, 0.105, 0.14, 0.9 * off))
+	near_node.draw_set_transform(Vector2.ZERO)
 
 func flicker(seed_v: float) -> float:
 	return 0.8 + 0.2 * sin(g.time * 37.0 + seed_v * 13.0) + 0.1 * sin(g.time * 91.0 + seed_v)
@@ -691,13 +723,39 @@ func draw_rescue():
 		var hook: Vector2 = tp - Vector2.from_angle(ang) * float(sp.w) * PX * 0.5
 		ci.draw_line(hook, pl, Color("#2b2f36"), 3.0)
 		ci.draw_line(hook, pl, Color("#c9b98a"), 1.0)
-	flames(sp, tp, ang, 1.0)
-	tex(sp.tex, tp, ang, PX)
-	lights(sp, tp, ang)
+	if not rescue_voxel():
+		# classic graphics only: the voxel layer draws the tanker itself
+		flames(sp, tp, ang, 1.0)
+		tex(sp.tex, tp, ang, PX)
+		lights(sp, tp, ang)
 	# hazard beacon
 	if fmod(g.time, 0.6) < 0.3:
 		ci.draw_circle(tp, 3.0, Color("#ffb347"))
 		ci.draw_circle(tp, 9.0, Color(1.0, 0.7, 0.3, 0.15))
+
+const RESCUE_MODEL := "vx_unit_tanker"
+
+func rescue_voxel() -> bool:
+	return g.vworld != null and g.vworld.layer.has_sprite(RESCUE_MODEL)
+
+## Facing of the rescue tanker: toward you, then toward the station on the tow.
+func rescue_angle(rs: Dictionary) -> float:
+	var tp: Vector2 = rs.p
+	return (Vector2.ZERO - tp).angle() if rs.phase == "tow" else (Vector2(g.S.player) - tp).angle()
+
+## Voxel pass: the rescue tanker as an HD voxel ship with lit engines.
+func draw_rescue_voxel(v):
+	var rs: Dictionary = g.fuel.rescue
+	if rs.is_empty() or not v.has_sprite(RESCUE_MODEL):
+		return
+	var tp: Vector2 = rs.p
+	if not visible(tp, 80.0):
+		return
+	var a := rescue_angle(rs)
+	v.put(RESCUE_MODEL, tp, a)
+	for e in v.anchor(RESCUE_MODEL, "engine", tp, a):
+		v.add_light(e - Vector2.from_angle(a) * 6.0, 5.0, 40.0, Color(1.0, 0.7, 0.3), 0.9)
+	v.add_light(tp, 10.0, 30.0, Color(1.0, 0.7, 0.3), 0.4)
 
 func tug_sprite() -> Dictionary:
 	if not spr.has("tug"):
