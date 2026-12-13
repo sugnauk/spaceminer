@@ -1,4 +1,0 @@
-bump: minor
-- The older ships get the same treatment as the 32 maker hulls: your navy's warships, every Rustbanner, Vharr and Concord ship and your fleet units (freighters, haulers, tankers, shuttles, barges, excavators and the rest) now have deep nozzles that idle when parked, plus wear and fittings in their faction's style.
-- Rustbanner ships are the most battered of all: rust streaks, chipped olive paint, welded-on hatches and tally marks, with green-glowing engines. Vharr warships stay sleek and menacing with red engines, a few sensor blisters and kill marks. Concord ships stay clean and polished with gold caps and teal engines. Navy ships and fleet units sit in between, with hull numbers, service hatches and soot round the engines.
-- Small thrusters keep a bright glow instead of disappearing into the deeper nozzles.
