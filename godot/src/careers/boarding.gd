@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##  * Board (comms_yes): your ship docks at its airlock and you go aboard on
 ##    foot (the derelict scene in ship mode, src/stations/derelict.gd). The
-##    interior is that hull's own walkable floorplan (v0.57,
+##    interior is that hull's own walkable floorplan (v0.58,
 ##    src/stations/ship_layout.gd), the same deck you walk on your own ship
 ##    of that model: bridge, quarters, hold, and on capitals the shuttle bay
 ##    and engine room. You come in by the stern hatch. The crew fights you
@@ -34,7 +34,7 @@ var store_key := "boarding"
 const DOCK_R := 90.0             # fly this close to the disabled hull
 const MAX_SPEED := 120.0         # and this slow
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
-## v0.57: the interior is the hull's own floorplan (ship_layout.gd). A deck
+## v0.58: the interior is the hull's own floorplan (ship_layout.gd). A deck
 ## shorter than this is a cockpit and a hatch: crack those instead.
 const MIN_DECK := 9
 ## The hull a combat ship flies when it carries no traffic model of its own.

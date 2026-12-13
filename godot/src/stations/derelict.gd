@@ -31,7 +31,7 @@ extends Node2D
 ## fell (loadout.gd); come back while the contract is open to recover it.
 ##
 ## v0.48 ship mode (mission.ship, src/careers/boarding.gd): a disabled ship
-## you docked with. v0.57: the interior is that hull's own walkable
+## you docked with. v0.58: the interior is that hull's own walkable
 ## floorplan (src/stations/ship_layout.gd, the deck you walk on your own
 ## ship of that model), entered by the stern hatch, under the near top-down
 ## ship camera (FootZoom.SHIP_DEG). The hold compartments carry the ship's real load as
@@ -313,7 +313,7 @@ func generate():
 	player.p = exit_p + Vector2(0, T)
 	build()
 
-## v0.57 ship mode: the hull's own floorplan (ship_layout.gd), the same
+## v0.58 ship mode: the hull's own floorplan (ship_layout.gd), the same
 ## deck you walk on your own ship of that model. Its rows become the floor
 ## tiles, its walls, bulkheads and fittings the solids, and each run of rows
 ## of one kind a room: the bridge forward (the captain's), quarters, the
