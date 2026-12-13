@@ -608,12 +608,13 @@ func update_tracker():
 			_put(r[4], rows[i][3])
 			r[4].visible = rows[i][3] != ""
 	# the tutorial's own buttons ride in the tracker in flight
-	obj_btns.visible = tut and str(gs.step()) in ["contract", "debrief", "walk", "lift", "board", "launch", "fly", "kill", "dock"]
+	# (the careers card has its own row of buttons, so it never rides here)
+	obj_btns.visible = tut and str(gs.step()) != "careers"
 	if obj_btns.visible:
 		var k: String = str(gs.step())
-		guided_act.visible = k == "contract" or k == "debrief"
-		guided_act.text = "Take contract" if k == "contract" else "Got it"
-		guided_skip.visible = k != "debrief"
+		guided_act.text = gs.act_text(k)
+		guided_act.visible = guided_act.text != ""
+		guided_skip.visible = true
 		if guided_skip.text != str(gs.skip_btn.text):
 			guided_skip.text = str(gs.skip_btn.text)
 	_put(obj_head, "TUTORIAL" if tut else "OBJECTIVES")
@@ -625,7 +626,7 @@ func guided_here() -> bool:
 	var gs = g.get("guided")
 	if gs == null or gs.card == null or not gs.shown():
 		return false
-	return gs.scene() == null and not g.touch
+	return not gs.on_foot() and not g.touch and str(gs.step()) != "careers"
 
 ## Set a label's text only when it changes (a text write relayouts it).
 func _put(l: Label, t: String):
@@ -713,7 +714,7 @@ func refresh_hud():
 		_put(ui.pilot_lbl, pl.hud_line())
 	# status line: one dim line for the other careers' readouts
 	var lt: Array = []
-	for t_ in [g.base.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.haul.hud_text(), g.roles.hud_text()]:
+	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.haul.hud_text(), g.roles.hud_text()]:
 		if t_ != "":
 			lt.append(t_)
 	_put(status_lbl, "  ·  ".join(lt))
@@ -825,6 +826,9 @@ func _prompt_line():
 		items.append([key("land"), lp, func(): g.do_action("land")])
 	if g.waypoint != null and not g.ship.autopilot:
 		items.append([key("autopilot"), "Autopilot to waypoint", func(): g.do_action("autopilot")])
+	# v0.47: on autopilot or parked you can get up and walk the ship
+	if g.get("aboard") != null and g.aboard.leave_lock() == "":
+		items.append([key("leave_seat"), "Walk the ship", func(): g.do_action("leave_seat")])
 	if g.total(g.S.cargo) > 0:
 		items.append([key("unload"), "Unload to transport", null])
 	var low: bool = g.fuel.frac() < 0.3

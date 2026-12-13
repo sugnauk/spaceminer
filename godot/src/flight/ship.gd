@@ -537,6 +537,8 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 	var wi := int(g.S.current)
 	var charge := clampf(fire_time / 0.25, 0.15, 1.0)
 	var dps := float(st.dmg) * weapon_factor()
+	if g.get("jobs") != null:
+		dps *= g.jobs.laser_jam()     # v0.47: pirates close by jam the laser
 	var flags := 0
 	if st.kind in ["lance", "graviton"]:
 		flags |= 1

@@ -233,9 +233,17 @@ func die(by: String):
 	s.flares = 0
 	s.crew = false
 	clear_missiles()
+	if g.get("aboard") != null:
+		g.aboard.force_exit()      # you were walking the ship when it went
 	var lost: String = g.purchases.lose_uninsured()
 	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": g.S.player, "wi": int(g.S.current), "by": by})
 	if g.get("law") != null and g.law.on_player_death(by):
+		return
+	var who0: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
+	# v0.47: med bay aboard your parked capital set as where you wake
+	if g.get("flagship") != null and g.flagship.respawn_aboard():
+		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
+			(" (your %s was not insured and is gone)" % lost) if lost != "" else ""], Color("#ff6b4a"))
 		return
 	var med := int(s.get("med_wi", 0))
 	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
@@ -663,9 +671,12 @@ func step(dt: float, docked: bool):
 	if site_t >= 1.0:
 		site_t = 0.0
 		step_sites(wi)
-	# fly over a disabled ship to strip it
+	# fly over a disabled ship to strip it (v0.48: one with a load and room
+	# to walk asks first: board it on foot or crack its hold, boarding.gd)
 	for o in w.get("warships", []).duplicate():
 		if o.get("disabled", false) and o.p.distance_to(g.S.player) < 50.0:
+			if g.get("boarding") != null and g.boarding.boardable(o):
+				continue
 			loot(wi, o)
 
 ## True while a hostile ship is close enough that your guns take priority

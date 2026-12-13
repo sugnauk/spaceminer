@@ -22,6 +22,7 @@ rocks are mined.
 | `racers.py` | racing drones: `vx_race_drone` (yours) and the Rustbanner, Vharr and Concord rivals |
 | `clutter.py` | v0.29 on-foot set dressing `vx_int_clut_*`: crates, drums, canisters, cables, junk, sacks, pipes, vent, bush, grass |
 | `kit_rough.py` | v0.29 rough finish shared by the interior scripts: chips, bumps, tone dapple, lifted plates, floor tile variants (`_v2`...) picked per tile by `godot/src/art/vx_vary.gd` |
+| `foot_combat.py` | v0.47 ground combat kit: the heavy's riot shield `vx_foot_riot_shield`, the hostile combat drone `vx_foot_drone` and the frag grenade `vx_foot_grenade` |
 | `lived_in.py` | lived-in pass run on every `vx_ship_*` hull before export: panel patchwork, chipped paint, soot, grime streaks and small fittings (hatches, vents, caps, antennas, stencils), tuned per maker |
 
 Review in the game shader:

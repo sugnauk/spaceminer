@@ -107,6 +107,8 @@ const FOODS := {
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5
 const MEDPEN_HEAL := 60.0
+const GRENADE_PRICE := 150       # v0.47 frag grenades (src/stations/derelict.gd NADE)
+const GRENADE_MAX := 4
 const BASE_HP := 100.0
 
 func _init(game):
@@ -118,7 +120,7 @@ func store_default() -> Dictionary:
 	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9,
 			"legs": "", "pack": ""},
 		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""], "legs": [""], "pack": [""]},
-		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
+		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
 
 ## v0.28: older saves get the spacer's helmet, and wear it if they had no
 ## helmet on (the bare head was the default look before).
@@ -134,6 +136,9 @@ func store_migrate(s: Dictionary, _from_version: int):
 			c.owned[sl] = [""]
 	if not c.get("stowed") is Array:
 		c["stowed"] = []
+	# v0.47 grenades: everyone starts with a pair
+	if not c.has("grenades"):
+		c["grenades"] = 2
 	var own = c.owned.get("helmet")
 	if not own is Array or (own as Array).has("classic"):
 		return
@@ -419,6 +424,13 @@ func buy_medpen() -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - MEDPEN_PRICE
 	st().medpens = int(st().medpens) + 1
+	return true
+
+func buy_grenade() -> bool:
+	if int(st().get("grenades", 0)) >= GRENADE_MAX or float(g.S.credits) < GRENADE_PRICE:
+		return false
+	g.S.credits = float(g.S.credits) - GRENADE_PRICE
+	st().grenades = int(st().get("grenades", 0)) + 1
 	return true
 
 func eat(key: String) -> bool:

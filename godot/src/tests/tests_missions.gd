@@ -1,0 +1,611 @@
+extends RefCounted
+## v0.47 mission suite: plays every mission type to the end through the real
+## game code (spawning, movement, combat hooks, the on-foot scene), checks it
+## pays and lands in the mission record (mission_log.gd) as taken and
+## finished. A type that can't be finished here is broken in the game.
+## Also covers failure paths, mining under fire and trading through risk.
+## Run with the headless suite in tests.gd (dev: -- --smoke --missions-only).
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func suites() -> Array:
+	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record]
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+func _log(key: String, what: String) -> int:
+	return g.mlog.count(key, what)
+
+# ------------------------------------------------------------- space board
+
+var _n := 0
+func _mk(kind: String, tier := 0, here := true) -> Dictionary:
+	_n += 1
+	var fac: String = g.db.data.FACTIONS[0].key
+	var o := {"id": 7000 + _n, "faction": fac, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
+	var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+	ok(g.jobs.make(o, r, 0), "a %s mission can be made" % kind)
+	o.reward = r
+	if here and kind in ["convoy", "blockade", "extract"]:
+		o.planet = int(g.S.current)
+		o.site = g.jobs.rim_pos(int(g.S.current)) if kind != "extract" else g.jobs.ring_pos(int(g.S.current), TAU)
+	g.S.contracts.offers.append(o)
+	return o
+
+func _space_setup():
+	var fac: String = g.db.data.FACTIONS[0].key
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	g.S.unlocked = maxi(2, int(g.S.unlocked))
+	g.S.rep[fac] = 400.0
+	if not g.S.hull_owned.has(3):
+		g.S.hull_owned.append(3)
+	g.S.current = 0
+	g.S.player = Vector2(0, 300)
+	g.S.velocity = Vector2.ZERO
+	g.S.worlds[0].warships = []
+
+func test_board_posts():
+	_space_setup()
+	var kinds := {}
+	for i in range(300):
+		var o: Dictionary = g.economy.make_contract()
+		if not o.is_empty():
+			kinds[str(o.kind)] = true
+	ok(kinds.has("convoy") and kinds.has("blockade"), "the board posts convoy escorts and blockade runs")
+	ok(g.jobs.category({"kind": "convoy"}) == "escort" and g.contracts_app._space_cat({"kind": "blockade"}) == "combat", "convoys and blockades file under combat")
+
+## The four classic field missions, start to finish, with the record.
+func test_space_classic():
+	_space_setup()
+	var J = g.jobs
+	var e = g.economy
+	var ext := _mk("extract", 1, false)
+	var bty := _mk("jumpers", 0, false)
+	var sal := _mk("salvage", 0, false)
+	var pro := _mk("prospect", 0, false)
+	for o in [ext, bty, sal, pro]:
+		ok(e.accept(int(o.id)), "took a %s mission" % o.kind)
+	ok(_log("space:extract", "taken") == 1 and _log("space:salvage", "taken") == 1, "taking a mission is recorded")
+	var wi := int(ext.planet)
+	g.travel(wi)
+	J.step(wi, g.S.player, 0.1)
+	var hold: Array = g.empty_cargo()
+	hold[int(ext.res)] = int(ext.n)
+	g.industry.deliver(wi, hold, Vector2.ZERO, false)
+	ok(not g.S.contracts.active.has(ext) and _log("space:extract", "done") == 1, "extraction played to the end")
+	if int(bty.planet) != wi:
+		g.travel(int(bty.planet))
+	J.step(int(bty.planet), g.S.player, 0.1)
+	var tgt: Dictionary = J.target_ship(bty)
+	ok(not tgt.is_empty(), "the claim-jumper is out there")
+	if not tgt.is_empty():
+		g.combat.destroy(int(bty.planet), tgt)
+	ok(not g.S.contracts.active.has(bty) and _log("space:jumpers", "done") == 1, "claim-jumper bounty played to the end")
+	if int(sal.planet) != int(g.S.current):
+		g.travel(int(sal.planet))
+	for i in range(40):
+		J.step(int(sal.planet), sal.site, 1.0)
+	ok(not g.S.contracts.active.has(sal) and _log("space:salvage", "done") == 1, "salvage played to the end")
+	for p in g.discoveries.open(int(pro.planet)):
+		if int(p.id) == int(pro.poi):
+			g.discoveries.claim(int(pro.planet), p)
+	J.step(int(g.S.current), g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(pro) and _log("space:prospect", "done") == 1, "prospecting played to the end")
+	g.travel(0)
+
+## Clear raider waves off a convoy until enough freighters reach the rim.
+func _run_convoy(o: Dictionary, kill_raiders: bool, kill_freighters := false) -> Dictionary:
+	var J = g.jobs
+	var wi := int(o.planet)
+	var w: Dictionary = g.S.worlds[wi]
+	var waves := 0
+	for i in range(8000):
+		var ships: Array = J.convoy(o)
+		if not ships.is_empty():
+			g.S.player = J.convoy_centre(ships) + Vector2(0, 60)
+		if kill_freighters and not ships.is_empty():
+			for x in ships:
+				g.combat.destroy(wi, x)
+		J.step(wi, g.S.player, 0.1)
+		for x in w.warships.duplicate():
+			if int(x.get("guard", -1)) == int(o.id) and x.has("prey"):
+				if kill_raiders:
+					g.combat.destroy(wi, x)
+		waves = maxi(waves, int(o.get("wave", 0)))
+		if not g.S.contracts.active.has(o):
+			break
+	return {"waves": waves}
+
+func test_convoy():
+	_space_setup()
+	var o := _mk("convoy", 1)
+	ok(int(o.n) == 3 and int(o.need) == 2 and int(o.waves) == 2, "a Priority convoy has 3 freighters, 2 must get through, 2 raider waves")
+	var cr := float(g.S.credits)
+	ok(g.economy.accept(int(o.id)), "took the convoy escort")
+	ok(g.jobs.convoy(o).size() == 3, "the freighters form up when you take it here")
+	var g0: Vector2 = g.jobs.convoy(o)[0].p
+	g.S.player = Vector2(9000, 9000)
+	g.jobs.step(0, g.S.player, 1.0)
+	ok(g.jobs.convoy(o)[0].p == g0, "the convoy waits for you")
+	var r := _run_convoy(o, true)
+	ok(int(r.waves) == 2, "both raider waves came for the convoy")
+	ok(not g.S.contracts.active.has(o) and float(g.S.credits) > cr and _log("space:convoy", "done") == 1, "convoy escort played to the end")
+	# a lost convoy fails, and the port it was feeding runs short
+	var o2 := _mk("convoy", 0)
+	g.economy.accept(int(o2.id))
+	g.merchant.st().events.clear()
+	_run_convoy(o2, false, true)
+	ok(not g.S.contracts.active.has(o2) and _log("space:convoy", "failed") == 1, "a destroyed convoy fails the mission")
+	ok(not g.merchant.st().events.is_empty(), "a lost convoy leaves a shortage behind")
+	var left := 0
+	for x in g.S.worlds[0].warships:
+		if int(x.get("guard", -1)) == int(o2.id):
+			left += 1
+	ok(left == 0, "a failed convoy clears its raiders")
+
+func test_blockade():
+	_space_setup()
+	var J = g.jobs
+	var o := _mk("blockade", 1)
+	ok(g.economy.accept(int(o.id)), "took the blockade run")
+	var cord: Array = J.cordon(o)
+	ok(cord.size() == int(o.cordon) and int(o.cordon) == 5, "the cordon rings the outpost (%d ships)" % cord.size())
+	ok(not cord[0].get("aggro", false), "the cordon hasn't seen you yet")
+	J.step(0, cord[0].p + Vector2(60, 0), 0.1)
+	ok(cord[0].get("aggro", false) and o.spotted, "fly close and the blockade spots you")
+	g.S.velocity = Vector2.ZERO
+	g.S.player = o.site + Vector2(40, 0)
+	var cr := float(g.S.credits)
+	J.step(0, g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(o) and float(g.S.credits) > cr and _log("space:blockade", "done") == 1, "blockade run played to the end")
+	ok(float(o.reward.credits) > g.pay.job_pay(1, J.MINUTES.blockade), "blockade runs pay a risk premium")
+	# lose your ship and the relief cargo is gone
+	var o2 := _mk("blockade", 0)
+	g.economy.accept(int(o2.id))
+	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": Vector2.ZERO, "wi": 0, "by": "rust"})
+	ok(not g.S.contracts.active.has(o2) and _log("space:blockade", "failed") == 1, "losing your ship fails a blockade run")
+	ok(J.cordon(o2).is_empty(), "a failed blockade clears its cordon")
+
+func test_mining_under_fire():
+	_space_setup()
+	var J = g.jobs
+	var o := _mk("extract", 1)
+	g.economy.accept(int(o.id))
+	J.step(0, g.S.player, 0.1)
+	var r: Dictionary = J.prize_rock(o)
+	ok(not r.is_empty(), "the prize rock is charted here")
+	if r.is_empty():
+		return
+	var w: Dictionary = g.S.worlds[0]
+	for x in w.warships.duplicate():
+		if int(x.get("guard", -1)) == int(o.id):
+			w.warships.erase(x)      # the claim-jumpers are another test
+	g.ship.firing = true
+	g.ship.target_id = int(r.id)
+	g.S.player = r.p + Vector2(120, 0)
+	for i in range(7):
+		J.step(0, g.S.player, 1.0)
+	var pirates: Array = []
+	for x in w.warships:
+		if int(x.get("harass", -1)) == int(o.id):
+			pirates.append(x)
+	ok(pirates.size() >= 2, "cutting a Priority prize rock draws a pirate wave (%d)" % pirates.size())
+	if pirates.is_empty():
+		return
+	ok(J.laser_jam() == 1.0 or pirates[0].p.distance_to(g.S.player) < J.HARASS_JAM, "far pirates don't jam the laser")
+	pirates[0].p = g.S.player + Vector2(100, 0)
+	ok(J.laser_jam() < 1.0, "pirates close by jam your mining laser")
+	# they go for your drones
+	if not w.has("units"):
+		w.units = []
+	var u := {"p": pirates[0].p + Vector2(300, 0), "kind": 0, "cargo": g.empty_cargo(), "disabled": 0.0}
+	w.units.append(u)
+	pirates[0].hcd = 0.0
+	for i in range(200):
+		J.step_harassers(0, 0.1)
+		if float(u.get("disabled", 0.0)) > 0.0:
+			break
+	ok(float(u.get("disabled", 0.0)) > 0.0, "pirates knock out a mining drone near the cut")
+	w.units.erase(u)
+	for i in range(30):
+		J.step(0, g.S.player, 1.0)
+	var waves := int(o.get("hwave", 0))
+	ok(waves == 2, "a Priority cut draws two waves (%d)" % waves)
+	g.economy.abandon(int(o.id))
+	var left := 0
+	for x in w.warships:
+		if int(x.get("harass", -1)) == int(o.id):
+			left += 1
+	ok(left == 0 and _log("space:extract", "abandoned") >= 1, "abandoning clears the pirates and is recorded")
+	g.ship.firing = false
+	# a Standard job in a starter ship stays quiet
+	var calm := _mk("extract", 0)
+	ok(g.pay.rank() >= 1 or not J.harass_on(calm), "Standard extraction in the starter ship draws no pirates")
+
+# ------------------------------------------------------------- on foot
+
+func _top_up(room):
+	room.player.hp = g.personal.max_hp()
+	room.player.shield = g.personal.max_shield()
+
+func _tick(room, secs: float):
+	var n := int(secs / 0.05)
+	for i in range(n):
+		_top_up(room)
+		room._process(0.05)
+
+## Wait at the airlock for whoever follows you to catch up.
+func _wait_done(room, secs: float):
+	for i in range(int(secs / 0.05)):
+		_top_up(room)
+		room._process(0.05)
+		if room.objective.done:
+			return
+
+func _kill_all(room, vip_too := false):
+	for e in room.enemies:
+		if not e.dead and (vip_too or not e.get("vip", false)):
+			room.hurt_enemy(e, 99999.0, e.p)
+
+## Walk the corridors to a spot (followers keep up through _process).
+func _walk(room, to: Vector2, kill := true):
+	var path: Array = room.path_to(room.player.p, to)
+	for wp in path:
+		var guard := 0
+		while room.player.p.distance_to(wp) > 4.0 and guard < 400:
+			guard += 1
+			var d: Vector2 = wp - room.player.p
+			room.player.p += d.normalized() * minf(d.length(), room.SPEED * 0.85 * 0.05)
+			if kill:
+				_kill_all(room)
+			_top_up(room)
+			room._process(0.05)
+
+func _leave(room):
+	_walk(room, room.exit_p)
+	room.near = {"kind": "exit"}
+	room.interact()
+
+## Start an on-foot contract of a type here and board it (strike: break
+## the picket first). Returns the derelict scene, or null.
+func _board(ty: String, seed_v := 4242) -> Variant:
+	var gr = g.ground
+	if not gr.active().is_empty():
+		gr.abandon()
+	gr.st().done = maxi(1, int(gr.st().done))
+	if g.get("law") != null:
+		for si in range(g.db.systems.size()):
+			g.law.set_wanted(si, 0)
+	var illegal := bool(gr.TYPES[ty].legal) == false
+	var m: Dictionary = gr.make_offer(illegal)
+	m.type = ty
+	m.foe = str(gr.TYPES[ty].foes[0])
+	m.wi = int(g.S.current)
+	m.tier = 2
+	m.seed = seed_v      # the station layout: the suite tries several
+	if ty == "assassin":
+		m.boss = "Test Fixer"
+	gr.st().offers["illegal" if illegal else "legal"].append(m)
+	ok(gr.accept(str(m.id)), "took an on-foot %s contract" % ty)
+	if ty == "strike":
+		ok(not gr.board() and gr.board_lock(gr.active()) != "", "strike: the picket keeps you from boarding")
+		g.S.worlds[int(m.wi)].warships = []
+		g.S.player = gr.site_pos(gr.active()) + Vector2(400, 0)
+		g.S.velocity = Vector2.ZERO
+		gr.step(0.1)
+		var pk: Array = gr.picket(gr.active())
+		ok(pk.size() >= 3, "strike: the picket scrambles when you close in (%d ships)" % pk.size())
+		for s in pk:
+			g.combat.destroy(int(m.wi), s)
+		gr.step(0.1)
+		ok(gr.board_lock(gr.active()) == "", "strike: a broken picket opens the bunker")
+	ok(gr.board(), "boarded the %s site" % ty)
+	var room = g.scenes.mode_node
+	if room == null or g.scenes.mode != "derelict":
+		ok(false, "the %s site scene is up" % ty)
+		return null
+	return room
+
+func _finish(room, ty: String, key: String):
+	var cr := float(g.S.credits)
+	room.check_objective()
+	ok(room.objective.done, "%s: the objective is done" % ty)
+	_leave(room)
+	ok(g.scenes.mode == "" and g.ground.active().is_empty() and float(g.S.credits) > cr, "%s: leaving by the airlock pays" % ty)
+	ok(_log(key, "done") >= 1, "%s: played to the end and recorded" % ty)
+
+func test_foot_types():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var runs: Array = []
+	for ty in ["clear", "rescue", "bounty", "core", "vault", "raid", "strike", "defend", "hostage", "escort", "assassin"]:
+		# types where someone follows you out get several station layouts
+		for sd in ([101, 2027, 31337, 777, 4096, 4242] if ty in ["rescue", "hostage", "escort"] else [4242, 99, 1717]):
+			runs.append([ty, sd])
+	for run in runs:
+		var ty: String = run[0]
+		var room = _board(ty, int(run[1]))
+		if room == null:
+			continue
+		ok(room.objective_text() != "", "%s: the suit shows the objective" % ty)
+		match ty:
+			"clear":
+				_kill_all(room)
+			"rescue":
+				_kill_all(room)
+				_walk(room, room.crew.p)
+				room.near = {"kind": "crew"}
+				room.interact()
+				_walk(room, room.exit_p)
+				_wait_done(room, 20.0)
+			"bounty":
+				for e in room.enemies:
+					if e.boss:
+						room.hurt_enemy(e, 99999.0, e.p)
+			"core", "vault":
+				_walk(room, room.objective.p)
+				room.near = {"kind": "objective"}
+				room.interact()
+				room.close_loot()
+				ok(room.alarm, "%s: taking the prize trips the alarm" % ty)
+			"raid", "strike":
+				ok((room.objective.charges as Array).size() == 3, "%s: three relay cores to charge" % ty)
+				for c in room.objective.charges:
+					_walk(room, c.p)
+					room.near = {"kind": "charge", "c": c}
+					room.interact()
+				ok(room.charges_left() == 0 and room.alarm, "%s: every charge planted, alarm up" % ty)
+			"defend":
+				ok(room.alive() == 0, "defend: the outpost starts quiet")
+				var waves := 0
+				for i in range(1200):
+					_top_up(room)
+					room._process(0.05)
+					if room.alive() > 0:
+						waves = maxi(waves, int(room.objective.wave))
+						_kill_all(room)
+					if room.objective.done:
+						break
+				ok(waves == int(room.objective.waves), "defend: every wave came (%d of %d)" % [waves, int(room.objective.waves)])
+			"hostage":
+				_kill_all(room)
+				ok(room.hostages.size() >= 2, "hostage: more than one to free (%d)" % room.hostages.size())
+				for h in room.hostages:
+					_walk(room, h.p)
+					room.near = {"kind": "hostage", "h": h}
+					room.interact()
+				_walk(room, room.exit_p)
+				_wait_done(room, 30.0)
+			"escort":
+				_kill_all(room)
+				_walk(room, room.objective.p)
+				for i in range(400):
+					_top_up(room)
+					room._process(0.05)
+					if str(room.objective.stage) != "lead":
+						break
+				ok(str(room.objective.stage) != "lead", "escort: the engineer follows you to the relay")
+				for i in range(800):
+					_kill_all(room)
+					_top_up(room)
+					room._process(0.05)
+					if str(room.objective.stage) == "return":
+						break
+				ok(str(room.objective.stage) == "return" and not room.vip.dead, "escort: the relay gets fixed with the engineer alive")
+				_walk(room, room.exit_p)
+				_wait_done(room, 20.0)
+			"assassin":
+				var w0: int = g.law.wanted(g.db.system_of(int(g.S.current)))
+				for e in room.enemies:
+					if e.get("vip", false):
+						room.hurt_enemy(e, 99999.0, e.p)
+				room.check_objective()
+				ok(g.law.wanted(g.db.system_of(int(g.S.current))) > w0, "assassin: the kill puts a crimestat on you")
+		_finish(room, "%s (layout %d)" % [ty, int(run[1])], "foot:" + ty)
+	if g.get("law") != null:
+		for si in range(g.db.systems.size()):
+			g.law.set_wanted(si, 0)
+
+func test_foot_failures():
+	g.S.current = 0
+	# the target runs for the escape pod (several layouts: the run must work in each)
+	var room = null
+	for sd in [4242, 99, 1717, 31337]:
+		room = _board("assassin", sd)
+		if room == null:
+			continue
+		var vip: Dictionary = {}
+		for e in room.enemies:
+			if e.get("vip", false):
+				vip = e
+		ok(not vip.is_empty() and room.pod_p != Vector2.INF, "assassin: a target and an escape pod")
+		room.raise_alarm()
+		for i in range(2000):
+			_top_up(room)
+			room.flee(vip, 0.05)
+			if room.objective.get("failed", false):
+				break
+		ok(room.objective.failed and g.ground.active().is_empty() and _log("foot:assassin", "failed") >= 1, "assassin (layout %d): a target that reaches the pod fails the contract" % sd)
+		_leave(room)
+		ok(g.scenes.mode == "", "you still walk out after a failed contract")
+	# the engineer dies
+	room = _board("escort")
+	if room != null:
+		room.hurt_vip(99999.0, room.vip.p)
+		ok(room.objective.failed and g.ground.active().is_empty() and _log("foot:escort", "failed") == 1, "escort: losing the engineer fails the contract")
+		_leave(room)
+	# abandoning is recorded
+	var gr = g.ground
+	var m: Dictionary = gr.offers("legal")[0]
+	gr.accept(str(m.id))
+	var key: String = gr.log_key(m)
+	var a0 := _log(key, "abandoned")
+	gr.abandon()
+	ok(_log(key, "abandoned") == a0 + 1, "abandoning an on-foot contract is recorded")
+	if g.get("law") != null:
+		for si in range(g.db.systems.size()):
+			g.law.set_wanted(si, 0)
+
+# ------------------------------------------------------------- merc and cargo
+
+func test_merc():
+	var mc = g.merc
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	mc.st().cz_t = 9999.0
+	mc.st().trader_t = 9999.0
+	var esc: Dictionary = {}
+	var bo: Dictionary = {}
+	for i in range(12):
+		for o in mc.offers(wi):
+			if str(o.kind) == "escort" and esc.is_empty():
+				esc = o
+			if str(o.kind) == "bounty" and bo.is_empty():
+				bo = o
+		if not esc.is_empty() and not bo.is_empty():
+			break
+		mc.st().offers.erase(str(wi))
+	ok(not esc.is_empty() and not bo.is_empty(), "the merc board posts escorts and bounties")
+	if not esc.is_empty():
+		mc.accept(int(esc.id))
+		var j: Dictionary = mc.job(int(esc.id))
+		for i in range(3000):
+			var f: Dictionary = g.combat.find(w, int(j.get("ship", -1)))
+			if not f.is_empty():
+				g.S.player = f.p + Vector2(0, 80)
+			mc.step(0.1)
+			for o in w.warships.duplicate():
+				if o.has("prey"):
+					w.warships.erase(o)
+			if mc.job(int(esc.id)).is_empty():
+				break
+		ok(_log("merc:escort", "taken") == 1 and _log("merc:escort", "done") == 1, "merc freighter escort played to the end")
+	if not bo.is_empty():
+		mc.st().offers.erase(str(wi))
+		var list: Array = mc.offers(wi)
+		list.append(bo)
+		mc.accept(int(bo.id))
+		var j2: Dictionary = mc.job(int(bo.id))
+		if int(j2.wi) != int(g.S.current):
+			g.travel(int(j2.wi))
+		g.S.player = j2.p
+		mc.step(0.1)
+		var ace: Dictionary = mc.bounty_ship(j2)
+		ok(not ace.is_empty(), "the outlaw ace shows up on your scanner")
+		if not ace.is_empty():
+			g.combat.destroy(int(g.S.current), ace)
+		mc.step(0.1)
+		ok(_log("merc:bounty", "done") == 1, "merc outlaw bounty played to the end")
+		g.travel(0)
+
+func test_cargo():
+	var m = g.merchant
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	g.S.credits = 100000.0
+	ok(m.docked(), "docked at the home station")
+	var dest := -1
+	for si in range(1, g.db.systems.size()):
+		if g.progress.system_open(si) and g.universe.lawful(si):
+			dest = si
+			break
+	ok(dest >= 0, "a lawful destination is open")
+	if dest < 0:
+		return
+	# a plain run and a smuggling run, side by side
+	var plain: Dictionary = m.make_offer(0, dest)
+	plain.twist = ""
+	var smug: Dictionary = m.make_offer(0, dest)
+	smug.twist = "smuggle"
+	smug.res = "driftmoss"
+	smug.n = 8
+	m.offers(0).append_array([plain, smug])
+	var used0: int = m.used()
+	ok(m.accept(int(plain.id)) and m.accept(int(smug.id)), "took a cargo run and a smuggling run")
+	ok(m.used() == used0 + int(plain.n), "a smuggled load rides in the contraband holds, not the freight hold")
+	ok(m.contra_have("driftmoss") >= 8, "the smuggled load is aboard as contraband")
+	ok(_log("cargo:plain", "taken") == 1 and _log("cargo:smuggle", "taken") == 1, "cargo contracts are recorded by twist")
+	g.travel(g.universe.station_planet(dest))
+	g.S.player = Vector2(0, 60)
+	var cr := float(g.S.credits)
+	m.step_jobs()
+	ok(m.st().jobs.is_empty() and float(g.S.credits) > cr, "both loads delivered")
+	ok(_log("cargo:plain", "done") == 1 and _log("cargo:smuggle", "done") == 1 and m.contra_have("driftmoss") == 0, "cargo and smuggling runs played to the end")
+	g.travel(0)
+	g.S.player = Vector2(0, 60)
+	# a scan that finds the load ends the job
+	var s2: Dictionary = m.make_offer(0, dest)
+	s2.twist = "smuggle"
+	s2.res = "starsalt"
+	s2.n = 5
+	m.offers(0).append(s2)
+	m.accept(int(s2.id))
+	g.bus.emit_event("scanned", {"by": "police", "wi": 0, "found": {"starsalt": 5}})
+	ok(m.st().jobs.is_empty() and _log("cargo:smuggle", "failed") == 1, "a scan that finds the smuggled load fails the run")
+
+func test_risk_trade():
+	var m = g.merchant
+	ok(m.risk_premium(0) <= 1.0 or g.universe.security(0) != "core", "safe core stations pay no risk premium")
+	ok(float(m.RISK_PREMIUM.outer) > float(m.RISK_PREMIUM.frontier) and float(m.RISK_PREMIUM.frontier) > float(m.RISK_PREMIUM.core), "the more dangerous the space, the better it pays")
+	var risky := -1
+	for si in range(g.db.systems.size()):
+		if g.universe.security(si) == "outer":
+			risky = si
+			break
+	if risky >= 0:
+		var k: String = m.profile(risky).consumes[0]
+		var core_like: float = float(m.GOODS[k].price) * 1.3 * float(m.profile(risky).noise[k])
+		ok(m.sell_price(risky, k) > core_like * 1.2, "a lawless station pays well over list for what it needs")
+	# a raid leaves a shortage you can rush to fill
+	m.st().events.clear()
+	var e: Dictionary = m.raid_shortage(0)
+	ok(not e.is_empty() and str(e.kind) == "raided" and m.event_mult(0, str(e.res)) == 2.0, "a raided convoy doubles what the port pays")
+	ok(m.event_text(0).begins_with("Convoy raided"), "the trade terminal names the raid")
+	# freight in hostile space draws interdictions
+	var outer_wi := -1
+	for wi in range(mini(g.S.worlds.size(), g.db.planets.size())):
+		if g.universe.security_of_planet(wi) == "outer" and not g.universe.has_station(wi):
+			outer_wi = wi
+			break
+	if outer_wi >= 0:
+		var cur := int(g.S.current)
+		g.S.current = outer_wi
+		g.S.player = Vector2(4000, 0)
+		m.st().hold = {"meds": 60}
+		m.interdict_cd = 0.0
+		g.pilot.ambush_t = -1.0
+		m.step_interdict(100000.0)
+		ok(g.pilot.ambush_t > 0.0, "hauling freight through lawless space draws pirates")
+		m.st().hold = {}
+		g.pilot.ambush_t = -1.0
+		g.S.current = cur
+
+# ------------------------------------------------------------- the record
+
+func test_record():
+	var ml = g.mlog
+	ml.st().types = {}
+	ml.note("space:convoy", "taken")
+	ml.note("space:convoy", "taken")
+	ml.note("space:convoy", "done")
+	ml.note("space:convoy", "failed")
+	ml.note("space:convoy", "nonsense")
+	ok(ml.count("space:convoy", "taken") == 2 and ml.rate("space:convoy") == 0.5, "the record counts per type and works out a finish rate")
+	ok(ml.rate("foot:raid") < 0.0, "an untried type has no rate")
+	ok(ml.rows().size() == 1 and str(ml.rows()[0][0]) == "Convoy escort", "the record lists the types you've tried")
+	for k in ml.TYPES:
+		ok(ml.type_name(k) != "", "record type %s has a name" % k)
+	var back = str_to_var(var_to_str(g.S.mission_log))
+	ok(int(back.types["space:convoy"].done) == 1, "the record survives a save")
+	g.ui.open("c_active")
+	ok(g.ui.win.visible and g.ui.tab == "c_active", "the Contracts app shows the record on the Active tab")
+	g.ui.close()

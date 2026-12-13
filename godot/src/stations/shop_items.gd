@@ -187,6 +187,7 @@ func stock(zone: String) -> Array:
 					out.append({"kind": "gun", "key": k})
 		"pharmacy":
 			out.append({"kind": "medpen", "key": "medpen"})
+			out.append({"kind": "grenade", "key": "grenade"})
 		"noodles":
 			out.append({"kind": "food", "key": "noodles"})
 			out.append({"kind": "food", "key": "tea"})
@@ -277,7 +278,7 @@ func gear_index(slot: String) -> int:
 ## Price factor at this station (its culture's markup on personal goods).
 func markup(kind: String) -> float:
 	var cu := culture()
-	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen"]:
+	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen", "grenade"]:
 		return float(cu.get("markup", 1.0))
 	return 1.0
 
@@ -437,6 +438,14 @@ func info(item: Dictionary) -> Dictionary:
 			if (gr == null and int(p.st().medpens) >= p.MEDPEN_MAX) or (gr != null and not gr.medpen_room()):
 				d.lock = "Pockets full"
 			d.model = "vx_holo_fuel"
+			d.scale = -10.0
+		"grenade":
+			d.name = "Frag grenade"
+			d.desc = g.controls.fill("Thrown with {grenade}: hits through cover, staggers everyone in the blast and knocks shields aside. You carry %d of %d." % [int(p.st().get("grenades", 0)), p.GRENADE_MAX])
+			d.price = float(p.GRENADE_PRICE) * markup("grenade")
+			if int(p.st().get("grenades", 0)) >= p.GRENADE_MAX:
+				d.lock = "Belt full"
+			d.model = "vx_foot_grenade"
 			d.scale = -10.0
 		"food":
 			var f: Dictionary = p.FOODS.get(str(item.key), {})
@@ -634,6 +643,8 @@ func _buy(item: Dictionary) -> bool:
 			return p.buy_gun(str(item.key))
 		"medpen":
 			return g.gear.buy_medpen() if g.get("gear") != null else p.buy_medpen()
+		"grenade":
+			return p.buy_grenade()
 		"food":
 			return g.gear.buy_food(str(item.key)) if g.get("gear") != null else p.eat(str(item.key))
 		"hauler":

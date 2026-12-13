@@ -95,12 +95,15 @@ const DEFS := [
 	["weapons_free", "Weapons free (fire on anyone)", "Flight", "flight", [KEY_7], [], {"pad": "quick"}],
 	["interdict", "Interdict a trader", "Flight", "flight", [KEY_9], [], {"pad": "quick"}],
 	["haul", "Tag loose cargo for your loader drones", "Flight", "flight", [KEY_E], [], {"pad": "quick"}],
+	["leave_seat", "Leave the pilot seat and walk the ship (autopilot or parked)", "Flight", "flight", [KEY_F3], [], {"pad": "quick"}],
 
 	["fire", "Fire weapon", "Combat on foot", "combat", ["m1", KEY_F], ["a5+"], {}],
 	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
 	["reload", "Reload", "Combat on foot", "combat", [KEY_R], [JOY_BUTTON_X], {}],
 	["roll", "Dodge roll", "Combat on foot", "combat", [KEY_SPACE], [JOY_BUTTON_B], {}],
 	["medpen", "Health shot", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
+	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["gun_next", "Next weapon", "Combat on foot", "combat", ["m5"], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["gun_prev", "Previous weapon", "Combat on foot", "combat", ["m4"], [JOY_BUTTON_DPAD_LEFT], {}],
 	["gun_1", "Weapon 1", "Combat on foot", "combat", [KEY_1], [], {"pad": "gun_next"}],
@@ -853,7 +856,13 @@ func quick_entries() -> Array:
 		out.append(["Interdict a trader", func(): g.do_action("interdict"), "interdict"])
 		if g.get("haul") != null and not g.haul.loose().is_empty():
 			out.append(["Send loader drones", func(): g.do_action("haul"), "haul"])
+		# v0.48: alongside a disabled cargo ship (the comms card asks too)
+		if g.get("boarding") != null and not g.boarding.target().is_empty():
+			out.append(["Board the disabled ship on foot", func(): g.boarding.answer(true), ""])
+			out.append(["Crack its hold (crates for your drones)", func(): g.boarding.answer(false), ""])
 		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset"])
+		if g.get("aboard") != null:
+			out.append(["Leave the pilot seat", func(): g.do_action("leave_seat"), "leave_seat"])
 		out.append(["Cycle special missiles", func(): g.do_action("missile_cycle"), "missile_cycle"])
 		if g.get("landing") != null and not g.landing.bodies(int(g.S.current)).is_empty():
 			out.append(["Land (planets and moons)", func(): g.do_action("land"), "land"])

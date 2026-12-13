@@ -274,6 +274,9 @@ func _layout():
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 7))
 	var kind := str(site.get("kind", "lz"))
+	var city := kind == "city"          # a capital city reads as a big landing zone from the air
+	if city:
+		kind = "lz"
 	var n := clampi(int(site.get("pads", 1)), 1, 8)
 	var pr := clampf(ship_len * 0.66, 70.0, 150.0)
 	var style := 1 if kind in ["lz", "outpost"] else 2
@@ -305,6 +308,11 @@ func _layout():
 			props.append(["vx_dec_antenna", Vector2(-span - 120.0, 120.0), 0.0, 1.7])
 			props.append(["vx_dec_crates", Vector2(span - 40.0, pr * 1.5 + 40.0), 0.0, 1.6])
 			props.append(["vx_dec_billboard", Vector2(-span + 30.0, pr * 1.5 + 50.0), 0.0, 1.5])
+			if city:
+				# the market quarter and the showroom: a second row of towers behind
+				var towers := ["vx_struct_tradeport", "vx_struct_lab", "vx_struct_depot", "vx_struct_tradeport", "vx_struct_lab"]
+				for j in range(towers.size()):
+					props.append([towers[j], Vector2(-span + 40.0 + float(j) * span * 0.48, north - 190.0 - rng.randf() * 40.0), 0.0, 1.5])
 		"outpost":
 			props.append(["vx_dec_hab", Vector2(-span - 50.0, north), 0.0, 1.8])
 			props.append(["vx_dec_hab", Vector2(-span + 70.0, north - 30.0), 0.0, 1.8])
@@ -423,7 +431,7 @@ func _tower_call():
 	if model == "vx_unit_shuttle":
 		call = "Shuttle"
 	var nm := str(site.get("name", "Tower")).split(" ")[0]
-	if kind in ["lz", "outpost"]:
+	if kind in ["lz", "outpost", "city"]:
 		var f: float = g.landing.fee(site)
 		var fee_txt := ("  Landing fee %s CR." % g.fmt(f)) if f > 0.0 else ""
 		_say(nm.to_upper() + " TOWER", "%s, %s Tower: pad %d, clear to land.%s" % [call, nm, pad, fee_txt], 7.0)

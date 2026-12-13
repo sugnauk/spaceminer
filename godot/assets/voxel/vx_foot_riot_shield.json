@@ -1,0 +1,11 @@
+{
+ "name": "vx_foot_riot_shield",
+ "voxel": 1.5,
+ "w": 6,
+ "h": 16,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

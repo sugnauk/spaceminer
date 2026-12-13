@@ -51,8 +51,11 @@ const Salvage = preload("res://src/careers/salvage.gd")
 const Explore = preload("res://src/careers/explore.gd")
 const Merc = preload("res://src/careers/merc.gd")
 const Haul = preload("res://src/flight/haul.gd")
+const Boarding = preload("res://src/careers/boarding.gd")
 const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
+const Flagship = preload("res://src/careers/flagship.gd")
+const Aboard = preload("res://src/flight/aboard.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
@@ -88,8 +91,11 @@ var salvage
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
+var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
+var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
+var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var personal
@@ -124,6 +130,7 @@ var factions
 var combat
 var combat_view
 var discoveries             # seeded points of interest round each ring
+var mlog                    # v0.47 mission record per type (src/careers/mission_log.gd)
 var jobs                    # job board: hauling, bounty and salvage jobs
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
@@ -141,6 +148,7 @@ var colonies
 var endgame
 var diplomacy
 var trade
+var accounts            # station accounts: held taxes, royalties and trade sales (src/careers/accounts.gd)
 var ftech
 var audio
 var ui
@@ -291,9 +299,14 @@ func _ready():
 	merc.connect_bus()
 	haul = Haul.new(self)
 	stores.register(haul)
+	boarding = Boarding.new(self)
+	stores.register(boarding)
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
+	flagship = Flagship.new(self)
+	stores.register(flagship)
+	aboard = Aboard.new(self)
 	personal = Personal.new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -330,12 +343,17 @@ func _ready():
 	stores.register(contracts_app)
 	codex.connect_bus()
 	discoveries = Discoveries.new(self)
+	mlog = preload("res://src/careers/mission_log.gd").new(self)
+	stores.register(mlog)
 	jobs = Jobs.new(self)
+	jobs.connect_bus()
 	pay = preload("res://src/careers/payscale.gd").new(self)
 	ladder = preload("res://src/careers/ladder.gd").new(self)
 	stores.register(ladder)
 	guided = preload("res://src/progression/guided_start.gd").new(self)
 	stores.register(guided)
+	accounts = preload("res://src/careers/accounts.gd").new(self)
+	stores.register(accounts)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)
@@ -564,6 +582,21 @@ func _ready():
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--aboard":
+			# dev: up from the seat walking your ship in space, for renders;
+			# a capital gets its hangar stocked with the small ships
+			if flagship.is_capital(int(S.hull_id)):
+				for k in ["sparrow", "kestrel", "vesper", "swift"]:
+					for hi in range(db.data.HULLS.size()):
+						if str(db.hull(hi).key) == k:
+							if not S.hull_owned.has(hi):
+								S.hull_owned.append(hi)
+							flagship.stow(int(S.hull_id), hi)
+			if "--flagship-out" in args and flagship.flying_capital() >= 0 and not flagship.stowed(int(S.hull_id)).is_empty():
+				# dev: launched a fighter, the capital parked beside you
+				flagship.launch(int(flagship.stowed(int(S.hull_id))[0]))
+			else:
+				(func(): aboard.enter({"at_bay": "--aboard-bay" in args})).call_deferred()
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()
@@ -600,10 +633,20 @@ func _ready():
 			var pk: String = ["satchel", "fieldpack", "mule"][personal.suit_class()]
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
+		if args[i] == "--guided" and i + 1 < args.size():
+			# dev: jump the guided start to a step, for renders (land, ground, careers)
+			guided.dev_jump.call_deferred(args[i + 1])
+		if args[i] == "--board":
+			# dev: a disabled cargo ship beside you, then aboard it on foot
+			# (-- --board [gunship|corvette|frigate|cruiser] [lawful])
+			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
+			boarding.dev_board.call_deferred(bc, "lawful" in args)
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
 			gm.wi = int(S.current)
+			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
+				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
 			ground.st().active = gm
 			ground.board.call_deferred()
 		if args[i] == "--surface" and i + 1 < args.size():
@@ -617,7 +660,15 @@ func _ready():
 					spad = int(args[j + 1])
 				if args[j] == "--surface-spot":
 					sspot = args[j + 1]
+			if "--g-type" in args:
+				preload("res://src/onfoot/foot_bot.gd").dev_surface(self, sk)
 			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
+		if args[i] == "--foot-kit" and i + 1 < args.size():
+			# dev: a starter, mid or late-game gear set for on-foot playtests
+			preload("res://src/onfoot/foot_bot.gd").dev_kit(self, args[i + 1])
+		if args[i] == "--foot-bot":
+			# dev: a bot plays the on-foot scene and reports (src/onfoot/foot_bot.gd)
+			add_child(preload("res://src/onfoot/foot_bot.gd").new(self))
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -997,13 +1048,19 @@ func price(base: float, growth: float, count: int) -> int:
 func royalty() -> float:
 	var n := 0.0
 	for i in range(S.worlds.size()):
-		if S.worlds[i].done:
-			var r := 2.0 * pow(db.rank(i) + 1.0, 2)
-			var ring: Dictionary = S.mega.get("industrial_ring", {})
-			if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
-				r *= 3.0
-			n += r
+		n += royalty_of(i)
 	return n
+
+## A cleared belt's royalty a second. It pays into that planet's station
+## account (accounts.gd), collected when you dock there.
+func royalty_of(i: int) -> float:
+	if not S.worlds[i].done:
+		return 0.0
+	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
+	var ring: Dictionary = S.mega.get("industrial_ring", {})
+	if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
+		r *= 3.0
+	return r
 
 func notify(text: String, col := Color("#a7e2d6")):
 	if ui:
@@ -1246,6 +1303,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	haul.step(dt, fuel.at_station())
 	base.step(dt, unload)
 	self.home.step(dt)
+	flagship.step(dt, unload)
+	aboard.step(dt)
 	personal.step(dt)
 	crafting.step(dt)
 	ground.step(dt)
@@ -1285,7 +1344,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	trade.step(dt)
 	progress.step(dt)
 	goals.step(dt)
-	earn(royalty() * dt)
+	accounts.step(dt)
 	step_effects(dt)
 
 func _draw():
@@ -1310,7 +1369,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land"]:
+	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1362,6 +1421,8 @@ func do_action(a: String):
 			explore.ping()
 		"land":
 			landing.on_key()
+		"leave_seat":
+			aboard.leave_seat()
 		"weapons_free":
 			pilot.weapons_free = not pilot.weapons_free
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))

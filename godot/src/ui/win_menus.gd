@@ -140,7 +140,7 @@ func build_settings():
 			preload("res://src/ui/win_controls.gd").build(ui, g)
 		"game":
 			var gs = g.guided
-			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (base, walking, flying, docking and the first combat contract)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",
+			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (base, flying, a space fight, a landing and a fight on foot)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",
 				ui.btn("Skip tutorial", func(): gs.skip(), not gs.active(), "End the guided start now; your base and contracts stay", 8)))
 			ui.body.add_child(ui.setting_row("Start fresh", "Begin a brand new game. Your current save is backed up first, never erased. Settings are kept.", ui.btn("Start fresh…", func(): confirm_fresh(), false, "Back up this save and start a new game", 8)))
 			ui.body.add_child(ui.spacer(8))
@@ -168,7 +168,7 @@ func choose_base():
 		var o: Dictionary = g.base.OPTIONS[i]
 		var si := int(o.si)
 		var sysname: String = str(g.db.systems[si].name)
-		var wi := int(g.db.systems[si].first)
+		var wi: int = g.universe.station_planet(si)
 		var sec: String = g.universe.security(si)
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_STEEL_LIGHT, 8.0))
@@ -185,7 +185,7 @@ func choose_base():
 			g.guided.pick(idx, guided_pick), false, "", 8))
 		v.add_child(card)
 	v.add_child(ui.spacer(4))
-	v.add_child(ui.setting_row("Guided start", "Walk to your ship, launch, learn to fly and fight your first contract. Recommended for new pilots.", ui.switch(guided_pick, func():
+	v.add_child(ui.setting_row("Guided start", "Launch, win a space fight, land and clear a camp on foot, then pick your next career. Recommended for new pilots.", ui.switch(guided_pick, func():
 		guided_pick = not guided_pick
 		choose_base())))
 	var sk := ui.btn("Skip tutorial (base at %s)" % str(g.base.OPTIONS[g.guided.DEFAULT_BASE].name), func():
@@ -313,17 +313,12 @@ func show_offline(rep: Dictionary):
 	plate.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(plate)
-	v.add_child(ui.lbl("%dh %02dm of autonomous operation%s  •  %s" % [secs / 3600, secs / 60 % 60, " (capped at 8h)" if rep.capped else "", g.version_label()], 8, ui.C_DIM))
+	v.add_child(ui.lbl("%dh %02dm of processing%s  •  %s" % [secs / 3600, secs / 60 % 60, " (capped at %dh)" % int(g.saver.OFFLINE_CAP / 3600.0) if rep.capped else "", g.version_label()], 8, ui.C_DIM))
 	var total := 0
 	for i in rep.extracted:
 		total += int(rep.extracted[i])
 	var tiles := [["CREDITS", g.fmt(float(rep.credits)) + " CR", ui.C_GOLD], ["ORE MINED", g.fmt(float(total)), ui.C_ACC],
 		["BATCHES", str(int(rep.processed)), ui.C_CYAN], ["RESEARCH", str(int(rep.rp)) + " RP", ui.C_GOOD]]
-	if float(rep.get("colony", 0.0)) > 0.0:
-		tiles.append(["COLONY TAX", g.fmt(float(rep.colony)) + " CR", ui.C_GOLD])
-	var trd: Dictionary = rep.get("trade", {})
-	if int(trd.get("trips", 0)) > 0:
-		tiles.append(["TRADE", g.fmt(float(trd.credits)) + " CR", ui.C_GOLD])
 	var grid := GridContainer.new()
 	grid.columns = 4 if tiles.size() == 4 else mini(tiles.size(), 3)
 	grid.add_theme_constant_override("h_separation", 6)
@@ -360,19 +355,16 @@ func show_offline(rep: Dictionary):
 	var mil: Dictionary = rep.get("military", {})
 	if int(mil.get("raids", 0)) > 0:
 		details.add_child(ui.wrap_lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 8, ui.C_BAD if float(mil.lost) > 0.0 else ui.C_GOOD, 540))
-	if int(trd.get("trips", 0)) > 0:
-		var gp: Array = []
-		for f in trd.goods:
-			if int(trd.goods[f]) > 0:
-				gp.append("%d %s" % [int(trd.goods[f]), g.ftech.GOODS[f].name])
-		details.add_child(ui.wrap_lbl("Trade: %d freighter trips sold %d units. " % [int(trd.trips), int(trd.sold)] + ("Brought back " + ", ".join(gp) + ". " if not gp.is_empty() else "") + ("Raiders took %d units (losses stay under a tenth of route sales while you are away)." % int(trd.stolen) if int(trd.stolen) > 0 else "No cargo lost."), 8, ui.C_TEXT, 540))
+	var held: float = g.accounts.held_total() if g.get("accounts") != null else 0.0
+	if held >= 1.0:
+		details.add_child(ui.wrap_lbl("Waiting in your station accounts: %s CR. Dock at each station to collect." % g.fmt(held), 8, ui.C_GOLD, 540))
 	var gch: Array = rep.get("galaxy", {}).get("changes", [])
 	if not gch.is_empty():
 		details.add_child(ui.wrap_lbl("Across the galaxy: " + ", ".join(gch.slice(0, 6)) + (" and %d more" % (gch.size() - 6) if gch.size() > 6 else ""), 8, ui.C_CYAN, 540))
 	if details.get_child_count() > 0:
 		v.add_child(ui.header("Details"))
 		v.add_child(details)
-	v.add_child(ui.wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Mined belts slowly grow back.", 8, Color(ui.C_DIM, 0.8), 540))
+	v.add_child(ui.wrap_lbl("While you're away your refineries finish the ore you brought in, megastructures keep building and mined belts slowly grow back. Taxes, royalties and trade don't pay while you're offline: collect them in person at your stations.", 8, Color(ui.C_DIM, 0.8), 540))
 	var go := ui.btn("CONTINUE", func(): ui.modal.hide(), false, "", 16)
 	go.add_theme_font_override("font", ui.ui_caps)
 	go.custom_minimum_size = Vector2(200, 36)

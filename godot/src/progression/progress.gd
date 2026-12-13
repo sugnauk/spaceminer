@@ -241,7 +241,7 @@ func check_planets():
 		var reward := 500.0 * pow(rk + 1.0, 2)
 		g.earn(reward)
 		g.S.rp = float(g.S.rp) + 100.0 * (rk + 1.0)
-		show_banner("BELT CLEARED: " + g.db.planets[i].name.to_upper(), "+" + g.fmt(reward) + " CR, royalties now flow", Color("#7be07b"), 3)
+		show_banner("BELT CLEARED: " + g.db.planets[i].name.to_upper(), "+" + g.fmt(reward) + " CR, royalties now pay into your station here", Color("#7be07b"), 3)
 		g.audio.play("clear", Vector2.ZERO)
 		g.save_now()
 
