@@ -177,9 +177,10 @@ void fragment() {
 	if (vmat > 0) {
 		mat = vmat;
 		if (hz < h - 0.5) { h = hz; ao *= 0.8; }     // a lower top, under an overhang
-	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && hz < h - 3.0))) {
+	} else if (side && ((mat >= 33 && mat <= 38) || (mat >= 240 && mat != 244 && hz < h - 3.0))) {
 		// rock sides: strata from the rock tones (crystals and veins only cap
-		// the top few voxels of a column)
+		// the top few voxels of a column; 244, a loose crystal shard, is
+		// crystal all the way down)
 		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
 	}
 	vec2 f = fract(hp);
@@ -222,11 +223,11 @@ void fragment() {
 		albedo = clamp(mix(vec3(lum), albedo, 1.8), 0.0, 1.0);
 		// pale ores (stone, silicon...) still grow coloured gem crystals
 		float sat = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
-		if (mat == 241 && sat < 0.2) {
+		if ((mat == 241 || mat == 244) && sat < 0.2) {
 			int gi = ti % 4;
 			albedo = gi == 0 ? vec3(0.2, 0.95, 0.85) : (gi == 1 ? vec3(0.7, 0.35, 1.0) : (gi == 2 ? vec3(1.0, 0.62, 0.15) : vec3(0.35, 0.75, 1.0)));
 		}
-		emit = (mat == 241) ? 0.4 : ((mat == 243) ? 0.8 : 0.1);
+		emit = (mat == 241 || mat == 244) ? 0.4 : ((mat == 243) ? 0.8 : 0.1);
 		metal = 0.5;
 	} else {
 		albedo = texelFetch(palette, ivec2(mat, 0), 0).rgb;
