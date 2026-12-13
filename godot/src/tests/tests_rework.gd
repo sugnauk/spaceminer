@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor]
 
 func run_all():
 	for s in suites():
@@ -2182,6 +2182,135 @@ func _station_room():
 	g.travel(0)
 	var ex = g.exchange
 	if ex.inside():
+## Decor (#90, #97): buy at GREEN THUMB, place, rotate, move and remove in
+## your ship, placed_in() for base rooms, saves, and the Decorate mode.
+func test_decor():
+	var d = g.decor
+	ok(g.S.has("decor") and d.inventory().is_empty() and (d.st().placed as Array).is_empty(), "new games have an empty decor store")
+	var old := {"credits": 1.0}
+	g.stores.migrate(old, 9)
+	ok(old.has("decor") and (old.decor.placed as Array).is_empty(), "older saves gain an empty decor section")
+	var lo := 1e9
+	var hi := 0.0
+	for k in d.CATALOGUE:
+		lo = minf(lo, d.price(k))
+		hi = maxf(hi, d.price(k))
+		ok(ResourceLoader.exists("res://assets/voxel/" + str(d.CATALOGUE[k].model) + ".png"), "decor model %s exists" % k)
+	ok(d.CATALOGUE.size() >= 30 and lo >= 200.0 and hi <= 15000.0, "%d decor pieces priced 200 to 15,000 CR" % d.CATALOGUE.size())
+	ok(d.keys_in("plant").size() >= 12, "at least a dozen plants")
+	# the shop
+	var Items = load("res://src/stations/shop_items.gd")
+	var items = Items.new(g)
+	var zi: int = Items.zone_index("decor")
+	ok(zi >= 0 and str(Items.ZONES[zi].front) == "garden", "GREEN THUMB, the Decor & Plants shop, is on the high street")
+	var stock: Array = items.stock("decor")
+	ok(stock.size() >= 4 and str(stock[0].kind) == "decor_cat", "it shows the catalogue stand and featured pieces")
+	g.S.credits = 100000.0
+	ok(items.buy({"kind": "decor", "key": "fern"}) and is_equal_approx(float(g.S.credits), 100000.0 - 450.0) and d.owned("fern") == 1, "buying a fern at the shop charges 450 and adds it to your decor")
+	ok(d.buy("sofa") and d.buy("rug") and d.buy("poster_belt") and d.buy("fern"), "more decor bought")
+	ok(str(items.info({"kind": "decor", "key": "fern"}).desc).contains("own 2"), "the shop shows how many you own")
+	g.S.credits = 100.0
+	ok(not d.buy("tree_big") and d.owned("tree_big") == 0 and float(g.S.credits) == 100.0, "decor costs credits")
+	g.S.credits = 100000.0
+	# placing
+	var sp: String = d.ship_space("kestrel")
+	var f1: int = d.place("fern", sp, 0, 5, 0)
+	ok(f1 >= 0 and d.owned("fern") == 1, "placing takes a piece from your inventory")
+	ok(d.place("fern", sp, 0, 5, 0) < 0 and d.owned("fern") == 1, "two pieces can't share a tile")
+	var s1: int = d.place("sofa", sp, -1, 5, 0)
+	ok(s1 < 0, "a two-tile sofa can't overlap the fern")
+	s1 = d.place("sofa", sp, 1, 6, 0)
+	ok(s1 >= 0 and d.tiles("sofa", 1, 6, 0) == [Vector2i(1, 6), Vector2i(2, 6)], "the sofa covers two tiles")
+	var r1: int = d.place("rug", sp, 0, 5, 0)
+	ok(r1 >= 0, "a rug lies under furniture (its own layer)")
+	var p1: int = d.place("poster_belt", sp, 0, 5, 2)
+	ok(p1 >= 0 and int(d.entry(p1).rot) == 0, "wall pieces hang on the same tile and never turn")
+	ok(int(d.at(sp, 0, 5).id) == p1 and int(d.at(sp, 0, 5, "main").id) == f1, "at() finds the top piece or one layer's")
+	# rotating
+	ok(d.rotate(s1) and int(d.entry(s1).rot) == 1 and d.footprint("sofa", 1) == Vector2i(1, 2), "the sofa turns a quarter: now one wide, two deep")
+	ok(int(d.at(sp, 1, 7, "main").id) == s1 and d.at(sp, 2, 6, "main").is_empty(), "its tiles follow the turn")
+	ok(not d.rotate(p1), "posters don't turn")
+	var blocker := func(tl: Vector2i, _ly: String) -> bool: return tl.x < 3
+	ok(not d.move(s1, 3, 6, 1, blocker) and int(d.entry(s1).x) == 1, "a room can refuse tiles (moving off the deck fails)")
+	ok(d.move(s1, 2, 6, 1, blocker) and int(d.entry(s1).x) == 2, "moving within the room works")
+	# placed_in
+	var here: Array = d.placed_in(sp)
+	ok(here.size() == 4 and d.placed_in(d.base_space("hab1")).is_empty(), "placed_in() lists a space's decor only")
+	here[0].x = 99
+	ok(int(d.entry(int(here[0].id)).x) != 99, "placed_in() returns copies")
+	ok(d.place("fern", d.base_space("hab1"), 2, 2, 3) >= 0 and d.placed_in("base:hab1").size() == 1, "base rooms take decor too")
+	# removing
+	ok(d.remove(f1) and d.owned("fern") == 1 and d.entry(f1).is_empty(), "removing puts the piece back in your inventory")
+	ok(not d.remove(f1), "it can't be removed twice")
+	ok(d.total("fern") == 2 and d.total("sofa") == 1, "total() counts placed and unplaced")
+	# save round trip
+	var path := "user://test_decor.save"
+	ok(g.saver.save(path), "decor saves")
+	var back: Dictionary = g.saver.read(path)
+	ok(back.has("decor") and int(back.decor.inv.get("fern", 0)) == 1 and (back.decor.placed as Array).size() == 4, "decor reads back from the save")
+	var bs: Dictionary = {}
+	for e in back.decor.placed:
+		if int(e.id) == s1:
+			bs = e
+	ok(not bs.is_empty() and int(bs.rot) == 1 and int(bs.x) == 2 and str(bs.space) == sp, "placed pieces keep their space, tile and turn")
+	# the Decorate mode in your hangar
+	d.st().placed = []
+	d.st().inv = {}
+	g.travel(0)
+	var ex = g.exchange
+	if ex.dock():
+		var hg = ex.node
+		var dm = hg.decor_ui
+		ok(dm != null, "the hangar has the Decorate mode")
+		if dm != null and hg.ship != null:
+			hg.player.seated = false
+			hg.player.p = hg.ship.tile(float(hg.ship.cc), float(hg.ship.deck) - 1.5)
+			ok(dm.can_decorate(), "walking aboard offers Decorate")
+			d.grant("fern")
+			d.grant("rug")
+			dm.enter()
+			ok(dm.active, "Decorate mode opens")
+			var spot := Vector2i(-1, -1)
+			for r in range(int(hg.ship.deck)):
+				for c in range(int(hg.ship.cols)):
+					if spot.x < 0 and dm.ok_tile(Vector2i(c, r), "main"):
+						spot = Vector2i(c, r)
+			ok(spot.x >= 0, "the ship has a free side tile for decor")
+			ok(not dm.ok_tile(Vector2i(int(hg.ship.cc), spot.y), "main"), "the centre aisle stays clear")
+			dm.pick("fern")
+			dm.hover = spot
+			dm.click()
+			var placed: Array = d.placed_in(dm.space())
+			ok(placed.size() == 1 and int(placed[0].x) == spot.x and int(placed[0].y) == spot.y and dm.sel_key == "", "clicking a tile places the fern there")
+			var c: Vector2 = hg.ship.tile(spot.x + 0.5, spot.y + 0.5)
+			ok(hg.blocked(c, 6.0), "placed furniture blocks walking")
+			dm.hover = spot
+			dm.click()
+			ok(dm.carry == int(placed[0].id), "clicking a placed piece picks it up")
+			dm.turn()
+			dm.take_back()
+			ok(d.placed_in(dm.space()).is_empty() and d.owned("fern") == 1 and not hg.blocked(c, 6.0), "X takes it back into your inventory")
+			dm.leave()
+			ok(not dm.active, "Done leaves the mode")
+		if ex.to_concourse():
+			var room = ex.node
+			ok(room.displays.filter(func(dd): return str(dd.item.kind) == "decor_cat").size() == 1, "GREEN THUMB has its catalogue stand")
+			var n_green := 0
+			for fl in room.props:
+				for pr in fl:
+					if str(pr[0]).begins_with("vx_decor_"):
+						n_green += 1
+			ok(n_green >= 8, "the high street has new plants and seating (%d)" % n_green)
+			var cats: Array = room.displays.filter(func(dd): return str(dd.item.kind) == "decor_cat")
+			if not cats.is_empty():
+				room.near = cats[0]
+				room.interact()
+				ok(room.modal != null, "the catalogue stand opens the full catalogue")
+				if room.modal != null:
+					var cr0 := float(g.S.credits)
+					room.modal.buy("cactus")
+					ok(d.owned("cactus") == 1 and is_equal_approx(float(g.S.credits), cr0 - 600.0), "buying from the catalogue adds to your decor")
+					room.modal.close()
 		ex.undock()
 		if ex.in_hangar():
 			ex.node.start_launch()
@@ -2888,3 +3017,5 @@ func test_wristlink():
 	wl.map.free()
 	wl.close()
 	leave_home_base()
+	d.st().placed = []
+	d.st().inv = {}

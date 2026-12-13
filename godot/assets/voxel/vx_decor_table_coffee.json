@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_table_coffee",
+ "voxel": 1.5,
+ "w": 17,
+ "h": 12,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

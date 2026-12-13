@@ -1,0 +1,22 @@
+{
+ "name": "vx_decor_table_long",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 15,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -8.25,
+    0.0
+   ],
+   [
+    9.75,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

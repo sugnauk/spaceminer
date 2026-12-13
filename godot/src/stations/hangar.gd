@@ -35,6 +35,7 @@ const Refit := preload("res://src/core/refit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
+const DecorMode := preload("res://src/stations/decor_mode.gd")
 
 const T := 24.0
 const V := 1.5
@@ -99,6 +100,7 @@ var pile: Array = []            # crate sizes on the floor pile by your bay
 var poll_t := 0.0
 var modal = null                # inventory panel while open
 var buddy                       # your companion bot on foot (companion_follow.gd)
+var decor_ui                    # v0.25: decor in your ship and the Decorate mode (decor_mode.gd)
 const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
 
@@ -148,6 +150,9 @@ func setup(game, o := {}):
 	world.add_child(outside)
 	hud = Hud.new(self)
 	add_child(hud)
+	if g != null:
+		decor_ui = DecorMode.new(self)
+		add_child(decor_ui)
 	# where you start: at the helm after a landing, at the lift coming down
 	# from the concourse, beside a whole-parked hull otherwise
 	if bool(o.get("from_lift", false)):
@@ -563,6 +568,8 @@ func blocked(p: Vector2, r: float) -> bool:
 		for q in [box.position, box.position + Vector2(box.size.x, 0), box.position + Vector2(0, box.size.y), box.end]:
 			if not walkable_out(q):
 				return true
+	if decor_ui != null and decor_ui.blocks(box):
+		return true
 	return false
 
 ## External moorings: floor under this point (lobby, tube, ramp or deck)?
@@ -1082,6 +1089,8 @@ func draw_room(v):
 		draw_hull(v, mine, bay, launch, 1.05, paint_tint())
 	elif ship != null and not exterior:
 		ship.draw_live(v, self)
+		if decor_ui != null:
+			decor_ui.draw(v)
 		if g != null and g.get("damage") != null:
 			g.damage.draw_hangar(v, ship, t)
 	else:

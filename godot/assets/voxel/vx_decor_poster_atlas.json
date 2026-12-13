@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_poster_atlas",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 4,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

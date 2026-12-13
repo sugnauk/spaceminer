@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_poster_belt",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 4,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

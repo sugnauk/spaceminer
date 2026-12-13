@@ -1,0 +1,18 @@
+{
+ "name": "vx_decor_screen",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 4,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    1.5
+   ]
+  ]
+ },
+ "parts": {}
+}
