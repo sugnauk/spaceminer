@@ -24,7 +24,6 @@ const LANE_SPEED := 150.0
 const MODEL := "vx_hub_spire"
 const SLOT := 62              # tint slot for the exchange's livery (voxel layer)
 const LIVERY := Color("#c9a24a")
-const TRAFFIC := ["vx_ship_mule", "vx_ship_packhorse", "vx_ship_sparrow", "vx_ship_pilgrim"]
 
 var g
 var armed := true
@@ -532,7 +531,6 @@ func draw_voxel(v, wi: int):
 				v.add_light(b, 90.0, 220.0, Color(1.0, 0.85, 0.5), 0.6)
 			# the hangar door glows on the south face
 			v.add_light(p + Vector2(0, DOOR_D - 6.0), 20.0, 120.0, Color(0.4, 0.75, 1.0), 0.9)
-			draw_traffic(v, p)
 
 ## The exchange's colours follow the system's culture (v0.23).
 func livery(wi: int) -> Color:
@@ -541,35 +539,7 @@ func livery(wi: int) -> Color:
 		return Color(str(gx.culture(g.db.system_of(wi)).hall))
 	return LIVERY
 
-## Other ships using the exchange: each joins the lane from out in space,
-## slows down it and passes in through the hangar door; later one comes
-## back out the same way.
-func draw_traffic(v, p: Vector2):
-	var door: Vector2 = p + Vector2(0, DOOR_D)
-	for i in range(TRAFFIC.size()):
-		var m: String = TRAFFIC[i]
-		if not v.has_sprite(m):
-			continue
-		var ph := fmod(g.time * 0.022 + i * 0.37, 1.0)
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var outer := door + Vector2(side * (260.0 + i * 70.0), LANE + 300.0)
-		var gate := door + Vector2(side * 14.0, LANE)
-		var q := Vector2.ZERO
-		var dir := Vector2.UP
-		if ph < 0.42:
-			var k := smoothstep(0.0, 0.42, ph)
-			q = outer.lerp(gate, minf(1.0, k * 1.6)) if k < 0.625 else gate.lerp(door + Vector2(side * 14.0, 0), (k - 0.625) / 0.375)
-			dir = (gate - outer).normalized() if k < 0.625 else Vector2.UP
-		elif ph > 0.58:
-			var k2 := smoothstep(0.58, 1.0, ph)
-			var gate2 := gate - Vector2(side * 28.0, 0)
-			q = (door + Vector2(-side * 14.0, 0)).lerp(gate2, minf(1.0, k2 * 2.6)) if k2 < 0.385 else gate2.lerp(outer + Vector2(-side * 520.0, 0), (k2 - 0.385) / 0.615)
-			dir = Vector2.DOWN if k2 < 0.385 else ((outer + Vector2(-side * 520.0, 0)) - gate2).normalized()
-		else:
-			continue
-		if g.drawer.visible(q, 120):
-			v.put(m, q, dir.angle(), 1.0, Color(0, 0, 0, 1), 0.0, q.y if q.y > door.y + 4.0 else door.y - 30.0)
-			v.add_light(q - dir * 22.0, 10.0, 60.0, Color(1.0, 0.6, 0.3), 0.7)
+## Other ships using the exchange are NPC traffic (src/flight/traffic.gd).
 
 func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font

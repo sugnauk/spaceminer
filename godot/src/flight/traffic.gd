@@ -1,0 +1,752 @@
+extends RefCounted
+## NPC ship traffic (v0.28). Every station runs its own little fleet of
+## persistent NPC ships, and each ship always has a job: a hauler carries a
+## real cargo to another station and back, a courier ferries passengers, a
+## mining team flies out to the belt and works it, a police pair patrols the
+## approach, and bandit runners slip between Outer Rim freeports and their
+## hideouts. Ships request the lane, hold if it is busy, fly in through the
+## hangar door and sit docked while they load, then fly out along the corridor
+## that leads to where they are going and jump out of the system. They travel
+## between systems for as long as the lane hops take, and arrive at the far
+## station the same way. Volume comes from each station's size and type.
+##
+## Every ship is a plain dictionary with its own id, role, faction, cargo and
+## value, so missions, scans and attacks can find and use them later
+## (agents_in(wi), agent(id)). Only ships in the system you are flying in
+## move every frame; the rest tick a few times a second on timers. Ships are
+## rebuilt from the galaxy when a game loads (nothing is saved yet).
+
+var g
+var agents: Array = []          # every NPC ship
+var by_id := {}
+var stations: Array = []        # [{wi, si, kind, cap, cul}] every world with an exchange
+var st_by_wi := {}
+var lane_in := {}               # wi -> agent id flying the inbound lane
+var lane_out := {}              # wi -> agent id flying the outbound lane
+var flashes: Array = []         # [pos, dir, t0, arriving] quantum flashes this system
+var built_for = null            # the game state the fleet was built for
+var built_wi := -1
+var slow_t := 0.0
+var rng := RandomNumberGenerator.new()
+var next_id := 1
+
+const JUMP_R := 3400.0          # how far out ships enter and leave quantum
+const CORRIDOR := 70.0          # half the gap between the in and out corridors
+const LANE_X := 16.0            # inbound flies the lane's left, outbound its right
+const LANE_SPD := 85.0
+const CRUISE := 230.0
+const HOP_T := 35.0             # seconds of quantum travel per lane hop
+const SLOW_DT := 0.25           # how often ships in other systems tick
+const HOLD_R := 120.0
+const FLASH_T := 0.7
+const ROLES := ["hauler", "courier", "miner", "police", "bandit"]
+
+## Ship pools per role. Faction pools join in where that faction's culture runs
+## the system; models a build lacks are skipped.
+const POOL := {
+	"hauler": ["vx_ship_mule", "vx_ship_packhorse", "vx_ship_mule", "vx_ship_packhorse", "vx_ship_lodestar"],
+	"hauler_big": ["vx_ship_leviathan"],
+	"courier": ["vx_ship_sparrow", "vx_ship_pilgrim", "vx_ship_nomad", "vx_ship_swift", "vx_ship_lifeline", "vx_ship_seeker", "vx_ship_prospector"],
+	"miner": ["vx_ship_cutter", "vx_ship_prospector", "vx_ship_cutter", "vx_ship_forge"],
+	"miner_big": ["vx_ship_dreadminer", "vx_ship_bastion"],
+	"miner_wing": ["vx_ship_lodestar", "vx_ship_cutter", "vx_ship_prospector"],
+	"police": ["vx_ship_hound", "vx_ship_talon", "vx_ship_gemini", "vx_ship_halberd", "vx_ship_lancer"],
+	"bandit": ["vx_ship_ghostrunner", "vx_ship_scrapjaw", "vx_ship_wraith"],
+	"bandit_wing": ["vx_ship_kestrel", "vx_ship_vesper", "vx_ship_nightjar"],
+}
+const FACTION_POOL := {
+	"concord": {"hauler": ["vx_concord_hauler"], "police": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"]},
+	"rust": {"hauler": ["vx_rust_hauler"], "bandit": ["vx_rust_hauler", "vx_rust_raider"], "bandit_wing": ["vx_rust_fighter", "vx_rust_interceptor"]},
+	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_fighter", "vx_vharr_interceptor"]},
+}
+## Hull classes for the scale of faction models (rework hulls use HULLS).
+const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S"}
+const SCALE := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
+const TAGS := {"hauler": "Cargo haul", "courier": "Passenger run", "miner": "Mining team", "police": "Security patrol", "bandit": "Unregistered"}
+const MAKERS := ["ATL", "OHI", "HLX", "CRV", "WTA", "UMB", "FRP", "KSA"]
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------------ API
+
+## NPC ships flying (or holding, or working) in a world right now.
+func agents_in(wi: int) -> Array:
+	var out: Array = []
+	for a in agents:
+		var lg: Dictionary = by_id.get(int(a.get("lead", a.id)), a).leg
+		if int(lg.get("wi", -1)) == wi and str(lg.k) != "dock" and str(lg.k) != "jump":
+			out.append(a)
+	return out
+
+func agent(id: int) -> Dictionary:
+	return by_id.get(id, {})
+
+## Where an NPC ship is now: [pos, heading] (pos is null while docked or in quantum).
+func where(a: Dictionary) -> Array:
+	if a.has("lead"):
+		var l: Dictionary = by_id.get(int(a.lead), {})
+		if l.is_empty():
+			return [null, 0.0]
+		var lp: Array = where(l)
+		if lp[0] == null:
+			return lp
+		var o: Vector2 = a.off
+		return [lp[0] + o.rotated(float(lp[1])), lp[1]]
+	var lg: Dictionary = a.leg
+	match str(lg.k):
+		"fly":
+			return sample(lg, float(lg.t))
+		"hold":
+			var ph := float(lg.t) * 0.35 + float(lg.get("ph0", 0.0))
+			var p: Vector2 = lg.c + Vector2.from_angle(ph) * HOLD_R
+			return [p, ph + PI * 0.5]
+		"work":
+			var drift := Vector2(sin(float(lg.t) * 0.3 + a.id) - sin(float(a.id)), cos(float(lg.t) * 0.23 + a.id) - cos(float(a.id))) * 10.0
+			return [lg.c + drift, float(lg.face)]
+	return [null, 0.0]
+
+func count_in(wi: int) -> int:
+	return agents_in(wi).size()
+
+# ---------------------------------------------------------------- build
+
+## Every world with an exchange becomes a station with a home fleet sized by
+## its kind: capitals and free ports busiest, Outer Rim freeports quietest.
+func build():
+	agents.clear()
+	by_id.clear()
+	stations.clear()
+	st_by_wi.clear()
+	lane_in.clear()
+	lane_out.clear()
+	flashes.clear()
+	next_id = 1
+	built_for = g.S
+	built_wi = int(g.S.current)
+	rng.seed = 7741 + int(g.db.systems.size()) * 131
+	if g.get("exchange") == null:
+		return
+	for wi in range(g.db.planets.size()):
+		if g.exchange.spots(wi).is_empty():
+			continue
+		var si: int = g.db.system_of(wi)
+		var st := {"wi": wi, "si": si, "kind": kind_of(si), "cul": culture_of(si),
+			"main": g.universe.station_planet(si) == wi or wi == 0}
+		st["cap"] = capacity(st)
+		stations.append(st)
+		st_by_wi[wi] = st
+	for st in stations:
+		spawn_fleet(st)
+
+func kind_of(si: int) -> String:
+	return str(g.universe.station_kind(si)) if g.get("universe") != null else "frontier"
+
+func culture_of(si: int) -> String:
+	return str(g.galaxy.culture_key(si)) if g.get("galaxy") != null else "frontier"
+
+func capital(si: int) -> bool:
+	return g.get("galaxy") != null and bool(g.galaxy.is_capital(si))
+
+## Home fleet size by station type.
+func capacity(st: Dictionary) -> int:
+	var n := 4
+	match str(st.kind):
+		"core": n = 6
+		"outer": n = 3
+	if capital(int(st.si)) and bool(st.main):
+		n += 3
+	if not bool(st.main):
+		n = maxi(2, n - 2)
+	return n
+
+## Which roles a station's fleet holds, in order (the first are always there).
+func roles_for(st: Dictionary) -> Array:
+	var out: Array = []
+	var lawful: bool = str(st.kind) != "outer"
+	out.append("hauler")
+	out.append("miner")
+	if lawful and bool(st.main) and str(st.cul) != "rust":
+		out.append("police")
+	elif not lawful:
+		out.append("bandit")
+	out.append("courier")
+	out.append("hauler")
+	out.append("miner" if lawful else "bandit")
+	out.append("courier")
+	out.append("hauler")
+	return out
+
+func spawn_fleet(st: Dictionary):
+	var roles := roles_for(st)
+	for i in range(int(st.cap)):
+		var role: String = roles[i % roles.size()]
+		var a := make(role, st)
+		# start everyone somewhere in their routine so the system is busy from the first frame
+		var r := rng.randf()
+		if r < 0.45:
+			a.leg = {"k": "dock", "wi": int(st.wi), "t": rng.randf_range(0.0, 80.0), "dur": 90.0}
+		elif r < 0.7:
+			plan(a)
+			a.plan.pop_front()      # already out of the hangar
+			next_leg(a)
+			skip_into(a, rng.randf())
+		else:
+			plan(a)
+			# fast-forward to the end of the job: flying back home
+			while a.plan.size() > 4:
+				a.plan.pop_front()
+			next_leg(a)
+			skip_into(a, rng.randf() * 0.8)
+
+func make(role: String, st: Dictionary) -> Dictionary:
+	var big: bool = capital(int(st.si)) and bool(st.main) and rng.randf() < 0.35
+	var model := pick_model(role, str(st.cul), big)
+	var a := {"id": next_id, "role": role, "home": int(st.wi), "model": model, "sc": scale_of(model),
+		"fac": faction_for(role, str(st.cul)), "call": "%s-%03d" % [MAKERS[next_id % MAKERS.size()], 100 + (next_id * 37) % 900],
+		"cargo": {}, "value": 0, "task": "", "dest": -1, "plan": [], "leg": {"k": "dock", "wi": int(st.wi), "t": 0.0, "dur": 60.0},
+		"wings": []}
+	next_id += 1
+	agents.append(a)
+	by_id[int(a.id)] = a
+	# mining teams, police patrols and bandit runs fly in pairs
+	var wing_pool: String = {"miner": "miner_wing", "police": "police", "bandit": "bandit_wing"}.get(role, "")
+	if wing_pool != "":
+		var wm := pick_model(wing_pool, str(st.cul), false)
+		var w := {"id": next_id, "role": role, "home": int(st.wi), "model": wm, "sc": scale_of(wm), "fac": a.fac,
+			"call": "%s-%03d" % [MAKERS[next_id % MAKERS.size()], 100 + (next_id * 37) % 900], "cargo": {}, "value": 0,
+			"lead": int(a.id), "off": Vector2(-46.0, 30.0), "leg": {"k": "dock", "wi": int(st.wi)}, "task": "Wingman"}
+		next_id += 1
+		agents.append(w)
+		by_id[int(w.id)] = w
+		a.wings.append(int(w.id))
+	return a
+
+func faction_for(role: String, cul: String) -> String:
+	match role:
+		"police":
+			return "concord" if cul == "concord" else "security"
+		"bandit":
+			return "vharr" if cul == "vharr" else "bandits"
+	return "civilian"
+
+func pick_model(pool_key: String, cul: String, big: bool) -> String:
+	var pool: Array = []
+	if big and POOL.has(pool_key + "_big"):
+		pool += POOL[pool_key + "_big"]
+	else:
+		pool += POOL.get(pool_key, POOL.courier)
+		var fp: Dictionary = FACTION_POOL.get(cul, {})
+		pool += fp.get(pool_key, [])
+		pool += fp.get(pool_key, [])     # faction ships twice as likely at home
+	return str(pool[rng.randi() % pool.size()])
+
+func scale_of(m: String) -> float:
+	if m.begins_with("vx_ship_"):
+		var key := m.trim_prefix("vx_ship_")
+		for h in g.db.data.HULLS:
+			if str(h.key) == key:
+				return float(SCALE.get(str(h.get("cls", "S")), 0.8))
+		return 0.8
+	for k in FACTION_CLS:
+		if m.ends_with(k):
+			return float(SCALE[FACTION_CLS[k]])
+	return 0.8
+
+# ------------------------------------------------------------- planning
+
+## A fresh job for a ship docked at its home station: a list of legs out and back.
+func plan(a: Dictionary):
+	var home: int = int(a.home)
+	var legs: Array = []
+	a.cargo = {}
+	a.value = 0
+	match str(a.role):
+		"miner":
+			var spot := belt_spot(home)
+			a.task = "Mining the belt"
+			legs.append({"k": "lane_out", "wi": home})
+			legs.append({"k": "fly", "wi": home, "pts": depart_pts(home, spot), "spd": CRUISE})
+			legs.append({"k": "work", "wi": home, "c": spot, "dur": rng.randf_range(70.0, 150.0), "face": rng.randf() * TAU, "mine": true})
+			legs.append({"k": "fly", "wi": home, "pts": [spot, hold_c(home)], "spd": CRUISE, "load": true})
+			legs.append({"k": "hold", "wi": home})
+			legs.append({"k": "lane_in", "wi": home})
+			legs.append({"k": "dock", "wi": home, "dur": rng.randf_range(40.0, 90.0), "sell": true})
+		"police":
+			a.task = "Patrolling the lanes"
+			var pts: Array = patrol_pts(home)
+			legs.append({"k": "lane_out", "wi": home})
+			legs.append({"k": "fly", "wi": home, "pts": pts, "spd": CRUISE * 0.8})
+			legs.append({"k": "hold", "wi": home})
+			legs.append({"k": "lane_in", "wi": home})
+			legs.append({"k": "dock", "wi": home, "dur": rng.randf_range(30.0, 70.0)})
+		"bandit":
+			var den := hideout(home)
+			if not den.is_empty() and rng.randf() < 0.5:
+				a.task = "Running goods to " + str(den.name)
+				load_cargo(a, "contraband")
+				legs.append({"k": "lane_out", "wi": home})
+				legs.append({"k": "fly", "wi": home, "pts": depart_pts(home, den.p + Vector2(0, 90)), "spd": CRUISE})
+				legs.append({"k": "work", "wi": home, "c": den.p + Vector2(0, 90), "dur": rng.randf_range(40.0, 80.0), "face": -PI * 0.5, "unload": true})
+				legs.append({"k": "fly", "wi": home, "pts": [den.p + Vector2(0, 90), hold_c(home)], "spd": CRUISE})
+				legs.append({"k": "hold", "wi": home})
+				legs.append({"k": "lane_in", "wi": home})
+				legs.append({"k": "dock", "wi": home, "dur": rng.randf_range(50.0, 100.0)})
+			else:
+				legs = trip(a, home, pick_dest(a, home, true), "contraband")
+		_:
+			legs = trip(a, home, pick_dest(a, home, false), "passengers" if str(a.role) == "courier" else "goods")
+	a.plan = legs
+
+## Out to another station, dock, and back home.
+func trip(a: Dictionary, home: int, dest: int, what: String) -> Array:
+	if dest < 0:
+		a.task = "Waiting for a contract"
+		return [{"k": "dock", "wi": home, "dur": rng.randf_range(60.0, 120.0)}]
+	a.dest = dest
+	load_cargo(a, what)
+	var dn := station_label(dest)
+	a.task = ("Hauling %s to %s" if what == "goods" else ("Flying passengers to %s" if what == "passengers" else "Smuggling %s to %s")) % ([cargo_text(a), dn] if what != "passengers" else [dn])
+	var hops := maxi(0, lane_hops(g.db.system_of(home), g.db.system_of(dest)))
+	var dur := HOP_T * hops + 25.0
+	var legs: Array = []
+	legs.append({"k": "lane_out", "wi": home})
+	legs.append({"k": "fly", "wi": home, "pts": exit_pts(home, dest), "spd": CRUISE, "flash_out": true})
+	legs.append({"k": "jump", "from": home, "to": dest, "dur": dur})
+	legs.append({"k": "fly", "wi": dest, "pts": arrive_pts(dest, home), "spd": CRUISE, "flash_in": true})
+	legs.append({"k": "hold", "wi": dest})
+	legs.append({"k": "lane_in", "wi": dest})
+	legs.append({"k": "dock", "wi": dest, "dur": rng.randf_range(40.0, 90.0), "swap": true})
+	legs.append({"k": "lane_out", "wi": dest})
+	legs.append({"k": "fly", "wi": dest, "pts": exit_pts(dest, home), "spd": CRUISE, "flash_out": true})
+	legs.append({"k": "jump", "from": dest, "to": home, "dur": dur})
+	legs.append({"k": "fly", "wi": home, "pts": arrive_pts(home, dest), "spd": CRUISE, "flash_in": true})
+	legs.append({"k": "hold", "wi": home})
+	legs.append({"k": "lane_in", "wi": home})
+	legs.append({"k": "dock", "wi": home, "dur": rng.randf_range(25.0, 60.0), "sell": true})
+	return legs
+
+## A destination station: haulers follow the trade lanes to stations one or
+## two jumps away (sometimes another planet in the same system); bandits only
+## run between Outer Rim freeports.
+func pick_dest(a: Dictionary, home: int, outer_only: bool) -> int:
+	var hs: int = g.db.system_of(home)
+	var near: Array = []
+	var weights: Array = []
+	for st in stations:
+		var wi: int = int(st.wi)
+		if wi == home:
+			continue
+		if outer_only and str(st.kind) != "outer":
+			continue
+		var h := lane_hops(hs, int(st.si))
+		if h < 0 or h > 2:
+			continue
+		var w := 3.0 if h == 1 else (1.0 if h == 2 else 1.5)
+		if capital(int(st.si)):
+			w *= 1.6
+		near.append(wi)
+		weights.append(w)
+	if near.is_empty():
+		return -1
+	var tot := 0.0
+	for w in weights:
+		tot += w
+	var r := rng.randf() * tot
+	for i in range(near.size()):
+		r -= weights[i]
+		if r <= 0.0:
+			return near[i]
+	return near[0]
+
+var hop_cache := {}
+## Lane jumps between systems over every lane (cached).
+func lane_hops(a: int, b: int) -> int:
+	if a == b:
+		return 0
+	var key := a * 100003 + b
+	if hop_cache.has(key):
+		return hop_cache[key]
+	var prev := {a: 0}
+	var q: Array = [a]
+	var head := 0
+	var found := -1
+	while head < q.size() and found < 0:
+		var u: int = q[head]
+		head += 1
+		if int(prev[u]) >= 3:
+			continue
+		for v in g.db.systems[u].get("lanes", []):
+			v = int(v)
+			if prev.has(v):
+				continue
+			prev[v] = int(prev[u]) + 1
+			if v == b:
+				found = int(prev[v])
+				break
+			q.append(v)
+	hop_cache[key] = found
+	return found
+
+func station_label(wi: int) -> String:
+	if g.get("universe") != null and g.universe.has_station(wi):
+		return str(g.universe.station_name(g.db.system_of(wi)))
+	return str(g.db.planets[wi].get("name", "the")) + " Exchange"
+
+## Real cargo from the game's resources, with a credit value for later loot.
+func load_cargo(a: Dictionary, what: String):
+	var res: Array = g.db.data.RES
+	a.cargo = {}
+	if what == "passengers":
+		a.cargo["Passengers"] = rng.randi_range(2, 14)
+		a.value = int(a.cargo.Passengers) * 220
+		return
+	if what == "contraband":
+		a.cargo[["Stolen parts", "Spice", "Unlicensed weapons", "Hot ore"][rng.randi() % 4]] = rng.randi_range(4, 20)
+		a.value = rng.randi_range(6000, 24000)
+		return
+	var n := rng.randi_range(1, 2)
+	for _i in range(n):
+		var ri := rng.randi_range(1, mini(res.size() - 1, 19))
+		a.cargo[str(res[ri].name)] = int(a.cargo.get(str(res[ri].name), 0)) + rng.randi_range(10, 60) * (3 if float(a.sc) > 1.0 else 1)
+	a.value = 0
+	for k in a.cargo:
+		a.value += int(a.cargo[k]) * 40
+
+func cargo_text(a: Dictionary) -> String:
+	var parts: Array = []
+	for k in a.cargo:
+		parts.append(str(k).to_lower())
+	return " and ".join(parts) if not parts.is_empty() else "cargo"
+
+# ------------------------------------------------------------- geometry
+
+func station_c(wi: int) -> Vector2:
+	var sp: Array = g.exchange.spots(wi)
+	return sp[0] if not sp.is_empty() else Vector2.ZERO
+
+func door(wi: int) -> Vector2:
+	return station_c(wi) + Vector2(0, g.exchange.DOOR_D)
+
+func entry(wi: int) -> Vector2:
+	return door(wi) + Vector2(0, g.exchange.LANE)
+
+## Where ships wait their turn for the inbound lane (off the lane's left side).
+func hold_c(wi: int) -> Vector2:
+	return entry(wi) + Vector2(-240.0, 200.0)
+
+## Direction of the corridor from a world toward another: toward the other
+## system on the galaxy map, or for a planet in the same system a fixed bearing.
+func bearing(from_wi: int, to_wi: int) -> float:
+	var a: int = g.db.system_of(from_wi)
+	var b: int = g.db.system_of(to_wi)
+	if a != b:
+		var pa = g.db.systems[a].get("pos", null)
+		var pb = g.db.systems[b].get("pos", null)
+		if pa is Vector2 and pb is Vector2 and pa != pb:
+			# the map's south is the station's lane side; keep corridors off the station's back
+			return (pb - pa).angle()
+		return float((a * 7 + b * 13) % 360) * PI / 180.0
+	return PI * 0.5 + (0.9 if to_wi > from_wi else -0.9)
+
+## A point out at quantum distance along the corridor (right-hand traffic).
+func corridor(wi: int, ang: float, outbound: bool) -> Vector2:
+	var d := Vector2.from_angle(ang)
+	var side := d.orthogonal() * (CORRIDOR if outbound else -CORRIDOR)
+	return station_c(wi) + d * JUMP_R + side
+
+## Leaving: straight out of the lane, then bend onto the corridor.
+func exit_pts(wi: int, to_wi: int) -> Array:
+	var ang := bearing(wi, to_wi)
+	var e := entry(wi) + Vector2(LANE_X, 0)
+	var out := e + Vector2(0, 220)
+	var far := corridor(wi, ang, true)
+	var mid := out + (far - out).normalized() * 500.0
+	return [e, out, mid, far]
+
+## Arriving: drop out of quantum on the corridor and fly in to the holding point.
+func arrive_pts(wi: int, from_wi: int) -> Array:
+	var ang := bearing(wi, from_wi)
+	var far := corridor(wi, ang, false)
+	var hc := hold_c(wi)
+	var mid := hc + (far - hc).normalized() * 500.0
+	return [far, mid, hc + (far - hc).normalized() * HOLD_R]
+
+func depart_pts(wi: int, to: Vector2) -> Array:
+	var e := entry(wi) + Vector2(LANE_X, 0)
+	var out := e + Vector2(0, 200)
+	return [e, out, out + (to - out) * 0.5, to]
+
+## Somewhere along the asteroid ring away from your hub's own patch.
+func belt_spot(wi: int) -> Vector2:
+	if g.get("rocks") == null:
+		return station_c(wi) + Vector2(600, 900)
+	var rg: Dictionary = g.rocks.ring(wi)
+	var a: float = g.rocks.base_angle() + (rng.randf_range(0.35, 1.2) * (1.0 if rng.randf() < 0.5 else -1.0))
+	return (rg.c + Vector2.from_angle(a) * float(rg.r)).round()
+
+## A loop past the lane, the holding area and the system's police sites.
+func patrol_pts(wi: int) -> Array:
+	var c := station_c(wi)
+	var e := entry(wi) + Vector2(LANE_X, 0)
+	var pts: Array = [e, e + Vector2(0, 240), e + Vector2(420, 520)]
+	if g.get("universe") != null:
+		for s in g.universe.sites(wi):
+			if str(s.get("fac", "")) == "police":
+				pts.append(s.p + Vector2(0, 120))
+	pts.append(c + Vector2(-700, 300))
+	pts.append(hold_c(wi) + Vector2(-260, 260))
+	pts.append(hold_c(wi) + Vector2(-HOLD_R, 0))
+	return pts
+
+func hideout(wi: int) -> Dictionary:
+	if g.get("universe") == null:
+		return {}
+	for s in g.universe.sites(wi):
+		if str(s.kind) == "hideout":
+			return s
+	return {}
+
+## Rounded path with cumulative lengths for sampling.
+func make_path(pts: Array) -> Dictionary:
+	var p: Array = pts.duplicate()
+	for _r in range(2):
+		if p.size() < 3:
+			break
+		var q: Array = [p[0]]
+		for i in range(p.size() - 1):
+			var a: Vector2 = p[i]
+			var b: Vector2 = p[i + 1]
+			if i > 0:
+				q.append(a.lerp(b, 0.25))
+			if i < p.size() - 2:
+				q.append(a.lerp(b, 0.75))
+		q.append(p[p.size() - 1])
+		p = q
+	var cum: Array = [0.0]
+	for i in range(1, p.size()):
+		cum.append(float(cum[i - 1]) + (p[i] as Vector2).distance_to(p[i - 1]))
+	return {"p": p, "cum": cum, "len": float(cum[cum.size() - 1])}
+
+## Position and heading along a fly leg after t seconds (eased at both ends).
+func sample(lg: Dictionary, t: float) -> Array:
+	var path: Dictionary = lg.path
+	var f := clampf(t / maxf(0.01, float(lg.dur)), 0.0, 1.0)
+	var e := lerpf(f, f * f * (3.0 - 2.0 * f), float(lg.get("ease", 0.5)))
+	var s := e * float(path.len)
+	var pp: Array = path.p
+	var cum: Array = path.cum
+	var i := 1
+	while i < pp.size() - 1 and float(cum[i]) < s:
+		i += 1
+	var a: Vector2 = pp[i - 1]
+	var b: Vector2 = pp[i]
+	var seg := maxf(0.001, float(cum[i]) - float(cum[i - 1]))
+	var k := clampf((s - float(cum[i - 1])) / seg, 0.0, 1.0)
+	return [a.lerp(b, k), (b - a).angle()]
+
+# ------------------------------------------------------------------ sim
+
+## Start the next leg of a ship's plan (or plan a new job at home).
+func next_leg(a: Dictionary):
+	if a.plan.is_empty():
+		plan(a)
+	var prev = where(a)[0]
+	var lg: Dictionary = a.plan.pop_front()
+	lg["t"] = 0.0
+	match str(lg.k):
+		"lane_out":
+			# wait in the hangar until the outbound lane is clear
+			var wi := int(lg.wi)
+			var busy: int = lane_out.get(wi, -1)
+			if busy != -1 and busy != int(a.id):
+				a.plan.push_front(lg)
+				a.leg = {"k": "dock", "wi": wi, "t": 0.0, "dur": 1.5}
+				return
+			lane_out[wi] = int(a.id)
+			lg.k = "fly"
+			lg["lane"] = "out"
+			lg["pts"] = [door(int(lg.wi)) + Vector2(LANE_X, 0), entry(int(lg.wi)) + Vector2(LANE_X, 0)]
+			lg["spd"] = LANE_SPD
+			lg["ease"] = 0.8
+		"lane_in":
+			lg.k = "fly"
+			lg["lane"] = "in"
+			var en := entry(int(lg.wi)) - Vector2(LANE_X, 0)
+			lg["pts"] = [hold_c(int(lg.wi)) + Vector2(HOLD_R, 0), en + Vector2(0, 120), en, door(int(lg.wi)) - Vector2(LANE_X, 0)]
+			lg["spd"] = LANE_SPD * 1.3
+			lg["ease"] = 0.8
+		"hold":
+			lg["c"] = hold_c(int(lg.wi))
+			if prev != null:
+				lg["ph0"] = ((prev as Vector2) - lg.c).angle()
+	if str(lg.k) == "fly":
+		if prev != null:
+			lg.pts = lg.pts.duplicate()
+			lg.pts[0] = prev
+		lg["path"] = make_path(lg.pts)
+		lg["dur"] = maxf(2.0, float(lg.path.len) / float(lg.spd))
+		if lg.has("flash_in"):
+			flash(int(lg.wi), lg.pts[0], (lg.pts[1] - lg.pts[0]).normalized(), true)
+	a.leg = lg
+
+## Jump a just-planned ship part way into its current leg (initial spread).
+func skip_into(a: Dictionary, f: float):
+	var lg: Dictionary = a.leg
+	if lg.has("dur"):
+		lg.t = float(lg.dur) * f
+	if str(lg.k) == "fly" and lg.has("lane"):
+		# never start inside a lane: finish it
+		lg.t = float(lg.dur)
+
+func flash(wi: int, p: Vector2, d: Vector2, arriving: bool):
+	if wi == int(g.S.current):
+		flashes.append([p, d, g.time, arriving])
+
+func step(dt: float):
+	if g.S.is_empty() or g.get("exchange") == null:
+		return
+	if not is_same(built_for, g.S) or (agents.is_empty() and stations.is_empty()):
+		build()
+	var cur := int(g.S.current)
+	if cur != built_wi:
+		built_wi = cur
+		flashes.clear()
+	slow_t += dt
+	var slow := slow_t >= SLOW_DT
+	for a in agents:
+		if a.has("lead"):
+			continue
+		if int(a.leg.get("wi", -1)) == cur:
+			tick(a, dt, cur)
+		elif slow:
+			tick(a, slow_t, cur)
+	if slow:
+		slow_t = 0.0
+	var now: float = g.time
+	while not flashes.is_empty() and now - float(flashes[0][2]) > FLASH_T:
+		flashes.pop_front()
+
+func tick(a: Dictionary, dt: float, cur: int):
+	var lg: Dictionary = a.leg
+	var wi := int(lg.get("wi", -1))
+	match str(lg.k):
+		"dock":
+			lg.t = float(lg.get("t", 0.0)) + dt
+			if float(lg.t) >= float(lg.get("dur", 60.0)):
+				if lg.has("sell"):
+					a.cargo = {}
+					a.value = 0
+				if lg.has("swap") and str(a.role) == "hauler":
+					load_cargo(a, "goods")
+					a.task = "Hauling %s home to %s" % [cargo_text(a), station_label(int(a.home))]
+				elif lg.has("swap") and str(a.role) == "courier":
+					load_cargo(a, "passengers")
+					a.task = "Flying passengers home to " + station_label(int(a.home))
+				next_leg(a)
+		"hold":
+			lg.t = float(lg.t) + dt
+			var busy: int = lane_in.get(wi, -1)
+			if busy == -1 or busy == int(a.id):
+				lane_in[wi] = int(a.id)
+				next_leg(a)
+		"work":
+			lg.t = float(lg.t) + dt
+			if float(lg.t) >= float(lg.dur):
+				if lg.has("mine"):
+					load_cargo(a, "goods")
+					a.task = "Bringing %s back to %s" % [cargo_text(a), station_label(int(a.home))]
+				if lg.has("unload"):
+					a.cargo = {}
+					a.value = 0
+					a.task = "Heading home to " + station_label(int(a.home))
+				next_leg(a)
+		"jump":
+			lg.t = float(lg.t) + dt
+			if float(lg.t) >= float(lg.dur):
+				next_leg(a)
+		"fly":
+			lg.t = float(lg.t) + dt
+			if float(lg.t) >= float(lg.dur):
+				var lane := str(lg.get("lane", ""))
+				if lane == "out" and lane_out.get(wi, -1) == int(a.id):
+					lane_out.erase(wi)
+				if lane == "in" and lane_in.get(wi, -1) == int(a.id):
+					lane_in.erase(wi)
+				if lg.has("flash_out"):
+					var pts: Array = lg.pts
+					flash(wi, pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized(), false)
+				next_leg(a)
+		_:
+			next_leg(a)
+
+# -------------------------------------------------------------- drawing
+
+func draw_voxel(v, wi: int):
+	var d = g.drawer
+	var dc := door(wi) if st_by_wi.has(wi) else Vector2(0, -1e9)
+	for a in agents:
+		var lg: Dictionary = by_id.get(int(a.get("lead", a.id)), a).leg
+		if int(lg.get("wi", -1)) != wi:
+			continue
+		var w := where(a)
+		if w[0] == null:
+			continue
+		var p: Vector2 = w[0]
+		if not d.visible(p, 120):
+			continue
+		var m := str(a.model)
+		if not v.has_sprite(m):
+			continue
+		var ang: float = w[1]
+		# inside the door the hull slips behind the station's face
+		var inside := absf(p.x - dc.x) < 60.0 and p.y < dc.y + 30.0 and p.y > dc.y - 80.0
+		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, (dc.y - 30.0) if inside else p.y + 40.0)
+		var col := Color(1.0, 0.6, 0.3)
+		if str(a.role) == "police":
+			col = Color(0.4, 0.6, 1.0) if int(g.time * 2.0 + a.id) % 2 == 0 else Color(1.0, 0.3, 0.3)
+		v.add_light(p - Vector2.from_angle(ang) * 22.0 * float(a.sc), 10.0, 60.0, col, 0.7)
+
+func draw_fx(fx: Node2D):
+	var wi := int(g.S.current)
+	var font := ThemeDB.fallback_font
+	var now: float = g.time
+	# quantum flashes where ships enter and leave the system
+	for f in flashes:
+		var k := clampf((now - float(f[2])) / FLASH_T, 0.0, 1.0)
+		var p: Vector2 = f[0]
+		if not g.drawer.visible(p, 200):
+			continue
+		var dd: Vector2 = f[1]
+		var a := 1.0 - k
+		var L := 160.0 * (1.0 - k if f[3] else k)
+		fx.draw_line(p - dd * L, p, Color(0.6, 0.85, 1.0, a * 0.8), 3.0)
+		fx.draw_circle(p, 6.0 + 26.0 * k, Color(0.7, 0.9, 1.0, a * 0.35))
+	var pl: Vector2 = g.S.player
+	for a in agents:
+		var lead: Dictionary = by_id.get(int(a.get("lead", a.id)), a)
+		var lg: Dictionary = lead.leg
+		if int(lg.get("wi", -1)) != wi:
+			continue
+		var w := where(a)
+		if w[0] == null:
+			continue
+		var p: Vector2 = w[0]
+		if not g.drawer.visible(p, 60):
+			continue
+		# mining teams cut rock with short pulsing beams
+		if str(lg.k) == "work" and lg.has("mine"):
+			var tgt: Vector2 = p + Vector2.from_angle(float(w[1])) * 46.0 + Vector2(sin(now * 0.7 + a.id), cos(now * 0.5)) * 8.0
+			var on := fmod(now * 0.6 + a.id * 0.31, 1.0) < 0.7
+			if on:
+				fx.draw_line(p, tgt, Color(1.0, 0.55, 0.2, 0.55), 2.0)
+				fx.draw_circle(tgt, 4.0 + sin(now * 30.0) * 1.5, Color(1.0, 0.8, 0.4, 0.7))
+		# a tag on ships near you says who they are and what they're doing
+		if a.has("lead"):
+			continue
+		var dist := pl.distance_to(p)
+		if dist < 300.0:
+			var al := clampf((300.0 - dist) / 120.0, 0.0, 1.0)
+			var col := Color(0.55, 0.75, 1.0) if str(a.role) == "police" else (Color(1.0, 0.45, 0.4) if str(a.role) == "bandit" else Color(0.85, 0.9, 1.0))
+			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), TAGS.get(str(a.role), "")], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
+			fx.draw_string(font, p + Vector2(-130, -22), str(a.task), HORIZONTAL_ALIGNMENT_CENTER, 260, 9, Color(0.8, 0.85, 0.9, al * 0.8))
