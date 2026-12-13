@@ -325,7 +325,12 @@ func _process(dt: float):
 		g.rewards.layer = bench_layer
 		bench_layer = -1
 	var busy: bool = g.get("exchange") != null and g.exchange.busy()
-	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null:
+	# repairing a damage spot aboard (damage.gd): you stay put until it's done
+	var fixing: bool = g.get("damage") != null and g.damage.busy()
+	if fixing:
+		player.moving = false
+		g.damage.step_fix(dt)
+	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null and not fixing:
 		walk(dt)
 	for n in npcs:
 		step_npc(n, dt)
@@ -416,6 +421,11 @@ func update_near():
 		return
 	if ship != null:
 		near = ship.near(player.p, bool(player.seated))
+		# battle damage aboard takes priority over the fittings beside it
+		if not player.seated and g != null and g.get("damage") != null:
+			var ds = g.damage.near_spot(ship, player.p)
+			if ds != null:
+				near = ds
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	if player.p.distance_to(LIFT_P * T) < 26.0:
@@ -442,9 +452,14 @@ func interact():
 		player.p = ship.seat_p + Vector2(0, 14)
 		player.face = PI * 0.5
 		return
-	if near == null:
+	if near == null or (g.get("damage") != null and g.damage.busy()):
 		return
 	match str(near.kind):
+		"repair":
+			if g.damage.start_fix(str(near.id)):
+				var to: Vector2 = near.p - player.p
+				if to.length() > 1.0:
+					player.face = to.angle()
 		"seat":
 			player.seated = true
 			player.p = ship.seat_p
@@ -711,6 +726,8 @@ func draw_room(v):
 		draw_hull(v, mine, bay, launch, 1.05, paint_tint())
 	elif ship != null:
 		ship.draw_live(v, self)
+		if g != null and g.get("damage") != null:
+			g.damage.draw_hangar(v, ship, t)
 	else:
 		draw_hull(v, mine, bay, 0.0, 1.0, paint_tint())
 	for n in npcs:
@@ -789,13 +806,17 @@ class Hud extends Control:
 		if room.arrive >= 0.0:
 			_card(f, room.arrive)
 			return
+		if room.ship != null and room.arrive < 0.0 and room.launch < 0.0 and room.g.get("damage") != null:
+			room.g.damage.draw_hangar_fx(self, room, f)
 		var msg := ""
 		if room.launch >= 0.0:
 			msg = "Launching  ·  bay door open"
+		elif room.g.get("damage") != null and room.g.damage.busy():
+			msg = "Repairing…  %d%%" % int(room.g.damage.fix_progress() * 100.0)
 		elif room.player.seated:
 			msg = "[E] Leave pilot seat     [Space] Launch"
 		elif room.near is Dictionary:
-			msg = {"seat": "[E] Take the pilot seat", "bench": "[E] Crafting bench", "cargo": "[E] Cargo hold and crates", "storage": "[E] Ship storage",
+			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "[E] Take the pilot seat", "bench": "[E] Crafting bench", "cargo": "[E] Cargo hold and crates", "storage": "[E] Ship storage",
 				"lift": "[E] Lift to the concourse", "board": "[E] Board and launch"}.get(str(room.near.kind), "")
 		else:
 			msg = "WASD walk"

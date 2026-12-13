@@ -178,7 +178,7 @@ func fly(dir: Vector2, dt: float):
 	var dry := float(S.fuel) <= 0.0
 	if dry or g.rescue_active():
 		dir = Vector2.ZERO
-	boost = not dry and Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost)
+	boost = not dry and Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
 	if boost:
 		top *= float(st.boost)
 		accel *= 1.5

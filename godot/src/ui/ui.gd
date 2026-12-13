@@ -875,6 +875,8 @@ func choose_base():
 	return w_menus.choose_base()
 func confirm_reset():
 	return w_menus.confirm_reset()
+func confirm_fresh():
+	return w_menus.confirm_fresh()
 
 func _input(e):
 	# automatic touch mode follows the last kind of input used

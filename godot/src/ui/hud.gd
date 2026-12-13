@@ -334,6 +334,10 @@ func update_alerts():
 	var S: Dictionary = g.S
 	var list: Array = []
 	var w: Dictionary = g.world()
+	# failed ship systems (damage.gd): one card, a short line each
+	var fails: Array = g.damage.failures() if g.get("damage") != null and not g.combat.flag_down() else []
+	if not fails.is_empty():
+		list.append([ui.C_BAD, "\n".join(fails)])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
 		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet [N]" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t)))]])

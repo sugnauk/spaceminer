@@ -102,7 +102,8 @@ func build_career(body: VBoxContainer):
 	body.add_child(ui.wrap_lbl("Power: 1 weapons, 2 shields, 3 engines, 4 balance. 5 fires a missile once the lock ring turns red, 6 drops flares, 7 toggles weapons free (firing on lawful ships is a crime), 8 pings the scanner.", 8, ui.C_DIM, 620))
 	var rc: float = pl.repair_cost()
 	if rc > 0.0:
-		body.add_child(ui.btn("Repair subsystems: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+		body.add_child(ui.btn("Full station repair: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+		body.add_child(ui.wrap_lbl("Or walk to the damage aboard your ship in the hangar and fix each spot yourself for 60% of its share.", 8, ui.C_DIM, 620))
 	var hid := int(g.S.hull_id)
 	var hn: String = g.db.hull(hid).name
 	if g.purchases.insured(hid):

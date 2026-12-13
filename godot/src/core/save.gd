@@ -2,12 +2,18 @@ extends RefCounted
 ## Versioned saves with atomic writes, rotating backups, migration of older
 ## saves and bounded offline progression.
 
+const Refit := preload("res://src/core/refit.gd")
+
 var g
 const PATH := "user://beltbreaker.save"
 const SETTINGS := "user://settings.cfg"
 ## 7: the rework (careers, law, locations); saves are written zstd-compressed.
 ## 8: one chosen home base (S.base); old saves keep outposts where they built.
-const VERSION := 9
+## 9: v0.23 (base fields).
+## 10: v0.24 hulls, refits (S.paint / S.paints / S.mods), insurance
+##     (S.insured), the hold, gear, roles and damage stores. Every load also
+##     runs sanitize(), so any older save's ship fields default safely.
+const VERSION := 10
 const OFFLINE_CAP := 8.0 * 3600.0
 var offline_report := {}
 const OFFLINE_MINING := false   # v0.23: no passive drone income
@@ -81,15 +87,55 @@ func keep_old(p: String, old_v: int):
 	var dst := PATH.get_basename() + ".v%d.save" % old_v
 	if FileAccess.file_exists(dst) or not FileAccess.file_exists(p):
 		return
-	var src := FileAccess.open(p, FileAccess.READ)
+	copy_file(p, dst)
+
+func copy_file(from: String, to: String) -> bool:
+	var src := FileAccess.open(from, FileAccess.READ)
 	if src == null:
-		return
+		return false
 	var bytes := src.get_buffer(src.get_length())
 	src.close()
-	var out := FileAccess.open(dst, FileAccess.WRITE)
-	if out != null:
-		out.store_buffer(bytes)
-		out.close()
+	var out := FileAccess.open(to, FileAccess.WRITE)
+	if out == null:
+		return false
+	out.store_buffer(bytes)
+	out.close()
+	return true
+
+## Start fresh (menu): the current save is copied aside as
+## beltbreaker.fresh-<date>-<time>.save (kept, never rotated away), then the
+## game resets as a brand new one. Returns the backup's path ("" if there
+## was no save to keep). Only the newest FRESH_KEEP backups are kept.
+const FRESH_KEEP := 3
+
+func backup_current(path := PATH) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var d := Time.get_datetime_dict_from_system()
+	var dst := path.get_basename() + ".fresh-%04d%02d%02d-%02d%02d%02d.save" % [d.year, d.month, d.day, d.hour, d.minute, d.second]
+	if not copy_file(path, dst):
+		return ""
+	var dir := DirAccess.open(path.get_base_dir())
+	if dir != null:
+		var olds: Array = []
+		for f in dir.get_files():
+			if f.begins_with(path.get_file().get_basename() + ".fresh-") and f.ends_with(".save"):
+				olds.append(f)
+		olds.sort()
+		while olds.size() > FRESH_KEEP:
+			dir.remove(olds.pop_front())
+	return dst
+
+func start_fresh() -> String:
+	if not g.smoke:
+		save()
+	var b := backup_current()
+	if OS.has_feature("web"):
+		# give the browser's file store a moment to take the backup first
+		g.get_tree().create_timer(1.0).timeout.connect(g.reset_progress)
+	else:
+		g.reset_progress()
+	return b
 
 ## Bring any older save up to VERSION while keeping its progress.
 func migrate(s: Dictionary) -> Dictionary:
@@ -191,8 +237,86 @@ func migrate(s: Dictionary) -> Dictionary:
 	# the rework's own stores (law, universe, careers...) convert themselves,
 	# each in its own step, in a fixed order (src/core/stores.gd)
 	g.stores.migrate(s, v)
+	sanitize(s)
 	s.version = VERSION
 	return s
+
+## Repair the ship-related fields of any save (run on every load, so it also
+## covers saves edited by hand or written by a newer build): hull indices in
+## range and owned, refits keyed by owned hulls with known paints and mods,
+## insurance a list of owned hulls, and the v0.24 stores the right shape.
+func sanitize(s: Dictionary):
+	var n: int = g.db.data.HULLS.size()
+	var owned: Array = []
+	var ho = s.get("hull_owned", [0])
+	for i in (ho if ho is Array else [0]):
+		if (i is int or i is float) and int(i) >= 0 and int(i) < n and not owned.has(int(i)):
+			owned.append(int(i))
+	if not owned.has(0):
+		owned.push_front(0)
+	s.hull_owned = owned
+	var hid = s.get("hull_id", 0)
+	if not (hid is int or hid is float) or not owned.has(int(hid)):
+		hid = 0
+	s.hull_id = int(hid)
+	var ins: Array = []
+	var si = s.get("insured", [])
+	for i in (si if si is Array else []):
+		if (i is int or i is float) and owned.has(int(i)) and not ins.has(int(i)):
+			ins.append(int(i))
+	s.insured = ins
+	var paint := {}
+	var sp = s.get("paint", {})
+	if sp is Dictionary:
+		for k in sp:
+			if owned.has(int(str(k))) and str(k).is_valid_int() and not Refit.paint_def(str(sp[k])).is_empty():
+				paint[str(k)] = str(sp[k])
+	s.paint = paint
+	for field in ["paints", "mods"]:
+		var out := {}
+		var src = s.get(field, {})
+		if src is Dictionary:
+			for k in src:
+				if not str(k).is_valid_int() or not owned.has(int(str(k))) or not src[k] is Array:
+					continue
+				var keep: Array = []
+				for key in src[k]:
+					var known: bool = not (Refit.paint_def(str(key)) if field == "paints" else Refit.mod_def(str(key))).is_empty()
+					if known and not keep.has(str(key)):
+						keep.append(str(key))
+				if not keep.is_empty():
+					out[str(k)] = keep
+		s[field] = out
+	# saved loadouts that point at a hull you no longer own are cleared
+	var lo = s.get("loadouts", [])
+	if lo is Array:
+		for j in range(lo.size()):
+			var l = lo[j]
+			if not l is Dictionary or (l.has("hull") and not owned.has(int(l.get("hull", 0)))):
+				lo[j] = {}
+	# hull points: a broken value means a full hull
+	var hp = s.get("flag_hp", null)
+	if hp != null and (not (hp is float or hp is int) or not is_finite(float(hp)) or float(hp) <= 0.0):
+		s.erase("flag_hp")
+	# v0.24 stores: right types inside (stores.migrate fills missing keys)
+	var shapes := {"hold": {"hidden": {}}, "gear": {"rack": [], "fridge": {}, "pouch": {}},
+		"roles": {"squad": [], "offers": {}, "rescues": []}, "pilot": {"sub": {}, "pips": {}}}
+	for sk in shapes:
+		var sec = s.get(sk)
+		if not sec is Dictionary:
+			continue
+		for f in shapes[sk]:
+			if typeof(sec.get(f)) != typeof(shapes[sk][f]):
+				sec[f] = shapes[sk][f].duplicate()
+	var pl = s.get("pilot")
+	if pl is Dictionary:
+		for k in ["engines", "weapons", "shields", "power"]:
+			var v = pl.sub.get(k, 1.0)
+			pl.sub[k] = clampf(float(v), 0.0, 1.0) if (v is float or v is int) else 1.0
+		for k in ["wep", "shd", "eng"]:
+			if not (pl.pips.get(k) is int or pl.pips.get(k) is float):
+				pl.pips = {"wep": 2, "shd": 2, "eng": 2}
+				break
 
 ## v6: the planet moved from the station's lower left to straight above it.
 ## Everything in each world turns about the station by the same angle, so

@@ -975,8 +975,10 @@ func step_player(wi: int, dt: float, trigger: bool):
 			g.notify("Insurance claim approved: your replacement ship is ready", Color("#8fe07a"))
 		return
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
-	if float(g.S.flag_calm) > 5.0 and flag_hp() < flag_max():
-		g.S.flag_hp = minf(flag_max(), flag_hp() + flag_max() * 0.05 * dt)
+	# the hull patches itself up in flight, but not its structural damage
+	var cap: float = g.damage.hull_cap() if g.get("damage") != null else flag_max()
+	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap:
+		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
 	var w: Dictionary = g.S.worlds[wi]
 	# rented robot pilots work the turrets on their own
 	if g.get("pilot") != null and g.pilot.crewed():
@@ -993,6 +995,8 @@ func step_player(wi: int, dt: float, trigger: bool):
 			if int(g.time * 6.0) % 2 == 0:
 				g.add_beam(g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
 	if not trigger:
+		return
+	if g.get("damage") != null and g.damage.guns_offline():
 		return
 	var best: Dictionary = {}
 	var bd := 300.0 * 300.0

@@ -56,6 +56,7 @@ const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
 const Hold = preload("res://src/flight/hold.gd")
 const Gear = preload("res://src/onfoot/gear.gd")
+const Damage = preload("res://src/flight/damage.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -82,6 +83,7 @@ var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
 var hold                    # cargo crates and the hidden hold (src/flight/hold.gd)
 var gear                    # body slots and ship storage (src/onfoot/gear.gd)
+var damage                  # ship damage model: failures, wear, repair spots (src/flight/damage.gd)
 var rocks
 var ship
 var fleet
@@ -272,6 +274,9 @@ func _ready():
 	stores.register(hold)
 	gear = Gear.new(self)
 	stores.register(gear)
+	damage = Damage.new(self)
+	stores.register(damage)
+	damage.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -475,6 +480,15 @@ func _ready():
 			var sw: Dictionary = world()
 			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
+		if args[i] == "--damaged":
+			# dev: a battered ship (hull 25%, engines and power failed), for renders
+			S.flag_hp = combat.flag_max() * 0.25
+			S.flag_calm = -30.0
+			damage.st().scar = damage.SCAR_MAX
+			pilot.st().sub.engines = 0.0
+			pilot.st().sub.power = 0.0
+			pilot.st().sub.weapons = 0.3
+			pilot.st().sub.shields = 0.6
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
@@ -1089,6 +1103,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	discoveries.step(wi, S.player)
 	universe.step(dt)
 	pilot.step(dt, fuel.at_station())
+	damage.step(dt)
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
 	merchant.step(dt)

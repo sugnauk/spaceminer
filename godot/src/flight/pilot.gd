@@ -121,7 +121,10 @@ func sub_factor(k: String) -> float:
 func weapon_mult() -> float:
 	return pip_mult("wep") * sub_factor("weapons") * lerpf(0.8, 1.0, sub(("power")))
 
+## Failed engines (damage.gd) limp along at 35% thrust.
 func engine_mult() -> float:
+	if g.get("damage") != null and g.damage.engines_limp():
+		return sqrt(pip_mult("eng")) * g.damage.LIMP
 	return sqrt(pip_mult("eng")) * sub_factor("engines")
 
 # ---------------------------------------------------------------- shields
@@ -178,6 +181,8 @@ func take_hit(amt: float, from: Vector2, fac: String) -> bool:
 		return false
 	g.S.flag_calm = 0.0
 	g.S.flag_hp = g.combat.flag_hp() - amt
+	if g.get("damage") != null:
+		g.damage.on_hull_hit(amt)
 	# a fraction of hull damage lands on a subsystem
 	if rng.randf() < clampf(amt / 25.0, 0.05, 0.6):
 		var k: String = SUBSYSTEMS[rng.randi() % SUBSYSTEMS.size()]
@@ -426,11 +431,15 @@ func rearm() -> float:
 		need_f -= 1
 	return spent
 
-## Subsystem repairs at a station: 400 CR for a fully wrecked one.
+## Repairs at a station: 400 CR for a fully wrecked subsystem, plus the
+## hull's structural damage (damage.gd). Fixing a spot yourself in the
+## hangar costs 60% of its share.
 func repair_cost() -> float:
 	var c := 0.0
 	for k in SUBSYSTEMS:
 		c += (1.0 - sub(k)) * 400.0
+	if g.get("damage") != null:
+		c += g.damage.hull_cost()
 	return roundf(c)
 
 func repair_all() -> bool:
@@ -440,6 +449,8 @@ func repair_all() -> bool:
 	g.S.credits = float(g.S.credits) - c
 	for k in SUBSYSTEMS:
 		st().sub[k] = 1.0
+	if g.get("damage") != null:
+		g.damage.repaired()
 	return true
 
 # ------------------------------------------------------- site encounters
@@ -564,8 +575,10 @@ func step(dt: float, docked: bool):
 				s.crew = false
 				g.notify("Robot turret pilots signed off at the dock", Color("#8fd8ff"))
 			var spent := rearm()
-			if repair_cost() > 0.0 and repair_all():
-				g.notify("Subsystems repaired at the station", Color("#8fe07a"))
+			# v0.24: repairs are no longer automatic: walk to the damage in
+			# your hangar (cheaper) or pay for the full station repair
+			if repair_cost() > 0.0:
+				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (%s CR)" % g.fmt(repair_cost()), Color("#ffb347"))
 			if spent > 0.0:
 				g.notify("Rearmed: -%s CR" % g.fmt(spent), Color("#ffd27a"))
 	else:
@@ -575,7 +588,7 @@ func step(dt: float, docked: bool):
 		return
 	# shields recharge after a quiet spell, faster with shield pips
 	s.calm = float(s.calm) + dt
-	if float(s.calm) > SHIELD_DELAY:
+	if float(s.calm) > SHIELD_DELAY and not (g.get("damage") != null and g.damage.shields_offline()):
 		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * pip_mult("shd") * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)

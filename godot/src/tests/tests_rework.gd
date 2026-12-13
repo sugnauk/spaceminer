@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration]
 
 func run_all():
 	for s in suites():
@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 9, "save version 9")
+	ok(g.saver.VERSION == 10, "save version 10")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -62,9 +62,10 @@ func test_save_v7():
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 
-## Loads a fixture save made by v0.21 (zstd-compressed store_var).
-func fixture(name: String) -> Dictionary:
-	var p := ProjectSettings.globalize_path("res://").path_join("../tests/fixtures/v0.21_%s.save.zst" % name).simplify_path()
+## Loads a fixture save made by an older release (zstd-compressed
+## store_var): v0.21 (save v6) or v0.23.1 (save v9, the release before v0.24).
+func fixture(name: String, release := "v0.21") -> Dictionary:
+	var p := ProjectSettings.globalize_path("res://").path_join("../tests/fixtures/%s_%s.save.zst" % [release, name]).simplify_path()
 	var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return {}
@@ -89,7 +90,7 @@ func test_fixtures():
 		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
 		g.S = g.saver.migrate(s)
 		g.rebuild_all()
-		ok(int(g.S.version) == 9, "fixture %s migrates to v9" % name)
+		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
 		ok(float(g.S.credits) == credits, "fixture %s keeps its credits" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
@@ -277,7 +278,8 @@ func test_pilot():
 	g.S.credits = 10000.0
 	pl.docked_rearm = false
 	pl.step(0.1, true)
-	ok(int(pl.st().missiles) == pl.missiles_max() and pl.sub("engines") == 1.0 and float(g.S.credits) < 10000.0, "docking rearms and repairs for credits")
+	ok(int(pl.st().missiles) == pl.missiles_max() and pl.sub("engines") == 0.5 and float(g.S.credits) < 10000.0, "docking rearms for credits and leaves repairs to you (v0.24)")
+	ok(pl.repair_all() and pl.sub("engines") == 1.0, "the full station repair fixes everything")
 	ok(pl.st().med_wi == wi, "docking sets your med bay")
 	ok(pl.hud_line().begins_with("SHD"), "the HUD shows shields, power and ordnance")
 
@@ -1696,3 +1698,217 @@ func test_inventory():
 	g.ui.w_inventory.build(box, "hold")
 	ok(box.get_child_count() > 8, "the inventory window lists body, storage and the hold")
 	box.free()
+
+# ------------------------------------------------- v0.24 ship damage model
+
+func test_damage_model():
+	var dm = g.damage
+	var pl = g.pilot
+	var cb = g.combat
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	g.S.player = Vector2(2000, 0)
+	g.S.facing = 0.0
+	g.S.fuel = 50.0
+	ok(g.S.has("damage") and dm.scar() == 0.0 and dm.spots().is_empty(), "damage: a new ship has nothing to repair")
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	ok(dm.failures().is_empty() and dm.boost_ok() and not dm.guns_offline(), "damage: a healthy ship has no failures")
+	# engines: weak while damaged, limp mode once failed
+	var em: float = pl.engine_mult()
+	g.S.velocity = Vector2.ZERO
+	g.ship.fly(Vector2.RIGHT, 0.05)
+	var v_full: float = (g.S.velocity as Vector2).length()
+	pl.st().sub.engines = 0.02
+	ok(not dm.failed("engines") and pl.engine_mult() > em * 0.4, "damage: a badly hit engine still works")
+	pl.st().sub.engines = 0.0
+	ok(dm.failed("engines") and is_equal_approx(pl.engine_mult(), em * dm.LIMP) and not dm.boost_ok(), "damage: engines at 0 fail into limp mode (35% thrust, no boost)")
+	g.S.velocity = Vector2.ZERO
+	g.S.player = Vector2(2000, 0)
+	g.ship.fly(Vector2.RIGHT, 0.05)
+	var v_limp: float = (g.S.velocity as Vector2).length()
+	ok(v_limp < v_full * 0.4 and v_limp > v_full * 0.3, "damage: a limping ship accelerates at about 35%% (%.1f vs %.1f)" % [v_limp, v_full])
+	ok(dm.sputter() <= dm.LIMP, "damage: a failed engine visibly sputters (plume x%.2f)" % dm.sputter())
+	ok(str(dm.failures()).contains("ENGINES FAILED"), "damage: the HUD warns about failed engines")
+	pl.st().sub.engines = 1.0
+	# weapons: fixed guns go offline
+	g.S.player = Vector2(2000, 0)
+	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2100, 0))
+	foe.aggro = true
+	pl.st().sub.weapons = 0.0
+	var hp0: float = float(foe.hp) + float(foe.sh)
+	cb.step_player(wi, 0.5, true)
+	ok(is_equal_approx(float(foe.hp) + float(foe.sh), hp0) and dm.guns_offline(), "damage: weapons at 0 take the fixed guns offline")
+	pl.st().sub.weapons = 1.0
+	cb.step_player(wi, 0.5, true)
+	ok(float(foe.hp) + float(foe.sh) < hp0, "damage: repaired guns fire again")
+	w.warships = []
+	# shields: no recharge
+	pl.st().sub.shields = 0.0
+	pl.st().sh_f = 1.0
+	pl.st().calm = 99.0
+	for i in range(5):
+		pl.step(0.5, false)
+	ok(pl.shield("f") <= 1.001, "damage: shields at 0 don't recharge")
+	pl.st().sub.shields = 1.0
+	for i in range(5):
+		pl.step(0.5, false)
+	ok(pl.shield("f") > 1.5, "damage: repaired shields recharge")
+	# power: brownouts cut everything in bursts
+	pl.st().sub.power = 0.0
+	var t0: float = g.time
+	g.time = 0.3
+	ok(dm.power_cut() and dm.guns_offline() and dm.engines_limp() and dm.shields_offline(), "damage: a failed power core browns the ship out")
+	g.time = 1.3
+	ok(not dm.power_cut() and not dm.guns_offline() and dm.boost_ok(), "damage: ...and the systems flicker back on between cuts")
+	var cuts := 0
+	for i in range(340):
+		g.time = i * 0.01
+		cuts += 1 if dm.power_cut() else 0
+	ok(cuts > 60 and cuts < 160, "damage: brownouts take about a third of the time (%d of 340)" % cuts)
+	g.time = t0
+	ok(dm.failures().size() == 1 and str(dm.failures()[0]).begins_with("POWER"), "damage: the HUD warns about failing power")
+	pl.st().sub.power = 1.0
+	# structural damage: the hull's self-repair stops short of it
+	g.S.flag_hp = cb.flag_max()
+	pl.st().sh_f = 0.0
+	pl.st().sh_r = 0.0
+	pl.st().calm = 0.0
+	pl.take_hit(cb.flag_max() * 0.5, Vector2(2100, 0), "rust")
+	ok(dm.scar() > 0.0 and dm.hull_cap() < cb.flag_max(), "damage: part of every hull hit is structural (%.2f)" % dm.scar())
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	for i in range(400):
+		cb.step_player(wi, 0.1, false)
+	ok(is_equal_approx(cb.flag_hp(), dm.hull_cap()), "damage: the hull patches itself only up to its structural damage")
+	g.S.flag_hp = cb.flag_max() * 0.3
+	ok(dm.wear() > 0.6, "damage: a hull at 30%% looks battered (wear %.2f)" % dm.wear())
+	g.S.flag_hp = cb.flag_max()
+	ok(dm.wear() == 0.0, "damage: a whole hull looks clean")
+	# repair spots: one per damaged subsystem, one or two hull breaches
+	pl.st().sub.engines = 0.5
+	pl.st().sub.weapons = 0.0
+	dm.st().scar = 0.3
+	var sp: Array = dm.spots()
+	var kinds := {}
+	var share := 0.0
+	for s in sp:
+		kinds[str(s.id)] = str(s.kind)
+		share += float(s.share)
+	ok(sp.size() == 4 and kinds.get("engines") == "panel" and kinds.get("weapons") == "panel" and kinds.get("hull0") == "breach" and kinds.get("hull1") == "breach", "damage: each damaged system is a repair spot, heavy hull damage two breaches")
+	ok(absf(share - pl.repair_cost()) <= 1.0, "damage: the spots add up to the station repair bill (%.0f vs %.0f)" % [share, pl.repair_cost()])
+	g.S.credits = 10000.0
+	ok(dm.fix("engines") and pl.sub("engines") == 1.0 and is_equal_approx(float(g.S.credits), 10000.0 - 120.0), "damage: fixing a spot yourself costs 60% of its share (120 of 200 CR)")
+	ok(dm.start_fix("weapons") and dm.busy(), "damage: a repair takes a moment")
+	dm.step_fix(1.0)
+	ok(dm.busy() and pl.sub("weapons") == 0.0, "damage: ...the part isn't fixed until the work is done")
+	for i in range(20):
+		dm.step_fix(0.1)
+	ok(not dm.busy() and pl.sub("weapons") == 1.0, "damage: the finished repair restores the system")
+	dm.fix("hull0")
+	ok(is_equal_approx(dm.scar(), 0.15) and dm.breaches() == 1, "damage: patching one breach halves the structural damage")
+	dm.fix("hull0")
+	ok(dm.scar() == 0.0 and dm.spots().is_empty() and pl.repair_cost() == 0.0, "damage: patching the last breach makes the hull whole")
+	dm.st().scar = 0.2
+	pl.st().sub.shields = 0.3
+	g.S.credits = 1.0
+	ok(not dm.start_fix("shields"), "damage: no repair without the credits for the parts")
+	g.S.credits = 10000.0
+	ok(pl.repair_all() and dm.scar() == 0.0 and pl.sub("shields") == 1.0, "damage: the full station repair also clears hull damage")
+	# repair spots sit on the walkable deck of every hull's interior
+	pl.st().sub.engines = 0.2
+	pl.st().sub.weapons = 0.2
+	pl.st().sub.shields = 0.2
+	pl.st().sub.power = 0.2
+	dm.st().scar = 0.4
+	var bad: Array = []
+	for h in g.db.data.HULLS:
+		var key := str(h.key)
+		var dims := Vector2(72, 40)
+		var jf := FileAccess.open("res://assets/voxel/vx_ship_%s.json" % key, FileAccess.READ)
+		if jf != null:
+			var jd = JSON.parse_string(jf.get_as_text())
+			jf.close()
+			if jd is Dictionary:
+				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40)))
+		var lay = preload("res://src/stations/ship_layout.gd").new(key, Vector2(600, 300), dims, h)
+		lay.build(null)
+		var ls: Array = dm.layout_spots(lay)
+		if ls.size() != 6:
+			bad.append(key + " count")
+		for s in ls:
+			var p: Vector2 = s.p
+			if not lay.on_deck(p) or lay.blocked(Rect2(p - Vector2(5, 3), Vector2(10, 6)), p):
+				bad.append("%s %s" % [key, s.id])
+			var near = dm.near_spot(lay, p)
+			if near == null or str(near.id) != str(s.id):
+				bad.append("%s %s near" % [key, s.id])
+	ok(bad.is_empty(), "damage: every hull's repair spots stand on its walkable deck %s" % str(bad.slice(0, 6)))
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	dm.st().scar = 0.0
+	# dying resets the damage with the replacement ship
+	dm.st().scar = 0.5
+	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": Vector2.ZERO, "wi": wi, "by": "rust"})
+	ok(dm.scar() == 0.0, "damage: a replacement ship comes without the old one's damage")
+
+# --------------------------------------------- v0.24 save migration (#100)
+
+func test_save_migration():
+	for name in ["fresh", "demo"]:
+		var s := fixture(name, "v0.23.1")
+		ok(not s.is_empty(), "v0.23.1 fixture %s loads" % name)
+		if s.is_empty():
+			continue
+		ok(int(s.get("version", 0)) == 9 and not s.has("hold") and not s.has("gear") and not s.has("paint"), "v0.23.1 fixture %s is a v9 save from before the v0.24 stores" % name)
+		var credits := float(s.credits)
+		var hulls: Array = s.hull_owned.duplicate()
+		var hid := int(s.hull_id)
+		var gal: Dictionary = s.get("galaxy", {})
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
+		g.S = g.saver.migrate(s)
+		g.rebuild_all()
+		g.ship.compute()
+		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
+		ok(float(g.S.credits) == credits and g.S.hull_owned == hulls and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
+		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
+		ok(g.purchases.insured(0) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
+		ok(g.combat.flag_hp() > 0.0 and g.combat.flag_hp() <= g.combat.flag_max() + 0.01 and g.damage.spots().is_empty(), "v0.23.1 fixture %s flies with a sound hull" % name)
+		ok(g.hold.lots() is Array and g.gear.display() is Dictionary and g.hold.cells() > 0, "v0.23.1 fixture %s: the hold and ship storage work" % name)
+		var c0 := float(g.S.credits)
+		t.step(0.1, 50)
+		ok(float(g.S.credits) > c0 - 1e7 and g.saver.save("user://test_v0231.save"), "v0.23.1 fixture %s runs and saves after migration" % name)
+		for e in ["", ".bak1", ".bak2"]:
+			if FileAccess.file_exists("user://test_v0231.save" + e):
+				DirAccess.remove_absolute("user://test_v0231.save" + e)
+		g.db.build_galaxy(g.db.DEFAULT_GALAXY_SEED, g.db.GALAXY_SYSTEMS)
+	# a save with broken ship fields (hand-edited, or from a newer build)
+	var b := fixture("fresh", "v0.23.1")
+	if not b.is_empty():
+		b.hull_owned = [0, 9, 999, -3, "x", 9]
+		b.hull_id = 999
+		b.insured = "yes"
+		b.paint = {"9": "hazard", "0": "nope", "999": "hazard"}
+		b.paints = {"9": ["hazard", "hazard", "bogus"], "x": ["teal"]}
+		b.mods = 5
+		b.hold = {"hidden": []}
+		b.pilot = {"sub": {"engines": "broken", "power": 4.0}, "pips": {"wep": "x"}}
+		b.flag_hp = NAN
+		b.loadouts = [{"name": "old", "hull": 999, "equipment": {}}, {}, 7, {}]
+		var m: Dictionary = g.saver.migrate(b)
+		ok(m.hull_owned == [0, 9] and int(m.hull_id) == 0, "a broken save keeps only real, owned hulls and flies the starter")
+		ok(m.insured == [] and m.mods == {} and m.paint == {"9": "hazard"} and m.paints == {"9": ["hazard"]}, "a broken save's refits and insurance are cleaned up")
+		ok(m.hold.hidden is Dictionary and float(m.pilot.sub.engines) == 1.0 and float(m.pilot.sub.power) == 1.0 and int(m.pilot.pips.wep) == 2, "a broken save's stores get safe defaults")
+		ok(not m.has("flag_hp") and m.loadouts[0] == {} and m.loadouts[2] == {}, "a broken save's hull points and stale loadouts reset")
+	# start fresh keeps a backup of the save beside it
+	var path := "user://test_fresh.save"
+	g.S.credits = 4321.0
+	ok(g.saver.save(path), "start fresh: a save to back up")
+	var bak: String = g.saver.backup_current(path)
+	ok(bak != "" and FileAccess.file_exists(bak) and float(g.saver.read(bak).credits) == 4321.0, "start fresh: the current save is backed up first")
+	ok(g.saver.backup_current("user://no_such.save") == "", "start fresh: nothing to back up without a save")
+	for p in [path, path + ".bak1", path + ".bak2", bak]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)

@@ -27,6 +27,7 @@ var g
 var far               # FarRocks: zoomed-out rocks as one batch of dots (far_rocks.gd)
 var layer             # Voxel node (lit voxel objects, behind the game node's own drawing)
 var fx: Node2D        # additive glow on top of the world
+var over: Node2D      # normal-blend layer just over the hull: battle damage soot and smoke
 
 # rock volumes: variant -> {s, z, mat: PackedByteArray, top: PackedByteArray, bot: PackedByteArray, r}
 var vols := {}
@@ -48,15 +49,20 @@ func _init(game):
 	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	fx.material = m
 	fx.draw.connect(draw_fx)
+	# battle damage over the hull: soot and smoke need normal blending
+	over = Node2D.new()
+	over.draw.connect(draw_over)
 
 func attach(parent: Node):
 	far = preload("res://src/galaxy/far_rocks.gd").new(g)
 	parent.add_child(far)
 	parent.add_child(layer)
+	parent.add_child(over)
 	parent.add_child(fx)
 
 func redraw():
 	layer.queue_redraw()
+	over.queue_redraw()
 	fx.queue_redraw()
 
 func unit_name(key: String) -> String:
@@ -184,12 +190,15 @@ func draw_layer(v):
 		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), paint_tint())
 		draw_cargo_pods(v)
 		g.mfx.draw_voxel(v)
+		if g.get("damage") != null:
+			g.damage.draw_voxel(v)
 	# local lights: mining impacts and laser flares light nearby voxels
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
-	if has_hull() and float(g.ship.thrust_vis) > 0.05:
+	var sput: float = g.damage.sputter() if g.get("damage") != null else 1.0
+	if has_hull() and float(g.ship.thrust_vis) * sput > 0.05:
 		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing), hull_scale()):
-			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), float(g.ship.thrust_vis))
+			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), float(g.ship.thrust_vis) * sput)
 
 func rock_tone(tone: String) -> Color:
 	match tone:
@@ -1140,6 +1149,11 @@ func burst_destroyed(alive: Dictionary):
 				"tint": tint if ore else 0.0, "s": 1 + randi() % 3, "life": randf_range(1.0, 2.2), "max": 0.0, "ore": ore,
 				"hot": randf_range(0.0, 0.35) if randf() < 0.3 else 0.0})
 		
+## Battle damage drawn over the hull (damage.gd): soot and smoke.
+func draw_over():
+	if not g.S.is_empty() and g.get("damage") != null:
+		g.damage.draw_over(over, self)
+
 # ------------------------------------------------------------- additive fx
 
 func draw_fx():
@@ -1148,7 +1162,8 @@ func draw_fx():
 	var t: float = g.time
 	# engine plumes (electric blue), brighter with thrust
 	if has_hull():
-		var th := float(g.ship.thrust_vis)
+		# a damaged engine bay coughs and cuts out (damage.gd)
+		var th: float = float(g.ship.thrust_vis) * (g.damage.sputter() if g.get("damage") != null else 1.0)
 		var ang := float(g.S.facing)
 		var back := Vector2.from_angle(ang + PI)
 		var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
@@ -1303,8 +1318,12 @@ func draw_fx():
 		var i2 := 0
 		for l in layer.anchor(hull_name(), "lights", g.S.player, float(g.S.facing)):
 			var on := fmod(t + i2 * 0.45, 1.3) < 0.2
-			halo(l, 7.0 if on else 3.5, [Color(1.0, 0.7, 0.3), Color(1, 0.25, 0.25), Color(0.3, 1.0, 0.45)][i2 % 3], 0.7 if on else 0.25)
+			# battle damage: lamps flicker and drop out
+			var lk: float = g.damage.lamp_k(i2) if g.get("damage") != null else 1.0
+			halo(l, 7.0 if on else 3.5, [Color(1.0, 0.7, 0.3), Color(1, 0.25, 0.25), Color(0.3, 1.0, 0.45)][i2 % 3], (0.7 if on else 0.25) * lk)
 			i2 += 1
+		if g.get("damage") != null:
+			g.damage.draw_fx(self)
 
 func plume(p: Vector2, back: Vector2, th: float, col: Color, scale: float):
 	var idle := 0.25
