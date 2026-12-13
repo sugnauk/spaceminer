@@ -19,6 +19,12 @@ extends RefCounted
 ##    a sparking panel in your ship and structural damage as one or two hull
 ##    breaches. E fixes one for 60% of its share of the station bill
 ##    (pilot.repair_cost); the station's full repair still works.
+##  * Collisions (v0.28): hitting a rock, a station or another ship hurts in
+##    proportion to how fast you were closing on it (crash_damage). Docking
+##    nudges and slow scrapes while mining do nothing; a cruise-speed knock
+##    mostly lands on the shields; a boosted head-on crash is serious. It
+##    goes through pilot.take_hit like gunfire, so shields, hull, structural
+##    damage and subsystem failures all apply.
 ##
 ## State: S.damage (store): {"scar": 0..SCAR_MAX}. Repairs in progress and
 ## particles are runtime only.
@@ -162,6 +168,44 @@ func wear() -> float:
 ## Station repairs clear the structural damage too (pilot.repair_all).
 func repaired():
 	st().scar = 0.0
+
+# ------------------------------------------------------------- collisions
+
+const CRASH_SAFE := 70.0        # closing speed below this does no harm
+const CRASH_LETHAL := 400.0     # closing speed that costs a whole hull's worth...
+const CRASH_TOP_K := 1.9        # ...or this times your cruise speed, if faster
+const CRASH_MAX := 1.6          # cap, in hulls
+const CRASH_KILL_K := 1.2       # only a crash faster than this times cruise can destroy the ship
+var crash_lethal := false       # set for the crash being applied (pilot.take_hit)
+
+## Share of the ship's full hull (before shields) a crash at closing speed
+## `into` costs: nothing up to CRASH_SAFE, then rising with the square of
+## the excess. The lethal speed scales with your ship's cruise speed so fast
+## hulls aren't punished just for flying at cruise. Starter (cruise 200):
+## 100 -> 1%, 200 -> 16%, boosted 360 -> 77%.
+func crash_frac(into: float, top: float) -> float:
+	if into <= CRASH_SAFE:
+		return 0.0
+	var lethal := maxf(CRASH_LETHAL, top * CRASH_TOP_K)
+	var x := (into - CRASH_SAFE) / (lethal - CRASH_SAFE)
+	return minf(CRASH_MAX, x * x)
+
+## Apply a crash: `k` scales it (small rocks, ship sizes), `at` is the
+## contact point (picks the shield face). Returns the damage dealt.
+func crash(into: float, k: float, at: Vector2) -> float:
+	if g.combat.flag_down():
+		return 0.0
+	var amt: float = crash_frac(into, float(g.ship.st.top)) * k * g.combat.flag_max()
+	if amt < 0.5:
+		return 0.0
+	# cruise-speed knocks always leave the ship 1 hull; boosted crashes can kill
+	crash_lethal = into > float(g.ship.st.top) * CRASH_KILL_K
+	g.pilot.take_hit(amt, at, "collision", true)
+	crash_lethal = false
+	var mx: float = g.combat.flag_max()
+	if amt > mx * 0.12 and not g.combat.flag_down():
+		g.notify("Hard impact: hull %d%%" % roundi(hull_frac() * 100.0), Color("#ff9a4a"))
+	return amt
 
 # ----------------------------------------------------------- repair spots
 

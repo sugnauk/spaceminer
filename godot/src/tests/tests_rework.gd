@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_traffic_v28, test_traffic_police_v28]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28]
 
 func run_all():
 	for s in suites():
@@ -4961,6 +4961,86 @@ func _texts(n: Node) -> Array:
 	for c in n.find_children("*", "Label", true, false):
 		out.append(str(c.text))
 	return out
+
+# ------------------------------------------------------ v0.28 collisions
+
+## Crash the ship into the hub (a solid station at the planet's centre) at a
+## closing speed; returns hull + shields lost.
+func _crash_hub(speed: float) -> float:
+	var pl = g.pilot
+	var cb = g.combat
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+	pl.st().sh_f = -1.0
+	pl.st().sh_r = -1.0
+	g.damage.st().scar = 0.0
+	g.ship.bump_t = 0.0
+	g.S.facing = -PI / 2
+	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
+	g.S.velocity = Vector2(0, -speed)
+	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	if cb.flag_down():
+		return INF
+	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
+
+func test_collisions_v28():
+	var dm = g.damage
+	var cb = g.combat
+	var wi := int(g.S.current)
+	g.S.worlds[wi].warships = []
+	ok(g.base.hub_kind(wi) != "none", "collisions: the start has a solid hub to test against")
+	var top: float = float(g.ship.st.top)
+	ok(_crash_hub(40.0) == 0.0, "collisions: a docking nudge (40) does nothing")
+	ok(g.S.player.distance_to(Vector2.ZERO) >= g.industry.HUB_BODY_R + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
+	var slow := _crash_hub(110.0)
+	var cruise := _crash_hub(top)
+	var fast := _crash_hub(top * 1.6)
+	ok(slow > 0.0 and slow < cb.flag_max() * 0.03, "collisions: a slow scrape (110) barely scratches (%.1f)" % slow)
+	ok(cruise > slow * 4.0, "collisions: a cruise-speed hit (%.0f) hurts far more (%.1f)" % [top, cruise])
+	ok(fast > cruise * 2.5, "collisions: a boosted crash is serious (%.1f)" % fast)
+	ok(dm.crash_frac(top, top) < 0.3, "collisions: a cruise hit costs under 30%% of a hull (%.2f)" % dm.crash_frac(top, top))
+	# cruise-speed hits never kill, even on a shattered hull
+	_crash_hub(0.0)
+	g.S.flag_hp = 2.0
+	g.pilot.st().sh_f = 0.0
+	g.ship.bump_t = 0.0
+	g.S.velocity = Vector2(0, -top)
+	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	ok(not cb.flag_down() and cb.flag_hp() >= 1.0, "collisions: a cruise-speed crash always leaves 1 hull")
+	# ship on ship: relative speed counts, and the other ship is hurt too
+	_crash_hub(0.0)
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2040, 0))
+	foe.aggro = true
+	g.ship.ship_seen = {}
+	g.ship.collide(Vector2(1990, 0), 0.016)          # sees where it is
+	foe.p = Vector2(2040 - 1.6, 0)                    # it closes at 100 per second
+	g.ship.bump_t = 0.0
+	g.S.velocity = Vector2(top * 0.4, 0)
+	var hp0: float = cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
+	var fhp0: float = float(foe.hp) + float(foe.sh)
+	g.S.player = g.ship.collide(Vector2(2016, 0), 0.016)
+	ok(not cb.flag_down() and cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r") < hp0, "collisions: ramming a ship hurts you")
+	ok(float(foe.hp) + float(foe.sh) < fhp0 or not (foe in g.S.worlds[wi].warships), "collisions: ...and the ship you rammed")
+	ok(g.S.player.distance_to(foe.p) >= 25.9 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
+	ok(dm.crash_frac(top * 0.4 + 100.0, top) > dm.crash_frac(top * 0.4, top), "collisions: closing speeds add up head-on")
+	g.S.worlds[wi].warships = []
+	# your own fleet and disabled hulks are not solid
+	var mine: Dictionary = cb.spawn(wi, "you", "fighter", Vector2(2000, 0))
+	var hulk: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(2000, 0))
+	hulk.disabled = true
+	ok(not g.ship.solid_ship(mine) and not g.ship.solid_ship(hulk), "collisions: your own escorts and disabled hulks don't block you")
+	g.S.worlds[wi].warships = []
+	# autopilot parks off the hub's hull rather than flying into it
+	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
+	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
+	# last, since dying moves you to the med bay
+	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
 
 # ------------------------------------------------------------ v0.28 traffic
 
