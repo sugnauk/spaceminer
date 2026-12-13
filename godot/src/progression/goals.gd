@@ -212,9 +212,6 @@ func on_race(place: int):
 func on_discovery(rank: float, pos = null):
 	add_xp(40.0 + 20.0 * rank, pos, "find")
 
-func on_survey():
-	add_xp(150.0)
-
 func on_system():
 	add_xp(200.0)
 	toast("system", "New system charted", "+200 XP", Color("#9fe8ff"))

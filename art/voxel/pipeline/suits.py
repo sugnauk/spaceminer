@@ -36,7 +36,7 @@ import voxlib as V  # noqa: E402
 
 M = V.M
 SX, SY, SZ = 18, 16, 26          # suit layer box (body box is 14 x 12 x 22)
-LEG_POSES = ("idle", "walk0", "walk1", "climb0", "climb1", "sit")
+LEG_POSES = ("idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit")
 
 # key: (class 0 light / 1 medium / 2 heavy, tier, main, main2, trim, glow,
 #       visor style, extras)
@@ -214,7 +214,7 @@ def legs(key, pose):
         rv = (m.g != 0) & thigh & ((np.floor(Z) % 2 == 0) & (np.floor(Y) % 2 == 0)) & (X > 1.5)
         m.g[rv] = M["steel"]
     m.extra["facing"] = "+x"
-    return _finish(m, "legs_%s_%s" % (key, pose))
+    return _finish(m, "legs_%s_%s" % (key, pose.rstrip("h")))   # in-betweens share the contact seed
 
 
 # ------------------------------------------------------------------ torso

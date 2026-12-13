@@ -265,6 +265,7 @@ func test_runner_contract():
 		if str(ro.get("kind", "")) == "runner":
 			break
 	ok(str(ro.get("kind", "")) == "runner", "the board offers bandit runner raids")
+	ro.tier = 0      # Easy: the starter ship can take it
 	mc.st().offers[str(wi)] = [ro]
 	ok(mc.accept(int(ro.id)), "accepting a runner raid")
 	var j: Dictionary = mc.job(int(ro.id))

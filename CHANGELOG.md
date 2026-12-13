@@ -2,6 +2,56 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.59.0 (2026-12-13)
+
+- Every mission now uses one five-tier difficulty scale: Easy, Standard, Hard, Veteran and Elite.
+- Space missions, on-foot and surface contracts, merc escorts and bounties, and cargo runs all show their tier.
+- Each tier expects a ship (starter ship up to a large hull) and, on foot, gear (starter pistol up to Juggernaut plate with relic gear).
+- Harder tiers pay more and send more and bigger enemies: bigger convoys and cordons, tougher claim-jumpers and bounty aces with wingmen, more raider packs on dangerous cargo drops.
+- Easy work is fair in the starter ship. Elite on foot also needs three Veteran contracts finished first.
+- The Contracts app shows each job's difficulty, and the ship or gear it expects.
+
+## v0.58.1 (2026-12-13)
+
+- Calm floors everywhere: your ship's deck, cargo hold and corridors are now plain soft plates instead of the dense striped grip-mat, gold grid and dashed lights.
+- No more dark grid lines along every floor tile edge in ships, hangars, derelicts, boarded ships, the home base, the exchange and the sales hall; floors are lit smoothly instead of in pixel-art bands.
+- Fewer specks on floors, plainer shop carpets and calmer garden grates, and derelicts no longer have pale raised slabs dotted across the floor.
+
+## v0.58.0 (2026-12-13)
+
+- On-foot missions now run on five tiers, Easy to Elite: Easy fights are fair with starter gear (vaults included) and Elite sites are a real fight.
+- Higher tiers bring tougher, sharper-eyed foes, more grenades, bigger alarms and more drones and specialists.
+- Out on planets, enemies now spot you from further away in the open.
+
+## v0.57.2 (2026-12-13)
+
+- Voxel moons keep their 3D depth when you zoom out. A sphere-scale terminator and a sunlit rim light them like a globe, and they stay round instead of flattening into an ellipse as the camera tilts.
+- Removed survey probes from the galaxy map. Jump into a system to survey it and see its planets.
+- Probes still in flight in an older save land at once, so nothing you paid for is lost.
+
+## v0.57.1 (2026-12-13)
+
+- Walking is smoother: everyone on foot now steps through an 8-frame walk cycle with in-between poses instead of flipping between two.
+- Your character and the crowds bob softly through each stride instead of hopping.
+- In stations, hangars, your base and showrooms your steps ease in and out instead of snapping between standing and full speed.
+- People on planet surfaces turn smoothly instead of snapping to face where they walk.
+
+## v0.57.0 (2026-12-13)
+
+- Missions on the maps: every contract you take (space missions, on-foot and surface jobs, cargo hauls, plots, merc work and rescues) is marked on the galaxy map, the system map, the minimap and in space.
+- The job you took last is tracked: its star system gets a pulsing ring and a MISSION tag, with the jump route drawn there from where you are, and its planet is ringed with the objective on the system map.
+- On the right planet the minimap and your ship point at the tracked objective with its distance; elsewhere the minimap says which planet it's on.
+- TRACK in the Contracts app switches which job the maps follow, the objectives panel shows it, and the galaxy map's side panel lists the jobs in each system with a Show tracked mission button.
+- Every planet that isn't a gas giant now has two wild landing sites of its own, spread across the whole galaxy: pirate camps, crash sites, ore fields, caves and bunkers. Each has a name, a short description and a crew holding it.
+- Caves are rock basins under the cliffs with a dark mouth, boulders, ore to mine and a boss guarding the crates at the back.
+- Bunkers are walled blockhouses on a concrete apron with one gate, point-defence turrets on the wall and loot inside.
+- The kind of site follows the world: more ore fields and caves on rocky and volcanic worlds, more crash sites on ice and airless ones, camps and bunkers where lawless crews hide.
+- Wild sites show up on the system's landing map and take bounty and clear-out jobs like the hand-made sites do.
+
+## v0.56.3 (2026-12-13)
+
+- Inside a ship the camera swings to a near top-down view, so every room shows without the walls in the way, docked in a hangar or walking your ship in space. It eases back to the normal view when you step off the ramp.
+
 ## v0.56.2 (2026-12-13)
 
 - Roadmap now lists the right version (v0.56) for the pixel art removal.

@@ -109,6 +109,7 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Resources: " + ", ".join(names), 8, ui.C_DIM, 280))
 	else:
 		side.add_child(ui.lbl("%d planets, not surveyed" % int(s.count), 8, ui.C_DIM))
+	_mission_side(side, si)
 	# ---- orders
 	side.add_child(ui.spacer(4))
 	side.add_child(ui.lbl("ORDERS", 8, ui.C_DIM))
@@ -119,10 +120,6 @@ func fill_galaxy_side(side: VBoxContainer):
 			g.galaxy.jump(si), jlock != "", jlock, 8))
 	if not g.progress.system_open(si):
 		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 8, ui.C_DIM, 280))
-	if kn < 2:
-		var slock: String = g.galaxy.survey_lock(si)
-		var sc: float = g.galaxy.survey_cost(si)
-		side.add_child(ui.btn("Send survey probe (" + g.fmt(sc) + " CR)", func(): g.galaxy.survey(si), slock != "" or float(g.S.credits) < sc, slock, 8))
 	if ui.galaxy_ctrl.zoom_target < 0.5:
 		side.add_child(ui.btn("Open system view", func(): ui.galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
 	else:
@@ -207,3 +204,34 @@ func fill_galaxy_side(side: VBoxContainer):
 			side.add_child(ui.lbl("No claimable sector borders yours here.", 8, ui.C_DIM))
 
 # ------------------------------------------------------ settings and menu
+
+
+## v0.55: the jobs in the selected system, and a jump to the tracked one's
+## system and planet (mission_marks.gd).
+func _mission_side(side: VBoxContainer, si: int):
+	if g.get("marks") == null:
+		return
+	var MM = preload("res://src/ui/mission_marks.gd")
+	var tr: Dictionary = g.marks.tracked()
+	var here_list: Array = g.marks.in_system(si)
+	if tr.is_empty() and here_list.is_empty():
+		return
+	side.add_child(ui.spacer(4))
+	side.add_child(ui.lbl("MISSIONS", 8, ui.C_DIM))
+	if not tr.is_empty():
+		side.add_child(ui.wrap_lbl("Tracked: %s" % str(tr.title), 8, MM.MISSION, 280))
+		side.add_child(ui.lbl(g.marks.where_text(tr), 8, ui.C_TEXT))
+		if int(tr.si) != si or int(tr.wi) != ui.galaxy_ctrl.planet_sel:
+			var tsi := int(tr.si)
+			var twi := int(tr.wi)
+			side.add_child(ui.btn("Show tracked mission", func():
+				ui.galaxy_ctrl.select_system(tsi)
+				if twi >= 0:
+					ui.galaxy_ctrl.planet_sel = twi
+					ui.gmap.planet = twi
+				ui.galaxy_ctrl.open_system(tsi), false, "Open its system on the map", 8))
+	for m in here_list:
+		if not tr.is_empty() and str(m.key) == str(tr.key):
+			continue
+		var pn := str(g.db.planets[int(m.wi)].name) if int(m.wi) >= 0 else ""
+		side.add_child(ui.wrap_lbl("%s%s" % [str(m.title), ("  ·  " + pn) if pn != "" else ""], 8, m.col, 280))

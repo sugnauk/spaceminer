@@ -87,21 +87,20 @@ def build_floor_hazard():
 
 
 def build_floor_grate():
+    """Garden / range floor grate. v0.55: a calm plate with one recessed
+    panel of broad slats over a dim glow, instead of a dense bar mesh over
+    bright cyan (it read as a busy pixel grid)."""
     m = V.Model(16, 16, 2)
-    m.box(-8, -8, 0, 8, 8, 1, "cyan_dim")
+    m.box(-8, -8, 0, 8, 8, 2, "gunmetal2")
+    seam = K.rect_mask(m, -8, -8, -7, 8) | K.rect_mask(m, -8, -8, 8, -7)
+    m.g[seam, 1] = M["floor"]
     X, Y = K.xy(m)
-    d = np.hypot(X, Y)
-    m.g[(d < 4.5), 0] = M["cyan"]
-    full = K.rect_mask(m, -8, -8, 8, 8)
-    lu, lv = np.floor(X + 8), np.floor(Y + 8)
-    bars = full & ((lu % 2 == 0) | (lv % 4 == 0))
-    m.g[bars, 1] = M["steel2"]
-    m.g[bars & (lv % 4 == 0), 1] = M["gunmetal"]
-    frame = K.ring_of_rect(m, -8, -8, 8, 8, 1)
-    m.g[frame, 0] = M["gunmetal2"]
-    m.g[frame, 1] = M["gunmetal"]
-    for (cx, cy) in ((-7.5, -7.5), (7.5, -7.5), (-7.5, 7.5), (7.5, 7.5)):
-        K.vox(m, cx, cy, 1, "steel")
+    panel = K.rect_mask(m, -5, -5, 5, 5)
+    m.g[panel, 1] = 0
+    m.g[panel, 0] = M["cyan_dim"]
+    lu = np.floor(X + 8).astype(int)
+    slat = panel & (lu % 3 != 0)
+    m.g[slat, 1] = M["gunmetal"]
     return m
 
 
@@ -924,6 +923,10 @@ def build_character(kind, pose, arms=True):
         fa, fb, aa, ab = 0.0, 0.0, 1.5, -1.5
     elif pose == "walk0":
         fa, fb, aa, ab = 2.0, -2.0, -1.5, 1.5
+    elif pose == "walk0h":      # v0.57 in-betweens (half strides)
+        fa, fb, aa, ab = 1.0, -1.0, -0.75, 0.75
+    elif pose == "walk1h":
+        fa, fb, aa, ab = -1.0, 1.0, 0.75, -0.75
     else:
         fa, fb, aa, ab = -2.0, 2.0, 1.5, -1.5
     # legs: A = +y side, B = -y side
@@ -1820,6 +1823,8 @@ MODELS = {
     "vx_chr_player_idle": lambda: build_character("player", "idle"),
     "vx_chr_player_walk0": lambda: build_character("player", "walk0"),
     "vx_chr_player_walk1": lambda: build_character("player", "walk1"),
+    "vx_chr_player_walk0h": lambda: build_character("player", "walk0h"),
+    "vx_chr_player_walk1h": lambda: build_character("player", "walk1h"),
     "vx_chr_keeper": lambda: build_character("keeper", "idle"),
     "vx_chr_crew": lambda: build_character("crew", "idle"),
     "vx_int_deck_front": build_deck_front,
@@ -1880,7 +1885,7 @@ KR.add_floor_variants(MODELS, "vx_int_floor_dark", build_floor_dark, 3, plates=0
 MODELS["vx_int_floor_line"] = KR.floor_tile(build_floor_line, 5)
 MODELS["vx_int_floor_line_corner"] = KR.floor_tile(build_floor_line_corner, 6)
 MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7)
-MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8, chip=0.0, bump=0.0, dapple=0.08)
+MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8)
 MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9)
 for _k, _f in enumerate(WALL_FITTINGS):
     MODELS["vx_int_wall_back_v%d" % (_k + 2)] = build_wall_back_fitted(_f, 70 + _k)

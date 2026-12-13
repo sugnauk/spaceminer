@@ -31,6 +31,10 @@ POSES = {
     "idle": (0.0, 0.0, 0.0, 0.0),
     "walk0": (2.0, -2.0, -1.5, 1.5),
     "walk1": (-2.0, 2.0, 1.5, -1.5),
+    # v0.57 in-betweens: half strides between a contact pose and the
+    # passing (idle) pose, so the walk cycle runs 8 frames instead of 2
+    "walk0h": (1.0, -1.0, -0.75, 0.75),
+    "walk1h": (-1.0, 1.0, 0.75, -0.75),
     "climb0": (0.0, 0.0, -1.5, 1.5),
     "climb1": (0.0, 0.0, 1.5, -1.5),
     "aim": (0.0, 0.0, 3.5, 3.5),
@@ -423,11 +427,13 @@ def build_cover(kind):
 
 def build_floor_shop():
     """A shop's floor tile, 16 x 16 x 1: carpet in the shop's sector colour
-    (orange slot) with a darker border and a faint inlay."""
+    (orange slot). v0.55: plain, with one soft seam on the west and south
+    edges (one per joint when tiled) instead of a dark border and inlay on
+    every tile, which tiled into a heavy grid."""
     m = V.Model(16, 16, 1)
-    m.box(-8, -8, 0, 8, 8, 1, "orange2")
-    m.box(-7, -7, 0, 7, 7, 1, "orange")
-    m.box(-1, -7, 0, 1, 7, 1, "orange2")
+    m.box(-8, -8, 0, 8, 8, 1, "orange")
+    m.box(-8, -8, 0, -7, 8, 1, "orange2")
+    m.box(-8, -8, 0, 8, -7, 1, "orange2")
     return m
 
 
@@ -444,7 +450,7 @@ for _h in ("classic", "visor", "dome", "combat", "bounty", "relic"):
 for _t in ("jacket", "coat", "hoodie", "light", "medium", "heavy", "stealth"):
     MODELS["vx_chr_torso_" + _t] = (lambda t=_t: torso(t))
 for _e in ENEMY:
-    for _p in ("idle", "walk0", "walk1", "aim"):
+    for _p in ("idle", "walk0", "walk0h", "walk1", "walk1h", "aim"):
         MODELS["vx_chr_%s_%s" % (_e, _p)] = (lambda e=_e, p=_p: enemy(e, p))
 
 
@@ -462,7 +468,9 @@ def _finish_person(build, seed, livery=0.34, dapple=0.28, bump=0.08):
 for _n in list(MODELS):
     if _n.startswith(("vx_chr_body_", "vx_chr_torso_", "vx_chr_helmet_")) or \
             any(_n.startswith("vx_chr_%s_" % _e) for _e in ENEMY):
-        MODELS[_n] = _finish_person(MODELS[_n], seed=sum(map(ord, _n)))
+        # an in-between shares its contact pose's seed, so the surface
+        # dapple doesn't shimmer from frame to frame
+        MODELS[_n] = _finish_person(MODELS[_n], seed=sum(map(ord, _n[:-1] if _n.endswith("h") else _n)))
 MODELS["vx_int_lift"] = build_lift
 for _s in ("arch", "awning", "neon", "pillars"):
     MODELS["vx_int_shopfront_" + _s] = (lambda s=_s: build_shopfront(s))

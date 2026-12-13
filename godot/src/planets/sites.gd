@@ -72,11 +72,20 @@ func sites_on(body: String) -> Array:
 ## or the planet a moon orbits.
 func planet_of(s: Dictionary) -> int:
 	var want := str(s.get("planet", s.get("body", ""))).to_lower()
-	for i in range(g.db.planets.size()):
-		var nm := str(g.db.planets[i].name).to_lower()
-		if nm == want or nm.replace(" ", "_") == want:
-			return i
-	return 0
+	var pk := "%d:%d" % [g.db.planets.size(), int(g.db.galaxy_seed)]
+	if _pidx_n != pk:
+		_pidx = {}
+		for i in range(g.db.planets.size()):
+			var nm := str(g.db.planets[i].name).to_lower()
+			if not _pidx.has(nm):
+				_pidx[nm] = i
+			if not _pidx.has(nm.replace(" ", "_")):
+				_pidx[nm.replace(" ", "_")] = i
+		_pidx_n = pk
+	return int(_pidx.get(want, 0))
+
+var _pidx := {}                  # planet name or key -> index (rebuilt when the galaxy grows)
+var _pidx_n := ""
 
 ## Sites you can reach from this star system (for surface contracts).
 func sites_in_system(si: int) -> Array:

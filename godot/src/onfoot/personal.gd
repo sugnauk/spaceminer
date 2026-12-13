@@ -375,7 +375,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
 	base.dmg = float(base.dmg) * m * (1.0 + food_buff("dmg"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
-	# v0.54 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
+	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
 	if mk != "":
 		var LM = load("res://src/planets/local_makes.gd")
@@ -475,7 +475,7 @@ func apply_tints(vox):
 static func slot_tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
-## Draw the character's layers. pose: idle, walk0, walk1, climb0, climb1, aim.
+## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h, climb0, climb1, aim.
 func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
