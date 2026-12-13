@@ -106,8 +106,8 @@ var holo_mat: ShaderMaterial
 var overlay                     # sales_ui.gd Overlay
 var modal = null                # the deal or desk panel while open
 var t := 0.0
-var zoom := 1.8
-var zoom_to := 1.8
+var zoom := 1.5
+var zoom_to := 1.5
 var sy := cos(deg_to_rad(VIEW_DEG))
 var vt := tan(deg_to_rad(VIEW_DEG))
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false}
@@ -215,7 +215,7 @@ func setup(game, o := {}):
 	refresh_paints()
 	overlay = SalesUI.Overlay.new(g, self)
 	add_child(overlay)
-	player.p = Vector2(LIFT_P.x * T, (LIFT_P.y - 6.5) * T)
+	player.p = Vector2(LIFT_P.x * T, (LIFT_P.y - 3.2) * T)
 	player.face = -PI * 0.5
 	var j := args.find("--sh-xy")
 	if j >= 0 and j + 2 < args.size():
@@ -224,11 +224,20 @@ func setup(game, o := {}):
 	if k >= 0 and k + 1 < args.size() and not displays.is_empty():
 		var d: Dictionary = displays[int(args[k + 1]) % displays.size()]
 		player.p = stand_spot(d)
+	var hk := args.find("--sh-hull")
+	if hk >= 0 and hk + 1 < args.size():
+		for d2 in displays:
+			if str(g.db.hull(int(d2.hull)).key) == args[hk + 1]:
+				player.p = stand_spot(d2)
+				player.face = -PI * 0.5
+				break
 	if g.get("companions") != null:
 		buddy = Follow.new(g, self)
 		add_child(buddy)
 	cam = focus()
 	_process(0.0)
+	if args.has("--sh-deal") and near != null:
+		interact()
 
 func make_vox(fn: Callable, sun: float, amb: Color):
 	var v = Voxel.new(null)
@@ -412,8 +421,9 @@ func build_mezzanine():
 	for x2 in [69.0, 81.0]:
 		add_prop("vx_int_planter_big", Vector2(x2 * T, 8.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
 
-## One maker's zone: its best M and S hulls at full size on plinths, the rest
-## (and its collaborations) as holograms on pads by the nave, brand totems
+## One maker's zone: its best M and S hulls at full size on plinths (the M
+## by the nave, so the nave is lined with big ships), the rest (and its
+## collaborations) as holograms on pads at the far side, brand totems
 ## at the nave corners and the zone's own light.
 func build_zone(z: int):
 	var zd: Dictionary = ZONES[z]
@@ -443,7 +453,7 @@ func build_zone(z: int):
 	for i in [hero_m, hero_s]:
 		if i >= 0:
 			heroes.append(i)
-	var slots := [Vector2(17.0 if side < 0 else 46.0, 11.5), Vector2(42.0 if side < 0 else 21.0, 9.5)]
+	var slots := [Vector2(46.0 if side < 0 else 17.0, 11.5), Vector2(21.0 if side < 0 else 42.0, 9.5)]
 	for k in range(heroes.size()):
 		var sp: Vector2 = slots[k]
 		add_ship(int(heroes[k]), r.position + sp * T, z)
@@ -453,13 +463,13 @@ func build_zone(z: int):
 			holos.append(i)
 	partner.sort_custom(func(a, b): return float(g.db.hull(a).price) < float(g.db.hull(b).price))
 	holos.append_array(partner)
-	# holo pads in two columns by the nave
+	# holo pads in two columns on the far side from the nave
 	var rows := maxi(1, ceili(holos.size() / 2.0))
 	var gap := minf(5.4, 20.0 / float(rows))
 	for k in range(holos.size()):
 		var col := k % 2
 		var row := k / 2
-		var px := (55.0 + col * 5.4) if side < 0 else (8.0 - col * 5.4)
+		var px := (8.0 - col * 5.4) if side < 0 else (55.0 + col * 5.4)
 		var py := 3.4 + row * gap + (gap * 0.5 if col == 1 else 0.0)
 		add_holo(int(holos[k]), r.position + Vector2(px, py) * T, z)
 	# brand totems at the corners on the nave side
@@ -472,7 +482,7 @@ func build_zone(z: int):
 		if int(d.get("zone", -1)) == z and str(d.kind) == "ship":
 			add_lamp(d.p, 190.0, maxf(float(d.rx), 200.0) * 1.3, lcol, 0.95)
 			pools.append([d.p, float(d.rx) * 1.25, lcol, 0.22])
-	var hp := r.position + Vector2((57.7 if side < 0 else 5.3) * T, 12.0 * T)
+	var hp := r.position + Vector2((5.3 if side < 0 else 57.7) * T, 12.0 * T)
 	add_lamp(hp, 80.0, 220.0, HOLO, 0.5)
 	pools.append([hp, 220.0, HOLO, 0.10])
 	pools.append([r.get_center(), r.size.x * 0.55, Color(str(zd.col)), 0.07])
@@ -530,11 +540,15 @@ func add_holo(i: int, p: Vector2, z: int):
 ## capital hologram projector in the middle, pillars and benches, the grand
 ## stair up to the mezzanine at the north end.
 func build_nave():
+	# the lift: a low platform by the south doors (a tall shaft here would
+	# hide everyone standing in front of it from the camera)
 	var lp := LIFT_P * T
-	add_prop("vx_int_lift", lp, COOL_SLOT, -PI * 0.5, 1.0, Vector2(40, 30))
-	add_lamp(lp + Vector2(0, -T), 40.0, 170.0, COOL, 0.9)
+	add_prop("vx_int_platform", lp + Vector2(0, -0.6 * T), COOL_SLOT, 0.0, 1.0)
 	for sg in [-1.0, 1.0]:
-		add_prop("vx_int_planter_big", lp + Vector2(sg * 3.0 * T, -0.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
+		add_prop("vx_int_lamp", lp + Vector2(sg * 2.3 * T, -0.6 * T), COOL_SLOT, 0.0, 2.2, Vector2(12, 8))
+		add_prop("vx_int_planter_big", lp + Vector2(sg * 4.2 * T, -0.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
+	add_lamp(lp + Vector2(0, -T), 50.0, 190.0, COOL, 1.0)
+	pools.append([lp + Vector2(0, -0.6 * T), 120.0, COOL, 0.3])
 	# the sales desk: three counters in a row, the salesperson behind, screens
 	var dp := DESK_P * T
 	for k in [-1.0, 0.0, 1.0]:
@@ -778,7 +792,7 @@ func update_near():
 	if p.y > dp.y and absf(p.x - dp.x) < 90.0 and p.y - dp.y < 44.0:
 		near = {"kind": "desk", "p": dp}
 	var lp := LIFT_P * T
-	if p.distance_to(lp + Vector2(0, -26)) < 40.0:
+	if p.distance_to(lp + Vector2(0, -0.6 * T)) < 52.0:
 		near = {"kind": "lift", "p": lp}
 
 func _unhandled_input(e: InputEvent):
@@ -1025,8 +1039,8 @@ func draw_frame(ci: CanvasItem):
 	var steel2 := Color("#222b38")
 	var x1 := W * T
 	var sill := -hw(36.0)
-	var beam := -hw(190.0)
-	var lid := -hw(330.0)
+	var beam := -hw(150.0)
+	var lid := -hw(300.0)
 	ci.draw_rect(Rect2(-600, -2400, x1 + 1200, 2400 + lid), Color("#07090e"))
 	ci.draw_rect(Rect2(-600, lid - 20.0, x1 + 1200, 26.0), steel2)
 	ci.draw_rect(Rect2(-600, beam - 10.0, x1 + 1200, 20.0), steel)
@@ -1042,7 +1056,7 @@ func draw_frame(ci: CanvasItem):
 	# the big sign over the middle of the hall
 	var sw := 620.0
 	var sx := 75.0 * T - sw * 0.5
-	var sy0 := -hw(300.0)
+	var sy0 := -hw(232.0)
 	ci.draw_rect(Rect2(sx - 10, sy0 - 10, sw + 20, 130), Color("#0b1220"))
 	ci.draw_rect(Rect2(sx, sy0, sw, 110), Color("#101b30"))
 	ci.draw_rect(Rect2(sx, sy0 + 104, sw, 6), Color(1.0, 0.7, 0.3))
@@ -1071,6 +1085,13 @@ func draw_floor(ci: CanvasItem):
 		var w := 2.0 + k * 5.0
 		for ex in [n0 + 10.0, n1 - 10.0]:
 			ci.draw_line(Vector2(ex, DECK_D * T + 60.0), Vector2(ex, rh), Color(1.0, 0.68, 0.3, a), w)
+	for ex2 in [n0 + 2.2 * T, n1 - 2.2 * T]:
+		ci.draw_line(Vector2(ex2, DECK_D * T + 60.0), Vector2(ex2, rh), Color(1.0, 0.62, 0.25, 0.35), 3.0)
+	var ry0 := (DECK_D + 4) * T
+	while ry0 < rh - T:
+		ci.draw_line(Vector2(n0 + 2.2 * T, ry0), Vector2(n0 + 4.0 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
+		ci.draw_line(Vector2(n1 - 4.0 * T, ry0), Vector2(n1 - 2.2 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
+		ry0 += 3.0 * T
 	var yy := DECK_D * T + 70.0
 	while yy < rh:
 		ci.draw_rect(Rect2(75.0 * T - 3.0, yy, 6.0, 30.0), Color(0.45, 0.85, 1.0, 0.45))
@@ -1099,7 +1120,7 @@ func draw_floor(ci: CanvasItem):
 			var dx := 14.0 * (1 if side < 0 else -1)
 			ci.draw_polyline(PackedVector2Array([Vector2(cx - dx, cy - 16), Vector2(cx + dx, cy), Vector2(cx - dx, cy + 16)]), Color(col, 0.45), 4.0)
 		# the maker's name on the floor in front of its small hull
-		var tx := r.position.x + (34.0 if side < 0 else 13.0) * T
+		var tx := r.position.x + (13.0 if side < 0 else 34.0) * T
 		var ty := r.position.y + 20.8 * T
 		ci.draw_set_transform(Vector2(tx, ty), 0.0, Vector2(1.0, 1.0))
 		ci.draw_string(font, Vector2(0, 0), str(ZONES[z].short), HORIZONTAL_ALIGNMENT_CENTER, 16.0 * T, 92, Color(col, 0.5))
@@ -1124,9 +1145,6 @@ func draw_floor(ci: CanvasItem):
 		elif kind == "capital":
 			for k in range(5):
 				ci.draw_arc(d.p, float(d.rx) + 20.0 + k * 18.0, 0.0, TAU, 96, Color(HOLO, 0.32 - k * 0.06), 3.0)
-	# the lift's landing
-	var lp := LIFT_P * T
-	ci.draw_rect(Rect2(lp + Vector2(-60, -64), Vector2(120, 44)), Color(0.2, 0.7, 0.9, 0.18))
 	# the mezzanine floor (raised DECK_Z)
 	var mo := DECK_Z * vt
 	ci.draw_rect(Rect2(0, -mo, rw, DECK_D * T), Color("#121019"))
@@ -1210,7 +1228,7 @@ func draw_banners(ci: CanvasItem):
 	for z in range(ZONES.size()):
 		var r := zone_rect(z)
 		var side := int(ZONES[z].side)
-		var p := Vector2(r.position.x + (32.6 if side < 0 else 30.4) * T, r.end.y - 0.5 * T)
+		var p := Vector2(r.position.x + (30.4 if side < 0 else 32.6) * T, r.end.y - 0.5 * T)
 		if visible_at(p, 240.0, 300.0):
 			draw_banner(ci, p, z, 0.6 * sin(t * 0.7 + float(z)), 1.0)
 	for k in range(6):
@@ -1286,7 +1304,7 @@ func draw_fx(ci: CanvasItem):
 			var gp: Vector2 = d.p
 			var tp := gp - Vector2(0, 520.0 * vt)
 			ci.draw_polygon(PackedVector2Array([tp + Vector2(-w0 * 0.25, 0), tp + Vector2(w0 * 0.25, 0), gp + Vector2(w0, 0), gp + Vector2(-w0, 0)]),
-				PackedColorArray([Color(col, 0.0), Color(col, 0.0), Color(col, 0.07), Color(col, 0.07)]))
+				PackedColorArray([Color(col, 0.0), Color(col, 0.0), Color(col, 0.12), Color(col, 0.12)]))
 		elif kind == "holo":
 			var base: Vector2 = d.p - Vector2(0, 20.0 * vt)
 			var hi: Vector2 = d.p - Vector2(0, (float(d.lift) + 6.0) * vt)
