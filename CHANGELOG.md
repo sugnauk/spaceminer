@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.57.2 (2026-12-13)
+
+- Voxel moons keep their 3D depth when you zoom out. A sphere-scale terminator and a sunlit rim light them like a globe, and they stay round instead of flattening into an ellipse as the camera tilts.
+- Removed survey probes from the galaxy map. Jump into a system to survey it and see its planets.
+- Probes still in flight in an older save land at once, so nothing you paid for is lost.
+
 ## v0.57.1 (2026-12-13)
 
 - Walking is smoother: everyone on foot now steps through an 8-frame walk cycle with in-between poses instead of flipping between two.
