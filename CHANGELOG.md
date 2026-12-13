@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.40.0 (2026-12-13)
+
+- The game is now called Galaxy at Large, with a new voxel stealth logo on the title screen and loading screen.
+- New HD loading screen built from the game's own ships and planets: a Nightjar stealth bomber with fighters on its tail and Concord and Vharr capital ships trading fire over HD worlds. In the game and in the browser, the Vharr beam pulses and sparks fly while it loads.
+- New app icon (the Nightjar over a planet) for Windows, Linux, the browser tab and home-screen shortcuts, with a G badge for small sizes.
+- Existing saves, settings and screenshots carry over unchanged.
+
 ## v0.39.0 (2026-12-13)
 
 - Walls have 3D voxel fittings now. Station back walls and mezzanine fronts carry a mix of louvred vents, caged wall lamps, cable runs with a junction box, lit direction signs, copper pipes with a valve wheel, info screens and bolted access panels, each standing proud of a shadowed recess. The game picks one per wall tile, so no two stretches of wall look the same.
