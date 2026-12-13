@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.50.0 (2026-12-13)
+
+- The guided start is rebuilt around combat: after the first drone fight you land at a hostile site in your home system and clear it on foot.
+- Where a home system has no landing site yet, the on-foot fight is a bandit-held derelict in orbit instead.
+- The tutorial ends on a careers card: try mining, trade, salvage or exploration, or keep fighting up the Combat ladder.
+- Saves stopped at the old tutorial debrief carry on at the new careers card.
+- The tutorial's ground fight is a tier-1 job against bandits (a crash-site rescue on Terra), and its card teaches cover, the dodge roll and health shots.
+
 ## v0.49.0 (2026-12-13)
 
 - New enemy types on foot: shield heavies block shots from the front (flank them, or knock the shield aside with a grenade or a strike), snipers paint you with a laser before a heavy shot, and combat drones fly over cover and circle you.
