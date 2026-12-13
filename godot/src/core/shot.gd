@@ -47,6 +47,29 @@ func _ready():
 					var d: Dictionary = room.displays[int(args[i + 1]) % room.displays.size()]
 					room.player.p = d.p + Vector2(0, 14)
 			await get_tree().create_timer(1.0).timeout
+	for i in range(args.size() - 1):
+		if args[i] == "--shot-photo" and g.photo != null:
+			# dev: photo mode with a camera preset (-- --shot-photo eclipse
+			# [--shot-cam pitch,roll] [--shot-sun angle,height] [--shot-panel])
+			g.ui.visible = true
+			g.rewards.visible = true
+			while g.ui.blocking() and g.ui.modal != null and g.ui.modal.visible:
+				g.ui.modal.hide()
+			if g.photo.enter():
+				for k in range(g.photo.PRESETS.size()):
+					if str(g.photo.PRESETS[k][0]) == args[i + 1]:
+						g.photo.apply_preset(k)
+				for j in range(args.size() - 1):
+					var xy: PackedStringArray = args[j + 1].split(",")
+					if args[j] == "--shot-cam" and xy.size() == 2:
+						g.photo.turn_camera(float(xy[0]) - g.photo.pitch, float(xy[1]) - g.photo.roll)
+					if args[j] == "--shot-sun" and xy.size() == 2:
+						g.photo.set_sun(float(xy[0]), float(xy[1]))
+				if not "--shot-panel" in args:
+					g.photo.panel_on = false
+					g.photo._show_panel()
+					g.photo.hint.visible = false
+			await get_tree().create_timer(1.0).timeout
 	if zooms.is_empty():
 		await _grab(path)
 	else:

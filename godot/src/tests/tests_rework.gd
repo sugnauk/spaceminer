@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
 
 func run_all():
 	for s in suites():
@@ -1083,6 +1083,7 @@ func test_ground():
 		ok(room.cover_mult(p, p + Vector2(0, -200)) == 0.5, "cover halves damage from the far side")
 	room.player.ammo = 5
 	var e: Dictionary = room.enemies[0]
+	e.role = ""
 	room.player.p = e.p + Vector2(40, 0)
 	var shots := 0
 	while not e.dead and shots < 60:
@@ -1130,6 +1131,127 @@ func test_ground():
 	ok(g.law.in_prison() and g.scenes.mode == "", "dying with a crimestat wakes you in prison")
 	g.law.release(false)
 	gr.abandon()
+
+## v0.47 ground tactics: the new enemy types (shield heavies, snipers,
+## drones), grenades and melee, and the playtest fixes (no spawns inside
+## props, rescued crew follow your footsteps).
+func test_ground_tactics():
+	var gr = g.ground
+	gr.abandon()
+	var m: Dictionary = gr.make_offer(false)
+	m.type = "clear"
+	m.foe = "guard"
+	m.tier = 3
+	m.seed = 4242
+	m.wi = int(g.S.current)
+	gr.st().active = m
+	ok(gr.board(), "board a guarded site for the tactics checks")
+	var room = g.scenes.mode_node
+	if room == null:
+		return
+	var stuck := 0
+	for en in room.enemies:
+		if room.blocked(en.p, 6.0) and not room.flies(en):
+			stuck += 1
+	ok(stuck == 0, "no guard spawns inside a crate or barricade (%d stuck)" % stuck)
+	# a shield heavy: shots from the front spark off, from behind they hurt
+	var h: Dictionary = room.spawn_enemy(room.room_centre(4), 4, "heavy")
+	h.face = 0.0
+	var hp0: float = h.hp
+	room.hurt_enemy(h, 20.0, h.p + Vector2(100, 0))
+	var front: float = hp0 - float(h.hp)
+	hp0 = h.hp
+	room.hurt_enemy(h, 20.0, h.p + Vector2(-100, 0))
+	var back: float = hp0 - float(h.hp)
+	ok(front <= 20.0 * room.SHIELD_PASS + 0.01 and back >= 9.9, "a riot shield blocks shots from the front (%.1f) but not from behind (%.1f)" % [front, back])
+	# a grenade knocks the shield aside and staggers
+	room.explode(h.p + Vector2(20, 0), true)
+	ok(float(h.stagger) > 0.0 and float(h.shield_down) > 0.0 and not room.shielded(h, h.p + Vector2(100, 0)), "a grenade staggers a heavy and knocks its shield aside")
+	# grenades: thrown from your belt, they land short of walls and go off
+	g.personal.st().grenades = 2
+	room.player.p = room.room_centre(4)
+	room.aim = Vector2.RIGHT
+	ok(room.grenade() and room.grenades() == 1 and room.nades.size() == 1, "throwing a grenade uses one from your belt")
+	var nd: Dictionary = room.nades[0]
+	ok(room.los(room.player.p, nd.p1), "the grenade lands where you can see it, not through a wall")
+	for k in range(80):
+		room.step_nades(1.0 / 60.0)
+	ok(room.nades.is_empty() and not room.blasts.is_empty(), "the grenade goes off after its fuse")
+	g.personal.st().grenades = 0
+	ok(not room.grenade(), "no grenade without one on your belt")
+	# melee: a takedown on an unaware guard, a stagger on an alert one
+	var u: Dictionary = room.spawn_enemy(room.room_centre(4) + Vector2(24, 0), 4, "")
+	u.state = "patrol"
+	u.face = 0.0                       # facing away from you (you're to its left)
+	room.player.p = u.p - Vector2(24, 0)
+	room.aim = Vector2.RIGHT
+	room.melee_cd = 0.0
+	room.player.roll = 0.0
+	ok(room.melee() and u.dead, "a melee strike from behind on an unaware guard is a takedown")
+	var a2: Dictionary = room.spawn_enemy(room.room_centre(4) + Vector2(24, 0), 4, "")
+	a2.state = "fight"
+	a2.face = PI
+	room.melee_cd = 0.0
+	var hp1: float = a2.hp
+	room.melee()
+	ok(float(a2.hp) < hp1 and float(a2.stagger) > 0.0 and not a2.dead, "a strike on an alert guard hurts and staggers it")
+	# drones fly over cover; snipers paint you before they fire
+	var dr: Dictionary = room.spawn_enemy(room.room_centre(4), 4, "drone")
+	ok(room.flies(dr) and float(dr.hp) < float(hp1), "drones fly and are fragile")
+	if not room.covers.is_empty():
+		var c: Rect2 = room.covers[0]
+		ok(room.fly(c.get_center() - Vector2(30, 0), Vector2(60, 0)).x > c.get_center().x, "a drone flies straight over cover")
+	var sn: Dictionary = room.spawn_enemy(room.room_centre(4), 4, "sniper")
+	ok(float(sn.range) >= room.SNIPER_R, "snipers reach further than anyone")
+	# cover doesn't help against air fire
+	if not room.covers.is_empty():
+		var c2: Rect2 = room.covers[0]
+		room.player.p = c2.get_center() + Vector2(0, c2.size.y * 0.5 + 8.0)
+		room.player.roll = 0.0
+		room.player.shield = 0.0
+		room.player.hp = 100.0
+		room.hurt_player(10.0, room.player.p + Vector2(0, -200), true)
+		var air: float = 100.0 - float(room.player.hp)
+		room.player.hp = 100.0
+		room.hurt_player(10.0, room.player.p + Vector2(0, -200))
+		var ground: float = 100.0 - float(room.player.hp)
+		ok(air > ground, "drone fire ignores your cover (%.1f vs %.1f)" % [air, ground])
+	room.player.hp = g.personal.max_hp()
+	g.personal.st().grenades = 2
+	gr.abandon()
+	g.scenes.exit({})
+	# the rescued crew follow your footsteps round corners
+	var rm: Dictionary = gr.make_offer(false)
+	rm.type = "rescue"
+	rm.foe = "bandit"
+	rm.tier = 1
+	rm.seed = 99
+	rm.wi = int(g.S.current)
+	gr.st().active = rm
+	ok(gr.board(), "board a rescue site")
+	room = g.scenes.mode_node
+	if room == null:
+		return
+	for en in room.enemies:
+		en.dead = true
+	room.crew.following = true
+	room.crew.p = room.room_centre(room.goal_room)
+	var path: Array = room.path_to(room.crew.p, room.exit_p)
+	room.player.p = room.crew.p
+	for wp in path:
+		var to: Vector2 = wp
+		for k in range(240):
+			var d: Vector2 = to - room.player.p
+			if d.length() < 3.0:
+				break
+			room.player.p = room.move(room.player.p, d.normalized() * minf(d.length(), room.SPEED / 60.0), 7.0)
+			room.step_crew(1.0 / 60.0)
+	for k in range(240):
+		room.step_crew(1.0 / 60.0)
+	room.check_objective()
+	ok(room.objective.done, "the rescued crew follow you all the way to the airlock (crew %d from it)" % int(room.crew.p.distance_to(room.exit_p)))
+	gr.abandon()
+	g.scenes.exit({})
 
 ## Systems differ: cultures (station colours, prices, local food and gear,
 ## capital districts) and belts (some planets have none).
@@ -4792,7 +4914,37 @@ func test_photo_mode():
 	ok(g.camera.position.distance_to(cam0) > 50.0 and g.zoom > z0 * 1.4 and g.S.player == pl0, "the camera pans and zooms; the ship stays put")
 	for i in range(40):
 		p.move_camera(Vector2(5000, 0), 2.0)
-	ok(p.pan.length() <= p.SPACE_REACH + 0.1 and g.zoom <= z0 * p.SPACE_ZOOM.y + 0.001, "the camera keeps within reach of the ship")
+	ok(p.pan.length() <= p.reach() + 0.1 and p.reach() >= p.SPACE_REACH and g.zoom <= z0 * p.SPACE_ZOOM.y + 0.001, "the camera keeps within reach of the ship")
+	# ---- camera angles (v0.46): tilt, roll, the sun and presets
+	var sy0: float = g.tilt_sy()
+	ok(is_equal_approx(p.pitch, rad_to_deg(acos(sy0))), "photo mode starts at the game's own camera tilt")
+	p.turn_camera(15.0, 10.0)
+	ok(is_equal_approx(g.tilt_sy(), cos(deg_to_rad(p.pitch))) and g.tilt_sy() < sy0 and is_equal_approx(g.scale.y, g.tilt_sy()), "tilting squashes the world the way the game's camera does (every shader reads g.tilt_sy())")
+	ok(is_equal_approx(p.roll, 10.0) and not g.camera.ignore_rotation and absf(g.camera.global_rotation - deg_to_rad(10.0)) < 0.001 and p.rolled(), "rolling turns the camera by exactly the roll")
+	var vw: Vector2 = g.view_world()
+	ok(vw.x > g.get_viewport_rect().size.x / g.zoom * 1.05, "a rolled camera culls a wider view, so the corners stay filled")
+	p.turn_camera(500.0, -500.0)
+	ok(p.pitch == p.PITCH.y and p.roll == -p.ROLL_MAX, "tilt and roll stop at their limits")
+	var mats: Array = p._planet_mats()
+	ok(not mats.is_empty(), "photo mode finds the planet materials")
+	p.apply_preset(1)
+	ok(str(p.PRESETS[p.preset][0]) == "eclipse" and p.sun_on and p.sun_dir().z < -0.5, "the eclipse preset puts the sun behind the planet")
+	mats = p._planet_mats()
+	var lit := not mats.is_empty()
+	for pm in mats:
+		var ld = (pm as ShaderMaterial).get_shader_parameter("light_dir")
+		lit = lit and ld is Vector3 and (ld as Vector3).is_equal_approx(p.sun_dir())
+	ok(lit, "and the planet, moon and giant are lit from there")
+	ok(((g.camera.position as Vector2) - g.planet_view.ring_c).length() < 1.0 and absf(g.zoom * g.planet_view.radius - 0.3 * g.get_viewport_rect().size.y) < 1.0, "it frames the planet under the belt")
+	p.set_sun(0.0, 1.0)
+	ok(p.sun_dir().z > 0.9 and p.sun_dir().x > 0.0, "the sun can go in front of the planet too")
+	p.apply_preset(4)
+	ok(p.pitch == 0.0 and p.roll == 0.0 and not p.sun_on and is_equal_approx(g.tilt_sy(), 1.0), "the top-down preset looks straight down with the game's sun")
+	p.turn_camera(30.0, 20.0)
+	p.reset_camera()
+	ok(is_equal_approx(p.pitch, rad_to_deg(acos(sy0))) and p.roll == 0.0 and p.pan == Vector2.ZERO, "reset puts the camera angle back too")
+	p.set_sun(-60.0, -0.8)
+	p.turn_camera(20.0, 15.0)
 	p.toggle_hide()
 	ok(p.hiding_self(), "your ship can be hidden")
 	var old_f := [p.filter, p.frame, p.vignette, p.bloom, p.tilt]
@@ -4820,6 +4972,11 @@ func test_photo_mode():
 	p._unhandled_input(ev)
 	ok(not p.active and not p.hiding_self(), "the photo key leaves photo mode")
 	ok(not g.paused and g.ui.visible and g.rewards.visible == rv and g.camera.position == cam0 and is_equal_approx(g.zoom, z0) and is_equal_approx(g.zoom_target, zt0), "leaving restores the camera, zoom, HUD and pause state exactly")
+	ok(p.sy_override == 0.0 and is_equal_approx(g.tilt_sy(), sy0) and g.camera.rotation == 0.0 and g.camera.ignore_rotation and not p.rolled(), "and the game's own camera tilt and an unturned camera")
+	var unlit := true
+	for pm in p._planet_mats():
+		unlit = unlit and (pm as ShaderMaterial).get_shader_parameter("light_dir") == null
+	ok(unlit, "and the game's own sun on the planets")
 	g.paused = true
 	p.enter()
 	p.exit()
@@ -4842,12 +4999,16 @@ func test_photo_mode():
 		p.move_camera(Vector2(-300, 200), 1.5)
 		ok(room.world.position != wpos and room.view_rect != vr and room.player.p == pp, "the free camera moves the view, not you")
 		ok(is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x), "zooming keeps the on-foot camera angle")
+		var vr1: Rect2 = room.view_rect
+		p.turn_camera(20.0, 12.0)
+		ok(is_equal_approx(room.world.rotation, -deg_to_rad(12.0)) and is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x) and p.sy_override == 0.0, "on foot the camera rolls but keeps its fixed tilt")
+		ok(room.view_rect.size.x > vr1.size.x and room.view_rect.size.y > vr1.size.y, "the scene culls the turned view's whole box")
 		p.toggle_hide()
 		ok(p.hiding_self() and str(p.w.hide.text).begins_with("Show yourself"), "you can hide your character")
 		p._rebake(room, room.world.scale)
 		p.rebaked = true
 		ok(p.exit(), "and leave again")
-		ok(room.world.position == wpos and room.world.scale == wsc and room.view_rect == vr and room.process_mode == proc and room.panel.visible == pv and g.paused == gp,
+		ok(room.world.position == wpos and room.world.scale == wsc and room.world.rotation == 0.0 and room.view_rect == vr and room.process_mode == proc and room.panel.visible == pv and g.paused == gp,
 			"leaving restores the scene's camera, panel, process and pause state")
 		_leave_station()
 	# ---- on foot: a scene mode (derelict boarding)

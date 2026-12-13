@@ -17,8 +17,16 @@ extends CanvasLayer
 ## scaled (zoom, zoom * cos VIEW_DEG) and positioned round its camera, so the free
 ## camera keeps the fixed on-foot look and needs nothing from the scene. Its
 ## static floors (Voxel.Baked) are baked again at the new zoom once the zoom
-## settles. The camera does not rotate or tilt: the voxel art always projects
-## heights towards screen-up, so a turned camera would draw it wrong.
+## settles.
+##
+## Camera angles (v0.46): roll (a Dutch angle) works everywhere; in space the
+## camera also tilts, from straight down to a low pass over the belt, and the
+## sun can be moved round the planet, in front, to the side or right behind it
+## for an eclipse. Tilt is the same vertical squash the game's own camera uses
+## (g.tilt_sy(), read by every voxel, ring and planet shader), so the art is
+## drawn correctly at any angle; it can't swing round sideways (the voxels are
+## drawn from one side). Presets frame the usual shots. On foot the camera
+## keeps the fixed on-foot angle (its floors are baked for it), so only roll.
 
 const DIR := "user://screenshots/"
 const FILTERS := [["none", "None"], ["warm", "Warm"], ["cool", "Cool"], ["noir", "Noir"], ["vintage", "Vintage"], ["contrast", "High contrast"]]
@@ -35,6 +43,13 @@ const FOOT_ZOOM := Vector2(0.5, 2.5)
 const ABS_ZOOM := Vector2(0.08, 3.2)     # space zoom never leaves this
 const REBAKE_AFTER := 0.3       # s without zooming before the floors re-bake
 const SETTINGS_KEY := "photo"
+const PITCH := Vector2(0.0, 62.0)  # camera tilt in space, degrees from straight down
+const ROLL_MAX := 45.0             # degrees either way
+const TURN_SPEED := 32.0           # degrees per second with a key or the right stick
+const SUN_DEFAULT := Vector3(-0.55, -0.6, 0.58)   # planet_hd.gdshader's own light
+## [id, name]; apply_preset() sets each one up.
+const PRESETS := [["free", "Free"], ["eclipse", "Eclipse"], ["sunrise", "Sunrise"], ["low", "Low pass"],
+	["top", "Top-down"], ["dutch", "Dutch angle"]]
 
 var g
 var active := false
@@ -55,6 +70,14 @@ var dragging := false
 var last_path := ""
 var rebake_t := -1.0
 var rebaked := false
+var pitch := 0.0                # camera tilt in space (degrees from straight down)
+var roll := 0.0                 # Dutch angle (degrees, + turns the picture clockwise)
+var sun_on := false             # false: the sun stays where the game put it
+var sun_az := -135.0            # where the sun sits round the planet on screen (degrees, 0 = right, -90 = up)
+var sun_h := 0.6                # 1 in front of the planet, 0 beside it, -1 right behind it
+var preset := 0
+var sy_override := 0.0          # > 0 while photo mode tilts the space camera (g.tilt_sy() returns it)
+var sun_drag := false
 
 var fx: ColorRect               # the full-screen filter
 var panel: PanelContainer
@@ -80,6 +103,12 @@ func _init(game):
 	c.register("photo_zoom_in", "Photo: zoom in", cat, "photo", ["m4", KEY_E], ["a5+"])
 	c.register("photo_zoom_out", "Photo: zoom out", cat, "photo", ["m5", KEY_Q], ["a4+"])
 	c.register("photo_exit", "Photo: leave photo mode", cat, "photo", [], [JOY_BUTTON_B], {"kb": "menu"})
+	# the pad tilts and rolls with the right stick (the aim actions, idle here)
+	c.register("photo_tilt_low", "Photo: tilt towards the horizon", cat, "photo", [KEY_T], [], {"pad": "aim_up"})
+	c.register("photo_tilt_high", "Photo: tilt towards top-down", cat, "photo", [KEY_G], [], {"pad": "aim_down"})
+	c.register("photo_roll_left", "Photo: roll the camera left", cat, "photo", [KEY_COMMA], [], {"pad": "aim_left"})
+	c.register("photo_roll_right", "Photo: roll the camera right", cat, "photo", [KEY_PERIOD], [], {"pad": "aim_right"})
+	c.register("photo_preset", "Photo: next camera preset", cat, "photo", [KEY_V], [JOY_BUTTON_RIGHT_STICK])
 	var st = g.settings.get(SETTINGS_KEY, {})
 	if st is Dictionary:
 		filter = clampi(int(st.get("filter", 0)), 0, FILTERS.size() - 1)
@@ -139,6 +168,10 @@ func enter() -> bool:
 	active = true
 	pan = Vector2.ZERO
 	zoom_k = 1.0
+	roll = 0.0
+	sun_on = false
+	sun_drag = false
+	preset = 0
 	hide_self = false
 	rebaked = false
 	rebake_t = -1.0
@@ -167,6 +200,7 @@ func enter() -> bool:
 		saved["world_pos"] = wn.position
 		saved["world_scale"] = wn.scale
 		saved["view_rect"] = n.get("view_rect")
+		saved["world_rot"] = wn.rotation
 		saved["focus"] = (vs * 0.5 - wn.position) / wn.scale
 		saved["kids"] = []
 		n.process_mode = Node.PROCESS_MODE_DISABLED
@@ -183,7 +217,14 @@ func enter() -> bool:
 		saved["zoom"] = g.zoom
 		saved["zoom_target"] = g.zoom_target
 		saved["cam_zoom"] = g.camera.zoom
+		saved["cam_rot"] = g.camera.rotation
+		saved["cam_ignore_rot"] = g.camera.ignore_rotation
+		saved["g_scale"] = g.scale
+		saved["lights"] = {}     # material -> its light before photo mode lit it
+		pitch = rad_to_deg(acos(clampf(g.tilt_sy(), 0.0, 1.0)))
+		saved["pitch"] = pitch
 		g.camera.offset = Vector2.ZERO
+		g.camera.ignore_rotation = false
 	visible = true
 	panel_on = true
 	apply_view()
@@ -202,6 +243,7 @@ func exit() -> bool:
 		var wn: Node2D = foot.world
 		wn.position = saved.world_pos
 		wn.scale = saved.world_scale
+		wn.rotation = saved.world_rot
 		if saved.view_rect != null:
 			foot.set("view_rect", saved.view_rect)
 		if rebaked:
@@ -217,6 +259,17 @@ func exit() -> bool:
 		g.zoom = saved.zoom
 		g.zoom_target = saved.zoom_target
 		g.camera.zoom = saved.cam_zoom
+		g.camera.rotation = saved.cam_rot
+		g.camera.ignore_rotation = saved.cam_ignore_rot
+		sy_override = 0.0
+		g.scale = saved.g_scale
+		for m in saved.lights:
+			if is_instance_valid(m):
+				(m as ShaderMaterial).set_shader_parameter("light_dir", saved.lights[m])
+	sy_override = 0.0
+	roll = 0.0
+	sun_on = false
+	sun_drag = false
 	for l in saved.layers:
 		if is_instance_valid(l[0]):
 			l[0].visible = l[1]
@@ -259,13 +312,28 @@ func view_scale() -> Vector2:
 		return (foot.world as Node2D).scale
 	return Vector2(g.zoom, g.zoom * g.tilt_sy())
 
+## How far the free camera may wander: in space always far enough to frame
+## the planet under the belt.
+func reach() -> float:
+	if where == "foot":
+		return FOOT_REACH
+	var pv = g.planet_view
+	if pv != null and saved.has("cam_pos"):
+		return maxf(SPACE_REACH, (pv.ring_c - (saved.cam_pos as Vector2)).length() + 400.0)
+	return SPACE_REACH
+
+## True while the picture is turned (culling then covers the corners).
+func rolled() -> bool:
+	return active and absf(roll) > 0.01
+
 ## Move the free camera by a screen-space offset and multiply its zoom.
 func move_camera(screen_delta: Vector2, zoom_mul := 1.0):
 	if not active:
 		return
 	var sc := view_scale()
-	pan += screen_delta / Vector2(maxf(sc.x, 0.001), maxf(sc.y, 0.001))
-	pan = pan.limit_length(FOOT_REACH if where == "foot" else SPACE_REACH)
+	# a rolled camera's screen-right is turned in the world
+	pan += screen_delta.rotated(deg_to_rad(roll)) / Vector2(maxf(sc.x, 0.001), maxf(sc.y, 0.001))
+	pan = pan.limit_length(reach())
 	if zoom_mul != 1.0:
 		var lim := FOOT_ZOOM if where == "foot" else SPACE_ZOOM
 		zoom_k = clampf(zoom_k * zoom_mul, lim.x, lim.y)
@@ -276,6 +344,11 @@ func move_camera(screen_delta: Vector2, zoom_mul := 1.0):
 func reset_camera():
 	pan = Vector2.ZERO
 	zoom_k = 1.0
+	roll = 0.0
+	sun_on = false
+	preset = 0
+	if where == "space":
+		pitch = float(saved.get("pitch", pitch))
 	if where == "foot":
 		rebake_t = REBAKE_AFTER
 	apply_view()
@@ -289,16 +362,163 @@ func apply_view():
 		var wn: Node2D = foot.world
 		var vs := _view_size()
 		var s: Vector2 = (saved.world_scale as Vector2) * zoom_k
+		var r := deg_to_rad(roll)
 		wn.scale = s
-		wn.position = (vs * 0.5 - ((saved.focus as Vector2) + pan) * s).round()
+		# the world turns the other way to a camera rolled by `roll`
+		wn.rotation = -r
+		wn.position = (vs * 0.5 - (((saved.focus as Vector2) + pan) * s).rotated(-r)).round()
 		if saved.view_rect != null:
-			foot.set("view_rect", Rect2(-wn.position / s, vs / s))
+			# what the turned screen covers, as an upright box in the world
+			var box := Rect2((-wn.position).rotated(r) / s, Vector2.ZERO)
+			for k in [Vector2(vs.x, 0), Vector2(0, vs.y), vs]:
+				box = box.expand(((k as Vector2) - wn.position).rotated(r) / s)
+			foot.set("view_rect", box)
 		_redraw(foot)
 	elif g.camera != null:
 		g.zoom = clampf(float(saved.zoom) * zoom_k, ABS_ZOOM.x, ABS_ZOOM.y)
 		g.zoom_target = g.zoom
 		g.camera.zoom = Vector2.ONE * g.zoom
 		g.camera.position = (saved.cam_pos as Vector2) + pan
+		pitch = clampf(pitch, PITCH.x, PITCH.y)
+		sy_override = cos(deg_to_rad(pitch))
+		g.scale = Vector2(1.0, sy_override)
+		# Camera2D turns by its global rotation, which the squashed world
+		# skews: undo that so the picture turns by exactly `roll`
+		var r := deg_to_rad(roll)
+		g.camera.rotation = atan2(sin(r) / maxf(sy_override, 0.05), cos(r))
+		_apply_sun()
+		if g.bg != null:
+			g.bg.queue_redraw()
+		if g.planet_view != null:
+			g.planet_view.step()
+		g.queue_redraw()
+
+## Tilt the camera (degrees, space only) and roll it (degrees, anywhere).
+func turn_camera(d_pitch: float, d_roll: float):
+	if not active:
+		return
+	if where == "space":
+		pitch = clampf(pitch + d_pitch, PITCH.x, PITCH.y)
+	roll = clampf(roll + d_roll, -ROLL_MAX, ROLL_MAX)
+	apply_view()
+	_sync_sliders()
+
+func set_pitch(v: float):
+	turn_camera(v - pitch, 0.0)
+
+func set_roll(v: float):
+	turn_camera(0.0, v - roll)
+
+## Place the sun: its angle round the planet on screen (degrees) and how far
+## in front of (1) or behind (-1) the planet it is.
+func set_sun(az: float, h: float):
+	sun_on = true
+	sun_az = wrapf(az, -180.0, 180.0)
+	sun_h = clampf(h, -1.0, 1.0)
+	apply_view()
+	_sync_sliders()
+
+## The HD planet materials in space: the planet under the belt, the distant
+## moon and the giant.
+func _planet_mats() -> Array:
+	var out: Array = []
+	if g.planet_view != null and g.planet_view.planet_rect != null and g.planet_view.planet_rect.material is ShaderMaterial:
+		out.append(g.planet_view.planet_rect.material)
+	if g.bg != null:
+		for n in ["moon_rect", "giant"]:
+			var r = g.bg.get(n)
+			if r is CanvasItem and (r as CanvasItem).material is ShaderMaterial:
+				out.append((r as CanvasItem).material)
+	return out
+
+## The light direction the planet shaders take (view space, z towards you).
+## The shaders draw in the world, which a rolled camera turns, so the angle
+## is measured there.
+func sun_dir() -> Vector3:
+	var a := deg_to_rad(sun_az + roll)
+	var e := asin(clampf(sun_h, -1.0, 1.0)) * 0.94   # never exactly head-on or behind
+	return Vector3(cos(a) * cos(e), sin(a) * cos(e), sin(e)).normalized()
+
+func _apply_sun():
+	if where != "space":
+		return
+	var lights: Dictionary = saved.get("lights", {})
+	# the planet can change material (HD or classic look): catch each one
+	for m in _planet_mats():
+		if not lights.has(m):
+			if not sun_on:
+				continue
+			lights[m] = m.get_shader_parameter("light_dir")
+		m.set_shader_parameter("light_dir", sun_dir() if sun_on else lights[m])
+
+## The planet the sun is placed against: the one under the belt when it's on
+## screen, otherwise the giant in the backdrop. [screen centre, screen radius]
+func sun_target() -> Array:
+	var vs := _view_size()
+	var view := Rect2(Vector2.ZERO, vs)
+	var pv = g.planet_view
+	if pv != null and pv.planet_rect != null and pv.planet_rect.visible and pv.planet_rect.is_inside_tree():
+		var pr: ColorRect = pv.planet_rect
+		var c: Vector2 = pr.get_global_transform_with_canvas() * (pr.size * 0.5)
+		var rad: float = float(pv.radius) * g.zoom
+		if view.grow(rad).has_point(c):
+			return [c, rad]
+	if g.bg != null and g.bg.get("giant") is Control and (g.bg.giant as Control).visible:
+		var gi: Control = g.bg.giant
+		return [gi.position + gi.size * 0.5, gi.size.x * 0.5 * 0.9]
+	return []
+
+## Where the backdrop draws the sun while photo mode moves it (screen
+## pixels), or null to leave it be. Behind the planet it sits just inside the
+## limb, so the planet hides the disc and the corona and rays spill round it.
+func sun_screen() -> Variant:
+	if not active or where != "space" or not sun_on:
+		return null
+	var t := sun_target()
+	if t.is_empty():
+		return null
+	var d: float = float(t[1]) * (1.0 + 1.6 * maxf(sun_h, 0.0) + 0.08 * minf(sun_h, 0.0))
+	return (t[0] as Vector2) + Vector2.from_angle(deg_to_rad(sun_az)) * maxf(d, 0.0)
+
+## Set up one of the PRESETS shots.
+func apply_preset(i: int):
+	preset = posmod(i, PRESETS.size())
+	var id: String = PRESETS[preset][0]
+	match id:
+		"free":
+			pass
+		"top":
+			pitch = 0.0
+			roll = 0.0
+			sun_on = false
+		"low":
+			pitch = PITCH.y
+			roll = 0.0
+		"dutch":
+			roll = 14.0
+		"eclipse", "sunrise":
+			if where == "space":
+				_frame_planet(0.3 if id == "eclipse" else 0.42)
+				pitch = 38.0 if id == "eclipse" else 50.0
+				roll = 0.0
+				if id == "eclipse":
+					set_sun(-62.0, -0.8)
+				else:
+					set_sun(-8.0, 0.02)
+	apply_view()
+	_sync_sliders()
+	_refresh_panel()
+
+## Point the camera at the planet under the belt, sized to `frac` of the
+## screen height. (It drifts with the camera at its depth, so aiming at the
+## ring's centre lands on it.)
+func _frame_planet(frac: float):
+	var pv = g.planet_view
+	if pv == null or not saved.has("cam_pos"):
+		return
+	pan = (pv.ring_c - (saved.cam_pos as Vector2)).limit_length(reach())
+	var want: float = frac * _view_size().y / maxf(float(pv.radius), 1.0)
+	zoom_k = clampf(want, ABS_ZOOM.x, ABS_ZOOM.y) / maxf(float(saved.zoom), 0.001)
 
 ## Queue a redraw of every drawn node in a frozen scene (its process, which
 ## normally does this, is off).
@@ -327,11 +547,22 @@ func _process(dt: float):
 	var zin: float = Input.get_action_strength("photo_zoom_in") - Input.get_action_strength("photo_zoom_out")
 	if mv.length() > 0.01 or absf(zin) > 0.01:
 		move_camera(mv * PAN_SPEED * dt, pow(ZOOM_SPEED, zin * dt))
+	var tp := _axis("photo_tilt_low", "aim_up") - _axis("photo_tilt_high", "aim_down")
+	var tr := _axis("photo_roll_right", "aim_right") - _axis("photo_roll_left", "aim_left")
+	if absf(tp) > 0.05 or absf(tr) > 0.05:
+		turn_camera(tp * TURN_SPEED * dt, tr * TURN_SPEED * dt)
 	if rebake_t > 0.0:
 		rebake_t -= dt
 		if rebake_t <= 0.0 and where == "foot" and is_instance_valid(foot):
 			_rebake(foot, (foot.world as Node2D).scale)
 			rebaked = true
+
+## A key's strength or, on a pad, the right stick's (the aim actions).
+func _axis(action: String, stick: String) -> float:
+	var v := Input.get_action_strength(action) if InputMap.has_action(action) else 0.0
+	if InputMap.has_action(stick):
+		v = maxf(v, Input.get_action_strength(stick))
+	return v
 
 # ------------------------------------------------------------ input
 
@@ -364,6 +595,15 @@ func _unhandled_input(e: InputEvent):
 		set_filter(filter + 1)
 	elif c.hit(e, "photo_frame"):
 		set_frame(frame + 1)
+	elif c.hit(e, "photo_preset"):
+		apply_preset(preset + 1)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
+		# right-drag places the sun round the planet
+		sun_drag = e.pressed and where == "space"
+		if sun_drag:
+			_drag_sun(e.position)
+	elif e is InputEventMouseMotion and sun_drag:
+		_drag_sun(e.position)
 	elif e is InputEventMouseButton and e.pressed and (c.hit(e, "photo_zoom_in") or c.hit(e, "photo_zoom_out")):
 		move_camera(Vector2.ZERO, WHEEL_STEP if c.hit(e, "photo_zoom_in") else 1.0 / WHEEL_STEP)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -372,6 +612,16 @@ func _unhandled_input(e: InputEvent):
 		move_camera(-e.relative)
 	elif e is InputEventScreenDrag:
 		move_camera(-e.relative)
+
+func _drag_sun(at: Vector2):
+	var t := sun_target()
+	if t.is_empty():
+		return
+	var off: Vector2 = at - (t[0] as Vector2)
+	# inside the disc pulls the sun behind the planet, far out puts it in front
+	var k: float = off.length() / maxf(float(t[1]), 1.0)
+	var h := clampf((k - 1.0) / 1.6, 0.0, 1.0) if k >= 1.0 else clampf((k - 1.0) / 0.35, -1.0, 0.0)
+	set_sun(rad_to_deg(off.angle()), h)
 
 # ------------------------------------------------------------ filters
 
@@ -549,26 +799,17 @@ func _build():
 	v.add_child(ui.header("Photo mode"))
 	w.help = ui.wrap_lbl("", 8, ui.C_DIM, 290)
 	v.add_child(w.help)
+	w.preset = _cycler(v, "Camera", func(s): apply_preset(preset + s))
+	w.pitch = _slider(v, "Tilt", PITCH.x, PITCH.y, 1.0, set_pitch)
+	w.roll = _slider(v, "Roll", -ROLL_MAX, ROLL_MAX, 1.0, set_roll)
+	w.sun_az = _slider(v, "Sun angle", -180.0, 180.0, 1.0, func(x): set_sun(x, sun_h))
+	w.sun_h = _slider(v, "Sun behind / front", -1.0, 1.0, 0.02, func(x): set_sun(sun_az, x))
 	w.filter = _cycler(v, "Filter", func(s): set_filter(filter + s))
 	w.frame = _cycler(v, "Frame", func(s): set_frame(frame + s))
 	for s in [["vignette", "Vignette"], ["bloom", "Bloom"], ["tilt", "Tilt-shift blur"]]:
 		var key: String = s[0]
-		var h := HBoxContainer.new()
-		var l: Label = ui.lbl(s[1], 8)
-		l.custom_minimum_size.x = 110
-		h.add_child(l)
-		var sl := HSlider.new()
-		sl.min_value = 0.0
-		sl.max_value = 1.0
-		sl.step = 0.05
-		sl.value = float(get(key))
-		sl.focus_mode = Control.FOCUS_NONE
-		sl.custom_minimum_size = Vector2(170, 20)
-		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		sl.value_changed.connect(func(x): set_strength(key, x))
-		h.add_child(sl)
-		v.add_child(h)
-		w[key] = sl
+		w[key] = _slider(v, s[1], 0.0, 1.0, 0.05, func(x): set_strength(key, x))
+		(w[key] as HSlider).set_value_no_signal(float(get(key)))
 	w.hide = _btn(v, "", toggle_hide)
 	w.reset = _btn(v, "Reset camera", reset_camera)
 	w.shot = _btn(v, "", capture)
@@ -608,6 +849,35 @@ func _btn(parent: Control, text: String, cb: Callable) -> Button:
 	parent.add_child(b)
 	return b
 
+## "Roll  ----o----": a labelled slider; returns the slider.
+func _slider(parent: Control, title: String, lo: float, hi: float, step: float, cb: Callable) -> HSlider:
+	var h := HBoxContainer.new()
+	var l: Label = g.ui.lbl(title, 8)
+	l.custom_minimum_size.x = 110
+	h.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = step
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.custom_minimum_size = Vector2(170, 20)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sl.value_changed.connect(func(x): cb.call(x))
+	h.add_child(sl)
+	parent.add_child(h)
+	return sl
+
+## Put the camera sliders where the camera is, without setting it again.
+func _sync_sliders():
+	if panel == null:
+		return
+	for k in [["pitch", pitch], ["roll", roll], ["sun_az", sun_az], ["sun_h", sun_h]]:
+		var sl: HSlider = w[k[0]]
+		sl.set_value_no_signal(float(k[1]))
+		# tilt and the sun belong to space; on foot the camera only rolls
+		sl.get_parent().visible = where != "foot"
+	(w.roll as HSlider).get_parent().visible = true
+
 ## "Filter   <  Warm  >": the label in the middle names the choice.
 func _cycler(parent: Control, title: String, step: Callable) -> Label:
 	var ui = g.ui
@@ -630,6 +900,8 @@ func _refresh_panel():
 	if panel == null:
 		return
 	var c = g.controls
+	w.preset.text = str(PRESETS[preset][1]) + "  " + c.prompt("photo_preset")
+	w.preset.get_parent().visible = where != "foot"
 	w.filter.text = str(FILTERS[filter][1]) + "  " + c.prompt("photo_filter")
 	w.frame.text = str(FRAMES[frame][1]) + "  " + c.prompt("photo_frame")
 	var me := "yourself" if where == "foot" else "your ship"
@@ -639,9 +911,19 @@ func _refresh_panel():
 	var zoom_keys := "%s / %s" % [c.prompt("photo_zoom_in"), c.prompt("photo_zoom_out")]
 	if c.shown_device() == "kb":
 		zoom_keys = "%s / %s or the wheel" % [_key_only("photo_zoom_in"), _key_only("photo_zoom_out")]
-	w.help.text = "%s or drag to move, %s to zoom. %s hides this panel. The world is paused." % [c.prompt("move"), zoom_keys, c.prompt("photo_panel")]
+	var turn_keys := "the right stick"
+	if c.shown_device() == "kb":
+		turn_keys = "%s / %s" % [_key_only("photo_tilt_low"), _key_only("photo_tilt_high")] if where != "foot" else ""
+		turn_keys += ("%s%s / %s to roll" % [" to tilt, " if turn_keys != "" else "", _key_only("photo_roll_left"), _key_only("photo_roll_right")])
+	elif where == "foot":
+		turn_keys += " to roll"
+	else:
+		turn_keys += " to tilt and roll"
+	var sun := " Right-drag to move the sun." if where == "space" and c.shown_device() == "kb" else ""
+	w.help.text = "%s or drag to move, %s to zoom, %s.%s %s hides this panel. The world is paused." % [c.prompt("move"), zoom_keys, turn_keys, sun, c.prompt("photo_panel")]
 	for k in ["vignette", "bloom", "tilt"]:
 		(w[k] as HSlider).set_value_no_signal(float(get(k)))
+	_sync_sliders()
 	_show_panel()
 
 ## "[E]": an action's first keyboard key, skipping mouse buttons.
