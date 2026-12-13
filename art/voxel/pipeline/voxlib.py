@@ -170,7 +170,7 @@ MATERIALS = [
     # v0.37 hangar deck: lighter, matte industrial plating (not the ship decks)
     ("hdeck", "#5d6269", 0, 0.25),
     ("hdeck2", "#4d5259", 0, 0.25),
-    ("hdeck3", "#6e737a", 0, 0.3),
+    ("hdeck3", "#656a71", 0, 0.25),
     # v0.29 planet surfaces (terrain.py; godot/shaders/terrain_gen.gdshader).
     # Keep these together: the voxel shader shows rock strata on the side
     # faces of ter_grass1 .. ter_sand (its strata_lo / strata_hi range).
