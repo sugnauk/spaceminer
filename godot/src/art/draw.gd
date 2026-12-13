@@ -110,6 +110,9 @@ func behind(p: Vector2) -> bool:
 	var d := p - occ_c
 	return d.y < 0.0 and Vector2(d.x, d.y * occ_sy).length() < occ_r
 
+var vis_rocks: Array = []      # rocks on screen this frame (draw_world), for the voxel layer
+var vis_frame := -1            # process frame vis_rocks was gathered in
+
 func visible(p: Vector2, r: float) -> bool:
 	return view.grow(r).has_point(p)
 
@@ -145,13 +148,26 @@ func draw_world(node):
 		for o in w.ore:
 			if visible(o.p, 8) and not behind(o.p):
 				draw_ore(o)
+	# the rocks on screen, also handed to the voxel layer (vis_rocks) so it
+	# does not test all of them again; the bounds test is inlined (this loop
+	# sees every rock of the belt, a thousand or more, every frame)
+	vis_rocks.clear()
+	vis_frame = Engine.get_process_frames()
+	var vx0 := view.position.x
+	var vy0 := view.position.y
+	var vx1 := view.end.x
+	var vy1 := view.end.y
 	for r in w.rocks:
-		if visible(r.p, float(r.size) * 1.3) and not behind(r.p):
-			if vw:
-				if float(r.hp) < float(r.max) * 0.999 or r.has("layers"):
-					rock_bars(r)
-			else:
-				draw_rock(r, tone)
+		var rp: Vector2 = r.p
+		var gr: float = float(r.size) * 1.3
+		if rp.x < vx0 - gr or rp.y < vy0 - gr or rp.x >= vx1 + gr or rp.y >= vy1 + gr or behind(rp):
+			continue
+		vis_rocks.append(r)
+		if vw:
+			if float(r.hp) < float(r.max) * 0.999 or r.has("layers"):
+				rock_bars(r)
+		else:
+			draw_rock(r, tone)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):
 			if vw and vw.has_unit(u):

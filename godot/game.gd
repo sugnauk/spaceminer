@@ -687,7 +687,13 @@ func _ready():
 	if smoke:
 		# loaded only for test runs: the suites are about a fifth of the game's
 		# script and compiling them slowed every start-up
-		var t = load("res://src/tests/tests.gd").new(self)
+		var ts = load("res://src/tests/tests.gd") if ResourceLoader.exists("res://src/tests/tests.gd") else null
+		if ts == null:
+			# exported builds leave the suites out (export_presets.cfg)
+			push_error("--smoke: the test suites are not in this build; run from the project")
+			get_tree().quit(1)
+			return
+		var t = ts.new(self)
 		t.run()
 
 ## Developer showcase (--demo): a running mid-game operation for screenshots.

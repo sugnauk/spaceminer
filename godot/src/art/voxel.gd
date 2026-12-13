@@ -149,8 +149,10 @@ func _flush():
 ## so the picture is the same.
 static func region(ts: Vector2, reach: float, a: float) -> Rect2:
 	var up := Vector2(-sin(a), -cos(a)) * maxf(reach, 0.0)
-	var lo := (Vector2(minf(0.0, up.x), minf(0.0, up.y)) - Vector2.ONE).floor()
-	var hi := (ts + Vector2(maxf(0.0, up.x), maxf(0.0, up.y)) + Vector2.ONE).ceil()
+	# whole texels; the 1e-4 keeps sin/cos rounding (cos(PI / 2) is 6e-17,
+	# not 0) from adding a texel the spare one already covers
+	var lo := (Vector2(minf(0.0, up.x), minf(0.0, up.y)) - Vector2.ONE + Vector2(1e-4, 1e-4)).floor()
+	var hi := (ts + Vector2(maxf(0.0, up.x), maxf(0.0, up.y)) + Vector2.ONE - Vector2(1e-4, 1e-4)).ceil()
 	return Rect2(lo, hi - lo)
 
 ## Anchor points of a sprite in world space.

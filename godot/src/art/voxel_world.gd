@@ -166,8 +166,10 @@ func draw_layer(v):
 	var lod: bool = far != null and far.active()
 	if far != null:
 		far.begin()
-	for r in w.rocks:
-		if d.visible(r.p, float(r.size) * 1.3) and not d.behind(r.p):
+	# the drawer already picked this frame's on-screen rocks (same test)
+	var same_frame: bool = d.vis_frame == Engine.get_process_frames()
+	for r in (d.vis_rocks if same_frame else w.rocks):
+		if same_frame or (d.visible(r.p, float(r.size) * 1.3) and not d.behind(r.p)):
 			if lod and far.wants(r):
 				far.add(r.p, float(r.size), int(r.type))
 				var sr = seen_rocks.get(int(r.id))
