@@ -1,0 +1,6 @@
+- Cargo is now physical: goods ride in 1x1, 1x2 and 2x2 crates on your ship's hold grid, and you can see them stacked in the cargo bay.
+- Loader robots carry crates down your ship's ramp and back up when you dock, sell or buy.
+- Ship interiors are fitted to the hull: fighters get a cockpit and a tiny locker, the Hound a prisoner cell, the Lifeline a med bay, the Harrow a crew bay with jump seats, miners a big industrial hold.
+- Store your gear aboard: guns hang on the weapon wall, armour stands wear your spare armour, and the see-through fridge fills up with take-away food. Spare medpens go in the med station.
+- New Inventory tab (Ship window) moves items between your body, ship storage and the hold, and shows the hold's crate grid.
+- The Ghostrunner's hidden hold keeps goods out of sight of police scans.

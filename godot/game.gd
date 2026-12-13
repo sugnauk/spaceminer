@@ -53,6 +53,8 @@ const Merc = preload("res://src/careers/merc.gd")
 const Base = preload("res://src/careers/base.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
+const Hold = preload("res://src/flight/hold.gd")
+const Gear = preload("res://src/onfoot/gear.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -76,6 +78,8 @@ var merc
 var base
 var personal
 var ground
+var hold                    # cargo crates and the hidden hold (src/flight/hold.gd)
+var gear                    # body slots and ship storage (src/onfoot/gear.gd)
 var rocks
 var ship
 var fleet
@@ -259,6 +263,10 @@ func _ready():
 	stores.register(personal)
 	ground = Ground.new(self)
 	stores.register(ground)
+	hold = Hold.new(self)
+	stores.register(hold)
+	gear = Gear.new(self)
+	stores.register(gear)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
