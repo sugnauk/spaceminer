@@ -93,11 +93,20 @@ var cargo: Array = []           # v0.35 bulk cargo stacks: {i, p, k, n, size, ta
 var bots: Array = []            # v0.35 loader robots: {p, path, job, carry, face, k, wait}
 var haul_jobs: Array = []       # tagged cargo waiting for a robot
 var astar: AStarGrid2D
+var walk_astar: AStarGrid2D     # v0.47 for people on foot: props and cover count as walls
 var loot_ui = null              # the open loot panel
 var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
 var crew := {}                  # rescue target {p, following}
+## v0.47 mission objectives: hostages to walk out, the engineer you escort,
+## the escape pod an assassination target runs for, defence waves.
+var hostages: Array = []        # {p, following, face, walk, v, name}
+var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, v, moving, dead}
+var pod_p := Vector2.INF        # where the assassination target escapes
+const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
+const VIP_HP := 90.0
+const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
 var allies: Array = []          # hired crew: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
 var exit_p := Vector2.ZERO
 var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
@@ -261,6 +270,8 @@ func generate():
 			crates.append({"p": lp, "rare": i == goal_room and str(mission.type) == "vault", "open": false})
 			solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
 		var n := rng.randi_range(1, 2) + tier - 1 + (2 if i == goal_room else 0)
+		if str(mission.type) == "defend":
+			n = 0      # a friendly outpost: the enemy comes in waves
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
 	# objective
@@ -282,6 +293,43 @@ func generate():
 			b.max_hp = b.hp
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(mission.get("boss", "The boss"))
+		"raid", "strike":
+			# plant a charge on three relay cores: the goal room and two more
+			var spots: Array = [gp]
+			var pool: Array = [1, 3, 4, 5, 7]
+			for k in range(2):
+				var ri: int = pool.pop_at(rng.randi() % pool.size())
+				spots.append(room_centre(ri) + Vector2(0, -T * 0.5))
+				spawn_enemy(room_centre(ri) + Vector2(T, 0), ri)
+			var ch: Array = []
+			for sp in spots:
+				ch.append({"p": sp, "set": false})
+			objective = {"kind": "raid", "p": gp, "done": false, "taken": false, "charges": ch}
+		"defend":
+			objective = {"kind": "defend", "p": exit_p, "done": false, "taken": false, "wave": 0, "waves": 3 + (1 if tier >= 3 else 0), "next": 6.0}
+		"hostage":
+			var hr: Array = [goal_room]
+			var pool2: Array = [1, 3, 4, 5, 7]
+			for k in range(1 + (1 if tier >= 3 else 0)):
+				hr.append(pool2.pop_at(rng.randi() % pool2.size()))
+			for k in range(hr.size()):
+				hostages.append({"p": room_centre(int(hr[k])) + Vector2(-T, T * 0.5), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
+					"name": HOSTAGE_NAMES[(int(mission.seed) + k) % HOSTAGE_NAMES.size()]})
+			objective = {"kind": "hostage", "p": gp, "done": false, "taken": false}
+		"assassin":
+			objective = {"kind": "assassin", "p": gp, "done": false, "taken": false, "failed": false}
+			var v := spawn_enemy(gp, goal_room)
+			v.boss = true
+			v.vip = true
+			v.hp = float(foe.hp) * 2.5 + 30.0 * tier
+			v.max_hp = v.hp
+			v.dmg = float(foe.dmg) * 0.6
+			v.name = str(mission.get("boss", "The fixer"))
+			# the escape pod: the corner room away from you and the target
+			pod_p = room_centre(0 if goal_room == 2 else 6) if start_room != (0 if goal_room == 2 else 6) else room_centre(8)
+		"escort":
+			vip = {"p": player.p + Vector2(T * 0.6, 0), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
+			objective = {"kind": "escort", "p": gp, "done": false, "taken": false, "failed": false, "stage": "lead", "work": 0.0, "need": 10.0 + 2.0 * tier}
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
 
@@ -370,16 +418,8 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_bots(dt)
 	if not crew.is_empty() and crew.following:
-		var d: Vector2 = player.p - crew.p
-		var cv: Vector2 = crew.get("v", Vector2.ZERO)
-		var cw: Vector2 = d.normalized() * SPEED * 0.95 * clampf((d.length() - 26.0) / 20.0, 0.0, 1.0) if d.length() > 26.0 else Vector2.ZERO
-		cv = cv.move_toward(cw, 500.0 * dt)
-		crew["v"] = cv
-		crew.moving = cv.length() > 6.0
-		if cv.length() > 2.0:
-			crew.face = turn(float(crew.face), cv.angle(), dt)
-			crew.p = move(crew.p, cv * dt, 6.0)
-			crew.walk += cv.length() * dt
+		follow(crew, player.p, 26.0, dt)
+	step_mission(dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -594,6 +634,10 @@ func target_of(e: Dictionary) -> Dictionary:
 		if d < bd and los(e.p, a.p):
 			bd = d
 			best = {"p": a.p, "ally": a}
+	if not vip.is_empty() and not vip.dead:
+		var dv: float = e.p.distance_to(vip.p)
+		if dv < bd and los(e.p, vip.p):
+			best = {"p": vip.p, "ally": null, "vip": true}
 	return best
 
 func step_enemy(e: Dictionary, dt: float):
@@ -617,14 +661,22 @@ func step_enemy(e: Dictionary, dt: float):
 				e.wait = rng.randf_range(2.0, 5.0)
 			walk_to(e, e.to, float(foe.speed) * 0.5, dt)
 			return
+	if e.get("vip", false) and pod_p != Vector2.INF:
+		flee(e, dt)
+		return
 	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
 	var d: Vector2 = tp - e.p
 	var see := not tg.is_empty()
 	if melee:
+		if not see and e.get("hunt", false):
+			hunt(e, dt)
+			tp = e.to
 		walk_to(e, tp, float(foe.speed), dt)
 		if d.length() < float(foe.range) + 6.0 and float(e.cool) <= 0.0:
 			e.cool = 0.8
-			if not tg.is_empty() and tg.ally != null:
+			if not tg.is_empty() and tg.get("vip", false):
+				hurt_vip(float(e.dmg), e.p)
+			elif not tg.is_empty() and tg.ally != null:
 				hurt_ally(tg.ally, float(e.dmg), e.p)
 			else:
 				hurt_player(float(e.dmg), e.p)
@@ -640,6 +692,8 @@ func step_enemy(e: Dictionary, dt: float):
 		var a := d.angle() + rng.randf_range(-0.12, 0.12)
 		bullets.append({"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
 			"life": float(foe.range) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")})
+	elif not see and e.get("hunt", false):
+		hunt(e, dt)
 	elif not see:
 		e.to = player.p if e.to.distance_to(e.p) < 6.0 else e.to
 	walk_to(e, e.to, float(foe.speed), dt)
@@ -776,6 +830,10 @@ func bump_bodies():
 		bodies.append(a)
 	if not crew.is_empty():
 		bodies.append(crew)
+	for h in hostages:
+		bodies.append(h)
+	if not vip.is_empty() and not vip.dead:
+		bodies.append(vip)
 	var mind := 12.0
 	for i in range(bodies.size()):
 		var a: Dictionary = bodies[i]
@@ -888,6 +946,9 @@ func step_bullets(dt: float):
 					hurt_ally(a, float(b.dmg), b.p - b.v.normalized() * 200.0)
 					b.life = -1.0
 					break
+			if float(b.life) > 0.0 and not vip.is_empty() and not vip.dead and Geometry2D.get_closest_point_to_segment(vip.p, b.p, np).distance_to(vip.p) < 9.0:
+				hurt_vip(float(b.dmg), b.p - b.v.normalized() * 200.0)
+				b.life = -1.0
 			if float(b.life) > 0.0 and Geometry2D.get_closest_point_to_segment(player.p, b.p, np).distance_to(player.p) < 9.0:
 				hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0)
 				b.life = -1.0
@@ -904,6 +965,172 @@ func alive() -> int:
 			n += 1
 	return n
 
+func charges_left() -> int:
+	var n := 0
+	for c in objective.get("charges", []):
+		if not c.set:
+			n += 1
+	return n
+
+## Bunker raid: a charge on a relay core. The first one trips the alarm.
+func plant(c: Dictionary):
+	if c.set:
+		return
+	c.set = true
+	sparks.append({"p": c.p, "t": 0.6, "col": Color(1.0, 0.35, 0.2)})
+	g.audio.play("tick", Vector2.ZERO)
+	if not alarm:
+		raise_alarm()
+	g.notify("Charge planted: %d to go" % charges_left() if charges_left() > 0 else "Last charge planted: get out", Color("#ffb347"))
+
+## The contract is lost here (the target ran, the engineer died). It ends at
+## once; you still walk out by the airlock.
+func fail_objective(why: String):
+	if objective.get("failed", false) or objective.done:
+		return
+	objective.failed = true
+	g.audio.play("alert", Vector2.ZERO)
+	if g.get("ground") != null:
+		g.ground.fail(why)
+
+func hurt_vip(dmg: float, from: Vector2):
+	if vip.is_empty() or vip.dead:
+		return
+	vip.hp = float(vip.hp) - dmg * cover_mult(vip.p, from)
+	vip.hurt = 1.0
+	if float(vip.hp) <= 0.0:
+		vip.hp = 0.0
+		vip.dead = true
+		sparks.append({"p": vip.p, "t": 0.8, "col": Color(1.0, 0.3, 0.3)})
+		fail_objective("the engineer was killed")
+
+## Hostages, the engineer and the crew follow you in a line. Out of sight
+## of whoever they follow they take the corridors (A*) instead of walking
+## into a wall, so they never get left behind on a corner.
+func follow(b: Dictionary, lead: Vector2, gap: float, dt: float):
+	var d: Vector2 = lead - b.p
+	var aim: Vector2 = lead
+	b.stuck_t = maxf(0.0, float(b.get("stuck_t", 0.0)) - dt)
+	if d.length() > gap and (float(b.stuck_t) > 0.0 or not los(b.p, lead)):
+		b.fpath_t = float(b.get("fpath_t", 0.0)) - dt
+		var path: Array = b.get("fpath", [])
+		if float(b.fpath_t) <= 0.0 or path.is_empty():
+			path = foot_path(b.p, lead)
+			b.fpath_t = 0.6
+		while path.size() > 1 and (path[0] as Vector2).distance_to(b.p) < 8.0:
+			path.pop_front()
+		b.fpath = path
+		if not path.is_empty():
+			aim = path[0]
+	else:
+		b.fpath = []
+	var to: Vector2 = aim - b.p
+	var cv: Vector2 = b.get("v", Vector2.ZERO)
+	var want: Vector2 = Vector2.ZERO
+	if d.length() > gap:
+		want = to.normalized() * SPEED * 0.95 * (clampf((d.length() - gap) / 20.0, 0.0, 1.0) if aim == lead else 1.0)
+	cv = cv.move_toward(want, 500.0 * dt)
+	b["v"] = cv
+	b.moving = cv.length() > 6.0
+	if cv.length() > 2.0:
+		b.face = turn(float(b.face), cv.angle(), dt)
+		var np := move(b.p, cv * dt, 6.0)
+		# walking into a prop: take the walking route for a while
+		if want.length() > SPEED * 0.5 and np.distance_to(b.p) < cv.length() * dt * 0.3:
+			b.stuck_t = 1.5
+			b.fpath = []
+		b.p = np
+		b.walk = float(b.get("walk", 0.0)) + cv.length() * dt
+
+## A wave of attackers comes in from the far rooms and hunts you down.
+func spawn_wave():
+	objective.wave = int(objective.wave) + 1
+	var n := 2 + int(mission.tier) + int(objective.wave)
+	var far: Array = []
+	for i in range(rooms.size()):
+		if i != start_room and room_centre(i).distance_to(exit_p) > T * 10.0:
+			far.append(i)
+	for k in range(n):
+		var ri: int = far[k % far.size()]
+		var r: Rect2i = rooms[ri]
+		var e := spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
+		e.state = "fight"
+		e.hunt = true
+	g.audio.play("alert", Vector2.ZERO)
+	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)], Color("#ff8a4a"))
+
+## Walk the corridors toward you when you're out of sight.
+func hunt(e: Dictionary, dt: float):
+	e.path_t = float(e.get("path_t", 0.0)) - dt
+	var path: Array = e.get("path", [])
+	if float(e.path_t) <= 0.0 or path.is_empty():
+		path = foot_path(e.p, player.p)
+		e.path_t = 1.2
+	while path.size() > 1 and (path[0] as Vector2).distance_to(e.p) < 10.0:
+		path.pop_front()
+	e.path = path
+	e.to = path[0] if not path.is_empty() else player.p
+
+## The assassination target bolts for the escape pod once they know you're
+## there. Reaching it ends the contract.
+func flee(e: Dictionary, dt: float):
+	if e.state != "fight" and not alarm:
+		return
+	var path: Array = e.get("path", [])
+	if path.is_empty():
+		path = foot_path(e.p, pod_p)
+	while path.size() > 1 and (path[0] as Vector2).distance_to(e.p) < 10.0:
+		path.pop_front()
+	e.path = path
+	var to: Vector2 = path[0] if not path.is_empty() else pod_p
+	walk_to(e, to, SPEED * FLEE_SPEED, dt)
+	if e.p.distance_to(pod_p) < 30.0:
+		e.dead = true      # gone, not killed
+		e.escaped = true
+		sparks.append({"p": pod_p, "t": 1.0, "col": Color(0.5, 0.8, 1.0)})
+		fail_objective("the target reached the escape pod")
+
+## Per-frame work for the v0.47 objectives.
+func step_mission(dt: float):
+	match str(objective.get("kind", "")):
+		"defend":
+			if int(objective.wave) < int(objective.waves) and alive() == 0:
+				objective.next = float(objective.next) - dt
+				if float(objective.next) <= 0.0:
+					objective.next = 8.0
+					spawn_wave()
+		"escort":
+			if vip.is_empty() or vip.dead:
+				return
+			vip.hurt = maxf(0.0, float(vip.get("hurt", 0.0)) - dt * 3.0)
+			match str(objective.stage):
+				"lead":
+					follow(vip, player.p, 30.0, dt)
+					if vip.p.distance_to(objective.p) < 50.0:
+						objective.stage = "work"
+						g.notify("The engineer is at the relay. Hold them off", Color("#ffb347"))
+						for k in range(2 + int(mission.tier)):
+							var e := spawn_enemy(exit_p + Vector2(rng.randf_range(-30, 30), rng.randf_range(-10, 10)), start_room)
+							e.state = "fight"
+							e.hunt = true
+				"work":
+					vip.moving = false
+					objective.work = float(objective.work) + dt
+					if float(objective.work) >= float(objective.need):
+						objective.stage = "return"
+						g.notify("Relay fixed: get the engineer back to the airlock", Color("#8fe07a"))
+				"return":
+					follow(vip, player.p, 30.0, dt)
+	for i in range(hostages.size()):
+		var h: Dictionary = hostages[i]
+		if h.following:
+			var lead: Vector2 = player.p
+			for j in range(i - 1, -1, -1):
+				if hostages[j].following:
+					lead = hostages[j].p
+					break
+			follow(h, lead, 22.0, dt)
+
 func check_objective():
 	if objective.done:
 		return
@@ -918,12 +1145,32 @@ func check_objective():
 			objective.done = objective.taken
 		"rescue":
 			objective.done = crew.following and crew.p.distance_to(exit_p) < 60.0
+		"raid":
+			objective.done = charges_left() == 0
+		"defend":
+			objective.done = int(objective.wave) >= int(objective.waves) and alive() == 0
+		"hostage":
+			var all_out := not hostages.is_empty()
+			for h in hostages:
+				if not h.following or h.p.distance_to(exit_p) > 70.0:
+					all_out = false
+			objective.done = all_out
+		"assassin":
+			if not objective.failed:
+				for e in enemies:
+					if e.get("vip", false) and e.dead and not e.get("escaped", false):
+						objective.done = true
+						g.ground.crime(mission)
+		"escort":
+			objective.done = not objective.failed and str(objective.stage) == "return" and vip.p.distance_to(exit_p) < 60.0
 	if objective.done:
 		g.audio.play("contract", Vector2.ZERO)
 
 func objective_text() -> String:
 	var done: bool = objective.done or (str(objective.kind) in ["core", "vault"] and objective.taken)
-	if done:
+	if objective.get("failed", false):
+		pass
+	elif done:
 		return "Done: return to the airlock (E) to finish the contract"
 	match str(objective.kind):
 		"clear":
@@ -936,6 +1183,35 @@ func objective_text() -> String:
 			return "Find the vault and crack it (E)"
 		"rescue":
 			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (%s to free them)" % g.controls.prompt("interact")
+		"raid":
+			return "Plant charges on the relay cores: %d of %d left (%s)" % [charges_left(), (objective.charges as Array).size(), g.controls.prompt("interact")]
+		"defend":
+			if int(objective.wave) == 0:
+				return "Dig in: the first wave hits in %d s" % ceili(float(objective.next))
+			if alive() == 0 and int(objective.wave) < int(objective.waves):
+				return "Wave %d of %d beaten: next in %d s" % [int(objective.wave), int(objective.waves), ceili(float(objective.next))]
+			return "Hold the outpost: wave %d of %d, %d hostiles left" % [int(objective.wave), int(objective.waves), alive()]
+		"hostage":
+			var freed := 0
+			for h in hostages:
+				if h.following:
+					freed += 1
+			if freed < hostages.size():
+				return "Find and free the hostages: %d of %d freed (%s)" % [freed, hostages.size(), g.controls.prompt("interact")]
+			return "Walk all %d hostages to the airlock" % hostages.size()
+		"assassin":
+			if objective.failed:
+				return "Failed: the target escaped. Leave by the airlock"
+			return "Eliminate %s before they reach the escape pod" % str(mission.get("boss", "the target"))
+		"escort":
+			if objective.failed:
+				return "Failed: the engineer is dead. Leave by the airlock"
+			match str(objective.stage):
+				"lead":
+					return "Lead the engineer to the relay (%d m)" % int(vip.p.distance_to(objective.p) / 10.0)
+				"work":
+					return "Hold them off while the engineer works: %d%%" % int(100.0 * float(objective.work) / float(objective.need))
+			return "Get the engineer back to the airlock"
 	return ""
 
 func update_near():
@@ -950,7 +1226,7 @@ func update_near():
 			return
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
-		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
+		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
 		var busy := hauling()
 		if busy > 0:
 			prompt += "  ·  robots still hauling %d crate%s" % [busy, "" if busy == 1 else "s"]
@@ -982,6 +1258,17 @@ func update_near():
 		near = {"kind": "objective"}
 		prompt = g.controls.prompt("interact") + (" Take the data core" if objective.kind == "core" else " Crack the vault")
 		return
+	if str(objective.kind) == "raid":
+		for c in objective.charges:
+			if not c.set and p.distance_to(c.p) < 34.0:
+				near = {"kind": "charge", "c": c}
+				prompt = g.controls.prompt("interact") + " Plant a charge on the relay core"
+				return
+	for h in hostages:
+		if not h.following and p.distance_to(h.p) < 34.0:
+			near = {"kind": "hostage", "h": h}
+			prompt = g.controls.prompt("interact") + " Cut %s loose" % str(h.name)
+			return
 	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
 		near = {"kind": "crew"}
 		prompt = g.controls.prompt("interact") + " Free the crew"
@@ -1009,6 +1296,11 @@ func interact():
 		"crew":
 			crew.following = true
 			g.notify("The crew is following you: get them to the airlock", Color("#8fe07a"))
+		"charge":
+			plant(near.c)
+		"hostage":
+			near.h.following = true
+			g.notify("%s is free and following you" % str(near.h.name), Color("#8fe07a"))
 		"revive":
 			revive(near.a)
 
@@ -1184,6 +1476,29 @@ func setup_loot():
 		for y in range(MH):
 			if not tiles.has(Vector2i(x, y)):
 				astar.set_point_solid(Vector2i(x, y), true)
+	build_walk_astar()
+
+## A grid for followers, hunters and runners that steers round props and
+## cover too, so nobody walks into a crate and stays there.
+func build_walk_astar():
+	walk_astar = AStarGrid2D.new()
+	walk_astar.region = Rect2i(0, 0, MW, MH)
+	walk_astar.cell_size = Vector2(T, T)
+	walk_astar.offset = Vector2(T * 0.5, T * 0.5)
+	walk_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	walk_astar.update()
+	var blocks: Array = solids + covers
+	for x in range(MW):
+		for y in range(MH):
+			var c := Vector2i(x, y)
+			if not tiles.has(c):
+				walk_astar.set_point_solid(c, true)
+				continue
+			var r := Rect2(Vector2(x, y) * T, Vector2(T, T)).grow(-3.0)
+			for b in blocks:
+				if (b as Rect2).intersects(r):
+					walk_astar.set_point_solid(c, true)
+					break
 
 ## dev (-- --derelict --loot-demo [crate|robots|body]): a looting scene
 ## for renders: the guards near the first cargo stack are down, a body to
@@ -1311,6 +1626,41 @@ func path_to(a: Vector2, b: Vector2) -> Array:
 	var pts: Array = Array(astar.get_point_path(ta, tb)) if astar != null and not astar.is_point_solid(ta) and not astar.is_point_solid(tb) else []
 	pts.append(b)
 	return pts
+
+## A walking route round props and cover (walk_astar). Ends on a blocked
+## tile snap to the nearest open one.
+func foot_path(a: Vector2, b: Vector2) -> Array:
+	if walk_astar == null:
+		return path_to(a, b)
+	var ta := open_tile(a)
+	var tb := open_tile(b)
+	if ta.x < 0 or tb.x < 0:
+		return path_to(a, b)
+	var pts: Array = Array(walk_astar.get_point_path(ta, tb))
+	if pts.is_empty():
+		return path_to(a, b)
+	pts.append(b)
+	return pts
+
+func open_tile(p: Vector2) -> Vector2i:
+	var t0 := Vector2i(clampi(floori(p.x / T), 0, MW - 1), clampi(floori(p.y / T), 0, MH - 1))
+	if not walk_astar.is_point_solid(t0):
+		return t0
+	for r in range(1, 4):
+		var best := Vector2i(-1, -1)
+		var bd := INF
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				var c := t0 + Vector2i(dx, dy)
+				if c.x < 0 or c.y < 0 or c.x >= MW or c.y >= MH or walk_astar.is_point_solid(c):
+					continue
+				var d := ((Vector2(c) + Vector2(0.5, 0.5)) * T).distance_to(p)
+				if d < bd:
+					bd = d
+					best = c
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
 
 ## Crates being fetched or waiting for a robot.
 func hauling() -> int:
@@ -1476,6 +1826,23 @@ func draw_room(v):
 		v.put("vx_int_loot_crate_rare", objective.p, 0.0, 2.0, Color(0, 0, 0, 1), 0.0, objective.p.y)
 		if not objective.taken:
 			v.add_light(objective.p, 24.0, 90.0, Color(0.8, 0.4, 1.0), 1.0)
+	for c in objective.get("charges", []):
+		if visible_at(c.p, 40.0):
+			v.put("vx_int_pedestal", c.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, c.p.y)
+			var blink := 0.5 + 0.5 * float(int(t * 4.0) % 2)
+			v.add_light(c.p, 18.0, 70.0, Color(1.0, 0.25, 0.15) if c.set else Color(1.0, 0.75, 0.3), blink if c.set else 0.8)
+	if str(objective.kind) == "escort":
+		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
+		v.add_light(objective.p, 20.0, 80.0, Color(0.4, 1.0, 0.6) if str(objective.stage) != "lead" else Color(0.4, 0.8, 1.0), 0.9)
+	if pod_p != Vector2.INF and visible_at(pod_p, 60.0):
+		v.put("vx_int_bulkhead", pod_p + Vector2(0, -T * 0.6), 0.0, 1.0, tint(SITE_SLOT), 0.0, pod_p.y - T * 0.5)
+		v.add_light(pod_p, 30.0, 90.0, Color(1.0, 0.3, 0.2), 0.5 + 0.5 * sin(t * 4.0))
+	for h in hostages:
+		if visible_at(h.p, 30.0):
+			v.put("vx_chr_crew", h.p, float(h.face), 1.0, Color(0, 0, 0, 1), 0.0, h.p.y + 0.1)
+	if not vip.is_empty() and not vip.dead and visible_at(vip.p, 30.0):
+		v.put("vx_chr_crew", vip.p, float(vip.face), 1.0, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1), 0.0, vip.p.y + 0.1)
+		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
 	var mdl := str(foe.model)
 	for e in enemies:
 		if not visible_at(e.p, 30.0):
@@ -1535,6 +1902,10 @@ func draw_fx():
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 
 func draw_ally_fx(lift: Vector2):
+	if not vip.is_empty() and not vip.dead and visible_at(vip.p, 20.0):
+		var vt: Vector2 = vip.p + Vector2(-12, -40.0 * vox.view_tan - 6.0)
+		fx_node.draw_rect(Rect2(vt, Vector2(24, 3)), Color(0, 0, 0, 0.6))
+		fx_node.draw_rect(Rect2(vt, Vector2(24.0 * float(vip.hp) / float(vip.max_hp), 3)), Color(1.0, 0.8, 0.3))
 	for a in allies:
 		if not visible_at(a.p, 20.0):
 			continue
@@ -1588,6 +1959,10 @@ func feed_suit():
 				np = objective.p
 			"crew":
 				np = crew.p
+			"charge":
+				np = near.c.p
+			"hostage":
+				np = near.h.p
 		at = world.position + (np - Vector2(0, 30.0)) * world.scale
 	suit.set_prompt(prompt, at)
 

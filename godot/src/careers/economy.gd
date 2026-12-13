@@ -133,13 +133,13 @@ func make_contract() -> Dictionary:
 	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
-	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build"]
+	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy", "blockade", "blockade"]
 	var kind: String = kinds[randi() % kinds.size()]
 	# the Rustbanner Clans and the Concord also post work in their territory
 	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
 	if ai != "":
 		fac = {"key": ai}
-		kind = ["deliver", "extract", "jumpers"][randi() % 3]
+		kind = ["deliver", "extract", "jumpers", "convoy", "blockade"][randi() % 5]
 	var tier: int = g.jobs.roll_tier()
 	# v0.26 reputation: faction job lines, and no work from Hostile posters
 	var rp = g.get("reputation")
@@ -253,6 +253,7 @@ func accept(id: int) -> bool:
 			c.offers.erase(o)
 			c.active.append(o)
 			g.industry.refresh_needed()
+			g.jobs.record(o, "taken")
 			g.jobs.on_accept(o)
 			return true
 	return false
@@ -261,6 +262,7 @@ func abandon(id: int):
 	for o in g.S.contracts.active:
 		if int(o.id) == id:
 			g.jobs.on_abandon(o)
+			g.jobs.record(o, "abandoned")
 			g.S.contracts.active.erase(o)
 			return
 
@@ -293,6 +295,8 @@ func try_complete(o: Dictionary) -> bool:
 
 func complete(o: Dictionary):
 	var r: Dictionary = o.reward
+	if g.S.contracts.active.has(o):
+		g.jobs.record(o, "done")
 	g.S.contracts.active.erase(o)
 	g.earn(float(r.credits))
 	g.S.rp = float(g.S.rp) + float(r.rp)

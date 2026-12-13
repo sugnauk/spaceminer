@@ -63,14 +63,14 @@ func build_trade(body: VBoxContainer):
 	body.add_child(ui.header("Cargo contracts"))
 	for j in m.st().jobs:
 		var tl: float = m.time_left(j)
-		body.add_child(ui.lbl("ACTIVE: %d %s to %s  //  %s CR%s" % [int(j.n), str(m.GOODS[j.res].name), g.universe.station_name(int(j.to)), g.fmt(m.payout(j)), ("  //  %ds left" % int(tl)) if tl < INF else ""], 8, ui.C_GOOD))
+		body.add_child(ui.lbl("ACTIVE: %d %s to %s  //  %s CR%s" % [int(j.n), m.goods_name(str(j.res)), g.universe.station_name(int(j.to)), g.fmt(m.payout(j)), ("  //  %ds left" % int(tl)) if tl < INF else ""], 8, ui.C_GOOD))
 	if at:
 		for o in m.offers(si):
 			var tw: String = str(m.TWIST_TEXT[o.twist])
-			var inf: VBoxContainer = ui.vbox([ui.lbl("%d %s to %s (%d jumps)" % [int(o.n), str(m.GOODS[o.res].name), g.universe.station_name(int(o.to)), int(o.hops)], 8, ui.C_TEXT),
+			var inf: VBoxContainer = ui.vbox([ui.lbl("%d %s to %s (%d jumps)" % [int(o.n), m.goods_name(str(o.res)), g.universe.station_name(int(o.to)), int(o.hops)], 8, ui.C_TEXT),
 				ui.lbl("%s CR%s" % [g.fmt(float(o.pay)), ("  //  " + tw) if tw != "" else ""], 8, ui.C_GOLD if tw != "" else ui.C_DIM)])
 			inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			body.add_child(ui.hbox([inf, ui.btn("Accept", func(): m.accept(int(o.id)), m.room() < int(o.n), "", 8)]))
+			body.add_child(ui.hbox([inf, ui.btn("Accept", func(): m.accept(int(o.id)), (m.smuggle_room() if str(o.twist) == "smuggle" else m.room()) < int(o.n), "", 8)]))
 	else:
 		body.add_child(ui.lbl("Dock at a station to see its contract board.", 8, ui.C_DIM))
 	# price data

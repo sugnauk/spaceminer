@@ -60,11 +60,11 @@ func entries() -> Array:
 
 func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
 	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
-		"lock": "", "accept": null, "route": null, "abandon": null}
+		"lock": "", "accept": null, "route": null, "abandon": null, "log": ""}
 
 func _space_cat(o: Dictionary) -> String:
 	match g.jobs.category(o):
-		"combat", "jumpers":
+		"combat", "jumpers", "escort":
 			return "combat"
 		"field":
 			return "salvage"
@@ -79,6 +79,7 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.faction_name(oo.faction), true)
 		e.where = g.jobs.where_text(oo)
+		e.log = g.jobs.log_key(oo)
 		e.desc = "%s  ·  %d%% done" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), int(g.economy.progress_of(oo) * 100.0)]
 		if g.jobs.is_field(oo):
 			e.route = func(): _route_job(oo)
@@ -88,6 +89,7 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
 		e.desc = "%s  ·  %s" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), str(g.jobs.TIER_NAMES[int(oo.get("tier", 0))])]
+		e.log = g.jobs.log_key(oo)
 		if g.jobs.locked(oo):
 			e.lock = g.jobs.lock_text(oo)
 		elif full:
@@ -105,6 +107,7 @@ func _ground(out: Array):
 		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), g.fmt(float(act.reward)) + " CR", gr.place_name(act), true)
 		e.desc = str(act.desc)
 		e.where = gr.where_text(act)
+		e.log = gr.log_key(act)
 		e.route = func(): _route(int(act.wi), gr.site_pos(act))
 		e.abandon = func(): gr.abandon()
 		out.append(e)
@@ -116,6 +119,7 @@ func _ground(out: Array):
 			var e := _e("ground:" + str(mm.id), "backroom" if bool(mm.illegal) else "onfoot", str(mm.name), g.fmt(float(mm.reward)) + " CR",
 				"%s  ·  threat %s" % [gr.place_name(mm), "■".repeat(int(mm.tier))], false)
 			e.desc = str(mm.desc) + (" Illegal: a crimestat if you're caught." if bool(mm.illegal) else "")
+			e.log = gr.log_key(mm)
 			if not act.is_empty():
 				e.lock = "Finish your on-foot contract first"
 			else:
@@ -131,9 +135,10 @@ func _cargo(out: Array):
 	for j in m.st().jobs:
 		var jj: Dictionary = j
 		var tl: float = m.time_left(jj)
-		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), str(m.GOODS[jj.res].name), g.universe.station_name(int(jj.to))],
+		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), m.goods_name(str(jj.res)), g.universe.station_name(int(jj.to))],
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
+		e.log = "cargo:" + (str(jj.twist) if str(jj.get("twist", "")) != "" else "plain")
 		e.route = func(): _route_system(int(jj.to))
 		out.append(e)
 	if not m.docked():
@@ -142,10 +147,13 @@ func _cargo(out: Array):
 	for o in m.offers(si):
 		var oo: Dictionary = o
 		var tw: String = str(m.TWIST_TEXT[oo.twist])
-		var e := _e("cargo:o%d" % int(oo.id), "cargo", "Haul %d %s to %s" % [int(oo.n), str(m.GOODS[oo.res].name), g.universe.station_name(int(oo.to))],
+		var e := _e("cargo:o%d" % int(oo.id), "cargo", "Haul %d %s to %s" % [int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
 			g.fmt(float(oo.pay)) + " CR", "%d jumps%s" % [int(oo.hops), ("  ·  " + tw) if tw != "" else ""], false)
-		e.desc = "Cargo contract posted at %s." % g.universe.station_name(si)
-		if m.room() < int(oo.n):
+		e.desc = "Cargo contract posted at %s.%s" % [g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
+		e.log = "cargo:" + (str(oo.twist) if str(oo.twist) != "" else "plain")
+		if str(oo.twist) == "smuggle" and m.smuggle_room() < int(oo.n):
+			e.lock = "Nowhere to stow the contraband"
+		elif str(oo.twist) != "smuggle" and m.room() < int(oo.n):
 			e.lock = "Not enough free freight space"
 		else:
 			e.accept = func(): m.accept(int(oo.id))
@@ -177,6 +185,7 @@ func _merc(out: Array):
 		var jj: Dictionary = j
 		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", mc.describe(jj).capitalize(), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
+		e.log = "merc:" + str(jj.kind)
 		if jj.has("p"):
 			e.route = func(): _route(int(jj.wi), jj.p)
 		elif jj.has("to"):
@@ -187,6 +196,7 @@ func _merc(out: Array):
 		var heist := str(oo.kind) == "heist"
 		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", mc.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
+		e.log = "merc:" + str(oo.kind)
 		e.accept = func(): mc.accept(int(oo.id))
 		out.append(e)
 
@@ -379,9 +389,43 @@ func build(body: VBoxContainer, page: String):
 	detail.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(detail)
 	detail.add_child(_detail(pick, detail.custom_minimum_size.x - 30.0))
+	if page == "c_active":
+		build_record(body)
 	if page == "jobs" or page == "c_all" or page == "c_combat":
 		body.add_child(ui.spacer(8))
 		body.add_child(ui.btn("Combat ladder and the full space board", func(): ui.open("jobs"), false, "Rungs, filters and reputation", 8))
+
+## "3 taken · 2 finished · 1 failed" for a mission type ("" when untried).
+func record_text(key: String) -> String:
+	var ml = g.get("mlog")
+	if ml == null or key == "" or ml.count(key, "taken") <= 0:
+		return ""
+	var parts: Array = ["%d taken" % ml.count(key, "taken"), "%d finished" % ml.count(key, "done")]
+	if ml.count(key, "failed") > 0:
+		parts.append("%d failed" % ml.count(key, "failed"))
+	if ml.count(key, "abandoned") > 0:
+		parts.append("%d abandoned" % ml.count(key, "abandoned"))
+	return "  ·  ".join(parts)
+
+## v0.47 mission record: how each type has gone for you.
+func build_record(body: VBoxContainer):
+	var ml = g.get("mlog")
+	if ml == null:
+		return
+	var rows: Array = ml.rows()
+	body.add_child(ui_spacer(10))
+	body.add_child(Kit.text(g.ui, "label", "Mission record", Style.ACCENT))
+	if rows.is_empty():
+		body.add_child(g.ui.lbl("No missions taken yet.", 8, Style.DIM))
+		return
+	var tt: Dictionary = ml.totals()
+	body.add_child(g.ui.lbl("%d taken  ·  %d finished  ·  %d failed  ·  %d abandoned" % [int(tt.taken), int(tt.done), int(tt.failed), int(tt.abandoned)], 8, Style.TEXT))
+	for r in rows.slice(0, 12):
+		var rate := "-" if float(r[5]) < 0.0 else "%d%%" % roundi(float(r[5]) * 100.0)
+		body.add_child(g.ui.lbl("%s   %d taken · %d done · %d failed · %d abandoned · %s finished" % [str(r[0]), int(r[1]), int(r[2]), int(r[3]), int(r[4]), rate], 8, Style.DIM))
+
+func ui_spacer(h: float) -> Control:
+	return g.ui.spacer(h)
 
 ## One list row: type chip, title, reward, sub line, ACTIVE or a lock.
 func _row(e: Dictionary) -> Button:
@@ -466,6 +510,10 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		v.add_child(ui.wrap_lbl(str(e.where), 8, Style.TEXT, w))
 	v.add_child(Kit.text(ui, "label", "Reward", Style.ACCENT))
 	v.add_child(ui.lbl(str(e.reward), 8, Style.GOLD))
+	var rec := record_text(str(e.get("log", "")))
+	if rec != "":
+		v.add_child(Kit.text(ui, "label", "Your record", Style.ACCENT))
+		v.add_child(ui.wrap_lbl(rec, 8, Style.DIM, w))
 	if str(e.lock) != "":
 		v.add_child(ui.wrap_lbl(str(e.lock), 8, Style.BAD, w))
 	var acts := HFlowContainer.new()
