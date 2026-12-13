@@ -19,6 +19,20 @@ var tints_img: Image
 var tints_tex: ImageTexture
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
 
+## Engine states for ship models, carried in the draw tint (see engines()).
+## Running engines flicker at full glow; parked ships idle on a breathing
+## pilot light with the injector ring cooling to an ember; off is cold metal.
+const ENGINES_RUN := 0
+const ENGINES_IDLE := 1
+const ENGINES_OFF := 2
+
+## The tint with the engine state packed in: tint.r carries the livery slot
+## (0..63) and the state in its top bits (shaders/voxel.gdshader).
+static func engines(tint: Color, state: int) -> Color:
+	var li := int(round(tint.r * 255.0)) % 64
+	tint.r = float(li + 64 * clampi(state, 0, 3)) / 255.0
+	return tint
+
 func _init(game = null):
 	g = game
 	show_behind_parent = true
