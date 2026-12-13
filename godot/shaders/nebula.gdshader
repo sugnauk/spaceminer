@@ -1,7 +1,6 @@
 shader_type canvas_item;
 // Deep-space backdrop: base colour, two nebula layers at different depths and
-// a dark dust lane, in flat posterised steps on a coarse pixel grid (no
-// dithering). Each layer drifts with the camera at its own parallax rate.
+// a dark dust lane, in smooth gradients at full resolution. Each layer drifts with the camera at its own parallax rate.
 
 uniform vec4 base : source_color = vec4(0.03, 0.04, 0.08, 1.0);
 uniform vec4 c0 : source_color = vec4(0.2, 0.3, 0.5, 1.0);
@@ -35,11 +34,11 @@ float fbm(vec2 p) {
 }
 
 float steps(float v, float n) {
-	return floor(clamp(v, 0.0, 1.0) * n) / n;
+	return clamp(v, 0.0, 1.0);   // smooth (the pixel-art version posterised here)
 }
 
 void fragment() {
-	vec2 fc = floor(FRAGCOORD.xy / block) * block;
+	vec2 fc = FRAGCOORD.xy;
 	vec2 p = fc / vs.y;
 	// far layer: broad clouds
 	vec2 p1 = p * 1.4 + cam * 0.000012 + vec2(seed * 0.13);
@@ -61,5 +60,7 @@ void fragment() {
 	// faint glow toward the system's star (upper left)
 	float sun = 1.0 - smoothstep(0.0, 1.3, length(fc / vs - vec2(0.05, 0.06)));
 	col += c2.rgb * steps(sun, 6.0) * 0.07;
+	// a whisper of noise so the smooth gradients never band
+	col += (h2(FRAGCOORD.xy + fract(TIME) * 61.0) - 0.5) / 255.0;
 	COLOR = vec4(col, 1.0);
 }

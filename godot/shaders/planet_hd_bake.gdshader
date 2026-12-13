@@ -66,6 +66,19 @@ float crystal_plain(vec3 sp) {
 	return smoothstep(0.5, 0.6, pfbm(sp * 1.2 + 3.0, 5));
 }
 
+// How much of this texel is land (0 sea .. 1 land), blended across about one
+// texel so coastlines bake anti-aliased instead of as a staircase.
+float coast_k(vec3 d, float h) {
+	vec3 up = abs(d.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+	vec3 t1 = normalize(cross(up, d));
+	vec3 t2 = cross(d, t1);
+	float e = 1.0 / F;
+	float h1 = continents(normalize(d + t1 * e) * 2.3 + vec3(seed));
+	float h2 = continents(normalize(d + t2 * e) * 2.3 + vec3(seed));
+	float w = max(length(vec2(h1 - h, h2 - h)) * 0.75, 1e-5);
+	return smoothstep(sea - w, sea + w, h);
+}
+
 // Height used for shading (and stored in layer 0), 0..1. Water is flat.
 float relief_h(vec3 d) {
 	vec3 sp = d * 2.3 + vec3(seed);
@@ -127,25 +140,29 @@ vec4 albedo(vec3 d, out float spec) {
 	float lat = abs(d.z);
 	if (kind == 0) {
 		float h = continents(sp);
+		float k = coast_k(d, h);
 		float moist = pfbm(sp * 0.9 + 4.0, 5);
-		if (h < sea) {
-			float depth = (sea - h) / sea;
-			spec = 1.0;
+		vec3 sea_c = pal[0].rgb;
+		if (k < 1.0) {
+			float depth = max(sea - h, 0.0) / sea;
 			vec3 c = mix(pal[2].rgb, pal[1].rgb, smoothstep(0.0, 0.06, depth));
 			c = mix(c, pal[0].rgb, smoothstep(0.05, 0.35, depth));
 			// polar sea ice
 			float ice = smoothstep(0.95, 0.97, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.1);
-			spec *= 1.0 - ice;
-			return vec4(mix(c, pal[7].rgb, ice), 0.0);
+			spec = (1.0 - ice) * (1.0 - k);
+			sea_c = mix(c, pal[7].rgb, ice);
+			if (k <= 0.0) {
+				return vec4(sea_c, 0.0);
+			}
 		}
-		float e = (h - sea) / (1.0 - sea);
+		float e = max(h - sea, 0.0) / (1.0 - sea);
 		float r = relief_h(d);
 		vec3 c = sramp(r * 0.7 + (0.5 - moist) * 1.3 + 0.15, 3, 4);
 		c = mix(pal[2].rgb * 1.15, c, smoothstep(0.0, 0.025, e));   // beaches
 		float snow = smoothstep(0.8, 0.9, r + lat * 0.08) + smoothstep(0.94, 0.96, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.08);
 		c = mix(c, pal[7].rgb, clamp(snow, 0.0, 1.0));
 		c *= 0.9 + 0.2 * pfbm(sp * 14.0, 3);
-		return vec4(c, r);
+		return vec4(mix(sea_c, c, k), r);
 	} else if (kind == 1) {
 		float r = relief_h(d);
 		vec3 c = sramp(r * 1.1 + pfbm(sp * 4.0, 3) * 0.25 - 0.1, 0, 4);
@@ -175,15 +192,21 @@ vec4 albedo(vec3 d, out float spec) {
 		return vec4(c, v);
 	} else if (kind == 4) {
 		float h = continents(sp);
-		if (h < sea) {
+		float k = coast_k(d, h);
+		vec3 sea_c = pal[0].rgb;
+		float sea_s = 0.0;
+		if (k < 1.0) {
 			// violet mineral seas, teal in the shallows
-			float depth = (sea - h) / sea;
-			spec = 1.0;
+			float depth = max(sea - h, 0.0) / sea;
 			vec3 c = mix(mix(pal[2].rgb, vec3(0.3, 0.7, 0.75), 0.5), pal[1].rgb * 0.8, smoothstep(0.0, 0.06, depth));
 			c = mix(c, pal[0].rgb * 0.7, smoothstep(0.05, 0.3, depth));
 			float ice = smoothstep(0.97, 0.985, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.1);
-			spec *= 1.0 - ice;
-			return vec4(mix(c, pal[4].rgb, ice), 0.0);
+			sea_s = 1.0 - ice;
+			sea_c = mix(c, pal[4].rgb, ice);
+			if (k <= 0.0) {
+				spec = sea_s;
+				return vec4(sea_c, 0.0);
+			}
 		}
 		float r = relief_h(d);
 		float n = pfbm(sp * 6.0, 4);
@@ -195,8 +218,8 @@ vec4 albedo(vec3 d, out float spec) {
 		vec3 c = mix(rock, gem, cp);
 		float snow = smoothstep(0.97, 0.985, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.08) + smoothstep(0.86, 0.94, r);
 		c = mix(c, mix(pal[4].rgb, vec3(0.92), 0.5), clamp(snow, 0.0, 1.0));
-		spec = cp * (0.5 + 0.3 * v.z);
-		return vec4(c, r);
+		spec = mix(sea_s, cp * (0.5 + 0.3 * v.z), k);
+		return vec4(mix(sea_c, c, k), r);
 	} else if (kind == 8) {
 		float r = relief_h(d);
 		float h = pfbm(sp * 3.0, 4);
@@ -309,18 +332,16 @@ float emissive(vec3 d) {
 float spec_at(vec3 d) {
 	if (kind == 0) {
 		vec3 sp = d * 2.3 + vec3(seed);
-		if (continents(sp) >= sea) {
+		float h = continents(sp);
+		if (h >= sea + 0.05) {
 			return 0.0;
 		}
-		return 1.0 - smoothstep(0.95, 0.97, abs(d.z) + (pfbm(sp * 6.0, 4) - 0.5) * 0.1);
+		return (1.0 - coast_k(d, h)) * (1.0 - smoothstep(0.95, 0.97, abs(d.z) + (pfbm(sp * 6.0, 4) - 0.5) * 0.1));
 	} else if (kind == 2) {
 		return 0.35;
 	} else if (kind == 4) {
-		vec3 sp = d * 2.3 + vec3(seed);
-		if (continents(sp) < sea) {
-			return 1.0 - smoothstep(0.95, 0.97, abs(d.z) + (pfbm(sp * 6.0, 4) - 0.5) * 0.1);
-		}
-		return crystal_plain(sp) * (0.5 + 0.3 * pvoro(sp * 24.0).z);
+		float s0;
+		return albedo(d, s0).a * 0.0 + s0;
 	} else if (kind == 8) {
 		vec3 sp = d * 2.3 + vec3(seed);
 		return (1.0 - smoothstep(0.38, 0.5, continents(sp))) * 0.45 + 0.12;
