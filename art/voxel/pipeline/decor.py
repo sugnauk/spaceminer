@@ -35,6 +35,7 @@ import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
+from kit_rough import finish, finished  # noqa: E402
 
 M = V.M
 line3 = KL.line3
@@ -594,16 +595,32 @@ def build_stool():
 
 
 def build_bench():
-    """Park bench: timber slats on cast iron ends (2 tiles wide)."""
-    m = V.Model(30, 9, 10)
+    """Park bench: timber slats on cast iron ends (2 tiles wide).
+    v0.35: chunkier: scrolled iron ends with feet and bolts, slats with
+    gaps, staggered ends and grain, a back of two rails on posts."""
+    m = V.Model(30, 10, 11)
+    rnd = random.Random(7)
     for x in (-13, -1, 11):
-        m.box(x, -3.5, 0, x + 2, -2.5, 4, "gunmetal2")
-        m.box(x, 2.5, 0, x + 2, 3.5, 9, "gunmetal2")
-        m.box(x, -3.5, 3, x + 2, 3.5, 4, "gunmetal2")
-    for k, y in enumerate((-3.5, -1.5, 0.5)):
-        m.box(-15, y, 4, 15, y + 1.5, 5, "ochre2" if k % 2 else "rusty")
-    for z in (6, 8):
-        m.box(-15, 3.0, z, 15, 4.0, z + 1.4, "rusty" if z == 6 else "ochre2")
+        m.box(x, -4, 0, x + 2, -3, 1, "gunmetal2")                         # front foot
+        m.box(x, -3.5, 1, x + 2, -2.5, 4, "gunmetal2")                     # front leg
+        m.box(x - 0.5, 2, 0, x + 2.5, 4, 1, "gunmetal2")                   # back foot
+        m.box(x, 2.5, 1, x + 2, 3.5, 10, "gunmetal2")                      # back post
+        m.box(x, -3.5, 3, x + 2, 3.5, 4, "gunmetal2")                      # seat bearer
+        m.box(x, -1.5, 2, x + 2, 1.5, 3, "gunmetal")                       # brace
+        K.vox(m, x + 0.5, 3.0, 9, "steel2")                                # bolt heads
+        K.vox(m, x + 1.5, 3.0, 6, "steel2")
+    for k, y in enumerate((-3.6, -1.7, 0.2, 2.0)):
+        e0, e1 = rnd.choice((0, 0.5, 1)), rnd.choice((0, 0.5, 1))
+        mat = ("rusty", "ochre2", "rusty", "rust2")[k]
+        m.box(-15 + e0, y, 4, 15 - e1, y + 1.4, 5, mat)
+        if rnd.random() < 0.7:                                              # a warped end
+            m.box(-15 + e0, y, 5, -13 + e0, y + 1.4, 6, mat)
+    for z, mat in ((6, "rusty"), (8, "ochre2")):
+        m.box(-15, 3.2, z, 15, 4.2, z + 1.4, mat)
+    for x in (-12.5, -0.5, 11.5):                                           # slat screws
+        for y in (-3, -1, 1):
+            K.vox(m, x + 0.5, y, 5, "steel2")
+    finish(m, seed=3, dapple=0.22, light=0.3, nick=0.05, shade=0.6, grain=0.8)
     m.anchor("seats", -7, 0)
     m.anchor("seats", 7, 0)
     return m
@@ -1182,20 +1199,20 @@ MODELS = {
     "vx_decor_tree_big": build_tree_big,
     "vx_decor_flowers": build_flowers,
     # furniture
-    "vx_decor_chair_cafe": build_chair_cafe,
-    "vx_decor_chair_lounge": build_chair_lounge,
-    "vx_decor_stool": build_stool,
+    "vx_decor_chair_cafe": finished(build_chair_cafe, seed=11, dapple=0.18, nick=0.04, shade=0.5, livery=0.12),
+    "vx_decor_chair_lounge": finished(build_chair_lounge, seed=12, dapple=0.2, nick=0.06, shade=0.6),
+    "vx_decor_stool": finished(build_stool, seed=13, dapple=0.18, nick=0.04, shade=0.5),
     "vx_decor_bench": build_bench,
-    "vx_decor_table_round": build_table_round,
-    "vx_decor_table_long": build_table_long,
-    "vx_decor_table_coffee": build_table_coffee,
-    "vx_decor_table_bar": build_table_bar,
-    "vx_decor_sofa": build_sofa,
-    "vx_decor_bed": build_bed,
-    "vx_decor_shelf": build_shelf,
+    "vx_decor_table_round": finished(build_table_round, seed=14, dapple=0.14, nick=0.04, shade=0.5),
+    "vx_decor_table_long": finished(build_table_long, seed=15, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
+    "vx_decor_table_coffee": finished(build_table_coffee, seed=16, dapple=0.18, nick=0.04, shade=0.5, grain=0.6, livery=0.1),
+    "vx_decor_table_bar": finished(build_table_bar, seed=17, dapple=0.18, nick=0.03, shade=0.5, grain=0.6),
+    "vx_decor_sofa": finished(build_sofa, seed=18, dapple=0.2, nick=0.06, shade=0.6),
+    "vx_decor_bed": finished(build_bed, seed=19, dapple=0.18, nick=0.04, shade=0.6, grain=0.6),
+    "vx_decor_shelf": finished(build_shelf, seed=20, dapple=0.16, nick=0.03, shade=0.4, grain=0.6),
     "vx_decor_rug": build_rug,
-    "vx_decor_lamp_floor": build_lamp_floor,
-    "vx_decor_lamp_table": build_lamp_table,
+    "vx_decor_lamp_floor": finished(build_lamp_floor, seed=21, dapple=0.15, shade=0.4),
+    "vx_decor_lamp_table": finished(build_lamp_table, seed=22, dapple=0.15, shade=0.4),
     # displays
     "vx_decor_trophy": build_trophy,
     "vx_decor_ship_model": build_ship_model,

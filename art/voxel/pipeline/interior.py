@@ -1637,7 +1637,7 @@ MODELS = {
     "vx_int_wall_corner": build_wall_corner,
     "vx_int_wall_corner_low": build_wall_corner_low,
     "vx_int_wall_front": build_wall_front,
-    "vx_int_counter": build_counter,
+    "vx_int_counter": KR.finished(build_counter, seed=31, dapple=0.16, nick=0.03, shade=0.5, grain=0.5),
     "vx_int_pedestal": build_pedestal,
     "vx_int_sign_outfitter": build_sign_outfitter,
     "vx_int_rack": build_rack,
@@ -1651,7 +1651,7 @@ MODELS = {
     "vx_holo_fleetPower": build_holo_fleetPower,
     "vx_holo_fuel": build_holo_fuel,
     "vx_int_plant": build_plant,
-    "vx_int_bench": build_bench,
+    "vx_int_bench": KR.finished(build_bench, seed=32, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
     "vx_int_crates": build_crates,
     "vx_int_terminal": build_terminal,
     "vx_int_lamp": build_lamp,
@@ -1686,11 +1686,29 @@ MODELS = {
     "vx_int_floor_line": build_floor_line,
     "vx_int_floor_line_corner": build_floor_line_corner,
     "vx_int_noodlebar": build_noodlebar,
-    "vx_int_kiosk_brand": build_kiosk_brand,
+    "vx_int_kiosk_brand": KR.finished(build_kiosk_brand, seed=33, dapple=0.14, nick=0.03, shade=0.4),
     "vx_int_planter_big": build_planter_big,
-    "vx_int_table": build_table,
+    "vx_int_table": KR.finished(build_table, seed=34, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
     "vx_int_stairs_wide": build_stairs_wide,
 }
+
+
+def _finish_chr(build, seed):
+    """v0.35: the one-piece people (your pilot, shopkeepers, crew) get the
+    plants' surface: two-tone suit and metal, the colour slot dappled with
+    its shade, panel undersides darker. Two layers of headroom so the
+    helmet and hair tops shade as real voxel tops (a top at the sprite's
+    depth bound reads as a flat side face)."""
+    def b():
+        m = KR.grow(build(), 2)
+        return KR.finish(m, seed=seed, dapple=0.28, light=0.35, livery=0.34, shade=0.7,
+                         keep=("dark", "ivory", "ivory2"), bump=0.08)
+    return b
+
+
+for _n in list(MODELS):
+    if _n.startswith("vx_chr_"):
+        MODELS[_n] = _finish_chr(MODELS[_n], sum(map(ord, _n)))
 
 
 # v0.29 rough finish: hall floors are worn, uneven plating with variants

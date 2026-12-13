@@ -1,0 +1,3 @@
+bump: minor
+- People, outfits and furniture now have the same chunky voxel texture as the plants. Suits, clothes, armour and helmets show their colours in two tones, with uneven folds and pouches, and hair has loose tufts. Faces get a nose and ears. Your pilot, shopkeepers, crew, the crowd and enemies all get it, and every design and colour scheme stays the same.
+- Benches, chairs, stools, tables, sofas, beds, shelves, lamps, counters, ship seats and bunks have wood grain, darker undersides, chipped corners and two-tone surfaces. The park bench is rebuilt with scrolled iron ends, gapped slats, bolts and a railed back.

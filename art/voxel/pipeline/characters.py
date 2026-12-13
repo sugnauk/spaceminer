@@ -20,6 +20,7 @@ import numpy as np  # noqa: E402
 
 import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -99,6 +100,14 @@ def head(shape):
     for yy in (0.5, -0.5):
         i, j = K.idx(m, 1.5, yy)
         m.g[i, j, 15] = M["orange2"]
+    # v0.35 depth: a nose one voxel proud, ears, a brow shadow over the eyes
+    K.vox(m, 2.5, 0.5, 16, "orange")
+    for yy in (-2.5, 2.5):
+        K.vox(m, -0.5, yy, 16, "orange2")
+    for yy in (-1.5, 1.5):
+        i, j = K.idx(m, 1.5, yy)
+        if m.g[i, j, 18]:
+            m.g[i, j, 18] = M["orange2"]
     m.extra["facing"] = "+x"
     return m
 
@@ -135,8 +144,21 @@ def hair(style):
             m.box(-3, yy, 10, -1, yy + 1, 19, "orange")
             for zz in range(11, 19, 3):
                 m.box(-3, yy, zz, -1, yy + 1, zz + 1, "orange2")
+    _strands(m, seed=sum(map(ord, style)))
     m.extra["facing"] = "+x"
     return m
+
+
+def _strands(m, seed=1, tuft=0.3):
+    """v0.35: hair reads as strands and tufts, not a painted cap: loose
+    voxels proud of the top, and the slot colour dappled with its shade."""
+    rnd = np.random.RandomState(seed)
+    h = m.heights()
+    for (i, j) in zip(*np.nonzero(h > 0)):
+        k = h[i, j]
+        if k < m.sz and m.g[i, j, k - 1] == M["orange"] and rnd.rand() < tuft:
+            m.g[i, j, k] = M["orange"] if rnd.rand() < 0.6 else M["orange2"]
+    KR.finish(m, seed=seed, dapple=0.0, livery=0.35, bump=0.12, zmin=12)
 
 
 def helmet(style):
@@ -424,6 +446,23 @@ for _t in ("jacket", "coat", "hoodie", "light", "medium", "heavy", "stealth"):
 for _e in ENEMY:
     for _p in ("idle", "walk0", "walk1", "aim"):
         MODELS["vx_chr_%s_%s" % (_e, _p)] = (lambda e=_e, p=_p: enemy(e, p))
+
+
+def _finish_person(build, seed, livery=0.34, dapple=0.28, bump=0.08):
+    """v0.35: suits, clothes, armour and enemies get the plants' surface:
+    the colour slot dappled with its own shade, two-tone metal and cloth,
+    the underside of every panel and fold a shade darker. Shapes and
+    colour schemes stay as designed."""
+    def b():
+        return KR.finish(build(), seed=seed, dapple=dapple, light=0.35, livery=livery, shade=0.7,
+                         keep=("dark", "ivory", "ivory2"), bump=bump)
+    return b
+
+
+for _n in list(MODELS):
+    if _n.startswith(("vx_chr_body_", "vx_chr_torso_", "vx_chr_helmet_")) or \
+            any(_n.startswith("vx_chr_%s_" % _e) for _e in ENEMY):
+        MODELS[_n] = _finish_person(MODELS[_n], seed=sum(map(ord, _n)))
 MODELS["vx_int_lift"] = build_lift
 for _s in ("arch", "awning", "neon", "pillars"):
     MODELS["vx_int_shopfront_" + _s] = (lambda s=_s: build_shopfront(s))

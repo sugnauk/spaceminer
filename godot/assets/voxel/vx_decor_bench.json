@@ -2,9 +2,9 @@
  "name": "vx_decor_bench",
  "voxel": 1.5,
  "w": 32,
- "h": 11,
+ "h": 12,
  "pad": 1,
- "depth": 10,
+ "depth": 11,
  "volume_atlas": true,
  "anchors": {
   "seats": [
