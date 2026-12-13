@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops]
+	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -243,3 +243,77 @@ func test_outpost_shops():
 	sh.free()
 	sh_o.free()
 
+# ------------------------------------------------------------ v0.55 wild sites
+
+func test_wilds():
+	var wild: Array = g.sites.all().filter(func(s): return bool(s.get("wild", false)))
+	var by_body := {}
+	var kinds := {}
+	for s in wild:
+		by_body[str(s.body)] = int(by_body.get(str(s.body), 0)) + 1
+		kinds[str(s.kind)] = true
+	var missing: Array = []
+	for wi in range(g.db.planets.size()):
+		var p: Dictionary = g.db.planets[wi]
+		var pk := str(p.name).to_lower().replace(" ", "_")
+		if str(p.type) != "gas" and pk != "terra" and int(by_body.get(pk, 0)) < 2:
+			missing.append(str(p.name))
+	ok(missing.is_empty(), "every world but the gas giants has two wild sites %s" % str(missing.slice(0, 5)))
+	ok(kinds.has("camp") and kinds.has("crash") and kinds.has("ore") and kinds.has("cave") and kinds.has("bunker"), "camps, crashes, ore fields, caves and bunkers all appear (%s)" % str(kinds.keys()))
+	ok(wild.all(func(s): return str(s.foe) in g.ground.FOES), "every wild site has someone holding it")
+	var keys := {}
+	for s in g.sites.all():
+		keys[str(s.key)] = true
+	ok(keys.size() == g.sites.all().size(), "site keys stay unique (%d sites)" % keys.size())
+	ok(g.sites.site("redcut").get("kind", "") == "camp" and not by_body.has("terra"), "Terra keeps its hand-made Redcut and Hollow Fall")
+	for si in [1, 2]:
+		var hostile: Array = g.sites.sites_in_system(si).filter(func(s): return str(s.kind) in ["camp", "crash"] and str(s.foe) != "" and g.landing.size_lock(s, 0) == "")
+		ok(not hostile.is_empty(), "%s has a camp or crash a starter ship can land at" % str(g.db.systems[si].name))
+	var t0 := Time.get_ticks_usec()
+	for i in range(200):
+		g.sites.sites_in_system(i % g.db.systems.size())
+	ok(Time.get_ticks_usec() - t0 < 2000000, "looking up a system's sites stays quick (%d ms for 200)" % ((Time.get_ticks_usec() - t0) / 1000))
+
+func test_wild_maps():
+	var seen_kinds := {}
+	for s in g.sites.all():
+		if not bool(s.get("wild", false)) or seen_kinds.get(str(s.kind) + str(s.biome), false):
+			continue
+		seen_kinds[str(s.kind) + str(s.biome)] = true
+		var m: Dictionary = Gen.generate(s)
+		var reach: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+		var lost: Array = []
+		var pts: Array = []
+		for f in m.foes:
+			pts.append(f.p)
+		for c in m.crates:
+			pts.append(c.p)
+		for o in m.ore:
+			pts.append(o.p + Vector2(0, 26))
+		pts.append(m.boss_p)
+		for p in pts:
+			var tt: Vector2i = Gen.tile_of(p)
+			var ok_any := false
+			for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = tt + d
+				if q.x >= 0 and q.y >= 0 and q.x < Gen.W and q.y < Gen.H and reach[q.y * Gen.W + q.x] == 1:
+					ok_any = true
+			if not ok_any:
+				lost.append(p)
+		ok(lost.is_empty() and not (m.foes as Array).is_empty(), "%s (%s): foes, loot and ore can all be reached on foot (%d lost)" % [str(s.kind), str(s.biome), lost.size()])
+	ok(seen_kinds.size() >= 6, "wild sites checked across kinds and grounds (%d)" % seen_kinds.size())
+
+func test_wild_jobs():
+	var fh: int = g.db.capital_planet(1)
+	g.S.current = fh
+	var kinds := {}
+	for i in range(60):
+		var o: Dictionary = g.ground.surface_offer()
+		if not o.is_empty():
+			kinds[str(g.sites.site(str(o.get("site_key", ""))).get("kind", ""))] = true
+	ok(kinds.size() >= 2, "Ember Verge posts ground jobs at its wild sites (%s)" % str(kinds.keys()))
+	var gs = g.get("guided")
+	if gs != null and gs.has_method("tutorial_site"):
+		g.base.st().wi = fh
+		g.base.st().chosen = true
+		ok(gs.tutorial_site() != "", "an Ember start lands its tutorial fight locally (%s)" % gs.tutorial_site())
