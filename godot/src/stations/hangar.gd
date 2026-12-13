@@ -517,6 +517,7 @@ func open_inventory(focus := ""):
 		return
 	modal = InvWin.SidePanel.new(g, focus)
 	add_child(modal)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
 	modal.closed.connect(func():
 		modal = null
 		if ship != null and g.get("hold") != null:

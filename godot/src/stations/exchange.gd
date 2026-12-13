@@ -513,6 +513,7 @@ func interact():
 	if items.buy(d.item):
 		d.t = t
 		flash = 1.0
+		g.audio.play("purchase", Vector2.ZERO, -4.0)
 		for k in keepers:
 			if k.zone == d.zone:
 				k.state = "bow"
@@ -531,6 +532,7 @@ func open_modal(m):
 		modal.queue_free()
 	modal = m
 	add_child(m)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
 	m.closed.connect(func():
 		modal = null
 		if g.get("personal") != null:
