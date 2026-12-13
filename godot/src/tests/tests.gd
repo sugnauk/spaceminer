@@ -56,7 +56,7 @@ func run():
 		return
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_no_pixel_art, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
 	if "--goals-only" in OS.get_cmdline_user_args():
@@ -69,7 +69,7 @@ func run():
 	if missions_only:
 		suites = []
 	if "--perf-only" in OS.get_cmdline_user_args():
-		suites = [test_perf]
+		suites = [test_perf, test_no_pixel_art]
 	if "--suits-only" in OS.get_cmdline_user_args():
 		suites = []
 	var planets_only := "--planets-only" in OS.get_cmdline_user_args()
@@ -2321,6 +2321,40 @@ func test_ui_kit():
 
 ## Performance pass: baked caches stay in sync with the art, and the loader
 ## does its work and then goes idle.
+## No pixel art anywhere: the Classic generators are gone, textures filter
+## smoothly, map planets are anti-aliased, and effects anchor on voxel models.
+func test_no_pixel_art():
+	for path in ["res://src/art/sprites.gd", "res://src/galaxy/procgen.gd", "res://src/ui/font.gd", "res://shaders/planet_classic.gdshader"]:
+		ok(not FileAccess.file_exists(path), "pixel art source is gone: " + path.get_file())
+	ok(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")) == 1, "canvas textures filter smoothly by default")
+	ok(g.ui.font != null and g.ui.font.get_font_name() == "GAL Symbols", "symbol fallback is a smooth vector font, not a bitmap")
+	var P = preload("res://src/galaxy/planet_palettes.gd")
+	var img: Image = P.planet_thumb("temperate", 1234, 40)
+	var soft := 0
+	var cols := {}
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.05 and c.a < 0.95:
+				soft += 1
+			if c.a > 0.95:
+				cols[c.to_rgba32() >> 12] = true
+	ok(soft > 40 and cols.size() > 60, "map planets are smooth and anti-aliased (%d soft edge pixels, %d shades)" % [soft, cols.size()])
+	var VW = preload("res://src/art/voxel_world.gd")
+	var vw = VW.new(g)
+	g.vworld = vw
+	var nm: String = vw.unit_name("drone")
+	g.loader.want_sprite(nm)
+	g.loader.want_sprite(vw.hull_name())
+	g.loader.finish()
+	var u := {"kind": 0, "p": Vector2(500, 300), "angle": 0.0, "uid": 3}
+	var m: Vector2 = g.drawer.unit_muzzle(u)
+	ok(vw.layer.has_sprite(nm) and m != u.p and m.distance_to(u.p) < 60.0, "drone beams leave the voxel model's muzzle")
+	ok(g.drawer.hull_half() > 4.0 and g.drawer.hull_half() < 400.0, "ship effects size from the voxel hull (%.1f)" % g.drawer.hull_half())
+	g.vworld = null
+	vw.layer.free()
+	vw.fx.free()
+
 func test_perf():
 	var VW = preload("res://src/art/voxel_world.gd")
 	var same := true
