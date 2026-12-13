@@ -153,6 +153,9 @@ func _draw():
 	# the system's star: a soft stepped glow in the upper left
 	var s: Dictionary = g.db.systems[sys_i]
 	var sun := (Vector2(vs.x * 0.2, vs.y * 0.24) - cam * 0.004 * motion).floor()
+	var photo_sun = g.photo.sun_screen() if g.get("photo") != null else null
+	if photo_sun != null:
+		sun = photo_sun      # photo mode places the sun (behind the planet for an eclipse)
 	var v = g.get("voxel")
 	if v == null:
 		v = g.get("hd2d")

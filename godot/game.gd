@@ -210,11 +210,21 @@ func play_angle() -> float:
 ## Vertical squash of the world: the single source of truth for the camera
 ## angle (planet, ring and voxel shaders all read it).
 func tilt_sy() -> float:
+	if photo != null and photo.sy_override > 0.0:
+		return photo.sy_override      # photo mode's own camera tilt
 	return lerpf(cos(deg_to_rad(play_angle())), TILT_K, tilt)      # [unit position, ore] pairs pulled by vehicle gravity beams this step
 var rings: Array = []
 var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
 var cam_offset := Vector2.ZERO
+
+## The view in world units, for culling (wider while photo mode rolls the
+## camera, so the turned corners stay filled).
+func view_world() -> Vector2:
+	var vs := get_viewport_rect().size
+	if photo != null and photo.rolled():
+		vs = Vector2.ONE * vs.length()
+	return vs / zoom / Vector2(1.0, tilt_sy())
 
 ## Input actions, their default keys and pad buttons, rebinding and the
 ## on-screen prompts live in src/core/controls.gd (g.controls).
