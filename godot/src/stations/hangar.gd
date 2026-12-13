@@ -114,6 +114,7 @@ var buddy                       # your companion bot on foot (companion_follow.g
 var decor_ui                    # v0.25: decor in your ship and the Decorate mode (decor_mode.gd)
 const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
+var view_deg := VIEW_DEG        # v0.55: eases to FootZoom.SHIP_DEG while you're inside the ship
 var aboard := false             # v0.47: walking your ship in space (no hangar around it)
 var free_later := true          # scenes.gd: we may leave from inside our own call
 const Flagship := preload("res://src/careers/flagship.gd")
@@ -727,8 +728,12 @@ func _process(dt: float):
 		exterior = in_lobby()
 		baked_scale = Vector2.ZERO          # swap the cutaway deck for the hull
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	# v0.55: near top-down while you're inside your ship, so the rooms read
+	# without the walls in the way; the normal on-foot angle out on the deck
+	var inside := in_ship()
+	view_deg = FootZoom.ship_angle(view_deg, inside, dt)
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
 	var wide := arrive >= 0.0 or launch >= 0.0
 	if wide:
@@ -742,6 +747,8 @@ func _process(dt: float):
 		focus.y -= 3.0 * T
 	if not wide:
 		zt *= FootZoom.level       # the player's on-foot zoom (src/onfoot/foot_zoom.gd)
+		if inside:
+			zt *= FootZoom.SHIP_ZOOM
 	zoom_now = lerpf(zoom_now, zt, minf(1.0, dt * 2.5)) if dt > 0.0 else zt
 	if absf(zoom_now - zt) < 0.01:
 		zoom_now = zt
@@ -758,11 +765,18 @@ func _process(dt: float):
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
-	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt):
+	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt and view_deg == (FootZoom.SHIP_DEG if inside else VIEW_DEG)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
 	hud.queue_redraw()
+
+## In your ship's cutaway (on its deck or in the seat), not out on the floor
+## or watching it land or launch.
+func in_ship() -> bool:
+	if ship == null or exterior or arrive >= 0.0 or launch >= 0.0:
+		return false
+	return aboard or player.seated or ship.floor_z(player.p) > ShipLayout.DECK_Z * 0.5
 
 func walk(dt: float):
 	var dir: Vector2 = g.controls.move_vector() if g != null else Vector2.ZERO
