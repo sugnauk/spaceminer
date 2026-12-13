@@ -1,0 +1,874 @@
+extends Node2D
+## Your walkable home base (v0.25, tickets #88 #93). The modules you've built
+## (src/careers/home.gd) laid out on their grid, each one a room, with doors
+## between neighbours and corridors where you've built them. Same fixed 65°
+## camera and voxel shader as the high street (exchange.gd). Static floors
+## are baked once per room (Voxel.Baked); walls, furniture and people are
+## drawn live, and only on screen.
+##
+## Rooms and what you do there (E at the lit spot):
+##   command hub   the lift down to your hangar, the base planner terminal
+##   hangar bays   your hulls, berthed by size: pick the ship you fly next
+##   ore line      crusher and refinery: stock and refining jobs
+##   storage       crates for deliveries and stored ship equipment
+##   armoury       weapon walls and armour stands showing what you own
+##   workshop      repairs, paint, mods, fitting stored equipment
+##   trophy room   achievements, kill tallies and contracts on pedestals
+##   mission ops   holo map table: the mission board and the galaxy map
+##   firing range  shoot pop-up targets with your own gun (F or click)
+##   hire hall     crew and parked vehicles for your wing
+##   hydroponics   pick the food packs the garden grows
+##   quarters      rest in your bunk, change at the mirror
+## Each room keeps decor spots free (home.decor_spots) and draws what's
+## placed there.
+##
+## Mounted by exchange_dock.gd (the home hangar's lift) and freed on exit.
+## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
+## base tile (x, y) is grid cell (x / CW, y / CH).
+
+const Voxel := preload("res://src/art/voxel.gd")
+const Home := preload("res://src/careers/home.gd")
+const Refit := preload("res://src/core/refit.gd")
+const CharPanels := preload("res://src/stations/char_panels.gd")
+const Panels := preload("res://src/stations/base_panels.gd")
+const Follow := preload("res://src/onfoot/companion_follow.gd")
+const Style := preload("res://src/ui/ui_style.gd")
+const Wristlink := preload("res://src/onfoot/wristlink.gd")
+
+const T := 24.0
+const V := 1.5
+const CW := Home.CW
+const CH := Home.CH
+var VIEW_DEG := 65.0
+var ZOOM := 2.9
+const SPEED := 104.0
+const REACH := 28.0
+## Tint slots. Only slots 48 and up swap a model's orange paint (see the
+## voxel shader), so rooms share a few colour families.
+const WALL_SLOT := 0             # walls draw on their own themed layer
+const FLOOR_SLOT := 56           # furniture: the theme's floor colour
+const TRIM_SLOT := 62            # the theme's trim
+const NPC_SLOT := 51
+const ROOM_SLOTS := {"hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
+	"core": 49, "ops": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
+	"quarters": 52, "hire": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
+const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 52: "#d03a8a", 53: "#4ec26a", 55: "#ffb347"}
+## Bays: the ship you fly wears its paint; one more hull can too.
+const BAY_SLOTS := [54, 63]
+const BAY_SCALE := {"S": 1.2, "M": 1.5, "L": 1.9, "XL": 2.2}
+const BULLET_SPEED := 900.0
+const TARGET_DOWN := 1.4
+
+var g
+var opts := {}
+var vox
+var wvox                        # walls, in the theme's wall colour
+var fvox                        # floors (bake source), in the theme's floor colour
+var world: Node2D
+var fx: Node2D
+var bg: ColorRect
+var hud
+var modal = null
+var layers: Array = []          # one baked floor per room
+var rooms: Array = []           # {id, key, rect: Rect2i, c, idx, statics: []}
+var room_by_id := {}
+var tiles := {}                 # Vector2i -> room id
+var solids: Array = []
+var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
+var walls: Array = []           # [model, pos, order] on the themed wall layer
+var stations: Array = []        # {kind, p, room, label, i}
+var lamps: Array = []
+var npcs: Array = []            # {p, model, slot, face, t}
+var targets: Array = []         # {p, down, room}
+var bullets: Array = []
+var sparks: Array = []
+var bays: Array = []            # {room, hull, p, scale, slot}
+var trophy_spots: Array = []    # {room, p, i}
+var gun_slots: Array = []       # [pos, order] in armoury order
+var stand_spots: Array = []     # [pos, order]
+var crate_spots: Array = []     # [pos, order]
+var holo_tables: Array = []     # room points for the ops holo
+var hull_spot: Array = []       # workshop platforms
+var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0}
+var cam := Vector2.ZERO
+var near = null
+var t := 0.0
+var view_rect := Rect2(0, 0, 4000, 4000)
+var baked_scale := Vector2.ZERO
+var bounds_w := Rect2()
+var leaving := false
+var range_score := 0
+var buddy
+var rng := RandomNumberGenerator.new()
+var aim := Vector2.RIGHT
+
+func setup(game, o := {}):
+	g = game
+	opts = o
+	rng.seed = 9091
+	var th: Dictionary = g.home.theme()
+	bg = ColorRect.new()
+	bg.color = Color("#04060a")
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	world = Node2D.new()
+	add_child(world)
+	vox = Voxel.new(null)
+	vox.draw_fn = draw_room
+	style(vox, Color(1, 1, 1), 0.0)
+	# walls and floors draw with the theme's colours mixed into the palette
+	wvox = Voxel.new(null)
+	wvox.draw_fn = draw_walls
+	style(wvox, Color(str(th.wall)), 0.7)
+	fvox = Voxel.new(null)
+	style(fvox, Color(str(th.floor)), 0.75)
+	apply_theme()
+	build()
+	for r in rooms:
+		var rr: Dictionary = r
+		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
+		var lay = Voxel.Baked.new(fvox, rect, func(v): draw_statics(v, rr))
+		layers.append(lay)
+		world.add_child(lay)
+	world.add_child(wvox)
+	world.add_child(vox)
+	fx = Node2D.new()
+	fx.draw.connect(draw_fx)
+	world.add_child(fx)
+	hud = Panels.Hud.new(g, self)
+	add_child(hud)
+	# arrive by the lift in the command hub
+	var core: Dictionary = first_room("core")
+	if not core.is_empty():
+		player.p = at(core, 2.5, 3.2)
+	var args := OS.get_cmdline_user_args()
+	var ri := args.find("--bw-room")
+	if ri >= 0 and ri + 1 < args.size():
+		var rm: Dictionary = first_room(args[ri + 1])
+		if not rm.is_empty():
+			player.p = (Vector2(rm.rect.position) + Vector2(rm.rect.size) * Vector2(0.5, 0.62)) * T
+	var j := args.find("--bw-xy")
+	if j >= 0 and j + 2 < args.size():
+		player.p = Vector2(float(args[j + 1]), float(args[j + 2])) * T
+	var zi := args.find("--bw-zoom")
+	if zi >= 0 and zi + 1 < args.size():
+		ZOOM = float(args[zi + 1])
+	if g.get("companions") != null:
+		buddy = Follow.new(g, self)
+		add_child(buddy)
+	cam = player.p
+	_process(0.0)
+
+## Shader look shared by the three voxel layers; k mixes a colour into the
+## palette (0 = the plain palette).
+func style(v, col: Color, k: float):
+	var th: Dictionary = g.home.theme()
+	v.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
+	v.material.set_shader_parameter("sun_power", 0.9)
+	v.material.set_shader_parameter("bands", 14.0)
+	v.material.set_shader_parameter("grain", 0.08)
+	v.material.set_shader_parameter("amb_col", Color(str(th.amb)).lightened(0.15))
+	if k > 0.0:
+		v.material.set_shader_parameter("palette", themed_palette(col, k))
+
+## The voxel palette with a colour multiplied into every swatch.
+static func themed_palette(col: Color, k: float) -> ImageTexture:
+	var img: Image = (load(Voxel.DIR + "palette.png") as Texture2D).get_image()
+	img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var lum: float = maxf(0.05, col.r * 0.3 + col.g * 0.55 + col.b * 0.15)
+	var m := Color(col.r / lum, col.g / lum, col.b / lum) * 0.85
+	for x in range(img.get_width()):
+		var c := img.get_pixel(x, 0)
+		var tc := Color(c.r * m.r, c.g * m.g, c.b * m.b, c.a)
+		img.set_pixel(x, 0, c.lerp(Color(clampf(tc.r, 0, 1), clampf(tc.g, 0, 1), clampf(tc.b, 0, 1), c.a), k))
+	return ImageTexture.create_from_image(img)
+
+func slot_of(key: String) -> int:
+	return int(ROOM_SLOTS.get(key, 49))
+
+func _exit_tree():
+	# the floor palette's source layer never joins the tree
+	if fvox != null and is_instance_valid(fvox) and fvox.get_parent() == null:
+		fvox.free()
+		fvox = null
+
+func apply_theme():
+	var th: Dictionary = g.home.theme()
+	for v in [vox, wvox, fvox]:
+		if v == null:
+			continue
+		for sl in SLOT_COLS:
+			v.set_tint(int(sl), Color(str(SLOT_COLS[sl])).lerp(Color(str(th.trim)), 0.2))
+		v.set_tint(FLOOR_SLOT, Color(str(th.floor)).lightened(0.25))
+		v.set_tint(TRIM_SLOT, Color(str(th.trim)))
+		if g.get("personal") != null:
+			g.personal.apply_tints(v)
+
+# --------------------------------------------------------------- layout
+
+func tint(slot: int) -> Color:
+	return Color(float(slot) / 255.0, 0, 0, 1)
+
+## A room-local point (tiles from the room's north-west floor tile) in world units.
+func at(r: Dictionary, fx_: float, fy: float) -> Vector2:
+	return (Vector2(r.rect.position) + Vector2(fx_, fy)) * T
+
+func first_room(key: String) -> Dictionary:
+	for r in rooms:
+		if str(r.key) == key:
+			return r
+	return {}
+
+## The room a point is in ({} in a doorway or outside).
+func room_at(p: Vector2) -> Dictionary:
+	var q := Vector2i(floori(p.x / T), floori(p.y / T))
+	for r in rooms:
+		if (r.rect as Rect2i).has_point(q):
+			return r
+	return {}
+
+func floor_z(_p: Vector2) -> float:
+	return 0.0
+
+func carve(r: Rect2i, id: int):
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var q := Vector2i(x, y)
+			if not tiles.has(q):
+				tiles[q] = id
+
+func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := 0.0, order = null, sc := 1.0):
+	props.append([nm, p, ang, slot, lift, p.y if order == null else float(order), sc])
+	if solid != Vector2.ZERO:
+		solids.append(Rect2(p - solid * 0.5, solid))
+
+func add_station(kind: String, p: Vector2, r: Dictionary, label: String, i := 0):
+	stations.append({"kind": kind, "p": p, "room": int(r.get("id", -1)), "label": label, "i": i})
+
+func build():
+	var keys: Array = Home.MODULES.keys()
+	for c in g.home.cells():
+		var key := str(c.key)
+		var r := {"id": int(c.id), "key": key, "c": c, "idx": keys.find(key), "slot": slot_of(key), "statics": [],
+			"rect": Home.room_rect_tiles(c), "name": str(Home.MODULES[key].name)}
+		if key == "corridor":
+			var cx := int(c.x) * CW + CW / 2 - 1
+			var cy := int(c.y) * CH + CH / 2 - 1
+			r.rect = Rect2i(cx, cy, 3, 3)
+		rooms.append(r)
+		room_by_id[int(c.id)] = r
+	# floors: rooms first (they own their tiles), then doors and corridor arms
+	for r in rooms:
+		carve(r.rect, int(r.id))
+	for l in g.home.links():
+		var q: Vector2i = l.q
+		var d: Vector2i = l.d
+		var ra: Dictionary = room_by_id[int(l.a)]
+		var rb: Dictionary = room_by_id[int(l.b)]
+		if d.x == 1:
+			var ex := (q.x + 1) * CW
+			var y0 := q.y * CH + CH / 2 - 1
+			var x0 := ex - 1
+			var x1 := ex
+			if str(ra.key) == "corridor":
+				x0 = q.x * CW + CW / 2 + 2
+			if str(rb.key) == "corridor":
+				x1 = (q.x + 1) * CW + CW / 2 - 2
+			carve(Rect2i(x0, y0, x1 - x0 + 1, 3), int(ra.id))
+		else:
+			var ey := (q.y + 1) * CH
+			var xx := q.x * CW + CW / 2 - 1
+			var y0b := ey - 1
+			var y1b := ey
+			if str(ra.key) == "corridor":
+				y0b = q.y * CH + CH / 2 + 2
+			if str(rb.key) == "corridor":
+				y1b = (q.y + 1) * CH + CH / 2 - 2
+			carve(Rect2i(xx, y0b, 3, y1b - y0b + 1), int(ra.id))
+	# bounds of everything walkable
+	var first := true
+	for q in tiles:
+		var rr := Rect2(Vector2(q) * T, Vector2(T, T))
+		bounds_w = rr if first else bounds_w.merge(rr)
+		first = false
+	# floors (baked per room) and walls round every edge
+	for q in tiles:
+		var r: Dictionary = room_by_id[int(tiles[q])]
+		floor_tile(r, q)
+	for q in tiles:
+		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
+		if not tiles.has(q + Vector2i(0, -1)):
+			# the outer wall has windows onto space; inner walls are lower
+			var inner := tiles.has(q + Vector2i(0, -3)) or tiles.has(q + Vector2i(0, -2))
+			var nm := "vx_int_hull_ew" if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else "vx_int_wall_back")
+			walls.append([nm, c + Vector2(0, -T * 0.5 - (1.0 if inner else 4.5)), c.y - T * 0.5 - 2.0])
+		if not tiles.has(q + Vector2i(0, 1)):
+			walls.append(["vx_int_wall_low", c + Vector2(0, T * 0.5 + 2.0), c.y + T * 0.5 + 2.0])
+		if not tiles.has(q + Vector2i(-1, 0)):
+			walls.append(["vx_int_wall_low_side", c + Vector2(-T * 0.5 - 2.0, 0), c.y])
+		if not tiles.has(q + Vector2i(1, 0)):
+			walls.append(["vx_int_wall_low_side", c + Vector2(T * 0.5 + 2.0, 0), c.y])
+	var berth: Dictionary = g.home.berths()
+	for r in rooms:
+		build_room(r, berth)
+		lamps.append((Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T)
+
+## One floor tile, by room kind: plating, a carpet in the room's colour,
+## hangar decking with hazard edges, range lanes, garden grates.
+func floor_tile(r: Dictionary, q: Vector2i):
+	var rect: Rect2i = r.rect
+	var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
+	var key := str(r.key)
+	var nm := "vx_int_floor_dark"
+	var slot := FLOOR_SLOT
+	var inside := rect.has_point(q)
+	var lx := q.x - rect.position.x
+	var ly := q.y - rect.position.y
+	if not inside:
+		nm = "vx_int_floor_line"
+		slot = TRIM_SLOT
+	elif key.begins_with("hangar"):
+		var edge := lx == 0 or ly == 0 or lx == rect.size.x - 1 or ly == rect.size.y - 1
+		nm = "vx_int_floor_hazard" if edge else "vx_int_bay_floor"
+		slot = int(r.slot)
+	elif key == "range" and lx >= 5 and lx <= rect.size.x - 2:
+		nm = "vx_int_floor_grate" if ly % 3 != 0 else "vx_int_floor_line"
+	elif key == "hydro":
+		nm = "vx_int_floor_grate"
+	elif key == "corridor":
+		nm = "vx_int_floor_line" if ly == 1 else "vx_int_floor_dark"
+		slot = TRIM_SLOT if ly == 1 else FLOOR_SLOT
+	elif lx >= 2 and ly >= 2 and lx <= rect.size.x - 3 and ly <= rect.size.y - 3:
+		nm = "vx_int_floor_shop"
+		slot = int(r.slot)
+	r.statics.append([nm, p, 0.0, slot, 0.0, -10000.0 + p.y])
+
+## Furniture, displays and the spots you use, per kind of room. Room-local
+## tile coordinates; door approaches (N/S columns 4-6, W/E rows 3-5 of each
+## cell) and decor spots stay clear.
+func build_room(r: Dictionary, berth: Dictionary):
+	var w := (r.rect as Rect2i).size.x
+	var h := (r.rect as Rect2i).size.y
+	var rs := int(r.slot)
+	match str(r.key):
+		"core":
+			add_prop("vx_int_lift", at(r, 2.5, 1.1), TRIM_SLOT, 0.0, Vector2(46, 26))
+			add_station("lift", at(r, 2.5, 2.6), r, "Lift down to your hangar")
+			add_prop("vx_int_terminal", at(r, 7.5, 1.0), rs, 0.0, Vector2(12, 10))
+			add_station("planner", at(r, 7.5, 1.9), r, "Base planner: build, sell, theme")
+			add_prop("vx_int_bench", at(r, 7.5, 5.6), FLOOR_SLOT, 0.0, Vector2(22, 10))
+			add_prop("vx_int_plant", at(r, 2.0, 6.3), rs, 0.0, Vector2(12, 12))
+		"quarters":
+			add_prop("vx_int_bunk", at(r, 8.5, 2.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, 8.5, 2.6).y + 20.0)
+			add_station("bunk", at(r, 7.3, 2.8), r, "Rest: heal up, wake here")
+			add_prop("vx_int_mirror", at(r, 2.5, 0.5), rs, 0.0, Vector2(22, 8))
+			add_station("mirror", at(r, 2.5, 1.5), r, "Wardrobe mirror")
+			add_prop("vx_int_locker", at(r, 1.5, 5.8), rs, 0.0, Vector2(22, 14))
+			add_station("armoury", at(r, 2.4, 5.8), r, "Locker: guns and armour")
+			add_prop("vx_int_mat", at(r, 5.0, 4.5), rs)
+			add_prop("vx_int_plant", at(r, 7.6, 6.3), FLOOR_SLOT, 0.0, Vector2(12, 12))
+		"ops":
+			add_prop("vx_int_table", at(r, 5.0, 4.0), rs, 0.0, Vector2(52, 30), 0.0, null, 2.2)
+			holo_tables.append(at(r, 5.0, 4.0))
+			add_station("ops", at(r, 5.0, 5.9), r, "Holo map: mission board and galaxy map")
+			add_prop("vx_int_crew_seat", at(r, 2.4, 4.0), FLOOR_SLOT, 0.0, Vector2(16, 14))
+			add_prop("vx_int_crew_seat", at(r, 7.6, 4.0), FLOOR_SLOT, PI, Vector2(16, 14))
+			add_prop("vx_int_terminal", at(r, 8.0, 0.9), rs, 0.0, Vector2(12, 10))
+			add_prop("vx_int_terminal", at(r, 2.0, 0.9), rs, 0.0, Vector2(12, 10))
+		"storage":
+			add_prop("vx_int_rack", at(r, 2.5, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
+			add_prop("vx_int_rack", at(r, 7.6, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
+			add_prop("vx_int_terminal", at(r, 1.4, 2.4), rs, 0.0, Vector2(12, 10))
+			add_station("storage", at(r, 2.3, 2.4), r, "Storage: deliveries and equipment")
+			for yy in [3.4, 4.9, 6.4]:
+				for xx in [3.6, 5.2, 6.8, 8.3]:
+					crate_spots.append([at(r, xx, yy), at(r, xx, yy).y])
+			npcs.append({"p": at(r, 5.0, 2.4), "model": "vx_int_loader_bot", "slot": rs, "face": 0.0, "t": 1.0})
+		"trophy":
+			add_prop("vx_int_banner", at(r, 2.5, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
+			add_prop("vx_int_banner", at(r, 7.5, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
+			var k := 0
+			for yy in [2.6, 5.2]:
+				for xx in [2.4, 4.2, 5.8, 7.6]:
+					var pp := at(r, xx, yy)
+					trophy_spots.append({"room": int(r.id), "p": pp, "i": k})
+					solids.append(Rect2(pp - Vector2(9, 7), Vector2(18, 14)))
+					add_station("trophy", pp + Vector2(0, 16), r, "Trophy", k)
+					k += 1
+		"hire":
+			add_prop("vx_int_counter", at(r, 5.0, 1.7), rs, 0.0, Vector2(52, 16))
+			npcs.append({"p": at(r, 5.0, 0.9), "model": "keeper", "slot": rs, "face": PI * 0.5, "t": 0.0})
+			add_station("hire", at(r, 5.0, 2.8), r, "Hire hall: crew, haulers and drones")
+			add_prop("vx_int_jump_seat", at(r, 1.6, 5.6), FLOOR_SLOT, 0.0, Vector2(16, 14))
+			add_prop("vx_int_jump_seat", at(r, 8.4, 5.6), FLOOR_SLOT, 0.0, Vector2(16, 14))
+			npcs.append({"p": at(r, 2.6, 5.4), "model": "vx_chr_crew", "slot": NPC_SLOT, "face": 0.3, "t": 2.0})
+			npcs.append({"p": at(r, 7.4, 6.0), "model": "vx_chr_crew", "slot": slot_of("armoury"), "face": PI - 0.4, "t": 3.0})
+		"hydro":
+			for pp in [at(r, 2.8, 2.8), at(r, 7.2, 2.8), at(r, 2.8, 5.6), at(r, 7.2, 5.6)]:
+				add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
+				add_station("hydro", pp + Vector2(0, 22), r, "Garden: pick food packs")
+			add_prop("vx_int_plant", at(r, 5.0, 0.6), rs, 0.0, Vector2(12, 10))
+			npcs.append({"p": at(r, 5.0, 4.2), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
+		"reactor":
+			add_prop("vx_struct_power", at(r, 5.0, 3.6), rs, 0.0, Vector2(84, 60), 0.0, null, 0.85)
+			add_station("utility", at(r, 5.0, 6.4), r, "Reactor: +8 power")
+		"lifesup":
+			add_prop("vx_dec_tanks", at(r, 3.2, 3.2), rs, 0.0, Vector2(54, 44), 0.0, null, 1.4)
+			add_prop("vx_dec_radiator", at(r, 7.2, 3.2), rs, 0.0, Vector2(50, 34), 0.0, null, 1.1)
+			add_station("utility", at(r, 5.0, 6.2), r, "Life support: +8")
+		"ore":
+			add_prop("vx_crusher", at(r, 5.0, 3.8), rs, 0.0, Vector2(66, 46), 0.0, null, 0.9)
+			add_prop("vx_refinery_conveyor_0", at(r, 9.6, 3.8), rs, 0.0, Vector2(24, 14))
+			add_prop("vx_refinery", at(r, 14.6, 3.9), rs, 0.0, Vector2(110, 80), 0.0, null, 0.85)
+			add_prop("vx_int_terminal", at(r, 9.5, 0.9), rs, 0.0, Vector2(12, 10))
+			add_station("ore", at(r, 9.5, 1.8), r, "Ore line: stock and refining")
+			add_prop("vx_int_crates", at(r, 20.0, 6.2), FLOOR_SLOT, 0.0, Vector2(22, 18))
+			add_prop("vx_int_cargo_box", at(r, 20.0, 1.4), FLOOR_SLOT, 0.0, Vector2(22, 22))
+		"armoury":
+			for xx in [2.5, 9.0, 13.0, 20.1]:
+				var wp := at(r, xx, 0.6)
+				add_prop("vx_int_weapon_wall", wp, rs, 0.0, Vector2(50, 10))
+				for i in range(4):
+					gun_slots.append([wp + Vector2((-12 + i * 8) * V, 3.0), wp.y + 1.0])
+				add_station("armoury", wp + Vector2(0, 26), r, "Armoury: guns and armour")
+			for xx in [3.0, 5.0, 7.0, 9.0, 13.0, 15.0, 17.0, 19.0]:
+				var sp := at(r, xx, 4.8)
+				stand_spots.append([sp, sp.y])
+				solids.append(Rect2(sp - Vector2(8, 6), Vector2(16, 12)))
+				add_station("armoury", sp + Vector2(0, 18), r, "Armoury: guns and armour")
+		"workshop":
+			add_prop("vx_int_platform", at(r, 7.5, 4.0), rs, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.5, 4.0).y, 1.6)
+			hull_spot.append(at(r, 7.5, 4.0))
+			solids.append(Rect2(at(r, 7.5, 4.0) - Vector2(60, 34), Vector2(120, 68)))
+			add_station("workshop", at(r, 7.5, 6.3), r, "Workshop: repair, paint, mods")
+			add_prop("vx_int_craft_bench", at(r, 17.0, 1.0), rs, 0.0, Vector2(50, 20))
+			add_station("workshop", at(r, 17.0, 2.2), r, "Workshop: repair, paint, mods")
+			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
+			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
+			npcs.append({"p": at(r, 14.5, 4.5), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI, "t": 1.5})
+		"range":
+			for yy in [1.6, 4.0, 6.4]:
+				add_prop("vx_int_cover_barricade", at(r, 4.6, yy), FLOOR_SLOT, PI * 0.5, Vector2(12, 34))
+			add_prop("vx_int_terminal", at(r, 1.5, 1.0), rs, 0.0, Vector2(12, 10))
+			add_station("range", at(r, 1.5, 1.9), r, "Range: scores")
+			for yy in [1.5, 3.2, 4.8, 6.4]:
+				for xx in [w - 6.0, w - 9.5]:
+					targets.append({"p": at(r, xx + (0.6 if int(yy * 10.0) % 2 == 0 else 0.0), yy), "down": 0.0, "room": int(r.id)})
+		"hangar_s", "hangar_m", "hangar_l", "hangar_xl":
+			var cls := str(Home.MODULES[str(r.key)].bay)
+			var cpos := at(r, float(w) * 0.5, float(h) * 0.5)
+			for cc in [Vector2(1.2, 1.2), Vector2(w - 1.2, 1.2), Vector2(1.2, h - 2.2), Vector2(w - 1.2, h - 2.2)]:
+				add_prop("vx_int_clamp", at(r, cc.x, cc.y), TRIM_SLOT)
+			add_prop("vx_int_bay_console", at(r, 1.5, h - 1.6), rs, 0.0, Vector2(14, 14))
+			add_station("bay", at(r, 2.6, h - 0.8), r, "Bay %s" % cls)
+			if berth.has(int(r.id)):
+				var hi: int = int(berth[int(r.id)])
+				var m := "vx_ship_" + str(g.db.hull(hi).key)
+				var dims := Vector2(72, 40)
+				var s = vox.sprite(m)
+				if s != null:
+					dims = Vector2(float(s.w), float(s.h))
+				var fit := minf((w - 4.0) * T / (dims.x * V), (h - 2.0) * T / (dims.y * V))
+				var sc := minf(float(BAY_SCALE[cls]), fit)
+				# the ship you fly first, so it always shows its paint
+				var slot := 0
+				var paint: String = Refit.paint_of(g.S, hi)
+				if hi == int(g.S.hull_id):
+					slot = BAY_SLOTS[0]
+				elif paint != "" and not bays.any(func(bb): return int(bb.slot) == int(BAY_SLOTS[1])):
+					slot = BAY_SLOTS[1]
+				if slot > 0:
+					vox.set_tint(slot, Refit.paint_color(g.S, hi))
+				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot})
+				var foot := Vector2(minf(dims.x * V * sc * 0.84, (w - 6.0) * T), minf(dims.y * V * sc * 0.64, (h - 3.0) * T))
+				solids.append(Rect2(cpos - foot * 0.5, foot))
+			if h > 10:
+				add_prop("vx_int_fuel_cart", at(r, w - 2.5, h - 3.5), FLOOR_SLOT, 0.0, Vector2(26, 16))
+		"corridor":
+			pass
+
+# ----------------------------------------------------------------- step
+
+func floor_at(p: Vector2) -> bool:
+	return tiles.has(Vector2i(floori(p.x / T), floori(p.y / T)))
+
+func blocked(p: Vector2, r: float) -> bool:
+	for d in [Vector2(r, 0), Vector2(-r, 0), Vector2(0, r * 0.6), Vector2(0, -r * 0.6)]:
+		if not floor_at(p + d):
+			return true
+	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
+	for s in solids:
+		if s.intersects(box):
+			return true
+	return false
+
+func _process(dt: float):
+	if g == null:
+		return
+	t += dt
+	var busy: bool = g.get("exchange") != null and g.exchange.busy()
+	if not leaving and modal == null and not busy and not g.smoke:
+		walk(dt)
+	step_range(dt)
+	update_near()
+	var vs := get_viewport_rect().size
+	var sy := cos(deg_to_rad(VIEW_DEG))
+	var vt := tan(deg_to_rad(VIEW_DEG))
+	var focus: Vector2 = player.p - Vector2(0, 18.0 * vt)
+	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
+	world.scale = Vector2(ZOOM, ZOOM * sy)
+	world.position = (vs * 0.5 - cam * world.scale).round()
+	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
+	bg.size = vs
+	vox.view_tan = vt
+	wvox.view_tan = vt
+	wvox.queue_redraw()
+	if world.scale != baked_scale:
+		baked_scale = world.scale
+		for lay in layers:
+			lay.bake(world.scale, vt)
+	vox.queue_redraw()
+	fx.queue_redraw()
+	hud.refresh()
+
+func walk(dt: float):
+	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	player.moving = dir.length() > 0.1
+	if in_range():
+		var ma := mouse_room() - (player.p as Vector2)
+		if ma.length() > 4.0:
+			aim = ma.normalized()
+		player.face = aim.angle()
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F):
+			fire()
+	if not player.moving:
+		return
+	var p: Vector2 = player.p
+	if not in_range():
+		player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
+	var step: Vector2 = dir * SPEED * g.personal.speed_mult() * dt
+	if not blocked(p + Vector2(step.x, 0), 7.0):
+		p.x += step.x
+	if not blocked(p + Vector2(0, step.y), 7.0):
+		p.y += step.y
+	player.p = p
+	player.walk = float(player.walk) + step.length()
+
+func mouse_room() -> Vector2:
+	var m := get_viewport().get_mouse_position()
+	var q: Vector2 = (m - world.position) / world.scale
+	return q + Vector2(0, 21.0 * vox.view_tan)
+
+func in_range() -> bool:
+	return str(room_at(player.p).get("key", "")) == "range"
+
+## One shot down the range (your own gun's rate and spread).
+func fire() -> bool:
+	if float(player.cool) > 0.0:
+		return false
+	var gs: Dictionary = g.personal.gun_stats(g.personal.gun())
+	player.cool = 1.0 / float(gs.rate)
+	for k in range(int(gs.pellets)):
+		var a := aim.angle() + rng.randf_range(-float(gs.spread), float(gs.spread))
+		bullets.append({"p": (player.p as Vector2) + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "life": float(gs.range) / BULLET_SPEED})
+	g.audio.play("pulse", Vector2.ZERO, -8.0)
+	return true
+
+func step_range(dt: float):
+	player.cool = maxf(0.0, float(player.cool) - dt)
+	for tg in targets:
+		tg.down = maxf(0.0, float(tg.down) - dt)
+	for b in bullets:
+		b.life = float(b.life) - dt
+		var np: Vector2 = b.p + b.v * dt
+		if not floor_at(np):
+			b.life = 0.0
+		for tg in targets:
+			if float(tg.down) <= 0.0 and (tg.p as Vector2).distance_to(np) < 11.0:
+				tg.down = TARGET_DOWN
+				b.life = 0.0
+				range_score += 1
+				g.home.st().range_hits = int(g.home.st().range_hits) + 1
+				g.home.st().range_best = maxi(int(g.home.st().range_best), range_score)
+				sparks.append({"p": np, "t": 0.4})
+				break
+		b.p = np
+	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
+	for s in sparks:
+		s.t = float(s.t) - dt
+	sparks = sparks.filter(func(s): return float(s.t) > 0.0)
+
+func update_near():
+	near = null
+	var best := REACH
+	for s in stations:
+		var d: float = (player.p as Vector2).distance_to(s.p)
+		if d < best:
+			best = d
+			near = s
+
+func _unhandled_input(e: InputEvent):
+	if g == null or leaving or modal != null:
+		return
+	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_E or e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
+		interact()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null and not in_range():
+		interact()
+		get_viewport().set_input_as_handled()
+
+func interact():
+	if near == null:
+		return
+	var s: Dictionary = near
+	g.audio.play("tick", Vector2.ZERO)
+	match str(s.kind):
+		"lift":
+			leave()
+		"planner":
+			open_modal(Panels.Planner.new(g, self))
+		"bay":
+			open_modal(Panels.Bay.new(g, self, int(s.room)))
+		"armoury":
+			open_modal(Panels.Armoury.new(g, self))
+		"storage":
+			open_modal(Panels.Storage.new(g, self))
+		"workshop":
+			open_modal(Panels.Workshop.new(g, self))
+		"trophy":
+			open_modal(Panels.Trophies.new(g, self, int(s.i)))
+		"ops":
+			open_modal(Wristlink.Board.new(g, g.wristlink, "legal"))
+		"hire":
+			open_modal(Panels.Hire.new(g, self))
+		"hydro":
+			var n: int = g.home.harvest()
+			if n > 0:
+				g.notify("Picked %d food pack%s (pouch, then the ship's fridge)" % [n, "" if n == 1 else "s"], Color("#8fe07a"))
+			elif int(g.home.st().pantry) > 0:
+				g.notify("Pouch and fridge are full", Color("#ff8a4a"))
+			else:
+				g.notify("Nothing ripe yet: the garden grows a pack every few minutes", Color("#a7e2d6"))
+		"bunk":
+			g.home.rest()
+			g.notify("Rested: injuries healed, and you'll wake here", Color("#8fe07a"))
+		"mirror":
+			open_modal(CharPanels.Wardrobe.new(g, self))
+		"range":
+			open_modal(Panels.RangeDesk.new(g, self))
+		"ore":
+			open_modal(Panels.Ore.new(g, self))
+		"utility":
+			g.notify(g.home.utility_text(), Color("#7fd3ff"))
+
+func open_modal(m):
+	if modal != null and is_instance_valid(modal):
+		modal.queue_free()
+	modal = m
+	add_child(m)
+	m.closed.connect(func():
+		modal = null
+		apply_theme())
+
+func leave():
+	if leaving:
+		return
+	var host = g.get("exchange")
+	if host != null and host.has_method("undock"):
+		leaving = host.undock()
+
+## The base layout changed (planner): rebuild the scene in place.
+func relayout():
+	var host = g.get("exchange")
+	if host != null and host.node == self:
+		var o: Dictionary = opts.duplicate()
+		var p: Vector2 = player.p
+		host._swap(host.BASE, o)
+		var nn = host.node
+		if nn != null and nn.has_method("room_at") and nn.floor_at(p):
+			nn.player.p = p
+			nn.cam = p
+
+# ----------------------------------------------------------------- draw
+
+func draw_statics(v, r: Dictionary):
+	for st in r.statics:
+		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
+	var c := (Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T
+	v.add_light(c, 50.0, 200.0, Color(1.0, 0.9, 0.75), 0.55)
+
+## Walls (their own layer, under everything that stands in the rooms).
+func draw_walls(v):
+	for w in walls:
+		if visible_at(w[1], 60.0, 20.0):
+			v.put(w[0], w[1], 0.0, 1.0, Color(0, 0, 0, 1), 0.0, w[2])
+	for l in nearest_lamps(6):
+		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)
+
+func nearest_lamps(n: int) -> Array:
+	var ls := lamps.duplicate()
+	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
+	return ls.slice(0, n)
+
+func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
+	var q := p - Vector2(0, h * vox.view_tan)
+	return view_rect.grow(r).has_point(q)
+
+func draw_room(v):
+	for pr in props:
+		if visible_at(pr[1], 90.0, 20.0):
+			v.put(pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+	# hulls in their bays
+	for b in bays:
+		if visible_at(b.p, 300.0):
+			v.put(str(b.model), b.p, 0.0, float(b.scale), tint(int(b.slot)), 4.0, float(b.p.y))
+			v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, Color(1.0, 0.8, 0.55), 0.6)
+	# the workshop shows the ship you fly on its platform, as a hologram
+	for hp in hull_spot:
+		if visible_at(hp, 120.0):
+			var m := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
+			var s = v.sprite(m)
+			if s != null:
+				var sc := minf(150.0 / (float(s.w) * V), 1.4)
+				v.put(m, hp, t * 0.3, sc, Color(0, 0, 0.18 + 0.1 * sin(t * 3.0), 1), 14.0 + sin(t * 1.5) * 2.0, hp.y + 0.5)
+			v.add_light(hp, 30.0, 110.0, Color(0.45, 0.85, 1.0), 0.9)
+	draw_armoury(v)
+	draw_storage(v)
+	draw_trophies(v)
+	draw_decor(v)
+	# range targets
+	for tg in targets:
+		if float(tg.down) <= 0.0 and visible_at(tg.p, 30.0):
+			v.put("vx_chr_guard_idle", tg.p, PI, 1.0, tint(NPC_SLOT), 0.0, tg.p.y + 0.1)
+		elif float(tg.down) > TARGET_DOWN - 0.15:
+			v.put("vx_chr_guard_idle", tg.p, PI, 1.0, Color(float(NPC_SLOT) / 255.0, 0, 1.0, 1), 0.0, tg.p.y + 0.1)
+	# people
+	for n in npcs:
+		if not visible_at(n.p, 30.0):
+			continue
+		var m2 := str(n.model)
+		var bob := 0.0
+		if m2 == "keeper":
+			m2 = "vx_chr_keeper_idle" + str(int((t + float(n.t)) * 1.4) % 2)
+		elif m2 == "vx_int_loader_bot":
+			bob = absf(sin(t * 2.0 + float(n.t))) * 1.5
+		var face: float = float(n.face) + sin(t * 0.4 + float(n.t)) * 0.25
+		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob, n.p.y + 0.1)
+	if buddy != null:
+		buddy.draw(v)
+	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")
+	if in_range():
+		pose = "aim" if v.has_sprite("vx_chr_body_aim") else pose
+	var bz := absf(sin(float(player.walk) / 9.0 * PI)) * 1.2 if player.moving else 0.0
+	g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)
+	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
+	for l in nearest_lamps(6):
+		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)
+	for hp2 in holo_tables:
+		v.add_light(hp2, 26.0, 90.0, Color(0.3, 0.9, 1.0), 0.9 + 0.2 * sin(t * 3.0))
+	if near is Dictionary:
+		v.add_light(near.p, 20.0, 60.0, Color(0.45, 0.95, 1.0), 1.0)
+
+## Guns on the weapon walls, armour and helmets on the stands (what you own).
+func draw_armoury(v):
+	if gun_slots.is_empty() and stand_spots.is_empty():
+		return
+	var show: Dictionary = g.home.armoury_display()
+	var tn := tint(slot_of("armoury"))
+	for i in range(mini(gun_slots.size(), show.guns.size())):
+		var gs: Array = gun_slots[i]
+		if visible_at(gs[0], 40.0):
+			v.put("vx_int_gun_" + str(show.guns[i]), gs[0], 0.0, 1.0, tn, 3.0, gs[1])
+	for i in range(stand_spots.size()):
+		var sp: Array = stand_spots[i]
+		if not visible_at(sp[0], 40.0):
+			continue
+		v.put("vx_int_armour_stand", sp[0], PI * 0.5, 1.0, tn, 0.0, sp[1])
+		if i < show.armour.size():
+			v.put("vx_chr_torso_" + str(show.armour[i]), sp[0], PI * 0.5, 1.0, Color(61.0 / 255.0, 0, 0, 1), 0.0, float(sp[1]) + 0.01)
+		if i < show.helmets.size():
+			v.put("vx_chr_helmet_" + str(show.helmets[i]), sp[0], PI * 0.5, 1.0, Color(60.0 / 255.0, 0, 0, 1), 0.0, float(sp[1]) + 0.02)
+
+## A crate for every stored thing and every delivery that's landed.
+func draw_storage(v):
+	if crate_spots.is_empty():
+		return
+	var n: int = g.home.items().size() + g.home.stored_equipment().size()
+	var kinds := ["vx_int_crate_2x2", "vx_int_crate_1x2", "vx_int_cargo_box_small", "vx_int_crate_1x1"]
+	for i in range(mini(n, crate_spots.size())):
+		var cs: Array = crate_spots[i]
+		if visible_at(cs[0], 30.0):
+			v.put(kinds[i % kinds.size()], cs[0], 0.0, 1.0, tint(slot_of("storage")), 0.0, cs[1])
+
+func draw_trophies(v):
+	if trophy_spots.is_empty():
+		return
+	var tr: Array = g.home.trophies()
+	var holos := ["vx_holo_laser", "vx_holo_engine", "vx_holo_cargo", "vx_holo_refine", "vx_holo_range", "vx_holo_droneTech", "vx_holo_fleetPower", "vx_holo_tractor"]
+	var cols := [Color("#c8c8c8"), Color("#cd7f32"), Color("#d8d8e8"), Color("#ffcf4a")]
+	for i in range(trophy_spots.size()):
+		var ts: Dictionary = trophy_spots[i]
+		if not visible_at(ts.p, 40.0):
+			continue
+		v.put("vx_int_pedestal", ts.p, 0.0, 1.0, tint(slot_of("trophy")), 0.0, ts.p.y)
+		if i >= tr.size():
+			continue
+		var tp: Dictionary = tr[i]
+		var m: String = holos[i % holos.size()]
+		if str(tp.kind) == "kills":
+			m = "vx_ship_hound"
+		elif str(tp.kind) == "contracts":
+			m = "vx_int_loot_crate_rare"
+		var s = v.sprite(m)
+		var sc := 1.0
+		if s != null:
+			sc = 14.0 / maxf(float(s.w), float(s.h))
+		v.put(m, ts.p, t * 0.7 + i, sc, Color(0, 0, 0.1, 1), 9.0 + sin(t * 2.0 + i) * 1.2, ts.p.y + 0.2)
+		v.add_light(ts.p, 18.0, 40.0, cols[clampi(int(tp.tier), 0, 3)], 0.8)
+
+## Decor placed on a room's free spots: the item's key is its sprite.
+func draw_decor(v):
+	for d in g.home.st().decor:
+		var r: Dictionary = room_by_id.get(int(d.get("room", -1)), {})
+		if r.is_empty():
+			continue
+		var p := at(r, float(d.x) + 0.5, float(d.y) + 0.5)
+		if visible_at(p, 40.0) and v.has_sprite(str(d.key)):
+			v.put(str(d.key), p, 0.0, 1.0, tint(int(r.slot)), 0.0, p.y)
+
+## Holo map over the ops table, bullets and sparks (room space).
+func draw_fx():
+	var vt: float = vox.view_tan
+	for hp in holo_tables:
+		if not visible_at(hp, 80.0):
+			continue
+		var c: Vector2 = hp - Vector2(0, 22.0 * vt)
+		var rr := 34.0
+		fx.draw_circle(c, rr, Color(0.2, 0.8, 1.0, 0.08))
+		fx.draw_arc(c, rr, 0.0, TAU, 48, Color(0.3, 0.9, 1.0, 0.5), 1.0)
+		fx.draw_arc(c, rr * 0.6, t * 0.4, t * 0.4 + TAU * 0.8, 36, Color(0.3, 0.9, 1.0, 0.35), 0.8)
+		var hr := RandomNumberGenerator.new()
+		hr.seed = 33
+		var pts: Array = []
+		for i in range(14):
+			var a := hr.randf() * TAU + t * 0.05
+			var d := sqrt(hr.randf()) * rr * 0.9
+			pts.append(c + Vector2.from_angle(a) * d)
+		for i in range(pts.size() - 1):
+			if i % 3 != 2:
+				fx.draw_line(pts[i], pts[i + 1], Color(0.3, 0.9, 1.0, 0.25), 0.6)
+		for i in range(pts.size()):
+			var pulse := 0.6 + 0.4 * sin(t * 3.0 + i)
+			fx.draw_circle(pts[i], 1.6, Color(0.6, 0.95, 1.0, pulse))
+		fx.draw_circle(pts[0], 3.0, Color(1.0, 0.75, 0.3, 0.5 + 0.5 * sin(t * 5.0)))
+	for b in bullets:
+		var q: Vector2 = b.p - Vector2(0, 21.0 * vt)
+		fx.draw_line(q, q - (b.v as Vector2).normalized() * 10.0, Color(1.0, 0.85, 0.5), 1.2)
+	for s in sparks:
+		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
+		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
+
+## Screen position of a room point at a height above the floor.
+func to_screen(p: Vector2, h := 0.0) -> Vector2:
+	return world.position + (p - Vector2(0, h * vox.view_tan)) * world.scale

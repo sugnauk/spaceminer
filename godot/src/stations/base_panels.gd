@@ -1,0 +1,595 @@
+extends RefCounted
+## Panels and the on-screen layer of your walkable home base (v0.25). Each
+## panel sits on the right like the high street's wardrobe (char_panels.gd),
+## so you can see the room while you use it, and closes with Esc.
+##   Hud       header, room signs, the card for the spot you're at, toasts
+##   Planner   build, place and sell modules; themes; utilities (#71)
+##   Bay       the hull in a hangar bay: fly it next, or launch
+##   Armoury   guns between you and the walls, armour on and off the stands
+##   Storage   deliveries on their way and what's landed (#89)
+##   Workshop  repairs, paint, mods, fitting stored equipment
+##   Trophies  your achievements and tallies
+##   Hire      crew and parked vehicles
+##   Range     scores
+##   Ore       ore and refined stock, refining jobs
+
+const CharPanels := preload("res://src/stations/char_panels.gd")
+const Home := preload("res://src/careers/home.gd")
+const Style := preload("res://src/ui/ui_style.gd")
+const Refit := preload("res://src/core/refit.gd")
+
+## The scene's screen layer.
+class Hud extends Control:
+	var g
+	var room
+	var header: PanelContainer
+	var title: Label
+	var sub: Label
+	var info: Label
+	var card: PanelContainer
+	var card_lbl: Label
+	var hint: Label
+	var notes: VBoxContainer
+	var signs: Array = []        # [Label panel, room]
+	var score: Label
+	var note_t := 0.0
+
+	func _init(game, r):
+		g = game
+		room = r
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		theme = g.ui.theme_res
+		var acc: Color = Color(str(g.home.theme().trim))
+		header = PanelContainer.new()
+		header.add_theme_stylebox_override("panel", Style.panel(acc, 10.0, acc))
+		header.position = Vector2(16, 14)
+		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hb := VBoxContainer.new()
+		hb.add_theme_constant_override("separation", 1)
+		header.add_child(hb)
+		title = g.ui.title_lbl("HOME BASE · " + str(g.base.option_of_base().name).to_upper(), 16, Color.WHITE)
+		hb.add_child(title)
+		sub = g.ui.lbl("", 8, g.ui.C_DIM)
+		hb.add_child(sub)
+		info = g.ui.title_lbl("", 16, g.ui.C_GOLD)
+		hb.add_child(info)
+		add_child(header)
+		for rm in room.rooms:
+			if str(rm.key) == "corridor":
+				continue
+			var col: Color = Color(str(Home.MODULES[str(rm.key)].col))
+			var sp := PanelContainer.new()
+			sp.add_theme_stylebox_override("panel", Style.glass(Color(0.03, 0.05, 0.08, 0.55), Color(0.02, 0.03, 0.05, 0.7), col.lightened(0.25), Color(0, 0, 0, 0), 0, 6.0, 3))
+			sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var l: Label = g.ui.lbl(str(rm.name).to_upper(), 8, col.lightened(0.5))
+			l.add_theme_font_override("font", g.ui.ui_caps)
+			sp.add_child(l)
+			add_child(sp)
+			signs.append([sp, rm])
+		card = PanelContainer.new()
+		card.add_theme_stylebox_override("panel", Style.panel(Style.NEON, 8.0, Style.NEON))
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_lbl = g.ui.lbl("", 8, Color.WHITE)
+		card.add_child(card_lbl)
+		add_child(card)
+		hint = g.ui.lbl("WASD walk   ·   E use   ·   Tab wristlink   ·   lift in the command hub goes down to your hangar", 8, g.ui.C_DIM)
+		add_child(hint)
+		score = g.ui.title_lbl("", 16, Color("#8fe07a"))
+		add_child(score)
+		notes = VBoxContainer.new()
+		notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(notes)
+
+	func refresh():
+		var vs := get_viewport_rect().size
+		info.text = "%s CR" % g.fmt(float(g.S.credits))
+		sub.text = "%s  ·  %s theme  ·  %d deliveries on the way" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size()]
+		hint.position = Vector2(18, vs.y - 28)
+		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
+		for s in signs:
+			var r: Dictionary = s[1]
+			var top: Vector2 = (Vector2(r.rect.position) + Vector2(float(r.rect.size.x) * 0.5, 0.0)) * room.T
+			var sp: Vector2 = room.to_screen(top, 46.0)
+			var c: Control = s[0]
+			c.visible = scr.has_point(sp)
+			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()
+		var n = room.near
+		card.visible = n != null and room.modal == null
+		if card.visible:
+			card_lbl.text = "[E]  " + str(n.label)
+			card.reset_size()
+			var at: Vector2 = room.to_screen(n.p, 40.0)
+			card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 8.0)).round()
+		score.visible = room.in_range()
+		if score.visible:
+			score.text = "RANGE  %d hits  ·  best %d   (aim with the mouse, F or click to fire)" % [int(room.range_score), int(g.home.st().range_best)]
+			score.reset_size()
+			score.position = Vector2((vs.x - score.size.x) * 0.5, 70.0)
+		# the space HUD's toasts are hidden in here: mirror the newest
+		note_t -= get_process_delta_time()
+		if note_t <= 0.0:
+			note_t = 0.25
+			for c2 in notes.get_children():
+				c2.queue_free()
+			var items: Array = g.ui.note_items
+			for i in range(maxi(0, items.size() - 4), items.size()):
+				var card2 = items[i][0]
+				if is_instance_valid(card2):
+					notes.add_child(g.ui.lbl(str(card2.get_meta("text", "")), 8, Color("#a7e2d6")))
+		notes.position = Vector2(18, header.position.y + header.size.y + 8.0)
+
+## Base planner at the command hub terminal: modules, themes, utilities.
+class Planner extends CharPanels.Base:
+	var pick := ""
+	var sel := -1
+	var dirty := false
+	var grid: Control
+
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#3a8fd8")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		heading("BASE PLANNER", "Buy modules and place them on the grid. Everything must join the base.")
+		box.add_child(g.ui.lbl(hm.utility_text(), 8, g.ui.C_GOLD if hm.utilities_ok(hm.utilities()) else g.ui.C_BAD))
+		grid = PlotMap.new(g, self)
+		box.add_child(grid)
+		if pick != "":
+			var m: Dictionary = Home.MODULES[pick]
+			box.add_child(g.ui.wrap_lbl("Placing %s (%s CR). Click a green square on the map." % [str(m.name), g.fmt(float(m.cost))], 8, g.ui.C_GOOD, 300))
+			if hm.free_spots(pick).is_empty():
+				box.add_child(g.ui.wrap_lbl(no_room_text(), 8, g.ui.C_BAD, 300))
+			box.add_child(g.ui.btn("Cancel", func():
+				pick = ""
+				rebuild()))
+		elif sel >= 0:
+			var c: Dictionary = hm.cell(sel)
+			if not c.is_empty():
+				var m2: Dictionary = Home.MODULES[str(c.key)]
+				box.add_child(g.ui.title_lbl(str(m2.name).to_upper(), 16, Color.WHITE))
+				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
+				var lock: String = hm.remove_lock(sel)
+				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(float(m2.cost) * Home.SELL_BACK) if lock == "" else lock, func():
+					if hm.remove(sel):
+						dirty = true
+						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
+					sel = -1
+					rebuild(), lock != ""))
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("MODULES", 8, accent().lightened(0.4)))
+		for k in Home.SHOP_ORDER:
+			var key: String = k
+			var m3: Dictionary = Home.MODULES[key]
+			var sz := Home.size_of(key)
+			var util := "%+d power" % int(m3.power) if int(m3.power) != 0 else ""
+			if int(m3.life) != 0:
+				util += ("  " if util != "" else "") + "%+d life" % int(m3.life)
+			var b: Button = g.ui.btn("%s  %dx%d  ·  %s CR  ·  %s" % [str(m3.name), sz.x, sz.y, g.fmt(float(m3.cost)), util], func():
+				pick = key
+				sel = -1
+				rebuild(), float(g.S.credits) < float(m3.cost), str(m3.desc), 8)
+			box.add_child(b)
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("THEME  (%s CR to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
+		var row := HFlowContainer.new()
+		for k2 in Home.THEMES:
+			var tk: String = k2
+			var th: Dictionary = Home.THEMES[tk]
+			var tb: Button = g.ui.btn(str(th.name), func():
+				if hm.set_theme(tk):
+					room.apply_theme()
+					dirty = true
+				rebuild(), tk == str(hm.st().theme), "Walls and floors in " + str(th.name), 8)
+			tb.add_theme_color_override("font_color", Color(str(th.trim)))
+			row.add_child(tb)
+		box.add_child(row)
+		box.add_child(g.ui.btn("Done", close))
+
+	func no_room_text() -> String:
+		var u: Dictionary = g.home.utilities(pick)
+		if (u.power as Vector2i).y > (u.power as Vector2i).x:
+			return "Not enough power: build a reactor first."
+		if (u.life as Vector2i).y > (u.life as Vector2i).x:
+			return "Not enough life support: build life support or hydroponics first."
+		return "No free square fits it: build a corridor out first."
+
+	func clicked(q: Vector2i):
+		var hm = g.home
+		if pick != "":
+			var lock: String = hm.place_lock(pick, q.x, q.y)
+			if lock != "":
+				g.notify(lock, Color("#ff8a4a"))
+				return
+			var nm := str(Home.MODULES[pick].name)
+			if hm.place(pick, q.x, q.y) >= 0:
+				dirty = true
+				g.notify("Built: " + nm, Color("#8fe07a"))
+				g.audio.play("upgrade", Vector2.ZERO)
+			pick = ""
+			rebuild()
+			return
+		var occ: Dictionary = hm.occupancy()
+		sel = int(occ.get(q, -1))
+		rebuild()
+
+	func close():
+		if dirty and room != null and room.has_method("relayout"):
+			room.relayout.call_deferred()
+		super()
+
+## The planner's map of the base plot.
+class PlotMap extends Control:
+	const PX := 26.0
+	var g
+	var owner_p
+	var spots := {}
+
+	func _init(game, o):
+		g = game
+		owner_p = o
+		var n := Home.GRID_MAX - Home.GRID_MIN + Vector2i.ONE
+		custom_minimum_size = Vector2(n.x, n.y) * PX + Vector2(4, 4)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		if str(owner_p.pick) != "":
+			for q in g.home.free_spots(str(owner_p.pick)):
+				spots[q] = true
+
+	func cell_rect(q: Vector2i, s := Vector2i.ONE) -> Rect2:
+		var o := Vector2(q - Home.GRID_MIN) * PX + Vector2(2, 2)
+		return Rect2(o + Vector2(1, 1), Vector2(s) * PX - Vector2(2, 2))
+
+	func _draw():
+		var n := Home.GRID_MAX - Home.GRID_MIN + Vector2i.ONE
+		draw_rect(Rect2(Vector2.ZERO, Vector2(n) * PX + Vector2(4, 4)), Color(0.02, 0.04, 0.07, 0.9))
+		for y in range(Home.GRID_MIN.y, Home.GRID_MAX.y + 1):
+			for x in range(Home.GRID_MIN.x, Home.GRID_MAX.x + 1):
+				var q := Vector2i(x, y)
+				var r := cell_rect(q)
+				draw_rect(r, Color(0.3, 0.9, 0.4, 0.45) if spots.has(q) else Color(1, 1, 1, 0.04))
+		var f: Font = g.ui.ui_bold
+		for c in g.home.cells():
+			var key := str(c.key)
+			var r2 := cell_rect(Vector2i(int(c.x), int(c.y)), Home.size_of(key))
+			var col := Color(str(Home.MODULES[key].col))
+			draw_rect(r2, col.darkened(0.35))
+			draw_rect(r2, col.lightened(0.3) if int(c.id) == int(owner_p.sel) else col, false, 2.0 if int(c.id) == int(owner_p.sel) else 1.0)
+			var ab := str(Home.MODULES[key].name).substr(0, 3).to_upper() if key != "corridor" else "+"
+			if key.begins_with("hangar"):
+				ab = "H" + str(Home.MODULES[key].bay)
+			draw_string(f, r2.position + Vector2(3, 15), ab, HORIZONTAL_ALIGNMENT_LEFT, r2.size.x - 4, 9, Color.WHITE)
+
+	func _gui_input(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var q := Vector2i(floori((e.position.x - 2.0) / PX), floori((e.position.y - 2.0) / PX)) + Home.GRID_MIN
+			owner_p.clicked(q)
+			accept_event()
+
+## A hangar bay's console.
+class Bay extends CharPanels.Base:
+	var rid := -1
+
+	func _init(game, r, id: int):
+		rid = id
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#e0823a")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		var c: Dictionary = hm.cell(rid)
+		var cls := str(Home.MODULES[str(c.get("key", "hangar_s"))].get("bay", "S"))
+		heading("HANGAR BAY  ·  CLASS %s" % cls, "Berths a class %s hull or smaller. Your hulls take the bays biggest first." % cls)
+		var b: Dictionary = hm.berths()
+		if b.has(rid):
+			var hi: int = int(b[rid])
+			var h: Dictionary = g.db.hull(hi)
+			box.add_child(g.ui.title_lbl(str(h.name).to_upper(), 16, Color.WHITE))
+			box.add_child(g.ui.lbl("%s  ·  class %s  ·  %d cargo cells" % [str(h.get("brand", "")), str(h.get("cls", "S")), int(h.get("cargo", 10))], 8, g.ui.C_DIM))
+			if hi == int(g.S.hull_id):
+				box.add_child(g.ui.lbl("This is the ship you fly.", 8, g.ui.C_GOOD))
+			else:
+				box.add_child(g.ui.btn("Fly this ship next", func():
+					if g.select_hull(hi):
+						g.notify("%s readied: it waits in your hangar" % str(h.name), Color("#8fe07a"))
+					rebuild()))
+		else:
+			box.add_child(g.ui.lbl("Empty bay.", 8, g.ui.C_DIM))
+		var un: Array = hm.unberthed()
+		if not un.is_empty():
+			var names: Array = []
+			for i in un:
+				names.append(str(g.db.hull(int(i)).name))
+			box.add_child(g.ui.wrap_lbl("No bay for: %s. Build a bigger hangar bay in the planner." % ", ".join(names), 8, g.ui.C_GOLD, 300))
+		box.add_child(g.ui.btn("Go down to your ship and launch", func():
+			close()
+			room.leave()))
+		box.add_child(g.ui.btn("Close", close))
+
+## Armoury and quarters locker: guns and armour.
+class Armoury extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#c8303a")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		var p = g.personal
+		heading("ARMOURY", "Guns on the walls, armour on the stands. %d / %d gun slots." % [hm.guns().size(), hm.gun_cap()])
+		box.add_child(g.ui.lbl("ON YOU", 8, accent().lightened(0.4)))
+		var gs: Array = p.st().guns
+		for i in range(gs.size()):
+			var gi := i
+			box.add_child(g.ui.btn("Hang up: " + p.gun_name(gs[i]), func():
+				hm.gun_to_base(gi)
+				rebuild(), gs.size() <= 1 or hm.guns().size() >= hm.gun_cap()))
+		box.add_child(g.ui.lbl("ON THE WALLS", 8, accent().lightened(0.4)))
+		if hm.guns().is_empty():
+			box.add_child(g.ui.lbl("Empty. Guns delivered here hang on the walls.", 8, g.ui.C_DIM))
+		for i in range(hm.guns().size()):
+			var gj := i
+			box.add_child(g.ui.btn("Take: " + p.gun_name(hm.guns()[i]), func():
+				hm.gun_from_base(gj)
+				rebuild(), gs.size() >= int(g.gear.BODY_GUNS)))
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("ARMOUR AND HELMETS", 8, accent().lightened(0.4)))
+		var lk: Dictionary = p.look()
+		box.add_child(g.ui.lbl("Wearing: %s, %s" % [str(p.TORSO.get(str(lk.torso), {}).get("name", "Flight suit")), str(p.HELMETS.get(str(lk.helmet), {}).get("name", "No helmet"))], 8, g.ui.C_TEXT))
+		for k in g.gear.stored_armour() + g.gear.stored_clothes():
+			var kk: String = k
+			box.add_child(g.ui.btn("Wear " + str(p.TORSO[kk].name), func():
+				g.gear.wear_stored("torso", kk)
+				rebuild()))
+		for k in g.gear.stored_helmets():
+			var kh: String = k
+			box.add_child(g.ui.btn("Wear " + str(p.HELMETS[kh].name), func():
+				g.gear.wear_stored("helmet", kh)
+				rebuild()))
+		box.add_child(g.ui.btn("Take off armour", func():
+			g.gear.store_worn("torso")
+			rebuild(), str(lk.torso) == ""))
+		box.add_child(g.ui.btn("Take off helmet", func():
+			g.gear.store_worn("helmet")
+			rebuild(), str(lk.helmet) == ""))
+		box.add_child(g.ui.btn("Done", close))
+
+	func close():
+		if room != null and room.get("vox") != null:
+			g.personal.apply_tints(room.vox)
+		super()
+
+## Storage: deliveries on the way and what's landed.
+class Storage extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#d9a522")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		heading("STORAGE", "Deliveries from any station land here (guns and armour go to the armoury).")
+		box.add_child(g.ui.btn("Shops deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF  (B at a shop display)"), func():
+			hm.toggle_deliver()
+			rebuild()))
+		box.add_child(g.ui.lbl("ON THE WAY", 8, accent().lightened(0.4)))
+		if hm.orders().is_empty():
+			box.add_child(g.ui.lbl("Nothing on its way.", 8, g.ui.C_DIM))
+		for o in hm.orders():
+			box.add_child(g.ui.lbl("%s  ·  lands in %s" % [str(o.name), hm.eta_text(float(o.eta))], 8, g.ui.C_TEXT))
+		box.add_child(g.ui.lbl("IN STORAGE  (%d / %d)" % [hm.items().size(), hm.item_cap()], 8, accent().lightened(0.4)))
+		for it in hm.items():
+			box.add_child(g.ui.lbl("%s  (%s)" % [str(it.name), str(it.kind)], 8, g.ui.C_TEXT))
+		var eq: Array = hm.stored_equipment()
+		if not eq.is_empty():
+			box.add_child(g.ui.lbl("SHIP EQUIPMENT  (fit it at the workshop)", 8, accent().lightened(0.4)))
+			for e in eq:
+				box.add_child(g.ui.lbl(str(e.name), 8, g.ui.C_TEXT))
+		if hm.items().is_empty() and eq.is_empty():
+			box.add_child(g.ui.lbl("Empty.", 8, g.ui.C_DIM))
+		box.add_child(g.ui.btn("Done", close))
+
+	func _process(dt: float):
+		super(dt)
+		if not g.home.orders().is_empty() and Engine.get_process_frames() % 30 == 0:
+			rebuild()
+
+## Ship workshop: repairs, paint, mods and stored equipment.
+class Workshop extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#e0631c")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		var rf = g.purchases.refit
+		var hi := int(g.S.hull_id)
+		var h: Dictionary = g.db.hull(hi)
+		heading("SHIP WORKSHOP", "Working on your %s. Repairs here cost %d%% of station prices." % [str(h.name), int(Home.REPAIR_DISCOUNT * 100.0)])
+		var rc: float = hm.repair_cost()
+		box.add_child(g.ui.btn("Repair everything: %s CR" % g.fmt(rc) if rc > 0.0 else "Nothing to repair", func():
+			if hm.repair():
+				g.notify("Repaired in your own workshop", Color("#8fe07a"))
+			rebuild(), rc <= 0.0 or float(g.S.credits) < rc))
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("PAINT", 8, accent().lightened(0.4)))
+		var flow := HFlowContainer.new()
+		for p in rf.PAINTS:
+			var pk: String = str(p.key)
+			var cur: bool = rf.paint_of(g.S, hi) == pk
+			var b: Button = g.ui.btn("%s %s" % [str(p.name), "" if rf.paints_owned(hi).has(pk) else "(" + g.fmt(rf.paint_price(hi, pk)) + ")"], func():
+				rf.apply_paint(hi, pk)
+				rebuild(), cur, "", 8)
+			b.add_theme_color_override("font_color", Color(str(p.col)))
+			flow.add_child(b)
+		box.add_child(flow)
+		box.add_child(g.ui.lbl("MODS  (%s CR each)" % g.fmt(rf.mod_price(hi)), 8, accent().lightened(0.4)))
+		for m in rf.MODS:
+			var mk: String = str(m.key)
+			var has: bool = rf.mods_of(g.S, hi).has(mk)
+			box.add_child(g.ui.btn(("✓ " if has else "") + "%s  ·  %s" % [str(m.name), str(m.desc)], func():
+				rf.buy_mod(hi, mk)
+				rebuild(), has or not rf.can_mod(hi, mk)))
+		var eq: Array = hm.stored_equipment()
+		box.add_child(g.ui.lbl("STORED EQUIPMENT", 8, accent().lightened(0.4)))
+		if eq.is_empty():
+			box.add_child(g.ui.lbl("Nothing in storage.", 8, g.ui.C_DIM))
+		for e in eq:
+			var sl := str(e.slot)
+			var ix := int(e.i)
+			box.add_child(g.ui.btn("Fit %s" % str(e.name), func():
+				if g.equip(sl, ix):
+					g.notify("Fitted: " + str(e.name), Color("#8fe07a"))
+				rebuild()))
+		box.add_child(g.ui.btn("Done", close))
+
+## The trophy room's pedestals.
+class Trophies extends CharPanels.Base:
+	var pick := 0
+
+	func _init(game, r, i := 0):
+		pick = i
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#ffcf4a")
+
+	func rebuild():
+		clear()
+		var tr: Array = g.home.trophies()
+		heading("TROPHY ROOM", "%d trophies. Achievements, kill tallies and finished contracts earn more." % tr.size())
+		if pick < tr.size():
+			var tp: Dictionary = tr[pick]
+			box.add_child(g.ui.title_lbl(str(tp.name).to_upper(), 16, Color("#ffcf4a")))
+			box.add_child(g.ui.wrap_lbl(str(tp.desc), 8, g.ui.C_TEXT, 300))
+		else:
+			box.add_child(g.ui.lbl("An empty pedestal, waiting.", 8, g.ui.C_DIM))
+		box.add_child(HSeparator.new())
+		for tp2 in tr:
+			box.add_child(g.ui.lbl("%s  ·  %s" % [str(tp2.name), str(tp2.desc)], 8, g.ui.C_DIM))
+		box.add_child(g.ui.btn("Done", close))
+
+## The hire hall: crew and your parked vehicles.
+class Hire extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#8a4ad0")
+
+	func rebuild():
+		clear()
+		heading("HIRE HALL", "Crew for your dropship missions, and parked vehicles for your wing.")
+		var rl = g.get("roles")
+		if rl != null:
+			box.add_child(g.ui.lbl("CREW  (%d / %d seats)" % [rl.squad().size(), rl.seats()], 8, accent().lightened(0.4)))
+			for c in rl.squad():
+				box.add_child(g.ui.lbl(str(c.name), 8, g.ui.C_TEXT))
+			var lock: String = rl.hire_lock()
+			if lock == "Dock at a station to hire crew":
+				lock = ""
+			box.add_child(g.ui.btn("Hire crew: %s CR" % g.fmt(float(rl.SQUAD_FEE)) if lock == "" else lock, func():
+				_hire_crew()
+				rebuild(), lock != ""))
+		box.add_child(HSeparator.new())
+		var counts: Dictionary = g.fleet.parked_counts()
+		box.add_child(g.ui.lbl("PARKED AT YOUR BASE  (wing %d / %d)" % [g.fleet.wing().size(), g.fleet.wing_size()], 8, accent().lightened(0.4)))
+		if counts.is_empty():
+			box.add_child(g.ui.lbl("No vehicles parked.", 8, g.ui.C_DIM))
+		for k in counts:
+			var kind := int(k)
+			box.add_child(g.ui.btn("Call a %s into your wing  (%d parked)" % [str(g.db.unit(kind).name), int(counts[k])], func():
+				var n: int = g.fleet.hire(kind, 1)
+				if n > 0:
+					g.notify("%s joins your wing" % str(g.db.unit(kind).name), Color("#8fe07a"))
+				rebuild(), g.fleet.wing().size() >= g.fleet.wing_size()))
+		if not g.fleet.wing().is_empty():
+			box.add_child(g.ui.btn("Send your wing home", func():
+				g.fleet.send_wing_home()
+				rebuild()))
+		box.add_child(g.ui.btn("Done", close))
+
+	## Your hire hall counts as a station for signing on crew.
+	func _hire_crew():
+		var rl = g.roles
+		if rl.seats() <= 0 or rl.squad().size() >= rl.seats() or float(g.S.credits) < float(rl.SQUAD_FEE):
+			return
+		var keep: Vector2 = g.S.player
+		if not g.fuel.at_station():
+			g.S.player = Vector2.ZERO
+		rl.hire()
+		g.S.player = keep
+
+## Firing range scores.
+class RangeDesk extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#7cba2a")
+
+	func rebuild():
+		clear()
+		var hm = g.home
+		heading("FIRING RANGE", "Step up to the barricades, aim with the mouse and fire with F or a click.")
+		box.add_child(g.ui.lbl("This session: %d hits" % int(room.range_score), 8, g.ui.C_TEXT))
+		box.add_child(g.ui.lbl("Best session: %d hits" % int(hm.st().range_best), 8, g.ui.C_GOLD))
+		box.add_child(g.ui.lbl("All-time hits: %d" % int(hm.st().range_hits), 8, g.ui.C_DIM))
+		var gd: Dictionary = g.personal.gun()
+		var gs: Dictionary = g.personal.gun_stats(gd)
+		box.add_child(g.ui.lbl("%s: %d damage, %.1f shots a second, %d range" % [g.personal.gun_name(gd), int(gs.dmg), float(gs.rate), int(gs.range)], 8, g.ui.C_TEXT))
+		box.add_child(g.ui.btn("Switch gun", func():
+			g.personal.cycle_gun(1)
+			rebuild(), g.personal.st().guns.size() <= 1))
+		box.add_child(g.ui.btn("New session", func():
+			room.range_score = 0
+			rebuild()))
+		box.add_child(g.ui.btn("Done", close))
+
+## The ore line: stock and refining.
+class Ore extends CharPanels.Base:
+	func _init(game, r):
+		super(game, r)
+
+	func accent() -> Color:
+		return Color("#b5653a")
+
+	func rebuild():
+		clear()
+		heading("ORE PROCESSING", "The hub's crusher feeds your refineries. What's in stock:")
+		var rows: Array = []
+		for i in range(g.db.res_count):
+			if g.db.is_money(i):
+				continue
+			var n := int(g.S.stock[i])
+			if n > 0:
+				rows.append([n, i])
+		rows.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+		if rows.is_empty():
+			box.add_child(g.ui.lbl("Nothing yet: deliver ore to the hub.", 8, g.ui.C_DIM))
+		for r in rows.slice(0, 14):
+			box.add_child(g.ui.lbl("%s  ·  %s" % [str(g.db.res(int(r[1])).name), g.fmt(float(r[0]))], 8, Color(str(g.db.res(int(r[1])).color)).lightened(0.3)))
+		box.add_child(HSeparator.new())
+		var bw: int = g.base.base_wi()
+		var jobs := 0
+		for b in g.S.worlds[bw].structures:
+			if str(b.key) in ["refinery", "factory", "smelter"]:
+				jobs += 1
+				box.add_child(g.ui.lbl("%s: %s" % [str(g.db.struct_by_key.get(str(b.key), {}).get("name", str(b.key))), str(b.get("status", "idle"))], 8, g.ui.C_TEXT))
+		if jobs == 0:
+			box.add_child(g.ui.wrap_lbl("No refineries at your base yet: buy one at an exchange (Habitat Works).", 8, g.ui.C_DIM, 300))
+		box.add_child(g.ui.lbl("Stores %s / %s  ·  power %d%%" % [g.fmt(float(g.industry.stock_total())), g.fmt(float(g.industry.storage_cap())), int(g.industry.power_ratio(bw) * 100.0)], 8, g.ui.C_GOLD))
+		box.add_child(g.ui.btn("Done", close))

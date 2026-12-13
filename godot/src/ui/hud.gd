@@ -132,6 +132,9 @@ func build_hud():
 	ob.icon = ui.Style.icon("overlay", ui.C_ACC, 1)
 	mrow.add_child(ob)
 	mrow.add_child(ui.btn("Map M", func(): ui.toggle("galaxy"), false, "Galaxy map", 8))
+	mrow.add_child(ui.btn("Wrist Tab", func():
+		if g.get("wristlink") != null:
+			g.wristlink.toggle(), false, "Wristlink: the mission board from anywhere", 8))
 	# command bar
 	ui.cmd_bar = PanelContainer.new()
 	ui.cmd_bar.anchor_left = 0.5

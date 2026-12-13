@@ -51,6 +51,7 @@ const Salvage = preload("res://src/careers/salvage.gd")
 const Explore = preload("res://src/careers/explore.gd")
 const Merc = preload("res://src/careers/merc.gd")
 const Base = preload("res://src/careers/base.gd")
+const Home = preload("res://src/careers/home.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
@@ -79,6 +80,8 @@ var salvage
 var explore
 var merc
 var base
+var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
+var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
 var personal
 var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
@@ -192,7 +195,7 @@ const ACTIONS := {
 	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E],
+	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E], "wristlink": [KEY_TAB],
 	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
 }
 const ACTION_NAMES := {
@@ -200,7 +203,7 @@ const ACTION_NAMES := {
 	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
 	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
 	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Missions", "command": "Command (last window)",
+	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Missions", "command": "Command (last window)", "wristlink": "Wristlink (mission board anywhere)",
 	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping", "interdict": "Interdict a trader",
 }
 
@@ -265,6 +268,7 @@ func _ready():
 	merc.connect_bus()
 	base = Base.new(self)
 	stores.register(base)
+	home = Home.new(self)
 	personal = Personal.new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -342,6 +346,8 @@ func _ready():
 	add_child(rewards)
 	scenes = Scenes.new(self)
 	add_child(scenes)
+	wristlink = preload("res://src/onfoot/wristlink.gd").new(self)
+	add_child(wristlink)
 	pmark("scenes")
 	loader = preload("res://src/core/loader.gd").new(self)
 	add_child(loader)
@@ -502,6 +508,10 @@ func _ready():
 		if args[i] == "--bots":
 			# dev: own all three companion bots, Glim and Tink crewing turrets
 			companions.dev_grant()
+		if args[i] == "--base-walk":
+			# dev: straight into your walkable home base, every module built
+			home.dev_full()
+			exchange._swap.call_deferred(exchange.BASE, {"label": "HOME BASE", "wi": base.base_wi(), "home": true})
 		if args[i] == "--concourse":
 			# dev: straight onto the high street, for renders
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
@@ -1119,6 +1129,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	explore.step(dt, fuel.at_station())
 	merc.step(dt)
 	base.step(dt, unload)
+	self.home.step(dt)
 	personal.step(dt)
 	ground.step(dt)
 	roles.step(dt, fuel.at_station())
