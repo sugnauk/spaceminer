@@ -2,6 +2,42 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.24.0 (2026-12-13)
+
+- Ship rework: 32 ships from six makers, each with its own look and colours. Optimus Heavy Industries builds the miners, WarTech Arms the warships, Helix Dynamics the explorers and medical ships, Atlas Haulage the haulers, Corvane Systems the carriers and Umbra Works the stealth ships, and some are collaborations.
+- New ships: Hound (bounty hunter), Halberd (gunship), Harrow (dropship), Scrapjaw (salvager), Ghostrunner (smuggler), Lifeline (medical), plus six fighters: Talon, Swift, Vesper, Gemini, Lancer and the Nightjar stealth bomber.
+- Every ship is for sale for credits alone, from 10,000 to 3.5 million. No research or parts needed.
+- Guns come in S, M, L and XL. Bigger guns hit much harder but can't track small, agile ships, so a well-flown fighter can beat a big ship. Big ships carry far stronger shields and hulls.
+- Ship strengths are in the stats now: shields and shield regen, agility, mining, tractor, scan range and fuel range.
+- Turrets stay idle unless crewed: rent robot pilots at a station until you next dock.
+- Insurance costs 8% of a ship's price. If an uninsured ship is destroyed it's gone for good, and the stock-up (missiles, flares, cargo, rented crew) is always lost.
+- The shipyard lists all 32 ships by class or by maker, with filters for owned ships and each brand. A new stat sheet shows hull, shields and regen, cargo cells, agility, speed, mining, tractor, scan, fuel, drones, guns and turrets by size (mining mounts listed separately), role gear, stealth and hidden holds.
+- Every ship shows its credit price and insurance fee. Owned ships that aren't insured get an Insure button.
+- Paint your ships: 11 named schemes (half price in the maker's own house colour), bought per ship. Paint shows in flight and in the hangar, and you can switch back to a scheme you already own for free.
+- Small mods, one of each per ship: tuned thrusters (+4% speed), gun capacitors (+3% gun damage), trimmed gyros (+4% agility), focusing lenses (+4% mining), reinforced plating (+5% hull) and shield tuning (+4% shield regen).
+- Exchange showroom cards show the maker, class, weapons, key stats and insurance fee, with one ship from each maker on display. An uninsured ship that's destroyed takes its paint and mods with it.
+- Scrapjaw: its claws and strip beam pull about four times as much from wrecks and cut hulks far faster. Other ships salvage at half rate, and fighters and scouts can't salvage at all.
+- Harrow: hire up to 4 crew at a station (450 CR each per mission). They board on-foot contracts with you, follow you, take cover and shoot. Press E to revive anyone who goes down.
+- Ghostrunner: police scans never see its 16-cell hidden hold (48 units, shared with any ore or goods you hide there), not even deep scans. Stealth hulls (Wraith, Eclipse, Ghostrunner) are spotted by pirates and police from much closer in.
+- Lifeline: new rescue calls on the Pilot record. Pick up stranded pilots and escape pods and bring them to any station; they pay 50% more in a Lifeline. Injuries from on-foot fights now last until a med bay heals you: at a station, or at once aboard a Lifeline.
+- Hound: its scanner tracks bounty targets from 1.5 times as far. Its prisoner cell disables the target instead of destroying it, and taking them alive pays 1.6 times the bounty.
+- Ship strengths now come from their stats. The Tender's hidden +20% drone damage is gone.
+- Cargo is now physical: goods ride in 1x1, 1x2 and 2x2 crates on your ship's hold grid, and you can see them stacked in the cargo bay.
+- Loader robots carry crates down your ship's ramp and back up when you dock, sell or buy.
+- Ship interiors are fitted to the hull: fighters get a cockpit and a tiny locker, the Hound a prisoner cell, the Lifeline a med bay, the Harrow a crew bay with jump seats, miners a big industrial hold.
+- Store your gear aboard: guns hang on the weapon wall, armour stands wear your spare armour, and the see-through fridge fills up with take-away food. Spare medpens go in the med station.
+- New Inventory tab (Ship window) moves items between your body, ship storage and the hold, and shows the hold's crate grid.
+- The Ghostrunner's hidden hold keeps goods out of sight of police scans.
+- Battle damage shows on your ship: below 80% hull it trails smoke, throws sparks, flickers its lights and gets scorched, and a wrecked engine bay sputters. Part of every hull hit is now structural, so the hull's self-repair in flight can't fix all of it.
+- A subsystem knocked down to 0 now fails outright: engines drop to limp mode (35% thrust, no boost), guns go offline, shields stop recharging, or a failed power core browns the ship out in bursts. The HUD warns you about each failure.
+- Repairs aren't automatic when you dock any more. Walk to the sparking panels and hull breaches inside your ship in the hangar and press E to fix each one for 60% of the station price, or pay for the full station repair.
+- Saves from any earlier version load safely, and a broken or out-of-date ship entry falls back to safe defaults.
+- New "Start fresh" option in the pause menu and settings: it backs up your current save and then starts a new game.
+- Companion bots: buy Tink, Rollo or Glim at BOLT & BEEP on any station's Promenade (up to four, each with its own name).
+- Your active bot follows you around your ship, the hangar and the high street, bobbing, spinning, looking around and beeping now and then.
+- Assign any bot to one of your ship's turrets and it crews it for free, for good; aim chips raise its aim from 75% to 95%. Rented robot pilots now only cover the turrets without a bot.
+- Bots ride with you and are never lost with the ship. Manage them under Companions in the Pilot record.
+
 ## v0.23.1 (2026-12-13)
 
 - Development: the game's scripts are now organised into folders by area, and the biggest interface and main-game files are split into smaller parts, so several features can be worked on at once. No gameplay changes.
