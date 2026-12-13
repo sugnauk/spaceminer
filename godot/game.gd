@@ -34,7 +34,6 @@ const Background = preload("res://src/galaxy/background.gd")
 const PlanetView = preload("res://src/galaxy/planet_view.gd")
 const Audio = preload("res://src/core/audio.gd")
 const UI = preload("res://src/ui/ui.gd")
-const Tests = preload("res://src/tests/tests.gd")
 const RaceSim = preload("res://src/racing/race_sim.gd")
 const RaceEntry = preload("res://src/racing/race_entry.gd")
 
@@ -323,7 +322,10 @@ func _ready():
 	pmark("new state")
 	var report := {}
 	var loaded := false
-	if not smoke and saver.load_game():
+	# dev/profiling: --fresh (and --perf-scenes) start a new game and never
+	# read or write the save, so runs are repeatable
+	no_save = "--fresh" in OS.get_cmdline_user_args() or "--perf-scenes" in OS.get_cmdline_user_args()
+	if not smoke and not no_save and saver.load_game():
 		loaded = true
 		var elapsed := Time.get_unix_time_from_system() - float(S.get("time_saved", 0.0))
 		if elapsed > 60.0 and float(S.get("time_saved", 0.0)) > 0.0:
@@ -683,7 +685,9 @@ func _ready():
 		pmark("dev flags")
 		add_child(perf)
 	if smoke:
-		var t = Tests.new(self)
+		# loaded only for test runs: the suites are about a fifth of the game's
+		# script and compiling them slowed every start-up
+		var t = load("res://src/tests/tests.gd").new(self)
 		t.run()
 
 ## Developer showcase (--demo): a running mid-game operation for screenshots.
@@ -924,10 +928,11 @@ func notify(text: String, col := Color("#a7e2d6")):
 		ui.notify(text, col)
 
 func save_now():
-	if not smoke and not resetting:
+	if not smoke and not resetting and not no_save:
 		saver.save()
 
 var resetting := false
+var no_save := false        # dev: --fresh / --perf-scenes leave the save alone
 
 ## Erase the save (main file, backups and any half-written temp file) and
 ## restart into a fresh game. Settings and key bindings are kept.
@@ -1059,7 +1064,9 @@ func _process(dt: float):
 		input_dir = Vector2.ZERO
 		trigger = false
 		aim = false
+	var pt := Time.get_ticks_usec() if perf else 0
 	sim_step(dt * mfx.time_scale(dt), trigger, aim, aim_at, Input.is_action_pressed("unload"))
+	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
 	update_camera(dt, S.velocity * 0.15)
 	save_t += dt
@@ -1067,7 +1074,9 @@ func _process(dt: float):
 		save_t = 0.0
 		save_now()
 	ui.tick(dt)
+	if perf: pt = perf.zone("ui.tick", pt)
 	audio.tick(dt)
+	if perf: pt = perf.zone("audio.tick", pt)
 	queue_redraw()
 	bg.queue_redraw()
 	planet_view.step()
@@ -1196,7 +1205,9 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 func _draw():
 	if S.is_empty() or camera == null:
 		return
+	var pt := Time.get_ticks_usec() if perf else 0
 	drawer.draw_world(self)
+	if perf: perf.zone("draw_world", pt)
 	if vworld:
 		vworld.redraw()
 
@@ -1324,7 +1335,9 @@ func apply_loadout(slot: int) -> String:
 ## The Ship Sales Hall (src/stations/sales_hall.gd): from a docked station
 ## it replaces the concourse; anywhere else it opens as a scene mode.
 func sales_hall_enter() -> bool:
-	return preload("res://src/stations/sales_hall.gd").enter(self)
+	# load(), not preload(): the hall's scripts compile on the first visit
+	# instead of at every start-up
+	return load("res://src/stations/sales_hall.gd").enter(self)
 
 func relocate_cost(wi: int) -> float:
 	return purchases.relocate_cost(wi)
