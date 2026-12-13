@@ -38,7 +38,10 @@ func _init(game):
 	g = game
 
 func E(slot: String) -> Dictionary:
-	return g.db.eq(slot, int(g.S.equipment.get(slot, 0)))
+	var e: Dictionary = g.db.eq(slot, int(g.S.equipment.get(slot, 0)))
+	if slot == "weapon" and g.get("sites") != null:
+		return g.sites.capitals.makes.fitted_eq(slot, e)      # v0.54 local makes
+	return e
 
 ## Specialisation rank (0..3) of the active hull for a mastery path.
 func spec(path: String) -> int:

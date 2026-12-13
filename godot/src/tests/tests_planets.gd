@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital]
+	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -146,3 +146,100 @@ func test_base_at_capital():
 			ember = i
 	g.base.choose(ember)
 	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Freeport start puts your base at Forgeheart, beside the station")
+
+# ------------------------------------------------------------- v0.54 outposts
+
+func test_outposts():
+	var outs: Array = g.sites.all().filter(func(s): return str(s.get("kind", "")) == "outpost" and bool(s.get("shops", false)))
+	var want := 0
+	for si in range(g.db.systems.size()):
+		var sy: Dictionary = g.db.systems[si]
+		for wi in range(int(sy.first), int(sy.first) + int(sy.count)):
+			if wi != g.db.capital_planet(si) and str(g.db.planets[wi].type) != "gas":
+				want += 1
+	ok(outs.size() == want, "every planet that isn't a capital or a gas giant has an outpost (%d of %d)" % [outs.size(), want])
+	var keys := {}
+	for s in g.sites.all():
+		keys[str(s.key)] = true
+	ok(keys.size() == g.sites.all().size(), "site keys stay unique with the outposts (%d)" % keys.size())
+	ok(g.sites.site("outpost_vulcan").get("max_cls", "") == "M" and g.landing.fee(g.sites.site("outpost_vulcan")) == 0.0, "outposts take S and M hulls and charge no fee")
+	ok(g.landing.bodies(1).size() == 1, "Vulcan is landable now it has an outpost")
+	ok(g.sites.site("outpost_hyperion").is_empty() and g.sites.site("outpost_terra").is_empty(), "no outposts on gas giants or capitals")
+	ok(g.sites.capitals.outposts_in(1).size() >= 3, "Ember Verge has outposts round its capital")
+	var gen_ok := true
+	for s in outs:
+		if g.db.system_of(g.sites.planet_of(s)) != int(s.si):
+			gen_ok = false
+	ok(gen_ok, "each outpost is reached from its own planet")
+
+func test_outpost_map():
+	for key in ["outpost_vulcan", "outpost_cinder", "outpost_amethyst"]:
+		var s: Dictionary = g.sites.site(key)
+		var m: Dictionary = Gen.generate(s)
+		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
+		ok(shops.size() == 4 and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_workshop"), "%s: a trading post of four counters and a local workshop" % key)
+		ok((m.kiosks as Array).any(func(k): return str(k.kind) == "sf_fuel") and (m.pads as Array).size() == 1, "%s: one pad and fuel" % key)
+		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+		var lost: Array = []
+		for k in m.kiosks:
+			var tt: Vector2i = Gen.tile_of(k.p + Vector2(0, 16))
+			if seen[tt.y * Gen.W + tt.x] == 0:
+				lost.append(str(k.label))
+		ok(lost.is_empty(), "%s: every counter can be walked to %s" % [key, str(lost)])
+	var dw: Dictionary = Gen.generate(g.sites.site("drywell"))
+	ok(not dw.has("post"), "Drywell keeps its hand-made layout")
+
+func test_outpost_shops():
+	var s: Dictionary = g.sites.site("outpost_vulcan")
+	g.S.current = 1
+	var sh = CityShop.new(g, null, "guns", s)
+	ok(sh.list().size() > 0 and sh.list().size() <= 3, "an outpost's gun counter keeps a short shelf (%d)" % sh.list().size())
+	var sh_o = CityShop.new(g, null, "outfit", s)
+	ok(sh_o.list().size() <= 2, "only a few ship parts at an outpost")
+	var ws = CityShop.new(g, null, "guns", s, true)
+	var rng_v: Array = ws.list()
+	ok(rng_v.filter(func(it): return str(it.kind) == "localgun").size() == 3 and rng_v.filter(func(it): return str(it.kind) == "localship").size() == 2, "the workshop sells three local guns and two local ship weapons")
+	var mk := "outpost_vulcan"
+	var other: Array = g.sites.capitals.makes.range_of("outpost_cryos")
+	var names := {}
+	for it in rng_v:
+		names[str(ws.info_of(it).name)] = true
+	ok(names.keys().all(func(n): return n.begins_with("Vulcan-made")), "local makes carry their outpost's name (%s)" % str(names.keys()))
+	var dup := 0
+	for it in other:
+		if names.has(str(ws.info_of(it).name)):
+			dup += 1
+	ok(dup == 0, "another outpost's range is different")
+	# none of it is on any station or city shelf
+	var all_shop: Array = []
+	for z in sh.items.ZONES:
+		all_shop.append_array(sh.items.stock(str(z.id)))
+	ok(not all_shop.any(func(it): return CityShop.local(it)), "local makes are never on a station shelf")
+	# buy a local gun: stats follow the make
+	var gun: Dictionary = rng_v[0]
+	g.S.credits = 1e6
+	var before := float(g.S.credits)
+	ok(ws.buy(gun), "buy a local gun")
+	ok(absf(before - float(g.S.credits) - g.sites.capitals.makes.price(gun)) < 1.0, "it costs the workshop's price")
+	var got: Dictionary = {}
+	for gd in g.personal.st().guns + g.personal.st().get("stowed", []):
+		if str(gd.get("make", "")) == mk:
+			got = gd
+	ok(not got.is_empty() and g.personal.gun_name(got).begins_with("Vulcan-made"), "it arrives as a Vulcan-made gun")
+	if not got.is_empty():
+		var a: Dictionary = g.personal.gun_stats(got)
+		var b: Dictionary = g.personal.gun_stats({"key": str(got.key), "r": 0})
+		ok(a.dmg != b.dmg or a.rate != b.rate or a.mag != b.mag or a.range != b.range or a.reload != b.reload or a.spread != b.spread, "a local make shoots differently from the standard gun")
+	# buy a local ship weapon: it is fitted and the ship uses its stats
+	var sw: Dictionary = rng_v[3]
+	var base: Dictionary = g.db.eq("weapon", int(sw.key))
+	if g.equip_lock("weapon", int(sw.key)) == "":
+		ok(ws.buy(sw) and int(g.S.equipment.weapon) == int(sw.key) and str(g.ship.E("weapon").name).begins_with("Vulcan-made"), "buy and fit a local ship weapon")
+		ok(g.ship.E("weapon").dmg != base.dmg or g.ship.E("weapon").range != base.range or g.ship.E("weapon").energy != base.energy or g.ship.E("weapon").heat != base.heat, "the ship weapon's stats follow the make")
+		g.equip("weapon", 0)
+		ok(not str(g.ship.E("weapon").name).begins_with("Vulcan-made"), "fitting another weapon takes the local make off")
+		ok(str(ws.info_of(sw).verb) == "Fit" and ws.buy(sw) and str(g.ship.E("weapon").name).begins_with("Vulcan-made"), "and you can fit your local make again for free")
+	ws.free()
+	sh.free()
+	sh_o.free()
+
