@@ -14,6 +14,9 @@ extends Node2D
 ##
 ## Guards patrol their room until they see or hear you, then take cover,
 ## shoot from it and now and then break out to flank. Husks just charge.
+## Hired crew from a dropship (src/careers/roles.gd) fight beside you: they
+## follow you, take cover near you and shoot what they can see. Guards shoot
+## at them too; a downed crew member can be revived with E.
 ## Mounted by g.scenes ("derelict" mode, see src/onfoot/ground.gd) and freed on exit.
 
 const Voxel := preload("res://src/art/voxel.gd")
@@ -39,6 +42,13 @@ const HEAR_R := 330.0
 const BULLET_SPEED := 900.0
 const RUST_SLOT := 62
 const SITE_SLOT := 63
+const ALLY_DMG := 8.0
+const ALLY_RATE := 1.3          # shots a second
+const ALLY_RANGE := 320.0
+const ALLY_SPEED := 104.0
+const ALLY_FOLLOW := 46.0
+const REVIVE_R := 34.0
+const REVIVE_HP := 0.5          # share of health a revive brings back
 
 var g
 var opts := {}
@@ -67,6 +77,7 @@ var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
 var crew := {}                  # rescue target {p, following}
+var allies: Array = []          # hired crew: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
 var exit_p := Vector2.ZERO
 var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
 	"since_hit": 99.0, "roll": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.ZERO, "cool": 0.0, "reload": 0.0, "ammo": 0, "aim": false}
@@ -120,6 +131,10 @@ func setup(game, o := {}):
 	hud.draw.connect(draw_hud)
 	add_child(hud)
 	player.hp = g.personal.max_hp()
+	# injuries from an earlier site carry over until a med bay patches you up
+	if g.get("roles") != null:
+		player.hp = maxf(1.0, player.hp - g.roles.injury())
+	spawn_allies()
 	player.shield = g.personal.max_shield()
 	player.ammo = int(stats().mag)
 	cam = player.p
@@ -243,6 +258,19 @@ func generate():
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
 
+## Hired crew who came with you on a dropship start by the airlock.
+func spawn_allies():
+	if g.get("roles") == null:
+		return
+	var i := 0
+	for c in g.roles.boarding():
+		var p := exit_p + Vector2(-30.0 + 20.0 * i, T * 1.6)
+		if blocked(p, 6.0):
+			p = player.p
+		allies.append({"name": str(c.name), "p": p, "hp": g.roles.SQUAD_HP, "max_hp": g.roles.SQUAD_HP, "face": -PI * 0.5, "walk": 0.0,
+			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i})
+		i += 1
+
 func spawn_enemy(p: Vector2, room: int) -> Dictionary:
 	var tier := int(mission.tier)
 	var e := {"p": p, "room": room, "face": rng.randf() * TAU, "walk": 0.0, "hp": float(foe.hp) * (0.85 + 0.15 * tier), "max_hp": float(foe.hp) * (0.85 + 0.15 * tier),
@@ -311,6 +339,7 @@ func _process(dt: float):
 	for e in enemies:
 		if not e.dead:
 			step_enemy(e, dt)
+	step_allies(dt)
 	step_bullets(dt)
 	if not crew.is_empty() and crew.following:
 		var d: Vector2 = player.p - crew.p
@@ -471,6 +500,9 @@ func die():
 		return
 	dead = true
 	player.hp = 0.0
+	if g.get("roles") != null:
+		g.roles.squad_back(downed(), true)
+		g.roles.set_injury(0.0)
 	var where: String = g.ground.on_death()
 	g.audio.play("explode", Vector2.ZERO)
 	if g.get("scenes") != null:
@@ -481,6 +513,23 @@ func die():
 func sees(e: Dictionary) -> bool:
 	return e.p.distance_to(player.p) < SEE_R and los(e.p, player.p)
 
+## Who a guard goes for: the closest of you and your standing crew that it
+## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
+func target_of(e: Dictionary) -> Dictionary:
+	var best := {}
+	var bd := SEE_R
+	if sees(e):
+		best = {"p": player.p, "ally": null}
+		bd = e.p.distance_to(player.p)
+	for a in allies:
+		if a.down:
+			continue
+		var d: float = e.p.distance_to(a.p)
+		if d < bd and los(e.p, a.p):
+			bd = d
+			best = {"p": a.p, "ally": a}
+	return best
+
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	e.cool = float(e.cool) - dt
@@ -488,8 +537,9 @@ func step_enemy(e: Dictionary, dt: float):
 	e.moving = false
 	if dead:
 		return
+	var tg := target_of(e)
 	if e.state == "patrol":
-		if sees(e) or alarm:
+		if not tg.is_empty() or alarm:
 			e.state = "fight"
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			alert_near(e.p, 220.0)
@@ -501,13 +551,17 @@ func step_enemy(e: Dictionary, dt: float):
 				e.wait = rng.randf_range(2.0, 5.0)
 			walk_to(e, e.to, float(foe.speed) * 0.5, dt)
 			return
-	var d: Vector2 = player.p - e.p
-	var see := sees(e)
+	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
+	var d: Vector2 = tp - e.p
+	var see := not tg.is_empty()
 	if melee:
-		walk_to(e, player.p, float(foe.speed), dt)
+		walk_to(e, tp, float(foe.speed), dt)
 		if d.length() < float(foe.range) + 6.0 and float(e.cool) <= 0.0:
 			e.cool = 0.8
-			hurt_player(float(e.dmg), e.p)
+			if not tg.is_empty() and tg.ally != null:
+				hurt_ally(tg.ally, float(e.dmg), e.p)
+			else:
+				hurt_player(float(e.dmg), e.p)
 		return
 	e.flank = float(e.flank) - dt
 	# pick a spot: behind cover from you, or a flank now and then
@@ -525,6 +579,96 @@ func step_enemy(e: Dictionary, dt: float):
 	walk_to(e, e.to, float(foe.speed), dt)
 	if see:
 		e.face = d.angle()
+
+# ------------------------------------------------------------- hired crew
+
+func hurt_ally(a: Dictionary, dmg: float, from: Vector2):
+	if a.down:
+		return
+	a.hp = float(a.hp) - dmg * cover_mult(a.p, from)
+	if float(a.hp) <= 0.0:
+		a.hp = 0.0
+		a.down = true
+		a.moving = false
+		sparks.append({"p": a.p, "t": 0.6, "col": Color(1.0, 0.3, 0.3)})
+		g.notify("%s is down: get to them and press E to revive" % str(a.name), Color("#ff8a4a"))
+
+func revive(a: Dictionary):
+	a.down = false
+	a.hp = float(a.max_hp) * REVIVE_HP
+	sparks.append({"p": a.p, "t": 0.5, "col": Color(0.4, 1.0, 0.5)})
+	if g.get("roles") != null:
+		g.roles.st().revives = int(g.roles.st().revives) + 1
+	g.notify("%s is back on their feet" % str(a.name), Color("#8fe07a"))
+
+func downed() -> int:
+	var n := 0
+	for a in allies:
+		if a.down:
+			n += 1
+	return n
+
+## The closest living guard a crew member at p can see and reach.
+func ally_target(p: Vector2) -> Dictionary:
+	var best := {}
+	var bd := ALLY_RANGE
+	for e in enemies:
+		if e.dead:
+			continue
+		var d: float = e.p.distance_to(p)
+		if d < bd and los(p, e.p):
+			bd = d
+			best = e
+	return best
+
+## Cover near you, on the side away from the threat.
+func ally_cover(a: Dictionary, from: Vector2) -> Vector2:
+	var best: Vector2 = a.p
+	var bd := 200.0
+	for c in covers:
+		var cc: Vector2 = c.get_center()
+		var dd: float = cc.distance_to(a.p) + cc.distance_to(player.p) * 0.5
+		if dd < bd:
+			var away: Vector2 = (cc - from).normalized()
+			var spot: Vector2 = cc + away * (maxf(c.size.x, c.size.y) * 0.5 + 12.0)
+			if not blocked(spot, 6.0) and spot.distance_to(player.p) < 220.0:
+				bd = dd
+				best = spot
+	return best
+
+## Crew follow you in a loose fan, take cover and shoot what they see.
+func step_allies(dt: float):
+	for a in allies:
+		if a.down:
+			continue
+		a.cool = float(a.cool) - dt
+		a.moving = false
+		var e := ally_target(a.p)
+		var to: Vector2 = a.to
+		if not e.is_empty():
+			a.face = (e.p - a.p).angle()
+			if cover_mult(a.p, e.p) >= 1.0 and a.to.distance_to(a.p) < 6.0:
+				a.to = ally_cover(a, e.p)
+			to = a.to
+			if float(a.cool) <= 0.0:
+				a.cool = 1.0 / ALLY_RATE * rng.randf_range(0.8, 1.3)
+				var ang: float = (e.p - a.p).angle() + rng.randf_range(-0.1, 0.1)
+				bullets.append({"p": a.p + Vector2.from_angle(ang) * 12.0, "v": Vector2.from_angle(ang) * BULLET_SPEED, "dmg": ALLY_DMG, "player": true,
+					"from": a.p, "life": ALLY_RANGE / BULLET_SPEED, "col": Color("#8fd8ff")})
+				if e.state == "patrol":
+					e.state = "fight"
+		else:
+			var side := (float(int(a.slot) % 2) * 2.0 - 1.0) * (0.5 + 0.35 * float(int(a.slot) / 2))
+			to = player.p + Vector2.from_angle(float(player.face) + PI + side) * (ALLY_FOLLOW + 14.0 * float(int(a.slot) / 2))
+			a.to = to
+		var d: Vector2 = to - a.p
+		if d.length() > 6.0 and (not e.is_empty() or a.p.distance_to(player.p) > ALLY_FOLLOW * 0.7):
+			var np := move(a.p, d.normalized() * minf(ALLY_SPEED * dt, d.length()), 6.0)
+			a.walk = float(a.walk) + np.distance_to(a.p)
+			a.moving = np.distance_to(a.p) > 0.01
+			if e.is_empty():
+				a.face = d.angle()
+			a.p = np
 
 func walk_to(e: Dictionary, to: Vector2, sp: float, dt: float):
 	var d: Vector2 = to - e.p
@@ -586,12 +730,18 @@ func step_bullets(dt: float):
 		if b.player:
 			for e in enemies:
 				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
-					hurt_enemy(e, float(b.dmg), player.p)
+					hurt_enemy(e, float(b.dmg), b.get("from", player.p))
 					b.life = -1.0
 					break
-		elif Geometry2D.get_closest_point_to_segment(player.p, b.p, np).distance_to(player.p) < 9.0:
-			hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0)
-			b.life = -1.0
+		else:
+			for a in allies:
+				if not a.down and Geometry2D.get_closest_point_to_segment(a.p, b.p, np).distance_to(a.p) < 9.0:
+					hurt_ally(a, float(b.dmg), b.p - b.v.normalized() * 200.0)
+					b.life = -1.0
+					break
+			if float(b.life) > 0.0 and Geometry2D.get_closest_point_to_segment(player.p, b.p, np).distance_to(player.p) < 9.0:
+				hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0)
+				b.life = -1.0
 		b.p = np
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
 
@@ -658,6 +808,12 @@ func update_near():
 	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
 		near = {"kind": "crew"}
 		prompt = "[E] Free the crew"
+		return
+	for a in allies:
+		if a.down and p.distance_to(a.p) < REVIVE_R:
+			near = {"kind": "revive", "a": a}
+			prompt = "[E] Revive %s" % str(a.name)
+			return
 
 func interact():
 	if near == null:
@@ -676,6 +832,8 @@ func interact():
 		"crew":
 			crew.following = true
 			g.notify("The crew is following you: get them to the airlock", Color("#8fe07a"))
+		"revive":
+			revive(near.a)
 
 ## Taking the prize trips the alarm: everyone hunts you and more arrive.
 func raise_alarm():
@@ -733,6 +891,9 @@ func leave():
 	if leaving:
 		return
 	var note := ""
+	if g.get("roles") != null:
+		g.roles.squad_back(downed(), objective.done)
+		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -788,6 +949,9 @@ func draw_room(v):
 	if not crew.is_empty():
 		var cm := "vx_chr_crew"
 		v.put(cm, crew.p, crew.face, 1.0, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1)
+	for a in allies:
+		if visible_at(a.p, 30.0):
+			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), 0.0, a.p.y + 0.1)
 	if not dead:
 		var pose := "aim"
 		if player.moving and float(player.roll) <= 0.0:
@@ -818,6 +982,7 @@ func draw_fx():
 		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
 	for s in sparks:
 		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
+	draw_ally_fx(lift)
 	if player.aim and not dead:
 		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
@@ -825,6 +990,20 @@ func draw_fx():
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+
+func draw_ally_fx(lift: Vector2):
+	for a in allies:
+		if not visible_at(a.p, 20.0):
+			continue
+		var top: Vector2 = a.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
+		if a.down:
+			var c: Vector2 = a.p + lift * 0.5
+			var k := 4.0 + sin(t * 6.0)
+			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
+			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
+		elif float(a.hp) < float(a.max_hp):
+			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
+			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(a.hp) / float(a.max_hp), 2.5)), Color(0.4, 0.9, 1.0))
 
 func draw_hud():
 	var UI = g.ui
@@ -849,6 +1028,8 @@ func draw_hud():
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	hud.draw_string(font, Vector2(x, y + 32), "%s   %s" % [g.personal.gun_name(gd), ammo], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rc)
 	hud.draw_string(font, Vector2(x, y + 50), "Health shots %d  ·  Q heal  ·  Space roll  ·  R reload  ·  RMB aim  ·  1-5 guns" % int(g.personal.st().medpens), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	if not allies.is_empty():
+		hud.draw_string(font, Vector2(20, 68), "Crew %d/%d standing" % [allies.size() - downed(), allies.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8fd8ff") if downed() == 0 else Color("#ffb347"))
 	if prompt != "":
 		hud.draw_string(font, Vector2(vs.x * 0.5 - 140, vs.y * 0.5 + 70), prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	# crosshair

@@ -304,6 +304,11 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
 	if hit(wi, t, amt):
+		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
+		if int(t.get("bounty", -1)) >= 0 and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
+			t.hp = 1.0
+			disable(t)
+			return false
 		t.by_player = true
 		if lawful_victim and g.get("law") != null:
 			g.law.report("police_kill" if t.get("police", false) else "murder", wi, t.p, {"victim": str(t.fac)})
@@ -311,11 +316,15 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		return true
 	var c := cls(str(t.cls))
 	if not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < max_hp(str(t.fac), str(t.cls)) * 0.3 and randf() < 0.004 * amt:
-		t.disabled = true
-		t.tid = -1
-		t.sh = 0.0
-		g.notify("%s disabled: fly over it to strip it" % str(c.name), Color("#ffd27a"))
+		disable(t)
 	return false
+
+func disable(t: Dictionary):
+	t.disabled = true
+	t.tid = -1
+	t.sh = 0.0
+	var take: bool = int(t.get("bounty", -1)) >= 0 and g.get("merc") != null and g.merc.cells() > 0
+	g.notify("%s disabled: fly over it to %s" % [str(cls(str(t.cls)).name), "take them prisoner" if take else "strip it"], Color("#ffd27a"))
 
 func enemies_present(wi: int, fac := "you") -> bool:
 	for s in g.S.worlds[wi].get("warships", []):
@@ -638,6 +647,8 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 	# your own ship is fair game when it comes close (site defenders and
 	# ambushers see further and come looking)
 	var sight := 750.0 if s.get("aggro", false) else 500.0
+	if g.get("pilot") != null:
+		sight *= g.pilot.signature()   # low-signature hulls are seen later
 	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
 		if s.p.distance_to(g.S.player) > reach(s) * 0.8:
@@ -831,7 +842,10 @@ func step_wrecks(wi: int, dt: float):
 				if wi == int(g.S.current):
 					g.notify("Recovered %s CR from a lost %s" % [g.fmt(back), cls(str(x.cls)).name], Color("#8fe07a"))
 		elif wi == int(g.S.current) and g.S.player.distance_to(x.p) < 70.0:
-			salvage(wi, x)
+			if g.get("salvage") == null or g.salvage.can_salvage():
+				salvage(wi, x)
+			else:
+				g.salvage.warn_no_gear()
 		elif float(x.t) > 900.0:
 			wrecks.erase(x)
 
@@ -840,6 +854,8 @@ func salvage(wi: int, x: Dictionary):
 	w.wrecks.erase(x)
 	var c := cls(str(x.cls))
 	var mult := 1.5 if has_tech("rust_salvage") else 1.0
+	if g.get("salvage") != null:
+		mult *= g.salvage.rating()   # the Scrapjaw strips far more than other hulls
 	g.earn(float(c.cost) * 0.2 * mult)
 	for i in c.mats:
 		var n := int(round(int(c.mats[i]) * 0.3 * mult))
@@ -911,11 +927,10 @@ func offline(t: float, earned: float) -> Dictionary:
 const RELAUNCH := 8.0
 
 func flag_size() -> String:
-	var m := float(g.db.hull(int(g.S.hull_id)).mass)
-	return "small" if m < 15.0 else ("light" if m < 30.0 else ("medium" if m < 60.0 else ("heavy" if m < 100.0 else "capital")))
+	return {"S": "small", "M": "light", "L": "medium", "XL": "heavy", "X": "capital"}.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), "light")
 
 func flag_max() -> float:
-	return 120.0 + 12.0 * float(g.db.hull(int(g.S.hull_id)).mass)
+	return 240.0 * float(g.db.hull(int(g.S.hull_id)).hp) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "hull")
 
 func flag_hp() -> float:
 	return float(g.S.get("flag_hp", flag_max()))
@@ -949,6 +964,14 @@ func hit_player(amt: float, from: String, at := Vector2.INF):
 	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
 	alert("Drone link lost to the %s: relaunching a replacement (%s CR)" % [g.factions.def(from).short, g.fmt(fee)], Color("#ff6b4a"))
 
+## Damage per second of your crewed turrets against a class: each turret's
+## gun times its crew's aim (idle turrets add nothing).
+func turret_dps(cls: String) -> float:
+	var t := 0.0
+	for c in g.pilot.turret_crew():
+		t += g.ship.gun_dps([c.size], cls) * float(c.aim)
+	return t
+
 ## Per frame on the current planet: relaunch timer, hull recovery, and your
 ## weapon turning on enemy warships while you hold fire.
 func step_player(wi: int, dt: float, trigger: bool):
@@ -960,11 +983,29 @@ func step_player(wi: int, dt: float, trigger: bool):
 			g.notify("Insurance claim approved: your replacement ship is ready", Color("#8fe07a"))
 		return
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
-	if float(g.S.flag_calm) > 5.0 and flag_hp() < flag_max():
-		g.S.flag_hp = minf(flag_max(), flag_hp() + flag_max() * 0.05 * dt)
+	# the hull patches itself up in flight, but not its structural damage
+	var cap: float = g.damage.hull_cap() if g.get("damage") != null else flag_max()
+	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap:
+		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
+	var w: Dictionary = g.S.worlds[wi]
+	# crewed turrets (companion bots, rented robot pilots) fire on their own
+	if g.get("pilot") != null and g.pilot.crewed():
+		var foe: Dictionary = {}
+		var fd := 320.0 * 320.0
+		for s in w.get("warships", []):
+			if foe_of_player(s) and g.pilot.targetable(s):
+				var d2: float = s.p.distance_squared_to(g.S.player)
+				if d2 < fd:
+					fd = d2
+					foe = s
+		if not foe.is_empty():
+			player_damage(wi, foe, turret_dps(str(foe.cls)) * dt)
+			if int(g.time * 6.0) % 2 == 0:
+				g.add_beam(g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
 	if not trigger:
 		return
-	var w: Dictionary = g.S.worlds[wi]
+	if g.get("damage") != null and g.damage.guns_offline():
+		return
 	var best: Dictionary = {}
 	var bd := 300.0 * 300.0
 	for s in w.get("warships", []):
@@ -975,7 +1016,9 @@ func step_player(wi: int, dt: float, trigger: bool):
 				best = s
 	if best.is_empty():
 		return
-	var dmg := float(g.ship.st.get("dmg", 10.0)) * 0.6
+	var dmg: float = g.ship.gun_dps(g.ship.guns(), str(best.cls))
+	if dmg <= 0.0:
+		dmg = float(g.ship.st.get("dmg", 10.0)) * 0.3   # mining beam only
 	if g.get("pilot") != null:
 		dmg *= g.pilot.weapon_mult()
 	player_damage(wi, best, dmg * dt)

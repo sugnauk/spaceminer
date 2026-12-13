@@ -1996,12 +1996,17 @@ func test_autoplay():
 	var eq_slot := "cargo"
 	var auto_check := -1.0
 	var earned_at_check := 0.0
+	# rocks are solid: like a player, the bot slides round one it is pinned
+	# against and gives up on loose ore it can't reach behind it
+	var stuck_t := 0.0
+	var unstick_t := 0.0
+	var skip: Array = []
 	while t < 1500.0:
 		t += dt
 		var st: Dictionary = g.ship.st
 		var full: bool = g.total(g.S.cargo) >= int(st.cap)
 		var target: Vector2
-		var loose: Dictionary = g.rocks.nearest(0, g.S.player, 600.0, Callable(), true)
+		var loose: Dictionary = g.rocks.nearest(0, g.S.player, 600.0, func(o): return not skip.any(func(x): return is_same(x, o)), true)
 		if full:
 			target = Vector2.ZERO
 		elif not loose.is_empty():
@@ -2013,6 +2018,18 @@ func test_autoplay():
 		var dir := to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO
 		if auto_check >= 0.0:
 			dir = Vector2.ZERO
+		if dir != Vector2.ZERO and (g.S.velocity as Vector2).length() < 25.0 and unstick_t <= 0.0:
+			stuck_t += dt
+		else:
+			stuck_t = 0.0
+		if stuck_t > 1.5:
+			stuck_t = 0.0
+			unstick_t = 1.0
+			if not loose.is_empty():
+				skip.append(loose)
+		if unstick_t > 0.0:
+			unstick_t -= dt
+			dir = dir.rotated(PI * 0.5)
 		g.input_dir = dir
 		g.bot_fire = not full and loose.is_empty() and auto_check < 0.0
 		if dir != Vector2.ZERO:

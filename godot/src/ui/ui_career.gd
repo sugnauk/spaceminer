@@ -102,7 +102,24 @@ func build_career(body: VBoxContainer):
 	body.add_child(ui.wrap_lbl("Power: 1 weapons, 2 shields, 3 engines, 4 balance. 5 fires a missile once the lock ring turns red, 6 drops flares, 7 toggles weapons free (firing on lawful ships is a crime), 8 pings the scanner.", 8, ui.C_DIM, 620))
 	var rc: float = pl.repair_cost()
 	if rc > 0.0:
-		body.add_child(ui.btn("Repair subsystems: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+		body.add_child(ui.btn("Full station repair: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+		body.add_child(ui.wrap_lbl("Or walk to the damage aboard your ship in the hangar and fix each spot yourself for 60% of its share.", 8, ui.C_DIM, 620))
+	var hid := int(g.S.hull_id)
+	var hn: String = g.db.hull(hid).name
+	if g.purchases.insured(hid):
+		body.add_child(ui.lbl("%s: insured. The stock-up (missiles, flares, cargo, crew) is still lost if it goes down." % hn, 8, ui.C_DIM))
+	else:
+		body.add_child(ui.btn("Insure the %s: %s CR (lost for good if destroyed uninsured)" % [hn, g.fmt(g.purchases.insure_fee(hid))], func(): g.purchases.insure(hid); ui.refresh(), not g.fuel.at_station(), "Dock at a station to buy insurance", 8))
+	if not g.ship.guns(true).is_empty():
+		var idle := 0
+		for c in pl.turret_crew():
+			if str(c.by) == "idle":
+				idle += 1
+		if pl.rented():
+			body.add_child(ui.lbl("Robot pilots are manning your other turrets until you dock", 8, ui.C_CYAN))
+		elif idle > 0:
+			body.add_child(ui.btn("Rent robot turret pilots for %d turret%s: %s CR (until you next dock)" % [idle, "" if idle == 1 else "s", g.fmt(g.ship.crew_fee())], func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
+	build_companions(body)
 	body.add_child(ui.lbl("Deaths %d  //  sites cleared %d" % [int(pl.st().deaths), int(pl.st().get("sites_cleared", 0))], 8, ui.C_DIM))
 	body.add_child(ui.header("Law"))
 	var any := false
@@ -120,13 +137,15 @@ func build_career(body: VBoxContainer):
 	var cb = g.contraband
 	if cb.total() > 0:
 		body.add_child(ui.header("Contraband"))
-		for where in ["hold", "hidden"]:
+		for where in ["hold", "hidden", "ghost"]:
 			for k in cb.st()[where]:
-				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), "shielded" if where == "hidden" else "open hold"], 8, ui.C_TEXT))
+				var wn: String = {"hidden": "shielded", "ghost": "hidden hold" if cb.hidden_hold_cap() > 0 else "hidden hold, but this ship has none: scans see it"}.get(where, "open hold")
+				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), wn], 8, ui.C_TEXT))
 		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, ui.C_DIM))
 	build_plots(body)
 	build_merc(body)
-	for extra in ["base", "plots", "salvage", "explore", "merc"]:
+	build_roles(body)
+	for extra in ["base", "plots", "salvage", "explore", "merc", "roles"]:
 		var mod = g.get(extra)
 		if mod != null and mod.has_method("career_lines"):
 			var lines: Array = mod.career_lines()
@@ -134,6 +153,53 @@ func build_career(body: VBoxContainer):
 				body.add_child(ui.header(str(lines[0])))
 				for i in range(1, lines.size()):
 					body.add_child(ui.lbl(str(lines[i]), 8, ui.C_TEXT))
+
+## Companion bots: your follower on foot, turret crew and aim chips.
+func build_companions(body: VBoxContainer):
+	var ui = g.ui
+	var cm = g.companions
+	if cm == null:
+		return
+	body.add_child(ui.header("Companions  %d/%d" % [cm.owned().size(), cm.MAX_BOTS]))
+	if cm.owned().is_empty():
+		body.add_child(ui.wrap_lbl("Companion bots follow you on foot and crew a turret for free. Buy one at BOLT & BEEP on any station's Promenade (Tink %s, Rollo %s, Glim %s CR)." % [g.fmt(cm.KINDS.tink.price), g.fmt(cm.KINDS.rollo.price), g.fmt(cm.KINDS.glim.price)], 8, ui.C_DIM, 620))
+		return
+	var ts: Array = g.ship.guns(true)
+	var tm: Array = cm.turret_map()
+	var crew: Array = g.pilot.turret_crew()
+	if not ts.is_empty():
+		var parts: Array = []
+		for i in range(ts.size()):
+			var who := "idle"
+			if int(tm[i]) >= 0:
+				who = str(cm.by_id(int(tm[i])).name)
+			elif str(crew[i].by) == "rent":
+				who = "rented"
+			parts.append("%d %s: %s" % [i + 1, str(ts[i]), who])
+		body.add_child(ui.lbl("Turrets  //  " + "   ".join(parts), 8, ui.C_TEXT))
+	else:
+		body.add_child(ui.lbl("This ship has no turrets for your bots to crew.", 8, ui.C_DIM))
+	for b in cm.owned():
+		var bid := int(b.id)
+		var nm: Label = ui.lbl("%s  (%s)" % [str(b.name), str(cm.kind_of(b).get("name", ""))], 8, ui.C_CYAN if bid == int(cm.st().active) else ui.C_TEXT)
+		nm.custom_minimum_size.x = 130
+		var inf: Label = ui.lbl(cm.status(b), 8, ui.C_DIM)
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row: HBoxContainer = ui.hbox([nm, inf])
+		var act: bool = bid == int(cm.st().active)
+		row.add_child(ui.btn("Following" if act else "Follow me", func(): cm.set_active(bid); ui.refresh(), act, "Your active follower on foot", 8))
+		var slot: int = cm.crewing(b)
+		if slot >= 0:
+			row.add_child(ui.btn("Leave turret", func(): cm.unassign(bid); ui.refresh(), false, "", 8))
+		else:
+			row.add_child(ui.btn("Crew a turret", func(): cm.assign(bid); ui.refresh(), ts.is_empty() or cm.free_turrets().is_empty(), "Crews a free turret on this ship for good", 8))
+		var cp: float = cm.chip_price(b)
+		row.add_child(ui.btn("Aim chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Aim maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "+10% turret aim", 8))
+		body.add_child(row)
+	var fn := "Nobody"
+	if not cm.active().is_empty():
+		fn = str(cm.active().name)
+	body.add_child(ui.btn("Stop following (%s)" % fn, func(): cm.set_active(-1); ui.refresh(), cm.active().is_empty(), "No bot follows you on foot", 8))
 
 func build_plots(body: VBoxContainer):
 	var ui = g.ui
@@ -193,3 +259,21 @@ func build_merc(body: VBoxContainer):
 	body.add_child(ui.hbox([ui.lbl("Wingmen %d/%d  (%s CR a minute each)" % [mc.st().wing.size(), mc.WING_MAX, g.fmt(mc.WING_WAGE)], 8, ui.C_TEXT),
 		ui.btn("Hire: %s CR" % g.fmt(mc.WING_HIRE), func(): mc.hire_wingman(), full or float(g.S.credits) < mc.WING_HIRE, "", 8),
 		ui.btn("Dismiss", func(): mc.dismiss_wingmen(), mc.st().wing.is_empty(), "", 8)]))
+
+## Dropship crew (Harrow) and rescue calls (pay more in a Lifeline).
+func build_roles(body: VBoxContainer):
+	var ui = g.ui
+	var rl = g.roles
+	var wi := int(g.S.current)
+	body.add_child(ui.header("Dropship crew"))
+	body.add_child(ui.wrap_lbl("A ship with a crew bay (the Harrow seats %d) brings hired crew into on-foot contracts. They follow you, take cover and shoot; revive anyone who goes down with E. %s CR each per mission." % [4, g.fmt(rl.SQUAD_FEE)], 8, ui.C_DIM, 620))
+	var lock: String = rl.hire_lock()
+	body.add_child(ui.hbox([ui.lbl("Crew %d/%d" % [rl.squad().size(), rl.seats()], 8, ui.C_TEXT),
+		ui.btn("Hire: %s CR" % g.fmt(rl.SQUAD_FEE), func(): rl.hire(); ui.refresh(), lock != "", lock, 8)]))
+	body.add_child(ui.header("Rescue calls"))
+	body.add_child(ui.wrap_lbl("Pick up stranded pilots and escape pods, then dock at any station to deliver them. A ship with a med bay (the Lifeline) earns %d%% more." % int((rl.LIFELINE_BONUS - 1.0) * 100.0), 8, ui.C_DIM, 620))
+	if g.fuel.at_station():
+		for o in rl.offers(wi):
+			body.add_child(ui.hbox([ui.lbl(rl.describe(o).left(1).to_upper() + rl.describe(o).substr(1), 8, ui.C_TEXT), ui.btn("Accept", func(): rl.accept(int(o.id)); ui.refresh(), false, "", 8)]))
+	else:
+		body.add_child(ui.lbl("Dock at a station to see its rescue calls.", 8, ui.C_DIM))

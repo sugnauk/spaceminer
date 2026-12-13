@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_med_bed",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 30,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -11.25
+   ],
+   [
+    -9.75,
+    18.75
+   ]
+  ]
+ },
+ "parts": {}
+}

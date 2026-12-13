@@ -780,17 +780,9 @@ def seeker():
     return m
 
 
-MODELS = {
-    "vx_ship_sparrow": sparrow,
-    "vx_ship_pilgrim": pilgrim,
-    "vx_ship_nomad": nomad,
-    "vx_ship_packhorse": packhorse,
-    "vx_ship_kestrel": kestrel,
-    "vx_ship_forge": forge,
-    "vx_ship_tender": tender,
-    "vx_ship_lodestar": lodestar,
-    "vx_ship_seeker": seeker,
-}
+# v0.24: every hull here is superseded by the brand_*.py scripts (see BRANDS.md).
+# The builders are kept for reference; nothing is exported from this file.
+MODELS = {}
 
 
 def main(args):

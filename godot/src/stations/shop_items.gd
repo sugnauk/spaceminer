@@ -8,12 +8,15 @@ extends RefCounted
 ##
 ## Upper floor, the Promenade (the fun stuff): style quarter (barber,
 ## clothes with the wardrobe mirror), the armoury (armour, helmets, guns,
-## pharmacy), the food court and the contract office.
+## pharmacy), the food court, the contract office and BOLT & BEEP, the
+## companion bot shop (v0.24, east end beside the stairs).
 ## Lower floor, Industrial Row (the serious stuff): ship upgrades, mining
 ## tools and ship systems, the shipyard, drones, station kits, hauler hire.
 ##
 ## Each system's culture (galaxy.culture) changes what some shops carry and
 ## their prices; see stock().
+
+const Refit := preload("res://src/core/refit.gd")
 
 ## Sectors: name and the colour shops in it are carpeted and signed in.
 const SECTORS := [
@@ -39,6 +42,7 @@ const ZONES := [
 	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and tea", "sector": 2, "floor": "up", "row": "s", "col": 12, "front": "awning"},
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "up", "row": "s", "col": 28, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "up", "row": "s", "col": 36, "front": "neon"},
+	{"id": "bots", "name": "BOLT & BEEP", "sub": "Companion bots", "sector": 4, "floor": "up", "row": "s", "col": 48, "front": "neon"},
 	# --- Industrial Row (lower floor)
 	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "down", "row": "n", "col": 4, "front": "arch"},
 	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "down", "row": "n", "col": 12, "front": "arch"},
@@ -107,11 +111,21 @@ func stock(zone: String) -> Array:
 				if g.db.data.EQUIPMENT.has(s):
 					out.append({"kind": "equipment", "key": s})
 		"yard":
-			var n := 0
+			# v0.24: the cheapest hull you don't own from each of the six
+			# makers (collaborations count for their first-named maker);
+			# the shipyard window [B] lists all 26
+			var picks := {}
 			for i in range(g.db.data.HULLS.size()):
-				if not g.S.hull_owned.has(i) and n < 6:
-					out.append({"kind": "hull", "key": i})
-					n += 1
+				if g.S.hull_owned.has(i):
+					continue
+				var h: Dictionary = g.db.hull(i)
+				var mk := str(h.get("brand", "")).split(" ")[0]
+				if not picks.has(mk) or float(h.price) < float(g.db.hull(int(picks[mk])).price):
+					picks[mk] = i
+			var ids: Array = picks.values()
+			ids.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
+			for i in ids.slice(0, 6):
+				out.append({"kind": "hull", "key": int(i)})
 		"fleet":
 			for i in range(mini(6, g.db.data.UNITS.size())):
 				out.append({"kind": "unit", "key": i})
@@ -159,6 +173,12 @@ func stock(zone: String) -> Array:
 			out.append({"kind": "missions", "key": "illegal"})
 		"haulers":
 			out.append({"kind": "hauler", "key": ""})
+		"bots":
+			var cm = g.get("companions")
+			if cm != null:
+				for k in cm.ORDER:
+					out.append({"kind": "bot", "key": k})
+				out.append({"kind": "botchip", "key": ""})
 		"ordnance":
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
@@ -238,7 +258,9 @@ func info(item: Dictionary) -> Dictionary:
 			var i := int(item.key)
 			var h: Dictionary = g.db.hull(i)
 			d.name = str(h.name)
-			d.desc = "%s, tier %d. %s" % [h.get("role", "Hull"), int(h.tier), h.get("desc", "")]
+			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insurance %s CR." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
+				Refit.loadout_text(h), int(240.0 * float(h.get("hp", 1.0))), int(60.0 * float(h.get("shield", 1.0))), int(h.get("cargo", 10)), int(200.0 * float(h.get("spd", 1.0))),
+				(" " + str(h.gear) + "." if str(h.get("gear", "")) != "" else ""), g.fmt(g.purchases.insure_fee(i))]
 			d.price = float(g.hull_cost(i))
 			d.lock = g.hull_lock(i)
 			d.model = "vx_ship_" + str(h.key)
@@ -307,7 +329,10 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = "Health shot"
 			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.MEDPEN_HEAL), int(p.st().medpens), p.MEDPEN_MAX]
 			d.price = float(p.MEDPEN_PRICE) * markup("medpen")
-			if int(p.st().medpens) >= p.MEDPEN_MAX:
+			var gr = g.get("gear")
+			if gr != null and int(p.st().medpens) >= p.MEDPEN_MAX:
+				d.desc += " Spares go in your ship's med station (%d of %d)." % [int(gr.st().medcab), int(gr.capacity().meds)]
+			if (gr == null and int(p.st().medpens) >= p.MEDPEN_MAX) or (gr != null and not gr.medpen_room()):
 				d.lock = "Pockets full"
 			d.model = "vx_holo_fuel"
 			d.scale = -10.0
@@ -317,6 +342,9 @@ func info(item: Dictionary) -> Dictionary:
 			d.desc = "+%d health on foot for %d minutes." % [int(f.hp), int(f.mins)]
 			d.price = float(f.get("price", 0)) * markup("food")
 			d.verb = "Eat"
+			if g.get("gear") != null and float(p.st().fed) > 0.0:
+				d.desc += " You've eaten: it's packed to take away (pouch, then your ship's fridge)."
+				d.verb = "Take away"
 			d.model = "vx_holo_refine"
 			d.scale = -10.0
 		"wardrobe":
@@ -340,6 +368,27 @@ func info(item: Dictionary) -> Dictionary:
 			d.lock = g.base.hauler_lock()
 			d.model = "vx_holo_cargo"
 			d.verb = "Hire"
+		"bot":
+			var cm = g.companions
+			var bk: Dictionary = cm.KINDS.get(str(item.key), {})
+			d.name = str(bk.get("name", item.key)) + " companion bot"
+			d.desc = str(bk.get("desc", "")) + " Follows you on foot and crews a turret for free (aim %d%%, chips raise it). You own %d of %d." % [int(cm.AIM_BASE * 100.0), cm.owned().size(), cm.MAX_BOTS]
+			d.price = float(bk.get("price", 0.0))
+			d.lock = cm.buy_lock(str(item.key))
+			d.model = str(bk.get("model", ""))
+			d.scale = 1.0
+		"botchip":
+			var cm2 = g.companions
+			var tb: Dictionary = chip_target()
+			d.name = "Turret aim chip"
+			d.model = "vx_holo_range"
+			d.scale = -10.0
+			if tb.is_empty():
+				d.desc = "+10% turret aim for a companion bot (two chips each)."
+				d.lock = "You have no bots" if cm2.owned().is_empty() else "Every bot has both chips"
+			else:
+				d.desc = "+10%% turret aim for %s (now %d%%). Two chips per bot." % [str(tb.name), int(round(cm2.aim(tb) * 100.0))]
+				d.price = cm2.chip_price(tb)
 		"missile":
 			d.name = "Missile"
 			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)
@@ -357,6 +406,20 @@ func info(item: Dictionary) -> Dictionary:
 	if d.lock == "" and not d.owned and not g.industry.can_pay(d.price, {}):
 		d["short"] = true
 	return d
+
+## The bot an aim chip bought here goes to: your follower, else the first
+## bot with a chip slot left.
+func chip_target() -> Dictionary:
+	var cm = g.get("companions")
+	if cm == null:
+		return {}
+	var a: Dictionary = cm.active()
+	if not a.is_empty() and cm.chip_price(a) > 0.0:
+		return a
+	for b in cm.owned():
+		if cm.chip_price(b) > 0.0:
+			return b
+	return {}
 
 func buy(item: Dictionary) -> bool:
 	if _trade_has(item):
@@ -378,11 +441,16 @@ func buy(item: Dictionary) -> bool:
 		"gun":
 			return p.buy_gun(str(item.key))
 		"medpen":
-			return p.buy_medpen()
+			return g.gear.buy_medpen() if g.get("gear") != null else p.buy_medpen()
 		"food":
-			return p.eat(str(item.key))
+			return g.gear.buy_food(str(item.key)) if g.get("gear") != null else p.eat(str(item.key))
 		"hauler":
 			return g.base.call_hauler(false)
+		"bot":
+			return g.companions.buy(str(item.key))
+		"botchip":
+			var tb: Dictionary = chip_target()
+			return not tb.is_empty() and g.companions.buy_chip(int(tb.id))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false

@@ -1,0 +1,58 @@
+# Ship brands and the v0.24 hull rework
+
+Approved by Angus (the project owner). All names are our own; never use Star Citizen names or logos.
+
+## Brands
+
+| Brand | Speciality | Visual language | Palette (voxlib materials) |
+|---|---|---|---|
+| **Optimus Heavy Industries** | Mining | Chunky, industrial, hard-core. Thick armour slabs, exposed hydraulics and pistons, big cutting heads and drill mandibles, hazard chevrons, bolted plates, ore hoppers. | `opt_yellow`/`opt_yellow2` main panels, `opt_iron`/`opt_iron2` structure, `hazard`/`hazard_k` chevrons, `dark`, `pipe`, `laser` tips, amber `window` |
+| **WarTech Arms** | Combat | Military. Sharp angular wedges, layered armour plates, visible gun hardpoints and turrets, low aggressive profile, panel lines, kill-stripe. | `war_gun`/`war_gun2` hull, `war_red`/`war_red2` stripes, `gunmetal2`, `dark`, `engine` |
+| **Helix Dynamics** | Exploration, scouting, medical | Sleek, curved, clean. Gloss white with cyan trim, big canopies, sensor fins and dishes, slim nacelles. | `helix_white`/`helix_white2`, `helix_cyan`, `helix_glow` accents, `glass`, `engine` |
+| **Atlas Haulage** | Cargo, transport | Boxy, modular, practical. Container racks and cargo pods, big cargo doors, gantries, utility lights. | `atlas_green`/`atlas_green2`, `atlas_cream`/`atlas_cream2`, `steel`, `lamp_amber`, `hazard` on doors |
+| **Corvane Systems** | Drone carriers, fleet command | Layered armour plates, stately, launch bays and drone cradles on the flanks, command bridge, gold trim. | `corv_navy`/`corv_navy2`, `corv_gold`/`corv_gold2`, `white2`, `teal_glow` bay lights |
+| **Umbra Works** | Stealth (alien-derived) | Low-key and sleek. Faceted, flat, matte black, thin glowing violet seams, no clutter, hidden engines, small holds. | `umbra_black`/`umbra_black2`, `umbra_violet`, `umbra_seam` (thin lines only) |
+
+Collab ships mix both brands' language: the lead brand sets the silhouette, the partner adds its signature parts and colours.
+
+`orange`/`orange2` are the player's **repaint slot** (the game tints them): use them only for one or two small accent panels or stripes per ship, never as the main colour.
+
+## Lineup, sizes and scale
+
+Models face +x (nose right), port = +y. Ships are built at a per-class voxel size so big ships stay within texture limits; the game draws them at the scale below.
+
+| Class | Metres per voxel (game draw scale) | Ships: key, real length → target voxel length (sx) |
+|---|---|---|
+| Small | 0.18 m (1.0) | sparrow 12 m → 66, hound 14 m → 78, prospector 15 m → 84, kestrel 16 m → 90, pilgrim 17 m → 94, cutter 18 m → 100, mule 20 m → 110 |
+| M | 0.27 m (1.5) | seeker 26 m → 96, ghostrunner 26 m → 96, nomad 28 m → 104, lifeline 28 m → 104, wraith 30 m → 110, halberd 30 m → 110, eclipse 32 m → 118, scrapjaw 32 m → 118, packhorse 34 m → 126, lodestar 38 m → 140 |
+| L | 0.45 m (2.5) | harrow 45 m → 100, forge 48 m → 106, tender 55 m → 122, dreadminer 62 m → 138, paragon 65 m → 144 |
+| XL | 0.72 m (4.0) | bastion 85 m → 118, monarch 100 m → 139, leviathan 110 m → 153 |
+| External dock | 1.08 m (6.0) | worldbreaker 160 m → 148 |
+
+Pilot scale: a 1.8 m pilot is 10 voxels tall on a small ship, 7 on M, 4 on L, 2–3 on XL. Size canopies, hatches and ramps to that (a cockpit canopy about 2.5–3 m wide). Width is usually 0.4–0.7 × length; keep height (sz) ≤ 44.
+
+**Hard limit:** `sx * (sz + 1) <= 16384` (texture width). Check it.
+
+Hull ownership and brands:
+
+- **Optimus:** prospector (entry all-rounder), cutter (small miner), forge (L heat miner), dreadminer (L capital miner), worldbreaker (external formation breaker); collabs bastion (Optimus × WarTech, XL mining fortress with real guns) and scrapjaw (Optimus × Atlas, M salvager with claws and a stripping beam).
+- **WarTech:** kestrel (small fighter), hound (small bounty hunter: fast, tracking dish, light guns), halberd (M gunship, one optional turret seat); collabs harrow (WarTech × Corvane, L dropship with a rear deploy ramp and crew benches) and paragon (WarTech × Corvane, L flagship).
+- **Helix:** sparrow (small scout), seeker (M long-range scanner), nomad (M explorer), lifeline (M medical/rescue with a med bay and rescue lights); collab eclipse (Helix × Umbra, M stealth explorer).
+- **Atlas:** mule (small cargo), packhorse (M bulk hauler, most cargo per credit), lodestar (M ore-scooping collector with a big tractor ring, smaller hold), leviathan (XL transport).
+- **Corvane:** pilgrim (small two-seat drone tender), tender (L fleet command, drone cradles), monarch (XL carrier).
+- **Umbra:** wraith (M stealth miner), ghostrunner (M smuggler, hidden hold, quiet engines).
+
+Every ship is fully flyable solo. Each one must read as unique at a glance: different silhouette, colours and signature parts. Mining ships look industrial; combat ships look military; stealth ships are low-key with small holds.
+
+## Model requirements
+
+- Output names are `vx_ship_<key>`, exported with `m.export(name, blend=not fast, preview=not fast)` as in `hulls_t13.py`.
+- Anchors (see the `hulls.py` docstring):
+  - `muzzle`: one per weapon or tool hardpoint. Small 1–2, M 2–3, L 3–4, XL 4–6 including turrets.
+  - `engine`: one per thruster bell, on the rear face.
+  - `lights`: red port, green starboard, white tail.
+  - `tractor`: under the belly.
+  - `cargo`: 6 points.
+  - New: `seat` (the pilot seat, in the cockpit) and `door` (boarding hatch or ramp foot).
+- Plenty of detail, as in the best existing hulls (`hulls_t13.py`, `hulls_t45.py`, `kit_hulls*.py`): panel seams, greebles, vents, lamps, windows, layered plating. Do not make plain boxes.
+- Review renders: `python3 art/voxel/pipeline/preview_quick.py vx_ship_<key> --m <metres per voxel>` writes `art/voxel/previews/quick/vx_ship_<key>.png`. Look at it and iterate until the ship looks great.

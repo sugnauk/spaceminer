@@ -11,6 +11,10 @@ extends RefCounted
 ##    Fly over a stash or crate to load it.
 ##  * Holds: a smuggler's hold (open: scans see it) and a shielded
 ##    compartment you buy at a station (scans miss it, except a deep scan).
+##    Smuggler hulls (the Ghostrunner, "hidden" in HULLS) also have a hidden
+##    hold no scan ever sees, deep scans included. It fills first.
+##  * Low-signature hulls ("stealth": Wraith, Eclipse, Ghostrunner) are only
+##    scanned from closer in (pilot.signature()).
 ##  * Police scans: checkpoints and police ships scan you in lawful space;
 ##    customs scan some dockings. Found goods are confiscated and reported.
 ##    Flying off before a scan finishes is evading (a crime of its own).
@@ -18,6 +22,14 @@ extends RefCounted
 ##    you sell into one market and recover over time.
 ##
 ## State: S.contraband (store). Crates and stashes in space are runtime.
+## S.contraband.ghost holds the goods in the hidden hold, {goods key: units}.
+##
+## Hidden hold API (for the cargo hold and ship screens):
+##   hidden_hold_cap() -> int    cells in the current hull's hidden hold (0 = none)
+##   hidden_hold_used() -> int   units stored there
+##   hidden_hold_room() -> int   cells free
+## Goods stay in the hidden hold when you change ships, but a hull without
+## one can't hide them: scans then treat them as open cargo.
 
 var g
 var store_key := "contraband"
@@ -59,7 +71,7 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"hold": {}, "hidden": {}, "compartment": 0, "sold": {}, "earned": 0.0, "confiscated": 0}
+	return {"hold": {}, "hidden": {}, "ghost": {}, "compartment": 0, "sold": {}, "earned": 0.0, "confiscated": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -76,16 +88,35 @@ func count(where := "hold") -> int:
 	return n
 
 func total() -> int:
-	return count("hold") + count("hidden")
+	return count("hold") + count("hidden") + count("ghost")
+
+## Hidden hold (smuggler hulls): see the API note at the top.
+## Shares the hull's hidden cells with ore and goods hidden via g.hold.
+func hidden_hold_cap() -> int:
+	var cells := int(g.db.hull(int(g.S.hull_id)).get("hidden", 0))
+	if g.get("hold") == null:
+		return cells
+	return maxi(0, cells * int(g.ship.CELL_UNITS) - g.hold.own_hidden_units())
+
+func hidden_hold_used() -> int:
+	return count("ghost")
+
+func hidden_hold_room() -> int:
+	return maxi(0, hidden_hold_cap() - hidden_hold_used())
 
 func compartment_cap() -> int:
 	return COMPARTMENT[clampi(int(st().compartment), 0, COMPARTMENT.size() - 1)]
 
-## Load goods: the shielded compartment fills first, the rest goes in the
-## open hold. Returns what fitted.
+## Load goods: the hidden hold fills first, then the shielded compartment,
+## the rest goes in the open hold. Returns what fitted.
 func add(k: String, n: int) -> int:
 	var s := st()
 	var put := 0
+	var gh := mini(n, hidden_hold_room())
+	if gh > 0:
+		s.ghost[k] = int(s.ghost.get(k, 0)) + gh
+		put += gh
+		n -= gh
 	var room_h := compartment_cap() - count("hidden")
 	var a := mini(n, maxi(0, room_h))
 	if a > 0:
@@ -165,13 +196,19 @@ func scanner_near() -> Dictionary:
 	var si: int = g.db.system_of(wi)
 	if not g.universe.lawful(si):
 		return {}
+	var r := scan_range()
 	for s in g.universe.sites(wi):
-		if str(s.kind) == "checkpoint" and (g.S.player as Vector2).distance_to(s.p) < SCAN_RANGE:
+		if str(s.kind) == "checkpoint" and (g.S.player as Vector2).distance_to(s.p) < r:
 			return {"p": s.p, "by": "checkpoint"}
 	for o in g.S.worlds[wi].get("warships", []):
-		if o.get("police", false) and o.p.distance_to(g.S.player) < SCAN_RANGE:
+		if o.get("police", false) and o.p.distance_to(g.S.player) < r:
 			return {"p": o.p, "by": "police"}
 	return {}
+
+## How close a scanner must be: shorter for low-signature hulls.
+func scan_range() -> float:
+	var sig: float = g.pilot.signature() if g.get("pilot") != null else 1.0
+	return SCAN_RANGE * sig
 
 func start_scan(from: Vector2, by: String):
 	scan_t = SCAN_TIME
@@ -185,6 +222,11 @@ func resolve_scan() -> Dictionary:
 	var s := st()
 	var wi := int(g.S.current)
 	var found: Dictionary = s.hold.duplicate()
+	# goods left in a hidden hold this hull doesn't have are in plain sight
+	if hidden_hold_cap() <= 0:
+		for k in s.ghost:
+			found[k] = int(found.get(k, 0)) + int(s.ghost[k])
+		s.ghost = {}
 	var deep: bool = g.universe.security(g.db.system_of(wi)) == "core" and rng.randf() < DEEP_SCAN
 	if deep:
 		for k in s.hidden:
@@ -242,7 +284,7 @@ func price(k: String) -> float:
 
 func sale_value() -> float:
 	var v := 0.0
-	for where in ["hold", "hidden"]:
+	for where in ["hold", "hidden", "ghost"]:
 		for k in st()[where]:
 			v += price(k) * int(st()[where][k])
 	return v
@@ -256,7 +298,7 @@ func sell_all() -> float:
 	if not s.sold.has(si):
 		s.sold[si] = {}
 	var got := 0.0
-	for where in ["hold", "hidden"]:
+	for where in ["hold", "hidden", "ghost"]:
 		for k in s[where]:
 			var n := int(s[where][k])
 			for i in range(n):
@@ -300,4 +342,4 @@ func hud_text() -> String:
 	var t := total()
 	if t <= 0:
 		return ""
-	return "CONTRABAND %d (%d hidden)" % [t, count("hidden")]
+	return "CONTRABAND %d (%d hidden)" % [t, count("hidden") + count("ghost")]

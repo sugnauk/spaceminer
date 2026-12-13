@@ -121,7 +121,10 @@ func sub_factor(k: String) -> float:
 func weapon_mult() -> float:
 	return pip_mult("wep") * sub_factor("weapons") * lerpf(0.8, 1.0, sub(("power")))
 
+## Failed engines (damage.gd) limp along at 35% thrust.
 func engine_mult() -> float:
+	if g.get("damage") != null and g.damage.engines_limp():
+		return sqrt(pip_mult("eng")) * g.damage.LIMP
 	return sqrt(pip_mult("eng")) * sub_factor("engines")
 
 # ---------------------------------------------------------------- shields
@@ -131,11 +134,25 @@ func hull_mass() -> float:
 
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
-	return (40.0 + 2.5 * hull_mass()) * sub_factor("shields")
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * sub_factor("shields")
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
 	return shield_max() if v < 0.0 else minf(v, shield_max())
+
+## Agile hulls slip part of incoming fire: a Sparrow (agility 5.8) takes
+## about 72%, a Worldbreaker (0.9) about 120%. Big guns against small hulls
+## are handled by combat.COUNTER on top of this.
+func evade() -> float:
+	return clampf(1.3 - 0.1 * float(g.db.hull(int(g.S.hull_id)).turn), 0.7, 1.2)
+
+## Low-signature hulls ("stealth" in HULLS: Wraith, Eclipse, Ghostrunner)
+## are seen from closer in: hostile ships and police scanners detect you at
+## this fraction of the usual range.
+const STEALTH_SIGNATURE := 0.55
+
+func signature() -> float:
+	return STEALTH_SIGNATURE if bool(g.db.hull(int(g.S.hull_id)).get("stealth", false)) else 1.0
 
 ## Which face an attacker at `from` hits: "f" if it is ahead of the nose.
 func face_towards(from: Vector2) -> String:
@@ -148,6 +165,7 @@ func face_towards(from: Vector2) -> String:
 func take_hit(amt: float, from: Vector2, fac: String) -> bool:
 	if g.combat.flag_down() or amt <= 0.0:
 		return false
+	amt *= evade()
 	var s := st()
 	s.calm = 0.0
 	var face := face_towards(from) if from != Vector2.INF else "f"
@@ -163,6 +181,8 @@ func take_hit(amt: float, from: Vector2, fac: String) -> bool:
 		return false
 	g.S.flag_calm = 0.0
 	g.S.flag_hp = g.combat.flag_hp() - amt
+	if g.get("damage") != null:
+		g.damage.on_hull_hit(amt)
 	# a fraction of hull damage lands on a subsystem
 	if rng.randf() < clampf(amt / 25.0, 0.05, 0.6):
 		var k: String = SUBSYSTEMS[rng.randi() % SUBSYSTEMS.size()]
@@ -200,8 +220,12 @@ func die(by: String):
 	s.sh_r = -1.0
 	for k in SUBSYSTEMS:
 		s.sub[k] = 1.0
-	s.missiles = maxi(int(s.missiles), 2)
+	# the stock-up goes down with the ship: missiles, flares, rented crew
+	s.missiles = 0
+	s.flares = 0
+	s.crew = false
 	clear_missiles()
+	var lost: String = g.purchases.lose_uninsured()
 	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": g.S.player, "wi": int(g.S.current), "by": by})
 	if g.get("law") != null and g.law.on_player_death(by):
 		return
@@ -211,7 +235,66 @@ func die(by: String):
 	g.S.player = Vector2(0, 60)
 	g.S.velocity = Vector2.ZERO
 	var who: String = g.factions.def(by).get("short", by) if by != "" else "enemy fire"
+	if lost != "":
+		g.S.relaunch = 0.0
+		g.combat.alert("Ship destroyed by %s. Your %s was not insured and is gone for good; you wake in the med bay with your %s" % [who, lost, g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"))
+		return
 	g.combat.alert("Ship destroyed by %s. You wake in the med bay; insurance claim filed (%ds, or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"))
+
+# ------------------------------------------------------- turret crew
+
+## Turret crew (v0.24): each turret is crewed by one of your companion bots
+## (its own aim, for good), by a rented robot pilot (ship.ROBOT_AIM, until
+## you next dock; rental covers only the turrets without a bot) or idle.
+## [{size, aim, by: "bot"/"rent"/"idle", bot: id}] for the current hull.
+func turret_crew() -> Array:
+	var ts: Array = g.ship.guns(true)
+	var cm = g.get("companions")
+	var bm: Array = cm.turret_map() if cm != null else []
+	var rent := bool(st().get("crew", false))
+	var out: Array = []
+	for i in range(ts.size()):
+		var bid: int = int(bm[i]) if i < bm.size() else -1
+		if bid >= 0:
+			out.append({"size": ts[i], "aim": cm.aim(cm.by_id(bid)), "by": "bot", "bot": bid})
+		elif rent:
+			out.append({"size": ts[i], "aim": g.ship.ROBOT_AIM, "by": "rent", "bot": -1})
+		else:
+			out.append({"size": ts[i], "aim": 0.0, "by": "idle", "bot": -1})
+	return out
+
+## Any turret crewed (by a bot or a rented pilot)?
+func crewed() -> bool:
+	for c in turret_crew():
+		if str(c.by) != "idle":
+			return true
+	return false
+
+## Rented pilots aboard (for the turrets without a bot)?
+func rented() -> bool:
+	return bool(st().get("crew", false))
+
+func rent_crew() -> bool:
+	if g.ship.guns(true).is_empty():
+		g.notify("This ship has no turrets to crew")
+		return false
+	if rented():
+		return false
+	var n := 0
+	for c in turret_crew():
+		if str(c.by) == "idle":
+			n += 1
+	if n == 0:
+		g.notify("Your bots already crew every turret")
+		return false
+	var fee: float = g.ship.crew_fee()
+	if float(g.S.credits) < fee:
+		g.notify("Not enough credits to rent turret pilots", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - fee
+	st().crew = true
+	g.notify("Robot pilots are manning %d turret%s until you dock (%s CR)" % [n, "" if n == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
+	return true
 
 func claim_pending() -> bool:
 	return g.combat.flag_down()
@@ -382,11 +465,15 @@ func rearm() -> float:
 		need_f -= 1
 	return spent
 
-## Subsystem repairs at a station: 400 CR for a fully wrecked one.
+## Repairs at a station: 400 CR for a fully wrecked subsystem, plus the
+## hull's structural damage (damage.gd). Fixing a spot yourself in the
+## hangar costs 60% of its share.
 func repair_cost() -> float:
 	var c := 0.0
 	for k in SUBSYSTEMS:
 		c += (1.0 - sub(k)) * 400.0
+	if g.get("damage") != null:
+		c += g.damage.hull_cost()
 	return roundf(c)
 
 func repair_all() -> bool:
@@ -396,6 +483,8 @@ func repair_all() -> bool:
 	g.S.credits = float(g.S.credits) - c
 	for k in SUBSYSTEMS:
 		st().sub[k] = 1.0
+	if g.get("damage") != null:
+		g.damage.repaired()
 	return true
 
 # ------------------------------------------------------- site encounters
@@ -489,7 +578,10 @@ func spring_ambush(wi: int):
 # ------------------------------------------------------------ disable/loot
 
 ## Strip a disabled ship you fly over: credits and parts, then it is scuttled.
+## A bounty target taken by a ship with a prisoner cell is captured instead.
 func loot(wi: int, o: Dictionary):
+	if g.get("merc") != null and g.merc.capture(wi, o):
+		return
 	if g.get("merc") != null:
 		g.merc.board(o)
 	var c: Dictionary = g.combat.cls(str(o.cls))
@@ -513,9 +605,14 @@ func step(dt: float, docked: bool):
 		s.med_wi = wi
 		if not docked_rearm:
 			docked_rearm = true
+			if rented():
+				s.crew = false
+				g.notify("Robot turret pilots signed off at the dock", Color("#8fd8ff"))
 			var spent := rearm()
-			if repair_cost() > 0.0 and repair_all():
-				g.notify("Subsystems repaired at the station", Color("#8fe07a"))
+			# v0.24: repairs are no longer automatic: walk to the damage in
+			# your hangar (cheaper) or pay for the full station repair
+			if repair_cost() > 0.0:
+				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (%s CR)" % g.fmt(repair_cost()), Color("#ffb347"))
 			if spent > 0.0:
 				g.notify("Rearmed: -%s CR" % g.fmt(spent), Color("#ffd27a"))
 	else:
@@ -525,8 +622,8 @@ func step(dt: float, docked: bool):
 		return
 	# shields recharge after a quiet spell, faster with shield pips
 	s.calm = float(s.calm) + dt
-	if float(s.calm) > SHIELD_DELAY:
-		var rate := shield_max() * 0.12 * pip_mult("shd") * dt
+	if float(s.calm) > SHIELD_DELAY and not (g.get("damage") != null and g.damage.shields_offline()):
+		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * pip_mult("shd") * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)

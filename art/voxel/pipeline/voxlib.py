@@ -118,6 +118,31 @@ MATERIALS = [
     ("green_glow", "#3cff8a", 2.2, 0),      # Rustbanner emissive
     ("green_glow_dim", "#1f9a52", 1.1, 0),
     ("plasma", "#ffd9a0", 2.8, 0),          # muzzle flash / plasma cores
+    # v0.24 ship brands (see art/voxel/pipeline/BRANDS.md)
+    ("opt_yellow", "#f2b705", 0, 0.2),      # Optimus Heavy Industries: hazard yellow
+    ("opt_yellow2", "#b88a04", 0, 0.2),
+    ("opt_iron", "#4a4d52", 0, 0.8),        # worn industrial iron
+    ("opt_iron2", "#35383c", 0, 0.8),
+    ("war_gun", "#3a3f45", 0, 0.75),        # WarTech Arms: gunmetal
+    ("war_gun2", "#262a2f", 0, 0.75),
+    ("war_red", "#c42a2a", 0, 0.2),
+    ("war_red2", "#8e1d1d", 0, 0.2),
+    ("helix_white", "#eef3f6", 0, 0.1),     # Helix Dynamics: gloss white and cyan
+    ("helix_white2", "#cfd8de", 0, 0.1),
+    ("helix_cyan", "#2fd3e8", 0, 0.3),
+    ("helix_glow", "#7ff3ff", 1.6, 0),
+    ("atlas_green", "#3f7d4f", 0, 0.2),     # Atlas Haulage: freight green and cream
+    ("atlas_green2", "#2e5e3b", 0, 0.2),
+    ("atlas_cream", "#e8dfc4", 0, 0.1),
+    ("atlas_cream2", "#c9bfa3", 0, 0.1),
+    ("corv_navy", "#1f2f5c", 0, 0.5),       # Corvane Systems: navy and gold
+    ("corv_navy2", "#16224a", 0, 0.5),
+    ("corv_gold", "#d4a93a", 0, 0.85),
+    ("corv_gold2", "#9c7a26", 0, 0.85),
+    ("umbra_black", "#141218", 0, 0.4),     # Umbra Works: matte black, violet seams
+    ("umbra_black2", "#0c0b0f", 0, 0.4),
+    ("umbra_violet", "#5b3a8a", 0, 0.5),
+    ("umbra_seam", "#b46cff", 2.0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

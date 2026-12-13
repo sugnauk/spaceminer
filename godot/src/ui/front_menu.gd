@@ -165,7 +165,7 @@ func _build_title():
 	focus_first = null
 	if has_save:
 		holder.add_child(_menu_btn("CONTINUE", _save_summary(), func(): _start(), true))
-		holder.add_child(_menu_btn("NEW GAME", "Erase this save and start over", func(): ui.confirm_reset()))
+		holder.add_child(_menu_btn("NEW GAME", "Back up this save and start fresh", func(): ui.confirm_fresh()))
 	else:
 		holder.add_child(_menu_btn("START", "Your corporation's first prospecting licence", func(): _start(), true))
 	holder.add_child(_menu_btn("SETTINGS", "Audio, display, accessibility and controls", func(): open_window("settings")))
@@ -208,6 +208,7 @@ func _build_pause():
 	holder.add_child(_menu_btn("SETTINGS", "", func(): open_window("settings")))
 	holder.add_child(_menu_btn("ACHIEVEMENTS", "", func(): open_window("achievements")))
 	holder.add_child(_menu_btn("DRONE RACING", "", func(): open_window("racing")))
+	holder.add_child(_menu_btn("START FRESH", "", func(): ui.confirm_fresh()))
 	holder.add_child(_menu_btn("SAVE GAME", "", func():
 		g.save_now()
 		g.notify("Game saved", ui.C_GOOD)

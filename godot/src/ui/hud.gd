@@ -334,6 +334,10 @@ func update_alerts():
 	var S: Dictionary = g.S
 	var list: Array = []
 	var w: Dictionary = g.world()
+	# failed ship systems (damage.gd): one card, a short line each
+	var fails: Array = g.damage.failures() if g.get("damage") != null and not g.combat.flag_down() else []
+	if not fails.is_empty():
+		list.append([ui.C_BAD, "\n".join(fails)])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
 		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet [N]" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t)))]])
@@ -444,7 +448,7 @@ func refresh_hud():
 	var ht: String = g.base.hud_text()
 	ui.pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "") + (("\n" + ht) if ht != "" else "")
 	var lt: Array = []
-	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text()]:
+	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.roles.hud_text()]:
 		if t_ != "":
 			lt.append(t_)
 	ui.law_lbl.text = "  ".join(lt)

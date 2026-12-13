@@ -3,6 +3,7 @@ extends RefCounted
 ## the fleet tab. Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
+const Refit := preload("res://src/core/refit.gd")
 
 var ui: UI
 var g
@@ -43,68 +44,151 @@ func stat_line(name: String, a: float, b: float, fmt := "%d") -> HBoxContainer:
 	return ui.hbox([l1, l2, l3])
 
 
+## v0.24 stat sheet of a hull, in the units the game uses: hull points,
+## shield per face, shield regen per second, top speed and so on.
 func hull_stats(i: int) -> Dictionary:
 	var h: Dictionary = g.db.hull(i)
-	return {"Mining power": 45.0 * float(h.hp), "Cargo bonus": float(h.cap), "Top speed": 200.0 * float(h.spd), "Accel (t/m)": float(h.thrust) / float(h.mass) * 100.0,
-		"Turn rate": float(h.turn), "Weapon mounts": float(h.mounts), "Companions": float(h.drones), "Cooling x": float(h.cool), "Reactor x": float(h.energy), "Mass": float(h.mass)}
+	var sh := 60.0 * float(h.get("shield", 1.0))
+	return {"Hull": 240.0 * float(h.get("hp", 1.0)), "Shield (face)": sh, "Shield regen/s": sh * 0.12 * float(h.get("regen", 1.0)),
+		"Cargo cells": float(h.get("cargo", 10)), "Agility": float(h.get("turn", 4.0)), "Top speed": 200.0 * float(h.get("spd", 1.0)),
+		"Mining x": float(h.get("mining", 1.0)), "Tractor x": float(h.get("tractor", 1.0)), "Scan x": float(h.get("scan", 1.0)),
+		"Fuel tank": 60.0 * sqrt(float(h.get("mass", 10)) / 10.0) * float(h.get("fuel", 1.0)), "Drones": float(h.get("drones", 0))}
 
+const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works"]
+const CLASSES := ["S", "M", "L", "XL", "X"]
+const CLASS_NAMES := {"S": "SMALL", "M": "MEDIUM", "L": "LARGE", "XL": "EXTRA LARGE", "X": "CAPITAL"}
+var yard_group := "class"      # "class" or "brand"
+var yard_filter := 0           # 0 all, 1 owned, 2.. BRANDS[n - 2]
+
+## Does a hull carry a brand's name (collaborations match both makers)?
+func brand_match(h: Dictionary, brand: String) -> bool:
+	var b := str(h.get("brand", ""))
+	return b.contains(brand) or b.begins_with(brand.split(" ")[0] + " x")
+
+## The maker a hull is filed under: the first named in its brand.
+func main_brand(h: Dictionary) -> String:
+	var b := str(h.get("brand", ""))
+	var best := ""
+	var at := 1 << 30
+	for br in BRANDS:
+		var k := b.find(str(br).split(" ")[0])
+		if k >= 0 and k < at:
+			at = k
+			best = br
+	return best if best != "" else b
+
+func mounts_text(sizes: Array, mining: bool) -> String:
+	return Refit.mounts_text(sizes, mining)
+
+func loadout_text(h: Dictionary) -> String:
+	return Refit.loadout_text(h)
+
+func yard_tag(i: int) -> String:
+	if g.S.hull_owned.has(i):
+		return ("ACTIVE" if i == int(g.S.hull_id) else "owned") + ("" if g.purchases.insured(i) else " · uninsured")
+	return g.fmt(g.hull_cost(i)) + " CR"
 
 func build_shipyard():
 	var remote := ui.remote_shop()
 	if ui.sel_hull < 0 or (remote and not g.S.hull_owned.has(ui.sel_hull)):
 		ui.sel_hull = int(g.S.hull_id)
 	if remote:
-		ui.body.add_child(ui.guide_note("yard", "New hulls and equipment"))
+		ui.body.add_child(ui.guide_note("yard", "New hulls, paint and mods"))
 	var cols := HBoxContainer.new()
 	ui.body.add_child(cols)
-	# hull list
+	# hull list: grouped by class or maker, filtered to owned or one brand
 	var list := VBoxContainer.new()
-	list.custom_minimum_size.x = 240
+	list.custom_minimum_size.x = 290
 	cols.add_child(list)
-	var tiers := ["", "TIER 1 CIVILIAN PROSPECTORS", "TIER 2 COMMERCIAL VESSELS", "TIER 3 SPECIALIST INDUSTRIAL", "TIER 4 HEAVY CAPITAL", "TIER 5 EXOTIC"]
-	for t in range(1, 6):
-		var any := false
-		for i in range(g.db.data.HULLS.size()):
-			any = any or (int(g.db.hull(i).tier) == t and (not remote or g.S.hull_owned.has(i)))
-		if not any:
-			continue
-		list.add_child(ui.lbl(tiers[t], 8, ui.C_ACC))
+	var fnames: Array = ["All ships", "Owned"]
+	for br in BRANDS:
+		fnames.append(br)
+	list.add_child(ui.hbox([ui.option(["By class", "By brand"], 0 if yard_group == "class" else 1, func(k): yard_group = "class" if k == 0 else "brand"),
+		ui.option(fnames, yard_filter, func(k): yard_filter = k)]))
+	var groups: Array = CLASSES if yard_group == "class" else BRANDS
+	for grp in groups:
+		var rows: Array = []
 		for i in range(g.db.data.HULLS.size()):
 			var h: Dictionary = g.db.hull(i)
-			if int(h.tier) != t:
-				continue
 			var owned: bool = g.S.hull_owned.has(i)
 			if remote and not owned:
 				continue
-			var tag = " [ACTIVE]" if i == int(g.S.hull_id) else (" (owned)" if owned else "  " + g.fmt(g.hull_cost(i)) + " CR")
-			var b := ui.btn(h.name + tag, func(): ui.sel_hull = i, false, h.desc + "\nRole: " + h.role, 8)
+			if yard_filter == 1 and not owned:
+				continue
+			if yard_filter >= 2 and not brand_match(h, BRANDS[yard_filter - 2]):
+				continue
+			if (yard_group == "class" and str(h.get("cls", "S")).to_upper() != grp) or (yard_group == "brand" and main_brand(h) != grp):
+				continue
+			rows.append(i)
+		if rows.is_empty():
+			continue
+		rows.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
+		list.add_child(ui.lbl((CLASS_NAMES[grp] + " (" + grp + ")") if yard_group == "class" else str(grp).to_upper(), 8, ui.C_ACC))
+		for i in rows:
+			var h: Dictionary = g.db.hull(i)
+			var sub: String = str(h.get("cls", "")).to_upper() + " " + str(h.role) if yard_group == "brand" else main_brand(h).split(" ")[0] + " · " + str(h.role)
+			var b := ui.btn(str(h.name) + "   " + yard_tag(i), func(): ui.sel_hull = i, false, str(h.brand) + "\n" + str(h.role) + "\n" + str(h.get("desc", "")), 8)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if i == ui.sel_hull:
 				b.add_theme_color_override("font_color", ui.C_GOLD)
-			list.add_child(ui.hbox([ui.icon(g.drawer.hull_sprite(i).tex, 1.0), b]))
-	# preview and stats
+			var stripe := ColorRect.new()
+			stripe.color = Color(str(h.get("color", "#888888")))
+			stripe.custom_minimum_size = Vector2(3, 18)
+			var info := ui.vbox([b, ui.lbl("   " + sub, 8, ui.C_DIM)])
+			info.add_theme_constant_override("separation", 0)
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			list.add_child(ui.hbox([stripe, ui.icon(g.drawer.hull_sprite(i).tex, 1.0), info]))
+	# preview and the stat sheet
 	var mid := VBoxContainer.new()
-	mid.custom_minimum_size.x = 300
+	mid.custom_minimum_size.x = 330
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(mid)
 	var pv = ui.Preview.new(g)
 	pv.hull = ui.sel_hull
 	mid.add_child(pv)
-	var h: Dictionary = g.db.hull(ui.sel_hull)
-	mid.add_child(ui.lbl(h.name.to_upper() + "  •  " + h.role, 16, ui.C_GOLD))
-	mid.add_child(ui.wrap_lbl(h.desc + (". Special: " + str(h.special) if h.has("special") else ""), 8, ui.C_DIM, 290))
+	var sel := ui.sel_hull
+	var h: Dictionary = g.db.hull(sel)
+	var owned2: bool = g.S.hull_owned.has(sel)
+	mid.add_child(ui.lbl(str(h.name).to_upper(), 16, ui.C_GOLD))
+	mid.add_child(ui.lbl(str(h.brand) + "  •  Class " + str(h.get("cls", "S")) + "  •  " + str(h.role), 8, Color(str(h.get("color", "#e3e8ee"))).lightened(0.2)))
+	mid.add_child(ui.wrap_lbl(str(h.get("desc", "")), 8, ui.C_DIM, 320))
+	mid.add_child(ui.lbl(loadout_text(h), 8, ui.C_CYAN))
+	var extras: Array = []
+	if str(h.get("gear", "")) != "":
+		extras.append("Role gear: " + str(h.gear))
+	if h.get("stealth", false):
+		extras.append("Stealth: low signature")
+	if int(h.get("hidden", 0)) > 0:
+		extras.append("Hidden hold: %d cells scans can't see" % int(h.hidden))
+	for e in extras:
+		mid.add_child(ui.wrap_lbl(e, 8, Color("#c79bff"), 320))
 	var a := ui.hull_stats(int(g.S.hull_id))
-	var b2 := ui.hull_stats(ui.sel_hull)
+	var b2 := ui.hull_stats(sel)
+	var grid := GridContainer.new()
+	grid.columns = 2
 	for k in a:
-		mid.add_child(ui.stat_line(k, float(a[k]), float(b2[k]), "%.1f" if float(b2[k]) < 10 else "%d"))
-	var lock: String = g.hull_lock(ui.sel_hull)
-	if ui.sel_hull != int(g.S.hull_id):
-		var owned2: bool = g.S.hull_owned.has(ui.sel_hull)
-		var mats: Dictionary = h.get("mats", {})
-		var label = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(ui.sel_hull)) + " CR" + ("" if mats.is_empty() else " + " + g.db.mats_text(mats))
-		mid.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(ui.sel_hull), lock != "" or (not owned2 and not g.industry.can_pay(g.hull_cost(ui.sel_hull), mats)), g.industry.missing_text(g.hull_cost(ui.sel_hull), mats)), "yard", not owned2, label))
-		if lock != "":
-			mid.add_child(ui.lbl(lock, 8, ui.C_BAD))
+		grid.add_child(ui.stat_line(k, float(a[k]), float(b2[k]), "%d" if k in ["Cargo cells", "Drones"] or float(b2[k]) >= 10 else "%.1f"))
+	mid.add_child(grid)
+	if sel != int(g.S.hull_id):
+		mid.add_child(ui.lbl("Changes shown against your active " + str(g.db.hull(int(g.S.hull_id)).name), 8, ui.C_DIM))
+	# price, insurance and the buy / fly / insure buttons
+	var fee: float = g.purchases.insure_fee(sel)
+	var ins: bool = g.purchases.insured(sel)
+	var price_t: String = ("Owned" if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR") + "  •  Insurance " + ("covered" if ins and owned2 else g.fmt(fee) + " CR (one-off)")
+	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
+	var acts := HBoxContainer.new()
+	if sel != int(g.S.hull_id):
+		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel)) + " CR"
+		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(g.hull_cost(sel), {}), g.industry.missing_text(g.hull_cost(sel), {})), "yard", not owned2, label))
+	if owned2 and not ins:
+		acts.add_child(ui.btn("Insure " + g.fmt(fee) + " CR", func(): g.purchases.insure(sel), float(g.S.credits) < fee, "If this ship is destroyed while insured you get it back at your base. Uninsured, it is lost with its paint and mods.", 8))
+	if acts.get_child_count() > 0:
+		mid.add_child(acts)
+	if not owned2:
+		mid.add_child(ui.wrap_lbl("Uninsured ships are lost for good when destroyed, with their paint and mods.", 8, ui.C_DIM, 320))
+	if owned2:
+		build_refit(mid, sel)
 	# mastery
 	mid.add_child(ui.spacer())
 	var m: Dictionary = g.progress.mastery()
@@ -122,6 +206,53 @@ func build_shipyard():
 			if sp.key == m.spec:
 				for r in range(3):
 					mid.add_child(ui.lbl(("✓ " if rank > r else "  ") + sp.ranks[r], 8, Color("#7be07b") if rank > r else ui.C_DIM))
+	build_equipment(cols, remote)
+
+
+## Paint schemes and small mods for an owned hull (refit.gd).
+func build_refit(box: VBoxContainer, i: int):
+	var rf = g.purchases.refit
+	box.add_child(ui.spacer())
+	var cur: String = rf.paint_of(g.S, i)
+	box.add_child(ui.lbl("PAINT  •  " + (str(rf.paint_def(cur).name) if cur != "" else "Factory finish"), 8, ui.C_ACC))
+	var pg := GridContainer.new()
+	pg.columns = 3
+	var opts: Array = [{"key": "", "name": "Factory", "col": "#e0631c"}] + rf.PAINTS
+	var remote := ui.remote_shop()
+	for p in opts:
+		var key := str(p.key)
+		var have: bool = key == "" or rf.paints_owned(i).has(key)
+		if remote and not have:
+			continue      # new schemes are sold at the yard (see the note above)
+		var cost: float = 0.0 if have else rf.paint_price(i, key)
+		var sw := ColorRect.new()
+		sw.color = Color(str(p.col))
+		sw.custom_minimum_size = Vector2(10, 10)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var txt: String = ("> " if key == cur else "") + str(p.name) + ("" if have else "  " + g.fmt(cost))
+		var tip: String = ("House colour of " + str(p.brand) + ": half price. " if rf.house_paint(i, key) else "") + ("Owned: re-apply free." if have else "Buy and apply for " + g.fmt(cost) + " CR. Kept with this ship.")
+		var pb := ui.btn(txt, func(): rf.apply_paint(i, key), key == cur or (not have and float(g.S.credits) < cost), tip, 8)
+		pb.custom_minimum_size.x = 104
+		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if key == cur:
+			pb.add_theme_color_override("font_disabled_color", ui.C_GOLD)
+		pg.add_child(ui.hbox([sw, pb]))
+	box.add_child(pg)
+	box.add_child(ui.lbl("MODS  •  one of each per ship, " + g.fmt(rf.mod_price(i)) + " CR each", 8, ui.C_ACC))
+	var mg := GridContainer.new()
+	mg.columns = 2
+	for md in rf.MODS:
+		var key := str(md.key)
+		var fitted: bool = rf.mods_of(g.S, i).has(key)
+		var mb := ui.btn("Fitted" if fitted else ("At the yard" if remote else "Fit"), func(): rf.buy_mod(i, key), fitted or remote or float(g.S.credits) < rf.mod_price(i), str(md.desc), 8)
+		mb.custom_minimum_size.x = 64
+		var l := ui.lbl(str(md.name) + "  " + str(md.desc), 8, ui.C_GOOD if fitted else ui.C_TEXT)
+		l.custom_minimum_size.x = 210
+		mg.add_child(ui.hbox([l, mb]))
+	box.add_child(mg)
+
+
+func build_equipment(cols: HBoxContainer, remote: bool):
 	# equipment
 	var eqcol := VBoxContainer.new()
 	eqcol.custom_minimum_size.x = 330

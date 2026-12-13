@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions]
 
 func run_all():
 	for s in suites():
@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 9, "save version 9")
+	ok(g.saver.VERSION == 10, "save version 10")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -62,9 +62,10 @@ func test_save_v7():
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 
-## Loads a fixture save made by v0.21 (zstd-compressed store_var).
-func fixture(name: String) -> Dictionary:
-	var p := ProjectSettings.globalize_path("res://").path_join("../tests/fixtures/v0.21_%s.save.zst" % name).simplify_path()
+## Loads a fixture save made by an older release (zstd-compressed
+## store_var): v0.21 (save v6) or v0.23.1 (save v9, the release before v0.24).
+func fixture(name: String, release := "v0.21") -> Dictionary:
+	var p := ProjectSettings.globalize_path("res://").path_join("../tests/fixtures/%s_%s.save.zst" % [release, name]).simplify_path()
 	var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return {}
@@ -89,7 +90,7 @@ func test_fixtures():
 		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
 		g.S = g.saver.migrate(s)
 		g.rebuild_all()
-		ok(int(g.S.version) == 9, "fixture %s migrates to v9" % name)
+		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
 		ok(float(g.S.credits) == credits, "fixture %s keeps its credits" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
@@ -206,9 +207,9 @@ func test_pilot():
 	var hull: float = cb.flag_hp()
 	var full: float = pl.shield_max()
 	pl.take_hit(10.0, Vector2(2100, 0), "rust")
-	ok(is_equal_approx(pl.shield("f"), full - 10.0) and is_equal_approx(pl.shield("r"), full) and cb.flag_hp() == hull, "a hit from ahead lands on the front shield")
+	ok(is_equal_approx(pl.shield("f"), full - 10.0 * pl.evade()) and is_equal_approx(pl.shield("r"), full) and cb.flag_hp() == hull, "a hit from ahead lands on the front shield")
 	pl.take_hit(10.0, Vector2(1900, 0), "rust")
-	ok(is_equal_approx(pl.shield("r"), full - 10.0), "a hit from behind lands on the rear shield")
+	ok(is_equal_approx(pl.shield("r"), full - 10.0 * pl.evade()), "a hit from behind lands on the rear shield")
 	pl.take_hit(full + 30.0, Vector2(2100, 0), "rust")
 	ok(cb.flag_hp() < hull and cb.flag_hp() > 0.0, "damage past the shield reaches the hull")
 	g.S.worlds[int(g.S.current)].warships = []
@@ -277,7 +278,8 @@ func test_pilot():
 	g.S.credits = 10000.0
 	pl.docked_rearm = false
 	pl.step(0.1, true)
-	ok(int(pl.st().missiles) == pl.missiles_max() and pl.sub("engines") == 1.0 and float(g.S.credits) < 10000.0, "docking rearms and repairs for credits")
+	ok(int(pl.st().missiles) == pl.missiles_max() and pl.sub("engines") == 0.5 and float(g.S.credits) < 10000.0, "docking rearms for credits and leaves repairs to you (v0.24)")
+	ok(pl.repair_all() and pl.sub("engines") == 1.0, "the full station repair fixes everything")
 	ok(pl.st().med_wi == wi, "docking sets your med bay")
 	ok(pl.hud_line().begins_with("SHD"), "the HUD shows shields, power and ordnance")
 
@@ -737,12 +739,12 @@ func test_salvage():
 	g.travel(int(hulk.wi))
 	g.S.player = hulk.p + Vector2(60, 0)
 	ok(sv.target_hulk().get("id", "") == hulk.id, "a hulk in beam range is the salvage target")
-	for i in range(int(sv.CUT_TIME / 0.5) + 1):
+	for i in range(int(sv.cut_time() / 0.5) + 1):
 		sv.step(0.5, true, false)
 	ok(sv.components_left(str(hulk.id)) == sv.COMPONENTS - 1 and not sv.st().rack.is_empty(), "holding the beam cuts a component free")
 	sv.step(0.5, false, false)
 	ok(sv.cut_t < 0.5, "letting go stops the cut")
-	for i in range(int(sv.CUT_TIME / 0.5) * 3):
+	for i in range(int(sv.cut_time() / 0.5) * 3):
 		sv.step(0.5, true, false)
 	ok(sv.components_left(str(hulk.id)) == 0, "a hulk holds three components")
 	ok(sv.target_hulk().is_empty(), "a stripped hulk can't be salvaged again")
@@ -1135,3 +1137,904 @@ func test_cultures_belts():
 			var w: Dictionary = g.rocks.gen_world(pi)
 			ok(w.rocks.is_empty() and w.get("no_belt", false), "a beltless planet has no rocks")
 			break
+
+
+## v0.24 ship rework: 26 branded hulls, credits only, gun sizes, insurance.
+func test_ships_v24():
+	var keys := []
+	var cheapest := INF
+	var dearest := 0.0
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		keys.append(str(h.key))
+		ok(FileAccess.file_exists("res://assets/voxel/vx_ship_%s.json" % h.key), "%s has a voxel model" % h.name)
+		if i > 0:
+			cheapest = minf(cheapest, float(h.price))
+			dearest = maxf(dearest, float(h.price))
+		ok(g.hull_lock(i) == "", "%s is for sale for credits alone" % h.name)
+	ok(keys.size() == 32 and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "32 hulls including the new ones and the fighters")
+	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	# gun sizes: an L gun beats an S gun on a cruiser, but loses most of its edge on a fighter
+	var sh = g.ship
+	ok(sh.gun_dps(["L"], "cruiser") > sh.gun_dps(["S"], "cruiser") * 2.5, "an L gun hits a cruiser far harder than an S gun")
+	ok(sh.gun_dps(["L"], "fighter") / sh.gun_dps(["L"], "cruiser") < 0.6, "an L gun can't track a fighter well")
+	ok(sh.gun_dps(["S"], "fighter") == sh.gun_dps(["S"], "cruiser"), "an S gun tracks anything")
+	# agility: a Sparrow slips more fire than a Worldbreaker
+	var sparrow := keys.find("sparrow")
+	var wb := keys.find("worldbreaker")
+	g.S.hull_id = sparrow
+	var ev_small: float = g.pilot.evade()
+	var shield_small: float = g.pilot.shield_max()
+	g.S.hull_id = wb
+	ok(ev_small < g.pilot.evade(), "small agile ships take less of the incoming fire")
+	ok(g.pilot.shield_max() > shield_small * 8.0, "big ships carry far stronger shields")
+	ok(g.combat.flag_size() == "capital", "the Worldbreaker counts as a capital hull")
+	# credits-only purchase, insurance, loss
+	var hal := keys.find("halberd")
+	g.S.hull_id = 0
+	g.ship.compute()
+	g.S.credits = 1000000.0
+	ok(g.select_hull(hal) and int(g.S.hull_id) == hal, "a Halberd can be bought with credits alone")
+	ok(not g.purchases.insured(hal), "a new ship starts uninsured")
+	var fee: float = g.purchases.insure_fee(hal)
+	ok(is_equal_approx(fee, roundf(180000.0 * 0.08)), "insurance costs 8% of the price")
+	ok(g.purchases.lose_uninsured() == "Halberd" and not g.S.hull_owned.has(hal) and int(g.S.hull_id) != hal, "an uninsured ship is lost for good")
+	g.S.credits = 1000000.0
+	g.select_hull(hal)
+	ok(g.purchases.insure(hal) and g.purchases.insured(hal), "insuring a ship covers it")
+	ok(g.purchases.lose_uninsured() == "" and g.S.hull_owned.has(hal), "an insured ship comes back")
+	# robot turret pilots
+	ok(g.ship.guns(true) == ["M"] and g.ship.crew_fee() == 800.0, "the Halberd's M turret costs 800 to crew")
+	ok(g.pilot.rent_crew() and g.pilot.crewed(), "robot pilots can be rented for the turrets")
+	g.pilot.st().crew = false
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.ship.compute()
+
+# --------------------------------------------------------- v0.24 role loops
+
+func _hull(key: String) -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == key:
+			return i
+	return 0
+
+## Scrapjaw (#82): salvage rating scales wreck yields and hulk cutting.
+func test_role_salvage():
+	var sv = g.salvage
+	var cb = g.combat
+	g.S.hull_id = 0
+	ok(is_equal_approx(sv.rating(), sv.BASIC_RATING), "an ordinary hull salvages at half rate")
+	g.S.hull_id = _hull("scrapjaw")
+	ok(sv.rating() >= 2.0 and sv.cut_time() < sv.CUT_TIME * 0.6, "the Scrapjaw salvages far better and cuts hulks faster")
+	g.S.hull_id = _hull("sparrow")
+	ok(not sv.can_salvage(), "a scout with no hold can't salvage")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	w.wrecks = []
+	var gain := func(key: String) -> float:
+		g.S.hull_id = _hull(key)
+		var x := {"p": Vector2(900, 0), "fac": "rust", "cls": "corvette", "t": 0.0}
+		w.wrecks.append(x)
+		var c0 := float(g.S.credits)
+		cb.salvage(wi, x)
+		return float(g.S.credits) - c0
+	var g_pro: float = gain.call("prospector")
+	var g_sj: float = gain.call("scrapjaw")
+	ok(g_pro > 0.0 and g_sj >= g_pro * 3.5, "a Scrapjaw strips about four times as much from a wreck (%d vs %d)" % [int(g_sj), int(g_pro)])
+	g.S.hull_id = _hull("sparrow")
+	var x2 := {"p": Vector2(900, 0), "fac": "rust", "cls": "corvette", "t": 0.0}
+	w.wrecks = [x2]
+	g.S.player = Vector2(900, 0)
+	cb.step_wrecks(wi, 0.1)
+	ok(w.wrecks.has(x2), "a scout flying over a wreck leaves it alone")
+	w.wrecks = []
+	g.S.hull_id = 0
+
+## Ghostrunner (#83): the hidden hold no scan sees, and low signature.
+func test_role_smuggler():
+	var cb = g.contraband
+	var u = g.universe
+	g.S.hull_id = 0
+	ok(cb.hidden_hold_cap() == 0, "ordinary hulls have no hidden hold")
+	g.S.hull_id = _hull("ghostrunner")
+	ok(cb.hidden_hold_cap() == 48 and cb.hidden_hold_room() == 48, "the Ghostrunner has a 16-cell hidden hold")
+	ok(cb.add("starsalt", 52) == 52 and cb.hidden_hold_used() == 48 and cb.count("hold") == 4, "the hidden hold fills first, the rest goes in the open hold")
+	# core space: deep scans find shielded compartments, never the hidden hold
+	var core_wi: int = u.station_planet(u.HOME_SECURITY.find("core"))
+	g.travel(core_wi)
+	cb.scan_by = "police"
+	var found_any := 0
+	for i in range(30):
+		var f: Dictionary = cb.resolve_scan()
+		found_any += int(f.get("starsalt", 0))
+	ok(found_any == 4 and cb.hidden_hold_used() == 48, "police scans (deep ones too) never see the hidden hold")
+	g.law.st().wanted = {}
+	g.S.hull_id = 0
+	var f2: Dictionary = cb.resolve_scan()
+	ok(int(f2.get("starsalt", 0)) == 48 and cb.hidden_hold_used() == 0, "goods left in a hidden hold the ship doesn't have are found")
+	g.law.st().wanted = {}
+	g.travel(0)
+	# signature
+	ok(g.pilot.signature() == 1.0, "ordinary hulls have a full signature")
+	for k in ["wraith", "eclipse", "ghostrunner"]:
+		g.S.hull_id = _hull(k)
+		ok(g.pilot.signature() < 0.7, "the %s has a low signature" % k)
+	g.S.hull_id = 0
+	var r_full: float = cb.scan_range()
+	g.S.hull_id = _hull("ghostrunner")
+	ok(cb.scan_range() < r_full * 0.7, "police scan a stealth hull from closer in")
+	# pirates see a stealth hull later
+	var w: Dictionary = g.S.worlds[0]
+	w.warships = []
+	g.S.current = 0
+	g.S.relaunch = 0.0
+	g.S.player = Vector2(1500, 0)
+	var seen := func(key: String) -> bool:
+		g.S.hull_id = _hull(key)
+		w.warships = []
+		var e: Dictionary = g.combat.spawn(0, "rust", "fighter", Vector2(1500, 400))
+		e.outlaw = true
+		e.state = "idle"
+		g.combat.ai_ship(0, w, e, 0.05)
+		return str(e.state) == "engage"
+	ok(seen.call("prospector"), "a pirate 400 m off spots an ordinary ship")
+	ok(not seen.call("ghostrunner"), "the same pirate misses a Ghostrunner")
+	# police scan range
+	var lawful: bool = u.lawful(g.db.system_of(0))
+	if lawful:
+		w.warships = []
+		var cop: Dictionary = g.combat.spawn(0, "concord", "interceptor", g.S.player + Vector2(300, 0))
+		cop.police = true
+		g.S.hull_id = 0
+		var near_full: bool = not cb.scanner_near().is_empty()
+		g.S.hull_id = _hull("ghostrunner")
+		ok(near_full and cb.scanner_near().is_empty(), "a police ship 300 m off scans an ordinary ship but not a Ghostrunner")
+	w.warships = []
+	cb.st().hold = {}
+	cb.st().ghost = {}
+	g.S.hull_id = 0
+
+## Harrow (#81): hire crew, they board with you, fight, go down, get revived.
+func test_role_crew():
+	var rl = g.roles
+	var gr = g.ground
+	gr.abandon()
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	g.S.velocity = Vector2.ZERO
+	g.S.credits = 50000.0
+	g.S.hull_id = 0
+	ok(rl.seats() == 0 and rl.hire_lock() != "" and not rl.hire(), "a ship without a crew bay can't take crew")
+	g.S.hull_id = _hull("harrow")
+	ok(rl.seats() == 4, "the Harrow seats 4 crew")
+	ok(g.fuel.at_station() and rl.hire_lock() == "", "crew are hired at a station")
+	for i in range(4):
+		rl.hire()
+	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.wi = int(g.S.current)
+	gr.accept(str(m.id))
+	ok(gr.board(), "boarding with crew aboard")
+	var room = g.scenes.mode_node
+	if room == null or not room.has_method("step_allies"):
+		ok(false, "the derelict scene is up")
+		return
+	ok(room.allies.size() == 4, "all four crew board the derelict with you")
+	var a: Dictionary = room.allies[0]
+	# a guard in sight: the crew shoot it
+	var e: Dictionary = room.enemies[0]
+	a.p = e.p + Vector2(60, 0)
+	if room.blocked(a.p, 6.0):
+		a.p = e.p + Vector2(-60, 0)
+	a.cool = 0.0
+	room.bullets.clear()
+	room.step_allies(0.016)
+	var shot := false
+	for b in room.bullets:
+		if b.get("from", null) != null:
+			shot = true
+	ok(shot, "crew shoot the guards they can see")
+	# guards go for the crew too
+	room.player.p = room.exit_p
+	room.bullets.clear()
+	var tg: Dictionary = room.target_of(e)
+	ok(not tg.is_empty() and tg.ally == a, "guards target your crew when they're closer")
+	# down and revive
+	room.hurt_ally(a, 1000.0, e.p)
+	ok(a.down and room.downed() == 1, "crew go down when hurt badly")
+	room.player.p = a.p + Vector2(10, 0)
+	room.update_near()
+	ok(room.near != null and str(room.near.kind) == "revive", "standing over downed crew offers a revive")
+	room.interact()
+	ok(not a.down and float(a.hp) > 0.0 and int(rl.st().revives) == 1, "a revive gets them back on their feet")
+	# follow
+	for al in room.allies:
+		al.p = room.exit_p
+	room.player.p = room.exit_p + Vector2(0, 0)
+	for en in room.enemies:
+		en.dead = true
+	room.player.p = room.room_centre(room.start_room)
+	for k in range(120):
+		room.step_allies(1.0 / 30.0)
+	ok(room.allies[1].p.distance_to(room.player.p) < 120.0, "crew follow you")
+	# leave early with one down: they stay on, a bill for the downed one
+	room.hurt_ally(room.allies[2], 1000.0, room.player.p)
+	room.player.hp = g.personal.max_hp() - 30.0
+	var cr := float(g.S.credits)
+	for en in room.enemies:
+		en.dead = false
+	room.objective.done = false
+	room.player.p = room.exit_p
+	room.leave()
+	ok(g.scenes.mode == "" and rl.squad().size() == 4 and float(g.S.credits) < cr, "leave early: the crew stay on, downed crew cost a medical bill")
+	ok(rl.injury() > 20.0, "your injuries carry over from the site")
+	rl.step(0.1, false)
+	ok(rl.injury() > 20.0, "injuries stay without a med bay")
+	# finish the job: the crew's contract ends
+	ok(gr.board(), "boarding again")
+	room = g.scenes.mode_node
+	if room == null:
+		return
+	ok(room.allies.size() == 4, "the same crew come back in")
+	ok(float(room.player.hp) < g.personal.max_hp(), "you board still hurt")
+	for en in room.enemies:
+		en.dead = true
+	room.check_objective()
+	room.player.p = room.exit_p
+	room.update_near()
+	room.interact()
+	ok(g.scenes.mode == "" and rl.squad().is_empty() and int(rl.st().missions) == 1, "a finished mission ends the crew's contract")
+	rl.set_injury(0.0)
+	g.S.hull_id = 0
+
+## Lifeline (#84): rescue calls pay more in a med-bay ship; the med bay heals.
+func test_role_rescue():
+	var rl = g.roles
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	var offs: Array = rl.offers(0)
+	ok(offs.size() == rl.RESCUE_OFFERS, "the station posts rescue calls")
+	var run := func(key: String) -> float:
+		var o: Dictionary = rl.offers(0)[0]
+		rl.accept(int(o.id))
+		var r: Dictionary = rl.rescue(int(o.id))
+		r.wi = 0
+		r.p = Vector2(2200, 0)
+		g.S.hull_id = _hull(key)
+		g.S.player = r.p + Vector2(20, 0)
+		g.S.velocity = Vector2.ZERO
+		rl.tick = 1.0
+		rl.step(0.1, false)
+		var aboard: bool = r.aboard
+		g.S.player = Vector2(0, 60)
+		var c0 := float(g.S.credits)
+		rl.tick = 1.0
+		rl.step(0.1, true)
+		ok(aboard and rl.rescue(int(o.id)).is_empty(), "%s: survivors picked up and delivered" % key)
+		return (float(g.S.credits) - c0) / float(o.pay)
+	var k_plain: float = run.call("prospector")
+	var k_life: float = run.call("lifeline")
+	ok(is_equal_approx(k_plain, 1.0) and is_equal_approx(k_life, rl.LIFELINE_BONUS), "rescues pay %d%% more flown in the Lifeline" % int((rl.LIFELINE_BONUS - 1.0) * 100.0))
+	# losing the ship loses the survivors
+	var o2: Dictionary = rl.offers(0)[0]
+	rl.accept(int(o2.id))
+	rl.rescue(int(o2.id)).aboard = true
+	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": Vector2.ZERO, "wi": 0, "by": ""})
+	ok(rl.rescue(int(o2.id)).is_empty(), "survivors aboard are lost with your ship")
+	# med bay
+	g.S.hull_id = 0
+	rl.set_injury(40.0)
+	g.S.player = Vector2(3000, 0)
+	rl.step(0.1, false)
+	ok(rl.injury() == 40.0, "injuries last in an ordinary ship")
+	g.S.hull_id = _hull("lifeline")
+	rl.step(0.1, false)
+	ok(rl.injury() == 0.0, "the Lifeline's med bay heals you to full on board")
+	g.S.hull_id = 0
+	rl.set_injury(25.0)
+	rl.step(0.1, true)
+	ok(rl.injury() == 0.0, "a station's med bay heals you when you dock")
+	ok(rl.career_lines().size() >= 2, "the pilot record lists rescues")
+
+## Hound: tracks bounty targets from further out and takes them alive.
+func test_role_bounty():
+	var mc = g.merc
+	var cb = g.combat
+	g.S.hull_id = 0
+	var base_r: float = mc.track_range()
+	g.S.hull_id = _hull("hound")
+	ok(mc.track_range() >= base_r * 1.45 and mc.cells() == 1, "the Hound tracks from 1.5x as far and has a prisoner cell")
+	mc.st().cz_t = 9999.0
+	mc.st().trader_t = 9999.0
+	var bo: Dictionary = {}
+	for i in range(10):
+		for o in mc.offers(0):
+			if str(o.kind) == "bounty":
+				bo = o
+		if not bo.is_empty():
+			break
+		mc.st().offers.erase("0")
+	ok(not bo.is_empty(), "a bounty contract is on the board")
+	if bo.is_empty():
+		return
+	mc.accept(int(bo.id))
+	var j: Dictionary = mc.job(int(bo.id))
+	g.travel(int(j.wi))
+	var w: Dictionary = g.S.worlds[int(j.wi)]
+	w.warships = []
+	g.S.player = (j.p as Vector2) + Vector2(1800, 0)
+	g.S.hull_id = 0
+	mc.step_bounty(j)
+	ok(not j.get("spawned", false), "an ordinary scanner can't find the target from 1800 m")
+	g.S.hull_id = _hull("hound")
+	mc.step_bounty(j)
+	ok(j.get("spawned", false), "the Hound picks the target up from 1800 m")
+	ok(mc.hud_text().begins_with("BOUNTY"), "the HUD tracks the bounty")
+	var ace: Dictionary = mc.bounty_ship(j)
+	ok(not ace.is_empty(), "the named target is out there")
+	if ace.is_empty():
+		return
+	ace.sh = 0.0
+	cb.player_damage(int(j.wi), ace, 1e6)
+	ok(w.warships.has(ace) and ace.get("disabled", false), "a ship with a prisoner cell disables the target instead of killing it")
+	var pay := float(j.pay)
+	var c0 := float(g.S.credits)
+	g.S.player = ace.p
+	g.pilot.loot(int(j.wi), ace)
+	ok(mc.job(int(bo.id)).is_empty() and is_equal_approx(float(g.S.credits) - c0, roundf(pay * mc.CAPTURE_MULT)) and int(mc.st().captured) == 1, "taken alive: the bounty pays %.1fx" % mc.CAPTURE_MULT)
+	ok(not w.warships.has(ace), "the prisoner leaves with you")
+	w.warships = []
+	g.travel(0)
+	g.S.hull_id = 0
+
+## Strengths live in the stats: no hidden per-ship perks besides the hub.
+func test_role_no_perks():
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if h.has("special"):
+			ok(str(h.special) == "hub", "%s has no hidden perk besides the hub" % h.name)
+	g.S.current = 0
+	g.fleet.c_pr = {}
+	g.S.hull_id = 0
+	var m0: float = g.fleet.damage_mult(0)
+	g.S.hull_id = _hull("tender")
+	ok(is_equal_approx(g.fleet.damage_mult(0), m0), "the fleet-command hull has no hidden drone damage bonus")
+	g.S.hull_id = 0
+## v0.24 showroom: hull sheet text, brand/class browsing, paint and mods.
+func test_showroom_v24():
+	var rf = g.purchases.refit
+	var ws = g.ui.w_ship
+	ok(rf.PAINTS.size() >= 8 and rf.PAINTS.size() <= 12, "8 to 12 named paint schemes")
+	for m in rf.MODS:
+		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
+	# every hull lands in exactly one class group and one brand group
+	var by_cls := 0
+	var by_brand := 0
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if ws.CLASSES.has(str(h.cls)):
+			by_cls += 1
+		if ws.BRANDS.has(ws.main_brand(h)):
+			by_brand += 1
+	ok(by_cls == g.db.data.HULLS.size() and by_brand == g.db.data.HULLS.size(), "every hull appear when browsing by class and by brand")
+	ok(ws.brand_match(g.db.hull(15), "WarTech Arms") and ws.brand_match(g.db.hull(15), "Optimus Heavy Industries"), "a collaboration shows under both makers")
+	ok(ws.brand_match(g.db.hull(23), "Optimus Heavy Industries") and ws.main_brand(g.db.hull(23)) == "Optimus Heavy Industries", "Scrapjaw files under Optimus")
+	ok(ws.mounts_text(["Lm", "Lm", "M", "M"], false) == "2×M" and ws.mounts_text(["Lm", "Lm", "M", "M"], true) == "2×L", "mining mounts are listed apart from guns")
+	ok(ws.loadout_text(g.db.hull(18)) == "Guns 2×XL  •  Turrets 2×L", "the Paragon's sheet lists guns and turrets by size")
+	ok(ws.hull_stats(19)["Hull"] > ws.hull_stats(6)["Hull"], "stat sheet: a Worldbreaker out-hulls a Sparrow")
+	# exchange cards
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	var stock: Array = items.stock("yard")
+	var makers := {}
+	for it in stock:
+		makers[str(g.db.hull(int(it.key)).brand).split(" ")[0]] = true
+	ok(stock.size() == 6 and makers.size() == 6, "the showroom shows one hull per maker")
+	var card: Dictionary = items.info({"kind": "hull", "key": 21})
+	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insurance") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
+	# paint and mods
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	var hal := 21
+	g.S.credits = 2000000.0
+	ok(not rf.apply_paint(hal, "glacier"), "an unowned ship can't be painted")
+	g.select_hull(hal)
+	var cr := float(g.S.credits)
+	ok(rf.apply_paint(hal, "glacier") and is_equal_approx(float(g.S.credits), cr - 4000.0), "an M-class paint job costs 4,000")
+	ok(rf.paint_color(g.S, hal) == Color("#7fe6ff"), "the paint is stored on the hull")
+	ok(rf.paint_price(hal, "warcrimson") == 2000.0, "a maker's house colour is half price")
+	rf.apply_paint(hal, "")
+	cr = float(g.S.credits)
+	ok(rf.apply_paint(hal, "glacier") and float(g.S.credits) == cr, "re-applying an owned scheme is free")
+	if g.vworld != null:
+		ok(g.vworld.paint_tint().r * 255.0 > 53.5, "the flight view draws the hull in the paint slot")
+	g.ship.compute()
+	var top0 := float(g.ship.st.top)
+	var dps0: float = g.ship.gun_dps(["M"], "frigate")
+	ok(rf.buy_mod(hal, "thrusters") and is_equal_approx(float(g.ship.st.top), top0 * 1.04), "tuned thrusters add 4% top speed")
+	ok(not rf.buy_mod(hal, "thrusters"), "one of each mod per ship")
+	ok(rf.buy_mod(hal, "capacitors") and is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0 * 1.03), "gun capacitors add 3% gun damage")
+	g.select_hull(0)
+	g.ship.compute()
+	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0), "mods stay on their own ship")
+	g.select_hull(hal)
+	ok(g.purchases.lose_uninsured() == "Halberd" and rf.paint_of(g.S, hal) == "" and rf.mods_of(g.S, hal).is_empty() and rf.paints_owned(hal).is_empty(), "a lost uninsured ship takes its paint and mods with it")
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.ship.compute()
+## v0.24 physical inventory: crates on a 1x1 hold grid derived from the
+## cargo counts, the hidden hold, loader-robot moves, role-fitted interiors
+## and personal items between your body and the ship's storage.
+func test_inventory():
+	var ho = g.hold
+	var gr = g.gear
+	ok(g.S.has("hold") and g.S.has("gear"), "new games have the hold and gear stores")
+	var old := {"credits": 1.0}
+	g.stores.migrate(old, 9)
+	ok(old.has("hold") and old.has("gear") and (old.gear.rack as Array).is_empty(), "older saves gain empty hold and gear sections")
+	# crates
+	ok(ho.crates_for(1) == ["1x1"] and ho.crates_for(6) == ["1x2"] and ho.crates_for(12) == ["2x2"], "crates come in 1x1, 1x2 and 2x2")
+	ok(ho.crates_for(17) == ["2x2", "1x2"] and ho.crates_for(9) == ["1x2", "1x1"], "a load takes as few crates as fit its cells")
+	var keys := []
+	for i in range(g.db.data.HULLS.size()):
+		keys.append(str(g.db.hull(i).key))
+	g.S.hull_id = keys.find("mule")
+	g.ship.compute()
+	ok(ho.cells() == 40, "the Mule's hold has 40 cells")
+	g.S.cargo = g.empty_cargo()
+	g.S.cargo[1] = 17
+	g.S.cargo[5] = 4
+	g.merchant.st().hold["food"] = 12
+	g.contraband.st().hold["starsalt"] = 2
+	var lay: Dictionary = ho.layout()
+	var units := 0
+	for c in lay.crates + lay.overflow:
+		units += int(c.units)
+	ok(units == 17 + 4 + 12 + 2, "the crates hold exactly what the cargo counts say")
+	ok(int(lay.used) == 6 + 2 + 4 + 1 and lay.overflow.is_empty(), "crates take one cell per %d units" % ho.cell_units())
+	var overlap := false
+	var seen_cells := {}
+	for c in lay.crates:
+		for yy in range(int(c.y), int(c.y) + int(c.h)):
+			for xx in range(int(c.x), int(c.x) + int(c.w)):
+				var key := "%d,%d" % [xx, yy]
+				if seen_cells.has(key) or yy * int(lay.w) + xx >= int(lay.cells):
+					overlap = true
+				seen_cells[key] = true
+	ok(not overlap, "crates never overlap or sit outside the hold")
+	# a packed-full hold overflows onto a stack instead of losing goods
+	var tiny: Dictionary = ho.pack([{"id": "ore:1", "units": 30}], 4)
+	var tu := 0
+	for c in tiny.crates + tiny.overflow:
+		tu += int(c.units)
+	ok(tu == 30 and not tiny.overflow.is_empty(), "crates that don't fit are stacked, never lost")
+	# hidden hold
+	ok(ho.hidden_cap() == 0 and ho.to_hidden("illicit:starsalt", 2) == 0, "ordinary hulls have no hidden hold")
+	g.S.hull_id = keys.find("ghostrunner")
+	g.ship.compute()
+	ok(ho.hidden_cells() == 16 and ho.hidden_cap() == 16 * ho.cell_units(), "the Ghostrunner hides 16 cells")
+	ok(ho.to_hidden("illicit:starsalt", 5) == 2 and int(g.contraband.st().hold.get("starsalt", 0)) == 0 and ho.hidden_units() == 2, "contraband moves into the hidden hold, out of the scanned one")
+	ok(ho.to_hidden("ore:1", 100) == 17 and int(g.S.cargo[1]) == 0, "ore can be hidden too")
+	ok(ho.from_hidden("ore:1", 6) == 6 and int(g.S.cargo[1]) == 6 and ho.hidden_units() == 13, "hidden goods come back out")
+	ok(ho.hidden_layout().crates.size() > 0, "the hidden hold has its own crate grid")
+	g.S.hull_id = keys.find("mule")
+	g.ship.compute()
+	ho.settle()
+	ok(ho.hidden_units() == 0 and int(g.S.cargo[1]) == 17 and int(g.contraband.st().hold.get("starsalt", 0)) == 2, "changing hulls returns hidden goods to the open hold")
+	# loader robots: crate changes become moves
+	ho.seen = {}
+	ok(ho.take_moves().off.is_empty(), "the first look at the hold moves nothing")
+	g.merchant.st().hold.erase("food")
+	var mv: Dictionary = ho.take_moves()
+	ok(mv.off == ["2x2"] and mv.on.is_empty(), "selling a crate's worth sends a robot to carry it off")
+	g.S.cargo[9] = 3
+	ok(ho.take_moves().on == ["1x1"], "buying or loading brings a crate aboard")
+	# interiors fitted to role and size
+	var lays := {}
+	var all_ok := true
+	for k in keys:
+		var lo = gr.layout_for(keys.find(k))
+		lays[k] = lo
+		if lo.storage.is_empty() or int(lo.capacity().guns) <= 0:
+			all_ok = false
+	ok(all_ok, "every hull has somewhere to stow a weapon")
+	ok(lays.sparrow.plan == "fighter" and lays.sparrow.count("tiny_locker") == 1 and lays.sparrow.first_row("hab") < 0, "small fighters get a cockpit and a tiny locker")
+	ok(lays.kestrel.plan == "fighter" and lays.kestrel.count("bunk") == 0, "the Kestrel has no quarters")
+	ok(lays.hound.count("cell") == 1, "the Hound carries a prisoner cell")
+	ok(lays.lifeline.count("med_bed") >= 2 and lays.lifeline.count("med_station") >= 1, "the Lifeline has a proper med bay")
+	ok(lays.harrow.count("jump_seat") == 4, "the Harrow's crew bay has four jump seats")
+	ok(lays.wraith.plan == "stealth" and lays.wraith.count("stand") <= 1 and lays.wraith.count("galley") == 0, "stealth hulls keep a small, low-key fit")
+	var rows_of := func(lo, kind):
+		var n := 0
+		for r in lo.rows:
+			if str(r[2]) == kind:
+				n += 1
+		return n
+	ok(lays.dreadminer.plan == "industrial" and rows_of.call(lays.dreadminer, "cargo") > rows_of.call(lays.dreadminer, "hab") * 3, "mining ships are mostly hold")
+	var nm = lays.nomad
+	ok(nm.count("wall") >= 1 and nm.count("galley") == 1 and nm.count("fridge") >= 1 and nm.count("stand") >= 1 and nm.count("bunk") >= 1 and nm.count("med_station") >= 1 and nm.has_bench, "a standard ship has a weapon wall, galley, fridge, armour stand, bunk, med station and bench")
+	ok(lays.paragon.capacity().stands > lays.prospector.capacity().stands or lays.paragon.capacity().guns > lays.prospector.capacity().guns, "bigger ships carry more storage")
+	# crates on the cargo bay floor
+	var bay = gr.layout_for(keys.find("mule"))
+	bay.refresh_crates(ho)
+	ok(not bay.crate_props.is_empty() and not bay.crate_solids.is_empty(), "the cargo bay shows the hold's crates")
+	# personal items
+	g.S.hull_id = keys.find("nomad")
+	g.ship.compute()
+	var p = g.personal
+	g.S.credits = 100000.0
+	p.buy_gun("smg")
+	ok(p.st().guns.size() == 2 and gr.gun_to_ship(1) and gr.rack().size() == 1 and p.st().guns.size() == 1, "a weapon can be hung on the weapon wall")
+	ok(not gr.gun_to_ship(0), "your last weapon stays on you")
+	ok(gr.display().guns == ["smg"], "the weapon wall shows each stored weapon")
+	ok(gr.gun_to_body(0) and gr.rack().is_empty(), "and taken down again")
+	p.add_gun("rifle", 1)
+	ok(not gr.gun_to_body(0) or p.st().guns.size() <= gr.BODY_GUNS, "you carry a limited number of weapons")
+	p.buy("torso", "medium")
+	ok(gr.store_worn("torso") and gr.stored_armour().has("medium") and gr.display().armour == ["medium"], "armour you take off goes on an armour stand")
+	ok(gr.wear_stored("torso", "medium") and str(p.look().torso) == "medium" and gr.stored_armour().is_empty(), "and back on")
+	p.st().fed = 0.0
+	ok(gr.buy_food("noodles") and float(p.st().fed) > 0.0 and gr.count(gr.st().pouch) == 0, "hungry, you eat food at the stall")
+	for i in range(4):
+		gr.buy_food("tea")
+	ok(gr.count(gr.st().pouch) == gr.POUCH_MAX and gr.count(gr.st().fridge) == 1, "fed, food is packed to take away: pouch first, then the fridge")
+	var f0: int = gr.display().food
+	ok(gr.food_to_ship("tea", 2) == 2 and gr.display().food == f0 + 2, "the fridge fills as you store food")
+	ok(gr.eat("tea") and gr.food_to_body("tea", 1) == 1, "stored food can be eaten or taken")
+	p.st().medpens = p.MEDPEN_MAX
+	var mc := int(gr.st().medcab)
+	ok(gr.buy_medpen() and int(gr.st().medcab) == mc + 1, "medpens bought with a full belt go to the med station")
+	ok(gr.med_to_ship(2) == 2 and gr.med_to_body(1) == 1, "medpens move between your belt and the med station")
+	# the inventory window builds
+	var box := VBoxContainer.new()
+	g.ui.w_inventory.build(box, "hold")
+	ok(box.get_child_count() > 8, "the inventory window lists body, storage and the hold")
+	box.free()
+
+# ------------------------------------------------- v0.24 ship damage model
+
+func test_damage_model():
+	var dm = g.damage
+	var pl = g.pilot
+	var cb = g.combat
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	g.S.player = Vector2(2000, 0)
+	g.S.facing = 0.0
+	g.S.fuel = 50.0
+	ok(g.S.has("damage") and dm.scar() == 0.0 and dm.spots().is_empty(), "damage: a new ship has nothing to repair")
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	ok(dm.failures().is_empty() and dm.boost_ok() and not dm.guns_offline(), "damage: a healthy ship has no failures")
+	# engines: weak while damaged, limp mode once failed
+	var em: float = pl.engine_mult()
+	g.S.velocity = Vector2.ZERO
+	g.ship.fly(Vector2.RIGHT, 0.05)
+	var v_full: float = (g.S.velocity as Vector2).length()
+	pl.st().sub.engines = 0.02
+	ok(not dm.failed("engines") and pl.engine_mult() > em * 0.4, "damage: a badly hit engine still works")
+	pl.st().sub.engines = 0.0
+	ok(dm.failed("engines") and is_equal_approx(pl.engine_mult(), em * dm.LIMP) and not dm.boost_ok(), "damage: engines at 0 fail into limp mode (35% thrust, no boost)")
+	g.S.velocity = Vector2.ZERO
+	g.S.player = Vector2(2000, 0)
+	g.ship.fly(Vector2.RIGHT, 0.05)
+	var v_limp: float = (g.S.velocity as Vector2).length()
+	ok(v_limp < v_full * 0.4 and v_limp > v_full * 0.3, "damage: a limping ship accelerates at about 35%% (%.1f vs %.1f)" % [v_limp, v_full])
+	ok(dm.sputter() <= dm.LIMP, "damage: a failed engine visibly sputters (plume x%.2f)" % dm.sputter())
+	ok(str(dm.failures()).contains("ENGINES FAILED"), "damage: the HUD warns about failed engines")
+	pl.st().sub.engines = 1.0
+	# weapons: fixed guns go offline
+	g.S.player = Vector2(2000, 0)
+	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2100, 0))
+	foe.aggro = true
+	pl.st().sub.weapons = 0.0
+	var hp0: float = float(foe.hp) + float(foe.sh)
+	cb.step_player(wi, 0.5, true)
+	ok(is_equal_approx(float(foe.hp) + float(foe.sh), hp0) and dm.guns_offline(), "damage: weapons at 0 take the fixed guns offline")
+	pl.st().sub.weapons = 1.0
+	cb.step_player(wi, 0.5, true)
+	ok(float(foe.hp) + float(foe.sh) < hp0, "damage: repaired guns fire again")
+	w.warships = []
+	# shields: no recharge
+	pl.st().sub.shields = 0.0
+	pl.st().sh_f = 1.0
+	pl.st().calm = 99.0
+	for i in range(5):
+		pl.step(0.5, false)
+	ok(pl.shield("f") <= 1.001, "damage: shields at 0 don't recharge")
+	pl.st().sub.shields = 1.0
+	for i in range(5):
+		pl.step(0.5, false)
+	ok(pl.shield("f") > 1.5, "damage: repaired shields recharge")
+	# power: brownouts cut everything in bursts
+	pl.st().sub.power = 0.0
+	var t0: float = g.time
+	g.time = 0.3
+	ok(dm.power_cut() and dm.guns_offline() and dm.engines_limp() and dm.shields_offline(), "damage: a failed power core browns the ship out")
+	g.time = 1.3
+	ok(not dm.power_cut() and not dm.guns_offline() and dm.boost_ok(), "damage: ...and the systems flicker back on between cuts")
+	var cuts := 0
+	for i in range(340):
+		g.time = i * 0.01
+		cuts += 1 if dm.power_cut() else 0
+	ok(cuts > 60 and cuts < 160, "damage: brownouts take about a third of the time (%d of 340)" % cuts)
+	g.time = t0
+	ok(dm.failures().size() == 1 and str(dm.failures()[0]).begins_with("POWER"), "damage: the HUD warns about failing power")
+	pl.st().sub.power = 1.0
+	# structural damage: the hull's self-repair stops short of it
+	g.S.flag_hp = cb.flag_max()
+	pl.st().sh_f = 0.0
+	pl.st().sh_r = 0.0
+	pl.st().calm = 0.0
+	pl.take_hit(cb.flag_max() * 0.5, Vector2(2100, 0), "rust")
+	ok(dm.scar() > 0.0 and dm.hull_cap() < cb.flag_max(), "damage: part of every hull hit is structural (%.2f)" % dm.scar())
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	for i in range(400):
+		cb.step_player(wi, 0.1, false)
+	ok(is_equal_approx(cb.flag_hp(), dm.hull_cap()), "damage: the hull patches itself only up to its structural damage")
+	g.S.flag_hp = cb.flag_max() * 0.3
+	ok(dm.wear() > 0.6, "damage: a hull at 30%% looks battered (wear %.2f)" % dm.wear())
+	g.S.flag_hp = cb.flag_max()
+	ok(dm.wear() == 0.0, "damage: a whole hull looks clean")
+	# repair spots: one per damaged subsystem, one or two hull breaches
+	pl.st().sub.engines = 0.5
+	pl.st().sub.weapons = 0.0
+	dm.st().scar = 0.3
+	var sp: Array = dm.spots()
+	var kinds := {}
+	var share := 0.0
+	for s in sp:
+		kinds[str(s.id)] = str(s.kind)
+		share += float(s.share)
+	ok(sp.size() == 4 and kinds.get("engines") == "panel" and kinds.get("weapons") == "panel" and kinds.get("hull0") == "breach" and kinds.get("hull1") == "breach", "damage: each damaged system is a repair spot, heavy hull damage two breaches")
+	ok(absf(share - pl.repair_cost()) <= 1.0, "damage: the spots add up to the station repair bill (%.0f vs %.0f)" % [share, pl.repair_cost()])
+	g.S.credits = 10000.0
+	ok(dm.fix("engines") and pl.sub("engines") == 1.0 and is_equal_approx(float(g.S.credits), 10000.0 - 120.0), "damage: fixing a spot yourself costs 60% of its share (120 of 200 CR)")
+	ok(dm.start_fix("weapons") and dm.busy(), "damage: a repair takes a moment")
+	dm.step_fix(1.0)
+	ok(dm.busy() and pl.sub("weapons") == 0.0, "damage: ...the part isn't fixed until the work is done")
+	for i in range(20):
+		dm.step_fix(0.1)
+	ok(not dm.busy() and pl.sub("weapons") == 1.0, "damage: the finished repair restores the system")
+	dm.fix("hull0")
+	ok(is_equal_approx(dm.scar(), 0.15) and dm.breaches() == 1, "damage: patching one breach halves the structural damage")
+	dm.fix("hull0")
+	ok(dm.scar() == 0.0 and dm.spots().is_empty() and pl.repair_cost() == 0.0, "damage: patching the last breach makes the hull whole")
+	dm.st().scar = 0.2
+	pl.st().sub.shields = 0.3
+	g.S.credits = 1.0
+	ok(not dm.start_fix("shields"), "damage: no repair without the credits for the parts")
+	g.S.credits = 10000.0
+	ok(pl.repair_all() and dm.scar() == 0.0 and pl.sub("shields") == 1.0, "damage: the full station repair also clears hull damage")
+	# repair spots sit on the walkable deck of every hull's interior
+	pl.st().sub.engines = 0.2
+	pl.st().sub.weapons = 0.2
+	pl.st().sub.shields = 0.2
+	pl.st().sub.power = 0.2
+	dm.st().scar = 0.4
+	var bad: Array = []
+	for h in g.db.data.HULLS:
+		var key := str(h.key)
+		var dims := Vector2(72, 40)
+		var jf := FileAccess.open("res://assets/voxel/vx_ship_%s.json" % key, FileAccess.READ)
+		if jf != null:
+			var jd = JSON.parse_string(jf.get_as_text())
+			jf.close()
+			if jd is Dictionary:
+				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40)))
+		var lay = preload("res://src/stations/ship_layout.gd").new(key, Vector2(600, 300), dims, h)
+		lay.build(null)
+		var ls: Array = dm.layout_spots(lay)
+		if ls.size() != 6:
+			bad.append(key + " count")
+		for s in ls:
+			var p: Vector2 = s.p
+			if not lay.on_deck(p) or lay.blocked(Rect2(p - Vector2(5, 3), Vector2(10, 6)), p):
+				bad.append("%s %s" % [key, s.id])
+			var near = dm.near_spot(lay, p)
+			if near == null or str(near.id) != str(s.id):
+				bad.append("%s %s near" % [key, s.id])
+	ok(bad.is_empty(), "damage: every hull's repair spots stand on its walkable deck %s" % str(bad.slice(0, 6)))
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	dm.st().scar = 0.0
+	# dying resets the damage with the replacement ship
+	dm.st().scar = 0.5
+	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": Vector2.ZERO, "wi": wi, "by": "rust"})
+	ok(dm.scar() == 0.0, "damage: a replacement ship comes without the old one's damage")
+
+# --------------------------------------------- v0.24 save migration (#100)
+
+func test_save_migration():
+	for name in ["fresh", "demo"]:
+		var s := fixture(name, "v0.23.1")
+		ok(not s.is_empty(), "v0.23.1 fixture %s loads" % name)
+		if s.is_empty():
+			continue
+		ok(int(s.get("version", 0)) == 9 and not s.has("hold") and not s.has("gear") and not s.has("paint"), "v0.23.1 fixture %s is a v9 save from before the v0.24 stores" % name)
+		var credits := float(s.credits)
+		var hulls: Array = s.hull_owned.duplicate()
+		var hid := int(s.hull_id)
+		var gal: Dictionary = s.get("galaxy", {})
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
+		g.S = g.saver.migrate(s)
+		g.rebuild_all()
+		g.ship.compute()
+		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
+		ok(float(g.S.credits) == credits and g.S.hull_owned == hulls and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
+		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
+		ok(g.purchases.insured(0) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
+		ok(g.combat.flag_hp() > 0.0 and g.combat.flag_hp() <= g.combat.flag_max() + 0.01 and g.damage.spots().is_empty(), "v0.23.1 fixture %s flies with a sound hull" % name)
+		ok(g.hold.lots() is Array and g.gear.display() is Dictionary and g.hold.cells() > 0, "v0.23.1 fixture %s: the hold and ship storage work" % name)
+		var c0 := float(g.S.credits)
+		t.step(0.1, 50)
+		ok(float(g.S.credits) > c0 - 1e7 and g.saver.save("user://test_v0231.save"), "v0.23.1 fixture %s runs and saves after migration" % name)
+		for e in ["", ".bak1", ".bak2"]:
+			if FileAccess.file_exists("user://test_v0231.save" + e):
+				DirAccess.remove_absolute("user://test_v0231.save" + e)
+		g.db.build_galaxy(g.db.DEFAULT_GALAXY_SEED, g.db.GALAXY_SYSTEMS)
+	# a save with broken ship fields (hand-edited, or from a newer build)
+	var b := fixture("fresh", "v0.23.1")
+	if not b.is_empty():
+		b.hull_owned = [0, 9, 999, -3, "x", 9]
+		b.hull_id = 999
+		b.insured = "yes"
+		b.paint = {"9": "hazard", "0": "nope", "999": "hazard"}
+		b.paints = {"9": ["hazard", "hazard", "bogus"], "x": ["teal"]}
+		b.mods = 5
+		b.hold = {"hidden": []}
+		b.pilot = {"sub": {"engines": "broken", "power": 4.0}, "pips": {"wep": "x"}}
+		b.flag_hp = NAN
+		b.loadouts = [{"name": "old", "hull": 999, "equipment": {}}, {}, 7, {}]
+		var m: Dictionary = g.saver.migrate(b)
+		ok(m.hull_owned == [0, 9] and int(m.hull_id) == 0, "a broken save keeps only real, owned hulls and flies the starter")
+		ok(m.insured == [] and m.mods == {} and m.paint == {"9": "hazard"} and m.paints == {"9": ["hazard"]}, "a broken save's refits and insurance are cleaned up")
+		ok(m.hold.hidden is Dictionary and float(m.pilot.sub.engines) == 1.0 and float(m.pilot.sub.power) == 1.0 and int(m.pilot.pips.wep) == 2, "a broken save's stores get safe defaults")
+		ok(not m.has("flag_hp") and m.loadouts[0] == {} and m.loadouts[2] == {}, "a broken save's hull points and stale loadouts reset")
+	# start fresh keeps a backup of the save beside it
+	var path := "user://test_fresh.save"
+	g.S.credits = 4321.0
+	ok(g.saver.save(path), "start fresh: a save to back up")
+	var bak: String = g.saver.backup_current(path)
+	ok(bak != "" and FileAccess.file_exists(bak) and float(g.saver.read(bak).credits) == 4321.0, "start fresh: the current save is backed up first")
+	ok(g.saver.backup_current("user://no_such.save") == "", "start fresh: nothing to back up without a save")
+	for p in [path, path + ".bak1", path + ".bak2", bak]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+## Companion bots (v0.24): buying at the high street, default names, the
+## four-bot cap, free turret crew with their own aim and chips, rental only
+## for the turrets without a bot, the follower on foot, and bots surviving
+## the ship.
+func test_companions():
+	var cm = g.companions
+	ok(g.S.has("companions") and cm.owned().is_empty() and int(cm.st().active) == -1, "new games have an empty companions store")
+	var old := {"credits": 1.0}
+	g.stores.migrate(old, 9)
+	ok(old.has("companions") and (old.companions.list as Array).is_empty(), "older saves gain an empty companions section")
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	# the shop
+	var Items = load("res://src/stations/shop_items.gd")
+	var items = Items.new(g)
+	var zi: int = Items.zone_index("bots")
+	ok(zi >= 0 and str(Items.ZONES[zi].floor) == "up", "the Companion bots shop is on the Promenade")
+	var stock: Array = items.stock("bots")
+	var kinds: Array = []
+	for it in stock:
+		if str(it.kind) == "bot":
+			kinds.append(str(it.key))
+	ok(kinds == ["tink", "rollo", "glim"], "the shop sells Tink, Rollo and Glim")
+	var inf: Dictionary = items.info({"kind": "bot", "key": "glim"})
+	ok(float(inf.price) == 60000.0 and str(inf.model) == "vx_bot_glim" and str(inf.lock) == "", "Glim costs 60,000 CR")
+	ok(float(cm.KINDS.tink.price) == 25000.0 and float(cm.KINDS.rollo.price) == 40000.0, "Tink 25,000 and Rollo 40,000 CR")
+	g.S.credits = 1000000.0
+	ok(items.buy({"kind": "bot", "key": "tink"}) and is_equal_approx(float(g.S.credits), 1000000.0 - 25000.0), "buying a Tink at the shop charges 25,000")
+	var t1: Dictionary = cm.owned()[0]
+	ok(str(t1.name) == "Tink" and int(cm.st().active) == int(t1.id), "your first bot is named Tink and follows you")
+	ok(cm.buy("tink") and str(cm.owned()[1].name) == "Tink 2", "a second Tink is Tink 2")
+	ok(cm.buy("rollo") and cm.buy("glim") and cm.owned().size() == 4, "you can own four bots")
+	var cr := float(g.S.credits)
+	ok(not cm.buy("rollo") and float(g.S.credits) == cr and cm.owned().size() == 4, "a fifth bot is refused")
+	ok(str(items.info({"kind": "bot", "key": "rollo"}).lock) != "", "the shop shows the bot cap")
+	g.S.credits = 1000.0
+	cm.st().list.pop_back()
+	ok(not cm.buy("glim") and cm.owned().size() == 3, "bots cost credits")
+	g.S.credits = 1000000.0
+	cm.buy("glim")
+	var bots: Array = cm.owned()
+	# turrets: the Leviathan has four S turrets
+	g.S.hull_id = _hull("leviathan")
+	g.ship.compute()
+	g.pilot.st().crew = false
+	ok(g.ship.guns(true).size() == 4 and not g.pilot.crewed(), "four idle turrets with no crew")
+	ok(is_equal_approx(g.ship.crew_fee(), 4 * 400.0), "renting all four costs 1,600")
+	ok(cm.assign(int(bots[0].id)) and cm.assign(int(bots[3].id)), "two bots take turrets")
+	ok(cm.turret_map() == [int(bots[0].id), int(bots[3].id), -1, -1], "each bot crews its own turret")
+	ok(g.pilot.crewed() and not g.pilot.rented(), "bot crews need no rental")
+	ok(is_equal_approx(g.ship.crew_fee(), 2 * 400.0), "rental covers only the two turrets without a bot")
+	var s_dps: float = g.ship.gun_dps(["S"], "frigate")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * 0.75 * 2.0), "bot-crewed turrets fire at 0.75 aim; idle turrets don't fire")
+	cr = float(g.S.credits)
+	ok(g.pilot.rent_crew() and is_equal_approx(float(g.S.credits), cr - 800.0), "renting crew charges only for the free turrets")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.75 * 2.0 + g.ship.ROBOT_AIM * 2.0)), "turret damage sums each turret's damage times its aim")
+	var crew: Array = g.pilot.turret_crew()
+	ok(str(crew[0].by) == "bot" and str(crew[2].by) == "rent", "turrets are bot-crewed, rented or idle")
+	# chips
+	cr = float(g.S.credits)
+	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 10000.0) and is_equal_approx(cm.aim(bots[0]), 0.85), "the first aim chip costs 10,000 and adds 0.10")
+	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 35000.0) and is_equal_approx(cm.aim(bots[0]), 0.95), "the second costs 25,000: aim 0.95")
+	ok(not cm.buy_chip(int(bots[0].id)) and is_equal_approx(cm.aim(bots[0]), 0.95), "aim tops out at 0.95")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.95 + 0.75 + g.ship.ROBOT_AIM * 2.0)), "a chipped bot hits harder")
+	# reassigning and other hulls
+	ok(cm.assign(int(bots[1].id), 0) and cm.turret_map()[0] == int(bots[1].id) and cm.crewing(bots[0]) == -1, "putting a bot on a taken turret moves the old one off")
+	cm.unassign(int(bots[1].id))
+	ok(cm.turret_map()[0] == -1, "a bot can leave its turret")
+	g.S.hull_id = _hull("halberd")
+	g.ship.compute()
+	ok(cm.crewing(bots[3]) == -1 and cm.free_turrets() == ["M"], "bots crew only the hull they were assigned on")
+	g.S.hull_id = _hull("leviathan")
+	g.ship.compute()
+	ok(cm.crewing(bots[3]) == 1, "back on the Leviathan its bot is still at turret 2")
+	# docking signs off the rented pilots, not the bots
+	g.pilot.docked_rearm = false
+	g.pilot.step(0.016, true)
+	ok(not g.pilot.rented() and cm.crewing(bots[3]) == 1 and g.pilot.crewed(), "docking signs off rented pilots; bots stay at their turrets")
+	# the ship goes down: bots wake up with you
+	g.pilot.st().crew = true
+	var n_bots: int = cm.owned().size()
+	g.pilot.die("rust")
+	ok(cm.owned().size() == n_bots and not g.pilot.rented(), "bots are not lost with the ship (rented crew is)")
+	g.S.relaunch = 0.0
+	g.S.flag_hp = g.combat.flag_max()
+	# follower
+	cm.set_active(int(bots[2].id))
+	ok(str(cm.active().kind) == "rollo", "any bot can be your follower")
+	var ui_box := VBoxContainer.new()
+	g.career_ui.build_companions(ui_box)
+	ok(ui_box.get_child_count() >= 1 + bots.size(), "the Pilot record lists your companions")
+	ui_box.free()
+	cm.set_active(-1)
+	ok(cm.active().is_empty(), "you can go without a follower")
+	cm.set_active(int(bots[0].id))
+	g.travel(0)
+	var ex = g.exchange
+	if ex.dock():
+		var hg = ex.node
+		ok(hg.buddy != null and hg.buddy.active() and hg.buddy.model == "vx_bot_tink", "your follower comes along in the hangar")
+		hg.player.seated = false
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.buddy.place_near()
+		hg.player.p += Vector2(-60, 0)
+		for i in range(90):
+			hg.buddy.step(1.0 / 30.0)
+		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0, "the follower keeps up with you")
+		for i in range(300):
+			hg.buddy.step(1.0 / 30.0)
+		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0 and not hg.buddy.moving, "and idles beside you when you stop")
+		if ex.to_concourse():
+			var room = ex.node
+			ok(room.buddy != null and room.buddy.active(), "and on the high street")
+			ok(room.displays.filter(func(d): return str(d.item.kind) == "bot").size() == 3, "the Companion bots shop has its three bots on display")
+		ex.undock()
+		if ex.in_hangar():
+			ex.node.start_launch()
+			ex.launch_done()
+	cm.st().list = []
+	cm.st().active = -1
+	g.pilot.st().crew = false
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.ship.compute()

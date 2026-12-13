@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_fridge_3",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 11,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -3.75
+   ],
+   [
+    -8.25,
+    6.0
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -4,11 +4,14 @@ extends RefCounted
 ## game.gd, which keeps forwarders with the same names.
 
 const Game := preload("res://game.gd")
+const Refit := preload("res://src/core/refit.gd")
 
 var g: Game
+var refit   # src/core/refit.gd: paint schemes and small mods per hull
 
 func _init(game):
 	g = game
+	refit = Refit.new(game)
 
 func buy_upgrade(key: String) -> bool:
 	for u in g.db.data.UP:
@@ -111,23 +114,64 @@ func hull_cost(i: int) -> float:
 	return c * (0.75 if g.mega_done("orbital_shipyard") else 1.0)
 
 
-func hull_lock(i: int) -> String:
-	var h: Dictionary = g.db.hull(i)
-	if h.has("research") and not g.has_tech(h.research):
-		return "Research " + g.db.tech_by_key[h.research].name
-	if int(h.tier) >= 3 and not g.S.hull_owned.has(i):
-		for w in g.S.worlds:
-			for b in w.structures:
-				if b.key == "shipyard":
-					return ""
-		return "Needs a Shipyard"
+## v0.24: every ship is for sale for credits alone, no research or parts.
+func hull_lock(_i: int) -> String:
 	return ""
+
+# ------------------------------------------------------------ insurance
+
+const INSURE_SHARE := 0.08
+
+func hull_value(i: int) -> float:
+	var h: Dictionary = g.db.hull(i)
+	return float(h.get("rebuy", h.price))
+
+func insure_fee(i: int) -> float:
+	return roundf(hull_value(i) * INSURE_SHARE)
+
+## The starter hull is always covered.
+func insured(i: int) -> bool:
+	return i == 0 or g.S.get("insured", []).has(i)
+
+func insure(i: int) -> bool:
+	if insured(i) or not g.S.hull_owned.has(i):
+		return false
+	var fee := insure_fee(i)
+	if float(g.S.credits) < fee:
+		g.notify("Not enough credits for the insurance fee", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - fee
+	if not g.S.has("insured"):
+		g.S.insured = []
+	g.S.insured.append(i)
+	g.notify("%s insured: if it is destroyed you get it back at your base" % g.db.hull(i).name, Color("#8fe07a"))
+	return true
+
+## On death: an uninsured hull is lost. Switch to the best ship you still
+## own (or the starter) and return the lost hull's name, else "".
+func lose_uninsured() -> String:
+	var i := int(g.S.hull_id)
+	if insured(i):
+		return ""
+	var nm: String = g.db.hull(i).name
+	g.S.hull_owned.erase(i)
+	refit.strip(i)
+	var best := 0
+	for j in g.S.hull_owned:
+		if float(g.db.hull(int(j)).get("price", 0)) > float(g.db.hull(best).get("price", 0)):
+			best = int(j)
+	if not g.S.hull_owned.has(0):
+		g.S.hull_owned.append(0)
+	g.S.hull_id = best
+	g.ship.compute()
+	g.rebuild_companions()
+	return nm
 
 
 func select_hull(i: int) -> bool:
 	var h: Dictionary = g.db.hull(i)
 	if not g.S.hull_owned.has(i):
-		if g.hull_lock(i) != "" or not g.industry.pay(g.hull_cost(i), h.get("mats", {})):
+		if g.hull_lock(i) != "" or not g.industry.pay(g.hull_cost(i), {}):
 			return false
 		g.S.hull_owned.append(i)
 		g.audio.play("upgrade", g.S.player)

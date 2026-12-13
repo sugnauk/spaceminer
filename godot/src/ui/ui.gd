@@ -15,6 +15,7 @@ const IndustryWin = preload("res://src/ui/win_industry.gd")
 const FactionWin = preload("res://src/ui/win_factions.gd")
 const GalaxyWin = preload("res://src/ui/win_galaxy.gd")
 const MenuWin = preload("res://src/ui/win_menus.gd")
+const InventoryWin = preload("res://src/ui/win_inventory.gd")
 
 var g
 var font: FontFile
@@ -80,6 +81,7 @@ var w_industry
 var w_factions
 var w_galaxy
 var w_menus
+var w_inventory
 var front  # title screen and pause card (src/ui/front_menu.gd)
 
 # Colour language of the voxel concept sheets: white/light-grey armour,
@@ -97,10 +99,10 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship", "inventory": "ship"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"]]
+	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"], ["inventory", "Inventory", "U"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -134,6 +136,7 @@ func _init(game):
 	w_factions = FactionWin.new(self)
 	w_galaxy = GalaxyWin.new(self)
 	w_menus = MenuWin.new(self)
+	w_inventory = InventoryWin.new(self)
 	layer = 5
 
 func _ready():
@@ -463,7 +466,7 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 ## Command hubs: one button each on the command bar; each hub's window shows
 ## only its own sub-tabs. The old per-window keys still open their sub-tab.
 const HUBS := [
-	["ship", "Ship", "U", ["upgrades", "shipyard", "career"]],
+	["ship", "Ship", "U", ["upgrades", "shipyard", "career", "inventory"]],
 	["fleet", "Fleet", "N", ["fleet", "military"]],
 	["industry", "Industry", "I", ["industry", "jobs"]],
 	["research", "Research", "T", ["research"]],
@@ -735,7 +738,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record"}
+		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record", "inventory": "Inventory"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -771,6 +774,7 @@ func refresh():
 		"achievements": build_achievements()
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
+		"inventory": w_inventory.build(body)
 	await get_tree().process_frame
 	scroll.scroll_vertical = keep
 
@@ -871,6 +875,8 @@ func choose_base():
 	return w_menus.choose_base()
 func confirm_reset():
 	return w_menus.confirm_reset()
+func confirm_fresh():
+	return w_menus.confirm_fresh()
 
 func _input(e):
 	# automatic touch mode follows the last kind of input used

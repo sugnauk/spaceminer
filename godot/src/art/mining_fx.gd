@@ -51,7 +51,7 @@ func active() -> bool:
 func pivots() -> Array:
 	var out: Array = []
 	var fwd := Vector2.from_angle(float(g.S.facing))
-	for m in g.vworld.layer.anchor(g.vworld.hull_name(), "muzzle", g.S.player, float(g.S.facing)):
+	for m in g.vworld.layer.anchor(g.vworld.hull_name(), "muzzle", g.S.player, float(g.S.facing), g.vworld.hull_scale()):
 		out.append(m - fwd * 7.0)
 	return out
 

@@ -158,6 +158,7 @@ func build_settings():
 				g.S.tutorial = 0
 				g.settings.tutorial = true
 				g.saver.save_settings(), false, "", 8)))
+			ui.body.add_child(ui.setting_row("Start fresh", "Begin a brand new game. Your current save is backed up first, never erased. Settings are kept.", ui.btn("Start fresh…", func(): confirm_fresh(), false, "Back up this save and start a new game", 8)))
 			ui.body.add_child(ui.spacer(8))
 			ui.body.add_child(ui.header("Danger zone"))
 			var rb := ui.btn("Reset progress…", func(): ui.confirm_reset(), false, "Erase your save and start a new game", 8)
@@ -226,6 +227,27 @@ func confirm_reset():
 			tw[0].kill()
 			bar.value = 0.0)
 	v.add_child(hold)
+	v.add_child(ui.btn("Cancel", func(): ui.modal.hide()))
+	ui.modal.show()
+
+
+## Start fresh: a new game, with the current save backed up beside it
+## (save.gd backup_current) instead of erased. One confirm click.
+func confirm_fresh():
+	for c in ui.modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(420, 0)
+	ui.modal.add_child(v)
+	v.add_child(ui.lbl("START FRESH?", 16, ui.C_ACC))
+	v.add_child(ui.wrap_lbl("Start a brand new game from the beginning. Your current save is backed up first as a separate file (beltbreaker.fresh-<date>.save, the newest %d are kept), so nothing is erased. Settings and key bindings are kept." % g.saver.FRESH_KEEP, 8, ui.C_TEXT, 400))
+	v.add_child(ui.spacer(4))
+	var go := ui.btn("Back up and start fresh", func(): pass, false, "", 8)
+	go.pressed.connect(func():
+		go.disabled = true
+		go.text = "Starting…"
+		g.saver.start_fresh())
+	v.add_child(go)
 	v.add_child(ui.btn("Cancel", func(): ui.modal.hide()))
 	ui.modal.show()
 

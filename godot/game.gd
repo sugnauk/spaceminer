@@ -53,6 +53,11 @@ const Merc = preload("res://src/careers/merc.gd")
 const Base = preload("res://src/careers/base.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
+const Roles = preload("res://src/careers/roles.gd")
+const Hold = preload("res://src/flight/hold.gd")
+const Gear = preload("res://src/onfoot/gear.gd")
+const Damage = preload("res://src/flight/damage.gd")
+const Companions = preload("res://src/onfoot/companions.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -76,6 +81,11 @@ var merc
 var base
 var personal
 var ground
+var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
+var hold                    # cargo crates and the hidden hold (src/flight/hold.gd)
+var gear                    # body slots and ship storage (src/onfoot/gear.gd)
+var damage                  # ship damage model: failures, wear, repair spots (src/flight/damage.gd)
+var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var rocks
 var ship
 var fleet
@@ -259,6 +269,18 @@ func _ready():
 	stores.register(personal)
 	ground = Ground.new(self)
 	stores.register(ground)
+	roles = Roles.new(self)
+	stores.register(roles)
+	roles.connect_bus()
+	hold = Hold.new(self)
+	stores.register(hold)
+	gear = Gear.new(self)
+	stores.register(gear)
+	damage = Damage.new(self)
+	stores.register(damage)
+	damage.connect_bus()
+	companions = Companions.new(self)
+	stores.register(companions)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -462,12 +484,24 @@ func _ready():
 			var sw: Dictionary = world()
 			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
+		if args[i] == "--damaged":
+			# dev: a battered ship (hull 25%, engines and power failed), for renders
+			S.flag_hp = combat.flag_max() * 0.25
+			S.flag_calm = -30.0
+			damage.st().scar = damage.SCAR_MAX
+			pilot.st().sub.engines = 0.0
+			pilot.st().sub.power = 0.0
+			pilot.st().sub.weapons = 0.3
+			pilot.st().sub.shields = 0.6
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()
+		if args[i] == "--bots":
+			# dev: own all three companion bots, Glim and Tink crewing turrets
+			companions.dev_grant()
 		if args[i] == "--concourse":
 			# dev: straight onto the high street, for renders
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
@@ -1076,6 +1110,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	discoveries.step(wi, S.player)
 	universe.step(dt)
 	pilot.step(dt, fuel.at_station())
+	damage.step(dt)
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
 	merchant.step(dt)
@@ -1086,6 +1121,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	base.step(dt, unload)
 	personal.step(dt)
 	ground.step(dt)
+	roles.step(dt, fuel.at_station())
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)

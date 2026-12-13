@@ -376,13 +376,9 @@ def cargo_pod():
     return m
 
 
-MODELS = {
-    "vx_ship_prospector": prospector,
-    "vx_ship_mule": mule,
-    "vx_ship_cutter": cutter,
-    "vx_drone_miner": drone_miner,
-    "vx_cargo_pod": cargo_pod,
-}
+# v0.24: every hull here is superseded by the brand_*.py scripts (see BRANDS.md).
+# The builders are kept for reference; nothing is exported from this file.
+MODELS = {}
 
 
 def main(args):
