@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.42.3 (2026-12-13)
+
+- Rocks nobody is lasering no longer spray cubes and dust as if an invisible beam were cutting them. Chips now only fly from a rock while a visible beam (yours, a drone's or an NPC miner's) is on it. Before, rocks catching up on earlier damage and the rocks next to an excavator's target did it too.
+- Every on-foot site now has its bulk cargo. An unlucky layout used to leave a site with none.
+
 ## v0.42.2 (2026-12-13)
 
 - A steeper, more top-down view so you can see what is going on: on foot (stations, shops, hangars, home base and derelict combat) the camera goes from 55° to 42°, and in flight and space combat from 40° to 28° at the default zoom (42° zoomed in, 12° zoomed out). Zoom still works everywhere.
