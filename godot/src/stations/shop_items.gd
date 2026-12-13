@@ -15,6 +15,8 @@ extends RefCounted
 ## Each system's culture (galaxy.culture) changes what some shops carry and
 ## their prices; see stock().
 
+const Refit := preload("res://src/core/refit.gd")
+
 ## Sectors: name and the colour shops in it are carpeted and signed in.
 const SECTORS := [
 	{"id": "style", "name": "STYLE QUARTER", "livery": Color("#d03a8a")},
@@ -107,11 +109,21 @@ func stock(zone: String) -> Array:
 				if g.db.data.EQUIPMENT.has(s):
 					out.append({"kind": "equipment", "key": s})
 		"yard":
-			var n := 0
+			# v0.24: the cheapest hull you don't own from each of the six
+			# makers (collaborations count for their first-named maker);
+			# the shipyard window [B] lists all 26
+			var picks := {}
 			for i in range(g.db.data.HULLS.size()):
-				if not g.S.hull_owned.has(i) and n < 6:
-					out.append({"kind": "hull", "key": i})
-					n += 1
+				if g.S.hull_owned.has(i):
+					continue
+				var h: Dictionary = g.db.hull(i)
+				var mk := str(h.get("brand", "")).split(" ")[0]
+				if not picks.has(mk) or float(h.price) < float(g.db.hull(int(picks[mk])).price):
+					picks[mk] = i
+			var ids: Array = picks.values()
+			ids.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
+			for i in ids.slice(0, 6):
+				out.append({"kind": "hull", "key": int(i)})
 		"fleet":
 			for i in range(mini(6, g.db.data.UNITS.size())):
 				out.append({"kind": "unit", "key": i})
@@ -238,7 +250,9 @@ func info(item: Dictionary) -> Dictionary:
 			var i := int(item.key)
 			var h: Dictionary = g.db.hull(i)
 			d.name = str(h.name)
-			d.desc = "%s, tier %d. %s" % [h.get("role", "Hull"), int(h.tier), h.get("desc", "")]
+			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insurance %s CR." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
+				Refit.loadout_text(h), int(240.0 * float(h.get("hp", 1.0))), int(60.0 * float(h.get("shield", 1.0))), int(h.get("cargo", 10)), int(200.0 * float(h.get("spd", 1.0))),
+				(" " + str(h.gear) + "." if str(h.get("gear", "")) != "" else ""), g.fmt(g.purchases.insure_fee(i))]
 			d.price = float(g.hull_cost(i))
 			d.lock = g.hull_lock(i)
 			d.model = "vx_ship_" + str(h.key)

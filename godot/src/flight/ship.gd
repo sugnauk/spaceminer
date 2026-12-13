@@ -2,6 +2,8 @@ extends RefCounted
 ## The player's spacecraft: derived statistics, flight model, reactor and
 ## capacitor, heat, mining weapons, tractor beam and cargo transfer.
 
+const Refit := preload("res://src/core/refit.gd")
+
 ## Gun sizes (v0.24). Bigger guns hit harder but track small targets worse.
 const CELL_UNITS := 3              # cargo units per 1x1 hold cell
 const GUN_DPS := 27.0              # an S gun against warships, before upgrades
@@ -70,6 +72,10 @@ func compute():
 	s.thrust = 9000.0 * float(h.thrust) * float(eng.thrust) * lvl_e * accel_env * (1.2 if expl >= 2 else 1.0)
 	s.top = 200.0 * float(h.spd) * float(eng.speed) * lvl_e * (1.1 if expl >= 1 else 1.0) * (1.2 if expl >= 3 else 1.0)
 	s.turn = float(h.turn) * float(eng.turn)
+	# small per-ship mods (refit.gd): a few percent each
+	var hid := int(S.hull_id)
+	s.top *= Refit.mult(S, hid, "speed")
+	s.turn *= Refit.mult(S, hid, "turn")
 	s.engine_energy = float(eng.energy) * (0.7 if expl >= 2 else 1.0)
 	var haul := spec("hauling")
 	s.cells = int(h.get("cargo", 10))
@@ -86,7 +92,7 @@ func compute():
 	dmg *= (1.15 if ext >= 1 else 1.0) * (1.25 if ext >= 3 else 1.0)
 	if E("aux").has("overclock"):
 		dmg *= 1.3
-	s.dmg = dmg * (1.0 + g.fmod("mining_dmg"))
+	s.dmg = dmg * (1.0 + g.fmod("mining_dmg")) * Refit.mult(S, hid, "mining")
 	s.kind = str(w.kind)
 	s.range = float(w.range) + int(up.range) * 24.0
 	var envE := float(envd.get("energy", 1.0))
@@ -152,7 +158,7 @@ func gun_dps(sizes: Array, cls: String) -> float:
 	for sz in sizes:
 		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
-	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0)))
+	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0))) * Refit.mult(g.S, int(g.S.hull_id), "guns")
 
 func crew_fee() -> float:
 	var t := 0.0

@@ -4,11 +4,14 @@ extends RefCounted
 ## game.gd, which keeps forwarders with the same names.
 
 const Game := preload("res://game.gd")
+const Refit := preload("res://src/core/refit.gd")
 
 var g: Game
+var refit   # src/core/refit.gd: paint schemes and small mods per hull
 
 func _init(game):
 	g = game
+	refit = Refit.new(game)
 
 func buy_upgrade(key: String) -> bool:
 	for u in g.db.data.UP:
@@ -152,6 +155,7 @@ func lose_uninsured() -> String:
 		return ""
 	var nm: String = g.db.hull(i).name
 	g.S.hull_owned.erase(i)
+	refit.strip(i)
 	var best := 0
 	for j in g.S.hull_owned:
 		if float(g.db.hull(int(j)).get("price", 0)) > float(g.db.hull(best).get("price", 0)):
