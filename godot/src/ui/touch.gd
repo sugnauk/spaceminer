@@ -388,6 +388,8 @@ class Foot extends Control:
 			list.append(["roll", "ROLL", Vector2(W - 146, H - 38), 24.0, false, C_LINE])
 			list.append(["reload", "RLD", Vector2(W - 140, H - 108), 22.0, false, C_LINE])
 			list.append(["medpen", "HEAL", Vector2(W - 64, H - 148), 22.0, false, Style.GOOD])
+			list.append(["grenade", "NADE", Vector2(W - 140, H - 180), 20.0, false, Color("#ffb347")])
+			list.append(["melee", "HIT", Vector2(W - 212, H - 158), 20.0, false, C_LINE])
 			list.append(["use", "USE", Vector2(W - 212, H - 92), 22.0, false, Style.GOLD])
 			if g.personal.st().guns.size() > 1:
 				list.append(["gun", "GUN", Vector2(W - 214, H - 36), 18.0, false, C_LINE])
@@ -567,7 +569,7 @@ class Foot extends Control:
 				send("interact")
 			"launch":
 				send("launch")
-			"roll", "reload", "medpen":
+			"roll", "reload", "medpen", "grenade", "melee":
 				send(id)
 			"gun":
 				send("gun_next")

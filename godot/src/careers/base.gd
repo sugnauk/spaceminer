@@ -110,7 +110,7 @@ func choose(i: int) -> bool:
 	if i < 0 or i >= OPTIONS.size():
 		return false
 	var o: Dictionary = OPTIONS[i]
-	var wi: int = int(g.db.systems[int(o.si)].first)
+	var wi: int = g.universe.station_planet(int(o.si))
 	st().wi = wi
 	st().chosen = true
 	g.S.permits[str(int(o.si))] = true

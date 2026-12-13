@@ -608,12 +608,13 @@ func update_tracker():
 			_put(r[4], rows[i][3])
 			r[4].visible = rows[i][3] != ""
 	# the tutorial's own buttons ride in the tracker in flight
-	obj_btns.visible = tut and str(gs.step()) in ["contract", "debrief", "walk", "lift", "board", "launch", "fly", "kill", "dock"]
+	# (the careers card has its own row of buttons, so it never rides here)
+	obj_btns.visible = tut and str(gs.step()) != "careers"
 	if obj_btns.visible:
 		var k: String = str(gs.step())
-		guided_act.visible = k == "contract" or k == "debrief"
-		guided_act.text = "Take contract" if k == "contract" else "Got it"
-		guided_skip.visible = k != "debrief"
+		guided_act.text = gs.act_text(k)
+		guided_act.visible = guided_act.text != ""
+		guided_skip.visible = true
 		if guided_skip.text != str(gs.skip_btn.text):
 			guided_skip.text = str(gs.skip_btn.text)
 	_put(obj_head, "TUTORIAL" if tut else "OBJECTIVES")
@@ -625,7 +626,7 @@ func guided_here() -> bool:
 	var gs = g.get("guided")
 	if gs == null or gs.card == null or not gs.shown():
 		return false
-	return gs.scene() == null and not g.touch
+	return not gs.on_foot() and not g.touch and str(gs.step()) != "careers"
 
 ## Set a label's text only when it changes (a text write relayouts it).
 func _put(l: Label, t: String):

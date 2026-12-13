@@ -1,0 +1,450 @@
+extends Node
+## Dev playtest bot for on-foot combat (-- --foot-bot). Plays the current
+## derelict or landing-site scene the way an ordinary player would: walks
+## the station on a nav grid, fights whatever it can see (strafes, aims down
+## sights at range, backs off from rushers, reloads, takes a health shot when
+## low, rolls when it is getting hit), then does the contract's job (the
+## data core, the vault, the crew, the boss, the black box) and walks out.
+##
+## It writes one JSON line per run (time, outcome, damage taken, health
+## shots, kills, shots, hits) to --foot-bot-out <file> and quits when the run
+## ends if --foot-bot-quit is given. Used for the ground-combat playtests and
+## the difficulty sweep in tools/foot_sweep.sh (repo root); never loaded in a normal game.
+##
+## Mission flags (with --derelict or --surface <site>):
+##   --g-type clear|rescue|bounty|core|vault|salvage  --g-foe bandit|rust|husk|guard
+##   --g-tier 1-4  --g-seed N  --foot-kit starter|mid|late  --foot-bot-limit <s>
+
+var g
+var room: Node = null
+var out_path := ""
+var quit_after := false
+var debug := false
+var limit := 420.0
+var rng := RandomNumberGenerator.new()
+
+# what the room reads each frame
+var move_dir := Vector2.ZERO
+var aim_dir := Vector2.ZERO
+var ads := false
+var nade_to := Vector2.ZERO
+var use_kit := true               # throw grenades and strike (off: --foot-bot-guns-only)
+var dodge_t := 0.0
+
+var nav: AStar2D
+var nav_w := 0
+var nav_h := 0
+var path: PackedVector2Array = PackedVector2Array()
+var path_goal := Vector2.INF
+var path_t := 0.0
+var stuck_t := 0.0
+var last_p := Vector2.ZERO
+var strafe := 1.0
+var strafe_t := 0.0
+var aim_err := 0.0
+var work_wait := 0.0
+
+# the report
+var t := 0.0
+var started := false
+var finished := false
+var stats := {"hp_lost": 0.0, "shield_lost": 0.0, "medpens": 0, "nades": 0, "strikes": 0, "kills": 0, "shots": 0, "hits": 0, "rolls": 0, "min_hp": 9999.0}
+var last_hp := -1.0
+var last_shield := -1.0
+var last_ammo := -1
+var last_hit := -9.0
+var foe_hp: Array = []
+var kills := 0
+var foes := 0
+var mission := {}
+
+func _init(game):
+	g = game
+	process_priority = -50
+	rng.seed = 1234
+	var args := OS.get_cmdline_user_args()
+	quit_after = "--foot-bot-quit" in args
+	debug = "--foot-bot-debug" in args
+	use_kit = not "--foot-bot-guns-only" in args
+	for i in range(args.size() - 1):
+		if args[i] == "--foot-bot-out":
+			out_path = args[i + 1]
+		if args[i] == "--foot-bot-limit":
+			limit = float(args[i + 1])
+
+## dev: the contract the flags ask for (merged over a made offer).
+static func dev_mission(g, base: Dictionary) -> Dictionary:
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		match args[i]:
+			"--g-type":
+				base.type = args[i + 1]
+				var td: Dictionary = g.ground.TYPES.get(base.type, g.ground.SURFACE_TYPES.get(base.type, {}))
+				base.illegal = not bool(td.get("legal", true))
+				base.name = "%s: %s" % [str(td.get("name", base.type)), str(base.get("site", "Test site"))]
+				if base.type == "bounty" and not base.has("boss"):
+					base.boss = "Old Teague"
+			"--g-foe":
+				base.foe = args[i + 1]
+			"--g-tier":
+				base.tier = int(args[i + 1])
+			"--g-seed":
+				base.seed = int(args[i + 1])
+	base.desc = str(base.get("desc", ""))
+	return base
+
+## dev: a surface contract at a landing site (needs --g-type).
+static func dev_surface(g, site_key: String):
+	var args := OS.get_cmdline_user_args()
+	if not "--g-type" in args:
+		return
+	var s: Dictionary = g.sites.site(site_key)
+	var m := {"id": "gdev", "type": "clear", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit",
+		"tier": 1, "wi": g.sites.planet_of(s), "reward": 1000.0, "seed": 99, "site": str(s.get("name", site_key)), "site_key": site_key, "name": "Dev"}
+	g.ground.st().active = dev_mission(g, m)
+
+## dev: a gear set for the playtest (starter, mid or late game).
+static func dev_kit(g, kit: String):
+	var ps: Dictionary = g.personal.st()
+	match kit:
+		"mid":
+			for sl in [["torso", "medium"], ["helmet", "combat"]]:
+				g.personal.grant(sl[0], sl[1])
+				g.personal.wear(sl[0], sl[1])
+			ps.guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+			ps.medpens = 4
+		"late":
+			for sl in [["torso", "heavy"], ["helmet", "bounty"]]:
+				g.personal.grant(sl[0], sl[1])
+				g.personal.wear(sl[0], sl[1])
+			ps.guns = [{"key": "rifle", "r": 2}, {"key": "shotgun", "r": 1}]
+			ps.medpens = 5
+	ps.gun = 0
+
+func _process(dt: float):
+	if finished:
+		return
+	var sc = g.get("scenes")
+	var n: Node = sc.mode_node if sc != null else null
+	if n == null or not is_instance_valid(n) or n.get("enemies") == null:
+		if started:
+			_end("done" if room_done() else ("dead" if last_hp < g.personal.max_hp() * 0.3 else "exit"))
+		return
+	if n != room:
+		_bind(n)
+	if room.get("started") == false or sc.busy():
+		return
+	t += dt
+	_track()
+	if room.dead:
+		_end("dead")
+		return
+	if room.leaving:
+		_end("done" if room.objective.done else "left")
+		return
+	if t > limit:
+		_end("timeout")
+		return
+	_think(dt)
+	if debug and int((t - dt) / 5.0) != int(t / 5.0):
+		var te := _target()
+		if not te.is_empty():
+			print("   target p=%s hp=%d state=%s dist=%d moving=%s floor=%s blocked=%s" % [str(te.p.round()), int(te.hp), str(te.state), int(te.p.distance_to(room.player.p)), str(te.moving), str(room.floor_at(te.p)), str(room.blocked(te.p, 6.0))])
+		print("BOT t=%d p=%s goal=%s path=%d near=%s hp=%d alive=%d obj=%s" % [int(t), str(room.player.p.round()), str(_goal().round()), path.size(), str(room.near.kind) if room.near != null else "-", int(room.player.hp), room.alive(), str(room.objective.kind)])
+
+var _done_flag := false
+func room_done() -> bool:
+	return _done_flag
+
+func _bind(n: Node):
+	room = n
+	room.set("bot", self)
+	started = true
+	mission = room.mission
+	last_p = room.player.p
+	_build_nav()
+
+# ------------------------------------------------------------- the report
+
+func _track():
+	var p: Dictionary = room.player
+	if last_hp >= 0.0 and float(p.hp) < last_hp:
+		stats.hp_lost += last_hp - float(p.hp)
+		last_hit = t
+	if last_shield >= 0.0 and float(p.shield) < last_shield:
+		stats.shield_lost += last_shield - float(p.shield)
+		last_hit = t
+	last_hp = float(p.hp)
+	last_shield = float(p.shield)
+	stats.min_hp = minf(stats.min_hp, last_hp)
+	if last_ammo >= 0 and int(p.ammo) < last_ammo:
+		stats.shots += last_ammo - int(p.ammo)
+	last_ammo = int(p.ammo)
+	var en: Array = room.enemies
+	kills = 0
+	foes = en.size()
+	for i in range(en.size()):
+		if i >= foe_hp.size():
+			foe_hp.append(float(en[i].hp))
+		if float(en[i].hp) < float(foe_hp[i]) - 0.01:
+			stats.hits += 1
+		foe_hp[i] = float(en[i].hp)
+		if en[i].dead:
+			kills += 1
+	_done_flag = bool(room.objective.get("done", false))
+
+func _end(outcome: String):
+	finished = true
+	if room != null and is_instance_valid(room):
+		room.set("bot", null)
+	var rep := {"type": str(mission.get("type", "")), "foe": str(mission.get("foe", "")), "tier": int(mission.get("tier", 1)),
+		"site": str(mission.get("site_key", "derelict")), "seed": int(mission.get("seed", 0)), "outcome": outcome, "t": snappedf(t, 0.1),
+		"kills": kills, "foes": foes, "hp_lost": roundf(stats.hp_lost), "shield_lost": roundf(stats.shield_lost),
+		"min_hp": roundf(stats.min_hp), "medpens": stats.medpens, "nades": stats.nades, "strikes": stats.strikes, "shots": stats.shots, "hits": stats.hits, "rolls": stats.rolls,
+		"kit": _arg("--foot-kit", "starter")}
+	var line := JSON.stringify(rep)
+	print("FOOT_BOT ", line)
+	if out_path != "":
+		var f := FileAccess.open(out_path, FileAccess.READ_WRITE if FileAccess.file_exists(out_path) else FileAccess.WRITE)
+		if f != null:
+			f.seek_end()
+			f.store_line(line)
+			f.close()
+	if quit_after:
+		get_tree().create_timer(1.5).timeout.connect(func(): get_tree().quit())
+
+func _arg(k: String, d: String) -> String:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find(k)
+	return args[i + 1] if i >= 0 and i + 1 < args.size() else d
+
+# ------------------------------------------------------------- navigation
+
+func _build_nav():
+	nav = AStar2D.new()
+	var T: float = room.T
+	if room.get("map") is Dictionary and not (room.map as Dictionary).is_empty():
+		nav_w = room.Gen.W
+		nav_h = room.Gen.H
+	else:
+		nav_w = room.MW
+		nav_h = room.MH
+	for y in range(nav_h):
+		for x in range(nav_w):
+			var c := Vector2((x + 0.5) * T, (y + 0.5) * T)
+			if room.floor_at(c) and not room.blocked(c, 7.0):
+				nav.add_point(y * nav_w + x, c)
+	for y in range(nav_h):
+		for x in range(nav_w):
+			var id := y * nav_w + x
+			if not nav.has_point(id):
+				continue
+			var a: Vector2 = nav.get_point_position(id)
+			for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+				var nx: int = x + d.x
+				var ny: int = y + d.y
+				if nx < 0 or ny < 0 or nx >= nav_w or ny >= nav_h:
+					continue
+				var nid := ny * nav_w + nx
+				if not nav.has_point(nid):
+					continue
+				var b: Vector2 = nav.get_point_position(nid)
+				if d.x != 0 and d.y != 0:
+					# diagonals only where both sides are open
+					if not nav.has_point(y * nav_w + nx) or not nav.has_point(ny * nav_w + x):
+						continue
+				if _walks(a, b) and _walks(b, a):
+					nav.connect_points(id, nid)
+
+## Can you walk from a to b in small steps (terraces only climb on ramps)?
+func _walks(a: Vector2, b: Vector2) -> bool:
+	var p := a
+	var n := int(ceil(a.distance_to(b) / 3.0))
+	var st := (b - a) / float(n)
+	for i in range(n):
+		var q: Vector2 = room.move(p, st, 7.0)
+		if q.distance_to(p + st) > 0.5:
+			return false
+		p = q
+	return true
+
+func _path_to(to: Vector2) -> PackedVector2Array:
+	var a := nav.get_closest_point(room.player.p)
+	var b := nav.get_closest_point(to)
+	if a < 0 or b < 0:
+		return PackedVector2Array([to])
+	var pts := nav.get_point_path(a, b)
+	pts.append(to)
+	return pts
+
+func _go(to: Vector2, dt: float, sp := 1.0) -> Vector2:
+	path_t -= dt
+	if path_goal.distance_to(to) > 24.0 or path_t <= 0.0 or path.is_empty():
+		path = _path_to(to)
+		path_goal = to
+		path_t = 1.0
+	var p: Vector2 = room.player.p
+	while path.size() > 1 and p.distance_to(path[0]) < 10.0:
+		path.remove_at(0)
+	if path.is_empty():
+		return Vector2.ZERO
+	var d: Vector2 = path[0] - p
+	if path.size() == 1 and d.length() < 6.0:
+		return Vector2.ZERO
+	return d.normalized() * sp
+
+# ------------------------------------------------------------- behaviour
+
+func _target() -> Dictionary:
+	var best := {}
+	var bd: float = float(room.stats().range) * 1.05
+	for e in room.enemies:
+		if e.dead:
+			continue
+		var d: float = e.p.distance_to(room.player.p)
+		if d < bd and room.los(room.player.p, e.p):
+			bd = d
+			best = e
+	return best
+
+func _nearest_foe() -> Dictionary:
+	var best := {}
+	var bd := INF
+	for e in room.enemies:
+		if e.dead:
+			continue
+		var d: float = e.p.distance_to(room.player.p)
+		if e.get("boss", false) and str(room.objective.kind) == "bounty":
+			d *= 0.25
+		if d < bd:
+			bd = d
+			best = e
+	return best
+
+## Where the job is when nobody is in sight.
+func _goal() -> Vector2:
+	var ob: Dictionary = room.objective
+	var p: Vector2 = room.player.p
+	if bool(ob.get("done", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
+		return room.exit_p
+	match str(ob.kind):
+		"clear", "bounty":
+			var e := _nearest_foe()
+			return e.p if not e.is_empty() else room.exit_p
+		"core", "vault":
+			return ob.p
+		"rescue":
+			return room.exit_p if room.crew.following else room.crew.p
+		"salvage":
+			var best = null
+			var bd := INF
+			for s in room.salvage_pts:
+				if not s.done and p.distance_to(s.p) < bd:
+					bd = p.distance_to(s.p)
+					best = s.p
+			return best if best != null else room.exit_p
+	return room.exit_p
+
+func _think(dt: float):
+	var p: Vector2 = room.player.p
+	var pl: Dictionary = room.player
+	var gs: Dictionary = room.stats()
+	move_dir = Vector2.ZERO
+	ads = false
+	# health shot when low
+	if float(pl.hp) < g.personal.max_hp() * 0.4 and int(g.personal.st().medpens) > 0:
+		if room.medpen():
+			stats.medpens += 1
+	# job in progress (cutting salvage): stand still unless shot at
+	if not (room.get("work") as Dictionary if room.get("work") != null else {}).is_empty() and t - last_hit > 0.6:
+		return
+	var e := _target()
+	if not e.is_empty():
+		var d: Vector2 = e.p - p
+		var dist := d.length()
+		strafe_t -= dt
+		if strafe_t <= 0.0:
+			strafe_t = rng.randf_range(0.8, 2.0)
+			strafe = -strafe if rng.randf() < 0.6 else strafe
+			aim_err = rng.randf_range(-0.06, 0.06)
+		aim_dir = Vector2.from_angle(d.angle() + aim_err)
+		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false)
+		ads = dist > 150.0 and not melee
+		if melee and dist < 90.0:
+			move_dir = (-d.normalized() + d.orthogonal().normalized() * strafe * 0.5).normalized()
+		elif dist > float(gs.range) * 0.75:
+			move_dir = _go(e.p, dt)
+		else:
+			move_dir = d.orthogonal().normalized() * strafe * 0.7
+		if use_kit and room.has_method("melee") and dist < 36.0 and room.melee_cd <= 0.0:
+			if room.melee():
+				stats.strikes += 1
+		elif use_kit and room.has_method("grenade") and room.grenades() > 0 and dist > 110.0 and dist < 250.0 and _nade_worth(e):
+			nade_to = e.p
+			if room.grenade():
+				stats.nades += 1
+		elif float(pl.cool) <= 0.0 and float(pl.reload) <= 0.0:
+			room.fire()
+		# a sniper's laser is on you: get out of the line
+		dodge_t -= dt
+		for s2 in room.enemies:
+			if not s2.dead and float(s2.get("snipe", 0.0)) > 0.0 and float(s2.snipe) < 0.45 and dodge_t <= 0.0 and float(pl.roll_cd) <= 0.0:
+				dodge_t = 1.5
+				if rng.randf() < 0.6:
+					var sd: Vector2 = (s2.p - p).orthogonal().normalized() * strafe
+					move_dir = sd
+					room.roll()
+					stats.rolls += 1
+		# roll out of trouble now and then
+		if t - last_hit < 0.25 and float(pl.roll_cd) <= 0.0 and rng.randf() < 0.04:
+			room.roll()
+			stats.rolls += 1
+		_unstick(dt, e.p)
+		return
+	# nobody in sight: top up the magazine and get on with the job
+	if int(pl.ammo) < int(gs.mag) * 0.5 and float(pl.reload) <= 0.0:
+		room.reload()
+	var goal := _goal()
+	move_dir = _go(goal, dt)
+	if move_dir != Vector2.ZERO:
+		aim_dir = move_dir
+	# use things on the way
+	if room.near != null:
+		var k := str(room.near.kind)
+		var ob: Dictionary = room.objective
+		var want := false
+		match k:
+			"objective", "crew", "sf_survivor", "revive", "sf_revive":
+				want = true
+			"sf_salvage":
+				want = true
+			"exit", "sf_ship":
+				want = bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
+		if want:
+			room.interact()
+			if k == "objective" and room.loot_ui != null:
+				room.close_loot()
+	_unstick(dt, goal)
+
+## Worth a grenade: a shield heavy facing you, or two or more bunched up.
+func _nade_worth(e: Dictionary) -> bool:
+	if room.shielded(e, room.player.p):
+		return true
+	var n := 0
+	for o in room.enemies:
+		if not o.dead and o.p.distance_to(e.p) < 70.0:
+			n += 1
+	return n >= 2
+
+func _unstick(dt: float, _to: Vector2):
+	var p: Vector2 = room.player.p
+	if move_dir.length() > 0.1 and p.distance_to(last_p) < 0.5:
+		stuck_t += dt
+		if stuck_t > 0.8:
+			move_dir = Vector2.from_angle(rng.randf() * TAU)
+			path_t = 0.0
+			if stuck_t > 1.4:
+				stuck_t = 0.0
+	else:
+		stuck_t = 0.0
+	last_p = p
