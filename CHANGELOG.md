@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.36.1 (2026-12-13)
+
+- The Ship Sales Hall has two new lifts, set into the mezzanine wall on either side of the grand stair at the head of the nave, looking down the hall to the capital ship stage.
+- Walk up to either lift and press E to pick a floor: any floor of the station (Concourse, Food Court, Outfitters, Shipworks) or straight down to the hangar.
+
 ## v0.36.0 (2026-12-13)
 
 - People, outfits and furniture now have the same chunky voxel texture as the plants. Suits, clothes, armour and helmets show their colours in two tones, with uneven folds and pouches, and hair has loose tufts. Faces get a nose and ears. Your pilot, shopkeepers, crew, the crowd and enemies all get it, and every design and colour scheme stays the same.
