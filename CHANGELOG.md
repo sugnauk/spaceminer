@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.23.1 (2026-12-13)
+
+- Development: the game's scripts are now organised into folders by area, and the biggest interface and main-game files are split into smaller parts, so several features can be worked on at once. No gameplay changes.
+- Development: work on the game is now tracked as tickets on GitHub, with templates for feature requests and bug reports. No gameplay changes.
+
 ## v0.23.0 (2026-12-13)
 
 - Pick one home base at the start: Kepler Yard (Frontier), Glacier Drift (Core) or Ember Freeport (Outer Rim).
