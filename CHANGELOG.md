@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.35.2 (2026-12-13)
+
+- Slightly fewer cubes fly off when you mine a rock or break one apart (about a quarter fewer), so the view stays clearer.
+
 ## v0.35.1 (2026-12-13)
 
 - The ship sales hall floor is now worn voxel plating: the central aisle and the upper mezzanine use the same chipped, hatch-and-vent deck tiles as the exchange, with the aisle trim and markings drawn on top. The makers' showroom carpets keep their colours.
