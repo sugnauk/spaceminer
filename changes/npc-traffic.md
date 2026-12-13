@@ -10,3 +10,4 @@ bump: minor
 - Traffic uses the whole fleet: the rework hulls plus Concord, Rustbanner and Vharr haulers, raiders and fighters where those factions run the system.
 - How busy a station is follows its size and type: capitals and free ports are busy, Outer Rim freeports quiet.
 - Fly close to an NPC ship to see its callsign and what it's doing.
+- Customs only scan you when you dock at a public station in lawful space. Landing at your own base never gets you scanned, and lawless freeports don't scan at all.
