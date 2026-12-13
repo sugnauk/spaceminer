@@ -1,5 +1,0 @@
-- Battle damage shows on your ship: below 80% hull it trails smoke, throws sparks, flickers its lights and gets scorched, and a wrecked engine bay sputters. Part of every hull hit is now structural, so the hull's self-repair in flight can't fix all of it.
-- A subsystem knocked down to 0 now fails outright: engines drop to limp mode (35% thrust, no boost), guns go offline, shields stop recharging, or a failed power core browns the ship out in bursts. The HUD warns you about each failure.
-- Repairs aren't automatic when you dock any more. Walk to the sparking panels and hull breaches inside your ship in the hangar and press E to fix each one for 60% of the station price, or pay for the full station repair.
-- Saves from any earlier version load safely, and a broken or out-of-date ship entry falls back to safe defaults.
-- New "Start fresh" option in the pause menu and settings: it backs up your current save and then starts a new game.

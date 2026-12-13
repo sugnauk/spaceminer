@@ -1,5 +1,0 @@
-- The shipyard lists all 26 ships by class or by maker, with filters for owned ships and each brand. A new stat sheet shows hull, shields and regen, cargo cells, agility, speed, mining, tractor, scan, fuel, drones, guns and turrets by size (mining mounts listed separately), role gear, stealth and hidden holds.
-- Every ship shows its credit price and insurance fee. Owned ships that aren't insured get an Insure button.
-- Paint your ships: 11 named schemes (half price in the maker's own house colour), bought per ship. Paint shows in flight and in the hangar, and you can switch back to a scheme you already own for free.
-- Small mods, one of each per ship: tuned thrusters (+4% speed), gun capacitors (+3% gun damage), trimmed gyros (+4% agility) and focusing lenses (+4% mining).
-- Exchange showroom cards show the maker, class, weapons, key stats and insurance fee, with one ship from each maker on display. An uninsured ship that's destroyed takes its paint and mods with it.
