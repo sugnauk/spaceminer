@@ -1216,6 +1216,7 @@ func rebake_floor():
 		var r := Rect2(x0 * T - (40.0 if x0 == 0 else 0.0), oy(fl) - 90.0, (x1 - x0) * T + (40.0 if x0 == 0 else 0.0) + (40.0 if x1 == w else 0.0), H * T + 130.0)
 		var f := fl
 		var b = Voxel.Baked.new(vox, r, func(v): draw_statics_chunk(v, f, r))
+		b.calm = true
 		world.add_child(b)
 		world.move_child(b, vox.get_index())
 		bakes.append(b)

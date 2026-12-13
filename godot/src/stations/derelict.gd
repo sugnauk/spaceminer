@@ -255,6 +255,7 @@ func setup(game, o := {}):
 		generate()
 	setup_loot()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	fx_node = Node2D.new()
@@ -367,9 +368,10 @@ func build():
 	# floors (baked) and walls around them
 	for key in tiles:
 		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
-		var roll := rng.randf()
-		var nm := "vx_int_floor_dark" if roll < 0.9 else "vx_int_ship_floor"
-		statics.append([Vary.tile(nm, key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
+		# v0.55: one calm floor throughout (the odd raised ship-deck slab
+		# read as a pale crate); the roll is kept so layouts stay the same
+		rng.randf()
+		statics.append([Vary.tile("vx_int_floor_dark", key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
 	for key in tiles:
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var n: Vector2i = key + d
