@@ -44,3 +44,4 @@ bump: minor
 - Settings > Controls now lists every action by category: rebind keyboard/mouse and controller separately, see clashes, and reset one action or all of them. Bindings are kept in your settings, not your save.
 - New controller settings: stick deadzone, stick sensitivity and which button prompts to show (auto, keyboard or controller).
 - Hints and prompts ("[E] Take the pilot seat", "[B] deliver to your base", the Wristlink chip and more) show your own keys, or controller buttons while you play with a pad.
+- On boarding missions, a downed crewmate's revive prompt now takes priority over a nearby crate, exit or objective.

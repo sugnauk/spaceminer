@@ -848,6 +848,12 @@ func update_near():
 	near = null
 	prompt = ""
 	var p: Vector2 = player.p
+	# a downed crewmate comes first: it beats a crate, the exit or the objective
+	for a in allies:
+		if a.down and p.distance_to(a.p) < REVIVE_R:
+			near = {"kind": "revive", "a": a}
+			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
+			return
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
@@ -865,11 +871,6 @@ func update_near():
 		near = {"kind": "crew"}
 		prompt = g.controls.prompt("interact") + " Free the crew"
 		return
-	for a in allies:
-		if a.down and p.distance_to(a.p) < REVIVE_R:
-			near = {"kind": "revive", "a": a}
-			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
-			return
 
 func interact():
 	if near == null:
