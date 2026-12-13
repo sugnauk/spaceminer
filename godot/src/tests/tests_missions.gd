@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -127,7 +127,7 @@ func _run_convoy(o: Dictionary, kill_raiders: bool, kill_freighters := false) ->
 func test_convoy():
 	_space_setup()
 	var o := _mk("convoy", 1)
-	ok(int(o.n) == 3 and int(o.need) == 2 and int(o.waves) == 2, "a Priority convoy has 3 freighters, 2 must get through, 2 raider waves")
+	ok(int(o.n) == 3 and int(o.need) == 2 and int(o.waves) == 2, "a Standard convoy has 3 freighters, 2 must get through, 2 raider waves")
 	var cr := float(g.S.credits)
 	ok(g.economy.accept(int(o.id)), "took the convoy escort")
 	ok(g.jobs.convoy(o).size() == 3, "the freighters form up when you take it here")
@@ -289,7 +289,7 @@ func _board(ty: String, seed_v := 4242) -> Variant:
 	m.type = ty
 	m.foe = str(gr.TYPES[ty].foes[0])
 	m.wi = int(g.S.current)
-	m.tier = 2
+	m.tier = 1      # Easy: the starter ship can take it
 	m.seed = seed_v      # the station layout: the suite tries several
 	if ty == "assassin":
 		m.boss = "Test Fixer"
@@ -476,6 +476,7 @@ func test_merc():
 		mc.st().offers.erase(str(wi))
 	ok(not esc.is_empty() and not bo.is_empty(), "the merc board posts escorts and bounties")
 	if not esc.is_empty():
+		esc.tier = 0
 		mc.accept(int(esc.id))
 		var j: Dictionary = mc.job(int(esc.id))
 		for i in range(3000):
@@ -493,6 +494,7 @@ func test_merc():
 		mc.st().offers.erase(str(wi))
 		var list: Array = mc.offers(wi)
 		list.append(bo)
+		bo.tier = 0
 		mc.accept(int(bo.id))
 		var j2: Dictionary = mc.job(int(bo.id))
 		if int(j2.wi) != int(g.S.current):
@@ -528,6 +530,8 @@ func test_cargo():
 	smug.twist = "smuggle"
 	smug.res = "driftmoss"
 	smug.n = 8
+	plain.tier = 0      # Easy: the starter ship can take both
+	smug.tier = 0
 	m.offers(0).append_array([plain, smug])
 	var used0: int = m.used()
 	ok(m.accept(int(plain.id)) and m.accept(int(smug.id)), "took a cargo run and a smuggling run")
@@ -548,6 +552,7 @@ func test_cargo():
 	s2.res = "starsalt"
 	s2.n = 5
 	m.offers(0).append(s2)
+	s2.tier = 0
 	m.accept(int(s2.id))
 	g.bus.emit_event("scanned", {"by": "police", "wi": 0, "found": {"starsalt": 5}})
 	ok(m.st().jobs.is_empty() and _log("cargo:smuggle", "failed") == 1, "a scan that finds the smuggled load fails the run")
@@ -609,3 +614,137 @@ func test_record():
 	g.ui.open("c_active")
 	ok(g.ui.win.visible and g.ui.tab == "c_active", "the Contracts app shows the record on the Active tab")
 	g.ui.close()
+
+# ------------------------------------------------------- difficulty tiers
+
+## v0.48: one five-tier scale, Easy to Elite, on every kind of mission.
+func test_tiers():
+	var T = preload("res://src/careers/tiers.gd")
+	ok(T.COUNT == 5 and T.NAMES[0] == "Easy" and T.NAMES[4] == "Elite", "five tiers, Easy to Elite")
+	var mono := true
+	for i in range(1, 5):
+		mono = mono and int(T.PAY_RANK[i]) > int(T.PAY_RANK[i - 1]) and int(T.SHIP_RANK[i]) >= int(T.SHIP_RANK[i - 1])
+	ok(mono, "each tier pays more and expects at least as much ship as the one below")
+	# a new pilot: Easy work only, everywhere
+	t.fresh()
+	var fac: String = g.db.data.FACTIONS[0].key
+	ok(g.jobs.lock_text({"faction": fac, "kind": "salvage", "tier": 0}) == "", "board: Easy missions are open to the starter ship")
+	ok(g.jobs.lock_text({"faction": fac, "kind": "salvage", "tier": 1}) != "", "board: Standard missions need more")
+	ok(g.ground.tier_lock({"tier": 1}) == "" and g.ground.tier_lock({"tier": 2}) != "", "on foot: Easy is open, Standard needs a bought ship")
+	ok(g.merc.lock_text({"tier": 0}) == "" and g.merc.lock_text({"tier": 2}) != "", "merc: Easy is open, Hard needs a medium hull")
+	ok(g.merchant.lock_text({"tier": 0, "twist": "", "to": 0}) == "" and g.merchant.lock_text({"tier": 3, "twist": "blockade", "to": 0}) != "", "cargo: plain runs are open, blockade runs need a large hull")
+	var seen := {}
+	for i in range(60):
+		seen[int(g.ground.make_offer(false).tier)] = true
+	ok(seen.has(1) and not seen.has(3) and not seen.has(4) and not seen.has(5), "a new pilot is offered Easy ground work, now and then a Standard job to aim for")
+	# space board: every kind can be made at every tier, and gets harder
+	_space_setup()
+	g.S.rep[fac] = 700.0
+	g.S.hull_owned.append(10)
+	var J = g.jobs
+	for kind in ["convoy", "blockade", "extract", "jumpers", "salvage"]:
+		var made := 0
+		var pay: Array = []
+		for tier in range(5):
+			var o := {"id": 7900 + made, "faction": fac, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
+			var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+			if J.make(o, r, 0):
+				made += 1
+				pay.append(float(r.credits))
+		var rising: bool = pay.size() == 5 and float(pay[4]) > float(pay[0])
+		ok(made == 5 and rising, "board: %s missions at all five tiers, Elite pays more than Easy (%s vs %s)" % [kind, g.fmt(pay[4] if pay.size() == 5 else 0.0), g.fmt(pay[0] if not pay.is_empty() else 0.0)])
+	ok(int(J.CONVOY_SHIPS[4]) > int(J.CONVOY_SHIPS[0]) and int(J.CORDON_SIZE[4]) > int(J.CORDON_SIZE[0]) and J.JUMPER_CLASS[4] != J.JUMPER_CLASS[0], "board: Elite convoys, cordons and claim-jumpers are bigger than Easy ones")
+	ok(J.tier_unlocked(fac) == 4 and not J.locked({"faction": fac, "kind": "convoy", "tier": 4}), "board: Honoured rep and a large hull open Elite")
+	var ec := _mk("convoy", 4)
+	ok(int(ec.n) == int(J.CONVOY_SHIPS[4]) and int(ec.waves) == int(J.CONVOY_WAVES[4]), "an Elite convoy has %d freighters and %d raider waves" % [int(ec.n), int(ec.waves)])
+	ok(g.economy.accept(int(ec.id)), "took an Elite convoy")
+	_run_convoy(ec, true)
+	ok(not g.S.contracts.active.has(ec), "an Elite convoy played to the end")
+	var eb := _mk("blockade", 4)
+	ok(g.economy.accept(int(eb.id)) and J.cordon(eb).size() == int(J.CORDON_SIZE[4]), "an Elite blockade rings the outpost with %d ships" % J.cordon(eb).size())
+	g.S.velocity = Vector2.ZERO
+	g.S.player = eb.site + Vector2(40, 0)
+	J.step(0, g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(eb), "an Elite blockade run played to the end")
+	# on foot: Elite needs a large hull and Veteran jobs done
+	var gr = g.ground
+	gr.st().veteran = 0
+	ok(gr.tier_lock({"tier": 4}) == "" and gr.tier_lock({"tier": 5}).contains("Veteran"), "on foot: a large hull opens Veteran, Elite wants Veteran jobs done first")
+	gr.st().veteran = gr.ELITE_NEED
+	ok(gr.tier_lock({"tier": 5}) == "", "on foot: %d Veteran jobs done opens Elite" % gr.ELITE_NEED)
+	ok(gr.pay_for(5) > gr.pay_for(4) and gr.pay_for(4) > gr.pay_for(3) and gr.pay_for(2) > gr.pay_for(1), "on foot: every tier pays more than the one below")
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var room = _board_tier("clear", 5)
+	if room != null:
+		ok(int(room.mission.tier) == 5, "boarded an Elite clear site")
+		_kill_all(room)
+		_finish(room, "clear (Elite)", "foot:clear")
+	gr.st().veteran = 0
+	room = _board_tier("clear", 4)
+	if room != null:
+		_kill_all(room)
+		_finish(room, "clear (Veteran)", "foot:clear")
+	ok(int(gr.st().veteran) == 1, "a finished Veteran job counts toward Elite")
+	# merc: offers carry a tier, and Elite aces bring a wing
+	var mc = g.merc
+	g.S.hull_id = 10
+	mc.st().offers.erase("0")
+	var tiers_ok := true
+	for o in mc.offers(0):
+		tiers_ok = tiers_ok and o.has("tier") and int(o.tier) >= 0 and int(o.tier) <= 4
+	ok(tiers_ok, "merc offers carry a tier")
+	var bo := {"id": 9950, "kind": "bounty", "wi": 0, "p": Vector2(2600, 0), "name": "Test Ace", "tier": 4, "pay": 1.0}
+	mc.st().offers["0"] = [bo]
+	ok(mc.accept(9950), "took an Elite bounty in a large hull")
+	g.S.player = Vector2(2600, 40)
+	mc.step(0.1)
+	var ace: Dictionary = mc.bounty_ship(mc.job(9950))
+	var wing := 0
+	for x in g.S.worlds[0].warships:
+		if x.get("home", null) == bo.p and not x.has("bounty"):
+			wing += 1
+	ok(not ace.is_empty() and str(ace.cls) == mc.ACE_CLASS[4] and wing == int(mc.ACE_ESCORTS[4]), "an Elite ace flies a %s with %d escorts" % [str(ace.get("cls", "?")), wing])
+	g.S.worlds[0].warships = []
+	mc.st().jobs.clear()
+	# cargo: the twist sets the tier, outer space adds one
+	var m = g.merchant
+	var core_si := -1
+	var outer_si := -1
+	for si in range(g.db.systems.size()):
+		var sec: String = g.universe.security(si)
+		if sec == "core" and core_si < 0:
+			core_si = si
+		if sec == "outer" and outer_si < 0:
+			outer_si = si
+	ok(m.tier_of({"twist": "", "to": core_si}) == 0 and m.tier_of({"twist": "ambush", "to": core_si}) == 2, "cargo: a plain run is Easy, an ambush run Hard")
+	if outer_si >= 0:
+		ok(m.tier_of({"twist": "blockade", "to": outer_si}) == 4, "cargo: a blockade run into outer space is Elite")
+	# the Contracts app shows a difficulty on every kind of work
+	_mk("salvage", 2, false)
+	var cats := {}
+	for e in g.contracts_app.entries():
+		if int(e.get("tier", -1)) >= 0:
+			cats[str(e.key).get_slice(":", 0)] = true
+	ok(cats.has("job") and cats.has("ground") and cats.has("merc"), "the Contracts app shows a difficulty on space, on-foot and merc work (%s)" % ", ".join(cats.keys()))
+
+## Board an on-foot clear contract at a tier (1-5) here.
+func _board_tier(ty: String, tier: int) -> Variant:
+	var gr = g.ground
+	if not gr.active().is_empty():
+		gr.abandon()
+	gr.st().done = maxi(1, int(gr.st().done))
+	var m: Dictionary = gr.make_offer(false)
+	m.type = ty
+	m.foe = str(gr.TYPES[ty].foes[0])
+	m.wi = int(g.S.current)
+	m.tier = tier
+	m.seed = 4242
+	gr.st().offers["legal"].append(m)
+	ok(gr.accept(str(m.id)), "took a tier-%d %s contract" % [tier, ty])
+	ok(gr.board(), "boarded the tier-%d %s site" % [tier, ty])
+	var room = g.scenes.mode_node
+	if room == null or g.scenes.mode != "derelict":
+		ok(false, "the tier-%d site scene is up" % tier)
+		return null
+	return room
