@@ -328,7 +328,39 @@ func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
 	k.position = Vector2(-4 - 8.0 * key.length(), 1)
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(k)
+	b.set_meta("key_lbl", k)
+	b.set_meta("key_tip", text)
+	if HUB_ACTIONS.has(id):
+		b.set_meta("action", HUB_ACTIONS[id])
 	return b
+
+## The action each command bar button's key chip shows (controls.gd).
+const HUB_ACTIONS := {"ship": "win_upgrades", "fleet": "win_fleet", "industry": "win_industry", "research": "win_research",
+	"factions": "win_factions", "galaxy": "win_galaxy", "exchange": "win_market", "menu": "menu"}
+
+## Key chips on the command bar follow the bindings and the device in use:
+## keyboard keys, or on a pad only the buttons it has (Start, Back).
+func refresh_key_chips():
+	if g.get("controls") == null:
+		return
+	if ui.dock == null or ui.dock.get_child_count() == 0:
+		return
+	var pad: bool = g.controls.shown_device() == "pad"
+	for c in ui.dock.get_child(0).get_children():
+		if c is Button:
+			_key_chip(c, pad)
+
+func _key_chip(b: Button, pad: bool):
+	if b == null or not b.has_meta("action") or not b.has_meta("key_lbl"):
+		return
+	var a := str(b.get_meta("action"))
+	var k: Label = b.get_meta("key_lbl")
+	var key: String = g.controls.label(a, "pad" if pad else "kb")
+	if pad and g.controls.bindings(a, "pad").is_empty():
+		key = ""
+	k.text = key
+	k.position = Vector2(-4 - 8.0 * key.length(), 1)
+	b.tooltip_text = str(b.get_meta("key_tip")) + ("  [" + key + "]" if key != "" else "")
 
 ## Show the alert cards: raids, the Vharr offensive, fuel and debt.
 
@@ -343,7 +375,7 @@ func update_alerts():
 		list.append([ui.C_BAD, "\n".join(fails)])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
-		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet [N]" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t)))]])
+		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet %s" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("win_fleet")]])
 	var eg = g.get("endgame")
 	if eg != null:
 		var a: Dictionary = eg.state().arc
@@ -351,9 +383,9 @@ func update_alerts():
 			list.append([ui.C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	if low and not g.fuel.stranded():
-		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n[R] return now"])
+		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
 	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
-		list.append([ui.C_ACC, "FUEL %d%%  •  [R] return to refuel" % int(g.fuel.frac() * 100.0)])
+		list.append([ui.C_ACC, "FUEL %d%%  •  %s return to refuel" % [int(g.fuel.frac() * 100.0), g.controls.prompt("return")]])
 	if float(S.credits) < 0.0:
 		list.append([ui.C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
 	for i in range(ui.alert_cards.size()):
@@ -496,7 +528,7 @@ func refresh_hud():
 	ui.strand_box.visible = str_on and not (ui.front != null and ui.front.title_active())
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
-		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  [R]")
+		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
 	var wi := int(S.current)
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
@@ -522,8 +554,14 @@ func refresh_hud():
 			else:
 				hb.remove_theme_stylebox_override("normal")
 				hb.remove_theme_color_override("font_color")
-	ui.hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
-		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
+	var ctl = g.controls
+	var keys := "SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
+	if ctl.shown_device() == "pad":
+		keys = ctl.fill("{mine} mine • {aim} aim and fire • {boost} boost • {unload} unload • {quick_menu} quick menu")
+	elif ctl.customised("mine", "kb") or ctl.customised("waypoint", "kb") or ctl.customised("return", "kb") or ctl.customised("unload", "kb"):
+		keys = "%s mine • %s waypoint • %s return • %s unload • wheel zoom" % [ctl.label("mine"), ctl.label("waypoint"), ctl.label("return"), ctl.label("unload")]
+	ui.hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight " + ctl.prompt("assist") + " • " + g.ship.E("weapon").name + \
+		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED " + ctl.prompt("pause") if g.paused else "") + "   |   " + keys
 	ui.tut.text = g.progress.tutorial_text()
 	var ti := int(S.tutorial)
 	var tn: int = g.progress.TUTORIAL.size() - 1

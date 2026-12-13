@@ -1,0 +1,894 @@
+extends Node
+## Controls (v0.26, issue #104): every input is a named InputMap action with
+## a keyboard/mouse binding and a gamepad binding, both rebindable from
+## Settings > Controls and saved in the user settings file (not the game save).
+##
+## Reached as g.controls. The parts other code uses:
+##  * prompt(action) -> "[E]" or "[A]": the key or button for an action on
+##    the device used last (keyboard/mouse or pad), in the UI kit's bracket
+##    style. label(action) is the same without brackets. Two group names:
+##    "move" ([WASD] / [LS]) and "aim" ([Mouse] / [RS]).
+##  * fill("{interact} to use") -> "[E] to use": every {action} in a string
+##    becomes its prompt.
+##  * hit(event, action): true when an input event presses the action
+##    (axis-bound actions fire once when the stick or trigger crosses its
+##    deadzone, and pad presses only count in the action's context).
+##  * move_vector() / aim_vector(): the left and right stick (or keys), with
+##    the deadzone and sensitivity from Settings; zero while a pad is driving
+##    a menu.
+##  * ui_captures(event): true when a pad event belongs to an open menu.
+##  * register(id, name, category, context, keys, pad) adds an action.
+##
+## Bindings are stored as short strings: "k<physical keycode>", "m<mouse
+## button>", "b<joypad button>" and "a<axis>+" / "a<axis>-". In DEFS a plain
+## int means a key (keyboard column) or a joypad button (pad column).
+##
+## Contexts keep bindings apart where they can never clash: the same pad
+## button may do one thing in flight and another on foot. Two actions clash
+## (conflicts()) only when their contexts overlap (OVERLAP).
+##
+## Menus with a pad: while a menu is open (the command window, a modal, the
+## pause card or a station panel in the "pad_surface" group) its buttons
+## take focus, the d-pad or left stick moves it, A presses, B closes, the
+## bumpers change tabs and the right stick scrolls. With a mouse or keyboard
+## the buttons go back to not taking focus, so nothing changes for them.
+
+signal device_changed(dev: String)
+signal bindings_changed
+
+const SET_KB := "binds"         # settings: keyboard/mouse overrides {action: [spec]}
+const SET_PAD := "pad_binds"    # settings: pad overrides {action: [spec]}
+const TRIGGER_DZ := 0.35        # deadzone of buttons bound to a trigger or stick
+const CAPTURE_GRACE := 0.25     # s: ignore input right after a rebind starts
+const NAV_FIRST := 0.32         # s: left stick menu navigation, first repeat
+const NAV_REPEAT := 0.11        # s: then every
+const AIM_REACH := 260.0        # flight: aim stick points this far ahead
+
+const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows"]
+
+## Which contexts can be live at the same time (for clash warnings).
+const OVERLAP := {
+	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "race"],
+	"flight": ["flight", "windows", "global"],
+	"windows": ["windows", "flight", "global"],
+	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
+	"combat": ["combat", "foot", "global"],
+	"hangar": ["hangar", "foot", "global"],
+	"shop": ["shop", "foot", "global"],
+	"decor": ["decor", "foot", "global"],
+	"race": ["race", "global"],
+}
+
+## [id, name, category, context, keyboard/mouse, pad, via]
+## via: {"kb": action or "pointer", "pad": action or "quick"} names what
+## covers an action on a device where it has no binding of its own.
+const DEFS := [
+	["move_up", "Move / thrust up", "Movement", "global", [KEY_W, KEY_UP], ["a1-"], {}],
+	["move_down", "Move / thrust down", "Movement", "global", [KEY_S, KEY_DOWN], ["a1+"], {}],
+	["move_left", "Move / thrust left", "Movement", "global", [KEY_A, KEY_LEFT], ["a0-"], {}],
+	["move_right", "Move / thrust right", "Movement", "global", [KEY_D, KEY_RIGHT], ["a0+"], {}],
+	["aim_up", "Aim up", "Movement", "global", [], ["a3-"], {"kb": "pointer"}],
+	["aim_down", "Aim down", "Movement", "global", [], ["a3+"], {"kb": "pointer"}],
+	["aim_left", "Aim left", "Movement", "global", [], ["a2-"], {"kb": "pointer"}],
+	["aim_right", "Aim right", "Movement", "global", [], ["a2+"], {"kb": "pointer"}],
+
+	["mine", "Mine / fire (auto-target)", "Flight", "flight", [KEY_SPACE], ["a5+"], {}],
+	["fire_pointer", "Fire at the pointer / aim stick", "Flight", "flight", ["m1"], [], {"pad": "aim"}],
+	["boost", "Afterburner", "Flight", "flight", [KEY_SHIFT], ["a4+"], {}],
+	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_5], [JOY_BUTTON_LEFT_SHOULDER], {}],
+	["flares", "Drop flares", "Flight", "flight", [KEY_6], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["unload", "Unload to transport (tractor)", "Flight", "flight", [KEY_F], [JOY_BUTTON_X], {}],
+	["ping", "Scanner ping", "Flight", "flight", [KEY_8], [JOY_BUTTON_Y], {}],
+	["autopilot", "Autopilot to waypoint", "Flight", "flight", [KEY_Q], [JOY_BUTTON_A], {}],
+	["pip_wep", "Power to weapons", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_UP], {}],
+	["pip_shd", "Power to shields", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_LEFT], {}],
+	["pip_eng", "Power to engines", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
+	["pip_reset", "Balance power", "Flight", "flight", [KEY_4], [], {"pad": "quick"}],
+	["zoom_in", "Zoom in", "Flight", "flight", ["m4"], [JOY_BUTTON_RIGHT_STICK], {}],
+	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [JOY_BUTTON_LEFT_STICK], {}],
+	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "win_galaxy"}],
+	["return", "Return to drop-off", "Flight", "flight", [KEY_R], [], {"pad": "quick"}],
+	["assist", "Toggle flight assist", "Flight", "flight", [KEY_V], [], {"pad": "quick"}],
+	["overlay", "Logistics overlay", "Flight", "flight", [KEY_O], [], {"pad": "quick"}],
+	["weapons_free", "Weapons free (fire on anyone)", "Flight", "flight", [KEY_7], [], {"pad": "quick"}],
+	["interdict", "Interdict a trader", "Flight", "flight", [KEY_9], [], {"pad": "quick"}],
+
+	["fire", "Fire weapon", "Combat on foot", "combat", ["m1", KEY_F], ["a5+"], {}],
+	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
+	["reload", "Reload", "Combat on foot", "combat", [KEY_R], [JOY_BUTTON_X], {}],
+	["roll", "Dodge roll", "Combat on foot", "combat", [KEY_SPACE], [JOY_BUTTON_B], {}],
+	["medpen", "Health shot", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
+	["gun_next", "Next weapon", "Combat on foot", "combat", ["m5"], [JOY_BUTTON_DPAD_RIGHT], {}],
+	["gun_prev", "Previous weapon", "Combat on foot", "combat", ["m4"], [JOY_BUTTON_DPAD_LEFT], {}],
+	["gun_1", "Weapon 1", "Combat on foot", "combat", [KEY_1], [], {"pad": "gun_next"}],
+	["gun_2", "Weapon 2", "Combat on foot", "combat", [KEY_2], [], {"pad": "gun_next"}],
+	["gun_3", "Weapon 3", "Combat on foot", "combat", [KEY_3], [], {"pad": "gun_next"}],
+	["gun_4", "Weapon 4", "Combat on foot", "combat", [KEY_4], [], {"pad": "gun_next"}],
+	["gun_5", "Weapon 5", "Combat on foot", "combat", [KEY_5], [], {"pad": "gun_next"}],
+
+	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
+	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [KEY_SPACE], [], {"pad": "interact"}],
+	["wristlink", "Wristlink (mission board anywhere)", "On foot", "foot", [KEY_TAB], [JOY_BUTTON_Y], {}],
+	["deliver", "Shops: deliver to base on/off", "On foot", "shop", [KEY_B], [JOY_BUTTON_X], {}],
+
+	["launch", "Launch (from the pilot seat)", "Hangar and decor", "hangar", [KEY_SPACE], [JOY_BUTTON_X], {}],
+	["decor_place", "Decorate: place / pick up", "Hangar and decor", "decor", ["m1"], ["a5+"], {}],
+	["decor_cancel", "Decorate: drop the selection", "Hangar and decor", "decor", ["m2"], [], {"pad": "decor_done"}],
+	["decor_turn", "Decorate: turn", "Hangar and decor", "decor", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["decor_remove", "Decorate: take back", "Hangar and decor", "decor", [KEY_X, KEY_DELETE], [JOY_BUTTON_X], {}],
+	["decor_done", "Decorate: put back / finish", "Hangar and decor", "decor", [], [JOY_BUTTON_B], {"kb": "menu"}],
+	["race_again", "Drone racing: race again", "Hangar and decor", "race", [KEY_R], [JOY_BUTTON_X], {}],
+
+	["menu", "Menu / close", "Menus and windows", "global", [KEY_ESCAPE], [JOY_BUTTON_START], {}],
+	["pause", "Pause", "Menus and windows", "global", [KEY_P], [], {"pad": "quick"}],
+	["quick_menu", "Quick menu (every command and window)", "Menus and windows", "global", [KEY_QUOTELEFT], [JOY_BUTTON_DPAD_DOWN], {}],
+	["win_galaxy", "Galaxy map", "Menus and windows", "global", [KEY_G, KEY_M], [JOY_BUTTON_BACK], {}],
+	["command", "Command (last window)", "Menus and windows", "windows", [KEY_E], [], {"pad": "quick"}],
+	["win_upgrades", "Upgrades", "Menus and windows", "windows", [KEY_U], [], {"pad": "quick"}],
+	["win_shipyard", "Shipyard", "Menus and windows", "windows", [KEY_B], [], {"pad": "quick"}],
+	["win_fleet", "Fleet command", "Menus and windows", "windows", [KEY_N], [], {"pad": "quick"}],
+	["win_industry", "Industry", "Menus and windows", "windows", [KEY_I], [], {"pad": "quick"}],
+	["win_research", "Research", "Menus and windows", "windows", [KEY_T], [], {"pad": "quick"}],
+	["win_market", "Exchange (buyer's guide, market)", "Menus and windows", "windows", [KEY_K], [], {"pad": "quick"}],
+	["win_factions", "Factions", "Menus and windows", "windows", [KEY_H], [], {"pad": "quick"}],
+	["win_military", "Military", "Menus and windows", "windows", [KEY_J], [], {"pad": "quick"}],
+	["win_colonies", "Colonies", "Menus and windows", "windows", [KEY_C], [], {"pad": "quick"}],
+	["win_goals", "Goals and victory", "Menus and windows", "windows", [KEY_Y], [], {"pad": "quick"}],
+	["win_racing", "Drone racing", "Menus and windows", "windows", [KEY_L], [], {"pad": "quick"}],
+	["win_craft", "Crafting bench", "Menus and windows", "windows", [KEY_X], [], {"pad": "quick"}],
+	["win_jobs", "Missions", "Menus and windows", "windows", [KEY_Z], [], {"pad": "quick"}],
+]
+
+## Xbox-style names for pad buttons (SDL / Godot standard mapping).
+const PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_GUIDE: "Guide", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "LS", JOY_BUTTON_RIGHT_STICK: "RS", JOY_BUTTON_LEFT_SHOULDER: "LB",
+	JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_DPAD_UP: "D-Up", JOY_BUTTON_DPAD_DOWN: "D-Down",
+	JOY_BUTTON_DPAD_LEFT: "D-Left", JOY_BUTTON_DPAD_RIGHT: "D-Right"}
+const KEY_SHORT := {"Escape": "Esc", "Delete": "Del", "QuoteLeft": "`", "Kp Enter": "Enter", "Backspace": "Bksp"}
+
+var g
+var defs: Array = []             # DEFS as dicts, plus register()ed actions
+var by_id := {}                  # id -> def
+var device := "kb"               # "kb" or "pad": the device used last
+var axis_now := {}               # joypad axis -> last value seen
+var axis_prev := {}              # joypad axis -> value before the current event
+var axis_ev: InputEvent = null   # the motion event axis_prev belongs to
+var capture_t := 0.0             # time a rebind capture began
+var surf: Control = null         # menu the pad is driving
+var focus_idx := 0
+var focus_surf: Control = null
+var focus_list: Array = []
+var scan_t := 0.0
+var nav_dir := Vector2i.ZERO
+var nav_t := 0.0
+var ring: StyleBox               # focus ring shown while a pad drives menus
+
+func _init(game):
+	g = game
+	name = "Controls"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for d in DEFS:
+		_add_def(d[0], d[1], d[2], d[3], d[4], d[5], d[6])
+
+func _add_def(id: String, nm: String, cat: String, ctx: String, kb: Array, pad: Array, via: Dictionary):
+	var d := {"id": id, "name": nm, "cat": cat, "ctx": ctx, "kb": norm(kb, false), "pad": norm(pad, true), "via": via}
+	if by_id.has(id):
+		defs[defs.find(by_id[id])] = d
+	else:
+		defs.append(d)
+	by_id[id] = d
+
+## Add (or replace) an action at run time, e.g. from a new feature:
+## g.controls.register("photo", "Photo mode", "Menus and windows", "global", [KEY_F12], [JOY_BUTTON_GUIDE])
+func register(id: String, nm: String, cat: String, ctx: String, kb: Array, pad: Array, via := {}):
+	_add_def(id, nm, cat if cat in CATS else "Menus and windows", ctx if OVERLAP.has(ctx) else "global", kb, pad, via)
+	apply()
+
+static func norm(list: Array, pad: bool) -> Array:
+	var out: Array = []
+	for v in list:
+		if v is int or v is float:
+			out.append(("b%d" if pad else "k%d") % int(v))
+		else:
+			out.append(str(v))
+	return out
+
+# ------------------------------------------------------------ bindings
+
+func defaults(action: String, dev: String) -> Array:
+	if not by_id.has(action):
+		return []
+	return (by_id[action][dev] as Array).duplicate()
+
+func _overrides(dev: String) -> Dictionary:
+	var k := SET_PAD if dev == "pad" else SET_KB
+	if not g.settings.get(k) is Dictionary:
+		g.settings[k] = {}
+	return g.settings[k]
+
+## Current bindings of an action on "kb" or "pad".
+func bindings(action: String, dev: String) -> Array:
+	var o = _overrides(dev).get(action, null)
+	if o == null:
+		return defaults(action, dev)
+	if o is int or o is float:
+		# settings from before v0.26: one physical keycode
+		return ["k%d" % int(o)]
+	if o is Array:
+		return norm(o, dev == "pad")
+	return defaults(action, dev)
+
+func customised(action: String, dev: String) -> bool:
+	return bindings(action, dev) != defaults(action, dev)
+
+## Bind an action on a device to the given specs (an empty list unbinds),
+## apply it and save the settings. Returns the actions it now clashes with.
+func set_binding(action: String, dev: String, specs: Array) -> Array:
+	var n := norm(specs, dev == "pad")
+	if n == defaults(action, dev):
+		_overrides(dev).erase(action)
+	else:
+		_overrides(dev)[action] = n
+	apply()
+	save()
+	return conflicts(action, dev)
+
+func reset(action: String, dev := ""):
+	for d in (["kb", "pad"] if dev == "" else [dev]):
+		_overrides(d).erase(action)
+	apply()
+	save()
+
+func reset_all():
+	g.settings[SET_KB] = {}
+	g.settings[SET_PAD] = {}
+	apply()
+	save()
+
+func save():
+	if g.saver != null and not g.smoke:
+		g.saver.save_settings()
+	bindings_changed.emit()
+	_ui_changed()
+
+static func overlaps(a: String, b: String) -> bool:
+	return b in OVERLAP.get(a, [a]) or a in OVERLAP.get(b, [b])
+
+## Other actions sharing a binding with this one where both can be live.
+func conflicts(action: String, dev: String) -> Array:
+	var out: Array = []
+	if not by_id.has(action):
+		return out
+	var mine := bindings(action, dev)
+	var ctx: String = by_id[action].ctx
+	for d in defs:
+		if d.id == action or not overlaps(ctx, str(d.ctx)):
+			continue
+		for s in bindings(d.id, dev):
+			if s in mine:
+				out.append(d.id)
+				break
+	return out
+
+## Every clash on a device as [action, other] pairs (each pair once).
+func all_conflicts(dev: String) -> Array:
+	var out: Array = []
+	for d in defs:
+		for o in conflicts(d.id, dev):
+			if str(o) > str(d.id):
+				out.append([d.id, o])
+	return out
+
+## Push the bindings into the InputMap (called at start-up and after any
+## change). Analog deadzones come from the settings.
+func apply():
+	var dz := stick_deadzone()
+	for d in defs:
+		var a: String = d.id
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+		InputMap.action_erase_events(a)
+		var analog: bool = a.begins_with("move_") or a.begins_with("aim_")
+		InputMap.action_set_deadzone(a, dz if analog else TRIGGER_DZ)
+		for dev in ["kb", "pad"]:
+			for s in bindings(a, dev):
+				var ev := event_of(s)
+				if ev != null:
+					InputMap.action_add_event(a, ev)
+	_ui_actions()
+
+## Menu actions: d-pad and A/B for focus navigation. Stick axes are taken
+## out of them (the left stick steps focus with a repeat delay instead).
+func _ui_actions():
+	var want := {"ui_up": JOY_BUTTON_DPAD_UP, "ui_down": JOY_BUTTON_DPAD_DOWN, "ui_left": JOY_BUTTON_DPAD_LEFT,
+		"ui_right": JOY_BUTTON_DPAD_RIGHT, "ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
+	for a in want:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+		var has := false
+		for e in InputMap.action_get_events(a):
+			if e is InputEventJoypadMotion:
+				InputMap.action_erase_event(a, e)
+			elif e is InputEventJoypadButton and e.button_index == want[a]:
+				has = true
+		if not has:
+			var b := InputEventJoypadButton.new()
+			b.device = -1
+			b.button_index = want[a]
+			InputMap.action_add_event(a, b)
+
+static func event_of(s: String) -> InputEvent:
+	if s.length() < 2:
+		return null
+	var rest := s.substr(1)
+	match s[0]:
+		"k":
+			var k := InputEventKey.new()
+			k.device = -1
+			k.physical_keycode = int(rest)
+			return k
+		"m":
+			var m := InputEventMouseButton.new()
+			m.device = -1
+			m.button_index = int(rest)
+			m.pressed = true
+			return m
+		"b":
+			var b := InputEventJoypadButton.new()
+			b.device = -1
+			b.button_index = int(rest)
+			return b
+		"a":
+			var j := InputEventJoypadMotion.new()
+			j.device = -1
+			j.axis = int(rest.left(-1))
+			j.axis_value = -1.0 if rest.ends_with("-") else 1.0
+			return j
+	return null
+
+## The spec string for an input event, or "" (used when rebinding).
+static func spec_of(e: InputEvent) -> String:
+	if e is InputEventKey:
+		var code: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+		return "k%d" % code
+	if e is InputEventMouseButton:
+		return "m%d" % e.button_index
+	if e is InputEventJoypadButton:
+		return "b%d" % e.button_index
+	if e is InputEventJoypadMotion:
+		return "a%d%s" % [e.axis, "-" if e.axis_value < 0.0 else "+"]
+	return ""
+
+# ------------------------------------------------------------- prompts
+
+## Short name of one binding: "E", "Space", "LMB", "A", "RT", "LS Up".
+static func spec_label(s: String) -> String:
+	if s.length() < 2:
+		return "—"
+	var n := int(s.substr(1).trim_suffix("+").trim_suffix("-"))
+	match s[0]:
+		"k":
+			var t := OS.get_keycode_string(n)
+			return str(KEY_SHORT.get(t, t)) if t != "" else "Key %d" % n
+		"m":
+			return {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB", MOUSE_BUTTON_MIDDLE: "MMB",
+				MOUSE_BUTTON_WHEEL_UP: "Wheel up", MOUSE_BUTTON_WHEEL_DOWN: "Wheel down"}.get(n, "Mouse %d" % n)
+		"b":
+			return str(PAD_NAMES.get(n, "Button %d" % n))
+		"a":
+			var neg := s.ends_with("-")
+			match n:
+				JOY_AXIS_LEFT_X: return "LS Left" if neg else "LS Right"
+				JOY_AXIS_LEFT_Y: return "LS Up" if neg else "LS Down"
+				JOY_AXIS_RIGHT_X: return "RS Left" if neg else "RS Right"
+				JOY_AXIS_RIGHT_Y: return "RS Up" if neg else "RS Down"
+				JOY_AXIS_TRIGGER_LEFT: return "LT"
+				JOY_AXIS_TRIGGER_RIGHT: return "RT"
+			return "Axis %d%s" % [n, "-" if neg else "+"]
+	return "—"
+
+## The device prompts are shown for: the last one used, unless Settings
+## pins it ("prompts": auto / kb / pad). Touch screens keep keyboard text.
+func shown_device() -> String:
+	var p := str(g.settings.get("prompts", "auto"))
+	if p == "kb" or p == "pad":
+		return p
+	return device
+
+## Every binding of an action on a device, joined: "W / Up".
+func binding_text(action: String, dev: String) -> String:
+	var parts: Array = []
+	for s in bindings(action, dev):
+		parts.append(spec_label(s))
+	if parts.is_empty():
+		var v := str(by_id.get(action, {}).get("via", {}).get(dev, ""))
+		if v == "pointer":
+			return "Mouse"
+		if v == "quick":
+			return "Quick menu"
+		if v == "aim":
+			return "Aim stick"
+		if v != "" and by_id.has(v):
+			return "via " + label(v, dev)
+		return "—"
+	return " / ".join(parts)
+
+## Key or button for an action (no brackets) on the given or shown device.
+func label(action: String, dev := "") -> String:
+	if dev == "":
+		dev = shown_device()
+	if action == "move":
+		if dev == "pad":
+			return "LS"
+		var ks: Array = []
+		for a in ["move_up", "move_left", "move_down", "move_right"]:
+			var b := bindings(a, "kb")
+			ks.append(spec_label(b[0]) if not b.is_empty() else "?")
+		return "".join(ks) if ks == ["W", "A", "S", "D"] else "/".join(ks)
+	if action == "aim":
+		return "RS" if dev == "pad" else "Mouse"
+	var b := bindings(action, dev)
+	if b.is_empty():
+		var v := str(by_id.get(action, {}).get("via", {}).get(dev, ""))
+		if v == "pointer":
+			return "Mouse"
+		if v == "aim":
+			return "RS"
+		if v == "quick":
+			return label("quick_menu", dev)
+		if v != "" and v != action and by_id.has(v):
+			return label(v, dev)
+		return "—"
+	return spec_label(b[0])
+
+## "[E]" on keyboard, "[A]" on a pad.
+func prompt(action: String, dev := "") -> String:
+	return "[" + label(action, dev) + "]"
+
+## Shortcut hint for a button label: "[X]", or "" on a pad when the action
+## has no pad button of its own (the button itself is pressed with A).
+func hotkey(action: String) -> String:
+	if shown_device() == "pad" and bindings(action, "pad").is_empty():
+		return ""
+	return prompt(action)
+
+## Replace every {action} in a string with its prompt.
+func fill(text: String, dev := "") -> String:
+	var out := text
+	var i := out.find("{")
+	while i >= 0:
+		var j := out.find("}", i)
+		if j < 0:
+			break
+		var a := out.substr(i + 1, j - i - 1)
+		var rep := prompt(a, dev) if (by_id.has(a) or a == "move" or a == "aim") else out.substr(i, j - i + 1)
+		out = out.substr(0, i) + rep + out.substr(j + 1)
+		i = out.find("{", i + rep.length())
+	return out
+
+# --------------------------------------------------------------- input
+
+static func is_pad_event(e: InputEvent) -> bool:
+	return e is InputEventJoypadButton or e is InputEventJoypadMotion
+
+func set_device(dev: String):
+	if dev == device:
+		return
+	device = dev
+	if dev == "kb":
+		_drop_focus()
+	_style_focus()
+	device_changed.emit(dev)
+	_ui_changed()
+
+func _ui_changed():
+	if g.ui != null:
+		if g.ui.w_hud != null and g.ui.w_hud.has_method("refresh_key_chips"):
+			g.ui.w_hud.refresh_key_chips()
+		g.ui.refresh()
+
+## True when the event presses the action: keys and buttons on press (no
+## echo), axes once as they cross the deadzone. Pad presses only count where
+## the action's context is live (the same button flies and walks).
+func hit(e: InputEvent, action: String) -> bool:
+	if not InputMap.has_action(action) or not e.is_action_pressed(action):
+		return false
+	if e is InputEventJoypadMotion:
+		var prev: float = axis_prev.get(e.axis, 0.0) if e == axis_ev else axis_now.get(e.axis, 0.0)
+		var dz := InputMap.action_get_deadzone(action)
+		if absf(prev) >= dz and signf(prev) == signf(e.axis_value):
+			return false
+	if is_pad_event(e) and by_id.has(action):
+		return ctx_live(str(by_id[action].ctx))
+	return true
+
+## Whether pad presses for a context can act now.
+func ctx_live(ctx: String) -> bool:
+	if ctx == "global" or g.scenes == null:
+		return true
+	return (ctx == "flight" or ctx == "windows") != on_foot()
+
+## Somewhere on foot (a scene or a station interior covers the space view).
+func on_foot() -> bool:
+	return (g.scenes != null and g.scenes.in_mode()) or (g.exchange != null and g.exchange.get("node") != null)
+
+## A pad event that belongs to an open menu, not to the game.
+func ui_captures(e: InputEvent) -> bool:
+	return is_pad_event(e) and device == "pad" and active_surface() != null
+
+## True while a pad is driving a menu (gameplay holds its fire).
+func ui_captures_any() -> bool:
+	return device == "pad" and active_surface() != null
+
+func stick_deadzone() -> float:
+	return clampf(float(g.settings.get("deadzone", 0.2)), 0.02, 0.9)
+
+func sensitivity() -> float:
+	return clampf(float(g.settings.get("pad_sens", 1.0)), 0.25, 3.0)
+
+func _shape(v: Vector2) -> Vector2:
+	if device != "pad" or v == Vector2.ZERO:
+		return v
+	return (v * sensitivity()).limit_length(1.0)
+
+## Movement: keys or the left stick, deadzone and sensitivity applied.
+## Zero while a pad is driving a menu.
+func move_vector() -> Vector2:
+	if device == "pad" and active_surface() != null:
+		return Vector2.ZERO
+	return _shape(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+
+## The right stick (or keys bound to aim), zero when centred.
+func aim_vector() -> Vector2:
+	if device == "pad" and active_surface() != null:
+		return Vector2.ZERO
+	return _shape(Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down"))
+
+## Flight aim: where the aim stick points, as a world position ahead of the
+## ship, or null when the stick is centred.
+func flight_aim_point():
+	var v := aim_vector()
+	if v.length() < 0.05:
+		return null
+	return (g.S.player as Vector2) + v.normalized() * AIM_REACH
+
+func _input(e: InputEvent):
+	if e is InputEventJoypadMotion:
+		axis_prev[e.axis] = axis_now.get(e.axis, 0.0)
+		axis_ev = e
+		axis_now[e.axis] = e.axis_value
+	# rebinding: the next key/button goes to the action being captured
+	if g.ui != null and str(g.ui.capture) != "":
+		_capture(e)
+		return
+	if (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		set_device("pad")
+		if g.touch and g.touch_auto():
+			g.set_touch(false)
+	elif (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed):
+		set_device("kb")
+	elif e is InputEventMouseMotion and e.relative.length() > 6.0 and device == "pad":
+		set_device("kb")
+	if device == "pad" and e is InputEventJoypadButton and e.pressed:
+		_pad_menu_button(e)
+		var dirs := {JOY_BUTTON_DPAD_UP: Vector2i(0, -1), JOY_BUTTON_DPAD_DOWN: Vector2i(0, 1), JOY_BUTTON_DPAD_LEFT: Vector2i(-1, 0), JOY_BUTTON_DPAD_RIGHT: Vector2i(1, 0)}
+		if dirs.has(e.button_index) and active_surface() != null:
+			_nav_check.call_deferred(get_viewport().gui_get_focus_owner(), dirs[e.button_index])
+
+func begin_capture(action: String, dev: String):
+	if g.ui == null:
+		return
+	g.ui.capture = dev + ":" + action
+	capture_t = Time.get_ticks_msec() / 1000.0
+
+func _capture(e: InputEvent):
+	var parts := str(g.ui.capture).split(":")
+	if parts.size() != 2:
+		g.ui.capture = ""
+		return
+	var dev: String = parts[0]
+	var action: String = parts[1]
+	var spec := ""
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode == KEY_ESCAPE or e.keycode == KEY_ESCAPE:
+			_end_capture()
+			return
+		if dev == "kb":
+			spec = spec_of(e)
+	elif Time.get_ticks_msec() / 1000.0 - capture_t < CAPTURE_GRACE:
+		return
+	elif dev == "kb" and e is InputEventMouseButton and e.pressed:
+		spec = spec_of(e)
+	elif dev == "pad" and e is InputEventJoypadButton and e.pressed:
+		spec = spec_of(e)
+	elif dev == "pad" and e is InputEventJoypadMotion and absf(e.axis_value) > 0.6:
+		spec = spec_of(e)
+	if spec == "":
+		return
+	var clash := set_binding(action, dev, [spec])
+	if not clash.is_empty():
+		var names: Array = []
+		for c in clash:
+			names.append(str(by_id[c].name))
+		g.notify("%s is also bound to: %s" % [spec_label(spec), ", ".join(names)], Color("#ffb347"))
+	_end_capture()
+
+func _end_capture():
+	get_viewport().set_input_as_handled()
+	g.ui.capture = ""
+	g.ui.refresh()
+
+# --------------------------------------------------------- pad in menus
+
+## The menu a pad drives now, or null when the game has the pad.
+func active_surface() -> Control:
+	var ui = g.ui
+	if ui == null or ui.root == null:
+		return null
+	if ui.modal != null and ui.modal.visible:
+		return ui.modal
+	var best: Control = null
+	for n in get_tree().get_nodes_in_group("pad_surface"):
+		if n is Control and n.is_visible_in_tree() and not n.is_queued_for_deletion():
+			best = n
+	if best != null:
+		return best
+	if ui.win != null and ui.win.visible:
+		return ui.win
+	if ui.front != null and ui.front.visible and str(ui.front.mode) != "":
+		return ui.front
+	if g.rewards != null and g.rewards.has_method("is_open") and g.rewards.is_open():
+		return g.rewards.bench
+	return null
+
+func _process(dt: float):
+	if device != "pad":
+		surf = null
+		return
+	var s := active_surface()
+	if s != surf:
+		surf = s
+		scan_t = 0.0
+	if s == null:
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo != null and fo.has_meta("pad_focus"):
+			fo.release_focus()
+		return
+	scan_t -= dt
+	var fo := get_viewport().gui_get_focus_owner()
+	var lost: bool = fo == null or not fo.is_visible_in_tree() or not s.is_ancestor_of(fo)
+	if lost or scan_t <= 0.0:
+		scan_t = 0.12
+		focus_list = focusables(s)
+		if lost:
+			if not focus_list.is_empty():
+				var i := focus_idx if s == focus_surf else 0
+				(focus_list[clampi(i, 0, focus_list.size() - 1)] as Control).grab_focus()
+		else:
+			focus_idx = maxi(0, focus_list.find(fo))
+		focus_surf = s
+	_stick_nav(dt, s)
+
+## Buttons, sliders and lists in a menu, in tree order. They are made to
+## take focus (marked "pad_focus" so a mouse or key puts them back).
+func focusables(root: Node) -> Array:
+	var out: Array = []
+	_walk(root, out)
+	return out
+
+func _walk(n: Node, out: Array):
+	if n is CanvasItem and not (n as CanvasItem).visible:
+		return
+	if n is BaseButton or n is Slider or n is ItemList:
+		var c := n as Control
+		var usable: bool = not (n is BaseButton and (n as BaseButton).disabled) and c.mouse_filter != Control.MOUSE_FILTER_IGNORE
+		if usable:
+			if c.focus_mode == Control.FOCUS_NONE:
+				c.focus_mode = Control.FOCUS_ALL
+				c.set_meta("pad_focus", true)
+			out.append(c)
+		elif c.has_meta("pad_focus"):
+			c.focus_mode = Control.FOCUS_NONE
+	for ch in n.get_children():
+		_walk(ch, out)
+
+func _drop_focus():
+	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if fo != null and fo.has_meta("pad_focus"):
+		fo.release_focus()
+	for c in focus_list:
+		if is_instance_valid(c) and (c as Control).has_meta("pad_focus"):
+			(c as Control).focus_mode = Control.FOCUS_NONE
+	focus_list.clear()
+
+## Show a focus ring on buttons only while a pad drives the menus.
+func _style_focus():
+	if g.ui == null or g.ui.theme_res == null:
+		return
+	if ring == null:
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.border_color = Color("#56d8ff")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(3)
+		sb.expand_margin_left = 2
+		sb.expand_margin_right = 2
+		sb.expand_margin_top = 2
+		sb.expand_margin_bottom = 2
+		ring = sb
+	var st: StyleBox = ring if device == "pad" else StyleBoxEmpty.new()
+	for k in ["Button", "OptionButton", "CheckBox", "CheckButton", "HSlider"]:
+		g.ui.theme_res.set_stylebox("focus", k, st)
+
+## Left stick steps the focus like the d-pad (with a repeat delay); the
+## right stick scrolls the menu.
+func _stick_nav(dt: float, s: Control):
+	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down", 0.5)
+	if s.has_meta("pad_own_stick"):
+		v = Vector2.ZERO
+	var d := Vector2i.ZERO
+	if v.length() > 0.5:
+		d = Vector2i(signi(roundi(v.x)), 0) if absf(v.x) > absf(v.y) else Vector2i(0, signi(roundi(v.y)))
+	if d == Vector2i.ZERO:
+		nav_dir = d
+	elif d != nav_dir:
+		nav_dir = d
+		nav_t = NAV_FIRST
+		_nav(d)
+	else:
+		nav_t -= dt
+		if nav_t <= 0.0:
+			nav_t = NAV_REPEAT
+			_nav(d)
+	var r := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", 0.3)
+	if absf(r.y) > 0.3:
+		var sc := _scroller(s)
+		if sc != null:
+			sc.scroll_vertical += int(r.y * 900.0 * dt)
+
+func _nav(d: Vector2i):
+	var a := "ui_down"
+	if d.y < 0:
+		a = "ui_up"
+	elif d.x < 0:
+		a = "ui_left"
+	elif d.x > 0:
+		a = "ui_right"
+	var before := get_viewport().gui_get_focus_owner()
+	var ev := InputEventAction.new()
+	ev.action = a
+	ev.pressed = true
+	get_viewport().push_input(ev)
+	var up := InputEventAction.new()
+	up.action = a
+	up.pressed = false
+	get_viewport().push_input(up)
+	_nav_check(before, d)
+
+## When the GUI's geometric search finds no neighbour (odd layouts), step
+## through the menu's buttons in order instead: down/right next, up/left
+## back. Left/right on a slider changes its value, so it stays.
+func _nav_check(before: Control, d: Vector2i):
+	if before == null or not is_instance_valid(before) or get_viewport().gui_get_focus_owner() != before:
+		return
+	if d.y == 0 and before is Slider:
+		return
+	var s := active_surface()
+	if s == null:
+		return
+	if focus_list.is_empty() or not focus_list.has(before):
+		focus_list = focusables(s)
+	var i := focus_list.find(before)
+	if i < 0:
+		return
+	var j := clampi(i + (1 if d.y > 0 or d.x > 0 else -1), 0, focus_list.size() - 1)
+	if j != i:
+		(focus_list[j] as Control).grab_focus()
+
+func _scroller(n: Node) -> ScrollContainer:
+	if n is ScrollContainer:
+		return n
+	for c in n.get_children():
+		var r := _scroller(c)
+		if r != null:
+			return r
+	return null
+
+## B closes menus that don't handle it themselves; the bumpers flip through
+## the command window's tabs (or the settings pages).
+func _pad_menu_button(e: InputEventJoypadButton):
+	var s := active_surface()
+	if s == null or g.ui == null:
+		return
+	var ui = g.ui
+	if e.button_index == JOY_BUTTON_B and (s == ui.win or s == ui.modal or (s == ui.front and str(ui.front.mode) == "pause")):
+		ui.escape()
+		get_viewport().set_input_as_handled()
+	elif (e.button_index == JOY_BUTTON_LEFT_SHOULDER or e.button_index == JOY_BUTTON_RIGHT_SHOULDER) and s == ui.win:
+		cycle_tab(1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
+		get_viewport().set_input_as_handled()
+
+func cycle_tab(step: int):
+	var ui = g.ui
+	if str(ui.tab) == "settings":
+		var pages: Array = []
+		for p in ui.SETTINGS_PAGES:
+			pages.append(p[0])
+		var i := pages.find(ui.settings_page)
+		ui.settings_page = pages[posmod(i + step, pages.size())]
+		ui.capture = ""
+		focus_idx = 0
+		ui.refresh()
+		return
+	var hub: String = ui.hub_of(str(ui.tab))
+	if hub == "":
+		return
+	var tabs: Array = []
+	for t in ui.TABS:
+		if ui.hub_of(t[0]) == hub and ui.tab_btns.has(t[0]) and (ui.tab_btns[t[0]] as Control).visible:
+			tabs.append(t[0])
+	if tabs.size() < 2:
+		return
+	focus_idx = 0
+	ui.open(tabs[posmod(tabs.find(ui.tab) + step, tabs.size())])
+
+# ----------------------------------------------------------- quick menu
+
+## Every command and window in one list, for pads (and the ` key): the
+## commands that have no button of their own on a pad live here.
+func quick_entries() -> Array:
+	var out: Array = []
+	var flying: bool = g.scenes == null or not g.scenes.in_mode()
+	if flying:
+		out.append(["Return to drop-off", func(): g.do_action("return"), "return"])
+		out.append(["Autopilot to waypoint", func(): g.do_action("autopilot"), "autopilot"])
+		out.append(["Flight assist: " + ("on" if g.settings.get("assist", true) else "off"), func(): g.do_action("assist"), "assist"])
+		out.append(["Logistics overlay", func(): g.do_action("overlay"), "overlay"])
+		out.append(["Weapons " + ("safe" if g.pilot.weapons_free else "free"), func(): g.do_action("weapons_free"), "weapons_free"])
+		out.append(["Interdict a trader", func(): g.do_action("interdict"), "interdict"])
+		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset"])
+	var node = g.exchange.node if g.exchange != null else null
+	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
+		out.append(["Decorate your ship", func(): node.decor_ui.enter(), ""])
+	out.append(["Wristlink", func(): g.wristlink.toggle(), "wristlink"])
+	for w in [["Ship and upgrades", "upgrades", "win_upgrades"], ["Shipyard", "shipyard", "win_shipyard"], ["Inventory", "inventory", ""],
+			["Missions", "jobs", "win_jobs"], ["Galaxy map", "galaxy", "win_galaxy"], ["Fleet command", "fleet", "win_fleet"],
+			["Industry", "industry", "win_industry"], ["Research", "research", "win_research"], ["Buyer's guide and market", "guide", "win_market"],
+			["Factions", "factions", "win_factions"], ["Military", "military", "win_military"], ["Colonies", "colonies", "win_colonies"],
+			["Goals and victory", "goals", "win_goals"], ["Drone racing", "racing", "win_racing"]]:
+		var t: String = w[1]
+		out.append([w[0], func(): g.ui.open(t), w[2]])
+	out.append(["Crafting bench", func(): g.rewards.open_bench(), "win_craft"])
+	out.append(["Settings", func(): g.ui.open("settings"), ""])
+	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause"])
+	return out
+
+func open_quick():
+	var ui = g.ui
+	if ui == null:
+		return
+	for c in ui.modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(560, 0)
+	ui.modal.add_child(v)
+	v.add_child(ui.lbl("QUICK MENU", 16, ui.C_ACC))
+	v.add_child(ui.lbl("[A] choose   ·   [B] close" if device == "pad" else "Click a command  ·  Esc closes", 8, ui.C_DIM))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	v.add_child(grid)
+	for q in quick_entries():
+		var cb: Callable = q[1]
+		var key := ""
+		if str(q[2]) != "":
+			key = "  " + prompt(str(q[2]), "kb")
+		var b: Button = ui.btn(str(q[0]) + key, func():
+			ui.modal.hide()
+			cb.call(), false, "", 8)
+		b.custom_minimum_size = Vector2(180, 0)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		grid.add_child(b)
+	ui.modal.show()
+	focus_idx = 0
+	focus_surf = null

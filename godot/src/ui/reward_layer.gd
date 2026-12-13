@@ -103,7 +103,7 @@ func _unhandled_input(e):
 	if e.is_action_pressed("win_craft") and not g.ui.blocking():
 		toggle_bench()
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("menu") and is_open():
+	elif (e.is_action_pressed("menu") or (e is InputEventJoypadButton and e.is_action_pressed("ui_cancel"))) and is_open():
 		toggle_bench()
 		get_viewport().set_input_as_handled()
 
@@ -171,7 +171,7 @@ func show_card(c: Dictionary):
 	var row2 := HBoxContainer.new()
 	row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	if kind != "level":
-		var ob: Button = g.ui.btn("OPEN BENCH  [X]", func(): open_bench(), false, "", 8)
+		var ob: Button = g.ui.btn("OPEN BENCH  " + g.controls.hotkey("win_craft"), func(): open_bench(), false, "", 8)
 		ob.pressed.connect(close_card)
 		row2.add_child(ob)
 	var cb: Button = g.ui.btn("CONTINUE", func(): pass, false, "", 8)
@@ -290,7 +290,7 @@ func rebuild():
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
-	top.add_child(bbtn("X", func(): bench.hide(), false, "Close [X / Esc]"))
+	top.add_child(bbtn("X", func(): bench.hide(), false, "Close [%s / Esc / B]" % g.controls.label("win_craft", "kb")))
 	v.add_child(top)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)

@@ -132,26 +132,7 @@ func build_settings():
 			ui.body.add_child(ui.check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks and no sliding interface"))
 			ui.body.add_child(ui.check("Colour assistance", "colorblind", "Adds category symbols to scanned rocks so ore types never rely on colour alone"))
 		"controls":
-			ui.body.add_child(ui.check("Flight assist", "assist", "Arcade handling (on) or full inertia (off). V toggles it in flight.", true))
-			ui.body.add_child(ui.wrap_lbl("Click a key, then press the new key. Esc cancels.", 8, ui.C_DIM, 640))
-			ui.body.add_child(ui.spacer(2))
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override("h_separation", 24)
-			grid.add_theme_constant_override("v_separation", 2)
-			for a in g.ACTIONS:
-				var ev: Array = InputMap.action_get_events(a)
-				var key_name := "—"
-				if not ev.is_empty() and ev[0] is InputEventKey:
-					key_name = OS.get_keycode_string(ev[0].physical_keycode)
-				var b := ui.btn("Press a key…" if ui.capture == a else key_name, func(): ui.capture = a, false, "", 8)
-				b.custom_minimum_size.x = 110
-				if ui.capture == a:
-					b.add_theme_color_override("font_color", ui.C_ACC)
-				var l := ui.lbl(g.ACTION_NAMES[a], 8)
-				l.custom_minimum_size.x = 210
-				grid.add_child(ui.hbox([l, b]))
-			ui.body.add_child(grid)
+			preload("res://src/ui/win_controls.gd").build(ui, g)
 		"game":
 			ui.body.add_child(ui.check("Tutorial hints", "tutorial", "Show the objective card for the opening steps", true))
 			ui.body.add_child(ui.setting_row("Restart tutorial", "Run the opening objectives again from the first step", ui.btn("Restart", func():

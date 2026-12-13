@@ -695,7 +695,7 @@ func _process(dt: float):
 		overlay.refresh()
 
 func walk(dt: float):
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = g.controls.move_vector()
 	player.moving = dir.length() > 0.1
 	if not player.moving:
 		return
@@ -798,13 +798,16 @@ func update_near():
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving:
 		return
-	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		zoom_to = clampf(zoom_to + (0.15 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -0.15), 1.1, 3.4)
+	if g.controls.ui_captures(e):
+		return
+	# zoom: the flight zoom actions (wheel, or the stick clicks on a pad)
+	if e.is_action_pressed("zoom_in") or e.is_action_pressed("zoom_out"):
+		zoom_to = clampf(zoom_to + (0.15 if e.is_action_pressed("zoom_in") else -0.15), 1.1, 3.4)
 		get_viewport().set_input_as_handled()
 		return
 	if modal != null:
 		return
-	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_E or e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
+	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:

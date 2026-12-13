@@ -89,8 +89,12 @@ class Overlay extends Control:
 		hint = HBoxContainer.new()
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint.add_theme_constant_override("separation", 6)
-		for part in [["WASD", "walk"], ["E", "deal: buy, rent, insure, customise"], ["WHEEL", "zoom"], ["LIFT", "by the doors, back to the concourse"]]:
-			hint.add_child(chip(part[0], Style.NEON))
+		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["zoom_in", "zoom"], ["LIFT", "by the doors, back to the concourse"]]:
+			var kc := chip(part[0], Style.NEON)
+			if part[0] != "LIFT":
+				kc.set_meta("action", part[0])
+				kc.text = "WHEEL" if part[0] == "zoom_in" else g.controls.label(part[0])
+			hint.add_child(kc)
 			hint.add_child(g.ui.lbl(part[1] + "   ", 8, g.ui.C_DIM))
 		hint.position = Vector2(18, 0)
 		add_child(hint)
@@ -118,6 +122,14 @@ class Overlay extends Control:
 			rental.text = ""
 		var vs := get_viewport_rect().size
 		hint.position.y = vs.y - 30
+		# prompts follow the device in use (keyboard or pad)
+		if hint.get_meta("dev", "") != g.controls.shown_device():
+			hint.set_meta("dev", g.controls.shown_device())
+			for kc in hint.get_children():
+				if kc.has_meta("action"):
+					var act := str(kc.get_meta("action"))
+					kc.text = (g.controls.label("zoom_in") + "/" + g.controls.label("zoom_out") if g.controls.shown_device() == "pad" else "WHEEL") if act == "zoom_in" else g.controls.label(act)
+			shown = ""
 		var n = room.near
 		if n == null or room.modal != null:
 			card.visible = false
@@ -141,13 +153,13 @@ class Overlay extends Control:
 			"lift":
 				card.add_theme_stylebox_override("panel", Style.glass(Color(0.04, 0.1, 0.14, 0.95), Color(0.02, 0.04, 0.07, 0.97), Style.NEON, Style.NEON, 12, 10.0))
 				card_box.add_child(UI.title_lbl("LIFT", 16, Color.WHITE))
-				card_box.add_child(UI.hbox([chip("E", Style.NEON), UI.lbl("Back to the concourse", 8, UI.C_TEXT)]))
+				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.NEON), UI.lbl("Back to the concourse", 8, UI.C_TEXT)]))
 				return
 			"desk":
 				card.add_theme_stylebox_override("panel", Style.glass(Color(0.1, 0.07, 0.03, 0.95), Color(0.05, 0.03, 0.02, 0.97), Style.ACCENT, Style.ACCENT, 12, 10.0))
 				card_box.add_child(UI.title_lbl("SHIP SALES", 16, Color.WHITE))
 				card_box.add_child(UI.wrap_lbl("Browse every hull from all six makers, and hand back a rental.", 8, UI.C_DIM, 240))
-				card_box.add_child(UI.hbox([chip("E", Style.ACCENT), UI.lbl("Talk to the salesperson", 8, UI.C_TEXT)]))
+				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.ACCENT), UI.lbl("Talk to the salesperson", 8, UI.C_TEXT)]))
 				return
 		var i := int(d.hull)
 		var h: Dictionary = g.db.hull(i)
@@ -178,7 +190,7 @@ class Overlay extends Control:
 		card_box.add_child(UI.lbl(line, 8, UI.C_GOLD))
 		var strip := PanelContainer.new()
 		strip.add_theme_stylebox_override("panel", Style.button("pressed", col, 6.0))
-		var sl: Label = UI.lbl("[E]  BUY · RENT · UPGRADE · INSURE · CUSTOMISE", 8, Style.INK)
+		var sl: Label = UI.lbl(g.controls.prompt("interact") + "  BUY · RENT · UPGRADE · INSURE · CUSTOMISE", 8, Style.INK)
 		sl.add_theme_font_override("font", UI.ui_caps)
 		sl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 		strip.add_child(sl)

@@ -65,8 +65,12 @@ func _init(game, r):
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_constant_override("separation", 6)
-	for part in [["WASD", "walk"], ["E", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"]]:
-		hint.add_child(key_chip(part[0], Style.NEON))
+	for part in [["move", "walk"], ["interact", "buy or use"], ["LIFTS", "west end of every floor: other floors and the hangar"]]:
+		var kc := key_chip(part[0], Style.NEON)
+		if part[0] != "LIFTS":
+			kc.set_meta("action", part[0])
+			kc.text = g.controls.label(part[0])
+		hint.add_child(kc)
 		hint.add_child(UI.lbl(part[1] + "   ", 8, UI.C_DIM))
 	hint.position = Vector2(18, 0)
 	add_child(hint)
@@ -212,6 +216,13 @@ func refresh():
 	nope_t = maxf(0.0, nope_t - dt)
 	credits.text = g.fmt(float(g.S.credits)) + " CR"
 	hint.position.y = get_viewport_rect().size.y - 30
+	# prompts follow the device in use (keyboard or pad)
+	if hint.get_meta("dev", "") != g.controls.shown_device():
+		hint.set_meta("dev", g.controls.shown_device())
+		for kc in hint.get_children():
+			if kc.has_meta("action"):
+				kc.text = g.controls.label(str(kc.get_meta("action")))
+		shown = null
 	var vs := get_viewport_rect().size
 	var scr := Rect2(Vector2(-200, -100), vs + Vector2(400, 200))
 	var f: int = room.fl
@@ -299,7 +310,7 @@ func refresh():
 			var h2: Label = UI.lbl(title, 8, Style.EXCHANGE.lightened(0.4))
 			h2.add_theme_font_override("font", UI.ui_caps)
 			card_box.add_child(h2)
-			card_box.add_child(hbox_of([key_chip("E", Style.EXCHANGE), UI.lbl(what, 8, UI.C_TEXT)]))
+			card_box.add_child(hbox_of([key_chip(g.controls.label("interact"), Style.EXCHANGE), UI.lbl(what, 8, UI.C_TEXT)]))
 		else:
 			var inf: Dictionary = room.items.info(n.item)
 			var z: Dictionary = Items.ZONES[int(n.zone)]
@@ -322,12 +333,12 @@ func refresh():
 				var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
 				var hm = g.get("home")
 				if hm != null and hm.deliverable(n.item) and hm.deliver_on():
-					card_box.add_child(buy_strip("[E]  DELIVER TO BASE  ·  %s" % price, col, true))
-					card_box.add_child(UI.lbl("[B] delivery off  ·  lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
+					card_box.add_child(buy_strip(g.controls.prompt("interact") + "  DELIVER TO BASE  ·  %s" % price, col, true))
+					card_box.add_child(UI.lbl(g.controls.prompt("deliver") + " delivery off  ·  lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
 				else:
-					card_box.add_child(buy_strip("[E]  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
+					card_box.add_child(buy_strip(g.controls.prompt("interact") + "  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
 					if hm != null and hm.deliverable(n.item):
-						card_box.add_child(UI.lbl("[B] deliver to your base instead", 8, UI.C_DIM))
+						card_box.add_child(UI.lbl(g.controls.prompt("deliver") + " deliver to your base instead", 8, UI.C_DIM))
 	var at: Vector2
 	if key.begins_with("door"):
 		var dp: Vector2 = n.p if n is Dictionary else room.door

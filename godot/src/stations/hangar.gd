@@ -674,7 +674,7 @@ func _process(dt: float):
 	hud.queue_redraw()
 
 func walk(dt: float):
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = g.controls.move_vector() if g != null else Vector2.ZERO
 	player.moving = dir.length() > 0.1
 	if not player.moving:
 		return
@@ -760,13 +760,14 @@ func _unhandled_input(e: InputEvent):
 		return
 	if modal != null:
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_E or e.keycode == KEY_ENTER:
-			interact()
-			get_viewport().set_input_as_handled()
-		elif e.keycode == KEY_SPACE and player.seated:
-			start_launch()
-			get_viewport().set_input_as_handled()
+	if g.controls.ui_captures(e) or (decor_ui != null and decor_ui.active and g.controls.is_pad_event(e)):
+		return
+	if g.controls.hit(e, "interact"):
+		interact()
+		get_viewport().set_input_as_handled()
+	elif player.seated and g.controls.hit(e, "launch"):
+		start_launch()
+		get_viewport().set_input_as_handled()
 
 func interact():
 	if player.seated:
@@ -1228,12 +1229,13 @@ class Hud extends Control:
 		elif room.g.get("damage") != null and room.g.damage.busy():
 			msg = "Repairing…  %d%%" % int(room.g.damage.fix_progress() * 100.0)
 		elif room.player.seated:
-			msg = "[E] Leave pilot seat     [Space] Launch"
+			msg = room.g.controls.fill("{interact} Leave pilot seat     {launch} Launch")
 		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "[E] Take the pilot seat", "bench": "[E] Crafting bench", "cargo": "[E] Cargo hold and crates", "storage": "[E] Ship storage",
-				"lift": "[E] Lift to the concourse", "board": "[E] Board and launch"}.get(str(room.near.kind), "")
+			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+				"lift": "{interact} Lift to the concourse", "board": "{interact} Board and launch"}.get(str(room.near.kind), "")
+			msg = room.g.controls.fill(msg)
 		else:
-			msg = "WASD walk"
+			msg = room.g.controls.label("move") + " walk"
 		var w := 380.0
 		draw_rect(Rect2(vs.x * 0.5 - w * 0.5, vs.y - 64, w, 32), Color(0.02, 0.04, 0.07, 0.85))
 		draw_rect(Rect2(vs.x * 0.5 - w * 0.5, vs.y - 64, w, 32), Color(0.4, 0.9, 1.0, 0.8), false, 1.5)

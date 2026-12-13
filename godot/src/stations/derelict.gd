@@ -388,12 +388,15 @@ func step_player(dt: float):
 		player.reload = float(player.reload) - dt
 		if float(player.reload) <= 0.0:
 			player.ammo = int(gs.mag)
-	if not g.smoke:
+	var stick: Vector2 = g.controls.aim_vector()
+	if stick.length() > 0.2:
+		aim = stick.normalized()
+	elif not g.smoke and g.controls.device != "pad":
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
-	player.aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	player.aim = Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
+	var dir: Vector2 = g.controls.move_vector()
 	if float(player.roll) > 0.0:
 		player.roll = float(player.roll) - dt
 		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
@@ -404,40 +407,42 @@ func step_player(dt: float):
 			var step: Vector2 = dir * sp * dt
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
+		elif g.controls.device == "pad" and stick.length() <= 0.2 and dir.length() > 0.1:
+			aim = dir.normalized()
 		player.face = aim.angle()
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not g.smoke:
+		if Input.is_action_pressed("fire") and not g.smoke and not g.controls.ui_captures_any():
 			fire()
 	player.p = p
 
 func _unhandled_input(e: InputEvent):
-	if dead or leaving or g == null:
+	if dead or leaving or g == null or g.controls.ui_captures(e):
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_SPACE:
-				roll()
-			KEY_R:
-				reload()
-			KEY_Q:
-				medpen()
-			KEY_E:
-				interact()
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				var i: int = e.keycode - KEY_1
+	var c = g.controls
+	if c.hit(e, "roll"):
+		roll()
+	elif c.hit(e, "reload"):
+		reload()
+	elif c.hit(e, "medpen"):
+		medpen()
+	elif c.hit(e, "interact"):
+		interact()
+	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
+		g.personal.cycle_gun(1 if c.hit(e, "gun_next") else -1)
+		player.ammo = int(stats().mag)
+		player.reload = 0.0
+	else:
+		for i in range(5):
+			if c.hit(e, "gun_%d" % (i + 1)):
 				if i < g.personal.st().guns.size():
 					g.personal.st().gun = i
 					player.ammo = int(stats().mag)
 					player.reload = 0.0
-	elif e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			g.personal.cycle_gun(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-			player.ammo = int(stats().mag)
-			player.reload = 0.0
+				break
 
 func roll():
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0:
 		return
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = g.controls.move_vector()
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
 	player.roll_cd = ROLL_CD
@@ -591,7 +596,7 @@ func hurt_ally(a: Dictionary, dmg: float, from: Vector2):
 		a.down = true
 		a.moving = false
 		sparks.append({"p": a.p, "t": 0.6, "col": Color(1.0, 0.3, 0.3)})
-		g.notify("%s is down: get to them and press E to revive" % str(a.name), Color("#ff8a4a"))
+		g.notify("%s is down: get to them and press %s to revive" % [str(a.name), g.controls.prompt("interact")], Color("#ff8a4a"))
 
 func revive(a: Dictionary):
 	a.down = false
@@ -785,7 +790,7 @@ func objective_text() -> String:
 		"vault":
 			return "Find the vault and crack it (E)"
 		"rescue":
-			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (E to free them)"
+			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (%s to free them)" % g.controls.prompt("interact")
 	return ""
 
 func update_near():
@@ -794,25 +799,25 @@ func update_near():
 	var p: Vector2 = player.p
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
-		prompt = "[E] Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
+		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
 		return
 	for c in crates:
 		if not c.open and p.distance_to(c.p) < 30.0:
 			near = {"kind": "crate", "c": c}
-			prompt = "[E] Open the %s" % ("vault" if c.rare else "crate")
+			prompt = g.controls.prompt("interact") + " Open the %s" % ("vault" if c.rare else "crate")
 			return
 	if not objective.taken and str(objective.kind) in ["core", "vault"] and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "objective"}
-		prompt = "[E] Take the data core" if objective.kind == "core" else "[E] Crack the vault"
+		prompt = g.controls.prompt("interact") + (" Take the data core" if objective.kind == "core" else " Crack the vault")
 		return
 	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
 		near = {"kind": "crew"}
-		prompt = "[E] Free the crew"
+		prompt = g.controls.prompt("interact") + " Free the crew"
 		return
 	for a in allies:
 		if a.down and p.distance_to(a.p) < REVIVE_R:
 			near = {"kind": "revive", "a": a}
-			prompt = "[E] Revive %s" % str(a.name)
+			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
 			return
 
 func interact():
@@ -1027,7 +1032,7 @@ func draw_hud():
 	var rc: Color = Color(g.personal.RARITY_COL[int(gd.get("r", 0))])
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	hud.draw_string(font, Vector2(x, y + 32), "%s   %s" % [g.personal.gun_name(gd), ammo], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rc)
-	hud.draw_string(font, Vector2(x, y + 50), "Health shots %d  ·  Q heal  ·  Space roll  ·  R reload  ·  RMB aim  ·  1-5 guns" % int(g.personal.st().medpens), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	hud.draw_string(font, Vector2(x, y + 50), ("Health shots %d  ·  " % int(g.personal.st().medpens)) + g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns")), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
 	if not allies.is_empty():
 		hud.draw_string(font, Vector2(20, 68), "Crew %d/%d standing" % [allies.size() - downed(), allies.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8fd8ff") if downed() == 0 else Color("#ffb347"))
 	if prompt != "":

@@ -541,14 +541,21 @@ func _process(dt: float):
 	hud.refresh()
 
 func walk(dt: float):
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = g.controls.move_vector()
 	player.moving = dir.length() > 0.1
 	if in_range():
-		var ma := mouse_room() - (player.p as Vector2)
-		if ma.length() > 4.0:
-			aim = ma.normalized()
+		var stick: Vector2 = g.controls.aim_vector()
+		if stick.length() > 0.2:
+			aim = stick.normalized()
+		elif g.controls.device == "pad":
+			if dir.length() > 0.1:
+				aim = dir.normalized()
+		else:
+			var ma := mouse_room() - (player.p as Vector2)
+			if ma.length() > 4.0:
+				aim = ma.normalized()
 		player.face = aim.angle()
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_F):
+		if Input.is_action_pressed("fire") and not g.controls.ui_captures_any():
 			fire()
 	if not player.moving:
 		return
@@ -619,7 +626,9 @@ func update_near():
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or modal != null:
 		return
-	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_E or e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
+	if g.controls.ui_captures(e):
+		return
+	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null and not in_range():

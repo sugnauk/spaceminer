@@ -7,14 +7,20 @@ var tick := 0.0
 var banner := {}     # current discovery banner for the HUD {text, sub, color, time}
 
 const TUTORIAL := [
-	{"text": "Fly with W A S D (or the arrow keys).", "touch": "Drag your left thumb anywhere on the left to fly.", "key": "move"},
-	{"text": "Hold SPACE near an asteroid to mine it, or hold the left mouse button over one.", "touch": "Fly close to an asteroid and hold MINE.", "key": "mine"},
+	{"text": "Fly with W A S D (or the arrow keys).", "touch": "Drag your left thumb anywhere on the left to fly.", "key": "move",
+		"tpl": "Fly with {move_up} {move_left} {move_down} {move_right}.", "pad": "Fly with the left stick {move}."},
+	{"text": "Hold SPACE near an asteroid to mine it, or hold the left mouse button over one.", "touch": "Fly close to an asteroid and hold MINE.", "key": "mine",
+		"tpl": "Hold {mine} near an asteroid to mine it, or hold {fire_pointer} over one.", "pad": "Hold {mine} near an asteroid to mine it, or push the right stick {aim} towards one."},
 	{"text": "Fly over the loose ore: your tractor beam pulls it into the hold.", "key": "collect"},
-	{"text": "Return to the station (press R for autopilot) to sell your cargo.", "touch": "Tap HOME to fly back to the station and sell your cargo.", "key": "sell"},
-	{"text": "Press U and buy an upgrade.", "touch": "Tap CMD, open Upgrades and buy one.", "key": "upgrade"},
-	{"text": "Press N (Fleet) and build your first mining drone.", "touch": "In CMD, open Fleet and build your first mining drone.", "key": "drone"},
+	{"text": "Return to the station (press R for autopilot) to sell your cargo.", "touch": "Tap HOME to fly back to the station and sell your cargo.", "key": "sell",
+		"tpl": "Return to the station (press {return} for autopilot) to sell your cargo.", "pad": "Return to the station (Return to drop-off in the quick menu {quick_menu}) to sell your cargo."},
+	{"text": "Press U and buy an upgrade.", "touch": "Tap CMD, open Upgrades and buy one.", "key": "upgrade",
+		"tpl": "Press {win_upgrades} and buy an upgrade.", "pad": "Open Ship and upgrades from the quick menu {quick_menu} and buy an upgrade."},
+	{"text": "Press N (Fleet) and build your first mining drone.", "touch": "In CMD, open Fleet and build your first mining drone.", "key": "drone",
+		"tpl": "Press {win_fleet} (Fleet) and build your first mining drone.", "pad": "Open Fleet command from the quick menu {quick_menu} and build your first mining drone."},
 	{"text": "Build a collector drone too: drones cut, collectors haul.", "key": "collector"},
-	{"text": "Tutorial complete. Clear the belt, research (T) and grow your industry (I).", "touch": "Tutorial complete. Clear the belt, then research and grow your industry from CMD.", "key": "done"},
+	{"text": "Tutorial complete. Clear the belt, research (T) and grow your industry (I).", "touch": "Tutorial complete. Clear the belt, then research and grow your industry from CMD.", "key": "done",
+		"tpl": "Tutorial complete. Clear the belt, research ({win_research}) and grow your industry ({win_industry}).", "pad": "Tutorial complete. Clear the belt, then research and grow your industry from the quick menu {quick_menu}."},
 ]
 
 func _init(game):
@@ -203,7 +209,18 @@ func tutorial_text() -> String:
 	var i := int(g.S.tutorial)
 	if i < 0 or i >= TUTORIAL.size() or not g.settings.get("tutorial", true):
 		return ""
-	return str(TUTORIAL[i].get("touch", TUTORIAL[i].text)) if g.touch else str(TUTORIAL[i].text)
+	var t: Dictionary = TUTORIAL[i]
+	if g.touch:
+		return str(t.get("touch", t.text))
+	# keys and buttons follow the bindings and the device in use (controls.gd)
+	var c = g.get("controls")
+	if c != null and c.shown_device() == "pad" and t.has("pad"):
+		return c.fill(str(t.pad))
+	if c != null and t.has("tpl"):
+		for a in ["move_up", "move_left", "move_down", "move_right", "mine", "fire_pointer", "return", "win_upgrades", "win_fleet", "win_research", "win_industry"]:
+			if c.customised(a, "kb") and str(t.tpl).contains("{" + a + "}"):
+				return c.fill(str(t.tpl))
+	return str(t.text)
 
 func tutorial_step():
 	var i := int(g.S.tutorial)

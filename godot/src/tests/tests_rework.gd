@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_controls_v26]
 
 func run_all():
 	for s in suites():
@@ -3148,3 +3148,217 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+
+## Controller support and rebinding (v0.26, #104): every action has keyboard
+## and pad defaults, the keyboard defaults are the keys from before v0.26,
+## rebinding persists in the settings and clashes are caught, prompts follow
+## the device in use, and simulated pad input flies the ship, walks the
+## character and drives a menu.
+func test_controls_v26():
+	var c = g.controls
+	ok(c != null and c.defs.size() >= 60, "g.controls lists every action (%d)" % c.defs.size())
+	var saved: Dictionary = g.settings.duplicate(true)
+	if g.wristlink.is_open():
+		g.wristlink.close()
+	c.reset_all()
+	c.set_device("kb")
+	# every action: a key and a pad binding, or a named stand-in on that device
+	var bad: Array = []
+	for d in c.defs:
+		for dev in ["kb", "pad"]:
+			var via := str(d.via.get(dev, ""))
+			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim"] or c.by_id.has(via)
+			if not covered:
+				bad.append("%s/%s" % [d.id, dev])
+	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))
+	var core := ["move_up", "move_down", "move_left", "move_right", "aim_up", "aim_down", "aim_left", "aim_right", "mine", "boost", "missile", "flares", "ping", "unload", "autopilot",
+		"interact", "wristlink", "fire", "ads", "reload", "roll", "launch", "menu", "win_galaxy", "quick_menu", "decor_place", "decor_done"]
+	var nopad: Array = []
+	for a in core:
+		if c.defaults(a, "pad").is_empty() or InputMap.action_get_events(a).filter(func(e): return e is InputEventJoypadButton or e is InputEventJoypadMotion).is_empty():
+			nopad.append(a)
+	ok(nopad.is_empty(), "flying, fighting, walking and menus all have pad buttons %s" % str(nopad))
+	# the keys from before v0.26 (game.gd ACTIONS and the scenes' own keys)
+	var old := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
+		"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
+		"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
+		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E], "wristlink": [KEY_TAB],
+		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
+		"interact": [KEY_E, KEY_ENTER], "interact_alt": [KEY_SPACE], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
+		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE], "race_again": [KEY_R],
+		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
+	var diff: Array = []
+	for a in old:
+		if c.defaults(a, "kb") != c.norm(old[a], false):
+			diff.append(a)
+		for k in old[a]:
+			if k is int:
+				var found := false
+				for e in InputMap.action_get_events(a):
+					if e is InputEventKey and e.physical_keycode == k:
+						found = true
+				if not found:
+					diff.append(a + " (InputMap)")
+	ok(diff.is_empty(), "keyboard defaults are exactly the old keys %s" % str(diff))
+	ok(c.all_conflicts("kb").is_empty() and c.all_conflicts("pad").is_empty(), "the defaults never clash %s %s" % [str(c.all_conflicts("kb")), str(c.all_conflicts("pad"))])
+	# rebinding, clashes and persistence
+	ok(c.set_binding("ping", "kb", [KEY_F12]).is_empty() and c.bindings("ping", "kb") == ["k%d" % KEY_F12], "a key rebinds")
+	var has_f12 := false
+	for e in InputMap.action_get_events("ping"):
+		if e is InputEventKey and e.physical_keycode == KEY_F12:
+			has_f12 = true
+	ok(has_f12, "the InputMap follows the new key")
+	ok("mine" in c.set_binding("ping", "kb", [KEY_SPACE]), "binding Space to the scanner warns it clashes with mining")
+	ok(not c.conflicts("roll", "kb").has("ping"), "but not with the on-foot roll (never live at the same time)")
+	ok("interact" in c.set_binding("wristlink", "pad", [JOY_BUTTON_A]), "pad clashes are caught too")
+	c.set_binding("wristlink", "pad", [JOY_BUTTON_Y])
+	c.set_binding("ping", "kb", [KEY_F12])
+	c.set_binding("boost", "pad", ["a5+"])
+	var path := "user://test_controls.cfg"
+	g.saver.save_settings(path)
+	var back: Dictionary = g.saver.load_settings(path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	ok(c.norm(back.binds.get("ping", []), false) == ["k%d" % KEY_F12] and c.norm(back.pad_binds.get("boost", []), true) == ["a5+"], "bindings save to the settings file and load back")
+	var live: Dictionary = g.settings
+	g.settings = back
+	c.reset_all()
+	g.settings = g.saver.load_settings("user://none.cfg")
+	g.settings.binds = {"ping": [KEY_F12]}
+	g.settings.pad_binds = {"boost": ["a5+"]}
+	c.apply()
+	ok(c.bindings("ping", "kb") == ["k%d" % KEY_F12] and c.label("boost", "pad") == "RT", "loaded at start-up they apply again")
+	g.settings.binds = {"boost": KEY_CTRL}
+	ok(c.bindings("boost", "kb") == ["k%d" % KEY_CTRL], "pre-v0.26 single-key binds still load")
+	g.settings = live
+	c.reset_all()
+	ok(not c.customised("ping", "kb") and not c.customised("boost", "pad"), "reset puts every default back")
+	# rebinding through the capture flow (Settings > Controls)
+	c.begin_capture("ping", "pad")
+	c.capture_t -= 1.0
+	var yb := InputEventJoypadButton.new()
+	yb.button_index = JOY_BUTTON_RIGHT_STICK
+	yb.pressed = true
+	c._capture(yb)
+	ok(str(g.ui.capture) == "" and c.bindings("ping", "pad") == ["b%d" % JOY_BUTTON_RIGHT_STICK], "pressing a pad button while capturing binds it")
+	c.reset("ping")
+	# prompts follow the device
+	c.set_device("kb")
+	ok(c.prompt("interact") == "[E]" and c.prompt("mine") == "[Space]" and c.label("move") == "WASD", "keyboard prompts: [E], [Space], WASD")
+	c.set_device("pad")
+	ok(c.prompt("interact") == "[A]" and c.prompt("mine") == "[RT]" and c.prompt("missile") == "[LB]" and c.label("move") == "LS", "pad prompts: [A], [RT], [LB], LS")
+	ok(c.fill("{interact} Take the pilot seat") == "[A] Take the pilot seat" and c.hotkey("win_craft") == "", "fill() writes prompts into hints")
+	g.settings.prompts = "kb"
+	ok(c.prompt("interact") == "[E]", "Settings can pin keyboard prompts")
+	g.settings.prompts = "auto"
+	c.set_binding("interact", "kb", [KEY_F])
+	ok(c.prompt("interact", "kb") == "[F]", "prompts follow a rebind")
+	c.reset("interact")
+	# pad events: axis edges and contexts
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 1.0
+	c._input(rt)
+	ok(c.hit(rt, "mine"), "pulling RT fires once as it crosses the deadzone")
+	var rt2 := InputEventJoypadMotion.new()
+	rt2.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt2.axis_value = 0.9
+	c._input(rt2)
+	ok(not c.hit(rt2, "mine"), "and not again while held")
+	var rt0 := InputEventJoypadMotion.new()
+	rt0.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt0.axis_value = 0.0
+	c._input(rt0)
+	var yy := InputEventJoypadButton.new()
+	yy.button_index = JOY_BUTTON_Y
+	yy.pressed = true
+	ok(c.hit(yy, "ping") and not c.hit(yy, "wristlink"), "in flight Y scans; the Wristlink's Y is for on foot")
+	# the left stick flies the ship
+	g.travel(0)
+	g.S.velocity = Vector2.ZERO
+	var ls := InputEventJoypadMotion.new()
+	ls.axis = JOY_AXIS_LEFT_X
+	ls.axis_value = 1.0
+	Input.parse_input_event(ls)
+	Input.flush_buffered_events()
+	ok(c.device == "pad" and c.move_vector().x > 0.9, "the left stick reads as movement (%s)" % str(c.move_vector()))
+	for i in range(10):
+		g.input_dir = c.move_vector()
+		g.sim_step(0.05)
+	ok(float(g.S.velocity.x) > 5.0, "a pushed stick thrusts the ship (vx %.1f)" % float(g.S.velocity.x))
+	g.settings.deadzone = 0.95
+	c.apply()
+	var half := InputEventJoypadMotion.new()
+	half.axis = JOY_AXIS_LEFT_X
+	half.axis_value = 0.6
+	Input.parse_input_event(half)
+	Input.flush_buffered_events()
+	ok(c.move_vector().length() < 0.01, "the deadzone setting swallows a small push")
+	g.settings.deadzone = 0.2
+	g.settings.pad_sens = 2.0
+	c.apply()
+	Input.parse_input_event(half)
+	Input.flush_buffered_events()
+	ok(c.move_vector().x > 0.95, "high sensitivity gives full thrust from half a push")
+	g.settings.pad_sens = 1.0
+	var rs := InputEventJoypadMotion.new()
+	rs.axis = JOY_AXIS_RIGHT_Y
+	rs.axis_value = -1.0
+	Input.parse_input_event(rs)
+	Input.flush_buffered_events()
+	var ap = c.flight_aim_point()
+	ok(ap != null and (ap as Vector2).y < float(g.S.player.y) - 100.0, "the right stick aims ahead of the ship")
+	rs.axis_value = 0.0
+	Input.parse_input_event(rs)
+	# a menu: focus, d-pad steps, bumpers and B
+	g.ui.settings_page = "controls"
+	g.ui.open("settings")
+	ok(c.active_surface() == g.ui.win and c.ui_captures(yy), "with a window open the pad drives the menu")
+	ok(c.move_vector() == Vector2.ZERO, "and the stick stops flying the ship")
+	c._process(0.016)
+	var fo: Control = g.ui.get_viewport().gui_get_focus_owner()
+	ok(fo != null and g.ui.win.is_ancestor_of(fo), "a button in the window takes focus")
+	var first := fo
+	c._nav(Vector2i(0, 1))
+	c._nav(Vector2i(0, 1))
+	fo = g.ui.get_viewport().gui_get_focus_owner()
+	ok(fo != null and fo != first and g.ui.win.is_ancestor_of(fo), "the d-pad moves the focus to another button")
+	ok(c.focusables(g.ui.win).size() > 40, "every binding on the Controls page can be reached (%d)" % c.focusables(g.ui.win).size())
+	c.cycle_tab(1)
+	ok(g.ui.settings_page == "game", "RB flips to the next settings page")
+	var bb := InputEventJoypadButton.new()
+	bb.button_index = JOY_BUTTON_B
+	bb.pressed = true
+	c._pad_menu_button(bb)
+	ok(not g.ui.win.visible, "B closes the window")
+	c.open_quick()
+	c._process(0.016)
+	fo = g.ui.get_viewport().gui_get_focus_owner()
+	ok(g.ui.modal.visible and fo != null and g.ui.modal.is_ancestor_of(fo) and c.quick_entries().size() > 15, "the quick menu opens with focus on its first command")
+	c._pad_menu_button(bb)
+	ok(not g.ui.modal.visible, "B closes it")
+	# on foot: the stick walks the character
+	ls.axis_value = 0.0
+	Input.parse_input_event(ls)
+	Input.flush_buffered_events()
+	var room = enter_home_base()
+	var p0: Vector2 = room.player.p
+	var up := InputEventJoypadMotion.new()
+	up.axis = JOY_AXIS_LEFT_Y
+	up.axis_value = 1.0
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	for i in range(10):
+		room.walk(0.05)
+	ok((room.player.p as Vector2).distance_to(p0) > 5.0, "on foot the left stick walks you (%.1f px)" % (room.player.p as Vector2).distance_to(p0))
+	var aa := InputEventJoypadButton.new()
+	aa.button_index = JOY_BUTTON_A
+	aa.pressed = true
+	ok(c.hit(aa, "interact") and not c.hit(aa, "autopilot"), "on foot A interacts (not the flight autopilot)")
+	up.axis_value = 0.0
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	leave_home_base()
+	c.set_device("kb")
+	g.settings = saved
+	c.apply()
