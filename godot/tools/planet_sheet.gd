@@ -4,8 +4,9 @@ extends SceneTree
 ## Each planet bakes its own atlases, then the sheet is saved and it quits.
 
 const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
-const TYPES := ["temperate", "ocean", "desert", "volcanic", "frozen", "gas", "toxic", "crystalline", "metallic", "anomalous", "rogue", "magnetic"]
+const ALL := ["temperate", "ocean", "desert", "volcanic", "frozen", "gas", "toxic", "crystalline", "metallic", "anomalous", "rogue", "magnetic"]
 
+var TYPES: Array = []
 var left := 0
 var out := "planet_sheet.png"
 
@@ -14,13 +15,15 @@ func _initialize():
 	if args.size() > 0:
 		out = args[0]
 	var tilt := float(args[1]) if args.size() > 1 else 0.5
+	TYPES = ALL if args.size() < 3 else Array(args[2].split(","))
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var vsz := Vector2(1600, 900)
 	var bg := ColorRect.new()
 	bg.color = Color(0.02, 0.025, 0.05)
 	bg.size = vsz
 	root.add_child(bg)
-	var cell := Vector2(vsz.x / 4.0, vsz.y / 3.0)
+	var cols := 4 if TYPES.size() > 2 else TYPES.size()
+	var cell := Vector2(vsz.x / cols, vsz.y / ceilf(TYPES.size() / float(cols)))
 	for i in range(TYPES.size()):
 		var hd := PlanetHD.new()
 		root.add_child(hd)
@@ -28,7 +31,7 @@ func _initialize():
 		rect.material = hd.material
 		var half := minf(cell.x, cell.y) * 0.5
 		rect.size = Vector2(half, half) * 2.0
-		rect.position = Vector2(i % 4, i / 4) * cell + cell * 0.5 - Vector2(half, half)
+		rect.position = Vector2(i % cols, i / cols) * cell + cell * 0.5 - Vector2(half, half)
 		root.add_child(rect)
 		var m: ShaderMaterial = hd.material
 		m.set_shader_parameter("body", 0.86)

@@ -122,10 +122,11 @@ void fragment() {
 		vec4 N = textureLod(nrm, auv, lod);
 		vec4 M = textureLod(misc, auv, lod);
 		vec3 col = A.rgb;
-		float water = N.a;
+		float shine = N.a;                          // specular strength; 1.0 = open water
+		float water = step(0.97, shine);
 		vec3 nb = turn(normalize(N.xyz * 2.0 - 1.0), -ang);
 		// open water: the smooth sphere (8-bit baked normals would band the glint)
-		nb = normalize(mix(nb, n, smoothstep(0.5, 0.9, water)));
+		nb = normalize(mix(nb, n, water));
 		float mag = 1.0 / tpp;
 		float det = smoothstep(1.2, 3.0, mag) * (quality > 0 ? 1.0 : 0.0);
 		if (det > 0.0) {
@@ -174,12 +175,15 @@ void fragment() {
 		vec3 night = vec3(0.035, 0.045, 0.08);
 		vec3 lit = col * (sun * dif * shadow * 1.1 + night);
 		// ocean and ice: sun glint with a fresnel edge
-		if (water > 0.01) {
+		if (shine > 0.01) {
 			vec3 hv = normalize(L + V);
 			float fres = pow(1.0 - max(dot(n, V), 0.0), 5.0);
-			float sp = pow(max(dot(nb, hv), 0.0), water > 0.5 ? 180.0 : 40.0) * (water > 0.5 ? 2.2 : 0.5);
-			sp += pow(max(dot(nb, hv), 0.0), 18.0) * 0.12 * water;
-			lit += vec3(1.0, 0.95, 0.85) * sp * water * term * shadow * (1.0 - cl);
+			// water: one tight glint; crystal, metal and ice: broader sheen that
+			// follows their facets and tints with the surface colour
+			float nh = max(dot(nb, hv), 0.0);
+			float sp = water > 0.5 ? pow(nh, 180.0) * 2.2 + pow(nh, 18.0) * 0.12 : pow(nh, 60.0) * 1.4 + pow(nh, 8.0) * 0.15;
+			vec3 sc = water > 0.5 ? vec3(1.0, 0.95, 0.85) : mix(vec3(1.0, 0.95, 0.85), col * 1.6 + 0.2, 0.5);
+			lit += sc * sp * shine * term * shadow * (1.0 - cl);
 			lit = mix(lit, rim.rgb * 0.5 * term, fres * 0.5 * water);
 		}
 		// cloud deck
