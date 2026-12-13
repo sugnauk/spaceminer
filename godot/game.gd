@@ -98,6 +98,7 @@ var flagship                # capital ships as mobile bases: hangars, parked cap
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
+var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
 var personal
 var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
@@ -157,8 +158,7 @@ var purchases  # src/core/purchases.gd
 var bg
 var planet_view
 ## Voxel presentation (voxel models lit in real time, asteroids carved voxel
-## by voxel). Visual only: the simulation and saves are identical either way.
-## Off with the "graphics" setting = "classic" or the --classic flag.
+## by voxel). Always on; only headless test runs skip building the voxel layer.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
@@ -342,6 +342,7 @@ func _ready():
 	stores.register(codex)
 	contracts_app = preload("res://src/ui/app_contracts.gd").new(self)
 	stores.register(contracts_app)
+	marks = preload("res://src/ui/mission_marks.gd").new(self)
 	codex.connect_bus()
 	discoveries = Discoveries.new(self)
 	mlog = preload("res://src/careers/mission_log.gd").new(self)
@@ -366,7 +367,8 @@ func _ready():
 	drawer = Drawer.new(self)
 	pmark("systems")
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
-	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
+	voxel = not smoke
+	settings.erase("graphics")   # the retired Classic graphics setting
 	touch = detect_touch() and not smoke
 	controls = preload("res://src/core/controls.gd").new(self)
 	add_child(controls)
@@ -787,6 +789,8 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--jobs":
 			jobs.dev_demo()
+		if args[i] == "--marks-demo":
+			marks.dev_demo(args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "here")
 		if args[i] == "--raid-demo":
 			haul.dev_demo.call_deferred(args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "haul")
 		if args[i] == "--write-save" and i + 1 < args.size():
@@ -992,7 +996,7 @@ func apply_settings():
 
 ## Test helpers
 func procgen_size(size: float) -> int:
-	return drawer.P.size_class(size)
+	return preload("res://src/galaxy/planet_palettes.gd").size_class(size)
 
 func ore_merge_check(w: Dictionary):
 	rocks.merge_ore(w)
@@ -1335,7 +1339,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			hold[randi() % 6] += 10
 			industry.receive(wi, hold, industry.HUB_CRUSHER + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
-	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
+	# aggregate economies, and faction strategy (galaxy_sim.gd)
 	gsim.step(dt)
 	industry.step(dt)
 	industry.mega_step(dt)

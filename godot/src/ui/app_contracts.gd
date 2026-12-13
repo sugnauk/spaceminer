@@ -34,7 +34,8 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"pins": []}
+	# track: the job the maps point at (mission_marks.gd); seen: jobs it has met
+	return {"pins": [], "track": "", "seen": []}
 
 func store_migrate(_s: Dictionary, _from: int):
 	pass
@@ -495,7 +496,8 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		v.add_child(ui.lbl("Pick a job on the left.", 8, Style.DIM))
 		return v
 	var cat: Array = CATS[e.cat]
-	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  ACTIVE" if e.active else ""), 8, cat[1])
+	var tracked: bool = e.active and g.get("marks") != null and g.marks.is_tracked(str(e.key))
+	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  ACTIVE" if e.active else "") + ("  ·  TRACKED" if tracked else ""), 8, cat[1])
 	chip.add_theme_font_override("font", ui.ui_caps)
 	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -524,8 +526,20 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		acts.add_child(ab)
 	var key: String = e.key
 	acts.add_child(ui.btn("UNPIN" if pinned(key) else "PIN", func(): toggle_pin(key), false, "Show it in the HUD's objective tracker (up to %d)" % MAX_PINS, 16))
+	var mark: Dictionary = g.marks.by_key(key) if e.active and g.get("marks") != null else {}
+	if not mark.is_empty():
+		if not tracked:
+			acts.add_child(ui.btn("TRACK", func():
+				g.marks.track(key)
+				ui.refresh(), false, "Mark it on the galaxy map, system map and minimap, with the route there", 16))
+		v.add_child(Kit.text(ui, "label", "On the maps", Style.ACCENT))
+		v.add_child(ui.wrap_lbl(("Tracked: " if tracked else "") + g.marks.where_text(mark), 8, Style.TEXT, w))
 	if e.route is Callable:
-		acts.add_child(ui.btn("ROUTE", e.route, false, "Set a waypoint, or open the map on its system", 16))
+		var rt: Callable = e.route
+		acts.add_child(ui.btn("ROUTE", func():
+			if not mark.is_empty():
+				g.marks.track(key)
+			rt.call(), false, "Track it and set a waypoint, or open the map on its system", 16))
 	if e.abandon is Callable:
 		acts.add_child(ui.btn("Abandon", e.abandon, false, "", 8))
 	v.add_child(acts)

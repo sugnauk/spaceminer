@@ -5,7 +5,6 @@ on:
     paths:
       - 'godot/**'
       - '.github/workflows/pages.yml'
-      - 'index.html'
   workflow_dispatch:
 
 permissions:
@@ -48,8 +47,6 @@ jobs:
           test -s godot/build/web/index.wasm
           test -s godot/build/web/index.pck
           cp godot/assets/brand/web/*.png godot/build/web/
-          mkdir -p godot/build/web/classic
-          cp index.html godot/build/web/classic/index.html
           touch godot/build/web/.nojekyll
       - name: Upload downloadable web build
         uses: actions/upload-artifact@v4

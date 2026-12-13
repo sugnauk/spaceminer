@@ -2553,7 +2553,7 @@ func draw_statics(v):
 func frame(base: String, e: Dictionary) -> String:
 	if not e.moving:
 		return base + "_aim" if e.state == "fight" else base + "_idle"
-	return base + ("_walk0" if int(float(e.walk) / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, float(e.walk), true)
 
 func draw_room(v):
 	for pr in props:
@@ -2632,8 +2632,8 @@ func draw_room(v):
 	if not dead:
 		var pose := "aim"
 		if player.moving and float(player.roll) <= 0.0:
-			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
-		var lift := 0.0
+			pose = Gait.pose(float(player.walk), true)
+		var lift := Gait.bounce(float(player.walk), pose != "aim", 0.6)
 		if float(player.roll) > 0.0:
 			lift = sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
