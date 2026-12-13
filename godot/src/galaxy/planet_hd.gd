@@ -27,7 +27,7 @@ const GUTTER := 8
 
 ## Shader kind per planet type (planet_hd_bake.gdshader).
 const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3, "toxic": 3,
-	"crystalline": 4, "metallic": 4, "anomalous": 5, "desert": 6, "rogue": 7, "magnetic": 7}
+	"crystalline": 4, "metallic": 8, "anomalous": 5, "desert": 6, "rogue": 7, "magnetic": 7}
 
 var material := ShaderMaterial.new()
 static var detail: NoiseTexture2D   # shared tiling bump noise for close-ups
@@ -100,9 +100,12 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 			cols = pal.facets.duplicate()
 			hi = Color(pal.glow[0])
 			edge = 1.0
-			cities = 0.3
+			sea = 0.44
+			cloud_amt = 0.22
+			cities = 0.35
 		"metallic":
 			cols = pal.plates.duplicate()
+			cloud_amt = 0.1
 			cities = 0.5
 		"anomalous":
 			cols = pal.swirl.duplicate()
@@ -135,7 +138,7 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 		"seed": float(seed_v % 97) * 1.37,
 		"spin": 0.004 + float(seed_v % 5) * 0.001,
 		"relief": 0.25 if kind in ["gas", "toxic"] else 0.75,
-		"atmo": 0.4 if kind in ["rogue", "metallic", "crystalline"] else 1.0,
+		"atmo": 0.4 if kind == "rogue" else (0.7 if kind in ["metallic", "crystalline"] else 1.0),
 		"base_lights": 0.3 if kind in ["temperate", "ocean"] else 0.0,
 	}
 
