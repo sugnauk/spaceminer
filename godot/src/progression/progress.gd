@@ -146,10 +146,13 @@ func unlock_achievement(key: String):
 	g.S.achievements[key] = true
 	for a in g.db.data.ACHIEVEMENTS:
 		if a.key == key:
-			g.notify("Achievement: " + a.name, Color("#ffb340"))
+			# v0.27: tiered achievements pay more XP (bronze 60, silver 150, gold 400)
+			var xp: float = float({"bronze": 60.0, "silver": 150.0, "gold": 400.0}.get(str(a.get("tier", "")), 60.0))
+			var tier: String = str(a.get("tier", "")).capitalize()
+			g.notify("Achievement: " + a.name + (" (" + tier + ")" if tier != "" else ""), Color("#ffb340"))
 			if g.goals:
-				g.goals.add_xp(60.0)
-				g.goals.toast("achievement", "Achievement: " + str(a.name), str(a.desc) + " · +60 XP", Color("#ffb340"))
+				g.goals.add_xp(xp)
+				g.goals.toast("achievement", "Achievement: " + str(a.name), str(a.desc) + " · +%d XP" % int(xp), Color("#ffb340"))
 			g.audio.play("achievement", Vector2.ZERO)
 
 func units_total() -> int:

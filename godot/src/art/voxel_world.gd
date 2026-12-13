@@ -74,6 +74,10 @@ func has_unit(u: Dictionary) -> bool:
 func has_hull() -> bool:
 	return layer.has_sprite(hull_name())
 
+## The player's hull is drawn (photo mode can hide it).
+func ship_shown() -> bool:
+	return has_hull() and not (g.get("photo") != null and g.photo.hiding_self())
+
 ## v0.24 hull models are built at true scale per class (0.18 m per voxel
 ## for small ships up to 1.08 m for the Worldbreaker). In flight the size gap
 ## is compressed so big ships stay playable on screen.
@@ -189,7 +193,7 @@ func draw_layer(v):
 				draw_unit(v, u)
 	if far != null:
 		far.finish()
-	if has_hull():
+	if ship_shown():
 		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), paint_tint())
 		draw_cargo_pods(v)
 		g.mfx.draw_voxel(v)
@@ -199,7 +203,7 @@ func draw_layer(v):
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
 	var sput: float = g.damage.sputter() if g.get("damage") != null else 1.0
-	if has_hull() and float(g.ship.thrust_vis) * sput > 0.05:
+	if ship_shown() and float(g.ship.thrust_vis) * sput > 0.05:
 		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing), hull_scale()):
 			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), float(g.ship.thrust_vis) * sput)
 
@@ -1190,7 +1194,7 @@ func _defer_fx(method: String, args: Array) -> bool:
 func _draw_fx():
 	var t: float = g.time
 	# engine plumes (electric blue), brighter with thrust
-	if has_hull():
+	if ship_shown():
 		# a damaged engine bay coughs and cuts out (damage.gd)
 		var th: float = float(g.ship.thrust_vis) * (g.damage.sputter() if g.get("damage") != null else 1.0)
 		var ang := float(g.S.facing)
@@ -1329,7 +1333,7 @@ func _draw_fx():
 			if not l[3] and fmod(t + float(l[4]) * 0.7, 2.0) < 0.15:
 				halo(l[1] - Vector2(0, 21.0 * layer.view_tan), 5.0, Color(1.0, 0.8, 0.4), 0.7)
 	# gravity clamps: a cyan field ties each cargo pod to the hull, brighter as the hold fills
-	if has_hull():
+	if ship_shown():
 		var ang2 := float(g.S.facing)
 		var fill := clampf(float(g.total(g.S.cargo)) / maxf(1.0, float(g.ship.st.cap)), 0.0, 1.0)
 		for m in pod_mounts():
@@ -1343,7 +1347,7 @@ func _draw_fx():
 			fx.draw_line(root, pp, Color(0.25, 0.9, 1.0, 0.12 + 0.1 * pulse), 4.0)
 			halo(pp, 5.0 + 3.0 * fill, Color(0.3, 0.95, 1.0), 0.25 + 0.3 * fill * pulse)
 	# ship nav lamps
-	if has_hull():
+	if ship_shown():
 		var i2 := 0
 		for l in layer.anchor(hull_name(), "lights", g.S.player, float(g.S.facing)):
 			var on := fmod(t + i2 * 0.45, 1.3) < 0.2

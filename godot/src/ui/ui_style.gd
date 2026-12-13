@@ -263,6 +263,8 @@ const ICONS := {
 		"W.OCCCCCCO.W", ".W.OCCCCO.W.", ".W..OOOO..W.", "..WW....WW..", "....WWWW....", "............"],
 	"exchange": ["............", "...OOOOOO...", "..O......O..", "..O......O..", ".WWWWWWWWWW.", ".WGGGGGGGGW.",
 		".WGOOGGOOGW.", ".WGOOGGOOGW.", ".WGGGGGGGGW.", ".WWWWWWWWWW.", "..G......G..", "............"],
+	"records": ["............", ".WWWW..WWWW.", "WOOOOWWOOOOW", "WOWWOWWOWWOW", "WOOOOWWOOOOW", "WOWWOWWOWWOW",
+		"WOOOOWWOOOOW", "WOWWOWWOWWOW", "WOOOOWWOOOOW", "WWWWWCCWWWWW", ".....CC.....", "............"],
 	"menu": ["............", "............", "..WWWWWWWW..", "..WWWWWWWW..", "............", "..WWWWWWWW..",
 		"..WWWWWWWW..", "............", "..OOOOOOOO..", "..OOOOOOOO..", "............", "............"],
 	"race": ["............", ".G..........", ".GWWGGWWGG..", ".GWWGGWWGG..", ".GGGWWGGWW..", ".GGGWWGGWW..",

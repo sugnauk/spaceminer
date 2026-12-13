@@ -6237,6 +6237,690 @@
    "key": "research20",
    "name": "Think tank",
    "desc": "Complete 20 technologies."
+  },
+  {
+   "key": "ladder_drone",
+   "name": "First blood",
+   "desc": "Finish a Drone sweep contract on the combat ladder.",
+   "cat": "Combat",
+   "tier": "bronze",
+   "metric": "ladder_0",
+   "goal": 1
+  },
+  {
+   "key": "ladder_wing",
+   "name": "Wingbreaker",
+   "desc": "Finish a Wing patrol contract.",
+   "cat": "Combat",
+   "tier": "bronze",
+   "metric": "ladder_1",
+   "goal": 1
+  },
+  {
+   "key": "ladder_gunship",
+   "name": "Gunship down",
+   "desc": "Finish a Gunship escort contract.",
+   "cat": "Combat",
+   "tier": "silver",
+   "metric": "ladder_2",
+   "goal": 1
+  },
+  {
+   "key": "ladder_strike",
+   "name": "Corvette breaker",
+   "desc": "Finish a Corvette strike contract.",
+   "cat": "Combat",
+   "tier": "silver",
+   "metric": "ladder_3",
+   "goal": 1
+  },
+  {
+   "key": "warlord1",
+   "name": "Warlord's end",
+   "desc": "Finish a Warlord hunt: sink a destroyer battle group.",
+   "cat": "Combat",
+   "tier": "gold",
+   "metric": "ladder_4",
+   "goal": 1
+  },
+  {
+   "key": "warlord_all",
+   "name": "Five crowns",
+   "desc": "Bring down all five Rustbanner warlords.",
+   "cat": "Combat",
+   "tier": "gold",
+   "metric": "warlords",
+   "goal": 5
+  },
+  {
+   "key": "kills25",
+   "name": "Gun for hire",
+   "desc": "Destroy 25 ships in combat.",
+   "cat": "Combat",
+   "tier": "bronze",
+   "metric": "kills",
+   "goal": 25
+  },
+  {
+   "key": "kills100",
+   "name": "Ace of the rim",
+   "desc": "Destroy 100 ships in combat.",
+   "cat": "Combat",
+   "tier": "silver",
+   "metric": "kills",
+   "goal": 100
+  },
+  {
+   "key": "kills500",
+   "name": "Scourge of the lanes",
+   "desc": "Destroy 500 ships in combat.",
+   "cat": "Combat",
+   "tier": "gold",
+   "metric": "kills",
+   "goal": 500
+  },
+  {
+   "key": "sites5",
+   "name": "Site clearance",
+   "desc": "Clear 5 hostile orbital sites.",
+   "cat": "Combat",
+   "tier": "silver",
+   "metric": "sites_cleared",
+   "goal": 5
+  },
+  {
+   "key": "ground1",
+   "name": "Boots on deck",
+   "desc": "Finish an on-foot contract.",
+   "cat": "Combat",
+   "tier": "bronze",
+   "metric": "ground",
+   "goal": 1
+  },
+  {
+   "key": "ground10",
+   "name": "Close quarters",
+   "desc": "Finish 10 on-foot contracts.",
+   "cat": "Combat",
+   "tier": "silver",
+   "metric": "ground",
+   "goal": 10
+  },
+  {
+   "key": "bounty1",
+   "name": "Licensed",
+   "desc": "Collect your first bounty.",
+   "cat": "Bounties & law",
+   "tier": "bronze",
+   "metric": "bounties",
+   "goal": 1
+  },
+  {
+   "key": "bounty10",
+   "name": "Bounty hunter",
+   "desc": "Collect 10 bounties.",
+   "cat": "Bounties & law",
+   "tier": "silver",
+   "metric": "bounties",
+   "goal": 10
+  },
+  {
+   "key": "bounty50",
+   "name": "Dead or alive",
+   "desc": "Collect 50 bounties.",
+   "cat": "Bounties & law",
+   "tier": "gold",
+   "metric": "bounties",
+   "goal": 50
+  },
+  {
+   "key": "hunters5",
+   "name": "Hunt the hunters",
+   "desc": "Destroy 5 bounty hunters sent after you.",
+   "cat": "Bounties & law",
+   "tier": "silver",
+   "metric": "hunters",
+   "goal": 5
+  },
+  {
+   "key": "prison_serve",
+   "name": "Time served",
+   "desc": "Serve a sentence in Gravelock.",
+   "cat": "Bounties & law",
+   "tier": "bronze",
+   "metric": "served",
+   "goal": 1
+  },
+  {
+   "key": "prison_escape",
+   "name": "Over the wall",
+   "desc": "Break out of Gravelock.",
+   "cat": "Bounties & law",
+   "tier": "silver",
+   "metric": "escapes",
+   "goal": 1
+  },
+  {
+   "key": "rocks100",
+   "name": "Rock breaker",
+   "desc": "Break 100 asteroids.",
+   "cat": "Mining",
+   "tier": "bronze",
+   "metric": "rocks",
+   "goal": 100
+  },
+  {
+   "key": "rocks1000",
+   "name": "Belt eater",
+   "desc": "Break 1,000 asteroids.",
+   "cat": "Mining",
+   "tier": "silver",
+   "metric": "rocks",
+   "goal": 1000
+  },
+  {
+   "key": "rocks10000",
+   "name": "Planet cracker",
+   "desc": "Break 10,000 asteroids.",
+   "cat": "Mining",
+   "tier": "gold",
+   "metric": "rocks",
+   "goal": 10000
+  },
+  {
+   "key": "ore25k",
+   "name": "Full holds",
+   "desc": "Pull 25,000 units of ore out of the belts by hand.",
+   "cat": "Mining",
+   "tier": "silver",
+   "metric": "mined",
+   "goal": 25000
+  },
+  {
+   "key": "plot_survey",
+   "name": "Staked a claim",
+   "desc": "Survey a mining plot.",
+   "cat": "Mining",
+   "tier": "bronze",
+   "metric": "surveyed",
+   "goal": 1
+  },
+  {
+   "key": "plot_ore",
+   "name": "Claim worker",
+   "desc": "Mine 500 ore from leased plots.",
+   "cat": "Mining",
+   "tier": "silver",
+   "metric": "plot_mined",
+   "goal": 500
+  },
+  {
+   "key": "haul1",
+   "name": "On the clock",
+   "desc": "Deliver a cargo haul contract.",
+   "cat": "Trade & hauling",
+   "tier": "bronze",
+   "metric": "hauls",
+   "goal": 1
+  },
+  {
+   "key": "haul25",
+   "name": "Freight runner",
+   "desc": "Deliver 25 cargo haul contracts.",
+   "cat": "Trade & hauling",
+   "tier": "silver",
+   "metric": "hauls",
+   "goal": 25
+  },
+  {
+   "key": "profit100k",
+   "name": "In the black",
+   "desc": "Make 100,000 CR of trading profit.",
+   "cat": "Trade & hauling",
+   "tier": "silver",
+   "metric": "profit",
+   "goal": 100000
+  },
+  {
+   "key": "profit1m",
+   "name": "Market maker",
+   "desc": "Make 1,000,000 CR of trading profit.",
+   "cat": "Trade & hauling",
+   "tier": "gold",
+   "metric": "profit",
+   "goal": 1000000
+  },
+  {
+   "key": "salvage10",
+   "name": "Scrap hand",
+   "desc": "Strip 10 wrecks.",
+   "cat": "Salvage & exploration",
+   "tier": "bronze",
+   "metric": "salvaged",
+   "goal": 10
+  },
+  {
+   "key": "salvage100",
+   "name": "Boneyard king",
+   "desc": "Strip 100 wrecks.",
+   "cat": "Salvage & exploration",
+   "tier": "silver",
+   "metric": "salvaged",
+   "goal": 100
+  },
+  {
+   "key": "box1",
+   "name": "Last words",
+   "desc": "Recover a black box.",
+   "cat": "Salvage & exploration",
+   "tier": "bronze",
+   "metric": "boxes",
+   "goal": 1
+  },
+  {
+   "key": "box10",
+   "name": "Flight recorder",
+   "desc": "Recover 10 black boxes.",
+   "cat": "Salvage & exploration",
+   "tier": "silver",
+   "metric": "boxes",
+   "goal": 10
+  },
+  {
+   "key": "chart1",
+   "name": "Cartographer",
+   "desc": "Chart a new system.",
+   "cat": "Salvage & exploration",
+   "tier": "bronze",
+   "metric": "charted",
+   "goal": 1
+  },
+  {
+   "key": "chart10",
+   "name": "Deep charts",
+   "desc": "Chart 10 systems.",
+   "cat": "Salvage & exploration",
+   "tier": "gold",
+   "metric": "charted",
+   "goal": 10
+  },
+  {
+   "key": "signals10",
+   "name": "Signal chaser",
+   "desc": "Resolve 10 scanner signals.",
+   "cat": "Salvage & exploration",
+   "tier": "bronze",
+   "metric": "signals",
+   "goal": 10
+  },
+  {
+   "key": "data50k",
+   "name": "Data broker",
+   "desc": "Sell 50,000 CR of exploration data.",
+   "cat": "Salvage & exploration",
+   "tier": "silver",
+   "metric": "data_sold",
+   "goal": 50000
+  },
+  {
+   "key": "codex25",
+   "name": "Archivist",
+   "desc": "Fill in 25 codex entries.",
+   "cat": "Salvage & exploration",
+   "tier": "bronze",
+   "metric": "codex",
+   "goal": 25
+  },
+  {
+   "key": "codex60",
+   "name": "Loremaster",
+   "desc": "Fill in 60 codex entries.",
+   "cat": "Salvage & exploration",
+   "tier": "silver",
+   "metric": "codex",
+   "goal": 60
+  },
+  {
+   "key": "codex_all",
+   "name": "Encyclopaedia Beltica",
+   "desc": "Fill in every codex entry.",
+   "cat": "Salvage & exploration",
+   "tier": "gold",
+   "metric": "codex_left",
+   "goal": 0
+  },
+  {
+   "key": "smuggle1",
+   "name": "Under the counter",
+   "desc": "Sell contraband.",
+   "cat": "Underworld",
+   "tier": "bronze",
+   "metric": "smuggled",
+   "goal": 1
+  },
+  {
+   "key": "smuggle100k",
+   "name": "Kingpin",
+   "desc": "Earn 100,000 CR from contraband.",
+   "cat": "Underworld",
+   "tier": "gold",
+   "metric": "smuggled",
+   "goal": 100000
+  },
+  {
+   "key": "backroom5",
+   "name": "Off the books",
+   "desc": "Finish 5 back-room contracts.",
+   "cat": "Underworld",
+   "tier": "silver",
+   "metric": "ground_illegal",
+   "goal": 5
+  },
+  {
+   "key": "boarded1",
+   "name": "Boarding party",
+   "desc": "Board a ship and take what's inside.",
+   "cat": "Underworld",
+   "tier": "bronze",
+   "metric": "boarded",
+   "goal": 1
+  },
+  {
+   "key": "rescue1",
+   "name": "Lifeline",
+   "desc": "Rescue a stranded pilot.",
+   "cat": "Crew & rescue",
+   "tier": "bronze",
+   "metric": "rescued",
+   "goal": 1
+  },
+  {
+   "key": "rescue10",
+   "name": "Guardian angel",
+   "desc": "Rescue 10 stranded pilots.",
+   "cat": "Crew & rescue",
+   "tier": "silver",
+   "metric": "rescued",
+   "goal": 10
+  },
+  {
+   "key": "crew5",
+   "name": "Dropship regular",
+   "desc": "Fly 5 dropship crew missions.",
+   "cat": "Crew & rescue",
+   "tier": "bronze",
+   "metric": "crew_missions",
+   "goal": 5
+  },
+  {
+   "key": "revive10",
+   "name": "Combat medic",
+   "desc": "Revive 10 squadmates.",
+   "cat": "Crew & rescue",
+   "tier": "silver",
+   "metric": "revives",
+   "goal": 10
+  },
+  {
+   "key": "escort5",
+   "name": "Shield wall",
+   "desc": "Finish 5 escort contracts.",
+   "cat": "Crew & rescue",
+   "tier": "silver",
+   "metric": "escorts",
+   "goal": 5
+  },
+  {
+   "key": "craft1",
+   "name": "Maker",
+   "desc": "Craft something at a bench.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "crafted",
+   "goal": 1
+  },
+  {
+   "key": "craft25",
+   "name": "Master fabricator",
+   "desc": "Craft 25 things.",
+   "cat": "Crafting & home",
+   "tier": "silver",
+   "metric": "crafted",
+   "goal": 25
+  },
+  {
+   "key": "cook1",
+   "name": "Galley cook",
+   "desc": "Cook a meal.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "cooked",
+   "goal": 1
+  },
+  {
+   "key": "cook20",
+   "name": "Chef of the belt",
+   "desc": "Cook 20 meals.",
+   "cat": "Crafting & home",
+   "tier": "silver",
+   "metric": "cooked",
+   "goal": 20
+  },
+  {
+   "key": "bps15",
+   "name": "Blueprint collector",
+   "desc": "Own 15 crafting blueprints.",
+   "cat": "Crafting & home",
+   "tier": "silver",
+   "metric": "blueprints",
+   "goal": 15
+  },
+  {
+   "key": "base5",
+   "name": "Homesteader",
+   "desc": "Build 5 modules onto your home base.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "base_modules",
+   "goal": 5
+  },
+  {
+   "key": "base_types10",
+   "name": "Architect",
+   "desc": "Have 10 different kinds of module at your base.",
+   "cat": "Crafting & home",
+   "tier": "gold",
+   "metric": "base_kinds",
+   "goal": 10
+  },
+  {
+   "key": "decor10",
+   "name": "Interior designer",
+   "desc": "Place 10 pieces of decor.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "decor_placed",
+   "goal": 10
+  },
+  {
+   "key": "companion1",
+   "name": "Best friend",
+   "desc": "Own a companion bot.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "companions",
+   "goal": 1
+  },
+  {
+   "key": "companion3",
+   "name": "Robot pack",
+   "desc": "Own 3 companion bots.",
+   "cat": "Crafting & home",
+   "tier": "silver",
+   "metric": "companions",
+   "goal": 3
+  },
+  {
+   "key": "rep_friendly",
+   "name": "Friend of the house",
+   "desc": "Reach Friendly with any faction.",
+   "cat": "Reputation",
+   "tier": "bronze",
+   "metric": "rep_best",
+   "goal": 3
+  },
+  {
+   "key": "rep_trusted",
+   "name": "Trusted hand",
+   "desc": "Reach Trusted with any faction.",
+   "cat": "Reputation",
+   "tier": "silver",
+   "metric": "rep_best",
+   "goal": 4
+  },
+  {
+   "key": "rep_honoured",
+   "name": "Honoured",
+   "desc": "Reach Honoured with any faction.",
+   "cat": "Reputation",
+   "tier": "gold",
+   "metric": "rep_best",
+   "goal": 5
+  },
+  {
+   "key": "rep_wide",
+   "name": "Everyone's contractor",
+   "desc": "Be Friendly or better with 4 factions at once.",
+   "cat": "Reputation",
+   "tier": "silver",
+   "metric": "rep_friends",
+   "goal": 4
+  },
+  {
+   "key": "tev_rescue",
+   "name": "Answering the call",
+   "desc": "Answer a distress call and bring the pilot home.",
+   "cat": "Travel",
+   "tier": "bronze",
+   "metric": "tev_rescues",
+   "goal": 1
+  },
+  {
+   "key": "tev_ambush",
+   "name": "Ambush predator",
+   "desc": "Beat a pirate ambush.",
+   "cat": "Travel",
+   "tier": "bronze",
+   "metric": "tev_won",
+   "goal": 1
+  },
+  {
+   "key": "tev_escape",
+   "name": "Clean getaway",
+   "desc": "Escape a pirate ambush.",
+   "cat": "Travel",
+   "tier": "bronze",
+   "metric": "tev_escaped",
+   "goal": 1
+  },
+  {
+   "key": "tev_derelict",
+   "name": "Drifter's luck",
+   "desc": "Strip a drifting derelict.",
+   "cat": "Travel",
+   "tier": "bronze",
+   "metric": "tev_derelicts",
+   "goal": 1
+  },
+  {
+   "key": "tev_storm",
+   "name": "Weather the storm",
+   "desc": "Ride out a meteor storm.",
+   "cat": "Travel",
+   "tier": "bronze",
+   "metric": "tev_storms",
+   "goal": 1
+  },
+  {
+   "key": "tev_all",
+   "name": "Seen it all",
+   "desc": "Run into every kind of travel event.",
+   "cat": "Travel",
+   "tier": "silver",
+   "metric": "tev_kinds",
+   "goal": 4
+  },
+  {
+   "key": "own3",
+   "name": "Hangar full",
+   "desc": "Own 3 ships.",
+   "cat": "Ships",
+   "tier": "bronze",
+   "metric": "ships",
+   "goal": 3
+  },
+  {
+   "key": "own10",
+   "name": "Collector",
+   "desc": "Own 10 ships.",
+   "cat": "Ships",
+   "tier": "silver",
+   "metric": "ships",
+   "goal": 10
+  },
+  {
+   "key": "own_large",
+   "name": "Big iron",
+   "desc": "Own a large (L) hull.",
+   "cat": "Ships",
+   "tier": "silver",
+   "metric": "ship_large",
+   "goal": 1
+  },
+  {
+   "key": "own_capital",
+   "name": "Capital ambitions",
+   "desc": "Own a capital (XL) hull.",
+   "cat": "Ships",
+   "tier": "gold",
+   "metric": "ship_capital",
+   "goal": 1
+  },
+  {
+   "key": "makers6",
+   "name": "Six marques",
+   "desc": "Own a ship from all six makers.",
+   "cat": "Ships",
+   "tier": "gold",
+   "metric": "makers",
+   "goal": 6
+  },
+  {
+   "key": "race1",
+   "name": "Off the line",
+   "desc": "Fly a drone race.",
+   "cat": "Racing",
+   "tier": "bronze",
+   "metric": "races",
+   "goal": 1
+  },
+  {
+   "key": "race_win",
+   "name": "Chequered flag",
+   "desc": "Win a drone race.",
+   "cat": "Racing",
+   "tier": "silver",
+   "metric": "race_wins",
+   "goal": 1
+  },
+  {
+   "key": "race_win10",
+   "name": "Circuit legend",
+   "desc": "Win 10 drone races.",
+   "cat": "Racing",
+   "tier": "gold",
+   "metric": "race_wins",
+   "goal": 10
   }
  ],
  "MASTERY": [
@@ -6289,6 +6973,955 @@
     "+20% thrust, -30% engine energy",
     "+20% top speed, afterburner free"
    ]
+  }
+ ],
+ "CODEX": [
+  {
+   "key": "fac_gov",
+   "cat": "factions",
+   "title": "Kepler Mining Authority",
+   "text": "The planetary government of Kepler Reach and the oldest name on the charter. The Authority licenses every claim, posts the combat ladder and keeps the rim safe enough to mine. It pays on time and remembers who didn't.",
+   "hint": "Fly for the Authority."
+  },
+  {
+   "key": "fac_corp",
+   "cat": "factions",
+   "title": "Halvorsen Heavy Industries",
+   "text": "Smelters, refineries and the biggest order books in the cluster. Halvorsen buys ore by the mountain and pays for rare extraction like it's personal. Their contracts are long, dull and very well paid.",
+   "hint": "Earn standing with Halvorsen."
+  },
+  {
+   "key": "fac_sci",
+   "cat": "factions",
+   "title": "Meridian Research Institute",
+   "text": "Scientists with deep pockets and short attention spans. Meridian funds surveys, wreck studies and anything that glows. They will pay a fortune for a reading and nothing at all for an excuse.",
+   "hint": "Earn standing with Meridian."
+  },
+  {
+   "key": "fac_guild",
+   "cat": "factions",
+   "title": "Free Haulers Guild",
+   "text": "A brotherhood of freighter crews who run the lanes between every station. Guild convoys carry everything, and the Guild hires guns to make sure it arrives. Join a convoy once and the radio chatter never stops.",
+   "hint": "Earn standing with the Guild."
+  },
+  {
+   "key": "fac_concord",
+   "cat": "factions",
+   "title": "Aurelian Concord",
+   "text": "An ancient alien people who were old when Kepler's first rock was cut. The Concord guard the relics scattered through the cluster and trade exotic tech for refined goods. They are patient, polite and very hard to surprise.",
+   "hint": "Meet the Concord in Glacier Drift or Eidolon Rift."
+  },
+  {
+   "key": "fac_rust",
+   "cat": "factions",
+   "title": "Rustbanner Clans",
+   "text": "Human salvagers, haulers and raiders, sworn to a dozen feuding clan banners. They buy scrap, sell guns and raid anyone who crosses them. A Clan deal is honoured to the letter, and only to the letter.",
+   "hint": "Cross paths with the Rustbanner Clans."
+  },
+  {
+   "key": "fac_vharr",
+   "cat": "factions",
+   "title": "Vharr Swarm",
+   "text": "Not an empire, not an army: a living tide that strips asteroid belts to dust and seeds nests on the moonlets it leaves behind. The Vharr do not sell land and do not take prisoners. Tribute buys a quiet season, nothing more.",
+   "hint": "Encounter the Vharr."
+  },
+  {
+   "key": "fac_police",
+   "cat": "factions",
+   "title": "System security",
+   "text": "Patrol craft, customs buoys and comms relays that keep Core and Frontier space lawful. Security scans holds, logs crimes and sends interceptors after anyone wanted. The Outer Rim has none of it, which is the point of the Outer Rim.",
+   "hint": "Get scanned, fined or wanted."
+  },
+  {
+   "key": "maker_optimus",
+   "cat": "makers",
+   "title": "Optimus Heavy Industries",
+   "text": "Optimus builds ships the way it builds mining rigs: square, heavy and over-engineered. Their hulls are slow to turn and very hard to break, and half the miners in the cluster started in one. Motto on every keel plate: 'Cut deep. Haul home.'",
+   "hint": "Own or inspect an Optimus hull."
+  },
+  {
+   "key": "maker_wartech",
+   "cat": "makers",
+   "title": "WarTech Arms",
+   "text": "Gun makers first and shipwrights second. Every WarTech hull is a weapons mount with an engine bolted on, painted in hazard stripes so nobody mistakes the intent. Bounty hunters swear by them; pirates swear at them.",
+   "hint": "Own or inspect a WarTech hull."
+  },
+  {
+   "key": "maker_helix",
+   "cat": "makers",
+   "title": "Helix Dynamics",
+   "text": "Clean lines, white hulls, cyan light and a price tag to match. Helix chases speed and range: their scouts are the fastest things with a cockpit, their explorers the furthest-flying. Their service manuals come with poetry.",
+   "hint": "Own or inspect a Helix hull."
+  },
+  {
+   "key": "maker_atlas",
+   "cat": "makers",
+   "title": "Atlas Haulage",
+   "text": "Atlas sells cargo space with a cockpit attached. Their freighters are ugly, roomy and nearly impossible to wear out. If it moves freight between stations, odds are it has an Atlas badge somewhere under the dirt.",
+   "hint": "Own or inspect an Atlas hull."
+  },
+  {
+   "key": "maker_corvane",
+   "cat": "makers",
+   "title": "Corvane Systems",
+   "text": "Corvane builds command ships: drone cradles, carrier decks and the network gear to run a fleet from one chair. Their hulls are graceful, expensive and always surrounded by small things doing their bidding.",
+   "hint": "Own or inspect a Corvane hull."
+  },
+  {
+   "key": "maker_umbra",
+   "cat": "makers",
+   "title": "Umbra Works",
+   "text": "Nobody visits the Umbra yards. Their ships arrive flat black, quiet and faceted to scatter a scanner's ping, and their sales reps never give a surname. Smugglers love them. Customs officers have learned to look twice at empty space.",
+   "hint": "Own or inspect an Umbra hull."
+  },
+  {
+   "key": "ship_prospector",
+   "cat": "ships",
+   "title": "Optimus Prospector",
+   "text": "The tug every new corporation is handed on day one: a mining laser, a gun and a hold the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+   "hint": "Own or inspect the Prospector."
+  },
+  {
+   "key": "ship_mule",
+   "cat": "ships",
+   "title": "Atlas Mule",
+   "text": "A box truck with thrusters. The Mule's tall cargo box makes it the cheapest way to move small loads, and its sheer plainness keeps pirates from guessing what's inside.",
+   "hint": "Own or inspect the Mule."
+  },
+  {
+   "key": "ship_cutter",
+   "cat": "ships",
+   "title": "Optimus Cutter",
+   "text": "Drill jaws, an ore intake and a hopper that rattles when it's full. The Cutter is the first real mining ship most pilots own, and many never trade it in.",
+   "hint": "Own or inspect the Cutter."
+  },
+  {
+   "key": "ship_nomad",
+   "cat": "ships",
+   "title": "Helix Nomad",
+   "text": "A lifting-body explorer with a habitat module and tanks for weeks of flight. Nomads chart more systems than any other hull, mostly because their pilots forget to come home.",
+   "hint": "Own or inspect the Nomad."
+  },
+  {
+   "key": "ship_dreadminer",
+   "cat": "ships",
+   "title": "Optimus Dreadminer",
+   "text": "A stag beetle the size of a station spur, with a crusher mouth that swallows rocks whole. When a Dreadminer settles on a belt, the other miners move on.",
+   "hint": "Own or inspect the Dreadminer."
+  },
+  {
+   "key": "ship_wraith",
+   "cat": "ships",
+   "title": "Umbra Wraith",
+   "text": "A flat-black manta that mines without lighting up anyone's scanner. Claim jumpers love it; claim holders do not.",
+   "hint": "Own or inspect the Wraith."
+  },
+  {
+   "key": "ship_sparrow",
+   "cat": "ships",
+   "title": "Helix Sparrow",
+   "text": "A teardrop interceptor and the most agile hull in the cluster. The Sparrow can't carry much and can't take a hit, but it rarely has to.",
+   "hint": "Own or inspect the Sparrow."
+  },
+  {
+   "key": "ship_pilgrim",
+   "cat": "ships",
+   "title": "Corvane Pilgrim",
+   "text": "A two-seat drone tender with a pair of cradles. Small, friendly and the first taste of fleet command for many corporations.",
+   "hint": "Own or inspect the Pilgrim."
+  },
+  {
+   "key": "ship_packhorse",
+   "cat": "ships",
+   "title": "Atlas Packhorse",
+   "text": "An open frame of container racks with engines at one end. The Packhorse moves the most cargo per credit of any ship made, as long as you don't mind the view.",
+   "hint": "Own or inspect the Packhorse."
+  },
+  {
+   "key": "ship_kestrel",
+   "cat": "ships",
+   "title": "WarTech Kestrel",
+   "text": "A delta fighter with twin cannons and missile rails. The Kestrel is the ship rookies picture when they think of combat, and it lives up to the picture.",
+   "hint": "Own or inspect the Kestrel."
+  },
+  {
+   "key": "ship_forge",
+   "cat": "ships",
+   "title": "Optimus Forge",
+   "text": "Wrapped in radiators and built to mine where rock runs molten. Forge crews work in heat suits and joke that the ship is the only thing hotter than their pay.",
+   "hint": "Own or inspect the Forge."
+  },
+  {
+   "key": "ship_tender",
+   "cat": "ships",
+   "title": "Corvane Tender",
+   "text": "A fleet command ship with six drone cradles and a bridge full of displays. From a Tender, one pilot can run a mining operation that used to need a dozen.",
+   "hint": "Own or inspect the Tender."
+  },
+  {
+   "key": "ship_lodestar",
+   "cat": "ships",
+   "title": "Atlas Lodestar",
+   "text": "An ore collector built around a giant tractor ring. Lodestars sweep loose ore off whole sectors while the miners keep cutting.",
+   "hint": "Own or inspect the Lodestar."
+  },
+  {
+   "key": "ship_seeker",
+   "cat": "ships",
+   "title": "Helix Seeker",
+   "text": "A long-range scanner bristling with dishes. A Seeker hears signals from across a system and sells what it hears to whoever pays most.",
+   "hint": "Own or inspect the Seeker."
+  },
+  {
+   "key": "ship_leviathan",
+   "cat": "ships",
+   "title": "Atlas Leviathan",
+   "text": "A capital container ship that your haulers dock with in the field. When a Leviathan leaves port, station markets shift.",
+   "hint": "Own or inspect the Leviathan."
+  },
+  {
+   "key": "ship_bastion",
+   "cat": "ships",
+   "title": "Optimus x WarTech Bastion",
+   "text": "A star fort on a mining keel: four large turrets guarding a capital-class ore line. The two makers argued over the paint for a year and settled on both.",
+   "hint": "Own or inspect the Bastion."
+  },
+  {
+   "key": "ship_monarch",
+   "cat": "ships",
+   "title": "Corvane Monarch",
+   "text": "A carrier with launch bays for ten drones. A Monarch doesn't fight so much as conduct.",
+   "hint": "Own or inspect the Monarch."
+  },
+  {
+   "key": "ship_eclipse",
+   "cat": "ships",
+   "title": "Helix x Umbra Eclipse",
+   "text": "A stealth flying wing with Helix's range and Umbra's silence. It explores places that would rather not be explored.",
+   "hint": "Own or inspect the Eclipse."
+  },
+  {
+   "key": "ship_paragon",
+   "cat": "ships",
+   "title": "WarTech x Corvane Paragon",
+   "text": "A flagship with two capital guns, two large turrets and a command deck. Fleets form up around a Paragon whether they meant to or not.",
+   "hint": "Own or inspect the Paragon."
+  },
+  {
+   "key": "ship_worldbreaker",
+   "cat": "ships",
+   "title": "Optimus Worldbreaker",
+   "text": "Too big for any station, the Worldbreaker docks outside and breaks the giant formations nothing else can scratch. Only a handful exist; each one has a name and a waiting list.",
+   "hint": "Own or inspect the Worldbreaker."
+  },
+  {
+   "key": "ship_hound",
+   "cat": "ships",
+   "title": "WarTech Hound",
+   "text": "A twin-boom bounty hunter with a tracking dish and a prisoner cell. Hounds bring targets in breathing when the contract asks, and in pieces when it doesn't.",
+   "hint": "Own or inspect the Hound."
+  },
+  {
+   "key": "ship_halberd",
+   "cat": "ships",
+   "title": "WarTech Halberd",
+   "text": "A gunship with two large cannons and a dorsal turret. The Halberd turns slowly and hits like a closing door.",
+   "hint": "Own or inspect the Halberd."
+  },
+  {
+   "key": "ship_harrow",
+   "cat": "ships",
+   "title": "WarTech x Corvane Harrow",
+   "text": "A dropship with a rear ramp and a crew bay. Squads ride the Harrow into derelicts and, with luck, back out again.",
+   "hint": "Own or inspect the Harrow."
+  },
+  {
+   "key": "ship_scrapjaw",
+   "cat": "ships",
+   "title": "Optimus x Atlas Scrapjaw",
+   "text": "Grabbing claws and a strip beam on a freighter's frame. A Scrapjaw can reduce a wreck to sorted crates before the wreck stops spinning.",
+   "hint": "Own or inspect the Scrapjaw."
+  },
+  {
+   "key": "ship_ghostrunner",
+   "cat": "ships",
+   "title": "Umbra Ghostrunner",
+   "text": "A smuggler with a hidden hold and engines tuned to whisper. Customs scanners see a modest trader; the trader sees an easy pay day.",
+   "hint": "Own or inspect the Ghostrunner."
+  },
+  {
+   "key": "ship_lifeline",
+   "cat": "ships",
+   "title": "Helix Lifeline",
+   "text": "A medical ship with a med bay and rescue light bars. Lifeline crews fly into fights everyone else is leaving.",
+   "hint": "Own or inspect the Lifeline."
+  },
+  {
+   "key": "ship_talon",
+   "cat": "ships",
+   "title": "WarTech Talon",
+   "text": "Forward-swept wings, big canards and one huge engine. The Talon is an interceptor that handles like an argument.",
+   "hint": "Own or inspect the Talon."
+  },
+  {
+   "key": "ship_swift",
+   "cat": "ships",
+   "title": "Helix Swift",
+   "text": "A white and cyan canard delta built for raw speed. Racers love it, and interceptor pilots borrow it when nobody's looking.",
+   "hint": "Own or inspect the Swift."
+  },
+  {
+   "key": "ship_vesper",
+   "cat": "ships",
+   "title": "Umbra Vesper",
+   "text": "A faceted black arrowhead with violet seams. The Vesper is a stealth fighter: the first shot is usually the only warning.",
+   "hint": "Own or inspect the Vesper."
+  },
+  {
+   "key": "ship_gemini",
+   "cat": "ships",
+   "title": "WarTech x Corvane Gemini",
+   "text": "Two gun fuselages joined by a centre wing and cockpit pod. The Gemini escorts convoys and doubles every argument.",
+   "hint": "Own or inspect the Gemini."
+  },
+  {
+   "key": "ship_lancer",
+   "cat": "ships",
+   "title": "WarTech Lancer",
+   "text": "An armoured heavy fighter with a nose cannon and twin nacelles. Lancers lead wings into the worst of a fight and expect the wing to keep up.",
+   "hint": "Own or inspect the Lancer."
+  },
+  {
+   "key": "ship_nightjar",
+   "cat": "ships",
+   "title": "Umbra Nightjar",
+   "text": "A flying-wing stealth bomber with buried engines and a bomb bay. Capital crews post extra watch when a Nightjar is rumoured nearby.",
+   "hint": "Own or inspect the Nightjar."
+  },
+  {
+   "key": "sys_kepler",
+   "cat": "places",
+   "title": "Kepler Reach",
+   "text": "Home. Gentle belts, a friendly Authority and the station where most corporations sign their charter. Terra's ring is where a thousand careers began with a borrowed tug.",
+   "hint": "Fly in Kepler Reach."
+  },
+  {
+   "key": "sys_ember",
+   "cat": "places",
+   "title": "Ember Verge",
+   "text": "A furnace of a system where metals and radioactives run thick and hulls run hot. The Clans hold the best rings and charge for the privilege of being shot at.",
+   "hint": "Travel to Ember Verge."
+  },
+  {
+   "key": "sys_glacier",
+   "cat": "places",
+   "title": "Glacier Drift",
+   "text": "Frozen worlds and cryogenic gas everywhere. Engines labour in the cold, and the Concord keep a quiet presence among the ice. The safest space in the cluster, and the coldest.",
+   "hint": "Travel to Glacier Drift."
+  },
+  {
+   "key": "sys_aurora",
+   "cat": "places",
+   "title": "Aurora Expanse",
+   "text": "Magnetic storms dance over ringed giants with the densest belts anyone has charted. The Vharr want those belts too, and they got here first.",
+   "hint": "Travel to Aurora Expanse."
+  },
+  {
+   "key": "sys_eidolon",
+   "cat": "places",
+   "title": "Eidolon Rift",
+   "text": "Where space folds. Exotic matter, impossible formations and instruments that disagree with themselves. Concord relic hunters and Vharr broods share the Rift in an uneasy watch.",
+   "hint": "Travel to Eidolon Rift."
+  },
+  {
+   "key": "sys_deep",
+   "cat": "places",
+   "title": "The deep charts",
+   "text": "Beyond the five home systems the galaxy goes on: systems nobody has named yet, reached by jump tunnels and charted one survey at a time. Every chart you sell makes the next pilot's trip shorter.",
+   "hint": "Jump beyond the home cluster."
+  },
+  {
+   "key": "world_temperate",
+   "cat": "places",
+   "title": "Temperate worlds",
+   "text": "Blue and green under thin cloud. Temperate worlds host the oldest colonies and the busiest rings, and their belts give up common metals without much argument.",
+   "hint": "Visit a temperate world."
+  },
+  {
+   "key": "world_volcanic",
+   "cat": "places",
+   "title": "Volcanic worlds",
+   "text": "Molten surfaces and belts of hot, metal-rich rock. Heat miners thrive here, and so do the radiators bolted to their hulls.",
+   "hint": "Visit a volcanic world."
+  },
+  {
+   "key": "world_frozen",
+   "cat": "places",
+   "title": "Frozen worlds",
+   "text": "Ice shells over silent oceans. Their rings are heavy with ice and gas, and every engine runs a little rough out here.",
+   "hint": "Visit a frozen world."
+  },
+  {
+   "key": "world_crystalline",
+   "cat": "places",
+   "title": "Crystalline worlds",
+   "text": "Worlds grown over with crystal lattices that ring when the solar wind hits them. Their belts glitter with gems worth a careful cut.",
+   "hint": "Visit a crystalline world."
+  },
+  {
+   "key": "world_gas",
+   "cat": "places",
+   "title": "Gas giants",
+   "text": "Banded giants with wide, generous rings. Hydrogen and ice by the megaton, and storms large enough to swallow a station.",
+   "hint": "Visit a gas giant."
+  },
+  {
+   "key": "world_rogue",
+   "cat": "places",
+   "title": "Rogue worlds",
+   "text": "Dark wanderers knocked loose from their stars long ago. Their belts are cold, sparse and every so often hide something ancient.",
+   "hint": "Visit a rogue world."
+  },
+  {
+   "key": "world_metallic",
+   "cat": "places",
+   "title": "Metallic worlds",
+   "text": "Iron cores with the crust stripped away by some old catastrophe. Their rings are the richest metal fields in the cluster.",
+   "hint": "Visit a metallic world."
+  },
+  {
+   "key": "world_anomalous",
+   "cat": "places",
+   "title": "Anomalous worlds",
+   "text": "Worlds that measure differently each time you scan them. Exotic matter collects in their belts, along with the scientists chasing it.",
+   "hint": "Visit an anomalous world."
+  },
+  {
+   "key": "world_toxic",
+   "cat": "places",
+   "title": "Toxic worlds",
+   "text": "Yellow-green skies of corrosive cloud. Nobody lives down there, but the rings above are worth the scrubbers.",
+   "hint": "Visit a toxic world."
+  },
+  {
+   "key": "world_desert",
+   "cat": "places",
+   "title": "Desert worlds",
+   "text": "Dust, wind and buried ruins of failed terraforming. Their belts are dry stone laced with good metals.",
+   "hint": "Visit a desert world."
+  },
+  {
+   "key": "world_ocean",
+   "cat": "places",
+   "title": "Ocean worlds",
+   "text": "Planet-wide seas under endless cloud. Ice-rich belts circle them, and the colonies below pay well for water-free cargo.",
+   "hint": "Visit an ocean world."
+  },
+  {
+   "key": "world_magnetic",
+   "cat": "places",
+   "title": "Magnetic worlds",
+   "text": "Fields so strong they bend the aurora into rings. Instruments drift, compasses spin and the belts are packed tight.",
+   "hint": "Visit a magnetic world."
+  },
+  {
+   "key": "site_relay",
+   "cat": "places",
+   "title": "Comms relays",
+   "text": "Security's ears in a system: every crime reported here goes through one. Knock a relay out and, for a while, nobody hears anything.",
+   "hint": "Visit a comms relay."
+  },
+  {
+   "key": "site_survey",
+   "cat": "places",
+   "title": "Survey satellites",
+   "text": "Old science platforms still turning in orbit, their logs unread for decades. Meridian pays for every byte you pull.",
+   "hint": "Visit a survey satellite."
+  },
+  {
+   "key": "site_depot",
+   "cat": "places",
+   "title": "Mining depots",
+   "text": "Claim offices and ore drops for the plots round a planet. Survey, lease, mine, and try not to cut into your neighbour's plot.",
+   "hint": "Visit a mining depot."
+  },
+  {
+   "key": "site_derelict",
+   "cat": "places",
+   "title": "Derelict hulks",
+   "text": "Abandoned ship sections drifting in orbit. Salvage, black boxes and sometimes rare tech for whoever gets there first.",
+   "hint": "Visit a derelict hulk."
+  },
+  {
+   "key": "site_hideout",
+   "cat": "places",
+   "title": "Rustbanner hideouts",
+   "text": "Hollowed rocks where Clan gangs run drug labs behind turrets and raiders. Clearing one pays well. Being caught near one by its owners pays nothing.",
+   "hint": "Find a Rustbanner hideout."
+  },
+  {
+   "key": "site_research",
+   "cat": "places",
+   "title": "Research platforms",
+   "text": "Concord science posts with escorts, samples and relic leads, and buyers for exploration data. Visitors are welcome; questions, less so.",
+   "hint": "Visit a research platform."
+  },
+  {
+   "key": "site_fuel",
+   "cat": "places",
+   "title": "Fuel stops",
+   "text": "Unmanned service platforms selling drive fuel and thruster fuel at a markup. The markup is the price of being out here.",
+   "hint": "Visit a fuel stop."
+  },
+  {
+   "key": "site_nest",
+   "cat": "places",
+   "title": "Vharr nests",
+   "text": "Alien growth seeded on a moonlet, pulsing faintly on the scanner. The swarm defends it to the last drone, and a dead nest grows spawnglass.",
+   "hint": "Find a Vharr nest."
+  },
+  {
+   "key": "site_checkpoint",
+   "cat": "places",
+   "title": "Customs checkpoints",
+   "text": "Scanner buoys that read the hold of every ship flying close. Clean pilots wave; smugglers take the long way round.",
+   "hint": "Pass a customs checkpoint."
+  },
+  {
+   "key": "place_exchange",
+   "cat": "places",
+   "title": "Trade exchanges",
+   "text": "Every system has one: a station with a hangar, a concourse of shops, a contract hub and, behind the noodle bar, a back room. Most of a career happens between its doors.",
+   "hint": "Dock at a station."
+  },
+  {
+   "key": "place_sales_hall",
+   "cat": "places",
+   "title": "Ship Sales Hall",
+   "text": "A cathedral of ships. All six makers show their hulls at full size on lit plinths, and the capital ships turn overhead as holograms too big for any hall.",
+   "hint": "Visit the Ship Sales Hall."
+  },
+  {
+   "key": "place_gravelock",
+   "cat": "places",
+   "title": "Gravelock",
+   "text": "The cluster's prison rock. Inmates mine the yard to cut their sentences, and the walls are thinner than the warden admits.",
+   "hint": "End up in Gravelock."
+  },
+  {
+   "key": "place_home",
+   "cat": "places",
+   "title": "Your home base",
+   "text": "Your own corner of the cluster: a command hub that grows into hangars, workshops, gardens and a trophy room. Build it how you like; nobody else gets a vote.",
+   "hint": "Visit your home base."
+  },
+  {
+   "key": "place_derelict_inside",
+   "cat": "places",
+   "title": "Inside the derelicts",
+   "text": "Dark corridors, dead consoles and whoever moved in after the crew left. On-foot contracts send you through the airlock with a gun and a map that's usually wrong.",
+   "hint": "Take an on-foot contract inside a derelict."
+  },
+  {
+   "key": "thr_rust_fighter",
+   "cat": "threats",
+   "title": "Clan raider fighters",
+   "text": "Cheap, fast and flown by pilots with something to prove. Raider fighters harass miners on the rim and scatter when the odds turn.",
+   "hint": "Destroy a Rustbanner fighter."
+  },
+  {
+   "key": "thr_rust_gunship",
+   "cat": "threats",
+   "title": "Clan gunships",
+   "text": "Heavy cannons on a slow frame. A gunship anchors a raider group; kill it and the fighters lose their nerve.",
+   "hint": "Destroy a Rustbanner gunship."
+  },
+  {
+   "key": "thr_rust_corvette",
+   "cat": "threats",
+   "title": "Clan corvettes",
+   "text": "Patrol and raiding ships that hold their own against a lone fighter. Corvette captains wear their kill tallies on the hull.",
+   "hint": "Destroy a Rustbanner corvette."
+  },
+  {
+   "key": "thr_rust_frigate",
+   "cat": "threats",
+   "title": "Clan frigates",
+   "text": "Support ships that shield and patch up everything near them. Ignore a frigate and the fight never ends.",
+   "hint": "Destroy a Rustbanner frigate."
+  },
+  {
+   "key": "thr_rust_destroyer",
+   "cat": "threats",
+   "title": "Warlord destroyers",
+   "text": "The flagships of the Clan warlords: capital-killing guns, a battle group on station and a captain who answers to nobody. The hardest contract in space.",
+   "hint": "Destroy a destroyer."
+  },
+  {
+   "key": "thr_warlord_0",
+   "cat": "threats",
+   "title": "Brann Ironjaw",
+   "text": "A former Halvorsen foreman who took his crew and his grudge to the rim. Ironjaw bites first and negotiates never; his jaw plate is real, and so is the story behind it.",
+   "hint": "Hunt down this warlord."
+  },
+  {
+   "key": "thr_warlord_1",
+   "cat": "threats",
+   "title": "Mother Kessel",
+   "text": "She runs the biggest family on the rim, and every raider in it calls her Mother. Kessel's battle group flies tight and protects its own to the last hull.",
+   "hint": "Hunt down this warlord."
+  },
+  {
+   "key": "thr_warlord_2",
+   "cat": "threats",
+   "title": "Oru the Red",
+   "text": "Named for the paint, or for the reactor leak, depending on who's telling it. Oru loves a long fight and a hot gun.",
+   "hint": "Hunt down this warlord."
+  },
+  {
+   "key": "thr_warlord_3",
+   "cat": "threats",
+   "title": "Vexa Hallow",
+   "text": "A quiet, methodical killer who studies her targets for weeks before she strikes. Vexa's destroyer has never lost a fight it chose.",
+   "hint": "Hunt down this warlord."
+  },
+  {
+   "key": "thr_warlord_4",
+   "cat": "threats",
+   "title": "Captain Dross",
+   "text": "An old privateer who still flies under a charter nobody has honoured in thirty years. Dross considers himself the last lawman on the rim; the law disagrees.",
+   "hint": "Hunt down this warlord."
+  },
+  {
+   "key": "thr_vharr_drone",
+   "cat": "threats",
+   "title": "Vharr swarmers",
+   "text": "Small, fast and never alone. Swarmers strip rock and ships alike and fly into fire without hesitation, because to the Swarm a single drone is nothing.",
+   "hint": "Destroy a Vharr ship."
+  },
+  {
+   "key": "thr_vharr_heavy",
+   "cat": "threats",
+   "title": "Vharr broodships",
+   "text": "The heavy forms of the Swarm, grown rather than built, with armour that knits itself back together. Where a broodship goes, a nest follows.",
+   "hint": "Destroy a heavy Vharr ship."
+  },
+  {
+   "key": "thr_hunters",
+   "cat": "threats",
+   "title": "Bounty hunters",
+   "text": "Licensed killers sent after anyone with a price on their head. Hunter packs track you across systems and do not take bribes. Paying your fines is cheaper.",
+   "hint": "Destroy a bounty hunter."
+  },
+  {
+   "key": "thr_police",
+   "cat": "threats",
+   "title": "Security interceptors",
+   "text": "Fast patrol craft that respond to crimes in lawful space. Fighting them makes everything worse, which they will be happy to explain.",
+   "hint": "Destroy a security ship."
+  },
+  {
+   "key": "thr_storm",
+   "cat": "threats",
+   "title": "Meteor storms",
+   "text": "Fields of fast debris sweeping through open space. They batter hulls and blind scanners, and when they pass they leave rich rock in their wake.",
+   "hint": "Ride out a meteor storm."
+  },
+  {
+   "key": "thr_reactor",
+   "cat": "threats",
+   "title": "Reactor breaches",
+   "text": "Some derelicts still have a reactor ticking over, and some of those reactors are tired of waiting. Fly close and find out.",
+   "hint": "Spring a derelict's reactor breach."
+  },
+  {
+   "key": "thr_turret",
+   "cat": "threats",
+   "title": "Dormant turrets",
+   "text": "Defence guns left on watch by crews long gone. They wake when something comes close and they have forgotten who their friends were.",
+   "hint": "Wake a dormant turret on a derelict."
+  },
+  {
+   "key": "thr_foe_bandit",
+   "cat": "threats",
+   "title": "Bandit squatters",
+   "text": "Desperate crews who move into abandoned stations and shoot at anything that comes through the airlock. Poorly armed, poorly fed and very fast to fire.",
+   "hint": "Fight bandits on foot."
+  },
+  {
+   "key": "thr_foe_rust",
+   "cat": "threats",
+   "title": "Clan boarders",
+   "text": "Armoured Rustbanner fighters who hold derelicts as forward bases. Slower than bandits, much harder to put down.",
+   "hint": "Fight Clan boarders on foot."
+  },
+  {
+   "key": "thr_foe_husk",
+   "cat": "threats",
+   "title": "Alien husks",
+   "text": "Vharr-grown things that wander dead stations, drawn to heat and movement. They don't shoot. They don't need to.",
+   "hint": "Fight alien husks on foot."
+  },
+  {
+   "key": "thr_foe_guard",
+   "cat": "threats",
+   "title": "Corporate security",
+   "text": "Professional guards protecting facilities with vaults and data cores. Well drilled, well paid and well within their rights to shoot you.",
+   "hint": "Fight corporate security on foot."
+  },
+  {
+   "key": "lore_charter",
+   "cat": "lore",
+   "title": "The Kepler Charter",
+   "text": "Every corporation in the cluster starts with the same document: a claim licence from the Kepler Mining Authority, a borrowed tug and a line that reads 'what you cut, you keep'. The Authority has amended the charter a hundred times. That line has never changed.",
+   "hint": "Start a corporation."
+  },
+  {
+   "key": "lore_relics",
+   "cat": "lore",
+   "title": "Concord relics",
+   "text": "Beacons, spires and sealed vaults left across the cluster by the Concord's ancestors. Some still hum. The Concord call them 'the patient things' and will not say what they are waiting for.",
+   "hint": "Find a Concord relic."
+  },
+  {
+   "key": "lore_probes",
+   "cat": "lore",
+   "title": "The lost probes",
+   "text": "Before the charter, survey probes were fired into every system in reach. Most went silent. The ones scanners find today are still recording, still faithful to a mission whose senders are long dead.",
+   "hint": "Resolve three scanner signals."
+  },
+  {
+   "key": "lore_spawnglass",
+   "cat": "lore",
+   "title": "Spawnglass",
+   "text": "When a Vharr nest dies, the growth crystallises into something that glows faintly and sells for a fortune in the back rooms. Nobody knows what it does. Everybody wants it.",
+   "hint": "Destroy a Vharr nest."
+  },
+  {
+   "key": "lore_box_1",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 1",
+   "text": "Survey tender Patient Lantern, day 1. Six crew, three drones, a hold of probes and a contract from Meridian to chart the far side of the Rift. Captain Ilse Varga recording. Spirits high. Coffee rationed.",
+   "hint": "Recover a black box."
+  },
+  {
+   "key": "lore_box_2",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 2",
+   "text": "Day 19. Instruments disagree about where we are. The navigator says the Rift is folding around us; the engineer says the navigator needs sleep. Probe four came back with readings from a system we haven't reached yet.",
+   "hint": "Recover 2 black boxes."
+  },
+  {
+   "key": "lore_box_3",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 3",
+   "text": "Day 33. Found a Concord spire on a rogue moon. It lit up when we passed. The drones won't go near it. Neither will the engineer, which is the first sensible thing he's done.",
+   "hint": "Recover 3 black boxes."
+  },
+  {
+   "key": "lore_box_4",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 4",
+   "text": "Day 40. A Concord ship came alongside. They asked, very politely, what we were looking for. We said 'anything'. They said that was the wrong answer and left.",
+   "hint": "Recover 4 black boxes."
+  },
+  {
+   "key": "lore_box_5",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 5",
+   "text": "Day 52. Swarm contacts at the edge of the scanner. Small ones, testing. We went dark and drifted for two days. The belt we were mining is gone. Not mined. Gone.",
+   "hint": "Recover 5 black boxes."
+  },
+  {
+   "key": "lore_box_6",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 6",
+   "text": "Day 58. Rustbanner raiders found us before the Vharr did. Clan Hesk. They took the probes and half the food and left the crew alone. Their captain said the Swarm was coming and we were 'not worth the ammunition'.",
+   "hint": "Recover 6 black boxes."
+  },
+  {
+   "key": "lore_box_7",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 7",
+   "text": "Day 61. The spire is broadcasting. Same signal, every system, every relic. Meridian would sell their own mothers for this recording. We'd sell it for a jump home.",
+   "hint": "Recover 7 black boxes."
+  },
+  {
+   "key": "lore_box_8",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 8",
+   "text": "Day 64. Drive fault. The engineer swears it's not him. The Swarm is closer. We've put the logs and the spire recording in the box and set the beacon to wake when someone friendly flies by.",
+   "hint": "Recover 8 black boxes."
+  },
+  {
+   "key": "lore_box_9",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, log 9",
+   "text": "Day 65. They're here. The spire signal changed when the Swarm arrived, like it was talking to them. Or warning them. Crew is in the escape pods. I'm staying to finish the recording.",
+   "hint": "Recover 9 black boxes."
+  },
+  {
+   "key": "lore_box_10",
+   "cat": "lore",
+   "title": "Black box: Patient Lantern, final log",
+   "text": "If you're hearing this, the Lantern is scrap and the crew made it or didn't. Take the recording to Meridian. Tell them the relics aren't waiting for us. They're waiting for the Swarm. Varga out.",
+   "hint": "Recover 10 black boxes."
+  },
+  {
+   "key": "guide_records",
+   "cat": "guide",
+   "title": "The codex",
+   "text": "Everything you discover lands here: factions you meet, ships you fly or inspect, places you visit and the things that tried to kill you. Locked entries show a hint. Achievements live in the next tab, tiered bronze, silver and gold.",
+   "hint": "Always open."
+  },
+  {
+   "key": "guide_mining",
+   "cat": "guide",
+   "title": "Mining",
+   "text": "Point the laser at a rock, break it, and sweep the ore into your hold. Rarer rock pays more and teaches your research team something new. Deliver to the drop-off or a station to get paid.",
+   "hint": "Break an asteroid."
+  },
+  {
+   "key": "guide_drive",
+   "cat": "guide",
+   "title": "Lightspeed and jumps",
+   "text": "The drive takes you to another planet in the system at lightspeed, or through a jump tunnel to the next system. Both burn drive fuel, which only stations and fuel stops sell. Watch the gauge.",
+   "hint": "Travel by lightspeed or jump."
+  },
+  {
+   "key": "guide_ladder",
+   "cat": "guide",
+   "title": "The combat ladder",
+   "text": "Five rungs of Authority security contracts, from drone sweeps to warlord hunts. Finish enough on one rung to open the next; the top rungs also want a bigger ship. The board always has the next rung waiting.",
+   "hint": "Finish a combat ladder contract."
+  },
+  {
+   "key": "guide_law",
+   "cat": "guide",
+   "title": "Crime and the law",
+   "text": "Attack the wrong ship or carry the wrong cargo in lawful space and security notices. Small crimes are fines; big ones make you wanted, and wanted 3 and up means prison if you die or dock at a lawful station.",
+   "hint": "Get fined or wanted."
+  },
+  {
+   "key": "guide_reputation",
+   "cat": "guide",
+   "title": "Reputation",
+   "text": "Every faction ranks you from Hostile to Honoured. Their work raises it; crimes against them lower it. Higher ranks open job lines, Priority and Elite contracts, and discounts at their stations.",
+   "hint": "Change your standing with a faction."
+  },
+  {
+   "key": "guide_trade",
+   "cat": "guide",
+   "title": "Trading and hauling",
+   "text": "Buy low at one station, sell high at another, and watch market events push prices around. Haul contracts pay to move someone else's cargo; deliver on time and keep it intact.",
+   "hint": "Sell cargo at a station."
+  },
+  {
+   "key": "guide_smuggling",
+   "cat": "guide",
+   "title": "Smuggling",
+   "text": "Some cargo is illegal in lawful space and very welcome in the back rooms. A hidden hold keeps it from scanners, mostly. Get caught and the cargo is confiscated, along with your good name.",
+   "hint": "Carry contraband."
+  },
+  {
+   "key": "guide_salvage",
+   "cat": "guide",
+   "title": "Salvage",
+   "text": "Wrecks are worth stripping: credits, materials, components, blueprints and black boxes. Black boxes carry logs worth reading and selling.",
+   "hint": "Strip a wreck."
+  },
+  {
+   "key": "guide_explore",
+   "cat": "guide",
+   "title": "Exploration",
+   "text": "Ping the scanner to find signals, fly to them and resolve them for exploration data. Sell data at research platforms, and chart new systems by jumping into them.",
+   "hint": "Ping your scanner."
+  },
+  {
+   "key": "guide_crafting",
+   "cat": "guide",
+   "title": "Crafting",
+   "text": "Blueprints are yours for good. Craft ship mods, weapons and munitions at a bench: your home workshop, your ship's bench or a station fabricator.",
+   "hint": "Craft something."
+  },
+  {
+   "key": "guide_cooking",
+   "cat": "guide",
+   "title": "Cooking",
+   "text": "Food packs and garden greens become meals at a galley, in your home garden or aboard a ship with one. A good meal patches you up and keeps you going on foot.",
+   "hint": "Cook a meal."
+  },
+  {
+   "key": "guide_base",
+   "cat": "guide",
+   "title": "Home base",
+   "text": "Your base is a grid of modules: hangar bays, storage, a workshop, armoury, garden, quarters and more. Each needs power and life support, so build reactors and life support to match.",
+   "hint": "Choose your home base."
+  },
+  {
+   "key": "guide_decor",
+   "cat": "guide",
+   "title": "Decor",
+   "text": "Posters, plants, trophies and furniture to make your ship and base your own. Buy them at decor shops and place them in decorate mode.",
+   "hint": "Buy a piece of decor."
+  },
+  {
+   "key": "guide_companions",
+   "cat": "guide",
+   "title": "Companion bots",
+   "text": "Small robots that follow you on foot or crew a turret in flight. They don't complain, don't eat and only occasionally get stuck on stairs.",
+   "hint": "Own a companion bot."
+  },
+  {
+   "key": "guide_travel",
+   "cat": "guide",
+   "title": "Travel events",
+   "text": "Long trips are rarely quiet: distress calls, pirate ambushes, drifting derelicts and meteor storms all happen out there. The further from the Core, the rougher it gets.",
+   "hint": "Run into a travel event."
+  },
+  {
+   "key": "guide_insurance",
+   "cat": "guide",
+   "title": "Insurance and the med bay",
+   "text": "Lose your ship and the insurer replaces it for a claim fee, after a wait. You wake up in the med bay, or in Gravelock if you were wanted enough.",
+   "hint": "Lose a ship."
+  },
+  {
+   "key": "guide_racing",
+   "cat": "guide",
+   "title": "Drone racing",
+   "text": "Station racing events put you behind the controls of a remote racing drone, through hoops round the rocks, for prize money. Crash it and the drone is gone; nobody gets hurt.",
+   "hint": "Fly a drone race."
+  }
+ ],
+ "CODEX_CATS": [
+  {
+   "key": "factions",
+   "name": "Factions"
+  },
+  {
+   "key": "makers",
+   "name": "Makers"
+  },
+  {
+   "key": "ships",
+   "name": "Ships"
+  },
+  {
+   "key": "places",
+   "name": "Places"
+  },
+  {
+   "key": "threats",
+   "name": "Creatures & Threats"
+  },
+  {
+   "key": "lore",
+   "name": "Lore"
+  },
+  {
+   "key": "guide",
+   "name": "Systems & how-to"
   }
  ]
 }

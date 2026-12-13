@@ -601,6 +601,8 @@ func ship_parts(h: Dictionary, sp: Dictionary) -> Array:
 	return out
 
 func draw_player():
+	if g.get("photo") != null and g.photo.hiding_self():
+		return
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	var sp := hull_sprite(int(g.S.hull_id))
 	var pos: Vector2 = g.S.player

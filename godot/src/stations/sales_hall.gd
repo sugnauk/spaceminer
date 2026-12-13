@@ -824,6 +824,8 @@ func interact():
 		"desk":
 			open_modal(SalesUI.Desk.new(g, self))
 		_:
+			if g.get("codex") != null:
+				g.codex.see_ship(int(d.get("hull", -1)))
 			open_modal(SalesUI.Deal.new(g, self, d))
 
 func open_modal(m):

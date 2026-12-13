@@ -35,6 +35,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | E | Reopen the last command window |
 | O | Logistics overlay with bottleneck diagnosis |
 | P | Pause |
+| \\ (backslash) | Photo mode: free camera with the HUD hidden, filters and frames; Space saves a screenshot |
 | Esc | Close window / menu |
 | Mouse wheel | Zoom |
 

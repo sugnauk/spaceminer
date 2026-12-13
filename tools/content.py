@@ -8,6 +8,7 @@ STRUCTURES and the legacy equipment entries must never change: old saves
 store them as integers.
 """
 import json, os, sys
+from content_codex import ACHIEVEMENTS_V27, CODEX, CODEX_CATS, validate as validate_codex
 
 R = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
 
@@ -453,6 +454,8 @@ ACHIEVEMENTS = [
  dict(key="research20", name="Think tank", desc="Complete 20 technologies."),
 ]
 
+ACHIEVEMENTS += ACHIEVEMENTS_V27   # v0.27 expanded achievements (content_codex.py)
+
 MASTERY = [
  dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% weapon damage","-20% weapon heat","+25% weapon damage, beams crit"]),
  dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo, instant docking"]),
@@ -762,6 +765,7 @@ def main():
                 _e["cost"] = int(round(_e["cost"] * EQ_TOP_SCALE / 250.0) * 250)
     unused, eq_total = validate()
     crafting = validate_crafting()
+    validate_codex()
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
                   use="money" if r[0] in MONEY else "craft", tier=res_tier(i)) for i, r in enumerate(RES)],
@@ -769,6 +773,7 @@ def main():
         RARITY=R, RECIPES=RECIPES, UP=UP, EQUIPMENT=EQ, HULLS=HULLS, UNITS=UNITS,
         STRUCTURES=STRUCTURES, TECH=TECH, UNIQUE=UNIQUE_BLUEPRINTS, MEGA=MEGA,
         SYSTEMS=SYSTEMS, ENV=ENV, FACTIONS=FACTIONS, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,
+        CODEX=CODEX, CODEX_CATS=CODEX_CATS,
     )
     path = os.path.join(os.path.dirname(__file__), "..", "godot", "content.json")
     with open(path, "w") as f:

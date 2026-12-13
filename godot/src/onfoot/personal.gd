@@ -298,6 +298,8 @@ static func slot_tint(slot: int) -> Color:
 
 ## Draw the character's layers. pose: idle, walk0, walk1, climb0, climb1, aim.
 func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}):
+	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
+		return    # photo mode: hide yourself
 	if lk.is_empty():
 		lk = look()
 	var bname := "vx_chr_body_" + pose
