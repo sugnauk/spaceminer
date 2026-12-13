@@ -692,13 +692,14 @@ func draw_statics(v):
 func draw_live(v, room):
 	for pr in props:
 		if room.visible_at(pr[1], 80.0, pr[3]):
-			v.put(pr[0], pr[1], pr[2], 1.0, Color(56.0 / 255.0, 0, 0, 1), pr[3], pr[4])
+			# the ship is parked: its stern engines idle on a pilot light
+			v.put(pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])
 	for cp in crate_props:
 		if room.visible_at(cp[1], 60.0, cp[3]):
 			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
 	for bs in bay_ships:
 		if room.visible_at(bs[1], float(bs[2]), DECK_Z):
-			v.put(bs[0], bs[1], -PI * 0.5, hull_k("S"), Color(0, 0, 0, 1), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
+			v.put(bs[0], bs[1], -PI * 0.5, hull_k("S"), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
 	draw_storage(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():

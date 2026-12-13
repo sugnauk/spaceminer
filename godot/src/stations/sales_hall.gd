@@ -906,7 +906,7 @@ func draw_room(v):
 		var pop := 0.25 * maxf(0.0, 1.0 - (t - float(d.t)) * 1.5) if float(d.t) >= 0.0 else 0.0
 		var col := tint(int(paint_slot.get(int(d.hull), 0)))
 		col.b = (0.12 + 0.1 * sin(t * 6.0) if hl else 0.0) + pop
-		v.put(d.model, d.p, d.ang, d.sc, col, d.lift, d.p.y)
+		v.put(d.model, d.p, d.ang, d.sc, v.engines(col, v.ENGINES_IDLE), d.lift, d.p.y)
 	for r in reps:
 		if visible_at(r.p, 30.0):
 			v.put(rep_frame(r), r.p, r.face, 1.0, tint(BRAND_SLOT + int(r.zone) if int(r.zone) >= 0 else HALL_SLOT), 0.0, r.p.y + 0.1)

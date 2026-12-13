@@ -1,0 +1,6 @@
+bump: minor
+- Ship engines have real depth now: every nozzle has a lipped, petalled mouth, a sooty bore, a bright injector ring and a hot core deep inside, and the bigger bells a centre plug. Housings get cooling ribs and heat-blued metal by the lip.
+- Running engines shimmer. Parked ships (hangar bays, your home base, the sales hall and showroom displays, and your own ship's stern engines when you're landed) idle on a slow-breathing blue pilot light with the injector ring cooling to a dull ember, instead of blazing at full power.
+- All 32 ships look lived in: replaced panels in a slightly different shade, chipped paint on exposed edges, soot and heat staining ahead of the engines and round the guns, dirt and oil streaks on the decks and running down the sides.
+- New practical fittings on every hull: access hatches with handles and status lamps, vent grilles, service and fuel caps, sensor blisters, antenna whips with beacon lamps, tie-down rings, hazard patches, stencilled hull numbers and kill marks.
+- Each maker wears differently: Optimus miners are the most battered and rust-streaked, Atlas haulers dirty and stencilled, WarTech warships tidy with soot round the guns and kill marks, Helix explorers nearly spotless, Corvane command ships polished with gold fittings, and Umbra stealth ships stay clean apart from a patchwork of black tiles.
