@@ -44,7 +44,7 @@ const DecorMode := preload("res://src/stations/decor_mode.gd")
 
 const T := 24.0
 const V := 1.5
-const VIEW_DEG := 55.0          # the exchange's on-foot camera (exchange.gd)
+const VIEW_DEG := FootZoom.VIEW_DEG   # the shared on-foot camera angle
 const SPEED := 104.0
 const SLOT := 56
 const ARRIVE_T := 5.0           # seconds of landing inside the hangar (S pads)

@@ -72,7 +72,7 @@ static func _content_hulls() -> Array:
 ##              the parked ship's centre row
 ##  cls         the class of ship the hangar is for
 ##  zoom, wide  camera zoom on foot and while a ship lands or launches
-##              (fixed 55° view, exchange.gd); external moorings zoom out to
+##              (fixed on-foot view, exchange.gd); external moorings zoom out to
 ##              lobby_zoom in the lobby, so the ship outside reads
 ##  floor_k     floor panel size (1 = one tile, 2 = 2 x 2 tiles)
 ##  pace        walking speed multiplier (big hangars are long walks)

@@ -41,7 +41,7 @@ const CW := 15                  # cell size in tiles (3x3 cells)
 const CH := 11
 const MW := CW * 3
 const MH := CH * 3
-const VIEW_DEG := 55.0         # same fixed on-foot camera as the high street
+const VIEW_DEG := FootZoom.VIEW_DEG   # same fixed on-foot camera as the high street
 const ZOOM := 3.4
 const SPEED := 112.0
 const ROLL_T := 0.32
@@ -1233,6 +1233,12 @@ func gen_cargo():
 	var used := {}
 	for k in range(n):
 		var ri := cr.randi() % rooms.size()
+		# a roll on the start room or a used one moves to the next free room
+		# (it used to be dropped, so a site could come with no cargo at all)
+		for step in range(rooms.size()):
+			if ri != start_room and not used.has(ri):
+				break
+			ri = (ri + 1) % rooms.size()
 		if ri == start_room or used.has(ri):
 			continue
 		used[ri] = true
