@@ -1,5 +1,5 @@
 extends "res://src/stations/char_panels.gd".Base
-## A capital city's shop counter (v0.47): the shared kiosk frame
+## A capital city's shop counter (v0.48): the shared kiosk frame
 ## (char_panels.gd Base) over one shop's stock, sold through the station
 ## shops' own stock, prices and purchase code (src/stations/shop_items.gd),
 ## so the city and the orbiting station never disagree.

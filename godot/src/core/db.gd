@@ -82,7 +82,7 @@ func _add_system(s: Dictionary):
 		idx += 1
 	sys["capital_planet"] = _pick_capital(sys)
 
-## v0.47 capital planets: the planet a system's main station orbits and its
+## v0.48 capital planets: the planet a system's main station orbits and its
 ## capital city stands on. Content marks it (capital=True on a planet); a
 ## generated system takes its most livable world (never a gas giant), the
 ## first such on a tie.

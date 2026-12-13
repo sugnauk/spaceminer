@@ -380,7 +380,7 @@ static func _lz(m: Dictionary, rng: RandomNumberGenerator):
 
 # ------------------------------------------------------------- capital city
 
-## Capital city (v0.47, src/planets/capitals.gd): three districts on one
+## Capital city (v0.48, src/planets/capitals.gd): three districts on one
 ## level. The market quarter (two streets of specialist shops, west), the
 ## ship showroom and upgrade yard (east), and the spaceport (a concourse
 ## with the tower, then five pads, the last one large, along the south).

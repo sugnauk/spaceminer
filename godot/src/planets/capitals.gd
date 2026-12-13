@@ -1,5 +1,5 @@
 extends RefCounted
-## Capital planets and their ground cities (v0.47). Reached as g.sites.capitals.
+## Capital planets and their ground cities (v0.48). Reached as g.sites.capitals.
 ##
 ## Every star system has one capital planet (db.capital_planet: marked in
 ## content for the home cluster, the most livable world in a generated

@@ -26,7 +26,7 @@ const Capitals := preload("res://src/planets/capitals.gd")
 
 var g
 var store_key := "surface"
-var capitals                     # Capitals: capital planets and their cities (v0.47)
+var capitals                     # Capitals: capital planets and their cities (v0.48)
 
 func _init(game):
 	g = game
@@ -44,7 +44,7 @@ func st() -> Dictionary:
 # ------------------------------------------------------------------ sites
 
 ## Hand-placed sites (content.json SITES), then the capital cities built
-## from the galaxy (capitals.gd, v0.47).
+## from the galaxy (capitals.gd, v0.48).
 func all() -> Array:
 	var out: Array = (g.db.data.get("SITES", []) as Array).duplicate()
 	out.append_array(capitals.sites())

@@ -57,7 +57,7 @@ var look := {}
 var ridge_y := 0.0               # world y of the ridge line drawn against the sky
 var started := false
 var calm := false                # dev: --surface-calm holds everyone still for review shots
-var modal = null                 # an open shop counter (city_shop.gd), v0.47
+var modal = null                 # an open shop counter (city_shop.gd), v0.48
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
 var ship_solid := Rect2()
 
@@ -160,7 +160,7 @@ func setup(game, o := {}):
 ## airless light with black shadows and Terra overhead.
 func site_look() -> Dictionary:
 	var lk := _base_look()
-	# v0.47 capital cities stand on every kind of world: tint the sky, the
+	# v0.48 capital cities stand on every kind of world: tint the sky, the
 	# far ranges and the rock to the planet's type
 	var tints := {
 		"desert": {"zenith": Color(0.42, 0.5, 0.66), "haze": Color(0.9, 0.8, 0.64), "ranges": Color(0.62, 0.46, 0.32), "rock_tint": Color(1.12, 0.94, 0.76)},
@@ -984,7 +984,7 @@ func feed_suit():
 		at = world.position + (np - Vector2(0, 30.0 + ground_lift(np) * vox.view_tan)) * world.scale
 	suit.set_prompt(prompt, at)
 
-## v0.47: shop names over a capital city's counters, so you can find your
+## v0.48: shop names over a capital city's counters, so you can find your
 ## way down the street (the exchange's neon signs, in the open air).
 func draw_hud():
 	super()

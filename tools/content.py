@@ -357,7 +357,7 @@ MEGA = [
 
 # Solar systems. Planet lists are generated from these templates at runtime
 # (see godot/src/galaxy/galaxy.gd): each planet entry is type + optional overrides.
-# capital=True marks the system's capital planet (v0.47): the main station
+# capital=True marks the system's capital planet (v0.48): the main station
 # orbits it and its capital city is the system's big landing zone
 # (godot/src/planets/capitals.gd). Generated systems pick their most
 # livable world instead.

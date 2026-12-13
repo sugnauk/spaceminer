@@ -94,7 +94,7 @@ func run():
 	for s in (raids.suites() if not only_old and not planets_only else []):
 		fresh()
 		s.call()
-	var pl = preload("res://src/tests/tests_planets.gd").new(self)    # v0.47 capital planets and cities
+	var pl = preload("res://src/tests/tests_planets.gd").new(self)    # v0.48 capital planets and cities
 	for s in (pl.suites() if not only_old else []):
 		fresh()
 		s.call()

@@ -1,5 +1,5 @@
 extends RefCounted
-## v0.47 capital planets and capital cities, run as part of the headless
+## v0.48 capital planets and capital cities, run as part of the headless
 ## suite in tests.gd (dev: -- --smoke --planets-only).
 
 const Gen := preload("res://src/planets/surface_gen.gd")

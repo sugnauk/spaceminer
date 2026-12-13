@@ -10,7 +10,7 @@ extends RefCounted
 ##    its own kind (relay, depot, derelict, hideout...), its own missions and
 ##    its own defenders. Positions sit in the open space round the ring.
 ##  * station_planet(si): every system has a station (an exchange you dock at
-##    through the hangar) in orbit round its capital planet (v0.47, db.capital_planet).
+##    through the hangar) in orbit round its capital planet (v0.48, db.capital_planet).
 ##  * Lightspeed: inside a system you travel between planets with the drive;
 ##    between systems you jump. Both burn drive fuel, which is separate from
 ##    thruster fuel and refills at stations.
@@ -117,7 +117,7 @@ func lawful(si: int) -> bool:
 func station_planet(si: int) -> int:
 	return g.db.capital_planet(si)
 
-## v0.47: stations moved to the capital planets; a base set up before that
+## v0.48: stations moved to the capital planets; a base set up before that
 ## (beside a system's first planet) keeps its trading post.
 func has_station(wi: int) -> bool:
 	if wi == 0 or station_planet(g.db.system_of(wi)) == wi:
