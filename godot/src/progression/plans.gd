@@ -1,5 +1,5 @@
 extends RefCounted
-## Plans (v0.57): research is gone; what it used to unlock is bought in
+## Plans (v0.59): research is gone; what it used to unlock is bought in
 ## shops. Reached as g.plans.
 ##
 ## A plan (content.json PLANS) is a one-time purchase: a schematic unlocks
@@ -16,7 +16,7 @@ extends RefCounted
 ##   culture   any station in that culture's space ("rust", "concord",
 ##             "traders", "vharr"): the specialist lines worth the trip
 ##
-## Owned plans live in S.plans {key: true}. Saves from before v0.57 kept
+## Owned plans live in S.plans {key: true}. Saves from before v0.59 kept
 ## researched technology in S.research; migrate() turns it into plans and
 ## refunds the rest as credits.
 
@@ -131,7 +131,7 @@ func kind_name(key: String) -> String:
 
 # ------------------------------------------------------------- old saves
 
-## Turn a pre-v0.57 save's research into plans and credits: technologies
+## Turn a pre-v0.59 save's research into plans and credits: technologies
 ## that are now plans are granted; the research points spent on the rest
 ## (now plain shop stock), plus banked research and blueprint points, come
 ## back as credits. Unique blueprints already found grant their plans.

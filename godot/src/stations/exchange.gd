@@ -1112,7 +1112,7 @@ func interact():
 		open_modal(DecorShop.new(g, self))
 		return
 	if kind == "catalogue":
-		# v0.57: everything this ship shop stocks here (shop_items.gd catalogue)
+		# v0.59: everything this ship shop stocks here (shop_items.gd catalogue)
 		open_modal(preload("res://src/planets/city_shop.gd").new(g, self, str(d.item.key), {}, false, true))
 		return
 	if kind == "lawdesk":

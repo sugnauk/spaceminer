@@ -21,7 +21,7 @@ extends RefCounted
 ## Each system's culture (galaxy.culture) changes what some shops carry and
 ## their prices; see stock().
 ##
-## v0.57: research is gone, so the ship shops carry more. Gear, vehicles and
+## v0.59: research is gone, so the ship shops carry more. Gear, vehicles and
 ## plans (schematics, retrofits, charters: src/progression/plans.gd) each say
 ## where they are sold: every station, capitals (and your home system), or
 ## only in one culture's space. Those shops open with a catalogue terminal
@@ -344,7 +344,7 @@ func _trade_has(item: Dictionary) -> bool:
 	return t != null and t.has_method("item_price") and float(t.item_price(item, int(g.S.current), VENDOR)) >= 0.0
 
 ## Next piece of equipment for a slot: the first one not owned yet that is
-## sold here (v0.57: some gear is sold only in capitals or one culture's
+## sold here (v0.59: some gear is sold only in capitals or one culture's
 ## space; plans.gd sold_here).
 func gear_index(slot: String) -> int:
 	var list: Array = g.db.data.EQUIPMENT[slot]

@@ -272,7 +272,7 @@ func loop_exploration():
 	print("  exploration: %d discoveries, %d surveys" % [found, surveyed])
 	record("exploration", b, 6.0)
 
-## v0.57: plans are bought in shops (where the current system sells them).
+## v0.59: plans are bought in shops (where the current system sells them).
 func loop_plans():
 	t.fresh()
 	g.S.credits = 2.0e6

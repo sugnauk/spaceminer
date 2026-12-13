@@ -354,7 +354,7 @@ func step(wi: int, dt: float):
 		var put: float = g.accounts.deposit(wi, "tax", t - keep, rate * (1.0 - float(c.budget)))
 		c.made = float(c.made) + keep + put
 		g.S.stats["colony_tax"] = float(g.S.stats.get("colony_tax", 0.0)) + keep + put
-	# v0.57: research is gone; research colonies license their patents
+	# v0.59: research is gone; research colonies license their patents
 	if has_bonus(wi, "research"):
 		g.earn(float(c.pop) * 0.002 * dt)
 	elif has_bonus(wi, "balanced"):

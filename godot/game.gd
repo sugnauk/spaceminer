@@ -121,7 +121,7 @@ var fuel
 var industry
 var economy
 var progress
-var plans                   # v0.57 schematics, retrofits and charters bought in shops (src/progression/plans.gd)
+var plans                   # v0.59 schematics, retrofits and charters bought in shops (src/progression/plans.gd)
 var goals                   # corporation goals, craft orders and corp level
 var goals_ui                # Craft & goals panel (Industry window)
 var career_ui
@@ -458,7 +458,7 @@ func _ready():
 		if not smoke:
 			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
 		if float(S.get("plans_refund", 0.0)) > 0.0:
-			# v0.57: a save from before research was removed
+			# v0.59: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
@@ -1020,7 +1020,7 @@ func total(a: Array) -> int:
 		n += int(v)
 	return n
 
-## v0.57: a plan (schematic, retrofit or charter) the corporation owns.
+## v0.59: a plan (schematic, retrofit or charter) the corporation owns.
 func has_plan(k: String) -> bool:
 	return S.get("plans", {}).get(k, false)
 
