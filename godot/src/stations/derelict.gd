@@ -28,6 +28,7 @@ extends Node2D
 ## fell (loadout.gd); come back while the contract is open to recover it.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
@@ -390,12 +391,13 @@ func _process(dt: float):
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, GUN_H * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
-	world.scale = Vector2(ZOOM, ZOOM * sy)
+	var z := ZOOM * FootZoom.tick(dt)
+	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
-	if world.scale != baked_scale:
+	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
@@ -453,6 +455,10 @@ func _unhandled_input(e: InputEvent):
 	if dead or leaving or g == null or g.controls.ui_captures(e):
 		return
 	var c = g.controls
+	# the wheel changes weapon here, so only the pad and a pinch zoom
+	if FootZoom.handle(e, false):
+		get_viewport().set_input_as_handled()
+		return
 	if c.hit(e, "roll"):
 		roll()
 	elif c.hit(e, "reload"):

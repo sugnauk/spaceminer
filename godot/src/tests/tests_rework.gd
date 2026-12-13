@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
 
 func run_all():
 	for s in suites():
@@ -6213,3 +6213,52 @@ func test_landings():
 	g.ui.open("landing")
 	ok(g.ui.tab == "landing" and g.ui.body.get_child_count() > 0, "the landing site map builds")
 	g.ui.close()
+
+## On-foot camera zoom (src/onfoot/foot_zoom.gd): wheel, pad and pinch, within
+## limits, keeping the 55 degree angle; the touch pinch goes to it on foot.
+func test_foot_zoom():
+	var FZ = load("res://src/onfoot/foot_zoom.gd")
+	FZ.reset()
+	var room = _station_room()
+	ok(room != null, "on foot in a station for the zoom checks")
+	if room == null:
+		return
+	room._process(0.0)
+	var s0: Vector2 = room.world.scale
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	if InputMap.action_has_event("zoom_in", wheel):
+		ok(FZ.handle(wheel), "the wheel zooms on foot")
+	else:
+		FZ.step(FZ.STEP)
+	room._process(0.0)
+	ok(room.world.scale.x > s0.x * 1.05, "zooming in brings the camera closer")
+	ok(is_equal_approx(room.world.scale.y / room.world.scale.x, s0.y / s0.x), "and keeps the camera angle")
+	for i in range(40):
+		FZ.step(FZ.STEP)
+	ok(is_equal_approx(FZ.level, FZ.MAX), "zooming in stops at the limit")
+	for i in range(40):
+		FZ.step(1.0 / FZ.STEP)
+	ok(is_equal_approx(FZ.level, FZ.MIN), "and so does zooming out")
+	var pinch := InputEventMagnifyGesture.new()
+	pinch.factor = 1.3
+	ok(FZ.handle(pinch) and is_equal_approx(FZ.level, FZ.MIN * 1.3), "a pinch gesture zooms")
+	var foot = g.ui.touch_ctrl.foot
+	if foot != null:
+		var lv: float = FZ.level
+		var zt: float = g.zoom_target
+		var c := Vector2(foot.size.x * 0.62, foot.size.y * 0.4)
+		foot.press(91, c - Vector2(40, 0))
+		foot.press(92, c + Vector2(40, 0))
+		foot.drag(92, c + Vector2(60, 0))
+		foot.drag(92, c + Vector2(100, 0))
+		foot.lift(92, c + Vector2(100, 0))
+		foot.lift(91, c - Vector2(40, 0))
+		ok(FZ.level > lv and is_equal_approx(g.zoom_target, zt), "on foot a touch pinch zooms the walking camera, not the flight one")
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	ok(not FZ.handle(key), "other keys pass through")
+	_leave_station()
+	FZ.reset()

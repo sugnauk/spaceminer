@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.42.1 (2026-12-13)
+
+- Zoom the camera in and out on foot in stations, hangars, ship interiors, your home base and derelicts: mouse wheel, pinch on touch or a trackpad, or the stick clicks on a controller. In derelicts the wheel still changes weapon, so zoom there with a pinch or the controller.
+
 ## v0.42.0 (2026-12-13)
 
 - Ship interiors and the home base get wall fittings too: vents, lamps, cable runs, signs, pipes, screens and access panels on ship hull partitions and the base's room walls, sized to the lower walls.

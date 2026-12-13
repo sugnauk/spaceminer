@@ -38,6 +38,7 @@ extends Node2D
 ## T = 24 wu; voxels V = 1.5 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -118,6 +119,7 @@ var modal = null                # the deal or desk panel while open
 var t := 0.0
 var zoom := 1.5
 var zoom_to := 1.5
+var fz_seen := FootZoom.level     # pinches arrive through FootZoom (touch, trackpad)
 var sy := cos(deg_to_rad(VIEW_DEG))
 var vt := tan(deg_to_rad(VIEW_DEG))
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false}
@@ -803,6 +805,9 @@ func _process(dt: float):
 	update_near()
 	for r in reps:
 		step_rep(r, dt)
+	if FootZoom.level != fz_seen:
+		zoom_to = clampf(zoom_to * FootZoom.level / fz_seen, 1.1, 3.4)
+		fz_seen = FootZoom.level
 	zoom = lerpf(zoom, zoom_to, minf(1.0, dt * 6.0)) if dt > 0.0 else zoom_to
 	var vs := get_viewport_rect().size
 	var f := focus()
@@ -1016,7 +1021,12 @@ func _unhandled_input(e: InputEvent):
 		return
 	if g.controls.ui_captures(e):
 		return
-	# zoom: the flight zoom actions (wheel, or the stick clicks on a pad)
+	# zoom: the flight zoom actions (wheel, or the stick clicks on a pad);
+	# pinches go through FootZoom and are picked up in _process
+	if e is InputEventMagnifyGesture:
+		FootZoom.step(e.factor)
+		get_viewport().set_input_as_handled()
+		return
 	if e.is_action_pressed("zoom_in") or e.is_action_pressed("zoom_out"):
 		zoom_to = clampf(zoom_to + (0.15 if e.is_action_pressed("zoom_in") else -0.15), 1.1, 3.4)
 		get_viewport().set_input_as_handled()
