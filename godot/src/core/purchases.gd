@@ -203,7 +203,7 @@ func equip_lock(slot: String, i: int) -> String:
 	if m.has("research") and not g.has_tech(m.research):
 		return "Research " + g.db.tech_by_key[m.research].name
 	if m.get("craft", 0) and not g.S.owned[slot].has(i):
-		return "Craft it at the bench (X)"
+		return "Craft it in the Craft app (X)"
 	return ""
 
 

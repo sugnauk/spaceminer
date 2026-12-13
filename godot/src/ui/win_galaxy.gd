@@ -26,7 +26,7 @@ func build_galaxy():
 	var h := HBoxContainer.new()
 	ui.body.add_child(h)
 	# size from the window itself: the scroll area may not be laid out yet
-	var avail: Vector2 = ui.win.size - Vector2(24, 60) if ui.win.size.x > 100 else Vector2(900, 460)
+	var avail: Vector2 = ui.content_size() - Vector2(0, 40)
 	ui.galaxy_ctrl.custom_minimum_size = Vector2(maxf(560.0, avail.x - 320.0), maxf(360.0, avail.y - 46.0))
 	ui.galaxy_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(ui.galaxy_ctrl)

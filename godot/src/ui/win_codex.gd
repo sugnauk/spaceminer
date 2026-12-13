@@ -1,9 +1,9 @@
 extends RefCounted
 ## Records window (v0.27, issue #109): the Codex and Achievements pages.
 ##
-## One builder fills any container, so the same pages show in the command
-## window (RECORDS hub: the "codex" and "achievements" tabs) and, on foot, in
-## the Wristlink's records overlay (Overlay below). The page state (chosen
+## One builder fills any container: since v0.28 they are the Wristlink's
+## Records app (the "codex" and "achievements" pages), in space and on foot
+## alike. The page state (chosen
 ## category and entry, achievement filter) lives on g.codex so it survives
 ## rebuilds.
 ##
@@ -213,68 +213,3 @@ func card(a: Dictionary) -> PanelContainer:
 	c.add_child(h)
 	c.set_meta("key", str(a.key))
 	return c
-
-## Full-screen records for when the space HUD is hidden (on foot), opened from
-## the Wristlink: the same two pages, switched by the buttons at the top.
-class Overlay extends Control:
-	var g
-	var page := "codex"
-	var body: VBoxContainer
-	var scroll: ScrollContainer
-	var view
-
-	func _init(game, p := "codex"):
-		g = game
-		page = p
-		set_anchors_preset(Control.PRESET_FULL_RECT)
-		theme = g.ui.theme_res
-		add_to_group("pad_surface")    # a pad drives its buttons (controls.gd)
-		var bgp := PanelContainer.new()
-		bgp.add_theme_stylebox_override("panel", Style.panel(Color("#2ab8d0"), 12.0, Color("#2ab8d0")))
-		bgp.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bgp.anchor_left = 0.04
-		bgp.anchor_right = 0.96
-		bgp.anchor_top = 0.06
-		bgp.anchor_bottom = 0.94
-		add_child(bgp)
-		var v := VBoxContainer.new()
-		bgp.add_child(v)
-		var top := HBoxContainer.new()
-		top.add_child(g.ui.title_lbl("RECORDS", 16, Color.WHITE))
-		for pd in [["codex", "Codex"], ["achievements", "Achievements"]]:
-			var key: String = pd[0]
-			top.add_child(g.ui.btn(pd[1], func():
-				page = key
-				rebuild(), false, "", 8))
-		var gap := Control.new()
-		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(gap)
-		top.add_child(g.ui.btn("Close  " + ("[B]" if g.controls.shown_device() == "pad" else "[Esc]"), close, false, "", 8))
-		v.add_child(top)
-		scroll = ScrollContainer.new()
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.follow_focus = true
-		v.add_child(scroll)
-		body = VBoxContainer.new()
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scroll.add_child(body)
-		view = load("res://src/ui/win_codex.gd").new(g, rebuild)
-		rebuild()
-
-	func rebuild():
-		if body == null:
-			return
-		for c in body.get_children():
-			body.remove_child(c)
-			c.queue_free()
-		var vs := get_viewport_rect().size if is_inside_tree() else Vector2(1280, 720)
-		view.build(body, page, maxf(640.0, vs.x * 0.92 / maxf(0.5, float(g.ui.ui_scale)) - 40.0))
-
-	func close():
-		queue_free()
-
-	func _unhandled_input(e: InputEvent):
-		if e.is_action_pressed("ui_cancel") or g.controls.hit(e, "menu"):
-			close()
-			get_viewport().set_input_as_handled()

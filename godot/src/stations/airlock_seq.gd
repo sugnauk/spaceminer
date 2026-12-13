@@ -12,6 +12,22 @@ const EDGE := Color("#12161d")
 const HAZ := Color("#e0a020")
 const CYAN := Color("#56d8ff")
 
+## Kit type (v0.28): Exo 2 for the title, Rajdhani Bold for the readout,
+## instead of the engine's fallback font. Loaded once.
+static var _title: Font
+static var _body: Font
+
+static func fonts():
+	if _title == null:
+		var exo := FontVariation.new()
+		exo.base_font = load("res://assets/fonts/Exo2-Italic.ttf")
+		exo.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 850}
+		_title = exo
+		var caps := FontVariation.new()
+		caps.base_font = load("res://assets/fonts/Rajdhani-Bold.ttf")
+		caps.spacing_glyph = 2
+		_body = caps
+
 func draw(ci: Control, k: float, tr: Dictionary):
 	var vs := ci.get_viewport_rect().size
 	var t := float(tr.get("t", 0.0)) + float(tr.get("hold", 0.0))
@@ -48,7 +64,8 @@ func draw(ci: Control, k: float, tr: Dictionary):
 				ci.draw_circle(Vector2(rx, ry), 3.0, STEEL_HI)
 			rx += 60.0
 		# stencil on each leaf
-		var f0 := ThemeDB.fallback_font
+		fonts()
+		var f0: Font = _body
 		var mid_x: float = r.position.x + r.size.x * 0.5
 		ci.draw_string(f0, Vector2(mid_x - 160, vs.y * 0.24), "AIRLOCK  " + ("A" if s < 0 else "B"), HORIZONTAL_ALIGNMENT_CENTER, 320, 28, Color(STEEL_HI, 0.9))
 		# panel seams and hazard edge
@@ -68,7 +85,8 @@ func draw(ci: Control, k: float, tr: Dictionary):
 	if c < 0.98:
 		return
 	# shut: the cycle readout (keeps animating while the scene loads)
-	var font := ThemeDB.fallback_font
+	fonts()
+	var font: Font = _title
 	var cx := vs.x * 0.5
 	var cy := vs.y * 0.5
 	var spin := t * 2.2
@@ -82,4 +100,4 @@ func draw(ci: Control, k: float, tr: Dictionary):
 	var title := str(tr.get("label", "DOCKING"))
 	var sub := "CYCLING AIRLOCK  ·  PRESSURE %d kPa" % int(lerpf(0.0, 101.0, fill))
 	ci.draw_string(font, Vector2(cx - 300, cy + 100), title, HORIZONTAL_ALIGNMENT_CENTER, 600, 22, Color(1, 0.86, 0.55))
-	ci.draw_string(font, Vector2(cx - 300, cy + 126), sub, HORIZONTAL_ALIGNMENT_CENTER, 600, 12, Color(0.7, 0.85, 1.0))
+	ci.draw_string(_body, Vector2(cx - 300, cy + 126), sub, HORIZONTAL_ALIGNMENT_CENTER, 600, 12, Color(0.7, 0.85, 1.0))

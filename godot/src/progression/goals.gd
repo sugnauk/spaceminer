@@ -135,7 +135,7 @@ func push_card(card: Dictionary):
 		for c in cards:
 			if str(c.kind) == "recipe":
 				c.title = str(c.title) + " · " + str(card.title)
-				c.body = "%d new recipes for the bench (X) and your plants" % (str(c.title).count(" · ") + 1)
+				c.body = "%d new recipes in the Craft app (X) and for your plants" % (str(c.title).count(" · ") + 1)
 				return
 	if cards.size() < 6:
 		cards.append(card)
@@ -646,13 +646,13 @@ func next_step(p: Dictionary) -> Dictionary:
 		return {"text": str(p.locks[0]), "progress": 0.0, "value_text": "", "color": Color("#ff9a6a")}
 	for n in p.items:
 		if int(n.short) > 0:
-			var what := "plants making it" if running() and n.made else ("craft it at the bench (X)" if n.made else ("mine it" if not g.db.is_money(int(n.res)) else "buy it"))
+			var what := "plants making it" if running() and n.made else ("craft it in the Craft app (X)" if n.made else ("mine it" if not g.db.is_money(int(n.res)) else "buy it"))
 			return {"text": "%s · %s" % [str(g.db.res(int(n.res)).name), what], "progress": float(n.have) / float(n.need),
 				"value_text": "%d/%d" % [int(n.have), int(n.need)], "color": Color("#9fe8ff")}
 	if not p.credits_ok:
 		return {"text": "Credits", "progress": clampf(float(g.S.credits) / float(p.def.credits), 0.0, 1.0),
 			"value_text": "%s/%s" % [g.fmt(float(g.S.credits)), g.fmt(float(p.def.credits))], "color": Color("#ffd27a")}
-	return {"text": "Everything ready: finish it at the bench (X)", "progress": 1.0, "value_text": "", "color": Color("#7be07b")}
+	return {"text": "Everything ready: craft it in the Craft app (X)", "progress": 1.0, "value_text": "", "color": Color("#7be07b")}
 
 # ------------------------------------------------------- crafting bench
 ## Bench recipes (content CRAFT): a 3x3 grid of [res, n] or null. Output is
@@ -827,7 +827,7 @@ func check_tiers():
 				if craft_tier(c) == t:
 					names.append(craft_name(c))
 		push_card({"kind": "tier", "title": "NEW TIER: " + g.db.tier_name(t).to_upper(), "level": 0,
-			"body": "First %s found. New at the crafting bench (X): %s" % [str(g.db.res(i).name), ", ".join(names.slice(0, 3))]})
+			"body": "First %s found. New in the Craft app (X): %s" % [str(g.db.res(i).name), ", ".join(names.slice(0, 3))]})
 		add_xp(100.0 * t)
 		if g.audio:
 			g.audio.play("discover_big", Vector2.ZERO)

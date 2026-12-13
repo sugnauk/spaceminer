@@ -17,6 +17,10 @@ const GalaxyWin = preload("res://src/ui/win_galaxy.gd")
 const MenuWin = preload("res://src/ui/win_menus.gd")
 const CodexWin = preload("res://src/ui/win_codex.gd")
 const InventoryWin = preload("res://src/ui/win_inventory.gd")
+const Routes = preload("res://src/ui/routes.gd")
+const Kit = preload("res://src/ui/ui_kit.gd")
+const HubWin = preload("res://src/ui/win_hub.gd")
+const HubApps = preload("res://src/ui/hub_apps.gd")
 
 var g
 var font: FontFile
@@ -32,17 +36,17 @@ var bars := {}
 var title: Label
 var clear_bar
 var hint: Label
-var strand_box: VBoxContainer
+var strand_box: Control
 var strand_btn: Button
-var claim_box: VBoxContainer
+var claim_box: Control
 var claim_lbl: Label
 var claim_btn: Button
 var pilot_lbl: Label
 var law_lbl: Label
-var prison_box: VBoxContainer
+var prison_box: Control
 var prison_lbl: Label
 var prison_btn: Button
-var fence_box: VBoxContainer
+var fence_box: Control
 var fence_btn: Button
 var comp_btn: Button
 var notes: VBoxContainer
@@ -80,27 +84,27 @@ var w_galaxy
 var w_menus
 var w_inventory
 var front  # title screen and pause card (src/ui/front_menu.gd)
+var hub    # the Wristlink hub shell (src/ui/win_hub.gd); ui.win is its frame
+var apps   # the hub's own pages (src/ui/hub_apps.gd)
+var note_log: Array = []   # notification history for Home > Log: [time, text, colour]
 
 # Colour language of the voxel concept sheets: white/light-grey armour,
 # gunmetal structure, orange safety accents, amber glow, blue/cyan emissives.
-const C_TEXT := Color("#e3e8ee")
-const C_DIM := Color("#8d99a8")
-const C_ACC := Color("#f39a2b")
-const C_GOLD := Color("#ffc457")
-const C_BAD := Color("#ff6b4a")
-const C_CYAN := Color("#56d8ff")
-const C_GOOD := Color("#8fe07a")
-const C_STEEL := Color("#3d4859")
-const C_GUN := Color("#1c232e")
-const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
-const C_STEEL_LIGHT := Color("#566377")
-## Hub icon for each command window (see ui_style.gd ICONS).
-const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship", "inventory": "ship", "codex": "records", "achievements": "records"}
-const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
-	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"], ["inventory", "Inventory", "U"],
-	["codex", "Codex", "F4"], ["achievements", "Achievements", "F4"]]
+# Palette lock (v0.28): every colour is a ui_style.gd token.
+const C_TEXT := Style.TEXT
+const C_DIM := Style.DIM
+const C_ACC := Style.ACCENT
+const C_GOLD := Style.GOLD
+const C_BAD := Style.BAD
+const C_CYAN := Style.CYAN
+const C_GOOD := Style.GOOD
+const C_STEEL := Style.STEEL
+const C_GUN := Style.GUN
+const C_PANEL := Style.GLASS_BOT
+const C_STEEL_LIGHT := Style.STEEL_LIGHT
+## Every Wristlink page as [id, name, app] in rail order (from routes.gd).
+## Kept under its old name for the dev tools that walk every window.
+var TABS: Array = []
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -135,6 +139,9 @@ func _init(game):
 	w_galaxy = GalaxyWin.new(self)
 	w_menus = MenuWin.new(self)
 	w_inventory = InventoryWin.new(self)
+	apps = HubApps.new(self)
+	for p in Routes.pages():
+		TABS.append([p, Routes.page_label(p), Routes.app_of(p)])
 	layer = 5
 
 func _ready():
@@ -463,18 +470,6 @@ func option(items: Array, selected: int, cb: Callable) -> OptionButton:
 
 # ------------------------------------------------------------------ HUD
 
-## Command hubs: one button each on the command bar; each hub's window shows
-## only its own sub-tabs. The old per-window keys still open their sub-tab.
-const HUBS := [
-	["ship", "Ship", "U", ["upgrades", "shipyard", "career", "inventory"]],
-	["fleet", "Fleet", "N", ["fleet", "military"]],
-	["industry", "Industry", "I", ["industry", "jobs"]],
-	["research", "Research", "T", ["research"]],
-	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
-	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
-	["exchange", "Exchange", "K", ["guide", "market", "trade"]],
-	["records", "Records", "F4", ["codex", "achievements"]],
-]
 var left_col: VBoxContainer
 var ledger: PanelContainer
 var ship_name: Label
@@ -485,22 +480,21 @@ var alerts: VBoxContainer
 var alert_cards: Array = []
 var hub_btns := {}
 var cmd_bar: PanelContainer
+## The old 8-button command bar shows while this is on. The Wristlink hub
+## switches it off with set_command_bar(false) (hud.gd command_bar_on()).
+var show_command_bar := false
 var corp_row: HBoxContainer
 var corp_lbl: Label
 var corp_bar
 
+## The Wristlink app a page belongs to ("" for none).
 func hub_of(t: String) -> String:
-	for h in HUBS:
-		if t in h[3]:
-			return h[0]
-	return ""
+	return Routes.app_of(t)
 
 func hud_card() -> PanelContainer:
 	return w_hud.hud_card()
 func build_hud():
 	return w_hud.build_hud()
-func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
-	return w_hud.hub_button(id, text, key, cb)
 func update_alerts():
 	return w_hud.update_alerts()
 func update_tracker():
@@ -510,6 +504,8 @@ func place_top():
 
 func refresh_hud():
 	return w_hud.refresh_hud()
+func set_command_bar(on: bool):
+	return w_hud.set_command_bar(on)
 func font_col(c: Control, col: Color):
 	if not c.has_meta("font_col") or c.get_meta("font_col") != col:
 		c.set_meta("font_col", col)
@@ -529,11 +525,15 @@ func diagnose(wi: int) -> String:
 	return w_hud.diagnose(wi)
 
 var note_items: Array = []
+const NOTE_LOG_MAX := 80
 
 ## Event toast: a slim glass card with a colour-coded edge, sliding in from
 ## the left. Repeats of the newest toast stack into "×N" instead of piling up.
 func notify(text: String, col := C_TEXT, secs := 6.0):
 	var tint: Color = col if col != C_TEXT else C_CYAN
+	note_log.append([float(g.S.get("play_time", 0.0)) if not g.S.is_empty() else 0.0, text, col])
+	if note_log.size() > NOTE_LOG_MAX:
+		note_log.pop_front()
 	if g.audio and not g.smoke:
 		g.audio.play("alert" if col == C_BAD else "notify", Vector2.ZERO, -6.0)
 	if not note_items.is_empty():
@@ -547,7 +547,7 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _toast_box(tint))
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	card.size_flags_horizontal = Control.SIZE_SHRINK_END if not g.touch else Control.SIZE_SHRINK_BEGIN
 	var l := lbl(text, 8, col if col != C_TEXT else C_TEXT)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	card.add_child(l)
@@ -559,29 +559,14 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 		var tw := card.create_tween()
 		tw.tween_property(card, "modulate:a", 1.0, 0.18)
 	note_items.append([card, secs])
-	while note_items.size() > (4 if g.touch else 7):
+	while note_items.size() > (4 if g.touch else 6):
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
 
-var _toast_cache := {}
 func _toast_box(tint: Color) -> StyleBoxFlat:
-	var k := tint.to_html()
-	if not _toast_cache.has(k):
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.02, 0.04, 0.07, 0.82)
-		st.border_color = tint
-		st.border_width_left = 3
-		st.content_margin_left = 9
-		st.content_margin_right = 10
-		st.content_margin_top = 3
-		st.content_margin_bottom = 3
-		st.shadow_color = Color(tint.r, tint.g, tint.b, 0.18)
-		st.shadow_size = 3
-		_toast_cache[k] = st
-	return _toast_cache[k]
+	return Kit.notice_box(tint)
 
 var hud_t := 0.0
-var lit_hub := "-"
 const HUD_STEP := 0.1      # HUD text refreshes 10 times a second
 
 func tick(dt: float):
@@ -592,6 +577,7 @@ func tick(dt: float):
 	if hud_t >= HUD_STEP:
 		hud_t = 0.0
 		refresh_hud()
+	w_hud.frame(dt)
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
 		var l: Control = n[0]
@@ -603,7 +589,7 @@ func tick(dt: float):
 	live_t += dt
 	if live_t > 0.25 and win.visible:
 		live_t = 0.0
-		win_credits.text = g.fmt(float(g.S.credits)) + " CR  •  " + str(int(g.S.rp)) + " RP   "
+		win_credits.text = g.fmt(float(g.S.credits)) + " CR"
 		for e in live:
 			if is_instance_valid(e[0]):
 				var v = e[1].call()
@@ -625,79 +611,68 @@ func minimap_bottom() -> float:
 
 ## Switch the HUD between the desktop and the landscape touch layout.
 func apply_touch():
-	return w_hud.apply_touch()
+	w_hud.apply_touch()
+	if hub != null:
+		hub.layout()
+		if win.visible:
+			refresh()
 
+## The Wristlink hub replaces the old command window (v0.28): win_hub.gd
+## builds the frame (win, win_title, win_credits, tab_btns, scroll, body)
+## on its own canvas layer, so it shows on foot as well as in space. Modal
+## cards live on that layer too, above the hub.
 func build_window():
-	win = PanelContainer.new()
-	win.set_anchors_preset(Control.PRESET_FULL_RECT)
-	win.anchor_left = 0.02
-	win.anchor_right = 0.985
-	win.anchor_top = 0.1
-	win.anchor_bottom = 0.9
-	win.offset_left = 0
-	win.offset_right = 0
-	win.offset_top = 0
-	win.offset_bottom = 0
-	root.add_child(win)
-	var v := VBoxContainer.new()
-	win.add_child(v)
-	var top := HBoxContainer.new()
-	v.add_child(top)
-	# white armour title plate with the corp accent bar
-	win_title = title_lbl("", 16, Style.INK)
-	win_title.add_theme_stylebox_override("normal", Style.title_plate(C_ACC))
-	win_title.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0))
-	top.add_child(win_title)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(gap)
-	win_credits = lbl("", 8, C_GOLD)
-	top.add_child(win_credits)
-	top.add_child(btn("X", func(): close(), false, "Close [Esc / B]", 16))
-	# the tabs get a row of their own and wrap, so the window never grows
-	# past the screen as windows are added
-	var tabs := HFlowContainer.new()
-	v.add_child(tabs)
-	for t in TABS:
-		var tb := btn(t[1], func(): open(t[0]), false, "", 8)
-		tab_btns[t[0]] = tb
-		tabs.add_child(tb)
-	scroll = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.follow_focus = true    # a pad's focus scrolls into view
-	v.add_child(scroll)
-	body = VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body)
-	win.hide()
+	hub = HubWin.new(self)
+	hub.build()
 	modal = PanelContainer.new()
 	modal.add_theme_stylebox_override("panel", Style.panel(C_ACC, 18.0))
 	modal.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	modal.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	modal.grow_vertical = Control.GROW_DIRECTION_BOTH
-	root.add_child(modal)
+	hub.root.add_child(modal)
 	modal.hide()
+	# game.gd adds the hub's layer next to this one (a child layer would
+	# hide with the HUD on foot)
 
+## Open or close: the same id again closes the hub, Tab / "command" /
+## "wristlink" close it whatever page it's on.
 func toggle(t: String):
-	if t == "command":
-		t = last_tab
-	elif t == "market":
-		t = "guide"
-	if win.visible and tab == t:
+	var dest: String = hub.target(t)
+	var any: bool = Routes.resolve(t) == "@last" or (not Routes.app_def(t).is_empty() and hub_of(tab) == t)
+	if win.visible and (dest == tab or any):
 		close()
 	else:
 		open(t)
 
+## Open a page by any id: page, app, feature, old window id or hotkey action
+## (routes.gd). "menu" opens the pause card, "@quick" the quick menu.
 func open(t: String):
-	if t == "menu":
+	var dest: String = hub.target(t)
+	if dest == "@pause":
 		front.show_pause()
 		return
+	if dest == "@quick":
+		g.controls.open_quick()
+		return
+	if dest == "":
+		push_warning("ui.open: no route for '%s'" % t)
+		dest = "home"
+	if (dest == "system" or (dest == "galaxy" and tab == "system")) and not g.S.is_empty():
+		# the System tab is the galaxy map zoomed into the system you're in
+		if gmap.is_empty():
+			Galaxy.new(g).free()    # fills the map's view state (and dev flags)
+		gmap.level = 1.0 if dest == "system" else 0.0
+		if dest == "system":
+			gmap.sys = g.db.system_of(int(g.S.current))
+			gmap.planet = int(g.S.current)
 	if not win.visible:
 		g.audio.play("ui_open", Vector2.ZERO, -4.0)
-	tab = t
-	if hub_of(t) != "":
-		last_tab = t
+		if not g.settings.get("motion", false) and not g.smoke:
+			# a quick wrist-up fade; Reduced motion makes it a cut
+			win.modulate.a = 0.0
+			win.create_tween().tween_property(win, "modulate:a", 1.0, 0.15)
+	tab = dest
+	hub.shown(dest)
 	win.show()
 	refresh()
 
@@ -724,6 +699,13 @@ func escape():
 	elif front and not front.title_active():
 		front.show_pause()
 
+## Space for a page's content (the galaxy map sizes itself from this).
+func content_size() -> Vector2:
+	if scroll != null and scroll.size.x > 100.0:
+		return scroll.size
+	var vs: Vector2 = root.size if root != null and root.size.x > 100.0 else Vector2(1280, 720)
+	return Vector2(vs.x * 0.94 - (40.0 if g.touch else 230.0), vs.y * 0.9 - (190.0 if g.touch else 150.0))
+
 func refresh():
 	if not win.visible:
 		return
@@ -732,25 +714,14 @@ func refresh():
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
-	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record", "inventory": "Inventory", "codex": "Codex"}
-	win_title.text = str(names.get(tab, tab)).to_upper()
-	var hub := hub_of(tab)
-	for h in HUBS:
-		if h[0] == hub:
-			win_title.text = str(h[1]).to_upper() + "  //  " + str(names.get(tab, tab)).to_upper()
-	for k in tab_btns:
-		var tb: Button = tab_btns[k]
-		tb.visible = hub != "" and hub_of(k) == hub
-		if k == tab:
-			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, true))
-			tb.add_theme_stylebox_override("hover", Style.tab_line(C_ACC, true))
-			tb.add_theme_color_override("font_color", Color.WHITE)
-		else:
-			tb.add_theme_stylebox_override("normal", Style.tab_line(C_ACC, false))
-			tb.add_theme_stylebox_override("hover", Style.tab_line(C_STEEL_LIGHT, true))
-			tb.add_theme_color_override("font_color", C_DIM)
-	match tab:
+	hub.dress(tab)
+	build_page(tab)
+	await get_tree().process_frame
+	scroll.scroll_vertical = keep
+
+## Fill body with one page. Today's builders first, then the hub's own.
+func build_page(t: String):
+	match t:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
 		"fleet": build_fleet_tab()
@@ -758,7 +729,7 @@ func refresh():
 		"research": build_research()
 		"market": build_market()
 		"jobs": build_jobs()
-		"galaxy": build_galaxy()
+		"galaxy", "system": build_galaxy()
 		"factions": build_factions()
 		"military": build_military()
 		"colonies": build_colonies()
@@ -771,8 +742,11 @@ func refresh():
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
 		"inventory": w_inventory.build(body)
-	await get_tree().process_frame
-	scroll.scroll_vertical = keep
+		_:
+			if t.begins_with("c_"):
+				g.contracts_app.build(body, t)
+			else:
+				apps.build(t, body)
 
 # ---------------------------------------------------------- upgrades tab
 
@@ -885,9 +859,9 @@ func _input(e):
 
 ## Records hub (v0.27): achievements and the codex (src/ui/win_codex.gd).
 func build_achievements():
-	return CodexWin.new(g).build(body, "achievements", root.size.x * 0.94 - 40.0)
+	return CodexWin.new(g).build(body, "achievements", content_size().x - 20.0)
 func build_codex():
-	return CodexWin.new(g).build(body, "codex", root.size.x * 0.94 - 40.0)
+	return CodexWin.new(g).build(body, "codex", content_size().x - 20.0)
 func build_racing():
 	return w_menus.build_racing()
 func show_offline(rep: Dictionary):
@@ -903,6 +877,8 @@ func _fit_root():
 	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	root.scale = Vector2.ONE * ui_scale
 	root.size = get_viewport().get_visible_rect().size / ui_scale
+	if hub != null:
+		hub.fit(ui_scale)
 
 func _notification(what):
 	if what == NOTIFICATION_READY:

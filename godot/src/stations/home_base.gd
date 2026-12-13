@@ -39,7 +39,6 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Panels := preload("res://src/stations/base_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
-const Wristlink := preload("res://src/onfoot/wristlink.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 
 const T := 24.0
@@ -600,15 +599,15 @@ func walk(dt: float):
 		var stick: Vector2 = g.controls.aim_vector()
 		if stick.length() > 0.2:
 			aim = stick.normalized()
-		elif g.controls.device == "pad":
-			if dir.length() > 0.1:
+		elif g.controls.device == "pad" or g.touch:
+			if dir.length() > 0.1 and not g.touch:
 				aim = dir.normalized()
 		else:
 			var ma := mouse_room() - (player.p as Vector2)
 			if ma.length() > 4.0:
 				aim = ma.normalized()
 		player.face = aim.angle()
-		if Input.is_action_pressed("fire") and not g.controls.ui_captures_any():
+		if g.ui.touch_ctrl.fire_held() and not g.controls.ui_captures_any():
 			fire()
 	if not player.moving:
 		return
@@ -718,7 +717,7 @@ func interact():
 		"trophy":
 			open_modal(Panels.Trophies.new(g, self, int(s.i)))
 		"ops":
-			open_modal(Wristlink.Board.new(g, g.wristlink, "legal"))
+			g.ui.open("c_all")      # the mission terminal is the Contracts app (v0.28)
 		"hire":
 			open_modal(Panels.Hire.new(g, self))
 		"hydro":
