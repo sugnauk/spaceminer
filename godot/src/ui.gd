@@ -2562,6 +2562,28 @@ func build_settings():
 			rb.add_theme_color_override("font_color", C_BAD)
 			body.add_child(setting_row("Reset progress", "Erase your save and its backups and start a brand new game. Settings are kept.", rb))
 
+## New game: pick where your base goes. Everything you own lives there.
+func choose_base():
+	for c in modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(460, 0)
+	modal.add_child(v)
+	v.add_child(lbl("CHOOSE YOUR HOME BASE", 16, C_ACC))
+	v.add_child(wrap_lbl("Your base is where everything you own lives: hub and ore crusher, industry, hangar, fleet and med bay. Other systems have trade stations, not a base of yours, so mining far away means hiring a hauler and crew to carry the ore home.", 8, C_TEXT, 440))
+	v.add_child(spacer(6))
+	for i in range(g.base.OPTIONS.size()):
+		var o: Dictionary = g.base.OPTIONS[i]
+		var sysname: String = str(g.db.systems[int(o.si)].name)
+		v.add_child(lbl("%s  ·  %s" % [str(o.name), sysname], 10, C_TEXT))
+		v.add_child(wrap_lbl(str(o.tag) + ". " + str(o.desc), 8, C_DIM, 440))
+		var idx := i
+		v.add_child(btn("Set up base here", func():
+			modal.hide()
+			g.base.choose(idx), false, "", 8))
+		v.add_child(spacer(4))
+	modal.show()
+
 ## Confirmation for wiping the save: the button has to be held for a few
 ## seconds, so a stray click or tap can never erase progress.
 func confirm_reset():

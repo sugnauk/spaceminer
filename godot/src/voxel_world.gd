@@ -80,11 +80,16 @@ func has_struct(b: Dictionary) -> bool:
 	return layer.has_sprite(struct_name(b))
 
 func has_station() -> bool:
-	return layer.has_sprite("vx_station")
+	return layer.has_sprite("vx_station") and centre_kind() != "none"
+
+## What stands at the centre of this planet: your "hub", a trade "station"
+## or "none" (open space).
+func centre_kind() -> String:
+	return g.base.hub_kind(int(g.S.current)) if g.get("base") != null else "hub"
 
 ## Crusher positions: the hub's and one per drop-off structure.
 func crushers() -> Array:
-	var out: Array = [g.industry.HUB_CRUSHER]
+	var out: Array = [g.industry.HUB_CRUSHER] if centre_kind() == "hub" else []
 	for b in g.world().structures:
 		if g.db.struct_by_key[b.key].has("dropoff"):
 			out.append(g.industry.crusher_pos(b.p))

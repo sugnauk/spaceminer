@@ -102,9 +102,13 @@ func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 	return d <= spd * dt
 
 ## Nearest drop-off (hub or field structure).
+## Your hub (base or an old outpost), the nearest depot structure, else what
+## sits at the centre: "station" (trade station: fuel, no ore drop) or "none".
+## Vehicles still unload at the centre point; their ore ships home.
 func dropoff(w: Dictionary, pos: Vector2) -> Dictionary:
-	var best := {"p": Vector2.ZERO, "key": "hub"}
-	var bd := pos.distance_squared_to(Vector2.ZERO)
+	var kind: String = g.base.hub_kind(int(w.get("planet", g.S.current))) if g.base != null else "hub"
+	var best := {"p": Vector2.ZERO, "key": kind}
+	var bd := pos.distance_squared_to(Vector2.ZERO) if kind == "hub" else INF
 	for b in w.structures:
 		if g.db.struct_by_key.get(b.key, {}).has("dropoff"):
 			var d: float = pos.distance_squared_to(b.p)

@@ -6,7 +6,8 @@ var g
 const PATH := "user://beltbreaker.save"
 const SETTINGS := "user://settings.cfg"
 ## 7: the rework (careers, law, locations); saves are written zstd-compressed.
-const VERSION := 7
+## 8: one chosen home base (S.base); old saves keep outposts where they built.
+const VERSION := 8
 const OFFLINE_CAP := 8.0 * 3600.0
 var offline_report := {}
 

@@ -48,6 +48,7 @@ const Plots = preload("res://src/plots.gd")
 const Salvage = preload("res://src/salvage.gd")
 const Explore = preload("res://src/explore.gd")
 const Merc = preload("res://src/merc.gd")
+const Base = preload("res://src/base.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -68,6 +69,7 @@ var plots
 var salvage
 var explore
 var merc
+var base
 var rocks
 var ship
 var fleet
@@ -239,6 +241,8 @@ func _ready():
 	merc = Merc.new(self)
 	stores.register(merc)
 	merc.connect_bus()
+	base = Base.new(self)
+	stores.register(base)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -319,6 +323,8 @@ func _ready():
 	var begin := func():
 		if not report.is_empty():
 			ui.show_offline(report)
+		if not loaded and not smoke and not base.chosen():
+			ui.choose_base()
 		if not smoke:
 			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
 	# title screen at launch (dev flags skip it unless --title is given)
@@ -1137,8 +1143,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		ship.autopilot = false
 	if ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
-		var base: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
-		var dest: Vector2 = base if waypoint == null else waypoint
+		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
+		var dest: Vector2 = dock_p if waypoint == null else waypoint
 		var d: float = S.player.distance_to(dest)
 		input_dir = S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0) if d > 20.0 else Vector2.ZERO
 		if d <= 20.0:
@@ -1164,6 +1170,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	salvage.step(dt, trigger, fuel.at_station())
 	explore.step(dt, fuel.at_station())
 	merc.step(dt)
+	base.step(dt, unload)
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)

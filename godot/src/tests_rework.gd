@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 7, "save version 7")
+	ok(g.saver.VERSION == 8, "save version 8")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -89,7 +89,8 @@ func test_fixtures():
 		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
 		g.S = g.saver.migrate(s)
 		g.rebuild_all()
-		ok(int(g.S.version) == 7, "fixture %s migrates to v7" % name)
+		ok(int(g.S.version) == 8, "fixture %s migrates to v8" % name)
+		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
 		ok(float(g.S.credits) == credits, "fixture %s keeps its credits" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
 		var units2 := 0

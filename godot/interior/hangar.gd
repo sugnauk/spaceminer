@@ -447,29 +447,42 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	return view_rect.grow(r).has_point(q)
 
 ## Hulls are modelled at flight scale; blow each up to fill a bay (its
-## length runs north-south, at most 12 tiles long and 7.5 wide).
+## length runs north-south, at most 12 tiles long and 7.5 wide), but never
+## taller or wider than the space door's opening, so it fits through.
 func fit_scale(m: String) -> float:
 	var s = vox.sprite(m)
 	if s == null:
 		return 1.0
-	return minf(minf(12.0 * T / (float(s.w) * V), 7.5 * T / (float(s.h) * V)), 4.0)
+	var k := minf(minf(12.0 * T / (float(s.w) * V), 7.5 * T / (float(s.h) * V)), 4.0)
+	k = minf(k, DOOR_FIT_H / (float(s.get("depth", 16)) * V))
+	return minf(k, DOOR_FIT_W / (float(s.h) * V))
 
-## A whole hull on a bay: k = 0 parked, 1 gone out through the door.
+## The space door: drawn at DOOR_SCALE, its opening is 112 x 29 voxels.
+const DOOR_SCALE := 1.3
+const DOOR_FIT_H := 29.0 * V * DOOR_SCALE - HOVER_Z - 6.0
+const DOOR_FIT_W := 112.0 * V * DOOR_SCALE - 16.0
+const HOVER_Z := 6.0
+
+## A whole hull on a bay: k = 0 parked, 1 gone out through the door. It
+## lifts just off the deck, slides north at the height of the door opening,
+## and passes behind the door frame into the atmosphere field.
 func draw_hull(v, m: String, b: int, k: float, sc := 1.0):
 	var c := bay_centre(b) + Vector2(0, 0.5 * T)
-	var slide := smoothstep(0.35, 1.0, k)
+	var slide := smoothstep(0.3, 1.0, k)
 	var p := c + Vector2(0, -slide * 14.0 * T)
-	var z := lerpf(6.0, 70.0, smoothstep(0.0, 0.4, k))
+	var z := lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k))
 	if k > 0.0:
 		for ex in [-1.6, 1.6]:
-			v.add_light(p + Vector2(ex * T, 6.5 * T), z, 110.0, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
+			v.add_light(p + Vector2(ex * T, 6.5 * T), z + 10.0, 110.0, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
+	# once the hull is in the doorway the frame and field draw over it
+	var order: float = c.y + 8.0 * T if p.y > 1.5 * T else -10.0
 	if visible_at(p, 280.0, z) and p.y > -6.0 * T:
-		v.put(m, p, -PI * 0.5, fit_scale(m) * sc, Color(0, 0, 0, 1), z, c.y + 8.0 * T)
+		v.put(m, p, -PI * 0.5, fit_scale(m) * minf(sc, 1.0), Color(0, 0, 0, 1), z, order)
 
 func draw_room(v):
 	for b in range(BAYS):
 		var c := bay_centre(b)
-		v.put("vx_int_bay_door" if door_open(b) else "vx_int_bay_door_shut", Vector2(c.x, -4.5), 0.0, 1.0, tint(SLOT), 0.0, -4.5)
+		v.put("vx_int_bay_door" if door_open(b) else "vx_int_bay_door_shut", Vector2(c.x, -4.5), 0.0, DOOR_SCALE, tint(SLOT), 0.0, -4.5)
 		if door_open(b):
 			v.add_light(Vector2(c.x, 6.0), 30.0, 160.0, Color(0.4, 0.75, 1.0), 0.9)
 	for pr in props:

@@ -181,6 +181,8 @@ const DROP_R_FIELD := 110.0
 const DROP_R_GRINDER := 130.0
 
 func in_drop_zone(home: Dictionary, p: Vector2) -> bool:
+	if str(home.key) == "station" or str(home.key) == "none":
+		return false
 	var r := DROP_R_HUB if str(home.key) == "hub" else DROP_R_FIELD
 	return p.distance_to(home.p) < r or p.distance_to(crusher_pos(home.p)) < DROP_R_GRINDER
 

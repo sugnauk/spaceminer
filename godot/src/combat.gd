@@ -337,6 +337,8 @@ func hit(wi: int, s: Dictionary, amt: float) -> bool:
 func destroy(wi: int, s: Dictionary):
 	var w: Dictionary = g.S.worlds[wi]
 	w.warships.erase(s)
+	if s.get("hauler", false) and g.get("base") != null:
+		g.base.on_lost(s)
 	if not w.has("wrecks"):
 		w.wrecks = []
 	if str(s.cls) != "pdturret":
