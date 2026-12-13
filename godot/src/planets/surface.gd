@@ -501,7 +501,7 @@ func step_npcs(dt: float):
 			var np := move(n.p, d.normalized() * NPC_SPEED * dt, 6.0)
 			n.moving = np.distance_to(n.p) > 0.01
 			n.walk = float(n.walk) + np.distance_to(n.p)
-			n.face = d.angle()
+			n.face = Gait.turn(float(n.face), d.angle(), dt, 10.0)
 			n.p = np
 			if not n.moving:
 				n.to = n.p
@@ -878,7 +878,7 @@ func draw_room(v):
 	for n in npcs:
 		if visible_at(n.p, 30.0):
 			var base := str(n.model)
-			var nm2 := base + ("_walk0" if int(float(n.walk) / 9.0) % 2 == 0 else "_walk1") if n.moving and base != "vx_chr_crew" else (base + "_idle" if base != "vx_chr_crew" else base)
+			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving and base != "vx_chr_crew" else (base + "_idle" if base != "vx_chr_crew" else base)
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
 	if not crew.is_empty():
 		v.put("vx_chr_crew", crew.p, crew.face, 1.0, Color(0, 0, 0, 1), ground_lift(crew.p), crew.p.y + 0.1)
@@ -888,8 +888,8 @@ func draw_room(v):
 	if not dead:
 		var pose := "aim"
 		if player.moving and float(player.roll) <= 0.0:
-			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
-		var lift := ground_lift(player.p)
+			pose = Gait.pose(float(player.walk), true)
+		var lift := ground_lift(player.p) + Gait.bounce(float(player.walk), pose != "aim", 0.6)
 		if float(player.roll) > 0.0:
 			lift += sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
