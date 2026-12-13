@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.27.1 (2026-12-13)
+
+- The on-foot camera is a little more top-down (55° instead of 65°) in stations, hangars, ship interiors, derelicts and your home base. Flight is unchanged.
+
 ## v0.27.0 (2026-12-13)
 
 - New Records window (the RECORDS button on the command bar, F4, the pad quick menu, or the Wristlink on foot) with two pages: Codex and Achievements.

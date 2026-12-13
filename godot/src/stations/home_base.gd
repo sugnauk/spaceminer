@@ -1,7 +1,7 @@
 extends Node2D
 ## Your walkable home base (v0.25, tickets #88 #93). The modules you've built
 ## (src/careers/home.gd) laid out on their grid, each one a room, with doors
-## between neighbours and corridors where you've built them. Same fixed 65°
+## between neighbours and corridors where you've built them. Same fixed 55°
 ## camera and voxel shader as the high street (exchange.gd). Static floors
 ## are baked once per room (Voxel.Baked); walls, furniture and people are
 ## drawn live, and only on screen.
@@ -41,7 +41,7 @@ const T := 24.0
 const V := 1.5
 const CW := Home.CW
 const CH := Home.CH
-var VIEW_DEG := 65.0
+var VIEW_DEG := 55.0
 var ZOOM := 2.9
 const SPEED := 104.0
 const REACH := 28.0
