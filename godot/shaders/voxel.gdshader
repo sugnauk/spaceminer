@@ -238,8 +238,11 @@ void fragment() {
 		if (atlas) li = li % 64;
 		if (atlas && li >= 48 && (mat == 3 || mat == 4))
 			albedo = texelFetch(tints, ivec2(li, 0), 0).rgb * (mat == 4 ? 0.74 : 1.0);
-		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo)
-		if (atlas && (mat == 12 || mat == 13 || (mat >= 98 && mat <= 100))) {
+		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
+		// and the faction halo / ring pairs 108..113)
+		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;
+		bool fhalo = mat >= 108 && mat <= 113 && mat % 2 == 0;
+		if (atlas && (mat == 12 || mat == 13 || (mat >= 98 && mat <= 100) || fring || fhalo)) {
 			float ph = hash(vec2(c) + 7.0);
 			if (eng == 0) {
 				// running: a quick per-voxel flicker so the bore shimmers
@@ -250,8 +253,8 @@ void fragment() {
 				float br = 0.75 + 0.25 * sin(TIME * 1.7 + ph * 0.6);
 				if (mat == 98) { emit = 1.1 * br; }
 				else if (mat == 12) { albedo = vec3(0.22, 0.5, 0.85); emit = 0.55 * br; }
-				else if (mat == 99) { albedo = vec3(0.95, 0.42, 0.16); emit = 0.42 * (0.85 + 0.15 * br); }
-				else if (mat == 100) { albedo = vec3(0.4, 0.16, 0.08); emit = 0.28; }
+				else if (mat == 99 || fring) { albedo = vec3(0.95, 0.42, 0.16); emit = 0.42 * (0.85 + 0.15 * br); }
+				else if (mat == 100 || fhalo) { albedo = vec3(0.4, 0.16, 0.08); emit = 0.28; }
 				else { albedo = vec3(0.17, 0.19, 0.23); emit = 0.04; }
 			} else {
 				albedo = mat == 98 ? vec3(0.3, 0.32, 0.36) : vec3(0.12, 0.13, 0.16);

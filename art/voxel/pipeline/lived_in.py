@@ -43,6 +43,27 @@ BRAND = {
     "wraith": "umbra", "ghostrunner": "umbra", "nightjar": "umbra", "vesper": "umbra",
 }
 
+# the older fleets (v0.28 scope): faction warships and the player's fleet
+# units take their wear from the faction, by name prefix
+PREFIX = {"vx_war_": "navy", "vx_rust_": "rust", "vx_vharr_": "vharr", "vx_concord_": "concord",
+          "vx_unit_": "fleet"}
+SKIP = {"vx_war_pdturret", "vx_unit_crusher", "vx_unit_platform", "vx_unit_refinery",
+        "vx_rust_outpost", "vx_rust_shipyard", "vx_vharr_outpost", "vx_vharr_shipyard",
+        "vx_concord_outpost", "vx_concord_shipyard"}
+
+
+def brand_of(name):
+    """Wear profile for a model name, or None for models the pass skips."""
+    if name in SKIP:
+        return None
+    if name.startswith("vx_ship_"):
+        return BRAND.get(name[8:], "wartech")
+    for pre, b in PREFIX.items():
+        if name.startswith(pre):
+            return b
+    return None
+
+
 # paint -> (alternate panel shade, what shows through a chip)
 PAINT = {
     "opt_yellow": ("opt_yellow2", "opt_iron"), "opt_yellow2": ("opt_yellow", "opt_iron"),
@@ -57,6 +78,11 @@ PAINT = {
     "white": ("white2", "steel"), "white2": ("white", "steel"),
     "gunmetal": ("gunmetal2", "steel"), "gunmetal2": ("gunmetal", "steel"),
     "orange": ("orange2", "bare_metal"), "orange2": ("orange", "bare_metal"),
+    "olive": ("olive2", "rusty"), "olive2": ("olive", "rusty"),
+    "ochre": ("ochre2", "rusty"), "ochre2": ("ochre", "rusty"),
+    "rusty": ("rust2", "dark"),
+    "red": ("red2", "gunmetal2"), "red2": ("red", "gunmetal2"),
+    "ivory": ("ivory2", "steel"), "ivory2": ("ivory", "steel"),
 }
 
 # how hard each brand is worn, and which fittings it carries
@@ -76,6 +102,22 @@ PROFILE = {
     "corvane": dict(seam="corv_navy2", panels=0.06, chips=0.008, wall_chips=0.0, soot=0.35, streaks=0.12, rust=0.0,
                     greebles=0.6, kinds=("hatch", "bump", "antenna", "goldcap", "lamp", "number"),
                     lamp="lamp_white", stencil="corv_gold", trim_metal="corv_gold2"),
+    # older fleets
+    "navy": dict(seam="gunmetal2", panels=0.08, chips=0.03, wall_chips=0.015, soot=0.5, streaks=0.3, rust=0.0,
+                 greebles=0.8, kinds=("hatch", "vent", "bump", "number", "antenna", "cap", "lamp"),
+                 lamp="lamp_amber", stencil="stencil", trim_metal="gunmetal2"),
+    "fleet": dict(seam="dark", panels=0.12, chips=0.06, wall_chips=0.03, soot=0.6, streaks=0.7, rust=0.25,
+                  greebles=0.9, kinds=("hatch", "vent", "cap", "ring", "hazard", "number", "lamp", "antenna"),
+                  lamp="lamp_amber", stencil="stencil", trim_metal="steel2"),
+    "rust": dict(seam="dark", panels=0.2, chips=0.12, wall_chips=0.06, soot=0.85, streaks=1.0, rust=0.7,
+                 greebles=1.0, kinds=("hatch", "vent", "cap", "antenna", "hazard", "ring", "lamp", "kills"),
+                 lamp="green_glow", stencil="ochre", trim_metal="rusty"),
+    "vharr": dict(seam="red_dark", panels=0.1, chips=0.02, wall_chips=0.01, soot=0.5, streaks=0.15, rust=0.0,
+                  greebles=0.6, kinds=("vent", "bump", "antenna", "lamp", "kills"),
+                  lamp="red_glow", stencil="red_dark", trim_metal="gunmetal2"),
+    "concord": dict(seam="ivory2", panels=0.05, chips=0.0, wall_chips=0.0, soot=0.3, streaks=0.06, rust=0.0,
+                    greebles=0.55, kinds=("hatch", "bump", "goldcap", "lamp", "antenna", "number"),
+                    lamp="teal_glow", stencil="gold", trim_metal="gold2"),
     "umbra": dict(seam="umbra_black2", panels=0.14, chips=0.0, wall_chips=0.0, soot=0.0, streaks=0.0, rust=0.0,
                   greebles=0.0, kinds=(), lamp=None, stencil=None, trim_metal="umbra_black2"),
 }
@@ -89,7 +131,7 @@ class _Ctx:
     def __init__(self, m, name):
         self.m = m
         self.key = name.replace("vx_ship_", "")
-        self.brand = BRAND.get(self.key, "wartech")
+        self.brand = brand_of(name)
         self.p = PROFILE[self.brand]
         self.rng = np.random.default_rng(zlib.crc32(name.encode()))
         self.paint_ids = _ids(PAINT)
@@ -364,7 +406,7 @@ def _place(c, kind, i, j):
         # kill marks: a row of short red / white ticks
         for a in range(4):
             if a % 2 == 0:
-                _top(c, i + a, j, "stencil" if base != V.M["war_red"] else "dark")
+                _top(c, i + a, j, p["stencil"] if base != V.M["war_red"] else "dark")
             else:
                 _top(c, i + a, j, "war_red" if base != V.M["war_red"] else "stencil")
     elif kind == "stripe":
@@ -410,7 +452,10 @@ def greebles(c):
 
 
 def finish(m, name):
-    """Run the whole lived-in pass on hull model m (exported as `name`)."""
+    """Run the whole lived-in pass on hull model m (exported as `name`).
+    Models with no wear profile (stations, turrets, yards) pass unchanged."""
+    if brand_of(name) is None:
+        return m
     c = _Ctx(m, name)
     greebles(c)
     c.refresh()

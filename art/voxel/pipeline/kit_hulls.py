@@ -78,7 +78,7 @@ def windows(m, x0, x1, yrow, lit="window_dim", hot="window", frame="dark", step=
 
 
 def bell(m, x0, y, zc, r, length=4, housing="gunmetal", rim="engine_rim", lip="gunmetal2",
-         glow=("engine_halo", "engine_ring", "engine", "engine_hot"), tint=True):
+         glow=("engine_halo", "engine_ring", "engine", "engine_hot"), tint=True, band=("steel2", "steel")):
     """Thruster bell facing -x, rear face at x0, with real depth: a lipped
     mouth opens into a bore 2-3 voxels deep whose walls go from soot at the
     mouth to a glowing rim deep inside, ending in layered glow (halo, bright
@@ -96,9 +96,9 @@ def bell(m, x0, y, zc, r, length=4, housing="gunmetal", rim="engine_rim", lip="g
     notch = np.mod(np.floor((a + np.pi) / (np.pi / 4)), 2) == 0
     for bx in ([0.55] if length < 4 else [0.4, 0.75]):
         xb = x0 + 1.0 + length * bx
-        band = (xg > xb - 0.5) & (xg < xb + 0.5) & (rr <= r + 0.8) & (rr > r - 0.5)
-        m.fill(band & ~notch, "steel2")
-        m.fill(band & notch, "steel")
+        rib = (xg > xb - 0.5) & (xg < xb + 0.5) & (rr <= r + 0.8) & (rr > r - 0.5)
+        m.fill(rib & ~notch, band[0])
+        m.fill(rib & notch, band[1])
     # heat tint on the housing just ahead of the lip
     if tint:
         shell = (xg > x0 + 1.0) & (xg < x0 + 2.0) & (rr > r - 0.2) & (rr <= r + 0.5)
@@ -109,8 +109,9 @@ def bell(m, x0, y, zc, r, length=4, housing="gunmetal", rim="engine_rim", lip="g
     # nozzle petals (alternating bright and dark flaps)
     m.cylinder((x0, y, zc), r + 0.2, 1.1, "x", lip)
     # the bore
-    rb = max(r - 0.75, 0.9)
-    depth = 1 if r < 1.8 else (2 if r < 3.0 else 3)
+    small = r < 2.6                      # small bells: shallow, mostly glow
+    rb = max(r - (0.5 if small else 0.75), 0.9)
+    depth = 1 if small else (2 if r < 3.4 else 3)
     depth = int(min(depth, max(length - 1, 1)))
     xin = (xg > x0) & (xg < x0 + depth)
     m.fill(xin & (rr < rb), "empty")
@@ -118,15 +119,15 @@ def bell(m, x0, y, zc, r, length=4, housing="gunmetal", rim="engine_rim", lip="g
     m.fill(wall & (xg < x0 + 1.0), "soot", only_solid=True)
     if depth > 1:
         m.fill(wall & (xg > x0 + 1.0), rim, only_solid=True)
-    if r >= 2.0:
+    if not small:
         petals = np.mod(np.floor((a + np.pi) / (np.pi / (6 if r < 3.5 else 8))), 2) == 0
         edge = (xg > x0) & (xg < x0 + 1.0) & (rr > r - 0.5) & (rr <= r + 0.2)
         m.fill(edge & petals, "bare_metal", only_solid=True)
     # layered glow at the bottom of the bore
     back = (xg > x0 + depth) & (xg < x0 + depth + 1.0)
     m.fill(back & (rr < rb), halo)
-    m.fill(back & (rr < rb * 0.8), ring_)
-    m.fill(back & (rr < max(rb * 0.42, 0.6)), core)
+    m.fill(back & (rr < rb * (0.92 if small else 0.8)), ring_)
+    m.fill(back & (rr < max(rb * (0.55 if small else 0.42), 0.6)), core)
     m.fill(back & (rr < max(min(rb * 0.2, 1.0), 0.5)), hot)
     if r >= 3.2 and depth >= 2:
         # centre plug: dark spike from the back plate toward the mouth, hot tip

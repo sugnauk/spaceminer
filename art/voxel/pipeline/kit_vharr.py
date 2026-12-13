@@ -204,18 +204,10 @@ def wall_bands(m, x0, x1, rows, mat, only=("gunmetal2",), every=1, sides=(1, -1)
 
 
 def thruster(m, x0, y, zc, r, length=5, housing="gunmetal2", band="red2"):
-    """Red thruster bell facing -x, rear face at x0, one engine anchor."""
-    m.cylinder((x0 + 1.0, y, zc), r + 0.45, length, "x", housing)
-    m.cylinder((x0 + 1.0 + length * 0.55, y, zc), r + 0.8, 1.0, "x", band)
-    m.cylinder((x0, y, zc), r + 0.2, 1.1, "x", "dark")
-    m.cylinder((x0, y, zc), r - 0.5, 1.1, "x", "red_dark")
-    m.cylinder((x0, y, zc), r - 1.1, 1.1, "x", "red_glow_dim")
-    m.cylinder((x0, y, zc), max(r - 2.0, 0.7), 1.1, "x", "red_glow")
-    x, yy = m.xy()
-    mouth = (x > x0) & (x < x0 + 2.0) & (np.abs(yy - y) < r - 0.9)
-    K.cut_above(m, mouth, int(zc + r - 1.6))
-    m.paint_top(mouth, "red_glow_dim")
-    m.paint_top(mouth & (x < x0 + 1.0) & (np.abs(yy - y) < max(r - 2.0, 0.9)), "red_glow")
+    """Red thruster bell facing -x, rear face at x0, one engine anchor: the
+    deep kit_hulls bell with a black lip, red ribs and layered red glow."""
+    H.bell(m, x0, y, zc, r, length=length, housing=housing, rim="red_dark", lip="dark",
+           glow=("vharr_halo", "vharr_ring", "red_glow", "engine_hot"), band=(band, "red"), tint=False)
     m.anchor("engine", x0, y)
 
 
