@@ -203,6 +203,8 @@ func draw_world(node):
 		g.travel_events.draw(self, wi)
 	g.explore.draw(self, wi)
 	g.jobs.draw(self, wi)
+	if g.get("marks") != null:
+		g.marks.draw_world(self, wi)
 	if g.get("landing") != null:
 		g.landing.draw(self, wi)
 	draw_labels(w, wi)

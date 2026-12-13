@@ -139,14 +139,41 @@ func _draw():
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
 		draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0)
-	# active job sites: filled squares, edge pips when off the map
-	for js in g.jobs.map_sites(wi):
+	# active jobs (every board): diamonds, edge pips when off the map; the
+	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
+	var MM = preload("res://src/ui/mission_marks.gd")
+	var tk: String = g.marks.tracked_key()
+	var mk := maxf(1.0, size.x / 176.0)     # the Local tab shows this map much bigger
+	var tr: Dictionary = {}
+	for js in g.marks.on_planet(wi):
+		if js.p == null:
+			continue
+		if str(js.key) == tk:
+			tr = js
+			continue
 		var jq := to_map(js.p)
 		var jc: Color = js.col
 		if not inside(jq):
 			jq = c + (jq - c).normalized() * (R - 5.0)
 			jc.a = 0.6
-		draw_rect(Rect2(jq - Vector2(2.5, 2.5), Vector2(5, 5)), jc)
+		MM.diamond(self, jq, 3.5 * mk, jc, true, 1.0)
+	if not tr.is_empty():
+		var tq := to_map(tr.p)
+		var pl := to_map(g.S.player)
+		var off := not inside(tq)
+		if off:
+			tq = c + (tq - c).normalized() * (R - 6.0)
+		if inside(pl):
+			draw_line(pl, tq, Color(MM.MISSION, 0.35), 1.0)
+		var pulse := 1.0 + 0.5 * sin(g.time * 5.0)
+		MM.diamond(self, tq, (5.0 + pulse) * mk, Color(MM.MISSION, 0.75 if off else 1.0), false, 1.5)
+		MM.diamond(self, tq, 2.0 * mk, MM.MISSION, true, 1.0)
+	else:
+		var tt: Dictionary = g.marks.tracked()
+		if not tt.is_empty() and int(tt.wi) != wi:
+			# tracked job on another planet: say where along the bottom of the disc
+			var nm := str(g.db.planets[int(tt.wi)].name).to_upper()
+			draw_string(g.ui.ui_bold, Vector2(0, size.y - 18), "MISSION: " + nm, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(MM.MISSION, 0.9))
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
 		draw_arc(wp, 4.0, 0, TAU, 10, Color("#ffe08a"), 1.5)

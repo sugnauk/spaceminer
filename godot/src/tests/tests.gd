@@ -129,6 +129,10 @@ func run():
 	for s in (mis.suites() if not only_old and not planets_only else []):
 		fresh()
 		s.call()
+	var marks = preload("res://src/tests/tests_marks.gd").new(self)    # v0.55 missions on the maps
+	for s in (marks.suites() if not only_old and not planets_only else []):
+		fresh()
+		s.call()
 	var flag = preload("res://src/tests/tests_flagship.gd").new(self)    # v0.47 capitals as mobile bases
 	for s in (flag.suites() if not only_old else []):
 		fresh()
