@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.42.0 (2026-12-13)
+
+- Ship interiors and the home base get wall fittings too: vents, lamps, cable runs, signs, pipes, screens and access panels on ship hull partitions and the base's room walls, sized to the lower walls.
+- Calmer floors everywhere: tile seams are now soft flush lines instead of dark grooves, raised plates, chips and grit are much rarer, feature tiles (hatches, vents, cables) appear far less often, and the hangar deck is a plain heavy plate without the raised tread. Floors now sit quietly under the characters, ships and props.
+
 ## v0.41.0 (2026-12-13)
 
 - Way more armour: 18 full space suits, each a helmet, core and legs you can mix and match across sets. Light, medium and heavy classes, three tiers of each, two makers per tier (Optimus, Rustbanner, Helix, Concord, Umbra, Corvane, Atlas, WarTech, Vharr).
