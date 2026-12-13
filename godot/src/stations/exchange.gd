@@ -1114,7 +1114,9 @@ func interact():
 			g.notify(str(inf0.lock), Color("#ff8a4a"))
 			panel.nope(d)
 			return
-		open_modal(CharPanels.Missions.new(g, self, str(d.item.key)))
+		# v0.28: the Contract Hub and Back Room counters are the Wristlink's
+		# Contracts app, filtered (one list for every job)
+		g.ui.open("c_backroom" if str(d.item.key) == "illegal" else "c_onfoot")
 		return
 	var inf: Dictionary = items.info(d.item)
 	if (str(inf.lock) != "" and not (inf.owned and str(inf.lock) == "")) or inf.get("short", false):

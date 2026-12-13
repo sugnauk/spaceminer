@@ -23,6 +23,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const SuitHud := preload("res://src/ui/suit_hud.gd")
 
 const T := 24.0
 const V := 1.5
@@ -94,6 +95,8 @@ var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
 var hurt_flash := 0.0
+var suit                          # the Suit HUD (src/ui/suit_hud.gd)
+var suit_t := 1.0
 var free_later := true            # scenes: we leave from inside our own calls
 
 func setup(game, o := {}):
@@ -132,6 +135,8 @@ func setup(game, o := {}):
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(draw_hud)
 	add_child(hud)
+	suit = SuitHud.new(g)
+	hud.add_child(suit)
 	player.hp = g.personal.max_hp()
 	# injuries from an earlier site carry over until a med bay patches you up
 	if g.get("roles") != null:
@@ -373,6 +378,10 @@ func _process(dt: float):
 	vox.queue_redraw()
 	fx_node.queue_redraw()
 	hud.queue_redraw()
+	suit_t += dt
+	if suit_t >= 0.1:
+		suit_t = 0.0
+		feed_suit()
 
 func mouse_room() -> Vector2:
 	var m := get_viewport().get_mouse_position()
@@ -394,7 +403,7 @@ func step_player(dt: float):
 	var stick: Vector2 = g.controls.aim_vector()
 	if stick.length() > 0.2:
 		aim = stick.normalized()
-	elif not g.smoke and g.controls.device != "pad":
+	elif not g.smoke and g.controls.device != "pad" and not g.touch:
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
@@ -413,7 +422,7 @@ func step_player(dt: float):
 		elif g.controls.device == "pad" and stick.length() <= 0.2 and dir.length() > 0.1:
 			aim = dir.normalized()
 		player.face = aim.angle()
-		if Input.is_action_pressed("fire") and not g.smoke and not g.controls.ui_captures_any():
+		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
 			fire()
 	player.p = p
 
@@ -1074,33 +1083,43 @@ func draw_ally_fx(lift: Vector2):
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(a.hp) / float(a.max_hp), 2.5)), Color(0.4, 0.9, 1.0))
 
-func draw_hud():
-	var UI = g.ui
-	var font: Font = UI.ui_bold if UI.get("ui_bold") != null else ThemeDB.fallback_font
-	var vs := get_viewport_rect().size
-	# top: contract and objective
-	hud.draw_string(font, Vector2(20, 30), str(mission.name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	hud.draw_string(font, Vector2(20, 50), objective_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#ffcf4a") if objective.done else Color("#a7e2d6"))
-	# bottom left: health, shield, gun
-	var x := 20.0
-	var y := vs.y - 70.0
-	var mh: float = g.personal.max_hp()
-	hud.draw_rect(Rect2(x, y, 220, 12), Color(0, 0, 0, 0.6))
-	hud.draw_rect(Rect2(x, y, 220.0 * clampf(float(player.hp) / mh, 0.0, 1.0), 12), Color("#ff5a4a"))
-	hud.draw_string(font, Vector2(x + 4, y + 10), "HP %d / %d" % [int(player.hp), int(mh)], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
-	var ms: float = g.personal.max_shield()
-	if ms > 0.0:
-		hud.draw_rect(Rect2(x, y - 10, 220, 6), Color(0, 0, 0, 0.6))
-		hud.draw_rect(Rect2(x, y - 10, 220.0 * float(player.shield) / ms, 6), Color("#4ac8ff"))
+## The Suit HUD's combat block: contract and objective top-left, vitals
+## bottom-left, gun and ammo bottom-right, squad line, the world prompt.
+func feed_suit():
+	if suit == null:
+		return
+	suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.get("site", "Derelict")), "weapons free" if not bool(mission.get("illegal", false)) else "illegal boarding"])
+	suit.set_objective("CONTRACT", [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]])
 	var gd: Dictionary = g.personal.gun()
-	var rc: Color = Color(g.personal.RARITY_COL[int(gd.get("r", 0))])
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
-	hud.draw_string(font, Vector2(x, y + 32), "%s   %s" % [g.personal.gun_name(gd), ammo], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rc)
-	hud.draw_string(font, Vector2(x, y + 50), ("Health shots %d  ·  " % int(g.personal.st().medpens)) + g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns")), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
+	var squad := ""
 	if not allies.is_empty():
-		hud.draw_string(font, Vector2(20, 68), "Crew %d/%d standing" % [allies.size() - downed(), allies.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8fd8ff") if downed() == 0 else Color("#ffb347"))
-	if prompt != "":
-		hud.draw_string(font, Vector2(vs.x * 0.5 - 140, vs.y * 0.5 + 70), prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
+	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
+		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
+		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
+	var at = null
+	if near is Dictionary:
+		var np: Vector2 = player.p
+		match str(near.kind):
+			"revive":
+				np = near.a.p
+			"exit":
+				np = exit_p
+			"crate":
+				np = near.c.p
+			"objective":
+				np = objective.p
+			"crew":
+				np = crew.p
+		at = world.position + (np - Vector2(0, 30.0)) * world.scale
+	suit.set_prompt(prompt, at)
+
+## World-space marks only: the crosshair and the hurt flash. Every readout
+## is on the Suit HUD (feed_suit).
+func draw_hud():
+	var vs := get_viewport_rect().size
 	# crosshair
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)

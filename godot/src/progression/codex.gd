@@ -67,7 +67,7 @@ func connect_bus():
 ## The rebindable hotkey (called once controls exist).
 func register_controls():
 	if g.get("controls") != null:
-		g.controls.register("win_codex", "Records: codex and achievements", "Menus and windows", "global", [KEY_F4], [], {"pad": "quick"})
+		g.controls.register("win_codex", "Records: codex and achievements", "Menus and windows", "global", [KEY_F4], [], {"pad": "wristlink"})
 
 # ------------------------------------------------------------------ store
 
@@ -474,20 +474,14 @@ func _process(dt: float):
 
 # ----------------------------------------------------------------------- ui
 
-## Open the records window on a page ("codex" or "achievements"): the command
-## window in space, the Wristlink overlay on foot.
+## Open the Records app on a page ("codex" or "achievements"): the
+## Wristlink hub, in space and on foot alike (v0.28).
 func open_ui(page := "codex"):
 	if g.get("ui") == null or g.S.is_empty():
 		return
-	if g.get("wristlink") != null and g.wristlink.on_foot():
-		g.wristlink.open_records(page)
-	else:
-		g.ui.open(page)
+	g.ui.open(page)
 
 func toggle_ui(page := "codex"):
 	if g.get("ui") == null:
 		return
-	if g.get("wristlink") != null and g.wristlink.on_foot():
-		g.wristlink.open_records(page, true)
-	else:
-		g.ui.toggle(page)
+	g.ui.toggle(page)
