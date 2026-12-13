@@ -497,22 +497,15 @@ func beam_color() -> Color:
 		return Color("#ffd27a")
 	return Color(BEAM_COLORS.get(str(st.kind), "#a1ffe1"))
 
-func muzzles() -> Array:
-	return g.drawer.anchors(g.db.hull(int(g.S.hull_id)).key, "W")
-
 func muzzle_world(i: int) -> Vector2:
 	if g.mfx != null and g.mfx.active():
 		return g.mfx.tip(i)
-	var m: Array = muzzles()
 	var S: Dictionary = g.S
 	if g.vworld and g.vworld.has_hull():
 		var vm: Array = g.vworld.layer.anchor(g.vworld.hull_name(), "muzzle", S.player, float(S.facing), g.vworld.hull_scale())
 		if not vm.is_empty():
 			return vm[i % vm.size()]
-	if m.is_empty():
-		return S.player
-	var a: Vector2 = m[i % m.size()]
-	return S.player + (a * g.drawer.PX).rotated(float(S.facing))
+	return S.player + Vector2.from_angle(float(S.facing)) * 10.0
 
 ## Select a target: mouse aim or the nearest rock (sticky).
 func pick_target(aim: bool, mouse: Vector2) -> Dictionary:

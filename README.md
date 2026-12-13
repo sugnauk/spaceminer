@@ -3,7 +3,6 @@
 A top-down voxel space career game, built in Godot 4.8. Fly your own ship across five open star systems and beyond, and make a living however you like: mine and run an automated mining operation, trade between stations, salvage derelicts, chart uncharted systems, or hunt bounties and turn pirate. There is a crime stat with police and a prison, so every choice has consequences.
 
 **Play in the browser:** https://sugnauk.github.io/spaceminer/
-The original HTML5 version is still available at https://sugnauk.github.io/spaceminer/classic/
 
 To check which build you are playing, look at the welcome notice in the bottom-left when the game loads, or open the menu (Esc). It shows the version and the commit and date of the deploy, for example `v0.5.0 • build 1a2b3c4 (2026-12-11)`. If it still shows an older build after an update, refresh the page; GitHub Pages can cache the old files for a few minutes.
 
@@ -26,10 +25,11 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
+| F3 | Leave the pilot seat and walk your ship (on autopilot or parked); sit back down to fly |
 | Tab (pad View) | Wristlink: every screen in one hub, in space and on foot. Ten apps: Home, Contracts, Map, Inventory, Ship, Corp, Standing, Market, Craft, Records. 1-0 jump to an app, Q / E step through the tabs (pad: LB/RB app, LT/RT tab) |
 | M · I · J · F4 | Map (pad Y on foot) · Inventory · Contracts (every job in one list) · Records |
-| U · B · N · T · K · H · C · Y · L · Z · G · X | Deep links into the Wristlink in flight: Loadout, Hangar, Fleet, Research, Market, Standing, Colonies, Goals, Racing, Space board, Galaxy, Craft. Industry and Military are in the Corp app |
-| L | Drone racing (a station event: dock, buy a racing drone, launch into a race) |
+| U · B · N · T · K · H · C · Y · Z · G · X | Deep links into the Wristlink in flight: Loadout, Hangar, Fleet, Research, Market, Standing, Colonies, Goals, Space board, Galaxy, Craft. Industry and Military are in the Corp app |
+| L | Land on a planet or take off (in a descent corridor, or pick a site on Map > Landing) |
 | 1 · 2 · 3 · 4 | Power to weapons · shields · engines · balance |
 | 5 · 6 | Fire a missile (once the lock ring turns red) · drop flares |
 | 7 | Weapons free (lets you fire on lawful ships, which is a crime) |
@@ -53,7 +53,7 @@ Touch controls appear automatically on phones and tablets, or whenever the scree
 | HOME | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Tap open space · tap the minimap | Set a waypoint |
 | Pinch · + / − | Zoom |
-| CMD · MAP · MENU · INFO | Command windows · galaxy map · menu · logistics overlay |
+| WRIST · MAP · MENU · INFO | Wristlink · galaxy map · menu · logistics overlay |
 | FULL | Fullscreen (in the browser; Android also locks landscape) |
 
 Steering and the hold buttons work at the same time, so you can fly with one thumb while mining with the other.
@@ -66,8 +66,9 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 - **Finite belts:** nothing respawns, and ore is never duplicated. Each planet has named multi-layer formations to break open.
 - **Ships:** 20 hulls in five tiers, 66 equipment items in nine slots that also appear on the ship, four saved loadouts, and mastery with five specialisation paths.
 - **Visible cargo:** holds live outside the hull and fill up as you watch. Your ship tows a train of open ore hoppers that grows with your hold, collector drones drag cargo nets that swell, transports pull ore wagons, mining barges carry side skips, refinery ships tow a glowing tank, and capital ships and platforms carry container racks. The lumps are coloured by resource, so you can read a load at a glance.
-- **Drone racing:** a station event. Dock, then press L (or Menu → Drone racing) to buy a small racing drone and launch it into the Shardline Circuit against three faction rival drones. The view switches to a 3D chase camera behind your drone, with the drones and rocks built from the game's voxel models: fly through the hoops placed around the rocks (each refills your boost, each miss adds a second), three laps, prizes for the top three. Fees, drone prices and prizes grow with your corporation's lifetime earnings, so racing stays worth it late in the game. Three hard impacts destroy the drone: you lose it and the entry fee, but nobody gets hurt. Entering and leaving plays a drone uplink handshake in signal static (tune the carrier with A/D while it connects) instead of a loading screen, everything the race loaded is freed when you leave, and your mines, fleets and factories keep running while you race. In a race: A/D steer, W/S climb and dive, Shift boost, Space airbrake, Esc twice to recall the drone; on touch, steer with the left thumb and hold the right side to boost.
+- **Drone racing:** a station event. Dock, then open Racing in the Wristlink (or Menu → Drone racing) to buy a small racing drone and launch it into the Shardline Circuit against three faction rival drones. The view switches to a 3D chase camera behind your drone, with the drones and rocks built from the game's voxel models: fly through the hoops placed around the rocks (each refills your boost, each miss adds a second), three laps, prizes for the top three. Fees, drone prices and prizes grow with your corporation's lifetime earnings, so racing stays worth it late in the game. Three hard impacts destroy the drone: you lose it and the entry fee, but nobody gets hurt. Entering and leaving plays a drone uplink handshake in signal static (tune the carrier with A/D while it connects) instead of a loading screen, everything the race loaded is freed when you leave, and your mines, fleets and factories keep running while you race. In a race: A/D steer, W/S climb and dive, Shift boost, Space airbrake, Esc twice to recall the drone; on touch, steer with the left thumb and hold the right side to boost.
 - **Docking and hangars:** fly into a trade exchange's approach ring and the station grants you one of four hangar bays; the autopilot brings you in while the hangar loads, then your ship glides through the bay's atmosphere field and settles on the clamps. Hulls from the tier 2 haulers up (Nomad, Packhorse and every tier 3+) have a walkable cutaway interior: you start in the pilot seat (E to stand), walk aft past the crafting bench (E opens it) and the cargo bay, whose containers follow how full your hold is, and down the stern ramp. Smaller hulls park whole and you board them at the foot of the bay. The other bays hold traffic that lands and launches, with ground crew on the walkway, and ships fly in and out of the exchange in space. Take the lift to the concourse to shop; the dock gate brings you back down to your bay. To leave, sit in the pilot seat and press Space: the bay door opens and you launch.
+- **Walk your ship and capital ships as mobile bases (v0.47):** on autopilot or parked, F3 gets you up from the seat to walk the interior in space (lockers, armour stands, weapon wall, galley, med station, bench, hold); the autopilot keeps flying and the seat stays locked with hostiles close unless crew are aboard. The XL and X hulls (Leviathan, Bastion, Monarch, Worldbreaker) are capitals: bunks and med beds set where you wake, and a flight deck carries S ships you own (Monarch and Worldbreaker: one M too). Launch one in space and the capital stays parked as a base you can tip ore into; fly back alongside to land aboard.
 - **Fuel:** your ship burns fuel whenever it thrusts (boost burns it three times as fast) and refuels free at the station. Warnings tell you when fuel is low and when you no longer have enough to get home. Run dry and you drift; a rescue tug will tow you home for a big fee (a base charge plus a fifth of your credits). If you can't pay, you go into debt: the HUD shows it in red, nothing can be bought, and your mining and sales pay it off. Later, Orbital refuelling research unlocks a refuelling drone that escorts you and tops you up through a hose, but it carries only 120 fuel and has to fly home to refill. The Fuel tanks upgrade enlarges your tank.
 - **Flight-control border:** your ship can't fly beyond an invisible border around the station (it shimmers when you push against it), but your vehicles can, so the far reaches of the ring are worked by your fleet.
 - **Automation:** 15 vehicle types with distinct roles and visible in-world behaviour. Fleets can be named and assigned sectors, targeting behaviours and resource preferences, and vehicles can be relocated between planets.
@@ -87,10 +88,10 @@ Steering and the hold buttons work at the same time, so you can fly with one thu
 | `godot/src/` | One module per system (rocks, ship, fleet, industry, economy, progress, save, art, audio, UI, tests); see `godot/README.md` |
 | `tools/content.py` | Generates and validates `godot/content.json` (resources, equipment, hulls, vehicles, tech, planets) |
 | `tools/audio.py` | Synthesizes the sound effects and music stems |
-| `index.html`, `tests/` | The original HTML5 game and its Node smoke test |
+| `tests/fixtures/` | Old save files the test suite upgrades |
 | `DEVELOPMENT_ROADMAP.md` | Status of each overhaul objective and how it was verified |
 
-Run the Godot test suite (about 1,580 checks, including a stress test, a scripted playthrough of the early game and v0.21 save fixtures in `tests/fixtures/` that must upgrade cleanly):
+Run the Godot test suite (about 3,100 checks, including a stress test, a scripted playthrough of the early game and v0.21 save fixtures in `tests/fixtures/` that must upgrade cleanly):
 
 ```sh
 godot --headless --path godot -- --smoke
@@ -104,15 +105,9 @@ After editing content, regenerate it; CI fails if `content.json` and the generat
 python3 tools/content.py
 ```
 
-The original HTML5 game's test:
-
-```sh
-node tests/smoke.cjs
-```
-
 ### CI and deployment
 
-On pushes to `main` and on pull requests, **Build Godot 4.8** checks the generated content, compiles every script, runs the test suite and exports Windows, Linux and Web builds. **Deploy Godot Web to Pages** publishes the Web build to GitHub Pages, with the HTML5 game under `/classic`.
+On pushes to `main` and on pull requests, **Build Godot 4.8** checks the generated content, compiles every script, runs the test suite and exports Windows, Linux and Web builds. **Deploy Godot Web to Pages** publishes the Web build to GitHub Pages.
 
 ## Status
 

@@ -54,6 +54,8 @@ const Haul = preload("res://src/flight/haul.gd")
 const Boarding = preload("res://src/careers/boarding.gd")
 const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
+const Flagship = preload("res://src/careers/flagship.gd")
+const Aboard = preload("res://src/flight/aboard.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
@@ -92,6 +94,8 @@ var haul                    # v0.38 loader drones and loose cargo in space
 var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
+var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
+var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var personal
@@ -153,8 +157,7 @@ var purchases  # src/core/purchases.gd
 var bg
 var planet_view
 ## Voxel presentation (voxel models lit in real time, asteroids carved voxel
-## by voxel). Visual only: the simulation and saves are identical either way.
-## Off with the "graphics" setting = "classic" or the --classic flag.
+## by voxel). Always on; only headless test runs skip building the voxel layer.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
@@ -301,6 +304,9 @@ func _ready():
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
+	flagship = Flagship.new(self)
+	stores.register(flagship)
+	aboard = Aboard.new(self)
 	personal = Personal.new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -359,7 +365,8 @@ func _ready():
 	drawer = Drawer.new(self)
 	pmark("systems")
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
-	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
+	voxel = not smoke
+	settings.erase("graphics")   # the retired Classic graphics setting
 	touch = detect_touch() and not smoke
 	controls = preload("res://src/core/controls.gd").new(self)
 	add_child(controls)
@@ -575,6 +582,21 @@ func _ready():
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--aboard":
+			# dev: up from the seat walking your ship in space, for renders;
+			# a capital gets its hangar stocked with the small ships
+			if flagship.is_capital(int(S.hull_id)):
+				for k in ["sparrow", "kestrel", "vesper", "swift"]:
+					for hi in range(db.data.HULLS.size()):
+						if str(db.hull(hi).key) == k:
+							if not S.hull_owned.has(hi):
+								S.hull_owned.append(hi)
+							flagship.stow(int(S.hull_id), hi)
+			if "--flagship-out" in args and flagship.flying_capital() >= 0 and not flagship.stowed(int(S.hull_id)).is_empty():
+				# dev: launched a fighter, the capital parked beside you
+				flagship.launch(int(flagship.stowed(int(S.hull_id))[0]))
+			else:
+				(func(): aboard.enter({"at_bay": "--aboard-bay" in args})).call_deferred()
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()
@@ -970,7 +992,7 @@ func apply_settings():
 
 ## Test helpers
 func procgen_size(size: float) -> int:
-	return drawer.P.size_class(size)
+	return preload("res://src/galaxy/planet_palettes.gd").size_class(size)
 
 func ore_merge_check(w: Dictionary):
 	rocks.merge_ore(w)
@@ -1281,6 +1303,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	haul.step(dt, fuel.at_station())
 	base.step(dt, unload)
 	self.home.step(dt)
+	flagship.step(dt, unload)
+	aboard.step(dt)
 	personal.step(dt)
 	crafting.step(dt)
 	ground.step(dt)
@@ -1345,7 +1369,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land"]:
+	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1397,6 +1421,8 @@ func do_action(a: String):
 			explore.ping()
 		"land":
 			landing.on_key()
+		"leave_seat":
+			aboard.leave_seat()
 		"weapons_free":
 			pilot.weapons_free = not pilot.weapons_free
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))

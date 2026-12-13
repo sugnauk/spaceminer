@@ -2,6 +2,32 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.56.0 (2026-12-13)
+
+- All pixel art is gone: the hidden Classic graphics mode and its pixel ships, stations and planets have been removed, so everything draws in voxel and HD.
+- The minimap is now smooth, with a round planet, a soft asteroid heat map and anti-aliased markers.
+- Galaxy map planet thumbnails are smooth and lit instead of pixelated.
+- Symbols and world labels use a smooth font instead of the old 5x7 bitmap font, and textures are filtered smoothly.
+- Drone racing now renders at full resolution.
+- The old HTML version of the game at /classic has been retired.
+- README controls fixed (L lands and takes off; open Racing from the Wristlink).
+
+## v0.55.0 (2026-12-13)
+
+- Every planet that isn't a capital or a gas giant now has a small outpost you can land at, across the whole galaxy. Each one has a pad for S and M hulls, fuel, local jobs and an ore buyer, and landing is free.
+- Each outpost has a trading post with short shelves: food, armour, guns and a few ship parts. Full ship sales and the big upgrade range stay in the capital cities.
+- Every outpost also has its own workshop that sells local makes found nowhere else: three personal guns and two ship weapons built with the workshop's traits (hard-hitting, long-barrelled, drum-fed, cool-running and more), such as a Vulcan-made Lancer rifle. Each outpost's range is different, so it pays to know where to shop.
+- A local ship weapon you buy is fitted at once and keeps its make. Fitting a different weapon at a shop takes it off, and the workshop refits it for free.
+- Outposts take on their planet's look, like the cities: ash on volcanic worlds, regolith and craters on airless ones.
+
+## v0.54.0 (2026-12-13)
+
+- Walk your ship in space: on autopilot or parked, press F3 to leave the pilot seat and use the lockers, armour stands, weapon wall, galley, med station, bench and hold. Sit back down to fly.
+- Safe while you're up: the autopilot keeps flying round rocks, an alarm sounds if hostiles close in, and you can't leave the seat in a fight unless crew are aboard.
+- Capital ships are mobile bases: the Leviathan, Bastion, Monarch and Worldbreaker carry S ships you own in their hangar (the Monarch and Worldbreaker can take one M ship too).
+- Stow ships at the flight deck console while docked, launch them in space, and fly back alongside the parked capital to land aboard.
+- A parked capital works as a base: tip ore into its hold, and rest in its bunks or med bay to wake aboard if you go down. Raiders can find it, so insure it.
+
 ## v0.53.0 (2026-12-13)
 
 - New on-foot contracts: bunker raids (plant charges on three relay cores), defend the outpost against waves, hostage rescue, escorting an engineer to a relay and back, and Back Room assassinations where the target runs for an escape pod.
