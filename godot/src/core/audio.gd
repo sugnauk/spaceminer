@@ -3,6 +3,13 @@ extends Node
 ## distance attenuation, per-sound concurrency limits and cooldowns so large
 ## fleets never become a wall of noise, looping weapon/engine/machinery beds
 ## and a layered soundtrack that grows with the industrial empire.
+##
+## v0.25 (#103): ambience per place (station concourse, hangar, ship
+## interior, deep space) crossfaded on the Ambience bus, engine timbres by
+## hull maker, a combat music layer over the calm exploration layer, and
+## interface keys "purchase", "panel" and "place" for other code to play.
+## Everything here is safe headless: the dummy audio driver plays nothing,
+## and the mixing state is plain numbers the tests can read.
 
 var g
 var streams := {}
@@ -12,11 +19,57 @@ var last := {}            # name -> time last played
 var playing := {}         # name -> count currently playing
 var loops := {}
 var stems := {}
-var layer_vol := {"pad": 1.0, "arp": 0.0, "bass": 0.0, "drums": 0.0}
+var layer_vol := {"pad": 1.0, "arp": 0.0, "bass": 0.0, "drums": 0.0, "explore": 0.8}
+
+# ---- ambience per place: quiet filtered-noise beds plus sparse accents
+## bed: looped file in assets/ambience; db: its level at full mix (kept low);
+## accents: [file, min gap s, max gap s, db] one-shots scattered over the bed.
+const ZONES := {
+	"concourse": {"bed": "amb_concourse", "db": -21.0, "accents": [["amb_chime", 35.0, 70.0, -19.0], ["amb_steps", 6.0, 14.0, -20.0]]},
+	"hangar": {"bed": "amb_hangar", "db": -20.0, "accents": [["amb_clank", 9.0, 22.0, -21.0], ["amb_whir", 6.0, 16.0, -22.0]]},
+	"ship": {"bed": "amb_ship", "db": -24.0, "accents": []},
+	"space": {"bed": "amb_space", "db": -27.0, "accents": []},
+}
+const AMB_FADE := 2.5          # seconds to crossfade between places
+var amb_zone := ""             # the place being heard ("" = none, e.g. a race)
+var amb_mix := {}              # zone -> 0..1 crossfade level
+var amb_beds := {}             # zone -> AudioStreamPlayer
+var amb_streams := {}          # accent name -> stream
+var amb_next := {}             # accent name -> amb_t when it may play next
+var amb_pool: Array = []
+var amb_t := 0.0               # own clock: g.time stands still while docked
+
+# ---- engines by maker (the "brand" of the hull; collaborations use the first)
+## db: level at full thrust; span: dB the idle sits below that; p0/p1: pitch
+## at idle and the climb to full thrust (before the class factor).
+const ENGINES := {
+	"optimus": {"db": -12.0, "span": 14.0, "p0": 0.8, "p1": 0.35},   # deep industrial rumble
+	"wartech": {"db": -13.0, "span": 16.0, "p0": 0.75, "p1": 0.6},   # aggressive turbine whine
+	"helix": {"db": -19.0, "span": 12.0, "p0": 0.9, "p1": 0.3},      # clean high hum
+	"atlas": {"db": -12.0, "span": 12.0, "p0": 0.7, "p1": 0.45},     # lumbering diesel throb
+	"corvane": {"db": -16.0, "span": 13.0, "p0": 0.85, "p1": 0.3},   # smooth layered tone
+	"umbra": {"db": -24.0, "span": 10.0, "p0": 0.9, "p1": 0.3},      # almost silent hiss
+}
+## bigger classes sound lower
+const CLASS_PITCH := {"S": 1.12, "M": 1.0, "L": 0.86, "XL": 0.74, "X": 0.64}
+var engine_streams := {}       # brand -> stream
+var engine_brand := ""         # brand whose loop is on the engine player
+
+# ---- combat music
+const COMBAT_HOLD := 6.0       # seconds the layer stays after the last threat
+const COMBAT_IN := 1.5         # fade in (s)
+const COMBAT_OUT := 6.0        # fade out (s)
+const COMBAT_R := 650.0        # a hostile this close counts as combat
+var combat_stems := {}         # name -> player
+var combat_on := false
+var combat_mix := 0.0
+var combat_hold := 0.0
+var combat_poll := 0.0
 
 const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1], "pulse": [4, 0.04], "clamp": [2, 0.2],
 	"crunch": [2, 0.25], "deliver": [2, 0.15], "explode": [3, 0.08], "build": [2, 0.2], "tick": [2, 0.05],
-	"notify": [1, 1.5], "alert": [1, 0.6], "ui_open": [1, 0.08], "ui_close": [1, 0.08], "swoop": [1, 1.0]}
+	"notify": [1, 1.5], "alert": [1, 0.6], "ui_open": [1, 0.08], "ui_close": [1, 0.08], "swoop": [1, 1.0],
+	"purchase": [1, 0.12], "panel": [1, 0.1], "place": [2, 0.08]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
 	"overheat": 6, "warp": 6, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "laser_spool": 3}
 
@@ -32,7 +85,7 @@ func _ready():
 			AudioServer.set_bus_send(i, "Master")
 	var names := ["pulse", "launch", "explode", "break", "break_big", "collect", "deliver", "upgrade", "equip", "build",
 		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
-		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture"]
+		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture", "purchase", "panel", "place"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
@@ -75,8 +128,21 @@ func _ready():
 			p.volume_db = -80.0
 			add_child(p)
 			stems[n] = p
+	for n in ["combat_pad", "combat_perc", "combat_bass"]:
+		var path = "res://assets/music/" + n + ".ogg"
+		if ResourceLoader.exists(path):
+			var s = load(path)
+			s.loop = true
+			var p := AudioStreamPlayer.new()
+			p.stream = s
+			p.bus = "Music"
+			p.volume_db = -80.0
+			add_child(p)
+			combat_stems[n] = p
 	for n in stems:
 		stems[n].play()
+	_setup_ambience()
+	_setup_engines()
 	# menus muffle the soundtrack behind them, like a helmet visor closing
 	var mi := AudioServer.get_bus_index("Music")
 	if mi >= 0 and AudioServer.get_bus_effect_count(mi) == 0:
@@ -88,6 +154,9 @@ func _ready():
 var muffle: AudioEffectLowPassFilter
 
 func _process(dt: float):
+	if g.S != null and not g.S.is_empty():
+		step_ambience(dt)
+		step_music(dt)
 	if muffle == null or g.ui == null:
 		return
 	var menu: bool = g.ui.blocking() or (g.ui.win != null and g.ui.win.visible) or g.paused
@@ -162,9 +231,12 @@ func tick(dt: float):
 		lp.pitch_scale = {"plasma": 0.7, "lance": 1.4, "graviton": 0.55, "chain": 1.25, "wide": 0.85}.get(str(g.ship.st.get("kind", "")), 1.0) * (0.75 + 0.25 * sp)
 	if loops.has("engine_loop"):
 		var ep: AudioStreamPlayer = loops.engine_loop
+		var prof: Dictionary = engine_profile(g.db.hull(int(g.S.hull_id)))
+		_use_engine(str(prof.brand))
 		var th := float(g.ship.thrust_vis)
-		ep.volume_db = lerpf(ep.volume_db, -26.0 + th * 16.0 if th > 0.05 else -80.0, minf(1.0, dt * 6))
-		ep.pitch_scale = 0.8 + th * 0.4
+		var lv: Vector2 = engine_level(prof, th)
+		ep.volume_db = lerpf(ep.volume_db, lv.x if th > 0.05 else -80.0, minf(1.0, dt * 6))
+		ep.pitch_scale = lv.y
 	# industrial ambience: nearby working machinery and capital units
 	if loops.has("machine_loop"):
 		var w: Dictionary = g.world()
@@ -177,13 +249,233 @@ func tick(dt: float):
 				near += 2.0
 		var mp: AudioStreamPlayer = loops.machine_loop
 		mp.volume_db = lerpf(mp.volume_db, -30.0 + minf(18.0, near * 3.0) if near > 0 else -80.0, minf(1.0, dt * 2))
+
+# ------------------------------------------------------------ ambience
+
+func _setup_ambience():
+	for z in ZONES:
+		var path := "res://assets/ambience/%s.ogg" % str(ZONES[z].bed)
+		amb_mix[z] = 0.0
+		if not ResourceLoader.exists(path):
+			continue
+		var st = load(path)
+		st.loop = true
+		var p := AudioStreamPlayer.new()
+		p.stream = st
+		p.bus = "Ambience"
+		p.volume_db = -80.0
+		add_child(p)
+		amb_beds[z] = p
+		for a in ZONES[z].accents:
+			var ap := "res://assets/ambience/%s.ogg" % str(a[0])
+			if ResourceLoader.exists(ap):
+				amb_streams[str(a[0])] = load(ap)
+	for i in range(3):
+		var q := AudioStreamPlayer.new()
+		q.bus = "Ambience"
+		add_child(q)
+		amb_pool.append(q)
+
+## Which place you are in, for the ambience: "concourse", "hangar", "ship"
+## (aboard your hull in the hangar, landing or seated), "space", or "" where
+## a mode brings its own sound (racing).
+func zone() -> String:
+	var ex = g.get("exchange")
+	if ex != null and ex.get("node") != null and is_instance_valid(ex.node):
+		var n = ex.node
+		if n.has_method("bay_centre"):
+			var pl: Dictionary = n.player
+			var sh = n.get("ship")
+			if bool(pl.get("seated", false)) or float(n.arrive) >= 0.0 or float(n.launch) >= 0.0:
+				return "ship"
+			if sh != null and sh.on_deck(pl.p):
+				return "ship"
+			return "hangar"
+		return "concourse"
+	var sc = g.get("scenes")
+	if sc != null and sc.in_mode():
+		# a derelict's life support is dead: it gets the hush of space
+		return "space" if str(sc.mode) == "derelict" else ""
+	return "space"
+
+func step_ambience(dt: float):
+	amb_t += dt
+	var z := zone()
+	if z != amb_zone:
+		amb_zone = z
+		# accents wait a little after you arrive, then come at random
+		if ZONES.has(z):
+			for a in ZONES[z].accents:
+				amb_next[str(a[0])] = amb_t + randf_range(float(a[1]) * 0.3, float(a[1]))
+	for k in amb_mix:
+		amb_mix[k] = move_toward(float(amb_mix[k]), 1.0 if k == z else 0.0, dt / AMB_FADE)
+		if amb_beds.has(k):
+			var p: AudioStreamPlayer = amb_beds[k]
+			var m := float(amb_mix[k])
+			# equal-power crossfade, each bed at its own low level
+			p.volume_db = float(ZONES[k].db) + lin(sin(m * PI * 0.5))
+			if m > 0.0 and not p.playing:
+				p.play(randf() * p.stream.get_length())
+			elif m <= 0.0 and p.playing:
+				p.stop()
+	if not ZONES.has(z):
+		return
+	for a in ZONES[z].accents:
+		var nm := str(a[0])
+		if amb_t < float(amb_next.get(nm, 0.0)):
+			continue
+		var gap := randf_range(float(a[1]), float(a[2]))
+		if nm == "amb_whir":
+			# the loader robots whir more while they're busy with crates
+			gap *= 0.5 if _bots_busy() else 1.6
+		amb_next[nm] = amb_t + gap
+		_accent(nm, float(a[3]))
+
+func _bots_busy() -> bool:
+	var ex = g.get("exchange")
+	if ex == null or ex.get("node") == null or not is_instance_valid(ex.node):
+		return false
+	var bots = ex.node.get("bots")
+	if bots == null:
+		return false
+	for b in bots:
+		if not (b.get("path", []) as Array).is_empty():
+			return true
+	return false
+
+func _accent(nm: String, db: float):
+	if not amb_streams.has(nm):
+		return
+	for q in amb_pool:
+		if not q.playing:
+			q.stream = amb_streams[nm]
+			q.volume_db = db + randf_range(-3.0, 0.0)
+			q.pitch_scale = randf_range(0.95, 1.04)
+			q.play()
+			return
+
+# ------------------------------------------------------------- engines
+
+func _setup_engines():
+	for b in ENGINES:
+		var path := "res://assets/sfx/engine_%s.wav" % b
+		if ResourceLoader.exists(path):
+			var s: AudioStreamWAV = load(path)
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = int(s.get_length() * s.mix_rate) if s.mix_rate > 0 else 22050
+			engine_streams[b] = s
+
+## The maker whose engine a hull gets: the first maker named in its brand
+## ("WarTech Arms x Corvane Systems" is WarTech). "" for an unknown maker.
+func engine_brand_of(h: Dictionary) -> String:
+	var b := str(h.get("brand", "")).to_lower()
+	var best := ""
+	var at := 1 << 30
+	for k in ENGINES:
+		var i := b.find(str(k))
+		if i >= 0 and i < at:
+			at = i
+			best = k
+	return best
+
+## Engine sound settings for a hull: its maker's profile, pitched by class.
+func engine_profile(h: Dictionary) -> Dictionary:
+	var br := engine_brand_of(h)
+	var base: Dictionary = ENGINES.get(br, {"db": -10.0, "span": 16.0, "p0": 0.8, "p1": 0.4})
+	var out := base.duplicate()
+	out["brand"] = br
+	out["cls_k"] = float(CLASS_PITCH.get(str(h.get("cls", "M")).to_upper(), 1.0))
+	return out
+
+## Level (dB) and pitch of an engine profile at thrust th (0..1.5 boosting).
+func engine_level(prof: Dictionary, th: float) -> Vector2:
+	var k := clampf(th, 0.0, 1.5)
+	var db := float(prof.db) - float(prof.span) * (1.0 - minf(k, 1.0)) + 2.0 * maxf(0.0, k - 1.0)
+	var pitch := float(prof.cls_k) * (float(prof.p0) + float(prof.p1) * k)
+	return Vector2(db, pitch)
+
+func _use_engine(br: String):
+	if br == engine_brand or not loops.has("engine_loop"):
+		return
+	var s = engine_streams.get(br, null)
+	if s == null:
+		s = streams.get("engine_loop_default", null)
+		if s == null:
+			return
+	var ep: AudioStreamPlayer = loops.engine_loop
+	if not streams.has("engine_loop_default"):
+		streams["engine_loop_default"] = ep.stream
+	engine_brand = br
+	ep.stream = s
+	ep.play()
+
+# --------------------------------------------------------------- music
+
+## True while hostiles are on you: the pilot's guns have taken over, or an
+## enemy warship is within COMBAT_R. Never in a station or mode scene.
+func combat_now() -> bool:
+	if g.S.is_empty() or zone() != "space" or g.get("pilot") == null:
+		return false
+	var ex = g.get("exchange")
+	if ex != null and ex.has_method("busy") and ex.get("appr") != null and not (ex.appr as Dictionary).is_empty():
+		return false
+	if g.pilot.engaged():
+		return true
+	var wi := int(g.S.current)
+	if g.get("combat") == null or not g.combat.enemies_present(wi):
+		return false
+	for o in g.S.worlds[wi].get("warships", []):
+		if o.get("disabled", false) or not g.combat.hostile("you", str(o.fac)):
+			continue
+		if (o.p as Vector2).distance_squared_to(g.S.player) < COMBAT_R * COMBAT_R:
+			return true
+	return false
+
+## Move the combat layer: it fades in fast when engaged, holds through short
+## lulls, then fades out slowly back to the exploration layer.
+func step_combat(dt: float, engaged: bool):
+	if engaged:
+		combat_hold = COMBAT_HOLD
+		if not combat_on:
+			combat_on = true
+			if combat_mix <= 0.0:
+				# start on the downbeat together
+				for n in combat_stems:
+					combat_stems[n].play()
+	else:
+		combat_hold = maxf(0.0, combat_hold - dt)
+		if combat_hold <= 0.0:
+			combat_on = false
+	combat_mix = move_toward(combat_mix, 1.0 if combat_on else 0.0, dt / (COMBAT_IN if combat_on else COMBAT_OUT))
+	for n in combat_stems:
+		var p: AudioStreamPlayer = combat_stems[n]
+		# percussion trails the pad and bass in, so the entrance builds
+		var v := clampf(combat_mix * 1.4 - 0.4, 0.0, 1.0) if n == "combat_perc" else combat_mix
+		p.volume_db = lin(v) - 5.0
+		if combat_mix <= 0.0 and p.playing:
+			p.stop()
+
+func step_music(dt: float):
+	combat_poll -= dt
+	if combat_poll <= 0.0:
+		combat_poll = 0.25
+		step_combat(0.25, combat_now())
 	# soundtrack layers: isolation early, rhythm and industry as the empire grows
-	var units: int = g.progress.units_total()
+	var units: int = g.progress.units_total() if g.get("progress") != null else 0
 	var structs := 0
 	for w2 in g.S.worlds:
 		structs += w2.structures.size()
 	var e := log(1.0 + units + structs * 3.0) / log(10.0)
-	var target := {"pad": 1.0, "arp": clampf(e - 0.3, 0.0, 1.0), "bass": clampf(e - 0.9, 0.0, 1.0), "drums": clampf(e - 1.5, 0.0, 1.0)}
+	var target := {"pad": 1.0, "arp": clampf(e - 0.3, 0.0, 1.0), "bass": clampf(e - 0.9, 0.0, 1.0), "drums": clampf(e - 1.5, 0.0, 1.0),
+		# the calm bells thin out as the soundtrack fills
+		"explore": clampf(0.9 - e * 0.25, 0.35, 0.9)}
+	# combat ducks the exploration layers almost out
+	var duck := 1.0 - 0.9 * combat_mix
 	for n in stems:
 		layer_vol[n] = lerpf(float(layer_vol[n]), float(target[n]), minf(1.0, dt * 0.2))
-		stems[n].volume_db = lin(float(layer_vol[n])) - 6.0
+		stems[n].volume_db = lin(float(layer_vol[n]) * duck) - 6.0
+	# engines and beams fall silent once you step off the ship
+	if zone() != "space":
+		for n in ["engine_loop", "laser_loop"]:
+			if loops.has(n):
+				loops[n].volume_db = lerpf(loops[n].volume_db, -80.0, minf(1.0, dt * 3.0))

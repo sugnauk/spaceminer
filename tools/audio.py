@@ -3,7 +3,8 @@
 
 All audio is original: generated here with numpy oscillators, noise and
 envelopes. Run `python3 tools/audio.py` (needs numpy and ffmpeg with
-libvorbis). Writes godot/assets/sfx/*.wav and godot/assets/music/*.ogg.
+libvorbis). Writes godot/assets/sfx/*.wav, godot/assets/music/*.ogg and
+godot/assets/ambience/*.ogg. `--v025` writes only the v0.25 sound pass.
 """
 import os, subprocess, wave
 import numpy as np
@@ -321,12 +322,342 @@ def mining_sfx():
         grit[s0:s0 + m] += highpass(nz(m), 2500) * env(m, 0.001, 0.008) * r.uniform(0.15, 0.4)
     write_wav("fracture", norm(crack * 0.9 + sub * 1.1 + body + grit, 0.95))
 
+# ------------------------------------------------- v0.25 sound pass (#103)
+# Own random stream again so every older file regenerates byte-for-byte.
+# Ambience beds are filtered noise with slow, loop-periodic movement: no
+# held drone tones anywhere, and every bed is mixed low in the game.
+
+R25 = np.random.default_rng(2503)
+
+def nz25(n):
+    return R25.uniform(-1, 1, n)
+
+def lp_var(x, cut):
+    """One-pole lowpass whose cutoff (Hz, per sample array) moves over time."""
+    a = np.exp(-2 * np.pi * np.asarray(cut) / SR)
+    y = np.empty_like(x)
+    acc = 0.0
+    for i, v in enumerate(x):
+        acc = (1 - a[i]) * v + a[i] * acc
+        y[i] = acc
+    return y
+
+def band(x, lo, hi, passes=2):
+    return highpass(lp_fast(x, hi, passes), lo)
+
+def loopify(x, n, xf):
+    """x holds n + xf samples: fold the tail over the head so it loops clean."""
+    out = x[:n].copy()
+    w = np.linspace(0, 1, xf)
+    out[:xf] = out[:xf] * np.sqrt(w) + x[n:n + xf] * np.sqrt(1 - w)
+    return out
+
+def slow(n, cycles, r=None):
+    """A smooth 0..1 curve built from whole cycles over n samples (loops)."""
+    r = r or R25
+    ph = np.arange(n) / n
+    c = sum(r.uniform(0.5, 1.0) * np.sin(2 * np.pi * k * ph + r.uniform(0, 6.28)) for k in cycles)
+    c = c - c.min()
+    return c / (c.max() or 1)
+
+def verb(x, taps=((0.031, 0.5), (0.047, 0.42), (0.071, 0.33), (0.113, 0.25), (0.167, 0.17), (0.241, 0.1)), tail=1.0):
+    """A cheap room: a few decaying echoes, lowpassed, after the dry sound."""
+    out = np.concatenate([x, np.zeros(int(SR * tail))])
+    wet = np.zeros_like(out)
+    for d, g0 in taps:
+        k = int(SR * d)
+        wet[k:k + len(x)] += x * g0
+    return out + lp_fast(wet, 2500)
+
+def put(buf, x, at, gain=1.0):
+    """Mix x into buf at sample at, wrapping round the end (for loops)."""
+    end = at + len(x)
+    if end <= len(buf):
+        buf[at:end] += x * gain
+    else:
+        k = len(buf) - at
+        buf[at:] += x[:k] * gain
+        buf[:len(x) - k] += x[k:] * gain
+
+def amb_concourse():
+    """A very quiet crowd: babble from many band-limited voices, no words."""
+    L, X = 24.0, 1.5
+    n = int(SR * (L + X))
+    out = np.zeros(n)
+    for v in range(7):
+        lo = R25.uniform(250, 420); hi = R25.uniform(800, 1400)
+        voice = band(nz25(n), lo, hi)
+        # syllables: soft bursts at 3-5 a second, gathered into phrases
+        syl = np.zeros(n)
+        tt = R25.uniform(0, 0.3)
+        while tt < L + X:
+            m = int(SR * R25.uniform(0.09, 0.2)); s0 = int(SR * tt)
+            if s0 + m < n:
+                syl[s0:s0 + m] += np.hanning(m) * R25.uniform(0.4, 1.0)
+            tt += R25.uniform(0.18, 0.32)
+        phrase = slow(n, [1, 2, 3, 5]) ** 2
+        out += voice * lp_fast(syl, 18) * phrase * R25.uniform(0.5, 1.0)
+    room = lp_fast(nz25(n), 220) * 0.6
+    x = lp_fast(out, 1600) * 3.0 + room
+    return norm(loopify(x, int(SR * L), int(SR * X)), 0.5)
+
+def amb_chime():
+    """A distant announcement chime: three soft bell notes, no speech."""
+    d = 1.6
+    x = np.zeros(int(SR * 1.9))
+    for k, m in enumerate([76, 72, 79]):
+        f = midi(m)
+        nn = int(SR * d)
+        tone = (sine(f, d) + 0.25 * sine(f * 2.0, d) + 0.08 * sine(f * 3.01, d)) * env(nn, 0.012, 0.45)
+        s0 = int(SR * k * 0.16)
+        x[s0:s0 + nn] += tone[: len(x) - s0]
+    return norm(lp_fast(verb(x, tail=1.2), 2400), 0.45)
+
+def amb_steps():
+    """Gentle footsteps crossing the hall: soft heel-toe pairs, far off."""
+    n = int(SR * 3.2)
+    x = np.zeros(n)
+    tt = 0.05
+    for k in range(6):
+        g0 = R25.uniform(0.55, 1.0) * (0.6 + 0.4 * np.sin(k / 5 * np.pi))
+        for off, cut, amp in [(0.0, 380, 1.0), (0.05, 1800, 0.35)]:
+            m = int(SR * 0.07); s0 = int(SR * (tt + off))
+            x[s0:s0 + m] += lp_fast(nz25(m), cut) * env(m, 0.002, 0.018) * amp * g0
+        tt += R25.uniform(0.46, 0.56)
+    return norm(lp_fast(verb(x, tail=0.6), 1500), 0.4)
+
+def clank_hit(r_f=1.0):
+    d = 0.6
+    nn = int(SR * d)
+    x = np.zeros(nn)
+    for f, a, dec in [(520, 1.0, 0.12), (1370, 0.6, 0.07), (2210, 0.35, 0.05), (3140, 0.2, 0.03)]:
+        x += sine(f * r_f, d) * env(nn, 0.001, dec) * a
+    x += band(nz25(nn), 600, 3000) * env(nn, 0.001, 0.02) * 0.8
+    return x
+
+def amb_hangar():
+    """Soft machinery bed: a low moving rumble, a ventilation swell and a
+    few distant clanks with long hall tails."""
+    L, X = 24.0, 1.5
+    n = int(SR * (L + X))
+    rumble = lp_fast(nz25(n), 140, 2) * (0.6 + 0.4 * slow(n, [1, 2, 4]))
+    vent = band(nz25(n), 350, 1100) * (0.15 + 0.35 * slow(n, [1, 3]))
+    x = rumble * 2.2 + vent * 0.5
+    for tt in [3.1, 9.7, 17.4]:
+        h = verb(clank_hit(R25.uniform(0.8, 1.2)), tail=1.6)
+        s0 = int(SR * tt)
+        x[s0:s0 + len(h)] += lp_fast(h, 1500)[: n - s0] * 0.18
+    return norm(loopify(highpass(x, 30), int(SR * L), int(SR * X)), 0.5)
+
+def amb_clank():
+    return norm(lp_fast(verb(clank_hit(R25.uniform(0.85, 1.1)) + 0.6 * np.concatenate([np.zeros(int(SR * 0.11)), clank_hit(0.74)])[: int(SR * 0.6)], tail=1.4), 2000), 0.4)
+
+def amb_whir():
+    """A loader robot's servo: a short filtered whir that rises and settles."""
+    d = 1.1
+    nn = int(SR * d)
+    fr = np.concatenate([np.linspace(160, 300, nn // 2), np.linspace(300, 210, nn - nn // 2)])
+    x = saw(fr, d) * 0.5 + square(fr * 0.5, d, 0.3) * 0.2 + band(nz25(nn), 800, 3000) * 0.3
+    x = lp_fast(x, 1100) * env(nn, 0.12, 999, 1.0, 0.25)
+    click = int(SR * 0.02)
+    x[-click:] += highpass(nz25(click), 1500) * 0.3
+    return norm(verb(x, tail=0.5), 0.4)
+
+def amb_ship():
+    """Faint life support: the air cycler breathes in a slow rhythm, with a
+    soft valve tick at each turn. 16 s, four uneven cycles."""
+    L, X = 16.0, 1.0
+    n = int(SR * (L + X))
+    hiss = band(nz25(n), 300, 1800) * 0.12
+    air = np.zeros(n)
+    for k, (t0, ln) in enumerate([(0.0, 4.2), (4.0, 3.8), (8.1, 4.1), (12.0, 4.0), (16.0, 4.2)]):
+        m = int(SR * ln); s0 = int(SR * t0)
+        e = np.sin(np.linspace(0, np.pi, m)) ** 2
+        seg = lp_fast(nz25(m), 600 + 300 * (k % 2)) * e
+        end = min(n, s0 + m)
+        air[s0:end] += seg[: end - s0]
+        tm = int(SR * 0.03)
+        if s0 + tm < n:
+            air[s0:s0 + tm] += band(nz25(tm), 1200, 4000) * env(tm, 0.001, 0.006) * 0.25
+    x = air * 1.6 + hiss
+    return norm(loopify(x, int(SR * L), int(SR * X)), 0.45)
+
+def amb_space():
+    """Deep space: near silence, a soft airy wash whose colour drifts."""
+    L, X = 30.0, 2.0
+    n = int(SR * (L + X))
+    sw = slow(n, [1, 2])
+    lowwash = lp_var(nz25(n), 160 + 420 * sw)
+    lowwash = highpass(lowwash, 60)
+    air = band(nz25(n), 1500, 4500) * (0.1 + 0.2 * slow(n, [1, 3]))
+    x = lowwash * (0.5 + 0.5 * slow(n, [1, 2, 3])) * 2.0 + air * 0.25
+    return norm(loopify(x, int(SR * L), int(SR * X)), 0.45)
+
+def ambience():
+    for name, fn in [("amb_concourse", amb_concourse), ("amb_hangar", amb_hangar), ("amb_ship", amb_ship), ("amb_space", amb_space),
+            ("amb_chime", amb_chime), ("amb_steps", amb_steps), ("amb_clank", amb_clank), ("amb_whir", amb_whir)]:
+        write_ogg(name, fn(), sub="ambience", q=1)
+        print("ambience", name)
+
+# Engines by maker. One-second loops: every tone a whole number of cycles a
+# second, noise folded over its seam, so the loop never clicks.
+def eng_loop(fn):
+    n = SR
+    x = fn(n + int(SR * 0.1))
+    return loopify(x, n, int(SR * 0.1))
+
+def engines():
+    d = 1.1
+    def optimus(n):
+        # deep industrial rumble: heavy filtered noise, a sub and a rattle
+        x = lp_fast(nz25(n), 110, 2) * 3.0 + 0.5 * sine(40.0, d) + 0.25 * lp_fast(square(80.0, d, 0.35), 400)
+        return x * (0.85 + 0.15 * sine(11.0, d))
+    def wartech(n):
+        # aggressive turbine whine over a jet roar
+        whine = 0.35 * saw(330.0, d) + 0.3 * sine(660.0, d) + 0.12 * sine(1320.0, d)
+        roar = band(nz25(n), 700, 3200) * 1.2
+        return lp_fast(whine, 3000) * (0.9 + 0.1 * sine(30.0, d)) + roar + 0.3 * sine(55.0, d)
+    def helix(n):
+        # clean high hum: nearly pure partials, a breath of air
+        return sine(440.0, d) + 0.25 * sine(880.0, d) + 0.08 * sine(1320.0, d) + 0.12 * band(nz25(n), 2000, 6000)
+    def atlas(n):
+        # lumbering diesel throb: nine firings a second, alternate strong/weak
+        x = np.zeros(n)
+        for k in range(10):
+            s0 = int(SR * k / 9.0); m = int(SR * 0.09)
+            g0 = 1.0 if k % 2 == 0 else 0.6
+            seg = (lp_fast(nz25(m), 260) * 2.0 + sine(50.0, (m + 0.5) / SR)) * env(m, 0.004, 0.035) * g0
+            x[s0:s0 + m] += seg[: n - s0]
+        return x + 0.35 * lp_fast(square(45.0, d, 0.4), 300)
+    def corvane(n):
+        # smooth layered tone: a slow-beating chord, softened
+        x = sum(a * (sine(f, d) + sine(f + 1.0, d)) for f, a in [(110.0, 0.5), (165.0, 0.35), (220.0, 0.3), (330.0, 0.15)])
+        return lp_fast(x, 1500) + 0.25 * lp_fast(nz25(n), 500)
+    def umbra(n):
+        # almost silent: a high hiss and the faintest low breath
+        return highpass(nz25(n), 3500) * 0.6 + 0.12 * lp_fast(nz25(n), 120, 2) * 3.0
+    for name, fn, pk in [("optimus", optimus, 0.6), ("wartech", wartech, 0.6), ("helix", helix, 0.5), ("atlas", atlas, 0.6),
+            ("corvane", corvane, 0.55), ("umbra", umbra, 0.35)]:
+        write_wav("engine_" + name, norm(eng_loop(fn), pk))
+        print("engine", name)
+
+# Combat and exploration music: A minor like the main soundtrack.
+CBPM = 120
+CBEAT = 60 / CBPM
+CLOOP = 8 * 4 * CBEAT  # 16 s
+
+def combat_pad():
+    out = np.zeros(int(SR * CLOOP))
+    chords = [[45, 52, 57, 60, 59], [41, 48, 53, 57, 59], [38, 45, 50, 53, 57], [40, 47, 52, 56, 59]]
+    seg = CLOOP / 4
+    for ci, ch in enumerate(chords):
+        n = int(SR * (seg + 1.0))
+        v = sum(0.5 * saw(midi(m) * 1.004, (n + 0.5) / SR) + 0.5 * saw(midi(m) * 0.996, (n + 0.5) / SR) for m in ch)
+        sw = np.linspace(500, 1400, n)
+        v = lp_var(v, sw) * env(n, 0.4, 999, 1.0, 1.0)
+        put(out, v, int(SR * ci * seg))
+    return norm(out, 0.5)
+
+def combat_perc():
+    out = np.zeros(int(SR * CLOOP))
+    step = CBEAT / 4
+    for i in range(int(CLOOP / step)):
+        s0 = int(SR * i * step)
+        bar16 = i % 16
+        if bar16 in (0, 6, 8, 11):
+            n = int(SR * 0.28)
+            put(out, sine(np.linspace(110, 38, n), 0.28) * env(n, 0.001, 0.08) * 0.9, s0)
+        if bar16 in (4, 12):
+            n = int(SR * 0.22)
+            put(out, (band(nz25(n), 900, 5000) * 0.7 + sine(190, 0.22) * 0.3) * env(n, 0.001, 0.05) * 0.6, s0)
+        if i % 2 == 0 or bar16 in (13, 15):
+            n = int(SR * 0.04)
+            put(out, highpass(nz25(n), 6000) * env(n, 0.001, 0.01) * (0.35 if i % 4 == 2 else 0.2), s0)
+        if i % 64 in (56, 58, 60, 61, 62):
+            n = int(SR * 0.25)
+            f = {56: 160, 58: 140, 60: 120, 61: 110, 62: 95}[i % 64]
+            put(out, sine(np.linspace(f, f * 0.6, n), 0.25) * env(n, 0.002, 0.08) * 0.5, s0)
+    return norm(out, 0.6)
+
+def combat_bass():
+    out = np.zeros(int(SR * CLOOP))
+    roots = [33, 29, 26, 28]
+    step = CBEAT / 2
+    for i in range(int(CLOOP / step)):
+        r = roots[int(i * step / (CLOOP / 4)) % 4]
+        m = r + (12 if i % 8 == 7 else 0)
+        n = int(SR * step * 0.9)
+        v = (sine(midi(m), (n + 0.5) / SR) + 0.5 * saw(midi(m), (n + 0.5) / SR)) * env(n, 0.004, 0.12)
+        put(out, v, int(SR * i * step))
+    return norm(lp_fast(out, 420), 0.6)
+
+def explore_stem():
+    """Calm exploration layer: a soft high wash on the main soundtrack's
+    chords (same 40 s loop, so it stays locked to them) with a few sparse
+    bell notes drifting over the top."""
+    out = np.zeros(int(SR * LOOP))
+    chords = [[69, 76, 79], [65, 72, 76], [60, 67, 71], [67, 74, 78]]
+    seg = LOOP / 4
+    for ci, ch in enumerate(chords):
+        n = int(SR * (seg + 2.0))
+        v = sum(sine(midi(m), (n + 0.5) / SR) + 0.15 * sine(midi(m) * 2, (n + 0.5) / SR) for m in ch)
+        v = v * env(n, 2.5, 999, 1.0, 2.0) * 0.12
+        put(out, v, int(SR * ci * seg))
+    scale = {0: [69, 72, 76, 79, 81], 1: [65, 69, 72, 77, 81], 2: [67, 72, 76, 79, 84], 3: [67, 71, 74, 79, 83]}
+    r = np.random.default_rng(31)
+    beat = 0
+    while beat < BARS * 4:
+        ci = int(beat * BEAT / seg) % 4
+        m = int(r.choice(scale[ci])) + 12
+        d = 2.4
+        nn = int(SR * d)
+        bell = (sine(midi(m), d) + 0.3 * sine(midi(m) * 2.0, d) + 0.1 * sine(midi(m) * 3.0, d)) * env(nn, 0.006, 0.7)
+        put(out, verb(bell, tail=1.2) * r.uniform(0.25, 0.45), int(SR * beat * BEAT))
+        beat += int(r.choice([3, 4, 5, 6, 7]))
+    return norm(lp_fast(out, 3500), 0.4)
+
+def music25():
+    for name, fn, q in [("combat_pad", combat_pad, 1), ("combat_perc", combat_perc, 2), ("combat_bass", combat_bass, 1), ("explore", explore_stem, 1)]:
+        write_ogg(name, fn(), q=q)
+        print("music", name)
+
+def ui25():
+    """Interface additions: shop purchase, panel open, decor placement."""
+    # purchase: a bright coin-register two-note with a tiny shimmer
+    n = int(SR * 0.4)
+    x = np.zeros(n)
+    for k, m in enumerate([84, 91]):
+        s0 = int(SR * k * 0.07); nn = n - s0
+        x[s0:] += (sine(midi(m), (nn + 0.5) / SR) + 0.35 * sine(midi(m) * 2.76, (nn + 0.5) / SR)) * env(nn, 0.002, 0.09)
+    x += highpass(nz25(n), 5000) * env(n, 0.001, 0.03) * 0.15
+    write_wav("purchase", norm(x, 0.4))
+    # panel: a soft slide-in whoosh with a low tap
+    n = int(SR * 0.22)
+    whoosh = band(nz25(n), 700, 3500) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.6
+    tap = sine(260, 0.22) * env(n, 0.002, 0.03) * 0.6
+    write_wav("panel", norm(whoosh + tap, 0.3))
+    # place: a soft settling thunk with a small click
+    n = int(SR * 0.3)
+    thunk = (lp_fast(nz25(n), 500) * 1.5 + sine(np.linspace(150, 90, n), 0.3)) * env(n, 0.002, 0.06)
+    click = highpass(nz25(n), 2500) * env(n, 0.001, 0.008) * 0.4
+    write_wav("place", norm(thunk + click, 0.45))
+
+def v025():
+    ui25()
+    engines()
+    ambience()
+    music25()
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
         mining_sfx()
         raise SystemExit
+    if "--v025" in sys.argv:
+        v025()
+        raise SystemExit
     mining_sfx()
     sfx()
     print("sfx done")
     music()
+    v025()

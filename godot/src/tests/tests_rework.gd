@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
 
 func run_all():
 	for s in suites():
@@ -2256,6 +2256,15 @@ func test_decor():
 	# the Decorate mode in your hangar
 	d.st().placed = []
 	d.st().inv = {}
+# ------------------------------------------------------ sound pass (#103)
+
+func test_audio_mix():
+	var au = g.audio
+	# ambience zones
+	ok(au.zone() == "space", "out in space you hear the deep-space bed")
+	for z in ["concourse", "hangar", "ship", "space"]:
+		ok(au.ZONES.has(z) and float(au.ZONES[z].db) <= -18.0, "the %s ambience is mixed low (%.0f dB)" % [z, float(au.ZONES.get(z, {"db": 0}).db)])
+		ok(au.amb_beds.has(z), "the %s bed is loaded" % z)
 	g.travel(0)
 	var ex = g.exchange
 	if ex.dock():
@@ -2311,6 +2320,28 @@ func test_decor():
 					room.modal.buy("cactus")
 					ok(d.owned("cactus") == 1 and is_equal_approx(float(g.S.credits), cr0 - 600.0), "buying from the catalogue adds to your decor")
 					room.modal.close()
+		ok(au.zone() == "ship", "landing in the hangar you are still aboard")
+		hg.arrive = -1.0
+		hg.player.seated = true
+		ok(au.zone() == "ship", "seated at the helm: ship interior")
+		hg.player.seated = false
+		if hg.ship != null:
+			hg.player.p = hg.ship.tile(hg.ship.cc, 2.0)
+			ok(au.zone() == "ship", "walking the deck: ship interior")
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		ok(au.zone() == "hangar", "on the hangar floor: hangar machinery")
+		for i in range(20):
+			au.step_ambience(0.2)
+		ok(float(au.amb_mix.hangar) > 0.9 and float(au.amb_mix.space) < 0.1, "the beds crossfade to the hangar")
+		ok(au.amb_beds.space.playing == false, "a faded-out bed stops playing")
+		if ex.to_concourse():
+			ok(au.zone() == "concourse", "on the high street: the concourse murmur")
+			au.step_ambience(1.0)
+			ok(float(au.amb_mix.concourse) > 0.0 and float(au.amb_mix.concourse) < 1.0 and float(au.amb_mix.hangar) > 0.0, "the change is a crossfade, not a cut")
+			for i in range(20):
+				au.step_ambience(0.2)
+			ok(float(au.amb_mix.concourse) > 0.99 and float(au.amb_mix.hangar) <= 0.0, "and settles on the concourse")
+			ok(au.amb_next.has("amb_chime") and au.amb_next.has("amb_steps"), "chimes and footsteps are scheduled on the concourse")
 		ex.undock()
 		if ex.in_hangar():
 			ex.node.start_launch()
@@ -3019,3 +3050,80 @@ func test_wristlink():
 	leave_home_base()
 	d.st().placed = []
 	d.st().inv = {}
+	ok(au.zone() == "space" and not ex.inside(), "back in space after launching")
+	# engines by maker
+	var seen := {}
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		var pr: Dictionary = au.engine_profile(h)
+		var main := str(h.brand).split(" ")[0].to_lower()
+		if au.ENGINES.has(main):
+			ok(str(pr.brand) == main, "%s gets the %s engine" % [str(h.name), main])
+		seen[str(pr.brand)] = true
+	for b in ["optimus", "wartech", "helix", "atlas", "corvane", "umbra"]:
+		ok(seen.has(b) and au.engine_streams.has(b), "the %s engine loop exists and is used" % b)
+	ok(float(au.ENGINES.umbra.db) < float(au.ENGINES.helix.db) and float(au.ENGINES.umbra.db) < float(au.ENGINES.optimus.db), "Umbra engines are the quietest")
+	var small: Dictionary = au.engine_profile({"brand": "Atlas Haulage", "cls": "S"})
+	var big: Dictionary = au.engine_profile({"brand": "Atlas Haulage", "cls": "XL"})
+	ok(au.engine_level(big, 0.5).y < au.engine_level(small, 0.5).y, "bigger classes sound lower")
+	var idle: Vector2 = au.engine_level(small, 0.1)
+	var full: Vector2 = au.engine_level(small, 1.0)
+	ok(full.x > idle.x and full.y > idle.y, "pitch and volume follow thrust")
+	ok(au.engine_profile({"brand": "WarTech Arms x Corvane Systems", "cls": "L"}).brand == "wartech", "a collaboration uses the first maker's engine")
+	g.S.hull_id = 0
+	au.tick(0.1)
+	ok(au.engine_brand == au.engine_profile(g.db.hull(0)).brand or not au.loops.has("engine_loop"), "the engine player carries your hull's maker")
+	# combat music
+	ok(au.combat_stems.size() == 3 and au.stems.has("explore"), "combat stems and the calm exploration layer are loaded")
+	au.combat_on = false
+	au.combat_mix = 0.0
+	au.combat_hold = 0.0
+	for i in range(8):
+		au.step_combat(0.25, true)
+	ok(au.combat_on and au.combat_mix > 0.99, "the combat layer fades in when enemies engage")
+	for i in range(12):
+		au.step_combat(0.25, false)
+	ok(au.combat_on, "and holds through a short lull")
+	for i in range(80):
+		au.step_combat(0.25, false)
+	ok(not au.combat_on and au.combat_mix <= 0.0, "then fades out after combat ends")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var old_ws: Array = w.get("warships", [])
+	w.warships = []
+	ok(not au.combat_now(), "no hostiles: no combat music")
+	var foe: Dictionary = g.combat.spawn(wi, "rust", "corvette", g.S.player + Vector2(200, 0))
+	foe.aggro = true
+	ok(au.combat_now(), "a hostile closing in starts the combat music")
+	foe.p = g.S.player + Vector2(3000, 0)
+	ok(not au.combat_now(), "a hostile far off does not")
+	w.warships = old_ws
+	# interface keys
+	for k in ["purchase", "panel", "place"]:
+		ok(au.streams.has(k), "interface sound '%s' can be played" % k)
+	# ambience volume setting
+	ok(g.settings.has("ambience") and AudioServer.get_bus_index("Ambience") >= 0, "the Ambience volume setting and bus exist")
+	var old_amb := float(g.settings.ambience)
+	g.settings.ambience = 0.25
+	g.apply_settings()
+	ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")) - linear_to_db(0.25)) < 0.01, "the Ambience slider sets the bus level")
+	g.saver.save_settings()
+	ok(absf(float(g.saver.load_settings().ambience) - 0.25) < 0.001, "the Ambience volume persists")
+	g.settings.ambience = old_amb
+	g.apply_settings()
+	g.saver.save_settings()
+	# web budget for the v0.25 sound pass
+	var total := 0
+	var files: Array = ["music/combat_pad.ogg", "music/combat_perc.ogg", "music/combat_bass.ogg", "music/explore.ogg", "sfx/purchase.wav", "sfx/panel.wav", "sfx/place.wav"]
+	for b in au.ENGINES:
+		files.append("sfx/engine_%s.wav" % b)
+	for z in au.ZONES:
+		files.append("ambience/%s.ogg" % str(au.ZONES[z].bed))
+		for a in au.ZONES[z].accents:
+			files.append("ambience/%s.ogg" % str(a[0]))
+	for f in files:
+		var fa := FileAccess.open("res://assets/" + f, FileAccess.READ)
+		if fa != null:
+			total += fa.get_length()
+			fa.close()
+	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))

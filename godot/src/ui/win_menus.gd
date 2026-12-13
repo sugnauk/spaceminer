@@ -100,7 +100,7 @@ func build_settings():
 		"audio":
 			ui.body.add_child(ui.slider("Master volume", "master", 0, 1, "Overall loudness"))
 			ui.body.add_child(ui.slider("Music", "music", 0, 1, "Procedural soundtrack"))
-			ui.body.add_child(ui.slider("Ambience", "ambience", 0, 1, "Engine hum, station and belt atmosphere"))
+			ui.body.add_child(ui.slider("Ambience", "ambience", 0, 1, "Station crowds, hangar machinery, life support and deep-space air"))
 			ui.body.add_child(ui.slider("Sound effects", "sfx", 0, 1, "Lasers, impacts, pickups and interface"))
 		"display":
 			var scales := [1.0, 1.25, 1.5, 2.0]
