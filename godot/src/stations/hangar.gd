@@ -151,6 +151,8 @@ func setup(game, o := {}):
 		gp.wear("helmet", "")
 		g.gear.st().rack = [{"key": "rifle", "r": 0}, {"key": "shotgun", "r": 1}, {"key": "smg", "r": 0}, {"key": "energy", "r": 3}]
 		g.gear.st().fridge = {"noodles": 4, "tea": 3, "skewers": 2}
+	if args.has("--hg-inv"):
+		open_inventory.call_deferred(args[args.find("--hg-inv") + 1] if args.find("--hg-inv") + 1 < args.size() else "")
 	if args.has("--hg-robots"):
 		# dev: robots busy carrying crates both ways
 		for sz in ["2x2", "1x2", "1x1", "2x2", "1x1"]:
