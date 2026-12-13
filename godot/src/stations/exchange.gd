@@ -37,6 +37,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
+const CraftWin := preload("res://src/ui/win_crafting.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -1075,6 +1076,9 @@ func interact():
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))
+		return
+	if kind == "fabricator":
+		open_modal(CraftWin.Bench.new(g, self, "station"))
 		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)

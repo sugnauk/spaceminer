@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_crafting_v26]
 
 func run_all():
 	for s in suites():
@@ -3148,3 +3148,309 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+
+## v0.26 (#63): crafting. Blueprints drop and unlock, the bench uses
+## materials and bench time, mods apply and are capped, munitions fire,
+## meals buff, and making things costs 60-90% of buying them.
+func craft_fill(cr, b: Dictionary):
+	var m: Dictionary = cr.mats_for(b)
+	for r in m:
+		g.S.stock[int(r)] = int(m[r])
+
+func test_crafting_v26():
+	var cr = g.crafting
+	var Refit = g.ship.Refit
+	ok(cr != null and cr.bps().size() >= 30, "crafting: blueprints load from content (%d)" % cr.bps().size())
+	var kinds := {}
+	for b in cr.bps():
+		kinds[str(b.kind)] = int(kinds.get(str(b.kind), 0)) + 1
+	ok(int(kinds.get("mod", 0)) >= 18 and int(kinds.get("weapon", 0)) >= 3 and int(kinds.get("munition", 0)) >= 4 and int(kinds.get("meal", 0)) >= 4, "mods in three grades, unique weapons, munitions and meals %s" % str(kinds))
+	var starters_ok := true
+	for k in cr.data().starter:
+		starters_ok = starters_ok and cr.has(str(k))
+	ok(starters_ok and not cr.has("gun_arc9") and not cr.has("mod_rate_3"), "a new pilot starts with a few basic blueprints only")
+	# an older save gains the store with the starters
+	var old := {"credits": 1.0, "worlds": g.S.worlds}
+	g.stores.migrate(old, 9)
+	ok(old.has("crafting") and (old.crafting.bps as Dictionary).has("mun_missile") and (old.crafting.queue as Array).is_empty(), "older saves gain the crafting store")
+	# ---- blueprint drops
+	var k: String = cr.roll("vault", 3, 1.0)
+	ok(k != "" and cr.has(k) and (cr.bp(k).sources as Array).has("vault"), "a vault drops a blueprint it can carry (%s)" % k)
+	ok(not cr.pool("vault", 3).has(k), "an owned blueprint leaves the drop pool")
+	ok(cr.roll("boss", 3, 0.0) == "", "a failed roll drops nothing")
+	ok(cr.pool("derelict", 1).all(func(x): return int(cr.bp(x).tier) <= 1) and not cr.pool("derelict", 1).is_empty(), "low-tier sources give low-tier blueprints")
+	ok(cr.pool("vault", 3).any(func(x): return str(cr.bp(x).kind) == "weapon"), "vaults can hold unique weapon blueprints")
+	var mp: Array = g.goals.blueprint_pool(2)
+	ok(not mp.is_empty() and g.goals.grant_blueprint(str(mp[0]), "test") and cr.has(str(mp[0])), "Elite missions carry crafting blueprints and grant them")
+	var o := {"tier": 2}
+	var rw := {}
+	g.jobs.maybe_blueprint(o, rw)
+	ok(rw.has("blueprint") and not cr.bp(str(rw.blueprint)).is_empty(), "the mission board puts a crafting blueprint in Elite rewards")
+	var parts0 := 0
+	for i in range(g.S.stock.size()):
+		parts0 += int(g.S.stock[i])
+	cr.salvage_parts(4, 1.0)
+	var parts1 := 0
+	for i in range(g.S.stock.size()):
+		parts1 += int(g.S.stock[i])
+	ok(parts1 > parts0, "hulks and wrecks give parts for the bench")
+	# selling: basic blueprints only, at station fabricators
+	cr.st().bps.erase("mod_rate_1")
+	g.S.credits = 1000000.0
+	ok(cr.buy_lock("mod_rate_1", "workshop") != "", "blueprints are sold at station fabricators only")
+	ok(cr.buy("mod_rate_1", "station") and cr.has("mod_rate_1") and float(g.S.credits) < 1000000.0, "buy a basic blueprint at a fabricator")
+	ok(not cr.buy("gun_arc9", "station") and not cr.buy("mod_speed_3", "station"), "unique and high-grade blueprints are never sold")
+	var shop = load("res://src/stations/shop_items.gd").new(g)
+	ok(shop.stock("ordnance").any(func(it): return str(it.kind) == "fabricator") and str(shop.info({"kind": "fabricator", "key": ""}).verb) == "Use", "the Ordnance Depot has a fabricator bench")
+	# ---- ship mods
+	var hid := int(g.S.hull_id)
+	cr.st().fitted = {}
+	cr.st().queue = []
+	g.S.mods = {}
+	g.ship.compute()
+	var top0 := float(g.ship.st.top)
+	cr.unlock("mod_speed_2")
+	var b2: Dictionary = cr.bp("mod_speed_2")
+	craft_fill(cr, b2)
+	ok(cr.lock("mod_speed_2", "galley") != "", "mods aren't made at a galley")
+	ok(cr.craft("mod_speed_2", "workshop"), "craft a speed mod at the workshop")
+	var used := true
+	for r in cr.mats_for(b2):
+		used = used and int(g.S.stock[int(r)]) == 0
+	ok(used, "crafting uses the materials")
+	ok(cr.mod_mk(hid, "speed") == 0 and not cr.current_job().is_empty(), "it takes bench time")
+	cr.step(cr.craft_time(b2) + 0.5)
+	ok(cr.mod_mk(hid, "speed") == 2 and cr.current_job().is_empty(), "the mod is fitted when the job is done")
+	ok(absf(float(g.ship.st.top) / top0 - 1.04) < 0.001, "Mk II adds 4%% top speed (%.3f)" % (float(g.ship.st.top) / top0))
+	ok(cr.lock("mod_speed_1", "workshop").contains("already"), "a lower grade can't replace a better one")
+	cr.unlock("mod_speed_3")
+	craft_fill(cr, cr.bp("mod_speed_3"))
+	ok(cr.craft("mod_speed_3", "station"), "upgrade to Mk III at a station fabricator")
+	cr.step(1000.0)
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "Mk III is the best: +5%")
+	g.S.mods = {str(hid): ["thrusters"]}
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "a bought refit mod and a crafted one don't stack")
+	g.S.mods = {}
+	# slots: class S has two
+	craft_fill(cr, cr.bp("mod_mining_1"))
+	ok(cr.craft("mod_mining_1", "workshop"), "a second mod on another stat")
+	cr.step(1000.0)
+	craft_fill(cr, cr.bp("mod_rate_1"))
+	ok(cr.slots(hid) == 2 and cr.lock("mod_rate_1", "workshop").contains("slots"), "slots are limited: no third mod on a small hull")
+	ok(cr.remove_mod(hid, "mining") and cr.lock("mod_rate_1", "workshop") == "", "scrapping a mod frees its slot")
+	var dps0: float = g.ship.gun_dps(g.ship.guns(), "fighter")
+	var cap0 := int(g.ship.st.cap)
+	ok(cr.craft("mod_rate_1", "workshop"), "craft a fire-control tune")
+	cr.step(1000.0)
+	ok(absf(g.ship.gun_dps(g.ship.guns(), "fighter") / maxf(0.001, dps0) - 1.03) < 0.001, "Mk I fire rate: +3% gun output")
+	ok(int(g.ship.st.cap) == cap0, "a stat you didn't mod stays put")
+	var capped := true
+	for stat in ["rate", "speed", "turn", "regen", "cargo", "mining", "hull", "guns"]:
+		capped = capped and Refit.mult(g.S, hid, stat) <= 1.0501
+	ok(capped, "no stat goes past +5% from mods")
+	var big := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).get("cls", "")) == "L":
+			big = i
+	ok(big >= 0 and cr.slots(big) == 3 and int(cr.mats_for(cr.bp("mod_rate_1"), big).values()[0]) > int(cr.mats_for(cr.bp("mod_rate_1"), hid).values()[0]), "bigger hulls get more slots and their mods take more material")
+	g.purchases.refit.strip(hid)
+	ok(cr.fitted(hid).is_empty(), "a lost hull takes its crafted mods with it")
+	# ---- balance: crafting vs buying
+	var by_cls := {}
+	for i in range(g.db.data.HULLS.size()):
+		by_cls[str(g.db.hull(i).get("cls", "S"))] = i
+	var bad := []
+	var n_checks := 0
+	for b in cr.bps():
+		for c in by_cls:
+			var sp: float = cr.shop_price(b, int(by_cls[c]))
+			if sp <= 0.0:
+				continue
+			n_checks += 1
+			var r: float = cr.cost_ratio(b, int(by_cls[c]))
+			if r < 0.6 or r > 0.9:
+				bad.append("%s %s %.2f" % [str(b.key), c, r])
+	ok(n_checks >= 100 and bad.is_empty(), "making costs 60-90%% of buying (%d checks) %s" % [n_checks, str(bad)])
+	ok(absf(cr.shop_price(cr.bp("mod_speed_2"), hid) - g.purchases.refit.mod_price(hid)) < 0.01 and cr.shop_price(cr.bp("mun_missile")) == 2.0 * g.pilot.MISSILE_PRICE, "shop equivalents are the refit mod and missile prices")
+	ok(cr.of_kind("weapon").all(func(b): return cr.shop_price(b) == 0.0 and g.personal.WEAPONS[str(b.gun)].get("rare", false)), "unique weapons are craft-only")
+	# ---- unique weapons
+	cr.unlock("gun_caromel")
+	craft_fill(cr, cr.bp("gun_caromel"))
+	ok(cr.lock("gun_caromel", "galley") != "" and cr.craft("gun_caromel", "ship"), "craft a ricochet pistol at your ship's bench")
+	cr.step(1000.0)
+	ok(cr.owns_gun("caromel") and cr.lock("gun_caromel", "ship").contains("already"), "you get the gun, one of each")
+	ok(not g.personal.buy_gun("caromel") and not shop.stock("guns").any(func(it): return str(it.key) == "caromel"), "unique guns aren't sold")
+	# behaviours, on foot in a site
+	var gr = g.ground
+	gr.abandon()
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.wi = int(g.S.current)
+	gr.accept(str(m.id))
+	gr.board()
+	var room = g.scenes.mode_node
+	ok(room != null and room.has_method("shoot_at"), "board a site to try the guns")
+	if room != null:
+		var e: Dictionary = room.enemies[0]
+		for en in room.enemies:
+			en.hp = 9999.0
+		g.personal.st().guns = [{"key": "arc9", "r": 0}]
+		g.personal.st().gun = 0
+		g.personal.st().fed = 0.0
+		room.player.p = e.p + Vector2(40, 0)
+		room.player.reload = 0.0
+		room.player.ammo = 8
+		room.bullets = []
+		room.player.last_shot = room.t - 5.0
+		room.shoot_at(e.p)
+		var full := float(room.bullets[0].dmg) if not room.bullets.is_empty() else 0.0
+		room.bullets = []
+		room.shoot_at(e.p)
+		var cold := float(room.bullets[0].dmg) if not room.bullets.is_empty() else 0.0
+		ok(full > 60.0 and absf(cold - 30.0) < 0.01 and int(room.bullets[0].get("pierce", 0)) == 2, "Arc-9: a charged shot hits 2.2x and slugs pierce (%.0f / %.0f)" % [full, cold])
+		for en in room.enemies:
+			en.dead = true
+		# ricochet: a round fired at a wall comes back
+		var p0: Vector2 = room.player.p
+		var dirs := [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]
+		var bounced := false
+		for d in dirs:
+			room.bullets = [{"p": p0, "v": d * room.BULLET_SPEED, "dmg": 1.0, "player": true, "life": 5.0, "col": Color.WHITE, "bounce": 2}]
+			for i in range(240):
+				room.step_bullets(1.0 / 60.0)
+				if room.bullets.is_empty() or int(room.bullets[0].bounce) < 2:
+					break
+			if not room.bullets.is_empty() and int(room.bullets[0].bounce) < 2 and (room.bullets[0].v as Vector2).dot(d) < 0.0:
+				bounced = true
+				break
+		ok(bounced, "Caromel: rounds ricochet off walls")
+		room.bullets = [{"p": p0, "v": Vector2.RIGHT * 10.0, "dmg": 9.0, "player": true, "life": 1.0, "col": Color.WHITE, "burst": 0.001, "frags": 6}]
+		room.step_bullets(1.0 / 60.0)
+		ok(room.bullets.size() == 6, "Scatterhawk: the slug bursts into six fragments")
+		var e2: Dictionary = room.enemies[0]
+		e2.dead = false
+		e2.hp = 9999.0
+		room.player.hp = 50.0
+		room.bullets = [{"p": e2.p - Vector2(20, 0), "v": Vector2.RIGHT * room.BULLET_SPEED, "dmg": 20.0, "player": true, "life": 1.0, "col": Color.WHITE, "leech": 0.15}]
+		for i in range(6):
+			room.step_bullets(1.0 / 60.0)
+		ok(float(room.player.hp) > 50.0, "Leech: hits heal you")
+		var found0 := int(cr.st().found)
+		for i in range(12):
+			room.vault_loot()
+		ok(int(cr.st().found) > found0, "vault loot includes crafting blueprints")
+		e2.boss = true
+		e2.hp = 1.0
+		var found1 := int(cr.st().found)
+		var tries := 0
+		while int(cr.st().found) == found1 and tries < 12:
+			e2.dead = false
+			e2.hp = 1.0
+			room.hurt_enemy(e2, 10.0, e2.p)
+			tries += 1
+		ok(int(cr.st().found) > found1, "bosses drop crafting blueprints")
+		room.leave()
+	gr.abandon()
+	# ---- munitions
+	var pl = g.pilot
+	pl.st().missiles = 0
+	craft_fill(cr, cr.bp("mun_missile"))
+	ok(cr.craft("mun_missile", "station"), "craft a missile pair")
+	cr.step(1000.0)
+	ok(int(pl.st().missiles) == 2, "the missiles go in your racks")
+	cr.unlock("mun_emp")
+	craft_fill(cr, cr.bp("mun_emp"))
+	cr.craft("mun_emp", "station")
+	cr.step(1000.0)
+	ok(cr.mun("emp") == 2, "craft EMP missiles")
+	cr.select_missile("emp")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var old_ws: Array = w.get("warships", [])
+	w.warships = []
+	var foe: Dictionary = g.combat.spawn(wi, "rust", "corvette", g.S.player + Vector2(200, 0))
+	foe.sh = 80.0
+	foe.hp = 5000.0
+	g.S.facing = 0.0
+	pl.clear_missiles()
+	pl.lock_id = int(foe.id)
+	pl.lock_t = 5.0
+	ok(pl.fire_missile() and cr.mun("emp") == 1 and int(pl.st().missiles) == 2 and pl.m_kind[0] == 1, "an EMP missile fires instead of a standard one while selected")
+	for i in range(120):
+		pl.step_missiles(1.0 / 30.0)
+		if pl.m_pos.is_empty():
+			break
+	ok(float(foe.sh) <= 0.0 and float(foe.hp) < 5000.0, "the EMP knocks the shields out")
+	ok(pl.hud_line().contains("EMP"), "the HUD shows the special missile")
+	var foe2: Dictionary = g.combat.spawn(wi, "rust", "corvette", foe.p + Vector2(60, 0))
+	foe2.aggro = true
+	var bystander: Dictionary = g.combat.spawn(wi, "rust", "corvette", foe.p + Vector2(0, 60))
+	bystander.hp = 5000.0
+	foe.hp = 5000.0
+	foe2.hp = 5000.0
+	foe.sh = 0.0
+	foe2.sh = 0.0
+	cr.missile_hit(wi, foe, 2)
+	ok(float(foe.hp) < 5000.0 and float(foe2.hp) < 5000.0, "a cluster missile hits every hostile near the target")
+	ok(g.combat.foe_of_player(bystander) or float(bystander.hp) == 5000.0, "but spares ships you may not fire on")
+	cr.st().mun["ap"] = 10
+	cr.select_ammo("ap")
+	foe.sh = 0.0
+	ok(absf(cr.round_damage(wi, foe, 100.0, 1.0) - 125.0) < 0.01 and cr.mun("ap") == 9, "AP rounds hit 25% harder on bare hulls and run down")
+	foe.sh = 20.0
+	ok(absf(cr.round_damage(wi, foe, 100.0, 1.0) - 100.0) < 0.01, "but not through shields")
+	cr.st().mun["incendiary"] = 5
+	cr.select_ammo("incendiary")
+	foe.sh = 0.0
+	cr.round_damage(wi, foe, 10.0, 0.1)
+	var hp_b := float(foe.hp)
+	cr.step(1.0)
+	ok(float(foe.hp) < hp_b - 10.0, "incendiary rounds set the hull burning")
+	w.warships = old_ws
+	# ---- cooking
+	var gs: Dictionary = g.gear.st()
+	gs.pouch = {"greens": 2, "noodles": 1}
+	gs.fridge = {}
+	ok(cr.lock("meal_stirfry", "workshop") != "", "cooking needs a galley")
+	ok(cr.craft("meal_stirfry", "galley"), "cook a garden stir-fry at the galley")
+	ok(cr.food_have("greens") == 0 and cr.food_have("noodles") == 0, "it uses the greens and noodles")
+	ok(cr.lock("meal_stirfry", "galley").contains("Needs"), "no more greens, no more stir-fry")
+	cr.step(1000.0)
+	ok(int(gs.pouch.get("stirfry", 0)) == 1, "the meal goes in your pouch")
+	var hp0: float = g.personal.max_hp()
+	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() > hp0, "eating it gives its buff")
+	var F: Dictionary = g.personal.FOODS
+	var best := {"dmg": 0.0, "spd": 0.0, "cut": 0.0, "mins": 0.0}
+	for fk in F:
+		if not F[fk].get("meal", false) and float(F[fk].get("price", 0)) > 0.0:
+			for st in best:
+				best[st] = maxf(float(best[st]), float(F[fk].get(st, 0.0)))
+	ok(float(F.brawler.dmg) > float(best.dmg) and float(F.navbreakfast.spd) > float(best.spd) and float(F.habstew.cut) > float(best.cut), "meals buff more than anything bought")
+	ok(cr.of_kind("meal").all(func(b): return float(F[str(b.food)].mins) >= float(best.mins)), "and last at least as long")
+	# ---- the bench window and where it is
+	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
+	var tabs_ok := true
+	for tb in cr.TABS:
+		bench.tab = tb
+		bench.rebuild()
+		tabs_ok = tabs_ok and bench.box.get_child_count() > 4
+	ok(tabs_ok, "the bench window has its five tabs")
+	bench.free()
+	g.S.hull_owned = [0]
+	g.S.hull_id = 0
+	g.home.dev_full()
+	var hb = enter_home_base()
+	var spots := {}
+	if hb != null:
+		for sk in ["craft", "galley"]:
+			for s2 in hb.stations:
+				if str(s2.kind) == sk:
+					hb.near = s2
+					hb.interact()
+					spots[sk] = hb.modal != null and str(hb.modal.get("ctx")) == ("workshop" if sk == "craft" else "galley")
+					if hb.modal != null:
+						hb.modal.close()
+						hb.modal = null
+					break
+	ok(spots.get("craft", false) and spots.get("galley", false), "the home workshop has the bench and the garden a galley")
+	leave_home_base()

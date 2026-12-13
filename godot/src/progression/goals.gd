@@ -825,3 +825,17 @@ func check_tiers():
 		add_xp(100.0 * t)
 		if g.audio:
 			g.audio.play("discover_big", Vector2.ZERO)
+
+# ------------------------------------------- crafting blueprints (v0.26)
+## Mission rewards (jobs.maybe_blueprint, economy.complete): crafting
+## blueprints a Priority/Elite mission can carry, and granting one.
+func blueprint_pool(tier: int) -> Array:
+	return g.crafting.mission_pool(tier) if g.get("crafting") != null else []
+
+func grant_blueprint(key: String, why := "") -> bool:
+	if g.get("crafting") == null:
+		return false
+	if g.crafting.unlock(key, why):
+		return true
+	# already owned by the time the mission paid out: another from the pool
+	return g.crafting.roll("mission", 3, 1.0) != ""

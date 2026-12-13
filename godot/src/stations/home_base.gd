@@ -12,12 +12,13 @@ extends Node2D
 ##   ore line      crusher and refinery: stock and refining jobs
 ##   storage       crates for deliveries and stored ship equipment
 ##   armoury       weapon walls and armour stands showing what you own
-##   workshop      repairs, paint, mods, fitting stored equipment
+##   workshop      repairs, paint, mods, fitting stored equipment; the
+##                 crafting bench (v0.26: mods, weapons, munitions)
 ##   trophy room   achievements, kill tallies and contracts on pedestals
 ##   mission ops   holo map table: the mission board and the galaxy map
 ##   firing range  shoot pop-up targets with your own gun (F or click)
 ##   hire hall     crew and parked vehicles for your wing
-##   hydroponics   pick the food packs the garden grows
+##   hydroponics   pick the food packs the garden grows; cook at the galley
 ##   quarters      rest in your bunk, change at the mirror
 ## Each room keeps decor spots free (home.decor_spots) and draws what's
 ## placed there.
@@ -34,6 +35,7 @@ const Panels := preload("res://src/stations/base_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Wristlink := preload("res://src/onfoot/wristlink.gd")
+const CraftWin := preload("res://src/ui/win_crafting.gd")
 
 const T := 24.0
 const V := 1.5
@@ -411,6 +413,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 				add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
 				add_station("hydro", pp + Vector2(0, 22), r, "Garden: pick food packs")
 			add_prop("vx_int_plant", at(r, 5.0, 0.6), rs, 0.0, Vector2(12, 10))
+			add_station("galley", at(r, 5.0, 1.8), r, "Galley: cook meals from your greens")
 			npcs.append({"p": at(r, 5.0, 4.2), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
 		"reactor":
 			add_prop("vx_struct_power", at(r, 5.0, 3.6), rs, 0.0, Vector2(84, 60), 0.0, null, 0.85)
@@ -445,7 +448,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			solids.append(Rect2(at(r, 7.5, 4.0) - Vector2(60, 34), Vector2(120, 68)))
 			add_station("workshop", at(r, 7.5, 6.3), r, "Workshop: repair, paint, mods")
 			add_prop("vx_int_craft_bench", at(r, 17.0, 1.0), rs, 0.0, Vector2(50, 20))
-			add_station("workshop", at(r, 17.0, 2.2), r, "Workshop: repair, paint, mods")
+			add_station("craft", at(r, 17.0, 2.2), r, "Crafting bench: ship mods, weapons, munitions")
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
 			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 			npcs.append({"p": at(r, 14.5, 4.5), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI, "t": 1.5})
@@ -644,6 +647,10 @@ func interact():
 			open_modal(Panels.Storage.new(g, self))
 		"workshop":
 			open_modal(Panels.Workshop.new(g, self))
+		"craft":
+			open_modal(CraftWin.Bench.new(g, self, "workshop"))
+		"galley":
+			open_modal(CraftWin.Bench.new(g, self, "galley"))
 		"trophy":
 			open_modal(Panels.Trophies.new(g, self, int(s.i)))
 		"ops":

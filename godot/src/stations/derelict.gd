@@ -468,10 +468,23 @@ func fire() -> bool:
 	player.ammo = int(player.ammo) - 1
 	player.cool = 1.0 / float(gs.rate)
 	var spread: float = float(gs.spread) * (0.4 if player.aim else 1.0)
+	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
+	var dmg := float(gs.dmg)
+	if gs.has("charge"):
+		var idle: float = t - float(player.get("last_shot", -99.0))
+		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * clampf(idle / float(gs.charge), 0.0, 1.0)
+	player.last_shot = t
 	for k in range(int(gs.pellets)):
 		var a := aim.angle() + rng.randf_range(-spread, spread)
-		bullets.append({"p": player.p + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": float(gs.dmg), "player": true,
-			"life": float(gs.range) / BULLET_SPEED, "col": Color(gs.get("col", "#ffd27a"))})
+		var b := {"p": player.p + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": dmg, "player": true,
+			"life": float(gs.range) / BULLET_SPEED, "col": Color(gs.get("col", "#ffd27a"))}
+		for f in ["bounce", "pierce", "leech"]:
+			if gs.has(f):
+				b[f] = gs[f]
+		if gs.has("burst"):
+			b.burst = float(gs.burst)
+			b.frags = int(gs.get("frags", 6))
+		bullets.append(b)
 	g.audio.play("pulse", Vector2.ZERO, -6.0)
 	alert_near(player.p, HEAR_R)
 	if int(player.ammo) <= 0:
@@ -712,6 +725,11 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
 	if float(e.hp) <= 0.0:
 		e.dead = true
 		g.audio.play("break", Vector2.ZERO)
+		# v0.26: bosses can carry a crafting blueprint
+		if e.boss and g.get("crafting") != null:
+			var bk: String = g.crafting.roll("boss", int(mission.tier) + 1)
+			if bk != "":
+				loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 		# they sometimes drop a few credits
 		if rng.randf() < 0.5:
@@ -720,18 +738,50 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
 			loot_log.append("%d CR" % c)
 
 func step_bullets(dt: float):
+	var frags: Array = []
 	for b in bullets:
 		var np: Vector2 = b.p + b.v * dt
 		b.life = float(b.life) - dt
+		# flechette slug (Scatterhawk): bursts into fragments a short way out
+		if float(b.get("burst", 0.0)) > 0.0:
+			b.burst = float(b.burst) - dt
+			if float(b.burst) <= 0.0:
+				for k in range(int(b.frags)):
+					var a: float = (b.v as Vector2).angle() + rng.randf_range(-0.3, 0.3)
+					frags.append({"p": b.p, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": float(b.dmg), "player": true, "life": minf(float(b.life), 0.3), "col": b.col})
+				sparks.append({"p": b.p, "t": 0.2, "col": b.col})
+				b.life = -1.0
+				continue
 		if not los(b.p, np):
+			# ricochet rounds (Caromel) bounce off the wall instead
+			if int(b.get("bounce", 0)) > 0:
+				b.bounce = int(b.bounce) - 1
+				var v: Vector2 = b.v
+				if not los(b.p, b.p + Vector2(v.x * dt, 0)):
+					v.x = -v.x
+				if not los(b.p, b.p + Vector2(0, v.y * dt)):
+					v.y = -v.y
+				b.v = -v if v == b.v else v
+				sparks.append({"p": b.p, "t": 0.15, "col": b.col})
+				continue
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
 			continue
 		if b.player:
-			for e in enemies:
-				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
+			for ei in range(enemies.size()):
+				var e: Dictionary = enemies[ei]
+				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
 					hurt_enemy(e, float(b.dmg), b.get("from", player.p))
-					b.life = -1.0
+					if float(b.get("leech", 0.0)) > 0.0:
+						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
+					# a charged Arc-9 slug punches through
+					if int(b.get("pierce", 0)) > 0:
+						b.pierce = int(b.pierce) - 1
+						if not b.has("hits"):
+							b.hits = []
+						b.hits.append(ei)
+					else:
+						b.life = -1.0
 					break
 		else:
 			for a in allies:
@@ -743,6 +793,7 @@ func step_bullets(dt: float):
 				hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0)
 				b.life = -1.0
 		b.p = np
+	bullets.append_array(frags)
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
 
 # ------------------------------------------------------------- objective
@@ -886,6 +937,11 @@ func vault_loot():
 		g.personal.grant(pick[0], pick[1])
 		var cat: Dictionary = g.personal.catalogue(pick[0])
 		loot_log.append(str(cat.get(pick[1], {}).get("name", pick[1])))
+	# v0.26: vaults hold crafting blueprints too
+	if g.get("crafting") != null:
+		var bk: String = g.crafting.roll("vault", int(mission.tier) + 1)
+		if bk != "":
+			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 
 func leave():
 	if leaving:

@@ -52,6 +52,7 @@ var m_vel := PackedVector2Array()
 var m_life := PackedFloat32Array()
 var m_tgt := PackedInt32Array()      # warship id, -1 = the player, -2 = spoofed
 var m_own := PackedByteArray()       # 0 = yours, 1 = enemy
+var m_kind := PackedByteArray()      # 0 = standard, 1 = EMP, 2 = cluster (crafting.gd)
 var flare_t := 0.0
 var flare_cd := 0.0
 var lock_id := -1
@@ -320,12 +321,13 @@ func missiles_max() -> int:
 func flares_max() -> int:
 	return 6
 
-func launch_missile(from: Vector2, vel: Vector2, target: int, own: int):
+func launch_missile(from: Vector2, vel: Vector2, target: int, own: int, kind := 0):
 	m_pos.append(from)
 	m_vel.append(vel)
 	m_life.append(6.0)
 	m_tgt.append(target)
 	m_own.append(own)
+	m_kind.append(kind)
 
 func clear_missiles():
 	m_pos.clear()
@@ -333,6 +335,7 @@ func clear_missiles():
 	m_life.clear()
 	m_tgt.clear()
 	m_own.clear()
+	m_kind.clear()
 
 func _remove_missile(i: int):
 	m_pos.remove_at(i)
@@ -340,6 +343,7 @@ func _remove_missile(i: int):
 	m_life.remove_at(i)
 	m_tgt.remove_at(i)
 	m_own.remove_at(i)
+	m_kind.remove_at(i)
 
 func locked() -> bool:
 	return lock_id >= 0 and lock_t >= MISSILE_LOCK
@@ -347,15 +351,20 @@ func locked() -> bool:
 ## Fire a missile at the locked target.
 func fire_missile() -> bool:
 	var s := st()
-	if claim_pending() or int(s.missiles) <= 0 or not locked():
-		if int(s.missiles) <= 0:
+	# a crafted special missile (EMP, cluster) fires instead while selected
+	var kind: int = g.crafting.missile_kind_ready() if g.get("crafting") != null else 0
+	if claim_pending() or (kind == 0 and int(s.missiles) <= 0) or not locked():
+		if kind == 0 and int(s.missiles) <= 0:
 			g.notify("Missile racks empty: rearm at a station", Color("#ff8a4a"))
 		elif not locked():
 			g.notify("No missile lock", Color("#ffd27a"))
 		return false
-	s.missiles = int(s.missiles) - 1
+	if kind == 0:
+		s.missiles = int(s.missiles) - 1
+	else:
+		g.crafting.use_missile(kind)
 	var fwd := Vector2.from_angle(float(g.S.facing))
-	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0)
+	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0, kind)
 	return true
 
 func drop_flares() -> bool:
@@ -426,7 +435,10 @@ func step_missiles(dt: float):
 			if m_tgt[i] == -1:
 				take_hit(ENEMY_MISSILE_DMG, m_pos[i] - v, "rust")
 			elif not t.is_empty():
-				g.combat.player_damage(wi, t, MISSILE_DMG)
+				if m_kind[i] > 0 and g.get("crafting") != null:
+					g.crafting.missile_hit(wi, t, m_kind[i])
+				else:
+					g.combat.player_damage(wi, t, MISSILE_DMG)
 			g.fx_explosion(m_pos[i], 14.0, -1)
 		if hit or m_life[i] <= 0.0:
 			_remove_missile(i)
@@ -692,4 +704,5 @@ func hud_line() -> String:
 	for k in SUBSYSTEMS:
 		if sub(k) < 0.7:
 			worst += " %s %d%%" % [k.substr(0, 3).to_upper(), int(sub(k) * 100.0)]
-	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else ""]
+	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
+	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else "", ("  " + special) if special != "" else ""]

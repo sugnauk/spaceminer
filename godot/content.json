@@ -1457,6 +1457,800 @@
   "Iridium",
   "Exotic"
  ],
+ "CRAFTING": {
+  "bps": [
+   {
+    "key": "mod_rate_1",
+    "kind": "mod",
+    "stat": "rate",
+    "mk": 1,
+    "name": "Fire-control tune Mk I",
+    "desc": "+3% gun fire rate on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "37": 1,
+     "36": 4
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_rate_2",
+    "kind": "mod",
+    "stat": "rate",
+    "mk": 2,
+    "name": "Fire-control tune Mk II",
+    "desc": "+4% gun fire rate on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "37": 2
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_rate_3",
+    "kind": "mod",
+    "stat": "rate",
+    "mk": 3,
+    "name": "Fire-control tune Mk III",
+    "desc": "+5% gun fire rate on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "37": 3
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_speed_1",
+    "kind": "mod",
+    "stat": "speed",
+    "mk": 1,
+    "name": "Thruster tune Mk I",
+    "desc": "+3% top speed on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "39": 3
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_speed_2",
+    "kind": "mod",
+    "stat": "speed",
+    "mk": 2,
+    "name": "Thruster tune Mk II",
+    "desc": "+4% top speed on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "39": 4
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_speed_3",
+    "kind": "mod",
+    "stat": "speed",
+    "mk": 3,
+    "name": "Thruster tune Mk III",
+    "desc": "+5% top speed on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "39": 3,
+     "24": 2
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_turn_1",
+    "kind": "mod",
+    "stat": "turn",
+    "mk": 1,
+    "name": "Gyro tune Mk I",
+    "desc": "+3% agility on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "38": 1
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_turn_2",
+    "kind": "mod",
+    "stat": "turn",
+    "mk": 2,
+    "name": "Gyro tune Mk II",
+    "desc": "+4% agility on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 2,
+     "33": 4,
+     "34": 4
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_turn_3",
+    "kind": "mod",
+    "stat": "turn",
+    "mk": 3,
+    "name": "Gyro tune Mk III",
+    "desc": "+5% agility on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 2,
+     "37": 1,
+     "4": 2
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_regen_1",
+    "kind": "mod",
+    "stat": "regen",
+    "mk": 1,
+    "name": "Shield cycler Mk I",
+    "desc": "+3% shield regeneration on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "45": 3,
+     "37": 1
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_regen_2",
+    "kind": "mod",
+    "stat": "regen",
+    "mk": 2,
+    "name": "Shield cycler Mk II",
+    "desc": "+4% shield regeneration on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "45": 4,
+     "37": 1
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_regen_3",
+    "kind": "mod",
+    "stat": "regen",
+    "mk": 3,
+    "name": "Shield cycler Mk III",
+    "desc": "+5% shield regeneration on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "45": 6,
+     "37": 1
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_cargo_1",
+    "kind": "mod",
+    "stat": "cargo",
+    "mk": 1,
+    "name": "Hold baffles Mk I",
+    "desc": "+3% cargo capacity on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "35": 4
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_cargo_2",
+    "kind": "mod",
+    "stat": "cargo",
+    "mk": 2,
+    "name": "Hold baffles Mk II",
+    "desc": "+4% cargo capacity on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "35": 6
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_cargo_3",
+    "kind": "mod",
+    "stat": "cargo",
+    "mk": 3,
+    "name": "Hold baffles Mk III",
+    "desc": "+5% cargo capacity on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "35": 8
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_mining_1",
+    "kind": "mod",
+    "stat": "mining",
+    "mk": 1,
+    "name": "Beam focus Mk I",
+    "desc": "+3% mining power on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "45": 2,
+     "36": 6
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_mining_2",
+    "kind": "mod",
+    "stat": "mining",
+    "mk": 2,
+    "name": "Beam focus Mk II",
+    "desc": "+4% mining power on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "5": 6,
+     "37": 1
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_mining_3",
+    "kind": "mod",
+    "stat": "mining",
+    "mk": 3,
+    "name": "Beam focus Mk III",
+    "desc": "+5% mining power on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "5": 6,
+     "6": 4
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_hull_1",
+    "kind": "mod",
+    "stat": "hull",
+    "mk": 1,
+    "name": "Frame bracing Mk I",
+    "desc": "+3% hull strength on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "32": 12
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_hull_2",
+    "kind": "mod",
+    "stat": "hull",
+    "mk": 2,
+    "name": "Frame bracing Mk II",
+    "desc": "+4% hull strength on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "43": 1,
+     "8": 6
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_hull_3",
+    "kind": "mod",
+    "stat": "hull",
+    "mk": 3,
+    "name": "Frame bracing Mk III",
+    "desc": "+5% hull strength on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "43": 2
+    },
+    "time": 120
+   },
+   {
+    "key": "gun_caromel",
+    "kind": "weapon",
+    "gun": "caromel",
+    "name": "Corvane Caromel ricochet pistol",
+    "desc": "Rounds bounce off walls twice: hit guards behind cover.",
+    "tier": 2,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "35": 4,
+     "37": 1,
+     "34": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "gun_arc9",
+    "kind": "weapon",
+    "gun": "arc9",
+    "name": "Helix Arc-9 charge rifle",
+    "desc": "Charges between shots: after 1.2 s of quiet a shot hits 2.2x harder. Every slug punches through two targets.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "35": 4,
+     "37": 2
+    },
+    "time": 90
+   },
+   {
+    "key": "gun_scatterhawk",
+    "kind": "weapon",
+    "gun": "scatterhawk",
+    "name": "WarTech Scatterhawk carbine",
+    "desc": "Fires a flechette slug that bursts into six fragments a short way out.",
+    "tier": 2,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "33": 6,
+     "38": 1,
+     "8": 8
+    },
+    "time": 75
+   },
+   {
+    "key": "gun_leech",
+    "kind": "weapon",
+    "gun": "leech",
+    "name": "Umbra Leech SMG",
+    "desc": "Every hit draws back 15% of its damage as health.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "37": 2,
+     "7": 2,
+     "33": 4
+    },
+    "time": 75
+   },
+   {
+    "key": "mun_missile",
+    "kind": "munition",
+    "mun": "missile",
+    "n": 2,
+    "ref": 700,
+    "name": "Missile pair",
+    "desc": "Two standard missiles for your racks, made at the bench instead of bought.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1200,
+    "mats": {
+     "33": 2,
+     "39": 1
+    },
+    "time": 20
+   },
+   {
+    "key": "mun_emp",
+    "kind": "munition",
+    "mun": "emp",
+    "n": 2,
+    "ref": 0,
+    "name": "EMP missile pair",
+    "desc": "Knocks the target's shields out completely, then 40 damage.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "37": 2,
+     "39": 1,
+     "33": 2
+    },
+    "time": 25
+   },
+   {
+    "key": "mun_cluster",
+    "kind": "munition",
+    "mun": "cluster",
+    "n": 2,
+    "ref": 0,
+    "name": "Cluster missile pair",
+    "desc": "Splits on impact: 90 to the target and 60 to every hostile near it.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "33": 4,
+     "39": 2,
+     "38": 1
+    },
+    "time": 30
+   },
+   {
+    "key": "mun_ap",
+    "kind": "munition",
+    "mun": "ap",
+    "n": 60,
+    "ref": 0,
+    "name": "Armour-piercing rounds",
+    "desc": "60 seconds of gunfire at +25% damage once the target's shields are down.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1200,
+    "mats": {
+     "8": 10,
+     "33": 3
+    },
+    "time": 30
+   },
+   {
+    "key": "mun_incendiary",
+    "kind": "munition",
+    "mun": "incendiary",
+    "n": 60,
+    "ref": 0,
+    "name": "Incendiary rounds",
+    "desc": "60 seconds of gunfire that sets hulls burning: 12 damage a second for 4 seconds.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "10": 6,
+     "23": 6,
+     "39": 2
+    },
+    "time": 30
+   },
+   {
+    "key": "meal_stirfry",
+    "kind": "meal",
+    "food": "stirfry",
+    "name": "Garden stir-fry",
+    "desc": "",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 2,
+     "noodles": 1
+    },
+    "time": 10
+   },
+   {
+    "key": "meal_powerbowl",
+    "kind": "meal",
+    "food": "powerbowl",
+    "name": "Spacer's power bowl",
+    "desc": "",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "skewers": 1,
+     "coffee": 1
+    },
+    "time": 12
+   },
+   {
+    "key": "meal_habstew",
+    "kind": "meal",
+    "food": "habstew",
+    "name": "Hab stew",
+    "desc": "",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "ration": 1,
+     "bun": 1
+    },
+    "time": 15
+   },
+   {
+    "key": "meal_navbreakfast",
+    "kind": "meal",
+    "food": "navbreakfast",
+    "name": "Navigator's breakfast",
+    "desc": "",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "coffee": 1,
+     "bun": 1
+    },
+    "time": 10
+   },
+   {
+    "key": "meal_brawler",
+    "kind": "meal",
+    "food": "brawler",
+    "name": "Brawler's feast",
+    "desc": "",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "burger": 2
+    },
+    "time": 15
+   }
+  ],
+  "time_value": 8.0,
+  "mod_ref": {
+   "S": 3000,
+   "M": 8000,
+   "L": 20000,
+   "XL": 45000,
+   "X": 90000
+  },
+  "grade_k": [
+   0.03,
+   0.04,
+   0.05
+  ],
+  "grade_ref": [
+   0.75,
+   1.0,
+   1.35
+  ],
+  "slots": {
+   "S": 2,
+   "M": 2,
+   "L": 3,
+   "XL": 3,
+   "X": 4
+  },
+  "mat_scale": {
+   "S": 1.0,
+   "M": 2.8,
+   "L": 7.5,
+   "XL": 18.0,
+   "X": 36.0
+  },
+  "starter": [
+   "mod_speed_1",
+   "mod_mining_1",
+   "mun_missile",
+   "meal_stirfry"
+  ]
+ },
  "RARITY": [
   "common",
   "uncommon",
