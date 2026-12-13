@@ -1,12 +1,17 @@
 extends Control
 ## On-screen layer of the exchange: neon brand signs over each shop bay, the
-## card for the display you're standing at, and a small header. Styled with
+## card for the display you're standing at, and a small header. v0.28: the
+## display card is a kiosk (src/ui/kiosk.gd): brand header and standing, a
+## stat sheet against what you have fitted, and a buy bar you can also click
+## or tap. Styled with
 ## the shared UI kit (src/ui/ui_style.gd); each brand's sign and card glow in its
 ## own livery, the hall itself in exchange blue. The shop logic lives in
 ## shop_items.gd.
 
 const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Kiosk := preload("res://src/ui/kiosk.gd")
+const SalesUI := preload("res://src/stations/sales_ui.gd")
 
 var g
 var room
@@ -25,9 +30,7 @@ var banner: Label
 var veil: ColorRect
 var shown = null
 var nope_t := 0.0
-var card_styles := {}
 var nope_style
-var gate_style
 
 func _init(game, r):
 	g = game
@@ -37,7 +40,6 @@ func _init(game, r):
 	var UI = g.ui
 	theme = UI.theme_res
 	nope_style = Style.glass(Color(0.18, 0.04, 0.05, 0.9), Color(0.09, 0.02, 0.03, 0.94), Style.BAD, Style.BAD, 10, 10.0)
-	gate_style = Style.glass(Color(0.05, 0.08, 0.12, 0.97), Color(0.02, 0.03, 0.05, 0.98), Style.EXCHANGE, Style.EXCHANGE, 13, 10.0)
 	# hall header: exchange name, brand line and your credits
 	header = PanelContainer.new()
 	header.add_theme_stylebox_override("panel", Style.panel(Style.EXCHANGE, 10.0, Style.EXCHANGE))
@@ -143,7 +145,7 @@ func _init(game, r):
 	lift_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(lift_arrow)
 	card = PanelContainer.new()
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.mouse_filter = Control.MOUSE_FILTER_PASS     # its bars can be clicked or tapped
 	card_box = VBoxContainer.new()
 	card_box.add_theme_constant_override("separation", 3)
 	card.add_child(card_box)
@@ -187,24 +189,6 @@ func key_chip(k: String, col: Color) -> Label:
 	l.add_theme_font_override("font", g.ui.ui_bold)
 	l.add_theme_stylebox_override("normal", Style.chip(col))
 	return l
-
-## The card for a brand, tinted in its livery (cached per zone).
-func zone_style(z: int) -> StyleBox:
-	if not card_styles.has(z):
-		var c: Color = Items.livery(z)
-		card_styles[z] = Style.glass(Color(0.05, 0.08, 0.12, 0.97), Color(0.02, 0.03, 0.05, 0.98), c.lightened(0.15), c.lightened(0.2), 13, 10.0)
-	return card_styles[z]
-
-## The buy strip: a lit bar in the brand colour with the key and price.
-func buy_strip(text: String, col: Color, lit: bool) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Style.button("pressed" if lit else "hover", col, 8.0))
-	var l: Label = g.ui.lbl(text, 16, Style.INK if lit else g.ui.C_TEXT)
-	l.add_theme_font_override("font", g.ui.ui_caps)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(l)
-	return p
 
 func nope(_d):
 	nope_t = 0.6
@@ -278,75 +262,166 @@ func refresh():
 		shown = null
 		return
 	card.visible = true
-	var style: StyleBox = gate_style
-	if nope_t > 0.0:
-		style = nope_style
-	elif n is Dictionary and n.has("zone"):
-		style = zone_style(int(n.zone))
-	card.add_theme_stylebox_override("panel", style)
+	var tint: Color = Style.EXCHANGE
+	if n is Dictionary and n.has("zone"):
+		tint = Items.livery(int(n.zone))
+	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
 	if n is String or str(n.get("kind", "")) in ["lift", "arcade"]:
 		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(g.home.deliver_on()) if g.get("home") != null else "")
+	key += "|" + g.controls.shown_device() + str(g.touch)
 	if key != str(shown):
 		shown = key
 		for c in card_box.get_children():
+			card_box.remove_child(c)
 			c.queue_free()
 		if key.begins_with("door"):
-			var to := int(n.get("to", -1)) if n is Dictionary else -1
-			var title := "LIFT TO HANGAR"
-			var what := "Return to your ship"
-			if n is Dictionary and str(n.get("kind", "")) == "arcade":
-				title = "ARCADE · ASTRO BLASTER"
-				what = "Play a round (5 CR)"
-			elif to == -2:
-				title = "SHIP SALES HALL"
-				what = "Walk in and browse every hull"
-			elif to >= 0:
-				var tf: Dictionary = room.FLOORS[to]
-				title = "LIFT · LEVEL %d" % int(tf.lv)
-				what = "%s: %s" % [str(tf.name).capitalize(), str(tf.sub)]
-			var h2: Label = UI.lbl(title, 8, Style.EXCHANGE.lightened(0.4))
-			h2.add_theme_font_override("font", UI.ui_caps)
-			card_box.add_child(h2)
-			card_box.add_child(hbox_of([key_chip(g.controls.label("interact"), Style.EXCHANGE), UI.lbl(what, 8, UI.C_TEXT)]))
+			build_door_card(n)
 		else:
-			var inf: Dictionary = room.items.info(n.item)
-			var z: Dictionary = Items.ZONES[int(n.zone)]
-			var zl2: Color = Items.livery(int(n.zone))
-			var col: Color = zl2.lightened(0.15)
-			var brand: Label = UI.lbl(z.name, 8, zl2.lightened(0.45))
-			brand.add_theme_font_override("font", UI.ui_caps)
-			glow(brand, zl2, 4)
-			card_box.add_child(brand)
-			card_box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
-			card_box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, 250))
-			if str(inf.lock) != "":
-				var lk: Label = UI.lbl(str(inf.lock), 8, UI.C_GOOD if inf.owned else UI.C_BAD)
-				lk.add_theme_stylebox_override("normal", Style.chip(UI.C_GOOD if inf.owned else UI.C_BAD))
-				card_box.add_child(lk)
-			elif inf.get("short", false):
-				card_box.add_child(buy_strip(g.fmt(float(inf.price)) + " CR", col, false))
-				card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
-			else:
-				var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
-				var hm = g.get("home")
-				if hm != null and hm.deliverable(n.item) and hm.deliver_on():
-					card_box.add_child(buy_strip(g.controls.prompt("interact") + "  DELIVER TO BASE  ·  %s" % price, col, true))
-					card_box.add_child(UI.lbl(g.controls.prompt("deliver") + " delivery off  ·  lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
-				else:
-					card_box.add_child(buy_strip(g.controls.prompt("interact") + "  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
-					if hm != null and hm.deliverable(n.item):
-						card_box.add_child(UI.lbl(g.controls.prompt("deliver") + " deliver to your base instead", 8, UI.C_DIM))
-	var at: Vector2
-	if key.begins_with("door"):
-		var dp: Vector2 = n.p if n is Dictionary else room.door
-		at = room.to_screen(dp, room.floor_z(dp) + 40.0)
-	else:
-		at = room.to_screen(n.p, room.floor_z(n.p) + 26.0)
+			build_item_card(n)
 	card.reset_size()
-	card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 10.0)).round()
+	if key.begins_with("door") or g.touch:
+		# doors, and every card on touch, float over the thing you're at
+		var at: Vector2
+		if key.begins_with("door"):
+			var dp: Vector2 = n.p if n is Dictionary else room.door
+			at = room.to_screen(dp, room.floor_z(dp) + 40.0)
+		else:
+			at = room.to_screen(n.p, room.floor_z(n.p) + 26.0)
+		card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 10.0)).round()
+		card.position.x = clampf(card.position.x, 6.0, vs.x - card.size.x - 6.0)
+		card.position.y = maxf(card.position.y, 6.0)
+	else:
+		# v0.28: the display card is a kiosk on the right (world on the left)
+		card.position = Vector2(vs.x - card.size.x - 12.0, clampf(vs.y * 0.5 - card.size.y * 0.5, 64.0, maxf(64.0, vs.y - card.size.y - 40.0))).round()
+
+## Lift, sales hall doors and the arcade: what it is and the use bar.
+func build_door_card(n):
+	var UI = g.ui
+	var to := int(n.get("to", -1)) if n is Dictionary else -1
+	var title := "LIFT TO HANGAR"
+	var what := "Return to your ship"
+	if n is Dictionary and str(n.get("kind", "")) == "arcade":
+		title = "ARCADE · ASTRO BLASTER"
+		what = "Play a round (5 CR)"
+	elif to == -2:
+		title = "SHIP SALES HALL"
+		what = "Walk in and browse every hull"
+	elif to >= 0:
+		var tf: Dictionary = room.FLOORS[to]
+		title = "LIFT · LEVEL %d" % int(tf.lv)
+		what = "%s: %s" % [str(tf.name).capitalize(), str(tf.sub)]
+	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
+	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
+	card_box.add_child(use_bar(what if g.touch else "Use", Style.EXCHANGE, true))
+
+## The display card (v0.28 kiosk style): brand header and standing, the
+## item, a stat sheet against what you have, then the buy bar and the
+## send-to-base bar. Both bars can be clicked or tapped.
+func build_item_card(n):
+	var UI = g.ui
+	var inf: Dictionary = room.items.info(n.item)
+	var z: Dictionary = Items.ZONES[int(n.zone)]
+	var zl2: Color = Items.livery(int(n.zone))
+	var col: Color = zl2.lightened(0.15)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	head.add_child(Style.icon_rect(zone_icon(str(z.id)), 2, zl2))
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 0)
+	var brand: Label = Kiosk.caps(g, z.name, zl2.lightened(0.45))
+	hv.add_child(brand)
+	var st: String = Kiosk.standing_text(g)
+	hv.add_child(UI.lbl(str(z.sub) + (("  ·  " + st) if st != "" and not g.touch else ""), 8, UI.C_DIM))
+	head.add_child(hv)
+	card_box.add_child(head)
+	card_box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
+	card_box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, 230.0 if g.touch else 300.0))
+	var rows := stat_rows(n.item)
+	if not rows.is_empty() and not g.touch:
+		var fit := fitted_text(n.item)
+		if fit != "":
+			card_box.add_child(Kiosk.caps(g, "VS FITTED (%s)" % fit.to_upper(), zl2.lightened(0.35)))
+		card_box.add_child(Kiosk.stat_sheet(g, rows))
+	if str(inf.lock) != "":
+		var lk: Label = UI.lbl(str(inf.lock), 8, UI.C_GOOD if inf.owned else UI.C_BAD)
+		lk.add_theme_stylebox_override("normal", Style.chip(UI.C_GOOD if inf.owned else UI.C_BAD))
+		card_box.add_child(lk)
+		return
+	if inf.get("short", false):
+		card_box.add_child(Kiosk.action_bar(g, g.fmt(float(inf.price)) + " CR", func(): pass, col, "", true, true))
+		card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
+		return
+	var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
+	var hm = g.get("home")
+	var deliverable: bool = hm != null and hm.deliverable(n.item)
+	if deliverable and hm.deliver_on():
+		card_box.add_child(use_bar("Deliver to base  ·  %s" % price, col, true))
+		card_box.add_child(UI.lbl("Lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
+		card_box.add_child(deliver_bar("Carry it yourself", col))
+	else:
+		card_box.add_child(use_bar("%s  ·  %s" % [str(inf.verb), price], col, true))
+		if deliverable:
+			card_box.add_child(deliver_bar("Send to base instead", col))
+
+## The lit bar that does what E does here.
+func use_bar(text: String, col: Color, lit: bool) -> Button:
+	var b := Kiosk.action_bar(g, text, func(): room.interact(), col, Kiosk.key_for(g, "interact"), lit)
+	b.set_meta("use_bar", true)
+	return b
+
+## The secondary bar that switches delivery to your base (B).
+func deliver_bar(text: String, col: Color) -> Button:
+	return Kiosk.action_bar(g, text, func():
+		var on: bool = g.home.toggle_deliver()
+		g.notify("Deliver to base: " + ("ON (armour, guns, equipment)" if on else "OFF"), Color("#7fd3ff"))
+		shown = null, col, Kiosk.key_for(g, "deliver"), false)
+
+## Stat sheet rows against what you have now ([] when there's nothing to
+## compare).
+func stat_rows(item: Dictionary) -> Array:
+	match str(item.kind):
+		"equipment":
+			var slot := str(item.key)
+			return Kiosk.equipment_rows(g, slot, room.items.gear_index(slot))
+		"gun":
+			return Kiosk.gun_rows(g, str(item.key))
+		"hull":
+			var i := int(item.key)
+			var Sheet = SalesUI.Sheet
+			return Kiosk.hull_rows(Sheet.stats(g.db.hull(i)), Sheet.stats(g.db.hull(int(g.S.hull_id))), i == int(g.S.hull_id))
+		"upgrade":
+			var lvl := int(g.S.upgrades.get(str(item.key), 0))
+			return [["Level", "%d" % (lvl + 1), "+1", true]]
+	return []
+
+func fitted_text(item: Dictionary) -> String:
+	match str(item.kind):
+		"equipment":
+			return Kiosk.fitted_name(g, str(item.key))
+		"gun":
+			var p = g.get("personal")
+			return str(p.WEAPONS.get(str(p.gun().get("key", "")), {}).get("name", "")) if p != null else ""
+		"hull":
+			return str(g.db.hull(int(g.S.hull_id)).name)
+		"upgrade":
+			return "Lv %d" % int(g.S.upgrades.get(str(item.key), 0))
+	return ""
+
+## A kit icon for a shop.
+func zone_icon(id: String) -> String:
+	match id:
+		"contracts", "hidden":
+			return "jobs"
+		"yard", "fleet", "haulers", "outfit", "outfit2", "gear", "systems", "ordnance":
+			return "ship"
+		"law":
+			return "factions"
+		"modules", "bots":
+			return "industry"
+	return "exchange"
 
 func hbox_of(children: Array) -> HBoxContainer:
 	var h := HBoxContainer.new()

@@ -391,7 +391,7 @@ func step_player(dt: float):
 	var stick: Vector2 = g.controls.aim_vector()
 	if stick.length() > 0.2:
 		aim = stick.normalized()
-	elif not g.smoke and g.controls.device != "pad":
+	elif not g.smoke and g.controls.device != "pad" and not g.touch:
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
@@ -410,7 +410,7 @@ func step_player(dt: float):
 		elif g.controls.device == "pad" and stick.length() <= 0.2 and dir.length() > 0.1:
 			aim = dir.normalized()
 		player.face = aim.angle()
-		if Input.is_action_pressed("fire") and not g.smoke and not g.controls.ui_captures_any():
+		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
 			fire()
 	player.p = p
 

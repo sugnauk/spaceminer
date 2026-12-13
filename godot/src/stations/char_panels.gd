@@ -9,48 +9,201 @@ extends RefCounted
 ##    put a crimestat on you).
 ## Both sit on the right of the screen so you can see your character in the
 ## room while you change, and close with Esc or the close button.
+##
+## v0.28 (#98): Base is the kiosk frame every on-foot counter shares
+## (src/ui/kiosk.gd): a brand-tinted kit plate on the right, a header with the
+## brand icon, name and standing, tabs browsed with Q / E (pad LB / RB), the
+## list, big action bars (action(): Enter presses the lit one) and a footer
+## with "[Esc] leave counter". On touch it fills the right 60% with
+## finger-sized bars.
 
 const Style := preload("res://src/ui/ui_style.gd")
+const Kiosk := preload("res://src/ui/kiosk.gd")
 
 class Base extends Control:
 	signal closed
 	var g
 	var room
-	var box: VBoxContainer
-	var panel: PanelContainer
+	var box: VBoxContainer          # the panel's content (scrolls)
+	var panel: PanelContainer       # holds the scroll (child 0); kept for older callers
+	var frame: PanelContainer       # v0.28: the kiosk plate (Kiosk.frame, brand tint)
+	var scroll: ScrollContainer
+	var head_icon: TextureRect
+	var head_title: Label
+	var head_sub: Label
+	var head_stand: Label
+	var tab_row: HBoxContainer
+	var actions: VBoxContainer      # big action bars under the list (action())
+	var footer: HBoxContainer
+	var want_w := 0.0               # width a subclass asked for (panel min size)
+	var foot_dev := ""
 
 	func _init(game, r):
 		g = game
 		room = r
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		theme = g.ui.theme_res
+		theme = Kiosk.skin(g, accent())
 		add_to_group("pad_surface")    # a pad drives its buttons (controls.gd)
+		var tint := accent()
+		frame = PanelContainer.new()
+		frame.add_theme_stylebox_override("panel", Kiosk.frame(tint))
+		add_child(frame)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 6)
+		frame.add_child(v)
+		# header: brand icon, name, what this counter is, your standing
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		head_icon = Style.icon_rect(icon_name(), 3, tint)
+		head_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		head.add_child(head_icon)
+		var hv := VBoxContainer.new()
+		hv.add_theme_constant_override("separation", 0)
+		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head_title = Kiosk.caps(g, "", tint.lightened(0.35), 16)
+		head_sub = g.ui.lbl("", 8, g.ui.C_DIM)
+		head_stand = g.ui.lbl("", 8, g.ui.C_DIM)
+		for l in [head_title, head_sub, head_stand]:
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.clip_text = true
+			hv.add_child(l)
+		head.add_child(hv)
+		v.add_child(head)
+		var rule := Panel.new()
+		rule.custom_minimum_size = Vector2(0, 2)
+		var rs := StyleBoxFlat.new()
+		rs.bg_color = Color(tint.r, tint.g, tint.b, 0.35)
+		rule.add_theme_stylebox_override("panel", rs)
+		v.add_child(rule)
+		tab_row = HBoxContainer.new()
+		tab_row.visible = false
+		v.add_child(tab_row)
+		# the list scrolls inside a bare holder (older code reads panel.get_child(0))
 		panel = PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", Style.panel(accent(), 10.0, accent()))
-		panel.custom_minimum_size = Vector2(330, 0)
-		add_child(panel)
-		var sc := ScrollContainer.new()
-		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size = Vector2(330, 420)
-		panel.add_child(sc)
+		panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(panel)
+		scroll = ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		panel.add_child(scroll)
 		box = VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		box.add_theme_constant_override("separation", 4)
-		sc.add_child(box)
+		scroll.add_child(box)
+		actions = VBoxContainer.new()
+		actions.add_theme_constant_override("separation", 6)
+		v.add_child(actions)
+		footer = HBoxContainer.new()
+		footer.add_theme_constant_override("separation", 6)
+		v.add_child(footer)
 		rebuild()
+
+	func _ready():
+		# a subclass's size request becomes the kiosk's preferred width
+		want_w = maxf(panel.custom_minimum_size.x, scroll.custom_minimum_size.x)
+		panel.custom_minimum_size = Vector2.ZERO
+		scroll.custom_minimum_size = Vector2.ZERO
+		layout()
 
 	func accent() -> Color:
 		return Style.NEON
 
+	## The 12 px kit icon in the header (ui_style.gd ICONS).
+	func icon_name() -> String:
+		return "exchange"
+
+	## Your standing line for counters that sell ("" hides it).
+	func standing() -> String:
+		return ""
+
+	## Tabs browsed with Q / E (pad LB / RB): [[id, label], ...].
+	func kiosk_tabs() -> Array:
+		return []
+
+	func kiosk_tab() -> String:
+		return ""
+
+	func pick_tab(_id: String):
+		pass
+
 	func _process(_dt: float):
+		layout()
+
+	## Right-hand kiosk: a share of the screen (60% on touch), full height
+	## between the place chip and the bottom edge.
+	func layout():
+		if frame == null or not is_inside_tree():
+			return
 		var vs := get_viewport_rect().size
-		panel.position = Vector2(vs.x - panel.size.x - 18.0, 70.0)
+		var w: float
+		var top: float
+		var bottom: float
+		if g.touch:
+			w = vs.x * Kiosk.TOUCH_SHARE
+			top = 8.0
+			bottom = 8.0
+		else:
+			w = clampf(maxf(vs.x * Kiosk.DESK_SHARE, want_w + 30.0), Kiosk.DESK_MIN, maxf(Kiosk.DESK_MIN, maxf(Kiosk.DESK_MAX, minf(want_w + 30.0, vs.x * 0.72))))
+			top = 64.0
+			bottom = 16.0
+		w = minf(w, vs.x - 16.0)
+		frame.size = Vector2(w, maxf(200.0, vs.y - top - bottom))
+		frame.position = Vector2(vs.x - w - 10.0, top)
+		if foot_dev != dev_key():
+			build_footer()
+
+	func dev_key() -> String:
+		return ("touch" if g.touch else g.controls.shown_device()) + str(kiosk_tabs().size() > 1)
 
 	func _unhandled_input(e: InputEvent):
+		if is_queued_for_deletion():
+			return
 		if e.is_action_pressed("ui_cancel") or g.controls.hit(e, "menu"):
 			close()
 			get_viewport().set_input_as_handled()
+			return
+		var tabs := kiosk_tabs()
+		if tabs.size() > 1:
+			var step := browse_step(e)
+			if step != 0:
+				var ids: Array = tabs.map(func(t): return str(t[0]))
+				var i := ids.find(kiosk_tab())
+				pick_tab(str(ids[posmod(i + step, ids.size())]))
+				g.audio.play("tick", Vector2.ZERO)
+				get_viewport().set_input_as_handled()
+				return
+		if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER):
+			var b := primary()
+			if b != null:
+				b.pressed.emit()
+				get_viewport().set_input_as_handled()
+
+	## -1 / +1 when the event browses tabs: Q / E (or tab_prev / tab_next
+	## once bound), pad LB / RB.
+	func browse_step(e: InputEvent) -> int:
+		if InputMap.has_action("tab_prev") and e.is_action_pressed("tab_prev"):
+			return -1
+		if InputMap.has_action("tab_next") and e.is_action_pressed("tab_next"):
+			return 1
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.physical_keycode == KEY_Q or e.keycode == KEY_Q:
+				return -1
+			if e.physical_keycode == KEY_E or e.keycode == KEY_E:
+				return 1
+		if e is InputEventJoypadButton and e.pressed:
+			if e.button_index == JOY_BUTTON_LEFT_SHOULDER:
+				return -1
+			if e.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+				return 1
+		return 0
+
+	## The first lit, enabled action bar (Enter presses it).
+	func primary() -> Button:
+		for c in actions.get_children():
+			if c is Button and not (c as Button).disabled and bool(c.get_meta("lit", false)) and not c.is_queued_for_deletion():
+				return c
+		return null
 
 	func close():
 		closed.emit()
@@ -60,11 +213,48 @@ class Base extends Control:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
+		for c in actions.get_children():
+			actions.remove_child(c)
+			c.queue_free()
+		build_tabs()
+
+	func build_tabs():
+		for c in tab_row.get_children():
+			tab_row.remove_child(c)
+			c.queue_free()
+		var tabs := kiosk_tabs()
+		tab_row.visible = tabs.size() > 1
+		if tab_row.visible:
+			tab_row.add_child(Kiosk.tab_strip(g, tabs, kiosk_tab(), accent(), func(id): pick_tab(id)))
+
+	## Footer: how to leave and browse, with live key chips (or a LEAVE bar
+	## on touch).
+	func build_footer():
+		foot_dev = dev_key()
+		for c in footer.get_children():
+			footer.remove_child(c)
+			c.queue_free()
+		var tint := accent()
+		if g.touch:
+			footer.add_child(Kiosk.action_bar(g, "Leave counter", close, tint, "", false))
+			return
+		var pad: bool = g.controls.shown_device() == "pad"
+		var leave: Button = g.ui.btn("Leave counter", close, false, "", 8)
+		leave.flat = true
+		leave.add_theme_color_override("font_color", g.ui.C_DIM)
+		footer.add_child(Kiosk.key_chip(g, "B" if pad else "Esc", Style.WHITE))
+		footer.add_child(leave)
+		if kiosk_tabs().size() > 1:
+			footer.add_child(Kiosk.key_chip(g, "LB" if pad else "Q", Style.WHITE))
+			footer.add_child(Kiosk.key_chip(g, "RB" if pad else "E", Style.WHITE))
+			footer.add_child(g.ui.lbl("Browse", 8, g.ui.C_DIM))
 
 	func heading(text: String, sub: String):
-		var h: Label = g.ui.title_lbl(text, 16, Color.WHITE)
-		box.add_child(h)
-		box.add_child(g.ui.lbl(sub, 8, g.ui.C_DIM))
+		head_title.text = text
+		head_sub.text = sub
+		var st := standing()
+		head_stand.text = st
+		head_stand.visible = st != ""
 
 	func row(children: Array) -> HBoxContainer:
 		var h := HBoxContainer.new()
@@ -74,11 +264,42 @@ class Base extends Control:
 		box.add_child(h)
 		return h
 
+	## A big action bar under the list. The first lit one carries the accept
+	## key (Enter); lit false is the outlined secondary bar.
+	func action(text: String, cb: Callable, disabled := false, tip := "", lit := true) -> Button:
+		var first: bool = lit and not disabled and primary() == null
+		var b := Kiosk.action_bar(g, text, cb, accent(), Kiosk.key_for(g, "accept") if first else "", lit, disabled, tip)
+		b.set_meta("lit", lit)
+		actions.add_child(b)
+		if tip != "" and disabled:
+			var l: Label = g.ui.wrap_lbl(tip, 8, g.ui.C_BAD, 300)
+			actions.add_child(l)
+		return b
+
+	## Two bars side by side (a lit one and a secondary).
+	func action_pair(a: Button, b: Button):
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		for x in [a, b]:
+			if x.get_parent() != null:
+				x.get_parent().remove_child(x)
+			h.add_child(x)
+		actions.add_child(h)
+
+	## A stat sheet with deltas (Kiosk.stat_sheet rows).
+	func stats(rows: Array, title := ""):
+		if title != "":
+			box.add_child(Kiosk.caps(g, title, accent().lightened(0.35)))
+		box.add_child(Kiosk.stat_sheet(g, rows))
+
 	func rebuild():
 		pass
 
 ## Character customisation at a mirror.
 class Wardrobe extends Base:
+	func icon_name() -> String:
+		return "records"
+
 	const FIELDS := [["head", "Head"], ["skin", "Skin"], ["hair", "Hair"], ["hair_col", "Hair colour"],
 		["helmet", "Helmet"], ["helmet_col", "Helmet colour"], ["torso", "Armour / clothes"], ["torso_col", "Armour colour"], ["suit_col", "Suit colour"]]
 
@@ -125,6 +346,12 @@ class Wardrobe extends Base:
 
 ## On-foot contracts: legal (Contract Hub) or illegal (Back Room).
 class Missions extends Base:
+	func icon_name() -> String:
+		return "jobs"
+
+	func standing() -> String:
+		return Kiosk.standing_text(g)
+
 	var key := "legal"
 
 	func _init(game, r, k := "legal"):
@@ -170,6 +397,12 @@ class Missions extends Base:
 ## below prison level, turn yourself in, and see where you stand with every
 ## faction (law.gd, reputation.gd).
 class LawDesk extends Base:
+	func icon_name() -> String:
+		return "factions"
+
+	func standing() -> String:
+		return Kiosk.standing_text(g)
+
 	func accent() -> Color:
 		return Color("#3a8fd8")
 
@@ -195,16 +428,16 @@ class LawDesk extends Base:
 				box.add_child(g.ui.lbl("%s: %s" % [str(g.galaxy.sys(k).name), ", ".join(parts)], 8, g.ui.C_TEXT))
 			if not owed.is_empty():
 				var lk: String = lw.pay_lock()
-				box.add_child(g.ui.btn("Pay everything: %s CR" % g.fmt(lw.record_total()), func():
+				action("Pay everything: %s CR" % g.fmt(lw.record_total()), func():
 					lw.pay_record()
-					rebuild(), lk != "", lk, 8))
+					rebuild(), lk != "", lk)
 		if lw.max_wanted() >= lw.PRISON_LEVEL:
 			box.add_child(HSeparator.new())
 			box.add_child(g.ui.lbl("WARRANT FOR ARREST · wanted %d" % lw.max_wanted(), 8, g.ui.C_BAD))
 			box.add_child(g.ui.wrap_lbl("Prison-level crimes can't be paid off. Turn yourself in for a sentence cut by a quarter, or keep running: hunters are on your trail.", 8, g.ui.C_DIM, 300))
-			box.add_child(g.ui.btn("Turn yourself in", func():
+			action("Turn yourself in", func():
 				if lw.surrender():
-					close(), lw.surrender_lock() != "", lw.surrender_lock(), 8))
+					close(), lw.surrender_lock() != "", lw.surrender_lock(), false)
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl("YOUR STANDING", 8, accent().lightened(0.4)))
 		for k in rp.keys():
