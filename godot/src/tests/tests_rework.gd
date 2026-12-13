@@ -5299,11 +5299,8 @@ func test_hud_v028():
 	ok(ui.hud_panel.visible and not vh.gauges.visible, "settings: the compact corner card replaces the gauges")
 	g.settings.hud_style = "visor"
 	ui.refresh_hud()
-	# the old command bar stays behind one switch for the Wristlink hub
-	ui.set_command_bar(false)
-	ok(not ui.cmd_bar.visible and not ui.show_command_bar, "the command bar switches off (ui.set_command_bar)")
-	ui.set_command_bar(true)
-	ok(ui.cmd_bar.visible == not g.touch, "...and back on")
+	# the old command bar is retired: the Wristlink hub replaces it
+	ok(ui.cmd_bar == null and not ui.w_hud.command_bar_on(), "the old command bar is gone (the Wristlink hub replaces it)")
 	# crimestat chip
 	g.law.set_wanted(g.law.here(), 2)
 	ui.refresh_hud()

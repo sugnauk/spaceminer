@@ -440,7 +440,6 @@ func _centre(c: Control, dy: float):
 func set_command_bar(on: bool):
 	ui.show_command_bar = on
 	if ui.cmd_bar != null:
-		if ui.cmd_bar != null:
 		ui.cmd_bar.visible = command_bar_on()
 	place_bottom()
 

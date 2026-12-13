@@ -236,7 +236,7 @@ func set_prompt(text: String, at = null):
 ## squad, squad_col}. {} hides it (out of combat the vitals read your suit).
 func set_combat(d: Dictionary):
 	combat = d
-	weapon.visible = not d.is_empty()
+	weapon.visible = not d.is_empty() and not g.touch     # touch: the combat buttons sit there
 
 func set_nav(on: bool):
 	show_nav = on
@@ -294,7 +294,7 @@ func refresh():
 	if nav.visible:
 		var wl: String = g.controls.label("wristlink")
 		var mp: String = g.controls.label("map") if g.controls.by_id.has("map") else g.controls.label("win_galaxy")
-		nav.set_items([[wl, "Wristlink", func(): g.wristlink.toggle() if g.get("wristlink") != null else null], [mp, "Map", null]])
+		nav.set_items([[wl, "Wristlink", func(): g.wristlink.toggle() if g.get("wristlink") != null else null], [mp, "Map", func(): g.wristlink.open_map() if g.get("wristlink") != null else null]])
 	# vitals: the fight's numbers in combat, else your suit
 	var p = g.personal
 	var hp: float

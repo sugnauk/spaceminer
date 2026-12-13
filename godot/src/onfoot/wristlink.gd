@@ -126,7 +126,7 @@ func _process(dt: float):
 	if g == null or g.S.is_empty():
 		return
 	var vs := get_viewport().get_visible_rect().size
-	chip.visible = on_foot() and not is_open() and not (g.get("scenes") != null and g.scenes.busy())
+	chip.visible = on_foot() and not is_open() and not (g.get("scenes") != null and g.scenes.busy()) and not _suit_up()
 	if chip.visible:
 		chip.text = "WRISTLINK  " + g.controls.prompt("wristlink")
 		chip.reset_size()
@@ -134,3 +134,10 @@ func _process(dt: float):
 	# deliveries keep landing while you shop (the exchange pauses the sim)
 	if not g.smoke and g.get("home") != null and g.paused and g.get("exchange") != null and g.exchange.node != null:
 		g.home.step(dt)
+
+## A scene whose Suit HUD already carries the Wristlink route (derelict
+## combat): the chip would sit under its weapon block, so it stays hidden.
+func _suit_up() -> bool:
+	var sc = g.get("scenes")
+	var n = sc.mode_node if sc != null else null
+	return n != null and n.get("suit") != null
