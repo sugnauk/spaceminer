@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.57.1 (2026-12-13)
+
+- Walking is smoother: everyone on foot now steps through an 8-frame walk cycle with in-between poses instead of flipping between two.
+- Your character and the crowds bob softly through each stride instead of hopping.
+- In stations, hangars, your base and showrooms your steps ease in and out instead of snapping between standing and full speed.
+- People on planet surfaces turn smoothly instead of snapping to face where they walk.
+
 ## v0.57.0 (2026-12-13)
 
 - Missions on the maps: every contract you take (space missions, on-foot and surface jobs, cargo hauls, plots, merc work and rescues) is marked on the galaxy map, the system map, the minimap and in space.
