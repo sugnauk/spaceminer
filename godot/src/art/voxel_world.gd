@@ -156,6 +156,8 @@ func draw_layer(v):
 	g.trade.draw_voxel(v, wi)
 	if g.exchange != null:
 		g.exchange.draw_voxel(v, wi)
+	if g.get("traffic") != null:
+		g.traffic.draw_voxel(v, wi)
 	if g.get("ground") != null:
 		g.ground.draw_voxel(v, wi)
 	if has_grinder():
@@ -652,11 +654,27 @@ func hull_half_length() -> float:
 	return layer.size_of(hull_name()).x * 0.56 * hull_scale()
 
 # --------------------------------------------------------------- loose ore
-# Small voxel nuggets (2-4 voxels across), tinted by the ore's resource
-# colour; crystal-type ores glow.
+# Loose ore is a small broken-off piece of the crystal outcrops that grow on
+# the asteroids: hex prisms with pointed tips (the same recipe as
+# art/voxel/pipeline/kit_rocks.py crystal_cluster), in material 244: the
+# rocks' crystal material 241 (the ore's own crystal colour and glow, gem
+# colours for pale ores) but crystal down its whole side rather than rock
+# strata below the top few voxels. The cluster's look follows the ore's category:
+#  * spire (crystal, precious, exotic, radioactive): a tall sharp central
+#    spire with thinner satellites fanned round it;
+#  * chunk (metal, mineral, other): a nub of host rock with short stubby
+#    crystals breaking out of it;
+#  * column (ice): a few blunt, flat-topped hex columns.
+# Each is built once per (look, size, variant) as a small 3D voxel grid and
+# flattened to a column map (R height, G material, B AO, A bottom).
 
+const ORE_LOOK := {"crystal": 0, "precious": 0, "exotic": 0, "radioactive": 0, "ice": 2}
+const ORE_GRID := [9, 11, 13]       # footprint (voxels) per size
+const ORE_SCALE := 0.95             # pickups stay about the size the old nuggets were
+var ore_tex := {}                   # "look|size|variant" -> ImageTexture
 var nugget_tex: Array = []
 
+## Old blob nuggets, still used for grinder chunks.
 func nugget(sc: int) -> Texture2D:
 	if nugget_tex.is_empty():
 		var shapes := [
@@ -677,11 +695,115 @@ func nugget(sc: int) -> Texture2D:
 			nugget_tex.append(ImageTexture.create_from_image(img))
 	return nugget_tex[sc]
 
+static func ore_look(cat: String) -> int:
+	return int(ORE_LOOK.get(cat, 1))
+
+## Is point q inside a hex prism rooted at base along unit axis ax, radius r,
+## length L, pointed over the last `tip` of its length (root voxels sink in)?
+static func in_hexprism(q: Vector3, base: Vector3, ax: Vector3, r: float, L: float, tip: float, root := 1.5) -> bool:
+	var d := q - base
+	var a := d.dot(ax)
+	if a < -root or a > L:
+		return false
+	var a0 := ax.cross(Vector3(0.3, 0.7, 0.2)).normalized()
+	var b0 := ax.cross(a0)
+	var u := d.dot(a0)
+	var v := d.dot(b0)
+	var s3 := sqrt(3.0) / 2.0
+	var hexd := maxf(absf(u), maxf(absf(0.5 * u + s3 * v), absf(0.5 * u - s3 * v)))
+	var t0 := L * (1.0 - tip)
+	var rr := r if a < t0 else r * clampf(1.0 - (a - t0) / maxf(0.01, L * tip), 0.0, 1.0)
+	return hexd <= rr + 0.15
+
+## Column-map texture of one loose-ore crystal cluster.
+static func build_ore_crystal(look: int, sc: int, variant: int) -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 * (look + 1) + 104729 * (sc + 1) + 31 * variant
+	var n: int = ORE_GRID[sc]
+	var k := 0.75 + 0.25 * sc           # size factor
+	var prisms: Array = []              # [base, axis, r, L, tip]
+	var blob := Vector4.ZERO            # host rock: xyz centre, w radius (0 = none)
+	var up := Vector3(0, 0, 1)
+	var tilt := Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25), 0.0)
+	var phase := rng.randf() * TAU
+	match look:
+		0:  # spire
+			prisms.append([Vector3.ZERO, (up + tilt).normalized(), 1.5 * k, 7.5 * k + 1.0, 0.45])
+			var cnt := 3 + sc
+			for i in range(cnt):
+				var ang := phase + i * TAU / cnt + rng.randf_range(-0.35, 0.35)
+				var side := Vector3(cos(ang), sin(ang), 0.0)
+				var ax := (up + tilt * 0.5 + side * rng.randf_range(0.7, 1.1)).normalized()
+				prisms.append([side * rng.randf_range(0.8, 1.6) * k, ax, rng.randf_range(0.9, 1.25) * k, rng.randf_range(3.5, 5.5) * k, 0.45])
+		1:  # chunk: host rock with stubby crystals breaking out
+			blob = Vector4(0, 0, 1.2 * k, 2.6 * k)
+			var cnt := 2 + sc
+			for i in range(cnt):
+				var ang := phase + i * TAU / cnt + rng.randf_range(-0.4, 0.4)
+				var side := Vector3(cos(ang), sin(ang), 0.0)
+				var ax := (up * 0.9 + side * rng.randf_range(0.5, 0.9)).normalized()
+				var big := i == 0
+				prisms.append([side * 1.0 * k + Vector3(0, 0, 1.2 * k), ax, (1.4 if big else 1.05) * k, (5.0 if big else 3.6) * k, 0.35])
+		_:  # column (ice): blunt flat-topped hex columns
+			prisms.append([Vector3.ZERO, (up + tilt * 0.4).normalized(), 1.7 * k, 5.5 * k + 1.0, 0.12])
+			var cnt := 2 + sc
+			for i in range(cnt):
+				var ang := phase + i * TAU / cnt + rng.randf_range(-0.3, 0.3)
+				var side := Vector3(cos(ang), sin(ang), 0.0)
+				var ax := (up + side * rng.randf_range(0.25, 0.5)).normalized()
+				prisms.append([side * rng.randf_range(1.8, 2.4) * k, ax, rng.randf_range(1.1, 1.4) * k, rng.randf_range(3.0, 4.5) * k, 0.12])
+	var Z := 14
+	var img := Image.create(n + 2, n + 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var hmax := 1
+	var cols: Array = []
+	for y in range(n):
+		for x in range(n):
+			var top := 0
+			var bot := -1
+			var mat := 0
+			for z in range(Z):
+				var q := Vector3(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5, z + 0.5)
+				var m := 0
+				for pr in prisms:
+					if in_hexprism(q, pr[0], pr[1], pr[2], pr[3], pr[4]):
+						m = 244
+						break
+				if m == 0 and blob.w > 0.0:
+					var bq := (q - Vector3(blob.x, blob.y, blob.z)) * Vector3(1.0, 1.0, 1.4)
+					var wob := 0.35 * sin(q.x * 1.7 + variant) * cos(q.y * 1.3 - variant)
+					if bq.length() < blob.w + wob:
+						m = 34 + (x * 3 + y * 5 + z) % 3
+				if m > 0:
+					top = z + 1
+					mat = m
+					if bot < 0:
+						bot = z
+			if top > 0:
+				hmax = maxi(hmax, top)
+				cols.append([x, y, top, mini(bot, 120), mat])
+	for c in cols:
+		# deeper columns (between the spires) sit in shade
+		var ao := int(140.0 + 110.0 * float(c[2]) / float(hmax))
+		img.set_pixel(c[0] + 1, c[1] + 1, Color8(c[2], c[4], ao, 255 - c[3]))
+	return ImageTexture.create_from_image(img)
+
+func ore_crystal(look: int, sc: int, variant: int) -> Texture2D:
+	var key := "%d|%d|%d" % [look, sc, variant]
+	if not ore_tex.has(key):
+		ore_tex[key] = build_ore_crystal(look, sc, variant)
+	return ore_tex[key]
+
 func draw_ore(v, o: Dictionary):
 	var n := int(o.n)
+	var t := int(o.type)
 	var sc := 0 if n < 3 else (1 if n < 8 else 2)
+	var look := ore_look(str(g.db.res(t).get("cat", "metal")))
+	# two variants per look and size (stable while the piece drifts)
+	var variant := (t + n) % 2
+	# a slow tumble round the vertical, like a shard drifting in space
 	var spin := fposmod(o.p.x * 0.037 + o.p.y * 0.021 + g.time * 0.6, TAU)
-	v.put_tex(nugget(sc), o.p, spin, 1.3, Color(float(o.type) / 255.0, 0, 0, 1))
+	v.put_tex(ore_crystal(look, sc, variant), o.p, spin, ORE_SCALE, Color(float(t) / 255.0, 0, 0, 1), 16.0)
 
 # ------------------------------------------------------------- asteroids
 
@@ -1008,7 +1130,10 @@ func impact_point(r: Dictionary) -> Vector2:
 # --------------------------------------------------------- voxel debris
 # Real cubes knocked off the rocks as they are lasered and ground down. Each
 # tumbles away from the impact; rock cubes then burn up (glow, shrink, gone),
-# ore cubes near the player are tractored into the hull as collected ore.
+# coloured vein chips shrink away where they are. They are only dust: the ore
+# you actually collect is the loose crystal pickups (draw_ore), so the chips no
+# longer home in on the ship (before v0.34 they did, and read as a second kind
+# of pickup that never reached the hold).
 # Pooled and capped so a big fleet mining at once stays cheap.
 
 const MAX_DEBRIS := 420
@@ -1048,7 +1173,7 @@ func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
 		return
 	# only some carved voxels fly: enough to read as rock breaking up without
 	# a cloud that hides the ship and the rock (and fewer cubes to draw)
-	if randf() < 0.55:
+	if randf() < 0.65:
 		return
 	var local := (Vector2(i, j) + Vector2(0.5, 0.5) - Vector2(n, n) * 0.5) * VOXEL
 	var p: Vector2 = r.p + local.rotated(float(r.spin))
@@ -1072,13 +1197,10 @@ func step_debris():
 	last_t = t
 	if dt <= 0.0:
 		return
-	var pl: Vector2 = g.S.player
 	var keep: Array = []
 	for d in debris:
 		d.life -= dt
 		if d.life <= 0.0:
-			if d.ore and d.get("pulled", false):
-				halo_q.append([d.p, 0.3])
 			continue
 		var drag := pow(0.35, dt)
 		d.v *= drag
@@ -1087,17 +1209,6 @@ func step_debris():
 		d.vz *= drag
 		d.a += d.av * dt
 		d.hot = maxf(0.0, float(d.hot) - dt)
-		if d.ore:
-			# ore cubes drift to the player's ship when it's close and pull them in
-			var to: Vector2 = pl - d.p
-			if to.length() < 240.0 and has_hull():
-				d.pulled = true
-				d.v += to.normalized() * 420.0 * dt
-				d.vz -= d.z * 3.0 * dt
-				if to.length() < 14.0:
-					halo_q.append([d.p, 0.5])
-					continue
-				d.life = maxf(d.life, 0.2)
 		keep.append(d)
 	debris = keep
 	debris_i = 0
@@ -1147,7 +1258,7 @@ func burst_destroyed(alive: Dictionary):
 			continue
 		shocks.append([p, size, 0.0])
 		var tint := float(int(info[2])) / 255.0
-		for k in range(int(clampf(size * 0.65, 8, 40))):
+		for k in range(int(clampf(size * 0.5, 6, 30))):
 			var a := randf() * TAU
 			var rr := sqrt(randf()) * size * 0.8
 			var ore := randf() < 0.25
@@ -1266,6 +1377,8 @@ func _draw_fx():
 		draw_settlement_fx(look(int(g.S.current)))
 	if g.exchange != null:
 		g.exchange.draw_fx(fx)
+		if g.get("traffic") != null and not g.exchange.inside():
+			g.traffic.draw_fx(fx)
 	if g.get("ground") != null:
 		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):

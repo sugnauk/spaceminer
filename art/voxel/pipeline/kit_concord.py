@@ -95,17 +95,10 @@ def channel(m, x0, x1, y0, y1, depth=1, step=3, seed=0, frame="gold"):
 
 
 def tbell(m, x0, y, zc, r, length=4, housing="gunmetal", lip="gold2", band="gold"):
-    """Teal thruster bell facing -x, rear face at x0; one engine anchor."""
-    m.cylinder((x0 + 1.0, y, zc), r + 0.45, length, "x", housing)
-    m.cylinder((x0 + 1.0 + length * 0.55, y, zc), r + 0.8, 1.0, "x", band)
-    m.cylinder((x0, y, zc), r + 0.2, 1.1, "x", lip)
-    m.cylinder((x0, y, zc), r - 0.5, 1.1, "x", "teal_glow_dim")
-    m.cylinder((x0, y, zc), max(r - 1.5, 0.6), 1.1, "x", "teal_glow")
-    x, yy = m.xy()
-    mouth = (x > x0) & (x < x0 + 2.0) & (np.abs(yy - y) < r - 0.9)
-    K.cut_above(m, mouth, int(zc + r - 1.6))
-    m.paint_top(mouth, "teal_glow_dim")
-    m.paint_top(mouth & (x < x0 + 1.0) & (np.abs(yy - y) < max(r - 2.0, 0.9)), "teal_glow")
+    """Teal thruster bell facing -x, rear face at x0; one engine anchor. The
+    deep kit_hulls bell with a gold lip and ribs and layered teal glow."""
+    H.bell(m, x0, y, zc, r, length=length, housing=housing, rim="teal_glow_dim", lip=lip,
+           glow=("concord_halo", "concord_ring", "teal_glow", "engine_hot"), band=(band, "gold2"))
     m.anchor("engine", x0, y)
 
 

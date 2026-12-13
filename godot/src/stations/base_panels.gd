@@ -17,6 +17,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Home := preload("res://src/careers/home.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Refit := preload("res://src/core/refit.gd")
+const InvWin := preload("res://src/ui/win_inventory.gd")
 
 ## The scene's screen layer.
 class Hud extends Control:
@@ -51,7 +52,8 @@ class Hud extends Control:
 
 	func refresh():
 		var vs := get_viewport_rect().size
-		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %d deliveries on the way" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size()])
+		var out := "{launch} at your ship's bay launches" if room.can_launch() else "the lift in the command hub goes down to your ship"
+		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %d deliveries on the way  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size(), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
@@ -246,10 +248,22 @@ class Bay extends CharPanels.Base:
 			box.add_child(g.ui.lbl("%s  ·  class %s  ·  %d cargo cells" % [str(h.get("brand", "")), str(h.get("cls", "S")), int(h.get("cargo", 10))], 8, g.ui.C_DIM))
 			if hi == int(g.S.hull_id):
 				box.add_child(g.ui.lbl("This is the ship you fly.", 8, g.ui.C_GOOD))
+				box.add_child(g.ui.btn("Launch", func():
+					close()
+					room.start_launch()))
+				box.add_child(g.ui.btn("Open the cargo hold", func():
+					close()
+					room.open_modal(InvWin.SidePanel.new(g, "hold"))))
 			else:
+				box.add_child(g.ui.btn("Launch in this ship", func():
+					if g.select_hull(hi):
+						close()
+						room.start_launch()
+					else:
+						rebuild()))
 				box.add_child(g.ui.btn("Fly this ship next", func():
 					if g.select_hull(hi):
-						g.notify("%s readied: it waits in your hangar" % str(h.name), Color("#8fe07a"))
+						g.notify("%s readied: launch from its bay" % str(h.name), Color("#8fe07a"))
 					rebuild()))
 		else:
 			box.add_child(g.ui.lbl("Empty bay.", 8, g.ui.C_DIM))
@@ -259,9 +273,10 @@ class Bay extends CharPanels.Base:
 			for i in un:
 				names.append(str(g.db.hull(int(i)).name))
 			box.add_child(g.ui.wrap_lbl("No bay for: %s. Build a bigger hangar bay in the planner." % ", ".join(names), 8, g.ui.C_GOLD, 300))
-		box.add_child(g.ui.btn("Go down to your ship and launch", func():
-			close()
-			room.leave()))
+		if not room.can_launch():
+			box.add_child(g.ui.btn("Take the lift down to your ship and launch", func():
+				close()
+				room.leave()))
 		box.add_child(g.ui.btn("Close", close))
 
 ## Armoury and quarters locker: guns and armour.

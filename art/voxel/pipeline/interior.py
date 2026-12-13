@@ -45,6 +45,7 @@ import numpy as np  # noqa: E402
 
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import kit_station2 as K2  # noqa: E402
 import voxlib as V  # noqa: E402
@@ -1636,7 +1637,7 @@ MODELS = {
     "vx_int_wall_corner": build_wall_corner,
     "vx_int_wall_corner_low": build_wall_corner_low,
     "vx_int_wall_front": build_wall_front,
-    "vx_int_counter": build_counter,
+    "vx_int_counter": KR.finished(build_counter, seed=31, dapple=0.16, nick=0.03, shade=0.5, grain=0.5),
     "vx_int_pedestal": build_pedestal,
     "vx_int_sign_outfitter": build_sign_outfitter,
     "vx_int_rack": build_rack,
@@ -1650,7 +1651,7 @@ MODELS = {
     "vx_holo_fleetPower": build_holo_fleetPower,
     "vx_holo_fuel": build_holo_fuel,
     "vx_int_plant": build_plant,
-    "vx_int_bench": build_bench,
+    "vx_int_bench": KR.finished(build_bench, seed=32, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
     "vx_int_crates": build_crates,
     "vx_int_terminal": build_terminal,
     "vx_int_lamp": build_lamp,
@@ -1685,11 +1686,48 @@ MODELS = {
     "vx_int_floor_line": build_floor_line,
     "vx_int_floor_line_corner": build_floor_line_corner,
     "vx_int_noodlebar": build_noodlebar,
-    "vx_int_kiosk_brand": build_kiosk_brand,
+    "vx_int_kiosk_brand": KR.finished(build_kiosk_brand, seed=33, dapple=0.14, nick=0.03, shade=0.4),
     "vx_int_planter_big": build_planter_big,
-    "vx_int_table": build_table,
+    "vx_int_table": KR.finished(build_table, seed=34, dapple=0.18, nick=0.04, shade=0.5, grain=0.6),
     "vx_int_stairs_wide": build_stairs_wide,
 }
+
+
+def _finish_chr(build, seed):
+    """v0.35: the one-piece people (your pilot, shopkeepers, crew) get the
+    plants' surface: two-tone suit and metal, the colour slot dappled with
+    its shade, panel undersides darker. Two layers of headroom so the
+    helmet and hair tops shade as real voxel tops (a top at the sprite's
+    depth bound reads as a flat side face)."""
+    def b():
+        m = KR.grow(build(), 2)
+        return KR.finish(m, seed=seed, dapple=0.28, light=0.35, livery=0.34, shade=0.7,
+                         keep=("dark", "ivory", "ivory2"), bump=0.08)
+    return b
+
+
+for _n in list(MODELS):
+    if _n.startswith("vx_chr_"):
+        MODELS[_n] = _finish_chr(MODELS[_n], sum(map(ord, _n)))
+
+
+# v0.29 rough finish: hall floors are worn, uneven plating with variants
+# (the game picks one per tile by position, src/art/vx_vary.gd)
+KR.add_floor_variants(MODELS, "vx_int_floor_dark", build_floor_dark, 3, plates=8,
+                      features=("hatch", "vent", "cable", "scuff"))
+MODELS["vx_int_floor_line"] = KR.floor_tile(build_floor_line, 5)
+MODELS["vx_int_floor_line_corner"] = KR.floor_tile(build_floor_line_corner, 6)
+MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7, plates=8)
+MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8, chip=0.0, bump=0.0, dapple=0.2)
+MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9, plates=8)
+# walls: chipped edges and a weathered, dappled room-facing (-y) side
+for _k, _n in enumerate(("vx_int_wall_back", "vx_int_wall_back_window", "vx_int_wall_back_door", "vx_int_wall_side",
+                         "vx_int_wall_corner", "vx_int_wall_corner_low", "vx_int_wall_front", "vx_int_wall_low",
+                         "vx_int_wall_low_side")):
+    MODELS[_n] = KR.wrap(MODELS[_n], seed=50 + _k, grow_by=0, chip=0.0, bump=0.0, dapple=0.12, south=0.3, light=0.0)
+# the small potted plant and crate stack: rough pots, worn crates
+MODELS["vx_int_plant"] = KR.wrap(build_plant, seed=61, grow_by=0, chip=0.03, bump=0.0, dapple=0.15, south=0.35, light=0.2)
+MODELS["vx_int_crates"] = KR.wrap(build_crates, seed=62, grow_by=1, chip=0.04, bump=0.03, dapple=0.2, south=0.35, light=0.3)
 
 
 # ================================================ white Concord showroom
@@ -1710,11 +1748,14 @@ def whiten(build, extra=None):
     return b
 
 
-for _n in ("vx_int_floor_dark", "vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
+for _n in ["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] + ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
            "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
            "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
-           "vx_int_ringlight"):
-    MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white"} if "floor" in _n else None)
+           "vx_int_ringlight"]:
+    MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white", "umbra_black": "ivory2", "steel": "ivory",
+                                      "ore_grey": "ivory2", "rust2": "white2", "corv_navy2": "ivory2",
+                                      "floor": "white2", "floor2": "white", "floor3": "white2"} if "floor" in _n
+                                   else {"umbra_black": "ivory2"})
 
 
 def resolve(a):

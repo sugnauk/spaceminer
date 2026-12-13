@@ -36,6 +36,8 @@ extends Node2D
 ## T = 24 wu; voxels V = 1.5 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Clutter := preload("res://src/art/clutter.gd")
+const Vary := preload("res://src/art/vx_vary.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
@@ -53,7 +55,7 @@ const NAVE_X0 := 67             # the central nave, columns 67..82
 const NAVE_X1 := 83
 const ZONE_W := 63
 const ZONE_D := 23
-const VIEW_DEG := 65.0
+const VIEW_DEG := 55.0
 const SPEED := 132.0
 const REACH := 30.0
 const CHAR_M := 0.09            # metres per voxel of the people
@@ -212,6 +214,7 @@ func setup(game, o := {}):
 	if g.get("personal") != null:
 		g.personal.apply_tints(vox)
 	build()
+	build_tiles()
 	refresh_paints()
 	overlay = SalesUI.Overlay.new(g, self)
 	add_child(overlay)
@@ -345,6 +348,77 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, sc := 1.0, solid :=
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
 
+## v0.29 voxel floor plating for the nave and the mezzanine: the same worn
+## tiles as the exchange (vx_vary.gd picks a variant per cell), baked in
+## chunks (Voxel.Baked: the voxel shader is costly drawn live over a whole
+## floor, and one texture for the whole hall would be too coarse). The
+## makers' carpets stay painted; draw_marks puts the trim back on top.
+const NAVE_ROWS := 27            # nave rows per baked chunk
+const DECK_COLS := 25            # mezzanine columns per baked chunk
+var tile_chunks: Array = []      # {rect, tiles: [[model, pos, lift, order]], layer}
+var baked_zoom := 0.0
+var marks_layer: Node2D
+
+func build_tiles():
+	var y0 := DECK_D
+	while y0 < H:
+		var y1 := mini(H, y0 + NAVE_ROWS)
+		var tl: Array = []
+		for y in range(y0, y1):
+			for x in range(NAVE_X0, NAVE_X1):
+				var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
+				tl.append([Vary.tile("vx_int_floor_dark", x, y, 11), p, 0.0, -10000.0 + p.y])
+		tile_chunks.append({"rect": Rect2(NAVE_X0 * T - 8.0, y0 * T - 30.0, (NAVE_X1 - NAVE_X0) * T + 16.0, (y1 - y0) * T + 40.0), "tiles": tl})
+		y0 = y1
+	var mo := DECK_Z * vt
+	var x0 := 0
+	while x0 < W:
+		var x1 := mini(W, x0 + DECK_COLS)
+		var tl2: Array = []
+		for y in range(DECK_D):
+			for x in range(x0, x1):
+				var p2 := Vector2((x + 0.5) * T, (y + 0.5) * T)
+				tl2.append([Vary.tile("vx_int_floor_walk", x, y, 12), p2, DECK_Z, -9000.0 + p2.y])
+		tile_chunks.append({"rect": Rect2(x0 * T - 8.0, -mo - 30.0, (x1 - x0) * T + 16.0, DECK_D * T + 40.0), "tiles": tl2})
+		x0 = x1
+	var at := floor_layer.get_index() + 1
+	for c in tile_chunks:
+		var ch: Dictionary = c
+		var b = Voxel.Baked.new(vox, ch.rect, func(v): _draw_tiles(v, ch))
+		world.add_child(b)
+		world.move_child(b, at)
+		at += 1
+		ch.layer = b
+	marks_layer = Layer.new(self, "draw_marks")
+	world.add_child(marks_layer)
+	world.move_child(marks_layer, at)
+
+func _draw_tiles(v, ch: Dictionary):
+	var col := tint(HALL_SLOT)
+	for tl in ch.tiles:
+		v.put(tl[0], tl[1], 0.0, 1.0, col, tl[2], tl[3])
+	var c: Vector2 = (ch.rect as Rect2).get_center()
+	var ls := lamps.duplicate()
+	ls.sort_custom(func(a, b): return (a[0] as Vector2).distance_to(c) < (b[0] as Vector2).distance_to(c))
+	for l in ls.slice(0, 12):
+		v.add_light(l[0], float(l[1]) + floor_z(l[0]), l[2], l[3], l[4])
+
+## Re-bake the floor chunks when the zoom has moved on (not every frame of
+## the wheel's ease, and once more when it settles).
+func bake_tiles():
+	if tile_chunks.is_empty():
+		return
+	var settled := absf(zoom - zoom_to) < 0.001
+	if baked_zoom > 0.0 and absf(zoom - baked_zoom) < baked_zoom * 0.12 and not (settled and absf(zoom - baked_zoom) > 0.002):
+		return
+	baked_zoom = zoom
+	for c in tile_chunks:
+		c.layer.bake(world.scale, vt)
+
+## v0.29 set dressing: one clutter piece (src/art/clutter.gd) as a prop.
+func _clut_add(m: String, p: Vector2, solid: Vector2):
+	add_prop(m, p, HALL_SLOT, 0.0, 1.0, solid)
+
 func add_lamp(p: Vector2, h: float, r: float, col: Color, k := 0.8):
 	lamps.append([p, h, r, col, k])
 
@@ -417,6 +491,7 @@ func build_mezzanine():
 		add_prop("vx_int_table", tp, HALL_SLOT, 0.0, 1.0, Vector2(26, 18))
 		add_prop("vx_int_bench", tp + Vector2(0, 1.2 * T), HALL_SLOT, 0.0, 1.0, Vector2(30, 10))
 		add_prop("vx_int_planter_big", Vector2((x + 4.5) * T, 9.0 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
+		Clutter.pile(_clut_add, "green", Vector2((x + 6.1) * T, 9.3 * T), 1)
 		add_lamp(tp, DECK_Z + 40.0, 150.0, AMBER, 0.55)
 	for x2 in [69.0, 81.0]:
 		add_prop("vx_int_planter_big", Vector2(x2 * T, 8.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
@@ -547,6 +622,7 @@ func build_nave():
 	for sg in [-1.0, 1.0]:
 		add_prop("vx_int_lamp", lp + Vector2(sg * 2.3 * T, -0.6 * T), COOL_SLOT, 0.0, 2.2, Vector2(12, 8))
 		add_prop("vx_int_planter_big", lp + Vector2(sg * 4.2 * T, -0.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
+		Clutter.pile(_clut_add, "green", lp + Vector2(sg * 5.7 * T, -0.3 * T), 1)
 	add_lamp(lp + Vector2(0, -T), 50.0, 190.0, COOL, 1.0)
 	pools.append([lp + Vector2(0, -0.6 * T), 120.0, COOL, 0.3])
 	# the sales desk: three counters in a row, the salesperson behind, screens
@@ -684,6 +760,7 @@ func _process(dt: float):
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
+	bake_tiles()
 	holo_mat.set_shader_parameter("time", t)
 	for v in [vox, holo_vox, cap_vox, out_vox]:
 		v.view_tan = vt
@@ -906,7 +983,7 @@ func draw_room(v):
 		var pop := 0.25 * maxf(0.0, 1.0 - (t - float(d.t)) * 1.5) if float(d.t) >= 0.0 else 0.0
 		var col := tint(int(paint_slot.get(int(d.hull), 0)))
 		col.b = (0.12 + 0.1 * sin(t * 6.0) if hl else 0.0) + pop
-		v.put(d.model, d.p, d.ang, d.sc, col, d.lift, d.p.y)
+		v.put(d.model, d.p, d.ang, d.sc, v.engines(col, v.ENGINES_IDLE), d.lift, d.p.y)
 	for r in reps:
 		if visible_at(r.p, 30.0):
 			v.put(rep_frame(r), r.p, r.face, 1.0, tint(BRAND_SLOT + int(r.zone) if int(r.zone) >= 0 else HALL_SLOT), 0.0, r.p.y + 0.1)
@@ -1085,27 +1162,6 @@ func draw_floor(ci: CanvasItem):
 	var n0 := NAVE_X0 * T
 	var n1 := NAVE_X1 * T
 	ci.draw_rect(Rect2(n0, DECK_D * T, n1 - n0, rh - DECK_D * T), Color("#121824"))
-	for k in range(3):
-		var a := 0.5 - k * 0.15
-		var w := 2.0 + k * 5.0
-		for ex in [n0 + 10.0, n1 - 10.0]:
-			ci.draw_line(Vector2(ex, DECK_D * T + 60.0), Vector2(ex, rh), Color(1.0, 0.68, 0.3, a), w)
-	for ex2 in [n0 + 2.2 * T, n1 - 2.2 * T]:
-		ci.draw_line(Vector2(ex2, DECK_D * T + 60.0), Vector2(ex2, rh), Color(1.0, 0.62, 0.25, 0.35), 3.0)
-	var ry0 := (DECK_D + 4) * T
-	while ry0 < rh - T:
-		ci.draw_line(Vector2(n0 + 2.2 * T, ry0), Vector2(n0 + 4.0 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
-		ci.draw_line(Vector2(n1 - 4.0 * T, ry0), Vector2(n1 - 2.2 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
-		ry0 += 3.0 * T
-	var yy := DECK_D * T + 70.0
-	while yy < rh:
-		ci.draw_rect(Rect2(75.0 * T - 3.0, yy, 6.0, 30.0), Color(0.45, 0.85, 1.0, 0.45))
-		yy += 64.0
-	# floor medallion between the desk and the doors
-	var mc := Vector2(75.0 * T, 85.0 * T)
-	for k in range(4):
-		ci.draw_arc(mc, 70.0 + k * 22.0, 0.0, TAU, 64, Color(1.0, 0.72, 0.35, 0.35 - k * 0.07), 3.0)
-	ci.draw_string(font, mc + Vector2(-200, 16), "SALES HALL", HORIZONTAL_ALIGNMENT_CENTER, 400, 44, Color(0.85, 0.9, 1.0, 0.22))
 	# the makers' zones
 	for z in range(ZONES.size()):
 		var r := zone_rect(z)
@@ -1136,6 +1192,39 @@ func draw_floor(ci: CanvasItem):
 		ci.draw_line(Vector2(x * T, 0), Vector2(x * T, rh), grid, 1.0)
 	for y in range(H + 1):
 		ci.draw_line(Vector2(0, y * T), Vector2(rw, y * T), grid, 1.0)
+	# the mezzanine floor (raised DECK_Z)
+	var mo := DECK_Z * vt
+	ci.draw_rect(Rect2(0, -mo, rw, DECK_D * T), Color("#121019"))
+
+## v0.29: what lies on top of the voxel floor tiles (nave and mezzanine are
+## baked voxel plating now): the nave's amber edge lights, the medallion,
+## the plinths and the mezzanine trim.
+func draw_marks(ci: CanvasItem):
+	var rw := W * T
+	var rh := H * T
+	var n0 := NAVE_X0 * T
+	var n1 := NAVE_X1 * T
+	for k in range(3):
+		var a := 0.5 - k * 0.15
+		var w := 2.0 + k * 5.0
+		for ex in [n0 + 10.0, n1 - 10.0]:
+			ci.draw_line(Vector2(ex, DECK_D * T + 60.0), Vector2(ex, rh), Color(1.0, 0.68, 0.3, a), w)
+	for ex2 in [n0 + 2.2 * T, n1 - 2.2 * T]:
+		ci.draw_line(Vector2(ex2, DECK_D * T + 60.0), Vector2(ex2, rh), Color(1.0, 0.62, 0.25, 0.35), 3.0)
+	var ry0 := (DECK_D + 4) * T
+	while ry0 < rh - T:
+		ci.draw_line(Vector2(n0 + 2.2 * T, ry0), Vector2(n0 + 4.0 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
+		ci.draw_line(Vector2(n1 - 4.0 * T, ry0), Vector2(n1 - 2.2 * T, ry0), Color(1.0, 0.62, 0.25, 0.3), 3.0)
+		ry0 += 3.0 * T
+	var yy := DECK_D * T + 70.0
+	while yy < rh:
+		ci.draw_rect(Rect2(75.0 * T - 3.0, yy, 6.0, 30.0), Color(0.45, 0.85, 1.0, 0.45))
+		yy += 64.0
+	# floor medallion between the desk and the doors
+	var mc := Vector2(75.0 * T, 85.0 * T)
+	for k in range(4):
+		ci.draw_arc(mc, 70.0 + k * 22.0, 0.0, TAU, 64, Color(1.0, 0.72, 0.35, 0.35 - k * 0.07), 3.0)
+	ci.draw_string(font, mc + Vector2(-200, 16), "SALES HALL", HORIZONTAL_ALIGNMENT_CENTER, 400, 44, Color(0.85, 0.9, 1.0, 0.22))
 	# plinths: an oval of dark gloss with a glowing rim, raised PLINTH_H
 	for d in displays:
 		var kind := str(d.kind)
@@ -1150,18 +1239,12 @@ func draw_floor(ci: CanvasItem):
 		elif kind == "capital":
 			for k in range(5):
 				ci.draw_arc(d.p, float(d.rx) + 20.0 + k * 18.0, 0.0, TAU, 96, Color(HOLO, 0.32 - k * 0.06), 3.0)
-	# the mezzanine floor (raised DECK_Z)
 	var mo := DECK_Z * vt
-	ci.draw_rect(Rect2(0, -mo, rw, DECK_D * T), Color("#121019"))
-	for x in range(W + 1):
-		ci.draw_line(Vector2(x * T, -mo), Vector2(x * T, DECK_D * T - mo), Color(0.6, 0.45, 0.3, 0.08), 1.0)
-	for y in range(DECK_D + 1):
-		ci.draw_line(Vector2(0, y * T - mo), Vector2(rw, y * T - mo), Color(0.6, 0.45, 0.3, 0.08), 1.0)
 	ci.draw_line(Vector2(0, DECK_D * T - mo - 6.0), Vector2(rw, DECK_D * T - mo - 6.0), Color(1.0, 0.7, 0.35, 0.6), 3.0)
 	for k in range(6):
 		var lx: float = float(LOUNGES[k]) * T
 		var col3 := zone_col(k)
-		ci.draw_rect(Rect2(lx - 3.4 * T, 1.0 * T - mo, 6.8 * T, 3.4 * T), Color(col3.r * 0.3, col3.g * 0.3, col3.b * 0.3, 1.0))
+		ci.draw_rect(Rect2(lx - 3.4 * T, 1.0 * T - mo, 6.8 * T, 3.4 * T), Color(col3.r * 0.3, col3.g * 0.3, col3.b * 0.3, 0.45))
 		ci.draw_rect(Rect2(lx - 3.4 * T, 1.0 * T - mo, 6.8 * T, 3.4 * T), Color(col3, 0.5), false, 2.0)
 	# the stairs' landings
 	for s in STAIRS:

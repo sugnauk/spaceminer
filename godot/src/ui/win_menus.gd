@@ -355,6 +355,8 @@ func show_offline(rep: Dictionary):
 		details.add_child(ui.wrap_lbl("Ore: " + ", ".join(parts), 8, ui.C_TEXT, 540))
 	if not rep.cleared.is_empty():
 		details.add_child(ui.wrap_lbl("Belts cleared: " + ", ".join(rep.cleared), 8, ui.C_GOOD, 540))
+	if int(rep.get("regrown", 0)) > 0:
+		details.add_child(ui.wrap_lbl("Asteroid belts grew back: %s ore drifted into mined rings" % g.fmt(float(rep.regrown)), 8, ui.C_CYAN, 540))
 	var mil: Dictionary = rep.get("military", {})
 	if int(mil.get("raids", 0)) > 0:
 		details.add_child(ui.wrap_lbl("Raids: %d, %d repelled. Ore lost: %s CR (no ships or territory are lost while away)" % [int(mil.raids), int(mil.repelled), g.fmt(float(mil.lost))], 8, ui.C_BAD if float(mil.lost) > 0.0 else ui.C_GOOD, 540))
@@ -370,7 +372,7 @@ func show_offline(rep: Dictionary):
 	if details.get_child_count() > 0:
 		v.add_child(ui.header("Details"))
 		v.add_child(details)
-	v.add_child(ui.wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Nothing respawns.", 8, Color(ui.C_DIM, 0.8), 540))
+	v.add_child(ui.wrap_lbl("Offline output is limited by your fleet's mining and hauling capacity, the asteroids that remain, storage space and processing capacity. Mined belts slowly grow back.", 8, Color(ui.C_DIM, 0.8), 540))
 	var go := ui.btn("CONTINUE", func(): ui.modal.hide(), false, "", 16)
 	go.add_theme_font_override("font", ui.ui_caps)
 	go.custom_minimum_size = Vector2(200, 36)

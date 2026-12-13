@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_clut_cables",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 14,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

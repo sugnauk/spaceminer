@@ -40,6 +40,7 @@ import numpy as np  # noqa: E402
 import characters as C  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -495,7 +496,7 @@ MODELS = {
     "vx_int_mission_board": build_mission_board,
     "vx_int_showroom_gate": build_showroom_gate,
     "vx_int_lift_floor": build_lift_floor,
-    "vx_chr_body_sit": build_body_sit,
+    "vx_chr_body_sit": C._finish_person(build_body_sit, seed=77),
     "vx_int_service_bay": build_service_bay,
     "vx_int_food_bowl": build_food_bowl,
     "vx_int_food_cup": build_food_cup,
@@ -507,6 +508,11 @@ MODELS = {
     "vx_int_floor_walk": build_floor_walk,
     "vx_int_shopfront_low": build_shopfront_low,
 }
+
+# v0.29 rough finish: worn, uneven floor plating with variants
+KR.add_floor_variants(MODELS, "vx_int_floor_walk", build_floor_walk, 21, plates=8,
+                      features=("hatch", "vent", "cable", "scuff"))
+KR.add_floor_variants(MODELS, "vx_int_floor_plaza", build_floor_plaza, 23, plates=8, plain=1, features=("drain", "scuff"))
 
 
 def resolve(a):

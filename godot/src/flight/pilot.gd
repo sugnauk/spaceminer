@@ -164,11 +164,13 @@ func face_towards(from: Vector2) -> String:
 
 ## Damage to the player ship. Shields first (the facing side), then the hull
 ## (combat.gd keeps the hull value), with a chance to hurt a subsystem.
-## Returns true if the ship was destroyed.
-func take_hit(amt: float, from: Vector2, fac: String) -> bool:
+## Returns true if the ship was destroyed. crash: a collision (damage.gd),
+## which agility can't dodge and which may not be allowed to kill.
+func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
 	if g.combat.flag_down() or amt <= 0.0:
 		return false
-	amt *= evade()
+	if not crash:
+		amt *= evade()
 	var s := st()
 	s.calm = 0.0
 	var face := face_towards(from) if from != Vector2.INF else "f"
@@ -191,6 +193,9 @@ func take_hit(amt: float, from: Vector2, fac: String) -> bool:
 		var k: String = SUBSYSTEMS[rng.randi() % SUBSYSTEMS.size()]
 		s.sub[k] = maxf(0.0, float(s.sub[k]) - clampf(amt / g.combat.flag_max() * 2.5, 0.03, 0.35))
 	if float(g.S.flag_hp) > 0.0:
+		return false
+	if crash and not g.damage.crash_lethal:
+		g.S.flag_hp = 1.0
 		return false
 	die(fac)
 	return true
@@ -237,7 +242,7 @@ func die(by: String):
 		g.travel(med)
 	g.S.player = Vector2(0, 60)
 	g.S.velocity = Vector2.ZERO
-	var who: String = g.factions.def(by).get("short", by) if by != "" else "enemy fire"
+	var who: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
 	if lost != "":
 		g.S.relaunch = 0.0
 		g.combat.alert("Ship destroyed by %s. Your %s was not insured and is gone for good; you wake in the med bay with your %s" % [who, lost, g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"))

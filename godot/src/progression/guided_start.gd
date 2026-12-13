@@ -1,13 +1,14 @@
 extends CanvasLayer
 ## Guided start (v0.26, issue #99): the opening of a new game. It replaces
-## the old mining tutorial with a "wake up in your hab, walk to the hangar,
-## launch" opening that ends with your first combat contract.
+## the old mining tutorial with a "wake up in your base, walk round, launch
+## from your ship's bay" opening that ends with your first combat contract.
 ##
 ##   base      pick a home base (the chooser in win_menus.gd)
-##   walk      you start on foot in the base's command hub: walk
-##   lift      walk to the lift and ride down to your hangar
-##   board     walk aboard your ship and take the pilot seat
-##   launch    launch out of the hangar
+##   walk      you start on foot beside your ship in its bay: walk
+##   lift      (v0.28: no lift at home) back to your ship's bay and launch;
+##             the old lift, when your ship is too big for every bay
+##   board     the old hangar only: walk aboard and take the pilot seat
+##   launch    launch out of the bay (or the hangar)
 ##   fly       thrust, turn and (with an afterburner fitted) boost
 ##   contract  take the Drone sweep from the combat ladder
 ##             (g.jobs.offer_first_combat)
@@ -180,6 +181,14 @@ func in_base() -> bool:
 func in_hangar() -> bool:
 	return g.exchange != null and g.exchange.in_hangar()
 
+## Your ship is lifting out of its bay at your base (v0.28).
+func base_launching() -> bool:
+	return in_base() and "launch" in scene() and float(scene().launch) >= 0.0
+
+## Your base has the ship you fly in a bay, so you launch from there.
+func base_bay() -> bool:
+	return in_base() and scene().has_method("can_launch") and scene().can_launch()
+
 func in_space() -> bool:
 	return scene() == null and not g.exchange.busy() and not (g.scenes != null and g.scenes.in_mode())
 
@@ -221,6 +230,8 @@ func check(dt := 0.0):
 		"walk":
 			if in_hangar():
 				set_step("board")
+			elif base_launching():
+				set_step("launch")
 			elif in_base() and float(scene().player.walk) >= WALK_D:
 				set_step("lift")
 			elif seen_inside and in_space():
@@ -231,6 +242,8 @@ func check(dt := 0.0):
 		"lift":
 			if in_hangar():
 				set_step("board")
+			elif base_launching():
+				set_step("launch")
 			elif seen_inside and in_space():
 				set_step("fly")
 		"board":
@@ -332,9 +345,11 @@ func objective() -> Array:
 	var s := st()
 	match step():
 		"walk":
-			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up in the command hub of your new base."]
+			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up beside your ship in your new base." if base_bay() else "You wake up in the command hub of your new base."]
 		"lift":
-			return [hd, "Walk to the lift and press %s to ride down to your hangar." % use_key(), "The lift is marked on the floor."]
+			if base_bay():
+				return [hd, "Walk back to your ship's bay console and press %s to launch." % launch_key(), "Or press %s there for the bay console. Your ship is marked." % use_key()]
+			return [hd, "Walk to the lift and press %s to ride down to your ship." % use_key(), "The lift is marked on the floor."]
 		"board":
 			var hs = scene()
 			if hs != null and "ship" in hs and hs.ship != null:
@@ -509,6 +524,10 @@ func marker_target() -> Array:
 	match step():
 		"walk", "lift":
 			if in_base() and step() == "lift":
+				if base_bay():
+					var bs = n.bay_station()
+					if bs != null:
+						return [bs.p, "YOUR SHIP"]
 				for s in n.stations:
 					if str(s.kind) == "lift":
 						return [s.p, "LIFT"]

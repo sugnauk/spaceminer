@@ -16,7 +16,8 @@ extends RefCounted
 ##  * Low-signature hulls ("stealth": Wraith, Eclipse, Ghostrunner) are only
 ##    scanned from closer in (pilot.signature()).
 ##  * Police scans: checkpoints and police ships scan you in lawful space;
-##    customs scan some dockings. Found goods are confiscated and reported.
+##    customs scan some dockings at public stations in lawful space (never at
+##    your own base, and lawless freeports don't care). Found goods are confiscated and reported.
 ##    Flying off before a scan finishes is evading (a crime of its own).
 ##  * Black markets: stations in the Outer Rim buy everything. Prices drop as
 ##    you sell into one market and recover over time.
@@ -206,6 +207,11 @@ func scanner_near() -> Dictionary:
 	for o in g.S.worlds[wi].get("warships", []):
 		if o.get("police", false) and o.p.distance_to(g.S.player) < r:
 			return {"p": o.p, "by": "police"}
+	# patrols flying their route around the station (traffic.gd)
+	if g.get("traffic") != null:
+		var pt: Dictionary = g.traffic.police_near(g.S.player, r)
+		if not pt.is_empty():
+			return {"p": pt.p, "by": "police"}
 	return {}
 
 ## How close a scanner must be: shorter for low-signature hulls.
@@ -259,11 +265,14 @@ func step_scan(dt: float, docked: bool):
 		if scan_t <= 0.0:
 			resolve_scan()
 		return
-	if docked:
-		if not dock_scanned:
+	# customs only check you at public stations in lawful space: never at
+	# your own base, a depot, or a lawless freeport (CUSTOMS outer is 0)
+	var public := public_dock()
+	if docked or public:
+		if public and not dock_scanned:
 			dock_scanned = true
 			var sec: String = g.universe.security(g.db.system_of(int(g.S.current)))
-			if rng.randf() < float(CUSTOMS.get(sec, 0.0)):
+			if g.universe.lawful(g.db.system_of(int(g.S.current))) and rng.randf() < float(CUSTOMS.get(sec, 0.0)):
 				start_scan(g.S.player, "customs")
 	else:
 		dock_scanned = false
@@ -274,6 +283,11 @@ func step_scan(dt: float, docked: bool):
 			scan_cool = 60.0
 
 var scan_cool := 0.0
+
+## Docked at a public exchange (not your home base or its pads).
+func public_dock() -> bool:
+	var ex = g.get("exchange")
+	return ex != null and ex.inside() and not bool(ex.last_home)
 
 # ----------------------------------------------------------- black market
 
