@@ -160,9 +160,11 @@ func gun_dps(sizes: Array, cls: String) -> float:
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
 	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0))) * Refit.mult(g.S, int(g.S.hull_id), "guns")
 
+## Rental for the turrets that none of your companion bots crews.
 func crew_fee() -> float:
 	var t := 0.0
-	for sz in guns(true):
+	var free: Array = g.companions.free_turrets() if g.get("companions") != null else guns(true)
+	for sz in free:
 		t += float(CREW_FEE.get(sz, 400.0))
 	return t
 

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_companions]
 
 func run_all():
 	for s in suites():
@@ -1696,3 +1696,130 @@ func test_inventory():
 	g.ui.w_inventory.build(box, "hold")
 	ok(box.get_child_count() > 8, "the inventory window lists body, storage and the hold")
 	box.free()
+
+## Companion bots (v0.24): buying at the high street, default names, the
+## four-bot cap, free turret crew with their own aim and chips, rental only
+## for the turrets without a bot, the follower on foot, and bots surviving
+## the ship.
+func test_companions():
+	var cm = g.companions
+	ok(g.S.has("companions") and cm.owned().is_empty() and int(cm.st().active) == -1, "new games have an empty companions store")
+	var old := {"credits": 1.0}
+	g.stores.migrate(old, 9)
+	ok(old.has("companions") and (old.companions.list as Array).is_empty(), "older saves gain an empty companions section")
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	# the shop
+	var Items = load("res://src/stations/shop_items.gd")
+	var items = Items.new(g)
+	var zi: int = Items.zone_index("bots")
+	ok(zi >= 0 and str(Items.ZONES[zi].floor) == "up", "the Companion bots shop is on the Promenade")
+	var stock: Array = items.stock("bots")
+	var kinds: Array = []
+	for it in stock:
+		if str(it.kind) == "bot":
+			kinds.append(str(it.key))
+	ok(kinds == ["tink", "rollo", "glim"], "the shop sells Tink, Rollo and Glim")
+	var inf: Dictionary = items.info({"kind": "bot", "key": "glim"})
+	ok(float(inf.price) == 60000.0 and str(inf.model) == "vx_bot_glim" and str(inf.lock) == "", "Glim costs 60,000 CR")
+	ok(float(cm.KINDS.tink.price) == 25000.0 and float(cm.KINDS.rollo.price) == 40000.0, "Tink 25,000 and Rollo 40,000 CR")
+	g.S.credits = 1000000.0
+	ok(items.buy({"kind": "bot", "key": "tink"}) and is_equal_approx(float(g.S.credits), 1000000.0 - 25000.0), "buying a Tink at the shop charges 25,000")
+	var t1: Dictionary = cm.owned()[0]
+	ok(str(t1.name) == "Tink" and int(cm.st().active) == int(t1.id), "your first bot is named Tink and follows you")
+	ok(cm.buy("tink") and str(cm.owned()[1].name) == "Tink 2", "a second Tink is Tink 2")
+	ok(cm.buy("rollo") and cm.buy("glim") and cm.owned().size() == 4, "you can own four bots")
+	var cr := float(g.S.credits)
+	ok(not cm.buy("rollo") and float(g.S.credits) == cr and cm.owned().size() == 4, "a fifth bot is refused")
+	ok(str(items.info({"kind": "bot", "key": "rollo"}).lock) != "", "the shop shows the bot cap")
+	g.S.credits = 1000.0
+	cm.st().list.pop_back()
+	ok(not cm.buy("glim") and cm.owned().size() == 3, "bots cost credits")
+	g.S.credits = 1000000.0
+	cm.buy("glim")
+	var bots: Array = cm.owned()
+	# turrets: the Leviathan has four S turrets
+	g.S.hull_id = _hull("leviathan")
+	g.ship.compute()
+	g.pilot.st().crew = false
+	ok(g.ship.guns(true).size() == 4 and not g.pilot.crewed(), "four idle turrets with no crew")
+	ok(is_equal_approx(g.ship.crew_fee(), 4 * 400.0), "renting all four costs 1,600")
+	ok(cm.assign(int(bots[0].id)) and cm.assign(int(bots[3].id)), "two bots take turrets")
+	ok(cm.turret_map() == [int(bots[0].id), int(bots[3].id), -1, -1], "each bot crews its own turret")
+	ok(g.pilot.crewed() and not g.pilot.rented(), "bot crews need no rental")
+	ok(is_equal_approx(g.ship.crew_fee(), 2 * 400.0), "rental covers only the two turrets without a bot")
+	var s_dps: float = g.ship.gun_dps(["S"], "frigate")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * 0.75 * 2.0), "bot-crewed turrets fire at 0.75 aim; idle turrets don't fire")
+	cr = float(g.S.credits)
+	ok(g.pilot.rent_crew() and is_equal_approx(float(g.S.credits), cr - 800.0), "renting crew charges only for the free turrets")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.75 * 2.0 + g.ship.ROBOT_AIM * 2.0)), "turret damage sums each turret's damage times its aim")
+	var crew: Array = g.pilot.turret_crew()
+	ok(str(crew[0].by) == "bot" and str(crew[2].by) == "rent", "turrets are bot-crewed, rented or idle")
+	# chips
+	cr = float(g.S.credits)
+	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 10000.0) and is_equal_approx(cm.aim(bots[0]), 0.85), "the first aim chip costs 10,000 and adds 0.10")
+	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 35000.0) and is_equal_approx(cm.aim(bots[0]), 0.95), "the second costs 25,000: aim 0.95")
+	ok(not cm.buy_chip(int(bots[0].id)) and is_equal_approx(cm.aim(bots[0]), 0.95), "aim tops out at 0.95")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.95 + 0.75 + g.ship.ROBOT_AIM * 2.0)), "a chipped bot hits harder")
+	# reassigning and other hulls
+	ok(cm.assign(int(bots[1].id), 0) and cm.turret_map()[0] == int(bots[1].id) and cm.crewing(bots[0]) == -1, "putting a bot on a taken turret moves the old one off")
+	cm.unassign(int(bots[1].id))
+	ok(cm.turret_map()[0] == -1, "a bot can leave its turret")
+	g.S.hull_id = _hull("halberd")
+	g.ship.compute()
+	ok(cm.crewing(bots[3]) == -1 and cm.free_turrets() == ["M"], "bots crew only the hull they were assigned on")
+	g.S.hull_id = _hull("leviathan")
+	g.ship.compute()
+	ok(cm.crewing(bots[3]) == 1, "back on the Leviathan its bot is still at turret 2")
+	# docking signs off the rented pilots, not the bots
+	g.pilot.docked_rearm = false
+	g.pilot.step(0.016, true)
+	ok(not g.pilot.rented() and cm.crewing(bots[3]) == 1 and g.pilot.crewed(), "docking signs off rented pilots; bots stay at their turrets")
+	# the ship goes down: bots wake up with you
+	g.pilot.st().crew = true
+	var n_bots: int = cm.owned().size()
+	g.pilot.die("rust")
+	ok(cm.owned().size() == n_bots and not g.pilot.rented(), "bots are not lost with the ship (rented crew is)")
+	g.S.relaunch = 0.0
+	g.S.flag_hp = g.combat.flag_max()
+	# follower
+	cm.set_active(int(bots[2].id))
+	ok(str(cm.active().kind) == "rollo", "any bot can be your follower")
+	var ui_box := VBoxContainer.new()
+	g.career_ui.build_companions(ui_box)
+	ok(ui_box.get_child_count() >= 1 + bots.size(), "the Pilot record lists your companions")
+	ui_box.free()
+	cm.set_active(-1)
+	ok(cm.active().is_empty(), "you can go without a follower")
+	cm.set_active(int(bots[0].id))
+	g.travel(0)
+	var ex = g.exchange
+	if ex.dock():
+		var hg = ex.node
+		ok(hg.buddy != null and hg.buddy.active() and hg.buddy.model == "vx_bot_tink", "your follower comes along in the hangar")
+		hg.player.seated = false
+		hg.player.p = hg.LIFT_P * hg.T + Vector2(-40, 0)
+		hg.buddy.place_near()
+		hg.player.p += Vector2(-60, 0)
+		for i in range(90):
+			hg.buddy.step(1.0 / 30.0)
+		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0, "the follower keeps up with you")
+		for i in range(300):
+			hg.buddy.step(1.0 / 30.0)
+		ok(hg.buddy.p.distance_to(hg.player.p) < 40.0 and not hg.buddy.moving, "and idles beside you when you stop")
+		if ex.to_concourse():
+			var room = ex.node
+			ok(room.buddy != null and room.buddy.active(), "and on the high street")
+			ok(room.displays.filter(func(d): return str(d.item.kind) == "bot").size() == 3, "the Companion bots shop has its three bots on display")
+		ex.undock()
+		if ex.in_hangar():
+			ex.node.start_launch()
+			ex.launch_done()
+	cm.st().list = []
+	cm.st().active = -1
+	g.pilot.st().crew = false
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.ship.compute()

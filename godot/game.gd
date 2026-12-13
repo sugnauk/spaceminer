@@ -56,6 +56,7 @@ const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
 const Hold = preload("res://src/flight/hold.gd")
 const Gear = preload("res://src/onfoot/gear.gd")
+const Companions = preload("res://src/onfoot/companions.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -82,6 +83,7 @@ var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
 var hold                    # cargo crates and the hidden hold (src/flight/hold.gd)
 var gear                    # body slots and ship storage (src/onfoot/gear.gd)
+var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var rocks
 var ship
 var fleet
@@ -272,6 +274,8 @@ func _ready():
 	stores.register(hold)
 	gear = Gear.new(self)
 	stores.register(gear)
+	companions = Companions.new(self)
+	stores.register(companions)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -481,6 +485,9 @@ func _ready():
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()
+		if args[i] == "--bots":
+			# dev: own all three companion bots, Glim and Tink crewing turrets
+			companions.dev_grant()
 		if args[i] == "--concourse":
 			# dev: straight onto the high street, for renders
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})

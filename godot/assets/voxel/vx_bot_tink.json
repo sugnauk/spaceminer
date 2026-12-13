@@ -1,0 +1,32 @@
+{
+ "name": "vx_bot_tink",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    4.5,
+    0.75
+   ],
+   [
+    4.5,
+    -0.75
+   ],
+   [
+    6.6,
+    1.5
+   ],
+   [
+    6.6,
+    -1.5
+   ]
+  ]
+ },
+ "parts": {},
+ "facing": "+x",
+ "eye_z": 14
+}

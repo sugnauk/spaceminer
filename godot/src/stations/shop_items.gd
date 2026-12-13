@@ -8,7 +8,8 @@ extends RefCounted
 ##
 ## Upper floor, the Promenade (the fun stuff): style quarter (barber,
 ## clothes with the wardrobe mirror), the armoury (armour, helmets, guns,
-## pharmacy), the food court and the contract office.
+## pharmacy), the food court, the contract office and BOLT & BEEP, the
+## companion bot shop (v0.24, east end beside the stairs).
 ## Lower floor, Industrial Row (the serious stuff): ship upgrades, mining
 ## tools and ship systems, the shipyard, drones, station kits, hauler hire.
 ##
@@ -41,6 +42,7 @@ const ZONES := [
 	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and tea", "sector": 2, "floor": "up", "row": "s", "col": 12, "front": "awning"},
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "up", "row": "s", "col": 28, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "up", "row": "s", "col": 36, "front": "neon"},
+	{"id": "bots", "name": "BOLT & BEEP", "sub": "Companion bots", "sector": 4, "floor": "up", "row": "s", "col": 48, "front": "neon"},
 	# --- Industrial Row (lower floor)
 	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "down", "row": "n", "col": 4, "front": "arch"},
 	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "down", "row": "n", "col": 12, "front": "arch"},
@@ -171,6 +173,12 @@ func stock(zone: String) -> Array:
 			out.append({"kind": "missions", "key": "illegal"})
 		"haulers":
 			out.append({"kind": "hauler", "key": ""})
+		"bots":
+			var cm = g.get("companions")
+			if cm != null:
+				for k in cm.ORDER:
+					out.append({"kind": "bot", "key": k})
+				out.append({"kind": "botchip", "key": ""})
 		"ordnance":
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
@@ -360,6 +368,27 @@ func info(item: Dictionary) -> Dictionary:
 			d.lock = g.base.hauler_lock()
 			d.model = "vx_holo_cargo"
 			d.verb = "Hire"
+		"bot":
+			var cm = g.companions
+			var bk: Dictionary = cm.KINDS.get(str(item.key), {})
+			d.name = str(bk.get("name", item.key)) + " companion bot"
+			d.desc = str(bk.get("desc", "")) + " Follows you on foot and crews a turret for free (aim %d%%, chips raise it). You own %d of %d." % [int(cm.AIM_BASE * 100.0), cm.owned().size(), cm.MAX_BOTS]
+			d.price = float(bk.get("price", 0.0))
+			d.lock = cm.buy_lock(str(item.key))
+			d.model = str(bk.get("model", ""))
+			d.scale = 1.0
+		"botchip":
+			var cm2 = g.companions
+			var tb: Dictionary = chip_target()
+			d.name = "Turret aim chip"
+			d.model = "vx_holo_range"
+			d.scale = -10.0
+			if tb.is_empty():
+				d.desc = "+10% turret aim for a companion bot (two chips each)."
+				d.lock = "You have no bots" if cm2.owned().is_empty() else "Every bot has both chips"
+			else:
+				d.desc = "+10%% turret aim for %s (now %d%%). Two chips per bot." % [str(tb.name), int(round(cm2.aim(tb) * 100.0))]
+				d.price = cm2.chip_price(tb)
 		"missile":
 			d.name = "Missile"
 			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)
@@ -377,6 +406,20 @@ func info(item: Dictionary) -> Dictionary:
 	if d.lock == "" and not d.owned and not g.industry.can_pay(d.price, {}):
 		d["short"] = true
 	return d
+
+## The bot an aim chip bought here goes to: your follower, else the first
+## bot with a chip slot left.
+func chip_target() -> Dictionary:
+	var cm = g.get("companions")
+	if cm == null:
+		return {}
+	var a: Dictionary = cm.active()
+	if not a.is_empty() and cm.chip_price(a) > 0.0:
+		return a
+	for b in cm.owned():
+		if cm.chip_price(b) > 0.0:
+			return b
+	return {}
 
 func buy(item: Dictionary) -> bool:
 	if _trade_has(item):
@@ -403,6 +446,11 @@ func buy(item: Dictionary) -> bool:
 			return g.gear.buy_food(str(item.key)) if g.get("gear") != null else p.eat(str(item.key))
 		"hauler":
 			return g.base.call_hauler(false)
+		"bot":
+			return g.companions.buy(str(item.key))
+		"botchip":
+			var tb: Dictionary = chip_target()
+			return not tb.is_empty() and g.companions.buy_chip(int(tb.id))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false
