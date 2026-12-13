@@ -22,6 +22,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
+const DecorShop := preload("res://src/stations/decor_shop.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -262,6 +263,7 @@ func build():
 					in_shop = true
 			if not in_shop:
 				add_prop("vx_int_planter_big", pp, HALL_SLOT, 0.0, Vector2(26, 18))
+	add_greenery()
 	for sx3 in [11.0, 33.0]:
 		add_prop("vx_int_screen", Vector2(sx3 * T, -2.0), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	# ---- people on both streets
@@ -310,6 +312,32 @@ func build_shop(z: int):
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			continue
 		add_display(p, it, z, "pedestal", 9.0, 18.0 if big else 0.0, true, Vector2(16, 12))
+
+## v0.25 greenery (decor.gd models, factory colours): palms at the west
+## end of both streets, a sofa corner by the upper stairs, and GREEN THUMB
+## (the Decor & Plants shop) dressed with its own stock.
+func add_greenery():
+	for fl in [ROWS_UP, ROWS_DOWN]:
+		var r1: float = float(fl[1])
+		add_prop("vx_decor_palm", Vector2(3.2 * T, (r1 + 0.7) * T), 0, 0.0, Vector2(14, 12))
+		add_prop("vx_decor_palm", Vector2(3.2 * T, (r1 + (4.3 if fl == ROWS_UP else 6.3)) * T), 0, 0.0, Vector2(14, 12))
+	add_prop("vx_decor_sofa", Vector2(24.0 * T, 10.9 * T), 0, 0.0, Vector2(42, 14))
+	add_prop("vx_decor_table_coffee", Vector2(24.0 * T, 12.2 * T), 0, 0.0, Vector2(20, 10))
+	var zi := Items.zone_index("decor")
+	if zi < 0:
+		return
+	var r := shop_rect(zi)
+	var fz := DECK_Z if Items.ZONES[zi].floor == "up" else 0.0
+	var back := r.position.y + 0.9 * T if Items.ZONES[zi].row == "n" else r.end.y - 0.9 * T
+	var dir := 1.0 if Items.ZONES[zi].row == "n" else -1.0
+	add_prop("vx_decor_tree_big", Vector2(r.end.x - 1.4 * T, back), 0, 0.0, Vector2(40, 28), fz)
+	add_prop("vx_decor_palm", Vector2(r.position.x + 0.4 * T, back + dir * 1.1 * T), 0, 0.0, Vector2(14, 12), fz)
+	add_prop("vx_decor_bloom", Vector2(r.end.x - 0.5 * T, back + dir * 2.0 * T), 0, 0.0, Vector2(12, 12), fz)
+	add_prop("vx_decor_bamboo", Vector2(r.position.x + 0.4 * T, back + dir * 2.4 * T), 0, 0.0, Vector2(14, 10), fz)
+	var edge := r.end.y - 0.6 * T if dir > 0.0 else r.position.y + 0.6 * T
+	add_prop("vx_decor_flowers", Vector2(r.position.x + 0.7 * T, edge), 0, 0.0, Vector2(20, 8), fz)
+	add_prop("vx_decor_flowers", Vector2(r.end.x - 0.7 * T, edge), 0, 0.0, Vector2(20, 8), fz)
+	lamps.append(Vector2(r.end.x - 1.4 * T, back + T))
 
 ## Displays: {p, item, zone} plus how they are shown (base, hover h in
 ## voxels, model size sc in voxels across, spin).
@@ -495,6 +523,9 @@ func interact():
 	var kind := str(d.item.kind)
 	if kind == "wardrobe":
 		open_modal(CharPanels.Wardrobe.new(g, self))
+		return
+	if kind == "decor_cat":
+		open_modal(DecorShop.new(g, self))
 		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)

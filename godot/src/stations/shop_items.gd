@@ -26,6 +26,7 @@ const SECTORS := [
 	{"id": "ship", "name": "SHIP WORKS", "livery": Color("#e0631c")},
 	{"id": "yard", "name": "YARDS & FLEETS", "livery": Color("#1fa89a")},
 	{"id": "services", "name": "SERVICES", "livery": Color("#3a8fd8")},
+	{"id": "home", "name": "HOME & GARDEN", "livery": Color("#5fae4a")},
 ]
 ## Shops. floor: "up" or "down"; row: "n" (north side of the street, facing
 ## south) or "s" (south side, facing north); col: west edge in tiles; front:
@@ -54,6 +55,8 @@ const ZONES := [
 	{"id": "haulers", "name": "HAULAGE OFFICE", "sub": "Hire a hauler and crew", "sector": 5, "floor": "down", "row": "s", "col": 28, "front": "awning"},
 	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Missiles and flares", "sector": 1, "floor": "down", "row": "s", "col": 36, "front": "pillars"},
 	{"id": "food2", "name": "DOCKSIDE CAFE", "sub": "Tea and noodles", "sector": 2, "floor": "down", "row": "s", "col": 44, "front": "awning"},
+	# v0.25: decor shop, east end of Industrial Row beside the stairs
+	{"id": "decor", "name": "GREEN THUMB", "sub": "Decor & Plants · furniture for your ship and base", "sector": 6, "floor": "down", "row": "n", "col": 48, "front": "garden"},
 ]
 const UP_HOLO := {"laser": "vx_holo_laser", "engine": "vx_holo_engine", "cargo": "vx_holo_cargo", "tractor": "vx_holo_tractor",
 	"range": "vx_holo_range", "refine": "vx_holo_refine", "droneTech": "vx_holo_droneTech", "fleetPower": "vx_holo_fleetPower", "fuel": "vx_holo_fuel"}
@@ -179,6 +182,12 @@ func stock(zone: String) -> Array:
 				for k in cm.ORDER:
 					out.append({"kind": "bot", "key": k})
 				out.append({"kind": "botchip", "key": ""})
+		"decor":
+			# the catalogue stand (everything) first, then featured pieces
+			# that change from station to station
+			out.append({"kind": "decor_cat", "key": ""})
+			for k in decor_featured(5):
+				out.append({"kind": "decor", "key": k})
 		"ordnance":
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
@@ -193,6 +202,25 @@ func stock(zone: String) -> Array:
 				out.pop_back()
 			out.append(extra.item)
 	return out.slice(0, 6)
+
+## Featured decor at this station: a plant first, then a mix, picked by
+## the station so each exchange shows a different selection.
+func decor_featured(n: int) -> Array:
+	var Decor = load("res://src/stations/decor.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9001 + int(g.S.current) * 31
+	var plants: Array = Decor.keys_in("plant")
+	var rest: Array = []
+	for k in Decor.CATALOGUE:
+		if str(Decor.CATALOGUE[k].cat) != "plant" or k == "tree_big":
+			rest.append(k)
+	var out: Array = [plants[rng.randi() % plants.size()]]
+	while out.size() < n and not rest.is_empty():
+		var k = rest[rng.randi() % rest.size()]
+		rest.erase(k)
+		if not out.has(k):
+			out.append(k)
+	return out
 
 func _trade_has(item: Dictionary) -> bool:
 	var t = g.get("trade")
@@ -389,6 +417,22 @@ func info(item: Dictionary) -> Dictionary:
 			else:
 				d.desc = "+10%% turret aim for %s (now %d%%). Two chips per bot." % [str(tb.name), int(round(cm2.aim(tb) * 100.0))]
 				d.price = cm2.chip_price(tb)
+		"decor":
+			var dc = g.get("decor")
+			var di: Dictionary = dc.info(str(item.key)) if dc != null else {}
+			d.name = str(di.get("name", item.key))
+			d.desc = str(di.get("desc", "")) + " Place it from Decorate aboard your ship."
+			d.price = float(di.get("price", 0))
+			if dc != null and dc.total(str(item.key)) > 0:
+				d.desc += " You own %d." % dc.total(str(item.key))
+			d.model = str(di.get("model", ""))
+			d.scale = -15.0
+		"decor_cat":
+			d.name = "Full catalogue"
+			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
+			d.verb = "Browse"
+			d.model = "vx_decor_bonsai"
+			d.scale = -15.0
 		"missile":
 			d.name = "Missile"
 			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)
@@ -451,6 +495,8 @@ func buy(item: Dictionary) -> bool:
 		"botchip":
 			var tb: Dictionary = chip_target()
 			return not tb.is_empty() and g.companions.buy_chip(int(tb.id))
+		"decor":
+			return g.get("decor") != null and g.decor.buy(str(item.key))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false

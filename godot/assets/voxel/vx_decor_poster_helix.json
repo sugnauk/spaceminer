@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_poster_helix",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 4,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

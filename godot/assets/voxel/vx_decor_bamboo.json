@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_bamboo",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 12,
+ "pad": 1,
+ "depth": 31,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "vx_decor_cactus",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
