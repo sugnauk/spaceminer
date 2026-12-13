@@ -1,0 +1,18 @@
+{
+ "name": "vx_ter_mast",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 24,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {
+  "lamp": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

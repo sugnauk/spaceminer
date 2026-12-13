@@ -1,0 +1,11 @@
+{
+ "name": "vx_tree_1",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 35,
+ "anchors": {},
+ "parts": {},
+ "kind": "tree"
+}

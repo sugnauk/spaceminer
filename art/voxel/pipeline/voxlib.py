@@ -167,6 +167,38 @@ MATERIALS = [
     ("floor", "#2c3036", 0, 0.2),
     ("floor2", "#24272c", 0, 0.2),
     ("floor3", "#363a41", 0, 0.25),
+    # v0.29 planet surfaces (terrain.py; godot/shaders/terrain_gen.gdshader).
+    # Keep these together: the voxel shader shows rock strata on the side
+    # faces of ter_grass1 .. ter_sand (its strata_lo / strata_hi range).
+    ("ter_grass1", "#53893d", 0, 0),
+    ("ter_grass2", "#5d9443", 0, 0),
+    ("ter_grass3", "#487d37", 0, 0),
+    ("ter_tip", "#8fbf5c", 0, 0),
+    ("ter_dirt", "#7a5c3d", 0, 0),
+    ("ter_dirt2", "#5f4630", 0, 0),
+    ("ter_gravel", "#898277", 0, 0),
+    ("ter_soil", "#3e3125", 0, 0),
+    ("ter_conc", "#a4a6a1", 0, 0.1),
+    ("ter_conc2", "#878b87", 0, 0.1),
+    ("ter_paint", "#dcb43a", 0, 0.1),
+    ("ter_path", "#9c815e", 0, 0),
+    ("ter_rego1", "#8f8e89", 0, 0),
+    ("ter_rego2", "#7a7974", 0, 0),
+    ("ter_rego3", "#a5a49e", 0, 0),
+    ("ter_basalt", "#4e4d4b", 0, 0.1),
+    ("ter_dust", "#c6c4bb", 0, 0),
+    ("ter_scorch", "#2b2623", 0, 0.2),
+    ("ter_moss", "#6d8e40", 0, 0),
+    ("ter_flower", "#e9d46b", 0, 0),
+    ("ter_sand", "#c2a878", 0, 0),
+    # surface props (terrain.py)
+    ("bark", "#5a4330", 0, 0),
+    ("bark2", "#3f2f22", 0, 0),
+    ("leaf1", "#3f7a36", 0, 0),
+    ("leaf2", "#2f6430", 0, 0),
+    ("leaf3", "#5a9440", 0, 0),
+    ("pine1", "#2c5a3a", 0, 0),
+    ("pine2", "#21472f", 0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

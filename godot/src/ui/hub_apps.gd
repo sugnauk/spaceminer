@@ -26,6 +26,7 @@ func build(page: String, body: VBoxContainer):
 		"home": build_home(body)
 		"log": build_log(body)
 		"local": build_local(body)
+		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
 		"deliveries": build_deliveries(body)
 		"warehouse": build_warehouse(body)
 		"insurance": build_insurance(body)

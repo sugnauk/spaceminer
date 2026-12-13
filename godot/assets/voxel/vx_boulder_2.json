@@ -1,0 +1,11 @@
+{
+ "name": "vx_boulder_2",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 22,
+ "pad": 1,
+ "depth": 12,
+ "anchors": {},
+ "parts": {},
+ "kind": "boulder"
+}

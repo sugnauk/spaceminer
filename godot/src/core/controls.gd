@@ -143,7 +143,9 @@ const DEFS := [
 	["win_military", "Military (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_colonies", "Colonies (deep link)", "Menus and windows", "windows", [KEY_C], [], {"pad": "wristlink"}],
 	["win_goals", "Goals and victory (deep link)", "Menus and windows", "windows", [KEY_Y], [], {"pad": "wristlink"}],
-	["win_racing", "Drone racing (deep link)", "Menus and windows", "windows", [KEY_L], [], {"pad": "wristlink"}],
+	# v0.29: L lands on planets and moons (landing.gd registers "land"); racing
+	# is reached through the Wristlink (Contracts > Racing)
+	["win_racing", "Drone racing (Contracts app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_craft", "Craft app (deep link)", "Menus and windows", "windows", [KEY_X], [], {"pad": "wristlink"}],
 	["win_jobs", "Space mission board (deep link)", "Menus and windows", "windows", [KEY_Z], [], {"pad": "wristlink"}],
 ]
@@ -850,6 +852,8 @@ func quick_entries() -> Array:
 		out.append(["Interdict a trader", func(): g.do_action("interdict"), "interdict"])
 		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset"])
 		out.append(["Cycle special missiles", func(): g.do_action("missile_cycle"), "missile_cycle"])
+		if g.get("landing") != null and not g.landing.bodies(int(g.S.current)).is_empty():
+			out.append(["Land (planets and moons)", func(): g.do_action("land"), "land"])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
 		out.append(["Decorate your ship", func(): node.decor_ui.enter(), ""])

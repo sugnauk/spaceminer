@@ -1,0 +1,11 @@
+{
+ "name": "vx_ter_scrap_crate",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 18,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

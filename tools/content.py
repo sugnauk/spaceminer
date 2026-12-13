@@ -402,6 +402,18 @@ SYSTEMS = [
  ]),
 ]
 
+# ---- v0.29 planet landings, phase 1 (issue #110): moons --------------------
+# Landable moons in space. A moon orbits its planet's world outside the
+# asteroid ring (angle: radians round the ring centre, 0 = right, pi/2 = down,
+# the station side; orbit: distance past the ring's outer edge). It is drawn
+# by the voxel shader from art/voxel/pipeline/moons.py (model). Its landing
+# sites are the SITES entries whose "body" is the moon's key.
+MOONS = [
+ dict(key="selka", name="Selka", planet="Terra", model="vx_moon_selka", scale=3.2, orbit=760, angle=2.25,
+      airless=True, gravity=0.17,
+      desc="Terra's grey moon: airless regolith plains, old craters and a few mining and survey camps."),
+]
+
 # Environment rules applied by type.
 ENV = {
  "temperate": dict(label="Temperate", desc="Calm space. No special conditions."),
@@ -753,6 +765,33 @@ def validate():
 EQ_MID_SCALE = 2.0     # 1,000-4,999 CR base (was 1.5)
 EQ_TOP_SCALE = 3.0     # 5,000 CR base and up (was unscaled)
 
+# ---------------------------------------------------------------- v0.29 SITES
+# Planet landing sites, phase 1 (issue #110; owned by the surface code:
+# godot/src/planets/sites.gd, surface_gen.gd, surface.gd). key, name, body
+# (planet or moon key), planet (the planet whose space you land from), kind
+# ("lz" | "outpost" | "camp" | "crash" | "ore"), seed (the generator's), pads,
+# max_cls (biggest hull class that can land: S, M or L), law ("nofire" |
+# "system" | "lawless"), biome ("temperate" | "lunar"), ore (resource index
+# for hand mining), foe (who holds it, src/onfoot/ground.gd FOES), faction
+# (who runs it) and desc.
+SITES = [
+    dict(key="greenfall", name="Greenfall", body="terra", planet="terra", kind="lz", seed=41017, pads=4, max_cls="L",
+         law="nofire", biome="temperate", ore=0, foe="", faction="Kepler Mining Authority",
+         desc="Terra's landing zone: four pads under the tower, shops round the plaza, contracts and a med bay. No-fire zone."),
+    dict(key="redcut", name="Redcut Camp", body="terra", planet="terra", kind="camp", seed=52331, pads=1, max_cls="M",
+         law="lawless", biome="temperate", ore=0, foe="rust", faction="Rustbanner",
+         desc="A Rustbanner camp dug into the terraces east of Greenfall. Turrets, cover and a loot cache."),
+    dict(key="hollow_fall", name="Hollow Fall crash site", body="terra", planet="terra", kind="crash", seed=60887, pads=1, max_cls="M",
+         law="system", biome="temperate", ore=0, foe="bandit", faction="",
+         desc="A freighter came down hard in the hills. Cut salvage from the wreck before the scavengers strip it."),
+    dict(key="drywell", name="Drywell", body="selka", planet="terra", kind="outpost", seed=71219, pads=1, max_cls="M",
+         law="system", biome="lunar", ore=3, foe="", faction="Halvorsen Heavy Industries",
+         desc="A Halvorsen mining outpost on Selka: a fuel pump, an ore buyer and a terminal with local jobs."),
+    dict(key="glassfield", name="Glassfield", body="selka", planet="terra", kind="ore", seed=83003, pads=0, max_cls="S",
+         law="system", biome="lunar", ore=5, foe="bandit", faction="",
+         desc="Crystal outcrops across a crater basin on Selka. Hand-mine them, but watch for claim jumpers."),
+]
+
 def main():
     # Early-game pacing (objective 37): tier-1 equipment is a 3-5 minute goal.
     for _slot, _items in EQ.items():
@@ -775,6 +814,8 @@ def main():
         SYSTEMS=SYSTEMS, ENV=ENV, FACTIONS=FACTIONS, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,
         CODEX=CODEX, CODEX_CATS=CODEX_CATS,
     )
+    out["SITES"] = SITES        # v0.29 planet landing sites (surface)
+    out["MOONS"] = MOONS  # v0.29 planet landings: moons (LAND)
     path = os.path.join(os.path.dirname(__file__), "..", "godot", "content.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)

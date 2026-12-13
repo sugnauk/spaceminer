@@ -63,6 +63,7 @@ const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
 const TravelEvents = preload("res://src/flight/travel_events.gd")
 const Codex = preload("res://src/progression/codex.gd")
+const Sites = preload("res://src/planets/sites.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -99,6 +100,8 @@ var companions              # companion bots: follower and turret crew (src/onfo
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
+var sites                   # v0.29 planet landing sites on foot: surface scene, backpack (src/planets/sites.gd)
+var landing                 # v0.29 planet landings: sites, descent, ascent, landed state (src/planets/landing.gd)
 var rocks
 var ship
 var fleet
@@ -298,6 +301,10 @@ func _ready():
 	travel_events = TravelEvents.new(self)
 	stores.register(travel_events)
 	travel_events.connect_bus()
+	sites = Sites.new(self)
+	stores.register(sites)
+	landing = preload("res://src/planets/landing.gd").new(self)
+	stores.register(landing)
 	codex = Codex.new(self)
 	add_child(codex)
 	stores.register(codex)
@@ -381,6 +388,7 @@ func _ready():
 	wristlink = preload("res://src/onfoot/wristlink.gd").new(self)
 	add_child(wristlink)
 	add_child(guided)
+	add_child(landing)
 	pmark("scenes")
 	loader = preload("res://src/core/loader.gd").new(self)
 	add_child(loader)
@@ -553,6 +561,12 @@ func _ready():
 		if args[i] == "--concourse":
 			# dev: straight onto the high street, for renders
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--land" and i + 1 < args.size():
+			# dev: straight into a landing at a site, for renders
+			# (-- --land greenfall [stage [seconds]]; stages in src/planets/descent.gd)
+			var lst: String = args[i + 2] if i + 2 < args.size() and not args[i + 2].begins_with("--") else ""
+			var lt: float = float(args[i + 3]) if lst != "" and i + 3 < args.size() and not args[i + 3].begins_with("--") else -1.0
+			landing.dev_land.call_deferred(args[i + 1], lst, lt)
 		if args[i] == "--travel-event" and i + 1 < args.size():
 			# dev: a travel event (distress, ambush, derelict, storm) out in open space
 			S.player = Vector2(1600, 0)
@@ -564,6 +578,18 @@ func _ready():
 			gm.wi = int(S.current)
 			ground.st().active = gm
 			ground.board.call_deferred()
+		if args[i] == "--surface" and i + 1 < args.size():
+			# dev: straight onto a planet site on foot, no descent (add
+			# --surface-pad N, --surface-spot plaza|wreck|camp|ore|yard|ridge)
+			var sk := args[i + 1]
+			var spad := 0
+			var sspot := ""
+			for j in range(args.size() - 1):
+				if args[j] == "--surface-pad":
+					spad = int(args[j + 1])
+				if args[j] == "--surface-spot":
+					sspot = args[j + 1]
+			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -585,6 +611,10 @@ func _ready():
 				camera.position = S.player
 			if args[i + 1] == "hub":
 				S.player = Vector2(0, 180)
+				camera.position = S.player
+			if not landing.moon(args[i + 1]).is_empty():
+				# v0.29: beside a moon (e.g. --at selka)
+				S.player = landing.corridor(args[i + 1]) + Vector2(0.0, 0.25) * landing.corridor_r(args[i + 1])
 				camera.position = S.player
 			for b in world().structures:
 				if b.key == args[i + 1]:
@@ -1249,7 +1279,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "ping", "weapons_free", "missile_cycle"]:
+	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "ping", "weapons_free", "missile_cycle", "land"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1297,6 +1327,8 @@ func do_action(a: String):
 			merc.interdict()
 		"ping":
 			explore.ping()
+		"land":
+			landing.on_key()
 		"weapons_free":
 			pilot.weapons_free = not pilot.weapons_free
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
@@ -1355,6 +1387,12 @@ func save_loadout(slot: int, name: String):
 
 func apply_loadout(slot: int) -> String:
 	return purchases.apply_loadout(slot)
+
+## Planet landings (v0.29): the landing module calls this once the descent
+## has set you down. Opens the site on foot (src/planets/surface.gd) with
+## your ship on pad `pad` (1-based as the tower calls it; 0 = any that fits).
+func surface_enter(site_key: String, pad: int) -> bool:
+	return sites.enter(site_key, pad)
 
 ## The Ship Sales Hall (src/stations/sales_hall.gd): from a docked station
 ## it replaces the concourse; anywhere else it opens as a scene mode.

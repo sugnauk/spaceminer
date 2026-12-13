@@ -1,0 +1,669 @@
+extends Node
+## Planet landings, phase 1 (v0.29, issue #110). Reached as g.landing.
+##
+## Which bodies you can land on, the landing sites on each, size rules and
+## fees, the tower's pad call, the descent and ascent sequences
+## (src/planets/descent.gd) and the hand-off into the surface scene. The
+## surface itself (src/planets/surface.gd, g.surface_enter) belongs to the
+## surface thread; this module only calls into it.
+##
+## Flow:
+##  1. At a planet with landable bodies, L opens the Map app's Landing page
+##     (src/planets/site_map.gd): Terra and its moon Selka with their sites.
+##  2. Pick a site. If you are in the body's descent corridor (a marker over
+##     the planet disc inside the ring, or close to the moon) the descent
+##     starts; otherwise the corridor is marked and autopilot flies you there:
+##     press L inside it.
+##  3. Descent (mode "landing"): atmospheric entry (Terra) or a retro-burn
+##     (airless Selka), the cloud break, then the final approach over the site
+##     with the tower's pad call: line up with WASD or press L to auto-land.
+##  4. Touchdown: the fee is paid, the landed state is saved, and behind a
+##     dark curtain the surface scene takes over: g.surface_enter(site, pad).
+##  5. The surface scene calls take_off() when you launch: the ascent plays
+##     and you are back in space above the body.
+##
+## Interface with the surface thread (both sides keep to it):
+##   g.surface_enter(site_key: String, pad: int)   surface scene, ship on pad
+##   g.landing.take_off()                          launch from the pad
+##   g.landing.landed_site() -> String             current site key or ""
+## Also here for the surface scene: site(key), pad_model(), pad_scale(),
+## shuttle() (XL/X hulls land by shuttle and their ship stays in orbit).
+##
+## State: S.landing (a store, created on first use; old saves need nothing).
+
+const Seq = preload("res://src/core/scenes.gd").Seq
+const MoonView = preload("res://src/planets/moon_view.gd")
+
+var g
+var store_key := "landing"
+
+const FEE_BASE := 60.0              # CR at a landing zone, times payscale.cost_mult()
+const CORRIDOR_R := 260.0           # how close to the descent marker counts as inside
+const MOON_MARGIN := 140.0          # past the moon's visible edge you can still begin
+const CLS_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 4}
+const KIND_NAMES := {"lz": "Landing zone", "outpost": "Outpost", "camp": "Hostile camp", "crash": "Crash site", "ore": "Ore field"}
+const LAW_NAMES := {"nofire": "No-fire zone", "system": "System law", "lawless": "Lawless"}
+const MODE := "landing"
+const CURTAIN_FADE := 0.45          # s for the dark curtain to close or open
+const HANDOFF_TIMEOUT := 8.0        # s to wait for the surface scene before the stand-in
+
+## Phase-1 sites, used only while content.json has no SITES list. The surface
+## thread owns the real list (tools/content.py, SITES block) and its keys;
+## once that is merged this table is never read and can be deleted.
+const FALLBACK_SITES := [
+	{"key": "greenfall", "name": "Greenfall landing zone", "body": "terra", "kind": "lz", "seed": 1101, "pads": 4, "max_cls": "L", "law": "nofire",
+		"desc": "Terra's landing zone, run by the Kepler Mining Authority: shops, contracts, fuel and repairs."},
+	{"key": "terra_crash", "name": "Crashed freighter", "body": "terra", "kind": "crash", "seed": 1102, "pads": 1, "max_cls": "M", "law": "system",
+		"desc": "A freighter came down in the hills. Salvage, survivors and scavengers."},
+	{"key": "terra_ore", "name": "Halvorsen ore field", "body": "terra", "kind": "ore", "seed": 1103, "pads": 1, "max_cls": "M", "law": "system",
+		"desc": "Surface outcrops to hand-mine. Fill a backpack and carry it aboard."},
+	{"key": "drywell", "name": "Drywell outpost", "body": "selka", "kind": "outpost", "seed": 2101, "pads": 2, "max_cls": "M", "law": "system",
+		"desc": "A Halvorsen mining camp on Selka: local jobs, an ore buyer and fuel."},
+	{"key": "selka_camp", "name": "Relay mesa camp", "body": "selka", "kind": "camp", "seed": 2102, "pads": 1, "max_cls": "M", "law": "lawless",
+		"desc": "A Rustbanner gang dug in round an old relay. Turrets and a loot cache."},
+]
+
+var moon_view                       # MoonView: Selka in space (voxel shader)
+var curtain: ColorRect              # dark cover held across scene swaps
+var curtain_layer: CanvasLayer
+var curtain_a := 0.0
+var curtain_to := 0.0
+## Hand-off state machine: "" | "to_surface" (waiting for the descent scene to
+## close, then for the surface to mount) | "surface_wait" | "to_ascent" |
+## "resume" (loading a save made on the ground).
+var step_state := ""
+var step_t := 0.0
+var pending := {}                   # {site, pad} between touchdown and surface
+var stub_active := false            # the stand-in surface (no surface scene yet)
+var resumed := false
+
+func _init(game):
+	g = game
+	name = "Landing"
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if g.get("scenes") != null:
+		g.scenes.register_mode(MODE, {"scene": "res://src/planets/descent.gd", "sequence": "landing_veil",
+			"exit_sequence": "landing_veil", "keep_sim": true})
+		g.scenes.register_sequence("landing_veil", Veil.new())
+	if g.get("controls") != null and not g.controls.by_id.has("land"):
+		g.controls.register("land", "Land / take off (planets and moons)", "Flight", "flight", [KEY_L], [], {"pad": "quick"})
+	curtain_layer = CanvasLayer.new()
+	curtain_layer.layer = 90
+	add_child(curtain_layer)
+	curtain = ColorRect.new()
+	curtain.color = Color(0.012, 0.018, 0.035, 0.0)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	curtain.visible = false
+	curtain_layer.add_child(curtain)
+	if g.get("voxel") and not g.smoke:
+		moon_view = MoonView.new(g)
+		g.add_child(moon_view)
+		# behind the asteroids and ships: before the voxel world's layer
+		if g.get("vworld") != null and g.vworld.layer.get_parent() == g:
+			g.move_child(moon_view, g.vworld.layer.get_index())
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"site": "", "pad": 0, "body": "", "shuttle": false, "hull": -1, "landings": 0,
+		"fees": 0.0, "seen": {}, "target": "", "visited": {}}
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+# ------------------------------------------------------------------ data
+
+func sites() -> Array:
+	var s = g.db.data.get("SITES", null)
+	if s is Array and not (s as Array).is_empty():
+		return s
+	return FALLBACK_SITES
+
+func site(key: String) -> Dictionary:
+	for s in sites():
+		if str(s.get("key", "")) == key:
+			return s
+	return {}
+
+func moons_data() -> Array:
+	var m = g.db.data.get("MOONS", [])
+	return m if m is Array else []
+
+func moon(key: String) -> Dictionary:
+	for m in moons_data():
+		if str(m.key) == key:
+			return m
+	return {}
+
+static func planet_key(name: String) -> String:
+	return name.to_lower().replace(" ", "_")
+
+## Landable bodies at planet wi: the planet itself when it has sites, then
+## its moons. [{key, name, kind: "planet" | "moon", wi, airless, desc}]
+func bodies(wi: int) -> Array:
+	if wi < 0 or wi >= g.db.planets.size():
+		return []
+	var out: Array = []
+	var p: Dictionary = g.db.planets[wi]
+	var pk := planet_key(str(p.name))
+	if not sites_on(pk).is_empty() and str(p.get("type", "")) != "gas":
+		out.append({"key": pk, "name": str(p.name), "kind": "planet", "wi": wi, "airless": false,
+			"desc": str(g.db.data.ENV.get(str(p.type), {}).get("label", str(p.type).capitalize())) + " world with an atmosphere"})
+	for m in moons_data():
+		if str(m.get("planet", "")) == str(p.name):
+			out.append({"key": str(m.key), "name": str(m.name), "kind": "moon", "wi": wi, "airless": bool(m.get("airless", true)),
+				"desc": str(m.get("desc", ""))})
+	return out
+
+func body(key: String, wi := -1) -> Dictionary:
+	if wi < 0:
+		wi = int(g.S.current)
+	for b in bodies(wi):
+		if b.key == key:
+			return b
+	return {}
+
+## The planet index a body belongs to (-1 when unknown).
+func body_wi(key: String) -> int:
+	for i in range(g.db.planets.size()):
+		if planet_key(str(g.db.planets[i].name)) == key:
+			return i
+	var m := moon(key)
+	if not m.is_empty():
+		for i in range(g.db.planets.size()):
+			if str(g.db.planets[i].name) == str(m.planet):
+				return i
+	return -1
+
+func sites_on(body_key: String) -> Array:
+	return sites().filter(func(s): return str(s.get("body", "")) == body_key)
+
+func airless(body_key: String) -> bool:
+	var m := moon(body_key)
+	return not m.is_empty() and bool(m.get("airless", true))
+
+# --------------------------------------------------------------- geometry
+
+## Where a moon sits in its planet's world (outside the asteroid ring).
+func moon_pos(m: Dictionary, wi: int) -> Vector2:
+	var rg: Dictionary = g.rocks.ring(wi)
+	return (Vector2(rg.c) + Vector2.from_angle(float(m.get("angle", 2.25))) * (float(rg.out) + float(m.get("orbit", 760)))).round()
+
+## Visible radius of a moon in world units (its model drawn at its scale).
+func moon_radius(m: Dictionary) -> float:
+	return 117.0 * float(m.get("scale", 3.2))
+
+## The descent marker for a body: over the planet disc in the open space
+## between the station and the ring, or at the moon itself.
+func corridor(body_key: String, wi := -1) -> Vector2:
+	if wi < 0:
+		wi = int(g.S.current)
+	var m := moon(body_key)
+	if not m.is_empty():
+		return moon_pos(m, wi)
+	var rg: Dictionary = g.rocks.ring(wi)
+	var toward_station := Vector2.from_angle(g.rocks.RING_DIR + PI)
+	return (Vector2(rg.c) + toward_station * float(rg.r) * 0.5 * 0.62).round()
+
+func corridor_r(body_key: String) -> float:
+	var m := moon(body_key)
+	return moon_radius(m) + MOON_MARGIN if not m.is_empty() else CORRIDOR_R
+
+## The body whose descent corridor you are in now ("" if none).
+func in_corridor() -> String:
+	var wi := int(g.S.current)
+	var p: Vector2 = g.S.player
+	for b in bodies(wi):
+		if p.distance_to(corridor(b.key, wi)) < corridor_r(b.key):
+			return b.key
+	return ""
+
+# ------------------------------------------------------------------ rules
+
+func hull_cls(hid := -1) -> String:
+	if hid < 0:
+		hid = int(g.S.hull_id)
+	return str(g.db.hull(hid).get("cls", "S"))
+
+## XL and X hulls stay in orbit; a landing-zone shuttle takes you down.
+func needs_shuttle(hid := -1) -> bool:
+	return CLS_RANK.get(hull_cls(hid), 0) >= CLS_RANK.XL
+
+## Why this hull cannot land at the site ("" when it can). Proposal 7:
+## S anywhere; M where the site allows M; L at the landing zone's large pad
+## only, except the Harrow dropship at camps and outposts; XL / X by shuttle,
+## landing zones only.
+func size_lock(s: Dictionary, hid := -1) -> String:
+	if hid < 0:
+		hid = int(g.S.hull_id)
+	var cls := hull_cls(hid)
+	var kind := str(s.get("kind", ""))
+	var max_cls := str(s.get("max_cls", "M"))
+	var rank: int = CLS_RANK.get(cls, 0)
+	if rank >= CLS_RANK.XL:
+		return "" if kind == "lz" else "Capital ships stay in orbit: the shuttle only flies to landing zones"
+	if cls == "L" and str(g.db.hull(hid).get("key", "")) == "harrow" and kind in ["camp", "outpost"]:
+		return ""
+	if rank > int(CLS_RANK.get(max_cls, 1)):
+		if cls == "L":
+			return "L hulls land at the landing zone's large pad only"
+		return "No pad here fits a %s hull (up to %s)" % [cls, max_cls]
+	return ""
+
+func fee(s: Dictionary, hid := -1) -> float:
+	if str(s.get("kind", "")) != "lz":
+		return 0.0
+	return float(roundi(FEE_BASE * g.pay.cost_mult(hid) / 10.0) * 10)
+
+## Why you cannot land at a site right now ("" when you can).
+func lock(key: String) -> String:
+	var s := site(key)
+	if s.is_empty():
+		return "Unknown site"
+	if landed():
+		return "You're already on the ground"
+	var wi := body_wi(str(s.body))
+	if wi != int(g.S.current):
+		return "Fly to %s first" % (str(g.db.planets[wi].name) if wi >= 0 else "that planet")
+	if g.get("law") != null and g.law.in_prison():
+		return "You are serving time in Gravelock"
+	if g.get("pilot") != null and g.pilot.claim_pending():
+		return "Waiting on your insurance claim"
+	if g.fuel.stranded():
+		return "Out of fuel"
+	var sl := size_lock(s)
+	if sl != "":
+		return sl
+	if float(g.S.credits) + 0.01 < fee(s):
+		return "Landing fee %s CR" % g.fmt(fee(s))
+	return ""
+
+## Tower pad call: L hulls get the large pad (the last one), everyone else
+## one of the others, seeded so the same visit gets the same pad.
+func assign_pad(key: String, hid := -1) -> int:
+	var s := site(key)
+	var pads := maxi(1, int(s.get("pads", 1)))
+	if pads == 1:
+		return 1
+	if hid < 0:
+		hid = int(g.S.hull_id)
+	if hull_cls(hid) == "L" and str(s.get("kind", "")) == "lz":
+		return pads
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s.get("seed", 1)) * 97 + int(st().landings) * 13 + hid
+	var small := pads - 1 if str(s.get("kind", "")) == "lz" else pads
+	return 1 + rng.randi() % maxi(1, small)
+
+# ------------------------------------------------------------------ state
+
+func landed() -> bool:
+	return str(st().site) != ""
+
+func landed_site() -> String:
+	return str(st().site)
+
+func landed_pad() -> int:
+	return int(st().pad)
+
+func landed_body() -> String:
+	return str(st().body)
+
+func shuttle() -> bool:
+	return landed() and bool(st().shuttle)
+
+## The model standing on the pad: your hull, or the landing-zone shuttle.
+func pad_model() -> String:
+	if bool(st().get("shuttle", false)) or (not landed() and needs_shuttle()):
+		return "vx_unit_shuttle"
+	var hid := int(st().hull) if landed() and int(st().hull) >= 0 else int(g.S.hull_id)
+	return "vx_ship_" + str(g.db.hull(hid).key)
+
+## Draw scale of pad_model() on the ground (world units per voxel / 1.5).
+func pad_scale() -> float:
+	if pad_model() == "vx_unit_shuttle":
+		return 2.2
+	return float({"S": 0.85, "M": 1.0, "L": 1.2}.get(hull_cls(), 1.0))
+
+## True while a descent, an ascent or a scene swap of ours is running.
+func busy() -> bool:
+	return step_state != "" or (g.get("scenes") != null and g.scenes.mode == MODE and not stub_active)
+
+# ----------------------------------------------------------------- prompt
+
+## The context prompt for the flight HUD ("" when there is nothing to land on).
+func prompt() -> String:
+	if landed() or busy() or (g.get("scenes") != null and (g.scenes.in_mode() or g.scenes.busy())):
+		return ""
+	var here := in_corridor()
+	var tgt := str(st().target)
+	if tgt != "" and here != "" and str(site(tgt).get("body", "")) == here:
+		return "Begin descent: " + str(site(tgt).get("name", tgt))
+	if here != "":
+		return "Land on " + str(body(here).get("name", here))
+	return ""
+
+## The L key in flight.
+func on_key():
+	if landed() or busy():
+		return
+	var here := in_corridor()
+	var tgt := str(st().target)
+	if tgt != "" and here != "" and str(site(tgt).get("body", "")) == here:
+		begin(tgt)
+		return
+	if bodies(int(g.S.current)).is_empty():
+		g.notify("Nothing to land on here: Terra and its moon Selka have landing sites", Color("#9fb3c8"))
+		return
+	focus_body = here
+	g.ui.open("landing")
+
+var focus_body := ""                # body the site map opens on
+var dev_opts := {}                  # dev: --land stage to freeze the scene at
+
+## Chosen from the site map: begin now if inside the body's corridor, else
+## mark the corridor and fly there.
+func choose(key: String) -> bool:
+	var why := lock(key)
+	if why != "":
+		g.notify(why, Color("#ff8a4a"))
+		return false
+	var s := site(key)
+	st().target = key
+	if in_corridor() == str(s.body) or g.smoke:
+		return begin(key)
+	var c := corridor(str(s.body))
+	g.waypoint = c
+	g.ship.autopilot = true
+	g.notify(g.controls.fill("Descent corridor marked: autopilot is flying you there. Press {land} inside it."), Color("#7fd3ff"))
+	if g.ui != null:
+		g.ui.close()
+	return true
+
+# ---------------------------------------------------------------- descent
+
+func begin(key: String) -> bool:
+	var why := lock(key)
+	if why != "":
+		g.notify(why, Color("#ff8a4a"))
+		return false
+	var s := site(key)
+	var pad := assign_pad(key)
+	st().target = ""
+	g.waypoint = null
+	g.ship.autopilot = false
+	pending = {"site": key, "pad": pad}
+	if g.ui != null:
+		g.ui.close()
+	if g.smoke:
+		touchdown(key, pad)
+		return true
+	var bk := str(s.body)
+	var seen: bool = bool(st().seen.get(bk, false))
+	st().seen[bk] = true
+	g.audio.play("warp", Vector2.ZERO)
+	var o := {"phase": "descent", "site": key, "pad": pad, "body": bk, "airless": airless(bk),
+		"seen": seen, "shuttle": needs_shuttle(), "label": str(s.name).to_upper(), "sub": str(body(bk).get("name", bk))}
+	o.merge(dev_opts)
+	dev_opts = {}
+	return g.scenes.enter(MODE, o)
+
+## The ship is down: pay the fee, save the landed state, hand over to the
+## surface scene. Called by the descent scene (and at once in tests).
+func touchdown(key: String, pad: int):
+	var s := site(key)
+	var f := fee(s)
+	if f > 0.0:
+		g.S.credits = float(g.S.credits) - f
+		st().fees = float(st().fees) + f
+		g.notify("Landing fee paid: %s CR" % g.fmt(f), Color("#ffd27a"))
+	var x := st()
+	x.site = key
+	x.pad = pad
+	x.body = str(s.get("body", ""))
+	x.shuttle = needs_shuttle()
+	x.hull = int(g.S.hull_id)
+	x.landings = int(x.landings) + 1
+	x.visited[key] = int(x.visited.get(key, 0)) + 1
+	g.S.velocity = Vector2.ZERO
+	if g.bus:
+		g.bus.emit_event("location_entered", {"wi": int(g.S.current), "site": key, "how": "land"})
+	handoff()
+
+## Close the descent and open the surface behind the curtain.
+func handoff():
+	pending = {"site": landed_site(), "pad": landed_pad()}
+	if g.smoke:
+		if g.scenes.mode == MODE:
+			g.scenes.exit()
+		_enter_surface()
+		return
+	_curtain(1.0, true)
+	step_state = "to_surface"
+	step_t = 0.0
+
+func _enter_surface() -> bool:
+	var key := str(pending.get("site", landed_site()))
+	var pad := int(pending.get("pad", landed_pad()))
+	stub_active = false
+	# the surface thread's scene (game.gd surface_enter); until it is merged
+	# the descent scene stands in, parked on the pad (see stub_enter)
+	if g.has_method("surface_enter"):
+		var ok = g.call("surface_enter", key, pad)
+		if ok == null or bool(ok):
+			return true
+	return stub_enter(key, pad)
+
+## Stand-in surface while the surface scene is not in this build: the
+## descent scene parked on the pad, launch to take off. Replaced by
+## g.surface_enter once that exists (nothing to change here: the has_method
+## check above prefers it).
+func stub_enter(key: String, pad: int) -> bool:
+	stub_active = true
+	var s := site(key)
+	var o := {"phase": "parked", "site": key, "pad": pad, "body": str(s.get("body", "")),
+		"airless": airless(str(s.get("body", ""))), "shuttle": shuttle(), "label": str(s.get("name", key)).to_upper()}
+	o.merge(dev_opts)
+	dev_opts = {}
+	return g.scenes.enter(MODE, o)
+
+# ----------------------------------------------------------------- ascent
+
+## Launch from the pad (called by the surface scene). Plays the ascent and
+## leaves you in space above the body.
+func take_off() -> bool:
+	if not landed() or step_state != "":
+		return false
+	var bk := landed_body()
+	var key := landed_site()
+	var x := st()
+	x.site = ""
+	x.pad = 0
+	x.shuttle = false
+	# back in space just outside the corridor, facing away from the body
+	var wi := body_wi(bk)
+	if wi == int(g.S.current):
+		var c := corridor(bk, wi)
+		var out := Vector2.from_angle(g.rocks.RING_DIR + PI)
+		if not moon(bk).is_empty():
+			out = (c - Vector2(g.rocks.ring(wi).c)).normalized()
+		g.S.player = c + out * (corridor_r(bk) + 60.0)
+		g.S.velocity = out * 60.0
+		g.S.facing = out.angle()
+		if g.camera != null:
+			g.camera.position = g.S.player
+	if g.bus:
+		g.bus.emit_event("location_entered", {"wi": int(g.S.current), "site": "", "from": key, "how": "launch"})
+	if g.smoke:
+		if g.scenes.in_mode():
+			g.scenes.exit()
+		stub_active = false
+		return true
+	pending = {"site": key, "body": bk}
+	_curtain(1.0)
+	step_state = "to_ascent"
+	step_t = 0.0
+	g.audio.play("launch", Vector2.ZERO)
+	return true
+
+## The ascent scene has finished: back to space.
+func ascent_done():
+	if g.scenes.mode == MODE:
+		g.scenes.exit({"exit_label": "", "ascended": true})
+	g.notify("Back in orbit", Color("#9fe8ff"))
+
+# ------------------------------------------------------------ the curtain
+
+func _curtain(to: float, instant := false):
+	curtain_to = to
+	if instant:
+		curtain_a = to
+	curtain.visible = curtain_a > 0.001 or to > 0.001
+	curtain.color.a = curtain_a
+
+func _process(dt: float):
+	if g.S.is_empty():
+		return
+	if not is_equal_approx(curtain_a, curtain_to):
+		curtain_a = move_toward(curtain_a, curtain_to, dt / CURTAIN_FADE)
+		curtain.color.a = curtain_a
+		curtain.visible = curtain_a > 0.001
+	if not resumed:
+		_try_resume()
+	if step_state == "":
+		return
+	step_t += dt
+	var sc = g.scenes
+	match step_state:
+		"to_surface":
+			# 1) the descent scene closes under the curtain
+			if curtain_a < 0.999:
+				return
+			if sc.busy():
+				return
+			if sc.in_mode():
+				sc.exit()
+				return
+			_enter_surface()
+			step_state = "surface_wait"
+			step_t = 0.0
+		"surface_wait":
+			# 2) the surface mounts; then the curtain lifts
+			if sc.in_mode() and not sc.busy():
+				step_state = ""
+				_curtain(0.0)
+			elif not sc.in_mode() and not sc.busy() and step_t > HANDOFF_TIMEOUT:
+				stub_enter(str(pending.site), int(pending.pad))
+				step_t = 0.0
+		"to_ascent":
+			if curtain_a < 0.999 or sc.busy():
+				return
+			if sc.in_mode():
+				sc.exit()
+				return
+			stub_active = false
+			sc.enter(MODE, {"phase": "ascent", "site": str(pending.site), "body": str(pending.body),
+				"airless": airless(str(pending.body)), "shuttle": false})
+			step_state = "ascent_wait"
+		"ascent_wait":
+			if sc.mode == MODE and not sc.busy():
+				step_state = ""
+				_curtain(0.0)
+			elif not sc.in_mode() and not sc.busy():
+				step_state = ""
+				_curtain(0.0)
+
+## A save made on the ground loads beside your ship on its pad.
+func _try_resume():
+	if not landed():
+		resumed = true
+		return
+	if g.smoke:
+		resumed = true
+		return
+	var title: bool = g.ui != null and g.ui.front != null and g.ui.front.title_active()
+	if title or g.get("loading") != null and is_instance_valid(g.loading) and g.loading.is_inside_tree() or g.scenes.busy():
+		_curtain(1.0, true)
+		return
+	resumed = true
+	if g.scenes.in_mode():
+		return
+	_curtain(1.0, true)
+	pending = {"site": landed_site(), "pad": landed_pad()}
+	_enter_surface()
+	step_state = "surface_wait"
+	step_t = 0.0
+
+# -------------------------------------------------------------------- dev
+
+## Dev (--land <site> [stage [seconds]]): start a landing straight away for
+## render checks; a stage freezes the scene there ("entry", "burn",
+## "clouds", "approach", "parked", "lift", "climb"...). Ascent stages start
+## from the ground.
+func dev_land(key: String, stage := "", t := -1.0):
+	var s := site(key)
+	if s.is_empty():
+		push_warning("--land: no site " + key)
+		return
+	g.S.credits = maxf(float(g.S.credits), 20000.0)
+	var wi := body_wi(str(s.body))
+	if wi >= 0 and wi != int(g.S.current):
+		g.travel(wi)
+	g.S.player = corridor(str(s.body))
+	if g.camera != null:
+		g.camera.position = g.S.player
+	dev_opts = {"dev_stage": stage, "dev_t": t} if stage != "" else {}
+	if stage in ["lift", "climb", "parked"]:
+		st().site = key
+		st().pad = assign_pad(key)
+		st().body = str(s.body)
+		resumed = true
+		if stage == "parked":
+			stub_enter(key, landed_pad())
+		else:
+			var o := {"phase": "ascent", "site": key, "pad": landed_pad(), "body": str(s.body), "airless": airless(str(s.body))}
+			o.merge(dev_opts)
+			g.scenes.enter(MODE, o)
+	else:
+		st().seen[str(s.body)] = true
+		begin(key)
+
+# --------------------------------------------------------------- drawing
+
+## World markers in flight: the descent corridor and the armed target.
+func draw(dr, wi: int):
+	if landed() or g.title_up():
+		return
+	var tgt := str(st().target)
+	for b in bodies(wi):
+		var c := corridor(b.key, wi)
+		var r := corridor_r(b.key)
+		if not dr.visible(c, r + 200.0):
+			continue
+		var armed: bool = tgt != "" and str(site(tgt).get("body", "")) == b.key
+		var col := Color("#7fd3ff") if not armed else Color("#8fffc0")
+		var lw: float = 2.0 / maxf(0.2, g.zoom)
+		var pulse := 0.5 + 0.5 * sin(g.time * 3.0)
+		if b.kind == "planet":
+			for k in range(3):
+				var rr := r * (0.45 + 0.27 * k) * (1.0 + 0.04 * pulse)
+				dr.ci.draw_arc(c, rr, 0, TAU, 64, Color(col, 0.18 + 0.12 * (2 - k) + 0.15 * pulse * float(armed)), lw)
+			dr.label(c + Vector2(0, -r - 16), "DESCENT CORRIDOR · " + str(b.name).to_upper(), col, 8)
+		else:
+			dr.ci.draw_arc(c, r, 0, TAU, 96, Color(col, 0.16 + 0.2 * pulse * float(armed)), lw)
+			dr.label(c + Vector2(0, -r - 16), str(b.name).to_upper() + " · MOON", col, 8)
+		if armed:
+			dr.label(c + Vector2(0, r + 26), "▼ " + str(site(tgt).get("name", "")).to_upper(), col, 8)
+
+## Shared veil for entering and leaving the landing scenes: a deep blue fade
+## with the site's name.
+class Veil extends Seq:
+	func _init():
+		duration = 1.2
+	func draw(ci: Control, k: float, tr: Dictionary):
+		var a := veil_alpha(k, 0.45)
+		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.012, 0.018, 0.035, a))
+		if not bool(tr.opts.get("exiting", false)):
+			title(ci, tr, k, ci.hub.g)

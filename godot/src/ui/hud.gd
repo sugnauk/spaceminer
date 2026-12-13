@@ -820,6 +820,9 @@ func _prompt_line():
 	var ct := comms_target()
 	if ct != "":
 		items.append([key(["comms_yes"]), {"fence": "Black market", "prison": "Prison: your options"}.get(ct, ct), func(): open_comms()])
+	var lp: String = g.landing.prompt() if g.get("landing") != null else ""
+	if lp != "":
+		items.append([key("land"), lp, func(): g.do_action("land")])
 	if g.waypoint != null and not g.ship.autopilot:
 		items.append([key("autopilot"), "Autopilot to waypoint", func(): g.do_action("autopilot")])
 	if g.total(g.S.cargo) > 0:

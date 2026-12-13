@@ -1,0 +1,11 @@
+{
+ "name": "vx_ter_bush",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 18,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

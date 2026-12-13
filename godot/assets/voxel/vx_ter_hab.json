@@ -1,0 +1,18 @@
+{
+ "name": "vx_ter_hab",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 38,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "door": [
+   [
+    0.0,
+    27.0
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -20,7 +20,7 @@ const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["racing", "Racing"], ["c_backroom", "Back room"], ["jobs", "Space board"]]],
-	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"]]],
+	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["landing", "Landing"]]],
 	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["research", "Research"],
@@ -70,6 +70,8 @@ const FEATURES := {
 	# Map
 	"galaxy": "galaxy", "galaxy_map": "galaxy", "map": "galaxy", "system": "system", "system_map": "system",
 	"local": "local", "local_map": "local", "logistics_overlay": "local",
+	# v0.29 planet landings (src/planets/site_map.gd)
+	"landing": "landing", "site_map": "landing", "landing_sites": "landing",
 	# Craft
 	"craft": "craft", "crafting": "craft", "recipes": "craft", "blueprints": "craft", "refine": "refine",
 	"crafting_grid": "refine", "craft_goals": "craft_goals", "goal_tree": "craft_goals",
@@ -120,6 +122,14 @@ const KIOSKS := {
 	"repair": ["Damage spot", "career"], "cargo": ["Cargo hold", "inventory"],
 	# space
 	"fence": ["Black-market fence", "law"],
+	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot
+	"sf_ship": ["Your landed ship (stow ore, take off)", "inventory"], "sf_kiosk": ["Landing-zone counter", "c_onfoot"],
+	"sf_ore": ["Ore node (hand drill)", "inventory"], "sf_salvage": ["Wreck salvage point", "c_salvage"],
+	"sf_crate": ["Supply crate", "inventory"], "sf_survivor": ["Crash survivors", "c_onfoot"], "sf_revive": ["Downed crewmate", "crew"],
+	# the counters behind sf_kiosk (planets/surface.gd use_kiosk)
+	"sf_contracts": ["Surface contract board", "c_onfoot"], "sf_tower": ["Control tower desk", "local"],
+	"sf_med": ["Med bay", "career"], "sf_galley": ["Galley", "craft_bench"], "sf_fuel": ["Fuel & repair", "upgrades"],
+	"sf_trade": ["Ore & salvage buyer", "market"], "sf_fab": ["Fabricator", "craft_bench"], "sf_outfit": ["Outfitter", "inventory"],
 }
 
 ## A page that is really a note on another page (the arcade has no data of

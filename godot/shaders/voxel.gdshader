@@ -43,6 +43,22 @@ uniform float grain = 0.12;                     // per-voxel albedo jitter
 uniform int light_count = 0;
 uniform vec4 light_pos[12];                     // xy world, z height above plane, w radius
 uniform vec4 light_col[12];                     // rgb, a intensity
+// v0.29 planet surfaces (src/planets/terrain.gd). Terrain materials in
+// strata_lo..strata_hi show layered rock (rock1-4) on their side faces
+// below a thin lip of the top material, and a chunk bake keeps only hits
+// inside hit_clip (texels: x0, y0, x1, y1) so neighbouring chunks that
+// overlap on screen never draw each other's ground twice. Off by default.
+uniform int strata_lo = 999;
+uniform int strata_hi = -1;
+uniform float strata_lip = 1.5;
+uniform bool clip_on = false;
+uniform vec4 hit_clip = vec4(0.0);
+// Top-face bevels: grid_k is the faint edge every voxel gets (the crisp
+// built-object look); step_min is how much higher a column must be than its
+// neighbour to get a full bevel. Terrain turns the grid off and only bevels
+// real steps, so ground reads as smooth sculpted relief, not a pixel grid.
+uniform float grid_k = 0.18;
+uniform float step_min = 0.0;
 
 varying vec2 world_pos;
 varying vec4 vcol;
@@ -169,6 +185,7 @@ void fragment() {
 		}
 	}
 	if (!hit) discard;
+	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	vec4 d = cell(TEXTURE, c, size);
 	float h = d.r * 255.0;
@@ -182,6 +199,8 @@ void fragment() {
 		// the top few voxels of a column; 244, a loose crystal shard, is
 		// crystal all the way down)
 		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
+	} else if (side && mat >= strata_lo && mat <= strata_hi && hz < h - strata_lip) {
+		mat = 33 + int(mod(floor(hz / 2.0) + hash(vec2(float(c.x), floor(hz / 2.0))) * 1.6, 4.0));
 	}
 	vec2 f = fract(hp);
 	vec2 sxy = normalize(sun_dir.xy);
@@ -200,12 +219,12 @@ void fragment() {
 		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
 		float bev = smoothstep(0.55, 0.3, px);
 		float e = clamp(1.6 * px, 0.12, 0.3);
-		float grid = 0.18;
+		float grid = grid_k;
 		vec2 tilt = vec2(0.0);
-		if (f.x < e) tilt.x -= h > hl ? 1.0 : grid;
-		if (f.x > 1.0 - e) tilt.x += h > hr ? 1.0 : grid;
-		if (f.y < e) tilt.y -= h > hu ? 1.0 : grid;
-		if (f.y > 1.0 - e) tilt.y += h > hd ? 1.0 : grid;
+		if (f.x < e) tilt.x -= h > hl + step_min ? 1.0 : grid;
+		if (f.x > 1.0 - e) tilt.x += h > hr + step_min ? 1.0 : grid;
+		if (f.y < e) tilt.y -= h > hu + step_min ? 1.0 : grid;
+		if (f.y > 1.0 - e) tilt.y += h > hd + step_min ? 1.0 : grid;
 		grad = clamp(vec2(hr - hl, hd - hu) * 0.5, vec2(-3.0), vec2(3.0));
 		n = normalize(vec3(tilt * 1.1 * bev - grad * 0.55, 1.0));
 	}

@@ -201,6 +201,8 @@ func draw_world(node):
 		g.travel_events.draw(self, wi)
 	g.explore.draw(self, wi)
 	g.jobs.draw(self, wi)
+	if g.get("landing") != null:
+		g.landing.draw(self, wi)
 	draw_labels(w, wi)
 	if g.overlay:
 		draw_overlay(w, wi)
