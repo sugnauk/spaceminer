@@ -3633,7 +3633,30 @@ func test_guided_start():
 	var c0 := float(g.S.credits)
 	g.combat.destroy(int(o.planet), grp[0])
 	gs.check(0.1)
-	ok(gs.step() == "dock" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to docking")
+	ok(gs.step() == "land" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to the landing")
+	# v0.47: a landing and an on-foot fight at a hostile site in the home system
+	var gm: Dictionary = g.ground.active()
+	var site: Dictionary = g.sites.site(str(gs.st().site))
+	ok(not site.is_empty() and str(site.kind) in gs.SITE_KINDS and g.db.system_of(g.sites.planet_of(site)) == g.db.system_of(g.base.base_wi()), "guided: the ground fight is at a hostile site in your home system (%s)" % str(site.get("key", "")))
+	ok(not gm.is_empty() and bool(gm.get("tutorial", false)) and str(gm.site_key) == str(site.key) and int(gm.tier) == 1, "guided: a tier-1 ground contract there is taken for you")
+	ok(str(gm.foe) == "bandit" and str(site.foe) == "bandit", "guided: the first ground fight is against bandits at a bandit-held site (the playtest's fair first fight)")
+	ok(gs.objective()[1].contains(str(site.name)) and gs.act_text("land") == "Land", "guided: the card names the site and offers to land")
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.corridor(str(site.body))) < 1.0, "guided: the waypoint points at the descent corridor")
+	g.S.player = g.landing.corridor(str(site.body))
+	g.S.credits = maxf(float(g.S.credits), 5000.0)
+	gs._act()                        # the card's Land button
+	gs.check(0.1)
+	ok(g.landing.landed() and g.landing.landed_site() == str(site.key) and gs.step() == "ground", "guided: landing moves on to the fight on foot")
+	var sf = g.sites.scene()
+	ok(sf != null and not sf.contract.is_empty() and sf.alive() > 0, "guided: the site is held by hostiles (%d)" % (sf.alive() if sf != null else 0))
+	ok(gs.on_foot() and not g.ui.w_hud.guided_here(), "guided: on the surface the step shows on the card, not the flight tracker")
+	ok(gs.objective()[2].contains("fire") and gs.objective()[2].contains("Cover") and gs.objective()[2].contains(gs.key("roll", "SPACE")) and gs.objective()[2].contains(gs.key("medpen", "Q")), "guided: the ground step teaches firing, cover, the roll and health shots")
+	var cg := float(g.S.credits)
+	if sf != null:
+		sf.objective.done = true
+		sf.leave()
+	gs.check(0.1)
+	ok(gs.step() == "dock" and float(g.S.credits) > cg and not g.landing.landed(), "guided: clearing the site and taking off pays and moves on to docking")
 	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.pad()) < 1.0, "guided: the waypoint points at your landing pad")
 	var pt: Dictionary = {}
 	for q in ex.ports(int(g.S.current)):
@@ -3641,11 +3664,34 @@ func test_guided_start():
 			pt = q
 	ex.dock(pt)
 	gs.check(0.1)
-	ok(gs.step() == "debrief" and gs.objective()[1].contains(g.fmt(float(gs.st().pay))), "guided: docking moves on to the debrief with the pay")
-	g.ui.open("jobs")
-	gs.check(0.1)
-	ok(not gs.active() and not bool(gs.st().skipped), "guided: opening the mission board finishes it")
+	ok(gs.step() == "careers" and gs.objective()[1].contains(g.fmt(float(gs.st().pay) + float(gs.st().ground_pay))), "guided: docking moves on to the careers card with both pays")
+	var sub: String = gs.objective()[2]
+	ok(sub.contains("Mining") and sub.contains("Trade") and sub.contains("Salvage") and sub.contains("Exploration"), "guided: the careers card names mining, trade, salvage and exploration")
+	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Keep fighting", "guided: one button per career, plus Keep fighting")
+	gs.pick_career("trade")
+	ok(not gs.active() and not bool(gs.st().skipped) and str(gs.st().career) == "trade", "guided: picking a career finishes it")
+	ok(g.ui.win.visible and str(g.ui.tab) == "trade", "guided: and opens that career's app")
 	g.ui.close()
+	# an old save stopped at the debrief carries on at the careers card
+	var old_end := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": "debrief"}}
+	g.stores.migrate(old_end, 10)
+	ok(str(old_end.guided.step) == "careers", "guided: a save stopped at the old debrief carries on at the careers card")
+	# a home system with no landing site: the on-foot fight is a derelict in orbit
+	if ex.node != null:
+		ex.node.leave()
+	var keep_sites = g.db.data.SITES
+	g.db.data.SITES = []
+	gs.set_step("kill")
+	gs.st().rung0 = g.ladder.done(0) - 1    # as if the drone just went down
+	gs.check(0.1)
+	var dm: Dictionary = g.ground.active()
+	ok(gs.step() == "ground" and str(gs.st().site) == "" and not dm.is_empty() and not dm.has("site_key"), "guided: with no landing site it posts a derelict to board instead")
+	ok(gs.objective()[1].contains("derelict"), "guided: and says to fly to the derelict")
+	g.ground.complete()
+	gs.check(0.1)
+	ok(gs.step() == "dock", "guided: finishing the derelict moves on to docking")
+	g.db.data.SITES = keep_sites
+	gs.finish(true)
 	leave_home_base()
 	# abandoning the contract posts it again; skipping mid-way keeps your pick
 	t.fresh()

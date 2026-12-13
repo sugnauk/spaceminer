@@ -74,6 +74,19 @@ func run():
 	if "--economy-only" in OS.get_cmdline_user_args():
 		fresh()
 		rework.test_economy_v26()
+	# --only=test_name runs just that rework suite (dev shortcut)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--only="):
+			only = str(a).substr(7)
+	if only != "":
+		suites = []
+		rework_only = true
+		only_old = true
+		fresh()
+		for s in rework.suites():
+			if s.get_method() == only:
+				s.call()
 	for s in (rework.suites() if not only_old and not suits_only else []):
 		fresh()
 		s.call()
