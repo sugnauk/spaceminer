@@ -975,8 +975,9 @@ func _process(dt: float):
 	panel.refresh()
 
 func walk(dt: float):
-	var dir: Vector2 = g.controls.move_vector()
-	player.moving = dir.length() > 0.1
+	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
+	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
+	player.moving = dir.length() > 0.02
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
@@ -1219,6 +1220,7 @@ func rebake_floor():
 		var r := Rect2(x0 * T - (40.0 if x0 == 0 else 0.0), oy(fl) - 90.0, (x1 - x0) * T + (40.0 if x0 == 0 else 0.0) + (40.0 if x1 == w else 0.0), H * T + 130.0)
 		var f := fl
 		var b = Voxel.Baked.new(vox, r, func(v): draw_statics_chunk(v, f, r))
+		b.calm = true
 		world.add_child(b)
 		world.move_child(b, vox.get_index())
 		bakes.append(b)
@@ -1326,7 +1328,7 @@ func draw_room(v):
 	crowd.draw(v, fl)
 	if buddy != null:
 		buddy.draw(v)
-	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")
+	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if on_stairs(player.p) and player.moving:
 		pose = "climb" + str(int(player.walk / 9.0) % 2)
 	var pz := floor_z(player.p) + bounce(player.walk, player.moving)
@@ -1356,10 +1358,10 @@ func char_order(p: Vector2) -> float:
 func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
-	return base + ("_walk0" if int(dist / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, dist, true, vox)
 
 func bounce(dist: float, moving: bool) -> float:
-	return absf(sin(dist / 9.0 * PI)) * 1.2 if moving else 0.0
+	return Gait.bounce(dist, moving)
 
 ## Screen position of a room point at a height above the plane (for the panel).
 func to_screen(p: Vector2, h := 0.0) -> Vector2:

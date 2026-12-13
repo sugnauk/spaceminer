@@ -20,7 +20,6 @@ const OVERLAY_NAMES := {"territory": "Territory", "diplomacy": "Diplomacy", "mil
 	"industry": "Industry", "colonies": "Colonies", "fleets": "Fleets", "contested": "Contested", "threats": "Threats"}
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
-const C_PROBE := Color("#56d8ff")
 const TIER_COLORS := {"Hostile": Color("#ff4a3a"), "Unfriendly": Color("#ff9a4a"), "Neutral": Color("#c9d3dc"), "Friendly": Color("#3ee8d8"), "Trusted": Color("#8fe07a"), "Honoured": Color("#ffd27a")}
 const GZ_MIN := 0.7
 const GZ_MAX := 4.0
@@ -320,15 +319,99 @@ func draw_galaxy(a: float):
 		var r: Array = g.galaxy.route(here, sys_sel, false)
 		for i in range(r.size() - 1):
 			dashed(sys_screen(int(r[i])), sys_screen(int(r[i + 1])), Color(1.0, 0.82, 0.4, 0.9 * a), 2.0, 4.0)
+	draw_mission_route(a, t)
 	draw_overlay_under(a, ov, t)
 	place_labels(here)
 	for si in range(g.db.systems.size()):
 		draw_star(si, a, ov, here, t)
 	draw_overlay_over(a, ov, t)
+	draw_mission_systems(a, t)
 	# header and legend
 	txt(Vector2(10, 18), "GALAXY  •  " + str(OVERLAY_NAMES[ov]).to_upper(), Color(0.85, 0.92, 1.0, a))
 	txt(Vector2(10, 34), "Wheel: zoom   Right-drag: pan   Double-click: open system", Color(0.55, 0.62, 0.72, a))
 	draw_legend(a, ov)
+
+# ------------------------------------------------------------ missions (v0.55)
+
+const MM = preload("res://src/ui/mission_marks.gd")
+
+## The tracked job's route from here (mission_marks.gd): a solid line in the
+## mission colour with chevrons running toward its system.
+func draw_mission_route(a: float, t: float):
+	if g.get("marks") == null:
+		return
+	var r: Array = g.marks.route()
+	for i in range(r.size() - 1):
+		var p1 := sys_screen(int(r[i]))
+		var p2 := sys_screen(int(r[i + 1]))
+		draw_line(p1, p2, Color(MM.MISSION, 0.35 * a), 5.0)
+		draw_line(p1, p2, Color(MM.MISSION, 0.9 * a), 2.0)
+		var d := p1.distance_to(p2)
+		if d < 30.0:
+			continue
+		var dir := (p2 - p1) / d
+		var n := dir.orthogonal() * 4.0
+		var off := fposmod(t * 22.0, 18.0)
+		var s := 12.0 + off
+		while s < d - 12.0:
+			var q := p1 + dir * s
+			draw_polyline(PackedVector2Array([q - dir * 4.0 + n, q, q - dir * 4.0 - n]), Color(1, 1, 1, 0.85 * a), 1.5)
+			s += 18.0
+
+## Diamonds by every system with a job in it; the tracked job's system gets
+## a pulsing ring and its label.
+func draw_mission_systems(a: float, t: float):
+	if g.get("marks") == null:
+		return
+	var by := {}
+	for m in g.marks.targets():
+		by[int(m.si)] = (by.get(int(m.si), []) as Array) + [m]
+	var tr: Dictionary = g.marks.tracked()
+	for si in by:
+		var p := sys_screen(int(si))
+		if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40:
+			continue
+		var list: Array = by[si]
+		var is_t: bool = not tr.is_empty() and int(tr.si) == int(si)
+		var col: Color = MM.MISSION if is_t else list[0].col
+		var dp := p + Vector2(-14, -12)
+		MM.diamond(self, dp, 5.0, Color(col, a), true, 1.0)
+		if list.size() > 1:
+			txt(dp + Vector2(-16, 4), str(list.size()), Color(col, a), 8)
+		if is_t:
+			var pr := 22.0 + 3.0 * sin(t * 4.0)
+			for q in range(4):
+				var ang := q * PI * 0.5 + t * 0.6
+				draw_arc(p, pr, ang, ang + 0.9, 8, Color(MM.MISSION, 0.9 * a), 2.0)
+			# a small tag above the ring: the full label is in the side panel
+			var lab := "MISSION"
+			var tw := text_w(lab) + 10.0
+			var tp := p + Vector2(0, -pr - 14.0)
+			draw_rect(Rect2(tp - Vector2(tw * 0.5, 9), Vector2(tw, 13)), Color(0.05, 0.02, 0.06, 0.85 * a))
+			draw_rect(Rect2(tp - Vector2(tw * 0.5, 9), Vector2(tw, 13)), Color(MM.MISSION, 0.9 * a), false, 1.0)
+			txt(tp + Vector2(0, 2), lab, Color(MM.MISSION, a), 7, HORIZONTAL_ALIGNMENT_CENTER, tw)
+
+## System view: a diamond by each planet with a job, the tracked planet
+## ringed with the job's label above it.
+func draw_mission_planets(z: float):
+	if g.get("marks") == null:
+		return
+	var tr: Dictionary = g.marks.tracked()
+	var seen := {}
+	for m in g.marks.in_system(sys_sel):
+		var pi := int(m.wi)
+		if pi < 0:
+			continue
+		var p := planet_screen(pi)
+		var is_t: bool = not tr.is_empty() and str(tr.key) == str(m.key)
+		var k: int = int(seen.get(pi, 0))
+		seen[pi] = k + 1
+		MM.diamond(self, p + Vector2(-27 - k * 9, -20), 4.0, Color(MM.MISSION if is_t else m.col, z), true, 1.0)
+		if is_t:
+			var pr := 33.0 + 2.5 * sin(anim() * 4.0)
+			MM.diamond(self, p, pr, Color(MM.MISSION, 0.9 * z), false, 2.0)
+			var lab := str(tr.label)
+			txt(p + Vector2(0, -38), lab, Color(MM.MISSION, z), 8, HORIZONTAL_ALIGNMENT_CENTER, maxf(120.0, text_w(lab) + 10.0))
 
 ## Place system names so they never overlap each other or a star: the most
 ## important systems pick first, each tries below, above, right, then left;
@@ -679,11 +762,6 @@ func draw_fleets(a: float, t: float):
 		draw_colored_polygon(arrow, Color(0, 0, 0, 0.8 * a))
 		draw_colored_polygon(PackedVector2Array([p + dir * 8.0, p - dir * 5.0 + n * 5.0, p - dir * 2.0, p - dir * 5.0 - n * 5.0]), Color(col.lightened(0.25), a))
 		txt(p + Vector2(0, -12), "%s %d" % [owner_name(str(fl.fac)), int(fl.strength)], Color(col.lightened(0.35), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 140)
-	for pr in gal().probes:
-		var p := sys_screen(int(pr.get("from", g.db.system_of(int(g.S.current))))).lerp(sys_screen(int(pr.to)), clampf(1.0 - float(pr.eta) / maxf(0.01, float(pr.get("total", pr.eta))), 0.0, 1.0))
-		dashed(p, sys_screen(int(pr.to)), Color(C_PROBE, 0.5 * a), 1.0, 2.0)
-		draw_circle(p, 3.0, Color(C_PROBE, a))
-		draw_arc(p, 5.0 + 2.0 * sin(t * 5.0), 0, TAU, 12, Color(C_PROBE, 0.6 * a), 1.0)
 
 func legend_items(ov: String) -> Array:
 	match ov:
@@ -718,8 +796,7 @@ func legend_items(ov: String) -> Array:
 			var out4: Array = []
 			for d in g.factions.DEFS:
 				out4.append([g.factions.color(d.key), str(d.short) + " fleet"])
-			out4.append([C_PROBE, "Survey probe"])
-			out4.append([Color(0.8, 0.85, 0.9), "%d fleets, %d probes in flight" % [gal().fleets.size(), gal().probes.size()]])
+			out4.append([Color(0.8, 0.85, 0.9), "%d fleets in flight" % gal().fleets.size()])
 			return out4
 		"contested":
 			return [[Color(1, 0.3, 0.2), "%d battles between factions" % gal().contested.size()], [Color(0.8, 0.85, 0.9), "Swords: attacker / defender colours"]]
@@ -786,5 +863,7 @@ func draw_system(z: float):
 				j += 1
 		else:
 			txt(p + Vector2(0, 50), "LOCKED", Color(1, 0.6, 0.5, z), 8, HORIZONTAL_ALIGNMENT_CENTER, 100)
+	if surveyed:
+		draw_mission_planets(z)
 	txt(Vector2(10, 18), str(s.name).to_upper() + "  •  " + g.galaxy.archetype_label(sys_sel).to_upper(), Color(0.85, 0.92, 1.0, z))
-	txt(Vector2(10, 34), ("Scroll out for the galaxy" if surveyed else "Not surveyed: send a probe or jump here to see its planets"), Color(0.55, 0.62, 0.72, z))
+	txt(Vector2(10, 34), ("Scroll out for the galaxy" if surveyed else "Not surveyed: jump here to see its planets"), Color(0.55, 0.62, 0.72, z))

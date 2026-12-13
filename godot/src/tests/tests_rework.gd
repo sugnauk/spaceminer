@@ -1167,6 +1167,14 @@ func test_ground_tactics():
 	# a grenade knocks the shield aside and staggers
 	room.explode(h.p + Vector2(20, 0), true)
 	ok(float(h.stagger) > 0.0 and float(h.shield_down) > 0.0 and not room.shielded(h, h.p + Vector2(100, 0)), "a grenade staggers a heavy and knocks its shield aside")
+	# five tiers: Easy foes are softer and hit lighter than Elite ones
+	var t1: Dictionary = room.TIERS[1]
+	var t5: Dictionary = room.TIERS[5]
+	ok(room.TIERS.size() == 6 and float(t1.hp) < 1.0 and float(t5.hp) > float(t1.hp) and float(t5.dmg) > float(t1.dmg), "on foot: five tiers, Easy foes softer than Elite (%.2f vs %.2f hp)" % [float(t1.hp), float(t5.hp)])
+	ok((t1.nades as Array).is_empty() and int(t5.extra) > int(t1.extra) and int(t5.alarm) > int(t1.alarm), "on foot: Easy foes throw no grenades; Elite sites are crowded and call bigger alarms")
+	room.mission.tier = 9
+	ok(room.tier_n() == 5, "on foot: an out-of-range tier reads as Elite")
+	room.mission.tier = 3
 	# grenades: thrown from your belt, they land short of walls and go off
 	g.personal.st().grenades = 2
 	room.player.p = room.room_centre(4)
@@ -3681,6 +3689,10 @@ func test_guided_start():
 		ex.node.leave()
 	var keep_sites = g.db.data.SITES
 	g.db.data.SITES = []
+	# generated sites too (cities, outposts and the wild sites of v0.57)
+	var gen_key := "%d:%d" % [int(g.db.galaxy_seed), g.db.systems.size()]
+	var keep_gen = g.sites.capitals.sites()
+	g.sites.capitals.cache[gen_key] = []
 	gs.set_step("kill")
 	gs.st().rung0 = g.ladder.done(0) - 1    # as if the drone just went down
 	gs.check(0.1)
@@ -3691,6 +3703,7 @@ func test_guided_start():
 	gs.check(0.1)
 	ok(gs.step() == "dock", "guided: finishing the derelict moves on to docking")
 	g.db.data.SITES = keep_sites
+	g.sites.capitals.cache[gen_key] = keep_gen
 	gs.finish(true)
 	leave_home_base()
 	# abandoning the contract posts it again; skipping mid-way keeps your pick

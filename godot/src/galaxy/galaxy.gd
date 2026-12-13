@@ -1,7 +1,7 @@
 extends RefCounted
 ## The procedural galaxy at runtime (stage 6): fog of war, jump permits and
 ## routes along lanes, system ownership, strategic value, galaxy share,
-## archetype effects and remote surveys.
+## and archetype effects.
 ##
 ## Generation itself is galaxy_gen.gd (pure and seeded); db.gd holds the
 ## generated systems. Everything that changes during play is in S.galaxy:
@@ -11,15 +11,11 @@ extends RefCounted
 ##   strength    {si: garrison strength of the owner} (galaxy_sim.gd)
 ##   fleets      faction fleets moving along lanes (galaxy_sim.gd)
 ##   contested   {si: {...}} battles between factions (galaxy_sim.gd)
-##   probes      remote surveys in flight [{to, eta}]
 ##   salvaged    {si: true} abandoned systems whose derelicts were stripped
 ## Older saves get the block on load (migrate fills missing keys), with the
 ## default seed, so they see the same galaxy every time.
 
 var g
-
-const SURVEY_BASE := 4000.0
-const PROBE_SECONDS_PER_JUMP := 25.0
 
 func _init(game):
 	g = game
@@ -31,9 +27,16 @@ func state() -> Dictionary:
 	for k in ["known", "owner", "strength", "contested", "salvaged"]:
 		if not s.has(k):
 			s[k] = {}
-	for k in ["fleets", "probes"]:
-		if not s.has(k):
-			s[k] = []
+	if not s.has("fleets"):
+		s.fleets = []
+	# survey probes were removed: any still in flight in an older save land
+	# at once (they were already paid for), then the list goes away
+	if s.has("probes"):
+		for p in s.probes:
+			var to := int(p.get("to", -1)) if p is Dictionary else -1
+			if to >= 0 and int(s.known.get(str(to), 0)) < 2:
+				s.known[str(to)] = 2
+		s.erase("probes")
 	if not s.has("seed"):
 		s.seed = g.db.DEFAULT_GALAXY_SEED
 	if not s.has("size"):
@@ -322,44 +325,6 @@ func defence_mult(si: int) -> float:
 		"chokepoint": return 1.6
 		"stronghold": return 2.0
 	return 1.0
-
-# --------------------------------------------------------------- surveys
-
-func survey_cost(si: int) -> float:
-	var d := maxi(1, hops(system_of(int(g.S.current)), si))
-	return roundf(SURVEY_BASE * pow(1.0 + float(sys(si).rank) / 10.0, 1.3) * (1.0 + 0.25 * d) / 100.0) * 100.0
-
-func survey_lock(si: int) -> String:
-	if known(si) >= 2:
-		return "Already surveyed"
-	if known(si) < 1:
-		return "Not yet charted"
-	for p in state().probes:
-		if int(p.to) == si:
-			return "Probe on its way"
-	return ""
-
-## Launch a survey probe: it flies along the lanes and reveals the system's
-## planets and resources when it arrives (sim time, so it also lands offline).
-func survey(si: int) -> bool:
-	if survey_lock(si) != "" or not g.industry.pay(survey_cost(si), {}):
-		return false
-	var from := system_of(int(g.S.current))
-	var d := maxi(1, hops(from, si))
-	state().probes.append({"from": from, "to": si, "eta": PROBE_SECONDS_PER_JUMP * d, "total": PROBE_SECONDS_PER_JUMP * d})
-	g.notify("Survey probe launched to " + str(sys(si).name), Color("#9fe8ff"))
-	return true
-
-func step_probes(dt: float):
-	var s := state()
-	for p in s.probes.duplicate():
-		p.eta = float(p.eta) - dt
-		if float(p.eta) <= 0.0:
-			s.probes.erase(p)
-			reveal(int(p.to), 2)
-			if g.get("goals") != null:
-				g.goals.on_survey()
-			g.notify("Survey complete: " + str(sys(int(p.to)).name), Color("#9fe8ff"))
 
 # ------------------------------------------------------------- exchanges
 

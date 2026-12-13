@@ -96,6 +96,8 @@ LIVERY = {"orange": ("orange2", "orange"), "orange2": ("orange2", "orange")}
 # floor_tile(): the metallic deck tones become matte floor plating (a lit
 # metallic top reads as a bright sheet under the station lamps)
 FLOOR_MAP = {"deck": "floor", "deck2": "floor2", "gunmetal2": "floor2", "gunmetal": "floor3", "steel2": "floor3"}
+# v0.55: loose grit on floors is a faint grey fleck, never dark or rust
+FLOOR_GRIT = ("floor3", "steel2")
 _TONE_ID = {M[k]: (M[a], M[b]) for k, (a, b) in TONE.items()}
 _LIV_ID = {M[k]: (M[a], M[b]) for k, (a, b) in LIVERY.items()}
 # never chip, bump or recolour these (lights, screens, livery, hazard paint)
@@ -438,9 +440,11 @@ def _feature(m, kind, rnd):
                 m.g[i, j, top] = M["ore_grey"]
 
 
-def floor_tile(build, seed=1, feature=None, plates=0, chip=0.004, bump=0.003, dapple=0.05, grit=0.002, light=0.1, matte=True):
+def floor_tile(build, seed=1, feature=None, plates=0, chip=0.0, bump=0.0, dapple=0.03, grit=0.0006, light=0.1, matte=True):
     """Builder: build() roughened, with headroom, optional plate steps and
-    one feature (hatch, vent, cable, drain, scuff)."""
+    one feature (hatch, vent, cable, drain, scuff). v0.55: no chips or bumps
+    and only a rare grey fleck by default (the dark pits and rust dots read
+    as noise across a whole floor)."""
     def b():
         m = build()
         # two layers of headroom: lifted plates and bumps sit one above the
@@ -454,7 +458,7 @@ def floor_tile(build, seed=1, feature=None, plates=0, chip=0.004, bump=0.003, da
         if feature:
             _feature(m, feature, random.Random(seed * 31 + 7))
         if grit:
-            debris(m, m.heights() > 0, seed=seed + 3, frac=grit)
+            debris(m, m.heights() > 0, seed=seed + 3, frac=grit, mats=FLOOR_GRIT)
         if matte:
             g = m.g.copy()
             for a, b2 in FLOOR_MAP.items():

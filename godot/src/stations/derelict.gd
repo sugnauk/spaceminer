@@ -63,7 +63,6 @@ const SHIELD_DELAY := 3.0
 const SHIELD_RATE := 18.0
 const SEE_R := 380.0
 const GRACE := 3.0               # s after boarding before anyone can spot you (the airlock cycling)
-const REACT := Vector2(0.55, 0.95)  # s a guard takes to bring its gun up after spotting you
 ## v0.47 enemy types that force tactics. Each multiplies the faction's own
 ## stats (FOES in src/onfoot/ground.gd):
 ##  heavy  - a riot shield blocks shots from the front: flank it, or break
@@ -79,13 +78,39 @@ const ROLES := {
 	"sniper": {"name": "Sniper", "hp": 0.8, "speed": 0.9, "dmg": 3.0, "rate": 0.3, "range": 1.0},
 	"drone": {"name": "Combat drone", "hp": 0.45, "speed": 1.7, "dmg": 0.4, "rate": 2.4, "range": 0.75},
 }
-## Chance a spawn is each type: [base, per tier] for heavy, sniper, drone.
+## v0.55: what each mission tier (1 Easy, 2 Standard, 3 Hard, 4 Veteran,
+## 5 Elite; labels and pay in src/careers/tiers.gd) means inside a fight,
+## tuned with the playtest bot so tier 1 is fair with starter gear for
+## every job and Elite is a real fight with relic gear.
+##  hp, dmg - multipliers on the faction's health and damage
+##  extra   - guards per room on top of 1-2 (goal: more in the goal room)
+##  spread  - enemy aim wobble (rad); react - [min, max] s to open fire
+##  roles   - multiplier on ROLE_ODDS; nades - which foes throw grenades
+##  alarm   - response team size after a facility's prize is taken
+const TIERS := [
+	{},
+	{"hp": 0.85, "dmg": 0.7, "extra": 0, "goal": 1, "spread": 0.17, "react": [0.85, 1.25], "roles": 0.5, "nades": [], "alarm": 1},
+	{"hp": 1.0, "dmg": 0.9, "extra": 0, "goal": 2, "spread": 0.13, "react": [0.6, 1.0], "roles": 1.0, "nades": ["guard", "rust"], "alarm": 2},
+	{"hp": 1.15, "dmg": 1.05, "extra": 1, "goal": 2, "spread": 0.11, "react": [0.5, 0.85], "roles": 1.2, "nades": ["guard", "rust", "bandit"], "alarm": 3},
+	{"hp": 1.35, "dmg": 1.2, "extra": 2, "goal": 3, "spread": 0.09, "react": [0.4, 0.7], "roles": 1.4, "nades": ["guard", "rust", "bandit"], "alarm": 4},
+	{"hp": 1.6, "dmg": 1.4, "extra": 3, "goal": 3, "spread": 0.07, "react": [0.35, 0.6], "roles": 1.6, "nades": ["guard", "rust", "bandit"], "alarm": 5},
+]
+
+func tier_n() -> int:
+	return clampi(int(mission.get("tier", 1)), 1, TIERS.size() - 1)
+
+func td() -> Dictionary:
+	return TIERS[tier_n()]
+
+## Chance a spawn is each type: [base, per tier] for heavy, sniper, drone,
+## times the tier's "roles" (never more than ROLE_CAP in all).
 const ROLE_ODDS := {
-	"bandit": [[0.0, 0.04], [0.02, 0.05], [0.0, 0.04]],
+	"bandit": [[0.0, 0.04], [0.02, 0.05], [0.0, 0.07]],
 	"rust": [[0.03, 0.06], [0.0, 0.04], [0.0, 0.0]],
 	"husk": [[0.0, 0.06], [0.0, 0.0], [0.0, 0.0]],
 	"guard": [[0.0, 0.05], [0.0, 0.04], [0.04, 0.05]],
 }
+const ROLE_CAP := 0.6
 const SNIPER_R := 640.0          # a sniper's reach (wu), whatever its faction
 const SNIPE_AIM := 1.3           # s of laser before the shot
 const SHIELD_ARC := 1.15         # rad either side of a heavy's facing its shield covers
@@ -230,6 +255,7 @@ func setup(game, o := {}):
 		generate()
 	setup_loot()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	fx_node = Node2D.new()
@@ -342,9 +368,10 @@ func build():
 	# floors (baked) and walls around them
 	for key in tiles:
 		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
-		var roll := rng.randf()
-		var nm := "vx_int_floor_dark" if roll < 0.9 else "vx_int_ship_floor"
-		statics.append([Vary.tile(nm, key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
+		# v0.55: one calm floor throughout (the odd raised ship-deck slab
+		# read as a pale crate); the roll is kept so layouts stay the same
+		rng.randf()
+		statics.append([Vary.tile("vx_int_floor_dark", key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
 	for key in tiles:
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var n: Vector2i = key + d
@@ -364,7 +391,7 @@ func build():
 	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
 	lamps.append(exit_p)
 	# every room: cover, junk, a lamp and its guards
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	for i in range(rooms.size()):
 		var r: Rect2i = rooms[i]
 		var c := room_centre(i)
@@ -398,7 +425,7 @@ func build():
 			crates.append({"p": lp, "rare": i == goal_room and str(mission.type) == "vault", "open": false})
 			solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
 		# the goal room holds two more (one more beside a bounty's boss)
-		var n := rng.randi_range(1, 2) + tier - 1 + ((1 if str(mission.type) == "bounty" else 2) if i == goal_room else 0)
+		var n := rng.randi_range(1, 2) + int(td().extra) + ((int(td().goal) - 1 if str(mission.type) == "bounty" else int(td().goal)) if i == goal_room else 0)
 		if ship_mode:
 			# a ship's crew is thinner than a gang holding a station
 			n = rng.randi_range(0, 1) + (tier + 1) / 2 + (1 if i == goal_room else 0)
@@ -521,14 +548,13 @@ func spawn_allies():
 ## role: "" a plain trooper, "heavy", "sniper", "drone", or "?" to roll
 ## one from ROLE_ODDS for this faction and tier.
 func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	p = clear_spot(p)
 	if role == "?":
 		role = roll_role()
 	var rd: Dictionary = ROLES.get(role, {})
-	var k := 0.85 + 0.15 * tier
-	var e := {"p": p, "room": room, "face": rng.randf() * TAU, "walk": 0.0, "hp": float(foe.hp) * k * float(rd.get("hp", 1.0)),
-		"dmg": float(foe.dmg) * k * float(rd.get("dmg", 1.0)), "state": "patrol", "to": p, "wait": rng.randf_range(0.5, 3.0), "cool": rng.randf_range(0.5, 1.5),
+	var e := {"p": p, "room": room, "face": rng.randf() * TAU, "walk": 0.0, "hp": float(foe.hp) * float(td().hp) * float(rd.get("hp", 1.0)),
+		"dmg": float(foe.dmg) * float(td().dmg) * float(rd.get("dmg", 1.0)), "state": "patrol", "to": p, "wait": rng.randf_range(0.5, 3.0), "cool": rng.randf_range(0.5, 1.5),
 		"flank": rng.randf_range(4.0, 8.0), "hit": 0.0, "boss": false, "name": "", "dead": false, "moving": false,
 		"role": role, "speed": float(foe.speed) * float(rd.get("speed", 1.0)), "rate": float(foe.rate) * float(rd.get("rate", 1.0)),
 		"range": float(foe.range) * float(rd.get("range", 1.0)), "stagger": 0.0, "shield_down": 0.0, "snipe": 0.0, "aim_at": p}
@@ -543,11 +569,15 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 
 func roll_role() -> String:
 	var odds: Array = ROLE_ODDS.get(str(mission.foe), [])
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var r := rng.randf()
 	var names := ["heavy", "sniper", "drone"]
+	var total := 0.0
 	for i in range(mini(odds.size(), 3)):
-		var p: float = float(odds[i][0]) + float(odds[i][1]) * tier
+		total += float(odds[i][0]) + float(odds[i][1]) * tier
+	var scale: float = float(td().roles) * (minf(1.0, ROLE_CAP / (total * float(td().roles))) if total > 0.0 else 1.0)
+	for i in range(mini(odds.size(), 3)):
+		var p: float = (float(odds[i][0]) + float(odds[i][1]) * tier) * scale
 		if r < p:
 			return names[i]
 		r -= p
@@ -1006,14 +1036,18 @@ func die():
 
 # ------------------------------------------------------------- enemies
 
+## How far a guard can spot you (further on open ground, src/planets/surface.gd).
+func see_r() -> float:
+	return SEE_R
+
 func sees(e: Dictionary) -> bool:
-	return e.p.distance_to(player.p) < SEE_R and los(e.p, player.p)
+	return e.p.distance_to(player.p) < see_r() and los(e.p, player.p)
 
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
 func target_of(e: Dictionary) -> Dictionary:
 	var best := {}
-	var bd := SEE_R
+	var bd := see_r()
 	if sees(e):
 		best = {"p": player.p, "ally": null}
 		bd = e.p.distance_to(player.p)
@@ -1052,7 +1086,7 @@ func step_enemy(e: Dictionary, dt: float):
 	if e.state == "patrol":
 		if (not tg.is_empty() and t > GRACE) or alarm:
 			e.state = "fight"
-			e.cool = maxf(float(e.cool), rng.randf_range(REACT.x, REACT.y))
+			e.cool = maxf(float(e.cool), rng.randf_range(float(td().react[0]), float(td().react[1])))
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			alert_near(e.p, 220.0)
 		else:
@@ -1109,7 +1143,7 @@ func step_enemy(e: Dictionary, dt: float):
 		e.cool = 1.0 / float(e.get("rate", foe.rate)) * rng.randf_range(0.8, 1.4)
 		if role != "heavy":
 			e.face = d.angle()
-		var a := d.angle() + rng.randf_range(-0.12, 0.12)
+		var a := d.angle() + rng.randf_range(-float(td().spread), float(td().spread))
 		bullets.append({"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
 			"life": float(e.get("range", foe.range)) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")})
 		maybe_foe_nade(e, tp)
@@ -1145,7 +1179,7 @@ func step_drone(e: Dictionary, tg: Dictionary, dt: float):
 	e.face = turn(float(e.face), d.angle(), dt)
 	if not tg.is_empty() and float(e.cool) <= 0.0 and d.length() < float(e.range):
 		e.cool = 1.0 / float(e.rate) * rng.randf_range(0.7, 1.3)
-		var a := d.angle() + rng.randf_range(-0.16, 0.16)
+		var a := d.angle() + rng.randf_range(-float(td().spread) * 1.3, float(td().spread) * 1.3)
 		bullets.append({"p": e.p + Vector2.from_angle(a) * 8.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.7, "dmg": float(e.dmg), "player": false,
 			"air": true, "life": float(e.range) / (BULLET_SPEED * 0.7), "col": Color("#ff8a3a")})
 
@@ -1193,8 +1227,8 @@ func step_sniper(e: Dictionary, tg: Dictionary, dt: float):
 ## Guards and Rust clan flush you out of cover with a grenade now and then.
 func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	var f := str(mission.foe)
-	var tier := int(mission.tier)
-	if t - foe_nade_t < FOE_NADE_GAP or f == "husk" or (f == "bandit" and tier < 3) or tier < 2 or e.boss:
+	var tier := tier_n()
+	if t - foe_nade_t < FOE_NADE_GAP or not (td().nades as Array).has(f) or e.boss:
 		return
 	var dist: float = e.p.distance_to(tp)
 	if dist < 110.0 or dist > 260.0 or cover_mult(player.p, e.p) >= 1.0 or rng.randf() > 0.25:
@@ -1937,7 +1971,7 @@ func raise_alarm():
 		if not e.dead:
 			e.state = "fight"
 	# a response team cycles in through the airlock a few seconds later
-	alarm_wave = 1 + int(mission.tier)
+	alarm_wave = int(td().alarm)
 	alarm_wave_t = t + ALARM_DELAY
 	g.notify("Security response team inbound at the airlock", Color("#ff6b4a"))
 	g.audio.play("alert", Vector2.ZERO)
@@ -1969,7 +2003,7 @@ func open_crate(c: Dictionary):
 
 ## v0.35: a crate's contents, rolled when it's first opened.
 func crate_loot(c: Dictionary) -> Array:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var its: Array = [{"k": "cr", "n": rng.randi_range(80, 300) * tier}]
 	if rng.randf() < 0.4:
 		its.append({"k": "medpen", "n": 1})
@@ -1997,7 +2031,7 @@ func crate_loot(c: Dictionary) -> Array:
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
 ## tags or data chips, and a few credits.
 func body_loot(e: Dictionary) -> Array:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var fk := str(mission.foe)
 	var its: Array = []
 	var guns := {"bandit": ["pistol", "smg", "shotgun"], "rust": ["shotgun", "rifle", "pistol"], "guard": ["rifle", "smg", "pistol"]}
@@ -2031,7 +2065,7 @@ func body_loot(e: Dictionary) -> Array:
 ## A suit piece fitting this site: what these foes wear (any maker's set
 ## of the site's tier for crates).
 func roll_piece(any_maker: bool) -> String:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var pool: Array = Suits.foe_sets(str(mission.foe), tier)
 	if any_maker or pool.is_empty():
 		pool = []
@@ -2218,7 +2252,7 @@ func gen_cargo():
 		return
 	var cr := RandomNumberGenerator.new()
 	cr.seed = int(mission.seed) * 31 + 7
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var n := 1 + cr.randi() % 2 + (1 if bool(mission.get("illegal", false)) else 0)
 	var hauled: Array = mission.get("hauled", []) if mission.get("hauled") is Array else []
 	var used := {}
@@ -2521,7 +2555,7 @@ func draw_statics(v):
 func frame(base: String, e: Dictionary) -> String:
 	if not e.moving:
 		return base + "_aim" if e.state == "fight" else base + "_idle"
-	return base + ("_walk0" if int(float(e.walk) / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, float(e.walk), true)
 
 func draw_room(v):
 	for pr in props:
@@ -2600,8 +2634,8 @@ func draw_room(v):
 	if not dead:
 		var pose := "aim"
 		if player.moving and float(player.roll) <= 0.0:
-			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
-		var lift := 0.0
+			pose = Gait.pose(float(player.walk), true)
+		var lift := Gait.bounce(float(player.walk), pose != "aim", 0.6)
 		if float(player.roll) > 0.0:
 			lift = sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)

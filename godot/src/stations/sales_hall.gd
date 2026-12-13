@@ -395,6 +395,7 @@ func build_tiles():
 	for c in tile_chunks:
 		var ch: Dictionary = c
 		var b = Voxel.Baked.new(vox, ch.rect, func(v): _draw_tiles(v, ch))
+		b.calm = true
 		world.add_child(b)
 		world.move_child(b, at)
 		at += 1
@@ -832,8 +833,9 @@ func _process(dt: float):
 		overlay.refresh()
 
 func walk(dt: float):
-	var dir: Vector2 = g.controls.move_vector()
-	player.moving = dir.length() > 0.1
+	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
+	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
+	player.moving = dir.length() > 0.02
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
@@ -1114,10 +1116,10 @@ func char_order(p: Vector2) -> float:
 func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
-	return base + ("_walk0" if int(dist / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, dist, true, vox)
 
 func bounce(dist: float, moving: bool) -> float:
-	return absf(sin(dist / 9.0 * PI)) * 1.2 if moving else 0.0
+	return Gait.bounce(dist, moving)
 
 func to_screen(p: Vector2, h := 0.0) -> Vector2:
 	return world.position + (p - Vector2(0, h * vt)) * world.scale
@@ -1147,7 +1149,7 @@ func draw_room(v):
 		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, bool(n.get("mv", false))), char_order(n.p))
 	if buddy != null:
 		buddy.draw(v)
-	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")
+	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if on_stairs(player.p) and player.moving:
 		pose = "climb" + str(int(player.walk / 9.0) % 2)
 	var pz := floor_z(player.p) + bounce(player.walk, player.moving)

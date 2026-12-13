@@ -1,5 +1,5 @@
 extends RefCounted
-## Local makes (v0.54): every outpost has a workshop whose range is sold
+## Local makes (v0.55): every outpost has a workshop whose range is sold
 ## nowhere else. Reached as g.sites.capitals.makes.
 ##
 ## A workshop's make has two traits (TRAITS) picked from its site key, so
