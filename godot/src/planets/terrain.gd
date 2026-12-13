@@ -23,12 +23,17 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const GEN_SHADER := preload("res://shaders/terrain_gen.gdshader")
 
 const CHUNK := 16                       # tiles per chunk side
-const TX := 16                          # voxel columns per tile (24 wu / 1.5)
-const APRON_NW := 12                    # extra texels round each chunk (cast shadows, bevels)
-const APRON_SE := 12
+## v0.55 HD ground: voxel columns at twice the resolution of the station
+## decks (0.75 wu each), so the meadow, rock and regolith read as fine HD
+## voxel relief rather than chunky pixel-sized blocks.
+const RES := 2
+const VV := 1.5 / RES                   # world units per terrain voxel
+const TX := 16 * RES                    # voxel columns per tile (24 wu / 0.75)
+const APRON_NW := 12 * RES                    # extra texels round each chunk (cast shadows, bevels)
+const APRON_SE := 12 * RES
 const MAX_CHUNKS := 12
-const OVERLAP := 2                      # texels each chunk draws past its east and south edges
-const ZMAX := 64.0                      # height bound of the terrain (voxels)
+const OVERLAP := 2 * RES                      # texels each chunk draws past its east and south edges
+const ZMAX := 64.0 * RES                # height bound of the terrain (voxels)
 
 var map: Dictionary
 var live                                # a Voxel holding the terrain look (sun, bands, strata)
@@ -78,9 +83,10 @@ func _look(look: Dictionary):
 	mt.set_shader_parameter("grain", 0.035)
 	mt.set_shader_parameter("strata_lo", STRATA.x)
 	mt.set_shader_parameter("strata_hi", STRATA.y)
-	mt.set_shader_parameter("strata_lip", 1.6)
+	mt.set_shader_parameter("strata_lip", 1.6 * RES)
+	mt.set_shader_parameter("voxel_world", VV)
 	mt.set_shader_parameter("grid_k", 0.0)
-	mt.set_shader_parameter("step_min", 1.5)
+	mt.set_shader_parameter("step_min", 1.5 * RES)
 
 ## World rect a chunk's ground covers (wu).
 func core_rect(c: Vector2i) -> Rect2:
@@ -91,7 +97,7 @@ func core_rect(c: Vector2i) -> Rect2:
 ## view: visible world rect; scale: world.scale; vt: tan(view angle).
 func update(view: Rect2, world_scale: Vector2, vt: float):
 	frame += 1
-	var reach := ZMAX * Gen.VOX * vt
+	var reach := ZMAX * VV * vt
 	# a chunk shows in the view if its ground or anything standing on it does
 	var want: Array = []
 	var x0 := clampi(floori(view.position.x / (CHUNK * Gen.T)), 0, cols - 1)
@@ -128,7 +134,7 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 
 ## Is every chunk the view needs baked (the scene waits behind the veil)?
 func ready_for(view: Rect2, vt: float) -> bool:
-	var reach := ZMAX * Gen.VOX * vt
+	var reach := ZMAX * VV * vt
 	for cy in range(rows):
 		for cx in range(cols):
 			var c := Vector2i(cx, cy)
@@ -158,7 +164,8 @@ func _make(c: Vector2i) -> Dictionary:
 	mt.set_shader_parameter("biome", int(map.biome))
 	mt.set_shader_parameter("base_h", Gen.BASE_H)
 	mt.set_shader_parameter("level_h", Gen.LEVEL_H)
-	mt.set_shader_parameter("tile_tx", TX)
+	mt.set_shader_parameter("tile_tx", 16)
+	mt.set_shader_parameter("res", float(RES))
 	var pr := PackedVector4Array()
 	for pd in map.pads:
 		var r: Rect2i = pd.r
@@ -175,17 +182,17 @@ func _make(c: Vector2i) -> Dictionary:
 	vp.add_child(rect)
 	add_child(vp)
 	gen_n += 1
-	var tex_size := Vector2(tx_n, tx_n) * Gen.VOX
-	var tex_pos := Vector2(origin) * Gen.VOX
+	var tex_size := Vector2(tx_n, tx_n) * VV
+	var tex_pos := Vector2(origin) * VV
 	var ch := {"c": c, "gen": vp, "baked": null, "state": 0, "frame": frame, "seen": frame,
 		"centre": tex_pos + tex_size * 0.5}
 	return ch
 
 func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
-	var reach := ZMAX * Gen.VOX * vt
+	var reach := ZMAX * VV * vt
 	var core := core_rect(ch.c)
 	# a couple of texels' overlap east and south so chunk edges never show a seam
-	var r := Rect2(core.position - Vector2(0, reach), core.size + Vector2(OVERLAP * Gen.VOX, reach + OVERLAP * Gen.VOX))
+	var r := Rect2(core.position - Vector2(0, reach), core.size + Vector2(OVERLAP * VV, reach + OVERLAP * VV))
 	if ch.baked == null:
 		var tex: Texture2D = ch.gen.get_texture()
 		var centre: Vector2 = ch.centre
@@ -194,7 +201,7 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 			if r.grow(float(l[2])).has_point(l[0]):
 				own_lamps.append(l)
 		var draw := func(v):
-			v.put_tex(tex, centre, 0.0, 1.0, Color(0, 0, 0, 1), ZMAX)
+			v.put_tex(tex, centre, 0.0, 1.0 / RES, Color(0, 0, 0, 1), ZMAX)
 			for l in own_lamps:
 				v.add_light(l[0], l[1], l[2], l[3], l[4])
 		var b = Voxel.Baked.new(live, r, draw)
