@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.45.1 (2026-12-13)
+
+- The big dark asteroids drifting past the camera are now smooth HD silhouettes instead of blocky pixel shapes, and the floating dust specks are soft and round.
+- The rescue tug that brings you fuel is now a voxel tanker with lit engines (Classic graphics keeps the old look).
+- Boarding-mission derelicts get the same wall fittings as ship interiors (vents, lamps, cables, signs).
+
 ## v0.45.0 (2026-12-13)
 
 - The last pixel art is gone from space: the sun, moons, ring dust, ring debris, stars, galaxies and nebula are all smooth and high definition now.
