@@ -1,0 +1,17 @@
+bump: minor
+- Pick one home base at the start: Kepler Yard (Frontier), Glacier Drift (Core) or Ember Freeport (Outer Rim).
+- Mining away from home needs a hauler: a contract supplies one, or rent one with crew. In risky or contraband areas raiders go after it, so defend it.
+- Your ship is solid now: no more flying through asteroids, your base or stations.
+- Stations and your base are much bigger. Docking is a real approach down a lit lane and in through the hangar door.
+- Ships in the hangar are to scale and fly in through the door, not over it.
+- Every ship has a walkable interior, even small fighters: get up from the pilot seat and walk out.
+- Exchanges are now a two-floor high street with open shopfronts on both sides. Upstairs: barber, clothes, armour, helmets, guns, health shots, food and contracts. Downstairs: ship upgrades, mining gear, shipyard, drones, base kits and hauler hire.
+- A lower, closer fixed camera on the high street and in derelicts, so people and shopfronts face you.
+- Big glowing lifts at the end of each street take you back to your hangar, with signs that point the way.
+- Full character customisation at wardrobe mirrors: head, skin, hair style and colour, helmets, armour, clothes and colours.
+- New on-foot combat: take contracts to clear derelicts, rescue crew, hunt bounties, or (from the Back Room) raid guarded facilities. Twin-stick shooting with cover, rolling, reloading, health shots and recharging helmet shields.
+- Find guns of common, rare, epic and relic rarity, plus rare armour and helmets, in loot crates and vaults.
+- Get knocked out on foot with a crimestat and you wake up in prison instead of the med bay.
+- Your drones and vehicles now park at your home base and only work when you bring them on a run as your mining wing. No more passive drone income while you're away.
+- Asteroid belts differ by planet, from sparse to dense, and some planets have no belt at all.
+- Each system has a culture: station colours, local food, prices, law and the trouble you'll find. Capitals have a fully stocked capital shopping district.

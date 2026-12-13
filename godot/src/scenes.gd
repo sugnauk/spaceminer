@@ -210,7 +210,13 @@ func _unmount():
 	if mode_node:
 		# headless tests finish transitions at once, so free at once there too
 		if g.smoke:
-			mode_node.free()
+			# a scene that leaves from inside its own calls asks to go later
+			if "free_later" in mode_node:
+				if mode_node.get_parent() != null:
+					mode_node.get_parent().remove_child(mode_node)
+				mode_node.queue_free()
+			else:
+				mode_node.free()
 		else:
 			mode_node.queue_free()
 	mode_node = null

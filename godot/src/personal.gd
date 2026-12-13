@@ -1,0 +1,263 @@
+extends RefCounted
+## Your character (v0.23): looks, clothes and armour, personal weapons,
+## health shots and food. Drawn as layers (body, head, hair, helmet, torso)
+## that share one pivot, each with its own colour slot, so everything can be
+## customised. Clothes, armour, helmets and weapons are bought on the upper
+## floor of the high street; you change your look at a wardrobe mirror (the
+## clothes shop and your hangar). Armour and helmets matter on foot: armour
+## adds health and cuts damage, a helmet adds a recharging shield.
+##
+## State: S.char (store).
+
+var g
+var store_key := "char"
+
+## Colour slots used by the interior scenes for the character layers.
+const SLOT_SUIT := 57
+const SLOT_SKIN := 58
+const SLOT_HAIR := 59
+const SLOT_HELMET := 60
+const SLOT_TORSO := 61
+
+const SKINS := ["#f1d3b8", "#e0b48e", "#c98e62", "#9a6440", "#6e4428", "#4a2c1a", "#b7c9a8", "#a8b8d8"]
+const COLOURS := ["#e0631c", "#c8303a", "#d9a522", "#1fa89a", "#3a8fd8", "#8a4ad0", "#7cba2a", "#d03a8a",
+	"#e8e8e8", "#3b4049", "#16191f", "#b5653a", "#5d6236", "#2ab8d0"]
+const HAIR_COLOURS := ["#1a1410", "#3a2416", "#6a4220", "#b07a3a", "#e0c070", "#d8d8d8", "#a8301c", "#3a8fd8", "#d03a8a", "#7cba2a"]
+const HEADS := ["round", "square", "long"]
+
+## Catalogues: key -> {name, price, ...}. "" is always owned (none).
+const HAIR := {
+	"": {"name": "Shaved", "price": 0}, "buzz": {"name": "Buzz cut", "price": 40}, "crop": {"name": "Crop", "price": 60},
+	"mohawk": {"name": "Mohawk", "price": 90}, "long": {"name": "Long", "price": 90}, "bun": {"name": "Bun", "price": 70},
+	"braids": {"name": "Braids", "price": 120},
+}
+const HELMETS := {
+	"": {"name": "No helmet", "price": 0, "shield": 0.0},
+	"visor": {"name": "Pilot's visor cap", "price": 150, "shield": 10.0},
+	"dome": {"name": "EVA dome", "price": 400, "shield": 25.0},
+	"combat": {"name": "Marine helmet", "price": 1800, "shield": 45.0},
+	"bounty": {"name": "Hunter's helm", "price": 0, "shield": 70.0, "rare": true},
+	"relic": {"name": "Voidcrown relic", "price": 0, "shield": 100.0, "rare": true},
+}
+## Torso: clothes (looks only) and armour (health, damage cut, speed).
+const TORSO := {
+	"": {"name": "Flight suit", "price": 0, "hp": 0.0, "cut": 0.0, "speed": 1.0},
+	"jacket": {"name": "Spacer jacket", "price": 120, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"coat": {"name": "Long coat", "price": 220, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"hoodie": {"name": "Dock hoodie", "price": 80, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"light": {"name": "Light rig", "price": 900, "hp": 25.0, "cut": 0.1, "speed": 1.0},
+	"medium": {"name": "Marine plate", "price": 3200, "hp": 50.0, "cut": 0.2, "speed": 0.93},
+	"heavy": {"name": "Juggernaut plate", "price": 8500, "hp": 90.0, "cut": 0.32, "speed": 0.82},
+	"stealth": {"name": "Shade weave", "price": 0, "hp": 30.0, "cut": 0.12, "speed": 1.1, "rare": true},
+}
+## Personal weapons. dmg per shot, rate (shots a second), spread (radians),
+## mag, reload (s), range (wu), pellets.
+const WEAPONS := {
+	"pistol": {"name": "Sidearm P9", "price": 300, "dmg": 14.0, "rate": 3.0, "spread": 0.05, "mag": 12, "reload": 1.1, "range": 360.0, "pellets": 1},
+	"smg": {"name": "Hornet SMG", "price": 1400, "dmg": 8.0, "rate": 11.0, "spread": 0.12, "mag": 36, "reload": 1.6, "range": 300.0, "pellets": 1},
+	"rifle": {"name": "Lancer rifle", "price": 3200, "dmg": 22.0, "rate": 5.0, "spread": 0.03, "mag": 30, "reload": 2.0, "range": 520.0, "pellets": 1},
+	"shotgun": {"name": "Breacher shotgun", "price": 2400, "dmg": 9.0, "rate": 1.4, "spread": 0.32, "mag": 6, "reload": 2.4, "range": 220.0, "pellets": 8},
+	"energy": {"name": "Voidcaster", "price": 0, "dmg": 40.0, "rate": 2.2, "spread": 0.02, "mag": 10, "reload": 1.8, "range": 600.0, "pellets": 1, "rare": true},
+}
+const RARITY := ["common", "rare", "epic", "relic"]
+const RARITY_MULT := [1.0, 1.15, 1.32, 1.55]
+const RARITY_COL := ["#c8c8c8", "#4aa8ff", "#b06aff", "#ffcf4a"]
+const FOODS := {
+	"noodles": {"name": "Belt noodles", "price": 25, "hp": 15.0, "mins": 10.0},
+	"skewers": {"name": "Grav-grill skewers", "price": 40, "hp": 20.0, "mins": 12.0},
+	"tea": {"name": "Spice tea", "price": 15, "hp": 8.0, "mins": 20.0},
+	# local dishes: only in their culture's food courts
+	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "hp": 18.0, "mins": 30.0, "local": true},
+	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "hp": 30.0, "mins": 8.0, "local": true},
+	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "hp": 40.0, "mins": 15.0, "local": true},
+	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true},
+}
+const MEDPEN_PRICE := 120
+const MEDPEN_MAX := 5
+const MEDPEN_HEAL := 60.0
+const BASE_HP := 100.0
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 0, "helmet": "", "helmet_col": 9, "torso": "", "torso_col": 9},
+		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "dome"], "torso": [""]},
+		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "carry": []}
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+func look() -> Dictionary:
+	return st().look
+
+func owns(slot: String, key: String) -> bool:
+	return key == "" or (st().owned.get(slot, []) as Array).has(key)
+
+func catalogue(slot: String) -> Dictionary:
+	match slot:
+		"hair":
+			return HAIR
+		"helmet":
+			return HELMETS
+		"torso":
+			return TORSO
+	return {}
+
+## Buy a look item (hair style, helmet, clothes or armour) and wear it.
+func buy(slot: String, key: String) -> bool:
+	if owns(slot, key):
+		return wear(slot, key)
+	var it: Dictionary = catalogue(slot).get(key, {})
+	if it.is_empty() or it.get("rare", false):
+		return false
+	var price := float(it.price)
+	if float(g.S.credits) < price:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - price
+	(st().owned[slot] as Array).append(key)
+	g.notify("Bought: %s" % str(it.name), Color("#8fe07a"))
+	return wear(slot, key)
+
+func grant(slot: String, key: String):
+	if not owns(slot, key):
+		(st().owned[slot] as Array).append(key)
+
+func wear(slot: String, key: String) -> bool:
+	if not owns(slot, key):
+		return false
+	look()[slot] = key
+	return true
+
+## Step through options for a look field (wardrobe arrows).
+func cycle(field: String, d: int):
+	var lk := look()
+	match field:
+		"head":
+			lk.head = HEADS[posmod(HEADS.find(str(lk.head)) + d, HEADS.size())]
+		"skin":
+			lk.skin = posmod(int(lk.skin) + d, SKINS.size())
+		"hair_col":
+			lk.hair_col = posmod(int(lk.hair_col) + d, HAIR_COLOURS.size())
+		"suit_col", "helmet_col", "torso_col":
+			lk[field] = posmod(int(lk[field]) + d, COLOURS.size())
+		"hair", "helmet", "torso":
+			var own: Array = st().owned[field]
+			var i := own.find(str(lk[field]))
+			lk[field] = own[posmod(i + d, own.size())]
+
+# --------------------------------------------------------------- stats
+
+func max_hp() -> float:
+	var t: Dictionary = TORSO.get(str(look().torso), TORSO[""])
+	var food := float(st().fed_hp) if float(st().fed) > 0.0 else 0.0
+	return BASE_HP + float(t.hp) + food
+
+func damage_cut() -> float:
+	return float(TORSO.get(str(look().torso), TORSO[""]).cut)
+
+func speed_mult() -> float:
+	return float(TORSO.get(str(look().torso), TORSO[""]).speed)
+
+func max_shield() -> float:
+	return float(HELMETS.get(str(look().helmet), HELMETS[""]).shield)
+
+func gun() -> Dictionary:
+	var gs: Array = st().guns
+	if gs.is_empty():
+		return {"key": "pistol", "r": 0}
+	return gs[clampi(int(st().gun), 0, gs.size() - 1)]
+
+## A weapon's stats with its rarity applied.
+func gun_stats(gd: Dictionary) -> Dictionary:
+	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
+	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
+	base.dmg = float(base.dmg) * m
+	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
+	return base
+
+func gun_name(gd: Dictionary) -> String:
+	var r := clampi(int(gd.get("r", 0)), 0, 3)
+	return ("" if r == 0 else RARITY[r].capitalize() + " ") + str(WEAPONS.get(str(gd.key), WEAPONS.pistol).name)
+
+func buy_gun(key: String) -> bool:
+	var w: Dictionary = WEAPONS.get(key, {})
+	if w.is_empty() or w.get("rare", false):
+		return false
+	for gd in st().guns:
+		if str(gd.key) == key and int(gd.get("r", 0)) == 0:
+			st().gun = st().guns.find(gd)
+			return true
+	if float(g.S.credits) < float(w.price):
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - float(w.price)
+	st().guns.append({"key": key, "r": 0})
+	st().gun = st().guns.size() - 1
+	g.notify("Bought: %s" % str(w.name), Color("#8fe07a"))
+	return true
+
+func add_gun(key: String, rarity: int):
+	st().guns.append({"key": key, "r": rarity})
+
+func cycle_gun(d: int):
+	var n: int = st().guns.size()
+	if n > 0:
+		st().gun = posmod(int(st().gun) + d, n)
+
+func buy_medpen() -> bool:
+	if int(st().medpens) >= MEDPEN_MAX or float(g.S.credits) < MEDPEN_PRICE:
+		return false
+	g.S.credits = float(g.S.credits) - MEDPEN_PRICE
+	st().medpens = int(st().medpens) + 1
+	return true
+
+func eat(key: String) -> bool:
+	var f: Dictionary = FOODS.get(key, {})
+	if f.is_empty() or float(g.S.credits) < float(f.price):
+		return false
+	g.S.credits = float(g.S.credits) - float(f.price)
+	st().fed = float(f.mins) * 60.0
+	st().fed_hp = float(f.hp)
+	g.notify("%s: +%d health on foot for %d minutes" % [str(f.name), int(f.hp), int(f.mins)], Color("#8fe07a"))
+	return true
+
+func step(dt: float):
+	if float(st().fed) > 0.0:
+		st().fed = maxf(0.0, float(st().fed) - dt)
+
+# --------------------------------------------------------------- drawing
+
+## Write your colours into a scene's voxel tint slots.
+func apply_tints(vox):
+	var lk := look()
+	vox.set_tint(SLOT_SUIT, Color(COLOURS[int(lk.suit_col) % COLOURS.size()]))
+	vox.set_tint(SLOT_SKIN, Color(SKINS[int(lk.skin) % SKINS.size()]))
+	vox.set_tint(SLOT_HAIR, Color(HAIR_COLOURS[int(lk.hair_col) % HAIR_COLOURS.size()]))
+	vox.set_tint(SLOT_HELMET, Color(COLOURS[int(lk.helmet_col) % COLOURS.size()]))
+	vox.set_tint(SLOT_TORSO, Color(COLOURS[int(lk.torso_col) % COLOURS.size()]))
+
+static func slot_tint(slot: int) -> Color:
+	return Color(float(slot) / 255.0, 0, 0, 1)
+
+## Draw the character's layers. pose: idle, walk0, walk1, climb0, climb1, aim.
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}):
+	if lk.is_empty():
+		lk = look()
+	var bname := "vx_chr_body_" + pose
+	if not v.has_sprite(bname):
+		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
+		return
+	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
+	var tor := str(lk.get("torso", ""))
+	if tor != "":
+		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
+	v.put("vx_chr_head_" + str(lk.get("head", "round")), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.002)
+	var hel := str(lk.get("helmet", ""))
+	if hel != "":
+		v.put("vx_chr_helmet_" + hel, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + 0.003)
+	elif str(lk.get("hair", "")) != "":
+		v.put("vx_chr_hair_" + str(lk.hair), p, face, 1.0, slot_tint(SLOT_HAIR), lift, order + 0.003)

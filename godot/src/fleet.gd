@@ -32,6 +32,80 @@ func R(u: Dictionary) -> Dictionary:
 		urt[id] = {"ore": {}, "th": 0.0, "door": 0.0, "retarget": randf() * 0.5, "arm": 0.0}
 	return urt[id]
 
+## v0.23: your mining vehicles no longer work on their own. They stay parked
+## at your home base until you bring them on a mission (hire them into your
+## wing: they become companions and follow you), so income comes from runs
+## you fly. Refineries and tankers still work at the base.
+const PARKED_ROLES := ["miner", "collector", "robot", "transport", "minehauler", "capital", "platform"]
+
+func parked(u: Dictionary) -> bool:
+	return not u.get("companion", false) and PARKED_ROLES.has(role(u))
+
+## Where a parked vehicle sits: a ring of berths round the base.
+func berth(u: Dictionary, i: int) -> Vector2:
+	var ring := i / 12
+	var a := float(i % 12) / 12.0 * TAU + ring * 0.26
+	return Vector2.from_angle(a) * (g.industry.HUB_BODY_R + 70.0 + ring * 46.0)
+
+## Bring parked vehicles of a kind from your base into your wing (they fly
+## to you); returns how many came. Limited by wing_size().
+func hire(kind: int, n := 1) -> int:
+	var bw: int = g.base.st().wi
+	var got := 0
+	for u in g.S.worlds[bw].units.duplicate():
+		if got >= n or wing().size() >= wing_size():
+			break
+		if int(u.kind) == kind and parked(u):
+			g.S.worlds[bw].units.erase(u)
+			claim(bw, u, -1)
+			u.companion = true
+			u.hired = true
+			u.state = "idle"
+			u.tid = -1
+			u.p = g.S.player + Vector2.from_angle(randf() * TAU) * 60.0
+			u.transit = 0.0 if bw == int(g.S.current) else 12.0
+			g.world().units.append(u)
+			got += 1
+	return got
+
+## Vehicles you've brought along on this run.
+func wing() -> Array:
+	var out: Array = []
+	for u in g.world().units:
+		if u.get("hired", false):
+			out.append(u)
+	return out
+
+func wing_size() -> int:
+	return 4 + 2 * int(g.db.hull(int(g.S.hull_id)).drones) + int(g.S.upgrades.get("droneTech", 0))
+
+## Send your wing back to the base (their cargo goes to your hold first,
+## then to the base's stores).
+func send_wing_home() -> int:
+	var bw: int = g.base.st().wi
+	var n := 0
+	for u in wing():
+		g.world().units.erase(u)
+		claim(int(g.S.current), u, -1)
+		if g.total(u.cargo) > 0:
+			g.industry.deliver(bw, u.cargo, Vector2.ZERO, false)
+		u.companion = false
+		u.hired = false
+		u.state = "idle"
+		u.tid = -1
+		u.transit = 0.0 if bw == int(g.S.current) else 12.0
+		g.S.worlds[bw].units.append(u)
+		n += 1
+	return n
+
+## Parked vehicles at your base, by kind.
+func parked_counts() -> Dictionary:
+	var out := {}
+	for u in g.S.worlds[g.base.st().wi].units:
+		if parked(u):
+			out[int(u.kind)] = int(out.get(int(u.kind), 0)) + 1
+	return out
+
 func new_unit(kind: int, pos: Vector2, fleet_i := 0, companion := false) -> Dictionary:
 	var uid := int(g.S.next_uid)
 	g.S.next_uid = uid + 1
@@ -102,9 +176,13 @@ func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 	return d <= spd * dt
 
 ## Nearest drop-off (hub or field structure).
+## Your hub (base or an old outpost), the nearest depot structure, else what
+## sits at the centre: "station" (trade station: fuel, no ore drop) or "none".
+## Vehicles still unload at the centre point; their ore ships home.
 func dropoff(w: Dictionary, pos: Vector2) -> Dictionary:
-	var best := {"p": Vector2.ZERO, "key": "hub"}
-	var bd := pos.distance_squared_to(Vector2.ZERO)
+	var kind: String = g.base.hub_kind(int(w.get("planet", g.S.current))) if g.base != null else "hub"
+	var best := {"p": Vector2.ZERO, "key": kind}
+	var bd := pos.distance_squared_to(Vector2.ZERO) if kind == "hub" else INF
 	for b in w.structures:
 		if g.db.struct_by_key.get(b.key, {}).has("dropoff"):
 			var d: float = pos.distance_squared_to(b.p)
@@ -226,9 +304,20 @@ func step_world(wi: int, dt: float, vis: bool):
 			sums[fi][1] += 1
 	for fi in sums:
 		c_centres[fi] = [sums[fi][0] / float(sums[fi][1]), sums[fi][1]]
+	var berth_i := 0
 	for u in w.units:
 		if float(u.get("transit", 0.0)) > 0.0:
 			u.transit = maxf(0.0, float(u.transit) - dt)
+			continue
+		if parked(u):
+			# parked at the base: taxi to a berth and wait
+			if int(u.get("tid", -1)) >= 0:
+				claim(wi, u, -1)
+			u.state = "parked"
+			var bp := berth(u, berth_i)
+			berth_i += 1
+			if u.p.distance_to(bp) > 2.0:
+				move(u, bp, speed(u, wi) * 0.6, dt)
 			continue
 		if float(u.get("disabled", 0.0)) > 0.0:
 			# knocked out by raiders: drifts until its systems reboot
@@ -645,6 +734,7 @@ func task(u: Dictionary) -> String:
 	if float(u.get("transit", 0.0)) > 0.0:
 		return "In transit " + str(int(u.transit)) + "s"
 	match str(u.get("state", "idle")):
+		"parked": return "Parked at base"
 		"return": return "Returning cargo"
 		"attached": return "Attached, extracting"
 		"anchored": return "Anchored, mining"

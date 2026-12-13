@@ -48,6 +48,9 @@ const Plots = preload("res://src/plots.gd")
 const Salvage = preload("res://src/salvage.gd")
 const Explore = preload("res://src/explore.gd")
 const Merc = preload("res://src/merc.gd")
+const Base = preload("res://src/base.gd")
+const Personal = preload("res://src/personal.gd")
+const Ground = preload("res://src/ground.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -68,6 +71,9 @@ var plots
 var salvage
 var explore
 var merc
+var base
+var personal
+var ground
 var rocks
 var ship
 var fleet
@@ -239,6 +245,12 @@ func _ready():
 	merc = Merc.new(self)
 	stores.register(merc)
 	merc.connect_bus()
+	base = Base.new(self)
+	stores.register(base)
+	personal = Personal.new(self)
+	stores.register(personal)
+	ground = Ground.new(self)
+	stores.register(ground)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -319,6 +331,9 @@ func _ready():
 	var begin := func():
 		if not report.is_empty():
 			ui.show_offline(report)
+		var dev_flags: bool = not OS.get_cmdline_user_args().is_empty() and not "--title" in OS.get_cmdline_user_args()
+		if not loaded and not smoke and not base.chosen() and not dev_flags:
+			ui.choose_base()
 		if not smoke:
 			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
 	# title screen at launch (dev flags skip it unless --title is given)
@@ -445,6 +460,15 @@ func _ready():
 		if args[i] == "--exchange":
 			# dev: dock at the exchange straight away, for renders
 			exchange.dock()
+		if args[i] == "--concourse":
+			# dev: straight onto the high street, for renders
+			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--derelict":
+			# dev: straight into an on-foot site, for renders
+			var gm: Dictionary = ground.make_offer(false)
+			gm.wi = int(S.current)
+			ground.st().active = gm
+			ground.board.call_deferred()
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -462,10 +486,10 @@ func _ready():
 				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
 				camera.position = S.player
 			if args[i + 1] == "exchange":
-				S.player = exchange.spots(int(S.current))[0] + Vector2(0, 130)
+				S.player = exchange.entry_of(exchange.spots(int(S.current))[0]) + Vector2(0, 40)
 				camera.position = S.player
 			if args[i + 1] == "hub":
-				S.player = Vector2(0, 60)
+				S.player = Vector2(0, 180)
 				camera.position = S.player
 			for b in world().structures:
 				if b.key == args[i + 1]:
@@ -1137,8 +1161,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		ship.autopilot = false
 	if ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
-		var base: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
-		var dest: Vector2 = base if waypoint == null else waypoint
+		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
+		var dest: Vector2 = dock_p if waypoint == null else waypoint
 		var d: float = S.player.distance_to(dest)
 		input_dir = S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0) if d > 20.0 else Vector2.ZERO
 		if d <= 20.0:
@@ -1164,6 +1188,9 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	salvage.step(dt, trigger, fuel.at_station())
 	explore.step(dt, fuel.at_station())
 	merc.step(dt)
+	base.step(dt, unload)
+	personal.step(dt)
+	ground.step(dt)
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
@@ -1311,9 +1338,14 @@ func unit_discount(kind: int) -> float:
 func unit_cost(kind: int) -> int:
 	var u: Dictionary = db.unit(kind)
 	var count := 0
-	for x in world().units:
-		if int(x.kind) == kind and not x.get("companion", false):
-			count += 1
+	var seen := {}
+	for wl in [world(), S.worlds[base.st().wi] if base != null else world()]:
+		if seen.has(wl.planet):
+			continue
+		seen[wl.planet] = true
+		for x in wl.units:
+			if int(x.kind) == kind and (not x.get("companion", false) or x.get("hired", false)):
+				count += 1
 	# The first few of each kind stay cheap, then a steep quadratic term and a
 	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
 	# upgrades (Drone engineering, Fleet power routing) are the better path.
@@ -1342,7 +1374,8 @@ func buy_unit(kind: int, fleet_i := 0) -> bool:
 	var u: Dictionary = db.unit(kind)
 	if not industry.pay(unit_cost(kind), u.get("mats", {})):
 		return false
-	var w := world()
+	# v0.23: new vehicles are delivered to your home base and park there
+	var w: Dictionary = S.worlds[base.st().wi] if base != null and int(base.st().wi) >= 0 else world()
 	w.units.append(fleet.new_unit(kind, Vector2.ZERO, fleet_i))
 	if u.key == "carrier":
 		for j in range(4 if has_tech("carrier") else 2):
@@ -1424,7 +1457,7 @@ func equip(slot: String, i: int) -> bool:
 func rebuild_companions():
 	var w := world()
 	for u in w.units.duplicate():
-		if u.get("companion", false):
+		if u.get("companion", false) and not u.get("hired", false):
 			industry.deliver(int(S.current), u.cargo, u.p, false)
 			fleet.claim(int(S.current), u, -1)
 			w.units.erase(u)
