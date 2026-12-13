@@ -128,6 +128,7 @@ func crushers() -> Array:
 func draw_layer(v):
 	if g.S.is_empty():
 		return
+	fx_q.clear()
 	carve_left = CARVE_PER_FRAME
 	var d = g.drawer
 	var wi := int(g.S.current)
@@ -165,8 +166,10 @@ func draw_layer(v):
 	var lod: bool = far != null and far.active()
 	if far != null:
 		far.begin()
-	for r in w.rocks:
-		if d.visible(r.p, float(r.size) * 1.3) and not d.behind(r.p):
+	# the drawer already picked this frame's on-screen rocks (same test)
+	var same_frame: bool = d.vis_frame == Engine.get_process_frames()
+	for r in (d.vis_rocks if same_frame else w.rocks):
+		if same_frame or (d.visible(r.p, float(r.size) * 1.3) and not d.behind(r.p)):
 			if lod and far.wants(r):
 				far.add(r.p, float(r.size), int(r.type))
 				var sr = seen_rocks.get(int(r.id))
@@ -1159,6 +1162,32 @@ func draw_over():
 func draw_fx():
 	if g.S.is_empty():
 		return
+	fx_drawing = true
+	# plumes and beams asked for during the voxel pass (warships)
+	for q in fx_q:
+		callv(q[0], q[1])
+	fx_q.clear()
+	var pt := Time.get_ticks_usec() if g.perf else 0
+	_draw_fx()
+	_flush_glow()
+	if g.perf: g.perf.zone("voxel_world.fx", pt)
+	fx_drawing = false
+
+## Effects asked for outside the fx layer's draw (for example warship plumes
+## and beams from the voxel pass) wait here for draw_fx: CanvasItem drawing
+## only works inside that item's own draw, and calling it elsewhere failed
+## with an engine error per call (hundreds per frame in a battle).
+var fx_q: Array = []        # [method, args]
+var fx_drawing := false
+
+func _defer_fx(method: String, args: Array) -> bool:
+	if fx_drawing:
+		return false
+	if fx_q.size() < 1024:
+		fx_q.append([method, args])
+	return true
+
+func _draw_fx():
 	var t: float = g.time
 	# engine plumes (electric blue), brighter with thrust
 	if has_hull():
@@ -1335,13 +1364,42 @@ func plume(p: Vector2, back: Vector2, th: float, col: Color, scale: float):
 		var f := float(s) / steps
 		var q := p + back * length * f
 		var r := (3.2 - 2.2 * f) * scale * (0.6 + 0.6 * k)
-		fx.draw_texture_rect(disc_tex(), Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.lerp(Color(0.85, 0.95, 1.0), 1.0 - f), 0.5 * k * (1.0 - f)))
+		if _disc_r.size() >= GLOW_MAX:
+			return
+		_disc_r.append(Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0))
+		_disc_c.append(Color(col.lerp(Color(0.85, 0.95, 1.0), 1.0 - f), 0.5 * k * (1.0 - f)))
 
 ## A soft glow: one textured quad. Textured quads batch into a handful of
 ## draw calls; the three stacked circles this used to draw were three
 ## separate polygon draw calls each, and the effects layer drew hundreds.
 func halo(p: Vector2, r: float, col: Color, a: float):
-	fx.draw_texture_rect(halo_tex(), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.lightened(0.15), clampf(a, 0.0, 1.0)))
+	if _halo_r.size() >= GLOW_MAX:
+		return
+	_halo_r.append(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0))
+	_halo_c.append(Color(col.lightened(0.15), clampf(a, 0.0, 1.0)))
+
+## Halos and plume discs are collected over the frame and drawn at the end
+## of the fx pass, all discs then all halos. Drawn as they came, the two
+## textures alternated (a halo, then a plume's discs, then the next halo...)
+## and every switch started a new draw call: two per engine plume. The layer
+## blends additively, so the order of its quads never changes the picture.
+const GLOW_MAX := 8192
+var _halo_r: Array[Rect2] = []
+var _halo_c := PackedColorArray()
+var _disc_r: Array[Rect2] = []
+var _disc_c := PackedColorArray()
+
+func _flush_glow():
+	var dt := disc_tex()
+	for i in range(_disc_r.size()):
+		fx.draw_texture_rect(dt, _disc_r[i], false, _disc_c[i])
+	var ht := halo_tex()
+	for i in range(_halo_r.size()):
+		fx.draw_texture_rect(ht, _halo_r[i], false, _halo_c[i])
+	_disc_r.clear()
+	_disc_c.clear()
+	_halo_r.clear()
+	_halo_c.clear()
 
 var _halo_tex: Texture2D
 var _disc_tex: Texture2D
@@ -1386,6 +1444,8 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 
 ## Engine plumes for a faction ship (fx layer).
 func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
+	if _defer_fx("ship_plumes", [fac, name, pos, ang, th]):
+		return
 	var st: Dictionary = FStyle.fx(fac).plume
 	var sc := clampf(layer.size_of(name).x / 70.0, 0.45, 2.0) * float(st.len)
 	var back := Vector2.from_angle(ang + PI)
@@ -1407,6 +1467,8 @@ func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: flo
 
 ## A continuous weapon beam from a to e (fx layer).
 func faction_beam(fac: String, a: Vector2, e: Vector2, power := 1.0):
+	if _defer_fx("faction_beam", [fac, a, e, power]):
+		return
 	var st: Dictionary = FStyle.fx(fac).beam
 	var col: Color = st.col
 	var w := float(st.width) * power
@@ -1444,6 +1506,8 @@ func faction_beam(fac: String, a: Vector2, e: Vector2, power := 1.0):
 
 ## A projectile at p moving along dir (fx layer).
 func faction_bolt(fac: String, p: Vector2, dir: Vector2):
+	if _defer_fx("faction_bolt", [fac, p, dir]):
+		return
 	var st: Dictionary = FStyle.fx(fac).bolt
 	var col: Color = st.col
 	var d := dir.normalized()
@@ -1461,6 +1525,8 @@ func faction_bolt(fac: String, p: Vector2, dir: Vector2):
 
 ## Concord shield shimmer around a ship (fx layer); hit 0..1 brightens it.
 func faction_shield(fac: String, pos: Vector2, radius: float, hit := 0.0):
+	if _defer_fx("faction_shield", [fac, pos, radius, hit]):
+		return
 	var st = FStyle.fx(fac).shield
 	if st == null:
 		return

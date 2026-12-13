@@ -122,17 +122,38 @@ func _flush():
 		var scale: float = q[4]
 		var tint: Color = q[5]
 		var zmax: float = minf(q[6], 255.0)
-		var m := ceilf(zmax * view_tan) + 1.0                # texels the tops can project
 		var ts := t.get_size()
 		if q[7] > 0.0:
 			ts.x = q[7]
-		var size := (ts + Vector2(m, m) * 2.0) * VOXEL * scale
+		var src := region(ts, zmax * view_tan, q[3])
+		var u := VOXEL * scale
 		draw_set_transform(q[2], q[3])
-		draw_texture_rect_region(t, Rect2(-size / 2.0, size), Rect2(-m, -m, ts.x + 2.0 * m, ts.y + 2.0 * m),
+		draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
 			Color(tint.r, tint.g, zmax / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
 	draw_set_transform(Vector2.ZERO)
 	unique = seen.size()
 	queue.clear()
+
+## Source region (texels) a quad must cover for a sprite with data map
+## size ts drawn at angle a. The shader marches each pixel's ray from the
+## ground toward the camera, so a column's top shows up to `reach` texels
+## (zmax * view_tan) toward the top of the screen and never sideways or
+## down. Screen-up in the quad's own rotated frame is -(sin a, cos a): the
+## parents' squash is axis-aligned, so it never turns it. The region is the
+## footprint stretched that way, with a texel to spare all round.
+## It used to be a square margin of `reach` on every side: a person 16
+## texels wide then shaded a quad about seven times taller and wider than
+## itself, almost all of it pixels that run the whole ray march only to be
+## discarded. That was most of the shading cost of the crowded concourse
+## and the hangars. Pixels outside this region can never reach a column,
+## so the picture is the same.
+static func region(ts: Vector2, reach: float, a: float) -> Rect2:
+	var up := Vector2(-sin(a), -cos(a)) * maxf(reach, 0.0)
+	# whole texels; the 1e-4 keeps sin/cos rounding (cos(PI / 2) is 6e-17,
+	# not 0) from adding a texel the spare one already covers
+	var lo := (Vector2(minf(0.0, up.x), minf(0.0, up.y)) - Vector2.ONE + Vector2(1e-4, 1e-4)).floor()
+	var hi := (ts + Vector2(maxf(0.0, up.x), maxf(0.0, up.y)) + Vector2.ONE - Vector2(1e-4, 1e-4)).ceil()
+	return Rect2(lo, hi - lo)
 
 ## Anchor points of a sprite in world space.
 func anchor(name: String, key: String, pos: Vector2, angle: float, scale := 1.0) -> Array:
@@ -155,9 +176,12 @@ func _draw():
 	if g != null and g.has_method("tilt_sy"):
 		view_tan = tan(acos(clampf(g.tilt_sy(), 0.05, 1.0)))
 	material.set_shader_parameter("view_tan", view_tan)
+	var pt := Time.get_ticks_usec() if g != null and g.get("perf") else 0
 	if draw_fn.is_valid():
 		draw_fn.call(self)
+	if pt: pt = g.perf.zone("voxel.draw_fn", pt)
 	_flush()
+	if pt: g.perf.zone("voxel.flush", pt)
 	var lp := PackedVector4Array()
 	var lc := PackedVector4Array()
 	for l in lights:

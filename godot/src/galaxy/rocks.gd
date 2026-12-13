@@ -226,8 +226,10 @@ func clearance(wi: int) -> float:
 	if w.done:
 		return 1.0
 	# the HUD, minimap, ring art and regrowth all ask every frame: count the
-	# ore once a frame (re-counted at once if rocks or ore come or go)
-	var key := Vector4i(Engine.get_process_frames(), w.rocks.size(), w.ore.size(), ver)
+	# ore every 8th frame (re-counted at once if rocks or ore come or go).
+	# Counting walks every rock, a third of a millisecond with a thousand;
+	# mining between counts moves the figure by a fraction of a percent.
+	var key := Vector4i(Engine.get_process_frames() >> 3, w.rocks.size(), w.ore.size(), ver)
 	var m: Array = clear_memo.get(wi, [])
 	if not g.smoke and not m.is_empty() and m[0] == key:
 		return m[1]

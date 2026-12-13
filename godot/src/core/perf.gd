@@ -3,6 +3,12 @@ extends Node
 ##   -- --profile out.json            record startup phases and every frame
 ##   -- --profile out.json --perf-run also drive a fixed scenario (fly, mine,
 ##                                     open every window, orbital zoom, travel)
+##   -- --profile out.json --perf-scenes  fresh game (save untouched), then a
+##                                     fixed tour: space, a large battle, the
+##                                     concourse, sales hall, home base and a
+##                                     hangar, with the time to enter each
+## Run headless for script (CPU) timings without GPU noise:
+##   godot --headless -- --profile /tmp/p.json --perf-scenes
 ## The report lists startup phases, frame-time percentiles and every frame
 ## slower than SPIKE_MS with the events that happened just before it.
 
@@ -21,12 +27,19 @@ var sections := {}          # section -> PackedFloat32Array of frame ms
 var cpu := PackedFloat32Array()   # script process time per frame (ms)
 var zones := {}             # label -> total usec, for zone()
 var fz := {}                # this frame's zones
+var sec_cpu := {}           # section -> PackedFloat32Array of script process ms
+var sec_draw := {}          # section -> [frames, draw calls, objects] sums (0 headless)
+var sec_zones := {}         # section -> {label: total usec}
+var loads := {}             # label -> ms (scene entry, time to playable)
 
 ## Adds the time since t0 (usec) to a named zone; returns now so calls chain:
 ##   var t := Time.get_ticks_usec(); work(); t = perf.zone("work", t)
 func zone(label: String, t0: int) -> int:
 	var now := Time.get_ticks_usec()
 	zones[label] = zones.get(label, 0) + (now - t0)
+	var sz: Dictionary = sec_zones.get(section, {})
+	sz[label] = sz.get(label, 0) + (now - t0)
+	sec_zones[section] = sz
 	fz[label] = fz.get(label, 0) + (now - t0)
 	return now
 
@@ -55,6 +68,12 @@ func _ready():
 		_run.call_deferred()
 	elif "--perf-exchange" in OS.get_cmdline_user_args():
 		_run_exchange.call_deferred()
+	elif "--perf-scenes" in OS.get_cmdline_user_args():
+		# headless sleeps 6.9 ms after every frame (nothing can draw); without
+		# it a frame's wall time is the work done, which is what we measure
+		if DisplayServer.get_name() == "headless":
+			OS.low_processor_usage_mode_sleep_usec = 0
+		_run_scenes.call_deferred()
 
 func _sum_phases() -> float:
 	var s := 0.0
@@ -78,7 +97,14 @@ func _process(_dt: float):
 	cpu.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	if not sections.has(section):
 		sections[section] = PackedFloat32Array()
+		sec_cpu[section] = PackedFloat32Array()
 	sections[section].append(ms)
+	sec_cpu[section].append(cpu[cpu.size() - 1])
+	var dc: Array = sec_draw.get(section, [0, 0.0, 0.0])
+	dc[0] += 1
+	dc[1] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	dc[2] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+	sec_draw[section] = dc
 	if ms > SPIKE_MS:
 		spikes.append({"ms": snappedf(ms, 0.1), "process_ms": snappedf(cpu[cpu.size() - 1], 0.1), "section": section, "events": pending.duplicate(), "top": _top(fz)})
 	pending.clear()
@@ -112,10 +138,20 @@ func report() -> Dictionary:
 	var sec := {}
 	for k in sections:
 		sec[k] = stats(sections[k])
+		sec[k]["process"] = stats(sec_cpu[k])
+		var dc: Array = sec_draw.get(k, [1, 0.0, 0.0])
+		sec[k]["draw_calls"] = snappedf(dc[1] / maxi(1, dc[0]), 0.1)
+		sec[k]["objects"] = snappedf(dc[2] / maxi(1, dc[0]), 0.1)
+		if sec_zones.has(k):
+			var zs: Dictionary = sec_zones[k]
+			var zo := {}
+			for z in zs:
+				zo[z] = snappedf(zs[z] / 1000.0 / maxi(1, sections[k].size()), 0.01)
+			sec[k]["zones_ms_per_frame"] = zo
 	var ph: Array = []
 	for p in phases:
 		ph.append([p[0], snappedf(float(p[1]), 0.1)])
-	return {"version": g.version_label() if g else "", "startup": ph, "startup_ms": snappedf(_sum_phases(), 0.1),
+	return {"version": g.version_label() if g else "", "startup": ph, "startup_ms": snappedf(_sum_phases(), 0.1), "loads_ms": loads,
 		"zones_ms_per_frame": _zones(), "frames": stats(frames), "process": stats(cpu), "sections": sec, "spikes": spikes,
 		"static_mem_mb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1),
 		"video_mem_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1)}
@@ -171,6 +207,111 @@ func _run_exchange():
 	_step("done")
 	save()
 	get_tree().quit()
+
+## Frames of a section are recorded as they come; this waits whole frames.
+func _frames(n: int):
+	for i in range(n):
+		await get_tree().process_frame
+
+## Walk a small square with the movement keys (on foot) or fly one (space).
+func _walk(secs: float):
+	var each := secs / 4.0
+	for a in ["move_right", "move_up", "move_left", "move_down"]:
+		Input.action_press(a)
+		await _wait(each)
+		Input.action_release(a)
+
+## Mount an on-foot scene the way docking does: the scene loads in the
+## background (a worker thread on PC, the main thread in the browser), then
+## the swap (instantiate, setup) and the first frames that draw it.
+func _enter(label: String, path: String, opts: Dictionary):
+	_step("enter:" + label)
+	await get_tree().process_frame
+	var t0 := Time.get_ticks_usec()
+	ResourceLoader.load_threaded_request(path)
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var t1 := Time.get_ticks_usec()
+	g.exchange._swap(path, opts)
+	var t2 := Time.get_ticks_usec()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	loads["load " + label] = snappedf((t1 - t0) / 1000.0, 0.1)
+	loads["swap " + label] = snappedf((t2 - t1) / 1000.0, 0.1)
+	loads["swap+2 frames " + label] = snappedf((Time.get_ticks_usec() - t1) / 1000.0, 0.1)
+	_step("settle:" + label)
+	await _wait(1.0)
+	_step(label)
+	await _walk(4.0)
+	await _wait(1.0)
+
+## A big fight round the player: two fleets of every class, made sturdy
+## (profiling only) so it lasts the whole measurement.
+func _battle():
+	var wi := int(g.S.current)
+	var mine := ["gunship", "frigate", "destroyer", "fighter", "fighter", "corvette", "cruiser", "fighter", "frigate", "gunship"]
+	var theirs := ["fighter", "corvette", "destroyer", "fighter", "corvette", "cruiser", "fighter", "frigate", "fighter", "gunship"]
+	var all: Array = []
+	for k in range(mine.size()):
+		all.append(g.combat.spawn(wi, "you", mine[k], g.S.player + Vector2(-160 + k * 40, -60 + (k % 3) * 35)))
+	for k in range(theirs.size()):
+		var e: Dictionary = g.combat.spawn(wi, "vharr", theirs[k], g.S.player + Vector2(-140 + k * 45, 90 + (k % 2) * 40))
+		e.raid = true
+		all.append(e)
+	for s in all:
+		s.hp = float(s.hp) * 1000.0
+
+## Fixed scenario tour for before/after comparisons (see the header).
+func _run_scenes():
+	_step("loading")
+	var t0 := Time.get_ticks_msec()
+	while g.loader.busy() or (g.get("loading") != null and is_instance_valid(g.loading)):
+		await get_tree().process_frame
+	loads["time to playable (from engine start)"] = Time.get_ticks_msec()
+	loads["loading screen"] = Time.get_ticks_msec() - t0
+	# no auto-docking while flying the test pattern near the exchange lane
+	g.exchange.set_process(false)
+	_step("settle")
+	await _wait(2.0)
+	_step("space")
+	await _walk(4.0)
+	_step("battle_start")
+	_battle()
+	await _wait(1.0)
+	_step("battle")
+	await _wait(4.0)
+	g.exchange.set_process(true)
+	var wi := int(g.S.current)
+	var lbl: String = g.exchange.label(wi)
+	await _enter("concourse", g.exchange.SCENE, {"label": lbl, "wi": wi})
+	await _enter("sales_hall", "res://src/stations/sales_hall.tscn", {"label": "SHIP SALES HALL", "wi": wi, "zone": "", "arrive": false})
+	g.home.dev_full()
+	await _enter("home_base", g.exchange.BASE, {"label": "HOME BASE", "wi": g.base.base_wi(), "home": true})
+	await _enter("hangar", g.exchange.HANGAR, {"bay": 1, "label": lbl, "wi": wi})
+	_step("leave")
+	var t2 := Time.get_ticks_usec()
+	g.exchange._unmount()
+	await get_tree().process_frame
+	loads["leave to space"] = snappedf((Time.get_ticks_usec() - t2) / 1000.0, 0.1)
+	await _wait(1.0)
+	_step("done")
+	save()
+	print("PERF_SUMMARY ", JSON.stringify(summary()))
+	get_tree().quit()
+
+const SCENARIOS := ["space", "battle", "concourse", "sales_hall", "home_base", "hangar"]
+
+## One line per scenario: [avg, p95, max] frame ms (headless: CPU work only)
+## and the average draw calls per frame (0 headless).
+func summary() -> Dictionary:
+	var out := {"startup_ms": snappedf(_sum_phases(), 0.1)}
+	for k in SCENARIOS:
+		if sections.has(k):
+			var f := stats(sections[k])
+			var dc: Array = sec_draw.get(k, [1, 0.0, 0.0])
+			out[k] = [f.avg, f.p95, f.max, snappedf(dc[1] / maxi(1, dc[0]), 1.0)]
+	out.merge(loads)
+	return out
 
 ## Travel the way the player does: through the jump sequence when there is one.
 func _go(pi: int):

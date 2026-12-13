@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026]
 
 func run_all():
 	for s in suites():
@@ -4533,3 +4533,73 @@ func test_controls_v26():
 	c.set_device("kb")
 	g.settings = saved
 	c.apply()
+
+# ------------------------------------------------------- performance pass (v0.26.1)
+
+## Guards for the v0.26.1 performance pass (#92): start-up compiles only what
+## the title and space need, voxel quads shade only where columns can show,
+## warship effects wait for the fx pass instead of failing mid-draw, and a
+## battle stays a modest step up from an empty sky (relative budgets, so a
+## slow machine does not fail them).
+func test_perf_v026():
+	# start-up: scripts reachable through preload() from game.gd compile when
+	# the game starts; the suites and the walkable scenes must not be among them
+	var reach := {}
+	var todo: Array = ["res://game.gd"]
+	var rx := RegEx.create_from_string('preload\\("(res://[^"]+\\.gd)"\\)')
+	while not todo.is_empty():
+		var p: String = todo.pop_back()
+		if reach.has(p):
+			continue
+		reach[p] = true
+		for m in rx.search_all(FileAccess.get_file_as_string(p)):
+			todo.append(m.get_string(1))
+	var heavy: Array = []
+	for p in reach:
+		if str(p).begins_with("res://src/tests/") or str(p).get_file() in ["sales_hall.gd", "hangar.gd", "exchange.gd", "home_base.gd", "derelict.gd"]:
+			heavy.append(p)
+	ok(heavy.is_empty(), "start-up does not compile the test suites or walkable scenes %s" % str(heavy))
+	ok(reach.size() > 60, "the start-up preload walk found the game's systems (%d scripts)" % reach.size())
+	# voxel quads: the region reaches toward screen-up only, by zmax * view_tan
+	var V = load("res://src/art/voxel.gd")
+	var ts := Vector2(16, 14)
+	var r0: Rect2 = V.region(ts, 48.0, 0.0)
+	ok(r0.has_point(Vector2(0, -47.5)) and r0.has_point(ts - Vector2(0.5, 0.5)) and r0.position.x >= -1.0 and r0.end.y <= ts.y + 1.0,
+		"an upright sprite's quad covers its footprint and the 48 texels above it, nothing sideways or below")
+	var old_area := (ts.x + 98.0) * (ts.y + 98.0)
+	ok(r0.get_area() < old_area * 0.12, "a person shades under an eighth of the old square quad (%d vs %d texels)" % [r0.get_area(), old_area])
+	var r90: Rect2 = V.region(ts, 48.0, PI * 0.5)
+	ok(r90.has_point(Vector2(-47.5, 0.5)) and r90.position.y >= -1.0, "a sprite turned a quarter reaches along its own -x (screen up)")
+	ok(V.region(ts, 0.0, 1.0) == Rect2(-1, -1, ts.x + 2, ts.y + 2), "seen from straight down a quad is its footprint plus a texel")
+	# warship effects asked for outside the fx draw are queued for it
+	var VW = load("res://src/art/voxel_world.gd")
+	var vw = VW.new(g)
+	vw.ship_plumes("vharr", "vx_vharr_fighter", Vector2.ZERO, 0.0, 1.0)
+	vw.faction_beam("vharr", Vector2.ZERO, Vector2(50, 0))
+	ok(vw.fx_q.size() == 2, "plumes and beams from the voxel pass wait for the fx pass")
+	vw.halo(Vector2.ZERO, 5.0, Color.WHITE, 0.5)
+	ok(vw._halo_r.size() == 1, "halos are batched for the end of the fx pass")
+	vw.layer.free()
+	vw.fx.free()
+	vw.over.free()
+	# a battle costs a modest step over an empty sky (same rocks, same frame)
+	var wi := int(g.S.current)
+	var w: Dictionary = g.world()
+	g.rocks.rebuild(wi)
+	var step := func(n: int) -> float:
+		var t0 := Time.get_ticks_usec()
+		for i in range(n):
+			g.sim_step(1.0 / 60.0)
+		return (Time.get_ticks_usec() - t0) / 1000.0 / n
+	step.call(5)
+	var calm: float = step.call(30)
+	for k in range(10):
+		g.combat.spawn(wi, "you", ["fighter", "gunship", "frigate", "corvette", "destroyer"][k % 5], g.S.player + Vector2(-160 + k * 40, -60))
+		var e: Dictionary = g.combat.spawn(wi, "vharr", ["fighter", "corvette", "frigate", "gunship", "cruiser"][k % 5], g.S.player + Vector2(-140 + k * 45, 90))
+		e.raid = true
+	var fight: float = step.call(30)
+	print("  perf: sim step %.2f ms calm, %.2f ms with 20 warships (%d rocks)" % [calm, fight, w.rocks.size()])
+	ok(fight < calm * 4.0 + 3.0, "20 warships cost a modest step over an empty sky (%.2f vs %.2f ms)" % [fight, calm])
+	# the profiler's frame statistics
+	var st: Dictionary = load("res://src/core/perf.gd").stats(PackedFloat32Array([10.0, 10.0, 10.0, 40.0]))
+	ok(st.frames == 4 and is_equal_approx(float(st.avg), 17.5) and st.over33 == 1, "profiler frame statistics")
