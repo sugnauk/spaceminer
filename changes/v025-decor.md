@@ -1,4 +1,0 @@
-- New shop on Industrial Row: GREEN THUMB, Decor & Plants. Browse the full catalogue of 35 voxel pieces (200 to 15,000 CR): ferns, palms, bonsai, bamboo, a glowing alien bloom, hydroponic racks, a big statement tree, sofas, beds, tables, lamps, trophies, posters and neon signs.
-- Decorate your ship: walk aboard in the hangar and press Decorate. Pick a piece, click a tile to place it (R turns it), click a placed piece to move it, X puts it back in your inventory.
-- Plants sway gently, lamps and neon signs light up the room, and furniture blocks your path like the real thing (rugs you can walk over).
-- The high street is greener: palms at both street ends, a sofa corner by the upper stairs, and a garden-arch shopfront.

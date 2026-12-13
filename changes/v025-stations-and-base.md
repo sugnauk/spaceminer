@@ -1,0 +1,27 @@
+bump: minor
+- Stations are now huge four-floor landing zones joined by lifts: the Concourse (hangar lift, contracts, the doors to the ship sales hall), the Food Court, the Outfitters (clothes, armour, helmets, guns) and the Shipworks (upgrades, mining gear, drones, base kits, hauler hire and BOLT & BEEP).
+- Each floor has a mezzanine of shops above an open atrium, with amber lighting, wayfinding signs, holo displays, service bays and a lift lobby.
+- The Food Court has cafes, noodle bars, ready-food counters, a bar and an arcade corner. Food heals you and gives a short on-foot fight buff: coffee for speed, burgers for gun damage, ration boxes for armour.
+- Stations are alive: crowds walk between shops, queue at counters, sit and eat at tables, lean on the railings, watch the holo displays and ride the lifts.
+- New Ship Sales Hall: a huge walkable showroom with every hull in the game, the six makers' best ships at full size on lit plinths, holograms of the rest and a giant capital-ship hologram over the nave.
+- Walk up to any ship or hologram and press E to buy, rent, insure or customise it, with its full spec sheet beside it.
+- Rent a ship you don't own for 1 to 24 in-game hours (2% of its price per hour). It goes back on its own when the time is up, and you get your old ship back when you next dock.
+- Rented ships can't be insured or customised, and losing one costs half its price.
+- Brand zones for Optimus, WarTech, Helix, Atlas, Corvane and Umbra, a sales desk with a salesperson who lists every hull, and a mezzanine with the makers' lounges under tall windows onto space.
+- Ships in the hangar are now drawn at their true size next to people: a medium ship is half again as big as a small one, a capital ship four times, and walkable interiors grow to match, with shuttle bays and engine rooms aboard the biggest hulls.
+- Hangars come in sizes: small ships share a pad deck, while medium, large and capital ships each get a hangar built for their class, with its own floor, space doors, lighting and camera zoom.
+- The Worldbreaker is too big for any hangar. It moors alongside a docking arm: walk the gangway tube into the airlock lobby and look out at your ship through the windows.
+- The hangar uses the same low, close 65° camera as the exchange concourse.
+- Your home base is now a place you can walk around: take the lift up from your home hangar into rooms joined by doors and corridors, including hangar bays that berth your hulls by size, an armoury with weapon walls and armour stands, a ship workshop, a trophy room, a mission ops holo table, a firing range, a hire hall, a hydroponics garden and your own quarters.
+- Build your base your way: the planner at the command hub buys new modules and places them on a grid, keeps an eye on power and life support, and repaints the walls and floors in one of five themes.
+- Shops can deliver to your base: press B at a display, and armour, guns and ship equipment arrive after a delay that grows with distance, with a notice when they land in the armoury or storage.
+- The Wristlink (Tab, or the HUD button) opens the mission board from anywhere, even deep space: on-foot contracts, the back room, deliveries on their way and the galaxy map.
+- Your workshop repairs at a discount, the garden grows food packs to pick, and resting in your bunk heals you and makes the base your med bay.
+- New shop on Industrial Row: GREEN THUMB, Decor & Plants. Browse the full catalogue of 35 voxel pieces (200 to 15,000 CR): ferns, palms, bonsai, bamboo, a glowing alien bloom, hydroponic racks, a big statement tree, sofas, beds, tables, lamps, trophies, posters and neon signs.
+- Decorate your ship: walk aboard in the hangar and press Decorate. Pick a piece, click a tile to place it (R turns it), click a placed piece to move it, X puts it back in your inventory.
+- Plants sway gently, lamps and neon signs light up the room, and furniture blocks your path like the real thing (rugs you can walk over).
+- The high street is greener: palms at both street ends, a sofa corner by the upper stairs, and a garden-arch shopfront.
+- Every place has its own quiet ambience: a soft crowd murmur, distant chimes and footsteps on the concourse, machinery, clanks and loader-robot whirs in the hangar, a faint life-support rhythm aboard your ship and a hushed wash in deep space. It crossfades as you move and has its own Ambience slider in Settings.
+- Engines now sound like their maker: Optimus rumbles, WarTech whines, Helix hums cleanly, Atlas throbs, Corvane purrs in layers and Umbra barely hisses. Bigger ships sound deeper, and the pitch climbs with thrust.
+- Combat music: drums, a pulsing bass and a tense pad fade in when enemies engage you and fade back to a calm exploration layer once the fight is over.
+- New interface sounds for shop purchases and opening panels.

@@ -1,4 +1,0 @@
-- Every place has its own quiet ambience: a soft crowd murmur, distant chimes and footsteps on the concourse, machinery, clanks and loader-robot whirs in the hangar, a faint life-support rhythm aboard your ship and a hushed wash in deep space. It crossfades as you move and has its own Ambience slider in Settings.
-- Engines now sound like their maker: Optimus rumbles, WarTech whines, Helix hums cleanly, Atlas throbs, Corvane purrs in layers and Umbra barely hisses. Bigger ships sound deeper, and the pitch climbs with thrust.
-- Combat music: drums, a pulsing bass and a tense pad fade in when enemies engage you and fade back to a calm exploration layer once the fight is over.
-- New interface sounds for shop purchases and opening panels.

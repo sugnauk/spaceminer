@@ -1,5 +1,0 @@
-- New Ship Sales Hall: a huge walkable showroom with every hull in the game, the six makers' best ships at full size on lit plinths, holograms of the rest and a giant capital-ship hologram over the nave.
-- Walk up to any ship or hologram and press E to buy, rent, insure or customise it, with its full spec sheet beside it.
-- Rent a ship you don't own for 1 to 24 in-game hours (2% of its price per hour). It goes back on its own when the time is up, and you get your old ship back when you next dock.
-- Rented ships can't be insured or customised, and losing one costs half its price.
-- Brand zones for Optimus, WarTech, Helix, Atlas, Corvane and Umbra, a sales desk with a salesperson who lists every hull, and a mezzanine with the makers' lounges under tall windows onto space.
