@@ -6,6 +6,7 @@ bump: minor
 - Ships in the hangar are to scale and fly in through the door, not over it.
 - Every ship has a walkable interior, even small fighters: get up from the pilot seat and walk out.
 - Exchanges are now a two-floor high street with open shopfronts on both sides. Upstairs: barber, clothes, armour, helmets, guns, health shots, food and contracts. Downstairs: ship upgrades, mining gear, shipyard, drones, base kits and hauler hire.
+- A lower, closer fixed camera on the high street and in derelicts, so people and shopfronts face you.
 - Big glowing lifts at the end of each street take you back to your hangar, with signs that point the way.
 - Full character customisation at wardrobe mirrors: head, skin, hair style and colour, helmets, armour, clothes and colours.
 - New on-foot combat: take contracts to clear derelicts, rescue crew, hunt bounties, or (from the Back Room) raid guarded facilities. Twin-stick shooting with cover, rolling, reloading, health shots and recharging helmet shields.

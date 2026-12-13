@@ -35,8 +35,8 @@ const SHOP_D := 5               # shop depth (tiles)
 ## Street rows per floor: [north shops first row, street first row, south shops first row]
 const ROWS_UP := [0, 5, 10]
 const ROWS_DOWN := [17, 22, 29]
-var VIEW_DEG := 40.0
-var ZOOM := 3.0
+var VIEW_DEG := 65.0          # low, close fixed camera (v0.23, Angus picked 65°)
+var ZOOM := 4.2
 const REACH := 24.0             # how close you must stand to a display
 const SPEED := 104.0            # walking speed (wu/s)
 const ZONE_SLOT := 48           # sector livery slots: 48 + sector index
