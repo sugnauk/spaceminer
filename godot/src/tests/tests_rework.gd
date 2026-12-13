@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_showroom_v24]
 
 func run_all():
 	for s in suites():
@@ -1188,6 +1188,70 @@ func test_ships_v24():
 	ok(g.ship.guns(true) == ["M"] and g.ship.crew_fee() == 800.0, "the Halberd's M turret costs 800 to crew")
 	ok(g.pilot.rent_crew() and g.pilot.crewed(), "robot pilots can be rented for the turrets")
 	g.pilot.st().crew = false
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.ship.compute()
+
+## v0.24 showroom: hull sheet text, brand/class browsing, paint and mods.
+func test_showroom_v24():
+	var rf = g.purchases.refit
+	var ws = g.ui.w_ship
+	ok(rf.PAINTS.size() >= 8 and rf.PAINTS.size() <= 12, "8 to 12 named paint schemes")
+	for m in rf.MODS:
+		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
+	# every hull lands in exactly one class group and one brand group
+	var by_cls := 0
+	var by_brand := 0
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if ws.CLASSES.has(str(h.cls)):
+			by_cls += 1
+		if ws.BRANDS.has(ws.main_brand(h)):
+			by_brand += 1
+	ok(by_cls == 26 and by_brand == 26, "all 26 hulls appear when browsing by class and by brand")
+	ok(ws.brand_match(g.db.hull(15), "WarTech Arms") and ws.brand_match(g.db.hull(15), "Optimus Heavy Industries"), "a collaboration shows under both makers")
+	ok(ws.brand_match(g.db.hull(23), "Optimus Heavy Industries") and ws.main_brand(g.db.hull(23)) == "Optimus Heavy Industries", "Scrapjaw files under Optimus")
+	ok(ws.mounts_text(["Lm", "Lm", "M", "M"], false) == "2×M" and ws.mounts_text(["Lm", "Lm", "M", "M"], true) == "2×L", "mining mounts are listed apart from guns")
+	ok(ws.loadout_text(g.db.hull(18)) == "Guns 2×XL  •  Turrets 2×L", "the Paragon's sheet lists guns and turrets by size")
+	ok(ws.hull_stats(19)["Hull"] > ws.hull_stats(6)["Hull"], "stat sheet: a Worldbreaker out-hulls a Sparrow")
+	# exchange cards
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	var stock: Array = items.stock("yard")
+	var makers := {}
+	for it in stock:
+		makers[str(g.db.hull(int(it.key)).brand).split(" ")[0]] = true
+	ok(stock.size() == 6 and makers.size() == 6, "the showroom shows one hull per maker")
+	var card: Dictionary = items.info({"kind": "hull", "key": 21})
+	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insurance") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
+	# paint and mods
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	var hal := 21
+	g.S.credits = 2000000.0
+	ok(not rf.apply_paint(hal, "glacier"), "an unowned ship can't be painted")
+	g.select_hull(hal)
+	var cr := float(g.S.credits)
+	ok(rf.apply_paint(hal, "glacier") and is_equal_approx(float(g.S.credits), cr - 4000.0), "an M-class paint job costs 4,000")
+	ok(rf.paint_color(g.S, hal) == Color("#7fe6ff"), "the paint is stored on the hull")
+	ok(rf.paint_price(hal, "warcrimson") == 2000.0, "a maker's house colour is half price")
+	rf.apply_paint(hal, "")
+	cr = float(g.S.credits)
+	ok(rf.apply_paint(hal, "glacier") and float(g.S.credits) == cr, "re-applying an owned scheme is free")
+	if g.vworld != null:
+		ok(g.vworld.paint_tint().r * 255.0 > 53.5, "the flight view draws the hull in the paint slot")
+	g.ship.compute()
+	var top0 := float(g.ship.st.top)
+	var dps0: float = g.ship.gun_dps(["M"], "frigate")
+	ok(rf.buy_mod(hal, "thrusters") and is_equal_approx(float(g.ship.st.top), top0 * 1.04), "tuned thrusters add 4% top speed")
+	ok(not rf.buy_mod(hal, "thrusters"), "one of each mod per ship")
+	ok(rf.buy_mod(hal, "capacitors") and is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0 * 1.03), "gun capacitors add 3% gun damage")
+	g.select_hull(0)
+	g.ship.compute()
+	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0), "mods stay on their own ship")
+	g.select_hull(hal)
+	ok(g.purchases.lose_uninsured() == "Halberd" and rf.paint_of(g.S, hal) == "" and rf.mods_of(g.S, hal).is_empty() and rf.paints_owned(hal).is_empty(), "a lost uninsured ship takes its paint and mods with it")
 	g.S.hull_id = old_hull
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned

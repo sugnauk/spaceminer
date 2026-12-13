@@ -124,11 +124,11 @@ func advice() -> Array:
 	# a bigger hull once you can comfortably afford one
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
-		if not g.S.hull_owned.has(i) and g.hull_lock(i) == "" and int(h.tier) > int(g.db.hull(int(g.S.hull_id)).tier):
+		if not g.S.hull_owned.has(i) and g.hull_lock(i) == "" and float(h.price) > float(g.db.hull(int(g.S.hull_id)).price) * 1.5:
 			var c2: float = g.hull_cost(i)
 			if c2 < cr * 1.2:
-				add.call("yard", str(h.name), "%s: a tier %d hull with more cargo and mounts." % [h.get("role", "Hull"), int(h.tier)], c2, 0.8)
-			break
+				add.call("yard", str(h.name), "%s %s, class %s: %d cargo cells. Insurance %s CR." % [str(h.get("brand", "")).split(" ")[0], str(h.get("role", "hull")).to_lower(), h.get("cls", "S"), int(h.get("cargo", 10)), g.fmt(g.purchases.insure_fee(i))], c2, 0.8)
+				break
 	# station basics
 	var have := {}
 	for b in g.world().structures:

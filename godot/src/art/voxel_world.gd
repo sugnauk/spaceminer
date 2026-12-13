@@ -5,6 +5,7 @@ extends RefCounted
 ## Visual only: reads game state, never changes it (saves are unaffected).
 
 const Voxel = preload("res://src/art/voxel.gd")
+const Refit = preload("res://src/core/refit.gd")
 const VOXEL := 1.5
 const ROCK_VARIANTS := 10
 const DECK := 6.0          # refinery deck height (voxels) that its moving parts stand on
@@ -74,6 +75,19 @@ const FLIGHT_K := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
 
 func hull_scale() -> float:
 	return float(FLIGHT_K.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), 1.0))
+
+## The player's paint scheme (purchases.refit): the hull's orange safety
+## paint is swapped for the PAINT_SLOT tint. Factory finish draws untinted.
+var paint_applied := Color(0, 0, 0, 0)
+
+func paint_tint() -> Color:
+	var c: Color = Refit.paint_color(g.S, int(g.S.hull_id))
+	if c.a <= 0.0:
+		return Color(0, 0, 0, 1)
+	if c != paint_applied:
+		layer.set_tint(Refit.PAINT_SLOT, c)
+		paint_applied = c
+	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
 
 func hull_name() -> String:
 	return "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
@@ -167,7 +181,7 @@ func draw_layer(v):
 	if far != null:
 		far.finish()
 	if has_hull():
-		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale())
+		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), paint_tint())
 		draw_cargo_pods(v)
 		g.mfx.draw_voxel(v)
 	# local lights: mining impacts and laser flares light nearby voxels

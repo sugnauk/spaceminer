@@ -14,6 +14,7 @@ extends Node2D
 
 const Voxel := preload("res://src/art/voxel.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const Refit := preload("res://src/core/refit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 
 const T := 24.0
@@ -82,6 +83,8 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("grain", 0.1)
 	vox.material.set_shader_parameter("amb_col", Color(0.24, 0.26, 0.32))
 	vox.set_tint(SLOT, Color("#e0823a"))
+	if g != null and g.get("S") != null:
+		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
 	if g != null and g.get("personal") != null:
 		g.personal.apply_tints(vox)
 	build()
@@ -475,7 +478,13 @@ const DOOR_Y := -4.5
 ## lifts just off the deck and slides north through the door opening; from
 ## the moment its nose meets the doorway the door frame and the atmosphere
 ## field are drawn over it, so it passes through, never over, the door.
-func draw_hull(v, m: String, b: int, k: float, _sc := 1.0):
+## Your own hull wears its paint scheme (refit.gd); everyone else's is factory.
+func paint_tint() -> Color:
+	if g == null or g.get("S") == null or Refit.paint_color(g.S, int(g.S.hull_id)).a <= 0.0 or hull_key != str(g.db.hull(int(g.S.hull_id)).key):
+		return Color(0, 0, 0, 1)
+	return tint(Refit.PAINT_SLOT)
+
+func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 0, 1)):
 	var c := bay_centre(b)
 	var half := hull_len(m) * 0.5
 	var slide := smoothstep(0.3, 1.0, k)
@@ -486,7 +495,7 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0):
 			v.add_light(p + Vector2(ex * T, half), z + 10.0, 110.0, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
 	var order: float = c.y + half if p.y - half > DOOR_Y + 0.5 * T else DOOR_Y - 6.0
 	if visible_at(p, half + 60.0, z) and p.y + half > DOOR_Y - 2.0 * T:
-		v.put(m, p, -PI * 0.5, fit_scale(m), Color(0, 0, 0, 1), z, order)
+		v.put(m, p, -PI * 0.5, fit_scale(m), paint, z, order)
 
 func draw_room(v):
 	for b in range(BAYS):
@@ -508,14 +517,14 @@ func draw_room(v):
 	# your ship: landing and launching as a whole hull, the cutaway between
 	var mine := "vx_ship_" + hull_key
 	if arrive >= 0.0:
-		draw_hull(v, mine, bay, 1.0 - smoothstep(0.0, 0.9, arrive), 1.05)
+		draw_hull(v, mine, bay, 1.0 - smoothstep(0.0, 0.9, arrive), 1.05, paint_tint())
 		v.add_light(bay_centre(bay), 4.0, 160.0, Color(1.0, 0.75, 0.3), 0.6 + 0.4 * sin(t * 6.0))
 	elif launch >= 0.0:
-		draw_hull(v, mine, bay, launch, 1.05)
+		draw_hull(v, mine, bay, launch, 1.05, paint_tint())
 	elif ship != null:
 		ship.draw_live(v, self)
 	else:
-		draw_hull(v, mine, bay, 0.0)
+		draw_hull(v, mine, bay, 0.0, 1.0, paint_tint())
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
 			continue
