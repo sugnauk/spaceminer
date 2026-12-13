@@ -122,7 +122,7 @@ func draw_world(node):
 	ci = node
 	storage.ci = node
 	var cam: Camera2D = g.camera
-	var vs: Vector2 = node.get_viewport_rect().size / g.zoom / Vector2(1.0, g.tilt_sy())
+	var vs: Vector2 = g.view_world()
 	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
