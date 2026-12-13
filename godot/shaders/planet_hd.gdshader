@@ -15,6 +15,7 @@ uniform sampler2D surf : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nrm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D misc : filter_linear_mipmap, repeat_disable;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;   // tiling bump noise for close-ups
+uniform sampler2D grain_tex : filter_linear_mipmap, repeat_enable;    // tiling smooth noise: albedo and cloud detail
 uniform float F = 512.0;          // atlas texels per face edge
 uniform float G = 8.0;            // gutter texels around each face
 uniform float ready = 0.0;        // 0 until the atlas is baked
@@ -76,6 +77,11 @@ vec3 detail_grad(vec3 p, vec3 w) {
 	return w.x * vec3(0.0, a.x, a.y) + w.y * vec3(b.x, 0.0, b.y) + w.z * vec3(c.x, c.y, 0.0);
 }
 
+// Triplanar scalar of the detail noise at p, about 0..1 (0.5 average).
+float detail_val(vec3 p, vec3 w) {
+	return w.x * texture(grain_tex, p.yz).r + w.y * texture(grain_tex, p.xz).r + w.z * texture(grain_tex, p.xy).r;
+}
+
 vec2 atlas_uv(vec3 d) {
 	vec3 c = cube_uv(d);
 	float S = F + 2.0 * G;
@@ -123,7 +129,7 @@ void fragment() {
 		vec4 M = textureLod(misc, auv, lod);
 		vec3 col = A.rgb;
 		float shine = N.a;                          // specular strength; 1.0 = open water
-		float water = step(0.97, shine);
+		float water = smoothstep(0.84, 0.97, shine);   // crystal and metal top out lower
 		vec3 nb = turn(normalize(N.xyz * 2.0 - 1.0), -ang);
 		// open water: the smooth sphere (8-bit baked normals would band the glint)
 		nb = normalize(mix(nb, n, water));
@@ -138,11 +144,12 @@ void fragment() {
 			if (quality > 1) {
 				gr += detail_grad(dp * 3.7 + 0.31, w) * 3.0;
 			}
-			float d0 = dot(gr, s) * 0.0 + (texture(detail_tex, dp.xy * 0.37).b - 0.5) * 2.0;
+			// albedo breakup at two scales, so ground keeps texture below the texel
+			float d0 = (detail_val(dp * 0.37, w) - 0.5) * 2.0 + (detail_val(dp * 1.9 + 0.5, w) - 0.5) * 1.2;
 			gr = turn(gr, -ang);
-			float k = (water > 0.5 ? 0.025 : 0.2) * det;
+			float k = mix(0.2, 0.012, water) * det;
 			nb = normalize(nb - (gr - nb * dot(gr, nb)) * k);
-			col *= 1.0 + d0 * 0.12 * det * (1.0 - water);
+			col *= 1.0 + d0 * 0.18 * det * (1.0 - water);
 		}
 		float ndl_s = dot(n, L);
 		float term = smoothstep(-0.18, 0.12, ndl_s);
@@ -151,18 +158,30 @@ void fragment() {
 		float cl = 0.0;
 		float csh = 0.0;
 		float cl_lit = 1.0;
+		float cdv = 0.0;
 		if (cloud_amt > 0.0) {
 			float ch = 0.018;
 			float ca = TIME * spin * 1.6;
 			vec3 cdir = turn(normalize(n + V * ch / max(dot(n, V), 0.25)), ca);
 			vec2 cuv = atlas_uv(cdir);
 			cl = textureLod(misc, cuv, lod).r;
+			if (det > 0.0 && cl > 0.0) {
+				// close up: wispy, crisp edges and billows instead of a blurred texel
+				vec3 cw = pow(abs(cdir), vec3(4.0));
+				cw /= cw.x + cw.y + cw.z;
+				vec3 cp = cdir * F / 160.0;
+				float dv = detail_val(cp, cw) * 0.7 + detail_val(cp * 2.7 + 0.7, cw) * 0.3;
+				float edge = cl * (1.0 - cl) * 4.0;
+				cl = clamp(cl + (dv - 0.5) * 1.6 * edge * det, 0.0, 1.0);
+				cl = mix(cl, smoothstep(0.25, 0.75, cl), det * 0.6);
+				cdv = (dv - 0.5) * 0.35 * det;
+			}
 			vec3 sdir = turn(normalize(n + L * ch * 2.0 / max(ndl_s, 0.2)), ca);
 			csh = textureLod(misc, atlas_uv(sdir), lod + 1.0).r;
 			// self-shadowing: thicker cloud toward the sun darkens this side
 			vec3 Lc = turn(L, ca);
 			float toward = textureLod(misc, atlas_uv(normalize(cdir + Lc * 0.012)), lod).r;
-			cl_lit = clamp(0.8 + (cl - toward) * 1.6, 0.45, 1.15);
+			cl_lit = clamp(0.8 + (cl - toward) * 1.6, 0.45, 1.15) * (1.0 + cdv);
 		}
 		// the ring casts its lanes across the planet: trace toward the sun
 		float t = (ring_h * (1.0 - tilt / 1.2) - n.z) / max(L.z, 0.05);

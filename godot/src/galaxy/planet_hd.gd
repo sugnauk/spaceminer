@@ -20,8 +20,8 @@ const SHADER := preload("res://shaders/planet_hd.gdshader")
 const P = preload("res://src/galaxy/procgen.gd")
 
 ## Atlas texels per cube face edge (the atlas is 3F x 2F per layer).
-const FACE := 640
-const FACE_WEB := 512
+const FACE := 1024
+const FACE_WEB := 640
 ## Gutter texels baked around each face so mip levels don't bleed across seams.
 const GUTTER := 8
 
@@ -31,6 +31,7 @@ const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3
 
 var material := ShaderMaterial.new()
 static var detail: NoiseTexture2D   # shared tiling bump noise for close-ups
+static var grain: NoiseTexture2D    # shared tiling smooth noise for albedo and cloud detail
 var bake_vp: SubViewport
 var bake_rect: ColorRect
 var key := ""               # what is baked (or baking) now
@@ -59,6 +60,18 @@ func _init(face_px := 0):
 		nz.fractal_octaves = 4
 		detail.noise = nz
 	material.set_shader_parameter("detail_tex", detail)
+	if grain == null:
+		grain = NoiseTexture2D.new()
+		grain.width = 256
+		grain.height = 256
+		grain.seamless = true
+		grain.generate_mipmaps = true
+		grain.normalize = true
+		var gz := FastNoiseLite.new()
+		gz.frequency = 0.02
+		gz.fractal_octaves = 5
+		grain.noise = gz
+	material.set_shader_parameter("grain_tex", grain)
 
 ## Everything the bake and the shader need for one planet, from its database
 ## entry: palette, kind, clouds, sea level, lights. Pure data, so landings and

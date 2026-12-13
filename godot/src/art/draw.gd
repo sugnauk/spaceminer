@@ -1028,12 +1028,23 @@ func draw_effects():
 			ci.draw_arc(r.p, float(r.r), 0, TAU, 32, Color(r.col, ra * 0.35), 6.0)
 			ci.draw_arc(r.p, float(r.r), 0, TAU, 32, Color(r.col, ra), 2.0)
 
+var world_font: Font
+
+## Font for text drawn in the world (sector tags, rock names, labels): a
+## multichannel distance-field copy of the UI font, so it stays crisp at any
+## zoom instead of being a scaled-up bitmap.
 func font() -> Font:
-	return g.ui.font if g.ui else ThemeDB.fallback_font
+	if world_font == null and g.ui and g.ui.font:
+		var f: FontFile = g.ui.font.duplicate()
+		f.multichannel_signed_distance_field = true
+		f.msdf_pixel_range = 14
+		f.msdf_size = 64
+		world_font = f
+	return world_font if world_font else ThemeDB.fallback_font
 
 func label(p: Vector2, text: String, col: Color, size := 8):
 	var f := font()
-	var s := maxi(8, int(size / maxf(0.5, g.zoom)) / 8 * 8)
+	var s := maxi(8, int(roundf(size / maxf(0.5, g.zoom))))
 	ci.draw_string(f, p - Vector2(text.length() * s * 0.375, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, s, col)
 
 func draw_labels(w: Dictionary, wi: int):

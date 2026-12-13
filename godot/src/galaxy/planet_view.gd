@@ -6,6 +6,10 @@ extends Node2D
 ## Draws behind the world (show_behind_parent on the game node).
 
 const P = preload("res://src/galaxy/procgen.gd")
+const SpaceSprites = preload("res://src/galaxy/space_sprites.gd")
+## HD debris rocks (grey, tinted per planet when drawn), made once and shared.
+static var rock_tex: Array = []
+const ROCK_PX := 48               # sprite resolution; drawn at 10 to 22 world px
 const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
 const PLANET_SHADER_CLASSIC := preload("res://shaders/planet_classic.gdshader")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
@@ -24,6 +28,7 @@ var ring_rect: ColorRect
 var orbit: Node2D           # habitat / industrial rings around the planet
 var debris: Node2D          # deep ring debris (parallax layers)
 var debris_items: Array = []   # [layer, radius fraction, angle, tex index, spin]
+var debris_tint: Array = []    # per tex index: mineral tint and drawn size
 var debris_tex: Array = []
 var planet_i := -1
 var hd                      # PlanetHD: the HD look (baked atlases, smooth light)
@@ -52,6 +57,7 @@ func _init(game):
 	add_child(orbit)
 	debris = Node2D.new()
 	debris.name = "RingDebris"
+	debris.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	debris.draw.connect(_draw_debris)
 	add_child(debris)
 	ring_rect = ColorRect.new()
@@ -241,15 +247,19 @@ func _draw_orbit():
 ## than the play plane. Purely visual; it holds no ore and never changes.
 func build_debris(p: Dictionary, wi: int):
 	debris_tex.clear()
+	debris_tint.clear()
 	debris_items.clear()
+	if rock_tex.is_empty():
+		for k in range(6):
+			rock_tex.append(SpaceSprites.rock(4100 + k * 13, ROCK_PX, Color(0.62, 0.6, 0.58), Color(0.85, 0.85, 0.9)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(p.seed) + 515
 	var res: Array = p.get("resources", [0])
 	for k in range(10):
 		var t := int(res[k % res.size()])
 		var rd: Dictionary = g.db.res(t)
-		var img: Image = P.rock(k % P.SHAPES, k % 4, Color(rd.color), str(rd.get("cat", "metal")), Color(rd.color).darkened(0.3), str(p.type), false)
-		debris_tex.append(ImageTexture.create_from_image(img))
+		debris_tex.append(rock_tex[k % rock_tex.size()])
+		debris_tint.append([Color(rd.color).lerp(Color(0.8, 0.78, 0.75), 0.55), float(P.ROCK_SIZES[k % 4])])
 	for li in range(LAYERS.size()):
 		for k in range(int(LAYERS[li][1])):
 			var rf := rng.randf()
@@ -285,8 +295,11 @@ func _draw_debris():
 		if not view.has_point(pos):
 			continue
 		var tx: Texture2D = debris_tex[it[3]]
+		var ti: Array = debris_tint[it[3]]
 		var b: float = L[2]
-		var haze := Color(b * 0.92, b * 0.95, b * 1.1, fade)
-		debris.draw_set_transform(pos, float(it[4]) + t * 0.1, Vector2.ONE)
-		debris.draw_texture(tx, -tx.get_size() / 2.0, haze)
+		var tc: Color = ti[0]
+		var haze := Color(tc.r * b * 0.92, tc.g * b * 0.95, tc.b * b * 1.1, fade)
+		var sz: float = ti[1]
+		debris.draw_set_transform(pr * (1.0 - f) + cam * f, float(it[4]) + t * 0.1, Vector2.ONE)
+		debris.draw_texture_rect(tx, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), false, haze)
 	debris.draw_set_transform(Vector2.ZERO)
