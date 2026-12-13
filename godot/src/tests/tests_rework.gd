@@ -5037,6 +5037,21 @@ func test_collisions_v28():
 	# autopilot parks off the hub's hull rather than flying into it
 	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
 	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
+	# the exchange's hangar door sits inside its solid hull: the docking
+	# approach must be able to fly you through it (v0.31.1 fix)
+	var exs: Array = g.exchange.spots(wi)
+	if not exs.is_empty():
+		var door: Vector2 = (exs[0] as Vector2) + Vector2(0, g.exchange.DOOR_D)
+		g.S.velocity = Vector2.ZERO
+		g.S.player = door
+		g.ship.fly(Vector2.ZERO, 0.016)
+		ok(Vector2(g.S.player).distance_to(door) > 2.0, "collisions: the exchange hull is solid at its door outside a docking approach")
+		g.exchange.appr = {"t": 0.0, "path": [door], "face": -PI * 0.5, "home": false, "opts": {}, "k": 0.0}
+		g.S.player = door
+		g.ship.fly(Vector2.ZERO, 0.016)
+		ok(Vector2(g.S.player).distance_to(door) < 0.5, "collisions: the docking approach flies you in through the exchange's hangar door")
+		g.exchange.appr = {}
+		g.S.player = Vector2(0, 400)
 	# last, since dying moves you to the med bay
 	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
 	g.S.relaunch = 0.0
