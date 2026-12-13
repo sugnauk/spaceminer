@@ -76,8 +76,10 @@ func unit_cost(kind: int) -> int:
 
 func unit_lock(kind: int) -> String:
 	var u: Dictionary = g.db.unit(kind)
-	if u.has("research") and not g.has_tech(u.research):
-		return "Research " + g.db.tech_by_key[u.research].name
+	# v0.57: vehicles are sold in some places only (plans.gd sold_lock)
+	var sl: String = g.plans.sold_lock(str(u.get("sold", "")))
+	if sl != "":
+		return sl
 	if u.has("needs"):
 		var ok := false
 		for b in g.world().structures:
@@ -100,7 +102,7 @@ func buy_unit(kind: int, fleet_i := 0) -> bool:
 	var w: Dictionary = g.S.worlds[g.base.st().wi] if g.base != null and int(g.base.st().wi) >= 0 else g.world()
 	w.units.append(g.fleet.new_unit(kind, Vector2.ZERO, fleet_i))
 	if u.key == "carrier":
-		for j in range(4 if g.has_tech("carrier") else 2):
+		for j in range(4 if g.has_plan("carrier") else 2):
 			w.units.append(g.fleet.new_unit(j % 2, Vector2.ZERO, fleet_i))
 	g.audio.play("build", Vector2.ZERO)
 	return true
@@ -120,7 +122,7 @@ func hull_cost(i: int) -> float:
 	return c * (0.75 if g.mega_done("orbital_shipyard") else 1.0)
 
 
-## v0.24: every ship is for sale for credits alone, no research or parts.
+## v0.24: every ship is for sale for credits alone, no parts.
 func hull_lock(_i: int) -> String:
 	return ""
 
@@ -208,11 +210,14 @@ func select_hull(i: int) -> bool:
 
 func equip_lock(slot: String, i: int) -> String:
 	var m: Dictionary = g.db.eq(slot, i)
-	if m.has("research") and not g.has_tech(m.research):
-		return "Research " + g.db.tech_by_key[m.research].name
-	if m.get("craft", 0) and not g.S.owned[slot].has(i):
+	if g.S.owned[slot].has(i):
+		return ""
+	if m.get("craft", 0):
+		if m.has("plan") and not g.has_plan(str(m.plan)):
+			return "Needs the " + str(g.plans.def(str(m.plan)).get("name", "schematic"))
 		return "Craft it in the Craft app (X)"
-	return ""
+	# v0.57: gear is sold in some places only (plans.gd sold_lock)
+	return g.plans.sold_lock(str(m.get("sold", "")))
 
 
 func equip(slot: String, i: int) -> bool:

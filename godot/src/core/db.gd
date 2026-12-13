@@ -6,7 +6,6 @@ var planets: Array = []      # flat list across every system (global planet inde
 var systems: Array = []      # SYSTEMS with "first" and "count" planet indices
 var slots: Array = ["weapon", "engine", "cargo", "reactor", "scanner", "tractor", "bay", "cooling", "aux"]
 var res_count := 0
-var tech_by_key: Dictionary = {}
 var struct_by_key: Dictionary = {}
 var mega_by_key: Dictionary = {}
 
@@ -48,8 +47,6 @@ func _init():
 		_add_system(data.SYSTEMS[si])
 	home_systems = systems.size()
 	home_planets = planets.size()
-	for t in data.TECH:
-		tech_by_key[t.key] = t
 	for b in data.STRUCTURES:
 		struct_by_key[b.key] = b
 	for m in data.MEGA:

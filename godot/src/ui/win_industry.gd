@@ -1,5 +1,5 @@
 extends RefCounted
-## Industry windows: industry, sectors, goals, research, market and the
+## Industry windows: industry, sectors, goals, plans, market and the
 ## mission board. Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
@@ -36,7 +36,7 @@ func build_industry():
 	grid.columns = 3
 	for b in ([] if ui.remote_shop() else g.db.data.STRUCTURES):
 		var ok: bool = g.industry.can_build(b.key)
-		var tip: String = b.desc + ("" if ok else "\nRequires research: " + g.db.tech_by_key[b.research].name)
+		var tip: String = b.desc
 		var bt := ui.shop_gate(ui.btn(b.name + "\n" + g.fmt(float(b.cost)) + " CR", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), tip, 8), "modules", ok, b.name + "\n" + g.fmt(float(b.cost)) + " CR")
 		bt.custom_minimum_size = Vector2(190, 34)
 		grid.add_child(bt)
@@ -96,12 +96,12 @@ func build_industry():
 	ui.body.add_child(ui.header("Megastructures"))
 	for m in g.db.data.MEGA:
 		var stt: Dictionary = g.industry.mega_state(m.key)
-		var ok2: bool = g.has_tech(m.research)
+		var ok2: bool = g.has_plan(m.plan)
 		var line := ui.vbox([ui.lbl(m.name, 16, ui.C_GOLD if ok2 else ui.C_DIM), ui.lbl(m.desc, 8, ui.C_DIM)])
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var right := VBoxContainer.new()
 		if stt.is_empty():
-			right.add_child(ui.btn("Survey site at " + g.db.planets[wi].name, func(): g.industry.mega_start(m.key, wi), not ok2, "Requires " + g.db.tech_by_key[m.research].name, 8))
+			right.add_child(ui.btn("Survey site at " + g.db.planets[wi].name, func(): g.industry.mega_start(m.key, wi), not ok2, "Needs the " + str(g.plans.def(m.plan).name) + " (" + g.plans.where_text(str(g.plans.def(m.plan).get("sold", ""))) + ")", 8))
 		elif int(stt.stage) >= m.stages.size():
 			right.add_child(ui.lbl("COMPLETE at " + g.db.planets[int(stt.planet)].name, 8, Color("#7be07b")))
 		else:
@@ -194,50 +194,47 @@ func check_btn(text: String, on: bool, cb: Callable) -> Button:
 		ui.refresh())
 	return b
 
-# ----------------------------------------------------------- research tab
+# ------------------------------------------------------------- plans tab
+## v0.57: research is gone. This page lists every plan (schematic, retrofit,
+## charter), which you own and where each is sold; they are bought at the
+## shop counters (src/stations/shop_items.gd), or here when the current
+## system sells them.
 
+const PLAN_KINDS := [["schematic", "SCHEMATICS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"], ["charter", "CHARTERS  •  megastructure licences"]]
+const ZONE_SHOP := {"modules": "Habitat Works", "gear": "Rustbanner Works", "systems": "Rustbanner Systems", "outfit": "Outfitter", "outfit2": "Outfitter Mining", "fleet": "Drone Fleets"}
 
-func build_research():
+func build_plans():
+	var pl = g.plans
 	var top := ui.lbl("", 16, ui.C_TEXT)
-	ui.add_live(top, func(): return str(int(g.S.rp)) + " research points  •  " + str(int(g.S.blueprints)) + " blueprints  •  " + str(g.S.research.size()) + "/" + str(g.db.data.TECH.size()) + " technologies")
+	ui.add_live(top, func(): return "%d of %d plans owned" % [pl.owned_count(), g.db.data.PLANS.size()])
 	top.text = "…"
 	ui.body.add_child(top)
-	ui.body.add_child(ui.wrap_lbl("Research points come from laboratories, discoveries, rare cores, contracts and cleared belts. Blueprints come from rare asteroid cores. Gold-bordered entries need a unique blueprint found in the field. There are no skill trees: beyond your corporation's own technology, progress comes from the other factions' technology, below.", 8, ui.C_DIM, 760))
-	ui.body.add_child(ui.header("CORPORATION TECHNOLOGY  •  modular equipment, adaptable manufacturing, conventional weapons"))
-	var cols := HBoxContainer.new()
-	ui.body.add_child(cols)
-	var branches := ["Mining", "Engineering", "Robotics", "Logistics", "Manufacturing", "Energy", "Exotic"]
-	for br in branches:
-		var col := VBoxContainer.new()
-		col.custom_minimum_size.x = 150
-		col.add_child(ui.lbl(br.to_upper(), 8, ui.C_ACC))
-		for t in g.db.data.TECH:
-			if t.branch != br:
+	ui.body.add_child(ui.wrap_lbl("There is no research: gear, vehicles, base kits and plans are bought in shops. Every station stocks the basics, capitals and your home system carry the broad range, and specialist lines are sold only in their makers' space (Rustbanner, Concord, Free Port and Vharr systems). Outposts' workshops sell local makes found nowhere else. A few plans come only from unique blueprints found in rare asteroid cores.", 8, ui.C_DIM, 760))
+	for kk in PLAN_KINDS:
+		ui.body.add_child(ui.header(str(kk[1])))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		for p in g.db.data.PLANS:
+			if str(p.kind) != str(kk[0]):
 				continue
-			var stt: String = g.progress.tech_state(t)
-			var reqs: Array = []
-			for q in t.req:
-				reqs.append(g.db.tech_by_key[q].name)
-			var tip: String = t.desc + ("\nRequires: " + ", ".join(reqs) if not reqs.is_empty() else "") + ("\nNeeds unique blueprint" if t.has("blueprint") else "")
-			var cost := str(int(t.rp)) + " RP" + (" + " + str(t.bp) + " BP" if int(t.get("bp", 0)) > 0 else "")
-			var b := ui.btn(t.name + "\n" + ("DONE" if stt == "done" else ("BLUEPRINT NEEDED" if stt == "blueprint" else cost)), func(): g.progress.research(t.key), not g.progress.can_research(t), tip, 8)
-			b.custom_minimum_size = Vector2(146, 30)
-			b.clip_text = true
-			if stt == "done":
-				b.add_theme_color_override("font_disabled_color", Color("#7be07b"))
-			elif stt == "locked":
-				b.add_theme_color_override("font_disabled_color", Color("#3e4e5e"))
-			elif stt == "blueprint":
-				b.add_theme_color_override("font_disabled_color", Color("#b38a3a"))
-			col.add_child(b)
-		cols.add_child(col)
+			var key := str(p.key)
+			var owned: bool = pl.has(key)
+			var where := ("Unique blueprint, found in rare cores" if p.has("unique") else "%s, %s" % [ZONE_SHOP.get(str(p.get("zone", "")), "shops"), pl.where_text(str(p.get("sold", "")))])
+			var info := ui.vbox([ui.lbl(("✓ " if owned else "") + str(p.name), 8, ui.C_GOOD if owned else ui.C_TEXT), ui.wrap_lbl(str(p.desc) + "  " + where + ".", 8, ui.C_DIM, 420)])
+			info.custom_minimum_size.x = 440
+			grid.add_child(info)
+			if owned:
+				grid.add_child(ui.lbl("OWNED", 8, ui.C_GOOD))
+			elif p.has("unique"):
+				grid.add_child(ui.lbl("FIND IT", 8, ui.C_GOLD))
+			else:
+				var lk: String = pl.lock(key)
+				grid.add_child(ui.btn("Buy  %s CR" % g.fmt(pl.price(key)), func(): pl.buy(key), lk != "", lk if lk != "" else "Buy it here.", 8))
+		ui.body.add_child(grid)
 	ui.body.add_child(ui.header("Unique blueprints"))
 	for u in g.db.data.UNIQUE:
 		var found: bool = g.S.uniques.get(u.key, false)
 		ui.body.add_child(ui.lbl(("★ " + u.name if found else "? Undiscovered (found in rare cores beyond planet " + str(int(u.min_planet) + 1) + ")"), 8, ui.C_GOLD if found else ui.C_DIM))
-	if ui.dip_ui == null:
-		ui.dip_ui = preload("res://src/ui/ui_diplomacy.gd").new(ui)
-	ui.dip_ui.build_ftech(ui.body)
 
 
 # ------------------------------------------------------------- market tab
@@ -274,10 +271,6 @@ func build_market():
 func job_reward_text(o: Dictionary, rep := false) -> String:
 	var r: Dictionary = o.reward
 	var parts: Array = [g.fmt(float(r.credits)) + " CR"]
-	if float(r.rp) > 0:
-		parts.append(str(int(r.rp)) + " RP")
-	if int(r.bp) > 0:
-		parts.append(str(r.bp) + " BP")
 	if not r.items.is_empty():
 		parts.append(g.db.mats_text(r.items))
 	if r.has("blueprint"):

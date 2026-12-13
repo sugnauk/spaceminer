@@ -141,7 +141,7 @@ const DEFS := [
 	["win_shipyard", "Hangar and shipyard (deep link)", "Menus and windows", "windows", [KEY_B], [], {"pad": "wristlink"}],
 	["win_fleet", "Fleet command (deep link)", "Menus and windows", "windows", [KEY_N], [], {"pad": "wristlink"}],
 	["win_industry", "Industry (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
-	["win_research", "Research (deep link)", "Menus and windows", "windows", [KEY_T], [], {"pad": "wristlink"}],
+	["win_research", "Plans (deep link)", "Menus and windows", "windows", [KEY_T], [], {"pad": "wristlink"}],
 	["win_market", "Market: buyer's guide (deep link)", "Menus and windows", "windows", [KEY_K], [], {"pad": "wristlink"}],
 	["win_factions", "Standing: factions (deep link)", "Menus and windows", "windows", [KEY_H], [], {"pad": "wristlink"}],
 	["win_military", "Military (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],

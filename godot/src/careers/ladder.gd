@@ -125,7 +125,7 @@ func make_offer(r: int, wi := -1) -> Dictionary:
 	else:
 		o.target = str(rd.name)
 		o.text = str(rd.text) % place
-	o.reward = {"credits": rung_pay(pt, float(rd.minutes) * travel), "rp": round(6.0 * (r + 1)), "bp": 0, "items": {}, "rep": 4.0 + 2.0 * r}
+	o.reward = {"credits": rung_pay(pt, float(rd.minutes) * travel), "items": {}, "rep": 4.0 + 2.0 * r}
 	return o
 
 func on_board(r: int) -> bool:

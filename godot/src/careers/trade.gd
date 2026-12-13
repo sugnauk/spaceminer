@@ -5,7 +5,7 @@ extends RefCounted
 ## their outposts on a planet you have charted). Each trip they carry goods
 ## out of your stock, sell them at the faction's price, and bring back goods
 ## only that faction sells (Rustbanner contraband, Concord relic shards), which
-## feed foreign technology research. Nothing is created: the stock that leaves
+## feed foreign technology reverse-engineering. Nothing is created: the stock that leaves
 ## is exactly what is sold or stolen.
 ##
 ##  * Prices: what the faction wants pays best (the Clans want common raw ore,

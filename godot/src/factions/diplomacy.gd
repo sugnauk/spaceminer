@@ -374,7 +374,6 @@ func dev_demo():
 	for i in range(int(g.S.unlocked)):
 		g.rocks.ensure(i)
 	g.S.credits = 400000.0
-	g.S.rp = 2500.0
 	g.S.standing["rust"] = 24.0
 	g.S.standing["concord"] = 38.0
 	g.travel(wi)

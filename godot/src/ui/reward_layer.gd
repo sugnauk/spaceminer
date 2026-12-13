@@ -87,9 +87,6 @@ func show_card(c: Dictionary):
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 8)
 		row.add_child(chip("+" + g.fmt(float(r.credits)) + " CR", "credits"))
-		row.add_child(chip("+" + str(int(r.rp)) + " RP", "research"))
-		if int(r.bp) > 0:
-			row.add_child(chip(str(int(r.bp)) + " BLUEPRINT", "for tech"))
 		k.box.add_child(row)
 		k.box.move_child(row, k.body.get_index())
 		k.body.text = str(c.next)

@@ -26,6 +26,7 @@ const FTech = preload("res://src/factions/ftech.gd")
 const Industry = preload("res://src/careers/industry.gd")
 const Economy = preload("res://src/careers/economy.gd")
 const Progress = preload("res://src/progression/progress.gd")
+const Plans = preload("res://src/progression/plans.gd")
 const Goals = preload("res://src/progression/goals.gd")
 const RewardLayer = preload("res://src/ui/reward_layer.gd")
 const Saver = preload("res://src/core/save.gd")
@@ -119,6 +120,7 @@ var fuel
 var industry
 var economy
 var progress
+var plans                   # v0.57 schematics, retrofits and charters bought in shops (src/progression/plans.gd)
 var goals                   # corporation goals, craft orders and corp level
 var goals_ui                # Craft & goals panel (Industry window)
 var career_ui
@@ -360,6 +362,7 @@ func _ready():
 	industry.animate = not smoke
 	economy = Economy.new(self)
 	progress = Progress.new(self)
+	plans = Plans.new(self)
 	goals = Goals.new(self)
 	saver = Saver.new(self)
 	drawer = Drawer.new(self)
@@ -452,6 +455,10 @@ func _ready():
 			guided.on_begin(loaded)
 		if not smoke:
 			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
+		if float(S.get("plans_refund", 0.0)) > 0.0:
+			# v0.57: a save from before research was removed
+			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
+			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
 	if not smoke and (uargs.is_empty() or "--title" in uargs):
@@ -477,7 +484,7 @@ func _ready():
 					if db.tier(k) <= 3:
 						S.discovered[str(k)] = true
 			for t in ["steel", "refining", "electronics"]:
-				S.research[t] = true
+				S.plans[t] = true
 			goals.state().tiers = {"1": true, "2": true, "3": true}
 			for c in db.data.RECIPES:
 				goals.state().seen[c.key] = true
@@ -830,8 +837,6 @@ func pmark(label: String):
 
 func demo():
 	S.credits = 250000.0
-	S.rp = 4000.0
-	S.blueprints = 6
 	for i in range(db.res_count):
 		S.stock[i] = 40
 	S.hull_owned = [0, 2, 9]
@@ -840,11 +845,8 @@ func demo():
 	S.upgrades.laser = 4
 	var w: Dictionary = world()
 	for k in ["refinery", "power", "lab", "depot", "factory", "dronefab"]:
-		var def: Dictionary = db.struct_by_key[k]
-		if def.has("research"):
-			S.research[def.research] = true
 		industry.build(k, 0)
-	S.research["refining"] = true
+	S.plans["refining"] = true
 	for i in range(10):
 		w.units.append(fleet.new_unit(0, Vector2.from_angle(i) * 500.0))
 	for i in range(4):
@@ -930,9 +932,9 @@ func rebuild_all():
 
 func new_state(gen: bool) -> Dictionary:
 	var s := {
-		"version": 4, "time_saved": 0.0, "play_time": 0.0, "credits": 0.0, "earned": 0.0, "rp": 0.0, "blueprints": 0,
+		"version": 4, "time_saved": 0.0, "play_time": 0.0, "credits": 0.0, "earned": 0.0,
 		"uniques": {}, "current": 0, "unlocked": 1, "permits": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
-		"upgrades": {}, "equipment": {}, "owned": {}, "research": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
+		"upgrades": {}, "equipment": {}, "owned": {}, "plans": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
 		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
 		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
 		"rep": {}, "standing": {}, "gifts": {}, "fac_econ": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
@@ -1014,8 +1016,9 @@ func total(a: Array) -> int:
 		n += int(v)
 	return n
 
-func has_tech(k: String) -> bool:
-	return S.research.get(k, false)
+## v0.57: a plan (schematic, retrofit or charter) the corporation owns.
+func has_plan(k: String) -> bool:
+	return S.get("plans", {}).get(k, false)
 
 ## Bonus from integrated foreign technology (0 when none).
 func fmod(k: String) -> float:

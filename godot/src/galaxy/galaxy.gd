@@ -100,8 +100,7 @@ func arrive(si: int):
 		g.earn(float(got.credits))
 		for k in got.mats:
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(got.mats[k])
-		g.S.rp = float(g.S.rp) + float(got.rp)
-		g.notify("Derelict stations stripped: +%s CR, +%d RP and salvaged parts" % [g.fmt(float(got.credits)), int(got.rp)], Color("#ffce69"))
+		g.notify("Derelict stations stripped: +%s CR and salvaged parts" % g.fmt(float(got.credits)), Color("#ffce69"))
 
 ## What the derelicts of an abandoned system yield on the first visit.
 func salvage_value(si: int) -> Dictionary:
@@ -116,7 +115,7 @@ func salvage_value(si: int) -> Dictionary:
 		var k: int = made[(j + si) % made.size()]
 		if k < g.db.res_count:
 			mats[k] = int(mats.get(k, 0)) + roundi(10 + rk)
-	return {"credits": roundf(800.0 * n * pow(rk + 1.0, 1.25)), "rp": roundf(20.0 * n + rk * 6.0), "mats": mats}
+	return {"credits": roundf(800.0 * n * pow(rk + 1.0, 1.25) + 100.0 * n + rk * 30.0), "mats": mats}
 
 # --------------------------------------------------------------- planets
 

@@ -187,9 +187,6 @@ func info(item: Dictionary) -> Dictionary:
 		d.name = str(e.name)
 		d.desc = "Ship weapon built only at %s (%s): damage x%.2f, range %d, energy %.1f, heat %.1f." % [shop_name(mk), trait_text(mk), float(e.dmg), int(e.range), float(e.energy), float(e.heat)]
 		d.owned = owns_ship(i, mk)
-		var lk: String = g.equip_lock("weapon", i)
-		if lk.begins_with("Research"):
-			d.lock = lk
 		if d.owned:
 			d.price = 0.0
 			d.verb = "Fit"

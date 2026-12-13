@@ -827,7 +827,7 @@ func build_shop(z: int):
 			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			continue
-		if str(it.kind) == "suitshop":
+		if str(it.kind) in ["suitshop", "catalogue"]:
 			add_prop("vx_int_terminal", p, slot, 0.0, Vector2(14, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, lane, p.x + 11)
@@ -1109,6 +1109,10 @@ func interact():
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))
+		return
+	if kind == "catalogue":
+		# v0.57: everything this ship shop stocks here (shop_items.gd catalogue)
+		open_modal(preload("res://src/planets/city_shop.gd").new(g, self, str(d.item.key), {}, false, true))
 		return
 	if kind == "lawdesk":
 		open_modal(CharPanels.LawDesk.new(g, self))

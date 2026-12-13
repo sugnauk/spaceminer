@@ -15,12 +15,13 @@ const CATS := ["territory", "population", "industry", "technology", "economy", "
 const CAT_NAMES := {"territory": "Territory", "population": "Population", "industry": "Industry", "technology": "Technology",
 	"economy": "Economy", "military": "Military", "diplomacy": "Diplomacy", "megastructures": "Megastructures"}
 
-## Three tiers per area: [threshold, name, credits reward, research reward].
+## Three tiers per area: [threshold, name, credits reward, bonus credits
+## (pre-v0.57 research reward, paid at 5 CR a point)].
 const MILESTONES := {
 	"territory": [[0.05, "Frontier", 20000, 100], [0.15, "Sector power", 200000, 400], [0.35, "Galactic power", 2000000, 1500]],
 	"population": [[1000, "First settlers", 20000, 100], [10000, "Thriving worlds", 200000, 400], [60000, "Star nation", 2000000, 1500]],
 	"industry": [[100, "Production line", 10000, 50], [2000, "Industrial base", 150000, 300], [20000, "Industrial titan", 1500000, 1200]],
-	"technology": [[10, "Engineers", 10000, 0], [30, "Innovators", 150000, 0], [50, "Masters of science", 1500000, 0]],
+	"technology": [[8, "Engineers", 10000, 0], [20, "Innovators", 150000, 0], [30, "Masters of science", 1500000, 0]],
 	"economy": [[1e6, "Solvent", 0, 100], [1e8, "Magnate", 0, 500], [1e10, "Galactic bank", 0, 2000]],
 	"military": [[5, "Blooded", 20000, 50], [50, "Veteran navy", 200000, 300], [300, "Grand fleet", 2000000, 1200]],
 	"diplomacy": [[1, "Friends abroad", 20000, 100], [2, "Trusted partner", 200000, 400], [3, "Peacemaker", 2000000, 1500]],
@@ -30,7 +31,7 @@ const MILESTONES := {
 const PATHS := {
 	"territory": {"name": "Territorial victory", "desc": "Hold half of every sector in the galaxy."},
 	"economy": {"name": "Economic victory", "desc": "Earn 50 billion credits with colonies paying 2,000 CR a second in taxes."},
-	"technology": {"name": "Technological victory", "desc": "Research every technology and acquire every faction technology."},
+	"technology": {"name": "Technological victory", "desc": "Own every plan sold in the galaxy's shops and acquire every faction technology."},
 	"diplomacy": {"name": "Diplomatic victory", "desc": "Be Allied with the Rustbanner Clans and the Concord while the Vharr are no longer Hostile."},
 }
 
@@ -107,7 +108,7 @@ func measure(cat: String) -> float:
 		"territory": return galaxy_share()
 		"population": return population()
 		"industry": return float(int(g.S.stats.get("manufactured", 0)) + int(g.S.stats.get("colony_made", 0)))
-		"technology": return float(g.S.research.size() + foreign_tech())
+		"technology": return float(g.plans.owned_count() + foreign_tech())
 		"economy": return float(g.S.earned)
 		"military": return float(g.S.stats.get("ships_destroyed", 0))
 		"diplomacy":
@@ -144,7 +145,8 @@ func check_milestones():
 			st.milestones[milestone_key(cat, t)] = float(g.S.play_time)
 			if float(m[2]) > 0.0:
 				g.earn(float(m[2]))
-			g.S.rp = float(g.S.rp) + float(m[3])
+			if float(m[3]) > 0.0:
+				g.earn(float(m[3]) * 5.0)
 			g.notify("Milestone: %s (%s)" % [m[1], CAT_NAMES[cat]], Color("#ffd27a"))
 			if g.goals:
 				g.goals.on_milestone(cat, t)
@@ -162,8 +164,8 @@ func path_progress(p: String) -> float:
 		"economy":
 			return clampf(minf(float(g.S.earned) / 5e10, colony_taxes() / 2000.0), 0.0, 1.0)
 		"technology":
-			var total: int = g.db.data.TECH.size() + foreign_total()
-			return clampf(float(g.S.research.size() + foreign_tech()) / float(total), 0.0, 1.0)
+			var total: int = g.db.data.PLANS.size() + foreign_total()
+			return clampf(float(g.plans.owned_count() + foreign_tech()) / float(total), 0.0, 1.0)
 		"diplomacy":
 			var v := float(allies()) / 2.0 * 0.8
 			if g.factions.standing("vharr") > -50.0:
@@ -250,7 +252,7 @@ func vharr_present(wi: int) -> bool:
 
 ## Concord relic sites: one ancient site appears in an unowned sector on
 ## each charted planet from the fourth on. Fly your ship to it and hold
-## position to excavate it for research and Concord technology.
+## position to excavate it for credits and Concord technology.
 func relic(wi: int) -> Dictionary:
 	var rs: Dictionary = state().relics
 	if rs.has(wi):
@@ -283,7 +285,7 @@ func step_relic(wi: int, dt: float, ship_pos: Vector2):
 	r.prog = float(r.prog) + dt / RELIC_EXCAVATE
 	if float(r.prog) >= 1.0:
 		r.done = true
-		g.S.rp = float(g.S.rp) + 400.0 + 100.0 * wi
+		g.earn(2000.0 + 500.0 * wi)
 		g.S.stats["relics"] = int(g.S.stats.get("relics", 0)) + 1
 		var f = g.get("ftech")
 		if f != null:
@@ -293,7 +295,7 @@ func step_relic(wi: int, dt: float, ship_pos: Vector2):
 			nv.frag["concord"] = int(nv.frag.get("concord", 0)) + 2
 			g.combat.check_fragments("concord")
 		g.factions.change("concord", 3.0, "Recovered a relic")
-		g.combat.alert("Concord relic recovered at %s: +%d research and Concord fragments" % [g.db.planets[wi].name, 400 + 100 * wi], Color("#7fd6ff"), false)
+		g.combat.alert("Concord relic recovered at %s: +%s CR and Concord fragments" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
 
 # ---------------------------------------------------------------- tick
 

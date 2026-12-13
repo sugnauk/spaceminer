@@ -59,7 +59,7 @@ func build_home(body: VBoxContainer):
 	var money := VBoxContainer.new()
 	money.add_child(Kit.text(ui, "label", "Credits", Style.DIM))
 	money.add_child(Kit.text(ui, "display", g.fmt(float(g.S.credits)) + " CR", Style.GOLD))
-	money.add_child(ui.lbl("%d RP  ·  %d BP" % [int(g.S.rp), int(g.S.get("blueprints", 0))], 8, Style.DIM))
+	money.add_child(ui.lbl("%d plans owned" % g.plans.owned_count(), 8, Style.DIM))
 	top.add_child(money)
 	if not cl.is_empty():
 		var lv := VBoxContainer.new()

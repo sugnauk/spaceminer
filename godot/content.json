@@ -588,7 +588,7 @@
    "out": {
     "35": 1
    },
-   "research": "refining"
+   "plan": "refining"
   },
   {
    "key": "r_coolant",
@@ -619,7 +619,7 @@
    "out": {
     "45": 1
    },
-   "research": "refining"
+   "plan": "refining"
   },
   {
    "key": "r_steel",
@@ -650,7 +650,7 @@
    "out": {
     "33": 1
    },
-   "research": "steel"
+   "plan": "steel"
   },
   {
    "key": "r_machinery",
@@ -681,7 +681,7 @@
    "out": {
     "38": 1
    },
-   "research": "steel"
+   "plan": "steel"
   },
   {
    "key": "r_electronics",
@@ -712,7 +712,7 @@
    "out": {
     "37": 1
    },
-   "research": "electronics"
+   "plan": "electronics"
   },
   {
    "key": "r_fuel",
@@ -749,7 +749,7 @@
    "out": {
     "39": 1
    },
-   "research": "electronics"
+   "plan": "electronics"
   },
   {
    "key": "r_plating",
@@ -783,7 +783,7 @@
    "out": {
     "43": 1
    },
-   "research": "steel"
+   "plan": "steel"
   },
   {
    "key": "r_drone_parts",
@@ -814,7 +814,7 @@
    "out": {
     "44": 1
    },
-   "research": "advanced_mfg"
+   "plan": "advanced_mfg"
   },
   {
    "key": "r_supercon",
@@ -845,7 +845,7 @@
    "out": {
     "40": 1
    },
-   "research": "advanced_mfg"
+   "plan": "advanced_mfg"
   },
   {
    "key": "r_adv_comp",
@@ -882,7 +882,7 @@
    "out": {
     "41": 1
    },
-   "research": "advanced_mfg"
+   "plan": "advanced_mfg"
   },
   {
    "key": "r_quantum",
@@ -919,7 +919,7 @@
    "out": {
     "42": 1
    },
-   "research": "quantum_fab"
+   "plan": "quantum_fab"
   },
   {
    "key": "r_exotic_alloy",
@@ -953,7 +953,7 @@
    "out": {
     "46": 1
    },
-   "research": "quantum_fab"
+   "plan": "quantum_fab"
   },
   {
    "key": "r_relic_study",
@@ -981,7 +981,7 @@
    "out": {
     "42": 2
    },
-   "research": "xeno"
+   "plan": "xeno"
   },
   {
    "key": "g_weapon_11",
@@ -1207,7 +1207,7 @@
     "weapon",
     9
    ],
-   "research": "thermal_lance"
+   "plan": "thermal_lance"
   },
   {
    "key": "g_weapon_10",
@@ -1241,7 +1241,7 @@
     "weapon",
     10
    ],
-   "research": "graviton"
+   "plan": "graviton"
   },
   {
    "key": "g_engine_6",
@@ -1269,7 +1269,7 @@
     "engine",
     6
    ],
-   "research": "dark_drive"
+   "plan": "dark_drive"
   },
   {
    "key": "g_cargo_6",
@@ -1291,7 +1291,7 @@
     "cargo",
     6
    ],
-   "research": "zero_point"
+   "plan": "zero_point"
   },
   {
    "key": "g_reactor_5",
@@ -1325,7 +1325,7 @@
     "reactor",
     5
    ],
-   "research": "he3"
+   "plan": "he3"
   },
   {
    "key": "g_reactor_6",
@@ -1353,7 +1353,7 @@
     "reactor",
     6
    ],
-   "research": "zero_point"
+   "plan": "zero_point"
   },
   {
    "key": "g_scanner_5",
@@ -1384,7 +1384,7 @@
     "scanner",
     5
    ],
-   "research": "quantum_fab"
+   "plan": "quantum_fab"
   },
   {
    "key": "g_tractor_6",
@@ -1412,7 +1412,7 @@
     "tractor",
     6
    ],
-   "research": "singularity"
+   "plan": "singularity"
   },
   {
    "key": "g_cooling_5",
@@ -1446,7 +1446,7 @@
     "cooling",
     5
    ],
-   "research": "singularity"
+   "plan": "singularity"
   }
  ],
  "TIER_NAMES": [
@@ -2304,7 +2304,7 @@
    "out": {
     "35": 1
    },
-   "research": "refining"
+   "plan": "refining"
   },
   {
    "key": "coolant",
@@ -2317,7 +2317,7 @@
    "out": {
     "45": 1
    },
-   "research": "refining"
+   "plan": "refining"
   },
   {
    "key": "steel",
@@ -2330,7 +2330,7 @@
    "out": {
     "33": 1
    },
-   "research": "steel"
+   "plan": "steel"
   },
   {
    "key": "machinery",
@@ -2343,7 +2343,7 @@
    "out": {
     "38": 1
    },
-   "research": "steel"
+   "plan": "steel"
   },
   {
    "key": "electronics",
@@ -2357,7 +2357,7 @@
    "out": {
     "37": 1
    },
-   "research": "electronics"
+   "plan": "electronics"
   },
   {
    "key": "fuel",
@@ -2371,7 +2371,7 @@
    "out": {
     "39": 1
    },
-   "research": "electronics"
+   "plan": "electronics"
   },
   {
    "key": "plating",
@@ -2385,7 +2385,7 @@
    "out": {
     "43": 1
    },
-   "research": "steel"
+   "plan": "steel"
   },
   {
    "key": "drone_parts",
@@ -2399,7 +2399,7 @@
    "out": {
     "44": 1
    },
-   "research": "advanced_mfg"
+   "plan": "advanced_mfg"
   },
   {
    "key": "supercon",
@@ -2413,7 +2413,7 @@
    "out": {
     "40": 1
    },
-   "research": "advanced_mfg"
+   "plan": "advanced_mfg"
   },
   {
    "key": "adv_comp",
@@ -2428,7 +2428,7 @@
    "out": {
     "41": 1
    },
-   "research": "advanced_mfg"
+   "plan": "advanced_mfg"
   },
   {
    "key": "quantum",
@@ -2442,7 +2442,7 @@
    "out": {
     "42": 1
    },
-   "research": "quantum_fab"
+   "plan": "quantum_fab"
   },
   {
    "key": "exotic_alloy",
@@ -2456,7 +2456,7 @@
    "out": {
     "46": 1
    },
-   "research": "quantum_fab"
+   "plan": "quantum_fab"
   },
   {
    "key": "relic_study",
@@ -2469,7 +2469,7 @@
    "out": {
     "42": 2
    },
-   "research": "xeno"
+   "plan": "xeno"
   }
  ],
  "UP": [
@@ -2590,7 +2590,7 @@
     "heat": 12,
     "cost": 9000,
     "mass": 6,
-    "research": "void",
+    "sold": "vharr",
     "mats": {
      "7": 6
     },
@@ -2616,7 +2616,6 @@
     "heat": 6,
     "cost": 2800,
     "mass": 4,
-    "research": "optics",
     "mats": {
      "32": 8
     },
@@ -2631,7 +2630,6 @@
     "heat": 8,
     "cost": 4400,
     "mass": 4,
-    "research": "chain",
     "mats": {
      "34": 10
     },
@@ -2646,7 +2644,7 @@
     "heat": 11,
     "cost": 7200,
     "mass": 8,
-    "research": "wide",
+    "sold": "capital",
     "mats": {
      "33": 6
     },
@@ -2661,7 +2659,6 @@
     "heat": 6,
     "cost": 5200,
     "mass": 5,
-    "research": "heavy_laser",
     "mats": {
      "33": 4,
      "5": 2
@@ -2677,7 +2674,7 @@
     "heat": 11,
     "cost": 27000,
     "mass": 6,
-    "research": "thermal_lance",
+    "plan": "thermal_lance",
     "mats": {
      "40": 2,
      "6": 3
@@ -2694,7 +2691,7 @@
     "heat": 5,
     "cost": 45000,
     "mass": 7,
-    "research": "graviton",
+    "plan": "graviton",
     "mats": {
      "42": 1,
      "29": 4
@@ -2766,7 +2763,6 @@
     "energy": 2,
     "mass": 3,
     "cost": 2150,
-    "research": "vector",
     "desc": "Gimballed nozzles: superb turning and braking."
    },
    {
@@ -2777,7 +2773,7 @@
     "energy": 5,
     "mass": 9,
     "cost": 18000,
-    "research": "heavy_drive",
+    "sold": "concord",
     "mats": {
      "38": 2,
      "39": 4
@@ -2792,7 +2788,7 @@
     "energy": 2,
     "mass": 4,
     "cost": 4800,
-    "research": "cryo",
+    "sold": "capital",
     "mats": {
      "45": 6
     },
@@ -2806,7 +2802,7 @@
     "energy": 6,
     "mass": 4,
     "cost": 66000,
-    "research": "dark_drive",
+    "plan": "dark_drive",
     "mats": {
      "30": 2,
      "46": 1
@@ -2876,7 +2872,6 @@
     "mass": 3,
     "energy": 1,
     "cost": 3800,
-    "research": "prospecting",
     "desc": "+60 capacity; rare and better minerals sell for +10%."
    },
    {
@@ -2885,7 +2880,7 @@
     "mass": 1,
     "energy": 6,
     "cost": 90000,
-    "research": "zero_point",
+    "plan": "zero_point",
     "mats": {
      "42": 1
     },
@@ -2937,7 +2932,7 @@
     "heat": 5,
     "mass": 8,
     "cost": 15500,
-    "research": "breeder",
+    "sold": "concord",
     "mats": {
      "22": 10,
      "21": 4,
@@ -2952,7 +2947,6 @@
     "heat": 0,
     "mass": 5,
     "cost": 5200,
-    "research": "capacitors",
     "mats": {
      "34": 12
     },
@@ -2965,7 +2959,7 @@
     "heat": 1,
     "mass": 6,
     "cost": 36000,
-    "research": "he3",
+    "plan": "he3",
     "mats": {
      "24": 8,
      "40": 1
@@ -2980,7 +2974,7 @@
     "heat": 0,
     "mass": 3,
     "cost": 120000,
-    "research": "zero_point",
+    "plan": "zero_point",
     "mats": {
      "42": 2,
      "31": 1
@@ -3027,7 +3021,6 @@
     "energy": 2,
     "mass": 2,
     "cost": 4000,
-    "research": "prospecting",
     "desc": "Shows ore quantities and rare cores; +15% rare finds."
    },
    {
@@ -3039,7 +3032,7 @@
     "energy": 1,
     "mass": 2,
     "cost": 3600,
-    "research": "faraday",
+    "sold": "capital",
     "desc": "Immune to magnetic interference."
    },
    {
@@ -3050,7 +3043,7 @@
     "energy": 3,
     "mass": 3,
     "cost": 19500,
-    "research": "prospecting",
+    "sold": "concord",
     "mats": {
      "37": 2,
      "5": 3,
@@ -3068,7 +3061,7 @@
     "energy": 4,
     "mass": 2,
     "cost": 72000,
-    "research": "quantum_fab",
+    "plan": "quantum_fab",
     "mats": {
      "42": 1,
      "29": 3
@@ -3106,7 +3099,7 @@
     "energy": 3,
     "mass": 3,
     "cost": 3000,
-    "research": "graviton_basics",
+    "sold": "capital",
     "desc": "Fast, wide retrieval."
    },
    {
@@ -3117,7 +3110,6 @@
     "energy": 4,
     "mass": 4,
     "cost": 5600,
-    "research": "logistics1",
     "desc": "Short reach, enormous throughput."
    },
    {
@@ -3128,7 +3120,7 @@
     "energy": 2,
     "mass": 2,
     "cost": 3800,
-    "research": "graviton_basics",
+    "sold": "capital",
     "desc": "Pulls ore from very far away."
    },
    {
@@ -3139,7 +3131,7 @@
     "energy": 4,
     "mass": 3,
     "cost": 22500,
-    "research": "swarm",
+    "sold": "rust",
     "mats": {
      "44": 1
     },
@@ -3153,7 +3145,7 @@
     "energy": 7,
     "mass": 3,
     "cost": 108000,
-    "research": "singularity",
+    "plan": "singularity",
     "mats": {
      "30": 2,
      "42": 1
@@ -3211,7 +3203,7 @@
     "energy": 4,
     "mass": 5,
     "cost": 6400,
-    "research": "deep_drill",
+    "sold": "capital",
     "desc": "Carries a mining robot and a drone."
    },
    {
@@ -3223,7 +3215,6 @@
     "energy": 4,
     "mass": 6,
     "cost": 8400,
-    "research": "logistics1",
     "desc": "A companion shuttle you can unload into, plus a drone."
    },
    {
@@ -3238,7 +3229,7 @@
     "energy": 7,
     "mass": 7,
     "cost": 27000,
-    "research": "swarm",
+    "sold": "rust",
     "mats": {
      "44": 2
     },
@@ -3280,7 +3271,7 @@
     "energy": 6,
     "mass": 5,
     "cost": 9600,
-    "research": "cryo",
+    "sold": "capital",
     "mats": {
      "45": 10
     },
@@ -3294,7 +3285,6 @@
     "energy": 0,
     "mass": 3,
     "cost": 6800,
-    "research": "thermal_reg",
     "desc": "Turns half of removed heat back into energy."
    },
    {
@@ -3304,7 +3294,7 @@
     "energy": 3,
     "mass": 2,
     "cost": 78000,
-    "research": "singularity",
+    "plan": "singularity",
     "mats": {
      "46": 1,
      "45": 20
@@ -3343,7 +3333,6 @@
     "energy": 2,
     "mass": 1,
     "cost": 3200,
-    "research": "swarm_coord",
     "desc": "+30% damage for every unit on this planet."
    },
    {
@@ -3352,7 +3341,7 @@
     "energy": 1,
     "mass": 1,
     "cost": 4400,
-    "research": "trade",
+    "sold": "traders",
     "desc": "+5% on your own deliveries."
    },
    {
@@ -3361,7 +3350,6 @@
     "energy": 1,
     "mass": 2,
     "cost": 2600,
-    "research": "logistics1",
     "desc": "Transfer cargo to haulers from 160 units away at triple speed."
    },
    {
@@ -3370,7 +3358,6 @@
     "energy": 1,
     "mass": 1,
     "cost": 5200,
-    "research": "prospecting",
     "desc": "+20% rare finds; shows formations on the minimap."
    },
    {
@@ -3379,7 +3366,7 @@
     "energy": 2,
     "mass": 1,
     "cost": 7600,
-    "research": "overclock",
+    "sold": "rust",
     "desc": "+30% weapon damage, +50% weapon heat."
    }
   ]
@@ -4602,7 +4589,7 @@
    "dmg": 1200,
    "cap": 700,
    "color": "#eaa3ff",
-   "research": "industrial",
+   "sold": "rust",
    "needs": "shipyard",
    "pref": "large"
   },
@@ -4619,7 +4606,7 @@
    "cap": 0,
    "color": "#ffcf6a",
    "robot": "deep",
-   "research": "deep_drill",
+   "sold": "capital",
    "needs": "dronefab"
   },
   {
@@ -4635,7 +4622,7 @@
    "cap": 0,
    "color": "#ff8a6a",
    "robot": "heavy",
-   "research": "titan",
+   "sold": "capital",
    "needs": "dronefab"
   },
   {
@@ -4650,7 +4637,7 @@
    "dmg": 900,
    "cap": 900,
    "color": "#b8f0ff",
-   "research": "platforms",
+   "sold": "rust",
    "needs": "shipyard",
    "mats": {
     "38": 8,
@@ -4669,7 +4656,6 @@
    "dmg": 0,
    "cap": 360,
    "color": "#d8e6a0",
-   "research": "logistics1",
    "needs": "dronefab",
    "hauler": 1
   },
@@ -4685,7 +4671,7 @@
    "dmg": 0,
    "cap": 0,
    "color": "#9be37a",
-   "research": "refuel",
+   "sold": "traders",
    "tank": 120
   }
  ],
@@ -4737,12 +4723,12 @@
   },
   {
    "key": "lab",
-   "name": "Research laboratory",
+   "name": "Assay laboratory",
    "cost": 2000,
    "power": 3,
-   "rp": 1.2,
+   "cr": 6.0,
    "color": "#a6c8ff",
-   "desc": "Generates 1.2 research points per second."
+   "desc": "Runs ore assays for clients: earns 6 credits per second while powered."
   },
   {
    "key": "shipyard",
@@ -4750,8 +4736,7 @@
    "cost": 6000,
    "power": 6,
    "color": "#ffb08a",
-   "desc": "Builds tier 3+ hulls and capital vehicles; -10% hull prices.",
-   "research": "hulls3"
+   "desc": "Builds tier 3+ hulls and capital vehicles; -10% hull prices."
   },
   {
    "key": "terminal",
@@ -4762,8 +4747,7 @@
    "dropoff": 1,
    "field": 1,
    "color": "#c8f08a",
-   "desc": "Field drop-off with fast docking; transports here unload instantly.",
-   "research": "logistics1"
+   "desc": "Field drop-off with fast docking; transports here unload instantly."
   },
   {
    "key": "tradeport",
@@ -4771,521 +4755,217 @@
    "cost": 5200,
    "power": 2,
    "color": "#ffd08a",
-   "desc": "+8% sale prices on this planet; doubles contract offers.",
-   "research": "trade"
+   "desc": "+8% sale prices on this planet; doubles contract offers."
   }
  ],
- "TECH": [
-  {
-   "key": "optics",
-   "branch": "Mining",
-   "name": "Beam optics",
-   "rp": 40,
-   "req": [],
-   "desc": "Unlocks the Piercing beam."
-  },
-  {
-   "key": "chain",
-   "branch": "Mining",
-   "name": "Arc modulation",
-   "rp": 120,
-   "req": [
-    "optics"
-   ],
-   "desc": "Unlocks the Chain laser."
-  },
-  {
-   "key": "heavy_laser",
-   "branch": "Mining",
-   "name": "Ruby focusing",
-   "rp": 160,
-   "req": [
-    "optics"
-   ],
-   "desc": "Unlocks the Heavy mining laser."
-  },
-  {
-   "key": "wide",
-   "branch": "Mining",
-   "name": "Industrial cutting",
-   "rp": 320,
-   "req": [
-    "heavy_laser"
-   ],
-   "desc": "Unlocks the Industrial cutter."
-  },
-  {
-   "key": "fracture",
-   "branch": "Mining",
-   "name": "Fracture mechanics",
-   "rp": 260,
-   "req": [
-    "optics"
-   ],
-   "desc": "Damaged rocks shed 50% more ore while being cut."
-  },
-  {
-   "key": "thermal_lance",
-   "branch": "Mining",
-   "name": "Thermal lance",
-   "rp": 1200,
-   "req": [
-    "wide",
-    "electronics"
-   ],
-   "desc": "Unlocks the Thermal lance."
-  },
-  {
-   "key": "overclock",
-   "branch": "Mining",
-   "name": "Overclocking",
-   "rp": 500,
-   "req": [
-    "heavy_laser"
-   ],
-   "desc": "Unlocks the Overclock module."
-  },
-  {
-   "key": "vector",
-   "branch": "Engineering",
-   "name": "Vector control",
-   "rp": 60,
-   "req": [],
-   "desc": "Unlocks Vector thrusters."
-  },
-  {
-   "key": "hulls2",
-   "branch": "Engineering",
-   "name": "Commercial frames",
-   "rp": 90,
-   "req": [],
-   "desc": "Unlocks Packhorse and Kestrel hulls."
-  },
-  {
-   "key": "hulls3",
-   "branch": "Engineering",
-   "name": "Specialist frames",
-   "rp": 420,
-   "req": [
-    "hulls2"
-   ],
-   "desc": "Unlocks the Shipyard and tier 3 hulls."
-  },
-  {
-   "key": "hulls4",
-   "branch": "Engineering",
-   "name": "Capital keels",
-   "rp": 1600,
-   "req": [
-    "hulls3",
-    "steel"
-   ],
-   "desc": "Unlocks tier 4 capital hulls."
-  },
-  {
-   "key": "heavy_drive",
-   "branch": "Engineering",
-   "name": "Heavy fusion drives",
-   "rp": 900,
-   "req": [
-    "hulls3"
-   ],
-   "desc": "Unlocks the Heavy fusion drive."
-  },
-  {
-   "key": "cryo",
-   "branch": "Engineering",
-   "name": "Cryogenics",
-   "rp": 300,
-   "req": [
-    "refining"
-   ],
-   "desc": "Unlocks the Cryo-hardened drive and Cryogenic chiller."
-  },
-  {
-   "key": "swarm_coord",
-   "branch": "Robotics",
-   "name": "Swarm coordination",
-   "rp": 80,
-   "req": [],
-   "desc": "Units share targets: +15% fleet damage; unlocks Drone uplink."
-  },
-  {
-   "key": "deep_drill",
-   "branch": "Robotics",
-   "name": "Deep drilling",
-   "rp": 220,
-   "req": [
-    "swarm_coord"
-   ],
-   "desc": "Unlocks the Deep-core driller and Robot cradle."
-  },
-  {
-   "key": "titan",
-   "branch": "Robotics",
-   "name": "Titan processors",
-   "rp": 700,
-   "req": [
-    "deep_drill"
-   ],
-   "desc": "Unlocks the Titan processor."
-  },
-  {
-   "key": "carrier",
-   "branch": "Robotics",
-   "name": "Advanced carrier doctrine",
-   "rp": 600,
-   "bp": 2,
-   "req": [
-    "swarm_coord"
-   ],
-   "desc": "Carriers launch four drones instead of two."
-  },
-  {
-   "key": "industrial",
-   "branch": "Robotics",
-   "name": "Excavator technology",
-   "rp": 1400,
-   "bp": 3,
-   "req": [
-    "titan"
-   ],
-   "desc": "Unlocks the Planetary excavator."
-  },
-  {
-   "key": "swarm",
-   "branch": "Robotics",
-   "name": "Swarm engineering",
-   "rp": 1500,
-   "req": [
-    "carrier",
-    "advanced_mfg"
-   ],
-   "desc": "Unlocks the Swarm hangar and Swarm tractor."
-  },
-  {
-   "key": "platforms",
-   "branch": "Robotics",
-   "name": "Extraction platforms",
-   "rp": 4000,
-   "bp": 4,
-   "req": [
-    "industrial",
-    "hulls4"
-   ],
-   "desc": "Unlocks orbital extraction platforms."
-  },
-  {
-   "key": "logistics1",
-   "branch": "Logistics",
-   "name": "Transfer protocols",
-   "rp": 140,
-   "req": [],
-   "desc": "Logistics terminals, bulk haulers, Vortex collector, Hauler dock and Cargo transfer pump."
-  },
-  {
-   "key": "graviton_basics",
-   "branch": "Logistics",
-   "name": "Graviton basics",
-   "rp": 200,
-   "req": [
-    "logistics1"
-   ],
-   "desc": "Unlocks the Graviton tractor and Long-reach tether."
-  },
-  {
-   "key": "refuel",
-   "branch": "Logistics",
-   "name": "Orbital refuelling",
-   "rp": 320,
-   "req": [
-    "logistics1"
-   ],
-   "desc": "Unlocks the Refuelling drone."
-  },
-  {
-   "key": "bulk",
-   "branch": "Logistics",
-   "name": "Bulk freight",
-   "rp": 500,
-   "req": [
-    "logistics1"
-   ],
-   "desc": "+35% cargo for every transport vehicle."
-  },
-  {
-   "key": "trade",
-   "branch": "Logistics",
-   "name": "Trade networks",
-   "rp": 380,
-   "req": [
-    "logistics1"
-   ],
-   "desc": "Unlocks the Orbital trade port and Market uplink."
-  },
-  {
-   "key": "gate",
-   "branch": "Logistics",
-   "name": "Gate theory",
-   "rp": 5000,
-   "bp": 3,
-   "req": [
-    "bulk",
-    "zero_point"
-   ],
-   "desc": "Unlocks the Interplanetary logistics gate megastructure."
-  },
+ "PLANS": [
   {
    "key": "refining",
-   "branch": "Manufacturing",
-   "name": "Advanced refining",
-   "rp": 100,
-   "req": [],
-   "desc": "Titanium alloy and coolant recipes."
+   "kind": "schematic",
+   "zone": "modules",
+   "sold": "",
+   "price": 1500,
+   "name": "Refinery schematics",
+   "desc": "Titanium alloy and coolant recipes for your refineries."
   },
   {
    "key": "steel",
-   "branch": "Manufacturing",
-   "name": "Steelworks",
-   "rp": 240,
-   "req": [
-    "refining"
-   ],
-   "desc": "Steel, machinery and hull plating recipes."
+   "kind": "schematic",
+   "zone": "modules",
+   "sold": "",
+   "price": 4000,
+   "name": "Steelworks schematics",
+   "desc": "Steel, machinery and hull plating recipes for your plants."
   },
   {
    "key": "electronics",
-   "branch": "Manufacturing",
-   "name": "Electronics fabrication",
-   "rp": 420,
-   "req": [
-    "steel"
-   ],
-   "desc": "Electronics and fuel cell recipes."
+   "kind": "schematic",
+   "zone": "modules",
+   "sold": "capital",
+   "price": 8000,
+   "name": "Electronics schematics",
+   "desc": "Electronics and fuel cell recipes for your plants."
   },
   {
    "key": "advanced_mfg",
-   "branch": "Manufacturing",
-   "name": "Advanced manufacturing",
-   "rp": 1100,
-   "req": [
-    "electronics"
-   ],
-   "desc": "Superconductors, drone parts and advanced components."
+   "kind": "schematic",
+   "zone": "modules",
+   "sold": "capital",
+   "price": 20000,
+   "name": "Advanced manufacturing schematics",
+   "desc": "Superconductor, drone part and advanced component recipes."
   },
   {
    "key": "quantum_fab",
-   "branch": "Manufacturing",
-   "name": "Quantum fabrication",
-   "rp": 3600,
-   "bp": 2,
-   "req": [
-    "advanced_mfg"
-   ],
-   "desc": "Quantum cores and exotic alloy."
-  },
-  {
-   "key": "megastructures",
-   "branch": "Manufacturing",
-   "name": "Megastructure engineering",
-   "rp": 3000,
-   "req": [
-    "advanced_mfg",
-    "hulls4"
-   ],
-   "desc": "Unlocks megastructure projects."
-  },
-  {
-   "key": "capacitors",
-   "branch": "Energy",
-   "name": "Capacitor banks",
-   "rp": 70,
-   "req": [],
-   "desc": "+30% capacitor; unlocks the Supercapacitor stack."
-  },
-  {
-   "key": "thermal_reg",
-   "branch": "Energy",
-   "name": "Thermal regulation",
-   "rp": 180,
-   "req": [
-    "capacitors"
-   ],
-   "desc": "+20% cooling; unlocks the Thermal recycler."
-  },
-  {
-   "key": "breeder",
-   "branch": "Energy",
-   "name": "Breeder reactors",
-   "rp": 520,
-   "req": [
-    "thermal_reg"
-   ],
-   "desc": "Unlocks the Thorium breeder."
-  },
-  {
-   "key": "he3",
-   "branch": "Energy",
-   "name": "Helium-3 fusion",
-   "rp": 1500,
-   "req": [
-    "breeder",
-    "electronics"
-   ],
-   "desc": "Unlocks the Helium-3 fusion core."
-  },
-  {
-   "key": "faraday",
-   "branch": "Energy",
-   "name": "Faraday shielding",
-   "rp": 260,
-   "req": [
-    "capacitors"
-   ],
-   "desc": "Unlocks the Faraday scanner."
-  },
-  {
-   "key": "prospecting",
-   "branch": "Exotic",
-   "name": "Deep prospecting",
-   "rp": 150,
-   "req": [],
-   "desc": "Deep-core scanner, Prospector array, Shielded hold and Survey beacon."
-  },
-  {
-   "key": "void",
-   "branch": "Exotic",
-   "name": "Void lance & Wraith hull",
-   "rp": 300,
-   "bp": 2,
-   "req": [
-    "prospecting"
-   ],
-   "desc": "Unlocks the Void lance and Wraith hull."
+   "kind": "schematic",
+   "zone": "modules",
+   "sold": "concord",
+   "price": 60000,
+   "name": "Quantum fabrication schematics",
+   "desc": "Quantum core and exotic alloy recipes, and the Quantum surveyor at the bench."
   },
   {
    "key": "xeno",
-   "branch": "Exotic",
-   "name": "Xenoarchaeology",
-   "rp": 900,
-   "bp": 2,
-   "req": [
-    "void"
-   ],
+   "kind": "schematic",
+   "zone": "modules",
+   "sold": "vharr",
+   "price": 18000,
+   "name": "Relic study schematics",
    "desc": "Study ancient relics into quantum cores."
   },
   {
-   "key": "dark_drive",
-   "branch": "Exotic",
-   "name": "Dark matter propulsion",
-   "rp": 4200,
-   "bp": 3,
-   "req": [
-    "xeno",
-    "heavy_drive"
-   ],
-   "desc": "Unlocks the Dark matter drive."
+   "key": "thermal_lance",
+   "kind": "schematic",
+   "zone": "gear",
+   "sold": "rust",
+   "price": 25000,
+   "name": "Thermal lance schematic",
+   "desc": "Craft the Thermal lance at any bench."
+  },
+  {
+   "key": "he3",
+   "kind": "schematic",
+   "zone": "systems",
+   "sold": "concord",
+   "price": 30000,
+   "name": "Helium-3 core schematic",
+   "desc": "Craft the Helium-3 fusion core at any bench."
   },
   {
    "key": "zero_point",
-   "branch": "Exotic",
-   "name": "Zero-point energy",
-   "rp": 5200,
-   "bp": 3,
-   "req": [
-    "he3",
-    "quantum_fab"
-   ],
-   "desc": "Zero-point core and Dimensional hold."
+   "kind": "schematic",
+   "zone": "systems",
+   "sold": "concord",
+   "price": 100000,
+   "name": "Zero-point schematics",
+   "desc": "Craft the Zero-point core and Dimensional hold at any bench."
   },
   {
-   "key": "exotic_frames",
-   "branch": "Exotic",
-   "name": "Exotic frames",
-   "rp": 6500,
-   "bp": 4,
-   "req": [
-    "zero_point",
-    "hulls4"
-   ],
-   "desc": "Unlocks the Paragon hull."
+   "key": "dark_drive",
+   "kind": "schematic",
+   "zone": "systems",
+   "sold": "vharr",
+   "price": 80000,
+   "name": "Dark matter drive schematic",
+   "desc": "Craft the Dark matter drive at any bench."
   },
   {
    "key": "singularity",
-   "branch": "Exotic",
-   "name": "Singularity physics",
-   "rp": 8000,
-   "bp": 5,
-   "req": [
-    "zero_point"
-   ],
-   "desc": "Singularity funnel and Phase-change sink."
+   "kind": "schematic",
+   "zone": "systems",
+   "sold": "vharr",
+   "price": 140000,
+   "name": "Singularity schematics",
+   "desc": "Craft the Singularity funnel and Phase-change sink at any bench."
+  },
+  {
+   "key": "capacitors",
+   "kind": "retrofit",
+   "zone": "outfit",
+   "sold": "",
+   "price": 1500,
+   "name": "Capacitor bank retrofit",
+   "desc": "+30% capacitor on every ship you fly."
+  },
+  {
+   "key": "thermal_reg",
+   "kind": "retrofit",
+   "zone": "outfit",
+   "sold": "",
+   "price": 3000,
+   "name": "Thermal regulation retrofit",
+   "desc": "+20% cooling on every ship you fly."
+  },
+  {
+   "key": "fracture",
+   "kind": "retrofit",
+   "zone": "outfit2",
+   "sold": "",
+   "price": 3000,
+   "name": "Fracture mechanics retrofit",
+   "desc": "Damaged rocks shed 50% more ore while being cut."
+  },
+  {
+   "key": "swarm_coord",
+   "kind": "retrofit",
+   "zone": "fleet",
+   "sold": "",
+   "price": 2000,
+   "name": "Swarm coordination suite",
+   "desc": "Your units share targets: +15% fleet damage."
+  },
+  {
+   "key": "logistics1",
+   "kind": "retrofit",
+   "zone": "fleet",
+   "sold": "",
+   "price": 2500,
+   "name": "Transfer protocols",
+   "desc": "Collectors hand their ore to nearby transports instead of flying home."
+  },
+  {
+   "key": "carrier",
+   "kind": "retrofit",
+   "zone": "fleet",
+   "sold": "capital",
+   "price": 15000,
+   "name": "Carrier doctrine",
+   "desc": "Drone carriers launch four drones instead of two."
+  },
+  {
+   "key": "bulk",
+   "kind": "retrofit",
+   "zone": "fleet",
+   "sold": "traders",
+   "price": 12000,
+   "name": "Bulk freight racks",
+   "desc": "+35% cargo for every transport vehicle."
+  },
+  {
+   "key": "megastructures",
+   "kind": "charter",
+   "zone": "modules",
+   "sold": "capital",
+   "price": 75000,
+   "name": "Megastructure charter",
+   "desc": "Licenses the orbital shipyard, grand refinery complex and industrial ring projects."
+  },
+  {
+   "key": "gate",
+   "kind": "charter",
+   "zone": "modules",
+   "sold": "traders",
+   "price": 200000,
+   "name": "Gate charter",
+   "desc": "Licenses the interplanetary logistics gate."
   },
   {
    "key": "graviton",
-   "branch": "Exotic",
-   "name": "Graviton disruptor",
-   "rp": 2500,
-   "req": [
-    "graviton_basics"
-   ],
-   "blueprint": "graviton",
-   "desc": "Unique blueprint: a weapon that ignores hardness and drags ore inward."
-  },
-  {
-   "key": "phase_hull",
-   "branch": "Exotic",
-   "name": "Phase lattice",
-   "rp": 3500,
-   "req": [
-    "void"
-   ],
-   "blueprint": "phase",
-   "desc": "Unique blueprint: the Eclipse hull."
-  },
-  {
-   "key": "worldbreaker",
-   "branch": "Exotic",
-   "name": "Worldbreaker keel",
-   "rp": 9000,
-   "req": [
-    "hulls4"
-   ],
-   "blueprint": "keel",
-   "desc": "Unique blueprint: the Worldbreaker hull."
+   "kind": "schematic",
+   "unique": "graviton",
+   "name": "Graviton disruptor schematics",
+   "desc": "Craft the Graviton disruptor: ignores hardness and drags ore inward."
   },
   {
    "key": "seed_swarm",
-   "branch": "Robotics",
+   "kind": "retrofit",
+   "unique": "seed",
    "name": "Seed swarm protocol",
-   "rp": 1800,
-   "req": [
-    "swarm_coord"
-   ],
-   "blueprint": "seed",
-   "desc": "Unique blueprint: drone factories assemble a free mining drone every 90 s (up to 12 per planet)."
+   "desc": "Drone factories assemble a free mining drone every 90 s (up to 12 per planet)."
   },
   {
    "key": "resonance",
-   "branch": "Mining",
+   "kind": "retrofit",
+   "unique": "resonance",
    "name": "Resonant fracturing",
-   "rp": 2200,
-   "req": [
-    "fracture"
-   ],
-   "blueprint": "resonance",
-   "desc": "Unique blueprint: rocks you break split into one extra fragment and formation layers take double damage."
+   "desc": "Rocks you break split into one extra fragment and formation layers take double damage."
   },
   {
    "key": "chrono",
-   "branch": "Logistics",
+   "kind": "retrofit",
+   "unique": "chrono",
    "name": "Chronite resonance",
-   "rp": 6000,
-   "req": [
-    "bulk"
-   ],
-   "blueprint": "chrono",
-   "desc": "Unique blueprint: every vehicle moves 20% faster."
+   "desc": "Every vehicle moves 20% faster."
   }
  ],
  "UNIQUE": [
@@ -5325,7 +5005,7 @@
    "key": "orbital_shipyard",
    "name": "Orbital shipyard",
    "desc": "Hull prices -25% and capital vehicles -20%.",
-   "research": "megastructures",
+   "plan": "megastructures",
    "stages": [
     {
      "name": "Keel frame",
@@ -5369,7 +5049,7 @@
    "key": "refinery_complex",
    "name": "Grand refinery complex",
    "desc": "Every refinery and plant runs twice as fast.",
-   "research": "megastructures",
+   "plan": "megastructures",
    "stages": [
     {
      "name": "Smelter foundations",
@@ -5404,7 +5084,7 @@
    "key": "logistics_gate",
    "name": "Interplanetary logistics gate",
    "desc": "Fleet relocation is instant and every planet's vehicles move 15% faster.",
-   "research": "gate",
+   "plan": "gate",
    "stages": [
     {
      "name": "Anchor ring",
@@ -5448,7 +5128,7 @@
    "key": "industrial_ring",
    "name": "Planetary industrial ring",
    "desc": "A ring around the planet: royalties from it x3 and +25% sale prices there.",
-   "research": "megastructures",
+   "plan": "megastructures",
    "stages": [
     {
      "name": "Ring segments",
@@ -5489,6 +5169,62 @@
    ]
   }
  ],
+ "REFUND": {
+  "rp": 5,
+  "bp": 1500,
+  "tech": {
+   "optics": 40,
+   "chain": 120,
+   "heavy_laser": 160,
+   "wide": 320,
+   "fracture": 260,
+   "thermal_lance": 1200,
+   "overclock": 500,
+   "vector": 60,
+   "hulls2": 90,
+   "hulls3": 420,
+   "hulls4": 1600,
+   "heavy_drive": 900,
+   "cryo": 300,
+   "swarm_coord": 80,
+   "deep_drill": 220,
+   "titan": 700,
+   "carrier": 600,
+   "industrial": 1400,
+   "swarm": 1500,
+   "platforms": 4000,
+   "logistics1": 140,
+   "graviton_basics": 200,
+   "refuel": 320,
+   "bulk": 500,
+   "trade": 380,
+   "gate": 5000,
+   "refining": 100,
+   "steel": 240,
+   "electronics": 420,
+   "advanced_mfg": 1100,
+   "quantum_fab": 3600,
+   "megastructures": 3000,
+   "capacitors": 70,
+   "thermal_reg": 180,
+   "breeder": 520,
+   "he3": 1500,
+   "faraday": 260,
+   "prospecting": 150,
+   "void": 300,
+   "xeno": 900,
+   "dark_drive": 4200,
+   "zero_point": 5200,
+   "exotic_frames": 6500,
+   "singularity": 8000,
+   "graviton": 2500,
+   "phase_hull": 3500,
+   "worldbreaker": 9000,
+   "seed_swarm": 1800,
+   "resonance": 2200,
+   "chrono": 6000
+  }
+ },
  "SYSTEMS": [
   {
    "key": "kepler",
@@ -6241,7 +5977,7 @@
   {
    "key": "research20",
    "name": "Think tank",
-   "desc": "Complete 20 technologies."
+   "desc": "Own 12 plans: schematics, retrofits or charters."
   },
   {
    "key": "ladder_drone",
@@ -7783,7 +7519,7 @@
    "key": "guide_mining",
    "cat": "guide",
    "title": "Mining",
-   "text": "Point the laser at a rock, break it, and sweep the ore into your hold. Rarer rock pays more and teaches your research team something new. Deliver to the drop-off or a station to get paid.",
+   "text": "Point the laser at a rock, break it, and sweep the ore into your hold. Rarer rock pays more, and every new mineral earns a cataloguing bounty. Deliver to the drop-off or a station to get paid.",
    "hint": "Break an asteroid."
   },
   {

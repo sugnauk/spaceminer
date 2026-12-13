@@ -66,9 +66,9 @@ func test_ftech():
 	ok(not ft.toggle("rust_mercs"), "cannot integrate past the slot limit")
 	ok(ft.toggle("rust_salvage") and not g.combat.has_tech("rust_salvage") and g.combat.owns_tech("rust_salvage"), "removing tech switches its effect off but keeps it owned")
 	ok(ft.toggle("rust_mercs") and ft.active("rust_mercs"), "the freed slot takes another technology")
-	for k in g.db.tech_by_key.keys().slice(0, 8):
-		g.S.research[k] = true
-	ok(ft.slots() == 3, "eight corporation technologies add a slot (%d)" % ft.slots())
+	for k in g.plans.by_key.keys().slice(0, 4):
+		g.S.plans[k] = true
+	ok(ft.slots() == 3, "four plans add a slot (%d)" % ft.slots())
 	# economy effects
 	var pw: Vector2 = g.industry.power(0)
 	ft.st().active.erase("concord_harmonic")
@@ -78,11 +78,11 @@ func test_ftech():
 	ft.grant("vharr_spawn", "researched")
 	ft.st().active["vharr_spawn"] = true
 	ok(absf(g.claims.claim_cost(0) / cc0 - 0.7) < 0.02, "Spawning pods cut claim costs by 30%")
-	# research needs that faction's goods
-	ok(ft.research_lock("concord_relic").begins_with("Needs"), "research needs relic shards")
+	# reverse-engineering needs that faction's goods
+	ok(ft.reverse_lock("concord_relic").begins_with("Needs"), "reverse-engineering needs relic shards")
 	ft.add_goods("concord", 20)
-	g.S.rp = 1000.0
-	ok(ft.research("concord_relic") and ft.goods_of("concord") == 6 and absf(float(g.S.rp) - 200.0) < 0.01, "research spends RP and goods")
+	g.S.credits = 10000.0
+	ok(ft.reverse_engineer("concord_relic") and ft.goods_of("concord") == 6 and absf(float(g.S.credits) - 2000.0) < 0.01, "reverse-engineering spends credits and goods")
 
 func test_ftech_salvage():
 	var ft = g.ftech

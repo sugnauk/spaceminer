@@ -1,11 +1,10 @@
 extends RefCounted
 ## Foreign technology (factions stage 4).
 ##
-## Faction research replaces the old idea of skill trees. The player's own
-## corporation keeps its technology tree (modular equipment, adaptable
-## manufacturing, conventional weapons: the Corporation line). Everything
-## else comes from the other factions, and each faction's technology does
-## something the others' cannot:
+## There are no skill trees or research. The player's own corporation buys
+## its plans in shops (src/progression/plans.gd). Foreign technology comes
+## from the other factions, and each faction's technology does something the
+## others' cannot:
 ##
 ##  * Vharr: aggressive energy weapons, self-repairing armour, rapid expansion.
 ##  * Rustbanner: salvage, cheap repairs, mercenaries, unconventional weapons.
@@ -13,14 +12,14 @@ extends RefCounted
 ##
 ## There are three ways to get a foreign technology:
 ##  * buy it from the faction (Rustbanner and Concord only, priced by standing);
-##  * research it with research points plus that faction's goods (Vharr cores,
+##  * reverse-engineer it for credits plus that faction's goods (Vharr cores,
 ##    Rustbanner contraband, Concord relic shards), which come from trade
 ##    routes, salvage and, for the Vharr, from breaking rocks in their space;
 ##  * salvage it: wrecks give fragments, and four fragments rebuild the tech.
 ##
 ## Acquired technology must be integrated into the player's systems to work.
 ## Integration slots are the corporation's own trait (modular equipment): two
-## to start, one more for every eight corporation technologies researched.
+## to start, one more for every four plans the corporation owns (v0.57).
 ##
 ## State: S.ftech {owned, active, frag, src} and S.fgoods {faction: count},
 ## both created on first use, so older saves need no migration. Every
@@ -41,45 +40,45 @@ const GOODS := {
 ## range, kinetic_dmg) are read by the combat module; the rest act on the
 ## economy straight away. min = standing needed to buy it.
 const DEFS := [
-	# ---- Vharr: never sold, research with Vharr cores or salvage their wrecks
-	{"key": "vharr_lance", "fac": "vharr", "name": "Vharr lance emitters", "min": 999.0, "price": 0.0, "rp": 400.0, "goods": 10,
+	# ---- Vharr: never sold, reverse-engineer from Vharr cores or salvage their wrecks
+	{"key": "vharr_lance", "fac": "vharr", "name": "Vharr lance emitters", "min": 999.0, "price": 0.0, "re": 4000.0, "goods": 10,
 		"mods": {"energy_dmg": 0.25, "mining_dmg": 0.15}, "combat": true,
 		"desc": "Vharr energy emitters grafted onto your beams. +25% energy weapon damage in combat, +15% mining damage."},
-	{"key": "vharr_regen", "fac": "vharr", "name": "Self-repairing armour", "min": 999.0, "price": 0.0, "rp": 500.0, "goods": 12,
+	{"key": "vharr_regen", "fac": "vharr", "name": "Self-repairing armour", "min": 999.0, "price": 0.0, "re": 5000.0, "goods": 12,
 		"mods": {"hull_regen": 0.01, "freighter_repair": 2.0}, "combat": true,
 		"desc": "Living armour that knits itself shut. Warship hulls regenerate 1% a second out of combat; raided freighters are back in a third of the time."},
-	{"key": "vharr_spawn", "fac": "vharr", "name": "Spawning pods", "min": 999.0, "price": 0.0, "rp": 300.0, "goods": 8,
+	{"key": "vharr_spawn", "fac": "vharr", "name": "Spawning pods", "min": 999.0, "price": 0.0, "re": 3000.0, "goods": 8,
 		"mods": {"claim_cost": -0.3, "outpost_cost": -0.3},
 		"desc": "Self-assembling hive pods for rapid expansion. Claim beacons and outposts cost 30% less."},
-	{"key": "vharr_swarm", "fac": "vharr", "name": "Swarm coordination", "min": 999.0, "price": 0.0, "rp": 350.0, "goods": 8,
+	{"key": "vharr_swarm", "fac": "vharr", "name": "Swarm coordination", "min": 999.0, "price": 0.0, "re": 3500.0, "goods": 8,
 		"mods": {"drone_speed": 0.15},
 		"desc": "Hive-mind flight routines. Your vehicles fly 15% faster."},
-	# ---- Rustbanner: sold readily, contraband for research
-	{"key": "rust_scrap", "fac": "rust", "name": "Salvaged plating", "min": -15.0, "price": 7500.0, "rp": 240.0, "goods": 8,
+	# ---- Rustbanner: sold readily, contraband to reverse-engineer
+	{"key": "rust_scrap", "fac": "rust", "name": "Salvaged plating", "min": -15.0, "price": 7500.0, "re": 2400.0, "goods": 8,
 		"mods": {"repair_cost": -1.0, "repair_speed": 1.0, "rescue_fee": -0.4}, "combat": true,
 		"desc": "Bolt-on armour from the scrapyards. Station repairs are free and twice as fast, and the rescue tug charges 40% less."},
-	{"key": "rust_salvage", "fac": "rust", "name": "Scavenger rigs", "min": -15.0, "price": 7000.0, "rp": 220.0, "goods": 6,
+	{"key": "rust_salvage", "fac": "rust", "name": "Scavenger rigs", "min": -15.0, "price": 7000.0, "re": 2200.0, "goods": 6,
 		"mods": {"salvage": 0.5, "tractor": 0.25},
 		"desc": "Clan harpoons and grapples. Wrecks give 50% more salvage, and your tractor beam pulls 25% faster."},
-	{"key": "rust_jury", "fac": "rust", "name": "Scrap flingers", "min": 0.0, "price": 6000.0, "rp": 200.0, "goods": 6,
+	{"key": "rust_jury", "fac": "rust", "name": "Scrap flingers", "min": 0.0, "price": 6000.0, "re": 2000.0, "goods": 6,
 		"mods": {"kinetic_dmg": 0.15, "mining_dmg": 0.1}, "combat": true,
 		"desc": "Unconventional mass drivers that hurl compacted scrap. +15% warship damage and +10% mining damage."},
-	{"key": "rust_mercs", "fac": "rust", "name": "Mercenary charter", "min": 0.0, "price": 8000.0, "rp": 260.0, "goods": 8,
+	{"key": "rust_mercs", "fac": "rust", "name": "Mercenary charter", "min": 0.0, "price": 8000.0, "re": 2600.0, "goods": 8,
 		"mods": {"merc_discount": 0.5},
 		"desc": "A standing deal with Clan mercenaries. Halves the cost of mercenary escorts on trade routes, and lets you hire them whatever the Clans think of you."},
-	# ---- Concord: sold at Friendly and above, relic shards for research
-	{"key": "concord_shield", "fac": "concord", "name": "Concord shield lattice", "min": 15.0, "price": 18000.0, "rp": 600.0, "goods": 10,
+	# ---- Concord: sold at Friendly and above, relic shards to reverse-engineer
+	{"key": "concord_shield", "fac": "concord", "name": "Concord shield lattice", "min": 15.0, "price": 18000.0, "re": 6000.0, "goods": 10,
 		"mods": {"shield": 0.4, "route_risk": -0.3}, "combat": true,
 		"desc": "Concord shield domes. +40% warship shields, and shielded freighters are raided 30% less often."},
-	{"key": "concord_focus", "fac": "concord", "name": "Precision focusing", "min": 15.0, "price": 16000.0, "rp": 550.0, "goods": 10,
+	{"key": "concord_focus", "fac": "concord", "name": "Precision focusing", "min": 15.0, "price": 16000.0, "re": 5500.0, "goods": 10,
 		"mods": {"range": 0.3, "formation_dmg": 0.5}, "combat": true,
 		"desc": "Precision fire control. +30% weapon range in combat, and +50% damage to the armoured shells of formations."},
-	{"key": "concord_harmonic", "fac": "concord", "name": "Harmonic reactors", "min": 30.0, "price": 22000.0, "rp": 650.0, "goods": 12,
+	{"key": "concord_harmonic", "fac": "concord", "name": "Harmonic reactors", "min": 30.0, "price": 22000.0, "re": 6500.0, "goods": 12,
 		"mods": {"power": 0.2, "reactor": 0.15},
 		"desc": "Energy efficiency from tuned resonance. Station grids supply 20% more power and your ship's reactor gives 15% more."},
-	{"key": "concord_relic", "fac": "concord", "name": "Relic resonance", "min": 50.0, "price": 30000.0, "rp": 800.0, "goods": 14,
-		"mods": {"rp": 0.25},
-		"desc": "Exotic relic science, shared only with allies. Laboratories produce 25% more research."},
+	{"key": "concord_relic", "fac": "concord", "name": "Relic resonance", "min": 50.0, "price": 30000.0, "re": 8000.0, "goods": 14,
+		"mods": {"lab": 0.25},
+		"desc": "Exotic relic science, shared only with allies. Assay laboratories earn 25% more."},
 ]
 
 var g
@@ -154,7 +153,7 @@ func mod(name: String) -> float:
 ## The corporation's modular trait: more integration slots as its own
 ## technology grows.
 func slots() -> int:
-	return mini(MAX_SLOTS, BASE_SLOTS + int(g.S.research.size()) / 8)
+	return mini(MAX_SLOTS, BASE_SLOTS + int(g.plans.owned_count() if g.get("plans") != null else 0) / 4)
 
 func used_slots() -> int:
 	var n := 0
@@ -169,7 +168,7 @@ func integrate_lock(key: String) -> String:
 	if active(key):
 		return ""
 	if used_slots() >= slots():
-		return "No free integration slot (research more corporation tech)"
+		return "No free integration slot (buy more plans: schematics, retrofits, charters)"
 	return ""
 
 ## Fit or remove an acquired technology.
@@ -218,24 +217,25 @@ func buy(key: String) -> bool:
 	grant(key, "bought")
 	return true
 
-func research_lock(key: String) -> String:
+func reverse_lock(key: String) -> String:
 	var d := def(key)
 	if owned(key):
 		return "Acquired"
 	if goods_of(d.fac) < int(d.goods):
 		return "Needs %d %s (have %d)" % [int(d.goods), GOODS[d.fac].name, goods_of(d.fac)]
-	if float(g.S.rp) < float(d.rp):
-		return "Needs %d RP" % int(d.rp)
+	if float(g.S.credits) + 0.01 < float(d.re):
+		return "Needs %s CR" % g.fmt(float(d.re))
 	return ""
 
-## Reverse-engineer it from that faction's goods.
-func research(key: String) -> bool:
-	if research_lock(key) != "":
+## Reverse-engineer it from that faction's goods: your engineers' time is
+## paid in credits (v0.57: there are no research points any more).
+func reverse_engineer(key: String) -> bool:
+	if reverse_lock(key) != "":
 		return false
 	var d := def(key)
-	g.S.rp = float(g.S.rp) - float(d.rp)
+	g.S.credits = float(g.S.credits) - float(d.re)
 	add_goods(d.fac, -int(d.goods))
-	grant(key, "researched")
+	grant(key, "reversed")
 	return true
 
 func fragments(key: String) -> int:
@@ -277,9 +277,9 @@ func grant(key: String, how: String):
 	if fitted:
 		st().active[key] = true
 	g.ship.compute()
-	var verb: String = {"bought": "Bought", "researched": "Reverse-engineered", "salvaged": "Rebuilt from salvage"}.get(how, "Acquired")
+	var verb: String = {"bought": "Bought", "reversed": "Reverse-engineered", "researched": "Reverse-engineered", "salvaged": "Rebuilt from salvage"}.get(how, "Acquired")
 	g.notify("%s %s technology: %s%s" % [verb, g.factions.def(d.fac).short, d.name, "" if fitted else " (no free slot to integrate it)"], g.factions.color(d.fac))
-	g.audio.play("research", Vector2.ZERO)
+	g.audio.play("research", Vector2.ZERO)     # the unlock chime
 
 ## Breaking rocks in Vharr space sometimes turns up a core (and costs
 ## standing, which factions.gd already handles).

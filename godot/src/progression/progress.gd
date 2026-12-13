@@ -1,5 +1,5 @@
 extends RefCounted
-## Research, discoveries, rare cores and unique blueprints, ship mastery,
+## Discoveries, rare cores and unique blueprints, ship mastery,
 ## achievements, planetary clearance and system permits. (The opening
 ## tutorial is the guided start: src/progression/guided_start.gd.)
 
@@ -10,51 +10,17 @@ var banner := {}     # current discovery banner for the HUD {text, sub, color, t
 func _init(game):
 	g = game
 
-func has(key: String) -> bool:
-	return g.S.research.get(key, false)
-
-func tech_state(t: Dictionary) -> String:
-	if has(t.key):
-		return "done"
-	for q in t.req:
-		if not has(q):
-			return "locked"
-	if t.has("blueprint") and not g.S.uniques.get(t.blueprint, false):
-		return "blueprint"
-	return "available"
-
-func can_research(t: Dictionary) -> bool:
-	return tech_state(t) == "available" and float(g.S.rp) >= float(t.rp) and int(g.S.blueprints) >= int(t.get("bp", 0))
-
-func research(key: String) -> bool:
-	var t: Dictionary = g.db.tech_by_key[key]
-	if not can_research(t):
-		return false
-	g.S.rp = float(g.S.rp) - float(t.rp)
-	g.S.blueprints = int(g.S.blueprints) - int(t.get("bp", 0))
-	g.S.research[key] = true
-	g.notify("Research complete: " + t.name, Color("#a6c8ff"))
-	g.audio.play("research", Vector2.ZERO)
-	g.ship.compute()
-	g.industry.refresh_needed()
-	if g.S.research.size() >= 20:
-		unlock_achievement("research20")
-	if g.goals:
-		g.goals.add_xp(float(t.rp) * 0.5)
-		g.goals.toast("research", "Research complete", str(t.name), Color("#a6c8ff"))
-	return true
-
-## First-time discoveries grant research points; rare+ finds get a banner.
+## First-time discoveries pay a cataloguing bounty; rare+ finds get a banner.
 func discover(i: int, pos: Vector2):
 	var r: int = g.db.rarity(i)
 	if not g.S.discovered.get(str(i), false):
 		g.S.discovered[str(i)] = true
-		var rp := 10.0 * pow(r + 1, 2)
-		g.S.rp = float(g.S.rp) + rp
+		var bounty := 50.0 * pow(r + 1, 2)
+		g.earn(bounty)
 		if r >= 2:
-			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + str(int(rp)) + " research", g.db.rarity_color(r), r)
+			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + g.fmt(bounty) + " CR", g.db.rarity_color(r), r)
 		else:
-			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + str(int(rp)) + " RP)", g.db.rarity_color(r))
+			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + g.fmt(bounty) + " CR)", g.db.rarity_color(r))
 		if g.goals:
 			g.goals.add_xp(20.0 * (r + 1), pos if not g.smoke else null)
 		var ach := ["", "", "rare", "epic", "legendary", "mythic"]
@@ -76,11 +42,9 @@ func show_banner(text: String, sub: String, col: Color, r: int):
 		g.flash(col, 0.35)
 		g.shake(4.0)
 
-## A rare core: blueprints, research and a chance at a unique schematic.
+## A rare core: credits and a chance at a unique blueprint.
 func rare_core(w: Dictionary, r: Dictionary, vis: bool):
-	g.S.blueprints = int(g.S.blueprints) + 1
-	g.S.rp = float(g.S.rp) + 15.0
-	g.earn(80.0)
+	g.earn(250.0)
 	var luck: float = (1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0) * g.galaxy.relic_luck(int(w.planet))
 	if randf() < 0.18 * luck:
 		var t := 13 if randf() < 0.05 * luck else 12
@@ -92,9 +56,10 @@ func rare_core(w: Dictionary, r: Dictionary, vis: bool):
 		if randf() < 0.12 * luck:
 			g.S.uniques[u.key] = true
 			show_banner("UNIQUE BLUEPRINT", u.name, Color("#ffb340"), 4)
+			g.plans.found_unique(str(u.key))
 			break
 	if vis:
-		g.notify("Rare core recovered: +1 blueprint, +15 RP", Color("#ffce69"))
+		g.notify("Rare core recovered: +250 CR", Color("#ffce69"))
 
 # ---------------------------------------------------------------- mastery
 
@@ -240,7 +205,6 @@ func check_planets():
 		var rk: float = g.db.rank(i)
 		var reward := 500.0 * pow(rk + 1.0, 2)
 		g.earn(reward)
-		g.S.rp = float(g.S.rp) + 100.0 * (rk + 1.0)
 		show_banner("BELT CLEARED: " + g.db.planets[i].name.to_upper(), "+" + g.fmt(reward) + " CR, royalties now pay into your station here", Color("#7be07b"), 3)
 		g.audio.play("clear", Vector2.ZERO)
 		g.save_now()
