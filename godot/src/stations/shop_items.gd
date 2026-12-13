@@ -321,7 +321,10 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = "Health shot"
 			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.MEDPEN_HEAL), int(p.st().medpens), p.MEDPEN_MAX]
 			d.price = float(p.MEDPEN_PRICE) * markup("medpen")
-			if int(p.st().medpens) >= p.MEDPEN_MAX:
+			var gr = g.get("gear")
+			if gr != null and int(p.st().medpens) >= p.MEDPEN_MAX:
+				d.desc += " Spares go in your ship's med station (%d of %d)." % [int(gr.st().medcab), int(gr.capacity().meds)]
+			if (gr == null and int(p.st().medpens) >= p.MEDPEN_MAX) or (gr != null and not gr.medpen_room()):
 				d.lock = "Pockets full"
 			d.model = "vx_holo_fuel"
 			d.scale = -10.0
@@ -331,6 +334,9 @@ func info(item: Dictionary) -> Dictionary:
 			d.desc = "+%d health on foot for %d minutes." % [int(f.hp), int(f.mins)]
 			d.price = float(f.get("price", 0)) * markup("food")
 			d.verb = "Eat"
+			if g.get("gear") != null and float(p.st().fed) > 0.0:
+				d.desc += " You've eaten: it's packed to take away (pouch, then your ship's fridge)."
+				d.verb = "Take away"
 			d.model = "vx_holo_refine"
 			d.scale = -10.0
 		"wardrobe":
@@ -392,9 +398,9 @@ func buy(item: Dictionary) -> bool:
 		"gun":
 			return p.buy_gun(str(item.key))
 		"medpen":
-			return p.buy_medpen()
+			return g.gear.buy_medpen() if g.get("gear") != null else p.buy_medpen()
 		"food":
-			return p.eat(str(item.key))
+			return g.gear.buy_food(str(item.key)) if g.get("gear") != null else p.eat(str(item.key))
 		"hauler":
 			return g.base.call_hauler(false)
 		"missile":

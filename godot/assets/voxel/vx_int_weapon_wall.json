@@ -1,0 +1,30 @@
+{
+ "name": "vx_int_weapon_wall",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 7,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -17.25,
+    0.75
+   ],
+   [
+    -5.25,
+    0.75
+   ],
+   [
+    6.75,
+    0.75
+   ],
+   [
+    18.75,
+    0.75
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory]
 
 func run_all():
 	for s in suites():
@@ -1568,3 +1568,131 @@ func test_showroom_v24():
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
 	g.ship.compute()
+## v0.24 physical inventory: crates on a 1x1 hold grid derived from the
+## cargo counts, the hidden hold, loader-robot moves, role-fitted interiors
+## and personal items between your body and the ship's storage.
+func test_inventory():
+	var ho = g.hold
+	var gr = g.gear
+	ok(g.S.has("hold") and g.S.has("gear"), "new games have the hold and gear stores")
+	var old := {"credits": 1.0}
+	g.stores.migrate(old, 9)
+	ok(old.has("hold") and old.has("gear") and (old.gear.rack as Array).is_empty(), "older saves gain empty hold and gear sections")
+	# crates
+	ok(ho.crates_for(1) == ["1x1"] and ho.crates_for(6) == ["1x2"] and ho.crates_for(12) == ["2x2"], "crates come in 1x1, 1x2 and 2x2")
+	ok(ho.crates_for(17) == ["2x2", "1x2"] and ho.crates_for(9) == ["1x2", "1x1"], "a load takes as few crates as fit its cells")
+	var keys := []
+	for i in range(g.db.data.HULLS.size()):
+		keys.append(str(g.db.hull(i).key))
+	g.S.hull_id = keys.find("mule")
+	g.ship.compute()
+	ok(ho.cells() == 40, "the Mule's hold has 40 cells")
+	g.S.cargo = g.empty_cargo()
+	g.S.cargo[1] = 17
+	g.S.cargo[5] = 4
+	g.merchant.st().hold["food"] = 12
+	g.contraband.st().hold["starsalt"] = 2
+	var lay: Dictionary = ho.layout()
+	var units := 0
+	for c in lay.crates + lay.overflow:
+		units += int(c.units)
+	ok(units == 17 + 4 + 12 + 2, "the crates hold exactly what the cargo counts say")
+	ok(int(lay.used) == 6 + 2 + 4 + 1 and lay.overflow.is_empty(), "crates take one cell per %d units" % ho.cell_units())
+	var overlap := false
+	var seen_cells := {}
+	for c in lay.crates:
+		for yy in range(int(c.y), int(c.y) + int(c.h)):
+			for xx in range(int(c.x), int(c.x) + int(c.w)):
+				var key := "%d,%d" % [xx, yy]
+				if seen_cells.has(key) or yy * int(lay.w) + xx >= int(lay.cells):
+					overlap = true
+				seen_cells[key] = true
+	ok(not overlap, "crates never overlap or sit outside the hold")
+	# a packed-full hold overflows onto a stack instead of losing goods
+	var tiny: Dictionary = ho.pack([{"id": "ore:1", "units": 30}], 4)
+	var tu := 0
+	for c in tiny.crates + tiny.overflow:
+		tu += int(c.units)
+	ok(tu == 30 and not tiny.overflow.is_empty(), "crates that don't fit are stacked, never lost")
+	# hidden hold
+	ok(ho.hidden_cap() == 0 and ho.to_hidden("illicit:starsalt", 2) == 0, "ordinary hulls have no hidden hold")
+	g.S.hull_id = keys.find("ghostrunner")
+	g.ship.compute()
+	ok(ho.hidden_cells() == 16 and ho.hidden_cap() == 16 * ho.cell_units(), "the Ghostrunner hides 16 cells")
+	ok(ho.to_hidden("illicit:starsalt", 5) == 2 and int(g.contraband.st().hold.get("starsalt", 0)) == 0 and ho.hidden_units() == 2, "contraband moves into the hidden hold, out of the scanned one")
+	ok(ho.to_hidden("ore:1", 100) == 17 and int(g.S.cargo[1]) == 0, "ore can be hidden too")
+	ok(ho.from_hidden("ore:1", 6) == 6 and int(g.S.cargo[1]) == 6 and ho.hidden_units() == 13, "hidden goods come back out")
+	ok(ho.hidden_layout().crates.size() > 0, "the hidden hold has its own crate grid")
+	g.S.hull_id = keys.find("mule")
+	g.ship.compute()
+	ho.settle()
+	ok(ho.hidden_units() == 0 and int(g.S.cargo[1]) == 17 and int(g.contraband.st().hold.get("starsalt", 0)) == 2, "changing hulls returns hidden goods to the open hold")
+	# loader robots: crate changes become moves
+	ho.seen = {}
+	ok(ho.take_moves().off.is_empty(), "the first look at the hold moves nothing")
+	g.merchant.st().hold.erase("food")
+	var mv: Dictionary = ho.take_moves()
+	ok(mv.off == ["2x2"] and mv.on.is_empty(), "selling a crate's worth sends a robot to carry it off")
+	g.S.cargo[9] = 3
+	ok(ho.take_moves().on == ["1x1"], "buying or loading brings a crate aboard")
+	# interiors fitted to role and size
+	var lays := {}
+	var all_ok := true
+	for k in keys:
+		var lo = gr.layout_for(keys.find(k))
+		lays[k] = lo
+		if lo.storage.is_empty() or int(lo.capacity().guns) <= 0:
+			all_ok = false
+	ok(all_ok, "every hull has somewhere to stow a weapon")
+	ok(lays.sparrow.plan == "fighter" and lays.sparrow.count("tiny_locker") == 1 and lays.sparrow.first_row("hab") < 0, "small fighters get a cockpit and a tiny locker")
+	ok(lays.kestrel.plan == "fighter" and lays.kestrel.count("bunk") == 0, "the Kestrel has no quarters")
+	ok(lays.hound.count("cell") == 1, "the Hound carries a prisoner cell")
+	ok(lays.lifeline.count("med_bed") >= 2 and lays.lifeline.count("med_station") >= 1, "the Lifeline has a proper med bay")
+	ok(lays.harrow.count("jump_seat") == 4, "the Harrow's crew bay has four jump seats")
+	ok(lays.wraith.plan == "stealth" and lays.wraith.count("stand") <= 1 and lays.wraith.count("galley") == 0, "stealth hulls keep a small, low-key fit")
+	var rows_of := func(lo, kind):
+		var n := 0
+		for r in lo.rows:
+			if str(r[2]) == kind:
+				n += 1
+		return n
+	ok(lays.dreadminer.plan == "industrial" and rows_of.call(lays.dreadminer, "cargo") > rows_of.call(lays.dreadminer, "hab") * 3, "mining ships are mostly hold")
+	var nm = lays.nomad
+	ok(nm.count("wall") >= 1 and nm.count("galley") == 1 and nm.count("fridge") >= 1 and nm.count("stand") >= 1 and nm.count("bunk") >= 1 and nm.count("med_station") >= 1 and nm.has_bench, "a standard ship has a weapon wall, galley, fridge, armour stand, bunk, med station and bench")
+	ok(lays.paragon.capacity().stands > lays.prospector.capacity().stands or lays.paragon.capacity().guns > lays.prospector.capacity().guns, "bigger ships carry more storage")
+	# crates on the cargo bay floor
+	var bay = gr.layout_for(keys.find("mule"))
+	bay.refresh_crates(ho)
+	ok(not bay.crate_props.is_empty() and not bay.crate_solids.is_empty(), "the cargo bay shows the hold's crates")
+	# personal items
+	g.S.hull_id = keys.find("nomad")
+	g.ship.compute()
+	var p = g.personal
+	g.S.credits = 100000.0
+	p.buy_gun("smg")
+	ok(p.st().guns.size() == 2 and gr.gun_to_ship(1) and gr.rack().size() == 1 and p.st().guns.size() == 1, "a weapon can be hung on the weapon wall")
+	ok(not gr.gun_to_ship(0), "your last weapon stays on you")
+	ok(gr.display().guns == ["smg"], "the weapon wall shows each stored weapon")
+	ok(gr.gun_to_body(0) and gr.rack().is_empty(), "and taken down again")
+	p.add_gun("rifle", 1)
+	ok(not gr.gun_to_body(0) or p.st().guns.size() <= gr.BODY_GUNS, "you carry a limited number of weapons")
+	p.buy("torso", "medium")
+	ok(gr.store_worn("torso") and gr.stored_armour().has("medium") and gr.display().armour == ["medium"], "armour you take off goes on an armour stand")
+	ok(gr.wear_stored("torso", "medium") and str(p.look().torso) == "medium" and gr.stored_armour().is_empty(), "and back on")
+	p.st().fed = 0.0
+	ok(gr.buy_food("noodles") and float(p.st().fed) > 0.0 and gr.count(gr.st().pouch) == 0, "hungry, you eat food at the stall")
+	for i in range(4):
+		gr.buy_food("tea")
+	ok(gr.count(gr.st().pouch) == gr.POUCH_MAX and gr.count(gr.st().fridge) == 1, "fed, food is packed to take away: pouch first, then the fridge")
+	var f0: int = gr.display().food
+	ok(gr.food_to_ship("tea", 2) == 2 and gr.display().food == f0 + 2, "the fridge fills as you store food")
+	ok(gr.eat("tea") and gr.food_to_body("tea", 1) == 1, "stored food can be eaten or taken")
+	p.st().medpens = p.MEDPEN_MAX
+	var mc := int(gr.st().medcab)
+	ok(gr.buy_medpen() and int(gr.st().medcab) == mc + 1, "medpens bought with a full belt go to the med station")
+	ok(gr.med_to_ship(2) == 2 and gr.med_to_body(1) == 1, "medpens move between your belt and the med station")
+	# the inventory window builds
+	var box := VBoxContainer.new()
+	g.ui.w_inventory.build(box, "hold")
+	ok(box.get_child_count() > 8, "the inventory window lists body, storage and the hold")
+	box.free()

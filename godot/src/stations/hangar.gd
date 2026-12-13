@@ -10,12 +10,19 @@ extends Node2D
 ## 40-degree camera and voxel shader as the exchange; static floors are
 ## baked once (Voxel.Baked). Hosted by exchange_dock.gd.
 ##
+## v0.24: loader robots wait by your bay and carry cargo crates between the
+## ship's ramp and a pile on the hangar floor whenever the crates aboard
+## change (selling, buying, loading: hold.gd take_moves()); they roll out to
+## meet the ship when it lands. Storage fittings aboard open the inventory
+## panel (win_inventory.gd).
+##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
+const InvWin := preload("res://src/ui/win_inventory.gd")
 
 const T := 24.0
 const V := 1.5
@@ -62,6 +69,12 @@ var launch := -1.0              # launch 0..1 (-1: not launching)
 var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
 var outside                     # hides anything beyond the space doors
+var bots: Array = []            # loader robots: {p, home, path, job, carry, face, wait, k}
+var jobs: Array = []            # crates to move: {dir: "off"/"on", size}
+var pile: Array = []            # crate sizes on the floor pile by your bay
+var poll_t := 0.0
+var modal = null                # inventory panel while open
+const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
 
 func setup(game, o := {}):
@@ -83,6 +96,13 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("grain", 0.1)
 	vox.material.set_shader_parameter("amb_col", Color(0.24, 0.26, 0.32))
 	vox.set_tint(SLOT, Color("#e0823a"))
+	if g != null and g.get("db") != null:
+		# crate labels: ore colours, freight and contraband livery
+		for i in range(mini(g.db.res_count, 48)):
+			vox.tints_img.set_pixel(i, 0, Color(str(g.db.res(i).color)))
+		vox.tints_img.set_pixel(62, 0, Color("#2ab8a0"))
+		vox.tints_img.set_pixel(63, 0, Color("#8a4ad0"))
+		vox.tints_tex.update(vox.tints_img)
 	if g != null and g.get("S") != null:
 		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
 	if g != null and g.get("personal") != null:
@@ -125,6 +145,25 @@ func setup(game, o := {}):
 		launch = float(args[li + 1])
 	if args.has("--hg-bench"):
 		open_bench.call_deferred()
+	if args.has("--hg-stock") and g.get("gear") != null:
+		# dev: stock the ship's storage for renders
+		var gp = g.personal
+		for k in ["light", "medium", "heavy"]:
+			gp.grant("torso", k)
+		gp.grant("helmet", "combat")
+		gp.wear("helmet", "")
+		g.gear.st().rack = [{"key": "rifle", "r": 0}, {"key": "shotgun", "r": 1}, {"key": "smg", "r": 0}, {"key": "energy", "r": 3}]
+		g.gear.st().fridge = {"noodles": 4, "tea": 3, "skewers": 2}
+	if args.has("--hg-inv"):
+		open_inventory.call_deferred(args[args.find("--hg-inv") + 1] if args.find("--hg-inv") + 1 < args.size() else "")
+	if args.has("--hg-robots"):
+		# dev: robots busy carrying crates both ways
+		for sz in ["2x2", "1x2", "1x1", "2x2", "1x1"]:
+			jobs.append({"dir": "off" if jobs.size() % 2 == 0 else "on", "size": sz})
+			if jobs.back().dir == "on":
+				pile.append(sz)
+		for k in range(5):
+			pile.append(["2x2", "1x1", "1x2"][k % 3])
 	cam = player.p
 	_process(0.0)
 
@@ -200,7 +239,12 @@ func build():
 	if hull_key == "" and g != null and g.get("db") != null:
 		hull_key = str(g.db.hull(int(g.S.hull_id)).key)
 	if ShipLayout.has_interior(hull_key):
-		ship = ShipLayout.new(hull_key, bay_centre(bay), hull_dims("vx_ship_" + hull_key))
+		var hd: Dictionary = {}
+		if g != null and g.get("db") != null:
+			for h in g.db.data.HULLS:
+				if str(h.key) == hull_key:
+					hd = h
+		ship = ShipLayout.new(hull_key, bay_centre(bay), hull_dims("vx_ship_" + hull_key), hd)
 		ship.build(self, hold_fill())
 	else:
 		var c1 := bay_centre(bay)
@@ -218,6 +262,7 @@ func build():
 		traffic.append({"bay": b, "model": TRAFFIC[rng.randi() % TRAFFIC.size()], "state": st, "k": 0.0,
 			"wait": rng.randf_range(6.0, 40.0)})
 		solids.append(Rect2(c2 - Vector2(4.6 * T, 10.5 * T), Vector2(9.2 * T, 21 * T)))
+	setup_bots()
 	# ground crew and pilots
 	for k in range(10):
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
@@ -280,10 +325,11 @@ func _process(dt: float):
 		g.rewards.layer = bench_layer
 		bench_layer = -1
 	var busy: bool = g.get("exchange") != null and g.exchange.busy()
-	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy:
+	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null:
 		walk(dt)
 	for n in npcs:
 		step_npc(n, dt)
+	step_bots(dt)
 	for tr in traffic:
 		step_traffic(tr, dt)
 	update_near()
@@ -380,6 +426,8 @@ func _unhandled_input(e: InputEvent):
 		return
 	if g.rewards.has_method("is_open") and g.rewards.is_open():
 		return
+	if modal != null:
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_E or e.keycode == KEY_ENTER:
 			interact()
@@ -406,8 +454,9 @@ func interact():
 		"bench":
 			open_bench()
 		"cargo":
-			var n := int(g.total(g.S.cargo))
-			g.notify("Cargo hold: %d / %d" % [n, int(g.ship.st.get("cap", 0))], Color("#ffb347"))
+			open_inventory("hold")
+		"storage":
+			open_inventory(InvWin.focus_for(str(near.get("what", ""))))
 		"lift":
 			var host = g.get("exchange")
 			if host != null and host.has_method("to_concourse"):
@@ -433,10 +482,149 @@ func start_launch():
 		return
 	launch = 0.0
 	player.seated = true
+	if g.get("hold") != null:
+		g.hold.seen = {}                # next dock starts a fresh count
 	baked_scale = Vector2.ZERO          # the cutaway deck goes with the ship
 	g.audio.play("tick", Vector2.ZERO)
 	if g.smoke:
 		launch = 1.0
+
+# ------------------------------------------------------------ inventory
+
+func open_inventory(focus := ""):
+	if modal != null:
+		return
+	modal = InvWin.SidePanel.new(g, focus)
+	add_child(modal)
+	modal.closed.connect(func():
+		modal = null
+		if ship != null and g.get("hold") != null:
+			ship.refresh_crates(g.hold))
+
+# --------------------------------------------------------- loader robots
+
+## Where the robots park, pick crates up and drop them.
+func bot_home(i: int) -> Vector2:
+	return bay_centre(bay) + Vector2((-2.2 - 0.9 * i) * T, 12.4 * T)
+
+func pile_p() -> Vector2:
+	return bay_centre(bay) + Vector2(-3.6 * T, 11.0 * T)
+
+func ramp_top() -> Vector2:
+	return ship.tile(ship.cc, ship.deck + 0.25) if ship != null else board_p()
+
+func ramp_low() -> Vector2:
+	return ship.ramp_foot() + Vector2(0, 0.5 * T) if ship != null else board_p()
+
+func setup_bots():
+	if g == null or g.get("hold") == null:
+		return
+	g.hold.settle()                     # after a hull change
+	var n := 2
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	if ShipLayout.size_rank(str(h.get("cls", "M"))) >= 2:
+		n = 3
+	for i in range(n):
+		bots.append({"p": bot_home(i), "home": bot_home(i), "path": [], "job": {}, "carry": "", "face": -PI * 0.5, "wait": 0.0, "k": 0.0})
+	poll_bots(true)
+	if bool(opts.get("arrive", false)):
+		# roll out to meet the ship at its ramp
+		for i in range(bots.size()):
+			bots[i].wait = ARRIVE_T + 0.4 * i
+			bots[i].path = [ramp_low() + Vector2((i - 1) * 14.0, 6.0), bots[i].home]
+
+## Check the crates aboard against the last look and queue the difference.
+func poll_bots(first := false):
+	var mv: Dictionary = g.hold.take_moves()
+	for sz in mv.off:
+		jobs.append({"dir": "off", "size": sz})
+	for sz in mv.on:
+		jobs.append({"dir": "on", "size": sz})
+		pile.append(sz)                  # bought goods wait on the floor
+	if not first and ship != null:
+		ship.refresh_crates(g.hold)
+
+func step_bots(dt: float):
+	if bots.is_empty():
+		return
+	poll_t -= dt
+	if poll_t <= 0.0:
+		poll_t = 0.5
+		poll_bots()
+	for b in bots:
+		b.k = float(b.k) + dt
+		if float(b.wait) > 0.0:
+			b.wait = float(b.wait) - dt
+			continue
+		if (b.path as Array).is_empty():
+			_next_leg(b)
+			continue
+		var to: Vector2 = b.path[0]
+		var d: Vector2 = to - b.p
+		var stp := BOT_SPEED * dt
+		if d.length() <= stp:
+			b.p = to
+			b.path.pop_front()
+			if (b.path as Array).is_empty():
+				_arrived(b)
+		else:
+			b.p = b.p + d.normalized() * stp
+			b.face = lerp_angle(float(b.face), d.angle(), minf(1.0, dt * 10.0))
+
+## A robot with nothing to do takes the next crate job.
+func _next_leg(b: Dictionary):
+	if not (b.job as Dictionary).is_empty() or jobs.is_empty() or arrive >= 0.0 or launch >= 0.0:
+		if (b.job as Dictionary).is_empty() and b.p.distance_to(b.home) > 2.0:
+			b.path = [b.home]
+		return
+	var j: Dictionary = jobs.pop_front()
+	b.job = {"dir": j.dir, "size": j.size, "stage": "fetch"}
+	if j.dir == "off":
+		b.path = [ramp_low(), ramp_top()]
+	else:
+		b.path = [pile_p() + Vector2(10, 4)]
+
+func _arrived(b: Dictionary):
+	var j: Dictionary = b.job
+	if j.is_empty():
+		return
+	if j.stage == "fetch":
+		j.stage = "deliver"
+		b.wait = 0.5
+		if j.dir == "off":
+			b.carry = j.size
+			b.path = [ramp_low(), pile_p() + Vector2(10, 4)]
+		else:
+			var i := pile.find(j.size)
+			if i >= 0:
+				pile.remove_at(i)
+			b.carry = j.size
+			b.path = [ramp_low(), ramp_top()]
+	else:
+		b.wait = 0.4
+		if j.dir == "off":
+			pile.append(b.carry)
+			while pile.size() > 18:
+				pile.pop_front()
+		b.carry = ""
+		b.job = {}
+		b.path = [ramp_low(), b.home] if j.dir == "on" else [b.home]
+
+func draw_bots(v):
+	var pp := pile_p()
+	for i in range(pile.size()):
+		var lay := i / 6
+		var q := i % 6
+		var cp := pp + Vector2(float(q % 3 - 1) * 13.0, float(q / 3) * 13.0)
+		v.put("vx_int_crate_" + str(pile[i]), cp, 0.0, 0.85 if str(pile[i]) == "2x2" else 1.0, tint(SLOT), lay * 14.0, cp.y + lay * 0.5)
+	for b in bots:
+		if not visible_at(b.p, 30.0):
+			continue
+		var z := floor_z(b.p) + absf(sin(float(b.k) * 9.0)) * 0.4
+		v.put("vx_int_loader_bot", b.p, float(b.face), 1.0, tint(SLOT), z, b.p.y + 0.2)
+		if str(b.carry) != "":
+			v.put("vx_int_crate_" + str(b.carry), b.p, float(b.face), 0.8 if str(b.carry) == "2x2" else 1.0, tint(SLOT), z + 13.5, b.p.y + 0.3)
+		v.add_light(b.p + Vector2.from_angle(float(b.face)) * 8.0, z + 12.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
 
 # ----------------------------------------------------------------- draw
 
@@ -532,6 +720,7 @@ func draw_room(v):
 		if n.model == "pilot":
 			mdl = frame("vx_chr_player", n.walk, n.wait <= 0.0)
 		v.put(mdl, n.p, n.face, 1.0, tint(SLOT), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), n.p.y + 0.1)
+	draw_bots(v)
 	if arrive < 0.0 and launch < 0.0:
 		var pm := "vx_chr_player_idle" if player.seated else frame("vx_chr_player", player.walk, player.moving)
 		var order: float = player.p.y + 0.1
@@ -606,7 +795,7 @@ class Hud extends Control:
 		elif room.player.seated:
 			msg = "[E] Leave pilot seat     [Space] Launch"
 		elif room.near is Dictionary:
-			msg = {"seat": "[E] Take the pilot seat", "bench": "[E] Crafting bench", "cargo": "[E] Check the cargo hold",
+			msg = {"seat": "[E] Take the pilot seat", "bench": "[E] Crafting bench", "cargo": "[E] Cargo hold and crates", "storage": "[E] Ship storage",
 				"lift": "[E] Lift to the concourse", "board": "[E] Board and launch"}.get(str(room.near.kind), "")
 		else:
 			msg = "WASD walk"

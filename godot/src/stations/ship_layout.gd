@@ -8,6 +8,17 @@ extends RefCounted
 ##  * big hulls stretch the cargo bay and widen every room.
 ## Containers in the cargo bay follow how full the hold is.
 ##
+## v0.24 role-fitted interiors: each hull gets a plan from its role, size and
+## "gear" (plan_for): small fighters a cockpit and a tiny locker, the Hound a
+## prisoner cell, stealth hulls a low-key cabin with little storage, miners
+## and haulers an industrial fit-out with a big hold, the Lifeline a med bay,
+## the Harrow a crew bay with jump seats, everything else quarters, galley,
+## armour stands, a weapon wall, fridge, lockers and a med station scaled to
+## the hull's class. Storage shows what is in it (drawn live from g.gear):
+## guns on the weapon wall, armour on the stands, food in the see-through
+## fridge. The cargo bay shows the hold's crates (g.hold) on a half-tile
+## grid, one crate cell per 8 voxels, stacked when the bay is full.
+##
 ## Grid: COLS tiles wide (cols 0..COLS-1), nose at row 0, deck rows
 ## 0..deck-1, ramp rows deck..deck+1. Origin: the ship's centre column,
 ## nose edge. The layout is centred on the given point.
@@ -33,6 +44,13 @@ var cargo_p := Vector2.ZERO
 var helm_p := Vector2.ZERO
 var has_bench := false
 var solids: Array = []
+var plan := "standard"
+var cls := "M"
+var storage: Array = []          # fittings: {kind, p, w, use, cap, slots}
+var crate_props: Array = []      # [model, pos, angle, lift, order, tint]
+var crate_solids: Array = []
+var crate_sig := ""
+var low_key := false
 var statics: Array = []          # [model, pos, angle, lift, order, scale]
 var props: Array = []            # [model, pos, angle, lift, order]
 var lamps: Array = []
@@ -52,8 +70,77 @@ static func size_for(dims: Vector2) -> Vector2i:
 	var d := clampi(int(round(length)) - 1, 5, 24)
 	return Vector2i(c, d)
 
-func _init(key: String, centre: Vector2, dims := Vector2(72, 40)):
+## Interior plan for a hull (content.json HULLS entry).
+static func plan_for(h: Dictionary) -> String:
+	var key := str(h.get("key", ""))
+	var role := str(h.get("role", "")).to_lower()
+	var gear := str(h.get("gear", "")).to_lower() if h.get("gear") != null else ""
+	if key == "lifeline" or gear.contains("med bay"):
+		return "med"
+	if key == "harrow" or gear.contains("crew bay"):
+		return "dropship"
+	if key == "hound" or gear.contains("prisoner"):
+		return "hound"
+	if str(h.get("cls", "M")) == "S" and (role.contains("fighter") or role.contains("interceptor")):
+		return "fighter"
+	if h.get("stealth") == true:
+		return "stealth"
+	for w in ["miner", "mining", "ore collector", "hauler", "transport", "salvager"]:
+		if role.contains(w):
+			return "industrial"
+	return "standard"
+
+## Size of a fit-out by hull class: 0 small .. 3 capital.
+static func size_rank(c: String) -> int:
+	return {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 3}.get(c, 1)
+
+## Fittings wanted, in priority order (the room takes as many as fit).
+static func fittings(p: String, c: String) -> Dictionary:
+	var k := size_rank(c)
+	var stands: Array = []
+	for i in range(k + 1):
+		stands.append("stand")
+	var lockers: Array = []
+	for i in range(k + 1):
+		lockers.append("locker")
+	match p:
+		"fighter":
+			return {"hall": ["tiny_locker"]}
+		"hound":
+			return {"cell": ["cell", "tiny_locker"], "hall": []}
+		"stealth":
+			return {"hab": ["bench", "bunk", "wall", "stand", "fridge", "locker"]}
+		"industrial":
+			return {"hab": ["bench", "bunk", "wall", "galley", "fridge", "stand", "med_station"] + lockers}
+		"med":
+			return {"med": ["med_bed", "med_bed", "med_station", "med_station", "med_bed"],
+				"hab": ["bench", "bunk", "wall", "galley", "fridge", "stand", "locker"]}
+		"dropship":
+			return {"crew": ["jump_seat", "jump_seat", "jump_seat", "jump_seat", "stand", "stand", "stand", "stand", "wall"],
+				"hab": ["bench", "bunk", "galley", "fridge", "med_station", "locker"]}
+	var hab: Array = ["bench", "bunk", "wall", "fridge", "stand", "med_station", "galley"] + stands.slice(1) + lockers
+	if k >= 2:
+		hab += ["bunk", "wall", "fridge"]
+	return {"hab": hab}
+
+## Footprint in tiles [wide, rows], model, solid depth (wu) per fitting.
+const FIT := {
+	"bench": [2, 1, "vx_int_craft_bench"], "wall": [2, 1, "vx_int_weapon_wall"], "galley": [2, 1, "vx_int_galley"],
+	"fridge": [1, 1, "vx_int_fridge_0"], "locker": [1, 1, "vx_int_locker"], "tiny_locker": [1, 1, "vx_int_locker_tiny"],
+	"stand": [1, 1, "vx_int_armour_stand"], "med_station": [1, 1, "vx_int_med_station"], "bunk": [1, 2, "vx_int_bunk"],
+	"med_bed": [1, 2, "vx_int_med_bed"], "jump_seat": [1, 1, "vx_int_jump_seat"], "cell": [2, 2, "vx_int_cell"],
+}
+## What each fitting stores (gear.gd reads these as the ship's capacity).
+const GUNS_PER_WALL := 4
+const FOOD_PER_FRIDGE := 12
+const MEDS_PER_STATION := 8
+const TINY_LOCKER := {"guns": 1, "food": 2, "meds": 2}
+
+func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	hull = key
+	plan = plan_for(h) if not h.is_empty() else "standard"
+	cls = str(h.get("cls", "M"))
+	low_key = plan == "stealth"
 	var sz := size_for(dims)
 	cols = sz.x
 	deck = sz.y
@@ -67,21 +154,40 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40)):
 	var nose := 1 if deck < 9 else 2
 	var bridge := 2 if deck < 9 else 3
 	var rest := deck - nose - bridge
-	var hab := 0
-	if deck >= 9:
-		hab = clampi(rest / 3 + 1, 2, 4)
+	# rooms aft of the bridge, fore to aft: [kind, rows]
+	var rooms: Array = []
+	if plan == "fighter" or deck < 9:
+		rooms = [["hall", rest - 1], ["cargo", 1]] if rest >= 3 else [["hall", rest]]
+	elif plan == "hound":
+		rooms = [["cell", 2], ["hall", rest - 3], ["cargo", 1]] if rest >= 5 else [["hall", rest]]
+	else:
+		var front: Array = []
+		if plan == "med":
+			front = [["med", 3 if rest >= 9 else 2]]
+		elif plan == "dropship":
+			front = [["crew", 3 if rest >= 9 else 2]]
+		var used := 0
+		for f in front:
+			used += int(f[1])
+		var hab := clampi(rest / 2, 3, 5)
+		if plan == "stealth" or plan == "industrial":
+			hab = 3
+		hab = clampi(hab, 1, maxi(1, rest - used - 2))
+		rooms = front + [["hab", hab], ["cargo", maxi(0, rest - used - hab)]]
+	var kinds: Array = []
+	for r in range(nose):
+		kinds.append("nose")
+	for r in range(bridge):
+		kinds.append("bridge")
+	for rm in rooms:
+		for i in range(maxi(0, int(rm[1]))):
+			kinds.append(rm[0])
+	while kinds.size() < deck:
+		kinds.append("cargo")
 	rows.clear()
 	var inset := 1 if cols >= 5 else 0
 	for r in range(deck):
-		var kind := "cargo"
-		if r < nose:
-			kind = "nose"
-		elif r < nose + bridge:
-			kind = "bridge"
-		elif hab == 0:
-			kind = "hall"
-		elif r < nose + bridge + hab:
-			kind = "hab"
+		var kind: String = kinds[r]
 		var narrow := kind == "nose" or kind == "bridge"
 		rows.append([inset if narrow else 0, cols - 1 - (inset if narrow else 0), kind])
 	o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
@@ -123,7 +229,7 @@ func build(_room, fill := 0.5):
 			var nm := "vx_int_ship_floor"
 			if sp[2] == "cargo":
 				nm = "vx_int_ship_cargo"
-			elif (sp[2] == "hab" or sp[2] == "hall") and absf(c + 0.5 - cc) < 0.6:
+			elif sp[2] != "bridge" and absf(c + 0.5 - cc) < 0.6:
 				nm = "vx_int_ship_hall"
 			statics.append([nm, tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
 	var nose_rows := last_row("nose") + 1
@@ -154,9 +260,10 @@ func build(_room, fill := 0.5):
 	solids.append(Rect2(tile(n0[1] + 1, 0) - Vector2(4, 0), Vector2(8, nose_rows * T)))
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(0, 4), Vector2((n0[1] - n0[0] + 1) * T, 14)))
 	# bulkheads with open hatches between bridge / hab / cargo
-	for kind in ["hab", "cargo"]:
-		var r: int = first_row(kind)
-		if r <= 0 or rows[r - 1][2] == kind:
+	for r in range(1, rows.size()):
+		var kind: String = rows[r][2]
+		var prev: String = rows[r - 1][2]
+		if kind == prev or prev == "nose" or kind == "hall" or prev == "hall" or kind == "bridge":
 			continue
 		var sp3: Array = rows[r - 1]
 		var c0: int = maxi(int(sp3[0]), 0)
@@ -164,8 +271,8 @@ func build(_room, fill := 0.5):
 		for c in range(c0, c1 + 1):
 			if absf(c + 0.5 - cc) < 0.6:
 				props.append(["vx_int_bulkhead", tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
-				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(7, 6)))
-				solids.append(Rect2(tile(c + 1, r) - Vector2(7, 3), Vector2(7, 6)))
+				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
+				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
 			else:
 				props.append(["vx_int_hull_ew", tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
@@ -189,42 +296,231 @@ func build(_room, fill := 0.5):
 			props.append(["vx_int_crew_seat", cp, 0.0, DECK_Z, cp.y])
 			solids.append(Rect2(cp - Vector2(8, 7), Vector2(16, 14)))
 	lamps.append(tile(cc, b0 + 1.0))
-	# habitation: crafting bench on the north wall, bunk on the east wall
-	var h0 := first_row("hab")
-	if h0 >= 0:
-		has_bench = true
-		bench_p = tile(1.7 if cols >= 5 else cc, h0 + 0.6)
-		props.append(["vx_int_craft_bench", bench_p, 0.0, DECK_Z, bench_p.y])
-		solids.append(Rect2(bench_p - Vector2(24, 9), Vector2(48, 16)))
-		if cols >= 5 and last_row("hab") - h0 >= 2:
-			var bk := tile(cols - 0.55, h0 + 2.0)
-			props.append(["vx_int_bunk", bk, 0.0, DECK_Z, bk.y + 20.0])
-			solids.append(Rect2(bk - Vector2(11, 23), Vector2(22, 46)))
-		props.append(["vx_int_plant", tile(0.5, last_row("hab") + 0.4), 0.0, DECK_Z, o.y + (last_row("hab") + 0.4) * T])
-		lamps.append(tile(cc, h0 + 2.0))
-	else:
+	# rooms: fittings along both sides of the centre aisle (fittings())
+	var want: Dictionary = fittings(plan, cls)
+	for kind in ["cell", "crew", "med", "hab", "hall"]:
+		var r0 := first_row(kind)
+		if r0 < 0 or not want.has(kind):
+			continue
+		furnish(r0, last_row(kind), want[kind], 1 if kind == "crew" or kind == "hall" else 2)
+		lamps.append(tile(cc, (r0 + last_row(kind)) * 0.5 + 0.5))
+	if not has_bench:
 		# small jets: a fold-down bench by the hatch
 		var hall := maxi(first_row("hall"), b0 + 2)
 		bench_p = tile(cc, mini(hall, deck - 1) + 0.3)
-		has_bench = false
-	# cargo bay: containers stacked along both sides
+	var h0 := first_row("hab")
+	if h0 >= 0 and plan != "industrial" and not low_key:
+		var pp := tile(cc - 0.5, last_row("hab") + 0.85)
+		if not blocked(Rect2(pp - Vector2(5, 5), Vector2(10, 10)), pp):
+			props.append(["vx_int_plant", pp, 0.0, DECK_Z, pp.y])
+	# cargo bay: the hold's crates (refresh_crates), lit down the middle
 	var k0 := first_row("cargo")
 	cargo_p = tile(cc, deck - 1.0)
 	if k0 >= 0:
 		cargo_p = tile(cc, (k0 + deck) * 0.5)
-		var spots: Array = []
-		for r in range(k0, deck - 1):
-			spots.append(Vector2(0.6, r + 0.6))
-			spots.append(Vector2(cols - 0.6, r + 0.6))
-			if cols >= 7:
-				spots.append(Vector2(1.5, r + 0.6))
-				spots.append(Vector2(cols - 1.5, r + 0.6))
-		var n := clampi(int(ceil(fill * spots.size())), 0, spots.size())
-		for i in range(n):
-			var bp := tile(spots[i].x, spots[i].y)
-			props.append(["vx_int_cargo_box" if i % 3 != 2 else "vx_int_cargo_box_small", bp, 0.0, DECK_Z, bp.y])
-			solids.append(Rect2(bp - Vector2(10, 8), Vector2(20, 16)))
 		lamps.append(cargo_p)
+	if _room != null and _room.get("g") != null and _room.g != null and _room.g.get("hold") != null:
+		refresh_crates(_room.g.hold)
+	elif k0 >= 0:
+		_fill_boxes(k0, fill)
+
+## Without the hold module (previews): plain containers by fill.
+func _fill_boxes(k0: int, fill: float):
+	var spots: Array = []
+	for r in range(k0, deck - 1):
+		spots.append(Vector2(0.6, r + 0.6))
+		spots.append(Vector2(cols - 0.6, r + 0.6))
+	var n := clampi(int(ceil(fill * spots.size())), 0, spots.size())
+	for i in range(n):
+		var bp := tile(spots[i].x, spots[i].y)
+		crate_props.append(["vx_int_crate_2x2", bp, 0.0, DECK_Z, bp.y, Color(56.0 / 255.0, 0, 0, 1)])
+
+## Tiles of floor each side of the centre aisle.
+func side_run() -> int:
+	return maxi(1, int(floor(cc - 0.5)))
+
+## Place fittings along both sides of rows r0..r1, `every` rows apart; what
+## doesn't fit is left out. Returns the fittings left over.
+func furnish(r0: int, r1: int, items: Array, every := 2) -> Array:
+	var queue: Array = items.duplicate()
+	var run := side_run()
+	var r := r0
+	while r <= r1 and not queue.is_empty():
+		var hgt := mini(every if every > 1 else 1, r1 - r + 1)
+		for side in [0, 1]:
+			var x := 0
+			var i := 0
+			while i < queue.size():
+				var f: Array = FIT[queue[i]]
+				var w: int = f[0]
+				var rr: int = f[1]
+				# deep fittings stand against the hull so they never wall off
+				# the walkway in front of the others
+				if x + w <= run and rr <= maxi(hgt, 1) and r + rr - 1 <= r1 and (rr == 1 or x == 0):
+					place(str(queue[i]), side, x, r)
+					x += w
+					queue.remove_at(i)
+				else:
+					i += 1
+		r += maxi(1, every)
+	return queue
+
+func place(kind: String, side: int, x: int, r: int):
+	var f: Array = FIT[kind]
+	var w: int = f[0]
+	var rr: int = f[1]
+	var cx := (x + w * 0.5) if side == 0 else (cols - x - w * 0.5)
+	var p := tile(cx, r + (0.4 if rr == 1 else rr * 0.5))
+	var ang := 0.0
+	var model: String = f[2]
+	var half := Vector2(w * T * 0.42, 8.0) if rr == 1 else Vector2(w * T * 0.3, rr * T * 0.47)
+	var order := p.y
+	match kind:
+		"stand", "jump_seat":
+			ang = PI * 0.5 if kind == "stand" else 0.0
+			half = Vector2(7, 6)
+		"cell":
+			half = Vector2(w * T * 0.46, rr * T * 0.45)
+			# the cell is walk-in: only its back and sides are solid
+			solids.append(Rect2(p + Vector2(-half.x, -half.y), Vector2(half.x * 2.0, 6)))
+			solids.append(Rect2(p + Vector2(-half.x, -half.y), Vector2(4, half.y * 2.0)))
+			solids.append(Rect2(p + Vector2(half.x - 4, -half.y), Vector2(4, half.y * 2.0)))
+		"bench":
+			has_bench = true
+			bench_p = p
+		"bunk", "med_bed":
+			order = p.y + 20.0
+	if kind != "cell":
+		solids.append(Rect2(p - half, half * 2.0))
+	if not kind in ["stand", "fridge", "wall"]:
+		props.append([model, p, ang, DECK_Z, order])
+	var e := {"kind": kind, "p": p, "w": w, "use": p + Vector2(0, half.y + 9.0), "ang": ang, "order": order}
+	match kind:
+		"wall":
+			var slots: Array = []
+			for i in range(GUNS_PER_WALL):
+				slots.append(p + Vector2((-12 + i * 8) * V, 3.0))
+			e.slots = slots
+		"cell", "med_bed", "bunk":
+			e.use = p + Vector2(0, half.y + 9.0) if kind != "cell" else p + Vector2(0, half.y * 0.2)
+	storage.append(e)
+
+## Gear capacity of this fit-out: {guns, food, meds, stands}.
+func capacity() -> Dictionary:
+	var out := {"guns": 0, "food": 0, "meds": 0, "stands": 0, "lockers": 0}
+	for e in storage:
+		match str(e.kind):
+			"wall":
+				out.guns += GUNS_PER_WALL
+			"fridge":
+				out.food += FOOD_PER_FRIDGE
+			"med_station":
+				out.meds += MEDS_PER_STATION
+			"stand":
+				out.stands += 1
+			"locker":
+				out.lockers += 1
+			"tiny_locker":
+				out.guns += int(TINY_LOCKER.guns)
+				out.food += int(TINY_LOCKER.food)
+				out.meds += int(TINY_LOCKER.meds)
+				out.lockers += 1
+	return out
+
+func count(kind: String) -> int:
+	var n := 0
+	for e in storage:
+		if str(e.kind) == kind:
+			n += 1
+	return n
+
+## Lay the hold's open crates out on the cargo bay floor: one crate cell is
+## half a tile; each side of the aisle is its own grid; what doesn't fit is
+## stacked a layer up (three layers at most). Only redone when the crates
+## change.
+func refresh_crates(hold):
+	var k0 := first_row("cargo")
+	var lots: Array = hold.lots()
+	var sig := str(lots)
+	if sig == crate_sig:
+		return
+	crate_sig = sig
+	crate_props.clear()
+	crate_solids.clear()
+	if k0 < 0 or lots.is_empty():
+		return
+	var depth := maxi(1, deck - 1 - k0) * 2
+	var run := side_run()
+	var w := run * 2
+	# lots alternate sides of the aisle; what overflows one side tries the
+	# other, then the next layer up
+	var queues: Array = [[], []]
+	for i in range(lots.size()):
+		queues[i % 2].append(lots[i])
+	for layer in range(3):
+		for side in [0, 1]:
+			var left: Array = queues[side]
+			queues[side] = []
+			if left.is_empty():
+				continue
+			var pk: Dictionary = hold.pack(left, w * depth, w)
+			var x0 := 0.0 if side == 0 else float(cols - run)
+			for c in pk.crates:
+				var cxy := Vector2(x0 + (float(c.x) + float(c.w) * 0.5) * 0.5, k0 + (float(c.y) + float(c.h) * 0.5) * 0.5)
+				var bp := tile(cxy.x, cxy.y)
+				var ang := PI * 0.5 if str(c.size) == "1x2" and int(c.w) == 2 else 0.0
+				var lift := DECK_Z + layer * 15.0
+				crate_props.append(["vx_int_crate_" + str(c.size), bp, ang, lift, bp.y + layer * 0.5, Color(float(c.slot) / 255.0, 0, 0, 1)])
+				if layer == 0:
+					var hs := Vector2(float(c.w), float(c.h)) * T * 0.25
+					crate_solids.append(Rect2(bp - hs, hs * 2.0))
+			for c in pk.overflow:
+				(queues[1] if side == 0 else queues[0]).append({"id": c.id, "units": c.units})
+
+## Storage drawn with what is in it: a gun in each filled weapon-wall slot,
+## stored armour (and a helmet) on each stand, the fridge's shelves filled
+## to how much food it holds.
+func draw_storage(v, room):
+	var show := {"guns": [], "armour": [], "helmets": [], "food": 0}
+	var gg = room.get("g") if room != null else null
+	if gg != null and gg.get("gear") != null:
+		show = gg.gear.display()
+	var tint := Color(56.0 / 255.0, 0, 0, 1)
+	var gi := 0
+	var si := 0
+	var food := int(show.food)
+	for e in storage:
+		var vis: bool = room.visible_at(e.p, 80.0, DECK_Z)
+		if not vis:
+			# still count what it holds, so the rest stays in order
+			match str(e.kind):
+				"wall":
+					gi += e.slots.size()
+				"stand":
+					si += 1
+				"fridge":
+					food -= mini(food, FOOD_PER_FRIDGE)
+			continue
+		match str(e.kind):
+			"wall":
+				v.put("vx_int_weapon_wall", e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+				for sp in e.slots:
+					if gi < show.guns.size():
+						v.put("vx_int_gun_" + str(show.guns[gi]), sp, 0.0, 1.0, tint, DECK_Z + 3.0, e.order + 1.0)
+					gi += 1
+			"stand":
+				v.put("vx_int_armour_stand", e.p, e.ang, 1.0, tint, DECK_Z, e.order)
+				if si < show.armour.size():
+					v.put("vx_chr_torso_" + str(show.armour[si]), e.p, e.ang, 1.0, Color(61.0 / 255.0, 0, 0, 1), DECK_Z, e.order + 0.01)
+				if si < show.helmets.size():
+					v.put("vx_chr_helmet_" + str(show.helmets[si]), e.p, e.ang, 1.0, Color(60.0 / 255.0, 0, 0, 1), DECK_Z, e.order + 0.02)
+				si += 1
+			"fridge":
+				var here := mini(food, FOOD_PER_FRIDGE)
+				food -= here
+				var shelves := int(ceil(float(here) * 4.0 / float(FOOD_PER_FRIDGE)))
+				v.put("vx_int_fridge_%d" % clampi(shelves, 0, 4), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+				v.add_light(e.p + Vector2(0, 4), DECK_Z + 20.0, 30.0, Color(0.6, 0.95, 1.0), 0.5)
 
 func engine_cols() -> Array:
 	return [maxf(0.5, ramp_c0 - 1.0), minf(cols - 0.5, ramp_c1 + 2.0)] if cols >= 5 else [-0.3, cols + 0.3]
@@ -245,6 +541,9 @@ func on_deck(p: Vector2) -> bool:
 
 func blocked(box: Rect2, p: Vector2) -> bool:
 	for s in solids:
+		if s.intersects(box):
+			return true
+	for s in crate_solids:
 		if s.intersects(box):
 			return true
 	# the deck's side skirts: a body can't straddle the deck edge, except on
@@ -268,6 +567,9 @@ func near(p: Vector2, seated: bool):
 		return {"kind": "seat", "p": seat_p}
 	if has_bench and p.distance_to(bench_p + Vector2(0, 14)) < 22.0:
 		return {"kind": "bench", "p": bench_p}
+	for e in storage:
+		if str(e.kind) != "bench" and (p.distance_to(e.use) < 18.0 or p.distance_to(e.p) < 28.0):
+			return {"kind": "storage", "what": str(e.kind), "p": e.p}
 	if p.distance_to(cargo_p) < 26.0:
 		return {"kind": "cargo", "p": cargo_p}
 	return null
@@ -282,6 +584,10 @@ func draw_live(v, room):
 	for pr in props:
 		if room.visible_at(pr[1], 80.0, pr[3]):
 			v.put(pr[0], pr[1], pr[2], 1.0, Color(56.0 / 255.0, 0, 0, 1), pr[3], pr[4])
+	for cp in crate_props:
+		if room.visible_at(cp[1], 60.0, cp[3]):
+			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
+	draw_storage(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():
 		v.add_light(tile(ex, deck + 1.6), 12.0, 70.0, Color(1.0, 0.55, 0.25), 0.9)
