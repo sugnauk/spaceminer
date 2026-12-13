@@ -1224,12 +1224,14 @@ func gen_cargo():
 	var tier := int(mission.tier)
 	var n := 1 + cr.randi() % 2 + (1 if bool(mission.get("illegal", false)) else 0)
 	var hauled: Array = mission.get("hauled", []) if mission.get("hauled") is Array else []
-	var used := {}
-	for k in range(n):
-		var ri := cr.randi() % rooms.size()
-		if ri == start_room or used.has(ri):
-			continue
-		used[ri] = true
+	# draw distinct rooms other than the entry, so a wreck always holds at
+	# least one stack when it has a room to spare
+	var free: Array = []
+	for i in range(rooms.size()):
+		if i != start_room:
+			free.append(i)
+	for k in range(mini(n, free.size())):
+		var ri: int = free.pop_at(cr.randi() % free.size())
 		var r: Rect2i = rooms[ri]
 		var p := Vector2((r.position.x + 1.3) * T, (r.end.y - 1.2) * T)
 		var id := ""
