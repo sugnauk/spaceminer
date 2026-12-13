@@ -32,6 +32,7 @@ import numpy as np  # noqa: E402
 import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -378,9 +379,9 @@ MODELS = {
     "vx_int_weapon_wall": build_weapon_wall,
     "vx_int_galley": build_galley,
     "vx_int_med_station": build_med_station,
-    "vx_int_med_bed": build_med_bed,
+    "vx_int_med_bed": KR.finished(build_med_bed, seed=39, dapple=0.15, nick=0.03, shade=0.5),
     "vx_int_cell": build_cell,
-    "vx_int_jump_seat": build_jump_seat,
+    "vx_int_jump_seat": KR.finished(build_jump_seat, seed=40, dapple=0.18, nick=0.04, shade=0.5),
 }
 for _f in range(5):
     MODELS["vx_int_fridge_%d" % _f] = (lambda f=_f: build_fridge(f))

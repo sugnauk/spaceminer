@@ -62,11 +62,37 @@ TONE = {
     "floor": ("floor2", "floor3"),
     "floor2": ("dark", "floor"),
     "floor3": ("floor", "steel2"),
+    # v0.35 furniture fabrics, timber and character materials
+    "ochre": ("ochre2", "opt_yellow2"),
+    "atlas_cream": ("atlas_cream2", "ivory"),
+    "atlas_cream2": ("ochre2", "atlas_cream"),
+    "war_red": ("war_red2", "red"),
+    "war_red2": ("red_dark", "war_red"),
+    "red": ("red2", "war_red"),
+    "red2": ("red_dark", "red"),
+    "red_dark": ("umbra_black", "red2"),
+    "teal": ("teal2", "helix_cyan"),
+    "teal2": ("corv_navy", "teal"),
+    "corv_gold": ("corv_gold2", "gold2"),
+    "corv_gold2": ("ochre2", "corv_gold"),
+    "opt_yellow": ("opt_yellow2", "corv_gold"),
+    "opt_yellow2": ("ochre2", "opt_yellow"),
+    "umbra_black": ("umbra_black2", "dark"),
+    "umbra_black2": ("umbra_black", "dark"),
+    "helix_white": ("helix_white2", "white"),
+    "helix_white2": ("white2", "helix_white"),
+    "blue": ("blue2", "teal"),
+    "blue2": ("corv_navy2", "blue"),
 }
+# livery (colour slot) shades: orange is the slot colour, orange2 the same
+# colour at 74% (the shader swaps both), so dapple stays in the wearer's or
+# owner's colour
+LIVERY = {"orange": ("orange2", "orange"), "orange2": ("orange2", "orange")}
 # floor_tile(): the metallic deck tones become matte floor plating (a lit
 # metallic top reads as a bright sheet under the station lamps)
 FLOOR_MAP = {"deck": "floor", "deck2": "floor2", "gunmetal2": "floor2", "gunmetal": "floor3", "steel2": "floor3"}
 _TONE_ID = {M[k]: (M[a], M[b]) for k, (a, b) in TONE.items()}
+_LIV_ID = {M[k]: (M[a], M[b]) for k, (a, b) in LIVERY.items()}
 # never chip, bump or recolour these (lights, screens, livery, hazard paint)
 KEEP = {M[k] for k in ("window", "window_dim", "cyan", "cyan_dim", "teal_glow", "teal_glow_dim", "lamp_white",
                        "lamp_amber", "lamp_red", "lamp_green", "lamp_blue", "orange", "orange2", "hazard",
@@ -212,6 +238,117 @@ def wrap(build, seed=1, grow_by=1, **kw):
         if grow_by:
             grow(m, grow_by)
         return roughen(m, seed=seed, **kw)
+    b.__doc__ = build.__doc__
+    return b
+
+
+# ------------------------------------------------------- props and people
+# finish(): the whole-surface version of roughen() for pieces that stand up
+# and turn (furniture, people, outfits). The plants read as solid 3D voxels
+# because their surface is never one flat colour and their corners are
+# never clean; this gives every other piece the same.
+
+_N6 = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+
+
+def _exposed(g):
+    """Per voxel: how many of its six faces touch air (0 for empty)."""
+    occ = g != 0
+    pad = np.pad(occ, 1)
+    n = np.zeros(g.shape, np.int8)
+    sx, sy, sz = g.shape
+    for (a, b, c) in _N6:
+        n += ~pad[1 + a:1 + a + sx, 1 + b:1 + b + sy, 1 + c:1 + c + sz]
+    n[~occ] = 0
+    return n
+
+
+def finish(m, seed=1, dapple=0.2, light=0.35, nick=0.0, livery=0.0, shade=0.0, keep=(), grain=0.0, bump=0.0, zmin=2):
+    """Texture every visible surface of m (all faces: these pieces turn).
+
+    dapple: share of surface voxels moved a shade darker or lighter (TONE)
+    light:  share of that dapple that goes lighter
+    nick:   share of outer corner voxels knocked off (uneven silhouette);
+            only voxels with three or more open faces and enough solid
+            neighbours to stay attached
+    livery: dapple rate for the colour slot (orange / orange2)
+    shade:  the bottom rows of every material run a shade darker (form
+            shading under seats, cushions, folds) with this probability
+    keep:   extra materials never touched (e.g. a face's eyes)
+    grain:  timber grain: rusty / ochre2 / rust2 streaks along x
+    bump:   share of side-facing surface voxels that push one voxel out
+            sideways (folds, pouches, dents: an uneven silhouette); not
+            below zmin, so feet still stand on the floor
+    """
+    rnd = np.random.RandomState(seed)
+    keep_ids = set(KEEP) | {M[k] for k in keep}
+    keep_ids -= {M["orange"], M["orange2"]} if livery > 0 else set()
+    g = m.g
+    exp = _exposed(g)
+    ii, jj, kk = np.nonzero(exp)
+    r = rnd.rand(len(ii))
+    wood = {M["rusty"], M["ochre2"], M["rust2"], M["ochre"]}
+    for t, (i, j, k) in enumerate(zip(ii, jj, kk)):
+        mat = int(g[i, j, k])
+        if mat in keep_ids:
+            continue
+        liv = _LIV_ID.get(mat)
+        if liv is not None:
+            if r[t] < livery:
+                g[i, j, k] = liv[0] if rnd.rand() < 0.7 else liv[1]
+            continue
+        if grain and mat in wood and ((j * 7 + k * 3 + (i // 5)) % 4 == 0) and rnd.rand() < grain:
+            g[i, j, k] = _tone(mat, dark=True)
+            continue
+        if r[t] < dapple:
+            g[i, j, k] = _tone(mat, dark=rnd.rand() >= light)
+    if bump > 0:
+        exp = _exposed(g)
+        sx, sy, sz = g.shape
+        side = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        src = np.nonzero(exp)
+        rb = rnd.rand(len(src[0]))
+        for t, (i, j, k) in enumerate(zip(*src)):
+            if rb[t] >= bump or k < zmin:
+                continue
+            mat = int(g[i, j, k])
+            if mat in keep_ids and mat not in _LIV_ID:
+                continue
+            di, dj = side[rnd.randint(4)]
+            a, b = i + di, j + dj
+            if 0 <= a < sx and 0 <= b < sy and g[a, b, k] == 0:
+                liv = _LIV_ID.get(mat)
+                g[a, b, k] = (liv[0] if liv else _tone(mat, dark=True)) if rnd.rand() < 0.5 else mat
+    if shade > 0:
+        # the lowest voxel of each run of one material (looking down z) a
+        # shade darker: undersides of cushions, slats and folds
+        below = np.zeros(g.shape, bool)
+        below[:, :, 1:] = (g[:, :, 1:] != g[:, :, :-1])
+        below[:, :, 0] = False
+        sel = below & (g != 0) & (exp > 0) & (rnd.rand(*g.shape) < shade)
+        for (i, j, k) in zip(*np.nonzero(sel)):
+            mat = int(g[i, j, k])
+            if mat not in keep_ids and mat not in _LIV_ID:
+                g[i, j, k] = _tone(mat, dark=True)
+    if nick > 0:
+        exp = _exposed(g)
+        occ = np.pad(g != 0, 1)
+        sx, sy, sz = g.shape
+        nb = np.zeros(g.shape, np.int8)
+        for (a, b, c) in _N6:
+            nb += occ[1 + a:1 + a + sx, 1 + b:1 + b + sy, 1 + c:1 + c + sz]
+        cand = (exp >= 3) & (nb >= 3)
+        cand[:, :, 0] = False                       # keep what stands on the floor
+        for (i, j, k) in zip(*np.nonzero(cand & (rnd.rand(*g.shape) < nick))):
+            if int(g[i, j, k]) not in keep_ids and int(g[i, j, k]) not in _LIV_ID:
+                g[i, j, k] = 0
+    return m
+
+
+def finished(build, seed=1, **kw):
+    """A builder that builds then finish()es."""
+    def b():
+        return finish(build(), seed=seed, **kw)
     b.__doc__ = build.__doc__
     return b
 

@@ -496,7 +496,7 @@ MODELS = {
     "vx_int_mission_board": build_mission_board,
     "vx_int_showroom_gate": build_showroom_gate,
     "vx_int_lift_floor": build_lift_floor,
-    "vx_chr_body_sit": build_body_sit,
+    "vx_chr_body_sit": C._finish_person(build_body_sit, seed=77),
     "vx_int_service_bay": build_service_bay,
     "vx_int_food_bowl": build_food_bowl,
     "vx_int_food_cup": build_food_cup,
