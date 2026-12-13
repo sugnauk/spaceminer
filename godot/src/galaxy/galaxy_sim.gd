@@ -98,7 +98,6 @@ func step(dt: float):
 	if strat_acc >= STRAT_DT:
 		strategy(strat_acc)
 		strat_acc = 0.0
-	g.galaxy.step_probes(dt)
 
 ## Level 1: the real per-world simulation, throttled, nothing drawn.
 func step_nearby(sdt: float):
@@ -519,7 +518,6 @@ func offline(seconds: float) -> Dictionary:
 	var dt := seconds / maxf(1.0, steps)
 	for i in range(steps):
 		strategy(dt, true)
-	g.galaxy.step_probes(seconds)
 	var changes: Array = []
 	for k in gs().owner:
 		var now := str(gs().owner[k])
