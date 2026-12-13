@@ -14,7 +14,7 @@ Open `project.godot` in Godot 4.8 and run the main scene. GitHub Actions compile
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint (autopilot engages); Q resumes |
 | Tab | Wristlink: every app (Home, Contracts, Map, Inventory, Ship, Corp, Standing, Market, Craft, Records); 1-0 jump to an app, Q / E step through the tabs |
-| M · I · J · F4 | Map · Inventory · Contracts · Records |
+| M · I · J · F4 | Map (on foot: the Area floor plan, click to set a route for the minimap) · Inventory · Contracts · Records |
 | U B N T K H C Y L Z G | Deep links into the Wristlink: Loadout, Hangar, Fleet, Research, Market, Standing, Colonies, Goals, Racing, Space board, Galaxy |
 | X | Craft app (crafting itself happens at a bench) |
 | O | Logistics overlay with bottleneck diagnosis |

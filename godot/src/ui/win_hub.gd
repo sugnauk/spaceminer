@@ -239,10 +239,12 @@ func target(t: String) -> String:
 			r = map_page()
 	return r
 
-## M opens the map at its most useful level: Local in flight, the system
-## you're in on foot (Station and Ship levels arrive in v0.29).
+## M opens the map at its most useful level: Local in flight; on foot the
+## floor plan of where you are (v0.55 Area), or the system you're in.
 func map_page() -> String:
-	return "system" if g.controls.on_foot() else "local"
+	if g.controls.on_foot():
+		return "area" if g.get("area_map") != null and g.area_map.available() else "system"
+	return "local"
 
 ## Open an app where you left it (its first page the first time).
 func open_app(id: String):
