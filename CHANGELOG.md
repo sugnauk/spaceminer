@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.42.2 (2026-12-13)
+
+- A steeper, more top-down view so you can see what is going on: on foot (stations, shops, hangars, home base and derelict combat) the camera goes from 55° to 42°, and in flight and space combat from 40° to 28° at the default zoom (42° zoomed in, 12° zoomed out). Zoom still works everywhere.
+- Fix: a derelict could sometimes have no cargo to haul.
+
 ## v0.42.1 (2026-12-13)
 
 - Zoom the camera in and out on foot in stations, hangars, ship interiors, your home base and derelicts: mouse wheel, pinch on touch or a trackpad, or the stick clicks on a controller. In derelicts the wheel still changes weapon, so zoom there with a pinch or the controller.
