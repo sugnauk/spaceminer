@@ -226,6 +226,8 @@ func equip(slot: String, i: int) -> bool:
 		owned.append(i)
 	var old := int(g.S.equipment[slot])
 	g.S.equipment[slot] = i
+	if g.get("sites") != null:
+		g.sites.capitals.makes.clear_fit(slot)     # a shop fit replaces a local make
 	g.ship.compute()
 	if g.total(g.S.cargo) > int(g.ship.st.cap):
 		g.S.equipment[slot] = old

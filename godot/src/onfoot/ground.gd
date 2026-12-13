@@ -68,8 +68,8 @@ const ELITE_NEED := 3
 ## (src/planets/surface.gd), doing the job and taking off again.
 const SURFACE_MINUTES := 2.0
 const SURFACE_TYPES := {
-	"clear": {"name": "Clear the camp", "desc": "%s have dug in at %s on %s. Land and clear them out.", "kinds": ["camp", "ore"], "pay": 1.0},
-	"bounty": {"name": "Ground bounty", "desc": "%s is holed up with %s at %s on %s. Land and take them down.", "kinds": ["camp"], "pay": 1.3},
+	"clear": {"name": "Clear the camp", "desc": "%s have dug in at %s on %s. Land and clear them out.", "kinds": ["camp", "ore", "cave", "bunker"], "pay": 1.0},
+	"bounty": {"name": "Ground bounty", "desc": "%s is holed up with %s at %s on %s. Land and take them down.", "kinds": ["camp", "bunker"], "pay": 1.3},
 	"rescue": {"name": "Crash rescue", "desc": "Survivors are trapped at %s on %s, with %s closing in. Walk them back to your ship.", "kinds": ["crash"], "pay": 1.15},
 	"salvage": {"name": "Salvage the crash", "desc": "The owners want the black box and two parts cut from the wreck at %s on %s. %s are picking it over.", "kinds": ["crash"], "pay": 1.1},
 }

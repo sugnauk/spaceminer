@@ -201,7 +201,7 @@ func draw(d, wi: int):
 			var held := str(s.owner) != "" and not mine
 			var name := "SECTOR %d  %s" % [k + 1, "HOME" if bool(s.home) else ("YOURS" if mine else (str(g.factions.def(str(s.owner)).short).to_upper() if held else "OPEN"))]
 			var fs := maxi(16, int(roundf(13.0 * px)))
-			ci.draw_string(d.font(), tag - Vector2(name.length() * fs * 0.3, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 0.95))
+			ci.draw_string(d.font(), tag - Vector2(d.font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 0.95))
 		if mine and not bool(s.home) and not voxel_ok("vx_struct_beacon"):
 			draw_beacon(d, wi, k, px)
 

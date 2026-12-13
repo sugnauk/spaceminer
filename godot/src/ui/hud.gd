@@ -574,6 +574,12 @@ func update_tracker():
 				var pr: Array = p
 				rows.append([pr[0], str(pr[1]), str(pr[2]) if pr.size() > 2 else "", str(pr[3]) if pr.size() > 3 else ""])
 				pinned.append(str(pr[1]))
+	# v0.55: the tracked job (mission_marks.gd), the one the maps point at
+	var tm = g.get("marks")
+	var tr: Dictionary = tm.tracked() if tm != null else {}
+	if not tr.is_empty() and rows.size() < 3 and not pinned.has(str(tr.title)):
+		rows.append([tm.MISSION, str(tr.title), tm.where_text(tr), "Tracked on your maps"])
+		pinned.append(str(tr.title))
 	if not jobs.is_empty() and rows.size() < 3 and not pinned.has(str(jobs[0].get("text", "Job"))):
 		rows.append([ui.C_GOLD, str(jobs[0].get("text", "Job")), g.jobs.where_text(jobs[0]), ""])
 	var gl = g.get("goals")
@@ -592,6 +598,8 @@ func update_tracker():
 	for o in jobs.slice(1):
 		if rows.size() >= 2:
 			break
+		if pinned.has(str(o.get("text", "Job"))):
+			continue
 		rows.append([ui.C_GOLD, str(o.get("text", "Job")), g.jobs.where_text(o), ""])
 	var eg = g.get("endgame")
 	if eg != null and rows.size() < 3:

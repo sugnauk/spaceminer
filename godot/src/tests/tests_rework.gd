@@ -3688,6 +3688,10 @@ func test_guided_start():
 		ex.node.leave()
 	var keep_sites = g.db.data.SITES
 	g.db.data.SITES = []
+	# generated sites too (cities, outposts and the wild sites of v0.57)
+	var gen_key := "%d:%d" % [int(g.db.galaxy_seed), g.db.systems.size()]
+	var keep_gen = g.sites.capitals.sites()
+	g.sites.capitals.cache[gen_key] = []
 	gs.set_step("kill")
 	gs.st().rung0 = g.ladder.done(0) - 1    # as if the drone just went down
 	gs.check(0.1)
@@ -3698,6 +3702,7 @@ func test_guided_start():
 	gs.check(0.1)
 	ok(gs.step() == "dock", "guided: finishing the derelict moves on to docking")
 	g.db.data.SITES = keep_sites
+	g.sites.capitals.cache[gen_key] = keep_gen
 	gs.finish(true)
 	leave_home_base()
 	# abandoning the contract posts it again; skipping mid-way keeps your pick
