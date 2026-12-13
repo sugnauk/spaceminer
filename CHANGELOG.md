@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.26.1 (2026-12-13)
+
+- Big battles run smoothly again: warship engine trails and weapon beams no longer flood the game with errors every frame, and they now actually show.
+- Stations, hangars, the sales hall and your home base are far lighter on the graphics card: people, pillars and props no longer shade a huge empty square around themselves.
+- The game starts faster: test code and the sales hall are no longer compiled at every start-up.
+- Smaller web download: unused art and test code are left out of the exported builds.
+- Flight with a full asteroid belt on screen takes less time per frame.
+
 ## v0.26.0 (2026-12-13)
 
 - Rewards now rise with the ship you fly: a basic combat contract pays about 3,000 CR, mid-game missions 20,000 to 80,000 CR and the hardest space and on-foot work 150,000 to 400,000 CR.
