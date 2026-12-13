@@ -132,6 +132,7 @@ func setup(game, o := {}):
 	if s != null:
 		ship_len = float(s.w) * Voxel.VOXEL * mscale
 	_layout()
+	_hd_planet()
 	match phase:
 		"ascent":
 			_start("lift")
@@ -145,6 +146,34 @@ func setup(game, o := {}):
 	if str(o.get("dev_stage", "")) != "":
 		dev_stage(str(o.dev_stage), maxf(float(o.get("dev_t", 0.0)), 0.0), float(o.get("dev_t", -1.0)) >= 0.0)
 	_process(0.0)
+
+## Hand the orbital HD planet (the baked atlases the planet view shows) to
+## the descent sky, so the far ground and cloud deck are the same world you
+## saw from orbit. Only for a planet with an atmosphere that is baked now.
+var hd_done := false
+
+func _hd_planet():
+	var pv = g.get("planet_view")
+	if hd_done or airless or pv == null or pv.get("hd") == null or not pv.hd_look():
+		return
+	var tx: Array = pv.hd.textures
+	if tx.size() < 3:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(site.get("seed", 7))
+	# the site somewhere in the temperate band, east and north along the surface
+	var lat := rng.randf_range(-0.45, 0.45)
+	var lon := rng.randf() * TAU
+	var up := Vector3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon))
+	var east := Vector3(0, 1, 0).cross(up).normalized()
+	var north := up.cross(east)
+	sky_mat.set_shader_parameter("hd_surf", tx[0])
+	sky_mat.set_shader_parameter("hd_misc", tx[2])
+	sky_mat.set_shader_parameter("hd_F", float(pv.hd.face))
+	sky_mat.set_shader_parameter("hd_G", float(pv.hd.GUTTER))
+	sky_mat.set_shader_parameter("hd_basis", Basis(east, north, up))
+	sky_mat.set_shader_parameter("hd_on", 1.0)
+	hd_done = true
 
 # ------------------------------------------------------------------ nodes
 
@@ -411,6 +440,8 @@ func _process(dt: float):
 	if g == null:
 		return
 	clock += dt
+	if not hd_done and int(clock * 4.0) != int((clock - dt) * 4.0):
+		_hd_planet()          # the planet may still be baking on arrival
 	if freeze:
 		dt = 0.0
 	st_t += dt

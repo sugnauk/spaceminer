@@ -300,13 +300,69 @@ const ICONS := {
 
 static var _icon_cache := {}
 
-## Icon texture by name, scaled up by an integer factor with crisp pixels.
+## Icon texture by name at 12 * scale points. The 12x12 grids in ICONS are
+## only the design: each is turned into a vector drawing (rounded, merged
+## blocks with a lit gradient, a soft glow and a drop shadow) and rasterised
+## as an SVG at whatever resolution the screen needs, so icons stay sharp and
+## smooth at any UI scale instead of showing as pixel art.
 ## tint replaces the accent pixels (faction or vendor colour).
 static func icon(name: String, tint: Color = ACCENT, scale := 1) -> Texture2D:
 	var key := "%s%s%d" % [name, tint.to_html(), scale]
 	if _icon_cache.has(key):
 		return _icon_cache[key]
-	var rows: Array = ICONS.get(name, ICONS["alert"])
+	var svg := icon_svg(ICONS.get(name, ICONS["alert"]), tint, 12 * maxi(1, scale))
+	var tex: Texture2D = DPITexture.create_from_string(svg)
+	if tex == null or tex.get_width() <= 0:
+		tex = _pixel_icon(ICONS.get(name, ICONS["alert"]), tint, scale)
+	_icon_cache[key] = tex
+	return tex
+
+## The SVG drawing of a 12x12 icon grid, px points square.
+static func icon_svg(rows: Array, tint: Color, px: int) -> String:
+	var pal := {"G": Color("#5d6a7e"), "O": tint, "C": CYAN, "W": WHITE}
+	var lit := func(x: int, y: int) -> String:
+		if x < 0 or y < 0 or x > 11 or y > 11:
+			return ""
+		var ch := String(rows[y])[x]
+		return ch if pal.has(ch) else ""
+	var out := PackedStringArray()
+	out.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 12 12"><defs>' % [px, px])
+	for ch in pal:
+		var c: Color = pal[ch]
+		out.append('<linearGradient id="g%s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient>' % [ch, c.lightened(0.25).to_html(false), c.darkened(0.3).to_html(false)])
+	out.append('</defs>')
+	# glow, then shadow, then each colour as merged rounded blocks
+	var glow := PackedStringArray()
+	var shadow := PackedStringArray()
+	for y in range(12):
+		for x in range(12):
+			if lit.call(x, y) != "":
+				glow.append('<circle cx="%.2f" cy="%.2f" r="1.15"/>' % [x + 0.5, y + 0.5])
+				shadow.append('<rect x="%.2f" y="%.2f" width="1" height="1" rx="0.42"/>' % [x + 0.18, y + 0.22])
+	out.append('<g fill="#%s" fill-opacity="0.07">%s</g>' % [tint.to_html(false), "".join(glow)])
+	out.append('<g fill="#000000" fill-opacity="0.35">%s</g>' % "".join(shadow))
+	for ch in ["G", "O", "C", "W"]:
+		var parts := PackedStringArray()
+		for y in range(12):
+			for x in range(12):
+				if lit.call(x, y) != ch:
+					continue
+				parts.append('<rect x="%d" y="%d" width="1" height="1" rx="0.42"/>' % [x, y])
+				var r: bool = lit.call(x + 1, y) == ch
+				var d: bool = lit.call(x, y + 1) == ch
+				if r:
+					parts.append('<rect x="%.2f" y="%d" width="1" height="1"/>' % [x + 0.5, y])
+				if d:
+					parts.append('<rect x="%d" y="%.2f" width="1" height="1"/>' % [x, y + 0.5])
+				if r and d and lit.call(x + 1, y + 1) == ch:
+					parts.append('<rect x="%.2f" y="%.2f" width="1" height="1"/>' % [x + 0.5, y + 0.5])
+		if not parts.is_empty():
+			out.append('<g fill="url(#g%s)">%s</g>' % [ch, "".join(parts)])
+	out.append('</svg>')
+	return "".join(out)
+
+## The old pixel icon, only if SVG rasterising is unavailable.
+static func _pixel_icon(rows: Array, tint: Color, scale: int) -> Texture2D:
 	var pal := {"W": WHITE, "O": tint, "G": Color("#5d6a7e"), "C": CYAN}
 	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -319,9 +375,7 @@ static func icon(name: String, tint: Color = ACCENT, scale := 1) -> Texture2D:
 	if scale > 1:
 		img.resize(12 * scale, 12 * scale, Image.INTERPOLATE_NEAREST)
 		img = _halo(img, tint, scale)
-	var tex := ImageTexture.create_from_image(img)
-	_icon_cache[key] = tex
-	return tex
+	return ImageTexture.create_from_image(img)
 
 ## Soft neon halo around an icon's lit pixels (same canvas size).
 static func _halo(src: Image, tint: Color, r: int) -> Image:
@@ -345,11 +399,11 @@ static func _halo(src: Image, tint: Color, r: int) -> Image:
 				out.set_pixel(x, y, Color(tint.r, tint.g, tint.b, best * 0.45))
 	return out
 
-## Icon as a pixel-crisp control at an integer scale.
+## Icon as a control at 12 * scale points.
 static func icon_rect(name: String, scale := 2, tint: Color = ACCENT) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = icon(name, tint)
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture = icon(name, tint, scale)
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2(12 * scale, 12 * scale)
