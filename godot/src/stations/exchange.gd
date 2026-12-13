@@ -31,6 +31,7 @@ extends Node2D
 ## the mezzanine edge and stairs, 11..33 the atrium.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
@@ -947,19 +948,20 @@ func _process(dt: float):
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
 	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 and fade <= 0.0 else focus
-	var hw := vs.x * 0.5 / ZOOM
-	var hh := vs.y * 0.5 / (ZOOM * sy)
+	var z := ZOOM * FootZoom.tick(dt)
+	var hw := vs.x * 0.5 / z
+	var hh := vs.y * 0.5 / (z * sy)
 	var w := floor_w(fl) * T
 	var o := oy(fl)
 	cam.x = clampf(cam.x, minf(hw - 30.0, w * 0.5), maxf(w - hw + 30.0, w * 0.5))
 	cam.y = clampf(cam.y, o + hh - 110.0, maxf(o + H * T - hh + 40.0, o + hh - 110.0))
-	world.scale = Vector2(ZOOM, ZOOM * sy)
+	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	bg.position = Vector2.ZERO
 	vox.view_tan = vt
-	if world.scale != baked_scale:
+	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for b in bakes:
 			b.bake(world.scale, vt)
@@ -1059,6 +1061,9 @@ func _unhandled_input(e: InputEvent):
 	if g == null or leaving or modal != null:
 		return
 	if g.controls.ui_captures(e):
+		return
+	if FootZoom.handle(e):
+		get_viewport().set_input_as_handled()
 		return
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()

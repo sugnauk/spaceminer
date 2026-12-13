@@ -7,6 +7,10 @@ extends Control
 ## Right side:  MINE, BOOST, DROP (unload) are held; HOME and the small
 ##              buttons under the minimap are tapped.
 ## Free area:   tap to set a waypoint, pinch with two fingers to zoom.
+##              On foot the pinch and + / - zoom the walking camera instead
+##              (src/onfoot/foot_zoom.gd).
+
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 
 var g
 var fingers := {}          # index -> {kind, id, start, pos, t}
@@ -115,7 +119,7 @@ func drag(i: int, pos: Vector2):
 		if free.size() >= 2:
 			var dist: float = free[0].pos.distance_to(free[1].pos)
 			if pinch_dist > 0.0:
-				g.zoom_target = clampf(g.zoom_target * dist / pinch_dist, 0.08, 2.4)
+				zoom_by(dist / pinch_dist)
 			pinch_dist = dist
 	queue_redraw()
 
@@ -190,9 +194,16 @@ func tap(id: String):
 		"map": g.ui.toggle("galaxy")
 		"menu": g.ui.escape()
 		"overlay": g.overlay = not g.overlay
-		"zoom_in": g.zoom_target = clampf(g.zoom_target * 1.25, 0.08, 2.4)
-		"zoom_out": g.zoom_target = clampf(g.zoom_target / 1.25, 0.08, 2.4)
+		"zoom_in": zoom_by(1.25)
+		"zoom_out": zoom_by(1.0 / 1.25)
 		"full": g.toggle_fullscreen()
+
+## Pinch and the + / - buttons: the flight camera, or the walking one on foot.
+func zoom_by(f: float):
+	if g.controls != null and g.controls.on_foot():
+		FootZoom.step(f)
+	else:
+		g.zoom_target = clampf(g.zoom_target * f, 0.08, 2.4)
 
 func is_held(id: String) -> bool:
 	for k in fingers:
