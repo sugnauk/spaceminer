@@ -218,6 +218,13 @@ func step(dt: float, unload: bool):
 			_arrive(t)
 	var h := hauler(wi)
 	if h.is_empty():
+		# a mining contract here supplies a hauler and crew
+		if not has_hub(wi):
+			for j in g.plots.st().jobs:
+				if int(j.wi) == wi and not j.get("hauled", false):
+					j.hauled = true
+					call_hauler(true)
+					break
 		return
 	if float(h.hp) <= 0.0:
 		return

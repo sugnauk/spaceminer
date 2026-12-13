@@ -891,7 +891,8 @@ func refresh_hud():
 	var claim: bool = pl.claim_pending()
 	set_bar("hull", g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()), ("CLAIM %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp())))
 	set_bar("shield", (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max()), "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
-	pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "")
+	var ht: String = g.base.hud_text()
+	pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "") + (("\n" + ht) if ht != "" else "")
 	var lt: Array = []
 	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text()]:
 		if t_ != "":

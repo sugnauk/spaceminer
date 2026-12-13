@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base]
 
 func run_all():
 	for s in suites():
@@ -968,3 +968,52 @@ func test_pirate():
 	g.merchant.st().hold = {}
 	g.contraband.st().hold = {}
 	g.contraband.st().hidden = {}
+
+# ------------------------------------------------------------- v0.23 base
+
+func test_base():
+	var bs = g.base
+	ok(not bs.chosen() and bs.base_wi() == 0, "a new game has no base chosen yet (Terra by default)")
+	ok(bs.hub_kind(0) == "hub", "your base has your hub")
+	ok(bs.hub_kind(1) == "none", "another planet of your home system has open space at the centre")
+	var sp: int = g.universe.station_planet(1)
+	ok(bs.hub_kind(sp) == "station", "another system's capital has a trade station, not a base")
+	g.rocks.ensure(1)
+	var d: Dictionary = g.fleet.dropoff(g.S.worlds[1], Vector2(0, 40))
+	ok(str(d.key) == "none" and not g.industry.in_drop_zone(d, Vector2(0, 40)), "no ore drop where you have no base")
+	# remote hauling
+	g.travel(1)
+	g.S.credits = 50000.0
+	ok(bs.hauler_lock() == "", "a hauler can be rented away from your base")
+	ok(bs.call_hauler(false) and not bs.hauler().is_empty(), "renting brings a hauler and crew")
+	ok(float(g.S.credits) == 50000.0 - bs.rent_cost(), "renting costs credits")
+	var h: Dictionary = bs.hauler()
+	g.S.cargo[1] = 40
+	h.p = g.S.player + Vector2(30, 0)
+	bs.step(0.1, true)
+	ok(bs.hold_n(h) == 40 and g.total(g.S.cargo) == 0, "pressing F by the hauler tips your hold into it")
+	bs.send_home(h)
+	for i in range(400):
+		bs.step(0.25, false)
+		if bs.hauler().is_empty():
+			break
+	ok(bs.hauler().is_empty() and bs.st().trips.size() == 1, "the hauler jumps out with the load")
+	var before: int = int(bs.st().delivered)
+	for i in range(100):
+		bs.step(1.0, false)
+	ok(int(bs.st().delivered) == before + 40 and bs.st().trips.is_empty(), "the ore reaches your base")
+	# a contract supplies one
+	g.plots.st().jobs.append({"id": 999, "wi": 1, "k": 0, "n": 50, "pay": 100.0, "got": 0})
+	var cr := float(g.S.credits)
+	bs.step(0.1, false)
+	ok(not bs.hauler().is_empty() and bs.hauler().supplied and float(g.S.credits) == cr, "a mining contract supplies a hauler for free")
+	# losing it
+	var lost0: int = int(bs.st().lost)
+	g.combat.destroy(1, bs.hauler())
+	ok(int(bs.st().lost) == lost0 + 1, "a destroyed hauler loses its load")
+	# choosing another base
+	ok(bs.choose(1), "a base can be set up in another system")
+	var gw: int = int(g.db.systems[2].first)
+	ok(bs.base_wi() == gw and int(g.S.current) == gw and bs.chosen(), "choosing a base moves you there (%d %d %d)" % [bs.base_wi(), int(g.S.current), gw])
+	ok(bs.has_hub(gw) and not bs.has_hub(0), "the new base has your hub; Terra no longer does")
+	ok(int(g.pilot.st().med_wi) == gw, "the med bay is at your base")
