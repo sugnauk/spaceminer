@@ -4689,7 +4689,7 @@ func test_photo_mode():
 		ok(room.process_mode == Node.PROCESS_MODE_DISABLED and g.paused and not room.panel.visible, "the scene freezes and its own panel hides")
 		p.move_camera(Vector2(-300, 200), 1.5)
 		ok(room.world.position != wpos and room.view_rect != vr and room.player.p == pp, "the free camera moves the view, not you")
-		ok(is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x), "zooming keeps the 65 degree camera")
+		ok(is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x), "zooming keeps the on-foot camera angle")
 		p.toggle_hide()
 		ok(p.hiding_self() and str(p.w.hide.text).begins_with("Show yourself"), "you can hide your character")
 		p._rebake(room, room.world.scale)
