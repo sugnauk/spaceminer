@@ -5,6 +5,7 @@ extends Control
 
 var g
 var t := 0.0
+var inner: Control     # the map contents, clipped to the disc this node draws
 
 const ROLE_COL := {"miner": "#76e4ca", "collector": "#6fbcff", "robot": "#f6a573", "transport": "#e1cf82", "minehauler": "#bc9ef9",
 	"capital": "#f48389", "refiner": "#f3b778", "platform": "#b8f0ff"}
@@ -14,12 +15,20 @@ func _init(game):
 	custom_minimum_size = Vector2(176, 176)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Minimap: click to set a waypoint (autopilot). Q resumes autopilot."
+	# everything inside is clipped to the smooth disc drawn in _draw
+	clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	inner = Control.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.draw.connect(_draw_inner)
+	add_child(inner)
 
 func _process(dt):
 	t += dt
 	if t > 0.1:
 		t = 0.0
 		queue_redraw()
+		inner.queue_redraw()
 
 func scale_f() -> float:
 	# the map shows the station's stretch of ring: about the band width around it
@@ -42,40 +51,40 @@ func inside(p: Vector2) -> bool:
 	return p.distance_to(size * 0.5) < size.x * 0.5 - 5.0
 
 func _draw():
+	var c := size * 0.5
+	var R := size.x * 0.5 - 2.0
+	draw_circle(c, R, Color(0.04, 0.055, 0.08, 0.92), true, -1.0, true)
+	draw_arc(c, R, 0, TAU, 64, Color("#4b5768"), 2.0, true)
+	# orange bezel ticks at the cardinal points, like the concept sheet gauges
+	for k in range(4):
+		var ang := k * PI / 2.0 - PI / 4.0
+		draw_arc(c, R - 0.5, ang - 0.12, ang + 0.12, 8, Color("#f39a2b"), 3.0, true)
+
+## The map itself, clipped to the disc: smooth planet and ring band, a soft
+## asteroid heat map, and anti-aliased markers.
+func _draw_inner():
+	var ci: Control = inner
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	var c := size * 0.5
 	var R := size.x * 0.5 - 2.0
-	draw_circle(c, R, Color(0.04, 0.055, 0.08, 0.92))
-	draw_arc(c, R, 0, TAU, 48, Color("#3d4859"), 2.0)
 	var magnetic: bool = g.db.planets[wi].env.has("magnetic") and not g.ship.st.get("shielded", false)
 	var s := scale_f()
 	var rg: Dictionary = g.rocks.ring(wi)
 	var pc := Color(g.db.planets[wi].color)
 	var cc := to_map(rg.c)
-	# planet and ring band, painted in cells so they stay inside the map disc
 	var pr := float(rg.r) * 0.5 * s
 	var rin := float(rg["in"]) * s
 	var rout := float(rg.out) * s
 	var band_a: float = 0.12 * (1.0 - g.rocks.clearance(wi) * 0.8)
-	var cell := 4.0
-	var cn := int(R / cell)
-	for y in range(-cn, cn + 1):
-		for x in range(-cn, cn + 1):
-			var q := c + Vector2(x, y) * cell
-			if q.distance_to(c) > R - 3.0:
-				continue
-			var d := q.distance_to(cc)
-			if d < pr:
-				var lit := clampf(((q - cc) / pr).dot(Vector2(-0.6, -0.6)) + 0.4, 0.0, 1.0)
-				draw_rect(Rect2(q - Vector2(2, 2), Vector2(cell, cell)), pc.darkened(0.6 - lit * 0.35))
-			elif d > rin and d < rout:
-				draw_rect(Rect2(q - Vector2(2, 2), Vector2(cell, cell)), Color(0.75, 0.68, 0.55, band_a))
-	draw_arc(c, R, 0, TAU, 48, Color("#4b5768"), 2.0)
-	# orange bezel ticks at the cardinal points, like the concept sheet gauges
-	for k in range(4):
-		var ang := k * PI / 2.0 - PI / 4.0
-		draw_arc(c, R + 1.0, ang - 0.12, ang + 0.12, 6, Color("#f39a2b"), 3.0)
+	if cc.distance_to(c) < pr + R:
+		# planet: dark disc with a soft lit side toward the upper left
+		ci.draw_circle(cc, pr, pc.darkened(0.6), true, -1.0, true)
+		for k in range(1, 6):
+			var f := float(k) / 6.0
+			ci.draw_circle(cc + Vector2(-0.35, -0.35) * pr * f, pr * (1.0 - f * 0.75), Color(pc.darkened(0.25), 0.18), true, -1.0, true)
+	if cc.distance_to(c) < rout + R and cc.distance_to(c) > rin - R:
+		ci.draw_arc(cc, (rin + rout) * 0.5, 0, TAU, 256, Color(0.75, 0.68, 0.55, band_a), rout - rin, true)
 	# asteroid concentration heat map
 	var bins := {}
 	var fo := focus()
@@ -93,31 +102,31 @@ func _draw():
 			continue
 		if magnetic:
 			p += Vector2(randf_range(-3, 3), randf_range(-3, 3))
-		draw_rect(Rect2(p, Vector2(6, 6)), Color(0.75, 0.68, 0.55, v * 0.55))
+		ci.draw_circle(p + Vector2(3, 3), 4.5, Color(0.75, 0.68, 0.55, v * 0.4), true, -1.0, true)
 	for r in w.rocks:
 		if not inside(to_map(r.p)):
 			continue
 		if r.has("layers"):
 			var p := to_map(r.p)
-			draw_arc(p, 5.0, 0, TAU, 12, Color("#ffd27a"), 2.0)
+			ci.draw_arc(p, 5.0, 0, TAU, 16, Color("#ffd27a"), 2.0, true)
 		elif r.rare and (g.ship.st.get("reveal", false) or g.ship.spec("hunting") >= 2):
-			draw_rect(Rect2(to_map(r.p) - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#ffce69"))
+			ci.draw_circle(to_map(r.p), 1.6, Color("#ffce69"), true, -1.0, true)
 	for o in w.ore:
 		var p := to_map(o.p)
 		if not inside(p):
 			continue
-		draw_rect(Rect2(p, Vector2(1, 1)), Color(g.db.res(int(o.type)).color))
+		ci.draw_circle(p, 0.8, Color(g.db.res(int(o.type)).color), true, -1.0, true)
 	var hub := to_map(Vector2.ZERO)
 	if inside(hub):
-		draw_rect(Rect2(hub - Vector2(3, 3), Vector2(6, 6)), Color("#75d8c2"))
+		ci.draw_circle(hub, 3.2, Color("#75d8c2"), true, -1.0, true)
 	else:
 		# edge pointer back to the station
 		var hp := c + (hub - c).normalized() * (R - 6.0)
-		draw_circle(hp, 3.0, Color("#75d8c2"))
+		ci.draw_circle(hp, 3.0, Color("#75d8c2"), true, -1.0, true)
 	for b in w.structures:
 		if not inside(to_map(b.p)):
 			continue
-		draw_rect(Rect2(to_map(b.p) - Vector2(2, 2), Vector2(4, 4)), Color(g.db.struct_by_key[b.key].color))
+		ci.draw_circle(to_map(b.p), 2.2, Color(g.db.struct_by_key[b.key].color), true, -1.0, true)
 	var n := 0
 	for u in w.units:
 		if float(u.get("transit", 0.0)) > 0.0:
@@ -130,7 +139,7 @@ func _draw():
 		if not inside(p):
 			continue
 		var sz := 2.0 if role in ["capital", "platform"] else 1.0
-		draw_rect(Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz) + Vector2.ONE), Color(ROLE_COL.get(role, "#ffffff")))
+		ci.draw_circle(p, sz * 0.5 + 0.6, Color(ROLE_COL.get(role, "#ffffff")), true, -1.0, true)
 	# open points of interest: hollow diamonds, edge pips when off the map
 	for poi in g.discoveries.open(wi):
 		var q := to_map(poi.p)
@@ -138,7 +147,7 @@ func _draw():
 		if not inside(q):
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
-		draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0)
+		ci.draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0, true)
 	# active job sites: filled squares, edge pips when off the map
 	for js in g.jobs.map_sites(wi):
 		var jq := to_map(js.p)
@@ -146,15 +155,15 @@ func _draw():
 		if not inside(jq):
 			jq = c + (jq - c).normalized() * (R - 5.0)
 			jc.a = 0.6
-		draw_rect(Rect2(jq - Vector2(2.5, 2.5), Vector2(5, 5)), jc)
+		ci.draw_circle(jq, 2.6, jc, true, -1.0, true)
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
-		draw_arc(wp, 4.0, 0, TAU, 10, Color("#ffe08a"), 1.5)
+		ci.draw_arc(wp, 4.0, 0, TAU, 16, Color("#ffe08a"), 1.5, true)
 	var pp := to_map(g.S.player)
 	if not inside(pp):
 		pp = c + (pp - c).normalized() * (size.x * 0.5 - 7.0)
 	var f := float(g.S.facing)
 	var tri := PackedVector2Array([pp + Vector2.from_angle(f) * 6.0, pp + Vector2.from_angle(f + 2.5) * 4.0, pp + Vector2.from_angle(f - 2.5) * 4.0])
-	draw_colored_polygon(tri, Color.WHITE)
+	ci.draw_colored_polygon(tri, Color.WHITE)
 	if magnetic:
-		draw_string(g.ui.ui_bold, Vector2(8, size.y - 6), "SENSOR STORM", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(1, 0.6, 0.6, 0.6 + 0.4 * sin(g.time * 6)))
+		ci.draw_string(g.ui.ui_bold, Vector2(8, size.y - 6), "SENSOR STORM", HORIZONTAL_ALIGNMENT_LEFT, -1, g.ui.fs(8), Color(1, 0.6, 0.6, 0.6 + 0.4 * sin(g.time * 6)))
