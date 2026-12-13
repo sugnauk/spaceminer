@@ -193,6 +193,9 @@ def logo_voxel(style):
     word_<style>), with a soft dark halo so it reads over busy art.
     Returns (image, spark centre at the end of the word)."""
     im = Image.open(os.path.join(RENDERS, "word_%s.png" % style)).convert("RGBA")
+    a = np.asarray(im).copy()
+    a[a[..., 3] < 24] = 0          # denoiser leaves faint alpha over empty sky
+    im = Image.fromarray(a, "RGBA")
     im = im.crop(im.getbbox())
     pad = int(im.height * 0.25)
     W, H = im.width + pad * 2, im.height + pad * 2
@@ -202,7 +205,7 @@ def logo_voxel(style):
     halo.paste(a, (pad, pad))
     halo = halo.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(pad * 0.35))
     out.paste(Image.new("RGBA", (W, H), (4, 6, 12, 255)), (0, 0), halo.point(lambda v: v * 0.7))
-    out.alpha_composite(bloom(im, 0.75, (6, 18)), (pad, pad))
+    out.alpha_composite(bloom(im, 0.92 if style == "armour" else 0.8, (4, 14), 0.5), (pad, pad))
     sx, sy = pad + im.width + pad * 0.3, pad + im.height * 0.15
     spark(out, sx, sy, im.height * 0.28, im.height)
     bb = out.getbbox()

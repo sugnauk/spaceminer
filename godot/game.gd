@@ -1,5 +1,5 @@
 extends Node2D
-## Beltbreaker main node: owns the save state (S), runs the simulation loop and
+## Galaxy at Large main node: owns the save state (S), runs the simulation loop and
 ## exposes helpers and player commands to the modules in res://src.
 
 const DB = preload("res://src/core/db.gd")
@@ -402,7 +402,7 @@ func _ready():
 		if not smoke and not dev_flags:
 			guided.on_begin(loaded)
 		if not smoke:
-			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
+			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
 	if not smoke and (uargs.is_empty() or "--title" in uargs):

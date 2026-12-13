@@ -1,4 +1,4 @@
-# BELTBREAKER
+# GALAXY AT LARGE
 
 A top-down voxel space career game, built in Godot 4.8. Fly your own ship across five open star systems and beyond, and make a living however you like: mine and run an automated mining operation, trade between stations, salvage derelicts, chart uncharted systems, or hunt bounties and turn pirate. There is a crime stat with police and a prison, so every choice has consequences.
 
@@ -10,7 +10,7 @@ To check which build you are playing, look at the welcome notice in the bottom-l
 ## Play
 
 - **Browser:** open the link above. Progress saves in the browser.
-- **Windows / Linux:** download the `Beltbreaker-Godot-Windows` or `Beltbreaker-Godot-Linux` artifact from the latest successful **Build Godot 4.8** run on the repository's Actions tab.
+- **Windows / Linux:** download the `GalaxyAtLarge-Godot-Windows` or `GalaxyAtLarge-Godot-Linux` artifact from the latest successful **Build Godot 4.8** run on the repository's Actions tab.
 - **From source:** open `godot/project.godot` in Godot 4.8 and run the main scene.
 
 ## Controls

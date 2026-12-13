@@ -161,7 +161,7 @@ func _ready():
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var pc := CenterContainer.new()
 	portrait.add_child(pc)
-	var pl := lbl("ROTATE YOUR DEVICE\n\nBeltbreaker is played in landscape.", 16, C_ACC)
+	var pl := lbl("ROTATE YOUR DEVICE\n\nGalaxy at Large is played in landscape.", 16, C_ACC)
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var plogo := logo_rect(260)
 	plogo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -428,7 +428,7 @@ func title_lbl(text: String, size := 32, col := Color.WHITE) -> Label:
 	l.add_theme_constant_override("shadow_outline_size", 7)
 	return l
 
-## The BELTBREAKER wordmark (assets/brand/logo.png, built by tools/brand.py).
+## The GALAXY AT LARGE wordmark (assets/brand/logo.png, built by tools/brand.py).
 func logo_rect(w := 320.0) -> TextureRect:
 	var t: Texture2D = load("res://assets/brand/logo.png")
 	var r := TextureRect.new()

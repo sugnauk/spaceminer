@@ -1,4 +1,4 @@
-name: Build Beltbreaker
+name: Build Galaxy at Large
 on:
   push:
     branches: [main]
@@ -25,6 +25,6 @@ jobs:
       - name: Upload playable browser game
         uses: actions/upload-artifact@v4
         with:
-          name: Beltbreaker-web
+          name: GalaxyAtLarge-web
           path: dist/
           if-no-files-found: error

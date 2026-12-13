@@ -86,10 +86,10 @@ func run():
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
-		print("Beltbreaker tests: %d checks passed in %d ms" % [passed, ms])
+		print("Galaxy at Large tests: %d checks passed in %d ms" % [passed, ms])
 		g.get_tree().quit(0)
 	else:
-		print("Beltbreaker tests: %d passed, %d FAILED" % [passed, failures.size()])
+		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
 		for f in failures:
 			print("  - " + f)
 		g.get_tree().quit(1)
