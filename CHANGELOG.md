@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.39.0 (2026-12-13)
+
+- Walls have 3D voxel fittings now. Station back walls and mezzanine fronts carry a mix of louvred vents, caged wall lamps, cable runs with a junction box, lit direction signs, copper pipes with a valve wheel, info screens and bolted access panels, each standing proud of a shadowed recess. The game picks one per wall tile, so no two stretches of wall look the same.
+- The hangar deck's tread and grit are toned down so the floor reads cleaner at a distance.
+
 ## v0.38.0 (2026-12-13)
 
 - Hangars have their own floor now: heavy, lighter grey bolted deck plates with a raised diamond tread, sunk seams, tie-down rings, floor grates and oil stains, a yellow-and-black pad edge and a painted walkway line. Ship interiors no longer share the station's plating: their decks are dark grip-mat panels running fore and aft between metal trim strips, with floor lights.
