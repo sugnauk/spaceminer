@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.36.0 (2026-12-13)
+
+- People, outfits and furniture now have the same chunky voxel texture as the plants. Suits, clothes, armour and helmets show their colours in two tones, with uneven folds and pouches, and hair has loose tufts. Faces get a nose and ears. Your pilot, shopkeepers, crew, the crowd and enemies all get it, and every design and colour scheme stays the same.
+- Benches, chairs, stools, tables, sofas, beds, shelves, lamps, counters, ship seats and bunks have wood grain, darker undersides, chipped corners and two-tone surfaces. The park bench is rebuilt with scrolled iron ends, gapped slats, bolts and a railed back.
+
 ## v0.35.2 (2026-12-13)
 
 - Slightly fewer cubes fly off when you mine a rock or break one apart (about a quarter fewer), so the view stays clearer.
