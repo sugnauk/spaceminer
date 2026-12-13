@@ -1045,7 +1045,7 @@ func test_personal():
 	ok(int(p.look().suit_col) != c0, "suit colour cycles at the mirror")
 	ok(p.buy_gun("smg") and p.st().guns.size() >= 2, "guns can be bought")
 	p.add_gun("energy", 3)
-	ok(p.gun_name(p.st().guns.back()).to_lower().contains("relic"), "loot guns carry a rarity")
+	ok((p.st().guns + g.loadout.stowed() + g.gear.rack()).any(func(gd): return p.gun_name(gd).to_lower().contains("relic")), "loot guns carry a rarity")
 
 ## On-foot contracts: offers, the back room lock, boarding a derelict,
 ## fighting, loot, finishing; illegal jobs give a crimestat and dying with
@@ -1092,7 +1092,9 @@ func test_ground():
 	if not room.crates.is_empty():
 		var cr0 := float(g.S.credits)
 		room.open_crate(room.crates[0])
+		g.loadout.take_all(room.crates[0].items)
 		ok(float(g.S.credits) > cr0, "loot crates hold credits and gear")
+		room.close_loot()
 	for en in room.enemies:
 		en.dead = true
 	room.check_objective()
@@ -1682,6 +1684,8 @@ func test_inventory():
 	g.ship.compute()
 	var p = g.personal
 	g.S.credits = 100000.0
+	p.grant("torso", "medium")
+	p.wear("torso", "medium")         # v0.35: a medium core draws two weapons
 	p.buy_gun("smg")
 	ok(p.st().guns.size() == 2 and gr.gun_to_ship(1) and gr.rack().size() == 1 and p.st().guns.size() == 1, "a weapon can be hung on the weapon wall")
 	ok(not gr.gun_to_ship(0), "your last weapon stays on you")
@@ -2727,7 +2731,7 @@ func test_home_base():
 	var n0: int = hm.guns().size()
 	ok(hm.gun_to_base(1) and hm.guns().size() == n0 + 1 and g.personal.st().guns.size() == 1, "hang a gun in the armoury")
 	ok(not hm.gun_to_base(0), "the last gun stays on you")
-	ok(hm.gun_from_base(hm.guns().size() - 1) and g.personal.st().guns.size() == 2, "and take it back")
+	ok(hm.gun_from_base(hm.guns().size() - 1) and g.personal.st().guns.size() + g.loadout.stowed().size() == 2, "and take it back")
 	ok(hm.armoury_display().guns.size() == hm.guns().size() and not hm.armoury_display().armour.is_empty(), "the walls and stands show what you own")
 	# hydroponics grows food packs; picking them fills your pouch
 	hm.st().pantry = 0

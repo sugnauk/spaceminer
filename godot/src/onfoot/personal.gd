@@ -9,6 +9,8 @@ extends RefCounted
 ##
 ## State: S.char (store).
 
+const Suits := preload("res://src/onfoot/suits.gd")
+
 var g
 var store_key := "char"
 
@@ -113,9 +115,10 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9},
-		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""]},
-		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
+	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9,
+			"legs": "", "pack": ""},
+		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""], "legs": [""], "pack": [""]},
+		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
 
 ## v0.28: older saves get the spacer's helmet, and wear it if they had no
 ## helmet on (the bare head was the default look before).
@@ -123,6 +126,14 @@ func store_migrate(s: Dictionary, _from_version: int):
 	var c = s.get(store_key)
 	if not c is Dictionary or not c.get("owned") is Dictionary or not c.get("look") is Dictionary:
 		return
+	# v0.35 modular suits: legs and backpack slots, stowed weapons
+	for sl in ["legs", "pack"]:
+		if not c.look.has(sl):
+			c.look[sl] = ""
+		if not c.owned.get(sl) is Array:
+			c.owned[sl] = [""]
+	if not c.get("stowed") is Array:
+		c["stowed"] = []
 	var own = c.owned.get("helmet")
 	if not own is Array or (own as Array).has("classic"):
 		return
@@ -143,15 +154,67 @@ func look() -> Dictionary:
 func owns(slot: String, key: String) -> bool:
 	return key == "" or (st().owned.get(slot, []) as Array).has(key)
 
+## Catalogue of a slot: the older looks and armour plus (v0.35) every
+## modular suit piece, key -> {name, price, ...}.
+static var _cat := {}
+
 func catalogue(slot: String) -> Dictionary:
 	match slot:
 		"hair":
 			return HAIR
-		"helmet":
-			return HELMETS
-		"torso":
-			return TORSO
+		"helmet", "torso", "legs", "pack":
+			if not _cat.has(slot):
+				var d := {}
+				if slot == "helmet":
+					d = HELMETS.duplicate(true)
+				elif slot == "torso":
+					d = TORSO.duplicate(true)
+				else:
+					d[""] = {"name": "None" if slot == "pack" else "Flight suit legs", "price": 0}
+				var keys: Array = Suits.PACK_ORDER if slot == "pack" else Suits.SET_ORDER
+				for k in keys:
+					var pc: Dictionary = Suits.piece(slot, k)
+					d[k] = {"name": str(pc.name), "price": float(pc.price), "hp": float(pc.hp), "cut": float(pc.cut), "speed": 1.0,
+						"shield": float(pc.shield), "cls": int(pc.cls), "tier": int(pc.tier), "suit": true}
+				_cat[slot] = d
+			return _cat[slot]
 	return {}
+
+## One piece's entry ({} when unknown).
+func info(slot: String, key: String) -> Dictionary:
+	return catalogue(slot).get(key, {})
+
+## A worn or stored piece's class (0 light, 1 medium, 2 heavy). Clothes,
+## the flight suit and cosmetic helmets count as light.
+func piece_class(slot: String, key: String) -> int:
+	if key == "":
+		return 0
+	var it := info(slot, key)
+	if it.has("cls"):
+		return int(it.cls)
+	if slot == "torso":
+		return int(Suits.LEGACY_TORSO.get(key, 0))
+	if slot == "helmet":
+		return int(Suits.LEGACY_HELMET.get(key, 0))
+	return 0
+
+## Your suit class: the class of your torso armour.
+func suit_class() -> int:
+	return piece_class("torso", str(look().get("torso", "")))
+
+## Weapons you can have drawn in the loadout, and stowed in the inventory.
+func equip_slots() -> int:
+	return int(Suits.EQUIP[suit_class()])
+
+func stow_slots() -> int:
+	return int(Suits.STOW[suit_class()])
+
+## Whether a backpack fits the torso you wear (pack class <= torso class).
+func pack_fits(key: String, torso := "-") -> bool:
+	if key == "":
+		return true
+	var t := str(look().get("torso", "")) if torso == "-" else torso
+	return piece_class("pack", key) <= piece_class("torso", t)
 
 ## Buy a look item (hair style, helmet, clothes or armour) and wear it.
 func buy(slot: String, key: String) -> bool:
@@ -165,18 +228,39 @@ func buy(slot: String, key: String) -> bool:
 		g.notify("Not enough credits", Color("#ff8a4a"))
 		return false
 	g.S.credits = float(g.S.credits) - price
-	(st().owned[slot] as Array).append(key)
+	grant(slot, key)
 	g.notify("Bought: %s" % str(it.name), Color("#8fe07a"))
 	return wear(slot, key)
 
 func grant(slot: String, key: String):
+	if not st().owned.get(slot) is Array:
+		st().owned[slot] = [""]
 	if not owns(slot, key):
 		(st().owned[slot] as Array).append(key)
+
+## Drop a piece from what you own (lost in a body box, sold, ...). Takes it
+## off first if you wear it.
+func ungrant(slot: String, key: String):
+	if key == "":
+		return
+	if str(look().get(slot, "")) == key:
+		look()[slot] = ""
+	(st().owned.get(slot, []) as Array).erase(key)
 
 func wear(slot: String, key: String) -> bool:
 	if not owns(slot, key):
 		return false
+	if slot == "pack" and not pack_fits(key):
+		if g != null:
+			g.notify("The %s needs a %s or heavier core" % [str(info("pack", key).get("name", key)), Suits.CLASS_NAMES[piece_class("pack", key)].to_lower()], Color("#ff8a4a"))
+		return false
 	look()[slot] = key
+	if slot == "torso":
+		# a lighter core can't carry the pack or as many weapons
+		if not pack_fits(str(look().get("pack", ""))):
+			look().pack = ""
+		if g != null and g.get("loadout") != null:
+			g.loadout.fit_guns()
 	return true
 
 ## Step through options for a look field (wardrobe arrows).
@@ -191,23 +275,58 @@ func cycle(field: String, d: int):
 			lk.hair_col = posmod(int(lk.hair_col) + d, HAIR_COLOURS.size())
 		"suit_col", "helmet_col", "torso_col":
 			lk[field] = posmod(int(lk[field]) + d, COLOURS.size())
-		"hair", "helmet", "torso":
-			var own: Array = st().owned[field]
-			var i := own.find(str(lk[field]))
-			lk[field] = own[posmod(i + d, own.size())]
+		"hair", "helmet", "torso", "legs", "pack":
+			var own: Array = st().owned.get(field, [""])
+			var i := own.find(str(lk.get(field, "")))
+			wear(field, str(own[posmod(i + d, own.size())]))
 
 # --------------------------------------------------------------- stats
 
+## Sum of a stat over the worn armour pieces (helmet, torso, legs).
+func armour_stat(stat: String) -> float:
+	var t := 0.0
+	for sl in ["helmet", "torso", "legs"]:
+		t += float(info(sl, str(look().get(sl, ""))).get(stat, 0.0))
+	return t
+
 func max_hp() -> float:
-	var t: Dictionary = TORSO.get(str(look().torso), TORSO[""])
 	var food := float(st().fed_hp) if float(st().fed) > 0.0 else 0.0
-	return BASE_HP + float(t.hp) + food
+	return BASE_HP + armour_stat("hp") + food
+
+## Armour alone (no food buff), shown in the inventory.
+func armour_cut() -> float:
+	return minf(0.6, armour_stat("cut"))
 
 func damage_cut() -> float:
-	return minf(0.6, float(TORSO.get(str(look().torso), TORSO[""]).cut) + food_buff("cut"))
+	return minf(0.6, armour_stat("cut") + food_buff("cut"))
+
+## v0.35: speed follows the weight of everything worn. Older armour keeps
+## its own speed on top of its class weight being zero.
+func suit_speed() -> float:
+	var w := 0.0
+	var lk := look()
+	for sl in ["helmet", "torso", "legs", "pack"]:
+		var k := str(lk.get(sl, ""))
+		if Suits.is_set(k) or Suits.is_pack(k):
+			w += float(piece_class(sl, k)) * float(Suits.WEIGHT[sl])
+	var legacy := float(TORSO.get(str(lk.get("torso", "")), {}).get("speed", 1.0))
+	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy
 
 func speed_mult() -> float:
-	return float(TORSO.get(str(look().torso), TORSO[""]).speed) * (1.0 + food_buff("spd"))
+	return suit_speed() * (1.0 + food_buff("spd"))
+
+## Inventory slots: the flight suit's pockets (or the core's), the legs'
+## pockets and the backpack.
+func pack_slots() -> int:
+	var lk := look()
+	var n := 0
+	var t := str(lk.get("torso", ""))
+	n += int(Suits.piece("torso", t).pockets) if Suits.is_set(t) else Suits.BASE_POCKETS + (2 * piece_class("torso", t) if TORSO.has(t) and t != "" and not bool(TORSO[t].get("clothes", false)) else 0)
+	var l := str(lk.get("legs", ""))
+	n += int(Suits.piece("legs", l).pockets) if Suits.is_set(l) else 0
+	var pk := str(lk.get("pack", ""))
+	n += int(Suits.piece("pack", pk).pockets) if Suits.is_pack(pk) else 0
+	return n
 
 ## The buff your last meal gives while it lasts (dmg, spd or cut), else 0.
 func food_buff(stat: String) -> float:
@@ -237,7 +356,7 @@ func apply_food(key: String):
 		rl.set_injury(rl.injury() - float(f.get("heal", float(f.get("hp", 0.0)) * 2.0)))
 
 func max_shield() -> float:
-	return float(HELMETS.get(str(look().helmet), HELMETS[""]).shield)
+	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0))
 
 func gun() -> Dictionary:
 	var gs: Array = st().guns
@@ -268,14 +387,27 @@ func buy_gun(key: String) -> bool:
 	if float(g.S.credits) < float(w.price):
 		g.notify("Not enough credits", Color("#ff8a4a"))
 		return false
+	var lo = g.get("loadout")
+	if lo != null and not lo.can_carry_gun() and not lo.ship_room_gun():
+		g.notify("No room: your loadout, inventory and weapon wall are full", Color("#ff8a4a"))
+		return false
 	g.S.credits = float(g.S.credits) - float(w.price)
-	st().guns.append({"key": key, "r": 0})
-	st().gun = st().guns.size() - 1
-	g.notify("Bought: %s" % str(w.name), Color("#8fe07a"))
+	var where := add_gun(key, 0)
+	if where == "loadout":
+		st().gun = st().guns.size() - 1
+	g.notify("Bought: %s%s" % [str(w.name), {"loadout": "", "stowed": " (stowed in your inventory)", "ship": " (sent to your ship's weapon wall)"}.get(where, "")], Color("#8fe07a"))
 	return true
 
-func add_gun(key: String, rarity: int):
-	st().guns.append({"key": key, "r": rarity})
+## Add a weapon to you: the loadout if there's a free slot, else stowed in
+## your inventory, else your ship's weapon wall. Returns "loadout",
+## "stowed", "ship" (or "" when nothing could take it).
+func add_gun(key: String, rarity: int) -> String:
+	var gd := {"key": key, "r": rarity}
+	var lo = g.get("loadout") if g != null else null
+	if lo == null:
+		st().guns.append(gd)
+		return "loadout"
+	return lo.give_gun(gd)
 
 func cycle_gun(d: int):
 	var n: int = st().guns.size()
@@ -327,9 +459,18 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
+	# v0.35 suit legs follow the body's pose (aim stands like idle)
+	var lg := str(lk.get("legs", ""))
+	if lg != "":
+		var lname := "vx_chr_legs_%s_%s" % [lg, "idle" if pose == "aim" else pose]
+		if v.has_sprite(lname):
+			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	if tor != "":
 		v.put("vx_chr_torso_" + tor, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.001)
+	var pk := str(lk.get("pack", ""))
+	if pk != "":
+		v.put("vx_chr_pack_" + pk, p, face, 1.0, slot_tint(SLOT_TORSO), lift, order + 0.0015)
 	v.put("vx_chr_head_" + str(lk.get("head", "round")), p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.002)
 	var hel := str(lk.get("helmet", ""))
 	if hel != "":

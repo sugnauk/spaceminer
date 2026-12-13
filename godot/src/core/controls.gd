@@ -111,6 +111,7 @@ const DEFS := [
 	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
 	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [KEY_SPACE], [], {"pad": "interact"}],
 	["wristlink", "Wristlink (mission board anywhere)", "On foot", "foot", [KEY_TAB], [JOY_BUTTON_Y], {}],
+	["inventory", "Personal inventory (suit, weapons, loot)", "On foot", "foot", [KEY_I], [], {"pad": "quick"}],
 	["deliver", "Shops: deliver to base on/off", "On foot", "shop", [KEY_B], [JOY_BUTTON_X], {}],
 
 	["launch", "Launch (from the pilot seat)", "Hangar and decor", "hangar", [KEY_SPACE], [JOY_BUTTON_X], {}],
@@ -855,6 +856,7 @@ func quick_entries() -> Array:
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
 		out.append(["Decorate your ship", func(): node.decor_ui.enter(), ""])
 	out.append(["Wristlink", func(): g.wristlink.toggle(), "wristlink"])
+	out.append(["Personal inventory", func(): g.wristlink.toggle_inventory(), "inventory"])
 	for w in [["Ship and upgrades", "upgrades", "win_upgrades"], ["Shipyard", "shipyard", "win_shipyard"], ["Inventory", "inventory", ""],
 			["Missions", "jobs", "win_jobs"], ["Galaxy map", "galaxy", "win_galaxy"], ["Fleet command", "fleet", "win_fleet"],
 			["Industry", "industry", "win_industry"], ["Research", "research", "win_research"], ["Buyer's guide and market", "guide", "win_market"],

@@ -17,6 +17,8 @@ var g
 var panel = null                # the open Board, or null
 var map = null                  # the open MapOverlay, or null
 var records = null              # the open records overlay (codex and achievements), or null
+var inv = null                  # v0.35: the open personal inventory panel, or null
+var inv_chip: Button            # on-foot inventory shortcut
 var chip: Button                # on-foot shortcut (the space HUD has its own)
 
 func _init(game):
@@ -32,6 +34,14 @@ func _ready():
 	chip.pressed.connect(toggle)
 	chip.visible = false
 	add_child(chip)
+	inv_chip = Button.new()
+	inv_chip.text = "INVENTORY  " + g.controls.prompt("inventory")
+	inv_chip.focus_mode = Control.FOCUS_NONE
+	if g.ui != null:
+		inv_chip.theme = g.ui.theme_res
+	inv_chip.pressed.connect(toggle_inventory)
+	inv_chip.visible = false
+	add_child(inv_chip)
 
 ## Somewhere on foot (a scene covers the space view).
 func on_foot() -> bool:
@@ -110,6 +120,29 @@ func open_records(page := "codex", toggle := false):
 	add_child(records)
 	records.tree_exited.connect(func(): records = null)
 
+## v0.35 personal inventory, open almost anywhere: on foot (a site, a
+## hangar, the high street, your base) it's a side panel over the game,
+## which keeps running; flying, it's the Ship window's Inventory tab.
+func inventory_open() -> bool:
+	return inv != null and is_instance_valid(inv)
+
+func toggle_inventory():
+	if inventory_open():
+		inv.close()
+		inv = null
+		return
+	if not can_open():
+		return
+	if not on_foot():
+		if g.ui != null:
+			g.ui.toggle("inventory")
+		return
+	close()
+	inv = preload("res://src/ui/win_inventory.gd").SidePanel.new(g, "body")
+	add_child(inv)
+	inv.closed.connect(func(): inv = null)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+
 ## _input, not _unhandled_input: Tab would otherwise go to the GUI's focus
 ## navigation whenever a button has focus.
 func _input(e: InputEvent):
@@ -120,6 +153,9 @@ func _input(e: InputEvent):
 		return
 	if g.controls.hit(e, "wristlink"):
 		toggle()
+		get_viewport().set_input_as_handled()
+	elif on_foot() and g.controls.hit(e, "inventory"):
+		toggle_inventory()
 		get_viewport().set_input_as_handled()
 	elif on_foot() and can_open() and g.controls.hit(e, "win_codex"):
 		open_records("codex", true)
@@ -134,6 +170,11 @@ func _process(dt: float):
 		chip.text = "WRISTLINK  " + g.controls.prompt("wristlink")
 		chip.reset_size()
 		chip.position = Vector2(vs.x - chip.size.x - 16.0, vs.y - chip.size.y - 12.0)
+	inv_chip.visible = chip.visible and not inventory_open()
+	if inv_chip.visible:
+		inv_chip.text = "INVENTORY  " + g.controls.prompt("inventory")
+		inv_chip.reset_size()
+		inv_chip.position = Vector2(chip.position.x - inv_chip.size.x - 8.0, chip.position.y)
 	# deliveries keep landing while you shop (the exchange pauses the sim)
 	if not g.smoke and g.get("home") != null and g.paused and g.get("exchange") != null and g.exchange.node != null:
 		g.home.step(dt)

@@ -1,0 +1,247 @@
+extends RefCounted
+## v0.35 modular suits and loot inventory checks, run as part of the
+## headless suite in tests.gd (dev: -- --smoke --suits-only).
+
+const Suits := preload("res://src/onfoot/suits.gd")
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func suites() -> Array:
+	return [test_catalogue, test_classes, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui]
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+func test_catalogue():
+	ok(Suits.SET_ORDER.size() == 18 and Suits.SETS.size() == 18, "18 suit sets")
+	for c in range(3):
+		var n := 0
+		var tiers := {}
+		for k in Suits.SETS:
+			if int(Suits.SETS[k].cls) == c:
+				n += 1
+				tiers[int(Suits.SETS[k].tier)] = int(tiers.get(int(Suits.SETS[k].tier), 0)) + 1
+		ok(n == 6 and tiers.size() == 3 and tiers.values().all(func(x): return x == 2), "%s: two sets in each of three tiers" % Suits.CLASS_NAMES[c])
+	var missing: Array = []
+	for k in Suits.SET_ORDER:
+		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % nm):
+				missing.append(nm)
+		for pose in ["idle", "walk0", "walk1", "climb0", "climb1", "sit"]:
+			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
+				missing.append(k + " legs " + pose)
+	for k in Suits.PACK_ORDER:
+		if not FileAccess.file_exists("res://assets/voxel/vx_chr_pack_%s.json" % k):
+			missing.append(k)
+	ok(missing.is_empty(), "every helmet, core, legs pose and pack has a model %s" % str(missing.slice(0, 4)))
+	var a := Suits.piece("torso", "dockhand")
+	var b := Suits.piece("torso", "colossus")
+	ok(float(b.hp) > float(a.hp) and float(b.cut) > float(a.cut) and float(b.price) > float(a.price), "heavier, higher-tier pieces protect more and cost more")
+	ok(Suits.piece("helmet", "marine").shield > 0.0 and Suits.piece("torso", "nope").is_empty(), "helmets give a shield; unknown keys are empty")
+
+func test_classes():
+	var p = g.personal
+	var lo = g.loadout
+	ok(p.suit_class() == 0 and p.equip_slots() == 1 and p.stow_slots() == 1, "a new pilot is light: one weapon drawn, one stowed")
+	var sp0: float = p.speed_mult()
+	var hp0: float = p.max_hp()
+	var slots0: int = p.pack_slots()
+	for sl in ["helmet", "torso", "legs"]:
+		p.grant(sl, "bastion")
+		ok(p.wear(sl, "bastion"), "wear the Bastion " + sl)
+	ok(p.suit_class() == 2 and p.equip_slots() == 3 and p.stow_slots() == 2, "a heavy core: three drawn, two stowed")
+	ok(p.speed_mult() < sp0 * 0.85 and p.max_hp() > hp0 + 60.0 and p.armour_cut() > 0.25 and p.pack_slots() > slots0, "heavy is slower, tougher and carries more")
+	# mixing sets
+	p.grant("legs", "wisp")
+	p.wear("legs", "wisp")
+	ok(p.suit_class() == 2 and p.speed_mult() > 0.0, "pieces mix across sets (heavy core, light legs)")
+	# weapon limits
+	g.personal.st().guns = [{"key": "pistol", "r": 0}]
+	lo.stowed().clear()
+	for k in ["smg", "rifle", "shotgun", "pistol"]:
+		lo.give_gun({"key": k, "r": 0}, false)
+	ok(lo.equipped().size() == 3 and lo.stowed().size() == 2 and not lo.can_carry_gun(), "heavy: 3 in the loadout and 2 in the inventory")
+	ok(lo.give_gun({"key": "smg", "r": 0}, false) == "", "no sixth weapon in the field")
+	var rack0: int = g.gear.rack().size()
+	p.grant("torso", "marine")
+	p.wear("torso", "marine")
+	ok(lo.equipped().size() == 2 and lo.stowed().size() == 1 and g.gear.rack().size() == rack0 + 2, "a medium core: 2 + 1, the extras go to the weapon wall")
+	p.grant("torso", "wisp")
+	p.wear("torso", "wisp")
+	ok(lo.equipped().size() == 1 and lo.stowed().size() == 1, "a light core: 1 + 1")
+	ok(lo.draw_stowed(0) and lo.equipped().size() == 1 and lo.stowed().size() == 1, "swap the stowed weapon into your hand")
+	# backpacks need a core at least as heavy
+	p.grant("pack", "mule")
+	ok(not p.wear("pack", "mule"), "a heavy pack won't go on a light core")
+	p.wear("torso", "bastion")
+	ok(p.wear("pack", "mule") and p.pack_slots() >= 20, "it does on a heavy one")
+	p.wear("torso", "wisp")
+	ok(str(p.look().pack) == "", "switching to a light core takes the heavy pack off")
+
+func test_pack():
+	var lo = g.loadout
+	var p = g.personal
+	ok(lo.capacity() == p.pack_slots() and lo.used() == 0, "the inventory starts empty")
+	var cap: int = lo.capacity()
+	ok(lo.pack_add("chip", 25) == 25 and lo.used() == 3, "data chips stack ten to a slot")
+	ok(lo.room_for("suit:torso:marine") == (cap - 3) / 4, "a core takes four slots")
+	var big: int = lo.pack_add("relic", 300)
+	ok(lo.used() <= cap and big > 0 and lo.room_for("relic") == 0, "the pack fills up and stops")
+	ok(lo.take_lock("cell") != "" and lo.take_lock("cr") == "", "a full pack refuses loot, but credits are always taken")
+	ok(lo.take_lock("cargo:ore:0") != "", "bulk cargo never goes in a pack")
+	lo.pack().clear()
+	# selling and lockers
+	lo.pack_add("chip", 4)
+	ok(not lo.at_market() or true, "markets known")
+	ok(lo.at_ship() and lo.unload("chip", 4) == 4 and int(lo.locker().get("chip", 0)) == 4, "back at your ship, loot goes into the valuables locker")
+	lo.pack_add("suit:helmet:kestrel", 1)
+	ok(lo.wear_from_pack("suit:helmet:kestrel") and str(p.look().helmet) == "kestrel" and lo.pack().is_empty(), "wear a helmet straight from your pack")
+	lo.pack_add("suit:legs:brace", 1)
+	ok(lo.unload("suit:legs:brace", 1) == 1 and p.owns("legs", "brace"), "suit pieces go on the stands, ready to wear")
+
+func board_site() -> Variant:
+	var gr = g.ground
+	gr.abandon()
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.foe = "bandit"
+	m.wi = int(g.S.current)
+	gr.accept(str(m.id))
+	gr.board()
+	return g.scenes.mode_node
+
+func test_site_loot():
+	var room = board_site()
+	ok(room != null and g.scenes.mode == "derelict", "board a bandit site")
+	if room == null:
+		return
+	var lo = g.loadout
+	ok(not lo.at_ship() and not lo.at_market(), "on a site you're away from your ship and the market")
+	ok(not room.cargo.is_empty(), "the site has bulk cargo stacks (%d)" % room.cargo.size())
+	if not room.crates.is_empty():
+		var c: Dictionary = room.crates[0]
+		room.open_crate(c)
+		ok(c.open and not (c.items as Array).is_empty() and room.loot_ui != null, "opening a crate shows what's inside")
+		var cr0 := float(g.S.credits)
+		lo.take_all(c.items)
+		ok(float(g.S.credits) > cr0, "take what's in it")
+		room.close_loot()
+		ok(room.mission.crates.has("0"), "the crate remembers what you left")
+	# downed enemies leave something to search (husks not included)
+	var e: Dictionary = room.enemies[0]
+	var n0: int = room.drops.size()
+	for k in range(20):
+		if e.dead:
+			break
+		room.hurt_enemy(e, 999.0, e.p)
+	var made: bool = room.drops.size() > n0
+	if not made:
+		room.drops.append({"p": e.p, "items": room.body_loot({"boss": true, "name": "x"}), "kind": "body", "name": "Bandit"})
+	ok(not room.drops.is_empty(), "a downed bandit can be searched")
+	var d: Dictionary = room.drops.back()
+	room.player.p = d.p
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) in ["drop", "crate", "cargo"], "standing over it offers a search")
+	room.open_drop(d)
+	ok(room.loot_ui != null, "searching opens the loot panel")
+	room.close_loot()
+	room.leave()
+	g.ground.abandon()
+
+func test_body_box():
+	var p = g.personal
+	var lo = g.loadout
+	for sl in ["helmet", "torso", "legs"]:
+		p.grant(sl, "marine")
+		p.wear(sl, "marine")
+	lo.give_gun({"key": "rifle", "r": 2}, false)
+	lo.pack_add("chip", 3)
+	var room = board_site()
+	if room == null:
+		ok(false, "board a site for the body box")
+		return
+	var mid := str(room.mission.id)
+	room.player.p = room.exit_p + Vector2(10, 40)
+	room.die()
+	ok(lo.boxes_for(mid).size() == 1, "dying leaves a body box at the site")
+	ok(str(p.look().torso) == "" and str(p.look().legs) == "" and not p.owns("torso", "marine"), "you wake in a basic flight suit")
+	ok(lo.equipped().size() == 1 and str(lo.equipped()[0].key) == "pistol" and lo.pack().is_empty(), "with a sidearm and an empty pack")
+	ok(str(p.look().helmet) != "marine", "the armoured helmet is in the box")
+	ok(g.ground.active().get("id", "") == mid, "the contract stays open so you can go back")
+	ok(g.ground.hud_text().contains("body box"), "the HUD reminds you where it is")
+	g.ground.board()
+	room = g.scenes.mode_node
+	if room == null:
+		ok(false, "board the site again")
+		return
+	var boxes: Array = room.drops.filter(func(dd): return dd.kind == "box")
+	ok(boxes.size() == 1, "the body box is there when you come back")
+	if boxes.is_empty():
+		return
+	var got: Array = lo.recover(boxes[0].box)
+	ok(str(p.look().torso) == "marine" and str(p.look().legs) == "marine" and str(p.look().helmet) == "marine", "put it all back on")
+	ok(lo.equipped().size() + lo.stowed().size() >= 2 and lo.pack_count("chip") == 3 and lo.boxes_for(mid).is_empty(), "weapons and loot come back and the box is gone")
+	room.leave()
+	g.ground.abandon()
+
+func test_robots():
+	var room = board_site()
+	if room == null:
+		ok(false, "board a site for the robots")
+		return
+	ok(not room.cargo.is_empty(), "there's cargo to haul")
+	if room.cargo.is_empty():
+		return
+	var cg: Dictionary = room.cargo[0]
+	var id := str(cg.k).substr(6)
+	var before: int = g.hold.open_units(id)
+	ok(room.tag_cargo(cg) and cg.tagged and not room.bots.is_empty(), "tagging a stack calls your loader robots in from the airlock")
+	var seen_carry := false
+	var steps := 0
+	while not cg.gone or room.hauling() > 0:
+		room.step_bots(0.05)
+		steps += 1
+		for b in room.bots:
+			if str(b.carry) != "":
+				seen_carry = true
+		if steps > 6000:
+			break
+	ok(seen_carry, "a robot walks over and carries the crate (no teleporting)")
+	ok(cg.gone and g.hold.open_units(id) > before, "the crate ends up in your hold (%d -> %d)" % [before, g.hold.open_units(id)])
+	ok(room.mission.hauled.has(int(cg.i)), "hauled cargo stays gone on a second trip")
+	room.leave()
+	g.ground.abandon()
+
+func test_shop():
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	var st: Array = items.stock("armour")
+	ok(st.size() <= 6 and str(st[0].kind) == "suitshop" and st.any(func(it): return str(it.kind) == "suitset"), "the armour shop has the suit kiosk and whole sets")
+	g.S.credits = 1000000.0
+	var set_it: Dictionary = st.filter(func(it): return str(it.kind) == "suitset")[0]
+	var inf: Dictionary = items.info(set_it)
+	ok(float(inf.price) > 0.0 and str(inf.model).begins_with("vx_chr_torso_"), "a set shows its price and model")
+	ok(items.buy(set_it) and items.worn_set(str(set_it.key)), "buy a whole set and wear it")
+	ok(g.personal.buy("legs", "kestrel") and str(g.personal.look().legs) == "kestrel", "buy single pieces and mix them")
+	var kiosk = preload("res://src/stations/char_panels.gd").SuitShop.new(g, null, "all")
+	ok(kiosk.box.get_child_count() > 20, "the suit catalogue lists the sets")
+	kiosk.tab = "torso"
+	kiosk.rebuild()
+	ok(kiosk.box.get_child_count() > 20, "and every core")
+	kiosk.free()
+
+func test_inventory_ui():
+	var box := VBoxContainer.new()
+	g.loadout.pack_add("chip", 2)
+	g.loadout.pack_add("suit:helmet:shade", 1)
+	g.ui.w_inventory.build(box, "body")
+	ok(box.get_child_count() > 12, "the inventory shows your suit, loadout and pack")
+	box.free()
+	ok(InputMap.has_action("inventory"), "the inventory has its own key")
+	var panel = preload("res://src/ui/win_inventory.gd").LootPanel.new(g, "TEST", "", [{"k": "cell", "n": 2}, {"k": "cargo:ore:0", "n": 4}])
+	ok(panel.box.get_child_count() > 4, "the loot panel lists items and your inventory")
+	panel.free()

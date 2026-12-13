@@ -18,10 +18,20 @@ extends Node2D
 ## follow you, take cover near you and shoot what they can see. Guards shoot
 ## at them too; a downed crew member can be revived with E.
 ## Mounted by g.scenes ("derelict" mode, see src/onfoot/ground.gd) and freed on exit.
+##
+## v0.35 looting: crates and downed enemies hold items you take into your
+## personal inventory yourself (a loot panel, win_inventory.LootPanel), as
+## far as your suit's slots allow. Bulk cargo stacks (salvage, contraband,
+## crated goods) are too big to carry: tag one (E) and your ship's loader
+## robots walk in from the airlock, pick the crate up and carry it back
+## into your hold. Die here and your gear stays in a body box where you
+## fell (loadout.gd); come back while the contract is open to recover it.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const InvWin := preload("res://src/ui/win_inventory.gd")
+const Suits := preload("res://src/onfoot/suits.gd")
 
 const T := 24.0
 const V := 1.5
@@ -50,6 +60,8 @@ const ALLY_SPEED := 104.0
 const ALLY_FOLLOW := 46.0
 const REVIVE_R := 34.0
 const REVIVE_HP := 0.5          # share of health a revive brings back
+const BOT_SPEED := 74.0         # loader robots (v0.35)
+const SALVAGE := ["Electronics", "Machinery", "Hull plating", "Copper wire", "Steel", "Fuel cells"]
 
 var g
 var opts := {}
@@ -73,7 +85,13 @@ var statics: Array = []
 var props: Array = []
 var lamps: Array = []
 var enemies: Array = []
-var crates: Array = []          # {p, rare, open}
+var crates: Array = []          # {p, rare, open, items}
+var drops: Array = []           # v0.35 lootable bodies and body boxes: {p, items, kind, box, name}
+var cargo: Array = []           # v0.35 bulk cargo stacks: {i, p, k, n, size, tagged, gone}
+var bots: Array = []            # v0.35 loader robots: {p, path, job, carry, face, k, wait}
+var haul_jobs: Array = []       # tagged cargo waiting for a robot
+var astar: AStarGrid2D
+var loot_ui = null              # the open loot panel
 var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
@@ -120,6 +138,7 @@ func setup(game, o := {}):
 	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
 	g.personal.apply_tints(vox)
 	generate()
+	setup_loot()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, MW * T + 80, MH * T + 100), draw_statics)
 	world.add_child(floor_layer)
 	world.add_child(vox)
@@ -342,6 +361,7 @@ func _process(dt: float):
 			step_enemy(e, dt)
 	step_allies(dt)
 	step_bullets(dt)
+	step_bots(dt)
 	if not crew.is_empty() and crew.following:
 		var d: Vector2 = player.p - crew.p
 		crew.moving = d.length() > 30.0
@@ -519,6 +539,12 @@ func die():
 		return
 	dead = true
 	player.hp = 0.0
+	close_loot()
+	# v0.35: your gear stays here in a body box
+	if g.get("loadout") != null and str(mission.get("id", "")) != "":
+		var bx: Dictionary = g.loadout.make_box(mission, player.p)
+		if not (bx.items as Array).is_empty():
+			g.notify("Your gear is sealed in a body box at %s. Go back for it while the contract is open." % str(mission.site), Color("#ffcf4a"))
 	if g.get("roles") != null:
 		g.roles.squad_back(downed(), true)
 		g.roles.set_injury(0.0)
@@ -737,11 +763,10 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
 			if bk != "":
 				loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
-		# they sometimes drop a few credits
-		if rng.randf() < 0.5:
-			var c := rng.randi_range(20, 60) * int(mission.tier)
-			g.S.credits = float(g.S.credits) + c
-			loot_log.append("%d CR" % c)
+		# v0.35: what they carried stays on the body for you to search
+		var its := body_loot(e)
+		if not its.is_empty():
+			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else str(foe.name).trim_suffix("s")})
 
 func step_bullets(dt: float):
 	var frags: Array = []
@@ -858,11 +883,32 @@ func update_near():
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
+		var busy := hauling()
+		if busy > 0:
+			prompt += "  ·  robots still hauling %d crate%s" % [busy, "" if busy == 1 else "s"]
+		if objective.done and not drops.filter(func(d): return d.kind == "box" and not (d.items as Array).is_empty()).is_empty():
+			prompt += "  ·  your body box is still here"
 		return
 	for c in crates:
-		if not c.open and p.distance_to(c.p) < 30.0:
+		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
-			prompt = g.controls.prompt("interact") + " Open the %s" % ("vault" if c.rare else "crate")
+			prompt = g.controls.prompt("interact") + (" Open the %s" % ("vault" if c.rare else "crate") if not c.open else " Search the crate")
+			return
+	for d in drops:
+		if p.distance_to(d.p) < 28.0 and not (d.items as Array).is_empty():
+			near = {"kind": "drop", "d": d}
+			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Search the body")
+			return
+	for cg in cargo:
+		if not cg.gone and p.distance_to(cg.p) < 30.0:
+			near = {"kind": "cargo", "cg": cg}
+			var nm: String = g.loadout.item_name(str(cg.k)).trim_suffix(" (cargo)")
+			if cg.tagged:
+				prompt = "%d %s: tagged, your robots are on it" % [int(cg.n), nm]
+			elif tag_room(cg) <= 0:
+				prompt = "%d %s: no room in your hold" % [int(cg.n), nm]
+			else:
+				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [int(cg.n), nm]
 			return
 	if not objective.taken and str(objective.kind) in ["core", "vault"] and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "objective"}
@@ -881,10 +927,15 @@ func interact():
 			leave()
 		"crate":
 			open_crate(near.c)
+		"drop":
+			open_drop(near.d)
+		"cargo":
+			tag_cargo(near.cg)
 		"objective":
 			objective.taken = true
 			if objective.kind == "vault":
-				vault_loot()
+				var vi: Array = vault_loot()
+				open_loot("THE VAULT", "Relic gear. Take what fits; the alarm is already ringing.", vi)
 			g.ground.crime(mission)
 			raise_alarm()
 		"crew":
@@ -914,45 +965,366 @@ func roll_rarity(bonus := 0) -> int:
 	return 0
 
 func open_crate(c: Dictionary):
-	c.open = true
-	g.audio.play("collect", Vector2.ZERO)
-	var cr := rng.randi_range(80, 300) * int(mission.tier)
-	g.S.credits = float(g.S.credits) + cr
-	var got := ["%d CR" % cr]
-	if rng.randf() < 0.4 and int(g.personal.st().medpens) < g.personal.MEDPEN_MAX:
-		g.personal.st().medpens = int(g.personal.st().medpens) + 1
-		got.append("health shot")
+	if not c.open:
+		c.open = true
+		g.audio.play("collect", Vector2.ZERO)
+		c.items = crate_loot(c)
+		save_crate(c)
+	open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c))
+
+## v0.35: a crate's contents, rolled when it's first opened.
+func crate_loot(c: Dictionary) -> Array:
+	var tier := int(mission.tier)
+	var its: Array = [{"k": "cr", "n": rng.randi_range(80, 300) * tier}]
+	if rng.randf() < 0.4:
+		its.append({"k": "medpen", "n": 1})
 	if rng.randf() < 0.35 or c.rare:
 		var keys := ["pistol", "smg", "rifle", "shotgun"]
 		var rar := roll_rarity(2 if c.rare else 0)
 		var k: String = "energy" if rar >= 2 and rng.randf() < 0.4 else keys[rng.randi() % keys.size()]
-		g.personal.add_gun(k, rar)
-		got.append(g.personal.gun_name({"key": k, "r": rar}))
+		its.append({"k": "gun:%s:%d" % [k, rar], "n": 1})
+	if rng.randf() < 0.3 or c.rare:
+		var pc := roll_piece(true)
+		if pc != "":
+			its.append({"k": pc, "n": 1})
+	var vals := ["chip", "cell", "parts", "meds"]
+	for k2 in range(rng.randi_range(1, 2)):
+		its.append({"k": vals[rng.randi() % vals.size()], "n": rng.randi_range(1, 2 + tier)})
+	if rng.randf() < 0.2:
+		its.append({"k": "food:ration", "n": 1})
 	if c.rare:
-		vault_loot()
-	loot_log.append_array(got)
-	g.notify("Found: " + ", ".join(got), Color("#ffcf4a"))
+		its.append_array(vault_loot())
+	loot_log.append("a crate")
+	return merge(its)
 
-## Relic gear only vaults and bosses carry.
-func vault_loot():
+## A downed enemy's gear: often their gun, sometimes a suit piece, gang
+## tags or data chips, and a few credits.
+func body_loot(e: Dictionary) -> Array:
+	var tier := int(mission.tier)
+	var fk := str(mission.foe)
+	var its: Array = []
+	var guns := {"bandit": ["pistol", "smg", "shotgun"], "rust": ["shotgun", "rifle", "pistol"], "guard": ["rifle", "smg", "pistol"]}
+	if guns.has(fk) and (rng.randf() < 0.45 or e.boss):
+		var gl: Array = guns[fk]
+		its.append({"k": "gun:%s:%d" % [gl[rng.randi() % gl.size()], roll_rarity(1 if e.boss else 0)], "n": 1})
+	if rng.randf() < (0.6 if e.boss else 0.2):
+		var pc := roll_piece(false)
+		if pc != "":
+			its.append({"k": pc, "n": 1})
+	match fk:
+		"bandit", "rust":
+			if rng.randf() < 0.5:
+				its.append({"k": "tags", "n": rng.randi_range(1, 3)})
+		"guard":
+			if rng.randf() < 0.4:
+				its.append({"k": "chip", "n": rng.randi_range(1, 2)})
+		"husk":
+			if rng.randf() < 0.7:
+				its.append({"k": "husk", "n": rng.randi_range(1, 2)})
+	if rng.randf() < 0.25:
+		its.append({"k": "cell", "n": 1})
+	if rng.randf() < 0.15:
+		its.append({"k": "medpen", "n": 1})
+	if tier >= 3 and rng.randf() < 0.04 + (0.2 if e.boss else 0.0):
+		its.append({"k": "relic", "n": 1})
+	if rng.randf() < 0.5:
+		its.append({"k": "cr", "n": rng.randi_range(20, 60) * tier})
+	return its
+
+## A suit piece fitting this site: what these foes wear (any maker's set
+## of the site's tier for crates).
+func roll_piece(any_maker: bool) -> String:
+	var tier := int(mission.tier)
+	var pool: Array = Suits.foe_sets(str(mission.foe), tier)
+	if any_maker or pool.is_empty():
+		pool = []
+		for k in Suits.SET_ORDER:
+			if int(Suits.SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
+				pool.append(k)
+	if pool.is_empty():
+		return ""
+	var sl: String = ["helmet", "torso", "legs", "legs", "helmet"][rng.randi() % 5]
+	if any_maker and rng.randf() < 0.15:
+		return "suit:pack:" + str(Suits.PACK_ORDER[mini(rng.randi() % 3, tier)])
+	return "suit:%s:%s" % [sl, str(pool[rng.randi() % pool.size()])]
+
+static func merge(its: Array) -> Array:
+	var out: Array = []
+	for e in its:
+		var found := false
+		for o in out:
+			if str(o.k) == str(e.k):
+				o.n = int(o.n) + int(e.n)
+				found = true
+				break
+		if not found:
+			out.append({"k": str(e.k), "n": int(e.n)})
+	return out
+
+## Opened crates keep what you left in them if you come back (a death, a
+## second trip): stored on the contract.
+func save_crate(c: Dictionary):
+	if not mission.has("crates") or not mission.crates is Dictionary:
+		mission["crates"] = {}
+	mission.crates[str(crates.find(c))] = c.get("items", [])
+
+func open_drop(d: Dictionary):
+	if d.kind == "box":
+		open_loot("YOUR BODY BOX", "Everything you had on you when you went down. Put it back on, or take it piece by piece.", d.items, Callable(), {"box": d.box})
+	else:
+		open_loot(str(d.get("name", "Body")).to_upper(), "Search them for anything useful.", d.items)
+
+func open_loot(title: String, sub: String, items: Array, on_close := Callable(), o := {}):
+	close_loot()
+	loot_ui = InvWin.LootPanel.new(g, title, sub, items, o)
+	add_child(loot_ui)
+	loot_ui.closed.connect(func():
+		loot_ui = null
+		if on_close.is_valid():
+			on_close.call())
+
+func close_loot():
+	if loot_ui != null and is_instance_valid(loot_ui):
+		loot_ui.close()
+	loot_ui = null
+
+# ---------------------------------------------------------- loot and robots
+
+## v0.35: restore what a second trip finds (opened crates, hauled cargo,
+## your body box), add the site's bulk cargo stacks and the robots' paths.
+func setup_loot():
+	var saved = mission.get("crates", {})
+	if saved is Dictionary:
+		for k in saved:
+			var i := int(k)
+			if i >= 0 and i < crates.size():
+				crates[i].open = true
+				crates[i].items = saved[k]
+	if g.get("loadout") != null and str(mission.get("id", "")) != "":
+		for b in g.loadout.boxes_for(str(mission.id)):
+			drops.append({"p": Vector2(float(b.p[0]), float(b.p[1])), "items": b.items, "kind": "box", "box": b, "name": "Body box"})
+	gen_cargo()
+	if "--loot-demo" in OS.get_cmdline_user_args():
+		loot_demo.call_deferred()
+	astar = AStarGrid2D.new()
+	astar.region = Rect2i(0, 0, MW, MH)
+	astar.cell_size = Vector2(T, T)
+	astar.offset = Vector2(T * 0.5, T * 0.5)
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar.update()
+	for x in range(MW):
+		for y in range(MH):
+			if not tiles.has(Vector2i(x, y)):
+				astar.set_point_solid(Vector2i(x, y), true)
+
+## dev (-- --derelict --loot-demo [crate|robots|body]): a looting scene
+## for renders: the guards near the first cargo stack are down, a body to
+## search beside you, the stack tagged and a robot on its way back with it.
+func loot_demo():
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--loot-demo")
+	var what := args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "robots"
+	if cargo.is_empty():
+		return
+	var cg: Dictionary = cargo[0]
+	for e in enemies:
+		e.dead = true
+	player.p = cg.p + Vector2(36, 26)
+	cam = player.p
+	var dp: Vector2 = player.p + Vector2(-22, 14)
+	if blocked(dp, 6.0):
+		dp = player.p + Vector2(22, -10)
+	drops.append({"p": dp, "items": [{"k": "gun:rifle:1", "n": 1}, {"k": "suit:helmet:scav", "n": 1}, {"k": "tags", "n": 2}], "kind": "body", "name": "Bandit"})
+	match what:
+		"crate":
+			if not crates.is_empty():
+				player.p = crates[0].p + Vector2(0, 24)
+				cam = player.p
+				open_crate(crates[0])
+		"body":
+			open_drop(drops.back())
+		_:
+			if cargo.size() > 1:
+				tag_cargo(cargo[1])
+			tag_cargo(cg)
+			for k in range(1200):
+				step_bots(1.0 / 30.0)
+				if bots.any(func(b): return str(b.carry) != "" and b.p.distance_to(player.p) < 140.0):
+					for b in bots:
+						b.wait = 12.0         # hold the pose for the render
+					break
+
+## Bulk cargo on this site, from its own random stream so the rest of the
+## layout doesn't change: salvage everywhere, contraband in bandit holds,
+## crated corporate goods in guarded facilities.
+func gen_cargo():
+	var cr := RandomNumberGenerator.new()
+	cr.seed = int(mission.seed) * 31 + 7
+	var tier := int(mission.tier)
+	var n := 1 + cr.randi() % 2 + (1 if bool(mission.get("illegal", false)) else 0)
+	var hauled: Array = mission.get("hauled", []) if mission.get("hauled") is Array else []
+	var used := {}
+	for k in range(n):
+		var ri := cr.randi() % rooms.size()
+		if ri == start_room or used.has(ri):
+			continue
+		used[ri] = true
+		var r: Rect2i = rooms[ri]
+		var p := Vector2((r.position.x + 1.3) * T, (r.end.y - 1.2) * T)
+		var id := ""
+		var fk := str(mission.foe)
+		if fk == "guard":
+			var gk: Array = ["cores", "meds", "parts", "textiles"]
+			id = "goods:" + str(gk[cr.randi() % gk.size()])
+		elif fk == "bandit" and cr.randf() < 0.45 and g.get("contraband") != null:
+			var ck: Array = g.contraband.GOODS.keys()
+			id = "illicit:" + str(ck[cr.randi() % ck.size()])
+		else:
+			var ri2: int = g.crafting.res_index(SALVAGE[cr.randi() % SALVAGE.size()]) if g.get("crafting") != null else 0
+			id = "ore:%d" % maxi(0, ri2)
+		var units := cr.randi_range(2, 4) + 2 * tier
+		var cu := int(g.ship.CELL_UNITS) if g.get("ship") != null else 3
+		var size := "1x1" if units <= cu else ("1x2" if units <= cu * 2 else "2x2")
+		var idx := cargo.size()
+		cargo.append({"i": idx, "p": p, "k": "cargo:" + id, "n": units, "size": size, "tagged": false, "gone": hauled.has(idx)})
+		if not hauled.has(idx):
+			solids.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
+
+## Room in your hold for a stack, after what's already tagged.
+func tag_room(cg: Dictionary) -> int:
+	if g.get("hold") == null:
+		return 0
+	var id := str(cg.k).substr(6)
+	var pending := 0
+	for c2 in cargo:
+		if c2.tagged and not c2.gone and str(c2.k).substr(6).split(":")[0] == id.split(":")[0]:
+			pending += int(c2.n)
+	return g.hold.open_room(id) - pending
+
+## You point, they carry: tag a stack and the next free robot fetches it.
+func tag_cargo(cg: Dictionary) -> bool:
+	if cg.tagged or cg.gone or tag_room(cg) < int(cg.n):
+		if not cg.tagged and not cg.gone:
+			g.notify("No room in your hold for that", Color("#ff8a4a"))
+		return false
+	cg.tagged = true
+	haul_jobs.append(cg)
+	if bots.is_empty():
+		spawn_bots()
+	g.audio.play("tick", Vector2.ZERO)
+	g.notify("Tagged: your loader robots are coming for it", Color("#56d8ff"))
+	return true
+
+func spawn_bots():
+	var n := 2
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	if str(h.get("cls", "S")) in ["L", "XL", "C"]:
+		n = 3
+	for i in range(n):
+		bots.append({"p": exit_p + Vector2(-14.0 + 14.0 * i, -T * 0.6), "home": exit_p + Vector2(-14.0 + 14.0 * i, -T * 0.4), "path": [],
+			"job": {}, "carry": "", "face": PI * 0.5, "k": rng.randf() * 3.0, "wait": 0.6 * i, "stage": ""})
+
+func path_to(a: Vector2, b: Vector2) -> Array:
+	var ta := Vector2i(clampi(floori(a.x / T), 0, MW - 1), clampi(floori(a.y / T), 0, MH - 1))
+	var tb := Vector2i(clampi(floori(b.x / T), 0, MW - 1), clampi(floori(b.y / T), 0, MH - 1))
+	var pts: Array = Array(astar.get_point_path(ta, tb)) if astar != null and not astar.is_point_solid(ta) and not astar.is_point_solid(tb) else []
+	pts.append(b)
+	return pts
+
+## Crates being fetched or waiting for a robot.
+func hauling() -> int:
+	var n := haul_jobs.size()
+	for b in bots:
+		if not (b.job as Dictionary).is_empty():
+			n += 1
+	return n
+
+func step_bots(dt: float):
+	for b in bots:
+		b.k = float(b.k) + dt
+		if float(b.wait) > 0.0:
+			b.wait = float(b.wait) - dt
+			continue
+		if (b.path as Array).is_empty():
+			if (b.job as Dictionary).is_empty():
+				if not haul_jobs.is_empty():
+					b.job = haul_jobs.pop_front()
+					b.stage = "fetch"
+					b.path = path_to(b.p, b.job.p + Vector2(0, 12))
+				elif b.p.distance_to(b.home) > 3.0:
+					b.path = path_to(b.p, b.home)
+			continue
+		var to: Vector2 = b.path[0]
+		var d: Vector2 = to - b.p
+		var stp := BOT_SPEED * dt
+		if d.length() <= stp:
+			b.p = to
+			b.path.pop_front()
+			if (b.path as Array).is_empty():
+				bot_arrived(b)
+		else:
+			b.p = b.p + d.normalized() * stp
+			b.face = lerp_angle(float(b.face), d.angle(), minf(1.0, dt * 10.0))
+
+func bot_arrived(b: Dictionary):
+	var j: Dictionary = b.job
+	if j.is_empty():
+		return
+	if b.stage == "fetch":
+		# lift the crate onto its back and head for the airlock
+		b.stage = "deliver"
+		b.carry = str(j.size)
+		b.wait = 0.5
+		j.gone = true
+		for i in range(solids.size() - 1, -1, -1):
+			if (solids[i] as Rect2).has_point(j.p):
+				solids.remove_at(i)
+		b.path = path_to(b.p, exit_p + Vector2(0, -T * 0.6))
+		g.audio.play("clamp", Vector2.ZERO, -8.0)
+	else:
+		var id := str(j.k).substr(6)
+		var put: int = g.hold.load_units(id, int(j.n))
+		if not mission.get("hauled") is Array:
+			mission["hauled"] = []
+		mission.hauled.append(int(j.i))
+		var nm: String = g.hold.item_info(id).name
+		if put > 0:
+			g.notify("Loader robot stowed %d %s in your hold" % [put, nm], Color("#56d8ff"))
+			loot_log.append("%d %s" % [put, nm])
+		if put < int(j.n):
+			g.notify("Hold full: %d %s left on the dock" % [int(j.n) - put, nm], Color("#ff8a4a"))
+		b.carry = ""
+		b.job = {}
+		b.stage = ""
+		b.wait = 0.4
+		b.path = []
+
+## Relic gear only vaults and bosses carry (v0.35: as items to take).
+func vault_loot() -> Array:
+	var its: Array = []
 	var pool := [["helmet", "bounty"], ["helmet", "relic"], ["torso", "stealth"]]
 	var pick: Array = pool[rng.randi() % pool.size()]
 	if g.personal.owns(pick[0], pick[1]):
-		g.personal.add_gun("energy", 3)
+		its.append({"k": "gun:energy:3", "n": 1})
 		loot_log.append("Relic Voidcaster")
 	else:
-		g.personal.grant(pick[0], pick[1])
-		var cat: Dictionary = g.personal.catalogue(pick[0])
-		loot_log.append(str(cat.get(pick[1], {}).get("name", pick[1])))
+		its.append({"k": "suit:%s:%s" % [pick[0], pick[1]], "n": 1})
+		loot_log.append(str(g.personal.info(pick[0], pick[1]).get("name", pick[1])))
+	its.append({"k": "relic", "n": rng.randi_range(1, 2)})
 	# v0.26: vaults hold crafting blueprints too
 	if g.get("crafting") != null:
 		var bk: String = g.crafting.roll("vault", int(mission.tier) + 1)
 		if bk != "":
 			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
+	return its
 
 func leave():
 	if leaving:
 		return
+	close_loot()
+	var left := hauling()
+	if left > 0:
+		g.notify("%d tagged crate%s left behind" % [left, "" if left == 1 else "s"], Color("#ff8a4a"))
 	var note := ""
 	if g.get("roles") != null:
 		g.roles.squad_back(downed(), objective.done)
@@ -986,6 +1358,28 @@ func draw_room(v):
 	for pr in props:
 		if visible_at(pr[1], 60.0):
 			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+	for d in drops:
+		if visible_at(d.p, 30.0) and not (d.items as Array).is_empty():
+			var hl := 0.3 if near is Dictionary and near.get("d") == d else 0.0
+			if d.kind == "box":
+				v.put("vx_int_body_box", d.p, 0.0, 1.0, Color(0, 0, hl, 1), 0.0, d.p.y)
+				v.add_light(d.p, 14.0, 60.0, Color(0.3, 1.0, 0.9), 0.7 + 0.3 * sin(t * 3.0))
+			else:
+				v.put("vx_int_loot_drop", d.p, float(hash(d.p)) * 0.001, 1.0, Color(0, 0, hl, 1), 0.0, d.p.y - 2.0)
+				v.add_light(d.p, 10.0, 34.0, Color(1.0, 0.75, 0.3), 0.45)
+	for cg in cargo:
+		if not cg.gone and visible_at(cg.p, 30.0):
+			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
+			v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), 0.0, cg.p.y)
+			if cg.tagged:
+				v.add_light(cg.p, 18.0, 40.0, Color(0.35, 0.9, 1.0), 0.7)
+	for b in bots:
+		if visible_at(b.p, 30.0):
+			var z := absf(sin(float(b.k) * 9.0)) * 0.4
+			v.put("vx_int_loader_bot", b.p, float(b.face), 1.0, Color(float(SITE_SLOT) / 255.0, 0, 0, 1), z, b.p.y + 0.2)
+			if str(b.carry) != "":
+				v.put("vx_int_crate_" + str(b.carry), b.p, float(b.face), 0.8 if str(b.carry) == "2x2" else 1.0, Color(float(RUST_SLOT) / 255.0, 0, 0, 1), z + 13.5, b.p.y + 0.3)
+			v.add_light(b.p + Vector2.from_angle(float(b.face)) * 8.0, z + 12.0, 24.0, Color(0.4, 0.95, 1.0), 0.5)
 	for c in crates:
 		if visible_at(c.p, 40.0):
 			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
@@ -1046,6 +1440,11 @@ func draw_fx():
 	for s in sparks:
 		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
 	draw_ally_fx(lift)
+	for cg in cargo:
+		if cg.tagged and not cg.gone and visible_at(cg.p, 20.0):
+			var c: Vector2 = cg.p + Vector2(0, -26.0 * vox.view_tan - 4.0 + sin(t * 4.0) * 2.0)
+			var pts := PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0), c + Vector2(0, -4)])
+			fx_node.draw_polyline(pts, Color(0.35, 0.9, 1.0, 0.9), 1.5)
 	if player.aim and not dead:
 		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
@@ -1090,7 +1489,10 @@ func draw_hud():
 	var rc: Color = Color(g.personal.RARITY_COL[int(gd.get("r", 0))])
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	hud.draw_string(font, Vector2(x, y + 32), "%s   %s" % [g.personal.gun_name(gd), ammo], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rc)
-	hud.draw_string(font, Vector2(x, y + 50), ("Health shots %d  ·  " % int(g.personal.st().medpens)) + g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns")), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	hud.draw_string(font, Vector2(x, y + 50), ("Health shots %d  ·  " % int(g.personal.st().medpens)) + g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d guns" % g.personal.st().guns.size() if g.personal.st().guns.size() > 1 else "one gun drawn"))), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	if g.get("loadout") != null:
+		var lo = g.loadout
+		hud.draw_string(font, Vector2(x, y + 66), g.controls.fill("Inventory %d / %d slots  ·  {inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#ffc457") if lo.free_slots() > 0 else Color("#ff8a4a"))
 	if not allies.is_empty():
 		hud.draw_string(font, Vector2(20, 68), "Crew %d/%d standing" % [allies.size() - downed(), allies.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8fd8ff") if downed() == 0 else Color("#ffb347"))
 	if prompt != "":

@@ -57,6 +57,7 @@ const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
 const Hold = preload("res://src/flight/hold.gd")
 const Gear = preload("res://src/onfoot/gear.gd")
+const Loadout = preload("res://src/onfoot/loadout.gd")
 const Crafting = preload("res://src/careers/crafting.gd")
 const Damage = preload("res://src/flight/damage.gd")
 const Companions = preload("res://src/onfoot/companions.gd")
@@ -92,6 +93,7 @@ var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
 var hold                    # cargo crates and the hidden hold (src/flight/hold.gd)
 var gear                    # body slots and ship storage (src/onfoot/gear.gd)
+var loadout                 # v0.35 personal inventory, weapon slots, body boxes (src/onfoot/loadout.gd)
 var crafting                # v0.26 blueprints, bench jobs, mods, munitions, meals (src/careers/crafting.gd)
 var damage                  # ship damage model: failures, wear, repair spots (src/flight/damage.gd)
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
@@ -285,6 +287,8 @@ func _ready():
 	stores.register(hold)
 	gear = Gear.new(self)
 	stores.register(gear)
+	loadout = Loadout.new(self)
+	stores.register(loadout)
 	crafting = Crafting.new(self)
 	stores.register(crafting)
 	damage = Damage.new(self)
@@ -554,6 +558,15 @@ func _ready():
 			S.player = Vector2(1600, 0)
 			camera.position = S.player
 			travel_events.queue(args[i + 1], int(S.current))
+		if args[i] == "--suit" and i + 1 < args.size():
+			# dev: wear a whole v0.35 suit set (and the heaviest pack it takes)
+			var sk: String = args[i + 1]
+			for sl in ["torso", "legs", "helmet"]:
+				personal.grant(sl, sk)
+				personal.wear(sl, sk)
+			var pk: String = ["satchel", "fieldpack", "mule"][personal.suit_class()]
+			personal.grant("pack", pk)
+			personal.wear("pack", pk)
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)

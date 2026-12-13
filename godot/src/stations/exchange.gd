@@ -826,6 +826,11 @@ func build_shop(z: int):
 			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			continue
+		if str(it.kind) == "suitshop":
+			add_prop("vx_int_terminal", p, slot, 0.0, Vector2(14, 8), fz)
+			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+			add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, lane, p.x + 11)
+			continue
 		add_display(p, it, z, "pedestal", 9.0, 18.0 if big else 0.0, true, Vector2(16, 12))
 		add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, lane, p.x + 11)
 
@@ -1093,6 +1098,9 @@ func interact():
 	var kind := str(d.item.kind)
 	if kind == "wardrobe":
 		open_modal(CharPanels.Wardrobe.new(g, self))
+		return
+	if kind == "suitshop":
+		open_modal(CharPanels.SuitShop.new(g, self, str(d.item.key)))
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))

@@ -355,20 +355,16 @@ class Armoury extends CharPanels.Base:
 			var gj := i
 			box.add_child(g.ui.btn("Take: " + p.gun_name(hm.guns()[i]), func():
 				hm.gun_from_base(gj)
-				rebuild(), gs.size() >= int(g.gear.BODY_GUNS)))
+				rebuild(), not g.loadout.can_carry_gun()))
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl("ARMOUR AND HELMETS", 8, accent().lightened(0.4)))
 		var lk: Dictionary = p.look()
-		box.add_child(g.ui.lbl("Wearing: %s, %s" % [str(p.TORSO.get(str(lk.torso), {}).get("name", "Flight suit")), str(p.HELMETS.get(str(lk.helmet), {}).get("name", "No helmet"))], 8, g.ui.C_TEXT))
-		for k in g.gear.stored_armour() + g.gear.stored_clothes():
-			var kk: String = k
-			box.add_child(g.ui.btn("Wear " + str(p.TORSO[kk].name), func():
-				g.gear.wear_stored("torso", kk)
-				rebuild()))
-		for k in g.gear.stored_helmets():
-			var kh: String = k
-			box.add_child(g.ui.btn("Wear " + str(p.HELMETS[kh].name), func():
-				g.gear.wear_stored("helmet", kh)
+		box.add_child(g.ui.lbl("Wearing: %s" % g.gear.worn_text(), 8, g.ui.C_TEXT))
+		for pair in g.gear.stored_pieces():
+			var sl: String = pair[0]
+			var kk: String = pair[1]
+			box.add_child(g.ui.btn("Wear " + str(p.info(sl, kk).get("name", kk)), func():
+				g.gear.wear_stored(sl, kk)
 				rebuild()))
 		box.add_child(g.ui.btn("Take off armour", func():
 			g.gear.store_worn("torso")
