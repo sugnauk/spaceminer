@@ -255,13 +255,15 @@ func route() -> Array:
 	return r if typeof(r) == TYPE_ARRAY else []
 
 ## Jobs whose next stop is the station in system si, for the on-foot
-## station maps: [{key, title, label, col, tracked}].
+## station maps: [{key, title, label, col, tracked, zone}]. zone is the
+## shop_items zone id of the room to mark; "dock" for jobs that finish as
+## you dock (cargo, survivors, ore orders), which is all of them for now.
 func station_marks(si: int) -> Array:
 	var out: Array = []
 	var k := tracked_key()
 	for t in targets():
 		if int(t.si) == si and str(t.place) == "station":
-			out.append({"key": t.key, "title": t.title, "label": t.label, "col": t.col, "tracked": str(t.key) == k})
+			out.append({"key": t.key, "title": t.title, "label": t.label, "col": t.col, "tracked": str(t.key) == k, "zone": str(t.get("zone", "dock"))})
 	return out
 
 ## Short text for where the tracked job is from here.
