@@ -31,8 +31,8 @@ extends Node2D
 ## docked station it replaces the concourse or hangar through the exchange
 ## host; from anywhere else it is the "sales_hall" scene mode. The lift by
 ## the doors goes back to the concourse (or out, as a scene mode). Two more
-## lifts flank the capital stage, one each side of the nave; each
-## has a floor picker for every floor of the station and the hangar.
+## lifts are set into the mezzanine wall either side of the grand stair, at
+## the head of the nave behind the capital stage; each has a floor picker for every floor of the station and the hangar.
 ##
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
 ## T = 24 wu; voxels V = 1.5 wu.
@@ -68,9 +68,10 @@ const PLINTH_H := 9.0           # display plinth height (wu)
 const LIFT_P := Vector2(75.0, 90.6)
 const DESK_P := Vector2(75.0, 79.0)
 const CAP_P := Vector2(75.0, 52.0)
-## two lifts flank the capital stage, one each side of the nave.
-## Each goes to any floor of the station (sales_ui.gd LiftPicker).
-const STAGE_LIFTS := [Vector2(65.6, 51.4), Vector2(84.4, 51.4)]
+## Two lifts built into the mezzanine wall at the head of the nave, one each
+## side of the grand stair, on the capital stage's axis. Each goes to any
+## floor of the station (sales_ui.gd LiftPicker).
+const STAGE_LIFTS := [Vector2(69.6, 11.9), Vector2(80.4, 11.9)]
 const LIFT_SC := 1.25
 const CAP_SCALE := 2.1          # vx_int_platform_hero under the capital hologram
 const CAP_LEN := 560.0          # capital hologram length (wu)
@@ -680,8 +681,9 @@ func build_nave():
 		var y := (18.0 + k * 8.5) * T
 		pools.append([Vector2(75.0 * T, y), 150.0, AMBER if k % 2 == 0 else COOL, 0.08])
 
-## The stage lifts: a glass lift booth each side of the capital stage, its
-## doors facing the showroom floor, with a cool light and a floor glow.
+## The stage lifts: set into the mezzanine wall either side of the grand
+## stair (like the exchange's lift lobby), doors facing down the nave toward
+## the capital stage, with a cool light and a floor glow.
 func build_stage_lifts():
 	for lt in STAGE_LIFTS:
 		var lp: Vector2 = lt * T

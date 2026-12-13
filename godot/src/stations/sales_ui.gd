@@ -91,7 +91,7 @@ class Overlay extends Control:
 		hint = HBoxContainer.new()
 		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint.add_theme_constant_override("separation", 6)
-		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["zoom_in", "zoom"], ["LIFT", "by the stage: any floor · by the doors: concourse"]]:
+		for part in [["move", "walk"], ["interact", "deal: buy, rent, insure, customise"], ["zoom_in", "zoom"], ["LIFT", "by the grand stair: any floor · by the doors: concourse"]]:
 			var kc := chip(part[0], Style.NEON)
 			if part[0] != "LIFT":
 				kc.set_meta("action", part[0])

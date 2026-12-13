@@ -2569,7 +2569,7 @@ func test_stage_lifts():
 	var cp: Vector2 = room.CAP_P * room.T
 	var a: Vector2 = room.STAGE_LIFTS[0] * room.T
 	var b: Vector2 = room.STAGE_LIFTS[1] * room.T
-	ok(room.STAGE_LIFTS.size() == 2 and a.x < cp.x and b.x > cp.x and is_equal_approx(cp.x - a.x, b.x - cp.x) and is_equal_approx(a.y, b.y), "two lifts, one each side of the capital stage")
+	ok(room.STAGE_LIFTS.size() == 2 and a.x < cp.x and b.x > cp.x and is_equal_approx(cp.x - a.x, b.x - cp.x) and is_equal_approx(a.y, b.y), "two lifts in the mezzanine wall, one each side of the stage axis")
 	var dests: Array = room.lift_dests()
 	var floors := 0
 	for d in dests:
