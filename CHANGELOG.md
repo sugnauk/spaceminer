@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.58.0 (2026-12-13)
+
+- On-foot missions now run on five tiers, Easy to Elite: Easy fights are fair with starter gear (vaults included) and Elite sites are a real fight.
+- Higher tiers bring tougher, sharper-eyed foes, more grenades, bigger alarms and more drones and specialists.
+- Out on planets, enemies now spot you from further away in the open.
+
 ## v0.57.2 (2026-12-13)
 
 - Voxel moons keep their 3D depth when you zoom out. A sphere-scale terminator and a sunlit rim light them like a globe, and they stay round instead of flattening into an ellipse as the camera tilts.
