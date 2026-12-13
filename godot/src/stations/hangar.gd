@@ -42,7 +42,7 @@ const DecorMode := preload("res://src/stations/decor_mode.gd")
 
 const T := 24.0
 const V := 1.5
-const VIEW_DEG := 65.0          # the exchange's low, close camera (exchange.gd)
+const VIEW_DEG := 55.0          # the exchange's on-foot camera (exchange.gd)
 const SPEED := 104.0
 const SLOT := 56
 const ARRIVE_T := 5.0           # seconds of landing inside the hangar (S pads)
@@ -1076,7 +1076,8 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 		order = DOOR_Y - 6.0
 	var reach := maxf(half, hull_dims(m).y * V * fit_scale(m) * 0.5) + 60.0
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
-		v.put(m, p, ang, fit_scale(m), paint, z, order)
+		# parked ships idle on a pilot light; engines light up for launch
+		v.put(m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order)
 
 ## A ship passing the lobby windows (external moorings).
 func draw_flyby(v, tr: Dictionary):

@@ -22,9 +22,12 @@ rocks are mined.
 | `racers.py` | racing drones: `vx_race_drone` (yours) and the Rustbanner, Vharr and Concord rivals |
 | `clutter.py` | v0.29 on-foot set dressing `vx_int_clut_*`: crates, drums, canisters, cables, junk, sacks, pipes, vent, bush, grass |
 | `kit_rough.py` | v0.29 rough finish shared by the interior scripts: chips, bumps, tone dapple, lifted plates, floor tile variants (`_v2`...) picked per tile by `godot/src/art/vx_vary.gd` |
+| `lived_in.py` | lived-in pass run on every `vx_ship_*` hull before export: panel patchwork, chipped paint, soot, grime streaks and small fittings (hatches, vents, caps, antennas, stencils), tuned per maker |
 
 Review in the game shader:
 `godot --path godot -s res://tools/voxel_sheet.gd -- out.png name1,name2 1.0,2.5`
 (re-import first after new PNGs: `godot --headless --path godot --editor --import --quit`).
+Ship close-ups with the hangar camera, engines running and idling:
+`godot --path godot -s res://tools/ship_closeup.gd -- out.png vx_ship_cutter 3 -90,-130`.
 Screenshots of the running game: `-- --demo --hull 0 --fire --shot out.png --shot-zooms 0.85,2`.
 The classic pixel look is still available: settings `graphics = "classic"` or `-- --classic`.

@@ -143,6 +143,18 @@ MATERIALS = [
     ("umbra_black2", "#0c0b0f", 0, 0.4),
     ("umbra_violet", "#5b3a8a", 0, 0.5),
     ("umbra_seam", "#b46cff", 2.0, 0),
+    # v0.28 engines and wear (lived_in.py). The engine_* glows dim to an idle
+    # pilot light when a ship is parked (voxel.gd ENGINES_IDLE).
+    ("engine_hot", "#eafcff", 2.8, 0),      # white-hot nozzle core
+    ("engine_ring", "#3a9cff", 1.0, 0),     # bright injector ring inside the bell
+    ("engine_halo", "#1d4a7a", 0.8, 0),     # dimmer glow at the edge of the bore
+    ("soot", "#1b1816", 0, 0.25),           # carbon soot around nozzles and vents
+    ("heat_blue", "#3d4c7e", 0, 0.9),       # heat-blued metal on nozzle lips
+    ("heat_gold", "#8c6c3c", 0, 0.9),       # straw heat tint further up the bell
+    ("grime", "#3b362f", 0, 0.2),           # dirt and oil streaks
+    ("rust_streak", "#6e3c24", 0, 0.3),     # weeping rust under bolts and seams
+    ("stencil", "#e6e4da", 0, 0.1),         # painted markings and hull numbers
+    ("bare_metal", "#9097a0", 0, 0.95),     # paint chipped back to the metal
     # v0.29 interior floor plating: matte (low metal) so lit voxel tops keep
     # the dark station mood; kit_rough.floor_tile() maps deck tones onto them
     ("floor", "#2c3036", 0, 0.2),
