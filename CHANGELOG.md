@@ -2,6 +2,30 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.57.0 (2026-12-13)
+
+- Missions on the maps: every contract you take (space missions, on-foot and surface jobs, cargo hauls, plots, merc work and rescues) is marked on the galaxy map, the system map, the minimap and in space.
+- The job you took last is tracked: its star system gets a pulsing ring and a MISSION tag, with the jump route drawn there from where you are, and its planet is ringed with the objective on the system map.
+- On the right planet the minimap and your ship point at the tracked objective with its distance; elsewhere the minimap says which planet it's on.
+- TRACK in the Contracts app switches which job the maps follow, the objectives panel shows it, and the galaxy map's side panel lists the jobs in each system with a Show tracked mission button.
+- Every planet that isn't a gas giant now has two wild landing sites of its own, spread across the whole galaxy: pirate camps, crash sites, ore fields, caves and bunkers. Each has a name, a short description and a crew holding it.
+- Caves are rock basins under the cliffs with a dark mouth, boulders, ore to mine and a boss guarding the crates at the back.
+- Bunkers are walled blockhouses on a concrete apron with one gate, point-defence turrets on the wall and loot inside.
+- The kind of site follows the world: more ore fields and caves on rocky and volcanic worlds, more crash sites on ice and airless ones, camps and bunkers where lawless crews hide.
+- Wild sites show up on the system's landing map and take bounty and clear-out jobs like the hand-made sites do.
+
+## v0.56.3 (2026-12-13)
+
+- Inside a ship the camera swings to a near top-down view, so every room shows without the walls in the way, docked in a hangar or walking your ship in space. It eases back to the normal view when you step off the ramp.
+
+## v0.56.2 (2026-12-13)
+
+- Roadmap now lists the right version (v0.56) for the pixel art removal.
+
+## v0.56.1 (2026-12-13)
+
+- Planet landing sites now have HD voxel ground. Terrain columns are twice as fine, meadow grass grows in real 3D clumps with lit tips, and stones sit half sunk in the turf, so the ground no longer reads as flat pixel art. Moon regolith and craters get the finer voxels too.
+
 ## v0.56.0 (2026-12-13)
 
 - All pixel art is gone: the hidden Classic graphics mode and its pixel ships, stations and planets have been removed, so everything draws in voxel and HD.
