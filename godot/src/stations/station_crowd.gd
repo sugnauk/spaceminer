@@ -172,10 +172,17 @@ func _move(n: Dictionary, dt: float):
 	var to: Vector2 = n.path[0]
 	var d: Vector2 = to - n.p
 	var pl: Vector2 = room.player.p
-	# step aside for the player: wait while they're right in the way
-	if pl.distance_to(n.p) < 16.0 and d.dot(pl - n.p) > 0.0 and room.fl == int(n.fl):
+	# wait for the player when they're right in the way; after a moment,
+	# squeeze past (so nobody waits forever behind someone standing still)
+	if pl.distance_to(n.p) < 16.0 and d.dot(pl - n.p) > 0.0 and room.fl == int(n.fl) and float(n.get("pass", 0.0)) <= 0.0:
 		n.moving = false
+		n["wait"] = float(n.get("wait", 0.0)) + dt
+		if float(n.wait) > 1.5:
+			n["pass"] = 2.0
+			n.wait = 0.0
 		return
+	if float(n.get("pass", 0.0)) > 0.0:
+		n.pass = float(n.pass) - dt
 	var stp: float = float(n.speed) * dt
 	n.moving = true
 	if d.length() <= stp:

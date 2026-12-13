@@ -2270,6 +2270,7 @@ func test_crowds():
 	# lifts: people step into a lift and come out later
 	var rode: bool = seen.has("gone")
 	if not rode:
+		room.player.p = room.at(1, 30.0, 19.5)
 		var n0: Dictionary = cr.floors[1][0]
 		cr._leave(n0)
 		for s in room.spots[1]:
@@ -2302,6 +2303,11 @@ func test_crowds():
 	if not w.is_empty():
 		room.player.p = (w.p as Vector2) + ((w.path[0] as Vector2) - (w.p as Vector2)).normalized() * 10.0
 		var p0: Vector2 = w.p
+		w["pass"] = 0.0
+		w["wait"] = 0.0
 		cr.step_npc(w, 0.2)
 		ok((w.p as Vector2) == p0, "people stop rather than walk through you")
+		for i in range(12):
+			cr.step_npc(w, 0.2)
+		ok((w.p as Vector2) != p0, "and squeeze past if you stand still")
 	_leave_station()

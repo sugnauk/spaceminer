@@ -27,8 +27,8 @@ extends Node2D
 ## Mounted by g.scenes / exchange_dock and freed on exit.
 ##
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
-## 16 voxels = 24 wu. Floor-local rows: 0..10 mezzanine (DECK_Z up), 11..12
-## the mezzanine edge and stairs, 13..35 the atrium.
+## 16 voxels = 24 wu. Floor-local rows: 0..8 mezzanine (DECK_Z up), 9..10
+## the mezzanine edge and stairs, 11..33 the atrium.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Items := preload("res://src/stations/shop_items.gd")
@@ -39,20 +39,20 @@ const Crowd := preload("res://src/stations/station_crowd.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
-const H := 36                   # floor depth in tiles
+const H := 34                   # floor depth in tiles
 const FSPAN := 48               # tiles between floor origins in room space
-const DECK_D := 11              # mezzanine: local rows 0..10
+const DECK_D := 9               # mezzanine: local rows 0..8
 const DECK_Z := 36.0            # mezzanine height (24 voxels)
 const SHOP_W := 8               # shop width (tiles)
 const SHOP_D := 5               # shop depth (tiles)
 const ROW_N := 0                # first row of the mezzanine shops
-const ROW_S := 30               # first row of the atrium's front shops
+const ROW_S := 28               # first row of the atrium's front shops
 ## Walking lanes (local rows): mezzanine, atrium north, middle, south.
-const LANES := [8.0, 14.6, 21.5, 28.4]
+const LANES := [6.9, 12.6, 19.5, 26.4]
 ## Atrium islands between the lanes: [first row, last row] of each half.
-const ISLE_A := [16.0, 20.4]
-const ISLE_B := [22.6, 27.4]
-const LIFT_ROW := 12.0          # the lift bank stands in the mezzanine facade
+const ISLE_A := [14.0, 18.4]
+const ISLE_B := [20.6, 25.4]
+const LIFT_ROW := 10.0          # the lift bank stands in the mezzanine facade
 const LIFT_COLS := [1.6, 4.0, 6.4, 8.8]
 const CHUNK := 16               # baked floor chunk width (tiles)
 ## The floors, bottom up. w: width in tiles; stairs: west column of each
@@ -102,6 +102,7 @@ var solids: Array = []          # Rect2 blockers
 var props: Array = []           # per floor: [model, pos, angle, tint slot, lift, order]
 var statics: Array = []         # per floor (baked): [model, pos, angle, tint slot, lift, order]
 var lamps: Array = []           # per floor: light positions (ground)
+var glows: Array = []           # per floor: coloured floor glows [pos, radius, colour]
 var keepers: Array = []         # {p, zone, fl, room: Rect2, face, state, st, inside, z}
 var lifts: Array = []           # {p, fl, to (floor, -1 hangar, -2 sales hall), label}
 var LIFTS: Array = []           # lift positions in tiles (older callers)
@@ -310,6 +311,10 @@ func add_static(nm: String, p: Vector2, slot: int, ang := 0.0, lift := 0.0, orde
 func lamp(p: Vector2):
 	lamps[bf].append(p)
 
+## A coloured glow on the floor (neon signs, holo displays, lifts).
+func glow(p: Vector2, r: float, c: Color):
+	glows[bf].append([p, r, c])
+
 ## Seating or a plant at a decor spot (stand-in model from DECOR_MODEL).
 func decor(kind: String, p: Vector2, ang := 0.0, solid := Vector2.ZERO):
 	DECOR_SPOTS.append({"floor": FLOORS[bf].id, "kind": kind, "p": p, "ang": ang})
@@ -352,6 +357,7 @@ func build():
 		props.append([])
 		statics.append([])
 		lamps.append([])
+		glows.append([])
 		spots.append([])
 		queues.append([])
 	for f in range(FLOORS.size()):
@@ -412,9 +418,9 @@ func build_floor(f: int):
 					nm = "vx_int_floor_line"
 			elif y == DECK_D or y == DECK_D + 1:
 				nm = "vx_int_floor_dark"
-			elif x < 10 and y == 13:
+			elif x < 10 and y == DECK_D + 2:
 				nm = "vx_int_floor_hazard"
-			elif y == 13 or y == ROW_S - 1:
+			elif y == DECK_D + 2 or y == ROW_S - 1:
 				nm = "vx_int_floor_line"
 			elif _in_isle(ais, x + 0.5, y + 0.5):
 				nm = "vx_int_floor_plaza"
@@ -433,7 +439,12 @@ func build_floor(f: int):
 			if x >= int(bx) and x < int(bx) + 6:
 				in_bay = true
 		if not in_bay:
-			add_prop("vx_int_deck_front", p, HALL_SLOT, 0.0, Vector2.ZERO, 0.0, p.y)
+			var fm := "vx_int_deck_front"
+			if x % 7 == 3 and x > 10:
+				fm = "vx_int_wall_back_door"
+			elif x % 7 == 5 and x > 10:
+				fm = "vx_int_wall_back_window"
+			add_prop(fm, p, HALL_SLOT, 0.0, Vector2.ZERO, 0.0, p.y)
 		add_prop("vx_int_rail", Vector2(p.x, dy - 2.0), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z, dy - 2.0)
 	for bx in bays:
 		var bp := Vector2((float(bx) + 3.0) * T, dy + 4.0)
@@ -464,10 +475,11 @@ func build_floor(f: int):
 		var lab := "HANGAR" if to == -1 else "L%d %s" % [int(FLOORS[to].lv), str(FLOORS[to].name)]
 		lifts.append({"p": lp, "fl": f, "to": to, "label": lab})
 		lamp(lp + Vector2(0, 1.5 * T))
+		glow(lp + Vector2(0, 1.0 * T), 46.0, Color(0.35, 0.85, 1.0, 0.3) if to == -1 else Color(1.0, 0.65, 0.3, 0.26))
 		add_spot("lift", lp + Vector2(0, 1.25 * T), -PI * 0.5, 1)
-	sign_at(at(f, 1.2, 18.0))
+	sign_at(at(f, 1.2, 16.0))
 	for sx in stairs:
-		sign_at(at(f, float(sx) - 1.0, 9.9))
+		sign_at(at(f, float(sx) - 1.0, DECK_D - 1.1))
 	# ---- lights: along every lane, over the lobby
 	for k in range(LANES.size()):
 		var lz := float(LANES[k])
@@ -531,7 +543,7 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 	var top: float = rows[0]
 	var bot: float = rows[1]
 	var mid := (top + bot) * 0.5
-	var north := top < 21.0
+	var north := top < float(LANES[2])
 	var lane_top := 1 if north else 2
 	var lane_bot := 2 if north else 3
 	match kind:
@@ -562,6 +574,7 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 			var gp := at(f, cx, mid)
 			add_prop("vx_int_holo_globe", gp, HALL_SLOT, 0.0, Vector2(30, 22))
 			lamp(gp)
+			glow(gp, 70.0, Color(0.3, 0.9, 1.0, 0.22))
 			for sx in [-1.0, 1.0]:
 				add_spot("watch", gp + Vector2(sx * 1.2 * T, 1.3 * T), -PI * 0.5, lane_bot)
 				decor("plant", gp + Vector2(sx * 2.6 * T, 0), 0.0, Vector2(12, 10))
@@ -604,6 +617,7 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 			add_prop("vx_int_platform", hp, HALL_SLOT, 0.0, Vector2(80, 44))
 			holos.append({"p": hp, "fl": f, "key": holos.size()})
 			lamp(hp)
+			glow(hp, 80.0, Color(0.3, 0.9, 1.0, 0.18))
 			add_spot("watch", hp + Vector2(-2.2 * T, 1.8 * T), -PI * 0.5, lane_bot)
 			add_spot("watch", hp + Vector2(2.2 * T, 1.8 * T), -PI * 0.5, lane_bot)
 		"crates":
@@ -624,6 +638,7 @@ func build_lobby(f: int):
 			add_static("vx_int_floor_shop", at(f, x + 0.5, y + 0.5), ZONE_SLOT + 4, 0.0, DECK_Z, -9000.0 + y * T + 1.0)
 	lamp(gate_point())
 	lamp(gate_point() + Vector2(0, 2.0 * T))
+	glow(gate_point(), 120.0, Color(0.2, 0.85, 0.75, 0.22))
 	add_spot("lift", gate_point(), -PI * 0.5, 0)
 	# mezzanine lounge between the contract hub and the back room, under a
 	# big screen on the back wall
@@ -635,20 +650,21 @@ func build_lobby(f: int):
 		add_spot("sit", bp + Vector2(-4.5, 3.0), PI * 0.5, 0)
 	decor("planter", at(f, 22.0, 1.4), 0.0, Vector2(26, 18))
 	add_prop("vx_int_banner", at(f, 9.4, 0.6), ZONE_SLOT + 5, 0.0, Vector2.ZERO, DECK_Z)
-	add_prop("vx_int_pillar", at(f, 7.2, 12.4), HALL_SLOT, 0.0, Vector2(16, 16))
-	add_prop("vx_int_pillar", at(f, 7.2, 29.6), HALL_SLOT, 0.0, Vector2(16, 16))
+	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
+	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
 ## The food court: the arcade corner and the dining terrace.
 func build_food(f: int):
 	for i in range(4):
-		var ap := at(f, 25.2 + i * 1.9, 33.4)
+		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
 		add_prop("vx_int_arcade", ap, HALL_SLOT, 0.0, Vector2(16, 12))
 		arcades.append({"p": ap + Vector2(0, 1.2 * T), "fl": f})
 		add_spot("watch", ap + Vector2(0, 1.2 * T), -PI * 0.5, 3, ap.x + 0.95 * T, [ap + Vector2(0.95 * T, 1.2 * T)])
-	lamp(at(f, 28.0, 32.5))
+	lamp(at(f, 28.0, ROW_S + 2.5))
+	glow(at(f, 28.0, ROW_S + 3.5), 120.0, Color(0.7, 0.35, 1.0, 0.24))
 	# dining terrace on the mezzanine east of the shops
 	for x in [39.5, 44.5, 49.5]:
-		for y in [2.0, 6.6]:
+		for y in [2.0, 5.6]:
 			var tp := at(f, x, y)
 			decor("table", tp, 0.0, Vector2(30, 12))
 			for side in [-1.0, 1.0]:
@@ -673,9 +689,9 @@ func build_ship(f: int):
 		decor("bench", at(f, x, 3.2), 0.0, Vector2(20, 10))
 		add_spot("sit", at(f, x, 3.2) + Vector2(4.5, 3.0), PI * 0.5, 0)
 	for x in [43.0, 47.0, 51.0, 55.0]:
-		add_prop("vx_int_crate_2x2" if int(x) % 2 == 1 else "vx_int_crates", at(f, x, 33.0), HALL_SLOT, 0.0, Vector2(30, 24))
-	add_prop("vx_int_loader_bot", at(f, 49.0, 31.4), HALL_SLOT, 0.0, Vector2(20, 16))
-	add_prop("vx_int_pillar", at(f, 7.2, 12.4), HALL_SLOT, 0.0, Vector2(16, 16))
+		add_prop("vx_int_crate_2x2" if int(x) % 2 == 1 else "vx_int_crates", at(f, x, ROW_S + 3.0), HALL_SLOT, 0.0, Vector2(30, 24))
+	add_prop("vx_int_loader_bot", at(f, 49.0, ROW_S + 1.4), HALL_SLOT, 0.0, Vector2(20, 16))
+	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
 ## Free space in the front row and the west end of the mezzanine: vending,
 ## plants, a bench.
@@ -693,11 +709,13 @@ func fill_rows(f: int):
 		for c in range(41, w):
 			used[c] = true
 	var c0 := 8
+	var n := 0
 	while c0 < w - 2:
 		if used.has(c0) or used.has(c0 + 1) or used.has(c0 + 2):
 			c0 += 1
 			continue
-		var k := c0 % 3
+		var k := n % 3
+		n += 1
 		var p := at(f, c0 + 1.5, ROW_S + 1.6)
 		if k == 0:
 			add_prop("vx_int_vending", p, ZONE_SLOT + 2, PI, Vector2(18, 10))
@@ -709,11 +727,11 @@ func fill_rows(f: int):
 			add_spot("sit", p + Vector2(4.5, 0.6 * T - 3.0), -PI * 0.5, 3)
 		c0 += 3
 	# west end of the mezzanine (above the lift lobby)
-	decor("planter", at(f, 1.6, 6.5), 0.0, Vector2(26, 18))
+	decor("planter", at(f, 1.6, 5.6), 0.0, Vector2(26, 18))
 	# south-west corner of the lobby
-	decor("plant", at(f, 1.2, 30.6), 0.0, Vector2(12, 10))
-	decor("bench", at(f, 4.0, 33.0), 0.0, Vector2(20, 10))
-	add_spot("sit", at(f, 4.0, 33.0) + Vector2(-4.5, 3.0), PI * 0.5, 3, 4.0 * T - 4.5)
+	decor("plant", at(f, 1.2, ROW_S + 0.6), 0.0, Vector2(12, 10))
+	decor("bench", at(f, 4.0, ROW_S + 3.0), 0.0, Vector2(20, 10))
+	add_spot("sit", at(f, 4.0, ROW_S + 3.0) + Vector2(-4.5, 3.0), PI * 0.5, 3, 4.0 * T - 4.5)
 
 ## One open shop: the sign frame over its street edge, its counter at the
 ## back with the keeper behind, and up to six displays in two rows.
@@ -745,6 +763,8 @@ func build_shop(z: int):
 	if ctr == "vx_int_counter":
 		add_prop("vx_int_kiosk_brand", till + Vector2(-3.0 * T, 0), slot, 0.0, Vector2(12, 10), fz)
 	lamp(r.get_center())
+	var lc: Color = Items.livery(z)
+	glow(front + Vector2(0, 0.6 * T if north else -0.6 * T), 110.0, Color(lc.r, lc.g, lc.b, 0.16))
 	var cdir := 1.0 if north else -1.0
 	if ctr == "vx_int_counter":
 		# a queue for the counter: three places stepping out toward the street
@@ -1154,7 +1174,12 @@ func _draw_pools():
 		var z := floor_z(l)
 		var c: Vector2 = l - Vector2(0, z * vox.view_tan)
 		var r := 92.0
-		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.62, 0.3, 0.22))
+		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.62, 0.3, 0.24))
+	for gl in glows[fl]:
+		var gp: Vector2 = gl[0]
+		var c2: Vector2 = gp - Vector2(0, floor_z(gp) * vox.view_tan)
+		var r2: float = gl[1]
+		pools.draw_texture_rect(pool_tex, Rect2(c2 - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, gl[2])
 
 ## Kept for older callers: every floor's statics (not used for drawing).
 func draw_statics(v):
