@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const SCENE := "res://src/stations/interior.tscn"
 const HANGAR := "res://src/stations/hangar.tscn"
+const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const DOCK_R := 70.0          # fly this close to the lane's entry beacon to dock
@@ -264,9 +265,11 @@ func dock(pt := {}) -> bool:
 	armed = false
 	var wi := int(g.S.current)
 	if pt.is_empty():
+		# no port named (dev flags, tests): the nearest exchange, else your base
 		var ps: Array = ports(wi)
 		for q in ps:
-			if pt.is_empty() or g.S.player.distance_to(q.entry) < g.S.player.distance_to(pt.entry):
+			var better: bool = pt.is_empty() or (str(q.kind) == "exchange" and str(pt.kind) != "exchange") or (str(q.kind) == str(pt.kind) and g.S.player.distance_to(q.entry) < g.S.player.distance_to(pt.entry))
+			if better:
 				pt = q
 	var home: bool = str(pt.get("kind", "exchange")) == "base"
 	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
@@ -344,10 +347,12 @@ func to_concourse(opts := {}) -> bool:
 		return false
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o.merge(opts, true)
+	# at your own base the lift goes up into the base, not a concourse
+	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else SCENE
 	if g.smoke:
-		_swap(SCENE, o)
+		_swap(dest, o)
 		return true
-	_begin(SCENE, o, "airlock", "TO THE CONCOURSE")
+	_begin(dest, o, "airlock", "INTO YOUR BASE" if dest == BASE else "TO THE CONCOURSE")
 	return true
 
 ## Back down to your bay from the concourse.
@@ -369,7 +374,7 @@ func to_hangar() -> bool:
 func undock() -> bool:
 	if busy():
 		return false
-	if node != null and node.has_method("shop_entry"):
+	if node != null and (node.has_method("shop_entry") or node.has_method("room_at")):
 		return to_hangar()
 	return launch_done()
 

@@ -80,6 +80,8 @@ const FOODS := {
 	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "hp": 30.0, "mins": 8.0, "local": true, "heal": 40.0},
 	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "hp": 40.0, "mins": 15.0, "local": true, "spd": 0.06},
 	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true, "dmg": 0.06},
+	# v0.25: grown in your base's hydroponics garden, never sold
+	"greens": {"name": "Base-grown greens", "price": 0, "hp": 12.0, "mins": 15.0, "local": true},
 }
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5

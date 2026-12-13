@@ -49,7 +49,7 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"wi": 0, "chosen": false, "legacy": [], "trips": [], "rented": 0, "delivered": 0, "lost": 0}
+	return {"wi": 0, "chosen": false, "legacy": [], "trips": [], "rented": 0, "delivered": 0, "lost": 0, "home": {}}
 
 ## Older saves keep their base at Terra, and every planet where they had
 ## vehicles or buildings keeps its hub, so nothing they built goes away.
@@ -81,6 +81,8 @@ func store_migrate(s: Dictionary, from_version: int):
 				u.state = "idle"
 				u.p = Vector2.ZERO
 				s.worlds[home].units.append(u)
+	# v0.25: the walkable base's modules, deliveries and armoury (home.gd)
+	preload("res://src/careers/home.gd").ensure(s[store_key])
 
 func st() -> Dictionary:
 	return g.stores.section(self)

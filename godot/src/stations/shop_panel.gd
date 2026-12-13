@@ -277,7 +277,7 @@ func refresh():
 	if n is String or str(n.get("kind", "")) in ["lift", "arcade"]:
 		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
-		key = str(n.item) + str(n.info) + str(g.S.credits) 
+		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(g.home.deliver_on()) if g.get("home") != null else "")
 	if key != str(shown):
 		shown = key
 		for c in card_box.get_children():
@@ -320,7 +320,14 @@ func refresh():
 				card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
 			else:
 				var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
-				card_box.add_child(buy_strip("[E]  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
+				var hm = g.get("home")
+				if hm != null and hm.deliverable(n.item) and hm.deliver_on():
+					card_box.add_child(buy_strip("[E]  DELIVER TO BASE  ·  %s" % price, col, true))
+					card_box.add_child(UI.lbl("[B] delivery off  ·  lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
+				else:
+					card_box.add_child(buy_strip("[E]  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
+					if hm != null and hm.deliverable(n.item):
+						card_box.add_child(UI.lbl("[B] deliver to your base instead", 8, UI.C_DIM))
 	var at: Vector2
 	if key.begins_with("door"):
 		var dp: Vector2 = n.p if n is Dictionary else room.door

@@ -1029,6 +1029,12 @@ func _unhandled_input(e: InputEvent):
 	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_E or e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_B and g.get("home") != null:
+		# v0.25: send purchases to your base instead of carrying them
+		var on: bool = g.home.toggle_deliver()
+		g.notify("Deliver to base: " + ("ON (armour, guns, equipment)" if on else "OFF"), Color("#7fd3ff"))
+		panel.shown = null
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()
@@ -1068,6 +1074,13 @@ func interact():
 			g.audio.play("tick", Vector2.ZERO)
 			panel.nope(d)
 			return
+	if g.get("home") != null and g.home.deliver_on() and g.home.deliverable(d.item):
+		if g.home.order_shop(inf, d.item):
+			d.t = t
+			flash = 1.0
+		else:
+			panel.nope(d)
+		return
 	if items.buy(d.item):
 		d.t = t
 		flash = 1.0

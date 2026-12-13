@@ -1,0 +1,5 @@
+- Your home base is now a place you can walk around: take the lift up from your home hangar into rooms joined by doors and corridors, including hangar bays that berth your hulls by size, an armoury with weapon walls and armour stands, a ship workshop, a trophy room, a mission ops holo table, a firing range, a hire hall, a hydroponics garden and your own quarters.
+- Build your base your way: the planner at the command hub buys new modules and places them on a grid, keeps an eye on power and life support, and repaints the walls and floors in one of five themes.
+- Shops can deliver to your base: press B at a display, and armour, guns and ship equipment arrive after a delay that grows with distance, with a notice when they land in the armoury or storage.
+- The Wristlink (Tab, or the HUD button) opens the mission board from anywhere, even deep space: on-foot contracts, the back room, deliveries on their way and the galaxy map.
+- Your workshop repairs at a discount, the garden grows food packs to pick, and resting in your bunk heals you and makes the base your med bay.
