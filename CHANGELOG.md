@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.58.1 (2026-12-13)
+
+- Calm floors everywhere: your ship's deck, cargo hold and corridors are now plain soft plates instead of the dense striped grip-mat, gold grid and dashed lights.
+- No more dark grid lines along every floor tile edge in ships, hangars, derelicts, boarded ships, the home base, the exchange and the sales hall; floors are lit smoothly instead of in pixel-art bands.
+- Fewer specks on floors, plainer shop carpets and calmer garden grates, and derelicts no longer have pale raised slabs dotted across the floor.
+
 ## v0.58.0 (2026-12-13)
 
 - On-foot missions now run on five tiers, Easy to Elite: Easy fights are fair with starter gear (vaults included) and Elite sites are a real fight.
