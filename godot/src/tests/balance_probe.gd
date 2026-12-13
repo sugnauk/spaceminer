@@ -14,6 +14,7 @@ func run():
 		income()
 	economy_v26()
 	colonies()
+	passive()
 	raids()
 	incursion()
 	milestones()
@@ -85,6 +86,62 @@ func colonies():
 			var fuel_used := fuel0 - int(g.S.stock[39])
 			line += "  | hub-ready %s min, fuel %d/4h, payback %.0f min" % [str(hub_at), fuel_used, cost / maxf(0.01, co.tax_rate(wi) * (1.0 - float(c.budget))) / 60.0]
 			print(line)
+
+## v0.47 passive income: what colonies, cleared belts and a trade route
+## used to pay in an hour on their own, against what they pay now (held in
+## station accounts, at most accounts.HOLD_MINUTES each, nothing offline).
+func passive():
+	print("== passive income (v0.47 station accounts)")
+	for wi in [0, 8, 19]:
+		t.fresh()
+		var co = g.colonies
+		g.S.credits = 1e9
+		for i in range(g.db.res_count):
+			g.S.stock[i] = 100000
+		var c: Dictionary = co.colony(wi)
+		c.stage = 1
+		c.template = "commercial"
+		c.pop = 4000.0
+		c.jobs = []
+		g.S.worlds[wi].done = true
+		g.S.player = Vector2(1e5, 1e5)    # nowhere near a station
+		var tax: float = co.tax_rate(wi) * (1.0 - float(c.budget))
+		var roy: float = g.royalty_of(wi)
+		var cr0 := float(g.S.credits)
+		for m in range(60):
+			for k in range(6):
+				co.step(wi, 10.0)
+				g.accounts.step(10.0)
+		var old_hour := (tax + roy) * 3600.0
+		var held: float = g.accounts.held(wi)
+		var c1 := float(g.S.credits)
+		var off: Dictionary = g.saver.offline(8.0 * 3600.0)
+		print("  %-8s tax %.1f/s royalty %.1f/s  | old: %s CR an hour away, %s over 8h offline  | now: %s held after an hour away (cap), wallet %+.0f, offline %+.0f" % [g.db.planets[wi].name, tax, roy, g.fmt(old_hour), g.fmt(old_hour * 8.0), g.fmt(held), c1 - cr0, float(off.get("credits", 0.0))])
+	# trade: an hour unattended vs escorting convoys
+	t.fresh()
+	var tr = g.trade
+	g.S.credits = 1e6
+	g.S.stock[32] = 100
+	g.S.stock[34] = 100
+	tr.buy_freighter()
+	tr.buy_freighter()
+	var kp := int(g.db.systems[0].first) + 1     # chart the Clans' port on the second planet
+	g.S.unlocked = maxi(int(g.S.unlocked), kp + 1)
+	g.S.permits["0"] = true
+	g.rocks.ensure(kp)
+	var ports: Array = tr.ports()
+	if ports.is_empty():
+		print("  trade: no port charted in a fresh game")
+		return
+	var r: Dictionary = tr.open_route(0, int(ports[0].wi), int(ports[0].k))
+	tr.set_freighters(int(r.id), 2)
+	g.S.stock[1] = 100000
+	var tt: float = tr.trip_time(r)
+	var one: float = float(tr.load_cargo(r)[1])
+	g.S.player = Vector2(1e5, 1e5)
+	for i in range(3600):
+		tr.step(1.0)
+	print("  trade route (%ds trips, ~%s CR a trip): old %s CR an hour unattended; now %d trips then waits, %s held; an escorted convoy pays ~%s" % [int(tt), g.fmt(one), g.fmt(one * 3600.0 / tt), int(r.trips), g.fmt(g.accounts.held(0)), g.fmt(tr.convoy_value(r))])
 
 func raids():
 	print("== raids")

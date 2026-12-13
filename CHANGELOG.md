@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.52.0 (2026-12-13)
+
+- Income now comes from playing: colony taxes, belt royalties and trade-route sales wait in your station account at each planet, and you collect them by docking there.
+- Each station account holds up to 10 minutes of taxes and royalties, so idling or flying elsewhere for an hour no longer pays more than a quick visit.
+- Trade routes: after 3 unclaimed trips the freighters wait at port until you collect at their home station.
+- New: Escort convoy on each trade route. Fly with your freighter while raiders come for it; delivered, it can't be raided, pays 30% more straight to you and earns double standing.
+- Offline time now only finishes refining and megastructure work for up to 2 hours (was 8). Taxes, royalties and trade no longer pay while you are away.
+- The Colonies window shows what's waiting in each station account, and the While You Were Away card reminds you to collect.
+
 ## v0.51.0 (2026-12-13)
 
 - Every star system now has a capital planet: Terra, Forgeheart, Boreal, Lumen and Terminus in the home cluster, and the most livable world in every other system. The system's main station now orbits its capital.

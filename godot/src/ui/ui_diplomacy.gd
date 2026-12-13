@@ -128,7 +128,7 @@ func build_land(body: VBoxContainer):
 
 func build_trade(body: VBoxContainer):
 	var tr = g.trade
-	body.add_child(ui.wrap_lbl("Freighters carry goods from your stock to a faction port and come back with goods only that faction sells. The Clans pay best for common raw ore, the Concord for refined goods. Routes keep running while you are offline. Routes into Vharr space can be raided: mercenaries, a Vharr truce and alliances cut the risk.", 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("Freighters carry goods from your stock to a faction port and come back with goods only that faction sells. The Clans pay best for common raw ore, the Concord for refined goods. Sales wait in your station account at the route's home planet until you dock there, and after %d unclaimed trips the freighters wait at port. Escort a convoy yourself and it can't be raided, pays %d%% more on arrival and earns double standing. Routes stand still while you are offline. Unescorted routes into Vharr space can be raided: mercenaries, a Vharr truce and alliances cut the risk." % [tr.HOLD_TRIPS, roundi(tr.CONVOY_BONUS * 100.0)], 8, ui.C_DIM, 760))
 	var fl: String = tr.freighter_lock()
 	var top: HBoxContainer = ui.hbox([ui.lbl("Freighters: %d  (%d idle)" % [int(tr.st().freighters), tr.idle()], 16, ui.C_TEXT),
 		ui.btn("Build freighter  " + g.fmt(tr.freighter_cost()) + " CR + " + g.db.mats_text(tr.FREIGHTER_MATS), func(): tr.buy_freighter(), fl != "", fl if fl != "" else "Each freighter carries %d units a trip." % tr.CAP, 8)])
@@ -152,7 +152,7 @@ func build_trade(body: VBoxContainer):
 		var plus: Button = ui.btn("+", func(): tr.set_freighters(id, int(r.freighters) + 1), tr.idle() < 1 or int(r.freighters) >= tr.MAX_PER_ROUTE, "Assign an idle freighter", 8)
 		var why: String = (" (" + ", ".join(rk.why) + ")") if not rk.why.is_empty() else ""
 		var stat: Label = ui.lbl("", 8, ui.C_DIM)
-		ui.add_live(stat, func(): return "trip %ds, next in %ds  •  raid risk %d%%%s" % [int(tt), int(maxf(0.0, tt - float(r.t))), roundi(float(rk.risk) * 100.0), why])
+		ui.add_live(stat, func(): return ("waiting at port, %d trips unclaimed" % int(r.get("unclaimed", 0)) if tr.waiting(r) else "trip %ds, next in %ds" % [int(tt), int(maxf(0.0, tt - float(r.t)))]) + "  •  raid risk %d%%%s" % [roundi(float(rk.risk) * 100.0), why])
 		stat.text = "…"
 		body.add_child(ui.hbox([head, fl2, minus, plus, stat]))
 		var items: Array = ["Auto: best price"]
@@ -166,7 +166,10 @@ func build_trade(body: VBoxContainer):
 		var merc: Button = ui.btn(("✓ Mercenaries" if bool(r.mercs) else "Hire mercenaries") + "  (%d%% of sales)" % roundi(tr.merc_share() * 100.0), func(): r.mercs = not bool(r.mercs), not mo and not bool(r.mercs),
 			"Rustbanner mercenaries escort the freighters: raids are about a third as likely." if mo else "The Clans hire out mercenaries at standing 0 or better, or with the Mercenary charter.", 8)
 		var close: Button = ui.btn("Close route", func(): tr.close_route(id), false, "The freighters return to idle.", 8)
-		body.add_child(ui.hbox([ui.lbl("   Export:", 8, ui.C_DIM), sel, merc, close]))
+		var cl: String = tr.convoy_lock(r)
+		var convoy: Button = ui.btn("Escort convoy  ~%s CR" % g.fmt(tr.convoy_value(r)), func(): tr.start_convoy(id), cl != "",
+			cl if cl != "" else "Fly with the next freighter to the %s. Raiders will come for it. Delivered, it pays %d%% more, straight to you." % ["port" if int(r.from) == int(r.to) else "jump point", roundi(tr.CONVOY_BONUS * 100.0)], 8)
+		body.add_child(ui.hbox([ui.lbl("   Export:", 8, ui.C_DIM), sel, merc, convoy, close]))
 		body.add_child(ui.lbl("   %d trips  •  earned %s CR  •  +%d %s  •  %d raids, %d units stolen  •  last: %s" % [int(r.trips), g.fmt(float(r.earned)), int(r.goods), g.ftech.GOODS[fac].name, int(r.raids), int(r.stolen), str(r.last) if str(r.last) != "" else "-"], 8, ui.C_DIM))
 	body.add_child(ui.header("OPEN A ROUTE FROM " + str(g.db.planets[int(g.S.current)].name).to_upper()))
 	var ports: Array = tr.ports()

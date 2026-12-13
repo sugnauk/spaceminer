@@ -194,6 +194,8 @@ func describe(j: Dictionary) -> String:
 	if str(j.kind) == "heist":
 		var nm: String = ROLE_NAME.get(str(j.role), "ship")
 		return "rob %s out of %s for a fence (%s CR, illegal)" % [("the %s %s" % [nm, str(j.call)]) if j.has("call") else ("a " + nm), str(j.station), g.fmt(float(j.pay))]
+	if str(j.kind) == "escort" and j.has("route"):
+		return "escort your convoy to the %s (about %s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
 	if str(j.kind) == "escort":
 		return "escort a freighter to %s (%s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
 	return "bounty on %s at %s (%s CR)" % [str(j.name), str(g.db.planets[int(j.wi)].name), g.fmt(float(j.pay))]
@@ -209,11 +211,20 @@ func blurb(j: Dictionary) -> String:
 
 func finish(j: Dictionary, ok: bool, why := ""):
 	st().jobs.erase(j)
-	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": str(j.kind), "state": "done" if ok else "failed"})
+	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": "convoy" if j.has("route") else str(j.kind), "state": "done" if ok else "failed"})
 	if g.get("traffic") != null and j.has("target"):
 		var a: Dictionary = g.traffic.agent(int(j.target))
 		if not a.is_empty():
 			a.erase("mark")
+	if j.has("route"):
+		# your own trade convoy: the sale itself is the pay (trade.gd)
+		var o: Dictionary = g.trade.convoy_done(int(j.route), ok)
+		if ok:
+			st().escorts = int(st().get("escorts", 0)) + 1
+			g.notify("Convoy delivered: +%s CR" % g.fmt(float(o.get("credits", 0.0))), Color("#8fe07a"))
+		else:
+			g.notify("Convoy lost: %s" % why, Color("#ff8a4a"))
+		return
 	if ok:
 		g.earn(float(j.pay))
 		var stat: String = {"escort": "escorts", "runner": "runners", "heist": "heists"}.get(str(j.kind), "bounties")
@@ -233,6 +244,19 @@ func start_escort(j: Dictionary):
 	f.dest = j.to
 	j.ship = int(f.id)
 	j.raided = false
+
+## Escort your own trade convoy (trade.gd): a contract with no fee, paid
+## by the sale when the freighter reaches the port or the jump point.
+func start_convoy(r: Dictionary) -> bool:
+	var id := int(st().next_id)
+	st().next_id = id + 1
+	var j := {"id": id, "kind": "escort", "wi": int(r.from), "route": int(r.id), "to": g.trade.convoy_dest(r),
+		"to_name": g.trade.port_name(int(r.to), int(r.sec)), "pay": g.trade.convoy_value(r)}
+	st().jobs.append(j)
+	start_escort(j)
+	g.bus.emit_event("contract", {"id": "merc:%d" % id, "kind": "convoy", "state": "accepted"})
+	g.notify("Convoy launched: %s" % describe(j), Color("#8fe07a"))
+	return true
 
 func step_escort(j: Dictionary, dt: float):
 	var wi := int(j.wi)

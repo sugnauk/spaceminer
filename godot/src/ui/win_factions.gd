@@ -26,7 +26,7 @@ func build_factions():
 func build_colonies():
 	var co = g.colonies
 	var wi := int(g.S.current)
-	ui.body.add_child(ui.wrap_lbl("Settle a planet where you hold %d sectors. Colonies live in space, as orbital stations, ring habitats or colonies dug into large asteroids. Each colony follows a template that sets its bonus and its station's look. Population grows when you supply Fuel cells (and Electronics at hubs) and pays taxes, so a planet keeps earning after its belt is cleared. Colonies let you claim sectors two steps from your own; a hub reaches the whole planet and stops factions spreading there. Colonies are run by star system: each system supports two colonies plus two per hub (this system: %d of %d, tax efficiency %d%%)." % [co.COLONY_SECTORS, co.region_worlds(co.region(wi)).size(), co.admin_cap(co.region(wi)), int(co.efficiency(co.region(wi)) * 100.0)], 8, ui.C_DIM, 760))
+	ui.body.add_child(ui.wrap_lbl("Settle a planet where you hold %d sectors. Colonies live in space, as orbital stations, ring habitats or colonies dug into large asteroids. Each colony follows a template that sets its bonus and its station's look. Population grows when you supply Fuel cells (and Electronics at hubs) and pays taxes into your station account there, which you collect by docking (it holds %d minutes of taxes, then stops filling), so a planet stays worth visiting after its belt is cleared. Colonies let you claim sectors two steps from your own; a hub reaches the whole planet and stops factions spreading there. Colonies are run by star system: each system supports two colonies plus two per hub (this system: %d of %d, tax efficiency %d%%)." % [int(g.accounts.HOLD_MINUTES), co.COLONY_SECTORS, co.region_worlds(co.region(wi)).size(), co.admin_cap(co.region(wi)), int(co.efficiency(co.region(wi)) * 100.0)], 8, ui.C_DIM, 760))
 	var st: int = co.stage(wi)
 	ui.body.add_child(ui.header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
@@ -46,6 +46,10 @@ func build_colonies():
 		ui.add_live(pb, func(): return float(c.pop) / maxf(1.0, co.pop_cap(wi)))
 		ui.body.add_child(ui.hbox([ui.lbl("Population %d of %d" % [int(c.pop), int(co.pop_cap(wi))], 8, ui.C_TEXT), pb]))
 		ui.body.add_child(ui.lbl("Taxes %s CR/s  •  goods supplied %d%%  •  earned %s CR in total" % [g.fmt(co.tax_rate(wi)), int(float(c.get("met", 1.0)) * 100.0), g.fmt(float(c.made))], 8, ui.C_DIM))
+		var acct := ui.lbl("", 8, ui.C_GOLD)
+		ui.add_live(acct, func(): return "Station account: %s CR waiting%s" % [g.fmt(g.accounts.held(wi)), " (full: dock to collect)" if g.accounts.full(wi, "tax", co.tax_rate(wi) * (1.0 - float(c.budget))) and co.tax_rate(wi) > 0.0 else ", dock at the station to collect"])
+		acct.text = "…"
+		ui.body.add_child(acct)
 		var pols: Array = ["low", "normal", "high"]
 		var names: Array = []
 		for p in pols:
@@ -100,7 +104,7 @@ func build_colonies():
 		if co.stage(k) > 0:
 			any = true
 			var c2: Dictionary = co.colony(k)
-			ui.body.add_child(ui.lbl("%s  •  %s %s  •  %d people  •  %s CR/s" % [g.db.planets[k].name, co.TEMPLATES[str(c2.template)].name, co.STAGES[co.stage(k)].to_lower(), int(c2.pop), g.fmt(co.tax_rate(k))], 8, co.TEMPLATES[str(c2.template)].col))
+			ui.body.add_child(ui.lbl("%s  •  %s %s  •  %d people  •  %s CR/s  •  %s CR waiting" % [g.db.planets[k].name, co.TEMPLATES[str(c2.template)].name, co.STAGES[co.stage(k)].to_lower(), int(c2.pop), g.fmt(co.tax_rate(k)), g.fmt(g.accounts.held(k))], 8, co.TEMPLATES[str(c2.template)].col))
 	if not any:
 		ui.body.add_child(ui.lbl("None yet.", 8, ui.C_DIM))
 
