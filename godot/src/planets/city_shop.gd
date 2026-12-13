@@ -8,7 +8,7 @@ extends "res://src/stations/char_panels.gd".Base
 ## first and HQ_DISCOUNT cheaper (capitals.gd), browsed by class with Q / E.
 ## Buying a hull delivers it to your pad (the scene redraws your ship).
 ##
-## v0.53 outposts: their trading post counters keep short shelves
+## v0.54 outposts: their trading post counters keep short shelves
 ## (capitals.gd OUTPOST_SHELF), and the workshop counter sells the
 ## outpost's local makes, guns and ship weapons sold nowhere else
 ## (local_makes.gd).

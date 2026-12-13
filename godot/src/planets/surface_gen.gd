@@ -167,7 +167,7 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx + 28, 24, 26, 22)
 			_stamp(m, m.field, 2, SURF_FIELD)
 			if m.shops:
-				# v0.53 trading post: a short row of counters west of the yard
+				# v0.54 trading post: a short row of counters west of the yard
 				m.post = Rect2i(cx - 54, 27, 28, 8)
 				_stamp(m, Rect2i(cx - 56, 21, 30, 18), 2, SURF_GROUND)
 				_stamp(m, m.post, 2, SURF_PLAZA)
@@ -514,7 +514,7 @@ static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.npcs.append(zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y))
 	m.focus_city = true
 
-## v0.53: an outpost's trading post: four small shops on a paved strip
+## v0.54: an outpost's trading post: four small shops on a paved strip
 ## (capitals.gd OUTPOST_SHOPS), with a crate stack and lamps.
 static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.post

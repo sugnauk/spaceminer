@@ -66,7 +66,7 @@ const STYLE_MATS := {
 }
 
 var g
-var makes                       # LocalMakes: outpost workshops (v0.53)
+var makes                       # LocalMakes: outpost workshops (v0.54)
 var cache := {}                 # galaxy key -> Array of city sites
 var by_key := {}
 
@@ -106,7 +106,7 @@ func city_name(si: int) -> String:
 	var base := str(p.name).split(" ")[0]
 	return CITY_FORMS[(si * 3 + int(p.get("seed", 0))) % CITY_FORMS.size()] % base
 
-## v0.53 outposts: every other planet that isn't a gas giant has a small
+## v0.54 outposts: every other planet that isn't a gas giant has a small
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
 ## hulls, fuel, a terminal, an ore buyer and a trading post of four counters
 ## (food, armour, guns, a few ship parts) with short shelves (OUTPOST_SHELF).

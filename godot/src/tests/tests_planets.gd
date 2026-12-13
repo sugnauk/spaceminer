@@ -147,7 +147,7 @@ func test_base_at_capital():
 	g.base.choose(ember)
 	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Freeport start puts your base at Forgeheart, beside the station")
 
-# ------------------------------------------------------------- v0.53 outposts
+# ------------------------------------------------------------- v0.54 outposts
 
 func test_outposts():
 	var outs: Array = g.sites.all().filter(func(s): return str(s.get("kind", "")) == "outpost" and bool(s.get("shops", false)))
