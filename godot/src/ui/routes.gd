@@ -105,7 +105,7 @@ const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
 	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror", "career"], "decor_cat": ["Decor catalogue", "guide"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"],
-	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "arcade": ["Arcade", "records_note"],
+	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"], "arcade": ["Arcade", "records_note"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
