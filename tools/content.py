@@ -341,7 +341,7 @@ MEGA = [
 ]
 
 # Solar systems. Planet lists are generated from these templates at runtime
-# (see godot/src/galaxy.gd): each planet entry is type + optional overrides.
+# (see godot/src/galaxy/galaxy.gd): each planet entry is type + optional overrides.
 # Environment types: temperate volcanic frozen crystalline gas rogue metallic
 # anomalous desert ocean toxic magnetic.
 SYSTEMS = [

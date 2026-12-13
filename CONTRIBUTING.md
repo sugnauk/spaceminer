@@ -22,19 +22,25 @@ Several people and Claude threads work on the game at once. The ticket board kee
 
 ## Code map
 
-Which files belong to which area. Two tickets in the same area are the ones most likely to conflict.
+Scripts live in `godot/src/`, one folder per area, matching the `area:` labels. Two tickets in the same folder are the ones most likely to conflict, so check the board first.
 
-| Area | Files |
-|---|---|
-| tech (core) | `game.gd`, `src/bus.gd`, `src/stores.gd`, `src/save.gd`, `src/storage.gd`, `src/db.gd`, `src/loader.gd`, `src/scenes.gd`, `src/build_info.gd`, `src/tests*.gd`, `src/*_probe.gd`, `tools/` |
-| galaxy | `src/universe.gd`, `src/galaxy*.gd`, `src/procgen.gd`, `src/planet_view.gd`, `src/background.gd`, `src/rocks.gd`, `src/far_rocks.gd` |
-| flight / combat | `src/ship.gd`, `src/pilot.gd`, `src/combat*.gd`, `src/shot.gd`, `src/fuel.gd` |
-| stations / interiors | `src/exchange_dock.gd`, `interior/` |
-| careers / economy / missions / law | `src/merchant.gd`, `src/plots.gd`, `src/salvage.gd`, `src/explore.gd`, `src/merc.gd`, `src/trade.gd`, `src/economy.gd`, `src/industry.gd`, `src/fleet.gd`, `src/claims.gd`, `src/jobs.gd`, `src/law.gd`, `src/contraband.gd` |
-| factions | `src/factions.gd`, `src/diplomacy.gd`, `src/colonies.gd`, `src/ftech.gd`, `src/faction_style.gd`, `src/endgame.gd`, `src/goals.gd` |
-| ui | `src/ui*.gd`, `src/front_menu.gd`, `src/loading_screen.gd`, `src/minimap.gd`, `src/touch.gd`, `src/font.gd`, `src/reward_layer.gd` |
-| art | `src/voxel*.gd`, `src/sprites.gd`, `src/draw.gd`, `src/mining_fx.gd`, `shaders/`, `assets/`, `../art/` |
-| racing | `src/race_*.gd` |
-| audio | `src/audio.gd`, `tools/audio.py` |
+| Folder | Area label | What's in it |
+|---|---|---|
+| `core/` | tech | Event bus, stores, saves, database, loading, scenes, purchases, perf and dev tools, audio |
+| `galaxy/` | galaxy | Universe, galaxy generation, sim and map, planets, backdrop, asteroid belts, discoveries |
+| `flight/` | flight, combat | Your ship, piloted combat, fleet combat, fuel |
+| `careers/` | careers, economy, missions, law | Merchant, miner plots, salvage, explorer, merc and pirate, law, contraband, missions, trade, economy, industry, drones, claims, home base |
+| `onfoot/` | on-foot | Your character and on-foot contracts |
+| `stations/` | stations, interiors | Docking, hangar, exchange interior, shops, ship layouts, derelicts |
+| `factions/` | factions | Factions, diplomacy, colonies, faction tech and styles, endgame |
+| `progression/` | | Research, achievements, goals |
+| `ui/` | ui | `ui.gd` (theme, helpers, window frame), `hud.gd`, one `win_*.gd` per group of windows, menus, minimap, touch |
+| `art/` | art | Voxel engine, sprites, world drawing, mining and world effects |
+| `racing/` | | Drone racing |
+| `tests/` | tech | Smoke tests and balance probes |
 
-`content.json` and `ui.gd` are shared by almost everything. Keep edits there small and merge often.
+`game.gd` (the main node) and `ui.gd` keep thin forwarders for functions that moved out, so `g.buy_unit(...)` and `g.ui.build_jobs()` still work. New code can call the module directly (`g.purchases`, `g.ui.w_industry`).
+
+`content.json`, `game.gd` and `ui.gd` are shared by almost everything. Keep edits there small and merge often.
+
+Dev check for the interface: `godot --headless --path godot -s res://tools/ui_sweep.gd` opens every window and settings page and prints `ui sweep: N windows opened`; any `SCRIPT ERROR` above that line is a broken window.

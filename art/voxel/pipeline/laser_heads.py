@@ -1,6 +1,6 @@
 """Mining laser heads: the turret-mounted emitter on the ship's mining
 hardpoint. One model per head style; the game picks the style from the
-fitted weapon (godot/src/mining_fx.gd HEADS) and turns the head to track
+fitted weapon (godot/src/art/mining_fx.gd HEADS) and turns the head to track
 the rock being mined.
 
   vx_lhead_lens    starter mining laser: compact drum, short barrel, lens

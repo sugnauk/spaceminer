@@ -1,0 +1,260 @@
+extends RefCounted
+## On-foot contracts (v0.23). Taken at an exchange: the Contract Hub has the
+## legal work, the Back Room the illegal jobs from hidden sources. A contract
+## puts a derelict or guarded station somewhere in this system; fly to it and
+## you board automatically, then fight through it on foot
+## (src/stations/derelict.gd) for the objective and whatever loot you find.
+##
+## Legal: clear a bandit-held derelict, rescue stranded crew, collect a
+## bounty. Illegal: raid a guarded corporate facility for a data core or its
+## vault. Illegal jobs pay about twice as much and put a crimestat on you
+## when you take the prize; dying on foot with any crimestat sends you to
+## prison instead of the med bay.
+##
+## Store "ground": {offers: {legal, illegal}, made: {legal, illegal}, active,
+## done, done_illegal, deaths, sites_cleared}.
+
+const SITE_MODEL := "vx_station"
+const WRECK_MODEL := "vx_wreck_large"
+const BOARD_R := 150.0           # fly this close to board
+const REARM_R := 420.0           # leave this far before you board again
+const OFFER_LIFE := 900.0        # offers refresh this often (s)
+const HIDDEN_NEED := 1           # finished contracts before the back room deals with you
+
+## Who holds each kind of site: name, enemy model set and how they fight.
+const FOES := {
+	"bandit": {"name": "Bandits", "model": "vx_chr_bandit", "hp": 40.0, "dmg": 7.0, "rate": 1.6, "speed": 62.0, "range": 300.0},
+	"rust": {"name": "Rust clan", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
+	"husk": {"name": "Alien husks", "model": "vx_chr_husk", "hp": 55.0, "dmg": 14.0, "rate": 0.0, "speed": 86.0, "range": 26.0},
+	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 2.0, "speed": 58.0, "range": 360.0},
+}
+## Contract types: what you must do and who's in the way.
+const TYPES := {
+	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.0},
+	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.15},
+	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
+	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
+	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
+}
+const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
+	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
+const BOSS_NAMES := ["Rask 'Two-Coat' Malo", "Ivy Sorrow", "Old Teague", "Vesna Kroll", "The Tinman", "Dax Hollow"]
+
+var g
+var store_key := "ground"
+var rng := RandomNumberGenerator.new()
+var armed := true                # false right after leaving a site, until you fly off
+
+func _init(game):
+	g = game
+	rng.randomize()
+
+## The derelict scene mode (registered on first use: scenes is made later).
+func ensure_mode():
+	var sc = g.get("scenes")
+	if sc != null and not sc.modes.has("derelict"):
+		var seq := "airlock" if sc.sequences.has("airlock") else "fade"
+		sc.register_mode("derelict", {"scene": "res://src/stations/derelict.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+
+func store_default() -> Dictionary:
+	return {"offers": {"legal": [], "illegal": []}, "made": {"legal": -99999.0, "illegal": -99999.0}, "made_si": {"legal": -1, "illegal": -1},
+		"active": {}, "done": 0, "done_illegal": 0, "deaths": 0, "seq": 0}
+
+func store_migrate(_s: Dictionary, _from: int):
+	pass
+
+func st() -> Dictionary:
+	if not g.S.has(store_key):
+		g.S[store_key] = store_default()
+	return g.S[store_key]
+
+func active() -> Dictionary:
+	return st().active
+
+## Why the back room won't deal with you yet ("" when it will).
+func hidden_lock() -> String:
+	if int(st().done) < HIDDEN_NEED:
+		return "Known faces only: finish a Contract Hub job first"
+	return ""
+
+func system_here() -> int:
+	return g.db.system_of(int(g.S.current))
+
+## Worlds in this system a site can be at.
+func worlds_here() -> Array:
+	var out: Array = []
+	var si: int = system_here()
+	for i in range(g.db.planets.size()):
+		if g.db.system_of(i) == si and g.progress.planet_open(i):
+			out.append(i)
+	if out.is_empty():
+		out.append(int(g.S.current))
+	return out
+
+## Today's offers at this exchange (legal or illegal), refreshed now and then.
+func offers(key: String) -> Array:
+	var s := st()
+	var si: int = system_here()
+	if float(g.time) - float(s.made[key]) > OFFER_LIFE or int(s.made_si[key]) != si or (s.offers[key] as Array).is_empty():
+		s.made[key] = float(g.time)
+		s.made_si[key] = si
+		var out: Array = []
+		for i in range(3):
+			out.append(make_offer(key == "illegal"))
+		s.offers[key] = out
+	return s.offers[key]
+
+func make_offer(illegal: bool) -> Dictionary:
+	var cu: Dictionary = g.galaxy.culture(system_here()) if g.get("galaxy") != null else {}
+	var keys: Array = []
+	for k in TYPES:
+		if bool(TYPES[k].legal) != illegal:
+			keys.append(k)
+	var ty: String = keys[rng.randi() % keys.size()]
+	var td: Dictionary = TYPES[ty]
+	var foe: String = td.foes[rng.randi() % td.foes.size()]
+	# local trouble: the culture decides who holds the derelicts round here
+	for f in cu.get("foes", []):
+		if td.foes.has(f) and rng.randf() < 0.6:
+			foe = f
+			break
+	var tier := 1 + rng.randi() % 3
+	var ws := worlds_here()
+	var wi: int = ws[rng.randi() % ws.size()]
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var base_pay := 900.0 + 700.0 * tier + 40.0 * float(g.db.planets[wi].get("tier", 0))
+	var site: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
+	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
+		"reward": snappedf(base_pay * float(td.pay) * (float(cu.get("illegal", 1.0)) if illegal else 1.0), 50.0), "seed": rng.randi(), "site": site,
+		"name": "%s: %s" % [str(td.name), site], "desc": str(td.desc) % str(FOES[foe].name)}
+	if ty == "bounty":
+		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
+		m.desc = "%s is hiding with %s at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
+	return m
+
+func place_name(m: Dictionary) -> String:
+	return str(g.db.planets[int(m.wi)].name)
+
+## Where the site of a contract is (world position at its planet).
+func site_pos(m: Dictionary) -> Vector2:
+	var rg: Dictionary = g.rocks.ring(int(m.wi))
+	var a: float = g.rocks.base_angle() + PI + (float(int(m.seed) % 1000) / 1000.0 - 0.5) * 1.6
+	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 520.0)).round()
+
+func where_text(m: Dictionary) -> String:
+	if int(g.S.current) == int(m.wi):
+		return "%s. The site is marked on your scanner: fly to it to board." % str(m.desc)
+	return "%s. Travel to %s, then fly to the marked site." % [str(m.desc), place_name(m)]
+
+func accept(id: String) -> bool:
+	if not active().is_empty():
+		return false
+	for key in ["legal", "illegal"]:
+		var arr: Array = st().offers[key]
+		for i in range(arr.size()):
+			if str(arr[i].id) == id:
+				st().active = arr[i]
+				arr.remove_at(i)
+				armed = true
+				return true
+	return false
+
+func abandon():
+	st().active = {}
+
+## Called by the derelict scene when the objective is done and you've left.
+func complete(loot_note := "") -> float:
+	var m := active()
+	if m.is_empty():
+		return 0.0
+	var pay := float(m.reward)
+	g.S.credits = float(g.S.credits) + pay
+	var s := st()
+	s.done = int(s.done) + 1
+	if bool(m.illegal):
+		s.done_illegal = int(s.done_illegal) + 1
+	g.pilot.st().sites_cleared = int(g.pilot.st().get("sites_cleared", 0)) + 1
+	s.active = {}
+	g.notify("Contract complete: +%s CR%s" % [g.fmt(pay), loot_note], Color("#8fe07a"))
+	return pay
+
+## The illegal prize was taken: crimestat in this system.
+func crime(m: Dictionary):
+	if not bool(m.get("illegal", false)) or g.get("law") == null:
+		return
+	var si: int = g.db.system_of(int(m.wi))
+	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) == "vault" else 1))
+	g.law.set_wanted(si, lvl)
+	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
+
+## You went down on foot. With any crimestat you wake up in prison;
+## otherwise in the med bay, minus a medical bill. Returns "prison" or "med".
+func on_death() -> String:
+	var s := st()
+	s.deaths = int(s.deaths) + 1
+	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
+	if g.get("law") != null and g.law.max_wanted() >= 1:
+		g.law.imprison()
+		return "prison"
+	var bill := minf(float(g.S.credits), 250.0 + 150.0 * float(active().get("tier", 1)))
+	g.S.credits = float(g.S.credits) - bill
+	var med := int(g.pilot.st().get("med_wi", 0))
+	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
+		g.travel(med)
+	g.S.player = Vector2(0, 220)
+	g.S.velocity = Vector2.ZERO
+	g.combat.alert("You were knocked out. You wake in the med bay (bill %s CR)" % g.fmt(bill), Color("#ff6b4a"))
+	return "med"
+
+## Space side: board the site when you fly up to it.
+func step(_dt: float):
+	var m := active()
+	if m.is_empty() or int(g.S.current) != int(m.wi) or g.scenes.in_mode() or g.scenes.busy():
+		return
+	if g.get("law") != null and g.law.in_prison():
+		return
+	var d: float = g.S.player.distance_to(site_pos(m))
+	if not armed:
+		armed = d > REARM_R
+		return
+	if d < BOARD_R and g.S.velocity.length() < 160.0:
+		armed = false
+		board()
+
+func board() -> bool:
+	var m := active()
+	if m.is_empty():
+		return false
+	ensure_mode()
+	return g.scenes.enter("derelict", {"label": "BOARDING", "sub": str(m.site), "mission": m})
+
+func hud_text() -> String:
+	var m := active()
+	if m.is_empty():
+		return ""
+	if int(g.S.current) != int(m.wi):
+		return "Contract: %s · travel to %s" % [str(m.name), place_name(m)]
+	return "Contract: %s · %d m" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0)]
+
+func draw_voxel(v, wi: int):
+	var m := active()
+	if m.is_empty() or int(m.wi) != wi:
+		return
+	var p := site_pos(m)
+	if not g.drawer.visible(p, 400):
+		return
+	if v.has_sprite(WRECK_MODEL):
+		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
+	if v.has_sprite(SITE_MODEL):
+		v.put(SITE_MODEL, p, 0.4, 1.4, Color(0, 0, 0, 1))
+	var blink := 0.4 + 0.6 * float(int(g.time * 2.0) % 2)
+	v.add_light(p, 60.0, 260.0, Color(1.0, 0.3, 0.2) if bool(m.illegal) else Color(1.0, 0.7, 0.3), blink)
+
+func draw_fx(ci: CanvasItem):
+	var m := active()
+	if m.is_empty() or int(m.wi) != int(g.S.current):
+		return
+	var p := site_pos(m)
+	var r := BOARD_R + 6.0 * sin(g.time * 3.0)
+	ci.draw_arc(p, r, 0.0, TAU, 48, Color(1.0, 0.6, 0.3, 0.6), 3.0)

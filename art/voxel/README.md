@@ -10,7 +10,7 @@ voxel, and exported by `voxlib.Model.export()` to:
 - `art/voxel/previews/<name>.png`: Blender 3/4 and top-down beauty render.
 
 Asteroids (`asteroids.py`) also export full 3D volumes (`vx_rock_0k_vol.png`,
-Z slices side by side) that `godot/src/voxel_world.gd` carves voxel by voxel as
+Z slices side by side) that `godot/src/art/voxel_world.gd` carves voxel by voxel as
 rocks are mined.
 
 | Script | Builds |

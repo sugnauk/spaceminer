@@ -2,55 +2,57 @@ extends Node2D
 ## Beltbreaker main node: owns the save state (S), runs the simulation loop and
 ## exposes helpers and player commands to the modules in res://src.
 
-const DB = preload("res://src/db.gd")
-const Rocks = preload("res://src/rocks.gd")
-const Ship = preload("res://src/ship.gd")
-const Fleet = preload("res://src/fleet.gd")
-const Fuel = preload("res://src/fuel.gd")
-const Claims = preload("res://src/claims.gd")
-const Factions = preload("res://src/factions.gd")
-const Combat = preload("res://src/combat.gd")
-const CombatView = preload("res://src/combat_view.gd")
-const Galaxy = preload("res://src/galaxy.gd")
-const Discoveries = preload("res://src/discoveries.gd")
-const Jobs = preload("res://src/jobs.gd")
-const GalaxySim = preload("res://src/galaxy_sim.gd")
-const Scenes = preload("res://src/scenes.gd")
-const Colonies = preload("res://src/colonies.gd")
-const Endgame = preload("res://src/endgame.gd")
-const Diplomacy = preload("res://src/diplomacy.gd")
-const Trade = preload("res://src/trade.gd")
-const FTech = preload("res://src/ftech.gd")
-const Industry = preload("res://src/industry.gd")
-const Economy = preload("res://src/economy.gd")
-const Progress = preload("res://src/progress.gd")
-const Goals = preload("res://src/goals.gd")
-const RewardLayer = preload("res://src/reward_layer.gd")
-const Saver = preload("res://src/save.gd")
-const Drawer = preload("res://src/draw.gd")
-const Background = preload("res://src/background.gd")
-const PlanetView = preload("res://src/planet_view.gd")
-const Audio = preload("res://src/audio.gd")
-const UI = preload("res://src/ui.gd")
-const Tests = preload("res://src/tests.gd")
-const RaceSim = preload("res://src/race_sim.gd")
-const RaceEntry = preload("res://src/race_entry.gd")
+const DB = preload("res://src/core/db.gd")
+const Effects = preload("res://src/art/effects.gd")
+const Purchases = preload("res://src/core/purchases.gd")
+const Rocks = preload("res://src/galaxy/rocks.gd")
+const Ship = preload("res://src/flight/ship.gd")
+const Fleet = preload("res://src/careers/fleet.gd")
+const Fuel = preload("res://src/flight/fuel.gd")
+const Claims = preload("res://src/careers/claims.gd")
+const Factions = preload("res://src/factions/factions.gd")
+const Combat = preload("res://src/flight/combat.gd")
+const CombatView = preload("res://src/flight/combat_view.gd")
+const Galaxy = preload("res://src/galaxy/galaxy.gd")
+const Discoveries = preload("res://src/galaxy/discoveries.gd")
+const Jobs = preload("res://src/careers/jobs.gd")
+const GalaxySim = preload("res://src/galaxy/galaxy_sim.gd")
+const Scenes = preload("res://src/core/scenes.gd")
+const Colonies = preload("res://src/factions/colonies.gd")
+const Endgame = preload("res://src/factions/endgame.gd")
+const Diplomacy = preload("res://src/factions/diplomacy.gd")
+const Trade = preload("res://src/careers/trade.gd")
+const FTech = preload("res://src/factions/ftech.gd")
+const Industry = preload("res://src/careers/industry.gd")
+const Economy = preload("res://src/careers/economy.gd")
+const Progress = preload("res://src/progression/progress.gd")
+const Goals = preload("res://src/progression/goals.gd")
+const RewardLayer = preload("res://src/ui/reward_layer.gd")
+const Saver = preload("res://src/core/save.gd")
+const Drawer = preload("res://src/art/draw.gd")
+const Background = preload("res://src/galaxy/background.gd")
+const PlanetView = preload("res://src/galaxy/planet_view.gd")
+const Audio = preload("res://src/core/audio.gd")
+const UI = preload("res://src/ui/ui.gd")
+const Tests = preload("res://src/tests/tests.gd")
+const RaceSim = preload("res://src/racing/race_sim.gd")
+const RaceEntry = preload("res://src/racing/race_entry.gd")
 
-const BuildInfo = preload("res://src/build_info.gd")
-const Bus = preload("res://src/bus.gd")
-const Stores = preload("res://src/stores.gd")
-const Universe = preload("res://src/universe.gd")
-const Pilot = preload("res://src/pilot.gd")
-const Law = preload("res://src/law.gd")
-const Contraband = preload("res://src/contraband.gd")
-const Merchant = preload("res://src/merchant.gd")
-const Plots = preload("res://src/plots.gd")
-const Salvage = preload("res://src/salvage.gd")
-const Explore = preload("res://src/explore.gd")
-const Merc = preload("res://src/merc.gd")
-const Base = preload("res://src/base.gd")
-const Personal = preload("res://src/personal.gd")
-const Ground = preload("res://src/ground.gd")
+const BuildInfo = preload("res://src/core/build_info.gd")
+const Bus = preload("res://src/core/bus.gd")
+const Stores = preload("res://src/core/stores.gd")
+const Universe = preload("res://src/galaxy/universe.gd")
+const Pilot = preload("res://src/flight/pilot.gd")
+const Law = preload("res://src/careers/law.gd")
+const Contraband = preload("res://src/careers/contraband.gd")
+const Merchant = preload("res://src/careers/merchant.gd")
+const Plots = preload("res://src/careers/plots.gd")
+const Salvage = preload("res://src/careers/salvage.gd")
+const Explore = preload("res://src/careers/explore.gd")
+const Merc = preload("res://src/careers/merc.gd")
+const Base = preload("res://src/careers/base.gd")
+const Personal = preload("res://src/onfoot/personal.gd")
+const Ground = preload("res://src/onfoot/ground.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -60,9 +62,9 @@ func version_label() -> String:
 	return v + " • build " + BuildInfo.COMMIT + (" (" + BuildInfo.DATE + ")" if BuildInfo.DATE != "" else "")
 
 var db
-var bus                     # event bus between systems (src/bus.gd)
-var stores                  # the rework's save sections (src/stores.gd)
-var universe                # security, orbital sites, stations, drive (src/universe.gd)
+var bus                     # event bus between systems (src/core/bus.gd)
+var stores                  # the rework's save sections (src/core/stores.gd)
+var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
 var law
 var contraband
@@ -97,8 +99,8 @@ var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
-var loader                  # background loading and warm-up (src/loader.gd)
-var render_scale            # web: canvas resolution cap (src/render_scale.gd)
+var loader                  # background loading and warm-up (src/core/loader.gd)
+var render_scale            # web: canvas resolution cap (src/core/render_scale.gd)
 var loading                 # animated start-up screen while the loader works
 const MODE_SIM_STEP := 0.1  # simulation step while a mode scene covers space
 var mode_acc := 0.0
@@ -109,6 +111,8 @@ var trade
 var ftech
 var audio
 var ui
+var effects  # src/art/effects.gd
+var purchases  # src/core/purchases.gd
 var bg
 var planet_view
 ## Voxel presentation (voxel models lit in real time, asteroids carved voxel
@@ -127,7 +131,7 @@ const PLAY_ZOOM := 0.85
 const TITLE_ZOOM := 0.2
 var cam_ease := 0.0
 var zoom := 0.85
-var perf = null            # dev: --profile frame-time profiler (src/perf.gd)
+var perf = null            # dev: --profile frame-time profiler (src/core/perf.gd)
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
@@ -190,6 +194,10 @@ const ACTION_NAMES := {
 	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping", "interdict": "Interdict a trader",
 }
 
+func _init():
+	effects = Effects.new(self)
+	purchases = Purchases.new(self)
+
 func _ready():
 	smoke = "--smoke" in OS.get_cmdline_user_args() or "--test" in OS.get_cmdline_user_args()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -200,7 +208,7 @@ func _ready():
 	var pargs := OS.get_cmdline_user_args()
 	var pi_ := pargs.find("--profile")
 	if pi_ >= 0 and pi_ + 1 < pargs.size():
-		perf = preload("res://src/perf.gd").new(self, pargs[pi_ + 1])
+		perf = preload("res://src/core/perf.gd").new(self, pargs[pi_ + 1])
 	fit_window()
 	db = DB.new()
 	pmark("content db")
@@ -209,7 +217,7 @@ func _ready():
 	stores = Stores.new(self)
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
-	mfx = preload("res://src/mining_fx.gd").new(self)
+	mfx = preload("res://src/art/mining_fx.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
 	claims = Claims.new(self)
@@ -291,10 +299,10 @@ func _ready():
 	add_child(planet_view)
 	pmark("planet view")
 	if voxel:
-		vworld = preload("res://src/voxel_world.gd").new(self)
+		vworld = preload("res://src/art/voxel_world.gd").new(self)
 		vworld.attach(self)
 		pmark("voxel world")
-	exchange = preload("res://src/exchange_dock.gd").new(self)
+	exchange = preload("res://src/stations/exchange_dock.gd").new(self)
 	add_child(exchange)
 	pmark("exchange")
 	var layer := CanvasLayer.new()
@@ -306,16 +314,16 @@ func _ready():
 	ui = UI.new(self)
 	add_child(ui)
 	pmark("ui")
-	goals_ui = preload("res://src/ui_craft.gd").new(self)
-	career_ui = preload("res://src/ui_career.gd").new(self)
+	goals_ui = preload("res://src/ui/ui_craft.gd").new(self)
+	career_ui = preload("res://src/ui/ui_career.gd").new(self)
 	rewards = RewardLayer.new(self)
 	add_child(rewards)
 	scenes = Scenes.new(self)
 	add_child(scenes)
 	pmark("scenes")
-	loader = preload("res://src/loader.gd").new(self)
+	loader = preload("res://src/core/loader.gd").new(self)
 	add_child(loader)
-	render_scale = preload("res://src/render_scale.gd").new(self)
+	render_scale = preload("res://src/core/render_scale.gd").new(self)
 	add_child(render_scale)
 	if vworld and not smoke:
 		# stream the first planet's art and compile shaders behind an animated
@@ -323,7 +331,7 @@ func _ready():
 		loader.warm_shaders()
 		loader.prepare_planet(int(S.current), S.player)
 		if not "--no-loading" in OS.get_cmdline_user_args():
-			loading = preload("res://src/loading_screen.gd").new(self)
+			loading = preload("res://src/ui/loading_screen.gd").new(self)
 			add_child(loading)
 	pmark("loader")
 	fit_window()
@@ -592,7 +600,7 @@ func _ready():
 				print("save written: ", out)
 				get_tree().quit())
 		if args[i] == "--shot" and i + 1 < args.size():
-			add_child(preload("res://src/shot.gd").new(self, args[i + 1]))
+			add_child(preload("res://src/core/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
 			# dev: simulate hours offline and show the report
 			ui.show_offline(saver.offline(float(args[i + 1]) * 3600.0))
@@ -900,154 +908,41 @@ func reset_progress():
 # ---------------------------------------------------------------- effects
 
 func add_beam(a: Vector2, b: Vector2, col: Color, w: float, kind: String, own := false):
-	if beams.size() < 600:
-		beams.append([a, b, col, w, kind, own])
+	return effects.add_beam(a, b, col, w, kind, own)
 
 func add_shot(d: Dictionary):
-	if shots.size() < 300:
-		d["life"] = 2.0
-		shots.append(d)
+	return effects.add_shot(d)
 
 func add_transfer(a: Vector2, b: Vector2):
-	if transfers.size() < 200:
-		transfers.append([a, b, 0.25])
-
-## Particle kinds: 0 chip (square), 1 spark (glowing streak along its
-## velocity), 2 smoke (soft puff that swells and fades), 3 ember (glowing dot).
+	return effects.add_transfer(a, b)
 func part(p: Vector2, v: Vector2, life: float, col: Color, size := 2.0, kind := 0):
-	if settings.get("motion", false) and randf() < 0.6:
-		return
-	var d := {"p": p, "v": v, "life": life, "max": life, "col": col, "s": size, "k": kind}
-	if parts.size() < 1400:
-		parts.append(d)
-	else:
-		parts[part_i] = d
-		part_i = (part_i + 1) % parts.size()
+	return effects.part(p, v, life, col, size, kind)
 
 func res_color(t: int) -> Color:
-	return Color(db.res(t).color) if t >= 0 else Color("#9fe8ff")
+	return effects.res_color(t)
 
 func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
-	for i in range(n):
-		part(p, dir.rotated(randf_range(-0.8, 0.8)) * randf_range(30, 110), randf_range(0.3, 0.9), res_color(t).darkened(randf() * 0.4), randf_range(1.5, 3.0))
-	# a little rock dust with every chip
-	if randf() < 0.5:
-		part(p, dir * randf_range(8, 20), randf_range(0.5, 0.9), Color("#8a8590"), 3.0, 2)
+	return effects.fx_debris(p, dir, t, n)
 
 func fx_spark(p: Vector2, col: Color, power: float):
-	var n := clampi(int(log(power + 1.0)), 1, 2)
-	for i in range(n):
-		part(p, Vector2.from_angle(randf() * TAU) * randf_range(50, 160), randf_range(0.08, 0.22), col.lightened(0.5), 1.2, 1)
-	# molten glow where the beam bites
-	if randf() < 0.2:
-		part(p, Vector2.ZERO, 0.15, col.lightened(0.3), 3.5, 3)
-
-## Rocks (rock = true) burst smaller: the voxel layer throws real cubes for
-## them, so the 2D chips, smoke and rings stay light and don't hide the view.
+	return effects.fx_spark(p, col, power)
 func fx_explosion(p: Vector2, size: float, t: int, rock := false):
-	var k := 0.5 if rock else 1.0
-	var n := clampi(int(size * 0.8 * k), 4, 50)
-	for i in range(n):
-		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.5, Vector2.from_angle(randf() * TAU) * randf_range(20, 40 + size * 3), randf_range(0.3, 1.0), res_color(t) if randf() < 0.6 else Color("#6d6873"), randf_range(2.0, 4.0))
-	# hot sparks flung outwards
-	for i in range(clampi(int(size * 0.3 * k), 2, 16)):
-		part(p, Vector2.from_angle(randf() * TAU) * randf_range(120, 200 + size * 4), randf_range(0.2, 0.5), Color("#ffd58a"), 2.0, 1)
-	# smoke that lingers after the flash
-	for i in range(clampi(int(size * 0.15 * k), 1, 8)):
-		part(p + Vector2.from_angle(randf() * TAU) * randf() * size * 0.4, Vector2.from_angle(randf() * TAU) * randf_range(6, 18), randf_range(0.8, 1.6), Color("#55505c"), size * randf_range(0.25, 0.45) * (0.7 if rock else 1.0), 2)
-	# fireball core, then the shockwave
-	rings.append({"p": p, "r": size * 0.2, "max": size * (0.55 if rock else 0.9), "life": 0.28, "col": Color("#ffb347"), "fill": true})
-	rings.append({"p": p, "r": size * 0.4, "max": size * (1.2 if rock else 1.8), "life": 0.45 if not rock else 0.35, "col": Color("#fff2c8")})
+	return effects.fx_explosion(p, size, t, rock)
 
 func shake(a: float):
-	shake_amt = minf(18.0, shake_amt + a * float(settings.get("shake", 1.0)) * (0.3 if settings.get("motion", false) else 1.0))
+	return effects.shake(a)
 
 func flash(col: Color, a: float):
-	if settings.get("flash", true):
-		flash_col = Color(col, a)
+	return effects.flash(col, a)
 
 func float_text(p: Vector2, text: String, col: Color):
-	if floats.size() < 60:
-		floats.append({"p": p, "text": text, "col": col, "life": 1.4})
+	return effects.float_text(p, text, col)
 
 func on_collect(t: int, n: int, pos: Vector2):
-	S.stats.mined = int(S.stats.get("mined", 0)) + n
-	progress.collected(t, n, pos)
-	var r: int = db.rarity(t)
-	if db.is_money(t):
-		# money ores read as cash; crafting ores keep their material colour
-		float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + db.res(t).name + "  $", Color("#ffd27a"))
-	else:
-		float_text(pos + Vector2(randf_range(-10, 10), -24), "+" + str(n) + " " + db.res(t).name, db.rarity_color(r) if r >= 1 else res_color(t))
-	audio.play("collect", pos, -10.0 + r * 2.0)
-	industry.flow_of(int(S.current)).mined = float(industry.flow_of(int(S.current)).mined) + n
+	return effects.on_collect(t, n, pos)
 
 func step_effects(dt: float):
-	var wi := int(S.current)
-	for s in shots.duplicate():
-		var t: Dictionary = rocks.by_id(wi, int(s.t))
-		s.life = float(s.life) - dt
-		if s.has("stuck"):
-			s.fuse = float(s.fuse) - dt
-			if not t.is_empty():
-				s.p = t.p + s.off
-			if float(s.fuse) <= 0.0:
-				shots.erase(s)
-				var n := 0
-				for r in rocks.query(wi, s.p, 95.0):
-					var f := 1.0 - minf(1.0, s.p.distance_to(r.p) / (95.0 + float(r.size)))
-					rocks.damage(wi, r, float(s.dmg) * (0.4 + f), s.p, true, int(s.flags), true)
-					n += 1
-				fx_explosion(s.p, 40.0, -1)
-				shake(3.0)
-				audio.play("explode", s.p)
-			continue
-		if t.is_empty() or float(s.life) <= 0.0:
-			shots.erase(s)
-			continue
-		var to: Vector2 = t.p - s.p
-		var step := float(s.speed) * dt
-		if to.length() <= step + float(t.size) * 0.8:
-			if s.kind == "charge":
-				s.stuck = true
-				s.fuse = 0.8
-				s.off = (s.p - t.p).limit_length(float(t.size) * 0.85)
-				audio.play("clamp", s.p, -8.0)
-			else:
-				shots.erase(s)
-				rocks.damage(wi, t, float(s.dmg), s.p, true, int(s.flags), true)
-				fx_spark(s.p, s.col, float(s.dmg) * (3.0 if s.get("crit", false) else 1.0))
-				if s.get("crit", false):
-					float_text(s.p, "CRIT", Color("#fff2c8"))
-		else:
-			s.p = s.p + to.normalized() * step
-	for i in range(parts.size() - 1, -1, -1):
-		var p: Dictionary = parts[i]
-		p.life = float(p.life) - dt
-		if float(p.life) <= 0:
-			parts.remove_at(i)
-			continue
-		p.p = p.p + p.v * dt
-		p.v = p.v * exp(-1.5 * dt)
-	part_i = 0
-	for f in floats.duplicate():
-		f.life = float(f.life) - dt
-		f.p = f.p + Vector2(0, -26 * dt)
-		if float(f.life) <= 0:
-			floats.erase(f)
-	for t in transfers.duplicate():
-		t[2] = float(t[2]) - dt
-		if float(t[2]) <= 0:
-			transfers.erase(t)
-	for r in rings.duplicate():
-		r.life = float(r.life) - dt
-		r.r = lerpf(float(r.r), float(r.max), minf(1.0, dt * 8))
-		if float(r.life) <= 0:
-			rings.erase(r)
-	shake_amt = maxf(0.0, shake_amt - dt * 30.0)
-	flash_col.a = maxf(0.0, flash_col.a - dt * 1.5)
-
-# ------------------------------------------------------------- main loop
+	return effects.step_effects(dt)
 
 func _process(dt: float):
 	if S.is_empty():
@@ -1298,219 +1193,55 @@ func _notification(what):
 # -------------------------------------------------------------- commands
 
 func buy_upgrade(key: String) -> bool:
-	for u in db.data.UP:
-		if u.key == key:
-			var lvl := int(S.upgrades[key])
-			if lvl >= int(u.max):
-				return false
-			if not industry.pay(price(u.base, u.grow, lvl), upgrade_mats(lvl)):
-				return false
-			S.upgrades[key] = lvl + 1
-			ship.compute()
-			audio.play("upgrade", S.player)
-			return true
-	return false
-
-## Ship upgrades cost credits plus crafting materials from level 2 on; the
-## material climbs the tiers as the level rises.
+	return purchases.buy_upgrade(key)
 const UPGRADE_MATS := [[], [], ["Iron", 8], ["Iron", 14], ["Refined iron", 4], ["Refined iron", 8], ["Steel", 3], ["Steel", 6],
 	["Titanium alloy", 4], ["Titanium alloy", 8], ["Cobalt", 12], ["Electronics", 4], ["Iridium", 6], ["Superconductor", 2], ["Void matter", 6]]
 
 func upgrade_mats(lvl: int) -> Dictionary:
-	var e: Array = UPGRADE_MATS[clampi(lvl, 0, UPGRADE_MATS.size() - 1)]
-	if e.is_empty():
-		return {}
-	for i in range(db.res_count):
-		if str(db.res(i).name) == str(e[0]):
-			return {str(i): int(e[1])}
-	return {}
+	return purchases.upgrade_mats(lvl)
 
 func unit_discount(kind: int) -> float:
-	var n := 0
-	for b in world().structures:
-		if b.key in ["factory", "dronefab"]:
-			n += 1
-	var d := minf(0.4, n * 0.1)
-	if db.unit(kind).role in ["capital", "platform"] and mega_done("orbital_shipyard"):
-		d += 0.2
-	return d
+	return purchases.unit_discount(kind)
 
 func unit_cost(kind: int) -> int:
-	var u: Dictionary = db.unit(kind)
-	var count := 0
-	var seen := {}
-	for wl in [world(), S.worlds[base.st().wi] if base != null else world()]:
-		if seen.has(wl.planet):
-			continue
-		seen[wl.planet] = true
-		for x in wl.units:
-			if int(x.kind) == kind and (not x.get("companion", false) or x.get("hired", false)):
-				count += 1
-	# The first few of each kind stay cheap, then a steep quadratic term and a
-	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
-	# upgrades (Drone engineering, Fleet power routing) are the better path.
-	var k := float(u.grow) - 1.0
-	var mult := (1.0 + k * count + k * k * count * count * 0.3) * pow(1.025, count)
-	return roundi(float(u.price) * mult / 5.0) * 5 * (1.0 - unit_discount(kind))
+	return purchases.unit_cost(kind)
 
 func unit_lock(kind: int) -> String:
-	var u: Dictionary = db.unit(kind)
-	if u.has("research") and not has_tech(u.research):
-		return "Research " + db.tech_by_key[u.research].name
-	if u.has("needs"):
-		var ok := false
-		for b in world().structures:
-			if b.key == u.needs:
-				ok = true
-		if not ok:
-			return "Needs a " + db.struct_by_key[u.needs].name + " here"
-	if world().units.size() >= 400:
-		return "Planet fleet limit (400)"
-	return ""
+	return purchases.unit_lock(kind)
 
 func buy_unit(kind: int, fleet_i := 0) -> bool:
-	if unit_lock(kind) != "":
-		return false
-	var u: Dictionary = db.unit(kind)
-	if not industry.pay(unit_cost(kind), u.get("mats", {})):
-		return false
-	# v0.23: new vehicles are delivered to your home base and park there
-	var w: Dictionary = S.worlds[base.st().wi] if base != null and int(base.st().wi) >= 0 else world()
-	w.units.append(fleet.new_unit(kind, Vector2.ZERO, fleet_i))
-	if u.key == "carrier":
-		for j in range(4 if has_tech("carrier") else 2):
-			w.units.append(fleet.new_unit(j % 2, Vector2.ZERO, fleet_i))
-	audio.play("build", Vector2.ZERO)
-	return true
+	return purchases.buy_unit(kind, fleet_i)
 
 func hull_cost(i: int) -> float:
-	var h: Dictionary = db.hull(i)
-	var c := float(h.price)
-	for w in S.worlds:
-		for b in w.structures:
-			if b.key == "shipyard":
-				c *= 0.9
-				return c * (0.75 if mega_done("orbital_shipyard") else 1.0)
-	return c * (0.75 if mega_done("orbital_shipyard") else 1.0)
+	return purchases.hull_cost(i)
 
 func hull_lock(i: int) -> String:
-	var h: Dictionary = db.hull(i)
-	if h.has("research") and not has_tech(h.research):
-		return "Research " + db.tech_by_key[h.research].name
-	if int(h.tier) >= 3 and not S.hull_owned.has(i):
-		for w in S.worlds:
-			for b in w.structures:
-				if b.key == "shipyard":
-					return ""
-		return "Needs a Shipyard"
-	return ""
+	return purchases.hull_lock(i)
 
 func select_hull(i: int) -> bool:
-	var h: Dictionary = db.hull(i)
-	if not S.hull_owned.has(i):
-		if hull_lock(i) != "" or not industry.pay(hull_cost(i), h.get("mats", {})):
-			return false
-		S.hull_owned.append(i)
-		audio.play("upgrade", S.player)
-	var old := int(S.hull_id)
-	S.hull_id = i
-	ship.compute()
-	if total(S.cargo) > int(ship.st.cap):
-		S.hull_id = old
-		ship.compute()
-		notify("Unload your cargo before switching to a smaller hold")
-		return false
-	rebuild_companions()
-	return true
+	return purchases.select_hull(i)
 
 func equip_lock(slot: String, i: int) -> String:
-	var m: Dictionary = db.eq(slot, i)
-	if m.has("research") and not has_tech(m.research):
-		return "Research " + db.tech_by_key[m.research].name
-	if m.get("craft", 0) and not S.owned[slot].has(i):
-		return "Craft it at the bench (X)"
-	return ""
+	return purchases.equip_lock(slot, i)
 
 func equip(slot: String, i: int) -> bool:
-	var m: Dictionary = db.eq(slot, i)
-	if equip_lock(slot, i) != "":
-		return false
-	var owned: Array = S.owned[slot]
-	if not owned.has(i):
-		if not industry.pay(float(m.cost), m.get("mats", {})):
-			return false
-		owned.append(i)
-	var old := int(S.equipment[slot])
-	S.equipment[slot] = i
-	ship.compute()
-	if total(S.cargo) > int(ship.st.cap):
-		S.equipment[slot] = old
-		ship.compute()
-		notify("Unload your cargo before fitting a smaller hold")
-		return false
-	if slot == "bay":
-		rebuild_companions()
-	audio.play("equip", S.player)
-	return true
-
-## Companion units follow the player: bay drones + hull drone cradles.
+	return purchases.equip(slot, i)
 func rebuild_companions():
-	var w := world()
-	for u in w.units.duplicate():
-		if u.get("companion", false) and not u.get("hired", false):
-			industry.deliver(int(S.current), u.cargo, u.p, false)
-			fleet.claim(int(S.current), u, -1)
-			w.units.erase(u)
-	var kinds: Array = db.eq("bay", int(S.equipment.bay)).drones.duplicate()
-	var extra := int(db.hull(int(S.hull_id)).drones) + (2 if ship.spec("command") >= 3 else 0)
-	for i in range(extra):
-		kinds.append(0 if i % 2 == 0 else 1)
-	for k in kinds:
-		w.units.append(fleet.new_unit(int(k), S.player, 0, true))
+	return purchases.rebuild_companions()
 
 func save_loadout(slot: int, name: String):
-	S.loadouts[slot] = {"name": name, "hull": int(S.hull_id), "equipment": S.equipment.duplicate()}
+	return purchases.save_loadout(slot, name)
 
 func apply_loadout(slot: int) -> String:
-	var l: Dictionary = S.loadouts[slot]
-	if l.is_empty():
-		return "Empty loadout"
-	if not S.hull_owned.has(int(l.hull)):
-		return "Hull not owned"
-	select_hull(int(l.hull))
-	var skipped: Array = []
-	for k in l.equipment:
-		if S.owned.get(k, [0]).has(int(l.equipment[k])):
-			equip(k, int(l.equipment[k]))
-		else:
-			skipped.append(k)
-	return "Loadout applied" + ("" if skipped.is_empty() else " (not owned: " + ", ".join(skipped) + ")")
-
-## Station relocation along the ring (see rocks.relocate).
+	return purchases.apply_loadout(slot)
 func relocate_cost(wi: int) -> float:
-	return roundf(1500.0 * pow(db.rank(wi) + 1.0, 1.4))
+	return purchases.relocate_cost(wi)
 
 func ring_turn_minutes(wi: int) -> float:
-	var rin := float(rocks.ring(wi)["in"])
-	return TAU / (18.0 * sqrt(1150.0 / rin) / rin) / 60.0
+	return purchases.ring_turn_minutes(wi)
 
 func relocate_station() -> bool:
-	var wi := int(S.current)
-	var cost := relocate_cost(wi)
-	if float(S.credits) < cost:
-		return false
-	var turn: float = rocks.relocate(wi)
-	if turn == 0.0:
-		notify("The station is already beside the richest arc")
-		return false
-	S.credits = float(S.credits) - cost
-	for u in world().units:
-		fleet.claim(wi, u, -1)
-	flash(Color("#b58cff"), 0.5)
-	shake(6.0)
-	audio.play("warp", S.player)
-	notify("Station relocated %d° along the ring" % int(absf(rad_to_deg(turn))), Color("#b58cff"))
-	return true
+	return purchases.relocate_station()
 
 func travel(i: int) -> bool:
 	if not progress.planet_open(i) or i == int(S.current):

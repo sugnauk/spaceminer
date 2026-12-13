@@ -4,7 +4,7 @@ extends SceneTree
 ## Run it after re-exporting rock volumes from art/voxel. The smoke suite
 ## fails if a cache no longer matches its volume texture.
 
-const VW = preload("res://src/voxel_world.gd")
+const VW = preload("res://src/art/voxel_world.gd")
 
 func _init():
 	for k in range(VW.ROCK_VARIANTS):
