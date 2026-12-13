@@ -853,6 +853,10 @@ func quick_entries() -> Array:
 		out.append(["Interdict a trader", func(): g.do_action("interdict"), "interdict"])
 		if g.get("haul") != null and not g.haul.loose().is_empty():
 			out.append(["Send loader drones", func(): g.do_action("haul"), "haul"])
+		# v0.47: alongside a disabled cargo ship (the comms card asks too)
+		if g.get("boarding") != null and not g.boarding.target().is_empty():
+			out.append(["Board the disabled ship on foot", func(): g.boarding.answer(true), ""])
+			out.append(["Crack its hold (crates for your drones)", func(): g.boarding.answer(false), ""])
 		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset"])
 		out.append(["Cycle special missiles", func(): g.do_action("missile_cycle"), "missile_cycle"])
 		if g.get("landing") != null and not g.landing.bodies(int(g.S.current)).is_empty():

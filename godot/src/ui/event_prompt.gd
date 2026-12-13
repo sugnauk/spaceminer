@@ -33,6 +33,7 @@ var row: HBoxContainer
 var yes_btn: Button
 var no_btn: Button
 var sig := ""
+var src := ""                     # "" a travel event, "boarding" a disabled ship (v0.47)
 
 func _init(game):
 	g = game
@@ -75,7 +76,8 @@ func _ready():
 	card.hide()
 
 func _answer(yes: bool):
-	if g.travel_events.answer(yes) and g.audio != null:
+	var done: bool = g.boarding.answer(yes) if src == "boarding" and g.get("boarding") != null else g.travel_events.answer(yes)
+	if done and g.audio != null:
 		g.audio.play("tick", Vector2.ZERO)
 
 ## "[Enter]" / "[B]" for an answer, or "" when it has no key on this device.
@@ -95,6 +97,8 @@ func pad_split() -> bool:
 ## The answer pad B gives: the opposite of what running out the timer does
 ## (travel_events.gd: an ambush or storm defaults to yes, the rest to no).
 func pad_answer() -> bool:
+	if src == "boarding":
+		return true
 	var ev: Dictionary = g.travel_events.ev if g.get("travel_events") != null else {}
 	return not (str(ev.get("kind", "")) in ["ambush", "storm"])
 
@@ -103,6 +107,10 @@ func _process(_dt: float):
 		return
 	var in_mode: bool = g.get("scenes") != null and g.scenes.in_mode()
 	var p: Dictionary = g.travel_events.prompt() if not in_mode else {}
+	# v0.47: alongside a disabled cargo ship, board it or crack its hold
+	if p.is_empty() and not in_mode and g.get("boarding") != null:
+		p = g.boarding.prompt()
+	src = str(p.get("src", ""))
 	if p.is_empty():
 		if card.visible:
 			card.hide()
@@ -118,7 +126,7 @@ func _process(_dt: float):
 	if key != sig:
 		sig = key
 		(card as Kit.Card).set_variant("choice", col)
-		(card as Kit.Card).set_text("COMMS  ·  INCOMING" if asking else "COMMS", str(p.title), str(p.body))
+		(card as Kit.Card).set_text(("DOCKING" if src == "boarding" else "COMMS  ·  INCOMING") if asking else "COMMS", str(p.title), str(p.body))
 		var pad_yes: bool = pad_answer()
 		if pad_split():
 			yes_btn.text = str(p.yes) + (chip(YES) if pad_yes else "")
@@ -129,8 +137,8 @@ func _process(_dt: float):
 	if body.text != str(p.body):
 		body.text = str(p.body)
 	row.visible = asking
-	timer.visible = asking
-	if asking:
+	timer.visible = asking and src == ""
+	if asking and src == "":
 		timer.value = float(p.left) / float(g.travel_events.PROMPT_TIME)
 	card.show()
 	card.reset_size()

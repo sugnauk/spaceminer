@@ -663,9 +663,12 @@ func step(dt: float, docked: bool):
 	if site_t >= 1.0:
 		site_t = 0.0
 		step_sites(wi)
-	# fly over a disabled ship to strip it
+	# fly over a disabled ship to strip it (v0.47: one with a load and room
+	# to walk asks first: board it on foot or crack its hold, boarding.gd)
 	for o in w.get("warships", []).duplicate():
 		if o.get("disabled", false) and o.p.distance_to(g.S.player) < 50.0:
+			if g.get("boarding") != null and g.boarding.boardable(o):
+				continue
 			loot(wi, o)
 
 ## True while a hostile ship is close enough that your guns take priority

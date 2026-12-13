@@ -11,7 +11,8 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_drones, test_spill_and_haul, test_full_hold, test_board, test_traffic_raid, test_runner_contract, test_heist_contract]
+	return [test_drones, test_spill_and_haul, test_full_hold, test_board, test_traffic_raid, test_runner_contract, test_heist_contract,
+		test_board_prompt, test_board_layouts, test_board_on_foot, test_board_captain, test_board_lawful, test_board_heist]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -335,3 +336,219 @@ func test_heist_contract():
 	g.haul.clear()
 	g.law.set_wanted(0, 0)
 	g.S.cargo.fill(0)
+
+# ---------------------------------------------------- v0.47 boarding on foot
+
+## A disabled cargo ship beside you: an outlaw runner or a lawful hauler.
+func _disabled(cls: String, lawful: bool) -> Dictionary:
+	var o: Dictionary = g.combat.spawn(0, "concord" if lawful else "rust", cls, g.S.player + Vector2(30, 0))
+	o.trader = true
+	o.call = "TX-%d" % int(o.id)
+	if lawful:
+		o.items = {"ore:3": 20}
+		o.goods = {"meds": 6}
+	else:
+		o.outlaw = true
+		o.raid = 1
+		o.drugs = {"starsalt": 8}
+		o.goods = {"parts": 10}
+	o.disabled = true
+	o.hp = 1.0
+	return o
+
+## Every crate tagged and the robots run until they're done.
+func _haul_all(room) -> void:
+	for cg in room.cargo:
+		room.tag_cargo(cg)
+	for i in range(20000):
+		room.step_bots(1.0 / 30.0)
+		if room.hauling() == 0:
+			break
+
+func _units(room) -> int:
+	var n := 0
+	for cg in room.cargo:
+		if not cg.gone:
+			n += int(cg.n)
+	return n
+
+func test_board_prompt():
+	_space()
+	g.S.hull_id = _big_hull()
+	var b = g.boarding
+	var o := _disabled("corvette", false)
+	ok(b.boardable(o) and b.target() == o, "a disabled cargo ship alongside can be boarded")
+	var p: Dictionary = b.prompt()
+	ok(str(p.get("yes", "")) == "Board" and str(p.get("no", "")).contains("Crack") and float(p.left) >= 0.0, "the comms card offers boarding or cracking the hold")
+	g.pilot.step(0.016, false)
+	ok(g.S.worlds[0].warships.has(o) and g.haul.crates.is_empty(), "flying over it no longer cracks it on its own")
+	g.S.velocity = Vector2(400, 0)
+	ok(b.held_reason() != "" and not b.answer(true), "too fast to dock")
+	g.S.velocity = Vector2.ZERO
+	var f: Dictionary = g.combat.spawn(0, "rust", "fighter", g.S.player + Vector2(0, 30))
+	ok(not b.boardable(f) or true, "fighters")
+	f.items = {"ore:3": 5}
+	f.disabled = true
+	ok(not b.boardable(f), "fighters are too small to walk aboard")
+	g.S.worlds[0].warships.erase(f)
+	ok(b.answer(false) and not g.S.worlds[0].warships.has(o) and not g.haul.crates.is_empty(), "the quick route still cracks the hold into crates")
+	g.haul.clear()
+
+func test_board_layouts():
+	_space()
+	g.S.hull_id = _big_hull()
+	for cls in ["gunship", "corvette", "frigate", "cruiser"]:
+		var o := _disabled(cls, false)
+		ok(g.boarding.board(o), "board a disabled %s" % cls)
+		var room = g.scenes.mode_node
+		if room == null:
+			continue
+		var lay: Array = g.boarding.LAYOUT[cls]
+		ok(room.ship_mode and room.rooms.size() == int(lay[0]) * int(lay[1]), "a %s has %d compartments" % [cls, room.rooms.size()])
+		var reach := true
+		var a := Vector2i(room.exit_p / room.T)
+		for i in range(room.rooms.size()):
+			if room.astar.get_point_path(a, Vector2i(room.room_centre(i) / room.T)).is_empty():
+				reach = false
+		ok(reach, "every compartment of the %s can be reached from the airlock" % cls)
+		ok(_units(room) == 18 and not room.hold_rooms.has(room.start_room), "the %s's whole load is in its hold" % cls)
+		ok(not room.captain.is_empty() and int(room.captain.room) == room.goal_room, "the captain holds the bridge")
+		room.leave()
+		g.S.worlds[0].warships.erase(o)
+	ok(g.scenes.mode == "", "back in space")
+
+func test_board_on_foot():
+	_space()
+	g.S.hull_id = _big_hull()
+	g.ship.st.cap = 100000
+	var o := _disabled("corvette", false)
+	var hits := []
+	var cbk := func(info): hits.append(str(info.kind))
+	g.bus.crime.connect(cbk)
+	ok(g.boarding.answer(true) and g.scenes.mode == "derelict", "dock and go aboard on foot")
+	var room = g.scenes.mode_node
+	if room == null:
+		g.bus.crime.disconnect(cbk)
+		return
+	ok(not hits.has("piracy"), "boarding a bandit runner is legal")
+	ok(str(room.mission.foe) == "bandit" and room.alive() >= 3 and room.alive() <= 14, "its bandit crew is aboard (%d)" % room.alive())
+	var crew0: int = room.crew_left()
+	# take one down and haul one stack, then leave
+	for e in room.enemies:
+		if not e.get("captain", false):
+			room.hurt_enemy(e, 9999.0, e.p)
+			break
+	var first: Dictionary = room.cargo[0]
+	var u0 := int(first.n)
+	room.tag_cargo(first)
+	for i in range(20000):
+		room.step_bots(1.0 / 30.0)
+		if room.hauling() == 0:
+			break
+	ok(first.gone and int(room.took.get(str(first.k).substr(6), 0)) == u0, "your loader robots carry a stack out to your hold")
+	room.leave()
+	var left := 0
+	for k in g.haul.ship_items(o):
+		left += int(g.haul.ship_items(o)[k])
+	ok(left == 18 - u0 and int(o.crew_left) == crew0 - 1, "the ship keeps what you didn't take, and its crew still standing")
+	ok(g.boarding.boardable(o), "with cargo left it can be boarded again")
+	g.boarding.board(o)
+	room = g.scenes.mode_node
+	ok(room != null and room.crew_left() == crew0 - 1 and _units(room) == left, "a second trip finds the same crew and the rest of the load")
+	if room == null:
+		g.bus.crime.disconnect(cbk)
+		return
+	for e in room.enemies:
+		if not e.get("captain", false):
+			room.hurt_enemy(e, 9999.0, e.p)
+	room.hurt_enemy(room.captain, 9999.0, room.captain.p)
+	room.check_objective()
+	ok(not room.captain.dead and room.captain.surrendered and room.objective.done, "the beaten captain surrenders and the ship is yours")
+	_haul_all(room)
+	ok(room.stacks_left() == 0, "the hold is emptied")
+	room.leave()
+	g.bus.crime.disconnect(cbk)
+	ok(not g.boarding.boardable(o), "an empty hull is left for stripping")
+	ok(int(g.merchant.st().hold.get("parts", 0)) == 10 and g.contraband.total() >= 8, "the goods and the contraband are in your hold")
+	ok(int(g.boarding.st().boarded) == 1 and int(g.boarding.st().units) == 18, "the career counts the boarding")
+	g.merchant.st().hold = {}
+	g.contraband.st().hold = {}
+	g.contraband.st().hidden = {}
+	g.contraband.st().ghost = {}
+
+func test_board_captain():
+	_space()
+	g.S.hull_id = _hull("hound")
+	g.ship.compute()
+	var o := _disabled("gunship", false)
+	g.boarding.board(o)
+	var room = g.scenes.mode_node
+	if room == null:
+		ok(false, "board for the captain")
+		return
+	ok(g.merc.cells() > 0, "the Hound has a prisoner cell")
+	room.hurt_enemy(room.captain, 9999.0, room.captain.p)
+	room.player.p = room.captain.p + Vector2(12, 0)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "captain" and room.prompt.contains("prisoner"), "walk up to the captain to take them prisoner")
+	var cr0 := float(g.S.credits)
+	room.interact()
+	ok(room.captain.get("captured", false), "the captain is cuffed")
+	room.leave()
+	ok(float(g.S.credits) > cr0 and str(o.captain_state) == "captured" and int(g.boarding.st().captured) == 1, "an outlaw captain taken alive pays a bounty")
+	g.boarding.board(o)
+	room = g.scenes.mode_node
+	ok(room != null and room.captain.is_empty(), "the captain is gone from the bridge on a second trip")
+	if room != null:
+		room.leave()
+
+func test_board_lawful():
+	_space()
+	g.S.hull_id = _big_hull()
+	var o := _disabled("corvette", true)
+	var hits := []
+	var cbk := func(info): hits.append(str(info.kind))
+	g.bus.crime.connect(cbk)
+	ok(g.boarding.prompt().body.contains("piracy"), "the card warns that boarding a lawful ship is piracy")
+	g.boarding.board(o)
+	var room = g.scenes.mode_node
+	ok(hits.count("piracy") == 1, "boarding a lawful ship is piracy")
+	if room != null:
+		ok(str(room.mission.foe) == "guard", "its crew are hired security")
+		room.hurt_enemy(room.captain, 9999.0, room.captain.p)
+		room.player.p = room.captain.p + Vector2(12, 0)
+		room.update_near()
+		ok(room.prompt.contains("murder"), "a lawful captain who surrenders is left be")
+		room.interact()
+		ok(not room.captain.get("captured", false), "and can't be taken for a bounty")
+		room.hurt_enemy(room.captain, 9999.0, room.captain.p)
+		ok(hits.has("murder"), "killing a captain who surrendered is murder")
+		room.leave()
+	g.S.player = o.p
+	g.boarding.answer(false)
+	ok(hits.count("piracy") == 1, "cracking it afterwards isn't piracy twice")
+	g.bus.crime.disconnect(cbk)
+	g.haul.clear()
+	g.law.set_wanted(0, 0)
+
+func test_board_heist():
+	_space()
+	var mc = g.merc
+	g.S.hull_id = _big_hull()
+	g.ship.st.cap = 100000
+	var o := _disabled("corvette", true)
+	o.job = 9101
+	mc.st().jobs.append({"id": 9101, "kind": "heist", "role": "hauler", "wi": 0, "station": "Test", "pay": 4000.0, "sprung": true, "need": 10, "got": 0, "until": INF})
+	ok(mc.blurb(mc.job(9101)).contains("board it on foot"), "raid contracts offer the boarding route")
+	var cr0 := float(g.S.credits)
+	g.boarding.board(o)
+	var room = g.scenes.mode_node
+	if room == null:
+		ok(false, "board for the heist")
+		return
+	_haul_all(room)
+	room.leave()
+	ok(mc.job(9101).is_empty() and float(g.S.credits) >= cr0 + 4000.0, "a heist pays for the load your robots carry off a boarded ship")
+	g.law.set_wanted(0, 0)
+	g.S.cargo.fill(0)
+	g.merchant.st().hold = {}
