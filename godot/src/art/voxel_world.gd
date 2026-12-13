@@ -1173,7 +1173,7 @@ func spawn_debris(r: Dictionary, i: int, j: int, n: int, m: int, h := 4.0):
 		return
 	# only some carved voxels fly: enough to read as rock breaking up without
 	# a cloud that hides the ship and the rock (and fewer cubes to draw)
-	if randf() < 0.55:
+	if randf() < 0.65:
 		return
 	var local := (Vector2(i, j) + Vector2(0.5, 0.5) - Vector2(n, n) * 0.5) * VOXEL
 	var p: Vector2 = r.p + local.rotated(float(r.spin))
@@ -1258,7 +1258,7 @@ func burst_destroyed(alive: Dictionary):
 			continue
 		shocks.append([p, size, 0.0])
 		var tint := float(int(info[2])) / 255.0
-		for k in range(int(clampf(size * 0.65, 8, 40))):
+		for k in range(int(clampf(size * 0.5, 6, 30))):
 			var a := randf() * TAU
 			var rr := sqrt(randf()) * size * 0.8
 			var ore := randf() < 0.25
