@@ -7,8 +7,10 @@ extends Node2D
 ## drawn live, and only on screen.
 ##
 ## Rooms and what you do there (E at the lit spot):
-##   command hub   the lift down to your hangar, the base planner terminal
-##   hangar bays   your hulls, berthed by size: pick the ship you fly next
+##   command hub   the base planner terminal (and a lift down to the landing
+##                 pad, only while the ship you fly is too big for your bays)
+##   hangar bays   your hulls, berthed by size: you land in and launch from
+##                 the bay of the ship you fly (v0.28: one hangar, no lift)
 ##   ore line      crusher and refinery: stock and refining jobs
 ##   storage       crates for deliveries and stored ship equipment
 ##   armoury       weapon walls and armour stands showing what you own
@@ -23,11 +25,14 @@ extends Node2D
 ## Each room keeps decor spots free (home.decor_spots) and draws what's
 ## placed there.
 ##
-## Mounted by exchange_dock.gd (the home hangar's lift) and freed on exit.
+## Mounted by exchange_dock.gd (landing at home, or the old hangar's lift)
+## and freed on exit.
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Vary := preload("res://src/art/vx_vary.gd")
+const Clutter := preload("res://src/art/clutter.gd")
 const Home := preload("res://src/careers/home.gd")
 const Refit := preload("res://src/core/refit.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -99,6 +104,12 @@ var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
 var bounds_w := Rect2()
 var leaving := false
+## v0.28 landing and launch in your ship's bay: 0..1 while running, else -1.
+var arrive := -1.0
+var launch := -1.0
+const ARRIVE_T := 1.4
+const LAUNCH_T := 1.8
+const LIFT_H := 260.0           # how high a hull climbs out of its bay
 var range_score := 0
 var buddy
 var rng := RandomNumberGenerator.new()
@@ -143,6 +154,14 @@ func setup(game, o := {}):
 	var core: Dictionary = first_room("core")
 	if not core.is_empty():
 		player.p = at(core, 2.5, 3.2)
+	# v0.28: landed (or woke up) at home: beside your ship in its bay
+	if bool(o.get("at_bay", false)):
+		var bs = bay_station()
+		if bs != null:
+			player.p = bs.p
+			player.face = -PI * 0.5
+			if bool(o.get("arrive", false)) and not g.smoke:
+				arrive = 0.0
 	var args := OS.get_cmdline_user_args()
 	var ri := args.find("--bw-room")
 	if ri >= 0 and ri + 1 < args.size():
@@ -346,7 +365,12 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	elif lx >= 2 and ly >= 2 and lx <= rect.size.x - 3 and ly <= rect.size.y - 3:
 		nm = "vx_int_floor_shop"
 		slot = int(r.slot)
-	r.statics.append([nm, p, 0.0, slot, 0.0, -10000.0 + p.y])
+	r.statics.append([Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
+
+## v0.29 set dressing: n chunky clutter pieces from a kit (src/art/clutter.gd)
+## at a room-local tile spot, clear of doors and decor spots.
+func _clut(r: Dictionary, kit: String, fx_: float, fy: float, n := 1):
+	Clutter.pile(func(m: String, p: Vector2, sz: Vector2): add_prop(m, p, int(r.slot), 0.0, sz), kit, at(r, fx_, fy), n)
 
 ## Furniture, displays and the spots you use, per kind of room. Room-local
 ## tile coordinates; door approaches (N/S columns 4-6, W/E rows 3-5 of each
@@ -357,8 +381,10 @@ func build_room(r: Dictionary, berth: Dictionary):
 	var rs := int(r.slot)
 	match str(r.key):
 		"core":
-			add_prop("vx_int_lift", at(r, 2.5, 1.1), TRIM_SLOT, 0.0, Vector2(46, 26))
-			add_station("lift", at(r, 2.5, 2.6), r, "Lift down to your hangar")
+			if not berth.values().has(int(g.S.hull_id)):
+				# the ship you fly has no bay big enough: it waits on the pad below
+				add_prop("vx_int_lift", at(r, 2.5, 1.1), TRIM_SLOT, 0.0, Vector2(46, 26))
+				add_station("lift", at(r, 2.5, 2.6), r, "Lift down to the landing pad")
 			add_prop("vx_int_terminal", at(r, 7.5, 1.0), rs, 0.0, Vector2(12, 10))
 			add_station("planner", at(r, 7.5, 1.9), r, "Base planner: build, sell, theme")
 			add_prop("vx_int_bench", at(r, 7.5, 5.6), FLOOR_SLOT, 0.0, Vector2(22, 10))
@@ -389,6 +415,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 				for xx in [3.6, 5.2, 6.8, 8.3]:
 					crate_spots.append([at(r, xx, yy), at(r, xx, yy).y])
 			npcs.append({"p": at(r, 5.0, 2.4), "model": "vx_int_loader_bot", "slot": rs, "face": 0.0, "t": 1.0})
+			_clut(r, "cargo", 1.3, 6.6)
 		"trophy":
 			add_prop("vx_int_banner", at(r, 2.5, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
 			add_prop("vx_int_banner", at(r, 7.5, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
@@ -413,15 +440,22 @@ func build_room(r: Dictionary, berth: Dictionary):
 				add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
 				add_station("hydro", pp + Vector2(0, 22), r, "Garden: pick food packs")
 			add_prop("vx_int_plant", at(r, 5.0, 0.6), rs, 0.0, Vector2(12, 10))
+			_clut(r, "green", 1.2, 0.8)
+			_clut(r, "green", 8.8, 0.8)
 			add_station("galley", at(r, 5.0, 1.8), r, "Galley: cook meals from your greens")
 			npcs.append({"p": at(r, 5.0, 4.2), "model": "vx_chr_crew", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
 		"reactor":
 			add_prop("vx_struct_power", at(r, 5.0, 3.6), rs, 0.0, Vector2(84, 60), 0.0, null, 0.85)
 			add_station("utility", at(r, 5.0, 6.4), r, "Reactor: +8 power")
+			_clut(r, "wall", 1.6, 0.6)
+			_clut(r, "work", 8.5, 0.8)
+			_clut(r, "cargo", 1.4, 7.3)
 		"lifesup":
 			add_prop("vx_dec_tanks", at(r, 3.2, 3.2), rs, 0.0, Vector2(54, 44), 0.0, null, 1.4)
 			add_prop("vx_dec_radiator", at(r, 7.2, 3.2), rs, 0.0, Vector2(50, 34), 0.0, null, 1.1)
 			add_station("utility", at(r, 5.0, 6.2), r, "Life support: +8")
+			_clut(r, "wall", 1.8, 0.6)
+			_clut(r, "work", 8.6, 7.2)
 		"ore":
 			add_prop("vx_crusher", at(r, 5.0, 3.8), rs, 0.0, Vector2(66, 46), 0.0, null, 0.9)
 			add_prop("vx_refinery_conveyor_0", at(r, 9.6, 3.8), rs, 0.0, Vector2(24, 14))
@@ -430,6 +464,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_station("ore", at(r, 9.5, 1.8), r, "Ore line: stock and refining")
 			add_prop("vx_int_crates", at(r, 20.0, 6.2), FLOOR_SLOT, 0.0, Vector2(22, 18))
 			add_prop("vx_int_cargo_box", at(r, 20.0, 1.4), FLOOR_SLOT, 0.0, Vector2(22, 22))
+			_clut(r, "cargo", 17.5, 6.6, 2)
 		"armoury":
 			for xx in [2.5, 9.0, 13.0, 20.1]:
 				var wp := at(r, xx, 0.6)
@@ -466,7 +501,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			for cc in [Vector2(1.2, 1.2), Vector2(w - 1.2, 1.2), Vector2(1.2, h - 2.2), Vector2(w - 1.2, h - 2.2)]:
 				add_prop("vx_int_clamp", at(r, cc.x, cc.y), TRIM_SLOT)
 			add_prop("vx_int_bay_console", at(r, 1.5, h - 1.6), rs, 0.0, Vector2(14, 14))
-			add_station("bay", at(r, 2.6, h - 0.8), r, "Bay %s" % cls)
+			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
+			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
 			if berth.has(int(r.id)):
 				var hi: int = int(berth[int(r.id)])
 				var m := "vx_ship_" + str(g.db.hull(hi).key)
@@ -513,7 +549,18 @@ func _process(dt: float):
 		return
 	t += dt
 	var busy: bool = g.get("exchange") != null and g.exchange.busy()
-	if not leaving and modal == null and not busy and not g.smoke:
+	if arrive >= 0.0 and not busy:
+		arrive += dt / ARRIVE_T
+		if arrive >= 1.0:
+			arrive = -1.0
+			g.audio.play("tick", Vector2.ZERO)
+	if launch >= 0.0 and launch < 1.0:
+		launch = minf(1.0, launch + dt / LAUNCH_T)
+		if launch >= 1.0:
+			var host = g.get("exchange")
+			if host != null and host.has_method("launch_done"):
+				host.launch_done()
+	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0:
 		walk(dt)
 	step_range(dt)
 	update_near()
@@ -521,6 +568,9 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, 18.0 * vt)
+	var fb = flown_bay()
+	if fb != null and (arrive >= 0.0 or launch >= 0.0):
+		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
 	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
 	# keep the base on screen: no wide margins of empty space
 	var hw := vs.x * 0.5 / ZOOM
@@ -619,6 +669,8 @@ func step_range(dt: float):
 
 func update_near():
 	near = null
+	if arrive >= 0.0 or launch >= 0.0:
+		return
 	var best := REACH
 	for s in stations:
 		var d: float = (player.p as Vector2).distance_to(s.p)
@@ -627,11 +679,14 @@ func update_near():
 			near = s
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving or modal != null:
+	if g == null or leaving or modal != null or arrive >= 0.0 or launch >= 0.0:
 		return
 	if g.controls.ui_captures(e):
 		return
-	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
+	if near != null and str(near.kind) == "bay" and near == bay_station() and g.controls.hit(e, "launch"):
+		start_launch()
+		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null and not in_range():
@@ -702,6 +757,58 @@ func leave():
 	if host != null and host.has_method("undock"):
 		leaving = host.undock()
 
+# ------------------------------------------------------- launch (v0.28)
+
+## The berthed hull you fly ({room, hull, p, ...} from bays), or null.
+func flown_bay():
+	for b in bays:
+		if int(b.hull) == int(g.S.hull_id):
+			return b
+	return null
+
+## The bay console of the ship you fly, or null.
+func bay_station():
+	var b = flown_bay()
+	if b == null:
+		return null
+	for s in stations:
+		if str(s.kind) == "bay" and int(s.room) == int(b.room):
+			return s
+	return null
+
+## You can fly out from here: the ship you fly sits in one of the bays.
+func can_launch() -> bool:
+	return flown_bay() != null
+
+## Board the ship in its bay and fly out: the hull lifts off out of the
+## bay's roof doors, then the screen fades out to space.
+func start_launch() -> bool:
+	if launch >= 0.0 or not can_launch():
+		return false
+	if modal != null and is_instance_valid(modal):
+		modal.queue_free()
+		modal = null
+	launch = 0.0
+	leaving = true
+	if g.get("hold") != null:
+		g.hold.seen = {}                # next dock starts a fresh count
+	g.audio.play("tick", Vector2.ZERO)
+	if g.smoke:
+		launch = 1.0
+		var host = g.get("exchange")
+		if host != null and host.has_method("launch_done"):
+			host.launch_done()
+	return true
+
+## How far the hull you fly has lifted out of its bay (0 parked, 1 gone).
+func lift_k() -> float:
+	if launch >= 0.0:
+		return launch * launch
+	if arrive >= 0.0:
+		var a := 1.0 - arrive
+		return a * a
+	return 0.0
+
 ## The base layout changed (planner): rebuild the scene in place.
 func relayout():
 	var host = g.get("exchange")
@@ -744,9 +851,18 @@ func draw_room(v):
 		if visible_at(pr[1], 90.0, 20.0):
 			v.put(pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
 	# hulls in their bays
+	var lk := lift_k()
 	for b in bays:
-		if visible_at(b.p, 300.0):
-			v.put(str(b.model), b.p, 0.0, float(b.scale), v.engines(tint(int(b.slot)), v.ENGINES_IDLE), 4.0, float(b.p.y))
+		if visible_at(b.p, 300.0 + LIFT_H):
+			var up := 0.0
+			var sc := float(b.scale)
+			var eng: int = Voxel.ENGINES_IDLE
+			if lk > 0.0 and int(b.hull) == int(g.S.hull_id):
+				up = lk * LIFT_H
+				sc *= 1.0 + lk * 0.35
+				eng = Voxel.ENGINES_RUN
+				v.add_light(b.p, 40.0, 160.0, Color(1.0, 0.7, 0.4), 0.9 * (1.0 - lk))
+			v.put(str(b.model), b.p, 0.0, sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(b.p.y) + up)
 			v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, Color(1.0, 0.8, 0.55), 0.6)
 	# the workshop shows the ship you fly on its platform, as a hologram
 	for hp in hull_spot:
@@ -785,7 +901,8 @@ func draw_room(v):
 	if in_range():
 		pose = "aim" if v.has_sprite("vx_chr_body_aim") else pose
 	var bz := absf(sin(float(player.walk) / 9.0 * PI)) * 1.2 if player.moving else 0.0
-	g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)
+	if arrive < 0.0 and launch < 0.0:      # aboard while landing or launching
+		g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
 	for l in nearest_lamps(6):
 		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)

@@ -286,14 +286,21 @@ func dock(pt := {}) -> bool:
 	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
-	ResourceLoader.load_threaded_request(HANGAR)
+	# v0.28: at home you land straight in your base, in the bay your ship
+	# berths in (one hangar, no lift); the separate hangar is only for a
+	# hull too big for every bay you've built
+	var dest := HANGAR
+	if home and home_bay(wi):
+		dest = BASE
+		opts["at_bay"] = true
+	ResourceLoader.load_threaded_request(dest)
 	ResourceLoader.load_threaded_request(SCENE)
 	var ld = g.get("loader")
 	if ld != null:
 		ld.want_mode_art("hangar")
 		ld.want_mode_art("station_interior")
 	if g.smoke:
-		_swap(HANGAR, opts)
+		_swap(dest, opts)
 		return true
 	var path: Array = []
 	if not pt.is_empty():
@@ -305,18 +312,24 @@ func dock(pt := {}) -> bool:
 			var c: Vector2 = pt.c
 			var join := Vector2(c.x, clampf(pl.y, float(pt.door.y) + 60.0, float(pt.entry.y)))
 			path = [join, pt.door]
-	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0}
+	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest}
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 
+## Your base on this planet berths the ship you fly, so you land in (and
+## launch from) its bay in the base itself.
+func home_bay(wi: int) -> bool:
+	return g.get("base") != null and g.base.has_hub(wi) and g.get("home") != null and g.home.bay_of(int(g.S.hull_id)) >= 0
+
 ## Wake up in your base (the guided start of a new game): the base scene
-## mounts at the command hub as if you had come up the lift, and the lift
-## takes you down to your hangar and ship.
+## mounts beside your ship in its bay (v0.28), where you launch from.
 func enter_base() -> bool:
 	if inside() or busy() or g.get("base") == null or not g.base.has_hub(int(g.S.current)):
 		return false
 	var wi := int(g.S.current)
 	var opts := {"wi": wi, "home": true, "bay": bay, "label": "HOME BASE · " + str(g.db.planets[wi].name).to_upper(), "sub": "Your hangar · base concourse"}
+	if home_bay(wi):
+		opts["at_bay"] = true
 	last_home = true
 	g.S.velocity = Vector2.ZERO
 	ResourceLoader.load_threaded_request(HANGAR)
@@ -350,12 +363,13 @@ func step_approach(dt: float):
 	if g.get("camera") != null:
 		g.camera.position = g.S.player
 	veil.queue_redraw()
-	var loaded := ResourceLoader.load_threaded_get_status(HANGAR) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	var dest: String = str(appr.get("scene", HANGAR))
+	var loaded := ResourceLoader.load_threaded_get_status(dest) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	var ld = g.get("loader")
 	if path.is_empty() and float(appr.k) >= 1.0 and float(appr.t) >= APPROACH_T and loaded and (ld == null or not ld.busy()):
 		var o: Dictionary = appr.opts
 		appr = {}
-		_begin(HANGAR, o, "fade")
+		_begin(dest, o, "fade")
 
 ## Hangar lift up to the concourse (an auto-routed pilot walks in at the
 ## shop they were heading for).
@@ -386,11 +400,14 @@ func to_hangar() -> bool:
 	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
 	return true
 
-## Leaving: from the concourse you go down to your bay; from the hangar
-## (after the launch) back out to space.
+## Leaving: from the concourse you go down to your bay; from your base you
+## launch from your ship's bay (or take the lift down when it has none);
+## from the hangar (after the launch) back out to space.
 func undock() -> bool:
 	if busy():
 		return false
+	if node != null and node.has_method("room_at") and node.has_method("can_launch") and node.can_launch():
+		return node.start_launch()
 	if node != null and (node.has_method("shop_entry") or node.has_method("room_at")):
 		return to_hangar()
 	return launch_done()

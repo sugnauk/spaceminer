@@ -1,0 +1,36 @@
+extends RefCounted
+## Floor tile variety (v0.29): the voxel pipeline builds worn, uneven floor
+## tiles with variants (art/voxel/pipeline/kit_rough.py add_floor_variants):
+## a few plain ones with different plates lifted, then one each with a
+## feature set in (a hatch, a vent, a cable run, a scuffed patch). tile()
+## picks one per grid cell from its position, so a big floor reads as real
+## plating rather than one stamp repeated, and the same cell always gets the
+## same tile.
+
+## base tile -> [plain variants, feature variants] (named _v2, _v3, ...)
+const VARIANTS := {
+	"vx_int_floor_dark": [2, 4],
+	"vx_int_floor_walk": [2, 4],
+	"vx_int_floor_plaza": [1, 2],
+	"vx_int_ship_floor": [2, 3],
+	"vx_int_bay_floor": [2, 4],
+}
+## share of cells (out of 100) that get a plain tile
+const PLAIN := 76
+
+static func cell_hash(x: int, y: int, salt := 0) -> int:
+	var h := (x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)
+	h = (h ^ (h >> 13)) * 1274126177
+	return (h ^ (h >> 16)) & 0x7fffffff
+
+## The tile to draw at grid cell (x, y) for base tile nm.
+static func tile(nm: String, x: int, y: int, salt := 0) -> String:
+	var v: Array = VARIANTS.get(nm, [])
+	if v.is_empty():
+		return nm
+	var h := cell_hash(x, y, salt)
+	var r := (h / 100) % 9973
+	if h % 100 < PLAIN:
+		var k := r % (int(v[0]) + 1)
+		return nm if k == 0 else "%s_v%d" % [nm, 1 + k]
+	return "%s_v%d" % [nm, 2 + int(v[0]) + r % int(v[1])]

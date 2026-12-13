@@ -17,6 +17,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Home := preload("res://src/careers/home.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Refit := preload("res://src/core/refit.gd")
+const InvWin := preload("res://src/ui/win_inventory.gd")
 
 ## The scene's screen layer.
 class Hud extends Control:
@@ -73,7 +74,7 @@ class Hud extends Control:
 		card_lbl = g.ui.lbl("", 8, Color.WHITE)
 		card.add_child(card_lbl)
 		add_child(card)
-		hint = g.ui.lbl("WASD walk   ·   E use   ·   Tab wristlink   ·   lift in the command hub goes down to your hangar", 8, g.ui.C_DIM)
+		hint = g.ui.lbl("WASD walk   ·   E use   ·   Tab wristlink   ·   launch from your ship's bay", 8, g.ui.C_DIM)
 		add_child(hint)
 		score = g.ui.title_lbl("", 16, Color("#8fe07a"))
 		add_child(score)
@@ -86,7 +87,8 @@ class Hud extends Control:
 		info.text = "%s CR" % g.fmt(float(g.S.credits))
 		sub.text = "%s  ·  %s theme  ·  %d deliveries on the way" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size()]
 		hint.position = Vector2(18, vs.y - 28)
-		hint.text = g.controls.fill("{move} walk   ·   {interact} use   ·   {wristlink} wristlink   ·   lift in the command hub goes down to your hangar")
+		var out := "{launch} at your ship's bay launches" if room.can_launch() else "the lift in the command hub goes down to your ship"
+		hint.text = g.controls.fill("{move} walk   ·   {interact} use   ·   {wristlink} wristlink   ·   " + out)
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
@@ -295,10 +297,22 @@ class Bay extends CharPanels.Base:
 			box.add_child(g.ui.lbl("%s  ·  class %s  ·  %d cargo cells" % [str(h.get("brand", "")), str(h.get("cls", "S")), int(h.get("cargo", 10))], 8, g.ui.C_DIM))
 			if hi == int(g.S.hull_id):
 				box.add_child(g.ui.lbl("This is the ship you fly.", 8, g.ui.C_GOOD))
+				box.add_child(g.ui.btn("Launch", func():
+					close()
+					room.start_launch()))
+				box.add_child(g.ui.btn("Open the cargo hold", func():
+					close()
+					room.open_modal(InvWin.SidePanel.new(g, "hold"))))
 			else:
+				box.add_child(g.ui.btn("Launch in this ship", func():
+					if g.select_hull(hi):
+						close()
+						room.start_launch()
+					else:
+						rebuild()))
 				box.add_child(g.ui.btn("Fly this ship next", func():
 					if g.select_hull(hi):
-						g.notify("%s readied: it waits in your hangar" % str(h.name), Color("#8fe07a"))
+						g.notify("%s readied: launch from its bay" % str(h.name), Color("#8fe07a"))
 					rebuild()))
 		else:
 			box.add_child(g.ui.lbl("Empty bay.", 8, g.ui.C_DIM))
@@ -308,9 +322,10 @@ class Bay extends CharPanels.Base:
 			for i in un:
 				names.append(str(g.db.hull(int(i)).name))
 			box.add_child(g.ui.wrap_lbl("No bay for: %s. Build a bigger hangar bay in the planner." % ", ".join(names), 8, g.ui.C_GOLD, 300))
-		box.add_child(g.ui.btn("Go down to your ship and launch", func():
-			close()
-			room.leave()))
+		if not room.can_launch():
+			box.add_child(g.ui.btn("Take the lift down to your ship and launch", func():
+				close()
+				room.leave()))
 		box.add_child(g.ui.btn("Close", close))
 
 ## Armoury and quarters locker: guns and armour.

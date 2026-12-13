@@ -32,6 +32,7 @@ import numpy as np  # noqa: E402
 import interior as I  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -598,6 +599,14 @@ MODELS = {
     "vx_int_bay_console": build_bay_console,
     "vx_int_fuel_cart": build_fuel_cart,
 }
+
+# v0.29 rough finish: worn, uneven deck plating with variants
+KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=8, features=("hatch", "cable", "scuff"))
+KR.add_floor_variants(MODELS, "vx_int_bay_floor", build_bay_floor, 33, plates=0,
+                      features=("hatch", "drain", "cable", "scuff"))
+MODELS["vx_int_bay_edge"] = KR.floor_tile(build_bay_edge, 35)
+MODELS["vx_int_ship_cargo"] = KR.floor_tile(build_ship_cargo, 36, plates=8)
+MODELS["vx_int_ship_hall"] = KR.floor_tile(build_ship_hall, 37)
 
 
 def main():

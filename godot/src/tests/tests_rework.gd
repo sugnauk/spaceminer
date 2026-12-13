@@ -1025,6 +1025,17 @@ func test_personal():
 	var p = g.personal
 	g.S.credits = 100000.0
 	ok(p.owns("hair", "crop") and not p.owns("hair", "mohawk"), "you start with a few hair styles")
+	# v0.28: the original spacer's helmet is the starting look, and comes off
+	ok(str(p.look().helmet) == "classic" and p.owns("helmet", "classic"), "you start in the original spacer's helmet")
+	ok(g.gear.store_worn("helmet") and str(p.look().helmet) == "" and g.gear.stored_helmets().has("classic"), "the helmet comes off (and waits on the shelf)")
+	ok(g.gear.wear_stored("helmet", "classic") and str(p.look().helmet) == "classic", "and goes back on")
+	var oldc := {"char": {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 0, "helmet": "", "helmet_col": 9, "torso": "", "torso_col": 9},
+		"owned": {"hair": ["", "crop"], "helmet": ["", "dome"], "torso": [""]}}}
+	p.store_migrate(oldc, 20)
+	ok(str(oldc.char.look.helmet) == "classic" and (oldc.char.owned.helmet as Array).has("classic"), "older saves put the spacer's helmet on")
+	oldc.char.look.helmet = ""
+	p.store_migrate(oldc, 20)
+	ok(str(oldc.char.look.helmet) == "", "taking it off sticks after the next load")
 	ok(p.buy("hair", "mohawk") and p.owns("hair", "mohawk"), "the barber sells new styles")
 	var hp0: float = p.max_hp()
 	ok(p.buy("torso", "medium") and p.wear("torso", "medium") and p.max_hp() > hp0 and p.damage_cut() > 0.0, "armour adds health and cuts damage")
@@ -2568,7 +2579,8 @@ func enter_home_base():
 			pt = q
 	g.travel(g.base.base_wi())
 	ex.dock(pt)
-	ex.to_concourse()
+	if ex.in_hangar():
+		ex.to_concourse()     # your ship has no bay: the pad's lift goes up
 	return ex.node
 
 func leave_home_base():
@@ -2601,9 +2613,27 @@ func test_home_base():
 	var room = enter_home_base()
 	ok(room != null and room.has_method("room_at") and g.exchange.inside(), "the home hangar's lift goes up into your base")
 	ok(room.rooms.size() == hm.cells().size(), "every module is a room")
-	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key) == "core", "you arrive in the command hub")
-	ok(room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "the hub has the lift and the base planner")
-	ok(g.exchange.undock() and g.exchange.in_hangar(), "the lift takes you back down to your ship")
+	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "landing at home puts you in your ship's bay (v0.28)")
+	ok(room.can_launch() and room.player.p.distance_to(room.bay_station().p) < 4.0, "you stand at your ship's bay console")
+	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "one hangar: no lift, the hub keeps the base planner")
+	ok(g.exchange.undock() and g.exchange.node == null and not g.exchange.inside(), "you launch straight out of the bay to space")
+	# a ship too big for every bay you've built waits on the pad below, by the lift
+	var keys0 := []
+	for i in range(g.db.data.HULLS.size()):
+		keys0.append(str(g.db.hull(i).key))
+	var big := keys0.find("leviathan")
+	var was_owned: Array = (g.S.hull_owned as Array).duplicate()
+	var was_id := int(g.S.hull_id)
+	if big >= 0 and hm.bay_of(big) < 0:
+		(g.S.hull_owned as Array).append(big)
+		g.S.hull_id = big
+		if hm.bay_of(big) < 0:
+			room = enter_home_base()
+			ok(room != null and room.has_method("room_at") and not room.can_launch() and room.stations.any(func(s): return str(s.kind) == "lift"), "a hull with no bay: the hub's lift goes down to the pad")
+			ok(g.exchange.undock() and g.exchange.in_hangar(), "and the lift takes you down to it")
+			leave_home_base()
+		g.S.hull_owned = was_owned
+		g.S.hull_id = was_id
 	leave_home_base()
 	# every kind of room
 	g.S.hull_owned = [0]
@@ -2617,7 +2647,7 @@ func test_home_base():
 	room = enter_home_base()
 	var want := {"hangar_s": "bay", "hangar_m": "bay", "hangar_l": "bay", "hangar_xl": "bay", "ore": "ore", "storage": "storage",
 		"armoury": "armoury", "workshop": "workshop", "trophy": "trophy", "ops": "ops", "range": "range", "hire": "hire",
-		"hydro": "hydro", "quarters": "bunk", "reactor": "utility", "lifesup": "utility", "core": "lift"}
+		"hydro": "hydro", "quarters": "bunk", "reactor": "utility", "lifesup": "utility", "core": "planner"}
 	var missing := []
 	for r in room.rooms:
 		var k := str(r.key)
@@ -3353,21 +3383,15 @@ func test_guided_start():
 	ok(gs.objective()[1].contains(gs.move_keys()) and gs.move_keys() == "W A S D", "guided: the walk prompt names the movement keys")
 	gs.check(0.1)
 	ok(gs.step() == "walk", "guided: standing still does not move it on")
+	ok(room.can_launch() and room.player.p.distance_to(room.bay_station().p) < 4.0, "guided: you wake up beside your ship in its bay (v0.28)")
+	ok(not room.stations.any(func(s): return str(s.kind) == "lift"), "guided: no lift at home while your ship has a bay")
 	room.player.walk = gs.WALK_D + 1.0
 	gs.check(0.1)
-	ok(gs.step() == "lift" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "LIFT", "guided: walking moves on to the lift, and the lift is marked")
-	room.leave()
+	ok(gs.step() == "lift" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "YOUR SHIP", "guided: walking moves on to launching, and your ship is marked")
+	ok(gs.objective()[1].contains(gs.launch_key()), "guided: the launch prompt names the launch key")
+	room.launch = 0.5                # mid lift-off (smoke runs finish it at once)
 	gs.check(0.1)
-	ok(gs.step() == "board" and ex.in_hangar(), "guided: riding the lift down moves on to boarding")
-	var hg = ex.node
-	ok(not gs.marker_target().is_empty(), "guided: your ship is marked in the hangar")
-	if hg.ship != null:
-		hg.player.seated = true
-	else:
-		hg.start_launch()
-	gs.check(0.1)
-	ok(gs.step() == "launch", "guided: taking the pilot seat moves on to the launch")
-	hg.start_launch()
+	ok(gs.step() == "launch", "guided: lifting off moves on to the launch step")
 	ex.launch_done()
 	gs.check(0.1)
 	ok(gs.step() == "fly" and ex.node == null, "guided: launching into space moves on to flying")
@@ -3429,9 +3453,10 @@ func test_guided_start():
 	gs.on_begin(false)
 	g.ui.modal.hide()
 	gs.pick(1)
+	gs.check(0.1)                    # the game checks every frame: you are in the base
 	ex.node.leave()
 	gs.check(0.1)
-	ok(gs.step() == "board", "guided: steps can be jumped ahead by doing a later one")
+	ok(gs.step() == "fly", "guided: steps can be jumped ahead by doing a later one (launching at once)")
 	gs.skip()
 	ok(not gs.active() and g.base.base_wi() == int(g.db.systems[int(g.base.OPTIONS[1].si)].first), "guided: skipping mid-way keeps the base you picked")
 	leave_home_base()

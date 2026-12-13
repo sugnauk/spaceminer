@@ -36,6 +36,7 @@ extends Node2D
 ## T = 24 wu; voxels V = 1.5 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Clutter := preload("res://src/art/clutter.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
@@ -345,6 +346,10 @@ func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, sc := 1.0, solid :=
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
 
+## v0.29 set dressing: one clutter piece (src/art/clutter.gd) as a prop.
+func _clut_add(m: String, p: Vector2, solid: Vector2):
+	add_prop(m, p, HALL_SLOT, 0.0, 1.0, solid)
+
 func add_lamp(p: Vector2, h: float, r: float, col: Color, k := 0.8):
 	lamps.append([p, h, r, col, k])
 
@@ -417,6 +422,7 @@ func build_mezzanine():
 		add_prop("vx_int_table", tp, HALL_SLOT, 0.0, 1.0, Vector2(26, 18))
 		add_prop("vx_int_bench", tp + Vector2(0, 1.2 * T), HALL_SLOT, 0.0, 1.0, Vector2(30, 10))
 		add_prop("vx_int_planter_big", Vector2((x + 4.5) * T, 9.0 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
+		Clutter.pile(_clut_add, "green", Vector2((x + 6.1) * T, 9.3 * T), 1)
 		add_lamp(tp, DECK_Z + 40.0, 150.0, AMBER, 0.55)
 	for x2 in [69.0, 81.0]:
 		add_prop("vx_int_planter_big", Vector2(x2 * T, 8.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
@@ -547,6 +553,7 @@ func build_nave():
 	for sg in [-1.0, 1.0]:
 		add_prop("vx_int_lamp", lp + Vector2(sg * 2.3 * T, -0.6 * T), COOL_SLOT, 0.0, 2.2, Vector2(12, 8))
 		add_prop("vx_int_planter_big", lp + Vector2(sg * 4.2 * T, -0.6 * T), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
+		Clutter.pile(_clut_add, "green", lp + Vector2(sg * 5.7 * T, -0.3 * T), 1)
 	add_lamp(lp + Vector2(0, -T), 50.0, 190.0, COOL, 1.0)
 	pools.append([lp + Vector2(0, -0.6 * T), 120.0, COOL, 0.3])
 	# the sales desk: three counters in a row, the salesperson behind, screens
