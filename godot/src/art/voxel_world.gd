@@ -158,6 +158,8 @@ func draw_layer(v):
 		g.exchange.draw_voxel(v, wi)
 	if g.get("traffic") != null:
 		g.traffic.draw_voxel(v, wi)
+	if g.get("haul") != null:
+		g.haul.draw_voxel(v, wi)
 	if g.get("ground") != null:
 		g.ground.draw_voxel(v, wi)
 	if has_grinder():
@@ -1035,6 +1037,12 @@ func carve(r: Dictionary, frac: float):
 	if st.removed >= target:
 		return
 	var impact := impact_point(r)
+	# cubes only fly off a rock that a visible beam is cutting right now. A
+	# rock also carves when nothing is lasering it: catching up on damage
+	# done off-screen or before its carve state was rebuilt, an excavator's
+	# splash on its neighbours, charges, collisions. Spraying cubes there
+	# looked like an invisible laser working on rocks nobody was mining.
+	var lasered := beam_on(r)
 	# rock-local texel coords of the impact (undo position, spin, scale)
 	var lp: Vector2 = (impact - r.p).rotated(-float(r.spin)) / VOXEL + Vector2(n, n) * 0.5
 	var data: PackedByteArray = st.data
@@ -1090,7 +1098,8 @@ func carve(r: Dictionary, frac: float):
 			data[best * 4 + 1] = interior(vd, s, n, bi, bj, nh)
 		st.removed += 1.0
 		touched = touched.merge(Rect2i(bi - 2, bj - 2, 5, 5))
-		spawn_debris(r, bi, bj, n, old_mat, nh + 1.0)
+		if lasered:
+			spawn_debris(r, bi, bj, n, old_mat, nh + 1.0)
 	bake_ao(data, hs, n, touched)
 	st.tex.update(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data))
 
@@ -1110,6 +1119,16 @@ func interior(vd: Dictionary, s: float, n: int, i: int, j: int, h: float) -> int
 	if m == 0:
 		m = 35
 	return m
+
+## Is a beam (the player's, a drone's or an NPC miner's) ending on rock r?
+func beam_on(r: Dictionary) -> bool:
+	for b in g.beams:
+		var e: Vector2 = b[1]
+		if b.size() > 5 and b[5]:
+			e.y += float(r.size) * 0.45 * layer.view_tan
+		if e.distance_squared_to(r.p) < pow(float(r.size) * 1.6, 2):
+			return true
+	return false
 
 func impact_point(r: Dictionary) -> Vector2:
 	var best: Vector2 = r.p
@@ -1379,6 +1398,8 @@ func _draw_fx():
 		g.exchange.draw_fx(fx)
 		if g.get("traffic") != null and not g.exchange.inside():
 			g.traffic.draw_fx(fx)
+		if g.get("haul") != null and not g.exchange.inside():
+			g.haul.draw_fx(fx)
 	if g.get("ground") != null:
 		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):

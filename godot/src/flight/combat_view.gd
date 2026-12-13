@@ -60,7 +60,13 @@ func draw_voxel(v, wi: int):
 			continue
 		var fac := str(s.fac)
 		var nm := styled(v, s)
-		if nm != "" and g.vworld.has_method("draw_ship"):
+		if s.has("model") and v.has_sprite(str(s.model)):
+			# a raided traffic ship keeps its own hull (traffic.gd ambush)
+			v.put(str(s.model), s.p, float(s.a), float(s.get("sc", 1.0)))
+			if not s.get("disabled", false):
+				for e in v.anchor(str(s.model), "engine", s.p, float(s.a), float(s.get("sc", 1.0))):
+					v.add_light(e - Vector2.from_angle(float(s.a)) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+		elif nm != "" and g.vworld.has_method("draw_ship"):
 			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
 			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, float(s.a), hitf)
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):

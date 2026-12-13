@@ -357,6 +357,11 @@ func destroy(wi: int, s: Dictionary):
 		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false)})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
+		# v0.38: a cargo ship blown apart scatters what survives as crates
+		if g.get("haul") != null and not s.get("looted", false):
+			var it: Dictionary = g.haul.ship_items(s)
+			if not it.is_empty():
+				g.haul.spill(wi, s.p, it, true, int(s.get("job", -1)))
 	if g.get("jobs") != null:
 		g.jobs.on_kill(s)
 	if hostile(str(s.fac), "you") and g.get("goals") != null:

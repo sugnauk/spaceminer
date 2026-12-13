@@ -87,6 +87,10 @@ func run():
 	for s in (suit.suites() if not only_old else []):
 		fresh()
 		s.call()
+	var raids = preload("res://src/tests/tests_raids.gd").new(self)    # v0.38 cargo raids in space
+	for s in (raids.suites() if not only_old else []):
+		fresh()
+		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
 	for s in (uit.suites() if not rework_only and not only_old else []):
 		fresh()
