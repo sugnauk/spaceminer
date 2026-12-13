@@ -83,6 +83,11 @@ TONE = {
     "helix_white2": ("white2", "helix_white"),
     "blue": ("blue2", "teal"),
     "blue2": ("corv_navy2", "blue"),
+    "hdeck": ("hdeck2", "hdeck3"),
+    "hdeck2": ("floor3", "hdeck"),
+    "hdeck3": ("hdeck", "steel2"),
+    "soot": ("umbra_black", "grime"),
+    "grime": ("soot", "rock4"),
 }
 # livery (colour slot) shades: orange is the slot colour, orange2 the same
 # colour at 74% (the shader swaps both), so dapple stays in the wearer's or
@@ -383,14 +388,20 @@ def _feature(m, kind, rnd):
         if top + 1 < m.sz:
             m.g[i, j, top] = M["hazard"]               # lift handle
     elif kind == "vent":
-        # a sunken floor vent: dark slots between steel bars
+        # a floor vent: raised steel bars over dark slots (v0.37: flush, not
+        # sunk; a sunk vent read as a black hole in the floor)
         w, d = rnd.choice(((6, 4), (4, 6), (7, 3)))
         sel = (X >= x0) & (X < x0 + w) & (Y >= y0) & (Y < y0 + d)
+        rim = ((X >= x0 - 1) & (X < x0 + w + 1) & (Y >= y0 - 1) & (Y < y0 + d + 1)) & ~sel
+        for (i, j) in zip(*np.nonzero(rim)):
+            m.g[i, j, top - 1] = M["gunmetal"]
         for (i, j) in zip(*np.nonzero(sel)):
-            m.g[i, j, top - 1] = M["dark"] if (i % 2 == 0) else M["steel2"]
-            if top - 2 >= 0 and i % 2 == 0:
-                m.g[i, j, top - 1] = 0
-                m.g[i, j, top - 2] = M["umbra_black"]
+            if i % 2 == 0:
+                m.g[i, j, top - 1] = M["gunmetal2"]
+            else:
+                m.g[i, j, top - 1] = M["steel2"]
+                if top < m.sz:
+                    m.g[i, j, top] = M["steel2"]
     elif kind == "cable":
         # a cable bundle laid across the tile, east to west, with clips
         y = rnd.choice((-4, -2, 2, 4))
@@ -412,7 +423,7 @@ def _feature(m, kind, rnd):
                 if top < m.sz:
                     m.g[i, j, top] = M["steel2"]
             else:
-                m.g[i, j, top - 1] = M["umbra_black"] if (i + j) % 2 else M["dark"]
+                m.g[i, j, top - 1] = M["gunmetal2"] if (i + j) % 2 else M["steel2"]
     elif kind == "scuff":
         # a worn patch: a cluster of chips and light grit
         cx, cy = x0 + 2, y0 + 2
@@ -432,7 +443,10 @@ def floor_tile(build, seed=1, feature=None, plates=0, chip=0.012, bump=0.008, da
     one feature (hatch, vent, cable, drain, scuff)."""
     def b():
         m = build()
-        grow(m, 1)
+        # two layers of headroom: lifted plates and bumps sit one above the
+        # deck, and a top at the sprite's depth bound draws as a dark side
+        # face (v0.37 fix: lifted plates read as black squares)
+        grow(m, 2)
         h0 = int(np.median(m.heights()))
         if plates:
             plate_steps(m, cell=plates, seed=seed, up=0.12, down=0.0, base=h0)

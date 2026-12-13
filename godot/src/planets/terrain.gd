@@ -59,10 +59,10 @@ func _init(m: Dictionary, look: Dictionary):
 	tiles_tex = ImageTexture.create_from_image(img)
 
 ## Material ids are the palette rows of voxlib.MATERIALS (art/voxel/pipeline).
-const MAT := {"g1": 117, "g2": 118, "g3": 119, "tip": 120, "dirt": 121, "dirt2": 122, "gravel": 123, "soil": 124,
-	"conc": 125, "conc2": 126, "paint": 127, "path": 128, "r1": 129, "r2": 130, "r3": 131, "basalt": 132, "dust": 133,
-	"scorch": 134, "moss": 135, "flower": 136, "sand": 137}
-const STRATA := Vector2i(117, 137)
+const MAT := {"g1": 120, "g2": 121, "g3": 122, "tip": 123, "dirt": 124, "dirt2": 125, "gravel": 126, "soil": 127,
+	"conc": 128, "conc2": 129, "paint": 130, "path": 131, "r1": 132, "r2": 133, "r3": 134, "basalt": 135, "dust": 136,
+	"scorch": 137, "moss": 138, "flower": 139, "sand": 140}
+const STRATA := Vector2i(120, 140)
 
 func _look(look: Dictionary):
 	var mt: ShaderMaterial = live.material

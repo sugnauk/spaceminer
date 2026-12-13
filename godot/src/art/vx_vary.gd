@@ -13,7 +13,8 @@ const VARIANTS := {
 	"vx_int_floor_walk": [2, 4],
 	"vx_int_floor_plaza": [1, 2],
 	"vx_int_ship_floor": [2, 3],
-	"vx_int_bay_floor": [2, 4],
+	"vx_int_bay_floor": [1, 3],
+	"vx_int_hangar_deck": [2, 4],
 }
 ## share of cells (out of 100) that get a plain tile
 const PLAIN := 76
