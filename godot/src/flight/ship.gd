@@ -246,7 +246,11 @@ func fly(dir: Vector2, dt: float):
 			v -= n * out * 1.6
 		S.velocity = v
 		border_hit = 1.0
-	p = collide(p, dt)
+	# while the docking approach flies you in along the lane, the hangar door
+	# sits inside the solid hull: collisions would push you back out of the
+	# door forever, so the approach owns the ship until the hangar takes over
+	if not docking():
+		p = collide(p, dt)
 	S.player = p
 	border_hit = maxf(0.0, border_hit - dt * 1.5)
 	return used
@@ -279,6 +283,11 @@ func bodies(wi: int) -> Array:
 	for b in g.S.worlds[wi].structures:
 		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
 	return out
+
+## The exchange's docking approach is flying the ship in (exchange_dock.gd).
+func docking() -> bool:
+	var ex = g.get("exchange")
+	return ex != null and "appr" in ex and not (ex.appr as Dictionary).is_empty()
 
 ## Small rocks hurt less than big ones.
 static func rock_k(size: float) -> float:
