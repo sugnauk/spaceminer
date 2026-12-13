@@ -1231,7 +1231,12 @@ func gen_cargo():
 	var n := 1 + cr.randi() % 2 + (1 if bool(mission.get("illegal", false)) else 0)
 	var hauled: Array = mission.get("hauled", []) if mission.get("hauled") is Array else []
 	var used := {}
-	for k in range(n):
+	# draw rooms until n stacks are placed (a draw that hits the start room or
+	# a used room is redrawn; before v0.43 it was skipped, so an unlucky seed
+	# left a site with no cargo at all)
+	var tries := 0
+	while cargo.size() < n and tries < 24:
+		tries += 1
 		var ri := cr.randi() % rooms.size()
 		# a roll on the start room or a used one moves to the next free room
 		# (it used to be dropped, so a site could come with no cargo at all)

@@ -364,7 +364,9 @@ func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags 
 		spawn_ore(w, r.p + dir * float(r.size) * 0.9, pick_type(r), n, dir * randf_range(25, 60))
 		if vis:
 			g.fx_debris(r.p + dir * float(r.size) * 0.8, dir, int(r.type), 2)
-	if vis and randf() < 0.25:
+	# beam-hit dust; flag 4 = splash with no beam on this rock (an excavator's
+	# neighbours), which shouldn't look like it is being lasered
+	if vis and not (flags & 4) and randf() < 0.25:
 		g.fx_debris(r.p + (from - r.p).normalized() * float(r.size) * 0.85, (from - r.p).normalized(), int(r.type), 1)
 	if float(r.hp) <= 0:
 		if r.has("layers") and not r.layers.is_empty():
