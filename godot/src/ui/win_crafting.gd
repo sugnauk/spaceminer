@@ -74,10 +74,10 @@ class Bench extends CharPanels.Base:
 				build_list("meal", "Meals from food packs in your pouch and the ship's fridge. Longer and stronger than stall food.")
 			"blueprints":
 				build_blueprints()
-		if room != null and room.has_method("open_bench") and ctx != "galley":
-			box.add_child(g.ui.btn("Material grid [X]: refine and make gear", func():
+		if ctx != "galley":
+			box.add_child(g.ui.btn("Refine and make gear from stock (Craft app)", func():
 				close()
-				room.open_bench(), false, "The 3x3 grid bench for refined goods and craftable equipment", 8))
+				g.ui.open("refine"), false, "Your corporation's recipes: refined goods and craftable equipment", 8))
 		box.add_child(g.ui.btn("Done", close))
 
 	## Materials as coloured "have/need name" chips.

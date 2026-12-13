@@ -26,13 +26,14 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage autopilot; Q resumes |
-| U · N · I · T · H · G · K | Command hubs: Ship · Fleet · Industry · Research · Factions · Galaxy · Exchange (buyer's guide). Z opens Missions. B, J, C, Y and L jump straight to Shipyard, Military, Colonies, Goals and Racing |
+| Tab (pad View) | Wristlink: every screen in one hub, in space and on foot. Ten apps: Home, Contracts, Map, Inventory, Ship, Corp, Standing, Market, Craft, Records. 1-0 jump to an app, Q / E step through the tabs (pad: LB/RB app, LT/RT tab) |
+| M · I · J · F4 | Map (pad Y on foot) · Inventory · Contracts (every job in one list) · Records |
+| U · B · N · T · K · H · C · Y · L · Z · G · X | Deep links into the Wristlink in flight: Loadout, Hangar, Fleet, Research, Market, Standing, Colonies, Goals, Racing, Space board, Galaxy, Craft. Industry and Military are in the Corp app |
 | L | Drone racing (a station event: dock, buy a racing drone, launch into a race) |
 | 1 · 2 · 3 · 4 | Power to weapons · shields · engines · balance |
 | 5 · 6 | Fire a missile (once the lock ring turns red) · drop flares |
 | 7 | Weapons free (lets you fire on lawful ships, which is a crime) |
 | 8 · 9 | Scanner ping · interdict a nearby trader |
-| E | Reopen the last command window |
 | O | Logistics overlay with bottleneck diagnosis |
 | P | Pause |
 | \\ (backslash) | Photo mode: free camera with the HUD hidden, filters and frames; Space saves a screenshot |

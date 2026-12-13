@@ -1,0 +1,470 @@
+extends RefCounted
+## Contracts app (v0.28, issue #98): every job in one list. Before v0.28 a
+## pilot hunted through four boards: space missions (Industry > Missions),
+## the on-foot Contract Hub / Back Room / Wristlink board, cargo contracts
+## on the Trade terminal, and merc, rescue and crew work in the Pilot
+## record. This app reads all of them into one shape and shows them in one
+## list with filters (the Contracts app's tabs: All, Active, Combat, Cargo,
+## On foot, Salvage, Racing, Back room), a detail card, Accept, Pin to
+## tracker and Route. Missions can be taken anywhere (proposal decision 2);
+## cargo contracts and rescue calls still need you docked, as before.
+##
+## Reached as g.contracts_app; a store (S.contracts_ui) keeps the pins.
+
+const Style := preload("res://src/ui/ui_style.gd")
+const Kit := preload("res://src/ui/ui_kit.gd")
+
+const MAX_PINS := 3
+## Filter tab -> category ("" = every category).
+const FILTERS := {"c_all": "", "c_active": "", "c_combat": "combat", "c_cargo": "cargo", "c_onfoot": "onfoot",
+	"c_salvage": "salvage", "c_backroom": "backroom"}
+## Category -> [chip text, colour, icon].
+const CATS := {
+	"combat": ["COMBAT", Color("#ff5a3c"), "combat"], "cargo": ["CARGO", Color("#56d8ff"), "inventory"],
+	"onfoot": ["ON FOOT", Color("#f39a2b"), "onfoot"], "salvage": ["SALVAGE", Color("#8fe07a"), "salvage"],
+	"racing": ["RACING", Color("#ffc457"), "race"], "backroom": ["BACK ROOM", Color("#ffcf4a"), "backroom"],
+	"crew": ["CREW", Color("#6fb4ff"), "onfoot"],
+}
+
+var g
+var store_key := "contracts_ui"
+var sel := ""                  # selected entry key
+
+func _init(game):
+	g = game
+
+func store_default() -> Dictionary:
+	return {"pins": []}
+
+func store_migrate(_s: Dictionary, _from: int):
+	pass
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+# ------------------------------------------------------------- the list
+
+## Every job as one entry:
+## {key, cat, title, sub, reward, where, desc, active, lock, accept, route, abandon}
+## accept / route / abandon are Callables or null.
+func entries() -> Array:
+	var out: Array = []
+	_space(out)
+	_ground(out)
+	_cargo(out)
+	_plots(out)
+	_merc(out)
+	_rescue(out)
+	_extras(out)
+	return out
+
+func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
+	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
+		"lock": "", "accept": null, "route": null, "abandon": null}
+
+func _space_cat(o: Dictionary) -> String:
+	match g.jobs.category(o):
+		"combat", "jumpers":
+			return "combat"
+		"field":
+			return "salvage"
+	return "cargo"
+
+func _space(out: Array):
+	if g.get("jobs") == null or not g.S.has("contracts"):
+		return
+	var c: Dictionary = g.S.contracts
+	var full: bool = c.active.size() >= g.jobs.MAX_ACTIVE
+	for o in c.active:
+		var oo: Dictionary = o
+		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.faction_name(oo.faction), true)
+		e.where = g.jobs.where_text(oo)
+		e.desc = "%s  ·  %d%% done" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), int(g.economy.progress_of(oo) * 100.0)]
+		if g.jobs.is_field(oo):
+			e.route = func(): _route_job(oo)
+		e.abandon = func(): g.economy.abandon(int(oo.id))
+		out.append(e)
+	for o in c.offers:
+		var oo: Dictionary = o
+		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
+		e.desc = "%s  ·  %s" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), str(g.jobs.TIER_NAMES[int(oo.get("tier", 0))])]
+		if g.jobs.locked(oo):
+			e.lock = g.jobs.lock_text(oo)
+		elif full:
+			e.lock = "You already have %d space missions" % g.jobs.MAX_ACTIVE
+		else:
+			e.accept = func(): g.economy.accept(int(oo.id))
+		out.append(e)
+
+func _ground(out: Array):
+	var gr = g.get("ground")
+	if gr == null:
+		return
+	var act: Dictionary = gr.active()
+	if not act.is_empty():
+		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), g.fmt(float(act.reward)) + " CR", gr.place_name(act), true)
+		e.desc = str(act.desc)
+		e.where = gr.where_text(act)
+		e.route = func(): _route(int(act.wi), gr.site_pos(act))
+		e.abandon = func(): gr.abandon()
+		out.append(e)
+	for key in ["legal", "illegal"]:
+		if key == "illegal" and gr.hidden_lock() != "":
+			continue      # Back Room jobs stay hidden until it deals with you
+		for m in gr.offers(key):
+			var mm: Dictionary = m
+			var e := _e("ground:" + str(mm.id), "backroom" if bool(mm.illegal) else "onfoot", str(mm.name), g.fmt(float(mm.reward)) + " CR",
+				"%s  ·  threat %s" % [gr.place_name(mm), "■".repeat(int(mm.tier))], false)
+			e.desc = str(mm.desc) + (" Illegal: a crimestat if you're caught." if bool(mm.illegal) else "")
+			if not act.is_empty():
+				e.lock = "Finish your on-foot contract first"
+			else:
+				e.accept = func():
+					if gr.accept(str(mm.id)):
+						g.notify("Contract accepted: " + str(mm.name), Style.GOOD)
+			out.append(e)
+
+func _cargo(out: Array):
+	var m = g.get("merchant")
+	if m == null:
+		return
+	for j in m.st().jobs:
+		var jj: Dictionary = j
+		var tl: float = m.time_left(jj)
+		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), str(m.GOODS[jj.res].name), g.universe.station_name(int(jj.to))],
+			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
+		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
+		e.route = func(): _route_system(int(jj.to))
+		out.append(e)
+	if not m.docked():
+		return
+	var si: int = m.here_si()
+	for o in m.offers(si):
+		var oo: Dictionary = o
+		var tw: String = str(m.TWIST_TEXT[oo.twist])
+		var e := _e("cargo:o%d" % int(oo.id), "cargo", "Haul %d %s to %s" % [int(oo.n), str(m.GOODS[oo.res].name), g.universe.station_name(int(oo.to))],
+			g.fmt(float(oo.pay)) + " CR", "%d jumps%s" % [int(oo.hops), ("  ·  " + tw) if tw != "" else ""], false)
+		e.desc = "Cargo contract posted at %s." % g.universe.station_name(si)
+		if m.room() < int(oo.n):
+			e.lock = "Not enough free freight space"
+		else:
+			e.accept = func(): m.accept(int(oo.id))
+		out.append(e)
+
+func _plots(out: Array):
+	var pp = g.get("plots")
+	if pp == null:
+		return
+	var wi := int(g.S.current)
+	for j in pp.st().jobs:
+		var jj: Dictionary = j
+		var e := _e("plot:%d" % int(jj.id), "cargo", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
+			"%s  ·  %d/%d mined" % [str(g.db.planets[int(jj.wi)].name), int(jj.get("got", 0)), int(jj.n)], true)
+		e.desc = "Mining contract: your drones and your ship may work this plot until it's done."
+		out.append(e)
+	for o in pp.offers(wi):
+		var oo: Dictionary = o
+		var e := _e("plot:o%d" % int(oo.id), "cargo", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
+		e.desc = "Mining contract: comes with the rights to the plot."
+		e.accept = func(): pp.accept(int(oo.id))
+		out.append(e)
+
+func _merc(out: Array):
+	var mc = g.get("merc")
+	if mc == null:
+		return
+	for j in mc.st().jobs:
+		var jj: Dictionary = j
+		var e := _e("merc:%d" % int(jj.id), "combat", mc.describe(jj).capitalize(), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
+		e.desc = "Escorts and bounties pay on completion."
+		if jj.has("p"):
+			e.route = func(): _route(int(jj.wi), jj.p)
+		elif jj.has("to"):
+			e.route = func(): _route(int(jj.wi), jj.to)
+		out.append(e)
+	for o in mc.offers(int(g.S.current)):
+		var oo: Dictionary = o
+		var e := _e("merc:o%d" % int(oo.id), "combat", mc.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Mercenary board", false)
+		e.desc = "Escorts and bounties pay on completion."
+		e.accept = func(): mc.accept(int(oo.id))
+		out.append(e)
+
+func _rescue(out: Array):
+	var rl = g.get("roles")
+	if rl == null:
+		return
+	for r in rl.rescues():
+		var rr: Dictionary = r
+		var e := _e("rescue:%d" % int(rr.id), "salvage", rl.describe(rr).capitalize(), g.fmt(rl.payout(rr)) + " CR", "Aboard: dock at any station" if rr.aboard else "Rescue call", true)
+		e.desc = "Pick them up (slow down next to them), then dock at any station."
+		if not rr.aboard:
+			e.route = func(): _route(int(rr.wi), rr.p)
+		out.append(e)
+	if not g.fuel.at_station():
+		return
+	for o in rl.offers(int(g.S.current)):
+		var oo: Dictionary = o
+		var e := _e("rescue:o%d" % int(oo.id), "salvage", rl.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Station rescue board", false)
+		e.desc = "A ship with a med bay earns more."
+		e.accept = func(): rl.accept(int(oo.id))
+		out.append(e)
+
+## Work that isn't a contract you accept but belongs on the board: drone
+## racing and dropship crew seats.
+func _extras(out: Array):
+	var RS = preload("res://src/racing/race_sim.gd")
+	var R: Dictionary = RS.money(g.S)
+	var lock: String = RS.entry_lock(g.S)
+	var e := _e("race", "racing", "Drone race: " + RS.COURSE_NAME, "Prize " + g.fmt(float(R.prizes[0])) + " CR", "Entry %s CR  ·  %d laps" % [g.fmt(float(R.fee)), RS.LAPS], false)
+	e.desc = "Fly a racing drone against three faction rivals. Your operation keeps working while you race."
+	e.lock = lock
+	if lock == "":
+		e.accept = func():
+			var why: String = preload("res://src/racing/race_entry.gd").start(g)
+			if why != "":
+				g.notify(why, Style.BAD)
+	e.route = func(): g.ui.open("racing")
+	out.append(e)
+	var rl = g.get("roles")
+	if rl != null and rl.seats() > 0:
+		var c := _e("crew", "crew", "Dropship crew wanted", g.fmt(float(rl.SQUAD_FEE)) + " CR / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)
+		c.desc = "Hired crew join your on-foot contracts: they follow, take cover and shoot."
+		c.route = func(): g.ui.open("crew")
+		out.append(c)
+
+## Jobs in progress, counted without touching the boards (reading offers
+## would post new ones and move the boards' dice).
+func active_count() -> int:
+	var n := 0
+	if g.S.has("contracts"):
+		n += (g.S.contracts.active as Array).size()
+	if g.get("ground") != null and not g.ground.active().is_empty():
+		n += 1
+	for m in ["merchant", "plots", "merc"]:
+		if g.get(m) != null:
+			n += (g.get(m).st().jobs as Array).size()
+	if g.get("roles") != null:
+		n += g.roles.rescues().size()
+	return n
+
+## The entries a filter tab shows.
+func filtered(page: String) -> Array:
+	var cat: String = FILTERS.get(page, "")
+	var out: Array = []
+	for e in entries():
+		if page == "c_active" and not e.active:
+			continue
+		if cat != "" and e.cat != cat:
+			continue
+		out.append(e)
+	# active first, then what you can take, then locked
+	out.sort_custom(func(a, b):
+		var ra: int = 0 if a.active else (1 if a.accept is Callable else 2)
+		var rb: int = 0 if b.active else (1 if b.accept is Callable else 2)
+		return ra < rb)
+	return out
+
+# ------------------------------------------------------------- pins
+
+func pinned(key: String) -> bool:
+	return st().pins.has(key)
+
+func toggle_pin(key: String):
+	var p: Array = st().pins
+	if p.has(key):
+		p.erase(key)
+	else:
+		p.append(key)
+		while p.size() > MAX_PINS:
+			p.pop_front()
+
+## Pinned jobs for the HUD's objective tracker: [colour, title, where].
+func tracker_lines() -> Array:
+	var out: Array = []
+	if st().pins.is_empty():
+		return out
+	var by := {}
+	for e in entries():
+		by[e.key] = e
+	for k in st().pins.duplicate():
+		if not by.has(k):
+			st().pins.erase(k)      # finished or gone
+			continue
+		var e: Dictionary = by[k]
+		out.append([CATS[e.cat][1], str(e.title), str(e.reward)])
+	return out
+
+# ------------------------------------------------------------- routing
+
+## Waypoint to a spot in this system, or the galaxy map on that world.
+func _route(wi: int, pos):
+	if wi == int(g.S.current) and pos is Vector2:
+		g.set_waypoint(pos)
+		g.ui.close()
+		return
+	var ui = g.ui
+	if ui.gmap.is_empty():
+		ui.Galaxy.new(g).free()
+	ui.gmap.sys = g.db.system_of(wi)
+	ui.gmap.planet = wi
+	ui.gmap.level = 1.0
+	ui.open("galaxy")
+
+func _route_system(si: int):
+	var ui = g.ui
+	if ui.gmap.is_empty():
+		ui.Galaxy.new(g).free()
+	ui.gmap.sys = clampi(si, 0, g.db.systems.size() - 1)
+	ui.gmap.level = 1.0
+	ui.open("galaxy")
+
+func _route_job(o: Dictionary):
+	var tg: Dictionary = g.jobs.target(o)
+	if tg.is_empty():
+		return
+	if int(tg.planet) == int(g.S.current):
+		g.jobs.track(o)
+		g.ui.close()
+	else:
+		_route(int(tg.planet), null)
+
+# --------------------------------------------------------------- page
+
+func build(body: VBoxContainer, page: String):
+	var ui = g.ui
+	var gr = g.get("ground")
+	var list: Array = filtered(page)
+	var head := "Taken anywhere. Cargo contracts and rescue calls are posted at stations: dock to see them."
+	if page == "c_backroom" and gr != null and gr.hidden_lock() != "":
+		body.add_child(ui.wrap_lbl(str(gr.hidden_lock()) + ". Back Room jobs show here once it deals with you.", 8, Style.BAD, 600))
+		return
+	body.add_child(ui.wrap_lbl(head, 8, Style.DIM, 600))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	body.add_child(row)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 4)
+	row.add_child(left)
+	var keys: Array = []
+	for e in list:
+		keys.append(e.key)
+	if sel == "" or not keys.has(sel):
+		sel = str(keys[0]) if not keys.is_empty() else ""
+	if list.is_empty():
+		left.add_child(ui.lbl("Nothing here right now. New work is posted every few minutes.", 8, Style.DIM))
+	var pick: Dictionary = {}
+	for e in list:
+		left.add_child(_row(e))
+		if e.key == sel:
+			pick = e
+	var w: float = ui.content_size().x
+	var detail := PanelContainer.new()
+	detail.add_theme_stylebox_override("panel", Kit.sheet(false, Color(0, 0, 0, 0), 12.0))
+	detail.custom_minimum_size.x = clampf(w * 0.4, 280.0, 440.0)
+	detail.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(detail)
+	detail.add_child(_detail(pick, detail.custom_minimum_size.x - 30.0))
+	if page == "jobs" or page == "c_all" or page == "c_combat":
+		body.add_child(ui.spacer(8))
+		body.add_child(ui.btn("Combat ladder and the full space board", func(): ui.open("jobs"), false, "Rungs, filters and reputation", 8))
+
+## One list row: type chip, title, reward, sub line, ACTIVE or a lock.
+func _row(e: Dictionary) -> Button:
+	var ui = g.ui
+	var cat: Array = CATS[e.cat]
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.toggle_mode = false
+	b.custom_minimum_size = Vector2(0, Kit.TOUCH_MIN if g.touch else 46.0)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_stylebox_override("normal", _row_box(cat[1], e.key == sel))
+	b.add_theme_stylebox_override("hover", _row_box(cat[1], true))
+	b.add_theme_stylebox_override("pressed", _row_box(cat[1], true))
+	b.pressed.connect(func():
+		sel = e.key
+		g.audio.play("tick", Vector2.ZERO)
+		ui.refresh())
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 10
+	h.offset_right = -10
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	b.add_child(h)
+	var chip: Label = ui.lbl(str(cat[0]), 8, cat[1])
+	chip.add_theme_font_override("font", ui.ui_caps)
+	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(chip)
+	var t: Label = ui.lbl(str(e.title) + ("   ·   " + str(e.sub) if str(e.sub) != "" else ""), 8, Color.WHITE if e.lock == "" or e.active else Style.DIM)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.clip_text = true
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(t)
+	var st_l: Label = ui.lbl("ACTIVE" if e.active else ("PINNED" if pinned(e.key) else ""), 8, Style.GOOD if e.active else Style.CYAN)
+	st_l.add_theme_font_override("font", ui.ui_caps)
+	st_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(st_l)
+	var r: Label = ui.lbl(str(e.reward), 8, Style.GOLD)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(r)
+	b.set_meta("contract", e.key)
+	return b
+
+static var _box_cache := {}
+func _row_box(col: Color, lit: bool) -> StyleBoxFlat:
+	var k := col.to_html() + str(lit)
+	if not _box_cache.has(k):
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(Style.GUN.r, Style.GUN.g, Style.GUN.b, 0.85) if not lit else Color(col.r, col.g, col.b, 0.12)
+		s.border_color = Style.ACCENT if lit else col
+		s.set_border_width_all(1)
+		s.border_width_left = 4
+		_box_cache[k] = s
+	return _box_cache[k]
+
+## The detail card for the selected job, with its action bar.
+func _detail(e: Dictionary, w: float) -> VBoxContainer:
+	var ui = g.ui
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	if e.is_empty():
+		v.add_child(ui.lbl("Pick a job on the left.", 8, Style.DIM))
+		return v
+	var cat: Array = CATS[e.cat]
+	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  ACTIVE" if e.active else ""), 8, cat[1])
+	chip.add_theme_font_override("font", ui.ui_caps)
+	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(chip)
+	v.add_child(Kit.text(ui, "title", str(e.title), Color.WHITE))
+	if str(e.sub) != "":
+		v.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
+	if str(e.desc) != "":
+		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
+	if str(e.where) != "":
+		v.add_child(Kit.text(ui, "label", "Where", Style.ACCENT))
+		v.add_child(ui.wrap_lbl(str(e.where), 8, Style.TEXT, w))
+	v.add_child(Kit.text(ui, "label", "Reward", Style.ACCENT))
+	v.add_child(ui.lbl(str(e.reward), 8, Style.GOLD))
+	if str(e.lock) != "":
+		v.add_child(ui.wrap_lbl(str(e.lock), 8, Style.BAD, w))
+	var acts := HFlowContainer.new()
+	if e.accept is Callable:
+		var ab: Button = ui.btn("ACCEPT", e.accept, false, "Take this job", 16)
+		ab.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
+		ab.add_theme_color_override("font_color", Style.INK)
+		acts.add_child(ab)
+	var key: String = e.key
+	acts.add_child(ui.btn("UNPIN" if pinned(key) else "PIN", func(): toggle_pin(key), false, "Show it in the HUD's objective tracker (up to %d)" % MAX_PINS, 16))
+	if e.route is Callable:
+		acts.add_child(ui.btn("ROUTE", e.route, false, "Set a waypoint, or open the map on its system", 16))
+	if e.abandon is Callable:
+		acts.add_child(ui.btn("Abandon", e.abandon, false, "", 8))
+	v.add_child(acts)
+	return v

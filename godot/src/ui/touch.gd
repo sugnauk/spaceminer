@@ -187,7 +187,7 @@ func tap(id: String):
 		"flares": g.pilot.drop_flares()
 		"ping": g.explore.ping()
 		"cmd": g.ui.toggle("command")
-		"map": g.ui.toggle("galaxy")
+		"map": g.ui.toggle("win_map")
 		"menu": g.ui.escape()
 		"overlay": g.overlay = not g.overlay
 		"zoom_in": g.zoom_target = clampf(g.zoom_target * 1.25, 0.08, 2.4)

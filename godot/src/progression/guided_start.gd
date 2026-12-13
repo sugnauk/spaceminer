@@ -158,7 +158,7 @@ func finish(skipped := false):
 	s.step = "done"
 	s.skipped = skipped
 	if skipped:
-		g.notify("Guided start skipped. Your first fight is waiting: a Drone sweep on the mission board (%s)." % key("win_jobs", "Z"), Color("#ffd27a"))
+		g.notify("Guided start skipped. Your first fight is waiting: a Drone sweep in the Wristlink's Contracts app (%s)." % key("win_contracts", "J"), Color("#ffd27a"))
 	else:
 		g.notify("Guided start complete. The Combat ladder on the mission board has your next contracts.", Color("#8fe07a"))
 		g.progress.show_banner("TRAINING COMPLETE", "The Combat ladder is open on the mission board", Color("#8fe07a"), 4)
@@ -356,7 +356,7 @@ func objective() -> Array:
 				how += " Hold %s to boost." % key("boost", "SHIFT")
 			return [hd, how, "  ·  ".join(parts)]
 		"contract":
-			return [hd, "Take your first combat contract: open the mission board (%s) and accept the Drone sweep." % key("win_jobs", "Z"),
+			return [hd, "Take your first combat contract: open Contracts (%s) and accept the Drone sweep." % key("win_contracts", "J"),
 				"Kepler Mining Authority pays %s CR for one pirate drone." % g.fmt(offer_pay())]
 		"kill":
 			var o := contract()
@@ -367,7 +367,7 @@ func objective() -> Array:
 			return [hd, "Fly home and land on your base's pad to dock.", "Slow down over the green landing pad. %s flies you home." % key("return", "R")]
 		"debrief":
 			return ["TRAINING COMPLETE", "Contract paid: +%s CR. You're ready." % g.fmt(float(s.pay)),
-				"More fights wait on the mission board's Combat ladder: %s in space, %s anywhere." % [key("win_jobs", "Z"), key("wristlink", "TAB")]]
+				"More fights wait on the Combat ladder in Contracts > Space board: %s, or the Wristlink %s." % [key("win_contracts", "J"), key("wristlink", "TAB")]]
 	return [hd, "", ""]
 
 func offer_pay() -> float:

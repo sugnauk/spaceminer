@@ -131,30 +131,13 @@ func build_hud():
 	var ob := ui.btn("Overlay O", func(): g.overlay = not g.overlay, false, "Industrial logistics overlay", 8)
 	ob.icon = ui.Style.icon("overlay", ui.C_ACC, 1)
 	mrow.add_child(ob)
-	mrow.add_child(ui.btn("Map M", func(): ui.toggle("galaxy"), false, "Galaxy map", 8))
-	mrow.add_child(ui.btn("Wrist Tab", func():
-		if g.get("wristlink") != null:
-			g.wristlink.toggle(), false, "Wristlink: the mission board from anywhere", 8))
-	# command bar
-	ui.cmd_bar = PanelContainer.new()
-	ui.cmd_bar.anchor_left = 0.5
-	ui.cmd_bar.anchor_right = 0.5
-	ui.cmd_bar.anchor_top = 1.0
-	ui.cmd_bar.anchor_bottom = 1.0
-	ui.cmd_bar.offset_bottom = -6
-	ui.cmd_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	ui.cmd_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	ui.root.add_child(ui.cmd_bar)
-	ui.dock = VBoxContainer.new()
-	ui.cmd_bar.add_child(ui.dock)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	ui.dock.add_child(row)
-	for h in ui.HUBS:
-		var hb := ui.hub_button(h[0], h[1], h[2], func(): ui.toggle(h[3][0]))
-		ui.hub_btns[h[0]] = hb
-		row.add_child(hb)
-	row.add_child(ui.hub_button("menu", "Menu", "Esc", func(): ui.escape()))
+	# v0.28: the command bar is gone; every screen is an app in the Wristlink
+	var mb := ui.btn("Map", func(): ui.toggle("win_map"), false, "Map", 8)
+	mb.set_meta("action", "win_map")
+	mrow.add_child(mb)
+	var wb := ui.btn("Wristlink", func(): ui.toggle("wristlink"), false, "Wristlink: every app, anywhere", 8)
+	wb.set_meta("action", "wristlink")
+	mrow.add_child(wb)
 	# event log
 	ui.notes = VBoxContainer.new()
 	ui.notes.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -308,53 +291,15 @@ func build_hud():
 ## Command bar button: glowing hub icon over the hub name, key hint in the corner.
 
 
-func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
-	var b := ui.btn(text.to_upper(), cb, false, text + "  [" + key + "]", 8)
-	b.icon = ui.Style.icon(id, ui.C_ACC, 2)
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	b.custom_minimum_size = Vector2(74 if id != "menu" else 58, 50)
-	b.add_theme_font_override("font", ui.ui_caps)
-	b.add_theme_font_size_override("font_size", ui.fs(8) - 3)
-	var k := ui.lbl(key, 8, Color("#bff6ff"))
-	k.add_theme_font_size_override("font_size", ui.fs(8) - 4)
-	k.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	k.position = Vector2(-4 - 8.0 * key.length(), 1)
-	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(k)
-	b.set_meta("key_lbl", k)
-	b.set_meta("key_tip", text)
-	if HUB_ACTIONS.has(id):
-		b.set_meta("action", HUB_ACTIONS[id])
-	return b
-
-## The action each command bar button's key chip shows (controls.gd).
-const HUB_ACTIONS := {"ship": "win_upgrades", "fleet": "win_fleet", "industry": "win_industry", "research": "win_research",
-	"factions": "win_factions", "galaxy": "win_galaxy", "exchange": "win_market", "records": "win_codex", "menu": "menu"}
-
-## Key chips on the command bar follow the bindings and the device in use:
-## keyboard keys, or on a pad only the buttons it has (Start, Back).
+## The Map and Wristlink buttons under the radar show their live key.
 func refresh_key_chips():
-	if g.get("controls") == null:
+	if g.get("controls") == null or ui.right_col == null or ui.right_col.get_child_count() < 3:
 		return
-	if ui.dock == null or ui.dock.get_child_count() == 0:
-		return
-	var pad: bool = g.controls.shown_device() == "pad"
-	for c in ui.dock.get_child(0).get_children():
-		if c is Button:
-			_key_chip(c, pad)
-
-func _key_chip(b: Button, pad: bool):
-	if b == null or not b.has_meta("action") or not b.has_meta("key_lbl"):
-		return
-	var a := str(b.get_meta("action"))
-	var k: Label = b.get_meta("key_lbl")
-	var key: String = g.controls.label(a, "pad" if pad else "kb")
-	if pad and g.controls.bindings(a, "pad").is_empty():
-		key = ""
-	k.text = key
-	k.position = Vector2(-4 - 8.0 * key.length(), 1)
-	b.tooltip_text = str(b.get_meta("key_tip")) + ("  [" + key + "]" if key != "" else "")
+	for c in ui.right_col.get_child(2).get_children():
+		if c is Button and c.has_meta("action"):
+			var a := str(c.get_meta("action"))
+			var k: String = g.controls.hotkey(a)
+			c.text = {"win_map": "Map", "wristlink": "Wristlink"}.get(a, c.text) + ("  " + k if k != "" else "")
 
 ## Show the alert cards: raids, the Vharr offensive, fuel and debt.
 
@@ -544,18 +489,6 @@ func refresh_hud():
 		("  •  AUTOPILOT" if g.ship.autopilot else "") + ("  •  PAUSED" if g.paused else "") + ("  •  Mastery " + str(g.progress.mastery_level()) if g.progress.mastery_level() > 0 else "")
 	ui.update_alerts()
 	ui.update_tracker()
-	var open_hub := ui.hub_of(ui.tab) if ui.win.visible else ""
-	if open_hub != ui.lit_hub:
-		# theme overrides relayout the button: touch them only on a change
-		ui.lit_hub = open_hub
-		for k in ui.hub_btns:
-			var hb: Button = ui.hub_btns[k]
-			if k == open_hub:
-				hb.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("hover", "Button"))
-				hb.add_theme_color_override("font_color", ui.C_ACC)
-			else:
-				hb.remove_theme_stylebox_override("normal")
-				hb.remove_theme_color_override("font_color")
 	var ctl = g.controls
 	var keys := "SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
 	if ctl.shown_device() == "pad":
@@ -640,8 +573,6 @@ func apply_touch():
 	ui.root.theme = ui.theme_res
 	ui.portrait.theme = ui.theme_res
 	ui.touch_ctrl.visible = t
-	ui.dock.visible = not t
-	ui.cmd_bar.visible = not t
 	ui.alerts.visible = not t
 	ui.right_col.get_child(2).visible = not t
 	# on touch the credits ride in the pilot card (the right column holds
@@ -660,11 +591,6 @@ func apply_touch():
 	while ui.note_items.size() > (4 if t else 7):
 		var o: Array = ui.note_items.pop_front()
 		o[0].queue_free()
-	# windows sit between the top HUD and the command bar on desktop
-	ui.win.anchor_top = 0.1 if t else 0.0
-	ui.win.anchor_bottom = 0.9 if t else 1.0
-	ui.win.offset_top = 0.0 if t else 92.0
-	ui.win.offset_bottom = 0.0 if t else -96.0
 	ui.resize_text(ui.root)
 	var ms := 112.0 if t else 176.0
 	ui.minimap.custom_minimum_size = Vector2(ms, ms)
@@ -691,7 +617,5 @@ func apply_touch():
 		bp.offset_bottom = -72
 		bp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		bp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	if ui.win.visible:
-		ui.refresh()
 
 # -------------------------------------------------------------- windows

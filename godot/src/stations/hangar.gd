@@ -183,7 +183,7 @@ func setup(game, o := {}):
 	if li >= 0 and li + 1 < args.size():
 		launch = float(args[li + 1])
 	if args.has("--hg-bench"):
-		open_bench.call_deferred()
+		open_craft.call_deferred("ship")
 	if args.has("--hg-stock") and g.get("gear") != null:
 		# dev: stock the ship's storage for renders
 		var gp = g.personal
@@ -618,9 +618,6 @@ func _process(dt: float):
 			var host = g.get("exchange")
 			if host != null and host.has_method("launch_done"):
 				host.launch_done()
-	if bench_layer >= 0 and not g.rewards.is_open():
-		g.rewards.layer = bench_layer
-		bench_layer = -1
 	var busy: bool = g.get("exchange") != null and g.exchange.busy()
 	# repairing a damage spot aboard (damage.gd): you stay put until it's done
 	var fixing: bool = g.get("damage") != null and g.damage.busy()
@@ -757,8 +754,6 @@ func update_near():
 func _unhandled_input(e: InputEvent):
 	if g == null or arrive >= 0.0 or launch >= 0.0:
 		return
-	if g.rewards.has_method("is_open") and g.rewards.is_open():
-		return
 	if modal != null:
 		return
 	if g.controls.ui_captures(e) or (decor_ui != null and decor_ui.active and g.controls.is_pad_event(e)):
@@ -804,20 +799,6 @@ func interact():
 			if host != null and host.has_method("to_concourse"):
 				host.to_concourse()
 
-## The crafting bench aboard: the game's bench card, lifted above the
-## hangar (its layer normally sits under the scene layer) until it closes.
-var bench_layer := -1
-
-func open_bench():
-	if bench_layer < 0:
-		bench_layer = g.rewards.layer
-	g.rewards.layer = 70
-	g.rewards.open_bench()
-
-func _exit_tree():
-	if bench_layer >= 0 and g != null:
-		g.rewards.layer = bench_layer
-
 ## Request launch: the bay door opens, the hull lifts and leaves through it.
 func start_launch():
 	if launch >= 0.0:
@@ -834,7 +815,7 @@ func start_launch():
 # ------------------------------------------------------------ inventory
 
 ## The crafting bench aboard (v0.26): ship mods, weapons and munitions at
-## the bench, cooking at the galley. The material grid (X) opens from it.
+## the bench, cooking at the galley.
 func open_craft(ctx: String):
 	if modal != null:
 		return

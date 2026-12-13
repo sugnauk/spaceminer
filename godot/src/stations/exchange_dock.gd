@@ -478,8 +478,6 @@ func _unmount():
 	g.paused = paused_before
 	g.visible = true
 	g.ui.visible = true
-	if g.rewards.has_method("is_open") and g.rewards.is_open():
-		g.rewards.toggle_bench()
 	_park()
 
 func draw_veil():

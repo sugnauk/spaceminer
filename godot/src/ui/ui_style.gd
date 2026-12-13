@@ -275,6 +275,27 @@ const ICONS := {
 		"..OOOGGOOO..", "..OOOOOOOO..", ".OOOOGGOOOO.", ".OOOOOOOOOO.", "............", "............"],
 	"overlay": ["............", ".CCCC..CCCC.", ".C........C.", ".C..OOOO..C.", ".C.O....O.C.", "...O.WW.O...",
 		"...O.WW.O...", ".C.O....O.C.", ".C..OOOO..C.", ".C........C.", ".CCCC..CCCC.", "............"],
+	# v0.28 Wristlink apps and contract types (src/ui/routes.gd)
+	"home": ["............", ".....OO.....", "....OWWO....", "...OWWWWO...", "..OWWWWWWO..", ".OWWWWWWWWO.",
+		"..WWGGWWWW..", "..WWGGWCCW..", "..WWGGWCCW..", "..WWGGWWWW..", "..GGGGGGGG..", "............"],
+	"map": ["............", "....OOOO....", "...OOWWOO...", "..OOWCCWOO..", "..OOWCCWOO..", "..OOOWWOOO..",
+		"...OOOOOO...", "....OOOO....", ".....OO.....", "..G..OO..G..", "...GGGGGG...", "............"],
+	"inventory": ["............", "..GGGGGGGG..", ".GWWWWWWWWG.", ".GWWWWWWWWG.", ".GGGGOOGGGG.", ".GWWWOOWWWG.",
+		".GWWWWWWWWG.", ".GWCCWWCCWG.", ".GWWWWWWWWG.", ".GWWWWWWWWG.", ".GGGGGGGGGG.", "............"],
+	"corp": ["............", ".......O....", ".......OO...", ".......G....", ".G.....G....", ".GG..G.G....",
+		".GGGGGGGGGG.", ".GWWWWWWWWG.", ".GWCWWCWWCG.", ".GWWWWWWWWG.", ".GGGGGGGGGG.", "............"],
+	"craft": ["............", "...GGGGG....", "...GWWWG....", "...GGGGG....", ".....G......", ".....G......",
+		"..OOOOOOOO..", ".OOWWWWWWOO.", "...WWWWWW...", "....WCCW....", "..GGGGGGGG..", "............"],
+	"combat": ["............", ".....OO.....", "....OOOO....", "...O.OO.O...", "..O..OO..O..", ".OOOOWWOOOO.",
+		".OOOOWWOOOO.", "..O..OO..O..", "...O.OO.O...", "....OOOO....", ".....OO.....", "............"],
+	"onfoot": ["............", ".....WW.....", ".....WW.....", "....OOOO....", "...OOWWOO...", "...O.WW.O...",
+		".....WW.....", "....GGGG....", "....G..G....", "....G..G....", "...GG..GG...", "............"],
+	"salvage": ["............", "........GG..", ".......G..G.", "......GG..G.", ".....GOOGG..", "....GOO.....",
+		"...GOO......", "..GOO.......", ".GOO........", ".GO.........", "..G.........", "............"],
+	"backroom": ["............", "............", "..GGGGGGGG..", ".GOOOOOOOOG.", ".GOCCOOCCOG.", ".GOCCOOCCOG.",
+		".GOOOWWOOOG.", "..GOOWWOOG..", "...GGGGGG...", "............", "............", "............"],
+	"rescue": ["............", "....OOOO....", "....OWWO....", "....OWWO....", ".OOOOWWOOOO.", ".OWWWWWWWWO.",
+		".OWWWWWWWWO.", ".OOOOWWOOOO.", "....OWWO....", "....OWWO....", "....OOOO....", "............"],
 }
 
 static var _icon_cache := {}

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_ui_kit, test_hub_reachability, test_hub_apps]
 
 func run_all():
 	for s in suites():
@@ -2676,7 +2676,7 @@ func test_home_base():
 	ok(hm.harvest() == 1 and int(g.gear.st().pouch.get("greens", 0)) == 1, "picking it puts it in your pouch")
 	ok(g.gear.eat("greens"), "and you can eat it")
 	# rooms' panels open
-	for k in ["planner", "bay", "armoury", "storage", "workshop", "trophy", "ops", "hire", "range", "ore"]:
+	for k in ["planner", "bay", "armoury", "storage", "workshop", "trophy", "hire", "range", "ore"]:
 		var st: Dictionary = {}
 		for s in room.stations:
 			if str(s.kind) == k:
@@ -2687,6 +2687,13 @@ func test_home_base():
 		ok(room.modal != null and is_instance_valid(room.modal), "the %s opens its panel" % k)
 		room.modal.close()
 		room.modal = null
+	# v0.28: the mission terminal is the Wristlink's Contracts app
+	for s in room.stations:
+		if str(s.kind) == "ops":
+			room.near = s
+	room.interact()
+	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "c_all", "the mission terminal opens the Contracts app")
+	g.ui.close()
 	# the firing range: shots knock targets down
 	var rng_room: Dictionary = room.first_room("range")
 	room.player.p = room.at(rng_room, 2.0, 3.2)
@@ -2873,27 +2880,24 @@ func test_wristlink():
 	# deep space, far from any station
 	g.S.player = Vector2(9000, -7000)
 	ok(not g.fuel.at_station() and not wl.on_foot(), "out in deep space")
-	ok(wl.open() and wl.is_open(), "the ship console opens the mission board")
-	var b = wl.panel
-	ok(b.box.get_child_count() > 4, "it lists the contracts")
+	ok(wl.open("legal") and wl.is_open() and g.ui.tab == "c_onfoot", "the ship console opens the on-foot contracts")
+	ok(g.ui.body.get_child_count() > 1, "it lists the contracts")
 	var offers: Array = g.ground.offers("legal")
 	ok(not offers.is_empty() and g.ground.accept(str(offers[0].id)), "and you can take one from deep space")
-	b.tab = "illegal"
-	b.rebuild()
-	ok(b.box.get_child_count() > 2, "the back room tab")
-	b.tab = "deliveries"
-	b.rebuild()
-	ok(b.box.get_child_count() > 3, "the deliveries tab")
+	g.ground.st().done = maxi(1, int(g.ground.st().done))
+	wl.open("illegal")
+	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the back room tab")
+	wl.open("deliveries")
+	ok(g.ui.tab == "deliveries" and g.ui.body.get_child_count() > 2, "the deliveries tab")
 	wl.toggle()
 	ok(not wl.is_open(), "Tab again closes it")
 	g.ground.abandon()
-	# on foot it's on your wrist, and the map is an overlay
+	# on foot it's on your wrist, on a layer above the scene
 	var room = enter_home_base()
 	ok(wl.on_foot(), "inside your base you're on foot")
-	ok(wl.open("legal") and wl.panel.box.get_child_count() > 4, "the Wristlink opens on foot too")
+	ok(wl.open("legal") and g.ui.win.is_visible_in_tree() and g.ui.body.get_child_count() > 1, "the Wristlink opens on foot too")
 	wl.open_map()
-	ok(wl.map != null and is_instance_valid(wl.map), "the galaxy map opens over the scene")
-	wl.map.free()
+	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "system", "M opens the map at your system on foot")
 	wl.close()
 	leave_home_base()
 
@@ -4343,7 +4347,7 @@ func test_controls_v26():
 				bad.append("%s/%s" % [d.id, dev])
 	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))
 	var core := ["move_up", "move_down", "move_left", "move_right", "aim_up", "aim_down", "aim_left", "aim_right", "mine", "boost", "missile", "flares", "ping", "unload", "autopilot",
-		"interact", "wristlink", "fire", "ads", "reload", "roll", "launch", "menu", "win_galaxy", "quick_menu", "decor_place", "decor_done"]
+		"interact", "wristlink", "fire", "ads", "reload", "roll", "launch", "menu", "win_map", "quick_menu", "decor_place", "decor_done"]
 	var nopad: Array = []
 	for a in core:
 		if c.defaults(a, "pad").is_empty() or InputMap.action_get_events(a).filter(func(e): return e is InputEventJoypadButton or e is InputEventJoypadMotion).is_empty():
@@ -4353,8 +4357,8 @@ func test_controls_v26():
 	var old := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 		"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
-		"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E], "wristlink": [KEY_TAB],
+		"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_inventory": [KEY_I],
+		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G], "win_map": [KEY_M], "win_factions": [KEY_H], "win_contracts": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "wristlink": [KEY_TAB],
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
 		"interact": [KEY_E, KEY_ENTER], "interact_alt": [KEY_SPACE], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE], "race_again": [KEY_R],
@@ -4371,7 +4375,7 @@ func test_controls_v26():
 						found = true
 				if not found:
 					diff.append(a + " (InputMap)")
-	ok(diff.is_empty(), "keyboard defaults are exactly the old keys %s" % str(diff))
+	ok(diff.is_empty(), "keyboard defaults are the v0.28 keys (old window keys kept as deep links) %s" % str(diff))
 	ok(c.all_conflicts("kb").is_empty() and c.all_conflicts("pad").is_empty(), "the defaults never clash %s %s" % [str(c.all_conflicts("kb")), str(c.all_conflicts("pad"))])
 	# rebinding, clashes and persistence
 	ok(c.set_binding("ping", "kb", [KEY_F12]).is_empty() and c.bindings("ping", "kb") == ["k%d" % KEY_F12], "a key rebinds")
@@ -4383,7 +4387,7 @@ func test_controls_v26():
 	ok("mine" in c.set_binding("ping", "kb", [KEY_SPACE]), "binding Space to the scanner warns it clashes with mining")
 	ok(not c.conflicts("roll", "kb").has("ping"), "but not with the on-foot roll (never live at the same time)")
 	ok("interact" in c.set_binding("wristlink", "pad", [JOY_BUTTON_A]), "pad clashes are caught too")
-	c.set_binding("wristlink", "pad", [JOY_BUTTON_Y])
+	c.set_binding("wristlink", "pad", [JOY_BUTTON_BACK])
 	c.set_binding("ping", "kb", [KEY_F12])
 	c.set_binding("boost", "pad", ["a5+"])
 	var path := "user://test_controls.cfg"
@@ -4443,7 +4447,7 @@ func test_controls_v26():
 	var yy := InputEventJoypadButton.new()
 	yy.button_index = JOY_BUTTON_Y
 	yy.pressed = true
-	ok(c.hit(yy, "ping") and not c.hit(yy, "wristlink"), "in flight Y scans; the Wristlink's Y is for on foot")
+	ok(c.hit(yy, "ping") and not c.hit(yy, "win_map"), "in flight Y scans; the Map's Y is for on foot")
 	# the left stick flies the ship
 	g.travel(0)
 	g.S.velocity = Vector2.ZERO
@@ -4911,7 +4915,7 @@ func test_codex_v27():
 		t.fresh()
 		cx.scan()
 	# --- the window
-	ok(g.ui.hub_of("codex") == "records" and g.ui.hub_of("achievements") == "records", "codex and achievements share the Records hub")
+	ok(g.ui.hub_of("codex") == "records" and g.ui.hub_of("achievements") == "records", "codex and achievements share the Records app")
 	ok(g.controls.by_id.has("win_codex") and g.controls.label("win_codex", "kb") == "F4", "the records window has a rebindable key (F4)")
 	var conflicts: Array = g.controls.conflicts("win_codex", "kb") if g.controls.has_method("conflicts") else []
 	ok(conflicts.is_empty(), "its key clashes with nothing %s" % str(conflicts))
@@ -4944,15 +4948,8 @@ func test_codex_v27():
 	ok(cards == 3, "the category filter narrows the list (%d racing)" % cards)
 	cx.ui_ach_cat = ""
 	g.ui.close()
-	var ov = preload("res://src/ui/win_codex.gd").Overlay.new(g, "codex")
-	g.wristlink.add_child(ov)
-	ok(ov.body.get_child_count() > 2, "the Wristlink's records overlay builds the codex")
-	ov.page = "achievements"
-	ov.rebuild()
-	ok(ov.body.get_child_count() > 2, "...and the achievements")
-	ov.free()
 	g.wristlink.open_records("achievements")
-	ok(g.ui.win.visible and g.ui.tab == "achievements", "in space the Wristlink's Records button opens the command window")
+	ok(g.ui.win.visible and g.ui.tab == "achievements", "the Wristlink's Records app opens on the achievements")
 	g.ui.close()
 
 ## Every Label's text under a node.
@@ -4961,3 +4958,321 @@ func _texts(n: Node) -> Array:
 	for c in n.find_children("*", "Label", true, false):
 		out.append(str(c.text))
 	return out
+
+# ------------------------------------------------------------ v0.28 UI hub
+
+## #98: the UI kit. One palette (ui_style.gd tokens, aliased by ui.gd), the
+## Sheet frame, type roles, the prompt chip, notifications, cards and the
+## 12px icon set for every app and contract type.
+func test_ui_kit():
+	var Kit = preload("res://src/ui/ui_kit.gd")
+	var Style = preload("res://src/ui/ui_style.gd")
+	var ui = g.ui
+	var pal := {ui.C_TEXT: Style.TEXT, ui.C_DIM: Style.DIM, ui.C_ACC: Style.ACCENT, ui.C_GOLD: Style.GOLD, ui.C_BAD: Style.BAD,
+		ui.C_CYAN: Style.CYAN, ui.C_GOOD: Style.GOOD, ui.C_STEEL: Style.STEEL, ui.C_GUN: Style.GUN, ui.C_STEEL_LIGHT: Style.STEEL_LIGHT}
+	var same := true
+	for k in pal:
+		same = same and k == pal[k]
+	ok(same and Kit.PALETTE.orange == Color("#f39a2b") and Kit.PALETTE.danger == Style.BAD, "palette lock: ui.gd's colours are ui_style.gd's tokens")
+	var s1: StyleBox = Kit.sheet(true)
+	ok(s1 == Kit.sheet(true) and s1 != Kit.sheet(false) and Kit.sheet(false, Style.EXCHANGE) != Kit.sheet(false), "the Sheet frame is cached, with a focused and a brand-tinted look")
+	var head: Label = Kit.text(ui, "heading", "cargo", Style.ACCENT)
+	var body: Label = Kit.text(ui, "body", "Some text")
+	var big: Label = Kit.text(ui, "display", "240K CR", Style.GOLD)
+	ok(head.text == "CARGO" and head.get_theme_font("font") == ui.ui_caps and body.get_theme_font("font") == ui.ui_font and big.get_theme_font("font") == ui.ui_title, "type roles: tracked caps headings, body text, Exo 2 display numbers")
+	g.controls.set_device("kb")
+	var chip: HBoxContainer = Kit.prompt_chip(g, "wristlink", "Wristlink")
+	ok((chip.get_child(0) as Label).text == g.controls.label("wristlink") and (chip.get_child(1) as Label).text == "Wristlink", "the prompt chip shows the live key")
+	var n: PanelContainer = Kit.notice(ui, "Hello", Style.GOOD)
+	ok(n.get_theme_stylebox("panel") == Kit.notice_box(Style.GOOD) and ui._toast_box(Style.GOOD) == Kit.notice_box(Style.GOOD), "toasts and the Home log share one notification card")
+	var cd: VBoxContainer = Kit.card(ui, "danger", "Ship destroyed", ["Line"], [["OK", func(): pass]])
+	ok(str(cd.get_meta("card")) == "danger" and cd.get_child_count() == 3, "one card frame with variants")
+	var icons_ok := true
+	for k in ["home", "jobs", "map", "inventory", "ship", "corp", "factions", "exchange", "craft", "records", "combat", "onfoot", "salvage", "backroom", "rescue", "race"]:
+		var rows: Array = Style.ICONS.get(k, [])
+		icons_ok = icons_ok and rows.size() == 12
+		for r in rows:
+			icons_ok = icons_ok and str(r).length() == 12
+	ok(icons_ok, "12x12 voxel icons for every app and contract type")
+	for x in [head, body, big, chip, n, cd]:
+		x.free()
+
+## #98: nothing is orphaned. Every feature from the UI audit, every old
+## window id, every hotkey and every kiosk kind has a route into the
+## Wristlink, and every app and page is reachable on keyboard, pad and touch.
+func test_hub_reachability():
+	var Routes = preload("res://src/ui/routes.gd")
+	var ui = g.ui
+	var c = g.controls
+	var hub = ui.hub
+	# the table itself: 10 apps, each page in exactly one app
+	var seen := {}
+	var dup: Array = []
+	for a in Routes.APPS:
+		for s in a[3]:
+			if seen.has(s[0]):
+				dup.append(s[0])
+			seen[s[0]] = true
+	ok(Routes.APPS.size() == 10 and dup.is_empty(), "ten apps, each page in one app %s" % str(dup))
+	# every page builds
+	var empty: Array = []
+	for p in Routes.pages():
+		ui.open(p)
+		if ui.tab != p or not ui.win.visible or ui.body.get_child_count() == 0 or Routes.app_of(p) != hub.app:
+			empty.append(p)
+	ok(empty.is_empty(), "every page of every app opens and builds %s" % str(empty))
+	# every feature in the audit (audit.md sections 2-6) has a route
+	var audit := ["upgrades", "shipyard", "refit", "career", "inventory", "fleet", "military", "industry", "sectors", "bottleneck",
+		"jobs", "combat_ladder", "research", "foreign_tech", "factions", "reputation", "criminal_record", "colonies", "goals",
+		"galaxy", "system_map", "local_map", "racing", "buyers_guide", "ore_prices", "trade_terminal", "cargo_contracts",
+		"warehouse", "cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
+		"deliveries", "law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
+		"dropship_crew", "rescue_calls", "merc_board", "mining_contracts", "crafting", "crafting_grid", "craft_goals", "craft_queue",
+		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "corp_level", "alerts", "base_plan",
+		"hire", "trophies", "ore_line", "ships", "base_storage", "active_contracts", "plots", "logistics_overlay"]
+	var lost: Array = []
+	for f in audit:
+		if not Routes.FEATURES.has(f) or not Routes.routed(f):
+			lost.append(f)
+	for f in Routes.FEATURES:
+		if not Routes.routed(f):
+			lost.append(f)
+	ok(lost.is_empty(), "every audit feature has a route %s" % str(lost))
+	# the old command-window ids still work (saved shortcuts, dev flags)
+	var old_ids := ["upgrades", "shipyard", "fleet", "industry", "research", "guide", "market", "galaxy", "factions", "military", "colonies",
+		"goals", "racing", "jobs", "trade", "career", "inventory", "codex", "achievements", "settings", "command", "menu"]
+	var old_lost: Array = []
+	for o in old_ids:
+		if not Routes.routed(o):
+			old_lost.append(o)
+	ok(old_lost.is_empty(), "every old window id has a route %s" % str(old_lost))
+	# every hotkey: in the table, and reachable on both devices
+	var no_route: Array = []
+	var no_key: Array = []
+	for d in c.defs:
+		if str(d.cat) != "Menus and windows":
+			continue
+		if not Routes.ACTIONS.has(d.id) or not Routes.routed(d.id):
+			no_route.append(d.id)
+		for dev in ["kb", "pad"]:
+			var via := str(d.via.get(dev, ""))
+			if c.bindings(d.id, dev).is_empty() and via != "wristlink" and via != "quick":
+				no_key.append("%s/%s" % [d.id, dev])
+	for a in Routes.ACTIONS:
+		if not c.by_id.has(a):
+			no_route.append("stale:" + str(a))
+	ok(no_route.is_empty(), "every window hotkey has a route %s" % str(no_route))
+	ok(no_key.is_empty() and not c.bindings("wristlink", "kb").is_empty() and not c.bindings("wristlink", "pad").is_empty(), "every hotkey is a key, or reached through the Wristlink on that device %s" % str(no_key))
+	ok(c.defaults("wristlink", "kb") == ["k%d" % KEY_TAB] and c.defaults("win_map", "kb") == ["k%d" % KEY_M] and c.defaults("win_inventory", "kb") == ["k%d" % KEY_I]
+		and c.defaults("win_contracts", "kb") == ["k%d" % KEY_J] and c.defaults("wristlink", "pad") == ["b%d" % JOY_BUTTON_BACK] and c.defaults("win_map", "pad") == ["b%d" % JOY_BUTTON_Y],
+		"Tab / View Wristlink, M (pad Y on foot) Map, I Inventory, J Contracts")
+	# every kiosk kind the scenes dispatch on has a route
+	var kinds := {}
+	for f in ["res://src/stations/exchange.gd", "res://src/stations/home_base.gd", "res://src/stations/sales_hall.gd", "res://src/stations/hangar.gd"]:
+		var src := FileAccess.get_file_as_string(f)
+		var at := src.find("\nfunc interact(")
+		var end := src.find("\nfunc ", at + 10)
+		var body := src.substr(at, end - at)
+		var rx := RegEx.new()
+		rx.compile("(?m)^\\t\\t\"(\\w+)\":|kind == \"(\\w+)\"")
+		for m in rx.search_all(body):
+			var k: String = m.get_string(1) if m.get_string(1) != "" else m.get_string(2)
+			kinds[k] = f.get_file()
+	var orphan: Array = []
+	for k in kinds:
+		if not Routes.KIOSKS.has(k) or not Routes.routed(k):
+			orphan.append("%s (%s)" % [k, kinds[k]])
+	ok(kinds.size() > 25 and orphan.is_empty(), "every kiosk kind (%d) has a route %s" % [kinds.size(), str(orphan)])
+	ui.close()
+	# keyboard: Tab opens it, 1-0 jump to each app, Q / E walk every page
+	c.set_device("kb")
+	var tab_k := InputEventKey.new()
+	tab_k.physical_keycode = KEY_TAB
+	tab_k.pressed = true
+	g.wristlink._input(tab_k)
+	ok(ui.win.visible, "Tab opens the Wristlink")
+	var apps_ok := true
+	for i in range(10):
+		var dk := InputEventKey.new()
+		dk.physical_keycode = hub.DIGITS[i]
+		dk.pressed = true
+		hub._input(dk)
+		apps_ok = apps_ok and hub.app == Routes.APPS[i][0]
+	ok(apps_ok, "keys 1-0 jump to each app")
+	ui.open("home")
+	var walked := {}
+	for i in range(Routes.pages().size()):
+		walked[ui.tab] = true
+		var ek := InputEventKey.new()
+		ek.physical_keycode = KEY_E
+		ek.pressed = true
+		hub._input(ek)
+	ok(walked.size() == Routes.pages().size() and ui.tab == "home", "E steps through every page of every app and wraps (%d)" % walked.size())
+	var qk := InputEventKey.new()
+	qk.physical_keycode = KEY_Q
+	qk.pressed = true
+	hub._input(qk)
+	ok(ui.tab == Routes.APPS[9][3][-1][0], "Q steps back into the previous app")
+	g.wristlink._input(tab_k)
+	ok(not ui.win.visible, "Tab again closes it")
+	var mk := InputEventKey.new()
+	mk.physical_keycode = KEY_M
+	mk.pressed = true
+	g.wristlink._input(mk)
+	ok(ui.win.visible and ui.tab == "local", "M opens the map at Local in flight")
+	var ik := InputEventKey.new()
+	ik.physical_keycode = KEY_I
+	ik.pressed = true
+	g.wristlink._input(ik)
+	var jk := InputEventKey.new()
+	jk.physical_keycode = KEY_J
+	jk.pressed = true
+	ok(ui.tab == "inventory", "I opens Inventory")
+	g.wristlink._input(jk)
+	ok(ui.tab == "c_all", "J opens Contracts")
+	var uk := InputEventKey.new()
+	uk.physical_keycode = KEY_U
+	uk.pressed = true
+	g.wristlink._input(uk)
+	ok(ui.tab == "upgrades", "an old window key (U) still deep-links to its page")
+	ui.close()
+	# pad: View opens it, the bumpers visit every app, the triggers every tab
+	c.set_device("pad")
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_BACK
+	back.pressed = true
+	g.wristlink._input(back)
+	ok(ui.win.visible and c.active_surface() == ui.win, "View opens the Wristlink and the pad drives it")
+	var pad_apps := {}
+	var rb := InputEventJoypadButton.new()
+	rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	rb.pressed = true
+	for i in range(10):
+		c._pad_menu_button(rb)
+		pad_apps[hub.app] = true
+	ok(pad_apps.size() == 10, "RB visits all ten apps (%d)" % pad_apps.size())
+	var pad_pages := {}
+	for a in Routes.APPS:
+		ui.open(a[0])
+		for s in a[3]:
+			pad_pages[ui.tab] = true
+			var rt := InputEventJoypadMotion.new()
+			rt.axis = JOY_AXIS_TRIGGER_RIGHT
+			rt.axis_value = 1.0
+			hub._input(rt)
+			var rt0 := InputEventJoypadMotion.new()
+			rt0.axis = JOY_AXIS_TRIGGER_RIGHT
+			rt0.axis_value = 0.0
+			hub._input(rt0)
+	ok(pad_pages.size() == Routes.pages().size(), "RT walks every tab of every app (%d)" % pad_pages.size())
+	c._process(0.016)
+	var fo: Control = ui.get_viewport().gui_get_focus_owner()
+	ok(fo != null and ui.win.is_ancestor_of(fo), "a button in the hub takes the pad's focus")
+	var bb := InputEventJoypadButton.new()
+	bb.button_index = JOY_BUTTON_B
+	bb.pressed = true
+	c._pad_menu_button(bb)
+	ok(not ui.win.visible, "B closes it")
+	c.set_device("kb")
+	# touch: a bottom bar of five apps plus More, every target 48 px or more
+	var was_touch: bool = g.touch
+	g.set_touch(true)
+	ui.open("home")
+	ok(hub.bar.visible and not hub.rail.visible, "on touch the rail becomes a bottom bar")
+	var small: Array = []
+	var touch_apps := {}
+	hub.more_btn.emit_signal("pressed")
+	ok(hub.more_row.visible, "More shows the other five apps")
+	for id in hub.bar_btns:
+		var b: Button = hub.bar_btns[id]
+		if b.get_combined_minimum_size().y < 48.0:
+			small.append(id)
+		b.emit_signal("pressed")
+		touch_apps[hub.app] = true
+		for s in Routes.app_def(id)[3]:
+			var tb: Button = ui.tab_btns[s[0]]
+			if not tb.visible or tb.get_combined_minimum_size().y < 48.0:
+				small.append(s[0])
+	ok(touch_apps.size() == 10 and small.is_empty(), "every app and tab is a finger-sized button on touch %s" % str(small))
+	ok(ui.touch_ctrl != null and g.wristlink.chip.custom_minimum_size.y >= 48.0, "touch opens the Wristlink from the flight CMD button and the on-foot chip")
+	ui.close()
+	g.set_touch(was_touch)
+	# on foot the hub shows above the scene and the deep links that clash
+	# with on-foot keys stay quiet
+	enter_home_base()
+	ok(g.wristlink.on_foot(), "on foot")
+	g.wristlink._input(tab_k)
+	ok(ui.win.is_visible_in_tree(), "the Wristlink opens on foot, above the scene")
+	ui.close()
+	var bk := InputEventKey.new()
+	bk.physical_keycode = KEY_B
+	bk.pressed = true
+	g.wristlink._input(bk)
+	ok(not ui.win.visible, "on foot B is the shop's deliver key, not the Shipyard")
+	g.wristlink._input(jk)
+	ok(ui.win.visible and ui.tab == "c_all", "J opens Contracts on foot")
+	ui.close()
+	leave_home_base()
+
+## #98: one Contracts list for every job, with filters, Accept, Pin and
+## Route; the one-time "controls changed" card; crafting at the bench and
+## in the Craft app (the X grid is gone).
+func test_hub_apps():
+	var ui = g.ui
+	var ca = g.contracts_app
+	var cats := {}
+	for e in ca.entries():
+		cats[e.cat] = true
+	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and cats.has("racing"), "the Contracts list mixes space, on-foot, cargo, merc and racing work %s" % str(cats.keys()))
+	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Back Room jobs stay hidden until it deals with you")
+	var onfoot: Array = ca.filtered("c_onfoot")
+	var pick: Dictionary = {}
+	for e in onfoot:
+		if e.accept is Callable:
+			pick = e
+			break
+	ok(not pick.is_empty(), "the On foot filter lists contracts you can take")
+	if not pick.is_empty():
+		pick.accept.call()
+		ok(not g.ground.active().is_empty(), "Accept takes the job")
+		var act: Array = ca.filtered("c_active")
+		var found := false
+		for e in act:
+			found = found or (e.key == pick.key and e.active)
+		ok(found and ca.active_count() >= 1, "it moves to the Active tab")
+		ca.toggle_pin(str(pick.key))
+		var lines: Array = ca.tracker_lines()
+		ok(lines.size() == 1 and str(lines[0][1]) == str(pick.title), "Pin puts it on the tracker")
+		ui.open("c_active")
+		ok(ui.body.find_children("*", "Button", true, false).size() > 2, "the Active tab builds with its actions")
+		g.ground.abandon()
+		ca.tracker_lines()
+		ok(ca.st().pins.is_empty(), "a finished job drops off the tracker")
+	ui.close()
+	# the old boards are filtered views of the list
+	var Routes = preload("res://src/ui/routes.gd")
+	ok(str(Routes.KIOSKS.missions[1]) == "c_onfoot" and Routes.resolve("ops") == "c_all", "the Contract Hub and base terminal open the Contracts app")
+	# controls changed: once, for players who knew the old keys
+	g.settings.erase(ui.hub.SET_CARD)
+	ui.hub.show_controls_card()
+	ok(ui.modal.visible and ui.modal.get_child(ui.modal.get_child_count() - 1).has_meta("card") and bool(g.settings.get(ui.hub.SET_CARD, false)), "the one-time controls card shows and is remembered")
+	ui.modal.hide()
+	# crafting: X opens the Craft app; the grid's recipes are its Refine tab
+	ok(not g.rewards.has_method("open_bench"), "the 3x3 grid bench is retired")
+	ui.toggle("win_craft")
+	ok(ui.tab == "craft" and ui.body.get_child_count() > 3, "X opens the Craft app's recipe book")
+	for i in range(g.db.res_count):
+		g.S.discovered[str(i)] = true
+	ui.open("refine")
+	var crafts := 0
+	for b in ui.body.find_children("*", "Button", true, false):
+		if (b as Button).text == "Craft":
+			crafts += 1
+	ok(crafts > 0, "Refine lists the corporation's recipes with Craft buttons (%d)" % crafts)
+	ui.close()
+	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
+	var refine := false
+	for b in bench.box.find_children("*", "Button", true, false):
+		refine = refine or (b as Button).text.begins_with("Refine")
+	ok(refine, "the bench kiosk links to Refine")
+	bench.free()
