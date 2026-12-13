@@ -369,11 +369,16 @@ func _process(dt: float):
 	step_bots(dt)
 	if not crew.is_empty() and crew.following:
 		var d: Vector2 = player.p - crew.p
-		crew.moving = d.length() > 30.0
-		if crew.moving:
-			crew.face = d.angle()
-			crew.p = move(crew.p, d.normalized() * SPEED * 0.95 * dt, 6.0)
-			crew.walk += SPEED * dt
+		var cv: Vector2 = crew.get("v", Vector2.ZERO)
+		var cw: Vector2 = d.normalized() * SPEED * 0.95 * clampf((d.length() - 26.0) / 20.0, 0.0, 1.0) if d.length() > 26.0 else Vector2.ZERO
+		cv = cv.move_toward(cw, 500.0 * dt)
+		crew["v"] = cv
+		crew.moving = cv.length() > 6.0
+		if cv.length() > 2.0:
+			crew.face = turn(float(crew.face), cv.angle(), dt)
+			crew.p = move(crew.p, cv * dt, 6.0)
+			crew.walk += cv.length() * dt
+	bump_bodies()
 	for s in sparks:
 		s.t -= dt
 	sparks = sparks.filter(func(s): return s.t > 0.0)
@@ -717,24 +722,71 @@ func step_allies(dt: float):
 			a.to = to
 		var d: Vector2 = to - a.p
 		if d.length() > 6.0 and (not e.is_empty() or a.p.distance_to(player.p) > ALLY_FOLLOW * 0.7):
-			var np := move(a.p, d.normalized() * minf(ALLY_SPEED * dt, d.length()), 6.0)
+			var av: Vector2 = a.get("v", Vector2.ZERO)
+			av = av.move_toward(d.normalized() * ALLY_SPEED * clampf(d.length() / 20.0, 0.35, 1.0), 500.0 * dt)
+			a["v"] = av
+			var np := move(a.p, av * dt, 6.0)
 			a.walk = float(a.walk) + np.distance_to(a.p)
 			a.moving = np.distance_to(a.p) > 0.01
 			if e.is_empty():
-				a.face = d.angle()
+				a.face = turn(float(a.face), av.angle(), dt)
 			a.p = np
+		else:
+			a["v"] = (a.get("v", Vector2.ZERO) as Vector2).move_toward(Vector2.ZERO, 500.0 * dt)
 
+## Walk like a person: ease into the stride, slow down to stop and
+## turn smoothly instead of snapping to face where you're going.
 func walk_to(e: Dictionary, to: Vector2, sp: float, dt: float):
 	var d: Vector2 = to - e.p
-	if d.length() < 4.0:
+	var v: Vector2 = e.get("v", Vector2.ZERO)
+	var dl := d.length()
+	var want: Vector2 = Vector2.ZERO if dl < 4.0 else d / dl * sp * clampf(dl / 20.0, 0.35, 1.0)
+	v = v.move_toward(want, 420.0 * dt)
+	e.v = v
+	if v.length() < 2.0:
 		return
-	var np := move(e.p, d.normalized() * sp * dt, 6.0)
-	if np.distance_to(e.p) < sp * dt * 0.3:
+	var np := move(e.p, v * dt, 6.0)
+	if want != Vector2.ZERO and np.distance_to(e.p) < sp * dt * 0.3:
 		e.to = e.p + Vector2.from_angle(rng.randf() * TAU) * 40.0
 	e.walk = float(e.walk) + np.distance_to(e.p)
-	e.face = d.angle()
+	e.face = turn(float(e.face), v.angle(), dt)
 	e.p = np
 	e.moving = true
+
+## Ease round toward an angle, at most half a turn in a quarter second.
+func turn(face: float, to: float, dt: float, rate := 10.0) -> float:
+	var dd := angle_difference(face, to)
+	return face + clampf(dd * minf(1.0, dt * rate), -12.0 * dt, 12.0 * dt)
+
+## Bodies don't overlap: enemies, your hired crew and the crewman you came
+## to rescue shuffle apart, and you push any of them aside as you walk.
+func bump_bodies():
+	var bodies: Array = []
+	for e in enemies:
+		if not e.dead:
+			bodies.append(e)
+	for a in allies:
+		bodies.append(a)
+	if not crew.is_empty():
+		bodies.append(crew)
+	var mind := 12.0
+	for i in range(bodies.size()):
+		var a: Dictionary = bodies[i]
+		for j in range(i + 1, bodies.size()):
+			var b: Dictionary = bodies[j]
+			var d: Vector2 = (b.p as Vector2) - (a.p as Vector2)
+			if absf(d.x) >= mind or absf(d.y) >= mind:
+				continue
+			var dl := d.length()
+			if dl >= mind:
+				continue
+			var dir: Vector2 = d / dl if dl > 0.01 else Vector2.RIGHT
+			var half := dir * (mind - dl) * 0.5
+			a.p = move(a.p, -half, 6.0)
+			b.p = move(b.p, half, 6.0)
+		var pd: Vector2 = (a.p as Vector2) - player.p
+		if pd.length() < 13.0:
+			a.p = move(a.p, (pd.normalized() if pd.length() > 0.01 else Vector2.DOWN) * (13.0 - pd.length()), 6.0)
 
 ## A spot behind the nearest cover, on the side away from you.
 func cover_spot(e: Dictionary) -> Vector2:
