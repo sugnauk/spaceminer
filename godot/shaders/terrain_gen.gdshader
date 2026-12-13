@@ -23,6 +23,7 @@ uniform int biome = 0;                // 0 temperate (Terra), 1 lunar (Selka)
 uniform float base_h = 4.0;           // voxels under level 0
 uniform float level_h = 10.0;         // voxels per terrace level
 uniform int tile_tx = 16;             // texels per tile
+uniform float res = 1.0;              // texels per design unit (v0.55 HD ground: 2)
 // material ids (palette rows, set from voxlib.MATERIALS by terrain.gd)
 uniform int m_g1; uniform int m_g2; uniform int m_g3; uniform int m_tip;
 uniform int m_dirt; uniform int m_dirt2; uniform int m_gravel; uniform int m_soil;
@@ -135,7 +136,9 @@ float height_at(vec2 gt) {
 }
 
 void fragment() {
-	vec2 gt = floor(FRAGCOORD.xy) + vec2(origin) + 0.5;
+	// design units: all shapes below are authored at 16 units per tile; the
+	// texel grid is res times finer, so every form is sampled in HD
+	vec2 gt = (floor(FRAGCOORD.xy) + vec2(origin) + 0.5) / res;
 	bool cut = gt.y < skyline * (0.2 + 1.6 * fbm(vec2(gt.x * 0.009, 3.7))) || gt.y < 0.0;
 	float surf;
 	float lv = level_at(gt, surf);
@@ -214,11 +217,25 @@ void fragment() {
 	} else {
 		// Terra: meadow grass in three greens, bare soil patches, flowers,
 		// blades standing a voxel proud, scree under every cliff
+		// v0.55 HD ground: the turf is real volume. Grass grows in soft
+		// clumps a few fine voxels tall, lit tips only on the tallest, so the
+		// sun and occlusion model the meadow instead of flat colour patches.
 		mat = n1 < 0.4 ? m_g3 : (n1 < 0.58 ? m_g1 : m_g2);
-		if (n2 > 0.76) mat = m_dirt;
-		else if (n2 > 0.7) mat = m_moss;
-		if (hs > 0.985 && n2 < 0.6) { mat = m_tip; }
-		else if (hs > 0.98 && n1 > 0.6 && n2 < 0.4) { mat = m_flower; }
+		float clump = vnoise(gt * 0.45 + 5.0) * 0.6 + vnoise(gt * 1.3 + 2.0) * 0.4;
+		float gh = smoothstep(0.45, 0.85, clump) * 1.6;
+		if (clump > 0.8 && hs > 0.6) mat = m_tip;
+		if (n2 > 0.76) { mat = m_dirt; gh = -0.3; }
+		else if (n2 > 0.7) { mat = m_moss; gh *= 0.4; }
+		else if (hs > 0.992 && n1 > 0.6 && n2 < 0.4) { mat = m_flower; gh = 1.8; }
+		// stones half sunk in the turf
+		vec2 sc = floor(gt / 13.0);
+		if (h21(sc + 41.0) < 0.05) {
+			vec2 sp = (sc + 0.25 + vec2(h21(sc + 3.0), h21(sc + 8.0)) * 0.5) * 13.0;
+			float sr = 1.4 + h21(sc + 5.0) * 1.6;
+			float sd = length((gt - sp) * vec2(1.0, 1.25)) / sr;
+			if (sd < 1.0) { mat = sd < 0.5 && h21(sc + 9.0) > 0.5 ? m_r2 : m_r1; gh = 0.6 + sqrt(1.0 - sd * sd) * sr * 0.7; }
+		}
+		h += gh;
 		if (brink && hs > 0.3) { mat = m_moss; }
 		if (surf > 0.5 && surf < 1.5) {
 			// a worn dirt track: grass creeps in only at its edges
@@ -267,6 +284,6 @@ void fragment() {
 		}
 	}
 	float ao = clamp(1.0 - occ, 0.25, 1.0);
-	h = clamp(floor(h + 0.5), 1.0, 250.0);
+	h = clamp(floor(h * res + 0.5), 1.0, 250.0);
 	COLOR = cut ? vec4(0.0) : vec4(h / 255.0, float(mat) / 255.0, ao, 1.0);
 }
