@@ -1,0 +1,22 @@
+{
+ "name": "vx_int_wayfinder",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 8,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -0.75,
+    3.75
+   ],
+   [
+    0.75,
+    3.75
+   ]
+  ]
+ },
+ "parts": {}
+}

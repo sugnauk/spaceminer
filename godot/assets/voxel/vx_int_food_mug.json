@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_food_mug",
+ "voxel": 1.5,
+ "w": 8,
+ "h": 8,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

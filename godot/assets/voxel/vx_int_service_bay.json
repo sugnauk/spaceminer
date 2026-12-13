@@ -1,0 +1,26 @@
+{
+ "name": "vx_int_service_bay",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 10,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -63.75,
+    5.25
+   ],
+   [
+    63.75,
+    5.25
+   ],
+   [
+    0.75,
+    -2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

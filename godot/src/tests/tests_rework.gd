@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_station_floors, test_crowds]
 
 func run_all():
 	for s in suites():
@@ -1929,7 +1929,7 @@ func test_companions():
 	var Items = load("res://src/stations/shop_items.gd")
 	var items = Items.new(g)
 	var zi: int = Items.zone_index("bots")
-	ok(zi >= 0 and str(Items.ZONES[zi].floor) == "up", "the Companion bots shop is on the Promenade")
+	ok(zi >= 0 and str(Items.ZONES[zi].floor) == "ship", "the Companion bots shop is on the shipworks floor")
 	var stock: Array = items.stock("bots")
 	var kinds: Array = []
 	for it in stock:
@@ -2038,3 +2038,270 @@ func test_companions():
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
 	g.ship.compute()
+
+# ------------------------------------------------- stations (v0.25)
+
+## Dock at the home exchange and ride the hangar lift up: the station room.
+func _station_room():
+	g.travel(0)
+	var ex = g.exchange
+	if ex.inside():
+		ex.undock()
+		if ex.in_hangar():
+			ex.node.start_launch()
+			ex.launch_done()
+	if not ex.dock() or not ex.to_concourse():
+		return null
+	return ex.node
+
+func _leave_station():
+	var ex = g.exchange
+	ex.undock()
+	if ex.in_hangar():
+		ex.node.start_launch()
+		ex.launch_done()
+
+## Flood-fill a floor on foot from a start point; returns the cells reached.
+func _walk_floor(room, start: Vector2) -> Dictionary:
+	var step := 8.0
+	var seen := {}
+	var q: Array = [start]
+	seen[Vector2i(start / step)] = true
+	while not q.is_empty() and seen.size() < 60000:
+		var p: Vector2 = q.pop_front()
+		for d in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+			var np: Vector2 = p + d
+			var key := Vector2i(np / step)
+			if seen.has(key) or room.blocked(np, 7.0):
+				continue
+			seen[key] = true
+			q.append(np)
+	return seen
+
+func _reached(seen: Dictionary, p: Vector2) -> bool:
+	var c := Vector2i(p / 8.0)
+	for dx in range(-2, 3):
+		for dy in range(-2, 3):
+			if seen.has(c + Vector2i(dx, dy)):
+				return true
+	return false
+
+func test_station_floors():
+	var room = _station_room()
+	ok(room != null and room.has_method("ride"), "the hangar lift takes you up into the station")
+	if room == null:
+		return
+	var I = room.Items
+	var ids: Array = []
+	for f in room.FLOORS:
+		ids.append(str(f.id))
+	ok(ids == ["lobby", "food", "gear", "ship"], "four floors: concourse, food court, outfitters, shipworks")
+	ok(room.fl == 0 and room.player.p.distance_to(room.lift_front(room.hangar_lift())) < 1.0, "you arrive on the concourse at the hangar lift")
+	var linked := true
+	for f in range(room.FLOORS.size()):
+		for k in range(room.FLOORS.size()):
+			if k != f and room.lift_to(f, k).is_empty():
+				linked = false
+	ok(linked, "every floor has a lift to every other floor")
+	ok(not room.lift_to(0, -1).is_empty() and room.lift_to(1, -1).is_empty(), "only the concourse has the hangar lift")
+	# shops sit inside their floor, on the floor the brief puts them
+	var inside := true
+	var where := {}
+	for z in range(I.ZONES.size()):
+		var f: int = room.zone_floor(z)
+		var r: Rect2 = room.shop_rect(z)
+		if r.position.x < 0.0 or r.end.x > room.floor_w(f) * room.T or room.floor_of(r.get_center()) != f:
+			inside = false
+		where[str(I.ZONES[z].id)] = str(room.FLOORS[f].id)
+	ok(inside, "every shop sits inside its floor")
+	ok(where.noodles == "food" and where.grill == "food" and where.cafe == "food" and where.bar == "food" and where.rations == "food", "cafes, noodle bars, ready food and the bar are on the food floor")
+	ok(where.armour == "gear" and where.threads == "gear" and where.helmets == "gear" and where.guns == "gear" and where.pharmacy == "gear", "clothes, armour, helmets, guns and health shots share a floor")
+	ok(where.outfit == "ship" and where.gear == "ship" and where.fleet == "ship" and where.modules == "ship" and where.haulers == "ship" and where.bots == "ship", "upgrades, mining gear, drones, base kits, haulers and BOLT & BEEP are on the shipworks floor")
+	ok(where.contracts == "lobby", "the contract hub is on the concourse")
+	var food_only := true
+	for z in range(I.ZONES.size()):
+		if where[str(I.ZONES[z].id)] == "food":
+			for it in room.items.stock(str(I.ZONES[z].id)):
+				if str(it.kind) != "food":
+					food_only = false
+	ok(food_only, "food floor shops sell food")
+	var board := false
+	for d in room.displays:
+		if int(d.fl) == 0 and str(d.item.kind) == "missions" and str(d.base) == "none":
+			board = true
+	ok(board, "the concourse atrium has a contract board")
+	# everything on a floor can be walked to from its lifts
+	var all_ok := true
+	var missing := ""
+	for f in range(room.FLOORS.size()):
+		var seen := _walk_floor(room, room.lift_front(room.lift_on(f)))
+		var goals: Array = []
+		for z in range(I.ZONES.size()):
+			if room.zone_floor(z) == f:
+				goals.append([str(I.ZONES[z].id), room.shop_entry(z)])
+		for l in room.lifts:
+			if int(l.fl) == f:
+				goals.append(["lift " + str(l.label), room.lift_front(l)])
+		if f == 0:
+			goals.append(["sales hall", room.gate_point()])
+		for a in room.arcades:
+			if int(a.fl) == f:
+				goals.append(["arcade", a.p])
+		for gl in goals:
+			if not _reached(seen, gl[1]):
+				all_ok = false
+				missing += " %s(%d)" % [gl[0], f]
+	ok(all_ok, "every shop, lift and the sales hall doors can be walked to" + missing)
+	# riding the lifts
+	ok(room.ride(1) and room.fl == 1 and room.floor_of(room.player.p) == 1 and room.player.p.distance_to(room.lift_front(room.lift_to(1, 0))) < 1.0, "a lift takes you to another floor, out of the lift back")
+	ok(room.ride(3) and room.fl == 3 and room.baked_floor == 3, "the new floor is baked when you arrive")
+	room.player.p = room.lift_front(room.lift_to(3, 0)) + Vector2(0, -0.2 * room.T)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.get("kind", "")) == "lift" and int(room.near.to) == 0, "stand at a lift to use it")
+	room.interact()
+	ok(room.fl == 0, "and it rides back to the concourse")
+	room.player.p = room.gate_point()
+	room.update_near()
+	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "the sales hall doors are on the concourse")
+	if not g.has_method("sales_hall_enter"):
+		ok(not room.showroom(), "until the sales hall opens its doors only show a note")
+	# shops and the crowd keep to their own floor
+	var keepers_ok := true
+	for k in room.keepers:
+		if room.floor_of(k.p) != int(k.fl):
+			keepers_ok = false
+	ok(keepers_ok, "shopkeepers stand on their own floor")
+	# decor spots for the furniture pass
+	var kinds := {}
+	for dsp in room.DECOR_SPOTS:
+		kinds[str(dsp.floor) + ":" + str(dsp.kind)] = true
+	var decor_ok := true
+	for f in room.FLOORS:
+		if not (kinds.has(str(f.id) + ":bench") or kinds.has(str(f.id) + ":table")) or not (kinds.has(str(f.id) + ":plant") or kinds.has(str(f.id) + ":planter")):
+			decor_ok = false
+	ok(decor_ok and room.DECOR_SPOTS.size() > 40, "every floor lists its seating and plant spots (%d)" % room.DECOR_SPOTS.size())
+	# food heals and buffs you on foot
+	var p = g.personal
+	g.S.credits = 5000.0
+	p.st().fed = 0.0
+	var sp0: float = p.speed_mult()
+	g.roles.set_injury(40.0)
+	ok(g.gear.buy_food("coffee") and p.speed_mult() > sp0 * 1.05 and g.roles.injury() < 40.0, "coffee speeds you up on foot and patches injuries")
+	p.st().fed = 0.0
+	var dmg0: float = float(p.gun_stats(p.gun()).dmg)
+	ok(g.gear.buy_food("burger") and float(p.gun_stats(p.gun()).dmg) > dmg0, "a burger adds gun damage")
+	p.st().fed = 0.0
+	var cut0: float = p.damage_cut()
+	ok(g.gear.buy_food("ration") and p.damage_cut() > cut0, "a ration box cuts damage taken")
+	p.st().fed = 0.0
+	ok(p.food_buff("dmg") == 0.0 and p.speed_mult() == sp0, "buffs end when the meal wears off")
+	var card: Dictionary = room.items.info({"kind": "food", "key": "brew"})
+	ok(str(card.desc).contains("gun damage") and str(card.model).begins_with("vx_int_food"), "food cards list the buff and show the dish")
+	g.roles.set_injury(0.0)
+	_leave_station()
+
+func test_crowds():
+	var room = _station_room()
+	if room == null:
+		ok(false, "station room for the crowd")
+		return
+	var cr = room.crowd
+	var sizes_ok := true
+	for f in range(room.FLOORS.size()):
+		var n: int = cr.floors[f].size()
+		if n < 20 or n > 40:
+			sizes_ok = false
+	ok(sizes_ok and cr.npcs.size() == room.npcs.size(), "every floor has 20 to 40 people")
+	var busy := 0
+	for n in cr.floors[1]:
+		if str(n.state) == "act":
+			busy += 1
+	ok(busy >= cr.floors[1].size() / 3, "the food court starts busy (%d of %d at a table, counter or display)" % [busy, cr.floors[1].size()])
+	var looks := {}
+	for n in cr.floors[1]:
+		looks[str(n.look)] = true
+	ok(looks.size() >= cr.floors[1].size() * 0.7, "people look different from one another")
+	# simulate the food court for a minute
+	room.ride(1)
+	var before0: Array = []
+	for n in cr.floors[0]:
+		before0.append(n.p)
+	var start1: Array = []
+	for n in cr.floors[1]:
+		start1.append(n.p)
+	var seen := {}
+	var queue_ok := true
+	for i in range(600):
+		cr.step(0.1, 1)
+		for n in cr.floors[1]:
+			var k := str(n.state)
+			if k == "act" and not n.spot.is_empty():
+				k = str(n.spot.kind)
+			elif k == "act" and not n.q.is_empty():
+				k = "queue"
+			seen[k] = true
+		if i % 50 == 0:
+			for q in room.queues[1]:
+				var occ := {}
+				for j in range(q.occ.size()):
+					var o = q.occ[j]
+					if o != null:
+						if occ.has(int(o.id)) or not is_same(o.q, q) or int(o.qi) != j:
+							queue_ok = false
+						occ[int(o.id)] = true
+	var moved := 0
+	for i in range(cr.floors[1].size()):
+		if (cr.floors[1][i].p as Vector2).distance_to(start1[i]) > 4.0:
+			moved += 1
+	ok(moved >= cr.floors[1].size() / 2, "people walk about (%d of %d moved)" % [moved, cr.floors[1].size()])
+	ok(seen.has("sit") and seen.has("queue") and (seen.has("browse") or seen.has("lean")) and seen.has("walk"), "they sit and eat, queue at counters, browse and lean on railings: %s" % str(seen.keys()))
+	ok(queue_ok, "queues keep one person per place, in order")
+	var still := true
+	for i in range(cr.floors[0].size()):
+		if (cr.floors[0][i].p as Vector2) != before0[i]:
+			still = false
+	ok(still, "only the floor you are on is simulated")
+	var bounds_ok := true
+	for n in cr.floors[1]:
+		var ly: float = room.local_y(n.p)
+		if room.floor_of(n.p) != 1 or n.p.x < 0.0 or n.p.x > room.floor_w(1) * room.T or ly < 0.0 or ly > room.H * room.T:
+			bounds_ok = false
+	ok(bounds_ok, "people stay on their floor")
+	# lifts: people step into a lift and come out later
+	var rode: bool = seen.has("gone")
+	if not rode:
+		var n0: Dictionary = cr.floors[1][0]
+		cr._leave(n0)
+		for s in room.spots[1]:
+			if str(s.kind) == "lift":
+				n0.spot = s
+				n0.path = [s.p]
+				n0.state = "walk"
+				break
+		for i in range(900):
+			cr.step(0.1, 1)
+			if str(n0.state) == "gone":
+				rode = true
+				break
+	ok(rode, "people ride the lifts")
+	# only what is on screen is drawn and animated
+	room.view_rect = Rect2(room.player.p - Vector2(120, 80), Vector2(240, 160))
+	cr.step(0.016, 1)
+	var vis := 0
+	for n in cr.floors[1]:
+		if n.vis:
+			vis += 1
+	cr.draw(room.vox, 1)
+	ok(cr.drawn == vis and cr.drawn < cr.floors[1].size() and cr.stepped < cr.floors[1].size(), "only people on screen are drawn (%d) and fully stepped (%d of %d)" % [cr.drawn, cr.stepped, cr.floors[1].size()])
+	# people wait rather than walk through you
+	var w: Dictionary = {}
+	for n in cr.floors[1]:
+		if str(n.state) == "walk" and not n.path.is_empty() and (n.path[0] as Vector2).distance_to(n.p) > 20.0:
+			w = n
+			break
+	if not w.is_empty():
+		room.player.p = (w.p as Vector2) + ((w.path[0] as Vector2) - (w.p as Vector2)).normalized() * 10.0
+		var p0: Vector2 = w.p
+		cr.step_npc(w, 0.2)
+		ok((w.p as Vector2) == p0, "people stop rather than walk through you")
+	_leave_station()
