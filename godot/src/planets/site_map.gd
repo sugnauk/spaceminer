@@ -12,7 +12,7 @@ const GLOBE := preload("res://shaders/globe_hd.gdshader")
 
 ## Marker shape and colour by site kind.
 const MARKS := {"city": ["square", Style.GOLD], "lz": ["square", Style.GOOD], "outpost": ["diamond", Style.GOLD], "camp": ["triangle", Style.BAD],
-	"crash": ["cross", Style.ACCENT], "ore": ["circle", Style.CYAN]}
+	"crash": ["cross", Style.ACCENT], "ore": ["circle", Style.CYAN], "cave": ["circle", Style.BAD], "bunker": ["triangle", Style.GOLD]}
 
 static func build(ui, body: VBoxContainer):
 	var g = ui.g

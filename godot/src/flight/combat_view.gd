@@ -108,7 +108,7 @@ func draw_voxel(v, wi: int):
 		if v.has_sprite(nm):
 			v.put(nm, yard.p + Vector2(0, -70), 0.0, float(PLAYER_MODEL[str(q.cls)][1]) * (0.55 + 0.45 * float(q.prog)))
 
-## 2D pass: silhouettes (classic mode), bars, wrecks, sieges and warnings.
+## 2D pass: fallback silhouettes, bars, wrecks, sieges and warnings.
 func draw(d, wi: int):
 	var ci: CanvasItem = d.ci
 	var w: Dictionary = g.S.worlds[wi]

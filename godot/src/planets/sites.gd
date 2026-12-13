@@ -46,9 +46,18 @@ func st() -> Dictionary:
 ## Hand-placed sites (content.json SITES), then the capital cities built
 ## from the galaxy (capitals.gd, v0.48).
 func all() -> Array:
-	var out: Array = (g.db.data.get("SITES", []) as Array).duplicate()
-	out.append_array(capitals.sites())
-	return out
+	var gen: Array = capitals.sites()
+	var content: Array = g.db.data.get("SITES", [])
+	if not is_same(_all_src, gen) or not is_same(_all_content, content):
+		_all = content.duplicate()
+		_all.append_array(gen)
+		_all_src = gen
+		_all_content = content
+	return _all
+
+var _all: Array = []
+var _all_src = null
+var _all_content = null
 
 func site(key: String) -> Dictionary:
 	for s in all():
@@ -63,11 +72,20 @@ func sites_on(body: String) -> Array:
 ## or the planet a moon orbits.
 func planet_of(s: Dictionary) -> int:
 	var want := str(s.get("planet", s.get("body", ""))).to_lower()
-	for i in range(g.db.planets.size()):
-		var nm := str(g.db.planets[i].name).to_lower()
-		if nm == want or nm.replace(" ", "_") == want:
-			return i
-	return 0
+	var pk := "%d:%d" % [g.db.planets.size(), int(g.db.galaxy_seed)]
+	if _pidx_n != pk:
+		_pidx = {}
+		for i in range(g.db.planets.size()):
+			var nm := str(g.db.planets[i].name).to_lower()
+			if not _pidx.has(nm):
+				_pidx[nm] = i
+			if not _pidx.has(nm.replace(" ", "_")):
+				_pidx[nm.replace(" ", "_")] = i
+		_pidx_n = pk
+	return int(_pidx.get(want, 0))
+
+var _pidx := {}                  # planet name or key -> index (rebuilt when the galaxy grows)
+var _pidx_n := ""
 
 ## Sites you can reach from this star system (for surface contracts).
 func sites_in_system(si: int) -> Array:

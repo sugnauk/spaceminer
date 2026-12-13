@@ -31,4 +31,3 @@ Review in the game shader:
 Ship close-ups with the hangar camera, engines running and idling:
 `godot --path godot -s res://tools/ship_closeup.gd -- out.png vx_ship_cutter 3 -90,-130`.
 Screenshots of the running game: `-- --demo --hull 0 --fire --shot out.png --shot-zooms 0.85,2`.
-The classic pixel look is still available: settings `graphics = "classic"` or `-- --classic`.
