@@ -177,7 +177,7 @@ func test_outpost_map():
 		var s: Dictionary = g.sites.site(key)
 		var m: Dictionary = Gen.generate(s)
 		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
-		ok(shops.size() == 4 and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_special"), "%s: a trading post of four counters and a special stall" % key)
+		ok(shops.size() == 4 and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_workshop"), "%s: a trading post of four counters and a local workshop" % key)
 		ok((m.kiosks as Array).any(func(k): return str(k.kind) == "sf_fuel") and (m.pads as Array).size() == 1, "%s: one pad and fuel" % key)
 		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
 		var lost: Array = []
@@ -196,20 +196,50 @@ func test_outpost_shops():
 	ok(sh.list().size() > 0 and sh.list().size() <= 3, "an outpost's gun counter keeps a short shelf (%d)" % sh.list().size())
 	var sh_o = CityShop.new(g, null, "outfit", s)
 	ok(sh_o.list().size() <= 2, "only a few ship parts at an outpost")
-	var sp = CityShop.new(g, null, str(s.special.zone), s, true)
-	ok(sp.list().size() == 1, "the special stall sells one local special")
-	if sp.list().size() == 1:
-		var it: Dictionary = sp.list()[0]
-		ok(is_equal_approx(sp.discount(it), 0.2), "the local special is 20%% off")
-	var other: Dictionary = g.sites.site("outpost_cryos")
-	var a: Dictionary = g.sites.capitals.special_item(s, sh.items)
-	var b: Dictionary = g.sites.capitals.special_item(other, sh.items)
-	ok(not a.is_empty() and not b.is_empty(), "outposts have specials")
-	var kinds := {}
-	for o in g.sites.all():
-		if str(o.get("kind", "")) == "outpost" and o.has("special"):
-			kinds[str(o.special.zone)] = true
-	ok(kinds.size() >= 4, "specials vary between outposts (%d kinds of shop)" % kinds.size())
+	var ws = CityShop.new(g, null, "guns", s, true)
+	var rng_v: Array = ws.list()
+	ok(rng_v.filter(func(it): return str(it.kind) == "localgun").size() == 3 and rng_v.filter(func(it): return str(it.kind) == "localship").size() == 2, "the workshop sells three local guns and two local ship weapons")
+	var mk := "outpost_vulcan"
+	var other: Array = g.sites.capitals.makes.range_of("outpost_cryos")
+	var names := {}
+	for it in rng_v:
+		names[str(ws.info_of(it).name)] = true
+	ok(names.keys().all(func(n): return n.begins_with("Vulcan-made")), "local makes carry their outpost's name (%s)" % str(names.keys()))
+	var dup := 0
+	for it in other:
+		if names.has(str(ws.info_of(it).name)):
+			dup += 1
+	ok(dup == 0, "another outpost's range is different")
+	# none of it is on any station or city shelf
+	var all_shop: Array = []
+	for z in sh.items.ZONES:
+		all_shop.append_array(sh.items.stock(str(z.id)))
+	ok(not all_shop.any(func(it): return CityShop.local(it)), "local makes are never on a station shelf")
+	# buy a local gun: stats follow the make
+	var gun: Dictionary = rng_v[0]
+	g.S.credits = 1e6
+	var before := float(g.S.credits)
+	ok(ws.buy(gun), "buy a local gun")
+	ok(absf(before - float(g.S.credits) - g.sites.capitals.makes.price(gun)) < 1.0, "it costs the workshop's price")
+	var got: Dictionary = {}
+	for gd in g.personal.st().guns + g.personal.st().get("stowed", []):
+		if str(gd.get("make", "")) == mk:
+			got = gd
+	ok(not got.is_empty() and g.personal.gun_name(got).begins_with("Vulcan-made"), "it arrives as a Vulcan-made gun")
+	if not got.is_empty():
+		var a: Dictionary = g.personal.gun_stats(got)
+		var b: Dictionary = g.personal.gun_stats({"key": str(got.key), "r": 0})
+		ok(a.dmg != b.dmg or a.rate != b.rate or a.mag != b.mag or a.range != b.range or a.reload != b.reload or a.spread != b.spread, "a local make shoots differently from the standard gun")
+	# buy a local ship weapon: it is fitted and the ship uses its stats
+	var sw: Dictionary = rng_v[3]
+	var base: Dictionary = g.db.eq("weapon", int(sw.key))
+	if g.equip_lock("weapon", int(sw.key)) == "":
+		ok(ws.buy(sw) and int(g.S.equipment.weapon) == int(sw.key) and str(g.ship.E("weapon").name).begins_with("Vulcan-made"), "buy and fit a local ship weapon")
+		ok(g.ship.E("weapon").dmg != base.dmg or g.ship.E("weapon").range != base.range or g.ship.E("weapon").energy != base.energy or g.ship.E("weapon").heat != base.heat, "the ship weapon's stats follow the make")
+		g.equip("weapon", 0)
+		ok(not str(g.ship.E("weapon").name).begins_with("Vulcan-made"), "fitting another weapon takes the local make off")
+		ok(str(ws.info_of(sw).verb) == "Fit" and ws.buy(sw) and str(g.ship.E("weapon").name).begins_with("Vulcan-made"), "and you can fit your local make again for free")
+	ws.free()
 	sh.free()
 	sh_o.free()
-	sp.free()
+

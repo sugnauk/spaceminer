@@ -66,11 +66,13 @@ const STYLE_MATS := {
 }
 
 var g
+var makes                       # LocalMakes: outpost workshops (v0.53)
 var cache := {}                 # galaxy key -> Array of city sites
 var by_key := {}
 
 func _init(game):
 	g = game
+	makes = LocalMakes.new(game)
 
 static func planet_key(name: String) -> String:
 	return name.to_lower().replace(" ", "_")
@@ -108,13 +110,13 @@ func city_name(si: int) -> String:
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
 ## hulls, fuel, a terminal, an ore buyer and a trading post of four counters
 ## (food, armour, guns, a few ship parts) with short shelves (OUTPOST_SHELF).
-## Each sells one local special SPECIAL_DISCOUNT cheaper, so the right
-## outpost is worth a detour.
+## Each has a local workshop whose range of personal guns and ship weapons
+## is sold nowhere else (local_makes.gd), so the right outpost is worth a
+## detour.
 const OUTPOST_FORMS := ["%s Outpost", "%s Depot", "Fort %s", "%s Waypoint", "%s Rest", "Camp %s"]
 const OUTPOST_SHOPS := ["rations", "armour", "guns", "outfit"]
 const OUTPOST_SHELF := {"rations": 3, "armour": 3, "guns": 3, "outfit": 2}
-const SPECIAL_ZONES := ["guns", "armour", "helmets", "gear", "systems", "pharmacy"]
-const SPECIAL_DISCOUNT := 0.2
+const LocalMakes := preload("res://src/planets/local_makes.gd")
 
 ## Capital cities and outposts, built from the galaxy (cached per seed / size).
 func sites() -> Array:
@@ -154,25 +156,12 @@ func _outpost(si: int, wi: int) -> Dictionary:
 	var base := str(p.name).split(" ")[0]
 	var nm: String = OUTPOST_FORMS[(wi * 5 + 3) % OUTPOST_FORMS.size()] % base
 	var res: Array = p.get("resources", [0])
-	var sz: String = SPECIAL_ZONES[(sd / 13) % SPECIAL_ZONES.size()]
 	return {"key": "outpost_" + pk, "name": nm, "body": pk, "planet": pk, "kind": "outpost", "shops": true,
 		"seed": sd, "pads": 1, "max_cls": "M", "law": "system", "biome": "lunar" if int(gr.biome) == 1 else "temperate",
 		"ground": str(gr.style), "ptype": str(p.type), "ore": int(res[0]) if not res.is_empty() else 0, "foe": "",
-		"faction": str(g.db.systems[si].get("faction", "")), "si": si, "special": {"zone": sz, "pick": (sd / 3) % 6},
-		"desc": "A small outpost on %s: one pad, fuel, local jobs, an ore buyer and a trading post (food, armour, guns, a few ship parts)." % str(p.name)}
+		"faction": str(g.db.systems[si].get("faction", "")), "si": si, "workshop": LocalMakes.SHOP_FORMS[LocalMakes._h("outpost_" + pk, 3) % LocalMakes.SHOP_FORMS.size()] % base,
+		"desc": "A small outpost on %s: one pad, fuel, local jobs, an ore buyer and a trading post (food, armour, guns, a few ship parts) and a local workshop." % str(p.name)}
 
-## The local special an outpost sells cheaper: an item ref, or {}.
-func special_item(site: Dictionary, items) -> Dictionary:
-	var sp: Dictionary = site.get("special", {})
-	if sp.is_empty():
-		return {}
-	var st: Array = items.stock(str(sp.zone))
-	if st.is_empty():
-		return {}
-	var it: Dictionary = st[int(sp.pick) % st.size()]
-	var d: Dictionary = it.duplicate()
-	d["zone"] = str(sp.zone)
-	return d
 
 func city_site(si: int) -> Dictionary:
 	for s in sites():

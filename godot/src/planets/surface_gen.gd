@@ -522,10 +522,11 @@ static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGene
 	var shops: Array = ["rations", "armour", "guns", "outfit"]
 	for i in range(shops.size()):
 		_city_shop(m, str(shops[i]), (float(r.position.x) + 2.8 + 5.6 * i) * T, top, 120.0)
-	# the local special: a market stall under an awning at the east end
+	# the local workshop: its own range of guns and ship weapons, under an
+	# awning at the east end (local_makes.gd)
 	var sp := Vector2((float(r.position.x) + 2.8 + 5.6 * 4) * T, top)
 	_prop(m, "vx_int_shopfront_awning", sp + Vector2(0, 6.0), 0.0, 0.62, Vector2.ZERO, sector_slot(2))
-	m.kiosks.append({"kind": "sf_special", "zone": str(site.get("special", {}).get("zone", "guns")), "p": sp + Vector2(0, 30.0), "label": "Local special · today's bargain", "model": "vx_int_kiosk_brand"})
+	m.kiosks.append({"kind": "sf_workshop", "zone": "guns", "p": sp + Vector2(0, 30.0), "label": str(site.get("workshop", "Local workshop")) + " · local makes, sold only here", "model": "vx_int_kiosk_brand"})
 	_prop(m, "vx_int_kiosk_brand", sp + Vector2(0, 30.0), 0.0, 1.0, Vector2(16, 10))
 	m.lamps.append(sp + Vector2(0, 40.0))
 	for i in range(3):

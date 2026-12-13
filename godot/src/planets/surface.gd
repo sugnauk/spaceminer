@@ -742,8 +742,8 @@ func use_ship():
 func use_kiosk(k: Dictionary):
 	var wi: int = g.sites.planet_of(site)
 	match str(k.kind):
-		"sf_shop", "sf_showroom", "sf_special":
-			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_special")
+		"sf_shop", "sf_showroom", "sf_workshop":
+			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop")
 		"sf_contracts":
 			g.ui.open("c_onfoot")
 		"sf_fab":
@@ -789,10 +789,10 @@ func use_kiosk(k: Dictionary):
 	g.audio.play("tick", Vector2.ZERO)
 
 ## A capital city's shop counter (city_shop.gd), over the scene.
-func open_shop(zone: String, special := false):
+func open_shop(zone: String, workshop := false):
 	if modal != null:
 		modal.queue_free()
-	var m = CityShop.new(g, self, zone, site, special)
+	var m = CityShop.new(g, self, zone, site, workshop)
 	m.on_bought = func(item):
 		if str(item.get("kind", "")) == "hull":
 			_replace_ship()
@@ -1036,7 +1036,7 @@ func draw_hud():
 		var txt := str(k.label).split(" · ")[0].to_upper()
 		var fs := 11
 		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var col := Color("#ffd27a") if str(k.kind) in ["sf_showroom", "sf_special"] else Color("#bfeaff")
+		var col := Color("#ffd27a") if str(k.kind) in ["sf_showroom", "sf_workshop"] else Color("#bfeaff")
 		if near is Dictionary and near.get("k") == k:
 			col = Color.WHITE
 		hud.draw_rect(Rect2(sp - Vector2(w * 0.5 + 6.0, 13.0), Vector2(w + 12.0, 18.0)), Color(0.02, 0.04, 0.08, 0.72))
