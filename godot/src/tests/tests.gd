@@ -1459,7 +1459,20 @@ func test_colonies():
 		co.step(0, 1.0)
 	var p1 := float(co.colony(0).pop)
 	ok(p1 > p0 * 1.5, "a supplied colony grows (%d -> %d)" % [int(p0), int(p1)])
-	ok(float(g.S.credits) > cr0, "colonies pay taxes")
+	ok(absf(float(g.S.credits) - cr0) < 0.01, "colony taxes don't reach your wallet on their own (v0.47)")
+	var held: float = g.accounts.held(0)
+	ok(held > 0.0, "colonies pay taxes into the station account")
+	var cap: float = co.tax_rate(0) * (1.0 - float(co.colony(0).budget)) * g.accounts.HOLD_MINUTES * 60.0
+	ok(float(g.accounts.account(0).tax) <= cap + 0.01, "the account holds at most %d minutes of taxes" % int(g.accounts.HOLD_MINUTES))
+	ok(absf(g.accounts.collect(0, true) - held) < 0.01 and absf(float(g.S.credits) - cr0 - held) < 0.01 and g.accounts.held(0) == 0.0, "collecting in person pays the account out")
+	# docking at the station collects it during play
+	for i in range(30):
+		co.step(0, 1.0)
+	var cra := float(g.S.credits)
+	var h1: float = g.accounts.held(0)
+	g.S.player = g.fuel.pump().p
+	g.accounts.step(0.0)
+	ok(g.fuel.at_station() and h1 > 0.0 and absf(float(g.S.credits) - cra - h1) < 0.01, "docking at the station collects its account")
 	ok(float(co.colony(0).funds) > 0.0, "the colony keeps a share of taxes as its budget")
 	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
 	g.S.stock[39] = 0
@@ -1563,9 +1576,11 @@ func test_colonies():
 			empty1 += 1
 	ok(empty1 < empty0, "factions spread into empty sectors over time")
 	g.S.worlds[vp].stub = true
-	# offline taxes and save
+	# no taxes offline (v0.47), and save
+	var held0: float = g.accounts.held(0)
+	var cr2 := float(g.S.credits)
 	var gain: float = co.offline(3600.0)
-	ok(gain > 0.0, "colonies pay taxes offline")
+	ok(gain == 0.0 and float(g.S.credits) == cr2 and g.accounts.held(0) == held0, "colonies pay nothing while you are away")
 	var path := "user://test_col.save"
 	g.saver.save(path)
 	g.S = g.new_state(true)
@@ -1936,11 +1951,24 @@ func test_offline():
 	ok(ext == 0 and g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
+	ok(g.saver.OFFLINE_CAP <= 2.0 * 3600.0, "offline progress stops after two hours (v0.47)")
 	fresh()
 	w = g.world()
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
+	# a cleared belt's royalties: nothing offline, held while playing
+	fresh()
+	g.S.worlds[0].done = true
+	var c1 := float(g.S.credits)
+	var rep3: Dictionary = g.saver.offline(2.0 * 3600.0)
+	ok(float(g.S.credits) - c1 <= 1.0 and g.accounts.held(0) == 0.0, "no royalties while you are away (%s CR)" % g.fmt(float(rep3.credits)))
+	g.S.player = Vector2(5000, 5000)
+	for i in range(60 * 30):
+		g.accounts.step(1.0)
+	var rr: float = g.royalty_of(0)
+	ok(absf(float(g.S.credits) - c1) <= 1.0 and absf(float(g.accounts.account(0).royalty) - rr * g.accounts.HOLD_MINUTES * 60.0) < 0.5, "royalties fill the station account up to %d minutes, away from the station" % int(g.accounts.HOLD_MINUTES))
+	ok(float(g.accounts.st().capped) > 0.0, "royalties past the cap are lost")
 
 # ------------------------------------------------------------ progression
 

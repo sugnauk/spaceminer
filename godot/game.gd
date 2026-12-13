@@ -141,6 +141,7 @@ var colonies
 var endgame
 var diplomacy
 var trade
+var accounts            # station accounts: held taxes, royalties and trade sales (src/careers/accounts.gd)
 var ftech
 var audio
 var ui
@@ -327,6 +328,8 @@ func _ready():
 	stores.register(ladder)
 	guided = preload("res://src/progression/guided_start.gd").new(self)
 	stores.register(guided)
+	accounts = preload("res://src/careers/accounts.gd").new(self)
+	stores.register(accounts)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)
@@ -987,13 +990,19 @@ func price(base: float, growth: float, count: int) -> int:
 func royalty() -> float:
 	var n := 0.0
 	for i in range(S.worlds.size()):
-		if S.worlds[i].done:
-			var r := 2.0 * pow(db.rank(i) + 1.0, 2)
-			var ring: Dictionary = S.mega.get("industrial_ring", {})
-			if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
-				r *= 3.0
-			n += r
+		n += royalty_of(i)
 	return n
+
+## A cleared belt's royalty a second. It pays into that planet's station
+## account (accounts.gd), collected when you dock there.
+func royalty_of(i: int) -> float:
+	if not S.worlds[i].done:
+		return 0.0
+	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
+	var ring: Dictionary = S.mega.get("industrial_ring", {})
+	if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
+		r *= 3.0
+	return r
 
 func notify(text: String, col := Color("#a7e2d6")):
 	if ui:
@@ -1275,7 +1284,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	trade.step(dt)
 	progress.step(dt)
 	goals.step(dt)
-	earn(royalty() * dt)
+	accounts.step(dt)
 	step_effects(dt)
 
 func _draw():
