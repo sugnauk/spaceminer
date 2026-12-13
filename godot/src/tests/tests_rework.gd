@@ -1070,6 +1070,7 @@ func test_ground():
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
 	m.wi = int(g.S.current)
+	m.tier = 1      # Easy: the starter ship can take it
 	ok(gr.accept(str(m.id)) and not gr.active().is_empty(), "accepting a contract makes it active")
 	g.S.player = gr.site_pos(gr.active())
 	g.S.velocity = Vector2.ZERO
