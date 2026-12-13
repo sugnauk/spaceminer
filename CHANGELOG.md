@@ -2,6 +2,30 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.31.0 (2026-12-13)
+
+- Asteroid belts now slowly grow back after mining, whoever did the mining. Half of what's missing returns in about 10 hours of play, so your mining still leaves a mark but no orbit stays empty for good.
+- New asteroids drift into the emptiest stretches of the ring first, and never pop in right beside your ship.
+- Regrown asteroids can carry any of the planet's minerals, but formations and rare cores never come back.
+- Belts keep growing back while you're away, and the away report shows how much ore returned.
+- A ring now counts as cleared once only the last 5% of its ore is left, so the belt-cleared reward is still reachable while rocks drift back in.
+
+## v0.30.0 (2026-12-13)
+
+- Crashing now damages your ship, based on how fast you hit. Rocks, stations, buildings and other ships all count.
+- Gentle bumps while docking or mining do nothing. A knock at cruise speed mostly hits your shields, and a boosted head-on crash is serious.
+- Crash damage works like gunfire: it drains shields, then hull, can knock out subsystems, and leaves structural damage you repair in the hangar.
+- Only a crash faster than cruise speed can destroy your ship. Slower crashes always leave you at least 1 hull.
+- Ship-on-ship hits use your combined closing speed, and the ship you hit takes damage too. Smaller ships come off worse, and ramming counts as an attack in the eyes of the law.
+- Other ships are now solid, apart from your own escorts and disabled hulks.
+- Autopilot stops just outside a station's hull instead of flying into it, and steers around rocks on the way.
+
+## v0.29.0 (2026-12-13)
+
+- The older ships get the same treatment as the 32 maker hulls: your navy's warships, every Rustbanner, Vharr and Concord ship and your fleet units (freighters, haulers, tankers, shuttles, barges, excavators and the rest) now have deep nozzles that idle when parked, plus wear and fittings in their faction's style.
+- Rustbanner ships are the most battered of all: rust streaks, chipped olive paint, welded-on hatches and tally marks, with green-glowing engines. Vharr warships stay sleek and menacing with red engines, a few sensor blisters and kill marks. Concord ships stay clean and polished with gold caps and teal engines. Navy ships and fleet units sit in between, with hull numbers, service hatches and soot round the engines.
+- Small thrusters keep a bright glow instead of disappearing into the deeper nozzles.
+
 ## v0.28.0 (2026-12-13)
 
 - Ship engines have real depth now: every nozzle has a lipped, petalled mouth, a sooty bore, a bright injector ring and a hot core deep inside, and the bigger bells a centre plug. Housings get cooling ribs and heat-blued metal by the lip.

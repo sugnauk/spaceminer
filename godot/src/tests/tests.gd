@@ -1158,27 +1158,63 @@ func test_factions():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
 func test_regen():
+	var R = g.rocks
 	var w: Dictionary = g.world()
 	var init := float(w.initial)
-	g.rocks.regen(0, 3600.0)
-	ok(g.rocks.remaining(w) == int(init), "a fresh belt does not regenerate")
+	var target: float = init * R.REGEN_CAP
+	ok(R.regen(0, 3600.0) == 0, "a fresh belt does not grow")
+	# a lightly mined belt (above the cap) does not grow either
+	while float(R.remaining(w)) > init * 0.95:
+		w.rocks.pop_back()
+	ok(R.regen(0, 3600.0) == 0, "a lightly mined belt stays as it is")
 	# strip the belt down to 5%
-	while float(g.rocks.remaining(w)) > init * 0.05:
+	while float(R.remaining(w)) > init * 0.05:
 		w.rocks.pop_back()
 	var n0: int = w.rocks.size()
-	var r0: int = g.rocks.remaining(w)
-	g.rocks.regen(0, 3600.0)
-	var gained: int = g.rocks.remaining(w) - r0
-	ok(gained > 0 and absf(float(gained) - init * g.rocks.REGEN_PER_HOUR) < 12.0, "a cleared belt regains about %.1f%% an hour (%d of %d)" % [g.rocks.REGEN_PER_HOUR * 100.0, gained, int(init)])
-	var small := true
+	var r0: int = R.remaining(w)
+	var expect: float = (target - r0) * (1.0 - exp(-3600.0 * log(2.0) / R.REGEN_HALF_LIFE))
+	R.regen(0, 3600.0)
+	var gained: int = R.remaining(w) - r0
+	ok(gained > 0 and absf(float(gained) - expect) < 40.0, "a stripped belt regains about %d ore in an hour (%d of %d)" % [int(expect), gained, int(init)])
+	ok(gained < init * 0.1, "regrowth is slow: under a tenth of the belt an hour (%.1f%%)" % (100.0 * gained / init))
+	var plain := true
 	for i in range(n0, w.rocks.size()):
 		var r: Dictionary = w.rocks[i]
-		if float(r.size) > 24.0 or g.db.rarity(int(r.type)) > 1 or r.has("layers"):
-			small = false
-	ok(small, "regenerated rocks are small and common")
-	g.rocks.regen(0, 3600.0 * 200.0)
-	var back := float(g.rocks.remaining(w)) / init
-	ok(back >= g.rocks.REGEN_CAP - 0.02 and back < g.rocks.REGEN_CAP + 0.02, "regeneration stops at a quarter of the belt (%.2f)" % back)
+		if r.has("layers") or r.rare:
+			plain = false
+	ok(plain, "regrown rocks are never formations or rare cores")
+	# the same span in small steps grows about as much as one big step
+	var w2: Dictionary = g.S.worlds[0]
+	while float(R.remaining(w2)) > init * 0.05:
+		w2.rocks.pop_back()
+	w2.regen_acc = 0.0
+	var r1: int = R.remaining(w2)
+	for k in range(360):
+		R.regen(0, 10.0)
+	var g2: int = R.remaining(w2) - r1
+	ok(absf(float(g2) - expect) < 40.0, "frame-sized steps grow the same as one long step (%d vs %d)" % [g2, int(expect)])
+	# new rocks favour the emptiest arcs: clear one half of the ring, keep the other
+	var c: Vector2 = R.ring(0).c
+	while float(R.remaining(w)) > init * 0.05:
+		w.rocks.pop_back()
+	var keep: Array = []
+	for r in w.rocks:
+		if (r.p - c).angle() < 0.0:
+			keep.append(r)
+	w.rocks = keep
+	R.rebuild(0)
+	var nk: int = keep.size()
+	R.regen(0, 3600.0 * 3.0)
+	var empty_side := 0
+	for i in range(nk, w.rocks.size()):
+		if (w.rocks[i].p - c).angle() >= 0.0:
+			empty_side += 1
+	ok(empty_side * 2 > w.rocks.size() - nk, "new asteroids favour the emptiest arcs (%d of %d)" % [empty_side, w.rocks.size() - nk])
+	# a long time later the belt is back near its cap, never above it
+	R.regen(0, 3600.0 * 200.0)
+	var back := float(R.remaining(w)) / init
+	ok(back >= R.REGEN_CAP - 0.03 and back <= R.REGEN_CAP + 0.02, "a belt grows back to %d%% and stops (%.2f)" % [int(R.REGEN_CAP * 100.0), back])
+	ok(R.regrowth_per_hour(0) < init * 0.01, "a regrown belt is nearly at rest")
 
 # ----------------------------------------------------------------- combat
 
@@ -2056,7 +2092,12 @@ func test_autoplay():
 		if dir != Vector2.ZERO:
 			g.S.facing = to.angle()
 		min_fuel = minf(min_fuel, float(g.S.fuel))
+		var earned_before := float(g.S.earned)
 		g.sim_step(dt)
+		# a one-off lump (an endgame milestone pays 20,000) isn't mining
+		# income: keep it out of the wing's measured rate
+		if auto_check >= 0.0 and float(g.S.earned) - earned_before >= 10000.0:
+			earned_at_check += float(g.S.earned) - earned_before
 		if tm.first_sale < 0 and float(g.S.earned) > 0:
 			tm.first_sale = t
 		if int(t / dt) % int(60.0 / dt) == 0:

@@ -1139,7 +1139,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var w: Dictionary = S.worlds[wi]
 	rocks.orbit(w, dt)
 	factions.step_world(wi, dt)
-	rocks.regen(wi, dt)
+	gsim.regen(wi, dt, 2.0)   # belt regrowth, batched (it sums the whole belt)
 	rocks.rebuild(wi, true)
 	var home: Dictionary = fleet.dropoff(w, S.player)
 	if input_dir.length() > 0.1:
@@ -1148,11 +1148,13 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		# low on fuel, the autopilot heads for the station rather than a depot
 		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
 		var dest: Vector2 = dock_p if waypoint == null else waypoint
-		var d: float = S.player.distance_to(dest)
-		input_dir = S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0) if d > 20.0 else Vector2.ZERO
+		# stop short of a solid station rather than ramming it, and steer
+		# round rocks on the way (ship.gd)
+		var d: float = S.player.distance_to(dest) - ship.standoff(dest)
+		input_dir = ship.avoid(S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0)) if d > 20.0 else Vector2.ZERO
 		if d <= 20.0:
 			ship.autopilot = false
-			if waypoint != null and S.player.distance_to(waypoint) <= 20.0:
+			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:
 				waypoint = null
 	var down: bool = combat.flag_down()
 	var thrusting: float = ship.fly(Vector2.ZERO if down else input_dir, dt)
