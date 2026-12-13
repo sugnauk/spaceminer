@@ -214,7 +214,7 @@ def logo_voxel(style):
 
 LOGOS = {"steel": logo_steel,
          "voxel_armour": lambda t=None: logo_voxel("armour"), "voxel_neon": lambda t=None: logo_voxel("neon")}
-LOGO_STYLE = "steel"
+LOGO_STYLE = "voxel_neon"     # Angus picked the voxel stealth title
 
 
 def bloom(img, thresh=0.72, radii=(8, 24, 60), gain=1.0):

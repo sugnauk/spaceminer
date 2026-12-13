@@ -73,7 +73,7 @@ def reset(res, samples):
     return s
 
 
-def material_boost():
+def material_boost(glow=2.0):
     """Key-art tweaks on the game palette: brighter rock so asteroids read,
     stronger glows so emissives bloom after compositing."""
     for m in bpy.data.materials:
@@ -89,7 +89,7 @@ def material_boost():
                 p.inputs["Roughness"].default_value = 0.85
         if p.inputs["Emission Strength"].default_value > 0:
             # tinted crystals and ore cores are big glowing areas: keep them softer
-            p.inputs["Emission Strength"].default_value *= 1.0 if idx >= 240 else 2.0
+            p.inputs["Emission Strength"].default_value *= 1.0 if idx >= 240 else glow
 
 
 def load(name, loc=(0, 0, 0), rot=(0, 0, 0), scale=None, centre=True):
@@ -361,12 +361,12 @@ def atmosphere(ob, radius_world, rgb, strength=2.0):
     return sh
 
 
-def render(name, meta=None):
+def render(name, meta=None, glow=2.0):
     os.makedirs(OUT, exist_ok=True)
     s = bpy.context.scene
     if meta is not None:
         meta["size"] = [s.render.resolution_x, s.render.resolution_y]
-    material_boost()
+    material_boost(glow)
     p = os.path.join(OUT, name + ".png")
     s.render.filepath = p
     bpy.ops.render.render(write_still=True)
@@ -505,7 +505,9 @@ def scene_word(style):
     span = max(sx * 1.08, sy * 2.15)
     dist = span / (2 * math.tan(math.atan(36 / (2 * 70)))) 
     camera((-dist * 0.06, -dist, -dist * 0.10), (0, 0, 0), lens=70)
-    render("word_" + style)
+    # softer glows on the title so the seams keep their colour instead of
+    # blowing out to white
+    render("word_" + style, glow=0.22 if style == "neon" else 2.0)
 
 
 def scene_battle():
