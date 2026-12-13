@@ -56,11 +56,14 @@ func run():
 		suites = [test_contracts, test_jobs]
 	if "--perf-only" in OS.get_cmdline_user_args():
 		suites = [test_perf]
+	if "--suits-only" in OS.get_cmdline_user_args():
+		suites = []
 	var rework = preload("res://src/tests/tests_rework.gd").new(g, self)   # held so its callables stay valid
-	var rework_only := "--rework-only" in OS.get_cmdline_user_args()
+	var rework_only := "--rework-only" in OS.get_cmdline_user_args() or "--suits-only" in OS.get_cmdline_user_args()
 	if rework_only:
 		suites = []
 	var only_old := "--autoplay-only" in OS.get_cmdline_user_args() or "--economy-only" in OS.get_cmdline_user_args()
+	var suits_only := "--suits-only" in OS.get_cmdline_user_args()
 	if "--autoplay-only" in OS.get_cmdline_user_args():
 		suites = [test_autoplay]
 	if "--economy-only" in OS.get_cmdline_user_args():
@@ -71,7 +74,7 @@ func run():
 	if "--economy-only" in OS.get_cmdline_user_args():
 		fresh()
 		rework.test_economy_v26()
-	for s in (rework.suites() if not only_old else []):
+	for s in (rework.suites() if not only_old and not suits_only else []):
 		fresh()
 		s.call()
 	var dip = preload("res://src/tests/tests_diplomacy.gd").new(self)   # held so its callables stay valid
@@ -79,6 +82,10 @@ func run():
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
+		s.call()
+	var suit = preload("res://src/tests/tests_suits.gd").new(self)    # v0.35 suits and loot
+	for s in (suit.suites() if not only_old else []):
+		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
 	for s in (uit.suites() if not rework_only and not only_old else []):

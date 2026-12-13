@@ -1,0 +1,588 @@
+extends RefCounted
+## Personal inventory and loadout (v0.35), built around looting on foot.
+##
+##  * Weapons: your suit class (personal.suit_class(), the torso core) sets
+##    how many weapons you have drawn in the loadout (personal st.guns,
+##    keys 1-3) and how many more ride stowed in your inventory (st.stowed):
+##    light 1 + 1, medium 2 + 1, heavy 3 + 2. A lighter core sends the
+##    extras to your ship's weapon wall.
+##  * Pack: everything else you pick up rides in your inventory slots
+##    (personal.pack_slots(): the core's and legs' pockets plus a backpack).
+##    Items: loot valuables (LOOT), suit pieces ("suit:<slot>:<key>").
+##    Health shots go on the medpen belt and food in the pouch (gear.gd).
+##  * Personal items are never moved for you: you put them in the ship's
+##    lockers and cupboards yourself (unload(), only aboard your ship, its
+##    hangar or your base). Valuables sell at any station (sell()).
+##  * Bulk cargo (ore, salvage, contraband) never fits in a pack: on a site
+##    you tag it and your loader robots carry the crates into the cargo grid
+##    (derelict.gd, hold.load_units()).
+##  * Body boxes: die on foot and your armour, weapons and pack stay sealed
+##    in a body box where you fell; you wake in a basic flight suit with a
+##    sidearm. The box waits at that site while its contract is open: go
+##    back and open it to get everything back.
+##
+## Container items (crates, bodies, body boxes) are [{k, n}] with keys:
+##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>", "medpen",
+##   "food:<key>", "cr" (credits) and "cargo:<hold item id>" (bulk, robots).
+##
+## State: S.loadout (store): {pack: [{k, n}], locker: {k: n}, boxes: [box]}
+## box: {mid, site, wi, p: [x, y], items: [{k, n}], t}.
+
+const Suits := preload("res://src/onfoot/suits.gd")
+
+var g
+var store_key := "loadout"
+
+## Loot valuables: size (slots a stack takes), stack, value (credits each).
+const LOOT := {
+	"chip": {"name": "Encrypted data chip", "size": 1, "stack": 10, "value": 220.0, "col": "#56d8ff"},
+	"cell": {"name": "Power cell", "size": 1, "stack": 4, "value": 140.0, "col": "#8fe07a"},
+	"parts": {"name": "Weapon parts", "size": 1, "stack": 5, "value": 180.0, "col": "#c8c8c8"},
+	"tags": {"name": "Gang tags", "size": 1, "stack": 20, "value": 45.0, "col": "#d9a522"},
+	"meds": {"name": "Med supplies", "size": 1, "stack": 5, "value": 110.0, "col": "#ff8a8a"},
+	"relic": {"name": "Relic shard", "size": 1, "stack": 3, "value": 1200.0, "col": "#ffcf4a"},
+	"husk": {"name": "Husk gland", "size": 1, "stack": 6, "value": 260.0, "col": "#ff5a4a"},
+}
+## Slots a suit piece takes in the pack.
+const PIECE_SIZE := {"helmet": 2, "torso": 4, "legs": 3, "pack": 3}
+const MAX_BOXES := 4
+const LOCKER_PER := 20            # valuables per locker aboard
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------------ store
+
+func store_default() -> Dictionary:
+	return {"pack": [], "locker": {}, "boxes": []}
+
+func store_migrate(_s: Dictionary, _from_version: int):
+	pass
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+func p():
+	return g.personal
+
+# ------------------------------------------------------------------ items
+
+static func kind_of(k: String) -> String:
+	if LOOT.has(k):
+		return "loot"
+	return k.split(":")[0]
+
+func item_name(k: String) -> String:
+	var parts := k.split(":")
+	match parts[0]:
+		"suit":
+			return str(p().info(parts[1], parts[2]).get("name", parts[2])) if parts.size() > 2 else k
+		"gun":
+			return p().gun_name({"key": parts[1], "r": int(parts[2]) if parts.size() > 2 else 0})
+		"medpen":
+			return "Health shot"
+		"food":
+			return str(p().FOODS.get(parts[1], {}).get("name", parts[1]))
+		"cr":
+			return "Credits"
+		"cargo":
+			var id := k.substr(6)
+			return str(g.hold.item_info(id).name) + " (cargo)" if g.get("hold") != null else id
+	return str(LOOT.get(k, {}).get("name", k))
+
+func item_col(k: String) -> Color:
+	var parts := k.split(":")
+	match parts[0]:
+		"suit":
+			return Color(Suits.CLASS_COL[p().piece_class(parts[1], parts[2])]) if parts.size() > 2 else Color.WHITE
+		"gun":
+			return Color(p().RARITY_COL[clampi(int(parts[2]) if parts.size() > 2 else 0, 0, 3)])
+		"cargo":
+			return g.hold.item_info(k.substr(6)).col if g.get("hold") != null else Color.WHITE
+		"cr":
+			return Color("#ffcf4a")
+		"medpen":
+			return Color("#8fe07a")
+	return Color(str(LOOT.get(k, {}).get("col", "#ffffff")))
+
+## Slots n units of an item take in the pack (0 for things that don't go
+## in the pack).
+func slots_for(k: String, n: int) -> int:
+	if LOOT.has(k):
+		var it: Dictionary = LOOT[k]
+		return int(ceil(float(n) / float(it.stack))) * int(it.size)
+	if k.begins_with("suit:"):
+		return int(PIECE_SIZE.get(k.split(":")[1], 3)) * n
+	return 0
+
+func value_of(k: String) -> float:
+	if LOOT.has(k):
+		return float(LOOT[k].value) * (g.pay.found_mult() if g.get("pay") != null else 1.0)
+	if k.begins_with("suit:"):
+		var parts := k.split(":")
+		return float(p().info(parts[1], parts[2]).get("price", 0.0)) * 0.35
+	return 0.0
+
+# ------------------------------------------------------------------- pack
+
+func pack() -> Array:
+	return st().pack
+
+func capacity() -> int:
+	return p().pack_slots()
+
+func used() -> int:
+	var n := 0
+	for it in pack():
+		n += slots_for(str(it.k), int(it.n))
+	return n
+
+func free_slots() -> int:
+	return capacity() - used()
+
+func pack_count(k: String) -> int:
+	for it in pack():
+		if str(it.k) == k:
+			return int(it.n)
+	return 0
+
+## Units of an item that still fit in the pack.
+func room_for(k: String) -> int:
+	if LOOT.has(k):
+		var have := pack_count(k)
+		var it: Dictionary = LOOT[k]
+		var top_up := (int(it.stack) - have % int(it.stack)) % int(it.stack)
+		return top_up + maxi(0, free_slots()) / int(it.size) * int(it.stack)
+	if k.begins_with("suit:"):
+		return maxi(0, free_slots()) / slots_for(k, 1)
+	return 0
+
+## Put up to n units in the pack. Returns units added.
+func pack_add(k: String, n: int) -> int:
+	var m := mini(n, room_for(k))
+	if m <= 0:
+		return 0
+	for it in pack():
+		if str(it.k) == k and LOOT.has(k):
+			it.n = int(it.n) + m
+			return m
+	pack().append({"k": k, "n": m})
+	return m
+
+func pack_take(k: String, n: int) -> int:
+	for i in range(pack().size()):
+		var it: Dictionary = pack()[i]
+		if str(it.k) == k:
+			var m := mini(n, int(it.n))
+			it.n = int(it.n) - m
+			if int(it.n) <= 0:
+				pack().remove_at(i)
+			return m
+	return 0
+
+## Overflow after the pack shrank (lighter suit, pack taken off): the last
+## items go to the lockers when you're at your ship, else they stay (you
+## just can't pick anything else up until there's room).
+func settle():
+	if free_slots() >= 0 or not at_ship():
+		return
+	while free_slots() < 0 and not pack().is_empty():
+		var it: Dictionary = pack().back()
+		unload(str(it.k), int(it.n))
+
+# ------------------------------------------------------------ suit pieces
+
+## Real gear (armour pieces and packs) as opposed to clothes and the
+## cosmetic spacer's helmet, which never leave you.
+func is_gear(slot: String, key: String) -> bool:
+	if key == "":
+		return false
+	if Suits.is_set(key) or Suits.is_pack(key):
+		return true
+	if slot == "torso":
+		return Suits.LEGACY_TORSO.has(key)
+	if slot == "helmet":
+		return Suits.LEGACY_HELMET.has(key)
+	return false
+
+## Put on a suit piece from your pack. Aboard your ship what you had on
+## goes to storage as usual; in the field it goes into your pack (so there
+## must be room for it once the new piece is out).
+func wear_from_pack(k: String) -> bool:
+	var parts := k.split(":")
+	if parts.size() < 3 or pack_count(k) <= 0:
+		return false
+	var sl := parts[1]
+	var key := parts[2]
+	if sl == "pack" and not p().pack_fits(key):
+		return false
+	var old := str(p().look().get(sl, ""))
+	var old_k := "suit:%s:%s" % [sl, old]
+	var swap_out := not at_ship() and is_gear(sl, old)
+	if swap_out and free_slots() + slots_for(k, 1) - slots_for(old_k, 1) < 0:
+		g.notify("No room in your inventory for the %s" % item_name(old_k), Color("#ff8a4a"))
+		return false
+	pack_take(k, 1)
+	p().grant(sl, key)
+	if not p().wear(sl, key):
+		pack_add(k, 1)
+		return false
+	if swap_out:
+		p().ungrant(sl, old)
+		pack().append({"k": old_k, "n": 1})
+	fit_guns()
+	return true
+
+## Take off a worn piece: into storage aboard your ship, into your pack in
+## the field.
+func take_off(sl: String) -> bool:
+	var key := str(p().look().get(sl, ""))
+	if key == "":
+		return false
+	if at_ship() or not is_gear(sl, key):
+		p().wear(sl, "")
+		fit_guns()
+		return true
+	var k := "suit:%s:%s" % [sl, key]
+	# room once it's off (taking off legs or a pack shrinks the inventory)
+	p().look()[sl] = ""
+	var room := capacity() - used()
+	p().look()[sl] = key
+	if room < slots_for(k, 1):
+		g.notify("No room in your inventory", Color("#ff8a4a"))
+		return false
+	p().wear(sl, "")
+	p().ungrant(sl, key)
+	pack().append({"k": k, "n": 1})
+	fit_guns()
+	return true
+
+# ---------------------------------------------------------------- weapons
+
+func equipped() -> Array:
+	return p().st().guns
+
+func stowed() -> Array:
+	if not p().st().get("stowed") is Array:
+		p().st()["stowed"] = []
+	return p().st().stowed
+
+func can_carry_gun() -> bool:
+	return equipped().size() < p().equip_slots() or stowed().size() < p().stow_slots()
+
+func ship_room_gun() -> bool:
+	return g.get("gear") != null and g.gear.rack().size() < int(g.gear.capacity().guns)
+
+## Give a weapon to you: loadout, then stowed, then (allow_ship) the ship's
+## weapon wall. Returns where it went ("" if nowhere).
+func give_gun(gd: Dictionary, allow_ship := true) -> String:
+	if equipped().size() < p().equip_slots():
+		equipped().append(gd)
+		return "loadout"
+	if stowed().size() < p().stow_slots():
+		stowed().append(gd)
+		return "stowed"
+	if allow_ship and g.get("gear") != null:
+		g.gear.rack().append(gd)
+		return "ship"
+	return ""
+
+## Swap a stowed weapon into the loadout (the drawn one it replaces, if
+## the loadout is full, goes into the stowed slot).
+func draw_stowed(i: int) -> bool:
+	var sw := stowed()
+	if i < 0 or i >= sw.size():
+		return false
+	var gd: Dictionary = sw[i]
+	sw.remove_at(i)
+	if equipped().size() < p().equip_slots():
+		equipped().append(gd)
+		p().st().gun = equipped().size() - 1
+	else:
+		var cur := clampi(int(p().st().gun), 0, equipped().size() - 1)
+		sw.insert(i, equipped()[cur])
+		equipped()[cur] = gd
+	return true
+
+## Stow a drawn weapon (one always stays drawn).
+func stow_equipped(i: int) -> bool:
+	var eq := equipped()
+	if i < 0 or i >= eq.size() or eq.size() <= 1 or stowed().size() >= p().stow_slots():
+		return false
+	stowed().append(eq[i])
+	eq.remove_at(i)
+	p().st().gun = clampi(int(p().st().gun), 0, eq.size() - 1)
+	return true
+
+## After a core change: weapons over the new limits go stowed, then to the
+## ship's weapon wall.
+func fit_guns():
+	var eq := equipped()
+	var sw := stowed()
+	while eq.size() > p().equip_slots():
+		var gd: Dictionary = eq.pop_back()
+		if sw.size() < p().stow_slots():
+			sw.append(gd)
+		elif g.get("gear") != null:
+			g.gear.rack().append(gd)
+	while sw.size() > p().stow_slots():
+		var gd2: Dictionary = sw.pop_back()
+		if g.get("gear") != null:
+			g.gear.rack().append(gd2)
+	p().st().gun = clampi(int(p().st().gun), 0, maxi(0, eq.size() - 1))
+	settle()
+
+# ------------------------------------------------------------- containers
+
+## Whether you can take an item now, and why not: "" when you can.
+func take_lock(k: String, n := 1) -> String:
+	match kind_of(k):
+		"cr":
+			return ""
+		"cargo":
+			return "Bulk cargo: tag it for your loader robots"
+		"gun":
+			return "" if can_carry_gun() else "No free weapon slot (%d drawn + %d stowed for your %s core)" % [p().equip_slots(), p().stow_slots(), Suits.CLASS_NAMES[p().suit_class()].to_lower()]
+		"medpen":
+			return "" if int(p().st().medpens) < int(p().MEDPEN_MAX) else "Medpen belt full"
+		"food":
+			return "" if g.gear.count(g.gear.st().pouch) < int(g.gear.POUCH_MAX) else "Food pouch full"
+	return "" if room_for(k) >= mini(n, 1) else "Inventory full (%d / %d slots)" % [used(), capacity()]
+
+## Take up to n units of an item out of a container entry. Returns units
+## taken (the entry is reduced; remove empty entries with tidy()).
+func take(entry: Dictionary, n := -1) -> int:
+	var k := str(entry.k)
+	var want := int(entry.n) if n < 0 else mini(n, int(entry.n))
+	var got := 0
+	match kind_of(k):
+		"cr":
+			g.S.credits = float(g.S.credits) + want
+			got = want
+		"gun":
+			var parts := k.split(":")
+			while got < want and can_carry_gun():
+				give_gun({"key": parts[1], "r": int(parts[2]) if parts.size() > 2 else 0}, false)
+				got += 1
+		"medpen":
+			got = mini(want, int(p().MEDPEN_MAX) - int(p().st().medpens))
+			p().st().medpens = int(p().st().medpens) + got
+		"food":
+			got = mini(want, int(g.gear.POUCH_MAX) - g.gear.count(g.gear.st().pouch))
+			if got > 0:
+				g.gear._add(g.gear.st().pouch, k.split(":")[1], got)
+		"cargo":
+			got = 0
+		_:
+			got = pack_add(k, want)
+	entry.n = int(entry.n) - got
+	return got
+
+## Take everything that fits. Returns names of what was taken.
+func take_all(items: Array) -> Array:
+	var out: Array = []
+	for e in items:
+		if kind_of(str(e.k)) == "cargo":
+			continue
+		var n := take(e)
+		if n > 0:
+			out.append(("%d CR" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
+	tidy(items)
+	return out
+
+static func tidy(items: Array):
+	for i in range(items.size() - 1, -1, -1):
+		if int(items[i].n) <= 0:
+			items.remove_at(i)
+
+## Put a pack item into a container (dropping it at a body or crate).
+func drop_into(items: Array, k: String, n: int) -> int:
+	var m := pack_take(k, n)
+	if m > 0:
+		for e in items:
+			if str(e.k) == k:
+				e.n = int(e.n) + m
+				return m
+		items.append({"k": k, "n": m})
+	return m
+
+# ------------------------------------------------------ ship and stations
+
+## Aboard your ship, in its hangar or at your base (not on a site or the
+## high street): where your lockers and cupboards are.
+func at_ship() -> bool:
+	var sc = g.get("scenes")
+	if sc != null and sc.in_mode():
+		return str(sc.get("mode")) != "derelict"
+	var ex = g.get("exchange")
+	if ex != null and ex.get("node") != null:
+		return false
+	return true
+
+## At a station that buys loot (docked, or on its high street).
+func at_market() -> bool:
+	var ex = g.get("exchange")
+	if ex != null and ex.get("node") != null:
+		return true
+	var sc = g.get("scenes")
+	if sc != null and sc.in_mode() and str(sc.get("mode")) == "derelict":
+		return false
+	return g.get("merchant") != null and g.merchant.docked()
+
+func locker() -> Dictionary:
+	return st().locker
+
+func locker_cap() -> int:
+	return maxi(1, int(g.gear.capacity().get("lockers", 1))) * LOCKER_PER if g.get("gear") != null else LOCKER_PER
+
+func locker_used() -> int:
+	var n := 0
+	for k in locker():
+		n += int(locker()[k])
+	return n
+
+## Move pack items into the ship: suit pieces to the armour stands and
+## lockers (they're yours to wear from storage), valuables to the
+## valuables locker. Returns units moved.
+func unload(k: String, n: int) -> int:
+	if not at_ship():
+		return 0
+	if k.begins_with("suit:"):
+		var parts := k.split(":")
+		var m := pack_take(k, n)
+		for i in range(m):
+			if p().owns(parts[1], parts[2]):
+				# a spare of something you own: it goes for scrap value
+				g.S.credits = float(g.S.credits) + value_of(k)
+			else:
+				p().grant(parts[1], parts[2])
+		return m
+	var room := locker_cap() - locker_used()
+	var m2 := pack_take(k, mini(n, room))
+	if m2 > 0:
+		locker()[k] = int(locker().get(k, 0)) + m2
+	return m2
+
+func unload_all() -> int:
+	var t := 0
+	for it in pack().duplicate():
+		t += unload(str(it.k), int(it.n))
+	return t
+
+func from_locker(k: String, n: int) -> int:
+	if not at_ship():
+		return 0
+	var m := mini(n, mini(int(locker().get(k, 0)), room_for(k)))
+	if m <= 0:
+		return 0
+	locker()[k] = int(locker()[k]) - m
+	if int(locker()[k]) <= 0:
+		locker().erase(k)
+	return pack_add(k, m)
+
+## Sell valuables (and spare suit pieces) from the pack or, docked, the
+## locker. Returns credits earned.
+func sell(k: String, n: int, from_locker_too := true) -> float:
+	if not at_market():
+		return 0.0
+	var m := pack_take(k, n)
+	if m < n and from_locker_too and LOOT.has(k) and (g.get("merchant") != null and g.merchant.docked()):
+		var l := mini(n - m, int(locker().get(k, 0)))
+		if l > 0:
+			locker()[k] = int(locker()[k]) - l
+			if int(locker()[k]) <= 0:
+				locker().erase(k)
+			m += l
+	var v := value_of(k) * m
+	if v > 0.0:
+		g.earn(v)
+		g.notify("Sold %s x%d: +%s CR" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
+	return v
+
+func sell_value() -> float:
+	var v := 0.0
+	for it in pack():
+		if LOOT.has(str(it.k)):
+			v += value_of(str(it.k)) * int(it.n)
+	return v
+
+func sell_all() -> float:
+	var t := 0.0
+	for it in pack().duplicate():
+		if LOOT.has(str(it.k)):
+			t += sell(str(it.k), int(it.n), false)
+	return t
+
+# -------------------------------------------------------------- body boxes
+
+func boxes() -> Array:
+	return st().boxes
+
+func boxes_for(mid: String) -> Array:
+	return boxes().filter(func(b): return str(b.mid) == mid)
+
+## You went down on a site: everything you wear and carry is sealed in a
+## body box at p. You keep the cosmetic spacer's helmet and your clothes,
+## and are issued a basic sidearm. Returns the box.
+func make_box(mission: Dictionary, at: Vector2) -> Dictionary:
+	var items: Array = []
+	var lk: Dictionary = p().look()
+	for sl in ["helmet", "torso", "legs", "pack"]:
+		var k := str(lk.get(sl, ""))
+		if k == "":
+			continue
+		if not is_gear(sl, k):
+			continue
+		items.append({"k": "suit:%s:%s" % [sl, k], "n": 1})
+		p().ungrant(sl, k)
+	for gd in equipped() + stowed():
+		items.append({"k": "gun:%s:%d" % [str(gd.get("key", "pistol")), int(gd.get("r", 0))], "n": 1})
+	equipped().clear()
+	stowed().clear()
+	equipped().append({"key": "pistol", "r": 0})
+	p().st().gun = 0
+	for it2 in pack():
+		items.append({"k": str(it2.k), "n": int(it2.n)})
+	pack().clear()
+	var box := {"mid": str(mission.get("id", "")), "site": str(mission.get("site", "")), "wi": int(mission.get("wi", -1)),
+		"p": [at.x, at.y], "items": items, "t": float(g.S.get("play_time", 0.0))}
+	if items.is_empty():
+		return box
+	boxes().append(box)
+	while boxes().size() > MAX_BOXES:
+		boxes().pop_front()
+	return box
+
+## Put a body box's gear back on: armour pieces you aren't wearing now are
+## worn (what you wear goes to your ship's storage), weapons fill your
+## slots, the rest goes in your pack. What doesn't fit stays in the box.
+func recover(box: Dictionary) -> Array:
+	var got: Array = []
+	var items: Array = box.items
+	# armour first, so the core's slots are known before weapons and pack
+	for sl in ["torso", "legs", "helmet", "pack"]:
+		for e in items:
+			var k := str(e.k)
+			if k == "suit:%s:%s" % [sl, k.split(":")[-1]] and int(e.n) > 0:
+				var key := k.split(":")[2]
+				p().grant(sl, key)
+				if p().wear(sl, key):
+					e.n = int(e.n) - 1
+					got.append(item_name(k))
+	got.append_array(take_all(items))
+	tidy(items)
+	if items.is_empty():
+		boxes().erase(box)
+	return got
+
+## The contract a box waits on ended: the box is gone.
+func drop_boxes(mid: String):
+	for b in boxes_for(mid):
+		boxes().erase(b)
+
+## For the HUD and wristlink: "Body box at Old Tether (5 items)".
+func box_text() -> String:
+	if boxes().is_empty():
+		return ""
+	var b: Dictionary = boxes().back()
+	return "Body box at %s (%d items)" % [str(b.site), (b.items as Array).size()]

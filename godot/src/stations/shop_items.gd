@@ -22,6 +22,7 @@ extends RefCounted
 ## their prices; see stock().
 
 const Refit := preload("res://src/core/refit.gd")
+const Suits := preload("res://src/onfoot/suits.gd")
 
 ## Sectors: name and the colour shops in it are carpeted and signed in.
 const SECTORS := [
@@ -163,12 +164,19 @@ func stock(zone: String) -> Array:
 				if k != "" and p.TORSO[k].get("clothes", false):
 					out.append({"kind": "torso", "key": k})
 		"armour":
-			for k in p.TORSO if p != null else {}:
-				if k != "" and not p.TORSO[k].get("clothes", false) and not p.TORSO[k].get("rare", false):
-					out.append({"kind": "torso", "key": k})
+			# v0.35: the suit kiosk (every piece) and five whole sets on
+			# mannequins, a different pick in each system
+			out.append({"kind": "suitshop", "key": "all"})
+			var si: int = g.db.system_of(int(g.S.current))
+			for c in range(3):
+				var lo := c * 6
+				out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[lo + posmod(si + c, 6)])})
+			out.append({"kind": "suitset", "key": str(Suits.SET_ORDER[posmod(si * 7 + 3, 18)])})
+			out.append({"kind": "pack", "key": str(Suits.PACK_ORDER[posmod(si, 4)])})
 		"helmets":
+			out.append({"kind": "suitshop", "key": "helmet"})
 			for k in p.HELMETS if p != null else {}:
-				if k != "" and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false):
+				if k != "" and not p.HELMETS[k].get("rare", false) and not p.HELMETS[k].get("starter", false) and out.size() < 6:
 					out.append({"kind": "helmet", "key": k})
 		"guns":
 			for k in p.WEAPONS if p != null else {}:
@@ -269,7 +277,7 @@ func gear_index(slot: String) -> int:
 ## Price factor at this station (its culture's markup on personal goods).
 func markup(kind: String) -> float:
 	var cu := culture()
-	if kind in ["hair", "torso", "helmet", "gun", "food", "medpen"]:
+	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen"]:
 		return float(cu.get("markup", 1.0))
 	return 1.0
 
@@ -344,6 +352,37 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = "Station is full"
 			d.model = "vx_struct_" + str(item.key) if item.key != "refinery" else "vx_refinery"
 			d.scale = -15.0
+		"suitshop":
+			d.name = "Suit catalogue" if str(item.key) == "all" else "Helmet catalogue"
+			d.desc = "Every helmet, core, legs and backpack we stock: light, medium and heavy, three tiers each."
+			d.verb = "Browse"
+			d.model = ""
+		"suitset":
+			var sk := str(item.key)
+			var sd: Dictionary = Suits.SETS.get(sk, {})
+			d.name = "%s set (%s %s)" % [str(sd.get("name", sk)), Suits.CLASS_NAMES[int(sd.get("cls", 0))], Suits.TIER_NAMES[int(sd.get("tier", 1))]]
+			d.desc = "%s %s Helmet, core and legs: %s." % [str(sd.get("maker", "")), str(sd.get("desc", "")), Suits.piece_text("torso", sk)]
+			d.price = set_missing_price(sk) * markup("suitset")
+			d.owned = set_missing_price(sk) <= 0.0
+			d.model = "vx_chr_torso_" + sk
+			d.scale = -14.0
+			d.verb = "Buy and wear"
+			if d.owned:
+				d.verb = "Wear"
+				d.lock = "Wearing" if worn_set(sk) else ""
+		"legs", "pack":
+			var slot3 := str(item.kind)
+			var pc: Dictionary = Suits.piece(slot3, str(item.key))
+			d.name = str(pc.get("name", item.key))
+			d.desc = Suits.piece_text(slot3, str(item.key)) + (". Needs a %s or heavier core." % Suits.CLASS_NAMES[int(pc.get("cls", 0))].to_lower() if slot3 == "pack" and int(pc.get("cls", 0)) > 0 else ".")
+			d.price = float(pc.get("price", 0.0)) * markup(slot3)
+			d.owned = p.owns(slot3, str(item.key))
+			d.model = ("vx_chr_pack_" if slot3 == "pack" else "vx_chr_legs_%s_idle" % str(item.key)) + (str(item.key) if slot3 == "pack" else "")
+			d.scale = -14.0
+			if d.owned:
+				d.lock = "Wearing" if str(p.look().get(slot3, "")) == str(item.key) else ""
+				d.verb = "Wear"
+				d.price = 0.0
 		"hair", "helmet", "torso":
 			var slot2 := str(item.kind)
 			var cat: Dictionary = p.catalogue(slot2)
@@ -357,9 +396,13 @@ func info(item: Dictionary) -> Dictionary:
 					d.model = "vx_chr_hair_" + str(item.key)
 				"helmet":
 					d.desc = "Shield %d on foot (recharges in cover)." % int(it.get("shield", 0))
+					if Suits.is_set(str(item.key)):
+						d.desc = Suits.piece_text("helmet", str(item.key)) + "."
 					d.model = "vx_chr_helmet_" + str(item.key)
 				"torso":
-					if it.get("clothes", false):
+					if Suits.is_set(str(item.key)):
+						d.desc = "Suit core: " + Suits.piece_text("torso", str(item.key)) + "."
+					elif it.get("clothes", false):
 						d.desc = "Clothes: looks only. Wear it over your flight suit."
 					else:
 						d.desc = "Armour: +%d health, %d%% less damage%s." % [int(it.hp), int(float(it.cut) * 100.0), (", slower on foot" if float(it.speed) < 1.0 else "")]
@@ -523,6 +566,39 @@ func chip_target() -> Dictionary:
 
 ## Buy at this station: its owner's discount and refusal (reputation.gd)
 ## wrap the purchase; ships carry their discount in purchases.hull_cost.
+## v0.35 whole sets: the pieces you don't own yet, 10% off together.
+func set_missing_price(key: String) -> float:
+	var p = g.personal
+	var t := 0.0
+	var all := true
+	for sl in Suits.SLOTS:
+		if not p.owns(sl, key):
+			t += float(Suits.piece(sl, key).price)
+		else:
+			all = false
+	return Suits.set_price(key) if all else t
+
+func worn_set(key: String) -> bool:
+	for sl in Suits.SLOTS:
+		if str(g.personal.look().get(sl, "")) != key:
+			return false
+	return true
+
+## Buy the pieces of a set you're missing and put the whole set on.
+func buy_set(key: String) -> bool:
+	var p = g.personal
+	var price: float = set_missing_price(key) * markup("suitset")
+	if float(g.S.credits) < price:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - price
+	for sl in ["torso", "legs", "helmet"]:
+		p.grant(sl, key)
+		p.wear(sl, key)
+	if price > 0.0:
+		g.notify("Bought: %s set" % str(Suits.SETS[key].name), Color("#8fe07a"))
+	return true
+
 func buy(item: Dictionary) -> bool:
 	var rp = g.get("reputation")
 	if rp == null:
@@ -550,8 +626,10 @@ func _buy(item: Dictionary) -> bool:
 			return g.buy_unit(int(item.key))
 		"structure":
 			return g.industry.build(str(item.key), g.base.base_wi())
-		"hair", "helmet", "torso":
+		"hair", "helmet", "torso", "legs", "pack":
 			return p.buy(str(item.kind), str(item.key))
+		"suitset":
+			return buy_set(str(item.key))
 		"gun":
 			return p.buy_gun(str(item.key))
 		"medpen":
