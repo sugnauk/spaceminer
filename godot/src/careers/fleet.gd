@@ -388,7 +388,7 @@ func mine_target(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool, dm
 	if spec(u).key == "excavator":
 		for o in g.rocks.query(wi, t.p, 105.0):
 			if o != t:
-				g.rocks.damage(wi, o, dmg * 0.45, u.p, vis, flags)
+				g.rocks.damage(wi, o, dmg * 0.45, u.p, vis, flags | 4)
 	if float(t.hp) <= 0.0 or g.rocks.by_id(wi, int(t.id)).is_empty():
 		claim(wi, u, -1)
 	return true
