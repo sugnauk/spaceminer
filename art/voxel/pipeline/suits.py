@@ -88,8 +88,9 @@ def _finish(m, name):
     fin = getattr(KR, "finish", None)
     if fin is not None:
         try:
-            return fin(m, seed=_seed(name), dapple=0.14, light=0.35, livery=0.12, shade=0.7,
-                       keep=("dark", "ivory", "ivory2"))
+            # same surface as characters._finish_person (the v0.35 people pass)
+            return fin(m, seed=_seed(name), dapple=0.28, light=0.35, livery=0.34, shade=0.7,
+                       keep=("dark", "ivory", "ivory2"), bump=0.08)
         except TypeError:
             pass
     return KR.roughen(m, seed=_seed(name), chip=0.03, bump=0.0, dapple=0.2, south=0.25, light=0.4)
