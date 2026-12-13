@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground]
 
 func run_all():
 	for s in suites():
@@ -1017,3 +1017,95 @@ func test_base():
 	ok(bs.base_wi() == gw and int(g.S.current) == gw and bs.chosen(), "choosing a base moves you there (%d %d %d)" % [bs.base_wi(), int(g.S.current), gw])
 	ok(bs.has_hub(gw) and not bs.has_hub(0), "the new base has your hub; Terra no longer does")
 	ok(int(g.pilot.st().med_wi) == gw, "the med bay is at your base")
+
+## Character customisation: buy and wear styles, colours cycle, armour and
+## helmets change your on-foot stats, guns and health shots.
+func test_personal():
+	var p = g.personal
+	g.S.credits = 100000.0
+	ok(p.owns("hair", "crop") and not p.owns("hair", "mohawk"), "you start with a few hair styles")
+	ok(p.buy("hair", "mohawk") and p.owns("hair", "mohawk"), "the barber sells new styles")
+	var hp0: float = p.max_hp()
+	ok(p.buy("torso", "medium") and p.wear("torso", "medium") and p.max_hp() > hp0 and p.damage_cut() > 0.0, "armour adds health and cuts damage")
+	ok(p.buy("helmet", "combat") and p.wear("helmet", "combat") and p.max_shield() > 0.0, "a helmet gives a shield")
+	var c0 := int(p.look().suit_col)
+	p.cycle("suit_col", 1)
+	ok(int(p.look().suit_col) != c0, "suit colour cycles at the mirror")
+	ok(p.buy_gun("smg") and p.st().guns.size() >= 2, "guns can be bought")
+	p.add_gun("energy", 3)
+	ok(p.gun_name(p.st().guns.back()).to_lower().contains("relic"), "loot guns carry a rarity")
+
+## On-foot contracts: offers, the back room lock, boarding a derelict,
+## fighting, loot, finishing; illegal jobs give a crimestat and dying with
+## one wakes you in prison.
+func test_ground():
+	var gr = g.ground
+	gr.st().done = 0
+	gr.abandon()
+	ok(gr.offers("legal").size() == 3, "the contract hub has offers")
+	ok(gr.hidden_lock() != "", "the back room wants a known face first")
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.wi = int(g.S.current)
+	ok(gr.accept(str(m.id)) and not gr.active().is_empty(), "accepting a contract makes it active")
+	g.S.player = gr.site_pos(gr.active())
+	g.S.velocity = Vector2.ZERO
+	gr.armed = true
+	gr.step(0.1)
+	var room = g.scenes.mode_node
+	ok(g.scenes.mode == "derelict" and room != null and room.has_method("shoot_at"), "flying to the site boards it on foot")
+	if room == null:
+		return
+	ok(room.enemies.size() >= 3 and room.covers.size() >= 4 and room.rooms.size() == 9, "the site has rooms, cover and guards")
+	ok(room.cover_mult(Vector2(0, 0), Vector2(0, 0)) == 1.0, "no cover, full damage")
+	if not room.covers.is_empty():
+		var c: Rect2 = room.covers[0]
+		var p := c.get_center() + Vector2(0, c.size.y * 0.5 + 8.0)
+		ok(room.cover_mult(p, p + Vector2(0, -200)) == 0.5, "cover halves damage from the far side")
+	room.player.ammo = 5
+	var e: Dictionary = room.enemies[0]
+	room.player.p = e.p + Vector2(40, 0)
+	var shots := 0
+	while not e.dead and shots < 60:
+		room.player.reload = 0.0
+		room.player.ammo = 5
+		room.shoot_at(e.p)
+		for k in range(6):
+			room.step_bullets(1.0 / 60.0)
+		shots += 1
+	ok(e.dead, "shooting a guard takes them down")
+	var hp: float = room.player.hp
+	room.hurt_player(10.0, room.player.p + Vector2(100, 0))
+	ok(float(room.player.hp) <= hp, "you take damage (shield first)")
+	if not room.crates.is_empty():
+		var cr0 := float(g.S.credits)
+		room.open_crate(room.crates[0])
+		ok(float(g.S.credits) > cr0, "loot crates hold credits and gear")
+	for en in room.enemies:
+		en.dead = true
+	room.check_objective()
+	ok(room.objective.done, "clearing every guard completes the job")
+	var before := float(g.S.credits)
+	room.player.p = room.exit_p
+	room.update_near()
+	room.interact()
+	ok(g.scenes.mode == "" and gr.active().is_empty() and float(g.S.credits) > before, "leaving by the airlock pays the contract")
+	ok(gr.hidden_lock() == "", "a finished job opens the back room")
+	# an illegal job: steal a core, get a crimestat, die, prison
+	var im: Dictionary = gr.offers("illegal")[0]
+	im.type = "core"
+	im.wi = int(g.S.current)
+	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
+	ok(gr.board(), "boarding a guarded facility")
+	room = g.scenes.mode_node
+	if room == null:
+		return
+	room.player.p = room.objective.p
+	room.objective.taken = true
+	g.ground.crime(im)
+	room.raise_alarm()
+	ok(g.law.max_wanted() >= 1, "taking the core gives you a crimestat")
+	room.die()
+	ok(g.law.in_prison() and g.scenes.mode == "", "dying with a crimestat wakes you in prison")
+	g.law.release(false)
+	gr.abandon()

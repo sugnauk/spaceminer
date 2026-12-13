@@ -123,6 +123,8 @@ func draw_layer(v):
 	g.trade.draw_voxel(v, wi)
 	if g.exchange != null:
 		g.exchange.draw_voxel(v, wi)
+	if g.get("ground") != null:
+		g.ground.draw_voxel(v, wi)
 	if has_grinder():
 		for c in crushers():
 			if d.visible(c, 60):
@@ -1194,6 +1196,8 @@ func draw_fx():
 		draw_settlement_fx(look(int(g.S.current)))
 	if g.exchange != null:
 		g.exchange.draw_fx(fx)
+	if g.get("ground") != null:
+		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
 		var k2 := 0
 		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):

@@ -1595,9 +1595,10 @@ func test_exchange():
 	ok(ex.to_concourse() and ex.inside() and not ex.in_hangar() and ex.can_buy(), "the hangar lift takes you up to the concourse, where buying works")
 	var room = ex.node
 	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
-	var yard_door: bool = room.player.p.distance_to(room.shop_entry(2)) < 1.0
+	var yard_door: bool = room.player.p.distance_to(room.shop_entry(room.Items.zone_index("yard"))) < 1.0
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
 	ok(not room.white and room.sk("vx_int_floor_dark") == "vx_int_floor_dark", "the home exchange is the dark showroom")
+	test_high_street(room)
 	var up: Dictionary = {}
 	for d in room.displays:
 		if d.item.kind == "upgrade" and d.item.key == "cargo":
@@ -1617,6 +1618,47 @@ func test_exchange():
 	ex.node.start_launch()
 	ok(ex.launch_done() and not ex.inside(), "launching from the bay unloads the hangar")
 	ok(g.visible and not g.paused, "space play resumes after undocking")
+
+## The high street: every shop's open front and both lifts can be reached on
+## foot from the lower lift, on both floors (stairs included), with no walls.
+func test_high_street(room):
+	var I = room.Items
+	var ups := 0
+	for z in I.ZONES:
+		if z.floor == "up":
+			ups += 1
+	ok(ups >= 8 and I.ZONES.size() - ups >= 8, "shops on both floors (%d up, %d down)" % [ups, I.ZONES.size() - ups])
+	ok(room.LIFTS.size() == 2 and room.floor_z(room.LIFTS[0] * room.T) > 0.0 and room.floor_z(room.LIFTS[1] * room.T) < 1.0, "a lift on each floor")
+	var start: Vector2 = room.LIFTS[1] * room.T + Vector2(1.6 * room.T, 0.6 * room.T)
+	var goals: Array = []
+	for i in range(I.ZONES.size()):
+		goals.append(room.shop_entry(i))
+	goals.append(room.LIFTS[0] * room.T + Vector2(1.6 * room.T, 0))
+	var step := 8.0
+	var seen := {}
+	var q: Array = [start]
+	seen[Vector2i(start / step)] = true
+	var reached := {}
+	while not q.is_empty() and seen.size() < 80000:
+		var p: Vector2 = q.pop_front()
+		for gi in range(goals.size()):
+			if not reached.has(gi) and p.distance_to(goals[gi]) < 16.0 and absf(room.floor_z(p) - room.floor_z(goals[gi])) < 2.0:
+				reached[gi] = true
+		for d in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+			var np: Vector2 = p + d
+			var key := Vector2i(np / step)
+			if seen.has(key) or room.blocked(np, 7.0):
+				continue
+			seen[key] = true
+			q.append(np)
+	ok(reached.size() == goals.size(), "every shop and both lifts can be walked to (%d of %d)" % [reached.size(), goals.size()])
+	var stocked := 0
+	for i in range(I.ZONES.size()):
+		for d in room.displays:
+			if d.zone == i:
+				stocked += 1
+				break
+	ok(stocked == I.ZONES.size(), "every shop has something on display (%d of %d)" % [stocked, I.ZONES.size()])
 
 ## Walk the hangar on a coarse grid: from the pilot seat, out of the ship
 ## and to the concourse lift (and from a whole-parked hull's boarding spot).

@@ -82,6 +82,8 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("grain", 0.1)
 	vox.material.set_shader_parameter("amb_col", Color(0.24, 0.26, 0.32))
 	vox.set_tint(SLOT, Color("#e0823a"))
+	if g != null and g.get("personal") != null:
+		g.personal.apply_tints(vox)
 	build()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	world.add_child(floor_layer)
@@ -528,7 +530,10 @@ func draw_room(v):
 		if player.seated:
 			order = player.p.y - 1.0
 			pz += 3.0
-		v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, order)
+		if g != null and g.get("personal") != null:
+			g.personal.draw(v, player.p, player.face, pz, order, pm.trim_prefix("vx_chr_player_"))
+		else:
+			v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, order)
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(5, ls.size())):

@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_cover_cases",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 16,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
