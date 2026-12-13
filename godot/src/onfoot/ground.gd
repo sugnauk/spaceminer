@@ -35,7 +35,18 @@ const TYPES := {
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
+	# v0.47 mission types
+	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.35},
+	"defend": {"name": "Defend the outpost", "desc": "%s are about to hit a mining outpost. Hold it through every wave.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.25},
+	"hostage": {"name": "Hostage rescue", "desc": "%s are holding hostages. Cut every one loose and walk them out alive.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.4},
+	"escort": {"name": "Escort the engineer", "desc": "An engineer has to fix a relay deep in a station held by %s, then get back out. Keep them alive.", "legal": true, "foes": ["bandit", "rust", "husk"], "pay": 1.3},
+	"strike": {"name": "Strike and board", "desc": "%s guard their bunker with a picket of ships. Break the picket in space, then board and plant the charges.", "legal": true, "foes": ["rust", "bandit"], "pay": 1.6},
+	"assassin": {"name": "Assassination", "desc": "Hidden sources want a corporate fixer dead. %s protect them. If the fixer reaches the escape pod, the job's off.", "legal": false, "foes": ["guard"], "pay": 2.3},
 }
+## v0.47 strike and board: the picket in space before you can board.
+const PICKET := ["fighter", "gunship", "corvette", "destroyer"]
+const PICKET_R := 1600.0         # the picket wakes when you come this close
+const FIXERS := ["Orrin Vale", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane", "Mina Okonkwo-Reyes"]
 ## v0.26: tier t pays payscale tier PAY_TIER[t] x MINUTES[t] (times the job
 ## type's pay); tiers 2-4 also need the ships for them (RANK_NEED, the
 ## progression rank from payscale.gd). Tier 4 is the hardest ground work in
@@ -162,7 +173,18 @@ func make_offer(illegal: bool) -> Dictionary:
 	if ty == "bounty":
 		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
 		m.desc = "%s is hiding with %s at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
+	if ty == "assassin":
+		m["boss"] = FIXERS[rng.randi() % FIXERS.size()]
+		m.desc = "Hidden sources want %s dead. %s protect them at %s. If they reach the escape pod, the job's off." % [m.boss, str(FOES[foe].name), site]
 	return m
+
+## Mission record key for a contract (mission_log.gd).
+func log_key(m: Dictionary) -> String:
+	return ("surface:" if m.has("site_key") else "foot:") + str(m.get("type", ""))
+
+func _log(m: Dictionary, what: String):
+	if g.get("mlog") != null and not m.is_empty():
+		g.mlog.note(log_key(m), what)
 
 ## Base pay of a ground tier before the job type's own multiplier. Tier 4
 ## pays at the late rate once you own capital hulls.
@@ -281,13 +303,83 @@ func accept(id: String) -> bool:
 				st().active = arr[i]
 				arr.remove_at(i)
 				armed = true
+				_log(st().active, "taken")
 				return true
 	return false
 
 func abandon():
 	if g.get("loadout") != null:
 		g.loadout.drop_boxes(str(active().get("id", "")))
+	clear_picket(active())
+	_log(active(), "abandoned")
 	st().active = {}
+
+## The contract is lost (the target escaped, the engineer died). It ends at
+## once with no pay; the derelict scene calls this.
+func fail(why: String):
+	var m := active()
+	if m.is_empty():
+		return
+	clear_picket(m)
+	_log(m, "failed")
+	st().failed = int(st().get("failed", 0)) + 1
+	st().active = {}
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "failed", "wi": int(m.wi), "type": str(m.get("type", ""))})
+	g.notify("Contract failed: %s" % why, Color("#ff6b4a"))
+
+# ------------------------------------------------------------ strike picket
+
+## Picket ships of a strike contract still in space.
+func picket(m: Dictionary) -> Array:
+	var out: Array = []
+	if m.is_empty() or str(m.get("type", "")) != "strike":
+		return out
+	var wi := int(m.wi)
+	if wi < 0 or wi >= g.S.worlds.size():
+		return out
+	for s in g.S.worlds[wi].get("warships", []):
+		if str(s.get("gpick", "")) == str(m.id):
+			out.append(s)
+	return out
+
+func clear_picket(m: Dictionary):
+	if m.is_empty() or str(m.get("type", "")) != "strike":
+		return
+	var w: Dictionary = g.S.worlds[int(m.wi)]
+	for s in picket(m):
+		w.warships.erase(s)
+
+## Why you can't board yet ("" when you can).
+func board_lock(m: Dictionary) -> String:
+	if str(m.get("type", "")) == "strike" and not m.get("picket_done", false):
+		return "Break the picket first"
+	return ""
+
+func spawn_picket(m: Dictionary):
+	var wi := int(m.wi)
+	var p := site_pos(m)
+	var tier := int(m.tier)
+	var n := 2 + mini(tier, 3)
+	for k in range(n):
+		var cls: String = PICKET[mini(PICKET.size() - 1, (k + tier) / 2)]
+		var s: Dictionary = g.combat.spawn(wi, "rust", cls, p + Vector2.from_angle(TAU * k / n) * 260.0)
+		s.home = p
+		s.aggro = true
+		s.gpick = str(m.id)
+	m.picket_up = true
+	if not g.smoke:
+		g.combat.alert("Bunker picket scrambling: %d ships" % n, Color("#ff6a5a"))
+
+func step_picket(m: Dictionary):
+	if m.get("picket_done", false) or int(g.S.current) != int(m.wi):
+		return
+	if not m.get("picket_up", false):
+		if g.S.player.distance_to(site_pos(m)) < PICKET_R:
+			spawn_picket(m)
+		return
+	if picket(m).is_empty():
+		m.picket_done = true
+		g.combat.alert("Picket broken: fly in and board the bunker", Color("#8fe07a"), false)
 
 ## Called by the derelict scene when the objective is done and you've left.
 func complete(loot_note := "") -> float:
@@ -304,6 +396,7 @@ func complete(loot_note := "") -> float:
 	if g.get("loadout") != null:
 		g.loadout.drop_boxes(str(m.get("id", "")))
 	s.active = {}
+	_log(m, "done")
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
 	g.notify("Contract complete: +%s CR%s" % [g.fmt(pay), loot_note], Color("#8fe07a"))
 	return pay
@@ -313,7 +406,7 @@ func crime(m: Dictionary):
 	if not bool(m.get("illegal", false)) or g.get("law") == null:
 		return
 	var si: int = g.db.system_of(int(m.wi))
-	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) == "vault" else 1))
+	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) in ["vault", "assassin"] else 1))
 	var added: int = lvl - g.law.wanted(si)
 	g.law.set_wanted(si, lvl)
 	if g.get("reputation") != null:
@@ -346,6 +439,9 @@ func step(_dt: float):
 		return
 	if g.get("law") != null and g.law.in_prison():
 		return
+	step_picket(m)
+	if board_lock(m) != "":
+		return
 	var d: float = g.S.player.distance_to(site_pos(m))
 	if not armed:
 		armed = d > REARM_R
@@ -356,7 +452,7 @@ func step(_dt: float):
 
 func board() -> bool:
 	var m := active()
-	if m.is_empty() or m.has("site_key"):
+	if m.is_empty() or m.has("site_key") or board_lock(m) != "":
 		return false
 	ensure_mode()
 	return g.scenes.enter("derelict", {"label": "BOARDING", "sub": str(m.site), "mission": m})
@@ -372,6 +468,9 @@ func hud_text() -> String:
 		return "Contract: %s · land at %s" % [str(m.name), place_name(m) + bx]
 	if int(g.S.current) != int(m.wi):
 		return "Contract: %s · travel to %s%s" % [str(m.name), place_name(m), bx]
+	if board_lock(m) != "":
+		var left := picket(m).size()
+		return "Contract: %s · %s%s" % [str(m.name), ("picket: %d ships left" % left) if m.get("picket_up", false) else "a picket guards the bunker", bx]
 	return "Contract: %s · %d m%s" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0), bx]
 
 func draw_voxel(v, wi: int):
