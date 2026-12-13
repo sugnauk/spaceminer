@@ -78,7 +78,7 @@ func store_default() -> Dictionary:
 	var bps := {}
 	for k in data().get("starter", []):
 		bps[str(k)] = true
-	return {"bps": bps, "fitted": {}, "queue": [], "mun": {}, "sel_missile": "", "sel_ammo": "", "made": 0, "found": 0, "bought": 0}
+	return {"bps": bps, "fitted": {}, "queue": [], "mun": {}, "sel_missile": "", "sel_ammo": "", "made": 0, "found": 0, "bought": 0, "cooked": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -464,6 +464,7 @@ func finish(j: Dictionary):
 			else:
 				g.personal.apply_food(food)
 				msg = "%s: no room to store it, so you ate it" % str(b.name)
+			st()["cooked"] = int(st().get("cooked", 0)) + 1    # v0.27 achievements
 	st().made = int(st().made) + 1
 	g.notify("Crafted: " + msg, Color("#8fe07a"))
 	if g.get("goals") != null and g.goals.has_method("add_xp"):

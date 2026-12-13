@@ -566,12 +566,16 @@ func _step_derelict():
 			g.combat.hit_player(g.combat.flag_max() * REACTOR_HIT, "", ev.p)
 			g.shake(6.0)
 			g.combat.alert("Reactor breach on the derelict! Hull damage", COLORS.storm)
+			if g.get("codex") != null:
+				g.codex.on_hazard("reactor")
 		else:
 			var tur: Dictionary = g.combat.spawn(int(ev.wi), "rust", "pdturret", (ev.p as Vector2) + Vector2(0, -40))
 			tur.aggro = true
 			tur.home = ev.p
 			tur.tev = true
 			g.combat.alert("A dormant turret on the derelict woke up!", COLORS.ambush)
+			if g.get("codex") != null:
+				g.codex.on_hazard("turret")
 	if not (w.get("wrecks", []) as Array).has(x):
 		if d < 200.0:
 			_derelict_loot()

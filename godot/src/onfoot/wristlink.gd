@@ -4,7 +4,8 @@ extends CanvasLayer
 ## as your ship's console; on foot (your base, a hangar, the high street, a
 ## derelict) it's the terminal on your wrist. Either way it shows the same
 ## on-foot contracts as the Contract Hub and the Back Room (ground.gd), your
-## deliveries on their way to your base (home.gd), and the galaxy map.
+## deliveries on their way to your base (home.gd), the galaxy map and (v0.27)
+## your records: the codex and achievements (src/ui/win_codex.gd).
 ##
 ## The layer also keeps base deliveries landing while the space simulation
 ## is paused inside an exchange.
@@ -15,6 +16,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 var g
 var panel = null                # the open Board, or null
 var map = null                  # the open MapOverlay, or null
+var records = null              # the open records overlay (codex and achievements), or null
 var chip: Button                # on-foot shortcut (the space HUD has its own)
 
 func _init(game):
@@ -85,6 +87,29 @@ func open_map():
 	add_child(map)
 	map.tree_exited.connect(func(): map = null)
 
+## Records (v0.27): the codex and achievements, an overlay on foot (the
+## command window's RECORDS hub in space). toggle: close it if it's open.
+func open_records(page := "codex", toggle := false):
+	if not on_foot() and g.ui != null:
+		close()
+		if toggle:
+			g.ui.toggle(page)
+		else:
+			g.ui.open(page)
+		return
+	if records != null and is_instance_valid(records):
+		if toggle:
+			records.queue_free()
+			records = null
+		else:
+			records.page = page
+			records.rebuild()
+		return
+	close()
+	records = preload("res://src/ui/win_codex.gd").Overlay.new(g, page)
+	add_child(records)
+	records.tree_exited.connect(func(): records = null)
+
 ## _input, not _unhandled_input: Tab would otherwise go to the GUI's focus
 ## navigation whenever a button has focus.
 func _input(e: InputEvent):
@@ -95,6 +120,9 @@ func _input(e: InputEvent):
 		return
 	if g.controls.hit(e, "wristlink"):
 		toggle()
+		get_viewport().set_input_as_handled()
+	elif on_foot() and can_open() and g.controls.hit(e, "win_codex"):
+		open_records("codex", true)
 		get_viewport().set_input_as_handled()
 
 func _process(dt: float):
@@ -138,6 +166,7 @@ class Board extends CharPanels.Base:
 				b.add_theme_color_override("font_color", g.ui.C_GOLD)
 			tabs.add_child(b)
 		tabs.add_child(g.ui.btn("Map", func(): host.open_map(), false, "Galaxy map", 8))
+		tabs.add_child(g.ui.btn("Records", func(): host.open_records("codex"), false, "Codex and achievements  " + g.controls.prompt("win_codex"), 8))
 		box.add_child(tabs)
 		box.add_child(HSeparator.new())
 		match tab:

@@ -177,6 +177,8 @@ func on_complete(o: Dictionary):
 	var before := top()
 	d[r] = int(d[r]) + 1
 	g.S.stats["ladder"] = int(g.S.stats.get("ladder", 0)) + 1
+	if g.get("codex") != null:
+		g.codex.on_ladder(o)
 	if top() > before:
 		var nx: Dictionary = RUNGS[top()]
 		g.notify("Combat ladder: %s contracts are open on the mission board" % str(nx.name), Color("#ffd27a"))

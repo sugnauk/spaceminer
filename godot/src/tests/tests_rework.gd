@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27]
 
 func run_all():
 	for s in suites():
@@ -4737,3 +4737,227 @@ func test_photo_mode():
 		p.set_strength(["vignette", "bloom", "tilt"][i], float(old_f[2 + i]))
 	if p.active:
 		p.exit()
+
+## v0.27 (issue #109): expanded achievements and the codex.
+func test_codex_v27():
+	var cx = g.codex
+	var fe = cx.feats
+	# --- data: every entry has text and a category, keys are unique
+	var cats := {}
+	for c in cx.cats():
+		cats[str(c.key)] = true
+	var seen := {}
+	var dup := ""
+	var bad := ""
+	for e in cx.entries():
+		if seen.has(str(e.key)):
+			dup = str(e.key)
+		seen[str(e.key)] = true
+		if str(e.get("title", "")) == "" or str(e.get("text", "")).length() < 40 or str(e.get("hint", "")) == "" or not cats.has(str(e.get("cat", ""))):
+			bad = str(e.key)
+	ok(cx.total() >= 80 and cats.size() == 7, "the codex has %d entries in %d categories" % [cx.total(), cats.size()])
+	ok(dup == "", "codex keys are unique %s" % dup)
+	ok(bad == "", "every codex entry has a title, text, a hint and a known category %s" % bad)
+	var empty_cat := ""
+	for c in cats:
+		if cx.in_cat(c).is_empty():
+			empty_cat = c
+	ok(empty_cat == "", "every codex category has entries %s" % empty_cat)
+	var missing: Array = []
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if cx.entry("ship_" + str(h.key)).is_empty():
+			missing.append("ship_" + str(h.key))
+		for m in fe.makers_of(str(h.brand)):
+			if cx.entry("maker_" + m).is_empty():
+				missing.append("maker_" + m)
+	for p in g.db.planets:
+		if cx.entry("world_" + str(p.get("type", ""))).is_empty():
+			missing.append("world_" + str(p.get("type", "")))
+	for k in g.universe.SITES:
+		if cx.entry("site_" + k).is_empty():
+			missing.append("site_" + k)
+	for i in range(g.ladder.WARLORDS.size()):
+		if cx.entry("thr_warlord_%d" % i).is_empty():
+			missing.append("thr_warlord_%d" % i)
+	for f in g.ground.FOES:
+		if cx.entry("thr_foe_" + f).is_empty():
+			missing.append("thr_foe_" + f)
+	ok(missing.is_empty(), "every hull, maker, planet type, site kind, warlord and on-foot foe has a codex entry %s" % str(missing))
+	var akeys := {}
+	var adup := ""
+	var tiered := 0
+	var unknown := ""
+	var cats_seen := {}
+	for a in fe.all():
+		if akeys.has(str(a.key)):
+			adup = str(a.key)
+		akeys[str(a.key)] = true
+		if a.has("metric"):
+			tiered += 1
+			cats_seen[str(a.cat)] = true
+			var m := str(a.metric)
+			if not (m in fe.METRICS or m.begins_with("ladder_")) or not str(a.tier) in ["bronze", "silver", "gold"]:
+				unknown = str(a.key)
+	ok(adup == "", "achievement keys are unique %s" % adup)
+	ok(tiered >= 50 and cats_seen.size() >= 12, "%d new tiered achievements across %d careers and loops" % [tiered, cats_seen.size()])
+	ok(unknown == "", "every new achievement has a tier and a metric the checker knows %s" % unknown)
+	# --- a new game: the first scan is silent and logs home
+	g.S[cx.store_key] = cx.store_default()
+	g.S.achievements = {}
+	cx.scan()
+	ok(cx.is_unlocked("sys_kepler") and cx.is_unlocked("world_temperate") and cx.is_unlocked("ship_prospector") and cx.is_unlocked("maker_optimus") and cx.is_unlocked("lore_charter") and cx.is_unlocked("guide_records"), "a new game's codex starts with home, its planet and the starter ship")
+	ok(bool(cx.st().primed) and cx.unread() == 0, "the first scan is silent")
+	ok(not cx.is_unlocked("sys_ember") and not cx.is_unlocked("thr_rust_gunship"), "undiscovered entries stay locked")
+	# --- discovery from events
+	var ember: int = int(g.db.systems[1].first)
+	g.bus.emit_event("location_entered", {"wi": ember, "site": "", "how": "jump"})
+	ok(cx.is_unlocked("sys_ember") and cx.is_new("sys_ember") and cx.is_unlocked("world_" + str(g.db.planets[ember].type)), "jumping to Ember Verge logs the system and its planet type")
+	var last: String = str(g.ui.note_items[-1][0].get_meta("text", "")) if not g.ui.note_items.is_empty() else ""
+	ok(last.begins_with("Codex entry added"), "a new entry shows a notice (%s)" % last)
+	var site: Dictionary = g.universe.sites(0)[0]
+	g.bus.emit_event("location_entered", {"wi": 0, "site": str(site.id), "how": "fly"})
+	ok(cx.is_unlocked("site_" + str(site.kind)), "arriving at a %s logs it" % str(site.kind))
+	g.bus.emit_event("ship_destroyed", {"who": "rust", "cls": "gunship", "p": Vector2.ZERO, "wi": 0, "by": "you"})
+	g.bus.emit_event("ship_destroyed", {"who": "vharr", "cls": "frigate", "p": Vector2.ZERO, "wi": 0, "by": "you"})
+	g.bus.emit_event("ship_destroyed", {"who": "rust", "cls": "corvette", "p": Vector2.ZERO, "wi": 0, "by": ""})
+	ok(cx.is_unlocked("thr_rust_gunship") and cx.is_unlocked("fac_rust") and cx.is_unlocked("thr_vharr_heavy") and cx.is_unlocked("fac_vharr"), "destroying enemies logs them and their faction")
+	ok(not cx.is_unlocked("thr_rust_corvette") and int(cx.st().kills) == 2, "only your own kills count")
+	g.bus.emit_event("contract", {"id": "ground:1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "type": "clear", "foe": "husk"})
+	ok(cx.is_unlocked("thr_foe_husk") and cx.is_unlocked("place_derelict_inside"), "an on-foot contract logs the derelict and its foes")
+	cx.see_ship(_hull("ghostrunner"))
+	ok(cx.is_unlocked("ship_ghostrunner") and cx.is_unlocked("maker_umbra") and not cx.is_unlocked("ship_nightjar"), "inspecting a hull at the Sales Hall logs it and its maker")
+	cx.on_hazard("reactor")
+	ok(cx.is_unlocked("thr_reactor"), "a derelict's reactor breach is logged")
+	g.salvage.st().boxes = 3
+	cx.scan()
+	ok(cx.is_unlocked("lore_box_3") and not cx.is_unlocked("lore_box_4") and fe.unlocked("box1"), "each black box unlocks the next log (and Last words)")
+	cx.mark_read("sys_ember")
+	ok(not cx.is_new("sys_ember"), "reading an entry clears its NEW mark")
+	# --- achievements from real career events
+	var xp0 := float(g.goals.state().xp) + float(g.goals.state().level) * 1e6
+	g.ladder.on_complete(g.ladder.make_offer(0))
+	var wo: Dictionary = g.ladder.make_offer(4)
+	g.ladder.on_complete(wo)
+	cx.scan()
+	ok(fe.unlocked("ladder_drone") and fe.unlocked("warlord1"), "combat ladder contracts unlock their rung achievements")
+	ok(cx.is_unlocked("thr_warlord_%d" % g.ladder.WARLORDS.find(str(wo.target))) and cx.st().warlords.size() == 1 and not fe.unlocked("warlord_all"), "the warlord you sank is logged by name")
+	ok(float(g.goals.state().xp) + float(g.goals.state().level) * 1e6 > xp0, "achievements pay XP")
+	for i in range(23):
+		g.bus.emit_event("ship_destroyed", {"who": "rust", "cls": "fighter", "p": Vector2.ZERO, "wi": 0, "by": "you"})
+	cx.scan()
+	ok(fe.unlocked("kills25") and cx.is_unlocked("thr_rust_fighter"), "25 kills unlock Gun for hire")
+	# rescue
+	var rl = g.roles
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	var o: Dictionary = rl.offers(0)[0]
+	rl.accept(int(o.id))
+	var r: Dictionary = rl.rescue(int(o.id))
+	r.wi = 0
+	r.p = Vector2(2200, 0)
+	g.S.player = r.p + Vector2(20, 0)
+	g.S.velocity = Vector2.ZERO
+	rl.tick = 1.0
+	rl.step(0.1, false)
+	g.S.player = Vector2(0, 60)
+	rl.tick = 1.0
+	rl.step(0.1, true)
+	cx.scan()
+	ok(fe.unlocked("rescue1"), "delivering a rescue unlocks Lifeline")
+	# a meteor storm, ridden out
+	var te = g.travel_events
+	g.S.play_time = 5000.0
+	g.guided.st().step = "done"
+	g.S[te.store_key] = te.store_default()
+	var ev: Dictionary = _tev_start("storm")
+	g.S.player = ev.p
+	te.answer(true)
+	for i in range(int(te.EVENT_MAX.storm / 0.25) + 8):
+		g.S.flag_hp = g.combat.flag_max()
+		g.S.relaunch = 0.0
+		te.step(0.25)
+		if te.ev.is_empty():
+			break
+	cx.scan()
+	ok(fe.unlocked("tev_storm") and cx.is_unlocked("thr_storm") and cx.is_unlocked("guide_travel"), "riding out a meteor storm unlocks its achievement and codex entries")
+	# owning ships by maker and class
+	g.S.hull_owned = [0, _hull("kestrel"), _hull("forge")]
+	cx.scan()
+	ok(fe.unlocked("own3") and fe.unlocked("own_large") and not fe.unlocked("makers6") and cx.is_unlocked("maker_wartech"), "owning ships unlocks the ship achievements and logs their makers")
+	ok(fe.metric("makers") == 2.0, "makers count collaborations once each")
+	# --- old saves keep their achievements
+	var s := fixture("demo")
+	if not s.is_empty():
+		var old: Dictionary = s.get("achievements", {}).duplicate()
+		var gal: Dictionary = s.get("galaxy", {})
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
+		g.S = g.saver.migrate(s)
+		g.rebuild_all()
+		var kept := true
+		for k in old:
+			kept = kept and bool(g.S.achievements.get(k, false)) == bool(old[k])
+		ok(not old.is_empty() and kept, "a v0.21 save keeps its %d achievements" % old.size())
+		ok(g.S.has("codex") and g.S.codex.seen is Dictionary and not bool(g.S.codex.primed), "an older save gains the codex store")
+		var last0 = g.ui.note_items[-1][0] if not g.ui.note_items.is_empty() else null
+		cx.scan()
+		var last1 = g.ui.note_items[-1][0] if not g.ui.note_items.is_empty() else null
+		ok(cx.count() > 0 and cx.unread() == 0 and last1 == last0, "an older save catches its codex up quietly")
+		kept = true
+		for k in old:
+			kept = kept and bool(g.S.achievements.get(k, false)) == bool(old[k])
+		ok(kept, "the catch-up keeps every old achievement")
+		g.db.build_galaxy(g.db.DEFAULT_GALAXY_SEED, g.db.GALAXY_SYSTEMS)
+		t.fresh()
+		cx.scan()
+	# --- the window
+	ok(g.ui.hub_of("codex") == "records" and g.ui.hub_of("achievements") == "records", "codex and achievements share the Records hub")
+	ok(g.controls.by_id.has("win_codex") and g.controls.label("win_codex", "kb") == "F4", "the records window has a rebindable key (F4)")
+	var conflicts: Array = g.controls.conflicts("win_codex", "kb") if g.controls.has_method("conflicts") else []
+	ok(conflicts.is_empty(), "its key clashes with nothing %s" % str(conflicts))
+	var quick := false
+	for q in g.controls.quick_entries():
+		if str(q[2]) == "win_codex":
+			quick = true
+	ok(quick, "the pad quick menu lists the records window")
+	cx.ui_cat = "ships"
+	cx.ui_entry = "ship_nightjar"
+	g.ui.open("codex")
+	var texts := _texts(g.ui.body)
+	ok(g.ui.tab == "codex" and g.ui.win.visible and texts.has("???") and texts.has("Not yet discovered.  Hint: Own or inspect the Nightjar."), "the codex shows a locked entry as ??? with its hint")
+	cx.ui_entry = "ship_prospector"
+	g.ui.refresh()
+	texts = _texts(g.ui.body)
+	ok(texts.has(str(cx.entry("ship_prospector").text)), "an unlocked entry shows its text")
+	g.ui.open("achievements")
+	var cards := 0
+	for n in g.ui.body.find_children("*", "PanelContainer", true, false):
+		if n.has_meta("key"):
+			cards += 1
+	ok(cards == fe.all().size(), "the achievements page shows every achievement (%d)" % cards)
+	cx.ui_ach_cat = "Racing"
+	g.ui.refresh()
+	cards = 0
+	for n in g.ui.body.find_children("*", "PanelContainer", true, false):
+		if n.has_meta("key"):
+			cards += 1
+	ok(cards == 3, "the category filter narrows the list (%d racing)" % cards)
+	cx.ui_ach_cat = ""
+	g.ui.close()
+	var ov = preload("res://src/ui/win_codex.gd").Overlay.new(g, "codex")
+	g.wristlink.add_child(ov)
+	ok(ov.body.get_child_count() > 2, "the Wristlink's records overlay builds the codex")
+	ov.page = "achievements"
+	ov.rebuild()
+	ok(ov.body.get_child_count() > 2, "...and the achievements")
+	ov.free()
+	g.wristlink.open_records("achievements")
+	ok(g.ui.win.visible and g.ui.tab == "achievements", "in space the Wristlink's Records button opens the command window")
+	g.ui.close()
+
+## Every Label's text under a node.
+func _texts(n: Node) -> Array:
+	var out: Array = []
+	for c in n.find_children("*", "Label", true, false):
+		out.append(str(c.text))
+	return out

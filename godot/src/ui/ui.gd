@@ -15,6 +15,7 @@ const IndustryWin = preload("res://src/ui/win_industry.gd")
 const FactionWin = preload("res://src/ui/win_factions.gd")
 const GalaxyWin = preload("res://src/ui/win_galaxy.gd")
 const MenuWin = preload("res://src/ui/win_menus.gd")
+const CodexWin = preload("res://src/ui/win_codex.gd")
 const InventoryWin = preload("res://src/ui/win_inventory.gd")
 
 var g
@@ -95,10 +96,11 @@ const C_PANEL := Color(0.05, 0.07, 0.1, 0.92)
 const C_STEEL_LIGHT := Color("#566377")
 ## Hub icon for each command window (see ui_style.gd ICONS).
 const TAB_ICONS := {"upgrades": "ship", "shipyard": "ship", "fleet": "fleet", "industry": "industry", "research": "research",
-	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship", "inventory": "ship"}
+	"market": "exchange", "galaxy": "galaxy", "factions": "factions", "military": "fleet", "colonies": "factions", "goals": "galaxy", "guide": "exchange", "racing": "race", "jobs": "industry", "trade": "exchange", "career": "ship", "inventory": "ship", "codex": "records", "achievements": "records"}
 const TABS := [["upgrades", "Upgrades", "U"], ["shipyard", "Shipyard", "B"], ["fleet", "Fleet", "N"], ["industry", "Industry", "I"],
 	["research", "Research", "T"], ["guide", "Buyer's guide", "K"], ["market", "Market", "K"], ["galaxy", "Galaxy", "G"], ["factions", "Factions", "H"], ["military", "Military", "J"], ["colonies", "Colonies", "C"], ["goals", "Goals", "Y"],
-	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"], ["inventory", "Inventory", "U"]]
+	["racing", "Racing", "L"], ["jobs", "Missions", "Z"], ["trade", "Trade terminal", "K"], ["career", "Pilot record", "U"], ["inventory", "Inventory", "U"],
+	["codex", "Codex", "F4"], ["achievements", "Achievements", "F4"]]
 
 ## Segmented gauge in a gunmetal slot, like the readouts on the concept sheets.
 class Bar extends Control:
@@ -471,6 +473,7 @@ const HUBS := [
 	["factions", "Factions", "H", ["factions", "colonies", "goals"]],
 	["galaxy", "Galaxy", "G", ["galaxy", "racing"]],
 	["exchange", "Exchange", "K", ["guide", "market", "trade"]],
+	["records", "Records", "F4", ["codex", "achievements"]],
 ]
 var left_col: VBoxContainer
 var ledger: PanelContainer
@@ -730,7 +733,7 @@ func refresh():
 		body.remove_child(c)
 		c.queue_free()
 	var names := {"upgrades": "Ship upgrades", "shipyard": "Shipyard", "fleet": "Fleet command", "industry": "Industry & stock",
-		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record", "inventory": "Inventory"}
+		"research": "Technology", "market": "Market", "jobs": "Missions", "galaxy": "Galaxy map", "factions": "Factions & standing", "military": "Military command", "colonies": "Colonies", "goals": "Goals and victory", "racing": "Drone racing", "guide": "Buyer's guide", "settings": "Settings", "achievements": "Achievements", "trade": "Trade terminal", "career": "Pilot record", "inventory": "Inventory", "codex": "Codex"}
 	win_title.text = str(names.get(tab, tab)).to_upper()
 	var hub := hub_of(tab)
 	for h in HUBS:
@@ -764,6 +767,7 @@ func refresh():
 		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
+		"codex": build_codex()
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
 		"inventory": w_inventory.build(body)
@@ -879,8 +883,11 @@ func _input(e):
 			g.set_touch(false)
 	# rebinding (capture) is handled by g.controls
 
+## Records hub (v0.27): achievements and the codex (src/ui/win_codex.gd).
 func build_achievements():
-	return w_menus.build_achievements()
+	return CodexWin.new(g).build(body, "achievements", root.size.x * 0.94 - 40.0)
+func build_codex():
+	return CodexWin.new(g).build(body, "codex", root.size.x * 0.94 - 40.0)
 func build_racing():
 	return w_menus.build_racing()
 func show_offline(rep: Dictionary):

@@ -330,7 +330,7 @@ func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
 
 ## The action each command bar button's key chip shows (controls.gd).
 const HUB_ACTIONS := {"ship": "win_upgrades", "fleet": "win_fleet", "industry": "win_industry", "research": "win_research",
-	"factions": "win_factions", "galaxy": "win_galaxy", "exchange": "win_market", "menu": "menu"}
+	"factions": "win_factions", "galaxy": "win_galaxy", "exchange": "win_market", "records": "win_codex", "menu": "menu"}
 
 ## Key chips on the command bar follow the bindings and the device in use:
 ## keyboard keys, or on a pad only the buttons it has (Start, Back).

@@ -865,6 +865,8 @@ func quick_entries() -> Array:
 	out.append(["Crafting bench", func(): g.rewards.open_bench(), "win_craft"])
 	if g.get("photo") != null:
 		out.append(["Photo mode", func(): g.photo.enter(), "photo"])
+	if g.get("codex") != null:
+		out.append(["Records: codex and achievements", func(): g.codex.open_ui("codex"), "win_codex"])
 	out.append(["Settings", func(): g.ui.open("settings"), ""])
 	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause"])
 	return out

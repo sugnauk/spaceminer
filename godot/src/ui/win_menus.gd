@@ -1,6 +1,6 @@
 extends RefCounted
-## Menus: settings, home base choice, reset confirmation, achievements,
-## racing and the away report. Split out of ui.gd, which keeps forwarders.
+## Menus: settings, home base choice, reset confirmation, racing and the
+## away report (achievements moved to win_codex.gd in v0.27). Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
 
@@ -252,44 +252,6 @@ func confirm_fresh():
 	v.add_child(ui.btn("Cancel", func(): ui.modal.hide()))
 	ui.modal.show()
 
-
-func build_achievements():
-	var n := 0
-	var all: Array = g.db.data.ACHIEVEMENTS
-	for a in all:
-		if g.S.achievements.get(a.key, false):
-			n += 1
-	var head := ui.hbox([ui.lbl("%d / %d" % [n, all.size()], 16, ui.C_GOLD), ui.lbl("  UNLOCKED", 8, ui.C_DIM)])
-	ui.body.add_child(head)
-	var pb := ui.bar(640, 6, ui.C_GOLD)
-	pb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	pb.value = float(n) / maxf(1.0, all.size())
-	ui.body.add_child(pb)
-	ui.body.add_child(ui.spacer(6))
-	var grid := GridContainer.new()
-	grid.columns = 2 if g.touch else (4 if ui.root.size.x > 1340 else 3)
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	ui.body.add_child(grid)
-	# unlocked first, then the rest in content order
-	var order: Array = all.filter(func(a): return g.S.achievements.get(a.key, false)) + all.filter(func(a): return not g.S.achievements.get(a.key, false))
-	for a in order:
-		var on: bool = g.S.achievements.get(a.key, false)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_GOLD if on else Color(0, 0, 0, 0), 10.0, Color(ui.C_GOLD, 0.9) if on else Color(ui.C_STEEL_LIGHT, 0.6)))
-		card.custom_minimum_size = Vector2(300, 62)
-		var badge := ui.lbl("★" if on else "◇", 32, ui.C_GOLD if on else Color(ui.C_STEEL_LIGHT, 0.9))
-		badge.custom_minimum_size.x = 40
-		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var nm := ui.lbl(str(a.name).to_upper(), 8, Color.WHITE if on else ui.C_DIM)
-		nm.add_theme_font_override("font", ui.ui_caps)
-		var info := ui.vbox([nm, ui.wrap_lbl(str(a.desc), 8, ui.C_TEXT if on else Color(ui.C_DIM, 0.8), 230)])
-		info.add_theme_constant_override("separation", 1)
-		var h := ui.hbox([badge, info])
-		h.add_theme_constant_override("separation", 8)
-		card.add_child(h)
-		grid.add_child(card)
 
 ## Drone racing: buy racing drones and launch into the circuit for prize money.
 

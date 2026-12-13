@@ -62,6 +62,7 @@ const Damage = preload("res://src/flight/damage.gd")
 const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
 const TravelEvents = preload("res://src/flight/travel_events.gd")
+const Codex = preload("res://src/progression/codex.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -96,6 +97,7 @@ var damage                  # ship damage model: failures, wear, repair spots (s
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
+var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
 var rocks
 var ship
 var fleet
@@ -293,6 +295,10 @@ func _ready():
 	travel_events = TravelEvents.new(self)
 	stores.register(travel_events)
 	travel_events.connect_bus()
+	codex = Codex.new(self)
+	add_child(codex)
+	stores.register(codex)
+	codex.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	pay = preload("res://src/careers/payscale.gd").new(self)
@@ -315,6 +321,7 @@ func _ready():
 	touch = detect_touch() and not smoke
 	controls = preload("res://src/core/controls.gd").new(self)
 	add_child(controls)
+	codex.register_controls()
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
@@ -1237,7 +1244,7 @@ func _unhandled_input(event):
 		if controls.hit(event, a):
 			do_action(a)
 			break
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "win_jobs", "command"]:
+	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "win_jobs", "win_codex", "command"]:
 		if controls.hit(event, a):
 			ui.toggle(a.replace("win_", ""))
 	if controls.hit(event, "zoom_in"):
