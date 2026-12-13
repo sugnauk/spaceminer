@@ -206,6 +206,11 @@ func scanner_near() -> Dictionary:
 	for o in g.S.worlds[wi].get("warships", []):
 		if o.get("police", false) and o.p.distance_to(g.S.player) < r:
 			return {"p": o.p, "by": "police"}
+	# patrols flying their route around the station (traffic.gd)
+	if g.get("traffic") != null:
+		var pt: Dictionary = g.traffic.police_near(g.S.player, r)
+		if not pt.is_empty():
+			return {"p": pt.p, "by": "police"}
 	return {}
 
 ## How close a scanner must be: shorter for low-signature hulls.

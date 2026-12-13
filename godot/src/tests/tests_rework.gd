@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_traffic_v28]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_traffic_v28, test_traffic_police_v28]
 
 func run_all():
 	for s in suites():
@@ -5022,3 +5022,41 @@ func test_traffic_v28():
 		var w: Array = tf.where(a)
 		ok(w[0] != null, "traffic: a flying ship has a position")
 		break
+
+## Patrols scan ships that pass close, and turn into an intercepting police
+## wing when you are wanted (level 2+) in a lawful system.
+func test_traffic_police_v28():
+	var tf = g.traffic
+	tf.build()
+	var wi := int(g.S.current)
+	var si: int = g.db.system_of(wi)
+	var cop: Dictionary = {}
+	for a in tf.agents:
+		if str(a.role) == "police" and not a.has("lead"):
+			cop = a
+			break
+	ok(not cop.is_empty(), "police: lawful stations fly patrols")
+	if cop.is_empty():
+		return
+	# put the patrol on a route in this system, right beside you
+	var p: Vector2 = g.S.player
+	cop.plan = []
+	cop.leg = {"k": "work", "wi": wi, "c": p + Vector2(60, 0), "dur": 999.0, "t": 0.0, "face": 0.0}
+	ok(not tf.police_near(p, 200.0).is_empty(), "police: a patrol beside you is found as a scanner")
+	if g.universe.lawful(si):
+		ok(str(g.contraband.scanner_near().get("by", "")) == "police", "police: patrols scan you in lawful space")
+		var before: int = g.law.police_here(g.S.worlds[wi])
+		g.law.set_wanted(si, 2)
+		tf.step_police(wi)
+		ok(str(cop.leg.k) == "engaged", "police: a patrol breaks off to intercept a wanted pilot")
+		ok(g.law.police_here(g.S.worlds[wi]) > before, "police: the patrol joins the fight as police warships")
+		ok(tf.where(cop)[0] == null, "police: the patrol's route ship is replaced by the combat ship")
+		for _i in range(int(tf.ENGAGED_T / 0.25) + 4):
+			tf.tick(cop, 0.25, wi)
+		ok(str(cop.leg.k) != "engaged", "police: the patrol goes back to its station after the chase")
+		g.law.set_wanted(si, 0)
+	else:
+		g.law.set_wanted(si, 2)
+		tf.step_police(wi)
+		ok(str(cop.leg.k) != "engaged", "police: no interceptions outside the law")
+		g.law.set_wanted(si, 0)

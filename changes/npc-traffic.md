@@ -4,7 +4,9 @@ bump: minor
 - They really travel: a hauler you watch leave arrives at the other station after the lane jumps, docks, loads a return cargo and comes home.
 - Cargo haulers and passenger couriers run between stations one or two jumps apart, busiest toward capitals and free ports.
 - Mining teams fly out to the belt in pairs, cut rock for a while and bring the ore home. They don't take rock from your belt.
-- Police pairs patrol the lanes, holding area and checkpoints of lawful systems. In the Outer Rim, bandit runners smuggle between freeports and slip out to hideouts.
+- Police pairs patrol the lanes, holding area and checkpoints of lawful systems. Fly close to one and it scans you for contraband (a blue scan beam locks on to your ship).
+- If you're wanted (level 2 or more) in that system, any patrol that spots you breaks off its route to intercept you and joins the fight as police warships. It returns to its station after the chase.
+- In the Outer Rim, bandit runners smuggle between freeports and slip out to hideouts.
 - Traffic uses the whole fleet: the rework hulls plus Concord, Rustbanner and Vharr haulers, raiders and fighters where those factions run the system.
 - How busy a station is follows its size and type: capitals and free ports are busy, Outer Rim freeports quiet.
 - Fly close to an NPC ship to see its callsign and what it's doing.

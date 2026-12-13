@@ -109,6 +109,70 @@ func where(a: Dictionary) -> Array:
 func count_in(wi: int) -> int:
 	return agents_in(wi).size()
 
+## The closest NPC police ship within r of p in the system you're in: {p, id} or {}.
+func police_near(p: Vector2, r: float) -> Dictionary:
+	var best := {}
+	var bd := r
+	for a in agents_in(int(g.S.current)):
+		if str(a.role) != "police":
+			continue
+		var w := where(a)
+		if w[0] == null:
+			continue
+		var d := (w[0] as Vector2).distance_to(p)
+		if d < bd:
+			bd = d
+			best = {"p": w[0], "id": int(a.id)}
+	return best
+
+# --------------------------------------------------------------- police
+## Patrols scan ships that pass close (contraband.gd asks police_near), and
+## when you are wanted (level 2+) in a lawful system any patrol that sees you
+## breaks off its route and turns into an intercepting police wing in combat.
+## It goes back to its station once the chase is over.
+const INTERCEPT_R := 1600.0
+const ENGAGED_T := 150.0
+
+func step_police(cur: int):
+	if g.get("law") == null or g.get("combat") == null or g.get("universe") == null:
+		return
+	var si: int = g.db.system_of(cur)
+	if not g.universe.lawful(si) or g.law.wanted(si) < 2 or g.law.in_prison():
+		return
+	if g.get("pilot") != null and g.pilot.claim_pending():
+		return
+	var pl: Vector2 = g.S.player
+	for a in agents_in(cur):
+		if str(a.role) != "police" or a.has("lead"):
+			continue
+		var w := where(a)
+		if w[0] == null or (w[0] as Vector2).distance_to(pl) > INTERCEPT_R:
+			continue
+		engage(a, cur)
+
+func engage(a: Dictionary, wi: int):
+	var crew: Array = [a]
+	for wid in a.get("wings", []):
+		if by_id.has(int(wid)):
+			crew.append(by_id[int(wid)])
+	for c in crew:
+		var w := where(c)
+		if w[0] == null:
+			continue
+		var o: Dictionary = g.combat.spawn(wi, "concord", "interceptor", w[0])
+		o.police = true
+		o.aggro = true
+		o.home = o.p
+		o.a = float(w[1])
+		o["npc"] = int(c.id)
+	for k in [lane_in, lane_out]:
+		if k.get(wi, -1) == int(a.id):
+			k.erase(wi)
+	a.leg = {"k": "engaged", "wi": wi, "t": 0.0, "dur": ENGAGED_T}
+	a.plan = []
+	a.task = "Intercepting a wanted pilot"
+	g.combat.alert("Patrol %s: you are wanted here. Intercepting" % str(a.call), Color("#7fd3ff"))
+
 # ---------------------------------------------------------------- build
 
 ## Every world with an exchange becomes a station with a home fleet sized by
@@ -623,6 +687,7 @@ func step(dt: float):
 			tick(a, slow_t, cur)
 	if slow:
 		slow_t = 0.0
+		step_police(cur)
 	var now: float = g.time
 	while not flashes.is_empty() and now - float(flashes[0][2]) > FLASH_T:
 		flashes.pop_front()
@@ -660,6 +725,11 @@ func tick(a: Dictionary, dt: float, cur: int):
 					a.cargo = {}
 					a.value = 0
 					a.task = "Heading home to " + station_label(int(a.home))
+				next_leg(a)
+		"engaged":
+			lg.t = float(lg.t) + dt
+			if float(lg.t) >= float(lg.dur):
+				a.task = ""
 				next_leg(a)
 		"jump":
 			lg.t = float(lg.t) + dt
@@ -723,6 +793,14 @@ func draw_fx(fx: Node2D):
 		fx.draw_line(p - dd * L, p, Color(0.6, 0.85, 1.0, a * 0.8), 3.0)
 		fx.draw_circle(p, 6.0 + 26.0 * k, Color(0.7, 0.9, 1.0, a * 0.35))
 	var pl: Vector2 = g.S.player
+	# a patrol scanning you holds a pulsing scan beam on your ship
+	var cb = g.get("contraband")
+	if cb != null and float(cb.scan_t) >= 0.0 and str(cb.scan_by) == "police":
+		var sc := police_near(cb.scan_from, 120.0)
+		if not sc.is_empty():
+			var k := 0.5 + 0.5 * sin(now * 8.0)
+			fx.draw_line(sc.p, pl, Color(0.45, 0.8, 1.0, 0.25 + 0.3 * k), 2.0)
+			fx.draw_arc(pl, 30.0 + 8.0 * k, 0.0, TAU, 32, Color(0.45, 0.8, 1.0, 0.5), 1.5)
 	for a in agents:
 		var lead: Dictionary = by_id.get(int(a.get("lead", a.id)), a)
 		var lg: Dictionary = lead.leg
