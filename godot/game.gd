@@ -502,6 +502,9 @@ func _ready():
 		if args[i] == "--bots":
 			# dev: own all three companion bots, Glim and Tink crewing turrets
 			companions.dev_grant()
+		if args[i] == "--sales-hall":
+			# dev: straight into the ship sales hall, for renders
+			(func(): sales_hall_enter()).call_deferred()
 		if args[i] == "--concourse":
 			# dev: straight onto the high street, for renders
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
@@ -1270,6 +1273,12 @@ func save_loadout(slot: int, name: String):
 
 func apply_loadout(slot: int) -> String:
 	return purchases.apply_loadout(slot)
+
+## The Ship Sales Hall (src/stations/sales_hall.gd): from a docked station
+## it replaces the concourse; anywhere else it opens as a scene mode.
+func sales_hall_enter() -> bool:
+	return preload("res://src/stations/sales_hall.gd").enter(self)
+
 func relocate_cost(wi: int) -> float:
 	return purchases.relocate_cost(wi)
 

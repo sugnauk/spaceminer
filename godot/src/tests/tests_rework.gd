@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall]
 
 func run_all():
 	for s in suites():
@@ -2192,6 +2192,76 @@ func _station_room():
 
 func _leave_station():
 	var ex = g.exchange
+## v0.25 Ship Sales Hall (#57): every hull on show at true scale, and the
+## deal panel's buy and insure paths; rentals (rentals.gd): fee, rules,
+## expiry when docked and in flight, losing a rented ship.
+func test_sales_hall():
+	var ex = g.exchange
+	var rent = g.purchases.rentals
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	g.S.credits = 3000000.0
+	ok(rent.fee(9, 3) == roundf(g.hull_cost(9) * 0.06), "a rental costs 2% of the price per in-game hour")
+	ok(rent.lock(9, 0) != "" and rent.lock(9, 25) != "" and rent.lock(0, 2) != "", "rentals run 1 to 24 hours, and not for a ship you own")
+	# from a docked station the hall replaces the hangar
+	ok(ex.dock() and ex.in_hangar(), "dock first")
+	ok(g.has_method("sales_hall_enter") and g.sales_hall_enter(), "game.sales_hall_enter() opens the sales hall")
+	var room = ex.node
+	ok(room != null and room.has_method("display_of") and ex.inside() and not ex.in_hangar(), "the hall is mounted in the station")
+	var seen := {}
+	var full := 0
+	var true_ok := true
+	for d in room.displays:
+		if str(d.kind) == "capital":
+			for i in d.list:
+				seen[int(i)] = true
+				ok(str(g.db.hull(int(i)).cls) in ["XL", "X"], "%s floats in the capital hologram" % g.db.hull(int(i)).name)
+		else:
+			seen[int(d.hull)] = true
+		if str(d.kind) == "ship":
+			full += 1
+			var h: Dictionary = g.db.hull(int(d.hull))
+			true_ok = true_ok and str(h.cls) in ["S", "M"] and is_equal_approx(float(d.sc), float(room.CLASS_M[str(h.cls)]) / room.CHAR_M)
+	ok(seen.size() == g.db.data.HULLS.size(), "every hull is on show (%d of %d)" % [seen.size(), g.db.data.HULLS.size()])
+	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale (%d)" % full)
+	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 6, "six brand zones")
+	# walk-up deal panel: buy and insure
+	var mule: Dictionary = room.display_of(1)
+	ok(not mule.is_empty(), "the Mule has a display")
+	room.player.p = room.stand_spot(mule)
+	room.update_near()
+	ok(room.near == mule, "standing at a display selects it")
+	room.interact()
+	var m = room.modal
+	ok(m != null and m.has_method("build_buy"), "E opens the deal panel")
+	var cr := float(g.S.credits)
+	ok(_press(m, "Buy ·") and g.S.hull_owned.has(1) and int(g.S.hull_id) == 1 and is_equal_approx(float(g.S.credits), cr - g.hull_cost(1)), "Buy purchases the hull (purchases.select_hull)")
+	m.tab = "insure"
+	m.rebuild()
+	cr = float(g.S.credits)
+	ok(_press(m, "Insure ·") and g.purchases.insured(1) and is_equal_approx(float(g.S.credits), cr - g.purchases.insure_fee(1)), "Insure covers it for the one-off fee (purchases.insure)")
+	m.tab = "custom"
+	m.rebuild()
+	cr = float(g.S.credits)
+	ok(_press(m, "Hazard Yellow") and g.purchases.refit.paint_of(g.S, 1) == "hazard" and float(g.S.credits) < cr, "Customise paints an owned hull")
+	m.close()
+	# rent
+	var hal := 21
+	cr = float(g.S.credits)
+	ok(rent.rent(hal, 2) and int(g.S.hull_id) == hal and rent.is_rented(hal) and is_equal_approx(float(g.S.credits), cr - rent.fee(hal, 2)), "renting puts you in the ship for the fee")
+	ok(int(rent.active().prev) == 1 and g.S.hull_owned.has(hal), "the rental remembers your previous ship")
+	ok(not g.purchases.insure(hal) and not g.purchases.refit.apply_paint(hal, "glacier") and not g.purchases.refit.can_mod(hal, "thrusters"), "a rented ship can't be insured or customised")
+	ok(rent.lock(9, 1) != "", "one rental at a time")
+	var until := float(rent.active().until)
+	ok(rent.rent(hal, 1) and is_equal_approx(float(rent.active().until), until + rent.HOUR_S), "renting it again extends the rental")
+	# expiry while docked: back at once
+	g.S.play_time = float(g.S.play_time) + 3.0 * rent.HOUR_S + 1.0
+	rent.tick()
+	ok(not rent.has_active() and int(g.S.hull_id) == 1 and not g.S.hull_owned.has(hal), "an expired rental goes back at once when you're docked")
+	# expiry in flight: a warning and a grace period until you dock
+	room.leave()
+	ok(ex.inside() and room != ex.node, "the lift takes you back to the concourse")
 	ex.undock()
 	if ex.in_hangar():
 		ex.node.start_launch()
@@ -2447,3 +2517,39 @@ func test_crowds():
 			cr.step_npc(w, 0.2)
 		ok((w.p as Vector2) != p0, "and squeeze past if you stand still")
 	_leave_station()
+	ok(not ex.inside(), "back in space")
+	rent.rent(hal, 1)
+	g.S.play_time = float(g.S.play_time) + 2.0 * rent.HOUR_S
+	rent.tick()
+	ok(rent.has_active() and bool(rent.active().warned) and int(g.S.hull_id) == hal, "in flight you're warned and keep the ship until you dock")
+	ex.dock()
+	rent.tick()
+	ok(not rent.has_active() and int(g.S.hull_id) == 1, "docking hands the overdue rental back")
+	ex.node.start_launch()
+	ex.launch_done()
+	# losing a rented ship costs half its price
+	rent.rent(hal, 4)
+	g.S.credits = 1000000.0
+	var lost: String = g.purchases.lose_uninsured()
+	ok(lost == "Halberd" and is_equal_approx(float(g.S.credits), 1000000.0 - roundf(g.hull_cost(hal) * 0.5)) and int(g.S.hull_id) == 1 and not rent.has_active(), "losing a rented ship costs a 50% penalty and gives your ship back")
+	# away from a station it opens as a scene mode
+	ok(g.sales_hall_enter() and g.scenes.in_mode() and g.scenes.mode == "sales_hall", "from space the hall opens as the sales_hall mode")
+	var r2 = g.scenes.mode_node
+	ok(r2 != null and r2.displays.size() > 20, "and it has its displays")
+	r2.leave()
+	ok(not g.scenes.in_mode(), "its lift leaves the mode")
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.S.erase("rentals")
+	g.ship.compute()
+
+## Press the first button in a panel whose text starts with `prefix`.
+func _press(panel: Node, prefix: String) -> bool:
+	for b in panel.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with(prefix) or (b as Button).text.contains(prefix):
+			if (b as Button).disabled:
+				return false
+			(b as Button).pressed.emit()
+			return true
+	return false

@@ -8,10 +8,13 @@ const Refit := preload("res://src/core/refit.gd")
 
 var g: Game
 var refit   # src/core/refit.gd: paint schemes and small mods per hull
+var rentals # src/core/rentals.gd: hulls hired from the sales hall (v0.25)
 
 func _init(game):
 	g = game
 	refit = Refit.new(game)
+	rentals = preload("res://src/core/rentals.gd").new(game)
+	game.add_child(rentals)
 
 func buy_upgrade(key: String) -> bool:
 	for u in g.db.data.UP:
@@ -136,6 +139,9 @@ func insured(i: int) -> bool:
 func insure(i: int) -> bool:
 	if insured(i) or not g.S.hull_owned.has(i):
 		return false
+	if rentals.is_rented(i):
+		g.notify("A rented ship is covered by the hire firm, not you", Color("#ff8a4a"))
+		return false
 	var fee := insure_fee(i)
 	if float(g.S.credits) < fee:
 		g.notify("Not enough credits for the insurance fee", Color("#ff8a4a"))
@@ -151,6 +157,8 @@ func insure(i: int) -> bool:
 ## own (or the starter) and return the lost hull's name, else "".
 func lose_uninsured() -> String:
 	var i := int(g.S.hull_id)
+	if rentals.is_rented(i):
+		return rentals.on_lost()
 	if insured(i):
 		return ""
 	var nm: String = g.db.hull(i).name
