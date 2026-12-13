@@ -231,18 +231,11 @@ def flag_pole(m, x, y, z0, h, s=1, length=5, cloth="banner", emblem="ochre"):
 
 
 def gbell(m, x0, y, zc, r, length=4, anchor=True, housing="hazard_k", band="ochre2"):
-    """Green thruster bell facing -x, rear face at x0."""
-    m.cylinder((x0 + 1.0, y, zc), r + 0.45, length, "x", housing)
-    m.cylinder((x0 + 1.0 + length * 0.55, y, zc), r + 0.8, 1.0, "x", band)
-    m.cylinder((x0, y, zc), r + 0.2, 1.1, "x", "rusty")
-    m.cylinder((x0, y, zc), r - 0.5, 1.1, "x", "olive2")
-    m.cylinder((x0, y, zc), r - 1.2, 1.1, "x", "green_glow_dim")
-    m.cylinder((x0, y, zc), max(r - 2.4, 0.6), 1.1, "x", "green_glow")
-    x, yy = m.xy()
-    mouth = (x > x0) & (x < x0 + 2.0) & (np.abs(yy - y) < r - 0.9)
-    K.cut_above(m, mouth, int(zc + r - 1.6))
-    m.paint_top(mouth, "green_glow_dim")
-    m.paint_top(mouth & (x < x0 + 1.0) & (np.abs(yy - y) < max(r - 2.2, 0.9)), "green_glow")
+    """Green thruster bell facing -x, rear face at x0: the deep kit_hulls
+    bell (petalled rusty lip, sooty bore, layered green glow, white-hot
+    core) with ochre cooling ribs. Idles like every engine when parked."""
+    H.bell(m, x0, y, zc, r, length=length, housing=housing, rim="olive2", lip="rusty",
+           glow=("rust_halo", "rust_ring", "green_glow", "engine_hot"), band=(band, "ochre"))
     if anchor:
         m.anchor("engine", x0, y)
 
