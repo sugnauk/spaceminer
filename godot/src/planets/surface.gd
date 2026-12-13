@@ -195,19 +195,24 @@ func generate():
 	var n_extra := 0
 	if not contract.is_empty():
 		hostile = true
-		n_extra = tier
+		# v0.47: the playtest found sites trivial past tier 1 (no damage taken
+		# with mid-game gear), so a contract brings two more per tier, spread
+		# over the site's trouble spots, with the tier's share of heavies,
+		# snipers and drones
+		n_extra = tier * 2
 	if hostile:
 		for f in map.foes:
-			spawn_enemy(f.p, int(f.room))
+			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
 		for k in range(n_extra):
-			var r: Rect2i = rooms[0]
-			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), 0)
+			var ri := rng.randi() % rooms.size()
+			var r: Rect2i = rooms[ri]
+			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
 	# the contract's objective
 	var ty := str(contract.get("type", "none"))
 	match ty:
 		"bounty":
 			objective = {"kind": "bounty", "p": map.boss_p, "done": false, "taken": false}
-			var b := spawn_enemy(map.boss_p, 0)
+			var b := spawn_enemy(map.boss_p, 0, "")
 			b.boss = true
 			b.hp = float(foe.hp) * 4.0 + 60.0 * tier
 			b.max_hp = b.hp
@@ -349,14 +354,9 @@ func _process(dt: float):
 			step_enemy(e, dt)
 	step_allies(dt)
 	step_bullets(dt)
+	step_nades(dt)
 	step_npcs(dt)
-	if not crew.is_empty() and crew.following:
-		var d: Vector2 = player.p - crew.p
-		crew.moving = d.length() > 30.0
-		if crew.moving:
-			crew.face = d.angle()
-			crew.p = move(crew.p, d.normalized() * SPEED * 0.95 * dt, 6.0)
-			crew.walk = float(crew.walk) + SPEED * dt
+	step_crew(dt)
 	for s in sparks:
 		s.t -= dt
 	sparks = sparks.filter(func(s): return s.t > 0.0)
@@ -379,7 +379,7 @@ func _process(dt: float):
 	var ytop := ridge_y + 20.0 - half.y * 2.0 * SKY_SHARE + half.y
 	var ybot := float(Gen.H - 1) * T - half.y
 	cam.y = clampf(cam.y, ytop, maxf(ytop, ybot))
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + shake_offset()).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	sky.size = vs
 	var sm: ShaderMaterial = sky.material
@@ -429,6 +429,35 @@ func fire() -> bool:
 			g.notify("%s is a no-fire zone: weapons are locked" % str(site.name), Color("#ffb347"))
 		return false
 	return super.fire()
+
+func grenade() -> bool:
+	if nofire:
+		fire()
+		return false
+	return super.grenade()
+
+func melee() -> bool:
+	if nofire:
+		fire()
+		return false
+	return super.melee()
+
+## Open ground: everyone shoots further than in a station's rooms, and
+## snipers are twice as common (the playtest found rifles outranged every
+## camp, so nobody ever got a shot back).
+const OPEN_RANGE := 1.4
+
+func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
+	var e: Dictionary = super.spawn_enemy(p, room, role)
+	if str(e.role) != "sniper":
+		e.range = float(e.range) * OPEN_RANGE
+	return e
+
+func roll_role() -> String:
+	var r := super.roll_role()
+	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(mission.tier):
+		return "sniper"
+	return r
 
 # ---------------------------------------------------------- mining, salvage
 
@@ -580,6 +609,10 @@ func update_near():
 			near = {"kind": "sf_kiosk", "k": k, "at": k.p}
 			prompt = g.controls.prompt("interact") + " " + str(k.label)
 			return
+	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
+		near = {"kind": "sf_survivor", "at": crew.p}
+		prompt = g.controls.prompt("interact") + " Help the survivors up"
+		return
 	for c in crates:
 		if not c.open and p.distance_to(c.p) < 30.0:
 			near = {"kind": "sf_crate", "c": c, "at": c.p}
@@ -596,10 +629,6 @@ func update_near():
 			var room: int = g.sites.pack_room(int(o.res))
 			prompt = (g.controls.prompt("interact") + " Drill %s" % str(g.db.res(int(o.res)).name)) if room > 0 else "Backpack full: stow it in your ship"
 			return
-	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
-		near = {"kind": "sf_survivor", "at": crew.p}
-		prompt = g.controls.prompt("interact") + " Help the survivors up"
-		return
 
 func interact():
 	if near == null or leaving:
@@ -730,11 +759,14 @@ func draw_room(v):
 		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
-	var mdl := str(foe.model)
 	for e in enemies:
-		if e.dead or not visible_at(e.p, 30.0):
-			continue
-		v.put(frame(mdl, e), e.p, e.face, 1.25 if e.boss else 1.0, Color(0, 0, 0.6 * float(e.hit), 1), ground_lift(e.p), e.p.y + 0.1)
+		if not e.dead and visible_at(e.p, 30.0):
+			draw_enemy(v, e)
+	for nd in nades:
+		if visible_at(nd.p, 20.0):
+			v.put("vx_foot_grenade", nd.p, float(nd.t) * 9.0, 1.0, Color(0, 0, 0, 1), ground_lift(nd.p) + nade_z(nd), nd.p.y + 0.2)
+	for b in blasts:
+		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
 	for n in npcs:
 		if visible_at(n.p, 30.0):
 			var base := str(n.model)
@@ -829,6 +861,7 @@ func draw_fx():
 			var k := 4.0 + sin(t * 6.0)
 			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
 			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
+	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
 	if player.aim and not dead:
 		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
 		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
@@ -872,7 +905,7 @@ func feed_suit():
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)])
-	var keys: String = g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]

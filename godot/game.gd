@@ -594,6 +594,8 @@ func _ready():
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
 			gm.wi = int(S.current)
+			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
+				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
 			ground.st().active = gm
 			ground.board.call_deferred()
 		if args[i] == "--surface" and i + 1 < args.size():
@@ -607,7 +609,15 @@ func _ready():
 					spad = int(args[j + 1])
 				if args[j] == "--surface-spot":
 					sspot = args[j + 1]
+			if "--g-type" in args:
+				preload("res://src/onfoot/foot_bot.gd").dev_surface(self, sk)
 			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
+		if args[i] == "--foot-kit" and i + 1 < args.size():
+			# dev: a starter, mid or late-game gear set for on-foot playtests
+			preload("res://src/onfoot/foot_bot.gd").dev_kit(self, args[i + 1])
+		if args[i] == "--foot-bot":
+			# dev: a bot plays the on-foot scene and reports (src/onfoot/foot_bot.gd)
+			add_child(preload("res://src/onfoot/foot_bot.gd").new(self))
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
