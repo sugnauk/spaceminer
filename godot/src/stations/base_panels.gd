@@ -52,7 +52,7 @@ class Hud extends Control:
 
 	func refresh():
 		var vs := get_viewport_rect().size
-		var out := "{launch} at your ship's bay launches" if room.can_launch() else "the lift in the command hub goes down to your ship"
+		var out := "{launch} at your ship's bay launches, its gangway leads aboard" if room.can_launch() else "the lift in the command hub goes down to your ship"
 		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %d deliveries on the way  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size(), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
@@ -251,6 +251,9 @@ class Bay extends CharPanels.Base:
 				box.add_child(g.ui.btn("Launch", func():
 					close()
 					room.start_launch()))
+				box.add_child(g.ui.btn("Walk aboard (down to your hangar)", func():
+					close()
+					room.board(false)))
 				box.add_child(g.ui.btn("Open the cargo hold", func():
 					close()
 					room.open_modal(InvWin.SidePanel.new(g, "hold"))))

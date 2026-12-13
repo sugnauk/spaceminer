@@ -9,8 +9,11 @@ extends Node2D
 ## Rooms and what you do there (E at the lit spot):
 ##   command hub   the base planner terminal (and a lift down to the landing
 ##                 pad, only while the ship you fly is too big for your bays)
-##   hangar bays   your hulls, berthed by size: you land in and launch from
-##                 the bay of the ship you fly (v0.28: one hangar, no lift)
+##   hangar bays   your hulls, berthed by size. v0.55: the bay of the ship
+##                 you fly leads down to your own hangar (hangar.gd, home
+##                 mode), where you land, walk aboard and launch through
+##                 its space door; launch at the bay console to go straight
+##                 down into the launch
 ##   ore line      crusher and refinery: stock and refining jobs
 ##   storage       crates for deliveries and stored ship equipment
 ##   armoury       weapon walls and armour stands showing what you own
@@ -503,6 +506,9 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_bay_console", at(r, 1.5, h - 1.6), rs, 0.0, Vector2(14, 14))
 			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
 			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
+			if flown:
+				# v0.55: the gangway down to your hangar, where you walk aboard
+				add_station("board", at(r, float(w) * 0.5, h - 0.8), r, "Walk aboard your ship")
 			if berth.has(int(r.id)):
 				var hi: int = int(berth[int(r.id)])
 				var m := "vx_ship_" + str(g.db.hull(hi).key)
@@ -709,6 +715,8 @@ func interact():
 			open_modal(Panels.Planner.new(g, self))
 		"bay":
 			open_modal(Panels.Bay.new(g, self, int(s.room)))
+		"board":
+			board(false)
 		"armoury":
 			open_modal(Panels.Armoury.new(g, self))
 		"storage":
@@ -784,25 +792,31 @@ func bay_station():
 func can_launch() -> bool:
 	return flown_bay() != null
 
-## Board the ship in its bay and fly out: the hull lifts off out of the
-## bay's roof doors, then the screen fades out to space.
+## Launch from your ship's bay (v0.55): down to your hangar seated at the
+## helm, where the space door runs its sequence and you fly out through it.
 func start_launch() -> bool:
 	if launch >= 0.0 or not can_launch():
+		return false
+	return board(true)
+
+## Down to your own hangar (v0.55, hangar.gd home mode): at the foot of your
+## ship's ramp to walk aboard, or (launch) straight into the launch.
+func board(launch_now := false) -> bool:
+	if leaving or not can_launch():
 		return false
 	if modal != null and is_instance_valid(modal):
 		modal.queue_free()
 		modal = null
-	launch = 0.0
-	leaving = true
-	if g.get("hold") != null:
-		g.hold.seen = {}                # next dock starts a fresh count
+	var host = g.get("exchange")
+	if host == null or not host.has_method("board_home"):
+		return false
+	if launch_now:
+		launch = 0.0
+	leaving = host.board_home(launch_now)
+	if not leaving:
+		launch = -1.0
 	g.audio.play("tick", Vector2.ZERO)
-	if g.smoke:
-		launch = 1.0
-		var host = g.get("exchange")
-		if host != null and host.has_method("launch_done"):
-			host.launch_done()
-	return true
+	return leaving
 
 ## How far the hull you fly has lifted out of its bay (0 parked, 1 gone).
 func lift_k() -> float:
