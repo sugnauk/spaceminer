@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks]
 
 func run_all():
 	for s in suites():
@@ -737,12 +737,12 @@ func test_salvage():
 	g.travel(int(hulk.wi))
 	g.S.player = hulk.p + Vector2(60, 0)
 	ok(sv.target_hulk().get("id", "") == hulk.id, "a hulk in beam range is the salvage target")
-	for i in range(int(sv.CUT_TIME / 0.5) + 1):
+	for i in range(int(sv.cut_time() / 0.5) + 1):
 		sv.step(0.5, true, false)
 	ok(sv.components_left(str(hulk.id)) == sv.COMPONENTS - 1 and not sv.st().rack.is_empty(), "holding the beam cuts a component free")
 	sv.step(0.5, false, false)
 	ok(sv.cut_t < 0.5, "letting go stops the cut")
-	for i in range(int(sv.CUT_TIME / 0.5) * 3):
+	for i in range(int(sv.cut_time() / 0.5) * 3):
 		sv.step(0.5, true, false)
 	ok(sv.components_left(str(hulk.id)) == 0, "a hulk holds three components")
 	ok(sv.target_hulk().is_empty(), "a stripped hulk can't be salvaged again")
@@ -1192,3 +1192,316 @@ func test_ships_v24():
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
 	g.ship.compute()
+
+# --------------------------------------------------------- v0.24 role loops
+
+func _hull(key: String) -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == key:
+			return i
+	return 0
+
+## Scrapjaw (#82): salvage rating scales wreck yields and hulk cutting.
+func test_role_salvage():
+	var sv = g.salvage
+	var cb = g.combat
+	g.S.hull_id = 0
+	ok(is_equal_approx(sv.rating(), sv.BASIC_RATING), "an ordinary hull salvages at half rate")
+	g.S.hull_id = _hull("scrapjaw")
+	ok(sv.rating() >= 2.0 and sv.cut_time() < sv.CUT_TIME * 0.6, "the Scrapjaw salvages far better and cuts hulks faster")
+	g.S.hull_id = _hull("sparrow")
+	ok(not sv.can_salvage(), "a scout with no hold can't salvage")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	w.wrecks = []
+	var gain := func(key: String) -> float:
+		g.S.hull_id = _hull(key)
+		var x := {"p": Vector2(900, 0), "fac": "rust", "cls": "corvette", "t": 0.0}
+		w.wrecks.append(x)
+		var c0 := float(g.S.credits)
+		cb.salvage(wi, x)
+		return float(g.S.credits) - c0
+	var g_pro: float = gain.call("prospector")
+	var g_sj: float = gain.call("scrapjaw")
+	ok(g_pro > 0.0 and g_sj >= g_pro * 3.5, "a Scrapjaw strips about four times as much from a wreck (%d vs %d)" % [int(g_sj), int(g_pro)])
+	g.S.hull_id = _hull("sparrow")
+	var x2 := {"p": Vector2(900, 0), "fac": "rust", "cls": "corvette", "t": 0.0}
+	w.wrecks = [x2]
+	g.S.player = Vector2(900, 0)
+	cb.step_wrecks(wi, 0.1)
+	ok(w.wrecks.has(x2), "a scout flying over a wreck leaves it alone")
+	w.wrecks = []
+	g.S.hull_id = 0
+
+## Ghostrunner (#83): the hidden hold no scan sees, and low signature.
+func test_role_smuggler():
+	var cb = g.contraband
+	var u = g.universe
+	g.S.hull_id = 0
+	ok(cb.hidden_hold_cap() == 0, "ordinary hulls have no hidden hold")
+	g.S.hull_id = _hull("ghostrunner")
+	ok(cb.hidden_hold_cap() == 16 and cb.hidden_hold_room() == 16, "the Ghostrunner has a 16-cell hidden hold")
+	ok(cb.add("starsalt", 20) == 20 and cb.hidden_hold_used() == 16 and cb.count("hold") == 4, "the hidden hold fills first, the rest goes in the open hold")
+	# core space: deep scans find shielded compartments, never the hidden hold
+	var core_wi: int = u.station_planet(u.HOME_SECURITY.find("core"))
+	g.travel(core_wi)
+	cb.scan_by = "police"
+	var found_any := 0
+	for i in range(30):
+		var f: Dictionary = cb.resolve_scan()
+		found_any += int(f.get("starsalt", 0))
+	ok(found_any == 4 and cb.hidden_hold_used() == 16, "police scans (deep ones too) never see the hidden hold")
+	g.law.st().wanted = {}
+	g.S.hull_id = 0
+	var f2: Dictionary = cb.resolve_scan()
+	ok(int(f2.get("starsalt", 0)) == 16 and cb.hidden_hold_used() == 0, "goods left in a hidden hold the ship doesn't have are found")
+	g.law.st().wanted = {}
+	g.travel(0)
+	# signature
+	ok(g.pilot.signature() == 1.0, "ordinary hulls have a full signature")
+	for k in ["wraith", "eclipse", "ghostrunner"]:
+		g.S.hull_id = _hull(k)
+		ok(g.pilot.signature() < 0.7, "the %s has a low signature" % k)
+	g.S.hull_id = 0
+	var r_full: float = cb.scan_range()
+	g.S.hull_id = _hull("ghostrunner")
+	ok(cb.scan_range() < r_full * 0.7, "police scan a stealth hull from closer in")
+	# pirates see a stealth hull later
+	var w: Dictionary = g.S.worlds[0]
+	w.warships = []
+	g.S.current = 0
+	g.S.relaunch = 0.0
+	g.S.player = Vector2(1500, 0)
+	var seen := func(key: String) -> bool:
+		g.S.hull_id = _hull(key)
+		w.warships = []
+		var e: Dictionary = g.combat.spawn(0, "rust", "fighter", Vector2(1500, 400))
+		e.outlaw = true
+		e.state = "idle"
+		g.combat.ai_ship(0, w, e, 0.05)
+		return str(e.state) == "engage"
+	ok(seen.call("prospector"), "a pirate 400 m off spots an ordinary ship")
+	ok(not seen.call("ghostrunner"), "the same pirate misses a Ghostrunner")
+	# police scan range
+	var lawful: bool = u.lawful(g.db.system_of(0))
+	if lawful:
+		w.warships = []
+		var cop: Dictionary = g.combat.spawn(0, "concord", "interceptor", g.S.player + Vector2(300, 0))
+		cop.police = true
+		g.S.hull_id = 0
+		var near_full: bool = not cb.scanner_near().is_empty()
+		g.S.hull_id = _hull("ghostrunner")
+		ok(near_full and cb.scanner_near().is_empty(), "a police ship 300 m off scans an ordinary ship but not a Ghostrunner")
+	w.warships = []
+	cb.st().hold = {}
+	cb.st().ghost = {}
+	g.S.hull_id = 0
+
+## Harrow (#81): hire crew, they board with you, fight, go down, get revived.
+func test_role_crew():
+	var rl = g.roles
+	var gr = g.ground
+	gr.abandon()
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	g.S.velocity = Vector2.ZERO
+	g.S.credits = 50000.0
+	g.S.hull_id = 0
+	ok(rl.seats() == 0 and rl.hire_lock() != "" and not rl.hire(), "a ship without a crew bay can't take crew")
+	g.S.hull_id = _hull("harrow")
+	ok(rl.seats() == 4, "the Harrow seats 4 crew")
+	ok(g.fuel.at_station() and rl.hire_lock() == "", "crew are hired at a station")
+	for i in range(4):
+		rl.hire()
+	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.wi = int(g.S.current)
+	gr.accept(str(m.id))
+	ok(gr.board(), "boarding with crew aboard")
+	var room = g.scenes.mode_node
+	if room == null or not room.has_method("step_allies"):
+		ok(false, "the derelict scene is up")
+		return
+	ok(room.allies.size() == 4, "all four crew board the derelict with you")
+	var a: Dictionary = room.allies[0]
+	# a guard in sight: the crew shoot it
+	var e: Dictionary = room.enemies[0]
+	a.p = e.p + Vector2(60, 0)
+	if room.blocked(a.p, 6.0):
+		a.p = e.p + Vector2(-60, 0)
+	a.cool = 0.0
+	room.bullets.clear()
+	room.step_allies(0.016)
+	var shot := false
+	for b in room.bullets:
+		if b.get("from", null) != null:
+			shot = true
+	ok(shot, "crew shoot the guards they can see")
+	# guards go for the crew too
+	room.player.p = room.exit_p
+	room.bullets.clear()
+	var tg: Dictionary = room.target_of(e)
+	ok(not tg.is_empty() and tg.ally == a, "guards target your crew when they're closer")
+	# down and revive
+	room.hurt_ally(a, 1000.0, e.p)
+	ok(a.down and room.downed() == 1, "crew go down when hurt badly")
+	room.player.p = a.p + Vector2(10, 0)
+	room.update_near()
+	ok(room.near != null and str(room.near.kind) == "revive", "standing over downed crew offers a revive")
+	room.interact()
+	ok(not a.down and float(a.hp) > 0.0 and int(rl.st().revives) == 1, "a revive gets them back on their feet")
+	# follow
+	for al in room.allies:
+		al.p = room.exit_p
+	room.player.p = room.exit_p + Vector2(0, 0)
+	for en in room.enemies:
+		en.dead = true
+	room.player.p = room.room_centre(room.start_room)
+	for k in range(120):
+		room.step_allies(1.0 / 30.0)
+	ok(room.allies[1].p.distance_to(room.player.p) < 120.0, "crew follow you")
+	# leave early with one down: they stay on, a bill for the downed one
+	room.hurt_ally(room.allies[2], 1000.0, room.player.p)
+	room.player.hp = g.personal.max_hp() - 30.0
+	var cr := float(g.S.credits)
+	for en in room.enemies:
+		en.dead = false
+	room.objective.done = false
+	room.player.p = room.exit_p
+	room.leave()
+	ok(g.scenes.mode == "" and rl.squad().size() == 4 and float(g.S.credits) < cr, "leave early: the crew stay on, downed crew cost a medical bill")
+	ok(rl.injury() > 20.0, "your injuries carry over from the site")
+	rl.step(0.1, false)
+	ok(rl.injury() > 20.0, "injuries stay without a med bay")
+	# finish the job: the crew's contract ends
+	ok(gr.board(), "boarding again")
+	room = g.scenes.mode_node
+	if room == null:
+		return
+	ok(room.allies.size() == 4, "the same crew come back in")
+	ok(float(room.player.hp) < g.personal.max_hp(), "you board still hurt")
+	for en in room.enemies:
+		en.dead = true
+	room.check_objective()
+	room.player.p = room.exit_p
+	room.update_near()
+	room.interact()
+	ok(g.scenes.mode == "" and rl.squad().is_empty() and int(rl.st().missions) == 1, "a finished mission ends the crew's contract")
+	rl.set_injury(0.0)
+	g.S.hull_id = 0
+
+## Lifeline (#84): rescue calls pay more in a med-bay ship; the med bay heals.
+func test_role_rescue():
+	var rl = g.roles
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
+	var offs: Array = rl.offers(0)
+	ok(offs.size() == rl.RESCUE_OFFERS, "the station posts rescue calls")
+	var run := func(key: String) -> float:
+		var o: Dictionary = rl.offers(0)[0]
+		rl.accept(int(o.id))
+		var r: Dictionary = rl.rescue(int(o.id))
+		r.wi = 0
+		r.p = Vector2(2200, 0)
+		g.S.hull_id = _hull(key)
+		g.S.player = r.p + Vector2(20, 0)
+		g.S.velocity = Vector2.ZERO
+		rl.tick = 1.0
+		rl.step(0.1, false)
+		var aboard: bool = r.aboard
+		g.S.player = Vector2(0, 60)
+		var c0 := float(g.S.credits)
+		rl.tick = 1.0
+		rl.step(0.1, true)
+		ok(aboard and rl.rescue(int(o.id)).is_empty(), "%s: survivors picked up and delivered" % key)
+		return (float(g.S.credits) - c0) / float(o.pay)
+	var k_plain: float = run.call("prospector")
+	var k_life: float = run.call("lifeline")
+	ok(is_equal_approx(k_plain, 1.0) and is_equal_approx(k_life, rl.LIFELINE_BONUS), "rescues pay %d%% more flown in the Lifeline" % int((rl.LIFELINE_BONUS - 1.0) * 100.0))
+	# losing the ship loses the survivors
+	var o2: Dictionary = rl.offers(0)[0]
+	rl.accept(int(o2.id))
+	rl.rescue(int(o2.id)).aboard = true
+	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": Vector2.ZERO, "wi": 0, "by": ""})
+	ok(rl.rescue(int(o2.id)).is_empty(), "survivors aboard are lost with your ship")
+	# med bay
+	g.S.hull_id = 0
+	rl.set_injury(40.0)
+	g.S.player = Vector2(3000, 0)
+	rl.step(0.1, false)
+	ok(rl.injury() == 40.0, "injuries last in an ordinary ship")
+	g.S.hull_id = _hull("lifeline")
+	rl.step(0.1, false)
+	ok(rl.injury() == 0.0, "the Lifeline's med bay heals you to full on board")
+	g.S.hull_id = 0
+	rl.set_injury(25.0)
+	rl.step(0.1, true)
+	ok(rl.injury() == 0.0, "a station's med bay heals you when you dock")
+	ok(rl.career_lines().size() >= 2, "the pilot record lists rescues")
+
+## Hound: tracks bounty targets from further out and takes them alive.
+func test_role_bounty():
+	var mc = g.merc
+	var cb = g.combat
+	g.S.hull_id = 0
+	var base_r: float = mc.track_range()
+	g.S.hull_id = _hull("hound")
+	ok(mc.track_range() >= base_r * 1.45 and mc.cells() == 1, "the Hound tracks from 1.5x as far and has a prisoner cell")
+	mc.st().cz_t = 9999.0
+	mc.st().trader_t = 9999.0
+	var bo: Dictionary = {}
+	for i in range(10):
+		for o in mc.offers(0):
+			if str(o.kind) == "bounty":
+				bo = o
+		if not bo.is_empty():
+			break
+		mc.st().offers.erase("0")
+	ok(not bo.is_empty(), "a bounty contract is on the board")
+	if bo.is_empty():
+		return
+	mc.accept(int(bo.id))
+	var j: Dictionary = mc.job(int(bo.id))
+	g.travel(int(j.wi))
+	var w: Dictionary = g.S.worlds[int(j.wi)]
+	w.warships = []
+	g.S.player = (j.p as Vector2) + Vector2(1800, 0)
+	g.S.hull_id = 0
+	mc.step_bounty(j)
+	ok(not j.get("spawned", false), "an ordinary scanner can't find the target from 1800 m")
+	g.S.hull_id = _hull("hound")
+	mc.step_bounty(j)
+	ok(j.get("spawned", false), "the Hound picks the target up from 1800 m")
+	ok(mc.hud_text().begins_with("BOUNTY"), "the HUD tracks the bounty")
+	var ace: Dictionary = mc.bounty_ship(j)
+	ok(not ace.is_empty(), "the named target is out there")
+	if ace.is_empty():
+		return
+	ace.sh = 0.0
+	cb.player_damage(int(j.wi), ace, 1e6)
+	ok(w.warships.has(ace) and ace.get("disabled", false), "a ship with a prisoner cell disables the target instead of killing it")
+	var pay := float(j.pay)
+	var c0 := float(g.S.credits)
+	g.S.player = ace.p
+	g.pilot.loot(int(j.wi), ace)
+	ok(mc.job(int(bo.id)).is_empty() and is_equal_approx(float(g.S.credits) - c0, roundf(pay * mc.CAPTURE_MULT)) and int(mc.st().captured) == 1, "taken alive: the bounty pays %.1fx" % mc.CAPTURE_MULT)
+	ok(not w.warships.has(ace), "the prisoner leaves with you")
+	w.warships = []
+	g.travel(0)
+	g.S.hull_id = 0
+
+## Strengths live in the stats: no hidden per-ship perks besides the hub.
+func test_role_no_perks():
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if h.has("special"):
+			ok(str(h.special) == "hub", "%s has no hidden perk besides the hub" % h.name)
+	g.S.current = 0
+	g.fleet.c_pr = {}
+	g.S.hull_id = 0
+	var m0: float = g.fleet.damage_mult(0)
+	g.S.hull_id = _hull("tender")
+	ok(is_equal_approx(g.fleet.damage_mult(0), m0), "the fleet-command hull has no hidden drone damage bonus")
+	g.S.hull_id = 0

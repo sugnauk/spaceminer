@@ -143,6 +143,14 @@ func shield(face: String) -> float:
 func evade() -> float:
 	return clampf(1.3 - 0.1 * float(g.db.hull(int(g.S.hull_id)).turn), 0.7, 1.2)
 
+## Low-signature hulls ("stealth" in HULLS: Wraith, Eclipse, Ghostrunner)
+## are seen from closer in: hostile ships and police scanners detect you at
+## this fraction of the usual range.
+const STEALTH_SIGNATURE := 0.55
+
+func signature() -> float:
+	return STEALTH_SIGNATURE if bool(g.db.hull(int(g.S.hull_id)).get("stealth", false)) else 1.0
+
 ## Which face an attacker at `from` hits: "f" if it is ahead of the nose.
 func face_towards(from: Vector2) -> String:
 	var fwd := Vector2.from_angle(float(g.S.get("facing", 0.0)))
@@ -525,7 +533,10 @@ func spring_ambush(wi: int):
 # ------------------------------------------------------------ disable/loot
 
 ## Strip a disabled ship you fly over: credits and parts, then it is scuttled.
+## A bounty target taken by a ship with a prisoner cell is captured instead.
 func loot(wi: int, o: Dictionary):
+	if g.get("merc") != null and g.merc.capture(wi, o):
+		return
 	if g.get("merc") != null:
 		g.merc.board(o)
 	var c: Dictionary = g.combat.cls(str(o.cls))

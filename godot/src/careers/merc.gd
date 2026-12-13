@@ -6,6 +6,10 @@ extends RefCounted
 ##    planet's orbital sites; Rustbanner raiders come for it on the way. It
 ##    must arrive with some hull left.
 ##  * Bounty contracts: a named outlaw ace waits at a planet in the cluster.
+##    Your scanner picks the ace up at TRACK_RANGE times the hull's scan
+##    stat (a Hound, scan 1.5, tracks from half as far again). A disabled
+##    ace taken aboard a ship with a prisoner cell ("cells" in HULLS: the
+##    Hound) is captured alive for CAPTURE_MULT times the bounty.
 ##  * Conflict zones: the Concord and the Vharr fight over a planet now and
 ##    then. Every Vharr ship you finish off there pays a combat bond.
 ##  * Wingmen: hire up to two pilots who fly with you, fight what you fight
@@ -27,6 +31,8 @@ var store_key := "merc"
 const OFFERS := 3
 const ESCORT_PAY := 2400.0
 const BOUNTY_PAY := 3200.0
+const TRACK_RANGE := 1400.0      # times the hull's scan stat
+const CAPTURE_MULT := 1.6        # bounty paid for a live capture
 const BOND := {"small": 300.0, "light": 600.0, "medium": 1100.0, "heavy": 2200.0, "capital": 5000.0}
 const CZ_EVERY := Vector2(420.0, 720.0)
 const CZ_TIME := 600.0
@@ -52,7 +58,7 @@ func connect_bus():
 
 func store_default() -> Dictionary:
 	return {"offers": {}, "jobs": [], "next_id": 1, "cz": {}, "cz_t": 300.0, "trader_t": 60.0, "wing": [], "bonds": 0.0,
-		"escorts": 0, "bounties": 0, "boarded": 0, "raids": 0}
+		"escorts": 0, "bounties": 0, "boarded": 0, "raids": 0, "captured": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -165,13 +171,44 @@ func step_escort(j: Dictionary, dt: float):
 
 # ------------------------------------------------------------------- bounty
 
+## How far your scanner picks up a bounty target: the hull's scan stat.
+func track_range() -> float:
+	return TRACK_RANGE * float(g.db.hull(int(g.S.hull_id)).get("scan", 1.0))
+
+## Prisoner cells on the current hull.
+func cells() -> int:
+	return int(g.db.hull(int(g.S.hull_id)).get("cells", 0))
+
+## The live bounty target of a job on this planet, or {}.
+func bounty_ship(j: Dictionary) -> Dictionary:
+	for o in _w(int(g.S.current)).get("warships", []):
+		if int(o.get("bounty", -1)) == int(j.id):
+			return o
+	return {}
+
+## Taking a disabled bounty target aboard (pilot.loot asks first). Needs a
+## prisoner cell; pays the bounty times CAPTURE_MULT.
+func capture(wi: int, o: Dictionary) -> bool:
+	var id := int(o.get("bounty", -1))
+	if id < 0 or cells() <= 0 or not o.get("disabled", false):
+		return false
+	var j := job(id)
+	if j.is_empty():
+		return false
+	_w(wi).warships.erase(o)
+	j.pay = roundf(float(j.pay) * CAPTURE_MULT)
+	st().captured = int(st().get("captured", 0)) + 1
+	g.combat.alert("%s is in your prisoner cell" % str(j.name), Color("#8fe07a"), false)
+	finish(j, true)
+	return true
+
 func step_bounty(j: Dictionary):
 	var wi := int(j.wi)
 	if wi != int(g.S.current):
 		return
 	var w := _w(wi)
 	if not j.get("spawned", false):
-		if (g.S.player as Vector2).distance_to(j.p) < 1400.0:
+		if (g.S.player as Vector2).distance_to(j.p) < track_range():
 			j.spawned = true
 			var a: Dictionary = g.combat.spawn(wi, "rust", "cruiser" if g.db.rank(wi) > 4 else "corvette", j.p)
 			a.aggro = true
@@ -424,9 +461,24 @@ func step(dt: float):
 		if traders < 2 and not g.law.in_prison():
 			spawn_trader(wi)
 
+## HUD: the bounty you are hunting here, tracked or not.
+func hud_text() -> String:
+	for j in st().jobs:
+		if str(j.kind) != "bounty" or int(j.wi) != int(g.S.current):
+			continue
+		var at: Vector2 = j.p
+		var ace := bounty_ship(j)
+		if not ace.is_empty():
+			at = ace.p
+		var d: float = (g.S.player as Vector2).distance_to(at)
+		if d <= track_range():
+			return "BOUNTY %s TRACKED %d m%s" % [str(j.name).to_upper(), int(d / 10.0), "  DISABLED" if ace.get("disabled", false) else ""]
+		return "BOUNTY %s: search near the marked area" % str(j.name).to_upper()
+	return ""
+
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d  //  combat bonds %s CR  //  ships boarded %d  //  convoys raided %d" % [int(s.escorts), int(s.bounties), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids)]]
+	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds %s CR  //  ships boarded %d  //  convoys raided %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids)]]
 	for j in s.jobs:
 		out.append("Contract: " + describe(j))
 	for wm in s.wing:

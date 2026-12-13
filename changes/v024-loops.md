@@ -1,0 +1,6 @@
+- Scrapjaw: its claws and strip beam pull about four times as much from wrecks and cut hulks far faster. Other ships salvage at half rate, and fighters and scouts can't salvage at all.
+- Harrow: hire up to 4 crew at a station (450 CR each per mission). They board on-foot contracts with you, follow you, take cover and shoot. Press E to revive anyone who goes down.
+- Ghostrunner: police scans never see its 16-cell hidden hold, not even deep scans. Stealth hulls (Wraith, Eclipse, Ghostrunner) are spotted by pirates and police from much closer in.
+- Lifeline: new rescue calls on the Pilot record. Pick up stranded pilots and escape pods and bring them to any station; they pay 50% more in a Lifeline. Injuries from on-foot fights now last until a med bay heals you: at a station, or at once aboard a Lifeline.
+- Hound: its scanner tracks bounty targets from 1.5 times as far. Its prisoner cell disables the target instead of destroying it, and taking them alive pays 1.6 times the bounty.
+- Ship strengths now come from their stats. The Tender's hidden +20% drone damage is gone.

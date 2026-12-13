@@ -53,6 +53,7 @@ const Merc = preload("res://src/careers/merc.gd")
 const Base = preload("res://src/careers/base.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
+const Roles = preload("res://src/careers/roles.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -76,6 +77,7 @@ var merc
 var base
 var personal
 var ground
+var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
 var rocks
 var ship
 var fleet
@@ -259,6 +261,9 @@ func _ready():
 	stores.register(personal)
 	ground = Ground.new(self)
 	stores.register(ground)
+	roles = Roles.new(self)
+	stores.register(roles)
+	roles.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -1086,6 +1091,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	base.step(dt, unload)
 	personal.step(dt)
 	ground.step(dt)
+	roles.step(dt, fuel.at_station())
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)

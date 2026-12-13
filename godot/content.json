@@ -3291,6 +3291,7 @@
    "cool": 1.0,
    "energy": 1.0,
    "gear": "1 prisoner cell, 1 missile rack",
+   "cells": 1,
    "color": "#c8323a",
    "desc": "WarTech twin-boom bounty hunter with a tracking dish and prisoner cell."
   },
@@ -3360,6 +3361,7 @@
    "cool": 1.6,
    "energy": 1.5,
    "gear": "Crew bay with 4 seats for hired crew",
+   "crew": 4,
    "color": "#c8323a",
    "desc": "WarTech x Corvane dropship with a rear ramp and a crew bay."
   },
@@ -3393,6 +3395,7 @@
    "cool": 1.4,
    "energy": 1.25,
    "gear": "Salvage claws",
+   "salvage": 2.0,
    "color": "#d9b13a",
    "desc": "Optimus x Atlas salvager with grabbing claws and a strip beam."
   },
@@ -3460,6 +3463,7 @@
    "cool": 1.4,
    "energy": 1.25,
    "gear": "Med bay heals you on board; rescue stretchers",
+   "medbay": true,
    "color": "#7fe6ff",
    "desc": "Helix medical ship with a med bay and rescue light bars."
   }

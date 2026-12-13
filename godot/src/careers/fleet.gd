@@ -151,9 +151,6 @@ func damage_mult(wi: int) -> float:
 	if g.has_tech("swarm_coord"):
 		m *= 1.15
 	if wi == int(g.S.current):
-		var h: Dictionary = g.db.hull(int(g.S.hull_id))
-		if str(h.get("special", "")) == "command":
-			m *= 1.2
 		m *= 1.0 + float(g.ship.E("aux").get("drone_boost", 0.0))
 		var c := int(g.ship.spec("command"))
 		m *= (1.25 if c >= 3 else (1.1 if c >= 1 else 1.0))

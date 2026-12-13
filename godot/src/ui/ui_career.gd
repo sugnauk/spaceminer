@@ -131,13 +131,15 @@ func build_career(body: VBoxContainer):
 	var cb = g.contraband
 	if cb.total() > 0:
 		body.add_child(ui.header("Contraband"))
-		for where in ["hold", "hidden"]:
+		for where in ["hold", "hidden", "ghost"]:
 			for k in cb.st()[where]:
-				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), "shielded" if where == "hidden" else "open hold"], 8, ui.C_TEXT))
+				var wn: String = {"hidden": "shielded", "ghost": "hidden hold" if cb.hidden_hold_cap() > 0 else "hidden hold, but this ship has none: scans see it"}.get(where, "open hold")
+				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), wn], 8, ui.C_TEXT))
 		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, ui.C_DIM))
 	build_plots(body)
 	build_merc(body)
-	for extra in ["base", "plots", "salvage", "explore", "merc"]:
+	build_roles(body)
+	for extra in ["base", "plots", "salvage", "explore", "merc", "roles"]:
 		var mod = g.get(extra)
 		if mod != null and mod.has_method("career_lines"):
 			var lines: Array = mod.career_lines()
@@ -204,3 +206,21 @@ func build_merc(body: VBoxContainer):
 	body.add_child(ui.hbox([ui.lbl("Wingmen %d/%d  (%s CR a minute each)" % [mc.st().wing.size(), mc.WING_MAX, g.fmt(mc.WING_WAGE)], 8, ui.C_TEXT),
 		ui.btn("Hire: %s CR" % g.fmt(mc.WING_HIRE), func(): mc.hire_wingman(), full or float(g.S.credits) < mc.WING_HIRE, "", 8),
 		ui.btn("Dismiss", func(): mc.dismiss_wingmen(), mc.st().wing.is_empty(), "", 8)]))
+
+## Dropship crew (Harrow) and rescue calls (pay more in a Lifeline).
+func build_roles(body: VBoxContainer):
+	var ui = g.ui
+	var rl = g.roles
+	var wi := int(g.S.current)
+	body.add_child(ui.header("Dropship crew"))
+	body.add_child(ui.wrap_lbl("A ship with a crew bay (the Harrow seats %d) brings hired crew into on-foot contracts. They follow you, take cover and shoot; revive anyone who goes down with E. %s CR each per mission." % [4, g.fmt(rl.SQUAD_FEE)], 8, ui.C_DIM, 620))
+	var lock: String = rl.hire_lock()
+	body.add_child(ui.hbox([ui.lbl("Crew %d/%d" % [rl.squad().size(), rl.seats()], 8, ui.C_TEXT),
+		ui.btn("Hire: %s CR" % g.fmt(rl.SQUAD_FEE), func(): rl.hire(); ui.refresh(), lock != "", lock, 8)]))
+	body.add_child(ui.header("Rescue calls"))
+	body.add_child(ui.wrap_lbl("Pick up stranded pilots and escape pods, then dock at any station to deliver them. A ship with a med bay (the Lifeline) earns %d%% more." % int((rl.LIFELINE_BONUS - 1.0) * 100.0), 8, ui.C_DIM, 620))
+	if g.fuel.at_station():
+		for o in rl.offers(wi):
+			body.add_child(ui.hbox([ui.lbl(rl.describe(o).left(1).to_upper() + rl.describe(o).substr(1), 8, ui.C_TEXT), ui.btn("Accept", func(): rl.accept(int(o.id)); ui.refresh(), false, "", 8)]))
+	else:
+		body.add_child(ui.lbl("Dock at a station to see its rescue calls.", 8, ui.C_DIM))

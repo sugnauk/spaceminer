@@ -444,7 +444,7 @@ func refresh_hud():
 	var ht: String = g.base.hud_text()
 	ui.pilot_lbl.text = pl.hud_line() + ("  WEAPONS FREE" if pl.weapons_free else "") + (("\n" + ht) if ht != "" else "")
 	var lt: Array = []
-	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text()]:
+	for t_ in [g.law.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.roles.hud_text()]:
 		if t_ != "":
 			lt.append(t_)
 	ui.law_lbl.text = "  ".join(lt)

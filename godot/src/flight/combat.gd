@@ -304,6 +304,11 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
 	if hit(wi, t, amt):
+		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
+		if int(t.get("bounty", -1)) >= 0 and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
+			t.hp = 1.0
+			disable(t)
+			return false
 		t.by_player = true
 		if lawful_victim and g.get("law") != null:
 			g.law.report("police_kill" if t.get("police", false) else "murder", wi, t.p, {"victim": str(t.fac)})
@@ -311,11 +316,15 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		return true
 	var c := cls(str(t.cls))
 	if not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < max_hp(str(t.fac), str(t.cls)) * 0.3 and randf() < 0.004 * amt:
-		t.disabled = true
-		t.tid = -1
-		t.sh = 0.0
-		g.notify("%s disabled: fly over it to strip it" % str(c.name), Color("#ffd27a"))
+		disable(t)
 	return false
+
+func disable(t: Dictionary):
+	t.disabled = true
+	t.tid = -1
+	t.sh = 0.0
+	var take: bool = int(t.get("bounty", -1)) >= 0 and g.get("merc") != null and g.merc.cells() > 0
+	g.notify("%s disabled: fly over it to %s" % [str(cls(str(t.cls)).name), "take them prisoner" if take else "strip it"], Color("#ffd27a"))
 
 func enemies_present(wi: int, fac := "you") -> bool:
 	for s in g.S.worlds[wi].get("warships", []):
@@ -638,6 +647,8 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 	# your own ship is fair game when it comes close (site defenders and
 	# ambushers see further and come looking)
 	var sight := 750.0 if s.get("aggro", false) else 500.0
+	if g.get("pilot") != null:
+		sight *= g.pilot.signature()   # low-signature hulls are seen later
 	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
 		if s.p.distance_to(g.S.player) > reach(s) * 0.8:
@@ -831,7 +842,10 @@ func step_wrecks(wi: int, dt: float):
 				if wi == int(g.S.current):
 					g.notify("Recovered %s CR from a lost %s" % [g.fmt(back), cls(str(x.cls)).name], Color("#8fe07a"))
 		elif wi == int(g.S.current) and g.S.player.distance_to(x.p) < 70.0:
-			salvage(wi, x)
+			if g.get("salvage") == null or g.salvage.can_salvage():
+				salvage(wi, x)
+			else:
+				g.salvage.warn_no_gear()
 		elif float(x.t) > 900.0:
 			wrecks.erase(x)
 
@@ -840,6 +854,8 @@ func salvage(wi: int, x: Dictionary):
 	w.wrecks.erase(x)
 	var c := cls(str(x.cls))
 	var mult := 1.5 if has_tech("rust_salvage") else 1.0
+	if g.get("salvage") != null:
+		mult *= g.salvage.rating()   # the Scrapjaw strips far more than other hulls
 	g.earn(float(c.cost) * 0.2 * mult)
 	for i in c.mats:
 		var n := int(round(int(c.mats[i]) * 0.3 * mult))

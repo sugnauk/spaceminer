@@ -12,6 +12,10 @@ extends RefCounted
 ##  * Warship wrecks from fights still salvage on contact (combat.gd); now
 ##    they can also give up a black box or a blueprint.
 ##  * A stripped hulk drifts off; a new one appears in about 40 minutes.
+##  * Salvage rating (ticket #82): hulls with "salvage" in HULLS (the
+##    Scrapjaw's claws and strip beam, 2.0) cut hulks and pull materials and
+##    credits out of wrecks far better. Other ships salvage at half rate, and
+##    ships with almost no hold (under 10: fighters, scouts) can't salvage.
 ##  * Blueprint crafting: gear recipes at the bench need their blueprint.
 ##    New pilots start with a few; old saves keep everything they had.
 ##
@@ -38,6 +42,8 @@ const RARE_CHANCE := 0.04
 const WRECK_BOX := 0.12
 const WRECK_BP := 0.08
 const STARTER_BPS := 4
+const BASIC_RATING := 0.5         # hulls without salvage gear
+const MIN_HOLD := 10              # smaller holds can't salvage at all
 
 var rng := RandomNumberGenerator.new()
 var cut_t := 0.0
@@ -100,6 +106,30 @@ func grant_bp() -> String:
 		nm = str(g.db.eq(str(c.eq[0]), int(c.eq[1])).get("name", nm))
 	g.notify("Blueprint recovered: %s (craft it at the bench)" % nm, Color("#56d8ff"))
 	return str(c.key)
+
+# ------------------------------------------------------------ salvage rating
+
+## How well the current hull salvages: scales wreck yields and cut speed.
+func rating() -> float:
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	if h.has("salvage"):
+		return float(h.salvage)
+	return 0.0 if int(h.get("cargo", 0)) < MIN_HOLD else BASIC_RATING
+
+func can_salvage() -> bool:
+	return rating() > 0.0
+
+## Seconds to cut one component free of a hulk with this hull.
+func cut_time() -> float:
+	return CUT_TIME / maxf(0.1, rating())
+
+var warned := 0.0
+
+## Tell the pilot (now and then) that this hull can't salvage.
+func warn_no_gear():
+	if float(g.time) - warned > 20.0:
+		warned = float(g.time)
+		g.notify("This ship has no room for salvage: fly a ship with a hold (a Scrapjaw is best)", Color("#ffb347"))
 
 # --------------------------------------------------------------- derelicts
 
@@ -182,6 +212,9 @@ func step(dt: float, trigger: bool, docked: bool):
 	if docked and rack_value() > 0.0:
 		sell_rack()
 	var hulk := target_hulk() if trigger and not g.combat.flag_down() else {}
+	if not hulk.is_empty() and not can_salvage():
+		warn_no_gear()
+		hulk = {}
 	if hulk.is_empty():
 		cut_t = maxf(0.0, cut_t - dt)
 		return
@@ -191,7 +224,7 @@ func step(dt: float, trigger: bool, docked: bool):
 	beam_on = true
 	beam_to = hulk.p
 	cut_t += dt
-	if cut_t >= CUT_TIME:
+	if cut_t >= cut_time():
 		cut_t = 0.0
 		strip(hulk)
 
@@ -199,12 +232,12 @@ func draw(dr, wi: int):
 	if beam_on:
 		dr.ci.draw_line(g.S.player, beam_to, Color(0.4, 1.0, 0.6, 0.7), 2.0 / maxf(0.25, g.zoom))
 		var r := 14.0 + 6.0 * sin(g.time * 8.0)
-		dr.ci.draw_arc(beam_to, r, 0, TAU * cut_t / CUT_TIME, 20, Color(0.4, 1.0, 0.6, 0.9), 2.0 / maxf(0.25, g.zoom))
+		dr.ci.draw_arc(beam_to, r, 0, TAU * cut_t / cut_time(), 20, Color(0.4, 1.0, 0.6, 0.9), 2.0 / maxf(0.25, g.zoom))
 	for s in g.universe.sites(wi):
 		if str(s.kind) == "derelict" and dr.visible(s.p, 200) and (g.S.player as Vector2).distance_to(s.p) < 600.0:
 			dr.label(s.p + Vector2(0, 70), "%d COMPONENTS" % components_left(str(s.id)) if components_left(str(s.id)) > 0 else "STRIPPED", Color("#8fe07a"), 8)
 
 func career_lines() -> Array:
 	var s := st()
-	return ["Salvage", "Components stripped %d  //  rare tech %d  //  blueprints %d of %d" % [int(s.stripped), int(s.rare), s.bps.size(), gear_recipes().size()],
+	return ["Salvage", "Salvage rating of this ship: %s" % ("none" if not can_salvage() else "x%.1f" % rating()), "Components stripped %d  //  rare tech %d  //  blueprints %d of %d" % [int(s.stripped), int(s.rare), s.bps.size(), gear_recipes().size()],
 		"In the rack: %s CR of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]
