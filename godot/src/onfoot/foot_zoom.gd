@@ -2,13 +2,17 @@ extends RefCounted
 ## On-foot camera zoom, shared by every walkable scene (exchange, hangar and
 ## ship pads, sales hall, home base, derelicts). The scene keeps its own base
 ## zoom and multiplies it by `level`, so each one stays framed the way it was
-## built and the player only nudges it in or out. The angle never changes
-## (55°, VIEW_DEG in each scene).
+## built and the player only nudges it in or out. The angle never changes:
+## VIEW_DEG below is the one on-foot camera angle every scene reads.
 ##
 ## Input: the flight zoom actions (mouse wheel, or the stick clicks on a pad),
 ## a trackpad or Android pinch (magnify gesture), and on touch a two-finger
 ## pinch or the + / - buttons (src/ui/touch.gd calls step()). The level lasts
 ## for the session, across scenes.
+
+## On-foot camera angle, degrees from straight down (65 in v0.23, 55 in
+## v0.27.1, 42 in v0.37: steeper so you can see what's going on around you).
+const VIEW_DEG := 42.0
 
 const MIN := 0.65               # zoomed out: about half again as much floor
 const MAX := 1.6                # zoomed in: close on your character
