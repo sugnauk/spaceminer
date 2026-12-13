@@ -23,8 +23,20 @@ func _ready():
 	if "--nohud" in OS.get_cmdline_user_args():
 		g.ui.visible = false
 		g.rewards.visible = false
-	await get_tree().create_timer(delay).timeout
 	var args := OS.get_cmdline_user_args()
+	if "--shot-planet" in args:
+		# dev: park the camera over the planet's centre (planet beauty shots)
+		var c: Vector2 = g.rocks.ring(int(g.S.current)).c
+		var off := Vector2.ZERO
+		for i in range(args.size() - 1):
+			if args[i] == "--shot-offset":
+				var xy: PackedStringArray = args[i + 1].split(",")
+				off = Vector2(float(xy[0]), float(xy[1]))
+		g.S.player = c + off
+		g.S.velocity = Vector2.ZERO
+		if g.camera != null:
+			g.camera.position = c + off
+	await get_tree().create_timer(delay).timeout
 	for i in range(args.size() - 1):
 		if args[i] == "--shot-near":
 			# dev: stand at display N inside the exchange (or "door")
