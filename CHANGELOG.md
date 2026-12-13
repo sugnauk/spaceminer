@@ -2,6 +2,35 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.41.0 (2026-12-13)
+
+- Way more armour: 18 full space suits, each a helmet, core and legs you can mix and match across sets. Light, medium and heavy classes, three tiers of each, two makers per tier (Optimus, Rustbanner, Helix, Concord, Umbra, Corvane, Atlas, WarTech, Vharr).
+- Your suit class matters: light suits are quick, heavy suits are slow but carry more and take far more punishment. Every piece adds health, armour and inventory slots, helmets add a shield.
+- Weapons follow your core: light carries 1 drawn weapon and 1 stowed, medium 2 and 1, heavy 3 drawn and 2 more stowed.
+- Backpacks (Runner satchel, Courier sling, Field pack, Mule frame) add inventory slots. A pack needs a core at least as heavy as it is.
+- Personal inventory in the Wristlink Inventory app (I), anywhere, even mid-fight: your suit, loadout, stowed weapons, belt, pouch and the loot you're carrying.
+- Looting is personal: crates and downed enemies on contract sites hold weapons, suit pieces, data chips, power cells, gang tags and more. Search them and take what fits.
+- Bulk cargo (salvage, contraband, crated goods) sits in stacks on sites. Tag a stack and your loader robots walk in from the airlock, pick the crate up and carry it back into your cargo hold.
+- Die on foot and your armour, weapons and pack stay in a body box where you fell. You wake in a basic flight suit with a sidearm. The site stays open so you can go back for it.
+- Back aboard your ship, move loot into the lockers and armour stands yourself. Sell valuables at any station.
+- The IRONHIDE armour shop has a suit catalogue kiosk with every piece and whole sets on show, and the wardrobe mirror now covers legs and backpacks.
+- People in stations walk like people now: they cut diagonally across open floor, round corners in smooth curves, ease in and out of their stride, drift a little faster or slower, turn smoothly and sometimes stop to look around.
+- People keep a little space and no longer walk into or through each other. You can walk straight through a crowd: they step aside, and anyone standing at a display, queue or railing steps back to their place after.
+- Showroom shoppers in the ship sales hall curve round displays and each other instead of sidestepping, slow down to stop and glance about while they browse.
+- Guards, your hired crew and the crewman you rescue on boarding missions ease into their stride, turn smoothly and no longer stand inside one another.
+
+## v0.40.0 (2026-12-13)
+
+- The game is now called Galaxy at Large, with a new voxel stealth logo on the title screen and loading screen.
+- New HD loading screen built from the game's own ships and planets: a Nightjar stealth bomber with fighters on its tail and Concord and Vharr capital ships trading fire over HD worlds. In the game and in the browser, the Vharr beam pulses and sparks fly while it loads.
+- New app icon (the Nightjar over a planet) for Windows, Linux, the browser tab and home-screen shortcuts, with a G badge for small sizes.
+- Existing saves, settings and screenshots carry over unchanged.
+
+## v0.39.0 (2026-12-13)
+
+- Walls have 3D voxel fittings now. Station back walls and mezzanine fronts carry a mix of louvred vents, caged wall lamps, cable runs with a junction box, lit direction signs, copper pipes with a valve wheel, info screens and bolted access panels, each standing proud of a shadowed recess. The game picks one per wall tile, so no two stretches of wall look the same.
+- The hangar deck's tread and grit are toned down so the floor reads cleaner at a distance.
+
 ## v0.38.0 (2026-12-13)
 
 - Hangars have their own floor now: heavy, lighter grey bolted deck plates with a raised diamond tread, sunk seams, tie-down rings, floor grates and oil stains, a yellow-and-black pad edge and a painted walkway line. Ship interiors no longer share the station's plating: their decks are dark grip-mat panels running fore and aft between metal trim strips, with floor lights.

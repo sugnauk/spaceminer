@@ -460,7 +460,8 @@ func build():
 	for k in range(46):
 		var up := k < 8
 		var n := {"p": rand_spot(up), "up": up, "wait": rng.randf_range(0.0, 4.0), "model": "crew" if k % 3 != 0 else "pilot",
-			"slot": BRAND_SLOT + rng.randi() % ZONES.size(), "speed": rng.randf_range(36.0, 58.0), "face": rng.randf() * TAU, "walk": rng.randf() * 10.0}
+			"slot": BRAND_SLOT + rng.randi() % ZONES.size(), "speed": rng.randf_range(36.0, 58.0), "face": rng.randf() * TAU, "walk": rng.randf() * 10.0,
+			"v": Vector2.ZERO, "mv": false, "gaze": rng.randf() * 3.0, "pace": rng.randf() * TAU}
 		n["to"] = rand_spot(up)
 		npcs.append(n)
 	# ships drifting past the windows
@@ -473,7 +474,7 @@ func build():
 func build_mezzanine():
 	var dy := DECK_D * T
 	for x in range(W):
-		add_prop("vx_int_wall_back_window" if x % 3 == 1 else "vx_int_wall_back", Vector2((x + 0.5) * T, -4.5), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, DECK_Z, -4.5)
+		add_prop("vx_int_wall_back_window" if x % 3 == 1 else Vary.tile("vx_int_wall_back", x, 0, 22), Vector2((x + 0.5) * T, -4.5), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, DECK_Z, -4.5)
 	# the makers' lounges: a branded shopfront each
 	var fronts := ["arch", "pillars", "neon", "pillars", "neon", "arch"]
 	for k in range(6):
@@ -488,7 +489,7 @@ func build_mezzanine():
 	for x in range(W):
 		if is_stair(Vector2((x + 0.5) * T, dy)):
 			continue
-		add_prop("vx_int_deck_front", Vector2((x + 0.5) * T, dy + 3.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, 0.0, dy + 3.0)
+		add_prop(Vary.tile("vx_int_deck_front", x, 0, 26), Vector2((x + 0.5) * T, dy + 3.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, 0.0, dy + 3.0)
 		add_prop("vx_int_rail", Vector2((x + 0.5) * T, dy - 2.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, DECK_Z, dy - 2.0)
 	for s in STAIRS:
 		for k in range(int(s[1]) / 2):
@@ -791,8 +792,7 @@ func _process(dt: float):
 	flash = maxf(0.0, flash - dt * 2.0)
 	if not leaving and modal == null and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
-	for n in npcs:
-		step_npc(n, dt)
+	step_npcs(dt)
 	for tr in traffic:
 		tr.x = fposmod(float(tr.x) + float(tr.v) * dt + 400.0, W * T + 800.0) - 400.0
 	for d in displays:
@@ -843,25 +843,106 @@ func walk(dt: float):
 	player.p = p
 	player.walk = float(player.walk) + step.length()
 
-func step_npc(n: Dictionary, dt: float):
+## Shoppers stroll between showroom spots like people: they ease
+## up to speed, curve round displays and each other rather than stepping
+## sideways, slow down to stop, look about while they browse, and step
+## aside when you walk through them.
+func step_npcs(dt: float):
+	var cnt := npcs.size()
+	var ps := PackedVector2Array()
+	ps.resize(cnt)
+	for i in range(cnt):
+		ps[i] = npcs[i].p
+	var sep := PackedVector2Array()
+	sep.resize(cnt)
+	for i in range(cnt):
+		var pa := ps[i]
+		for j in range(i + 1, cnt):
+			var d := ps[j] - pa
+			if absf(d.x) >= 15.0 or absf(d.y) >= 15.0:
+				continue
+			var dl := d.length()
+			var dir: Vector2 = d / dl if dl > 0.01 else Vector2.from_angle(float(i) * 2.4)
+			sep[i] -= dir * (1.0 - dl / 15.0)
+			sep[j] += dir * (1.0 - dl / 15.0)
+			if dl < 11.0:
+				# nobody overlaps: both shuffle half the overlap apart
+				var half := dir * (11.0 - dl) * 0.5
+				if not blocked(pa - half, 4.0):
+					npcs[i].p = pa - half
+				if not blocked(ps[j] + half, 4.0):
+					npcs[j].p = ps[j] + half
+	for i in range(cnt):
+		step_npc(npcs[i], dt, sep[i])
+
+func step_npc(n: Dictionary, dt: float, sep := Vector2.ZERO):
+	var v: Vector2 = n.get("v", Vector2.ZERO)
+	# you walk through people: they step aside by the overlap
+	var pd: Vector2 = n.p - player.p
+	if pd.length() < 13.0 and absf(floor_z(n.p) - floor_z(player.p)) < 4.0:
+		var np: Vector2 = n.p + (pd.normalized() if pd.length() > 0.01 else Vector2.RIGHT) * (13.0 - pd.length())
+		if not blocked(np, 4.0) and not is_stair(np):
+			n.p = np
 	if n.wait > 0.0:
 		n.wait -= dt
+		v = v.move_toward(Vector2.ZERO, 220.0 * dt)
+		n.v = v
+		n.p += v * dt
+		n.walk += v.length() * dt
+		n.mv = v.length() > 6.0
+		# browse: glance around
+		n.gaze = float(n.get("gaze", 0.0)) - dt
+		if float(n.gaze) <= 0.0:
+			n.gaze = rng.randf_range(1.5, 3.5)
+			n.look_a = float(n.face) + rng.randf_range(-1.2, 1.2)
+		if n.has("look_a"):
+			n.face = _turn(float(n.face), float(n.look_a), dt, 2.5)
 		return
 	var d: Vector2 = n.to - n.p
-	if d.length() < 4.0:
+	var dl := d.length()
+	if dl < 4.0:
 		n.wait = rng.randf_range(1.5, 6.0)
 		n.to = rand_spot(n.up)
 		return
-	var v: Vector2 = d.normalized() * n.speed * dt
-	var np: Vector2 = n.p + v
-	if blocked(np, 5.0) or np.distance_to(player.p) < 12.0 or is_stair(np):
-		np = n.p + v.orthogonal()
-		if blocked(np, 5.0) or is_stair(np):
+	n.pace = float(n.get("pace", rng.randf() * TAU)) + dt * 0.35
+	var sp: float = n.speed * (1.0 + 0.12 * sin(float(n.pace))) * clampf(dl / 22.0, 0.3, 1.0)
+	var want: Vector2 = d / dl * sp + sep * sp * 0.9
+	# swerve round you if you're just ahead
+	var tp: Vector2 = player.p - n.p
+	if tp.length() < 30.0 and tp.dot(want) > 0.0:
+		var side := want.orthogonal().normalized()
+		if side.dot(tp) > 0.0:
+			side = -side
+		want += side * sp * (1.0 - tp.length() / 30.0) * 1.2
+	v = v.move_toward(want, 150.0 * dt)
+	var np: Vector2 = n.p + v * dt
+	if blocked(np, 5.0) or is_stair(np):
+		# curve round whatever is in the way: try bending left and right
+		var ok := false
+		for a in [0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+			var vv := v.rotated(a) * 0.85
+			np = n.p + vv * dt
+			if not blocked(np, 5.0) and not is_stair(np):
+				v = vv
+				ok = true
+				break
+		if not ok:
 			n.to = rand_spot(n.up)
+			n.v = Vector2.ZERO
+			n.mv = false
 			return
-	n.face = lerp_angle(float(n.face), v.angle(), minf(1.0, dt * 10.0))
+	n.v = v
+	n.mv = v.length() > 6.0
+	if v.length() > 4.0:
+		n.face = _turn(float(n.face), v.angle(), dt, 7.0)
 	n.p = np
-	n.walk += v.length()
+	n.walk += v.length() * dt
+
+## Ease round toward an angle, never faster than half a turn in a third
+## of a second.
+func _turn(face: float, to: float, dt: float, rate: float) -> float:
+	var dd := angle_difference(face, to)
+	return face + clampf(dd * minf(1.0, dt * rate), -9.0 * dt, 9.0 * dt)
 
 ## Sales reps: wave when you come close, turn to follow you, point at the
 ## ship you're looking at, bow when you buy or rent.
@@ -1052,8 +1133,8 @@ func draw_room(v):
 			continue
 		var mdl := "vx_chr_crew"
 		if n.model == "pilot":
-			mdl = frame("vx_chr_player", n.walk, n.wait <= 0.0)
-		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), char_order(n.p))
+			mdl = frame("vx_chr_player", n.walk, bool(n.get("mv", false)))
+		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, bool(n.get("mv", false))), char_order(n.p))
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")

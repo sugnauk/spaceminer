@@ -27,6 +27,13 @@ const PLANS := {
 	"gear": {"browse": 0.34, "queue": 0.14, "sit": 0.1, "lean": 0.12, "watch": 0.1, "lift": 0.1, "wander": 0.1},
 	"ship": {"browse": 0.3, "queue": 0.14, "sit": 0.08, "lean": 0.1, "watch": 0.18, "lift": 0.1, "wander": 0.1},
 }
+## Walking feel.
+const RADIUS := 5.5             # a person's footprint (wu); two never overlap closer than 2x
+const PLAYER_R := 6.5           # yours: you push people aside by the overlap
+const SPACE := 15.0             # walkers steer to keep about this far from others
+const ACCEL := 150.0            # how fast people speed up, slow down and swerve (wu/s^2)
+const CORNER := 18.0            # how early they turn for the next waypoint (rounds corners)
+const TURN := 7.0               # how fast they turn to face where they go
 const STAY := {"sit": [25.0, 60.0], "browse": [5.0, 12.0], "lean": [10.0, 25.0], "watch": [6.0, 14.0], "queue": [2.5, 5.0], "wander": [1.0, 4.0]}
 
 var room
@@ -85,7 +92,8 @@ func make_npc(f: int) -> Dictionary:
 	return {"id": npcs.size(), "p": Vector2.ZERO, "fl": f, "path": [], "state": "idle", "t": 0.0, "spot": {}, "q": {}, "qi": -1,
 		"face": rng.randf() * TAU, "walk": rng.randf() * 10.0, "speed": rng.randf_range(34.0, 54.0) * (1.15 if style == "guard" else 1.0),
 		"lofs": rng.randf_range(-14.0, 14.0), "style": style, "look": look, "lane": 1, "moving": false, "vis": false,
-		"bot": BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < 0.1 else "", "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT}
+		"bot": BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < 0.1 else "", "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
+		"v": Vector2.ZERO, "sep": Vector2.ZERO, "pause": 0.0, "gaze": 0.0, "home": Vector2.INF, "pace": rng.randf() * TAU}
 
 ## Put someone somewhere to begin with: mostly already busy at a spot, the
 ## rest out on the lanes about to head somewhere.
@@ -100,6 +108,7 @@ func _start(n: Dictionary):
 			s.taken = n
 			n.spot = s
 			n.p = s.p
+			n.home = s.p
 			n.lane = int(s.lane)
 			n.face = float(s.face)
 			n.state = "act"
@@ -141,6 +150,76 @@ func step(dt: float, f: int):
 		elif (i + tick) % 4 == 0:
 			step_npc(n, dt * 4.0)
 			stepped += 1
+	_bump(list)
+
+## Personal space: walkers steer away from anyone close (n.sep, used on
+## their next step) and nobody overlaps. A walker gives way to someone
+## standing or sitting; two walkers both shuffle aside. One pass over the
+## floor's 20 to 40 people, so it's a few hundred distance checks a frame.
+func _bump(list: Array):
+	var cnt := list.size()
+	var ps := PackedVector2Array()
+	var ws := PackedFloat32Array()
+	ps.resize(cnt)
+	ws.resize(cnt)
+	for i in range(cnt):
+		var n: Dictionary = list[i]
+		ps[i] = n.p
+		ws[i] = -1.0 if str(n.state) == "gone" else _pushable(n)
+	var sep := PackedVector2Array()
+	var push := PackedVector2Array()
+	sep.resize(cnt)
+	push.resize(cnt)
+	var sp2 := SPACE * SPACE
+	var mind := RADIUS * 2.0
+	for i in range(cnt):
+		var aw := ws[i]
+		if aw < 0.0:
+			continue
+		var pa := ps[i]
+		for j in range(i + 1, cnt):
+			var bw := ws[j]
+			if bw < 0.0 or aw + bw == 0.0:
+				continue
+			var d := ps[j] - pa
+			if absf(d.x) >= SPACE or absf(d.y) >= SPACE:
+				continue
+			var d2 := d.length_squared()
+			if d2 >= sp2:
+				continue
+			var dl := sqrt(d2)
+			var dir: Vector2 = d / dl if dl > 0.01 else Vector2.from_angle(float(i) * 2.4)
+			# steer: the closer, the stronger
+			var k := 1.0 - dl / SPACE
+			sep[i] -= dir * k
+			sep[j] += dir * k
+			if dl < mind:
+				var ov := (mind - dl) / (aw + bw)
+				push[i] -= dir * ov * aw
+				push[j] += dir * ov * bw
+	for i in range(cnt):
+		var n: Dictionary = list[i]
+		n.sep = sep[i]
+		if push[i] != Vector2.ZERO:
+			_nudge(n, push[i])
+
+## How easily someone is moved when bumped: walkers 1, anyone settled 0
+## (they hold their spot and the walker goes round them). Someone in the
+## last stride to their seat or counter slips in without being shoved.
+func _pushable(n: Dictionary) -> float:
+	if str(n.state) != "walk":
+		return 0.0
+	if n.path.size() == 1 and ((n.path[0] as Vector2) - (n.p as Vector2)).length_squared() < 256.0:
+		return 0.0
+	return 1.0
+
+## Move someone aside, unless that would put them in a wall or a counter.
+func _nudge(n: Dictionary, by: Vector2):
+	if by.length_squared() < 0.0001:
+		return
+	var np: Vector2 = (n.p as Vector2) + by
+	if not room.blocked(np, 4.0):
+		n.p = np
 
 func step_npc(n: Dictionary, dt: float):
 	match str(n.state):
@@ -148,6 +227,9 @@ func step_npc(n: Dictionary, dt: float):
 			_move(n, dt)
 		"act":
 			n.t = float(n.t) - dt
+			_settle(n, dt)
+			if n.has("fa"):
+				n.face = _turn(float(n.face), float(n.fa), dt, 6.0)
 			if not n.q.is_empty():
 				_queue_step(n)
 			elif float(n.t) <= 0.0:
@@ -159,61 +241,148 @@ func step_npc(n: Dictionary, dt: float):
 				_reappear(n)
 		_:
 			n.t = float(n.t) - dt
+			_settle(n, dt)
+			# stood about: glance around now and then
+			n.gaze = float(n.gaze) - dt
+			if float(n.gaze) <= 0.0:
+				n.gaze = rng.randf_range(1.5, 4.0)
+				n["look_a"] = float(n.face) + rng.randf_range(-1.2, 1.2)
+			if n.has("look_a"):
+				n.face = _turn(float(n.face), float(n.look_a), dt, 2.5)
 			if float(n.t) <= 0.0:
 				choose(n)
+	if str(n.state) != "gone":
+		_shove(n)
 	if str(n.bot) != "":
 		var want: Vector2 = n.p - Vector2.from_angle(float(n.face)) * 13.0 + Vector2(0, 5)
 		n.bot_p = (n.bot_p as Vector2).lerp(want, minf(1.0, dt * 3.0))
 
+## You walk through people: anyone you bump steps aside by the overlap
+## (except someone sitting down, who stays put).
+func _shove(n: Dictionary):
+	if room.fl != int(n.fl):
+		return
+	var pl: Vector2 = room.player.p
+	var d: Vector2 = (n.p as Vector2) - pl
+	var mind := RADIUS + PLAYER_R
+	var d2 := d.length_squared()
+	if d2 >= mind * mind or _sitting(n):
+		return
+	var dl := sqrt(d2)
+	var dir: Vector2 = d / dl if dl > 0.01 else Vector2.from_angle(float(n.face) + PI * 0.5)
+	_nudge(n, dir * (mind - dl))
+
+## Ease round toward an angle, never faster than half a turn in a third
+## of a second (so nobody spins on the spot).
+func _turn(face: float, to: float, dt: float, rate: float) -> float:
+	var d := angle_difference(face, to)
+	return face + clampf(d * minf(1.0, dt * rate), -9.0 * dt, 9.0 * dt)
+
+func _sitting(n: Dictionary) -> bool:
+	return str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit"
+
+## Someone standing at a place (a display, a queue, the railing) who got
+## bumped eases back to it.
+func _settle(n: Dictionary, dt: float):
+	var h: Vector2 = n.home
+	if h == Vector2.INF:
+		return
+	var d: Vector2 = h - (n.p as Vector2)
+	if d.length_squared() > 0.25 and (room.player.p as Vector2).distance_to(h) > RADIUS + PLAYER_R + 2.0:
+		n.p = (n.p as Vector2) + d * minf(1.0, dt * 3.0)
+
+## Walk the path like a person: steer at the next waypoint (turning early
+## so corners come out round), ease up to a speed that drifts a little,
+## slow down to arrive, keep space from others and swerve round you.
 func _move(n: Dictionary, dt: float):
+	n.home = Vector2.INF
 	if n.path.is_empty():
 		_arrive(n)
 		return
-	var to: Vector2 = n.path[0]
-	var d: Vector2 = to - n.p
-	var pl: Vector2 = room.player.p
-	# wait for the player when they're right in the way; after a moment,
-	# squeeze past (so nobody waits forever behind someone standing still)
-	if pl.distance_to(n.p) < 16.0 and d.dot(pl - n.p) > 0.0 and room.fl == int(n.fl) and float(n.get("pass", 0.0)) <= 0.0:
-		n.moving = false
-		n["wait"] = float(n.get("wait", 0.0)) + dt
-		if float(n.wait) > 1.5:
-			n["pass"] = 2.0
-			n.wait = 0.0
+	var p: Vector2 = n.p
+	var v: Vector2 = n.v
+	# a pause on the way: slow to a stop and look about
+	if float(n.pause) > 0.0:
+		n.pause = float(n.pause) - dt
+		v = v.move_toward(Vector2.ZERO, ACCEL * 1.5 * dt)
+		n.v = v
+		n.p = p + v * dt
+		n.walk = float(n.walk) + v.length() * dt
+		n.moving = v.length() > 6.0
+		if n.has("look_a"):
+			n.face = _turn(float(n.face), float(n.look_a), dt, 3.0)
 		return
-	if float(n.get("pass", 0.0)) > 0.0:
-		n.pass = float(n.pass) - dt
-	var stp: float = float(n.speed) * dt
+	var to: Vector2 = n.path[0]
+	var d: Vector2 = to - p
+	# round the corner: head for the next point once this one is close
+	if n.path.size() > 1:
+		var nxt: Vector2 = n.path[1]
+		var cr := minf(CORNER, to.distance_to(nxt) * 0.45)
+		if d.length() < maxf(cr, v.length() * dt):
+			n.path.pop_front()
+			if n.path.size() > 1 and rng.randf() < 0.05 and n.q.is_empty():
+				n.pause = rng.randf_range(0.6, 1.8)
+				n["look_a"] = float(n.face) + rng.randf_range(-1.4, 1.4)
+			to = nxt
+			d = to - p
+	var dl := d.length()
+	var last: bool = n.path.size() == 1
+	# pace: a slow drift either side of their own speed
+	n.pace = float(n.pace) + dt * 0.35
+	var sp := float(n.speed) * (1.0 + 0.12 * sin(float(n.pace)))
+	if last:
+		sp *= clampf(dl / 22.0, 0.3, 1.0)
+	var want: Vector2 = (d / dl if dl > 0.01 else Vector2.ZERO) * sp
+	# keep space from others (not on the final stride into a seat or queue)
+	if not (last and dl < 16.0):
+		want += (n.sep as Vector2) * sp * 0.9
+		# swerve round you if you're just ahead
+		if room.fl == int(n.fl):
+			var pd: Vector2 = (room.player.p as Vector2) - p
+			var pl := pd.length()
+			if pl < 30.0 and pl > 0.01 and pd.dot(want) > 0.0:
+				var side := want.orthogonal().normalized()
+				if side.dot(pd) > 0.0:
+					side = -side
+				want += side * sp * (1.0 - pl / 30.0) * 1.2
+	v = v.move_toward(want, ACCEL * dt)
+	var stp := v.length() * dt
 	n.moving = true
-	if d.length() <= stp:
+	if last and dl <= maxf(stp, 1.5):
 		n.p = to
 		n.path.pop_front()
+		v *= 0.5
 	else:
-		n.p = (n.p as Vector2) + d.normalized() * stp
-	if d.length() > 0.5:
-		n.face = lerp_angle(float(n.face), d.angle(), minf(1.0, dt * 10.0))
+		n.p = p + v * dt
+	n.v = v
+	if v.length() > 4.0:
+		n.face = _turn(float(n.face), v.angle(), dt, TURN)
 	n.walk = float(n.walk) + stp
 
 func _arrive(n: Dictionary):
 	n.moving = false
 	var s: Dictionary = n.spot
+	n.v = Vector2.ZERO
+	n.home = n.p
 	if not n.q.is_empty():
 		n.state = "act"
-		n.face = float(n.q.face)
+		n["fa"] = float(n.q.face)
 		n.t = _stay("queue")
 		return
 	if s.is_empty():
 		n.state = "idle"
 		n.t = _stay("wander")
+		n.gaze = rng.randf_range(0.5, 2.0)
 		return
 	if str(s.kind) == "lift":
 		n.state = "gone"
+		n.home = Vector2.INF
 		n.t = rng.randf_range(6.0, 18.0)
 		s.taken = null
 		n.spot = {}
 		return
 	n.state = "act"
-	n.face = float(s.face)
+	n["fa"] = float(s.face)     # turn to the display, table or railing
 	n.t = _stay(str(s.kind))
 
 ## Into a lift (or the sales hall): back out of a random lift later.
@@ -229,6 +398,7 @@ func _reappear(n: Dictionary):
 		return
 	var s: Dictionary = ls[rng.randi() % ls.size()]
 	n.p = s.p
+	n.home = Vector2.INF
 	n.bot_p = n.p
 	n.lane = int(s.lane)
 	n.spot = s
@@ -306,6 +476,7 @@ func _join_queue(n: Dictionary, place: bool) -> bool:
 		n.spot = {}
 		if place:
 			n.p = q.slots[free]
+			n.home = n.p
 			n.lane = int(q.lane)
 			n.face = float(q.face)
 			n.state = "act"
@@ -314,7 +485,7 @@ func _join_queue(n: Dictionary, place: bool) -> bool:
 		else:
 			var pre: Array = n.path.duplicate()
 			var from: Vector2 = pre.back() if not pre.is_empty() else n.p
-			n.path = pre + route(f, int(n.lane), from.x, int(q.lane), (q.slots[free] as Vector2).x, n.lofs) + [q.slots[free]]
+			n.path = pull(f, n.p, pre + route(f, int(n.lane), from.x, int(q.lane), (q.slots[free] as Vector2).x, n.lofs)) + [q.slots[free]]
 			n.state = "walk"
 		return true
 	return false
@@ -334,14 +505,20 @@ func choose(n: Dictionary):
 		if not s.is_empty():
 			s.taken = n
 			n.spot = s
-			n.path = pre + route(f, int(n.lane), from.x, int(s.lane), float(s.dx), n.lofs) + [Vector2(float(s.dx), room.lane_y(f, int(s.lane)) + n.lofs * 0.3)] + s.get("via", []) + [s.p]
+			n.path = pull(f, n.p, pre + route(f, int(n.lane), from.x, int(s.lane), float(s.dx), n.lofs) + [Vector2(float(s.dx), room.lane_y(f, int(s.lane)) + n.lofs * 0.3)]) + s.get("via", []) + [s.p]
 			n.state = "walk"
 			return
 	# wander: stroll to another point on a lane
 	var lane := 1 + rng.randi() % 3 if rng.randf() < 0.75 else 0
 	var x: float = rng.randf_range(5.0, room.floor_w(f) - 3.0) * room.T
 	n.spot = {}
-	n.path = pre + route(f, int(n.lane), from.x, lane, x, n.lofs)
+	var path := pre + route(f, int(n.lane), from.x, lane, x, n.lofs)
+	# end somewhere off the lane's line now and then, where there's room
+	var end: Vector2 = path.back()
+	var off := end + Vector2(0.0, rng.randf_range(-0.4, 0.4) * room.T)
+	if not room.blocked(off, 6.0) and room._stair_k(off) < 0.0:
+		path[path.size() - 1] = off
+	n.path = pull(f, n.p, path)
 	n.lane = lane
 	n.state = "walk"
 
@@ -360,6 +537,74 @@ func _free_spot(f: int, kind: String) -> Dictionary:
 		if str(s.kind) == kind and (s.taken == null or str(s.kind) == "lift"):
 			return s
 	return {}
+
+## Straighten a route: skip any waypoint you can see past, so people cut
+## diagonally across open floor instead of walking the lane grid's right
+## angles. Only drops points (never adds), and only where a person-sized
+## box clears every wall, counter and display on the way.
+func pull(f: int, from: Vector2, pts: Array) -> Array:
+	if pts.size() < 2:
+		return pts
+	var out: Array = []
+	var at := from
+	var i := 0
+	while i < pts.size():
+		var best := i
+		for j in range(pts.size() - 1, i, -1):
+			if clear(f, at, pts[j]):
+				best = j
+				break
+		at = pts[best]
+		out.append(at)
+		i = best + 1
+	return out
+
+var _fsolids := {}
+var _fshops := {}
+
+## Can a person walk straight from a to b on floor f?
+func clear(f: int, a: Vector2, b: Vector2) -> bool:
+	if not _fsolids.has(f):
+		var top: float = room.oy(f) - 50.0
+		var bot: float = room.oy(f) + room.H * room.T + 50.0
+		var l: Array = []
+		for r in room.solids:
+			if r.end.y >= top and r.position.y <= bot:
+				l.append(r)
+		_fsolids[f] = l
+		var sh: Array = []
+		for k in room.keepers:
+			if int(k.fl) == f:
+				sh.append(k.room)
+		_fshops[f] = sh
+	# shops are only entered and left by their front (the route's own
+	# points), never cut across their low side walls
+	var shops: Array = []
+	for r in _fshops[f]:
+		var ia: bool = r.has_point(a)
+		if ia != r.has_point(b):
+			return false
+		if not ia and r.intersects(Rect2(a, Vector2.ZERO).expand(b)):
+			shops.append(r)
+	var box := Rect2(a, Vector2.ZERO).expand(b).grow(8.0)
+	var near: Array = []
+	for r in _fsolids[f]:
+		if box.intersects(r):
+			near.append(r)
+	if near.is_empty() and shops.is_empty():
+		return true
+	var n := int(a.distance_to(b) / 7.0) + 1
+	var hb := Vector2(6.0, 3.6)
+	for k in range(0, n + 1):
+		var q := a.lerp(b, float(k) / n)
+		for r in shops:
+			if r.grow(4.0).has_point(q):
+				return false
+		var qb := Rect2(q - hb, hb * 2.0)
+		for r in near:
+			if qb.intersects(r):
+				return false
+	return true
 
 ## The waypoints from (lane a, x xa) to (lane b, x xb) along the lane graph:
 ## lanes run east-west, aisles cross the atrium, stairs climb to the

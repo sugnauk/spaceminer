@@ -1,0 +1,12 @@
+{
+ "name": "vx_chr_torso_dockhand",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 18,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x"
+}

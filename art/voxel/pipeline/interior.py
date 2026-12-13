@@ -157,6 +157,150 @@ def build_wall_back():
     return m
 
 
+# v0.37 wall details: 3D fittings on the room face of a back wall. The
+# face row (j=0) is cut back round each fitting, so the fitting stands
+# proud of a recess and catches the light like a real object. The game
+# picks one variant per wall tile by position (src/art/vx_vary.gd).
+WALL_FITTINGS = ("vent", "lamp", "cables", "sign", "pipes", "screen", "panel")
+
+
+_RECESS = [True]
+
+
+def _recess(m, x0, x1, z0, z1):
+    """Cut the face row back over x0..x1, z0..z1 into a shadowed recess
+    (the row behind goes dark so whatever stands in it reads as proud).
+    Off on walls whose panels are already set back (the mezzanine front):
+    there the fitting simply stands one voxel proud of the panel."""
+    if not _RECESS[0]:
+        return
+    KI.face_cells(m, x0, x1, z0, z1, 0, 0)
+    KI.face_cells(m, x0, x1, z0, z1, "gunmetal2", j=1)
+
+
+def _wall_fitting(m, L, kind, rnd):
+    X, _Y = K.xy(m)
+    if kind == "vent":
+        # louvred vent: steel frame, slats over a dark duct
+        _recess(m, -5, 5, 7, 14)
+        KI.face_cells(m, -5, 5, 7, 14, "dark", j=1)
+        KI.face_cells(m, -5, 5, 7, 8, "steel2")
+        KI.face_cells(m, -5, 5, 13, 14, "steel2")
+        KI.face_cells(m, -5, -5, 7, 14, "steel2")
+        KI.face_cells(m, 4, 4, 7, 14, "steel2")
+        for z in (9, 11):
+            KI.face_cells(m, -4, 3, z, z + 1, "steel")
+        KI.face_cells(m, -3, 2, 15, 16, "stencil")                       # label
+    elif kind == "lamp":
+        # caged wall lamp over a recess, warm glow spilling below
+        _recess(m, -3, 2, 10, 17)
+        KI.face_cells(m, -2, 1, 11, 16, "gunmetal")
+        KI.face_cells(m, -1, 0, 12, 15, "lamp_white")
+        KI.face_cells(m, -2, -2, 12, 15, "steel")
+        KI.face_cells(m, 1, 1, 12, 15, "steel")
+        KI.face_cells(m, -2, 1, 16, 17, "steel2")
+        KI.face_cells(m, -1, 0, 9, 10, "window_dim")
+        L.add(m, -0.5, -1.5, 13, "lamp_white")
+    elif kind == "cables":
+        # junction box, thick cable bundles from the floor duct to the
+        # header, clips, a loop hanging loose
+        _recess(m, -6, 6, 6, 18)
+        for x, mat in ((-5, "steel2"), (-4, "teal"), (3, "war_red"), (4, "corv_gold")):
+            KI.face_cells(m, x, x, 3, 18, mat)
+        KI.face_cells(m, -3, 2, 8, 13, "gunmetal")
+        KI.face_cells(m, -3, 2, 12, 13, "hazard")
+        KI.face_cells(m, -1, 0, 10, 11, "lamp_green")
+        KI.face_cells(m, 1, 1, 10, 11, "lamp_red")
+        KI.face_cells(m, -4, -3, 10, 11, "teal")                          # feeds into the box
+        KI.face_cells(m, 2, 3, 9, 10, "war_red")
+        for z in (5, 15):
+            KI.face_cells(m, -5, -4, z, z + 1, "steel")                  # clips
+            KI.face_cells(m, 3, 4, z, z + 1, "steel")
+        for (x, z) in ((-2, 7), (-1, 6), (0, 6), (1, 7)):
+            KI.face_cells(m, x, x, z, z + 1, "corv_gold")                 # loose loop
+        L.add(m, -0.5, -1.5, 10, "lamp_green")
+    elif kind == "sign":
+        # a lit direction sign: dark plate, steel frame, glyph and arrow
+        _recess(m, -6, 6, 11, 18)
+        KI.face_cells(m, -5, 5, 12, 17, "gunmetal2")
+        KI.face_cells(m, -5, 5, 12, 13, "steel")
+        KI.face_cells(m, -5, 5, 16, 17, "steel")
+        glow = rnd.choice(("cyan", "lamp_amber", "teal_glow"))
+        for (x, z) in ((-4, 14), (-3, 15), (-3, 13), (-2, 14), (-3, 14)):
+            KI.face_cells(m, x, x, z, z + 1, glow)                        # arrow
+        for x in range(0, 5):
+            if rnd.random() < 0.75:
+                KI.face_cells(m, x, x, 15, 16, "stencil")
+            if rnd.random() < 0.6:
+                KI.face_cells(m, x, x, 13, 14, "stencil")
+        L.add(m, -3.5, -1.5, 14, glow)
+    elif kind == "pipes":
+        # two copper service pipes floor to header, steel brackets, a
+        # cross-over with a red valve wheel and a gauge
+        _recess(m, -6, 6, 6, 18)
+        for x in (-4, 2):
+            KI.face_cells(m, x, x + 1, 3, 18, "copper")
+            KI.face_cells(m, x + 1, x + 1, 3, 18, "rust")
+            for z in (5, 15):
+                KI.face_cells(m, x - 1, x + 2, z, z + 1, "steel2")
+        KI.face_cells(m, -2, 1, 10, 12, "copper")
+        for (x, z) in ((-1, 12), (-2, 13), (0, 13), (-1, 14), (-1, 13)):
+            KI.face_cells(m, x, x, z, z + 1, "war_red" if (x, z) != (-1, 13) else "steel")
+        KI.face_cells(m, 4, 5, 7, 9, "ivory")                             # gauge
+        KI.face_cells(m, 4, 4, 8, 9, "dark")
+    elif kind == "screen":
+        # an info screen: bezel, rows of glowing text, a status light
+        _recess(m, -5, 5, 9, 18)
+        KI.face_cells(m, -5, 5, 10, 17, "gunmetal")
+        KI.face_cells(m, -4, 4, 11, 16, "corv_navy2")
+        for z in (12, 14, 15):
+            for x in range(-4, 5):
+                if rnd.random() < 0.65:
+                    KI.face_cells(m, x, x, z, z + 1, "cyan_dim" if z != 15 else "cyan")
+        KI.face_cells(m, 4, 4, 10, 11, "lamp_green")
+        L.add(m, 0.5, -1.5, 14, "cyan")
+    elif kind == "panel":
+        # a bolted access panel, one corner sprung, with a hazard stripe
+        _recess(m, -5, 4, 6, 16)
+        KI.face_cells(m, -4, 3, 7, 15, "white2")
+        for (x, z) in ((-4, 7), (3, 7), (-4, 14), (3, 14)):
+            KI.face_cells(m, x, x, z, z + 1, "steel")
+        KI.face_cells(m, -4, 3, 9, 10, "hazard")
+        KI.face_cells(m, 2, 3, 13, 15, 0, 0)                              # sprung corner
+        KI.face_cells(m, 2, 3, 13, 15, "dark", j=1)
+
+
+def build_wall_back_fitted(kind, seed):
+    def b():
+        m = V.Model(16, 4, 24)
+        L = KL.Lights()
+        _wall_back(m, L)
+        _insets(m, [(-5, -1, 7, 12), (1, 5, 7, 12), (-5, -1, 13, 17), (1, 5, 13, 17)])
+        # fill the insets back in under the fitting so it has a clean wall
+        KI.face_cells(m, -6, 6, 6, 18, "white")
+        _wall_fitting(m, L, kind, random.Random(seed))
+        L.finish(m, beacon=False)
+        return m
+    b.__doc__ = "Back wall with a %s fitting (v0.37)." % kind
+    return b
+
+
+def build_deck_front_fitted(kind, seed):
+    def b():
+        m = build_deck_front()
+        L = KL.Lights()
+        _RECESS[0] = False
+        try:
+            _wall_fitting(m, L, kind, random.Random(seed))
+        finally:
+            _RECESS[0] = True
+        for (x, y, z) in L.pts:
+            m.anchor("lights", x, y)
+        return m
+    b.__doc__ = "Mezzanine front with a %s fitting (v0.37)." % kind
+    return b
+
+
 def build_wall_back_window():
     m = V.Model(16, 4, 24)
     L = KL.Lights()
@@ -1720,10 +1864,14 @@ MODELS["vx_int_floor_line_corner"] = KR.floor_tile(build_floor_line_corner, 6)
 MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7, plates=8)
 MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8, chip=0.0, bump=0.0, dapple=0.2)
 MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9, plates=8)
+for _k, _f in enumerate(WALL_FITTINGS):
+    MODELS["vx_int_wall_back_v%d" % (_k + 2)] = build_wall_back_fitted(_f, 70 + _k)
+    MODELS["vx_int_deck_front_v%d" % (_k + 2)] = KR.wrap(build_deck_front_fitted(_f, 80 + _k), seed=90 + _k, grow_by=0,
+                                                         chip=0.0, bump=0.0, dapple=0.1, south=0.25, light=0.0)
 # walls: chipped edges and a weathered, dappled room-facing (-y) side
-for _k, _n in enumerate(("vx_int_wall_back", "vx_int_wall_back_window", "vx_int_wall_back_door", "vx_int_wall_side",
+for _k, _n in enumerate(["vx_int_wall_back_v%d" % (_q + 2) for _q in range(len(WALL_FITTINGS))] + ["vx_int_wall_back", "vx_int_wall_back_window", "vx_int_wall_back_door", "vx_int_wall_side",
                          "vx_int_wall_corner", "vx_int_wall_corner_low", "vx_int_wall_front", "vx_int_wall_low",
-                         "vx_int_wall_low_side")):
+                         "vx_int_wall_low_side"]):
     MODELS[_n] = KR.wrap(MODELS[_n], seed=50 + _k, grow_by=0, chip=0.0, bump=0.0, dapple=0.12, south=0.3, light=0.0)
 # the small potted plant and crate stack: rough pots, worn crates
 MODELS["vx_int_plant"] = KR.wrap(build_plant, seed=61, grow_by=0, chip=0.03, bump=0.0, dapple=0.15, south=0.35, light=0.2)
@@ -1751,7 +1899,8 @@ def whiten(build, extra=None):
 for _n in ["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] + ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
            "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
            "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
-           "vx_int_ringlight"]:
+           "vx_int_ringlight"] + ["vx_int_%s_v%d" % (_w, _q + 2) for _q in range(len(WALL_FITTINGS))
+                                  for _w in ("wall_back", "deck_front")]:
     MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white", "umbra_black": "ivory2", "steel": "ivory",
                                       "ore_grey": "ivory2", "rust2": "white2", "corv_navy2": "ivory2",
                                       "floor": "white2", "floor2": "white", "floor3": "white2"} if "floor" in _n

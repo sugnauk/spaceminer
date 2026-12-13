@@ -321,7 +321,7 @@ func build():
 		if not tiles.has(q + Vector2i(0, -1)):
 			# the outer wall has windows onto space; inner walls are lower
 			var inner := tiles.has(q + Vector2i(0, -3)) or tiles.has(q + Vector2i(0, -2))
-			var nm := "vx_int_hull_ew" if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else "vx_int_wall_back")
+			var nm := "vx_int_hull_ew" if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else Vary.tile("vx_int_wall_back", q.x, q.y, 23))
 			if not (room_by_id[int(tiles[q])].rect as Rect2i).has_point(q):
 				nm = "vx_int_wall_low"         # doorways and corridor arms stay low
 			walls.append([nm, c + Vector2(0, -T * 0.5 - (1.0 if inner else 4.5)), c.y - T * 0.5 - 2.0])

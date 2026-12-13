@@ -254,6 +254,8 @@ func accept(id: String) -> bool:
 	return false
 
 func abandon():
+	if g.get("loadout") != null:
+		g.loadout.drop_boxes(str(active().get("id", "")))
 	st().active = {}
 
 ## Called by the derelict scene when the objective is done and you've left.
@@ -268,6 +270,8 @@ func complete(loot_note := "") -> float:
 	if bool(m.illegal):
 		s.done_illegal = int(s.done_illegal) + 1
 	g.pilot.st().sites_cleared = int(g.pilot.st().get("sites_cleared", 0)) + 1
+	if g.get("loadout") != null:
+		g.loadout.drop_boxes(str(m.get("id", "")))
 	s.active = {}
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
 	g.notify("Contract complete: +%s CR%s" % [g.fmt(pay), loot_note], Color("#8fe07a"))
@@ -330,11 +334,14 @@ func hud_text() -> String:
 	var m := active()
 	if m.is_empty():
 		return ""
+	var bx := ""
+	if g.get("loadout") != null and not g.loadout.boxes_for(str(m.get("id", ""))).is_empty():
+		bx = " · your body box is there"
 	if m.has("site_key"):
-		return "Contract: %s · land at %s" % [str(m.name), place_name(m)]
+		return "Contract: %s · land at %s" % [str(m.name), place_name(m) + bx]
 	if int(g.S.current) != int(m.wi):
-		return "Contract: %s · travel to %s" % [str(m.name), place_name(m)]
-	return "Contract: %s · %d m" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0)]
+		return "Contract: %s · travel to %s%s" % [str(m.name), place_name(m), bx]
+	return "Contract: %s · %d m%s" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0), bx]
 
 func draw_voxel(v, wi: int):
 	var m := active()

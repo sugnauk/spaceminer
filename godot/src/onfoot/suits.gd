@@ -1,0 +1,156 @@
+extends RefCounted
+## Modular space suits (v0.35): helmet, torso and legs pieces you mix and
+## match across sets, plus backpacks. Static catalogue and stats; what you
+## own and wear lives in personal.gd (look/owned) and loadout.gd.
+##
+## Classes: 0 light, 1 medium, 2 heavy. Each class has three tiers, and
+## each tier two makers' sets (18 sets, 54 pieces). Your TORSO's class is
+## your suit class, which sets:
+##   * weapons: EQUIP drawn in the loadout (keys 1-3) and STOW more carried
+##     in the inventory (light 1 + 1, medium 2 + 1, heavy 3 + 2);
+##   * the backpacks you can wear (a pack's class can't be above the torso's).
+## Every piece adds armour (damage cut), health and inventory slots, and
+## heavier pieces slow you down: speed is set by the weight of all pieces.
+## Helmets add the recharging shield.
+##
+## Piece keys are the set key in each slot (look.helmet = "marine" is the
+## Marine helmet), so models are vx_chr_helmet_<set>, vx_chr_torso_<set>,
+## vx_chr_legs_<set>_<pose> and vx_chr_pack_<pack> (art/voxel/pipeline/
+## suits.py builds them; keep SETS in step with it).
+
+const CLASS_NAMES := ["Light", "Medium", "Heavy"]
+const CLASS_COL := ["#7fd8ff", "#ffcf4a", "#ff7a4a"]
+const TIER_NAMES := ["", "Mk I", "Mk II", "Mk III"]
+const EQUIP := [1, 2, 3]
+const STOW := [1, 1, 2]
+const SLOTS := ["helmet", "torso", "legs"]
+
+## Per class, per slot (helmet, torso, legs): health, damage cut, pockets
+## (inventory slots), price before the tier multiplier.
+const HP := [[5.0, 12.0, 6.0], [10.0, 26.0, 14.0], [16.0, 44.0, 24.0]]
+const CUT := [[0.02, 0.05, 0.03], [0.04, 0.10, 0.06], [0.06, 0.16, 0.10]]
+const POCKETS := [[0, 4, 2], [0, 6, 3], [0, 8, 4]]
+const PRICE := [[250.0, 500.0, 350.0], [600.0, 1400.0, 900.0], [1200.0, 3000.0, 1900.0]]
+const SHIELD := [15.0, 30.0, 45.0]
+const TIER_MULT := [1.0, 1.0, 1.25, 1.5]
+const TIER_PRICE := [1.0, 1.0, 2.4, 5.5]
+## Speed: each piece weighs class x its slot's share; 1.06 at none,
+## about 0.93 in a full medium suit, 0.80 in a full heavy one.
+const WEIGHT := {"helmet": 0.3, "torso": 1.0, "legs": 0.7, "pack": 0.3}
+const SPEED_BASE := 1.06
+const SPEED_PER := 0.065
+## The flight suit's own pockets when no armour is worn on torso / legs.
+const BASE_POCKETS := 4
+
+## Sets: key -> {name, maker, cls, tier, desc}.
+const SETS := {
+	"dockhand": {"name": "Dockhand", "maker": "Optimus", "cls": 0, "tier": 1, "desc": "Hi-vis work suit for cargo decks."},
+	"scav": {"name": "Scav rig", "maker": "Rustbanner", "cls": 0, "tier": 1, "desc": "Patched-together scavenger kit."},
+	"wisp": {"name": "Wisp", "maker": "Helix", "cls": 0, "tier": 2, "desc": "Sleek runner's suit with a glass dome."},
+	"courier": {"name": "Courier", "maker": "Concord", "cls": 0, "tier": 2, "desc": "Clean white courier suit with gold trim."},
+	"shade": {"name": "Shade", "maker": "Umbra", "cls": 0, "tier": 3, "desc": "Black stealth weave with violet seams."},
+	"kestrel": {"name": "Kestrel", "maker": "Corvane", "cls": 0, "tier": 3, "desc": "Ranger's suit with twin optics and a relay mast."},
+	"brace": {"name": "Brace", "maker": "Atlas", "cls": 1, "tier": 1, "desc": "Industrial plate for rough work."},
+	"scrapmail": {"name": "Scrapmail", "maker": "Rustbanner", "cls": 1, "tier": 1, "desc": "Rust-red plates riveted over mesh."},
+	"marine": {"name": "Marine", "maker": "WarTech", "cls": 1, "tier": 2, "desc": "Standard boarding armour with a T-visor."},
+	"warden": {"name": "Warden", "maker": "Concord", "cls": 1, "tier": 2, "desc": "Security plate in ivory and teal."},
+	"talon": {"name": "Talon", "maker": "Vharr", "cls": 1, "tier": 3, "desc": "Spined Vharr hunting armour."},
+	"vector": {"name": "Vector", "maker": "Helix", "cls": 1, "tier": 3, "desc": "Finned assault suit with glowing seams."},
+	"bulwark": {"name": "Bulwark", "maker": "Atlas", "cls": 2, "tier": 1, "desc": "Slab-sided heavy plate."},
+	"slagplate": {"name": "Slagplate", "maker": "Rustbanner", "cls": 2, "tier": 1, "desc": "Furnace-scarred plate, riveted thick."},
+	"bastion": {"name": "Bastion", "maker": "WarTech", "cls": 2, "tier": 2, "desc": "Breaching armour with a power pack."},
+	"aegis": {"name": "Aegis", "maker": "Concord", "cls": 2, "tier": 2, "desc": "Ceremonial heavy plate, gold-edged."},
+	"colossus": {"name": "Colossus", "maker": "Optimus", "cls": 2, "tier": 3, "desc": "Walking bulkhead in iron and yellow."},
+	"carapace": {"name": "Hive carapace", "maker": "Vharr", "cls": 2, "tier": 3, "desc": "Horned Vharr war shell."},
+}
+const SET_ORDER := ["dockhand", "scav", "wisp", "courier", "shade", "kestrel", "brace", "scrapmail", "marine", "warden",
+	"talon", "vector", "bulwark", "slagplate", "bastion", "aegis", "colossus", "carapace"]
+
+## Backpacks: key -> {name, cls, slots, price}.
+const PACKS := {
+	"satchel": {"name": "Runner satchel", "cls": 0, "slots": 6, "price": 400.0},
+	"sling": {"name": "Courier sling", "cls": 0, "slots": 8, "price": 1100.0},
+	"fieldpack": {"name": "Field pack", "cls": 1, "slots": 10, "price": 1800.0},
+	"mule": {"name": "Mule frame", "cls": 2, "slots": 16, "price": 4200.0},
+}
+const PACK_ORDER := ["satchel", "sling", "fieldpack", "mule"]
+
+## Older armour (before v0.35) keeps working as torso / helmet pieces with
+## a class: key -> class.
+const LEGACY_TORSO := {"light": 0, "medium": 1, "heavy": 2, "stealth": 0}
+const LEGACY_HELMET := {"visor": 0, "dome": 0, "combat": 1, "bounty": 1, "relic": 2}
+
+## Who wears what on the ground (loot drops): foe kind -> sets by tier band.
+const FOE_SETS := {
+	"bandit": ["scav", "dockhand", "scrapmail", "slagplate"],
+	"rust": ["scav", "scrapmail", "slagplate", "brace"],
+	"guard": ["warden", "marine", "bastion", "aegis", "courier"],
+	"husk": [],
+}
+
+static func is_set(key: String) -> bool:
+	return SETS.has(key)
+
+static func is_pack(key: String) -> bool:
+	return PACKS.has(key)
+
+static func slot_index(slot: String) -> int:
+	return SLOTS.find(slot)
+
+## A suit piece's stats: {name, cls, tier, hp, cut, pockets, shield, price}.
+## {} for keys that aren't suit pieces.
+static func piece(slot: String, key: String) -> Dictionary:
+	if slot == "pack":
+		if not PACKS.has(key):
+			return {}
+		var pk: Dictionary = PACKS[key]
+		return {"name": str(pk.name), "cls": int(pk.cls), "tier": 1, "hp": 0.0, "cut": 0.0, "pockets": int(pk.slots), "shield": 0.0,
+			"price": float(pk.price), "set": "", "slot": "pack"}
+	if not SETS.has(key):
+		return {}
+	var si := slot_index(slot)
+	if si < 0:
+		return {}
+	var s: Dictionary = SETS[key]
+	var c := int(s.cls)
+	var t := int(s.tier)
+	var noun: String = {"helmet": "helmet", "torso": "core", "legs": "legs"}[slot]
+	return {"name": "%s %s %s" % [str(s.name), noun, TIER_NAMES[t]], "cls": c, "tier": t,
+		"hp": float(HP[c][si]) * float(TIER_MULT[t]), "cut": float(CUT[c][si]) * float(TIER_MULT[t]),
+		"pockets": int(POCKETS[c][si]) + (t - 1) * (1 if si > 0 else 0),
+		"shield": (float(SHIELD[c]) * float(TIER_MULT[t])) if slot == "helmet" else 0.0,
+		"price": round(float(PRICE[c][si]) * float(TIER_PRICE[t]) / 10.0) * 10.0, "set": key, "slot": slot}
+
+## Price of a whole set (helmet, core and legs), 10% off as a bundle.
+static func set_price(key: String) -> float:
+	var t := 0.0
+	for sl in SLOTS:
+		t += float(piece(sl, key).price)
+	return round(t * 0.9 / 10.0) * 10.0
+
+## One-line stats for a piece: "Medium · +26 health · 10% armour · 6 slots".
+static func piece_text(slot: String, key: String) -> String:
+	var p := piece(slot, key)
+	if p.is_empty():
+		return ""
+	var parts: Array = [CLASS_NAMES[int(p.cls)]]
+	if float(p.hp) > 0.0:
+		parts.append("+%d health" % int(round(float(p.hp))))
+	if float(p.cut) > 0.0:
+		parts.append("%d%% armour" % int(round(float(p.cut) * 100.0)))
+	if float(p.shield) > 0.0:
+		parts.append("shield %d" % int(p.shield))
+	if int(p.pockets) > 0:
+		parts.append("+%d slots" % int(p.pockets))
+	if slot == "torso":
+		parts.append("%d + %d weapons" % [EQUIP[int(p.cls)], STOW[int(p.cls)]])
+	return " · ".join(parts)
+
+## Sets a foe kind might wear at a mission tier (empty for husks).
+static func foe_sets(foe: String, tier: int) -> Array:
+	var pool: Array = FOE_SETS.get(foe, [])
+	var out: Array = []
+	for k in pool:
+		if int(SETS[k].tier) <= clampi(1 + tier / 2, 1, 3):
+			out.append(k)
+	return out

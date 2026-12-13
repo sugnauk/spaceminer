@@ -1,4 +1,4 @@
-# Working on Beltbreaker
+# Working on Galaxy at Large
 
 Several people and Claude threads work on the game at once. The ticket board keeps that from colliding.
 

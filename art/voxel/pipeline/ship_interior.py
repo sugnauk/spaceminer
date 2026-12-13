@@ -707,7 +707,7 @@ KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=
                       matte=False)
 # v0.37 hangar decks: their own heavy plate (_hangar_deck), roughened
 # lightly; the variants are other plain plates and features
-_HDECK = dict(chip=0.01, bump=0.0, dapple=0.12, grit=0.008, light=0.3, matte=False)
+_HDECK = dict(chip=0.01, bump=0.0, dapple=0.06, grit=0.004, light=0.3, matte=False)
 
 
 def _hd(build, seed):

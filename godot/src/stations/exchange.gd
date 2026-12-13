@@ -442,7 +442,7 @@ func build_floor(f: int):
 			add_static(Vary.tile(nm, x, y, f), p, HALL_SLOT, 0.0 if nm != "vx_int_floor_hazard" else PI, lz, ord)
 	# ---- back wall: windows onto space behind the mezzanine shops
 	for x in range(w):
-		add_prop("vx_int_wall_back_window" if x % 4 == 1 else "vx_int_wall_back", Vector2((x + 0.5) * T, o - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
+		add_prop("vx_int_wall_back_window" if x % 4 == 1 else Vary.tile("vx_int_wall_back", x, int(o), 21), Vector2((x + 0.5) * T, o - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	# ---- mezzanine edge: facade (service bays in it), railing, stairs
 	var bays: Array = fd.get("bays", [])
 	for x in range(w):
@@ -454,7 +454,7 @@ func build_floor(f: int):
 			if x >= int(bx) and x < int(bx) + 6:
 				in_bay = true
 		if not in_bay:
-			var fm := "vx_int_deck_front"
+			var fm: String = Vary.tile("vx_int_deck_front", x, f, 25)
 			if x % 7 == 3 and x > 10:
 				fm = "vx_int_wall_back_door"
 			elif x % 7 == 5 and x > 10:
@@ -826,6 +826,11 @@ func build_shop(z: int):
 			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			continue
+		if str(it.kind) == "suitshop":
+			add_prop("vx_int_terminal", p, slot, 0.0, Vector2(14, 8), fz)
+			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+			add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, lane, p.x + 11)
+			continue
 		add_display(p, it, z, "pedestal", 9.0, 18.0 if big else 0.0, true, Vector2(16, 12))
 		add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, lane, p.x + 11)
 
@@ -1093,6 +1098,9 @@ func interact():
 	var kind := str(d.item.kind)
 	if kind == "wardrobe":
 		open_modal(CharPanels.Wardrobe.new(g, self))
+		return
+	if kind == "suitshop":
+		open_modal(CharPanels.SuitShop.new(g, self, str(d.item.key)))
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))

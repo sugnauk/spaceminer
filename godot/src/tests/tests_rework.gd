@@ -1045,7 +1045,7 @@ func test_personal():
 	ok(int(p.look().suit_col) != c0, "suit colour cycles at the mirror")
 	ok(p.buy_gun("smg") and p.st().guns.size() >= 2, "guns can be bought")
 	p.add_gun("energy", 3)
-	ok(p.gun_name(p.st().guns.back()).to_lower().contains("relic"), "loot guns carry a rarity")
+	ok((p.st().guns + g.loadout.stowed() + g.gear.rack()).any(func(gd): return p.gun_name(gd).to_lower().contains("relic")), "loot guns carry a rarity")
 
 ## On-foot contracts: offers, the back room lock, boarding a derelict,
 ## fighting, loot, finishing; illegal jobs give a crimestat and dying with
@@ -1092,7 +1092,9 @@ func test_ground():
 	if not room.crates.is_empty():
 		var cr0 := float(g.S.credits)
 		room.open_crate(room.crates[0])
+		g.loadout.take_all(room.crates[0].items)
 		ok(float(g.S.credits) > cr0, "loot crates hold credits and gear")
+		room.close_loot()
 	for en in room.enemies:
 		en.dead = true
 	room.check_objective()
@@ -1682,6 +1684,8 @@ func test_inventory():
 	g.ship.compute()
 	var p = g.personal
 	g.S.credits = 100000.0
+	p.grant("torso", "medium")
+	p.wear("torso", "medium")         # v0.35: a medium core draws two weapons
 	p.buy_gun("smg")
 	ok(p.st().guns.size() == 2 and gr.gun_to_ship(1) and gr.rack().size() == 1 and p.st().guns.size() == 1, "a weapon can be hung on the weapon wall")
 	ok(not gr.gun_to_ship(0), "your last weapon stays on you")
@@ -2441,22 +2445,62 @@ func test_crowds():
 			vis += 1
 	cr.draw(room.vox, 1)
 	ok(cr.drawn == vis and cr.drawn < cr.floors[1].size() and cr.stepped < cr.floors[1].size(), "only people on screen are drawn (%d) and fully stepped (%d of %d)" % [cr.drawn, cr.stepped, cr.floors[1].size()])
-	# people wait rather than walk through you
+	# people steer round you, and you push through a crowd
 	var w: Dictionary = {}
 	for n in cr.floors[1]:
-		if str(n.state) == "walk" and not n.path.is_empty() and (n.path[0] as Vector2).distance_to(n.p) > 20.0:
+		if str(n.state) == "walk" and not n.path.is_empty() and (n.path[0] as Vector2).distance_to(n.p) > 40.0:
 			w = n
 			break
 	if not w.is_empty():
-		room.player.p = (w.p as Vector2) + ((w.path[0] as Vector2) - (w.p as Vector2)).normalized() * 10.0
+		room.player.p = (w.p as Vector2) + ((w.path[0] as Vector2) - (w.p as Vector2)).normalized() * 24.0
 		var p0: Vector2 = w.p
-		w["pass"] = 0.0
-		w["wait"] = 0.0
-		cr.step_npc(w, 0.2)
-		ok((w.p as Vector2) == p0, "people stop rather than walk through you")
-		for i in range(12):
-			cr.step_npc(w, 0.2)
-		ok((w.p as Vector2) != p0, "and squeeze past if you stand still")
+		var closest := INF
+		for i in range(40):
+			cr.step_npc(w, 0.05)
+			closest = minf(closest, (w.p as Vector2).distance_to(room.player.p))
+		ok(closest >= cr.RADIUS + cr.PLAYER_R - 0.5, "people don't walk through you (closest %.1f)" % closest)
+		ok((w.p as Vector2).distance_to(p0) > 20.0, "they swerve round you and carry on")
+	var st: Dictionary = {}
+	for n in cr.floors[1]:
+		if str(n.state) == "act" and n.q.is_empty() and not cr._sitting(n) and (n.home as Vector2) != Vector2.INF:
+			st = n
+			break
+	if not st.is_empty():
+		var h: Vector2 = st.home
+		room.player.p = h + Vector2(3, 0)
+		cr.step_npc(st, 0.05)
+		var pushed: float = (st.p as Vector2).distance_to(h)
+		room.player.p = h + Vector2(200, 0)
+		for i in range(40):
+			cr.step_npc(st, 0.05)
+		ok(pushed > 2.0 and (st.p as Vector2).distance_to(h) < 1.0, "you push people aside (%.1f) and they step back to their place" % pushed)
+	# walking feels like people: nobody overlaps, routes cut across at angles
+	room.player.p = room.at(1, 2.0, 30.0)
+	room.view_rect = Rect2(-100000, -100000, 200000, 200000)
+	var overlaps := 0
+	var angled := 0
+	var turns := 0
+	for i in range(300):
+		var fa: Array = []
+		for n in cr.floors[1]:
+			fa.append(float(n.face))
+		cr.step(0.05, 1)
+		var l: Array = cr.floors[1]
+		for a in range(l.size()):
+			var na: Dictionary = l[a]
+			if na.vis and str(na.state) == "walk" and (na.v as Vector2).length() > 10.0:
+				var ang: float = absf(fmod((na.v as Vector2).angle() + TAU, PI * 0.5))
+				if ang > 0.2 and ang < PI * 0.5 - 0.2:
+					angled += 1
+			if na.vis and absf(angle_difference(fa[a], float(na.face))) > 1.0:
+				turns += 1
+			for b in range(a + 1, l.size()):
+				var nb: Dictionary = l[b]
+				if cr._pushable(na) > 0.0 and cr._pushable(nb) > 0.0 and (na.p as Vector2).distance_to(nb.p) < cr.RADIUS * 2.0 - 1.0:
+					overlaps += 1
+	ok(overlaps < 20, "walkers keep out of each other (%d overlaps in 300 frames)" % overlaps)
+	ok(angled > 100, "people walk at free angles, not just along the grid (%d)" % angled)
+	ok(turns == 0, "and turn smoothly, never snapping round (%d snaps)" % turns)
 	_leave_station()
 
 ## v0.25 Ship Sales Hall (#57): every hull on show at true scale, and the
@@ -2476,6 +2520,33 @@ func test_sales_hall():
 	ok(g.has_method("sales_hall_enter") and g.sales_hall_enter(), "game.sales_hall_enter() opens the sales hall")
 	var room = ex.node
 	ok(room != null and room.has_method("display_of") and ex.inside() and not ex.in_hangar(), "the hall is mounted in the station")
+	if room != null and room.get("npcs") != null:
+		# shoppers stroll like people: no overlaps, no snapping round
+		var pp0: Vector2 = room.player.p
+		room.player.p = Vector2(-500, -500)
+		var lap := 0
+		var snaps := 0
+		var moved := 0
+		var p0: Array = []
+		for n in room.npcs:
+			p0.append(n.p)
+		for i in range(200):
+			var fa: Array = []
+			for n in room.npcs:
+				fa.append(float(n.face))
+			room.step_npcs(0.05)
+			for a in range(room.npcs.size()):
+				var na: Dictionary = room.npcs[a]
+				if absf(angle_difference(fa[a], float(na.face))) > 1.0:
+					snaps += 1
+				for b in range(a + 1, room.npcs.size()):
+					if (na.p as Vector2).distance_to(room.npcs[b].p) < 9.0:
+						lap += 1
+		for i in range(room.npcs.size()):
+			if (room.npcs[i].p as Vector2).distance_to(p0[i]) > 20.0:
+				moved += 1
+		ok(moved > room.npcs.size() / 2 and snaps == 0 and lap < 100, "showroom shoppers stroll (%d moved), turn smoothly (%d snaps) and keep apart (%d overlaps)" % [moved, snaps, lap])
+		room.player.p = pp0
 	var seen := {}
 	var full := 0
 	var true_ok := true
@@ -2695,7 +2766,7 @@ func test_home_base():
 	var n0: int = hm.guns().size()
 	ok(hm.gun_to_base(1) and hm.guns().size() == n0 + 1 and g.personal.st().guns.size() == 1, "hang a gun in the armoury")
 	ok(not hm.gun_to_base(0), "the last gun stays on you")
-	ok(hm.gun_from_base(hm.guns().size() - 1) and g.personal.st().guns.size() == 2, "and take it back")
+	ok(hm.gun_from_base(hm.guns().size() - 1) and g.personal.st().guns.size() + g.loadout.stowed().size() == 2, "and take it back")
 	ok(hm.armoury_display().guns.size() == hm.guns().size() and not hm.armoury_display().armour.is_empty(), "the walls and stands show what you own")
 	# hydroponics grows food packs; picking them fills your pouch
 	hm.st().pantry = 0
