@@ -1,0 +1,11 @@
+{
+ "name": "vx_ter_ore_1",
+ "voxel": 1.5,
+ "w": 21,
+ "h": 21,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

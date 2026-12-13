@@ -1,0 +1,11 @@
+{
+ "name": "vx_ter_boulder_0",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 22,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

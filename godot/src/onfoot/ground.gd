@@ -45,6 +45,19 @@ const MINUTES := [0.0, 7.0, 9.0, 11.0, 22.0]
 const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
 const RANK_NEED := [0, 0, 1, 2, 3]
 const MAX_TIER := 4
+## v0.29 surface contracts (issue #110): jobs at planet landing sites
+## (src/planets/sites.gd). Same pay as the on-foot tiers plus SURFACE_MINUTES
+## for the landing, take-off and walk (proposal 10: no surface premium). One
+## of the Contract Hub's legal offers is a surface job whenever the system
+## has a site that holds trouble. You finish it by landing there
+## (src/planets/surface.gd), doing the job and taking off again.
+const SURFACE_MINUTES := 2.0
+const SURFACE_TYPES := {
+	"clear": {"name": "Clear the camp", "desc": "%s have dug in at %s on %s. Land and clear them out.", "kinds": ["camp", "ore"], "pay": 1.0},
+	"bounty": {"name": "Ground bounty", "desc": "%s is holed up with %s at %s on %s. Land and take them down.", "kinds": ["camp"], "pay": 1.3},
+	"rescue": {"name": "Crash rescue", "desc": "Survivors are trapped at %s on %s, with %s closing in. Walk them back to your ship.", "kinds": ["crash"], "pay": 1.15},
+	"salvage": {"name": "Salvage the crash", "desc": "The owners want the black box and two parts cut from the wreck at %s on %s. %s are picking it over.", "kinds": ["crash"], "pay": 1.1},
+}
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
 const BOSS_NAMES := ["Rask 'Two-Coat' Malo", "Ivy Sorrow", "Old Teague", "Vesna Kroll", "The Tinman", "Dax Hollow"]
@@ -110,6 +123,10 @@ func offers(key: String) -> Array:
 		var out: Array = []
 		for i in range(3):
 			out.append(make_offer(key == "illegal"))
+		if key == "legal":
+			var so := surface_offer()
+			if not so.is_empty():
+				out[2] = so
 		s.offers[key] = out
 	return s.offers[key]
 
@@ -157,7 +174,58 @@ func pay_for(tier: int) -> float:
 	return g.pay.rate(pt) * float(MINUTES[tier])
 
 func place_name(m: Dictionary) -> String:
+	if m.has("site_key") and g.get("sites") != null:
+		var st_: Dictionary = g.sites.site(str(m.site_key))
+		if not st_.is_empty():
+			return "%s, %s" % [str(st_.name), g.sites.body_name(st_)]
 	return str(g.db.planets[int(m.wi)].name)
+
+## A job at a landing site in this system ({} when there is none here).
+func surface_offer() -> Dictionary:
+	if g.get("sites") == null:
+		return {}
+	var picks: Array = []
+	for st_ in g.sites.sites_in_system(system_here()):
+		for ty in SURFACE_TYPES:
+			if str(st_.kind) in SURFACE_TYPES[ty].kinds and str(st_.get("foe", "")) != "":
+				picks.append([st_, ty])
+	if picks.is_empty():
+		return {}
+	var pick: Array = picks[rng.randi() % picks.size()]
+	var site: Dictionary = pick[0]
+	var ty: String = pick[1]
+	var td: Dictionary = SURFACE_TYPES[ty]
+	var foe := str(site.foe)
+	var top := 1
+	for t2 in range(2, MAX_TIER):
+		if g.pay.rank() >= int(RANK_NEED[t2]):
+			top = t2
+	var tier := top if rng.randf() < 0.6 else 1 + rng.randi() % top
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var body: String = g.sites.body_name(site)
+	var fname := str(FOES[foe].name)
+	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
+		"reward": surface_pay(tier, float(td.pay)), "seed": rng.randi(), "site": str(site.name), "site_key": str(site.key),
+		"name": "%s: %s" % [str(td.name), str(site.name)]}
+	match ty:
+		"clear":
+			m.desc = str(td.desc) % [fname, str(site.name), body]
+		"bounty":
+			m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
+			m.desc = str(td.desc) % [str(m.boss), fname.to_lower(), str(site.name), body]
+		_:
+			m.desc = str(td.desc) % [str(site.name), body, fname]
+	return m
+
+## Pay for a surface job: the tier's on-foot minutes plus SURFACE_MINUTES,
+## at the tier's pay rate, times the job type's multiplier.
+func surface_pay(tier: int, mult := 1.0) -> float:
+	tier = clampi(tier, 1, MAX_TIER)
+	var pt := int(PAY_TIER[tier])
+	if tier == MAX_TIER:
+		pt = clampi(g.pay.rank(), pt, 4)
+	return g.pay.tidy(minf(MAX_PAY, g.pay.rate(pt) * (float(MINUTES[tier]) + SURFACE_MINUTES) * mult))
 
 ## Where the site of a contract is (world position at its planet).
 func site_pos(m: Dictionary) -> Vector2:
@@ -166,6 +234,8 @@ func site_pos(m: Dictionary) -> Vector2:
 	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 520.0)).round()
 
 func where_text(m: Dictionary) -> String:
+	if m.has("site_key"):
+		return "%s. Fly to %s and land at %s." % [str(m.desc), str(g.db.planets[int(m.wi)].name), place_name(m)]
 	if int(g.S.current) == int(m.wi):
 		return "%s. The site is marked on your scanner: fly to it to board." % str(m.desc)
 	return "%s. Travel to %s, then fly to the marked site." % [str(m.desc), place_name(m)]
@@ -241,7 +311,7 @@ func on_death() -> String:
 ## Space side: board the site when you fly up to it.
 func step(_dt: float):
 	var m := active()
-	if m.is_empty() or int(g.S.current) != int(m.wi) or g.scenes.in_mode() or g.scenes.busy():
+	if m.is_empty() or m.has("site_key") or int(g.S.current) != int(m.wi) or g.scenes.in_mode() or g.scenes.busy():
 		return
 	if g.get("law") != null and g.law.in_prison():
 		return
@@ -255,7 +325,7 @@ func step(_dt: float):
 
 func board() -> bool:
 	var m := active()
-	if m.is_empty():
+	if m.is_empty() or m.has("site_key"):
 		return false
 	ensure_mode()
 	return g.scenes.enter("derelict", {"label": "BOARDING", "sub": str(m.site), "mission": m})
@@ -267,13 +337,15 @@ func hud_text() -> String:
 	var bx := ""
 	if g.get("loadout") != null and not g.loadout.boxes_for(str(m.get("id", ""))).is_empty():
 		bx = " · your body box is there"
+	if m.has("site_key"):
+		return "Contract: %s · land at %s" % [str(m.name), place_name(m) + bx]
 	if int(g.S.current) != int(m.wi):
 		return "Contract: %s · travel to %s%s" % [str(m.name), place_name(m), bx]
 	return "Contract: %s · %d m%s" % [str(m.name), int(g.S.player.distance_to(site_pos(m)) / 10.0), bx]
 
 func draw_voxel(v, wi: int):
 	var m := active()
-	if m.is_empty() or int(m.wi) != wi:
+	if m.is_empty() or int(m.wi) != wi or m.has("site_key"):
 		return
 	var p := site_pos(m)
 	if not g.drawer.visible(p, 400):
@@ -287,7 +359,7 @@ func draw_voxel(v, wi: int):
 
 func draw_fx(ci: CanvasItem):
 	var m := active()
-	if m.is_empty() or int(m.wi) != int(g.S.current):
+	if m.is_empty() or int(m.wi) != int(g.S.current) or m.has("site_key"):
 		return
 	var p := site_pos(m)
 	var r := BOARD_R + 6.0 * sin(g.time * 3.0)

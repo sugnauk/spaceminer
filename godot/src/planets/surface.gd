@@ -1,0 +1,886 @@
+extends "res://src/stations/derelict.gd"
+## Planet surface on foot (v0.29, issue #110). One landing site, generated
+## from its seed (src/planets/surface_gen.gd), under the same fixed 65° voxel
+## camera as the stations, zoomed out a little for the open air. Your ship
+## stands on its pad; walk out to shop, take contracts, hand-mine ore into
+## your backpack, cut salvage from a wreck or fight a Rustbanner camp, then
+## walk back aboard and take off.
+##
+## Built on the derelict scene (src/stations/derelict.gd): it inherits the
+## whole on-foot shooter (movement, roll, guns, cover, enemy AI, hired crew,
+## loot crates, the Suit HUD) and swaps the generated station for terraced
+## ground: terraces you can't walk or see over except by ramps, props that
+## stand on the ground at its height, a sky behind the back ridge, and the
+## chunked HD voxel terrain (src/planets/terrain.gd).
+##
+## Mounted by g.scenes ("surface" mode, src/planets/sites.gd) with opts
+## {site_key, pad}; leaving calls g.landing.take_off() (the ascent), or
+## falls back to the scene exit when there is no landing module.
+
+const Gen := preload("res://src/planets/surface_gen.gd")
+const Terrain := preload("res://src/planets/terrain.gd")
+const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const Refit := preload("res://src/core/refit.gd")
+const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
+
+const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
+var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
+const STEP_UP := 0.4             # terrace levels you can step in one move (ramps only)
+const SEE_OVER := 0.45           # terrain this far above both ends blocks sight and shots
+const CUT_T := 4.0               # seconds to cut a salvage part free by hand
+const SHIP_R := 46.0             # stand this close to the ramp to board
+const SKY_SHARE := 0.3           # most of the screen the sky may take at the back ridge
+const NPC_SPEED := 34.0
+
+var site := {}
+var map := {}
+var terrain
+var sky: ColorRect
+var shade: Node2D
+var contract := {}               # the active ground contract here, or {}
+var ship_pad := {}
+var ship_model := ""
+var ship_k := 1.0
+var ship_len := 0.0
+var ramp_p := Vector2.ZERO
+var ore_nodes: Array = []
+var salvage_pts: Array = []
+var kiosks: Array = []
+var npcs: Array = []
+var survivors: Array = []
+var work := {}                   # what you're drilling or cutting: {kind, ref, acc, t}
+var nofire := false
+var warn_t := -9.0
+var look := {}
+var ridge_y := 0.0               # world y of the ridge line drawn against the sky
+var started := false
+var calm := false                # dev: --surface-calm holds everyone still for review shots
+
+func setup(game, o := {}):
+	g = game
+	opts = o
+	site = g.sites.site(str(o.get("site_key", "greenfall")))
+	if site.is_empty():
+		site = g.sites.all()[0]
+	map = Gen.generate(site)
+	map.seed = int(site.seed)
+	nofire = str(site.get("law", "")) == "nofire"
+	# a ground contract for this site, or the site's own trouble
+	var act: Dictionary = g.ground.active() if g.get("ground") != null else {}
+	if str(act.get("site_key", "")) == str(site.key):
+		contract = act
+		mission = act
+	else:
+		var tier := 1 + mini(3, g.pay.rank() / 2)
+		mission = {"type": "none", "foe": str(site.get("foe", "")) if str(site.get("foe", "")) != "" else "bandit", "tier": tier, "seed": int(site.seed),
+			"illegal": false, "name": str(site.name), "site": str(site.name), "wi": g.sites.planet_of(site), "reward": 0}
+	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
+	rng.seed = int(site.seed) ^ int(mission.get("seed", 0))
+	look = site_look()
+	sky = ColorRect.new()
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = SKY_SHADER
+	sm.set_shader_parameter("biome", int(map.biome))
+	sm.set_shader_parameter("zenith", look.zenith)
+	sm.set_shader_parameter("haze", look.haze)
+	sm.set_shader_parameter("range_col", look.ranges)
+	sm.set_shader_parameter("seed", float(int(site.seed) % 997))
+	sky.material = sm
+	add_child(sky)
+	bg = ColorRect.new()          # kept for the parent class; the sky stands in for it
+	bg.visible = false
+	add_child(bg)
+	world = Node2D.new()
+	add_child(world)
+	terrain = Terrain.new(map, look)
+	world.add_child(terrain)
+	shade = Node2D.new()
+	shade.draw.connect(draw_shade)
+	world.add_child(shade)
+	vox = Voxel.new(null)
+	vox.show_behind_parent = false
+	vox.draw_fn = draw_room
+	vox.material.set_shader_parameter("sun_dir", look.sun_dir)
+	vox.material.set_shader_parameter("sun_col", look.sun_col)
+	vox.material.set_shader_parameter("sun_power", float(look.sun_power))
+	vox.material.set_shader_parameter("amb_col", look.amb_col)
+	vox.material.set_shader_parameter("fill_col", look.fill_col)
+	vox.material.set_shader_parameter("rim_col", look.rim_col)
+	vox.material.set_shader_parameter("rock_tint", look.rock_tint)
+	vox.material.set_shader_parameter("bands", 32.0)
+	vox.material.set_shader_parameter("grain", 0.08)
+	vox.set_tint(RUST_SLOT, Color("#6a4a36"))
+	vox.set_tint(SITE_SLOT, Color("#d9a522"))
+	if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0:
+		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
+	g.personal.apply_tints(vox)
+	generate()
+	terrain.lamps = []
+	for l in map.lamps:
+		terrain.lamps.append([l, 30.0, 110.0, look.lamp, float(look.lamp_k)])
+	floor_layer = terrain           # the parent's bake hook is ours now
+	world.add_child(vox)
+	fx_node = Node2D.new()
+	fx_node.draw.connect(draw_fx)
+	world.add_child(fx_node)
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.draw.connect(draw_hud)
+	add_child(hud)
+	suit = SuitHud.new(g)
+	hud.add_child(suit)
+	player.hp = g.personal.max_hp()
+	if g.get("roles") != null:
+		player.hp = maxf(1.0, player.hp - g.roles.injury())
+	spawn_allies()
+	player.shield = g.personal.max_shield()
+	player.ammo = int(stats().mag)
+	_dev_spot(str(o.get("spot", "")))
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		if args[i] == "--surface-zoom":
+			zoom = clampf(float(args[i + 1]), 1.0, 4.0)
+	calm = "--surface-calm" in args
+	cam = player.p
+	started = true
+	_process(0.0)
+
+## Light and sky per body: Terra under a high morning sun, Selka in hard
+## airless light with black shadows and Terra overhead.
+func site_look() -> Dictionary:
+	if int(map.biome) == 1:
+		return {"sun_dir": Vector3(-0.66, 0.22, 0.72), "sun_col": Color(1.0, 0.98, 0.94), "sun_power": 1.05, "amb_col": Color(0.1, 0.105, 0.13),
+			"fill_col": Color(0.2, 0.21, 0.25), "rim_col": Color(0.9, 0.85, 0.8), "rock_tint": Color(0.86, 0.86, 0.88),
+			"zenith": Color(0.01, 0.01, 0.02), "haze": Color(0.07, 0.07, 0.08), "ranges": Color(0.3, 0.3, 0.32), "fog": Color(0.05, 0.05, 0.06, 0.0),
+			"lamp": Color(1.0, 0.82, 0.55), "lamp_k": 0.9}
+	return {"sun_dir": Vector3(-0.62, 0.28, 0.73), "sun_col": Color(1.0, 0.95, 0.85), "sun_power": 0.85, "amb_col": Color(0.2, 0.24, 0.31),
+		"fill_col": Color(0.3, 0.33, 0.38), "rim_col": Color(1.0, 0.72, 0.45), "rock_tint": Color(1.05, 0.95, 0.85),
+		"zenith": Color(0.2, 0.42, 0.72), "haze": Color(0.74, 0.83, 0.9), "ranges": Color(0.38, 0.5, 0.6), "fog": Color(0.74, 0.83, 0.9, 0.6),
+		"lamp": Color(1.0, 0.85, 0.6), "lamp_k": 0.35}
+
+# ------------------------------------------------------------- generation
+
+func generate():
+	for r in map.rooms:
+		rooms.append(r)
+	if rooms.is_empty():
+		rooms.append(Rect2i(Gen.tile_of(map.focus) - Vector2i(10, 6), Vector2i(20, 12)))
+	solids = (map.solids as Array).duplicate()
+	covers = (map.covers as Array).duplicate()
+	for pr in map.props:
+		props.append(pr)
+	for k in map.kiosks:
+		kiosks.append(k)
+	for o in map.ore:
+		ore_nodes.append((o as Dictionary).duplicate())
+	var strip: bool = g.sites.stripped(str(site.key))
+	for s in map.salvage:
+		var d: Dictionary = (s as Dictionary).duplicate()
+		d.done = strip
+		d.t = 0.0
+		salvage_pts.append(d)
+	for c in map.crates:
+		crates.append({"p": c.p, "rare": c.rare, "open": false})
+	for p in map.npcs:
+		npcs.append({"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,
+			"model": "vx_chr_guard" if npcs.size() % 2 == 0 else "vx_chr_crew"})
+	_place_ship()
+	exit_p = ramp_p
+	player.p = ramp_p + Vector2(18, 10)
+	# who's here: the site's own trouble, more of it for a contract
+	var tier := int(mission.tier)
+	var hostile := str(site.get("foe", "")) != "" and not nofire
+	var n_extra := 0
+	if not contract.is_empty():
+		hostile = true
+		n_extra = tier
+	if hostile:
+		for f in map.foes:
+			spawn_enemy(f.p, int(f.room))
+		for k in range(n_extra):
+			var r: Rect2i = rooms[0]
+			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), 0)
+	# the contract's objective
+	var ty := str(contract.get("type", "none"))
+	match ty:
+		"bounty":
+			objective = {"kind": "bounty", "p": map.boss_p, "done": false, "taken": false}
+			var b := spawn_enemy(map.boss_p, 0)
+			b.boss = true
+			b.hp = float(foe.hp) * 4.0 + 60.0 * tier
+			b.max_hp = b.hp
+			b.dmg = float(foe.dmg) * 1.5
+			b.name = str(contract.get("boss", "The boss"))
+		"rescue":
+			var sp: Vector2 = map.survivors[0] if not (map.survivors as Array).is_empty() else map.boss_p
+			objective = {"kind": "rescue", "p": sp, "done": false, "taken": false}
+			crew = {"p": sp, "following": false, "face": 0.0, "walk": 0.0, "moving": false}
+		"salvage":
+			objective = {"kind": "salvage", "p": map.wreck.p if map.has("wreck") else map.focus, "done": false, "taken": false}
+			for s in salvage_pts:
+				s.done = false
+		"clear":
+			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
+		_:
+			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
+
+## Your ship on its pad: the pad the tower gave you (1-based), else the
+## first that fits the hull.
+func _place_ship():
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	var cls := str(h.get("cls", "S"))
+	ship_model = "vx_ship_" + str(h.key)
+	ship_k = ShipLayout.hull_k(cls)
+	var pads: Array = map.pads
+	var want := int(opts.get("pad", 0))
+	ship_pad = pads[0]
+	if want >= 1 and want <= pads.size():
+		ship_pad = pads[want - 1]
+	elif cls == "L" or cls == "XL" or cls == "X":
+		for pd in pads:
+			if pd.big:
+				ship_pad = pd
+	var s = vox.sprite(ship_model)
+	var dims := Vector2(s.w, s.h) if s != null else Vector2(80, 44)
+	ship_len = dims.x * V * ship_k
+	var beam := dims.y * V * ship_k
+	var c: Vector2 = ship_pad.c
+	ramp_p = c + Vector2(0, ship_len * 0.5 + 16.0)
+	solids.append(Rect2(c - Vector2(beam * 0.38, ship_len * 0.44), Vector2(beam * 0.76, ship_len * 0.86)))
+
+func _dev_spot(spot: String):
+	var p = null
+	match spot:
+		"plaza", "town":
+			if map.has("plaza"):
+				p = Vector2(map.plaza.get_center()) * T + Vector2(0, 3.0 * T)
+		"wreck":
+			if map.has("wreck"):
+				p = map.wreck.p + Vector2(40, 120)
+		"camp":
+			if map.has("camp"):
+				p = Vector2(map.camp.get_center()) * T + Vector2(0, 9.0 * T)
+		"ore":
+			if not ore_nodes.is_empty():
+				p = ore_nodes[0].p + Vector2(0, 30)
+		"yard":
+			if map.has("yard"):
+				p = Vector2(map.yard.get_center()) * T + Vector2(0, 4.0 * T)
+		"ridge":
+			p = Vector2(map.focus.x, (Gen.RIDGE + 4) * T)
+		"town":
+			if map.has("plaza"):
+				p = Vector2(map.plaza.get_center().x, map.plaza.end.y + 3) * T
+	if p != null:
+		player.p = p
+		if spot != "ridge":
+			player.p = _free_spot(player.p)
+
+func _free_spot(p: Vector2) -> Vector2:
+	for k in range(40):
+		var q: Vector2 = p + Vector2.from_angle(float(k) * 2.4) * (float(k) * 6.0)
+		if not blocked(q, 7.0):
+			return q
+	return p
+
+# ------------------------------------------------------------- geometry
+
+func floor_at(p: Vector2) -> bool:
+	return not Gen.blocked_tile(map, Gen.tile_of(p))
+
+func elev(p: Vector2) -> float:
+	return Gen.elev(map, p)
+
+func ground_lift(p: Vector2) -> float:
+	return Gen.lift_at(map, p)
+
+## Walking: terraces are cliffs, ramps are slopes. A step may climb at most
+## STEP_UP, and nowhere within the body's radius may drop or rise past it.
+func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
+	var e0 := elev(from)
+	var e1 := elev(to)
+	if absf(e1 - e0) > STEP_UP:
+		return false
+	for d in [Vector2(r, 0), Vector2(-r, 0), Vector2(0, r * 0.6), Vector2(0, -r * 0.6)]:
+		if absf(elev(to + d) - e1) > 0.6:
+			return false
+	return true
+
+func move(p: Vector2, step: Vector2, r: float) -> Vector2:
+	var nx := p + Vector2(step.x, 0)
+	if not blocked(nx, r) and step_ok(p, nx, r):
+		p = nx
+	var ny := p + Vector2(0, step.y)
+	if not blocked(ny, r) and step_ok(p, ny, r):
+		p = ny
+	return p
+
+## Sight and shots: higher ground in between blocks them (you can shoot
+## down off a terrace, and up at its edge), so do solid props.
+func los(a: Vector2, b: Vector2) -> bool:
+	var top := maxf(elev(a), elev(b)) + SEE_OVER
+	var d := b - a
+	var n := int(d.length() / 8.0) + 1
+	for i in range(1, n):
+		var q := a + d * (float(i) / n)
+		if not floor_at(q) and Gen.tile_of(q).y >= Gen.H - Gen.EDGE:
+			return false
+		if elev(q) > top:
+			return false
+		for s in solids:
+			if s.has_point(q):
+				return false
+	return true
+
+# ------------------------------------------------------------- step
+
+func _process(dt: float):
+	if g == null or not started:
+		return
+	t += dt
+	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
+	var busy: bool = g.get("scenes") != null and g.scenes.busy()
+	if not dead and not leaving and not busy:
+		step_player(dt)
+	for e in enemies:
+		if not e.dead and not calm:
+			step_enemy(e, dt)
+	step_allies(dt)
+	step_bullets(dt)
+	step_npcs(dt)
+	if not crew.is_empty() and crew.following:
+		var d: Vector2 = player.p - crew.p
+		crew.moving = d.length() > 30.0
+		if crew.moving:
+			crew.face = d.angle()
+			crew.p = move(crew.p, d.normalized() * SPEED * 0.95 * dt, 6.0)
+			crew.walk = float(crew.walk) + SPEED * dt
+	for s in sparks:
+		s.t -= dt
+	sparks = sparks.filter(func(s): return s.t > 0.0)
+	step_work(dt)
+	check_objective()
+	update_near()
+	# camera: low and fixed like the stations, clamped to the site; at the
+	# back the sky shows over the ridge
+	var vs := get_viewport_rect().size
+	var sy := cos(deg_to_rad(VIEW_DEG))
+	var vt := tan(deg_to_rad(VIEW_DEG))
+	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
+	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
+	world.scale = Vector2(zoom, zoom * sy)
+	var half := vs / world.scale * 0.5
+	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
+	var x0 := float(Gen.EDGE) * T + half.x
+	var x1 := float(Gen.W - Gen.EDGE) * T - half.x
+	cam.x = clampf(cam.x, x0, maxf(x0, x1))
+	var ytop := ridge_y + 20.0 - half.y * 2.0 * SKY_SHARE + half.y
+	var ybot := float(Gen.H - 1) * T - half.y
+	cam.y = clampf(cam.y, ytop, maxf(ytop, ybot))
+	world.position = (vs * 0.5 - cam * world.scale).round()
+	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
+	sky.size = vs
+	var sm: ShaderMaterial = sky.material
+	sm.set_shader_parameter("horizon", world.position.y + (ridge_y + 95.0) * world.scale.y)
+	sm.set_shader_parameter("cam_x", cam.x)
+	sm.set_shader_parameter("t", t)
+	vox.view_tan = vt
+	terrain.update(view_rect, world.scale, vt)
+	vox.queue_redraw()
+	shade.queue_redraw()
+	fx_node.queue_redraw()
+	hud.queue_redraw()
+	suit_t += dt
+	if suit_t >= 0.1:
+		suit_t = 0.0
+		feed_suit()
+
+func mouse_room() -> Vector2:
+	var m := get_viewport().get_mouse_position()
+	var q: Vector2 = (m - world.position) / world.scale
+	return q + Vector2(0, (GUN_H + ground_lift(player.p)) * vox.view_tan)
+
+## Townsfolk and security wander the plaza.
+func step_npcs(dt: float):
+	for n in npcs:
+		n.moving = false
+		n.wait = float(n.wait) - dt
+		if float(n.wait) <= 0.0:
+			n.to = map.focus + Vector2(rng.randf_range(-20, 20) * T, rng.randf_range(-6, 4) * T)
+			if blocked(n.to, 6.0):
+				n.to = n.p
+			n.wait = rng.randf_range(4.0, 9.0)
+		var d: Vector2 = n.to - n.p
+		if d.length() > 4.0:
+			var np := move(n.p, d.normalized() * NPC_SPEED * dt, 6.0)
+			n.moving = np.distance_to(n.p) > 0.01
+			n.walk = float(n.walk) + np.distance_to(n.p)
+			n.face = d.angle()
+			n.p = np
+			if not n.moving:
+				n.to = n.p
+
+func fire() -> bool:
+	if nofire:
+		if t - warn_t > 3.0:
+			warn_t = t
+			g.notify("%s is a no-fire zone: weapons are locked" % str(site.name), Color("#ffb347"))
+		return false
+	return super.fire()
+
+# ---------------------------------------------------------- mining, salvage
+
+func step_work(dt: float):
+	if work.is_empty():
+		return
+	if near == null or near.get("ref") != work.ref or player.moving or dead:
+		work = {}
+		return
+	match str(work.kind):
+		"ore":
+			var o: Dictionary = work.ref
+			var res := int(o.res)
+			work.acc = float(work.acc) + g.sites.drill_rate(res) * dt
+			if float(work.acc) >= 1.0:
+				var n := mini(int(work.acc), int(o.n))
+				work.acc = float(work.acc) - n
+				var got: int = g.sites.pack_add(res, n)
+				o.n = int(o.n) - got
+				if got > 0 and rng.randf() < 0.3:
+					sparks.append({"p": o.p + Vector2(rng.randf_range(-8, 8), 0), "t": 0.3, "col": Color(g.db.res(res).color)})
+				if g.sites.pack_room(res) <= 0:
+					g.notify("Backpack full: stow it in your ship (%s)" % g.sites.pack_text(), Color("#ffcf4a"))
+					work = {}
+				elif int(o.n) <= 0:
+					g.notify("Ore node worked out", Color("#a7e2d6"))
+					work = {}
+		"salvage":
+			var s: Dictionary = work.ref
+			s.t = float(s.t) + dt
+			if int(t * 8.0) % 2 == 0:
+				sparks.append({"p": s.p + Vector2(rng.randf_range(-6, 6), rng.randf_range(-4, 4)), "t": 0.15, "col": Color(1.0, 0.8, 0.4)})
+			if float(s.t) >= cut_time():
+				finish_cut(s)
+				work = {}
+
+func cut_time() -> float:
+	var r: float = g.salvage.rating() if g.get("salvage") != null else 1.0
+	return CUT_T / clampf(0.5 + 0.5 * r, 0.5, 2.0)
+
+## A part cut free goes on your salvage rack (sold at any station or a
+## surface buyer); the black box is data the stations pay for.
+func finish_cut(s: Dictionary) -> String:
+	s.done = true
+	var got := ""
+	if str(s.kind) == "box":
+		g.salvage.st().boxes = int(g.salvage.st().boxes) + 1
+		got = "Black box"
+	else:
+		got = g.salvage.add_component()
+		var cr = g.get("crafting")
+		if cr != null and cr.has_method("salvage_parts"):
+			cr.salvage_parts(1, 0.3)
+	g.sites.st().salvaged = int(g.sites.st().salvaged) + 1
+	loot_log.append(got)
+	g.notify("Cut free: %s" % got, Color("#8fe07a"))
+	g.audio.play("collect", Vector2.ZERO)
+	var left := 0
+	for q in salvage_pts:
+		if not q.done:
+			left += 1
+	if left == 0:
+		g.sites.mark_stripped(str(site.key))
+	return got
+
+## For tests: drill an ore node for dt seconds of work.
+func drill(o: Dictionary, secs: float) -> int:
+	var before: int = g.sites.pack_units()
+	near = {"kind": "sf_ore", "ref": o}
+	work = {"kind": "ore", "ref": o, "acc": 0.0}
+	var k := 0
+	while k < int(secs * 10.0) and not work.is_empty():
+		player.moving = false
+		near = {"kind": "sf_ore", "ref": o}
+		step_work(0.1)
+		k += 1
+	return g.sites.pack_units() - before
+
+# ------------------------------------------------------------- objective
+
+func check_objective():
+	if objective.done:
+		return
+	match str(objective.kind):
+		"clear":
+			objective.done = alive() == 0
+		"bounty":
+			for e in enemies:
+				if e.boss and e.dead:
+					objective.done = true
+		"rescue":
+			objective.done = crew.following and crew.p.distance_to(ramp_p) < 70.0
+		"salvage":
+			var left := 0
+			for s in salvage_pts:
+				if not s.done:
+					left += 1
+			objective.done = left <= 1 and _box_done()
+	if objective.done:
+		g.audio.play("contract", Vector2.ZERO)
+
+func _box_done() -> bool:
+	for s in salvage_pts:
+		if str(s.kind) == "box" and not s.done:
+			return false
+	return true
+
+func objective_text() -> String:
+	if str(objective.kind) == "none":
+		return ""
+	if objective.done:
+		return "Done: walk back to your ship and take off to finish the contract"
+	match str(objective.kind):
+		"clear":
+			return "Clear %s: %d hostiles left" % [str(site.name), alive()]
+		"bounty":
+			return "Take down %s" % str(contract.get("boss", "the boss"))
+		"rescue":
+			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
+		"salvage":
+			return "Recover the black box and cut parts free (%s at the wreck)" % g.controls.prompt("interact")
+	return ""
+
+# ------------------------------------------------------------ interaction
+
+func update_near():
+	var keep = near if not work.is_empty() else null
+	near = null
+	prompt = ""
+	var p: Vector2 = player.p
+	for a in allies:
+		if a.down and p.distance_to(a.p) < REVIVE_R:
+			near = {"kind": "sf_revive", "a": a, "at": a.p}
+			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
+			return
+	if keep != null and str(keep.kind) in ["sf_ore", "sf_salvage"] and p.distance_to(keep.at) < 46.0:
+		near = keep
+		prompt = "Drilling..." if str(keep.kind) == "sf_ore" else "Cutting... %d%%" % int(100.0 * float(keep.ref.t) / cut_time())
+		return
+	if p.distance_to(ramp_p) < SHIP_R:
+		near = {"kind": "sf_ship", "at": ramp_p}
+		if g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
+			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
+		else:
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done else "")
+		return
+	for k in kiosks:
+		if p.distance_to(k.p) < 34.0:
+			near = {"kind": "sf_kiosk", "k": k, "at": k.p}
+			prompt = g.controls.prompt("interact") + " " + str(k.label)
+			return
+	for c in crates:
+		if not c.open and p.distance_to(c.p) < 30.0:
+			near = {"kind": "sf_crate", "c": c, "at": c.p}
+			prompt = g.controls.prompt("interact") + " Open the %s" % ("cache" if c.rare else "crate")
+			return
+	for s in salvage_pts:
+		if not s.done and p.distance_to(s.p) < 34.0:
+			near = {"kind": "sf_salvage", "ref": s, "at": s.p}
+			prompt = g.controls.prompt("interact") + " Cut free: %s" % str(s.label)
+			return
+	for o in ore_nodes:
+		if int(o.n) > 0 and p.distance_to(o.p) < 40.0:
+			near = {"kind": "sf_ore", "ref": o, "at": o.p}
+			var room: int = g.sites.pack_room(int(o.res))
+			prompt = (g.controls.prompt("interact") + " Drill %s" % str(g.db.res(int(o.res)).name)) if room > 0 else "Backpack full: stow it in your ship"
+			return
+	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
+		near = {"kind": "sf_survivor", "at": crew.p}
+		prompt = g.controls.prompt("interact") + " Help the survivors up"
+		return
+
+func interact():
+	if near == null or leaving:
+		return
+	match str(near.kind):
+		"sf_revive":
+			revive(near.a)
+		"sf_ship":
+			use_ship()
+		"sf_kiosk":
+			use_kiosk(near.k)
+		"sf_crate":
+			open_crate(near.c)
+		"sf_salvage":
+			work = {"kind": "salvage", "ref": near.ref, "acc": 0.0}
+		"sf_ore":
+			if g.sites.pack_room(int(near.ref.res)) > 0:
+				work = {"kind": "ore", "ref": near.ref, "acc": 0.0}
+				g.audio.play("clamp", Vector2.ZERO)
+		"sf_survivor":
+			crew.following = true
+			g.notify("The survivors are following you: get them to your ship", Color("#8fe07a"))
+
+func use_ship():
+	if g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
+		var n: int = g.sites.stow()
+		g.notify("Stowed %d units in the hold" % n, Color("#8fe07a"))
+		g.audio.play("collect", Vector2.ZERO)
+		return
+	leave()
+
+## Shops and desks. Each is the matching Wristlink page or a counter action.
+func use_kiosk(k: Dictionary):
+	var wi: int = g.sites.planet_of(site)
+	match str(k.kind):
+		"sf_contracts":
+			g.ui.open("c_onfoot")
+		"sf_fab":
+			g.ui.open("craft_bench")
+		"sf_outfit":
+			g.ui.open("inventory")
+		"sf_tower":
+			g.notify("%s Tower: you're on pad %d. Contracts at the board, fuel at the pads." % [str(site.name), int(ship_pad.n)], Color("#7fd3ff"))
+		"sf_med":
+			var fee: float = g.pay.tidy(120.0 * g.pay.cost_mult()) if g.pay.has_method("tidy") else 120.0
+			if float(player.hp) >= g.personal.max_hp() and (g.get("roles") == null or g.roles.injury() <= 0.0):
+				g.notify("The medic waves you through: nothing to patch up", Color("#a7e2d6"))
+				return
+			if float(g.S.credits) < fee:
+				g.notify("The med bay wants %s CR" % g.fmt(fee), Color("#ff8a4a"))
+				return
+			g.S.credits = float(g.S.credits) - fee
+			player.hp = g.personal.max_hp()
+			if g.get("roles") != null:
+				g.roles.set_injury(0.0)
+			g.notify("Patched up (%s CR)" % g.fmt(fee), Color("#8fe07a"))
+		"sf_galley":
+			if float(g.S.credits) < 30.0:
+				return
+			g.S.credits = float(g.S.credits) - 30.0
+			player.hp = minf(g.personal.max_hp(), float(player.hp) + 25.0)
+			g.notify("A hot meal at the galley (30 CR)", Color("#8fe07a"))
+		"sf_fuel":
+			g.S.fuel = g.fuel.cap()
+			var cost: float = g.pilot.repair_cost() if g.get("pilot") != null else 0.0
+			if cost > 0.0 and float(g.S.credits) >= cost:
+				g.pilot.repair_all()
+				g.notify("Refuelled and repaired (%s CR)" % g.fmt(cost), Color("#8fe07a"))
+			else:
+				g.notify("Refuelled", Color("#8fe07a"))
+		"sf_trade":
+			var v: float = g.sites.sell_pack(wi)
+			var r: float = g.salvage.sell_rack() if g.get("salvage") != null else 0.0
+			if v > 0.0:
+				g.notify("Ore sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+			elif r <= 0.0:
+				g.notify("Nothing to sell: bring ore in your backpack or salvage on your rack", Color("#a7e2d6"))
+	g.audio.play("tick", Vector2.ZERO)
+
+func leave():
+	if leaving:
+		return
+	var note := ""
+	if g.get("roles") != null:
+		g.roles.squad_back(downed(), objective.done)
+		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
+	if g.sites.pack_units() > 0:
+		g.sites.stow()
+	if not contract.is_empty() and objective.done:
+		if not loot_log.is_empty():
+			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
+		g.ground.complete(note)
+	leaving = true
+	var ld = g.get("landing")
+	if ld != null and ld.has_method("take_off"):
+		ld.take_off()
+	elif g.get("scenes") != null:
+		g.scenes.exit({"exit_label": "LIFT OFF", "exit_sub": str(site.name)})
+
+# ------------------------------------------------------------- draw
+
+func draw_room(v):
+	var vt: float = v.view_tan
+	for pr in props:
+		var p: Vector2 = pr[1]
+		if visible_at(p, 140.0):
+			var fl := 0.0
+			if near is Dictionary and near.has("k") and near.k.p == p:
+				fl = 0.22
+			v.put(pr[0], p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p), p.y)
+	for o in ore_nodes:
+		if visible_at(o.p, 50.0):
+			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0
+			var sc := (1.3 if o.big else 1.0) * (0.55 + 0.45 * float(o.n) / float(o.max))
+			v.put("vx_ter_ore_%d" % int(o.v), o.p, float(int(o.p.x) % 7), sc, Color(float(o.res) / 255.0, 0, hl, 1), ground_lift(o.p), o.p.y)
+			if int(o.n) > 0:
+				v.add_light(o.p, 14.0 + ground_lift(o.p), 60.0, Color(g.db.res(int(o.res)).color), 0.5)
+	for s in salvage_pts:
+		if not s.done and visible_at(s.p, 40.0):
+			v.add_light(s.p, 10.0 + ground_lift(s.p), 50.0, Color(1.0, 0.75, 0.3) if str(s.kind) == "part" else Color(1.0, 0.3, 0.2), 0.5 + 0.3 * sin(t * 4.0))
+	for c in crates:
+		if visible_at(c.p, 40.0):
+			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
+			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
+	# your ship on its pad, gear down
+	var c0: Vector2 = ship_pad.c
+	if visible_at(c0, ship_len):
+		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
+		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
+		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
+	var mdl := str(foe.model)
+	for e in enemies:
+		if e.dead or not visible_at(e.p, 30.0):
+			continue
+		v.put(frame(mdl, e), e.p, e.face, 1.25 if e.boss else 1.0, Color(0, 0, 0.6 * float(e.hit), 1), ground_lift(e.p), e.p.y + 0.1)
+	for n in npcs:
+		if visible_at(n.p, 30.0):
+			var base := str(n.model)
+			var nm2 := base + ("_walk0" if int(float(n.walk) / 9.0) % 2 == 0 else "_walk1") if n.moving and base != "vx_chr_crew" else (base + "_idle" if base != "vx_chr_crew" else base)
+			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
+	if not crew.is_empty():
+		v.put("vx_chr_crew", crew.p, crew.face, 1.0, Color(0, 0, 0, 1), ground_lift(crew.p), crew.p.y + 0.1)
+	for a in allies:
+		if visible_at(a.p, 30.0):
+			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1)
+	if not dead:
+		var pose := "aim"
+		if player.moving and float(player.roll) <= 0.0:
+			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
+		var lift := ground_lift(player.p)
+		if float(player.roll) > 0.0:
+			lift += sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
+	# lights: the nearest lamps, your suit lamp, muzzle flashes
+	var ls: Array = (map.lamps as Array).duplicate()
+	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
+	for i in range(mini(4, ls.size())):
+		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k))
+	v.add_light(player.p, 30.0 + ground_lift(player.p), 100.0, Color(0.7, 0.85, 1.0), 0.3)
+	var nb := 0
+	for b in bullets:
+		if nb < 6 and visible_at(b.p, 20.0):
+			v.add_light(b.p, GUN_H + ground_lift(b.p), 40.0, b.col, 0.8)
+			nb += 1
+
+## Soft contact shadows under everything that stands on the ground (people,
+## props, your ship): grounding the voxels in the terrain.
+var _blob: Texture2D
+func blob() -> Texture2D:
+	if _blob == null:
+		var gt := GradientTexture2D.new()
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64
+		gt.height = 64
+		var gr := Gradient.new()
+		gr.set_color(0, Color(0, 0, 0, 0.42))
+		gr.set_color(1, Color(0, 0, 0, 0.0))
+		gt.gradient = gr
+		_blob = gt
+	return _blob
+
+func _shadow(p: Vector2, r: float, a := 1.0):
+	var vt: float = vox.view_tan
+	var q := p - Vector2(0, ground_lift(p) * vt) + Vector2(r * 0.25, r * 0.2)
+	shade.draw_texture_rect(blob(), Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, a))
+
+func draw_shade():
+	for pr in props:
+		var p: Vector2 = pr[1]
+		if visible_at(p, 60.0) and pr[5] != Vector2.ZERO:
+			_shadow(p, maxf(pr[5].x, pr[5].y) * 0.65, 0.8)
+	for o in ore_nodes:
+		if visible_at(o.p, 30.0):
+			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)
+	if visible_at(ship_pad.c, ship_len):
+		_shadow(ship_pad.c, ship_len * 0.42, 0.9)
+	for e in enemies:
+		if not e.dead and visible_at(e.p, 20.0):
+			_shadow(e.p, 11.0)
+	for n in npcs:
+		if visible_at(n.p, 20.0):
+			_shadow(n.p, 11.0)
+	for a in allies:
+		if visible_at(a.p, 20.0):
+			_shadow(a.p, 11.0)
+	if not crew.is_empty():
+		_shadow(crew.p, 11.0)
+	if not dead:
+		_shadow(player.p, 11.0)
+
+## Bullets, sparks and marks over the voxels, lifted to gun height above the
+## ground they fly over; the haze that softens the back ridge into the sky.
+func draw_fx():
+	var vt: float = vox.view_tan
+	for b in bullets:
+		var lift := Vector2(0, -(GUN_H + ground_lift(b.p)) * vt)
+		var tail: Vector2 = b.p - b.v.normalized() * 14.0
+		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
+	for s in sparks:
+		var lift := Vector2(0, -(GUN_H * 0.6 + ground_lift(s.p)) * vt)
+		fx_node.draw_circle(s.p + lift, 10.0 * (1.0 - s.t), Color(s.col.r, s.col.g, s.col.b, s.t))
+	for a in allies:
+		if a.down and visible_at(a.p, 20.0):
+			var c: Vector2 = a.p - Vector2(0, (GUN_H * 0.5 + ground_lift(a.p)) * vt)
+			var k := 4.0 + sin(t * 6.0)
+			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
+			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
+	if player.aim and not dead:
+		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
+		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	for e in enemies:
+		if not e.dead and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
+			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
+			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
+			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+	# the pad ring under your ship's ramp, so you can always find the way home
+	var rl := Vector2(0, -ground_lift(ramp_p) * vt)
+	fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)
+	# aerial haze over the back ridge: the far terrain melts into the sky
+	var fog: Color = look.fog
+	if fog.a > 0.0:
+		var y0 := ridge_y + 50.0
+		var y1 := float(Gen.RIDGE + 8) * T
+		var xa := view_rect.position.x - 10.0
+		var xb := view_rect.end.x + 10.0
+		var c0 := Color(fog.r, fog.g, fog.b, fog.a)
+		var c1 := Color(fog.r, fog.g, fog.b, 0.0)
+		fx_node.draw_polygon(PackedVector2Array([Vector2(xa, y0), Vector2(xb, y0), Vector2(xb, y1), Vector2(xa, y1)]), PackedColorArray([c0, c0, c1, c1]))
+
+func feed_suit():
+	if suit == null:
+		return
+	var law := {"nofire": "no-fire zone", "lawless": "lawless: weapons free", "system": "local law"}
+	suit.set_place(str(site.name), "%s  ·  %s" % [g.sites.body_name(site), law.get(str(site.get("law", "")), "")])
+	var lines: Array = []
+	if not contract.is_empty():
+		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
+	if not ore_nodes.is_empty() or g.sites.pack_units() > 0:
+		var res: int = int(ore_nodes[0].res) if not ore_nodes.is_empty() else 0
+		lines.append(["Backpack %d / %d%s" % [g.sites.pack_units(), g.sites.pack_cap(res), ("  ·  " + g.sites.pack_text()) if g.sites.pack_units() > 0 else ""], Color("#ffcf4a")])
+	var left := 0
+	for s in salvage_pts:
+		if not s.done:
+			left += 1
+	if not salvage_pts.is_empty():
+		lines.append(["Salvage: %d to cut" % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
+	lines.append(["Your ship: pad %d" % int(ship_pad.n) if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
+	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
+	var gd: Dictionary = g.personal.gun()
+	var ammo := "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)])
+	var keys: String = g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
+	var squad := ""
+	if not allies.is_empty():
+		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
+	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
+		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
+		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
+	var at = null
+	if near is Dictionary and near.has("at"):
+		var np: Vector2 = near.at
+		at = world.position + (np - Vector2(0, 30.0 + ground_lift(np) * vox.view_tan)) * world.scale
+	suit.set_prompt(prompt, at)

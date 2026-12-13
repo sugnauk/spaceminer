@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_foot_zoom]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
 
 func run_all():
 	for s in suites():
@@ -4461,7 +4461,7 @@ func test_controls_v26():
 		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
 		"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 		"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_inventory": [KEY_I],
-		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G], "win_map": [KEY_M], "win_factions": [KEY_H], "win_contracts": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "wristlink": [KEY_TAB],
+		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G], "win_map": [KEY_M], "win_factions": [KEY_H], "win_contracts": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "land": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "wristlink": [KEY_TAB],
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
 		"interact": [KEY_E, KEY_ENTER], "interact_alt": [KEY_SPACE], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE], "race_again": [KEY_R],
@@ -6091,6 +6091,135 @@ func test_stage_lifts():
 	ex.node.start_launch()
 	ex.launch_done()
 	ok(not ex.inside(), "back in space")
+
+# ------------------------------------------------- v0.29 planet landings
+
+func test_landings():
+	var L = g.landing
+	ok(L != null and g.stores.has_method("register"), "the landing module is on the game node")
+	ok(g.S.has(L.store_key) and str(L.st().site) == "" and not L.landed() and L.landed_site() == "", "a new game starts in space, not landed")
+	# --- data: sites on Terra and on Selka, Selka orbits Terra
+	var terra: int = L.body_wi("terra")
+	ok(terra >= 0 and str(g.db.planets[terra].name) == "Terra", "Terra is a landable planet")
+	var sel: Dictionary = L.moon("selka")
+	ok(not sel.is_empty() and str(sel.planet) == "Terra" and bool(sel.airless), "Selka is Terra's airless moon")
+	ok(L.body_wi("selka") == terra, "Selka sits in Terra's slot")
+	ok(L.sites_on("terra").size() >= 2 and L.sites_on("selka").size() >= 1, "both bodies have landing sites (%d, %d)" % [L.sites_on("terra").size(), L.sites_on("selka").size()])
+	var lz := ""
+	var camp := ""
+	var outpost := ""
+	for s in L.sites():
+		if str(s.kind) == "lz" and lz == "":
+			lz = str(s.key)
+		if str(s.kind) == "camp" and camp == "":
+			camp = str(s.key)
+		if str(s.kind) == "outpost" and outpost == "":
+			outpost = str(s.key)
+	ok(lz != "" and camp != "" and outpost != "", "there is a landing zone, an outpost and a camp")
+	var bad := ""
+	for s in L.sites():
+		if str(s.get("name", "")) == "" or not str(s.get("kind", "")) in L.KIND_NAMES or not str(s.get("law", "")) in L.LAW_NAMES or L.body_wi(str(s.body)) < 0:
+			bad = str(s.get("key", "?"))
+	ok(bad == "", "every site has a name, a kind, a law and a known body %s" % bad)
+	ok(not L.moon_pos(sel, terra).is_equal_approx(L.corridor("terra", terra)) and L.corridor_r("selka") > L.moon_radius(sel), "Terra and Selka each have a descent corridor")
+	# --- hull size rules (proposal 7)
+	var by_cls := {}
+	for i in range(g.db.data.HULLS.size()):
+		var c: String = L.hull_cls(i)
+		if not by_cls.has(c) and str(g.db.hull(i).key) != "harrow":
+			by_cls[c] = i
+	var harrow := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "harrow":
+			harrow = i
+	var LZ: Dictionary = L.site(lz)
+	var CAMP: Dictionary = L.site(camp)
+	var M_ONLY := {"kind": "crash", "max_cls": "M"}
+	var S_ONLY := {"kind": "ore", "max_cls": "S"}
+	ok(L.size_lock(LZ, by_cls.S) == "" and L.size_lock(CAMP, by_cls.S) == "" and L.size_lock(S_ONLY, by_cls.S) == "", "S hulls land anywhere")
+	ok(L.size_lock(M_ONLY, by_cls.M) == "" and L.size_lock(S_ONLY, by_cls.M) != "", "M hulls land where the site allows M")
+	ok(L.size_lock(LZ, by_cls.L) == "" and L.size_lock(M_ONLY, by_cls.L) != "" and L.size_lock(CAMP, by_cls.L) != "", "L hulls land at the landing zone only")
+	ok(harrow >= 0 and L.size_lock(CAMP, harrow) == "" and L.size_lock(L.site(outpost), harrow) == "" and L.size_lock(M_ONLY, harrow) != "", "the Harrow dropship also lands at camps and outposts")
+	ok(L.needs_shuttle(by_cls.XL) and L.needs_shuttle(by_cls.X) and not L.needs_shuttle(by_cls.L), "XL and X hulls take the shuttle")
+	ok(L.size_lock(LZ, by_cls.XL) == "" and L.size_lock(CAMP, by_cls.XL) != "" and L.size_lock(L.site(outpost), by_cls.X) != "", "the shuttle flies to landing zones only")
+	# --- fee and pads
+	ok(L.fee(LZ) >= 50.0 and int(L.fee(LZ)) % 10 == 0 and L.fee(CAMP) == 0.0 and L.fee(L.site(outpost)) == 0.0, "landing zones charge a fee (%d CR), other sites are free" % int(L.fee(LZ)))
+	ok(L.fee(LZ, by_cls.XL) > L.fee(LZ, by_cls.S), "bigger hulls pay more")
+	var npads := int(LZ.get("pads", 1))
+	ok(npads >= 2 and L.assign_pad(lz, by_cls.L) == npads, "L hulls get the large pad")
+	var pad_ok := true
+	for i in range(20):
+		var p: int = L.assign_pad(lz, by_cls.S)
+		if p < 1 or p >= npads:
+			pad_ok = false
+	ok(pad_ok and L.assign_pad(lz, by_cls.S) == L.assign_pad(lz, by_cls.S), "small hulls get a small pad, the same one on a repeat call")
+	# --- locks
+	g.S.hull_id = by_cls.S
+	g.S.current = terra
+	g.S.credits = 0.0
+	ok(L.lock(lz).begins_with("Landing fee"), "the fee locks a landing zone when you are broke")
+	ok(L.lock(camp) == "", "a free site needs no money")
+	g.S.credits = 5000.0
+	ok(L.lock(lz) == "" and L.lock("nowhere") != "", "with money the landing zone is open; unknown sites are not")
+	var other: int = (terra + 1) % g.db.planets.size()
+	g.S.current = other
+	ok(L.lock(lz).begins_with("Fly to"), "you have to be at the planet to land")
+	g.S.current = terra
+	# --- prompt and the L key
+	ok(g.controls.bindings("land", "kb").has("k%d" % KEY_L), "L is the land key")
+	g.S.player = L.corridor("terra", terra)
+	ok(L.in_corridor() == "terra" and L.prompt().begins_with("Land on"), "inside Terra's corridor the HUD offers to land")
+	g.S.player = L.corridor("terra", terra) + Vector2(L.corridor_r("terra") * 3.0, 0)
+	ok(L.in_corridor() != "terra", "outside the corridor there is no Terra prompt")
+	g.S.player = L.moon_pos(sel, terra) + Vector2(0, L.moon_radius(sel) * 0.5)
+	ok(L.in_corridor() == "selka", "flying over Selka puts you in its corridor")
+	# --- a landing: fee, landed state, hand-off, events off
+	g.S.player = L.corridor("terra", terra)
+	var cr := float(g.S.credits)
+	var fee: float = L.fee(LZ)
+	ok(L.choose(lz), "choosing the landing zone inside the corridor lands")
+	ok(L.landed() and L.landed_site() == lz and L.landed_body() == "terra" and L.landed_pad() >= 1, "the ship is down at %s, pad %d" % [lz, L.landed_pad()])
+	ok(absf(float(g.S.credits) - (cr - fee)) < 0.01 and float(L.st().fees) >= fee, "the landing fee was paid")
+	ok(int(L.st().visited.get(lz, 0)) == 1 and int(L.st().landings) >= 1, "the visit is counted")
+	ok(g.travel_events.docked(), "travel events stay off while landed")
+	ok(L.prompt() == "" and L.lock(camp) != "", "no landing prompt while on the ground")
+	ok(L.pad_model() == "vx_ship_" + str(g.db.hull(by_cls.S).key) and L.pad_scale() > 0.0, "the pad shows your own hull")
+	ok(g.has_method("surface_enter") or g.scenes.mode == L.MODE, "the surface takes over (or the stand-in, until it is merged)")
+	# --- save and load while landed
+	var path := "user://test_landing.save"
+	ok(g.saver.save(path), "a landed game saves")
+	var back: Dictionary = g.saver.read(path)
+	ok(str(back.get(L.store_key, {}).get("site", "")) == lz, "the landed site is in the save")
+	var mig: Dictionary = g.saver.migrate(back.duplicate(true))
+	ok(str(mig[L.store_key].site) == lz and int(mig[L.store_key].pad) == L.landed_pad(), "and survives loading")
+	for p in [path, path + ".bak1", path + ".bak2"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	# --- take off
+	ok(L.take_off(), "take-off works from the pad")
+	ok(not L.landed() and L.landed_site() == "", "after take-off you are in space")
+	ok(L.in_corridor() != "terra" and g.S.player.distance_to(L.corridor("terra", terra)) < L.corridor_r("terra") + 200.0, "you come out just above the corridor")
+	ok(not g.scenes.in_mode(), "no scene is left open")
+	ok(not L.take_off(), "you cannot take off twice")
+	# --- the shuttle for capital hulls, on Selka with an M hull
+	g.S.hull_id = by_cls.XL
+	ok(L.begin(lz) and L.shuttle() and L.pad_model() == "vx_unit_shuttle", "capital ships ride the shuttle down")
+	L.take_off()
+	g.S.hull_id = by_cls.S
+	var drop: String = L.sites_on("selka")[0].key
+	ok(L.begin(drop) and L.landed_body() == "selka" and L.fee(L.site(drop)) == 0.0, "landing on Selka")
+	L.take_off()
+	# --- an old save without the store gets the default
+	var old: Dictionary = g.S.duplicate(true)
+	old.erase(L.store_key)
+	var m2: Dictionary = g.saver.migrate(old)
+	ok(m2.has(L.store_key) and str(m2[L.store_key].site) == "", "older saves load in space")
+	# --- routes: the site map is reachable from the Map app
+	var Routes = preload("res://src/ui/routes.gd")
+	ok(Routes.app_of("landing") == "map", "the landing site map lives in the Map app")
+	g.ui.open("landing")
+	ok(g.ui.tab == "landing" and g.ui.body.get_child_count() > 0, "the landing site map builds")
+	g.ui.close()
 
 ## On-foot camera zoom (src/onfoot/foot_zoom.gd): wheel, pad and pinch, within
 ## limits, keeping the on-foot camera angle; the touch pinch goes to it on foot.

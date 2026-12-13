@@ -1,0 +1,24 @@
+{
+ "name": "vx_ter_shop",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 42,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {
+  "door": [
+   [
+    0.0,
+    25.5
+   ]
+  ],
+  "lights": [
+   [
+    0.0,
+    28.5
+   ]
+  ]
+ },
+ "parts": {}
+}

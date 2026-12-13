@@ -1,0 +1,11 @@
+{
+ "name": "vx_ter_scrapwall",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 14,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

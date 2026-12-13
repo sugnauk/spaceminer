@@ -170,6 +170,9 @@ func docked() -> bool:
 		return true
 	if g.get("scenes") != null and g.scenes.in_mode():
 		return true
+	# v0.29: on the ground at a landing site, or flying a descent / ascent
+	if g.get("landing") != null and (g.landing.landed() or g.landing.busy()):
+		return true
 	if g.get("exchange") != null and g.exchange.inside():
 		return true
 	return false
