@@ -42,6 +42,19 @@ static func draw_plan(ci: CanvasItem, g, info: Dictionary, fi: int, view: Rect2,
 		if nm != "" and (big or not minor):
 			var c: Vector2 = Rect2(to.call(rr.position), rr.size * k).get_center()
 			_label(ci, font, fsz, nm, c, col.lerp(Color.WHITE, 0.45), dst, placed, 0)
+	# jobs that want you in a room of this station (src/ui/mission_marks.gd):
+	# the tracked one in the mission colour, pulsing; the rest in their own
+	var mk = g.get("marks")
+	if mk != null and str(info.venue).begins_with("station:"):
+		var wi := int(str(info.venue).substr(8))
+		for m in mk.station_marks(g.db.system_of(wi)):
+			for rm in f.rooms:
+				if str(rm.get("id", "")) == str(m.zone) and (rm.r as Rect2).intersects(view):
+					var mp: Vector2 = to.call(Vector2((rm.r as Rect2).get_center().x, (rm.r as Rect2).position.y))
+					if dst.grow(-6.0).has_point(mp):
+						var tr: bool = m.tracked
+						var r0 := (7.0 + 2.0 * sin(t * 5.0)) if tr else 5.0
+						mk.diamond(ci, mp, r0, mk.MISSION if tr else m.col, true)
 	# points of interest
 	for poi in f.pois:
 		var pp: Vector2 = poi.p
