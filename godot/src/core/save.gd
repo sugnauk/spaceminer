@@ -566,17 +566,18 @@ func extract(wi: int, amount: int, hold: Array) -> int:
 
 # -------------------------------------------------------------- settings
 
-func load_settings() -> Dictionary:
+func load_settings(path := SETTINGS) -> Dictionary:
 	var d := {"master": 0.8, "music": 0.6, "ambience": 0.6, "sfx": 0.8, "shake": 1.0, "flash": true, "motion": false,
-		"ui_scale": 1.0, "colorblind": false, "assist": true, "touch": "auto", "render": "auto", "binds": {}}
+		"ui_scale": 1.0, "colorblind": false, "assist": true, "touch": "auto", "render": "auto", "binds": {},
+		"pad_binds": {}, "deadzone": 0.2, "pad_sens": 1.0, "prompts": "auto"}
 	var cf := ConfigFile.new()
-	if cf.load(SETTINGS) == OK:
+	if cf.load(path) == OK:
 		for k in d:
 			d[k] = cf.get_value("settings", k, d[k])
 	return d
 
-func save_settings():
+func save_settings(path := SETTINGS):
 	var cf := ConfigFile.new()
 	for k in g.settings:
 		cf.set_value("settings", k, g.settings[k])
-	cf.save(SETTINGS)
+	cf.save(path)

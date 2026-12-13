@@ -147,19 +147,20 @@ func _input(event):
 				touch_boost = false
 	elif event is InputEventScreenDrag and event.index == touch_id:
 		touch_stick = ((event.position - touch_origin) / 60.0).limit_length(1.0)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif (event is InputEventKey or event is InputEventJoypadButton) and event.pressed and not event.is_echo():
+		var c = g.controls
 		if sim.state in ["finished", "crashed"]:
-			if event.physical_keycode == KEY_R and sim.state == "finished" and RaceSim.entry_lock(g.S) == "":
+			if c.hit(event, "race_again") and sim.state == "finished" and RaceSim.entry_lock(g.S) == "":
 				race_again()
-			elif event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
+			elif event.is_action_pressed("ui_accept") or c.hit(event, "menu") or event.is_action_pressed("ui_cancel"):
 				finish_exit()
 			get_viewport().set_input_as_handled()
-		elif event.physical_keycode == KEY_ESCAPE:
+		elif c.hit(event, "menu") or (event is InputEventJoypadButton and event.is_action_pressed("ui_cancel")):
 			if abandon_t > 0.0:
 				finish_exit()
 			else:
 				abandon_t = 2.5
-				say("ESC AGAIN TO RECALL THE DRONE (FEE IS LOST)", Color("#ffc457"), 2.5)
+				say(("%s AGAIN TO RECALL THE DRONE (FEE IS LOST)" % g.controls.label("menu")).to_upper(), Color("#ffc457"), 2.5)
 			get_viewport().set_input_as_handled()
 
 func finish_exit():
@@ -184,7 +185,8 @@ func _process(dt: float):
 		position = Vector2.ZERO
 		size = vs
 	abandon_t = maxf(0.0, abandon_t - dt)
-	var stick := Input.get_vector("move_left", "move_right", "move_down", "move_up")
+	var mv: Vector2 = g.controls.move_vector()
+	var stick := Vector2(mv.x, -mv.y)
 	if touch_stick.length() > 0.05:
 		stick = Vector2(touch_stick.x, -touch_stick.y)
 	var boost := Input.is_action_pressed("boost") or touch_boost
@@ -635,7 +637,10 @@ class Hud extends Control:
 		bar(Vector2(16, by - 30), 150, float(d.speed) / sim.BOOST, Color(0.85, 0.9, 1.0), "SPEED %d" % int(float(d.speed)), f, fs)
 		bar(Vector2(16, by - 12), 150, float(d.boost), cyan, "BOOST", f, fs)
 		bar(Vector2(16, by + 6), 150, float(d.hull) / float(sim.RULES.hull), Color("#8fe07a") if float(d.hull) > 40.0 else bad, "DRONE HULL", f, fs)
+		var c = g.controls
 		var keys := "A/D STEER  W/S CLIMB  SHIFT BOOST  SPACE AIRBRAKE  ESC RECALL"
+		if c.shown_device() == "pad" or c.customised("boost", "kb") or c.customised("mine", "kb") or c.customised("menu", "kb"):
+			keys = ("%s STEER AND CLIMB  %s BOOST  %s AIRBRAKE  %s RECALL" % [c.label("move"), c.label("boost"), c.label("mine"), c.label("menu")]).to_upper()
 		if g.touch:
 			keys = "LEFT THUMB STEER  •  HOLD RIGHT SIDE TO BOOST"
 		draw_string(f, Vector2(0, sz.y - 8), keys, HORIZONTAL_ALIGNMENT_CENTER, sz.x, fs, Color(dim, 0.7))
@@ -693,7 +698,8 @@ class Hud extends Control:
 			y += 14
 			draw_string(f, Vector2(x, y), "Hoops %d hit, %d missed  •  %d impacts" % [int(sim.drone.hoops_hit), int(sim.drone.hoops_missed), int(sim.drone.hits)], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.55, 0.62, 0.7))
 		var again: bool = sim.state == "finished" and sim.entry_lock(g.S) == ""
-		var hint := ("R  RACE AGAIN (%s CR)    •    " % g.fmt(float(sim.money(g.S).fee)) if again else "") + "ENTER  RETURN TO THE BELT"
+		var pad: bool = g.controls.shown_device() == "pad"
+		var hint := ("%s  RACE AGAIN (%s CR)    •    " % [g.controls.label("race_again").to_upper(), g.fmt(float(sim.money(g.S).fee))] if again else "") + ("A" if pad else "ENTER") + "  RETURN TO THE BELT"
 		if g.touch:
 			hint = "TAP THE RIGHT SIDE TO RETURN"
 		draw_string(f, Vector2(box.position.x, box.end.y - 12), hint, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fs, Color(0.56, 0.86, 1.0))

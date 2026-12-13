@@ -146,6 +146,7 @@ var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
+var controls                # input actions, pad support, rebinding, prompts (src/core/controls.gd)
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -201,22 +202,8 @@ var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
 var cam_offset := Vector2.ZERO
 
-const ACTIONS := {
-	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-	"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
-	"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
-	"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
-	"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E], "wristlink": [KEY_TAB],
-	"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9], "missile_cycle": [KEY_0],
-}
-const ACTION_NAMES := {
-	"move_up": "Thrust up", "move_down": "Thrust down", "move_left": "Thrust left", "move_right": "Thrust right",
-	"mine": "Mine (auto-target)", "boost": "Afterburner", "return": "Return to drop-off", "unload": "Unload to transport",
-	"autopilot": "Autopilot to waypoint", "assist": "Toggle flight assist", "overlay": "Logistics overlay", "pause": "Pause",
-	"menu": "Menu / close", "win_upgrades": "Upgrades", "win_shipyard": "Shipyard", "win_fleet": "Fleet command",
-	"win_industry": "Industry", "win_research": "Research", "win_market": "Exchange (buyer's guide, market)", "win_galaxy": "Galaxy map", "win_factions": "Factions", "win_military": "Military", "win_colonies": "Colonies", "win_goals": "Goals and victory", "win_racing": "Drone racing", "win_craft": "Crafting bench", "win_jobs": "Missions", "command": "Command (last window)", "wristlink": "Wristlink (mission board anywhere)",
-	"pip_wep": "Power to weapons", "pip_shd": "Power to shields", "pip_eng": "Power to engines", "pip_reset": "Balance power", "missile": "Fire missile (needs lock)", "flares": "Drop flares", "weapons_free": "Weapons free (fire on anyone)", "ping": "Scanner ping", "interdict": "Interdict a trader", "missile_cycle": "Cycle special missiles",
-}
+## Input actions, their default keys and pad buttons, rebinding and the
+## on-screen prompts live in src/core/controls.gd (g.controls).
 
 func _init():
 	effects = Effects.new(self)
@@ -326,6 +313,8 @@ func _ready():
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
 	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
 	touch = detect_touch() and not smoke
+	controls = preload("res://src/core/controls.gd").new(self)
+	add_child(controls)
 	setup_input()
 	audio = Audio.new(self)
 	add_child(audio)
@@ -851,28 +840,18 @@ func galaxy_size_arg() -> int:
 	return db.GALAXY_SYSTEMS
 
 func setup_input():
-	for a in ACTIONS:
-		if not InputMap.has_action(a):
-			InputMap.add_action(a)
-		InputMap.action_erase_events(a)
-		var keys: Array = ACTIONS[a]
-		var bound = settings.get("binds", {}).get(a, null)
-		if bound != null:
-			keys = [int(bound)]
-		for k in keys:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = k
-			InputMap.action_add_event(a, ev)
+	controls.apply()
 
+## Bind an action's keyboard key (kept for older callers; see controls.gd).
 func rebind(action: String, keycode: int):
-	settings.binds[action] = keycode
-	setup_input()
-	saver.save_settings()
+	controls.set_binding(action, "kb", [keycode])
 
 func apply_settings():
 	if ui:
 		ui.apply_scale(float(settings.get("ui_scale", 1.0)))
 	audio.apply_volumes()
+	if controls:
+		controls.apply()
 
 ## Test helpers
 func procgen_size(size: float) -> int:
@@ -1066,15 +1045,21 @@ func _process(dt: float):
 			fps_t0 = Time.get_ticks_usec()
 		elif fps_probe == 300:
 			print("fps probe: %.2f ms per frame, %d rocks" % [(Time.get_ticks_usec() - fps_t0) / 240000.0, S.worlds[int(S.current)].rocks.size()])
-	input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var aim = not touch and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not ui.mouse_over_ui()
-	var trigger = Input.is_action_pressed("mine") or aim
+	input_dir = controls.move_vector()
+	var aim = not touch and Input.is_action_pressed("fire_pointer") and not ui.mouse_over_ui()
+	var aim_at := get_local_mouse_position()
+	# a pad's right stick aims and fires like holding the mouse button
+	var stick_at = controls.flight_aim_point()
+	if stick_at != null and not ui.blocking():
+		aim = true
+		aim_at = stick_at
+	var trigger = (Input.is_action_pressed("mine") and not (controls.device == "pad" and controls.active_surface() != null)) or aim
 	if scenes.busy():
 		# mid-jump: the ship coasts while the transition plays
 		input_dir = Vector2.ZERO
 		trigger = false
 		aim = false
-	sim_step(dt * mfx.time_scale(dt), trigger, aim, get_local_mouse_position(), Input.is_action_pressed("unload"))
+	sim_step(dt * mfx.time_scale(dt), trigger, aim, aim_at, Input.is_action_pressed("unload"))
 	mfx.step(dt)
 	update_camera(dt, S.velocity * 0.15)
 	save_t += dt
@@ -1216,61 +1201,75 @@ func _draw():
 		vworld.redraw()
 
 func _unhandled_input(event):
-	if event.is_action_pressed("menu"):
+	if controls.hit(event, "menu"):
 		ui.escape()
 		return
-	if event.is_action_pressed("pause"):
-		paused = not paused
-		notify("Paused" if paused else "Resumed")
+	if controls.hit(event, "pause"):
+		do_action("pause")
 		return
-	if ui.blocking():
+	if ui.blocking() or controls.ui_captures(event):
 		return
-	if event.is_action_pressed("return"):
-		return_home()
-	elif event.is_action_pressed("autopilot"):
-		ship.autopilot = waypoint != null
-	elif event.is_action_pressed("assist"):
-		settings.assist = not settings.get("assist", true)
-		notify("Flight assist " + ("ON: arcade handling" if settings.assist else "OFF: full inertia"))
-		saver.save_settings()
-	elif event.is_action_pressed("overlay"):
-		overlay = not overlay
-	elif event.is_action_pressed("pip_wep"):
-		pilot.add_pip("wep")
-	elif event.is_action_pressed("pip_shd"):
-		pilot.add_pip("shd")
-	elif event.is_action_pressed("pip_eng"):
-		pilot.add_pip("eng")
-	elif event.is_action_pressed("pip_reset"):
-		pilot.balance_pips()
-	elif event.is_action_pressed("missile"):
-		pilot.fire_missile()
-	elif event.is_action_pressed("flares"):
-		pilot.drop_flares()
-	elif event.is_action_pressed("missile_cycle"):
-		crafting.cycle_missile()
-	elif event.is_action_pressed("interdict"):
-		merc.interdict()
-	elif event.is_action_pressed("ping"):
-		explore.ping()
-	elif event.is_action_pressed("weapons_free"):
-		pilot.weapons_free = not pilot.weapons_free
-		notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
+	if controls.hit(event, "quick_menu"):
+		controls.open_quick()
+		get_viewport().set_input_as_handled()
+		return
+	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "ping", "weapons_free", "missile_cycle"]:
+		if controls.hit(event, a):
+			do_action(a)
+			break
 	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "win_jobs", "command"]:
-		if event.is_action_pressed(a):
+		if controls.hit(event, a):
 			ui.toggle(a.replace("win_", ""))
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom_target = clampf(zoom_target * 1.13, 0.08, 2.4)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom_target = clampf(zoom_target / 1.13, 0.08, 2.4)
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			set_waypoint(get_local_mouse_position())
+	if controls.hit(event, "zoom_in"):
+		zoom_target = clampf(zoom_target * 1.13, 0.08, 2.4)
+	elif controls.hit(event, "zoom_out"):
+		zoom_target = clampf(zoom_target / 1.13, 0.08, 2.4)
+	elif controls.hit(event, "waypoint"):
+		set_waypoint(get_local_mouse_position())
+
+## One flight command by action name (keys, pad buttons and the pad's quick
+## menu all come through here).
+func do_action(a: String):
+	match a:
+		"pause":
+			paused = not paused
+			notify("Paused" if paused else "Resumed")
+		"return":
+			return_home()
+		"autopilot":
+			ship.autopilot = waypoint != null
+		"assist":
+			settings.assist = not settings.get("assist", true)
+			notify("Flight assist " + ("ON: arcade handling" if settings.assist else "OFF: full inertia"))
+			saver.save_settings()
+		"overlay":
+			overlay = not overlay
+		"pip_wep":
+			pilot.add_pip("wep")
+		"pip_shd":
+			pilot.add_pip("shd")
+		"pip_eng":
+			pilot.add_pip("eng")
+		"pip_reset":
+			pilot.balance_pips()
+		"missile":
+			pilot.fire_missile()
+		"flares":
+			pilot.drop_flares()
+		"missile_cycle":
+			crafting.cycle_missile()
+		"interdict":
+			merc.interdict()
+		"ping":
+			explore.ping()
+		"weapons_free":
+			pilot.weapons_free = not pilot.weapons_free
+			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
 
 func set_waypoint(p: Vector2):
 	waypoint = p
 	ship.autopilot = true
-	notify("Waypoint set: autopilot engaged (Q to resume, any thrust to cancel)")
+	notify(controls.fill("Waypoint set: autopilot engaged ({autopilot} to resume, any thrust to cancel)"))
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:

@@ -23,7 +23,7 @@ func _init(game):
 
 func _ready():
 	chip = Button.new()
-	chip.text = "WRISTLINK  [Tab]"
+	chip.text = "WRISTLINK  " + g.controls.prompt("wristlink")
 	chip.focus_mode = Control.FOCUS_NONE
 	if g.ui != null:
 		chip.theme = g.ui.theme_res
@@ -93,7 +93,7 @@ func _input(e: InputEvent):
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is LineEdit or fo is TextEdit:
 		return
-	if e.is_action_pressed("wristlink") and not e.is_echo():
+	if g.controls.hit(e, "wristlink"):
 		toggle()
 		get_viewport().set_input_as_handled()
 
@@ -103,6 +103,7 @@ func _process(dt: float):
 	var vs := get_viewport().get_visible_rect().size
 	chip.visible = on_foot() and not is_open() and not (g.get("scenes") != null and g.scenes.busy())
 	if chip.visible:
+		chip.text = "WRISTLINK  " + g.controls.prompt("wristlink")
 		chip.reset_size()
 		chip.position = Vector2(vs.x - chip.size.x - 16.0, vs.y - chip.size.y - 12.0)
 	# deliveries keep landing while you shop (the exchange pauses the sim)
@@ -144,7 +145,7 @@ class Board extends CharPanels.Base:
 				build_deliveries()
 			_:
 				build_contracts(tab)
-		box.add_child(g.ui.btn("Close  [Tab]", close))
+		box.add_child(g.ui.btn("Close  " + g.controls.prompt("wristlink"), close))
 
 	func build_contracts(key: String):
 		var gr = g.get("ground")
@@ -179,7 +180,7 @@ class Board extends CharPanels.Base:
 		var hm = g.get("home")
 		if hm == null:
 			return
-		box.add_child(g.ui.wrap_lbl("Shops can send what you buy to your base: press B at a display to switch delivery on. Guns and armour land in the armoury, everything else in storage.", 8, g.ui.C_DIM, 300))
+		box.add_child(g.ui.wrap_lbl("Shops can send what you buy to your base: press " + g.controls.prompt("deliver") + " at a display to switch delivery on. Guns and armour land in the armoury, everything else in storage.", 8, g.ui.C_DIM, 300))
 		box.add_child(g.ui.btn("Deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF"), func():
 			hm.toggle_deliver()
 			rebuild()))
@@ -218,7 +219,8 @@ class MapOverlay extends Control:
 		var gap := Control.new()
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(gap)
-		top.add_child(g.ui.btn("Close  [Esc]", queue_free))
+		top.add_child(g.ui.btn("Close  " + ("[B]" if g.controls.shown_device() == "pad" else "[Esc]"), queue_free))
+		add_to_group("pad_surface")    # a pad drives its buttons (controls.gd)
 		v.add_child(top)
 		var gm: Control = g.ui.Galaxy.new(g)
 		gm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -227,6 +229,6 @@ class MapOverlay extends Control:
 		v.add_child(gm)
 
 	func _unhandled_input(e: InputEvent):
-		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+		if e.is_action_pressed("ui_cancel") or g.controls.hit(e, "menu"):
 			queue_free()
 			get_viewport().set_input_as_handled()

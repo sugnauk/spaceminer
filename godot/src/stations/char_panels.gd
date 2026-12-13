@@ -25,6 +25,7 @@ class Base extends Control:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		theme = g.ui.theme_res
+		add_to_group("pad_surface")    # a pad drives its buttons (controls.gd)
 		panel = PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", Style.panel(accent(), 10.0, accent()))
 		panel.custom_minimum_size = Vector2(330, 0)
@@ -47,7 +48,7 @@ class Base extends Control:
 		panel.position = Vector2(vs.x - panel.size.x - 18.0, 70.0)
 
 	func _unhandled_input(e: InputEvent):
-		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+		if e.is_action_pressed("ui_cancel") or g.controls.hit(e, "menu"):
 			close()
 			get_viewport().set_input_as_handled()
 
