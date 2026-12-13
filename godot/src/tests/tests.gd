@@ -43,6 +43,17 @@ func run():
 		g.get_tree().quit(0)
 		return
 	var t0 := Time.get_ticks_msec()
+	if "--flagship-only" in OS.get_cmdline_user_args():
+		# dev: only the v0.47 capital ship and walk-aboard suites
+		var fo = preload("res://src/tests/tests_flagship.gd").new(self)
+		for s in fo.suites():
+			fresh()
+			s.call()
+		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		for f in failures:
+			print("  - " + f)
+		g.get_tree().quit(0 if failures.is_empty() else 1)
+		return
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
 		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_autoplay]
@@ -116,6 +127,10 @@ func run():
 		s.call()
 	var mis = preload("res://src/tests/tests_missions.gd").new(self)    # v0.47 every mission type, start to finish
 	for s in (mis.suites() if not only_old and not planets_only else []):
+		fresh()
+		s.call()
+	var flag = preload("res://src/tests/tests_flagship.gd").new(self)    # v0.47 capitals as mobile bases
+	for s in (flag.suites() if not only_old else []):
 		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)

@@ -168,7 +168,10 @@ func lose_uninsured() -> String:
 	g.S.hull_owned.erase(i)
 	refit.strip(i)
 	var best := 0
+	var away := int(g.flagship.parked().get("hull", -1)) if g.get("flagship") != null else -1
 	for j in g.S.hull_owned:
+		if int(j) == away:
+			continue     # parked out in space as a mobile base (flagship.gd)
 		if float(g.db.hull(int(j)).get("price", 0)) > float(g.db.hull(best).get("price", 0)):
 			best = int(j)
 	if not g.S.hull_owned.has(0):
@@ -186,6 +189,9 @@ func select_hull(i: int) -> bool:
 			return false
 		g.S.hull_owned.append(i)
 		g.audio.play("upgrade", g.S.player)
+	if g.get("flagship") != null and g.flagship.is_parked() and int(g.flagship.parked().hull) == i:
+		g.notify("Your %s is parked out in %s: fly back to it to board" % [str(h.name), str(g.db.planets[int(g.flagship.parked().wi)].name)], Color("#ff8a4a"))
+		return false
 	var old := int(g.S.hull_id)
 	g.S.hull_id = i
 	g.ship.compute()
@@ -194,6 +200,8 @@ func select_hull(i: int) -> bool:
 		g.ship.compute()
 		g.notify("Unload your cargo before switching to a smaller hold")
 		return false
+	if g.get("flagship") != null and g.flagship.carrier_of(i) >= 0:
+		g.flagship.unstow(g.flagship.carrier_of(i), i)     # out of its capital's hangar
 	g.rebuild_companions()
 	return true
 

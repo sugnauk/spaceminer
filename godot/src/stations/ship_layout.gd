@@ -75,6 +75,13 @@ var bay_ships: Array = []        # parked shuttles in a capital deck's bay: [mod
 ## Shuttles a capital deck carries in its aft bay (small hulls, drawn at the
 ## small ships' scale).
 const SHUTTLES := ["vx_ship_sparrow", "vx_ship_hound"]
+## v0.47 capitals as mobile bases (flagship.gd): set before build(). A
+## carrier's bay shows the ships stowed in its hangar ([hull key, class])
+## instead of stock shuttles, and a flight deck console (deck_p) launches
+## them in space or stows ships while docked.
+var carrier := false
+var carried: Array = []
+var deck_p := Vector2.ZERO
 
 ## Every hull has an interior now (it used to be the bigger ones only).
 static func has_interior(key: String) -> bool:
@@ -373,6 +380,18 @@ func build(_room, fill := 0.5):
 			props.append(["vx_int_plant", pp, 0.0, DECK_Z, pp.y])
 	if big:
 		build_capital()
+	if carrier:
+		# the flight deck console: at the head of the bay, or by the hold on
+		# a deck without one
+		var r0 := first_row("bay")
+		if r0 < 0:
+			r0 = first_row("cargo")
+		if r0 < 0:
+			r0 = deck - 2
+		deck_p = tile(cc + 1.5, r0 + 0.35)
+		props.append(["vx_int_bay_console", deck_p, 0.0, DECK_Z, deck_p.y])
+		solids.append(Rect2(deck_p - Vector2(6, 5), Vector2(12, 10)))
+		lamps.append(deck_p)
 	# cargo bay: the hold's crates (refresh_crates), lit down the middle
 	var k0 := first_row("cargo")
 	cargo_p = tile(cc, deck - 1.0)
@@ -391,21 +410,38 @@ func build_capital():
 	var b0 := first_row("bay")
 	if b0 >= 0:
 		var b1 := last_row("bay")
-		var k := hull_k("S") * V / T
+		var list: Array = []
+		if carrier:
+			for c in carried:
+				list.append(["vx_ship_" + str(c[0]), str(c[1])])
+		else:
+			for m in SHUTTLES:
+				list.append([m, "S"])
+		# ships park either side of the aisle, nose forward, in pairs down
+		# the bay; what doesn't fit the floor is still aboard, just not drawn
+		var y := float(b0) + 0.4
 		var side := 0
-		for m in SHUTTLES:
-			if side > 1:
-				break
+		var pair_len := 0.0
+		for it in list:
+			var m: String = it[0]
+			var kk := hull_k(str(it[1])) * V / T
 			var d := shuttle_dims(m)
-			var ln := d.x * k
-			var bm := d.y * k
-			if ln > float(b1 - b0) - 0.6 or bm > float(run) - 0.6:
+			var ln := d.x * kk
+			var bm := d.y * kk
+			if bm > float(run) - 0.6:
 				continue
+			if y + ln > float(b1) + 0.6:
+				break
 			var cx := float(run) * 0.5 if side == 0 else float(cols) - float(run) * 0.5
-			var p := tile(cx, (b0 + b1 + 1) * 0.5)
-			bay_ships.append([m, p, ln * T, bm * T])
+			var p := tile(cx, y + ln * 0.5)
+			bay_ships.append([m, p, ln * T, bm * T, hull_k(str(it[1]))])
 			solids.append(Rect2(p - Vector2(bm, ln) * T * 0.42, Vector2(bm, ln) * T * 0.84))
+			pair_len = maxf(pair_len, ln)
 			side += 1
+			if side > 1:
+				side = 0
+				y += pair_len + 0.5
+				pair_len = 0.0
 		lamps.append(tile(cc, (b0 + b1) * 0.5))
 	var e0 := first_row("engine")
 	if e0 >= 0:
@@ -677,8 +713,17 @@ func near(p: Vector2, seated: bool):
 		return {"kind": "seat", "p": seat_p}
 	if has_bench and p.distance_to(bench_p + Vector2(0, 14)) < 22.0:
 		return {"kind": "bench", "p": bench_p}
+	if carrier:
+		if p.distance_to(deck_p + Vector2(0, 12)) < 24.0:
+			return {"kind": "flight_deck", "p": deck_p}
+		for bs in bay_ships:
+			if p.distance_to(bs[1]) < float(bs[2]) * 0.5 + 10.0:
+				return {"kind": "flight_deck", "p": bs[1]}
 	for e in storage:
 		if str(e.kind) != "bench" and (p.distance_to(e.use) < 18.0 or p.distance_to(e.p) < 28.0):
+			# v0.47: bunks rest you and med beds heal you (and set where you wake)
+			if str(e.kind) == "bunk" or str(e.kind) == "med_bed":
+				return {"kind": str(e.kind), "p": e.p}
 			return {"kind": "storage", "what": str(e.kind), "p": e.p}
 	if p.distance_to(cargo_p) < 26.0:
 		return {"kind": "cargo", "p": cargo_p}
@@ -700,7 +745,7 @@ func draw_live(v, room):
 			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
 	for bs in bay_ships:
 		if room.visible_at(bs[1], float(bs[2]), DECK_Z):
-			v.put(bs[0], bs[1], -PI * 0.5, hull_k("S"), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
+			v.put(bs[0], bs[1], -PI * 0.5, float(bs[4]) if bs.size() > 4 else hull_k("S"), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
 	draw_storage(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():
