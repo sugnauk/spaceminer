@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale]
 
 func run_all():
 	for s in suites():
@@ -2038,3 +2038,140 @@ func test_companions():
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
 	g.ship.compute()
+
+# ------------------------------------- v0.25 hangars at true scale (#70)
+
+func test_hangar_scale():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	var HS = preload("res://src/stations/hangar_sizes.gd")
+	var HG = preload("res://src/stations/hangar.gd")
+	# true scale: draw scale follows each class's metres per voxel
+	ok(is_equal_approx(SL.hull_k("S"), SL.SHIP_K), "hangar scale: a small ship is drawn at SHIP_K, as before")
+	var ratios_ok := true
+	for c in SL.M_PER_VOX:
+		var want: float = float(SL.M_PER_VOX[c]) / float(SL.M_PER_VOX["S"])
+		if absf(SL.hull_k(c) / SL.hull_k("S") - want) > 0.001:
+			ratios_ok = false
+	ok(ratios_ok and is_equal_approx(SL.hull_k("XL"), 4.0 * SL.SHIP_K) and is_equal_approx(SL.hull_k("M"), 1.5 * SL.SHIP_K), "hangar scale: every class is drawn at its true size (M 1.5x, XL 4x a small ship)")
+	# hangar size per class, and every hull fits a bay of its hangar
+	ok(HS.size_for_class("S") == "S_pad" and HS.size_for_class("M") == "M" and HS.size_for_class("L") == "L" and HS.size_for_class("XL") == "XL" and HS.size_for_class("X") == "external", "hangar scale: S ships share a pad deck, M/L/XL get their own hangars, X docks outside")
+	var wrong: Array = []
+	var nofit: Array = []
+	var by_cls := {}
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.data.HULLS[i]
+		var c := str(h.cls)
+		if not by_cls.has(c):
+			by_cls[c] = i
+		var sz: String = HG.hangar_size_for(i, g.db)
+		if sz != HS.size_for_class(c) or HS.hangar_size_for(i) != sz:
+			wrong.append(str(h.key))
+		if sz == "external":
+			continue
+		var sp: Dictionary = HS.spec(sz)
+		var dims := _hull_dims(str(h.key))
+		var fits := false
+		for b in sp.bays:
+			if str(b.cls) == c and HS.fits(b, int(sp.bay_d), dims, c):
+				fits = true
+		if not fits:
+			nofit.append(str(h.key))
+	ok(wrong.is_empty(), "hangar scale: hangar_size_for() picks the hangar for each hull's class %s" % str(wrong))
+	ok(nofit.is_empty(), "hangar scale: every hull fits a bay of its hangar at true scale %s" % str(nofit))
+	var wb := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.data.HULLS[i].key) == "worldbreaker":
+			wb = i
+	ok(wb >= 0 and HG.hangar_size_for(wb, g.db) == "external", "hangar scale: the Worldbreaker docks externally")
+	var grow := true
+	var last := Vector2.ZERO
+	for sz in ["S_pad", "M", "L", "XL"]:
+		var f: Vector2 = HS.floor_wu(sz)
+		if f.x * f.y <= last.x * last.y:
+			grow = false
+		last = f
+	ok(grow, "hangar scale: each hangar size has a bigger floor than the last")
+	# one hull per class: dock, check the hangar, walk out to the lift
+	var old_hull := int(g.S.hull_id)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	var deck_rows := {}
+	for c in ["S", "M", "L", "XL", "X"]:
+		if not by_cls.has(c):
+			continue
+		var hi: int = by_cls[c]
+		g.S.hull_id = hi
+		if not hi in g.S.hull_owned:
+			g.S.hull_owned.append(hi)
+		g.ship.compute()
+		g.travel(0)
+		var ex = g.exchange
+		if not ex.dock():
+			ok(false, "hangar scale: docking with a class %s hull" % c)
+			continue
+		var hg = ex.node
+		var key := str(g.db.hull(hi).key)
+		ok(hg.size == HS.size_for_class(c) and hg.ship != null, "hangar scale: the %s lands in the %s hangar" % [key, hg.size])
+		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
+		deck_rows[c] = int(hg.ship.deck) * int(hg.ship.cols)
+		ok(_reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.LIFT_P * hg.T, 20.0), "hangar scale: from the %s's pilot seat you can walk to the lift" % key)
+		ok(not hg.ship.has_bench or _reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.ship.bench_p + Vector2(0, 14), 20.0), "hangar scale: the %s's crafting bench can be reached on foot" % key)
+		var bad := 0
+		for s in g.damage.layout_spots(hg.ship):
+			if not hg.ship.on_deck(s.p) or hg.blocked(s.p, 5.0):
+				bad += 1
+		ok(bad == 0, "hangar scale: repair spots stand on the %s's walkable deck" % key)
+		if c == "X":
+			ok(hg.external and not hg.exterior, "hangar scale: aboard a moored Worldbreaker you see its deck")
+			ok(not hg.walkable_out(Vector2(hg.T * 2.0, (hg.lobby_y - 2) * hg.T)), "hangar scale: open space beside the docking arm can't be walked on")
+			hg.player.seated = false
+			hg.player.p = hg.LIFT_P * hg.T + Vector2(0, 14)
+			hg._process(0.0)
+			ok(hg.exterior, "hangar scale: from the lobby the whole Worldbreaker is seen outside the windows")
+		else:
+			var tr_ok: bool = hg.traffic.size() == hg.BAYS - 1
+			ok(tr_ok, "hangar scale: the %s hangar has traffic in its other bays" % hg.size)
+		hg.start_launch()
+		ex.launch_done()
+	ok(deck_rows.get("S", 0) < deck_rows.get("M", 0) and deck_rows.get("M", 0) < deck_rows.get("L", 0) and deck_rows.get("L", 0) < deck_rows.get("XL", 0), "hangar scale: bigger classes get bigger walkable interiors %s" % str(deck_rows))
+	g.S.hull_id = old_hull
+	g.S.hull_owned = old_owned
+	g.ship.compute()
+
+func _hull_dims(key: String) -> Vector2:
+	var jf := FileAccess.open("res://assets/voxel/vx_ship_%s.json" % key, FileAccess.READ)
+	if jf == null:
+		return Vector2(72, 40)
+	var jd = JSON.parse_string(jf.get_as_text())
+	jf.close()
+	return Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) if jd is Dictionary else Vector2(72, 40)
+
+## Best-first walk on an 8 wu grid (big hangars are too big to flood).
+func _reach(hg, from: Vector2, to: Vector2, r: float) -> bool:
+	var step := 8.0
+	var buckets := {}
+	var seen := {}
+	var lo := int(from.distance_to(to) / step)
+	buckets[lo] = [from]
+	seen[Vector2i(from / step)] = true
+	var n := 0
+	while n < 40000:
+		while lo < 100000 and (not buckets.has(lo) or (buckets[lo] as Array).is_empty()):
+			lo += 1
+		if lo >= 100000:
+			return false
+		var p: Vector2 = buckets[lo].pop_back()
+		n += 1
+		if p.distance_to(to) < r:
+			return true
+		for d in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+			var np: Vector2 = p + d
+			var key := Vector2i(np / step)
+			if seen.has(key) or hg.blocked(np, 6.0):
+				continue
+			seen[key] = true
+			var k := int(np.distance_to(to) / step)
+			if not buckets.has(k):
+				buckets[k] = []
+			buckets[k].append(np)
+			lo = mini(lo, k)
+	return false

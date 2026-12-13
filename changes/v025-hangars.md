@@ -1,0 +1,4 @@
+- Ships in the hangar are now drawn at their true size next to people: a medium ship is half again as big as a small one, a capital ship four times, and walkable interiors grow to match, with shuttle bays and engine rooms aboard the biggest hulls.
+- Hangars come in sizes: small ships share a pad deck, while medium, large and capital ships each get a hangar built for their class, with its own floor, space doors, lighting and camera zoom.
+- The Worldbreaker is too big for any hangar. It moors alongside a docking arm: walk the gangway tube into the airlock lobby and look out at your ship through the windows.
+- The hangar uses the same low, close 65° camera as the exchange concourse.

@@ -19,6 +19,12 @@ extends RefCounted
 ## fridge. The cargo bay shows the hold's crates (g.hold) on a half-tile
 ## grid, one crate cell per 8 voxels, stacked when the bay is full.
 ##
+## v0.25 true scale (#70): the grid follows the hull's real size (hull_k:
+## SHIP_K times its class's m/vox over a small ship's), clamped to
+## MAX_COLS x MAX_ROWS. Capital decks (30+ rows, 13+ wide) get a 9-wide
+## flight deck, a bigger crew deck, then the hold, a shuttle bay with
+## small craft parked either side of the aisle, and an engine room.
+##
 ## Grid: COLS tiles wide (cols 0..COLS-1), nose at row 0, deck rows
 ## 0..deck-1, ramp rows deck..deck+1. Origin: the ship's centre column,
 ## nose edge. The layout is centred on the given point.
@@ -29,6 +35,14 @@ const DECK_Z := 9.0              # 6 voxels
 ## Hull models are drawn this many times flight scale in the hangar, and
 ## the interior grid follows the scaled model's length and beam.
 const SHIP_K := 2.2
+## v0.25 true scale: models are built per class at these metres per voxel
+## (art/voxel), so a small ship drawn at SHIP_K is to scale with people and
+## every bigger class is drawn larger by its m/vox over the small ships'.
+const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
+## Interior grid clamps: wide enough for a 3-room beam, long enough that a
+## capital deck is a real walk without becoming a slog.
+const MAX_COLS := 21
+const MAX_ROWS := 64
 
 var hull := ""
 var cols := 7
@@ -54,21 +68,37 @@ var low_key := false
 var statics: Array = []          # [model, pos, angle, lift, order, scale]
 var props: Array = []            # [model, pos, angle, lift, order]
 var lamps: Array = []
+var big := false                 # a true-scale capital deck (shuttle bay, engine room)
+var run_cap := 99                # fittings per side of a row, in tiles
+var bay_ships: Array = []        # parked shuttles in a capital deck's bay: [model, pos, len, beam]
+## Shuttles a capital deck carries in its aft bay (small hulls, drawn at the
+## small ships' scale).
+const SHUTTLES := ["vx_ship_sparrow", "vx_ship_hound"]
 
 ## Every hull has an interior now (it used to be the bigger ones only).
 static func has_interior(key: String) -> bool:
 	return key != ""
 
-## Deck size for a hull: [cols, deck rows], from its model's footprint at
-## SHIP_K (dims = [length voxels, beam voxels]).
-static func size_for(dims: Vector2) -> Vector2i:
-	var length := dims.x * V * SHIP_K / T
-	var beam := dims.y * V * SHIP_K / T
-	var c := clampi(int(floor(beam * 0.85)), 3, 9)
-	if c % 2 == 0:
-		c -= 1
-	var d := clampi(int(round(length)) - 1, 5, 24)
-	return Vector2i(c, d)
+## How many times a class's models are drawn over a small ship's, for true
+## scale: S 1, M 1.5, L 2.5, XL 4, X 6.
+static func class_scale(c: String) -> float:
+	return float(M_PER_VOX.get(c, 0.18)) / 0.18
+
+## Hangar draw scale of a hull model of this class (wu per model voxel / V).
+static func hull_k(c: String) -> float:
+	return SHIP_K * class_scale(c)
+
+## Deck size for a hull: [cols, deck rows], from its model's true-scale
+## footprint (dims = [length voxels, beam voxels], drawn at hull_k(cls)).
+static func size_for(dims: Vector2, c := "S") -> Vector2i:
+	var k := hull_k(c)
+	var length := dims.x * V * k / T
+	var beam := dims.y * V * k / T
+	var cl := clampi(int(floor(beam * 0.85)), 3, MAX_COLS)
+	if cl % 2 == 0:
+		cl -= 1
+	var d := clampi(int(round(length)) - 1, 5, MAX_ROWS)
+	return Vector2i(cl, d)
 
 ## Interior plan for a hull (content.json HULLS entry).
 static func plan_for(h: Dictionary) -> String:
@@ -121,6 +151,9 @@ static func fittings(p: String, c: String) -> Dictionary:
 	var hab: Array = ["bench", "bunk", "wall", "fridge", "stand", "med_station", "galley"] + stands.slice(1) + lockers
 	if k >= 2:
 		hab += ["bunk", "wall", "fridge"]
+	if k >= 3:
+		# capital decks: a second crew quarter's worth
+		hab += ["bunk", "bunk", "galley", "med_station", "locker", "locker", "wall"]
 	return {"hab": hab}
 
 ## Footprint in tiles [wide, rows], model, solid depth (wu) per fitting.
@@ -141,7 +174,7 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	plan = plan_for(h) if not h.is_empty() else "standard"
 	cls = str(h.get("cls", "M"))
 	low_key = plan == "stealth"
-	var sz := size_for(dims)
+	var sz := size_for(dims, cls)
 	cols = sz.x
 	deck = sz.y
 	cc = cols * 0.5
@@ -169,11 +202,30 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 		var used := 0
 		for f in front:
 			used += int(f[1])
-		var hab := clampi(rest / 2, 3, 5)
+		# true-scale decks are long: big hulls get a bigger crew deck
+		var hab := clampi(rest / 2, 3, 5) if rest < 20 else clampi(rest / 3, 5, 14)
 		if plan == "stealth" or plan == "industrial":
 			hab = 3
 		hab = clampi(hab, 1, maxi(1, rest - used - 2))
-		rooms = front + [["hab", hab], ["cargo", maxi(0, rest - used - hab)]]
+		big = deck >= 30 and cols >= 13
+		if big:
+			# capital decks: hold, a shuttle bay, an engine room by the ramp
+			var eng := 3
+			var avail := rest - used - hab - eng
+			var cargo := maxi(10, avail - 20) if plan == "industrial" else 10
+			cargo = mini(cargo, avail)
+			var bay := avail - cargo
+			if bay < 14:
+				cargo += bay
+				bay = 0
+			rooms = front + [["hab", hab], ["cargo", cargo]]
+			if bay > 0:
+				rooms.append(["bay", bay])
+			rooms.append(["engine", eng])
+			if hab >= 6:
+				run_cap = 6
+		else:
+			rooms = front + [["hab", hab], ["cargo", maxi(0, rest - used - hab)]]
 	var kinds: Array = []
 	for r in range(nose):
 		kinds.append("nose")
@@ -185,7 +237,8 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	while kinds.size() < deck:
 		kinds.append("cargo")
 	rows.clear()
-	var inset := 1 if cols >= 5 else 0
+	# a capital deck's bridge is a 9-wide flight deck up front
+	var inset := (1 if cols >= 5 else 0) if cols < 13 else (cols - 9) / 2
 	for r in range(deck):
 		var kind: String = kinds[r]
 		var narrow := kind == "nose" or kind == "bridge"
@@ -219,7 +272,7 @@ func length_px() -> float:
 	return (deck + 2) * T
 
 func build(_room, fill := 0.5):
-	var ns := float(cols) / 7.0
+	var ns := float(int(rows[0][1]) - int(rows[0][0]) + 1 + (2 if int(rows[0][0]) > 0 else 0)) / 7.0
 	# deck slabs (baked), the nose model over the nose rows
 	for r in range(rows.size()):
 		var sp: Array = rows[r]
@@ -227,7 +280,7 @@ func build(_room, fill := 0.5):
 			continue
 		for c in range(sp[0], sp[1] + 1):
 			var nm := "vx_int_ship_floor"
-			if sp[2] == "cargo":
+			if sp[2] == "cargo" or sp[2] == "bay":
 				nm = "vx_int_ship_cargo"
 			elif sp[2] != "bridge" and absf(c + 0.5 - cc) < 0.6:
 				nm = "vx_int_ship_hall"
@@ -245,7 +298,10 @@ func build(_room, fill := 0.5):
 	# the step where the narrow bridge meets the full-width rooms
 	var wide0 := last_row("bridge") + 1
 	if wide0 < rows.size() and int(rows[wide0 - 1][0]) > 0:
-		for c in [0, cols - 1]:
+		var ins := int(rows[wide0 - 1][0])
+		for c in range(cols):
+			if c >= ins and c < cols - ins:
+				continue
 			props.append(["vx_int_hull_ew", tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
 			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
@@ -285,12 +341,13 @@ func build(_room, fill := 0.5):
 		solids.append(Rect2(tile(ex, deck) - Vector2(18, 0), Vector2(36, 1.6 * T)))
 	# bridge: helm, pilot seat, crew seats when there is room
 	var b0 := first_row("bridge")
+	var bw := int(rows[b0][1]) - int(rows[b0][0]) + 1 + (2 if int(rows[b0][0]) > 0 else 0)
 	helm_p = tile(cc, b0 + 0.25)
 	props.append(["vx_int_helm", helm_p, 0.0, DECK_Z, helm_p.y])
-	solids.append(Rect2(helm_p - Vector2(minf(33.0, (cols - 2) * T * 0.5), 8), Vector2(minf(66.0, (cols - 2) * T), 14)))
+	solids.append(Rect2(helm_p - Vector2(minf(33.0, (bw - 2) * T * 0.5), 8), Vector2(minf(66.0, (bw - 2) * T), 14)))
 	seat_p = tile(cc, b0 + 1.25)
 	props.append(["vx_int_pilot_seat", seat_p, 0.0, DECK_Z, seat_p.y])
-	if cols >= 7:
+	if bw >= 7:
 		for sx in [cc - 1.6, cc + 1.6]:
 			var cp := tile(sx, b0 + 1.5)
 			props.append(["vx_int_crew_seat", cp, 0.0, DECK_Z, cp.y])
@@ -313,6 +370,8 @@ func build(_room, fill := 0.5):
 		var pp := tile(cc - 0.5, last_row("hab") + 0.85)
 		if not blocked(Rect2(pp - Vector2(5, 5), Vector2(10, 10)), pp):
 			props.append(["vx_int_plant", pp, 0.0, DECK_Z, pp.y])
+	if big:
+		build_capital()
 	# cargo bay: the hold's crates (refresh_crates), lit down the middle
 	var k0 := first_row("cargo")
 	cargo_p = tile(cc, deck - 1.0)
@@ -324,10 +383,60 @@ func build(_room, fill := 0.5):
 	elif k0 >= 0:
 		_fill_boxes(k0, fill)
 
+## A capital deck's aft sections: shuttles parked in the bay either side of
+## the aisle and a row of drive units in the engine room.
+func build_capital():
+	var run := side_run()
+	var b0 := first_row("bay")
+	if b0 >= 0:
+		var b1 := last_row("bay")
+		var k := hull_k("S") * V / T
+		var side := 0
+		for m in SHUTTLES:
+			if side > 1:
+				break
+			var d := shuttle_dims(m)
+			var ln := d.x * k
+			var bm := d.y * k
+			if ln > float(b1 - b0) - 0.6 or bm > float(run) - 0.6:
+				continue
+			var cx := float(run) * 0.5 if side == 0 else float(cols) - float(run) * 0.5
+			var p := tile(cx, (b0 + b1 + 1) * 0.5)
+			bay_ships.append([m, p, ln * T, bm * T])
+			solids.append(Rect2(p - Vector2(bm, ln) * T * 0.42, Vector2(bm, ln) * T * 0.84))
+			side += 1
+		lamps.append(tile(cc, (b0 + b1) * 0.5))
+	var e0 := first_row("engine")
+	if e0 >= 0:
+		var x := 1.0
+		while x < cols - 0.5:
+			if absf(x - cc) > 2.0:
+				var p := tile(x, e0 + 1.4)
+				props.append(["vx_int_ship_engine", p, 0.0, DECK_Z, p.y + 18.0])
+				solids.append(Rect2(p - Vector2(16, 14), Vector2(32, 26)))
+			x += 2.5
+		lamps.append(tile(cc, e0 + 1.0))
+
+## A shuttle's model footprint in voxels (from its .json; a guess without).
+static func shuttle_dims(m: String) -> Vector2:
+	var f := FileAccess.open("res://assets/voxel/%s.json" % m, FileAccess.READ)
+	if f == null:
+		return Vector2(70, 50)
+	var d = JSON.parse_string(f.get_as_text())
+	f.close()
+	if d is Dictionary:
+		return Vector2(float(d.get("w", 70)), float(d.get("h", 50)))
+	return Vector2(70, 50)
+
+## Rows of the cargo bay crates may use (ends a row short of the stern).
+func cargo_rows(k0: int) -> int:
+	var k1 := last_row("cargo")
+	return maxi(1, (k1 - k0) if k1 == deck - 1 else (k1 - k0 + 1))
+
 ## Without the hold module (previews): plain containers by fill.
 func _fill_boxes(k0: int, fill: float):
 	var spots: Array = []
-	for r in range(k0, deck - 1):
+	for r in range(k0, k0 + cargo_rows(k0)):
 		spots.append(Vector2(0.6, r + 0.6))
 		spots.append(Vector2(cols - 0.6, r + 0.6))
 	var n := clampi(int(ceil(fill * spots.size())), 0, spots.size())
@@ -343,7 +452,7 @@ func side_run() -> int:
 ## doesn't fit is left out. Returns the fittings left over.
 func furnish(r0: int, r1: int, items: Array, every := 2) -> Array:
 	var queue: Array = items.duplicate()
-	var run := side_run()
+	var run := mini(side_run(), run_cap)
 	var r := r0
 	while r <= r1 and not queue.is_empty():
 		var hgt := mini(every if every > 1 else 1, r1 - r + 1)
@@ -449,7 +558,7 @@ func refresh_crates(hold):
 	crate_solids.clear()
 	if k0 < 0 or lots.is_empty():
 		return
-	var depth := maxi(1, deck - 1 - k0) * 2
+	var depth := cargo_rows(k0) * 2
 	var run := side_run()
 	var w := run * 2
 	# lots alternate sides of the aisle; what overflows one side tries the
@@ -587,6 +696,9 @@ func draw_live(v, room):
 	for cp in crate_props:
 		if room.visible_at(cp[1], 60.0, cp[3]):
 			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
+	for bs in bay_ships:
+		if room.visible_at(bs[1], float(bs[2]), DECK_Z):
+			v.put(bs[0], bs[1], -PI * 0.5, hull_k("S"), Color(0, 0, 0, 1), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
 	draw_storage(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():
