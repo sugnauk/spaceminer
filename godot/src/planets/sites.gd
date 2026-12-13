@@ -46,9 +46,18 @@ func st() -> Dictionary:
 ## Hand-placed sites (content.json SITES), then the capital cities built
 ## from the galaxy (capitals.gd, v0.48).
 func all() -> Array:
-	var out: Array = (g.db.data.get("SITES", []) as Array).duplicate()
-	out.append_array(capitals.sites())
-	return out
+	var gen: Array = capitals.sites()
+	var content: Array = g.db.data.get("SITES", [])
+	if not is_same(_all_src, gen) or not is_same(_all_content, content):
+		_all = content.duplicate()
+		_all.append_array(gen)
+		_all_src = gen
+		_all_content = content
+	return _all
+
+var _all: Array = []
+var _all_src = null
+var _all_content = null
 
 func site(key: String) -> Dictionary:
 	for s in all():

@@ -61,7 +61,7 @@ static func style_of(site: Dictionary) -> String:
 static func generate(site: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
-	var m := {"w": W, "h": H, "biome": biome_of(site), "style": style_of(site), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
+	var m := {"w": W, "h": H, "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],
 		"covers": [], "kiosks": [], "ore": [], "salvage": [], "lamps": [], "rooms": [], "foes": [], "crates": [], "npcs": [],
 		"survivors": [], "boss_p": Vector2.ZERO, "stamps": []}
 	var lv := PackedByteArray()
@@ -166,6 +166,11 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.pads.append({"r": r, "c": Vector2(r.get_center()) * T, "size": PAD, "n": 1, "big": false})
 			m.field = Rect2i(cx + 28, 24, 26, 22)
 			_stamp(m, m.field, 2, SURF_FIELD)
+			if m.shops:
+				# v0.52 trading post: a short row of counters west of the yard
+				m.post = Rect2i(cx - 54, 27, 28, 8)
+				_stamp(m, Rect2i(cx - 56, 21, 30, 18), 2, SURF_GROUND)
+				_stamp(m, m.post, 2, SURF_PLAZA)
 		"camp":
 			m.camp = Rect2i(cx - 18 + rng.randi_range(-6, 6), 26, 36, 22)
 			_stamp(m, m.camp, 3, SURF_GROUND)
@@ -307,7 +312,7 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		"lz":
 			_lz(m, rng)
 		"outpost":
-			_outpost(m, rng)
+			_outpost(m, site, rng)
 		"camp":
 			_camp(m, rng)
 		"crash":
@@ -509,7 +514,31 @@ static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.npcs.append(zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y))
 	m.focus_city = true
 
-static func _outpost(m: Dictionary, rng: RandomNumberGenerator):
+## v0.52: an outpost's trading post: four small shops on a paved strip
+## (capitals.gd OUTPOST_SHOPS), with a crate stack and lamps.
+static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
+	var r: Rect2i = m.post
+	var top := float(r.position.y) * T
+	var shops: Array = ["rations", "armour", "guns", "outfit"]
+	for i in range(shops.size()):
+		_city_shop(m, str(shops[i]), (float(r.position.x) + 2.8 + 5.6 * i) * T, top, 120.0)
+	# the local special: a market stall under an awning at the east end
+	var sp := Vector2((float(r.position.x) + 2.8 + 5.6 * 4) * T, top)
+	_prop(m, "vx_int_shopfront_awning", sp + Vector2(0, 6.0), 0.0, 0.62, Vector2.ZERO, sector_slot(2))
+	m.kiosks.append({"kind": "sf_special", "zone": str(site.get("special", {}).get("zone", "guns")), "p": sp + Vector2(0, 30.0), "label": "Local special · today's bargain", "model": "vx_int_kiosk_brand"})
+	_prop(m, "vx_int_kiosk_brand", sp + Vector2(0, 30.0), 0.0, 1.0, Vector2(16, 10))
+	m.lamps.append(sp + Vector2(0, 40.0))
+	for i in range(3):
+		var lp := Vector2((float(r.position.x) + 7.0 * (i + 1)) * T, float(r.end.y) * T - 6.0)
+		_prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
+		m.lamps.append(lp)
+	_prop(m, "vx_int_crates", Vector2(float(r.position.x - 1) * T, float(r.end.y + 2) * T), 0.0, 1.0, Vector2(24, 16))
+	m.npc_zones.append(Rect2(Vector2(r.position) * T + Vector2(T, 2.0 * T), Vector2(r.size) * T - Vector2(2.0 * T, 3.0 * T)))
+	for i in range(3):
+		m.npcs.append(Vector2((float(r.position.x) + rng.randf_range(2.0, float(r.size.x) - 2.0)) * T, (float(r.position.y) + rng.randf_range(3.0, 6.0)) * T))
+	_path(m, Vector2i(r.end.x - 1, r.get_center().y), Vector2i(m.yard.position.x + 1, m.yard.get_center().y), 2)
+
+static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var y: Rect2i = m.yard
 	var c := Vector2(y.get_center()) * T
 	var top := float(y.position.y) * T
@@ -526,8 +555,10 @@ static func _outpost(m: Dictionary, rng: RandomNumberGenerator):
 	for i in range(2):
 		m.npcs.append(c + Vector2(rng.randf_range(-12, 12) * T, rng.randf_range(2, 6) * T))
 	_path(m, Vector2i(y.get_center().x, y.end.y), Vector2i(y.get_center().x, m.pads[0].r.position.y), 3)
-	_ore_nodes(m, m.field, 6, rng, 5)
+	_ore_nodes(m, m.field, 6, rng, int(site.get("ore", 5)) if m.shops else 5)
 	m.rooms.append(m.field)
+	if m.shops:
+		_trading_post(m, site, rng)
 
 static func _camp(m: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.camp

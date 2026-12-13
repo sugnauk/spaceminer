@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital]
+	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -146,3 +146,70 @@ func test_base_at_capital():
 			ember = i
 	g.base.choose(ember)
 	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Freeport start puts your base at Forgeheart, beside the station")
+
+# ------------------------------------------------------------- v0.52 outposts
+
+func test_outposts():
+	var outs: Array = g.sites.all().filter(func(s): return str(s.get("kind", "")) == "outpost" and bool(s.get("shops", false)))
+	var want := 0
+	for si in range(g.db.systems.size()):
+		var sy: Dictionary = g.db.systems[si]
+		for wi in range(int(sy.first), int(sy.first) + int(sy.count)):
+			if wi != g.db.capital_planet(si) and str(g.db.planets[wi].type) != "gas":
+				want += 1
+	ok(outs.size() == want, "every planet that isn't a capital or a gas giant has an outpost (%d of %d)" % [outs.size(), want])
+	var keys := {}
+	for s in g.sites.all():
+		keys[str(s.key)] = true
+	ok(keys.size() == g.sites.all().size(), "site keys stay unique with the outposts (%d)" % keys.size())
+	ok(g.sites.site("outpost_vulcan").get("max_cls", "") == "M" and g.landing.fee(g.sites.site("outpost_vulcan")) == 0.0, "outposts take S and M hulls and charge no fee")
+	ok(g.landing.bodies(1).size() == 1, "Vulcan is landable now it has an outpost")
+	ok(g.sites.site("outpost_hyperion").is_empty() and g.sites.site("outpost_terra").is_empty(), "no outposts on gas giants or capitals")
+	ok(g.sites.capitals.outposts_in(1).size() >= 3, "Ember Verge has outposts round its capital")
+	var gen_ok := true
+	for s in outs:
+		if g.db.system_of(g.sites.planet_of(s)) != int(s.si):
+			gen_ok = false
+	ok(gen_ok, "each outpost is reached from its own planet")
+
+func test_outpost_map():
+	for key in ["outpost_vulcan", "outpost_cinder", "outpost_amethyst"]:
+		var s: Dictionary = g.sites.site(key)
+		var m: Dictionary = Gen.generate(s)
+		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
+		ok(shops.size() == 4 and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_special"), "%s: a trading post of four counters and a special stall" % key)
+		ok((m.kiosks as Array).any(func(k): return str(k.kind) == "sf_fuel") and (m.pads as Array).size() == 1, "%s: one pad and fuel" % key)
+		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+		var lost: Array = []
+		for k in m.kiosks:
+			var tt: Vector2i = Gen.tile_of(k.p + Vector2(0, 16))
+			if seen[tt.y * Gen.W + tt.x] == 0:
+				lost.append(str(k.label))
+		ok(lost.is_empty(), "%s: every counter can be walked to %s" % [key, str(lost)])
+	var dw: Dictionary = Gen.generate(g.sites.site("drywell"))
+	ok(not dw.has("post"), "Drywell keeps its hand-made layout")
+
+func test_outpost_shops():
+	var s: Dictionary = g.sites.site("outpost_vulcan")
+	g.S.current = 1
+	var sh = CityShop.new(g, null, "guns", s)
+	ok(sh.list().size() > 0 and sh.list().size() <= 3, "an outpost's gun counter keeps a short shelf (%d)" % sh.list().size())
+	var sh_o = CityShop.new(g, null, "outfit", s)
+	ok(sh_o.list().size() <= 2, "only a few ship parts at an outpost")
+	var sp = CityShop.new(g, null, str(s.special.zone), s, true)
+	ok(sp.list().size() == 1, "the special stall sells one local special")
+	if sp.list().size() == 1:
+		var it: Dictionary = sp.list()[0]
+		ok(is_equal_approx(sp.discount(it), 0.2), "the local special is 20%% off")
+	var other: Dictionary = g.sites.site("outpost_cryos")
+	var a: Dictionary = g.sites.capitals.special_item(s, sh.items)
+	var b: Dictionary = g.sites.capitals.special_item(other, sh.items)
+	ok(not a.is_empty() and not b.is_empty(), "outposts have specials")
+	var kinds := {}
+	for o in g.sites.all():
+		if str(o.get("kind", "")) == "outpost" and o.has("special"):
+			kinds[str(o.special.zone)] = true
+	ok(kinds.size() >= 4, "specials vary between outposts (%d kinds of shop)" % kinds.size())
+	sh.free()
+	sh_o.free()
+	sp.free()
