@@ -49,8 +49,12 @@ const FLY_D := 450.0            # world units flown
 const TURN_A := PI              # radians turned in flight
 const BOOST_T := 0.8            # seconds of afterburner
 const DEFAULT_BASE := 0         # base.OPTIONS index picked when you skip
-## Landing site kinds the tutorial's ground fight prefers, best first.
-const SITE_KINDS := ["camp", "crash", "ore"]
+## Landing site kinds the tutorial's ground fight prefers, best first. The
+## v0.47 ground playtest: with starter gear (pistol, no armour, two health
+## shots) tier-1 bandit clears and rescues are the fair first fights, so
+## sites held by bandits come first and the job is always against bandits.
+const SITE_KINDS := ["crash", "camp", "ore"]
+const TUTORIAL_FOE := "bandit"
 ## The other careers on the last card: [id, name, one line, page to open].
 const CAREERS := [
 	["mining", "Mining", "Cut belt rocks with your laser and sell the ore at any station.", "market"],
@@ -268,6 +272,8 @@ func tutorial_site() -> String:
 		if g.landing.size_lock(st_) != "":
 			continue
 		var score: int = (SITE_KINDS.size() - SITE_KINDS.find(kind)) * 2
+		if str(st_.get("foe", "")) == TUTORIAL_FOE:
+			score += 20
 		if int(g.sites.planet_of(st_)) == int(g.S.current):
 			score += 1
 		if score > best_score:
@@ -521,13 +527,15 @@ func objective() -> Array:
 		"ground":
 			var m := ground_job()
 			var foe := str(g.ground.FOES.get(str(m.get("foe", "bandit")), g.ground.FOES.bandit).name).to_lower() if not m.is_empty() else "hostiles"
-			var fire := "tap FIRE" if g.touch else "aim with the mouse and click (or %s) to fire, %s to reload" % [key("fire", "F"), key("reload", "R")]
 			if not on_foot():
 				if str(s.site) == "":
 					return [hd, "Now a fight on foot. Fly to the marked derelict and slow down to board it.", "%s have taken it over. Your contract pays %s CR." % [foe.capitalize(), g.fmt(float(s.ground_pay))]]
 				return [hd, "Land at %s to finish the job." % site_name(), "Press %s at the planet to pick the site." % key("land", "L")]
-			return [hd, "Clear out the %s: %s. Stay behind cover." % [foe, fire],
-				"Then walk back to your ship and press %s to take off. The contract pays %s CR." % [use_key(), g.fmt(float(s.ground_pay))]]
+			var fire := "Tap FIRE to shoot." if g.touch else "Click (or %s) to fire." % key("fire", "F")
+			var goal := "Clear out the %s, then press %s at your ship to take off." % [foe, use_key()]
+			if str(m.get("type", "")) == "rescue":
+				goal = "Rescue the survivors: fight through the %s, press %s to rally them and lead them to your ship." % [foe, use_key()]
+			return [hd, goal, "%s Cover halves the damage you take. %s rolls, %s is a health shot, %s reloads. Pays %s CR." % [fire, key("roll", "SPACE"), key("medpen", "Q"), key("reload", "R"), g.fmt(float(s.ground_pay))]]
 		"dock":
 			return [hd, "Fly home and land on your base's pad to dock.", "Slow down over the green landing pad. %s flies you home." % key("return", "R")]
 		"careers":

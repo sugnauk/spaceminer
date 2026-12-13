@@ -3517,6 +3517,7 @@ func test_guided_start():
 	var site: Dictionary = g.sites.site(str(gs.st().site))
 	ok(not site.is_empty() and str(site.kind) in gs.SITE_KINDS and g.db.system_of(g.sites.planet_of(site)) == g.db.system_of(g.base.base_wi()), "guided: the ground fight is at a hostile site in your home system (%s)" % str(site.get("key", "")))
 	ok(not gm.is_empty() and bool(gm.get("tutorial", false)) and str(gm.site_key) == str(site.key) and int(gm.tier) == 1, "guided: a tier-1 ground contract there is taken for you")
+	ok(str(gm.foe) == "bandit" and str(site.foe) == "bandit", "guided: the first ground fight is against bandits at a bandit-held site (the playtest's fair first fight)")
 	ok(gs.objective()[1].contains(str(site.name)) and gs.act_text("land") == "Land", "guided: the card names the site and offers to land")
 	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.corridor(str(site.body))) < 1.0, "guided: the waypoint points at the descent corridor")
 	g.S.player = g.landing.corridor(str(site.body))
@@ -3527,7 +3528,7 @@ func test_guided_start():
 	var sf = g.sites.scene()
 	ok(sf != null and not sf.contract.is_empty() and sf.alive() > 0, "guided: the site is held by hostiles (%d)" % (sf.alive() if sf != null else 0))
 	ok(gs.on_foot() and not g.ui.w_hud.guided_here(), "guided: on the surface the step shows on the card, not the flight tracker")
-	ok(gs.objective()[1].contains("fire"), "guided: the ground step says how to fight")
+	ok(gs.objective()[2].contains("fire") and gs.objective()[2].contains("Cover") and gs.objective()[2].contains(gs.key("roll", "SPACE")) and gs.objective()[2].contains(gs.key("medpen", "Q")), "guided: the ground step teaches firing, cover, the roll and health shots")
 	var cg := float(g.S.credits)
 	if sf != null:
 		sf.objective.done = true

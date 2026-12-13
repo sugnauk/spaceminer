@@ -233,9 +233,7 @@ func tutorial_contract(site_key := "") -> Dictionary:
 	if not site.is_empty():
 		var ty := "rescue" if str(site.kind) == "crash" else "clear"
 		var td: Dictionary = SURFACE_TYPES[ty]
-		var foe := str(site.get("foe", "bandit"))
-		if not FOES.has(foe):
-			foe = "bandit"
+		var foe := "bandit"           # the fair first fight (v0.47 ground playtest)
 		var body: String = g.sites.body_name(site)
 		var fname := str(FOES[foe].name)
 		m = {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": 1, "wi": g.sites.planet_of(site),
