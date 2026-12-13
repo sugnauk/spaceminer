@@ -15,6 +15,13 @@ const VARIANTS := {
 	"vx_int_ship_floor": [2, 3],
 	"vx_int_bay_floor": [1, 3],
 	"vx_int_hangar_deck": [2, 4],
+	"vx_int_wall_back": [0, 7],     # v0.37 wall fittings (vent, lamp, cables, sign, pipes, screen, panel)
+	"vx_int_deck_front": [0, 7],    # the same fittings on the mezzanine front
+}
+## per-tile share of plain cells where the default PLAIN is wrong
+const PLAIN_OF := {
+	"vx_int_wall_back": 45,
+	"vx_int_deck_front": 50,
 }
 ## share of cells (out of 100) that get a plain tile
 const PLAIN := 76
@@ -31,7 +38,7 @@ static func tile(nm: String, x: int, y: int, salt := 0) -> String:
 		return nm
 	var h := cell_hash(x, y, salt)
 	var r := (h / 100) % 9973
-	if h % 100 < PLAIN:
+	if h % 100 < int(PLAIN_OF.get(nm, PLAIN)):
 		var k := r % (int(v[0]) + 1)
 		return nm if k == 0 else "%s_v%d" % [nm, 1 + k]
 	return "%s_v%d" % [nm, 2 + int(v[0]) + r % int(v[1])]

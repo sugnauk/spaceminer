@@ -453,7 +453,7 @@ func build_bays():
 		props.append(["vx_int_fuel_cart", fc, 0.0, SLOT, 0.0, fc.y])
 		solids.append(Rect2(fc - Vector2(12, 7), Vector2(24, 14)))
 	for x in [0, W - 1]:
-		props.append(["vx_int_wall_back", Vector2((x + 0.5) * T, -4.5), 0.0, SLOT, 0.0, -4.5])
+		props.append([Vary.tile("vx_int_wall_back", x, 0, 24), Vector2((x + 0.5) * T, -4.5), 0.0, SLOT, 0.0, -4.5])
 	# bay dividers: low walls with pillars, open at the walkway end
 	var edges: Array = []
 	for b in range(BAYS):

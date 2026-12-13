@@ -473,7 +473,7 @@ func build():
 func build_mezzanine():
 	var dy := DECK_D * T
 	for x in range(W):
-		add_prop("vx_int_wall_back_window" if x % 3 == 1 else "vx_int_wall_back", Vector2((x + 0.5) * T, -4.5), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, DECK_Z, -4.5)
+		add_prop("vx_int_wall_back_window" if x % 3 == 1 else Vary.tile("vx_int_wall_back", x, 0, 22), Vector2((x + 0.5) * T, -4.5), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, DECK_Z, -4.5)
 	# the makers' lounges: a branded shopfront each
 	var fronts := ["arch", "pillars", "neon", "pillars", "neon", "arch"]
 	for k in range(6):
@@ -488,7 +488,7 @@ func build_mezzanine():
 	for x in range(W):
 		if is_stair(Vector2((x + 0.5) * T, dy)):
 			continue
-		add_prop("vx_int_deck_front", Vector2((x + 0.5) * T, dy + 3.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, 0.0, dy + 3.0)
+		add_prop(Vary.tile("vx_int_deck_front", x, 0, 26), Vector2((x + 0.5) * T, dy + 3.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, 0.0, dy + 3.0)
 		add_prop("vx_int_rail", Vector2((x + 0.5) * T, dy - 2.0), HALL_SLOT, 0.0, 1.0, Vector2.ZERO, DECK_Z, dy - 2.0)
 	for s in STAIRS:
 		for k in range(int(s[1]) / 2):
