@@ -95,6 +95,7 @@ const DEFS := [
 	["weapons_free", "Weapons free (fire on anyone)", "Flight", "flight", [KEY_7], [], {"pad": "quick"}],
 	["interdict", "Interdict a trader", "Flight", "flight", [KEY_9], [], {"pad": "quick"}],
 	["haul", "Tag loose cargo for your loader drones", "Flight", "flight", [KEY_E], [], {"pad": "quick"}],
+	["leave_seat", "Leave the pilot seat and walk the ship (autopilot or parked)", "Flight", "flight", [KEY_F3], [], {"pad": "quick"}],
 
 	["fire", "Fire weapon", "Combat on foot", "combat", ["m1", KEY_F], ["a5+"], {}],
 	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
@@ -854,6 +855,8 @@ func quick_entries() -> Array:
 		if g.get("haul") != null and not g.haul.loose().is_empty():
 			out.append(["Send loader drones", func(): g.do_action("haul"), "haul"])
 		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset"])
+		if g.get("aboard") != null:
+			out.append(["Leave the pilot seat", func(): g.do_action("leave_seat"), "leave_seat"])
 		out.append(["Cycle special missiles", func(): g.do_action("missile_cycle"), "missile_cycle"])
 		if g.get("landing") != null and not g.landing.bodies(int(g.S.current)).is_empty():
 			out.append(["Land (planets and moons)", func(): g.do_action("land"), "land"])

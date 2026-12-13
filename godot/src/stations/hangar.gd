@@ -26,6 +26,12 @@ extends Node2D
 ## gangway tube into an airlock lobby that looks out on the ship through big
 ## windows. Same low, close 65-degree camera as the exchange, zoomed per size.
 ##
+## v0.47 "aboard" mode (opts.aboard, flight/aboard.gd): just your ship in
+## open space, walked while the autopilot flies or the ship is parked. The
+## ramp stays shut, there are no bays, crew or lift, and taking the pilot
+## seat returns you to flight. A capital's flight deck console launches the
+## ships in its hangar there (flagship.gd), and stows them while docked.
+##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
@@ -108,6 +114,10 @@ var buddy                       # your companion bot on foot (companion_follow.g
 var decor_ui                    # v0.25: decor in your ship and the Decorate mode (decor_mode.gd)
 const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
+var aboard := false             # v0.47: walking your ship in space (no hangar around it)
+var free_later := true          # scenes.gd: we may leave from inside our own call
+const Flagship := preload("res://src/careers/flagship.gd")
+const FlightDeck := preload("res://src/stations/flight_deck.gd")
 
 ## Which hangar a hull lands in: "S_pad", "M", "L", "XL" or "external"
 ## (hangar_sizes.gd; home-base hangars use the same sizes).
@@ -118,12 +128,13 @@ func setup(game, o := {}):
 	g = game
 	opts = o
 	rng.seed = 777 + int(o.get("wi", 0)) * 13
+	aboard = bool(o.get("aboard", false))
 	pick_size()
 	bg = ColorRect.new()
 	bg.color = Color("#05070a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	if external:
+	if external or aboard:
 		stars = Stars.new(self)
 		add_child(stars)
 	world = Node2D.new()
@@ -160,7 +171,13 @@ func setup(game, o := {}):
 		add_child(decor_ui)
 	# where you start: at the helm after a landing, at the lift coming down
 	# from the concourse, beside a whole-parked hull otherwise
-	if bool(o.get("from_lift", false)):
+	if aboard and ship != null:
+		# up from the seat (or out of a ship just landed in the bay)
+		player.p = ship.seat_p + Vector2(0, 14)
+		player.face = PI * 0.5
+		if bool(o.get("at_bay", false)) and ship.carrier:
+			player.p = ship.deck_p + Vector2(0, 16)
+	elif bool(o.get("from_lift", false)):
 		player.p = LIFT_P * T + Vector2(0, 14)
 		player.face = -PI * 0.5
 	elif ship != null:
@@ -186,6 +203,8 @@ func setup(game, o := {}):
 	var li := args.find("--hg-launch")
 	if li >= 0 and li + 1 < args.size():
 		launch = float(args[li + 1])
+	if args.has("--hg-deck") and aboard:
+		open_flight_deck.call_deferred()
 	if args.has("--hg-bench"):
 		open_craft.call_deferred("ship")
 	if args.has("--hg-stock") and g.get("gear") != null:
@@ -231,6 +250,8 @@ func pick_size():
 		size = str(args[si + 1])
 	if str(opts.get("size", "")) in Sizes.SIZES:
 		size = str(opts.size)
+	if aboard and size == "external":
+		size = "XL"           # no mooring in open space: the XL lighting and pace
 	spec = Sizes.spec(size)
 	W = int(spec.w)
 	H = int(spec.h)
@@ -293,6 +314,9 @@ func in_lobby() -> bool:
 # --------------------------------------------------------------- layout
 
 func build():
+	if aboard:
+		build_aboard()
+		return
 	var rw := W * T
 	var rh := H * T
 	solids.append(Rect2(-40, -40, rw + 80, 40))
@@ -342,6 +366,7 @@ func build():
 					hd = h
 		var dims := hull_dims("vx_ship_" + hull_key)
 		ship = ShipLayout.new(hull_key, ship_centre(dims), dims, hd)
+		fit_carrier()
 		ship.build(self, hold_fill())
 		if external:
 			# the gangway tube: from the foot of the ramp to the lobby door
@@ -374,6 +399,46 @@ func build():
 	for n in range(10 if not external else 7):
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
+
+## v0.47 aboard mode: the room is just your ship with open space round it.
+func build_aboard():
+	var hd: Dictionary = {}
+	if g != null and g.get("db") != null:
+		for h in g.db.data.HULLS:
+			if str(h.key) == hull_key:
+				hd = h
+	var dims := hull_dims("vx_ship_" + hull_key)
+	var sz := ShipLayout.size_for(dims, hull_cls)
+	W = sz.x + 24
+	H = sz.y + 18
+	BAY_D = H
+	bays = [{"x0": 0, "w": W, "cls": hull_cls, "cy": H * 0.5}]
+	BAYS = 1
+	bay = 0
+	LIFT_P = Vector2(-1000, -1000)
+	ship = ShipLayout.new(hull_key, Vector2(W * 0.5 * T, H * 0.5 * T), dims, hd)
+	fit_carrier()
+	ship.build(self, hold_fill())
+	var rw := W * T
+	var rh := H * T
+	solids.append(Rect2(-40, -40, rw + 80, 40))
+	solids.append(Rect2(-40, 0, 40, rh))
+	solids.append(Rect2(rw, 0, 40, rh))
+	solids.append(Rect2(-40, rh, rw + 80, 40))
+
+## A capital's hangar (flagship.gd): its bay shows the ships stowed in it.
+func fit_carrier():
+	if ship == null or not Flagship.is_capital_key(hull_key):
+		return
+	ship.carrier = true
+	if g == null or g.get("flagship") == null:
+		return
+	var cap := int(g.S.hull_id)
+	if str(g.db.hull(cap).key) != hull_key:
+		return
+	for i in g.flagship.stowed(cap):
+		var h: Dictionary = g.db.hull(int(i))
+		ship.carried.append([str(h.key), str(h.get("cls", "S"))])
 
 ## Where your ship's walkable interior sits: on your bay, its stern lined up
 ## with the stern of the true-scale hull (a capital deck is shorter than its
@@ -585,6 +650,11 @@ func blocked(p: Vector2, r: float) -> bool:
 			return true
 	if ship != null and ship.blocked(box, p):
 		return true
+	if aboard and ship != null:
+		# open space round the hull, and the ramp is shut: only the deck holds you
+		for q in [box.position, box.position + Vector2(box.size.x, 0), box.position + Vector2(0, box.size.y), box.end]:
+			if not ship.on_deck(q) or ship.floor_z(q) < ShipLayout.DECK_Z - 0.1:
+				return true
 	if external:
 		# beyond the lobby is open space: only the deck and the tube hold you
 		for q in [box.position, box.position + Vector2(box.size.x, 0), box.position + Vector2(0, box.size.y), box.end]:
@@ -771,7 +841,7 @@ func update_near():
 				near = ds
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
-	if player.p.distance_to(LIFT_P * T) < 26.0:
+	if not aboard and player.p.distance_to(LIFT_P * T) < 26.0:
 		near = {"kind": "lift", "p": LIFT_P * T}
 
 func _unhandled_input(e: InputEvent):
@@ -809,6 +879,14 @@ func interact():
 			player.seated = true
 			player.p = ship.seat_p
 			player.face = -PI * 0.5
+			if aboard and g.get("aboard") != null:
+				g.aboard.take_seat()
+		"bunk":
+			rest(false)
+		"med_bed":
+			rest(true)
+		"flight_deck":
+			open_flight_deck()
 		"board":
 			start_launch()
 		"bench":
@@ -824,6 +902,49 @@ func interact():
 			var host = g.get("exchange")
 			if host != null and host.has_method("to_concourse"):
 				host.to_concourse()
+
+## Bunks and med beds aboard (v0.47): heal up; on a capital you'll also wake
+## here if you go down while it's parked (flagship.gd).
+func rest(med: bool):
+	if g.get("roles") != null:
+		g.roles.set_injury(0.0)
+	var cap: bool = g.get("flagship") != null and g.flagship.set_spawn()
+	var what := "Patched up in the med bay" if med else "Rested in your bunk"
+	g.notify(what + (": injuries healed, and you'll wake aboard if you go down" if cap else ": injuries healed"), Color("#8fe07a"))
+	g.audio.play("tick", Vector2.ZERO)
+
+## The flight deck console of a capital: launch and stow carried ships.
+func open_flight_deck():
+	if modal != null or g.get("flagship") == null:
+		return
+	modal = FlightDeck.new(g, self)
+	add_child(modal)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	modal.closed.connect(func(): modal = null)
+
+## After a launch from the flight deck: back out to space in the new ship.
+func launched():
+	modal = null
+	if g.get("aboard") != null:
+		g.aboard.force_exit()
+
+## The hangar changed (a ship stowed or taken out): redraw the bay.
+func refresh_bay():
+	if ship == null:
+		return
+	ship.carried.clear()
+	ship.bay_ships.clear()
+	fit_carrier()
+	# rebuild the layout so the bay's ships and their solids match
+	var keep_p: Vector2 = player.p
+	var hd: Dictionary = g.db.hull(int(g.S.hull_id))
+	var dims := hull_dims("vx_ship_" + hull_key)
+	var c: Vector2 = ship.o + Vector2(ship.cc * T, (ship.deck + 2) * 0.5 * T)
+	ship = ShipLayout.new(hull_key, c, dims, hd)
+	fit_carrier()
+	ship.build(self, hold_fill())
+	player.p = keep_p
+	baked_scale = Vector2.ZERO
 
 ## Request launch: the bay door opens, the hull lifts and leaves through it.
 func start_launch():
@@ -1083,7 +1204,7 @@ func draw_flyby(v, tr: Dictionary):
 		v.add_light(p - Vector2(dir * hull_len(m) * 0.5, 0), z, 90.0, Color(1.0, 0.55, 0.25), 1.2)
 
 func draw_room(v):
-	if not external:
+	if not external and not aboard:
 		for b in range(BAYS):
 			var c := bay_centre(b)
 			var ds := door_scale(b)
@@ -1174,7 +1295,7 @@ class OutsideMask extends Node2D:
 	func _process(_dt):
 		queue_redraw()
 	func _draw():
-		if room.external:
+		if room.external or room.aboard:
 			return
 		var vt: float = room.vox.view_tan
 		var h: float = 90.0 * room.V * vt
@@ -1235,8 +1356,12 @@ class Hud extends Control:
 			return
 		suit_t = 0.0
 		var g = room.g
+		if room.aboard:
+			var ab = g.get("aboard")
+			suit.set_place("ABOARD  ·  " + str(g.db.hull(int(g.S.hull_id)).name).to_upper(), "%s  ·  %s" % [ab.status() if ab != null else "", str(g.db.planets[int(g.S.current)].name)])
 		var where: String = "Docking arm A" if room.external else ("Pad 0%d" if room.size == "S_pad" else "Bay 0%d") % (room.bay + 1)
-		suit.set_place(str(room.opts.get("label", "EXCHANGE")) + "  ·  " + str(room.spec.name), "%s  ·  %s" % [where, str(g.db.hull(int(g.S.hull_id)).name)])
+		if not room.aboard:
+			suit.set_place(str(room.opts.get("label", "EXCHANGE")) + "  ·  " + str(room.spec.name), "%s  ·  %s" % [where, str(g.db.hull(int(g.S.hull_id)).name)])
 		if room.arrive >= 0.0:
 			var steps: Array = room.Dock.dock_steps(room.bay)
 			var lines: Array = []
@@ -1255,17 +1380,22 @@ class Hud extends Control:
 			msg = "Launching  ·  bay door open"
 		elif g.get("damage") != null and g.damage.busy():
 			msg = "Repairing…  %d%%" % int(g.damage.fix_progress() * 100.0)
+		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "":
+			msg = g.aboard.alert_text()
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   {launch} Launch")
 		elif room.near is Dictionary:
 			msg = str(room.near.label) if str(room.near.kind) == "repair" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
-				"lift": "{interact} Lift to the concourse", "board": "{interact} Board and launch"}.get(str(room.near.kind), "")
+				"lift": "{interact} Lift to the concourse", "board": "{interact} Board and launch",
+				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships"}.get(str(room.near.kind), "")
+			if room.aboard and str(room.near.kind) == "seat":
+				msg = "{interact} Take the pilot seat and fly"
 			msg = g.controls.fill(msg)
 		suit.set_prompt(msg)
 
 	func _draw():
 		for b in range(room.BAYS):
-			if room.external:
+			if room.external or room.aboard:
 				break
 			var bp := Vector2((float(room.bays[b].x0) + 0.9) * room.T, (room.BAY_D - 4.3) * room.T)
 			var sp: Vector2 = room.to_screen(bp, 22.0)
@@ -1276,7 +1406,8 @@ class Hud extends Control:
 			var ap: Vector2 = room.to_screen(Vector2(room.W * 0.5 * room.T, (room.lobby_y + 0.4) * room.T), 30.0)
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))
 		var lp: Vector2 = room.to_screen(room.LIFT_P * room.T, 30.0)
-		draw_string(font, lp + Vector2(-60, -10), "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.5, 0.95, 1.0))
+		if not room.aboard:
+			draw_string(font, lp + Vector2(-60, -10), "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.5, 0.95, 1.0))
 		if room.arrive >= 0.0:
 			return
 		if room.ship != null and room.launch < 0.0 and room.g != null and room.g.get("damage") != null:

@@ -713,7 +713,7 @@ func refresh_hud():
 		_put(ui.pilot_lbl, pl.hud_line())
 	# status line: one dim line for the other careers' readouts
 	var lt: Array = []
-	for t_ in [g.base.hud_text(), g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.haul.hud_text(), g.roles.hud_text()]:
+	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.haul.hud_text(), g.roles.hud_text()]:
 		if t_ != "":
 			lt.append(t_)
 	_put(status_lbl, "  ·  ".join(lt))
@@ -825,6 +825,9 @@ func _prompt_line():
 		items.append([key("land"), lp, func(): g.do_action("land")])
 	if g.waypoint != null and not g.ship.autopilot:
 		items.append([key("autopilot"), "Autopilot to waypoint", func(): g.do_action("autopilot")])
+	# v0.47: on autopilot or parked you can get up and walk the ship
+	if g.get("aboard") != null and g.aboard.leave_lock() == "":
+		items.append([key("leave_seat"), "Walk the ship", func(): g.do_action("leave_seat")])
 	if g.total(g.S.cargo) > 0:
 		items.append([key("unload"), "Unload to transport", null])
 	var low: bool = g.fuel.frac() < 0.3
