@@ -3,7 +3,7 @@ extends CanvasLayer
 ## command windows (upgrades, shipyard, fleet, industry, research, market &
 ## contracts, galaxy, settings, achievements), pause menu and reports.
 
-const FontGen = preload("res://src/ui/font.gd")
+const SYMBOLS_FONT := preload("res://assets/fonts/GALSymbols-Bold.ttf")
 const Minimap = preload("res://src/ui/minimap.gd")
 const Preview = preload("res://src/ui/preview.gd")
 const Galaxy = preload("res://src/galaxy/galaxy_map.gd")
@@ -23,7 +23,7 @@ const HubWin = preload("res://src/ui/win_hub.gd")
 const HubApps = preload("res://src/ui/hub_apps.gd")
 
 var g
-var font: FontFile
+var font: FontFile             # smooth symbol fallback (arrows, shapes) for the text fonts
 var theme_res: Theme
 var root: Control
 var hud_left: Label
@@ -145,7 +145,8 @@ func _init(game):
 	layer = 5
 
 func _ready():
-	font = FontGen.build()
+	font = SYMBOLS_FONT.duplicate()
+	font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	theme_res = make_theme()
 	root = Control.new()
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -418,7 +419,7 @@ func vicon(t: Texture2D, min_size: Vector2) -> TextureRect:
 func icon(t: Texture2D, scale := 2.0) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = t
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2(minf(96.0, t.get_width() * scale), minf(48.0, t.get_height() * scale))

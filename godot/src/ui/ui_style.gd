@@ -209,11 +209,15 @@ static func chip(col: Color) -> StyleBoxFlat:
 	return s
 
 ## Diagonal hazard stripes, tiled. Orange for warnings, red for combat.
-static func hazard(col: Color = ACCENT, size := 16) -> ImageTexture:
+static func hazard(col: Color = ACCENT, size := 32) -> ImageTexture:
+	# anti-aliased diagonal stripes: each pixel takes its share of the edge
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var half := size / 2.0
 	for y in range(size):
 		for x in range(size):
-			img.set_pixel(x, y, col if ((x + y) % size) < size / 2 else INK)
+			var t := fposmod(x + y + 1.0, float(size))
+			var cov := clampf(minf(t, half - t) + 0.5, 0.0, 1.0) if t < half + 0.5 else clampf(t - (size - 0.5), 0.0, 1.0)
+			img.set_pixel(x, y, INK.lerp(col, cov))
 	return ImageTexture.create_from_image(img)
 
 ## Rect filled with hazard stripes, e.g. the left edge of an alert card.
@@ -223,7 +227,8 @@ static func hazard_rect(col: Color = ACCENT, width := 8.0) -> TextureRect:
 	r.stretch_mode = TextureRect.STRETCH_TILE
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.custom_minimum_size = Vector2(width, 0)
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
@@ -245,7 +250,7 @@ static func skin(base: Theme, accent: Color) -> Theme:
 	return t
 
 # ----------------------------------------------------------------- icons
-# 12x12 pixel icons in the voxel palette. W armour white, O accent (tintable),
+# 12x12 icon designs in the voxel palette, drawn as smooth vector art. W armour white, O accent (tintable),
 # G gunmetal, C emissive cyan. One per command hub plus common signals.
 
 const ICONS := {
@@ -313,7 +318,7 @@ static func icon(name: String, tint: Color = ACCENT, scale := 1) -> Texture2D:
 	var svg := icon_svg(ICONS.get(name, ICONS["alert"]), tint, 12 * maxi(1, scale))
 	var tex: Texture2D = DPITexture.create_from_string(svg)
 	if tex == null or tex.get_width() <= 0:
-		tex = _pixel_icon(ICONS.get(name, ICONS["alert"]), tint, scale)
+		tex = _fallback_icon(tint, scale)
 	_icon_cache[key] = tex
 	return tex
 
@@ -361,43 +366,22 @@ static func icon_svg(rows: Array, tint: Color, px: int) -> String:
 	out.append('</svg>')
 	return "".join(out)
 
-## The old pixel icon, only if SVG rasterising is unavailable.
-static func _pixel_icon(rows: Array, tint: Color, scale: int) -> Texture2D:
-	var pal := {"W": WHITE, "O": tint, "G": Color("#5d6a7e"), "C": CYAN}
-	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in range(12):
-		var row: String = rows[y]
-		for x in range(12):
-			var ch := row[x]
-			if pal.has(ch):
-				img.set_pixel(x, y, pal[ch])
-	if scale > 1:
-		img.resize(12 * scale, 12 * scale, Image.INTERPOLATE_NEAREST)
-		img = _halo(img, tint, scale)
+## Fallback when SVG rasterising is unavailable: a smooth, anti-aliased
+## disc in the icon's accent colour with a soft glow.
+static func _fallback_icon(tint: Color, scale: int) -> Texture2D:
+	var n := 12 * maxi(1, scale) * 2
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := n * 0.5
+	var r := n * 0.3
+	for y in range(n):
+		for x in range(n):
+			var d := Vector2(x + 0.5 - c, y + 0.5 - c).length()
+			var core := clampf(r - d + 0.5, 0.0, 1.0)
+			var glow := clampf(1.0 - (d - r) / (n * 0.2), 0.0, 1.0) * 0.35
+			var col := tint.lightened(0.2 * (1.0 - d / r)) if core > 0.0 else tint
+			img.set_pixel(x, y, Color(col.r, col.g, col.b, maxf(core, glow * glow)))
+	img.resize(n / 2, n / 2, Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(img)
-
-## Soft neon halo around an icon's lit pixels (same canvas size).
-static func _halo(src: Image, tint: Color, r: int) -> Image:
-	var w := src.get_width()
-	var h := src.get_height()
-	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	out.fill(Color(0, 0, 0, 0))
-	for y in range(h):
-		for x in range(w):
-			if src.get_pixel(x, y).a > 0.0:
-				out.set_pixel(x, y, src.get_pixel(x, y))
-				continue
-			var best := 0.0
-			for oy in range(-r, r + 1):
-				for ox in range(-r, r + 1):
-					var px := x + ox
-					var py := y + oy
-					if px >= 0 and py >= 0 and px < w and py < h and src.get_pixel(px, py).a > 0.0:
-						best = maxf(best, 1.0 - Vector2(ox, oy).length() / float(r + 1))
-			if best > 0.0:
-				out.set_pixel(x, y, Color(tint.r, tint.g, tint.b, best * 0.45))
-	return out
 
 ## Icon as a control at 12 * scale points.
 static func icon_rect(name: String, scale := 2, tint: Color = ACCENT) -> TextureRect:

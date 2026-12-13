@@ -158,8 +158,7 @@ var purchases  # src/core/purchases.gd
 var bg
 var planet_view
 ## Voxel presentation (voxel models lit in real time, asteroids carved voxel
-## by voxel). Visual only: the simulation and saves are identical either way.
-## Off with the "graphics" setting = "classic" or the --classic flag.
+## by voxel). Always on; only headless test runs skip building the voxel layer.
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
@@ -368,7 +367,8 @@ func _ready():
 	drawer = Drawer.new(self)
 	pmark("systems")
 	settings = saver.load_settings() if not smoke else saver.load_settings().duplicate()
-	voxel = str(settings.get("graphics", "voxel")) != "classic" and not "--classic" in OS.get_cmdline_user_args() and not smoke
+	voxel = not smoke
+	settings.erase("graphics")   # the retired Classic graphics setting
 	touch = detect_touch() and not smoke
 	controls = preload("res://src/core/controls.gd").new(self)
 	add_child(controls)
@@ -996,7 +996,7 @@ func apply_settings():
 
 ## Test helpers
 func procgen_size(size: float) -> int:
-	return drawer.P.size_class(size)
+	return preload("res://src/galaxy/planet_palettes.gd").size_class(size)
 
 func ore_merge_check(w: Dictionary):
 	rocks.merge_ore(w)

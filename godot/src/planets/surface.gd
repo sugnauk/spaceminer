@@ -121,7 +121,7 @@ func setup(game, o := {}):
 	if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0:
 		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
 	g.personal.apply_tints(vox)
-	if str(map.kind) == "city":
+	if str(map.kind) == "city" or bool(map.get("shops", false)):
 		for sc in range(ShopItems.SECTORS.size()):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
 	generate()
@@ -338,6 +338,9 @@ func _dev_spot(spot: String):
 				p = Vector2(map.yard.get_center()) * T + Vector2(0, 4.0 * T)
 		"ridge":
 			p = Vector2(map.focus.x, (Gen.RIDGE + 4) * T)
+		"post":
+			if map.has("post"):
+				p = Vector2(map.post.get_center()) * T + Vector2(4.0 * T, 2.0 * T)
 		"market":
 			if map.has("streets"):
 				p = Vector2(map.streets[0].get_center()) * T + Vector2(0, 2.0 * T)
@@ -739,8 +742,8 @@ func use_ship():
 func use_kiosk(k: Dictionary):
 	var wi: int = g.sites.planet_of(site)
 	match str(k.kind):
-		"sf_shop", "sf_showroom":
-			open_shop(str(k.get("zone", "")))
+		"sf_shop", "sf_showroom", "sf_workshop":
+			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop")
 		"sf_contracts":
 			g.ui.open("c_onfoot")
 		"sf_fab":
@@ -786,10 +789,10 @@ func use_kiosk(k: Dictionary):
 	g.audio.play("tick", Vector2.ZERO)
 
 ## A capital city's shop counter (city_shop.gd), over the scene.
-func open_shop(zone: String):
+func open_shop(zone: String, workshop := false):
 	if modal != null:
 		modal.queue_free()
-	var m = CityShop.new(g, self, zone)
+	var m = CityShop.new(g, self, zone, site, workshop)
 	m.on_bought = func(item):
 		if str(item.get("kind", "")) == "hull":
 			_replace_ship()
@@ -1021,7 +1024,7 @@ func feed_suit():
 ## way down the street (the exchange's neon signs, in the open air).
 func draw_hud():
 	super()
-	if str(map.get("kind", "")) != "city" or g.ui == null or g.ui.ui_caps == null:
+	if (str(map.get("kind", "")) != "city" and not bool(map.get("shops", false))) or g.ui == null or g.ui.ui_caps == null:
 		return
 	var f: Font = g.ui.ui_caps
 	var vt: float = vox.view_tan
@@ -1033,7 +1036,7 @@ func draw_hud():
 		var txt := str(k.label).split(" · ")[0].to_upper()
 		var fs := 11
 		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var col := Color("#ffd27a") if str(k.kind) == "sf_showroom" else Color("#bfeaff")
+		var col := Color("#ffd27a") if str(k.kind) in ["sf_showroom", "sf_workshop"] else Color("#bfeaff")
 		if near is Dictionary and near.get("k") == k:
 			col = Color.WHITE
 		hud.draw_rect(Rect2(sp - Vector2(w * 0.5 + 6.0, 13.0), Vector2(w + 12.0, 18.0)), Color(0.02, 0.04, 0.08, 0.72))

@@ -2,6 +2,28 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.56.1 (2026-12-13)
+
+- Planet landing sites now have HD voxel ground. Terrain columns are twice as fine, meadow grass grows in real 3D clumps with lit tips, and stones sit half sunk in the turf, so the ground no longer reads as flat pixel art. Moon regolith and craters get the finer voxels too.
+
+## v0.56.0 (2026-12-13)
+
+- All pixel art is gone: the hidden Classic graphics mode and its pixel ships, stations and planets have been removed, so everything draws in voxel and HD.
+- The minimap is now smooth, with a round planet, a soft asteroid heat map and anti-aliased markers.
+- Galaxy map planet thumbnails are smooth and lit instead of pixelated.
+- Symbols and world labels use a smooth font instead of the old 5x7 bitmap font, and textures are filtered smoothly.
+- Drone racing now renders at full resolution.
+- The old HTML version of the game at /classic has been retired.
+- README controls fixed (L lands and takes off; open Racing from the Wristlink).
+
+## v0.55.0 (2026-12-13)
+
+- Every planet that isn't a capital or a gas giant now has a small outpost you can land at, across the whole galaxy. Each one has a pad for S and M hulls, fuel, local jobs and an ore buyer, and landing is free.
+- Each outpost has a trading post with short shelves: food, armour, guns and a few ship parts. Full ship sales and the big upgrade range stay in the capital cities.
+- Every outpost also has its own workshop that sells local makes found nowhere else: three personal guns and two ship weapons built with the workshop's traits (hard-hitting, long-barrelled, drum-fed, cool-running and more), such as a Vulcan-made Lancer rifle. Each outpost's range is different, so it pays to know where to shop.
+- A local ship weapon you buy is fitted at once and keeps its make. Fitting a different weapon at a shop takes it off, and the workshop refits it for free.
+- Outposts take on their planet's look, like the cities: ash on volcanic worlds, regolith and craters on airless ones.
+
 ## v0.54.0 (2026-12-13)
 
 - Walk your ship in space: on autopilot or parked, press F3 to leave the pilot seat and use the lockers, armour stands, weapon wall, galley, med station, bench and hold. Sit back down to fly.

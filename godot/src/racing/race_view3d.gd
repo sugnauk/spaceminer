@@ -23,7 +23,7 @@ const MESH_FILES := {
 const ROCK_FILES := ["res://assets/race3d/rock_00.mesh", "res://assets/race3d/rock_01.mesh", "res://assets/race3d/rock_02.mesh",
 	"res://assets/race3d/rock_03.mesh", "res://assets/race3d/rock_04.mesh", "res://assets/race3d/rock_05.mesh"]
 const ROCK_R := 54.7           # world radius of a baked rock mesh at scale 1
-const PIXEL := 2               # render at 1/PIXEL resolution, upscaled with nearest filtering
+const SHRINK := 1              # render at full resolution (no pixelated upscale)
 const SUN_DIR := Vector3(-0.55, 0.45, 0.7)   # toward the sun
 
 var MESHES := {}
@@ -73,8 +73,8 @@ func build():
 	add_child(sky)
 	container = SubViewportContainer.new()
 	container.stretch = true
-	container.stretch_shrink = PIXEL
-	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.stretch_shrink = SHRINK
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(container)

@@ -13,7 +13,7 @@ extends Control
 ## Dev: --map-overlay <name>, --map-zoom <z>, --map-system, --reveal (every
 ## system surveyed), --map-sim <seconds> (fast-forward faction strategy).
 
-const P = preload("res://src/galaxy/procgen.gd")
+const P = preload("res://src/galaxy/planet_palettes.gd")
 
 const OVERLAYS := ["territory", "diplomacy", "military", "trade", "resources", "industry", "colonies", "fleets", "contested", "threats"]
 const OVERLAY_NAMES := {"territory": "Territory", "diplomacy": "Diplomacy", "military": "Military", "trade": "Trade", "resources": "Resources",
@@ -107,7 +107,7 @@ func _process(dt):
 func thumb(pi: int) -> Texture2D:
 	if not thumbs.has(pi):
 		var p: Dictionary = g.db.planets[pi]
-		thumbs[pi] = ImageTexture.create_from_image(P.planet(p.type, int(p.seed), 40, Color(p.color)).base)
+		thumbs[pi] = ImageTexture.create_from_image(P.planet_thumb(p.type, int(p.seed), 40, Color(p.color)))
 	return thumbs[pi]
 
 # ---------------------------------------------------------------- geometry
