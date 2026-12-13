@@ -155,6 +155,13 @@ MATERIALS = [
     ("rust_streak", "#6e3c24", 0, 0.3),     # weeping rust under bolts and seams
     ("stencil", "#e6e4da", 0, 0.1),         # painted markings and hull numbers
     ("bare_metal", "#9097a0", 0, 0.95),     # paint chipped back to the metal
+    # faction engine glows (kit_hulls.bell glow=...): idle like engine_halo / engine_ring
+    ("rust_halo", "#1c6a3a", 0.8, 0),       # Rustbanner green
+    ("rust_ring", "#3cff8a", 1.0, 0),
+    ("vharr_halo", "#7a1220", 0.8, 0),      # Vharr red
+    ("vharr_ring", "#ff3a48", 1.0, 0),
+    ("concord_halo", "#16706a", 0.8, 0),    # Concord teal
+    ("concord_ring", "#3cf0e0", 1.0, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
