@@ -23,7 +23,8 @@ render_mode unshaded;
 // voxel.gd) so tall columns can project outside the footprint. Per draw, the
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
 // index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
-// Volume atlases use r >= 48/255 as a livery slot (see voxel_world.gd).
+// Volume atlases use r % 64 >= 48 as a livery slot (see voxel_world.gd) and
+// r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
 uniform sampler2D tints : filter_nearest;       // 64 x 1: mineral colours
@@ -233,8 +234,33 @@ void fragment() {
 		// settlement livery: models drawn with tint index >= 48 swap their
 		// orange safety paint (materials 3, 4) for that tint slot's colour
 		int li = int(vcol.r * 255.0 + 0.5);
+		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
+		if (atlas) li = li % 64;
 		if (atlas && li >= 48 && (mat == 3 || mat == 4))
 			albedo = texelFetch(tints, ivec2(li, 0), 0).rgb * (mat == 4 ? 0.74 : 1.0);
+		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
+		// and the faction halo / ring pairs 108..113)
+		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;
+		bool fhalo = mat >= 108 && mat <= 113 && mat % 2 == 0;
+		if (atlas && (mat == 12 || mat == 13 || (mat >= 98 && mat <= 100) || fring || fhalo)) {
+			float ph = hash(vec2(c) + 7.0);
+			if (eng == 0) {
+				// running: a quick per-voxel flicker so the bore shimmers
+				emit *= 0.86 + 0.14 * sin(TIME * (15.0 + ph * 9.0) + ph * 6.28);
+			} else if (eng == 1) {
+				// parked: a breathing blue pilot light in the core, the injector
+				// ring cooling to a dull ember, the bore walls going dark
+				float br = 0.75 + 0.25 * sin(TIME * 1.7 + ph * 0.6);
+				if (mat == 98) { emit = 1.1 * br; }
+				else if (mat == 12) { albedo = vec3(0.22, 0.5, 0.85); emit = 0.55 * br; }
+				else if (mat == 99 || fring) { albedo = vec3(0.95, 0.42, 0.16); emit = 0.42 * (0.85 + 0.15 * br); }
+				else if (mat == 100 || fhalo) { albedo = vec3(0.4, 0.16, 0.08); emit = 0.28; }
+				else { albedo = vec3(0.17, 0.19, 0.23); emit = 0.04; }
+			} else {
+				albedo = mat == 98 ? vec3(0.3, 0.32, 0.36) : vec3(0.12, 0.13, 0.16);
+				emit = 0.0;
+			}
+		}
 	}
 	albedo *= 1.0 - grain * 0.5 + grain * hash(vec2(c) + float(mat));
 	if (side) {

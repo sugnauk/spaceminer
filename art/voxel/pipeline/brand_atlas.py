@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+import lived_in  # noqa: E402
 import kit_ships as K  # noqa: E402
 import kit_hulls as H  # noqa: E402
 import kit_hulls_t45 as T5  # noqa: E402
@@ -704,6 +705,7 @@ def main(args):
     for n in names or MODELS:
         fn, mpv = MODELS[n]
         m = fn()
+        lived_in.finish(m, n)
         man = m.export(n, blend=not fast, preview=not fast)
         h = m.heights()
         lim = m.sx * (m.sz + 1)

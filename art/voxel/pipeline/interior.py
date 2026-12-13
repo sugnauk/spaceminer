@@ -45,6 +45,7 @@ import numpy as np  # noqa: E402
 
 import kit_int as KI  # noqa: E402
 import kit_lm as KL  # noqa: E402
+import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
 import kit_station2 as K2  # noqa: E402
 import voxlib as V  # noqa: E402
@@ -1692,6 +1693,25 @@ MODELS = {
 }
 
 
+# v0.29 rough finish: hall floors are worn, uneven plating with variants
+# (the game picks one per tile by position, src/art/vx_vary.gd)
+KR.add_floor_variants(MODELS, "vx_int_floor_dark", build_floor_dark, 3, plates=8,
+                      features=("hatch", "vent", "cable", "scuff"))
+MODELS["vx_int_floor_line"] = KR.floor_tile(build_floor_line, 5)
+MODELS["vx_int_floor_line_corner"] = KR.floor_tile(build_floor_line_corner, 6)
+MODELS["vx_int_floor_hazard"] = KR.floor_tile(build_floor_hazard, 7, plates=8)
+MODELS["vx_int_floor_grate"] = KR.floor_tile(build_floor_grate, 8, chip=0.0, bump=0.0, dapple=0.2)
+MODELS["vx_int_floor"] = KR.floor_tile(build_floor, 9, plates=8)
+# walls: chipped edges and a weathered, dappled room-facing (-y) side
+for _k, _n in enumerate(("vx_int_wall_back", "vx_int_wall_back_window", "vx_int_wall_back_door", "vx_int_wall_side",
+                         "vx_int_wall_corner", "vx_int_wall_corner_low", "vx_int_wall_front", "vx_int_wall_low",
+                         "vx_int_wall_low_side")):
+    MODELS[_n] = KR.wrap(MODELS[_n], seed=50 + _k, grow_by=0, chip=0.0, bump=0.0, dapple=0.12, south=0.3, light=0.0)
+# the small potted plant and crate stack: rough pots, worn crates
+MODELS["vx_int_plant"] = KR.wrap(build_plant, seed=61, grow_by=0, chip=0.03, bump=0.0, dapple=0.15, south=0.35, light=0.2)
+MODELS["vx_int_crates"] = KR.wrap(build_crates, seed=62, grow_by=1, chip=0.04, bump=0.03, dapple=0.2, south=0.35, light=0.3)
+
+
 # ================================================ white Concord showroom
 # The same hall kit re-skinned for the bright Concord exchanges: dark metal
 # becomes white panelling, amber light lines become Concord teal.
@@ -1710,11 +1730,14 @@ def whiten(build, extra=None):
     return b
 
 
-for _n in ("vx_int_floor_dark", "vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
+for _n in ["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] + ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
            "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
            "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
-           "vx_int_ringlight"):
-    MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white"} if "floor" in _n else None)
+           "vx_int_ringlight"]:
+    MODELS[_n + "_white"] = whiten(MODELS[_n], {"dark": "white2", "gunmetal": "white", "umbra_black": "ivory2", "steel": "ivory",
+                                      "ore_grey": "ivory2", "rust2": "white2", "corv_navy2": "ivory2",
+                                      "floor": "white2", "floor2": "white", "floor3": "white2"} if "floor" in _n
+                                   else {"umbra_black": "ivory2"})
 
 
 def resolve(a):

@@ -24,7 +24,6 @@ const LANE_SPEED := 150.0
 const MODEL := "vx_hub_spire"
 const SLOT := 62              # tint slot for the exchange's livery (voxel layer)
 const LIVERY := Color("#c9a24a")
-const TRAFFIC := ["vx_ship_mule", "vx_ship_packhorse", "vx_ship_sparrow", "vx_ship_pilgrim"]
 
 var g
 var armed := true
@@ -286,14 +285,21 @@ func dock(pt := {}) -> bool:
 	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
-	ResourceLoader.load_threaded_request(HANGAR)
+	# v0.28: at home you land straight in your base, in the bay your ship
+	# berths in (one hangar, no lift); the separate hangar is only for a
+	# hull too big for every bay you've built
+	var dest := HANGAR
+	if home and home_bay(wi):
+		dest = BASE
+		opts["at_bay"] = true
+	ResourceLoader.load_threaded_request(dest)
 	ResourceLoader.load_threaded_request(SCENE)
 	var ld = g.get("loader")
 	if ld != null:
 		ld.want_mode_art("hangar")
 		ld.want_mode_art("station_interior")
 	if g.smoke:
-		_swap(HANGAR, opts)
+		_swap(dest, opts)
 		return true
 	var path: Array = []
 	if not pt.is_empty():
@@ -305,18 +311,24 @@ func dock(pt := {}) -> bool:
 			var c: Vector2 = pt.c
 			var join := Vector2(c.x, clampf(pl.y, float(pt.door.y) + 60.0, float(pt.entry.y)))
 			path = [join, pt.door]
-	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0}
+	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest}
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 
+## Your base on this planet berths the ship you fly, so you land in (and
+## launch from) its bay in the base itself.
+func home_bay(wi: int) -> bool:
+	return g.get("base") != null and g.base.has_hub(wi) and g.get("home") != null and g.home.bay_of(int(g.S.hull_id)) >= 0
+
 ## Wake up in your base (the guided start of a new game): the base scene
-## mounts at the command hub as if you had come up the lift, and the lift
-## takes you down to your hangar and ship.
+## mounts beside your ship in its bay (v0.28), where you launch from.
 func enter_base() -> bool:
 	if inside() or busy() or g.get("base") == null or not g.base.has_hub(int(g.S.current)):
 		return false
 	var wi := int(g.S.current)
 	var opts := {"wi": wi, "home": true, "bay": bay, "label": "HOME BASE · " + str(g.db.planets[wi].name).to_upper(), "sub": "Your hangar · base concourse"}
+	if home_bay(wi):
+		opts["at_bay"] = true
 	last_home = true
 	g.S.velocity = Vector2.ZERO
 	ResourceLoader.load_threaded_request(HANGAR)
@@ -350,12 +362,13 @@ func step_approach(dt: float):
 	if g.get("camera") != null:
 		g.camera.position = g.S.player
 	veil.queue_redraw()
-	var loaded := ResourceLoader.load_threaded_get_status(HANGAR) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	var dest: String = str(appr.get("scene", HANGAR))
+	var loaded := ResourceLoader.load_threaded_get_status(dest) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	var ld = g.get("loader")
 	if path.is_empty() and float(appr.k) >= 1.0 and float(appr.t) >= APPROACH_T and loaded and (ld == null or not ld.busy()):
 		var o: Dictionary = appr.opts
 		appr = {}
-		_begin(HANGAR, o, "fade")
+		_begin(dest, o, "fade")
 
 ## Hangar lift up to the concourse (an auto-routed pilot walks in at the
 ## shop they were heading for).
@@ -386,11 +399,14 @@ func to_hangar() -> bool:
 	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
 	return true
 
-## Leaving: from the concourse you go down to your bay; from the hangar
-## (after the launch) back out to space.
+## Leaving: from the concourse you go down to your bay; from your base you
+## launch from your ship's bay (or take the lift down when it has none);
+## from the hangar (after the launch) back out to space.
 func undock() -> bool:
 	if busy():
 		return false
+	if node != null and node.has_method("room_at") and node.has_method("can_launch") and node.can_launch():
+		return node.start_launch()
 	if node != null and (node.has_method("shop_entry") or node.has_method("room_at")):
 		return to_hangar()
 	return launch_done()
@@ -532,7 +548,6 @@ func draw_voxel(v, wi: int):
 				v.add_light(b, 90.0, 220.0, Color(1.0, 0.85, 0.5), 0.6)
 			# the hangar door glows on the south face
 			v.add_light(p + Vector2(0, DOOR_D - 6.0), 20.0, 120.0, Color(0.4, 0.75, 1.0), 0.9)
-			draw_traffic(v, p)
 
 ## The exchange's colours follow the system's culture (v0.23).
 func livery(wi: int) -> Color:
@@ -541,35 +556,7 @@ func livery(wi: int) -> Color:
 		return Color(str(gx.culture(g.db.system_of(wi)).hall))
 	return LIVERY
 
-## Other ships using the exchange: each joins the lane from out in space,
-## slows down it and passes in through the hangar door; later one comes
-## back out the same way.
-func draw_traffic(v, p: Vector2):
-	var door: Vector2 = p + Vector2(0, DOOR_D)
-	for i in range(TRAFFIC.size()):
-		var m: String = TRAFFIC[i]
-		if not v.has_sprite(m):
-			continue
-		var ph := fmod(g.time * 0.022 + i * 0.37, 1.0)
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var outer := door + Vector2(side * (260.0 + i * 70.0), LANE + 300.0)
-		var gate := door + Vector2(side * 14.0, LANE)
-		var q := Vector2.ZERO
-		var dir := Vector2.UP
-		if ph < 0.42:
-			var k := smoothstep(0.0, 0.42, ph)
-			q = outer.lerp(gate, minf(1.0, k * 1.6)) if k < 0.625 else gate.lerp(door + Vector2(side * 14.0, 0), (k - 0.625) / 0.375)
-			dir = (gate - outer).normalized() if k < 0.625 else Vector2.UP
-		elif ph > 0.58:
-			var k2 := smoothstep(0.58, 1.0, ph)
-			var gate2 := gate - Vector2(side * 28.0, 0)
-			q = (door + Vector2(-side * 14.0, 0)).lerp(gate2, minf(1.0, k2 * 2.6)) if k2 < 0.385 else gate2.lerp(outer + Vector2(-side * 520.0, 0), (k2 - 0.385) / 0.615)
-			dir = Vector2.DOWN if k2 < 0.385 else ((outer + Vector2(-side * 520.0, 0)) - gate2).normalized()
-		else:
-			continue
-		if g.drawer.visible(q, 120):
-			v.put(m, q, dir.angle(), 1.0, Color(0, 0, 0, 1), 0.0, q.y if q.y > door.y + 4.0 else door.y - 30.0)
-			v.add_light(q - dir * 22.0, 10.0, 60.0, Color(1.0, 0.6, 0.3), 0.7)
+## Other ships using the exchange are NPC traffic (src/flight/traffic.gd).
 
 func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font

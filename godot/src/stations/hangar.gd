@@ -29,6 +29,8 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Vary := preload("res://src/art/vx_vary.gd")
+const Clutter := preload("res://src/art/clutter.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -309,14 +311,25 @@ func build():
 	lamps.append(lp)
 	var k := 0
 	var x := 4.0
+	# v0.29 set dressing: chunky cargo piles against the south wall, odd
+	# bits of kit and a planter between them (src/art/clutter.gd)
+	var add := func(m: String, q: Vector2, sz: Vector2):
+		props.append([m, q, 0.0, SLOT, 0.0, q.y])
+		solids.append(Rect2(q - sz * 0.5, sz))
 	while x < W - 3.0:
 		if absf(x - LIFT_P.x) >= 4.5:
 			var cp := Vector2(x * T, (H - 1.6) * T)
-			props.append(["vx_int_crates" if k % 2 == 0 else "vx_int_bench", cp, 0.0, SLOT, 0.0, cp.y])
-			solids.append(Rect2(cp - Vector2(12, 8), Vector2(24, 16)))
+			if k % 2 == 0:
+				Clutter.pile(add, "cargo", cp + Vector2(0, 0.3 * T), 3)
+			else:
+				props.append(["vx_int_bench", cp, 0.0, SLOT, 0.0, cp.y])
+				solids.append(Rect2(cp - Vector2(12, 8), Vector2(24, 16)))
 			if k % 2 == 0 or size == "S_pad":
 				lamps.append(cp + Vector2(0, -2 * T))
 			k += 1
+		var mx := x + 5.0
+		if mx < W - 3.0 and absf(mx - LIFT_P.x) >= 5.0:
+			Clutter.pile(add, ["work", "green", "cargo"][k % 3], Vector2(mx * T, (H - 1.1) * T), 2)
 		x += 10.0
 	# your ship
 	if ShipLayout.has_interior(hull_key):
@@ -409,6 +422,8 @@ func build_bays():
 						covered[q] = true
 			elif y == BAY_D + 2:
 				nm = "vx_int_floor_line"
+			if sc == 1.0:
+				nm = Vary.tile(nm, x, y)
 			statics.append([nm, p, ang, SLOT, 0.0, -10000.0 + y * T, sc])
 	for b in range(BAYS):
 		var c := bay_centre(b)
@@ -461,7 +476,7 @@ func build_lobby():
 			var nm := "vx_int_floor_dark"
 			if y == lobby_y + 3:
 				nm = "vx_int_floor_line"
-			statics.append([nm, p, 0.0, SLOT, 0.0, -10000.0 + y * T, 1.0])
+			statics.append([Vary.tile(nm, x, y, 7), p, 0.0, SLOT, 0.0, -10000.0 + y * T, 1.0])
 	# window wall: a glass sill between tall mullions, open at the arm
 	var mid := W * 0.5
 	for x in range(W):
@@ -492,6 +507,10 @@ func build_lobby():
 		if absf(bx + 3.0 - mid) > 3.0:
 			props.append(["vx_int_planter_big", pp, 0.0, SLOT, 0.0, pp.y])
 			solids.append(Rect2(pp - Vector2(10, 8), Vector2(20, 16)))
+			var gp := pp + Vector2(1.5 * T, 0.2 * T)
+			var gm := Clutter.pick("green", gp)
+			props.append([gm, gp, 0.0, SLOT, 0.0, gp.y])
+			solids.append(Rect2(gp - Clutter.solid_of(gm) * 0.5, Clutter.solid_of(gm)))
 	var lamp: Dictionary = spec.lamp
 	var x := 4.0
 	while x < W:
@@ -1057,7 +1076,8 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 		order = DOOR_Y - 6.0
 	var reach := maxf(half, hull_dims(m).y * V * fit_scale(m) * 0.5) + 60.0
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
-		v.put(m, p, ang, fit_scale(m), paint, z, order)
+		# parked ships idle on a pilot light; engines light up for launch
+		v.put(m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order)
 
 ## A ship passing the lobby windows (external moorings).
 func draw_flyby(v, tr: Dictionary):

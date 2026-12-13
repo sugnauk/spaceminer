@@ -20,6 +20,7 @@ extends Node2D
 ## Mounted by g.scenes ("derelict" mode, see src/onfoot/ground.gd) and freed on exit.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const Vary := preload("res://src/art/vx_vary.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
 const T := 24.0
@@ -189,7 +190,7 @@ func generate():
 		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
 		var roll := rng.randf()
 		var nm := "vx_int_floor_dark" if roll < 0.9 else "vx_int_ship_floor"
-		statics.append([nm, p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
+		statics.append([Vary.tile(nm, key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
 	for key in tiles:
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var n: Vector2i = key + d

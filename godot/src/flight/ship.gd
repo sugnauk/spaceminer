@@ -246,19 +246,31 @@ func fly(dir: Vector2, dt: float):
 			v -= n * out * 1.6
 		S.velocity = v
 		border_hit = 1.0
-	p = collide(p)
+	# while the docking approach flies you in along the lane, the hangar door
+	# sits inside the solid hull: collisions would push you back out of the
+	# door forever, so the approach owns the ship until the hangar takes over
+	if not docking():
+		p = collide(p, dt)
 	S.player = p
 	border_hit = maxf(0.0, border_hit - dt * 1.5)
 	return used
 
 # ------------------------------------------------------------ collisions
-## The ship is solid: asteroids, your base, trade stations and buildings
-## push it out, it loses the speed it had into them and bounces a little.
-## Hard knocks shake the camera and scrape the hull.
+## The ship is solid: asteroids, your base, trade stations, buildings and
+## other ships push it out, it loses the speed it had into them and bounces
+## a little. The faster you were closing, the harder it hits (damage.crash):
+## docking nudges do nothing, a boosted head-on crash is serious. Against a
+## ship the closing speed is relative, so two ships ramming each other add up.
 const SHIP_R := 13.0
 const ROCK_SOLID := 0.8        # share of a rock's radius that is solid
 const BOUNCE := 0.25
+## Collision radius of other ships by size (combat.SIZE), and the step in
+## damage per size apart: a fighter ramming a capital ship comes off worse.
+const SHIP_SIZE_R := {"small": 9.0, "light": 13.0, "medium": 18.0, "heavy": 26.0, "capital": 38.0}
+const SHIP_SIZE_RANK := {"small": 0, "light": 1, "medium": 2, "heavy": 3, "capital": 4}
+const SIZE_STEP := 1.6
 var bump_t := 0.0
+var ship_seen := {}            # warship id -> last position (runtime: their velocity)
 
 ## Solid round bodies at this planet other than rocks: [centre, radius].
 func bodies(wi: int) -> Array:
@@ -272,11 +284,32 @@ func bodies(wi: int) -> Array:
 		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
 	return out
 
-func collide(p: Vector2) -> Vector2:
+## The exchange's docking approach is flying the ship in (exchange_dock.gd).
+func docking() -> bool:
+	var ex = g.get("exchange")
+	return ex != null and "appr" in ex and not (ex.appr as Dictionary).is_empty()
+
+## Small rocks hurt less than big ones.
+static func rock_k(size: float) -> float:
+	return clampf(size / 30.0, 0.4, 1.0)
+
+## Damage share for a ship of size `mine` hitting one of size `theirs`.
+static func size_k(mine: String, theirs: String) -> float:
+	return clampf(pow(SIZE_STEP, int(SHIP_SIZE_RANK.get(theirs, 1)) - int(SHIP_SIZE_RANK.get(mine, 1))), 0.4, 2.0)
+
+## Ships you can hit: not your own fleet (it flies in formation round you)
+## and not disabled hulks (you fly over those to strip them).
+func solid_ship(s: Dictionary) -> bool:
+	return str(s.fac) != "you" and not s.get("disabled", false)
+
+func collide(p: Vector2, dt := 0.016) -> Vector2:
 	var S: Dictionary = g.S
 	var wi := int(S.current)
 	var v: Vector2 = S.velocity
-	var hit := 0.0
+	var hit := 0.0            # hardest closing speed this frame
+	var hit_k := 1.0
+	var hit_at := p
+	var rammed: Dictionary = {}
 	for r in g.rocks.query(wi, p, SHIP_R + 4.0):
 		var rr := float(r.size) * ROCK_SOLID + SHIP_R
 		var d: Vector2 = p - r.p
@@ -287,7 +320,10 @@ func collide(p: Vector2) -> Vector2:
 			var into := -v.dot(n)
 			if into > 0.0:
 				v += n * into * (1.0 + BOUNCE)
-				hit = maxf(hit, into)
+				if into > hit:
+					hit = into
+					hit_k = rock_k(float(r.size))
+					hit_at = r.p
 	for b in bodies(wi):
 		var c: Vector2 = b[0]
 		var rr2: float = float(b[1]) + SHIP_R
@@ -299,14 +335,94 @@ func collide(p: Vector2) -> Vector2:
 			var into2 := -v.dot(n2)
 			if into2 > 0.0:
 				v += n2 * into2 * (1.0 + BOUNCE)
-				hit = maxf(hit, into2)
+				if into2 > hit:
+					hit = into2
+					hit_k = 1.0
+					hit_at = c
+	# other ships: relative velocity (theirs from how far they moved)
+	var seen := {}
+	var mine: String = g.combat.flag_size()
+	for s in S.worlds[wi].get("warships", []):
+		var sp: Vector2 = s.p
+		var sid := int(s.id)
+		var sv := Vector2.ZERO
+		if ship_seen.has(sid) and dt > 0.0:
+			sv = (sp - (ship_seen[sid] as Vector2)) / dt
+			if sv.length() > 1500.0:   # jumped (spawned, warped): not a speed
+				sv = Vector2.ZERO
+		seen[sid] = sp
+		if not solid_ship(s):
+			continue
+		var theirs: String = g.combat.SIZE.get(str(s.cls), "light")
+		var rr3: float = float(SHIP_SIZE_R.get(theirs, 13.0)) + SHIP_R
+		var d3: Vector2 = p - sp
+		var dl3 := d3.length()
+		if dl3 < rr3:
+			var n3 := d3 / dl3 if dl3 > 0.01 else Vector2.DOWN
+			p = sp + n3 * rr3
+			var into3 := -(v - sv).dot(n3)
+			if into3 > 0.0:
+				v += n3 * into3 * (1.0 + BOUNCE)
+				if into3 > hit:
+					hit = into3
+					hit_k = size_k(mine, theirs)
+					hit_at = sp
+					rammed = s
+	ship_seen = seen
 	S.velocity = v
-	bump_t = maxf(0.0, bump_t - 0.016)
-	if hit > 140.0 and bump_t <= 0.0:
+	bump_t = maxf(0.0, bump_t - dt)
+	if hit > g.damage.CRASH_SAFE and bump_t <= 0.0:
 		bump_t = 0.4
-		g.shake(minf(8.0, hit / 40.0))
-		S.flag_hp = maxf(1.0, g.combat.flag_hp() - (hit - 140.0) * 0.05)
+		g.shake(minf(10.0, hit / 35.0))
+		g.damage.crash(hit, hit_k, hit_at)
+		if not rammed.is_empty() and rammed in S.worlds[wi].warships:
+			_ram(wi, rammed, hit, mine)
 	return p
+
+## The ship you rammed takes the same share of its own hull, by size.
+## Ramming counts as an attack (the law sees it like gunfire).
+func _ram(wi: int, s: Dictionary, into: float, mine: String):
+	var theirs: String = g.combat.SIZE.get(str(s.cls), "light")
+	var frac: float = g.damage.crash_frac(into, float(st.top)) * size_k(theirs, mine)
+	var amt: float = frac * g.combat.max_hp(str(s.fac), str(s.cls))
+	if amt >= 0.5:
+		g.combat.player_damage(wi, s, amt)
+
+## Autopilot: how far short of `dest` to stop. Docking targets sit at the
+## centre of a solid station, so it parks just off the hull instead of
+## flying into it.
+func standoff(dest: Vector2) -> float:
+	var best := 0.0
+	for b in bodies(int(g.S.current)):
+		if (b[0] as Vector2).distance_to(dest) < float(b[1]):
+			best = maxf(best, float(b[1]) + SHIP_R + 30.0 - (b[0] as Vector2).distance_to(dest))
+	return best
+
+## Autopilot: steer the wanted direction round rocks ahead, so a long
+## autopilot run across the belt doesn't end in a crash.
+const AVOID_LOOK := 1.2         # seconds ahead
+func avoid(dir: Vector2) -> Vector2:
+	if dir.length() < 0.05:
+		return dir
+	var S: Dictionary = g.S
+	var p: Vector2 = S.player
+	var fwd := dir.normalized()
+	var look := clampf((S.velocity as Vector2).length() * AVOID_LOOK, 60.0, 360.0)
+	var push := Vector2.ZERO
+	for r in g.rocks.query(int(S.current), p + fwd * look * 0.5, look * 0.5 + SHIP_R):
+		var to: Vector2 = r.p - p
+		var ahead := to.dot(fwd)
+		if ahead <= 0.0 or ahead > look:
+			continue
+		var side := to - fwd * ahead
+		var clear := float(r.size) * ROCK_SOLID + SHIP_R + 14.0
+		if side.length() >= clear:
+			continue
+		var away := -side.normalized() if side.length() > 0.5 else fwd.orthogonal()
+		push += away * (1.0 - side.length() / clear) * (1.0 - ahead / look) * 2.0
+	if push == Vector2.ZERO:
+		return dir
+	return (fwd + push).normalized() * dir.length()
 
 ## Radius of the flight-control border around the station.
 ## The flight area is a circle round the planet: the whole ring and open
