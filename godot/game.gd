@@ -51,6 +51,7 @@ const Salvage = preload("res://src/careers/salvage.gd")
 const Explore = preload("res://src/careers/explore.gd")
 const Merc = preload("res://src/careers/merc.gd")
 const Haul = preload("res://src/flight/haul.gd")
+const Boarding = preload("res://src/careers/boarding.gd")
 const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -88,6 +89,7 @@ var salvage
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
+var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
@@ -292,6 +294,8 @@ func _ready():
 	merc.connect_bus()
 	haul = Haul.new(self)
 	stores.register(haul)
+	boarding = Boarding.new(self)
+	stores.register(boarding)
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
@@ -600,10 +604,20 @@ func _ready():
 			var pk: String = ["satchel", "fieldpack", "mule"][personal.suit_class()]
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
+		if args[i] == "--guided" and i + 1 < args.size():
+			# dev: jump the guided start to a step, for renders (land, ground, careers)
+			guided.dev_jump.call_deferred(args[i + 1])
+		if args[i] == "--board":
+			# dev: a disabled cargo ship beside you, then aboard it on foot
+			# (-- --board [gunship|corvette|frigate|cruiser] [lawful])
+			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
+			boarding.dev_board.call_deferred(bc, "lawful" in args)
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
 			gm.wi = int(S.current)
+			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
+				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
 			ground.st().active = gm
 			ground.board.call_deferred()
 		if args[i] == "--surface" and i + 1 < args.size():
@@ -617,7 +631,15 @@ func _ready():
 					spad = int(args[j + 1])
 				if args[j] == "--surface-spot":
 					sspot = args[j + 1]
+			if "--g-type" in args:
+				preload("res://src/onfoot/foot_bot.gd").dev_surface(self, sk)
 			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
+		if args[i] == "--foot-kit" and i + 1 < args.size():
+			# dev: a starter, mid or late-game gear set for on-foot playtests
+			preload("res://src/onfoot/foot_bot.gd").dev_kit(self, args[i + 1])
+		if args[i] == "--foot-bot":
+			# dev: a bot plays the on-foot scene and reports (src/onfoot/foot_bot.gd)
+			add_child(preload("res://src/onfoot/foot_bot.gd").new(self))
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}

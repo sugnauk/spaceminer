@@ -324,7 +324,10 @@ func disable(t: Dictionary):
 	t.tid = -1
 	t.sh = 0.0
 	var take: bool = int(t.get("bounty", -1)) >= 0 and g.get("merc") != null and g.merc.cells() > 0
-	g.notify("%s disabled: fly over it to %s" % [str(cls(str(t.cls)).name), "take them prisoner" if take else "strip it"], Color("#ffd27a"))
+	var what := "take them prisoner" if take else "strip it"
+	if not take and g.get("boarding") != null and g.boarding.boardable(t):
+		what = "dock and board it, or crack its hold"
+	g.notify("%s disabled: fly alongside to %s" % [str(cls(str(t.cls)).name), what], Color("#ffd27a"))
 
 func enemies_present(wi: int, fac := "you") -> bool:
 	for s in g.S.worlds[wi].get("warships", []):

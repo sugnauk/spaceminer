@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
 
 func run_all():
 	for s in suites():
@@ -1083,6 +1083,7 @@ func test_ground():
 		ok(room.cover_mult(p, p + Vector2(0, -200)) == 0.5, "cover halves damage from the far side")
 	room.player.ammo = 5
 	var e: Dictionary = room.enemies[0]
+	e.role = ""
 	room.player.p = e.p + Vector2(40, 0)
 	var shots := 0
 	while not e.dead and shots < 60:
@@ -1130,6 +1131,127 @@ func test_ground():
 	ok(g.law.in_prison() and g.scenes.mode == "", "dying with a crimestat wakes you in prison")
 	g.law.release(false)
 	gr.abandon()
+
+## v0.47 ground tactics: the new enemy types (shield heavies, snipers,
+## drones), grenades and melee, and the playtest fixes (no spawns inside
+## props, rescued crew follow your footsteps).
+func test_ground_tactics():
+	var gr = g.ground
+	gr.abandon()
+	var m: Dictionary = gr.make_offer(false)
+	m.type = "clear"
+	m.foe = "guard"
+	m.tier = 3
+	m.seed = 4242
+	m.wi = int(g.S.current)
+	gr.st().active = m
+	ok(gr.board(), "board a guarded site for the tactics checks")
+	var room = g.scenes.mode_node
+	if room == null:
+		return
+	var stuck := 0
+	for en in room.enemies:
+		if room.blocked(en.p, 6.0) and not room.flies(en):
+			stuck += 1
+	ok(stuck == 0, "no guard spawns inside a crate or barricade (%d stuck)" % stuck)
+	# a shield heavy: shots from the front spark off, from behind they hurt
+	var h: Dictionary = room.spawn_enemy(room.room_centre(4), 4, "heavy")
+	h.face = 0.0
+	var hp0: float = h.hp
+	room.hurt_enemy(h, 20.0, h.p + Vector2(100, 0))
+	var front: float = hp0 - float(h.hp)
+	hp0 = h.hp
+	room.hurt_enemy(h, 20.0, h.p + Vector2(-100, 0))
+	var back: float = hp0 - float(h.hp)
+	ok(front <= 20.0 * room.SHIELD_PASS + 0.01 and back >= 9.9, "a riot shield blocks shots from the front (%.1f) but not from behind (%.1f)" % [front, back])
+	# a grenade knocks the shield aside and staggers
+	room.explode(h.p + Vector2(20, 0), true)
+	ok(float(h.stagger) > 0.0 and float(h.shield_down) > 0.0 and not room.shielded(h, h.p + Vector2(100, 0)), "a grenade staggers a heavy and knocks its shield aside")
+	# grenades: thrown from your belt, they land short of walls and go off
+	g.personal.st().grenades = 2
+	room.player.p = room.room_centre(4)
+	room.aim = Vector2.RIGHT
+	ok(room.grenade() and room.grenades() == 1 and room.nades.size() == 1, "throwing a grenade uses one from your belt")
+	var nd: Dictionary = room.nades[0]
+	ok(room.los(room.player.p, nd.p1), "the grenade lands where you can see it, not through a wall")
+	for k in range(80):
+		room.step_nades(1.0 / 60.0)
+	ok(room.nades.is_empty() and not room.blasts.is_empty(), "the grenade goes off after its fuse")
+	g.personal.st().grenades = 0
+	ok(not room.grenade(), "no grenade without one on your belt")
+	# melee: a takedown on an unaware guard, a stagger on an alert one
+	var u: Dictionary = room.spawn_enemy(room.room_centre(4) + Vector2(24, 0), 4, "")
+	u.state = "patrol"
+	u.face = 0.0                       # facing away from you (you're to its left)
+	room.player.p = u.p - Vector2(24, 0)
+	room.aim = Vector2.RIGHT
+	room.melee_cd = 0.0
+	room.player.roll = 0.0
+	ok(room.melee() and u.dead, "a melee strike from behind on an unaware guard is a takedown")
+	var a2: Dictionary = room.spawn_enemy(room.room_centre(4) + Vector2(24, 0), 4, "")
+	a2.state = "fight"
+	a2.face = PI
+	room.melee_cd = 0.0
+	var hp1: float = a2.hp
+	room.melee()
+	ok(float(a2.hp) < hp1 and float(a2.stagger) > 0.0 and not a2.dead, "a strike on an alert guard hurts and staggers it")
+	# drones fly over cover; snipers paint you before they fire
+	var dr: Dictionary = room.spawn_enemy(room.room_centre(4), 4, "drone")
+	ok(room.flies(dr) and float(dr.hp) < float(hp1), "drones fly and are fragile")
+	if not room.covers.is_empty():
+		var c: Rect2 = room.covers[0]
+		ok(room.fly(c.get_center() - Vector2(30, 0), Vector2(60, 0)).x > c.get_center().x, "a drone flies straight over cover")
+	var sn: Dictionary = room.spawn_enemy(room.room_centre(4), 4, "sniper")
+	ok(float(sn.range) >= room.SNIPER_R, "snipers reach further than anyone")
+	# cover doesn't help against air fire
+	if not room.covers.is_empty():
+		var c2: Rect2 = room.covers[0]
+		room.player.p = c2.get_center() + Vector2(0, c2.size.y * 0.5 + 8.0)
+		room.player.roll = 0.0
+		room.player.shield = 0.0
+		room.player.hp = 100.0
+		room.hurt_player(10.0, room.player.p + Vector2(0, -200), true)
+		var air: float = 100.0 - float(room.player.hp)
+		room.player.hp = 100.0
+		room.hurt_player(10.0, room.player.p + Vector2(0, -200))
+		var ground: float = 100.0 - float(room.player.hp)
+		ok(air > ground, "drone fire ignores your cover (%.1f vs %.1f)" % [air, ground])
+	room.player.hp = g.personal.max_hp()
+	g.personal.st().grenades = 2
+	gr.abandon()
+	g.scenes.exit({})
+	# the rescued crew follow your footsteps round corners
+	var rm: Dictionary = gr.make_offer(false)
+	rm.type = "rescue"
+	rm.foe = "bandit"
+	rm.tier = 1
+	rm.seed = 99
+	rm.wi = int(g.S.current)
+	gr.st().active = rm
+	ok(gr.board(), "board a rescue site")
+	room = g.scenes.mode_node
+	if room == null:
+		return
+	for en in room.enemies:
+		en.dead = true
+	room.crew.following = true
+	room.crew.p = room.room_centre(room.goal_room)
+	var path: Array = room.path_to(room.crew.p, room.exit_p)
+	room.player.p = room.crew.p
+	for wp in path:
+		var to: Vector2 = wp
+		for k in range(240):
+			var d: Vector2 = to - room.player.p
+			if d.length() < 3.0:
+				break
+			room.player.p = room.move(room.player.p, d.normalized() * minf(d.length(), room.SPEED / 60.0), 7.0)
+			room.step_crew(1.0 / 60.0)
+	for k in range(240):
+		room.step_crew(1.0 / 60.0)
+	room.check_objective()
+	ok(room.objective.done, "the rescued crew follow you all the way to the airlock (crew %d from it)" % int(room.crew.p.distance_to(room.exit_p)))
+	gr.abandon()
+	g.scenes.exit({})
 
 ## Systems differ: cultures (station colours, prices, local food and gear,
 ## capital districts) and belts (some planets have none).
@@ -3511,7 +3633,30 @@ func test_guided_start():
 	var c0 := float(g.S.credits)
 	g.combat.destroy(int(o.planet), grp[0])
 	gs.check(0.1)
-	ok(gs.step() == "dock" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to docking")
+	ok(gs.step() == "land" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to the landing")
+	# v0.47: a landing and an on-foot fight at a hostile site in the home system
+	var gm: Dictionary = g.ground.active()
+	var site: Dictionary = g.sites.site(str(gs.st().site))
+	ok(not site.is_empty() and str(site.kind) in gs.SITE_KINDS and g.db.system_of(g.sites.planet_of(site)) == g.db.system_of(g.base.base_wi()), "guided: the ground fight is at a hostile site in your home system (%s)" % str(site.get("key", "")))
+	ok(not gm.is_empty() and bool(gm.get("tutorial", false)) and str(gm.site_key) == str(site.key) and int(gm.tier) == 1, "guided: a tier-1 ground contract there is taken for you")
+	ok(str(gm.foe) == "bandit" and str(site.foe) == "bandit", "guided: the first ground fight is against bandits at a bandit-held site (the playtest's fair first fight)")
+	ok(gs.objective()[1].contains(str(site.name)) and gs.act_text("land") == "Land", "guided: the card names the site and offers to land")
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.corridor(str(site.body))) < 1.0, "guided: the waypoint points at the descent corridor")
+	g.S.player = g.landing.corridor(str(site.body))
+	g.S.credits = maxf(float(g.S.credits), 5000.0)
+	gs._act()                        # the card's Land button
+	gs.check(0.1)
+	ok(g.landing.landed() and g.landing.landed_site() == str(site.key) and gs.step() == "ground", "guided: landing moves on to the fight on foot")
+	var sf = g.sites.scene()
+	ok(sf != null and not sf.contract.is_empty() and sf.alive() > 0, "guided: the site is held by hostiles (%d)" % (sf.alive() if sf != null else 0))
+	ok(gs.on_foot() and not g.ui.w_hud.guided_here(), "guided: on the surface the step shows on the card, not the flight tracker")
+	ok(gs.objective()[2].contains("fire") and gs.objective()[2].contains("Cover") and gs.objective()[2].contains(gs.key("roll", "SPACE")) and gs.objective()[2].contains(gs.key("medpen", "Q")), "guided: the ground step teaches firing, cover, the roll and health shots")
+	var cg := float(g.S.credits)
+	if sf != null:
+		sf.objective.done = true
+		sf.leave()
+	gs.check(0.1)
+	ok(gs.step() == "dock" and float(g.S.credits) > cg and not g.landing.landed(), "guided: clearing the site and taking off pays and moves on to docking")
 	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.pad()) < 1.0, "guided: the waypoint points at your landing pad")
 	var pt: Dictionary = {}
 	for q in ex.ports(int(g.S.current)):
@@ -3519,11 +3664,34 @@ func test_guided_start():
 			pt = q
 	ex.dock(pt)
 	gs.check(0.1)
-	ok(gs.step() == "debrief" and gs.objective()[1].contains(g.fmt(float(gs.st().pay))), "guided: docking moves on to the debrief with the pay")
-	g.ui.open("jobs")
-	gs.check(0.1)
-	ok(not gs.active() and not bool(gs.st().skipped), "guided: opening the mission board finishes it")
+	ok(gs.step() == "careers" and gs.objective()[1].contains(g.fmt(float(gs.st().pay) + float(gs.st().ground_pay))), "guided: docking moves on to the careers card with both pays")
+	var sub: String = gs.objective()[2]
+	ok(sub.contains("Mining") and sub.contains("Trade") and sub.contains("Salvage") and sub.contains("Exploration"), "guided: the careers card names mining, trade, salvage and exploration")
+	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Keep fighting", "guided: one button per career, plus Keep fighting")
+	gs.pick_career("trade")
+	ok(not gs.active() and not bool(gs.st().skipped) and str(gs.st().career) == "trade", "guided: picking a career finishes it")
+	ok(g.ui.win.visible and str(g.ui.tab) == "trade", "guided: and opens that career's app")
 	g.ui.close()
+	# an old save stopped at the debrief carries on at the careers card
+	var old_end := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": "debrief"}}
+	g.stores.migrate(old_end, 10)
+	ok(str(old_end.guided.step) == "careers", "guided: a save stopped at the old debrief carries on at the careers card")
+	# a home system with no landing site: the on-foot fight is a derelict in orbit
+	if ex.node != null:
+		ex.node.leave()
+	var keep_sites = g.db.data.SITES
+	g.db.data.SITES = []
+	gs.set_step("kill")
+	gs.st().rung0 = g.ladder.done(0) - 1    # as if the drone just went down
+	gs.check(0.1)
+	var dm: Dictionary = g.ground.active()
+	ok(gs.step() == "ground" and str(gs.st().site) == "" and not dm.is_empty() and not dm.has("site_key"), "guided: with no landing site it posts a derelict to board instead")
+	ok(gs.objective()[1].contains("derelict"), "guided: and says to fly to the derelict")
+	g.ground.complete()
+	gs.check(0.1)
+	ok(gs.step() == "dock", "guided: finishing the derelict moves on to docking")
+	g.db.data.SITES = keep_sites
+	gs.finish(true)
 	leave_home_base()
 	# abandoning the contract posts it again; skipping mid-way keeps your pick
 	t.fresh()
