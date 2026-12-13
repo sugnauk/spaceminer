@@ -1188,7 +1188,9 @@ func gen_cargo():
 		var idx := cargo.size()
 		cargo.append({"i": idx, "p": p, "k": "cargo:" + id, "n": units, "size": size, "tagged": false, "gone": hauled.has(idx)})
 		if not hauled.has(idx):
-			solids.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
+			# a cargo stack is waist-high cover: it halves fire and blocks
+			# walking, but you (and the guards) can see and shoot over it
+			covers.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
 
 ## Room in your hold for a stack, after what's already tagged.
 func tag_room(cg: Dictionary) -> int:
@@ -1276,9 +1278,9 @@ func bot_arrived(b: Dictionary):
 		b.carry = str(j.size)
 		b.wait = 0.5
 		j.gone = true
-		for i in range(solids.size() - 1, -1, -1):
-			if (solids[i] as Rect2).has_point(j.p):
-				solids.remove_at(i)
+		for i in range(covers.size() - 1, -1, -1):
+			if (covers[i] as Rect2).has_point(j.p):
+				covers.remove_at(i)
 		b.path = path_to(b.p, exit_p + Vector2(0, -T * 0.6))
 		g.audio.play("clamp", Vector2.ZERO, -8.0)
 	else:
