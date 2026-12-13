@@ -146,7 +146,7 @@ class Base extends Control:
 		else:
 			w = clampf(maxf(vs.x * Kiosk.DESK_SHARE, want_w + 30.0), Kiosk.DESK_MIN, maxf(Kiosk.DESK_MIN, maxf(Kiosk.DESK_MAX, minf(want_w + 30.0, vs.x * 0.72))))
 			top = 64.0
-			bottom = 16.0
+			bottom = 48.0    # clear of the on-foot Wristlink chip
 		w = minf(w, vs.x - 16.0)
 		frame.size = Vector2(w, maxf(200.0, vs.y - top - bottom))
 		frame.position = Vector2(vs.x - w - 10.0, top)

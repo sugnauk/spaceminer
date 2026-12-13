@@ -123,6 +123,7 @@ class Overlay extends Control:
 			rental.text = ""
 		var vs := get_viewport_rect().size
 		hint.position.y = vs.y - 30
+		hint.visible = not g.touch     # on touch the stick, USE and the bar say it
 		# prompts follow the device in use (keyboard or pad)
 		if hint.get_meta("dev", "") != g.controls.shown_device():
 			hint.set_meta("dev", g.controls.shown_device())

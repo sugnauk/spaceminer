@@ -164,9 +164,17 @@ static func action_bar(g, text: String, cb: Callable, tint: Color, key := "", li
 		b.add_theme_stylebox_override("focus", bar("sel", tint))
 	if key != "":
 		var chip := key_chip(g, key, Style.WHITE, ink)
-		chip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		chip.anchor_left = 1.0
+		chip.anchor_right = 1.0
+		chip.anchor_top = 0.5
+		chip.anchor_bottom = 0.5
+		chip.offset_left = -10.0
+		chip.offset_right = -10.0
+		chip.offset_top = -10.0
+		chip.offset_bottom = 10.0
 		chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		chip.position.x -= 10.0
+		chip.grow_vertical = Control.GROW_DIRECTION_BOTH
+		chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b.add_child(chip)
 		b.set_meta("key_chip", chip)
 	return b
