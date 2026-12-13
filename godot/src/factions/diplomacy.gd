@@ -369,7 +369,7 @@ func dev_demo():
 	for key in ["trade", "diplo", "ftech", "fgoods"]:
 		g.S.erase(key)       # start clean even over a save from an earlier demo
 	for si in range(3):
-		g.S.permits[str(si)] = true
+		g.progress.open_system(si)
 	g.S.unlocked = maxi(int(g.S.unlocked), int(g.db.systems[2].first) + 1)
 	for i in range(int(g.S.unlocked)):
 		g.rocks.ensure(i)

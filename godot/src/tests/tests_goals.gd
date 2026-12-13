@@ -162,27 +162,37 @@ func test_upgrade_mats():
 
 func test_goal_plan():
 	g.S.research["steel"] = true
-	# home systems start open in the rework; close one again to exercise the
-	# planner on its (old) permit recipe
-	ok(g.goals.plan("permit:1").is_empty(), "open home systems need no permit goal")
-	g.S.permits.erase("1")
+	# jump permits are gone: no permit goals, even for a system not yet charted
+	g.S.open_systems.erase("1")
 	g.goals.cache = {}
-	var p: Dictionary = g.goals.plan("permit:1")
-	g.S.permits["1"] = true
-	g.goals.cache = {}
-	ok(not p.is_empty(), "a closed system has a permit goal")
+	ok(g.goals.plan("permit:1").is_empty(), "there are no jump permit goals")
+	ok(not g.goals.candidates().any(func(k): return str(k).begins_with("permit:")), "no permit goal is offered")
+	g.S.open_systems["1"] = true
+	# exercise the planner on a steel order
 	var steel := idx("Steel")
+	g.S.contracts.active.append({"id": 99001, "res": steel, "n": 20, "kind": "rare", "faction": "", "reward": {"credits": 3000.0}})
+	g.goals.cache = {}
+	var p: Dictionary = g.goals.plan("contract:99001")
+	g.S.contracts.active.pop_back()
+	g.goals.cache = {}
+	ok(not p.is_empty(), "a steel contract has a goal plan")
 	var found := false
 	for n in p.items:
 		if int(n.res) == steel:
 			found = true
 			ok(n.kids.size() == 2, "steel expands into refined iron and nickel")
-	ok(found, "permit plan lists steel")
+	ok(found, "the plan lists steel")
 	ok(p.raws.has(idx("Iron")) and p.raws.has(idx("Nickel")), "plan names the ores to mine")
 	ok(p.locks.size() > 0, "plan says a plant or research is still missing")
 	ok(not p.ready and float(p.frac) < 0.5, "an empty stock is far from ready")
 	ok(g.goals.tracker_lines().size() >= 1, "tracker has a goal line")
-	ok(g.goals.candidates().size() >= 1, "there is always a goal on offer")
+	# with no jump permit goals a fresh corporation can have nothing on offer;
+	# the tracker then points at charting, surveys and the recipe book
+	g.S.contracts.active.append({"id": 99002, "res": steel, "n": 20, "kind": "rare", "faction": "", "reward": {"credits": 3000.0}})
+	g.goals.cache = {}
+	ok(g.goals.candidates().has("contract:99002"), "a rare-ore contract is offered as a goal")
+	g.S.contracts.active.pop_back()
+	g.goals.cache = {}
 
 func test_make_it():
 	g.S.credits = 1e9

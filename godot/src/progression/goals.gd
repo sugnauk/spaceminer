@@ -1,6 +1,6 @@
 extends RefCounted
-## Corporation goals and progression: the "next goal" chain (jump permits,
-## megastructure stages, contracts and craft orders), crafting plans that
+## Corporation goals and progression: the "next goal" chain (megastructure
+## stages, contracts and craft orders), crafting plans that
 ## expand a goal into its full recipe tree, "Make it" production orders that
 ## steer Auto plants and ore policy behind the goal, and the corporation level
 ## (XP from almost everything, with a reward at every level).
@@ -233,21 +233,6 @@ func candidates() -> Array:
 		if cr.has("eq") and craft_lock(cr) == "" and craft_known(cr):
 			out.append("gear:" + str(cr.key))
 			gear += 1
-	# the next home system, then charted neighbours with a lane
-	var home_next := -1
-	for si in range(g.db.systems.size()):
-		if g.db.is_home(si) and g.galaxy.permit_lock(si) == "":
-			home_next = si
-			break
-	if home_next >= 0:
-		out.append("permit:" + str(home_next))
-	var extra := 0
-	for si in range(g.db.systems.size()):
-		if extra >= 2:
-			break
-		if si != home_next and not g.db.is_home(si) and g.galaxy.permit_lock(si) == "":
-			out.append("permit:" + str(si))
-			extra += 1
 	# settle the planet you hold, then raise its hub; build up the navy
 	var wi := int(g.S.current)
 	var co = g.get("colonies")
@@ -295,14 +280,6 @@ func next_warship(wi: int) -> String:
 func goal_def(key: String) -> Dictionary:
 	var p := key.split(":")
 	match p[0]:
-		"permit":
-			var si := int(p[1])
-			if si < 0 or si >= g.db.systems.size() or g.progress.system_open(si):
-				return {}
-			var pm: Dictionary = g.galaxy.permit(si)
-			var n := int(g.db.systems[si].get("count", 0))
-			return {"key": key, "title": "Jump permit: " + str(g.galaxy.sys(si).name), "sub": "opens %d planets" % n if n > 0 else "opens a new system",
-				"mats": pm.mats, "credits": float(pm.credits), "xp": 300.0 + float(pm.credits) / 60.0, "done_text": "Jump permit granted"}
 		"mega":
 			var key2 := p[1]
 			var m: Dictionary = g.S.mega.get(key2, {})
@@ -540,7 +517,7 @@ func send_drones(res: int):
 	g.S.fleets[0].pref = res
 	g.notify("Alpha fleet now prefers " + str(g.db.res(res).name), Color("#9fe8ff"))
 
-## Finish a ready goal: buy the permit, supply the stage, hand in the contract.
+## Finish a ready goal: supply the stage, hand in the contract.
 func complete(key: String) -> bool:
 	var p := plan(key)
 	if p.is_empty() or not p.ready:
@@ -549,8 +526,6 @@ func complete(key: String) -> bool:
 	var parts := key.split(":")
 	var ok := false
 	match parts[0]:
-		"permit":
-			ok = g.galaxy.buy_permit(int(parts[1]))
 		"mega":
 			ok = g.industry.mega_fund(parts[1])
 		"contract":
@@ -575,9 +550,9 @@ func complete(key: String) -> bool:
 		c.goal = ""
 		c.run = false
 	cache = {}
-	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "+%d XP" % int(def.xp), Color("#7be07b"), "map" if parts[0] == "permit" else "")
+	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "+%d XP" % int(def.xp), Color("#7be07b"), "")
 	if parts[0] in ["craft", "mega", "ship"]:
-		add_xp(float(def.xp))     # permits and contracts pay XP in their own hooks
+		add_xp(float(def.xp))     # contracts pay XP in their own hooks
 	refresh()
 	return true
 

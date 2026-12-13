@@ -1,9 +1,9 @@
 extends RefCounted
 ## Explorer career (rework milestone 8): charting, scanning and data.
 ##
-##  * Charting replaces jump permits: any system on a lane from one you have
-##    opened, and already on your map, can be jumped to; arriving charts it
-##    and opens all its planets. The first visit pays exploration data.
+##  * Charting: there are no jump permits. Any system with a lane route
+##    through systems on your map can be jumped to; arriving charts it and
+##    opens all its planets. The first visit pays exploration data.
 ##  * Scanner ping (key 8, ten-second cooldown): reveals signals at the
 ##    planet you are at. Signals are relic beacons, rare mineral fields,
 ##    colony surveys and lost probes. Fly close and hold position for five
@@ -59,23 +59,18 @@ func st() -> Dictionary:
 
 # --------------------------------------------------------------- charting
 
-## Why you cannot jump to this planet yet ("" if charting allows it).
+## Why you cannot jump to this planet ("" if you can). No permits: only a
+## known lane route is needed; jumping in charts the system.
 func chart_lock(wi: int) -> String:
 	var si: int = g.db.system_of(wi)
-	if g.progress.system_open(si):
-		return "Not charted"
-	if wi != g.universe.station_planet(si):
-		return "Chart the system first: jump to its first planet"
-	if g.galaxy.known(si) < 1:
-		return "Not on your map: chart a neighbouring system first"
-	if not g.galaxy.reachable(si):
-		return "No lane from a system you have opened"
-	return ""
+	if si == g.db.system_of(int(g.S.current)):
+		return ""
+	return g.galaxy.jump_lock(si)
 
 func chart(si: int) -> bool:
 	if g.progress.system_open(si):
 		return false
-	g.S.permits[str(si)] = true
+	g.progress.open_system(si)
 	g.galaxy.reveal(si, 2)
 	st().charted[str(si)] = float(g.S.play_time)
 	st().data = float(st().data) + CHART_VALUE * (1.0 + 0.1 * float(g.galaxy.sys(si).get("rank", 0))) * g.pay.found_mult()

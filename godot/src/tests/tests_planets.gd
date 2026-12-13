@@ -94,7 +94,7 @@ func test_city_map():
 func test_city_landing():
 	var fh: int = g.db.capital_planet(1)
 	for si in range(3):
-		g.S.permits[str(si)] = true
+		g.progress.open_system(si)
 	g.S.unlocked = maxi(int(g.S.unlocked), fh + 1)
 	g.S.credits = 100000.0
 	var moved: bool = g.travel(fh)
