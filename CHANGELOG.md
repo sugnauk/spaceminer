@@ -2,6 +2,66 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.52.0 (2026-12-13)
+
+- Income now comes from playing: colony taxes, belt royalties and trade-route sales wait in your station account at each planet, and you collect them by docking there.
+- Each station account holds up to 10 minutes of taxes and royalties, so idling or flying elsewhere for an hour no longer pays more than a quick visit.
+- Trade routes: after 3 unclaimed trips the freighters wait at port until you collect at their home station.
+- New: Escort convoy on each trade route. Fly with your freighter while raiders come for it; delivered, it can't be raided, pays 30% more straight to you and earns double standing.
+- Offline time now only finishes refining and megastructure work for up to 2 hours (was 8). Taxes, royalties and trade no longer pay while you are away.
+- The Colonies window shows what's waiting in each station account, and the While You Were Away card reminds you to collect.
+
+## v0.51.0 (2026-12-13)
+
+- Every star system now has a capital planet: Terra, Forgeheart, Boreal, Lumen and Terminus in the home cluster, and the most livable world in every other system. The system's main station now orbits its capital.
+- Land at a capital city on each capital: a spaceport with five pads (one large, and the shuttle for capital ships), a market quarter of specialist shops and a ship showroom with an upgrade yard. It is a no-fire zone and charges a landing fee.
+- The showroom sells every hull. Each capital is one ship maker's home (Optimus in Meridian, WarTech in Anvilgate, Corvane in Hearthmoor, Helix in Prism Reach, Umbra in Last Light), with that maker's ships on display and 15% off them there.
+- City shops sell the same stock at the same prices as the station's shops: food, clothes, helmets, armour, guns, medicine, upgrades, mining gear, systems, ordnance, drones, bots and decor.
+- Shop names hang over each counter so you can find your way down the street.
+- Cities take on their planet's look: sand and dust on Forgeheart, meadows on Terra and Boreal, crystal regolith under a violet sky on Lumen and Terminus.
+- New games that start at Ember Freeport or Glacier Drift Exchange put your base beside the capital's station. Bases in existing saves stay where they are and keep their trading post.
+
+## v0.50.0 (2026-12-13)
+
+- The guided start is rebuilt around combat: after the first drone fight you land at a hostile site in your home system and clear it on foot.
+- Where a home system has no landing site yet, the on-foot fight is a bandit-held derelict in orbit instead.
+- The tutorial ends on a careers card: try mining, trade, salvage or exploration, or keep fighting up the Combat ladder.
+- Saves stopped at the old tutorial debrief carry on at the new careers card.
+- The tutorial's ground fight is a tier-1 job against bandits (a crash-site rescue on Terra), and its card teaches cover, the dodge roll and health shots.
+
+## v0.49.0 (2026-12-13)
+
+- New enemy types on foot: shield heavies block shots from the front (flank them, or knock the shield aside with a grenade or a strike), snipers paint you with a laser before a heavy shot, and combat drones fly over cover and circle you.
+- Grenades (C, or RB on a pad): thrown at the cursor, they hit through cover, stagger everyone in the blast and knock shields aside. You start with two; buy more at pharmacies or find them in crates.
+- Melee strike (V, or R3 on a pad): knocks an enemy back and staggers it. Hit an unaware enemy from behind for a one-hit takedown.
+- Alien husks now lunge the last few metres, and corp security and the Rust clan throw grenades to flush you out of cover. A red ring shows where a grenade will go off.
+- After you grab a facility's prize, the security response team now arrives through the airlock a few seconds later, with a warning, instead of appearing instantly.
+- Corp security fires a little slower, and a bounty's boss room holds one fewer guard.
+- Surface contracts on planets now bring more hostiles the higher the tier, including heavies, snipers and drones. They were a walkover with mid-game gear.
+- Fixed: guards could spawn inside crates and barricades, where shots couldn't reach them, so some "clear the station" jobs could never be finished.
+- Fixed: rescued crew walked straight at you and got stuck on walls and cover. They now follow your footsteps.
+- Fixed: enemies hunting you from another room walked into the wall between rooms. They now find their way through the corridors.
+- Fixed: a body lying on the vault or the data core blocked it, so E opened the body instead. The job now comes first.
+- Fixed: shots fired while pressed against a wall or crate vanished inside it.
+- Fixed: you could be shot before the airlock had finished cycling. Nobody can spot you for the first three seconds aboard.
+
+## v0.48.0 (2026-12-13)
+
+- Board disabled ships on foot: fly alongside a disabled hauler, mining team or bandit runner, slow down, and the docking card offers Board (Enter) or Crack the hold (Backspace). Pads find both in the quick menu.
+- Aboard, the interior is sized by the hull: a gunship is three compartments in a row, a corvette two decks, a frigate or destroyer three, cruisers and up four compartments across three decks. Airlock aft, hold amidships, bridge forward.
+- The crew fights you room by room. The hold carries the ship's real load as cargo stacks: tag them and your loader robots carry them to your hold.
+- The captain holds the bridge. Beat them down and they surrender: an outlaw captain goes in your prisoner cell for a bounty (killed, half of it). A lawful captain is left aboard.
+- Crimestat: boarding a lawful ship is piracy (logged once per ship, whichever way you rob it), and killing a lawful captain who surrendered is murder. Bandit runners and Rustbanner ships are fair game.
+- Leave whenever you like: the ship keeps what you didn't take and the crew still standing, so you can go back aboard or crack what's left.
+- Raid contracts offer the boarding route: a heist counts the units your robots carry off, and a runner's captain is worth a second bounty.
+
+## v0.47.0 (2026-12-13)
+
+- Photo mode has camera angles: tilt the camera in space from straight down to a low pass over the belt (T / G or the right stick).
+- Roll the camera for a Dutch angle, in space and on foot (comma / period or the right stick).
+- Move the sun in photo mode: right-drag or use the sliders to put it beside the planet, in front of it or right behind it, and the planet, moon and giant are lit to match.
+- Camera presets frame the classic shots in one press (V): Eclipse puts the sun behind the planet with its corona spilling round the limb, plus Sunrise, Low pass, Top-down and Dutch angle.
+
 ## v0.46.0 (2026-12-13)
 
 - Menus show rendered voxel thumbnails for ships, drones and buildings instead of the old pixel sprites. The shipyard preview and the jump tunnel show your actual voxel hull.

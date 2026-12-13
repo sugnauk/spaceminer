@@ -357,11 +357,15 @@ MEGA = [
 
 # Solar systems. Planet lists are generated from these templates at runtime
 # (see godot/src/galaxy/galaxy.gd): each planet entry is type + optional overrides.
+# capital=True marks the system's capital planet (v0.48): the main station
+# orbits it and its capital city is the system's big landing zone
+# (godot/src/planets/capitals.gd). Generated systems pick their most
+# livable world instead.
 # Environment types: temperate volcanic frozen crystalline gas rogue metallic
 # anomalous desert ocean toxic magnetic.
 SYSTEMS = [
  dict(key="kepler", name="Kepler Reach", star="#ffe9a8", nebula=["#1b2d4f","#3a2f6b","#16485a"], desc="Home system. Gentle belts for a new corporation.", planets=[
-  dict(name="Terra", type="temperate", color="#3f92a7", shade="#244b6a", land="#61977c", count=84, hard=1, resources=[0,0,1,1,2,14,15,19], radius=1150),
+  dict(name="Terra", capital=True, type="temperate", color="#3f92a7", shade="#244b6a", land="#61977c", count=84, hard=1, resources=[0,0,1,1,2,14,15,19], radius=1150),
   dict(name="Vulcan", type="volcanic", color="#c26b42", shade="#643849", land="#f3a34d", count=115, hard=1.45, resources=[1,2,2,3,8,14,22,19,18], radius=1430),
   dict(name="Cryos", type="frozen", color="#84d3df", shade="#3b6597", land="#d4e4f3", count=150, hard=2.1, resources=[9,9,10,4,3,25,23,19,26], radius=1650),
   dict(name="Amethyst", type="crystalline", color="#9860bd", shade="#4b346f", land="#d791d0", count=190, hard=3, resources=[3,4,4,5,15,26,18], radius=1850),
@@ -373,7 +377,7 @@ SYSTEMS = [
  dict(key="ember", name="Ember Verge", star="#ff9a5c", nebula=["#3d1a1a","#5a2a14","#2a1430"], desc="A furnace system. Mining runs hot; rich metals and radioactives.", planets=[
   dict(name="Cinder", type="volcanic", count=300, hard=13, resources=[1,8,8,14,22,16], radius=2300),
   dict(name="Brimstone", type="toxic", count=330, hard=15, resources=[15,21,22,17,8], radius=2450),
-  dict(name="Forgeheart", type="metallic", count=360, hard=17, resources=[8,3,16,18,19,4], radius=2600),
+  dict(name="Forgeheart", capital=True, type="metallic", count=360, hard=17, resources=[8,3,16,18,19,4], radius=2600),
   dict(name="Ashfall", type="desert", count=340, hard=19, resources=[0,15,18,20,26], radius=2500),
   dict(name="Pyre", type="volcanic", count=400, hard=22, resources=[21,22,28,26,8], radius=2750),
   dict(name="Kiln Prime", type="gas", count=440, hard=24, resources=[10,24,20,6], radius=2900, rings=1),
@@ -382,13 +386,13 @@ SYSTEMS = [
   dict(name="Rime", type="frozen", count=380, hard=26, resources=[9,25,23,17,3], radius=2600),
   dict(name="Glasswater", type="ocean", count=400, hard=28, resources=[9,10,23,19,27], radius=2700),
   dict(name="Hoarfrost", type="frozen", count=430, hard=31, resources=[25,24,28,4,17], radius=2850),
-  dict(name="Boreal", type="temperate", count=420, hard=33, resources=[14,16,15,18,27], radius=2800),
+  dict(name="Boreal", capital=True, type="temperate", count=420, hard=33, resources=[14,16,15,18,27], radius=2800),
   dict(name="Whiteout", type="gas", count=520, hard=36, resources=[10,24,9,25,23], radius=3100, rings=1),
  ]),
  dict(key="aurora", name="Aurora Expanse", star="#d0a8ff", nebula=["#2a1850","#123c40","#40205a"], desc="Magnetic storms and ringed giants with dense, high-volume belts.", planets=[
   dict(name="Halo", type="magnetic", count=460, hard=40, resources=[4,11,21,20,29], radius=2900),
   dict(name="Corona", type="gas", count=600, hard=42, resources=[10,24,9,11,6], radius=3200, rings=1),
-  dict(name="Lumen", type="crystalline", count=480, hard=46, resources=[5,26,27,28,12], radius=3000),
+  dict(name="Lumen", capital=True, type="crystalline", count=480, hard=46, resources=[5,26,27,28,12], radius=3000),
   dict(name="Tempest", type="magnetic", count=500, hard=50, resources=[29,21,20,18,6], radius=3050),
   dict(name="Borealis", type="gas", count=640, hard=54, resources=[24,10,28,29,11], radius=3300, rings=1),
   dict(name="Vesper", type="toxic", count=520, hard=58, resources=[7,20,21,29,26], radius=3100),
@@ -398,7 +402,7 @@ SYSTEMS = [
   dict(name="Echo", type="crystalline", count=540, hard=70, resources=[12,27,28,30,5], radius=3200),
   dict(name="Null", type="rogue", count=560, hard=76, resources=[29,30,7,31], radius=3300),
   dict(name="Paradox", type="anomalous", count=600, hard=84, resources=[30,31,12,29,13], radius=3400),
-  dict(name="Terminus", type="anomalous", count=660, hard=92, resources=[31,30,13,12,29], radius=3500, rings=1),
+  dict(name="Terminus", capital=True, type="anomalous", count=660, hard=92, resources=[31,30,13,12,29], radius=3500, rings=1),
  ]),
 ]
 

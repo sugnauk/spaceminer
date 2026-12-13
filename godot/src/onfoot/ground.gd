@@ -26,7 +26,7 @@ const FOES := {
 	"bandit": {"name": "Bandits", "model": "vx_chr_bandit", "hp": 40.0, "dmg": 7.0, "rate": 1.6, "speed": 62.0, "range": 300.0},
 	"rust": {"name": "Rust clan", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
 	"husk": {"name": "Alien husks", "model": "vx_chr_husk", "hp": 55.0, "dmg": 14.0, "rate": 0.0, "speed": 86.0, "range": 26.0},
-	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 2.0, "speed": 58.0, "range": 360.0},
+	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 1.7, "speed": 58.0, "range": 360.0},
 }
 ## Contract types: what you must do and who's in the way.
 const TYPES := {
@@ -238,6 +238,37 @@ func surface_offer() -> Dictionary:
 			m.desc = str(td.desc) % [str(m.boss), fname.to_lower(), str(site.name), body]
 		_:
 			m.desc = str(td.desc) % [str(site.name), body, fname]
+	return m
+
+## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at
+## once. With a landing site key it is a surface job there ("clear" at a
+## camp or ore field, "rescue" at a crash); with "" it is a bandit-held
+## derelict in orbit of the planet you are at. Returns the contract, or {}
+## when one is already running.
+func tutorial_contract(site_key := "") -> Dictionary:
+	if not active().is_empty():
+		return {}
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var site: Dictionary = g.sites.site(site_key) if site_key != "" and g.get("sites") != null else {}
+	var m: Dictionary
+	if not site.is_empty():
+		var ty := "rescue" if str(site.kind) == "crash" else "clear"
+		var td: Dictionary = SURFACE_TYPES[ty]
+		var foe := "bandit"           # the fair first fight (v0.47 ground playtest)
+		var body: String = g.sites.body_name(site)
+		var fname := str(FOES[foe].name)
+		m = {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": 1, "wi": g.sites.planet_of(site),
+			"reward": surface_pay(1, float(td.pay)), "seed": rng.randi(), "site": str(site.name), "site_key": str(site.key),
+			"name": "%s: %s" % [str(td.name), str(site.name)], "tutorial": true}
+		m.desc = str(td.desc) % ([fname, str(site.name), body] if ty == "clear" else [str(site.name), body, fname])
+	else:
+		var name: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
+		m = {"id": "g%d" % int(s.seq), "type": "clear", "illegal": false, "foe": "bandit", "tier": 1, "wi": int(g.S.current),
+			"reward": g.pay.tidy(pay_for(1) * float(TYPES.clear.pay)), "seed": rng.randi(), "site": name,
+			"name": "%s: %s" % [str(TYPES.clear.name), name], "desc": str(TYPES.clear.desc) % str(FOES.bandit.name), "tutorial": true}
+	s.active = m
+	armed = true
 	return m
 
 ## Pay for a surface job: the tier's on-foot minutes plus SURFACE_MINUTES,

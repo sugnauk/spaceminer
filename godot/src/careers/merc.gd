@@ -196,6 +196,8 @@ func describe(j: Dictionary) -> String:
 	if str(j.kind) == "heist":
 		var nm: String = ROLE_NAME.get(str(j.role), "ship")
 		return "rob %s out of %s for a fence (%s CR, illegal)" % [("the %s %s" % [nm, str(j.call)]) if j.has("call") else ("a " + nm), str(j.station), g.fmt(float(j.pay))]
+	if str(j.kind) == "escort" and j.has("route"):
+		return "escort your convoy to the %s (about %s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
 	if str(j.kind) == "escort":
 		return "escort a freighter to %s (%s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
 	return "bounty on %s at %s (%s CR)" % [str(j.name), str(g.db.planets[int(j.wi)].name), g.fmt(float(j.pay))]
@@ -204,20 +206,29 @@ func describe(j: Dictionary) -> String:
 func blurb(j: Dictionary) -> String:
 	match str(j.kind):
 		"runner":
-			return "A bandit runner is moving contraband out of %s. Find it (it's marked once you take the job), disable or destroy it: the Concord pays the bounty. Crack its hold and your loader drones can haul the contraband aboard. Legal." % str(j.station)
+			return "A bandit runner is moving contraband out of %s. Find it (it's marked once you take the job), disable or destroy it: the Concord pays the bounty. Then board it on foot (fight the crew, have your loader robots carry the contraband out of its hold, and take the captain alive for a second bounty), or just crack its hold for your loader drones. Legal." % str(j.station)
 		"heist":
-			return "A fence wants the load off a %s working out of %s. Interdict it, disable it, crack its hold and have your loader drones haul at least half the load aboard. Piracy: the law hears about it." % [ROLE_NAME.get(str(j.role), "ship"), str(j.station)]
+			return "A fence wants the load off a %s working out of %s. Interdict it, disable it, then board it on foot and have your loader robots carry the cargo out of its hold, or crack the hold for your loader drones: either way at least half the load must come aboard. Piracy: the law hears about it." % [ROLE_NAME.get(str(j.role), "ship"), str(j.station)]
 	return "Escorts and bounties pay on completion."
 
 func finish(j: Dictionary, ok: bool, why := ""):
 	st().jobs.erase(j)
-	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": str(j.kind), "state": "done" if ok else "failed"})
+	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": "convoy" if j.has("route") else str(j.kind), "state": "done" if ok else "failed"})
 	if g.get("mlog") != null:
 		g.mlog.note("merc:" + str(j.kind), "done" if ok else "failed")
 	if g.get("traffic") != null and j.has("target"):
 		var a: Dictionary = g.traffic.agent(int(j.target))
 		if not a.is_empty():
 			a.erase("mark")
+	if j.has("route"):
+		# your own trade convoy: the sale itself is the pay (trade.gd)
+		var o: Dictionary = g.trade.convoy_done(int(j.route), ok)
+		if ok:
+			st().escorts = int(st().get("escorts", 0)) + 1
+			g.notify("Convoy delivered: +%s CR" % g.fmt(float(o.get("credits", 0.0))), Color("#8fe07a"))
+		else:
+			g.notify("Convoy lost: %s" % why, Color("#ff8a4a"))
+		return
 	if ok:
 		g.earn(float(j.pay))
 		var stat: String = {"escort": "escorts", "runner": "runners", "heist": "heists"}.get(str(j.kind), "bounties")
@@ -239,6 +250,19 @@ func start_escort(j: Dictionary):
 	f.dest = j.to
 	j.ship = int(f.id)
 	j.raided = false
+
+## Escort your own trade convoy (trade.gd): a contract with no fee, paid
+## by the sale when the freighter reaches the port or the jump point.
+func start_convoy(r: Dictionary) -> bool:
+	var id := int(st().next_id)
+	st().next_id = id + 1
+	var j := {"id": id, "kind": "escort", "wi": int(r.from), "route": int(r.id), "to": g.trade.convoy_dest(r),
+		"to_name": g.trade.port_name(int(r.to), int(r.sec)), "pay": g.trade.convoy_value(r)}
+	st().jobs.append(j)
+	start_escort(j)
+	g.bus.emit_event("contract", {"id": "merc:%d" % id, "kind": "convoy", "state": "accepted"})
+	g.notify("Convoy launched: %s" % describe(j), Color("#8fe07a"))
+	return true
 
 func step_escort(j: Dictionary, dt: float):
 	var wi := int(j.wi)
@@ -416,9 +440,10 @@ func raid(a: Dictionary, wi: int, job := -1) -> bool:
 	if o.is_empty():
 		return false
 	if not bandit:
+		o.pirated = true
 		g.law.report("piracy", wi, g.S.player, {"victim": "concord"})
 	var what := {"hauler": "hauler %s", "miner": "mining team %s", "bandit": "bandit runner %s"}.get(str(a.role), "%s") as String
-	g.combat.alert("Interdicted the %s. Disable it and fly over to crack its hold" % (what % str(a.call)), Color("#ffb347"))
+	g.combat.alert("Interdicted the %s. Disable it, then dock and board it or crack its hold" % (what % str(a.call)), Color("#ffb347"))
 	return true
 
 ## Boarding a disabled cargo ship (pilot.loot calls this first). v0.38: the
@@ -436,7 +461,9 @@ func board(o: Dictionary) -> bool:
 	o.erase("drugs")
 	o.spilled = true
 	st()["raids" if str(o.fac) == "rust" else "boarded"] = int(st()["raids" if str(o.fac) == "rust" else "boarded"]) + 1
-	if str(o.fac) != "rust":
+	# boarding it first already logged the piracy (boarding.gd)
+	if str(o.fac) != "rust" and not o.get("outlaw", false) and not o.get("pirated", false):
+		o.pirated = true
 		g.law.report("piracy", int(g.S.current), o.p, {"victim": str(o.fac)})
 	g.notify(g.controls.fill("Hold cracked open: %d crate%s adrift. {haul} sends your loader drones" % [made, "" if made == 1 else "s"]), Color("#ffb347"))
 	return true
@@ -678,9 +705,11 @@ func hud_text() -> String:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds %s CR  //  ships boarded %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
+	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds %s CR  //  holds cracked %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
 	if g.get("haul") != null:
 		out.append(g.haul.career_line())
+	if g.get("boarding") != null:
+		out.append(g.boarding.career_line())
 	for j in s.jobs:
 		out.append("Contract: " + describe(j))
 	for wm in s.wing:

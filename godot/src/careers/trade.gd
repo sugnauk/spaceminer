@@ -20,9 +20,13 @@ extends RefCounted
 ##    alliance, Concord shields and an escort fleet all cut it. A raid steals
 ##    one freighter's cargo (never credits) and puts that freighter in repair;
 ##    freighters are never destroyed.
-##  * Offline: routes keep running. Expected raid losses are applied instead
-##    of rolls, capped at 10% of what the routes earned, and no freighter is
-##    put out of action.
+##  * v0.47, income from play: an unescorted trip's sale is held in your
+##    station account at the route's home planet (accounts.gd) and paid when
+##    you dock there. After HOLD_TRIPS unclaimed trips the freighters wait at
+##    port. Escort a convoy yourself (a merc escort contract on your own
+##    freighter, merc.gd) and the trip can't be raided, pays CONVOY_BONUS
+##    more, straight to you on arrival, and earns double standing.
+##  * Offline: routes stand still. Nothing ships or sells while you are away.
 ##
 ## State: S.trade {freighters, bought, next, routes: [...]}, created on first
 ## use. Freighters are built from credits plus refined iron and copper wire.
@@ -33,7 +37,8 @@ const MAX_ROUTES := 6
 const TARIFF := 0.12
 const REPAIR := 180.0
 const MERC_SHARE := 0.06        # of a trip's sale value
-const OFFLINE_LOSS_CAP := 0.1
+const HOLD_TRIPS := 3           # unclaimed trips before the freighters wait at port
+const CONVOY_BONUS := 0.3       # escorted trips pay this much more
 const JUMP := Vector2(260, 900) # where freighters leave the system, below the station
 const FREIGHTER_MATS := {"32": 10, "34": 6}
 
@@ -291,9 +296,10 @@ func load_cargo(r: Dictionary) -> Array:
 		value += n * unit_price(str(r.fac), i)
 	return [cargo, value]
 
-## One completed round trip. offline = apply expected raid losses, never
-## take a freighter out of action. Returns a summary for reports and tests.
-func trip(r: Dictionary, offline := false) -> Dictionary:
+## One completed round trip. convoy = you escorted it: no raid, CONVOY_BONUS
+## more, paid at once. Otherwise the sale waits in the station account at
+## the route's home planet. Returns a summary for reports and tests.
+func trip(r: Dictionary, convoy := false) -> Dictionary:
 	var fac := str(r.fac)
 	var out := {"sold": 0, "credits": 0.0, "goods": 0, "stolen": 0, "raided": false}
 	var lv: Array = load_cargo(r)
@@ -307,8 +313,8 @@ func trip(r: Dictionary, offline := false) -> Dictionary:
 		return out
 	var rk := risk(r)
 	var lost_frac := 0.0
-	if offline:
-		lost_frac = float(rk.risk) / maxf(1.0, float(active_freighters(r)))
+	if convoy:
+		pass
 	elif randf() < float(rk.risk):
 		lost_frac = 1.0 / maxf(1.0, float(active_freighters(r)))
 		out.raided = true
@@ -318,7 +324,7 @@ func trip(r: Dictionary, offline := false) -> Dictionary:
 	for i in cargo:
 		var n := int(cargo[i])
 		g.S.stock[i] = int(g.S.stock[i]) - n
-		var s := int(floor(n * lost_frac + 0.5)) if out.raided else int(floor(n * lost_frac))
+		var s := int(floor(n * lost_frac + 0.5)) if out.raided else 0
 		s = mini(s, n)
 		stolen += s
 		stolen_value += s * float(g.db.res(i).value)
@@ -332,8 +338,15 @@ func trip(r: Dictionary, offline := false) -> Dictionary:
 		credits -= fee
 		var me: Dictionary = g.factions.econ("rust")
 		me.credits = float(me.credits) + fee
+	if convoy:
+		credits *= 1.0 + CONVOY_BONUS
+		g.earn(credits)
+	else:
+		# held at your station until you dock there; the route caps itself
+		g.accounts.deposit(int(r.from), "trade", credits, 0.0, 1e12)
+		r.unclaimed = int(r.get("unclaimed", 0)) + 1
 	out.credits = credits
-	g.earn(credits)
+	out.convoy = convoy
 	# the partner's economy grows with the trade; raiders keep what they took
 	var e: Dictionary = g.factions.econ(fac)
 	e.credits = float(e.credits) + float(out.sold) * 0.2 * value / maxf(1.0, float(units))
@@ -348,11 +361,11 @@ func trip(r: Dictionary, offline := false) -> Dictionary:
 	out.goods = got
 	r.trips = int(r.trips) + 1
 	r.earned = float(r.earned) + credits
-	if not offline and g.get("goals") != null:
+	if g.get("goals") != null:
 		g.goals.on_trade_trip(credits)
 	r.goods = int(r.goods) + got
 	r.stolen = int(r.stolen) + stolen
-	g.factions.change(fac, 0.3, "")
+	g.factions.change(fac, 0.6 if convoy else 0.3, "")
 	if out.raided:
 		r.raids = int(r.raids) + 1
 		r.down = mini(int(r.freighters), int(r.down) + 1)
@@ -366,10 +379,78 @@ func trip(r: Dictionary, offline := false) -> Dictionary:
 			g.notify(msg, Color("#ff4a3a"))
 		g.audio.play("explode", Vector2.ZERO)
 		# v0.47: the port that lost the load runs short
-		if not offline and g.get("merchant") != null and g.universe.has_station(int(r.to)):
+		if g.get("merchant") != null and g.universe.has_station(int(r.to)):
 			g.merchant.raid_shortage(g.db.system_of(int(r.to)))
-	r.last = "Sold %d for %s CR, +%d %s%s" % [int(out.sold), g.fmt(credits), got, g.ftech.GOODS[fac].name, ", %d stolen" % stolen if stolen > 0 else ""]
+	r.last = "%s %d for %s CR, +%d %s%s" % ["Convoy sold" if convoy else "Sold", int(out.sold), g.fmt(credits), got, g.ftech.GOODS[fac].name, ", %d stolen" % stolen if stolen > 0 else ""]
 	return out
+
+## Freighters wait at port once this many trips are unclaimed.
+func waiting(r: Dictionary) -> bool:
+	return int(r.get("unclaimed", 0)) >= HOLD_TRIPS
+
+## Docking at a planet's station claims every route that sells from it.
+func on_collected(wi: int):
+	for r in routes():
+		if int(r.from) == wi:
+			r.unclaimed = 0
+
+# ---------------------------------------------------------------- convoys
+
+## Why you can't escort this route's next convoy right now ("" = you can).
+func convoy_lock(r: Dictionary) -> String:
+	if int(g.S.current) != int(r.from):
+		return "Fly to %s to escort its convoys" % g.db.planets[int(r.from)].name
+	if active_freighters(r) <= 0:
+		return "Every freighter is in repair"
+	if convoy_active(r):
+		return "A convoy is already under way"
+	if float(load_cargo(r)[1]) <= 0.0:
+		return "Nothing in stock to export"
+	return ""
+
+func convoy_active(r: Dictionary) -> bool:
+	if g.get("merc") == null:
+		return false
+	for j in g.merc.st().jobs:
+		if int(j.get("route", -1)) == int(r.id):
+			return true
+	return false
+
+## The value of the next convoy, with the escort bonus.
+func convoy_value(r: Dictionary) -> float:
+	var v: float = float(load_cargo(r)[1])
+	if bool(r.mercs) and merc_ok():
+		v *= 1.0 - merc_share()
+	return v * (1.0 + CONVOY_BONUS)
+
+## Where an escorted convoy leaves your space: the port's sector for a
+## route inside this planet's ring, the jump point for any other.
+func convoy_dest(r: Dictionary) -> Vector2:
+	if int(r.from) == int(r.to):
+		return lane_point(int(r.to), int(r.sec), 0.92, 0.0)
+	return JUMP
+
+## Start escorting the route's next convoy (a merc escort contract on your
+## own freighter). The route's clock waits until it arrives or is lost.
+func start_convoy(id: int) -> bool:
+	var r := route(id)
+	if r.is_empty() or convoy_lock(r) != "":
+		return false
+	return g.merc.start_convoy(r)
+
+## The escorted freighter arrived (ok) or was destroyed.
+func convoy_done(id: int, ok: bool) -> Dictionary:
+	var r := route(id)
+	if r.is_empty():
+		return {}
+	r.t = 0.0
+	if not ok:
+		# the cargo never left the hold; the freighter goes in for repair
+		r.down = mini(int(r.freighters), int(r.down) + 1)
+		r.repair = REPAIR / (1.0 + g.ftech.mod("freighter_repair"))
+		r.last = "Convoy lost, the freighter is in repair"
+		return {}
+	return trip(r, true)
 
 func step(dt: float):
 	if hold:
@@ -380,42 +461,20 @@ func step(dt: float):
 			if float(r.repair) <= 0.0:
 				r.down = int(r.down) - 1
 				r.repair = REPAIR / (1.0 + g.ftech.mod("freighter_repair")) if int(r.down) > 0 else 0.0
+		if waiting(r) or convoy_active(r):
+			if waiting(r):
+				r.last = "Waiting at port: dock at %s to collect" % g.db.planets[int(r.from)].name
+			continue
 		r.t = float(r.t) + dt
 		var tt := trip_time(r)
 		if float(r.t) >= tt:
 			r.t = float(r.t) - tt
 			trip(r)
 
-## Offline: routes run in the same time slices as industry, so goods made
-## while away can ship. Raid losses stay under 10% of route income.
-func offline_step(dt: float, rep: Dictionary):
-	var tr: Dictionary = rep.get("trade", {"trips": 0, "credits": 0.0, "goods": {}, "stolen": 0, "sold": 0})
-	for r in routes():
-		r.down = 0
-		r.repair = 0.0
-		r.t = float(r.t) + dt
-		var tt := trip_time(r)
-		while float(r.t) >= tt:
-			r.t = float(r.t) - tt
-			var o := trip(r, true)
-			tr.trips = int(tr.trips) + 1
-			tr.credits = float(tr.credits) + float(o.credits)
-			tr.sold = int(tr.sold) + int(o.sold)
-			tr.stolen = int(tr.stolen) + int(o.stolen)
-			tr.goods[str(r.fac)] = int(tr.goods.get(str(r.fac), 0)) + int(o.goods)
-	rep.trade = tr
-
-## Expected raid losses offline never exceed this share of route income.
-func offline_cap_ok(rep: Dictionary) -> bool:
-	var tr: Dictionary = rep.get("trade", {})
-	if tr.is_empty() or int(tr.sold) + int(tr.stolen) == 0:
-		return true
-	return float(tr.stolen) <= OFFLINE_LOSS_CAP * float(int(tr.sold) + int(tr.stolen)) + 1.0
-
 func income_rate() -> float:
 	var n := 0.0
 	for r in routes():
-		if int(r.trips) > 0:
+		if int(r.trips) > 0 and not waiting(r):
 			n += float(r.earned) / float(r.trips) / trip_time(r)
 	return n
 

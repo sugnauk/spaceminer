@@ -51,6 +51,7 @@ const Salvage = preload("res://src/careers/salvage.gd")
 const Explore = preload("res://src/careers/explore.gd")
 const Merc = preload("res://src/careers/merc.gd")
 const Haul = preload("res://src/flight/haul.gd")
+const Boarding = preload("res://src/careers/boarding.gd")
 const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -88,6 +89,7 @@ var salvage
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
+var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
@@ -142,6 +144,7 @@ var colonies
 var endgame
 var diplomacy
 var trade
+var accounts            # station accounts: held taxes, royalties and trade sales (src/careers/accounts.gd)
 var ftech
 var audio
 var ui
@@ -209,11 +212,21 @@ func play_angle() -> float:
 ## Vertical squash of the world: the single source of truth for the camera
 ## angle (planet, ring and voxel shaders all read it).
 func tilt_sy() -> float:
+	if photo != null and photo.sy_override > 0.0:
+		return photo.sy_override      # photo mode's own camera tilt
 	return lerpf(cos(deg_to_rad(play_angle())), TILT_K, tilt)      # [unit position, ore] pairs pulled by vehicle gravity beams this step
 var rings: Array = []
 var shake_amt := 0.0
 var flash_col := Color(0, 0, 0, 0)
 var cam_offset := Vector2.ZERO
+
+## The view in world units, for culling (wider while photo mode rolls the
+## camera, so the turned corners stay filled).
+func view_world() -> Vector2:
+	var vs := get_viewport_rect().size
+	if photo != null and photo.rolled():
+		vs = Vector2.ONE * vs.length()
+	return vs / zoom / Vector2(1.0, tilt_sy())
 
 ## Input actions, their default keys and pad buttons, rebinding and the
 ## on-screen prompts live in src/core/controls.gd (g.controls).
@@ -283,6 +296,8 @@ func _ready():
 	merc.connect_bus()
 	haul = Haul.new(self)
 	stores.register(haul)
+	boarding = Boarding.new(self)
+	stores.register(boarding)
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
@@ -331,6 +346,8 @@ func _ready():
 	stores.register(ladder)
 	guided = preload("res://src/progression/guided_start.gd").new(self)
 	stores.register(guided)
+	accounts = preload("res://src/careers/accounts.gd").new(self)
+	stores.register(accounts)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)
@@ -594,10 +611,20 @@ func _ready():
 			var pk: String = ["satchel", "fieldpack", "mule"][personal.suit_class()]
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
+		if args[i] == "--guided" and i + 1 < args.size():
+			# dev: jump the guided start to a step, for renders (land, ground, careers)
+			guided.dev_jump.call_deferred(args[i + 1])
+		if args[i] == "--board":
+			# dev: a disabled cargo ship beside you, then aboard it on foot
+			# (-- --board [gunship|corvette|frigate|cruiser] [lawful])
+			var bc: String = args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "corvette"
+			boarding.dev_board.call_deferred(bc, "lawful" in args)
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
 			gm.wi = int(S.current)
+			if "--g-type" in args or "--g-foe" in args or "--g-tier" in args or "--g-seed" in args:
+				gm = preload("res://src/onfoot/foot_bot.gd").dev_mission(self, gm)
 			ground.st().active = gm
 			ground.board.call_deferred()
 		if args[i] == "--surface" and i + 1 < args.size():
@@ -611,7 +638,15 @@ func _ready():
 					spad = int(args[j + 1])
 				if args[j] == "--surface-spot":
 					sspot = args[j + 1]
+			if "--g-type" in args:
+				preload("res://src/onfoot/foot_bot.gd").dev_surface(self, sk)
 			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
+		if args[i] == "--foot-kit" and i + 1 < args.size():
+			# dev: a starter, mid or late-game gear set for on-foot playtests
+			preload("res://src/onfoot/foot_bot.gd").dev_kit(self, args[i + 1])
+		if args[i] == "--foot-bot":
+			# dev: a bot plays the on-foot scene and reports (src/onfoot/foot_bot.gd)
+			add_child(preload("res://src/onfoot/foot_bot.gd").new(self))
 		if args[i] == "--megas":
 			# dev: every megastructure on this planet, part-built, for renders
 			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
@@ -991,13 +1026,19 @@ func price(base: float, growth: float, count: int) -> int:
 func royalty() -> float:
 	var n := 0.0
 	for i in range(S.worlds.size()):
-		if S.worlds[i].done:
-			var r := 2.0 * pow(db.rank(i) + 1.0, 2)
-			var ring: Dictionary = S.mega.get("industrial_ring", {})
-			if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
-				r *= 3.0
-			n += r
+		n += royalty_of(i)
 	return n
+
+## A cleared belt's royalty a second. It pays into that planet's station
+## account (accounts.gd), collected when you dock there.
+func royalty_of(i: int) -> float:
+	if not S.worlds[i].done:
+		return 0.0
+	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
+	var ring: Dictionary = S.mega.get("industrial_ring", {})
+	if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
+		r *= 3.0
+	return r
 
 func notify(text: String, col := Color("#a7e2d6")):
 	if ui:
@@ -1279,7 +1320,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	trade.step(dt)
 	progress.step(dt)
 	goals.step(dt)
-	earn(royalty() * dt)
+	accounts.step(dt)
 	step_effects(dt)
 
 func _draw():

@@ -273,7 +273,7 @@ func _draw_debris():
 		return
 	var rg: Dictionary = g.rocks.ring(planet_i)
 	var cam: Vector2 = g.camera.position
-	var vs: Vector2 = get_viewport_rect().size / g.zoom / Vector2(1.0, g.tilt_sy())
+	var vs: Vector2 = g.view_world()
 	var view := Rect2(cam - vs / 2.0, vs).grow(40)
 	var t: float = g.time
 	var fade: float = (1.0 - g.rocks.clearance(planet_i) * 0.7) * (1.0 - g.tilt)
