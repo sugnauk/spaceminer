@@ -154,7 +154,7 @@ var hd_done := false
 
 func _hd_planet():
 	var pv = g.get("planet_view")
-	if hd_done or airless or pv == null or pv.get("hd") == null or not pv.hd_look():
+	if hd_done or airless or pv == null or pv.get("hd") == null:
 		return
 	var tx: Array = pv.hd.textures
 	if tx.size() < 3:

@@ -340,23 +340,16 @@ class JumpTunnel extends Seq:
 		# the ship, seen from behind, steering in the tunnel
 		if strength > 0.05:
 			var sp2 := size * 0.5 + steer * size * 0.18 + Vector2(0, size.y * 0.16)
-			var sp: Dictionary = g.drawer.hull_sprite(int(g.S.hull_id))
-			var tex: Texture2D = sp.tex
-			var sc := 4.0 * (0.7 + 0.3 * strength)
 			var flick := 0.7 + 0.3 * sin(t * 40.0)
 			# engine glow trails behind (towards the viewer), then the hull, nose up
-			var half := tex.get_size() * sc * 0.5
-			ci.draw_circle(sp2 + Vector2(0, half.x * 0.9), 10.0 * flick * strength, Color(0.5, 0.8, 1.0, 0.35 * strength))
-			ci.draw_circle(sp2 + Vector2(0, half.x * 0.9), 5.0 * flick, Color(0.85, 0.95, 1.0, 0.9 * strength))
+			var vsz := Vector2(180, 180) * (0.7 + 0.3 * strength)
+			var tail := sp2 + Vector2(0, vsz.y * 0.32)
+			ci.draw_circle(tail, 10.0 * flick * strength, Color(0.5, 0.8, 1.0, 0.35 * strength))
+			ci.draw_circle(tail, 5.0 * flick, Color(0.85, 0.95, 1.0, 0.9 * strength))
 			var vt: Texture2D = g.vworld.hull_thumb(int(g.S.hull_id), Vector2i(180, 180), -PI / 2.0) if g.vworld else null
 			if vt:
-				# the voxel hull, nose up (no pixel art in the tunnel either)
-				var vs := Vector2(180, 180) * (0.7 + 0.3 * strength)
 				ci.draw_set_transform(sp2, steer.x * 0.35, Vector2.ONE)
-				ci.draw_texture_rect(vt, Rect2(-vs * 0.5, vs), false, Color(1, 1, 1, strength))
-			else:
-				ci.draw_set_transform(sp2, -PI / 2.0 + steer.x * 0.35, Vector2(sc, sc))
-				ci.draw_texture(tex, -tex.get_size() * 0.5, Color(1, 1, 1, strength))
+				ci.draw_texture_rect(vt, Rect2(-vsz * 0.5, vsz), false, Color(1, 1, 1, strength))
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# the flash that hides the swap
 		var flash := clampf(1.0 - absf(k - 0.5) / 0.07, 0.0, 1.0) * (0.35 if reduced else 0.9)

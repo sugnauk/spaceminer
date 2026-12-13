@@ -5,7 +5,6 @@ extends Node2D
 ## with the camera at its own rate. The planet itself lives in the world,
 ## under its ring (see planet_view.gd).
 
-const P = preload("res://src/galaxy/procgen.gd")
 const NEBULA_SHADER := preload("res://shaders/nebula.gdshader")
 const SUN_SHADER := preload("res://shaders/sun.gdshader")
 const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
@@ -24,8 +23,8 @@ var dust: Array = []
 var sys_i := -1
 var cache := {}
 var nebula: ColorRect
-var sun_rect: ColorRect      # blazing star (voxel look); classic draws a soft glow
-var giant: ColorRect        # a huge banded giant far behind everything (voxel look)
+var sun_rect: ColorRect      # blazing star
+var giant: ColorRect        # a huge banded giant far behind everything
 var giant_hd                # PlanetHD renderer for the giant
 
 const STAR_TINTS := [Color("#cfe0ff"), Color("#ffffff"), Color("#fff1d0"), Color("#ffd2a0"), Color("#a8c4ff")]
@@ -133,7 +132,7 @@ func _draw():
 	var vs := get_viewport_rect().size
 	var cam: Vector2 = g.camera.position
 	var motion := 0.4 if g.settings.get("motion", false) else 1.0
-	# nebula shader: sized to the view, blocks match the pixel scale
+	# nebula shader: sized to the view
 	nebula.size = vs
 	var win := Vector2(get_window().size)
 	var k := maxf(1.0, win.y / maxf(1.0, vs.y))
@@ -146,7 +145,7 @@ func _draw():
 	for s in stars_far:
 		var p: Vector2 = wrap_pos(s[0], far, tile)
 		if p.x < vs.x and p.y < vs.y:
-			draw_rect(Rect2(p.floor(), Vector2.ONE), Color(s[2], 0.22 + 0.3 * float(s[1])))
+			draw_circle(p, 0.7, Color(s[2], 0.22 + 0.3 * float(s[1])), true, -1.0, true)
 	for i in range(galaxy_tex.size()):
 		var gp = wrap_pos(Vector2(180 + i * 420, 120 + i * 260), cam * 0.012 * motion, Vector2(1400, 900))
 		draw_texture_rect(galaxy_tex[i], Rect2(gp, Vector2(80, 80)), false, Color(1, 1, 1, 0.55))
@@ -156,39 +155,25 @@ func _draw():
 	var photo_sun = g.photo.sun_screen() if g.get("photo") != null else null
 	if photo_sun != null:
 		sun = photo_sun      # photo mode places the sun (behind the planet for an eclipse)
-	var v = g.get("voxel")
-	if v == null:
-		v = g.get("hd2d")
-	var epic: bool = v == null or bool(v)
-	sun_rect.visible = epic
-	giant.visible = epic
-	if epic:
-		# huge and far: hangs off the upper right, barely drifts
-		var gr := vs.y * 0.5
-		var half := gr / 0.9
-		var gc := (Vector2(vs.x * 1.0, vs.y * -0.08) - cam * 0.006 * motion).floor()
-		giant.position = gc - Vector2(half, half)
-		giant.size = Vector2(half, half) * 2.0
-	if epic:
-		sun_rect.size = vs
-		var sm: ShaderMaterial = sun_rect.material
-		sm.set_shader_parameter("centre", sun * k)
-		sm.set_shader_parameter("radius", 24.0 * k)
-		sm.set_shader_parameter("block", 2.0 * k)
-		sm.set_shader_parameter("tint", Color(s.star).lerp(Color("#ffd9a0"), 0.35))
-	else:
-		for ring in [[26.0, 0.05], [16.0, 0.09], [9.0, 0.18]]:
-			draw_circle(sun, ring[0], Color(Color(s.star), ring[1]))
-		draw_circle(sun, 3.0, Color(s.star).lightened(0.6))
+	# huge and far: hangs off the upper right, barely drifts
+	var gr := vs.y * 0.5
+	var half := gr / 0.9
+	var gc := (Vector2(vs.x * 1.0, vs.y * -0.08) - cam * 0.006 * motion).floor()
+	giant.position = gc - Vector2(half, half)
+	giant.size = Vector2(half, half) * 2.0
+	sun_rect.size = vs
+	var sm: ShaderMaterial = sun_rect.material
+	sm.set_shader_parameter("centre", sun * k)
+	sm.set_shader_parameter("radius", 24.0 * k)
+	sm.set_shader_parameter("block", 2.0 * k)
+	sm.set_shader_parameter("tint", Color(s.star).lerp(Color("#ffd9a0"), 0.35))
 	# distant moon (HD planet renderer), drifting slowly across the sky
-	moon_rect.visible = epic
-	if epic:
-		var ma = g.time * 0.01 + planet_i
-		var mp := (Vector2(vs.x * (0.2 + 0.6 * fposmod(ma * 0.05, 1.0)), vs.y * 0.18) - cam * 0.035 * motion)
-		mp = Vector2(fposmod(mp.x, vs.x + 140) - 70, fposmod(mp.y, vs.y + 140) - 70)
-		var mh := 34.0 / 0.8
-		moon_rect.position = mp - Vector2(mh, mh)
-		moon_rect.size = Vector2(mh, mh) * 2.0
+	var ma = g.time * 0.01 + planet_i
+	var mp := (Vector2(vs.x * (0.2 + 0.6 * fposmod(ma * 0.05, 1.0)), vs.y * 0.18) - cam * 0.035 * motion)
+	mp = Vector2(fposmod(mp.x, vs.x + 140) - 70, fposmod(mp.y, vs.y + 140) - 70)
+	var mh := 34.0 / 0.8
+	moon_rect.position = mp - Vector2(mh, mh)
+	moon_rect.size = Vector2(mh, mh) * 2.0
 	var mid := cam * 0.07 * motion
 	for st in stars_mid:
 		var p: Vector2 = wrap_pos(st[0], mid, tile)

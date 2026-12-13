@@ -7,6 +7,11 @@ extends "res://src/stations/char_panels.gd".Base
 ## zone "yard" is the maker's showroom: every hull, the maker's own range
 ## first and HQ_DISCOUNT cheaper (capitals.gd), browsed by class with Q / E.
 ## Buying a hull delivers it to your pad (the scene redraws your ship).
+##
+## v0.55 outposts: their trading post counters keep short shelves
+## (capitals.gd OUTPOST_SHELF), and the workshop counter sells the
+## outpost's local makes, guns and ship weapons sold nowhere else
+## (local_makes.gd).
 
 const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -18,11 +23,30 @@ var items
 var sel := 0
 var tab := "maker"
 var on_bought: Callable
+var site := {}
+var workshop := false            # the outpost's local workshop counter
 
-func _init(game, r, z: String):
+func _init(game, r, z: String, s := {}, ws := false):
 	zone = z
+	site = s
+	workshop = ws
 	items = Items.new(game)
 	super(game, r)
+
+func makes():
+	return g.sites.capitals.makes
+
+static func local(item: Dictionary) -> bool:
+	return str(item.get("kind", "")) in ["localgun", "localship"]
+
+## Card info for any item here: local makes from their workshop, the rest
+## from the station shop code.
+func info_of(item: Dictionary) -> Dictionary:
+	return makes().info(item) if local(item) else items.info(item)
+
+func outpost() -> bool:
+	return str(site.get("kind", "")) == "outpost"
+
 
 func zone_info() -> Dictionary:
 	var zi := Items.zone_index(zone)
@@ -60,8 +84,13 @@ func pick_tab(id: String):
 ## What this counter sells: the shop's stock, or for the showroom the hulls
 ## on the current tab.
 func list() -> Array:
+	if workshop:
+		return makes().range_of(str(site.get("key", "")))
 	if not showroom():
-		return items.stock(zone)
+		var st: Array = items.stock(zone)
+		if outpost():
+			st = st.slice(0, int(Capitals.OUTPOST_SHELF.get(zone, 3)))
+		return st
 	var out: Array = []
 	var mk := maker()
 	for i in range(g.db.data.HULLS.size()):
@@ -92,7 +121,13 @@ func rebuild():
 	var sub := str(z.get("sub", ""))
 	if showroom():
 		sub = "%s home showroom · %d%% off %s hulls here" % [maker(), int(Capitals.HQ_DISCOUNT * 100.0), maker()]
-	heading(str(z.get("name", "SHOP")) if not showroom() else maker().to_upper() + " SHOWROOM", sub)
+	if outpost() and not workshop:
+		sub = "Trading post · a few lines in stock"
+	if workshop:
+		var mk := str(site.get("key", ""))
+		heading(makes().shop_name(mk).to_upper(), "Local makes, sold only here · " + makes().trait_text(mk))
+	else:
+		heading(str(z.get("name", "SHOP")) if not showroom() else maker().to_upper() + " SHOWROOM", sub)
 	var lst := list()
 	if lst.is_empty():
 		box.add_child(g.ui.wrap_lbl("Nothing on the shelves today.", 8, g.ui.C_DIM, 320))
@@ -100,7 +135,7 @@ func rebuild():
 	sel = clampi(sel, 0, lst.size() - 1)
 	for i in range(lst.size()):
 		var it: Dictionary = lst[i]
-		var d: Dictionary = items.info(it)
+		var d: Dictionary = info_of(it)
 		var pr := price_of(it, d)
 		var sub_t := str(d.lock) if str(d.lock) != "" else ("Owned" if bool(d.owned) and float(d.price) <= 0.0 else "%s CR" % g.fmt(pr))
 		if discount(it) > 0.0 and str(d.lock) == "":
@@ -109,7 +144,7 @@ func rebuild():
 		box.add_child(Kiosk.list_row(g, str(d.name), sub_t, g.ui.C_BAD if str(d.lock) != "" else (g.ui.C_GOLD if not d.get("short", false) else g.ui.C_DIM),
 			accent(), i == sel, func(): sel = idx; rebuild()))
 	var cur: Dictionary = lst[sel]
-	var cd: Dictionary = items.info(cur)
+	var cd: Dictionary = info_of(cur)
 	box.add_child(g.ui.wrap_lbl(str(cd.desc), 8, g.ui.C_TEXT, 340))
 	var can: bool = str(cd.lock) == "" and float(g.S.credits) + 0.01 >= price_of(cur, cd)
 	var verb := str(cd.verb) if not (bool(cd.owned) and str(cur.kind) == "hull") else "Take delivery"
@@ -117,9 +152,9 @@ func rebuild():
 
 ## Buy through the shop code; the showroom refunds the maker's discount.
 func buy(item: Dictionary) -> bool:
-	var d: Dictionary = items.info(item)
+	var d: Dictionary = info_of(item)
 	var before := float(g.S.credits)
-	var ok: bool = items.buy(item)
+	var ok: bool = makes().buy(item) if local(item) else items.buy(item)
 	if ok:
 		var spent := before - float(g.S.credits)
 		var back := spent * discount(item)

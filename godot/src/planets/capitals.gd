@@ -26,6 +26,7 @@ extends RefCounted
 ## module, the site map and contracts see them like any other site.
 
 const HQ_DISCOUNT := 0.15
+const Wilds := preload("res://src/planets/wilds.gd")
 
 ## Hand-named capitals of the home cluster, by capital planet.
 const HOME_CITIES := {
@@ -66,11 +67,13 @@ const STYLE_MATS := {
 }
 
 var g
+var makes                       # LocalMakes: outpost workshops (v0.55)
 var cache := {}                 # galaxy key -> Array of city sites
 var by_key := {}
 
 func _init(game):
 	g = game
+	makes = LocalMakes.new(game)
 
 static func planet_key(name: String) -> String:
 	return name.to_lower().replace(" ", "_")
@@ -104,23 +107,79 @@ func city_name(si: int) -> String:
 	var base := str(p.name).split(" ")[0]
 	return CITY_FORMS[(si * 3 + int(p.get("seed", 0))) % CITY_FORMS.size()] % base
 
-## One city site per system, built from the galaxy (cached per seed / size).
+## v0.55 outposts: every other planet that isn't a gas giant has a small
+## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
+## hulls, fuel, a terminal, an ore buyer and a trading post of four counters
+## (food, armour, guns, a few ship parts) with short shelves (OUTPOST_SHELF).
+## Each has a local workshop whose range of personal guns and ship weapons
+## is sold nowhere else (local_makes.gd), so the right outpost is worth a
+## detour.
+const OUTPOST_FORMS := ["%s Outpost", "%s Depot", "Fort %s", "%s Waypoint", "%s Rest", "Camp %s"]
+const OUTPOST_SHOPS := ["rations", "armour", "guns", "outfit"]
+const OUTPOST_SHELF := {"rations": 3, "armour": 3, "guns": 3, "outfit": 2}
+const LocalMakes := preload("res://src/planets/local_makes.gd")
+
+## Capital cities and outposts, built from the galaxy (cached per seed / size).
 func sites() -> Array:
 	var key := "%d:%d" % [int(g.db.galaxy_seed), g.db.systems.size()]
 	if cache.has(key):
 		return cache[key]
 	var out: Array = []
 	by_key = {}
+	var taken := {}
+	var wild := {}
+	for s0 in g.db.data.get("SITES", []):
+		if str(s0.kind) in ["lz", "outpost", "city"]:
+			taken[str(s0.body)] = true
+		else:
+			wild[str(s0.body)] = true
 	for si in range(g.db.systems.size()):
 		var s := _city(si)
 		out.append(s)
 		by_key[str(s.key)] = s
+	for si in range(g.db.systems.size()):
+		var sy: Dictionary = g.db.systems[si]
+		for wi in range(int(sy.first), int(sy.first) + int(sy.count)):
+			var p: Dictionary = g.db.planets[wi]
+			if wi == capital_planet(si) or str(p.type) == "gas" or taken.has(planet_key(str(p.name))):
+				continue
+			var o := _outpost(si, wi)
+			out.append(o)
+			by_key[str(o.key)] = o
+	# v0.57: wild landing and mission sites on every world but the gas giants
+	for si in range(g.db.systems.size()):
+		var sy2: Dictionary = g.db.systems[si]
+		for wi in range(int(sy2.first), int(sy2.first) + int(sy2.count)):
+			var p2: Dictionary = g.db.planets[wi]
+			if str(p2.type) == "gas" or wild.has(planet_key(str(p2.name))):
+				continue
+			for w in Wilds.for_planet(g, si, wi, ground(str(p2.type))):
+				out.append(w)
+				by_key[str(w.key)] = w
 	cache = {key: out}
 	return out
 
+func outposts_in(si: int) -> Array:
+	return sites().filter(func(s): return str(s.kind) == "outpost" and int(s.si) == si)
+
+func _outpost(si: int, wi: int) -> Dictionary:
+	var p: Dictionary = g.db.planets[wi]
+	var pk := planet_key(str(p.name))
+	var gr := ground(str(p.type))
+	var sd := 70001 + wi * 6151
+	var base := str(p.name).split(" ")[0]
+	var nm: String = OUTPOST_FORMS[(wi * 5 + 3) % OUTPOST_FORMS.size()] % base
+	var res: Array = p.get("resources", [0])
+	return {"key": "outpost_" + pk, "name": nm, "body": pk, "planet": pk, "kind": "outpost", "shops": true,
+		"seed": sd, "pads": 1, "max_cls": "M", "law": "system", "biome": "lunar" if int(gr.biome) == 1 else "temperate",
+		"ground": str(gr.style), "ptype": str(p.type), "ore": int(res[0]) if not res.is_empty() else 0, "foe": "",
+		"faction": str(g.db.systems[si].get("faction", "")), "si": si, "workshop": LocalMakes.SHOP_FORMS[LocalMakes._h("outpost_" + pk, 3) % LocalMakes.SHOP_FORMS.size()] % base,
+		"desc": "A small outpost on %s: one pad, fuel, local jobs, an ore buyer and a trading post (food, armour, guns, a few ship parts) and a local workshop." % str(p.name)}
+
+
 func city_site(si: int) -> Dictionary:
 	for s in sites():
-		if int(s.si) == si:
+		if int(s.si) == si and str(s.kind) == "city":
 			return s
 	return {}
 

@@ -291,12 +291,16 @@ func career_rates(rank: int) -> Dictionary:
 	var rd: Dictionary = L.RUNGS[rung]
 	out.combat = g.pay.job_pay(L.pay_tier(rung), float(rd.minutes) * 1.35) / (float(rd.minutes) * 1.35)
 	# merc bounty and escort, rescue, cargo hauling: offers from the modules
-	var mo: Array = g.merc.offers(int(g.S.current))
+	# (v0.48: the board's offers at your own tier; tiers.gd)
 	var bsum := 0.0
 	var bmin := 0.0
-	for o in mo:
-		bsum += float(o.pay)
-		bmin += (g.merc.ESCORT_MIN if str(o.kind) == "escort" else g.merc.BOUNTY_MIN) * (1.0 + 0.05 * minf(10.0, g.db.rank(int(o.wi))))
+	var at := mini(g.pay.flying_rank(), 4)
+	for k in range(8):
+		g.merc.st().offers.erase(str(int(g.S.current)))
+		for o in g.merc.offers(int(g.S.current)):
+			if str(o.kind) in ["escort", "bounty"] and int(o.get("tier", at)) == at:
+				bsum += float(o.pay)
+				bmin += (g.merc.ESCORT_MIN if str(o.kind) == "escort" else g.merc.BOUNTY_MIN) * (1.0 + 0.05 * minf(10.0, g.db.rank(int(o.wi)))) * (1.0 + 0.08 * at)
 	out.bounty = bsum / maxf(0.1, bmin)
 	var rs: Array = g.roles.offers(int(g.S.current))
 	var rsum := 0.0
@@ -339,7 +343,7 @@ func career_rates(rank: int) -> Dictionary:
 	var G = g.ground
 	var gt := 1
 	for t2 in range(2, G.MAX_TIER + 1):
-		if rank >= int(G.RANK_NEED[t2]):
+		if rank >= int(G.RANK_NEED[t2]) and (t2 < G.MAX_TIER or rank >= 4):     # Elite: proven late-game pilots
 			gt = t2
 	out.ground = G.pay_for(gt) / float(G.MINUTES[gt])
 	return out

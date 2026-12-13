@@ -32,7 +32,7 @@ extends Node2D
 ## seat returns you to flight. A capital's flight deck console launches the
 ## ships in its hangar there (flagship.gd), and stows them while docked.
 ##
-## v0.55 space doors and your home hangar: every bay's space door runs a
+## v0.60 space doors and your home hangar: every bay's space door runs a
 ## staged sequence (bay_door.gd: klaxon and beacons, slats lifting one by
 ## one, an atmosphere shield across the opening) and ships only pass once
 ## it's open; it closes behind a landing. At your base (opts.home) this is
@@ -123,13 +123,14 @@ var buddy                       # your companion bot on foot (companion_follow.g
 var decor_ui                    # v0.25: decor in your ship and the Decorate mode (decor_mode.gd)
 const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
+var view_deg := VIEW_DEG        # v0.55: eases to FootZoom.SHIP_DEG while you're inside the ship
 var aboard := false             # v0.47: walking your ship in space (no hangar around it)
 var free_later := true          # scenes.gd: we may leave from inside our own call
 const Flagship := preload("res://src/careers/flagship.gd")
 const FlightDeck := preload("res://src/stations/flight_deck.gd")
 const BayDoor := preload("res://src/stations/bay_door.gd")
-var doors: Array = []           # v0.55: one BayDoor per bay (the space doors)
-var home := false               # v0.55: your own hangar at your base (opts.home)
+var doors: Array = []           # v0.60: one BayDoor per bay (the space doors)
+var home := false               # v0.60: your own hangar at your base (opts.home)
 
 ## Which hangar a hull lands in: "S_pad", "M", "L", "XL" or "external"
 ## (hangar_sizes.gd; home-base hangars use the same sizes).
@@ -175,6 +176,7 @@ func setup(game, o := {}):
 		g.personal.apply_tints(vox)
 	build()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
+	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	outside = OutsideMask.new(self)
@@ -196,7 +198,7 @@ func setup(game, o := {}):
 		player.p = LIFT_P * T + Vector2(0, 14)
 		player.face = -PI * 0.5
 	elif bool(o.get("at_ramp", false)):
-		# v0.55: walked down from your base: at the foot of your ship's ramp
+		# v0.60: walked down from your base: at the foot of your ship's ramp
 		player.p = board_p() + Vector2(0, 0.4 * T)
 		player.face = -PI * 0.5
 	elif ship != null:
@@ -259,7 +261,7 @@ func setup(game, o := {}):
 	cam = player.p
 	_process(0.0)
 	if bool(o.get("auto_launch", false)):
-		start_launch()                    # v0.55: launched from the base's bay console
+		start_launch()                    # v0.60: launched from the base's bay console
 
 ## Your hull, its class and the hangar that takes it; then your bay.
 ## opts.size (or --hg-size) forces a hangar size.
@@ -439,7 +441,7 @@ func build():
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
 
-## v0.55 home hangar: the other hulls you own (keys), to fill the other bays.
+## v0.60 home hangar: the other hulls you own (keys), to fill the other bays.
 func home_fleet() -> Array:
 	var out: Array = []
 	if not home or g == null or g.get("S") == null:
@@ -735,7 +737,7 @@ func max_door() -> float:
 func door_open(b: int) -> bool:
 	return b >= 0 and b < doors.size() and not doors[b].shut()
 
-## v0.55 the space doors: your bay's opens for a launch (the hull lifts and
+## v0.60 the space doors: your bay's opens for a launch (the hull lifts and
 ## waits for it) and closes behind a landing; traffic bays the same. Each
 ## door's klaxon, motors and seals play as it goes (yours loud, others soft).
 func step_doors(dt: float):
@@ -811,8 +813,12 @@ func _process(dt: float):
 		exterior = in_lobby()
 		baked_scale = Vector2.ZERO          # swap the cutaway deck for the hull
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	# v0.55: near top-down while you're inside your ship, so the rooms read
+	# without the walls in the way; the normal on-foot angle out on the deck
+	var inside := in_ship()
+	view_deg = FootZoom.ship_angle(view_deg, inside, dt)
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
 	var wide := arrive >= 0.0 or launch >= 0.0
 	if wide:
@@ -826,6 +832,8 @@ func _process(dt: float):
 		focus.y -= 3.0 * T
 	if not wide:
 		zt *= FootZoom.level       # the player's on-foot zoom (src/onfoot/foot_zoom.gd)
+		if inside:
+			zt *= FootZoom.SHIP_ZOOM
 	zoom_now = lerpf(zoom_now, zt, minf(1.0, dt * 2.5)) if dt > 0.0 else zt
 	if absf(zoom_now - zt) < 0.01:
 		zoom_now = zt
@@ -842,15 +850,23 @@ func _process(dt: float):
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
-	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt):
+	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt and view_deg == (FootZoom.SHIP_DEG if inside else VIEW_DEG)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
 	hud.queue_redraw()
 
+## In your ship's cutaway (on its deck or in the seat), not out on the floor
+## or watching it land or launch.
+func in_ship() -> bool:
+	if ship == null or exterior or arrive >= 0.0 or launch >= 0.0:
+		return false
+	return aboard or player.seated or ship.floor_z(player.p) > ShipLayout.DECK_Z * 0.5
+
 func walk(dt: float):
-	var dir: Vector2 = g.controls.move_vector() if g != null else Vector2.ZERO
-	player.moving = dir.length() > 0.1
+	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
+	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector() if g != null else Vector2.ZERO, dt)
+	player.moving = dir.length() > 0.02
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
@@ -1368,10 +1384,10 @@ func draw_room(v):
 func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
-	return base + ("_walk0" if int(dist / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, dist, true, vox)
 
 func bounce(dist: float, moving: bool) -> float:
-	return absf(sin(dist / 9.0 * PI)) * 1.2 if moving else 0.0
+	return Gait.bounce(dist, moving)
 
 func to_screen(p: Vector2, h := 0.0) -> Vector2:
 	return world.position + (p - Vector2(0, h * vox.view_tan)) * world.scale

@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui]
+	return [test_catalogue, test_classes, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_gait]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -32,7 +32,7 @@ func test_catalogue():
 		for nm in ["vx_chr_helmet_" + k, "vx_chr_torso_" + k]:
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % nm):
 				missing.append(nm)
-		for pose in ["idle", "walk0", "walk1", "climb0", "climb1", "sit"]:
+		for pose in ["idle", "walk0", "walk0h", "walk1", "walk1h", "climb0", "climb1", "sit"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_chr_legs_%s_%s.json" % [k, pose]):
 				missing.append(k + " legs " + pose)
 	for k in Suits.PACK_ORDER:
@@ -245,3 +245,28 @@ func test_inventory_ui():
 	var panel = preload("res://src/ui/win_inventory.gd").LootPanel.new(g, "TEST", "", [{"k": "cell", "n": 2}, {"k": "cargo:ore:0", "n": 4}])
 	ok(panel.box.get_child_count() > 4, "the loot panel lists items and your inventory")
 	panel.free()
+
+## v0.57 smoother walking: an 8-frame cycle with in-betweens, a soft bob and
+## eased steps.
+func test_gait():
+	var seen := []
+	for i in range(8):
+		seen.append(Gait.pose(Gait.STRIDE * float(i) / 8.0, true))
+	ok(seen == Gait.CYCLE and Gait.pose(5.0, false) == "idle", "gait: eight frames a stride, idle when standing: %s" % str(seen))
+	var missing := []
+	for b in ["vx_chr_body", "vx_chr_player", "vx_chr_bandit", "vx_chr_rust", "vx_chr_husk", "vx_chr_guard"]:
+		for ps in ["walk0h", "walk1h"]:
+			if not FileAccess.file_exists("res://assets/voxel/%s_%s.json" % [b, ps]):
+				missing.append(b + "_" + ps)
+	ok(missing.is_empty(), "gait: every walking model has its in-between frames %s" % str(missing))
+	ok(is_zero_approx(Gait.bounce(0.0, true)) and is_equal_approx(Gait.bounce(Gait.STRIDE * 0.25, true), Gait.BOB) and Gait.bounce(4.5, false) == 0.0,
+		"gait: settles on each contact, rises at the passing pose")
+	var body := {}
+	var v1 := Gait.ease_move(body, Vector2.RIGHT, 1.0 / 60.0)
+	var v2 := v1
+	for i in range(30):
+		v2 = Gait.ease_move(body, Vector2.RIGHT, 1.0 / 60.0)
+	ok(v1.x > 0.0 and v1.x < 0.5 and is_equal_approx(v2.x, 1.0), "gait: steps ease in, then reach full speed")
+	for i in range(3):
+		v2 = Gait.ease_move(body, Vector2.ZERO, 1.0 / 60.0)
+	ok(v2.x > 0.0 and v2.x < 1.0, "gait: and ease out when you let go")
