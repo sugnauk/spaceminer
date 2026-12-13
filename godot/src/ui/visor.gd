@@ -1,0 +1,130 @@
+extends RefCounted
+## Visor HUD pieces drawn round the ship and the target (v0.28, issue #98).
+## "Neon for light": thin cyan lines, no plates. Both controls are moved to
+## their screen point every frame (a cheap position change) but only redraw
+## at the HUD's 10 Hz text rate, or while a lock ring fills.
+
+const Style := preload("res://src/ui/ui_style.gd")
+
+## Two thin arc gauges round the ship: shield (outer) and hull (inner) on the
+## left, energy (outer) and heat (inner) on the right; power pips (W/S/E)
+## under the ship, speed and flight assist above.
+class Gauges extends Control:
+	const R := 82.0           # inner arc radius at the default zoom
+	const SPAN := 0.62        # half-angle of each arc (radians)
+	var font: Font
+	var fsize := 12
+	var radius := R
+	var v := {"shield": 0.0, "hull": 1.0, "energy": 1.0, "heat": 0.0}
+	var t := {"shield": "", "hull": "", "energy": "", "heat": ""}
+	var warn := {"shield": false, "hull": false, "energy": false, "heat": false}
+	var pips := [2, 2, 2]
+	var pip_max := 4
+	var speed := ""
+	var mode := ""
+
+	func _init(f: Font):
+		font = f
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2.ZERO
+
+	func _arc(a0: float, a1: float, r: float, frac: float, col: Color, w: float, left: bool):
+		# dim track, then the lit part growing from the bottom end upward
+		draw_arc(Vector2.ZERO, r, a0, a1, 24, Color(col.r, col.g, col.b, 0.16), w)
+		var f := clampf(frac, 0.0, 1.0)
+		if f <= 0.001:
+			return
+		var lo: float = a1 if left else a0
+		var hi: float = lerpf(a1, a0, f) if left else lerpf(a0, a1, f)
+		draw_arc(Vector2.ZERO, r, minf(lo, hi), maxf(lo, hi), maxi(4, int(24.0 * f)), Color(col.r, col.g, col.b, 0.22), w + 4.0)
+		draw_arc(Vector2.ZERO, r, minf(lo, hi), maxf(lo, hi), maxi(4, int(24.0 * f)), col, w)
+
+	func _draw():
+		var r := radius
+		var cy := Style.CYAN
+		var hot := Color("#ff6a2a")
+		# left: shield outer, hull inner (angles round PI)
+		_arc(PI - SPAN, PI + SPAN, r + 9.0, v.shield, Style.BAD if warn.shield else cy, 3.0, true)
+		_arc(PI - SPAN, PI + SPAN, r, v.hull, Style.BAD if warn.hull else Color("#ff8a5a"), 3.0, true)
+		# right: energy outer, heat inner (angles round 0)
+		_arc(-SPAN, SPAN, r + 9.0, v.energy, Style.BAD if warn.energy else cy, 3.0, false)
+		_arc(-SPAN, SPAN, r, v.heat, Style.BAD if warn.heat else hot, 3.0, false)
+		# end ticks, so an empty arc still reads as a gauge
+		for a in [PI - SPAN, PI + SPAN, -SPAN, SPAN]:
+			var d := Vector2.from_angle(a)
+			draw_line(d * (r - 4.0), d * (r + 13.0), Color(Style.STEEL_LIGHT, 0.8), 1.0)
+		var lx := (r + 18.0) * cos(SPAN)
+		var ly := (r + 18.0) * sin(SPAN)
+		_text(Vector2(-lx - 70.0, -ly), t.shield, Style.BAD if warn.shield else cy, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(-lx - 70.0, ly + 12.0), t.hull, Style.BAD if warn.hull else Color("#ff8a5a"), HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(Vector2(lx, -ly), t.energy, Style.BAD if warn.energy else cy, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(Vector2(lx, ly + 12.0), t.heat, Style.BAD if warn.heat else hot, HORIZONTAL_ALIGNMENT_LEFT)
+		# speed and assist above
+		if speed != "":
+			draw_string_outline(font, Vector2(-60.0, -r - 30.0), speed, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize + 4, 4, Color(0, 0, 0, 0.7))
+			draw_string(font, Vector2(-60.0, -r - 30.0), speed, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize + 4, Style.CYAN)
+			draw_string(font, Vector2(-60.0, -r - 16.0), mode, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize - 2, Style.DIM)
+		# power pips under the ship: a stack of bars per system
+		var names := ["W", "S", "E"]
+		for i in range(3):
+			var x := -30.0 + i * 24.0
+			for k in range(pip_max):
+				var y := r + 6.0 - k * 5.0 + 22.0
+				var on: bool = k < int(pips[i])
+				draw_rect(Rect2(x, y, 14.0, 3.0), Style.ACCENT if on else Color(Style.STEEL, 0.7))
+			draw_string(font, Vector2(x - 2.0, r + 44.0), names[i], HORIZONTAL_ALIGNMENT_CENTER, 18.0, fsize - 2, Style.DIM)
+
+	func _text(p: Vector2, s: String, col: Color, al: int):
+		if s != "":
+			draw_string_outline(font, p, s, al, 70.0, fsize, 4, Color(0, 0, 0, 0.7))
+			draw_string(font, p, s, al, 70.0, fsize, col)
+
+## The target box: corner brackets on the target, its name, faction and
+## distance, hull and shield bars, and the missile lock ring that fills.
+class TargetBox extends Control:
+	var font: Font
+	var fsize := 12
+	var box := 22.0
+	var name_t := ""
+	var sub_t := ""
+	var hull := 1.0
+	var shield := 0.0
+	var has_shield := false
+	var lock := 0.0           # 0..1 lock progress, -1 when not locking
+	var locked := false
+	var col := Style.BAD
+
+	func _init(f: Font):
+		font = f
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2.ZERO
+
+	func _draw():
+		var b := box
+		var c := col
+		var l := 8.0
+		for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var p := Vector2(s.x * b, s.y * b)
+			draw_line(p, p - Vector2(s.x * l, 0), c, 2.0)
+			draw_line(p, p - Vector2(0, s.y * l), c, 2.0)
+		if lock >= 0.0:
+			var rc := Style.BAD if locked else Style.GOLD
+			var r := b * 0.8
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(rc, 0.18), 2.0)
+			draw_arc(Vector2.ZERO, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(lock, 0.0, 1.0), 32, rc, 3.0)
+		var x := b + 10.0
+		draw_string_outline(font, Vector2(x, -b + 8.0), name_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize + 1, 4, Color(0, 0, 0, 0.7))
+		draw_string_outline(font, Vector2(x, -b + 24.0), sub_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 1, 4, Color(0, 0, 0, 0.7))
+		draw_string(font, Vector2(x, -b + 8.0), name_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize + 1, c.lerp(Color.WHITE, 0.3))
+		draw_string(font, Vector2(x, -b + 24.0), sub_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 1, Style.DIM)
+		var w := 110.0
+		var y := -b + 32.0
+		draw_rect(Rect2(x, y, w, 5.0), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(x, y, w * clampf(hull, 0.0, 1.0), 5.0), Color("#ff8a5a"))
+		draw_rect(Rect2(x, y, w, 5.0), Color(Style.CYAN, 0.35), false, 1.0)
+		if has_shield:
+			draw_rect(Rect2(x, y + 8.0, w, 3.0), Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(x, y + 8.0, w * clampf(shield, 0.0, 1.0), 3.0), Style.CYAN)
+		if lock >= 0.0:
+			var lt := "LOCKED" if locked else "LOCKING %d%%" % int(lock * 100.0)
+			draw_string(font, Vector2(x, y + 26.0), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 2, Style.BAD if locked else Style.GOLD)

@@ -2240,7 +2240,10 @@ func test_ui_kit():
 	var base: Theme = g.ui.theme_res
 	var skin: Theme = Style.skin(base, Style.EXCHANGE)
 	ok(skin != base and skin.get_stylebox("panel", "PanelContainer") != base.get_stylebox("panel", "PanelContainer"), "Vendor skin re-tints panels without touching the base theme")
-	ok(g.ui.TAB_ICONS.size() == g.ui.TABS.size(), "Every command window has a hub icon")
+	var icons_ok := true
+	for a in preload("res://src/ui/routes.gd").APPS:
+		icons_ok = icons_ok and Style.ICONS.has(str(a[2]))
+	ok(icons_ok, "Every Wristlink app has a 12px icon")
 
 ## Performance pass: baked caches stay in sync with the art, and the loader
 ## does its work and then goes idle.
@@ -2271,7 +2274,7 @@ func test_perf():
 	var in_hub := true
 	for tb in g.ui.TABS:
 		in_hub = in_hub and g.ui.hub_of(tb[0]) != ""
-	ok(in_hub, "Every command window belongs to a command hub")
+	ok(in_hub, "Every Wristlink page belongs to an app")
 	# shopping is in person only: away from an exchange buy buttons hide
 	if g.exchange != null:
 		var was: bool = g.exchange.shop_anywhere
@@ -2294,7 +2297,9 @@ func test_perf():
 			g.ui.close()
 		g.exchange.shop_anywhere = was
 	g.ui.toggle("market")
-	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "exchange", "K opens the Exchange hub at the buyer's guide")
+	ok(g.ui.tab == "market" and g.ui.hub_of(g.ui.tab) == "market", "the old market id opens Market > Ore prices")
+	g.ui.toggle("win_market")
+	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "market", "K opens the Market app at the buyer's guide")
 	g.ui.close()
 
 ## Gameplay loops feed each other: every loop pays corp XP, and colonies and

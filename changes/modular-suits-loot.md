@@ -3,7 +3,7 @@ bump: minor
 - Your suit class matters: light suits are quick, heavy suits are slow but carry more and take far more punishment. Every piece adds health, armour and inventory slots, helmets add a shield.
 - Weapons follow your core: light carries 1 drawn weapon and 1 stowed, medium 2 and 1, heavy 3 drawn and 2 more stowed.
 - Backpacks (Runner satchel, Courier sling, Field pack, Mule frame) add inventory slots. A pack needs a core at least as heavy as it is.
-- Personal inventory on one key (I) almost anywhere on foot, even mid-fight: your suit, loadout, stowed weapons, belt, pouch and the loot you're carrying.
+- Personal inventory in the Wristlink Inventory app (I), anywhere, even mid-fight: your suit, loadout, stowed weapons, belt, pouch and the loot you're carrying.
 - Looting is personal: crates and downed enemies on contract sites hold weapons, suit pieces, data chips, power cells, gang tags and more. Search them and take what fits.
 - Bulk cargo (salvage, contraband, crated goods) sits in stacks on sites. Tag a stack and your loader robots walk in from the airlock, pick the crate up and carry it back into your cargo hold.
 - Die on foot and your armour, weapons and pack stay in a body box where you fell. You wake in a basic flight suit with a sidearm. The site stays open so you can go back for it.

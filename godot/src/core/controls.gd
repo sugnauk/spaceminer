@@ -27,7 +27,7 @@ extends Node
 ## button may do one thing in flight and another on foot. Two actions clash
 ## (conflicts()) only when their contexts overlap (OVERLAP).
 ##
-## Menus with a pad: while a menu is open (the command window, a modal, the
+## Menus with a pad: while a menu is open (the Wristlink, a modal, the
 ## pause card or a station panel in the "pad_surface" group) its buttons
 ## take focus, the d-pad or left stick moves it, A presses, B closes, the
 ## bumpers change tabs and the right stick scrolls. With a mouse or keyboard
@@ -88,7 +88,7 @@ const DEFS := [
 	["pip_reset", "Balance power", "Flight", "flight", [KEY_4], [], {"pad": "quick"}],
 	["zoom_in", "Zoom in", "Flight", "flight", ["m4"], [JOY_BUTTON_RIGHT_STICK], {}],
 	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [JOY_BUTTON_LEFT_STICK], {}],
-	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "win_galaxy"}],
+	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "wristlink"}],
 	["return", "Return to drop-off", "Flight", "flight", [KEY_R], [], {"pad": "quick"}],
 	["assist", "Toggle flight assist", "Flight", "flight", [KEY_V], [], {"pad": "quick"}],
 	["overlay", "Logistics overlay", "Flight", "flight", [KEY_O], [], {"pad": "quick"}],
@@ -110,8 +110,6 @@ const DEFS := [
 
 	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
 	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [KEY_SPACE], [], {"pad": "interact"}],
-	["wristlink", "Wristlink (mission board anywhere)", "On foot", "foot", [KEY_TAB], [JOY_BUTTON_Y], {}],
-	["inventory", "Personal inventory (suit, weapons, loot)", "On foot", "foot", [KEY_I], [], {"pad": "quick"}],
 	["deliver", "Shops: deliver to base on/off", "On foot", "shop", [KEY_B], [JOY_BUTTON_X], {}],
 
 	["launch", "Launch (from the pilot seat)", "Hangar and decor", "hangar", [KEY_SPACE], [JOY_BUTTON_X], {}],
@@ -125,21 +123,29 @@ const DEFS := [
 	["menu", "Menu / close", "Menus and windows", "global", [KEY_ESCAPE], [JOY_BUTTON_START], {}],
 	["pause", "Pause", "Menus and windows", "global", [KEY_P], [], {"pad": "quick"}],
 	["quick_menu", "Quick menu (every command and window)", "Menus and windows", "global", [KEY_QUOTELEFT], [JOY_BUTTON_DPAD_DOWN], {}],
-	["win_galaxy", "Galaxy map", "Menus and windows", "global", [KEY_G, KEY_M], [JOY_BUTTON_BACK], {}],
-	["command", "Command (last window)", "Menus and windows", "windows", [KEY_E], [], {"pad": "quick"}],
-	["win_upgrades", "Upgrades", "Menus and windows", "windows", [KEY_U], [], {"pad": "quick"}],
-	["win_shipyard", "Shipyard", "Menus and windows", "windows", [KEY_B], [], {"pad": "quick"}],
-	["win_fleet", "Fleet command", "Menus and windows", "windows", [KEY_N], [], {"pad": "quick"}],
-	["win_industry", "Industry", "Menus and windows", "windows", [KEY_I], [], {"pad": "quick"}],
-	["win_research", "Research", "Menus and windows", "windows", [KEY_T], [], {"pad": "quick"}],
-	["win_market", "Exchange (buyer's guide, market)", "Menus and windows", "windows", [KEY_K], [], {"pad": "quick"}],
-	["win_factions", "Factions", "Menus and windows", "windows", [KEY_H], [], {"pad": "quick"}],
-	["win_military", "Military", "Menus and windows", "windows", [KEY_J], [], {"pad": "quick"}],
-	["win_colonies", "Colonies", "Menus and windows", "windows", [KEY_C], [], {"pad": "quick"}],
-	["win_goals", "Goals and victory", "Menus and windows", "windows", [KEY_Y], [], {"pad": "quick"}],
-	["win_racing", "Drone racing", "Menus and windows", "windows", [KEY_L], [], {"pad": "quick"}],
-	["win_craft", "Crafting bench", "Menus and windows", "windows", [KEY_X], [], {"pad": "quick"}],
-	["win_jobs", "Missions", "Menus and windows", "windows", [KEY_Z], [], {"pad": "quick"}],
+	# v0.28 (issue #98): every screen is an app in the Wristlink. Tab / View
+	# opens it anywhere; M, I and J open Map, Inventory and Contracts. The
+	# old one-letter window keys stay as deep links into the Wristlink (in
+	# flight, where they never clash with on-foot keys); Industry and Military
+	# lost I and J and are reached through the Corp app.
+	["wristlink", "Wristlink (every app, anywhere)", "Menus and windows", "global", [KEY_TAB], [JOY_BUTTON_BACK], {}],
+	["win_map", "Map", "Menus and windows", "foot", [KEY_M], [JOY_BUTTON_Y], {"pad": "wristlink"}],
+	["win_inventory", "Inventory", "Menus and windows", "global", [KEY_I], [], {"pad": "wristlink"}],
+	["win_contracts", "Contracts", "Menus and windows", "global", [KEY_J], [], {"pad": "wristlink"}],
+	["win_galaxy", "Galaxy map (deep link)", "Menus and windows", "windows", [KEY_G], [], {"pad": "wristlink"}],
+	["win_upgrades", "Ship loadout (deep link)", "Menus and windows", "windows", [KEY_U], [], {"pad": "wristlink"}],
+	["win_shipyard", "Hangar and shipyard (deep link)", "Menus and windows", "windows", [KEY_B], [], {"pad": "wristlink"}],
+	["win_fleet", "Fleet command (deep link)", "Menus and windows", "windows", [KEY_N], [], {"pad": "wristlink"}],
+	["win_industry", "Industry (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_research", "Research (deep link)", "Menus and windows", "windows", [KEY_T], [], {"pad": "wristlink"}],
+	["win_market", "Market: buyer's guide (deep link)", "Menus and windows", "windows", [KEY_K], [], {"pad": "wristlink"}],
+	["win_factions", "Standing: factions (deep link)", "Menus and windows", "windows", [KEY_H], [], {"pad": "wristlink"}],
+	["win_military", "Military (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_colonies", "Colonies (deep link)", "Menus and windows", "windows", [KEY_C], [], {"pad": "wristlink"}],
+	["win_goals", "Goals and victory (deep link)", "Menus and windows", "windows", [KEY_Y], [], {"pad": "wristlink"}],
+	["win_racing", "Drone racing (deep link)", "Menus and windows", "windows", [KEY_L], [], {"pad": "wristlink"}],
+	["win_craft", "Craft app (deep link)", "Menus and windows", "windows", [KEY_X], [], {"pad": "wristlink"}],
+	["win_jobs", "Space mission board (deep link)", "Menus and windows", "windows", [KEY_Z], [], {"pad": "wristlink"}],
 ]
 
 ## Xbox-style names for pad buttons (SDL / Godot standard mapping).
@@ -540,6 +546,8 @@ func _shape(v: Vector2) -> Vector2:
 func move_vector() -> Vector2:
 	if device == "pad" and active_surface() != null:
 		return Vector2.ZERO
+	if g.ui != null and g.ui.win != null and g.ui.win.visible and on_foot():
+		return Vector2.ZERO      # you stand still while the Wristlink is up
 	return _shape(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 
 ## The right stick (or keys bound to aim), zero when centred.
@@ -641,8 +649,6 @@ func active_surface() -> Control:
 		return ui.win
 	if ui.front != null and ui.front.visible and str(ui.front.mode) != "":
 		return ui.front
-	if g.rewards != null and g.rewards.has_method("is_open") and g.rewards.is_open():
-		return g.rewards.bench
 	return null
 
 func _process(dt: float):
@@ -798,8 +804,9 @@ func _scroller(n: Node) -> ScrollContainer:
 			return r
 	return null
 
-## B closes menus that don't handle it themselves; the bumpers flip through
-## the command window's tabs (or the settings pages).
+## B closes menus that don't handle it themselves; the bumpers switch the
+## Wristlink's app (or flip the settings pages). The triggers switch the
+## app's tab (win_hub.gd).
 func _pad_menu_button(e: InputEventJoypadButton):
 	var s := active_surface()
 	if s == null or g.ui == null:
@@ -814,27 +821,18 @@ func _pad_menu_button(e: InputEventJoypadButton):
 
 func cycle_tab(step: int):
 	var ui = g.ui
-	if str(ui.tab) == "settings":
-		var pages: Array = []
-		for p in ui.SETTINGS_PAGES:
-			pages.append(p[0])
-		var i := pages.find(ui.settings_page)
-		ui.settings_page = pages[posmod(i + step, pages.size())]
-		ui.capture = ""
+	if str(ui.tab) != "settings":
 		focus_idx = 0
-		ui.refresh()
+		ui.hub.cycle_app(step)
 		return
-	var hub: String = ui.hub_of(str(ui.tab))
-	if hub == "":
-		return
-	var tabs: Array = []
-	for t in ui.TABS:
-		if ui.hub_of(t[0]) == hub and ui.tab_btns.has(t[0]) and (ui.tab_btns[t[0]] as Control).visible:
-			tabs.append(t[0])
-	if tabs.size() < 2:
-		return
+	var pages: Array = []
+	for p in ui.SETTINGS_PAGES:
+		pages.append(p[0])
+	var i := pages.find(ui.settings_page)
+	ui.settings_page = pages[posmod(i + step, pages.size())]
+	ui.capture = ""
 	focus_idx = 0
-	ui.open(tabs[posmod(tabs.find(ui.tab) + step, tabs.size())])
+	ui.refresh()
 
 # ----------------------------------------------------------- quick menu
 
@@ -855,20 +853,13 @@ func quick_entries() -> Array:
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
 		out.append(["Decorate your ship", func(): node.decor_ui.enter(), ""])
-	out.append(["Wristlink", func(): g.wristlink.toggle(), "wristlink"])
-	out.append(["Personal inventory", func(): g.wristlink.toggle_inventory(), "inventory"])
-	for w in [["Ship and upgrades", "upgrades", "win_upgrades"], ["Shipyard", "shipyard", "win_shipyard"], ["Inventory", "inventory", ""],
-			["Missions", "jobs", "win_jobs"], ["Galaxy map", "galaxy", "win_galaxy"], ["Fleet command", "fleet", "win_fleet"],
-			["Industry", "industry", "win_industry"], ["Research", "research", "win_research"], ["Buyer's guide and market", "guide", "win_market"],
-			["Factions", "factions", "win_factions"], ["Military", "military", "win_military"], ["Colonies", "colonies", "win_colonies"],
-			["Goals and victory", "goals", "win_goals"], ["Drone racing", "racing", "win_racing"]]:
-		var t: String = w[1]
-		out.append([w[0], func(): g.ui.open(t), w[2]])
-	out.append(["Crafting bench", func(): g.rewards.open_bench(), "win_craft"])
+	# the Wristlink's ten apps (v0.28: every screen lives there)
+	var keys := {"map": "win_map", "inventory": "win_inventory", "contracts": "win_contracts", "craft": "win_craft", "records": "win_codex"}
+	for a in preload("res://src/ui/routes.gd").APPS:
+		var id: String = a[0]
+		out.append(["Wristlink: " + str(a[1]), func(): g.ui.open(id), str(keys.get(id, "wristlink" if id == "home" else ""))])
 	if g.get("photo") != null:
 		out.append(["Photo mode", func(): g.photo.enter(), "photo"])
-	if g.get("codex") != null:
-		out.append(["Records: codex and achievements", func(): g.codex.open_ui("codex"), "win_codex"])
 	out.append(["Settings", func(): g.ui.open("settings"), ""])
 	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause"])
 	return out

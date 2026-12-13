@@ -241,7 +241,7 @@ func test_inventory_ui():
 	g.ui.w_inventory.build(box, "body")
 	ok(box.get_child_count() > 12, "the inventory shows your suit, loadout and pack")
 	box.free()
-	ok(InputMap.has_action("inventory"), "the inventory has its own key")
+	ok(InputMap.has_action("win_inventory"), "the inventory has its own key, anywhere")
 	var panel = preload("res://src/ui/win_inventory.gd").LootPanel.new(g, "TEST", "", [{"k": "cell", "n": 2}, {"k": "cargo:ore:0", "n": 4}])
 	ok(panel.box.get_child_count() > 4, "the loot panel lists items and your inventory")
 	panel.free()

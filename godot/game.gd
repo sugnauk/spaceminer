@@ -88,6 +88,7 @@ var merc
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
+var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var personal
 var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
@@ -304,6 +305,8 @@ func _ready():
 	codex = Codex.new(self)
 	add_child(codex)
 	stores.register(codex)
+	contracts_app = preload("res://src/ui/app_contracts.gd").new(self)
+	stores.register(contracts_app)
 	codex.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
@@ -370,6 +373,7 @@ func _ready():
 	pmark("background")
 	ui = UI.new(self)
 	add_child(ui)
+	add_child(ui.hub)        # the Wristlink hub's own layer, above the scenes
 	pmark("ui")
 	goals_ui = preload("res://src/ui/ui_craft.gd").new(self)
 	career_ui = preload("res://src/ui/ui_career.gd").new(self)
@@ -441,7 +445,7 @@ func _ready():
 			goals.cards.clear()
 			goals.toasts.clear()
 		if args[i] == "--bench" and i + 1 < args.size():
-			rewards.open_bench.call_deferred(args[i + 1])
+			ui.open.call_deferred("refine")
 		if args[i] == "--card" and i + 1 < args.size():
 			if args[i + 1] == "level":
 				goals.add_xp(goals.xp_need(int(goals.state().level)) - float(goals.state().xp) + 5.0)
@@ -1262,9 +1266,8 @@ func _unhandled_input(event):
 		if controls.hit(event, a):
 			do_action(a)
 			break
-	for a in ["win_upgrades", "win_shipyard", "win_fleet", "win_industry", "win_research", "win_market", "win_galaxy", "win_factions", "win_military", "win_colonies", "win_goals", "win_racing", "win_jobs", "win_codex", "command"]:
-		if controls.hit(event, a):
-			ui.toggle(a.replace("win_", ""))
+	# window keys open the Wristlink hub: handled by src/onfoot/wristlink.gd
+	# in every scene (routes.gd ACTIONS)
 	if controls.hit(event, "zoom_in"):
 		zoom_target = clampf(zoom_target * 1.13, 0.08, 2.4)
 	elif controls.hit(event, "zoom_out"):

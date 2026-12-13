@@ -23,17 +23,9 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 class Hud extends Control:
 	var g
 	var room
-	var header: PanelContainer
-	var title: Label
-	var sub: Label
-	var info: Label
-	var card: PanelContainer
-	var card_lbl: Label
-	var hint: Label
-	var notes: VBoxContainer
+	var suit                     # the Suit HUD (src/ui/suit_hud.gd, v0.28)
 	var signs: Array = []        # [Label panel, room]
 	var score: Label
-	var note_t := 0.0
 
 	func _init(game, r):
 		g = game
@@ -41,21 +33,6 @@ class Hud extends Control:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		theme = g.ui.theme_res
-		var acc: Color = Color(str(g.home.theme().trim))
-		header = PanelContainer.new()
-		header.add_theme_stylebox_override("panel", Style.panel(acc, 10.0, acc))
-		header.position = Vector2(16, 14)
-		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var hb := VBoxContainer.new()
-		hb.add_theme_constant_override("separation", 1)
-		header.add_child(hb)
-		title = g.ui.title_lbl("HOME BASE · " + str(g.base.option_of_base().name).to_upper(), 16, Color.WHITE)
-		hb.add_child(title)
-		sub = g.ui.lbl("", 8, g.ui.C_DIM)
-		hb.add_child(sub)
-		info = g.ui.title_lbl("", 16, g.ui.C_GOLD)
-		hb.add_child(info)
-		add_child(header)
 		for rm in room.rooms:
 			if str(rm.key) == "corridor":
 				continue
@@ -68,27 +45,15 @@ class Hud extends Control:
 			sp.add_child(l)
 			add_child(sp)
 			signs.append([sp, rm])
-		card = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", Style.panel(Style.NEON, 8.0, Style.NEON))
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_lbl = g.ui.lbl("", 8, Color.WHITE)
-		card.add_child(card_lbl)
-		add_child(card)
-		hint = g.ui.lbl("WASD walk   ·   E use   ·   Tab wristlink   ·   launch from your ship's bay", 8, g.ui.C_DIM)
-		add_child(hint)
 		score = g.ui.title_lbl("", 16, Color("#8fe07a"))
 		add_child(score)
-		notes = VBoxContainer.new()
-		notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(notes)
+		suit = preload("res://src/ui/suit_hud.gd").new(g)
+		add_child(suit)
 
 	func refresh():
 		var vs := get_viewport_rect().size
-		info.text = "%s CR" % g.fmt(float(g.S.credits))
-		sub.text = "%s  ·  %s theme  ·  %d deliveries on the way" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size()]
-		hint.position = Vector2(18, vs.y - 28)
 		var out := "{launch} at your ship's bay launches" if room.can_launch() else "the lift in the command hub goes down to your ship"
-		hint.text = g.controls.fill("{move} walk   ·   {interact} use   ·   {wristlink} wristlink   ·   " + out)
+		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %d deliveries on the way  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size(), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
@@ -98,29 +63,15 @@ class Hud extends Control:
 			c.visible = scr.has_point(sp)
 			c.position = (sp - Vector2(c.size.x * 0.5, c.size.y)).round()
 		var n = room.near
-		card.visible = n != null and room.modal == null
-		if card.visible:
-			card_lbl.text = g.controls.prompt("interact") + "  " + str(n.label)
-			card.reset_size()
-			var at: Vector2 = room.to_screen(n.p, 40.0)
-			card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 8.0)).round()
+		if n != null and room.modal == null:
+			suit.set_prompt(g.controls.prompt("interact") + " " + str(n.label), room.to_screen(n.p, 40.0))
+		else:
+			suit.set_prompt("")
 		score.visible = room.in_range()
 		if score.visible:
 			score.text = "RANGE  %d hits  ·  best %d   (aim with the mouse, F or click to fire)" % [int(room.range_score), int(g.home.st().range_best)]
 			score.reset_size()
 			score.position = Vector2((vs.x - score.size.x) * 0.5, 70.0)
-		# the space HUD's toasts are hidden in here: mirror the newest
-		note_t -= get_process_delta_time()
-		if note_t <= 0.0:
-			note_t = 0.25
-			for c2 in notes.get_children():
-				c2.queue_free()
-			var items: Array = g.ui.note_items
-			for i in range(maxi(0, items.size() - 4), items.size()):
-				var card2 = items[i][0]
-				if is_instance_valid(card2):
-					notes.add_child(g.ui.lbl(str(card2.get_meta("text", "")), 8, Color("#a7e2d6")))
-		notes.position = Vector2(18, header.position.y + header.size.y + 8.0)
 
 ## Base planner at the command hub terminal: modules, themes, utilities.
 class Planner extends CharPanels.Base:

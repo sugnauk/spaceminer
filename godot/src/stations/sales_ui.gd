@@ -17,6 +17,7 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Refit := preload("res://src/core/refit.gd")
+const Kiosk := preload("res://src/ui/kiosk.gd")
 
 ## Spec helpers shared by the overlay and the panels.
 class Sheet extends RefCounted:
@@ -124,6 +125,7 @@ class Overlay extends Control:
 			rental.text = ""
 		var vs := get_viewport_rect().size
 		hint.position.y = vs.y - 30
+		hint.visible = not g.touch     # on touch the stick, USE and the bar say it
 		# prompts follow the device in use (keyboard or pad)
 		if hint.get_meta("dev", "") != g.controls.shown_device():
 			hint.set_meta("dev", g.controls.shown_device())
@@ -153,7 +155,7 @@ class Overlay extends Control:
 		var UI = g.ui
 		match str(d.kind):
 			"lift":
-				card.add_theme_stylebox_override("panel", Style.glass(Color(0.04, 0.1, 0.14, 0.95), Color(0.02, 0.04, 0.07, 0.97), Style.NEON, Style.NEON, 12, 10.0))
+				card.add_theme_stylebox_override("panel", Kiosk.frame(Style.NEON, 10.0))
 				card_box.add_child(UI.title_lbl("LIFT", 16, Color.WHITE))
 				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.NEON), UI.lbl("Back to the concourse", 8, UI.C_TEXT)]))
 				return
@@ -164,7 +166,7 @@ class Overlay extends Control:
 				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.NEON), UI.lbl("Pick a floor", 8, UI.C_TEXT)]))
 				return
 			"desk":
-				card.add_theme_stylebox_override("panel", Style.glass(Color(0.1, 0.07, 0.03, 0.95), Color(0.05, 0.03, 0.02, 0.97), Style.ACCENT, Style.ACCENT, 12, 10.0))
+				card.add_theme_stylebox_override("panel", Kiosk.frame(Style.ACCENT, 10.0))
 				card_box.add_child(UI.title_lbl("SHIP SALES", 16, Color.WHITE))
 				card_box.add_child(UI.wrap_lbl("Browse every hull from all six makers, and hand back a rental.", 8, UI.C_DIM, 240))
 				card_box.add_child(UI.hbox([chip(g.controls.label("interact"), Style.ACCENT), UI.lbl("Talk to the salesperson", 8, UI.C_TEXT)]))
@@ -172,7 +174,7 @@ class Overlay extends Control:
 		var i := int(d.hull)
 		var h: Dictionary = g.db.hull(i)
 		var col := Sheet.brand_col(g, i)
-		card.add_theme_stylebox_override("panel", Style.glass(Color(0.05, 0.08, 0.12, 0.96), Color(0.02, 0.03, 0.05, 0.97), col.lightened(0.15), col.lightened(0.2), 13, 10.0))
+		card.add_theme_stylebox_override("panel", Kiosk.frame(col, 10.0))
 		var tag := "FULL-SIZE DISPLAY" if str(d.kind) == "ship" else ("CAPITAL HOLOGRAM" if str(d.kind) == "capital" else "HOLOGRAM")
 		var b: Label = UI.lbl(str(h.get("brand", "")).to_upper() + "  ·  " + tag, 8, col.lightened(0.45))
 		b.add_theme_font_override("font", UI.ui_caps)
@@ -256,6 +258,9 @@ class Overlay extends Control:
 # --------------------------------------------------------------- deal
 
 ## The deal panel for one display: Buy, Rent, Upgrade, Insure, Customise.
+## v0.28: a kiosk (CharPanels.Base frame) in the maker's colour: the hull,
+## its stat sheet against the ship you fly, the tabs (Q / E), then the big
+## action bar for the tab.
 class Deal extends CharPanels.Base:
 	var d: Dictionary
 	var tab := "buy"
@@ -266,8 +271,7 @@ class Deal extends CharPanels.Base:
 		d = disp
 		tab = start
 		super(game, r)
-		panel.custom_minimum_size = Vector2(400, 0)
-		(panel.get_child(0) as Control).custom_minimum_size = Vector2(400, 520)
+		panel.custom_minimum_size = Vector2(420, 0)
 
 	func hull() -> int:
 		return int(d.hull)
@@ -275,37 +279,47 @@ class Deal extends CharPanels.Base:
 	func accent() -> Color:
 		return Sheet.brand_col(g, hull())
 
+	func icon_name() -> String:
+		return "ship"
+
+	func standing() -> String:
+		return Kiosk.standing_text(g)
+
+	func kiosk_tabs() -> Array:
+		return TABS
+
+	func kiosk_tab() -> String:
+		return tab
+
+	func pick_tab(id: String):
+		tab = id
+		rebuild()
+
 	func rebuild():
 		clear()
 		var i := hull()
 		var h: Dictionary = g.db.hull(i)
 		var UI = g.ui
-		heading(str(h.name).to_upper(), "%s · Class %s · %s" % [str(h.get("brand", "")), str(h.get("cls", "S")), str(h.get("role", ""))])
+		var where := "Full-size display" if str(d.get("kind", "")) == "ship" else ("Capital hologram" if str(d.get("kind", "")) == "capital" else "Hologram")
+		heading(str(h.get("brand", "SHIP SALES")).to_upper(), "%s · %s" % [where, "Ship Sales Hall"])
 		if str(d.kind) == "capital":
 			row([UI.btn("◀ Previous", func(): cycle(-1)), UI.lbl("%d / %d capital ships" % [int(d.cur) + 1, d.list.size()], 8, UI.C_DIM), UI.btn("Next ▶", func(): cycle(1))])
+		var tag: Label = Kiosk.caps(g, "CLASS %s  ·  %s" % [str(h.get("cls", "S")), str(h.get("role", "")).to_upper()], accent().lightened(0.35))
+		box.add_child(tag)
+		box.add_child(UI.title_lbl(str(h.name).to_upper(), 16, Color.WHITE))
 		box.add_child(UI.wrap_lbl(str(h.get("desc", "")), 8, UI.C_DIM, 370))
-		for ln in Sheet.spec_lines(g, i):
-			var k: Label = UI.lbl(str(ln[0]), 8, UI.C_DIM)
-			k.custom_minimum_size.x = 80
-			row([k, UI.lbl(str(ln[1]), 8, UI.C_TEXT)])
 		var st := Sheet.status(g, i)
 		var st_text: String = {"active": "Your active ship", "owned": "You own this ship", "rented": "Rented: %dh left" % g.purchases.rentals.hours_left()}.get(st, "List price %s CR" % g.fmt(g.hull_cost(i)))
 		if st in ["active", "owned"]:
 			st_text += " · " + ("insured" if g.purchases.insured(i) else "uninsured")
 		box.add_child(UI.lbl(st_text, 8, UI.C_GOLD))
+		var cur := int(g.S.hull_id)
+		stats(Kiosk.hull_rows(Sheet.stats(h), Sheet.stats(g.db.hull(cur)), cur == i), "VS YOUR %s" % str(g.db.hull(cur).name).to_upper() if cur != i else "STATS")
+		for ln in Sheet.spec_lines(g, i).slice(0, 2):
+			var k: Label = UI.lbl(str(ln[0]), 8, UI.C_DIM)
+			k.custom_minimum_size.x = 80
+			row([k, UI.wrap_lbl(str(ln[1]), 8, UI.C_TEXT, 280)])
 		box.add_child(HSeparator.new())
-		var tabs := HBoxContainer.new()
-		tabs.add_theme_constant_override("separation", 2)
-		for tb in TABS:
-			var key: String = tb[0]
-			var b: Button = UI.btn(tb[1], func():
-				tab = key
-				rebuild())
-			if key == tab:
-				b.add_theme_color_override("font_color", accent().lightened(0.4))
-				b.add_theme_stylebox_override("normal", Style.button("pressed", accent(), 5.0))
-			tabs.add_child(b)
-		box.add_child(tabs)
 		match tab:
 			"buy":
 				build_buy(i, st)
@@ -317,8 +331,6 @@ class Deal extends CharPanels.Base:
 				build_insure(i, st)
 			"custom":
 				build_custom(i, st)
-		box.add_child(HSeparator.new())
-		box.add_child(UI.btn("Close", close))
 
 	func cycle(step: int):
 		room.cycle_capital(d, step)
@@ -340,20 +352,22 @@ class Deal extends CharPanels.Base:
 				note("You're flying this one. It waits in your hangar bay.")
 			"owned":
 				note("It's yours: make it your active ship and it will be waiting in your bay.")
-				box.add_child(UI.btn("Fly this ship", func():
+				action("Fly this ship", func():
 					if g.select_hull(i):
-						done("%s is now your active ship" % g.db.hull(i).name)))
+						done("%s is now your active ship" % g.db.hull(i).name))
 			"rented":
 				note("Like it? Buy it outright and the rental ends. No refund on the hire fee.")
-				box.add_child(UI.btn("Buy outright · %s CR" % g.fmt(cost), func():
+				action("Buy outright · %s CR" % g.fmt(cost), func():
 					if g.purchases.rentals.buy_out(i):
-						done("%s bought: it's yours now" % g.db.hull(i).name), not g.industry.can_pay(cost, {})))
+						done("%s bought: it's yours now" % g.db.hull(i).name), not g.industry.can_pay(cost, {}))
 			_:
 				note("Pay once and it's yours for good, delivered to your bay as your active ship. Insure it (one-off fee) so you get it back if it's destroyed.")
-				box.add_child(UI.btn("Buy · %s CR" % g.fmt(cost), func():
-					if g.select_hull(i):
-						done("%s purchased: it's waiting in your bay" % g.db.hull(i).name), not g.industry.can_pay(cost, {}), g.industry.missing_text(cost, {})))
 				box.add_child(UI.lbl("Insurance afterwards: %s CR" % g.fmt(g.purchases.insure_fee(i)), 8, UI.C_DIM))
+				var can: bool = g.industry.can_pay(cost, {})
+				action("Buy · %s CR" % g.fmt(cost), func():
+					if g.select_hull(i):
+						done("%s purchased: it's waiting in your bay" % g.db.hull(i).name), not can, "" if can else g.industry.missing_text(cost, {}))
+				action("Rent instead · from %s CR/h" % g.fmt(g.purchases.rentals.fee(i, 1)), func(): pick_tab("rent"), false, "", false)
 
 	func build_rent(i: int, st: String):
 		var UI = g.ui
@@ -382,20 +396,18 @@ class Deal extends CharPanels.Base:
 				rebuild())])
 		var lk: String = rent.lock(i, hours)
 		var label := ("Extend %dh" if st == "rented" else "Rent for %dh") % hours
-		box.add_child(UI.btn("%s · %s CR" % [label, g.fmt(rent.fee(i, hours))], func():
+		action("%s · %s CR" % [label, g.fmt(rent.fee(i, hours))], func():
 			if rent.rent(i, hours):
 				room.on_deal(d)
-				rebuild(), lk != "", lk))
-		if lk != "":
-			box.add_child(UI.lbl(lk, 8, UI.C_BAD))
+				rebuild(), lk != "", lk)
 		if st == "rented":
-			box.add_child(UI.btn("Hand it back now", func():
+			action("Hand it back now", func():
 				rent.give_back()
-				rebuild()))
+				rebuild(), false, "", false)
 
 	func build_upgrade(i: int, st: String):
 		var UI = g.ui
-		note("Upgrades and equipment are fitted on the concourse: the OUTFITTER shops on Industrial Row (the lower street) for flight and mining upgrades, RUSTBANNER WORKS and SYSTEMS for tools, engines and holds. In flight, the Ship window [B] lists them too.", UI.C_TEXT)
+		note("Upgrades and equipment are fitted on the concourse: the OUTFITTER shops on Industrial Row (the lower street) for flight and mining upgrades, RUSTBANNER WORKS and SYSTEMS for tools, engines and holds. Your Wristlink's Ship app lists them too.", UI.C_TEXT)
 		if st == "active":
 			var parts: Array = []
 			for u in g.db.data.UP:
@@ -419,10 +431,10 @@ class Deal extends CharPanels.Base:
 				if g.purchases.insured(i):
 					note("Insured: you're covered.", UI.C_GOOD)
 				else:
-					box.add_child(UI.btn("Insure · %s CR" % g.fmt(fee), func():
+					action("Insure · %s CR" % g.fmt(fee), func():
 						if g.purchases.insure(i):
 							room.on_deal(d)
-							rebuild(), float(g.S.credits) < fee))
+							rebuild(), float(g.S.credits) < fee, "Not enough credits" if float(g.S.credits) < fee else "")
 
 	func build_custom(i: int, st: String):
 		var UI = g.ui
@@ -502,30 +514,55 @@ class LiftPicker extends CharPanels.Base:
 		close()
 		r.ride_to(to)
 
+## The sales desk: your rental and the catalogue of every hull, by maker.
+## v0.28: a kiosk with one tab per maker (Q / E) and your rental on top.
 class Desk extends CharPanels.Base:
+	var maker := ""
+
 	func _init(game, r):
 		super(game, r)
-		panel.custom_minimum_size = Vector2(400, 0)
-		(panel.get_child(0) as Control).custom_minimum_size = Vector2(400, 540)
+		panel.custom_minimum_size = Vector2(420, 0)
 
 	func accent() -> Color:
 		return Style.ACCENT
+
+	func icon_name() -> String:
+		return "ship"
+
+	func standing() -> String:
+		return Kiosk.standing_text(g)
+
+	func kiosk_tabs() -> Array:
+		var out: Array = [["", "ALL"]]
+		for zd in room.ZONES:
+			out.append([str(zd.brand), str(zd.brand).to_upper()])
+		return out
+
+	func kiosk_tab() -> String:
+		return maker
+
+	func pick_tab(id: String):
+		maker = id
+		rebuild()
 
 	func rebuild():
 		clear()
 		var UI = g.ui
 		heading("SHIP SALES", "Every hull from all six makers. Pick one for the deal sheet.")
+		var cur := int(g.S.hull_id)
 		var rent = g.purchases.rentals
 		if rent.has_active():
 			var a: Dictionary = rent.active()
 			box.add_child(UI.lbl("YOUR RENTAL", 8, Style.GOLD))
 			box.add_child(UI.lbl("%s · %s" % [g.db.hull(int(a.hull)).name, ("%dh left" % rent.hours_left()) if not rent.expired() else "time up"], 8, UI.C_TEXT))
-			box.add_child(UI.btn("Hand it back now", func():
+			action("Hand it back now", func():
 				rent.give_back()
 				room.on_deal({})
-				rebuild()))
+				rebuild(), false, "", false)
 			box.add_child(HSeparator.new())
 		for zd in room.ZONES:
+			if maker != "" and str(zd.brand) != maker:
+				continue
 			var rows: Array = []
 			for i in range(g.db.data.HULLS.size()):
 				if room.main_brand(g.db.hull(i)) == str(zd.brand):
@@ -533,18 +570,14 @@ class Desk extends CharPanels.Base:
 			if rows.is_empty():
 				continue
 			rows.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
-			var hl: Label = UI.lbl(str(zd.brand).to_upper(), 8, Color(str(zd.col)).lightened(0.3))
-			hl.add_theme_font_override("font", UI.ui_caps)
-			box.add_child(hl)
+			var zc := Color(str(zd.col))
+			box.add_child(Kiosk.caps(g, str(zd.brand).to_upper(), zc.lightened(0.3)))
 			for i in rows:
 				var h: Dictionary = g.db.hull(i)
 				var st := Sheet.status(g, i)
 				var tag: String = {"active": "ACTIVE", "owned": "owned", "rented": "rented"}.get(st, g.fmt(g.hull_cost(i)) + " CR")
-				var b: Button = UI.btn("%s  ·  %s %s  ·  %s" % [str(h.name), str(h.get("cls", "S")), str(h.get("role", "")), tag], func(): pick(i))
-				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				var b: Button = Kiosk.list_row(g, "%s  ·  %s %s  ·  %s" % [str(h.name), str(h.get("cls", "S")), str(h.get("role", "")), tag], "", Style.GOLD, zc, i == cur, func(): pick(i))
 				box.add_child(b)
-		box.add_child(HSeparator.new())
-		box.add_child(UI.btn("Close", close))
 
 	func pick(i: int):
 		var d: Dictionary = room.display_of(i)
