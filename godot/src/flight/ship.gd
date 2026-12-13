@@ -2,6 +2,16 @@ extends RefCounted
 ## The player's spacecraft: derived statistics, flight model, reactor and
 ## capacitor, heat, mining weapons, tractor beam and cargo transfer.
 
+## Gun sizes (v0.24). Bigger guns hit harder but track small targets worse.
+const CELL_UNITS := 3              # cargo units per 1x1 hold cell
+const GUN_DPS := 27.0              # an S gun against warships, before upgrades
+const SIZE_DMG := {"S": 1.0, "M": 1.7, "L": 2.8, "XL": 4.5}
+const SIZE_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3}
+const TARGET_RANK := {"fighter": 0, "interceptor": 0, "gunship": 1, "corvette": 1, "pdturret": 1, "frigate": 2,
+	"destroyer": 2, "cruiser": 3, "battleship": 3, "carrier": 3, "dreadnought": 3}
+const ROBOT_AIM := 0.8             # rented robot turret pilots hit 80% as well as you
+const CREW_FEE := {"S": 400.0, "M": 800.0, "L": 1600.0, "XL": 3200.0}
+
 var g
 var st: Dictionary = {}          # cached derived statistics
 var firing := false
@@ -62,23 +72,20 @@ func compute():
 	s.turn = float(h.turn) * float(eng.turn)
 	s.engine_energy = float(eng.energy) * (0.7 if expl >= 2 else 1.0)
 	var haul := spec("hauling")
-	s.cap = int((30 + int(up.cargo) * 18 + int(h.cap) + int(E("cargo").cap)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)))
+	s.cells = int(h.get("cargo", 10))
+	s.cap = int((s.cells * CELL_UNITS + int(up.cargo) * 18 + int(E("cargo").cap)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)))
 	var cm := 0.05
 	if E("cargo").name == "Ore compactor":
 		cm *= 0.5
 	if haul >= 2:
 		cm *= 0.7
-	if str(h.get("special", "")) == "phase":
-		cm = 0.0
 	s.cargo_mass = cm
 	var w := E("weapon")
 	var ext := spec("extraction")
-	var dmg := 45.0 * pow(1.3, int(up.laser)) * float(h.hp) * float(w.dmg)
+	var dmg := 45.0 * pow(1.3, int(up.laser)) * float(h.get("mining", 1.0)) * float(w.dmg)
 	dmg *= (1.15 if ext >= 1 else 1.0) * (1.25 if ext >= 3 else 1.0)
 	if E("aux").has("overclock"):
 		dmg *= 1.3
-	if str(h.get("special", "")) == "formation":
-		s.formation = true
 	s.dmg = dmg * (1.0 + g.fmod("mining_dmg"))
 	s.kind = str(w.kind)
 	s.range = float(w.range) + int(up.range) * 24.0
@@ -86,7 +93,7 @@ func compute():
 	s.w_energy = float(w.energy) * envE
 	s.w_heat = float(w.heat) * (1.5 if E("aux").has("overclock") else 1.0) * (0.8 if ext >= 2 else 1.0) * float(envd.get("heat", 1.0))
 	s.mounts = int(h.mounts)
-	s.pulse_rate = 0.1 if str(h.get("special", "")) == "pulse" else 0.12
+	s.pulse_rate = 0.12
 	var r := E("reactor")
 	s.reactor = float(r.output) * float(h.energy) * (1.0 + g.fmod("reactor"))
 	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_tech("capacitors") else 1.0)
@@ -99,18 +106,18 @@ func compute():
 	s.heat_cap = float(c.buffer)
 	s.recycle = float(c.get("recycle", 0.0))
 	var t := E("tractor")
-	var lode := 1.6 if str(h.get("special", "")) == "tractor" else 1.0
+	var lode := float(h.get("tractor", 1.0))
 	s.reach = (float(t.reach) + int(up.tractor) * 24.0) * lode
 	s.rate = float(t.rate) * (1.0 + 0.15 * int(up.tractor)) * lode * (1.0 + g.fmod("tractor"))
-	s.streams = int(t.streams) + (2 if lode > 1 else 0)
+	s.streams = int(t.streams) + (2 if lode >= 1.5 else (1 if lode >= 1.2 else 0))
 	s.tractor_energy = float(t.energy)
 	var sc := E("scanner")
-	s.scan = float(sc.range) * (0.75 if envd.has("dark") else 1.0)
+	s.scan = float(sc.range) * float(h.get("scan", 1.0)) * (0.75 if envd.has("dark") else 1.0)
 	s.labels = int(sc.get("labels", 0))
 	s.shielded = sc.has("shield")
 	s.reveal = sc.has("reveal")
 	var hunt := spec("hunting")
-	s.rare = float(sc.rare) + float(E("aux").get("rare_bonus", 0.0)) + (0.4 if str(h.get("special", "")) == "rare" else 0.0) + (0.15 if hunt >= 1 else 0.0) + (0.2 if hunt >= 3 else 0.0)
+	s.rare = float(sc.rare) + float(E("aux").get("rare_bonus", 0.0)) + 0.4 * maxf(0.0, float(h.get("scan", 1.0)) - 1.0) + (0.15 if hunt >= 1 else 0.0) + (0.2 if hunt >= 3 else 0.0)
 	s.draw = draw
 	s.boost = float(E("aux").get("boost", 1.0))
 	s.free_boost = expl >= 3
@@ -119,13 +126,39 @@ func compute():
 	# fuel: bigger hulls carry more and burn more, so range per tank is
 	# set by the Fuel tanks upgrade rather than the hull
 	var mf := sqrt(float(h.mass) / 10.0)
-	s.fuel_cap = 60.0 * mf * (1.0 + 0.4 * int(up.get("fuel", 0)))
+	s.fuel_cap = 60.0 * mf * float(h.get("fuel", 1.0)) * (1.0 + 0.4 * int(up.get("fuel", 0)))
 	s.burn = 1.0 * mf
 	st = s
 	if float(S.get("fuel", -1.0)) < 0.0 or float(S.fuel) > s.fuel_cap:
 		S.fuel = s.fuel_cap
 	if float(S.energy) > s.capacitor:
 		S.energy = s.capacitor
+
+## Combat gun sizes on the current hull: fixed guns, or turrets. Mining
+## mounts (suffix "m") are not combat guns.
+func guns(turrets := false) -> Array:
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	var out := []
+	for sz in h.get("turrets" if turrets else "guns", []):
+		if not str(sz).ends_with("m"):
+			out.append(str(sz))
+	return out
+
+## Damage per second of a set of guns against a warship class: an XL gun
+## loses most of its punch against a fighter it can't track.
+func gun_dps(sizes: Array, cls: String) -> float:
+	var tr := int(TARGET_RANK.get(cls, 1))
+	var t := 0.0
+	for sz in sizes:
+		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
+		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
+	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0)))
+
+func crew_fee() -> float:
+	var t := 0.0
+	for sz in guns(true):
+		t += float(CREW_FEE.get(sz, 400.0))
+	return t
 
 func mass_now() -> float:
 	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
@@ -346,7 +379,7 @@ func muzzle_world(i: int) -> Vector2:
 	var m: Array = muzzles()
 	var S: Dictionary = g.S
 	if g.vworld and g.vworld.has_hull():
-		var vm: Array = g.vworld.layer.anchor(g.vworld.hull_name(), "muzzle", S.player, float(S.facing))
+		var vm: Array = g.vworld.layer.anchor(g.vworld.hull_name(), "muzzle", S.player, float(S.facing), g.vworld.hull_scale())
 		if not vm.is_empty():
 			return vm[i % vm.size()]
 	if m.is_empty():

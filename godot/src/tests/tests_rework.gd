@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24]
 
 func run_all():
 	for s in suites():
@@ -206,9 +206,9 @@ func test_pilot():
 	var hull: float = cb.flag_hp()
 	var full: float = pl.shield_max()
 	pl.take_hit(10.0, Vector2(2100, 0), "rust")
-	ok(is_equal_approx(pl.shield("f"), full - 10.0) and is_equal_approx(pl.shield("r"), full) and cb.flag_hp() == hull, "a hit from ahead lands on the front shield")
+	ok(is_equal_approx(pl.shield("f"), full - 10.0 * pl.evade()) and is_equal_approx(pl.shield("r"), full) and cb.flag_hp() == hull, "a hit from ahead lands on the front shield")
 	pl.take_hit(10.0, Vector2(1900, 0), "rust")
-	ok(is_equal_approx(pl.shield("r"), full - 10.0), "a hit from behind lands on the rear shield")
+	ok(is_equal_approx(pl.shield("r"), full - 10.0 * pl.evade()), "a hit from behind lands on the rear shield")
 	pl.take_hit(full + 30.0, Vector2(2100, 0), "rust")
 	ok(cb.flag_hp() < hull and cb.flag_hp() > 0.0, "damage past the shield reaches the hull")
 	g.S.worlds[int(g.S.current)].warships = []
@@ -1135,3 +1135,60 @@ func test_cultures_belts():
 			var w: Dictionary = g.rocks.gen_world(pi)
 			ok(w.rocks.is_empty() and w.get("no_belt", false), "a beltless planet has no rocks")
 			break
+
+
+## v0.24 ship rework: 26 branded hulls, credits only, gun sizes, insurance.
+func test_ships_v24():
+	var keys := []
+	var cheapest := INF
+	var dearest := 0.0
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		keys.append(str(h.key))
+		ok(FileAccess.file_exists("res://assets/voxel/vx_ship_%s.json" % h.key), "%s has a voxel model" % h.name)
+		if i > 0:
+			cheapest = minf(cheapest, float(h.price))
+			dearest = maxf(dearest, float(h.price))
+		ok(g.hull_lock(i) == "", "%s is for sale for credits alone" % h.name)
+	ok(keys.size() == 26 and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "26 hulls including the six new ones")
+	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
+	var old_hull := int(g.S.hull_id)
+	var old_cr := float(g.S.credits)
+	var old_owned: Array = g.S.hull_owned.duplicate()
+	# gun sizes: an L gun beats an S gun on a cruiser, but loses most of its edge on a fighter
+	var sh = g.ship
+	ok(sh.gun_dps(["L"], "cruiser") > sh.gun_dps(["S"], "cruiser") * 2.5, "an L gun hits a cruiser far harder than an S gun")
+	ok(sh.gun_dps(["L"], "fighter") / sh.gun_dps(["L"], "cruiser") < 0.6, "an L gun can't track a fighter well")
+	ok(sh.gun_dps(["S"], "fighter") == sh.gun_dps(["S"], "cruiser"), "an S gun tracks anything")
+	# agility: a Sparrow slips more fire than a Worldbreaker
+	var sparrow := keys.find("sparrow")
+	var wb := keys.find("worldbreaker")
+	g.S.hull_id = sparrow
+	var ev_small: float = g.pilot.evade()
+	var shield_small: float = g.pilot.shield_max()
+	g.S.hull_id = wb
+	ok(ev_small < g.pilot.evade(), "small agile ships take less of the incoming fire")
+	ok(g.pilot.shield_max() > shield_small * 8.0, "big ships carry far stronger shields")
+	ok(g.combat.flag_size() == "capital", "the Worldbreaker counts as a capital hull")
+	# credits-only purchase, insurance, loss
+	var hal := keys.find("halberd")
+	g.S.hull_id = 0
+	g.ship.compute()
+	g.S.credits = 1000000.0
+	ok(g.select_hull(hal) and int(g.S.hull_id) == hal, "a Halberd can be bought with credits alone")
+	ok(not g.purchases.insured(hal), "a new ship starts uninsured")
+	var fee: float = g.purchases.insure_fee(hal)
+	ok(is_equal_approx(fee, roundf(180000.0 * 0.08)), "insurance costs 8% of the price")
+	ok(g.purchases.lose_uninsured() == "Halberd" and not g.S.hull_owned.has(hal) and int(g.S.hull_id) != hal, "an uninsured ship is lost for good")
+	g.S.credits = 1000000.0
+	g.select_hull(hal)
+	ok(g.purchases.insure(hal) and g.purchases.insured(hal), "insuring a ship covers it")
+	ok(g.purchases.lose_uninsured() == "" and g.S.hull_owned.has(hal), "an insured ship comes back")
+	# robot turret pilots
+	ok(g.ship.guns(true) == ["M"] and g.ship.crew_fee() == 800.0, "the Halberd's M turret costs 800 to crew")
+	ok(g.pilot.rent_crew() and g.pilot.crewed(), "robot pilots can be rented for the turrets")
+	g.pilot.st().crew = false
+	g.S.hull_id = old_hull
+	g.S.credits = old_cr
+	g.S.hull_owned = old_owned
+	g.ship.compute()

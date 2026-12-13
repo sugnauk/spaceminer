@@ -103,6 +103,17 @@ func build_career(body: VBoxContainer):
 	var rc: float = pl.repair_cost()
 	if rc > 0.0:
 		body.add_child(ui.btn("Repair subsystems: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+	var hid := int(g.S.hull_id)
+	var hn: String = g.db.hull(hid).name
+	if g.purchases.insured(hid):
+		body.add_child(ui.lbl("%s: insured. The stock-up (missiles, flares, cargo, crew) is still lost if it goes down." % hn, 8, ui.C_DIM))
+	else:
+		body.add_child(ui.btn("Insure the %s: %s CR (lost for good if destroyed uninsured)" % [hn, g.fmt(g.purchases.insure_fee(hid))], func(): g.purchases.insure(hid); ui.refresh(), not g.fuel.at_station(), "Dock at a station to buy insurance", 8))
+	if not g.ship.guns(true).is_empty():
+		if pl.crewed():
+			body.add_child(ui.lbl("Robot pilots are manning your turrets until you dock", 8, ui.C_CYAN))
+		else:
+			body.add_child(ui.btn("Rent robot turret pilots: %s CR (until you next dock)" % g.fmt(g.ship.crew_fee()), func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
 	body.add_child(ui.lbl("Deaths %d  //  sites cleared %d" % [int(pl.st().deaths), int(pl.st().get("sites_cleared", 0))], 8, ui.C_DIM))
 	body.add_child(ui.header("Law"))
 	var any := false

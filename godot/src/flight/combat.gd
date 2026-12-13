@@ -911,11 +911,10 @@ func offline(t: float, earned: float) -> Dictionary:
 const RELAUNCH := 8.0
 
 func flag_size() -> String:
-	var m := float(g.db.hull(int(g.S.hull_id)).mass)
-	return "small" if m < 15.0 else ("light" if m < 30.0 else ("medium" if m < 60.0 else ("heavy" if m < 100.0 else "capital")))
+	return {"S": "small", "M": "light", "L": "medium", "XL": "heavy", "X": "capital"}.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), "light")
 
 func flag_max() -> float:
-	return 120.0 + 12.0 * float(g.db.hull(int(g.S.hull_id)).mass)
+	return 240.0 * float(g.db.hull(int(g.S.hull_id)).hp)
 
 func flag_hp() -> float:
 	return float(g.S.get("flag_hp", flag_max()))
@@ -962,9 +961,23 @@ func step_player(wi: int, dt: float, trigger: bool):
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
 	if float(g.S.flag_calm) > 5.0 and flag_hp() < flag_max():
 		g.S.flag_hp = minf(flag_max(), flag_hp() + flag_max() * 0.05 * dt)
+	var w: Dictionary = g.S.worlds[wi]
+	# rented robot pilots work the turrets on their own
+	if g.get("pilot") != null and g.pilot.crewed():
+		var foe: Dictionary = {}
+		var fd := 320.0 * 320.0
+		for s in w.get("warships", []):
+			if foe_of_player(s) and g.pilot.targetable(s):
+				var d2: float = s.p.distance_squared_to(g.S.player)
+				if d2 < fd:
+					fd = d2
+					foe = s
+		if not foe.is_empty():
+			player_damage(wi, foe, g.ship.gun_dps(g.ship.guns(true), str(foe.cls)) * g.ship.ROBOT_AIM * dt)
+			if int(g.time * 6.0) % 2 == 0:
+				g.add_beam(g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
 	if not trigger:
 		return
-	var w: Dictionary = g.S.worlds[wi]
 	var best: Dictionary = {}
 	var bd := 300.0 * 300.0
 	for s in w.get("warships", []):
@@ -975,7 +988,9 @@ func step_player(wi: int, dt: float, trigger: bool):
 				best = s
 	if best.is_empty():
 		return
-	var dmg := float(g.ship.st.get("dmg", 10.0)) * 0.6
+	var dmg: float = g.ship.gun_dps(g.ship.guns(), str(best.cls))
+	if dmg <= 0.0:
+		dmg = float(g.ship.st.get("dmg", 10.0)) * 0.3   # mining beam only
 	if g.get("pilot") != null:
 		dmg *= g.pilot.weapon_mult()
 	player_damage(wi, best, dmg * dt)

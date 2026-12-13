@@ -67,6 +67,14 @@ func has_unit(u: Dictionary) -> bool:
 func has_hull() -> bool:
 	return layer.has_sprite(hull_name())
 
+## v0.24 hull models are built at true scale per class (0.18 m per voxel
+## for small ships up to 1.08 m for the Worldbreaker). In flight the size gap
+## is compressed so big ships stay playable on screen.
+const FLIGHT_K := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
+
+func hull_scale() -> float:
+	return float(FLIGHT_K.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), 1.0))
+
 func hull_name() -> String:
 	return "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
 
@@ -159,14 +167,14 @@ func draw_layer(v):
 	if far != null:
 		far.finish()
 	if has_hull():
-		v.put(hull_name(), g.S.player, float(g.S.facing))
+		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale())
 		draw_cargo_pods(v)
 		g.mfx.draw_voxel(v)
 	# local lights: mining impacts and laser flares light nearby voxels
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
 	if has_hull() and float(g.ship.thrust_vis) > 0.05:
-		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing)):
+		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing), hull_scale()):
 			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), float(g.ship.thrust_vis))
 
 func rock_tone(tone: String) -> Color:
@@ -553,7 +561,7 @@ func draw_cargo_pods(v):
 	var ang := float(g.S.facing)
 	var bob := sin(g.time * 2.2) * 0.6
 	for m in pod_mounts():
-		var local: Vector2 = m + Vector2(0, signf(m.y) * bob)
+		var local: Vector2 = m * hull_scale() + Vector2(0, signf(m.y) * bob)
 		# the pod's clamp lugs face +y (port mounts are flipped to face the hull)
 		var a := ang + (PI if m.y < 0.0 else 0.0)
 		# sort by the pod's own depth: pods on the far side of the hull draw
@@ -611,7 +619,7 @@ func draw_megas(v, wi: int):
 					v.put(model, pos + off, 0.0, 0.85)
 
 func hull_half_length() -> float:
-	return layer.size_of(hull_name()).x * 0.56
+	return layer.size_of(hull_name()).x * 0.56 * hull_scale()
 
 # --------------------------------------------------------------- loose ore
 # Small voxel nuggets (2-4 voxels across), tinted by the ore's resource
@@ -1129,8 +1137,8 @@ func draw_fx():
 		var th := float(g.ship.thrust_vis)
 		var ang := float(g.S.facing)
 		var back := Vector2.from_angle(ang + PI)
-		var hsc := clampf(layer.size_of(hull_name()).x / 78.0, 0.8, 1.8)
-		for p in layer.anchor(hull_name(), "engine", g.S.player, ang):
+		var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
+		for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
 			plume(p, back, th, Color(0.3, 0.6, 1.0), hsc)
 	for u in g.world().units:
 		if has_unit(u) and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140):
