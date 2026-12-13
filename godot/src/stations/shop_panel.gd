@@ -259,7 +259,7 @@ func refresh():
 		var tgt: Vector2 = room.to_screen(room.nearest_lift(), 0.0)
 		var left: bool = tgt.x < vs.x * 0.5
 		lift_arrow.text = "◀ LIFTS" if left else "LIFTS ▶"
-		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 90.0, vs.y - 60.0))
+		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 150.0, vs.y - 60.0))
 		lift_arrow.modulate.a = pulse
 	var n = room.near
 	if n == null:

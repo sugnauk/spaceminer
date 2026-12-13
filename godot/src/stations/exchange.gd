@@ -62,7 +62,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 const FLOORS := [
 	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · ship sales hall",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
-	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 56, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
+	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
 		"isles": [["dining", "dining"], ["plants", "dining"], ["dining", "dining"], ["vending", "dining"]], "bays": []},
 	{"id": "gear", "name": "OUTFITTERS", "lv": 3, "w": 46, "stairs": [14, 36], "crowd": 30, "sub": "Clothes · armour · helmets · guns",
 		"isles": [["armour", "seats"], ["globe", "weapons"], ["seats", "armour"]], "bays": []},
@@ -549,12 +549,13 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 	match kind:
 		"dining":
 			for sx in [-1.0, 1.0]:
-				for row in [[top + 0.9, lane_top], [bot - 0.9, lane_bot]]:
-					var tp := at(f, cx + sx * minf(2.6, hw - 0.8), row[0])
-					decor("table", tp, 0.0, Vector2(30, 12))
-					for side in [-1.0, 1.0]:
-						add_spot("sit", tp + Vector2(side * 8.25, 0), 0.0 if side < 0 else PI, int(row[1]), tp.x + side * 14.0)
+				var tp := at(f, cx + sx * minf(2.4, hw - 0.8), mid)
+				decor("table", tp, 0.0, Vector2(30, 12))
+				for side in [-1.0, 1.0]:
+					add_spot("sit", tp + Vector2(side * 8.25, 0), 0.0 if side < 0 else PI, lane_top if north else lane_bot, tp.x + side * 14.0)
 			decor("planter", at(f, cx, mid), 0.0, Vector2(26, 18))
+			decor("plant", at(f, cx - minf(2.4, hw - 0.8), top + 0.3), 0.0, Vector2(12, 10))
+			decor("plant", at(f, cx + minf(2.4, hw - 0.8), bot - 0.3), 0.0, Vector2(12, 10))
 			lamp(at(f, cx, mid))
 		"seats":
 			for sx in [-1.0, 1.0]:
@@ -663,15 +664,14 @@ func build_food(f: int):
 	lamp(at(f, 28.0, ROW_S + 2.5))
 	glow(at(f, 28.0, ROW_S + 3.5), 120.0, Color(0.7, 0.35, 1.0, 0.24))
 	# dining terrace on the mezzanine east of the shops
-	for x in [39.5, 44.5, 49.5]:
+	for x in [38.6, 42.2, 45.8]:
 		for y in [2.0, 5.6]:
 			var tp := at(f, x, y)
 			decor("table", tp, 0.0, Vector2(30, 12))
 			for side in [-1.0, 1.0]:
 				add_spot("sit", tp + Vector2(side * 8.25, 0), 0.0 if side < 0 else PI, 0, tp.x + side * 14.0)
-	decor("planter", at(f, 53.6, 2.0), 0.0, Vector2(26, 18))
-	add_prop("vx_int_screen", at(f, 44.5, -0.1), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
-	lamp(at(f, 44.5, 4.0))
+	add_prop("vx_int_screen", at(f, 42.2, -0.1), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
+	lamp(at(f, 42.2, 4.0))
 
 ## The outfitters: a window lounge on the mezzanine.
 func build_gear(f: int):
@@ -745,7 +745,8 @@ func build_shop(z: int):
 	var fz := DECK_Z if north else 0.0
 	var lane := 0 if north else 3
 	var front := shop_front(z)
-	var fname := "vx_int_shopfront_" + str(zd.front)
+	# the front row is seen from behind, so it gets a low open front
+	var fname := "vx_int_shopfront_" + str(zd.front) if north else "vx_int_shopfront_low"
 	add_prop(fname, front, slot, 0.0 if north else PI, Vector2.ZERO, fz, front.y + (0.5 if north else -0.5))
 	for sgn in [-1.0, 1.0]:
 		solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
@@ -826,7 +827,7 @@ func blocked(p: Vector2, r: float) -> bool:
 ## Where the panel puts a shop's sign: over its shopfront.
 func zone_tag(z: int) -> Array:
 	var up: bool = Items.ZONES[z].row == "n"
-	return [shop_front(z), (DECK_Z if up else 0.0) + 50.0 * V]
+	return [shop_front(z), (DECK_Z + 50.0 * V) if up else 30.0 * V]
 
 # ------------------------------------------------------------------ lifts
 
@@ -1225,7 +1226,7 @@ func draw_room(v):
 		elif sc < 0.0:
 			sc = -sc / maxf(float(s.w), float(s.h))
 		if str(d.item.kind) == "food":
-			sc = 1.6
+			sc = 1.25
 		var bob := sin(t0 * 2.0 + d.p.x * 0.05) * 1.2
 		var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - (t0 - float(d.t)) * 2.0) if d.t >= 0.0 else 1.0
 		var ang: float = t0 * 0.6 + d.p.x * 0.1 if d.spin else -PI * 0.5 + sin(t0 * 0.3) * 0.35

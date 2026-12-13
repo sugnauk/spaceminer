@@ -60,7 +60,7 @@ const HAIR := ["#2a1a10", "#121014"]
 func _pick_slots():
 	room.vox.set_tint(62, Color(HAIR[0]))
 	room.vox.set_tint(63, Color(HAIR[1]))
-	hair_slots = [62, 63, 62, 63, 62, room.ZONE_SLOT + 0, room.ZONE_SLOT + 4]
+	hair_slots = [62, 63, 62, 63, 62, 63, 62, 63, 62, room.ZONE_SLOT + 4]
 	for i in range(room.Items.SECTORS.size()):
 		cloth.append(room.ZONE_SLOT + i)
 	cloth.append(room.HALL_SLOT)

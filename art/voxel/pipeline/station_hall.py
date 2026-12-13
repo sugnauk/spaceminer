@@ -22,6 +22,8 @@ Models:
   vx_int_showroom_gate  grand arch into the ship sales hall
   vx_int_lift_floor     glass floor lift with a amber header (between levels)
   vx_int_service_bay    service bay set into a mezzanine facade
+  vx_int_shopfront_low  low open front for the atrium's front row of shops
+  vx_int_floor_plaza/_walk  atrium plaza and walkway floor tiles
   vx_int_food_*         small dishes for the food court displays
   vx_chr_body_sit       seated body for the crowd (same layer box as the
                         other body poses; draw head layers 3 voxels lower)
@@ -89,10 +91,11 @@ def build_holo_globe():
     d = np.sqrt(x ** 2 + y ** 2 + (z - cz) ** 2)
     shell = (d < 7.5) & (d > 6.2)
     band = (np.floor((z - cz + x * 0.4) / 2.0) % 3 == 0)
-    m.g[shell & band] = M["cyan"]
+    m.g[shell & band] = M["cyan_dim"]
     m.g[shell & ~band & ((x + y + z) % 3 == 0)] = M["teal_glow_dim"]
+    m.g[shell & band & ((x + z) % 5 == 0)] = M["cyan"]
     ring = (np.abs(z - cz - x * 0.15) < 0.6) & (np.sqrt(x ** 2 + y ** 2) > 9.0) & (np.sqrt(x ** 2 + y ** 2) < 10.4)
-    m.g[ring & (m.g == 0)] = M["cyan_dim"]
+    m.g[ring & (m.g == 0)] = M["cyan"]
     # beam
     for zz in range(7, 14):
         if zz % 2:
@@ -463,6 +466,25 @@ def build_floor_walk():
     return m
 
 
+def build_shopfront_low():
+    """Low open shopfront for the atrium's front row (seen from behind by
+    the camera, so it stays low): livery posts with amber lamps at both
+    ends, a lit livery sill along the shop's edge, 112 x 12 x 14."""
+    m = V.Model(112, 12, 14)
+    L = KL.Lights()
+    for x0 in (-56, 51):
+        m.box(x0, -2, 0, x0 + 5, 2, 12, "orange")
+        m.box(x0 + 1, -2, 2, x0 + 4, -1, 10, "gunmetal2")
+        m.box(x0, -2, 12, x0 + 5, 2, 14, "gunmetal")
+        L.add(m, x0 + 2.5, -1.5, 13, "lamp_amber")
+    m.box(-51, -1, 0, 51, 1, 2, "gunmetal2")
+    m.box(-51, -2, 1, 51, -1, 2, "orange2")
+    for x in range(-44, 45, 22):
+        L.add(m, x + 0.5, -1.5, 1, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
 MODELS = {
     "vx_int_wayfinder": build_wayfinder,
     "vx_int_holo_globe": build_holo_globe,
@@ -483,6 +505,7 @@ MODELS = {
     "vx_int_food_mug": build_food_mug,
     "vx_int_floor_plaza": build_floor_plaza,
     "vx_int_floor_walk": build_floor_walk,
+    "vx_int_shopfront_low": build_shopfront_low,
 }
 
 
