@@ -89,7 +89,7 @@ var salvage
 var explore
 var merc
 var haul                    # v0.38 loader drones and loose cargo in space
-var boarding                # v0.47 boarding disabled ships on foot (src/careers/boarding.gd)
+var boarding                # v0.48 boarding disabled ships on foot (src/careers/boarding.gd)
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)

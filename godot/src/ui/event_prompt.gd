@@ -33,7 +33,7 @@ var row: HBoxContainer
 var yes_btn: Button
 var no_btn: Button
 var sig := ""
-var src := ""                     # "" a travel event, "boarding" a disabled ship (v0.47)
+var src := ""                     # "" a travel event, "boarding" a disabled ship (v0.48)
 
 func _init(game):
 	g = game
@@ -107,7 +107,7 @@ func _process(_dt: float):
 		return
 	var in_mode: bool = g.get("scenes") != null and g.scenes.in_mode()
 	var p: Dictionary = g.travel_events.prompt() if not in_mode else {}
-	# v0.47: alongside a disabled cargo ship, board it or crack its hold
+	# v0.48: alongside a disabled cargo ship, board it or crack its hold
 	if p.is_empty() and not in_mode and g.get("boarding") != null:
 		p = g.boarding.prompt()
 	src = str(p.get("src", ""))

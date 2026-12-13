@@ -27,7 +27,7 @@ extends Node2D
 ## into your hold. Die here and your gear stays in a body box where you
 ## fell (loadout.gd); come back while the contract is open to recover it.
 ##
-## v0.47 ship mode (mission.ship, src/careers/boarding.gd): a disabled ship
+## v0.48 ship mode (mission.ship, src/careers/boarding.gd): a disabled ship
 ## you docked with. The interior is a grid of compartments sized by the hull
 ## (mission.grid: across x decks), entered aft at the airlock with the bridge
 ## farthest forward. The hold compartments carry the ship's real load as
@@ -126,7 +126,7 @@ var suit_t := 1.0
 var free_later := true            # scenes: we leave from inside our own calls
 var mw := MW                      # map size in tiles (ship mode sizes it by the hull)
 var mh := MH
-var ship_mode := false            # v0.47 boarding a disabled ship
+var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
 var took := {}                    # ship mode: units your robots stowed {item id: n}
@@ -230,7 +230,7 @@ func generate():
 	player.p = exit_p + Vector2(0, T)
 	build()
 
-## v0.47 ship mode: compartments on a grid sized by the hull (mission.grid,
+## v0.48 ship mode: compartments on a grid sized by the hull (mission.grid,
 ## across x decks), every deck the same height, joined along the deck and
 ## deck to deck at alternating ends. The airlock is aft on the first deck,
 ## the bridge is the last compartment on the way through, and the hold is
@@ -935,7 +935,7 @@ func flank_spot(e: Dictionary) -> Vector2:
 	return spot if not blocked(spot, 6.0) else cover_spot(e)
 
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
-	# v0.47: a beaten captain gives up before going down
+	# v0.48: a beaten captain gives up before going down
 	if e.get("captain", false) and not e.get("surrendered", false):
 		var left := float(e.hp) - dmg * cover_mult(e.p, from)
 		if left <= float(e.max_hp) * 0.3:
@@ -1655,7 +1655,7 @@ func bot_arrived(b: Dictionary):
 		if put > 0:
 			g.notify("Loader robot stowed %d %s in your hold" % [put, nm], Color("#56d8ff"))
 			loot_log.append("%d %s" % [put, nm])
-			# v0.47: what comes off a boarded ship leaves its load, and a
+			# v0.48: what comes off a boarded ship leaves its load, and a
 			# heist counts it
 			if ship_mode:
 				took[id] = int(took.get(id, 0)) + put

@@ -337,7 +337,7 @@ func test_heist_contract():
 	g.law.set_wanted(0, 0)
 	g.S.cargo.fill(0)
 
-# ---------------------------------------------------- v0.47 boarding on foot
+# ---------------------------------------------------- v0.48 boarding on foot
 
 ## A disabled cargo ship beside you: an outlaw runner or a lawful hauler.
 func _disabled(cls: String, lawful: bool) -> Dictionary:

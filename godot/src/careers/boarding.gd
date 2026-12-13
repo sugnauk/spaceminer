@@ -1,5 +1,5 @@
 extends RefCounted
-## Boarding disabled ships on foot (v0.47).
+## Boarding disabled ships on foot (v0.48).
 ##
 ## A cargo ship you disable in space (an interdicted hauler, mining team or
 ## bandit runner, a convoy trader) can now be boarded, not only cracked open.
