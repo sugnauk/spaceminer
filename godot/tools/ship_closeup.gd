@@ -1,12 +1,12 @@
 extends SceneTree
 ## Ship close-up review: renders hulls through the game's voxel shader with the
-## hangar's low 65-degree camera, from the rear, rear three-quarter and side,
+## hangar's 55-degree on-foot camera, from the rear, rear three-quarter and side,
 ## once with engines running and once idling as they do when parked.
 ##   godot --path godot -s res://tools/ship_closeup.gd -- out.png name1,name2 [zoom] [deg1,deg2] [run|idle|both]
 ## Angles in degrees (0 = nose right, -90 = rear toward the camera).
 
 const Voxel = preload("res://src/art/voxel.gd")
-const VIEW_DEG := 65.0
+const VIEW_DEG := 55.0
 
 var names: PackedStringArray
 var out := "/tmp/ship_closeup.png"
