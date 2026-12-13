@@ -218,6 +218,39 @@ func surface_offer() -> Dictionary:
 			m.desc = str(td.desc) % [str(site.name), body, fname]
 	return m
 
+## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at
+## once. With a landing site key it is a surface job there ("clear" at a
+## camp or ore field, "rescue" at a crash); with "" it is a bandit-held
+## derelict in orbit of the planet you are at. Returns the contract, or {}
+## when one is already running.
+func tutorial_contract(site_key := "") -> Dictionary:
+	if not active().is_empty():
+		return {}
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var site: Dictionary = g.sites.site(site_key) if site_key != "" and g.get("sites") != null else {}
+	var m: Dictionary
+	if not site.is_empty():
+		var ty := "rescue" if str(site.kind) == "crash" else "clear"
+		var td: Dictionary = SURFACE_TYPES[ty]
+		var foe := str(site.get("foe", "bandit"))
+		if not FOES.has(foe):
+			foe = "bandit"
+		var body: String = g.sites.body_name(site)
+		var fname := str(FOES[foe].name)
+		m = {"id": "g%d" % int(s.seq), "type": ty, "illegal": false, "foe": foe, "tier": 1, "wi": g.sites.planet_of(site),
+			"reward": surface_pay(1, float(td.pay)), "seed": rng.randi(), "site": str(site.name), "site_key": str(site.key),
+			"name": "%s: %s" % [str(td.name), str(site.name)], "tutorial": true}
+		m.desc = str(td.desc) % ([fname, str(site.name), body] if ty == "clear" else [str(site.name), body, fname])
+	else:
+		var name: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
+		m = {"id": "g%d" % int(s.seq), "type": "clear", "illegal": false, "foe": "bandit", "tier": 1, "wi": int(g.S.current),
+			"reward": g.pay.tidy(pay_for(1) * float(TYPES.clear.pay)), "seed": rng.randi(), "site": name,
+			"name": "%s: %s" % [str(TYPES.clear.name), name], "desc": str(TYPES.clear.desc) % str(FOES.bandit.name), "tutorial": true}
+	s.active = m
+	armed = true
+	return m
+
 ## Pay for a surface job: the tier's on-foot minutes plus SURFACE_MINUTES,
 ## at the tier's pay rate, times the job type's multiplier.
 func surface_pay(tier: int, mult := 1.0) -> float:

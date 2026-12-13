@@ -1,9 +1,12 @@
 extends CanvasLayer
-## Guided start (v0.26, issue #99): the opening of a new game. It replaces
-## the old mining tutorial with a "wake up in your base, walk round, launch
-## from your ship's bay" opening that ends with your first combat contract.
+## Guided start (v0.26, issue #99; rebuilt around combat in v0.47): the
+## opening hour of a new game. The game is a career sandbox whose main loop
+## is space and ground combat, so the opening teaches a ship fight, a
+## landing and an on-foot fight, then points at mining, trade, salvage and
+## exploration as other ways to earn.
 ##
-##   base      pick a home base (the chooser in win_menus.gd)
+##   base      pick a home base (Kepler Yard, Glacier Drift or Ember Freeport;
+##             the chooser in win_menus.gd)
 ##   walk      you start on foot beside your ship in its bay: walk
 ##   lift      (v0.28: no lift at home) back to your ship's bay and launch;
 ##             the old lift, when your ship is too big for every bay
@@ -13,8 +16,16 @@ extends CanvasLayer
 ##   contract  take the Drone sweep from the combat ladder
 ##             (g.jobs.offer_first_combat)
 ##   kill      destroy the pirate drone (the waypoint follows it)
+##   land      a ground contract is posted and taken for you at a hostile
+##             landing site in your home system (g.ground.tutorial_contract):
+##             fly to the descent corridor and land
+##   ground    clear the site on foot, walk back to your ship and take off
+##             (with no landing site in the system, the same job is a
+##             bandit-held derelict in orbit: fly to it to board)
 ##   dock      fly home and land on your base's pad
-##   debrief   the pay is in; the mission board's Combat ladder is next
+##   careers   the pay is in; the card names the other careers (mining,
+##             trade, salvage, exploration) with a button into each one's
+##             app, plus Keep fighting (the combat ladder)
 ##   done
 ##
 ## Every step moves on when you actually do the thing (check() looks at the
@@ -26,17 +37,27 @@ extends CanvasLayer
 ##
 ## State: S.guided (store). The default is "done", so saves from before the
 ## guided start never enter it; a new game (or Start fresh) calls start_new().
+## Saves from before v0.47 stopped at "debrief" carry on at "careers".
 
 var g
 var store_key := "guided"
 
-const STEPS := ["base", "walk", "lift", "board", "launch", "fly", "contract", "kill", "dock", "debrief"]
+const STEPS := ["base", "walk", "lift", "board", "launch", "fly", "contract", "kill", "land", "ground", "dock", "careers"]
 const ON_FOOT := ["walk", "lift", "board", "launch"]
 const WALK_D := 150.0           # world units walked in the base
 const FLY_D := 450.0            # world units flown
 const TURN_A := PI              # radians turned in flight
 const BOOST_T := 0.8            # seconds of afterburner
 const DEFAULT_BASE := 0         # base.OPTIONS index picked when you skip
+## Landing site kinds the tutorial's ground fight prefers, best first.
+const SITE_KINDS := ["camp", "crash", "ore"]
+## The other careers on the last card: [id, name, one line, page to open].
+const CAREERS := [
+	["mining", "Mining", "Cut belt rocks with your laser and sell the ore at any station.", "market"],
+	["trade", "Trade", "Buy low, sell high. The best margins run through dangerous space.", "trade"],
+	["salvage", "Salvage", "Cut parts from derelict hulks and wrecks; rescue calls pay too.", "c_salvage"],
+	["explore", "Exploration", "Ping your scanner (%s) for signals, chart new systems, sell the data.", "system"],
+]
 
 var card: PanelContainer
 var head: Label
@@ -51,6 +72,7 @@ var last_face := 0.0
 var track_t := 0.0
 var skip_arm := 0.0             # the skip button wants a second click for this long
 var chooser_t := 0.0
+var career_row: HBoxContainer   # the careers step's buttons
 
 func _init(game):
 	g = game
@@ -60,10 +82,14 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"step": "done", "contract": -1, "pay": 0.0, "rung0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "skipped": false}
+	return {"step": "done", "contract": -1, "pay": 0.0, "rung0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "skipped": false,
+		"site": "", "ground_id": "", "ground0": 0, "ground_pay": 0.0, "career": ""}
 
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
+func store_migrate(s: Dictionary, _from_version: int):
+	# v0.47: the old last step (the debrief) is now the careers card
+	var sec = s.get(store_key, {})
+	if sec is Dictionary and str(sec.get("step", "")) == "debrief":
+		sec.step = "careers"
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -89,6 +115,15 @@ func set_step(k: String):
 	if k == "contract":
 		# the Drone sweep goes on the board at your planet, ready to take
 		g.jobs.offer_first_combat(false)
+	if k == "land":
+		post_ground()
+		if str(s.site) == "":
+			# no landing site here: the on-foot fight is a derelict in orbit
+			s.step = "ground"
+			if not g.ground.active().is_empty() and not g.ground.active().has("site_key"):
+				g.set_waypoint(g.ground.site_pos(g.ground.active()))
+		elif int(g.sites.planet_of(g.sites.site(str(s.site)))) == int(g.S.current):
+			g.set_waypoint(g.landing.corridor(str(g.sites.site(str(s.site)).body)))
 	if k == "dock":
 		var pd := pad()
 		if pd != Vector2.INF:
@@ -124,6 +159,8 @@ func resume():
 				resume()
 			else:
 				g.ui.choose_base()
+		"debrief":
+			set_step("careers")
 		"walk", "lift", "board", "launch":
 			# scenes are not saved: wake up in the base again
 			if int(g.S.current) == g.base.base_wi():
@@ -161,8 +198,8 @@ func finish(skipped := false):
 	if skipped:
 		g.notify("Guided start skipped. Your first fight is waiting: a Drone sweep in the Wristlink's Contracts app (%s)." % key("win_contracts", "J"), Color("#ffd27a"))
 	else:
-		g.notify("Guided start complete. The Combat ladder on the mission board has your next contracts.", Color("#8fe07a"))
-		g.progress.show_banner("TRAINING COMPLETE", "The Combat ladder is open on the mission board", Color("#8fe07a"), 4)
+		g.notify("Guided start complete. The Combat ladder in Contracts has your next fights; mining, trade, salvage and exploration pay too.", Color("#8fe07a"))
+		g.progress.show_banner("TRAINING COMPLETE", "Fight on up the Combat ladder, or try another career", Color("#8fe07a"), 4)
 	refresh_card()
 	g.save_now()
 
@@ -209,6 +246,63 @@ func contract() -> Dictionary:
 
 func booster() -> bool:
 	return float(g.ship.st.get("boost", 1.0)) > 1.0
+
+## Anywhere on foot: the base or a hangar (exchange_dock.gd), or a scene
+## mode such as a planet surface or a boarded derelict.
+func on_foot() -> bool:
+	return scene() != null or (g.scenes != null and g.scenes.in_mode())
+
+## The landing site for the tutorial's ground fight: a hostile site in your
+## home system your ship can land at, preferring SITE_KINDS in order and
+## sites at the planet you are at. "" when the system has none.
+func tutorial_site() -> String:
+	if g.get("sites") == null or g.get("landing") == null:
+		return ""
+	var si: int = g.db.system_of(g.base.base_wi() if g.base.chosen() else int(g.S.current))
+	var best := ""
+	var best_score := -1
+	for st_ in g.sites.sites_in_system(si):
+		var kind := str(st_.get("kind", ""))
+		if not kind in SITE_KINDS or str(st_.get("foe", "")) == "":
+			continue
+		if g.landing.size_lock(st_) != "":
+			continue
+		var score: int = (SITE_KINDS.size() - SITE_KINDS.find(kind)) * 2
+		if int(g.sites.planet_of(st_)) == int(g.S.current):
+			score += 1
+		if score > best_score:
+			best_score = score
+			best = str(st_.key)
+	return best
+
+## Post and take the tutorial's ground contract (a surface job at
+## tutorial_site(), or a derelict in orbit when there is none). A ground
+## contract you already took yourself is used as it is.
+func post_ground():
+	var s := st()
+	s.ground0 = int(g.ground.st().done)
+	var m: Dictionary = g.ground.active()
+	if m.is_empty():
+		m = g.ground.tutorial_contract(tutorial_site())
+	s.ground_id = str(m.get("id", ""))
+	s.ground_pay = float(m.get("reward", 0.0))
+	s.site = str(m.get("site_key", ""))
+
+## The tutorial's ground contract while it is running ({} otherwise).
+func ground_job() -> Dictionary:
+	var m: Dictionary = g.ground.active()
+	if m.is_empty() or str(m.get("id", "")) != str(st().ground_id):
+		return {}
+	return m
+
+func ground_done() -> bool:
+	return int(g.ground.st().done) > int(st().ground0)
+
+func site_name() -> String:
+	var st_: Dictionary = g.sites.site(str(st().site)) if g.get("sites") != null else {}
+	if st_.is_empty():
+		return ""
+	return "%s on %s" % [str(st_.name), g.sites.body_name(st_)]
 
 func flight_done() -> Dictionary:
 	var s := st()
@@ -280,7 +374,7 @@ func check(dt := 0.0):
 				set_step("kill")
 		"kill":
 			if g.ladder.done(0) > int(s.rung0):
-				set_step("debrief" if scene() != null else "dock")
+				set_step("land")
 			elif contract().is_empty():
 				set_step("contract")        # abandoned or failed: post it again
 			else:
@@ -288,10 +382,22 @@ func check(dt := 0.0):
 				if track_t <= 0.0 and in_space():
 					track_t = 1.0
 					g.jobs.track(contract())
+		"land":
+			if ground_done():
+				set_step("dock")
+			elif g.landing.landed():
+				set_step("ground")
+			elif ground_job().is_empty():
+				set_step("land")            # abandoned: post it again
+		"ground":
+			if ground_done():
+				set_step("dock")
+			elif ground_job().is_empty() and not on_foot():
+				set_step("land")            # abandoned, or lost: post it again
 		"dock":
 			if scene() != null:
-				set_step("debrief")
-		"debrief":
+				set_step("careers")
+		"careers":
 			var board_open: bool = (g.wristlink != null and g.wristlink.is_open()) or (g.ui.win.visible and str(g.ui.tab) == "jobs")
 			if board_open:
 				finish()
@@ -312,6 +418,30 @@ func _process(dt: float):
 			g.ui.choose_base()
 	refresh_card()
 	marker.queue_redraw()
+
+## Dev flag --guided <step>: a new game at the default base, jumped to
+## "land" (in space after the drone), "ground" (on foot at the site) or
+## "careers" (back in your base).
+func dev_jump(k: String):
+	if g.ui.modal.visible:
+		g.ui.modal.hide()
+	if not g.base.chosen():
+		g.base.choose(DEFAULT_BASE)
+	st().pay = float(g.ladder.rung_pay(0, 3.0)) if g.ladder.has_method("rung_pay") else 0.0
+	match k:
+		"land", "ground":
+			set_step("land")
+			if k == "ground" and str(st().site) != "":
+				g.S.credits = maxf(float(g.S.credits), 2000.0)
+				var key_ := str(st().site)
+				g.S.current = g.sites.planet_of(g.sites.site(key_))
+				g.landing.touchdown(key_, g.landing.assign_pad(key_))
+		"careers":
+			post_ground()
+			set_step("careers")
+			g.exchange.enter_base()
+		_:
+			set_step(k)
 
 # ------------------------------------------------------------- key names
 
@@ -378,11 +508,35 @@ func objective() -> Array:
 			var wt: String = g.jobs.where_text(o) if not o.is_empty() else ""
 			var fire := "tap FIRE" if g.touch else "hold %s (or the left mouse button)" % key("mine", "SPACE")
 			return [hd, "Destroy the pirate drone: follow the waypoint and %s when it is in range." % fire, ("Target " + wt) if wt != "" else "Your guns fire at the nearest hostile in range."]
+		"land":
+			var sn := site_name()
+			var m := ground_job()
+			var pay := ("  ·  Pays %s CR" % g.fmt(float(m.reward))) if not m.is_empty() else ""
+			var st_: Dictionary = g.sites.site(str(s.site))
+			if not st_.is_empty() and int(g.sites.planet_of(st_)) != int(g.S.current):
+				return [hd, "Now a fight on the ground. Travel to %s, then land at %s." % [str(g.db.planets[int(g.sites.planet_of(st_))].name), sn],
+					"The route is in Contracts (%s): select the job and press Route.%s" % [key("win_contracts", "J"), pay]]
+			return [hd, "Now a fight on the ground. Land at %s: fly into the marked descent corridor and press %s." % [sn, key("land", "L")],
+				"Or press Land and the autopilot flies you there. Over the site, press %s again to auto-land.%s" % [key("land", "L"), pay]]
+		"ground":
+			var m := ground_job()
+			var foe := str(g.ground.FOES.get(str(m.get("foe", "bandit")), g.ground.FOES.bandit).name).to_lower() if not m.is_empty() else "hostiles"
+			var fire := "tap FIRE" if g.touch else "aim with the mouse and click (or %s) to fire, %s to reload" % [key("fire", "F"), key("reload", "R")]
+			if not on_foot():
+				if str(s.site) == "":
+					return [hd, "Now a fight on foot. Fly to the marked derelict and slow down to board it.", "%s have taken it over. Your contract pays %s CR." % [foe.capitalize(), g.fmt(float(s.ground_pay))]]
+				return [hd, "Land at %s to finish the job." % site_name(), "Press %s at the planet to pick the site." % key("land", "L")]
+			return [hd, "Clear out the %s: %s. Stay behind cover." % [foe, fire],
+				"Then walk back to your ship and press %s to take off. The contract pays %s CR." % [use_key(), g.fmt(float(s.ground_pay))]]
 		"dock":
 			return [hd, "Fly home and land on your base's pad to dock.", "Slow down over the green landing pad. %s flies you home." % key("return", "R")]
-		"debrief":
-			return ["TRAINING COMPLETE", "Contract paid: +%s CR. You're ready." % g.fmt(float(s.pay)),
-				"More fights wait on the Combat ladder in Contracts > Space board: %s, or the Wristlink %s." % [key("win_contracts", "J"), key("wristlink", "TAB")]]
+		"careers":
+			var paid := float(s.pay) + float(s.ground_pay)
+			var lines: Array = []
+			for c in CAREERS:
+				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "8") if str(c[2]).contains("%s") else str(c[2])])
+			return ["TRAINING COMPLETE", "Two contracts paid: +%s CR. Fighting is the main road, but not the only one." % g.fmt(paid),
+				"\n".join(lines) + "\nMore fights wait on the Combat ladder in Contracts (%s)." % key("win_contracts", "J")]
 	return [hd, "", ""]
 
 func offer_pay() -> float:
@@ -430,6 +584,15 @@ func build_card():
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.custom_minimum_size.x = 520
 	v.add_child(sub)
+	career_row = HBoxContainer.new()
+	career_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	career_row.add_theme_constant_override("separation", 8)
+	v.add_child(career_row)
+	for c in CAREERS:
+		var id := str(c[0])
+		var cb := _button(str(c[1]), func(): pick_career(id))
+		cb.tooltip_text = str(c[2]) % key("ping", "8") if str(c[2]).contains("%s") else str(c[2])
+		career_row.add_child(cb)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
@@ -449,16 +612,45 @@ func _button(t: String, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	return b
 
-## The card's own button: take the contract, or close the debrief.
+## The card's own button: take the contract, head for the landing site, or
+## (on the careers card) keep fighting.
 func _act():
 	match step():
 		"contract":
 			if g.jobs.offer_first_combat(true).is_empty():
 				g.notify("Your mission list is full: finish or drop a mission first", Color("#ff6b4a"))
-		"debrief":
-			finish()
+		"land":
+			if str(st().site) != "":
+				g.landing.choose(str(st().site))
+		"careers":
+			pick_career("combat")
 	check()
 	g.audio.play("tick", Vector2.ZERO)
+
+## The careers card: open the app that starts that career and finish.
+## "combat" opens the Combat ladder on the space board.
+func pick_career(id: String):
+	st().career = id
+	var page := "jobs"
+	for c in CAREERS:
+		if str(c[0]) == id:
+			page = str(c[3])
+	finish()
+	if g.wristlink != null and g.wristlink.can_open():
+		g.wristlink.open(page)
+
+## Label of the card's own button for a step ("" hides it).
+func act_text(k: String) -> String:
+	match k:
+		"contract":
+			return "Take contract"
+		"land":
+			var st_: Dictionary = g.sites.site(str(st().site)) if g.get("sites") != null else {}
+			if not st_.is_empty() and int(g.sites.planet_of(st_)) == int(g.S.current):
+				return "Land"
+		"careers":
+			return "Keep fighting"
+	return ""
 
 ## Skip needs a second click, so a stray click never ends the tutorial.
 func _skip_pressed():
@@ -502,16 +694,17 @@ func refresh_card():
 	sub.text = str(o[2])
 	sub.visible = sub.text != ""
 	var k := step()
-	act_btn.visible = k == "contract" or k == "debrief"
-	act_btn.text = "Take contract" if k == "contract" else "Got it"
-	skip_btn.visible = k != "debrief"
+	act_btn.text = act_text(k)
+	act_btn.visible = act_btn.text != ""
+	career_row.visible = k == "careers"
+	skip_btn.visible = k != "careers"
 	# on foot the card sits at the top (the scenes prompt at the bottom); in
 	# space just above the command bar, like the old objective line
 	var vs := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
 	card.reset_size()
 	var w: float = card.get_combined_minimum_size().x
 	var h: float = card.get_combined_minimum_size().y
-	var y := 58.0 if scene() != null or g.touch else vs.y - 112.0 - h
+	var y := 58.0 if on_foot() or g.touch else vs.y - 112.0 - h
 	card.position = Vector2(roundf((vs.x - w) * 0.5), y)
 
 # ------------------------------------------------------------- marker

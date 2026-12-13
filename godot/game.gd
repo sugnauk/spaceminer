@@ -590,6 +590,9 @@ func _ready():
 			var pk: String = ["satchel", "fieldpack", "mule"][personal.suit_class()]
 			personal.grant("pack", pk)
 			personal.wear("pack", pk)
+		if args[i] == "--guided" and i + 1 < args.size():
+			# dev: jump the guided start to a step, for renders (land, ground, careers)
+			guided.dev_jump.call_deferred(args[i + 1])
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
