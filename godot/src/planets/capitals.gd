@@ -26,6 +26,7 @@ extends RefCounted
 ## module, the site map and contracts see them like any other site.
 
 const HQ_DISCOUNT := 0.15
+const Wilds := preload("res://src/planets/wilds.gd")
 
 ## Hand-named capitals of the home cluster, by capital planet.
 const HOME_CITIES := {
@@ -66,7 +67,7 @@ const STYLE_MATS := {
 }
 
 var g
-var makes                       # LocalMakes: outpost workshops (v0.54)
+var makes                       # LocalMakes: outpost workshops (v0.55)
 var cache := {}                 # galaxy key -> Array of city sites
 var by_key := {}
 
@@ -106,7 +107,7 @@ func city_name(si: int) -> String:
 	var base := str(p.name).split(" ")[0]
 	return CITY_FORMS[(si * 3 + int(p.get("seed", 0))) % CITY_FORMS.size()] % base
 
-## v0.54 outposts: every other planet that isn't a gas giant has a small
+## v0.55 outposts: every other planet that isn't a gas giant has a small
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
 ## hulls, fuel, a terminal, an ore buyer and a trading post of four counters
 ## (food, armour, guns, a few ship parts) with short shelves (OUTPOST_SHELF).
@@ -126,9 +127,12 @@ func sites() -> Array:
 	var out: Array = []
 	by_key = {}
 	var taken := {}
+	var wild := {}
 	for s0 in g.db.data.get("SITES", []):
 		if str(s0.kind) in ["lz", "outpost", "city"]:
 			taken[str(s0.body)] = true
+		else:
+			wild[str(s0.body)] = true
 	for si in range(g.db.systems.size()):
 		var s := _city(si)
 		out.append(s)
@@ -142,6 +146,16 @@ func sites() -> Array:
 			var o := _outpost(si, wi)
 			out.append(o)
 			by_key[str(o.key)] = o
+	# v0.57: wild landing and mission sites on every world but the gas giants
+	for si in range(g.db.systems.size()):
+		var sy2: Dictionary = g.db.systems[si]
+		for wi in range(int(sy2.first), int(sy2.first) + int(sy2.count)):
+			var p2: Dictionary = g.db.planets[wi]
+			if str(p2.type) == "gas" or wild.has(planet_key(str(p2.name))):
+				continue
+			for w in Wilds.for_planet(g, si, wi, ground(str(p2.type))):
+				out.append(w)
+				by_key[str(w.key)] = w
 	cache = {key: out}
 	return out
 
