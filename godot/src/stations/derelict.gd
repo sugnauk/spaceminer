@@ -1233,6 +1233,12 @@ func gen_cargo():
 	var used := {}
 	for k in range(n):
 		var ri := cr.randi() % rooms.size()
+		# a roll on the start room or a used one moves to the next free room
+		# (it used to be dropped, so a site could come with no cargo at all)
+		for step in range(rooms.size()):
+			if ri != start_room and not used.has(ri):
+				break
+			ri = (ri + 1) % rooms.size()
 		if ri == start_room or used.has(ri):
 			continue
 		used[ri] = true
