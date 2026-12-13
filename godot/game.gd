@@ -126,6 +126,7 @@ var factions
 var combat
 var combat_view
 var discoveries             # seeded points of interest round each ring
+var mlog                    # v0.47 mission record per type (src/careers/mission_log.gd)
 var jobs                    # job board: hauling, bounty and salvage jobs
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
@@ -336,7 +337,10 @@ func _ready():
 	stores.register(contracts_app)
 	codex.connect_bus()
 	discoveries = Discoveries.new(self)
+	mlog = preload("res://src/careers/mission_log.gd").new(self)
+	stores.register(mlog)
 	jobs = Jobs.new(self)
+	jobs.connect_bus()
 	pay = preload("res://src/careers/payscale.gd").new(self)
 	ladder = preload("res://src/careers/ladder.gd").new(self)
 	stores.register(ladder)

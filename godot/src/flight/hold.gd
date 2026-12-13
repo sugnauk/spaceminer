@@ -132,7 +132,7 @@ func lots() -> Array:
 			if int(mh[k]) > 0:
 				out.append({"id": "goods:" + str(k), "units": int(mh[k])})
 		for j in g.merchant.st().jobs:
-			if int(j.get("n", 0)) > 0:
+			if int(j.get("n", 0)) > 0 and str(j.get("twist", "")) != "smuggle":
 				out.append({"id": "job:" + str(j.get("id", 0)), "units": int(j.n)})
 	if g.get("contraband") != null:
 		var ch: Dictionary = g.contraband.st().hold

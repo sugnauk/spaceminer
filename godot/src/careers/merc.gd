@@ -184,6 +184,8 @@ func accept(id: int) -> bool:
 			j.got = 0
 			a.mark = int(j.id)
 		g.bus.emit_event("contract", {"id": "merc:%d" % id, "kind": str(j.kind), "state": "accepted"})
+		if g.get("mlog") != null:
+			g.mlog.note("merc:" + str(j.kind), "taken")
 		g.notify("Contract accepted: %s" % describe(j), Color("#8fe07a"))
 		return true
 	return false
@@ -212,6 +214,8 @@ func blurb(j: Dictionary) -> String:
 func finish(j: Dictionary, ok: bool, why := ""):
 	st().jobs.erase(j)
 	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": "convoy" if j.has("route") else str(j.kind), "state": "done" if ok else "failed"})
+	if g.get("mlog") != null:
+		g.mlog.note("merc:" + str(j.kind), "done" if ok else "failed")
 	if g.get("traffic") != null and j.has("target"):
 		var a: Dictionary = g.traffic.agent(int(j.target))
 		if not a.is_empty():
@@ -232,6 +236,8 @@ func finish(j: Dictionary, ok: bool, why := ""):
 		g.notify("Contract complete: +%s CR" % g.fmt(float(j.pay)), Color("#8fe07a"))
 	else:
 		g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
+		if str(j.kind) == "escort" and g.get("merchant") != null:
+			g.merchant.raid_shortage(g.db.system_of(int(j.wi)))
 
 # ------------------------------------------------------------------- escort
 

@@ -378,6 +378,9 @@ func trip(r: Dictionary, convoy := false) -> Dictionary:
 		else:
 			g.notify(msg, Color("#ff4a3a"))
 		g.audio.play("explode", Vector2.ZERO)
+		# v0.47: the port that lost the load runs short
+		if g.get("merchant") != null and g.universe.has_station(int(r.to)):
+			g.merchant.raid_shortage(g.db.system_of(int(r.to)))
 	r.last = "%s %d for %s CR, +%d %s%s" % ["Convoy sold" if convoy else "Sold", int(out.sold), g.fmt(credits), got, g.ftech.GOODS[fac].name, ", %d stolen" % stolen if stolen > 0 else ""]
 	return out
 

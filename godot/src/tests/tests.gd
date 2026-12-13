@@ -54,6 +54,9 @@ func run():
 		suites = [test_galaxy_stage6]
 	if "--jobs-only" in OS.get_cmdline_user_args():
 		suites = [test_contracts, test_jobs]
+	var missions_only := "--missions-only" in OS.get_cmdline_user_args()
+	if missions_only:
+		suites = []
 	if "--perf-only" in OS.get_cmdline_user_args():
 		suites = [test_perf]
 	if "--suits-only" in OS.get_cmdline_user_args():
@@ -90,29 +93,33 @@ func run():
 		for s in rework.suites():
 			if s.get_method() == only:
 				s.call()
-	for s in (rework.suites() if not only_old and not suits_only and not planets_only else []):
+	for s in (rework.suites() if not only_old and not suits_only and not planets_only and not missions_only else []):
 		fresh()
 		s.call()
 	var dip = preload("res://src/tests/tests_diplomacy.gd").new(self)   # held so its callables stay valid
-	for s in (dip.suites() if not rework_only and not only_old else []):
+	for s in (dip.suites() if not rework_only and not only_old and not missions_only else []):
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
 		s.call()
 	var suit = preload("res://src/tests/tests_suits.gd").new(self)    # v0.35 suits and loot
-	for s in (suit.suites() if not only_old and not planets_only else []):
+	for s in (suit.suites() if not only_old and not planets_only and not missions_only else []):
 		fresh()
 		s.call()
 	var raids = preload("res://src/tests/tests_raids.gd").new(self)    # v0.38 cargo raids in space
-	for s in (raids.suites() if not only_old and not planets_only else []):
+	for s in (raids.suites() if not only_old and not planets_only and not missions_only else []):
 		fresh()
 		s.call()
 	var pl = preload("res://src/tests/tests_planets.gd").new(self)    # v0.48 capital planets and cities
-	for s in (pl.suites() if not only_old else []):
+	for s in (pl.suites() if not only_old and not missions_only else []):
+		fresh()
+		s.call()
+	var mis = preload("res://src/tests/tests_missions.gd").new(self)    # v0.47 every mission type, start to finish
+	for s in (mis.suites() if not only_old and not planets_only else []):
 		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
-	for s in (uit.suites() if not rework_only and not only_old else []):
+	for s in (uit.suites() if not rework_only and not only_old and not missions_only else []):
 		fresh()
 		s.call()
 	var ms := Time.get_ticks_msec() - t0

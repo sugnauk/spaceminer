@@ -14,6 +14,15 @@ extends RefCounted
 ##   prospect  chart a signal on a charted planet (a discovery point)
 ##   combat    the combat ladder (ladder.gd): a raider group camps on a rim;
 ##             done when the whole group is gone
+##   convoy    (v0.47) escort a line of freighters from the station to the
+##             jump point on the rim. Raider waves come for them on the way;
+##             enough of them must get through. They wait while you're away.
+##   blockade  (v0.47) run relief supplies through a cordon of Clan or Vharr
+##             ships ringing a besieged outpost. Ships that spot you turn on
+##             you; dock at the outpost to finish. Losing your ship fails it.
+## Mining under fire (v0.47): once you're past the starter ship (or on a
+## Priority or Elite job), cutting a prize rock draws pirate waves. They
+## jam your mining laser while they're close and go after your drones.
 ## Old kinds (deliver, clear, build) stay as they were. Every mission has a
 ## tier (Standard, Priority, Elite) that scales pay and danger; higher tiers
 ## unlock with the poster's reputation. Nothing here takes hold space and
@@ -22,7 +31,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const TIER_NAMES := ["Standard", "Priority", "Elite"]
@@ -35,17 +44,46 @@ const PRIZE_UNITS := [24, 45, 80]
 const SALVAGE_TIME := [12.0, 18.0, 25.0]
 const RESPAWN := 45.0          # a lost prize rock or target returns after this
 const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clearance", "build": "Expansion",
-	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat"}
-const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
+	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
+	"convoy": "Convoy escort", "blockade": "Blockade run"}
+const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
-const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0}
+const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 7.0, "blockade": 6.0}
+## v0.47 convoys and blockades
+const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
+const CONVOY_WAIT := 800.0     # the convoy only moves with you this close
+const CONVOY_SPEED := 0.35     # times a frigate's speed
+const CONVOY_CARGO := ["medical supplies", "reactor coolant", "machine parts", "hydroponic food", "hull plating"]
+const CORDON_CLS := [["fighter", "fighter", "corvette"], ["fighter", "corvette", "gunship"], ["corvette", "gunship", "destroyer"]]
+const CORDON_R := 520.0        # the cordon rings the outpost this far out
+const CORDON_SEE := 430.0      # a cordon ship spots you this close (times your signature)
+const DOCK_R := 130.0          # slow down this close to the outpost to dock
+const BLOCKADE_RISK := 1.35    # blockade runs pay for the risk
+## v0.47 mining under fire
+const HARASS_AT := [5.0, 30.0, 55.0]   # seconds of cutting before each wave
+const HARASS_JAM := 420.0      # a pirate this close jams your mining laser
+const JAM_MULT := 0.55         # mining damage while jammed
+const DRONE_KO := 20.0         # seconds a pirate knocks a drone out for
 ## Progression rank (payscale.gd) each board tier needs on top of reputation.
 const TIER_RANK := [0, 1, 2]
 const RAIDER_NAMES := ["Kesh-Talon", "Vor Nightcoil", "Ixa the Hollow", "Grex-Nine", "Sable Maw", "Thrask", "Ul-Venna", "Coil Seventeen", "Morrow Fang", "Zhet Ashwing"]
 
+var drone_marks := {}           # harasser id -> the drone it's after (runtime)
+
 func _init(game):
 	g = game
+
+func connect_bus():
+	g.bus.ship_destroyed.connect(_on_destroyed)
+
+## Mission record key (mission_log.gd) for a board mission.
+func log_key(o: Dictionary) -> String:
+	return "space:" + str(o.get("kind", ""))
+
+func record(o: Dictionary, what: String):
+	if g.get("mlog") != null:
+		g.mlog.note(log_key(o), what)
 
 # ---------------------------------------------------------------- tiers
 
@@ -108,6 +146,8 @@ func category(o: Dictionary) -> String:
 			return "jumpers"
 		"combat":
 			return "combat"
+		"convoy", "blockade":
+			return "escort"
 	return "field"
 
 # ---------------------------------------------------------------- generation
@@ -279,6 +319,28 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			reward.credits = g.pay.job_pay(tier, MINUTES.prospect * travel_mult(wi))
 			reward.rp = round(15.0 * (g.db.rank(wi) + 1.0) * tm)
 			o.text = "Prospect a %s%s" % [str(g.discoveries.KINDS[pick[1].kind].name).to_lower(), (" at " + place(wi)) if wi != cur else ""]
+		"convoy":
+			var n := 2 + mini(tier, 2)
+			o.n = n
+			o.need = [1, 2, 2][tier]
+			o.site = rim_pos(wi)
+			o.waves = 1 + tier
+			o.wave = 0
+			o.got = 0
+			o.spawned = false
+			o.cargo = CONVOY_CARGO[randi() % CONVOY_CARGO.size()]
+			reward.credits = g.pay.job_pay(tier, MINUTES.convoy * travel_mult(wi))
+			reward.rp = round(12.0 * (rk + 1.0) * tm)
+			o.text = "Escort a %d-ship convoy of %s across %s (%d must get through)" % [n, o.cargo, place(wi), int(o.need)]
+		"blockade":
+			o.site = rim_pos(wi)
+			o.foe = "vharr" if randf() < 0.5 else "rust"
+			o.cordon = 3 + 2 * tier
+			o.spawned = false
+			o.spotted = false
+			reward.credits = g.pay.tidy(g.pay.job_pay(tier, MINUTES.blockade * travel_mult(wi)) * BLOCKADE_RISK)
+			reward.rp = round(14.0 * (rk + 1.0) * tm)
+			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "Clan", place(wi)]
 		_:
 			return false
 	reward.items = merge_items(reward.items, craft_reward(tier, top))
@@ -313,6 +375,14 @@ func progress_of(o: Dictionary) -> float:
 			if int(o.get("ship_id", -1)) < 0:
 				return 0.0
 			return clampf(1.0 - float(group(o).size()) / float(n), 0.0, 1.0)
+		"convoy":
+			if not o.get("spawned", false):
+				return 0.0
+			return clampf((float(o.got) + convoy_progress(o) * convoy(o).size()) / float(o.n), 0.0, 1.0)
+		"blockade":
+			if not o.get("spawned", false):
+				return 0.0
+			return clampf(1.0 - g.S.player.distance_to(o.site) / maxf(1.0, (o.site as Vector2).length()), 0.0, 0.95)
 	return 0.0
 
 ## Loose chunks of one ore kind drifting on a world (not yet scooped up).
@@ -384,6 +454,13 @@ func target(o: Dictionary) -> Dictionary:
 						best = x
 				return {"planet": wi, "p": best.p, "label": "RAIDERS: %d LEFT" % left.size()}
 			return {"planet": wi, "p": o.site, "label": "RAIDER CAMP: " + str(o.get("target", "")).to_upper()}
+		"convoy":
+			var ships := convoy(o)
+			if ships.is_empty():
+				return {"planet": wi, "p": CONVOY_START, "label": "CONVOY: FORMING UP"}
+			return {"planet": wi, "p": convoy_centre(ships), "label": "CONVOY: %d/%d SHIPS" % [ships.size() + int(o.got), int(o.n)]}
+		"blockade":
+			return {"planet": wi, "p": o.site, "label": "BESIEGED OUTPOST"}
 	return {}
 
 ## Short "where" text for the tracker and the board.
@@ -422,7 +499,7 @@ func on_abandon(o: Dictionary):
 	if not s.is_empty():
 		g.S.worlds[wi].warships.erase(s)
 	for x in g.S.worlds[wi].get("warships", []).duplicate():
-		if int(x.get("guard", -1)) == int(o.id):
+		if int(x.get("guard", -1)) == int(o.id) or int(x.get("cjob", -1)) == int(o.id) or int(x.get("harass", -1)) == int(o.id):
 			g.S.worlds[wi].warships.erase(x)
 	var r := prize_rock(o)
 	if not r.is_empty():
@@ -440,6 +517,12 @@ func spawn(o: Dictionary):
 		"combat":
 			if int(o.get("ship_id", -1)) < 0:
 				spawn_raiders(o)
+		"convoy":
+			if not o.get("spawned", false):
+				spawn_convoy(o)
+		"blockade":
+			if not o.get("spawned", false):
+				spawn_cordon(o)
 
 func spawn_prize(o: Dictionary):
 	var wi := int(o.planet)
@@ -531,7 +614,13 @@ func on_drone_lost():
 	pass
 
 func fail(o: Dictionary, why: String):
+	if not g.S.contracts.active.has(o):
+		return
+	record(o, "failed")
+	on_abandon(o)
 	g.S.contracts.active.erase(o)
+	if str(o.kind) == "convoy" and g.get("merchant") != null:
+		g.merchant.raid_shortage(g.db.system_of(int(o.planet)))   # the goods never arrived
 	var fac := str(o.faction)
 	var rp = g.get("reputation")
 	if rp != null and rp.known(fac):
@@ -589,6 +678,239 @@ func step(wi: int, pos: Vector2, dt: float):
 					if float(o.wait) >= RESPAWN or int(o.get("ship_id", -1)) < 0:
 						o.wait = 0.0
 						spawn_jumper(o)
+			"convoy":
+				if int(o.planet) == wi:
+					step_convoy(o, wi, dt)
+			"blockade":
+				if int(o.planet) == wi:
+					step_blockade(o, wi, pos)
+		if str(o.kind) == "extract" and int(o.planet) == wi and g.S.contracts.active.has(o):
+			step_harass(o, wi, dt)
+	if not drone_marks.is_empty() or harassing(wi):
+		step_harassers(wi, dt)
+
+# ------------------------------------------------------- convoys (v0.47)
+
+## Freighters of a convoy mission still under way.
+func convoy(o: Dictionary) -> Array:
+	var out: Array = []
+	var wi := int(o.get("planet", -1))
+	if not world_ok(wi):
+		return out
+	for x in g.S.worlds[wi].get("warships", []):
+		if int(x.get("cjob", -1)) == int(o.id):
+			out.append(x)
+	return out
+
+func convoy_centre(ships: Array) -> Vector2:
+	var c := Vector2.ZERO
+	for x in ships:
+		c += x.p
+	return c / maxf(1.0, ships.size())
+
+## How far along the route the convoy's lead ship is (0-1).
+func convoy_progress(o: Dictionary) -> float:
+	var ships := convoy(o)
+	var total: float = CONVOY_START.distance_to(o.site)
+	var best := 0.0
+	for x in ships:
+		best = maxf(best, 1.0 - x.p.distance_to(o.site) / maxf(1.0, total))
+	return clampf(best, 0.0, 1.0)
+
+func spawn_convoy(o: Dictionary):
+	var wi := int(o.planet)
+	var n := int(o.n)
+	for k in range(n):
+		var x: Dictionary = g.combat.spawn(wi, "concord", "frigate", CONVOY_START + Vector2(k * 50.0 - (n - 1) * 25.0, 20.0 * (k % 2)))
+		x.scripted = true
+		x.convoy = true
+		x.cjob = int(o.id)
+		x.dest = o.site
+	o.spawned = true
+	if wi == int(g.S.current) and not g.smoke:
+		g.notify("Convoy formed up off the station: stay close and it moves", Color("#8fe07a"))
+
+func spawn_convoy_wave(o: Dictionary, ships: Array):
+	var wi := int(o.planet)
+	o.wave = int(o.wave) + 1
+	var c := convoy_centre(ships)
+	var ahead: Vector2 = (o.site - c).normalized()
+	var tier := int(o.get("tier", 0))
+	for k in range(2 + tier):
+		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
+		var p: Vector2 = c + ahead.rotated(randf_range(-1.2, 1.2)) * randf_range(550.0, 750.0)
+		var r: Dictionary = g.combat.spawn(wi, "rust", cls, p)
+		r.aggro = true
+		r.guard = int(o.id)
+		r.home = p
+		r.prey = int(ships[randi() % ships.size()].id)
+	if wi == int(g.S.current):
+		g.combat.alert("Raiders closing on the convoy (wave %d of %d)" % [int(o.wave), int(o.waves)], Color("#ff6a5a"))
+
+func step_convoy(o: Dictionary, wi: int, dt: float):
+	if not o.get("spawned", false):
+		spawn_convoy(o)
+		return
+	var w: Dictionary = g.S.worlds[wi]
+	var ships := convoy(o)
+	if not ships.is_empty():
+		var with_you: bool = g.S.player.distance_to(convoy_centre(ships)) < CONVOY_WAIT
+		for x in ships:
+			if with_you and not x.get("disabled", false):
+				g.combat.fly(x, o.site, dt, CONVOY_SPEED)
+			if x.p.distance_to(o.site) < 60.0:
+				w.warships.erase(x)
+				o.got = int(o.got) + 1
+		ships = convoy(o)
+		if not ships.is_empty() and int(o.wave) < int(o.waves) and convoy_progress(o) >= float(int(o.wave) + 1) / float(int(o.waves) + 1):
+			spawn_convoy_wave(o, ships)
+	if convoy(o).is_empty():
+		if int(o.got) >= int(o.need):
+			g.economy.complete(o)
+		else:
+			fail(o, "only %d of %d freighters got through" % [int(o.got), int(o.n)] if int(o.got) > 0 else "the convoy was destroyed")
+
+# ------------------------------------------------------ blockades (v0.47)
+
+func cordon(o: Dictionary) -> Array:
+	var out: Array = []
+	var wi := int(o.get("planet", -1))
+	if not world_ok(wi):
+		return out
+	for x in g.S.worlds[wi].get("warships", []):
+		if int(x.get("guard", -1)) == int(o.id):
+			out.append(x)
+	return out
+
+func spawn_cordon(o: Dictionary):
+	var wi := int(o.planet)
+	var n := int(o.cordon)
+	var tier := clampi(int(o.get("tier", 0)), 0, 2)
+	var face: float = (o.site as Vector2).angle() + PI    # the side facing the station
+	for k in range(n):
+		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
+		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
+		var x: Dictionary = g.combat.spawn(wi, str(o.foe), CORDON_CLS[tier][k % 3], p)
+		x.home = p
+		x.guard = int(o.id)
+		x.cordon = true
+	o.spawned = true
+	if wi == int(g.S.current) and not g.smoke:
+		g.notify("The blockade is up round the outpost. Slip through or fight through", Color("#ffb347"))
+
+func step_blockade(o: Dictionary, wi: int, pos: Vector2):
+	if not o.get("spawned", false):
+		spawn_cordon(o)
+		return
+	var see: float = CORDON_SEE * (g.pilot.signature() if g.get("pilot") != null else 1.0)
+	for x in cordon(o):
+		if not x.get("aggro", false) and x.p.distance_to(pos) < see:
+			x.aggro = true
+			if not o.get("spotted", false):
+				o.spotted = true
+				g.combat.alert("Spotted by the blockade: they're coming for you", Color("#ff6a5a"))
+			for y in cordon(o):
+				if y.p.distance_to(x.p) < 500.0:
+					y.aggro = true
+	if pos.distance_to(o.site) < DOCK_R and (g.S.velocity as Vector2).length() < 220.0 and not g.combat.flag_down():
+		g.economy.complete(o)
+
+## Losing your ship loses the relief cargo of a blockade run.
+func _on_destroyed(info: Dictionary):
+	if str(info.get("who", "")) != "player":
+		return
+	for o in g.S.contracts.active.duplicate():
+		if str(o.get("kind", "")) == "blockade" and o.get("spawned", false):
+			fail(o, "the relief cargo went down with your ship")
+
+# ---------------------------------------------- mining under fire (v0.47)
+
+## Does cutting this prize rock draw pirates? Priority and Elite jobs
+## always; Standard ones once you fly something past the starter.
+func harass_on(o: Dictionary) -> bool:
+	return int(o.get("tier", 0)) >= 1 or g.pay.rank() >= 1
+
+func step_harass(o: Dictionary, wi: int, dt: float):
+	if not harass_on(o):
+		return
+	var r := prize_rock(o)
+	if r.is_empty() or not g.ship.firing or int(g.ship.target_id) != int(r.id):
+		return
+	o.cut = float(o.get("cut", 0.0)) + dt
+	var waves := mini(HARASS_AT.size(), 1 + int(o.get("tier", 0)))
+	if int(o.get("hwave", 0)) < waves and float(o.cut) >= float(HARASS_AT[int(o.get("hwave", 0))]):
+		spawn_harass(o, wi, r)
+
+func spawn_harass(o: Dictionary, wi: int, r: Dictionary):
+	o.hwave = int(o.get("hwave", 0)) + 1
+	var tier := int(o.get("tier", 0))
+	var from: Vector2 = (r.p as Vector2) + Vector2.from_angle(randf() * TAU) * 750.0
+	for k in range(1 + tier + (1 if g.pay.rank() >= 3 else 0)):
+		var x: Dictionary = g.combat.spawn(wi, "rust", ["fighter", "gunship", "fighter", "corvette"][k % 4], from + Vector2(40.0 * k, 25.0 * (k % 2)))
+		x.aggro = true
+		x.harass = int(o.id)
+		x.home = r.p
+		x.hcd = 4.0 + 3.0 * k
+	if wi == int(g.S.current):
+		g.combat.alert("Pirates homing on your mining laser: they'll jam it and hit your drones", Color("#ff6a5a"))
+
+func harassing(wi: int) -> bool:
+	for x in g.S.worlds[wi].get("warships", []):
+		if x.has("harass"):
+			return true
+	return false
+
+## Harassers break off now and then to knock out a mining drone near the
+## cut; the rest of the time they fight you like any raider.
+func step_harassers(wi: int, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	for x in w.get("warships", []):
+		if not x.has("harass") or x.get("disabled", false):
+			continue
+		var id := int(x.id)
+		if drone_marks.has(id):
+			var u: Dictionary = drone_marks[id]
+			if not w.get("units", []).has(u) or float(u.get("disabled", 0.0)) > 0.0:
+				drone_marks.erase(id)
+				x.scripted = false
+				continue
+			if g.combat.fly(x, u.p, dt, 1.1) or x.p.distance_to(u.p) < 50.0:
+				u.disabled = DRONE_KO
+				drone_marks.erase(id)
+				x.scripted = false
+				x.hcd = 12.0
+				if wi == int(g.S.current):
+					g.notify("Pirates knocked out one of your mining drones", Color("#ff8a4a"))
+			continue
+		x.hcd = float(x.get("hcd", 6.0)) - dt
+		if float(x.hcd) > 0.0:
+			continue
+		x.hcd = 6.0
+		var best: Dictionary = {}
+		var bd := 900.0
+		for u in w.get("units", []):
+			if float(u.get("transit", 0.0)) > 0.0 or float(u.get("disabled", 0.0)) > 0.0:
+				continue
+			var d: float = u.p.distance_to(x.p)
+			if d < bd:
+				bd = d
+				best = u
+		if not best.is_empty():
+			drone_marks[id] = best
+			x.scripted = true
+	for id in drone_marks.keys():
+		if g.combat.find(w, int(id)).is_empty():
+			drone_marks.erase(id)
+
+## Your mining laser's damage multiplier: pirates close by jam it.
+func laser_jam() -> float:
+	var wi := int(g.S.current)
+	if not world_ok(wi):
+		return 1.0
+	for x in g.S.worlds[wi].get("warships", []):
+		if x.has("harass") and not x.get("disabled", false) and x.p.distance_to(g.S.player) < HARASS_JAM:
+			return JAM_MULT
+	return 1.0
 
 # ---------------------------------------------------------------- drawing
 
@@ -618,6 +940,11 @@ func draw(d, wi: int):
 					var a2: float = j * PI / 2 + PI / 4
 					ci.draw_line(p + Vector2.from_angle(a2) * (rad + 4.0), p + Vector2.from_angle(a2) * (rad + 14.0 * k + 6.0), col, 2.0 * k)
 				d.label(p + Vector2(0, -rad - 16.0 * k), str(t.label), col, 12)
+				continue
+			"blockade":
+				var pulse2 := 0.5 + 0.5 * sin(g.time * 2.5)
+				ci.draw_arc(p, DOCK_R, 0, TAU, 48, Color(col, 0.35 + 0.3 * pulse2), 2.0 * k)
+				d.label(p + Vector2(0, -DOCK_R - 12.0 * k), str(t.label), col, 12)
 				continue
 			"salvage":
 				var voxel: bool = g.vworld != null and g.vworld.layer.has_sprite(g.combat_view.salvage_model(o))

@@ -19,6 +19,14 @@ extends RefCounted
 ##  * Cargo insurance: 6% of the hold's value; if you die, 80% is refunded.
 ##  * Warehouses: store freight at any station (500 units each).
 ##  * Automated routes are the freighter routes in trade.gd.
+##  * v0.47 trading through risk, not spreadsheets: stations in lawless and
+##    frontier space pay a risk premium (RISK_PREMIUM) and safe core
+##    stations pay less, so the best margins run through hostile space.
+##    Carrying freight out there draws pirate interdictions. Raided convoys
+##    and blockades cause sharp shortages (EVENTS "raided" and "siege") you
+##    can rush to fill. Two new cargo twists: blockade (the drop is in
+##    contested space and raiders wait in force) and smuggle (the whole load
+##    is contraband: get it past the scans or lose the job).
 ##
 ## State: S.merchant (store).
 
@@ -43,19 +51,29 @@ const WAREHOUSE := 500
 const INSURE_RATE := 0.06
 const INSURE_REFUND := 0.8
 const OFFERS := 4
-const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden"]
-const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7}
+const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden", "blockade", "smuggle"]
+const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7, "blockade": 2.1, "smuggle": 2.4}
 const TWIST_TEXT := {"": "", "rush": "RUSH: deliver within the time limit", "fragile": "FRAGILE: hull damage cuts the pay",
-	"ambush": "Reports of raiders near the drop", "hidden": "No questions asked: don't get scanned"}
+	"ambush": "Reports of raiders near the drop", "hidden": "No questions asked: don't get scanned",
+	"blockade": "BLOCKADE: the drop is under siege, raiders wait in force", "smuggle": "SMUGGLING: the whole load is contraband. Scanned means lost"}
+## v0.47 risk premium on what stations pay, by the system's security.
+const RISK_PREMIUM := {"core": 0.9, "frontier": 1.2, "outer": 1.5}
+const SMUGGLE_GOODS := ["starsalt", "driftmoss", "burnrush"]
+## Pirates interdict freight haulers outside core space: average seconds
+## between attempts while your hold is full, and the shortest gap.
+const INTERDICT_EVERY := {"frontier": 300.0, "outer": 150.0}
+const INTERDICT_GAP := 120.0
 const RUSH_TIME := 420.0
 const HAUL_MIN := 1.5             # minutes to load and dock, before the jumps
 const HAUL_HOP := 2.0             # minutes per jump
-const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25}
+const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25, "raided": 2.0, "siege": 2.2}
+const EVENT_NAMES := {"raided": "Convoy raided", "siege": "Under siege"}
 
 var rng := RandomNumberGenerator.new()
 var market_cache := {}            # si -> {produces: [], consumes: []}
 var tick := 0.0
 var docked_si := -1
+var interdict_cd := 60.0
 
 func _init(game):
 	g = game
@@ -63,6 +81,7 @@ func _init(game):
 
 func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
+	g.bus.scanned.connect(_on_scanned)
 
 # ------------------------------------------------------------------ store
 
@@ -134,7 +153,11 @@ func sell_price(si: int, k: String) -> float:
 		return 0.0
 	var dem := float(market(si).demand.get(k, 0.0))
 	var sat := clampf(1.0 - dem / 600.0, 0.55, 1.0)
-	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * sat * event_mult(si, k) * 10.0) / 10.0
+	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * sat * event_mult(si, k) * risk_premium(si) * 10.0) / 10.0
+
+## What danger adds to a station's buying price (v0.47).
+func risk_premium(si: int) -> float:
+	return float(RISK_PREMIUM.get(g.universe.security(si), 1.0))
 
 # ------------------------------------------------------------------ docking
 
@@ -169,7 +192,8 @@ func used() -> int:
 	for k in st().hold:
 		n += int(st().hold[k])
 	for j in st().jobs:
-		n += int(j.n)
+		if str(j.get("twist", "")) != "smuggle":
+			n += int(j.n)      # a smuggled load rides in the contraband holds
 	return n
 
 func room() -> int:
@@ -229,6 +253,44 @@ func hold_value() -> float:
 	for k in st().hold:
 		v += float(GOODS[k].price) * int(st().hold[k])
 	return v
+
+## Value of the freight you're hauling: the hold plus contract loads.
+func freight_value() -> float:
+	var v := hold_value()
+	for j in st().jobs:
+		if GOODS.has(str(j.res)):
+			v += float(GOODS[j.res].price) * int(j.n)
+	return v
+
+## v0.47 shortages from raids and sieges: a station that needs one of its
+## goods badly, for a while. Called by convoy and escort failures, trade
+## route raids and now and then by the event timer in contested space.
+func raid_shortage(si: int, kind := "raided") -> Dictionary:
+	if si < 0 or si >= g.db.systems.size():
+		return {}
+	var pr := profile(si)
+	var k: String = pr.consumes[rng.randi() % pr.consumes.size()]
+	var e := {"kind": kind, "res": k, "until": float(g.S.play_time) + rng.randf_range(480.0, 780.0)}
+	st().events[str(si)] = e
+	if not g.smoke:
+		g.notify("%s: %s pays %d%% over for %s. Get there first" % [str(EVENT_NAMES.get(kind, kind)), g.universe.station_name(si), roundi((float(EVENTS[kind]) - 1.0) * 100.0), goods_name(k)], Color("#ffe08a"))
+	return e
+
+## Pirates go for haulers outside core space (v0.47).
+func step_interdict(dt: float):
+	interdict_cd -= dt
+	if interdict_cd > 0.0 or docked() or g.get("pilot") == null:
+		return
+	if g.law.in_prison() or g.scenes.in_mode():
+		return
+	var sec: String = g.universe.security_of_planet(int(g.S.current))
+	if not INTERDICT_EVERY.has(sec) or freight_value() < 400.0:
+		return
+	var every: float = float(INTERDICT_EVERY[sec]) / clampf(freight_value() / 4000.0, 0.5, 2.0)
+	if rng.randf() < dt / every:
+		interdict_cd = INTERDICT_GAP
+		g.pilot.ambush_t = 3.0
+		g.combat.alert("Pirates have your freight on scan: interdiction incoming", Color("#ff6a5a"))
 
 ## Insure what is in the hold right now.
 func insure() -> bool:
@@ -311,8 +373,18 @@ func make_offer(from_si: int, to_si: int) -> Dictionary:
 	var n := rng.randi_range(8, maxi(30, int(hold_cap() * 0.6)))
 	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
 	var tw: String = TWISTS[rng.randi() % TWISTS.size()]
+	# a blockade needs a drop in contested space; smuggling a lawful one
+	if tw == "blockade" and g.universe.security(to_si) == "core":
+		tw = "ambush"
+	if tw == "smuggle":
+		if not g.universe.lawful(to_si):
+			tw = "hidden"
+		else:
+			k = SMUGGLE_GOODS[rng.randi() % SMUGGLE_GOODS.size()]
+			n = rng.randi_range(6, 16)
 	var run: float = g.pay.rate(g.pay.flying_rank()) * (HAUL_MIN + HAUL_HOP * hops)
-	var pay: float = g.pay.tidy((run + n * float(GOODS[k].price) * 0.35) * float(TWIST_PAY[tw]))
+	var unit: float = float(GOODS[k].price) if GOODS.has(k) else float(g.contraband.GOODS[k].price) * 0.25
+	var pay: float = g.pay.tidy((run + n * unit * 0.35) * float(TWIST_PAY[tw]))
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops}
@@ -324,7 +396,11 @@ func accept(id: int) -> bool:
 	var list: Array = offers(si)
 	for o in list:
 		if int(o.id) == id:
-			if room() < int(o.n):
+			if str(o.twist) == "smuggle":
+				if smuggle_room() < int(o.n):
+					g.notify("Nowhere to stow %d units of contraband" % int(o.n), Color("#ff8a4a"))
+					return false
+			elif room() < int(o.n):
 				g.notify("Not enough room in your freight hold", Color("#ff8a4a"))
 				return false
 			list.erase(o)
@@ -335,10 +411,55 @@ func accept(id: int) -> bool:
 			st().jobs.append(j)
 			if str(j.twist) == "hidden":
 				g.contraband.add("starsalt", 4)
+			if str(j.twist) == "smuggle":
+				g.contraband.add(str(j.res), int(j.n))
 			g.bus.emit_event("contract", {"id": "haul:%d" % id, "kind": "haul", "state": "accepted"})
-			g.notify("Contract accepted: %d %s to %s" % [int(j.n), str(GOODS[j.res].name), g.universe.station_name(int(j.to))], Color("#8fe07a"))
+			_log(j, "taken")
+			g.notify("Contract accepted: %d %s to %s" % [int(j.n), goods_name(str(j.res)), g.universe.station_name(int(j.to))], Color("#8fe07a"))
 			return true
 	return false
+
+## Mission record (mission_log.gd): one type per twist.
+func _log(j: Dictionary, what: String):
+	if g.get("mlog") != null:
+		g.mlog.note("cargo:" + (str(j.get("twist", "")) if str(j.get("twist", "")) != "" else "plain"), what)
+
+## Name of a contract's goods (smuggled loads are contraband).
+func goods_name(k: String) -> String:
+	if GOODS.has(k):
+		return str(GOODS[k].name)
+	if g.get("contraband") != null and g.contraband.GOODS.has(k):
+		return str(g.contraband.GOODS[k].name)
+	return k
+
+## Room left for a smuggled load: the contraband holds.
+func smuggle_room() -> int:
+	var c = g.contraband
+	return c.hidden_hold_room() + maxi(0, c.compartment_cap() - c.count("hidden")) + maxi(0, c.HOLD - c.count("hold"))
+
+## Units of one contraband good still aboard, in any hold.
+func contra_have(k: String) -> int:
+	var cs: Dictionary = g.contraband.st()
+	return int(cs.ghost.get(k, 0)) + int(cs.hidden.get(k, 0)) + int(cs.hold.get(k, 0))
+
+## Hand over a smuggled load: hidden hold first, then compartment, then hold.
+func contra_take(k: String, n: int):
+	var cs: Dictionary = g.contraband.st()
+	for where in ["ghost", "hidden", "hold"]:
+		var have := int(cs[where].get(k, 0))
+		var t := mini(have, n)
+		if t > 0:
+			cs[where][k] = have - t
+			if int(cs[where][k]) <= 0:
+				cs[where].erase(k)
+			n -= t
+
+## A scan that finds a smuggled load ends the job.
+func _on_scanned(info: Dictionary):
+	var found: Dictionary = info.get("found", {})
+	for j in st().jobs.duplicate():
+		if str(j.get("twist", "")) == "smuggle" and int(found.get(str(j.res), 0)) > 0:
+			fail(j, "the load was found and confiscated")
 
 func time_left(j: Dictionary) -> float:
 	if str(j.twist) != "rush":
@@ -355,6 +476,7 @@ func payout(j: Dictionary) -> float:
 func fail(j: Dictionary, why: String):
 	st().jobs.erase(j)
 	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed"})
+	_log(j, "failed")
 	g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
 
 func step_jobs():
@@ -369,16 +491,24 @@ func step_jobs():
 		if hp < float(j.hull0):
 			j.dmg = float(j.dmg) + float(j.hull0) - hp
 		j.hull0 = hp
-		if str(j.twist) == "ambush" and not j.get("sprung", false) and int(g.S.current) == g.universe.station_planet(int(j.to)) and not at:
+		if str(j.twist) in ["ambush", "blockade"] and not j.get("sprung", false) and int(g.S.current) == g.universe.station_planet(int(j.to)) and not at:
 			j.sprung = true
 			g.pilot.ambush_t = 2.0
+			if str(j.twist) == "blockade":
+				g.pilot.spring_ambush(int(g.S.current))      # a second pack holds the line
 		if at and int(j.to) == si:
+			if str(j.twist) == "smuggle":
+				if contra_have(str(j.res)) < int(j.n):
+					fail(j, "the load is gone")
+					continue
+				contra_take(str(j.res), int(j.n))
 			var pay := payout(j)
 			g.earn(pay)
 			st().jobs.erase(j)
 			st().delivered = int(st().delivered) + 1
+			_log(j, "done")
 			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done", "hidden": str(j.twist) == "hidden"})
-			g.notify("Delivered %d %s: +%s CR" % [int(j.n), str(GOODS[j.res].name), g.fmt(pay)], Color("#8fe07a"))
+			g.notify("Delivered %d %s: +%s CR" % [int(j.n), goods_name(str(j.res)), g.fmt(pay)], Color("#8fe07a"))
 
 # ------------------------------------------------------------------- death
 
@@ -423,7 +553,9 @@ func step(dt: float):
 		var open := destinations(-1)
 		if not open.is_empty():
 			var si: int = open[rng.randi() % open.size()]
-			var kinds: Array = EVENTS.keys()
+			var kinds: Array = ["shortage", "glut", "strike", "festival"]
+			if g.universe.security(si) != "core":
+				kinds.append_array(["raided", "siege"])
 			var kind: String = kinds[rng.randi() % kinds.size()]
 			var pr := profile(si)
 			var pool: Array = pr.consumes if kind != "glut" else pr.produces
@@ -438,13 +570,14 @@ func step(dt: float):
 				s.offers.erase(str(si))
 	else:
 		docked_si = -1
+	step_interdict(dt1)
 	step_jobs()
 
 func event_text(si: int) -> String:
 	var e: Dictionary = st().events.get(str(si), {})
 	if e.is_empty():
 		return ""
-	return "%s: %s" % [str(e.kind).capitalize(), str(GOODS[e.res].name)]
+	return "%s: %s" % [str(EVENT_NAMES.get(str(e.kind), str(e.kind).capitalize())), str(GOODS[e.res].name)]
 
 func hud_text() -> String:
 	var n := used()
