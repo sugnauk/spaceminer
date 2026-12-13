@@ -17,7 +17,8 @@ var g # main game node
 ## slowly past the station, so every arc of it comes round in time.
 const RING_SCALE := 3.0      # ring centre-line radius / planet "radius" from content
 const RING_WIDTH := 0.9      # band width / planet radius
-const BASE_GAP := 110.0      # clear space between the station and the inner edge
+const BASE_GAP := 300.0      # clear space between the station and the inner edge (110 before v0.23)
+const OLD_BASE_GAP := 110.0
 const RING_DIR := -0.5 * PI  # direction from the station to the planet: straight up,
                               # so the station sits at the bottom of the ring, in front
                               # of the planet in the zoomed-out orbital view
@@ -82,13 +83,63 @@ func roll_type(rng: RandomNumberGenerator, list: Array) -> int:
 			return int(t)
 	return int(list[0])
 
+## Belt type per planet (v0.23): how thick its asteroid belt is. About one
+## planet in six has none at all; the starting worlds and the prison yard
+## always have a normal belt or better.
+const BELTS := {"none": 0.0, "sparse": 0.45, "normal": 1.0, "rich": 1.25, "dense": 1.7}
+const BELT_NAMES := {"none": "No belt", "sparse": "Sparse belt", "normal": "Asteroid belt", "rich": "Rich belt", "dense": "Dense belt"}
+
+func belt(pi: int) -> String:
+	var p: Dictionary = g.db.planets[pi]
+	var h := posmod(int(p.get("seed", pi)) * 7919 + pi * 104729, 100)
+	var kind := "normal"
+	if h < 16:
+		kind = "none"
+	elif h < 36:
+		kind = "sparse"
+	elif h < 74:
+		kind = "normal"
+	elif h < 90:
+		kind = "rich"
+	else:
+		kind = "dense"
+	if kind in ["none", "sparse"] and protected(pi):
+		kind = "normal"
+	return kind
+
+## Worlds that must keep a belt: the first planet of each starting system,
+## the prison yard, planets with formations or dense rings.
+func protected(pi: int) -> bool:
+	var p: Dictionary = g.db.planets[pi]
+	if pi == 0 or p.env.has("dense") or int(p.env.get("formations", 0)) > 0:
+		return true
+	var si: int = g.db.system_of(pi)
+	for o in g.base.OPTIONS:
+		if int(o.si) == si:
+			var first := -1
+			for j in range(g.db.planets.size()):
+				if g.db.system_of(j) == si:
+					first = j
+					break
+			if first == pi:
+				return true
+	if g.get("law") != null and pi == g.universe.station_planet(g.law.PRISON_SYSTEM):
+		return true
+	return false
+
+func belt_name(pi: int) -> String:
+	return BELT_NAMES[belt(pi)]
+
 func gen_world(pi: int) -> Dictionary:
 	var p: Dictionary = g.db.planets[pi]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(p.seed)
 	var w := {"rocks": [], "ore": [], "units": [], "structures": [], "done": false, "next_id": 0, "initial": 0, "planet": pi, "time": 0.0, "demand": []}
-	var count := int(float(p.count) * COUNT_SCALE)
+	var bk := belt(pi)
+	var count := int(float(p.count) * COUNT_SCALE * float(BELTS[bk]))
 	var dense: bool = p.env.has("dense")
+	if bk == "none":
+		w["no_belt"] = true
 	var ring_g := ring(pi)
 	var c: Vector2 = ring_g.c
 	var rin: float = ring_g["in"]
@@ -111,7 +162,7 @@ func gen_world(pi: int) -> Dictionary:
 		var amount := roundi(size / 3.0 + 4) * (2 if dense else 1)
 		if p.env.has("hard"):
 			amount = roundi(amount * 1.2)
-		add_rock(w, pos, size, t, sec, amount, pi, rng, rng.randf() < 0.045)
+		add_rock(w, pos, size, t, sec, amount, pi, rng, rng.randf() < (0.08 if bk == "rich" else 0.045))
 	# abandoned industrial territory: a collapsed company stripped part of the belt
 	var dep := float(p.get("depleted", 0.0))
 	if dep > 0.0:
@@ -119,7 +170,7 @@ func gen_world(pi: int) -> Dictionary:
 			if rng.randf() < dep:
 				w.rocks.remove_at(j)
 	# unique formations: peaceful boss encounters
-	var nform := 1 + int(p.env.get("formations", 0))
+	var nform := 0 if bk == "none" else 1 + int(p.env.get("formations", 0))
 	for f in range(nform):
 		var ang := rng.randf() * TAU
 		var fsize := 80.0 + minf(80.0, pi * 3.5) + rng.randf() * 20.0

@@ -16,6 +16,8 @@ var header: PanelContainer
 var credits: Label
 var hint: HBoxContainer
 var zone_lbls: Array = []
+var lift_lbls: Array = []
+var lift_arrow: Label
 var shown = null
 var nope_t := 0.0
 var card_styles := {}
@@ -43,7 +45,11 @@ func _init(game, r):
 	top.add_child(Style.icon_rect("exchange", 2, Style.EXCHANGE))
 	top.add_child(UI.title_lbl(str(room.opts.get("label", "TRADE EXCHANGE")).to_upper(), 16, Color.WHITE))
 	hb.add_child(top)
-	hb.add_child(UI.lbl(str(room.opts.get("sub", "Neutral trade concourse")), 8, UI.C_DIM))
+	var cu: Dictionary = room.items.culture()
+	var sub_t := str(room.opts.get("sub", "Neutral trade concourse"))
+	if not cu.is_empty():
+		sub_t = "%s · %s" % [str(cu.name), "CAPITAL SHOPPING DISTRICT" if bool(cu.capital) else "station high street"]
+	hb.add_child(UI.lbl(sub_t, 8, UI.C_DIM))
 	credits = UI.title_lbl("", 16, UI.C_GOLD)
 	hb.add_child(credits)
 	add_child(header)
@@ -51,21 +57,23 @@ func _init(game, r):
 	hint = HBoxContainer.new()
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_constant_override("separation", 6)
-	for part in [["WASD", "walk"], ["E", "buy at a display"], ["Gate", "upper deck, west, to leave"]]:
+	for part in [["WASD", "walk"], ["E", "buy or use"], ["LIFT", "west end of each street, down to the hangar"]]:
 		hint.add_child(key_chip(part[0], Style.NEON))
 		hint.add_child(UI.lbl(part[1] + "   ", 8, UI.C_DIM))
 	hint.position = Vector2(18, 0)
 	add_child(hint)
 	# neon brand signs over each shop bay
-	for z in Items.ZONES:
+	for zi in range(Items.ZONES.size()):
+		var z: Dictionary = Items.ZONES[zi]
+		var zl: Color = Items.livery(zi)
 		var sign := PanelContainer.new()
-		sign.add_theme_stylebox_override("panel", Style.glass(Color(0.03, 0.05, 0.08, 0.55), Color(0.02, 0.03, 0.05, 0.7), z.livery.lightened(0.25), Color(0, 0, 0, 0), 0, 8.0, 3))
+		sign.add_theme_stylebox_override("panel", Style.glass(Color(0.03, 0.05, 0.08, 0.55), Color(0.02, 0.03, 0.05, 0.7), zl.lightened(0.25), Color(0, 0, 0, 0), 0, 8.0, 3))
 		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l := VBoxContainer.new()
 		l.add_theme_constant_override("separation", 0)
-		var nm: Label = UI.lbl(z.name, 16, z.livery.lightened(0.45))
+		var nm: Label = UI.lbl(z.name, 16, zl.lightened(0.45))
 		nm.add_theme_font_override("font", UI.ui_caps)
-		glow(nm, z.livery)
+		glow(nm, zl)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_child(nm)
 		var sub: Label = UI.lbl(z.sub, 8, UI.C_TEXT)
@@ -74,6 +82,23 @@ func _init(game, r):
 		sign.add_child(l)
 		add_child(sign)
 		zone_lbls.append(sign)
+	# big lift signs: the way back to the hangar, impossible to miss
+	for _lp in room.LIFTS:
+		var ls := PanelContainer.new()
+		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8), Color(0.01, 0.05, 0.08, 0.9), Style.NEON, Style.NEON, 10, 8.0, 3))
+		ls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ll: Label = UI.lbl("▼ LIFT TO HANGAR", 16, Style.NEON.lightened(0.5))
+		ll.add_theme_font_override("font", UI.ui_caps)
+		glow(ll, Style.NEON, 8)
+		ls.add_child(ll)
+		add_child(ls)
+		lift_lbls.append(ls)
+	# arrow at the screen edge pointing to the nearest lift when it's off screen
+	lift_arrow = UI.lbl("◀ LIFT", 16, Style.NEON.lightened(0.5))
+	lift_arrow.add_theme_font_override("font", UI.ui_caps)
+	glow(lift_arrow, Style.NEON, 8)
+	lift_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(lift_arrow)
 	card = PanelContainer.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card_box = VBoxContainer.new()
@@ -99,7 +124,7 @@ func key_chip(k: String, col: Color) -> Label:
 ## The card for a brand, tinted in its livery (cached per zone).
 func zone_style(z: int) -> StyleBox:
 	if not card_styles.has(z):
-		var c: Color = Items.ZONES[z].livery
+		var c: Color = Items.livery(z)
 		card_styles[z] = Style.glass(Color(0.05, 0.08, 0.12, 0.97), Color(0.02, 0.03, 0.05, 0.98), c.lightened(0.15), c.lightened(0.2), 13, 10.0)
 	return card_styles[z]
 
@@ -124,11 +149,31 @@ func refresh():
 	nope_t = maxf(0.0, nope_t - dt)
 	credits.text = g.fmt(float(g.S.credits)) + " CR"
 	hint.position.y = get_viewport_rect().size.y - 30
+	var vs := get_viewport_rect().size
+	var scr := Rect2(Vector2(-200, -100), vs + Vector2(400, 200))
 	for i in range(zone_lbls.size()):
 		var tag: Array = room.zone_tag(i)
 		var sp: Vector2 = room.to_screen(tag[0], tag[1])
 		var l: Control = zone_lbls[i]
+		l.visible = scr.has_point(sp)
 		l.position = sp - Vector2(l.size.x * 0.5, l.size.y)
+	var any_lift := false
+	var pulse := 0.75 + 0.25 * sin(room.t * 4.0)
+	for i in range(lift_lbls.size()):
+		var lp: Vector2 = room.LIFTS[i] * room.T
+		var sp2: Vector2 = room.to_screen(lp, room.floor_z(lp) + 64.0)
+		var l2: Control = lift_lbls[i]
+		l2.visible = scr.has_point(sp2)
+		l2.modulate.a = pulse
+		any_lift = any_lift or Rect2(Vector2.ZERO, vs).has_point(sp2)
+		l2.position = sp2 - Vector2(l2.size.x * 0.5, l2.size.y)
+	lift_arrow.visible = not any_lift
+	if lift_arrow.visible:
+		var tgt: Vector2 = room.to_screen(room.nearest_lift(), 0.0)
+		var left: bool = tgt.x < vs.x * 0.5
+		lift_arrow.text = "◀ LIFT" if left else "LIFT ▶"
+		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 90.0, vs.y - 60.0))
+		lift_arrow.modulate.a = pulse
 	var n = room.near
 	if n == null:
 		card.visible = false
@@ -142,37 +187,27 @@ func refresh():
 		style = zone_style(int(n.zone))
 	card.add_theme_stylebox_override("panel", style)
 	var key := ""
-	if n is String:
+	if n is String or str(n.get("kind", "")) == "lift":
 		key = "door"
 	else:
-		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(room.hero.cat) if room.hero != null else "")
+		key = str(n.item) + str(n.info) + str(g.S.credits) 
 	if key != str(shown):
 		shown = key
 		for c in card_box.get_children():
 			c.queue_free()
-		if n is Dictionary and n.get("browse", false):
-			var hero = room.hero
-			var stock: Array = room.items.stock("yard")
-			var cz: Color = Items.ZONES[2].livery
-			var h: Label = UI.lbl("SHIP CATALOGUE", 8, cz.lightened(0.45))
-			h.add_theme_font_override("font", UI.ui_caps)
-			card_box.add_child(h)
-			if hero != null and not stock.is_empty():
-				card_box.add_child(UI.title_lbl(str(room.items.info(hero.item).name).to_upper(), 16, Color.WHITE))
-				card_box.add_child(UI.lbl("%d of %d on the pad" % [int(hero.cat) + 1, stock.size()], 8, UI.C_DIM))
-			card_box.add_child(hbox_of([key_chip("E", cz), UI.lbl("Show the next hull", 8, UI.C_TEXT)]))
-		elif n is String:
-			var h2: Label = UI.lbl("DOCK GATE", 8, Style.EXCHANGE.lightened(0.4))
+		if key == "door":
+			var h2: Label = UI.lbl("LIFT TO HANGAR", 8, Style.EXCHANGE.lightened(0.4))
 			h2.add_theme_font_override("font", UI.ui_caps)
 			card_box.add_child(h2)
 			card_box.add_child(hbox_of([key_chip("E", Style.EXCHANGE), UI.lbl("Return to your ship", 8, UI.C_TEXT)]))
 		else:
 			var inf: Dictionary = room.items.info(n.item)
 			var z: Dictionary = Items.ZONES[int(n.zone)]
-			var col: Color = z.livery.lightened(0.15)
-			var brand: Label = UI.lbl(z.name, 8, z.livery.lightened(0.45))
+			var zl2: Color = Items.livery(int(n.zone))
+			var col: Color = zl2.lightened(0.15)
+			var brand: Label = UI.lbl(z.name, 8, zl2.lightened(0.45))
 			brand.add_theme_font_override("font", UI.ui_caps)
-			glow(brand, z.livery, 4)
+			glow(brand, zl2, 4)
 			card_box.add_child(brand)
 			card_box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
 			card_box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, 250))
@@ -187,8 +222,9 @@ func refresh():
 				var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
 				card_box.add_child(buy_strip("[E]  %s  ·  %s" % [str(inf.verb).to_upper(), price], col, true))
 	var at: Vector2
-	if n is String:
-		at = room.to_screen(room.door, room.DECK_Z + 30.0)
+	if key == "door":
+		var dp: Vector2 = n.p if n is Dictionary else room.door
+		at = room.to_screen(dp, room.floor_z(dp) + 40.0)
 	else:
 		at = room.to_screen(n.p, room.floor_z(n.p) + 26.0)
 	card.reset_size()

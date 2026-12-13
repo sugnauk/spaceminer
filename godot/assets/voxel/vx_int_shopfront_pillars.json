@@ -1,0 +1,26 @@
+{
+ "name": "vx_int_shopfront_pillars",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 14,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -60.75,
+    2.25
+   ],
+   [
+    0.75,
+    2.25
+   ],
+   [
+    60.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

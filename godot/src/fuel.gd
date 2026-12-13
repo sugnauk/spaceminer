@@ -2,7 +2,7 @@
 ## and the paid rescue tug, and the refuelling drone (tanker) behaviour.
 extends RefCounted
 
-const DOCK_R := 90.0          # refuel within this distance of the station
+const DOCK_R := 200.0         # refuel within this distance of the station (its hull is solid)
 const REFUEL_RATE := 60.0     # fuel per second at the station
 const TUG_SPEED := 650.0
 const TOW_SPEED := 380.0
@@ -38,11 +38,14 @@ func pump_dist() -> float:
 
 func at_station() -> bool:
 	var pm := pump()
+	if str(pm.key) == "none":
+		return false
 	# the pumps reach as far as the ore drop zone, so unloading always tops you up
-	return g.S.player.distance_to(pm.p) < (DOCK_R if str(pm.key) == "hub" else DEPOT_R) or g.industry.in_drop_zone(pm, g.S.player)
+	return g.S.player.distance_to(pm.p) < (DOCK_R if str(pm.key) == "hub" or str(pm.key) == "station" else DEPOT_R) or g.industry.in_drop_zone(pm, g.S.player)
 
 func pump_rate() -> float:
-	return REFUEL_RATE if str(pump().key) == "hub" else REFUEL_RATE * 0.5
+	var k := str(pump().key)
+	return REFUEL_RATE if k == "hub" or k == "station" else REFUEL_RATE * 0.5
 
 func stranded() -> bool:
 	return float(g.S.fuel) <= 0.0 and not at_station() and rescue.is_empty()

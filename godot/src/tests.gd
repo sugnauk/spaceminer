@@ -128,6 +128,9 @@ func test_generation():
 	for wi in range(g.S.worlds.size()):
 		g.rocks.ensure(wi)
 		var w: Dictionary = g.S.worlds[wi]
+		if g.rocks.belt(wi) == "none":
+			ok(w.rocks.is_empty() and w.get("no_belt", false), "world %d has no belt" % wi)
+			continue
 		ok(w.rocks.size() > 10, "world %d has asteroids" % wi)
 		ok(int(w.initial) == g.rocks.remaining(w), "world %d initial matches remaining" % wi)
 		var forms := 0
@@ -139,8 +142,8 @@ func test_generation():
 		ok(forms >= 1, "world %d has a formation" % wi)
 	ok(shapes.size() * sizes.size() >= 30, "30+ asteroid variants (%d shapes x %d sizes)" % [shapes.size(), sizes.size()])
 	# determinism: same seed, same belt
-	var a: Dictionary = g.rocks.gen_world(3)
-	var b: Dictionary = g.rocks.gen_world(3)
+	var a: Dictionary = g.rocks.gen_world(belted(3))
+	var b: Dictionary = g.rocks.gen_world(belted(3))
 	ok(a.rocks.size() == b.rocks.size() and a.rocks[5].p == b.rocks[5].p, "generation is deterministic")
 
 # ------------------------------------------------------------------ orbit
@@ -181,9 +184,10 @@ func test_orbit():
 	var om := 18.0 * sqrt(1150.0 / float(rg["in"])) / float(rg["in"])
 	ok(TAU / om > 1200.0 and TAU / om < 3600.0, "ring revolution near the station takes %.0f min" % (TAU / om / 60.0))
 	# unreached planets are stubs until unlocked, then generate
-	ok(g.S.worlds[3].get("stub", false) and g.rocks.clearance(3) == 0.0, "unreached planets are stubs at 0%")
-	g.travel(3)
-	ok(not g.S.worlds[3].get("stub", false) and g.S.worlds[3].rocks.size() > 0, "a planet's ring generates when it is reached")
+	var wb := belted(3)
+	ok(g.S.worlds[wb].get("stub", false) and g.rocks.clearance(wb) == 0.0, "unreached planets are stubs at 0%")
+	g.travel(wb)
+	ok(not g.S.worlds[wb].get("stub", false) and g.S.worlds[wb].rocks.size() > 0, "a planet's ring generates when it is reached")
 	g.travel(0)
 	# relocation turns the belt: ore conserved, a rich arc brought to the station
 	fresh()
@@ -371,7 +375,7 @@ func test_fuel():
 		ship.fly(Vector2(1, 0), dt)
 		g.fuel.step(dt)
 		t += dt
-	ok(g.fuel.rescue.is_empty() and Vector2(S.player).length() < 90.0, "the tug tows the ship home (%.1f s)" % t)
+	ok(g.fuel.rescue.is_empty() and Vector2(S.player).length() < g.fuel.DOCK_R, "the tug tows the ship home (%.1f s)" % t)
 	ok(is_equal_approx(float(S.fuel), float(ship.st.fuel_cap)), "the tank is refilled after a tow")
 	S.fuel = 0.0
 	S.player = Vector2(700, 0)
@@ -553,6 +557,10 @@ func test_layout_v6():
 		orig.append(Vector2(r.p))
 	var s: Dictionary = g.S.duplicate(true)
 	var d: float = g.rocks.OLD_RING_DIR - g.rocks.RING_DIR
+	var unshift: Vector2 = Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.BASE_GAP - g.rocks.OLD_BASE_GAP)
+	for q in s.worlds:
+		for r in q.rocks:
+			r.p = r.p + unshift      # undo the v8 move of the belt
 	g.saver.rotate_layout(s, d)          # what a v5 save looked like
 	s.fleets[0].sector = 3
 	s.version = 5
@@ -915,16 +923,35 @@ func test_ship():
 	g.S.hull_id = 0
 	g.ship.compute()
 
+## The first planet from `from` on that has an asteroid belt.
+func belted(from: int) -> int:
+	for i in range(from, g.db.planets.size()):
+		if g.rocks.belt(i) != "none":
+			return i
+	return 0
+
 # ------------------------------------------------------------------ units
 
 func test_units():
 	var w: Dictionary = g.world()
 	var before: int = g.rocks.remaining(w)
+	# parked at the base, vehicles don't mine on their own (v0.23)
+	var parked: Dictionary = g.fleet.new_unit(0, Vector2(100, 0))
+	w.units.append(parked)
+	for i in range(30):
+		g.fleet.step_world(0, 0.1, false)
+	ok(g.fleet.parked(parked) and parked.state == "parked" and int(parked.tid) < 0 and g.rocks.remaining(w) == before, "parked vehicles wait at the base and mine nothing")
+	w.units.erase(parked)
+	# brought along as your wing, they mine and haul
+	var wing := func(k: int, p: Vector2):
+		var u: Dictionary = g.fleet.new_unit(k, p, 0, true)
+		u.hired = true
+		w.units.append(u)
 	for i in range(6):
-		w.units.append(g.fleet.new_unit(0, Vector2(100 + i * 10, 0)))
-	w.units.append(g.fleet.new_unit(1, Vector2(0, 100)))
-	w.units.append(g.fleet.new_unit(2, Vector2(0, -100)))
-	w.units.append(g.fleet.new_unit(3, Vector2(-100, 0)))
+		wing.call(0, Vector2(100 + i * 10, 0))
+	wing.call(1, Vector2(0, 100))
+	wing.call(2, Vector2(0, -100))
+	wing.call(3, Vector2(-100, 0))
 	var robot_attached := false
 	for i in range(240):
 		g.fleet.step_world(0, 0.1, false)
@@ -1583,7 +1610,7 @@ func test_exchange():
 	ok(not ex.can_buy(), "no buying away from an exchange")
 	var adv: Array = ex.advice()
 	ok(not adv.is_empty() and adv.size() <= 6 and str(adv[0].title) != "" and str(adv[0].shop) != "", "the buyer's guide has advice")
-	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.spots(0)[0]) < 1.0, "a buy button routes the autopilot to the exchange")
+	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.entry_of(ex.spots(0)[0])) < 1.0, "a buy button routes the autopilot to the exchange")
 	ok(ex.dock() and ex.inside() and ex.in_hangar() and not ex.can_buy(), "docking lands you in a hangar bay; no shopping there")
 	var hg = ex.node
 	ok(hg.bay >= 0 and hg.bay < hg.BAYS and hg.traffic.size() == hg.BAYS - 1, "the hangar has several bays and the others hold traffic")
@@ -1591,9 +1618,10 @@ func test_exchange():
 	ok(ex.to_concourse() and ex.inside() and not ex.in_hangar() and ex.can_buy(), "the hangar lift takes you up to the concourse, where buying works")
 	var room = ex.node
 	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
-	var yard_door: bool = room.player.p.distance_to(room.shop_entry(2)) < 1.0
+	var yard_door: bool = room.player.p.distance_to(room.shop_entry(room.Items.zone_index("yard"))) < 1.0
 	ok(yard_door, "an auto-routed pilot walks in at the shop they wanted")
 	ok(not room.white and room.sk("vx_int_floor_dark") == "vx_int_floor_dark", "the home exchange is the dark showroom")
+	test_high_street(room)
 	var up: Dictionary = {}
 	for d in room.displays:
 		if d.item.kind == "upgrade" and d.item.key == "cargo":
@@ -1614,13 +1642,54 @@ func test_exchange():
 	ok(ex.launch_done() and not ex.inside(), "launching from the bay unloads the hangar")
 	ok(g.visible and not g.paused, "space play resumes after undocking")
 
+## The high street: every shop's open front and both lifts can be reached on
+## foot from the lower lift, on both floors (stairs included), with no walls.
+func test_high_street(room):
+	var I = room.Items
+	var ups := 0
+	for z in I.ZONES:
+		if z.floor == "up":
+			ups += 1
+	ok(ups >= 8 and I.ZONES.size() - ups >= 8, "shops on both floors (%d up, %d down)" % [ups, I.ZONES.size() - ups])
+	ok(room.LIFTS.size() == 2 and room.floor_z(room.LIFTS[0] * room.T) > 0.0 and room.floor_z(room.LIFTS[1] * room.T) < 1.0, "a lift on each floor")
+	var start: Vector2 = room.LIFTS[1] * room.T + Vector2(1.6 * room.T, 0.6 * room.T)
+	var goals: Array = []
+	for i in range(I.ZONES.size()):
+		goals.append(room.shop_entry(i))
+	goals.append(room.LIFTS[0] * room.T + Vector2(1.6 * room.T, 0))
+	var step := 8.0
+	var seen := {}
+	var q: Array = [start]
+	seen[Vector2i(start / step)] = true
+	var reached := {}
+	while not q.is_empty() and seen.size() < 80000:
+		var p: Vector2 = q.pop_front()
+		for gi in range(goals.size()):
+			if not reached.has(gi) and p.distance_to(goals[gi]) < 16.0 and absf(room.floor_z(p) - room.floor_z(goals[gi])) < 2.0:
+				reached[gi] = true
+		for d in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+			var np: Vector2 = p + d
+			var key := Vector2i(np / step)
+			if seen.has(key) or room.blocked(np, 7.0):
+				continue
+			seen[key] = true
+			q.append(np)
+	ok(reached.size() == goals.size(), "every shop and both lifts can be walked to (%d of %d)" % [reached.size(), goals.size()])
+	var stocked := 0
+	for i in range(I.ZONES.size()):
+		for d in room.displays:
+			if d.zone == i:
+				stocked += 1
+				break
+	ok(stocked == I.ZONES.size(), "every shop has something on display (%d of %d)" % [stocked, I.ZONES.size()])
+
 ## Walk the hangar on a coarse grid: from the pilot seat, out of the ship
 ## and to the concourse lift (and from a whole-parked hull's boarding spot).
 func test_hangar_walk(hg):
 	var start: Vector2 = hg.player.p
 	if hg.ship != null:
 		ok(hg.player.seated and start.distance_to(hg.ship.seat_p) < 1.0, "a hull with an interior lands you in the pilot seat")
-		ok(hg.ship.floor_z(hg.ship.seat_p) > 0.0 and hg.ship.floor_z(hg.ship.tile(3.5, 16.9)) < 1.0, "the ship deck is raised and the ramp comes down to the floor")
+		ok(hg.ship.floor_z(hg.ship.seat_p) > 0.0 and hg.ship.floor_z(hg.ship.ramp_foot()) < 1.0, "the ship deck is raised and the ramp comes down to the floor")
 		start = hg.ship.seat_p + Vector2(0, 14)
 	var goal: Vector2 = hg.LIFT_P * hg.T
 	var step := 6.0
@@ -1628,7 +1697,7 @@ func test_hangar_walk(hg):
 	var q: Array = [start]
 	seen[Vector2i(start / step)] = true
 	var found := false
-	var bench := hg.ship == null
+	var bench: bool = hg.ship == null or not hg.ship.has_bench
 	while not q.is_empty() and seen.size() < 60000:
 		var p: Vector2 = q.pop_front()
 		if hg.ship != null and p.distance_to(hg.ship.bench_p + Vector2(0, 14)) < 20.0:
@@ -1713,6 +1782,7 @@ func test_racing():
 		g.settings.race_view = view[0]
 		g.S.credits = 1e6
 		RS.buy_drone(g.S)
+		g.S.player = Vector2(0, 160)
 		var p0: Vector2 = g.S.player
 		ok(RE.start(g) == "", "launching into a race (%s view)" % view[0])
 		ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view (%s)" % view[0])
@@ -1797,20 +1867,11 @@ func test_offline():
 	var ext := 0
 	for k in rep.extracted:
 		ext += int(rep.extracted[k])
-	ok(ext > 0, "offline extraction happens (%d)" % ext)
-	ok(g.rocks.remaining(w) == before - ext, "offline extraction removes real ore")
-	ok(float(g.S.credits) > c0, "offline earns credits")
+	ok(ext == 0 and g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
-	# a world can be exhausted; only the slow regrowth (capped) comes back
 	fresh()
 	w = g.world()
-	for i in range(80):
-		w.units.append(g.fleet.new_unit(9, Vector2.ZERO))
-		w.units.append(g.fleet.new_unit(5, Vector2.ZERO))
-	for k in range(40):
-		g.saver.offline(8 * 3600.0)
-	ok(float(g.rocks.remaining(w)) <= float(w.initial) * g.rocks.REGEN_CAP + 30.0, "offline output bounded by finite rocks and the regrowth cap")
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
@@ -1975,6 +2036,9 @@ func test_autoplay():
 			for u in g.world().units:
 				drones += 1 if int(u.kind) == 0 else 0
 				cols += 1 if int(u.kind) == 1 else 0
+			# bring new vehicles out of the base into your wing
+			g.fleet.hire(0, 99)
+			g.fleet.hire(1, 99)
 			if cols * 2 < drones and float(g.S.credits) >= g.unit_cost(1):
 				g.buy_unit(1)
 			elif float(g.S.credits) >= g.unit_cost(0):
@@ -1982,13 +2046,14 @@ func test_autoplay():
 					tm.first_drone = t
 			elif int(g.S.upgrades.cargo) < 3:
 				g.buy_upgrade("cargo")
-			# autonomous: once a fleet exists, stop flying and see if it earns alone
-			if drones >= 4 and cols >= 2 and auto_check < 0.0:
+			# v0.23: no passive fleet; once a mining wing flies with you, keep
+			# flying a minute and check the run earns more with it
+			if drones >= 4 and cols >= 2 and auto_check < 0.0 and g.fleet.wing().size() >= 4:
 				auto_check = t
 				earned_at_check = float(g.S.earned)
 		if auto_check >= 0.0 and t - auto_check >= 60.0:
 			var rate := (float(g.S.earned) - earned_at_check) / 60.0
-			print("    fleet alone earns %.1f CR/s" % rate)
+			print("    run with a wing earns %.1f CR/s" % rate)
 			if rate > 2.0:
 				tm.autonomous = auto_check
 			break
@@ -1999,7 +2064,7 @@ func test_autoplay():
 	ok(tm.first_sale > 0 and tm.first_sale < 120, "first delivery within 2 minutes")
 	ok(tm.first_equipment > 60 and tm.first_equipment < 300, "first equipment upgrade within 1-5 minutes")
 	ok(tm.first_drone > tm.first_equipment and tm.first_drone < 600, "first drone within 10 minutes")
-	ok(tm.autonomous > 0 and tm.autonomous < 1500, "autonomous mining operation within 25 minutes")
+	ok(tm.autonomous > 0 and tm.autonomous < 1500, "a mining wing flying with you within 25 minutes")
 	ok(int(g.S.stats.get("rescues", 0)) == 0 and float(g.S.fuel) > 0.0, "the early loop never strands the ship (fuel %.0f)" % float(g.S.fuel))
 
 ## Balance probe (not part of the suite): a bot plays planet 0 like an engaged

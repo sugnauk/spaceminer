@@ -1,16 +1,55 @@
 extends RefCounted
-## What the exchange's shops sell. A display holds an item ref
-## {kind, key}; everything about price, locks and buying goes through the
-## game's own purchase functions (the same ones the remote windows use), so
-## the walkable shops and the remote shortcut can never disagree. When the
-## trade module (g.trade) knows a kind, its prices and rules win.
+## What the high street's shops sell (v0.23: two floors, open shopfronts on
+## both sides of each street, grouped into sectors). A display holds an item
+## ref {kind, key}; price, locks and buying go through the game's own
+## purchase functions (the same ones the remote windows use), so the
+## walkable shops and the remote shortcut can never disagree. When the trade
+## module (g.trade) knows a kind, its prices and rules win.
+##
+## Upper floor, the Promenade (the fun stuff): style quarter (barber,
+## clothes with the wardrobe mirror), the armoury (armour, helmets, guns,
+## pharmacy), the food court and the contract office.
+## Lower floor, Industrial Row (the serious stuff): ship upgrades, mining
+## tools and ship systems, the shipyard, drones, station kits, hauler hire.
+##
+## Each system's culture (galaxy.culture) changes what some shops carry and
+## their prices; see stock().
 
+## Sectors: name and the colour shops in it are carpeted and signed in.
+const SECTORS := [
+	{"id": "style", "name": "STYLE QUARTER", "livery": Color("#d03a8a")},
+	{"id": "armoury", "name": "ARMOURY", "livery": Color("#c8303a")},
+	{"id": "food", "name": "FOOD COURT", "livery": Color("#d9a522")},
+	{"id": "ship", "name": "SHIP WORKS", "livery": Color("#e0631c")},
+	{"id": "yard", "name": "YARDS & FLEETS", "livery": Color("#1fa89a")},
+	{"id": "services", "name": "SERVICES", "livery": Color("#3a8fd8")},
+]
+## Shops. floor: "up" or "down"; row: "n" (north side of the street, facing
+## south) or "s" (south side, facing north); col: west edge in tiles; front:
+## shopfront model. id is what stock() and auto-routing use.
 const ZONES := [
-	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's own fitters · ship upgrades", "livery": Color("#e0631c")},
-	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and mining gear", "livery": Color("#b5452a")},
-	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls and combat ships", "livery": Color("#d9b45a")},
-	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Concord Fleetworks · drones and fleet craft", "livery": Color("#1fa89a")},
-	{"id": "modules", "name": "HABITAT WORKS", "sub": "Kits for your home stations", "livery": Color("#8a4ad0")},
+	# --- Promenade (upper floor)
+	{"id": "barber", "name": "FADE & FLUX", "sub": "Barber · hair styles", "sector": 0, "floor": "up", "row": "n", "col": 4, "front": "neon"},
+	{"id": "threads", "name": "NEBULA THREADS", "sub": "Clothes · wardrobe mirror", "sector": 0, "floor": "up", "row": "n", "col": 12, "front": "arch"},
+	{"id": "armour", "name": "IRONHIDE", "sub": "Body armour", "sector": 1, "floor": "up", "row": "n", "col": 20, "front": "pillars"},
+	{"id": "helmets", "name": "HALO HELMS", "sub": "Helmets and visors", "sector": 1, "floor": "up", "row": "n", "col": 28, "front": "neon"},
+	{"id": "guns", "name": "KESSLER ARMS", "sub": "Personal weapons", "sector": 1, "floor": "up", "row": "n", "col": 36, "front": "pillars"},
+	{"id": "pharmacy", "name": "MEDI-SPARK", "sub": "Health shots", "sector": 1, "floor": "up", "row": "n", "col": 44, "front": "arch"},
+	{"id": "noodles", "name": "BELT NOODLES", "sub": "Hot food", "sector": 2, "floor": "up", "row": "s", "col": 4, "front": "awning"},
+	{"id": "grill", "name": "GRAV-GRILL", "sub": "Skewers and tea", "sector": 2, "floor": "up", "row": "s", "col": 12, "front": "awning"},
+	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "up", "row": "s", "col": 28, "front": "pillars"},
+	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "up", "row": "s", "col": 36, "front": "neon"},
+	# --- Industrial Row (lower floor)
+	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "down", "row": "n", "col": 4, "front": "arch"},
+	{"id": "outfit2", "name": "OUTFITTER MINING", "sub": "Laser, tractor and refining upgrades", "sector": 3, "floor": "down", "row": "n", "col": 12, "front": "arch"},
+	{"id": "gear", "name": "RUSTBANNER WORKS", "sub": "Drills, beams and scanners", "sector": 3, "floor": "down", "row": "n", "col": 28, "front": "pillars"},
+	{"id": "systems", "name": "RUSTBANNER SYSTEMS", "sub": "Engines, reactors, holds", "sector": 3, "floor": "down", "row": "n", "col": 36, "front": "pillars"},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls · full range at the showroom", "sector": 4, "floor": "down", "row": "s", "col": 4, "front": "neon"},
+	{"id": "fleet", "name": "DRONE FLEETS", "sub": "Drones and fleet craft", "sector": 4, "floor": "down", "row": "s", "col": 12, "front": "awning"},
+	{"id": "modules", "name": "HABITAT WORKS", "sub": "Kits for your base", "sector": 4, "floor": "down", "row": "s", "col": 20, "front": "arch"},
+	{"id": "haulers", "name": "HAULAGE OFFICE", "sub": "Hire a hauler and crew", "sector": 5, "floor": "down", "row": "s", "col": 28, "front": "awning"},
+	{"id": "ordnance", "name": "ORDNANCE DEPOT", "sub": "Missiles and flares", "sector": 1, "floor": "down", "row": "s", "col": 36, "front": "pillars"},
+	{"id": "food2", "name": "DOCKSIDE CAFE", "sub": "Tea and noodles", "sector": 2, "floor": "down", "row": "s", "col": 44, "front": "awning"},
 ]
 const UP_HOLO := {"laser": "vx_holo_laser", "engine": "vx_holo_engine", "cargo": "vx_holo_cargo", "tractor": "vx_holo_tractor",
 	"range": "vx_holo_range", "refine": "vx_holo_refine", "droneTech": "vx_holo_droneTech", "fleetPower": "vx_holo_fleetPower", "fuel": "vx_holo_fuel"}
@@ -19,22 +58,52 @@ const SLOT_HOLO := {"weapon": "vx_holo_laser", "tractor": "vx_holo_tractor", "sc
 	"engine": "vx_holo_engine", "reactor": "vx_holo_fleetPower", "cooling": "vx_holo_fuel", "aux": "vx_holo_engine", "bay": "vx_holo_droneTech"}
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
+const UP_FLIGHT := ["engine", "cargo", "fuel", "range", "fleetPower"]
 const VENDOR := "exchange"
+const MISSILE_PRICE := 220
+const FLARE_PRICE := 60
 
 var g
 
 func _init(game):
 	g = game
 
-## The item refs a zone shows, at most 9 (one per display).
+static func zone_index(id: String) -> int:
+	for i in range(ZONES.size()):
+		if ZONES[i].id == id:
+			return i
+	return -1
+
+static func livery(z: int) -> Color:
+	return SECTORS[int(ZONES[z].sector)].livery
+
+## This system's culture (galaxy.culture), or {} when there is none.
+func culture() -> Dictionary:
+	var gx = g.get("galaxy")
+	if gx != null and gx.has_method("culture"):
+		return gx.culture(g.db.system_of(int(g.S.current)))
+	return {}
+
+## The item refs a shop shows, at most 6 (one per display).
 func stock(zone: String) -> Array:
 	var out: Array = []
+	var cu := culture()
+	var p = g.get("personal")
 	match zone:
 		"outfit":
 			for u in g.db.data.UP:
-				out.append({"kind": "upgrade", "key": str(u.key)})
+				if UP_FLIGHT.has(str(u.key)):
+					out.append({"kind": "upgrade", "key": str(u.key)})
+		"outfit2":
+			for u in g.db.data.UP:
+				if not UP_FLIGHT.has(str(u.key)):
+					out.append({"kind": "upgrade", "key": str(u.key)})
 		"gear":
-			for s in GEAR_SLOTS:
+			for s in ["weapon", "tractor", "scanner"]:
+				if g.db.data.EQUIPMENT.has(s):
+					out.append({"kind": "equipment", "key": s})
+		"systems":
+			for s in ["cargo", "engine", "reactor", "cooling", "aux", "bay"]:
 				if g.db.data.EQUIPMENT.has(s):
 					out.append({"kind": "equipment", "key": s})
 		"yard":
@@ -44,13 +113,66 @@ func stock(zone: String) -> Array:
 					out.append({"kind": "hull", "key": i})
 					n += 1
 		"fleet":
-			for i in range(mini(9, g.db.data.UNITS.size())):
+			for i in range(mini(6, g.db.data.UNITS.size())):
 				out.append({"kind": "unit", "key": i})
 		"modules":
 			for b in g.db.data.STRUCTURES:
-				if out.size() < 9:
+				if out.size() < 6:
 					out.append({"kind": "structure", "key": str(b.key)})
-	return out
+		"barber":
+			for k in p.HAIR if p != null else {}:
+				if k != "":
+					out.append({"kind": "hair", "key": k})
+		"threads":
+			out.append({"kind": "wardrobe", "key": ""})
+			for k in p.TORSO if p != null else {}:
+				if k != "" and p.TORSO[k].get("clothes", false):
+					out.append({"kind": "torso", "key": k})
+		"armour":
+			for k in p.TORSO if p != null else {}:
+				if k != "" and not p.TORSO[k].get("clothes", false) and not p.TORSO[k].get("rare", false):
+					out.append({"kind": "torso", "key": k})
+		"helmets":
+			for k in p.HELMETS if p != null else {}:
+				if k != "" and not p.HELMETS[k].get("rare", false):
+					out.append({"kind": "helmet", "key": k})
+		"guns":
+			for k in p.WEAPONS if p != null else {}:
+				if not p.WEAPONS[k].get("rare", false):
+					# lawful core stations keep heavy weapons off the shelf
+					if str(cu.get("law", "")) == "strict" and k == "shotgun":
+						continue
+					out.append({"kind": "gun", "key": k})
+		"pharmacy":
+			out.append({"kind": "medpen", "key": "medpen"})
+		"noodles":
+			out.append({"kind": "food", "key": "noodles"})
+			out.append({"kind": "food", "key": "tea"})
+		"grill", "food2":
+			out.append({"kind": "food", "key": "skewers"})
+			out.append({"kind": "food", "key": "tea"})
+			if zone == "food2":
+				out.append({"kind": "food", "key": "noodles"})
+		"contracts":
+			out.append({"kind": "missions", "key": "legal"})
+		"hidden":
+			out.append({"kind": "missions", "key": "illegal"})
+		"haulers":
+			out.append({"kind": "hauler", "key": ""})
+		"ordnance":
+			out.append({"kind": "missile", "key": ""})
+			out.append({"kind": "flare", "key": ""})
+	# the system's speciality: its culture adds one item to a shop
+	# capitals have the capital shopping district: every shop fully stocked;
+	# ordinary stations carry a smaller range (the speciality always shows)
+	var cap: int = 6 if cu.is_empty() or bool(cu.get("capital", false)) else 4
+	out = out.slice(0, cap)
+	for extra in cu.get("extras", []):
+		if str(extra.get("zone", "")) == zone and not out.has(extra.item):
+			if out.size() >= cap:
+				out.pop_back()
+			out.append(extra.item)
+	return out.slice(0, 6)
 
 func _trade_has(item: Dictionary) -> bool:
 	var t = g.get("trade")
@@ -65,6 +187,13 @@ func gear_index(slot: String) -> int:
 			return i
 	return list.size() - 1
 
+## Price factor at this station (its culture's markup on personal goods).
+func markup(kind: String) -> float:
+	var cu := culture()
+	if kind in ["hair", "torso", "helmet", "gun", "food", "medpen"]:
+		return float(cu.get("markup", 1.0))
+	return 1.0
+
 ## Display info: {name, desc, price, lock, owned, model, scale}
 func info(item: Dictionary) -> Dictionary:
 	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "vx_holo_cargo", "scale": 1.0, "verb": "Buy"}
@@ -72,6 +201,7 @@ func info(item: Dictionary) -> Dictionary:
 		var t = g.get("trade")
 		d.price = float(t.item_price(item, int(g.S.current), VENDOR))
 		d.lock = str(t.item_lock(item, int(g.S.current), VENDOR))
+	var p = g.get("personal")
 	match str(item.kind):
 		"upgrade":
 			for u in g.db.data.UP:
@@ -125,7 +255,7 @@ func info(item: Dictionary) -> Dictionary:
 		"structure":
 			var b: Dictionary = g.db.struct_by_key[item.key]
 			d.name = str(b.name) + " kit"
-			d.desc = str(b.get("desc", "")) + " Built at this planet's station."
+			d.desc = str(b.get("desc", "")) + " Built at your base."
 			d.price = float(b.cost)
 			if not g.industry.can_build(item.key):
 				d.lock = "Research " + str(g.db.tech_by_key[b.research].name) if b.has("research") else "Locked"
@@ -133,6 +263,97 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = "Station is full"
 			d.model = "vx_struct_" + str(item.key) if item.key != "refinery" else "vx_refinery"
 			d.scale = -15.0
+		"hair", "helmet", "torso":
+			var slot2 := str(item.kind)
+			var cat: Dictionary = p.catalogue(slot2)
+			var it: Dictionary = cat.get(str(item.key), {})
+			d.name = str(it.get("name", item.key))
+			d.price = float(it.get("price", 0)) * markup(slot2)
+			d.owned = p.owns(slot2, str(item.key))
+			match slot2:
+				"hair":
+					d.desc = "A new hair style. Change colours at any wardrobe mirror."
+					d.model = "vx_chr_hair_" + str(item.key)
+				"helmet":
+					d.desc = "Shield %d on foot (recharges in cover)." % int(it.get("shield", 0))
+					d.model = "vx_chr_helmet_" + str(item.key)
+				"torso":
+					if it.get("clothes", false):
+						d.desc = "Clothes: looks only. Wear it over your flight suit."
+					else:
+						d.desc = "Armour: +%d health, %d%% less damage%s." % [int(it.hp), int(float(it.cut) * 100.0), (", slower on foot" if float(it.speed) < 1.0 else "")]
+					d.model = "vx_chr_torso_" + str(item.key)
+			d.scale = -14.0
+			if d.owned:
+				var worn: bool = str(p.look()[slot2]) == str(item.key)
+				d.lock = "Wearing" if worn else ""
+				d.verb = "Wear"
+				d.price = 0.0
+		"gun":
+			var w: Dictionary = p.WEAPONS.get(str(item.key), {})
+			d.name = str(w.get("name", item.key))
+			d.desc = "%d damage%s, %.1f shots a second, %d rounds. Range %dm." % [int(w.dmg), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", float(w.rate), int(w.mag), int(float(w.range) / 10.0)]
+			d.price = float(w.get("price", 0)) * markup("gun")
+			for gd in p.st().guns:
+				if str(gd.key) == str(item.key):
+					d.owned = true
+			if d.owned:
+				d.verb = "Equip"
+				d.price = 0.0
+				d.lock = "Equipped" if str(p.gun().key) == str(item.key) else ""
+			d.model = "vx_holo_laser"
+			d.scale = -12.0
+		"medpen":
+			d.name = "Health shot"
+			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.MEDPEN_HEAL), int(p.st().medpens), p.MEDPEN_MAX]
+			d.price = float(p.MEDPEN_PRICE) * markup("medpen")
+			if int(p.st().medpens) >= p.MEDPEN_MAX:
+				d.lock = "Pockets full"
+			d.model = "vx_holo_fuel"
+			d.scale = -10.0
+		"food":
+			var f: Dictionary = p.FOODS.get(str(item.key), {})
+			d.name = str(f.get("name", item.key))
+			d.desc = "+%d health on foot for %d minutes." % [int(f.hp), int(f.mins)]
+			d.price = float(f.get("price", 0)) * markup("food")
+			d.verb = "Eat"
+			d.model = "vx_holo_refine"
+			d.scale = -10.0
+		"wardrobe":
+			d.name = "Wardrobe mirror"
+			d.desc = "Change your hair, skin, head, suit and clothes colours and what you wear."
+			d.verb = "Use"
+			d.model = ""
+		"missions":
+			var illegal := str(item.key) == "illegal"
+			d.name = "Hidden sources" if illegal else "Contract board"
+			d.desc = "Illegal jobs: big pay, a crime stat if you're seen." if illegal else "Clear bandits, recover cargo, rescue crew, bounties."
+			d.verb = "Browse"
+			d.model = "vx_holo_range"
+			d.scale = -12.0
+			if illegal and g.get("ground") != null and g.ground.hidden_lock() != "":
+				d.lock = g.ground.hidden_lock()
+		"hauler":
+			d.name = "Hauler and crew"
+			d.desc = "Waits outside this station for your next mining run (a mining contract supplies one free)."
+			d.price = float(g.base.rent_cost())
+			d.lock = g.base.hauler_lock()
+			d.model = "vx_holo_cargo"
+			d.verb = "Hire"
+		"missile":
+			d.name = "Missile"
+			d.desc = "Heavy ordnance for your ship. You carry %d." % int(g.pilot.st().missiles)
+			d.price = float(MISSILE_PRICE)
+			if int(g.pilot.st().missiles) >= 8:
+				d.lock = "Racks full"
+			d.model = "vx_holo_laser"
+		"flare":
+			d.name = "Flare pack"
+			d.desc = "Decoys incoming missiles. You carry %d." % int(g.pilot.st().flares)
+			d.price = float(FLARE_PRICE)
+			if int(g.pilot.st().flares) >= 12:
+				d.lock = "Racks full"
+			d.model = "vx_holo_fuel"
 	if d.lock == "" and not d.owned and not g.industry.can_pay(d.price, {}):
 		d["short"] = true
 	return d
@@ -140,6 +361,7 @@ func info(item: Dictionary) -> Dictionary:
 func buy(item: Dictionary) -> bool:
 	if _trade_has(item):
 		return bool(g.get("trade").item_buy(item, int(g.S.current), VENDOR))
+	var p = g.get("personal")
 	match str(item.kind):
 		"upgrade":
 			return g.buy_upgrade(str(item.key))
@@ -150,5 +372,27 @@ func buy(item: Dictionary) -> bool:
 		"unit":
 			return g.buy_unit(int(item.key))
 		"structure":
-			return g.industry.build(str(item.key), int(g.S.current))
+			return g.industry.build(str(item.key), g.base.base_wi())
+		"hair", "helmet", "torso":
+			return p.buy(str(item.kind), str(item.key))
+		"gun":
+			return p.buy_gun(str(item.key))
+		"medpen":
+			return p.buy_medpen()
+		"food":
+			return p.eat(str(item.key))
+		"hauler":
+			return g.base.call_hauler(false)
+		"missile":
+			if float(g.S.credits) < MISSILE_PRICE:
+				return false
+			g.S.credits = float(g.S.credits) - MISSILE_PRICE
+			g.pilot.st().missiles = int(g.pilot.st().missiles) + 1
+			return true
+		"flare":
+			if float(g.S.credits) < FLARE_PRICE:
+				return false
+			g.S.credits = float(g.S.credits) - FLARE_PRICE
+			g.pilot.st().flares = int(g.pilot.st().flares) + 2
+			return true
 	return false

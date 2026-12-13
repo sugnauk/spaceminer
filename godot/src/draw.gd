@@ -310,7 +310,7 @@ func glow(sp: Dictionary, pos: Vector2, angle: float, activity: float, col := Co
 
 func draw_station(w: Dictionary):
 	var sp := building_sprite("station")
-	if not visible(Vector2.ZERO, 200):
+	if not visible(Vector2.ZERO, 400) or g.base.hub_kind(int(w.get("planet", g.S.current))) == "none":
 		return
 	# visible expansion: modules connect to the hub with trusses
 	var vox: bool = g.vworld != null and g.vworld.has_station()
@@ -331,7 +331,7 @@ func draw_station(w: Dictionary):
 		for s in [-1.0, 1.0]:
 			var sol := building_sprite("power")
 			tex(sol.tex, Vector2(0, s * 62), 0.0, PX)
-	tex(sp.tex, Vector2.ZERO, 0.0, PX)
+	tex(sp.tex, Vector2.ZERO, 0.0, PX * g.industry.HUB_SCALE)
 	lights(sp, Vector2.ZERO, 0.0)
 	glow(sp, Vector2.ZERO, 0.0, 1.0, Color("#9fe8ff"))
 	if lvl >= 2:
@@ -342,7 +342,8 @@ func draw_station(w: Dictionary):
 		var dep := building_sprite("depot")
 		for k in range(4):
 			tex(dep.tex, Vector2.from_angle(PI / 4 + k * PI / 2) * 70.0, 0.0, PX * 0.75)
-	draw_crusher(hc)
+	if g.base.has_hub(int(w.get("planet", g.S.current))):
+		draw_crusher(hc)
 	# docking platform chase lights
 	for k in range(12):
 		var on := int(g.time * 8.0) % 12 == k

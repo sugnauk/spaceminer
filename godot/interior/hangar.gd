@@ -19,16 +19,16 @@ const Dock := preload("res://src/exchange_dock.gd")
 const T := 24.0
 const V := 1.5
 const W := 46                   # deck width (tiles)
-const H := 30                   # deck depth (tiles)
+const H := 35                   # deck depth (tiles)
 const BAYS := 4
 const BAY_W := 11               # bay width (tiles)
 const BAY_X0 := 1               # first bay's west column
-const BAY_D := 21               # bays run rows 0..20; walkway below
+const BAY_D := 26               # bays run rows 0..25; walkway below
 const VIEW_DEG := 40.0
 const ZOOM := 3.0
 const SPEED := 104.0
 const SLOT := 56
-const LIFT_P := Vector2(41.5, 26.0)   # concourse lift (tiles)
+const LIFT_P := Vector2(41.5, 31.0)   # concourse lift (tiles)
 const ARRIVE_T := 5.0           # seconds of landing inside the hangar
 const LAUNCH_T := 4.0
 const TRAFFIC := ["vx_ship_leviathan", "vx_ship_packhorse", "vx_ship_nomad", "vx_ship_mule", "vx_ship_lodestar", "vx_ship_tender"]
@@ -60,6 +60,7 @@ var arrive_hold := -1.0         # dev: freeze the landing here
 var launch := -1.0              # launch 0..1 (-1: not launching)
 var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
+var outside                     # hides anything beyond the space doors
 var rng := RandomNumberGenerator.new()
 
 func setup(game, o := {}):
@@ -81,10 +82,14 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("grain", 0.1)
 	vox.material.set_shader_parameter("amb_col", Color(0.24, 0.26, 0.32))
 	vox.set_tint(SLOT, Color("#e0823a"))
+	if g != null and g.get("personal") != null:
+		g.personal.apply_tints(vox)
 	build()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	world.add_child(floor_layer)
 	world.add_child(vox)
+	outside = OutsideMask.new(self)
+	world.add_child(outside)
 	hud = Hud.new(self)
 	add_child(hud)
 	# where you start: at the helm after a landing, at the lift coming down
@@ -124,11 +129,11 @@ func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
 func bay_centre(b: int) -> Vector2:
-	return Vector2((BAY_X0 + b * BAY_W + BAY_W * 0.5) * T, 9.0 * T)
+	return Vector2((BAY_X0 + b * BAY_W + BAY_W * 0.5) * T, 11.5 * T)
 
 ## Where you board a hull that parks whole: the foot of its bay.
 func board_p() -> Vector2:
-	return bay_centre(bay) + Vector2(0, 7.5 * T)
+	return ship.ramp_foot() + Vector2(0, 0.6 * T) if ship != null else bay_centre(bay) + Vector2(0, 7.5 * T)
 
 # --------------------------------------------------------------- layout
 
@@ -160,13 +165,11 @@ func build():
 	# wall panels between the space doors (the doors are drawn live: they open)
 	for b in range(BAYS):
 		var c := bay_centre(b)
-		for sx in [-5, 4]:
-			var px: float = c.x + (sx + 0.5) * T
-			props.append(["vx_int_wall_back", Vector2(px, -4.5), 0.0, SLOT, 0.0, -4.5])
-		props.append(["vx_int_bay_console", c + Vector2(-4.6 * T, 11.0 * T), 0.0, SLOT, 0.0, c.y + 11.0 * T])
-		solids.append(Rect2(c + Vector2(-4.6 * T - 6, 11.0 * T - 5), Vector2(12, 10)))
-		lamps.append(c + Vector2(0, -2.0 * T))
-		lamps.append(c + Vector2(0, 6.0 * T))
+		props.append(["vx_int_bay_console", c + Vector2(-4.6 * T, 13.0 * T), 0.0, SLOT, 0.0, c.y + 13.0 * T])
+		solids.append(Rect2(c + Vector2(-4.6 * T - 6, 13.0 * T - 5), Vector2(12, 10)))
+		lamps.append(c + Vector2(0, -6.0 * T))
+		lamps.append(c + Vector2(0, 0.0))
+		lamps.append(c + Vector2(0, 7.0 * T))
 	for x in [0, W - 1]:
 		props.append(["vx_int_wall_back", Vector2((x + 0.5) * T, -4.5), 0.0, SLOT, 0.0, -4.5])
 	# bay dividers: low walls with pillars, open at the walkway end
@@ -185,7 +188,7 @@ func build():
 	solids.append(Rect2(lp + Vector2(-32, -5), Vector2(12, 10)))
 	lamps.append(lp)
 	for k in range(4):
-		var cp := Vector2((4.0 + k * 10.0) * T, 28.4 * T)
+		var cp := Vector2((4.0 + k * 10.0) * T, 33.4 * T)
 		props.append(["vx_int_crates" if k % 2 == 0 else "vx_int_bench", cp, 0.0, SLOT, 0.0, cp.y])
 		solids.append(Rect2(cp - Vector2(12, 8), Vector2(24, 16)))
 		lamps.append(cp + Vector2(0, -2 * T))
@@ -194,7 +197,7 @@ func build():
 	if hull_key == "" and g != null and g.get("db") != null:
 		hull_key = str(g.db.hull(int(g.S.hull_id)).key)
 	if ShipLayout.has_interior(hull_key):
-		ship = ShipLayout.new(hull_key, bay_centre(bay) + Vector2(0, 0.5 * T))
+		ship = ShipLayout.new(hull_key, bay_centre(bay), hull_dims("vx_ship_" + hull_key))
 		ship.build(self, hold_fill())
 	else:
 		var c1 := bay_centre(bay)
@@ -202,16 +205,16 @@ func build():
 	# clamps and a fuel cart on every bay; traffic on the others
 	for b in range(BAYS):
 		var c2 := bay_centre(b)
-		for cl in [Vector2(-3.8, -4), Vector2(3.8, -4), Vector2(-3.8, 4), Vector2(3.8, 4)]:
+		for cl in [Vector2(-5.0, -6), Vector2(5.0, -6), Vector2(-5.0, 6), Vector2(5.0, 6)]:
 			props.append(["vx_int_clamp", c2 + cl * T, 0.0, SLOT, 0.0, c2.y + cl.y * T])
-		props.append(["vx_int_fuel_cart", c2 + Vector2(4.2 * T, 8.6 * T), 0.0, SLOT, 0.0, c2.y + 8.6 * T])
-		solids.append(Rect2(c2 + Vector2(4.2 * T - 12, 8.6 * T - 7), Vector2(24, 14)))
+		props.append(["vx_int_fuel_cart", c2 + Vector2(4.4 * T, 12.6 * T), 0.0, SLOT, 0.0, c2.y + 12.6 * T])
+		solids.append(Rect2(c2 + Vector2(4.4 * T - 12, 12.6 * T - 7), Vector2(24, 14)))
 		if b == bay:
 			continue
 		var st := "parked" if rng.randf() < 0.7 else "empty"
 		traffic.append({"bay": b, "model": TRAFFIC[rng.randi() % TRAFFIC.size()], "state": st, "k": 0.0,
 			"wait": rng.randf_range(6.0, 40.0)})
-		solids.append(Rect2(c2 - Vector2(3.4 * T, 6.5 * T), Vector2(6.8 * T, 12 * T)))
+		solids.append(Rect2(c2 - Vector2(4.6 * T, 10.5 * T), Vector2(9.2 * T, 21 * T)))
 	# ground crew and pilots
 	for k in range(10):
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
@@ -287,8 +290,8 @@ func _process(dt: float):
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
 	var wide := arrive >= 0.0 or launch >= 0.0
 	if wide:
-		focus = bay_centre(bay) + Vector2(0, 2.0 * T)
-	var zt := minf(zoom, 1.7) if wide else zoom
+		focus = bay_centre(bay) - Vector2(0, 2.0 * T)
+	var zt := minf(zoom, 1.15) if wide else zoom
 	zoom_now = lerpf(zoom_now, zt, minf(1.0, dt * 2.5)) if dt > 0.0 else zt
 	if absf(zoom_now - zt) < 0.01:
 		zoom_now = zt
@@ -296,7 +299,7 @@ func _process(dt: float):
 	var hw := vs.x * 0.5 / zoom_now
 	var hh := vs.y * 0.5 / (zoom_now * sy)
 	cam.x = clampf(cam.x, minf(hw - 30.0, W * T * 0.5), maxf(W * T - hw + 30.0, W * T * 0.5))
-	cam.y = clampf(cam.y, hh - 120.0, maxf(H * T - hh + 40.0, hh - 120.0))
+	cam.y = clampf(cam.y, hh - 200.0, maxf(H * T - hh + 40.0, hh - 200.0))
 	world.scale = Vector2(zoom_now, zoom_now * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -446,30 +449,49 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
 	return view_rect.grow(r).has_point(q)
 
-## Hulls are modelled at flight scale; blow each up to fill a bay (its
-## length runs north-south, at most 12 tiles long and 7.5 wide).
-func fit_scale(m: String) -> float:
-	var s = vox.sprite(m)
-	if s == null:
-		return 1.0
-	return minf(minf(12.0 * T / (float(s.w) * V), 7.5 * T / (float(s.h) * V)), 4.0)
+## Every hull is drawn at the same scale, SHIP_K times its flight model, so
+## ships in the hangar are to scale with each other and with people: a
+## scout is a few strides long, a capital hull fills its bay.
+func fit_scale(_m: String) -> float:
+	return ShipLayout.SHIP_K
 
-## A whole hull on a bay: k = 0 parked, 1 gone out through the door.
-func draw_hull(v, m: String, b: int, k: float, sc := 1.0):
-	var c := bay_centre(b) + Vector2(0, 0.5 * T)
-	var slide := smoothstep(0.35, 1.0, k)
-	var p := c + Vector2(0, -slide * 14.0 * T)
-	var z := lerpf(6.0, 70.0, smoothstep(0.0, 0.4, k))
+## A hull model's footprint in voxels: [length, beam].
+func hull_dims(m: String) -> Vector2:
+	var s = vox.sprite(m) if vox != null else null
+	if s == null:
+		return Vector2(72, 40)
+	return Vector2(float(s.w), float(s.h))
+
+func hull_len(m: String) -> float:
+	return hull_dims(m).x * V * ShipLayout.SHIP_K
+
+## The space door (vx_int_bay_door_tall): 11 tiles wide, its opening 160 x
+## 88 voxels, so every hull at SHIP_K fits through it.
+const DOOR_SCALE := 1.0
+const HOVER_Z := 2.0
+const DOOR_Y := -4.5
+
+## A whole hull on a bay: k = 0 parked, 1 gone out through the door. It
+## lifts just off the deck and slides north through the door opening; from
+## the moment its nose meets the doorway the door frame and the atmosphere
+## field are drawn over it, so it passes through, never over, the door.
+func draw_hull(v, m: String, b: int, k: float, _sc := 1.0):
+	var c := bay_centre(b)
+	var half := hull_len(m) * 0.5
+	var slide := smoothstep(0.3, 1.0, k)
+	var p := c + Vector2(0, -slide * (c.y + half + 2.0 * T))
+	var z := lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k))
 	if k > 0.0:
 		for ex in [-1.6, 1.6]:
-			v.add_light(p + Vector2(ex * T, 6.5 * T), z, 110.0, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
-	if visible_at(p, 280.0, z) and p.y > -6.0 * T:
-		v.put(m, p, -PI * 0.5, fit_scale(m) * sc, Color(0, 0, 0, 1), z, c.y + 8.0 * T)
+			v.add_light(p + Vector2(ex * T, half), z + 10.0, 110.0, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
+	var order: float = c.y + half if p.y - half > DOOR_Y + 0.5 * T else DOOR_Y - 6.0
+	if visible_at(p, half + 60.0, z) and p.y + half > DOOR_Y - 2.0 * T:
+		v.put(m, p, -PI * 0.5, fit_scale(m), Color(0, 0, 0, 1), z, order)
 
 func draw_room(v):
 	for b in range(BAYS):
 		var c := bay_centre(b)
-		v.put("vx_int_bay_door" if door_open(b) else "vx_int_bay_door_shut", Vector2(c.x, -4.5), 0.0, 1.0, tint(SLOT), 0.0, -4.5)
+		v.put("vx_int_bay_door_tall" if door_open(b) else "vx_int_bay_door_tall_shut", Vector2(c.x, DOOR_Y), 0.0, DOOR_SCALE, tint(SLOT), 0.0, DOOR_Y)
 		if door_open(b):
 			v.add_light(Vector2(c.x, 6.0), 30.0, 160.0, Color(0.4, 0.75, 1.0), 0.9)
 	for pr in props:
@@ -508,7 +530,10 @@ func draw_room(v):
 		if player.seated:
 			order = player.p.y - 1.0
 			pz += 3.0
-		v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, order)
+		if g != null and g.get("personal") != null:
+			g.personal.draw(v, player.p, player.face, pz, order, pm.trim_prefix("vx_chr_player_"))
+		else:
+			v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, order)
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(5, ls.size())):
@@ -528,6 +553,20 @@ func to_screen(p: Vector2, h := 0.0) -> Vector2:
 	return world.position + (p - Vector2(0, h * vox.view_tan)) * world.scale
 
 ## Bay numbers, the docking card while landing, the prompt for what you're at.
+## Beyond the space doors is open space: anything out there (a ship halfway
+## out of a door) is hidden above the door tops, so ships always read as
+## passing through the doors, never over them.
+class OutsideMask extends Node2D:
+	var room
+	func _init(r):
+		room = r
+	func _process(_dt):
+		queue_redraw()
+	func _draw():
+		var vt: float = room.vox.view_tan
+		var top: float = room.DOOR_Y - 90.0 * room.V * vt - 2.0
+		draw_rect(Rect2(-400, top - 4000, room.W * room.T + 800, 4000), room.bg.color)
+
 class Hud extends Control:
 	var room
 	var font: Font

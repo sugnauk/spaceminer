@@ -1,12 +1,18 @@
 extends Node2D
-## A walkable trade exchange: a big showroom hall. A hero ship turns on the
-## central pad under a ring light; each brand has a compact shop on its own
-## round platform with one big display and the till at the front; the upper
-## deck holds the dock gate, a noodle bar and a lounge under giant screens.
+## A walkable trade exchange laid out as a high street on two floors
+## (v0.23). Each floor is a street running east-west with open shopfronts on
+## both sides: no walls, just a lit sign frame over each shop's edge and a
+## carpet in its sector's colour, so it's easy to see and walk into every
+## shop. The upper floor, the Promenade, has the fun things (barber,
+## clothes, armour, helmets, guns, health shots, food, the contract hub and
+## the back room); the lower floor, Industrial Row, has ship upgrades,
+## mining tools, the shipyard, drones, base kits and hauler hire. Wide stairs
+## join the floors; a glowing lift at the west end of each street goes down
+## to the hangar.
 ## Fixed angled camera (40 degrees from straight down) over voxel models drawn
-## with the same voxel shader as space. Static floors and platforms are baked
-## once into a texture (Voxel.Baked); only what moves or overlaps people is
-## drawn live, and only on screen. Mounted by g.scenes and freed on exit.
+## with the same voxel shader as space. Static floors are baked once into a
+## texture (Voxel.Baked); only what moves or overlaps people is drawn live,
+## and only on screen. Mounted by g.scenes and freed on exit.
 ##
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
 ## 16 voxels = 24 wu.
@@ -14,27 +20,29 @@ extends Node2D
 const Voxel := preload("res://src/voxel.gd")
 const Items := preload("res://interior/shop_items.gd")
 const ShopPanel := preload("res://interior/shop_panel.gd")
+const CharPanels := preload("res://interior/char_panels.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
-const W := 44                   # hall width in tiles
-const H := 28                   # hall depth in tiles
-const DECK_D := 6               # upper deck depth (rows 0..5)
+const W := 56                   # hall width in tiles
+const H := 35                   # hall depth in tiles
+const DECK_D := 15              # upper floor: rows 0..14
 const DECK_Z := 36.0            # upper floor height (24 voxels)
-const STAIR_X := [8, 34]        # wide stairs (2 tiles) at these columns, rising north onto the deck
-const VIEW_DEG := 40.0
-const ZOOM := 3.0
+const STAIR_X := [22, 46]       # wide stairs (2 tiles) rising north onto the upper floor
+const LOW0 := 17                # lower floor's first row (below the stairs)
+const SHOP_W := 8               # shop width (tiles)
+const SHOP_D := 5               # shop depth (tiles)
+## Street rows per floor: [north shops first row, street first row, south shops first row]
+const ROWS_UP := [0, 5, 10]
+const ROWS_DOWN := [17, 22, 29]
+var VIEW_DEG := 65.0          # low, close fixed camera (v0.23, Angus picked 65°)
+var ZOOM := 4.2
 const REACH := 24.0             # how close you must stand to a display
 const SPEED := 104.0            # walking speed (wu/s)
-const ZONE_SLOT := 48           # livery tint slots: 48 + zone index
+const ZONE_SLOT := 48           # sector livery slots: 48 + sector index
 const HALL_SLOT := 56           # hall livery
-## Brand shops: zone index -> platform centre (tiles). The shipyard is the
-## hero platform in the middle of the hall.
-const SHOPS := {0: Vector2(9.5, 12.5), 1: Vector2(34.5, 12.5), 2: Vector2(22.0, 13.0), 3: Vector2(9.5, 22.0), 4: Vector2(34.5, 22.0)}
-const PLAT_R := 46.0            # brand platform walkable radius (wu)
-const HERO_R := 68.0
-const PLAT_Z := 4.5             # platform top (3 voxels)
-const HERO_Z := 6.0
+## Lifts down to the hangar, one at the west end of each street.
+const LIFTS := [Vector2(1.6, 7.5), Vector2(1.6, 25.0)]
 
 var g
 var opts := {}
@@ -44,19 +52,20 @@ var world: Node2D
 var bg: ColorRect
 var panel
 var items
+var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
-var player := {"p": Vector2(2.5 * T, 1.6 * T), "face": PI * 0.5, "walk": 0.0, "moving": false}
+var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false}
 var cam := Vector2.ZERO
 var displays: Array = []        # {p, item, zone, info, t, base, h, sc, spin}
 var solids: Array = []          # Rect2 blockers
-var props: Array = []           # [model, pos, angle, tint slot, lift]
+var props: Array = []           # [model, pos, angle, tint slot, lift, order]
 var statics: Array = []         # baked: [model, pos, angle, tint slot, lift, order]
 var npcs: Array = []
 var keepers: Array = []         # {p, zone, room: Rect2, face, state, st, inside}
 var lamps: Array = []           # light positions (ground)
-var door := Vector2.ZERO        # dock door (exit) floor point
-var near = null                 # display or "door"
-var hero = null                 # shipyard hero display
+var door := Vector2.ZERO        # the lower lift (kept for older callers)
+var near = null                 # display, or {"kind": "lift", "p"}
+var hero = null                 # unused since v0.23 (the showroom has the hero hulls)
 var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
 var flash := 0.0
@@ -70,6 +79,10 @@ func setup(game, o := {}):
 	items = Items.new(g)
 	rng.seed = 4242 + int(o.get("wi", 0))
 	white = str(o.get("style", "")) == "white" or OS.get_cmdline_user_args().has("--ex-white")
+	var va := OS.get_cmdline_user_args().find("--ex-view")
+	if va >= 0:
+		VIEW_DEG = float(OS.get_cmdline_user_args()[va + 1])
+		ZOOM = float(OS.get_cmdline_user_args()[va + 2])
 	bg = ColorRect.new()
 	bg.color = Color("#d8dcdc") if white else Color("#05070a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -83,21 +96,26 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("bands", 14.0)
 	vox.material.set_shader_parameter("grain", 0.03 if white else 0.12)
 	vox.material.set_shader_parameter("amb_col", Color(0.74, 0.76, 0.78) if white else Color(0.26, 0.27, 0.32))
-	for i in range(Items.ZONES.size()):
-		vox.set_tint(ZONE_SLOT + i, Items.ZONES[i].livery)
-	vox.set_tint(HALL_SLOT, Color("#c9a24a"))
+	for i in range(Items.SECTORS.size()):
+		vox.set_tint(ZONE_SLOT + i, Items.SECTORS[i].livery)
+	var cu: Dictionary = items.culture()
+	vox.set_tint(HALL_SLOT, Color(str(cu.get("hall", "#c9a24a"))))
+	if g.get("personal") != null:
+		g.personal.apply_tints(vox)
 	build()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	panel = ShopPanel.new(g, self)
 	add_child(panel)
+	door = LIFTS[1] * T
+	player.p = door + Vector2(1.6 * T, 0.6 * T)
 	# auto-routed here for a shop: walk in at its till
 	var zone := str(o.get("zone", ""))
-	for zi in range(Items.ZONES.size()):
-		if Items.ZONES[zi].id == zone:
-			player.p = shop_entry(zi)
-			player.face = -PI * 0.5
+	var zi := Items.zone_index(zone)
+	if zi >= 0:
+		player.p = shop_entry(zi)
+		player.face = -PI * 0.5 if Items.ZONES[zi].row == "n" else PI * 0.5
 	# dev: stand somewhere for renders
 	var args := OS.get_cmdline_user_args()
 	var j := args.find("--ex-xy")
@@ -116,26 +134,36 @@ func setup(game, o := {}):
 func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
+## A shop's floor rectangle (world units).
+func shop_rect(z: int) -> Rect2:
+	var zd: Dictionary = Items.ZONES[z]
+	var rows: Array = ROWS_UP if zd.floor == "up" else ROWS_DOWN
+	var r0: int = rows[0] if zd.row == "n" else rows[2]
+	return Rect2(float(zd.col) * T, r0 * T, SHOP_W * T, SHOP_D * T)
+
 func shop_centre(z: int) -> Vector2:
-	return SHOPS[z] * T
+	return shop_rect(z).get_center()
 
-## Where a pilot routed to a shop arrives: in front of its till.
+## The shop's edge on the street (where its sign frame stands).
+func shop_front(z: int) -> Vector2:
+	var r := shop_rect(z)
+	var y: float = r.end.y if Items.ZONES[z].row == "n" else r.position.y
+	return Vector2(r.get_center().x, y)
+
+## Where a pilot routed to a shop arrives: just inside its open front.
 func shop_entry(z: int) -> Vector2:
-	var r := (HERO_R if z == 2 else PLAT_R)
-	return shop_centre(z) + Vector2(0, r + 46.0)
+	var f := shop_front(z)
+	return f + Vector2(0, -0.8 * T if Items.ZONES[z].row == "n" else 0.8 * T)
 
-## Floor height at a point: deck, stairs, a platform top or the hall floor.
+func is_up(p: Vector2) -> bool:
+	return p.y < DECK_D * T
+
+## Floor height at a point: upper floor, stairs or the lower floor.
 func floor_z(p: Vector2) -> float:
 	for sx in STAIR_X:
 		if p.x >= sx * T and p.x <= (sx + 2) * T and p.y >= DECK_D * T - 2.0 and p.y <= (DECK_D + 2) * T:
 			return DECK_Z * clampf(1.0 - (p.y - DECK_D * T) / (2.0 * T), 0.0, 1.0)
-	if p.y < DECK_D * T:
-		return DECK_Z
-	for z in SHOPS:
-		var r := HERO_R if z == 2 else PLAT_R
-		if p.distance_to(shop_centre(z)) < r:
-			return HERO_Z if z == 2 else PLAT_Z
-	return 0.0
+	return DECK_Z if p.y < DECK_D * T else 0.0
 
 func on_stairs(p: Vector2) -> bool:
 	var z := floor_z(p)
@@ -147,9 +175,9 @@ func sk(nm: String) -> String:
 		return nm + "_white"
 	return nm
 
-func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := -1.0):
+func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := -1.0, order = null):
 	var z := floor_z(p) if lift < 0.0 else lift
-	props.append([sk(nm), p, ang, slot, z])
+	props.append([sk(nm), p, ang, slot, z, p.y if order == null else float(order)])
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
 
@@ -174,102 +202,103 @@ func build():
 	for sx in STAIR_X:
 		solids.append(Rect2(sx * T - 6.0, dy, 6.0, 2.0 * T))
 		solids.append(Rect2((sx + 2) * T, dy, 6.0, 2.0 * T))
-	# ---- floors (baked): dark hall, glowing walkway lines, the deck
-	for y in range(DECK_D, H):
+	# ---- floors (baked): streets in dark plating with light lines down the
+	# middle, each shop carpeted in its sector colour
+	var carpet := {}
+	for z in range(Items.ZONES.size()):
+		var r := shop_rect(z)
+		for yy in range(int(r.position.y / T), int(r.end.y / T)):
+			for xx in range(int(r.position.x / T), int(r.end.x / T)):
+				carpet[Vector2i(xx, yy)] = int(Items.ZONES[z].sector)
+	for y in range(H):
+		if y == DECK_D or y == DECK_D + 1:
+			continue
+		var up := y < DECK_D
 		for x in range(W):
+			var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
+			var key := Vector2i(x, y)
+			if carpet.has(key):
+				add_static("vx_int_floor_shop", p, ZONE_SLOT + int(carpet[key]), 0.0, DECK_Z if up else 0.0, (-9000.0 if up else -10000.0) + y * T)
+				continue
+			var rows: Array = ROWS_UP if up else ROWS_DOWN
 			var nm := "vx_int_floor_dark"
-			if y == 9 or y == 18 or y == 26:
+			if y == int(rows[1]) + 2 or y == int(rows[1]) + (3 if up else 4):
 				nm = "vx_int_floor_line"
-			add_static(nm, Vector2((x + 0.5) * T, (y + 0.5) * T), HALL_SLOT, 0.0, 0.0, -10000.0 + y * T)
-	for y in range(DECK_D):
+			add_static(nm, p, HALL_SLOT, 0.0, DECK_Z if up else 0.0, (-9000.0 if up else -10000.0) + y * T)
+	for y in [DECK_D, DECK_D + 1]:
 		for x in range(W):
-			var nm2 := "vx_int_floor_line" if y == DECK_D - 2 else "vx_int_floor_dark"
-			add_static(nm2, Vector2((x + 0.5) * T, (y + 0.5) * T), HALL_SLOT, 0.0, DECK_Z, -9000.0 + y * T)
-	# ---- deck: dock gate, giant screens, noodle bar, cafe, lounge
-	door = Vector2(2.5 * T, 10.0)
+			add_static("vx_int_floor_dark", Vector2((x + 0.5) * T, (y + 0.5) * T), HALL_SLOT, 0.0, 0.0, -10000.0 + y * T)
+	# ---- back wall: windows onto space along the upper floor
 	for x in range(W):
-		var nm3 := "vx_int_wall_back_door" if x == 2 else ("vx_int_wall_back_window" if x < 6 or x > 39 else "vx_int_wall_back")
-		add_prop(nm3, Vector2((x + 0.5) * T, -4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
-	for sx in [11.0, 33.0]:
-		add_prop("vx_int_screen", Vector2(sx * T, -2.0), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
-	add_prop("vx_int_noodlebar", Vector2(22.0 * T, 1.0 * T), HALL_SLOT, 0.0, Vector2(72, 20))
-	for k in range(6):
-		var tp := Vector2((17.0 + k * 2.0) * T, (3.0 + (k % 2) * 0.8) * T)
-		add_prop("vx_int_table", tp, HALL_SLOT, 0.0, Vector2(20, 12))
-	for px in [15.0, 29.0, 5.0, 39.5]:
-		add_prop("vx_int_planter_big", Vector2(px * T, 1.6 * T), HALL_SLOT, 0.0, Vector2(28, 20))
-	add_prop("vx_int_bench", Vector2(41.0 * T, 3.4 * T), HALL_SLOT, 0.0, Vector2(20, 10))
-	add_prop("vx_int_bench", Vector2(4.5 * T, 3.4 * T), HALL_SLOT, 0.0, Vector2(20, 10))
-	lamps.append(Vector2(22.0 * T, 2.5 * T))
-	lamps.append(Vector2(3.0 * T, 1.5 * T))
-	lamps.append(Vector2(40.0 * T, 2.0 * T))
+		add_prop("vx_int_wall_back_window" if x % 4 == 1 else "vx_int_wall_back", Vector2((x + 0.5) * T, -4.5), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	# ---- shops
-	for z in SHOPS:
+	for z in range(Items.ZONES.size()):
 		build_shop(z)
-	# ---- hall dressing: planters and cafe tables in the south plaza
-	for k in range(4):
-		var pp := Vector2((17.0 + k * 3.3) * T, 24.0 * T)
-		add_prop("vx_int_planter_big" if k % 3 == 0 else "vx_int_table", pp, HALL_SLOT, 0.0, Vector2(26, 16))
-	for px2 in [2.0, 42.0]:
-		for py2 in [11.0, 20.0]:
-			add_prop("vx_int_planter_big", Vector2(px2 * T, py2 * T), HALL_SLOT, 0.0, Vector2(26, 18))
-	add_prop("vx_int_terminal", Vector2(16.0 * T, 9.8 * T), HALL_SLOT, PI, Vector2(10, 10))
-	add_prop("vx_int_terminal", Vector2(28.0 * T, 9.8 * T), HALL_SLOT, PI, Vector2(10, 10))
-	for k in range(5):
-		lamps.append(Vector2((4.0 + k * 9.0) * T, 26.5 * T))
-	# ---- people
-	for k in range(26):
+	# ---- lifts down to the hangar: big glowing shafts, hard to miss
+	for lp in LIFTS:
+		var p2: Vector2 = lp * T
+		add_prop("vx_int_lift", p2, HALL_SLOT, 0.0, Vector2(40, 22))
+		lamps.append(p2 + Vector2(T, 0))
+	# ---- plaza dressing: planters and benches at the street ends
+	for fl in [ROWS_UP, ROWS_DOWN]:
+		var sy: float = (float(fl[1]) + 0.6) * T
+		var ey: float = (float(fl[1]) + 4.4) * T
+		add_prop("vx_int_planter_big", Vector2(54.0 * T, sy), HALL_SLOT, 0.0, Vector2(28, 20))
+		add_prop("vx_int_planter_big", Vector2(54.0 * T, ey), HALL_SLOT, 0.0, Vector2(28, 20))
+		add_prop("vx_int_bench", Vector2(53.0 * T, (float(fl[1]) + 2.5) * T), HALL_SLOT, PI * 0.5, Vector2(10, 20))
+		for k in range(6):
+			lamps.append(Vector2((4.0 + k * 9.0) * T, (float(fl[1]) + 2.5) * T))
+	for sx2 in [20.5, 26.5, 44.5, 50.5]:
+		add_prop("vx_int_planter_big", Vector2(sx2 * T, 12.0 * T), HALL_SLOT, 0.0, Vector2(26, 18))
+		add_prop("vx_int_planter_big", Vector2(sx2 * T, 19.5 * T), HALL_SLOT, 0.0, Vector2(26, 18))
+	for sx3 in [11.0, 33.0]:
+		add_prop("vx_int_screen", Vector2(sx3 * T, -2.0), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
+	# ---- people on both streets
+	for k in range(30):
 		var crew := k % 3 != 0
-		var up := k % 5 == 0
+		var up := k % 2 == 0
 		npcs.append({"p": rand_spot(up), "to": rand_spot(up), "up": up, "wait": rng.randf_range(0.0, 3.0),
-			"model": "crew" if crew else "pilot", "slot": ZONE_SLOT + rng.randi() % Items.ZONES.size(),
+			"model": "crew" if crew else "pilot", "slot": ZONE_SLOT + rng.randi() % Items.SECTORS.size(),
 			"speed": rng.randf_range(38.0, 62.0), "face": 0.0, "walk": rng.randf() * 10.0})
 
-## One brand shop: its platform (baked), one big display in the middle, the
-## rest of its range on small plinths round the back of the platform, banners
-## and a kiosk, and the till at the front edge with its keeper.
+## One open shop: the sign frame over its street edge, its counter at the
+## back with the keeper behind, and up to six displays in two rows.
 func build_shop(z: int):
-	var slot := ZONE_SLOT + z
-	var c := shop_centre(z)
-	var heroz := z == 2
-	var r := HERO_R if heroz else PLAT_R
-	var top := HERO_Z if heroz else PLAT_Z
-	add_static("vx_int_platform_hero" if heroz else "vx_int_platform", c, slot, 0.0, 0.0, -8000.0 + c.y)
-	var stock: Array = items.stock(Items.ZONES[z].id)
-	# till at the front: counter on the platform's south rim, keeper behind it
-	var till := c + Vector2(0, r + 10.0)
-	add_prop("vx_int_counter", till, slot, 0.0, Vector2(50, 16))
-	keepers.append({"p": till + Vector2(0, -15), "zone": z, "room": Rect2(c - Vector2(r + 40, r + 30), Vector2(2 * r + 80, 2 * r + 110)),
-		"face": PI * 0.5, "state": "idle", "st": 0.0, "inside": false})
-	add_prop("vx_int_kiosk_brand", till + Vector2(46, 4), slot, 0.0, Vector2(12, 10))
+	var zd: Dictionary = Items.ZONES[z]
+	var slot := ZONE_SLOT + int(zd.sector)
+	var r := shop_rect(z)
+	var north: bool = zd.row == "n"
+	var up: bool = zd.floor == "up"
+	var fz := DECK_Z if up else 0.0
+	var front := shop_front(z)
+	var fname := "vx_int_shopfront_" + str(zd.front)
+	add_prop(fname, front, slot, 0.0 if north else PI, Vector2.ZERO, fz, front.y + (0.5 if north else -0.5))
 	for sgn in [-1.0, 1.0]:
-		add_prop("vx_int_banner", c + Vector2(sgn * (r + 14.0), -r * 0.4), slot, 0.0, Vector2(12, 8))
-	lamps.append(c)
-	lamps.append(till + Vector2(0, 20))
-	if heroz:
-		# Concord Yards: one hero hull on the pad, the catalogue kiosk beside the till
-		var hd := add_display(c, stock[0] if not stock.is_empty() else {"kind": "hull", "key": 0}, z, "none", 4.0, 70.0, false, Vector2(90, 56))
-		hd["cat"] = 0
-		hero = hd
-		var tp := till + Vector2(-48, 2)
-		add_prop("vx_int_terminal", tp, slot, PI, Vector2(10, 10))
-		var bd := add_display(tp + Vector2(0, 4), {"kind": "browse", "key": z}, z, "none", 0.0, 0.0, false, Vector2.ZERO)
-		bd["browse"] = true
-		return
-	if stock.is_empty():
-		return
-	# the big display: the first item, large, turning in the middle
-	add_display(c + Vector2(0, 2), stock[0], z, "none", 2.0, 30.0, true, Vector2(34, 24))
-	# the rest on small plinths round the left and right rims
-	var n := stock.size() - 1
-	var per := int(ceil(n / 2.0))
-	for i in range(n):
-		var side := i % 2
-		var k := i / 2
-		var f := (k + 0.5) / float(per) - 0.5
-		var a := (PI if side == 0 else 0.0) + (f * 1.6 if side == 0 else -f * 1.6)
-		var p := c + Vector2(cos(a) * (r - 9.0), sin(a) * (r - 14.0))
-		add_display(p, stock[i + 1], z, "emitter", 5.0, 11.0, true, Vector2(10, 8))
+		solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
+	# counter and keeper at the back of the shop
+	var back_y: float = r.position.y + 0.9 * T if north else r.end.y - 0.9 * T
+	var till := Vector2(r.get_center().x, back_y)
+	var ctr := "vx_int_noodlebar" if str(zd.sector) == "2" or int(zd.sector) == 2 else "vx_int_counter"
+	add_prop(ctr, till, slot, 0.0 if north else PI, Vector2(60 if ctr == "vx_int_noodlebar" else 50, 16), fz)
+	var kp := till + Vector2(0, -15 if north else 15)
+	keepers.append({"p": kp, "zone": z, "room": r.grow(-2.0), "face": PI * 0.5 if north else -PI * 0.5, "state": "idle", "st": 0.0, "inside": false, "z": fz})
+	solids.append(Rect2(kp - Vector2(10, 6), Vector2(20, 12)))
+	add_prop("vx_int_kiosk_brand", till + Vector2(-3.0 * T, 0), slot, 0.0, Vector2(12, 10), fz)
+	lamps.append(r.get_center())
+	# displays: two rows of three across the shop floor
+	var stock: Array = items.stock(str(zd.id))
+	for i in range(stock.size()):
+		var row := i / 3
+		var col := i % 3
+		var dyy: float = (2.3 + row * 1.5) if north else (SHOP_D - 2.3 - row * 1.5)
+		var p := Vector2(r.position.x + (1.6 + col * 2.4) * T, r.position.y + dyy * T)
+		var it: Dictionary = stock[i]
+		var big := str(it.kind) == "hull"
+		if str(it.kind) == "wardrobe":
+			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
+			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+			continue
+		add_display(p, it, z, "pedestal", 9.0, 18.0 if big else 0.0, true, Vector2(16, 12))
 
 ## Displays: {p, item, zone} plus how they are shown (base, hover h in
 ## voxels, model size sc in voxels across, spin).
@@ -280,17 +309,14 @@ func add_display(p: Vector2, item: Dictionary, z: int, base := "pedestal", h := 
 		solids.append(Rect2(p - solid * 0.5, solid))
 	return d
 
-## A free spot for NPCs on one floor (the deck walkway or the hall floor).
+## A free spot for NPCs on one floor's street.
 func rand_spot(up: bool) -> Vector2:
+	var rows: Array = ROWS_UP if up else ROWS_DOWN
 	for _i in range(30):
-		var p: Vector2
-		if up:
-			p = Vector2(rng.randf_range(3.0, W - 3.0) * T, rng.randf_range(4.2, 5.6) * T)
-		else:
-			p = Vector2(rng.randf_range(1.0, W - 1.0) * T, rng.randf_range(8.5, H - 0.6) * T)
-		if not blocked(p, 8.0) and floor_z(p) == (DECK_Z if up else 0.0):
+		var p := Vector2(rng.randf_range(4.0, W - 4.0) * T, rng.randf_range(float(rows[1]) + 0.6, float(rows[1]) + (4.4 if up else 6.4)) * T)
+		if not blocked(p, 8.0):
 			return p
-	return Vector2(W * 0.5 * T, (H - 2) * T if not up else 5.0 * T)
+	return Vector2(W * 0.5 * T, (float(rows[1]) + 2.5) * T)
 
 func blocked(p: Vector2, r: float) -> bool:
 	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
@@ -299,11 +325,10 @@ func blocked(p: Vector2, r: float) -> bool:
 			return true
 	return false
 
-## Where the panel puts a shop's name: over its platform.
+## Where the panel puts a shop's sign: over its shopfront.
 func zone_tag(z: int) -> Array:
-	var c := shop_centre(z)
-	var r := HERO_R if z == 2 else PLAT_R
-	return [c - Vector2(0, r * 0.75), 20.0 * V]
+	var up: bool = Items.ZONES[z].floor == "up"
+	return [shop_front(z), (DECK_Z if up else 0.0) + 50.0 * V]
 
 # ----------------------------------------------------------------- step
 
@@ -312,7 +337,7 @@ func _process(dt: float):
 		return
 	t += dt
 	flash = maxf(0.0, flash - dt * 2.5)
-	if not leaving and not (g.get("scenes") != null and g.scenes.busy()):
+	if not leaving and modal == null and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
 	for n in npcs:
 		step_npc(n, dt)
@@ -382,12 +407,14 @@ func step_npc(n: Dictionary, dt: float):
 ## you, point at the display you're looking at, bow when you buy.
 func step_keeper(k: Dictionary, dt: float):
 	k.st += dt
-	var inside: bool = k.room.grow(-4.0).has_point(player.p)
+	var inside: bool = k.room.has_point(player.p) and absf(floor_z(player.p) - float(k.z)) < 4.0
 	if inside and not k.inside and k.state != "bow":
 		k.state = "wave"
 		k.st = 0.0
 	k.inside = inside
-	var want: float = PI * 0.5
+	var want: float = float(k.get("rest", k.face))
+	if not k.has("rest"):
+		k["rest"] = k.face
 	if inside:
 		want = (player.p - k.p).angle()
 	k.face = lerp_angle(float(k.face), want, minf(1.0, dt * 6.0))
@@ -401,7 +428,7 @@ func step_keeper(k: Dictionary, dt: float):
 				k.state = "idle"
 				k.st = 0.0
 		_:
-			k.state = "point" if inside and near is Dictionary and near.zone == k.zone else "idle"
+			k.state = "point" if inside and near is Dictionary and near.has("zone") and near.zone == k.zone else "idle"
 
 func keeper_frame(k: Dictionary) -> String:
 	match str(k.state):
@@ -413,20 +440,32 @@ func keeper_frame(k: Dictionary) -> String:
 			return "vx_chr_keeper_point"
 	return "vx_chr_keeper_idle" + str(int((t + k.p.x * 0.01) * 1.4) % 2)
 
+func nearest_lift() -> Vector2:
+	var best: Vector2 = LIFTS[0] * T
+	for lp in LIFTS:
+		var q: Vector2 = lp * T
+		if absf(floor_z(q) - floor_z(player.p)) < absf(floor_z(best) - floor_z(player.p)) or (absf(floor_z(q) - floor_z(player.p)) < 1.0 and q.distance_to(player.p) < best.distance_to(player.p)):
+			best = q
+	return best
+
 func update_near():
 	near = null
 	var best := REACH
+	var pz := floor_z(player.p)
 	for d in displays:
-		var reach: float = REACH + (30.0 if d.base == "none" and float(d.sc) > 20.0 else 0.0)
+		if absf(floor_z(d.p) - pz) > 4.0:
+			continue
 		var dist: float = player.p.distance_to(d.p + Vector2(0, 10))
-		if dist < reach and dist - (reach - REACH) < best:
-			best = dist - (reach - REACH)
+		if dist < best:
+			best = dist
 			near = d
-	if player.p.distance_to(door + Vector2(0, 12)) < 26.0:
-		near = "door"
+	for lp in LIFTS:
+		var q: Vector2 = lp * T + Vector2(1.2 * T, 0)
+		if player.p.distance_to(q) < 30.0 and absf(floor_z(q) - pz) < 4.0:
+			near = {"kind": "lift", "p": lp * T}
 
 func _unhandled_input(e: InputEvent):
-	if g == null or leaving:
+	if g == null or leaving or modal != null:
 		return
 	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_E or e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
 		interact()
@@ -438,18 +477,28 @@ func _unhandled_input(e: InputEvent):
 func interact():
 	if near == null:
 		return
-	if near is String:
+	var d: Dictionary = near
+	if str(d.get("kind", "")) == "lift":
 		leave()
 		return
-	var d: Dictionary = near
-	if d.get("browse", false):
-		browse(1)
+	var kind := str(d.item.kind)
+	if kind == "wardrobe":
+		open_modal(CharPanels.Wardrobe.new(g, self))
+		return
+	if kind == "missions":
+		var inf0: Dictionary = items.info(d.item)
+		if str(inf0.lock) != "":
+			g.notify(str(inf0.lock), Color("#ff8a4a"))
+			panel.nope(d)
+			return
+		open_modal(CharPanels.Missions.new(g, self, str(d.item.key)))
 		return
 	var inf: Dictionary = items.info(d.item)
-	if str(inf.lock) != "" or inf.get("short", false):
-		g.audio.play("tick", Vector2.ZERO)
-		panel.nope(d)
-		return
+	if (str(inf.lock) != "" and not (inf.owned and str(inf.lock) == "")) or inf.get("short", false):
+		if str(inf.lock) != "" or inf.get("short", false):
+			g.audio.play("tick", Vector2.ZERO)
+			panel.nope(d)
+			return
 	if items.buy(d.item):
 		d.t = t
 		flash = 1.0
@@ -457,32 +506,31 @@ func interact():
 			if k.zone == d.zone:
 				k.state = "bow"
 				k.st = 0.0
-		g.notify(str(inf.name) + (" fitted" if inf.verb == "Fit" else " purchased"), Color("#8fe07a"))
-		# the shipyard and fleet shelves restock with what's next
-		if str(d.item.kind) == "hull":
+		g.notify(str(inf.name) + (" fitted" if inf.verb == "Fit" else (" equipped" if inf.verb in ["Wear", "Equip"] else (" enjoyed" if inf.verb == "Eat" else " purchased"))), Color("#8fe07a"))
+		if g.get("personal") != null:
+			g.personal.apply_tints(vox)
+		# shelves restock with what's next
+		if kind == "hull" or kind == "unit":
 			restock(d.zone)
 	else:
 		panel.nope(d)
 
-## Shipyard catalogue: show the next hull for sale on the hero pad.
-func browse(step: int):
-	if hero == null:
-		return
-	var stock: Array = items.stock("yard")
-	if stock.is_empty():
-		return
-	hero.cat = (int(hero.cat) + step + stock.size()) % stock.size()
-	hero.item = stock[hero.cat]
-	hero.t = t
-	g.audio.play("tick", Vector2.ZERO)
+func open_modal(m):
+	if modal != null:
+		modal.queue_free()
+	modal = m
+	add_child(m)
+	m.closed.connect(func():
+		modal = null
+		if g.get("personal") != null:
+			g.personal.apply_tints(vox))
+
+## Unused since v0.23 (kept for older callers).
+func browse(_step: int):
+	pass
 
 func restock(z: int):
 	var stock: Array = items.stock(Items.ZONES[z].id)
-	if Items.ZONES[z].id == "yard" and hero != null:
-		if not stock.is_empty():
-			hero.cat = mini(int(hero.cat), stock.size() - 1)
-			hero.item = stock[hero.cat]
-		return
 	var k := 0
 	for d in displays:
 		if d.zone == z:
@@ -499,12 +547,12 @@ func leave():
 
 # ----------------------------------------------------------------- draw
 
-## Baked once: floors, the deck floor and the shop platforms.
+## Baked once: the floors.
 func draw_statics(v):
 	for st in statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 	for l in lamps:
-		v.add_light(l, floor_z(l) + 40.0, 190.0, Color(0.9, 0.97, 1.0) if white else Color(1.0, 0.86, 0.66), 0.35 if white else 0.7)
+		v.add_light(l, floor_z(l) + 40.0, 190.0, Color(0.9, 0.97, 1.0) if white else Color(1.0, 0.86, 0.66), 0.35 if white else 0.6)
 
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
@@ -513,7 +561,7 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 func draw_room(v):
 	var t0 := t
 	var dy := DECK_D * T
-	# deck edge: facade below, railing on top, wide stairs
+	# upper floor edge: facade below, railing on top, wide stairs
 	for x in range(W):
 		var p := Vector2((x + 0.5) * T, dy + 3.0)
 		if not visible_at(p, 40.0, DECK_Z):
@@ -539,23 +587,17 @@ func draw_room(v):
 			if visible_at(sp, 30.0, z):
 				v.put(sk("vx_int_wall_side"), sp, 0.0, 1.0, tint(HALL_SLOT), z)
 	for pr in props:
-		if visible_at(pr[1], 60.0, pr[4]):
-			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[1].y)
-	# the ring light over the hero pad
-	var hc := shop_centre(2)
-	if visible_at(hc, 120.0, 70.0):
-		v.put(sk("vx_int_ringlight"), hc, 0.0, 1.0, Color(0, 0, 0, 1), 74.0, hc.y - HERO_R)
+		if visible_at(pr[1], 90.0, pr[4]):
+			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	# displays
 	for d in displays:
-		if d.get("browse", false) or not visible_at(d.p, 60.0, floor_z(d.p)):
+		if not visible_at(d.p, 60.0, floor_z(d.p)):
 			continue
 		var inf: Dictionary = items.info(d.item)
 		d.info = inf
 		var dz := floor_z(d.p)
 		if d.base == "pedestal":
-			v.put("vx_int_pedestal", d.p, 0.0, 1.0, tint(ZONE_SLOT + d.zone), dz)
-		elif d.base == "emitter":
-			v.put("vx_int_pedestal", d.p, 0.0, 0.6, tint(ZONE_SLOT + d.zone), dz)
+			v.put("vx_int_pedestal", d.p, 0.0, 1.0, tint(ZONE_SLOT + int(Items.ZONES[d.zone].sector)), dz)
 		var m := str(inf.model)
 		if m == "" or not v.has_sprite(m):
 			continue
@@ -570,11 +612,16 @@ func draw_room(v):
 		var ang: float = t0 * 0.6 + d.p.x * 0.1 if d.spin else -PI * 0.5 + sin(t0 * 0.3) * 0.35
 		var hl: bool = near is Dictionary and near == d
 		var fl := 0.25 + 0.25 * sin(t0 * 8.0) if hl else 0.0
-		v.put(m, d.p, ang, sc * pop, Color(0, 0, fl, 1), dz + float(d.h) * V + bob, d.p.y + 0.2)
+		var dtint := Color(0, 0, fl, 1)
+		var kind := str(d.item.kind)
+		if kind in ["hair", "helmet", "torso"]:
+			var slot: int = {"hair": g.personal.SLOT_HAIR, "helmet": g.personal.SLOT_HELMET, "torso": g.personal.SLOT_TORSO}[kind] if g.get("personal") != null else HALL_SLOT
+			dtint = Color(float(slot) / 255.0, 0, fl, 1)
+		v.put(m, d.p, ang, sc * pop, dtint, dz + float(d.h) * V + bob, d.p.y + 0.2)
 	# people
 	for k in keepers:
-		if visible_at(k.p, 30.0):
-			v.put(keeper_frame(k), k.p, k.face, 1.0, tint(ZONE_SLOT + k.zone), floor_z(k.p))
+		if visible_at(k.p, 30.0, float(k.z)):
+			v.put(keeper_frame(k), k.p, k.face, 1.0, tint(ZONE_SLOT + int(Items.ZONES[k.zone].sector)), float(k.z), k.p.y + 0.1)
 	for n in npcs:
 		if not visible_at(n.p, 30.0, floor_z(n.p)):
 			continue
@@ -582,17 +629,23 @@ func draw_room(v):
 		if n.model == "pilot":
 			mdl = frame("vx_chr_player", n.walk, n.wait <= 0.0)
 		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), char_order(n.p))
-	var pm := frame("vx_chr_player", player.walk, player.moving)
-	if on_stairs(player.p) and player.moving and v.has_sprite("vx_chr_player_climb0"):
-		pm = "vx_chr_player_climb" + str(int(player.walk / 9.0) % 2)
-	v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), floor_z(player.p) + bounce(player.walk, player.moving), char_order(player.p))
-	# lights: the nearest lamps, the ring light, the display you're at
+	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")
+	if on_stairs(player.p) and player.moving:
+		pose = "climb" + str(int(player.walk / 9.0) % 2)
+	var pz := floor_z(player.p) + bounce(player.walk, player.moving)
+	if g.get("personal") != null:
+		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
+	else:
+		v.put("vx_chr_player_idle", player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, char_order(player.p))
+	# lights: the nearest lamps, the lifts, the display you're at
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(8, ls.size())):
 		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 190.0, Color(0.9, 0.97, 1.0) if white else Color(1.0, 0.86, 0.66), 0.4 if white else 0.75)
-	v.add_light(hc, 90.0, 260.0, Color(0.9, 0.95, 1.0), 1.1)
-	v.add_light(door + Vector2(0, 6), DECK_Z + 20.0, 70.0, Color(0.4, 0.9, 1.0), 0.8)
+	for lp in LIFTS:
+		var q: Vector2 = lp * T
+		var pulse := 0.8 + 0.4 * sin(t0 * 3.0)
+		v.add_light(q, floor_z(q) + 30.0, 150.0, Color(0.35, 0.85, 1.0), pulse)
 	if near is Dictionary:
 		v.add_light(near.p, floor_z(near.p) + 16.0, 60.0, Color(0.45, 0.95, 1.0), 1.0 + flash)
 

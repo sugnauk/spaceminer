@@ -301,7 +301,7 @@ func refuel_drive(markup := 1.0) -> float:
 ## Near a station (or your home station) the drive tops up when you dock,
 ## and at a fuel stop when you hold position there.
 func near_pump() -> float:
-	if g.fuel.at_station() and str(g.fuel.pump().key) == "hub":
+	if g.fuel.at_station() and (str(g.fuel.pump().key) == "hub" or str(g.fuel.pump().key) == "station"):
 		return 1.0
 	var s := site_here()
 	if not s.is_empty() and s.kind == "fuel":
