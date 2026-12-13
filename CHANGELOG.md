@@ -2,6 +2,16 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.45.0 (2026-12-13)
+
+- The last pixel art is gone from space: the sun, moons, ring dust, ring debris, stars, galaxies and nebula are all smooth and high definition now.
+- The sun glows with a smooth corona, slowly boiling surface, soft rays and a gentle lens streak.
+- The distant moon uses the same HD planet renderer as the planets.
+- Ring dust is smooth, lit by the sun and anti-aliased at any zoom; the deep ring debris are lit HD rocks.
+- Stars are soft points with fine diffraction spikes, and distant galaxies have smooth glowing arms.
+- Sector names and other text in space stay crisp at every zoom.
+- Planets stay sharp when you zoom right in: higher-resolution surfaces, smooth coastlines, and clouds and ground that gain fine detail instead of blurring.
+
 ## v0.44.0 (2026-12-13)
 
 - Walk out onto planet surfaces: five landing sites on Terra and its moon Selka, each a seeded, hand-feeling map of grassy or regolith terraces, cliffs and ramps, drawn in the same HD voxel style as ships and stations.
