@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.28.0 (2026-12-13)
+
+- Ship engines have real depth now: every nozzle has a lipped, petalled mouth, a sooty bore, a bright injector ring and a hot core deep inside, and the bigger bells a centre plug. Housings get cooling ribs and heat-blued metal by the lip.
+- Running engines shimmer. Parked ships (hangar bays, your home base, the sales hall and showroom displays, and your own ship's stern engines when you're landed) idle on a slow-breathing blue pilot light with the injector ring cooling to a dull ember, instead of blazing at full power.
+- All 32 ships look lived in: replaced panels in a slightly different shade, chipped paint on exposed edges, soot and heat staining ahead of the engines and round the guns, dirt and oil streaks on the decks and running down the sides.
+- New practical fittings on every hull: access hatches with handles and status lamps, vent grilles, service and fuel caps, sensor blisters, antenna whips with beacon lamps, tie-down rings, hazard patches, stencilled hull numbers and kill marks.
+- Each maker wears differently: Optimus miners are the most battered and rust-streaked, Atlas haulers dirty and stencilled, WarTech warships tidy with soot round the guns and kill marks, Helix explorers nearly spotless, Corvane command ships polished with gold fittings, and Umbra stealth ships stay clean apart from a patchwork of black tiles.
+
+## v0.27.1 (2026-12-13)
+
+- The on-foot camera is a little more top-down (55° instead of 65°) in stations, hangars, ship interiors, derelicts and your home base. Flight is unchanged.
+
 ## v0.27.0 (2026-12-13)
 
 - New Records window (the RECORDS button on the command bar, F4, the pad quick menu, or the Wristlink on foot) with two pages: Codex and Achievements.

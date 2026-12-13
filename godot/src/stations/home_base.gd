@@ -1,7 +1,7 @@
 extends Node2D
 ## Your walkable home base (v0.25, tickets #88 #93). The modules you've built
 ## (src/careers/home.gd) laid out on their grid, each one a room, with doors
-## between neighbours and corridors where you've built them. Same fixed 65°
+## between neighbours and corridors where you've built them. Same fixed 55°
 ## camera and voxel shader as the high street (exchange.gd). Static floors
 ## are baked once per room (Voxel.Baked); walls, furniture and people are
 ## drawn live, and only on screen.
@@ -44,7 +44,7 @@ const T := 24.0
 const V := 1.5
 const CW := Home.CW
 const CH := Home.CH
-var VIEW_DEG := 65.0
+var VIEW_DEG := 55.0
 var ZOOM := 2.9
 const SPEED := 104.0
 const REACH := 28.0
@@ -840,11 +840,13 @@ func draw_room(v):
 		if visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0
 			var sc := float(b.scale)
+			var eng: int = Voxel.ENGINES_IDLE
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id):
 				up = lk * LIFT_H
 				sc *= 1.0 + lk * 0.35
+				eng = Voxel.ENGINES_RUN
 				v.add_light(b.p, 40.0, 160.0, Color(1.0, 0.7, 0.4), 0.9 * (1.0 - lk))
-			v.put(str(b.model), b.p, 0.0, sc, tint(int(b.slot)), 4.0 + up, float(b.p.y) + up)
+			v.put(str(b.model), b.p, 0.0, sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(b.p.y) + up)
 			v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, Color(1.0, 0.8, 0.55), 0.6)
 	# the workshop shows the ship you fly on its platform, as a hologram
 	for hp in hull_spot:
