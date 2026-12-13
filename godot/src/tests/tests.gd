@@ -2056,7 +2056,12 @@ func test_autoplay():
 		if dir != Vector2.ZERO:
 			g.S.facing = to.angle()
 		min_fuel = minf(min_fuel, float(g.S.fuel))
+		var earned_before := float(g.S.earned)
 		g.sim_step(dt)
+		# a one-off lump (an endgame milestone pays 20,000) isn't mining
+		# income: keep it out of the wing's measured rate
+		if auto_check >= 0.0 and float(g.S.earned) - earned_before >= 10000.0:
+			earned_at_check += float(g.S.earned) - earned_before
 		if tm.first_sale < 0 and float(g.S.earned) > 0:
 			tm.first_sale = t
 		if int(t / dt) % int(60.0 / dt) == 0:
