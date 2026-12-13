@@ -1,0 +1,21 @@
+name: Bug
+description: Something in the game is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the menu (Esc), e.g. v0.22.0
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Browser, Windows, Linux, Touch / mobile]
