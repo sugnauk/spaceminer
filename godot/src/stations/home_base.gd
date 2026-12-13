@@ -31,6 +31,7 @@ extends Node2D
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
 const Voxel := preload("res://src/art/voxel.gd")
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Home := preload("res://src/careers/home.gd")
@@ -321,7 +322,7 @@ func build():
 		if not tiles.has(q + Vector2i(0, -1)):
 			# the outer wall has windows onto space; inner walls are lower
 			var inner := tiles.has(q + Vector2i(0, -3)) or tiles.has(q + Vector2i(0, -2))
-			var nm := "vx_int_hull_ew" if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else Vary.tile("vx_int_wall_back", q.x, q.y, 23))
+			var nm: String = Vary.tile("vx_int_hull_ew", q.x, q.y, 29) if inner else ("vx_int_wall_back_window" if posmod(q.x, 4) == 1 else Vary.tile("vx_int_wall_back", q.x, q.y, 23))
 			if not (room_by_id[int(tiles[q])].rect as Rect2i).has_point(q):
 				nm = "vx_int_wall_low"         # doorways and corridor arms stay low
 			walls.append([nm, c + Vector2(0, -T * 0.5 - (1.0 if inner else 4.5)), c.y - T * 0.5 - 2.0])
@@ -572,19 +573,20 @@ func _process(dt: float):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
 	cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
 	# keep the base on screen: no wide margins of empty space
-	var hw := vs.x * 0.5 / ZOOM
-	var hh := vs.y * 0.5 / (ZOOM * sy)
+	var z := ZOOM * FootZoom.tick(dt)
+	var hw := vs.x * 0.5 / z
+	var hh := vs.y * 0.5 / (z * sy)
 	var bx := bounds_w.grow(2.0 * T)
 	cam.x = clampf(cam.x, minf(bx.position.x + hw, bx.get_center().x), maxf(bx.end.x - hw, bx.get_center().x))
 	cam.y = clampf(cam.y, minf(bx.position.y - 3.0 * T + hh, bx.get_center().y), maxf(bx.end.y - hh, bx.get_center().y))
-	world.scale = Vector2(ZOOM, ZOOM * sy)
+	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
 	wvox.view_tan = vt
 	wvox.queue_redraw()
-	if world.scale != baked_scale:
+	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for lay in layers:
 			lay.bake(world.scale, vt)
@@ -681,6 +683,9 @@ func _unhandled_input(e: InputEvent):
 	if g == null or leaving or modal != null or arrive >= 0.0 or launch >= 0.0:
 		return
 	if g.controls.ui_captures(e):
+		return
+	if FootZoom.handle(e):
+		get_viewport().set_input_as_handled()
 		return
 	if near != null and str(near.kind) == "bay" and near == bay_station() and g.controls.hit(e, "launch"):
 		start_launch()

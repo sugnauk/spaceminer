@@ -15,6 +15,8 @@ extends Control
 ## half to aim (and fire once the drag passes FIRE_AT), FIRE (aim assist picks
 ## the nearest guard you can see), ROLL, RLD, HEAL and GUN. In flight the CMD
 ## square became WRIST (the command window is retired in v0.28).
+## On foot a two-finger pinch on open floor zooms the walking camera
+## (src/onfoot/foot_zoom.gd).
 
 var g
 var fingers := {}          # index -> {kind, id, start, pos, t}
@@ -308,6 +310,7 @@ class Foot extends Control:
 	const ASSIST_CONE := 0.28    # rad: aim snaps to a guard this close to the drag
 	const ASSIST_PULL := 0.7     # how far the snap turns your aim (0..1)
 	const EMULATED := -1         # InputEvent.DEVICE_ID_EMULATION (touch as mouse)
+	const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 	## Wristlink apps on the bottom bar: [app, label, icon].
 	const APPS := [["home", "HOME", "menu"], ["contracts", "JOBS", "jobs"], ["map", "MAP", "galaxy"],
 		["inventory", "INV", "exchange"], ["ship", "SHIP", "ship"], ["more", "MORE", "overlay"]]
@@ -324,6 +327,7 @@ class Foot extends Control:
 	var stick_origin := Vector2.ZERO
 	var stick_vec := Vector2.ZERO
 	var aim_finger := -1
+	var pinch_d := 0.0           # finger gap of a two-finger pinch on open floor
 	var aim_origin := Vector2.ZERO
 	var aim_vec := Vector2.ZERO
 	var fire_down := false      # read by the scenes through host.fire_held()
@@ -483,13 +487,32 @@ class Foot extends Control:
 			aim_vec = Vector2.ZERO
 			queue_redraw()
 			return true
+		# open floor: watched for a pinch, but a single tap still reaches the scene
+		fingers[i] = {"kind": "free", "start": pos, "pos": pos, "t": g.time}
+		pinch_d = 0.0
 		return false
+
+	func free_fingers() -> Array:
+		var out: Array = []
+		for k in fingers:
+			if fingers[k].kind == "free":
+				out.append(fingers[k])
+		return out
 
 	func drag(i: int, pos: Vector2) -> bool:
 		if not fingers.has(i):
 			return false
 		var f: Dictionary = fingers[i]
 		f.pos = pos
+		if f.kind == "free":
+			var free := free_fingers()
+			if free.size() < 2:
+				return false
+			var dist: float = (free[0].pos as Vector2).distance_to(free[1].pos)
+			if pinch_d > 0.0 and dist > 0.0:
+				FootZoom.step(dist / pinch_d)
+			pinch_d = dist
+			return true
 		if f.kind == "stick":
 			var d: Vector2 = (pos - stick_origin) / STICK_R
 			if d.length() > 1.0:
@@ -513,6 +536,10 @@ class Foot extends Control:
 		var f: Dictionary = fingers[i]
 		fingers.erase(i)
 		match str(f.kind):
+			"free":
+				if free_fingers().size() < 2:
+					pinch_d = 0.0
+				return false
 			"stick":
 				stick_finger = -1
 				stick_vec = Vector2.ZERO

@@ -441,7 +441,7 @@ def _panels(m, a, b, seam="gunmetal2"):
     X, Y = K.xy(m)
     alt = ((np.floor((X + 8) / 8) + np.floor((Y + 8) / 8)) % 2) == 1
     m.paint_top(alt, b)
-    seam_m = K.rect_mask(m, -8, -8, -7, 8) | K.rect_mask(m, -8, -8, 8, -7) | K.rect_mask(m, 0, -8, 1, 8) | K.rect_mask(m, -8, 0, 8, 1)
+    seam_m = K.rect_mask(m, -8, -8, -7, 8) | K.rect_mask(m, -8, -8, 8, -7)
     m.g[seam_m, 1] = M[seam]
     return X, Y
 
@@ -450,9 +450,7 @@ def build_floor_plaza():
     """Atrium plaza tile: four 8x8 panels in two steel tones, dark seams,
     a bolt in each panel corner (reads warm under the amber lamps)."""
     m = V.Model(16, 16, 2)
-    _panels(m, "steel2", "deck")
-    for (x, y) in ((-6, -6), (2, -6), (-6, 2), (2, 2)):
-        K.vox(m, x + 0.5, y + 0.5, 1, "steel")
+    _panels(m, "steel2", "deck", seam="deck2")
     return m
 
 
@@ -462,8 +460,7 @@ def build_floor_walk():
     m = V.Model(16, 16, 2)
     m.box(-8, -8, 0, 8, 8, 2, "deck")
     seam = K.rect_mask(m, -8, -8, -7, 8) | K.rect_mask(m, -8, -8, 8, -7)
-    m.g[seam, 1] = M["gunmetal2"]
-    m.paint_top(K.rect_mask(m, -7, -1, 7, 0), "deck2")
+    m.g[seam, 1] = M["deck2"]
     return m
 
 
@@ -510,9 +507,9 @@ MODELS = {
 }
 
 # v0.29 rough finish: worn, uneven floor plating with variants
-KR.add_floor_variants(MODELS, "vx_int_floor_walk", build_floor_walk, 21, plates=8,
+KR.add_floor_variants(MODELS, "vx_int_floor_walk", build_floor_walk, 21, plates=0,
                       features=("hatch", "vent", "cable", "scuff"))
-KR.add_floor_variants(MODELS, "vx_int_floor_plaza", build_floor_plaza, 23, plates=8, plain=1, features=("drain", "scuff"))
+KR.add_floor_variants(MODELS, "vx_int_floor_plaza", build_floor_plaza, 23, plates=0, plain=1, features=("drain", "scuff"))
 
 
 def resolve(a):

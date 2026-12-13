@@ -170,7 +170,7 @@ MATERIALS = [
     # v0.37 hangar deck: lighter, matte industrial plating (not the ship decks)
     ("hdeck", "#5d6269", 0, 0.25),
     ("hdeck2", "#4d5259", 0, 0.25),
-    ("hdeck3", "#6e737a", 0, 0.3),
+    ("hdeck3", "#656a71", 0, 0.25),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing

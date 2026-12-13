@@ -58,11 +58,10 @@ def _slab(m, top="gunmetal"):
     mat = "soot" if top == "gunmetal" else "umbra_black"
     m.paint_top(full, mat)
     m.paint_top(full & ((gu // 4) % 2 == 1), "umbra_black" if mat == "soot" else "soot")
-    m.paint_top(full & (gu % 2 == 0) & (gv % 2 == 0) & ((gu // 4) % 2 == 0), "grime")   # grip
+    m.paint_top(full & (gu % 4 == 1) & (gv % 4 == 1) & ((gu // 4) % 2 == 0), "grime")   # grip
     trim = full & (gu % 8 == 0)
     m.paint_top(trim, "war_gun")
     m.paint_top(trim & (gv == 8), "cyan_dim")
-    m.paint_top(full & (gv == 0) & ~trim, "war_gun2")                                    # panel joint
     # skirt: dark foot under the plating (hull walls carry the livery)
     m.g[K.ring_of_rect(m, -8, -8, 8, 8), 0] = M["dark"]
     return full, lu, lv
@@ -137,6 +136,24 @@ def _hull_wall(L, lamp=True):
 
 def build_hull_ew():
     return _hull_wall(16)
+
+
+def build_hull_ew_fitted(kind, seed):
+    """v0.37: a hull wall section with one of the station wall fittings
+    (interior.WALL_FITTINGS) squeezed onto its room-facing skin."""
+    def b():
+        import random as _r
+        m = _hull_wall(16)
+        L = KL.Lights()
+        I._ZMAP[:] = [5.0, 0.5]
+        try:
+            I._wall_fitting(m, L, kind, _r.Random(seed))
+        finally:
+            I._ZMAP[:] = [6.0, 1.0]
+        L.finish(m, beacon=False)
+        return m
+    b.__doc__ = "Hull wall with a %s fitting (v0.37)." % kind
+    return b
 
 
 def build_hull_ns():
@@ -437,7 +454,7 @@ def build_cargo_box_small():
 
 def _hangar_deck(m, feature=None, seed=1, big=False):
     """v0.37 hangar deck: one heavy bolted plate per tile in light matte
-    grey, a raised diamond-tread pattern, dark sunk seams, and optionally a
+    grey (v0.38: plain, soft flush seams), and optionally a
     feature: a tie-down ring, a floor grate, an oil stain or stencil marks.
     Lighter and coarser than any ship deck so the two never read alike."""
     rnd = np.random.RandomState(seed)
@@ -446,19 +463,15 @@ def _hangar_deck(m, feature=None, seed=1, big=False):
     X, Y = K.xy(m)
     gu, gv = np.floor(X + 8).astype(int), np.floor(Y + 8).astype(int)
     m.paint_top(full, "hdeck")
-    # diamond tread: short raised bars, alternating direction cell by cell
-    cell_a = ((gu // 3) + (gv // 3)) % 2 == 0
-    bar = (cell_a & (gu % 3 < 2) & (gv % 3 == 1)) | (~cell_a & (gu % 3 == 1) & (gv % 3 < 2))
-    inner = (gu > 0) & (gu < 15) & (gv > 0) & (gv < 15)
-    for (i, j) in zip(*np.nonzero(full & bar & inner)):
-        m.g[i, j, 2] = M["hdeck3"] if rnd.rand() < 0.8 else M["hdeck"]
+    # v0.38: no raised tread (it read as noise across a whole hangar); a
+    # plain heavy plate, calmer than the props and ships standing on it
     # sunk seam on the west and south edges, bolts in the corners
     seam = full & ((gu == 0) | (gv == 0))
     for (i, j) in zip(*np.nonzero(seam)):
-        m.g[i, j, 1] = M["dark"]
-    for (bx, by) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        m.g[i, j, 1] = M["hdeck2"]                  # v0.38: soft flush seam
+        m.g[i, j, 2] = 0
+    for (bx, by) in ((2, 2), (13, 13)):
         m.g[bx, by, 1] = M["steel2"]
-        m.g[bx, by, 2] = M["steel"]
     if feature == "tiedown":
         # a recessed tie-down: dark pocket, a steel ring standing in it
         for (i, j) in zip(*np.nonzero(full & (np.abs(X + 0.0) < 2.5) & (np.abs(Y + 0.0) < 2.5))):
@@ -701,13 +714,16 @@ MODELS = {
     "vx_int_bay_console": build_bay_console,
     "vx_int_fuel_cart": build_fuel_cart,
 }
+for _k, _f in enumerate(I.WALL_FITTINGS):
+    MODELS["vx_int_hull_ew_v%d" % (_k + 2)] = KR.wrap(build_hull_ew_fitted(_f, 120 + _k), seed=130 + _k, grow_by=0,
+                                                      chip=0.0, bump=0.0, dapple=0.1, south=0.25, light=0.0)
 
 # v0.29 rough finish: worn, uneven deck plating with variants
 KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=0, features=("hatch", "cable", "scuff"),
                       matte=False)
 # v0.37 hangar decks: their own heavy plate (_hangar_deck), roughened
 # lightly; the variants are other plain plates and features
-_HDECK = dict(chip=0.01, bump=0.0, dapple=0.06, grit=0.004, light=0.3, matte=False)
+_HDECK = dict(chip=0.0, bump=0.0, dapple=0.03, grit=0.0015, light=0.3, matte=False)
 
 
 def _hd(build, seed):
