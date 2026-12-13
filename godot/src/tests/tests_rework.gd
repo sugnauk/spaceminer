@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode]
 
 func run_all():
 	for s in suites():
@@ -4603,3 +4603,137 @@ func test_perf_v026():
 	# the profiler's frame statistics
 	var st: Dictionary = load("res://src/core/perf.gd").stats(PackedFloat32Array([10.0, 10.0, 10.0, 40.0]))
 	ok(st.frames == 4 and is_equal_approx(float(st.avg), 17.5) and st.over33 == 1, "profiler frame statistics")
+
+
+## #108: photo mode. Free camera with the HUD hidden, filters, frames,
+## screenshots; in space and on foot; leaving puts everything back.
+func test_photo_mode():
+	var p = g.photo
+	var c = g.controls
+	ok(p != null and c.by_id.has("photo") and c.defaults("photo", "kb") == ["k%d" % KEY_BACKSLASH] and c.label("photo", "kb") == "\\", "photo mode is an action on the backslash key")
+	if p == null:
+		return
+	if p.active:
+		p.exit()
+	var quick := false
+	for q in c.quick_entries():
+		if str(q[2]) == "photo":
+			quick = true
+	ok(quick, "pads open photo mode from the quick menu")
+	ok(c.all_conflicts("kb").is_empty() and c.all_conflicts("pad").is_empty(), "photo mode's keys and buttons clash with nothing")
+	# ---- space
+	_leave_station()
+	g.paused = false
+	g.ui.visible = true
+	var cam0: Vector2 = g.camera.position
+	var z0: float = g.zoom
+	var zt0: float = g.zoom_target
+	var pl0: Vector2 = g.S.player
+	var rv: bool = g.rewards.visible
+	g.ui.modal.show()
+	ok(p.why_not() != "" and not p.enter(), "not while a menu is open")
+	g.ui.modal.hide()
+	ok(p.enter() and p.active and p.where == "space", "photo mode opens in space")
+	ok(g.paused and not g.ui.visible and not g.rewards.visible and not g.wristlink.visible, "the sim pauses and the HUD, notices and cards hide")
+	ok(p.panel != null and p.panel.visible and p.fx != null, "the photo panel shows")
+	p.move_camera(Vector2(400, -120), 1.6)
+	ok(g.camera.position.distance_to(cam0) > 50.0 and g.zoom > z0 * 1.4 and g.S.player == pl0, "the camera pans and zooms; the ship stays put")
+	for i in range(40):
+		p.move_camera(Vector2(5000, 0), 2.0)
+	ok(p.pan.length() <= p.SPACE_REACH + 0.1 and g.zoom <= z0 * p.SPACE_ZOOM.y + 0.001, "the camera keeps within reach of the ship")
+	p.toggle_hide()
+	ok(p.hiding_self(), "your ship can be hidden")
+	var old_f := [p.filter, p.frame, p.vignette, p.bloom, p.tilt]
+	p.set_filter(0)
+	p.set_frame(0)
+	for k in ["vignette", "bloom", "tilt"]:
+		p.set_strength(k, 0.0)
+	ok(not p.fx.visible, "no filter, no effect: the filter layer is off")
+	p.set_filter(3)
+	var m: ShaderMaterial = p.fx.material
+	ok(p.fx.visible and int(m.get_shader_parameter("mode")) == 3 and str(p.FILTERS[p.filter][0]) == "noir", "a filter (noir) turns the filter layer on")
+	p.set_filter(p.FILTERS.size() + 1)
+	ok(p.filter == 1, "filters cycle round")
+	p.set_strength("vignette", 0.7)
+	p.set_strength("bloom", 2.0)
+	ok(is_equal_approx(float(m.get_shader_parameter("vignette")), 0.7) and is_equal_approx(float(m.get_shader_parameter("bloom")), 1.0), "vignette and bloom reach the shader, clamped")
+	var fr: Rect2 = p.frame_rect(Vector2(1920, 1080), 1.0)
+	ok(is_equal_approx(fr.size.x, 0.5625) and is_equal_approx(fr.position.x, 0.21875) and fr.size.y == 1.0, "a square frame bars the sides of a wide screen")
+	fr = p.frame_rect(Vector2(1280, 1024), 2.39)
+	ok(fr.size.x == 1.0 and absf(fr.size.y - 1.25 / 2.39) < 0.001, "a cinematic frame bars top and bottom")
+	# the photo key leaves again (a real key event through the action map)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_BACKSLASH
+	ev.pressed = true
+	p._unhandled_input(ev)
+	ok(not p.active and not p.hiding_self(), "the photo key leaves photo mode")
+	ok(not g.paused and g.ui.visible and g.rewards.visible == rv and g.camera.position == cam0 and is_equal_approx(g.zoom, z0) and is_equal_approx(g.zoom_target, zt0), "leaving restores the camera, zoom, HUD and pause state exactly")
+	g.paused = true
+	p.enter()
+	p.exit()
+	ok(g.paused, "a game paused before photo mode stays paused after it")
+	g.paused = false
+	# ---- on foot: the station concourse (mounted by the exchange)
+	var room = _station_room()
+	ok(room != null and p.foot_scene() == room, "on foot, photo mode finds the walkable scene")
+	if room != null:
+		room._process(0.0)
+		var wpos: Vector2 = room.world.position
+		var wsc: Vector2 = room.world.scale
+		var vr: Rect2 = room.view_rect
+		var pp: Vector2 = room.player.p
+		var proc: int = room.process_mode
+		var pv: bool = room.panel.visible
+		var gp: bool = g.paused
+		ok(p.enter() and p.where == "foot", "photo mode opens on foot")
+		ok(room.process_mode == Node.PROCESS_MODE_DISABLED and g.paused and not room.panel.visible, "the scene freezes and its own panel hides")
+		p.move_camera(Vector2(-300, 200), 1.5)
+		ok(room.world.position != wpos and room.view_rect != vr and room.player.p == pp, "the free camera moves the view, not you")
+		ok(is_equal_approx(room.world.scale.y / room.world.scale.x, wsc.y / wsc.x), "zooming keeps the 65 degree camera")
+		p.toggle_hide()
+		ok(p.hiding_self() and str(p.w.hide.text).begins_with("Show yourself"), "you can hide your character")
+		p._rebake(room, room.world.scale)
+		p.rebaked = true
+		ok(p.exit(), "and leave again")
+		ok(room.world.position == wpos and room.world.scale == wsc and room.view_rect == vr and room.process_mode == proc and room.panel.visible == pv and g.paused == gp,
+			"leaving restores the scene's camera, panel, process and pause state")
+		_leave_station()
+	# ---- on foot: a scene mode (derelict boarding)
+	g.ground.ensure_mode()
+	if g.scenes.enter("derelict", {}):
+		var dr = g.scenes.mode_node
+		ok(dr != null and p.foot_scene() == dr and p.enter(), "photo mode works in a scene mode too (derelict)")
+		var hp := dr.hud as Control
+		ok(hp != null and not hp.visible, "the scene's HUD hides")
+		p.move_camera(Vector2(100, 0), 0.8)
+		p.exit()
+		ok(hp.visible and dr.process_mode != Node.PROCESS_MODE_DISABLED, "and comes back")
+		g.scenes.exit()
+	# ---- screenshots
+	var d := {"year": 2026, "month": 3, "day": 4, "hour": 5, "minute": 6, "second": 7}
+	ok(p.file_name(d) == "beltbreaker_20260304_050607.png" and p.shot_path(d) == "user://screenshots/beltbreaker_20260304_050607.png", "screenshots are named user://screenshots/beltbreaker_YYYYMMDD_HHMMSS.png")
+	var dir := "user://test_photo_mode/"
+	var img := Image.create(64, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.2, 0.5, 0.9))
+	p.set_frame(0)
+	var path1: String = p.save_image(img, dir, d)
+	ok(path1 == dir.path_join("beltbreaker_20260304_050607.png") and FileAccess.file_exists(path1), "a save writes the PNG")
+	var back := Image.load_from_file(ProjectSettings.globalize_path(path1)) if path1 != "" else null
+	ok(back != null and back.get_width() == 64 and back.get_height() == 36, "the PNG holds the picture")
+	p.set_frame(4)
+	var path2: String = p.save_image(img, dir, d)
+	var sq := Image.load_from_file(ProjectSettings.globalize_path(path2)) if path2 != "" else null
+	ok(path2.ends_with("_2.png") and sq != null and sq.get_width() == 36 and sq.get_height() == 36, "a second shot in the same second gets its own name, cropped to the frame")
+	ok(p.save_image(null, dir, d) == "", "no picture, no file")
+	if DisplayServer.get_name() == "headless":
+		ok(p.grab() == null, "headless: no screen to grab (capture is tested through save_image)")
+	for f in [path1, path2]:
+		if f != "":
+			DirAccess.remove_absolute(f)
+	DirAccess.remove_absolute(dir)
+	p.set_filter(old_f[0])
+	p.set_frame(old_f[1])
+	for i in range(3):
+		p.set_strength(["vignette", "bloom", "tilt"][i], float(old_f[2 + i]))
+	if p.active:
+		p.exit()

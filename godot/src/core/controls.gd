@@ -44,11 +44,11 @@ const NAV_FIRST := 0.32         # s: left stick menu navigation, first repeat
 const NAV_REPEAT := 0.11        # s: then every
 const AIM_REACH := 260.0        # flight: aim stick points this far ahead
 
-const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows"]
+const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows", "Photo mode"]
 
 ## Which contexts can be live at the same time (for clash warnings).
 const OVERLAP := {
-	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "race"],
+	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "race", "photo"],
 	"flight": ["flight", "windows", "global"],
 	"windows": ["windows", "flight", "global"],
 	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
@@ -57,6 +57,7 @@ const OVERLAP := {
 	"shop": ["shop", "foot", "global"],
 	"decor": ["decor", "foot", "global"],
 	"race": ["race", "global"],
+	"photo": ["photo", "global"],     # photo mode (src/core/photo.gd) takes every input while on
 }
 
 ## [id, name, category, context, keyboard/mouse, pad, via]
@@ -146,7 +147,7 @@ const PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY
 	JOY_BUTTON_LEFT_STICK: "LS", JOY_BUTTON_RIGHT_STICK: "RS", JOY_BUTTON_LEFT_SHOULDER: "LB",
 	JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_DPAD_UP: "D-Up", JOY_BUTTON_DPAD_DOWN: "D-Down",
 	JOY_BUTTON_DPAD_LEFT: "D-Left", JOY_BUTTON_DPAD_RIGHT: "D-Right"}
-const KEY_SHORT := {"Escape": "Esc", "Delete": "Del", "QuoteLeft": "`", "Kp Enter": "Enter", "Backspace": "Bksp"}
+const KEY_SHORT := {"BackSlash": "\\", "Backslash": "\\", "Escape": "Esc", "Delete": "Del", "QuoteLeft": "`", "Kp Enter": "Enter", "Backspace": "Bksp"}
 
 var g
 var defs: Array = []             # DEFS as dicts, plus register()ed actions
@@ -181,7 +182,7 @@ func _add_def(id: String, nm: String, cat: String, ctx: String, kb: Array, pad: 
 	by_id[id] = d
 
 ## Add (or replace) an action at run time, e.g. from a new feature:
-## g.controls.register("photo", "Photo mode", "Menus and windows", "global", [KEY_F12], [JOY_BUTTON_GUIDE])
+## g.controls.register("photo_shot", "Photo: save screenshot", "Photo mode", "photo", [KEY_SPACE], [JOY_BUTTON_A])
 func register(id: String, nm: String, cat: String, ctx: String, kb: Array, pad: Array, via := {}):
 	_add_def(id, nm, cat if cat in CATS else "Menus and windows", ctx if OVERLAP.has(ctx) else "global", kb, pad, via)
 	apply()
@@ -506,7 +507,7 @@ func hit(e: InputEvent, action: String) -> bool:
 
 ## Whether pad presses for a context can act now.
 func ctx_live(ctx: String) -> bool:
-	if ctx == "global" or g.scenes == null:
+	if ctx == "global" or ctx == "photo" or g.scenes == null:
 		return true
 	return (ctx == "flight" or ctx == "windows") != on_foot()
 
@@ -862,6 +863,8 @@ func quick_entries() -> Array:
 		var t: String = w[1]
 		out.append([w[0], func(): g.ui.open(t), w[2]])
 	out.append(["Crafting bench", func(): g.rewards.open_bench(), "win_craft"])
+	if g.get("photo") != null:
+		out.append(["Photo mode", func(): g.photo.enter(), "photo"])
 	out.append(["Settings", func(): g.ui.open("settings"), ""])
 	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause"])
 	return out

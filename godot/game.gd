@@ -146,6 +146,7 @@ var vworld                  # VoxelWorld when voxel is on
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var controls                # input actions, pad support, rebinding, prompts (src/core/controls.gd)
+var photo                   # photo mode: free camera, filters, screenshots (src/core/photo.gd)
 var S: Dictionary = {}
 var settings: Dictionary = {}
 var rt: Array = []
@@ -372,6 +373,8 @@ func _ready():
 	add_child(loader)
 	render_scale = preload("res://src/core/render_scale.gd").new(self)
 	add_child(render_scale)
+	photo = preload("res://src/core/photo.gd").new(self)
+	add_child(photo)
 	if vworld and not smoke:
 		# stream the first planet's art and compile shaders behind an animated
 		# screen instead of stalling the first frames of play
