@@ -198,6 +198,13 @@ func setup(game, o := {}):
 	if zi >= 0:
 		player.p = shop_entry(zi)
 		player.face = -PI * 0.5 if Items.ZONES[zi].row == "n" else PI * 0.5
+	# the sales hall's stage lifts drop you at a floor's lift lobby
+	# (one ride only, so later swaps that copy these opts don't repeat it)
+	var af := int(o.get("floor", -1))
+	o.erase("floor")
+	if af > 0 and af < FLOORS.size():
+		player.p = lift_front(lift_on(af))
+		player.face = PI * 0.5
 	# dev: start on a floor (--ex-floor N), stand somewhere (--ex-xy, tiles
 	# on that floor), at a display (--ex-at)
 	var ef := args.find("--ex-floor")

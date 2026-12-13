@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_stage_lifts, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs]
 
 func run_all():
 	for s in suites():
@@ -2559,6 +2559,38 @@ func test_sales_hall():
 	g.S.hull_owned = old_owned
 	g.S.erase("rentals")
 	g.ship.compute()
+
+## two lifts flank the sales hall's capital stage and go to any floor.
+func test_stage_lifts():
+	var ex = g.exchange
+	ok(ex.dock() and ex.in_hangar(), "dock first")
+	ok(g.sales_hall_enter(), "into the sales hall")
+	var room = ex.node
+	var cp: Vector2 = room.CAP_P * room.T
+	var a: Vector2 = room.STAGE_LIFTS[0] * room.T
+	var b: Vector2 = room.STAGE_LIFTS[1] * room.T
+	ok(room.STAGE_LIFTS.size() == 2 and a.x < cp.x and b.x > cp.x and is_equal_approx(cp.x - a.x, b.x - cp.x) and is_equal_approx(a.y, b.y), "two lifts in the mezzanine wall, one each side of the stage axis")
+	var dests: Array = room.lift_dests()
+	var floors := 0
+	for d in dests:
+		if int(d.to) >= 0:
+			floors += 1
+	ok(floors == room.Exchange.FLOORS.size() and dests.any(func(d): return int(d.to) == -1), "each lift goes to every floor of the station and the hangar")
+	for k in range(2):
+		room.player.p = room.stage_lift_front(k)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
+	room.interact()
+	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
+	ok(_press(room.modal, "L3"), "the picker has a button for L3")
+	var ex_room = ex.node
+	ok(ex_room != room and ex_room.has_method("ride") and int(ex_room.fl) == 2 and ex_room.floor_of(ex_room.player.p) == 2, "riding to L3 lands you on the Outfitters floor")
+	ok(int(ex_room.opts.get("floor", -1)) == -1, "the floor choice is used once")
+	ok(g.sales_hall_enter(), "back into the sales hall")
+	ok(ex.node.ride_to(-1) and ex.in_hangar(), "and its lift can take you down to the hangar")
+	ex.node.start_launch()
+	ex.launch_done()
+	ok(not ex.inside(), "back in space")
 
 ## Press the first button in a panel whose text starts with `prefix`.
 func _press(panel: Node, prefix: String) -> bool:

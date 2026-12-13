@@ -30,7 +30,9 @@ extends Node2D
 ## Entered with SalesHall.enter(g) (game.gd sales_hall_enter()): from a
 ## docked station it replaces the concourse or hangar through the exchange
 ## host; from anywhere else it is the "sales_hall" scene mode. The lift by
-## the doors goes back to the concourse (or out, as a scene mode).
+## the doors goes back to the concourse (or out, as a scene mode). Two more
+## lifts are set into the mezzanine wall either side of the grand stair, at
+## the head of the nave behind the capital stage; each has a floor picker for every floor of the station and the hangar.
 ##
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
 ## T = 24 wu; voxels V = 1.5 wu.
@@ -41,6 +43,7 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
+const Exchange := preload("res://src/stations/exchange.gd")
 const SCENE := "res://src/stations/sales_hall.tscn"
 
 const T := 24.0
@@ -65,6 +68,11 @@ const PLINTH_H := 9.0           # display plinth height (wu)
 const LIFT_P := Vector2(75.0, 90.6)
 const DESK_P := Vector2(75.0, 79.0)
 const CAP_P := Vector2(75.0, 52.0)
+## Two lifts built into the mezzanine wall at the head of the nave, one each
+## side of the grand stair, on the capital stage's axis. Each goes to any
+## floor of the station (sales_ui.gd LiftPicker).
+const STAGE_LIFTS := [Vector2(69.6, 11.9), Vector2(80.4, 11.9)]
+const LIFT_SC := 1.25
 const CAP_SCALE := 2.1          # vx_int_platform_hero under the capital hologram
 const CAP_LEN := 560.0          # capital hologram length (wu)
 const BRAND_SLOT := 48          # tint slots 48..53: the six makers
@@ -658,6 +666,7 @@ func build_nave():
 		add_prop("vx_int_terminal", cp + Vector2(0, rr + 14.0), COOL_SLOT, -PI * 0.5, 1.8, Vector2(16, 12))
 		add_lamp(cp, 150.0, 340.0, HOLO, 1.0)
 		pools.append([cp, 330.0, HOLO, 0.2])
+	build_stage_lifts()
 	# pillars down both sides of the nave, with lamps
 	for py in [16.5, 38.5, 64.5, 72.0]:
 		for px in [NAVE_X0 - 0.5, NAVE_X1 + 0.5]:
@@ -671,6 +680,52 @@ func build_nave():
 	for k in range(9):
 		var y := (18.0 + k * 8.5) * T
 		pools.append([Vector2(75.0 * T, y), 150.0, AMBER if k % 2 == 0 else COOL, 0.08])
+
+## The stage lifts: set into the mezzanine wall either side of the grand
+## stair (like the exchange's lift lobby), doors facing down the nave toward
+## the capital stage, with a cool light and a floor glow.
+func build_stage_lifts():
+	for lt in STAGE_LIFTS:
+		var lp: Vector2 = lt * T
+		add_prop("vx_int_lift_floor", lp, COOL_SLOT, 0.0, LIFT_SC, Vector2(40, 22) * LIFT_SC)
+		for sg in [-1.0, 1.0]:
+			add_prop("vx_int_lamp", lp + Vector2(sg * 1.5 * T, 0.9 * T), COOL_SLOT, 0.0, 1.6, Vector2(10, 8))
+		add_lamp(lp + Vector2(0, 1.2 * T), 60.0, 170.0, COOL, 0.9)
+		pools.append([lp + Vector2(0, 1.3 * T), 90.0, COOL, 0.3])
+
+## Where you stand to call a stage lift.
+func stage_lift_front(k: int) -> Vector2:
+	return (STAGE_LIFTS[k] as Vector2) * T + Vector2(0, 1.5 * T)
+
+## Where a stage lift can take you: every floor of the station (and your
+## hangar bay), or only back to your ship when the hall stands alone.
+func lift_dests() -> Array:
+	var out: Array = []
+	var ex = g.get("exchange")
+	if ex != null and ex.get("node") == self:
+		for f in range(Exchange.FLOORS.size()):
+			var fd: Dictionary = Exchange.FLOORS[f]
+			out.append({"to": f, "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub)})
+		out.append({"to": -1, "label": "HANGAR", "sub": "Down to your ship's bay"})
+	else:
+		out.append({"to": -3, "label": "BACK TO YOUR SHIP", "sub": "Leave the sales hall"})
+	return out
+
+## Ride a stage lift: to = a station floor, -1 the hangar, -3 out.
+func ride_to(to: int) -> bool:
+	if leaving:
+		return false
+	var ex = g.get("exchange")
+	if ex == null or ex.get("node") != self or to == -3:
+		leave()
+		return leaving
+	if to == -1:
+		leaving = ex.to_hangar()
+	elif to == 0:
+		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false})
+	elif to > 0 and to < Exchange.FLOORS.size():
+		leaving = ex.to_concourse({"zone": "", "floor": to, "arrive": false, "from_lift": true})
+	return leaving
 
 ## A free spot for a shopper (showroom floor or mezzanine).
 func rand_spot(up: bool) -> Vector2:
@@ -871,6 +926,9 @@ func update_near():
 	var lp := LIFT_P * T
 	if p.distance_to(lp + Vector2(0, -0.6 * T)) < 52.0:
 		near = {"kind": "lift", "p": lp}
+	for k in range(STAGE_LIFTS.size()):
+		if p.distance_to(stage_lift_front(k)) < 34.0:
+			near = {"kind": "stage_lift", "p": (STAGE_LIFTS[k] as Vector2) * T, "k": k}
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving:
@@ -898,6 +956,8 @@ func interact():
 	match str(d.kind):
 		"lift":
 			leave()
+		"stage_lift":
+			open_modal(SalesUI.LiftPicker.new(g, self))
 		"desk":
 			open_modal(SalesUI.Desk.new(g, self))
 		_:
