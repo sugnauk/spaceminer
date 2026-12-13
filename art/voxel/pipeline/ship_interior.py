@@ -501,6 +501,48 @@ def build_fuel_cart():
     return m
 
 
+def build_bay_door_tall():
+    """v0.23 hangar space door, sized for ships drawn to scale: 176 wide
+    (11 tiles), opening 160 x 83 voxels, so even capital hulls pass through
+    it. Same parts as build_bay_door."""
+    m = V.Model(176, 4, 90)
+    L = KL.Lights()
+    m.box(-88, -2, 0, 88, 2, 90, "gunmetal")
+    m.box(-80, -2, 2, 80, 2, 85, "empty")
+    m.box(-80, 1, 2, 80, 2, 90, "dark")
+    rng = np.random.RandomState(7)
+    for _ in range(90):
+        x = rng.randint(-80, 80)
+        z = rng.randint(3, 85)
+        i, _j = K.idx(m, x + 0.5, 0)
+        m.g[i, 3, z] = M[rng.choice(["lamp_white", "window_dim", "window_dim", "teal_glow_dim"])]
+    X, _Y = K.xy(m)
+    m.g[(np.abs(X[:, 0]) < 80), 2, 2] = M["teal_glow_dim"]
+    for x0 in (-88, 80):
+        m.box(x0, -2, 0, x0 + 8, -1, 90, "white")
+        m.box(x0 + 2, -2, 8, x0 + 6, -1, 80, "orange")
+        m.box(x0 + 3, -2, 10, x0 + 5, -1, 78, "orange2")
+    m.box(-88, -2, 85, 88, -1, 90, "white")
+    m.box(-88, -2, 87, 88, -1, 88, "orange")
+    sill = K.rect_mask(m, -80, -2, 80, 2)
+    s = (np.floor(X) % 6) < 3
+    m.g[sill & s, 0:2] = M["hazard"]
+    m.g[sill & ~s, 0:2] = M["hazard_k"]
+    for x in (-84.5, -42.5, -0.5, 41.5, 83.5):
+        L.add(m, x, -1.5, 89, "lamp_red" if abs(x) > 60 else "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_bay_door_tall_shut():
+    m = build_bay_door_tall()
+    X, _Y = K.xy(m)
+    for z in range(2, 85):
+        band = M["steel2"] if z % 3 == 0 else M["gunmetal2"]
+        m.g[np.abs(X[:, 0]) < 80, 0:4, z] = band
+    return m
+
+
 MODELS = {
     "vx_int_ship_floor": build_ship_floor,
     "vx_int_ship_cargo": build_ship_cargo,
@@ -522,6 +564,8 @@ MODELS = {
     "vx_int_bay_edge": build_bay_edge,
     "vx_int_bay_door": build_bay_door,
     "vx_int_bay_door_shut": build_bay_door_shut,
+    "vx_int_bay_door_tall": build_bay_door_tall,
+    "vx_int_bay_door_tall_shut": build_bay_door_tall_shut,
     "vx_int_clamp": build_clamp,
     "vx_int_bay_console": build_bay_console,
     "vx_int_fuel_cart": build_fuel_cart,

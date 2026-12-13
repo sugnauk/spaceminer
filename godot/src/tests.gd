@@ -371,7 +371,7 @@ func test_fuel():
 		ship.fly(Vector2(1, 0), dt)
 		g.fuel.step(dt)
 		t += dt
-	ok(g.fuel.rescue.is_empty() and Vector2(S.player).length() < 90.0, "the tug tows the ship home (%.1f s)" % t)
+	ok(g.fuel.rescue.is_empty() and Vector2(S.player).length() < g.fuel.DOCK_R, "the tug tows the ship home (%.1f s)" % t)
 	ok(is_equal_approx(float(S.fuel), float(ship.st.fuel_cap)), "the tank is refilled after a tow")
 	S.fuel = 0.0
 	S.player = Vector2(700, 0)
@@ -553,6 +553,10 @@ func test_layout_v6():
 		orig.append(Vector2(r.p))
 	var s: Dictionary = g.S.duplicate(true)
 	var d: float = g.rocks.OLD_RING_DIR - g.rocks.RING_DIR
+	var unshift: Vector2 = Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.BASE_GAP - g.rocks.OLD_BASE_GAP)
+	for q in s.worlds:
+		for r in q.rocks:
+			r.p = r.p + unshift      # undo the v8 move of the belt
 	g.saver.rotate_layout(s, d)          # what a v5 save looked like
 	s.fleets[0].sector = 3
 	s.version = 5
@@ -1583,7 +1587,7 @@ func test_exchange():
 	ok(not ex.can_buy(), "no buying away from an exchange")
 	var adv: Array = ex.advice()
 	ok(not adv.is_empty() and adv.size() <= 6 and str(adv[0].title) != "" and str(adv[0].shop) != "", "the buyer's guide has advice")
-	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.spots(0)[0]) < 1.0, "a buy button routes the autopilot to the exchange")
+	ok(ex.route_to("yard") and g.ship.autopilot and g.waypoint.distance_to(ex.entry_of(ex.spots(0)[0])) < 1.0, "a buy button routes the autopilot to the exchange")
 	ok(ex.dock() and ex.inside() and ex.in_hangar() and not ex.can_buy(), "docking lands you in a hangar bay; no shopping there")
 	var hg = ex.node
 	ok(hg.bay >= 0 and hg.bay < hg.BAYS and hg.traffic.size() == hg.BAYS - 1, "the hangar has several bays and the others hold traffic")
@@ -1620,7 +1624,7 @@ func test_hangar_walk(hg):
 	var start: Vector2 = hg.player.p
 	if hg.ship != null:
 		ok(hg.player.seated and start.distance_to(hg.ship.seat_p) < 1.0, "a hull with an interior lands you in the pilot seat")
-		ok(hg.ship.floor_z(hg.ship.seat_p) > 0.0 and hg.ship.floor_z(hg.ship.tile(3.5, 16.9)) < 1.0, "the ship deck is raised and the ramp comes down to the floor")
+		ok(hg.ship.floor_z(hg.ship.seat_p) > 0.0 and hg.ship.floor_z(hg.ship.ramp_foot()) < 1.0, "the ship deck is raised and the ramp comes down to the floor")
 		start = hg.ship.seat_p + Vector2(0, 14)
 	var goal: Vector2 = hg.LIFT_P * hg.T
 	var step := 6.0
@@ -1628,7 +1632,7 @@ func test_hangar_walk(hg):
 	var q: Array = [start]
 	seen[Vector2i(start / step)] = true
 	var found := false
-	var bench := hg.ship == null
+	var bench: bool = hg.ship == null or not hg.ship.has_bench
 	while not q.is_empty() and seen.size() < 60000:
 		var p: Vector2 = q.pop_front()
 		if hg.ship != null and p.distance_to(hg.ship.bench_p + Vector2(0, 14)) < 20.0:
@@ -1713,6 +1717,7 @@ func test_racing():
 		g.settings.race_view = view[0]
 		g.S.credits = 1e6
 		RS.buy_drone(g.S)
+		g.S.player = Vector2(0, 160)
 		var p0: Vector2 = g.S.player
 		ok(RE.start(g) == "", "launching into a race (%s view)" % view[0])
 		ok(RE.racing(g) and g.scenes.in_mode() and not g.visible, "the race replaces the space view (%s)" % view[0])
