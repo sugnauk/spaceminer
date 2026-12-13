@@ -4,8 +4,9 @@ extends RefCounted
 ## Your station on a planet can be settled as a colony, then raised to a
 ## hub (a system capital). Each colony follows a template that sets its
 ## bonus and how its station looks, so every settled planet is different.
-## Population grows from supplied goods and pays taxes, which keeps a
-## planet earning after its belt is cleared. Influence widens where you
+## Population grows from supplied goods and pays taxes into your station
+## account there, collected when you dock (accounts.gd), which keeps a
+## planet worth visiting after its belt is cleared. Influence widens where you
 ## can claim, and AI factions slowly spread into empty sectors.
 ##
 ## State: w.colony = {stage, template, seed, pop, policy, made} per world.
@@ -343,14 +344,16 @@ func step(wi: int, dt: float):
 	if met < 0.4 or pop > cap:
 		pop -= pop * 0.0002 * dt
 	c.pop = clampf(pop, 50.0, maxf(cap, 50.0))
-	# taxes: the colony keeps its budget share for its own projects
-	var t := tax_rate(wi) * dt
+	# taxes: the colony keeps its budget share for its own projects; your
+	# share waits in the station account until you dock there (accounts.gd)
+	var rate := tax_rate(wi)
+	var t := rate * dt
 	if t > 0.0:
 		var keep := t * float(c.budget)
 		c.funds = minf(float(c.funds) + keep, 2.0e6)
-		g.earn(t - keep)
-		c.made = float(c.made) + t
-		g.S.stats["colony_tax"] = float(g.S.stats.get("colony_tax", 0.0)) + t
+		var put: float = g.accounts.deposit(wi, "tax", t - keep, rate * (1.0 - float(c.budget)))
+		c.made = float(c.made) + keep + put
+		g.S.stats["colony_tax"] = float(g.S.stats.get("colony_tax", 0.0)) + keep + put
 	if has_bonus(wi, "research"):
 		g.S.rp = float(g.S.rp) + float(c.pop) * 0.0004 * dt
 	elif has_bonus(wi, "balanced"):
@@ -520,12 +523,10 @@ func step_expansion(wi: int, dt: float):
 
 # ---------------------------------------------------------------- offline
 
-func offline(t: float) -> float:
-	var before := float(g.S.credits)
-	var slices := maxi(1, int(ceil(t / 60.0)))
-	for i in range(slices):
-		step_all(t / slices)
-	return float(g.S.credits) - before
+## v0.47: colonies pay nothing while you are away. Taxes are collected in
+## person (accounts.gd), so offline time leaves colonies as they were.
+func offline(_t: float) -> float:
+	return 0.0
 
 # ---------------------------------------------------------------- look
 

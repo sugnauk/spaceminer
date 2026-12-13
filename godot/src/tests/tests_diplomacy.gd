@@ -271,7 +271,9 @@ func test_trade():
 	for i in range(g.db.res_count):
 		left += int(s0[i]) - int(g.S.stock[i])
 	ok(left == int(o.sold) + int(o.stolen) and left == 2 * tr.CAP, "a trip moves exactly two holds out of stock (%d)" % left)
-	ok(absf(float(g.S.credits) - c0 - float(o.credits)) < 0.01 and float(o.credits) > 0.0, "credits earned match the sale")
+	ok(float(g.S.credits) == c0 and absf(float(g.accounts.account(0).trade) - float(o.credits)) < 0.01 and float(o.credits) > 0.0, "an unescorted sale waits in the home station's account")
+	ok(int(r.unclaimed) == 1 and not tr.waiting(r), "one trip unclaimed")
+	ok(absf(g.accounts.collect(0, true) - float(o.credits)) < 0.01 and absf(float(g.S.credits) - c0 - float(o.credits)) < 0.01 and int(r.unclaimed) == 0, "collecting at the station pays the sale and clears the route")
 	ok(int(o.goods) >= 2 and g.ftech.goods_of("rust") == int(o.goods), "freighters bring back contraband (%d)" % int(o.goods))
 	ok(g.factions.standing("rust") > st0, "trade raises standing")
 	# the clock drives trips
@@ -280,6 +282,49 @@ func test_trade():
 	for i in range(int(tr.trip_time(r) / 0.5) + 2):
 		tr.step(0.5)
 	ok(int(r.trips) == trips + 1, "a trip completes every %ds" % int(tr.trip_time(r)))
+	# unclaimed trips: the freighters wait at port until you collect
+	g.S.stock[1] = 5000
+	r.unclaimed = tr.HOLD_TRIPS
+	ok(tr.waiting(r), "after %d unclaimed trips the freighters wait at port" % tr.HOLD_TRIPS)
+	trips = int(r.trips)
+	r.t = 0.0
+	for i in range(int(tr.trip_time(r) / 0.5) + 2):
+		tr.step(0.5)
+	ok(int(r.trips) == trips, "a waiting route makes no trips")
+	g.accounts.collect(0, true)
+	ok(not tr.waiting(r), "collecting sends them back out")
+	# escort a convoy yourself: no raid, a bonus, paid on arrival
+	g.S.current = 0
+	ok(tr.convoy_lock(r) == "", "you can escort the next convoy from the home planet")
+	var cv: float = tr.convoy_value(r)
+	var c1 := float(g.S.credits)
+	var st1: float = g.factions.standing("rust")
+	ok(tr.start_convoy(int(r.id)) and tr.convoy_active(r), "launch an escorted convoy")
+	ok(tr.convoy_lock(r) == "A convoy is already under way", "one convoy at a time")
+	var held1: float = g.accounts.held(0)
+	r.t = tr.trip_time(r) - 0.1
+	tr.step(1.0)
+	ok(g.accounts.held(0) == held1, "the route's clock waits while you escort its convoy")
+	var j: Dictionary = {}
+	for jj in g.merc.st().jobs:
+		if int(jj.get("route", -1)) == int(r.id):
+			j = jj
+	ok(not j.is_empty() and str(j.kind) == "escort" and g.merc.describe(j).begins_with("escort your convoy"), "the convoy is an escort contract on your own freighter")
+	g.merc.finish(j, true)
+	ok(absf(float(g.S.credits) - c1 - cv) < 1.0 and cv > 0.0, "a delivered convoy pays %d%% more, straight to you (%s CR)" % [roundi(tr.CONVOY_BONUS * 100.0), g.fmt(cv)])
+	ok(g.factions.standing("rust") - st1 > 0.5, "and earns double standing")
+	ok(not tr.convoy_active(r) and int(r.unclaimed) == 0, "the convoy is done and nothing waits at the station")
+	tr.start_convoy(int(r.id))
+	for jj in g.merc.st().jobs.duplicate():
+		if int(jj.get("route", -1)) == int(r.id):
+			g.merc.finish(jj, false, "test")
+	ok(int(r.down) == 1, "a lost convoy puts the freighter in repair")
+	r.down = 0
+	g.S.current = 0
+	ok(tr.convoy_lock(r) == "", "convoys can run again")
+	g.S.current = 1
+	ok(tr.convoy_lock(r).begins_with("Fly to"), "convoys leave from the route's home planet")
+	g.S.current = 0
 	# nothing to export: the trip sells nothing
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 0
@@ -353,15 +398,13 @@ func test_trade_offline():
 			g.claims.sectors(0)[k].owner = "you"
 	g.S.stock[37] = 100000
 	var s0 := int(g.S.stock[37])
-	var c0 := float(g.S.credits)
+	var trips0 := int(r.trips)
+	var goods0: int = g.ftech.goods_of("concord")
 	var rep: Dictionary = g.saver.offline(8.0 * 3600.0)
-	var tr_rep: Dictionary = rep.get("trade", {})
-	ok(int(tr_rep.get("trips", 0)) >= 40, "routes run offline (%d trips)" % int(tr_rep.get("trips", 0)))
-	ok(s0 - int(g.S.stock[37]) == int(tr_rep.sold) + int(tr_rep.stolen), "offline trade conserves stock")
-	ok(tr.offline_cap_ok(rep), "offline raid losses stay under 10%% (%d of %d)" % [int(tr_rep.stolen), int(tr_rep.sold) + int(tr_rep.stolen)])
+	ok(not rep.has("trade") and int(r.trips) == trips0, "routes stand still while you are away (v0.47)")
+	ok(int(g.S.stock[37]) == s0 and g.accounts.held(0) == 0.0, "nothing ships or sells offline")
 	ok(int(r.down) == 0 and int(r.freighters) == 2, "no freighter is put out of action offline")
-	ok(float(g.S.credits) > c0, "offline trade earns credits")
-	ok(g.ftech.goods_of("concord") > 0, "relic shards arrive while away")
+	ok(g.ftech.goods_of("concord") == goods0, "no relic shards arrive while away")
 
 # ------------------------------------------------------------------- save
 

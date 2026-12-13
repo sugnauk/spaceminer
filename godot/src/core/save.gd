@@ -14,7 +14,10 @@ const SETTINGS := "user://settings.cfg"
 ##     (S.insured), the hold, gear, roles and damage stores. Every load also
 ##     runs sanitize(), so any older save's ship fields default safely.
 const VERSION := 10
-const OFFLINE_CAP := 8.0 * 3600.0
+## v0.47: offline time only finishes work you started (refining your own
+## ore, megastructure stages, belt regrowth). No taxes, royalties or trade
+## sales accrue while you are away, and it stops after two hours.
+const OFFLINE_CAP := 2.0 * 3600.0
 var offline_report := {}
 const OFFLINE_MINING := false   # v0.23: no passive drone income
 
@@ -437,9 +440,10 @@ func pad_str(a, n: int) -> Array:
 
 # -------------------------------------------------------------- offline
 
-## Bounded offline progression. Uses estimated throughput of the existing
-## fleet, then removes exactly that much ore from real asteroids (nearest to
-## drop-offs first), delivers it and runs processing in time slices.
+## Bounded offline progression: processing, megastructures, market recovery
+## and belt regrowth for up to OFFLINE_CAP. Parked drones don't mine
+## (OFFLINE_MINING) and passive income doesn't pay (accounts.gd), so credits
+## only change through refined overflow sold from your own stock.
 func offline(elapsed: float) -> Dictionary:
 	var t := minf(elapsed, OFFLINE_CAP)
 	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "rp": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
@@ -477,8 +481,6 @@ func offline(elapsed: float) -> Dictionary:
 			g.industry.step(sub)
 			g.economy.step(sub)
 			g.industry.mega_step(sub)
-		g.earn(g.royalty() * dt)
-		g.trade.offline_step(dt, rep)
 	g.diplomacy.step(t)
 	for wi in range(g.S.worlds.size()):
 		var was: bool = g.S.worlds[wi].done
