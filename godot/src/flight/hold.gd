@@ -320,6 +320,15 @@ func _add_open(id: String, n: int):
 			if int(ch[k]) <= 0:
 				ch.erase(k)
 
+## Load up to n units of an item into the open hold, as far as there is
+## room (v0.35: crates your loader robots carry aboard). Returns units loaded.
+func load_units(id: String, n: int) -> int:
+	var m := mini(n, open_room(id))
+	if m <= 0:
+		return 0
+	_add_open(id, m)
+	return m
+
 func can_hide(id: String) -> bool:
 	return id.split(":")[0] in ["ore", "goods", "illicit"]
 

@@ -41,5 +41,5 @@ jobs:
           git commit -m "Release v$VER"
           for i in 1 2 3; do git push origin HEAD:main && break; git pull --rebase origin main; done
           git tag "v$VER" && git push origin "v$VER"
-          gh release create "v$VER" --title "Beltbreaker v$VER" --notes-file release_notes.md
+          gh release create "v$VER" --title "Galaxy at Large v$VER" --notes-file release_notes.md
           gh workflow run pages.yml --ref main

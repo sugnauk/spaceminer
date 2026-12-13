@@ -1,5 +1,5 @@
 extends RefCounted
-## Beltbreaker UI kit: the one place the interface's look is defined.
+## Galaxy at Large UI kit: the one place the interface's look is defined.
 ## Palette tokens, chamfered gunmetal plates, white armour title plates,
 ## hazard stripes, chips, tab underlines and 12px voxel-style hub icons.
 ## Use it from any screen (HUD, command windows, exchange shop panels) so the

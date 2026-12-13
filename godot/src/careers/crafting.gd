@@ -439,12 +439,13 @@ func finish(j: Dictionary):
 			msg = "%s fitted to your %s" % [str(b.name), str(g.db.hull(hid).name)]
 		"weapon":
 			var key := str(b.gun)
-			if g.gear.body_guns().size() < int(g.gear.BODY_GUNS) or g.gear.rack().size() >= int(g.gear.capacity().get("guns", 0)):
-				g.personal.add_gun(key, 0)
-				msg = "%s is on your belt" % str(b.name)
-			else:
-				g.gear.rack().append({"key": key, "r": 0})
+			var where: String = g.personal.add_gun(key, 0)
+			if where == "ship":
 				msg = "%s hangs on your ship's weapon wall" % str(b.name)
+			elif where == "stowed":
+				msg = "%s is stowed in your inventory" % str(b.name)
+			else:
+				msg = "%s is in your loadout" % str(b.name)
 		"munition":
 			var mu := str(b.mun)
 			if mu == "missile":
@@ -471,7 +472,7 @@ func finish(j: Dictionary):
 		g.goals.add_xp(craft_cost(b, int(j.get("hull", g.S.hull_id))) / 12.0)
 
 func owns_gun(key: String) -> bool:
-	for gd in g.gear.body_guns() + g.gear.rack():
+	for gd in g.gear.body_guns() + g.gear.rack() + (g.loadout.stowed() if g.get("loadout") != null else []):
 		if str(gd.get("key", "")) == key:
 			return true
 	if g.get("home") != null and g.home.has_method("guns"):

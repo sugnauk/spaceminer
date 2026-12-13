@@ -2,7 +2,7 @@ extends RefCounted
 ## Personal items on your body and in your ship's storage (v0.24).
 ##
 ## Body slots: a helmet and a torso layer (what personal.gd's look wears),
-## up to BODY_GUNS weapons, a medpen belt (personal.MEDPEN_MAX) and a food
+## v0.35: legs and a backpack too, and weapons by suit class (loadout.gd), a medpen belt (personal.MEDPEN_MAX) and a food
 ## pouch (POUCH_MAX).
 ## Ship storage, sized by the hull's role-fitted interior (ship_layout.gd):
 ##   * weapon wall: one gun per slot (GUNS_PER_WALL a wall; a fighter's tiny
@@ -103,9 +103,9 @@ func gun_to_ship(i: int) -> bool:
 
 func gun_to_body(i: int) -> bool:
 	var rk: Array = rack()
-	if i < 0 or i >= rk.size() or body_guns().size() >= BODY_GUNS:
+	if i < 0 or i >= rk.size() or not g.loadout.can_carry_gun():
 		return false
-	body_guns().append(rk[i])
+	g.loadout.give_gun(rk[i], false)
 	rk.remove_at(i)
 	return true
 
@@ -132,6 +132,37 @@ func stored_clothes() -> Array:
 
 func stored_helmets() -> Array:
 	return _stored("helmet", null)
+
+## v0.35 suit legs and backpacks in storage.
+func stored_legs() -> Array:
+	return _stored("legs", null)
+
+func stored_packs() -> Array:
+	return _stored("pack", null)
+
+## Everything wearable in storage: [[slot, key], ...] (armour, clothes,
+## helmets, legs, packs).
+func stored_pieces() -> Array:
+	var out: Array = []
+	for k in stored_armour() + stored_clothes():
+		out.append(["torso", str(k)])
+	for k in stored_helmets():
+		out.append(["helmet", str(k)])
+	for k in stored_legs():
+		out.append(["legs", str(k)])
+	for k in stored_packs():
+		out.append(["pack", str(k)])
+	return out
+
+## "Marine core Mk II, Marine legs Mk II, Spacer's helmet".
+func worn_text() -> String:
+	var parts: Array = []
+	var lk: Dictionary = p().look()
+	for sl in ["helmet", "torso", "legs", "pack"]:
+		var k := str(lk.get(sl, ""))
+		if k != "" or sl == "torso":
+			parts.append(str(p().info(sl, k).get("name", k)))
+	return ", ".join(parts)
 
 ## Take off what's in a body slot ("torso" or "helmet") and store it.
 func store_worn(slot: String) -> bool:
