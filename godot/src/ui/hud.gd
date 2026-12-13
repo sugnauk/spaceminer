@@ -19,7 +19,7 @@ func hud_card() -> PanelContainer:
 
 ## Neon HUD. Each zone has one job: pilot card (your ship, top-left),
 ## tracker (pinned goals), location (top-centre), ledger and minimap
-## (top-right), alerts (bottom-right), tutorial / context line and the
+## (top-right), alerts (bottom-right), context line and the
 ## event log (bottom), and the command bar of hubs (bottom-centre).
 
 
@@ -163,24 +163,6 @@ func build_hud():
 	ui.notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.notes.add_theme_constant_override("separation", 3)
 	ui.root.add_child(ui.notes)
-	# tutorial objective card above the command bar
-	ui.tut_card = PanelContainer.new()
-	ui.tut_card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_ACC, 14.0))
-	ui.tut_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	ui.tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	ui.tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	ui.tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tvb := VBoxContainer.new()
-	tvb.add_theme_constant_override("separation", 1)
-	ui.tut_card.add_child(tvb)
-	ui.tut_head = ui.lbl("", 8, ui.C_ACC)
-	ui.tut_head.add_theme_font_override("font", ui.ui_caps)
-	ui.tut_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tvb.add_child(ui.tut_head)
-	ui.tut = ui.lbl("", 16, Color.WHITE)
-	ui.tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tvb.add_child(ui.tut)
-	ui.root.add_child(ui.tut_card)
 	# alerts: hazard-striped cards, bottom-right
 	ui.alerts = VBoxContainer.new()
 	ui.alerts.anchor_left = 1.0
@@ -413,7 +395,7 @@ func update_tracker():
 	ui.tracker.visible = not rows.is_empty() and not g.touch
 
 ## On the small touch layout the status panel fills the top-left, so the
-## planet title and tutorial line centre on the free space beside it.
+## planet title centres on the free space beside it.
 
 
 func place_top():
@@ -422,10 +404,6 @@ func place_top():
 		var lo: float = ui.hud_panel.global_position.x + ui.hud_panel.size.x * ui.ui_scale + 6.0
 		var hi: float = ui.right_col.global_position.x - 6.0
 		cx = (lo + hi) / 2.0
-		ui.tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ui.tut.custom_minimum_size.x = maxf(80.0, hi - lo - 30.0)
-		ui.tut_card.size.x = ui.tut.custom_minimum_size.x + 30.0
-		ui.tut_card.position.x = cx - ui.tut_card.size.x / 2.0
 	ui.top_bar.position.x = cx - ui.top_bar.size.x / 2.0
 
 
@@ -524,11 +502,6 @@ func refresh_hud():
 				hb.remove_theme_color_override("font_color")
 	ui.hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
 		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
-	ui.tut.text = g.progress.tutorial_text()
-	var ti := int(S.tutorial)
-	var tn: int = g.progress.TUTORIAL.size() - 1
-	ui.tut_head.text = ("OBJECTIVE  %d / %d" % [ti + 1, tn]) if ti < tn else "TRAINING COMPLETE"
-	ui.tut_card.visible = ui.tut.text != "" and not (ui.front != null and ui.front.title_active()) and not ui.win.visible and not (g.scenes != null and g.scenes.in_mode())
 	var bn: Dictionary = g.progress.banner
 	if bn.has("time"):
 		ui.banner.text = bn.text
@@ -637,28 +610,6 @@ func apply_touch():
 	ui.right_col.offset_left = -(ms + 12.0)
 	ui.right_col.offset_right = -8.0
 	ui.hint.visible = false
-	# offsets (not position) so the layout holds whatever the root size is
-	ui.tut_card.anchor_left = 0.5
-	ui.tut_card.anchor_right = 0.5
-	ui.tut_card.offset_left = 0
-	ui.tut_card.offset_right = 0
-	if t:
-		ui.tut_card.anchor_top = 0.0
-		ui.tut_card.anchor_bottom = 0.0
-		ui.tut_card.offset_top = 64
-		ui.tut_card.offset_bottom = 64
-		ui.tut_card.grow_vertical = Control.GROW_DIRECTION_END
-		ui.tut.add_theme_font_size_override("font_size", ui.fs(8))
-	else:
-		ui.tut_card.anchor_top = 1.0
-		ui.tut_card.anchor_bottom = 1.0
-		ui.tut_card.offset_top = -104
-		ui.tut_card.offset_bottom = -104
-		ui.tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		ui.tut.autowrap_mode = TextServer.AUTOWRAP_OFF
-		ui.tut.custom_minimum_size.x = 0
-		ui.tut.add_theme_font_size_override("font_size", ui.fs(16) - 2)
-	ui.tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var bp: Control = ui.bottleneck.get_meta("panel")
 	if t:
 		bp.anchor_left = 0.0

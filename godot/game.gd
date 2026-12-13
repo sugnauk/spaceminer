@@ -112,6 +112,7 @@ var discoveries             # seeded points of interest round each ring
 var jobs                    # job board: hauling, bounty and salvage jobs
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
+var guided                  # guided start for new games (src/progression/guided_start.gd)
 var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
@@ -296,6 +297,8 @@ func _ready():
 	pay = preload("res://src/careers/payscale.gd").new(self)
 	ladder = preload("res://src/careers/ladder.gd").new(self)
 	stores.register(ladder)
+	guided = preload("res://src/progression/guided_start.gd").new(self)
+	stores.register(guided)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)
@@ -357,6 +360,7 @@ func _ready():
 	add_child(scenes)
 	wristlink = preload("res://src/onfoot/wristlink.gd").new(self)
 	add_child(wristlink)
+	add_child(guided)
 	pmark("scenes")
 	loader = preload("res://src/core/loader.gd").new(self)
 	add_child(loader)
@@ -377,8 +381,8 @@ func _ready():
 		if not report.is_empty():
 			ui.show_offline(report)
 		var dev_flags: bool = not OS.get_cmdline_user_args().is_empty() and not "--title" in OS.get_cmdline_user_args()
-		if not loaded and not smoke and not base.chosen() and not dev_flags:
-			ui.choose_base()
+		if not smoke and not dev_flags:
+			guided.on_begin(loaded)
 		if not smoke:
 			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
 	# title screen at launch (dev flags skip it unless --title is given)
@@ -787,7 +791,7 @@ func new_state(gen: bool) -> Dictionary:
 		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
 		"rep": {}, "standing": {}, "gifts": {}, "fac_econ": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
 		"fleets": [{"name": "Alpha fleet", "sector": -1, "behavior": "balanced", "pref": -1}],
-		"achievements": {}, "tutorial": 0, "discovered": {}, "next_uid": 1,
+		"achievements": {}, "discovered": {}, "next_uid": 1,
 		"galaxy": {"seed": db.DEFAULT_GALAXY_SEED, "size": db.GALAXY_SYSTEMS},
 		"stats": {"mined": 0, "sold": 0, "rocks": 0, "formations": 0, "transferred": 0, "refined": 0, "manufactured": 0, "contracts": 0, "rescues": 0},
 	}

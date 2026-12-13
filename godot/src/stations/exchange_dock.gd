@@ -309,6 +309,23 @@ func dock(pt := {}) -> bool:
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 
+## Wake up in your base (the guided start of a new game): the base scene
+## mounts at the command hub as if you had come up the lift, and the lift
+## takes you down to your hangar and ship.
+func enter_base() -> bool:
+	if inside() or busy() or g.get("base") == null or not g.base.has_hub(int(g.S.current)):
+		return false
+	var wi := int(g.S.current)
+	var opts := {"wi": wi, "home": true, "bay": bay, "label": "HOME BASE · " + str(g.db.planets[wi].name).to_upper(), "sub": "Your hangar · base concourse"}
+	last_home = true
+	g.S.velocity = Vector2.ZERO
+	ResourceLoader.load_threaded_request(HANGAR)
+	if g.smoke:
+		_swap(BASE, opts)
+		return true
+	_begin(BASE, opts, "fade")
+	return true
+
 ## The approach in space: the autopilot flies the ship along the lane and
 ## in through the door (or down onto the pad), slowing as it goes; the
 ## station's docking card ticks through and the art loads meanwhile.

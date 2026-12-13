@@ -31,10 +31,6 @@ var bars := {}
 var title: Label
 var clear_bar
 var hint: Label
-var tut: Label
-var tut_head: Label
-var tut_card: PanelContainer
-var tut_done_t := 0.0
 var strand_box: VBoxContainer
 var strand_btn: Button
 var claim_box: VBoxContainer
@@ -591,13 +587,6 @@ func tick(dt: float):
 	if hud_t >= HUD_STEP:
 		hud_t = 0.0
 		refresh_hud()
-	# the closing "training complete" line clears itself after a while
-	if int(g.S.tutorial) == g.progress.TUTORIAL.size() - 1:
-		tut_done_t += dt
-		if tut_done_t > 15.0:
-			g.S.tutorial = g.progress.TUTORIAL.size()
-	else:
-		tut_done_t = 0.0
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
 		var l: Control = n[0]

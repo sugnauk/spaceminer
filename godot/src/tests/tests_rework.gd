@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start]
 
 func run_all():
 	for s in suites():
@@ -3307,3 +3307,140 @@ func test_economy_v26():
 	ok(float(m6.get("capital", 99.0)) >= 22.0 and float(m6.get("capital", 99.0)) <= 40.0, "pacing: the 3.5M capital at 22-40 hours (%.2f h)" % float(m6.get("capital", 99.0)))
 	var m5: Dictionary = probe.career_path(0.5)
 	ok(float(m5.get("capital", 99.0)) <= 40.0, "pacing: a slower pilot still reaches the capital within 40 hours (%.2f h)" % float(m5.get("capital", 99.0)))
+
+## #99: the guided start. Steps advance on the real actions (walking,
+## the lift, the pilot seat, the launch, flying, the ladder contract, the
+## kill, docking), it can be skipped at the start or part-way, and saves
+## from before it never enter it.
+func test_guided_start():
+	var gs = g.guided
+	var ex = g.exchange
+	ok(not gs.active() and gs.step() == "done", "guided: a plain state (and so any older save) starts with it done")
+	# old saves: no section at all, and a fixture from v0.21
+	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
+	g.stores.migrate(old, 9)
+	ok(str(old.guided.step) == "done", "guided: a save without it migrates as done")
+	var fx := fixture("demo")
+	if not fx.is_empty():
+		var gal: Dictionary = fx.get("galaxy", {})
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
+		g.S = g.saver.migrate(fx)
+		g.rebuild_all()
+		gs.on_begin(true)
+		ok(not gs.active() and not g.ui.modal.visible, "guided: loading an older save never forces the tutorial")
+		t.fresh()
+	# a save that stopped part-way keeps its step
+	var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": "kill"}}
+	g.stores.migrate(mid, 10)
+	ok(str(mid.guided.step) == "kill" and mid.guided.has("pay"), "guided: a save made mid-way keeps its step")
+	# a new game (Start fresh reloads into one) begins with the base chooser
+	gs.on_begin(false)
+	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base chooser")
+	g.ui.modal.hide()
+	# skip at the start: the default base and a normal game
+	gs.skip()
+	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
+	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
+	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
+	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
+	# the whole flow
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(0)
+	var room = ex.node
+	ok(gs.step() == "walk" and room != null and room.has_method("relayout"), "guided: picking a base wakes you on foot in your base")
+	ok(gs.objective()[1].contains(gs.move_keys()) and gs.move_keys() == "W A S D", "guided: the walk prompt names the movement keys")
+	gs.check(0.1)
+	ok(gs.step() == "walk", "guided: standing still does not move it on")
+	room.player.walk = gs.WALK_D + 1.0
+	gs.check(0.1)
+	ok(gs.step() == "lift" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "LIFT", "guided: walking moves on to the lift, and the lift is marked")
+	room.leave()
+	gs.check(0.1)
+	ok(gs.step() == "board" and ex.in_hangar(), "guided: riding the lift down moves on to boarding")
+	var hg = ex.node
+	ok(not gs.marker_target().is_empty(), "guided: your ship is marked in the hangar")
+	if hg.ship != null:
+		hg.player.seated = true
+	else:
+		hg.start_launch()
+	gs.check(0.1)
+	ok(gs.step() == "launch", "guided: taking the pilot seat moves on to the launch")
+	hg.start_launch()
+	ex.launch_done()
+	gs.check(0.1)
+	ok(gs.step() == "fly" and ex.node == null, "guided: launching into space moves on to flying")
+	# fly: thrust and turn (and boost when an afterburner is fitted)
+	gs.check(0.1)
+	for i in range(4):
+		g.S.player = (g.S.player as Vector2) + Vector2(150, 0)
+		g.S.facing = float(g.S.facing) + 1.0
+		gs.check(0.1)
+		if gs.step() != "fly":
+			break
+	if gs.booster():
+		ok(gs.step() == "fly", "guided: boosting is part of the flight lesson when you can boost")
+		g.ship.boost = true
+		for i in range(10):
+			gs.check(0.1)
+		g.ship.boost = false
+	ok(gs.step() == "contract", "guided: flying and turning moves on to the first contract")
+	var offer: Dictionary = {}
+	for o in g.S.contracts.offers:
+		if str(o.get("kind", "")) == "combat" and int(o.get("rung", -1)) == 0:
+			offer = o
+	ok(not offer.is_empty() and int(offer.planet) == int(g.S.current), "guided: the ladder's Drone sweep is posted at your planet")
+	gs.check(0.1)
+	ok(gs.step() == "contract", "guided: it waits until you take the contract")
+	ok(g.economy.accept(int(offer.id)), "guided: the posted Drone sweep can be taken from the board")
+	gs.check(0.1)
+	var o: Dictionary = gs.contract()
+	ok(gs.step() == "kill" and not o.is_empty() and o.get("ladder", false) and int(o.rung) == 0, "guided: taking it moves on to the kill (a ladder rung-1 contract)")
+	ok(int(gs.st().contract) == int(o.id) and float(gs.st().pay) == float(o.reward.credits), "guided: it remembers the contract and its pay")
+	var grp: Array = g.jobs.group(o)
+	ok(grp.size() == 1, "guided: one pirate drone to destroy")
+	gs.check(1.5)
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(grp[0].p) < 1.0, "guided: the waypoint points at the drone")
+	var c0 := float(g.S.credits)
+	g.combat.destroy(int(o.planet), grp[0])
+	gs.check(0.1)
+	ok(gs.step() == "dock" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to docking")
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.pad()) < 1.0, "guided: the waypoint points at your landing pad")
+	var pt: Dictionary = {}
+	for q in ex.ports(int(g.S.current)):
+		if str(q.kind) == "base":
+			pt = q
+	ex.dock(pt)
+	gs.check(0.1)
+	ok(gs.step() == "debrief" and gs.objective()[1].contains(g.fmt(float(gs.st().pay))), "guided: docking moves on to the debrief with the pay")
+	g.ui.open("jobs")
+	gs.check(0.1)
+	ok(not gs.active() and not bool(gs.st().skipped), "guided: opening the mission board finishes it")
+	g.ui.close()
+	leave_home_base()
+	# abandoning the contract posts it again; skipping mid-way keeps your pick
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(2, false)
+	ok(not gs.active() and g.base.base_wi() == int(g.db.systems[int(g.base.OPTIONS[2].si)].first), "guided: turning it off in the chooser starts at the base you picked")
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(1)
+	ex.node.leave()
+	gs.check(0.1)
+	ok(gs.step() == "board", "guided: steps can be jumped ahead by doing a later one")
+	gs.skip()
+	ok(not gs.active() and g.base.base_wi() == int(g.db.systems[int(g.base.OPTIONS[1].si)].first), "guided: skipping mid-way keeps the base you picked")
+	leave_home_base()
+	t.fresh()
+	gs.set_step("kill")
+	gs.st().rung0 = 0
+	gs.check(0.1)
+	ok(gs.step() == "contract", "guided: with no contract running the kill step goes back to taking one")
+	ok(not g.jobs.offer_first_combat(true).is_empty(), "guided: the card's Take contract uses the ladder's first contract")
+	gs.check(0.1)
+	ok(gs.step() == "kill", "guided: and moves on to the kill")
+	gs.finish(true)

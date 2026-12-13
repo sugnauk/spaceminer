@@ -1,21 +1,11 @@
 extends RefCounted
 ## Research, discoveries, rare cores and unique blueprints, ship mastery,
-## achievements, tutorial, planetary clearance and system permits.
+## achievements, planetary clearance and system permits. (The opening
+## tutorial is the guided start: src/progression/guided_start.gd.)
 
 var g
 var tick := 0.0
 var banner := {}     # current discovery banner for the HUD {text, sub, color, time}
-
-const TUTORIAL := [
-	{"text": "Fly with W A S D (or the arrow keys).", "touch": "Drag your left thumb anywhere on the left to fly.", "key": "move"},
-	{"text": "Hold SPACE near an asteroid to mine it, or hold the left mouse button over one.", "touch": "Fly close to an asteroid and hold MINE.", "key": "mine"},
-	{"text": "Fly over the loose ore: your tractor beam pulls it into the hold.", "key": "collect"},
-	{"text": "Return to the station (press R for autopilot) to sell your cargo.", "touch": "Tap HOME to fly back to the station and sell your cargo.", "key": "sell"},
-	{"text": "Press U and buy an upgrade.", "touch": "Tap CMD, open Upgrades and buy one.", "key": "upgrade"},
-	{"text": "Press N (Fleet) and build your first mining drone.", "touch": "In CMD, open Fleet and build your first mining drone.", "key": "drone"},
-	{"text": "Build a collector drone too: drones cut, collectors haul.", "key": "collector"},
-	{"text": "Tutorial complete. Clear the belt, research (T) and grow your industry (I).", "touch": "Tutorial complete. Clear the belt, then research and grow your industry from CMD.", "key": "done"},
-]
 
 func _init(game):
 	g = game
@@ -197,42 +187,6 @@ func check_achievements():
 	if g.db.system_of(int(g.S.current)) >= 1:
 		unlock_achievement("system2")
 
-# --------------------------------------------------------------- tutorial
-
-func tutorial_text() -> String:
-	var i := int(g.S.tutorial)
-	if i < 0 or i >= TUTORIAL.size() or not g.settings.get("tutorial", true):
-		return ""
-	return str(TUTORIAL[i].get("touch", TUTORIAL[i].text)) if g.touch else str(TUTORIAL[i].text)
-
-func tutorial_step():
-	var i := int(g.S.tutorial)
-	if i < 0 or i >= TUTORIAL.size() - 1:
-		return
-	var ok := false
-	match str(TUTORIAL[i].key):
-		"move": ok = g.S.player.length() > 150.0
-		"mine": ok = int(g.S.stats.get("rocks", 0)) >= 1 or g.ship.firing and g.ship.fire_time > 0.6
-		"collect": ok = g.total(g.S.cargo) > 0 or int(g.S.stats.get("sold", 0)) + int(g.S.stats.get("delivered", 0)) > 0
-		"sell": ok = int(g.S.stats.get("sold", 0)) + int(g.S.stats.get("delivered", 0)) > 0
-		"upgrade":
-			for k in g.S.upgrades:
-				if int(g.S.upgrades[k]) > 0:
-					ok = true
-		"drone":
-			for w in g.S.worlds:
-				for u in w.units:
-					if int(u.kind) == 0:
-						ok = true
-		"collector":
-			for w in g.S.worlds:
-				for u in w.units:
-					if int(u.kind) == 1:
-						ok = true
-	if ok:
-		g.S.tutorial = i + 1
-		g.audio.play("tick", Vector2.ZERO)
-
 # ------------------------------------------------------- clearance/permits
 
 func system_open(si: int) -> bool:
@@ -299,6 +253,5 @@ func step(dt: float):
 	if tick >= 1.0:
 		tick = 0.0
 		check_achievements()
-		tutorial_step()
 		check_planets()
 		check_contracts()

@@ -22,7 +22,7 @@ func test_front_menu():
 	fm.show_title(func(): started[0] += 1)
 	ok(fm.title_active() and ui.blocking(), "Title screen blocks play")
 	ui.refresh_hud()
-	ok(not ui.left_col.visible and not ui.cmd_bar.visible and not ui.tut_card.visible, "Title screen hides the HUD and objective card")
+	ok(not ui.left_col.visible and not ui.cmd_bar.visible and not g.guided.card.visible, "Title screen hides the HUD and objective card")
 	fm.open_window("settings")
 	ok(ui.win.visible and ui.tab == "settings" and fm.title_active(), "Settings opens over the title screen")
 	ui.close()
@@ -53,16 +53,6 @@ func test_toasts():
 	for i in range(12):
 		ui.notify("Toast %d" % i)
 	ok(ui.note_items.size() <= 7, "Toast column stays capped")
-	var last: int = g.progress.TUTORIAL.size() - 1
-	g.S.tutorial = 0
-	ui.refresh_hud()
-	ok(ui.tut_card.visible and ui.tut_head.text.begins_with("OBJECTIVE  1 /"), "Tutorial shows as an objective card with a step counter")
-	g.S.tutorial = last
-	for i in range(20):
-		ui.tick(1.0)
-	ok(int(g.S.tutorial) == last + 1 and g.progress.tutorial_text() == "", "Training complete card clears itself")
-	ui.refresh_hud()
-	ok(not ui.tut_card.visible, "Objective card hides once training is done")
 
 func test_settings_pages():
 	var ui = g.ui
