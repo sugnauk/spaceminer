@@ -375,7 +375,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
 	base.dmg = float(base.dmg) * m * (1.0 + food_buff("dmg"))
 	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
-	# v0.54 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
+	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
 	if mk != "":
 		var LM = load("res://src/planets/local_makes.gd")

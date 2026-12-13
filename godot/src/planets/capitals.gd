@@ -67,7 +67,7 @@ const STYLE_MATS := {
 }
 
 var g
-var makes                       # LocalMakes: outpost workshops (v0.54)
+var makes                       # LocalMakes: outpost workshops (v0.55)
 var cache := {}                 # galaxy key -> Array of city sites
 var by_key := {}
 
@@ -107,7 +107,7 @@ func city_name(si: int) -> String:
 	var base := str(p.name).split(" ")[0]
 	return CITY_FORMS[(si * 3 + int(p.get("seed", 0))) % CITY_FORMS.size()] % base
 
-## v0.54 outposts: every other planet that isn't a gas giant has a small
+## v0.55 outposts: every other planet that isn't a gas giant has a small
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
 ## hulls, fuel, a terminal, an ore buyer and a trading post of four counters
 ## (food, armour, guns, a few ship parts) with short shelves (OUTPOST_SHELF).
@@ -146,7 +146,7 @@ func sites() -> Array:
 			var o := _outpost(si, wi)
 			out.append(o)
 			by_key[str(o.key)] = o
-	# v0.55: wild landing and mission sites on every world but the gas giants
+	# v0.57: wild landing and mission sites on every world but the gas giants
 	for si in range(g.db.systems.size()):
 		var sy2: Dictionary = g.db.systems[si]
 		for wi in range(int(sy2.first), int(sy2.first) + int(sy2.count)):

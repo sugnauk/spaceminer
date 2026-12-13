@@ -1,5 +1,5 @@
 extends RefCounted
-## Procedural wild sites (v0.55): landing and mission sites on every planet
+## Procedural wild sites (v0.57): landing and mission sites on every planet
 ## that isn't a gas giant, built from the galaxy by capitals.gd sites()
 ## next to the capital cities and outposts. Each world gets PER_WORLD of
 ## them, of different kinds:

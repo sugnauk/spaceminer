@@ -3681,7 +3681,7 @@ func test_guided_start():
 		ex.node.leave()
 	var keep_sites = g.db.data.SITES
 	g.db.data.SITES = []
-	# generated sites too (cities, outposts and the wild sites of v0.55)
+	# generated sites too (cities, outposts and the wild sites of v0.57)
 	var gen_key := "%d:%d" % [int(g.db.galaxy_seed), g.db.systems.size()]
 	var keep_gen = g.sites.capitals.sites()
 	g.sites.capitals.cache[gen_key] = []

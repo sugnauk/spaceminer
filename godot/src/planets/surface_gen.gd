@@ -167,7 +167,7 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx + 28, 24, 26, 22)
 			_stamp(m, m.field, 2, SURF_FIELD)
 			if m.shops:
-				# v0.54 trading post: a short row of counters west of the yard
+				# v0.55 trading post: a short row of counters west of the yard
 				m.post = Rect2i(cx - 54, 27, 28, 8)
 				_stamp(m, Rect2i(cx - 56, 21, 30, 18), 2, SURF_GROUND)
 				_stamp(m, m.post, 2, SURF_PLAZA)
@@ -176,12 +176,12 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			_stamp(m, m.camp, 3, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 64, 24, 22), 1)
 		"cave":
-			# v0.55: a rock basin tucked under the back cliffs
+			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
 			_stamp(m, m.cave, 3, SURF_FIELD)
 			_landing_patch(m, Rect2i(cx - 12, 64, 24, 22), 1)
 		"bunker":
-			# v0.55: a walled post on a raised concrete apron
+			# v0.57: a walled post on a raised concrete apron
 			m.bunker = Rect2i(cx - 22 + rng.randi_range(-8, 8), 27, 44, 22)
 			_stamp(m, m.bunker, 3, SURF_PLAZA)
 			_landing_patch(m, Rect2i(cx - 30, 64, 24, 22), 1)
@@ -528,7 +528,7 @@ static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.npcs.append(zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y))
 	m.focus_city = true
 
-## v0.54: an outpost's trading post: four small shops on a paved strip
+## v0.55: an outpost's trading post: four small shops on a paved strip
 ## (capitals.gd OUTPOST_SHOPS), with a crate stack and lamps.
 static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.post
@@ -598,7 +598,7 @@ static func _camp(m: Dictionary, rng: RandomNumberGenerator):
 	m.lamps.append(c + Vector2(-10.0 * T, 4.0 * T))
 	_path(m, Vector2i(r.get_center().x, r.end.y), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 2)
 
-## v0.55 caves: a dark mouth along the back of the basin, boulders heaped
+## v0.57 caves: a dark mouth along the back of the basin, boulders heaped
 ## round it, crystal seams of the planet's ore, and a nest in the dark.
 static func _cave(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.cave
@@ -631,7 +631,7 @@ static func _cave(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		m.lamps.append(Vector2((float(r.position.x) + 12.0 + 14.0 * i) * T, (float(r.position.y) + 3.0) * T))
 	_path(m, Vector2i(m.pads[0].r.get_center().x, r.end.y), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 2)
 
-## v0.55 bunkers: a blockhouse inside a wall with one gate to the south,
+## v0.57 bunkers: a blockhouse inside a wall with one gate to the south,
 ## turret mounts at the corners, crates for cover and a guarded cache.
 static func _bunker(m: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.bunker
