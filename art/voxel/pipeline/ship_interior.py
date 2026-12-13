@@ -139,6 +139,24 @@ def build_hull_ew():
     return _hull_wall(16)
 
 
+def build_hull_ew_fitted(kind, seed):
+    """v0.37: a hull wall section with one of the station wall fittings
+    (interior.WALL_FITTINGS) squeezed onto its room-facing skin."""
+    def b():
+        import random as _r
+        m = _hull_wall(16)
+        L = KL.Lights()
+        I._ZMAP[:] = [5.0, 0.5]
+        try:
+            I._wall_fitting(m, L, kind, _r.Random(seed))
+        finally:
+            I._ZMAP[:] = [6.0, 1.0]
+        L.finish(m, beacon=False)
+        return m
+    b.__doc__ = "Hull wall with a %s fitting (v0.37)." % kind
+    return b
+
+
 def build_hull_ns():
     a = _hull_wall(16)
     m = V.Model(6, 16, WALL_H)
@@ -701,6 +719,9 @@ MODELS = {
     "vx_int_bay_console": build_bay_console,
     "vx_int_fuel_cart": build_fuel_cart,
 }
+for _k, _f in enumerate(I.WALL_FITTINGS):
+    MODELS["vx_int_hull_ew_v%d" % (_k + 2)] = KR.wrap(build_hull_ew_fitted(_f, 120 + _k), seed=130 + _k, grow_by=0,
+                                                      chip=0.0, bump=0.0, dapple=0.1, south=0.25, light=0.0)
 
 # v0.29 rough finish: worn, uneven deck plating with variants
 KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=0, features=("hatch", "cable", "scuff"),
