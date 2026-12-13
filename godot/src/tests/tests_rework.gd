@@ -582,6 +582,7 @@ func test_merchant():
 	ok(offers.size() == m.OFFERS, "the station posts cargo contracts")
 	var o: Dictionary = offers[0]
 	o.twist = "rush"
+	o.tier = 0
 	ok(m.accept(int(o.id)) and m.st().jobs.size() == 1 and m.used() >= int(o.n), "accepting loads the contract cargo")
 	var j: Dictionary = m.st().jobs[0]
 	ok(m.time_left(j) <= m.RUSH_TIME, "rush contracts have a timer")
@@ -590,6 +591,7 @@ func test_merchant():
 	ok(m.st().jobs.is_empty(), "a rush contract fails when time runs out")
 	var o2: Dictionary = m.offers(0)[0]
 	o2.twist = "fragile"
+	o2.tier = 0
 	m.accept(int(o2.id))
 	var j2: Dictionary = m.st().jobs[0]
 	j2.dmg = g.combat.flag_max() * 0.3
@@ -832,6 +834,7 @@ func test_merc():
 		mc.st().offers.erase(str(wi))
 	ok(not esc.is_empty(), "the board posts escort contracts")
 	if not esc.is_empty():
+		esc.tier = 0      # Easy: the starter ship can take it
 		ok(mc.accept(int(esc.id)), "an escort contract can be taken")
 		var j: Dictionary = mc.job(int(esc.id))
 		var f: Dictionary = cb.find(w, int(j.ship))
@@ -871,6 +874,7 @@ func test_merc():
 		mc.st().offers.erase(str(wi))
 	ok(not bo.is_empty(), "the board posts bounty contracts")
 	if not bo.is_empty():
+		bo.tier = 0
 		mc.accept(int(bo.id))
 		var bj: Dictionary = mc.job(int(bo.id))
 		g.travel(int(bj.wi))
@@ -1604,6 +1608,7 @@ func test_role_bounty():
 	ok(not bo.is_empty(), "a bounty contract is on the board")
 	if bo.is_empty():
 		return
+	bo.tier = 0
 	mc.accept(int(bo.id))
 	var j: Dictionary = mc.job(int(bo.id))
 	g.travel(int(j.wi))
@@ -3480,9 +3485,9 @@ func test_economy_v26():
 	# board tiers: reputation and ships
 	g.S.rep[fac] = 150.0
 	var pri := {"id": 9901, "faction": fac, "kind": "salvage", "tier": 1}
-	ok(J.locked(pri) and J.lock_text(pri).contains("bought"), "board: Priority missions also need a ship you bought")
+	ok(J.locked(pri) and J.lock_text(pri).contains("bought"), "board: Standard missions need a ship you bought")
 	g.S.hull_owned.append(1)
-	ok(not J.locked(pri) and J.tier_open(fac) == 1, "board: a bought ship and 100 rep open Priority")
+	ok(not J.locked(pri) and J.tier_open(fac) == 1, "board: a bought ship and 100 rep open Standard")
 	# reward bands at mid game (a medium hull, Allied-level rep)
 	g.S.hull_owned.append(3)
 	g.S.rep[fac] = 400.0
@@ -3496,20 +3501,22 @@ func test_economy_v26():
 			elite_sum += float(r.credits)
 			elite_n += 1
 	var avg := elite_sum / maxf(1.0, elite_n)
-	ok(avg >= 20000.0 and avg <= 80000.0, "board: Elite missions pay mid-game money (average %s)" % g.fmt(avg))
+	ok(avg >= 20000.0 and avg <= 80000.0, "board: Hard missions pay mid-game money (average %s)" % g.fmt(avg))
 	# on-foot: the hardest ground work waits for a large hull
 	var G = g.ground
-	var has4 := false
+	var open4 := false
 	for i in range(30):
-		has4 = has4 or int(G.make_offer(false).tier) == 4
-	ok(not has4, "ground: no tier-4 sites before a large hull")
+		var m4: Dictionary = G.make_offer(false)
+		open4 = open4 or (int(m4.tier) >= 4 and G.tier_lock(m4) == "")
+	ok(not open4, "ground: no Veteran or Elite sites you can take before a large hull")
 	g.S.hull_owned.append(10)     # Forge, a large hull
+	G.st().veteran = G.ELITE_NEED
 	var top_pay := 0.0
-	for i in range(40):
+	for i in range(60):
 		var m: Dictionary = G.make_offer(i % 2 == 0)
-		if int(m.tier) == 4:
+		if int(m.tier) == 5:
 			top_pay = maxf(top_pay, float(m.reward))
-	ok(top_pay >= 150000.0 and top_pay <= 400000.0, "ground: tier-4 sites pay the late-game band (best %s)" % g.fmt(top_pay))
+	ok(top_pay >= 120000.0 and top_pay <= 400000.0, "ground: Elite sites pay the late-game band (best %s)" % g.fmt(top_pay))
 	# costs follow the hull; insurance stays 8% of hull value
 	var wb := -1
 	for i in range(g.db.data.HULLS.size()):
@@ -3743,9 +3750,9 @@ func test_reputation_v26():
 	g.S.rep["gov"] = 0.0
 	ok(rp.rank_name("gov") == "Neutral", "a division starts Neutral")
 	g.S.rep["gov"] = 100.0
-	ok(rp.rank_name("gov") == "Friendly" and g.jobs.tier_unlocked("gov") == 1, "100 rep is Friendly: Priority missions (the old unlock)")
+	ok(rp.rank_name("gov") == "Friendly" and g.jobs.tier_unlocked("gov") == 2, "100 rep is Friendly: Hard missions")
 	g.S.rep["gov"] = 300.0
-	ok(rp.rank_name("gov") == "Trusted" and g.jobs.tier_unlocked("gov") == 2, "300 rep is Trusted: Elite missions (the old unlock)")
+	ok(rp.rank_name("gov") == "Trusted" and g.jobs.tier_unlocked("gov") == 3, "300 rep is Trusted: Veteran missions")
 	g.S.rep["gov"] = -50.0
 	ok(rp.rank_name("gov") == "Unfriendly", "division rep can now fall below zero")
 	ok(rp.progress("concord") >= 0.0 and rp.progress("concord") <= 1.0 and rp.next_text("concord") == "Top rank", "progress toward the next rank")
@@ -3839,7 +3846,7 @@ func test_reputation_v26():
 	law.set_wanted(0, 0)
 	g.S.standing["concord"] = 85.0
 	law.set_wanted(0, 3)
-	ok(rp.rank("concord") == 2 and rp.capped("concord") and g.jobs.tier_unlocked("concord") == 0, "wanted 3 caps lawful rep at Neutral")
+	ok(rp.rank("concord") == 2 and rp.capped("concord") and g.jobs.tier_unlocked("concord") == 1, "wanted 3 caps lawful rep at Neutral")
 	ok(not rp.capped("rust"), "the Clans don't care about your record")
 	law.set_wanted(0, 2)
 	ok(rp.rank("concord") == 3, "wanted 2 caps it at Friendly")
@@ -4139,6 +4146,7 @@ func test_crafting_v26():
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
 	m.wi = int(g.S.current)
+	m.tier = 1
 	gr.accept(str(m.id))
 	gr.board()
 	var room = g.scenes.mode_node

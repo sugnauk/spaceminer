@@ -47,15 +47,19 @@ const TYPES := {
 const PICKET := ["fighter", "gunship", "corvette", "destroyer"]
 const PICKET_R := 1600.0         # the picket wakes when you come this close
 const FIXERS := ["Orrin Vale", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane", "Mina Okonkwo-Reyes"]
-## v0.26: tier t pays payscale tier PAY_TIER[t] x MINUTES[t] (times the job
-## type's pay); tiers 2-4 also need the ships for them (RANK_NEED, the
-## progression rank from payscale.gd). Tier 4 is the hardest ground work in
-## the game: a fortified site, only offered once you own a large hull.
-const PAY_TIER := [0, 0, 1, 2, 3]
-const MINUTES := [0.0, 7.0, 9.0, 11.0, 22.0]
+## v0.48: contracts run on the shared five-tier scale (tiers.gd): tier 1
+## Easy to 5 Elite, stored 1-5 in m.tier. Tier t pays payscale rank
+## PAY_TIER[t] x MINUTES[t] (times the job type's pay) and needs the ships
+## for it (RANK_NEED, the progression rank from payscale.gd). Elite also
+## needs ELITE_NEED Veteran (tier 4) jobs finished. What a tier means in the
+## fight itself is derelict.gd's and surface.gd's tier table.
+const Tiers := preload("res://src/careers/tiers.gd")
+const PAY_TIER := [0, 0, 1, 2, 3, 4]
+const MINUTES := [0.0, 6.0, 8.0, 10.0, 13.0, 18.0]
 const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
-const RANK_NEED := [0, 0, 1, 2, 3]
-const MAX_TIER := 4
+const RANK_NEED := [0, 0, 1, 2, 3, 3]
+const MAX_TIER := 5
+const ELITE_NEED := 3
 ## v0.29 surface contracts (issue #110): jobs at planet landing sites
 ## (src/planets/sites.gd). Same pay as the on-foot tiers plus SURFACE_MINUTES
 ## for the landing, take-off and walk (proposal 10: no surface premium). One
@@ -91,7 +95,7 @@ func ensure_mode():
 
 func store_default() -> Dictionary:
 	return {"offers": {"legal": [], "illegal": []}, "made": {"legal": -99999.0, "illegal": -99999.0}, "made_si": {"legal": -1, "illegal": -1},
-		"active": {}, "done": 0, "done_illegal": 0, "deaths": 0, "seq": 0}
+		"active": {}, "done": 0, "done_illegal": 0, "deaths": 0, "seq": 0, "veteran": 0}
 
 func store_migrate(_s: Dictionary, _from: int):
 	pass
@@ -155,12 +159,7 @@ func make_offer(illegal: bool) -> Dictionary:
 		if td.foes.has(f) and rng.randf() < 0.6:
 			foe = f
 			break
-	var top := 1
-	for t2 in range(2, MAX_TIER + 1):
-		if g.pay.rank() >= int(RANK_NEED[t2]):
-			top = t2
-	# mostly work at your level, sometimes easier
-	var tier := top if rng.randf() < 0.6 else 1 + rng.randi() % top
+	var tier := roll_tier()
 	var ws := worlds_here()
 	var wi: int = ws[rng.randi() % ws.size()]
 	var s := st()
@@ -186,14 +185,44 @@ func _log(m: Dictionary, what: String):
 	if g.get("mlog") != null and not m.is_empty():
 		g.mlog.note(log_key(m), what)
 
-## Base pay of a ground tier before the job type's own multiplier. Tier 4
-## pays at the late rate once you own capital hulls.
+## Base pay of a ground tier before the job type's own multiplier.
 func pay_for(tier: int) -> float:
 	tier = clampi(tier, 1, MAX_TIER)
-	var pt := int(PAY_TIER[tier])
-	if tier == MAX_TIER:
-		pt = clampi(g.pay.rank(), pt, 4)
-	return g.pay.rate(pt) * float(MINUTES[tier])
+	return g.pay.rate(int(PAY_TIER[tier])) * float(MINUTES[tier])
+
+## Highest tier (1-5) you can take: your ships, and for Elite the Veteran
+## jobs you've finished.
+func top_tier() -> int:
+	var top := 1
+	for t2 in range(2, MAX_TIER + 1):
+		if g.pay.rank() >= int(RANK_NEED[t2]) and (t2 < MAX_TIER or int(st().get("veteran", 0)) >= ELITE_NEED):
+			top = t2
+	return top
+
+## Why you can't take a contract of this tier yet ("" when you can).
+func tier_lock(m: Dictionary) -> String:
+	var t := clampi(int(m.get("tier", 1)), 1, MAX_TIER)
+	var why: String = Tiers.ship_lock(t - 1, g.pay.rank())
+	if why != "":
+		return why
+	if t == MAX_TIER and int(st().get("veteran", 0)) < ELITE_NEED:
+		return "Finish %d Veteran contracts first (%d so far)" % [ELITE_NEED, int(st().get("veteran", 0))]
+	return ""
+
+## A new offer's tier: mostly your level, sometimes easier, now and then one
+## step above it to aim for (locked until you can take it).
+func roll_tier() -> int:
+	var top := top_tier()
+	var x := rng.randf()
+	if x < 0.15 and top < MAX_TIER:
+		return top + 1
+	if x < 0.7:
+		return top
+	return 1 + rng.randi() % top
+
+## "Hard" for a contract card.
+func tier_name(m: Dictionary) -> String:
+	return Tiers.name_of(int(m.get("tier", 1)) - 1)
 
 func place_name(m: Dictionary) -> String:
 	if m.has("site_key") and g.get("sites") != null:
@@ -218,11 +247,7 @@ func surface_offer() -> Dictionary:
 	var ty: String = pick[1]
 	var td: Dictionary = SURFACE_TYPES[ty]
 	var foe := str(site.foe)
-	var top := 1
-	for t2 in range(2, MAX_TIER):
-		if g.pay.rank() >= int(RANK_NEED[t2]):
-			top = t2
-	var tier := top if rng.randf() < 0.6 else 1 + rng.randi() % top
+	var tier := roll_tier()
 	var s := st()
 	s.seq = int(s.seq) + 1
 	var body: String = g.sites.body_name(site)
@@ -276,8 +301,6 @@ func tutorial_contract(site_key := "") -> Dictionary:
 func surface_pay(tier: int, mult := 1.0) -> float:
 	tier = clampi(tier, 1, MAX_TIER)
 	var pt := int(PAY_TIER[tier])
-	if tier == MAX_TIER:
-		pt = clampi(g.pay.rank(), pt, 4)
 	return g.pay.tidy(minf(MAX_PAY, g.pay.rate(pt) * (float(MINUTES[tier]) + SURFACE_MINUTES) * mult))
 
 ## Where the site of a contract is (world position at its planet).
@@ -300,6 +323,8 @@ func accept(id: String) -> bool:
 		var arr: Array = st().offers[key]
 		for i in range(arr.size()):
 			if str(arr[i].id) == id:
+				if tier_lock(arr[i]) != "":
+					return false
 				st().active = arr[i]
 				arr.remove_at(i)
 				armed = true
@@ -359,7 +384,7 @@ func spawn_picket(m: Dictionary):
 	var wi := int(m.wi)
 	var p := site_pos(m)
 	var tier := int(m.tier)
-	var n := 2 + mini(tier, 3)
+	var n := 2 + clampi(tier, 1, MAX_TIER)
 	for k in range(n):
 		var cls: String = PICKET[mini(PICKET.size() - 1, (k + tier) / 2)]
 		var s: Dictionary = g.combat.spawn(wi, "rust", cls, p + Vector2.from_angle(TAU * k / n) * 260.0)
@@ -392,6 +417,8 @@ func complete(loot_note := "") -> float:
 	s.done = int(s.done) + 1
 	if bool(m.illegal):
 		s.done_illegal = int(s.done_illegal) + 1
+	if int(m.get("tier", 1)) >= 4:
+		s.veteran = int(s.get("veteran", 0)) + 1
 	g.pilot.st().sites_cleared = int(g.pilot.st().get("sites_cleared", 0)) + 1
 	if g.get("loadout") != null:
 		g.loadout.drop_boxes(str(m.get("id", "")))

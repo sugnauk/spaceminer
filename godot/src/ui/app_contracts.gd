@@ -13,6 +13,7 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
+const Tiers := preload("res://src/careers/tiers.gd")
 
 const MAX_PINS := 3
 ## Filter tab -> category ("" = every category).
@@ -45,7 +46,8 @@ func st() -> Dictionary:
 # ------------------------------------------------------------- the list
 
 ## Every job as one entry:
-## {key, cat, title, sub, reward, where, desc, active, lock, accept, route, abandon}
+## {key, cat, title, sub, reward, where, desc, active, lock, accept, route, abandon,
+##  tier (0 Easy .. 4 Elite, -1 none), foot (expects on-foot gear)}
 ## accept / route / abandon are Callables or null.
 func entries() -> Array:
 	var out: Array = []
@@ -60,7 +62,7 @@ func entries() -> Array:
 
 func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
 	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
-		"lock": "", "accept": null, "route": null, "abandon": null, "log": ""}
+		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false}
 
 func _space_cat(o: Dictionary) -> String:
 	match g.jobs.category(o):
@@ -80,6 +82,8 @@ func _space(out: Array):
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.faction_name(oo.faction), true)
 		e.where = g.jobs.where_text(oo)
 		e.log = g.jobs.log_key(oo)
+		if str(oo.kind) != "combat":
+			e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
 		e.desc = "%s  ·  %d%% done" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), int(g.economy.progress_of(oo) * 100.0)]
 		if g.jobs.is_field(oo):
 			e.route = func(): _route_job(oo)
@@ -88,8 +92,10 @@ func _space(out: Array):
 	for o in c.offers:
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
-		e.desc = "%s  ·  %s" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), str(g.jobs.TIER_NAMES[int(oo.get("tier", 0))])]
+		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
 		e.log = g.jobs.log_key(oo)
+		if str(oo.kind) != "combat":
+			e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
 		if g.jobs.locked(oo):
 			e.lock = g.jobs.lock_text(oo)
 		elif full:
@@ -108,6 +114,8 @@ func _ground(out: Array):
 		e.desc = str(act.desc)
 		e.where = gr.where_text(act)
 		e.log = gr.log_key(act)
+		e.tier = Tiers.idx_of(int(act.get("tier", 1)))
+		e.foot = true
 		e.route = func(): _route(int(act.wi), gr.site_pos(act))
 		e.abandon = func(): gr.abandon()
 		out.append(e)
@@ -117,10 +125,14 @@ func _ground(out: Array):
 		for m in gr.offers(key):
 			var mm: Dictionary = m
 			var e := _e("ground:" + str(mm.id), "backroom" if bool(mm.illegal) else "onfoot", str(mm.name), g.fmt(float(mm.reward)) + " CR",
-				"%s  ·  threat %s" % [gr.place_name(mm), "■".repeat(int(mm.tier))], false)
+				gr.place_name(mm), false)
 			e.desc = str(mm.desc) + (" Illegal: a crimestat if you're caught." if bool(mm.illegal) else "")
 			e.log = gr.log_key(mm)
-			if not act.is_empty():
+			e.tier = Tiers.idx_of(int(mm.get("tier", 1)))
+			e.foot = true
+			if gr.has_method("tier_lock") and gr.tier_lock(mm) != "":
+				e.lock = gr.tier_lock(mm)
+			elif not act.is_empty():
 				e.lock = "Finish your on-foot contract first"
 			else:
 				e.accept = func():
@@ -139,6 +151,7 @@ func _cargo(out: Array):
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
 		e.log = "cargo:" + (str(jj.twist) if str(jj.get("twist", "")) != "" else "plain")
+		e.tier = m.tier_of(jj)
 		e.route = func(): _route_system(int(jj.to))
 		out.append(e)
 	if not m.docked():
@@ -151,7 +164,10 @@ func _cargo(out: Array):
 			g.fmt(float(oo.pay)) + " CR", "%d jumps%s" % [int(oo.hops), ("  ·  " + tw) if tw != "" else ""], false)
 		e.desc = "Cargo contract posted at %s.%s" % [g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
 		e.log = "cargo:" + (str(oo.twist) if str(oo.twist) != "" else "plain")
-		if str(oo.twist) == "smuggle" and m.smuggle_room() < int(oo.n):
+		e.tier = m.tier_of(oo)
+		if m.lock_text(oo) != "":
+			e.lock = m.lock_text(oo)
+		elif str(oo.twist) == "smuggle" and m.smuggle_room() < int(oo.n):
 			e.lock = "Nowhere to stow the contraband"
 		elif str(oo.twist) != "smuggle" and m.room() < int(oo.n):
 			e.lock = "Not enough free freight space"
@@ -186,6 +202,8 @@ func _merc(out: Array):
 		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", mc.describe(jj).capitalize(), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(jj.kind)
+		if jj.has("tier"):
+			e.tier = mc.tier_of(jj)
 		if jj.has("p"):
 			e.route = func(): _route(int(jj.wi), jj.p)
 		elif jj.has("to"):
@@ -197,7 +215,11 @@ func _merc(out: Array):
 		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", mc.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(oo.kind)
-		e.accept = func(): mc.accept(int(oo.id))
+		e.tier = mc.tier_of(oo)
+		if mc.lock_text(oo) != "":
+			e.lock = mc.lock_text(oo)
+		else:
+			e.accept = func(): mc.accept(int(oo.id))
 		out.append(e)
 
 func _rescue(out: Array):
@@ -457,6 +479,12 @@ func _row(e: Dictionary) -> Button:
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(chip)
 	var t: Label = ui.lbl(str(e.title) + ("   ·   " + str(e.sub) if str(e.sub) != "" else ""), 8, Color.WHITE if e.lock == "" or e.active else Style.DIM)
+	if int(e.get("tier", -1)) >= 0:
+		var tl: Label = ui.lbl(Tiers.name_of(int(e.tier)).to_upper(), 8, Tiers.col_of(int(e.tier)))
+		tl.add_theme_font_override("font", ui.ui_caps)
+		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(tl)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.clip_text = true
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -505,6 +533,11 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		v.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
 	if str(e.desc) != "":
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
+	var ti := int(e.get("tier", -1))
+	if ti >= 0:
+		v.add_child(Kit.text(ui, "label", "Difficulty", Style.ACCENT))
+		v.add_child(ui.lbl("%s  (tier %d of %d)" % [Tiers.name_of(ti), ti + 1, Tiers.COUNT], 8, Tiers.col_of(ti)))
+		v.add_child(ui.wrap_lbl("Expects: %s" % (str(Tiers.GEAR_TEXT[ti]).to_lower() if bool(e.get("foot", false)) else str(Tiers.SHIP_TEXT[ti]).to_lower()), 8, Style.DIM, w))
 	if str(e.where) != "":
 		v.add_child(Kit.text(ui, "label", "Where", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(str(e.where), 8, Style.TEXT, w))
