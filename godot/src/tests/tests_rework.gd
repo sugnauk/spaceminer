@@ -959,7 +959,14 @@ func test_pirate():
 	g.S.player = tr.p
 	g.pilot.loot(wi, tr)
 	g.bus.crime.disconnect(cbk)
+	# v0.38: the hold cracks open and loader drones haul the crates aboard
+	g.haul.tag_near()
+	for i in range(2400):
+		g.haul.step(0.05, false)
+		if g.haul.tagged_left() == 0 and g.haul.busy() == 0:
+			break
 	ok(g.merchant.used() + g.contraband.total() > freight0 and not w.warships.has(tr), "boarding a disabled trader takes its cargo")
+	g.haul.clear()
 	g.law.set_wanted(0, 0)
 	# Clan runners are fair game
 	var runner: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2000, 0))

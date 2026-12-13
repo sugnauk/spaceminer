@@ -175,8 +175,8 @@ func _merc(out: Array):
 		return
 	for j in mc.st().jobs:
 		var jj: Dictionary = j
-		var e := _e("merc:%d" % int(jj.id), "combat", mc.describe(jj).capitalize(), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
-		e.desc = "Escorts and bounties pay on completion."
+		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", mc.describe(jj).capitalize(), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
+		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		if jj.has("p"):
 			e.route = func(): _route(int(jj.wi), jj.p)
 		elif jj.has("to"):
@@ -184,8 +184,9 @@ func _merc(out: Array):
 		out.append(e)
 	for o in mc.offers(int(g.S.current)):
 		var oo: Dictionary = o
-		var e := _e("merc:o%d" % int(oo.id), "combat", mc.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Mercenary board", false)
-		e.desc = "Escorts and bounties pay on completion."
+		var heist := str(oo.kind) == "heist"
+		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", mc.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
+		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.accept = func(): mc.accept(int(oo.id))
 		out.append(e)
 

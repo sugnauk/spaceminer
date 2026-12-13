@@ -324,6 +324,7 @@ func plan(a: Dictionary):
 	var home: int = int(a.home)
 	var legs: Array = []
 	a.cargo = {}
+	a.items = {}
 	a.value = 0
 	match str(a.role):
 		"miner":
@@ -461,18 +462,28 @@ func station_label(wi: int) -> String:
 func load_cargo(a: Dictionary, what: String):
 	var res: Array = g.db.data.RES
 	a.cargo = {}
+	a.items = {}            # the same load as hold item ids (raids spill these)
 	if what == "passengers":
 		a.cargo["Passengers"] = rng.randi_range(2, 14)
 		a.value = int(a.cargo.Passengers) * 220
 		return
 	if what == "contraband":
-		a.cargo[["Stolen parts", "Spice", "Unlicensed weapons", "Hot ore"][rng.randi() % 4]] = rng.randi_range(4, 20)
+		var ck: Array = ["starsalt", "driftmoss", "burnrush", "cindrite"]
+		var k: String = ck[rng.randi() % ck.size()]
+		var n := rng.randi_range(4, 20)
+		var nm := k.capitalize()
+		if g.get("contraband") != null:
+			nm = str(g.contraband.GOODS.get(k, {}).get("name", nm))
+		a.cargo[nm] = n
+		a.items["illicit:" + k] = n
 		a.value = rng.randi_range(6000, 24000)
 		return
 	var n := rng.randi_range(1, 2)
 	for _i in range(n):
 		var ri := rng.randi_range(1, mini(res.size() - 1, 19))
-		a.cargo[str(res[ri].name)] = int(a.cargo.get(str(res[ri].name), 0)) + rng.randi_range(10, 60) * (3 if float(a.sc) > 1.0 else 1)
+		var u := rng.randi_range(10, 60) * (3 if float(a.sc) > 1.0 else 1)
+		a.cargo[str(res[ri].name)] = int(a.cargo.get(str(res[ri].name), 0)) + u
+		a.items["ore:%d" % ri] = int(a.items.get("ore:%d" % ri, 0)) + u
 	a.value = 0
 	for k in a.cargo:
 		a.value += int(a.cargo[k]) * 40
@@ -701,6 +712,7 @@ func tick(a: Dictionary, dt: float, cur: int):
 			if float(lg.t) >= float(lg.get("dur", 60.0)):
 				if lg.has("sell"):
 					a.cargo = {}
+					a.items = {}
 					a.value = 0
 				if lg.has("swap") and str(a.role) == "hauler":
 					load_cargo(a, "goods")
@@ -723,6 +735,7 @@ func tick(a: Dictionary, dt: float, cur: int):
 					a.task = "Bringing %s back to %s" % [cargo_text(a), station_label(int(a.home))]
 				if lg.has("unload"):
 					a.cargo = {}
+					a.items = {}
 					a.value = 0
 					a.task = "Heading home to " + station_label(int(a.home))
 				next_leg(a)
@@ -749,6 +762,94 @@ func tick(a: Dictionary, dt: float, cur: int):
 				next_leg(a)
 		_:
 			next_leg(a)
+
+# ---------------------------------------------------------------- raids
+
+## v0.38 cargo raids: haulers and mining teams carrying a load, and bandit
+## runners carrying contraband, can be pulled out of their run (interdiction
+## or a raid contract). The ship becomes a combat ship (combat.gd) flying its
+## own hull, with its load as hold items: disable it and fly over to crack
+## its hold, or blow it apart and pick through what's left (haul.gd).
+const RAID_ROLES := ["hauler", "miner", "bandit"]
+const RAID_CLS := {"hauler": "corvette", "miner": "gunship", "bandit": "corvette"}
+
+func raidable(a: Dictionary) -> bool:
+	if a.is_empty() or a.has("lead") or a.get("raided", false) or not RAID_ROLES.has(str(a.role)):
+		return false
+	if (a.get("items", {}) as Dictionary).is_empty():
+		return false
+	return str(a.leg.get("k", "")) in ["fly", "hold", "work"]
+
+## Raidable ships in a system within r of p, nearest first.
+func raid_targets(wi: int, p: Vector2, r: float) -> Array:
+	var out: Array = []
+	for a in agents_in(wi):
+		if not raidable(a):
+			continue
+		var w := where(a)
+		if w[0] == null:
+			continue
+		var d: float = (w[0] as Vector2).distance_to(p)
+		if d <= r:
+			out.append([d, a])
+	out.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+	return out.map(func(x): return x[1])
+
+## Turn a traffic ship (and its wingmen) into combat ships in the current
+## system. Returns the lead combat ship, or {}.
+func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
+	if not raidable(a) or g.get("combat") == null:
+		return {}
+	var w := where(a)
+	if w[0] == null:
+		return {}
+	var bandit := str(a.role) == "bandit"
+	var o: Dictionary = g.combat.spawn(wi, "rust" if bandit else "concord", str(RAID_CLS.get(str(a.role), "corvette")), w[0])
+	o.a = float(w[1])
+	o.model = str(a.model)
+	o.sc = float(a.sc)
+	o.items = (a.items as Dictionary).duplicate()
+	o.trader = true
+	o.interdicted = true
+	o.raid = int(a.id)
+	o.call = str(a.call)
+	o.tid = -1
+	if job >= 0:
+		o.job = job
+	if bandit:
+		o.outlaw = true
+		o.aggro = true
+	for wid in a.get("wings", []):
+		var wa: Dictionary = by_id.get(int(wid), {})
+		var ww := where(wa) if not wa.is_empty() else [null, 0.0]
+		if ww[0] == null:
+			continue
+		var e: Dictionary = g.combat.spawn(wi, "rust" if bandit else "concord", "fighter", ww[0])
+		e.a = float(ww[1])
+		e.model = str(wa.model)
+		e.sc = float(wa.sc)
+		e.escort_of = int(o.id)
+		e.home = ww[0]
+		e.call = str(wa.call)
+		if bandit:
+			e.outlaw = true
+			e.aggro = true
+	remove(a)
+	return o
+
+## Take a ship and its wingmen out of the traffic for good.
+func remove(a: Dictionary):
+	for wid in a.get("wings", []):
+		var wa: Dictionary = by_id.get(int(wid), {})
+		agents.erase(wa)
+		by_id.erase(int(wid))
+	for k in [lane_in, lane_out]:
+		for wi2 in k.keys():
+			if int(k[wi2]) == int(a.id):
+				k.erase(wi2)
+	a.raided = true
+	agents.erase(a)
+	by_id.erase(int(a.id))
 
 # -------------------------------------------------------------- drawing
 
@@ -819,6 +920,16 @@ func draw_fx(fx: Node2D):
 			if on:
 				fx.draw_line(p, tgt, Color(1.0, 0.55, 0.2, 0.55), 2.0)
 				fx.draw_circle(tgt, 4.0 + sin(now * 30.0) * 1.5, Color(1.0, 0.8, 0.4, 0.7))
+		# a raid contract's target wears red brackets wherever it is on screen
+		if a.has("mark"):
+			var k := 0.6 + 0.4 * sin(now * 5.0)
+			var r := 30.0 * float(a.sc) + 6.0 * k
+			for q in range(4):
+				var c := p + Vector2(r if q % 2 == 0 else -r, r if q < 2 else -r)
+				var sx := -signf(c.x - p.x) * 10.0
+				var sy := -signf(c.y - p.y) * 10.0
+				fx.draw_line(c, c + Vector2(sx, 0), Color(1.0, 0.35, 0.3, 0.85), 2.0)
+				fx.draw_line(c, c + Vector2(0, sy), Color(1.0, 0.35, 0.3, 0.85), 2.0)
 		# a tag on ships near you says who they are and what they're doing
 		if a.has("lead"):
 			continue

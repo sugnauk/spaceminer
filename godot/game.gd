@@ -50,6 +50,7 @@ const Plots = preload("res://src/careers/plots.gd")
 const Salvage = preload("res://src/careers/salvage.gd")
 const Explore = preload("res://src/careers/explore.gd")
 const Merc = preload("res://src/careers/merc.gd")
+const Haul = preload("res://src/flight/haul.gd")
 const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -85,6 +86,7 @@ var plots
 var salvage
 var explore
 var merc
+var haul                    # v0.38 loader drones and loose cargo in space
 var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
@@ -274,6 +276,8 @@ func _ready():
 	merc = Merc.new(self)
 	stores.register(merc)
 	merc.connect_bus()
+	haul = Haul.new(self)
+	stores.register(haul)
 	base = Base.new(self)
 	stores.register(base)
 	home = Home.new(self)
@@ -691,6 +695,8 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--jobs":
 			jobs.dev_demo()
+		if args[i] == "--raid-demo":
+			haul.dev_demo.call_deferred(args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "haul")
 		if args[i] == "--write-save" and i + 1 < args.size():
 			# dev: run a few seconds, write the save to a path and quit
 			# (makes the fixture saves in tests/fixtures/)
@@ -1196,6 +1202,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	salvage.step(dt, trigger, fuel.at_station())
 	explore.step(dt, fuel.at_station())
 	merc.step(dt)
+	haul.step(dt, fuel.at_station())
 	base.step(dt, unload)
 	self.home.step(dt)
 	personal.step(dt)
@@ -1262,7 +1269,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "ping", "weapons_free", "missile_cycle"]:
+	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1308,6 +1315,8 @@ func do_action(a: String):
 			crafting.cycle_missile()
 		"interdict":
 			merc.interdict()
+		"haul":
+			haul.tag_near()
 		"ping":
 			explore.ping()
 		"weapons_free":
