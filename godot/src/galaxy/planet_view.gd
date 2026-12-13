@@ -5,13 +5,12 @@ extends Node2D
 ## drawn in the ring plane itself and thins out as the ring is cleared.
 ## Draws behind the world (show_behind_parent on the game node).
 
-const P = preload("res://src/galaxy/procgen.gd")
+const P = preload("res://src/galaxy/planet_palettes.gd")
 const SpaceSprites = preload("res://src/galaxy/space_sprites.gd")
 ## HD debris rocks (grey, tinted per planet when drawn), made once and shared.
 static var rock_tex: Array = []
 const ROCK_PX := 48               # sprite resolution; drawn at 10 to 22 world px
 const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
-const PLANET_SHADER_CLASSIC := preload("res://shaders/planet_classic.gdshader")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
 const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
@@ -32,12 +31,7 @@ var debris_tint: Array = []    # per tex index: mineral tint and drawn size
 var debris_tex: Array = []
 var planet_i := -1
 var hd                      # PlanetHD: the HD look (baked atlases, smooth light)
-var classic_mat: ShaderMaterial   # the original pixel-art planet, for Classic graphics
 var radius := 460.0
-
-## Shader settings per planet type: kind, palette keys, extras.
-const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3, "toxic": 3,
-	"crystalline": 4, "metallic": 4, "anomalous": 5, "desert": 6, "rogue": 7, "magnetic": 7}
 
 func _init(game):
 	g = game
@@ -45,8 +39,6 @@ func _init(game):
 	hd = PlanetHD.new()
 	hd.name = "PlanetHD"
 	add_child(hd)
-	classic_mat = ShaderMaterial.new()
-	classic_mat.shader = PLANET_SHADER_CLASSIC
 	planet_rect = ColorRect.new()
 	planet_rect.material = hd.material
 	planet_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,20 +70,8 @@ func centre() -> Vector2:
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
 
-## The HD planet is the normal look; the Classic graphics setting keeps the
-## original pixel-art planet.
-func hd_look() -> bool:
-	var v = g.get("voxel")
-	if v == null:
-		v = g.get("hd2d")
-	return v == null or bool(v)
-
 func set_planet(i: int):
 	planet_i = i
-	var use_hd: bool = hd_look()
-	var want: ShaderMaterial = hd.material if use_hd else classic_mat
-	if planet_rect.material != want:
-		planet_rect.material = want
 	var p: Dictionary = g.db.planets[i]
 	var rg: Dictionary = g.rocks.ring(i)
 	ring_c = rg.c
@@ -99,82 +79,13 @@ func set_planet(i: int):
 	radius = roundf(float(rg.r) * SIZE / PX) * PX
 	var half := roundf(radius / BODY / PX) * PX
 	planet_rect.size = Vector2(half, half) * 2.0
-	if use_hd:
-		hd.show_planet(PlanetHD.describe(p))
-		var hm: ShaderMaterial = hd.material
-		hm.set_shader_parameter("body", radius / half)
-		hm.set_shader_parameter("ring_in", float(rg["in"]) / radius)
-		hm.set_shader_parameter("ring_out", float(rg.out) / radius)
-		hm.set_shader_parameter("ring_h", RING_H)
-		hm.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
-	var m: ShaderMaterial = classic_mat
-	m.set_shader_parameter("res", half * 2.0 / PX)
-	m.set_shader_parameter("body", radius / half)
-	m.set_shader_parameter("seed", float(int(p.seed) % 97) * 1.37)
-	m.set_shader_parameter("spin", 0.004 + float(int(p.seed) % 5) * 0.001)
-	var kind: String = p.type
-	var pal: Dictionary = P.PLANET_PALETTES.get(kind, P.PLANET_PALETTES["temperate"])
-	var tint := Color(p.color)
-	var cols: Array = []
-	var hi := Color(pal.get("rim", "#ffffff"))
-	var cloud := Color(pal.get("cloud", "#ffffff"))
-	var cloud_amt := 0.0
-	var sea := 0.5
-	var edge := 0.0
-	match kind:
-		"temperate", "ocean":
-			cols = [pal.deep, pal.sea, pal.shore] + pal.land + [pal.ice]
-			sea = 0.5 if kind == "temperate" else 0.57
-			cloud_amt = 0.42
-		"volcanic":
-			cols = pal.crust + [pal.lava[0], pal.lava[2]]
-			hi = Color(pal.lava[1])
-			cloud_amt = 0.18
-		"frozen":
-			cols = pal.ice + [pal.crack]
-			cloud_amt = 0.2
-		"gas":
-			cols = pal.bands.duplicate()
-			hi = Color(pal.storm)
-		"toxic":
-			cols = pal.bands.duplicate()
-			hi = Color(pal.bands[4])
-			cloud_amt = 0.3
-		"crystalline":
-			cols = pal.facets.duplicate()
-			hi = Color(pal.glow[0])
-			edge = 1.0
-		"metallic":
-			cols = pal.plates.duplicate()
-		"anomalous":
-			cols = pal.swirl.duplicate()
-			hi = Color(pal.glow[1])
-		"desert":
-			cols = pal.dunes.duplicate()
-			cloud_amt = 0.12
-		_:
-			cols = pal.crust + pal.aurora.slice(0, 2)
-			hi = Color(pal.aurora[0])
-	var packed := PackedColorArray()
-	for c in cols:
-		packed.append(Color(c).lerp(tint, 0.12))
-	while packed.size() < 8:
-		packed.append(packed[packed.size() - 1])
-	m.set_shader_parameter("pal", packed)
-	m.set_shader_parameter("kind", int(KINDS.get(kind, 0)))
-	m.set_shader_parameter("hi", hi)
-	m.set_shader_parameter("cloud", cloud)
-	m.set_shader_parameter("rim", Color(pal.get("rim", "#9fd0ff")))
-	m.set_shader_parameter("cloud_amt", cloud_amt)
-	m.set_shader_parameter("sea", sea)
-	m.set_shader_parameter("edge_glow", edge)
-	m.set_shader_parameter("ring_in", float(rg["in"]) / radius)
-	m.set_shader_parameter("ring_out", float(rg.out) / radius)
-	m.set_shader_parameter("ring_h", RING_H)
-	m.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
-	m.set_shader_parameter("relief", 0.25 if kind in ["gas", "toxic"] else 0.7)
-	m.set_shader_parameter("base_lights", 0.35 if kind in ["temperate", "ocean"] else 0.0)
-	m.set_shader_parameter("atmo", 0.35 if kind in ["rogue", "metallic", "crystalline"] else 1.0)
+	hd.show_planet(PlanetHD.describe(p))
+	var hm: ShaderMaterial = hd.material
+	hm.set_shader_parameter("body", radius / half)
+	hm.set_shader_parameter("ring_in", float(rg["in"]) / radius)
+	hm.set_shader_parameter("ring_out", float(rg.out) / radius)
+	hm.set_shader_parameter("ring_h", RING_H)
+	hm.set_shader_parameter("ring_seed", float(int(p.seed) % 61))
 	build_debris(p, i)
 	# ring dust: tinted by the planet's dominant mineral tones
 	var rh := roundf((float(rg.out) + 120.0) / PX) * PX
@@ -193,7 +104,7 @@ func set_planet(i: int):
 
 func step():
 	var wi := int(g.S.current)
-	if wi != planet_i or hd_look() != (planet_rect.material == hd.material):
+	if wi != planet_i:
 		set_planet(wi)
 	var c := centre().round()
 	# the world is squashed in the orbital view; the planet stays round

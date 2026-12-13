@@ -17,7 +17,7 @@ extends Node
 
 const BAKE_SHADER := preload("res://shaders/planet_hd_bake.gdshader")
 const SHADER := preload("res://shaders/planet_hd.gdshader")
-const P = preload("res://src/galaxy/procgen.gd")
+const P = preload("res://src/galaxy/planet_palettes.gd")
 
 ## Atlas texels per cube face edge (the atlas is 3F x 2F per layer).
 const FACE := 1024

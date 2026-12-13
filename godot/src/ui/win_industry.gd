@@ -50,7 +50,7 @@ func build_industry():
 		st.custom_minimum_size.x = 260
 		ui.add_live(st, func(): return str(b.get("status", "")))
 		st.text = str(b.get("status", ""))
-		var row := ui.hbox([(ui.vicon(g.vworld.struct_thumb(b.key), Vector2(40, 28)) if g.vworld and g.vworld.struct_thumb(b.key) else ui.icon(g.drawer.building_sprite(b.key).tex, 1.0)), ui.lbl(def.name, 8)])
+		var row := ui.hbox([ui.vicon(g.vworld.struct_thumb(b.key) if g.vworld else null, Vector2(40, 28)), ui.lbl(def.name, 8)])
 		if b.key in ["refinery", "factory"]:
 			var recs: Array = g.industry.available_recipes(b.key)
 			var names := ["Auto (goal first, then best value)"]
