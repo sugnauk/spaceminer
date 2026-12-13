@@ -363,17 +363,13 @@ func build_jobs():
 	if shown == 0:
 		ui.body.add_child(ui.lbl("Nothing posted in this category right now. New jobs arrive every few minutes.", 8, ui.C_DIM))
 	ui.body.add_child(ui.header("Reputation"))
-	var rows: Array = []
-	for f in g.db.data.FACTIONS:
-		var t: int = g.jobs.tier_unlocked(f.key)
-		rows.append("%s %d rep: %s missions%s" % [f.name, int(g.S.rep.get(f.key, 0.0)), g.jobs.TIER_NAMES[t], ("" if t >= 2 else " (next at %d)" % (100 if t == 0 else 300))])
-	for k in ["rust", "concord"]:
-		if g.factions.is_ai(k):
-			var t2: int = g.jobs.tier_unlocked(k)
-			rows.append("%s %s: %s missions%s" % [g.factions.def(k).name, g.factions.tier(k), g.jobs.TIER_NAMES[t2], ("" if t2 >= 2 else " (next at %s)" % ("Friendly" if t2 == 0 else "Allied"))])
-	for r in rows:
+	for r in g.reputation.summary_lines():
 		ui.body.add_child(ui.lbl(r, 8, ui.C_DIM))
-	ui.body.add_child(ui.wrap_lbl("Every mission is about mining, and most send you somewhere else. Extraction: break the marked prize rock and bring its ore home; harder ones are guarded. Bounties: claim-jumpers camp on another planet's outer rim, often in another system; any kill counts, yours or your fleet's. Salvage and prospecting: fly to the site. The further you travel, the more it pays. Every 100 division rep also adds 2% to sale prices (max +10%).", 8, ui.C_DIM, 640))
+	ui.body.add_child(ui.btn("Reputation and record (H)", func():
+		if ui.dip_ui != null:
+			ui.dip_ui.page = "rep"
+		ui.open("factions"), false, "Every faction's rank, what it unlocks, and your criminal record", 8))
+	ui.body.add_child(ui.wrap_lbl("Every mission is about mining, and most send you somewhere else. Extraction: break the marked prize rock and bring its ore home; harder ones are guarded. Bounties: claim-jumpers camp on another planet's outer rim, often in another system; any kill counts, yours or your fleet's. Salvage and prospecting: fly to the site. The further you travel, the more it pays. Every 100 division rep also adds 2% to sale prices (max +10%). Friendly, Trusted and Honoured ranks post each faction's own job lines.", 8, ui.C_DIM, 640))
 
 # ------------------------------------------------------------- galaxy tab
 

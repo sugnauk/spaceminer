@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_reputation_v26, test_bounty_hunters]
 
 func run_all():
 	for s in suites():
@@ -346,10 +346,10 @@ func test_law():
 	ok(law.fines(0) == 500.0 and law.wanted(0) == 0, "trespass is a fine, not a warrant")
 	g.S.credits = 5000.0
 	law.on_dock()
-	ok(law.fines(0) == 0.0 and float(g.S.credits) == 4500.0, "fines are paid when you dock")
+	ok(law.fines(0) == 500.0 and float(g.S.credits) == 5000.0, "docking no longer takes fines on its own (v0.26)")
+	ok(law.pay_record(0) and law.fines(0) == 0.0 and float(g.S.credits) == 4500.0, "fines are paid at a Security office")
 	law.set_wanted(0, 1)
-	law.on_dock()
-	ok(law.wanted(0) == 0 and float(g.S.credits) == 4500.0 - law.settle_fee(), "wanted level 1 can be settled at the station")
+	ok(law.pay_record(0) and law.wanted(0) == 0 and float(g.S.credits) == 4500.0 - law.settle_fee(), "wanted level 1 can be settled at the station")
 	# unpaid fines become a warrant
 	law.on_crime({"kind": "illegal_mining", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
 	law.st().fines["0"].since = float(g.S.play_time) - law.FINE_GRACE - 1.0
@@ -422,12 +422,11 @@ func test_prison():
 	law.step(1.0, false)
 	ok(law.st().prison.merits == 10 and law.sentence() < left - 30.0, "mined ore earns merits that cut the sentence")
 	law.st().prison.kit = true
-	var before: float = law.sentence()
 	var out: bool = law.try_escape()
-	if out:
-		ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
-	else:
-		ok(law.in_prison() and law.sentence() > before, "a failed escape extends the sentence")
+	ok(out and law.breaking(), "a cutting charge starts a prison break")
+	g.S.player = law.st().prison.brk.to
+	law.step(0.1, false)
+	ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
 	law.set_wanted(law.here(), 0)
 	if not law.in_prison():
 		law.imprison()
@@ -3148,3 +3147,287 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+
+# ------------------------------------------------- v0.26 reputation and law
+
+func _board_job(fac: String, kind: String, tier := 0, rep := 20.0) -> Dictionary:
+	var o := {"id": 90000 + g.S.contracts.active.size(), "faction": fac, "kind": kind, "tier": tier, "res": -1, "n": 0, "planet": -1,
+		"text": "test job", "reward": {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": rep}}
+	g.S.contracts.active.append(o)
+	return o
+
+func test_reputation_v26():
+	var rp = g.reputation
+	var law = g.law
+	ok(rp.keys().size() == 7 and rp.keys().has("concord") and rp.keys().has("gov"), "every faction and division has a reputation")
+	# named ranks on both scales
+	g.S.standing["concord"] = 20.0
+	ok(rp.rank_name("concord") == "Friendly", "standing 20 is Friendly")
+	g.S.standing["concord"] = 55.0
+	ok(rp.rank_name("concord") == "Trusted", "standing 55 is Trusted")
+	g.S.standing["concord"] = 85.0
+	ok(rp.rank_name("concord") == "Honoured" and g.factions.tier("concord") == "Honoured", "standing 85 is Honoured")
+	g.S.standing["rust"] = -60.0
+	ok(rp.rank_name("rust") == "Hostile" and g.combat.hostile("rust", "you"), "Hostile factions attack on sight")
+	g.S.standing["rust"] = 0.0
+	g.S.rep["gov"] = 0.0
+	ok(rp.rank_name("gov") == "Neutral", "a division starts Neutral")
+	g.S.rep["gov"] = 100.0
+	ok(rp.rank_name("gov") == "Friendly" and g.jobs.tier_unlocked("gov") == 1, "100 rep is Friendly: Priority missions (the old unlock)")
+	g.S.rep["gov"] = 300.0
+	ok(rp.rank_name("gov") == "Trusted" and g.jobs.tier_unlocked("gov") == 2, "300 rep is Trusted: Elite missions (the old unlock)")
+	g.S.rep["gov"] = -50.0
+	ok(rp.rank_name("gov") == "Unfriendly", "division rep can now fall below zero")
+	ok(rp.progress("concord") >= 0.0 and rp.progress("concord") <= 1.0 and rp.next_text("concord") == "Top rank", "progress toward the next rank")
+	# missions award the issuer and cost the faction they hurt
+	g.S.standing["concord"] = 0.0
+	g.S.standing["vharr"] = -40.0
+	g.S.rep["gov"] = 0.0
+	var o := _board_job("concord", "jumpers")
+	g.economy.complete(o)
+	ok(is_equal_approx(g.factions.standing("concord"), 6.0), "a board mission raises the issuer's standing")
+	ok(g.factions.standing("vharr") < -40.0, "a bounty on Vharr raiders costs Vharr standing")
+	var o2 := _board_job("gov", "deliver", 0, 20.0)
+	g.economy.complete(o2)
+	ok(is_equal_approx(float(g.S.rep["gov"]), 20.0), "a division mission adds its rep reward")
+	var gov0 := float(g.S.rep["gov"])
+	var rust0: float = g.factions.standing("rust")
+	g.bus.emit_event("contract", {"id": "merc:1", "kind": "escort", "state": "done", "wi": 0})
+	ok(float(g.S.rep["gov"]) > gov0 and g.factions.standing("rust") < rust0, "an escort raises the station owner's rep and costs the Clans'")
+	gov0 = float(g.S.rep["gov"])
+	g.bus.emit_event("contract", {"id": "merc:2", "kind": "escort", "state": "failed", "wi": 0})
+	ok(float(g.S.rep["gov"]) < gov0, "a failed contract costs rep")
+	rust0 = g.factions.standing("rust")
+	gov0 = float(g.S.rep["gov"])
+	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "done", "wi": 0, "hidden": true})
+	ok(g.factions.standing("rust") > rust0 and float(g.S.rep["gov"]) < gov0, "a smuggling run earns Clan rep and costs the law's")
+	rust0 = g.factions.standing("rust")
+	g.bus.emit_event("contract", {"id": "ground:g1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "foe": "rust"})
+	ok(g.factions.standing("rust") < rust0, "an on-foot job against Clan gangs costs Clan rep")
+	ok(not rp.st().log.is_empty(), "rep changes are logged for the Reputation panel")
+	# job lines and tier unlocks
+	g.S.standing["concord"] = 20.0
+	var ids: Array = []
+	for ln in rp.open_lines():
+		ids.append(str(ln.id))
+	ok(ids.has("concord_relic") and not ids.has("concord_purge"), "Friendly opens a faction's first job line")
+	g.S.standing["concord"] = 55.0
+	ids.clear()
+	for ln in rp.open_lines():
+		ids.append(str(ln.id))
+	ok(ids.has("concord_purge") and not ids.has("concord_vanguard"), "Trusted opens the second")
+	g.S.standing["concord"] = 85.0
+	var lined: Dictionary = {}
+	for i in range(300):
+		var oo: Dictionary = g.economy.make_contract()
+		if not oo.is_empty() and str(oo.get("line", "")) != "":
+			lined = oo
+			break
+	ok(not lined.is_empty() and str(lined.text).contains(":") and rp.line_def(str(lined.line)).fac == str(lined.faction), "the board posts faction job lines")
+	if not lined.is_empty():
+		var before: float = rp.value(str(lined.faction))
+		g.S.contracts.active.append(lined)
+		g.economy.complete(lined)
+		ok(rp.value(str(lined.faction)) > before and int(rp.st().lines_done) == 1, "a job line pays extra rep")
+	# station discounts through the purchase path
+	ok(rp.station_faction(0) == "gov" and rp.station_faction(2) == "concord" and rp.law_faction(0) == "gov", "stations have owners and space has a law")
+	g.S.rep["gov"] = 100.0
+	ok(is_equal_approx(rp.discount(0), 0.03), "Friendly: 3% off at their stations")
+	g.S.rep["gov"] = 300.0
+	ok(is_equal_approx(rp.discount(0), 0.06), "Trusted: 6% off")
+	g.S.rep["gov"] = 600.0
+	ok(is_equal_approx(rp.discount(0), 0.10), "Honoured: 10% off")
+	g.travel(0)
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	var missile := {"kind": "missile", "key": ""}
+	ok(is_equal_approx(float(items.info(missile).price), roundf(items.MISSILE_PRICE * 0.9)), "shop prices show the discount")
+	g.S.credits = 1000.0
+	var m0 := int(g.pilot.st().missiles)
+	ok(items.buy(missile) and is_equal_approx(float(g.S.credits), 1000.0 - items.MISSILE_PRICE * 0.9) and int(g.pilot.st().missiles) == m0 + 1, "buying charges the discounted price")
+	g.S.credits = items.MISSILE_PRICE * 0.9 + 1.0
+	ok(items.buy(missile), "the discounted price is all you need to afford it")
+	g.S.player = Vector2(9000, 0)
+	var far: float = g.hull_cost(1)
+	g.S.player = Vector2(0, 60)
+	ok(g.fuel.at_station() and absf(g.hull_cost(1) - far * 0.9) <= 2.0, "ships are discounted when you are docked (%d vs %d)" % [int(g.hull_cost(1)), int(far)])
+	# Hostile: refused service and no work
+	g.S.rep["gov"] = -400.0
+	g.S.credits = 1000.0
+	ok(rp.refusal() != "" and str(items.info(missile).lock) != "" and not items.buy(missile) and float(g.S.credits) == 1000.0, "a Hostile owner refuses service")
+	ok(str(items.info({"kind": "missions", "key": "legal"}).lock) != "", "and its contract board is closed to you")
+	var gov_jobs := 0
+	for i in range(60):
+		var oo2: Dictionary = g.economy.make_contract()
+		if not oo2.is_empty() and str(oo2.faction) == "gov":
+			gov_jobs += 1
+	ok(gov_jobs == 0, "Hostile factions post you no missions")
+	# crimes cost rep, and a high crime stat caps lawful rep
+	g.S.rep["gov"] = 300.0
+	g.S.standing["rust"] = 0.0
+	law.on_crime({"kind": "assault", "wi": 0, "p": Vector2.ZERO, "witnessed": true, "victim": "rust"})
+	ok(float(g.S.rep["gov"]) < 300.0 and g.factions.standing("rust") < 0.0, "a crime costs rep with the law and with the victim")
+	law.set_wanted(0, 0)
+	g.S.standing["concord"] = 85.0
+	law.set_wanted(0, 3)
+	ok(rp.rank("concord") == 2 and rp.capped("concord") and g.jobs.tier_unlocked("concord") == 0, "wanted 3 caps lawful rep at Neutral")
+	ok(not rp.capped("rust"), "the Clans don't care about your record")
+	law.set_wanted(0, 2)
+	ok(rp.rank("concord") == 3, "wanted 2 caps it at Friendly")
+	law.set_wanted(0, 0)
+	ok(rp.rank("concord") == 5, "a clean record lifts the cap")
+	# old saves
+	var old := {"rep": {"gov": 99999.0, "corp": 120.0}}
+	rp.store_migrate(old, 9)
+	ok(float(old.rep.gov) <= rp.DIV_RANGE[1] and float(old.rep.corp) == 120.0, "old saves keep their rep (clamped to the new range)")
+	g.S.standing["concord"] = 60.0
+	ok(g.factions.tier("concord") == "Trusted", "an old Allied standing reads as Trusted")
+	# the UI pages build
+	var box := VBoxContainer.new()
+	preload("res://src/ui/win_reputation.gd").new(g.ui).build(box)
+	ok(box.get_child_count() > 10, "the Reputation panel lists factions, ranks and unlocks")
+	box.free()
+	var CP = preload("res://src/stations/char_panels.gd")
+	var desk = CP.LawDesk.new(g, null)
+	ok(desk.box.get_child_count() > 3, "the Security office panel builds")
+	desk.free()
+	ok(I_zone("law") >= 0, "the concourse has a Security office")
+	g.S.rep["gov"] = 0.0
+	g.S.standing["concord"] = 20.0
+	g.S.contracts.active.clear()
+
+func I_zone(id: String) -> int:
+	return preload("res://src/stations/shop_items.gd").zone_index(id)
+
+func test_bounty_hunters():
+	var law = g.law
+	g.travel(0)
+	var w: Dictionary = g.S.worlds[0]
+	w.warships = []
+	# packs scale with the crime stat
+	ok(law.hunter_party(1).is_empty(), "crime stat 1: no hunters")
+	ok(law.hunter_party(2).size() == 1 and str(law.hunter_party(2)[0][0]) == "fighter", "crime stat 2: a lone fighter")
+	ok(law.hunter_party(3).size() == 2, "crime stat 3: a pair")
+	var p4: Array = law.hunter_party(4)
+	ok(p4.size() == 3 and str(p4[0][0]) == "corvette" and bool(p4[0][2]), "crime stat 4: a licensed pack led by a corvette")
+	var p5: Array = law.hunter_party(5)
+	ok(p5.size() == 4 and str(p5[0][0]) == "gunship", "crime stat 5: a hunter wing with a gunship")
+	ok(law.HUNTER_CHANCE[2] < law.HUNTER_CHANCE[5] and law.HUNTER_EVERY[2].x > law.HUNTER_EVERY[5].x, "higher crime stats bring hunters more often")
+	g.S.player = Vector2(1500, 0)
+	law.set_wanted(0, 1)
+	law.hunter_t = 0.0
+	_law_step()
+	ok(law.hunters_here(w) == 0, "no hunters at crime stat 1")
+	law.set_wanted(0, 5)
+	law.hunter_t = 0.0
+	_law_step()
+	ok(law.hunters_here(w) == 4, "a full hunter wing launches at crime stat 5")
+	var foe := false
+	for o in w.warships:
+		if o.get("hunter", false):
+			foe = g.combat.foe_of_player(o)
+	ok(foe and law.bounty_on_you() == 5.0 * law.BOUNTY_PER_LEVEL, "hunters attack you for the bounty")
+	# they follow you across a jump, after a delay, for a few hops
+	g.travel(1)
+	g.bus.emit_event("location_entered", {"wi": 1, "site": "", "how": "jump"})
+	ok(law.pursuit_pending() and law.hunters_here(w) == 0 and law.hud_text().contains("HUNTERS"), "hunters alive when you jump track you")
+	var w1: Dictionary = g.S.worlds[1]
+	w1.warships = []
+	_law_step()
+	ok(law.hunters_here(w1) == 0, "they are not there at once")
+	law.st().pursuit.at = float(g.S.play_time) - 1.0
+	_law_step()
+	ok(law.hunters_here(w1) == 4 and not law.pursuit_pending(), "they arrive after the pursuit delay")
+	for o in w1.warships:
+		o.hops = law.PURSUIT_HOPS
+	g.travel(0)
+	g.bus.emit_event("location_entered", {"wi": 0, "site": "", "how": "jump"})
+	ok(not law.pursuit_pending() and law.hunters_here(w1) == 0, "after a few jumps they lose the trail")
+	w1.warships = []
+	# killing a hunter: a crime only when the hunter was licensed, in lawful space
+	w.warships = []
+	law.set_wanted(0, 3)
+	var free_h: Array = law.spawn_hunters(0, [["fighter", "rust", false]])
+	free_h[0].by_player = true
+	g.combat.destroy(0, free_h[0])
+	ok(law.wanted(0) == 3 and int(law.st().hunters_killed) >= 1, "shooting down a freelance hunter is no crime")
+	var lic: Array = law.spawn_hunters(0, [["interceptor", "concord", true]])
+	lic[0].by_player = true
+	g.combat.destroy(0, lic[0])
+	ok(law.wanted(0) == 4, "killing a licensed hunter in lawful space raises your crime stat")
+	var outer_si: int = g.universe.HOME_SECURITY.find("outer")
+	var owi := int(g.db.systems[outer_si].first)
+	g.bus.emit_event("ship_destroyed", {"who": "concord", "cls": "interceptor", "p": Vector2.ZERO, "wi": owi, "by": "you", "hunter": true, "licensed": true})
+	ok(law.wanted(outer_si) == 0, "in the Outer Rim nobody reports it")
+	# hunters stand down when the bounty is gone
+	law.spawn_hunters(0, [["fighter", "rust", false]])
+	law.set_wanted(0, 0)
+	_law_step()
+	ok(law.hunters_here(w) == 0 and law.bounty_on_you() == 0.0, "hunters stand down once your record is clear")
+	w.warships = []
+	# fines below prison level are paid off at a station
+	law.on_crime({"kind": "reckless", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	law.set_wanted(0, 2)
+	var cost: float = law.record_cost(0)
+	ok(is_equal_approx(cost, 150.0 + 2.0 * law.settle_fee()), "the record costs its fines plus a settlement per wanted level")
+	g.S.credits = 100.0
+	ok(not law.pay_record() and law.pay_lock() != "", "you need the credits to pay")
+	g.S.credits = 10000.0
+	ok(law.pay_record() and law.wanted(0) == 0 and law.fines(0) == 0.0 and is_equal_approx(float(g.S.credits), 10000.0 - cost), "paying fines clears your record")
+	law.set_wanted(0, 3)
+	ok(not law.pay_record(0) and law.wanted(0) == 3, "prison-level warrants can't be paid off")
+	law.set_wanted(0, 0)
+	law.on_crime({"kind": "trespass", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	for i in range(3):
+		law.st().fines["0"].since = float(g.S.play_time) - law.FINE_GRACE - 1.0
+		_law_step()
+	ok(law.wanted(0) == law.MAX_FINE_WANTED and law.fines(0) > 0.0, "unpaid fines grow into a warrant (up to level 2)")
+	law.pay_record()
+	# caught at a station: arrest
+	law.set_wanted(0, 3)
+	g.S.player = Vector2(0, 60)
+	ok(g.fuel.at_station(), "parked at the station")
+	law.on_dock()
+	ok(law.in_prison() and is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "docking with a prison-level warrant gets you arrested")
+	# serving time: resting runs the clock faster
+	var left: float = law.sentence()
+	law.set_rest(true)
+	law.step(10.0, false)
+	ok(is_equal_approx(law.sentence(), left - 10.0 * law.REST_SPEED), "resting in your cell runs the sentence faster")
+	law.set_rest(false)
+	# a break that runs out of time: recaptured, longer sentence
+	law.st().prison.merits = law.KIT_MERITS
+	left = law.sentence()
+	ok(law.trade_kit() and law.st().prison.kit and law.sentence() > left, "merits buy a cutting charge (and stop counting)")
+	ok(law.try_escape() and law.breaking() and g.ship.border() > law.YARD_RADIUS, "the break opens the yard")
+	var guards := 0
+	for o in g.world().warships:
+		if o.get("prison_guard", false):
+			guards += 1
+	ok(guards == law.BREAK_GUARDS, "guards launch after you")
+	left = law.sentence()
+	law.st().prison.brk.t = 0.05
+	law.step(0.1, false)
+	ok(law.in_prison() and not law.breaking() and is_equal_approx(law.sentence(), left * law.RECAPTURE_MULT), "run out of time and you are recaptured with a longer sentence")
+	var guards2 := 0
+	for o in g.world().warships:
+		if o.get("prison_guard", false):
+			guards2 += 1
+	ok(guards2 == 0 and g.ship.border() == law.YARD_RADIUS, "the guards stand down and the yard closes")
+	# shot down mid-break: recaptured too
+	law.st().prison.kit = true
+	law.try_escape()
+	g.pilot.die("concord")
+	ok(law.in_prison() and not law.breaking() and not g.pilot.claim_pending(), "shot down during a break: back in the yard")
+	# serving the sentence out
+	law.st().prison.left = 0.5
+	law.step(1.0, false)
+	ok(not law.in_prison() and law.max_wanted() == 0, "serving the sentence frees you")
+	g.travel(0)
+	# surrender: a shorter sentence
+	law.set_wanted(0, 4)
+	ok(law.surrender() and law.in_prison() and is_equal_approx(law.sentence(), 4.0 * law.SENTENCE_PER_LEVEL * law.SURRENDER_CUT), "surrendering cuts the sentence by a quarter")
+	law.st().prison.left = 0.1
+	law.step(1.0, false)
+	ok(not law.in_prison(), "free again")
+	g.travel(0)
+	g.S.worlds[0].warships = []

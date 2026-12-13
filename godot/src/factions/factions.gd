@@ -10,7 +10,8 @@ extends RefCounted
 ## Standing moves with gifts (tribute for the Vharr), their contracts, and
 ## falls when the player mines rocks in their sectors. The old contract
 ## factions (Kepler Mining Authority and the rest) are the player's own
-## divisions; their reputation is kept separately in S.rep.
+## divisions; their reputation is kept separately in S.rep. Both read as one
+## ladder of named ranks with unlocks and discounts in reputation.gd (v0.26).
 
 const DEFS := [
 	{"key": "vharr", "name": "Vharr Swarm", "short": "Vharr", "role": "Enemy", "start": -60.0,
@@ -26,7 +27,9 @@ const DEFS := [
 		"desc": "Ancient aliens who guard the relics. They trade exotic tech for refined goods and send escorts to their allies.",
 		"floor": -100.0, "ceil": 100.0, "sells": true},
 ]
-const TIERS := [[-50.0, "Hostile"], [-15.0, "Wary"], [15.0, "Neutral"], [50.0, "Friendly"], [101.0, "Allied"]]
+## Named ranks (v0.26, reputation.gd): Hostile at -50 and below (they attack
+## on sight), then Unfriendly, Neutral, Friendly, Trusted and Honoured.
+const TIERS := [[-50.0, "Hostile"], [-15.0, "Unfriendly"], [15.0, "Neutral"], [50.0, "Friendly"], [80.0, "Trusted"], [101.0, "Honoured"]]
 
 ## Sectors each faction holds per planet, by star system index. The first
 ## planet of the home system is left to the player.
@@ -70,11 +73,7 @@ func standing(key: String) -> float:
 	return float(st[key])
 
 func tier(key: String) -> String:
-	var v := standing(key)
-	for t in TIERS:
-		if v < float(t[0]):
-			return str(t[1])
-	return "Allied"
+	return _tier_of(standing(key))
 
 func change(key: String, delta: float, why := "") -> float:
 	if not is_ai(key):
@@ -93,10 +92,12 @@ func change(key: String, delta: float, why := "") -> float:
 	return after - before
 
 func _tier_of(v: float) -> String:
+	if v <= float(TIERS[0][0]):
+		return str(TIERS[0][1])
 	for t in TIERS:
 		if v < float(t[0]):
 			return str(t[1])
-	return "Allied"
+	return "Honoured"
 
 # --------------------------------------------------------------- territory
 
@@ -171,7 +172,7 @@ func gift_cost(key: String) -> float:
 
 func gift_lock(key: String) -> String:
 	if standing(key) >= float(def(key).ceil):
-		return "They will accept nothing more" if key == "vharr" else "Already allied"
+		return "They will accept nothing more" if key == "vharr" else "Already Honoured"
 	if float(g.S.credits) < gift_cost(key):
 		return "Not enough credits"
 	return ""

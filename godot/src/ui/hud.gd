@@ -254,8 +254,20 @@ func build_hud():
 	ui.prison_lbl = ui.lbl("", 8, ui.C_TEXT)
 	ui.prison_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.prison_box.add_child(ui.prison_lbl)
-	ui.prison_btn = ui.btn("Attempt escape", func(): g.law.try_escape(), false, "", 8)
-	ui.prison_box.add_child(ui.prison_btn)
+	ui.prison_btn = ui.btn("Break out", func(): g.law.try_escape(), false, "Blow the yard fence with your cutting charge and fly for the marked exit before the guards stop you. Caught: a longer sentence.", 8)
+	# v0.26: rest in your cell (time runs faster) or trade merits for a charge
+	var prow := HBoxContainer.new()
+	prow.alignment = BoxContainer.ALIGNMENT_CENTER
+	var rest_b: Button = ui.btn("Rest in cell", func(): g.law.set_rest(not bool(g.law.st().prison.get("rest", false))), false,
+		"Sit out your time: the sentence runs %d times faster, but you earn no merits." % int(g.law.REST_SPEED), 8)
+	var kit_b: Button = ui.btn("Trade %d merits for a charge" % g.law.KIT_MERITS, func(): g.law.trade_kit(), false,
+		"Another inmate sells you a cutting charge. The merits stop counting toward your release.", 8)
+	prow.add_child(rest_b)
+	prow.add_child(kit_b)
+	prow.add_child(ui.prison_btn)
+	ui.prison_box.add_child(prow)
+	ui.prison_box.set_meta("rest", rest_b)
+	ui.prison_box.set_meta("kit", kit_b)
 	ui.root.add_child(ui.prison_box)
 	ui.prison_box.hide()
 	# Outer Rim black market (docked)
@@ -469,8 +481,20 @@ func refresh_hud():
 	ui.prison_box.visible = jail and not (ui.front != null and ui.front.title_active())
 	if jail:
 		var pr: Dictionary = g.law.st().prison
-		ui.prison_lbl.text = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d" % [int(g.law.sentence()) / 60, int(g.law.sentence()) % 60, int(g.law.MERIT_SECONDS), int(pr.get("merits", 0))]
-		ui.prison_btn.visible = pr.get("kit", false)
+		var lw = g.law
+		var rest_b: Button = ui.prison_box.get_meta("rest")
+		var kit_b: Button = ui.prison_box.get_meta("kit")
+		if lw.breaking():
+			ui.prison_lbl.text = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
+		elif pr.get("rest", false):
+			ui.prison_lbl.text = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
+		else:
+			ui.prison_lbl.text = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
+		ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
+		rest_b.visible = not lw.breaking()
+		rest_b.text = "Back to the yard" if pr.get("rest", false) else "Rest in cell"
+		kit_b.visible = not lw.breaking() and not pr.get("kit", false)
+		kit_b.disabled = lw.kit_lock() != ""
 	ui.claim_box.visible = claim and not (ui.front != null and ui.front.title_active())
 	if claim:
 		ui.claim_lbl.text = "Your cargo is lost. You woke in the med bay at %s.\nThe insurer delivers a replacement hull in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))]

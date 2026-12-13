@@ -1076,6 +1076,9 @@ func interact():
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))
 		return
+	if kind == "lawdesk":
+		open_modal(CharPanels.LawDesk.new(g, self))
+		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)
 		if str(inf0.lock) != "":

@@ -109,6 +109,9 @@ func buy_unit(kind: int, fleet_i := 0) -> bool:
 func hull_cost(i: int) -> float:
 	var h: Dictionary = g.db.hull(i)
 	var c := float(h.price)
+	# v0.26: the station's owner discounts ships for Friendly pilots and up
+	if g.get("reputation") != null:
+		c = roundf(c * (1.0 - g.reputation.discount_here()))
 	for w in g.S.worlds:
 		for b in w.structures:
 			if b.key == "shipyard":

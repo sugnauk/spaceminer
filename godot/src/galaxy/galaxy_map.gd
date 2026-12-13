@@ -21,7 +21,7 @@ const OVERLAY_NAMES := {"territory": "Territory", "diplomacy": "Diplomacy", "mil
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
 const C_PROBE := Color("#56d8ff")
-const TIER_COLORS := {"Hostile": Color("#ff4a3a"), "Wary": Color("#ff9a4a"), "Neutral": Color("#c9d3dc"), "Friendly": Color("#3ee8d8"), "Allied": Color("#8fe07a")}
+const TIER_COLORS := {"Hostile": Color("#ff4a3a"), "Unfriendly": Color("#ff9a4a"), "Neutral": Color("#c9d3dc"), "Friendly": Color("#3ee8d8"), "Trusted": Color("#8fe07a"), "Honoured": Color("#ffd27a")}
 const GZ_MIN := 0.7
 const GZ_MAX := 4.0
 
@@ -654,7 +654,7 @@ func draw_overlay_over(a: float, ov: String, t: float):
 				# hostile neighbours marked
 				for j in g.db.systems[si].lanes:
 					var o := str(gal().owner.get(str(int(j)), ""))
-					if o != "" and float(gal().strength.get(str(int(j)), 0.0)) > 0.5 and g.galaxy.known(int(j)) >= 1 and g.factions.tier(o) in ["Hostile", "Wary"]:
+					if o != "" and float(gal().strength.get(str(int(j)), 0.0)) > 0.5 and g.galaxy.known(int(j)) >= 1 and g.factions.tier(o) in ["Hostile", "Unfriendly"]:
 						var p1 := sys_screen(si)
 						var p2 := sys_screen(int(j))
 						var mid := p2.lerp(p1, 0.35)
@@ -699,7 +699,7 @@ func legend_items(ov: String) -> Array:
 			return out
 		"diplomacy":
 			var out2: Array = [[Color("#8fe07a"), "Yours"]]
-			for k in ["Hostile", "Wary", "Neutral", "Friendly", "Allied"]:
+			for k in ["Hostile", "Unfriendly", "Neutral", "Friendly", "Trusted", "Honoured"]:
 				out2.append([TIER_COLORS[k], k])
 			return out2
 		"trade":

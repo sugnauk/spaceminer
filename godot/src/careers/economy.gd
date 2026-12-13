@@ -128,6 +128,15 @@ func make_contract() -> Dictionary:
 		fac = {"key": ai}
 		kind = ["deliver", "extract", "jumpers"][randi() % 3]
 	var tier: int = g.jobs.roll_tier()
+	# v0.26 reputation: faction job lines, and no work from Hostile posters
+	var rp = g.get("reputation")
+	var line: Dictionary = rp.roll_line() if rp != null else {}
+	if not line.is_empty():
+		fac = {"key": str(line.fac)}
+		kind = str(line.kind)
+		tier = int(line.tier)
+	elif rp != null and rp.refuses_work(str(fac.key)):
+		return {}
 	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	c.next = int(o.id) + 1
 	var reward := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
@@ -136,6 +145,8 @@ func make_contract() -> Dictionary:
 			return {}
 		g.jobs.maybe_blueprint(o, reward)
 		o.reward = reward
+		if rp != null:
+			rp.apply_line(o, line)
 		return o
 	match kind:
 		"deliver":
@@ -277,6 +288,8 @@ func complete(o: Dictionary):
 		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
 	else:
 		g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
+	if g.get("reputation") != null:
+		g.reputation.on_board_mission(o, true)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
 	g.notify("Mission complete for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))

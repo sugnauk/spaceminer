@@ -315,7 +315,7 @@ const BORDER_MARGIN := 1400.0
 
 func border() -> float:
 	if g.get("law") != null and g.law.in_prison():
-		return g.law.YARD_RADIUS
+		return float(g.law.border_override()[1])
 	return float(g.rocks.ring(int(g.S.current)).out) + BORDER_MARGIN
 
 func border_centre() -> Vector2:

@@ -176,6 +176,7 @@ func complete(loot_note := "") -> float:
 		s.done_illegal = int(s.done_illegal) + 1
 	g.pilot.st().sites_cleared = int(g.pilot.st().get("sites_cleared", 0)) + 1
 	s.active = {}
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
 	g.notify("Contract complete: +%s CR%s" % [g.fmt(pay), loot_note], Color("#8fe07a"))
 	return pay
 
@@ -185,7 +186,10 @@ func crime(m: Dictionary):
 		return
 	var si: int = g.db.system_of(int(m.wi))
 	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) == "vault" else 1))
+	var added: int = lvl - g.law.wanted(si)
 	g.law.set_wanted(si, lvl)
+	if g.get("reputation") != null:
+		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "corp", added)
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
 ## You went down on foot. With any crimestat you wake up in prison;
