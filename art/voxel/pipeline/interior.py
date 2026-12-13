@@ -924,6 +924,10 @@ def build_character(kind, pose, arms=True):
         fa, fb, aa, ab = 0.0, 0.0, 1.5, -1.5
     elif pose == "walk0":
         fa, fb, aa, ab = 2.0, -2.0, -1.5, 1.5
+    elif pose == "walk0h":      # v0.57 in-betweens (half strides)
+        fa, fb, aa, ab = 1.0, -1.0, -0.75, 0.75
+    elif pose == "walk1h":
+        fa, fb, aa, ab = -1.0, 1.0, 0.75, -0.75
     else:
         fa, fb, aa, ab = -2.0, 2.0, 1.5, -1.5
     # legs: A = +y side, B = -y side
@@ -1820,6 +1824,8 @@ MODELS = {
     "vx_chr_player_idle": lambda: build_character("player", "idle"),
     "vx_chr_player_walk0": lambda: build_character("player", "walk0"),
     "vx_chr_player_walk1": lambda: build_character("player", "walk1"),
+    "vx_chr_player_walk0h": lambda: build_character("player", "walk0h"),
+    "vx_chr_player_walk1h": lambda: build_character("player", "walk1h"),
     "vx_chr_keeper": lambda: build_character("keeper", "idle"),
     "vx_chr_crew": lambda: build_character("crew", "idle"),
     "vx_int_deck_front": build_deck_front,

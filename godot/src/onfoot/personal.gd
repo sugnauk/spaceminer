@@ -475,7 +475,7 @@ func apply_tints(vox):
 static func slot_tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
-## Draw the character's layers. pose: idle, walk0, walk1, climb0, climb1, aim.
+## Draw the character's layers. pose: idle, walk0, walk0h, walk1, walk1h, climb0, climb1, aim.
 func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
