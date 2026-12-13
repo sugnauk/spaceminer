@@ -1130,7 +1130,7 @@ func impact_point(r: Dictionary) -> Vector2:
 # tumbles away from the impact; rock cubes then burn up (glow, shrink, gone),
 # coloured vein chips shrink away where they are. They are only dust: the ore
 # you actually collect is the loose crystal pickups (draw_ore), so the chips no
-# longer home in on the ship (before v0.32 they did, and read as a second kind
+# longer home in on the ship (before v0.34 they did, and read as a second kind
 # of pickup that never reached the hold).
 # Pooled and capped so a big fleet mining at once stays cheap.
 
