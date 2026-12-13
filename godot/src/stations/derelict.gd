@@ -41,7 +41,7 @@ const CW := 15                  # cell size in tiles (3x3 cells)
 const CH := 11
 const MW := CW * 3
 const MH := CH * 3
-const VIEW_DEG := 55.0         # same fixed on-foot camera as the high street
+const VIEW_DEG := FootZoom.VIEW_DEG   # same fixed on-foot camera as the high street
 const ZOOM := 3.4
 const SPEED := 112.0
 const ROLL_T := 0.32
@@ -1230,14 +1230,18 @@ func gen_cargo():
 	var tier := int(mission.tier)
 	var n := 1 + cr.randi() % 2 + (1 if bool(mission.get("illegal", false)) else 0)
 	var hauled: Array = mission.get("hauled", []) if mission.get("hauled") is Array else []
-	# draw distinct rooms other than the entry, so a wreck always holds at
-	# least one stack when it has a room to spare
-	var free: Array = []
-	for i in range(rooms.size()):
-		if i != start_room:
-			free.append(i)
-	for k in range(mini(n, free.size())):
-		var ri: int = free.pop_at(cr.randi() % free.size())
+	var used := {}
+	for k in range(n):
+		var ri := cr.randi() % rooms.size()
+		# a roll on the start room or a used one moves to the next free room
+		# (it used to be dropped, so a site could come with no cargo at all)
+		for step in range(rooms.size()):
+			if ri != start_room and not used.has(ri):
+				break
+			ri = (ri + 1) % rooms.size()
+		if ri == start_room or used.has(ri):
+			continue
+		used[ri] = true
 		var r: Rect2i = rooms[ri]
 		var p := Vector2((r.position.x + 1.3) * T, (r.end.y - 1.2) * T)
 		var id := ""

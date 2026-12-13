@@ -6215,7 +6215,7 @@ func test_landings():
 	g.ui.close()
 
 ## On-foot camera zoom (src/onfoot/foot_zoom.gd): wheel, pad and pinch, within
-## limits, keeping the 55 degree angle; the touch pinch goes to it on foot.
+## limits, keeping the on-foot camera angle; the touch pinch goes to it on foot.
 func test_foot_zoom():
 	var FZ = load("res://src/onfoot/foot_zoom.gd")
 	FZ.reset()

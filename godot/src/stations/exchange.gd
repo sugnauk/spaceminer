@@ -1,6 +1,6 @@
 extends Node2D
 ## The walkable station (v0.25, tickets #72, #87, #101): a big landing-zone
-## station on four floors joined by lifts, under the same fixed 55° camera.
+## station on four floors joined by lifts, under the same fixed on-foot camera (src/onfoot/foot_zoom.gd).
 ##   L1 Concourse    the hangar lift, the contract hub and back room, the
 ##                   Concord Yards hull preview, the doors to the ship sales
 ##                   hall and a big contract board in the atrium.
@@ -77,7 +77,7 @@ const FLOORS := [
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
 const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
-var VIEW_DEG := 55.0          # fixed on-foot camera, degrees from straight down (65 in v0.23, steepened to 55 in v0.27.1)
+var VIEW_DEG := FootZoom.VIEW_DEG   # fixed on-foot camera, degrees from straight down
 var ZOOM := 4.2
 const REACH := 24.0             # how close you must stand to a display
 const SPEED := 104.0            # walking speed (wu/s)

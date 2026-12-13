@@ -190,17 +190,18 @@ const TILT_FROM := 0.3          # zoom where the camera starts to tilt
 const TILT_FULL := 0.12         # zoom where the tilt is complete
 const TILT_K := 0.36            # vertical squash of the ring plane at full tilt
 
-## The voxel look keeps the camera angled in play, linked to zoom: about 40
-## degrees from straight down at the default zoom, up to 55 zoomed in for
-## close-ups, down to 20 zoomed out to manage fleets; zooming out further
+## The voxel look keeps the camera angled in play, linked to zoom: about 28
+## degrees from straight down at the default zoom, up to 42 zoomed in for
+## close-ups, down to 12 zoomed out to manage fleets; zooming out further
 ## blends into the orbital view. The world is squashed vertically by the cos.
+## (v0.37 steepened it from 40 / 55 / 20 so you can see what's going on.)
 func play_angle() -> float:
 	if not voxel:
 		return 0.0
 	var lz := log(maxf(zoom, 0.01))
 	if zoom >= 0.85:
-		return lerpf(40.0, 55.0, clampf((lz - log(0.85)) / (log(2.5) - log(0.85)), 0.0, 1.0))
-	return lerpf(20.0, 40.0, clampf((lz - log(0.35)) / (log(0.85) - log(0.35)), 0.0, 1.0))
+		return lerpf(28.0, 42.0, clampf((lz - log(0.85)) / (log(2.5) - log(0.85)), 0.0, 1.0))
+	return lerpf(12.0, 28.0, clampf((lz - log(0.35)) / (log(0.85) - log(0.35)), 0.0, 1.0))
 
 ## Vertical squash of the world: the single source of truth for the camera
 ## angle (planet, ring and voxel shaders all read it).

@@ -14,8 +14,8 @@ extends CanvasLayer
 ## touches it). On foot the scene's process is switched off, which freezes it
 ## (people, the crowd, enemies, its camera), and photo mode moves the scene's
 ## `world` node itself: every walkable scene draws through a `world` Node2D
-## scaled (zoom, zoom * cos 55°) and positioned round its camera, so the free
-## camera keeps the fixed 55° look and needs nothing from the scene. Its
+## scaled (zoom, zoom * cos VIEW_DEG) and positioned round its camera, so the free
+## camera keeps the fixed on-foot look and needs nothing from the scene. Its
 ## static floors (Voxel.Baked) are baked again at the new zoom once the zoom
 ## settles. The camera does not rotate or tilt: the voxel art always projects
 ## heights towards screen-up, so a turned camera would draw it wrong.
