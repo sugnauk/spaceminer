@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs]
 
 func run_all():
 	for s in suites():
@@ -5066,3 +5066,117 @@ func test_collisions_v28():
 	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
 	g.S.relaunch = 0.0
 	g.S.flag_hp = cb.flag_max()
+
+# ------------------------------------------------------------ v0.28 traffic
+
+## NPC traffic: every station has a home fleet sized by its kind, ships have
+## real jobs and cargo, use the lanes one at a time, and really travel between
+## stations.
+func test_traffic_v28():
+	var tf = g.traffic
+	tf.build()
+	ok(tf.stations.size() > 0 and tf.agents.size() > tf.stations.size(), "traffic: every station gets a home fleet (%d ships, %d stations)" % [tf.agents.size(), tf.stations.size()])
+	var big := 0
+	var small := 99
+	for st in tf.stations:
+		big = maxi(big, int(st.cap))
+		small = mini(small, int(st.cap))
+	ok(big > small, "traffic: fleet size follows the station's size and type")
+	var roles := {}
+	for a in tf.agents:
+		roles[str(a.role)] = true
+	ok(roles.has("hauler") and roles.has("miner") and roles.has("courier") and roles.has("police") and roles.has("bandit"), "traffic: haulers, couriers, miners, police and bandits all fly (%s)" % str(roles.keys()))
+	# a hauler's trip goes to another real station and back
+	var h: Dictionary = {}
+	for a in tf.agents:
+		if str(a.role) == "hauler" and not a.has("lead"):
+			h = a
+			break
+	h.plan = []
+	tf.plan(h)
+	var to := -1
+	for lg in h.plan:
+		if str(lg.k) == "jump":
+			to = int(lg.to)
+			break
+	ok(to < 0 or (to != int(h.home) and tf.st_by_wi.has(to)), "traffic: haulers fly to another station")
+	ok(to < 0 or (not h.cargo.is_empty() and int(h.value) > 0), "traffic: haulers carry real cargo with a value")
+	# run the sim a while: the lanes never hold two ships one way, and ships come and go
+	var wi := int(g.S.current)
+	var seen_jump := false
+	var seen_dock := false
+	var lanes_ok := true
+	for _i in range(1500):
+		tf.step(0.2)
+		g.time += 0.2
+		var inbound := 0
+		for a in tf.agents:
+			var lg: Dictionary = a.leg
+			if str(lg.k) == "jump":
+				seen_jump = true
+			if str(lg.k) == "dock" and int(lg.wi) != int(a.home):
+				seen_dock = true
+			if str(lg.k) == "fly" and str(lg.get("lane", "")) == "in" and int(lg.wi) == wi:
+				inbound += 1
+		if inbound > 1:
+			lanes_ok = false
+	ok(lanes_ok, "traffic: one ship at a time in the inbound lane")
+	ok(seen_jump and seen_dock, "traffic: ships jump out and dock at other stations")
+	ok(tf.count_in(wi) <= 16, "traffic: volume around a station stays sensible (%d)" % tf.count_in(wi))
+	for a in tf.agents_in(wi):
+		var w: Array = tf.where(a)
+		ok(w[0] != null, "traffic: a flying ship has a position")
+		break
+
+## Patrols scan ships that pass close, and turn into an intercepting police
+## wing when you are wanted (level 2+) in a lawful system.
+func test_traffic_police_v28():
+	var tf = g.traffic
+	tf.build()
+	var wi := int(g.S.current)
+	var si: int = g.db.system_of(wi)
+	var cop: Dictionary = {}
+	for a in tf.agents:
+		if str(a.role) == "police" and not a.has("lead"):
+			cop = a
+			break
+	ok(not cop.is_empty(), "police: lawful stations fly patrols")
+	if cop.is_empty():
+		return
+	# put the patrol on a route in this system, right beside you
+	var p: Vector2 = g.S.player
+	cop.plan = []
+	cop.leg = {"k": "work", "wi": wi, "c": p + Vector2(60, 0), "dur": 999.0, "t": 0.0, "face": 0.0}
+	ok(not tf.police_near(p, 200.0).is_empty(), "police: a patrol beside you is found as a scanner")
+	if g.universe.lawful(si):
+		ok(str(g.contraband.scanner_near().get("by", "")) == "police", "police: patrols scan you in lawful space")
+		var before: int = g.law.police_here(g.S.worlds[wi])
+		g.law.set_wanted(si, 2)
+		tf.step_police(wi)
+		ok(str(cop.leg.k) == "engaged", "police: a patrol breaks off to intercept a wanted pilot")
+		ok(g.law.police_here(g.S.worlds[wi]) > before, "police: the patrol joins the fight as police warships")
+		ok(tf.where(cop)[0] == null, "police: the patrol's route ship is replaced by the combat ship")
+		for _i in range(int(tf.ENGAGED_T / 0.25) + 4):
+			tf.tick(cop, 0.25, wi)
+		ok(str(cop.leg.k) != "engaged", "police: the patrol goes back to its station after the chase")
+		g.law.set_wanted(si, 0)
+	else:
+		g.law.set_wanted(si, 2)
+		tf.step_police(wi)
+		ok(str(cop.leg.k) != "engaged", "police: no interceptions outside the law")
+		g.law.set_wanted(si, 0)
+
+## Customs only scan at public stations in lawful space: landing at your own
+## base never gets you scanned.
+func test_no_home_customs():
+	var cb = g.contraband
+	cb.scan_t = -1.0
+	var started := false
+	for _i in range(40):
+		cb.dock_scanned = false
+		cb.step_scan(0.1, true)
+		if cb.scan_t >= 0.0:
+			started = true
+			cb.scan_t = -1.0
+	ok(not cb.public_dock(), "customs: your own base isn't a public station")
+	ok(not started, "customs: no docking scans at your own base")

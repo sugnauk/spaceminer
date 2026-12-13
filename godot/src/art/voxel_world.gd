@@ -156,6 +156,8 @@ func draw_layer(v):
 	g.trade.draw_voxel(v, wi)
 	if g.exchange != null:
 		g.exchange.draw_voxel(v, wi)
+	if g.get("traffic") != null:
+		g.traffic.draw_voxel(v, wi)
 	if g.get("ground") != null:
 		g.ground.draw_voxel(v, wi)
 	if has_grinder():
@@ -1266,6 +1268,8 @@ func _draw_fx():
 		draw_settlement_fx(look(int(g.S.current)))
 	if g.exchange != null:
 		g.exchange.draw_fx(fx)
+		if g.get("traffic") != null and not g.exchange.inside():
+			g.traffic.draw_fx(fx)
 	if g.get("ground") != null:
 		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):

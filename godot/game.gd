@@ -147,6 +147,7 @@ var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
+var traffic                 # NPC ships flying between stations (src/flight/traffic.gd)
 var controls                # input actions, pad support, rebinding, prompts (src/core/controls.gd)
 var photo                   # photo mode: free camera, filters, screenshots (src/core/photo.gd)
 var S: Dictionary = {}
@@ -244,6 +245,7 @@ func _ready():
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
 	universe = Universe.new(self)
+	traffic = preload("res://src/flight/traffic.gd").new(self)
 	stores.register(universe)
 	pilot = Pilot.new(self)
 	stores.register(pilot)
@@ -1167,6 +1169,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	fuel.step(dt)
 	discoveries.step(wi, S.player)
 	universe.step(dt)
+	traffic.step(dt)
 	pilot.step(dt, fuel.at_station())
 	damage.step(dt)
 	law.step(dt, fuel.at_station())
