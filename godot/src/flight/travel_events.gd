@@ -14,7 +14,7 @@ extends RefCounted
 ##    rescue formula, plus Concord standing) or it is a pirate trap.
 ##  * Pirate ambush: an interdiction drops you out of travel next to a
 ##    Rustbanner group sized by the security level and your ship's tier. Fight
-##    them for a bounty (pilot.SITE_BOUNTY) or spool the drive and try to
+##    them for a bounty (pilot.site_bounty) or spool the drive and try to
 ##    escape: the odds come from the hull's speed, stealth and engine power.
 ##  * Drifting derelict: a wreck to strip on contact (combat.salvage: credits,
 ##    materials, black boxes, blueprints) with an extra component and a
@@ -74,7 +74,7 @@ const GROUP := {"core": 2, "frontier": 3, "outer": 4}
 const GROUP_MAX := 6
 const MIX := {"core": ["fighter", "gunship", "fighter"], "frontier": ["fighter", "gunship", "corvette", "fighter"],
 	"outer": ["gunship", "corvette", "frigate", "fighter", "corvette", "destroyer"]}
-const BOUNTY_SHARE := 0.75         # of pilot.SITE_BOUNTY for clearing an ambush
+const BOUNTY_SHARE := 0.75         # of pilot.site_bounty() for clearing an ambush
 const ESCAPE_BASE := {"core": 0.7, "frontier": 0.55, "outer": 0.4}
 const ESCAPE_FUEL := 6.0           # drive fuel burnt by an emergency spool (one lightspeed hop)
 const ESCAPE_FAIL_HIT := 0.15      # share of max hull the pirates strike for on a failed spool
@@ -181,8 +181,7 @@ func lock() -> String:
 	var play := float(g.S.get("play_time", 0.0))
 	if play < GRACE:
 		return "new game"
-	var tut := int(g.S.get("tutorial", 0))
-	if tut < g.progress.TUTORIAL.size() - 1 and g.settings.get("tutorial", true) and play < TUTORIAL_GRACE:
+	if g.get("guided") != null and g.guided.active() and play < TUTORIAL_GRACE:
 		return "tutorial"
 	if not ev.is_empty():
 		return "event in progress"
@@ -504,7 +503,7 @@ func _step_fight():
 	var left := pirates_left()
 	var sec := str(ev.sec)
 	if left.is_empty():
-		var pay := roundf(float(g.pilot.SITE_BOUNTY.get(sec, 1500.0)) * BOUNTY_SHARE)
+		var pay := roundf(g.pilot.site_bounty(sec) * BOUNTY_SHARE)
 		g.earn(pay)
 		st().won = int(st().won) + 1
 		st().earned = float(st().earned) + pay

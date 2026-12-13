@@ -2107,7 +2107,7 @@ func test_autoplay():
 	# v0.26 (issue #91): mining stays a viable start but the combat ladder is
 	# the faster one. A starter with a mining wing earns at least half the
 	# starter rate, and less than Wing patrol (combat ladder rung 2) pays.
-	var wing_cpm: float = g.pay.job_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	var wing_cpm: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
 	ok(wing_rate * 60.0 >= 0.5 * g.pay.rate(0), "mining with a wing is a viable start (%d CR/min)" % int(wing_rate * 60.0))
 	ok(wing_rate * 60.0 < wing_cpm, "mining is not the fastest start: Wing patrols pay %d CR/min, the mining run %d" % [int(wing_cpm), int(wing_rate * 60.0)])
 	ok(int(g.S.stats.get("rescues", 0)) == 0 and float(g.S.fuel) > 0.0, "the early loop never strands the ship (fuel %.0f)" % float(g.S.fuel))

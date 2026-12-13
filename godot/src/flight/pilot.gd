@@ -558,7 +558,7 @@ func step_sites(wi: int):
 			if alive == 0:
 				ss.engaged = false
 				ss.cleared_t = float(g.S.play_time)
-				var pay: float = g.pay.job_pay(g.pay.flying_rank(), float(SITE_MINUTES.get(_sec(wi), 3.5)))
+				var pay: float = site_bounty(_sec(wi))
 				g.earn(pay)
 				st().sites_cleared = int(st().get("sites_cleared", 0)) + 1
 				g.notify("%s cleared: +%s CR bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
@@ -714,3 +714,8 @@ func hud_line() -> String:
 			worst += " %s %d%%" % [k.substr(0, 3).to_upper(), int(sub(k) * 100.0)]
 	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else "", ("  " + special) if special != "" else ""]
+
+## The bounty for clearing a hostile group in space of this security level
+## (hostile sites; travel_events.gd pays a share of it for an ambush).
+func site_bounty(sec: String) -> float:
+	return g.pay.job_pay(g.pay.flying_rank(), float(SITE_MINUTES.get(sec, 3.5)))

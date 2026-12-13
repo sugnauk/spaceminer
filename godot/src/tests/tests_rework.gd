@@ -3296,7 +3296,7 @@ func test_economy_v26():
 	# mining with the starter: viable, but slower than the combat ladder
 	t.fresh()
 	var mine: float = probe.mining_rate(0, 300.0)
-	var wing: float = g.pay.job_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
 	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
 	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
 	# pacing targets from #91, for a pilot on paid work 60% of the time
@@ -3919,6 +3919,7 @@ func test_crafting_v26():
 		ok(int(cr.st().found) > found0, "vault loot includes crafting blueprints")
 		e2.boss = true
 		e2.hp = 1.0
+		room.mission.tier = 4      # a top-tier boss, so the vault rolls above can't have emptied its pool
 		var found1 := int(cr.st().found)
 		var tries := 0
 		while int(cr.st().found) == found1 and tries < 12:
@@ -4088,7 +4089,7 @@ func test_travel_events():
 	ok(close, "rolls follow the table (%s)" % str(counts))
 	# --- rate limits over many trips
 	g.S.play_time = 5000.0
-	g.S.tutorial = g.progress.TUTORIAL.size()
+	g.guided.st().step = "done"
 	g.S[te.store_key] = te.store_default()
 	te.ev = {}
 	var fired := 0
@@ -4122,13 +4123,13 @@ func test_travel_events():
 		if te.roll_trip("outer", "jump") != "":
 			early += 1
 	g.S.play_time = 1000.0
-	g.S.tutorial = 0
+	g.guided.st().step = "fly"
 	for i in range(200):
 		if te.roll_trip("outer", "jump") != "":
 			early += 1
 	ok(early == 0, "no events in a new game's first minutes or during the tutorial")
 	g.S.play_time = 5000.0
-	g.S.tutorial = g.progress.TUTORIAL.size()
+	g.guided.st().step = "done"
 	# --- never while docked
 	g.S[te.store_key] = te.store_default()
 	var wi := int(g.S.current)
@@ -4167,7 +4168,7 @@ func test_travel_events():
 	_tev_kill(te)
 	var c0 := float(g.S.credits)
 	te.step(0.1)
-	var bounty: float = roundf(float(g.pilot.SITE_BOUNTY[sec]) * te.BOUNTY_SHARE)
+	var bounty: float = roundf(g.pilot.site_bounty(sec) * te.BOUNTY_SHARE)
 	ok(te.last_result.outcome == "won" and is_equal_approx(float(g.S.credits) - c0, bounty), "clearing the ambush pays the bounty (%s CR)" % g.fmt(bounty))
 	if pn != null:
 		pn._process(0.0)

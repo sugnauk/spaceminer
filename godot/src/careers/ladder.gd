@@ -84,6 +84,13 @@ func unlocked(r: int) -> bool:
 	return lock_text(r) == ""
 
 ## Rung pay tier: the warlord hunt pays at the late rate for capital owners.
+## Combat contracts carry a hazard bonus over the plain rate, so the ladder
+## stays the quicker start even against a starter with a mining wing.
+const HAZARD := 1.1
+
+func rung_pay(tier: int, minutes: float) -> float:
+	return g.pay.tidy(g.pay.rate(tier) * minutes * HAZARD)
+
 func pay_tier(r: int) -> int:
 	var t := int(RUNGS[r].tier)
 	if r == RUNGS.size() - 1:
@@ -118,7 +125,7 @@ func make_offer(r: int, wi := -1) -> Dictionary:
 	else:
 		o.target = str(rd.name)
 		o.text = str(rd.text) % place
-	o.reward = {"credits": g.pay.job_pay(pt, float(rd.minutes) * travel), "rp": round(6.0 * (r + 1)), "bp": 0, "items": {}, "rep": 4.0 + 2.0 * r}
+	o.reward = {"credits": rung_pay(pt, float(rd.minutes) * travel), "rp": round(6.0 * (r + 1)), "bp": 0, "items": {}, "rep": 4.0 + 2.0 * r}
 	return o
 
 func on_board(r: int) -> bool:
@@ -190,7 +197,7 @@ func board_rows() -> Array:
 		var lk := lock_text(r)
 		var prog := ("%d/%d done" % [mini(done(r), int(rd.need)), int(rd.need)]) if int(rd.need) > 0 else ("%d done" % done(r))
 		out.append({"rung": r, "name": str(rd.name), "open": lk == "", "lock": lk, "progress": prog,
-			"pay": g.pay.job_pay(pay_tier(r), float(rd.minutes))})
+			"pay": rung_pay(pay_tier(r), float(rd.minutes))})
 	return out
 
 ## The hint shown to a pilot who has not fought a contract yet.
