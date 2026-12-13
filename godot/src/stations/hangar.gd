@@ -29,6 +29,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -669,6 +670,8 @@ func _process(dt: float):
 		# the lobby: pull back and look out of the windows at the ship
 		zt = minf(zoom, float(spec.get("lobby_zoom", zoom)))
 		focus.y -= 3.0 * T
+	if not wide:
+		zt *= FootZoom.level       # the player's on-foot zoom (src/onfoot/foot_zoom.gd)
 	zoom_now = lerpf(zoom_now, zt, minf(1.0, dt * 2.5)) if dt > 0.0 else zt
 	if absf(zoom_now - zt) < 0.01:
 		zoom_now = zt
@@ -685,7 +688,7 @@ func _process(dt: float):
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
-	if world.scale != baked_scale:
+	if FootZoom.needs_bake(baked_scale, world.scale, zoom_now == zt):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
@@ -777,6 +780,9 @@ func _unhandled_input(e: InputEvent):
 	if modal != null:
 		return
 	if g.controls.ui_captures(e) or (decor_ui != null and decor_ui.active and g.controls.is_pad_event(e)):
+		return
+	if FootZoom.handle(e):
+		get_viewport().set_input_as_handled()
 		return
 	if g.controls.hit(e, "interact"):
 		interact()
