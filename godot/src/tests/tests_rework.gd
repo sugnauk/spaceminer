@@ -1167,6 +1167,14 @@ func test_ground_tactics():
 	# a grenade knocks the shield aside and staggers
 	room.explode(h.p + Vector2(20, 0), true)
 	ok(float(h.stagger) > 0.0 and float(h.shield_down) > 0.0 and not room.shielded(h, h.p + Vector2(100, 0)), "a grenade staggers a heavy and knocks its shield aside")
+	# five tiers: Easy foes are softer and hit lighter than Elite ones
+	var t1: Dictionary = room.TIERS[1]
+	var t5: Dictionary = room.TIERS[5]
+	ok(room.TIERS.size() == 6 and float(t1.hp) < 1.0 and float(t5.hp) > float(t1.hp) and float(t5.dmg) > float(t1.dmg), "on foot: five tiers, Easy foes softer than Elite (%.2f vs %.2f hp)" % [float(t1.hp), float(t5.hp)])
+	ok((t1.nades as Array).is_empty() and int(t5.extra) > int(t1.extra) and int(t5.alarm) > int(t1.alarm), "on foot: Easy foes throw no grenades; Elite sites are crowded and call bigger alarms")
+	room.mission.tier = 9
+	ok(room.tier_n() == 5, "on foot: an out-of-range tier reads as Elite")
+	room.mission.tier = 3
 	# grenades: thrown from your belt, they land short of walls and go off
 	g.personal.st().grenades = 2
 	room.player.p = room.room_centre(4)

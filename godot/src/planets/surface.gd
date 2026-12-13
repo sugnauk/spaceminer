@@ -223,7 +223,7 @@ func generate():
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
 	# who's here: the site's own trouble, more of it for a contract
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var hostile := str(site.get("foe", "")) != "" and not nofire
 	var n_extra := 0
 	if not contract.is_empty():
@@ -232,7 +232,7 @@ func generate():
 		# with mid-game gear), so a contract brings two more per tier, spread
 		# over the site's trouble spots, with the tier's share of heavies,
 		# snipers and drones
-		n_extra = tier * 2
+		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
 	if hostile:
 		for f in map.foes:
 			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
@@ -521,6 +521,10 @@ func melee() -> bool:
 ## snipers are twice as common (the playtest found rifles outranged every
 ## camp, so nobody ever got a shot back).
 const OPEN_RANGE := 1.4
+const OPEN_SEE := 620.0           # v0.55: in the open they spot you as far as a rifle reaches
+
+func see_r() -> float:
+	return OPEN_SEE
 
 func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 	var e: Dictionary = super.spawn_enemy(p, room, role)
@@ -530,7 +534,7 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 
 func roll_role() -> String:
 	var r := super.roll_role()
-	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(mission.tier):
+	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(tier_n()):
 		return "sniper"
 	return r
 
