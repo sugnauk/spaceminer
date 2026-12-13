@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.56.1 (2026-12-13)
+
+- Planet landing sites now have HD voxel ground. Terrain columns are twice as fine, meadow grass grows in real 3D clumps with lit tips, and stones sit half sunk in the turf, so the ground no longer reads as flat pixel art. Moon regolith and craters get the finer voxels too.
+
 ## v0.56.0 (2026-12-13)
 
 - All pixel art is gone: the hidden Classic graphics mode and its pixel ships, stations and planets have been removed, so everything draws in voxel and HD.
