@@ -1135,7 +1135,7 @@ func test_factions():
 	ok(fx.gift("concord") and fx.standing("concord") > s0 and fx.gift_cost("concord") > c0, "gifts raise standing and grow in price")
 	for i in range(40):
 		fx.gift("vharr")
-	ok(fx.standing("vharr") <= -16.0 and fx.tier("vharr") == "Wary", "tribute never makes the Vharr friendly (%d)" % int(fx.standing("vharr")))
+	ok(fx.standing("vharr") <= -16.0 and fx.tier("vharr") == "Unfriendly", "tribute never makes the Vharr friendly (%d)" % int(fx.standing("vharr")))
 	# their contracts
 	var ai := ""
 	for i in range(80):

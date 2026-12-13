@@ -7,9 +7,9 @@ extends RefCounted
 
 var ui
 var g
-var page := "standing"
+var page := "rep"
 
-const PAGES := [["standing", "Standing & treaties"], ["land", "Land"], ["trade", "Trade routes"], ["tech", "Foreign tech"]]
+const PAGES := [["rep", "Reputation"], ["standing", "Standing & treaties"], ["land", "Land"], ["trade", "Trade routes"], ["tech", "Foreign tech"]]
 
 func _init(u):
 	ui = u
@@ -24,6 +24,7 @@ func build_factions(body: VBoxContainer):
 		row.add_child(b)
 	body.add_child(row)
 	match page:
+		"rep": preload("res://src/ui/win_reputation.gd").new(ui).build(body)
 		"standing": build_standing(body)
 		"land": build_land(body)
 		"trade": build_trade(body)
@@ -48,7 +49,7 @@ func build_standing(body: VBoxContainer):
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var lock: String = fx.gift_lock(key)
 		var gb: Button = ui.btn(("Pay tribute  " if key == "vharr" else "Send gift  ") + g.fmt(fx.gift_cost(key)) + " CR", func(): fx.gift(key), lock != "",
-			lock if lock != "" else ("Credit tribute calms the Vharr, but never past Wary." if key == "vharr" else "Raises standing by 6."), 8)
+			lock if lock != "" else ("Credit tribute calms the Vharr, but never past Unfriendly." if key == "vharr" else "Raises standing by 6."), 8)
 		gb.custom_minimum_size = Vector2(200, 30)
 		gb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		body.add_child(ui.hbox([info, gb]))

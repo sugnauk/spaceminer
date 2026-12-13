@@ -44,6 +44,7 @@ const Stores = preload("res://src/core/stores.gd")
 const Universe = preload("res://src/galaxy/universe.gd")
 const Pilot = preload("res://src/flight/pilot.gd")
 const Law = preload("res://src/careers/law.gd")
+const Reputation = preload("res://src/factions/reputation.gd")
 const Contraband = preload("res://src/careers/contraband.gd")
 const Merchant = preload("res://src/careers/merchant.gd")
 const Plots = preload("res://src/careers/plots.gd")
@@ -74,6 +75,7 @@ var stores                  # the rework's save sections (src/core/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
 var law
+var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
 var contraband
 var merchant
 var plots
@@ -256,6 +258,9 @@ func _ready():
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
+	reputation = Reputation.new(self)
+	stores.register(reputation)
+	reputation.connect_bus()
 	contraband = Contraband.new(self)
 	stores.register(contraband)
 	contraband.connect_bus()

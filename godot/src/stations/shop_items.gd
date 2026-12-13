@@ -42,6 +42,8 @@ const ZONES := [
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "lobby", "row": "n", "col": 10, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "lobby", "row": "n", "col": 26, "front": "neon"},
 	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls · full range in the sales hall", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
+	# v0.26: pay fines, settle warrants, check your standing
+	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
 	# --- Food court
 	{"id": "cafe", "name": "LONG HAUL ROASTERS", "sub": "Coffee and buns", "sector": 2, "floor": "food", "row": "n", "col": 4, "front": "arch"},
 	{"id": "noodles", "name": "BELT NOODLES", "sub": "Hot noodles · broth", "sector": 2, "floor": "food", "row": "n", "col": 12, "front": "awning", "ctr": "noodlebar"},
@@ -199,6 +201,8 @@ func stock(zone: String) -> Array:
 			out.append({"kind": "missions", "key": "legal"})
 		"hidden":
 			out.append({"kind": "missions", "key": "illegal"})
+		"law":
+			out.append({"kind": "lawdesk", "key": ""})
 		"haulers":
 			out.append({"kind": "hauler", "key": ""})
 		"bots":
@@ -414,6 +418,18 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -12.0
 			if illegal and g.get("ground") != null and g.ground.hidden_lock() != "":
 				d.lock = g.ground.hidden_lock()
+		"lawdesk":
+			var lw = g.get("law")
+			d.name = "Security terminal"
+			d.verb = "Use"
+			d.model = "vx_holo_range"
+			d.scale = -12.0
+			if lw != null and not lw.desk_here():
+				d.desc = "An empty desk: Outer Rim freeports keep no records. Fines can only be paid in lawful space."
+			elif lw != null and lw.record_total() > 0.0:
+				d.desc = "Pay %s CR to clear your fines and warrants. Also: your faction standing." % g.fmt(lw.record_total())
+			else:
+				d.desc = "Your record is clean. Check your faction standing, or turn yourself in."
 		"hauler":
 			d.name = "Hauler and crew"
 			d.desc = "Waits outside this station for your next mining run (a mining contract supplies one free)."
@@ -472,6 +488,10 @@ func info(item: Dictionary) -> Dictionary:
 			if int(g.pilot.st().flares) >= 12:
 				d.lock = "Racks full"
 			d.model = "vx_holo_fuel"
+	# v0.26 reputation: Hostile owners refuse service, friends get a discount
+	var rp = g.get("reputation")
+	if rp != null:
+		rp.shop_adjust(d, item)
 	if d.lock == "" and not d.owned and not g.industry.can_pay(d.price, {}):
 		d["short"] = true
 	return d
@@ -490,7 +510,21 @@ func chip_target() -> Dictionary:
 			return b
 	return {}
 
+## Buy at this station: its owner's discount and refusal (reputation.gd)
+## wrap the purchase; ships carry their discount in purchases.hull_cost.
 func buy(item: Dictionary) -> bool:
+	var rp = g.get("reputation")
+	if rp == null:
+		return _buy(item)
+	if rp.refusal() != "":
+		return false
+	var dc: float = rp.discount()
+	if str(item.kind) == "hull" or dc <= 0.0:
+		return _buy(item)
+	var full: float = float(info(item).price) / (1.0 - dc)
+	return rp.buy_discounted(func(): return _buy(item), full)
+
+func _buy(item: Dictionary) -> bool:
 	if _trade_has(item):
 		return bool(g.get("trade").item_buy(item, int(g.S.current), VENDOR))
 	var p = g.get("personal")

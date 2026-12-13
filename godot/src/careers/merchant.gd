@@ -377,7 +377,7 @@ func step_jobs():
 			g.earn(pay)
 			st().jobs.erase(j)
 			st().delivered = int(st().delivered) + 1
-			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done"})
+			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done", "hidden": str(j.twist) == "hidden"})
 			g.notify("Delivered %d %s: +%s CR" % [int(j.n), str(GOODS[j.res].name), g.fmt(pay)], Color("#8fe07a"))
 
 # ------------------------------------------------------------------- death

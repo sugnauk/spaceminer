@@ -51,6 +51,10 @@ func _init(game):
 
 ## Highest job tier (0-2) the poster will hand you.
 func tier_unlocked(fac: String) -> int:
+	var rp = g.get("reputation")
+	if rp != null and rp.known(fac):
+		var rk: int = rp.rank(fac)
+		return 2 if rk >= 4 else (1 if rk >= 3 else 0)
 	if g.factions.is_ai(fac):
 		var st: float = g.factions.standing(fac)
 		return 2 if st >= 50.0 else (1 if st >= 15.0 else 0)
@@ -61,8 +65,12 @@ func tier_unlocked(fac: String) -> int:
 func tier_need(fac: String, tier: int) -> String:
 	if tier <= 0:
 		return ""
+	var rp = g.get("reputation")
+	if rp != null and rp.known(fac):
+		var why := " (crime stat)" if rp.capped(fac) else ""
+		return "Needs %s rank%s" % ["Trusted" if tier >= 2 else "Friendly", why]
 	if g.factions.is_ai(fac):
-		return "Needs %s standing" % ("Allied" if tier >= 2 else "Friendly")
+		return "Needs %s standing" % ("Trusted" if tier >= 2 else "Friendly")
 	return "Needs %d rep" % (300 if tier >= 2 else 100)
 
 ## Highest board tier open to you: reputation and the ships you own.
@@ -525,7 +533,10 @@ func on_drone_lost():
 func fail(o: Dictionary, why: String):
 	g.S.contracts.active.erase(o)
 	var fac := str(o.faction)
-	if g.factions.is_ai(fac):
+	var rp = g.get("reputation")
+	if rp != null and rp.known(fac):
+		rp.change(fac, -2.0 if g.factions.is_ai(fac) else -5.0 / rp.DIV_SCALE, "mission failed")
+	elif g.factions.is_ai(fac):
 		g.factions.change(fac, -2.0, "mission failed")
 	else:
 		g.S.rep[fac] = maxf(0.0, float(g.S.rep.get(fac, 0.0)) - 5.0)

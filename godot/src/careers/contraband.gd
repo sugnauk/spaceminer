@@ -278,6 +278,9 @@ var scan_cool := 0.0
 # ----------------------------------------------------------- black market
 
 func black_market() -> bool:
+	# v0.26: a Hostile owner (reputation.gd) won't fence for you
+	if g.get("reputation") != null and g.reputation.refusal() != "":
+		return false
 	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
 
 func price(k: String) -> float:
