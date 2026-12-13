@@ -423,11 +423,13 @@ def build_cover(kind):
 
 def build_floor_shop():
     """A shop's floor tile, 16 x 16 x 1: carpet in the shop's sector colour
-    (orange slot) with a darker border and a faint inlay."""
+    (orange slot). v0.55: plain, with one soft seam on the west and south
+    edges (one per joint when tiled) instead of a dark border and inlay on
+    every tile, which tiled into a heavy grid."""
     m = V.Model(16, 16, 1)
-    m.box(-8, -8, 0, 8, 8, 1, "orange2")
-    m.box(-7, -7, 0, 7, 7, 1, "orange")
-    m.box(-1, -7, 0, 1, 7, 1, "orange2")
+    m.box(-8, -8, 0, 8, 8, 1, "orange")
+    m.box(-8, -8, 0, -7, 8, 1, "orange2")
+    m.box(-8, -8, 0, 8, -7, 1, "orange2")
     return m
 
 

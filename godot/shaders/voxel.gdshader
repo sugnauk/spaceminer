@@ -59,6 +59,10 @@ uniform vec4 hit_clip = vec4(0.0);
 // real steps, so ground reads as smooth sculpted relief, not a pixel grid.
 uniform float grid_k = 0.18;
 uniform float step_min = 0.0;
+// v0.55 calm floors (Voxel.Baked.calm): a tile's open border is read as
+// flush with the next tile, so a tiled floor gets no bevel, slope shading or
+// warm rim along every tile edge (that drew a dark grid across the floor).
+uniform bool flush_edges = false;
 
 varying vec2 world_pos;
 varying vec4 vcol;
@@ -217,6 +221,10 @@ void fragment() {
 		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
 		float hl = hgt(TEXTURE, c + ivec2(-1, 0), size), hr = hgt(TEXTURE, c + ivec2(1, 0), size);
 		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
+		if (flush_edges) {
+			hl = hl > 0.0 ? hl : h; hr = hr > 0.0 ? hr : h;
+			hu = hu > 0.0 ? hu : h; hd = hd > 0.0 ? hd : h;
+		}
 		float bev = smoothstep(0.55, 0.3, px);
 		float e = clamp(1.6 * px, 0.12, 0.3);
 		float grid = grid_k;

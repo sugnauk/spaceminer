@@ -160,6 +160,7 @@ func setup(game, o := {}):
 		g.personal.apply_tints(vox)
 	build()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
+	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	outside = OutsideMask.new(self)

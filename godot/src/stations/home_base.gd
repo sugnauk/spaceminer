@@ -141,6 +141,7 @@ func setup(game, o := {}):
 		var rr: Dictionary = r
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
 		var lay = Voxel.Baked.new(fvox, rect, func(v): draw_statics(v, rr))
+		lay.calm = true
 		layers.append(lay)
 		world.add_child(lay)
 	world.add_child(wvox)
