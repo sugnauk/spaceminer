@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.36.2 (2026-12-13)
+
+- Crystalline planets are now proper worlds: rocky continents, violet mineral seas, glittering crystal plains that glow faintly at night, ice caps and light clouds.
+- Metallic planets are now iron worlds: rusted highlands, dark shiny basalt basins, craters and frost caps, instead of a ball of plates.
+- Craters on rocky planets no longer show straight-line seams.
+
 ## v0.36.1 (2026-12-13)
 
 - The Ship Sales Hall has two new lifts, set into the mezzanine wall on either side of the grand stair at the head of the nave, looking down the hall to the capital ship stage.
