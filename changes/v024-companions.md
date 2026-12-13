@@ -1,0 +1,4 @@
+- Companion bots: buy Tink, Rollo or Glim at BOLT & BEEP on any station's Promenade (up to four, each with its own name).
+- Your active bot follows you around your ship, the hangar and the high street, bobbing, spinning, looking around and beeping now and then.
+- Assign any bot to one of your ship's turrets and it crews it for free, for good; aim chips raise its aim from 75% to 95%. Rented robot pilots now only cover the turrets without a bot.
+- Bots ride with you and are never lost with the ship. Manage them under Companions in the Pilot record.

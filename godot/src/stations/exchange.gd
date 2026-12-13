@@ -21,6 +21,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
+const Follow := preload("res://src/onfoot/companion_follow.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -72,6 +73,7 @@ var flash := 0.0
 var leaving := false
 var white := false           # bright Concord showroom variant
 var rng := RandomNumberGenerator.new()
+var buddy                       # your companion bot on foot (companion_follow.gd)
 
 func setup(game, o := {}):
 	g = game
@@ -126,6 +128,9 @@ func setup(game, o := {}):
 	if i >= 0 and i + 1 < args.size() and int(args[i + 1]) < displays.size():
 		player.p = displays[int(args[i + 1])].p + Vector2(0, 18)
 		player.face = -PI * 0.5
+	if g.get("companions") != null:
+		buddy = Follow.new(g, self)
+		add_child(buddy)
 	cam = player.p
 	_process(0.0)
 
@@ -249,8 +254,14 @@ func build():
 		for k in range(6):
 			lamps.append(Vector2((4.0 + k * 9.0) * T, (float(fl[1]) + 2.5) * T))
 	for sx2 in [20.5, 26.5, 44.5, 50.5]:
-		add_prop("vx_int_planter_big", Vector2(sx2 * T, 12.0 * T), HALL_SLOT, 0.0, Vector2(26, 18))
-		add_prop("vx_int_planter_big", Vector2(sx2 * T, 19.5 * T), HALL_SLOT, 0.0, Vector2(26, 18))
+		for py in [12.0, 19.5]:
+			var pp := Vector2(sx2 * T, py * T)
+			var in_shop := false
+			for z in range(Items.ZONES.size()):
+				if shop_rect(z).grow(8.0).has_point(pp):
+					in_shop = true
+			if not in_shop:
+				add_prop("vx_int_planter_big", pp, HALL_SLOT, 0.0, Vector2(26, 18))
 	for sx3 in [11.0, 33.0]:
 		add_prop("vx_int_screen", Vector2(sx3 * T, -2.0), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	# ---- people on both streets
@@ -629,6 +640,8 @@ func draw_room(v):
 		if n.model == "pilot":
 			mdl = frame("vx_chr_player", n.walk, n.wait <= 0.0)
 		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), char_order(n.p))
+	if buddy != null:
+		buddy.draw(v)
 	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")
 	if on_stairs(player.p) and player.moving:
 		pose = "climb" + str(int(player.walk / 9.0) % 2)

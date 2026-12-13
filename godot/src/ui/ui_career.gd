@@ -111,10 +111,15 @@ func build_career(body: VBoxContainer):
 	else:
 		body.add_child(ui.btn("Insure the %s: %s CR (lost for good if destroyed uninsured)" % [hn, g.fmt(g.purchases.insure_fee(hid))], func(): g.purchases.insure(hid); ui.refresh(), not g.fuel.at_station(), "Dock at a station to buy insurance", 8))
 	if not g.ship.guns(true).is_empty():
-		if pl.crewed():
-			body.add_child(ui.lbl("Robot pilots are manning your turrets until you dock", 8, ui.C_CYAN))
-		else:
-			body.add_child(ui.btn("Rent robot turret pilots: %s CR (until you next dock)" % g.fmt(g.ship.crew_fee()), func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
+		var idle := 0
+		for c in pl.turret_crew():
+			if str(c.by) == "idle":
+				idle += 1
+		if pl.rented():
+			body.add_child(ui.lbl("Robot pilots are manning your other turrets until you dock", 8, ui.C_CYAN))
+		elif idle > 0:
+			body.add_child(ui.btn("Rent robot turret pilots for %d turret%s: %s CR (until you next dock)" % [idle, "" if idle == 1 else "s", g.fmt(g.ship.crew_fee())], func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
+	build_companions(body)
 	body.add_child(ui.lbl("Deaths %d  //  sites cleared %d" % [int(pl.st().deaths), int(pl.st().get("sites_cleared", 0))], 8, ui.C_DIM))
 	body.add_child(ui.header("Law"))
 	var any := false
@@ -148,6 +153,53 @@ func build_career(body: VBoxContainer):
 				body.add_child(ui.header(str(lines[0])))
 				for i in range(1, lines.size()):
 					body.add_child(ui.lbl(str(lines[i]), 8, ui.C_TEXT))
+
+## Companion bots: your follower on foot, turret crew and aim chips.
+func build_companions(body: VBoxContainer):
+	var ui = g.ui
+	var cm = g.companions
+	if cm == null:
+		return
+	body.add_child(ui.header("Companions  %d/%d" % [cm.owned().size(), cm.MAX_BOTS]))
+	if cm.owned().is_empty():
+		body.add_child(ui.wrap_lbl("Companion bots follow you on foot and crew a turret for free. Buy one at BOLT & BEEP on any station's Promenade (Tink %s, Rollo %s, Glim %s CR)." % [g.fmt(cm.KINDS.tink.price), g.fmt(cm.KINDS.rollo.price), g.fmt(cm.KINDS.glim.price)], 8, ui.C_DIM, 620))
+		return
+	var ts: Array = g.ship.guns(true)
+	var tm: Array = cm.turret_map()
+	var crew: Array = g.pilot.turret_crew()
+	if not ts.is_empty():
+		var parts: Array = []
+		for i in range(ts.size()):
+			var who := "idle"
+			if int(tm[i]) >= 0:
+				who = str(cm.by_id(int(tm[i])).name)
+			elif str(crew[i].by) == "rent":
+				who = "rented"
+			parts.append("%d %s: %s" % [i + 1, str(ts[i]), who])
+		body.add_child(ui.lbl("Turrets  //  " + "   ".join(parts), 8, ui.C_TEXT))
+	else:
+		body.add_child(ui.lbl("This ship has no turrets for your bots to crew.", 8, ui.C_DIM))
+	for b in cm.owned():
+		var bid := int(b.id)
+		var nm: Label = ui.lbl("%s  (%s)" % [str(b.name), str(cm.kind_of(b).get("name", ""))], 8, ui.C_CYAN if bid == int(cm.st().active) else ui.C_TEXT)
+		nm.custom_minimum_size.x = 130
+		var inf: Label = ui.lbl(cm.status(b), 8, ui.C_DIM)
+		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row: HBoxContainer = ui.hbox([nm, inf])
+		var act: bool = bid == int(cm.st().active)
+		row.add_child(ui.btn("Following" if act else "Follow me", func(): cm.set_active(bid); ui.refresh(), act, "Your active follower on foot", 8))
+		var slot: int = cm.crewing(b)
+		if slot >= 0:
+			row.add_child(ui.btn("Leave turret", func(): cm.unassign(bid); ui.refresh(), false, "", 8))
+		else:
+			row.add_child(ui.btn("Crew a turret", func(): cm.assign(bid); ui.refresh(), ts.is_empty() or cm.free_turrets().is_empty(), "Crews a free turret on this ship for good", 8))
+		var cp: float = cm.chip_price(b)
+		row.add_child(ui.btn("Aim chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Aim maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "+10% turret aim", 8))
+		body.add_child(row)
+	var fn := "Nobody"
+	if not cm.active().is_empty():
+		fn = str(cm.active().name)
+	body.add_child(ui.btn("Stop following (%s)" % fn, func(): cm.set_active(-1); ui.refresh(), cm.active().is_empty(), "No bot follows you on foot", 8))
 
 func build_plots(body: VBoxContainer):
 	var ui = g.ui

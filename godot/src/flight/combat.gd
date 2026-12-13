@@ -964,6 +964,14 @@ func hit_player(amt: float, from: String, at := Vector2.INF):
 	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
 	alert("Drone link lost to the %s: relaunching a replacement (%s CR)" % [g.factions.def(from).short, g.fmt(fee)], Color("#ff6b4a"))
 
+## Damage per second of your crewed turrets against a class: each turret's
+## gun times its crew's aim (idle turrets add nothing).
+func turret_dps(cls: String) -> float:
+	var t := 0.0
+	for c in g.pilot.turret_crew():
+		t += g.ship.gun_dps([c.size], cls) * float(c.aim)
+	return t
+
 ## Per frame on the current planet: relaunch timer, hull recovery, and your
 ## weapon turning on enemy warships while you hold fire.
 func step_player(wi: int, dt: float, trigger: bool):
@@ -980,7 +988,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap:
 		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
 	var w: Dictionary = g.S.worlds[wi]
-	# rented robot pilots work the turrets on their own
+	# crewed turrets (companion bots, rented robot pilots) fire on their own
 	if g.get("pilot") != null and g.pilot.crewed():
 		var foe: Dictionary = {}
 		var fd := 320.0 * 320.0
@@ -991,7 +999,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 					fd = d2
 					foe = s
 		if not foe.is_empty():
-			player_damage(wi, foe, g.ship.gun_dps(g.ship.guns(true), str(foe.cls)) * g.ship.ROBOT_AIM * dt)
+			player_damage(wi, foe, turret_dps(str(foe.cls)) * dt)
 			if int(g.time * 6.0) % 2 == 0:
 				g.add_beam(g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
 	if not trigger:

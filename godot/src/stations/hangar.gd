@@ -10,6 +10,7 @@ extends Node2D
 ## 40-degree camera and voxel shader as the exchange; static floors are
 ## baked once (Voxel.Baked). Hosted by exchange_dock.gd.
 ##
+## v0.24: your active companion bot follows you (companion_follow.gd).
 ## v0.24: loader robots wait by your bay and carry cargo crates between the
 ## ship's ramp and a pile on the hangar floor whenever the crates aboard
 ## change (selling, buying, loading: hold.gd take_moves()); they roll out to
@@ -23,6 +24,7 @@ const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
+const Follow := preload("res://src/onfoot/companion_follow.gd")
 
 const T := 24.0
 const V := 1.5
@@ -74,6 +76,7 @@ var jobs: Array = []            # crates to move: {dir: "off"/"on", size}
 var pile: Array = []            # crate sizes on the floor pile by your bay
 var poll_t := 0.0
 var modal = null                # inventory panel while open
+var buddy                       # your companion bot on foot (companion_follow.gd)
 const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
 
@@ -164,6 +167,9 @@ func setup(game, o := {}):
 				pile.append(sz)
 		for k in range(5):
 			pile.append(["2x2", "1x1", "1x2"][k % 3])
+	if g != null and g.get("companions") != null:
+		buddy = Follow.new(g, self)
+		add_child(buddy)
 	cam = player.p
 	_process(0.0)
 
@@ -738,6 +744,8 @@ func draw_room(v):
 			mdl = frame("vx_chr_player", n.walk, n.wait <= 0.0)
 		v.put(mdl, n.p, n.face, 1.0, tint(SLOT), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), n.p.y + 0.1)
 	draw_bots(v)
+	if buddy != null:
+		buddy.draw(v)
 	if arrive < 0.0 and launch < 0.0:
 		var pm := "vx_chr_player_idle" if player.seated else frame("vx_chr_player", player.walk, player.moving)
 		var order: float = player.p.y + 0.1

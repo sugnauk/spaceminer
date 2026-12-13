@@ -243,15 +243,49 @@ func die(by: String):
 
 # ------------------------------------------------------- turret crew
 
-## Rented robot pilots man every turret until you next dock.
+## Turret crew (v0.24): each turret is crewed by one of your companion bots
+## (its own aim, for good), by a rented robot pilot (ship.ROBOT_AIM, until
+## you next dock; rental covers only the turrets without a bot) or idle.
+## [{size, aim, by: "bot"/"rent"/"idle", bot: id}] for the current hull.
+func turret_crew() -> Array:
+	var ts: Array = g.ship.guns(true)
+	var cm = g.get("companions")
+	var bm: Array = cm.turret_map() if cm != null else []
+	var rent := bool(st().get("crew", false))
+	var out: Array = []
+	for i in range(ts.size()):
+		var bid: int = int(bm[i]) if i < bm.size() else -1
+		if bid >= 0:
+			out.append({"size": ts[i], "aim": cm.aim(cm.by_id(bid)), "by": "bot", "bot": bid})
+		elif rent:
+			out.append({"size": ts[i], "aim": g.ship.ROBOT_AIM, "by": "rent", "bot": -1})
+		else:
+			out.append({"size": ts[i], "aim": 0.0, "by": "idle", "bot": -1})
+	return out
+
+## Any turret crewed (by a bot or a rented pilot)?
 func crewed() -> bool:
-	return bool(st().get("crew", false)) and not g.ship.guns(true).is_empty()
+	for c in turret_crew():
+		if str(c.by) != "idle":
+			return true
+	return false
+
+## Rented pilots aboard (for the turrets without a bot)?
+func rented() -> bool:
+	return bool(st().get("crew", false))
 
 func rent_crew() -> bool:
 	if g.ship.guns(true).is_empty():
 		g.notify("This ship has no turrets to crew")
 		return false
-	if crewed():
+	if rented():
+		return false
+	var n := 0
+	for c in turret_crew():
+		if str(c.by) == "idle":
+			n += 1
+	if n == 0:
+		g.notify("Your bots already crew every turret")
 		return false
 	var fee: float = g.ship.crew_fee()
 	if float(g.S.credits) < fee:
@@ -259,7 +293,7 @@ func rent_crew() -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - fee
 	st().crew = true
-	g.notify("Robot pilots are manning %d turret%s until you dock (%s CR)" % [g.ship.guns(true).size(), "" if g.ship.guns(true).size() == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
+	g.notify("Robot pilots are manning %d turret%s until you dock (%s CR)" % [n, "" if n == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
 	return true
 
 func claim_pending() -> bool:
@@ -571,7 +605,7 @@ func step(dt: float, docked: bool):
 		s.med_wi = wi
 		if not docked_rearm:
 			docked_rearm = true
-			if crewed():
+			if rented():
 				s.crew = false
 				g.notify("Robot turret pilots signed off at the dock", Color("#8fd8ff"))
 			var spent := rearm()
