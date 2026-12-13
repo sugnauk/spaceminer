@@ -47,24 +47,25 @@ jobs:
       - name: Export Windows, Linux and Web
         run: |
           mkdir -p godot/build/windows godot/build/linux godot/build/web
-          godot --headless --path godot --export-release "Windows Desktop" build/windows/Beltbreaker.exe
-          godot --headless --path godot --export-release "Linux" build/linux/Beltbreaker.x86_64
+          godot --headless --path godot --export-release "Windows Desktop" build/windows/GalaxyAtLarge.exe
+          godot --headless --path godot --export-release "Linux" build/linux/GalaxyAtLarge.x86_64
           godot --headless --path godot --export-release Web build/web/index.html
-          test -s godot/build/windows/Beltbreaker.exe
-          test -s godot/build/linux/Beltbreaker.x86_64
+          test -s godot/build/windows/GalaxyAtLarge.exe
+          test -s godot/build/linux/GalaxyAtLarge.x86_64
           test -s godot/build/web/index.wasm
+          cp godot/assets/brand/web/*.png godot/build/web/
       - uses: actions/upload-artifact@v4
         with:
-          name: Beltbreaker-Godot-Windows
+          name: GalaxyAtLarge-Godot-Windows
           path: godot/build/windows/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Beltbreaker-Godot-Linux
+          name: GalaxyAtLarge-Godot-Linux
           path: godot/build/linux/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Beltbreaker-Godot-Web
+          name: GalaxyAtLarge-Godot-Web
           path: godot/build/web/
           if-no-files-found: error

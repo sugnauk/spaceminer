@@ -47,13 +47,14 @@ jobs:
           test -s godot/build/web/index.html
           test -s godot/build/web/index.wasm
           test -s godot/build/web/index.pck
+          cp godot/assets/brand/web/*.png godot/build/web/
           mkdir -p godot/build/web/classic
           cp index.html godot/build/web/classic/index.html
           touch godot/build/web/.nojekyll
       - name: Upload downloadable web build
         uses: actions/upload-artifact@v4
         with:
-          name: Beltbreaker-Godot-Web
+          name: GalaxyAtLarge-Godot-Web
           path: godot/build/web/
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3

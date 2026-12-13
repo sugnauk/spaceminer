@@ -1,18 +1,19 @@
 extends CanvasLayer
 ## Animated start-up screen. It picks up where the engine's static boot splash
-## leaves off (same picture), brings it to life (the mining beam pulses, ore
-## sparks fly, the star glints) and shows real progress while the loader
+## leaves off (same picture), brings it to life (the Vharr capital's beam
+## pulses, sparks fly off the Concord hull it hits, the star glints) and shows real progress while the loader
 ## warms shaders and streams the first planet's art. The world stays hidden
 ## until nothing is left to load, is drawn once underneath, then the screen
 ## fades out, so the first frames of play are already smooth.
 
 const SPLASH := "res://assets/brand/splash.png"
 const REF := Vector2(1920, 1080)          # splash picture coordinates
-const EMITTER := Vector2(1006, 600)       # mining laser tip
-const IMPACT := Vector2(1340, 682)        # where the beam hits the rock
-const STAR := Vector2(1511, 207)          # the glint after the logo
+const POINTS := "res://assets/brand/splash.json"   # written by tools/brand.py
+var EMITTER := Vector2(1237, 408)         # where the beam leaves the Vharr capital
+var IMPACT := Vector2(525, 569)           # where it hits the Concord capital
+var STAR := Vector2(1331, 128)            # the glint after the logo
 const MAX_WAIT := 12.0                    # never hold the player longer than this (x2.5 in the browser)
-const TIPS := ["Warming up the mining lasers", "Compiling shaders", "Charting the belt", "Spinning up the drones"]
+const TIPS := ["Charging the weapons", "Compiling shaders", "Charting the galaxy", "Plotting jump routes"]
 
 var g
 var t := 0.0
@@ -30,12 +31,30 @@ func _init(game):
 	name = "LoadingScreen"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	tex = load(SPLASH)
+	_load_points()
 	view = Control.new()
 	view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	view.mouse_filter = Control.MOUSE_FILTER_STOP     # swallow clicks while loading
 	view.draw.connect(_draw_view)
 	add_child(view)
 	rng.seed = 5
+
+## The splash's animated spots move whenever the art is re-rendered, so read
+## them from the file the brand tool writes next to the picture.
+func _load_points():
+	if not FileAccess.file_exists(POINTS):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(POINTS))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	for k in ["emitter", "impact", "star"]:
+		var v = d.get(k)
+		if v is Array and v.size() == 2:
+			var p := Vector2(float(v[0]), float(v[1]))
+			match k:
+				"emitter": EMITTER = p
+				"impact": IMPACT = p
+				"star": STAR = p
 
 func _ready():
 	g.visible = false
@@ -77,7 +96,7 @@ func _animate(dt: float):
 	if fade < 1.0 and rng.randf() < 0.7:
 		var a := rng.randf_range(PI * 0.55, PI * 1.45)
 		sparks.append({"p": IMPACT, "v": Vector2.from_angle(a) * rng.randf_range(80, 260), "life": rng.randf_range(0.4, 0.9),
-			"c": Color("#ffb347") if rng.randf() < 0.6 else Color("#8ff3e6")})
+			"c": Color("#ff5a4a") if rng.randf() < 0.6 else Color("#ffd0a0")})
 	for s in sparks:
 		s.life = float(s.life) - dt
 		s.p = s.p + s.v * dt
@@ -105,11 +124,11 @@ func _draw_view():
 		view.draw_texture_rect(tex, Rect2(off, REF * sc), false, Color(1, 1, 1, a))
 	# the beam pulses
 	var pulse := 0.6 + 0.4 * sin(t * 18.0) * sin(t * 7.3)
-	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.75, 0.35, 0.55 * pulse * a), maxf(2.0, 7.0 * sc))
-	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.95, 0.8, 0.8 * pulse * a), maxf(1.0, 2.5 * sc))
+	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.25, 0.28, 0.55 * pulse * a), maxf(2.0, 7.0 * sc))
+	view.draw_line(to.call(EMITTER), to.call(IMPACT), Color(1.0, 0.85, 0.85, 0.8 * pulse * a), maxf(1.0, 2.5 * sc))
 	var glow: Vector2 = to.call(IMPACT)
-	view.draw_circle(glow, 38.0 * sc * (0.8 + 0.3 * pulse), Color(1.0, 0.6, 0.2, 0.22 * a))
-	view.draw_circle(glow, 16.0 * sc * (0.8 + 0.4 * pulse), Color(1.0, 0.9, 0.6, 0.55 * a))
+	view.draw_circle(glow, 38.0 * sc * (0.8 + 0.3 * pulse), Color(1.0, 0.3, 0.25, 0.22 * a))
+	view.draw_circle(glow, 16.0 * sc * (0.8 + 0.4 * pulse), Color(1.0, 0.85, 0.75, 0.55 * a))
 	for s in sparks:
 		var k := clampf(float(s.life) / 0.9, 0.0, 1.0)
 		var p: Vector2 = to.call(s.p)
