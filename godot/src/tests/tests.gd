@@ -65,12 +65,18 @@ func run():
 		suites = [test_galaxy_stage6]
 	if "--jobs-only" in OS.get_cmdline_user_args():
 		suites = [test_contracts, test_jobs]
+	var missions_only := "--missions-only" in OS.get_cmdline_user_args()
+	if missions_only:
+		suites = []
 	if "--perf-only" in OS.get_cmdline_user_args():
 		suites = [test_perf]
 	if "--suits-only" in OS.get_cmdline_user_args():
 		suites = []
+	var planets_only := "--planets-only" in OS.get_cmdline_user_args()
+	if planets_only:
+		suites = []
 	var rework = preload("res://src/tests/tests_rework.gd").new(g, self)   # held so its callables stay valid
-	var rework_only := "--rework-only" in OS.get_cmdline_user_args() or "--suits-only" in OS.get_cmdline_user_args()
+	var rework_only := "--rework-only" in OS.get_cmdline_user_args() or "--suits-only" in OS.get_cmdline_user_args() or planets_only
 	if rework_only:
 		suites = []
 	var only_old := "--autoplay-only" in OS.get_cmdline_user_args() or "--economy-only" in OS.get_cmdline_user_args()
@@ -85,21 +91,42 @@ func run():
 	if "--economy-only" in OS.get_cmdline_user_args():
 		fresh()
 		rework.test_economy_v26()
-	for s in (rework.suites() if not only_old and not suits_only else []):
+	# --only=test_name runs just that rework suite (dev shortcut)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--only="):
+			only = str(a).substr(7)
+	if only != "":
+		suites = []
+		rework_only = true
+		only_old = true
+		fresh()
+		for s in rework.suites():
+			if s.get_method() == only:
+				s.call()
+	for s in (rework.suites() if not only_old and not suits_only and not planets_only and not missions_only else []):
 		fresh()
 		s.call()
 	var dip = preload("res://src/tests/tests_diplomacy.gd").new(self)   # held so its callables stay valid
-	for s in (dip.suites() if not rework_only and not only_old else []):
+	for s in (dip.suites() if not rework_only and not only_old and not missions_only else []):
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
 		s.call()
 	var suit = preload("res://src/tests/tests_suits.gd").new(self)    # v0.35 suits and loot
-	for s in (suit.suites() if not only_old else []):
+	for s in (suit.suites() if not only_old and not planets_only and not missions_only else []):
 		fresh()
 		s.call()
 	var raids = preload("res://src/tests/tests_raids.gd").new(self)    # v0.38 cargo raids in space
-	for s in (raids.suites() if not only_old else []):
+	for s in (raids.suites() if not only_old and not planets_only and not missions_only else []):
+		fresh()
+		s.call()
+	var pl = preload("res://src/tests/tests_planets.gd").new(self)    # v0.48 capital planets and cities
+	for s in (pl.suites() if not only_old and not missions_only else []):
+		fresh()
+		s.call()
+	var mis = preload("res://src/tests/tests_missions.gd").new(self)    # v0.47 every mission type, start to finish
+	for s in (mis.suites() if not only_old and not planets_only else []):
 		fresh()
 		s.call()
 	var flag = preload("res://src/tests/tests_flagship.gd").new(self)    # v0.47 capitals as mobile bases
@@ -107,7 +134,7 @@ func run():
 		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
-	for s in (uit.suites() if not rework_only and not only_old else []):
+	for s in (uit.suites() if not rework_only and not only_old and not missions_only else []):
 		fresh()
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
@@ -1474,7 +1501,20 @@ func test_colonies():
 		co.step(0, 1.0)
 	var p1 := float(co.colony(0).pop)
 	ok(p1 > p0 * 1.5, "a supplied colony grows (%d -> %d)" % [int(p0), int(p1)])
-	ok(float(g.S.credits) > cr0, "colonies pay taxes")
+	ok(absf(float(g.S.credits) - cr0) < 0.01, "colony taxes don't reach your wallet on their own (v0.47)")
+	var held: float = g.accounts.held(0)
+	ok(held > 0.0, "colonies pay taxes into the station account")
+	var cap: float = co.tax_rate(0) * (1.0 - float(co.colony(0).budget)) * g.accounts.HOLD_MINUTES * 60.0
+	ok(float(g.accounts.account(0).tax) <= cap + 0.01, "the account holds at most %d minutes of taxes" % int(g.accounts.HOLD_MINUTES))
+	ok(absf(g.accounts.collect(0, true) - held) < 0.01 and absf(float(g.S.credits) - cr0 - held) < 0.01 and g.accounts.held(0) == 0.0, "collecting in person pays the account out")
+	# docking at the station collects it during play
+	for i in range(30):
+		co.step(0, 1.0)
+	var cra := float(g.S.credits)
+	var h1: float = g.accounts.held(0)
+	g.S.player = g.fuel.pump().p
+	g.accounts.step(0.0)
+	ok(g.fuel.at_station() and h1 > 0.0 and absf(float(g.S.credits) - cra - h1) < 0.01, "docking at the station collects its account")
 	ok(float(co.colony(0).funds) > 0.0, "the colony keeps a share of taxes as its budget")
 	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
 	g.S.stock[39] = 0
@@ -1578,9 +1618,11 @@ func test_colonies():
 			empty1 += 1
 	ok(empty1 < empty0, "factions spread into empty sectors over time")
 	g.S.worlds[vp].stub = true
-	# offline taxes and save
+	# no taxes offline (v0.47), and save
+	var held0: float = g.accounts.held(0)
+	var cr2 := float(g.S.credits)
 	var gain: float = co.offline(3600.0)
-	ok(gain > 0.0, "colonies pay taxes offline")
+	ok(gain == 0.0 and float(g.S.credits) == cr2 and g.accounts.held(0) == held0, "colonies pay nothing while you are away")
 	var path := "user://test_col.save"
 	g.saver.save(path)
 	g.S = g.new_state(true)
@@ -1951,11 +1993,24 @@ func test_offline():
 	ok(ext == 0 and g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
+	ok(g.saver.OFFLINE_CAP <= 2.0 * 3600.0, "offline progress stops after two hours (v0.47)")
 	fresh()
 	w = g.world()
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
+	# a cleared belt's royalties: nothing offline, held while playing
+	fresh()
+	g.S.worlds[0].done = true
+	var c1 := float(g.S.credits)
+	var rep3: Dictionary = g.saver.offline(2.0 * 3600.0)
+	ok(float(g.S.credits) - c1 <= 1.0 and g.accounts.held(0) == 0.0, "no royalties while you are away (%s CR)" % g.fmt(float(rep3.credits)))
+	g.S.player = Vector2(5000, 5000)
+	for i in range(60 * 30):
+		g.accounts.step(1.0)
+	var rr: float = g.royalty_of(0)
+	ok(absf(float(g.S.credits) - c1) <= 1.0 and absf(float(g.accounts.account(0).royalty) - rr * g.accounts.HOLD_MINUTES * 60.0) < 0.5, "royalties fill the station account up to %d minutes, away from the station" % int(g.accounts.HOLD_MINUTES))
+	ok(float(g.accounts.st().capped) > 0.0, "royalties past the cap are lost")
 
 # ------------------------------------------------------------ progression
 

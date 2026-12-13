@@ -22,7 +22,7 @@ extends RefCounted
 ##    back and open it to get everything back.
 ##
 ## Container items (crates, bodies, body boxes) are [{k, n}] with keys:
-##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>", "medpen",
+##   LOOT keys, "suit:<slot>:<key>", "gun:<key>:<rarity>", "medpen", "grenade",
 ##   "food:<key>", "cr" (credits) and "cargo:<hold item id>" (bulk, robots).
 ##
 ## State: S.loadout (store): {pack: [{k, n}], locker: {k: n}, boxes: [box]}
@@ -81,6 +81,8 @@ func item_name(k: String) -> String:
 			return p().gun_name({"key": parts[1], "r": int(parts[2]) if parts.size() > 2 else 0})
 		"medpen":
 			return "Health shot"
+		"grenade":
+			return "Frag grenade"
 		"food":
 			return str(p().FOODS.get(parts[1], {}).get("name", parts[1]))
 		"cr":
@@ -103,6 +105,8 @@ func item_col(k: String) -> Color:
 			return Color("#ffcf4a")
 		"medpen":
 			return Color("#8fe07a")
+		"grenade":
+			return Color("#ffb347")
 	return Color(str(LOOT.get(k, {}).get("col", "#ffffff")))
 
 ## Slots n units of an item take in the pack (0 for things that don't go
@@ -345,6 +349,8 @@ func take_lock(k: String, n := 1) -> String:
 			return "" if can_carry_gun() else "No free weapon slot (%d drawn + %d stowed for your %s core)" % [p().equip_slots(), p().stow_slots(), Suits.CLASS_NAMES[p().suit_class()].to_lower()]
 		"medpen":
 			return "" if int(p().st().medpens) < int(p().MEDPEN_MAX) else "Medpen belt full"
+		"grenade":
+			return "" if int(p().st().get("grenades", 0)) < int(p().GRENADE_MAX) else "Grenade belt full"
 		"food":
 			return "" if g.gear.count(g.gear.st().pouch) < int(g.gear.POUCH_MAX) else "Food pouch full"
 	return "" if room_for(k) >= mini(n, 1) else "Inventory full (%d / %d slots)" % [used(), capacity()]
@@ -367,6 +373,9 @@ func take(entry: Dictionary, n := -1) -> int:
 		"medpen":
 			got = mini(want, int(p().MEDPEN_MAX) - int(p().st().medpens))
 			p().st().medpens = int(p().st().medpens) + got
+		"grenade":
+			got = mini(want, int(p().GRENADE_MAX) - int(p().st().get("grenades", 0)))
+			p().st().grenades = int(p().st().get("grenades", 0)) + got
 		"food":
 			got = mini(want, int(g.gear.POUCH_MAX) - g.gear.count(g.gear.st().pouch))
 			if got > 0:

@@ -11,7 +11,7 @@ const Kit := preload("res://src/ui/ui_kit.gd")
 const GLOBE := preload("res://shaders/globe_hd.gdshader")
 
 ## Marker shape and colour by site kind.
-const MARKS := {"lz": ["square", Style.GOOD], "outpost": ["diamond", Style.GOLD], "camp": ["triangle", Style.BAD],
+const MARKS := {"city": ["square", Style.GOLD], "lz": ["square", Style.GOOD], "outpost": ["diamond", Style.GOLD], "camp": ["triangle", Style.BAD],
 	"crash": ["cross", Style.ACCENT], "ore": ["circle", Style.CYAN]}
 
 static func build(ui, body: VBoxContainer):
@@ -24,7 +24,7 @@ static func build(ui, body: VBoxContainer):
 	var w: float = clampf(ui.content_size().x - 30.0, 360.0, 1100.0)
 	if bl.is_empty():
 		body.add_child(Kit.text(ui, "title", "NO LANDING SITES HERE", Style.DIM))
-		body.add_child(ui.wrap_lbl("Phase one of planet landings covers Terra and its moon Selka in Kepler Reach. Gas giants are never landable; other worlds open later.", 8, Style.DIM, minf(w, 640.0)))
+		body.add_child(ui.wrap_lbl("Every system's capital planet has a city to land at, and Terra's moon Selka has its own sites. Gas giants are never landable; more worlds open later.", 8, Style.DIM, minf(w, 640.0)))
 		body.add_child(ui.btn("Galaxy map", func(): ui.open("galaxy"), false, "", 8))
 		return
 	var p: Dictionary = g.db.planets[wi]
@@ -80,7 +80,7 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	for c in ["S", "M", "L"]:
 		var ok: bool = L.CLS_RANK[c] <= int(L.CLS_RANK.get(str(s.get("max_cls", "M")), 1))
 		sizes.add_child(ui.lbl(c, 8, Style.GOOD if ok else Color(Style.DIM, 0.45)))
-	if str(s.get("kind", "")) == "lz":
+	if str(s.get("kind", "")) in ["lz", "city"]:
 		sizes.add_child(ui.lbl("XL", 8, Style.GOLD))
 	top.add_child(sizes)
 	var kind: String = L.KIND_NAMES.get(str(s.get("kind", "")), str(s.get("kind", "")))
