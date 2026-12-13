@@ -4,6 +4,7 @@ extends RefCounted
 ## currencies (credits, corp XP, research, stock, standing, faction goods,
 ## milestones). Then it flags loops that are cut off: no XP, credits only,
 ## nothing another loop uses, or a payout that falls behind the game.
+## v0.26: credits per minute are compared with payscale.gd's mid-game rate.
 ## Run: godot --headless --path godot -- --smoke --loops
 
 var g
@@ -322,3 +323,12 @@ func report():
 	for loop in rows:
 		cpm[loop] = float(rows[loop].get("credits", 0.0)) / maxf(0.1, float(mins[loop]))
 	print("  credits per minute by loop: %s" % str(cpm))
+	# v0.26 targets (payscale.gd): the probe's state is mid-game, so a loop
+	# should pay about the rank-2 rate; flag loops far off it either way
+	var mid: float = g.pay.rate(2)
+	for loop in cpm:
+		var c := float(cpm[loop])
+		if c > 1.4 * mid:
+			print("  %-12s pays %d CR/min, over 1.4x the mid-game rate (%d)" % [loop, int(c), int(mid)])
+		elif c > 0.0 and c < 0.25 * mid:
+			print("  %-12s pays %d CR/min, under a quarter of the mid-game rate (%d): it needs its other rewards" % [loop, int(c), int(mid)])

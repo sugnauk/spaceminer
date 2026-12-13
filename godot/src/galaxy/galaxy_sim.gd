@@ -289,7 +289,7 @@ func threat(si: int) -> float:
 		if o == "" or o == me:
 			continue
 		if me == "player":
-			if g.factions.tier(o) in ["Hostile", "Wary"]:
+			if g.factions.tier(o) in ["Hostile", "Unfriendly"]:
 				t += float(gs().strength.get(str(j), 0.0))
 		elif at_war(o, me) or me == "":
 			t += float(gs().strength.get(str(j), 0.0)) * (1.0 if at_war(o, me) else 0.3)

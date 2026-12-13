@@ -143,11 +143,11 @@ func on_hull_hit(amt: float):
 
 ## Station price of the structural damage.
 func hull_cost() -> float:
-	return scar() * HULL_PRICE
+	return scar() * HULL_PRICE * g.pay.cost_mult()
 
 ## Station price of one subsystem's damage.
 func sub_cost(k: String) -> float:
-	return (1.0 - clampf(sub(k), 0.0, 1.0)) * SUB_PRICE
+	return (1.0 - clampf(sub(k), 0.0, 1.0)) * SUB_PRICE * g.pay.cost_mult()
 
 func hull_frac() -> float:
 	return clampf(g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()), 0.0, 1.0)
@@ -233,7 +233,7 @@ func near_spot(layout, p: Vector2):
 	if best == null:
 		return null
 	return {"kind": "repair", "id": best.id, "p": best.p, "cost": best.cost,
-		"label": "[E] Repair the %s: %s CR" % [str(best.name), g.fmt(float(best.cost))]}
+		"label": g.controls.fill("{interact} Repair the %s: %s CR" % [str(best.name), g.fmt(float(best.cost))])}
 
 func busy() -> bool:
 	return not fixing.is_empty()

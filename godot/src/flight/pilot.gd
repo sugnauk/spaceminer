@@ -42,7 +42,9 @@ const FLARE_PRICE := 60.0
 const FLARE_TIME := 1.6
 const SITE_TRIGGER := 1100.0       # defenders launch when you come this close
 const SITE_RESPAWN := 1200.0       # 20 minutes
-const SITE_BOUNTY := {"core": 900.0, "frontier": 1600.0, "outer": 2600.0}
+## Minutes a hostile site takes to clear, by security (payscale.gd prices
+## them at the rank of the ship you fly)
+const SITE_MINUTES := {"core": 2.5, "frontier": 3.5, "outer": 5.0}
 const AMBUSH := {"core": 0.0, "frontier": 0.12, "outer": 0.25}
 const MISSILE_CLASSES := ["gunship", "corvette", "destroyer", "cruiser", "battleship"]
 
@@ -52,6 +54,7 @@ var m_vel := PackedVector2Array()
 var m_life := PackedFloat32Array()
 var m_tgt := PackedInt32Array()      # warship id, -1 = the player, -2 = spoofed
 var m_own := PackedByteArray()       # 0 = yours, 1 = enemy
+var m_kind := PackedByteArray()      # 0 = standard, 1 = EMP, 2 = cluster (crafting.gd)
 var flare_t := 0.0
 var flare_cd := 0.0
 var lock_id := -1
@@ -320,12 +323,13 @@ func missiles_max() -> int:
 func flares_max() -> int:
 	return 6
 
-func launch_missile(from: Vector2, vel: Vector2, target: int, own: int):
+func launch_missile(from: Vector2, vel: Vector2, target: int, own: int, kind := 0):
 	m_pos.append(from)
 	m_vel.append(vel)
 	m_life.append(6.0)
 	m_tgt.append(target)
 	m_own.append(own)
+	m_kind.append(kind)
 
 func clear_missiles():
 	m_pos.clear()
@@ -333,6 +337,7 @@ func clear_missiles():
 	m_life.clear()
 	m_tgt.clear()
 	m_own.clear()
+	m_kind.clear()
 
 func _remove_missile(i: int):
 	m_pos.remove_at(i)
@@ -340,6 +345,7 @@ func _remove_missile(i: int):
 	m_life.remove_at(i)
 	m_tgt.remove_at(i)
 	m_own.remove_at(i)
+	m_kind.remove_at(i)
 
 func locked() -> bool:
 	return lock_id >= 0 and lock_t >= MISSILE_LOCK
@@ -347,15 +353,20 @@ func locked() -> bool:
 ## Fire a missile at the locked target.
 func fire_missile() -> bool:
 	var s := st()
-	if claim_pending() or int(s.missiles) <= 0 or not locked():
-		if int(s.missiles) <= 0:
+	# a crafted special missile (EMP, cluster) fires instead while selected
+	var kind: int = g.crafting.missile_kind_ready() if g.get("crafting") != null else 0
+	if claim_pending() or (kind == 0 and int(s.missiles) <= 0) or not locked():
+		if kind == 0 and int(s.missiles) <= 0:
 			g.notify("Missile racks empty: rearm at a station", Color("#ff8a4a"))
 		elif not locked():
 			g.notify("No missile lock", Color("#ffd27a"))
 		return false
-	s.missiles = int(s.missiles) - 1
+	if kind == 0:
+		s.missiles = int(s.missiles) - 1
+	else:
+		g.crafting.use_missile(kind)
 	var fwd := Vector2.from_angle(float(g.S.facing))
-	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0)
+	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0, kind)
 	return true
 
 func drop_flares() -> bool:
@@ -426,7 +437,12 @@ func step_missiles(dt: float):
 			if m_tgt[i] == -1:
 				take_hit(ENEMY_MISSILE_DMG, m_pos[i] - v, "rust")
 			elif not t.is_empty():
-				g.combat.player_damage(wi, t, MISSILE_DMG)
+				if m_kind[i] > 0 and g.get("crafting") != null:
+					g.crafting.missile_hit(wi, t, m_kind[i])
+				else:
+					g.combat.player_damage(wi, t, MISSILE_DMG)
+			if i >= m_pos.size():
+				break      # the hit destroyed your ship and cleared every missile
 			g.fx_explosion(m_pos[i], 14.0, -1)
 		if hit or m_life[i] <= 0.0:
 			_remove_missile(i)
@@ -471,7 +487,7 @@ func rearm() -> float:
 func repair_cost() -> float:
 	var c := 0.0
 	for k in SUBSYSTEMS:
-		c += (1.0 - sub(k)) * 400.0
+		c += (1.0 - sub(k)) * 400.0 * g.pay.cost_mult()
 	if g.get("damage") != null:
 		c += g.damage.hull_cost()
 	return roundf(c)
@@ -542,7 +558,7 @@ func step_sites(wi: int):
 			if alive == 0:
 				ss.engaged = false
 				ss.cleared_t = float(g.S.play_time)
-				var pay: float = SITE_BOUNTY.get(_sec(wi), 1500.0)
+				var pay: float = site_bounty(_sec(wi))
 				g.earn(pay)
 				st().sites_cleared = int(st().get("sites_cleared", 0)) + 1
 				g.notify("%s cleared: +%s CR bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
@@ -559,6 +575,10 @@ func step_sites(wi: int):
 # ---------------------------------------------------------------- ambush
 
 func _on_enter(info: Dictionary):
+	# v0.26: arrival ambushes are rolled by the travel event director
+	# (travel_events.gd) with its own table and rate limits
+	if g.get("travel_events") != null:
+		return
 	if str(info.get("how", "")) in ["lightspeed", "jump"]:
 		var chance: float = AMBUSH.get(_sec(int(info.get("wi", g.S.current))), 0.0)
 		if rng.randf() < chance:
@@ -585,7 +605,7 @@ func loot(wi: int, o: Dictionary):
 	if g.get("merc") != null:
 		g.merc.board(o)
 	var c: Dictionary = g.combat.cls(str(o.cls))
-	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16))
+	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16) * g.pay.found_mult())
 	g.earn(pay)
 	g.notify("Stripped the disabled %s: +%s CR in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
 	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})
@@ -692,4 +712,10 @@ func hud_line() -> String:
 	for k in SUBSYSTEMS:
 		if sub(k) < 0.7:
 			worst += " %s %d%%" % [k.substr(0, 3).to_upper(), int(sub(k) * 100.0)]
-	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else ""]
+	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
+	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else "", ("  " + special) if special != "" else ""]
+
+## The bounty for clearing a hostile group in space of this security level
+## (hostile sites; travel_events.gd pays a share of it for an ambush).
+func site_bounty(sec: String) -> float:
+	return g.pay.job_pay(g.pay.flying_rank(), float(SITE_MINUTES.get(sec, 3.5)))

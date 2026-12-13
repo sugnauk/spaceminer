@@ -12,6 +12,7 @@ func _init(game, tests):
 func run():
 	if "--income" in OS.get_cmdline_user_args():
 		income()
+	economy_v26()
 	colonies()
 	raids()
 	incursion()
@@ -140,3 +141,180 @@ func milestones():
 		for m in eg.MILESTONES[cat]:
 			parts.append("%s@%s:%s CR+%d RP" % [m[1], g.fmt(float(m[0])) if float(m[0]) >= 1000 else str(m[0]), g.fmt(float(m[2])), int(m[3])])
 		print("  %-14s %s" % [cat, "  ".join(parts)])
+
+# ------------------------------------------------------------ v0.26 economy
+
+## The pay scale, the ladder path and career parity (issues #91, #66).
+func economy_v26():
+	print("== pay scale (CR per minute of focused work by rank)")
+	for r in range(g.pay.RATE.size()):
+		print("  rank %d %-7s %6d CR/min  (%s an hour)" % [r, g.pay.RANK_NAMES[r], int(g.pay.RATE[r]), g.fmt(g.pay.RATE[r] * 60.0)])
+	print("== combat ladder pay")
+	for lr in g.ladder.board_rows():
+		print("  rung %d %-16s about %s CR (before travel)" % [int(lr.rung) + 1, str(lr.name), g.fmt(float(lr.pay))])
+	for eff in [0.5, 0.6, 0.7]:
+		var m := career_path(eff)
+		print("  ladder path at %d%% paid time: %s" % [int(eff * 100.0), str(m)])
+	for r in range(5):
+		var cr := career_rates(r)
+		var parts: Array = []
+		for k in cr:
+			parts.append("%s %.2f" % [k, float(cr[k]) / g.pay.rate(r)])
+		print("  rank %d career pay vs RATE: %s" % [r, ", ".join(parts)])
+	for hid in [0]:
+		t.fresh()
+		print("  mining %s at Terra: %d CR/min" % [str(g.db.hull(hid).name), int(mining_rate(hid, 480.0))])
+
+## Hull index of the cheapest hull matching a test.
+func cheapest(test: Callable) -> int:
+	var best := -1
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.data.HULLS[i]
+		if test.call(h) and (best < 0 or float(h.price) < float(g.db.data.HULLS[best].price)):
+			best = i
+	return best
+
+## A pilot who climbs the combat ladder and spends `eff` of play time on paid
+## work. Buys the cheapest WarTech combat hull of each size as the ladder
+## asks for it (plus 8% insurance), then a capital and the Worldbreaker.
+## Returns hours at each milestone: first_ship, earned_50k, earned_1m, mid,
+## large, capital (the 3.5M Worldbreaker). Uses the live ladder, pay scale
+## and hull prices; travel is the board's other-planet bonus (1.35).
+func career_path(eff := 0.6) -> Dictionary:
+	t.fresh()
+	var L = g.ladder
+	var buys: Array = []
+	for tier in [1, 2, 3]:
+		buys.append(cheapest(func(h): return int(h.tier) == tier and float(h.price) > 0.0 and str(h.brand).contains("WarTech")))
+	buys.append(cheapest(func(h): return int(h.tier) == 4 and str(h.brand).contains("WarTech")))
+	buys.append(cheapest(func(h): return int(h.tier) == 5))
+	var names := ["first_ship", "mid", "large", "capital_xl", "capital"]
+	var marks := {}
+	var tm := 0.0
+	var cr := 0.0
+	var earned := 0.0
+	var bi := 0
+	g.S.hull_owned = [0]
+	while tm < 80.0 * 60.0 and bi < buys.size():
+		var price: float = float(g.db.hull(int(buys[bi])).price) * (1.0 + g.purchases.INSURE_SHARE)
+		if cr >= price:
+			cr -= price
+			g.S.hull_owned.append(int(buys[bi]))
+			marks[names[bi]] = snappedf(tm / 60.0, 0.01)
+			bi += 1
+			continue
+		var r: int = L.top()
+		var rd: Dictionary = L.RUNGS[r]
+		var travel := 1.0 if r == 0 else minf(L.TRAVEL_CAP, 1.35)
+		var p: float = g.pay.job_pay(L.pay_tier(r), float(rd.minutes) * travel)
+		tm += float(rd.minutes) * travel / eff
+		cr += p
+		earned += p
+		L.st().done[r] = int(L.st().done[r]) + 1
+		for k in [[50000.0, "earned_50k"], [1000000.0, "earned_1m"]]:
+			if earned >= float(k[0]) and not marks.has(k[1]):
+				marks[k[1]] = snappedf(tm / 60.0, 0.01)
+	return marks
+
+## CR per minute for one round of each career at a rank, from offers the
+## game really generates divided by the minutes the job takes a player (the
+## constants each module documents; found goods use the estimates noted).
+func career_rates(rank: int) -> Dictionary:
+	t.fresh()
+	var hid := 0
+	if rank > 0:
+		hid = cheapest(func(h): return float(h.price) > 0.0 and clampi(int(h.tier), 1, 4) == rank)
+	g.S.hull_owned = [0, hid]
+	g.S.hull_id = hid
+	g.ship.compute()
+	var out := {}
+	# combat: the ladder rung paid at this rank (the warlord hunt from rank 3)
+	var L = g.ladder
+	var rung: int = [0, 2, 3, 4, 4][rank]
+	var rd: Dictionary = L.RUNGS[rung]
+	out.combat = g.pay.job_pay(L.pay_tier(rung), float(rd.minutes) * 1.35) / (float(rd.minutes) * 1.35)
+	# merc bounty and escort, rescue, cargo hauling: offers from the modules
+	var mo: Array = g.merc.offers(int(g.S.current))
+	var bsum := 0.0
+	var bmin := 0.0
+	for o in mo:
+		bsum += float(o.pay)
+		bmin += (g.merc.ESCORT_MIN if str(o.kind) == "escort" else g.merc.BOUNTY_MIN) * (1.0 + 0.05 * minf(10.0, g.db.rank(int(o.wi))))
+	out.bounty = bsum / maxf(0.1, bmin)
+	var rs: Array = g.roles.offers(int(g.S.current))
+	var rsum := 0.0
+	var rmin := 0.0
+	for o in rs:
+		rsum += float(o.pay)
+		rmin += (g.roles.RESCUE_MIN + g.roles.RESCUE_PER * int(o.n)) * (1.0 + 0.04 * minf(10.0, g.db.rank(int(o.wi))))
+	out.rescue = rsum / maxf(0.1, rmin)
+	var M = g.merchant
+	var hsum := 0.0
+	var hmin := 0.0
+	for k in range(6):
+		var o: Dictionary = M.make_offer(0, 1)
+		hsum += float(o.pay) / float(M.TWIST_PAY[str(o.twist)])
+		hmin += M.HAUL_MIN + M.HAUL_HOP * int(o.hops)
+	out.hauling = hsum / maxf(0.1, hmin)
+	# board missions at the tier this rank opens (salvage and prospecting)
+	var bt: int = mini(rank, 2)
+	out.board = g.pay.job_pay(bt, g.jobs.MINUTES.salvage * 1.35) / (g.jobs.MINUTES.salvage * 1.35)
+	# found goods: a derelict hulk (3 parts, 40% black box) is about 3 minutes
+	# of flying and cutting; a scanner signal about 1.2 minutes to reach and
+	# resolve; a fenced Clan stash (12 units at average street price) about 5
+	# minutes of fighting plus the run to a black market
+	var S2 = g.salvage
+	var parts := 0.0
+	for k in S2.PARTS:
+		parts += float(S2.PARTS[k].value)
+	var hulk: float = (parts / S2.PARTS.size() * 3.0 + S2.BLACK_BOX_VALUE * S2.BLACK_BOX_CHANCE) * g.pay.found_mult()
+	out.salvage = hulk / 3.0
+	var sig := 0.0
+	for k in g.explore.SIGNALS:
+		sig += float(g.explore.SIGNALS[k].value)
+	out.explore = sig / g.explore.SIGNALS.size() * g.pay.found_mult() / 1.2
+	var C = g.contraband
+	var street := 0.0
+	for k in ["starsalt", "driftmoss", "burnrush"]:
+		street += float(C.GOODS[k].price)
+	out.smuggling = street / 3.0 * 12.0 * g.pay.found_mult() / 5.0
+	# on-foot contracts at the top tier this rank opens (legal clear job)
+	var G = g.ground
+	var gt := 1
+	for t2 in range(2, G.MAX_TIER + 1):
+		if rank >= int(G.RANK_NEED[t2]):
+			gt = t2
+	out.ground = G.pay_for(gt) / float(G.MINUTES[gt])
+	return out
+
+## Real mining: a bot flies the hull at Terra for `secs`; returns the base
+## value of the ore it delivered per minute (sold or kept as stock), so
+## level-ups and milestones paid on the way don't count.
+func mining_rate(hid: int, secs: float) -> float:
+	if not g.S.hull_owned.has(hid):
+		g.S.hull_owned.append(hid)
+	g.S.hull_id = hid
+	g.ship.compute()
+	var e0 := float(g.S.stats.get("ore_value", 0.0))
+	var dt := 1.0 / 20.0
+	g.settings.assist = true
+	for k in range(int(secs / dt)):
+		var st: Dictionary = g.ship.st
+		var full: bool = g.total(g.S.cargo) >= int(st.cap)
+		var target := Vector2.ZERO
+		var loose: Dictionary = g.rocks.nearest(0, g.S.player, 600.0, Callable(), true)
+		if not full:
+			if not loose.is_empty():
+				target = loose.p
+			else:
+				var r: Dictionary = g.rocks.nearest(0, g.S.player, 6000.0, func(x): return not x.has("layers"))
+				target = r.p if not r.is_empty() else Vector2.ZERO
+		var to: Vector2 = target - g.S.player
+		g.input_dir = to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO
+		g.bot_fire = not full and loose.is_empty()
+		if g.input_dir != Vector2.ZERO:
+			g.S.facing = to.angle()
+		g.sim_step(dt)
+	g.input_dir = Vector2.ZERO
+	g.bot_fire = false
+	return (float(g.S.stats.get("ore_value", 0.0)) - e0) / (secs / 60.0)

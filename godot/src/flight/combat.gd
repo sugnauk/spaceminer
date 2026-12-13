@@ -354,7 +354,7 @@ func destroy(wi: int, s: Dictionary):
 		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
 	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if g.get("bus") != null and not s.get("looted", false):
-		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", ""))})
+		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false)})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 	if g.get("jobs") != null:
@@ -1021,5 +1021,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 		dmg = float(g.ship.st.get("dmg", 10.0)) * 0.3   # mining beam only
 	if g.get("pilot") != null:
 		dmg *= g.pilot.weapon_mult()
+	if g.get("crafting") != null:
+		dmg = g.crafting.round_damage(wi, best, dmg, dt)
 	player_damage(wi, best, dmg * dt)
 	g.add_beam(g.S.player, best.p, Color("#ffb347"), 2.5, "unit")

@@ -34,12 +34,15 @@ extends RefCounted
 var g
 var store_key := "contraband"
 
+## Street prices for the starter (v0.26: raised about 40% so smuggling's
+## risk pays at least as well as other careers); payscale.found_mult raises
+## them with the ship you fly.
 const GOODS := {
-	"starsalt": {"name": "Starsalt", "price": 220.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in Clan labs."},
-	"driftmoss": {"name": "Driftmoss", "price": 160.0, "col": Color("#8fe07a"), "desc": "Narcotic spores grown on hulls in the dark."},
-	"burnrush": {"name": "Burnrush", "price": 340.0, "col": Color("#ff7a3a"), "desc": "Combat stims. Banned in every Concord system."},
-	"spawnglass": {"name": "Vharr spawnglass", "price": 900.0, "col": Color("#c08cff"), "desc": "Living alien glass. Researchers and cults pay well."},
-	"cindrite": {"name": "Cindrite", "price": 480.0, "col": Color("#ff4a6a"), "desc": "Restricted ore: unstable, and illegal to mine or carry."},
+	"starsalt": {"name": "Starsalt", "price": 320.0, "col": Color("#e8f4ff"), "desc": "Stimulant crystals cooked in Clan labs."},
+	"driftmoss": {"name": "Driftmoss", "price": 230.0, "col": Color("#8fe07a"), "desc": "Narcotic spores grown on hulls in the dark."},
+	"burnrush": {"name": "Burnrush", "price": 480.0, "col": Color("#ff7a3a"), "desc": "Combat stims. Banned in every Concord system."},
+	"spawnglass": {"name": "Vharr spawnglass", "price": 1250.0, "col": Color("#c08cff"), "desc": "Living alien glass. Researchers and cults pay well."},
+	"cindrite": {"name": "Cindrite", "price": 650.0, "col": Color("#ff4a6a"), "desc": "Restricted ore: unstable, and illegal to mine or carry."},
 }
 const HOLD := 40                  # smuggler's hold, units
 const COMPARTMENT := [0, 10, 25, 50]
@@ -275,12 +278,15 @@ var scan_cool := 0.0
 # ----------------------------------------------------------- black market
 
 func black_market() -> bool:
+	# v0.26: a Hostile owner (reputation.gd) won't fence for you
+	if g.get("reputation") != null and g.reputation.refusal() != "":
+		return false
 	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
 
 func price(k: String) -> float:
 	var si := str(g.db.system_of(int(g.S.current)))
 	var sold := float(st().sold.get(si, {}).get(k, 0.0))
-	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0))
+	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0) * g.pay.found_mult())
 
 func sale_value() -> float:
 	var v := 0.0

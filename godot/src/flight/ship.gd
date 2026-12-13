@@ -79,7 +79,7 @@ func compute():
 	s.engine_energy = float(eng.energy) * (0.7 if expl >= 2 else 1.0)
 	var haul := spec("hauling")
 	s.cells = int(h.get("cargo", 10))
-	s.cap = int((s.cells * CELL_UNITS + int(up.cargo) * 18 + int(E("cargo").cap)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)))
+	s.cap = int((s.cells * CELL_UNITS + int(up.cargo) * 18 + int(E("cargo").cap)) * (1.4 if haul >= 3 else (1.2 if haul >= 1 else 1.0)) * Refit.mult(S, hid, "cargo"))
 	var cm := 0.05
 	if E("cargo").name == "Ore compactor":
 		cm *= 0.5
@@ -158,7 +158,7 @@ func gun_dps(sizes: Array, cls: String) -> float:
 	for sz in sizes:
 		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
-	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0))) * Refit.mult(g.S, int(g.S.hull_id), "guns")
+	return t * GUN_DPS * pow(1.15, int(g.S.upgrades.get("laser", 0))) * Refit.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "rate")
 
 ## Rental for the turrets that none of your companion bots crews.
 func crew_fee() -> float:
@@ -315,7 +315,7 @@ const BORDER_MARGIN := 1400.0
 
 func border() -> float:
 	if g.get("law") != null and g.law.in_prison():
-		return g.law.YARD_RADIUS
+		return float(g.law.border_override()[1])
 	return float(g.rocks.ring(int(g.S.current)).out) + BORDER_MARGIN
 
 func border_centre() -> Vector2:

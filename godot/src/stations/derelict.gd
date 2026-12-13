@@ -388,12 +388,15 @@ func step_player(dt: float):
 		player.reload = float(player.reload) - dt
 		if float(player.reload) <= 0.0:
 			player.ammo = int(gs.mag)
-	if not g.smoke:
+	var stick: Vector2 = g.controls.aim_vector()
+	if stick.length() > 0.2:
+		aim = stick.normalized()
+	elif not g.smoke and g.controls.device != "pad":
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
-	player.aim = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	player.aim = Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
+	var dir: Vector2 = g.controls.move_vector()
 	if float(player.roll) > 0.0:
 		player.roll = float(player.roll) - dt
 		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
@@ -404,40 +407,42 @@ func step_player(dt: float):
 			var step: Vector2 = dir * sp * dt
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
+		elif g.controls.device == "pad" and stick.length() <= 0.2 and dir.length() > 0.1:
+			aim = dir.normalized()
 		player.face = aim.angle()
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not g.smoke:
+		if Input.is_action_pressed("fire") and not g.smoke and not g.controls.ui_captures_any():
 			fire()
 	player.p = p
 
 func _unhandled_input(e: InputEvent):
-	if dead or leaving or g == null:
+	if dead or leaving or g == null or g.controls.ui_captures(e):
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_SPACE:
-				roll()
-			KEY_R:
-				reload()
-			KEY_Q:
-				medpen()
-			KEY_E:
-				interact()
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				var i: int = e.keycode - KEY_1
+	var c = g.controls
+	if c.hit(e, "roll"):
+		roll()
+	elif c.hit(e, "reload"):
+		reload()
+	elif c.hit(e, "medpen"):
+		medpen()
+	elif c.hit(e, "interact"):
+		interact()
+	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
+		g.personal.cycle_gun(1 if c.hit(e, "gun_next") else -1)
+		player.ammo = int(stats().mag)
+		player.reload = 0.0
+	else:
+		for i in range(5):
+			if c.hit(e, "gun_%d" % (i + 1)):
 				if i < g.personal.st().guns.size():
 					g.personal.st().gun = i
 					player.ammo = int(stats().mag)
 					player.reload = 0.0
-	elif e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			g.personal.cycle_gun(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-			player.ammo = int(stats().mag)
-			player.reload = 0.0
+				break
 
 func roll():
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0:
 		return
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = g.controls.move_vector()
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
 	player.roll_cd = ROLL_CD
@@ -468,10 +473,23 @@ func fire() -> bool:
 	player.ammo = int(player.ammo) - 1
 	player.cool = 1.0 / float(gs.rate)
 	var spread: float = float(gs.spread) * (0.4 if player.aim else 1.0)
+	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
+	var dmg := float(gs.dmg)
+	if gs.has("charge"):
+		var idle: float = t - float(player.get("last_shot", -99.0))
+		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * clampf(idle / float(gs.charge), 0.0, 1.0)
+	player.last_shot = t
 	for k in range(int(gs.pellets)):
 		var a := aim.angle() + rng.randf_range(-spread, spread)
-		bullets.append({"p": player.p + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": float(gs.dmg), "player": true,
-			"life": float(gs.range) / BULLET_SPEED, "col": Color(gs.get("col", "#ffd27a"))})
+		var b := {"p": player.p + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": dmg, "player": true,
+			"life": float(gs.range) / BULLET_SPEED, "col": Color(gs.get("col", "#ffd27a"))}
+		for f in ["bounce", "pierce", "leech"]:
+			if gs.has(f):
+				b[f] = gs[f]
+		if gs.has("burst"):
+			b.burst = float(gs.burst)
+			b.frags = int(gs.get("frags", 6))
+		bullets.append(b)
 	g.audio.play("pulse", Vector2.ZERO, -6.0)
 	alert_near(player.p, HEAR_R)
 	if int(player.ammo) <= 0:
@@ -591,7 +609,7 @@ func hurt_ally(a: Dictionary, dmg: float, from: Vector2):
 		a.down = true
 		a.moving = false
 		sparks.append({"p": a.p, "t": 0.6, "col": Color(1.0, 0.3, 0.3)})
-		g.notify("%s is down: get to them and press E to revive" % str(a.name), Color("#ff8a4a"))
+		g.notify("%s is down: get to them and press %s to revive" % [str(a.name), g.controls.prompt("interact")], Color("#ff8a4a"))
 
 func revive(a: Dictionary):
 	a.down = false
@@ -712,6 +730,11 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
 	if float(e.hp) <= 0.0:
 		e.dead = true
 		g.audio.play("break", Vector2.ZERO)
+		# v0.26: bosses can carry a crafting blueprint
+		if e.boss and g.get("crafting") != null:
+			var bk: String = g.crafting.roll("boss", int(mission.tier) + 1)
+			if bk != "":
+				loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 		# they sometimes drop a few credits
 		if rng.randf() < 0.5:
@@ -720,18 +743,50 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2):
 			loot_log.append("%d CR" % c)
 
 func step_bullets(dt: float):
+	var frags: Array = []
 	for b in bullets:
 		var np: Vector2 = b.p + b.v * dt
 		b.life = float(b.life) - dt
+		# flechette slug (Scatterhawk): bursts into fragments a short way out
+		if float(b.get("burst", 0.0)) > 0.0:
+			b.burst = float(b.burst) - dt
+			if float(b.burst) <= 0.0:
+				for k in range(int(b.frags)):
+					var a: float = (b.v as Vector2).angle() + rng.randf_range(-0.3, 0.3)
+					frags.append({"p": b.p, "v": Vector2.from_angle(a) * BULLET_SPEED, "dmg": float(b.dmg), "player": true, "life": minf(float(b.life), 0.3), "col": b.col})
+				sparks.append({"p": b.p, "t": 0.2, "col": b.col})
+				b.life = -1.0
+				continue
 		if not los(b.p, np):
+			# ricochet rounds (Caromel) bounce off the wall instead
+			if int(b.get("bounce", 0)) > 0:
+				b.bounce = int(b.bounce) - 1
+				var v: Vector2 = b.v
+				if not los(b.p, b.p + Vector2(v.x * dt, 0)):
+					v.x = -v.x
+				if not los(b.p, b.p + Vector2(0, v.y * dt)):
+					v.y = -v.y
+				b.v = -v if v == b.v else v
+				sparks.append({"p": b.p, "t": 0.15, "col": b.col})
+				continue
 			b.life = -1.0
 			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
 			continue
 		if b.player:
-			for e in enemies:
-				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
+			for ei in range(enemies.size()):
+				var e: Dictionary = enemies[ei]
+				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < 10.0:
 					hurt_enemy(e, float(b.dmg), b.get("from", player.p))
-					b.life = -1.0
+					if float(b.get("leech", 0.0)) > 0.0:
+						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
+					# a charged Arc-9 slug punches through
+					if int(b.get("pierce", 0)) > 0:
+						b.pierce = int(b.pierce) - 1
+						if not b.has("hits"):
+							b.hits = []
+						b.hits.append(ei)
+					else:
+						b.life = -1.0
 					break
 		else:
 			for a in allies:
@@ -743,6 +798,7 @@ func step_bullets(dt: float):
 				hurt_player(float(b.dmg), b.p - b.v.normalized() * 200.0)
 				b.life = -1.0
 		b.p = np
+	bullets.append_array(frags)
 	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
 
 # ------------------------------------------------------------- objective
@@ -785,35 +841,36 @@ func objective_text() -> String:
 		"vault":
 			return "Find the vault and crack it (E)"
 		"rescue":
-			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (E to free them)"
+			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (%s to free them)" % g.controls.prompt("interact")
 	return ""
 
 func update_near():
 	near = null
 	prompt = ""
 	var p: Vector2 = player.p
+	# a downed crewmate comes first: it beats a crate, the exit or the objective
+	for a in allies:
+		if a.down and p.distance_to(a.p) < REVIVE_R:
+			near = {"kind": "revive", "a": a}
+			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
+			return
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
-		prompt = "[E] Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
+		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else " (contract stays open)")
 		return
 	for c in crates:
 		if not c.open and p.distance_to(c.p) < 30.0:
 			near = {"kind": "crate", "c": c}
-			prompt = "[E] Open the %s" % ("vault" if c.rare else "crate")
+			prompt = g.controls.prompt("interact") + " Open the %s" % ("vault" if c.rare else "crate")
 			return
 	if not objective.taken and str(objective.kind) in ["core", "vault"] and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "objective"}
-		prompt = "[E] Take the data core" if objective.kind == "core" else "[E] Crack the vault"
+		prompt = g.controls.prompt("interact") + (" Take the data core" if objective.kind == "core" else " Crack the vault")
 		return
 	if not crew.is_empty() and not crew.following and p.distance_to(crew.p) < 34.0:
 		near = {"kind": "crew"}
-		prompt = "[E] Free the crew"
+		prompt = g.controls.prompt("interact") + " Free the crew"
 		return
-	for a in allies:
-		if a.down and p.distance_to(a.p) < REVIVE_R:
-			near = {"kind": "revive", "a": a}
-			prompt = "[E] Revive %s" % str(a.name)
-			return
 
 func interact():
 	if near == null:
@@ -886,6 +943,11 @@ func vault_loot():
 		g.personal.grant(pick[0], pick[1])
 		var cat: Dictionary = g.personal.catalogue(pick[0])
 		loot_log.append(str(cat.get(pick[1], {}).get("name", pick[1])))
+	# v0.26: vaults hold crafting blueprints too
+	if g.get("crafting") != null:
+		var bk: String = g.crafting.roll("vault", int(mission.tier) + 1)
+		if bk != "":
+			loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 
 func leave():
 	if leaving:
@@ -1027,7 +1089,7 @@ func draw_hud():
 	var rc: Color = Color(g.personal.RARITY_COL[int(gd.get("r", 0))])
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	hud.draw_string(font, Vector2(x, y + 32), "%s   %s" % [g.personal.gun_name(gd), ammo], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, rc)
-	hud.draw_string(font, Vector2(x, y + 50), "Health shots %d  ·  Q heal  ·  Space roll  ·  R reload  ·  RMB aim  ·  1-5 guns" % int(g.personal.st().medpens), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
+	hud.draw_string(font, Vector2(x, y + 50), ("Health shots %d  ·  " % int(g.personal.st().medpens)) + g.controls.fill("{medpen} heal  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns")), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8a9aa0"))
 	if not allies.is_empty():
 		hud.draw_string(font, Vector2(20, 68), "Crew %d/%d standing" % [allies.size() - downed(), allies.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8fd8ff") if downed() == 0 else Color("#ffb347"))
 	if prompt != "":

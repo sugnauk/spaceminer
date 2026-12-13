@@ -289,7 +289,8 @@ func job_reward_text(o: Dictionary, rep := false) -> String:
 
 func job_chip(o: Dictionary) -> Label:
 	var t := int(o.get("tier", 0))
-	var l := ui.lbl(str(g.jobs.KIND_NAMES.get(str(o.kind), "Job")).to_upper() + "\n" + str(g.jobs.TIER_NAMES[t]).to_upper(), 8, Color(g.jobs.TIER_COL[t]))
+	var sub := ("RUNG %d" % (int(o.get("rung", 0)) + 1)) if str(o.kind) == "combat" else str(g.jobs.TIER_NAMES[t]).to_upper()
+	var l := ui.lbl(str(g.jobs.KIND_NAMES.get(str(o.kind), "Job")).to_upper() + "\n" + sub, 8, Color(g.jobs.TIER_COL[t]))
 	l.custom_minimum_size.x = 92
 	return l
 
@@ -336,6 +337,16 @@ func build_jobs():
 			row.add_child(ui.btn("Deliver from stock", func(): g.economy.try_complete(o), g.economy.progress_of(o) < 1.0, "Uses corporate stock (set the policy to KEEP or AUTO)", 8))
 		row.add_child(ui.btn("Abandon", func(): g.economy.abandon(int(o.id)), false, "", 8))
 		ui.body.add_child(row)
+	ui.body.add_child(ui.header("Combat ladder"))
+	var hint: String = g.ladder.start_hint()
+	if hint != "":
+		ui.body.add_child(ui.wrap_lbl(hint, 8, ui.C_GOLD, 640))
+	for lr in g.ladder.board_rows():
+		var col: Color = ui.C_TEXT if lr.open else ui.C_DIM
+		var txt := "%d. %s  •  %s  •  about %s CR" % [int(lr.rung) + 1, str(lr.name), str(lr.progress), g.fmt(float(lr.pay))]
+		if not lr.open:
+			txt += "  •  " + str(lr.lock)
+		ui.body.add_child(ui.lbl(txt, 8, col))
 	ui.body.add_child(ui.header("Mission board"))
 	var fl := HBoxContainer.new()
 	for f in g.jobs.FILTERS:
@@ -356,24 +367,20 @@ func build_jobs():
 		var lk: bool = g.jobs.locked(o)
 		var right: Control
 		if lk:
-			right = ui.lbl(g.jobs.tier_need(str(o.faction), int(o.tier)).to_upper(), 8, Color("#b38a3a"))
+			right = ui.wrap_lbl(g.jobs.lock_text(o).to_upper(), 8, Color("#b38a3a"), 150)
 		else:
 			right = ui.btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= cap, "" if c.active.size() < cap else "You already have %d missions" % cap, 8)
 		ui.body.add_child(ui.hbox([ui.job_chip(o), inf, right]))
 	if shown == 0:
 		ui.body.add_child(ui.lbl("Nothing posted in this category right now. New jobs arrive every few minutes.", 8, ui.C_DIM))
 	ui.body.add_child(ui.header("Reputation"))
-	var rows: Array = []
-	for f in g.db.data.FACTIONS:
-		var t: int = g.jobs.tier_unlocked(f.key)
-		rows.append("%s %d rep: %s missions%s" % [f.name, int(g.S.rep.get(f.key, 0.0)), g.jobs.TIER_NAMES[t], ("" if t >= 2 else " (next at %d)" % (100 if t == 0 else 300))])
-	for k in ["rust", "concord"]:
-		if g.factions.is_ai(k):
-			var t2: int = g.jobs.tier_unlocked(k)
-			rows.append("%s %s: %s missions%s" % [g.factions.def(k).name, g.factions.tier(k), g.jobs.TIER_NAMES[t2], ("" if t2 >= 2 else " (next at %s)" % ("Friendly" if t2 == 0 else "Allied"))])
-	for r in rows:
+	for r in g.reputation.summary_lines():
 		ui.body.add_child(ui.lbl(r, 8, ui.C_DIM))
-	ui.body.add_child(ui.wrap_lbl("Every mission is about mining, and most send you somewhere else. Extraction: break the marked prize rock and bring its ore home; harder ones are guarded. Bounties: claim-jumpers camp on another planet's outer rim, often in another system; any kill counts, yours or your fleet's. Salvage and prospecting: fly to the site. The further you travel, the more it pays. Every 100 division rep also adds 2% to sale prices (max +10%).", 8, ui.C_DIM, 640))
+	ui.body.add_child(ui.btn("Reputation and record (H)", func():
+		if ui.dip_ui != null:
+			ui.dip_ui.page = "rep"
+		ui.open("factions"), false, "Every faction's rank, what it unlocks, and your criminal record", 8))
+	ui.body.add_child(ui.wrap_lbl("Priority missions also need a ship you bought, Elite ones a medium hull or bigger. Combat ladder: clear the raider group on the marked rim; a few contracts on a rung open the next. Extraction: break the marked prize rock and bring its ore home; harder ones are guarded. Bounties: claim-jumpers camp on another planet's outer rim, often in another system; any kill counts, yours or your fleet's. Salvage and prospecting: fly to the site. The further you travel, the more it pays. Every 100 division rep also adds 2% to sale prices (max +10%). Friendly, Trusted and Honoured ranks post each faction's own job lines.", 8, ui.C_DIM, 640))
 
 # ------------------------------------------------------------- galaxy tab
 

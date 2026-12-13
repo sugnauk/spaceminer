@@ -422,7 +422,6 @@ func dev_demo():
 	r.t = 9.0
 	r2.t = 100.0
 	g.trade.hold = true  # freighters hold their places for the capture
-	g.S.tutorial = g.progress.TUTORIAL.size()
 	g.S.player = g.trade.freighter_pos(r, wi, 0)[0] + Vector2(-60, 120)
 	g.camera.position = g.S.player
 

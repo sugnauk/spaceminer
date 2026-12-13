@@ -29,10 +29,12 @@ var g
 var store_key := "merc"
 
 const OFFERS := 3
-const ESCORT_PAY := 2400.0
-const BOUNTY_PAY := 3200.0
+## Contract minutes (payscale.gd prices them by the rank of the ship you fly)
+const ESCORT_MIN := 4.0
+const BOUNTY_MIN := 5.0
 const TRACK_RANGE := 1400.0      # times the hull's scan stat
 const CAPTURE_MULT := 1.6        # bounty paid for a live capture
+## Combat bonds before the found-goods scale (payscale.found_mult)
 const BOND := {"small": 300.0, "light": 600.0, "medium": 1100.0, "heavy": 2200.0, "capital": 5000.0}
 const CZ_EVERY := Vector2(420.0, 720.0)
 const CZ_TIME := 600.0
@@ -82,7 +84,7 @@ func offers(wi: int) -> Array:
 			if esc:
 				var sites: Array = g.universe.sites(wi)
 				var s: Dictionary = sites[rng.randi() % sites.size()]
-				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "pay": roundf(ESCORT_PAY * (1.0 + 0.2 * g.db.rank(wi)) / 10.0) * 10.0})
+				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "pay": g.pay.job_pay(g.pay.flying_rank(), ESCORT_MIN * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))})
 			else:
 				var targets: Array = []
 				for w2 in range(g.db.home_planets):
@@ -92,7 +94,7 @@ func offers(wi: int) -> Array:
 				var rg: Dictionary = g.rocks.ring(tw)
 				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 500.0)).round()
 				list.append({"id": id, "kind": "bounty", "wi": tw, "p": p, "name": NAMES[rng.randi() % NAMES.size()],
-					"pay": roundf(BOUNTY_PAY * (1.0 + 0.25 * g.db.rank(tw)) / 10.0) * 10.0})
+					"pay": g.pay.job_pay(g.pay.flying_rank(), BOUNTY_MIN * (1.0 + 0.05 * minf(10.0, g.db.rank(tw))))})
 		o[str(wi)] = list
 	return o[str(wi)]
 
@@ -383,7 +385,7 @@ func _on_destroyed(info: Dictionary):
 	var cz: Dictionary = st().cz
 	if str(info.get("by", "")) == "you" and str(info.get("who", "")) == "vharr" and int(cz.get("wi", -1)) == int(info.get("wi", -2)) and float(cz.get("until", 0.0)) > float(g.S.play_time):
 		var size := str(g.combat.SIZE.get(str(info.get("cls", "")), "small"))
-		var pay: float = BOND.get(size, 300.0)
+		var pay: float = roundf(float(BOND.get(size, 300.0)) * g.pay.found_mult())
 		st().bonds = float(st().bonds) + pay
 		g.earn(pay)
 		g.notify("Combat bond: +%s CR" % g.fmt(pay), Color("#ffd27a"))

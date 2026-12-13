@@ -119,6 +119,7 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	g.earn(revenue)
 	g.S.stats.sold = int(g.S.stats.get("sold", 0)) + n - kept
 	g.S.stats.delivered = int(g.S.stats.get("delivered", 0)) + n
+	g.S.stats.ore_value = float(g.S.stats.get("ore_value", 0.0)) + value   # base value delivered (balance probes)
 	var f: Dictionary = flow_of(wi)
 	f.delivered = float(f.delivered) + n
 	if vis:

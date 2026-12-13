@@ -25,6 +25,7 @@ class Base extends Control:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		theme = g.ui.theme_res
+		add_to_group("pad_surface")    # a pad drives its buttons (controls.gd)
 		panel = PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", Style.panel(accent(), 10.0, accent()))
 		panel.custom_minimum_size = Vector2(330, 0)
@@ -47,7 +48,7 @@ class Base extends Control:
 		panel.position = Vector2(vs.x - panel.size.x - 18.0, 70.0)
 
 	func _unhandled_input(e: InputEvent):
-		if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+		if e.is_action_pressed("ui_cancel") or g.controls.hit(e, "menu"):
 			close()
 			get_viewport().set_input_as_handled()
 
@@ -163,4 +164,53 @@ class Missions extends Base:
 					g.notify("Contract accepted: " + str(mm.name), Color("#8fe07a"))
 				rebuild(), not act.is_empty()))
 			box.add_child(HSeparator.new())
+		box.add_child(g.ui.btn("Close", close))
+
+## Security office on the concourse (v0.26): pay fines and settle warrants
+## below prison level, turn yourself in, and see where you stand with every
+## faction (law.gd, reputation.gd).
+class LawDesk extends Base:
+	func accent() -> Color:
+		return Color("#3a8fd8")
+
+	func rebuild():
+		clear()
+		var lw = g.law
+		var rp = g.reputation
+		var si: int = lw.here()
+		heading("SECURITY OFFICE", "%s · %s space" % [str(g.universe.station_name(si)), str(g.universe.security_name(si))])
+		if not lw.desk_here():
+			box.add_child(g.ui.wrap_lbl("The desk is empty. Outer Rim freeports keep no records and take no fines: pay them at a lawful station.", 8, g.ui.C_DIM, 300))
+		else:
+			var owed: Array = lw.owed_systems()
+			if owed.is_empty() and lw.max_wanted() < lw.PRISON_LEVEL:
+				box.add_child(g.ui.lbl("Your record is clean.", 8, g.ui.C_GOOD))
+			for s2 in owed:
+				var k := int(s2)
+				var parts: Array = []
+				if lw.fines(k) > 0.0:
+					parts.append("fines %s CR" % g.fmt(lw.fines(k)))
+				if lw.wanted(k) > 0 and lw.wanted(k) < lw.PRISON_LEVEL:
+					parts.append("warrant level %d: %s CR" % [lw.wanted(k), g.fmt(lw.settle_fee() * lw.wanted(k))])
+				box.add_child(g.ui.lbl("%s: %s" % [str(g.galaxy.sys(k).name), ", ".join(parts)], 8, g.ui.C_TEXT))
+			if not owed.is_empty():
+				var lk: String = lw.pay_lock()
+				box.add_child(g.ui.btn("Pay everything: %s CR" % g.fmt(lw.record_total()), func():
+					lw.pay_record()
+					rebuild(), lk != "", lk, 8))
+		if lw.max_wanted() >= lw.PRISON_LEVEL:
+			box.add_child(HSeparator.new())
+			box.add_child(g.ui.lbl("WARRANT FOR ARREST · wanted %d" % lw.max_wanted(), 8, g.ui.C_BAD))
+			box.add_child(g.ui.wrap_lbl("Prison-level crimes can't be paid off. Turn yourself in for a sentence cut by a quarter, or keep running: hunters are on your trail.", 8, g.ui.C_DIM, 300))
+			box.add_child(g.ui.btn("Turn yourself in", func():
+				if lw.surrender():
+					close(), lw.surrender_lock() != "", lw.surrender_lock(), 8))
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("YOUR STANDING", 8, accent().lightened(0.4)))
+		for k in rp.keys():
+			var r: int = rp.rank(k)
+			box.add_child(g.ui.lbl("%s: %s%s" % [rp.name_of(k), rp.RANKS[r], "  (crime stat caps it)" if rp.capped(k) else ""], 8, Color(rp.RANK_COL[r])))
+		var dc: float = rp.discount()
+		if dc > 0.0:
+			box.add_child(g.ui.lbl("%d%% off at this station's shops and ship sales" % int(round(dc * 100.0)), 8, g.ui.C_GOOD))
 		box.add_child(g.ui.btn("Close", close))

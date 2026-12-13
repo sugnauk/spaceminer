@@ -51,6 +51,8 @@ func _init(r):
 	panel.add_theme_stylebox_override("panel", Style.panel(Color("#5fae4a"), 10.0, Color("#8fe07a")))
 	panel.custom_minimum_size = Vector2(260, 0)
 	panel.visible = false
+	panel.add_to_group("pad_surface")        # a pad works the piece list (controls.gd)
+	panel.set_meta("pad_own_stick", true)    # the left stick moves the tile cursor
 	add_child(panel)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -86,6 +88,8 @@ func enter():
 	sel_key = ""
 	carry = -1
 	rot = 0
+	if ship() != null:
+		hover = player_tile()
 	rebuild()
 
 func leave():
@@ -110,7 +114,10 @@ func rebuild():
 	if not active:
 		return
 	list.add_child(_lbl("DECORATE", 14, Color.WHITE))
-	list.add_child(_wrap("Pick a piece, click a tile to place it. R turns it. Click a placed piece to move it, X takes it back. Esc to finish."))
+	if g != null and g.get("controls") != null and g.controls.shown_device() == "pad":
+		list.add_child(_wrap(g.controls.fill("Pick a piece with the d-pad and [A], move the cursor with {move}, {decor_place} places it. {decor_turn} turns it. {decor_place} on a placed piece moves it, {decor_remove} takes it back. {decor_done} to finish.")))
+	else:
+		list.add_child(_wrap(g.controls.fill("Pick a piece, click a tile to place it. {decor_turn} turns it. Click a placed piece to move it, {decor_remove} takes it back. Esc to finish.") if g != null and g.get("controls") != null else "Pick a piece, click a tile to place it. R turns it. Click a placed piece to move it, X takes it back. Esc to finish."))
 	var inv: Array = decor().inventory()
 	if inv.is_empty():
 		list.add_child(_wrap("You have nothing left to place. Buy plants and furniture at GREEN THUMB on Industrial Row."))
@@ -257,37 +264,63 @@ func _changed():
 	solids_dirty = true
 
 func _unhandled_input(e: InputEvent):
-	if not active:
+	if not active or g == null or g.get("controls") == null:
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_R:
-				turn()
-			KEY_X, KEY_DELETE:
-				take_back()
-			KEY_ESCAPE:
-				if carry >= 0:
-					put_back()
-				elif sel_key != "":
-					sel_key = ""
-					rebuild()
-				else:
-					leave()
-			_:
-				return
-		get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_LEFT:
+	var c = g.controls
+	if c.hit(e, "decor_turn"):
+		turn()
+	elif c.hit(e, "decor_remove"):
+		take_back()
+	elif c.hit(e, "decor_done") or c.hit(e, "menu"):
+		if carry >= 0:
+			put_back()
+		elif sel_key != "":
+			sel_key = ""
+			rebuild()
+		else:
+			leave()
+	elif c.hit(e, "decor_place"):
+		if e is InputEventMouse:
 			hover = tile_at(e.position)
-			click()
-			get_viewport().set_input_as_handled()
-		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			if carry >= 0:
-				put_back()
-			else:
-				sel_key = ""
-				rebuild()
-			get_viewport().set_input_as_handled()
+		click()
+	elif c.hit(e, "decor_cancel"):
+		if carry >= 0:
+			put_back()
+		else:
+			sel_key = ""
+			rebuild()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+## With a pad the left stick steps the tile cursor (the d-pad and A work the
+## piece list on the right).
+var pad_dir := Vector2i.ZERO
+var pad_t := 0.0
+
+func pad_cursor(dt: float):
+	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down", 0.5)
+	var d := Vector2i.ZERO
+	if v.length() > 0.5:
+		d = Vector2i(signi(roundi(v.x)), signi(roundi(v.y)))
+	if d == Vector2i.ZERO:
+		pad_dir = d
+		return
+	if d != pad_dir:
+		pad_dir = d
+		pad_t = 0.3
+	else:
+		pad_t -= dt
+		if pad_t > 0.0:
+			return
+		pad_t = 0.14
+	var s = ship()
+	hover = Vector2i(clampi(hover.x + d.x, -2, 64), clampi(hover.y + d.y, -1, int(s.deck)))
+
+func player_tile() -> Vector2i:
+	var s = ship()
+	var q: Vector2 = ((room.player.p as Vector2) - s.o) / T()
+	return Vector2i(int(floor(q.x)), int(floor(q.y)))
 
 # ----------------------------------------------------------------- step
 
@@ -301,7 +334,10 @@ func _process(dt: float):
 	if active and (ship() == null or room.launch >= 0.0 or bool(room.player.seated)):
 		leave()
 	if active and not hover_lock and ship() != null:
-		hover = tile_at(get_viewport().get_mouse_position())
+		if g != null and g.get("controls") != null and g.controls.device == "pad":
+			pad_cursor(dt)
+		else:
+			hover = tile_at(get_viewport().get_mouse_position())
 	queue_redraw()
 
 ## Blockers of the placed pieces (rebuilt when they change).

@@ -172,7 +172,7 @@ func _build_title():
 	if OS.get_name() != "Web":
 		holder.add_child(_menu_btn("QUIT", "", func(): get_tree().quit()))
 	holder.add_child(ui.spacer(26))
-	var hint: Label = ui.lbl("Enter to continue  •  Esc for settings" if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
+	var hint: Label = ui.lbl(("A to continue  •  Start for settings" if g.controls.shown_device() == "pad" else "Enter to continue  •  Esc for settings") if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
 	holder.add_child(hint)
 	# version, bottom-left
 	var ver: Label = ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.8))

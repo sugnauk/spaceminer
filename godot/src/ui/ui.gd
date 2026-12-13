@@ -31,10 +31,6 @@ var bars := {}
 var title: Label
 var clear_bar
 var hint: Label
-var tut: Label
-var tut_head: Label
-var tut_card: PanelContainer
-var tut_done_t := 0.0
 var strand_box: VBoxContainer
 var strand_btn: Button
 var claim_box: VBoxContainer
@@ -174,6 +170,8 @@ func _ready():
 	apply_touch()
 	shown_credits = float(g.S.credits)
 	refresh_hud()
+	if g.get("controls") != null:
+		w_hud.refresh_key_chips()
 
 # ------------------------------------------------------------------ theme
 
@@ -313,7 +311,7 @@ func shop_gate(b: Button, _zone: String, purchase: bool, _price := "") -> Button
 func guide_note(zone: String, what: String) -> HBoxContainer:
 	var name: String = g.exchange.zone_name(zone) if g.exchange != null else "the exchange"
 	var t := wrap_lbl(what + " are bought in person at " + name + ", inside a trade exchange.", 8, C_CYAN, 420)
-	var gb := btn("Buyer's guide  [K]", func(): open("guide"), false, "What is worth buying next", 8)
+	var gb := btn("Buyer's guide  " + g.controls.hotkey("win_market"), func(): open("guide"), false, "What is worth buying next", 8)
 	var rb := btn("Route to " + name, func(): g.exchange.route_to(zone); close(), false, "Autopilot to the nearest exchange and walk in at this shop", 8)
 	rb.add_theme_color_override("font_color", C_CYAN)
 	return hbox([t, gb, rb])
@@ -591,13 +589,6 @@ func tick(dt: float):
 	if hud_t >= HUD_STEP:
 		hud_t = 0.0
 		refresh_hud()
-	# the closing "training complete" line clears itself after a while
-	if int(g.S.tutorial) == g.progress.TUTORIAL.size() - 1:
-		tut_done_t += dt
-		if tut_done_t > 15.0:
-			g.S.tutorial = g.progress.TUTORIAL.size()
-	else:
-		tut_done_t = 0.0
 	for n in note_items.duplicate():
 		n[1] = float(n[1]) - dt
 		var l: Control = n[0]
@@ -659,7 +650,7 @@ func build_window():
 	top.add_child(gap)
 	win_credits = lbl("", 8, C_GOLD)
 	top.add_child(win_credits)
-	top.add_child(btn("X", func(): close(), false, "Close [Esc]", 16))
+	top.add_child(btn("X", func(): close(), false, "Close [Esc / B]", 16))
 	# the tabs get a row of their own and wrap, so the window never grows
 	# past the screen as windows are added
 	var tabs := HFlowContainer.new()
@@ -671,6 +662,7 @@ func build_window():
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true    # a pad's focus scrolls into view
 	v.add_child(scroll)
 	body = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -885,12 +877,7 @@ func _input(e):
 			g.set_touch(true)
 		elif e is InputEventKey and e.pressed and not e.echo and g.touch:
 			g.set_touch(false)
-	if capture != "" and e is InputEventKey and e.pressed:
-		if e.physical_keycode != KEY_ESCAPE:
-			g.rebind(capture, e.physical_keycode)
-		capture = ""
-		get_viewport().set_input_as_handled()
-		refresh()
+	# rebinding (capture) is handled by g.controls
 
 func build_achievements():
 	return w_menus.build_achievements()

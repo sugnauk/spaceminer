@@ -1457,6 +1457,800 @@
   "Iridium",
   "Exotic"
  ],
+ "CRAFTING": {
+  "bps": [
+   {
+    "key": "mod_rate_1",
+    "kind": "mod",
+    "stat": "rate",
+    "mk": 1,
+    "name": "Fire-control tune Mk I",
+    "desc": "+3% gun fire rate on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "37": 1,
+     "36": 4
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_rate_2",
+    "kind": "mod",
+    "stat": "rate",
+    "mk": 2,
+    "name": "Fire-control tune Mk II",
+    "desc": "+4% gun fire rate on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "37": 2
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_rate_3",
+    "kind": "mod",
+    "stat": "rate",
+    "mk": 3,
+    "name": "Fire-control tune Mk III",
+    "desc": "+5% gun fire rate on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "37": 3
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_speed_1",
+    "kind": "mod",
+    "stat": "speed",
+    "mk": 1,
+    "name": "Thruster tune Mk I",
+    "desc": "+3% top speed on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "39": 3
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_speed_2",
+    "kind": "mod",
+    "stat": "speed",
+    "mk": 2,
+    "name": "Thruster tune Mk II",
+    "desc": "+4% top speed on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "39": 4
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_speed_3",
+    "kind": "mod",
+    "stat": "speed",
+    "mk": 3,
+    "name": "Thruster tune Mk III",
+    "desc": "+5% top speed on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "39": 3,
+     "24": 2
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_turn_1",
+    "kind": "mod",
+    "stat": "turn",
+    "mk": 1,
+    "name": "Gyro tune Mk I",
+    "desc": "+3% agility on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "38": 1
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_turn_2",
+    "kind": "mod",
+    "stat": "turn",
+    "mk": 2,
+    "name": "Gyro tune Mk II",
+    "desc": "+4% agility on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 2,
+     "33": 4,
+     "34": 4
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_turn_3",
+    "kind": "mod",
+    "stat": "turn",
+    "mk": 3,
+    "name": "Gyro tune Mk III",
+    "desc": "+5% agility on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 2,
+     "37": 1,
+     "4": 2
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_regen_1",
+    "kind": "mod",
+    "stat": "regen",
+    "mk": 1,
+    "name": "Shield cycler Mk I",
+    "desc": "+3% shield regeneration on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "45": 3,
+     "37": 1
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_regen_2",
+    "kind": "mod",
+    "stat": "regen",
+    "mk": 2,
+    "name": "Shield cycler Mk II",
+    "desc": "+4% shield regeneration on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "45": 4,
+     "37": 1
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_regen_3",
+    "kind": "mod",
+    "stat": "regen",
+    "mk": 3,
+    "name": "Shield cycler Mk III",
+    "desc": "+5% shield regeneration on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "45": 6,
+     "37": 1
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_cargo_1",
+    "kind": "mod",
+    "stat": "cargo",
+    "mk": 1,
+    "name": "Hold baffles Mk I",
+    "desc": "+3% cargo capacity on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "35": 4
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_cargo_2",
+    "kind": "mod",
+    "stat": "cargo",
+    "mk": 2,
+    "name": "Hold baffles Mk II",
+    "desc": "+4% cargo capacity on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "35": 6
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_cargo_3",
+    "kind": "mod",
+    "stat": "cargo",
+    "mk": 3,
+    "name": "Hold baffles Mk III",
+    "desc": "+5% cargo capacity on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "35": 8
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_mining_1",
+    "kind": "mod",
+    "stat": "mining",
+    "mk": 1,
+    "name": "Beam focus Mk I",
+    "desc": "+3% mining power on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "45": 2,
+     "36": 6
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_mining_2",
+    "kind": "mod",
+    "stat": "mining",
+    "mk": 2,
+    "name": "Beam focus Mk II",
+    "desc": "+4% mining power on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "5": 6,
+     "37": 1
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_mining_3",
+    "kind": "mod",
+    "stat": "mining",
+    "mk": 3,
+    "name": "Beam focus Mk III",
+    "desc": "+5% mining power on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "5": 6,
+     "6": 4
+    },
+    "time": 120
+   },
+   {
+    "key": "mod_hull_1",
+    "kind": "mod",
+    "stat": "hull",
+    "mk": 1,
+    "name": "Frame bracing Mk I",
+    "desc": "+3% hull strength on the ship it is fitted to.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1500,
+    "mats": {
+     "33": 4,
+     "34": 6,
+     "32": 12
+    },
+    "time": 45
+   },
+   {
+    "key": "mod_hull_2",
+    "kind": "mod",
+    "stat": "hull",
+    "mk": 2,
+    "name": "Frame bracing Mk II",
+    "desc": "+4% hull strength on the ship it is fitted to.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "38": 1,
+     "33": 4,
+     "43": 1,
+     "8": 6
+    },
+    "time": 75
+   },
+   {
+    "key": "mod_hull_3",
+    "kind": "mod",
+    "stat": "hull",
+    "mk": 3,
+    "name": "Frame bracing Mk III",
+    "desc": "+5% hull strength on the ship it is fitted to.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "38": 1,
+     "43": 2
+    },
+    "time": 120
+   },
+   {
+    "key": "gun_caromel",
+    "kind": "weapon",
+    "gun": "caromel",
+    "name": "Corvane Caromel ricochet pistol",
+    "desc": "Rounds bounce off walls twice: hit guards behind cover.",
+    "tier": 2,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "35": 4,
+     "37": 1,
+     "34": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "gun_arc9",
+    "kind": "weapon",
+    "gun": "arc9",
+    "name": "Helix Arc-9 charge rifle",
+    "desc": "Charges between shots: after 1.2 s of quiet a shot hits 2.2x harder. Every slug punches through two targets.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "40": 1,
+     "35": 4,
+     "37": 2
+    },
+    "time": 90
+   },
+   {
+    "key": "gun_scatterhawk",
+    "kind": "weapon",
+    "gun": "scatterhawk",
+    "name": "WarTech Scatterhawk carbine",
+    "desc": "Fires a flechette slug that bursts into six fragments a short way out.",
+    "tier": 2,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "33": 6,
+     "38": 1,
+     "8": 8
+    },
+    "time": 75
+   },
+   {
+    "key": "gun_leech",
+    "kind": "weapon",
+    "gun": "leech",
+    "name": "Umbra Leech SMG",
+    "desc": "Every hit draws back 15% of its damage as health.",
+    "tier": 3,
+    "sources": [
+     "vault",
+     "boss",
+     "mission"
+    ],
+    "price": 0,
+    "mats": {
+     "37": 2,
+     "7": 2,
+     "33": 4
+    },
+    "time": 75
+   },
+   {
+    "key": "mun_missile",
+    "kind": "munition",
+    "mun": "missile",
+    "n": 2,
+    "ref": 700,
+    "name": "Missile pair",
+    "desc": "Two standard missiles for your racks, made at the bench instead of bought.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1200,
+    "mats": {
+     "33": 2,
+     "39": 1
+    },
+    "time": 20
+   },
+   {
+    "key": "mun_emp",
+    "kind": "munition",
+    "mun": "emp",
+    "n": 2,
+    "ref": 0,
+    "name": "EMP missile pair",
+    "desc": "Knocks the target's shields out completely, then 40 damage.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "37": 2,
+     "39": 1,
+     "33": 2
+    },
+    "time": 25
+   },
+   {
+    "key": "mun_cluster",
+    "kind": "munition",
+    "mun": "cluster",
+    "n": 2,
+    "ref": 0,
+    "name": "Cluster missile pair",
+    "desc": "Splits on impact: 90 to the target and 60 to every hostile near it.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "33": 4,
+     "39": 2,
+     "38": 1
+    },
+    "time": 30
+   },
+   {
+    "key": "mun_ap",
+    "kind": "munition",
+    "mun": "ap",
+    "n": 60,
+    "ref": 0,
+    "name": "Armour-piercing rounds",
+    "desc": "60 seconds of gunfire at +25% damage once the target's shields are down.",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 1200,
+    "mats": {
+     "8": 10,
+     "33": 3
+    },
+    "time": 30
+   },
+   {
+    "key": "mun_incendiary",
+    "kind": "munition",
+    "mun": "incendiary",
+    "n": 60,
+    "ref": 0,
+    "name": "Incendiary rounds",
+    "desc": "60 seconds of gunfire that sets hulls burning: 12 damage a second for 4 seconds.",
+    "tier": 2,
+    "sources": [
+     "derelict",
+     "mission",
+     "vault",
+     "boss"
+    ],
+    "price": 0,
+    "mats": {
+     "10": 6,
+     "23": 6,
+     "39": 2
+    },
+    "time": 30
+   },
+   {
+    "key": "meal_stirfry",
+    "kind": "meal",
+    "food": "stirfry",
+    "name": "Garden stir-fry",
+    "desc": "",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 2,
+     "noodles": 1
+    },
+    "time": 10
+   },
+   {
+    "key": "meal_powerbowl",
+    "kind": "meal",
+    "food": "powerbowl",
+    "name": "Spacer's power bowl",
+    "desc": "",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "skewers": 1,
+     "coffee": 1
+    },
+    "time": 12
+   },
+   {
+    "key": "meal_habstew",
+    "kind": "meal",
+    "food": "habstew",
+    "name": "Hab stew",
+    "desc": "",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "ration": 1,
+     "bun": 1
+    },
+    "time": 15
+   },
+   {
+    "key": "meal_navbreakfast",
+    "kind": "meal",
+    "food": "navbreakfast",
+    "name": "Navigator's breakfast",
+    "desc": "",
+    "tier": 1,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "coffee": 1,
+     "bun": 1
+    },
+    "time": 10
+   },
+   {
+    "key": "meal_brawler",
+    "kind": "meal",
+    "food": "brawler",
+    "name": "Brawler's feast",
+    "desc": "",
+    "tier": 2,
+    "sources": [
+     "shop",
+     "derelict",
+     "mission"
+    ],
+    "price": 400,
+    "mats": {},
+    "ing": {
+     "greens": 1,
+     "burger": 2
+    },
+    "time": 15
+   }
+  ],
+  "time_value": 8.0,
+  "mod_ref": {
+   "S": 3000,
+   "M": 8000,
+   "L": 20000,
+   "XL": 45000,
+   "X": 90000
+  },
+  "grade_k": [
+   0.03,
+   0.04,
+   0.05
+  ],
+  "grade_ref": [
+   0.75,
+   1.0,
+   1.35
+  ],
+  "slots": {
+   "S": 2,
+   "M": 2,
+   "L": 3,
+   "XL": 3,
+   "X": 4
+  },
+  "mat_scale": {
+   "S": 1.0,
+   "M": 2.8,
+   "L": 7.5,
+   "XL": 18.0,
+   "X": 36.0
+  },
+  "starter": [
+   "mod_speed_1",
+   "mod_mining_1",
+   "mun_missile",
+   "meal_stirfry"
+  ]
+ },
  "RARITY": [
   "common",
   "uncommon",
@@ -1794,7 +2588,7 @@
     "range": 245,
     "energy": 16,
     "heat": 12,
-    "cost": 6750,
+    "cost": 9000,
     "mass": 6,
     "research": "void",
     "mats": {
@@ -1820,7 +2614,7 @@
     "range": 300,
     "energy": 7,
     "heat": 6,
-    "cost": 2100,
+    "cost": 2800,
     "mass": 4,
     "research": "optics",
     "mats": {
@@ -1835,7 +2629,7 @@
     "range": 160,
     "energy": 9,
     "heat": 8,
-    "cost": 3300,
+    "cost": 4400,
     "mass": 4,
     "research": "chain",
     "mats": {
@@ -1850,7 +2644,7 @@
     "range": 135,
     "energy": 15,
     "heat": 11,
-    "cost": 5400,
+    "cost": 7200,
     "mass": 8,
     "research": "wide",
     "mats": {
@@ -1865,7 +2659,7 @@
     "range": 185,
     "energy": 7,
     "heat": 6,
-    "cost": 3900,
+    "cost": 5200,
     "mass": 5,
     "research": "heavy_laser",
     "mats": {
@@ -1881,7 +2675,7 @@
     "range": 210,
     "energy": 12,
     "heat": 11,
-    "cost": 9000,
+    "cost": 27000,
     "mass": 6,
     "research": "thermal_lance",
     "mats": {
@@ -1898,7 +2692,7 @@
     "range": 230,
     "energy": 13,
     "heat": 5,
-    "cost": 15000,
+    "cost": 45000,
     "mass": 7,
     "research": "graviton",
     "mats": {
@@ -1961,7 +2755,7 @@
     "turn": 1.0,
     "energy": 4,
     "mass": 4,
-    "cost": 2700,
+    "cost": 3600,
     "desc": "High top speed, hungry for power."
    },
    {
@@ -1982,7 +2776,7 @@
     "turn": 0.9,
     "energy": 5,
     "mass": 9,
-    "cost": 6000,
+    "cost": 18000,
     "research": "heavy_drive",
     "mats": {
      "38": 2,
@@ -1997,7 +2791,7 @@
     "turn": 1.1,
     "energy": 2,
     "mass": 4,
-    "cost": 3600,
+    "cost": 4800,
     "research": "cryo",
     "mats": {
      "45": 6
@@ -2011,7 +2805,7 @@
     "turn": 1.4,
     "energy": 6,
     "mass": 4,
-    "cost": 22000,
+    "cost": 66000,
     "research": "dark_drive",
     "mats": {
      "30": 2,
@@ -2054,7 +2848,7 @@
     "cap": 140,
     "mass": 2,
     "energy": 3,
-    "cost": 3600,
+    "cost": 4800,
     "desc": "+140 capacity with little mass."
    },
    {
@@ -2062,7 +2856,7 @@
     "cap": 220,
     "mass": 10,
     "energy": 0,
-    "cost": 2400,
+    "cost": 3200,
     "mats": {
      "33": 4
     },
@@ -2073,7 +2867,7 @@
     "cap": 90,
     "mass": 3,
     "energy": 2,
-    "cost": 1650,
+    "cost": 2200,
     "desc": "+90 capacity; cargo weighs half as much."
    },
    {
@@ -2081,7 +2875,7 @@
     "cap": 60,
     "mass": 3,
     "energy": 1,
-    "cost": 2850,
+    "cost": 3800,
     "research": "prospecting",
     "desc": "+60 capacity; rare and better minerals sell for +10%."
    },
@@ -2090,7 +2884,7 @@
     "cap": 520,
     "mass": 1,
     "energy": 6,
-    "cost": 30000,
+    "cost": 90000,
     "research": "zero_point",
     "mats": {
      "42": 1
@@ -2133,7 +2927,7 @@
     "capacitor": 140,
     "heat": 1,
     "mass": 4,
-    "cost": 4500,
+    "cost": 6000,
     "desc": "High output."
    },
    {
@@ -2142,7 +2936,7 @@
     "capacitor": 100,
     "heat": 5,
     "mass": 8,
-    "cost": 5200,
+    "cost": 15500,
     "research": "breeder",
     "mats": {
      "22": 10,
@@ -2157,7 +2951,7 @@
     "capacitor": 420,
     "heat": 0,
     "mass": 5,
-    "cost": 3900,
+    "cost": 5200,
     "research": "capacitors",
     "mats": {
      "34": 12
@@ -2170,7 +2964,7 @@
     "capacitor": 200,
     "heat": 1,
     "mass": 6,
-    "cost": 12000,
+    "cost": 36000,
     "research": "he3",
     "mats": {
      "24": 8,
@@ -2185,7 +2979,7 @@
     "capacitor": 320,
     "heat": 0,
     "mass": 3,
-    "cost": 40000,
+    "cost": 120000,
     "research": "zero_point",
     "mats": {
      "42": 2,
@@ -2232,7 +3026,7 @@
     "labels": 2,
     "energy": 2,
     "mass": 2,
-    "cost": 3000,
+    "cost": 4000,
     "research": "prospecting",
     "desc": "Shows ore quantities and rare cores; +15% rare finds."
    },
@@ -2244,7 +3038,7 @@
     "shield": 1,
     "energy": 1,
     "mass": 2,
-    "cost": 2700,
+    "cost": 3600,
     "research": "faraday",
     "desc": "Immune to magnetic interference."
    },
@@ -2255,7 +3049,7 @@
     "labels": 2,
     "energy": 3,
     "mass": 3,
-    "cost": 6500,
+    "cost": 19500,
     "research": "prospecting",
     "mats": {
      "37": 2,
@@ -2273,7 +3067,7 @@
     "reveal": 1,
     "energy": 4,
     "mass": 2,
-    "cost": 24000,
+    "cost": 72000,
     "research": "quantum_fab",
     "mats": {
      "42": 1,
@@ -2311,7 +3105,7 @@
     "streams": 6,
     "energy": 3,
     "mass": 3,
-    "cost": 2250,
+    "cost": 3000,
     "research": "graviton_basics",
     "desc": "Fast, wide retrieval."
    },
@@ -2322,7 +3116,7 @@
     "streams": 10,
     "energy": 4,
     "mass": 4,
-    "cost": 4200,
+    "cost": 5600,
     "research": "logistics1",
     "desc": "Short reach, enormous throughput."
    },
@@ -2333,7 +3127,7 @@
     "streams": 3,
     "energy": 2,
     "mass": 2,
-    "cost": 2850,
+    "cost": 3800,
     "research": "graviton_basics",
     "desc": "Pulls ore from very far away."
    },
@@ -2344,7 +3138,7 @@
     "streams": 14,
     "energy": 4,
     "mass": 3,
-    "cost": 7500,
+    "cost": 22500,
     "research": "swarm",
     "mats": {
      "44": 1
@@ -2358,7 +3152,7 @@
     "streams": 20,
     "energy": 7,
     "mass": 3,
-    "cost": 36000,
+    "cost": 108000,
     "research": "singularity",
     "mats": {
      "30": 2,
@@ -2405,7 +3199,7 @@
     ],
     "energy": 4,
     "mass": 4,
-    "cost": 2700,
+    "cost": 3600,
     "desc": "A miner and a collector."
    },
    {
@@ -2416,7 +3210,7 @@
     ],
     "energy": 4,
     "mass": 5,
-    "cost": 4800,
+    "cost": 6400,
     "research": "deep_drill",
     "desc": "Carries a mining robot and a drone."
    },
@@ -2428,7 +3222,7 @@
     ],
     "energy": 4,
     "mass": 6,
-    "cost": 6300,
+    "cost": 8400,
     "research": "logistics1",
     "desc": "A companion shuttle you can unload into, plus a drone."
    },
@@ -2443,7 +3237,7 @@
     ],
     "energy": 7,
     "mass": 7,
-    "cost": 9000,
+    "cost": 27000,
     "research": "swarm",
     "mats": {
      "44": 2
@@ -2476,7 +3270,7 @@
     "buffer": 110,
     "energy": 2,
     "mass": 2,
-    "cost": 1800,
+    "cost": 2400,
     "desc": "Pumped coolant for sustained mining."
    },
    {
@@ -2485,7 +3279,7 @@
     "buffer": 120,
     "energy": 6,
     "mass": 5,
-    "cost": 7200,
+    "cost": 9600,
     "research": "cryo",
     "mats": {
      "45": 10
@@ -2499,7 +3293,7 @@
     "recycle": 0.5,
     "energy": 0,
     "mass": 3,
-    "cost": 5100,
+    "cost": 6800,
     "research": "thermal_reg",
     "desc": "Turns half of removed heat back into energy."
    },
@@ -2509,7 +3303,7 @@
     "buffer": 300,
     "energy": 3,
     "mass": 2,
-    "cost": 26000,
+    "cost": 78000,
     "research": "singularity",
     "mats": {
      "46": 1,
@@ -2548,7 +3342,7 @@
     "drone_boost": 0.3,
     "energy": 2,
     "mass": 1,
-    "cost": 2400,
+    "cost": 3200,
     "research": "swarm_coord",
     "desc": "+30% damage for every unit on this planet."
    },
@@ -2557,7 +3351,7 @@
     "sale": 0.05,
     "energy": 1,
     "mass": 1,
-    "cost": 3300,
+    "cost": 4400,
     "research": "trade",
     "desc": "+5% on your own deliveries."
    },
@@ -2566,7 +3360,7 @@
     "pump": 1,
     "energy": 1,
     "mass": 2,
-    "cost": 1950,
+    "cost": 2600,
     "research": "logistics1",
     "desc": "Transfer cargo to haulers from 160 units away at triple speed."
    },
@@ -2575,7 +3369,7 @@
     "rare_bonus": 0.2,
     "energy": 1,
     "mass": 1,
-    "cost": 3900,
+    "cost": 5200,
     "research": "prospecting",
     "desc": "+20% rare finds; shows formations on the minimap."
    },
@@ -2584,7 +3378,7 @@
     "overclock": 0.3,
     "energy": 2,
     "mass": 1,
-    "cost": 5700,
+    "cost": 7600,
     "research": "overclock",
     "desc": "+30% weapon damage, +50% weapon heat."
    }

@@ -287,7 +287,8 @@ func refuel_drive(markup := 1.0) -> float:
 	var need := DRIVE_TANK - float(s.drive)
 	if need <= 0.01:
 		return 0.0
-	var price := DRIVE_PRICE * markup
+	# bigger hulls burn dearer fuel (payscale.cost_mult)
+	var price: float = DRIVE_PRICE * markup * g.pay.cost_mult()
 	var afford := need
 	if price > 0.0:
 		afford = minf(need, maxf(0.0, float(g.S.credits)) / price)

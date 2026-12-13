@@ -242,7 +242,7 @@ func _process(dt: float):
 		return
 	var seq = trans.seq
 	if seq.has_method("input") and not g.smoke:
-		var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		var dir: Vector2 = g.controls.move_vector()
 		seq.input(trans, dir, dt)
 	var half := float(trans.dur) * 0.5
 	var nt := float(trans.t) + dt

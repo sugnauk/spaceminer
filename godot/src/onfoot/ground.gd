@@ -36,6 +36,15 @@ const TYPES := {
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 }
+## v0.26: tier t pays payscale tier PAY_TIER[t] x MINUTES[t] (times the job
+## type's pay); tiers 2-4 also need the ships for them (RANK_NEED, the
+## progression rank from payscale.gd). Tier 4 is the hardest ground work in
+## the game: a fortified site, only offered once you own a large hull.
+const PAY_TIER := [0, 0, 1, 2, 3]
+const MINUTES := [0.0, 7.0, 9.0, 11.0, 22.0]
+const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
+const RANK_NEED := [0, 0, 1, 2, 3]
+const MAX_TIER := 4
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
 const BOSS_NAMES := ["Rask 'Two-Coat' Malo", "Ivy Sorrow", "Old Teague", "Vesna Kroll", "The Tinman", "Dax Hollow"]
@@ -118,20 +127,34 @@ func make_offer(illegal: bool) -> Dictionary:
 		if td.foes.has(f) and rng.randf() < 0.6:
 			foe = f
 			break
-	var tier := 1 + rng.randi() % 3
+	var top := 1
+	for t2 in range(2, MAX_TIER + 1):
+		if g.pay.rank() >= int(RANK_NEED[t2]):
+			top = t2
+	# mostly work at your level, sometimes easier
+	var tier := top if rng.randf() < 0.6 else 1 + rng.randi() % top
 	var ws := worlds_here()
 	var wi: int = ws[rng.randi() % ws.size()]
 	var s := st()
 	s.seq = int(s.seq) + 1
-	var base_pay := 900.0 + 700.0 * tier + 40.0 * float(g.db.planets[wi].get("tier", 0))
+	var base_pay: float = pay_for(tier) * (1.0 + 0.02 * float(g.db.planets[wi].get("tier", 0)))
 	var site: String = SITE_NAMES[rng.randi() % SITE_NAMES.size()]
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
-		"reward": snappedf(base_pay * float(td.pay) * (float(cu.get("illegal", 1.0)) if illegal else 1.0), 50.0), "seed": rng.randi(), "site": site,
+		"reward": g.pay.tidy(minf(MAX_PAY, base_pay * float(td.pay) * (float(cu.get("illegal", 1.0)) if illegal else 1.0))), "seed": rng.randi(), "site": site,
 		"name": "%s: %s" % [str(td.name), site], "desc": str(td.desc) % str(FOES[foe].name)}
 	if ty == "bounty":
 		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
 		m.desc = "%s is hiding with %s at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
 	return m
+
+## Base pay of a ground tier before the job type's own multiplier. Tier 4
+## pays at the late rate once you own capital hulls.
+func pay_for(tier: int) -> float:
+	tier = clampi(tier, 1, MAX_TIER)
+	var pt := int(PAY_TIER[tier])
+	if tier == MAX_TIER:
+		pt = clampi(g.pay.rank(), pt, 4)
+	return g.pay.rate(pt) * float(MINUTES[tier])
 
 func place_name(m: Dictionary) -> String:
 	return str(g.db.planets[int(m.wi)].name)
@@ -176,6 +199,7 @@ func complete(loot_note := "") -> float:
 		s.done_illegal = int(s.done_illegal) + 1
 	g.pilot.st().sites_cleared = int(g.pilot.st().get("sites_cleared", 0)) + 1
 	s.active = {}
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", ""))})
 	g.notify("Contract complete: +%s CR%s" % [g.fmt(pay), loot_note], Color("#8fe07a"))
 	return pay
 
@@ -185,7 +209,10 @@ func crime(m: Dictionary):
 		return
 	var si: int = g.db.system_of(int(m.wi))
 	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) == "vault" else 1))
+	var added: int = lvl - g.law.wanted(si)
 	g.law.set_wanted(si, lvl)
+	if g.get("reputation") != null:
+		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "corp", added)
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
 ## You went down on foot. With any crimestat you wake up in prison;

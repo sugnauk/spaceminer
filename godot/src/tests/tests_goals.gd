@@ -141,7 +141,7 @@ func test_craft_gear():
 	var legendary := 0
 	for s in g.db.data.EQUIPMENT:
 		for e in g.db.data.EQUIPMENT[s]:
-			if float(e.get("cost", 0)) >= 12000.0:
+			if float(e.get("cost", 0)) >= 36000.0:      # v0.26: top gear costs 3x (content.py EQ_TOP_SCALE)
 				ok(int(e.get("craft", 0)) == 1, "%s is craft-only" % e.name)
 				legendary += 1
 	ok(legendary >= 6, "legendary gear found (%d)" % legendary)

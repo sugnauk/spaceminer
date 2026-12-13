@@ -12,6 +12,8 @@ extends RefCounted
 ##             off (any kill counts, yours or your fleet's)
 ##   salvage   a wreck has drifted into your sectors; hold your drone over it
 ##   prospect  chart a signal on a charted planet (a discovery point)
+##   combat    the combat ladder (ladder.gd): a raider group camps on a rim;
+##             done when the whole group is gone
 ## Old kinds (deliver, clear, build) stay as they were. Every mission has a
 ## tier (Standard, Priority, Elite) that scales pay and danger; higher tiers
 ## unlock with the poster's reputation. Nothing here takes hold space and
@@ -20,7 +22,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const TIER_NAMES := ["Standard", "Priority", "Elite"]
@@ -33,8 +35,13 @@ const PRIZE_UNITS := [24, 45, 80]
 const SALVAGE_TIME := [12.0, 18.0, 25.0]
 const RESPAWN := 45.0          # a lost prize rock or target returns after this
 const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clearance", "build": "Expansion",
-	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty"}
-const FILTERS := [["all", "All"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
+	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat"}
+const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
+## Minutes a player spends on each field mission before travel (payscale.gd
+## turns tier x minutes into pay; travel_mult adds the trip).
+const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0}
+## Progression rank (payscale.gd) each board tier needs on top of reputation.
+const TIER_RANK := [0, 1, 2]
 const RAIDER_NAMES := ["Kesh-Talon", "Vor Nightcoil", "Ixa the Hollow", "Grex-Nine", "Sable Maw", "Thrask", "Ul-Venna", "Coil Seventeen", "Morrow Fang", "Zhet Ashwing"]
 
 func _init(game):
@@ -44,6 +51,10 @@ func _init(game):
 
 ## Highest job tier (0-2) the poster will hand you.
 func tier_unlocked(fac: String) -> int:
+	var rp = g.get("reputation")
+	if rp != null and rp.known(fac):
+		var rk: int = rp.rank(fac)
+		return 2 if rk >= 4 else (1 if rk >= 3 else 0)
 	if g.factions.is_ai(fac):
 		var st: float = g.factions.standing(fac)
 		return 2 if st >= 50.0 else (1 if st >= 15.0 else 0)
@@ -54,12 +65,34 @@ func tier_unlocked(fac: String) -> int:
 func tier_need(fac: String, tier: int) -> String:
 	if tier <= 0:
 		return ""
+	var rp = g.get("reputation")
+	if rp != null and rp.known(fac):
+		var why := " (crime stat)" if rp.capped(fac) else ""
+		return "Needs %s rank%s" % ["Trusted" if tier >= 2 else "Friendly", why]
 	if g.factions.is_ai(fac):
-		return "Needs %s standing" % ("Allied" if tier >= 2 else "Friendly")
+		return "Needs %s standing" % ("Trusted" if tier >= 2 else "Friendly")
 	return "Needs %d rep" % (300 if tier >= 2 else 100)
 
+## Highest board tier open to you: reputation and the ships you own.
+func tier_open(fac: String) -> int:
+	var t := tier_unlocked(fac)
+	while t > 0 and g.pay.rank() < int(TIER_RANK[t]):
+		t -= 1
+	return t
+
+## Why an offer is shut ("" when you can take it).
+func lock_text(o: Dictionary) -> String:
+	if str(o.get("kind", "")) == "combat":
+		return g.ladder.lock_text(int(o.get("rung", 0)))
+	var tier := int(o.get("tier", 0))
+	if tier > tier_unlocked(str(o.faction)):
+		return tier_need(str(o.faction), tier)
+	if g.pay.rank() < int(TIER_RANK[clampi(tier, 0, 2)]):
+		return "Needs a medium (M) hull or bigger" if tier >= 2 else "Needs a ship you bought"
+	return ""
+
 func locked(o: Dictionary) -> bool:
-	return int(o.get("tier", 0)) > tier_unlocked(str(o.faction))
+	return lock_text(o) != ""
 
 func roll_tier() -> int:
 	var r := randf()
@@ -73,6 +106,8 @@ func category(o: Dictionary) -> String:
 			return "extract"
 		"jumpers", "bounty":
 			return "jumpers"
+		"combat":
+			return "combat"
 	return "field"
 
 # ---------------------------------------------------------------- generation
@@ -203,8 +238,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.rock_id = -1
 			o.wait = 0.0
 			o.guards = tier
-			var value := float(g.db.res(t).value)
-			reward.credits = round((value * float(o.n) * 1.6 * (1.0 + 0.4 * tier) + 150.0 * (rk + 1.0)) * travel_mult(wi))
+			reward.credits = g.pay.job_pay(tier, MINUTES.extract * travel_mult(wi))
 			reward.rp = round(12.0 * (rk + 1.0) * tm)
 			o.text = "Extract %d %s from a prize rock%s" % [int(o.n), g.db.res(t).name, at] + (" (claim-jumpers guard it)" if tier > 0 else "")
 		"jumpers":
@@ -215,8 +249,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.target = RAIDER_NAMES[randi() % RAIDER_NAMES.size()]
 			o.ship_id = -1
 			o.wait = 0.0
-			var cost := float(g.combat.cls(cls).cost) + float(o.escorts) * float(g.combat.cls("fighter").cost)
-			reward.credits = round(cost * (1.0 + 0.2 * rk) * (1.0 + 0.25 * tier) * travel_mult(wi))
+			reward.credits = g.pay.job_pay(tier, MINUTES.jumpers * travel_mult(wi))
 			reward.rp = round(10.0 * (rk + 1.0) * tm)
 			var gang := (" + %d escort%s" % [int(o.escorts), "" if int(o.escorts) == 1 else "s"]) if int(o.escorts) > 0 else ""
 			o.text = "Bounty: %s's claim-jumpers have set up on the outer rim of %s (%s%s)" % [o.target, place(wi), g.combat.cls(cls).name, gang]
@@ -225,7 +258,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.t = 0.0
 			o.time = SALVAGE_TIME[tier]
 			o.hull = ["survey skiff", "ore barge", "mining tender", "rock hauler", "drill rig"][randi() % 5]
-			reward.credits = round((350.0 + 110.0 * rk) * tm * travel_mult(wi))
+			reward.credits = g.pay.job_pay(tier, MINUTES.salvage * travel_mult(wi))
 			reward.rp = round(8.0 * (rk + 1.0) * tm)
 			var comp := [32, 34, 33, 36, 37, 38]
 			var part := int(comp[mini(comp.size() - 1, top / 3 + tier)])
@@ -243,7 +276,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.planet = wi
 			o.poi = int(pick[1].id)
 			o.site = pick[1].p
-			reward.credits = round((300.0 + 140.0 * g.db.rank(wi)) * tm * travel_mult(wi))
+			reward.credits = g.pay.job_pay(tier, MINUTES.prospect * travel_mult(wi))
 			reward.rp = round(15.0 * (g.db.rank(wi) + 1.0) * tm)
 			o.text = "Prospect a %s%s" % [str(g.discoveries.KINDS[pick[1].kind].name).to_lower(), (" at " + place(wi)) if wi != cur else ""]
 		_:
@@ -275,6 +308,11 @@ func progress_of(o: Dictionary) -> float:
 			return clampf(float(o.get("t", 0.0)) / maxf(1.0, float(o.get("time", 1.0))), 0.0, 1.0)
 		"jumpers", "bounty":
 			return 0.5 if not target_ship(o).is_empty() else 0.0
+		"combat":
+			var n := 1 + (o.get("escorts", []) as Array).size()
+			if int(o.get("ship_id", -1)) < 0:
+				return 0.0
+			return clampf(1.0 - float(group(o).size()) / float(n), 0.0, 1.0)
 	return 0.0
 
 ## Loose chunks of one ore kind drifting on a world (not yet scooped up).
@@ -305,6 +343,17 @@ func target_ship(o: Dictionary) -> Dictionary:
 		return {}
 	return g.combat.find(g.S.worlds[wi], id)
 
+## Every ship still standing from a mission's raider group (leader and guards).
+func group(o: Dictionary) -> Array:
+	var out: Array = []
+	var wi := int(o.get("planet", -1))
+	if not world_ok(wi):
+		return out
+	for x in g.S.worlds[wi].get("warships", []):
+		if int(x.get("bounty", -1)) == int(o.id) or int(x.get("guard", -1)) == int(o.id):
+			out.append(x)
+	return out
+
 ## Where the mission wants you next: {planet, p, label}, or {} if nowhere.
 func target(o: Dictionary) -> Dictionary:
 	var wi := int(o.get("planet", -1))
@@ -326,6 +375,15 @@ func target(o: Dictionary) -> Dictionary:
 			if not s.is_empty():
 				return {"planet": wi, "p": s.p, "label": "WANTED: " + str(o.target).to_upper()}
 			return {"planet": wi, "p": o.site, "label": "BANDIT CAMP: " + str(o.get("target", "")).to_upper()}
+		"combat":
+			var left := group(o)
+			if not left.is_empty():
+				var best: Dictionary = left[0]
+				for x in left:
+					if g.S.player.distance_to(x.p) < g.S.player.distance_to(best.p):
+						best = x
+				return {"planet": wi, "p": best.p, "label": "RAIDERS: %d LEFT" % left.size()}
+			return {"planet": wi, "p": o.site, "label": "RAIDER CAMP: " + str(o.get("target", "")).to_upper()}
 	return {}
 
 ## Short "where" text for the tracker and the board.
@@ -379,6 +437,9 @@ func spawn(o: Dictionary):
 		"jumpers", "bounty":
 			if target_ship(o).is_empty():
 				spawn_jumper(o)
+		"combat":
+			if int(o.get("ship_id", -1)) < 0:
+				spawn_raiders(o)
 
 func spawn_prize(o: Dictionary):
 	var wi := int(o.planet)
@@ -415,14 +476,44 @@ func spawn_jumper(o: Dictionary):
 	if wi == int(g.S.current) and not g.smoke:
 		g.notify("%s's claim-jumpers are camped on the outer rim. Hunt them down." % str(o.target), Color("#ff8a5c"))
 
+## A combat-ladder group: its leader and escorts camp on the rim, Rustbanner
+## colours, out for you from the start.
+func spawn_raiders(o: Dictionary):
+	var wi := int(o.planet)
+	var site: Vector2 = o.site
+	var s: Dictionary = g.combat.spawn(wi, "rust", str(o.lead), site)
+	s.home = site
+	s.aggro = true
+	s.bounty = int(o.id)
+	s.wanted = str(o.get("target", ""))
+	o.ship_id = int(s.id)
+	var esc: Array = o.get("escorts", [])
+	for k in range(esc.size()):
+		var e: Dictionary = g.combat.spawn(wi, "rust", str(esc[k]), site + Vector2.from_angle(TAU * k / maxf(1.0, esc.size())) * 70.0)
+		e.home = site
+		e.aggro = true
+		e.guard = int(o.id)
+	if wi == int(g.S.current) and not g.smoke:
+		g.notify("%s: raiders sighted on the rim. Clear them all." % str(o.get("target", "Contract")), Color("#ff8a5c"))
+
 ## combat.destroy calls this for every warship that dies.
 func on_kill(s: Dictionary):
-	if not s.has("bounty"):
+	if not s.has("bounty") and not s.has("guard"):
 		return
+	var id := int(s.get("bounty", s.get("guard", -1)))
 	for o in g.S.contracts.active.duplicate():
-		if int(o.id) == int(s.bounty):
+		if int(o.id) != id:
+			continue
+		if str(o.kind) == "combat":
+			if s.has("bounty"):
+				o.lead_down = true
+			var left := group(o)
+			left.erase(s)
+			if left.is_empty():
+				g.economy.complete(o)
+		elif s.has("bounty"):
 			g.economy.complete(o)
-			return
+		return
 
 ## industry.deliver calls this with every hold it pays out (before it empties).
 func on_delivered(hold: Array):
@@ -442,7 +533,10 @@ func on_drone_lost():
 func fail(o: Dictionary, why: String):
 	g.S.contracts.active.erase(o)
 	var fac := str(o.faction)
-	if g.factions.is_ai(fac):
+	var rp = g.get("reputation")
+	if rp != null and rp.known(fac):
+		rp.change(fac, -2.0 if g.factions.is_ai(fac) else -5.0 / rp.DIV_SCALE, "mission failed")
+	elif g.factions.is_ai(fac):
 		g.factions.change(fac, -2.0, "mission failed")
 	else:
 		g.S.rep[fac] = maxf(0.0, float(g.S.rep.get(fac, 0.0)) - 5.0)
@@ -480,6 +574,15 @@ func step(wi: int, pos: Vector2, dt: float):
 						o.wait = 0.0
 						o.site = ring_pos(wi, TAU)
 						spawn_prize(o)
+			"combat":
+				# the group spawns when you arrive; a beaten leader stays down
+				if int(o.planet) == wi and int(o.get("ship_id", -1)) < 0:
+					spawn_raiders(o)
+				elif int(o.planet) == wi and group(o).is_empty() and not o.get("lead_down", false):
+					o.wait = float(o.get("wait", 0.0)) + dt
+					if float(o.wait) >= RESPAWN:
+						o.wait = 0.0
+						o.ship_id = -1
 			"jumpers", "bounty":
 				if int(o.planet) == wi and target_ship(o).is_empty():
 					o.wait = float(o.get("wait", RESPAWN)) + dt
@@ -528,8 +631,8 @@ func draw(d, wi: int):
 				if f > 0.0:
 					ci.draw_arc(p, SALVAGE_R * 0.5, -PI / 2, -PI / 2 + TAU * f, 40, col, 3.0 * k)
 				ci.draw_arc(p, SALVAGE_R, 0, TAU, 48, Color(col, 0.25), 1.5 * k)
-			"jumpers", "bounty":
-				if not target_ship(o).is_empty():
+			"jumpers", "bounty", "combat":
+				if not target_ship(o).is_empty() or (str(o.kind) == "combat" and not group(o).is_empty()):
 					var r2 := 26.0 * k + 26.0
 					ci.draw_arc(p, r2, 0, TAU, 24, Color("#ff5a4a"), 2.0 * k)
 					for j in range(4):
@@ -552,8 +655,18 @@ func map_sites(wi: int) -> Array:
 			continue
 		var t := target(o)
 		if not t.is_empty() and int(t.planet) == wi:
-			out.append({"p": t.p, "col": Color("#ff5a4a") if str(o.kind) in ["jumpers", "bounty"] else Color(TIER_COL[int(o.get("tier", 0))])})
+			out.append({"p": t.p, "col": Color("#ff5a4a") if str(o.kind) in ["jumpers", "bounty", "combat"] else Color(TIER_COL[int(o.get("tier", 0))])})
 	return out
+
+# ---------------------------------------------------------------- guided start
+
+## The first basic combat contract (combat ladder rung 1, a lone pirate drone
+## on the rim of the planet you are at): put on the mission board and, with
+## accept (the default), taken at once. Returns the contract dict, or {} if
+## it could not be taken (MAX_ACTIVE missions already running). Safe to call
+## again: it hands back the one already running. The guided start calls it.
+func offer_first_combat(accept := true) -> Dictionary:
+	return g.ladder.offer_first(accept)
 
 # ---------------------------------------------------------------- dev
 

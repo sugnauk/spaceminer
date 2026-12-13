@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26]
 
 func run_all():
 	for s in suites():
@@ -346,10 +346,10 @@ func test_law():
 	ok(law.fines(0) == 500.0 and law.wanted(0) == 0, "trespass is a fine, not a warrant")
 	g.S.credits = 5000.0
 	law.on_dock()
-	ok(law.fines(0) == 0.0 and float(g.S.credits) == 4500.0, "fines are paid when you dock")
+	ok(law.fines(0) == 500.0 and float(g.S.credits) == 5000.0, "docking no longer takes fines on its own (v0.26)")
+	ok(law.pay_record(0) and law.fines(0) == 0.0 and float(g.S.credits) == 4500.0, "fines are paid at a Security office")
 	law.set_wanted(0, 1)
-	law.on_dock()
-	ok(law.wanted(0) == 0 and float(g.S.credits) == 4500.0 - law.settle_fee(), "wanted level 1 can be settled at the station")
+	ok(law.pay_record(0) and law.wanted(0) == 0 and float(g.S.credits) == 4500.0 - law.settle_fee(), "wanted level 1 can be settled at the station")
 	# unpaid fines become a warrant
 	law.on_crime({"kind": "illegal_mining", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
 	law.st().fines["0"].since = float(g.S.play_time) - law.FINE_GRACE - 1.0
@@ -422,12 +422,11 @@ func test_prison():
 	law.step(1.0, false)
 	ok(law.st().prison.merits == 10 and law.sentence() < left - 30.0, "mined ore earns merits that cut the sentence")
 	law.st().prison.kit = true
-	var before: float = law.sentence()
 	var out: bool = law.try_escape()
-	if out:
-		ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
-	else:
-		ok(law.in_prison() and law.sentence() > before, "a failed escape extends the sentence")
+	ok(out and law.breaking(), "a cutting charge starts a prison break")
+	g.S.player = law.st().prison.brk.to
+	law.step(0.1, false)
+	ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
 	law.set_wanted(law.here(), 0)
 	if not law.in_prison():
 		law.imprison()
@@ -3148,3 +3147,1389 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+
+
+# ------------------------------------------------------- travel events (v0.26)
+
+## Combat ladder (issue #91): the board points a new pilot at rung 1, a few
+## contracts on a rung open the next, the upper rungs want better ships.
+func test_combat_ladder():
+	var L = g.ladder
+	var J = g.jobs
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	g.economy.step(0.1)
+	var first: Dictionary = g.S.contracts.offers[0] if not g.S.contracts.offers.is_empty() else {}
+	ok(str(first.get("kind", "")) == "combat" and int(first.get("rung", -1)) == 0, "ladder: the board leads with a Drone sweep for a new pilot")
+	ok(L.start_hint() != "", "ladder: the board tells a new pilot to start there")
+	var cr: float = float(first.get("reward", {}).get("credits", 0.0))
+	ok(cr >= 2000.0 and cr <= 4000.0, "ladder: a basic combat contract pays 2-4k (%d)" % int(cr))
+	ok(not L.unlocked(1) and L.lock_text(1).contains("Drone sweep"), "ladder: Wing patrol starts locked")
+	# the guided start's entry point
+	var o: Dictionary = J.offer_first_combat()
+	ok(not o.is_empty() and g.S.contracts.active.has(o) and int(o.planet) == int(g.S.current), "ladder: offer_first_combat takes a rung-1 contract here")
+	ok(J.offer_first_combat() == o, "ladder: calling it again hands back the same contract")
+	var grp: Array = J.group(o)
+	ok(grp.size() == 1 and str(grp[0].cls) == "fighter" and grp[0].get("aggro", false), "ladder: one hostile pirate drone waits on the rim")
+	var rg: Dictionary = g.rocks.ring(int(o.planet))
+	ok((o.site as Vector2).distance_to(rg.c) > float(rg.out), "ladder: the drone camps past the ring")
+	var c0 := float(g.S.credits)
+	g.combat.destroy(int(o.planet), grp[0])
+	ok(not g.S.contracts.active.has(o) and float(g.S.credits) - c0 >= cr - 1.0, "ladder: killing the drone pays the contract")
+	ok(L.done(0) == 1 and L.start_hint() == "", "ladder: the finished contract counts on its rung")
+	# two more open rung 2
+	for i in range(2):
+		var o2: Dictionary = L.make_offer(0, int(g.S.current))
+		g.S.contracts.offers.append(o2)
+		g.economy.accept(int(o2.id))
+		for x in J.group(o2):
+			g.combat.destroy(int(o2.planet), x)
+	ok(L.done(0) == 3 and L.unlocked(1), "ladder: three Drone sweeps open Wing patrol")
+	# a group contract needs the whole group gone
+	var w2: Dictionary = L.make_offer(1, int(g.S.current))
+	g.S.contracts.offers.append(w2)
+	ok(g.economy.accept(int(w2.id)), "ladder: Wing patrol can be taken")
+	var g2: Array = J.group(w2)
+	ok(g2.size() == 2, "ladder: a wing patrol is a pair of raiders")
+	g.combat.destroy(int(w2.planet), g2[0])
+	ok(g.S.contracts.active.has(w2), "ladder: one raider down is not the job done")
+	g.combat.destroy(int(w2.planet), J.group(w2)[0])
+	ok(not g.S.contracts.active.has(w2) and L.done(1) == 1, "ladder: the last raider down completes it")
+	# upper rungs: contracts and ships
+	L.st().done[1] = 3
+	ok(not L.unlocked(2) and L.lock_text(2).contains("bought"), "ladder: Gunship escort needs a ship you bought")
+	var hounds := -1
+	var mid := -1
+	var large := -1
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.data.HULLS[i]
+		if str(h.key) == "hound":
+			hounds = i
+		elif str(h.key) == "lancer":
+			mid = i
+		elif str(h.key) == "harrow":
+			large = i
+	g.S.hull_owned.append(hounds)
+	ok(L.unlocked(2) and L.top() == 2, "ladder: a bought fighter opens Gunship escort")
+	L.st().done[2] = 4
+	ok(not L.unlocked(3), "ladder: Corvette strike needs a medium hull")
+	g.S.hull_owned.append(mid)
+	L.st().done[3] = 4
+	ok(L.unlocked(3) and not L.unlocked(4), "ladder: a medium hull opens Corvette strike; the Warlord hunt needs a large hull")
+	var strike: Dictionary = L.make_offer(3)
+	var sp := float(strike.reward.credits)
+	ok(sp >= 20000.0 and sp <= 80000.0, "ladder: a corvette strike pays mid-game money (%s)" % g.fmt(sp))
+	g.S.hull_owned.append(large)
+	ok(L.unlocked(4), "ladder: a large hull opens the Warlord hunt")
+	for i in range(6):
+		var wl: Dictionary = L.make_offer(4)
+		var p := float(wl.reward.credits)
+		ok(p >= 150000.0 and p <= 400000.0, "ladder: a warlord hunt pays the late-game band (%s)" % g.fmt(p))
+	var wl2: Dictionary = L.make_offer(4, int(g.S.current))
+	ok(str(wl2.lead) == "destroyer" and (wl2.escorts as Array).size() >= 4, "ladder: the warlord brings a destroyer battle group")
+	# the board keeps the open rungs on it
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	L.ensure_offers()
+	ok(L.on_board(4), "ladder: the board posts the highest open rung")
+	var n0: int = g.S.contracts.offers.size()
+	L.ensure_offers()
+	ok(g.S.contracts.offers.size() == n0, "ladder: rungs are not posted twice")
+
+## v0.26 economy: board tiers gate on ships, reward bands, career parity,
+## costs that follow the hull, and the hours a ladder pilot takes.
+func test_economy_v26():
+	var P = g.pay
+	var J = g.jobs
+	var fac: String = g.db.data.FACTIONS[0].key
+	ok(P.rank() == 0 and P.cost_mult() == 1.0, "pay: a new pilot is rank 0 and pays starter prices")
+	# board tiers: reputation and ships
+	g.S.rep[fac] = 150.0
+	var pri := {"id": 9901, "faction": fac, "kind": "salvage", "tier": 1}
+	ok(J.locked(pri) and J.lock_text(pri).contains("bought"), "board: Priority missions also need a ship you bought")
+	g.S.hull_owned.append(1)
+	ok(not J.locked(pri) and J.tier_open(fac) == 1, "board: a bought ship and 100 rep open Priority")
+	# reward bands at mid game (a medium hull, Allied-level rep)
+	g.S.hull_owned.append(3)
+	g.S.rep[fac] = 400.0
+	g.S.unlocked = maxi(3, int(g.S.unlocked))
+	var elite_sum := 0.0
+	var elite_n := 0
+	for i in range(30):
+		var o := {"id": 9910 + i, "faction": fac, "kind": ["extract", "jumpers", "salvage"][i % 3], "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 2}
+		var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+		if J.make(o, r, 2):
+			elite_sum += float(r.credits)
+			elite_n += 1
+	var avg := elite_sum / maxf(1.0, elite_n)
+	ok(avg >= 20000.0 and avg <= 80000.0, "board: Elite missions pay mid-game money (average %s)" % g.fmt(avg))
+	# on-foot: the hardest ground work waits for a large hull
+	var G = g.ground
+	var has4 := false
+	for i in range(30):
+		has4 = has4 or int(G.make_offer(false).tier) == 4
+	ok(not has4, "ground: no tier-4 sites before a large hull")
+	g.S.hull_owned.append(10)     # Forge, a large hull
+	var top_pay := 0.0
+	for i in range(40):
+		var m: Dictionary = G.make_offer(i % 2 == 0)
+		if int(m.tier) == 4:
+			top_pay = maxf(top_pay, float(m.reward))
+	ok(top_pay >= 150000.0 and top_pay <= 400000.0, "ground: tier-4 sites pay the late-game band (best %s)" % g.fmt(top_pay))
+	# costs follow the hull; insurance stays 8% of hull value
+	var wb := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.data.HULLS[i].key) == "worldbreaker":
+			wb = i
+	ok(P.cost_mult(wb) > 15.0 and P.cost_mult(0) == 1.0, "costs: repairs and drive fuel scale with the hull (x%.1f for the Worldbreaker)" % P.cost_mult(wb))
+	ok(is_equal_approx(g.purchases.insure_fee(wb), roundf(g.purchases.hull_value(wb) * 0.08)), "costs: insurance stays 8% of hull value")
+	ok(P.xp_for(8000.0, 2) < P.xp_for(8000.0, 0), "pay: XP per credit falls as pay rises, so levels keep their pace")
+	# career parity: every career within 40% of the rank's rate
+	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
+	for rank in range(5):
+		var rates: Dictionary = probe.career_rates(rank)
+		for k in rates:
+			if k == "board" and rank > 2:
+				continue     # the board's Elite tier is mid-game work
+			var f: float = float(rates[k]) / P.rate(rank)
+			ok(f >= 0.6 and f <= 1.4, "parity: %s pays %.2f x the rank-%d rate" % [k, f, rank])
+	# mining with the starter: viable, but slower than the combat ladder
+	t.fresh()
+	var mine: float = probe.mining_rate(0, 300.0)
+	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
+	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
+	# pacing targets from #91, for a pilot on paid work 60% of the time
+	var m6: Dictionary = probe.career_path(0.6)
+	print("  economy: ladder path at 60%% paid time %s" % str(m6))
+	ok(float(m6.get("earned_50k", 99.0)) >= 0.5 and float(m6.get("earned_50k", 99.0)) <= 1.5, "pacing: a 50k ship is affordable in about an hour (%.2f h)" % float(m6.get("earned_50k", 99.0)))
+	ok(float(m6.get("mid", 99.0)) <= 4.0 and float(m6.get("earned_1m", 99.0)) >= 6.0 and float(m6.get("earned_1m", 99.0)) <= 11.0, "pacing: 1M earned (2-3 mid ships) at 6-11 hours (%.2f h)" % float(m6.get("earned_1m", 99.0)))
+	ok(float(m6.get("capital", 99.0)) >= 22.0 and float(m6.get("capital", 99.0)) <= 40.0, "pacing: the 3.5M capital at 22-40 hours (%.2f h)" % float(m6.get("capital", 99.0)))
+	var m5: Dictionary = probe.career_path(0.5)
+	ok(float(m5.get("capital", 99.0)) <= 40.0, "pacing: a slower pilot still reaches the capital within 40 hours (%.2f h)" % float(m5.get("capital", 99.0)))
+
+## #99: the guided start. Steps advance on the real actions (walking,
+## the lift, the pilot seat, the launch, flying, the ladder contract, the
+## kill, docking), it can be skipped at the start or part-way, and saves
+## from before it never enter it.
+func test_guided_start():
+	var gs = g.guided
+	var ex = g.exchange
+	ok(not gs.active() and gs.step() == "done", "guided: a plain state (and so any older save) starts with it done")
+	# old saves: no section at all, and a fixture from v0.21
+	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
+	g.stores.migrate(old, 9)
+	ok(str(old.guided.step) == "done", "guided: a save without it migrates as done")
+	var fx := fixture("demo")
+	if not fx.is_empty():
+		var gal: Dictionary = fx.get("galaxy", {})
+		g.db.build_galaxy(int(gal.get("seed", g.db.DEFAULT_GALAXY_SEED)), int(gal.get("size", g.db.GALAXY_SYSTEMS)))
+		g.S = g.saver.migrate(fx)
+		g.rebuild_all()
+		gs.on_begin(true)
+		ok(not gs.active() and not g.ui.modal.visible, "guided: loading an older save never forces the tutorial")
+		t.fresh()
+	# a save that stopped part-way keeps its step
+	var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": "kill"}}
+	g.stores.migrate(mid, 10)
+	ok(str(mid.guided.step) == "kill" and mid.guided.has("pay"), "guided: a save made mid-way keeps its step")
+	# a new game (Start fresh reloads into one) begins with the base chooser
+	gs.on_begin(false)
+	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base chooser")
+	g.ui.modal.hide()
+	# skip at the start: the default base and a normal game
+	gs.skip()
+	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
+	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
+	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
+	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
+	# the whole flow
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(0)
+	var room = ex.node
+	ok(gs.step() == "walk" and room != null and room.has_method("relayout"), "guided: picking a base wakes you on foot in your base")
+	ok(gs.objective()[1].contains(gs.move_keys()) and gs.move_keys() == "W A S D", "guided: the walk prompt names the movement keys")
+	gs.check(0.1)
+	ok(gs.step() == "walk", "guided: standing still does not move it on")
+	room.player.walk = gs.WALK_D + 1.0
+	gs.check(0.1)
+	ok(gs.step() == "lift" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "LIFT", "guided: walking moves on to the lift, and the lift is marked")
+	room.leave()
+	gs.check(0.1)
+	ok(gs.step() == "board" and ex.in_hangar(), "guided: riding the lift down moves on to boarding")
+	var hg = ex.node
+	ok(not gs.marker_target().is_empty(), "guided: your ship is marked in the hangar")
+	if hg.ship != null:
+		hg.player.seated = true
+	else:
+		hg.start_launch()
+	gs.check(0.1)
+	ok(gs.step() == "launch", "guided: taking the pilot seat moves on to the launch")
+	hg.start_launch()
+	ex.launch_done()
+	gs.check(0.1)
+	ok(gs.step() == "fly" and ex.node == null, "guided: launching into space moves on to flying")
+	# fly: thrust and turn (and boost when an afterburner is fitted)
+	gs.check(0.1)
+	for i in range(4):
+		g.S.player = (g.S.player as Vector2) + Vector2(150, 0)
+		g.S.facing = float(g.S.facing) + 1.0
+		gs.check(0.1)
+		if gs.step() != "fly":
+			break
+	if gs.booster():
+		ok(gs.step() == "fly", "guided: boosting is part of the flight lesson when you can boost")
+		g.ship.boost = true
+		for i in range(10):
+			gs.check(0.1)
+		g.ship.boost = false
+	ok(gs.step() == "contract", "guided: flying and turning moves on to the first contract")
+	var offer: Dictionary = {}
+	for o in g.S.contracts.offers:
+		if str(o.get("kind", "")) == "combat" and int(o.get("rung", -1)) == 0:
+			offer = o
+	ok(not offer.is_empty() and int(offer.planet) == int(g.S.current), "guided: the ladder's Drone sweep is posted at your planet")
+	gs.check(0.1)
+	ok(gs.step() == "contract", "guided: it waits until you take the contract")
+	ok(g.economy.accept(int(offer.id)), "guided: the posted Drone sweep can be taken from the board")
+	gs.check(0.1)
+	var o: Dictionary = gs.contract()
+	ok(gs.step() == "kill" and not o.is_empty() and o.get("ladder", false) and int(o.rung) == 0, "guided: taking it moves on to the kill (a ladder rung-1 contract)")
+	ok(int(gs.st().contract) == int(o.id) and float(gs.st().pay) == float(o.reward.credits), "guided: it remembers the contract and its pay")
+	var grp: Array = g.jobs.group(o)
+	ok(grp.size() == 1, "guided: one pirate drone to destroy")
+	gs.check(1.5)
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(grp[0].p) < 1.0, "guided: the waypoint points at the drone")
+	var c0 := float(g.S.credits)
+	g.combat.destroy(int(o.planet), grp[0])
+	gs.check(0.1)
+	ok(gs.step() == "dock" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to docking")
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.pad()) < 1.0, "guided: the waypoint points at your landing pad")
+	var pt: Dictionary = {}
+	for q in ex.ports(int(g.S.current)):
+		if str(q.kind) == "base":
+			pt = q
+	ex.dock(pt)
+	gs.check(0.1)
+	ok(gs.step() == "debrief" and gs.objective()[1].contains(g.fmt(float(gs.st().pay))), "guided: docking moves on to the debrief with the pay")
+	g.ui.open("jobs")
+	gs.check(0.1)
+	ok(not gs.active() and not bool(gs.st().skipped), "guided: opening the mission board finishes it")
+	g.ui.close()
+	leave_home_base()
+	# abandoning the contract posts it again; skipping mid-way keeps your pick
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(2, false)
+	ok(not gs.active() and g.base.base_wi() == int(g.db.systems[int(g.base.OPTIONS[2].si)].first), "guided: turning it off in the chooser starts at the base you picked")
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(1)
+	ex.node.leave()
+	gs.check(0.1)
+	ok(gs.step() == "board", "guided: steps can be jumped ahead by doing a later one")
+	gs.skip()
+	ok(not gs.active() and g.base.base_wi() == int(g.db.systems[int(g.base.OPTIONS[1].si)].first), "guided: skipping mid-way keeps the base you picked")
+	leave_home_base()
+	t.fresh()
+	gs.set_step("kill")
+	gs.st().rung0 = 0
+	gs.check(0.1)
+	ok(gs.step() == "contract", "guided: with no contract running the kill step goes back to taking one")
+	ok(not g.jobs.offer_first_combat(true).is_empty(), "guided: the card's Take contract uses the ladder's first contract")
+	gs.check(0.1)
+	ok(gs.step() == "kill", "guided: and moves on to the kill")
+	gs.finish(true)
+
+func _board_job(fac: String, kind: String, tier := 0, rep := 20.0) -> Dictionary:
+	var o := {"id": 90000 + g.S.contracts.active.size(), "faction": fac, "kind": kind, "tier": tier, "res": -1, "n": 0, "planet": -1,
+		"text": "test job", "reward": {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": rep}}
+	g.S.contracts.active.append(o)
+	return o
+
+func test_reputation_v26():
+	var rp = g.reputation
+	var law = g.law
+	ok(rp.keys().size() == 7 and rp.keys().has("concord") and rp.keys().has("gov"), "every faction and division has a reputation")
+	# named ranks on both scales
+	g.S.standing["concord"] = 20.0
+	ok(rp.rank_name("concord") == "Friendly", "standing 20 is Friendly")
+	g.S.standing["concord"] = 55.0
+	ok(rp.rank_name("concord") == "Trusted", "standing 55 is Trusted")
+	g.S.standing["concord"] = 85.0
+	ok(rp.rank_name("concord") == "Honoured" and g.factions.tier("concord") == "Honoured", "standing 85 is Honoured")
+	g.S.standing["rust"] = -60.0
+	ok(rp.rank_name("rust") == "Hostile" and g.combat.hostile("rust", "you"), "Hostile factions attack on sight")
+	g.S.standing["rust"] = 0.0
+	g.S.rep["gov"] = 0.0
+	ok(rp.rank_name("gov") == "Neutral", "a division starts Neutral")
+	g.S.rep["gov"] = 100.0
+	ok(rp.rank_name("gov") == "Friendly" and g.jobs.tier_unlocked("gov") == 1, "100 rep is Friendly: Priority missions (the old unlock)")
+	g.S.rep["gov"] = 300.0
+	ok(rp.rank_name("gov") == "Trusted" and g.jobs.tier_unlocked("gov") == 2, "300 rep is Trusted: Elite missions (the old unlock)")
+	g.S.rep["gov"] = -50.0
+	ok(rp.rank_name("gov") == "Unfriendly", "division rep can now fall below zero")
+	ok(rp.progress("concord") >= 0.0 and rp.progress("concord") <= 1.0 and rp.next_text("concord") == "Top rank", "progress toward the next rank")
+	# missions award the issuer and cost the faction they hurt
+	g.S.standing["concord"] = 0.0
+	g.S.standing["vharr"] = -40.0
+	g.S.rep["gov"] = 0.0
+	var o := _board_job("concord", "jumpers")
+	g.economy.complete(o)
+	ok(is_equal_approx(g.factions.standing("concord"), 6.0), "a board mission raises the issuer's standing")
+	ok(g.factions.standing("vharr") < -40.0, "a bounty on Vharr raiders costs Vharr standing")
+	var o2 := _board_job("gov", "deliver", 0, 20.0)
+	g.economy.complete(o2)
+	ok(is_equal_approx(float(g.S.rep["gov"]), 20.0), "a division mission adds its rep reward")
+	var gov0 := float(g.S.rep["gov"])
+	var rust0: float = g.factions.standing("rust")
+	g.bus.emit_event("contract", {"id": "merc:1", "kind": "escort", "state": "done", "wi": 0})
+	ok(float(g.S.rep["gov"]) > gov0 and g.factions.standing("rust") < rust0, "an escort raises the station owner's rep and costs the Clans'")
+	gov0 = float(g.S.rep["gov"])
+	g.bus.emit_event("contract", {"id": "merc:2", "kind": "escort", "state": "failed", "wi": 0})
+	ok(float(g.S.rep["gov"]) < gov0, "a failed contract costs rep")
+	rust0 = g.factions.standing("rust")
+	gov0 = float(g.S.rep["gov"])
+	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "done", "wi": 0, "hidden": true})
+	ok(g.factions.standing("rust") > rust0 and float(g.S.rep["gov"]) < gov0, "a smuggling run earns Clan rep and costs the law's")
+	rust0 = g.factions.standing("rust")
+	g.bus.emit_event("contract", {"id": "ground:g1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "foe": "rust"})
+	ok(g.factions.standing("rust") < rust0, "an on-foot job against Clan gangs costs Clan rep")
+	ok(not rp.st().log.is_empty(), "rep changes are logged for the Reputation panel")
+	# job lines and tier unlocks
+	g.S.standing["concord"] = 20.0
+	var ids: Array = []
+	for ln in rp.open_lines():
+		ids.append(str(ln.id))
+	ok(ids.has("concord_relic") and not ids.has("concord_purge"), "Friendly opens a faction's first job line")
+	g.S.standing["concord"] = 55.0
+	ids.clear()
+	for ln in rp.open_lines():
+		ids.append(str(ln.id))
+	ok(ids.has("concord_purge") and not ids.has("concord_vanguard"), "Trusted opens the second")
+	g.S.standing["concord"] = 85.0
+	var lined: Dictionary = {}
+	for i in range(300):
+		var oo: Dictionary = g.economy.make_contract()
+		if not oo.is_empty() and str(oo.get("line", "")) != "":
+			lined = oo
+			break
+	ok(not lined.is_empty() and str(lined.text).contains(":") and rp.line_def(str(lined.line)).fac == str(lined.faction), "the board posts faction job lines")
+	if not lined.is_empty():
+		var before: float = rp.value(str(lined.faction))
+		g.S.contracts.active.append(lined)
+		g.economy.complete(lined)
+		ok(rp.value(str(lined.faction)) > before and int(rp.st().lines_done) == 1, "a job line pays extra rep")
+	# station discounts through the purchase path
+	ok(rp.station_faction(0) == "gov" and rp.station_faction(2) == "concord" and rp.law_faction(0) == "gov", "stations have owners and space has a law")
+	g.S.rep["gov"] = 100.0
+	ok(is_equal_approx(rp.discount(0), 0.03), "Friendly: 3% off at their stations")
+	g.S.rep["gov"] = 300.0
+	ok(is_equal_approx(rp.discount(0), 0.06), "Trusted: 6% off")
+	g.S.rep["gov"] = 600.0
+	ok(is_equal_approx(rp.discount(0), 0.10), "Honoured: 10% off")
+	g.travel(0)
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	var missile := {"kind": "missile", "key": ""}
+	ok(is_equal_approx(float(items.info(missile).price), roundf(items.MISSILE_PRICE * 0.9)), "shop prices show the discount")
+	g.S.credits = 1000.0
+	var m0 := int(g.pilot.st().missiles)
+	ok(items.buy(missile) and is_equal_approx(float(g.S.credits), 1000.0 - items.MISSILE_PRICE * 0.9) and int(g.pilot.st().missiles) == m0 + 1, "buying charges the discounted price")
+	g.S.credits = items.MISSILE_PRICE * 0.9 + 1.0
+	ok(items.buy(missile), "the discounted price is all you need to afford it")
+	g.S.player = Vector2(9000, 0)
+	var far: float = g.hull_cost(1)
+	g.S.player = Vector2(0, 60)
+	ok(g.fuel.at_station() and absf(g.hull_cost(1) - far * 0.9) <= 2.0, "ships are discounted when you are docked (%d vs %d)" % [int(g.hull_cost(1)), int(far)])
+	# Hostile: refused service and no work
+	g.S.rep["gov"] = -400.0
+	g.S.credits = 1000.0
+	ok(rp.refusal() != "" and str(items.info(missile).lock) != "" and not items.buy(missile) and float(g.S.credits) == 1000.0, "a Hostile owner refuses service")
+	ok(str(items.info({"kind": "missions", "key": "legal"}).lock) != "", "and its contract board is closed to you")
+	var gov_jobs := 0
+	for i in range(60):
+		var oo2: Dictionary = g.economy.make_contract()
+		if not oo2.is_empty() and str(oo2.faction) == "gov":
+			gov_jobs += 1
+	ok(gov_jobs == 0, "Hostile factions post you no missions")
+	# crimes cost rep, and a high crime stat caps lawful rep
+	g.S.rep["gov"] = 300.0
+	g.S.standing["rust"] = 0.0
+	law.on_crime({"kind": "assault", "wi": 0, "p": Vector2.ZERO, "witnessed": true, "victim": "rust"})
+	ok(float(g.S.rep["gov"]) < 300.0 and g.factions.standing("rust") < 0.0, "a crime costs rep with the law and with the victim")
+	law.set_wanted(0, 0)
+	g.S.standing["concord"] = 85.0
+	law.set_wanted(0, 3)
+	ok(rp.rank("concord") == 2 and rp.capped("concord") and g.jobs.tier_unlocked("concord") == 0, "wanted 3 caps lawful rep at Neutral")
+	ok(not rp.capped("rust"), "the Clans don't care about your record")
+	law.set_wanted(0, 2)
+	ok(rp.rank("concord") == 3, "wanted 2 caps it at Friendly")
+	law.set_wanted(0, 0)
+	ok(rp.rank("concord") == 5, "a clean record lifts the cap")
+	# old saves
+	var old := {"rep": {"gov": 99999.0, "corp": 120.0}}
+	rp.store_migrate(old, 9)
+	ok(float(old.rep.gov) <= rp.DIV_RANGE[1] and float(old.rep.corp) == 120.0, "old saves keep their rep (clamped to the new range)")
+	g.S.standing["concord"] = 60.0
+	ok(g.factions.tier("concord") == "Trusted", "an old Allied standing reads as Trusted")
+	# the UI pages build
+	var box := VBoxContainer.new()
+	preload("res://src/ui/win_reputation.gd").new(g.ui).build(box)
+	ok(box.get_child_count() > 10, "the Reputation panel lists factions, ranks and unlocks")
+	box.free()
+	var CP = preload("res://src/stations/char_panels.gd")
+	var desk = CP.LawDesk.new(g, null)
+	ok(desk.box.get_child_count() > 3, "the Security office panel builds")
+	desk.free()
+	ok(I_zone("law") >= 0, "the concourse has a Security office")
+	g.S.rep["gov"] = 0.0
+	g.S.standing["concord"] = 20.0
+	g.S.contracts.active.clear()
+
+func I_zone(id: String) -> int:
+	return preload("res://src/stations/shop_items.gd").zone_index(id)
+
+func test_bounty_hunters():
+	var law = g.law
+	g.travel(0)
+	var w: Dictionary = g.S.worlds[0]
+	w.warships = []
+	# packs scale with the crime stat
+	ok(law.hunter_party(1).is_empty(), "crime stat 1: no hunters")
+	ok(law.hunter_party(2).size() == 1 and str(law.hunter_party(2)[0][0]) == "fighter", "crime stat 2: a lone fighter")
+	ok(law.hunter_party(3).size() == 2, "crime stat 3: a pair")
+	var p4: Array = law.hunter_party(4)
+	ok(p4.size() == 3 and str(p4[0][0]) == "corvette" and bool(p4[0][2]), "crime stat 4: a licensed pack led by a corvette")
+	var p5: Array = law.hunter_party(5)
+	ok(p5.size() == 4 and str(p5[0][0]) == "gunship", "crime stat 5: a hunter wing with a gunship")
+	ok(law.HUNTER_CHANCE[2] < law.HUNTER_CHANCE[5] and law.HUNTER_EVERY[2].x > law.HUNTER_EVERY[5].x, "higher crime stats bring hunters more often")
+	g.S.player = Vector2(1500, 0)
+	law.set_wanted(0, 1)
+	law.hunter_t = 0.0
+	_law_step()
+	ok(law.hunters_here(w) == 0, "no hunters at crime stat 1")
+	law.set_wanted(0, 5)
+	law.hunter_t = 0.0
+	_law_step()
+	ok(law.hunters_here(w) == 4, "a full hunter wing launches at crime stat 5")
+	var foe := false
+	for o in w.warships:
+		if o.get("hunter", false):
+			foe = g.combat.foe_of_player(o)
+	ok(foe and law.bounty_on_you() == 5.0 * law.BOUNTY_PER_LEVEL, "hunters attack you for the bounty")
+	# they follow you across a jump, after a delay, for a few hops
+	g.travel(1)
+	g.bus.emit_event("location_entered", {"wi": 1, "site": "", "how": "jump"})
+	ok(law.pursuit_pending() and law.hunters_here(w) == 0 and law.hud_text().contains("HUNTERS"), "hunters alive when you jump track you")
+	var w1: Dictionary = g.S.worlds[1]
+	w1.warships = []
+	_law_step()
+	ok(law.hunters_here(w1) == 0, "they are not there at once")
+	law.st().pursuit.at = float(g.S.play_time) - 1.0
+	_law_step()
+	ok(law.hunters_here(w1) == 4 and not law.pursuit_pending(), "they arrive after the pursuit delay")
+	for o in w1.warships:
+		o.hops = law.PURSUIT_HOPS
+	g.travel(0)
+	g.bus.emit_event("location_entered", {"wi": 0, "site": "", "how": "jump"})
+	ok(not law.pursuit_pending() and law.hunters_here(w1) == 0, "after a few jumps they lose the trail")
+	w1.warships = []
+	# killing a hunter: a crime only when the hunter was licensed, in lawful space
+	w.warships = []
+	law.set_wanted(0, 3)
+	var free_h: Array = law.spawn_hunters(0, [["fighter", "rust", false]])
+	free_h[0].by_player = true
+	g.combat.destroy(0, free_h[0])
+	ok(law.wanted(0) == 3 and int(law.st().hunters_killed) >= 1, "shooting down a freelance hunter is no crime")
+	var lic: Array = law.spawn_hunters(0, [["interceptor", "concord", true]])
+	lic[0].by_player = true
+	g.combat.destroy(0, lic[0])
+	ok(law.wanted(0) == 4, "killing a licensed hunter in lawful space raises your crime stat")
+	var outer_si: int = g.universe.HOME_SECURITY.find("outer")
+	var owi := int(g.db.systems[outer_si].first)
+	g.bus.emit_event("ship_destroyed", {"who": "concord", "cls": "interceptor", "p": Vector2.ZERO, "wi": owi, "by": "you", "hunter": true, "licensed": true})
+	ok(law.wanted(outer_si) == 0, "in the Outer Rim nobody reports it")
+	# hunters stand down when the bounty is gone
+	law.spawn_hunters(0, [["fighter", "rust", false]])
+	law.set_wanted(0, 0)
+	_law_step()
+	ok(law.hunters_here(w) == 0 and law.bounty_on_you() == 0.0, "hunters stand down once your record is clear")
+	w.warships = []
+	# fines below prison level are paid off at a station
+	law.on_crime({"kind": "reckless", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	law.set_wanted(0, 2)
+	var cost: float = law.record_cost(0)
+	ok(is_equal_approx(cost, 150.0 + 2.0 * law.settle_fee()), "the record costs its fines plus a settlement per wanted level")
+	g.S.credits = 100.0
+	ok(not law.pay_record() and law.pay_lock() != "", "you need the credits to pay")
+	g.S.credits = 10000.0
+	ok(law.pay_record() and law.wanted(0) == 0 and law.fines(0) == 0.0 and is_equal_approx(float(g.S.credits), 10000.0 - cost), "paying fines clears your record")
+	law.set_wanted(0, 3)
+	ok(not law.pay_record(0) and law.wanted(0) == 3, "prison-level warrants can't be paid off")
+	law.set_wanted(0, 0)
+	law.on_crime({"kind": "trespass", "wi": 0, "p": Vector2.ZERO, "witnessed": true})
+	for i in range(3):
+		law.st().fines["0"].since = float(g.S.play_time) - law.FINE_GRACE - 1.0
+		_law_step()
+	ok(law.wanted(0) == law.MAX_FINE_WANTED and law.fines(0) > 0.0, "unpaid fines grow into a warrant (up to level 2)")
+	law.pay_record()
+	# caught at a station: arrest
+	law.set_wanted(0, 3)
+	g.S.player = Vector2(0, 60)
+	ok(g.fuel.at_station(), "parked at the station")
+	law.on_dock()
+	ok(law.in_prison() and is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "docking with a prison-level warrant gets you arrested")
+	# serving time: resting runs the clock faster
+	var left: float = law.sentence()
+	law.set_rest(true)
+	law.step(10.0, false)
+	ok(is_equal_approx(law.sentence(), left - 10.0 * law.REST_SPEED), "resting in your cell runs the sentence faster")
+	law.set_rest(false)
+	# a break that runs out of time: recaptured, longer sentence
+	law.st().prison.merits = law.KIT_MERITS
+	left = law.sentence()
+	ok(law.trade_kit() and law.st().prison.kit and law.sentence() > left, "merits buy a cutting charge (and stop counting)")
+	ok(law.try_escape() and law.breaking() and g.ship.border() > law.YARD_RADIUS, "the break opens the yard")
+	var guards := 0
+	for o in g.world().warships:
+		if o.get("prison_guard", false):
+			guards += 1
+	ok(guards == law.BREAK_GUARDS, "guards launch after you")
+	left = law.sentence()
+	law.st().prison.brk.t = 0.05
+	law.step(0.1, false)
+	ok(law.in_prison() and not law.breaking() and is_equal_approx(law.sentence(), left * law.RECAPTURE_MULT), "run out of time and you are recaptured with a longer sentence")
+	var guards2 := 0
+	for o in g.world().warships:
+		if o.get("prison_guard", false):
+			guards2 += 1
+	ok(guards2 == 0 and g.ship.border() == law.YARD_RADIUS, "the guards stand down and the yard closes")
+	# shot down mid-break: recaptured too
+	law.st().prison.kit = true
+	law.try_escape()
+	g.pilot.die("concord")
+	ok(law.in_prison() and not law.breaking() and not g.pilot.claim_pending(), "shot down during a break: back in the yard")
+	# serving the sentence out
+	law.st().prison.left = 0.5
+	law.step(1.0, false)
+	ok(not law.in_prison() and law.max_wanted() == 0, "serving the sentence frees you")
+	g.travel(0)
+	# surrender: a shorter sentence
+	law.set_wanted(0, 4)
+	ok(law.surrender() and law.in_prison() and is_equal_approx(law.sentence(), 4.0 * law.SENTENCE_PER_LEVEL * law.SURRENDER_CUT), "surrendering cuts the sentence by a quarter")
+	law.st().prison.left = 0.1
+	law.step(1.0, false)
+	ok(not law.in_prison(), "free again")
+	g.travel(0)
+	g.S.worlds[0].warships = []
+
+## v0.26 (#63): crafting. Blueprints drop and unlock, the bench uses
+## materials and bench time, mods apply and are capped, munitions fire,
+## meals buff, and making things costs 60-90% of buying them.
+func craft_fill(cr, b: Dictionary):
+	var m: Dictionary = cr.mats_for(b)
+	for r in m:
+		g.S.stock[int(r)] = int(m[r])
+
+func test_crafting_v26():
+	var cr = g.crafting
+	var Refit = g.ship.Refit
+	ok(cr != null and cr.bps().size() >= 30, "crafting: blueprints load from content (%d)" % cr.bps().size())
+	var kinds := {}
+	for b in cr.bps():
+		kinds[str(b.kind)] = int(kinds.get(str(b.kind), 0)) + 1
+	ok(int(kinds.get("mod", 0)) >= 18 and int(kinds.get("weapon", 0)) >= 3 and int(kinds.get("munition", 0)) >= 4 and int(kinds.get("meal", 0)) >= 4, "mods in three grades, unique weapons, munitions and meals %s" % str(kinds))
+	var starters_ok := true
+	for k in cr.data().starter:
+		starters_ok = starters_ok and cr.has(str(k))
+	ok(starters_ok and not cr.has("gun_arc9") and not cr.has("mod_rate_3"), "a new pilot starts with a few basic blueprints only")
+	# an older save gains the store with the starters
+	var old := {"credits": 1.0, "worlds": g.S.worlds}
+	g.stores.migrate(old, 9)
+	ok(old.has("crafting") and (old.crafting.bps as Dictionary).has("mun_missile") and (old.crafting.queue as Array).is_empty(), "older saves gain the crafting store")
+	# ---- blueprint drops
+	var k: String = cr.roll("vault", 3, 1.0)
+	ok(k != "" and cr.has(k) and (cr.bp(k).sources as Array).has("vault"), "a vault drops a blueprint it can carry (%s)" % k)
+	ok(not cr.pool("vault", 3).has(k), "an owned blueprint leaves the drop pool")
+	ok(cr.roll("boss", 3, 0.0) == "", "a failed roll drops nothing")
+	ok(cr.pool("derelict", 1).all(func(x): return int(cr.bp(x).tier) <= 1) and not cr.pool("derelict", 1).is_empty(), "low-tier sources give low-tier blueprints")
+	ok(cr.pool("vault", 3).any(func(x): return str(cr.bp(x).kind) == "weapon"), "vaults can hold unique weapon blueprints")
+	var mp: Array = g.goals.blueprint_pool(2)
+	ok(not mp.is_empty() and g.goals.grant_blueprint(str(mp[0]), "test") and cr.has(str(mp[0])), "Elite missions carry crafting blueprints and grant them")
+	var o := {"tier": 2}
+	var rw := {}
+	g.jobs.maybe_blueprint(o, rw)
+	ok(rw.has("blueprint") and not cr.bp(str(rw.blueprint)).is_empty(), "the mission board puts a crafting blueprint in Elite rewards")
+	var parts0 := 0
+	for i in range(g.S.stock.size()):
+		parts0 += int(g.S.stock[i])
+	cr.salvage_parts(4, 1.0)
+	var parts1 := 0
+	for i in range(g.S.stock.size()):
+		parts1 += int(g.S.stock[i])
+	ok(parts1 > parts0, "hulks and wrecks give parts for the bench")
+	# selling: basic blueprints only, at station fabricators
+	cr.st().bps.erase("mod_rate_1")
+	g.S.credits = 1000000.0
+	ok(cr.buy_lock("mod_rate_1", "workshop") != "", "blueprints are sold at station fabricators only")
+	ok(cr.buy("mod_rate_1", "station") and cr.has("mod_rate_1") and float(g.S.credits) < 1000000.0, "buy a basic blueprint at a fabricator")
+	ok(not cr.buy("gun_arc9", "station") and not cr.buy("mod_speed_3", "station"), "unique and high-grade blueprints are never sold")
+	var shop = load("res://src/stations/shop_items.gd").new(g)
+	ok(shop.stock("ordnance").any(func(it): return str(it.kind) == "fabricator") and str(shop.info({"kind": "fabricator", "key": ""}).verb) == "Use", "the Ordnance Depot has a fabricator bench")
+	# ---- ship mods
+	var hid := int(g.S.hull_id)
+	cr.st().fitted = {}
+	cr.st().queue = []
+	g.S.mods = {}
+	g.ship.compute()
+	var top0 := float(g.ship.st.top)
+	cr.unlock("mod_speed_2")
+	var b2: Dictionary = cr.bp("mod_speed_2")
+	craft_fill(cr, b2)
+	ok(cr.lock("mod_speed_2", "galley") != "", "mods aren't made at a galley")
+	ok(cr.craft("mod_speed_2", "workshop"), "craft a speed mod at the workshop")
+	var used := true
+	for r in cr.mats_for(b2):
+		used = used and int(g.S.stock[int(r)]) == 0
+	ok(used, "crafting uses the materials")
+	ok(cr.mod_mk(hid, "speed") == 0 and not cr.current_job().is_empty(), "it takes bench time")
+	cr.step(cr.craft_time(b2) + 0.5)
+	ok(cr.mod_mk(hid, "speed") == 2 and cr.current_job().is_empty(), "the mod is fitted when the job is done")
+	ok(absf(float(g.ship.st.top) / top0 - 1.04) < 0.001, "Mk II adds 4%% top speed (%.3f)" % (float(g.ship.st.top) / top0))
+	ok(cr.lock("mod_speed_1", "workshop").contains("already"), "a lower grade can't replace a better one")
+	cr.unlock("mod_speed_3")
+	craft_fill(cr, cr.bp("mod_speed_3"))
+	ok(cr.craft("mod_speed_3", "station"), "upgrade to Mk III at a station fabricator")
+	cr.step(1000.0)
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "Mk III is the best: +5%")
+	g.S.mods = {str(hid): ["thrusters"]}
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "a bought refit mod and a crafted one don't stack")
+	g.S.mods = {}
+	# slots: class S has two
+	craft_fill(cr, cr.bp("mod_mining_1"))
+	ok(cr.craft("mod_mining_1", "workshop"), "a second mod on another stat")
+	cr.step(1000.0)
+	craft_fill(cr, cr.bp("mod_rate_1"))
+	ok(cr.slots(hid) == 2 and cr.lock("mod_rate_1", "workshop").contains("slots"), "slots are limited: no third mod on a small hull")
+	ok(cr.remove_mod(hid, "mining") and cr.lock("mod_rate_1", "workshop") == "", "scrapping a mod frees its slot")
+	var dps0: float = g.ship.gun_dps(g.ship.guns(), "fighter")
+	var cap0 := int(g.ship.st.cap)
+	ok(cr.craft("mod_rate_1", "workshop"), "craft a fire-control tune")
+	cr.step(1000.0)
+	ok(absf(g.ship.gun_dps(g.ship.guns(), "fighter") / maxf(0.001, dps0) - 1.03) < 0.001, "Mk I fire rate: +3% gun output")
+	ok(int(g.ship.st.cap) == cap0, "a stat you didn't mod stays put")
+	var capped := true
+	for stat in ["rate", "speed", "turn", "regen", "cargo", "mining", "hull", "guns"]:
+		capped = capped and Refit.mult(g.S, hid, stat) <= 1.0501
+	ok(capped, "no stat goes past +5% from mods")
+	var big := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).get("cls", "")) == "L":
+			big = i
+	ok(big >= 0 and cr.slots(big) == 3 and int(cr.mats_for(cr.bp("mod_rate_1"), big).values()[0]) > int(cr.mats_for(cr.bp("mod_rate_1"), hid).values()[0]), "bigger hulls get more slots and their mods take more material")
+	g.purchases.refit.strip(hid)
+	ok(cr.fitted(hid).is_empty(), "a lost hull takes its crafted mods with it")
+	# ---- balance: crafting vs buying
+	var by_cls := {}
+	for i in range(g.db.data.HULLS.size()):
+		by_cls[str(g.db.hull(i).get("cls", "S"))] = i
+	var bad := []
+	var n_checks := 0
+	for b in cr.bps():
+		for c in by_cls:
+			var sp: float = cr.shop_price(b, int(by_cls[c]))
+			if sp <= 0.0:
+				continue
+			n_checks += 1
+			var r: float = cr.cost_ratio(b, int(by_cls[c]))
+			if r < 0.6 or r > 0.9:
+				bad.append("%s %s %.2f" % [str(b.key), c, r])
+	ok(n_checks >= 100 and bad.is_empty(), "making costs 60-90%% of buying (%d checks) %s" % [n_checks, str(bad)])
+	ok(absf(cr.shop_price(cr.bp("mod_speed_2"), hid) - g.purchases.refit.mod_price(hid)) < 0.01 and cr.shop_price(cr.bp("mun_missile")) == 2.0 * g.pilot.MISSILE_PRICE, "shop equivalents are the refit mod and missile prices")
+	ok(cr.of_kind("weapon").all(func(b): return cr.shop_price(b) == 0.0 and g.personal.WEAPONS[str(b.gun)].get("rare", false)), "unique weapons are craft-only")
+	# ---- unique weapons
+	cr.unlock("gun_caromel")
+	craft_fill(cr, cr.bp("gun_caromel"))
+	ok(cr.lock("gun_caromel", "galley") != "" and cr.craft("gun_caromel", "ship"), "craft a ricochet pistol at your ship's bench")
+	cr.step(1000.0)
+	ok(cr.owns_gun("caromel") and cr.lock("gun_caromel", "ship").contains("already"), "you get the gun, one of each")
+	ok(not g.personal.buy_gun("caromel") and not shop.stock("guns").any(func(it): return str(it.key) == "caromel"), "unique guns aren't sold")
+	# behaviours, on foot in a site
+	var gr = g.ground
+	gr.abandon()
+	var m: Dictionary = gr.offers("legal")[0]
+	m.type = "clear"
+	m.wi = int(g.S.current)
+	gr.accept(str(m.id))
+	gr.board()
+	var room = g.scenes.mode_node
+	ok(room != null and room.has_method("shoot_at"), "board a site to try the guns")
+	if room != null:
+		var e: Dictionary = room.enemies[0]
+		for en in room.enemies:
+			en.hp = 9999.0
+		g.personal.st().guns = [{"key": "arc9", "r": 0}]
+		g.personal.st().gun = 0
+		g.personal.st().fed = 0.0
+		room.player.p = e.p + Vector2(40, 0)
+		room.player.reload = 0.0
+		room.player.ammo = 8
+		room.bullets = []
+		room.player.last_shot = room.t - 5.0
+		room.shoot_at(e.p)
+		var full := float(room.bullets[0].dmg) if not room.bullets.is_empty() else 0.0
+		room.bullets = []
+		room.shoot_at(e.p)
+		var cold := float(room.bullets[0].dmg) if not room.bullets.is_empty() else 0.0
+		ok(full > 60.0 and absf(cold - 30.0) < 0.01 and int(room.bullets[0].get("pierce", 0)) == 2, "Arc-9: a charged shot hits 2.2x and slugs pierce (%.0f / %.0f)" % [full, cold])
+		for en in room.enemies:
+			en.dead = true
+		# ricochet: a round fired at a wall comes back
+		var p0: Vector2 = room.player.p
+		var dirs := [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]
+		var bounced := false
+		for d in dirs:
+			room.bullets = [{"p": p0, "v": d * room.BULLET_SPEED, "dmg": 1.0, "player": true, "life": 5.0, "col": Color.WHITE, "bounce": 2}]
+			for i in range(240):
+				room.step_bullets(1.0 / 60.0)
+				if room.bullets.is_empty() or int(room.bullets[0].bounce) < 2:
+					break
+			if not room.bullets.is_empty() and int(room.bullets[0].bounce) < 2 and (room.bullets[0].v as Vector2).dot(d) < 0.0:
+				bounced = true
+				break
+		ok(bounced, "Caromel: rounds ricochet off walls")
+		room.bullets = [{"p": p0, "v": Vector2.RIGHT * 10.0, "dmg": 9.0, "player": true, "life": 1.0, "col": Color.WHITE, "burst": 0.001, "frags": 6}]
+		room.step_bullets(1.0 / 60.0)
+		ok(room.bullets.size() == 6, "Scatterhawk: the slug bursts into six fragments")
+		var e2: Dictionary = room.enemies[0]
+		e2.dead = false
+		e2.hp = 9999.0
+		room.player.hp = 50.0
+		room.bullets = [{"p": e2.p - Vector2(20, 0), "v": Vector2.RIGHT * room.BULLET_SPEED, "dmg": 20.0, "player": true, "life": 1.0, "col": Color.WHITE, "leech": 0.15}]
+		for i in range(6):
+			room.step_bullets(1.0 / 60.0)
+		ok(float(room.player.hp) > 50.0, "Leech: hits heal you")
+		var found0 := int(cr.st().found)
+		for i in range(12):
+			room.vault_loot()
+		ok(int(cr.st().found) > found0, "vault loot includes crafting blueprints")
+		e2.boss = true
+		e2.hp = 1.0
+		room.mission.tier = 4      # a top-tier boss, so the vault rolls above can't have emptied its pool
+		var found1 := int(cr.st().found)
+		var tries := 0
+		while int(cr.st().found) == found1 and tries < 12:
+			e2.dead = false
+			e2.hp = 1.0
+			room.hurt_enemy(e2, 10.0, e2.p)
+			tries += 1
+		ok(int(cr.st().found) > found1, "bosses drop crafting blueprints")
+		room.leave()
+	gr.abandon()
+	# ---- munitions
+	var pl = g.pilot
+	pl.st().missiles = 0
+	craft_fill(cr, cr.bp("mun_missile"))
+	ok(cr.craft("mun_missile", "station"), "craft a missile pair")
+	cr.step(1000.0)
+	ok(int(pl.st().missiles) == 2, "the missiles go in your racks")
+	cr.unlock("mun_emp")
+	craft_fill(cr, cr.bp("mun_emp"))
+	cr.craft("mun_emp", "station")
+	cr.step(1000.0)
+	ok(cr.mun("emp") == 2, "craft EMP missiles")
+	cr.select_missile("emp")
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var old_ws: Array = w.get("warships", [])
+	w.warships = []
+	var foe: Dictionary = g.combat.spawn(wi, "rust", "corvette", g.S.player + Vector2(200, 0))
+	foe.sh = 80.0
+	foe.hp = 5000.0
+	g.S.facing = 0.0
+	pl.clear_missiles()
+	pl.lock_id = int(foe.id)
+	pl.lock_t = 5.0
+	ok(pl.fire_missile() and cr.mun("emp") == 1 and int(pl.st().missiles) == 2 and pl.m_kind[0] == 1, "an EMP missile fires instead of a standard one while selected")
+	for i in range(120):
+		pl.step_missiles(1.0 / 30.0)
+		if pl.m_pos.is_empty():
+			break
+	ok(float(foe.sh) <= 0.0 and float(foe.hp) < 5000.0, "the EMP knocks the shields out")
+	ok(pl.hud_line().contains("EMP"), "the HUD shows the special missile")
+	var foe2: Dictionary = g.combat.spawn(wi, "rust", "corvette", foe.p + Vector2(60, 0))
+	foe2.aggro = true
+	var bystander: Dictionary = g.combat.spawn(wi, "rust", "corvette", foe.p + Vector2(0, 60))
+	bystander.hp = 5000.0
+	foe.hp = 5000.0
+	foe2.hp = 5000.0
+	foe.sh = 0.0
+	foe2.sh = 0.0
+	cr.missile_hit(wi, foe, 2)
+	ok(float(foe.hp) < 5000.0 and float(foe2.hp) < 5000.0, "a cluster missile hits every hostile near the target")
+	ok(g.combat.foe_of_player(bystander) or float(bystander.hp) == 5000.0, "but spares ships you may not fire on")
+	cr.st().mun["ap"] = 10
+	cr.select_ammo("ap")
+	foe.sh = 0.0
+	ok(absf(cr.round_damage(wi, foe, 100.0, 1.0) - 125.0) < 0.01 and cr.mun("ap") == 9, "AP rounds hit 25% harder on bare hulls and run down")
+	foe.sh = 20.0
+	ok(absf(cr.round_damage(wi, foe, 100.0, 1.0) - 100.0) < 0.01, "but not through shields")
+	cr.st().mun["incendiary"] = 5
+	cr.select_ammo("incendiary")
+	foe.sh = 0.0
+	cr.round_damage(wi, foe, 10.0, 0.1)
+	var hp_b := float(foe.hp)
+	cr.step(1.0)
+	ok(float(foe.hp) < hp_b - 10.0, "incendiary rounds set the hull burning")
+	w.warships = old_ws
+	# ---- cooking
+	var gs: Dictionary = g.gear.st()
+	gs.pouch = {"greens": 2, "noodles": 1}
+	gs.fridge = {}
+	ok(cr.lock("meal_stirfry", "workshop") != "", "cooking needs a galley")
+	ok(cr.craft("meal_stirfry", "galley"), "cook a garden stir-fry at the galley")
+	ok(cr.food_have("greens") == 0 and cr.food_have("noodles") == 0, "it uses the greens and noodles")
+	ok(cr.lock("meal_stirfry", "galley").contains("Needs"), "no more greens, no more stir-fry")
+	cr.step(1000.0)
+	ok(int(gs.pouch.get("stirfry", 0)) == 1, "the meal goes in your pouch")
+	var hp0: float = g.personal.max_hp()
+	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() > hp0, "eating it gives its buff")
+	var F: Dictionary = g.personal.FOODS
+	var best := {"dmg": 0.0, "spd": 0.0, "cut": 0.0, "mins": 0.0}
+	for fk in F:
+		if not F[fk].get("meal", false) and float(F[fk].get("price", 0)) > 0.0:
+			for st in best:
+				best[st] = maxf(float(best[st]), float(F[fk].get(st, 0.0)))
+	ok(float(F.brawler.dmg) > float(best.dmg) and float(F.navbreakfast.spd) > float(best.spd) and float(F.habstew.cut) > float(best.cut), "meals buff more than anything bought")
+	ok(cr.of_kind("meal").all(func(b): return float(F[str(b.food)].mins) >= float(best.mins)), "and last at least as long")
+	# ---- the bench window and where it is
+	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
+	var tabs_ok := true
+	for tb in cr.TABS:
+		bench.tab = tb
+		bench.rebuild()
+		tabs_ok = tabs_ok and bench.box.get_child_count() > 4
+	ok(tabs_ok, "the bench window has its five tabs")
+	bench.free()
+	g.S.hull_owned = [0]
+	g.S.hull_id = 0
+	g.home.dev_full()
+	var hb = enter_home_base()
+	var spots := {}
+	if hb != null:
+		for sk in ["craft", "galley"]:
+			for s2 in hb.stations:
+				if str(s2.kind) == sk:
+					hb.near = s2
+					hb.interact()
+					spots[sk] = hb.modal != null and str(hb.modal.get("ctx")) == ("workshop" if sk == "craft" else "galley")
+					if hb.modal != null:
+						hb.modal.close()
+						hb.modal = null
+					break
+	ok(spots.get("craft", false) and spots.get("galley", false), "the home workshop has the bench and the garden a galley")
+	leave_home_base()
+
+## Run the event director for `secs` seconds of flight.
+func _tev_run(secs: float, dt := 0.25):
+	var n := int(secs / dt)
+	for i in range(n):
+		g.travel_events.step(dt)
+
+## Queue an event at the current planet and fly clear of the station so it
+## starts. Returns the event.
+func _tev_start(kind: String) -> Dictionary:
+	var te = g.travel_events
+	te.ev = {}
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	te.queue(kind, int(g.S.current))
+	_tev_run(te.START_DELAY + 0.5)
+	return te.ev
+
+func _tev_wrecks(w: Dictionary) -> int:
+	var n := 0
+	for x in w.get("wrecks", []):
+		if x.get("tev", false):
+			n += 1
+	return n
+
+func _tev_kill(te):
+	var w: Dictionary = g.world()
+	for o in te.pirates_left():
+		g.combat.destroy(int(g.S.current), o)
+	ok(te.pirates_left().is_empty() and not w.is_empty(), "the raiders are down")
+
+func test_travel_events():
+	var te = g.travel_events
+	var u = g.universe
+	# --- the table by security level
+	for sec in ["core", "frontier", "outer"]:
+		var sum := 0.0
+		for k in te.KINDS:
+			sum += te.share(sec, k)
+		ok(absf(sum - 1.0) < 0.001, "%s event weights add up" % sec)
+	ok(te.share("core", "distress") + te.share("core", "derelict") >= 0.75, "Core space mostly rolls distress calls and derelicts")
+	ok(te.share("core", "ambush") < te.share("frontier", "ambush") and te.share("frontier", "ambush") < te.share("outer", "ambush"), "ambushes get more common away from the Core")
+	ok(te.share("outer", "ambush") + te.share("outer", "storm") >= 0.6 and te.share("outer", "storm") > te.share("core", "storm") * 4.0, "the Outer Rim brings ambushes and meteor storms")
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var counts := {}
+	for i in range(4000):
+		var k: String = te.pick("outer", r.randf())
+		counts[k] = int(counts.get(k, 0)) + 1
+	var close := true
+	for k in te.KINDS:
+		if absf(float(counts.get(k, 0)) / 4000.0 - te.share("outer", k)) > 0.03:
+			close = false
+	ok(close, "rolls follow the table (%s)" % str(counts))
+	# --- rate limits over many trips
+	g.S.play_time = 5000.0
+	g.guided.st().step = "done"
+	g.S[te.store_key] = te.store_default()
+	te.ev = {}
+	var fired := 0
+	var last_i := -100
+	var min_gap := 1000
+	for i in range(1000):
+		if te.roll_trip("outer", "jump") != "":
+			fired += 1
+			min_gap = mini(min_gap, i - last_i)
+			last_i = i
+	ok(fired > 20 and float(fired) / 1000.0 <= 0.25, "events fire on a small share of Outer Rim jumps (%d of 1000)" % fired)
+	ok(min_gap >= te.MIN_TRIPS and min_gap * te.TRIP_CREDIT.jump >= te.COOLDOWN, "events never come closer than the cooldown (%d trips apart)" % min_gap)
+	g.S[te.store_key] = te.store_default()
+	var core_fired := 0
+	for i in range(1000):
+		if te.roll_trip("core", "lightspeed") != "":
+			core_fired += 1
+	ok(core_fired > 0 and core_fired < fired, "short Core hops roll fewer events (%d)" % core_fired)
+	g.S[te.store_key] = te.store_default()
+	te.queue("distress", int(g.S.current))
+	var blocked := 0
+	for i in range(200):
+		if te.roll_trip("outer", "jump") != "":
+			blocked += 1
+	ok(blocked == 0 and te.lock() == "event in progress", "only one event at a time")
+	te.ev = {}
+	g.S[te.store_key] = te.store_default()
+	g.S.play_time = 100.0
+	var early := 0
+	for i in range(200):
+		if te.roll_trip("outer", "jump") != "":
+			early += 1
+	g.S.play_time = 1000.0
+	g.guided.st().step = "fly"
+	for i in range(200):
+		if te.roll_trip("outer", "jump") != "":
+			early += 1
+	ok(early == 0, "no events in a new game's first minutes or during the tutorial")
+	g.S.play_time = 5000.0
+	g.guided.st().step = "done"
+	# --- never while docked
+	g.S[te.store_key] = te.store_default()
+	var wi := int(g.S.current)
+	var w: Dictionary = g.world()
+	w.warships = []
+	g.S.player = Vector2.ZERO
+	g.S.velocity = Vector2.ZERO
+	ok(g.fuel.at_station(), "the test ship sits in the dock zone")
+	te.queue("ambush", wi)
+	var clock0 := float(te.st().clock)
+	_tev_run(60.0, 0.5)
+	ok(not te.active() and w.warships.is_empty(), "a rolled event waits while you are docked")
+	ok(float(te.st().clock) == clock0, "docked time doesn't count towards the cooldown")
+	g.S.player = Vector2(2000, 0)
+	_tev_run(te.START_DELAY + 0.5)
+	ok(te.active() and te.pirates_left().size() == te.group_size(te.ev.sec), "the interdiction starts once you are clear of the station")
+	g.S.player = Vector2.ZERO
+	te.step(0.1)
+	ok(not te.active() and te.last_result.outcome == "docked" and w.warships.is_empty(), "docking ends the event and clears its raiders")
+	# --- pirate ambush: fight for the bounty
+	g.S.hull_id = 0
+	g.S.flag_hp = g.combat.flag_max()
+	var ev: Dictionary = _tev_start("ambush")
+	var sec: String = ev.sec
+	ok(te.prompt().yes == "Fight" and te.prompt().no == "Escape" and float(te.prompt().left) > 0.0, "the interdiction asks: fight or escape")
+	var pn = g.get_node_or_null("EventPrompt")
+	ok(pn != null, "the HUD has a travel event card")
+	if pn != null:
+		pn._process(0.0)
+		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).begins_with("Fight") and str(pn.title.text) == "INTERDICTED", "the card shows the interdiction with its choices")
+		pn._answer(true)
+		pn._process(0.0)
+		ok(pn.card.visible and not pn.row.visible and str(pn.body.text).contains("raiders left"), "once answered the card tracks the fight")
+	else:
+		te.answer(true)
+	_tev_kill(te)
+	var c0 := float(g.S.credits)
+	te.step(0.1)
+	var bounty: float = roundf(g.pilot.site_bounty(sec) * te.BOUNTY_SHARE)
+	ok(te.last_result.outcome == "won" and is_equal_approx(float(g.S.credits) - c0, bounty), "clearing the ambush pays the bounty (%s CR)" % g.fmt(bounty))
+	if pn != null:
+		pn._process(0.0)
+		ok(not pn.card.visible, "the card closes when the event ends")
+	# escape: success burns drive fuel and drops the raiders
+	_tev_start("ambush")
+	var drive0: float = u.drive()
+	ok(te.try_escape(0.0) and te.last_result.outcome == "escaped" and w.warships.is_empty(), "a good spool slips the interdiction")
+	ok(is_equal_approx(drive0 - u.drive(), te.ESCAPE_FUEL), "the emergency spool burns drive fuel")
+	# escape: failure costs hull and the fight is on
+	_tev_start("ambush")
+	g.S.flag_hp = g.combat.flag_max()
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	var hp0: float = g.combat.flag_hp()
+	ok(not te.try_escape(0.99) and te.active() and g.combat.flag_hp() < hp0, "a failed spool lets the raiders strike first")
+	te.finish("left", 0.0, "test")
+	ok(w.warships.is_empty(), "an abandoned ambush takes its raiders with it")
+	# group size and escape odds
+	ok(te.group_size("core") < te.group_size("outer"), "ambush groups grow away from the Core")
+	g.S.hull_id = _hull("worldbreaker")
+	var big: int = te.group_size("outer")
+	var slow: float = te.escape_chance("outer")
+	g.S.hull_id = _hull("ghostrunner")
+	var sneaky: float = te.escape_chance("outer")
+	g.S.hull_id = 0
+	ok(big > te.group_size("outer"), "a higher-rank ship draws a bigger group (%d)" % big)
+	ok(sneaky > slow + 0.2, "fast stealthy hulls escape more often (%d%% vs %d%%)" % [int(sneaky * 100.0), int(slow * 100.0)])
+	# --- distress call: a real stranded pilot
+	g.S.flag_hp = g.combat.flag_max()
+	ev = _tev_start("distress")
+	ev.trap = false
+	ok(te.prompt().yes == "Answer" and g.travel_events.answer(true) and g.waypoint != null, "answering a beacon marks it")
+	var conc0: float = g.factions.standing("concord")
+	g.S.player = ev.p
+	te.step(0.1)
+	var calls: Array = g.roles.rescues()
+	ok(te.last_result.outcome == "rescue" and calls.size() == 1 and g.factions.standing("concord") > conc0, "a real call becomes a rescue and earns Concord standing")
+	if calls.size() == 1:
+		var rc: Dictionary = calls[0]
+		g.S.player = rc.p
+		g.S.velocity = Vector2.ZERO
+		g.roles.tick = 1.0
+		g.roles.step(0.1, false)
+		g.S.player = Vector2(0, 60)
+		c0 = float(g.S.credits)
+		g.roles.tick = 1.0
+		g.roles.step(0.1, true)
+		ok(rc.aboard and is_equal_approx(float(g.S.credits) - c0, float(rc.pay)) and float(rc.pay) == g.roles.rescue_pay(wi, int(rc.n)), "delivering the survivors pays the rescue rate")
+	# --- distress call: a pirate trap
+	ev = _tev_start("distress")
+	ev.trap = true
+	te.answer(true)
+	g.S.player = ev.p
+	te.step(0.1)
+	ok(str(te.ev.get("stage", "")) == "fight" and not te.pirates_left().is_empty(), "a trap beacon springs raiders on you")
+	_tev_kill(te)
+	c0 = float(g.S.credits)
+	te.step(0.1)
+	ok(te.last_result.outcome == "won" and float(g.S.credits) > c0, "beating the trap still pays the bounty")
+	# ignoring a beacon
+	_tev_start("distress")
+	ok(te.answer(false) and te.last_result.outcome == "ignored" and not te.active(), "a beacon can be ignored")
+	# the prompt times out on its own
+	_tev_start("derelict")
+	_tev_run(te.PROMPT_TIME + 1.0, 0.5)
+	ok(te.last_result.outcome == "ignored" and _tev_wrecks(w) == 0, "an unanswered derelict drifts past")
+	# --- drifting derelict
+	g.S.hull_id = _hull("scrapjaw")
+	ev = _tev_start("derelict")
+	ev.hazard = false
+	te.answer(true)
+	var x: Dictionary = ev.wreck
+	ok(w.wrecks.has(x), "the derelict is a wreck you can strip")
+	g.S.player = x.p
+	c0 = float(g.S.credits)
+	var rack0: int = 0
+	for k in g.salvage.st().rack:
+		rack0 += int(g.salvage.st().rack[k])
+	g.combat.step_wrecks(wi, 0.1)
+	te.step(0.1)
+	var rack1: int = 0
+	for k in g.salvage.st().rack:
+		rack1 += int(g.salvage.st().rack[k])
+	ok(te.last_result.outcome == "salvaged" and float(g.S.credits) > c0 and rack1 == rack0 + 1, "stripping the derelict pays out and racks a component")
+	# a hazard on a derelict
+	g.S.flag_hp = g.combat.flag_max()
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	ev = _tev_start("derelict")
+	ev.hazard = true
+	te.answer(true)
+	hp0 = g.combat.flag_hp()
+	g.S.player = (ev.p as Vector2) + Vector2(150, 0)
+	te.step(0.1)
+	var turret := false
+	for o in w.warships:
+		if o.get("tev", false) and str(o.cls) == "pdturret":
+			turret = true
+	ok(ev.get("sprung", false) and (turret or g.combat.flag_hp() < hp0), "a derelict hazard bites (%s)" % ("turret" if turret else "reactor"))
+	te.finish("left", 0.0, "test")
+	ok(_tev_wrecks(w) == 0 and w.warships.is_empty(), "leaving a derelict clears its wreck and turret")
+	g.S.hull_id = 0
+	# --- meteor storm
+	g.S.flag_hp = g.combat.flag_max()
+	var rocks0: int = w.rocks.size()
+	ev = _tev_start("storm")
+	g.S.player = ev.p
+	ok(te.scan_blocked() and g.explore.ping() == -1, "the storm blocks the scanner ping")
+	te.answer(true)
+	te.ev.sec = "outer"
+	var hits := 0
+	for i in range(int(te.EVENT_MAX.storm / 0.25) + 8):
+		g.S.flag_hp = g.combat.flag_max()
+		g.S.relaunch = 0.0
+		te.step(0.25)
+		if te.ev.is_empty():
+			break
+		hits = int(te.ev.get("hits", 0))
+	var rich := 0
+	for rk in w.rocks:
+		if rk.get("tev_ore", false) and rk.rare:
+			rich += 1
+	ok(hits > 0, "the storm hits ships inside it (%d strikes)" % hits)
+	ok(te.last_result.outcome == "passed" and rich >= te.STORM_ROCKS.x and w.rocks.size() == rocks0 + rich, "the storm leaves rich ore rocks behind (%d)" % rich)
+	ok(not te.scan_blocked(), "the scanner works again once the storm passes")
+	# --- save-safe
+	_tev_start("ambush")
+	ok(not w.warships.is_empty(), "an ambush is in progress")
+	var saved: Dictionary = g.S.duplicate(true)
+	te.store_migrate(saved, 10)
+	var left := 0
+	for o in saved.worlds[wi].get("warships", []):
+		if o.get("tev", false):
+			left += 1
+	ok(left == 0, "loading a save clears an event's raiders")
+	var st_saved: Dictionary = saved[te.store_key]
+	ok(st_saved.has("clock") and st_saved.has("last") and st_saved.has("since"), "the director's cooldown is saved")
+	var live: Dictionary = g.S
+	g.S = saved
+	ok(not te.active(), "a loaded game has no half-run event")
+	g.S = live
+	te.ev = {}
+	w.warships = []
+	# the old arrival ambush is now the director's job
+	g.pilot.ambush_t = -1.0
+	for i in range(30):
+		g.bus.emit_event("location_entered", {"wi": wi, "site": "", "how": "jump"})
+	ok(g.pilot.ambush_t < 0.0, "arrival ambushes come only from the event director")
+	ok(te.career_lines().size() == 2, "the pilot record lists travel events")
+
+## Controller support and rebinding (v0.26, #104): every action has keyboard
+## and pad defaults, the keyboard defaults are the keys from before v0.26,
+## rebinding persists in the settings and clashes are caught, prompts follow
+## the device in use, and simulated pad input flies the ship, walks the
+## character and drives a menu.
+func test_controls_v26():
+	var c = g.controls
+	ok(c != null and c.defs.size() >= 60, "g.controls lists every action (%d)" % c.defs.size())
+	var saved: Dictionary = g.settings.duplicate(true)
+	if g.wristlink.is_open():
+		g.wristlink.close()
+	c.reset_all()
+	c.set_device("kb")
+	# every action: a key and a pad binding, or a named stand-in on that device
+	var bad: Array = []
+	for d in c.defs:
+		for dev in ["kb", "pad"]:
+			var via := str(d.via.get(dev, ""))
+			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim"] or c.by_id.has(via)
+			if not covered:
+				bad.append("%s/%s" % [d.id, dev])
+	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))
+	var core := ["move_up", "move_down", "move_left", "move_right", "aim_up", "aim_down", "aim_left", "aim_right", "mine", "boost", "missile", "flares", "ping", "unload", "autopilot",
+		"interact", "wristlink", "fire", "ads", "reload", "roll", "launch", "menu", "win_galaxy", "quick_menu", "decor_place", "decor_done"]
+	var nopad: Array = []
+	for a in core:
+		if c.defaults(a, "pad").is_empty() or InputMap.action_get_events(a).filter(func(e): return e is InputEventJoypadButton or e is InputEventJoypadMotion).is_empty():
+			nopad.append(a)
+	ok(nopad.is_empty(), "flying, fighting, walking and menus all have pad buttons %s" % str(nopad))
+	# the keys from before v0.26 (game.gd ACTIONS and the scenes' own keys)
+	var old := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
+		"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
+		"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_industry": [KEY_I],
+		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G, KEY_M], "win_factions": [KEY_H], "win_military": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "win_racing": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "command": [KEY_E], "wristlink": [KEY_TAB],
+		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
+		"interact": [KEY_E, KEY_ENTER], "interact_alt": [KEY_SPACE], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
+		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE], "race_again": [KEY_R],
+		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
+	var diff: Array = []
+	for a in old:
+		if c.defaults(a, "kb") != c.norm(old[a], false):
+			diff.append(a)
+		for k in old[a]:
+			if k is int:
+				var found := false
+				for e in InputMap.action_get_events(a):
+					if e is InputEventKey and e.physical_keycode == k:
+						found = true
+				if not found:
+					diff.append(a + " (InputMap)")
+	ok(diff.is_empty(), "keyboard defaults are exactly the old keys %s" % str(diff))
+	ok(c.all_conflicts("kb").is_empty() and c.all_conflicts("pad").is_empty(), "the defaults never clash %s %s" % [str(c.all_conflicts("kb")), str(c.all_conflicts("pad"))])
+	# rebinding, clashes and persistence
+	ok(c.set_binding("ping", "kb", [KEY_F12]).is_empty() and c.bindings("ping", "kb") == ["k%d" % KEY_F12], "a key rebinds")
+	var has_f12 := false
+	for e in InputMap.action_get_events("ping"):
+		if e is InputEventKey and e.physical_keycode == KEY_F12:
+			has_f12 = true
+	ok(has_f12, "the InputMap follows the new key")
+	ok("mine" in c.set_binding("ping", "kb", [KEY_SPACE]), "binding Space to the scanner warns it clashes with mining")
+	ok(not c.conflicts("roll", "kb").has("ping"), "but not with the on-foot roll (never live at the same time)")
+	ok("interact" in c.set_binding("wristlink", "pad", [JOY_BUTTON_A]), "pad clashes are caught too")
+	c.set_binding("wristlink", "pad", [JOY_BUTTON_Y])
+	c.set_binding("ping", "kb", [KEY_F12])
+	c.set_binding("boost", "pad", ["a5+"])
+	var path := "user://test_controls.cfg"
+	g.saver.save_settings(path)
+	var back: Dictionary = g.saver.load_settings(path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	ok(c.norm(back.binds.get("ping", []), false) == ["k%d" % KEY_F12] and c.norm(back.pad_binds.get("boost", []), true) == ["a5+"], "bindings save to the settings file and load back")
+	var live: Dictionary = g.settings
+	g.settings = back
+	c.reset_all()
+	g.settings = g.saver.load_settings("user://none.cfg")
+	g.settings.binds = {"ping": [KEY_F12]}
+	g.settings.pad_binds = {"boost": ["a5+"]}
+	c.apply()
+	ok(c.bindings("ping", "kb") == ["k%d" % KEY_F12] and c.label("boost", "pad") == "RT", "loaded at start-up they apply again")
+	g.settings.binds = {"boost": KEY_CTRL}
+	ok(c.bindings("boost", "kb") == ["k%d" % KEY_CTRL], "pre-v0.26 single-key binds still load")
+	g.settings = live
+	c.reset_all()
+	ok(not c.customised("ping", "kb") and not c.customised("boost", "pad"), "reset puts every default back")
+	# rebinding through the capture flow (Settings > Controls)
+	c.begin_capture("ping", "pad")
+	c.capture_t -= 1.0
+	var yb := InputEventJoypadButton.new()
+	yb.button_index = JOY_BUTTON_RIGHT_STICK
+	yb.pressed = true
+	c._capture(yb)
+	ok(str(g.ui.capture) == "" and c.bindings("ping", "pad") == ["b%d" % JOY_BUTTON_RIGHT_STICK], "pressing a pad button while capturing binds it")
+	c.reset("ping")
+	# prompts follow the device
+	c.set_device("kb")
+	ok(c.prompt("interact") == "[E]" and c.prompt("mine") == "[Space]" and c.label("move") == "WASD", "keyboard prompts: [E], [Space], WASD")
+	c.set_device("pad")
+	ok(c.prompt("interact") == "[A]" and c.prompt("mine") == "[RT]" and c.prompt("missile") == "[LB]" and c.label("move") == "LS", "pad prompts: [A], [RT], [LB], LS")
+	ok(c.fill("{interact} Take the pilot seat") == "[A] Take the pilot seat" and c.hotkey("win_craft") == "", "fill() writes prompts into hints")
+	g.settings.prompts = "kb"
+	ok(c.prompt("interact") == "[E]", "Settings can pin keyboard prompts")
+	g.settings.prompts = "auto"
+	c.set_binding("interact", "kb", [KEY_F])
+	ok(c.prompt("interact", "kb") == "[F]", "prompts follow a rebind")
+	c.reset("interact")
+	# pad events: axis edges and contexts
+	var rt := InputEventJoypadMotion.new()
+	rt.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt.axis_value = 1.0
+	c._input(rt)
+	ok(c.hit(rt, "mine"), "pulling RT fires once as it crosses the deadzone")
+	var rt2 := InputEventJoypadMotion.new()
+	rt2.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt2.axis_value = 0.9
+	c._input(rt2)
+	ok(not c.hit(rt2, "mine"), "and not again while held")
+	var rt0 := InputEventJoypadMotion.new()
+	rt0.axis = JOY_AXIS_TRIGGER_RIGHT
+	rt0.axis_value = 0.0
+	c._input(rt0)
+	var yy := InputEventJoypadButton.new()
+	yy.button_index = JOY_BUTTON_Y
+	yy.pressed = true
+	ok(c.hit(yy, "ping") and not c.hit(yy, "wristlink"), "in flight Y scans; the Wristlink's Y is for on foot")
+	# the left stick flies the ship
+	g.travel(0)
+	g.S.velocity = Vector2.ZERO
+	var ls := InputEventJoypadMotion.new()
+	ls.axis = JOY_AXIS_LEFT_X
+	ls.axis_value = 1.0
+	Input.parse_input_event(ls)
+	Input.flush_buffered_events()
+	ok(c.device == "pad" and c.move_vector().x > 0.9, "the left stick reads as movement (%s)" % str(c.move_vector()))
+	for i in range(10):
+		g.input_dir = c.move_vector()
+		g.sim_step(0.05)
+	ok(float(g.S.velocity.x) > 5.0, "a pushed stick thrusts the ship (vx %.1f)" % float(g.S.velocity.x))
+	g.settings.deadzone = 0.95
+	c.apply()
+	var half := InputEventJoypadMotion.new()
+	half.axis = JOY_AXIS_LEFT_X
+	half.axis_value = 0.6
+	Input.parse_input_event(half)
+	Input.flush_buffered_events()
+	ok(c.move_vector().length() < 0.01, "the deadzone setting swallows a small push")
+	g.settings.deadzone = 0.2
+	g.settings.pad_sens = 2.0
+	c.apply()
+	Input.parse_input_event(half)
+	Input.flush_buffered_events()
+	ok(c.move_vector().x > 0.95, "high sensitivity gives full thrust from half a push")
+	g.settings.pad_sens = 1.0
+	var rs := InputEventJoypadMotion.new()
+	rs.axis = JOY_AXIS_RIGHT_Y
+	rs.axis_value = -1.0
+	Input.parse_input_event(rs)
+	Input.flush_buffered_events()
+	var ap = c.flight_aim_point()
+	ok(ap != null and (ap as Vector2).y < float(g.S.player.y) - 100.0, "the right stick aims ahead of the ship")
+	rs.axis_value = 0.0
+	Input.parse_input_event(rs)
+	# a menu: focus, d-pad steps, bumpers and B
+	g.ui.settings_page = "controls"
+	g.ui.open("settings")
+	ok(c.active_surface() == g.ui.win and c.ui_captures(yy), "with a window open the pad drives the menu")
+	ok(c.move_vector() == Vector2.ZERO, "and the stick stops flying the ship")
+	c._process(0.016)
+	var fo: Control = g.ui.get_viewport().gui_get_focus_owner()
+	ok(fo != null and g.ui.win.is_ancestor_of(fo), "a button in the window takes focus")
+	var first := fo
+	c._nav(Vector2i(0, 1))
+	c._nav(Vector2i(0, 1))
+	fo = g.ui.get_viewport().gui_get_focus_owner()
+	ok(fo != null and fo != first and g.ui.win.is_ancestor_of(fo), "the d-pad moves the focus to another button")
+	ok(c.focusables(g.ui.win).size() > 40, "every binding on the Controls page can be reached (%d)" % c.focusables(g.ui.win).size())
+	c.cycle_tab(1)
+	ok(g.ui.settings_page == "game", "RB flips to the next settings page")
+	var bb := InputEventJoypadButton.new()
+	bb.button_index = JOY_BUTTON_B
+	bb.pressed = true
+	c._pad_menu_button(bb)
+	ok(not g.ui.win.visible, "B closes the window")
+	c.open_quick()
+	c._process(0.016)
+	fo = g.ui.get_viewport().gui_get_focus_owner()
+	ok(g.ui.modal.visible and fo != null and g.ui.modal.is_ancestor_of(fo) and c.quick_entries().size() > 15, "the quick menu opens with focus on its first command")
+	c._pad_menu_button(bb)
+	ok(not g.ui.modal.visible, "B closes it")
+	# on foot: the stick walks the character
+	ls.axis_value = 0.0
+	Input.parse_input_event(ls)
+	Input.flush_buffered_events()
+	var room = enter_home_base()
+	var p0: Vector2 = room.player.p
+	var up := InputEventJoypadMotion.new()
+	up.axis = JOY_AXIS_LEFT_Y
+	up.axis_value = 1.0
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	for i in range(10):
+		room.walk(0.05)
+	ok((room.player.p as Vector2).distance_to(p0) > 5.0, "on foot the left stick walks you (%.1f px)" % (room.player.p as Vector2).distance_to(p0))
+	var aa := InputEventJoypadButton.new()
+	aa.button_index = JOY_BUTTON_A
+	aa.pressed = true
+	ok(c.hit(aa, "interact") and not c.hit(aa, "autopilot"), "on foot A interacts (not the flight autopilot)")
+	up.axis_value = 0.0
+	Input.parse_input_event(up)
+	Input.flush_buffered_events()
+	leave_home_base()
+	c.set_device("kb")
+	g.settings = saved
+	c.apply()

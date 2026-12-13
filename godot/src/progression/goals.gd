@@ -72,9 +72,15 @@ func corp_level() -> Dictionary:
 	return {"level": int(c.level), "frac": clampf(float(c.xp) / need, 0.0, 1.0), "xp": float(c.xp), "next": need}
 
 ## What the next level pays: credits, research and a blueprint every 4 levels.
+## v0.26: once you own a bought ship, never less than LEVEL_MINUTES of play
+## at your rank (payscale.gd), so a level-up still matters as pay rises.
+const LEVEL_MINUTES := 1.5
+
 func level_reward(level: int) -> Dictionary:
 	var need := xp_need(level)
-	return {"credits": roundf(need * 1.2 / 10.0) * 10.0, "rp": roundf(need * 0.15), "bp": 1 if level % 4 == 0 else 0}
+	var rk: int = g.pay.rank() if g.get("pay") != null else 0
+	var floor_cr: float = g.pay.rate(rk) * LEVEL_MINUTES if rk > 0 else 0.0
+	return {"credits": roundf(maxf(need * 1.2, floor_cr) / 10.0) * 10.0, "rp": roundf(need * 0.15), "bp": 1 if level % 4 == 0 else 0}
 
 func reward_text(r: Dictionary) -> String:
 	var parts: Array = ["+" + g.fmt(float(r.credits)) + " CR", "+" + str(int(r.rp)) + " RP"]
@@ -825,3 +831,17 @@ func check_tiers():
 		add_xp(100.0 * t)
 		if g.audio:
 			g.audio.play("discover_big", Vector2.ZERO)
+
+# ------------------------------------------- crafting blueprints (v0.26)
+## Mission rewards (jobs.maybe_blueprint, economy.complete): crafting
+## blueprints a Priority/Elite mission can carry, and granting one.
+func blueprint_pool(tier: int) -> Array:
+	return g.crafting.mission_pool(tier) if g.get("crafting") != null else []
+
+func grant_blueprint(key: String, why := "") -> bool:
+	if g.get("crafting") == null:
+		return false
+	if g.crafting.unlock(key, why):
+		return true
+	# already owned by the time the mission paid out: another from the pool
+	return g.crafting.roll("mission", 3, 1.0) != ""

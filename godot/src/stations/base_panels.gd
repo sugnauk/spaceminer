@@ -86,6 +86,7 @@ class Hud extends Control:
 		info.text = "%s CR" % g.fmt(float(g.S.credits))
 		sub.text = "%s  ·  %s theme  ·  %d deliveries on the way" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size()]
 		hint.position = Vector2(18, vs.y - 28)
+		hint.text = g.controls.fill("{move} walk   ·   {interact} use   ·   {wristlink} wristlink   ·   lift in the command hub goes down to your hangar")
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
@@ -97,7 +98,7 @@ class Hud extends Control:
 		var n = room.near
 		card.visible = n != null and room.modal == null
 		if card.visible:
-			card_lbl.text = "[E]  " + str(n.label)
+			card_lbl.text = g.controls.prompt("interact") + "  " + str(n.label)
 			card.reset_size()
 			var at: Vector2 = room.to_screen(n.p, 40.0)
 			card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 8.0)).round()
@@ -379,7 +380,7 @@ class Storage extends CharPanels.Base:
 		clear()
 		var hm = g.home
 		heading("STORAGE", "Deliveries from any station land here (guns and armour go to the armoury).")
-		box.add_child(g.ui.btn("Shops deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF  (B at a shop display)"), func():
+		box.add_child(g.ui.btn("Shops deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF  (%s at a shop display)" % g.controls.prompt("deliver")), func():
 			hm.toggle_deliver()
 			rebuild()))
 		box.add_child(g.ui.lbl("ON THE WAY", 8, accent().lightened(0.4)))

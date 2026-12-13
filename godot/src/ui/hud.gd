@@ -19,7 +19,7 @@ func hud_card() -> PanelContainer:
 
 ## Neon HUD. Each zone has one job: pilot card (your ship, top-left),
 ## tracker (pinned goals), location (top-centre), ledger and minimap
-## (top-right), alerts (bottom-right), tutorial / context line and the
+## (top-right), alerts (bottom-right), context line and the
 ## event log (bottom), and the command bar of hubs (bottom-centre).
 
 
@@ -163,24 +163,6 @@ func build_hud():
 	ui.notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.notes.add_theme_constant_override("separation", 3)
 	ui.root.add_child(ui.notes)
-	# tutorial objective card above the command bar
-	ui.tut_card = PanelContainer.new()
-	ui.tut_card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_ACC, 14.0))
-	ui.tut_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	ui.tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	ui.tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	ui.tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tvb := VBoxContainer.new()
-	tvb.add_theme_constant_override("separation", 1)
-	ui.tut_card.add_child(tvb)
-	ui.tut_head = ui.lbl("", 8, ui.C_ACC)
-	ui.tut_head.add_theme_font_override("font", ui.ui_caps)
-	ui.tut_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tvb.add_child(ui.tut_head)
-	ui.tut = ui.lbl("", 16, Color.WHITE)
-	ui.tut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tvb.add_child(ui.tut)
-	ui.root.add_child(ui.tut_card)
 	# alerts: hazard-striped cards, bottom-right
 	ui.alerts = VBoxContainer.new()
 	ui.alerts.anchor_left = 1.0
@@ -254,8 +236,20 @@ func build_hud():
 	ui.prison_lbl = ui.lbl("", 8, ui.C_TEXT)
 	ui.prison_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.prison_box.add_child(ui.prison_lbl)
-	ui.prison_btn = ui.btn("Attempt escape", func(): g.law.try_escape(), false, "", 8)
-	ui.prison_box.add_child(ui.prison_btn)
+	ui.prison_btn = ui.btn("Break out", func(): g.law.try_escape(), false, "Blow the yard fence with your cutting charge and fly for the marked exit before the guards stop you. Caught: a longer sentence.", 8)
+	# v0.26: rest in your cell (time runs faster) or trade merits for a charge
+	var prow := HBoxContainer.new()
+	prow.alignment = BoxContainer.ALIGNMENT_CENTER
+	var rest_b: Button = ui.btn("Rest in cell", func(): g.law.set_rest(not bool(g.law.st().prison.get("rest", false))), false,
+		"Sit out your time: the sentence runs %d times faster, but you earn no merits." % int(g.law.REST_SPEED), 8)
+	var kit_b: Button = ui.btn("Trade %d merits for a charge" % g.law.KIT_MERITS, func(): g.law.trade_kit(), false,
+		"Another inmate sells you a cutting charge. The merits stop counting toward your release.", 8)
+	prow.add_child(rest_b)
+	prow.add_child(kit_b)
+	prow.add_child(ui.prison_btn)
+	ui.prison_box.add_child(prow)
+	ui.prison_box.set_meta("rest", rest_b)
+	ui.prison_box.set_meta("kit", kit_b)
 	ui.root.add_child(ui.prison_box)
 	ui.prison_box.hide()
 	# Outer Rim black market (docked)
@@ -328,7 +322,39 @@ func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
 	k.position = Vector2(-4 - 8.0 * key.length(), 1)
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(k)
+	b.set_meta("key_lbl", k)
+	b.set_meta("key_tip", text)
+	if HUB_ACTIONS.has(id):
+		b.set_meta("action", HUB_ACTIONS[id])
 	return b
+
+## The action each command bar button's key chip shows (controls.gd).
+const HUB_ACTIONS := {"ship": "win_upgrades", "fleet": "win_fleet", "industry": "win_industry", "research": "win_research",
+	"factions": "win_factions", "galaxy": "win_galaxy", "exchange": "win_market", "menu": "menu"}
+
+## Key chips on the command bar follow the bindings and the device in use:
+## keyboard keys, or on a pad only the buttons it has (Start, Back).
+func refresh_key_chips():
+	if g.get("controls") == null:
+		return
+	if ui.dock == null or ui.dock.get_child_count() == 0:
+		return
+	var pad: bool = g.controls.shown_device() == "pad"
+	for c in ui.dock.get_child(0).get_children():
+		if c is Button:
+			_key_chip(c, pad)
+
+func _key_chip(b: Button, pad: bool):
+	if b == null or not b.has_meta("action") or not b.has_meta("key_lbl"):
+		return
+	var a := str(b.get_meta("action"))
+	var k: Label = b.get_meta("key_lbl")
+	var key: String = g.controls.label(a, "pad" if pad else "kb")
+	if pad and g.controls.bindings(a, "pad").is_empty():
+		key = ""
+	k.text = key
+	k.position = Vector2(-4 - 8.0 * key.length(), 1)
+	b.tooltip_text = str(b.get_meta("key_tip")) + ("  [" + key + "]" if key != "" else "")
 
 ## Show the alert cards: raids, the Vharr offensive, fuel and debt.
 
@@ -343,7 +369,7 @@ func update_alerts():
 		list.append([ui.C_BAD, "\n".join(fails)])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
-		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet [N]" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t)))]])
+		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet %s" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("win_fleet")]])
 	var eg = g.get("endgame")
 	if eg != null:
 		var a: Dictionary = eg.state().arc
@@ -351,9 +377,9 @@ func update_alerts():
 			list.append([ui.C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	if low and not g.fuel.stranded():
-		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n[R] return now"])
+		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
 	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
-		list.append([ui.C_ACC, "FUEL %d%%  •  [R] return to refuel" % int(g.fuel.frac() * 100.0)])
+		list.append([ui.C_ACC, "FUEL %d%%  •  %s return to refuel" % [int(g.fuel.frac() * 100.0), g.controls.prompt("return")]])
 	if float(S.credits) < 0.0:
 		list.append([ui.C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
 	for i in range(ui.alert_cards.size()):
@@ -413,7 +439,7 @@ func update_tracker():
 	ui.tracker.visible = not rows.is_empty() and not g.touch
 
 ## On the small touch layout the status panel fills the top-left, so the
-## planet title and tutorial line centre on the free space beside it.
+## planet title centres on the free space beside it.
 
 
 func place_top():
@@ -422,10 +448,6 @@ func place_top():
 		var lo: float = ui.hud_panel.global_position.x + ui.hud_panel.size.x * ui.ui_scale + 6.0
 		var hi: float = ui.right_col.global_position.x - 6.0
 		cx = (lo + hi) / 2.0
-		ui.tut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ui.tut.custom_minimum_size.x = maxf(80.0, hi - lo - 30.0)
-		ui.tut_card.size.x = ui.tut.custom_minimum_size.x + 30.0
-		ui.tut_card.position.x = cx - ui.tut_card.size.x / 2.0
 	ui.top_bar.position.x = cx - ui.top_bar.size.x / 2.0
 
 
@@ -469,8 +491,20 @@ func refresh_hud():
 	ui.prison_box.visible = jail and not (ui.front != null and ui.front.title_active())
 	if jail:
 		var pr: Dictionary = g.law.st().prison
-		ui.prison_lbl.text = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d" % [int(g.law.sentence()) / 60, int(g.law.sentence()) % 60, int(g.law.MERIT_SECONDS), int(pr.get("merits", 0))]
-		ui.prison_btn.visible = pr.get("kit", false)
+		var lw = g.law
+		var rest_b: Button = ui.prison_box.get_meta("rest")
+		var kit_b: Button = ui.prison_box.get_meta("kit")
+		if lw.breaking():
+			ui.prison_lbl.text = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
+		elif pr.get("rest", false):
+			ui.prison_lbl.text = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
+		else:
+			ui.prison_lbl.text = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
+		ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
+		rest_b.visible = not lw.breaking()
+		rest_b.text = "Back to the yard" if pr.get("rest", false) else "Rest in cell"
+		kit_b.visible = not lw.breaking() and not pr.get("kit", false)
+		kit_b.disabled = lw.kit_lock() != ""
 	ui.claim_box.visible = claim and not (ui.front != null and ui.front.title_active())
 	if claim:
 		ui.claim_lbl.text = "Your cargo is lost. You woke in the med bay at %s.\nThe insurer delivers a replacement hull in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))]
@@ -496,7 +530,7 @@ func refresh_hud():
 	ui.strand_box.visible = str_on and not (ui.front != null and ui.front.title_active())
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
-		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  [R]")
+		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
 	var wi := int(S.current)
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
@@ -522,13 +556,14 @@ func refresh_hud():
 			else:
 				hb.remove_theme_stylebox_override("normal")
 				hb.remove_theme_color_override("font_color")
-	ui.hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight [V] • " + g.ship.E("weapon").name + \
-		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED [P]" if g.paused else "") + "   |   SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
-	ui.tut.text = g.progress.tutorial_text()
-	var ti := int(S.tutorial)
-	var tn: int = g.progress.TUTORIAL.size() - 1
-	ui.tut_head.text = ("OBJECTIVE  %d / %d" % [ti + 1, tn]) if ti < tn else "TRAINING COMPLETE"
-	ui.tut_card.visible = ui.tut.text != "" and not (ui.front != null and ui.front.title_active()) and not ui.win.visible and not (g.scenes != null and g.scenes.in_mode())
+	var ctl = g.controls
+	var keys := "SPACE mine • RMB waypoint • R return • F unload • wheel zoom"
+	if ctl.shown_device() == "pad":
+		keys = ctl.fill("{mine} mine • {aim} aim and fire • {boost} boost • {unload} unload • {quick_menu} quick menu")
+	elif ctl.customised("mine", "kb") or ctl.customised("waypoint", "kb") or ctl.customised("return", "kb") or ctl.customised("unload", "kb"):
+		keys = "%s mine • %s waypoint • %s return • %s unload • wheel zoom" % [ctl.label("mine"), ctl.label("waypoint"), ctl.label("return"), ctl.label("unload")]
+	ui.hint.text = h.name + " • " + ("ASSIST" if g.settings.get("assist", true) else "INERTIAL") + " flight " + ctl.prompt("assist") + " • " + g.ship.E("weapon").name + \
+		(" • AUTOPILOT" if g.ship.autopilot else "") + (" • PAUSED " + ctl.prompt("pause") if g.paused else "") + "   |   " + keys
 	var bn: Dictionary = g.progress.banner
 	if bn.has("time"):
 		ui.banner.text = bn.text
@@ -637,28 +672,6 @@ func apply_touch():
 	ui.right_col.offset_left = -(ms + 12.0)
 	ui.right_col.offset_right = -8.0
 	ui.hint.visible = false
-	# offsets (not position) so the layout holds whatever the root size is
-	ui.tut_card.anchor_left = 0.5
-	ui.tut_card.anchor_right = 0.5
-	ui.tut_card.offset_left = 0
-	ui.tut_card.offset_right = 0
-	if t:
-		ui.tut_card.anchor_top = 0.0
-		ui.tut_card.anchor_bottom = 0.0
-		ui.tut_card.offset_top = 64
-		ui.tut_card.offset_bottom = 64
-		ui.tut_card.grow_vertical = Control.GROW_DIRECTION_END
-		ui.tut.add_theme_font_size_override("font_size", ui.fs(8))
-	else:
-		ui.tut_card.anchor_top = 1.0
-		ui.tut_card.anchor_bottom = 1.0
-		ui.tut_card.offset_top = -104
-		ui.tut_card.offset_bottom = -104
-		ui.tut_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		ui.tut.autowrap_mode = TextServer.AUTOWRAP_OFF
-		ui.tut.custom_minimum_size.x = 0
-		ui.tut.add_theme_font_size_override("font_size", ui.fs(16) - 2)
-	ui.tut_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var bp: Control = ui.bottleneck.get_meta("panel")
 	if t:
 		bp.anchor_left = 0.0

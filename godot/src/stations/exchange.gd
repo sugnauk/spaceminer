@@ -37,6 +37,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
+const CraftWin := preload("res://src/ui/win_crafting.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -949,7 +950,7 @@ func _process(dt: float):
 	panel.refresh()
 
 func walk(dt: float):
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var dir: Vector2 = g.controls.move_vector()
 	player.moving = dir.length() > 0.1
 	if not player.moving:
 		return
@@ -1039,10 +1040,12 @@ func update_near():
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or modal != null:
 		return
-	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_E or e.keycode == KEY_ENTER or e.keycode == KEY_SPACE):
+	if g.controls.ui_captures(e):
+		return
+	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_B and g.get("home") != null:
+	elif g.controls.hit(e, "deliver") and g.get("home") != null:
 		# v0.25: send purchases to your base instead of carrying them
 		var on: bool = g.home.toggle_deliver()
 		g.notify("Deliver to base: " + ("ON (armour, guns, equipment)" if on else "OFF"), Color("#7fd3ff"))
@@ -1075,6 +1078,12 @@ func interact():
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))
+		return
+	if kind == "lawdesk":
+		open_modal(CharPanels.LawDesk.new(g, self))
+		return
+	if kind == "fabricator":
+		open_modal(CraftWin.Bench.new(g, self, "station"))
 		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)

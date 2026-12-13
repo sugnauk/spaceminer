@@ -181,6 +181,8 @@ func draw_world(node):
 	g.contraband.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.roles.draw(self, wi)
+	if g.get("travel_events") != null:
+		g.travel_events.draw(self, wi)
 	g.explore.draw(self, wi)
 	g.jobs.draw(self, wi)
 	draw_labels(w, wi)

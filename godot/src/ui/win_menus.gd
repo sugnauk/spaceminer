@@ -132,32 +132,11 @@ func build_settings():
 			ui.body.add_child(ui.check("Reduced motion", "motion", "Less parallax, fewer particles, steadier rocks and no sliding interface"))
 			ui.body.add_child(ui.check("Colour assistance", "colorblind", "Adds category symbols to scanned rocks so ore types never rely on colour alone"))
 		"controls":
-			ui.body.add_child(ui.check("Flight assist", "assist", "Arcade handling (on) or full inertia (off). V toggles it in flight.", true))
-			ui.body.add_child(ui.wrap_lbl("Click a key, then press the new key. Esc cancels.", 8, ui.C_DIM, 640))
-			ui.body.add_child(ui.spacer(2))
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override("h_separation", 24)
-			grid.add_theme_constant_override("v_separation", 2)
-			for a in g.ACTIONS:
-				var ev: Array = InputMap.action_get_events(a)
-				var key_name := "—"
-				if not ev.is_empty() and ev[0] is InputEventKey:
-					key_name = OS.get_keycode_string(ev[0].physical_keycode)
-				var b := ui.btn("Press a key…" if ui.capture == a else key_name, func(): ui.capture = a, false, "", 8)
-				b.custom_minimum_size.x = 110
-				if ui.capture == a:
-					b.add_theme_color_override("font_color", ui.C_ACC)
-				var l := ui.lbl(g.ACTION_NAMES[a], 8)
-				l.custom_minimum_size.x = 210
-				grid.add_child(ui.hbox([l, b]))
-			ui.body.add_child(grid)
+			preload("res://src/ui/win_controls.gd").build(ui, g)
 		"game":
-			ui.body.add_child(ui.check("Tutorial hints", "tutorial", "Show the objective card for the opening steps", true))
-			ui.body.add_child(ui.setting_row("Restart tutorial", "Run the opening objectives again from the first step", ui.btn("Restart", func():
-				g.S.tutorial = 0
-				g.settings.tutorial = true
-				g.saver.save_settings(), false, "", 8)))
+			var gs = g.guided
+			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (base, walking, flying, docking and the first combat contract)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",
+				ui.btn("Skip tutorial", func(): gs.skip(), not gs.active(), "End the guided start now; your base and contracts stay", 8)))
 			ui.body.add_child(ui.setting_row("Start fresh", "Begin a brand new game. Your current save is backed up first, never erased. Settings are kept.", ui.btn("Start fresh…", func(): confirm_fresh(), false, "Back up this save and start a new game", 8)))
 			ui.body.add_child(ui.spacer(8))
 			ui.body.add_child(ui.header("Danger zone"))
@@ -166,27 +145,49 @@ func build_settings():
 			ui.body.add_child(ui.setting_row("Reset progress", "Erase your save and its backups and start a brand new game. Settings are kept.", rb))
 
 ## New game: pick where your base goes. Everything you own lives there.
-
+## Each choice shows where it is and what it is like to live there; the
+## guided start (src/progression/guided_start.gd) runs from here unless the
+## switch is off or you skip it.
+var guided_pick := true
 
 func choose_base():
 	for c in ui.modal.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(460, 0)
+	v.custom_minimum_size = Vector2(520, 0)
 	ui.modal.add_child(v)
 	v.add_child(ui.lbl("CHOOSE YOUR HOME BASE", 16, ui.C_ACC))
-	v.add_child(ui.wrap_lbl("Your base is where everything you own lives: hub and ore crusher, industry, hangar, fleet and med bay. Other systems have trade stations, not a base of yours, so mining far away means hiring a hauler and crew to carry the ore home.", 8, ui.C_TEXT, 440))
+	v.add_child(ui.wrap_lbl("Your base is where everything you own lives: hangar, fleet, industry, storage and med bay. You start there on foot. Other systems have trade stations, so mining far away means hiring a hauler to carry the ore home.", 8, ui.C_TEXT, 500))
 	v.add_child(ui.spacer(6))
 	for i in range(g.base.OPTIONS.size()):
 		var o: Dictionary = g.base.OPTIONS[i]
-		var sysname: String = str(g.db.systems[int(o.si)].name)
-		v.add_child(ui.lbl("%s  ·  %s" % [str(o.name), sysname], 10, ui.C_TEXT))
-		v.add_child(ui.wrap_lbl(str(o.tag) + ". " + str(o.desc), 8, ui.C_DIM, 440))
+		var si := int(o.si)
+		var sysname: String = str(g.db.systems[si].name)
+		var wi := int(g.db.systems[si].first)
+		var sec: String = g.universe.security(si)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_STEEL_LIGHT, 8.0))
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		card.add_child(cv)
+		cv.add_child(ui.lbl(str(o.name), 10, ui.C_TEXT))
+		cv.add_child(ui.lbl("%s system  ·  planet %s  ·  %s space" % [sysname, str(g.db.planets[wi].name), g.universe.security_name(si)], 8, ui.C_CYAN))
+		cv.add_child(ui.wrap_lbl(str(o.tag) + ". " + str(o.desc), 8, ui.C_DIM, 480))
+		cv.add_child(ui.lbl("Hauler hire %s CR  ·  raid risk %d%%" % [g.fmt(float(g.base.RENT.get(sec, 1000.0))), int(100.0 * float(g.base.RAID_CHANCE.get(sec, 0.35)))], 8, ui.C_GOLD))
 		var idx := i
-		v.add_child(ui.btn("Set up base here", func():
+		cv.add_child(ui.btn("Set up base here" + ("  (default)" if i == g.guided.DEFAULT_BASE else ""), func():
 			ui.modal.hide()
-			g.base.choose(idx), false, "", 8))
-		v.add_child(ui.spacer(4))
+			g.guided.pick(idx, guided_pick), false, "", 8))
+		v.add_child(card)
+	v.add_child(ui.spacer(4))
+	v.add_child(ui.setting_row("Guided start", "Walk to your ship, launch, learn to fly and fight your first contract. Recommended for new pilots.", ui.switch(guided_pick, func():
+		guided_pick = not guided_pick
+		choose_base())))
+	var sk := ui.btn("Skip tutorial (base at %s)" % str(g.base.OPTIONS[g.guided.DEFAULT_BASE].name), func():
+		ui.modal.hide()
+		g.guided.skip(), false, "Start playing at once with the default base", 8)
+	sk.add_theme_color_override("font_color", ui.C_DIM)
+	v.add_child(sk)
 	ui.modal.show()
 
 ## Confirmation for wiping the save: the button has to be held for a few

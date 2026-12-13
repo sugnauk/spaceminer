@@ -168,6 +168,12 @@ func strip(site: Dictionary):
 		grant_bp()
 		msg += ". Rare tech inside! +150 RP"
 	g.notify(msg, Color("#ffd27a"))
+	# v0.26 crafting: parts for the bench, and a crafting blueprint at the end
+	var cr = g.get("crafting")
+	if cr != null:
+		cr.salvage_parts(1, 0.5)
+		if int(ss.stripped) >= COMPONENTS:
+			cr.roll("derelict", 2)
 	if int(ss.stripped) >= COMPONENTS:
 		if not ss.get("box_done", false):
 			ss.box_done = true
@@ -187,12 +193,25 @@ func on_wreck(_x: Dictionary):
 		g.notify("Black box recovered from the wreck", Color("#56d8ff"))
 	if rng.randf() < WRECK_BP:
 		grant_bp()
+	var cr = g.get("crafting")
+	if cr != null:
+		cr.salvage_parts(1, 0.3)
+		cr.roll("wreck", 1)
+
+## One random component onto the salvage rack (sells when you dock).
+## Returns its name.
+func add_component() -> String:
+	var keys: Array = PARTS.keys()
+	var part: String = keys[rng.randi() % keys.size()]
+	st().rack[part] = int(st().rack.get(part, 0)) + 1
+	return str(PARTS[part].name)
 
 func rack_value() -> float:
 	var v := 0.0
 	for k in st().rack:
 		v += float(PARTS[k].value) * int(st().rack[k])
-	return v + BLACK_BOX_VALUE * int(st().boxes)
+	# payscale.found_mult: better salvage ships bring back better parts
+	return (v + BLACK_BOX_VALUE * int(st().boxes)) * g.pay.found_mult()
 
 ## Docked: the rack and black boxes sell.
 func sell_rack() -> float:
