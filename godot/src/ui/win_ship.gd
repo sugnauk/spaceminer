@@ -138,7 +138,7 @@ func build_shipyard():
 			var info := ui.vbox([b, ui.lbl("   " + sub, 8, ui.C_DIM)])
 			info.add_theme_constant_override("separation", 0)
 			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			list.add_child(ui.hbox([stripe, ui.icon(g.drawer.hull_sprite(i).tex, 1.0), info]))
+			list.add_child(ui.hbox([stripe, (ui.vicon(g.vworld.hull_thumb(i), Vector2(64, 36)) if g.vworld and g.vworld.hull_thumb(i) else ui.icon(g.drawer.hull_sprite(i).tex, 1.0)), info]))
 	# preview and the stat sheet
 	var mid := VBoxContainer.new()
 	mid.custom_minimum_size.x = 330
@@ -386,7 +386,8 @@ func build_fleet_tab():
 		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
 		var inf := ui.vbox([ui.lbl(u.name + "  ×" + str(counts.get(k, 0)), 8, ui.C_TEXT if lock == "" else ui.C_DIM), ui.wrap_lbl(u.desc, 8, ui.C_DIM, 300), ui.lbl(stats + ("   " + lock if lock != "" else ""), 8, ui.C_BAD if lock != "" else ui.C_DIM)])
 		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var ic := ui.icon(g.drawer.unit_sprite(k).tex, 2.0)
+		var vt: Texture2D = g.vworld.unit_thumb(k) if g.vworld else null
+		var ic := ui.vicon(vt, Vector2(64, 28)) if vt else ui.icon(g.drawer.unit_sprite(k).tex, 2.0)
 		ic.custom_minimum_size = Vector2(64, 28)
 		ui.body.add_child(ui.hbox([ic, inf, b]))
 	ui.body.add_child(ui.header("Vehicles"))

@@ -404,6 +404,17 @@ func bar(w: float, h: float, col: Color) -> Bar:
 	b.col = col
 	return b
 
+## A smooth voxel thumbnail (g.vworld.thumb) as a control of a fixed size.
+func vicon(t: Texture2D, min_size: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = t
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = min_size
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
 func icon(t: Texture2D, scale := 2.0) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = t

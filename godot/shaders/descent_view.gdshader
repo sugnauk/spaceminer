@@ -28,6 +28,33 @@ uniform float seed = 3.0;
 uniform float heat = 0.0;            // entry plasma: warms the edges of the view
 uniform float rush = 0.0;            // speed streaks through the cloud deck
 uniform float relief_k = 24.0;       // vertical exaggeration of the terrain relief
+// The planet's orbital HD look (src/galaxy/planet_hd.gd atlases): far ground
+// and the far cloud deck blend into it, so the world you saw from orbit is the
+// one you fall into, with the procedural detail taking over close up.
+uniform sampler2D hd_surf : filter_linear_mipmap, repeat_disable;
+uniform sampler2D hd_misc : filter_linear_mipmap, repeat_disable;
+uniform float hd_on = 0.0;
+uniform float hd_F = 1024.0;
+uniform float hd_G = 8.0;
+uniform mat3 hd_basis = mat3(1.0);   // local (east, north, up) -> planet directions
+
+vec3 hd_cube_uv(vec3 d) {
+	vec3 a = abs(d);
+	if (a.x >= a.y && a.x >= a.z) {
+		return d.x > 0.0 ? vec3(-d.z / a.x, -d.y / a.x, 0.0) : vec3(d.z / a.x, -d.y / a.x, 1.0);
+	} else if (a.y >= a.z) {
+		return d.y > 0.0 ? vec3(d.x / a.y, d.z / a.y, 2.0) : vec3(d.x / a.y, -d.z / a.y, 3.0);
+	}
+	return d.z > 0.0 ? vec3(d.x / a.z, -d.y / a.z, 4.0) : vec3(-d.x / a.z, -d.y / a.z, 5.0);
+}
+
+vec2 hd_uv(vec3 n_local) {
+	vec3 c = hd_cube_uv(normalize(hd_basis * n_local));
+	float S = hd_F + 2.0 * hd_G;
+	vec2 local = clamp(c.xy * 0.5 + 0.5, 0.0, 1.0) * hd_F + hd_G;
+	vec2 cell = vec2(mod(c.z, 3.0), floor(c.z / 3.0));
+	return (cell * S + local) / (vec2(3.0, 2.0) * S);
+}
 
 vec3 sun_n() { return normalize(sun); }
 
@@ -150,6 +177,17 @@ void fragment() {
 		bool sea = biome == 0 && h < 0.5;
 		if (sea) g *= 0.04;
 		vec3 n = normalize(N0 + vec3(-g * relief * relief_k, 0.0));
+		// far away, the ground is the planet as seen from orbit: its albedo,
+		// and its seas lie flat (and glint) where the orbital map has water
+		float hd_w = hd_on * smoothstep(18.0, 110.0, t);
+		vec3 hd_alb = vec3(0.0);
+		float hd_sea = 0.0;
+		if (hd_w > 0.001) {
+			hd_alb = textureLod(hd_surf, hd_uv(N0), clamp(log2(px * hd_F / (planet_r * 1.57)), 0.0, 6.0)).rgb;
+			hd_sea = smoothstep(0.03, 0.12, hd_alb.b - max(hd_alb.r, hd_alb.g * 0.9));
+			n = normalize(mix(n, N0, hd_w * max(hd_sea, 0.6)));
+			sea = mix(sea ? 1.0 : 0.0, hd_sea, hd_w) > 0.5;
+		}
 		vec3 L = sun_n();
 		float diff = max(dot(n, L), 0.0);
 		float slope = clamp(length(g) * 0.15, 0.0, 1.0);
@@ -172,6 +210,7 @@ void fragment() {
 				alb = mix(alb, fcol, fields * 0.45 * smoothstep(0.35, 0.7, lh_fbm(q * 0.15, px * 0.15, 3)));
 			}
 		}
+		if (hd_w > 0.001) alb = mix(alb, hd_alb, hd_w);
 		// cloud shadows on the ground
 		float shade = 1.0;
 		if (atmo > 0.5 && cloud_cover > 0.01) {
@@ -203,6 +242,11 @@ void fragment() {
 				vec2 cq = Pc.xy + travel;
 				float cpx = tc * pix_ang;
 				float c = clouds(cq, cpx);
+				float hd_c = hd_on * smoothstep(25.0, 140.0, tc);
+				if (hd_c > 0.001) {
+					vec3 Nc = normalize(Pc - C);
+					c = mix(c, textureLod(hd_misc, hd_uv(Nc), 1.0).r, hd_c);
+				}
 				float self = clouds(cq + L.xy * 1.2, cpx);
 				vec3 ccol = mix(vec3(0.62, 0.68, 0.78), vec3(1.0, 0.99, 0.97), clamp(1.0 - self * 0.6 + diff * 0.2, 0.0, 1.0));
 				float cfog = 1.0 - exp(-tc * (exp(-alt / 9.0) * 0.05 + 0.002));

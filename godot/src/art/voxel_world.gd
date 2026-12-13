@@ -1878,3 +1878,62 @@ func draw_settlement_fx(lk: Dictionary):
 		var bc: Array = layer.anchor(lk.landmark, "beacon", lp, lk.land_ang)
 		if not bc.is_empty() and fmod(t + 0.7, 1.8) < 0.2:
 			halo(bc[0], 11.0, livery_color().lightened(0.3), 0.8)
+
+# ------------------------------------------------------------ UI thumbnails
+
+## Voxel thumbnails for menus (shipyard, fleet, industry): the model is
+## ray-marched once into a small SubViewport at a three-quarter view, with the
+## live layer's lighting and liveries, so menu pictures match the game instead
+## of the old pixel sprites. Returns null when the model is missing (Classic
+## graphics or tools), and callers fall back to the pixel art.
+const THUMB_TAN := 0.75          # camera tilt for the 3D look
+var thumbs := {}                 # key -> SubViewport
+var thumb_root: Node
+
+func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1)) -> Texture2D:
+	if not layer.has_sprite(name):
+		return null
+	var key := "%s|%d|%d|%.2f|%s" % [name, size.x, size.y, angle, tint.to_html()]
+	if thumbs.has(key):
+		return thumbs[key].get_texture()
+	if thumb_root == null:
+		thumb_root = Node.new()
+		thumb_root.name = "VoxelThumbs"
+		g.add_child(thumb_root)
+	var ss := 2                  # supersampled, then shown smoothly filtered
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.size = size * ss
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var vox = Voxel.new(null)
+	vox.material = layer.material.duplicate()
+	vox.view_tan = THUMB_TAN
+	var s = layer.sprite(name)
+	var wpx := Vector2(float(s.w), float(s.h)) * Voxel.VOXEL
+	var reach := float(s.get("depth", 32)) * THUMB_TAN * Voxel.VOXEL
+	var bw := absf(wpx.x * cos(angle)) + absf(wpx.y * sin(angle))
+	var bh := absf(wpx.x * sin(angle)) + absf(wpx.y * cos(angle))
+	# the model's own shape is smaller than its data map: fill a little more
+	var fit := minf(float(vp.size.x) / (bw * 0.85), float(vp.size.y) / (bh * 0.85 + reach * 0.5))
+	vox.scale = Vector2(fit, fit)
+	vox.position = Vector2(vp.size) * 0.5 + Vector2(0, reach * 0.25 * fit)
+	var t := tint
+	vox.draw_fn = func(v):
+		v.lights.clear()
+		v.put(name, Vector2.ZERO, angle, 1.0, t)
+		v.add_light(Vector2(-wpx.x, -wpx.y) * 0.6, 40.0, maxf(wpx.x, wpx.y) * 2.0, Color(0.75, 0.85, 1.0), 0.35)
+	vp.add_child(vox)
+	thumb_root.add_child(vp)
+	thumbs[key] = vp
+	return vp.get_texture()
+
+func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55) -> Texture2D:
+	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)
+	return thumb("vx_ship_" + str(g.db.hull(i).key), size, angle, t)
+
+func unit_thumb(k: int, size := Vector2i(128, 56)) -> Texture2D:
+	return thumb(unit_name(str(g.db.unit(k).key)), size)
+
+func struct_thumb(key: String, size := Vector2i(96, 64)) -> Texture2D:
+	return thumb(str(STRUCT_SPRITES[key]) if STRUCT_SPRITES.has(key) else "vx_struct_" + key, size, -0.3)
