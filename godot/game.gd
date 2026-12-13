@@ -1345,7 +1345,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			hold[randi() % 6] += 10
 			industry.receive(wi, hold, industry.HUB_CRUSHER + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
-	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
+	# aggregate economies, and faction strategy (galaxy_sim.gd)
 	gsim.step(dt)
 	industry.step(dt)
 	industry.mega_step(dt)

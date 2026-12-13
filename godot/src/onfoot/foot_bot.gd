@@ -13,7 +13,7 @@ extends Node
 ##
 ## Mission flags (with --derelict or --surface <site>):
 ##   --g-type clear|rescue|bounty|core|vault|salvage  --g-foe bandit|rust|husk|guard
-##   --g-tier 1-4  --g-seed N  --foot-kit starter|mid|late  --foot-bot-limit <s>
+##   --g-tier 1-5  --g-seed N  --foot-kit starter|light|mid|late|elite  --foot-bot-limit <s>
 
 var g
 var room: Node = null
@@ -107,6 +107,19 @@ static func dev_surface(g, site_key: String):
 static func dev_kit(g, kit: String):
 	var ps: Dictionary = g.personal.st()
 	match kit:
+		"light":
+			for sl in [["torso", "light"], ["helmet", "visor"]]:
+				g.personal.grant(sl[0], sl[1])
+				g.personal.wear(sl[0], sl[1])
+			ps.guns = [{"key": "smg", "r": 0}, {"key": "pistol", "r": 0}]
+			ps.medpens = 3
+		"elite":
+			for sl in [["torso", "heavy"], ["helmet", "relic"]]:
+				g.personal.grant(sl[0], sl[1])
+				g.personal.wear(sl[0], sl[1])
+			ps.guns = [{"key": "energy", "r": 3}, {"key": "arc9", "r": 2}]
+			ps.medpens = 5
+			ps.grenades = 4
 		"mid":
 			for sl in [["torso", "medium"], ["helmet", "combat"]]:
 				g.personal.grant(sl[0], sl[1])

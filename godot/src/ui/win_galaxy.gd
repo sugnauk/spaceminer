@@ -130,10 +130,6 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Jump permit: " + g.fmt(float(pm.credits)) + " CR + " + g.db.mats_text(pm.mats), 8, ui.C_TEXT, 280))
 		side.add_child(ui.btn("Buy jump permit", func(): g.galaxy.buy_permit(si), plock != "" or not g.industry.can_pay(float(pm.credits), pm.mats),
 			plock if plock != "" else g.industry.missing_text(float(pm.credits), pm.mats), 8))
-	if kn < 2:
-		var slock: String = g.galaxy.survey_lock(si)
-		var sc: float = g.galaxy.survey_cost(si)
-		side.add_child(ui.btn("Send survey probe (" + g.fmt(sc) + " CR)", func(): g.galaxy.survey(si), slock != "" or float(g.S.credits) < sc, slock, 8))
 	if ui.galaxy_ctrl.zoom_target < 0.5:
 		side.add_child(ui.btn("Open system view", func(): ui.galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
 	else:

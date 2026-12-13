@@ -69,31 +69,33 @@ const VICTIM_LOSS := {"assault": 4.0, "murder": 10.0, "piracy": 6.0, "hunter_kil
 ## Each faction's own job lines: posted on the mission board once you reach
 ## the rank. kind is the board mission they run as, tier the job tier (pay
 ## and danger follow it, as for any job).
+## Job lines post on the shared tier scale (tiers.gd): Friendly lines are
+## Hard, Trusted Veteran, Honoured Elite.
 const LINES := {
 	"concord": [
-		{"id": "concord_relic", "rank": 3, "name": "Relic Survey", "kind": "prospect", "tier": 1},
-		{"id": "concord_purge", "rank": 4, "name": "Swarm Purge", "kind": "jumpers", "tier": 2},
-		{"id": "concord_vanguard", "rank": 5, "name": "Vanguard Hunt", "kind": "jumpers", "tier": 2}],
+		{"id": "concord_relic", "rank": 3, "name": "Relic Survey", "kind": "prospect", "tier": 2},
+		{"id": "concord_purge", "rank": 4, "name": "Swarm Purge", "kind": "jumpers", "tier": 3},
+		{"id": "concord_vanguard", "rank": 5, "name": "Vanguard Hunt", "kind": "jumpers", "tier": 4}],
 	"rust": [
-		{"id": "rust_scrap", "rank": 3, "name": "Scrap Rights", "kind": "salvage", "tier": 1},
-		{"id": "rust_strike", "rank": 4, "name": "Deep-Belt Strike", "kind": "extract", "tier": 2},
-		{"id": "rust_chest", "rank": 5, "name": "Clan War-Chest", "kind": "extract", "tier": 2}],
+		{"id": "rust_scrap", "rank": 3, "name": "Scrap Rights", "kind": "salvage", "tier": 2},
+		{"id": "rust_strike", "rank": 4, "name": "Deep-Belt Strike", "kind": "extract", "tier": 3},
+		{"id": "rust_chest", "rank": 5, "name": "Clan War-Chest", "kind": "extract", "tier": 4}],
 	"gov": [
-		{"id": "gov_charter", "rank": 3, "name": "Survey Charter", "kind": "prospect", "tier": 1},
-		{"id": "gov_order", "rank": 4, "name": "Authority Ore Order", "kind": "extract", "tier": 2},
-		{"id": "gov_strike", "rank": 5, "name": "Authority Strike Team", "kind": "jumpers", "tier": 2}],
+		{"id": "gov_charter", "rank": 3, "name": "Survey Charter", "kind": "prospect", "tier": 2},
+		{"id": "gov_order", "rank": 4, "name": "Authority Ore Order", "kind": "extract", "tier": 3},
+		{"id": "gov_strike", "rank": 5, "name": "Authority Strike Team", "kind": "jumpers", "tier": 4}],
 	"corp": [
-		{"id": "corp_salvage", "rank": 3, "name": "Halvorsen Salvage", "kind": "salvage", "tier": 1},
-		{"id": "corp_rare", "rank": 4, "name": "Rare Extraction", "kind": "extract", "tier": 2},
-		{"id": "corp_heavy", "rank": 5, "name": "Heavy Extraction", "kind": "extract", "tier": 2}],
+		{"id": "corp_salvage", "rank": 3, "name": "Halvorsen Salvage", "kind": "salvage", "tier": 2},
+		{"id": "corp_rare", "rank": 4, "name": "Rare Extraction", "kind": "extract", "tier": 3},
+		{"id": "corp_heavy", "rank": 5, "name": "Heavy Extraction", "kind": "extract", "tier": 4}],
 	"sci": [
-		{"id": "sci_field", "rank": 3, "name": "Field Survey", "kind": "prospect", "tier": 1},
-		{"id": "sci_wreck", "rank": 4, "name": "Wreck Study", "kind": "salvage", "tier": 2},
-		{"id": "sci_anomaly", "rank": 5, "name": "Deep Anomaly", "kind": "prospect", "tier": 2}],
+		{"id": "sci_field", "rank": 3, "name": "Field Survey", "kind": "prospect", "tier": 2},
+		{"id": "sci_wreck", "rank": 4, "name": "Wreck Study", "kind": "salvage", "tier": 3},
+		{"id": "sci_anomaly", "rank": 5, "name": "Deep Anomaly", "kind": "prospect", "tier": 4}],
 	"guild": [
-		{"id": "guild_cover", "rank": 3, "name": "Convoy Cover", "kind": "jumpers", "tier": 1},
-		{"id": "guild_bulk", "rank": 4, "name": "Bulk Charter", "kind": "salvage", "tier": 2},
-		{"id": "guild_charter", "rank": 5, "name": "Guild Charter", "kind": "jumpers", "tier": 2}],
+		{"id": "guild_cover", "rank": 3, "name": "Convoy Cover", "kind": "jumpers", "tier": 2},
+		{"id": "guild_bulk", "rank": 4, "name": "Bulk Charter", "kind": "salvage", "tier": 3},
+		{"id": "guild_charter", "rank": 5, "name": "Guild Charter", "kind": "jumpers", "tier": 4}],
 }
 const LINE_CHANCE := 0.3
 

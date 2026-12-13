@@ -141,6 +141,7 @@ func setup(game, o := {}):
 		var rr: Dictionary = r
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
 		var lay = Voxel.Baked.new(fvox, rect, func(v): draw_statics(v, rr))
+		lay.calm = true
 		layers.append(lay)
 		world.add_child(lay)
 	world.add_child(wvox)
@@ -596,7 +597,8 @@ func _process(dt: float):
 
 func walk(dt: float):
 	var dir: Vector2 = g.controls.move_vector()
-	player.moving = dir.length() > 0.1
+	var mv: Vector2 = Gait.ease_move(player, dir, dt)    # v0.57 eased steps
+	player.moving = mv.length() > 0.02
 	if in_range():
 		var stick: Vector2 = g.controls.aim_vector()
 		if stick.length() > 0.2:
@@ -615,8 +617,8 @@ func walk(dt: float):
 		return
 	var p: Vector2 = player.p
 	if not in_range():
-		player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var step: Vector2 = dir * SPEED * g.personal.speed_mult() * dt
+		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
+	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
 	if not blocked(p + Vector2(0, step.y), 7.0):
@@ -901,10 +903,10 @@ func draw_room(v):
 		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob, n.p.y + 0.1)
 	if buddy != null:
 		buddy.draw(v)
-	var pose := "idle" if not player.moving else ("walk0" if int(player.walk / 9.0) % 2 == 0 else "walk1")
+	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if in_range():
 		pose = "aim" if v.has_sprite("vx_chr_body_aim") else pose
-	var bz := absf(sin(float(player.walk) / 9.0 * PI)) * 1.2 if player.moving else 0.0
+	var bz := Gait.bounce(float(player.walk), player.moving)
 	if arrive < 0.0 and launch < 0.0:      # aboard while landing or launching
 		g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables

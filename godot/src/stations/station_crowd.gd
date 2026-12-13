@@ -678,7 +678,7 @@ func draw(v, f: int):
 				if sit and v.has_sprite("vx_chr_body_sit"):
 					pose = "sit"
 				elif mv:
-					pose = "walk0" if int(float(n.walk) / 9.0) % 2 == 0 else "walk1"
+					pose = Gait.pose(float(n.walk), true)
 				var hz: float = bz - (SIT_DROP if pose == "sit" else 0.0)
 				v.put("vx_chr_body_" + pose, p, face, 1.0, room.tint(int(lk.suit)), bz, order)
 				if str(lk.torso) != "":
