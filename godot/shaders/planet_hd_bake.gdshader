@@ -45,11 +45,12 @@ float craters(vec3 p, float scale, float amt) {
 		return 0.0;
 	}
 	vec3 v = pvoro(p * scale);
-	float sz = 0.25 + v.z * 0.3;
+	// kept well inside the Voronoi cell, so no crater is cut by a cell edge
+	float sz = 0.12 + v.z * 0.16;
 	float d = v.x / sz;
 	float bowl = d < 1.0 ? (d * d - 1.0) * 0.6 : 0.0;
-	float rim = exp(-pow((d - 1.0) * 4.0, 2.0)) * 0.35;
-	return (bowl + rim) * amt * step(0.55, v.z);
+	float rim = exp(-pow((d - 1.0) * 4.0, 2.0)) * 0.35 * (1.0 - smoothstep(1.2, 1.5, d));
+	return (bowl + rim) * amt * smoothstep(0.5, 0.6, v.z);
 }
 
 // Warped continents, 0..1.
@@ -57,6 +58,12 @@ float continents(vec3 p) {
 	vec3 w = vec3(pfbm(p * 0.9, 4), pfbm(p * 0.9 + 5.2, 4), pfbm(p * 0.9 + 9.1, 4)) - 0.5;
 	float h = pfbm(p + w * 1.4, 7);
 	return h;
+}
+
+// Crystal plains on the crystal world: broad lavender regions of faceted
+// mineral, 0..1 (needs continents()).
+float crystal_plain(vec3 sp) {
+	return smoothstep(0.5, 0.6, pfbm(sp * 1.2 + 3.0, 5));
 }
 
 // Height used for shading (and stored in layer 0), 0..1. Water is flat.
@@ -85,8 +92,21 @@ float relief_h(vec3 d) {
 		float warp = (pfbm(sp * vec3(1.0, 1.0, 3.0), 5) - 0.5) * 0.35;
 		return sin((colat + warp) * 13.0) * 0.5 + 0.5;
 	} else if (kind == 4) {
-		vec3 v = pvoro(sp * 1.6);
-		return terr(v.z * 0.6 + pfbm(sp * 3.0, 4) * 0.4, 8.0) - (1.0 - smoothstep(0.0, 0.06, v.y)) * 0.15;
+		// crystal world: rocky continents, mineral seas, faceted crystal plains
+		float h = continents(sp);
+		if (h < sea) {
+			return 0.0;
+		}
+		float e = (h - sea) / (1.0 - sea);
+		float m = pridge(sp * 2.4 + 3.0, 6) * smoothstep(0.05, 0.4, e);
+		float facet = pvoro(sp * 24.0).z * 0.05 * crystal_plain(sp);
+		return terr(clamp(e * 0.7 + m * 0.5, 0.0, 1.0), terraces) + facet;
+	} else if (kind == 8) {
+		// iron world: dark smooth basalt basins, rusted bronze highlands, craters
+		float h = continents(sp);
+		float e = smoothstep(0.38, 0.62, h);
+		float m = pridge(sp * 2.2, 5) * e;
+		return terr(clamp(e * 0.6 + m * 0.35, 0.0, 1.0), terraces) + craters(sp, 3.0, 0.16) + craters(sp + 7.0, 8.0, 0.05);
 	} else if (kind == 5) {
 		float w = pfbm(sp + vec3(pfbm(sp * 1.3, 4)) * 1.6, 6);
 		return w;
@@ -154,15 +174,42 @@ vec4 albedo(vec3 d, out float spec) {
 		c = mix(c, mix(hi.rgb, hi.rgb * 1.3, 0.5 + 0.5 * sin(sa * 3.0)), smoothstep(1.0, 0.7, st));
 		return vec4(c, v);
 	} else if (kind == 4) {
-		vec3 v = pvoro(sp * 1.6);
-		vec3 c = sramp(v.z * 0.75 + pfbm(sp * 3.0, 4) * 0.35, 0, 5);
-		if (edge_glow < 0.5) {
-			c *= mix(0.5, 1.0, smoothstep(0.0, 0.05, v.y));
-			spec = 0.6;
-		} else {
-			spec = 0.8;
+		float h = continents(sp);
+		if (h < sea) {
+			// violet mineral seas, teal in the shallows
+			float depth = (sea - h) / sea;
+			spec = 1.0;
+			vec3 c = mix(mix(pal[2].rgb, vec3(0.3, 0.7, 0.75), 0.5), pal[1].rgb * 0.8, smoothstep(0.0, 0.06, depth));
+			c = mix(c, pal[0].rgb * 0.7, smoothstep(0.05, 0.3, depth));
+			float ice = smoothstep(0.97, 0.985, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.1);
+			spec *= 1.0 - ice;
+			return vec4(mix(c, pal[4].rgb, ice), 0.0);
 		}
-		return vec4(c, v.z);
+		float r = relief_h(d);
+		float n = pfbm(sp * 6.0, 4);
+		vec3 rock = mix(vec3(0.27, 0.25, 0.3), pal[0].rgb, 0.4) * (0.7 + 0.6 * n);
+		rock = mix(rock, vec3(0.42, 0.38, 0.4), smoothstep(0.4, 0.8, r) * 0.6);
+		float cp = crystal_plain(sp);
+		vec3 v = pvoro(sp * 24.0);
+		vec3 gem = sramp(0.45 + v.z * 0.4 + n * 0.2, 0, 5) * (0.9 + 0.2 * smoothstep(0.0, 0.15, v.y));
+		vec3 c = mix(rock, gem, cp);
+		float snow = smoothstep(0.97, 0.985, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.08) + smoothstep(0.86, 0.94, r);
+		c = mix(c, mix(pal[4].rgb, vec3(0.92), 0.5), clamp(snow, 0.0, 1.0));
+		spec = cp * (0.5 + 0.3 * v.z);
+		return vec4(c, r);
+	} else if (kind == 8) {
+		float r = relief_h(d);
+		float h = pfbm(sp * 3.0, 4);
+		float low = 1.0 - smoothstep(0.38, 0.5, continents(sp));
+		vec3 basalt = mix(vec3(0.17, 0.17, 0.19), pal[0].rgb, 0.4) * (0.8 + 0.4 * h);
+		vec3 rust = mix(pal[1].rgb, vec3(0.55, 0.3, 0.18), 0.35) * (0.8 + 0.4 * h);
+		vec3 c = mix(rust, pal[2].rgb, smoothstep(0.4, 0.75, r) * 0.7);
+		c = mix(c, pal[3].rgb, smoothstep(0.75, 0.95, r) * 0.5);
+		c = mix(c, basalt, low);
+		float frost = smoothstep(0.97, 0.985, lat + (pfbm(sp * 6.0, 4) - 0.5) * 0.08);
+		c = mix(c, vec3(0.85, 0.82, 0.78), frost);
+		spec = low * 0.45 + 0.12;
+		return vec4(c, clamp(r, 0.0, 1.0));
 	} else if (kind == 5) {
 		float w = relief_h(d);
 		return vec4(sramp(w * 1.3 - 0.15, 0, 5), w);
@@ -216,11 +263,12 @@ float city_lights(vec3 d) {
 		return 0.0;
 	}
 	vec3 sp = d * 2.3 + vec3(seed);
-	float h = kind == 0 ? continents(sp) : 1.0;
-	if (kind == 0 && h < sea) {
+	bool seas = kind == 0 || kind == 4;
+	float h = seas ? continents(sp) : 1.0;
+	if (seas && h < sea) {
 		return 0.0;
 	}
-	float e = kind == 0 ? (h - sea) / (1.0 - sea) : 0.3;
+	float e = seas ? (h - sea) / (1.0 - sea) : 0.3;
 	if (abs(d.z) > 0.82) {
 		return 0.0;
 	}
@@ -241,9 +289,10 @@ float emissive(vec3 d) {
 		float crack = abs(pfbm(sp * 1.4 + 9.0, 5) - 0.5);
 		float pools = smoothstep(0.32, 0.25, pfbm(sp * 1.2, 7)) * 0.7;
 		return max(1.0 - smoothstep(0.0, 0.022, crack), pools);
-	} else if (kind == 4 && edge_glow > 0.5) {
-		vec3 v = pvoro(sp * 1.6);
-		return 1.0 - smoothstep(0.0, 0.05, v.y);
+	} else if (kind == 4) {
+		// crystal plains give off a faint glow, seen on the night side
+		float h = continents(sp);
+		return h < sea ? 0.0 : crystal_plain(sp) * pvoro(sp * 24.0).z * 0.35;
 	} else if (kind == 5) {
 		float w = relief_h(d);
 		return 1.0 - smoothstep(0.0, 0.02, abs(w - 0.5));
@@ -267,7 +316,14 @@ float spec_at(vec3 d) {
 	} else if (kind == 2) {
 		return 0.35;
 	} else if (kind == 4) {
-		return edge_glow < 0.5 ? 0.6 : 0.8;
+		vec3 sp = d * 2.3 + vec3(seed);
+		if (continents(sp) < sea) {
+			return 1.0 - smoothstep(0.95, 0.97, abs(d.z) + (pfbm(sp * 6.0, 4) - 0.5) * 0.1);
+		}
+		return crystal_plain(sp) * (0.5 + 0.3 * pvoro(sp * 24.0).z);
+	} else if (kind == 8) {
+		vec3 sp = d * 2.3 + vec3(seed);
+		return (1.0 - smoothstep(0.38, 0.5, continents(sp))) * 0.45 + 0.12;
 	}
 	return 0.0;
 }

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts]
 
 func run_all():
 	for s in suites():
@@ -4985,6 +4985,213 @@ func _texts(n: Node) -> Array:
 
 # ------------------------------------------------------ v0.28 collisions
 
+## Crash the ship into the hub (a solid station at the planet's centre) at a
+## closing speed; returns hull + shields lost.
+func _crash_hub(speed: float) -> float:
+	var pl = g.pilot
+	var cb = g.combat
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+	pl.st().sh_f = -1.0
+	pl.st().sh_r = -1.0
+	g.damage.st().scar = 0.0
+	g.ship.bump_t = 0.0
+	g.S.facing = -PI / 2
+	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
+	g.S.velocity = Vector2(0, -speed)
+	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	if cb.flag_down():
+		return INF
+	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
+
+func test_collisions_v28():
+	var dm = g.damage
+	var cb = g.combat
+	var wi := int(g.S.current)
+	g.S.worlds[wi].warships = []
+	ok(g.base.hub_kind(wi) != "none", "collisions: the start has a solid hub to test against")
+	var top: float = float(g.ship.st.top)
+	ok(_crash_hub(40.0) == 0.0, "collisions: a docking nudge (40) does nothing")
+	ok(g.S.player.distance_to(Vector2.ZERO) >= g.industry.HUB_BODY_R + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
+	var slow := _crash_hub(110.0)
+	var cruise := _crash_hub(top)
+	var fast := _crash_hub(top * 1.6)
+	ok(slow > 0.0 and slow < cb.flag_max() * 0.03, "collisions: a slow scrape (110) barely scratches (%.1f)" % slow)
+	ok(cruise > slow * 4.0, "collisions: a cruise-speed hit (%.0f) hurts far more (%.1f)" % [top, cruise])
+	ok(fast > cruise * 2.5, "collisions: a boosted crash is serious (%.1f)" % fast)
+	ok(dm.crash_frac(top, top) < 0.3, "collisions: a cruise hit costs under 30%% of a hull (%.2f)" % dm.crash_frac(top, top))
+	# cruise-speed hits never kill, even on a shattered hull
+	_crash_hub(0.0)
+	g.S.flag_hp = 2.0
+	g.pilot.st().sh_f = 0.0
+	g.ship.bump_t = 0.0
+	g.S.velocity = Vector2(0, -top)
+	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	ok(not cb.flag_down() and cb.flag_hp() >= 1.0, "collisions: a cruise-speed crash always leaves 1 hull")
+	# ship on ship: relative speed counts, and the other ship is hurt too
+	_crash_hub(0.0)
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2040, 0))
+	foe.aggro = true
+	g.ship.ship_seen = {}
+	g.ship.collide(Vector2(1990, 0), 0.016)          # sees where it is
+	foe.p = Vector2(2040 - 1.6, 0)                    # it closes at 100 per second
+	g.ship.bump_t = 0.0
+	g.S.velocity = Vector2(top * 0.4, 0)
+	var hp0: float = cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
+	var fhp0: float = float(foe.hp) + float(foe.sh)
+	g.S.player = g.ship.collide(Vector2(2016, 0), 0.016)
+	ok(not cb.flag_down() and cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r") < hp0, "collisions: ramming a ship hurts you")
+	ok(float(foe.hp) + float(foe.sh) < fhp0 or not (foe in g.S.worlds[wi].warships), "collisions: ...and the ship you rammed")
+	ok(g.S.player.distance_to(foe.p) >= 25.9 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
+	ok(dm.crash_frac(top * 0.4 + 100.0, top) > dm.crash_frac(top * 0.4, top), "collisions: closing speeds add up head-on")
+	g.S.worlds[wi].warships = []
+	# your own fleet and disabled hulks are not solid
+	var mine: Dictionary = cb.spawn(wi, "you", "fighter", Vector2(2000, 0))
+	var hulk: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(2000, 0))
+	hulk.disabled = true
+	ok(not g.ship.solid_ship(mine) and not g.ship.solid_ship(hulk), "collisions: your own escorts and disabled hulks don't block you")
+	g.S.worlds[wi].warships = []
+	# autopilot parks off the hub's hull rather than flying into it
+	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
+	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
+	# the exchange's hangar door sits inside its solid hull: the docking
+	# approach must be able to fly you through it (v0.31.1 fix)
+	var exs: Array = g.exchange.spots(wi)
+	if not exs.is_empty():
+		var door: Vector2 = (exs[0] as Vector2) + Vector2(0, g.exchange.DOOR_D)
+		g.S.velocity = Vector2.ZERO
+		g.S.player = door
+		g.ship.fly(Vector2.ZERO, 0.016)
+		ok(Vector2(g.S.player).distance_to(door) > 2.0, "collisions: the exchange hull is solid at its door outside a docking approach")
+		g.exchange.appr = {"t": 0.0, "path": [door], "face": -PI * 0.5, "home": false, "opts": {}, "k": 0.0}
+		g.S.player = door
+		g.ship.fly(Vector2.ZERO, 0.016)
+		ok(Vector2(g.S.player).distance_to(door) < 0.5, "collisions: the docking approach flies you in through the exchange's hangar door")
+		g.exchange.appr = {}
+		g.S.player = Vector2(0, 400)
+	# last, since dying moves you to the med bay
+	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+
+# ------------------------------------------------------------ v0.28 traffic
+
+## NPC traffic: every station has a home fleet sized by its kind, ships have
+## real jobs and cargo, use the lanes one at a time, and really travel between
+## stations.
+func test_traffic_v28():
+	var tf = g.traffic
+	tf.build()
+	ok(tf.stations.size() > 0 and tf.agents.size() > tf.stations.size(), "traffic: every station gets a home fleet (%d ships, %d stations)" % [tf.agents.size(), tf.stations.size()])
+	var big := 0
+	var small := 99
+	for st in tf.stations:
+		big = maxi(big, int(st.cap))
+		small = mini(small, int(st.cap))
+	ok(big > small, "traffic: fleet size follows the station's size and type")
+	var roles := {}
+	for a in tf.agents:
+		roles[str(a.role)] = true
+	ok(roles.has("hauler") and roles.has("miner") and roles.has("courier") and roles.has("police") and roles.has("bandit"), "traffic: haulers, couriers, miners, police and bandits all fly (%s)" % str(roles.keys()))
+	# a hauler's trip goes to another real station and back
+	var h: Dictionary = {}
+	for a in tf.agents:
+		if str(a.role) == "hauler" and not a.has("lead"):
+			h = a
+			break
+	h.plan = []
+	tf.plan(h)
+	var to := -1
+	for lg in h.plan:
+		if str(lg.k) == "jump":
+			to = int(lg.to)
+			break
+	ok(to < 0 or (to != int(h.home) and tf.st_by_wi.has(to)), "traffic: haulers fly to another station")
+	ok(to < 0 or (not h.cargo.is_empty() and int(h.value) > 0), "traffic: haulers carry real cargo with a value")
+	# run the sim a while: the lanes never hold two ships one way, and ships come and go
+	var wi := int(g.S.current)
+	var seen_jump := false
+	var seen_dock := false
+	var lanes_ok := true
+	for _i in range(1500):
+		tf.step(0.2)
+		g.time += 0.2
+		var inbound := 0
+		for a in tf.agents:
+			var lg: Dictionary = a.leg
+			if str(lg.k) == "jump":
+				seen_jump = true
+			if str(lg.k) == "dock" and int(lg.wi) != int(a.home):
+				seen_dock = true
+			if str(lg.k) == "fly" and str(lg.get("lane", "")) == "in" and int(lg.wi) == wi:
+				inbound += 1
+		if inbound > 1:
+			lanes_ok = false
+	ok(lanes_ok, "traffic: one ship at a time in the inbound lane")
+	ok(seen_jump and seen_dock, "traffic: ships jump out and dock at other stations")
+	ok(tf.count_in(wi) <= 16, "traffic: volume around a station stays sensible (%d)" % tf.count_in(wi))
+	for a in tf.agents_in(wi):
+		var w: Array = tf.where(a)
+		ok(w[0] != null, "traffic: a flying ship has a position")
+		break
+
+## Patrols scan ships that pass close, and turn into an intercepting police
+## wing when you are wanted (level 2+) in a lawful system.
+func test_traffic_police_v28():
+	var tf = g.traffic
+	tf.build()
+	var wi := int(g.S.current)
+	var si: int = g.db.system_of(wi)
+	var cop: Dictionary = {}
+	for a in tf.agents:
+		if str(a.role) == "police" and not a.has("lead"):
+			cop = a
+			break
+	ok(not cop.is_empty(), "police: lawful stations fly patrols")
+	if cop.is_empty():
+		return
+	# put the patrol on a route in this system, right beside you
+	var p: Vector2 = g.S.player
+	cop.plan = []
+	cop.leg = {"k": "work", "wi": wi, "c": p + Vector2(60, 0), "dur": 999.0, "t": 0.0, "face": 0.0}
+	ok(not tf.police_near(p, 200.0).is_empty(), "police: a patrol beside you is found as a scanner")
+	if g.universe.lawful(si):
+		ok(str(g.contraband.scanner_near().get("by", "")) == "police", "police: patrols scan you in lawful space")
+		var before: int = g.law.police_here(g.S.worlds[wi])
+		g.law.set_wanted(si, 2)
+		tf.step_police(wi)
+		ok(str(cop.leg.k) == "engaged", "police: a patrol breaks off to intercept a wanted pilot")
+		ok(g.law.police_here(g.S.worlds[wi]) > before, "police: the patrol joins the fight as police warships")
+		ok(tf.where(cop)[0] == null, "police: the patrol's route ship is replaced by the combat ship")
+		for _i in range(int(tf.ENGAGED_T / 0.25) + 4):
+			tf.tick(cop, 0.25, wi)
+		ok(str(cop.leg.k) != "engaged", "police: the patrol goes back to its station after the chase")
+		g.law.set_wanted(si, 0)
+	else:
+		g.law.set_wanted(si, 2)
+		tf.step_police(wi)
+		ok(str(cop.leg.k) != "engaged", "police: no interceptions outside the law")
+		g.law.set_wanted(si, 0)
+
+## Customs only scan at public stations in lawful space: landing at your own
+## base never gets you scanned.
+func test_no_home_customs():
+	var cb = g.contraband
+	cb.scan_t = -1.0
+	var started := false
+	for _i in range(40):
+		cb.dock_scanned = false
+		cb.step_scan(0.1, true)
+		if cb.scan_t >= 0.0:
+			started = true
+			cb.scan_t = -1.0
+	ok(not cb.public_dock(), "customs: your own base isn't a public station")
+	ok(not started, "customs: no docking scans at your own base")
+
 ## #98: the UI kit. One palette (ui_style.gd tokens, aliased by ui.gd), the
 ## Sheet frame, type roles, the prompt chip, notifications, cards and the
 ## 12px icon set for every app and contract type.
@@ -5775,209 +5982,34 @@ func _touch_fire(foot, down: bool) -> bool:
 			return true
 	return false
 
-## Crash the ship into the hub (a solid station at the planet's centre) at a
-## closing speed; returns hull + shields lost.
-func _crash_hub(speed: float) -> float:
-	var pl = g.pilot
-	var cb = g.combat
-	for k in pl.SUBSYSTEMS:
-		pl.st().sub[k] = 1.0
-	g.S.relaunch = 0.0
-	g.S.flag_hp = cb.flag_max()
-	pl.st().sh_f = -1.0
-	pl.st().sh_r = -1.0
-	g.damage.st().scar = 0.0
-	g.ship.bump_t = 0.0
-	g.S.facing = -PI / 2
-	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
-	g.S.velocity = Vector2(0, -speed)
-	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
-	if cb.flag_down():
-		return INF
-	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
-
-func test_collisions_v28():
-	var dm = g.damage
-	var cb = g.combat
-	var wi := int(g.S.current)
-	g.S.worlds[wi].warships = []
-	ok(g.base.hub_kind(wi) != "none", "collisions: the start has a solid hub to test against")
-	var top: float = float(g.ship.st.top)
-	ok(_crash_hub(40.0) == 0.0, "collisions: a docking nudge (40) does nothing")
-	ok(g.S.player.distance_to(Vector2.ZERO) >= g.industry.HUB_BODY_R + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
-	var slow := _crash_hub(110.0)
-	var cruise := _crash_hub(top)
-	var fast := _crash_hub(top * 1.6)
-	ok(slow > 0.0 and slow < cb.flag_max() * 0.03, "collisions: a slow scrape (110) barely scratches (%.1f)" % slow)
-	ok(cruise > slow * 4.0, "collisions: a cruise-speed hit (%.0f) hurts far more (%.1f)" % [top, cruise])
-	ok(fast > cruise * 2.5, "collisions: a boosted crash is serious (%.1f)" % fast)
-	ok(dm.crash_frac(top, top) < 0.3, "collisions: a cruise hit costs under 30%% of a hull (%.2f)" % dm.crash_frac(top, top))
-	# cruise-speed hits never kill, even on a shattered hull
-	_crash_hub(0.0)
-	g.S.flag_hp = 2.0
-	g.pilot.st().sh_f = 0.0
-	g.ship.bump_t = 0.0
-	g.S.velocity = Vector2(0, -top)
-	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
-	ok(not cb.flag_down() and cb.flag_hp() >= 1.0, "collisions: a cruise-speed crash always leaves 1 hull")
-	# ship on ship: relative speed counts, and the other ship is hurt too
-	_crash_hub(0.0)
-	g.S.player = Vector2(2000, 0)
-	g.S.velocity = Vector2.ZERO
-	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2040, 0))
-	foe.aggro = true
-	g.ship.ship_seen = {}
-	g.ship.collide(Vector2(1990, 0), 0.016)          # sees where it is
-	foe.p = Vector2(2040 - 1.6, 0)                    # it closes at 100 per second
-	g.ship.bump_t = 0.0
-	g.S.velocity = Vector2(top * 0.4, 0)
-	var hp0: float = cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
-	var fhp0: float = float(foe.hp) + float(foe.sh)
-	g.S.player = g.ship.collide(Vector2(2016, 0), 0.016)
-	ok(not cb.flag_down() and cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r") < hp0, "collisions: ramming a ship hurts you")
-	ok(float(foe.hp) + float(foe.sh) < fhp0 or not (foe in g.S.worlds[wi].warships), "collisions: ...and the ship you rammed")
-	ok(g.S.player.distance_to(foe.p) >= 25.9 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
-	ok(dm.crash_frac(top * 0.4 + 100.0, top) > dm.crash_frac(top * 0.4, top), "collisions: closing speeds add up head-on")
-	g.S.worlds[wi].warships = []
-	# your own fleet and disabled hulks are not solid
-	var mine: Dictionary = cb.spawn(wi, "you", "fighter", Vector2(2000, 0))
-	var hulk: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(2000, 0))
-	hulk.disabled = true
-	ok(not g.ship.solid_ship(mine) and not g.ship.solid_ship(hulk), "collisions: your own escorts and disabled hulks don't block you")
-	g.S.worlds[wi].warships = []
-	# autopilot parks off the hub's hull rather than flying into it
-	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
-	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
-	# the exchange's hangar door sits inside its solid hull: the docking
-	# approach must be able to fly you through it (v0.31.1 fix)
-	var exs: Array = g.exchange.spots(wi)
-	if not exs.is_empty():
-		var door: Vector2 = (exs[0] as Vector2) + Vector2(0, g.exchange.DOOR_D)
-		g.S.velocity = Vector2.ZERO
-		g.S.player = door
-		g.ship.fly(Vector2.ZERO, 0.016)
-		ok(Vector2(g.S.player).distance_to(door) > 2.0, "collisions: the exchange hull is solid at its door outside a docking approach")
-		g.exchange.appr = {"t": 0.0, "path": [door], "face": -PI * 0.5, "home": false, "opts": {}, "k": 0.0}
-		g.S.player = door
-		g.ship.fly(Vector2.ZERO, 0.016)
-		ok(Vector2(g.S.player).distance_to(door) < 0.5, "collisions: the docking approach flies you in through the exchange's hangar door")
-		g.exchange.appr = {}
-		g.S.player = Vector2(0, 400)
-	# last, since dying moves you to the med bay
-	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
-	g.S.relaunch = 0.0
-	g.S.flag_hp = cb.flag_max()
-
-# ------------------------------------------------------------ v0.28 traffic
-
-## NPC traffic: every station has a home fleet sized by its kind, ships have
-## real jobs and cargo, use the lanes one at a time, and really travel between
-## stations.
-func test_traffic_v28():
-	var tf = g.traffic
-	tf.build()
-	ok(tf.stations.size() > 0 and tf.agents.size() > tf.stations.size(), "traffic: every station gets a home fleet (%d ships, %d stations)" % [tf.agents.size(), tf.stations.size()])
-	var big := 0
-	var small := 99
-	for st in tf.stations:
-		big = maxi(big, int(st.cap))
-		small = mini(small, int(st.cap))
-	ok(big > small, "traffic: fleet size follows the station's size and type")
-	var roles := {}
-	for a in tf.agents:
-		roles[str(a.role)] = true
-	ok(roles.has("hauler") and roles.has("miner") and roles.has("courier") and roles.has("police") and roles.has("bandit"), "traffic: haulers, couriers, miners, police and bandits all fly (%s)" % str(roles.keys()))
-	# a hauler's trip goes to another real station and back
-	var h: Dictionary = {}
-	for a in tf.agents:
-		if str(a.role) == "hauler" and not a.has("lead"):
-			h = a
-			break
-	h.plan = []
-	tf.plan(h)
-	var to := -1
-	for lg in h.plan:
-		if str(lg.k) == "jump":
-			to = int(lg.to)
-			break
-	ok(to < 0 or (to != int(h.home) and tf.st_by_wi.has(to)), "traffic: haulers fly to another station")
-	ok(to < 0 or (not h.cargo.is_empty() and int(h.value) > 0), "traffic: haulers carry real cargo with a value")
-	# run the sim a while: the lanes never hold two ships one way, and ships come and go
-	var wi := int(g.S.current)
-	var seen_jump := false
-	var seen_dock := false
-	var lanes_ok := true
-	for _i in range(1500):
-		tf.step(0.2)
-		g.time += 0.2
-		var inbound := 0
-		for a in tf.agents:
-			var lg: Dictionary = a.leg
-			if str(lg.k) == "jump":
-				seen_jump = true
-			if str(lg.k) == "dock" and int(lg.wi) != int(a.home):
-				seen_dock = true
-			if str(lg.k) == "fly" and str(lg.get("lane", "")) == "in" and int(lg.wi) == wi:
-				inbound += 1
-		if inbound > 1:
-			lanes_ok = false
-	ok(lanes_ok, "traffic: one ship at a time in the inbound lane")
-	ok(seen_jump and seen_dock, "traffic: ships jump out and dock at other stations")
-	ok(tf.count_in(wi) <= 16, "traffic: volume around a station stays sensible (%d)" % tf.count_in(wi))
-	for a in tf.agents_in(wi):
-		var w: Array = tf.where(a)
-		ok(w[0] != null, "traffic: a flying ship has a position")
-		break
-
-## Patrols scan ships that pass close, and turn into an intercepting police
-## wing when you are wanted (level 2+) in a lawful system.
-func test_traffic_police_v28():
-	var tf = g.traffic
-	tf.build()
-	var wi := int(g.S.current)
-	var si: int = g.db.system_of(wi)
-	var cop: Dictionary = {}
-	for a in tf.agents:
-		if str(a.role) == "police" and not a.has("lead"):
-			cop = a
-			break
-	ok(not cop.is_empty(), "police: lawful stations fly patrols")
-	if cop.is_empty():
-		return
-	# put the patrol on a route in this system, right beside you
-	var p: Vector2 = g.S.player
-	cop.plan = []
-	cop.leg = {"k": "work", "wi": wi, "c": p + Vector2(60, 0), "dur": 999.0, "t": 0.0, "face": 0.0}
-	ok(not tf.police_near(p, 200.0).is_empty(), "police: a patrol beside you is found as a scanner")
-	if g.universe.lawful(si):
-		ok(str(g.contraband.scanner_near().get("by", "")) == "police", "police: patrols scan you in lawful space")
-		var before: int = g.law.police_here(g.S.worlds[wi])
-		g.law.set_wanted(si, 2)
-		tf.step_police(wi)
-		ok(str(cop.leg.k) == "engaged", "police: a patrol breaks off to intercept a wanted pilot")
-		ok(g.law.police_here(g.S.worlds[wi]) > before, "police: the patrol joins the fight as police warships")
-		ok(tf.where(cop)[0] == null, "police: the patrol's route ship is replaced by the combat ship")
-		for _i in range(int(tf.ENGAGED_T / 0.25) + 4):
-			tf.tick(cop, 0.25, wi)
-		ok(str(cop.leg.k) != "engaged", "police: the patrol goes back to its station after the chase")
-		g.law.set_wanted(si, 0)
-	else:
-		g.law.set_wanted(si, 2)
-		tf.step_police(wi)
-		ok(str(cop.leg.k) != "engaged", "police: no interceptions outside the law")
-		g.law.set_wanted(si, 0)
-
-## Customs only scan at public stations in lawful space: landing at your own
-## base never gets you scanned.
-func test_no_home_customs():
-	var cb = g.contraband
-	cb.scan_t = -1.0
-	var started := false
-	for _i in range(40):
-		cb.dock_scanned = false
-		cb.step_scan(0.1, true)
-		if cb.scan_t >= 0.0:
-			started = true
-			cb.scan_t = -1.0
-	ok(not cb.public_dock(), "customs: your own base isn't a public station")
-	ok(not started, "customs: no docking scans at your own base")
+## two lifts flank the sales hall's capital stage and go to any floor.
+func test_stage_lifts():
+	var ex = g.exchange
+	ok(ex.dock() and ex.in_hangar(), "dock first")
+	ok(g.sales_hall_enter(), "into the sales hall")
+	var room = ex.node
+	var cp: Vector2 = room.CAP_P * room.T
+	var a: Vector2 = room.STAGE_LIFTS[0] * room.T
+	var b: Vector2 = room.STAGE_LIFTS[1] * room.T
+	ok(room.STAGE_LIFTS.size() == 2 and a.x < cp.x and b.x > cp.x and is_equal_approx(cp.x - a.x, b.x - cp.x) and is_equal_approx(a.y, b.y), "two lifts in the mezzanine wall, one each side of the stage axis")
+	var dests: Array = room.lift_dests()
+	var floors := 0
+	for d in dests:
+		if int(d.to) >= 0:
+			floors += 1
+	ok(floors == room.Exchange.FLOORS.size() and dests.any(func(d): return int(d.to) == -1), "each lift goes to every floor of the station and the hangar")
+	for k in range(2):
+		room.player.p = room.stage_lift_front(k)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "stage_lift" and int(room.near.k) == k, "standing at stage lift %d selects it" % k)
+	room.interact()
+	ok(room.modal != null and room.modal.has_method("pick"), "E opens the floor picker")
+	ok(_press(room.modal, "L3"), "the picker has a button for L3")
+	var ex_room = ex.node
+	ok(ex_room != room and ex_room.has_method("ride") and int(ex_room.fl) == 2 and ex_room.floor_of(ex_room.player.p) == 2, "riding to L3 lands you on the Outfitters floor")
+	ok(int(ex_room.opts.get("floor", -1)) == -1, "the floor choice is used once")
+	ok(g.sales_hall_enter(), "back into the sales hall")
+	ok(ex.node.ride_to(-1) and ex.in_hangar(), "and its lift can take you down to the hangar")
+	ex.node.start_launch()
+	ex.launch_done()
+	ok(not ex.inside(), "back in space")
