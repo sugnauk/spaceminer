@@ -213,6 +213,7 @@ func buy_permit(si: int) -> bool:
 ## Clearance that charts the next planet. Rings are large and take a long
 ## time to clear completely, so the campaign opens up well before that.
 const UNLOCK_AT := 0.4
+const CLEARED_LEFT := 0.05   # share of the original ore left when a ring counts as cleared
 
 func check_planets():
 	var home_n: int = g.db.home_planets
@@ -223,7 +224,9 @@ func check_planets():
 		# next planet (it still pays and starts royalties)
 		if w.get("stub", false) or not planet_open(i):
 			continue
-		if w.done or w.get("no_belt", false) or not w.rocks.is_empty() or not w.ore.is_empty():
+		# belts grow back slowly, so a ring counts as cleared once only the
+		# last few percent remain rather than at the very last pebble
+		if w.done or w.get("no_belt", false) or float(g.rocks.remaining(w)) > float(w.get("initial", 0)) * CLEARED_LEFT:
 			continue
 		if i == int(g.S.current) and g.total(g.S.cargo) > 0:
 			continue
