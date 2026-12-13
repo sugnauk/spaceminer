@@ -438,7 +438,7 @@ def _feature(m, kind, rnd):
                 m.g[i, j, top] = M["ore_grey"]
 
 
-def floor_tile(build, seed=1, feature=None, plates=0, chip=0.012, bump=0.008, dapple=0.1, grit=0.006, light=0.1, matte=True):
+def floor_tile(build, seed=1, feature=None, plates=0, chip=0.004, bump=0.003, dapple=0.05, grit=0.002, light=0.1, matte=True):
     """Builder: build() roughened, with headroom, optional plate steps and
     one feature (hatch, vent, cable, drain, scuff)."""
     def b():
@@ -449,7 +449,7 @@ def floor_tile(build, seed=1, feature=None, plates=0, chip=0.012, bump=0.008, da
         grow(m, 2)
         h0 = int(np.median(m.heights()))
         if plates:
-            plate_steps(m, cell=plates, seed=seed, up=0.12, down=0.0, base=h0)
+            plate_steps(m, cell=plates, seed=seed, up=0.05, down=0.0, base=h0)
         roughen(m, seed=seed, chip=chip, bump=bump, dapple=dapple, edge=1, light=light)
         if feature:
             _feature(m, feature, random.Random(seed * 31 + 7))

@@ -303,7 +303,7 @@ func build(_room, fill := 0.5):
 		for c in range(cols):
 			if c >= ins and c < cols - ins:
 				continue
-			props.append(["vx_int_hull_ew", tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
+			props.append([Vary.tile("vx_int_hull_ew", c, wide0, 27), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
 			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
 	for c in range(cols):
@@ -331,7 +331,7 @@ func build(_room, fill := 0.5):
 				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
 				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
 			else:
-				props.append(["vx_int_hull_ew", tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				props.append([Vary.tile("vx_int_hull_ew", c, r, 28), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
 	# ramp rails
 	solids.append(Rect2(tile(ramp_c0, deck) - Vector2(6, 0), Vector2(6, 2.0 * T)))
