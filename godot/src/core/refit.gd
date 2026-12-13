@@ -34,6 +34,8 @@ const MODS := [
 	{"key": "capacitors", "name": "Gun capacitors", "stat": "guns", "k": 0.03, "desc": "+3% gun damage"},
 	{"key": "gyros", "name": "Trimmed gyros", "stat": "turn", "k": 0.04, "desc": "+4% agility"},
 	{"key": "focus", "name": "Focusing lenses", "stat": "mining", "k": 0.04, "desc": "+4% mining power"},
+	{"key": "plating", "name": "Reinforced plating", "stat": "hull", "k": 0.05, "desc": "+5% hull"},
+	{"key": "shieldtune", "name": "Shield tuning", "stat": "regen", "k": 0.04, "desc": "+4% shield regen"},
 ]
 const MOD_PRICE := {"S": 3000.0, "M": 8000.0, "L": 20000.0, "XL": 45000.0, "X": 90000.0}
 

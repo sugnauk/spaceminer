@@ -1150,7 +1150,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok(g.hull_lock(i) == "", "%s is for sale for credits alone" % h.name)
-	ok(keys.size() == 26 and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "26 hulls including the six new ones")
+	ok(keys.size() == 32 and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "32 hulls including the new ones and the fighters")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -1241,8 +1241,8 @@ func test_role_smuggler():
 	g.S.hull_id = 0
 	ok(cb.hidden_hold_cap() == 0, "ordinary hulls have no hidden hold")
 	g.S.hull_id = _hull("ghostrunner")
-	ok(cb.hidden_hold_cap() == 16 and cb.hidden_hold_room() == 16, "the Ghostrunner has a 16-cell hidden hold")
-	ok(cb.add("starsalt", 20) == 20 and cb.hidden_hold_used() == 16 and cb.count("hold") == 4, "the hidden hold fills first, the rest goes in the open hold")
+	ok(cb.hidden_hold_cap() == 48 and cb.hidden_hold_room() == 48, "the Ghostrunner has a 16-cell hidden hold")
+	ok(cb.add("starsalt", 52) == 52 and cb.hidden_hold_used() == 48 and cb.count("hold") == 4, "the hidden hold fills first, the rest goes in the open hold")
 	# core space: deep scans find shielded compartments, never the hidden hold
 	var core_wi: int = u.station_planet(u.HOME_SECURITY.find("core"))
 	g.travel(core_wi)
@@ -1251,11 +1251,11 @@ func test_role_smuggler():
 	for i in range(30):
 		var f: Dictionary = cb.resolve_scan()
 		found_any += int(f.get("starsalt", 0))
-	ok(found_any == 4 and cb.hidden_hold_used() == 16, "police scans (deep ones too) never see the hidden hold")
+	ok(found_any == 4 and cb.hidden_hold_used() == 48, "police scans (deep ones too) never see the hidden hold")
 	g.law.st().wanted = {}
 	g.S.hull_id = 0
 	var f2: Dictionary = cb.resolve_scan()
-	ok(int(f2.get("starsalt", 0)) == 16 and cb.hidden_hold_used() == 0, "goods left in a hidden hold the ship doesn't have are found")
+	ok(int(f2.get("starsalt", 0)) == 48 and cb.hidden_hold_used() == 0, "goods left in a hidden hold the ship doesn't have are found")
 	g.law.st().wanted = {}
 	g.travel(0)
 	# signature
@@ -1521,7 +1521,7 @@ func test_showroom_v24():
 			by_cls += 1
 		if ws.BRANDS.has(ws.main_brand(h)):
 			by_brand += 1
-	ok(by_cls == 26 and by_brand == 26, "all 26 hulls appear when browsing by class and by brand")
+	ok(by_cls == g.db.data.HULLS.size() and by_brand == g.db.data.HULLS.size(), "every hull appear when browsing by class and by brand")
 	ok(ws.brand_match(g.db.hull(15), "WarTech Arms") and ws.brand_match(g.db.hull(15), "Optimus Heavy Industries"), "a collaboration shows under both makers")
 	ok(ws.brand_match(g.db.hull(23), "Optimus Heavy Industries") and ws.main_brand(g.db.hull(23)) == "Optimus Heavy Industries", "Scrapjaw files under Optimus")
 	ok(ws.mounts_text(["Lm", "Lm", "M", "M"], false) == "2×M" and ws.mounts_text(["Lm", "Lm", "M", "M"], true) == "2×L", "mining mounts are listed apart from guns")

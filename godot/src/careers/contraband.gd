@@ -91,8 +91,12 @@ func total() -> int:
 	return count("hold") + count("hidden") + count("ghost")
 
 ## Hidden hold (smuggler hulls): see the API note at the top.
+## Shares the hull's hidden cells with ore and goods hidden via g.hold.
 func hidden_hold_cap() -> int:
-	return int(g.db.hull(int(g.S.hull_id)).get("hidden", 0))
+	var cells := int(g.db.hull(int(g.S.hull_id)).get("hidden", 0))
+	if g.get("hold") == null:
+		return cells
+	return maxi(0, cells * int(g.ship.CELL_UNITS) - g.hold.own_hidden_units())
 
 func hidden_hold_used() -> int:
 	return count("ghost")

@@ -576,7 +576,7 @@ func step(dt: float, docked: bool):
 	# shields recharge after a quiet spell, faster with shield pips
 	s.calm = float(s.calm) + dt
 	if float(s.calm) > SHIELD_DELAY:
-		var rate := shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * pip_mult("shd") * dt
+		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * pip_mult("shd") * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)

@@ -29,7 +29,9 @@ func hull_sprite(i: int) -> Dictionary:
 	var h: Dictionary = g.db.hull(i)
 	var key: String = "hull_" + str(h.key)
 	if not spr.has(key):
-		spr[key] = S.build(S.SHIPS[h.key], S.TIER_HULL[int(h.tier) - 1], Color(h.color))
+		# v0.24 hulls added after the classic pixel set borrow a same-class shape
+		var shape_key: String = str(h.key) if S.SHIPS.has(h.key) else str({"S": "kestrel", "M": "nomad", "L": "forge", "XL": "monarch", "X": "worldbreaker"}.get(str(h.get("cls", "S")), "kestrel"))
+		spr[key] = S.build(S.SHIPS[shape_key], S.TIER_HULL[int(h.tier) - 1], Color(h.color))
 	return spr[key]
 
 const ROLE_HULL := {"miner": "#a3b8c8", "collector": "#9fb2c8", "robot": "#a99d8c", "transport": "#a49a86", "minehauler": "#8f9bb0", "capital": "#6f7d8c", "refiner": "#9a8f80", "platform": "#7c8a99", "tanker": "#a8b4a0"}

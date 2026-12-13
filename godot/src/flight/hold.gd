@@ -254,14 +254,29 @@ func hidden_cells() -> int:
 func hidden_cap() -> int:
 	return hidden_cells() * cell_units()
 
-func hidden_units() -> int:
+## Illicit goods in the hidden hold live in contraband (S.contraband.ghost),
+## which the police scan code honours; ore and trade goods live here. Both
+## share the hull's hidden cells.
+func own_hidden_units() -> int:
 	var n := 0
 	for k in st().hidden:
 		n += int(st().hidden[k])
 	return n
 
+func _ghost() -> Dictionary:
+	return g.contraband.st().ghost if g.get("contraband") != null else {}
+
+func hidden_units() -> int:
+	var n := own_hidden_units()
+	for k in _ghost():
+		n += int(_ghost()[k])
+	return n
+
 func hidden_contents() -> Dictionary:
-	return st().hidden.duplicate()
+	var out: Dictionary = st().hidden.duplicate()
+	for k in _ghost():
+		out["illicit:" + str(k)] = int(_ghost()[k])
+	return out
 
 ## Units of an item in the open hold.
 func open_units(id: String) -> int:
@@ -316,11 +331,27 @@ func to_hidden(id: String, n: int) -> int:
 	if m <= 0:
 		return 0
 	_add_open(id, -m)
-	st().hidden[id] = int(st().hidden.get(id, 0)) + m
+	if id.begins_with("illicit:"):
+		var gk := id.substr(8)
+		_ghost()[gk] = int(_ghost().get(gk, 0)) + m
+	else:
+		st().hidden[id] = int(st().hidden.get(id, 0)) + m
 	return m
 
 ## Move up to n units back from the hidden hold to the open hold.
 func from_hidden(id: String, n: int) -> int:
+	if id.begins_with("illicit:"):
+		var gk := id.substr(8)
+		var gh := int(_ghost().get(gk, 0))
+		var gm := mini(n, mini(gh, open_room(id)))
+		if gm <= 0:
+			return 0
+		_add_open(id, gm)
+		if gh - gm <= 0:
+			_ghost().erase(gk)
+		else:
+			_ghost()[gk] = gh - gm
+		return gm
 	var have := int(st().hidden.get(id, 0))
 	var m := mini(n, mini(have, open_room(id)))
 	if m <= 0:
@@ -341,7 +372,7 @@ func settle():
 	var over := hidden_units() - hidden_cap()
 	if over <= 0:
 		return
-	for k in st().hidden.keys():
+	for k in hidden_contents().keys():
 		if over <= 0:
 			break
 		over -= from_hidden(str(k), over)
