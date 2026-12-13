@@ -45,13 +45,24 @@ WALL_H = DECK_H + 7
 
 
 def _slab(m, top="gunmetal"):
-    """Raised ship deck slab: plated top, hull skirt on the sides."""
-    m.box(-8, -8, 0, 8, 8, DECK_H, "gunmetal2")
+    """Raised ship deck slab, v0.37: a ship's own flooring, not hangar
+    plate: dark grip-mat panels running fore and aft (N-S), 4 voxels wide,
+    between raised metal trim strips, a grip texture on the mat and a
+    floor light where the trims cross the tile's middle. Hull skirt on the
+    sides."""
+    m.box(-8, -8, 0, 8, 8, DECK_H, "war_gun2")
     full = K.rect_mask(m, -8, -8, 8, 8)
-    K.seam_plating(m, full, a=top, b=top, cell=8, seam="gunmetal2", hatch=0.0, offset=(-8, -8))
     X, Y = K.xy(m)
     lu, lv = np.floor(X + 8) % 8, np.floor(Y + 8) % 8
-    m.paint_top(full & np.isin(lu, (1, 6)) & np.isin(lv, (1, 6)), "steel2")
+    gu, gv = np.floor(X + 8).astype(int), np.floor(Y + 8).astype(int)
+    mat = "soot" if top == "gunmetal" else "umbra_black"
+    m.paint_top(full, mat)
+    m.paint_top(full & ((gu // 4) % 2 == 1), "umbra_black" if mat == "soot" else "soot")
+    m.paint_top(full & (gu % 2 == 0) & (gv % 2 == 0) & ((gu // 4) % 2 == 0), "grime")   # grip
+    trim = full & (gu % 8 == 0)
+    m.paint_top(trim, "war_gun")
+    m.paint_top(trim & (gv == 8), "cyan_dim")
+    m.paint_top(full & (gv == 0) & ~trim, "war_gun2")                                    # panel joint
     # skirt: dark foot under the plating (hull walls carry the livery)
     m.g[K.ring_of_rect(m, -8, -8, 8, 8), 0] = M["dark"]
     return full, lu, lv
@@ -424,22 +435,113 @@ def build_cargo_box_small():
 # ================================================================ hangar
 
 
-def build_bay_floor():
-    """Hangar landing deck: dark plating with a big painted pad ring corner
-    pattern every 4 tiles (plain tile)."""
-    m = V.Model(16, 16, 2)
-    m.box(-8, -8, 0, 8, 8, 2, "deck2")
+def _hangar_deck(m, feature=None, seed=1, big=False):
+    """v0.37 hangar deck: one heavy bolted plate per tile in light matte
+    grey, a raised diamond-tread pattern, dark sunk seams, and optionally a
+    feature: a tie-down ring, a floor grate, an oil stain or stencil marks.
+    Lighter and coarser than any ship deck so the two never read alike."""
+    rnd = np.random.RandomState(seed)
+    m.box(-8, -8, 0, 8, 8, 2, "hdeck2")
     full = K.rect_mask(m, -8, -8, 8, 8)
-    K.seam_plating(m, full, a="gunmetal2", b="gunmetal2", cell=16, seam="dark", hatch=0.0, offset=(-8, -8))
     X, Y = K.xy(m)
-    m.paint_top(full & (np.abs(X + 0.5) < 1) & (np.abs(Y + 0.5) < 1), "gunmetal")
+    gu, gv = np.floor(X + 8).astype(int), np.floor(Y + 8).astype(int)
+    m.paint_top(full, "hdeck")
+    # diamond tread: short raised bars, alternating direction cell by cell
+    cell_a = ((gu // 3) + (gv // 3)) % 2 == 0
+    bar = (cell_a & (gu % 3 < 2) & (gv % 3 == 1)) | (~cell_a & (gu % 3 == 1) & (gv % 3 < 2))
+    inner = (gu > 0) & (gu < 15) & (gv > 0) & (gv < 15)
+    for (i, j) in zip(*np.nonzero(full & bar & inner)):
+        m.g[i, j, 2] = M["hdeck3"] if rnd.rand() < 0.8 else M["hdeck"]
+    # sunk seam on the west and south edges, bolts in the corners
+    seam = full & ((gu == 0) | (gv == 0))
+    for (i, j) in zip(*np.nonzero(seam)):
+        m.g[i, j, 1] = M["dark"]
+    for (bx, by) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        m.g[bx, by, 1] = M["steel2"]
+        m.g[bx, by, 2] = M["steel"]
+    if feature == "tiedown":
+        # a recessed tie-down: dark pocket, a steel ring standing in it
+        for (i, j) in zip(*np.nonzero(full & (np.abs(X + 0.0) < 2.5) & (np.abs(Y + 0.0) < 2.5))):
+            m.g[i, j, 2] = 0
+            m.g[i, j, 1] = M["umbra_black"]
+        ring = full & (np.abs(np.hypot(X, Y) - 1.6) < 0.6)
+        for (i, j) in zip(*np.nonzero(ring)):
+            m.g[i, j, 1] = M["steel"]
+            if (i + j) % 2:
+                m.g[i, j, 2] = M["steel2"]
+        for (i, j) in zip(*np.nonzero(full & (np.abs(np.abs(X) - 3.5) < 0.5) & (np.abs(Y) < 0.5))):
+            m.g[i, j, 2] = M["hazard"]
+    elif feature == "grate":
+        sel = full & (gu >= 4) & (gu < 12) & (gv >= 5) & (gv < 11)
+        for (i, j) in zip(*np.nonzero(sel)):
+            m.g[i, j, 2] = 0
+            m.g[i, j, 1] = M["umbra_black"] if gu[i, j] % 2 == 0 else M["steel2"]
+        for (i, j) in zip(*np.nonzero(full & (gu >= 3) & (gu < 13) & (gv >= 4) & (gv < 12) & ~sel)):
+            m.g[i, j, 2] = M["hdeck3"]
+    elif feature == "stain":
+        cx, cy = rnd.uniform(-3, 3), rnd.uniform(-3, 3)
+        d = np.hypot(X - cx, (Y - cy) * 1.3)
+        for (i, j) in zip(*np.nonzero(full & (d < 4.2))):
+            k = 2 if m.g[i, j, 2] else 1
+            if rnd.rand() < (0.9 if d[i, j] < 2.5 else 0.45):
+                m.g[i, j, k] = M["soot"] if rnd.rand() < 0.6 else M["grime"]
+    elif feature == "stencil":
+        # a painted bay number block and an arrow, worn
+        for (i, j) in zip(*np.nonzero(full & (gu >= 3) & (gu < 7) & (gv >= 9) & (gv < 13))):
+            if rnd.rand() < 0.8:
+                m.g[i, j, 1] = M["stencil"]
+                m.g[i, j, 2] = 0
+        arrow = full & (((gv == 4) & (gu >= 8) & (gu < 13)) | ((np.abs(gu - 11) + np.abs(gv - 4) == 1) & (gu >= 11)))
+        for (i, j) in zip(*np.nonzero(arrow)):
+            if rnd.rand() < 0.85:
+                m.g[i, j, 1] = M["opt_yellow"]
+                m.g[i, j, 2] = 0
+    return full
+
+
+def build_hangar_deck(feature=None, seed=1):
+    def b():
+        m = V.Model(16, 16, 2)
+        KR.grow(m, 2)
+        _hangar_deck(m, feature, seed)
+        return m
+    b.__doc__ = "Hangar deck tile (%s)." % (feature or "plain")
+    return b
+
+
+def build_bay_floor():
+    """Hangar landing deck (v0.37): plain hangar deck plate (its variants
+    add tie-downs, stains and stencils)."""
+    m = V.Model(16, 16, 2)
+    KR.grow(m, 2)
+    _hangar_deck(m, None, 3)
+    return m
+
+
+def build_hangar_line():
+    """Hangar walkway line along x (v0.37): painted yellow edges either
+    side of a lit strip, on hangar deck (the hangar's own floor_line)."""
+    m = V.Model(16, 16, 2)
+    KR.grow(m, 2)
+    full = _hangar_deck(m, None, 6)
+    X, Y = K.xy(m)
+    m.paint_top(full & (Y >= -1) & (Y < 2), "opt_yellow2")
+    for (i, j) in zip(*np.nonzero(full & (Y >= 0) & (Y < 1))):
+        m.g[i, j, 2] = 0
+        m.g[i, j, 1] = M["window"]
     return m
 
 
 def build_bay_edge():
-    """Pad boundary: a yellow line on the tile's north edge (rotate)."""
-    m = build_bay_floor()
-    m.paint_top(K.rect_mask(m, -8, 5, 8, 7), "gold")
+    """Pad boundary: a yellow and black line on the tile's north edge
+    (rotate), on plain hangar deck."""
+    m = V.Model(16, 16, 2)
+    KR.grow(m, 2)
+    full = _hangar_deck(m, None, 4)
+    X, Y = K.xy(m)
+    band = full & (Y >= 4) & (Y < 7)
+    m.paint_top(band, "gold")
+    m.paint_top(band & (np.floor(X + 8) % 6 < 2) & (Y >= 5), "hazard_k")
     return m
 
 
@@ -601,12 +703,33 @@ MODELS = {
 }
 
 # v0.29 rough finish: worn, uneven deck plating with variants
-KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=8, features=("hatch", "cable", "scuff"))
-KR.add_floor_variants(MODELS, "vx_int_bay_floor", build_bay_floor, 33, plates=0,
-                      features=("hatch", "drain", "cable", "scuff"))
-MODELS["vx_int_bay_edge"] = KR.floor_tile(build_bay_edge, 35)
-MODELS["vx_int_ship_cargo"] = KR.floor_tile(build_ship_cargo, 36, plates=8)
-MODELS["vx_int_ship_hall"] = KR.floor_tile(build_ship_hall, 37)
+KR.add_floor_variants(MODELS, "vx_int_ship_floor", build_ship_floor, 31, plates=0, features=("hatch", "cable", "scuff"),
+                      matte=False)
+# v0.37 hangar decks: their own heavy plate (_hangar_deck), roughened
+# lightly; the variants are other plain plates and features
+_HDECK = dict(chip=0.01, bump=0.0, dapple=0.12, grit=0.008, light=0.3, matte=False)
+
+
+def _hd(build, seed):
+    def b():
+        m = build()
+        KR.roughen(m, seed=seed, chip=_HDECK["chip"], bump=0.0, dapple=_HDECK["dapple"], edge=1, light=_HDECK["light"])
+        KR.debris(m, m.heights() > 0, seed=seed + 3, frac=_HDECK["grit"], mats=("hdeck3", "steel2", "soot"))
+        return m
+    b.__doc__ = build.__doc__
+    return b
+
+
+MODELS["vx_int_bay_floor"] = _hd(build_bay_floor, 33)
+for _k, (_f, _s) in enumerate(((None, 41), ("stain", 42), ("tiedown", 43), ("grate", 44))):
+    MODELS["vx_int_bay_floor_v%d" % (_k + 2)] = _hd(build_hangar_deck(_f, _s), _s)
+MODELS["vx_int_hangar_deck"] = _hd(build_hangar_deck(None, 51), 51)
+for _k, (_f, _s) in enumerate(((None, 52), (None, 53), ("grate", 54), ("stain", 55), ("tiedown", 56), ("stain", 57))):
+    MODELS["vx_int_hangar_deck_v%d" % (_k + 2)] = _hd(build_hangar_deck(_f, _s), _s)
+MODELS["vx_int_bay_edge"] = _hd(build_bay_edge, 35)
+MODELS["vx_int_hangar_line"] = _hd(build_hangar_line, 36)
+MODELS["vx_int_ship_cargo"] = KR.floor_tile(build_ship_cargo, 36, matte=False)
+MODELS["vx_int_ship_hall"] = KR.floor_tile(build_ship_hall, 37, matte=False)
 
 
 def main():

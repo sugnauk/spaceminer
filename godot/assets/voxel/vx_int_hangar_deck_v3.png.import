@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cja2vr25kiusc"
-path="res://.godot/imported/vx_int_bay_floor_v6.png-d577f7f30bda8ac3f7cdbb83d58c1738.ctex"
+uid="uid://wuxpgirv0lco"
+path="res://.godot/imported/vx_int_hangar_deck_v3.png-fe69d110e49f6f7c1336659ab986c34a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_int_bay_floor_v6.png"
-dest_files=["res://.godot/imported/vx_int_bay_floor_v6.png-d577f7f30bda8ac3f7cdbb83d58c1738.ctex"]
+source_file="res://assets/voxel/vx_int_hangar_deck_v3.png"
+dest_files=["res://.godot/imported/vx_int_hangar_deck_v3.png-fe69d110e49f6f7c1336659ab986c34a.ctex"]
 
 [params]
 

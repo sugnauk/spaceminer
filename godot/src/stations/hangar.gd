@@ -401,7 +401,7 @@ func build_bays():
 			if covered.has(Vector2i(x, y)):
 				continue
 			var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
-			var nm := "vx_int_floor_dark"
+			var nm := "vx_int_hangar_deck"
 			var ang := 0.0
 			var sc := 1.0
 			if y < BAY_D:
@@ -422,7 +422,7 @@ func build_bays():
 					for q in [Vector2i(x + 1, y), Vector2i(x, y + 1), Vector2i(x + 1, y + 1)]:
 						covered[q] = true
 			elif y == BAY_D + 2:
-				nm = "vx_int_floor_line"
+				nm = "vx_int_hangar_line"
 			if sc == 1.0:
 				nm = Vary.tile(nm, x, y)
 			statics.append([nm, p, ang, SLOT, 0.0, -10000.0 + y * T, sc])
