@@ -445,7 +445,7 @@ func build():
 			for k in range(1 + (1 if tier >= 3 else 0)):
 				hr.append(pool2.pop_at(rng.randi() % pool2.size()))
 			for k in range(hr.size()):
-				hostages.append({"p": room_centre(int(hr[k])) + Vector2(-T, T * 0.5), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
+				hostages.append({"p": clear_spot(room_centre(int(hr[k])) + Vector2(-T, T * 0.5)), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
 					"name": HOSTAGE_NAMES[(int(mission.seed) + k) % HOSTAGE_NAMES.size()]})
 			objective = {"kind": "hostage", "p": gp, "done": false, "taken": false}
 		"assassin":
@@ -460,7 +460,7 @@ func build():
 			# the escape pod: the corner room away from you and the target
 			pod_p = room_centre(0 if goal_room == 2 else 6) if start_room != (0 if goal_room == 2 else 6) else room_centre(8)
 		"escort":
-			vip = {"p": player.p + Vector2(T * 0.6, 0), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
+			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
 			objective = {"kind": "escort", "p": gp, "done": false, "taken": false, "failed": false, "stage": "lead", "work": 0.0, "need": 10.0 + 2.0 * tier}
 		"ship":
 			objective = {"kind": "ship", "p": gp, "done": false, "taken": false}
