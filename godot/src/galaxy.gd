@@ -390,5 +390,5 @@ func nearest_exchange(si: int) -> int:
 func exchange_spots(wi: int) -> Array:
 	var u = g.get("universe")
 	if (u != null and u.has_station(wi)) or wi == 0 or archetype(system_of(wi)) == "commercial":
-		return [Vector2(-560, -110)]
+		return [Vector2(-950, -160)]
 	return []

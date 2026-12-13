@@ -205,9 +205,67 @@ func fly(dir: Vector2, dt: float):
 			v -= n * out * 1.6
 		S.velocity = v
 		border_hit = 1.0
+	p = collide(p)
 	S.player = p
 	border_hit = maxf(0.0, border_hit - dt * 1.5)
 	return used
+
+# ------------------------------------------------------------ collisions
+## The ship is solid: asteroids, your base, trade stations and buildings
+## push it out, it loses the speed it had into them and bounces a little.
+## Hard knocks shake the camera and scrape the hull.
+const SHIP_R := 13.0
+const ROCK_SOLID := 0.8        # share of a rock's radius that is solid
+const BOUNCE := 0.25
+var bump_t := 0.0
+
+## Solid round bodies at this planet other than rocks: [centre, radius].
+func bodies(wi: int) -> Array:
+	var out: Array = []
+	if g.get("base") != null and g.base.hub_kind(wi) != "none":
+		out.append([Vector2.ZERO, g.industry.HUB_BODY_R])
+	if g.get("exchange") != null:
+		for q in g.exchange.spots(wi):
+			out.append([q, g.exchange.BODY_R])
+	for b in g.S.worlds[wi].structures:
+		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
+	return out
+
+func collide(p: Vector2) -> Vector2:
+	var S: Dictionary = g.S
+	var wi := int(S.current)
+	var v: Vector2 = S.velocity
+	var hit := 0.0
+	for r in g.rocks.query(wi, p, SHIP_R + 4.0):
+		var rr := float(r.size) * ROCK_SOLID + SHIP_R
+		var d: Vector2 = p - r.p
+		var dl := d.length()
+		if dl < rr:
+			var n := d / dl if dl > 0.01 else Vector2.DOWN
+			p = r.p + n * rr
+			var into := -v.dot(n)
+			if into > 0.0:
+				v += n * into * (1.0 + BOUNCE)
+				hit = maxf(hit, into)
+	for b in bodies(wi):
+		var c: Vector2 = b[0]
+		var rr2: float = float(b[1]) + SHIP_R
+		var d2: Vector2 = p - c
+		var dl2 := d2.length()
+		if dl2 < rr2:
+			var n2 := d2 / dl2 if dl2 > 0.01 else Vector2.DOWN
+			p = c + n2 * rr2
+			var into2 := -v.dot(n2)
+			if into2 > 0.0:
+				v += n2 * into2 * (1.0 + BOUNCE)
+				hit = maxf(hit, into2)
+	S.velocity = v
+	bump_t = maxf(0.0, bump_t - 0.016)
+	if hit > 140.0 and bump_t <= 0.0:
+		bump_t = 0.4
+		g.shake(minf(8.0, hit / 40.0))
+		S.flag_hp = maxf(1.0, g.combat.flag_hp() - (hit - 140.0) * 0.05)
+	return p
 
 ## Radius of the flight-control border around the station.
 ## The flight area is a circle round the planet: the whole ring and open

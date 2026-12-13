@@ -323,7 +323,8 @@ func _ready():
 	var begin := func():
 		if not report.is_empty():
 			ui.show_offline(report)
-		if not loaded and not smoke and not base.chosen():
+		var dev_flags: bool = not OS.get_cmdline_user_args().is_empty() and not "--title" in OS.get_cmdline_user_args()
+		if not loaded and not smoke and not base.chosen() and not dev_flags:
 			ui.choose_base()
 		if not smoke:
 			ui.notify(("Welcome back to Beltbreaker " if loaded else "Welcome to Beltbreaker ") + version_label(), UI.C_ACC, 15.0)
@@ -468,10 +469,10 @@ func _ready():
 				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
 				camera.position = S.player
 			if args[i + 1] == "exchange":
-				S.player = exchange.spots(int(S.current))[0] + Vector2(0, 130)
+				S.player = exchange.entry_of(exchange.spots(int(S.current))[0]) + Vector2(0, 40)
 				camera.position = S.player
 			if args[i + 1] == "hub":
-				S.player = Vector2(0, 60)
+				S.player = Vector2(0, 180)
 				camera.position = S.player
 			for b in world().structures:
 				if b.key == args[i + 1]:

@@ -2,7 +2,7 @@
 ## and the paid rescue tug, and the refuelling drone (tanker) behaviour.
 extends RefCounted
 
-const DOCK_R := 90.0          # refuel within this distance of the station
+const DOCK_R := 200.0         # refuel within this distance of the station (its hull is solid)
 const REFUEL_RATE := 60.0     # fuel per second at the station
 const TUG_SPEED := 650.0
 const TOW_SPEED := 380.0

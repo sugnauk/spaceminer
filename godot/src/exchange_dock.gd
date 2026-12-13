@@ -9,8 +9,17 @@ const SCENE := "res://interior/interior.tscn"
 const HANGAR := "res://interior/hangar.tscn"
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://interior/airlock_seq.gd")
-const DOCK_R := 62.0          # fly this close to the docking port to dock
-const REARM_R := 170.0        # leave this far before you can dock again
+const DOCK_R := 70.0          # fly this close to the lane's entry beacon to dock
+const REARM_R := 260.0        # leave this far before you can dock again
+## v0.23: exchanges are drawn to scale with your ship. The hull is solid
+## (BODY_R); you dock through the hangar door on its south face, flying in
+## along a marked approach lane. At your base you land on a pad on the hub.
+const SCALE := 3.0
+const BODY_R := 150.0
+const DOOR_D := 158.0         # door distance from the exchange's centre
+const LANE := 300.0           # lane length out from the door
+const PAD_R := 46.0           # how close to a base pad starts the landing
+const LANE_SPEED := 150.0
 const MODEL := "vx_hub_spire"
 const SLOT := 62              # tint slot for the exchange's livery (voxel layer)
 const LIVERY := Color("#c9a24a")
@@ -30,6 +39,7 @@ var node: Node = null
 var paused_before := false
 var appr := {}                # docking approach in progress (space side)
 var bay := 0                  # last bay you were given
+var last_home := false        # the last dock was at your base
 
 func _init(game):
 	g = game
@@ -55,7 +65,7 @@ func spots(wi: int) -> Array:
 	var gx = g.get("galaxy")
 	if gx != null and gx.has_method("exchange_spots"):
 		return gx.exchange_spots(wi)
-	return [Vector2(-560, -110)] if wi == 0 else []
+	return [Vector2(-950, -160)] if wi == 0 else []
 
 func label(wi: int) -> String:
 	var si: int = g.db.system_of(wi)
@@ -172,7 +182,7 @@ func route_to(zone: String) -> bool:
 		g.ui.close()
 	if int(n[0]) == int(g.S.current):
 		armed = true
-		g.set_waypoint(n[1])
+		g.set_waypoint(entry_of(n[1]))
 		g.notify("Autopilot: docking at the exchange (" + zone_name(zone) + ")", Color("#56d8ff"))
 	else:
 		route_pi = int(n[0])
@@ -185,6 +195,33 @@ func route_to(zone: String) -> bool:
 	return true
 
 # ------------------------------------------------------------ docking
+
+## Places you can dock at this planet: exchanges (hangar door and lane) and
+## your base hub (its landing pads).
+func ports(wi: int) -> Array:
+	var out: Array = []
+	for p in spots(wi):
+		var door: Vector2 = p + Vector2(0, DOOR_D)
+		out.append({"kind": "exchange", "c": p, "door": door, "entry": door + Vector2(0, LANE), "face": -PI * 0.5})
+	if g.get("base") != null and g.base.has_hub(wi):
+		var K: float = g.industry.HUB_SCALE
+		var pads: Array = [Vector2(24.9, -24.9) * 1.5 * K, Vector2(-24.9, 24.9) * 1.5 * K]
+		for pd in pads:
+			out.append({"kind": "base", "c": Vector2.ZERO, "door": pd, "entry": pd + (pd as Vector2).normalized() * 70.0, "face": (pd as Vector2).angle() + PI})
+	return out
+
+## The exchange lane's entry beacon nearest to p (autopilot target).
+func entry_of(p: Vector2) -> Vector2:
+	return p + Vector2(0, DOOR_D + LANE)
+
+func _ready_to_dock(pt: Dictionary) -> bool:
+	var pl: Vector2 = g.S.player
+	if str(pt.kind) == "base":
+		return pl.distance_to(pt.door) < PAD_R and (g.S.velocity as Vector2).length() < 140.0
+	# inside the lane, or at its entry beacon
+	var c: Vector2 = pt.c
+	var in_lane: bool = absf(pl.x - c.x) < 46.0 and pl.y > float(pt.door.y) and pl.y < float(pt.entry.y)
+	return in_lane or pl.distance_to(pt.entry) < DOCK_R
 
 func _process(dt: float):
 	if g.S.is_empty():
@@ -203,32 +240,47 @@ func _process(dt: float):
 		var sp: Array = spots(int(g.S.current))
 		if not sp.is_empty():
 			armed = true
-			g.set_waypoint(sp[0])
-	for p in spots(int(g.S.current)):
-		var d: float = g.S.player.distance_to(p)
-		if d > REARM_R:
+			g.set_waypoint(entry_of(sp[0]))
+	var near_any := false
+	for pt in ports(int(g.S.current)):
+		var d: float = g.S.player.distance_to(pt.entry)
+		if d > REARM_R + LANE:
 			continue
-		if armed and d < DOCK_R and not g.smoke:
-			dock()
-		return
-	armed = true
+		near_any = true
+		if armed and _ready_to_dock(pt) and not g.smoke:
+			dock(pt)
+			return
+	if not near_any:
+		armed = true
 
-## Docking is a procedure: inside the approach ring the station grants a
-## bay and the autopilot flies you in while the hangar and the concourse
-## load in the background; a short fade lands you on the bay, where the
-## landing finishes in the hangar scene itself.
-func dock() -> bool:
+## Docking is a procedure: the station grants a bay, the autopilot takes the
+## ship in along the lane and through the hangar door (or down onto your
+## base's pad) while the hangar and the concourse load in the background; a
+## short fade lands you on the bay, where the landing finishes in the hangar
+## scene itself.
+func dock(pt := {}) -> bool:
 	if inside() or busy():
 		return false
 	armed = false
 	var wi := int(g.S.current)
+	if pt.is_empty():
+		var ps: Array = ports(wi)
+		for q in ps:
+			if pt.is_empty() or g.S.player.distance_to(q.entry) < g.S.player.distance_to(pt.entry):
+				pt = q
+	var home: bool = str(pt.get("kind", "exchange")) == "base"
 	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
 	want_zone = ""
-	if g.galaxy.owner(g.galaxy.system_of(wi)) == "concord":
+	if home:
+		opts["label"] = "HOME BASE · " + str(g.db.planets[wi].name).to_upper()
+		opts["sub"] = "Your hangar · base concourse"
+		opts["home"] = true
+	elif g.galaxy.owner(g.galaxy.system_of(wi)) == "concord":
 		opts["style"] = "white"
 		opts["sub"] = "Aurelian Concord showroom · all vendors"
 	bay = (bay + 1 + randi() % 3) % 4
 	opts["bay"] = bay
+	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
 	ResourceLoader.load_threaded_request(HANGAR)
@@ -240,32 +292,47 @@ func dock() -> bool:
 	if g.smoke:
 		_swap(HANGAR, opts)
 		return true
-	var sp: Array = spots(wi)
-	var port: Vector2 = sp[0] if not sp.is_empty() else g.S.player
-	for q in sp:
-		if g.S.player.distance_to(q) < g.S.player.distance_to(port):
-			port = q
-	appr = {"t": 0.0, "port": port, "from": g.S.player, "opts": opts}
+	var path: Array = []
+	if not pt.is_empty():
+		if home:
+			path = [pt.door]
+		else:
+			# join the lane at its centre line, then slow in through the door
+			var pl: Vector2 = g.S.player
+			var c: Vector2 = pt.c
+			var join := Vector2(c.x, clampf(pl.y, float(pt.door.y) + 60.0, float(pt.entry.y)))
+			path = [join, pt.door]
+	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0}
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 
-## The approach in space: the ship is flown onto the docking port, the
-## station's docking card ticks through, the art loads meanwhile.
+## The approach in space: the autopilot flies the ship along the lane and
+## in through the door (or down onto the pad), slowing as it goes; the
+## station's docking card ticks through and the art loads meanwhile.
 func step_approach(dt: float):
 	appr.t += dt
-	var k := smoothstep(0.0, APPROACH_T, float(appr.t))
-	var port: Vector2 = appr.port
-	var to: Vector2 = port - g.S.player
-	if to.length() > 2.0:
-		g.S.facing = lerp_angle(float(g.S.facing), to.angle(), minf(1.0, dt * 4.0))
-	g.S.player = (appr.from as Vector2).lerp(port, k)
+	var path: Array = appr.path
+	if not path.is_empty():
+		var to: Vector2 = path[0]
+		var d: Vector2 = to - g.S.player
+		var last := path.size() == 1
+		var spd := LANE_SPEED * (clampf(d.length() / 120.0, 0.25, 1.0) if last else 1.0)
+		var face := float(appr.face) if last or d.length() < 4.0 else d.angle()
+		g.S.facing = lerp_angle(float(g.S.facing), face, minf(1.0, dt * 4.0))
+		if d.length() <= spd * dt:
+			g.S.player = to
+			path.pop_front()
+		else:
+			g.S.player = (g.S.player as Vector2) + d.normalized() * spd * dt
+	else:
+		appr.k = minf(1.0, float(appr.k) + dt / 0.8)
 	g.S.velocity = Vector2.ZERO
 	if g.get("camera") != null:
 		g.camera.position = g.S.player
 	veil.queue_redraw()
 	var loaded := ResourceLoader.load_threaded_get_status(HANGAR) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	var ld = g.get("loader")
-	if float(appr.t) >= APPROACH_T and loaded and (ld == null or not ld.busy()):
+	if path.is_empty() and float(appr.k) >= 1.0 and float(appr.t) >= APPROACH_T and loaded and (ld == null or not ld.busy()):
 		var o: Dictionary = appr.opts
 		appr = {}
 		_begin(HANGAR, o, "fade")
@@ -327,8 +394,15 @@ func _begin(scene: String, opts: Dictionary, kind: String, label := ""):
 
 func _park():
 	var sp: Array = spots(int(g.S.current))
-	if not sp.is_empty():
-		g.S.player = sp[0] + Vector2(0, 120)
+	if last_home and g.base.has_hub(int(g.S.current)):
+		var pd: Vector2 = ports(int(g.S.current)).back().entry
+		g.S.player = pd + pd.normalized() * 40.0
+		g.S.velocity = Vector2.ZERO
+		g.S.facing = pd.angle()
+		if g.get("camera") != null:
+			g.camera.position = g.S.player
+	elif not sp.is_empty():
+		g.S.player = entry_of(sp[0]) + Vector2(0, 40)
 		g.S.velocity = Vector2.ZERO
 		g.S.facing = PI * 0.5
 		if g.get("camera") != null:
@@ -430,46 +504,79 @@ func draw_voxel(v, wi: int):
 		return
 	v.set_tint(SLOT, LIVERY)
 	for p in spots(wi):
-		if g.drawer.visible(p, 160):
-			v.put(MODEL, p, g.time * 0.03, 1.25, Color(float(SLOT) / 255.0, 0, 0, 1))
-			for b in v.anchor(MODEL, "beacon", p, g.time * 0.03, 1.25):
-				v.add_light(b, 40.0, 110.0, Color(1.0, 0.85, 0.5), 0.6)
+		if g.drawer.visible(p, 420):
+			v.put(MODEL, p, 0.0, SCALE, Color(float(SLOT) / 255.0, 0, 0, 1))
+			for b in v.anchor(MODEL, "beacon", p, 0.0, SCALE):
+				v.add_light(b, 90.0, 220.0, Color(1.0, 0.85, 0.5), 0.6)
+			# the hangar door glows on the south face
+			v.add_light(p + Vector2(0, DOOR_D - 6.0), 20.0, 120.0, Color(0.4, 0.75, 1.0), 0.9)
 			draw_traffic(v, p)
 
-## Other ships using the exchange: each flies in along its lane, slows into
-## the docking port and disappears inside; later one comes back out.
+## Other ships using the exchange: each joins the lane from out in space,
+## slows down it and passes in through the hangar door; later one comes
+## back out the same way.
 func draw_traffic(v, p: Vector2):
+	var door: Vector2 = p + Vector2(0, DOOR_D)
 	for i in range(TRAFFIC.size()):
 		var m: String = TRAFFIC[i]
 		if not v.has_sprite(m):
 			continue
 		var ph := fmod(g.time * 0.022 + i * 0.37, 1.0)
-		var lane := Vector2.from_angle(1.1 + i * 2.2)
-		var d := 0.0
-		var dir := lane
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var outer := door + Vector2(side * (260.0 + i * 70.0), LANE + 300.0)
+		var gate := door + Vector2(side * 14.0, LANE)
+		var q := Vector2.ZERO
+		var dir := Vector2.UP
 		if ph < 0.42:
-			d = lerpf(900.0, 40.0, smoothstep(0.0, 0.42, ph))
-			dir = -lane
+			var k := smoothstep(0.0, 0.42, ph)
+			q = outer.lerp(gate, minf(1.0, k * 1.6)) if k < 0.625 else gate.lerp(door + Vector2(side * 14.0, 0), (k - 0.625) / 0.375)
+			dir = (gate - outer).normalized() if k < 0.625 else Vector2.UP
 		elif ph > 0.58:
-			d = lerpf(40.0, 900.0, smoothstep(0.58, 1.0, ph))
+			var k2 := smoothstep(0.58, 1.0, ph)
+			var gate2 := gate - Vector2(side * 28.0, 0)
+			q = (door + Vector2(-side * 14.0, 0)).lerp(gate2, minf(1.0, k2 * 2.6)) if k2 < 0.385 else gate2.lerp(outer + Vector2(-side * 520.0, 0), (k2 - 0.385) / 0.615)
+			dir = Vector2.DOWN if k2 < 0.385 else ((outer + Vector2(-side * 520.0, 0)) - gate2).normalized()
 		else:
 			continue
-		var q := p + lane * d
 		if g.drawer.visible(q, 120):
-			v.put(m, q, dir.angle(), 0.8, Color(0, 0, 0, 1))
+			v.put(m, q, dir.angle(), 1.0, Color(0, 0, 0, 1), 0.0, q.y if q.y > door.y + 4.0 else door.y - 30.0)
 			v.add_light(q - dir * 22.0, 10.0, 60.0, Color(1.0, 0.6, 0.3), 0.7)
 
 func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font
-	for p in spots(int(g.S.current)):
-		if not g.drawer.visible(p, 200):
+	if inside():
+		return
+	for pt in ports(int(g.S.current)):
+		var e: Vector2 = pt.entry
+		var door: Vector2 = pt.door
+		if not g.drawer.visible(e, 420):
 			continue
-		var d: float = g.S.player.distance_to(p)
-		var a := clampf(1.0 - (d - 120.0) / 500.0, 0.0, 1.0)
-		if a <= 0.0 or inside():
+		var d: float = g.S.player.distance_to(e)
+		var a := clampf(1.0 - (d - 200.0) / 900.0, 0.0, 1.0)
+		if a <= 0.0:
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 3.0)
-		fx.draw_arc(p, DOCK_R, 0.0, TAU, 48, Color(1.0, 0.8, 0.4, 0.25 * a + 0.2 * pulse * a), 1.5)
-		var txt := label(int(g.S.current)).to_upper()
-		fx.draw_string(font, p + Vector2(-60, -DOCK_R - 46), txt, HORIZONTAL_ALIGNMENT_CENTER, 120, 9, Color(1.0, 0.85, 0.55, a))
-		fx.draw_string(font, p + Vector2(-60, -DOCK_R - 34), "fly in to request docking", HORIZONTAL_ALIGNMENT_CENTER, 120, 7, Color(0.8, 0.9, 1.0, a * 0.8))
+		var home := str(pt.kind) == "base"
+		var col := Color(0.55, 1.0, 0.6) if home else Color(1.0, 0.8, 0.4)
+		if home:
+			# landing pad: a ring with a chasing light
+			fx.draw_arc(door, PAD_R, 0.0, TAU, 40, Color(col, 0.3 * a + 0.25 * pulse * a), 2.0)
+			var ang: float = g.time * 2.0
+			fx.draw_circle(door + Vector2.from_angle(ang) * PAD_R, 3.0, Color(col, a))
+			fx.draw_string(font, door + Vector2(-60, -PAD_R - 10), "LANDING PAD", HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(col, a))
+			continue
+		# approach lane: entry beacon ring, edge lights and chevrons running in
+		fx.draw_arc(e, DOCK_R, 0.0, TAU, 48, Color(col, 0.25 * a + 0.2 * pulse * a), 1.5)
+		var n := 10
+		for i in range(n + 1):
+			var f := float(i) / n
+			var q: Vector2 = e.lerp(door, f)
+			var lit := int(g.time * 6.0) % n == n - i
+			for sx in [-46.0, 46.0]:
+				fx.draw_circle(q + Vector2(sx, 0), 2.5 if lit else 1.6, Color(col, a * (1.0 if lit else 0.45)))
+		for i in range(4):
+			var f2 := fmod(g.time * 0.5 + i * 0.25, 1.0)
+			var c2: Vector2 = e.lerp(door, f2)
+			fx.draw_polyline([c2 + Vector2(-12, 6), c2, c2 + Vector2(12, 6)], Color(col, a * 0.6 * (1.0 - f2 * 0.6)), 2.0)
+		fx.draw_string(font, e + Vector2(-80, DOCK_R + 16), label(int(g.S.current)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 160, 9, Color(1.0, 0.85, 0.55, a))
+		fx.draw_string(font, e + Vector2(-80, DOCK_R + 28), "fly into the lane to dock", HORIZONTAL_ALIGNMENT_CENTER, 160, 7, Color(0.8, 0.9, 1.0, a * 0.8))

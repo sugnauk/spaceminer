@@ -181,6 +181,8 @@ func migrate(s: Dictionary) -> Dictionary:
 		ring_migrate(s)
 	elif int(s.get("version", 0)) < 6:
 		rotate_layout(s, g.rocks.RING_DIR - g.rocks.OLD_RING_DIR)
+	if int(s.get("version", 0)) >= 5 and int(s.get("version", 0)) < 8:
+		scale_layout(s)
 	while s.worlds.size() < g.db.planets.size():
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
@@ -209,6 +211,31 @@ func rotate_layout(s: Dictionary, delta: float):
 	for fl in s.fleets:
 		if int(fl.get("sector", -1)) >= 0:
 			fl.sector = posmod(int(fl.sector) + shift, 8)
+
+## v8: the base hub is drawn to scale with your ship (2.4x), so the belt
+## moved out to keep the same clear space round it, and station modules
+## moved out from the hub. Rocks, loose ore and field buildings move with
+## the ring; hub modules move out to the new rings.
+func scale_layout(s: Dictionary):
+	var shift: Vector2 = -Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.BASE_GAP - g.rocks.OLD_BASE_GAP)
+	for w in s.worlds:
+		if w.get("stub", false):
+			continue
+		for key in ["rocks", "ore", "intake"]:
+			for item in w.get(key, []):
+				if item is Dictionary and item.get("p") is Vector2:
+					item.p = item.p + shift
+		var k := 0
+		for b in w.get("structures", []):
+			if g.db.struct_by_key.get(b.key, {}).has("field"):
+				b.p = b.p + shift
+			else:
+				var ring := 0 if k < 6 else 1
+				var kk := k if k < 6 else k - 6
+				b.p = Vector2.from_angle(kk * TAU / (6 if ring == 0 else 12) + ring * 0.26) * (g.industry.PLACE_R0 + ring * g.industry.PLACE_DR)
+				k += 1
+	s.player = Vector2(0, 220)
+	s.velocity = Vector2.ZERO
 
 func rotate_fields(d: Dictionary, delta: float):
 	for k in d:

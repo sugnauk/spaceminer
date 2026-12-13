@@ -106,7 +106,7 @@ func draw_layer(v):
 	var w: Dictionary = g.S.worlds[wi]
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
 	apply_livery(wi)
-	if has_station() and d.visible(Vector2.ZERO, 520):
+	if has_station() and d.visible(Vector2.ZERO, 1100):
 		draw_station(v, w)
 	if has_megas():
 		draw_megas(v, wi)
@@ -266,8 +266,9 @@ func draw_parts(v, s: Dictionary, p: Vector2, sc: float, working: bool):
 ## The hub station, its rotating radar and the modules it grows with level.
 func draw_station(v, w: Dictionary):
 	var lk := look(int(g.S.current))
-	v.put("vx_station", Vector2.ZERO, 0.0, 1.0, liv)
-	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, 1.0, true)
+	var K: float = g.industry.HUB_SCALE
+	v.put("vx_station", Vector2.ZERO, 0.0, K, liv)
+	draw_parts(v, v.sprite("vx_station"), Vector2.ZERO, K, true)
 	draw_links(v, w)
 	var lvl: int = g.drawer.station_level(w)
 	var mods: Array = lk.mods
@@ -276,8 +277,8 @@ func draw_station(v, w: Dictionary):
 			if v.has_sprite(m[0]):
 				v.put(m[0], m[1], 0.0, m[2], liv)
 	draw_settlement(v, lk, lvl)
-	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0):
-		v.add_light(b, 30.0, 60.0, Color(1.0, 0.85, 0.6), 0.6)
+	for b in v.anchor("vx_station", "beacon", Vector2.ZERO, 0.0, K):
+		v.add_light(b, 30.0 * K, 60.0 * K, Color(1.0, 0.85, 0.6), 0.6)
 
 # ------------------------------------------------- connectors and transport
 # Ring buildings hang off the hub on open glass transit tubes with trams
@@ -287,7 +288,7 @@ func draw_station(v, w: Dictionary):
 
 const LINK_SEG := 24.0       # tube segment length (16 voxels)
 const LINK_Z := 6.0          # tube floor height (4 voxels)
-const HUB_R := 56.0          # tube start on the hub's deck rim
+const HUB_R := 56.0 * 2.4    # tube start on the hub's deck rim (scaled hub)
 
 func links(w: Dictionary) -> Array:
 	var out: Array = []   # [from, to, working, field, uid]
@@ -1195,11 +1196,11 @@ func draw_fx():
 		g.exchange.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
 		var k2 := 0
-		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0):
+		for l in layer.anchor("vx_station", "dock_lights", Vector2.ZERO, 0.0, g.industry.HUB_SCALE):
 			if int(t * 8.0) % 12 == k2:
 				halo(l, 7.0, Color(1.0, 0.88, 0.5), 0.8)
 			k2 += 1
-		var bc: Array = layer.anchor("vx_station", "beacon", Vector2.ZERO, 0.0)
+		var bc: Array = layer.anchor("vx_station", "beacon", Vector2.ZERO, 0.0, g.industry.HUB_SCALE)
 		if not bc.is_empty() and fmod(t, 1.4) < 0.18:
 			halo(bc[0], 10.0, Color(1, 0.3, 0.25), 0.8)
 	if has_grinder():
@@ -1465,6 +1466,7 @@ const ENV_THEMES := {
 	"toxic": ["lime", "vx_lm_greenhouse", "pipe", ["vx_dec_greenhouse", "vx_dec_tanks", "vx_dec_hab", "vx_dec_radiator"]],
 	"magnetic": ["indigo", "vx_lm_elevator", "cable", ["vx_dec_antenna", "vx_dec_hab", "vx_dec_pad", "vx_dec_radiator"]],
 }
+const HUBK := 2.4            # settlement layout scale (matches industry.HUB_SCALE)
 const MOD_POOL := ["vx_struct_power", "vx_struct_terminal", "vx_struct_depot"]
 const MOD_SLOTS := [[Vector2(-92, -34), Vector2(92, -34)], [Vector2(-96, 40), Vector2(96, 40)], [Vector2(-58, -86), Vector2(58, -86)]]
 ## Decor sits in the inner ring's gaps (between ring-0 building slots).
@@ -1514,8 +1516,8 @@ func look(wi: int) -> Dictionary:
 		var m: String = pool[(off + i) % pool.size()]
 		if not layer.has_sprite(m):
 			m = MOD_POOL[i]
-		var sc := 0.42 if m != "vx_struct_shipyard" else 0.3
-		mods.append([[m, MOD_SLOTS[i][0], sc], [m, MOD_SLOTS[i][1], sc]])
+		var sc := (0.42 if m != "vx_struct_shipyard" else 0.3) * HUBK
+		mods.append([[m, MOD_SLOTS[i][0] * HUBK, sc], [m, MOD_SLOTS[i][1] * HUBK, sc]])
 	lk["mods"] = mods
 	# decor: shuffled theme pool across the ring gaps, grown with station level
 	var dpool: Array = (th[3] as Array).duplicate()
@@ -1526,12 +1528,12 @@ func look(wi: int) -> Dictionary:
 		dpool[j] = tmp
 	var decor: Array = []
 	for i in range(DECOR_SLOTS.size()):
-		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i], (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
+		decor.append([dpool[i % dpool.size()], DECOR_SLOTS[i] * HUBK, (DECOR_SLOTS[i]).angle() + PI * 0.5 + rng.randf_range(-0.2, 0.2)])
 	lk["decor"] = decor
 	# landmark above the hub, past the outer ring, on the clear planet side
 	# (the belt and the megastructures lie below)
 	var la := deg_to_rad([-60.0, -76.0, -104.0, -120.0][rng.randi() % 4])
-	lk["land_pos"] = Vector2.from_angle(la) * 390.0
+	lk["land_pos"] = Vector2.from_angle(la) * 820.0
 	lk["land_ang"] = [0.0, PI * 0.5, PI, PI * 1.5][rng.randi() % 4]
 	# a pair of small props flank the landmark
 	var side := Vector2.from_angle(la).orthogonal()
@@ -1554,8 +1556,8 @@ func draw_settlement(v, lk: Dictionary, lvl: int):
 	var nd := mini(DECOR_SLOTS.size(), 1 + lvl)
 	for i in range(nd):
 		var d: Array = lk.decor[i]
-		if v.has_sprite(d[0]) and g.drawer.visible(d[1], 40):
-			v.put(d[0], d[1], d[2], 1.0, liv)
+		if v.has_sprite(d[0]) and g.drawer.visible(d[1], 60):
+			v.put(d[0], d[1], d[2], 1.5, liv)
 	var lp: Vector2 = lk.land_pos
 	var lsc := float(lk.get("land_sc", 1.0))
 	if v.has_sprite(lk.landmark) and g.drawer.visible(lp, 120.0 * lsc):

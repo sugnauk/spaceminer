@@ -17,7 +17,8 @@ var g # main game node
 ## slowly past the station, so every arc of it comes round in time.
 const RING_SCALE := 3.0      # ring centre-line radius / planet "radius" from content
 const RING_WIDTH := 0.9      # band width / planet radius
-const BASE_GAP := 110.0      # clear space between the station and the inner edge
+const BASE_GAP := 300.0      # clear space between the station and the inner edge (110 before v0.23)
+const OLD_BASE_GAP := 110.0
 const RING_DIR := -0.5 * PI  # direction from the station to the planet: straight up,
                               # so the station sits at the bottom of the ring, in front
                               # of the planet in the zoomed-out orbital view

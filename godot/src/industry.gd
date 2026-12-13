@@ -151,7 +151,11 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 ## stocked or sold (through `deliver`) only once it has been crushed, so ore is
 ## never lost or duplicated. Off-screen, offline and test paths stay instant.
 const INTAKE_MAX := 60          # queued chunks per world; past this the oldest pay out at once
-const HUB_CRUSHER := Vector2(0, 110)
+## Your base hub is drawn HUB_SCALE times the station model (to scale with
+## your ship); HUB_BODY_R is its solid core.
+const HUB_SCALE := 2.4
+const HUB_BODY_R := 105.0
+const HUB_CRUSHER := Vector2(0, 205)
 var animate := true             # false in headless test runs
 var crusher_kick := {}          # crusher position -> seconds of crushing animation left
 var grind_tally := {}           # crusher position -> {cr, stock, t}: recent payout for the grinder readout
@@ -176,7 +180,7 @@ func nip(c: Vector2) -> Vector2:
 
 ## Ore drop zone: the player's hold unloads anywhere this close to the drop-off
 ## or to its grinder, so you can sweep past instead of threading the station.
-const DROP_R_HUB := 170.0
+const DROP_R_HUB := 270.0
 const DROP_R_FIELD := 110.0
 const DROP_R_GRINDER := 130.0
 
@@ -362,6 +366,8 @@ func build(key: String, wi: int) -> bool:
 
 ## Field drop-offs go out in the belt near the player; station modules attach
 ## to the hub ring so the station visibly grows.
+const PLACE_R0 := 300.0   # station modules: first ring (was 150 before v0.23)
+const PLACE_DR := 110.0
 func place(w: Dictionary, b: Dictionary, wi: int) -> Vector2:
 	var radius := float(g.db.planets[wi].radius)
 	if b.has("field"):
@@ -377,7 +383,7 @@ func place(w: Dictionary, b: Dictionary, wi: int) -> Vector2:
 	var ring := 0 if slot < 6 else 1
 	var k := slot if slot < 6 else slot - 6
 	var count := 6 if ring == 0 else 12
-	return Vector2.from_angle(k * TAU / count + ring * 0.26) * (150.0 + ring * 95.0)
+	return Vector2.from_angle(k * TAU / count + ring * 0.26) * (PLACE_R0 + ring * PLACE_DR)
 
 func available_recipes(building: String) -> Array:
 	var out: Array = []
