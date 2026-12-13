@@ -606,6 +606,14 @@ def validate():
     assert len(SYSTEMS) >= 5
     return unused, eq_total
 
+# v0.26 economy (issues #91, #66): rewards now follow the ship you fly (see
+# godot/src/careers/payscale.gd: 800 CR/min with the starter up to 14,000 with
+# capital hulls), so mid and top equipment costs rise with them. Starter gear
+# (under 1,000 CR base) keeps the objective-37 price so the first upgrade is
+# still a few minutes away.
+EQ_MID_SCALE = 2.0     # 1,000-4,999 CR base (was 1.5)
+EQ_TOP_SCALE = 3.0     # 5,000 CR base and up (was unscaled)
+
 def main():
     # Early-game pacing (objective 37): tier-1 equipment is a 3-5 minute goal.
     for _slot, _items in EQ.items():
@@ -613,7 +621,9 @@ def main():
             if 0 < _e["cost"] < 1000:
                 _e["cost"] = int(round(_e["cost"] * 2.4 / 50.0) * 50)
             elif 1000 <= _e["cost"] < 5000:
-                _e["cost"] = int(round(_e["cost"] * 1.5 / 50.0) * 50)
+                _e["cost"] = int(round(_e["cost"] * EQ_MID_SCALE / 50.0) * 50)
+            elif _e["cost"] >= 5000:
+                _e["cost"] = int(round(_e["cost"] * EQ_TOP_SCALE / 250.0) * 250)
     unused, eq_total = validate()
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],

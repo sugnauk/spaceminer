@@ -48,6 +48,8 @@ const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidde
 const TWIST_TEXT := {"": "", "rush": "RUSH: deliver within the time limit", "fragile": "FRAGILE: hull damage cuts the pay",
 	"ambush": "Reports of raiders near the drop", "hidden": "No questions asked: don't get scanned"}
 const RUSH_TIME := 420.0
+const HAUL_MIN := 1.5             # minutes to load and dock, before the jumps
+const HAUL_HOP := 2.0             # minutes per jump
 const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25}
 
 var rng := RandomNumberGenerator.new()
@@ -304,10 +306,13 @@ func offers(si: int) -> Array:
 
 func make_offer(from_si: int, to_si: int) -> Dictionary:
 	var k: String = ORDER[rng.randi() % ORDER.size()]
-	var n := rng.randi_range(8, 30)
+	# loads fit the hold you fly; the run is priced by payscale.gd at the
+	# rank of that ship (HAUL_MIN + HAUL_HOP minutes a jump), plus the load
+	var n := rng.randi_range(8, maxi(30, int(hold_cap() * 0.6)))
 	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
 	var tw: String = TWISTS[rng.randi() % TWISTS.size()]
-	var pay := roundf((350.0 + 260.0 * hops + n * float(GOODS[k].price) * 0.35) * float(TWIST_PAY[tw]) / 10.0) * 10.0
+	var run: float = g.pay.rate(g.pay.flying_rank()) * (HAUL_MIN + HAUL_HOP * hops)
+	var pay: float = g.pay.tidy((run + n * float(GOODS[k].price) * 0.35) * float(TWIST_PAY[tw]))
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops}

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26]
 
 func run_all():
 	for s in suites():
@@ -3148,3 +3148,162 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+
+# ------------------------------------------------------------- v0.26 economy
+
+## Combat ladder (issue #91): the board points a new pilot at rung 1, a few
+## contracts on a rung open the next, the upper rungs want better ships.
+func test_combat_ladder():
+	var L = g.ladder
+	var J = g.jobs
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	g.economy.step(0.1)
+	var first: Dictionary = g.S.contracts.offers[0] if not g.S.contracts.offers.is_empty() else {}
+	ok(str(first.get("kind", "")) == "combat" and int(first.get("rung", -1)) == 0, "ladder: the board leads with a Drone sweep for a new pilot")
+	ok(L.start_hint() != "", "ladder: the board tells a new pilot to start there")
+	var cr: float = float(first.get("reward", {}).get("credits", 0.0))
+	ok(cr >= 2000.0 and cr <= 4000.0, "ladder: a basic combat contract pays 2-4k (%d)" % int(cr))
+	ok(not L.unlocked(1) and L.lock_text(1).contains("Drone sweep"), "ladder: Wing patrol starts locked")
+	# the guided start's entry point
+	var o: Dictionary = J.offer_first_combat()
+	ok(not o.is_empty() and g.S.contracts.active.has(o) and int(o.planet) == int(g.S.current), "ladder: offer_first_combat takes a rung-1 contract here")
+	ok(J.offer_first_combat() == o, "ladder: calling it again hands back the same contract")
+	var grp: Array = J.group(o)
+	ok(grp.size() == 1 and str(grp[0].cls) == "fighter" and grp[0].get("aggro", false), "ladder: one hostile pirate drone waits on the rim")
+	var rg: Dictionary = g.rocks.ring(int(o.planet))
+	ok((o.site as Vector2).distance_to(rg.c) > float(rg.out), "ladder: the drone camps past the ring")
+	var c0 := float(g.S.credits)
+	g.combat.destroy(int(o.planet), grp[0])
+	ok(not g.S.contracts.active.has(o) and float(g.S.credits) - c0 >= cr - 1.0, "ladder: killing the drone pays the contract")
+	ok(L.done(0) == 1 and L.start_hint() == "", "ladder: the finished contract counts on its rung")
+	# two more open rung 2
+	for i in range(2):
+		var o2: Dictionary = L.make_offer(0, int(g.S.current))
+		g.S.contracts.offers.append(o2)
+		g.economy.accept(int(o2.id))
+		for x in J.group(o2):
+			g.combat.destroy(int(o2.planet), x)
+	ok(L.done(0) == 3 and L.unlocked(1), "ladder: three Drone sweeps open Wing patrol")
+	# a group contract needs the whole group gone
+	var w2: Dictionary = L.make_offer(1, int(g.S.current))
+	g.S.contracts.offers.append(w2)
+	ok(g.economy.accept(int(w2.id)), "ladder: Wing patrol can be taken")
+	var g2: Array = J.group(w2)
+	ok(g2.size() == 2, "ladder: a wing patrol is a pair of raiders")
+	g.combat.destroy(int(w2.planet), g2[0])
+	ok(g.S.contracts.active.has(w2), "ladder: one raider down is not the job done")
+	g.combat.destroy(int(w2.planet), J.group(w2)[0])
+	ok(not g.S.contracts.active.has(w2) and L.done(1) == 1, "ladder: the last raider down completes it")
+	# upper rungs: contracts and ships
+	L.st().done[1] = 3
+	ok(not L.unlocked(2) and L.lock_text(2).contains("bought"), "ladder: Gunship escort needs a ship you bought")
+	var hounds := -1
+	var mid := -1
+	var large := -1
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.data.HULLS[i]
+		if str(h.key) == "hound":
+			hounds = i
+		elif str(h.key) == "lancer":
+			mid = i
+		elif str(h.key) == "harrow":
+			large = i
+	g.S.hull_owned.append(hounds)
+	ok(L.unlocked(2) and L.top() == 2, "ladder: a bought fighter opens Gunship escort")
+	L.st().done[2] = 4
+	ok(not L.unlocked(3), "ladder: Corvette strike needs a medium hull")
+	g.S.hull_owned.append(mid)
+	L.st().done[3] = 4
+	ok(L.unlocked(3) and not L.unlocked(4), "ladder: a medium hull opens Corvette strike; the Warlord hunt needs a large hull")
+	var strike: Dictionary = L.make_offer(3)
+	var sp := float(strike.reward.credits)
+	ok(sp >= 20000.0 and sp <= 80000.0, "ladder: a corvette strike pays mid-game money (%s)" % g.fmt(sp))
+	g.S.hull_owned.append(large)
+	ok(L.unlocked(4), "ladder: a large hull opens the Warlord hunt")
+	for i in range(6):
+		var wl: Dictionary = L.make_offer(4)
+		var p := float(wl.reward.credits)
+		ok(p >= 150000.0 and p <= 400000.0, "ladder: a warlord hunt pays the late-game band (%s)" % g.fmt(p))
+	var wl2: Dictionary = L.make_offer(4, int(g.S.current))
+	ok(str(wl2.lead) == "destroyer" and (wl2.escorts as Array).size() >= 4, "ladder: the warlord brings a destroyer battle group")
+	# the board keeps the open rungs on it
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	L.ensure_offers()
+	ok(L.on_board(4), "ladder: the board posts the highest open rung")
+	var n0: int = g.S.contracts.offers.size()
+	L.ensure_offers()
+	ok(g.S.contracts.offers.size() == n0, "ladder: rungs are not posted twice")
+
+## v0.26 economy: board tiers gate on ships, reward bands, career parity,
+## costs that follow the hull, and the hours a ladder pilot takes.
+func test_economy_v26():
+	var P = g.pay
+	var J = g.jobs
+	var fac: String = g.db.data.FACTIONS[0].key
+	ok(P.rank() == 0 and P.cost_mult() == 1.0, "pay: a new pilot is rank 0 and pays starter prices")
+	# board tiers: reputation and ships
+	g.S.rep[fac] = 150.0
+	var pri := {"id": 9901, "faction": fac, "kind": "salvage", "tier": 1}
+	ok(J.locked(pri) and J.lock_text(pri).contains("bought"), "board: Priority missions also need a ship you bought")
+	g.S.hull_owned.append(1)
+	ok(not J.locked(pri) and J.tier_open(fac) == 1, "board: a bought ship and 100 rep open Priority")
+	# reward bands at mid game (a medium hull, Allied-level rep)
+	g.S.hull_owned.append(3)
+	g.S.rep[fac] = 400.0
+	g.S.unlocked = maxi(3, int(g.S.unlocked))
+	var elite_sum := 0.0
+	var elite_n := 0
+	for i in range(30):
+		var o := {"id": 9910 + i, "faction": fac, "kind": ["extract", "jumpers", "salvage"][i % 3], "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 2}
+		var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+		if J.make(o, r, 2):
+			elite_sum += float(r.credits)
+			elite_n += 1
+	var avg := elite_sum / maxf(1.0, elite_n)
+	ok(avg >= 20000.0 and avg <= 80000.0, "board: Elite missions pay mid-game money (average %s)" % g.fmt(avg))
+	# on-foot: the hardest ground work waits for a large hull
+	var G = g.ground
+	var has4 := false
+	for i in range(30):
+		has4 = has4 or int(G.make_offer(false).tier) == 4
+	ok(not has4, "ground: no tier-4 sites before a large hull")
+	g.S.hull_owned.append(10)     # Forge, a large hull
+	var top_pay := 0.0
+	for i in range(40):
+		var m: Dictionary = G.make_offer(i % 2 == 0)
+		if int(m.tier) == 4:
+			top_pay = maxf(top_pay, float(m.reward))
+	ok(top_pay >= 150000.0 and top_pay <= 400000.0, "ground: tier-4 sites pay the late-game band (best %s)" % g.fmt(top_pay))
+	# costs follow the hull; insurance stays 8% of hull value
+	var wb := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.data.HULLS[i].key) == "worldbreaker":
+			wb = i
+	ok(P.cost_mult(wb) > 15.0 and P.cost_mult(0) == 1.0, "costs: repairs and drive fuel scale with the hull (x%.1f for the Worldbreaker)" % P.cost_mult(wb))
+	ok(is_equal_approx(g.purchases.insure_fee(wb), roundf(g.purchases.hull_value(wb) * 0.08)), "costs: insurance stays 8% of hull value")
+	ok(P.xp_for(8000.0, 2) < P.xp_for(8000.0, 0), "pay: XP per credit falls as pay rises, so levels keep their pace")
+	# career parity: every career within 40% of the rank's rate
+	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
+	for rank in range(5):
+		var rates: Dictionary = probe.career_rates(rank)
+		for k in rates:
+			if k == "board" and rank > 2:
+				continue     # the board's Elite tier is mid-game work
+			var f: float = float(rates[k]) / P.rate(rank)
+			ok(f >= 0.6 and f <= 1.4, "parity: %s pays %.2f x the rank-%d rate" % [k, f, rank])
+	# mining with the starter: viable, but slower than the combat ladder
+	t.fresh()
+	var mine: float = probe.mining_rate(0, 300.0)
+	var wing: float = g.pay.job_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
+	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
+	# pacing targets from #91, for a pilot on paid work 60% of the time
+	var m6: Dictionary = probe.career_path(0.6)
+	print("  economy: ladder path at 60%% paid time %s" % str(m6))
+	ok(float(m6.get("earned_50k", 99.0)) >= 0.5 and float(m6.get("earned_50k", 99.0)) <= 1.5, "pacing: a 50k ship is affordable in about an hour (%.2f h)" % float(m6.get("earned_50k", 99.0)))
+	ok(float(m6.get("mid", 99.0)) <= 4.0 and float(m6.get("earned_1m", 99.0)) >= 6.0 and float(m6.get("earned_1m", 99.0)) <= 11.0, "pacing: 1M earned (2-3 mid ships) at 6-11 hours (%.2f h)" % float(m6.get("earned_1m", 99.0)))
+	ok(float(m6.get("capital", 99.0)) >= 22.0 and float(m6.get("capital", 99.0)) <= 40.0, "pacing: the 3.5M capital at 22-40 hours (%.2f h)" % float(m6.get("capital", 99.0)))
+	var m5: Dictionary = probe.career_path(0.5)
+	ok(float(m5.get("capital", 99.0)) <= 40.0, "pacing: a slower pilot still reaches the capital within 40 hours (%.2f h)" % float(m5.get("capital", 99.0)))

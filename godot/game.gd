@@ -110,6 +110,8 @@ var combat
 var combat_view
 var discoveries             # seeded points of interest round each ring
 var jobs                    # job board: hauling, bounty and salvage jobs
+var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
+var ladder                  # combat ladder contracts (src/careers/ladder.gd)
 var galaxy                  # procedural galaxy: fog, permits, routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
@@ -291,6 +293,9 @@ func _ready():
 	stores.register(decor)
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
+	pay = preload("res://src/careers/payscale.gd").new(self)
+	ladder = preload("res://src/careers/ladder.gd").new(self)
+	stores.register(ladder)
 	gsim = GalaxySim.new(self)
 	galaxy_sim = gsim
 	industry = Industry.new(self)

@@ -60,20 +60,28 @@ func run():
 	var rework_only := "--rework-only" in OS.get_cmdline_user_args()
 	if rework_only:
 		suites = []
+	var only_old := "--autoplay-only" in OS.get_cmdline_user_args() or "--economy-only" in OS.get_cmdline_user_args()
+	if "--autoplay-only" in OS.get_cmdline_user_args():
+		suites = [test_autoplay]
+	if "--economy-only" in OS.get_cmdline_user_args():
+		suites = []
 	for s in suites:
 		fresh()
 		s.call()
-	for s in rework.suites():
+	if "--economy-only" in OS.get_cmdline_user_args():
+		fresh()
+		rework.test_economy_v26()
+	for s in (rework.suites() if not only_old else []):
 		fresh()
 		s.call()
 	var dip = preload("res://src/tests/tests_diplomacy.gd").new(self)   # held so its callables stay valid
-	for s in (dip.suites() if not rework_only else []):
+	for s in (dip.suites() if not rework_only and not only_old else []):
 		fresh()
 		if "--diplo" in OS.get_cmdline_user_args():
 			print("  suite " + s.get_method())
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
-	for s in (uit.suites() if not rework_only else []):
+	for s in (uit.suites() if not rework_only and not only_old else []):
 		fresh()
 		s.call()
 	var ms := Time.get_ticks_msec() - t0
@@ -754,7 +762,9 @@ func test_jobs():
 	var elite: Dictionary = mk.call("salvage", 2)
 	ok(J.locked(elite) and not e.accept(int(elite.id)), "Elite missions are locked without reputation")
 	g.S.rep[fac] = 300.0
-	ok(not J.locked(elite) and e.accept(int(elite.id)), "300 rep unlocks Elite missions")
+	ok(J.locked(elite), "v0.26: reputation alone does not open Elite missions (they also need a medium hull)")
+	g.S.hull_owned.append(3)      # the Nomad, a medium hull
+	ok(not J.locked(elite) and e.accept(int(elite.id)), "300 rep and a medium hull unlock Elite missions")
 	e.abandon(int(elite.id))
 	ok(g.S.contracts.active.is_empty(), "abandoning drops the mission")
 	ok(J.travel_mult(1) > 1.3 and J.travel_mult(int(g.S.current)) == 1.0, "travel raises the pay")
@@ -2011,6 +2021,7 @@ func test_autoplay():
 	var stuck_t := 0.0
 	var unstick_t := 0.0
 	var skip: Array = []
+	var wing_rate := 0.0
 	while t < 1500.0:
 		t += dt
 		var st: Dictionary = g.ship.st
@@ -2080,6 +2091,7 @@ func test_autoplay():
 				earned_at_check = float(g.S.earned)
 		if auto_check >= 0.0 and t - auto_check >= 60.0:
 			var rate := (float(g.S.earned) - earned_at_check) / 60.0
+			wing_rate = rate
 			print("    run with a wing earns %.1f CR/s" % rate)
 			if rate > 2.0:
 				tm.autonomous = auto_check
@@ -2091,7 +2103,13 @@ func test_autoplay():
 	ok(tm.first_sale > 0 and tm.first_sale < 120, "first delivery within 2 minutes")
 	ok(tm.first_equipment > 60 and tm.first_equipment < 300, "first equipment upgrade within 1-5 minutes")
 	ok(tm.first_drone > tm.first_equipment and tm.first_drone < 600, "first drone within 10 minutes")
-	ok(tm.autonomous > 0 and tm.autonomous < 1500, "a mining wing flying with you within 25 minutes")
+	ok(tm.autonomous > 0 and tm.autonomous < 900, "a mining wing flying with you within 15 minutes")
+	# v0.26 (issue #91): mining stays a viable start but the combat ladder is
+	# the faster one. A starter with a mining wing earns at least half the
+	# starter rate, and less than Wing patrol (combat ladder rung 2) pays.
+	var wing_cpm: float = g.pay.job_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	ok(wing_rate * 60.0 >= 0.5 * g.pay.rate(0), "mining with a wing is a viable start (%d CR/min)" % int(wing_rate * 60.0))
+	ok(wing_rate * 60.0 < wing_cpm, "mining is not the fastest start: Wing patrols pay %d CR/min, the mining run %d" % [int(wing_cpm), int(wing_rate * 60.0)])
 	ok(int(g.S.stats.get("rescues", 0)) == 0 and float(g.S.fuel) > 0.0, "the early loop never strands the ship (fuel %.0f)" % float(g.S.fuel))
 
 ## Balance probe (not part of the suite): a bot plays planet 0 like an engaged

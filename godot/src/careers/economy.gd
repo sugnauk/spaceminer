@@ -74,16 +74,21 @@ func step(dt: float):
 	var c: Dictionary = g.S.contracts
 	c.refresh = float(c.get("refresh", 30.0)) - dt
 	var limit := offer_limit()
-	if float(c.refresh) <= 0 or c.offers.size() < limit:
+	if float(c.refresh) <= 0 or board_count() < limit:
 		if float(c.refresh) <= 0:
 			c.refresh = 150.0
-			if c.offers.size() >= limit and not c.offers.is_empty():
-				c.offers.pop_front()
-		while c.offers.size() < limit:
+			if board_count() >= limit:
+				# the oldest ordinary offer makes way (ladder contracts stay)
+				for o in c.offers:
+					if str(o.get("kind", "")) != "combat":
+						c.offers.erase(o)
+						break
+		while board_count() < limit:
 			var o := make_contract()
 			if o.is_empty():
 				break
 			c.offers.append(o)
+	g.ladder.ensure_offers()
 
 func available_resources() -> Array:
 	var out := {}
@@ -106,6 +111,14 @@ func new_event():
 	g.notify("Market: " + text, Color("#ffe08a") if up else Color("#9fb3c8"))
 
 # ----------------------------------------------------------------- contracts
+
+## Ordinary offers on the board (the combat ladder's are extra).
+func board_count() -> int:
+	var n := 0
+	for o in g.S.contracts.offers:
+		if str(o.get("kind", "")) != "combat":
+			n += 1
+	return n
 
 func offer_limit() -> int:
 	var n := 6
@@ -148,7 +161,8 @@ func make_contract() -> Dictionary:
 			var value := float(g.db.res(i).value)
 			o.res = i
 			o.n = maxi(3, roundi(60.0 * scale / sqrt(value / 6.0)))
-			reward.credits = round(value * o.n * 2.2)
+			# the goods at a premium, plus the run to the client
+			reward.credits = g.pay.tidy(value * o.n * 2.2 * float(g.jobs.TIER_MULT[tier]) + g.pay.job_pay(tier, 3.0))
 			reward.rp = round(5.0 * scale)
 			o.text = "Deliver " + str(o.n) + " " + g.db.res(i).name
 		"clear":
@@ -166,7 +180,7 @@ func make_contract() -> Dictionary:
 			var sec := int(counts.keys()[randi() % counts.size()])
 			o.planet = pi
 			o.sector = sec
-			reward.credits = round(250.0 * pow(g.db.rank(pi) + 1.0, 1.6) * (1.0 + int(counts[sec]) / 20.0))
+			reward.credits = g.pay.job_pay(tier, 4.0 + 0.3 * int(counts[sec]))
 			reward.rp = round(20.0 * (g.db.rank(pi) + 1.0))
 			o.text = "Clear sector " + str(sec + 1) + " of " + g.db.planets[pi].name + " (" + str(counts[sec]) + " rocks)"
 		"rare":
@@ -179,7 +193,7 @@ func make_contract() -> Dictionary:
 			var i := int(pool[randi() % pool.size()])
 			o.res = i
 			o.n = maxi(1, roundi(8.0 / (g.db.rarity(i) - 1)))
-			reward.credits = round(float(g.db.res(i).value) * o.n * 3.0)
+			reward.credits = round(float(g.db.res(i).value) * o.n * 3.0 * float(g.jobs.TIER_MULT[tier]))
 			reward.bp = 1
 			reward.rp = round(30.0 * scale)
 			o.text = "Recover " + str(o.n) + " " + g.db.res(i).name + " (" + g.db.rarity_name(i) + ")"
@@ -192,17 +206,22 @@ func make_contract() -> Dictionary:
 			var pi := randi() % (top + 1)
 			o.key = b.key
 			o.planet = pi
-			reward.credits = round(float(b.cost) * 0.8)
+			reward.credits = round(float(b.cost) * 0.8 * float(g.jobs.TIER_MULT[tier]))
 			var comp := [32, 34, 36, 33, 37, 38]
 			var item := int(comp[mini(comp.size() - 1, top / 3)])
 			reward.items = {str(item): 4 + top}
 			o.text = "Build a " + b.name + " at " + g.db.planets[pi].name
-	# higher tiers pay more for the same work
-	reward.credits = round(float(reward.credits) * float(g.jobs.TIER_MULT[tier]))
+	# higher tiers pay more for the same work (credits already priced by tier)
 	reward.rp = round(float(reward.rp) * float(g.jobs.TIER_MULT[tier]))
 	g.jobs.maybe_blueprint(o, reward)
 	o.reward = reward
 	return o
+
+## The pay tier a contract was priced at (payscale.gd), for its XP.
+func contract_tier(o: Dictionary) -> int:
+	if str(o.get("kind", "")) == "combat":
+		return g.ladder.pay_tier(int(o.get("rung", 0)))
+	return int(o.get("tier", 0))
 
 func faction_name(key: String) -> String:
 	if g.factions.is_ai(key):
@@ -277,12 +296,14 @@ func complete(o: Dictionary):
 		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
 	else:
 		g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
+	g.ladder.on_complete(o)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
 	g.notify("Mission complete for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
 	if g.goals:
-		g.goals.add_xp(float(r.credits) / 30.0 + 40.0)
-		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(float(r.credits) / 30.0 + 40.0)) + " XP", Color("#7be07b"))
+		var xp: float = roundf(g.pay.xp_for(float(r.credits), contract_tier(o)) + 40.0)
+		g.goals.add_xp(xp)
+		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(xp)) + " XP", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")

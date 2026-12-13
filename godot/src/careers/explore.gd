@@ -30,6 +30,7 @@ const SIGNALS := {
 	"colony": {"name": "Colony survey site", "value": 700.0, "col": Color("#8fe07a")},
 	"probe": {"name": "Lost probe", "value": 500.0, "col": Color("#c0c8d8")},
 }
+## Data values for the starter; payscale.found_mult raises them with the ship
 const CHART_VALUE := 1200.0
 const RATING_VALUE := 150.0
 const RESEARCH_BONUS := 1.5
@@ -77,7 +78,7 @@ func chart(si: int) -> bool:
 	g.S.permits[str(si)] = true
 	g.galaxy.reveal(si, 2)
 	st().charted[str(si)] = float(g.S.play_time)
-	st().data = float(st().data) + CHART_VALUE * (1.0 + 0.1 * float(g.galaxy.sys(si).get("rank", 0)))
+	st().data = float(st().data) + CHART_VALUE * (1.0 + 0.1 * float(g.galaxy.sys(si).get("rank", 0))) * g.pay.found_mult()
 	g.notify("Charted %s: exploration data logged" % str(g.galaxy.sys(si).name), Color("#7fd3ff"))
 	if g.goals:
 		g.goals.add_xp(250.0)
@@ -137,7 +138,7 @@ func ping() -> int:
 			n += 1
 	if not st().ratings.has(str(wi)):
 		st().ratings[str(wi)] = rating(wi)
-		st().data = float(st().data) + RATING_VALUE * rating(wi)
+		st().data = float(st().data) + RATING_VALUE * rating(wi) * g.pay.found_mult()
 		g.notify("Colony rating for %s: %d of 5" % [str(g.db.planets[wi].name), rating(wi)], Color("#8fe07a"))
 	g.notify("Scanner ping: %d new signal%s" % [n, "" if n == 1 else "s"] if n > 0 else "Scanner ping: nothing new here", Color("#7fd3ff"))
 	g.bus.emit_event("scanned", {"by": "you", "wi": wi, "signals": n})
@@ -147,7 +148,7 @@ func resolve(s: Dictionary):
 	var id := str(s.id)
 	st().done[id] = true
 	var d: Dictionary = SIGNALS[s.kind]
-	st().data = float(st().data) + float(d.value)
+	st().data = float(st().data) + float(d.value) * g.pay.found_mult()
 	var msg := "%s logged" % str(d.name)
 	match str(s.kind):
 		"relic":

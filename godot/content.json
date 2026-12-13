@@ -1794,7 +1794,7 @@
     "range": 245,
     "energy": 16,
     "heat": 12,
-    "cost": 6750,
+    "cost": 9000,
     "mass": 6,
     "research": "void",
     "mats": {
@@ -1820,7 +1820,7 @@
     "range": 300,
     "energy": 7,
     "heat": 6,
-    "cost": 2100,
+    "cost": 2800,
     "mass": 4,
     "research": "optics",
     "mats": {
@@ -1835,7 +1835,7 @@
     "range": 160,
     "energy": 9,
     "heat": 8,
-    "cost": 3300,
+    "cost": 4400,
     "mass": 4,
     "research": "chain",
     "mats": {
@@ -1850,7 +1850,7 @@
     "range": 135,
     "energy": 15,
     "heat": 11,
-    "cost": 5400,
+    "cost": 7200,
     "mass": 8,
     "research": "wide",
     "mats": {
@@ -1865,7 +1865,7 @@
     "range": 185,
     "energy": 7,
     "heat": 6,
-    "cost": 3900,
+    "cost": 5200,
     "mass": 5,
     "research": "heavy_laser",
     "mats": {
@@ -1881,7 +1881,7 @@
     "range": 210,
     "energy": 12,
     "heat": 11,
-    "cost": 9000,
+    "cost": 27000,
     "mass": 6,
     "research": "thermal_lance",
     "mats": {
@@ -1898,7 +1898,7 @@
     "range": 230,
     "energy": 13,
     "heat": 5,
-    "cost": 15000,
+    "cost": 45000,
     "mass": 7,
     "research": "graviton",
     "mats": {
@@ -1961,7 +1961,7 @@
     "turn": 1.0,
     "energy": 4,
     "mass": 4,
-    "cost": 2700,
+    "cost": 3600,
     "desc": "High top speed, hungry for power."
    },
    {
@@ -1982,7 +1982,7 @@
     "turn": 0.9,
     "energy": 5,
     "mass": 9,
-    "cost": 6000,
+    "cost": 18000,
     "research": "heavy_drive",
     "mats": {
      "38": 2,
@@ -1997,7 +1997,7 @@
     "turn": 1.1,
     "energy": 2,
     "mass": 4,
-    "cost": 3600,
+    "cost": 4800,
     "research": "cryo",
     "mats": {
      "45": 6
@@ -2011,7 +2011,7 @@
     "turn": 1.4,
     "energy": 6,
     "mass": 4,
-    "cost": 22000,
+    "cost": 66000,
     "research": "dark_drive",
     "mats": {
      "30": 2,
@@ -2054,7 +2054,7 @@
     "cap": 140,
     "mass": 2,
     "energy": 3,
-    "cost": 3600,
+    "cost": 4800,
     "desc": "+140 capacity with little mass."
    },
    {
@@ -2062,7 +2062,7 @@
     "cap": 220,
     "mass": 10,
     "energy": 0,
-    "cost": 2400,
+    "cost": 3200,
     "mats": {
      "33": 4
     },
@@ -2073,7 +2073,7 @@
     "cap": 90,
     "mass": 3,
     "energy": 2,
-    "cost": 1650,
+    "cost": 2200,
     "desc": "+90 capacity; cargo weighs half as much."
    },
    {
@@ -2081,7 +2081,7 @@
     "cap": 60,
     "mass": 3,
     "energy": 1,
-    "cost": 2850,
+    "cost": 3800,
     "research": "prospecting",
     "desc": "+60 capacity; rare and better minerals sell for +10%."
    },
@@ -2090,7 +2090,7 @@
     "cap": 520,
     "mass": 1,
     "energy": 6,
-    "cost": 30000,
+    "cost": 90000,
     "research": "zero_point",
     "mats": {
      "42": 1
@@ -2133,7 +2133,7 @@
     "capacitor": 140,
     "heat": 1,
     "mass": 4,
-    "cost": 4500,
+    "cost": 6000,
     "desc": "High output."
    },
    {
@@ -2142,7 +2142,7 @@
     "capacitor": 100,
     "heat": 5,
     "mass": 8,
-    "cost": 5200,
+    "cost": 15500,
     "research": "breeder",
     "mats": {
      "22": 10,
@@ -2157,7 +2157,7 @@
     "capacitor": 420,
     "heat": 0,
     "mass": 5,
-    "cost": 3900,
+    "cost": 5200,
     "research": "capacitors",
     "mats": {
      "34": 12
@@ -2170,7 +2170,7 @@
     "capacitor": 200,
     "heat": 1,
     "mass": 6,
-    "cost": 12000,
+    "cost": 36000,
     "research": "he3",
     "mats": {
      "24": 8,
@@ -2185,7 +2185,7 @@
     "capacitor": 320,
     "heat": 0,
     "mass": 3,
-    "cost": 40000,
+    "cost": 120000,
     "research": "zero_point",
     "mats": {
      "42": 2,
@@ -2232,7 +2232,7 @@
     "labels": 2,
     "energy": 2,
     "mass": 2,
-    "cost": 3000,
+    "cost": 4000,
     "research": "prospecting",
     "desc": "Shows ore quantities and rare cores; +15% rare finds."
    },
@@ -2244,7 +2244,7 @@
     "shield": 1,
     "energy": 1,
     "mass": 2,
-    "cost": 2700,
+    "cost": 3600,
     "research": "faraday",
     "desc": "Immune to magnetic interference."
    },
@@ -2255,7 +2255,7 @@
     "labels": 2,
     "energy": 3,
     "mass": 3,
-    "cost": 6500,
+    "cost": 19500,
     "research": "prospecting",
     "mats": {
      "37": 2,
@@ -2273,7 +2273,7 @@
     "reveal": 1,
     "energy": 4,
     "mass": 2,
-    "cost": 24000,
+    "cost": 72000,
     "research": "quantum_fab",
     "mats": {
      "42": 1,
@@ -2311,7 +2311,7 @@
     "streams": 6,
     "energy": 3,
     "mass": 3,
-    "cost": 2250,
+    "cost": 3000,
     "research": "graviton_basics",
     "desc": "Fast, wide retrieval."
    },
@@ -2322,7 +2322,7 @@
     "streams": 10,
     "energy": 4,
     "mass": 4,
-    "cost": 4200,
+    "cost": 5600,
     "research": "logistics1",
     "desc": "Short reach, enormous throughput."
    },
@@ -2333,7 +2333,7 @@
     "streams": 3,
     "energy": 2,
     "mass": 2,
-    "cost": 2850,
+    "cost": 3800,
     "research": "graviton_basics",
     "desc": "Pulls ore from very far away."
    },
@@ -2344,7 +2344,7 @@
     "streams": 14,
     "energy": 4,
     "mass": 3,
-    "cost": 7500,
+    "cost": 22500,
     "research": "swarm",
     "mats": {
      "44": 1
@@ -2358,7 +2358,7 @@
     "streams": 20,
     "energy": 7,
     "mass": 3,
-    "cost": 36000,
+    "cost": 108000,
     "research": "singularity",
     "mats": {
      "30": 2,
@@ -2405,7 +2405,7 @@
     ],
     "energy": 4,
     "mass": 4,
-    "cost": 2700,
+    "cost": 3600,
     "desc": "A miner and a collector."
    },
    {
@@ -2416,7 +2416,7 @@
     ],
     "energy": 4,
     "mass": 5,
-    "cost": 4800,
+    "cost": 6400,
     "research": "deep_drill",
     "desc": "Carries a mining robot and a drone."
    },
@@ -2428,7 +2428,7 @@
     ],
     "energy": 4,
     "mass": 6,
-    "cost": 6300,
+    "cost": 8400,
     "research": "logistics1",
     "desc": "A companion shuttle you can unload into, plus a drone."
    },
@@ -2443,7 +2443,7 @@
     ],
     "energy": 7,
     "mass": 7,
-    "cost": 9000,
+    "cost": 27000,
     "research": "swarm",
     "mats": {
      "44": 2
@@ -2476,7 +2476,7 @@
     "buffer": 110,
     "energy": 2,
     "mass": 2,
-    "cost": 1800,
+    "cost": 2400,
     "desc": "Pumped coolant for sustained mining."
    },
    {
@@ -2485,7 +2485,7 @@
     "buffer": 120,
     "energy": 6,
     "mass": 5,
-    "cost": 7200,
+    "cost": 9600,
     "research": "cryo",
     "mats": {
      "45": 10
@@ -2499,7 +2499,7 @@
     "recycle": 0.5,
     "energy": 0,
     "mass": 3,
-    "cost": 5100,
+    "cost": 6800,
     "research": "thermal_reg",
     "desc": "Turns half of removed heat back into energy."
    },
@@ -2509,7 +2509,7 @@
     "buffer": 300,
     "energy": 3,
     "mass": 2,
-    "cost": 26000,
+    "cost": 78000,
     "research": "singularity",
     "mats": {
      "46": 1,
@@ -2548,7 +2548,7 @@
     "drone_boost": 0.3,
     "energy": 2,
     "mass": 1,
-    "cost": 2400,
+    "cost": 3200,
     "research": "swarm_coord",
     "desc": "+30% damage for every unit on this planet."
    },
@@ -2557,7 +2557,7 @@
     "sale": 0.05,
     "energy": 1,
     "mass": 1,
-    "cost": 3300,
+    "cost": 4400,
     "research": "trade",
     "desc": "+5% on your own deliveries."
    },
@@ -2566,7 +2566,7 @@
     "pump": 1,
     "energy": 1,
     "mass": 2,
-    "cost": 1950,
+    "cost": 2600,
     "research": "logistics1",
     "desc": "Transfer cargo to haulers from 160 units away at triple speed."
    },
@@ -2575,7 +2575,7 @@
     "rare_bonus": 0.2,
     "energy": 1,
     "mass": 1,
-    "cost": 3900,
+    "cost": 5200,
     "research": "prospecting",
     "desc": "+20% rare finds; shows formations on the minimap."
    },
@@ -2584,7 +2584,7 @@
     "overclock": 0.3,
     "energy": 2,
     "mass": 1,
-    "cost": 5700,
+    "cost": 7600,
     "research": "overclock",
     "desc": "+30% weapon damage, +50% weapon heat."
    }

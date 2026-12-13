@@ -192,7 +192,8 @@ func rack_value() -> float:
 	var v := 0.0
 	for k in st().rack:
 		v += float(PARTS[k].value) * int(st().rack[k])
-	return v + BLACK_BOX_VALUE * int(st().boxes)
+	# payscale.found_mult: better salvage ships bring back better parts
+	return (v + BLACK_BOX_VALUE * int(st().boxes)) * g.pay.found_mult()
 
 ## Docked: the rack and black boxes sell.
 func sell_rack() -> float:

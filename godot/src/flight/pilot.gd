@@ -42,7 +42,9 @@ const FLARE_PRICE := 60.0
 const FLARE_TIME := 1.6
 const SITE_TRIGGER := 1100.0       # defenders launch when you come this close
 const SITE_RESPAWN := 1200.0       # 20 minutes
-const SITE_BOUNTY := {"core": 900.0, "frontier": 1600.0, "outer": 2600.0}
+## Minutes a hostile site takes to clear, by security (payscale.gd prices
+## them at the rank of the ship you fly)
+const SITE_MINUTES := {"core": 2.5, "frontier": 3.5, "outer": 5.0}
 const AMBUSH := {"core": 0.0, "frontier": 0.12, "outer": 0.25}
 const MISSILE_CLASSES := ["gunship", "corvette", "destroyer", "cruiser", "battleship"]
 
@@ -471,7 +473,7 @@ func rearm() -> float:
 func repair_cost() -> float:
 	var c := 0.0
 	for k in SUBSYSTEMS:
-		c += (1.0 - sub(k)) * 400.0
+		c += (1.0 - sub(k)) * 400.0 * g.pay.cost_mult()
 	if g.get("damage") != null:
 		c += g.damage.hull_cost()
 	return roundf(c)
@@ -542,7 +544,7 @@ func step_sites(wi: int):
 			if alive == 0:
 				ss.engaged = false
 				ss.cleared_t = float(g.S.play_time)
-				var pay: float = SITE_BOUNTY.get(_sec(wi), 1500.0)
+				var pay: float = g.pay.job_pay(g.pay.flying_rank(), float(SITE_MINUTES.get(_sec(wi), 3.5)))
 				g.earn(pay)
 				st().sites_cleared = int(st().get("sites_cleared", 0)) + 1
 				g.notify("%s cleared: +%s CR bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
@@ -585,7 +587,7 @@ func loot(wi: int, o: Dictionary):
 	if g.get("merc") != null:
 		g.merc.board(o)
 	var c: Dictionary = g.combat.cls(str(o.cls))
-	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16))
+	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16) * g.pay.found_mult())
 	g.earn(pay)
 	g.notify("Stripped the disabled %s: +%s CR in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
 	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})

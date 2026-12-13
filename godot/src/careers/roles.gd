@@ -35,8 +35,9 @@ const SQUAD_HP := 80.0
 const DOWN_BILL := 200.0          # per crew member left down, no med bay
 const SQUAD_NAMES := ["Brannock", "Ayo", "Teller", "Quill", "Marisol", "Dutch", "Kovac", "Renny", "Sato", "Grieve"]
 const RESCUE_OFFERS := 2
-const RESCUE_BASE := 900.0
-const RESCUE_PER := 400.0         # per survivor
+## Rescue minutes, priced by payscale.gd at the rank of the ship you fly
+const RESCUE_MIN := 2.5
+const RESCUE_PER := 0.75          # extra minutes per survivor
 const LIFELINE_BONUS := 1.5
 const PICKUP_R := 80.0
 const PICKUP_SPEED := 220.0
@@ -159,7 +160,7 @@ func offers(wi: int) -> Array:
 			var n := rng.randi_range(1, 3)
 			var pod := rng.randf() < 0.5
 			list.append({"id": id, "wi": tw, "p": p, "n": n, "pod": pod, "aboard": false, "med": false,
-				"pay": roundf((RESCUE_BASE + RESCUE_PER * n) * (1.0 + 0.2 * g.db.rank(tw)) / 10.0) * 10.0})
+				"pay": g.pay.job_pay(g.pay.flying_rank(), (RESCUE_MIN + RESCUE_PER * n) * (1.0 + 0.04 * minf(10.0, g.db.rank(tw))))})
 		o[str(wi)] = list
 	return o[str(wi)]
 
