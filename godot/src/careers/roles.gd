@@ -159,12 +159,26 @@ func offers(wi: int) -> Array:
 			var n := rng.randi_range(1, 3)
 			var pod := rng.randf() < 0.5
 			list.append({"id": id, "wi": tw, "p": p, "n": n, "pod": pod, "aboard": false, "med": false,
-				"pay": roundf((RESCUE_BASE + RESCUE_PER * n) * (1.0 + 0.2 * g.db.rank(tw)) / 10.0) * 10.0})
+				"pay": rescue_pay(tw, n)})
 		o[str(wi)] = list
 	return o[str(wi)]
 
 func rescues() -> Array:
 	return st().rescues
+
+## What a rescue call pays for `n` survivors off planet `wi`.
+func rescue_pay(wi: int, n: int) -> float:
+	return roundf((RESCUE_BASE + RESCUE_PER * n) * (1.0 + 0.2 * g.db.rank(wi)) / 10.0) * 10.0
+
+## A rescue taken straight from a distress beacon (travel_events.gd): it is
+## yours at once, picked up and paid like a call from the station board.
+func add_call(wi: int, p: Vector2, n: int, pod: bool) -> Dictionary:
+	var id := int(st().next_id)
+	st().next_id = id + 1
+	var r := {"id": id, "wi": wi, "p": p, "n": n, "pod": pod, "aboard": false, "med": false, "pay": rescue_pay(wi, n)}
+	rescues().append(r)
+	g.bus.emit_event("contract", {"id": "rescue:%d" % id, "kind": "rescue", "state": "accepted"})
+	return r
 
 func rescue(id: int) -> Dictionary:
 	for r in rescues():

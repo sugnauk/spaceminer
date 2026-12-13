@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_travel_events]
 
 func run_all():
 	for s in suites():
@@ -3148,3 +3148,292 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+
+
+# ------------------------------------------------------- travel events (v0.26)
+
+## Run the event director for `secs` seconds of flight.
+func _tev_run(secs: float, dt := 0.25):
+	var n := int(secs / dt)
+	for i in range(n):
+		g.travel_events.step(dt)
+
+## Queue an event at the current planet and fly clear of the station so it
+## starts. Returns the event.
+func _tev_start(kind: String) -> Dictionary:
+	var te = g.travel_events
+	te.ev = {}
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	te.queue(kind, int(g.S.current))
+	_tev_run(te.START_DELAY + 0.5)
+	return te.ev
+
+func _tev_wrecks(w: Dictionary) -> int:
+	var n := 0
+	for x in w.get("wrecks", []):
+		if x.get("tev", false):
+			n += 1
+	return n
+
+func _tev_kill(te):
+	var w: Dictionary = g.world()
+	for o in te.pirates_left():
+		g.combat.destroy(int(g.S.current), o)
+	ok(te.pirates_left().is_empty() and not w.is_empty(), "the raiders are down")
+
+func test_travel_events():
+	var te = g.travel_events
+	var u = g.universe
+	# --- the table by security level
+	for sec in ["core", "frontier", "outer"]:
+		var sum := 0.0
+		for k in te.KINDS:
+			sum += te.share(sec, k)
+		ok(absf(sum - 1.0) < 0.001, "%s event weights add up" % sec)
+	ok(te.share("core", "distress") + te.share("core", "derelict") >= 0.75, "Core space mostly rolls distress calls and derelicts")
+	ok(te.share("core", "ambush") < te.share("frontier", "ambush") and te.share("frontier", "ambush") < te.share("outer", "ambush"), "ambushes get more common away from the Core")
+	ok(te.share("outer", "ambush") + te.share("outer", "storm") >= 0.6 and te.share("outer", "storm") > te.share("core", "storm") * 4.0, "the Outer Rim brings ambushes and meteor storms")
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var counts := {}
+	for i in range(4000):
+		var k: String = te.pick("outer", r.randf())
+		counts[k] = int(counts.get(k, 0)) + 1
+	var close := true
+	for k in te.KINDS:
+		if absf(float(counts.get(k, 0)) / 4000.0 - te.share("outer", k)) > 0.03:
+			close = false
+	ok(close, "rolls follow the table (%s)" % str(counts))
+	# --- rate limits over many trips
+	g.S.play_time = 5000.0
+	g.S.tutorial = g.progress.TUTORIAL.size()
+	g.S[te.store_key] = te.store_default()
+	te.ev = {}
+	var fired := 0
+	var last_i := -100
+	var min_gap := 1000
+	for i in range(1000):
+		if te.roll_trip("outer", "jump") != "":
+			fired += 1
+			min_gap = mini(min_gap, i - last_i)
+			last_i = i
+	ok(fired > 20 and float(fired) / 1000.0 <= 0.25, "events fire on a small share of Outer Rim jumps (%d of 1000)" % fired)
+	ok(min_gap >= te.MIN_TRIPS and min_gap * te.TRIP_CREDIT.jump >= te.COOLDOWN, "events never come closer than the cooldown (%d trips apart)" % min_gap)
+	g.S[te.store_key] = te.store_default()
+	var core_fired := 0
+	for i in range(1000):
+		if te.roll_trip("core", "lightspeed") != "":
+			core_fired += 1
+	ok(core_fired > 0 and core_fired < fired, "short Core hops roll fewer events (%d)" % core_fired)
+	g.S[te.store_key] = te.store_default()
+	te.queue("distress", int(g.S.current))
+	var blocked := 0
+	for i in range(200):
+		if te.roll_trip("outer", "jump") != "":
+			blocked += 1
+	ok(blocked == 0 and te.lock() == "event in progress", "only one event at a time")
+	te.ev = {}
+	g.S[te.store_key] = te.store_default()
+	g.S.play_time = 100.0
+	var early := 0
+	for i in range(200):
+		if te.roll_trip("outer", "jump") != "":
+			early += 1
+	g.S.play_time = 1000.0
+	g.S.tutorial = 0
+	for i in range(200):
+		if te.roll_trip("outer", "jump") != "":
+			early += 1
+	ok(early == 0, "no events in a new game's first minutes or during the tutorial")
+	g.S.play_time = 5000.0
+	g.S.tutorial = g.progress.TUTORIAL.size()
+	# --- never while docked
+	g.S[te.store_key] = te.store_default()
+	var wi := int(g.S.current)
+	var w: Dictionary = g.world()
+	w.warships = []
+	g.S.player = Vector2.ZERO
+	g.S.velocity = Vector2.ZERO
+	ok(g.fuel.at_station(), "the test ship sits in the dock zone")
+	te.queue("ambush", wi)
+	var clock0 := float(te.st().clock)
+	_tev_run(60.0, 0.5)
+	ok(not te.active() and w.warships.is_empty(), "a rolled event waits while you are docked")
+	ok(float(te.st().clock) == clock0, "docked time doesn't count towards the cooldown")
+	g.S.player = Vector2(2000, 0)
+	_tev_run(te.START_DELAY + 0.5)
+	ok(te.active() and te.pirates_left().size() == te.group_size(te.ev.sec), "the interdiction starts once you are clear of the station")
+	g.S.player = Vector2.ZERO
+	te.step(0.1)
+	ok(not te.active() and te.last_result.outcome == "docked" and w.warships.is_empty(), "docking ends the event and clears its raiders")
+	# --- pirate ambush: fight for the bounty
+	g.S.hull_id = 0
+	g.S.flag_hp = g.combat.flag_max()
+	var ev: Dictionary = _tev_start("ambush")
+	var sec: String = ev.sec
+	ok(te.prompt().yes == "Fight" and te.prompt().no == "Escape" and float(te.prompt().left) > 0.0, "the interdiction asks: fight or escape")
+	var pn = g.get_node_or_null("EventPrompt")
+	ok(pn != null, "the HUD has a travel event card")
+	if pn != null:
+		pn._process(0.0)
+		ok(pn.card.visible and pn.row.visible and str(pn.yes_btn.text).begins_with("Fight") and str(pn.title.text) == "INTERDICTED", "the card shows the interdiction with its choices")
+		pn._answer(true)
+		pn._process(0.0)
+		ok(pn.card.visible and not pn.row.visible and str(pn.body.text).contains("raiders left"), "once answered the card tracks the fight")
+	else:
+		te.answer(true)
+	_tev_kill(te)
+	var c0 := float(g.S.credits)
+	te.step(0.1)
+	var bounty: float = roundf(float(g.pilot.SITE_BOUNTY[sec]) * te.BOUNTY_SHARE)
+	ok(te.last_result.outcome == "won" and is_equal_approx(float(g.S.credits) - c0, bounty), "clearing the ambush pays the bounty (%s CR)" % g.fmt(bounty))
+	if pn != null:
+		pn._process(0.0)
+		ok(not pn.card.visible, "the card closes when the event ends")
+	# escape: success burns drive fuel and drops the raiders
+	_tev_start("ambush")
+	var drive0: float = u.drive()
+	ok(te.try_escape(0.0) and te.last_result.outcome == "escaped" and w.warships.is_empty(), "a good spool slips the interdiction")
+	ok(is_equal_approx(drive0 - u.drive(), te.ESCAPE_FUEL), "the emergency spool burns drive fuel")
+	# escape: failure costs hull and the fight is on
+	_tev_start("ambush")
+	g.S.flag_hp = g.combat.flag_max()
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	var hp0: float = g.combat.flag_hp()
+	ok(not te.try_escape(0.99) and te.active() and g.combat.flag_hp() < hp0, "a failed spool lets the raiders strike first")
+	te.finish("left", 0.0, "test")
+	ok(w.warships.is_empty(), "an abandoned ambush takes its raiders with it")
+	# group size and escape odds
+	ok(te.group_size("core") < te.group_size("outer"), "ambush groups grow away from the Core")
+	g.S.hull_id = _hull("worldbreaker")
+	var big: int = te.group_size("outer")
+	var slow: float = te.escape_chance("outer")
+	g.S.hull_id = _hull("ghostrunner")
+	var sneaky: float = te.escape_chance("outer")
+	g.S.hull_id = 0
+	ok(big > te.group_size("outer"), "a higher-rank ship draws a bigger group (%d)" % big)
+	ok(sneaky > slow + 0.2, "fast stealthy hulls escape more often (%d%% vs %d%%)" % [int(sneaky * 100.0), int(slow * 100.0)])
+	# --- distress call: a real stranded pilot
+	g.S.flag_hp = g.combat.flag_max()
+	ev = _tev_start("distress")
+	ev.trap = false
+	ok(te.prompt().yes == "Answer" and g.travel_events.answer(true) and g.waypoint != null, "answering a beacon marks it")
+	var conc0: float = g.factions.standing("concord")
+	g.S.player = ev.p
+	te.step(0.1)
+	var calls: Array = g.roles.rescues()
+	ok(te.last_result.outcome == "rescue" and calls.size() == 1 and g.factions.standing("concord") > conc0, "a real call becomes a rescue and earns Concord standing")
+	if calls.size() == 1:
+		var rc: Dictionary = calls[0]
+		g.S.player = rc.p
+		g.S.velocity = Vector2.ZERO
+		g.roles.tick = 1.0
+		g.roles.step(0.1, false)
+		g.S.player = Vector2(0, 60)
+		c0 = float(g.S.credits)
+		g.roles.tick = 1.0
+		g.roles.step(0.1, true)
+		ok(rc.aboard and is_equal_approx(float(g.S.credits) - c0, float(rc.pay)) and float(rc.pay) == g.roles.rescue_pay(wi, int(rc.n)), "delivering the survivors pays the rescue rate")
+	# --- distress call: a pirate trap
+	ev = _tev_start("distress")
+	ev.trap = true
+	te.answer(true)
+	g.S.player = ev.p
+	te.step(0.1)
+	ok(str(te.ev.get("stage", "")) == "fight" and not te.pirates_left().is_empty(), "a trap beacon springs raiders on you")
+	_tev_kill(te)
+	c0 = float(g.S.credits)
+	te.step(0.1)
+	ok(te.last_result.outcome == "won" and float(g.S.credits) > c0, "beating the trap still pays the bounty")
+	# ignoring a beacon
+	_tev_start("distress")
+	ok(te.answer(false) and te.last_result.outcome == "ignored" and not te.active(), "a beacon can be ignored")
+	# the prompt times out on its own
+	_tev_start("derelict")
+	_tev_run(te.PROMPT_TIME + 1.0, 0.5)
+	ok(te.last_result.outcome == "ignored" and _tev_wrecks(w) == 0, "an unanswered derelict drifts past")
+	# --- drifting derelict
+	g.S.hull_id = _hull("scrapjaw")
+	ev = _tev_start("derelict")
+	ev.hazard = false
+	te.answer(true)
+	var x: Dictionary = ev.wreck
+	ok(w.wrecks.has(x), "the derelict is a wreck you can strip")
+	g.S.player = x.p
+	c0 = float(g.S.credits)
+	var rack0: int = 0
+	for k in g.salvage.st().rack:
+		rack0 += int(g.salvage.st().rack[k])
+	g.combat.step_wrecks(wi, 0.1)
+	te.step(0.1)
+	var rack1: int = 0
+	for k in g.salvage.st().rack:
+		rack1 += int(g.salvage.st().rack[k])
+	ok(te.last_result.outcome == "salvaged" and float(g.S.credits) > c0 and rack1 == rack0 + 1, "stripping the derelict pays out and racks a component")
+	# a hazard on a derelict
+	g.S.flag_hp = g.combat.flag_max()
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	ev = _tev_start("derelict")
+	ev.hazard = true
+	te.answer(true)
+	hp0 = g.combat.flag_hp()
+	g.S.player = (ev.p as Vector2) + Vector2(150, 0)
+	te.step(0.1)
+	var turret := false
+	for o in w.warships:
+		if o.get("tev", false) and str(o.cls) == "pdturret":
+			turret = true
+	ok(ev.get("sprung", false) and (turret or g.combat.flag_hp() < hp0), "a derelict hazard bites (%s)" % ("turret" if turret else "reactor"))
+	te.finish("left", 0.0, "test")
+	ok(_tev_wrecks(w) == 0 and w.warships.is_empty(), "leaving a derelict clears its wreck and turret")
+	g.S.hull_id = 0
+	# --- meteor storm
+	g.S.flag_hp = g.combat.flag_max()
+	var rocks0: int = w.rocks.size()
+	ev = _tev_start("storm")
+	g.S.player = ev.p
+	ok(te.scan_blocked() and g.explore.ping() == -1, "the storm blocks the scanner ping")
+	te.answer(true)
+	te.ev.sec = "outer"
+	var hits := 0
+	for i in range(int(te.EVENT_MAX.storm / 0.25) + 8):
+		g.S.flag_hp = g.combat.flag_max()
+		g.S.relaunch = 0.0
+		te.step(0.25)
+		if te.ev.is_empty():
+			break
+		hits = int(te.ev.get("hits", 0))
+	var rich := 0
+	for rk in w.rocks:
+		if rk.get("tev_ore", false) and rk.rare:
+			rich += 1
+	ok(hits > 0, "the storm hits ships inside it (%d strikes)" % hits)
+	ok(te.last_result.outcome == "passed" and rich >= te.STORM_ROCKS.x and w.rocks.size() == rocks0 + rich, "the storm leaves rich ore rocks behind (%d)" % rich)
+	ok(not te.scan_blocked(), "the scanner works again once the storm passes")
+	# --- save-safe
+	_tev_start("ambush")
+	ok(not w.warships.is_empty(), "an ambush is in progress")
+	var saved: Dictionary = g.S.duplicate(true)
+	te.store_migrate(saved, 10)
+	var left := 0
+	for o in saved.worlds[wi].get("warships", []):
+		if o.get("tev", false):
+			left += 1
+	ok(left == 0, "loading a save clears an event's raiders")
+	var st_saved: Dictionary = saved[te.store_key]
+	ok(st_saved.has("clock") and st_saved.has("last") and st_saved.has("since"), "the director's cooldown is saved")
+	var live: Dictionary = g.S
+	g.S = saved
+	ok(not te.active(), "a loaded game has no half-run event")
+	g.S = live
+	te.ev = {}
+	w.warships = []
+	# the old arrival ambush is now the director's job
+	g.pilot.ambush_t = -1.0
+	for i in range(30):
+		g.bus.emit_event("location_entered", {"wi": wi, "site": "", "how": "jump"})
+	ok(g.pilot.ambush_t < 0.0, "arrival ambushes come only from the event director")
+	ok(te.career_lines().size() == 2, "the pilot record lists travel events")

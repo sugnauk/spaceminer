@@ -427,6 +427,8 @@ func step_missiles(dt: float):
 				take_hit(ENEMY_MISSILE_DMG, m_pos[i] - v, "rust")
 			elif not t.is_empty():
 				g.combat.player_damage(wi, t, MISSILE_DMG)
+			if i >= m_pos.size():
+				break      # the hit destroyed your ship and cleared every missile
 			g.fx_explosion(m_pos[i], 14.0, -1)
 		if hit or m_life[i] <= 0.0:
 			_remove_missile(i)
@@ -559,6 +561,10 @@ func step_sites(wi: int):
 # ---------------------------------------------------------------- ambush
 
 func _on_enter(info: Dictionary):
+	# v0.26: arrival ambushes are rolled by the travel event director
+	# (travel_events.gd) with its own table and rate limits
+	if g.get("travel_events") != null:
+		return
 	if str(info.get("how", "")) in ["lightspeed", "jump"]:
 		var chance: float = AMBUSH.get(_sec(int(info.get("wi", g.S.current))), 0.0)
 		if rng.randf() < chance:

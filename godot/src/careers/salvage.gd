@@ -188,6 +188,14 @@ func on_wreck(_x: Dictionary):
 	if rng.randf() < WRECK_BP:
 		grant_bp()
 
+## One random component onto the salvage rack (sells when you dock).
+## Returns its name.
+func add_component() -> String:
+	var keys: Array = PARTS.keys()
+	var part: String = keys[rng.randi() % keys.size()]
+	st().rack[part] = int(st().rack.get(part, 0)) + 1
+	return str(PARTS[part].name)
+
 func rack_value() -> float:
 	var v := 0.0
 	for k in st().rack:

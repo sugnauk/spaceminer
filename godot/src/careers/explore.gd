@@ -126,6 +126,9 @@ func rating(wi: int) -> int:
 func ping() -> int:
 	if ping_cd > 0.0:
 		return -1
+	if g.get("travel_events") != null and g.travel_events.scan_blocked():
+		g.notify("Scanner ping blocked: meteor storm static", Color("#ffb347"))
+		return -1
 	ping_cd = PING_COOL
 	ping_fx = 1.0
 	st().pings = int(st().pings) + 1

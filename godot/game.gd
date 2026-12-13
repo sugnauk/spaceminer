@@ -60,6 +60,7 @@ const Gear = preload("res://src/onfoot/gear.gd")
 const Damage = preload("res://src/flight/damage.gd")
 const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
+const TravelEvents = preload("res://src/flight/travel_events.gd")
 
 ## "v0.5.0 • build 1a2b3c4 (2026-12-11)", so a player can tell which deploy they have.
 func version_label() -> String:
@@ -91,6 +92,7 @@ var gear                    # body slots and ship storage (src/onfoot/gear.gd)
 var damage                  # ship damage model: failures, wear, repair spots (src/flight/damage.gd)
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
+var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var rocks
 var ship
 var fleet
@@ -289,6 +291,9 @@ func _ready():
 	stores.register(companions)
 	decor = Decor.new(self)
 	stores.register(decor)
+	travel_events = TravelEvents.new(self)
+	stores.register(travel_events)
+	travel_events.connect_bus()
 	discoveries = Discoveries.new(self)
 	jobs = Jobs.new(self)
 	gsim = GalaxySim.new(self)
@@ -348,6 +353,7 @@ func _ready():
 	career_ui = preload("res://src/ui/ui_career.gd").new(self)
 	rewards = RewardLayer.new(self)
 	add_child(rewards)
+	add_child(preload("res://src/ui/event_prompt.gd").new(self))
 	scenes = Scenes.new(self)
 	add_child(scenes)
 	wristlink = preload("res://src/onfoot/wristlink.gd").new(self)
@@ -522,6 +528,11 @@ func _ready():
 		if args[i] == "--concourse":
 			# dev: straight onto the high street, for renders
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--travel-event" and i + 1 < args.size():
+			# dev: a travel event (distress, ambush, derelict, storm) out in open space
+			S.player = Vector2(1600, 0)
+			camera.position = S.player
+			travel_events.queue(args[i + 1], int(S.current))
 		if args[i] == "--derelict":
 			# dev: straight into an on-foot site, for renders
 			var gm: Dictionary = ground.make_offer(false)
@@ -1140,6 +1151,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	personal.step(dt)
 	ground.step(dt)
 	roles.step(dt, fuel.at_station())
+	travel_events.step(dt)
 	jobs.step(wi, S.player, dt)
 	if industry.in_drop_zone(home, S.player) and total(S.cargo) > 0:
 		var n := total(S.cargo)
