@@ -223,7 +223,8 @@ func generate():
 				continue
 			var c := (Vector2(key) + Vector2(0.5, 0.5)) * T
 			if d.y == -1:
-				props.append(["vx_int_hull_ew", c + Vector2(0, -T * 0.5), 0.0, RUST_SLOT, 0.0, c.y - T * 0.5])
+				# the same wall fittings as ship hulls (vents, lamps, cables, signs)
+				props.append([Vary.tile("vx_int_hull_ew", key.x, key.y), c + Vector2(0, -T * 0.5), 0.0, RUST_SLOT, 0.0, c.y - T * 0.5])
 			elif d.y == 1:
 				props.append(["vx_int_wall_low", c + Vector2(0, T * 0.5), 0.0, RUST_SLOT, 0.0, c.y + T * 0.5])
 			elif d.x == -1:

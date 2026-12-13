@@ -162,6 +162,8 @@ func draw_layer(v):
 		g.haul.draw_voxel(v, wi)
 	if g.get("ground") != null:
 		g.ground.draw_voxel(v, wi)
+	if g.get("fuel") != null:
+		d.draw_rescue_voxel(v)
 	if has_grinder():
 		for c in crushers():
 			if d.visible(c, 60):
