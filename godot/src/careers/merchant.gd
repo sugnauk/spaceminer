@@ -68,8 +68,8 @@ const SMUGGLE_GOODS := ["starsalt", "driftmoss", "burnrush"]
 ## between attempts while your hold is full, and the shortest gap.
 const INTERDICT_EVERY := {"frontier": 300.0, "outer": 150.0}
 const INTERDICT_GAP := 120.0
-const RUSH_TIME := 420.0
-const HAUL_MIN := 1.5             # minutes to load and dock, before the jumps
+const RUSH_TIME := 480.0          # v0.68: 8 minutes (stations sit further out)
+const HAUL_MIN := 2.0             # minutes to load and dock, before the jumps (v0.68: 1.5 before the bigger stations)
 const HAUL_HOP := 2.0             # minutes per jump
 const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25, "raided": 2.0, "siege": 2.2}
 const EVENT_NAMES := {"raided": "Convoy raided", "siege": "Under siege"}

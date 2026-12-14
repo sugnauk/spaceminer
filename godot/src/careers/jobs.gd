@@ -62,6 +62,8 @@ const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 800.0     # the convoy only moves with you this close
 const CONVOY_SPEED := 0.35     # times a frigate's speed
+const CONVOY_FAR := 1.0        # v0.68: clear of raiders and far from the site, the convoy makes way
+const CONVOY_FAR_D := 2000.0
 const CONVOY_CARGO := ["medical supplies", "reactor coolant", "machine parts", "hydroponic food", "hull plating"]
 const CORDON_CLS := [["fighter", "fighter", "corvette"], ["fighter", "corvette", "gunship"], ["corvette", "gunship", "destroyer"],
 	["gunship", "destroyer", "destroyer"], ["destroyer", "cruiser", "gunship"]]
@@ -829,10 +831,17 @@ func step_convoy(o: Dictionary, wi: int, dt: float):
 	var w: Dictionary = g.S.worlds[wi]
 	var ships := convoy(o)
 	if not ships.is_empty():
-		var with_you: bool = g.S.player.distance_to(convoy_centre(ships)) < CONVOY_WAIT
+		var cc := convoy_centre(ships)
+		var with_you: bool = g.S.player.distance_to(cc) < CONVOY_WAIT
+		var calm := true
+		for r in w.warships:
+			if str(r.get("fac", "")) == "rust" and not r.get("disabled", false) and (r.p as Vector2).distance_to(cc) < 1500.0:
+				calm = false
+				break
+		var sp := CONVOY_FAR if calm and cc.distance_to(o.site) > CONVOY_FAR_D else CONVOY_SPEED
 		for x in ships:
 			if with_you and not x.get("disabled", false):
-				g.combat.fly(x, o.site, dt, CONVOY_SPEED)
+				g.combat.fly(x, o.site, dt, sp)
 			if x.p.distance_to(o.site) < 60.0:
 				w.warships.erase(x)
 				o.got = int(o.got) + 1

@@ -155,3 +155,81 @@ class TargetBox extends Control:
 		if lock >= 0.0:
 			var lt := "LOCKED" if locked else "LOCKING %d%%" % int(lock * 100.0)
 			draw_string(font, Vector2(x, ly), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 2, Style.BAD if locked else Style.GOLD)
+
+## Far markers (v0.68): the lightspeed targets (lightspeed.gd) as diamonds
+## with names and distances; off screen they ride the edge as arrows. The
+## key's current pick is gold with its key chip. hud.gd hands over `items`
+## at the 10 Hz text rate and screen points every frame.
+class FarMarkers extends Control:
+	const EDGE := 46.0
+	const KIND_COL := {"exchange": Color("#ffc457"), "home": Color("#8fe07a"), "field": Color("#b8a0ff"),
+		"land": Color("#7ad7ff"), "waypoint": Color("#e3e8ee")}
+	var font: Font
+	var fsize := 11
+	var items: Array = []     # [{name, d, kind, pick, pt (screen point), far (>= hop range)}]
+	var key_t := ""
+	var ship_pt := Vector2.ZERO
+	var _placed: Array = []   # label rects drawn this frame (labels step aside rather than overlap)
+
+	func _init(f: Font):
+		font = f
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw():
+		var sz := size
+		var c := sz * 0.5
+		# clear of the header, the radar column and the bottom strip
+		var box := Rect2(Vector2(EDGE, 130.0), Vector2(sz.x - EDGE - 250.0, sz.y - 130.0 - 120.0))
+		_placed = []
+		for it in items:
+			var pt: Vector2 = it.pt
+			var col: Color = Style.GOLD if it.pick else KIND_COL.get(str(it.kind), Style.CYAN)
+			if not it.far and not it.pick:
+				col = Color(col, 0.55)
+			var dist := "%.1f km" % (float(it.d) / 1000.0) if float(it.d) >= 1000.0 else "%d m" % int(it.d)
+			var label := str(it.name).to_upper() + "  " + dist + (("  [" + key_t + "]") if it.pick and key_t != "" else "")
+			if box.has_point(pt):
+				if pt.distance_to(ship_pt) < 110.0:
+					continue
+				var r := 7.0 if it.pick else 5.0
+				var dia := PackedVector2Array([pt + Vector2(0, -r), pt + Vector2(r, 0), pt + Vector2(0, r), pt + Vector2(-r, 0), pt + Vector2(0, -r)])
+				draw_polyline(dia, col, 2.0 if it.pick else 1.5)
+				_text(pt + Vector2(r + 6.0, 4.0), label, col, HORIZONTAL_ALIGNMENT_LEFT)
+				continue
+			# off screen: clamp the line from the centre to the box edge
+			var dir := (pt - c).normalized()
+			var tx := INF
+			var ty := INF
+			if absf(dir.x) > 0.001:
+				tx = ((box.end.x if dir.x > 0.0 else box.position.x) - c.x) / dir.x
+			if absf(dir.y) > 0.001:
+				ty = ((box.end.y if dir.y > 0.0 else box.position.y) - c.y) / dir.y
+			var e := c + dir * minf(tx, ty)
+			var n := dir.orthogonal()
+			var s := 9.0 if it.pick else 7.0
+			draw_colored_polygon(PackedVector2Array([e + dir * s, e - dir * s * 0.6 + n * s * 0.7, e - dir * s * 0.6 - n * s * 0.7]), col)
+			if ty < tx:
+				# top or bottom edge: the label sits centred inside the arrow
+				_text(e + Vector2(0.0, 22.0 if dir.y < 0.0 else -14.0), label, col, HORIZONTAL_ALIGNMENT_CENTER)
+			else:
+				var right := dir.x < 0.0
+				_text(e + Vector2(14.0 if right else -14.0, 4.0), label, col, HORIZONTAL_ALIGNMENT_LEFT if right else HORIZONTAL_ALIGNMENT_RIGHT)
+
+	func _text(p: Vector2, s: String, col: Color, al: int):
+		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		var at := p if al == HORIZONTAL_ALIGNMENT_LEFT else (p - Vector2(w * 0.5, 0) if al == HORIZONTAL_ALIGNMENT_CENTER else p - Vector2(w, 0))
+		var step := 15.0 if at.y < size.y * 0.5 else -15.0
+		for i in range(8):
+			var rc := Rect2(at - Vector2(0, fsize), Vector2(w, fsize + 3.0))
+			var hit := false
+			for q in _placed:
+				if (q as Rect2).intersects(rc):
+					hit = true
+					break
+			if not hit:
+				break
+			at.y += step
+		_placed.append(Rect2(at - Vector2(0, fsize), Vector2(w, fsize + 3.0)))
+		draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 4, Color(0, 0, 0, 0.7))
+		draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
