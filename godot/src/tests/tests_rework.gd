@@ -765,15 +765,17 @@ func test_explore():
 	var u = g.universe
 	var gen := -1
 	for si in range(g.db.home_systems, g.db.systems.size()):
-		if g.galaxy.reachable(si):
-			gen = si
+		if g.progress.system_open(si):
+			continue
+		for j in g.galaxy.sys(si).lanes:
+			if g.progress.system_open(int(j)):
+				gen = si
+		if gen >= 0:
 			break
 	ok(gen >= 0, "an uncharted system sits on a lane from the home cluster")
 	if gen < 0:
 		return
 	var wi: int = u.station_planet(gen)
-	g.galaxy.state().known.erase(str(gen))
-	ok(ex.chart_lock(wi) != "", "a system that is not on your map can't be jumped to")
 	g.galaxy.reveal(gen, 1)
 	# jump from the open neighbour (long routes take several jumps of fuel)
 	for j in g.galaxy.sys(gen).lanes:
@@ -781,7 +783,7 @@ func test_explore():
 			g.travel(int(g.db.systems[int(j)].first))
 			break
 	u.st().drive = u.DRIVE_TANK
-	ok(ex.chart_lock(wi) == "" and u.travel_lock(wi) == "", "a mapped neighbour can be jumped to without a permit")
+	ok(ex.chart_lock(wi) == "" and u.travel_lock(wi) == "", "a mapped neighbour can be jumped to with no permit")
 	u.st().drive = u.DRIVE_TANK
 	ok(u.go(wi) and int(g.S.current) == wi and g.progress.system_open(gen), "jumping in charts the system and opens it")
 	ok(ex.data_value() >= ex.CHART_VALUE, "charting logs exploration data")

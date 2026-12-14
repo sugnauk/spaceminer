@@ -2,6 +2,19 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.61.0 (2026-12-14)
+
+- Boarding a disabled ship now puts you on that hull's own deck plan, the same layout you walk on your own ship of that model, instead of a generated maze of compartments. A Packhorse has a Packhorse's bridge, quarters and hold. A Leviathan has its flight deck, crew deck, long hold and engine room.
+- You come aboard through the stern hatch. The crew are spread through the real rooms, the captain stands behind the helm, and the ship's cargo is stacked in its hold either side of the aisle.
+- Inside a boarded ship the camera uses the near top-down ship view, so walls don't hide the rooms.
+- Fighters and other ships with just a cockpit can't be boarded: crack their hold instead.
+
+## v0.60.0 (2026-12-14)
+
+- Jump permits are gone: every system can be jumped to for free, as long as a lane route to it runs through systems on your map. Drive fuel per lane is the only limit on how far one jump goes.
+- Jumping into a new system charts it and opens all its planets. The galaxy map's "Buy jump permit" button and the permit goals are removed.
+- Older saves keep every system they had a permit for. A permit goal you were working on is cleared.
+
 ## v0.59.0 (2026-12-13)
 
 - Every mission now uses one five-tier difficulty scale: Easy, Standard, Hard, Veteran and Elite.

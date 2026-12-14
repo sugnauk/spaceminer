@@ -163,7 +163,7 @@ func loop_combat():
 func chart(si: int, n := 0) -> int:
 	var wi := int(g.db.systems[si].first) + n
 	g.S.unlocked = maxi(int(g.S.unlocked), wi + 1)
-	g.S.permits[str(si)] = true
+	g.progress.open_system(si)
 	g.rocks.ensure(wi)
 	return wi
 
