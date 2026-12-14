@@ -57,9 +57,13 @@ var seen := {}                       # warship id -> [last p, velocity]
 var bubble := {}                     # warship id -> shield flash 0..1
 var target_id := -1                  # the ship your guns are on (pip)
 var stepped := false                 # step_player stepped us this frame
+## Own generator: dogfights don't shift the global random sequence that
+## world generation and other systems draw from.
+var rng := RandomNumberGenerator.new()
 
 func _init(game):
 	g = game
+	rng.seed = 4417
 
 func clear():
 	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear()
@@ -162,7 +166,7 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	var id := int(s.id)
 	var st: Dictionary = ai.get(id, {})
 	if st.is_empty():
-		st = {"phase": "run", "t": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "cd": randf_range(0.3, 0.9),
+		st = {"phase": "run", "t": 0.0, "side": 1.0 if rng.randf() < 0.5 else -1.0, "cd": rng.randf_range(0.3, 0.9),
 			"v": Vector2.from_angle(float(s.get("a", 0.0))) * 60.0, "brk": Vector2.ZERO}
 		ai[id] = st
 	var sz := size_of(s)
@@ -182,12 +186,12 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 			# break off: past you and out to one side, then come round again
 			st.phase = "break"
 			st.t = 0.0
-			st.side = -float(st.side) if randf() < 0.4 else float(st.side)
+			st.side = -float(st.side) if rng.randf() < 0.4 else float(st.side)
 			var out := to_me.normalized() if d > 1.0 else Vector2.from_angle(float(s.get("a", 0.0)))
-			st.brk = me + out.rotated(0.9 * float(st.side)) * randf_range(320.0, 440.0)
+			st.brk = me + out.rotated(0.9 * float(st.side)) * rng.randf_range(320.0, 440.0)
 	else:
 		want = st.brk
-		if float(st.t) > randf_range(1.6, 2.6) or s.p.distance_to(st.brk) < 40.0:
+		if float(st.t) > rng.randf_range(1.6, 2.6) or s.p.distance_to(st.brk) < 40.0:
 			st.phase = "run"
 			st.t = 0.0
 	# turn the nose, thrust along it (fighters can't strafe)
@@ -211,7 +215,7 @@ func turret_fire(s: Dictionary, dt: float):
 	var id := int(s.id)
 	var st: Dictionary = ai.get(id, {})
 	if st.is_empty():
-		st = {"cd": randf_range(0.2, 1.0)}
+		st = {"cd": rng.randf_range(0.2, 1.0)}
 		ai[id] = st
 	st.cd = float(st.get("cd", 0.0)) - dt
 	if float(st.cd) > 0.0:
@@ -220,7 +224,7 @@ func turret_fire(s: Dictionary, dt: float):
 	st.cd = cad
 	var aim := lead(s.p, g.S.player, g.S.velocity, ENEMY_BOLT_SPEED, vel(s))
 	# turret gunners are good but not perfect
-	enemy_shot(s, (aim - s.p).normalized().rotated(randf_range(-0.06, 0.06)), cad)
+	enemy_shot(s, (aim - s.p).normalized().rotated(rng.randf_range(-0.06, 0.06)), cad)
 
 func enemy_shot(s: Dictionary, dir: Vector2, cad: float):
 	var c = g.combat
@@ -302,8 +306,8 @@ func step_bolts(wi: int, ws: Array, dt: float):
 				i -= 1
 				continue
 		if hit or b_life[i] <= 0.0:
-			if hit:
-				g.fx_spark(b, Color("#ffd27a"), 4.0)
+			if hit and not g.smoke:
+				g.fx_spark(b, Color("#ffd27a"), 4.0)   # (global randf: kept out of tests)
 			_remove(i)
 		else:
 			b_pos[i] = b
