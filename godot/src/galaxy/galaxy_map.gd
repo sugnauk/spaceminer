@@ -1,9 +1,8 @@
 extends Control
 ## Strategic galaxy map (stage 6). Two levels in one control:
 ##   galaxy  every star system at its seeded position, jump lanes, fog of war,
-##           owners, the route to the selected system and one of ten
-##           strategic overlays (territory, diplomacy, military, trade,
-##           resources, industry, colonies, fleets, contested, threats);
+##           owners, the route to the selected system and one of five
+##           overlays (territory, danger, trade, resources, your stations);
 ##           wheel zooms about the cursor, right-drag pans.
 ##   system  the planets of one system with thumbnails, clearance, vehicles,
 ##           installations and resources (double-click a system, or scroll
@@ -15,13 +14,13 @@ extends Control
 
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
-const OVERLAYS := ["territory", "danger", "diplomacy", "military", "trade", "resources", "industry", "colonies", "fleets", "contested", "threats"]
+const OVERLAYS := ["territory", "danger", "trade", "resources", "colonies"]
 const Tiers := preload("res://src/careers/tiers.gd")
-const OVERLAY_NAMES := {"territory": "Territory", "danger": "Danger", "diplomacy": "Diplomacy", "military": "Military", "trade": "Trade", "resources": "Resources",
-	"industry": "Industry", "colonies": "Colonies", "fleets": "Fleets", "contested": "Contested", "threats": "Threats"}
+## v0.71: five overlays (diplomacy, military, industry, fleets, contested
+## and threats are gone with the strategy layer).
+const OVERLAY_NAMES := {"territory": "Territory", "danger": "Danger", "trade": "Trade", "resources": "Resources", "colonies": "Your stations"}
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
-const TIER_COLORS := {"Hostile": Color("#ff4a3a"), "Unfriendly": Color("#ff9a4a"), "Neutral": Color("#c9d3dc"), "Friendly": Color("#3ee8d8"), "Trusted": Color("#8fe07a"), "Honoured": Color("#ffd27a")}
 const GZ_MIN := 0.7
 const GZ_MAX := 4.0
 
@@ -65,7 +64,7 @@ func _init(game):
 				for k in range(int(float(args[i + 1]) / 2.0)):
 					g.gsim.strategy(2.0, true)
 					var gst: Dictionary = g.galaxy.state()
-					if (st.overlay == "fleets" and not gst.fleets.is_empty() and float(gst.fleets[0].eta) < float(gst.fleets[0].total) * 0.5) or (st.overlay == "contested" and not gst.contested.is_empty()):
+					if not gst.contested.is_empty():
 						break
 			if args[i] == "--reveal":
 				for si in range(g.db.systems.size()):
@@ -302,15 +301,15 @@ func draw_galaxy(a: float):
 		draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if float(d[2]) > 0.93 else 1.0)), Color(0.75, 0.78, 1.0, tw * 0.5 * a))
 	var ov := overlay()
 	var here: int = g.db.system_of(int(g.S.current))
-	# territory and diplomacy halos sit under the lanes
-	if ov in ["territory", "diplomacy"]:
+	# territory halos sit under the lanes
+	if ov == "territory":
 		for si in range(g.db.systems.size()):
 			if g.galaxy.known(si) < 1:
 				continue
 			var o: String = g.galaxy.owner(si)
 			if o == "":
 				continue
-			var col := owner_color(o) if ov == "territory" else diplo_color(o)
+			var col := owner_color(o)
 			var p := sys_screen(si)
 			draw_circle(p, 26.0, Color(col, 0.10 * a))
 			draw_circle(p, 17.0, Color(col, 0.12 * a))
@@ -430,7 +429,7 @@ func place_labels(here: int):
 			continue
 		order.append(si)
 		# overlays that mark the space above a star keep labels out of it
-		var up := 30.0 if overlay() in ["resources", "industry", "trade", "colonies", "contested", "threats", "military", "danger"] else 11.0
+		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger"] else 11.0
 		stars.append(Rect2(p - Vector2(11, up), Vector2(22, 11.0 + up)))
 	var prio := func(si: int) -> float:
 		var v := float(g.db.systems[si].value)
@@ -463,13 +462,6 @@ func place_labels(here: int):
 				used.append(r)
 				labels[si] = base
 				break
-
-func diplo_color(o: String) -> Color:
-	if o == "player":
-		return Color("#8fe07a")
-	if o == "":
-		return C_FREE
-	return TIER_COLORS.get(g.factions.tier(o), C_FREE)
 
 func draw_lanes(a: float, ov: String):
 	var bmax := 1.0
@@ -568,29 +560,6 @@ func draw_glyph(p: Vector2, arch: String, a: float):
 func gal() -> Dictionary:
 	return g.galaxy.state()
 
-func fleet_pos(fl: Dictionary) -> Vector2:
-	var k := clampf(1.0 - float(fl.eta) / maxf(0.01, float(fl.total)), 0.0, 1.0)
-	return sys_screen(int(fl.from)).lerp(sys_screen(int(fl.to)), k)
-
-func industry_of(si: int) -> Vector2:
-	var rate := 0.0
-	var n := 0
-	for pi in g.galaxy.planets_of(si):
-		var w: Dictionary = g.S.worlds[pi]
-		if w.get("stub", false):
-			continue
-		rate += float(g.industry.flow_of(pi).get("r_delivered", 0.0))
-		n += w.structures.size()
-	return Vector2(rate, n)
-
-func player_warships(si: int) -> int:
-	var n := 0
-	for pi in g.galaxy.planets_of(si):
-		for s in g.S.worlds[pi].get("warships", []):
-			if str(s.get("fac", "")) == "you" and float(s.get("hp", 1.0)) > 0.0:
-				n += 1
-	return n
-
 func draw_overlay_under(a: float, ov: String, t: float):
 	match ov:
 		"danger":
@@ -605,42 +574,6 @@ func draw_overlay_under(a: float, ov: String, t: float):
 				var r := 13.0 + 3.0 * b.y
 				draw_circle(p, r, Color(col, 0.16 * a))
 				draw_arc(p, r, 0, TAU, 40, Color(col, 0.7 * a), 1.5)
-		"military":
-			var mx := 1.0
-			for k in gal().strength:
-				mx = maxf(mx, float(gal().strength[k]))
-			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 1:
-					continue
-				var o := str(gal().owner.get(str(si), ""))
-				if o == "":
-					continue
-				var s := float(gal().strength.get(str(si), 0.0))
-				var col := owner_color(o)
-				var r := 11.0 + 13.0 * sqrt(s / mx)
-				var p := sys_screen(si)
-				draw_circle(p, r, Color(col, 0.12 * a))
-				draw_arc(p, r, 0, TAU, 40, Color(col, 0.6 * a), 1.5)
-		"threats":
-			for si in range(g.db.systems.size()):
-				var mine: bool = g.galaxy.owner(si) == "player" or si == g.db.system_of(int(g.S.current))
-				if not mine:
-					continue
-				var th: float = g.gsim.threat(si)
-				if th <= 0.5:
-					continue
-				var p := sys_screen(si)
-				var r := 14.0 + sqrt(th) * 2.5
-				for k in range(4):
-					draw_circle(p, r * (1.0 - k * 0.2), Color(1.0, 0.2, 0.1, (0.08 + 0.03 * sin(t * 3.0)) * a))
-		"contested":
-			for k in gal().contested:
-				var si := int(k)
-				if g.galaxy.known(si) < 1:
-					continue
-				var p := sys_screen(si)
-				var pr := 20.0 + 4.0 * sin(t * 4.0)
-				draw_circle(p, pr, Color(1.0, 0.15, 0.1, 0.18 * a))
 		"colonies":
 			for si in range(g.db.systems.size()):
 				if g.galaxy.known(si) < 1:
@@ -660,20 +593,6 @@ func draw_overlay_over(a: float, ov: String, t: float):
 				var b: Vector2i = g.universe.mission_band(si)
 				var lbl := Tiers.name_of(b.x).to_upper() if b.x == b.y else "%s-%s" % [Tiers.name_of(b.x).to_upper(), Tiers.name_of(b.y).to_upper()]
 				txt(sys_screen(si) + Vector2(0, -18), lbl, Color(Tiers.col_of(b.y), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
-		"military":
-			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 1:
-					continue
-				var s := float(gal().strength.get(str(si), 0.0))
-				var p := sys_screen(si)
-				var o := str(gal().owner.get(str(si), ""))
-				if o != "":
-					txt(p + Vector2(-74, 6), str(int(round(s))), owner_color(o).lightened(0.35), 8, HORIZONTAL_ALIGNMENT_RIGHT, 60)
-				var pw := player_warships(si)
-				if pw > 0:
-					draw_shield(p + Vector2(15, 10), a)
-					txt(p + Vector2(22, 15), str(pw), C_YOU, 8)
-			draw_fleets(a, t)
 		"trade":
 			for si in range(g.db.systems.size()):
 				if g.galaxy.known(si) < 1:
@@ -699,21 +618,6 @@ func draw_overlay_over(a: float, ov: String, t: float):
 				for j in range(mini(6, keys.size())):
 					var rc: Color = g.db.rarity_color(g.db.rarity(int(keys[j])))
 					draw_rect(Rect2(p + Vector2(j * 6, 0), Vector2(4, 4)), Color(rc, a))
-		"industry":
-			var mx := 1.0
-			var vals := {}
-			for si in range(g.db.systems.size()):
-				var v := industry_of(si)
-				vals[si] = v
-				mx = maxf(mx, v.x)
-			for si in vals:
-				var v: Vector2 = vals[si]
-				if v.x <= 0.0 and v.y <= 0:
-					continue
-				var p := sys_screen(si) + Vector2(-16, -24)
-				draw_rect(Rect2(p, Vector2(32, 5)), Color(0.08, 0.1, 0.14, a))
-				draw_rect(Rect2(p, Vector2(32.0 * v.x / mx, 5)), Color("#8fe07a", a))
-				txt(p + Vector2(16, -3), "%.1f/s  %d bld" % [v.x, int(v.y)], Color(0.8, 0.95, 0.8, a), 8, HORIZONTAL_ALIGNMENT_CENTER, 140)
 		"colonies":
 			var col = g.get("colonies")
 			if col != null and col.has_method("stage"):
@@ -731,57 +635,6 @@ func draw_overlay_over(a: float, ov: String, t: float):
 						else:
 							draw_circle(q, 3.0, Color(C_YOU, a))
 						j += 1
-		"fleets":
-			draw_fleets(a, t)
-		"contested":
-			for k in gal().contested:
-				var si := int(k)
-				if g.galaxy.known(si) < 1:
-					continue
-				var c: Dictionary = gal().contested[k]
-				var p := sys_screen(si)
-				var ca := owner_color(str(c.att))
-				var cd := owner_color(str(c.get("def", "")))
-				draw_line(p + Vector2(-9, -25), p + Vector2(1, -15), ca.lightened(0.2), 2.5)
-				draw_line(p + Vector2(9, -25), p + Vector2(-1, -15), cd.lightened(0.2), 2.5)
-				var ds := float(gal().strength.get(k, 0.0))
-				txt(p + Vector2(0, 42), "%d vs %d" % [int(c.s), int(ds)], Color(1, 0.6, 0.5, a), 8, HORIZONTAL_ALIGNMENT_CENTER, 120)
-		"threats":
-			for si in range(g.db.systems.size()):
-				var mine: bool = g.galaxy.owner(si) == "player" or si == g.db.system_of(int(g.S.current))
-				if not mine:
-					continue
-				var th: float = g.gsim.threat(si)
-				if th > 0.5:
-					txt(sys_screen(si) + Vector2(0, -18), "THREAT %d" % int(th), Color(1, 0.45, 0.35, a), 8, HORIZONTAL_ALIGNMENT_CENTER, 120)
-				# hostile neighbours marked
-				for j in g.db.systems[si].lanes:
-					var o := str(gal().owner.get(str(int(j)), ""))
-					if o != "" and float(gal().strength.get(str(int(j)), 0.0)) > 0.5 and g.galaxy.known(int(j)) >= 1 and g.factions.tier(o) in ["Hostile", "Unfriendly"]:
-						var p1 := sys_screen(si)
-						var p2 := sys_screen(int(j))
-						var mid := p2.lerp(p1, 0.35)
-						var dir := (p1 - p2).normalized()
-						draw_colored_polygon(PackedVector2Array([mid + dir * 6.0, mid - dir * 3.0 + dir.orthogonal() * 4.0, mid - dir * 3.0 - dir.orthogonal() * 4.0]), Color(1, 0.3, 0.2, a))
-
-func draw_shield(p: Vector2, a: float):
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-4, -4), p + Vector2(4, -4), p + Vector2(4, 1), p + Vector2(0, 5), p + Vector2(-4, 1)]), Color(C_YOU, a))
-
-func draw_fleets(a: float, t: float):
-	for fl in gal().fleets:
-		if g.galaxy.known(int(fl.from)) < 1 and g.galaxy.known(int(fl.to)) < 1:
-			continue
-		var col := owner_color(str(fl.fac))
-		var p1 := sys_screen(int(fl.from))
-		var p2 := sys_screen(int(fl.to))
-		dashed(p1, p2, Color(col, 0.7 * a), 2.0, 3.0)
-		var p := fleet_pos(fl)
-		var dir := (p2 - p1).normalized()
-		var n := dir.orthogonal()
-		var arrow := PackedVector2Array([p + dir * 10.0, p - dir * 7.0 + n * 7.0, p - dir * 3.0, p - dir * 7.0 - n * 7.0])
-		draw_colored_polygon(arrow, Color(0, 0, 0, 0.8 * a))
-		draw_colored_polygon(PackedVector2Array([p + dir * 8.0, p - dir * 5.0 + n * 5.0, p - dir * 2.0, p - dir * 5.0 - n * 5.0]), Color(col.lightened(0.25), a))
-		txt(p + Vector2(0, -12), "%s %d" % [owner_name(str(fl.fac)), int(fl.strength)], Color(col.lightened(0.35), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 140)
 
 func legend_items(ov: String) -> Array:
 	match ov:
@@ -791,21 +644,13 @@ func legend_items(ov: String) -> Array:
 				outd.append([Tiers.col_of(i), Tiers.name_of(i)])
 			outd.append([Color(0.8, 0.85, 0.9), "Mission tiers posted in each system"])
 			return outd
-		"territory", "military":
+		"territory":
 			var out: Array = [[C_YOU, "You"]]
 			for d in g.factions.DEFS:
 				out.append([g.factions.color(d.key), str(d.short)])
 			out.append([C_FREE, "Unclaimed"])
-			if ov == "military":
-				out.append([Color(0.8, 0.85, 0.9), "Circle = garrison strength, shield = your warships, arrow = fleet"])
-			else:
-				out.append([Color(0.8, 0.85, 0.9), "Double ring = protected home region, crown = capital"])
+			out.append([Color(0.8, 0.85, 0.9), "Double ring = protected home region, crown = capital"])
 			return out
-		"diplomacy":
-			var out2: Array = [[Color("#8fe07a"), "Yours"]]
-			for k in ["Hostile", "Unfriendly", "Neutral", "Friendly", "Trusted", "Honoured"]:
-				out2.append([TIER_COLORS[k], k])
-			return out2
 		"trade":
 			return [[Color("#ffc457"), "Junctions and free ports (+sale price)"], [Color(1.0, 0.78, 0.35), "Lane width = traffic through it"]]
 		"resources":
@@ -814,20 +659,8 @@ func legend_items(ov: String) -> Array:
 				out3.append([g.db.rarity_color(r), str(g.db.data.RARITY[r])])
 			out3.append([Color(0.7, 0.75, 0.8), "Surveyed systems only"])
 			return out3
-		"industry":
-			return [[Color("#8fe07a"), "Ore delivered per second and buildings, reached planets"]]
 		"colonies":
-			return [[C_YOU, "Arc = your share of ring sectors"], [C_YOU, "Dot = colony, square = hub"]]
-		"fleets":
-			var out4: Array = []
-			for d in g.factions.DEFS:
-				out4.append([g.factions.color(d.key), str(d.short) + " fleet"])
-			out4.append([Color(0.8, 0.85, 0.9), "%d fleets in flight" % gal().fleets.size()])
-			return out4
-		"contested":
-			return [[Color(1, 0.3, 0.2), "%d battles between factions" % gal().contested.size()], [Color(0.8, 0.85, 0.9), "Swords: attacker / defender colours"]]
-		"threats":
-			return [[Color(1, 0.3, 0.2), "Hostile strength next to your systems"], [Color(1, 0.3, 0.2), "Arrow = hostile neighbour"]]
+			return [[C_YOU, "Arc = your share of ring sectors"], [C_YOU, "Dot = station, square = Great station"]]
 	return []
 
 func draw_legend(a: float, ov: String):
@@ -873,11 +706,8 @@ func draw_system(z: float):
 			draw_arc(p, 26.0, 0, TAU, 24, Color(0.5, 1, 0.8, z), 2.0)
 		if pi == planet_sel:
 			draw_arc(p, 30.0, 0, TAU, 24, Color(1, 0.88, 0.54, z), 1.0)
-		var clear: float = g.rocks.clearance(pi)
 		txt(p + Vector2(0, 34), g.db.planets[pi].name, Color(1, 1, 1, z), 8, HORIZONTAL_ALIGNMENT_CENTER, 140)
 		if open or w.done:
-			draw_rect(Rect2(p + Vector2(-20, 40), Vector2(40, 3)), Color(0.1, 0.15, 0.2, z))
-			draw_rect(Rect2(p + Vector2(-20, 40), Vector2(40 * clear, 3)), Color(0.48, 0.88, 0.48, z))
 			var units: int = w.units.size()
 			if units > 0:
 				txt(p + Vector2(22, -12), str(units) + "v", Color(0.46, 0.9, 0.8, z))

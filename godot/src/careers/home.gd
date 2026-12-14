@@ -14,10 +14,8 @@ extends RefCounted
 ## life support plants and hydroponics supply them, and a module only goes
 ## down when there is capacity for it. Themes tint the walls and floors.
 ##
-## Delivery (#89): shop purchases (armour, helmets, guns, ship equipment,
-## and anything another system orders with order_item) can be sent to the
-## base. They land after a delay that grows with the distance from your
-## base, and then sit in the armoury (guns, armour) or storage.
+## v0.71: storage is the armoury (guns, armour), the cargo bay and ship
+## storage (spare ship equipment). Shop deliveries to the base are gone.
 ##
 ## Decor (another ticket): each room keeps free tiles (decor_spots) and the
 ## base stores what is placed on them (place_decor). The scene draws a
@@ -50,8 +48,8 @@ const MODULES := {
 		"desc": "Berths a capital hull."},
 	"ore": {"name": "Ore processing", "size": [2, 1], "cost": 12000, "power": -3, "life": -1, "col": "#b5653a",
 		"desc": "Crusher and refinery line: watch your ore stock and refining jobs."},
-	"storage": {"name": "Storage", "size": [1, 1], "cost": 3000, "power": -1, "life": 0, "col": "#d9a522",
-		"desc": "Crates for deliveries, ship equipment and decor."},
+	"storage": {"name": "Ship storage", "size": [1, 1], "cost": 3000, "power": -1, "life": 0, "col": "#d9a522",
+		"desc": "Racks for the ship equipment you own but aren't flying with."},
 	"armoury": {"name": "Armoury", "size": [2, 1], "cost": 9000, "power": -1, "life": -1, "col": "#c8303a",
 		"desc": "Armour stands and weapon walls: everything you own, on show."},
 	"workshop": {"name": "Ship workshop", "size": [2, 1], "cost": 14000, "power": -2, "life": -1, "col": "#e0631c",
@@ -94,14 +92,6 @@ const SELL_BACK := 0.5
 ## Hangar bay classes, smallest first. X-class hulls berth in an XL bay.
 const BAY_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 3}
 
-## Delivery: base time, per jump between systems, and another planet in
-## your base's own system.
-const DELIVER_BASE := 30.0
-const DELIVER_HOP := 45.0
-const DELIVER_PLANET := 15.0
-const DELIVER_MAX := 600.0
-const DELIVERABLE := ["torso", "helmet", "gun", "equipment", "medpen", "decor"]
-
 const GUNS_PER_ARMOURY := 16
 const ITEMS_PER_STORAGE := 24
 const HYDRO_GROW := 240.0          # seconds per food pack, per garden
@@ -122,8 +112,8 @@ static func default_home() -> Dictionary:
 	for s in STARTER:
 		cells.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
 		id += 1
-	return {"v": 1, "cells": cells, "next_id": id, "theme": "steel", "guns": [], "items": [], "orders": [],
-		"deliver": false, "hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0}
+	return {"v": 1, "cells": cells, "next_id": id, "theme": "steel", "guns": [], "items": [],
+		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0}
 
 ## Fill in a base section's home (older saves, damaged saves): every field
 ## gets its default, cells with unknown modules are dropped, and a base
@@ -481,114 +471,8 @@ func stored_equipment() -> Array:
 				out.append({"slot": str(slot), "i": int(i), "name": str(g.db.eq(str(slot), int(i)).name)})
 	return out
 
-# --------------------------------------------------------------- delivery
-
-func deliver_on() -> bool:
-	return bool(st().deliver)
-
-func toggle_deliver() -> bool:
-	st().deliver = not bool(st().deliver)
-	return bool(st().deliver)
-
-func deliverable(item: Dictionary) -> bool:
-	return DELIVERABLE.has(str(item.get("kind", "")))
-
-## Seconds a delivery from planet wi takes to reach your base.
-func delivery_time(wi: int) -> float:
-	var bw: int = g.base.base_wi()
-	if wi == bw:
-		return DELIVER_BASE
-	var a: int = g.db.system_of(wi)
-	var b: int = g.db.system_of(bw)
-	if a == b:
-		return DELIVER_BASE + DELIVER_PLANET
-	var hops := 3
-	if g.get("galaxy") != null:
-		var h: int = g.galaxy.hops(a, b)
-		if h > 0:
-			hops = h
-	return minf(DELIVER_MAX, DELIVER_BASE + DELIVER_HOP * hops)
-
-func orders() -> Array:
-	return st().orders
-
-## Order something to the base: pay now, it lands after delivery_time.
-## Other systems (decor shop) call this directly with their own kind.
-func order_item(kind: String, key, name: String, price: float, from_wi := -1) -> bool:
-	if from_wi < 0:
-		from_wi = int(g.S.current)
-	if float(g.S.credits) < price:
-		g.notify("Not enough credits", Color("#ff8a4a"))
-		return false
-	g.S.credits = float(g.S.credits) - price
-	var eta := delivery_time(from_wi)
-	orders().append({"kind": kind, "key": key, "name": name, "price": price, "eta": eta, "total": eta, "from": from_wi})
-	g.notify("Delivering to your base: %s (lands in %s)" % [name, eta_text(eta)], Color("#7fd3ff"))
-	return true
-
-## A shop display's item, sent to the base instead of handed over.
-func order_shop(info: Dictionary, item: Dictionary) -> bool:
-	if not deliverable(item):
-		return false
-	var kind := str(item.kind)
-	if kind in ["torso", "helmet"] and g.personal.owns(kind, str(item.key)):
-		g.notify("You already own that", Color("#ff8a4a"))
-		return false
-	if kind == "equipment":
-		var sl := str(item.key)
-		var gi := _gear_index(sl)
-		if gi < 0 or (g.S.owned[sl] as Array).has(gi):
-			g.notify("Nothing new to deliver", Color("#ff8a4a"))
-			return false
-		return order_item(kind, [sl, gi], str(info.get("name", "Equipment")), float(info.get("price", 0.0)))
-	return order_item(kind, item.key, str(info.get("name", kind.capitalize())), float(info.get("price", 0.0)))
-
-func _gear_index(slot: String) -> int:
-	var items_s = preload("res://src/stations/shop_items.gd").new(g)
-	return int(items_s.gear_index(slot))
-
-static func eta_text(s: float) -> String:
-	var n := int(ceil(s))
-	return "%d:%02d" % [n / 60, n % 60]
-
-## Where a delivered item ends up, as the notice says it.
-func receive(o: Dictionary) -> String:
-	var kind := str(o.kind)
-	var where := "storage"
-	match kind:
-		"torso", "helmet":
-			g.personal.grant(kind, str(o.key))
-			where = "the armoury"
-		"gun":
-			if guns().size() < gun_cap():
-				guns().append({"key": str(o.key), "r": 0})
-				where = "the armoury"
-			else:
-				g.personal.st().guns.append({"key": str(o.key), "r": 0})
-				where = "your locker (armoury full)"
-		"equipment":
-			var k: Array = o.key
-			var owned: Array = g.S.owned[str(k[0])]
-			if not owned.has(int(k[1])):
-				owned.append(int(k[1]))
-			where = "storage (fit it at the workshop)"
-		"medpen":
-			if g.get("gear") != null:
-				g.gear.st().medcab = int(g.gear.st().medcab) + 1
-			where = "the med cabinet"
-		_:
-			items().append({"kind": kind, "key": o.key, "name": str(o.name)})
-	st().delivered = int(st().delivered) + 1
-	return where
-
 func step(dt: float):
 	var h := st()
-	for o in (h.orders as Array).duplicate():
-		o.eta = float(o.eta) - dt
-		if float(o.eta) <= 0.0:
-			h.orders.erase(o)
-			var where := receive(o)
-			g.notify("Delivery landed at your base: %s, in %s" % [str(o.name), where], Color("#8fe07a"))
 	# the gardens grow food packs
 	var gardens := cells_of("hydro").size()
 	if gardens > 0 and int(h.pantry) < HYDRO_MAX * gardens:
@@ -754,4 +638,4 @@ func utility_text() -> String:
 
 func career_lines() -> Array:
 	return ["Home base", "%d modules  ·  %s" % [cells().size(), utility_text()],
-		"Deliveries landed %d  ·  %d in transit" % [int(st().delivered), orders().size()]]
+		"Armoury %d/%d guns  ·  %d spare ship parts" % [guns().size(), gun_cap(), stored_equipment().size()]]

@@ -493,7 +493,7 @@ func dev_demo(mode: String):
 		g.S.hull_id = best
 		g.ship.compute()
 	var rg: Dictionary = g.rocks.ring(wi)
-	var at: Vector2 = rg.c + Vector2(float(rg.out) + 900.0, 0.0)
+	var at: Vector2 = rg.c + Vector2(float(rg.out) + 2200.0, 0.0)
 	g.S.player = at
 	g.S.velocity = Vector2.ZERO
 	g.S.facing = PI * 0.92

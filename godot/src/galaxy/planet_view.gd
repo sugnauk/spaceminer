@@ -116,11 +116,12 @@ func step():
 	var rm0: ShaderMaterial = ring_rect.material
 	rm0.set_shader_parameter("sy", sy)
 	rm0.set_shader_parameter("occ_r", radius)
-	var clear: float = g.rocks.clearance(wi)
+	# a planet's look is its fixed default (v0.71), not how much is mined
+	var dev: float = g.rocks.development(wi)
 	var pm: ShaderMaterial = planet_rect.material
-	pm.set_shader_parameter("lights", clampf((clear - 0.05) * 1.25, 0.0, 1.0))
-	ring_rect.material.set_shader_parameter("clear", clear)
-	pm.set_shader_parameter("clear", clear)
+	pm.set_shader_parameter("lights", clampf((dev - 0.05) * 1.25, 0.0, 1.0))
+	ring_rect.material.set_shader_parameter("clear", 0.0)
+	pm.set_shader_parameter("clear", dev)
 	orbit.queue_redraw()
 	debris.queue_redraw()
 
@@ -187,7 +188,7 @@ func _draw_debris():
 	var vs: Vector2 = g.view_world()
 	var view := Rect2(cam - vs / 2.0, vs).grow(40)
 	var t: float = g.time
-	var fade: float = (1.0 - g.rocks.clearance(planet_i) * 0.7) * (1.0 - g.tilt)
+	var fade: float = 1.0 - g.tilt
 	if fade <= 0.02:
 		return
 	var mo: float = motion()

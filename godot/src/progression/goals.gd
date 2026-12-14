@@ -128,7 +128,7 @@ func push_card(card: Dictionary):
 		for c in cards:
 			if str(c.kind) == "recipe":
 				c.title = str(c.title) + " · " + str(card.title)
-				c.body = "%d new recipes in the Craft app (X) and for your plants" % (str(c.title).count(" · ") + 1)
+				c.body = "%d new recipes at Ship > Recipes (X) and for your plants" % (str(c.title).count(" · ") + 1)
 				return
 	if cards.size() < 6:
 		cards.append(card)
@@ -187,7 +187,7 @@ func on_claim(cost: float, pos = null):
 func on_colony(cost: float, hub: bool):
 	var xp := (1500.0 if hub else 600.0) + cost / 60.0
 	add_xp(xp)
-	toast("colony", "Habitat hub raised" if hub else "Colony founded", "+%d XP" % int(xp), Color("#7be07b"))
+	toast("colony", "Great station raised" if hub else "Station opened", "+%d XP" % int(xp), Color("#7be07b"))
 
 func on_trade_trip(credits: float):
 	add_xp(credits / 40.0)
@@ -203,10 +203,6 @@ func on_system():
 	add_xp(200.0)
 	toast("system", "New system charted", "+200 XP", Color("#9fe8ff"))
 
-func on_milestone(cat: String, tier: int):
-	add_xp(150.0 * pow(3.0, tier))
-	toast("milestone", "Milestone reached", "+%d XP" % int(150.0 * pow(3.0, tier)), Color("#ffd27a"))
-
 # ----------------------------------------------------------------- goals
 
 ## Every goal the corporation could pursue right now, most useful first.
@@ -220,11 +216,11 @@ func candidates() -> Array:
 		if cr.has("eq") and craft_lock(cr) == "" and craft_known(cr):
 			out.append("gear:" + str(cr.key))
 			gear += 1
-	# settle the planet you hold, then raise its hub; build up the navy
+	# open your station at the planet you work, then raise it; build up the navy
 	var wi := int(g.S.current)
 	var co = g.get("colonies")
 	if co != null:
-		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= co.COLONY_SECTORS:
+		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= 2 and _only_short(co.found_lock(wi)):
 			out.append("colony:%d" % wi)
 		elif co.stage(wi) == 1 and _only_short(co.hub_lock(wi)):
 			out.append("hub:%d" % wi)
@@ -300,10 +296,10 @@ func goal_def(key: String) -> Dictionary:
 			if not hub and (co.stage(wi) != 0 or not _only_short(co.found_lock(wi))):
 				return {}
 			var cost: float = co.hub_cost(wi) if hub else co.colony_cost(wi)
-			return {"key": key, "title": ("Raise a habitat hub at " if hub else "Found a colony at ") + str(g.db.planets[wi].name),
-				"sub": "bigger station, a shipyard and more command points" if hub else "a balanced orbital colony (open Colonies, C, to pick another template)",
+			return {"key": key, "title": ("Raise a Great station at " if hub else "Open your station at ") + str(g.db.planets[wi].name),
+				"sub": "a shipyard, more traffic and its speciality's megastructure" if hub else "a habitat ring (open Corp > Stations to pick another speciality)",
 				"mats": co.hub_mats() if hub else co.colony_mats(), "credits": cost, "xp": (1500.0 if hub else 600.0) + cost / 60.0,
-				"done_text": "Hub raised" if hub else "Colony founded"}
+				"done_text": "Great station raised" if hub else "Station opened"}
 		"ship":
 			var cb = g.get("combat")
 			if cb == null or p.size() < 3 or not cb.CLASSES.has(p[1]) or not _only_short(cb.build_lock(p[1], int(p[2]))):
@@ -605,13 +601,13 @@ func next_step(p: Dictionary) -> Dictionary:
 		return {"text": str(p.locks[0]), "progress": 0.0, "value_text": "", "color": Color("#ff9a6a")}
 	for n in p.items:
 		if int(n.short) > 0:
-			var what := "plants making it" if running() and n.made else ("craft it in the Craft app (X)" if n.made else ("mine it" if not g.db.is_money(int(n.res)) else "buy it"))
+			var what := "plants making it" if running() and n.made else ("craft it at Ship > Recipes (X)" if n.made else ("mine it" if not g.db.is_money(int(n.res)) else "buy it"))
 			return {"text": "%s · %s" % [str(g.db.res(int(n.res)).name), what], "progress": float(n.have) / float(n.need),
 				"value_text": "%d/%d" % [int(n.have), int(n.need)], "color": Color("#9fe8ff")}
 	if not p.credits_ok:
 		return {"text": "Credits", "progress": clampf(float(g.S.credits) / float(p.def.credits), 0.0, 1.0),
 			"value_text": "%s/%s" % [g.fmt(float(g.S.credits)), g.fmt(float(p.def.credits))], "color": Color("#ffd27a")}
-	return {"text": "Everything ready: craft it in the Craft app (X)", "progress": 1.0, "value_text": "", "color": Color("#7be07b")}
+	return {"text": "Everything ready: craft it at Ship > Recipes (X)", "progress": 1.0, "value_text": "", "color": Color("#7be07b")}
 
 # ------------------------------------------------------- crafting bench
 ## Bench recipes (content CRAFT): a 3x3 grid of [res, n] or null. Output is
@@ -786,7 +782,7 @@ func check_tiers():
 				if craft_tier(c) == t:
 					names.append(craft_name(c))
 		push_card({"kind": "tier", "title": "NEW TIER: " + g.db.tier_name(t).to_upper(), "level": 0,
-			"body": "First %s found. New in the Craft app (X): %s" % [str(g.db.res(i).name), ", ".join(names.slice(0, 3))]})
+			"body": "First %s found. New at Ship > Recipes (X): %s" % [str(g.db.res(i).name), ", ".join(names.slice(0, 3))]})
 		add_xp(100.0 * t)
 		if g.audio:
 			g.audio.play("discover_big", Vector2.ZERO)

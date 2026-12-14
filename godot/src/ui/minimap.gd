@@ -76,7 +76,7 @@ func _draw_inner():
 	var pr := float(rg.r) * 0.5 * s
 	var rin := float(rg["in"]) * s
 	var rout := float(rg.out) * s
-	var band_a: float = 0.12 * (1.0 - g.rocks.clearance(wi) * 0.8)
+	var band_a: float = 0.12
 	if cc.distance_to(c) < pr + R:
 		# planet: dark disc with a soft lit side toward the upper left
 		ci.draw_circle(cc, pr, pc.darkened(0.6), true, -1.0, true)

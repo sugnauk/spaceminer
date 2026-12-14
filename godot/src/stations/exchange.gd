@@ -65,7 +65,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 ## half], west to east; bays: service bays in the mezzanine facade (west
 ## column, 6 wide); crowd: people on the floor.
 const FLOORS := [
-	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · ship sales hall",
+	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
 	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
 		"isles": [["dining", "dining"], ["plants", "dining"], ["dining", "dining"], ["vending", "dining"]], "bays": []},
@@ -115,12 +115,10 @@ var spots: Array = []           # per floor: crowd activity spots (station_crowd
 var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
-var arcades: Array = []         # arcade cabinets: {p, fl}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var door := Vector2.ZERO        # the hangar lift
-var near = null                 # display, or {"kind": "lift"/"arcade", "p", ...}
-var hero = null                 # unused since v0.23 (the showroom has the hero hulls)
+var near = null                 # display, or {"kind": "lift", "p", ...}
 var view_rect := Rect2(0, 0, 4000, 4000)
 var baked_scale := Vector2.ZERO
 var flash := 0.0
@@ -130,7 +128,6 @@ var leaving := false
 var white := false           # bright Concord showroom variant
 var rng := RandomNumberGenerator.new()
 var buddy                       # your companion bot on foot (companion_follow.gd)
-var arcade_best := 0
 var bf := 0                     # the floor being built
 var pools: Node2D               # soft amber light pools on the floor under the lamps
 var pool_tex: Texture2D
@@ -646,6 +643,18 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 ## The concourse: the doors to the ship sales hall at the back of the
 ## mezzanine, a lounge under a big screen, pillars by the lift lobby.
 func build_lobby(f: int):
+	if has_hall():
+		build_hall_gate(f)
+	# mezzanine lounge between the contract hub and the back room, under a
+	# big screen on the back wall
+	build_lounge(f)
+
+## Ships are sold in capital cities only (audit v0.71): station exchanges
+## no longer open onto the sales hall.
+func has_hall() -> bool:
+	return false
+
+func build_hall_gate(f: int):
 	var gp := at(f, 38.5, 0.9)
 	add_prop("vx_int_showroom_gate", gp, ZONE_SLOT + 4, 0.0, Vector2(168, 20), DECK_Z)
 	add_prop("vx_int_banner", at(f, 34.4, 0.6), ZONE_SLOT + 4, 0.0, Vector2.ZERO, DECK_Z)
@@ -657,8 +666,8 @@ func build_lobby(f: int):
 	lamp(gate_point() + Vector2(0, 2.0 * T))
 	glow(gate_point(), 120.0, Color(0.2, 0.85, 0.75, 0.22))
 	add_spot("lift", gate_point(), -PI * 0.5, 0)
-	# mezzanine lounge between the contract hub and the back room, under a
-	# big screen on the back wall
+
+func build_lounge(f: int):
 	add_prop("vx_int_screen", at(f, 22.0, -0.1), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	for sx in [19.8, 24.2]:
 		var bp := at(f, sx, 3.0)
@@ -670,12 +679,11 @@ func build_lobby(f: int):
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
-## The food court: the arcade corner and the dining terrace.
+## The food court: the arcade corner (decor cabinets) and the dining terrace.
 func build_food(f: int):
 	for i in range(4):
 		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
 		add_prop("vx_int_arcade", ap, HALL_SLOT, 0.0, Vector2(16, 12))
-		arcades.append({"p": ap + Vector2(0, 1.2 * T), "fl": f})
 		add_spot("watch", ap + Vector2(0, 1.2 * T), -PI * 0.5, 3, ap.x + 0.95 * T, [ap + Vector2(0.95 * T, 1.2 * T)])
 	lamp(at(f, 28.0, ROW_S + 2.5))
 	glow(at(f, 28.0, ROW_S + 3.5), 120.0, Color(0.7, 0.35, 1.0, 0.24))
@@ -919,7 +927,7 @@ func showroom() -> bool:
 	if g.has_method("sales_hall_enter"):
 		g.call("sales_hall_enter")
 		return true
-	g.notify("Showroom opening soon: Concord Yards has the newest hulls meanwhile", Color("#ffcf4a"))
+	g.notify("Showroom closed", Color("#ffcf4a"))
 	return false
 
 func enter_floor(f: int):
@@ -1057,11 +1065,8 @@ func update_near():
 		var q: Vector2 = (l.p as Vector2) + Vector2(0, 1.2 * T)
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < 4.0:
 			near = {"kind": "lift", "p": l.p, "to": l.to, "label": l.label}
-	if fl == 0 and player.p.distance_to(gate_point()) < 34.0:
+	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
-	for a in arcades:
-		if int(a.fl) == fl and player.p.distance_to(a.p) < 14.0:
-			near = {"kind": "arcade", "p": a.p - Vector2(0, 1.2 * T)}
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or modal != null:
@@ -1073,12 +1078,6 @@ func _unhandled_input(e: InputEvent):
 		return
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
-		get_viewport().set_input_as_handled()
-	elif g.controls.hit(e, "deliver") and g.get("home") != null:
-		# v0.25: send purchases to your base instead of carrying them
-		var on: bool = g.home.toggle_deliver()
-		g.notify("Deliver to base: " + ("ON (armour, guns, equipment)" if on else "OFF"), Color("#7fd3ff"))
-		panel.shown = null
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
@@ -1097,9 +1096,6 @@ func interact():
 				showroom()
 			else:
 				ride(to)
-			return
-		"arcade":
-			play_arcade()
 			return
 	var kind := str(d.item.kind)
 	if kind == "wardrobe":
@@ -1137,13 +1133,6 @@ func interact():
 			g.audio.play("tick", Vector2.ZERO)
 			panel.nope(d)
 			return
-	if g.get("home") != null and g.home.deliver_on() and g.home.deliverable(d.item):
-		if g.home.order_shop(inf, d.item):
-			d.t = t
-			flash = 1.0
-		else:
-			panel.nope(d)
-		return
 	if items.buy(d.item):
 		d.t = t
 		flash = 1.0
@@ -1160,19 +1149,6 @@ func interact():
 			restock(d.zone)
 	else:
 		panel.nope(d)
-
-## An arcade cabinet: a round for 5 credits, just for fun.
-func play_arcade() -> int:
-	if float(g.S.credits) < 5.0:
-		g.notify("Arcade: 5 CR a round", Color("#ff8a4a"))
-		return -1
-	g.S.credits = float(g.S.credits) - 5.0
-	var score := rng.randi_range(8, 99) * 100
-	var best := score > arcade_best
-	arcade_best = maxi(arcade_best, score)
-	g.notify("ASTRO BLASTER: %d points%s" % [score, " · new high score!" if best else ""], Color("#c88aff"))
-	flash = 0.6
-	return score
 
 func open_modal(m):
 	if modal != null:

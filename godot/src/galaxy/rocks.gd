@@ -240,6 +240,18 @@ func remaining(w: Dictionary) -> int:
 
 var clear_memo := {}
 
+## How built-up a planet looks (0..1): a fixed default per planet, not tied
+## to mining (v0.71). Capitals are busy worlds with city lights, traffic
+## lanes and a commercial hub; other planets get a seeded quieter look.
+func development(wi: int) -> float:
+	if wi < 0 or wi >= g.db.planets.size():
+		return 0.0
+	var si: int = g.db.system_of(wi)
+	if g.db.capital_planet(si) == wi:
+		return 0.85
+	var h := int(g.db.planets[wi].get("seed", wi * 7919)) * 2654435761
+	return 0.1 + float(posmod(h, 1000)) / 1000.0 * 0.45
+
 func clearance(wi: int) -> float:
 	var w: Dictionary = g.S.worlds[wi]
 	if w.get("stub", false):

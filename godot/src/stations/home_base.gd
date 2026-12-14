@@ -15,7 +15,7 @@ extends Node2D
 ##                 its space door; launch at the bay console to go straight
 ##                 down into the launch
 ##   ore line      crusher and refinery: stock and refining jobs
-##   storage       crates for deliveries and stored ship equipment
+##   storage       ship storage: spare ship equipment
 ##   armoury       weapon walls and armour stands showing what you own
 ##   workshop      repairs, paint, mods, fitting stored equipment; the
 ##                 crafting bench (v0.26: mods, weapons, munitions)
@@ -414,7 +414,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_rack", at(r, 2.5, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 			add_prop("vx_int_rack", at(r, 7.6, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 			add_prop("vx_int_terminal", at(r, 1.4, 2.4), rs, 0.0, Vector2(12, 10))
-			add_station("storage", at(r, 2.3, 2.4), r, "Storage: deliveries and equipment")
+			add_station("storage", at(r, 2.3, 2.4), r, "Ship storage: spare ship parts")
 			for yy in [3.4, 4.9, 6.4]:
 				for xx in [3.6, 5.2, 6.8, 8.3]:
 					crate_spots.append([at(r, xx, yy), at(r, xx, yy).y])

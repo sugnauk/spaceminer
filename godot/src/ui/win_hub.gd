@@ -2,7 +2,7 @@ extends CanvasLayer
 ## The Wristlink hub (v0.28, issue #98): one full-screen shell for every
 ## information screen, in space and on foot. It replaces the command window
 ## (8 hubs, 20 tabs), the command bar and the on-foot Wristlink board, map
-## and records overlays. Left rail of 10 apps, sub-tabs along the top, the
+## and records overlays. Left rail of 7 apps, sub-tabs along the top, the
 ## page on the right; on touch the rail becomes a bottom bar of five apps
 ## plus "More". In the pilot seat it wears its "ship console" skin.
 ##
@@ -343,7 +343,7 @@ func cycle_app(step: int):
 		ai = -1 if step > 0 else 0
 	open_app(Routes.APPS[posmod(ai + step, Routes.APPS.size())][0])
 
-## Keys while the hub is open: 1-0 jump to an app, Q / E step the tabs.
+## Keys while the hub is open: 1-7 jump to an app, Q / E step the tabs.
 ## Pad triggers switch tab (the bumpers are handled in controls.gd).
 func _input(e: InputEvent):
 	if ui == null or ui.win == null or not ui.win.visible or str(ui.capture) != "":
@@ -376,7 +376,7 @@ func _input(e: InputEvent):
 	elif k == KEY_Q or k == KEY_E:
 		cycle_page(-1 if k == KEY_Q else 1)
 		get_viewport().set_input_as_handled()
-	elif g.controls.on_foot() and (g.controls.hit(e, "interact") or g.controls.hit(e, "deliver")):
+	elif g.controls.on_foot() and g.controls.hit(e, "interact"):
 		# the scene behind doesn't get its use key while the hub is up
 		get_viewport().set_input_as_handled()
 

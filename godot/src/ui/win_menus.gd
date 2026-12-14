@@ -121,11 +121,6 @@ func build_settings():
 					g.settings.render = rmodes[i]
 					g.saver.save_settings()
 					g.render_scale.apply())))
-			var hstyles := ["visor", "card"]
-			ui.body.add_child(ui.setting_row("Flight HUD", "Visor puts shield, hull, energy and heat gauges round your ship; Corner card keeps them in a compact card top-left", ui.option(["Visor gauges", "Corner card"], maxi(0, hstyles.find(str(g.settings.get("hud_style", "visor")))), func(i):
-				g.settings.hud_style = hstyles[i]
-				g.saver.save_settings()
-				ui.refresh_hud())))
 			var tmodes := ["auto", "on", "off"]
 			ui.body.add_child(ui.setting_row("Touch controls", "Auto shows them on phones and tablets, or whenever the screen is touched", ui.option(["Auto", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
 				g.settings.touch = tmodes[i]

@@ -488,7 +488,7 @@ func check(dt := 0.0):
 			else:
 				route_home()                # back from another planet
 		"careers":
-			var board_open: bool = (g.wristlink != null and g.wristlink.is_open()) or (g.ui.win.visible and str(g.ui.tab) == "jobs")
+			var board_open: bool = (g.wristlink != null and g.wristlink.is_open()) or (g.ui.win.visible and str(g.ui.tab) == "c_combat")
 			if board_open:
 				finish()
 
@@ -771,10 +771,10 @@ func _act():
 	g.audio.play("tick", Vector2.ZERO)
 
 ## The careers card: open the app that starts that career and finish.
-## "combat" opens the Combat ladder on the space board.
+## "combat" opens the Combat tab of Contracts, with the combat ladder.
 func pick_career(id: String):
 	st().career = id
-	var page := "jobs"
+	var page := "c_combat"
 	for c in CAREERS:
 		if str(c[0]) == id:
 			page = str(c[3])

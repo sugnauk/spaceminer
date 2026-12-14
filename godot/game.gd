@@ -535,7 +535,6 @@ func _ready():
 			var cc: Dictionary = colonies.colony(cw)
 			cc.stage = 2 if "--hub" in args else 1
 			cc.template = args[i + 1]
-			cc.jobs = (colonies.DEFAULT_JOBS[args[i + 1]] as Array).duplicate()
 			cc.pop = 2000.0
 			cc.pop = 3000.0
 		if args[i] == "--battle":
@@ -1045,6 +1044,9 @@ func fmod(k: String) -> float:
 	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
+	# v0.71: a Great station crowned with this megastructure counts too
+	if colonies != null and colonies.mega_station(k) >= 0:
+		return true
 	var m: Dictionary = S.mega.get(k, {})
 	return not m.is_empty() and int(m.stage) >= db.mega_by_key[k].stages.size()
 
@@ -1081,7 +1083,7 @@ func royalty_of(i: int) -> float:
 		return 0.0
 	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
 	var ring: Dictionary = S.mega.get("industrial_ring", {})
-	if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
+	if (not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring")) or colonies.crowned(i, "industrial_ring"):
 		r *= 3.0
 	return r
 
@@ -1357,7 +1359,6 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	combat.step_queue(dt)
 	combat.step_world(wi, dt, true)
 	colonies.step_all(dt)
-	colonies.step_expansion(wi, dt)
 	endgame.step(wi, dt, S.player)
 	industry.step_intake(wi, dt)
 	if dev_grinder > 0.0:

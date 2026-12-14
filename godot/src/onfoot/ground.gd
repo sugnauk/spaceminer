@@ -314,7 +314,7 @@ func surface_pay(tier: int, mult := 1.0) -> float:
 func site_pos(m: Dictionary) -> Vector2:
 	var rg: Dictionary = g.rocks.ring(int(m.wi))
 	var a: float = g.rocks.base_angle() + PI + (float(int(m.seed) % 1000) / 1000.0 - 0.5) * 1.6
-	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 520.0)).round()
+	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 1400.0)).round()
 
 func where_text(m: Dictionary) -> String:
 	if m.has("site_key"):

@@ -751,9 +751,9 @@ func draw_grinder_readouts(w: Dictionary):
 
 const CAT_GLYPH := {"mineral": "o", "metal": "#", "precious": "$", "crystal": "*", "ice": "~", "gas": "%", "exotic": "@", "radioactive": "!", "refined": "=", "component": "&"}
 
-## Planetary transformation driven by clearance.
+## A planet's built-up look: its fixed default (rocks.development).
 func draw_development(w: Dictionary, wi: int):
-	var c: float = g.rocks.clearance(wi)
+	var c: float = g.rocks.development(wi)
 	var R := float(g.db.planets[wi].radius)
 	if c >= 0.25:
 		for k in range(8):
@@ -779,7 +779,7 @@ func dev_hub(wi: int) -> Vector2:
 ## and the commercial hub's trade port.
 func draw_development_voxel(v):
 	var wi := int(g.S.current)
-	var c: float = g.rocks.clearance(wi)
+	var c: float = g.rocks.development(wi)
 	if c < 0.5:
 		return
 	var R := float(g.db.planets[wi].radius)

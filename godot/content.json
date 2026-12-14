@@ -4765,7 +4765,7 @@
    "zone": "modules",
    "sold": "",
    "price": 1500,
-   "name": "Refinery schematics",
+   "name": "Refinery blueprints",
    "desc": "Titanium alloy and coolant recipes for your refineries."
   },
   {
@@ -4774,7 +4774,7 @@
    "zone": "modules",
    "sold": "",
    "price": 4000,
-   "name": "Steelworks schematics",
+   "name": "Steelworks blueprints",
    "desc": "Steel, machinery and hull plating recipes for your plants."
   },
   {
@@ -4783,7 +4783,7 @@
    "zone": "modules",
    "sold": "capital",
    "price": 8000,
-   "name": "Electronics schematics",
+   "name": "Electronics blueprints",
    "desc": "Electronics and fuel cell recipes for your plants."
   },
   {
@@ -4792,7 +4792,7 @@
    "zone": "modules",
    "sold": "capital",
    "price": 20000,
-   "name": "Advanced manufacturing schematics",
+   "name": "Advanced manufacturing blueprints",
    "desc": "Superconductor, drone part and advanced component recipes."
   },
   {
@@ -4801,7 +4801,7 @@
    "zone": "modules",
    "sold": "concord",
    "price": 60000,
-   "name": "Quantum fabrication schematics",
+   "name": "Quantum fabrication blueprints",
    "desc": "Quantum core and exotic alloy recipes, and the Quantum surveyor at the bench."
   },
   {
@@ -4810,7 +4810,7 @@
    "zone": "modules",
    "sold": "vharr",
    "price": 18000,
-   "name": "Relic study schematics",
+   "name": "Relic study blueprints",
    "desc": "Study ancient relics into quantum cores."
   },
   {
@@ -4819,7 +4819,7 @@
    "zone": "gear",
    "sold": "rust",
    "price": 25000,
-   "name": "Thermal lance schematic",
+   "name": "Thermal lance blueprint",
    "desc": "Craft the Thermal lance at any bench."
   },
   {
@@ -4828,7 +4828,7 @@
    "zone": "systems",
    "sold": "concord",
    "price": 30000,
-   "name": "Helium-3 core schematic",
+   "name": "Helium-3 core blueprint",
    "desc": "Craft the Helium-3 fusion core at any bench."
   },
   {
@@ -4837,7 +4837,7 @@
    "zone": "systems",
    "sold": "concord",
    "price": 100000,
-   "name": "Zero-point schematics",
+   "name": "Zero-point blueprints",
    "desc": "Craft the Zero-point core and Dimensional hold at any bench."
   },
   {
@@ -4846,7 +4846,7 @@
    "zone": "systems",
    "sold": "vharr",
    "price": 80000,
-   "name": "Dark matter drive schematic",
+   "name": "Dark matter drive blueprint",
    "desc": "Craft the Dark matter drive at any bench."
   },
   {
@@ -4855,7 +4855,7 @@
    "zone": "systems",
    "sold": "vharr",
    "price": 140000,
-   "name": "Singularity schematics",
+   "name": "Singularity blueprints",
    "desc": "Craft the Singularity funnel and Phase-change sink at any bench."
   },
   {
@@ -4943,7 +4943,7 @@
    "key": "graviton",
    "kind": "schematic",
    "unique": "graviton",
-   "name": "Graviton disruptor schematics",
+   "name": "Graviton disruptor blueprints",
    "desc": "Craft the Graviton disruptor: ignores hardness and drags ore inward."
   },
   {
@@ -5875,11 +5875,6 @@
    "desc": "Operate 100 vehicles."
   },
   {
-   "key": "fleet300",
-   "name": "Industrial horizon",
-   "desc": "Operate 300 vehicles."
-  },
-  {
    "key": "rare",
    "name": "Glitter",
    "desc": "Discover a rare mineral."
@@ -5898,16 +5893,6 @@
    "key": "mythic",
    "name": "Mythic find",
    "desc": "Discover a mythic mineral."
-  },
-  {
-   "key": "clear1",
-   "name": "Clean sweep",
-   "desc": "Clear a planetary belt."
-  },
-  {
-   "key": "clear_system",
-   "name": "System secured",
-   "desc": "Clear every planet in a system."
   },
   {
    "key": "system2",
@@ -5940,11 +5925,6 @@
    "desc": "Earn 1,000,000,000 credits in total."
   },
   {
-   "key": "logistics",
-   "name": "Just in time",
-   "desc": "Transfer 1,000 units between vehicles in the field."
-  },
-  {
    "key": "formation",
    "name": "Giant slayer",
    "desc": "Break a unique asteroid formation."
@@ -5973,11 +5953,6 @@
    "key": "tier5",
    "name": "Exotic engineering",
    "desc": "Own a tier 5 hull."
-  },
-  {
-   "key": "research20",
-   "name": "Think tank",
-   "desc": "Own 12 plans: schematics, retrofits or charters."
   },
   {
    "key": "ladder_drone",

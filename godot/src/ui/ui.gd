@@ -34,7 +34,6 @@ var hud_sub: Label
 var title_sub: Label
 var bars := {}
 var title: Label
-var clear_bar
 var hint: Label
 var strand_box: Control
 var strand_btn: Button
@@ -321,7 +320,7 @@ func shop_gate(b: Button, _zone: String, purchase: bool, _price := "") -> Button
 func guide_note(zone: String, what: String) -> HBoxContainer:
 	var name: String = g.exchange.zone_name(zone) if g.exchange != null else "the exchange"
 	var t := wrap_lbl(what + " are bought in person at " + name + ", inside a trade exchange.", 8, C_CYAN, 420)
-	var gb := btn("Buyer's guide  " + g.controls.hotkey("win_market"), func(): open("guide"), false, "What is worth buying next", 8)
+	var gb := btn("Buyer's guide", func(): open("guide"), false, "What is worth buying next", 8)
 	var rb := btn("Route to " + name, func(): g.exchange.route_to(zone); close(), false, "Autopilot to the nearest exchange and walk in at this shop", 8)
 	rb.add_theme_color_override("font_color", C_CYAN)
 	return hbox([t, gb, rb])
@@ -490,11 +489,6 @@ var tracker: PanelContainer
 var tracker_rows: VBoxContainer
 var alerts: VBoxContainer
 var alert_cards: Array = []
-var hub_btns := {}
-var cmd_bar: PanelContainer
-## The old 8-button command bar shows while this is on. The Wristlink hub
-## switches it off with set_command_bar(false) (hud.gd command_bar_on()).
-var show_command_bar := false
 var corp_row: HBoxContainer
 var corp_lbl: Label
 var corp_bar
@@ -516,8 +510,6 @@ func place_top():
 
 func refresh_hud():
 	return w_hud.refresh_hud()
-func set_command_bar(on: bool):
-	return w_hud.set_command_bar(on)
 func font_col(c: Control, col: Color):
 	if not c.has_meta("font_col") or c.get_meta("font_col") != col:
 		c.set_meta("font_col", col)
@@ -740,7 +732,6 @@ func build_page(t: String):
 		"industry": build_industry()
 		"plans": build_plans()
 		"market": build_market()
-		"jobs": build_jobs()
 		"galaxy", "system": build_galaxy()
 		"factions": build_factions()
 		"military": build_military()
@@ -796,7 +787,7 @@ func build_factions():
 
 var war_fleet := 0
 
-## Goals window: galaxy share, victory paths, milestones and the war arc.
+## Goals page: the goal list, the war arc and relic sites.
 func build_goals():
 	return w_industry.build_goals()
 func build_colonies():
@@ -813,23 +804,16 @@ func build_plans():
 func build_market():
 	return w_industry.build_market()
 
-var jobs_filter := "all"
-
 func job_reward_text(o: Dictionary, rep := false) -> String:
 	return w_industry.job_reward_text(o, rep)
 
 func job_chip(o: Dictionary) -> Label:
 	return w_industry.job_chip(o)
 
-func build_jobs():
-	return w_industry.build_jobs()
 var gmap := {}
 
 func build_galaxy():
 	return w_galaxy.build_galaxy()
-
-func galaxy_share_line() -> String:
-	return w_galaxy.galaxy_share_line()
 
 func fill_galaxy_side(side: VBoxContainer):
 	return w_galaxy.fill_galaxy_side(side)

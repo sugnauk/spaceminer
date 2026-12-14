@@ -68,7 +68,7 @@ func build_industry():
 		row.add_child(st)
 		ui.body.add_child(row)
 	ui.body.add_child(ui.header("Corporate stock"))
-	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Craft app, X) and your plants. The exchange buys materials back at half price and sells them at full price.", 8, ui.C_DIM, 700))
+	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. The exchange buys materials back at half price and sells them at full price.", 8, ui.C_DIM, 700))
 	var sg := GridContainer.new()
 	sg.columns = 3
 	for i in range(g.db.res_count):
@@ -147,30 +147,11 @@ func build_sectors(wi: int):
 ## Factions window (stage 4 pages live in ui_diplomacy.gd).
 
 
+## Home > Goals (v0.71: one goals page): corporation level and the goal list
+## (ui_craft.gd), then the Vharr incursion and relic sites.
 func build_goals():
+	g.goals_ui.build(ui.body)
 	var eg = g.endgame
-	var share: float = eg.galaxy_share()
-	ui.body.add_child(ui.wrap_lbl("Galaxy share is the main measure of your corporation: the part of every ring sector in the galaxy that you hold. Milestones mark progress in eight areas. Each victory path can be won once, and you can keep playing after winning.", 8, ui.C_DIM, 760))
-	var sb := ui.bar(300, 10, ui.C_GOLD)
-	sb.value = share
-	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ui.body.add_child(ui.hbox([ui.lbl("Galaxy share %.1f%%" % (share * 100.0), 16, ui.C_GOLD), sb]))
-	ui.body.add_child(ui.header("VICTORY PATHS"))
-	for p in eg.PATHS:
-		var pb := ui.bar(220, 8, Color("#7be07b") if eg.won(p) else ui.C_GOLD)
-		pb.value = eg.path_progress(p)
-		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var nm: String = str(eg.PATHS[p].name) + ("  (WON)" if eg.won(p) else "  %d%%" % int(eg.path_progress(p) * 100.0))
-		var info := ui.vbox([ui.lbl(nm, 8, Color("#7be07b") if eg.won(p) else ui.C_TEXT), ui.wrap_lbl(str(eg.PATHS[p].desc), 8, ui.C_DIM, 460)])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ui.body.add_child(ui.hbox([info, pb]))
-	ui.body.add_child(ui.header("MILESTONES  •  %d of %d" % [eg.milestone_count(), eg.CATS.size() * 3]))
-	for cat in eg.CATS:
-		var parts: Array = []
-		for t in range(3):
-			var m: Array = eg.MILESTONES[cat][t]
-			parts.append(("✓ " if eg.reached(cat, t) else "○ ") + str(m[1]))
-		ui.body.add_child(ui.hbox([ui.lbl(str(eg.CAT_NAMES[cat]), 8, ui.C_TEXT), ui.lbl("   ".join(parts), 8, ui.C_GOLD if eg.tier_of(cat) > 0 else ui.C_DIM)]))
 	var a: Dictionary = eg.state().arc
 	ui.body.add_child(ui.header("VHARR INCURSION"))
 	var txt := "Quiet for now. The Vharr launch a major offensive once your territory grows large."
@@ -200,7 +181,7 @@ func check_btn(text: String, on: bool, cb: Callable) -> Button:
 ## shop counters (src/stations/shop_items.gd), or here when the current
 ## system sells them.
 
-const PLAN_KINDS := [["schematic", "SCHEMATICS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"], ["charter", "CHARTERS  •  megastructure licences"]]
+const PLAN_KINDS := [["schematic", "BLUEPRINTS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"], ["charter", "CHARTERS  •  megastructure licences"]]
 const ZONE_SHOP := {"modules": "Habitat Works", "gear": "Rustbanner Works", "systems": "Rustbanner Systems", "outfit": "Outfitter", "outfit2": "Outfitter Mining", "fleet": "Drone Fleets"}
 
 func build_plans():
@@ -287,93 +268,6 @@ func job_chip(o: Dictionary) -> Label:
 	l.custom_minimum_size.x = 92
 	return l
 
-
-func build_jobs():
-	var c: Dictionary = g.S.contracts
-	var cap: int = g.jobs.MAX_ACTIVE
-	ui.body.add_child(ui.header("Active missions  %d/%d" % [c.active.size(), cap]))
-	if c.active.is_empty():
-		ui.body.add_child(ui.lbl("No active missions. Take up to %d from the board below." % cap, 8, ui.C_DIM))
-	for o in c.active:
-		var p := ui.bar(100, 6, Color("#7be07b"))
-		ui.add_live(p, func(): return g.economy.progress_of(o))
-		p.value = g.economy.progress_of(o)
-		var sub := ui.lbl("", 8, ui.C_DIM)
-		var poster: String = g.economy.faction_name(o.faction)
-		ui.add_live(sub, func():
-			var wt: String = g.jobs.where_text(o)
-			var st := ""
-			if str(o.kind) == "extract" and int(o.get("got", 0)) > 0:
-				st = "  •  %d/%d delivered" % [int(o.got), int(o.n)]
-			return poster + "  •  " + ui.job_reward_text(o) + st + ("  •  " + wt if wt != "" else ""))
-		sub.text = poster
-		var inf := ui.vbox([ui.lbl(o.text, 8, ui.C_TEXT), sub])
-		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var row := ui.hbox([ui.job_chip(o), inf, p])
-		if g.jobs.is_field(o):
-			var tg: Dictionary = g.jobs.target(o)
-			var here := not tg.is_empty() and int(tg.planet) == int(g.S.current)
-			if here:
-				row.add_child(ui.btn("Track", func(): g.jobs.track(o), false, "Set a waypoint to the mission's next stop", 8))
-			else:
-				var dest := int(tg.get("planet", 0))
-				row.add_child(ui.btn("Travel", func():
-					if ui.gmap.is_empty():
-						ui.gmap.overlay = "territory"
-						ui.gmap.gz = 1.0
-						ui.gmap.pan = Vector2.ZERO
-						ui.gmap.level = 0.0
-					ui.gmap.sys = g.db.system_of(dest)
-					ui.gmap.planet = dest
-					ui.open("galaxy"), false, "Open the Galaxy map on " + str(g.db.planets[dest].name) + " to travel there", 8))
-		elif str(o.kind) in ["deliver", "rare"]:
-			row.add_child(ui.btn("Deliver from stock", func(): g.economy.try_complete(o), g.economy.progress_of(o) < 1.0, "Uses corporate stock (set the policy to KEEP or AUTO)", 8))
-		row.add_child(ui.btn("Abandon", func(): g.economy.abandon(int(o.id)), false, "", 8))
-		ui.body.add_child(row)
-	ui.body.add_child(ui.header("Combat ladder"))
-	var hint: String = g.ladder.start_hint()
-	if hint != "":
-		ui.body.add_child(ui.wrap_lbl(hint, 8, ui.C_GOLD, 640))
-	for lr in g.ladder.board_rows():
-		var col: Color = ui.C_TEXT if lr.open else ui.C_DIM
-		var txt := "%d. %s (%s)  •  %s  •  about %s CR" % [int(lr.rung) + 1, str(lr.name), str(g.jobs.TIER_NAMES[int(lr.get("tier", lr.rung))]), str(lr.progress), g.fmt(float(lr.pay))]
-		if not lr.open:
-			txt += "  •  " + str(lr.lock)
-		ui.body.add_child(ui.lbl(txt, 8, col))
-	ui.body.add_child(ui.header("Mission board"))
-	var fl := HBoxContainer.new()
-	for f in g.jobs.FILTERS:
-		var key: String = f[0]
-		var b := ui.btn(f[1], func(): ui.jobs_filter = key, false, "", 8)
-		if key == ui.jobs_filter:
-			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
-			b.add_theme_color_override("font_color", ui.C_GOLD)
-		fl.add_child(b)
-	ui.body.add_child(fl)
-	var shown := 0
-	for o in c.offers:
-		if ui.jobs_filter != "all" and g.jobs.category(o) != ui.jobs_filter:
-			continue
-		shown += 1
-		var inf := ui.vbox([ui.lbl(o.text, 8, ui.C_TEXT), ui.lbl(g.economy.faction_name(o.faction) + "  •  " + ui.job_reward_text(o, true), 8, ui.C_DIM)])
-		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var lk: bool = g.jobs.locked(o)
-		var right: Control
-		if lk:
-			right = ui.wrap_lbl(g.jobs.lock_text(o).to_upper(), 8, Color("#b38a3a"), 150)
-		else:
-			right = ui.btn("Accept", func(): g.economy.accept(int(o.id)), c.active.size() >= cap, "" if c.active.size() < cap else "You already have %d missions" % cap, 8)
-		ui.body.add_child(ui.hbox([ui.job_chip(o), inf, right]))
-	if shown == 0:
-		ui.body.add_child(ui.lbl("Nothing posted in this category right now. New jobs arrive every few minutes.", 8, ui.C_DIM))
-	ui.body.add_child(ui.header("Reputation"))
-	for r in g.reputation.summary_lines():
-		ui.body.add_child(ui.lbl(r, 8, ui.C_DIM))
-	ui.body.add_child(ui.btn("Reputation and record (H)", func():
-		if ui.dip_ui != null:
-			ui.dip_ui.page = "rep"
-		ui.open("factions"), false, "Every faction's rank, what it unlocks, and your criminal record", 8))
-	ui.body.add_child(ui.wrap_lbl("Priority missions also need a ship you bought, Elite ones a medium hull or bigger. Combat ladder: clear the raider group on the marked rim; a few contracts on a rung open the next. Extraction: break the marked prize rock and bring its ore home; harder ones are guarded. Bounties: claim-jumpers camp on another planet's outer rim, often in another system; any kill counts, yours or your fleet's. Salvage and prospecting: fly to the site. The further you travel, the more it pays. Every 100 division rep also adds 2% to sale prices (max +10%). Friendly, Trusted and Honoured ranks post each faction's own job lines.", 8, ui.C_DIM, 640))
 
 # ------------------------------------------------------------- galaxy tab
 
