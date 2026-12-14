@@ -23,7 +23,7 @@ const APPS := [
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
-	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["research", "Research"],
+	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
 		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["standing", "Standing", "factions", [["factions", "Factions"], ["law", "Law"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
@@ -51,7 +51,7 @@ const FEATURES := {
 	# Corp
 	"fleet": "fleet", "vehicles": "fleet", "military": "military", "doctrines": "military",
 	"industry": "industry", "sectors": "industry", "bottleneck": "industry", "ore_line": "industry",
-	"research": "research", "colonies": "colonies", "base_plan": "base", "base": "base",
+	"plans": "plans", "schematics": "plans", "retrofits": "plans", "research": "plans", "colonies": "colonies", "base_plan": "base", "base": "base",
 	"crew": "crew", "companions": "crew", "hire": "crew", "haulers": "crew", "rentals": "crew",
 	"mining_wing": "crew", "wingmen": "crew", "dropship_crew": "crew", "turret_crew": "crew",
 	# Contracts
@@ -95,7 +95,7 @@ const ACTIONS := {
 	"wristlink": "@last", "win_map": "@map", "win_inventory": "inventory", "win_contracts": "c_all", "win_codex": "codex",
 	# old one-letter keys, kept as deep links for v0.28 (proposal 5.1)
 	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
-	"win_research": "research", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
+	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
 	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals", "win_racing": "racing",
 	"win_craft": "craft", "win_jobs": "jobs",
 	# actions in the same category that are not windows
@@ -107,7 +107,7 @@ const ACTIONS := {
 ## A kiosk is that page with its action buttons switched on (proposal 2.3).
 const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
-	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror", "career"], "decor_cat": ["Decor catalogue", "guide"],
+	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"], "suitshop": ["Suit outfitter", "inventory"],
 	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"], "arcade": ["Arcade", "records_note"],
 	# home base (stations/home_base.gd)

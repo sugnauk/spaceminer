@@ -1,7 +1,6 @@
 extends RefCounted
 ## Factions window pages for stage 4 (standing and treaties, land, trade
-## routes, foreign technology) and the foreign technology section of the
-## Research window. Everything here is a remote purchase: the same records
+## routes, foreign technology). Everything here is a remote purchase: the same records
 ## (stable keys in ftech.gd, diplomacy.gd and trade.gd) can later be shown at
 ## a physical shop counter.
 
@@ -190,7 +189,7 @@ func build_trade(body: VBoxContainer):
 func build_ftech(body: VBoxContainer):
 	var ft = g.ftech
 	body.add_child(ui.header("FOREIGN TECHNOLOGY  •  %d of %d integration slots used" % [ft.used_slots(), ft.slots()]))
-	body.add_child(ui.wrap_lbl("Each faction's technology does something no other faction's can. Buy it from the Clans or the Concord, reverse-engineer it with research points and that faction's goods (from trade routes and salvage; Vharr cores also turn up when you break rocks in Vharr space), or rebuild it from %d salvage fragments. Integrate what you acquire to switch it on: your corporation's modular design gives you two slots, plus one for every eight corporation technologies." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("Each faction's technology does something no other faction's can. Buy it from the Clans or the Concord, reverse-engineer it for credits and that faction's goods (from trade routes and salvage; Vharr cores also turn up when you break rocks in Vharr space), or rebuild it from %d salvage fragments. Integrate what you acquire to switch it on: your corporation's modular design gives you two slots, plus one for every four plans you own (schematics, retrofits and charters from the shops)." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
 	var gd: Array = []
 	for f in ft.GOODS:
 		gd.append("%d %s" % [ft.goods_of(f), ft.GOODS[f].name])
@@ -219,8 +218,8 @@ func build_ftech(body: VBoxContainer):
 				if fac != "vharr":
 					var bl: String = ft.buy_lock(key)
 					row.add_child(ui.btn("Buy " + g.fmt(ft.price(key)) + " CR", func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
-				var rl: String = ft.research_lock(key)
-				row.add_child(ui.btn("Research %d RP + %d %s" % [int(d.rp), int(d.goods), ft.GOODS[fac].short], func(): ft.research(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
+				var rl: String = ft.reverse_lock(key)
+				row.add_child(ui.btn("Reverse-engineer %s CR + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
 				if ft.fragments(key) > 0:
 					row.add_child(ui.lbl("salvage %d/%d" % [ft.fragments(key), ft.FRAGMENTS], 8, ui.C_GOLD))
 			col.add_child(row)

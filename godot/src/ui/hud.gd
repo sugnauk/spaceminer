@@ -680,7 +680,7 @@ func refresh_hud():
 	else:
 		_put(ui.hud_left, g.fmt(ui.shown_credits) + " CR")
 		ui.font_col(ui.hud_left, ui.C_GOLD)
-	_put(ui.hud_sub, str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP")
+	_put(ui.hud_sub, str(g.plans.owned_count()) + " plans")
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
 	var pl = g.pilot

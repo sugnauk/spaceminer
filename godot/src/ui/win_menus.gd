@@ -207,7 +207,7 @@ func confirm_reset():
 	v.custom_minimum_size = Vector2(420, 0)
 	ui.modal.add_child(v)
 	v.add_child(ui.lbl("RESET PROGRESS?", 16, ui.C_BAD))
-	v.add_child(ui.wrap_lbl("This permanently erases your save, including its backups, and starts a brand new game. Credits, ships, research, fleets, factions and colonies are all lost. Your settings and key bindings are kept.", 8, ui.C_TEXT, 400))
+	v.add_child(ui.wrap_lbl("This permanently erases your save, including its backups, and starts a brand new game. Credits, ships, plans, fleets, factions and colonies are all lost. Your settings and key bindings are kept.", 8, ui.C_TEXT, 400))
 	v.add_child(ui.spacer(4))
 	v.add_child(ui.wrap_lbl("Hold the button below for 3 seconds to confirm.", 8, ui.C_DIM, 400))
 	var bar := ProgressBar.new()
@@ -319,7 +319,7 @@ func show_offline(rep: Dictionary):
 	for i in rep.extracted:
 		total += int(rep.extracted[i])
 	var tiles := [["CREDITS", g.fmt(float(rep.credits)) + " CR", ui.C_GOLD], ["ORE MINED", g.fmt(float(total)), ui.C_ACC],
-		["BATCHES", str(int(rep.processed)), ui.C_CYAN], ["RESEARCH", str(int(rep.rp)) + " RP", ui.C_GOOD]]
+		["BATCHES", str(int(rep.processed)), ui.C_CYAN]]
 	var grid := GridContainer.new()
 	grid.columns = 4 if tiles.size() == 4 else mini(tiles.size(), 3)
 	grid.add_theme_constant_override("h_separation", 6)

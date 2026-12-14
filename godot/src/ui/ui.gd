@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Interface: pixel theme, HUD, notifications, discovery banner, minimap,
-## command windows (upgrades, shipyard, fleet, industry, research, market &
+## command windows (upgrades, shipyard, fleet, industry, plans, market &
 ## contracts, galaxy, settings, achievements), pause menu and reports.
 
 const SYMBOLS_FONT := preload("res://assets/fonts/GALSymbols-Bold.ttf")
@@ -738,7 +738,7 @@ func build_page(t: String):
 		"shipyard": build_shipyard()
 		"fleet": build_fleet_tab()
 		"industry": build_industry()
-		"research": build_research()
+		"plans": build_plans()
 		"market": build_market()
 		"jobs": build_jobs()
 		"galaxy", "system": build_galaxy()
@@ -808,8 +808,8 @@ func build_military():
 func check_btn(text: String, on: bool, cb: Callable) -> Button:
 	return w_industry.check_btn(text, on, cb)
 
-func build_research():
-	return w_industry.build_research()
+func build_plans():
+	return w_industry.build_plans()
 
 func build_market():
 	return w_industry.build_market()

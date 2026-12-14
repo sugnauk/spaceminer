@@ -139,7 +139,13 @@ func advice() -> Array:
 	if not have.has("refinery") and g.industry.can_build("refinery"):
 		add.call("modules", "Refinery", "A drop-off in the belt: shorter trips, better sale prices.", float(g.db.struct_by_key.refinery.cost), 1.2)
 	if not have.has("lab") and g.industry.can_build("lab"):
-		add.call("modules", "Research laboratory", "Research unlocks better gear, hulls and recipes.", float(g.db.struct_by_key.lab.cost), 0.9)
+		add.call("modules", "Assay laboratory", "Assay fees pile up in your station account while it has power.", float(g.db.struct_by_key.lab.cost), 0.9)
+	# the next schematic for your plants, when this shop sells one
+	for k in ["refining", "steel", "electronics", "advanced_mfg"]:
+		if not g.plans.has(k):
+			if g.plans.lock(k) == "":
+				add.call("modules", str(g.plans.def(k).name), str(g.plans.def(k).desc), g.plans.price(k), 1.0)
+			break
 	# a few drones early
 	if g.progress.units_total() < 4:
 		add.call("fleet", "Mining drone", "Drones mine while you fly; a few early pay for themselves.", float(g.unit_cost(0)), 1.1)

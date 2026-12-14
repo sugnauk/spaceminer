@@ -105,13 +105,13 @@ func compute():
 	s.pulse_rate = 0.12
 	var r := E("reactor")
 	s.reactor = float(r.output) * float(h.energy) * (1.0 + g.fmod("reactor"))
-	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_tech("capacitors") else 1.0)
+	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_plan("capacitors") else 1.0)
 	s.reactor_heat = float(r.get("heat", 0))
 	var c := E("cooling")
 	var cool_env := float(envd.get("cool", 1.0))
 	if envd.has("heat") and E("aux").has("frost"):
 		cool_env *= 1.15
-	s.cool = float(c.cool) * float(h.cool) * (1.2 if g.has_tech("thermal_reg") else 1.0) * cool_env
+	s.cool = float(c.cool) * float(h.cool) * (1.2 if g.has_plan("thermal_reg") else 1.0) * cool_env
 	s.heat_cap = float(c.buffer)
 	s.recycle = float(c.get("recycle", 0.0))
 	var t := E("tractor")

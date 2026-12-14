@@ -1,6 +1,6 @@
 extends RefCounted
 ## Corporate stock, delivery and selling, orbital structures, power grids,
-## processing chains, research labs and megastructure construction.
+## processing chains, assay labs and megastructure construction.
 
 var g
 var needed := {}        # resource index -> true while something consumes it
@@ -345,7 +345,7 @@ func missing_text(credits: float, mats: Dictionary) -> String:
 
 func can_build(key: String) -> bool:
 	var b: Dictionary = g.db.struct_by_key[key]
-	return not b.has("research") or g.has_tech(b.research)
+	return true
 
 func build(key: String, wi: int) -> bool:
 	var b: Dictionary = g.db.struct_by_key[key]
@@ -389,7 +389,7 @@ func place(w: Dictionary, b: Dictionary, wi: int) -> Vector2:
 func available_recipes(building: String) -> Array:
 	var out: Array = []
 	for r in g.db.data.RECIPES:
-		if r.building == building and (not r.has("research") or g.has_tech(r.research)):
+		if r.building == building and (not r.has("plan") or g.has_plan(r.plan)):
 			out.append(r)
 	return out
 
@@ -470,7 +470,6 @@ func step(dt: float):
 		needed_t = 1.0
 		refresh_needed()
 	var complex := 2.0 if g.mega_done("refinery_complex") else 1.0
-	g.S.rp = float(g.S.rp) + 0.1 * dt
 	for wi in range(g.S.worlds.size()):
 		var w: Dictionary = g.S.worlds[wi]
 		if w.structures.is_empty():
@@ -479,8 +478,12 @@ func step(dt: float):
 		for b in w.structures:
 			match b.key:
 				"lab":
-					g.S.rp = float(g.S.rp) + 1.2 * ratio * dt * (1.0 + g.fmod("rp"))
-					b.status = "researching" if ratio > 0 else "no power"
+					# v0.66: assay fees wait in the station account (accounts.gd):
+					# collected in person, capped, nothing while you're away
+					if not g.saver.running_offline:
+						var lr: float = float(g.db.struct_by_key.lab.get("cr", 6.0)) * ratio * (1.0 + g.fmod("lab"))
+						g.accounts.deposit(wi, "assay", lr * dt, lr * float(w.structures.filter(func(x): return x.key == "lab").size()))
+					b.status = "working" if ratio > 0 else "no power"
 				"refinery", "factory":
 					process(b, wi, dt * ratio * complex, ratio)
 	for wi in flow:
@@ -549,7 +552,7 @@ func mega_state(key: String) -> Dictionary:
 
 func mega_start(key: String, wi: int) -> bool:
 	var def: Dictionary = g.db.mega_by_key[key]
-	if g.S.mega.has(key) or not g.has_tech(def.research):
+	if g.S.mega.has(key) or not g.has_plan(def.plan):
 		return false
 	g.S.mega[key] = {"planet": wi, "stage": 0, "progress": 0.0, "funded": false}
 	g.notify("Megastructure site surveyed: " + def.name, Color("#ffd27a"))

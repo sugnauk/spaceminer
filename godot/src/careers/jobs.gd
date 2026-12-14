@@ -302,7 +302,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.wait = 0.0
 			o.guards = tier
 			reward.credits = g.pay.job_pay(tier, MINUTES.extract * travel_mult(wi))
-			reward.rp = round(12.0 * (rk + 1.0) * tm)
 			o.text = "Extract %d %s from a prize rock%s" % [int(o.n), g.db.res(t).name, at] + (" (claim-jumpers guard it)" if tier > 0 else "")
 		"jumpers":
 			var cls: String = JUMPER_CLASS[tier]
@@ -313,7 +312,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.ship_id = -1
 			o.wait = 0.0
 			reward.credits = g.pay.job_pay(tier, MINUTES.jumpers * travel_mult(wi))
-			reward.rp = round(10.0 * (rk + 1.0) * tm)
 			var gang := (" + %d escort%s" % [int(o.escorts), "" if int(o.escorts) == 1 else "s"]) if int(o.escorts) > 0 else ""
 			o.text = "Bounty: %s's claim-jumpers have set up on the outer rim of %s (%s%s)" % [o.target, place(wi), g.combat.cls(cls).name, gang]
 		"salvage":
@@ -322,7 +320,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.time = SALVAGE_TIME[tier]
 			o.hull = ["survey skiff", "ore barge", "mining tender", "rock hauler", "drill rig"][randi() % 5]
 			reward.credits = g.pay.job_pay(tier, MINUTES.salvage * travel_mult(wi))
-			reward.rp = round(8.0 * (rk + 1.0) * tm)
 			var comp := [32, 34, 33, 36, 37, 38]
 			var part := int(comp[mini(comp.size() - 1, top / 3 + tier)])
 			reward.items = merge_items(reward.items, {str(part): 2 + tier * 2 + top / 2})
@@ -340,7 +337,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.poi = int(pick[1].id)
 			o.site = pick[1].p
 			reward.credits = g.pay.job_pay(tier, MINUTES.prospect * travel_mult(wi))
-			reward.rp = round(15.0 * (g.db.rank(wi) + 1.0) * tm)
 			o.text = "Prospect a %s%s" % [str(g.discoveries.KINDS[pick[1].kind].name).to_lower(), (" at " + place(wi)) if wi != cur else ""]
 		"convoy":
 			var n: int = CONVOY_SHIPS[tier]
@@ -353,7 +349,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.spawned = false
 			o.cargo = CONVOY_CARGO[randi() % CONVOY_CARGO.size()]
 			reward.credits = g.pay.job_pay(tier, MINUTES.convoy * travel_mult(wi))
-			reward.rp = round(12.0 * (rk + 1.0) * tm)
 			o.text = "Escort a %d-ship convoy of %s across %s (%d must get through)" % [n, o.cargo, place(wi), int(o.need)]
 		"blockade":
 			o.site = rim_pos(wi)
@@ -362,7 +357,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.spawned = false
 			o.spotted = false
 			reward.credits = g.pay.tidy(g.pay.job_pay(tier, MINUTES.blockade * travel_mult(wi)) * BLOCKADE_RISK)
-			reward.rp = round(14.0 * (rk + 1.0) * tm)
 			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "Clan", place(wi)]
 		_:
 			return false

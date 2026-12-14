@@ -66,7 +66,7 @@ func run():
 		g.get_tree().quit(0 if failures.is_empty() else 1)
 		return
 	var suites := [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
-		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression,
+		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression, test_plans,
 		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_racing, test_goals, test_loops, test_stress, test_perf, test_no_pixel_art, test_autoplay]
 	if "--diplo" in OS.get_cmdline_user_args():
 		suites = []      # dev: only the stage 4 suites
@@ -193,9 +193,18 @@ func test_content():
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true
 	ok(rar.size() == 6, "six rarity tiers in use")
-	for t in d.TECH:
-		for q in t.req:
-			ok(g.db.tech_by_key.has(q), "tech %s prerequisite %s exists" % [t.key, q])
+	ok(not d.has("TECH"), "the research tree is gone (v0.66)")
+	for p in d.PLANS:
+		ok(p.has("unique") or (int(p.price) > 0 and str(p.sold) in ["", "capital", "rust", "concord", "traders", "vharr"]), "plan %s is sold somewhere at a price" % p.key)
+	for slot in d.EQUIPMENT:
+		for e in d.EQUIPMENT[slot]:
+			ok(not e.has("research") and (not e.has("plan") or g.plans.by_key.has(str(e.plan))), "%s needs no research" % e.name)
+	for r in d.RECIPES:
+		ok(not r.has("plan") or g.plans.by_key.has(str(r.plan)), "recipe %s schematic exists" % r.key)
+	for c in d.CRAFT:
+		ok(not c.has("research") and (not c.has("plan") or g.plans.by_key.has(str(c.plan))), "craft %s schematic exists" % c.key)
+	for m in d.MEGA:
+		ok(g.plans.by_key.has(str(m.plan)), "megastructure %s has a charter" % m.key)
 	# legacy indices stay stable for old saves
 	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
 
@@ -483,7 +492,7 @@ func test_fuel():
 	for k in range(g.db.data.UNITS.size()):
 		if str(g.db.unit(k).key) == "tanker":
 			tk = k
-	ok(tk >= 0 and str(g.db.unit(tk).get("research", "")) == "refuel", "the refuelling drone is unlocked by research")
+	ok(tk >= 0 and str(g.db.unit(tk).get("sold", "")) == "traders", "the refuelling drone is sold in Free Port systems")
 	var u: Dictionary = g.fleet.new_unit(tk, Vector2(650, 0))
 	w.units.append(u)
 	S.player = Vector2(700, 0)
@@ -718,7 +727,7 @@ func test_intake():
 
 func test_processing():
 	g.S.credits = 1e9
-	g.S.research["refining"] = true
+	g.S.plans["refining"] = true
 	ok(g.industry.build("refinery", 0), "refinery built")
 	var b: Dictionary = g.world().structures[-1]
 	ok(b.p.length() > 0.0, "structure placed in the world")
@@ -1602,9 +1611,10 @@ func test_colonies():
 	ok(co.cost_mult(1) < 1.0, "a mining colony makes claims cheaper")
 	co.colony(1).template = "research"
 	co.colony(1).pop = 2000.0
-	var rp0 := float(g.S.rp)
+	var rp0 := float(g.S.credits)
+	var acct0: float = g.accounts.held(1)
 	co.step(1, 10.0)
-	ok(float(g.S.rp) > rp0, "a research colony adds research")
+	ok(float(g.S.credits) == rp0 and g.accounts.held(1) > acct0, "a research colony's patent fees wait in the station account")
 	co.colony(1).template = "logistics"
 	ok(co.demand_mult() < 1.0, "a logistics hub cuts every colony's goods needs")
 	co.colony(1).template = "commercial"
@@ -1679,8 +1689,8 @@ func test_endgame():
 	ok(eg.won("diplomacy"), "diplomatic victory is won")
 	eg.check_victory()
 	ok(eg.state().victories.size() == 1, "a victory is only won once, and play continues")
-	for t in g.db.data.TECH:
-		g.S.research[t.key] = true
+	for t in g.db.data.PLANS:
+		g.S.plans[t.key] = true
 	for k in g.combat.TECH:
 		g.combat.navy().tech[k] = true
 	if g.ftech != null:
@@ -1717,12 +1727,12 @@ func test_endgame():
 	ok(eg.relic(0).is_empty(), "no relic sites on the first planets")
 	var r: Dictionary = eg.relic(vp)
 	ok(not r.is_empty(), "a relic site on a later planet")
-	var rp := float(g.S.rp)
+	var rp := float(g.S.credits)
 	eg.step_relic(vp, 5.0, Vector2(99999, 99999))
 	ok(float(r.prog) == 0.0, "excavation needs your ship at the site")
 	for i in range(25):
 		eg.step_relic(vp, 1.0, eg.relic_pos(vp))
-	ok(r.done and float(g.S.rp) > rp, "holding position excavates the relic for research")
+	ok(r.done and float(g.S.credits) > rp, "holding position excavates the relic for credits")
 	# save
 	var path := "user://test_end.save"
 	g.saver.save(path)
@@ -1984,7 +1994,8 @@ func test_save():
 	ok(m.worlds.size() == g.db.planets.size(), "migration adds new worlds")
 	ok(m.stock.size() == g.db.res_count and int(m.stock[13]) == 14, "stock padded, legacy values kept")
 	ok(m.equipment.has("tractor") and m.equipment.has("scanner") and not m.equipment.has("utility"), "utility slot split")
-	ok(float(m.credits) == 500.0 and int(m.hull_id) == 1 and int(m.upgrades.laser) == 2, "legacy progress preserved")
+	ok(float(m.credits) == 500.0 + 300.0 * 5.0 and int(m.hull_id) == 1 and int(m.upgrades.laser) == 2, "legacy progress preserved, research refunded")
+	ok(not m.has("research") and not m.has("rp") and m.plans.is_empty(), "legacy research becomes plans and credits")
 	var lw: Dictionary = m.worlds[0]
 	var lcl := 1.0 - float(g.rocks.remaining(lw)) / float(lw.initial)
 	ok(m.worlds[0].units[0].has("uid") and lw.ore.size() == 1 and int(lw.ore[0].n) == 3, "legacy units and loose ore kept")
@@ -2033,6 +2044,86 @@ func test_offline():
 
 # ------------------------------------------------------------ progression
 
+## v0.66: research is gone; gear and plans are shop stock, sold in some
+## places only, and older saves carry their research over.
+func test_plans():
+	var pl = g.plans
+	g.S.credits = 1e7
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 999
+	var gx = g.galaxy
+	# find a capital, a Rustbanner system and a plain frontier station
+	var cap_si := -1
+	var rust_si := -1
+	var plain_si := -1
+	for si in range(gx.count()):
+		var cu: Dictionary = gx.culture(si)
+		if cap_si < 0 and bool(cu.capital):
+			cap_si = si
+		if rust_si < 0 and str(cu.key) == "rust":
+			rust_si = si
+		if plain_si < 0 and not bool(cu.capital) and str(cu.key) == "frontier":
+			plain_si = si
+	ok(cap_si >= 0 and rust_si >= 0, "the galaxy has capitals and Rustbanner space")
+	var at := func(si: int):
+		for pi in range(g.db.planets.size()):
+			if g.db.system_of(pi) == si:
+				g.S.current = pi
+				return
+	at.call(cap_si)
+	ok(pl.sold_here("") and pl.sold_here("capital"), "a capital sells the basics and the broad range")
+	ok(pl.lock("electronics") == "", "capital schematics are on sale in a capital")
+	ok(pl.buy("electronics") and pl.has("electronics") and pl.lock("electronics") == "Owned", "buying a schematic keeps it")
+	ok(pl.lock("graviton").begins_with("Found"), "unique plans are never sold")
+	var items = preload("res://src/stations/shop_items.gd").new(g)
+	var cat: Array = items.catalogue("gear")
+	ok(cat.size() > 6, "a capital's gear catalogue carries more than six lines (%d)" % cat.size())
+	ok(items.stock("gear")[0].kind == "catalogue", "the gear shop opens with its catalogue terminal")
+	var ov := -1
+	for i in range(g.db.data.EQUIPMENT.tractor.size()):
+		if str(g.db.eq("tractor", i).get("sold", "")) == "rust":
+			ov = i
+	ok(ov >= 0 and g.equip_lock("tractor", ov) == "Sold in Rustbanner space", "Rustbanner lines are locked outside their space")
+	at.call(rust_si)
+	ok(g.equip_lock("tractor", ov) == "", "and on sale in it")
+	var spec: Array = items.specialities("gear") + items.specialities("systems") + items.specialities("fleet")
+	ok(spec.any(func(it): return str(it.kind) == "equipment" and str(it.key) == "tractor" and int(it.i) == ov), "Rustbanner shops feature their own lines")
+	ok(g.equip("tractor", ov) and g.S.owned.tractor.has(ov), "a specialist line can be bought there")
+	at.call(cap_si)
+	ok(g.equip_lock("tractor", ov) == "", "gear you own can be fitted anywhere")
+	if plain_si >= 0:
+		at.call(plain_si)
+		ok(not pl.sold_here("capital") and pl.lock("advanced_mfg").begins_with("Sold in"), "an ordinary station keeps to the basics")
+	# retrofits act at once
+	var cap0: float = g.ship.st.capacitor
+	at.call(cap_si)
+	ok(pl.buy("capacitors") and g.ship.st.capacitor > cap0, "the capacitor retrofit raises the capacitor")
+	# a unique blueprint grants its plan
+	pl.found_unique("chrono")
+	ok(pl.has("chrono"), "a unique blueprint grants its plan")
+	# older saves: plans kept, the rest refunded, points refunded
+	var old := {"credits": 100.0, "rp": 200.0, "blueprints": 2, "uniques": {"seed": true},
+		"research": {"steel": true, "heavy_laser": true, "hulls3": true, "graviton": false}}
+	var back: float = pl.migrate(old)
+	ok(old.plans.has("steel") and old.plans.has("seed_swarm") and not old.plans.has("heavy_laser"), "researched schematics and found blueprints become plans")
+	ok(is_equal_approx(back, (160.0 + 420.0 + 200.0) * 5.0 + 2.0 * 1500.0) and is_equal_approx(float(old.credits), 100.0 + back), "the rest comes back as credits (%s)" % back)
+	ok(not old.has("research") and not old.has("rp") and not old.has("blueprints"), "research fields are cleared")
+	ok(is_equal_approx(pl.migrate(old), 0.0), "migrating twice refunds nothing more")
+	g.S.current = 0
+	# the assay lab pays into the station account, never straight to you
+	g.industry.build("power", 0)
+	g.industry.build("lab", 0)
+	var c0 := float(g.S.credits)
+	var a0 := float(g.accounts.account(0).get("assay", 0.0))
+	g.industry.step(1.0)
+	ok(float(g.S.credits) == c0 and float(g.accounts.account(0).get("assay", 0.0)) > a0, "assay fees wait in the station account")
+	for k in range(60):
+		g.industry.step(60.0)
+	ok(float(g.accounts.account(0).get("assay", 0.0)) <= 6.0 * 1.25 * 600.0 + 1.0, "the account holds about ten minutes of fees")
+	g.accounts.account(0).assay = 0.0
+	g.saver.offline(3600.0)
+	ok(float(g.accounts.account(0).get("assay", 0.0)) == 0.0, "no assay fees build up while you are away")
+
 func test_progression():
 	g.S.credits = 1e7
 	ok(g.buy_upgrade("laser"), "upgrade purchase")
@@ -2040,11 +2131,8 @@ func test_progression():
 	ok(g.buy_unit(0), "drone purchase")
 	ok(g.world().units.size() == 1, "drone in world")
 	var d0: float = g.ship.st.dmg
-	g.S.rp = 1e6
-	g.S.blueprints = 100
-	var t: Dictionary = g.db.tech_by_key["laser_focus"] if g.db.tech_by_key.has("laser_focus") else g.db.data.TECH[0]
-	ok(g.progress.research(t.key), "research works")
-	ok(g.has_tech(t.key), "tech recorded")
+	ok(g.plans.buy("refining"), "plan purchase")
+	ok(g.has_plan("refining"), "plan recorded")
 	# equipment with materials
 	var eqi := 1
 	ok(g.equip_lock("engine", eqi) == "" or true, "equip lock query")
@@ -2055,8 +2143,6 @@ func test_progression():
 	ok(int(g.S.equipment.cargo) == 2, "equipment fitted")
 	# hull with requirements met
 	g.S.unlocked = 30
-	for k in g.db.tech_by_key:
-		g.S.research[k] = true
 	ok(g.select_hull(9), "hull purchase")
 	ok(int(g.S.hull_id) == 9, "hull active")
 	ok(float(g.ship.st.dmg) != d0, "hull changes stats")
@@ -2161,7 +2247,9 @@ func test_autoplay():
 	while t < 1500.0:
 		t += dt
 		var st: Dictionary = g.ship.st
-		var full: bool = g.total(g.S.cargo) >= int(st.cap)
+		# like a player, head home to unload and refuel when the hold is
+		# full or the tank runs low (a bigger hold means longer runs)
+		var full: bool = g.total(g.S.cargo) >= int(st.cap) or float(g.S.fuel) < float(st.fuel_cap) * 0.3
 		var target: Vector2
 		var loose: Dictionary = g.rocks.nearest(0, g.S.player, 600.0, func(o): return not skip.any(func(x): return is_same(x, o)), true)
 		if full:

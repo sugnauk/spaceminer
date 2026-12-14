@@ -30,7 +30,7 @@ const ARCH_INFO := {
 	"industrial": {"label": "Industrial system", "desc": "Dense, metal-rich belts around several worlds. Slow to clear and worth a lot of steel."},
 	"junction": {"label": "Trade junction", "desc": "Many jump lanes meet here, so traffic and prices are high. Worth holding for its position alone."},
 	"chokepoint": {"label": "Jump-lane chokepoint", "desc": "The only lane between two regions passes through here. Defenders fight at an advantage."},
-	"relic": {"label": "Ancient relic system", "desc": "Anomalous worlds seeded with relics and exotic matter. Research flows from every rock."},
+	"relic": {"label": "Ancient relic system", "desc": "Anomalous worlds seeded with relics and exotic matter. Rare cores turn up more often here."},
 	"stronghold": {"label": "Hostile stronghold", "desc": "A faction capital, heavily garrisoned. It cannot be taken, only contained."},
 	"frontier": {"label": "Isolated frontier", "desc": "A dead end far from any market. Rare minerals, nobody to share them with."},
 	"commercial": {"label": "Neutral commercial capital", "desc": "A free port that no faction may claim. Better prices and busy trade lanes."},

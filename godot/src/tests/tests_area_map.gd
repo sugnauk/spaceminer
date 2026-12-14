@@ -126,6 +126,7 @@ func test_derelict_fog():
 	var am = g.area_map
 	var gm: Dictionary = g.ground.make_offer(false)
 	gm.wi = int(g.S.current)
+	gm.erase("site_key")     # a landing-site contract is reached by landing, not boarding
 	g.ground.st().active = gm
 	g.ground.board()
 	var room = g.scenes.mode_node

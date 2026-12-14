@@ -345,13 +345,13 @@ func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags 
 		var mult := 1.0 if flags & 1 else 0.3
 		if flags & 2:
 			mult *= 2.0
-		if g.has_tech("resonance"):
+		if g.has_plan("resonance"):
 			mult *= 2.0
 		amt *= mult * (1.0 + g.fmod("formation_dmg"))
 	r.hp = float(r.hp) - amt
 	r["hit"] = 0.12
 	var a0 := float(r.get("a0", r.amount))
-	var ratio := 0.5 if g.has_tech("fracture") else 0.35
+	var ratio := 0.5 if g.has_plan("fracture") else 0.35
 	r.chip = float(r.get("chip", 0.0)) + amt / maxf(1.0, float(r.max)) * a0 * ratio
 	var batch := maxf(1.0, ceilf(a0 / 10.0))
 	var w: Dictionary = g.S.worlds[wi]
@@ -442,7 +442,7 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 		nfrag = 2 + (1 if size >= 34.0 else 0)
 		if g.db.planets[int(w.planet)].env.has("shatter"):
 			nfrag += 1
-		if by_player and g.has_tech("resonance"):
+		if by_player and g.has_plan("resonance"):
 			nfrag += 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = randi()  # from the global sequence, so seeded test runs repeat

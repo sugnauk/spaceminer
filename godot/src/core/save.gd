@@ -21,6 +21,8 @@ const OFFLINE_CAP := 2.0 * 3600.0
 var offline_report := {}
 const OFFLINE_MINING := false   # v0.23: no passive drone income
 
+var running_offline := false     # v0.66: offline() is running (assay fees skip it)
+
 func _init(game):
 	g = game
 
@@ -252,6 +254,9 @@ func migrate(s: Dictionary) -> Dictionary:
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
 		s.fleets = fresh.fleets
+	# v0.66: research is gone; researched technology becomes plans, the rest
+	# is refunded as credits (src/progression/plans.gd)
+	g.plans.migrate(s)
 	# the rework's own stores (law, universe, careers...) convert themselves,
 	# each in its own step, in a fixed order (src/core/stores.gd)
 	g.stores.migrate(s, v)
@@ -460,12 +465,17 @@ func pad_str(a, n: int) -> Array:
 ## (OFFLINE_MINING) and passive income doesn't pay (accounts.gd), so credits
 ## only change through refined overflow sold from your own stock.
 func offline(elapsed: float) -> Dictionary:
+	running_offline = true
+	var rep := _offline(elapsed)
+	running_offline = false
+	return rep
+
+func _offline(elapsed: float) -> Dictionary:
 	var t := minf(elapsed, OFFLINE_CAP)
-	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "rp": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
+	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
 	if t < 60.0:
 		return {}
 	var credits0 := float(g.S.credits)
-	var rp0 := float(g.S.rp)
 	var made0 := int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0))
 	# mined belts slowly grow back while away (every generated ring)
 	rep.regrown = 0
@@ -509,7 +519,6 @@ func offline(elapsed: float) -> Dictionary:
 	# the factions' galaxy-level strategy, in coarse steps (never touches yours)
 	rep.galaxy = g.gsim.offline(t)
 	rep.credits = float(g.S.credits) - credits0
-	rep.rp = float(g.S.rp) - rp0
 	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0
 	return rep
 
