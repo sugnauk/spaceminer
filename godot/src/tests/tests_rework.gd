@@ -3491,8 +3491,8 @@ func test_audio_mix():
 
 # ------------------------------------------------------- travel events (v0.26)
 
-## Combat ladder (issue #91): the board points a new pilot at rung 1, a few
-## contracts on a rung open the next, the upper rungs want better ships.
+## Combat ladder (issue #91): the board points a new pilot at rung 1, and
+## the upper rungs want better ships (v0.71: no contract count gates a rung).
 func test_combat_ladder():
 	var L = g.ladder
 	var J = g.jobs
@@ -3504,7 +3504,7 @@ func test_combat_ladder():
 	ok(L.start_hint() != "", "ladder: the board tells a new pilot to start there")
 	var cr: float = float(first.get("reward", {}).get("credits", 0.0))
 	ok(cr >= 2000.0 and cr <= 4000.0, "ladder: a basic combat contract pays 2-4k (%d)" % int(cr))
-	ok(not L.unlocked(1) and L.lock_text(1).contains("Drone sweep"), "ladder: Wing patrol starts locked")
+	ok(L.unlocked(1), "ladder: Wing patrol is open from the start (rungs are gated by ship only)")
 	# the guided start's entry point
 	var o: Dictionary = J.offer_first_combat()
 	ok(not o.is_empty() and g.S.contracts.active.has(o) and int(o.planet) == int(g.S.current), "ladder: offer_first_combat takes a rung-1 contract here")
@@ -3524,7 +3524,7 @@ func test_combat_ladder():
 		g.economy.accept(int(o2.id))
 		for x in J.group(o2):
 			g.combat.destroy(int(o2.planet), x)
-	ok(L.done(0) == 3 and L.unlocked(1), "ladder: three Drone sweeps open Wing patrol")
+	ok(L.done(0) == 3, "ladder: every finished Drone sweep counts on its rung")
 	# a group contract needs the whole group gone
 	var w2: Dictionary = L.make_offer(1, int(g.S.current))
 	g.S.contracts.offers.append(w2)
@@ -3536,7 +3536,6 @@ func test_combat_ladder():
 	g.combat.destroy(int(w2.planet), J.group(w2)[0])
 	ok(not g.S.contracts.active.has(w2) and L.done(1) == 1, "ladder: the last raider down completes it")
 	# upper rungs: contracts and ships
-	L.st().done[1] = 3
 	ok(not L.unlocked(2) and L.lock_text(2).contains("bought"), "ladder: Gunship escort needs a ship you bought")
 	var hounds := -1
 	var mid := -1
@@ -3551,10 +3550,8 @@ func test_combat_ladder():
 			large = i
 	g.S.hull_owned.append(hounds)
 	ok(L.unlocked(2) and L.top() == 2, "ladder: a bought fighter opens Gunship escort")
-	L.st().done[2] = 4
 	ok(not L.unlocked(3), "ladder: Corvette strike needs a medium hull")
 	g.S.hull_owned.append(mid)
-	L.st().done[3] = 4
 	ok(L.unlocked(3) and not L.unlocked(4), "ladder: a medium hull opens Corvette strike; the Warlord hunt needs a large hull")
 	var strike: Dictionary = L.make_offer(3)
 	var sp := float(strike.reward.credits)

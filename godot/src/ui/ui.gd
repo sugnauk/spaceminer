@@ -732,7 +732,6 @@ func build_page(t: String):
 		"industry": build_industry()
 		"plans": build_plans()
 		"market": build_market()
-		"jobs": build_jobs()
 		"galaxy", "system": build_galaxy()
 		"factions": build_factions()
 		"military": build_military()
@@ -805,16 +804,12 @@ func build_plans():
 func build_market():
 	return w_industry.build_market()
 
-var jobs_filter := "all"
-
 func job_reward_text(o: Dictionary, rep := false) -> String:
 	return w_industry.job_reward_text(o, rep)
 
 func job_chip(o: Dictionary) -> Label:
 	return w_industry.job_chip(o)
 
-func build_jobs():
-	return w_industry.build_jobs()
 var gmap := {}
 
 func build_galaxy():

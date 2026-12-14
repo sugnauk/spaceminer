@@ -19,7 +19,7 @@ extends RefCounted
 const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
-		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"], ["jobs", "Space board"]]],
+		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
@@ -27,7 +27,7 @@ const APPS := [
 		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["standing", "Standing", "factions", [["factions", "Factions"], ["law", "Law"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
-	["craft", "Craft", "craft", [["craft", "Recipes"], ["refine", "Refine"], ["craft_goals", "Goals"], ["craft_bench", "Bench"]]],
+	["craft", "Craft", "craft", [["craft", "Recipes"], ["refine", "Refine"], ["craft_bench", "Bench"]]],
 	["records", "Records", "records", [["career", "Pilot record"], ["codex", "Codex"], ["achievements", "Achievements"]]],
 ]
 
@@ -55,7 +55,7 @@ const FEATURES := {
 	"crew": "crew", "companions": "crew", "hire": "crew", "haulers": "crew", "rentals": "crew",
 	"mining_wing": "crew", "wingmen": "crew", "dropship_crew": "crew", "turret_crew": "crew",
 	# Contracts
-	"contracts": "c_all", "missions": "c_all", "jobs": "jobs", "combat_ladder": "jobs", "mission_board": "jobs",
+	"contracts": "c_all", "missions": "c_all", "jobs": "c_combat", "combat_ladder": "c_combat", "mission_board": "c_all",
 	"active_contracts": "c_active", "merc_board": "c_combat", "bounties": "c_combat",
 	"cargo_contracts": "c_cargo", "mining_contracts": "c_cargo", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
 	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
@@ -76,7 +76,7 @@ const FEATURES := {
 	"landing": "landing", "site_map": "landing", "landing_sites": "landing",
 	# Craft
 	"craft": "craft", "crafting": "craft", "recipes": "craft", "blueprints": "craft", "refine": "refine",
-	"crafting_grid": "refine", "craft_goals": "craft_goals", "goal_tree": "craft_goals",
+	"crafting_grid": "refine", "craft_goals": "goals", "goal_tree": "goals",
 	"craft_queue": "craft_bench", "craft_bench": "craft_bench", "nearest_bench": "craft_bench",
 	# Home
 	"home": "home", "corp_level": "home", "alerts": "home", "away_report": "home",
@@ -92,7 +92,7 @@ const ALIASES := {"command": "@last", "wristlink": "@last", "menu": "@pause",
 	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
 	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
 	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
-	"win_craft": "craft", "win_jobs": "jobs"}
+	"win_craft": "craft", "win_jobs": "c_combat"}
 
 ## Hotkey actions (controls.gd) and what they open. Every action in the
 ## "Menus and windows" category must be here (the reachability test checks).

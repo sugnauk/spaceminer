@@ -131,14 +131,12 @@ func check_achievements():
 	if n >= 1: unlock_achievement("first_drone")
 	if n >= 25: unlock_achievement("fleet25")
 	if n >= 100: unlock_achievement("fleet100")
-	if n >= 300: unlock_achievement("fleet300")
 	if int(g.S.stats.get("rocks", 0)) >= 1: unlock_achievement("first_rock")
 	if int(g.S.stats.get("sold", 0)) + int(g.S.stats.get("delivered", 0)) >= 1: unlock_achievement("first_sale")
 	if int(g.S.stats.get("refined", 0)) >= 1: unlock_achievement("refine")
 	if int(g.S.stats.get("manufactured", 0)) >= 1: unlock_achievement("component")
 	if float(g.S.earned) >= 1e6: unlock_achievement("million")
 	if float(g.S.earned) >= 1e9: unlock_achievement("billion")
-	if int(g.S.stats.get("transferred", 0)) >= 1000: unlock_achievement("logistics")
 	for h in g.S.hull_owned:
 		if int(g.db.hull(int(h)).tier) >= 5:
 			unlock_achievement("tier5")

@@ -26,7 +26,7 @@ func build(body: VBoxContainer):
 	var lvl: Label = ui.lbl("CORP LV %d" % int(cl.level), 16, ui.C_CYAN)
 	ui.add_live(lvl, func(): return "CORP LV %d" % int(goals.corp_level().level))
 	body.add_child(ui.hbox([lvl, lv, lvt]))
-	body.add_child(ui.header("Craft & goals"))
+	body.add_child(ui.header("Goals"))
 	var keys: Array = goals.candidates()
 	var cur: String = goals.current_key()
 	if pick == "" or not keys.has(pick):

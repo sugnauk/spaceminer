@@ -37,7 +37,6 @@ func build(page: String, body: VBoxContainer):
 		"ships": build_ships(body)
 		"craft": build_recipes(body)
 		"refine": build_refine(body)
-		"craft_goals": g.goals_ui.build(body)
 		"craft_bench": build_bench(body)
 		_:
 			body.add_child(ui.lbl("Nothing here yet.", 8, Style.DIM))

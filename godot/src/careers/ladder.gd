@@ -2,10 +2,11 @@ extends RefCounted
 ## Combat ladder (v0.26, issue #91): the combat-first way into the game.
 ##
 ## Five rungs of security contracts from the Kepler Mining Authority, posted
-## in the Contracts app (Combat tab) above everything else. Since v0.65
-## the five rungs line up with the five mission tiers (tiers.gd), Easy to Elite. A new pilot is pointed at
-## rung 1 first; finishing NEED contracts on a rung opens the next one, and
-## the upper rungs also want a better ship (HULL: the progression rank from
+## in the Contracts app (Combat tab) above everything else. The five rungs
+## are the five mission tiers (tiers.gd), Easy to Elite. v0.71: a rung opens
+## as soon as you fly the ship its tier expects; there is no count of
+## contracts to finish first. A new pilot is pointed at rung 1, and the
+## upper rungs want a better ship (HULL: the progression rank from
 ## payscale.gd, 1 = any bought ship, 2 = a medium hull, 3 = a large hull).
 ##   1 Drone sweep      a lone pirate drone on your own planet's rim
 ##   2 Wing patrol      a pair of raiders
@@ -26,15 +27,15 @@ var store_key := "ladder"
 
 const POSTER := "gov"
 const RUNGS := [
-	{"key": "drone", "name": "Drone sweep", "lead": "fighter", "escorts": [], "tier": 0, "minutes": 4.0, "need": 3, "hull": 0,
+	{"key": "drone", "name": "Drone sweep", "lead": "fighter", "escorts": [], "tier": 0, "minutes": 4.0, "hull": 0,
 		"text": "Drone sweep: a pirate scout drone is harassing miners on the rim of %s"},
-	{"key": "wing", "name": "Wing patrol", "lead": "fighter", "escorts": ["fighter"], "tier": 1, "minutes": 5.0, "need": 3, "hull": 0,
+	{"key": "wing", "name": "Wing patrol", "lead": "fighter", "escorts": ["fighter"], "tier": 1, "minutes": 5.0, "hull": 0,
 		"text": "Wing patrol: a pair of Rustbanner raiders hunts the rim of %s"},
-	{"key": "gunship", "name": "Gunship escort", "lead": "gunship", "escorts": ["fighter", "fighter"], "tier": 1, "minutes": 7.0, "need": 4, "hull": 1,
+	{"key": "gunship", "name": "Gunship escort", "lead": "gunship", "escorts": ["fighter", "fighter"], "tier": 1, "minutes": 7.0, "hull": 1,
 		"text": "Gunship escort: a raider gunship and its fighters camp past the rim of %s"},
-	{"key": "strike", "name": "Corvette strike", "lead": "corvette", "escorts": ["gunship", "fighter", "fighter"], "tier": 2, "minutes": 9.0, "need": 4, "hull": 2,
+	{"key": "strike", "name": "Corvette strike", "lead": "corvette", "escorts": ["gunship", "fighter", "fighter"], "tier": 2, "minutes": 9.0, "hull": 2,
 		"text": "Corvette strike: break a Rustbanner corvette group off %s"},
-	{"key": "warlord", "name": "Warlord hunt", "lead": "destroyer", "escorts": ["corvette", "gunship", "gunship", "fighter"], "tier": 3, "minutes": 28.0, "need": 0, "hull": 3,
+	{"key": "warlord", "name": "Warlord hunt", "lead": "destroyer", "escorts": ["corvette", "gunship", "gunship", "fighter"], "tier": 3, "minutes": 28.0, "hull": 3,
 		"text": "Warlord hunt: %s's destroyer battle group holds the rim of %s"},
 ]
 const WARLORDS := ["Brann Ironjaw", "Mother Kessel", "Oru the Red", "Vexa Hallow", "Captain Dross"]
@@ -77,9 +78,6 @@ func lock_text(r: int) -> String:
 		return ""
 	if r >= RUNGS.size():
 		return "No such rung"
-	var prev: Dictionary = RUNGS[r - 1]
-	if done(r - 1) < int(prev.need):
-		return "Finish %d %s contracts (%d/%d)" % [int(prev.need), str(prev.name), done(r - 1), int(prev.need)]
 	var need := int(RUNGS[r].hull)
 	if g.pay.rank() < need:
 		return ["", "Needs a ship you bought (any S hull)", "Needs a medium (M) hull or bigger", "Needs a large (L) hull or bigger"][need]
@@ -140,13 +138,10 @@ func on_board(r: int) -> bool:
 				return true
 	return false
 
-## Keep the ladder on the board: the highest open rung and (while you still
-## need it) the one below, at the front of the list. Called by economy.step.
+## Keep the ladder on the board: one contract for every open rung, the
+## easiest at the front of the list. Called by economy.step.
 func ensure_offers():
-	var t := top()
-	for r in range(t, maxi(-1, t - 2), -1):
-		if r < t and done(r) >= int(RUNGS[r].need):
-			continue
+	for r in range(top(), -1, -1):
 		if not on_board(r):
 			g.S.contracts.offers.push_front(make_offer(r))
 
@@ -179,20 +174,10 @@ func on_complete(o: Dictionary):
 	var d: Array = st().done
 	while d.size() < RUNGS.size():
 		d.append(0)
-	var before := top()
 	d[r] = int(d[r]) + 1
 	g.S.stats["ladder"] = int(g.S.stats.get("ladder", 0)) + 1
 	if g.get("codex") != null:
 		g.codex.on_ladder(o)
-	if top() > before:
-		var nx: Dictionary = RUNGS[top()]
-		g.notify("Combat ladder: %s contracts are open on the mission board" % str(nx.name), Color("#ffd27a"))
-		if g.goals:
-			g.goals.toast("contract", "New combat rung: " + str(nx.name), "Open Contracts (%s)" % g.controls.label("win_contracts"), Color("#ffd27a"))
-	elif r + 1 < RUNGS.size() and d[r] == int(RUNGS[r].need):
-		var why := lock_text(r + 1)
-		if why != "":
-			g.notify("Combat ladder: %s next. %s" % [str(RUNGS[r + 1].name), why], Color("#ffd27a"))
 
 # ------------------------------------------------------------------ board
 
@@ -202,7 +187,7 @@ func board_rows() -> Array:
 	for r in range(RUNGS.size()):
 		var rd: Dictionary = RUNGS[r]
 		var lk := lock_text(r)
-		var prog := ("%d/%d done" % [mini(done(r), int(rd.need)), int(rd.need)]) if int(rd.need) > 0 else ("%d done" % done(r))
+		var prog := "%d done" % done(r)
 		out.append({"rung": r, "name": str(rd.name), "tier": int(TIER_SHOWN[r]), "open": lk == "", "lock": lk, "progress": prog,
 			"pay": rung_pay(pay_tier(r), float(rd.minutes))})
 	return out
@@ -211,4 +196,4 @@ func board_rows() -> Array:
 func start_hint() -> String:
 	if done(0) > 0 or int(g.S.contracts.get("done", 0)) > 0:
 		return ""
-	return "New here? Start with a Drone sweep: a short fight close to home that pays well and opens harder combat work."
+	return "New here? Start with a Drone sweep: a short fight close to home that pays well. Harder combat work opens as you fly bigger ships."

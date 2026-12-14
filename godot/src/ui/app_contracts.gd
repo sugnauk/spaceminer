@@ -413,9 +413,24 @@ func build(body: VBoxContainer, page: String):
 	detail.add_child(_detail(pick, detail.custom_minimum_size.x - 30.0))
 	if page == "c_active":
 		build_record(body)
-	if page == "jobs" or page == "c_all" or page == "c_combat":
-		body.add_child(ui.spacer(8))
-		body.add_child(ui.btn("Combat ladder and the full space board", func(): ui.open("jobs"), false, "Rungs, filters and reputation", 8))
+	if page == "c_combat":
+		build_ladder(body)
+
+## The combat ladder under the Combat tab (v0.71: the old Space board tab
+## is gone; its missions are in this list, its ladder rows here).
+func build_ladder(body: Control):
+	var ui = g.ui
+	body.add_child(ui.spacer(8))
+	body.add_child(ui.header("Combat ladder"))
+	var hint: String = g.ladder.start_hint()
+	if hint != "":
+		body.add_child(ui.wrap_lbl(hint, 8, ui.C_GOLD, 640))
+	for lr in g.ladder.board_rows():
+		var col: Color = ui.C_TEXT if lr.open else ui.C_DIM
+		var txt := "%d. %s (%s)  •  %s  •  about %s CR" % [int(lr.rung) + 1, str(lr.name), str(g.jobs.TIER_NAMES[int(lr.get("tier", lr.rung))]), str(lr.progress), g.fmt(float(lr.pay))]
+		if not lr.open:
+			txt += "  •  " + str(lr.lock)
+		body.add_child(ui.lbl(txt, 8, col))
 
 ## "3 taken · 2 finished · 1 failed" for a mission type ("" when untried).
 func record_text(key: String) -> String:

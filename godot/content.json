@@ -5875,11 +5875,6 @@
    "desc": "Operate 100 vehicles."
   },
   {
-   "key": "fleet300",
-   "name": "Industrial horizon",
-   "desc": "Operate 300 vehicles."
-  },
-  {
    "key": "rare",
    "name": "Glitter",
    "desc": "Discover a rare mineral."
@@ -5928,11 +5923,6 @@
    "key": "billion",
    "name": "Conglomerate",
    "desc": "Earn 1,000,000,000 credits in total."
-  },
-  {
-   "key": "logistics",
-   "name": "Just in time",
-   "desc": "Transfer 1,000 units between vehicles in the field."
   },
   {
    "key": "formation",
