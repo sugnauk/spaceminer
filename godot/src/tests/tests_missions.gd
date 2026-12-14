@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tier_places]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -637,8 +637,11 @@ func test_tiers():
 	for i in range(60):
 		seen[int(g.ground.make_offer(false).tier)] = true
 	ok(seen.has(1) and not seen.has(3) and not seen.has(4) and not seen.has(5), "a new pilot is offered Easy ground work, now and then a Standard job to aim for")
-	# space board: every kind can be made at every tier, and gets harder
+	# space board: every kind can be made at every tier, and gets harder.
+	# Elite work is posted on the far Outer Rim (v0.60), so map the galaxy
 	_space_setup()
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
 	g.S.rep[fac] = 700.0
 	g.S.hull_owned.append(10)
 	var J = g.jobs
@@ -748,3 +751,66 @@ func _board_tier(ty: String, tier: int) -> Variant:
 		ok(false, "the tier-%d site scene is up" % tier)
 		return null
 	return room
+
+## v0.60: missions are posted where their difficulty lives, so with no jump
+## permits the board itself shows safe and dangerous space.
+func test_tier_places():
+	t.fresh()
+	var u = g.universe
+	var core_si: int = u.HOME_SECURITY.find("core")
+	ok(u.mission_band(core_si) == Vector2i(0, 1), "home core space posts Easy and Standard work")
+	ok(u.mission_band(0).x == 0, "the starting system posts Easy work")
+	var worst := 0
+	var best := 4
+	var valid := true
+	for si in range(g.db.home_systems, g.db.systems.size()):
+		var b: Vector2i = u.mission_band(si)
+		valid = valid and b.x <= b.y and b.x >= 0 and b.y <= 4
+		worst = maxi(worst, b.y)
+		best = mini(best, b.x)
+	ok(valid, "every system's band is a valid tier range")
+	ok(worst == 4, "somewhere out in the galaxy posts Elite work")
+	ok(best <= 1, "generated core space still posts easy work")
+	for si in range(g.db.systems.size()):
+		if u.security(si) == "outer" and not g.db.is_home(si):
+			ok(u.mission_band(si).x >= 2, "the Outer Rim posts Hard work or worse")
+			break
+	ok(u.fit_tier(4, core_si) == 1 and u.fit_tier(0, core_si) == 0, "a tier is fitted into a system's band")
+	# the space board: every mission lands in a system whose band holds its tier
+	# (Elite work lives on the far Outer Rim, so map the galaxy first)
+	_space_setup()
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+	var fac: String = g.db.data.FACTIONS[0].key
+	g.S.rep[fac] = 700.0
+	g.S.hull_owned.append(10)
+	var placed := true
+	var elite_far := false
+	for i in range(40):
+		var tier := i % 5
+		var o := {"id": 8800 + i, "faction": fac, "kind": ["extract", "jumpers", "salvage", "convoy"][i % 4], "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
+		var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+		if not g.jobs.make(o, r, 0):
+			continue
+		var b: Vector2i = u.mission_band_of_planet(int(o.planet))
+		placed = placed and int(o.tier) >= b.x and int(o.tier) <= b.y
+		if int(o.tier) == 4 and not g.db.is_home(g.db.system_of(int(o.planet))):
+			elite_far = true
+	ok(placed, "every board mission sits in a system whose band holds its tier")
+	ok(elite_far, "Elite work sends you out of the home cluster")
+	# ground, merc and cargo boards follow the same bands
+	var gb: Vector2i = u.mission_band(g.ground.system_here())
+	var ground_ok := true
+	for i in range(30):
+		var m: Dictionary = g.ground.make_offer(false)
+		ground_ok = ground_ok and int(m.tier) - 1 >= gb.x and int(m.tier) - 1 <= gb.y
+	ok(ground_ok, "on-foot contracts here stay in this system's band")
+	var dests: Array = g.merchant.destinations(0)
+	if not dests.is_empty():
+		var cargo_ok := true
+		for i in range(30):
+			var to_si: int = dests[i % dests.size()]
+			var j: Dictionary = g.merchant.make_offer(0, to_si)
+			var cb: Vector2i = u.mission_band(to_si)
+			cargo_ok = cargo_ok and int(j.tier) >= cb.x and int(j.tier) <= cb.y
+		ok(cargo_ok, "cargo runs take the tier of the drop's system")

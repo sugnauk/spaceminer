@@ -377,7 +377,13 @@ func make_offer(from_si: int, to_si: int) -> Dictionary:
 	# rank of that ship (HAUL_MIN + HAUL_HOP minutes a jump), plus the load
 	var n := rng.randi_range(8, maxi(30, int(hold_cap() * 0.6)))
 	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
-	var tw: String = TWISTS[rng.randi() % TWISTS.size()]
+	# v0.60: the drop's danger (universe.mission_band) decides which twists
+	# a run can have, so the tier matches the place
+	var band: Vector2i = g.universe.mission_band(to_si)
+	var outer := 1 if g.universe.security(to_si) == "outer" else 0
+	var fit_tw: Array = TWISTS.filter(func(x): return int(TWIST_TIER[x]) + outer >= band.x and int(TWIST_TIER[x]) + outer <= band.y)
+	var pool: Array = fit_tw if not fit_tw.is_empty() else TWISTS
+	var tw: String = pool[rng.randi() % pool.size()]
 	# a blockade needs a drop in contested space; smuggling a lawful one
 	if tw == "blockade" and g.universe.security(to_si) == "core":
 		tw = "ambush"
@@ -392,7 +398,7 @@ func make_offer(from_si: int, to_si: int) -> Dictionary:
 	var pay: float = g.pay.tidy((run + n * unit * 0.35) * float(TWIST_PAY[tw]))
 	var id := int(st().next_id)
 	st().next_id = id + 1
-	var tier := Tiers.clamp_idx(int(TWIST_TIER[tw]) + (1 if g.universe.security(to_si) == "outer" else 0))
+	var tier := clampi(Tiers.clamp_idx(int(TWIST_TIER[tw]) + outer), band.x, band.y)
 	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops, "tier": tier}
 
 ## A run's tier, 0-4 (old saves work it out from the twist).

@@ -101,6 +101,8 @@ func offers(wi: int) -> Array:
 			var esc := rng.randf() < 0.5
 			var tier := roll_tier()
 			if esc:
+				# escorts run in this system: its danger sets the tier (v0.60)
+				tier = g.universe.fit_tier(tier, g.db.system_of(wi))
 				var sites: Array = g.universe.sites(wi)
 				var s: Dictionary = sites[rng.randi() % sites.size()]
 				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "tier": tier, "pay": tier_pay(tier, ESCORT_MIN * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))})
@@ -109,7 +111,21 @@ func offers(wi: int) -> Array:
 				for w2 in range(g.db.home_planets):
 					if g.progress.planet_open(w2) and w2 != wi:
 						targets.append(w2)
+				# hunt where the tier's danger lives (universe.mission_band):
+				# a charted planet in a system of that band, else the station
+				# of an uncharted one you can jump to
+				var fits: Array = []
+				for w2 in range(mini(g.S.worlds.size(), g.db.planets.size())):
+					if w2 != wi and g.progress.planet_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
+						fits.append(w2)
+				if fits.is_empty():
+					fits = g.jobs.uncharted_sites(tier)
+				if not fits.is_empty():
+					targets = fits
 				var tw: int = targets[rng.randi() % targets.size()] if not targets.is_empty() else wi
+				tier = g.universe.fit_tier(tier, g.db.system_of(tw))
+				if g.S.worlds[tw].get("stub", false):
+					g.rocks.ensure(tw)
 				var rg: Dictionary = g.rocks.ring(tw)
 				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 500.0)).round()
 				list.append({"id": id, "kind": "bounty", "wi": tw, "p": p, "name": NAMES[rng.randi() % NAMES.size()],
@@ -142,7 +158,7 @@ func raid_offer(wi: int) -> Dictionary:
 	st().next_id = id + 1
 	var runner := role == "bandit"
 	var mins := RUNNER_MIN if runner else HEIST_MIN
-	var tier := roll_tier()
+	var tier: int = g.universe.fit_tier(roll_tier(), g.db.system_of(wi))
 	return {"id": id, "kind": "runner" if runner else "heist", "role": role, "wi": wi, "station": g.traffic.station_label(wi),
 		"tier": tier, "pay": tier_pay(tier, mins * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))}
 

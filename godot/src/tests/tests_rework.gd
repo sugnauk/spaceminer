@@ -1123,6 +1123,7 @@ func test_ground():
 	var im: Dictionary = gr.offers("illegal")[0]
 	im.type = "core"
 	im.wi = int(g.S.current)
+	im.tier = 1          # v0.60 bands: an outer system posts Standard work and up
 	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
 	ok(gr.board(), "boarding a guarded facility")
 	room = g.scenes.mode_node
@@ -3522,10 +3523,17 @@ func test_economy_v26():
 	g.S.hull_owned.append(10)     # Forge, a large hull
 	G.st().veteran = G.ELITE_NEED
 	var top_pay := 0.0
+	# v0.60: Elite ground work is only posted where Elite danger lives
+	var cur0 := int(g.S.current)
+	for si in range(g.db.systems.size()):
+		if g.universe.mission_band(si).y == 4:
+			g.S.current = int(g.universe.station_planet(si))
+			break
 	for i in range(60):
 		var m: Dictionary = G.make_offer(i % 2 == 0)
 		if int(m.tier) == 5:
 			top_pay = maxf(top_pay, float(m.reward))
+	g.S.current = cur0
 	ok(top_pay >= 120000.0 and top_pay <= 400000.0, "ground: Elite sites pay the late-game band (best %s)" % g.fmt(top_pay))
 	# costs follow the hull; insurance stays 8% of hull value
 	var wb := -1
