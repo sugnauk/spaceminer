@@ -16,6 +16,10 @@ extends RefCounted
 ##  * Arriving by lightspeed can drop you into an ambush away from core space.
 ##  * Badly hurt enemy ships can be disabled instead of destroyed; fly over a
 ##    disabled ship to strip it (boarding comes later in the rework).
+##  * Aimed subsystem targeting: pick a part of the enemy ship to
+##    aim at (T, or the pilot console). Hits that get past its shields wear
+##    that part down (combat.gd aimed_hit): knock out its engines and it
+##    drifts disabled, ready to board.
 ##  * Dying: your cargo is lost, you wake in the med bay at the last station
 ##    you docked at and your insurer replaces the ship after a claim wait
 ##    (or now, for an expedite fee).
@@ -64,6 +68,7 @@ var site_t := 0.0
 var shield_flash := Vector2.ZERO     # x = front, y = rear (fades)
 var docked_rearm := false
 var weapons_free := false           # fire on lawful ships too (a crime)
+var aim_sub := ""                   # part of the enemy you aim at ("" = the hull)
 var rng := RandomNumberGenerator.new()
 
 func _init(game):
@@ -113,6 +118,22 @@ func add_pip(k: String) -> bool:
 
 func balance_pips():
 	st().pips = {"wep": 2, "shd": 2, "eng": 2}
+
+# ------------------------------------------------------- aimed targeting
+
+## What you can aim at on an enemy ship; "" is the hull (full damage).
+const AIM_SUBS := ["", "engines", "weapons", "shields"]
+const AIM_NAMES := {"": "Hull", "engines": "Engines", "weapons": "Weapons", "shields": "Shields"}
+
+func aim_name() -> String:
+	return str(AIM_NAMES.get(aim_sub, "Hull"))
+
+## Next part to aim at: hull, engines, weapons, shields.
+func cycle_aim():
+	aim_sub = AIM_SUBS[(AIM_SUBS.find(aim_sub) + 1) % AIM_SUBS.size()]
+	var tip := {"": "full damage to the hull", "engines": "knock them out to disable the ship for boarding",
+		"weapons": "silence its guns and missiles", "shields": "bring its shields down for good"}
+	g.notify("Aiming at %s: %s" % [aim_name().to_lower(), tip[aim_sub]], Color("#ffd27a"))
 
 func sub(k: String) -> float:
 	return float(st().sub.get(k, 1.0))
@@ -464,7 +485,7 @@ func step_missiles(dt: float):
 ## Gunships and heavier ships fire missiles at you from medium range.
 func enemy_missiles(w: Dictionary, dt: float):
 	for o in w.get("warships", []):
-		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES:
+		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES or g.combat.esub(o, "weapons") <= 0.0:
 			continue
 		o.mcool = float(o.get("mcool", rng.randf_range(2.0, 6.0))) - dt
 		if float(o.mcool) > 0.0:

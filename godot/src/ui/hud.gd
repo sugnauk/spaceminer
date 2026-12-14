@@ -813,7 +813,8 @@ func _weapon_block():
 	_put(wpn_key, key("weapons_free"))
 	wpn_key.visible = wpn_key.text != "" and not g.touch
 	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
-	_put(wpn_name, str(g.ship.E("weapon").name) + ("  ·  " + special if special != "" else ""))
+	var aim := "  ·  Aim: %s%s" % [pl.aim_name(), (" [%s]" % key("sub_aim")) if key("sub_aim") != "" and not g.touch else ""]
+	_put(wpn_name, str(g.ship.E("weapon").name) + ("  ·  " + special if special != "" else "") + aim)
 	var lock := ""
 	if pl.lock_id >= 0:
 		lock = "   ·   LOCKED" if pl.locked() else "   ·   locking"
@@ -987,6 +988,18 @@ func _update_target():
 	target.lock = clampf(pl.lock_t / pl.MISSILE_LOCK, 0.0, 1.0) if locking else -1.0
 	target.locked = locking and pl.locked()
 	target.box = clampf(18.0 + 30.0 * g.zoom, 18.0, 46.0)
+	# aimed targeting: the condition of its engines, weapons and shields
+	target.subs = []
+	target.aim = -1
+	var keys: Array = g.combat.ENEMY_SUBS.duplicate()
+	if cls.get("static", false):
+		keys.erase("engines")     # batteries have no engines to hit
+	var short := {"engines": "ENG", "weapons": "WPN", "shields": "SHD"}
+	for k in keys:
+		target.subs.append([short[k], g.combat.esub(t, k)])
+	target.aim = keys.find(str(pl.aim_sub))
+	var nose: Vector2 = g.get_global_transform_with_canvas().basis_xform(Vector2.from_angle(float(t.get("a", 0.0))))
+	target.nose = nose.normalized() if nose.length() > 0.001 else Vector2.RIGHT
 	target.queue_redraw()
 
 func _dist(d: float) -> String:

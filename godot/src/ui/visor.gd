@@ -93,6 +93,9 @@ class TargetBox extends Control:
 	var lock := 0.0           # 0..1 lock progress, -1 when not locking
 	var locked := false
 	var col := Style.BAD
+	var subs := []            # [[label, 0..1], ...] engines, weapons, shields (empty: none shown)
+	var aim := -1             # index into subs you aim at, -1 = the hull
+	var nose := Vector2.RIGHT # the target's heading on screen (aim marker)
 
 	func _init(f: Font):
 		font = f
@@ -125,6 +128,30 @@ class TargetBox extends Control:
 		if has_shield:
 			draw_rect(Rect2(x, y + 8.0, w, 3.0), Color(0, 0, 0, 0.55))
 			draw_rect(Rect2(x, y + 8.0, w * clampf(shield, 0.0, 1.0), 3.0), Style.CYAN)
+		var ly := y + 26.0
+		if not subs.is_empty():
+			# engines, weapons, shields: a short bar each; the aimed one framed in gold
+			for i in range(subs.size()):
+				var bx := x + i * 38.0
+				var v := clampf(float(subs[i][1]), 0.0, 1.0)
+				var on := i == aim
+				var tc: Color = Style.GOLD if on else (Style.BAD if v <= 0.0 else Style.DIM)
+				draw_string(font, Vector2(bx, y + 24.0), str(subs[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 3, tc)
+				draw_rect(Rect2(bx, y + 27.0, 34.0, 3.0), Color(0, 0, 0, 0.55))
+				draw_rect(Rect2(bx, y + 27.0, 34.0 * v, 3.0), Color("#ffd27a") if v > 0.35 else Color("#ff6a2a"))
+				if on:
+					draw_rect(Rect2(bx - 2.0, y + 14.0, 38.0, 19.0), Style.GOLD, false, 1.0)
+			ly = y + 44.0
+			# where on the hull you aim: a diamond at the nose (weapons) or
+			# the tail (engines), a ring round the middle (shields)
+			if aim >= 0:
+				var k := str(subs[aim][0])
+				if k == "SHD":
+					draw_arc(Vector2.ZERO, b * 0.45, 0.0, TAU, 24, Color(Style.GOLD, 0.8), 1.5)
+				else:
+					var p := nose * b * (0.5 if k == "WPN" else -0.5)
+					var d := 4.0
+					draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]), Style.GOLD)
 		if lock >= 0.0:
 			var lt := "LOCKED" if locked else "LOCKING %d%%" % int(lock * 100.0)
-			draw_string(font, Vector2(x, y + 26.0), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 2, Style.BAD if locked else Style.GOLD)
+			draw_string(font, Vector2(x, ly), lt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize - 2, Style.BAD if locked else Style.GOLD)
