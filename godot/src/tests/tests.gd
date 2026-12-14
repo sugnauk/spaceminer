@@ -204,7 +204,7 @@ func test_content():
 	for c in d.CRAFT:
 		ok(not c.has("research") and (not c.has("plan") or g.plans.by_key.has(str(c.plan))), "craft %s schematic exists" % c.key)
 	for m in d.MEGA:
-		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.76)" % m.key)
+		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.77)" % m.key)
 	# legacy indices stay stable for old saves
 	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
 
@@ -1090,7 +1090,7 @@ func test_claims():
 	for k in range(n):
 		ok(cl.sector_at(0, cl.centre(0, k)) == k, "sector %d centre maps back to itself" % (k + 1))
 	var far := n / 2
-	ok(not cl.has_method("claim") and not cl.has_method("build_outpost") and not cl.has_method("claim_cost"), "no sector claims or outposts (v0.76)")
+	ok(not cl.has_method("claim") and not cl.has_method("build_outpost") and not cl.has_method("claim_cost"), "no sector claims or outposts (v0.77)")
 	# vehicles work any sector no other faction holds
 	ok(cl.owner(0, far) == "" and cl.can_mine(0, cl.centre(0, far)), "vehicles may work an open sector")
 	var u: Dictionary = g.fleet.new_unit(0, cl.centre(0, far))
@@ -1552,7 +1552,7 @@ func test_colonies():
 	co.colony(1).stage = 1
 	co.colony(1).template = "mining"
 	ok(co.has_bonus(1, "mining"), "a mining station speeds up your vehicles")
-	# v0.76: a station you own is walkable, with its own modules
+	# v0.77: a station you own is walkable, with its own modules
 	g.rocks.ensure(1)
 	ok(g.base.hub_kind(1) == "hub" and g.exchange.ports(1).any(func(p): return str(p.kind) == "base"), "a station you own is a hub with landing pads")
 	var hm = g.home
@@ -2057,7 +2057,7 @@ func test_autoplay():
 	var eq_slot := "cargo"
 	var auto_check := -1.0
 	var earned_at_check := 0.0
-	# v0.76: what the run has gained in ore: sales, plus ore held by you,
+	# v0.77: what the run has gained in ore: sales, plus ore held by you,
 	# your vehicles and the stockpile (crafting ores are kept, not sold)
 	var worth := func() -> float:
 		var v := float(g.S.earned)
@@ -2152,7 +2152,7 @@ func test_autoplay():
 			if drones >= 4 and cols >= 2 and auto_check < 0.0 and g.fleet.wing().size() >= 4 and in_belt:
 				auto_check = t
 				earned_at_check = float(worth.call())
-		# v0.76: sales come in lumps as loads reach home, so sales alone
+		# v0.77: sales come in lumps as loads reach home, so sales alone
 		# measured whether a delivery happened to fall inside the minute (0.3
 		# to 18 CR/s on the same play); count the ore gained instead
 		if auto_check >= 0.0 and t - auto_check >= 60.0:

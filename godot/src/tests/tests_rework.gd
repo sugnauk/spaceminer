@@ -717,7 +717,7 @@ func test_plots():
 	for i in range(70):
 		pp.step(0.1)
 	ok(pp.surveyed(wi, k) and pp.known_grade(wi, k) != "?", "staying in a plot surveys it")
-	# v0.76: no leases; drones work any open plot
+	# v0.77: no leases; drones work any open plot
 	ok(not pp.has_method("lease"), "no plot leases")
 	for kk in range(12):
 		if g.claims.owner(wi, kk) == "":
@@ -2949,7 +2949,7 @@ func leave_home_base():
 		ex.node.start_launch()
 		ex.launch_done()
 
-## v0.76: a station you own is walkable, built from the base modules with
+## v0.77: a station you own is walkable, built from the base modules with
 ## its own layout.
 func test_station_walk():
 	var bw: int = g.base.base_wi()

@@ -459,7 +459,7 @@ func dock(pt := {}) -> bool:
 func home_bay(wi: int) -> bool:
 	if g.get("base") == null or not g.base.has_hub(wi) or g.get("home") == null:
 		return false
-	# v0.76: a station you own has its own bays
+	# v0.77: a station you own has its own bays
 	var keep: int = g.home.site
 	g.home.use_site(wi)
 	var r: bool = g.home.bay_of(int(g.S.hull_id)) >= 0

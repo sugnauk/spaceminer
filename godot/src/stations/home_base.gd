@@ -121,7 +121,7 @@ var aim := Vector2.RIGHT
 func setup(game, o := {}):
 	g = game
 	opts = o
-	# v0.76: a station you own walks with its own layout
+	# v0.77: a station you own walks with its own layout
 	g.home.use_site(int(o.get("wi", g.base.base_wi())))
 	rng.seed = 9091
 	var th: Dictionary = g.home.theme()

@@ -6,7 +6,7 @@ extends RefCounted
 ## beside the station. A sector is open or held by a faction; the station's
 ## sector and its two neighbours are home space ("you").
 ##
-## v0.76: you no longer claim sectors, build sector outposts or buy and lease
+## v0.77: you no longer claim sectors, build sector outposts or buy and lease
 ## them. The late game is your own stations (colonies.gd). Your vehicles work
 ## any sector no other faction holds, plus plots you have a contract on.
 ##

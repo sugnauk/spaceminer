@@ -264,7 +264,7 @@ STRUCTURES = [
 
 # Plans (v0.66, replaces the research tree): one-time purchases sold in
 # shops. A schematic unlocks factory recipes or crafting gear, a retrofit is a
-# lasting bonus. (v0.76: charters are gone; megastructures crown your Great
+# lasting bonus. (v0.77: charters are gone; megastructures crown your Great
 # stations instead.) zone: the shop
 # that sells it (src/stations/shop_items.gd ZONES); sold: where (see SOLD_AT
 # below); unique: a field blueprint that grants the plan instead (never
@@ -325,7 +325,7 @@ UNIQUE_BLUEPRINTS = [
  dict(key="chrono", name="Chronite resonance lattice", min_planet=10),
 ]
 
-# Megastructures (v0.76): no longer built on their own. A Great station is
+# Megastructures (v0.77): no longer built on their own. A Great station is
 # crowned with its speciality's megastructure (colonies.gd MEGA_OF), which
 # brings the effect; the stages only set how the voxel model is drawn.
 MEGA = [

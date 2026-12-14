@@ -105,7 +105,7 @@ func contract_on(wi: int, k: int) -> Dictionary:
 	return {}
 
 ## Mining rights for drones and for your ship (home space or a contract).
-## v0.76: plot leases are gone.
+## v0.77: plot leases are gone.
 func has_rights(wi: int, k: int) -> bool:
 	return g.claims.owned(wi, k) or not contract_on(wi, k).is_empty()
 

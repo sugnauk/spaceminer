@@ -21,7 +21,7 @@ extends RefCounted
 ## base stores what is placed on them (place_decor). The scene draws a
 ## placed item's key as a voxel sprite when one exists.
 ##
-## v0.76: every station you own (colonies.gd) is walkable too, built from the
+## v0.77: every station you own (colonies.gd) is walkable too, built from the
 ## same modules with the same planner. Each keeps its own layout, theme and
 ## decor (w.colony.home); your guns, items, garden and records stay with the
 ## home base. `site` is the station being walked or planned (-1: home base).
@@ -103,7 +103,7 @@ const HYDRO_GROW := 240.0          # seconds per food pack, per garden
 const HYDRO_MAX := 6               # packs a garden holds
 const REPAIR_DISCOUNT := 0.75
 
-var site := -1                     # v0.76: the owned station being walked (-1: home base)
+var site := -1                     # v0.77: the owned station being walked (-1: home base)
 var _hangar_fn := ""               # hangar.gd's own size mapping, when it has one
 var _hangar_script = null
 

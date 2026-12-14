@@ -161,7 +161,7 @@ func test_truce():
 
 # ------------------------------------------------------------------- land
 
-## v0.76: no buying or leasing faction sectors. A mining contract is the
+## v0.77: no buying or leasing faction sectors. A mining contract is the
 ## way to work a faction plot.
 func test_no_land():
 	var dp = g.diplomacy
