@@ -7,10 +7,11 @@ extends RefCounted
 ##
 ##  * Board (comms_yes): your ship docks at its airlock and you go aboard on
 ##    foot (the derelict scene in ship mode, src/stations/derelict.gd). The
-##    interior is sized by the hull: a gunship is three compartments in a
-##    row, a corvette two decks, a frigate or destroyer three, a cruiser and
-##    up four compartments across three decks. The crew fights you room by
-##    room; the hold carries the ship's real load as cargo stacks for your
+##    interior is that hull's own walkable floorplan (v0.58,
+##    src/stations/ship_layout.gd), the same deck you walk on your own ship
+##    of that model: bridge, quarters, hold, and on capitals the shuttle bay
+##    and engine room. You come in by the stern hatch. The crew fights you
+##    room by room; the hold carries the ship's real load as cargo stacks for your
 ##    loader robots, and the captain holds the bridge. Beat the captain down
 ##    and they surrender: an outlaw captain can go in your prisoner cell for
 ##    the bounty (killed, half of it), a lawful one is left aboard.
@@ -32,11 +33,18 @@ var store_key := "boarding"
 
 const DOCK_R := 90.0             # fly this close to the disabled hull
 const MAX_SPEED := 120.0         # and this slow
-## Interior grid (compartments across, decks) by combat class. Fighters and
-## interceptors are too small to walk: crack those.
-const LAYOUT := {"gunship": [3, 1], "corvette": [3, 2], "frigate": [3, 3], "destroyer": [3, 3],
-	"cruiser": [4, 3], "battleship": [4, 3], "carrier": [4, 3], "dreadnought": [4, 3]}
-const TIER := {"gunship": 1, "corvette": 2, "frigate": 3, "destroyer": 3, "cruiser": 4, "battleship": 4, "carrier": 4, "dreadnought": 4}
+const ShipLayout := preload("res://src/stations/ship_layout.gd")
+## v0.58: the interior is the hull's own floorplan (ship_layout.gd). A deck
+## shorter than this is a cockpit and a hatch: crack those instead.
+const MIN_DECK := 9
+## The hull a combat ship flies when it carries no traffic model of its own.
+const CLASS_MODEL := {"fighter": "vx_ship_kestrel", "interceptor": "vx_ship_talon", "gunship": "vx_ship_halberd", "corvette": "vx_ship_packhorse",
+	"frigate": "vx_ship_tender", "destroyer": "vx_ship_harrow", "cruiser": "vx_ship_leviathan", "battleship": "vx_ship_paragon",
+	"carrier": "vx_ship_monarch", "dreadnought": "vx_ship_worldbreaker"}
+## Faction traffic models (not player hulls): their size class and role.
+const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S"}
+const FACTION_ROLE := {"hauler": "Bulk hauler", "raider": "Raider", "fighter": "Fighter", "interceptor": "Interceptor"}
+const TIER := {"S": 1, "M": 2, "L": 3, "XL": 4, "X": 4}
 const CAPTAIN_MIN := 2.5         # payscale minutes for a live outlaw captain
 const CAPTAINS := ["Mara Vell", "Osk Tenner", "Juno Raike", "Bram Kessick", "Ilse Dorn", "Teo Vasque", "Petra Lunn", "Cass Orrin",
 	"Hollis Grade", "Nadia Sorrel", "Rook Amsel", "Wen Takada"]
@@ -62,12 +70,42 @@ func st() -> Dictionary:
 func boardable(o: Dictionary) -> bool:
 	if o.is_empty() or not o.get("disabled", false) or o.get("looted", false) or str(o.fac) == "you":
 		return false
-	if not LAYOUT.has(str(o.cls)) or g.get("haul") == null:
+	if g.get("haul") == null or not walkable(o):
 		return false
 	# a bounty target with your prisoner cell aboard is taken by flying over it
 	if int(o.get("bounty", -1)) >= 0:
 		return false
 	return not g.haul.ship_items(o).is_empty()
+
+## The model a ship flies, for its floorplan.
+func model_of(o: Dictionary) -> String:
+	var m := str(o.get("model", ""))
+	if m != "" and ResourceLoader.exists("res://assets/voxel/" + m + ".json"):
+		return m
+	return str(CLASS_MODEL.get(str(o.get("cls", "")), "vx_ship_packhorse"))
+
+## Its hull entry: the player hull of that model (content.json HULLS), or
+## a stand-in for a faction model (size class and role from its name).
+func hull_of(m: String) -> Dictionary:
+	if m.begins_with("vx_ship_"):
+		var k := m.trim_prefix("vx_ship_")
+		for h in g.db.data.HULLS:
+			if str(h.key) == k:
+				return h
+	var kind := m.get_slice("_", m.get_slice_count("_") - 1)
+	return {"key": m, "cls": str(FACTION_CLS.get(kind, "M")), "role": str(FACTION_ROLE.get(kind, "Hauler"))}
+
+## The floorplan spec for a ship: {model, hull, dims, size (cols, deck rows)}.
+func layout_spec(o: Dictionary) -> Dictionary:
+	var m := model_of(o)
+	var h := hull_of(m)
+	var dims: Vector2 = ShipLayout.shuttle_dims(m)
+	return {"model": m, "hull": h, "dims": dims, "size": ShipLayout.size_for(dims, str(h.get("cls", "M")))}
+
+## Big enough to walk: more than a cockpit and a hatch, and not a fighter.
+func walkable(o: Dictionary) -> bool:
+	var sp := layout_spec(o)
+	return (sp.size as Vector2i).y >= MIN_DECK and ShipLayout.plan_for(sp.hull) != "fighter"
 
 ## True for a ship whose crew answers to the law: robbing it is piracy.
 func lawful(o: Dictionary) -> bool:
@@ -98,7 +136,7 @@ func held_reason() -> String:
 
 func ship_name(o: Dictionary) -> String:
 	var c: Dictionary = g.combat.cls(str(o.cls))
-	var nm := str(c.get("name", "ship"))
+	var nm := str(hull_of(model_of(o)).get("name", c.get("name", "ship")))
 	if o.has("call") and str(o.call) != "":
 		return "%s %s" % [nm, str(o.call)]
 	return nm
@@ -141,7 +179,8 @@ func crack(o: Dictionary) -> bool:
 ## The mission the on-foot scene plays: the ship, its load, crew and captain.
 func mission_for(o: Dictionary) -> Dictionary:
 	var wi := int(g.S.current)
-	var cls := str(o.cls)
+	var sp := layout_spec(o)
+	var hc := str(sp.hull.get("cls", "M"))
 	var outlaw := not lawful(o)
 	# lawful crews hire security; bandit runners are bandits; a Rustbanner
 	# convoy is crewed by the clan
@@ -150,10 +189,9 @@ func mission_for(o: Dictionary) -> Dictionary:
 		foe = "rust" if str(o.fac) == "rust" and int(o.get("raid", -1)) < 0 else "bandit"
 	if not o.has("captain"):
 		o.captain = CAPTAINS[(int(o.id) * 7 + wi) % CAPTAINS.size()]
-	var lay: Array = LAYOUT[cls]
-	return {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(cls, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
+	return {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(hc, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
 		"illegal": lawful(o), "outlaw": outlaw, "name": "Boarding the %s" % ship_name(o), "site": ship_name(o), "wi": wi, "reward": 0,
-		"cls": cls, "grid": lay, "items": g.haul.ship_items(o), "captain": str(o.captain), "captain_state": str(o.get("captain_state", "")),
+		"cls": str(o.cls), "model": str(sp.model), "hull": sp.hull, "dims": [sp.dims.x, sp.dims.y], "fac": str(o.fac), "items": g.haul.ship_items(o), "captain": str(o.captain), "captain_state": str(o.get("captain_state", "")),
 		"crew_left": int(o.get("crew_left", -1)), "crates": o.get("board_crates", {}), "job": int(o.get("job", -1)), "ship_id": int(o.id)}
 
 ## Dock and go aboard. Robbing a lawful ship is piracy.
@@ -249,12 +287,18 @@ func career_line() -> String:
 	var s := st()
 	return "Ships boarded on foot %d  //  captains taken %d  //  units hauled off %d" % [int(s.boarded), int(s.captured), int(s.units)]
 
-## dev (-- --board [gunship|corvette|frigate|cruiser] [lawful] [--board-stay]):
+## dev (-- --board [gunship|corvette|frigate|cruiser|<model>] [lawful] [--board-stay]):
 ## a disabled cargo ship beside you, then aboard it, for renders.
 func dev_board(cls := "corvette", lawful_ship := false):
 	var wi := int(g.S.current)
 	g.S.player = Vector2(1600, 0)
+	var model := ""
+	if cls.begins_with("vx_"):
+		model = cls
+		cls = "corvette"
 	var o: Dictionary = g.combat.spawn(wi, "concord" if lawful_ship else "rust", cls, g.S.player + Vector2(40, 0))
+	if model != "":
+		o.model = model
 	o.trader = true
 	o.call = "KX-%d" % (100 + int(o.id) % 900)
 	if not lawful_ship:
