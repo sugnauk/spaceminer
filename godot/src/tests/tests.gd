@@ -1411,18 +1411,10 @@ func test_combat():
 		cb.step_world(vp, 0.1, false)
 	ok(int(far.cargo[1]) == 0 and float(far.get("disabled", 0.0)) > 0.0 and int(g.S.stats.get("raided", 0)) >= 30, "raiders steal cargo and disable vehicles")
 	ok(w.units.size() == 2 and int(safe.cargo[1]) == 30, "vehicles are never destroyed and the station is safe")
-	# siege a Vharr outpost
-	w.warships = []
-	var k := 6
+	# sieges are gone (v0.79): an old save's siege fleet turns aggressive
 	cb.navy().fleets[0].doctrine = "siege"
-	cb.navy().fleets[0].target = [vp, k]
-	cb.navy().fleets[0].retreat = 0.0
-	g.factions.econ("vharr").credits = 0.0
-	for i in range(3):
-		cb.spawn(vp, "you", "destroyer", g.claims.centre(vp, k) + Vector2(150 + i * 20, 0))
-	for i in range(600):
-		cb.step_world(vp, 0.25, false)
-	ok(g.claims.owner(vp, k) == "you" and g.S.worlds[vp].structures.any(func(b): return int(b.get("outpost", -1)) == k), "a siege captures the faction's sector and outpost")
+	cb.navy().fleets[0].target = [vp, 6]
+	ok(str(cb.navy().fleets[0].doctrine) == "aggressive" and cb.navy().fleets[0].target == [-1, -1] and not cb.DOCTRINES.has("siege"), "old siege fleets turn aggressive and lose their sector target")
 	# your own ship can be shot down: cargo lost, you wake in the med bay at
 	# the last station and the insurer replaces the hull after a claim wait
 	g.S.current = vp

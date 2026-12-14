@@ -1,7 +1,7 @@
 extends RefCounted
 ## Drawing for the combat simulation (combat.gd holds no drawing code).
 ## Voxel models where the voxel layer has them, hand-drawn silhouettes
-## otherwise; health bars, wrecks, sieges and raid warnings on top.
+## otherwise; health bars, wrecks and raid warnings on top.
 
 const PLAYER_MODEL := {"fighter": ["fighter", 1.0], "interceptor": ["fighter", 0.85], "gunship": ["gunship", 1.0], "corvette": ["gunship", 1.15],
 	"frigate": ["frigate", 1.0], "destroyer": ["frigate", 1.15], "cruiser": ["battleship", 0.75], "battleship": ["battleship", 1.0],
@@ -108,7 +108,7 @@ func draw_voxel(v, wi: int):
 		if v.has_sprite(nm):
 			v.put(nm, yard.p + Vector2(0, -70), 0.0, float(PLAYER_MODEL[str(q.cls)][1]) * (0.55 + 0.45 * float(q.prog)))
 
-## 2D pass: fallback silhouettes, bars, wrecks, sieges and warnings.
+## 2D pass: fallback silhouettes, bars, wrecks and warnings.
 func draw(d, wi: int):
 	var ci: CanvasItem = d.ci
 	var w: Dictionary = g.S.worlds[wi]
@@ -143,18 +143,6 @@ func draw(d, wi: int):
 			ci.draw_rect(Rect2(at, Vector2(wbar * clampf(float(s.hp) / mh, 0.0, 1.0), 2.0 * px * 0.5 + 1.5)), Color("#8fe07a") if str(s.fac) == "you" else glow(str(s.fac)))
 		if str(s.fac) != "you" and s.get("raid", false):
 			ci.draw_arc(s.p, 16.0 + size * 5.0, 0, TAU, 16, Color(glow(str(s.fac)), 0.5), 1.5 * px * 0.5 + 1.0)
-	# outposts under siege
-	for key in w.get("outpost_hp", {}):
-		var k := int(key)
-		var p: Vector2 = g.claims.centre(wi, k)
-		var o: String = g.claims.owner(wi, k)
-		if not g.factions.is_ai(o) or d.behind(p):
-			continue
-		var full: float = g.combat.OUTPOST_HP.get(o, 2000.0) * (1.0 + 0.15 * wi)
-		var f := clampf(float(w.outpost_hp[key]) / full, 0.0, 1.0)
-		ci.draw_rect(Rect2(p + Vector2(-50, -70), Vector2(100, 6)), Color(0, 0, 0, 0.7))
-		ci.draw_rect(Rect2(p + Vector2(-50, -70), Vector2(100 * f, 6)), glow(o))
-		d.label(p + Vector2(0, -80), "UNDER SIEGE", Color("#ff6b4a"), 8)
 	# shipyard scaffold around the hull being built
 	var q: Dictionary = g.combat.building(wi)
 	var yard: Dictionary = g.combat.shipyard(wi)

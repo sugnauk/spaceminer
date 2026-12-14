@@ -60,7 +60,7 @@ ACHIEVEMENTS_V27 = [
  _a("rocks10000", "Planet cracker", "Break 10,000 asteroids.", "Mining", "gold", "rocks", 10000),
  _a("ore25k", "Full holds", "Pull 25,000 units of ore out of the belts by hand.", "Mining", "silver", "mined", 25000),
  _a("plot_survey", "Staked a claim", "Survey a mining plot.", "Mining", "bronze", "surveyed", 1),
- _a("plot_ore", "Claim worker", "Mine 500 ore from leased plots.", "Mining", "silver", "plot_mined", 500),
+ _a("plot_ore", "Claim worker", "Mine 500 ore from plots you hold a mining contract on.", "Mining", "silver", "plot_mined", 500),
  # trade and hauling
  _a("haul1", "On the clock", "Deliver a cargo haul contract.", "Trade & hauling", "bronze", "hauls", 1),
  _a("haul25", "Freight runner", "Deliver 25 cargo haul contracts.", "Trade & hauling", "silver", "hauls", 25),

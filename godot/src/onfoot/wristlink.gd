@@ -9,9 +9,10 @@ extends CanvasLayer
 ## paused inside an exchange.
 ##
 ## Keys: the wristlink action toggles the hub on its last app; M, I, J and
-## F4 open Map, Inventory, Contracts and Records anywhere; the old window
-## keys (U, B, N, T, K, H, C, Y, L, X, Z, G) open their page in flight,
-## where they can't clash with on-foot keys like B (deliver) or X (decor).
+## F4 open Map, Inventory, Contracts and Records anywhere. (The old
+## one-letter window keys were removed in v0.71; any other win_* action a
+## player binds still only fires in flight, so it can't clash with on-foot
+## keys like B (deliver) or X (decor).)
 
 const Routes := preload("res://src/ui/routes.gd")
 

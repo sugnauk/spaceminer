@@ -130,22 +130,10 @@ func build_military():
 		for k in counts:
 			comp.append(str(counts[k]) + " " + str(cb.cls(k).name))
 		var docs: Array = cb.DOCTRINES
-		var tgt_names := ["No siege target"]
-		var tgt_keys := [[-1, -1]]
-		var secs: Array = g.claims.sectors(wi)
-		for k in range(secs.size()):
-			if g.factions.is_ai(str(secs[k].owner)):
-				tgt_names.append("Sector %d (%s)" % [k + 1, g.factions.def(str(secs[k].owner)).short])
-				tgt_keys.append([wi, k])
-		var cur := 0
-		for i in range(tgt_keys.size()):
-			if tgt_keys[i] == f.get("target", [-1, -1]):
-				cur = i
 		var retreats := [0.1, 0.3, 0.5]
 		ui.body.add_child(ui.hbox([ui.lbl(str(f.name), 8, ui.C_GOLD),
 			ui.option(docs.map(func(x): return x.capitalize()), maxi(0, docs.find(str(f.doctrine))), func(i): f.doctrine = docs[i]),
 			ui.option(["Retreat at 10%", "Retreat at 30%", "Retreat at 50%"], maxi(0, retreats.find(float(f.get("retreat", 0.3)))), func(i): f.retreat = retreats[i]),
-			ui.option(tgt_names, cur, func(i): f.target = tgt_keys[i]),
 			ui.check_btn("Replace losses", f.get("auto", true), func(on): f.auto = on)]))
 		ui.body.add_child(ui.lbl(("  " + ", ".join(comp)) if not comp.is_empty() else "  No ships yet", 8, ui.C_DIM))
 		ui.body.add_child(ui.lbl("  " + str(cb.DOCTRINE_TEXT[str(f.doctrine)]), 8, ui.C_DIM))

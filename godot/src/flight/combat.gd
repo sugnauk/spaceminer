@@ -5,7 +5,7 @@ extends RefCounted
 ##  * Ten warship classes with a counter table, built at shipyards from
 ##    credits plus manufactured parts, in a visible construction queue.
 ##  * Player war fleets with doctrines (defensive, aggressive, escort,
-##    interception, siege), a retreat threshold, repairs at the station and
+##    interception), a retreat threshold, repairs at the station and
 ##    automatic replacement of losses.
 ##  * Raids by hostile factions, paid from their treasury, announced ahead,
 ##    escalating with the player's territory and progress. Raiders steal
@@ -13,7 +13,9 @@ extends RefCounted
 ##    touch the station or home sectors (the protected foundation).
 ##  * Destroyed warships leave wrecks. Salvaging foreign wrecks yields tech
 ##    fragments; four unlock a faction module for all your warships.
-##  * Sieges take faction outposts, turning their sector into yours.
+##  * v0.79: sieges are gone. Sectors are only the layout of faction space
+##    since v0.77, so a war fleet can no longer take one; old saves' siege
+##    fleets turn aggressive (navy()).
 ##  * Battles are saved with the world and resume on return; offline time
 ##    never destroys ships or removes territory (raids are resolved as a
 ##    capped ore loss).
@@ -62,10 +64,10 @@ const COUNTER := {
 	"dreadnought": {"small": 0.2, "light": 0.5, "medium": 1.2, "heavy": 1.5, "capital": 1.6},
 	"pdturret":    {"small": 2.4, "light": 1.4, "medium": 0.7, "heavy": 0.4, "capital": 0.3},
 }
-const DOCTRINES := ["defensive", "aggressive", "escort", "interception", "siege"]
+const DOCTRINES := ["defensive", "aggressive", "escort", "interception"]
 const DOCTRINE_TEXT := {"defensive": "Hold near the station and outposts; engage what comes close.",
 	"aggressive": "Hunt every enemy ship on the planet.", "escort": "Shadow your haulers and miners.",
-	"interception": "Fly fast to raiders attacking your vehicles.", "siege": "Attack a faction outpost and take its sector."}
+	"interception": "Fly fast to raiders attacking your vehicles."}
 
 ## Faction modules unlocked by salvage (four fragments each).
 const TECH := {
@@ -80,7 +82,6 @@ const FRAGMENTS := 4
 const STATION_SAFE := 420.0   # raiders never enter this radius of the station
 const REPAIR_RADIUS := 260.0
 const WARNING := 45.0
-const OUTPOST_HP := {"vharr": 2400.0, "rust": 1800.0, "concord": 3200.0}
 
 ## Classes each faction prefers in its raids (from cheap to heavy).
 const FAC_MIX := {"vharr": ["fighter", "corvette", "destroyer", "fighter", "cruiser", "dreadnought"],
@@ -108,6 +109,10 @@ func navy() -> Dictionary:
 		n.tech = {}
 		n.frag = {}
 		n.next = 1
+	for f in n.fleets:
+		if not DOCTRINES.has(str(f.get("doctrine", ""))):
+			f.doctrine = "aggressive"
+		f.target = [-1, -1]
 	return n
 
 ## Combat effects need the tech active (integrated); build unlocks only
@@ -438,7 +443,8 @@ func step_world(wi: int, dt: float, vis: bool):
 	var ships: Array = w.get("warships", [])
 	if wi == int(g.S.current) and g.get("dogfight") != null:
 		g.dogfight.step_world_bolts(wi, dt)
-	if ships.is_empty() and w.get("outpost_hp", {}).is_empty():
+	w.erase("outpost_hp")      # sieges are gone (v0.79)
+	if ships.is_empty():
 		step_wrecks(wi, dt)
 		return
 	var fleets: Array = navy().fleets
@@ -478,8 +484,6 @@ func step_world(wi: int, dt: float, vis: bool):
 			elif vis:
 				var fc: Color = g.factions.def(str(s.fac)).get("glow", Color("#ffb347")) if str(s.fac) != "you" else Color("#ffb347")
 				g.add_beam(s.p, t.p, fc, clampf(sqrt(dps(s)) * 0.35, 1.0, 5.0), "unit")
-		elif int(s.get("siege", -1)) >= 0:
-			siege_fire(wi, w, s, dt, vis)
 		# frigates shield and patch up nearby friends
 		if str(s.cls) == "frigate":
 			for o in ships:
@@ -571,9 +575,6 @@ func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: floa
 			"escort":
 				anchor = escort_point(w, s)
 				r = 600.0
-			"siege":
-				r = 500.0
-				anchor = siege_point(wi, fl)
 		if static_ship:
 			anchor = s.p
 			r = reach(s)
@@ -588,16 +589,6 @@ func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: floa
 		return
 	s.state = "idle"
 	match doctrine:
-		"siege":
-			var k := int(fl.get("target", [-1, -1])[1]) if int(fl.get("target", [-1, -1])[0]) == wi else -1
-			if k >= 0 and g.factions.is_ai(g.claims.owner(wi, k)):
-				s.siege = k
-				var op: Vector2 = g.claims.centre(wi, k)
-				if s.p.distance_to(op) > reach(s) * 0.8:
-					fly(s, op, dt)
-				return
-			s.siege = -1
-			fly(s, patrol_spot(s, Vector2(0, 160)), dt)
 		"escort":
 			fly(s, patrol_spot(s, escort_point(w, s)), dt)
 		_:
@@ -620,12 +611,6 @@ func escort_point(w: Dictionary, s: Dictionary) -> Vector2:
 		return Vector2.ZERO
 	return us[int(s.id) % us.size()].p
 
-func siege_point(wi: int, fl: Dictionary) -> Vector2:
-	var tg: Array = fl.get("target", [-1, -1])
-	if int(tg[0]) == wi and int(tg[1]) >= 0:
-		return g.claims.centre(wi, int(tg[1]))
-	return Vector2.ZERO
-
 func repair(s: Dictionary, dt: float):
 	var mh := max_hp("you", str(s.cls))
 	if float(s.hp) >= mh:
@@ -637,54 +622,6 @@ func repair(s: Dictionary, dt: float):
 		return
 	g.S.credits = float(g.S.credits) - cost
 	s.hp = float(s.hp) + add
-
-## Siege: damage the faction outpost of the target sector; at zero it falls.
-func siege_fire(wi: int, w: Dictionary, s: Dictionary, dt: float, vis: bool):
-	var k := int(s.siege)
-	var o: String = g.claims.owner(wi, k)
-	if not g.factions.is_ai(o):
-		s.siege = -1
-		return
-	var op: Vector2 = g.claims.centre(wi, k)
-	if s.p.distance_to(op) > reach(s):
-		return
-	if not w.has("outpost_hp"):
-		w.outpost_hp = {}
-	var key := str(k)
-	var hp := float(w.outpost_hp.get(key, OUTPOST_HP.get(o, 2000.0) * (1.0 + 0.15 * wi)))
-	var mult: float = COUNTER[str(s.cls)]["capital"]
-	hp -= dps(s) * mult * dt
-	if vis:
-		g.add_beam(s.p, op, Color("#ffb347"), 2.0, "unit")
-	if not w.get("defended", {}).has(key):
-		# the faction scrambles defenders from its treasury
-		if not w.has("defended"):
-			w.defended = {}
-		w.defended[key] = true
-		launch(wi, o, budget(o, 0.35), op, false)
-		g.factions.change(o, -20.0, "siege")
-		alert("%s outpost in sector %d is under siege" % [g.factions.def(o).short, k + 1], g.factions.color(o))
-	if hp <= 0.0:
-		capture(wi, k, o)
-		w.outpost_hp.erase(key)
-		w.get("defended", {}).erase(key)
-	else:
-		w.outpost_hp[key] = hp
-
-func capture(wi: int, k: int, fac: String):
-	var sec: Dictionary = g.claims.sectors(wi)[k]
-	sec.owner = "you"
-	sec.stage = 2
-	sec["captured"] = fac
-	var w: Dictionary = g.S.worlds[wi]
-	w.structures.append({"key": "depot", "p": g.claims.centre(wi, k), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": g.time, "outpost": k, "captured": fac})
-	w.npcs = w.get("npcs", []).filter(func(n): return int(n.home) != k)
-	g.factions.change(fac, -25.0, "war")
-	for d in g.factions.DEFS:
-		if d.key != fac and d.key != "vharr" and fac != "vharr":
-			g.factions.change(str(d.key), -5.0, "")
-	g.S.stats["sectors_captured"] = int(g.S.stats.get("sectors_captured", 0)) + 1
-	alert("Sector %d captured from the %s: their outpost is yours" % [k + 1, g.factions.def(fac).name], Color("#8fe07a"), false)
 
 # -------------------------------------------------------------------- AI
 

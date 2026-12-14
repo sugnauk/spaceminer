@@ -1,6 +1,6 @@
 extends RefCounted
 ## Discoveries, rare cores and unique blueprints, ship mastery,
-## achievements, planetary clearance and which systems you have charted. (The opening
+## achievements, belt clearance (royalties) and which systems you have charted. (The opening
 ## tutorial is the guided start: src/progression/guided_start.gd.)
 
 var g
