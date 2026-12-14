@@ -728,13 +728,14 @@ func build_page(t: String):
 	match t:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
-		"fleet": build_fleet_tab()
+		"fleet":
+			build_fleet_tab()
+			w_factions.build_warships()
 		"industry": build_industry()
 		"plans": build_plans()
 		"market": build_market()
 		"galaxy", "system": build_galaxy()
 		"factions": build_factions()
-		"military": build_military()
 		"colonies": build_colonies()
 		"goals": build_goals()
 		"guide": build_guide()
@@ -783,15 +784,12 @@ func dip_page(p: String):
 func build_factions():
 	return w_factions.build_factions()
 
-var war_fleet := 0
 
 ## Goals page: the goal list, the war arc and relic sites.
 func build_goals():
 	return w_industry.build_goals()
 func build_colonies():
 	return w_factions.build_colonies()
-func build_military():
-	return w_factions.build_military()
 
 func check_btn(text: String, on: bool, cb: Callable) -> Button:
 	return w_industry.check_btn(text, on, cb)

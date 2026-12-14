@@ -1287,7 +1287,6 @@ func battle(wi: int, a: Array, b: Array, limit := 120.0) -> String:
 		s.fleet = 0
 	for i in range(b.size()):
 		cb.spawn(wi, "vharr", b[i], Vector2(2000 + i * 20, 2150))
-	cb.navy().fleets[0].doctrine = "aggressive"
 	cb.navy().fleets[0].retreat = 0.0
 	cb.navy().fleets[0].auto = false
 	var t := 0.0
@@ -1411,10 +1410,12 @@ func test_combat():
 		cb.step_world(vp, 0.1, false)
 	ok(int(far.cargo[1]) == 0 and float(far.get("disabled", 0.0)) > 0.0 and int(g.S.stats.get("raided", 0)) >= 30, "raiders steal cargo and disable vehicles")
 	ok(w.units.size() == 2 and int(safe.cargo[1]) == 30, "vehicles are never destroyed and the station is safe")
-	# sieges are gone (v0.79): an old save's siege fleet turns aggressive
-	cb.navy().fleets[0].doctrine = "siege"
-	cb.navy().fleets[0].target = [vp, 6]
-	ok(str(cb.navy().fleets[0].doctrine) == "aggressive" and cb.navy().fleets[0].target == [-1, -1] and not cb.DOCTRINES.has("siege"), "old siege fleets turn aggressive and lose their sector target")
+	# v0.79: war fleets and doctrines are gone; an old save's fleets fold into one group
+	cb.navy().fleets = [{"name": "Home guard", "doctrine": "siege", "retreat": 0.3, "target": [vp, 6], "auto": true}, {"name": "B", "doctrine": "escort"}]
+	ok(cb.navy().fleets.size() == 1 and not cb.navy().fleets[0].has("doctrine") and cb.war_order(vp) == "guard", "old war fleets fold into one group that guards")
+	cb.set_war_order(vp, "escort")
+	ok(cb.war_order(vp) == "escort", "warships can be ordered to escort you")
+	cb.set_war_order(vp, "guard")
 	# your own ship can be shot down: cargo lost, you wake in the med bay at
 	# the last station and the insurer replaces the hull after a claim wait
 	g.S.current = vp
@@ -1486,12 +1487,12 @@ func test_colonies():
 		g.S.stock[i] = 500
 	ok(co.found_lock(0) == "", "a station can be opened at a charted planet with no sectors held (%s)" % co.found_lock(0))
 	var cost0: float = co.colony_cost(0)
-	var cap0: int = g.combat.command_cap()
+	var cap0: int = g.combat.based_cap(0)
 	ok(co.found(0, "fortress") and co.stage(0) == 1 and co.template(0) == "fortress", "open a fortress station")
 	ok(cost0 > 0.0 and int(g.S.stock[33]) == 460, "the station kit costs credits and materials")
 	ok(co.colony_look(0).template == "fortress" and co.colony_look(0).seed != co.colony(1).seed, "each station has its own look and seed")
 	ok(co.colony_look(0).form == "orbital" and co.FORMS.mining == "asteroid" and co.FORMS.balanced == "ring", "stations are orbital, ring habitats or asteroid stations")
-	ok(g.combat.command_cap() == cap0 + 4, "a fortress adds command points")
+	ok(g.combat.based_cap(0) == cap0 + 6, "a fortress bases 6 more warships")
 	if g.get("traffic") != null:
 		ok(bool(g.traffic.st_by_wi.get(0, {}).get("own", false)) or g.exchange.spots(0).size() > 0, "your station joins the traffic network")
 	# growth from supplied goods

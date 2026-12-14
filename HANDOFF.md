@@ -2,17 +2,9 @@
 
 Angus approved all three (audit doc: https://claude.ai/artifact/MUUk8i2VHqnTc1oa8qTwPD). Branch: `claude/project-thread-39tdmb`. Ship them as one PR with a `bump: minor` fragment in `changes/`, then delete this file before merging.
 
-## 1. Fold Corp > Military into Corp > Fleet (in progress)
-Done (not yet tested):
-- `src/flight/combat.gd`: doctrines, war fleets and command points removed. One order per planet, `war_order(wi)` = "guard" (hunt anything hostile on the planet, raiders first) or "escort" (stay with the player at the current planet). Each planet bases `based_cap(wi)` warships (12, +6 fortress, +4 Great station via `colonies.based_bonus`). `navy()` migrates old saves to one fleet. Fixed `RETREAT` 0.3.
-- `src/factions/colonies.gd`: `command_bonus` replaced by `based_bonus`; fortress text updated.
-- `game.gd`: `--battle` no longer sets a doctrine.
-- `src/ui/win_factions.gd`: `build_military` replaced by `build_warships` (order picker, based count, build grid, link to Foreign tech).
-Left:
-- `src/ui/ui.gd` build_page: drop the "military" case, and call `w_factions.build_warships()` after `build_fleet_tab()` for "fleet"; remove `build_military` forwarder and `war_fleet` var.
-- `src/ui/routes.gd`: remove the Military tab from Corp; map features "military", "doctrines" (and add "warships") to "fleet"; alias "win_military" to "fleet".
-- Tests in `src/tests/tests.gd`: `battle()` and around line 1290 set `fleets[0].doctrine`, remove those lines; the v0.78.1 siege migration test (~line 1415) should check `navy()` collapses old fleets to one; the fortress test (~line 1489) uses `command_cap()`: change to `based_cap(0) == 12 + 6` after founding a fortress. Grep tests for `doctrine`, `command_cap`, `DOCTRINE`.
-- README/roadmap: no doctrines or command points.
+## 1. Fold Corp > Military into Corp > Fleet (done, compiles; full suite not yet run)
+- `combat.gd`: one order per planet (`war_order`: guard / escort), `based_cap` (12, +6 fortress, +4 Great station), no doctrines or command points; `navy()` folds old fleets into one.
+- `win_factions.gd` `build_warships()` is shown under Corp > Fleet (`ui.gd`); Military tab removed from `routes.gd` (old ids route to Fleet). Tests updated.
 
 ## 2. Drop belt clearance pay, new Industrial ring effect (not started)
 - `src/progression/progress.gd` `check_planets()`: stop the BELT CLEARED banner, reward and `w.done` royalties (keep `w.done` only if other code needs it; grep `.done`).
