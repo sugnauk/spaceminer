@@ -153,6 +153,7 @@ func draw_layer(v):
 			else:
 				draw_struct(v, b)
 	g.universe.draw_voxel(v, wi)
+	g.salvage.draw_voxel(v, wi)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)

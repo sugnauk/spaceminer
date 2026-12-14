@@ -4,32 +4,51 @@ extends RefCounted
 ##  * Charting: there are no jump permits. Any system with a lane route
 ##    through systems on your map can be jumped to; arriving charts it and
 ##    opens all its planets. The first visit pays exploration data.
-##  * Scanner ping (key 8, ten-second cooldown): reveals signals at the
-##    planet you are at. Signals are relic beacons, rare mineral fields,
-##    colony surveys and lost probes. Fly close and hold position for five
-##    seconds to resolve one.
-##  * Data: charting, signals and colony ratings become exploration data in
-##    your scanner memory. It sells at any station when you dock (research
-##    platforms pay half again).
+##  * Scanner ping (v0.80, ping key, ten-second cooldown): a pulse that
+##    sweeps out PING_RANGE from your ship. Signals inside it show up; ones
+##    near the edge come back as faint contacts, a circle of doubt that
+##    shrinks each time you ping from closer, until within LOCK_R the
+##    contact locks and shows what it is. Signals out of range stay hidden,
+##    so you fly round the planet pinging to find them all.
+##  * Signals: relic beacons, rare mineral fields, colony surveys, lost
+##    probes, anomalies and deep-space derelicts. Fly through a locked
+##    signal to scan it. A locked derelict is a hulk you scrape with the
+##    salvage beam (salvage.gd); finding it logs data and stripping it logs
+##    more.
+##  * Hidden caves: a ping close to a planet sweeps its surface and finds
+##    the cave sites on it. Until then they can't be landed at (landing.gd).
+##  * Data: charting, signals, cave surveys and colony ratings become
+##    exploration data in your scanner memory. It sells at any station when
+##    you dock (research platforms pay half again).
 ##  * Relics: a resolved relic beacon pays credits and sometimes a
 ##    gear blueprint. Rare fields mark their plot grade A for you.
 ##  * Colony ratings: every planet has a 1 to 5 star rating for settling,
 ##    learned by pinging there.
 ##
 ## State: S.explore (store). Signal positions are seeded per planet.
+## found[id] = true once a contact is seen; fix[id] is its doubt radius
+## (0 or missing = locked).
 
 var g
 var store_key := "explore"
 
 const PING_COOL := 10.0
-const RESOLVE_R := 150.0
-const RESOLVE_TIME := 5.0
+const PING_RANGE := 3000.0        # the pulse reaches this far
+const LOCK_R := 900.0             # contacts this close lock at once
+const DOUBT := 0.22               # doubt radius per unit of distance beyond that
+const RESOLVE_R := 80.0           # fly this close through a locked signal to scan it
+const CAVE_R := 2400.0            # ping this close to a landing corridor to sweep the surface
+const CAVE_VALUE := 650.0
+const DERELICT_FOUND := 400.0     # data for pinning down a derelict
 const SIGNALS := {
 	"relic": {"name": "Concord relic beacon", "value": 2200.0, "col": Color("#ffd27a")},
 	"field": {"name": "Rare mineral field", "value": 900.0, "col": Color("#7fd3ff")},
 	"colony": {"name": "Colony survey site", "value": 700.0, "col": Color("#8fe07a")},
 	"probe": {"name": "Lost probe", "value": 500.0, "col": Color("#c0c8d8")},
+	"anomaly": {"name": "Anomaly", "value": 1600.0, "col": Color("#c79bff")},
+	"derelict": {"name": "Deep-space derelict", "value": 900.0, "col": Color("#ffb070")},
 }
+const ANOMALIES := ["Gravity lens", "Ion bloom", "Dark-matter wake", "Magnetar echo", "Cold plasma knot", "Tachyon shear"]
 ## Data values for the starter; payscale.found_mult raises them with the ship
 const CHART_VALUE := 1200.0
 const RATING_VALUE := 150.0
@@ -38,8 +57,7 @@ const RESEARCH_BONUS := 1.5
 var rng := RandomNumberGenerator.new()
 var ping_cd := 0.0
 var ping_fx := 0.0
-var resolve_t := 0.0
-var resolve_id := ""
+var ping_at := Vector2.ZERO
 var cache := {}
 
 func _init(game):
@@ -49,13 +67,18 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"found": {}, "done": {}, "ratings": {}, "charted": {}, "data": 0.0, "sold": 0.0, "pings": 0}
+	return {"found": {}, "fix": {}, "done": {}, "ratings": {}, "charted": {}, "caves": {}, "data": 0.0, "sold": 0.0, "pings": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
 
 func st() -> Dictionary:
-	return g.stores.section(self)
+	var s: Dictionary = g.stores.section(self)
+	if not s.has("fix"):
+		s.fix = {}
+	if not s.has("caves"):
+		s.caves = {}
+	return s
 
 # --------------------------------------------------------------- charting
 
@@ -82,17 +105,17 @@ func chart(si: int) -> bool:
 
 # ---------------------------------------------------------------- signals
 
-## Seeded signals at a planet: [{id, kind, p}]. More in wild space.
+## Seeded signals at a planet: [{id, kind, p, wi, name}]. More in wild space.
 func signals(wi: int) -> Array:
 	if cache.has(wi):
 		return cache[wi]
 	var r := RandomNumberGenerator.new()
 	r.seed = wi * 4111 + 977
 	var sec: String = g.universe.security_of_planet(wi)
-	var n: int = r.randi_range(0, 1) + {"core": 0, "frontier": 1, "outer": 2}.get(sec, 1)
+	var n: int = r.randi_range(1, 2) + {"core": 0, "frontier": 1, "outer": 2}.get(sec, 1)
 	var rg: Dictionary = g.rocks.ring(wi)
 	var out: Array = []
-	var kinds: Array = ["relic", "field", "colony", "probe", "probe", "field"]
+	var kinds: Array = ["relic", "field", "colony", "probe", "anomaly", "derelict", "field", "anomaly", "derelict", "probe"]
 	for i in range(n):
 		var k: String = kinds[r.randi() % kinds.size()]
 		var p: Vector2
@@ -100,15 +123,58 @@ func signals(wi: int) -> Array:
 			p = rg.c + Vector2.from_angle(r.randf() * TAU) * float(rg.r)
 		else:
 			p = rg.c + Vector2.from_angle(r.randf() * TAU) * (float(rg.out) + r.randf_range(200.0, 1100.0))
-		out.append({"id": "%d:%d" % [wi, i], "kind": k, "p": p.round(), "wi": wi})
+		var nm := str(SIGNALS[k].name)
+		if k == "anomaly":
+			nm = str(ANOMALIES[r.randi() % ANOMALIES.size()])
+		out.append({"id": "%d:%d" % [wi, i], "kind": k, "p": p.round(), "wi": wi, "name": nm})
 	cache[wi] = out
 	return out
+
+func signal_of(id: String) -> Dictionary:
+	var wi := int(id.split(":")[0])
+	for s in signals(wi):
+		if str(s.id) == id:
+			return s
+	return {}
 
 func found(id: String) -> bool:
 	return st().found.has(id)
 
+## Doubt radius of a contact (0 = locked: exact position and kind known).
+func doubt(id: String) -> float:
+	return float(st().fix.get(id, 0.0))
+
+func locked(id: String) -> bool:
+	return found(id) and doubt(id) <= 0.0
+
 func done(id: String) -> bool:
 	return st().done.has(id)
+
+## Where a faint contact seems to be: the true spot nudged, seeded per
+## contact and doubt, so it stays put until you ping again from closer.
+func seen_at(s: Dictionary) -> Vector2:
+	var d := doubt(str(s.id))
+	if d <= 0.0:
+		return s.p
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(str(s.id)) + int(d)
+	return s.p + Vector2.from_angle(r.randf() * TAU) * d * r.randf_range(0.2, 0.7)
+
+## Deep-space derelicts pinned down at a planet and not yet stripped
+## (salvage.gd scrapes them).
+func derelicts(wi: int) -> Array:
+	var out: Array = []
+	for s in signals(wi):
+		if str(s.kind) == "derelict" and locked(str(s.id)) and not done(str(s.id)):
+			out.append(s)
+	return out
+
+## salvage.gd: a deep-space derelict was stripped bare.
+func salvaged(id: String):
+	if done(id):
+		return
+	st().done[id] = true
+	st().data = float(st().data) + float(SIGNALS.derelict.value) * g.pay.found_mult()
 
 func rating(wi: int) -> int:
 	var r := RandomNumberGenerator.new()
@@ -118,7 +184,57 @@ func rating(wi: int) -> int:
 		base += 1
 	return clampi(base, 1, 5)
 
-## Scanner ping: reveal this planet's signals and its colony rating.
+# ------------------------------------------------------------------ caves
+
+## The cave sites on planet wi (wild landing sites, wilds.gd).
+func caves(wi: int) -> Array:
+	var L = g.get("landing")
+	if L == null:
+		return []
+	var out: Array = []
+	for b in L.bodies(wi):
+		for s in L.sites_on(str(b.key)):
+			if str(s.get("kind", "")) == "cave" and s.get("wild", false):
+				out.append(s)
+	return out
+
+## Can you find your way into this site? Only hidden caves say no, until a
+## ping sweeps their planet or a contract sends you there.
+func cave_known(s: Dictionary) -> bool:
+	if str(s.get("kind", "")) != "cave" or not s.get("wild", false):
+		return true
+	var key := str(s.get("key", ""))
+	if st().caves.has(key):
+		return true
+	var gr = g.get("ground")
+	if gr != null and str(gr.active().get("site_key", "")) == key:
+		return true
+	return false
+
+## Sweep the surfaces in ping range; returns caves found.
+func sweep_caves(wi: int) -> int:
+	var L = g.get("landing")
+	if L == null:
+		return 0
+	var n := 0
+	for s in caves(wi):
+		var key := str(s.key)
+		if st().caves.has(key):
+			continue
+		if (g.S.player as Vector2).distance_to(L.corridor(str(s.body), wi)) > CAVE_R and not g.smoke:
+			continue
+		st().caves[key] = float(g.S.play_time)
+		st().data = float(st().data) + CAVE_VALUE * g.pay.found_mult()
+		n += 1
+		g.notify("Surface scan: hidden caves at %s on %s. You can land there now" % [str(s.name), str(L.body(str(s.body), wi).get("name", s.body))], Color("#ff9a6a"))
+	return n
+
+# ------------------------------------------------------------------- ping
+
+## Scanner ping: a pulse out to PING_RANGE. New contacts in range show up,
+## faint ones sharpen, close ones lock; it sweeps nearby planet surfaces for
+## caves and learns the planet's colony rating. Returns new contacts plus
+## caves found, or -1 when the scanner can't ping.
 func ping() -> int:
 	if ping_cd > 0.0:
 		return -1
@@ -127,27 +243,58 @@ func ping() -> int:
 		return -1
 	ping_cd = PING_COOL
 	ping_fx = 1.0
+	ping_at = g.S.player
 	st().pings = int(st().pings) + 1
 	var wi := int(g.S.current)
+	var me: Vector2 = g.S.player
 	var n := 0
+	var locks := 0
 	for s in signals(wi):
-		if not found(str(s.id)):
-			st().found[str(s.id)] = true
+		var id := str(s.id)
+		if done(id):
+			continue
+		var d := me.distance_to(s.p)
+		if d > PING_RANGE:
+			continue
+		var err := 0.0 if d <= LOCK_R else snappedf((d - LOCK_R) * DOUBT + 60.0, 10.0)
+		var was_locked := locked(id)
+		if not found(id):
+			st().found[id] = true
+			st().fix[id] = err
 			n += 1
+		elif err < doubt(id):
+			st().fix[id] = err
+		if err <= 0.0:
+			st().fix.erase(id)
+			if not was_locked:
+				locks += 1
+				_locked(s)
 	if not st().ratings.has(str(wi)):
 		st().ratings[str(wi)] = rating(wi)
 		st().data = float(st().data) + RATING_VALUE * rating(wi) * g.pay.found_mult()
 		g.notify("Colony rating for %s: %d of 5" % [str(g.db.planets[wi].name), rating(wi)], Color("#8fe07a"))
-	g.notify("Scanner ping: %d new signal%s" % [n, "" if n == 1 else "s"] if n > 0 else "Scanner ping: nothing new here", Color("#7fd3ff"))
+	var cv := sweep_caves(wi)
+	var msg := "Scanner ping: nothing new in range"
+	if n > 0:
+		msg = "Scanner ping: %d new contact%s%s" % [n, "" if n == 1 else "s", ". Ping closer to pin them down" if locks < n else ""]
+	elif locks > 0:
+		msg = "Scanner ping: %d contact%s locked" % [locks, "" if locks == 1 else "s"]
+	g.notify(msg, Color("#7fd3ff"))
 	g.bus.emit_event("scanned", {"by": "you", "wi": wi, "signals": n})
-	return n
+	return n + cv
+
+## A contact just locked.
+func _locked(s: Dictionary):
+	if str(s.kind) == "derelict":
+		st().data = float(st().data) + DERELICT_FOUND * g.pay.found_mult()
+		g.notify("Derelict pinned down: fly in and scrape it with the salvage beam", SIGNALS.derelict.col)
 
 func resolve(s: Dictionary):
 	var id := str(s.id)
 	st().done[id] = true
 	var d: Dictionary = SIGNALS[s.kind]
 	st().data = float(st().data) + float(d.value) * g.pay.found_mult()
-	var msg := "%s logged" % str(d.name)
+	var msg := "%s scanned" % str(s.get("name", d.name))
 	match str(s.kind):
 		"relic":
 			g.earn(600.0)
@@ -159,12 +306,18 @@ func resolve(s: Dictionary):
 			var k: int = g.claims.sector_at(int(s.wi), s.p)
 			g.plots.st().surveyed[g.plots.key(int(s.wi), k)] = true
 			msg += ": plot %d holds rich ore" % (k + 1)
+		"anomaly":
+			msg += ": rare readings logged"
 	g.notify(msg, SIGNALS[s.kind].col)
+	if not g.smoke:
+		g.float_text(s.p, "SCANNED", SIGNALS[s.kind].col)
 
+## A locked signal you're flying through (derelicts are scraped instead).
 func target() -> Dictionary:
 	var wi := int(g.S.current)
 	for s in signals(wi):
-		if found(str(s.id)) and not done(str(s.id)) and (g.S.player as Vector2).distance_to(s.p) < RESOLVE_R:
+		var id := str(s.id)
+		if str(s.kind) != "derelict" and locked(id) and not done(id) and (g.S.player as Vector2).distance_to(s.p) < RESOLVE_R:
 			return s
 	return {}
 
@@ -192,39 +345,56 @@ func step(dt: float, docked: bool):
 	if not site.is_empty() and str(site.kind) == "research" and data_value() > 0.0:
 		sell_data(RESEARCH_BONUS)
 	var t := target()
-	if t.is_empty():
-		resolve_t = 0.0
-		return
-	if str(t.id) != resolve_id:
-		resolve_id = str(t.id)
-		resolve_t = 0.0
-	resolve_t += dt
-	if resolve_t >= RESOLVE_TIME:
-		resolve_t = 0.0
+	if not t.is_empty():
 		resolve(t)
 
 func draw(dr, wi: int):
 	var lw := 1.5 / maxf(0.25, g.zoom)
 	if ping_fx > 0.0:
-		dr.ci.draw_arc(g.S.player, (1.0 - ping_fx) * 1800.0, 0, TAU, 64, Color(0.5, 0.85, 1.0, ping_fx * 0.6), lw * 2.0)
+		var t := 1.0 - ping_fx
+		var r := PING_RANGE * minf(1.0, t * 1.15)
+		dr.ci.draw_arc(ping_at, r, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.7), lw * 3.0)
+		dr.ci.draw_arc(ping_at, r * 0.92, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.25), lw * 1.5)
+		dr.ci.draw_arc(ping_at, PING_RANGE, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.2), lw)
 	for s in signals(wi):
-		if not found(str(s.id)) or done(str(s.id)) or not dr.visible(s.p, 60):
+		var id := str(s.id)
+		if not found(id) or done(id):
+			continue
+		var at := seen_at(s)
+		var dbt := doubt(id)
+		if not dr.visible(at, 60.0 + dbt):
+			continue
+		if dbt > 0.0:
+			# a faint contact: a ring of doubt, kind unknown
+			var fc := Color(0.6, 0.8, 1.0, 0.55)
+			var seg := 24
+			for k in range(seg):
+				if k % 2 == 0:
+					dr.ci.draw_arc(at, dbt, TAU * k / seg, TAU * (k + 1) / seg, 4, fc, lw)
+			dr.ci.draw_circle(at, 3.0 / maxf(0.3, g.zoom), fc)
+			dr.label(at + Vector2(0, -dbt - 12), "FAINT CONTACT  //  PING CLOSER", fc, 8)
 			continue
 		var col: Color = SIGNALS[s.kind].col
-		var pulse := 10.0 + 4.0 * sin(g.time * 3.0)
+		if str(s.kind) == "derelict":
+			# the hulk itself is drawn and scraped by salvage.gd
+			dr.label(s.p + Vector2(0, -60), "DEEP-SPACE DERELICT", col, 8)
+			continue
+		var pulse: float = 10.0 + 4.0 * sin(g.time * 3.0)
+		if str(s.kind) == "anomaly":
+			for k in range(3):
+				var a0: float = g.time * (1.2 + 0.4 * k) + float(k) * 2.1
+				dr.ci.draw_arc(s.p, 18.0 + 10.0 * k, a0, a0 + PI * 1.2, 16, Color(col, 0.8 - 0.2 * k), lw)
 		dr.ci.draw_arc(s.p, pulse, 0, TAU, 16, col, lw)
 		dr.ci.draw_arc(s.p, pulse * 2.2, 0, TAU, 24, Color(col, 0.35), lw)
-		if resolve_id == str(s.id) and resolve_t > 0.0:
-			dr.ci.draw_arc(s.p, 30.0, 0, TAU * resolve_t / RESOLVE_TIME, 24, col, lw * 2.0)
 		if g.zoom > 0.3 or (g.S.player as Vector2).distance_to(s.p) < 800.0:
-			dr.label(s.p + Vector2(0, -34), str(SIGNALS[s.kind].name).to_upper(), col, 8)
+			dr.label(s.p + Vector2(0, -34), "%s  //  FLY THROUGH TO SCAN" % str(s.get("name", SIGNALS[s.kind].name)).to_upper(), col, 8)
 
 func hud_text() -> String:
 	return ("DATA %s" % g.fmt(data_value())) if data_value() > 0.0 else ""
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Exploration", "Systems charted %d  //  signals resolved %d  //  data sold %s CR" % [s.charted.size(), s.done.size(), g.fmt(float(s.sold))]]
+	var out: Array = ["Exploration", "Systems charted %d  //  signals scanned %d  //  caves found %d  //  data sold %s CR" % [s.charted.size(), s.done.size(), s.caves.size(), g.fmt(float(s.sold))]]
 	if data_value() > 0.0:
 		out.append("Scanner memory: %s CR of data (sells when you dock)" % g.fmt(data_value()))
 	var best := -1
