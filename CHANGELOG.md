@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.72.1 (2026-12-14)
+
+- Contract tips in the Market page and the combat ladder now point to the Contracts app instead of the retired Z key.
+- The README controls and feature list are up to date (E to dock and land, the pilot console, Cruise, plans instead of research, the five mission tiers), and the roadmap is marked as a historical record.
+- The bingo fuel check now allows for cruising home, so it no longer fires far too early in the bigger space.
+
 ## v0.72.0 (2026-12-14)
 
 - Aimed subsystem targeting: press T (or use the pilot console) to aim at an enemy's hull, engines, weapons or shields.
