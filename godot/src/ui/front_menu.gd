@@ -63,7 +63,7 @@ func resume():
 	visible = false
 	ui.menu = false
 
-## A window (Settings, Achievements, Drone racing) opened from a menu: hide
+## A window (Settings, Achievements) opened from a menu: hide
 ## the menu and come back to it when that window closes.
 func open_window(t: String):
 	back = mode
@@ -207,7 +207,6 @@ func _build_pause():
 	holder.add_child(_menu_btn("RESUME", "", func(): resume(), true))
 	holder.add_child(_menu_btn("SETTINGS", "", func(): open_window("settings")))
 	holder.add_child(_menu_btn("ACHIEVEMENTS", "", func(): open_window("achievements")))
-	holder.add_child(_menu_btn("DRONE RACING", "", func(): open_window("racing")))
 	holder.add_child(_menu_btn("START FRESH", "", func(): ui.confirm_fresh()))
 	holder.add_child(_menu_btn("SAVE GAME", "", func():
 		g.save_now()

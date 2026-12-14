@@ -19,7 +19,7 @@ extends RefCounted
 const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
-		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["racing", "Racing"], ["c_backroom", "Back room"], ["jobs", "Space board"]]],
+		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"], ["jobs", "Space board"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
@@ -58,7 +58,7 @@ const FEATURES := {
 	"contracts": "c_all", "missions": "c_all", "jobs": "jobs", "combat_ladder": "jobs", "mission_board": "jobs",
 	"active_contracts": "c_active", "merc_board": "c_combat", "bounties": "c_combat",
 	"cargo_contracts": "c_cargo", "mining_contracts": "c_cargo", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
-	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom", "racing": "racing",
+	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
 	# Standing
 	"factions": "factions", "reputation": "factions", "diplomacy": "factions", "land": "factions",
 	"trade_routes": "factions", "foreign_tech": "factions",
@@ -96,7 +96,7 @@ const ACTIONS := {
 	# old one-letter keys, kept as deep links for v0.28 (proposal 5.1)
 	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
 	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
-	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals", "win_racing": "racing",
+	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
 	"win_craft": "craft", "win_jobs": "jobs",
 	# actions in the same category that are not windows
 	"menu": "@pause", "pause": "@pause", "quick_menu": "@quick",

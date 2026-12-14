@@ -174,7 +174,6 @@ func on_crafted(res: int, n: int, wi: int, pos: Vector2):
 
 ## The other loops pay XP too, so every activity moves the corporation on.
 ## Rates follow the rest of the file: about 1 XP per 30 CR of value.
-const RACE_XP := [300.0, 180.0, 120.0, 60.0]
 
 func on_kill(cost: float, pos = null):
 	add_xp(cost / 30.0, pos, "kill")
@@ -196,11 +195,6 @@ func on_trade_trip(credits: float):
 func on_treaty(fac: String):
 	add_xp(250.0)
 	toast("treaty", "Treaty signed with the " + str(g.factions.def(fac).name), "+250 XP", g.factions.color(fac))
-
-func on_race(place: int):
-	var xp: float = RACE_XP[clampi(place - 1, 0, 3)] * (1.0 + 0.1 * float(int(state().level) - 1))
-	add_xp(xp)
-	toast("race", "Race finished: place %d" % place, "+%d XP" % int(xp), Color("#ffc457"))
 
 func on_discovery(rank: float, pos = null):
 	add_xp(40.0 + 20.0 * rank, pos, "find")

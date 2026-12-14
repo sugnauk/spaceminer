@@ -118,10 +118,6 @@ ACHIEVEMENTS_V27 = [
  _a("own_large", "Big iron", "Own a large (L) hull.", "Ships", "silver", "ship_large", 1),
  _a("own_capital", "Capital ambitions", "Own a capital (XL) hull.", "Ships", "gold", "ship_capital", 1),
  _a("makers6", "Six marques", "Own a ship from all six makers.", "Ships", "gold", "makers", 6),
- # racing
- _a("race1", "Off the line", "Fly a drone race.", "Racing", "bronze", "races", 1),
- _a("race_win", "Chequered flag", "Win a drone race.", "Racing", "silver", "race_wins", 1),
- _a("race_win10", "Circuit legend", "Win 10 drone races.", "Racing", "gold", "race_wins", 10),
 ]
 
 def _c(key, cat, title, text, hint):
@@ -525,9 +521,6 @@ CODEX = [
  _c("guide_insurance", "guide", "Insurance and the med bay",
     "Lose your ship and the insurer replaces it for a claim fee, after a wait. You wake up in the med bay, or in Gravelock if you were wanted enough.",
     "Lose a ship."),
- _c("guide_racing", "guide", "Drone racing",
-    "Station racing events put you behind the controls of a remote racing drone, through hoops round the rocks, for prize money. Crash it and the drone is gone; nobody gets hurt.",
-    "Fly a drone race."),
 ]
 
 def validate():

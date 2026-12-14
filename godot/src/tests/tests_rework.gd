@@ -4710,7 +4710,7 @@ func test_controls_v26():
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
 		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
-		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE], "race_again": [KEY_R],
+		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE],
 		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
 	var diff: Array = []
 	for a in old:
@@ -5191,7 +5191,7 @@ func test_codex_v27():
 			if not (m in fe.METRICS or m.begins_with("ladder_")) or not str(a.tier) in ["bronze", "silver", "gold"]:
 				unknown = str(a.key)
 	ok(adup == "", "achievement keys are unique %s" % adup)
-	ok(tiered >= 50 and cats_seen.size() >= 12, "%d new tiered achievements across %d careers and loops" % [tiered, cats_seen.size()])
+	ok(tiered >= 50 and cats_seen.size() >= 11, "%d new tiered achievements across %d careers and loops" % [tiered, cats_seen.size()])
 	ok(unknown == "", "every new achievement has a tier and a metric the checker knows %s" % unknown)
 	# --- a new game: the first scan is silent and logs home
 	g.S[cx.store_key] = cx.store_default()
@@ -5327,13 +5327,14 @@ func test_codex_v27():
 		if n.has_meta("key"):
 			cards += 1
 	ok(cards == fe.all().size(), "the achievements page shows every achievement (%d)" % cards)
-	cx.ui_ach_cat = "Racing"
+	cx.ui_ach_cat = "Ships"
 	g.ui.refresh()
 	cards = 0
 	for n in g.ui.body.find_children("*", "PanelContainer", true, false):
 		if n.has_meta("key"):
 			cards += 1
-	ok(cards == 3, "the category filter narrows the list (%d racing)" % cards)
+	var n_ships: int = fe.all().filter(func(a): return fe.cat_of(a) == "Ships").size()
+	ok(cards == n_ships and cards < fe.all().size(), "the category filter narrows the list (%d ships)" % cards)
 	cx.ui_ach_cat = ""
 	g.ui.close()
 	g.wristlink.open_records("achievements")
@@ -5620,7 +5621,7 @@ func test_hub_reachability():
 	# every feature in the audit (audit.md sections 2-6) has a route
 	var audit := ["upgrades", "shipyard", "refit", "career", "inventory", "fleet", "military", "industry", "sectors", "bottleneck",
 		"jobs", "combat_ladder", "research", "foreign_tech", "factions", "reputation", "criminal_record", "colonies", "goals",
-		"galaxy", "system_map", "local_map", "racing", "buyers_guide", "ore_prices", "trade_terminal", "cargo_contracts",
+		"galaxy", "system_map", "local_map", "buyers_guide", "ore_prices", "trade_terminal", "cargo_contracts",
 		"warehouse", "cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
 		"deliveries", "law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
 		"dropship_crew", "rescue_calls", "merc_board", "mining_contracts", "crafting", "crafting_grid", "craft_goals", "craft_queue",
@@ -5636,7 +5637,7 @@ func test_hub_reachability():
 	ok(lost.is_empty(), "every audit feature has a route %s" % str(lost))
 	# the old command-window ids still work (saved shortcuts, dev flags)
 	var old_ids := ["upgrades", "shipyard", "fleet", "industry", "research", "guide", "market", "galaxy", "factions", "military", "colonies",
-		"goals", "racing", "jobs", "trade", "career", "inventory", "codex", "achievements", "settings", "command", "menu"]
+		"goals", "jobs", "trade", "career", "inventory", "codex", "achievements", "settings", "command", "menu"]
 	var old_lost: Array = []
 	for o in old_ids:
 		if not Routes.routed(o):
@@ -5819,7 +5820,7 @@ func test_hub_apps():
 	var cats := {}
 	for e in ca.entries():
 		cats[e.cat] = true
-	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and cats.has("racing"), "the Contracts list mixes space, on-foot, cargo, merc and racing work %s" % str(cats.keys()))
+	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and not cats.has("racing"), "the Contracts list mixes space, on-foot, cargo and merc work %s" % str(cats.keys()))
 	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Back Room jobs stay hidden until it deals with you")
 	for o in g.ground.offers("legal"):
 		o.tier = 1      # offers can roll a tier above yours (locked)
