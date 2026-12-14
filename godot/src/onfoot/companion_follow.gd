@@ -72,6 +72,9 @@ func place_near():
 func hidden() -> bool:
 	if not active():
 		return true
+	# v0.71: walking your ship in space, a bot with a job stays at its station
+	if room.get("aboard") == true and g.companions.job_of(bot) != "":
+		return true
 	var arr = room.get("arrive")
 	var lau = room.get("launch")
 	return (arr != null and float(arr) >= 0.0) or (lau != null and float(lau) >= 0.0)
