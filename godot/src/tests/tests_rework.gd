@@ -5950,6 +5950,26 @@ func test_hud_v028():
 	g.pilot.lock_t = g.pilot.MISSILE_LOCK
 	ui.refresh_hud()
 	ok(vh.target.locked and str(vh.wpn_ord.text).contains("LOCKED"), "target box and weapon block show the lock")
+	# aimed subsystem targeting: aim at the engines and knock them out
+	g.pilot.aim_sub = ""
+	g.pilot.cycle_aim()
+	ui.refresh_hud()
+	ok(g.pilot.aim_sub == "engines" and str(vh.wpn_name.text).contains("Aim: Engines"), "T aims at the engines; the weapon block says so")
+	ok((vh.target.subs as Array).size() == 3 and int(vh.target.aim) == 0, "target box: engines, weapons and shields, the aimed one framed")
+	var cwi := int(g.S.current)
+	foe.sh = 50.0
+	g.combat.player_damage(cwi, foe, 10.0)
+	ok(is_equal_approx(g.combat.esub(foe, "engines"), 1.0), "aimed hits soaked by shields don't wear the part")
+	foe.sh = 0.0
+	var hp0 := float(foe.hp)
+	g.combat.player_damage(cwi, foe, 20.0)
+	ok(g.combat.esub(foe, "engines") < 1.0 and is_equal_approx(hp0 - float(foe.hp), 20.0 * g.combat.AIM_HULL), "aimed hits wear the engines and still hurt the hull")
+	foe.sub.weapons = 0.0
+	ok(g.combat.dps(foe) == 0.0, "a ship with its weapons knocked out can't fire")
+	foe.sub.engines = 0.01
+	g.combat.player_damage(cwi, foe, 5.0)
+	ok(foe.get("disabled", false), "engines knocked out: the ship drifts disabled, ready to board")
+	g.pilot.aim_sub = ""
 	g.combat.destroy(int(g.S.current), foe)
 	g.pilot.lock_id = -1
 	ui.refresh_hud()

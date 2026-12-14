@@ -83,6 +83,7 @@ const DEFS := [
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["sub_aim", "Aim at a subsystem (hull, engines, weapons, shields)", "Flight", "flight", [KEY_T], [], {"pad": "quick"}],
 	["missile_cycle", "Cycle special missiles", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
 	["unload", "Unload to transport (tractor)", "Flight", "flight", [KEY_F], [JOY_BUTTON_X], {}],
 	["ping", "Scanner ping", "Flight", "flight", [KEY_V], [JOY_BUTTON_Y], {}],
@@ -865,6 +866,7 @@ func quick_entries() -> Array:
 		out.append(["Power to shields  %d" % pl.pips("shd"), func(): g.do_action("pip_shd"), "pip_shd", "ship", true])
 		out.append(["Power to engines  %d" % pl.pips("eng"), func(): g.do_action("pip_eng"), "pip_eng", "ship", true])
 		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset", "ship", true])
+		out.append(["Aim at: " + pl.aim_name(), func(): g.do_action("sub_aim"), "sub_aim", "ship", true])
 		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])
 		out.append(["Cruise: " + ("ON" if g.ship.cruise_toggle else "OFF"), func(): g.ship.cruise_toggle = not g.ship.cruise_toggle, "cruise", "ship", true])

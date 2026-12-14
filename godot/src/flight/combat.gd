@@ -259,7 +259,7 @@ func max_sh(fac: String, k: String) -> float:
 	return float(cls(k).sh) * m
 
 func dps(s: Dictionary) -> float:
-	var d := float(cls(str(s.cls)).dps)
+	var d := float(cls(str(s.cls)).dps) * esub_guns(s)
 	if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_lance")):
 		d *= 1.25
 	if str(s.fac) == "you" and has_tech("rust_jury"):
@@ -303,6 +303,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
+	if pilot_aim() != "":
+		amt = aimed_hit(t, amt, pilot_aim())
 	if hit(wi, t, amt):
 		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
 		if int(t.get("bounty", -1)) >= 0 and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
@@ -315,11 +317,58 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		destroy(wi, t)
 		return true
 	var c := cls(str(t.cls))
-	if not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < max_hp(str(t.fac), str(t.cls)) * 0.3 and randf() < 0.004 * amt:
+	if not c.get("static", false) and not t.get("disabled", false) and esub(t, "engines") <= 0.0:
+		disable(t, "Engines knocked out! ")
+	elif not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < max_hp(str(t.fac), str(t.cls)) * 0.3 and randf() < 0.004 * amt:
 		disable(t)
 	return false
 
-func disable(t: Dictionary):
+# ---------------------------------------------------- enemy subsystems
+## Aimed targeting: enemy ships have engines, weapons and shields. Your
+## hits only wear the part you aim at (pilot.aim_sub), and only with the
+## damage that gets past its shields; a quarter of that damage goes into the
+## part instead of the hull. Worn engines slow a ship and knock it out
+## (disabled, ready to board) at zero; worn guns fire weaker and go silent
+## at zero; a worn emitter holds and recharges less, none at zero.
+
+const ENEMY_SUBS := ["engines", "weapons", "shields"]
+const AIM_HULL := 0.75      # share of through-damage still dealt to the hull
+const AIM_WEAR := 2.5       # part lost per max-hull of through-damage
+
+func pilot_aim() -> String:
+	return str(g.pilot.aim_sub) if g.get("pilot") != null else ""
+
+## Condition of one part of a warship, 0..1 (1 until it is first hit).
+func esub(s: Dictionary, k: String) -> float:
+	return float((s.get("sub", {}) as Dictionary).get(k, 1.0))
+
+## Gun output from the weapons part: 35% when nearly gone, none at zero.
+func esub_guns(s: Dictionary) -> float:
+	var w := esub(s, "weapons")
+	return 0.0 if w <= 0.0 else lerpf(0.35, 1.0, w)
+
+## Damage aimed at part `k`: wears it with what gets past the shields and
+## returns the damage left for hit(). Static batteries have no engines.
+func aimed_hit(t: Dictionary, amt: float, k: String) -> float:
+	if not k in ENEMY_SUBS or t.get("disabled", false) or (k == "engines" and cls(str(t.cls)).get("static", false)):
+		return amt
+	var through := maxf(0.0, amt - float(t.get("sh", 0.0)))
+	if through <= 0.0:
+		return amt
+	if not t.has("sub"):
+		t.sub = {"engines": 1.0, "weapons": 1.0, "shields": 1.0}
+	var was := esub(t, k)
+	t.sub[k] = maxf(0.0, was - through / maxf(1.0, max_hp(str(t.fac), str(t.cls))) * AIM_WEAR)
+	if was > 0.0 and float(t.sub[k]) <= 0.0:
+		var nm := str(cls(str(t.cls)).name)
+		if k == "weapons":
+			g.notify("%s weapons knocked out: its guns are silent" % nm, Color("#ffd27a"))
+		elif k == "shields":
+			t.sh = 0.0
+			g.notify("%s shield emitter knocked out: no more shields" % nm, Color("#ffd27a"))
+	return amt - through * (1.0 - AIM_HULL)
+
+func disable(t: Dictionary, why := ""):
 	t.disabled = true
 	t.tid = -1
 	t.sh = 0.0
@@ -327,7 +376,7 @@ func disable(t: Dictionary):
 	var what := "take them prisoner" if take else "strip it"
 	if not take and g.get("boarding") != null and g.boarding.boardable(t):
 		what = "dock and board it, or crack its hold"
-	g.notify("%s disabled: fly alongside to %s" % [str(cls(str(t.cls)).name), what], Color("#ffd27a"))
+	g.notify("%s%s disabled: fly alongside to %s" % [why, str(cls(str(t.cls)).name), what], Color("#ffd27a"))
 
 func enemies_present(wi: int, fac := "you") -> bool:
 	for s in g.S.worlds[wi].get("warships", []):
@@ -400,7 +449,8 @@ func step_world(wi: int, dt: float, vis: bool):
 		s.calm = float(s.get("calm", 0.0)) + dt
 		# shields recharge out of combat; Vharr armour knits itself
 		if float(s.calm) > 4.0:
-			s.sh = minf(max_sh(str(s.fac), str(s.cls)), float(s.sh) + max_sh(str(s.fac), str(s.cls)) * 0.08 * dt)
+			var shf := esub(s, "shields")    # a worn emitter holds and recharges less
+			s.sh = minf(max_sh(str(s.fac), str(s.cls)) * shf, float(s.sh) + max_sh(str(s.fac), str(s.cls)) * 0.08 * shf * dt)
 			if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_regen")):
 				s.hp = minf(max_hp(str(s.fac), str(s.cls)), float(s.hp) + max_hp(str(s.fac), str(s.cls)) * 0.01 * dt)
 		if s.get("disabled", false):
@@ -483,7 +533,7 @@ func nearest_enemy(w: Dictionary, s: Dictionary, centre: Vector2, r: float, pref
 	return best
 
 func fly(s: Dictionary, to: Vector2, dt: float, boost := 1.0) -> bool:
-	var spd := float(cls(str(s.cls)).spd) * boost
+	var spd := float(cls(str(s.cls)).spd) * boost * lerpf(0.35, 1.0, esub(s, "engines"))
 	if spd <= 0.0:
 		return false
 	var d: Vector2 = to - s.p
@@ -1018,12 +1068,17 @@ func step_player(wi: int, dt: float, trigger: bool):
 		return
 	var best: Dictionary = {}
 	var bd := 300.0 * 300.0
-	for s in w.get("warships", []):
-		if g.pilot.targetable(s):
-			var d: float = s.p.distance_squared_to(g.S.player)
-			if d < bd:
-				bd = d
-				best = s
+	# your guns stay on the ship you have locked while it is in range
+	var lk: Dictionary = find(w, int(g.pilot.lock_id))
+	if not lk.is_empty() and g.pilot.targetable(lk) and lk.p.distance_squared_to(g.S.player) < bd:
+		best = lk
+	else:
+		for s in w.get("warships", []):
+			if g.pilot.targetable(s):
+				var d: float = s.p.distance_squared_to(g.S.player)
+				if d < bd:
+					bd = d
+					best = s
 	if best.is_empty():
 		return
 	var dmg: float = g.ship.gun_dps(g.ship.guns(), str(best.cls))

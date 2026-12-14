@@ -1406,7 +1406,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1450,6 +1450,8 @@ func do_action(a: String):
 			pilot.fire_missile()
 		"flares":
 			pilot.drop_flares()
+		"sub_aim":
+			pilot.cycle_aim()
 		"missile_cycle":
 			crafting.cycle_missile()
 		"interdict":
