@@ -1,17 +1,14 @@
 extends RefCounted
 ## Miner career (rework milestone 6): plots, rights and illegal mining.
 ##
-## A plot is one of a ring's twelve sectors (claims.gd). On top of buying a
-## sector outright, this adds:
+## A plot is one of a ring's twelve sectors (claims.gd). This adds:
 ##  * Survey grades A to D (seeded per plot). Unknown until you fly through
 ##    the plot with the ship (a survey takes 6 seconds inside it). The grade
 ##    adds a share of extra ore to what your ship mines on plots you hold rights to.
-##  * Leases: pay for 30 minutes of rights to a plot, priced by its grade.
-##    Your drones (vehicles) work leased plots like owned ones.
 ##  * Contract plots: a station posts a job to mine N units from a given
 ##    plot. Rights come with the job; finishing pays.
 ##  * Illegal mining: your ship mining a plot that another faction holds,
-##    without a lease or contract, is unlicensed mining (a fine) wherever
+##    without a contract, is unlicensed mining (a fine) wherever
 ##    there is law to see it.
 ##  * Cindrite: some plots on the Frontier and in the Outer Rim carry veins of
 ##    restricted ore. Part of what you mine there comes out as Cindrite, which
@@ -28,9 +25,6 @@ const GRADES := ["A", "B", "C", "D"]
 const GRADE_BONUS := {"A": 0.3, "B": 0.15, "C": 0.05, "D": 0.0}
 const GRADE_WEIGHT := [1, 3, 4, 3]
 const SURVEY_TIME := 6.0
-const LEASE_TIME := 1800.0
-const LEASE_BASE := 900.0
-const LEASE_MULT := {"A": 3.0, "B": 2.0, "C": 1.3, "D": 1.0}
 const CINDRITE_SHARE := 0.25
 const CINDRITE_CHANCE := {"core": 0.0, "frontier": 0.08, "outer": 0.2}
 const ILLEGAL_COOL := 120.0
@@ -49,7 +43,6 @@ var survey_k := -1
 var illegal_t := 0.0
 var bonus_acc := 0.0
 var cind_acc := 0.0
-var tick := 0.0
 
 func _init(game):
 	g = game
@@ -58,7 +51,7 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"surveyed": {}, "leases": {}, "jobs": [], "offers": {}, "next_id": 1, "cindrite": 0, "fines": 0, "mined": 0}
+	return {"surveyed": {}, "jobs": [], "offers": {}, "next_id": 1, "cindrite": 0, "fines": 0, "mined": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -105,38 +98,16 @@ func known_grade(wi: int, k: int) -> String:
 
 # ------------------------------------------------------------------ rights
 
-func lease_cost(wi: int, k: int) -> float:
-	var g_ := grade(wi, k) if surveyed(wi, k) else "C"
-	return roundf(LEASE_BASE * float(LEASE_MULT[g_]) * (1.0 + 0.15 * g.db.rank(wi)) / 10.0) * 10.0
-
-func leased(wi: int, k: int) -> bool:
-	return float(st().leases.get(key(wi, k), -1.0)) > float(g.S.play_time)
-
-func lease_left(wi: int, k: int) -> float:
-	return maxf(0.0, float(st().leases.get(key(wi, k), -1.0)) - float(g.S.play_time))
-
-func lease(wi: int, k: int) -> bool:
-	if g.claims.owned(wi, k):
-		return false
-	var c := lease_cost(wi, k)
-	if float(g.S.credits) < c:
-		g.notify("Not enough credits for the lease", Color("#ff8a4a"))
-		return false
-	g.S.credits = float(g.S.credits) - c
-	var until := maxf(float(g.S.play_time), float(st().leases.get(key(wi, k), 0.0))) + LEASE_TIME
-	st().leases[key(wi, k)] = until
-	g.notify("Plot %d leased for 30 minutes: your drones will work it" % (k + 1), Color("#8fe07a"))
-	return true
-
 func contract_on(wi: int, k: int) -> Dictionary:
 	for j in st().jobs:
 		if int(j.wi) == wi and int(j.k) == k:
 			return j
 	return {}
 
-## Mining rights for drones and for your ship (owned, leased or contracted).
+## Mining rights for drones and for your ship (home space or a contract).
+## v0.75: plot leases are gone.
 func has_rights(wi: int, k: int) -> bool:
-	return g.claims.owned(wi, k) or leased(wi, k) or not contract_on(wi, k).is_empty() or (g.diplomacy != null and g.diplomacy.leased(wi, k))
+	return g.claims.owned(wi, k) or not contract_on(wi, k).is_empty()
 
 ## Mining here breaks the law: a plot another faction holds, without rights.
 func illegal(wi: int, k: int) -> bool:
@@ -211,7 +182,7 @@ func _mined(wi: int, k: int, n: int):
 	var s := st()
 	# survey grade bonus
 	# (the three home plots by the station are ordinary ground: no grade bonus)
-	# the grade pays off on plots you work by right (owned, leased or under
+	# the grade pays off on plots you work by right (home or under
 	# contract), surveyed, and not the three ordinary home plots by the station
 	if surveyed(wi, k) and has_rights(wi, k) and not g.claims.sectors(wi)[posmod(k, g.claims.SECTORS)].get("home", false):
 		bonus_acc += n * float(GRADE_BONUS[grade(wi, k)])
@@ -287,19 +258,10 @@ func step(dt: float):
 			g.bus.emit_event("scanned", {"by": "you", "wi": wi, "plot": k, "grade": grade(wi, k)})
 	else:
 		survey_t = 0.0
-	tick += dt
-	if tick >= 5.0:
-		tick = 0.0
-		for kk in st().leases.keys():
-			if float(st().leases[kk]) < float(g.S.play_time):
-				st().leases.erase(kk)
 
 func career_lines() -> Array:
 	var s := st()
 	var out: Array = ["Mining plots", "Plots surveyed %d  //  ore mined %d  //  Cindrite %d" % [s.surveyed.size(), int(s.mined), int(s.cindrite)]]
-	for kk in s.leases:
-		var p: PackedStringArray = str(kk).split(":")
-		out.append("Lease: %s plot %d  (%dm left)" % [g.db.planets[int(p[0])].name, int(p[1]) + 1, int(lease_left(int(p[0]), int(p[1])) / 60.0)])
 	for j in s.jobs:
 		out.append("Contract: %s plot %d  %d/%d  (%s CR)" % [g.db.planets[int(j.wi)].name, int(j.k) + 1, int(j.got), int(j.n), g.fmt(float(j.pay))])
 	return out

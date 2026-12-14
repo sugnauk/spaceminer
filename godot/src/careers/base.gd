@@ -27,9 +27,9 @@ const OPTIONS := [
 	{"si": 0, "name": "Kepler Yard", "tag": "Frontier · balanced",
 		"desc": "Rich, safe-enough belts and fair prices. The classic start: some law, some trouble."},
 	{"si": 2, "name": "Glacier Drift Exchange", "tag": "Core · safe",
-		"desc": "Concord space: police everywhere, ambushes rare, leases and fines cost more."},
+		"desc": "Concord space: police everywhere, ambushes rare, fines cost more."},
 	{"si": 1, "name": "Ember Freeport", "tag": "Outer Rim · lawless",
-		"desc": "No law, a black market on the doorstep, cheap leases and frequent raids."},
+		"desc": "No law, a black market on the doorstep, and frequent raids."},
 ]
 const HAUL_CAP := 150
 const HAUL_TIME := 75.0          # seconds from the jump point to your base

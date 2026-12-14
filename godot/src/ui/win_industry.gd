@@ -28,7 +28,6 @@ func build_industry():
 		"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)
 	rb.custom_minimum_size = Vector2(300, 34)
 	ui.body.add_child(rb)
-	ui.build_sectors(wi)
 	ui.body.add_child(ui.header("Construct at " + g.db.planets[wi].name))
 	if ui.remote_shop():
 		ui.body.add_child(ui.guide_note("modules", "Station modules"))
@@ -115,34 +114,6 @@ func build_industry():
 				right.add_child(ui.lbl(g.fmt(float(s.credits)) + " CR + " + g.db.mats_text(s.mats), 8, ui.C_DIM))
 				right.add_child(ui.btn("Supply stage", func(): g.industry.mega_fund(m.key), not g.industry.can_pay(float(s.credits), s.mats), g.industry.missing_text(float(s.credits), s.mats), 8))
 		ui.body.add_child(ui.hbox([line, right]))
-
-## Ring sectors: claim the arcs your vehicles may work and put outposts in them.
-
-
-func build_sectors(wi: int):
-	var cl = g.claims
-	ui.body.add_child(ui.header("Ring sectors (%d of %d claimed)" % [cl.owned_count(wi), cl.SECTORS]))
-	ui.body.add_child(ui.wrap_lbl("Vehicles only mine in sectors you own. Claims must border one you hold, and each claim on this planet costs more than the last. An outpost is a drop-off depot inside the sector.", 8, ui.C_DIM, 700))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	for k in range(cl.SECTORS):
-		var s: Dictionary = cl.sectors(wi)[k]
-		var mine: bool = cl.owned(wi, k)
-		var other: bool = g.factions.is_ai(str(s.owner))
-		var state := "Home (station)" if bool(s.home) else ("Yours" + (", outpost" if cl.has_outpost(wi, k) else ", beacon") if mine else ("Held by " + str(g.factions.def(str(s.owner)).short) if other else "Unclaimed"))
-		var name := ui.lbl("Sector %d  •  %s  •  %s ore" % [k + 1, state, g.fmt(float(cl.ore_in(wi, k)))], 8, ui.C_GOLD if mine else (g.factions.color(str(s.owner)) if other else ui.C_DIM))
-		name.custom_minimum_size.x = 250
-		var act: Button
-		if not mine:
-			var lock: String = cl.claim_lock(wi, k)
-			act = ui.btn("Claim  " + g.fmt(cl.claim_cost(wi)) + " CR", func(): cl.claim(wi, k), lock != "", lock if lock != "" else "Plant a claim beacon: your vehicles start working this sector.", 8)
-		elif not bool(s.home) and not cl.has_outpost(wi, k):
-			var lock2: String = cl.outpost_lock(wi, k)
-			act = ui.btn("Outpost  " + g.fmt(cl.outpost_cost(wi)) + " CR", func(): cl.build_outpost(wi, k), lock2 != "", lock2 if lock2 != "" else "Build a drop-off depot in this sector so vehicles working it unload nearby.", 8)
-		var cell := ui.hbox([name] if act == null else [name, act])
-		cell.custom_minimum_size.x = 360
-		grid.add_child(cell)
-	ui.body.add_child(grid)
 
 ## Factions window (stage 4 pages live in ui_diplomacy.gd).
 

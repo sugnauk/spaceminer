@@ -554,14 +554,6 @@ func _ready():
 				var e: Dictionary = combat.spawn(bw, "vharr", theirs[k], Vector2(160 + k * 45, 330 + (k % 2) * 40))
 				e.raid = true
 			world().wrecks = [{"p": Vector2(-120, 260), "fac": "vharr", "cls": "corvette", "t": 0.0}]
-		if args[i] == "--claims":
-			# dev: two extra claimed sectors and an outpost, for renders
-			var c0 := float(S.credits)
-			S.credits = 1e9
-			claims.claim(int(S.current), 2)
-			claims.claim(int(S.current), 3)
-			claims.build_outpost(int(S.current), 2)
-			S.credits = c0
 		if args[i] == "--diplo-demo":
 			diplomacy.dev_demo()
 		if args[i] == "--fac-page" and i + 1 < args.size():

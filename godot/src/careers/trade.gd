@@ -230,14 +230,8 @@ func vharr_presence(si: int) -> float:
 
 ## Threats grow with your territory, so early play stays safe.
 func escalation() -> float:
-	var n := 0
-	for wi in range(g.S.worlds.size()):
-		var w: Dictionary = g.S.worlds[wi]
-		if w.get("stub", false) or not w.has("sectors"):
-			continue
-		for s in w.sectors:
-			if str(s.owner) == g.claims.PLAYER and not bool(s.get("home", false)):
-				n += 1
+	# v0.75: your stations stand in for the sectors you used to claim
+	var n: int = g.colonies.count(1) * 3 if g.get("colonies") != null else 0
 	return clampf(0.25 + n / 12.0, 0.25, 1.0)
 
 ## Chance that one trip is raided, and by whom: {risk, by, parts}.

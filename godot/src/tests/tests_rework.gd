@@ -717,19 +717,12 @@ func test_plots():
 	for i in range(70):
 		pp.step(0.1)
 	ok(pp.surveyed(wi, k) and pp.known_grade(wi, k) != "?", "staying in a plot surveys it")
-	# leases give drones rights
-	var free_k := -1
+	# v0.75: no leases; drones work any open plot
+	ok(not pp.has_method("lease"), "no plot leases")
 	for kk in range(12):
 		if g.claims.owner(wi, kk) == "":
-			free_k = kk
+			ok(g.claims.can_mine(wi, _ring_point(wi, kk)), "drones may work an open plot")
 			break
-	if free_k >= 0:
-		var p: Vector2 = _ring_point(wi, free_k)
-		ok(not g.claims.can_mine(wi, p), "drones cannot work a plot you hold no rights to")
-		g.S.credits = 100000.0
-		ok(pp.lease(wi, free_k) and g.claims.can_mine(wi, p), "a lease lets your drones work the plot")
-		g.S.play_time = float(g.S.play_time) + pp.LEASE_TIME + 1.0
-		ok(not pp.leased(wi, free_k) and not g.claims.can_mine(wi, p), "leases run out")
 	# contract plots
 	var o: Dictionary = pp.offers(wi)[0]
 	o.n = 10
@@ -757,7 +750,7 @@ func test_plots():
 		ok(g.total(g.S.cargo) == 10 or pp.has_rights(wi, gk), "no grade bonus without rights to the plot")
 		g.S.credits = 100000.0
 		if not pp.has_rights(wi, gk):
-			pp.lease(wi, gk)
+			pp.st().jobs.append({"id": 998, "wi": wi, "k": gk, "n": 100000, "got": 0, "pay": 10.0, "tier": 0})
 		g.S.cargo = g.empty_cargo()
 		g.S.player = _ring_point(wi, gk)
 		pp.last_cargo = 0
@@ -765,6 +758,7 @@ func test_plots():
 		g.S.cargo[0] = 10
 		pp.step(0.01)
 		ok(g.total(g.S.cargo) > 10, "a grade A plot yields extra ore")
+		pp.st().jobs = pp.st().jobs.filter(func(j): return int(j.id) != 998)
 	# illegal mining: a plot another faction holds
 	var fk := -1
 	for kk in range(12):

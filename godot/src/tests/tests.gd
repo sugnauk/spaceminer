@@ -1079,7 +1079,7 @@ func test_claims():
 	var cl = g.claims
 	var w: Dictionary = g.world()
 	var n: int = cl.SECTORS
-	ok(cl.owned_count(0) == 3 and cl.owned(0, 0) and cl.owned(0, 1) and cl.owned(0, n - 1), "station sector and its neighbours start claimed")
+	ok(cl.owned_count(0) == 3 and cl.owned(0, 0) and cl.owned(0, 1) and cl.owned(0, n - 1), "station sector and its neighbours are home space")
 	ok(cl.sector_at(0, Vector2.ZERO) == 0, "the station sits in sector 1")
 	var counts := {}
 	for r in w.rocks:
@@ -1089,49 +1089,25 @@ func test_claims():
 	for k in range(n):
 		ok(cl.sector_at(0, cl.centre(0, k)) == k, "sector %d centre maps back to itself" % (k + 1))
 	var far := n / 2
-	ok(cl.claim_lock(0, far) != "", "a sector that borders no claim cannot be claimed")
-	# vehicles near an unclaimed sector still only pick claimed rocks
+	ok(not cl.has_method("claim") and not cl.has_method("build_outpost") and not cl.has_method("claim_cost"), "no sector claims or outposts (v0.75)")
+	# vehicles work any sector no other faction holds
+	ok(cl.owner(0, far) == "" and cl.can_mine(0, cl.centre(0, far)), "vehicles may work an open sector")
 	var u: Dictionary = g.fleet.new_unit(0, cl.centre(0, far))
 	w.units.append(u)
 	var picked := 0
-	var bad := 0
 	for i in range(20):
 		var r: Dictionary = g.fleet.choose_rock(0, u, cl.centre(0, far + (i % 3) - 1))
 		if not r.is_empty():
 			picked += 1
-			if not cl.owned(0, cl.sector_at(0, r.p)):
-				bad += 1
-	ok(picked > 0 and bad == 0, "vehicles only pick rocks in claimed sectors (%d picked, %d outside)" % [picked, bad])
-	ok(g.fleet.densest(0) == Vector2.ZERO or cl.can_mine(0, g.fleet.densest(0)), "platforms anchor inside claimed sectors")
-	# claiming
-	g.S.credits = 1.0
-	ok(not cl.claim(0, 2), "a claim needs credits")
-	g.S.credits = 1e6
-	var c1: float = cl.claim_cost(0)
-	ok(cl.claim(0, 2), "a bordering sector can be claimed")
-	ok(absf(float(g.S.credits) - (1e6 - c1)) < 0.5, "the claim is charged once")
-	ok(cl.owned(0, 2) and cl.owned_count(0) == 4, "the sector is now yours")
-	ok(cl.claim_cost(0) > c1, "each claim costs more than the last")
-	ok(cl.claim_lock(0, 3) == "", "claims extend along the ring")
-	ok(not cl.claim(0, 2), "a sector cannot be claimed twice")
-	# outposts
-	ok(cl.outpost_lock(0, 0) != "", "no outpost in the station's own sector")
-	var ns: int = w.structures.size()
-	ok(cl.build_outpost(0, 2), "an outpost can be built in a claimed sector")
-	ok(w.structures.size() == ns + 1 and cl.has_outpost(0, 2), "the outpost is a structure")
-	var ob: Dictionary = w.structures[ns]
-	ok(cl.sector_at(0, ob.p) == 2, "the outpost stands inside its sector")
-	ok(g.fleet.dropoff(w, ob.p + Vector2(30, 0)) == ob, "the outpost is a drop-off for vehicles working there")
-	ok(not cl.build_outpost(0, 2), "one outpost per sector")
-	ok(cl.outpost_lock(0, far) != "", "no outpost in an unclaimed sector")
-	# claims survive a save and old saves get home sectors
+	ok(picked > 0, "vehicles pick rocks in open sectors (%d picked)" % picked)
+	# sectors survive a save and old saves get home sectors
 	var path := "user://test_claims.save"
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(cl.owned(0, 2) and cl.has_outpost(0, 2), "claims and outposts survive a save")
+	ok(cl.owned_count(0) == 3, "home sectors survive a save")
 	g.S.worlds[0].erase("sectors")
-	ok(cl.owned_count(0) == 3, "saves from before claims start with the home sectors")
+	ok(cl.owned_count(0) == 3, "saves without sectors start with the home sectors")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 ## Mass fleets: prices and power draw climb steeply, an underpowered grid
@@ -1184,7 +1160,7 @@ func test_factions():
 			held += 1
 	ok(held == 5, "the Vharr hold 5 sectors around %s (%d)" % [g.db.planets[vp].name, held])
 	ok(cl.owned(vp, 0) and cl.owned(vp, 1) and cl.owned(vp, cl.SECTORS - 1), "the player's home sectors stay free")
-	ok(cl.owner(vp, 6) == "vharr" and cl.claim_lock(vp, 6).begins_with("Held by"), "a faction sector cannot be claimed")
+	ok(cl.owner(vp, 6) == "vharr" and not cl.can_mine(vp, cl.centre(vp, 6)), "your vehicles stay out of a faction sector")
 	# their miners strip only their own sectors
 	var w: Dictionary = g.S.worlds[vp]
 	var before := {}
@@ -1445,7 +1421,7 @@ func test_combat():
 		cb.spawn(vp, "you", "destroyer", g.claims.centre(vp, k) + Vector2(150 + i * 20, 0))
 	for i in range(600):
 		cb.step_world(vp, 0.25, false)
-	ok(g.claims.owner(vp, k) == "you" and g.claims.has_outpost(vp, k), "a siege captures the faction's sector and outpost")
+	ok(g.claims.owner(vp, k) == "you" and g.S.worlds[vp].structures.any(func(b): return int(b.get("outpost", -1)) == k), "a siege captures the faction's sector and outpost")
 	# your own ship can be shot down: cargo lost, you wake in the med bay at
 	# the last station and the insurer replaces the hull after a claim wait
 	g.S.current = vp
@@ -1574,7 +1550,7 @@ func test_colonies():
 	# specialities
 	co.colony(1).stage = 1
 	co.colony(1).template = "mining"
-	ok(co.cost_mult(1) < 1.0, "a mining station makes claims cheaper")
+	ok(co.has_bonus(1, "mining"), "a mining station speeds up your vehicles")
 	co.colony(1).template = "research"
 	co.colony(1).pop = 2000.0
 	var rp0 := float(g.S.credits)
@@ -2221,11 +2197,6 @@ func measure_clear(limit := 3.0 * 3600.0):
 					best = kind
 			if best >= 0:
 				g.buy_unit(best)
-			# extend claims along the ring once they are cheap next to income
-			for k in range(g.claims.SECTORS):
-				if g.claims.claim_lock(0, k) == "" and float(g.S.credits) > 3.0 * g.claims.claim_cost(0):
-					g.claims.claim(0, k)
-					break
 		var c: float = g.rocks.clearance(0)
 		while mi < marks.size() and c >= marks[mi]:
 			print("  clear %d%% at %.1f min (units %d, earned %s)" % [int(marks[mi] * 100), t / 60.0, g.world().units.size(), g.fmt(float(g.S.earned))])
@@ -2361,19 +2332,8 @@ func test_loops():
 		for l in range(1, int(c.level)):
 			x += g.goals.xp_need(l)
 		return x
-	# territory
+	# your station goal
 	var x0: float = xp.call()
-	var claimed := false
-	for k in range(g.claims.sectors(0).size()):
-		if g.claims.claim(0, k):
-			claimed = true
-			break
-	ok(claimed and xp.call() > x0, "claiming a sector pays corp XP")
-	# colonies, and the colony goal once enough sectors are held
-	for pass_i in range(3):
-		for k in range(g.claims.sectors(0).size()):
-			if g.claims.owned_count(0) < 4:
-				g.claims.claim(0, k)
 	g.S.current = 0
 	ok(g.goals.candidates().has("colony:0"), "working a planet puts opening your station there on the goal list")
 	x0 = xp.call()

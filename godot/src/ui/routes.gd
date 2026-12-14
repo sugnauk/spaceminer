@@ -60,7 +60,7 @@ const FEATURES := {
 	"cargo_contracts": "c_cargo", "mining_contracts": "c_cargo", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
 	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
 	# Standing
-	"factions": "factions", "reputation": "factions", "diplomacy": "factions", "land": "factions",
+	"factions": "factions", "reputation": "factions", "diplomacy": "factions",
 	"trade_routes": "factions", "foreign_tech": "factions",
 	"law": "law", "criminal_record": "law", "fines": "law", "prison": "law", "contraband": "law", "bounty_on_you": "law",
 	# Market

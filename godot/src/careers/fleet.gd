@@ -145,6 +145,8 @@ func speed_mult(wi: int) -> float:
 		s *= 1.15
 	if wi == int(g.S.current) and g.ship.spec("command") >= 2:
 		s *= 1.15
+	if g.get("colonies") != null and g.colonies.has_bonus(wi, "mining"):
+		s *= 1.25
 	return s
 
 var c_sm := {}   # wi -> shared vehicle speed factor, refreshed once per world step

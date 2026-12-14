@@ -181,9 +181,6 @@ func on_kill(cost: float, pos = null):
 func on_salvage(cost: float, pos = null):
 	add_xp(20.0 + cost / 100.0, pos, "salvage")
 
-func on_claim(cost: float, pos = null):
-	add_xp(50.0 + cost / 20.0, pos, "sector")
-
 func on_colony(cost: float, hub: bool):
 	var xp := (1500.0 if hub else 600.0) + cost / 60.0
 	add_xp(xp)
@@ -220,7 +217,7 @@ func candidates() -> Array:
 	var wi := int(g.S.current)
 	var co = g.get("colonies")
 	if co != null:
-		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= 2 and _only_short(co.found_lock(wi)):
+		if co.stage(wi) == 0 and _only_short(co.found_lock(wi)):
 			out.append("colony:%d" % wi)
 		elif co.stage(wi) == 1 and _only_short(co.hub_lock(wi)):
 			out.append("hub:%d" % wi)

@@ -180,21 +180,6 @@ func fill_galaxy_side(side: VBoxContainer):
 					g.fleet.relocate(x, cur_wi, pi)
 					moved += 1
 			g.notify("%d vehicles of %s relocating to %s" % [moved, g.S.fleets[i - 1].name, pl.name])))
-	# colony order: claim the next free sector bordering yours
-	if not w.get("stub", false):
-		var k_free := -1
-		var klock := ""
-		for k in range(g.claims.sectors(pi).size()):
-			var lk: String = g.claims.claim_lock(pi, k)
-			if lk == "" or lk == "Not enough credits":
-				k_free = k
-				klock = lk
-				break
-		if k_free >= 0:
-			var cc: float = g.claims.claim_cost(pi)
-			side.add_child(ui.btn("Claim next free sector (" + g.fmt(cc) + " CR)", func(): g.claims.claim(pi, k_free), klock != "", klock if klock != "" else "Claims sector %d of %s" % [k_free + 1, pl.name], 8))
-		else:
-			side.add_child(ui.lbl("No claimable sector borders yours here.", 8, ui.C_DIM))
 
 # ------------------------------------------------------ settings and menu
 
