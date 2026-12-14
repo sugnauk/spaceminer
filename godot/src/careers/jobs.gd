@@ -1,8 +1,7 @@
 extends RefCounted
-## Mission board: every mission is about mining.
-##
-## Contracts and field jobs share one board (Industry window, Missions tab,
-## or Z). Generation lives in economy.make_contract; this file fills in the
+## Space mission board: mining jobs, the combat ladder, convoys and
+## blockades. Its missions show in the Contracts app (J) alongside every
+## other job; each one has a tier from tiers.gd. Generation lives in economy.make_contract; this file fills in the
 ## field missions and runs them:
 ##   extract   a prize rock of a rare ore sits in a ring; break it and bring
 ##             the ore home. Priority and Elite rocks are bigger and guarded

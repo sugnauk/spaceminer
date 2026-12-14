@@ -3765,6 +3765,12 @@ func test_guided_start():
 		for i in range(10):
 			gs.check(0.1)
 		g.ship.boost = false
+	if gs.cruise_taught():
+		ok(gs.step() == "fly", "guided: cruising is part of the flight lesson (v0.67)")
+		g.ship.cruise_k = 1.0
+		for i in range(12):
+			gs.check(0.1)
+		g.ship.cruise_k = 0.0
 	ok(gs.step() == "contract", "guided: flying and turning moves on to the first contract")
 	var offer: Dictionary = {}
 	for o in g.S.contracts.offers:

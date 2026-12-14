@@ -2,6 +2,20 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.72.2 (2026-12-14)
+
+- The guided start is brought up to date with how the game plays now: launching from your bay through the home hangar's space door, landing back in your hangar through its docking lane, and the one interact key for docking and landing.
+- The flight lesson now teaches cruise (hold Ctrl, or the pilot console on a pad) alongside thrust, turning and boost, and says why cruise won't engage near the base.
+- Going after the first pirate drone, the autopilot flies you out once and hands back the stick in gun range, instead of grabbing the controls and repeating "waypoint set" every second.
+- If the landing site or your base is on another planet, the waypoint is set as soon as you arrive there.
+- The card counts 8 clear stages, names pad buttons when you play on a pad, points to the pilot console, the area map and power to weapons, and the closing card explains the Easy to Elite mission tiers.
+
+## v0.72.1 (2026-12-14)
+
+- Contract tips in the Market page and the combat ladder now point to the Contracts app instead of the retired Z key.
+- The README controls and feature list are up to date (E to dock and land, the pilot console, Cruise, plans instead of research, the five mission tiers), and the roadmap is marked as a historical record.
+- The bingo fuel check now allows for cruising home, so it no longer fires far too early in the bigger space.
+
 ## v0.72.0 (2026-12-14)
 
 - Aimed subsystem targeting: press T (or use the pilot console) to aim at an enemy's hull, engines, weapons or shields.

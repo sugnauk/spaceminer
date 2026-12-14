@@ -6,7 +6,7 @@ extends Node
 ##    WorkerThreadPool); only the cheap hand-over to the GPU runs here.
 ##  * In the browser (single-threaded export) the same work is cut into small
 ##    jobs and run a few milliseconds per frame.
-##  * Scene changes (startup, jumps, docking, racing) wait behind their
+##  * Scene changes (startup, jumps, docking, landing) wait behind their
 ##    animated sequences until busy() is false, so the first frame after a
 ##    swap has nothing left to load.
 ##
@@ -14,7 +14,7 @@ extends Node
 
 const VX_DIR := "res://assets/voxel/"
 ## Sprite groups by first use, most urgent first. Mode-only art (the exchange
-## interior, racing) loads when that mode is entered instead.
+## interior, surface) loads when that mode is entered instead.
 const PLAN := ["vx_ship_", "vx_station", "vx_crusher", "vx_refinery", "vx_drone_", "vx_unit_", "vx_struct_",
 	"vx_cargo", "vx_build_", "vx_hub_", "vx_link_", "vx_rust_", "vx_vharr_", "vx_concord_", "vx_war_",
 	"vx_wreck_", "vx_lm_", "vx_dec_", "vx_mega_"]
@@ -40,7 +40,7 @@ var warm_vp: SubViewport
 var warmed := false
 var stats := {"sprites": 0, "rocks": 0, "shaders": 0, "jobs": 0, "misses": 0}
 ## Sprites that were still loaded mid-frame, by where they were needed
-## ("planet:3", "mode:race"). Kept in user://warm_cache.json (not the save),
+## ("planet:3", "mode:interior"). Kept in user://warm_cache.json (not the save),
 ## so the next visit preloads them: the browser build learns what each place
 ## needs instead of loading the whole art set up front.
 const WARM_CACHE := "user://warm_cache.json"
@@ -169,7 +169,7 @@ func want_space_art(wi := -1):
 		if n in all_sprites:
 			want_sprite(n)
 
-## Art a mode scene (exchange interior, race) uses, before it mounts.
+## Art a mode scene (exchange interior) uses, before it mounts.
 func want_mode_art(mode: String):
 	var names: Array = learned.get("mode:" + mode, []) if not threads else []
 	if names.is_empty():

@@ -1200,7 +1200,7 @@ func _process(dt: float):
 	if smoke:
 		return
 	if scenes.in_mode():
-		# a mode scene (interior, race...) is on screen: the simulation keeps
+		# a mode scene (interior, surface...) is on screen: the simulation keeps
 		# running with the ship parked, unless the mode holds it
 		# at 10 steps a second: nothing of space is drawn, so the frame time
 		# goes to the scene on screen (the browser build especially)
