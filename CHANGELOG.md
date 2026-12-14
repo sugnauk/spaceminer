@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.63.1 (2026-12-14)
+
+- Behind the scenes: the automated tests for on-foot contracts no longer fail at random. They sometimes picked a contract a tier above the test ship, which the game rightly refuses. No change to gameplay.
+
+## v0.63.0 (2026-12-14)
+
+- Your home base now has its own hangar, like a station's: you land through its space door, walk off your ship and take the lift up into the base.
+- From your ship's bay in the base, walk aboard to explore your ship in the hangar, or launch to go straight down into the launch.
+- Your other ships park in the other bays of your home hangar.
+- Hangar space doors at stations and at home now open in stages: a launch klaxon and spinning warning beacons, four heavy slats lifting one after another, and an atmosphere shield across the opening that ripples as you pass through. They close again behind you after landing.
+- Ships wait for the door to open before they fly out, and station traffic does the same.
+
 ## v0.62.0 (2026-12-14)
 
 - One interact key for docking and landing: fly into a docking lane, over your base pad, beside your parked capital ship, alongside a disabled ship or into a planet's landing zone and press E (pad A, touch USE). A prompt names what it does, for example "Land at Hollow Fall".

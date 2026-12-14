@@ -302,12 +302,11 @@ func dock(pt := {}) -> bool:
 	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
-	# v0.28: at home you land straight in your base, in the bay your ship
-	# berths in (one hangar, no lift); the separate hangar is only for a
-	# hull too big for every bay you've built
+	# v0.62: at home you land in your own hangar, through its space door,
+	# like at a station; its lift goes up into your base, beside the bay
+	# your ship berths in (at_bay), or by the hub's lift if it has none
 	var dest := HANGAR
 	if home and home_bay(wi):
-		dest = BASE
 		opts["at_bay"] = true
 	ResourceLoader.load_threaded_request(dest)
 	ResourceLoader.load_threaded_request(SCENE)
@@ -396,6 +395,11 @@ func to_concourse(opts := {}) -> bool:
 	o.merge(opts, true)
 	# at your own base the lift goes up into the base, not a concourse
 	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else SCENE
+	if dest == BASE:
+		o["arrive"] = false
+		o["at_bay"] = home_bay(int(o.get("wi", g.S.current)))
+		for k in ["at_ramp", "auto_launch", "from_lift"]:
+			o.erase(k)
 	if g.smoke:
 		_swap(dest, o)
 		return true
@@ -414,6 +418,26 @@ func to_hangar() -> bool:
 		_swap(HANGAR, o)
 		return true
 	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
+	return true
+
+## v0.62 from your base down to your own hangar: at the foot of your ship's
+## ramp to walk aboard, or (launch) straight into the launch, the bay door
+## opening ahead of you.
+func board_home(launch := false) -> bool:
+	if busy() or node == null:
+		return false
+	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
+	o["home"] = true
+	o["arrive"] = false
+	o["from_lift"] = false
+	o["at_bay"] = true
+	o["at_ramp"] = not launch
+	o["auto_launch"] = launch
+	o["zone"] = ""
+	if g.smoke:
+		_swap(HANGAR, o)
+		return true
+	_begin(HANGAR, o, "airlock", "YOUR HANGAR · LAUNCH" if launch else "YOUR HANGAR")
 	return true
 
 ## Leaving: from the concourse you go down to your bay; from your base you
