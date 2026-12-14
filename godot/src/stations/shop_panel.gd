@@ -134,7 +134,8 @@ func _init(game, r):
 		add_child(wp)
 		way_lbls.append(wp)
 	# the sales hall doors
-	add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
+	if room.has_hall():
+		add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
 	banner = UI.title_lbl("", 16, Color("#ffcf8a"))
 	banner.add_theme_font_override("font", UI.ui_caps)
 	glow(banner, Color("#ffb347"), 10)

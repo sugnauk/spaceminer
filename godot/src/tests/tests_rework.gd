@@ -2506,13 +2506,11 @@ func test_station_floors():
 		for l in room.lifts:
 			if int(l.fl) == f:
 				goals.append(["lift " + str(l.label), room.lift_front(l)])
-		if f == 0:
-			goals.append(["sales hall", room.gate_point()])
 		for gl in goals:
 			if not _reached(seen, gl[1]):
 				all_ok = false
 				missing += " %s(%d)" % [gl[0], f]
-	ok(all_ok, "every shop, lift and the sales hall doors can be walked to" + missing)
+	ok(all_ok, "every shop and lift can be walked to" + missing)
 	# riding the lifts
 	ok(room.ride(1) and room.fl == 1 and room.floor_of(room.player.p) == 1 and room.player.p.distance_to(room.lift_front(room.lift_to(1, 0))) < 1.0, "a lift takes you to another floor, out of the lift back")
 	ok(room.ride(3) and room.fl == 3 and room.baked_floor == 3, "the new floor is baked when you arrive")
@@ -2523,9 +2521,8 @@ func test_station_floors():
 	ok(room.fl == 0, "and it rides back to the concourse")
 	room.player.p = room.gate_point()
 	room.update_near()
-	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "the sales hall doors are on the concourse")
-	if not g.has_method("sales_hall_enter"):
-		ok(not room.showroom(), "until the sales hall opens its doors only show a note")
+	ok(not (room.near is Dictionary and int(room.near.get("to", 0)) == -2), "no sales hall doors on a station: ships are sold in capital cities")
+	ok(not g.purchases.hull_sold_here() and not room.items.buy({"kind": "hull", "key": 1}) and not g.S.hull_owned.has(1), "the concourse yard shows hulls but does not sell them")
 	# shops and the crowd keep to their own floor
 	var keepers_ok := true
 	for k in room.keepers:

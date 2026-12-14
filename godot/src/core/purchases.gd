@@ -184,6 +184,21 @@ func lose_uninsured() -> String:
 	return nm
 
 
+## Ships are sold in capital cities only (audit v0.71): landed at a
+## capital's city (its maker showroom), or inside the walkable sales hall.
+## Station exchanges show hulls but no longer sell them.
+func hull_sold_here() -> bool:
+	var ld = g.get("landing")
+	if ld != null and ld.has_method("landed_site") and str(ld.landed_site()).begins_with("city_"):
+		return true
+	var sc = g.get("scenes")
+	return sc != null and sc.has_method("in_mode") and sc.in_mode() and str(sc.mode) == "sales_hall"
+
+## Where the nearest hull dealer is, for a refused purchase.
+func hull_market_note() -> String:
+	var wi: int = g.db.capital_planet(g.db.system_of(int(g.S.current)))
+	return "Ships are sold in capital cities: land at %s on %s" % [g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
+
 func select_hull(i: int) -> bool:
 	var h: Dictionary = g.db.hull(i)
 	if not g.S.hull_owned.has(i):

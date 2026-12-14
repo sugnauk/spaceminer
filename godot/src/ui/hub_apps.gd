@@ -295,7 +295,7 @@ func build_crew(body: VBoxContainer):
 		l.text = "%s  ·  %s left" % [nm, _hm(rent.time_left())]
 		body.add_child(l)
 	else:
-		body.add_child(ui.lbl("No rental. Ships can be rented at any Sales Hall.", 8, Style.DIM))
+		body.add_child(ui.lbl("No rental.", 8, Style.DIM))
 
 func _hm(t: float) -> String:
 	t = maxf(0.0, t)
@@ -346,11 +346,7 @@ func build_law(body: VBoxContainer):
 ## Every hull on sale, by maker, with a route to the Sales Hall. Buying,
 ## renting and insuring happen there in person (proposal decision 2).
 func build_ships(body: VBoxContainer):
-	body.add_child(ui.wrap_lbl("Every hull on the market. Ships are bought, rented and insured in person at the Sales Hall (through Concord Yards on any exchange concourse). Your own hulls are in Ship > Hangar.", 8, Style.DIM, _w()))
-	if g.exchange != null:
-		var rb: Button = ui.btn("Route to the Sales Hall", func(): g.exchange.route_to("yard"); ui.close(), g.exchange.can_buy(), "", 8)
-		rb.add_theme_color_override("font_color", Style.CYAN)
-		body.add_child(_left(rb))
+	body.add_child(ui.wrap_lbl("Every hull on the market. Ships are bought and insured in person in capital cities: land at the city and visit its maker showroom. Your own hulls are in Ship > Hangar.", 8, Style.DIM, _w()))
 	var by := {}
 	var order: Array = []
 	for i in range(g.db.data.HULLS.size()):

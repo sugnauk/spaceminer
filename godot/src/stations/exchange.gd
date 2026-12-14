@@ -65,7 +65,7 @@ const CHUNK := 16               # baked floor chunk width (tiles)
 ## half], west to east; bays: service bays in the mezzanine facade (west
 ## column, 6 wide); crowd: people on the floor.
 const FLOORS := [
-	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · ship sales hall",
+	{"id": "lobby", "name": "CONCOURSE", "lv": 1, "w": 46, "stairs": [20, 40], "crowd": 32, "sub": "Hangar lift · contracts · hull showcase",
 		"isles": [["board", "seats"], ["globe", "terminals"], ["seats", "plants"]], "bays": [12, 28]},
 	{"id": "food", "name": "FOOD COURT", "lv": 2, "w": 48, "stairs": [14, 38], "crowd": 40, "sub": "Cafes · noodles · bar · arcade",
 		"isles": [["dining", "dining"], ["plants", "dining"], ["dining", "dining"], ["vending", "dining"]], "bays": []},
@@ -643,6 +643,18 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 ## The concourse: the doors to the ship sales hall at the back of the
 ## mezzanine, a lounge under a big screen, pillars by the lift lobby.
 func build_lobby(f: int):
+	if has_hall():
+		build_hall_gate(f)
+	# mezzanine lounge between the contract hub and the back room, under a
+	# big screen on the back wall
+	build_lounge(f)
+
+## Ships are sold in capital cities only (audit v0.71): station exchanges
+## no longer open onto the sales hall.
+func has_hall() -> bool:
+	return false
+
+func build_hall_gate(f: int):
 	var gp := at(f, 38.5, 0.9)
 	add_prop("vx_int_showroom_gate", gp, ZONE_SLOT + 4, 0.0, Vector2(168, 20), DECK_Z)
 	add_prop("vx_int_banner", at(f, 34.4, 0.6), ZONE_SLOT + 4, 0.0, Vector2.ZERO, DECK_Z)
@@ -654,8 +666,8 @@ func build_lobby(f: int):
 	lamp(gate_point() + Vector2(0, 2.0 * T))
 	glow(gate_point(), 120.0, Color(0.2, 0.85, 0.75, 0.22))
 	add_spot("lift", gate_point(), -PI * 0.5, 0)
-	# mezzanine lounge between the contract hub and the back room, under a
-	# big screen on the back wall
+
+func build_lounge(f: int):
 	add_prop("vx_int_screen", at(f, 22.0, -0.1), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
 	for sx in [19.8, 24.2]:
 		var bp := at(f, sx, 3.0)
@@ -915,7 +927,7 @@ func showroom() -> bool:
 	if g.has_method("sales_hall_enter"):
 		g.call("sales_hall_enter")
 		return true
-	g.notify("Showroom opening soon: Concord Yards has the newest hulls meanwhile", Color("#ffcf4a"))
+	g.notify("Showroom closed", Color("#ffcf4a"))
 	return false
 
 func enter_floor(f: int):
@@ -1053,7 +1065,7 @@ func update_near():
 		var q: Vector2 = (l.p as Vector2) + Vector2(0, 1.2 * T)
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < 4.0:
 			near = {"kind": "lift", "p": l.p, "to": l.to, "label": l.label}
-	if fl == 0 and player.p.distance_to(gate_point()) < 34.0:
+	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
 
 func _unhandled_input(e: InputEvent):

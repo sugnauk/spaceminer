@@ -37,6 +37,7 @@ func _init(game, r, z: String, s := {}, ws := false, cat := false):
 	workshop = ws
 	catalogue = cat
 	items = Items.new(game)
+	items.city = true
 	super(game, r)
 
 func makes():
