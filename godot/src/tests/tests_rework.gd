@@ -6226,6 +6226,7 @@ func test_touch_foot_v28():
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
 	m.wi = int(g.S.current)
+	m.tier = 1          # v0.60 bands: outer systems post Standard work and up
 	gr.accept(str(m.id))
 	g.S.player = gr.site_pos(gr.active())
 	g.S.velocity = Vector2.ZERO
