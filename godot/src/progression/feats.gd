@@ -6,7 +6,7 @@ extends RefCounted
 ## tools/content_codex.py): each new one names a metric and a goal. This file
 ## reads every metric from the counters the careers already keep in their
 ## stores (ladder, law, merc, merchant, salvage, explore, roles, crafting,
-## travel events, racing...) plus the few the codex counts itself from bus
+## travel events...) plus the few the codex counts itself from bus
 ## events (kills, warlords). Nothing here changes another system's state.
 ##
 ## check() runs once a second (codex.gd) and unlocks through
@@ -21,14 +21,14 @@ const TIER_NAMES := {"bronze": "Bronze", "silver": "Silver", "gold": "Gold"}
 ## Category for the achievements from before v0.27 (they have none).
 const OLD_CAT := "Corporation"
 const CAT_ORDER := ["Combat", "Bounties & law", "Mining", "Trade & hauling", "Salvage & exploration", "Underworld",
-	"Crew & rescue", "Crafting & home", "Reputation", "Travel", "Ships", "Racing", OLD_CAT]
+	"Crew & rescue", "Crafting & home", "Reputation", "Travel", "Ships", OLD_CAT]
 
 ## Every metric metric() understands (plus ladder_<rung>).
 const METRICS := ["warlords", "kills", "sites_cleared", "ground", "ground_illegal", "bounties", "escorts", "boarded", "hunters",
 	"served", "escapes", "rocks", "mined", "surveyed", "plot_mined", "hauls", "profit", "salvaged", "boxes", "charted", "signals",
 	"data_sold", "codex", "codex_left", "smuggled", "rescued", "crew_missions", "revives", "crafted", "cooked", "blueprints",
 	"base_modules", "base_kinds", "decor_placed", "companions", "rep_best", "rep_friends", "tev_rescues", "tev_won", "tev_escaped",
-	"tev_derelicts", "tev_storms", "tev_kinds", "ships", "ship_large", "ship_capital", "makers", "races", "race_wins"]
+	"tev_derelicts", "tev_storms", "tev_kinds", "ships", "ship_large", "ship_capital", "makers"]
 
 var g
 var cache := {}        # metric -> value, rebuilt each check
@@ -150,8 +150,6 @@ func _metric(m: String) -> float:
 		"ship_large": return float(_owned().filter(func(i): return str(g.db.hull(i).cls) == "L").size())
 		"ship_capital": return float(_owned().filter(func(i): return str(g.db.hull(i).cls) in ["XL", "X"]).size())
 		"makers": return float(_makers_owned().size())
-		"races": return _n(_store("racing"), "races")
-		"race_wins": return _n(_store("racing"), "wins")
 	return 0.0
 
 func _owned() -> Array:

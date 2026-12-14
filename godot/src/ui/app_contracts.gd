@@ -5,7 +5,7 @@ extends RefCounted
 ## on the Trade terminal, and merc, rescue and crew work in the Pilot
 ## record. This app reads all of them into one shape and shows them in one
 ## list with filters (the Contracts app's tabs: All, Active, Combat, Cargo,
-## On foot, Salvage, Racing, Back room), a detail card, Accept, Pin to
+## On foot, Salvage, Back room), a detail card, Accept, Pin to
 ## tracker and Route. Missions can be taken anywhere (proposal decision 2);
 ## cargo contracts and rescue calls still need you docked, as before.
 ##
@@ -23,7 +23,7 @@ const FILTERS := {"c_all": "", "c_active": "", "c_combat": "combat", "c_cargo": 
 const CATS := {
 	"combat": ["COMBAT", Color("#ff5a3c"), "combat"], "cargo": ["CARGO", Color("#56d8ff"), "inventory"],
 	"onfoot": ["ON FOOT", Color("#f39a2b"), "onfoot"], "salvage": ["SALVAGE", Color("#8fe07a"), "salvage"],
-	"racing": ["RACING", Color("#ffc457"), "race"], "backroom": ["BACK ROOM", Color("#ffcf4a"), "backroom"],
+	"backroom": ["BACK ROOM", Color("#ffcf4a"), "backroom"],
 	"crew": ["CREW", Color("#6fb4ff"), "onfoot"],
 }
 
@@ -255,22 +255,9 @@ func _rescue(out: Array):
 			e.accept = func(): rl.accept(int(oo.id))
 		out.append(e)
 
-## Work that isn't a contract you accept but belongs on the board: drone
-## racing and dropship crew seats.
+## Work that isn't a contract you accept but belongs on the board:
+## dropship crew seats.
 func _extras(out: Array):
-	var RS = preload("res://src/racing/race_sim.gd")
-	var R: Dictionary = RS.money(g.S)
-	var lock: String = RS.entry_lock(g.S)
-	var e := _e("race", "racing", "Drone race: " + RS.COURSE_NAME, "Prize " + g.fmt(float(R.prizes[0])) + " CR", "Entry %s CR  ·  %d laps" % [g.fmt(float(R.fee)), RS.LAPS], false)
-	e.desc = "Fly a racing drone against three faction rivals. Your operation keeps working while you race."
-	e.lock = lock
-	if lock == "":
-		e.accept = func():
-			var why: String = preload("res://src/racing/race_entry.gd").start(g)
-			if why != "":
-				g.notify(why, Style.BAD)
-	e.route = func(): g.ui.open("racing")
-	out.append(e)
 	var rl = g.get("roles")
 	if rl != null and rl.seats() > 0:
 		var c := _e("crew", "crew", "Dropship crew wanted", g.fmt(float(rl.SQUAD_FEE)) + " CR / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)

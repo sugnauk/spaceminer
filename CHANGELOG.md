@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.67.1 (2026-12-14)
+
+- Fixed two automated tests: the area map test no longer fails when it rolls a strike contract, and the pacing test allows the quicker first upgrade that the bigger space brings.
+
 ## v0.67.0 (2026-12-14)
 
 - Trade exchanges are now great stations, about ten times bigger: a central exchange tower, a habitat ring on four spokes, and docks round the outside. A small ship is a speck beside one, and an XL capital fits inside its hangar.

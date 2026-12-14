@@ -48,7 +48,7 @@ const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and de
 
 ## Which contexts can be live at the same time (for clash warnings).
 const OVERLAP := {
-	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "race", "photo"],
+	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "photo"],
 	"flight": ["flight", "windows", "global"],
 	"windows": ["windows", "flight", "global"],
 	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
@@ -56,7 +56,6 @@ const OVERLAP := {
 	"hangar": ["hangar", "foot", "global"],
 	"shop": ["shop", "foot", "global"],
 	"decor": ["decor", "foot", "global"],
-	"race": ["race", "global"],
 	"photo": ["photo", "global"],     # photo mode (src/core/photo.gd) takes every input while on
 }
 
@@ -131,7 +130,6 @@ const DEFS := [
 	["decor_turn", "Decorate: turn", "Hangar and decor", "decor", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["decor_remove", "Decorate: take back", "Hangar and decor", "decor", [KEY_X, KEY_DELETE], [JOY_BUTTON_X], {}],
 	["decor_done", "Decorate: put back / finish", "Hangar and decor", "decor", [], [JOY_BUTTON_B], {"kb": "menu"}],
-	["race_again", "Drone racing: race again", "Hangar and decor", "race", [KEY_R], [JOY_BUTTON_X], {}],
 
 	["menu", "Menu / close", "Menus and windows", "global", [KEY_ESCAPE], [JOY_BUTTON_START], {}],
 	["pause", "Pause", "Menus and windows", "global", [KEY_P], [], {"pad": "quick"}],
@@ -156,8 +154,6 @@ const DEFS := [
 	["win_military", "Military (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_colonies", "Colonies (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_goals", "Goals and victory (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
-	# racing is reached through the Wristlink (Contracts > Racing)
-	["win_racing", "Drone racing (Contracts app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_craft", "Craft app (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_jobs", "Space mission board (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 ]

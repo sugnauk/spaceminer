@@ -746,7 +746,6 @@ func build_page(t: String):
 		"military": build_military()
 		"colonies": build_colonies()
 		"goals": build_goals()
-		"racing": build_racing()
 		"guide": build_guide()
 		"settings": build_settings()
 		"achievements": build_achievements()
@@ -874,8 +873,6 @@ func build_achievements():
 	return CodexWin.new(g).build(body, "achievements", content_size().x - 20.0)
 func build_codex():
 	return CodexWin.new(g).build(body, "codex", content_size().x - 20.0)
-func build_racing():
-	return w_menus.build_racing()
 func show_offline(rep: Dictionary):
 	return w_menus.show_offline(rep)
 
