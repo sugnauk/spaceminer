@@ -5805,6 +5805,8 @@ func test_hub_apps():
 		cats[e.cat] = true
 	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and cats.has("racing"), "the Contracts list mixes space, on-foot, cargo, merc and racing work %s" % str(cats.keys()))
 	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Back Room jobs stay hidden until it deals with you")
+	for o in g.ground.offers("legal"):
+		o.tier = 1      # offers can roll a tier above yours (locked)
 	var onfoot: Array = ca.filtered("c_onfoot")
 	var pick: Dictionary = {}
 	for e in onfoot:
