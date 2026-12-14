@@ -21,7 +21,7 @@ const APPS := [
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
-	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
+	["inventory", "Inventory", "inventory", [["inventory", "Carried"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
 		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
@@ -47,7 +47,7 @@ const FEATURES := {
 	"codex": "codex", "achievements": "achievements", "trophies": "achievements",
 	# Inventory
 	"inventory": "inventory", "body_storage": "inventory", "ship_storage": "inventory", "hold": "inventory",
-	"base_storage": "inventory", "deliveries": "deliveries", "deliver_toggle": "deliveries", "warehouse": "warehouse",
+	"base_storage": "inventory", "armoury": "inventory", "cargo_bay": "inventory",
 	# Corp
 	"fleet": "fleet", "vehicles": "fleet", "military": "military", "doctrines": "military",
 	"industry": "industry", "sectors": "industry", "bottleneck": "industry", "ore_line": "industry",

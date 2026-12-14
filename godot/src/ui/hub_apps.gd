@@ -3,7 +3,7 @@ extends RefCounted
 ## before, or lived as part of another one. Everything else the hub shows is
 ## today's builders, hosted as they are (see ui.build_page).
 ##   Home: overview, log            Map: local (the radar, full size)
-##   Inventory: deliveries, warehouses
+##   Inventory: what you carry, ship storage and the hold
 ##   Ship: insurance                Corp: base, crew & hire
 ##   Standing: law                  Market: ships
 ##   Craft: recipes, refine, bench (the goal tree is ui_craft.gd)
@@ -28,8 +28,6 @@ func build(page: String, body: VBoxContainer):
 		"local": build_local(body)
 		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
 		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
-		"deliveries": build_deliveries(body)
-		"warehouse": build_warehouse(body)
 		"insurance": build_insurance(body)
 		"base": build_base(body)
 		"crew": build_crew(body)
@@ -151,47 +149,6 @@ func build_local(body: VBoxContainer):
 	info.add_child(ui.btn("Galaxy and system map", func(): ui.open("galaxy"), false, "", 8))
 	body.add_child(ui.hbox([mm, info]))
 
-# ------------------------------------------------------------- inventory
-
-func build_deliveries(body: VBoxContainer):
-	var hm = g.get("home")
-	if hm == null:
-		return
-	body.add_child(ui.wrap_lbl("Shops can send what you buy to your base: press " + g.controls.prompt("deliver") + " at a display to switch delivery on. Guns and armour land in the armoury, everything else in storage.", 8, Style.DIM, _w()))
-	body.add_child(_left(ui.btn("Deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF"), func(): hm.toggle_deliver(), false, "", 8)))
-	body.add_child(ui.header("On their way"))
-	var os: Array = hm.orders()
-	if os.is_empty():
-		body.add_child(ui.lbl("Nothing on its way.", 8, Style.DIM))
-	for o in os:
-		var oo: Dictionary = o
-		var l: Label = ui.lbl("", 8, Style.TEXT)
-		ui.add_live(l, func(): return "%s  ·  lands in %s" % [str(oo.name), hm.eta_text(float(oo.eta))])
-		l.text = "%s  ·  lands in %s" % [str(oo.name), hm.eta_text(float(oo.eta))]
-		body.add_child(l)
-	body.add_child(ui.lbl("Delivered so far: %d" % int(hm.st().delivered), 8, Style.DIM))
-
-func build_warehouse(body: VBoxContainer):
-	var m = g.get("merchant")
-	if m == null:
-		return
-	body.add_child(ui.wrap_lbl("Trade goods you stored at station warehouses. Load them back aboard when you're docked there (Market > Commodities buys and sells).", 8, Style.DIM, _w()))
-	var here: int = m.here_si()
-	var any := false
-	for si in range(g.db.systems.size()):
-		var wh: Dictionary = m.warehouse(si)
-		if wh.is_empty():
-			continue
-		any = true
-		body.add_child(ui.header("%s  %d/%d" % [g.universe.station_name(si), m.stored(si), m.WAREHOUSE]))
-		for k in wh:
-			var kk = k
-			var n := int(wh[k])
-			body.add_child(ui.hbox([ui.lbl("%s  x%d" % [str(m.GOODS[kk].name), n], 8, Style.TEXT),
-				ui.btn("Load", func(): m.take_goods(kk, n), not (m.docked() and si == here), "Dock at this station to load", 8)]))
-	if not any:
-		body.add_child(ui.lbl("Nothing stored. Dock at a station and use Store on the trade terminal.", 8, Style.DIM))
-
 # ------------------------------------------------------------------ ship
 
 func build_insurance(body: VBoxContainer):
@@ -244,8 +201,7 @@ func build_base(body: VBoxContainer):
 			l.add_theme_stylebox_override("normal", Style.chip(Style.CYAN))
 			f.add_child(l)
 		body.add_child(f)
-	body.add_child(ui.wrap_lbl("Build and theme rooms at the planner terminal in your base's command hub. Deliveries and storage are in the Inventory app.", 8, Style.DIM, _w()))
-	body.add_child(_left(ui.btn("Deliveries", func(): ui.open("deliveries"), false, "", 8)))
+	body.add_child(ui.wrap_lbl("Build and theme rooms at the planner terminal in your base's command hub. The armoury holds guns and armour; ship storage holds spare ship parts.", 8, Style.DIM, _w()))
 
 ## Everyone working for you: bots, hired crew, wingmen, haulers, your
 ## parked vehicles and a rented hull, with their timers.

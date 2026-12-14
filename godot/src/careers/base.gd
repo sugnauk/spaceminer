@@ -81,7 +81,7 @@ func store_migrate(s: Dictionary, from_version: int):
 				u.state = "idle"
 				u.p = Vector2.ZERO
 				s.worlds[home].units.append(u)
-	# v0.25: the walkable base's modules, deliveries and armoury (home.gd)
+	# v0.25: the walkable base's modules, ship storage and armoury (home.gd)
 	preload("res://src/careers/home.gd").ensure(s[store_key])
 
 func st() -> Dictionary:

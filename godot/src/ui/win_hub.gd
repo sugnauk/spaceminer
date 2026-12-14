@@ -376,7 +376,7 @@ func _input(e: InputEvent):
 	elif k == KEY_Q or k == KEY_E:
 		cycle_page(-1 if k == KEY_Q else 1)
 		get_viewport().set_input_as_handled()
-	elif g.controls.on_foot() and (g.controls.hit(e, "interact") or g.controls.hit(e, "deliver")):
+	elif g.controls.on_foot() and g.controls.hit(e, "interact"):
 		# the scene behind doesn't get its use key while the hub is up
 		get_viewport().set_input_as_handled()
 

@@ -276,7 +276,7 @@ func refresh():
 	if n is String or str(n.get("kind", "")) == "lift":
 		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
-		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(g.home.deliver_on()) if g.get("home") != null else "")
+		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)
 	if key != str(shown):
 		shown = key
@@ -358,29 +358,13 @@ func build_item_card(n):
 		card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
 		return
 	var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
-	var hm = g.get("home")
-	var deliverable: bool = hm != null and hm.deliverable(n.item)
-	if deliverable and hm.deliver_on():
-		card_box.add_child(use_bar("Deliver to base  ·  %s" % price, col, true))
-		card_box.add_child(UI.lbl("Lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
-		card_box.add_child(deliver_bar("Carry it yourself", col))
-	else:
-		card_box.add_child(use_bar("%s  ·  %s" % [str(inf.verb), price], col, true))
-		if deliverable:
-			card_box.add_child(deliver_bar("Send to base instead", col))
+	card_box.add_child(use_bar("%s  ·  %s" % [str(inf.verb), price], col, true))
 
 ## The lit bar that does what E does here.
 func use_bar(text: String, col: Color, lit: bool) -> Button:
 	var b := Kiosk.action_bar(g, text, func(): room.interact(), col, Kiosk.key_for(g, "interact"), lit)
 	b.set_meta("use_bar", true)
 	return b
-
-## The secondary bar that switches delivery to your base (B).
-func deliver_bar(text: String, col: Color) -> Button:
-	return Kiosk.action_bar(g, text, func():
-		var on: bool = g.home.toggle_deliver()
-		g.notify("Deliver to base: " + ("ON (armour, guns, equipment)" if on else "OFF"), Color("#7fd3ff"))
-		shown = null, col, Kiosk.key_for(g, "deliver"), false)
 
 ## Stat sheet rows against what you have now ([] when there's nothing to
 ## compare).

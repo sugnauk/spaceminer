@@ -123,7 +123,6 @@ const DEFS := [
 
 	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
 	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [], [], {"kb": "interact", "pad": "interact"}],
-	["deliver", "Shops: deliver to base on/off", "On foot", "shop", [KEY_B], [JOY_BUTTON_X], {}],
 
 	["launch", "Launch (from the pilot seat)", "Hangar and decor", "hangar", [KEY_SPACE], [JOY_BUTTON_X], {}],
 	["decor_place", "Decorate: place / pick up", "Hangar and decor", "decor", ["m1"], ["a5+"], {}],

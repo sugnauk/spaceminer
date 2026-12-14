@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
 
 func run_all():
 	for s in suites():
@@ -568,10 +568,7 @@ func test_merchant():
 	g.S.play_time = float(g.S.play_time) + m.STALE + 10.0
 	ok(m.known(0).stale, "old price data is marked stale")
 	m.observe(0)
-	# warehouse
-	m.st().hold = {k: 10}
-	ok(m.store_goods(k, 10) == 10 and m.stored(0) == 10 and not m.st().hold.has(k), "goods can be left in a station warehouse")
-	ok(m.take_goods(k, 4) == 4 and int(m.st().hold[k]) == 4, "and loaded again")
+	m.st().hold = {k: 4}
 	# insurance
 	ok(m.insure() and float(m.st().insured) > 0.0, "cargo can be insured")
 	var cr2 := float(g.S.credits)
@@ -2877,7 +2874,7 @@ func test_home_base():
 	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
 	g.stores.migrate(old, 9)
 	var oh: Dictionary = old.base.home
-	ok(oh.cells.size() == hm.STARTER.size() and str(oh.theme) == "steel" and (oh.orders as Array).is_empty(), "an older save gains the starter base, no deliveries")
+	ok(oh.cells.size() == hm.STARTER.size() and str(oh.theme) == "steel", "an older save gains the starter base")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}], "theme": "plaid", "guns": "oops"}}
 	hm.ensure(bad)
 	ok(bad.home.cells.size() == hm.STARTER.size() and str(bad.home.theme) == "steel" and bad.home.guns is Array, "a damaged base section is repaired")
@@ -3119,86 +3116,6 @@ func test_base_custom():
 	ok(nr != null and nr.has_method("room_at") and nr.rooms.size() == before + 1, "the base rebuilds round the new module")
 	leave_home_base()
 
-## #89: buying at a station for delivery to your base.
-func test_delivery():
-	var hm = g.home
-	g.S.credits = 100000.0
-	var bw: int = g.base.base_wi()
-	ok(hm.delivery_time(bw) == hm.DELIVER_BASE, "a delivery from your own system's exchange takes %d s" % int(hm.DELIVER_BASE))
-	var far := -1
-	for i in range(g.db.planets.size()):
-		if g.db.system_of(i) != g.db.system_of(bw) and g.galaxy.hops(g.db.system_of(i), g.db.system_of(bw)) >= 2:
-			far = i
-			break
-	var near := -1
-	for i in range(g.db.planets.size()):
-		if g.db.system_of(i) != g.db.system_of(bw) and g.galaxy.hops(g.db.system_of(i), g.db.system_of(bw)) == 1:
-			near = i
-			break
-	ok(far >= 0 and near >= 0 and hm.delivery_time(far) > hm.delivery_time(near) and hm.delivery_time(near) > hm.delivery_time(bw), "deliveries take longer from further away")
-	# armour: paid now, owned when it lands
-	var cr := float(g.S.credits)
-	ok(not g.personal.owns("torso", "medium"), "no marine plate yet")
-	ok(hm.order_shop({"name": "Marine plate", "price": 3200.0}, {"kind": "torso", "key": "medium"}), "order armour to the base")
-	ok(float(g.S.credits) == cr - 3200.0 and hm.orders().size() == 1 and not g.personal.owns("torso", "medium"), "paid now, still on its way")
-	hm.step(hm.DELIVER_BASE * 0.5)
-	ok(hm.orders().size() == 1, "not there yet halfway")
-	g.ui.note_items.clear()
-	hm.step(hm.DELIVER_BASE)
-	ok(hm.orders().is_empty() and g.personal.owns("torso", "medium") and g.gear.stored_armour().has("medium"), "it lands and stands in the armoury")
-	var noted := false
-	for n in g.ui.note_items:
-		if str(n[0].get_meta("text", "")).contains("landed"):
-			noted = true
-	ok(noted, "a notice tells you it landed")
-	# a gun hangs on the armoury wall; a full armoury sends it to your locker
-	hm.order_item("gun", "smg", "Hornet SMG", 1400.0)
-	hm.step(999.0)
-	ok(hm.guns().any(func(gd): return str(gd.key) == "smg"), "a delivered gun hangs in the armoury")
-	for c in hm.cells_of("armoury"):
-		hm.cells().erase(c)
-	var carried: int = g.personal.st().guns.size()
-	hm.order_item("gun", "shotgun", "Breacher", 2400.0)
-	hm.step(999.0)
-	ok(g.personal.st().guns.size() == carried + 1, "with no armoury room it goes to your locker")
-	# ship equipment goes into storage, ready to fit at the workshop
-	var slot := "engine"
-	var items = preload("res://src/stations/shop_items.gd").new(g)
-	var gi: int = items.gear_index(slot)
-	if gi >= 0 and not (g.S.owned[slot] as Array).has(gi):
-		ok(hm.order_shop({"name": "Engine", "price": 500.0}, {"kind": "equipment", "key": slot}), "order ship equipment")
-		hm.step(999.0)
-		ok((g.S.owned[slot] as Array).has(gi) and hm.stored_equipment().any(func(e): return str(e.slot) == slot and int(e.i) == gi), "it waits in storage, owned")
-	# anything else (decor, from the decor shop) goes into storage
-	ok(hm.order_item("decor", "vx_int_plant", "Potted fern", 120.0), "other systems can order to the base")
-	hm.step(999.0)
-	ok(hm.items().any(func(it): return str(it.name) == "Potted fern"), "and it lands in storage")
-	ok(not hm.order_item("decor", "x", "Too dear", 1e12), "no credits, no order")
-	# at a shop: B switches delivery on, E then orders instead of buying
-	ok(hm.deliverable({"kind": "helmet"}) and not hm.deliverable({"kind": "hull"}), "armour, guns and equipment can be delivered, hulls can't")
-	var ex = g.exchange
-	g.travel(0)
-	ex.dock()
-	ex.to_concourse()
-	var room = ex.node
-	var disp: Dictionary = {}
-	for d in room.displays:
-		if str(d.item.kind) == "helmet" and not g.personal.owns("helmet", str(d.item.key)):
-			disp = d
-			break
-	hm.st().deliver = true
-	room.near = disp
-	var n0: int = hm.orders().size()
-	room.interact()
-	ok(not disp.is_empty() and hm.orders().size() == n0 + 1 and not g.personal.owns("helmet", str(disp.item.key)), "with delivery on, a shop order heads for your base")
-	hm.st().deliver = false
-	ex.undock()
-	if ex.in_hangar():
-		ex.node.start_launch()
-		ex.launch_done()
-	# the storage panel lists what's on its way
-	ok(hm.career_lines().size() == 3, "the pilot record has a home base section")
-
 ## #94: the mission board from anywhere.
 func test_wristlink():
 	var wl = g.wristlink
@@ -3220,8 +3137,8 @@ func test_wristlink():
 	g.ground.st().done = maxi(1, int(g.ground.st().done))
 	wl.open("illegal")
 	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the back room tab")
-	wl.open("deliveries")
-	ok(g.ui.tab == "deliveries" and g.ui.body.get_child_count() > 2, "the deliveries tab")
+	wl.open("inventory")
+	ok(g.ui.tab == "inventory" and g.ui.body.get_child_count() > 0, "the inventory tab")
 	wl.toggle()
 	ok(not wl.is_open(), "Tab again closes it")
 	g.ground.abandon()
@@ -4764,7 +4681,7 @@ func test_controls_v26():
 		"win_inventory": [KEY_I], "win_map": [KEY_M], "win_contracts": [KEY_J], "land": [], "wristlink": [KEY_TAB],
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
-		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
+		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE],
 		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
 	var diff: Array = []
@@ -5677,8 +5594,8 @@ func test_hub_reachability():
 	var audit := ["upgrades", "shipyard", "refit", "career", "inventory", "fleet", "military", "industry", "sectors", "bottleneck",
 		"jobs", "combat_ladder", "research", "foreign_tech", "factions", "reputation", "criminal_record", "colonies", "goals",
 		"galaxy", "system_map", "local_map", "buyers_guide", "ore_prices", "trade_terminal", "cargo_contracts",
-		"warehouse", "cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
-		"deliveries", "law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
+		"cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
+		"law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
 		"dropship_crew", "rescue_calls", "merc_board", "mining_contracts", "crafting", "crafting_grid", "craft_goals", "craft_queue",
 		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "corp_level", "alerts", "base_plan",
 		"hire", "trophies", "ore_line", "ships", "base_storage", "active_contracts", "plots", "logistics_overlay"]
