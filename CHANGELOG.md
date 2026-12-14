@@ -2,6 +2,19 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.76.0 (2026-12-14)
+
+- Capital combat: turrets on cruisers, battleships, carriers and dreadnoughts have firing arcs. Big ships turn side-on to fire a broadside, and have blind spots you can sit in.
+- Engines are the weak point on big ships. Shots from behind do 60% more damage and wear the engines down whatever part you're aiming at. Knock them out and the ship is dead in space, ready to board.
+- The ship your guns are on shows its turrets' firing arcs and a pulsing marker on its engines.
+- Faster vehicle fleets: the simulation frame with hundreds of drones takes about a third of the time it did.
+- Dogfighting: in a fight your ship faces the mouse or aim stick while WASD strafes, so you can circle and dodge.
+- Your fixed guns fire real shots along the nose. A lead marker shows where to aim, and turns green when the guns' small gimbal can lock onto it.
+- Tap the afterburner in a fight to dash sideways (energy, short cooldown).
+- Enemy fighters, interceptors, corvettes and destroyers fly attack runs. They have to point their nose at you to shoot, then break off and loop round. Turreted ships hold range and fire from any angle. Every enemy shot can now be dodged.
+- Shields: hits flash a bubble on enemy ships, "SHIELDS DOWN" shows when one breaks, and your own ship warns when its front or rear shield fails.
+- Flight assist off is now called Decoupled: momentum carries you on, and you flip the nose and burn to stop.
+
 ## v0.75.0 (2026-12-14)
 
 - Your ship now shows what it carries: fixed guns sit on the hull's flanks and crewed turrets on its back, sized to each gun.
