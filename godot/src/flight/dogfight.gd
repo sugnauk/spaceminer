@@ -19,6 +19,12 @@ extends RefCounted
 ##    hold range and fire bolts from any angle.
 ##  * Shields: hits on a shield flash a bubble round the ship; the moment a
 ##    shield breaks the ship shows SHIELDS DOWN, and yours warn per face.
+##  * Stage 2 (v0.75): turrets have firing arcs (HARDPOINTS), so heavies and
+##    capitals turn side-on to bring a broadside to bear and have blind
+##    spots. Big ships' engines are the weak point: hits from astern deal
+##    ENGINE_MULT damage and wear the engines, and engines at zero leave
+##    the ship dead in space, ready to board. The ship your guns are on
+##    shows its arcs and a pulsing engine marker.
 ##
 ## Everything here is runtime only: bolts, attack-run phases and measured
 ## velocities are not saved (warships keep their saved p, hp and sh).
@@ -210,28 +216,82 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 		st.cd = cad
 		enemy_shot(s, fwd, cad)
 
-## A turreted enemy engaging you: holds at range and fires from any angle.
+## Turret hardpoints by class (space combat stage 2, v0.75): [forward
+## offset, side offset] as shares of the hull radius, then the arc's centre
+## and half-width in radians from the nose. A turret fires only when you
+## are inside its arc, so the big ships have blind spots: get behind one
+## and only its rear guns (if any) can answer. Small turrets on gunships
+## and frigates swing all the way round.
+const HARDPOINTS := {
+	"gunship": [[0.0, 0.0, 0.0, PI]],
+	"frigate": [[0.4, 0.0, 0.0, PI], [-0.3, 0.0, PI, 1.6]],
+	"cruiser": [[0.6, 0.0, 0.0, 1.0], [0.0, 0.7, PI * 0.5, 1.1], [0.0, -0.7, -PI * 0.5, 1.1]],
+	"battleship": [[0.7, 0.0, 0.0, 0.9], [0.3, 0.7, PI * 0.5, 1.0], [-0.3, 0.7, PI * 0.5, 1.0],
+		[0.3, -0.7, -PI * 0.5, 1.0], [-0.3, -0.7, -PI * 0.5, 1.0]],
+	"carrier": [[0.4, 0.7, PI * 0.5, 1.2], [-0.4, 0.7, PI * 0.5, 1.2], [0.4, -0.7, -PI * 0.5, 1.2], [-0.4, -0.7, -PI * 0.5, 1.2]],
+	"dreadnought": [[0.8, 0.3, 0.0, 0.8], [0.8, -0.3, 0.0, 0.8], [0.4, 0.75, PI * 0.5, 1.0], [-0.1, 0.75, PI * 0.5, 1.0],
+		[0.4, -0.75, -PI * 0.5, 1.0], [-0.1, -0.75, -PI * 0.5, 1.0], [-0.7, 0.0, PI, 0.7]],
+	"pdturret": [[0.0, 0.0, 0.0, PI]],
+}
+## Ships big enough to have an exposed engine block (the weak point).
+const ENGINE_SIZES := ["medium", "heavy", "capital"]
+const ENGINE_MULT := 1.6              # damage multiplier on an engine hit
+const ENGINE_BACK := 0.35             # hits this far behind the centre (x R) hit the engines
+
+func hardpoints(s: Dictionary) -> Array:
+	return HARDPOINTS.get(str(s.cls), [[0.0, 0.0, 0.0, PI]])
+
+## World position and arc centre of turret i on ship s.
+func hp_pos(s: Dictionary, hp: Array) -> Vector2:
+	var r: float = HIT_R.get(size_of(s), 14.0)
+	return s.p + Vector2(float(hp[0]) * r, float(hp[1]) * r).rotated(float(s.get("a", 0.0)))
+
+func in_arc(s: Dictionary, hp: Array, at: Vector2) -> bool:
+	var from := hp_pos(s, hp)
+	var centre := float(s.get("a", 0.0)) + float(hp[2])
+	return absf(wrapf((at - from).angle() - centre, -PI, PI)) <= float(hp[3])
+
+## A turreted enemy engaging you. Heavies and capitals turn side-on to
+## bring their broadside to bear and keep you at range; each turret fires
+## only inside its arc, with its share of the ship's firepower.
 func turret_fire(s: Dictionary, dt: float):
 	var id := int(s.id)
 	var st: Dictionary = ai.get(id, {})
 	if st.is_empty():
-		st = {"cd": rng.randf_range(0.2, 1.0)}
+		st = {"cds": []}
 		ai[id] = st
-	st.cd = float(st.get("cd", 0.0)) - dt
-	if float(st.cd) > 0.0:
-		return
-	var cad: float = ENEMY_CADENCE.get(size_of(s), 0.4)
-	st.cd = cad
-	var aim := lead(s.p, g.S.player, g.S.velocity, ENEMY_BOLT_SPEED, vel(s))
-	# turret gunners are good but not perfect
-	enemy_shot(s, (aim - s.p).normalized().rotated(rng.randf_range(-0.06, 0.06)), cad)
+	var hps := hardpoints(s)
+	var cds: Array = st.get("cds", [])
+	while cds.size() < hps.size():
+		cds.append(rng.randf_range(0.2, 1.0))
+	st.cds = cds
+	var sz := size_of(s)
+	var me: Vector2 = g.S.player
+	# broadside: big ships swing side-on to you (whichever side is nearer)
+	if sz in ["heavy", "capital"] and not g.combat.cls(str(s.cls)).get("static", false):
+		var a := float(s.get("a", 0.0))
+		var to: float = (me - s.p).angle()
+		var side := PI * 0.5 if wrapf(to - a, -PI, PI) > 0.0 else -PI * 0.5
+		var want: float = to - side
+		var turn: float = TURN.get(sz, 0.8) * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
+		s.a = a + clampf(wrapf(want - a, -PI, PI), -turn * dt, turn * dt)
+	var cad: float = ENEMY_CADENCE.get(sz, 0.4)
+	for i in range(hps.size()):
+		cds[i] = float(cds[i]) - dt
+		if float(cds[i]) > 0.0 or not in_arc(s, hps[i], me):
+			continue
+		cds[i] = cad
+		var from := hp_pos(s, hps[i])
+		var aim := lead(from, me, g.S.velocity, ENEMY_BOLT_SPEED, vel(s))
+		# turret gunners are good but not perfect
+		enemy_shot(s, (aim - from).normalized().rotated(rng.randf_range(-0.06, 0.06)), cad / float(hps.size()), from)
 
-func enemy_shot(s: Dictionary, dir: Vector2, cad: float):
+func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 	var c = g.combat
 	var dmg: float = c.dps(s) * float(c.COUNTER[str(s.cls)][c.flag_size()]) * cad
 	if dmg <= 0.0:
 		return   # guns knocked out
-	var from: Vector2 = s.p + dir * HIT_R.get(size_of(s), 14.0)
+	var from: Vector2 = s.p + dir * HIT_R.get(size_of(s), 14.0) if at == Vector2.INF else at + dir * 6.0
 	spawn(from, dir * ENEMY_BOLT_SPEED + vel(s) * 0.5, ENEMY_RANGE * 1.2 / ENEMY_BOLT_SPEED, dmg, 1, str(s.fac))
 
 # ------------------------------------------------------------------ step
@@ -313,10 +373,31 @@ func step_bolts(wi: int, ws: Array, dt: float):
 			b_pos[i] = b
 		i -= 1
 
+## True when a hit at `at` lands on the engine block of a big ship: behind
+## its centre, from astern. Engines are the weak point: more damage, and it
+## wears the engines whatever part you are aiming at.
+func engine_hit(s: Dictionary, at: Vector2) -> bool:
+	if not size_of(s) in ENGINE_SIZES or g.combat.cls(str(s.cls)).get("static", false):
+		return false
+	var local: Vector2 = (at - s.p).rotated(-float(s.get("a", 0.0)))
+	return local.x < -HIT_R.get(size_of(s), 14.0) * ENGINE_BACK
+
 func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2):
 	var had := float(s.get("sh", 0.0))
 	if had > 0.0:
 		bubble[int(s.id)] = 1.0
+	if engine_hit(s, at):
+		var keep: String = g.pilot.aim_sub
+		g.pilot.aim_sub = "engines"
+		var was: float = g.combat.esub(s, "engines")
+		g.combat.player_damage(wi, s, dmg * ENGINE_MULT)
+		g.pilot.aim_sub = keep
+		var now: float = g.combat.esub(s, "engines")
+		if now < was and int(was * 4.0) != int(now * 4.0) and now > 0.0:
+			g.float_text(s.p + Vector2(0, -34), "ENGINES %d%%" % int(now * 100.0), Color("#ffb347"))
+		if had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
+			g.float_text(s.p + Vector2(0, -26), "SHIELDS DOWN", Color("#8fd8ff"))
+		return
 	g.combat.player_damage(wi, s, dmg)
 	if had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
 		g.float_text(s.p + Vector2(0, -26), "SHIELDS DOWN", Color("#8fd8ff"))
@@ -340,6 +421,8 @@ func draw(dr, wi: int):
 			ci.draw_arc(s.p, r, 0.0, TAU, 24, Color(0.55, 0.88, 1.0, float(bubble[id]) * 0.7), lw * 1.6)
 	# lead marker: where to put the nose to hit the ship your guns are on
 	var t: Dictionary = g.combat.find(w, target_id)
+	if not t.is_empty() and in_fight():
+		draw_weak_points(ci, t, lw)
 	if not t.is_empty() and in_fight() and not g.combat.flag_down():
 		var p := pip(t)
 		var on: bool = absf(wrapf((p - g.S.player).angle() - float(g.S.facing), -PI, PI)) < GIMBAL
@@ -354,3 +437,29 @@ func draw(dr, wi: int):
 		if v.length() > 1.0:
 			for j in range(3):
 				ci.draw_line(g.S.player - v.normalized() * (10.0 + j * 9.0), g.S.player - v.normalized() * (18.0 + j * 9.0 + 30.0 * dash_vis), Color(0.6, 0.9, 1.0, dash_vis * 0.5), lw * (3.0 - j))
+
+## On the ship your guns are on: its turrets' firing arcs (faint wedges,
+## so you can see the blind spots) and, on big ships, the engine block.
+func draw_weak_points(ci: CanvasItem, t: Dictionary, lw: float):
+	var sz := size_of(t)
+	var a := float(t.get("a", 0.0))
+	var r: float = HIT_R.get(sz, 14.0)
+	if not fixed(t):
+		for hp in hardpoints(t):
+			if float(hp[3]) >= PI:
+				continue
+			var p := hp_pos(t, hp)
+			var c := a + float(hp[2])
+			var reach := r * 2.6 + 40.0
+			var live := in_arc(t, hp, g.S.player)
+			var col := Color(1.0, 0.42, 0.35, 0.28 if live else 0.12)
+			ci.draw_line(p, p + Vector2.from_angle(c - float(hp[3])) * reach, col, lw)
+			ci.draw_line(p, p + Vector2.from_angle(c + float(hp[3])) * reach, col, lw)
+			ci.draw_arc(p, reach, c - float(hp[3]), c + float(hp[3]), 16, col, lw)
+	if sz in ENGINE_SIZES and not g.combat.cls(str(t.cls)).get("static", false):
+		var e: Vector2 = t.p + Vector2(-r * 0.8, 0).rotated(a)
+		var k: float = g.combat.esub(t, "engines")
+		var pulse := 0.55 + 0.45 * sin(g.time * 6.0)
+		var col := Color(1.0, 0.7, 0.25, (0.5 + 0.4 * pulse) if k > 0.0 else 0.25)
+		ci.draw_arc(e, r * 0.32, a + PI * 0.5, a + PI * 1.5, 12, col, lw * 2.0)
+		ci.draw_arc(e, r * 0.32, 0.0, TAU, 16, Color(col, col.a * 0.4), lw)

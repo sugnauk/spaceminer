@@ -384,6 +384,28 @@ func test_dogfight():
 	df.dash_cd = 0.0
 	var kick: Vector2 = df.try_dash(Vector2.UP, 200.0)
 	ok(kick.y < -100.0 and float(g.S.energy) < 100.0 and df.try_dash(Vector2.UP, 200.0) == Vector2.ZERO, "a dash kicks the ship sideways and then cools down")
+	# stage 2: turret arcs leave blind spots; engines are the weak point
+	w.warships = []
+	df.clear()
+	var cr: Dictionary = cb.spawn(wi, "vharr", "cruiser", Vector2(2000, 600))
+	cr.a = 0.0
+	var behind: Vector2 = cr.p + Vector2(-200, 0)
+	var abeam: Vector2 = cr.p + Vector2(0, 200)
+	var bears_behind := false
+	var bears_abeam := false
+	for hp in df.hardpoints(cr):
+		bears_behind = bears_behind or df.in_arc(cr, hp, behind)
+		bears_abeam = bears_abeam or df.in_arc(cr, hp, abeam)
+	ok(bears_abeam and not bears_behind, "a cruiser's turrets cover its beam but not its stern")
+	ok(df.engine_hit(cr, cr.p + Vector2(-25, 0)) and not df.engine_hit(cr, cr.p + Vector2(25, 0)), "hits from astern land on a cruiser's engines")
+	cr.sh = 0.0
+	var hp1: float = float(cr.hp)
+	df.player_hit(wi, cr, 50.0, cr.p + Vector2(-25, 0))
+	var eng_loss: float = hp1 - float(cr.hp)
+	ok(cb.esub(cr, "engines") < 1.0, "an engine hit wears the engines without aiming at them")
+	var hp2: float = float(cr.hp)
+	df.player_hit(wi, cr, 50.0, cr.p + Vector2(25, 0))
+	ok(eng_loss > hp2 - float(cr.hp), "engine hits do more damage than hits on the bow")
 	w.warships = []
 	df.clear()
 
