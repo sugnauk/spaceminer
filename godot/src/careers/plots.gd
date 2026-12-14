@@ -153,7 +153,8 @@ func offers(wi: int) -> Array:
 			var k := rng.randi_range(0, g.claims.SECTORS - 1)
 			if g.claims.owned(wi, k):
 				continue
-			var tier: int = Tiers.roll(g.pay.flying_rank(), rng.randf())
+			# v0.60: the plot's system sets the tier (universe.mission_band)
+			var tier: int = g.universe.fit_tier(Tiers.roll(g.pay.flying_rank(), rng.randf()), g.db.system_of(wi))
 			var nn: Vector2i = PLOT_N[tier]
 			var n := rng.randi_range(nn.x, nn.y)
 			var gr := grade(wi, k)

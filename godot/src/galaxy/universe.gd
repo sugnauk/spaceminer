@@ -96,9 +96,46 @@ func security(si: int) -> String:
 	var own: String = g.galaxy.owner(si)
 	if own == "concord" or arch == "commercial":
 		return "core"
-	if own == "rustbanner" or own == "vharr" or arch == "frontier":
+	if own == "rust" or own == "rustbanner" or own == "vharr" or arch == "frontier":
 		return "outer"
 	return "frontier"
+
+## v0.60 mission difficulty by place: the band of tiers (tiers.gd, 0 Easy ..
+## 4 Elite) that missions in a system are posted at, from its security and
+## how far it lies from the home cluster. With no jump permits this is what
+## tells you where the safe and the dangerous space is: the home cluster
+## posts Easy to Hard work, core space Easy and Standard, the Frontier
+## Standard to Veteran, and the far Outer Rim and faction strongholds
+## Veteran and Elite. x = easiest tier, y = hardest.
+func mission_band(si: int) -> Vector2i:
+	var sec := security(si)
+	if g.db.is_home(si):
+		return Vector2i(1, 2) if sec == "outer" else Vector2i(0, 1)
+	var sy: Dictionary = g.db.systems[si]
+	var far := int(sy.get("tier", 1)) >= 3
+	var hi := 2
+	match sec:
+		"core":
+			hi = 2 if int(sy.get("tier", 1)) >= 4 else 1
+		"outer":
+			hi = 4 if far or str(sy.get("archetype", "")) == "stronghold" or bool(sy.get("capital", false)) else 3
+		_:
+			hi = 3 if far else 2
+	return Vector2i(hi - 1, hi)
+
+func mission_band_of_planet(wi: int) -> Vector2i:
+	return mission_band(g.db.system_of(wi))
+
+## Fit a 0-based tier into a system's band.
+func fit_tier(tier: int, si: int) -> int:
+	var b := mission_band(si)
+	return clampi(tier, b.x, b.y)
+
+## "Easy to Standard" for maps and cards.
+func band_text(si: int) -> String:
+	var b := mission_band(si)
+	var tn = preload("res://src/careers/tiers.gd")
+	return tn.name_of(b.x) if b.x == b.y else "%s to %s" % [tn.name_of(b.x), tn.name_of(b.y)]
 
 func security_of_planet(wi: int) -> String:
 	return security(g.db.system_of(wi))

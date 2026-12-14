@@ -159,7 +159,8 @@ func make_offer(illegal: bool) -> Dictionary:
 		if td.foes.has(f) and rng.randf() < 0.6:
 			foe = f
 			break
-	var tier := roll_tier()
+	# v0.60: this system's danger sets the tier (universe.mission_band, 0-based)
+	var tier := fit_tier(roll_tier())
 	var ws := worlds_here()
 	var wi: int = ws[rng.randi() % ws.size()]
 	var s := st()
@@ -220,6 +221,12 @@ func roll_tier() -> int:
 		return top
 	return 1 + rng.randi() % top
 
+## A 1-5 tier fitted to a system's mission band (this system by default).
+func fit_tier(tier: int, si := -1) -> int:
+	if g.get("universe") == null:
+		return tier
+	return g.universe.fit_tier(tier - 1, system_here() if si < 0 else si) + 1
+
 ## "Hard" for a contract card.
 func tier_name(m: Dictionary) -> String:
 	return Tiers.name_of(int(m.get("tier", 1)) - 1)
@@ -247,7 +254,7 @@ func surface_offer() -> Dictionary:
 	var ty: String = pick[1]
 	var td: Dictionary = SURFACE_TYPES[ty]
 	var foe := str(site.foe)
-	var tier := roll_tier()
+	var tier := fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site)))
 	var s := st()
 	s.seq = int(s.seq) + 1
 	var body: String = g.sites.body_name(site)

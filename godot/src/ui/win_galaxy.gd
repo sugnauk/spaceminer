@@ -88,6 +88,8 @@ func fill_galaxy_side(side: VBoxContainer):
 	side.add_child(ui.lbl("Strategic value %d  (#%d of %d)" % [int(g.galaxy.value(si)), rank, vals.size()], 8, ui.C_TEXT))
 	var hp: int = g.galaxy.hops(here, si)
 	side.add_child(ui.lbl("You are here" if si == here else ("%d jumps from here" % hp if hp >= 0 else "No known route"), 8, ui.C_ACC if si == here else ui.C_TEXT))
+	var band: Vector2i = g.universe.mission_band(si)
+	side.add_child(ui.lbl("Missions: %s  •  %s" % [g.universe.band_text(si), g.universe.security_name(si)], 8, preload("res://src/careers/tiers.gd").col_of(band.y)))
 	var gs: Dictionary = g.galaxy.state()
 	var gar := float(gs.strength.get(str(si), 0.0))
 	var th: float = g.gsim.threat(si)

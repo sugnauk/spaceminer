@@ -162,8 +162,21 @@ func offers(wi: int) -> Array:
 		for i in range(RESCUE_OFFERS):
 			var id := int(st().next_id)
 			st().next_id = id + 1
-			var tw: int = targets[rng.randi() % targets.size()]
 			var tier: int = Tiers.roll(g.pay.flying_rank(), rng.randf())
+			# v0.60: the call comes from where its tier's danger lives
+			# (universe.mission_band): a charted planet in a system of that
+			# band, else the station of an uncharted one you can jump to
+			var fits: Array = []
+			for w2 in range(mini(g.S.worlds.size(), g.db.planets.size())):
+				if g.progress.planet_open(w2) and g.universe.fit_tier(tier, g.db.system_of(w2)) == tier:
+					fits.append(w2)
+			if fits.is_empty():
+				fits = g.jobs.uncharted_sites(tier)
+			var pool: Array = fits if not fits.is_empty() else targets
+			var tw: int = pool[rng.randi() % pool.size()]
+			tier = g.universe.fit_tier(tier, g.db.system_of(tw))
+			if g.S.worlds[tw].get("stub", false):
+				g.rocks.ensure(tw)
 			var rg: Dictionary = g.rocks.ring(tw)
 			var far: Vector2 = RESCUE_FAR[tier]
 			var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + rng.randf_range(far.x, far.y))).round()
