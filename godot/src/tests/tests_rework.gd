@@ -1071,6 +1071,7 @@ func test_ground():
 	ok(gr.hidden_lock() != "", "the back room wants a known face first")
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
+	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
 	m.wi = int(g.S.current)
 	ok(gr.accept(str(m.id)) and not gr.active().is_empty(), "accepting a contract makes it active")
 	g.S.player = gr.site_pos(gr.active())
@@ -1122,6 +1123,7 @@ func test_ground():
 	# an illegal job: steal a core, get a crimestat, die, prison
 	var im: Dictionary = gr.offers("illegal")[0]
 	im.type = "core"
+	im.tier = 1
 	im.wi = int(g.S.current)
 	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
 	ok(gr.board(), "boarding a guarded facility")
@@ -1473,6 +1475,7 @@ func test_role_crew():
 	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
+	m.tier = 1
 	m.wi = int(g.S.current)
 	gr.accept(str(m.id))
 	ok(gr.board(), "boarding with crew aboard")
@@ -3151,6 +3154,8 @@ func test_wristlink():
 	ok(wl.open("legal") and wl.is_open() and g.ui.tab == "c_onfoot", "the ship console opens the on-foot contracts")
 	ok(g.ui.body.get_child_count() > 1, "it lists the contracts")
 	var offers: Array = g.ground.offers("legal")
+	if not offers.is_empty():
+		offers[0].tier = 1      # offers can roll a tier above yours (locked)
 	ok(not offers.is_empty() and g.ground.accept(str(offers[0].id)), "and you can take one from deep space")
 	g.ground.st().done = maxi(1, int(g.ground.st().done))
 	wl.open("illegal")
@@ -6246,6 +6251,7 @@ func test_touch_foot_v28():
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
+	m.tier = 1
 	m.wi = int(g.S.current)
 	gr.accept(str(m.id))
 	g.S.player = gr.site_pos(gr.active())
