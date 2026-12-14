@@ -2,6 +2,46 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.60.0 (2026-12-14)
+
+- Jump permits are gone: every system can be jumped to for free, as long as a lane route to it runs through systems on your map. Drive fuel per lane is the only limit on how far one jump goes.
+- Jumping into a new system charts it and opens all its planets. The galaxy map's "Buy jump permit" button and the permit goals are removed.
+- Older saves keep every system they had a permit for. A permit goal you were working on is cleared.
+
+## v0.59.0 (2026-12-13)
+
+- Every mission now uses one five-tier difficulty scale: Easy, Standard, Hard, Veteran and Elite.
+- Space missions, on-foot and surface contracts, merc escorts and bounties, and cargo runs all show their tier.
+- Each tier expects a ship (starter ship up to a large hull) and, on foot, gear (starter pistol up to Juggernaut plate with relic gear).
+- Harder tiers pay more and send more and bigger enemies: bigger convoys and cordons, tougher claim-jumpers and bounty aces with wingmen, more raider packs on dangerous cargo drops.
+- Easy work is fair in the starter ship. Elite on foot also needs three Veteran contracts finished first.
+- The Contracts app shows each job's difficulty, and the ship or gear it expects.
+
+## v0.58.1 (2026-12-13)
+
+- Calm floors everywhere: your ship's deck, cargo hold and corridors are now plain soft plates instead of the dense striped grip-mat, gold grid and dashed lights.
+- No more dark grid lines along every floor tile edge in ships, hangars, derelicts, boarded ships, the home base, the exchange and the sales hall; floors are lit smoothly instead of in pixel-art bands.
+- Fewer specks on floors, plainer shop carpets and calmer garden grates, and derelicts no longer have pale raised slabs dotted across the floor.
+
+## v0.58.0 (2026-12-13)
+
+- On-foot missions now run on five tiers, Easy to Elite: Easy fights are fair with starter gear (vaults included) and Elite sites are a real fight.
+- Higher tiers bring tougher, sharper-eyed foes, more grenades, bigger alarms and more drones and specialists.
+- Out on planets, enemies now spot you from further away in the open.
+
+## v0.57.2 (2026-12-13)
+
+- Voxel moons keep their 3D depth when you zoom out. A sphere-scale terminator and a sunlit rim light them like a globe, and they stay round instead of flattening into an ellipse as the camera tilts.
+- Removed survey probes from the galaxy map. Jump into a system to survey it and see its planets.
+- Probes still in flight in an older save land at once, so nothing you paid for is lost.
+
+## v0.57.1 (2026-12-13)
+
+- Walking is smoother: everyone on foot now steps through an 8-frame walk cycle with in-between poses instead of flipping between two.
+- Your character and the crowds bob softly through each stride instead of hopping.
+- In stations, hangars, your base and showrooms your steps ease in and out instead of snapping between standing and full speed.
+- People on planet surfaces turn smoothly instead of snapping to face where they walk.
+
 ## v0.57.0 (2026-12-13)
 
 - Missions on the maps: every contract you take (space missions, on-foot and surface jobs, cargo hauls, plots, merc work and rescues) is marked on the galaxy map, the system map, the minimap and in space.

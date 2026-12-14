@@ -44,24 +44,19 @@ WALL_H = DECK_H + 7
 # ================================================================ decks
 
 
-def _slab(m, top="gunmetal"):
-    """Raised ship deck slab, v0.37: a ship's own flooring, not hangar
-    plate: dark grip-mat panels running fore and aft (N-S), 4 voxels wide,
-    between raised metal trim strips, a grip texture on the mat and a
-    floor light where the trims cross the tile's middle. Hull skirt on the
-    sides."""
+def _slab(m, top="gunmetal2", seam="gunmetal"):
+    """Raised ship deck slab. v0.55: one calm plate per tile, low contrast:
+    a plain top and a soft flush seam a shade lighter on the west and south
+    edges only (so tiling gives one seam per joint). It replaces the v0.37
+    grip-mat stripes, trims and floor lights, which read as a dense pixel
+    grid, and stays readable from straight above. Hull skirt on the sides."""
     m.box(-8, -8, 0, 8, 8, DECK_H, "war_gun2")
     full = K.rect_mask(m, -8, -8, 8, 8)
     X, Y = K.xy(m)
     lu, lv = np.floor(X + 8) % 8, np.floor(Y + 8) % 8
     gu, gv = np.floor(X + 8).astype(int), np.floor(Y + 8).astype(int)
-    mat = "soot" if top == "gunmetal" else "umbra_black"
-    m.paint_top(full, mat)
-    m.paint_top(full & ((gu // 4) % 2 == 1), "umbra_black" if mat == "soot" else "soot")
-    m.paint_top(full & (gu % 4 == 1) & (gv % 4 == 1) & ((gu // 4) % 2 == 0), "grime")   # grip
-    trim = full & (gu % 8 == 0)
-    m.paint_top(trim, "war_gun")
-    m.paint_top(trim & (gv == 8), "cyan_dim")
+    m.paint_top(full, top)
+    m.paint_top(full & ((gu == 0) | (gv == 0)), seam)
     # skirt: dark foot under the plating (hull walls carry the livery)
     m.g[K.ring_of_rect(m, -8, -8, 8, 8), 0] = M["dark"]
     return full, lu, lv
@@ -74,24 +69,19 @@ def build_ship_floor():
 
 
 def build_ship_cargo():
-    """Cargo deck: gold tie-down grid on dark plating."""
+    """Cargo deck (v0.55): the same calm plate a shade lighter, so the hold
+    reads as a work bay without the old gold tie-down grid."""
     m = V.Model(16, 16, DECK_H)
-    full, lu, lv = _slab(m, top="gunmetal2")
-    X, Y = K.xy(m)
-    gu, gv = np.floor(X + 8), np.floor(Y + 8)
-    grid = full & ((gu % 8 == 0) | (gv % 8 == 0))
-    m.paint_top(grid, "gold2")
-    m.paint_top(full & (gu % 8 == 0) & (gv % 8 == 0), "lamp_amber")
+    _slab(m, top="gunmetal", seam="deck2")
     return m
 
 
 def build_ship_hall():
-    """Corridor deck: plating with a cyan guide strip down the middle (N-S)."""
+    """Corridor deck (v0.55): the calm plate with a soft, flush guide band
+    a shade lighter down the middle (N-S), continuous rather than dashed."""
     m = V.Model(16, 16, DECK_H)
     full, lu, lv = _slab(m)
-    m.paint_top(K.rect_mask(m, -1, -8, 1, 8), "gunmetal2")
-    X, Y = K.xy(m)
-    m.paint_top(K.rect_mask(m, -1, -8, 1, 8) & (np.floor(Y + 8) % 4 < 2), "cyan_dim")
+    m.paint_top(K.rect_mask(m, -1, -8, 1, 8), "gunmetal")
     return m
 
 

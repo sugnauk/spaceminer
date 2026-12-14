@@ -1,7 +1,7 @@
 extends RefCounted
-## The procedural galaxy at runtime (stage 6): fog of war, jump permits and
+## The procedural galaxy at runtime (stage 6): fog of war, jump
 ## routes along lanes, system ownership, strategic value, galaxy share,
-## archetype effects and remote surveys.
+## and archetype effects.
 ##
 ## Generation itself is galaxy_gen.gd (pure and seeded); db.gd holds the
 ## generated systems. Everything that changes during play is in S.galaxy:
@@ -11,15 +11,11 @@ extends RefCounted
 ##   strength    {si: garrison strength of the owner} (galaxy_sim.gd)
 ##   fleets      faction fleets moving along lanes (galaxy_sim.gd)
 ##   contested   {si: {...}} battles between factions (galaxy_sim.gd)
-##   probes      remote surveys in flight [{to, eta}]
 ##   salvaged    {si: true} abandoned systems whose derelicts were stripped
 ## Older saves get the block on load (migrate fills missing keys), with the
 ## default seed, so they see the same galaxy every time.
 
 var g
-
-const SURVEY_BASE := 4000.0
-const PROBE_SECONDS_PER_JUMP := 25.0
 
 func _init(game):
 	g = game
@@ -31,9 +27,16 @@ func state() -> Dictionary:
 	for k in ["known", "owner", "strength", "contested", "salvaged"]:
 		if not s.has(k):
 			s[k] = {}
-	for k in ["fleets", "probes"]:
-		if not s.has(k):
-			s[k] = []
+	if not s.has("fleets"):
+		s.fleets = []
+	# survey probes were removed: any still in flight in an older save land
+	# at once (they were already paid for), then the list goes away
+	if s.has("probes"):
+		for p in s.probes:
+			var to := int(p.get("to", -1)) if p is Dictionary else -1
+			if to >= 0 and int(s.known.get(str(to), 0)) < 2:
+				s.known[str(to)] = 2
+		s.erase("probes")
 	if not s.has("seed"):
 		s.seed = g.db.DEFAULT_GALAXY_SEED
 	if not s.has("size"):
@@ -127,64 +130,18 @@ func planets_of(si: int) -> Array:
 func system_of(pi: int) -> int:
 	return g.db.system_of(pi)
 
-# ---------------------------------------------------------- jump permits
+# ----------------------------------------------------------------- jumps
 
-## A generated system can be opened once it is charted and a lane leads to
-## it from a system you have opened.
-func reachable(si: int) -> bool:
-	if g.db.is_home(si):
-		return true
-	for j in sys(si).lanes:
-		if g.progress.system_open(int(j)):
-			return true
-	return false
-
-## Permit price for a generated system: tier-scaled credits plus the
-## manufactured goods of the matching home permit. Commercial capitals are
-## open ports and junctions are busy and cheap; frontiers are remote.
-func permit(si: int) -> Dictionary:
-	if g.db.is_home(si):
-		return g.db.PERMITS[si]
-	var sy := sys(si)
-	var r := float(sy.rank)
-	var mult: float = {"commercial": 0.3, "junction": 0.8, "frontier": 1.2, "stronghold": 1.5}.get(str(sy.archetype), 1.0)
-	if str(sy.archetype) == "commercial":
-		# free ports: an open jump licence, credits only
-		return {"credits": roundf(15000.0 * pow(1.12, maxf(0.0, r - 6.0)) / 1000.0) * 1000.0, "mats": {}}
-	var credits := roundf(40000.0 * pow(1.16, maxf(0.0, r - 6.0)) * mult / 1000.0) * 1000.0
-	var tier := clampi(int((r - 3.0) / 6.0) + 1, 1, 4)
-	var mats := {}
-	var base: Dictionary = g.db.PERMITS[tier].mats
-	for k in base:
-		mats[k] = maxi(1, roundi(float(base[k]) * mult))
-	return {"credits": credits, "mats": mats}
-
-func permit_lock(si: int) -> String:
-	if g.progress.system_open(si):
-		return "Already open"
-	if g.db.is_home(si):
-		if int(sys(si).first) > int(g.S.unlocked) - 1:
-			return "Chart the previous system's last planet first"
-		return ""
-	if known(si) < 1:
-		return "Not yet charted"
-	if not reachable(si):
-		return "No lane from a system you have opened"
+## There are no jump permits: any system can be jumped to as long as a lane
+## route to it runs through systems on your map. The drive fuel each lane
+## burns (universe.gd) is what limits how far one jump goes.
+func jump_lock(si: int) -> String:
+	var here := system_of(int(g.S.current))
+	if si == here:
+		return "You are here"
+	if route(here, si, false).is_empty():
+		return "No known lane route: chart closer systems first"
 	return ""
-
-func buy_permit(si: int) -> bool:
-	if permit_lock(si) != "":
-		return false
-	var p := permit(si)
-	if not g.industry.pay(float(p.credits), p.mats):
-		return false
-	g.S.permits[str(si)] = true
-	reveal(si, 1)
-	g.notify("Jump permit granted: " + str(sys(si).name), Color("#ffd27a"))
-	if g.goals:
-		g.goals.add_xp(300.0 + float(p.credits) / 60.0)
-	g.audio.play("clear", Vector2.ZERO)
-	return true
 
 # ---------------------------------------------------------------- routes
 
@@ -222,25 +179,30 @@ func hops(a: int, b: int) -> int:
 	var r := route(a, b, false)
 	return r.size() - 1 if not r.is_empty() else -1
 
-## First planet you may fly to in a system (-1 if none).
+## Planet a jump into a system lands at: the station planet of a system you
+## have not charted yet, otherwise its first planet.
 func entry_planet(si: int) -> int:
-	for pi in planets_of(si):
-		if g.progress.planet_open(pi):
-			return pi
-	return -1
+	if not g.progress.system_open(si) and g.get("universe") != null:
+		return int(g.universe.station_planet(si))
+	return int(sys(si).first)
 
-## Jump to a system along open lanes. Plays the jump transition (when a scene
-## layer exists) and lands at the system's first open planet.
+## Jump to a system along known lanes. Plays the jump transition (when a scene
+## layer exists) and lands at the system's entry planet. Arriving in a system
+## you have not been to charts it.
 func jump(si: int, pi := -1) -> bool:
-	var here := system_of(int(g.S.current))
 	if pi < 0:
 		pi = entry_planet(si)
-	if pi < 0 or route(here, si).is_empty():
+	if pi < 0 or jump_lock(si) != "":
 		return false
 	# the player's own trips burn drive fuel (universe.gd); tests drive the
 	# tunnel directly
 	if g.get("universe") != null and not g.smoke:
 		return g.universe.go(pi)
+	if not g.progress.system_open(si):
+		if g.get("explore") != null:
+			g.explore.chart(si)
+		else:
+			g.progress.open_system(si)
 	if g.scenes and g.scenes.has_method("jump"):
 		return g.scenes.jump(pi)
 	return g.travel(pi)
@@ -323,44 +285,6 @@ func defence_mult(si: int) -> float:
 		"chokepoint": return 1.6
 		"stronghold": return 2.0
 	return 1.0
-
-# --------------------------------------------------------------- surveys
-
-func survey_cost(si: int) -> float:
-	var d := maxi(1, hops(system_of(int(g.S.current)), si))
-	return roundf(SURVEY_BASE * pow(1.0 + float(sys(si).rank) / 10.0, 1.3) * (1.0 + 0.25 * d) / 100.0) * 100.0
-
-func survey_lock(si: int) -> String:
-	if known(si) >= 2:
-		return "Already surveyed"
-	if known(si) < 1:
-		return "Not yet charted"
-	for p in state().probes:
-		if int(p.to) == si:
-			return "Probe on its way"
-	return ""
-
-## Launch a survey probe: it flies along the lanes and reveals the system's
-## planets and resources when it arrives (sim time, so it also lands offline).
-func survey(si: int) -> bool:
-	if survey_lock(si) != "" or not g.industry.pay(survey_cost(si), {}):
-		return false
-	var from := system_of(int(g.S.current))
-	var d := maxi(1, hops(from, si))
-	state().probes.append({"from": from, "to": si, "eta": PROBE_SECONDS_PER_JUMP * d, "total": PROBE_SECONDS_PER_JUMP * d})
-	g.notify("Survey probe launched to " + str(sys(si).name), Color("#9fe8ff"))
-	return true
-
-func step_probes(dt: float):
-	var s := state()
-	for p in s.probes.duplicate():
-		p.eta = float(p.eta) - dt
-		if float(p.eta) <= 0.0:
-			s.probes.erase(p)
-			reveal(int(p.to), 2)
-			if g.get("goals") != null:
-				g.goals.on_survey()
-			g.notify("Survey complete: " + str(sys(int(p.to)).name), Color("#9fe8ff"))
 
 # ------------------------------------------------------------- exchanges
 

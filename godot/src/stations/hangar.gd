@@ -161,6 +161,7 @@ func setup(game, o := {}):
 		g.personal.apply_tints(vox)
 	build()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
+	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	outside = OutsideMask.new(self)
@@ -779,8 +780,9 @@ func in_ship() -> bool:
 	return aboard or player.seated or ship.floor_z(player.p) > ShipLayout.DECK_Z * 0.5
 
 func walk(dt: float):
-	var dir: Vector2 = g.controls.move_vector() if g != null else Vector2.ZERO
-	player.moving = dir.length() > 0.1
+	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
+	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector() if g != null else Vector2.ZERO, dt)
+	player.moving = dir.length() > 0.02
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
@@ -1290,10 +1292,10 @@ func draw_room(v):
 func frame(base: String, dist: float, moving: bool) -> String:
 	if not moving:
 		return base + "_idle"
-	return base + ("_walk0" if int(dist / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, dist, true, vox)
 
 func bounce(dist: float, moving: bool) -> float:
-	return absf(sin(dist / 9.0 * PI)) * 1.2 if moving else 0.0
+	return Gait.bounce(dist, moving)
 
 func to_screen(p: Vector2, h := 0.0) -> Vector2:
 	return world.position + (p - Vector2(0, h * vox.view_tan)) * world.scale

@@ -223,7 +223,7 @@ func generate():
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
 	# who's here: the site's own trouble, more of it for a contract
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var hostile := str(site.get("foe", "")) != "" and not nofire
 	var n_extra := 0
 	if not contract.is_empty():
@@ -232,7 +232,7 @@ func generate():
 		# with mid-game gear), so a contract brings two more per tier, spread
 		# over the site's trouble spots, with the tier's share of heavies,
 		# snipers and drones
-		n_extra = tier * 2
+		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
 	if hostile:
 		for f in map.foes:
 			spawn_enemy(f.p, int(f.room), "?" if not contract.is_empty() else "")
@@ -501,7 +501,7 @@ func step_npcs(dt: float):
 			var np := move(n.p, d.normalized() * NPC_SPEED * dt, 6.0)
 			n.moving = np.distance_to(n.p) > 0.01
 			n.walk = float(n.walk) + np.distance_to(n.p)
-			n.face = d.angle()
+			n.face = Gait.turn(float(n.face), d.angle(), dt, 10.0)
 			n.p = np
 			if not n.moving:
 				n.to = n.p
@@ -530,6 +530,10 @@ func melee() -> bool:
 ## snipers are twice as common (the playtest found rifles outranged every
 ## camp, so nobody ever got a shot back).
 const OPEN_RANGE := 1.4
+const OPEN_SEE := 620.0           # v0.55: in the open they spot you as far as a rifle reaches
+
+func see_r() -> float:
+	return OPEN_SEE
 
 func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 	var e: Dictionary = super.spawn_enemy(p, room, role)
@@ -539,7 +543,7 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 
 func roll_role() -> String:
 	var r := super.roll_role()
-	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(mission.tier):
+	if r == "" and str(mission.foe) != "husk" and rng.randf() < 0.04 * float(tier_n()):
 		return "sniper"
 	return r
 
@@ -878,7 +882,7 @@ func draw_room(v):
 	for n in npcs:
 		if visible_at(n.p, 30.0):
 			var base := str(n.model)
-			var nm2 := base + ("_walk0" if int(float(n.walk) / 9.0) % 2 == 0 else "_walk1") if n.moving and base != "vx_chr_crew" else (base + "_idle" if base != "vx_chr_crew" else base)
+			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving and base != "vx_chr_crew" else (base + "_idle" if base != "vx_chr_crew" else base)
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
 	if not crew.is_empty():
 		v.put("vx_chr_crew", crew.p, crew.face, 1.0, Color(0, 0, 0, 1), ground_lift(crew.p), crew.p.y + 0.1)
@@ -888,8 +892,8 @@ func draw_room(v):
 	if not dead:
 		var pose := "aim"
 		if player.moving and float(player.roll) <= 0.0:
-			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
-		var lift := ground_lift(player.p)
+			pose = Gait.pose(float(player.walk), true)
+		var lift := ground_lift(player.p) + Gait.bounce(float(player.walk), pose != "aim", 0.6)
 		if float(player.roll) > 0.0:
 			lift += sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)

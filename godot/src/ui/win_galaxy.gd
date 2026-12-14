@@ -114,26 +114,12 @@ func fill_galaxy_side(side: VBoxContainer):
 	side.add_child(ui.spacer(4))
 	side.add_child(ui.lbl("ORDERS", 8, ui.C_DIM))
 	if si != here:
-		var jlock := ""
-		if not g.progress.system_open(si):
-			jlock = "Needs a jump permit"
-		elif g.galaxy.route(here, si).is_empty():
-			jlock = "No route through open systems"
-		elif g.galaxy.entry_planet(si) < 0:
-			jlock = "No open planet there yet"
+		var jlock: String = g.galaxy.jump_lock(si)
 		side.add_child(ui.btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
 			ui.close()
 			g.galaxy.jump(si), jlock != "", jlock, 8))
 	if not g.progress.system_open(si):
-		var pm: Dictionary = g.galaxy.permit(si)
-		var plock: String = g.galaxy.permit_lock(si)
-		side.add_child(ui.wrap_lbl("Jump permit: " + g.fmt(float(pm.credits)) + " CR + " + g.db.mats_text(pm.mats), 8, ui.C_TEXT, 280))
-		side.add_child(ui.btn("Buy jump permit", func(): g.galaxy.buy_permit(si), plock != "" or not g.industry.can_pay(float(pm.credits), pm.mats),
-			plock if plock != "" else g.industry.missing_text(float(pm.credits), pm.mats), 8))
-	if kn < 2:
-		var slock: String = g.galaxy.survey_lock(si)
-		var sc: float = g.galaxy.survey_cost(si)
-		side.add_child(ui.btn("Send survey probe (" + g.fmt(sc) + " CR)", func(): g.galaxy.survey(si), slock != "" or float(g.S.credits) < sc, slock, 8))
+		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 8, ui.C_DIM, 280))
 	if ui.galaxy_ctrl.zoom_target < 0.5:
 		side.add_child(ui.btn("Open system view", func(): ui.galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
 	else:
@@ -168,12 +154,15 @@ func fill_galaxy_side(side: VBoxContainer):
 				ui.close()
 				g.universe.go(pi), ll != "", ll, 16))
 		else:
-			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
+			var tl: String = g.galaxy.jump_lock(si)
 			side.add_child(ui.btn("Jump here", func():
 				ui.close()
 				g.galaxy.jump(si, pi), tl != "", tl, 16))
 	else:
-		side.add_child(ui.lbl("Locked: buy this system's jump permit.", 8, ui.C_BAD))
+		var cl: String = g.galaxy.jump_lock(si)
+		side.add_child(ui.btn("Jump here to chart it", func():
+			ui.close()
+			g.galaxy.jump(si), cl != "", cl, 16))
 	if not open:
 		return
 	# fleet order: send a whole fleet from the current planet here

@@ -73,7 +73,7 @@ func _ready():
 		await get_tree().create_timer(2.0).timeout
 		for j in g.db.systems[g.db.system_of(int(g.S.current))].lanes:
 			if not g.db.is_home(int(j)):
-				g.S.permits[str(j)] = true
+				g.progress.open_system(int(j))
 				g.galaxy.reveal(int(j), 1)
 				jump(int(g.db.systems[int(j)].first))
 				break
