@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.73.1 (2026-12-14)
+
+- The "While you were away" report is gone, from the start screen and the Wristlink hub. Passive income was already removed, so it had nothing left to report.
+
 ## v0.73.0 (2026-12-14)
 
 - Companion bots can now take a job aboard: gunner, engineer or co-pilot (Pilot record, Ship window).
