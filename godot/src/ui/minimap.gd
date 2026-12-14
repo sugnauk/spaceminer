@@ -196,6 +196,18 @@ func _draw_inner():
 	if g.waypoint != null:
 		var wp := to_map(g.waypoint)
 		ci.draw_arc(wp, 4.0, 0, TAU, 16, Color("#ffe08a"), 1.5, true)
+	# v0.68: lightspeed targets past the disc's edge are pinned on the rim
+	var ls = g.get("lightspeed")
+	if ls != null:
+		var FM = preload("res://src/ui/visor.gd").FarMarkers
+		for o in ls.targets():
+			var mp := to_map(o.p)
+			if inside(mp):
+				continue
+			var dir := (mp - c).normalized()
+			var e := c + dir * (size.x * 0.5 - 9.0)
+			var col: Color = FM.KIND_COL.get(str(o.kind), Color("#56d8ff"))
+			ci.draw_colored_polygon(PackedVector2Array([e + dir * 4.0, e - dir * 3.0 + dir.orthogonal() * 3.5, e - dir * 3.0 - dir.orthogonal() * 3.5]), Color(col, 0.85))
 	var pp := to_map(g.S.player)
 	if not inside(pp):
 		pp = c + (pp - c).normalized() * (size.x * 0.5 - 7.0)

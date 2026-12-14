@@ -98,8 +98,8 @@ const TIERS := [
 	{"hp": 0.85, "dmg": 0.7, "extra": 0, "goal": 1, "spread": 0.17, "react": [0.85, 1.25], "roles": 0.5, "nades": [], "alarm": 1},
 	{"hp": 1.0, "dmg": 0.9, "extra": 0, "goal": 2, "spread": 0.13, "react": [0.6, 1.0], "roles": 1.0, "nades": ["guard", "rust"], "alarm": 2},
 	{"hp": 1.15, "dmg": 1.05, "extra": 1, "goal": 2, "spread": 0.11, "react": [0.5, 0.85], "roles": 1.2, "nades": ["guard", "rust", "bandit"], "alarm": 3},
-	{"hp": 1.35, "dmg": 1.2, "extra": 2, "goal": 3, "spread": 0.09, "react": [0.4, 0.7], "roles": 1.4, "nades": ["guard", "rust", "bandit"], "alarm": 4},
-	{"hp": 1.6, "dmg": 1.4, "extra": 3, "goal": 3, "spread": 0.07, "react": [0.35, 0.6], "roles": 1.6, "nades": ["guard", "rust", "bandit"], "alarm": 5},
+	{"hp": 1.35, "dmg": 1.3, "extra": 2, "goal": 3, "spread": 0.085, "react": [0.4, 0.7], "roles": 1.4, "nades": ["guard", "rust", "bandit"], "alarm": 4, "budget": 8},
+	{"hp": 1.7, "dmg": 1.75, "extra": 3, "goal": 3, "spread": 0.06, "react": [0.3, 0.5], "roles": 1.6, "nades": ["guard", "rust", "bandit"], "alarm": 5, "budget": 10},
 ]
 
 func tier_n() -> int:
@@ -528,7 +528,8 @@ func build():
 			var a := float(rooms[i].size.x * rooms[i].size.y) if i != start_room else 0.0
 			weights.append(a)
 			total += a
-		for k in range(int(td().extra) * 7):
+		# (Veteran and Elite deal more: v0.57 tuned Elite back to deadly)
+		for k in range(int(td().extra) * int(td().get("budget", 7))):
 			var pick := rng.randf() * total
 			for i in range(rooms.size()):
 				pick -= float(weights[i])

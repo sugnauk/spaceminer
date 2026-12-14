@@ -3,7 +3,10 @@ extends RefCounted
 ##
 ## An event director rolls an event now and then when you arrive from a trip
 ## (lightspeed inside a system, a jump between systems) and on long cruises
-## through open space. What it rolls depends on the security of the space:
+## through open space (v0.68: and on lightspeed hops inside a planet's space,
+## where an ambush interdicts the hop partway; lightspeed.gd). Events turn
+## up ahead of you along your route. What it rolls depends on the security
+## of the space:
 ##  * Core: mostly distress calls and drifting derelicts.
 ##  * Frontier: pirate ambushes become common.
 ##  * Outer Rim: dangerous ambushes and meteor storms.
@@ -53,16 +56,18 @@ const CRUISE_SHARE := 0.5          # a cruise leg rolls at half the trip chance
 ## Rate limits.
 const COOLDOWN := 360.0            # travel seconds between events (6 minutes)
 const MIN_TRIPS := 3               # trips (or cruise legs) between events
-const TRIP_CREDIT := {"lightspeed": 45.0, "jump": 90.0, "cruise": 0.0}
+const TRIP_CREDIT := {"lightspeed": 45.0, "jump": 90.0, "cruise": 0.0, "hop": 30.0}
+const HOP_SHARE := 0.6             # a lightspeed hop inside a planet's space rolls at this share (v0.68)
 const GRACE := 600.0               # no events in a new game's first 10 minutes
 const TUTORIAL_GRACE := 1800.0     # ...or while the tutorial runs, up to 30 minutes
 const CRUISE_LEG := 120.0          # seconds of fast flight far out that count as a trip
 const CRUISE_SPEED := 0.5          # share of top speed that counts as cruising
-const CRUISE_CLEAR := 1200.0       # how far from the station a cruise counts
+const CRUISE_CLEAR := 2500.0       # how far from the station a cruise counts (v0.68: bigger space)
+const CRUISE_FAST := 1.5           # seconds at cruise (ship.gd) count this much toward a leg
 ## Event timings.
 const PENDING_MAX := 180.0         # a rolled event lapses if you stay at the station this long
 const START_DELAY := 3.0           # seconds after leaving the dock zone
-const DOCK_CLEAR := 700.0          # events start this far from the station
+const DOCK_CLEAR := 1500.0         # events start this far from the station (v0.68: bigger space)
 const PROMPT_TIME := 20.0          # seconds to answer a prompt
 const ARRIVE_R := 160.0            # how close counts as "at" a beacon
 const EVENT_MAX := {"distress": 300.0, "ambush": 300.0, "derelict": 600.0, "storm": 80.0}
@@ -212,7 +217,7 @@ func roll_trip(sec: String, how: String) -> String:
 	s.since = int(s.since) + 1
 	if lock() != "":
 		return ""
-	var chance: float = TRIP_CHANCE.get(sec, 0.3) * (CRUISE_SHARE if how == "cruise" else 1.0)
+	var chance: float = TRIP_CHANCE.get(sec, 0.3) * (CRUISE_SHARE if how == "cruise" else (HOP_SHARE if how == "hop" else 1.0))
 	if rng.randf() >= chance:
 		return ""
 	var kind := pick(sec, rng.randf())
@@ -230,6 +235,18 @@ func _on_enter(info: Dictionary):
 	var kind := roll_trip(g.universe.security_of_planet(wi), how)
 	if kind != "":
 		queue(kind, wi)
+
+## A lightspeed hop inside a planet's space (lightspeed.gd) departs: roll
+## for it. An ambush interdicts the hop (lightspeed.gd queues it where you
+## drop out); anything else is queued to meet you at the far end.
+func roll_hop(wi: int) -> String:
+	if not auto:
+		return ""
+	var kind := roll_trip(g.universe.security_of_planet(wi), "hop")
+	if kind != "" and kind != "ambush":
+		queue(kind, wi)
+		ev.wait = START_DELAY
+	return kind
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player" and not ev.is_empty():
@@ -294,7 +311,8 @@ func _cruise(dt: float):
 	var top := float(g.ship.st.get("top", 200.0))
 	var fast := (g.S.velocity as Vector2).length() > top * CRUISE_SPEED
 	if fast and g.fuel.pump_dist() > CRUISE_CLEAR:
-		s.cruise = float(s.cruise) + dt
+		# v0.68: cruise covers five times the ground, so it counts for more
+		s.cruise = float(s.cruise) + dt * (CRUISE_FAST if g.ship.cruising() else 1.0)
 		if float(s.cruise) >= CRUISE_LEG:
 			s.cruise = 0.0
 			if auto:
@@ -312,9 +330,13 @@ func spot(dmin: float, dmax: float) -> Vector2:
 	var bc: Vector2 = g.ship.border_centre()
 	var lim: float = g.ship.border() - 250.0
 	var station: Vector2 = g.fuel.pump().p
+	# v0.68: events turn up along your route, ahead of where you fly
+	var v: Vector2 = g.S.velocity
+	var ahead := v.length() > 60.0
 	var best := from + Vector2.from_angle(rng.randf() * TAU) * dmin
 	for i in range(12):
-		var p := from + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(dmin, dmax)
+		var ang := v.angle() + rng.randf_range(-0.7, 0.7) if ahead and i < 8 else rng.randf() * TAU
+		var p := from + Vector2.from_angle(ang) * rng.randf_range(dmin, dmax)
 		if p.distance_to(bc) < lim and p.distance_to(station) > 900.0:
 			return p.round()
 	return best.round()

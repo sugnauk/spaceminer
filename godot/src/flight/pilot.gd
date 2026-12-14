@@ -190,6 +190,8 @@ func face_towards(from: Vector2) -> String:
 func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
 	if g.combat.flag_down() or amt <= 0.0:
 		return false
+	if g.get("lightspeed") != null and g.lightspeed.jumping():
+		return false               # nothing touches a ship mid-hop
 	if not crash:
 		amt *= evade()
 	var s := st()

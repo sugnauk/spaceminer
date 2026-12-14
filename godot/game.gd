@@ -67,6 +67,7 @@ const Damage = preload("res://src/flight/damage.gd")
 const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
 const TravelEvents = preload("res://src/flight/travel_events.gd")
+const Lightspeed = preload("res://src/flight/lightspeed.gd")
 const Codex = preload("res://src/progression/codex.gd")
 const Sites = preload("res://src/planets/sites.gd")
 
@@ -113,6 +114,7 @@ var crafting                # v0.26 blueprints, bench jobs, mods, munitions, mea
 var damage                  # ship damage model: failures, wear, repair spots (src/flight/damage.gd)
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
+var lightspeed              # v0.68 lightspeed hops inside a planet's space (src/flight/lightspeed.gd)
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
 var sites                   # v0.29 planet landing sites on foot: surface scene, backpack (src/planets/sites.gd)
@@ -340,6 +342,7 @@ func _ready():
 	travel_events = TravelEvents.new(self)
 	stores.register(travel_events)
 	travel_events.connect_bus()
+	lightspeed = Lightspeed.new(self)
 	sites = Sites.new(self)
 	stores.register(sites)
 	landing = preload("res://src/planets/landing.gd").new(self)
@@ -1297,6 +1300,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	gsim.regen(wi, dt, 2.0)   # belt regrowth, batched (it sums the whole belt)
 	rocks.rebuild(wi, true)
 	var home: Dictionary = fleet.dropoff(w, S.player)
+	if lightspeed.busy():
+		input_dir = Vector2.ZERO     # the drive holds the ship on the line while it spools
 	if input_dir.length() > 0.1:
 		ship.autopilot = false
 	if not ship.autopilot:
@@ -1310,13 +1315,18 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		var d: float = S.player.distance_to(dest) - ship.standoff(dest)
 		# long legs cruise (ship.gd), dropping out with room to slow down
 		ship.cruise_auto = d > (1300.0 if ship.cruising() else ship.CRUISE_AUTO_R)
+		# very long legs to a waypoint hop at lightspeed (lightspeed.gd)
+		lightspeed.autopilot(dest, d)
 		input_dir = ship.avoid(S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0)) if d > 20.0 else Vector2.ZERO
 		if d <= 20.0:
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:
 				waypoint = null
 	var down: bool = combat.flag_down()
-	var thrusting: float = ship.fly(Vector2.ZERO if down else input_dir, dt)
+	# a lightspeed hop moves the ship itself (lightspeed.gd)
+	var thrusting: float = 0.0
+	if not lightspeed.step(dt):
+		thrusting = ship.fly(Vector2.ZERO if down else input_dir, dt)
 	# with a hostile in gun range your weapons take over from the mining laser
 	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged(), aim, mouse)
 	combat.step_player(wi, dt, trigger)
@@ -1405,7 +1415,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1463,6 +1473,8 @@ func do_action(a: String):
 			landing.on_key()
 		"leave_seat":
 			aboard.leave_seat()
+		"lightspeed":
+			lightspeed.press()
 		"weapons_free":
 			pilot.weapons_free = not pilot.weapons_free
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))

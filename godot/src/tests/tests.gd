@@ -2169,8 +2169,9 @@ func test_autoplay():
 			target = r.p if not r.is_empty() else Vector2.ZERO
 		var to: Vector2 = target - g.S.player
 		var dir := to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO
-		if auto_check >= 0.0:
-			dir = Vector2.ZERO
+		# during the wing check the bot holds fire but keeps flying its run
+		# (v0.70: a parked ship lets the wing clear its patch of a bunched
+		# belt in under a minute, and then it idles; the wing mines near you)
 		if dir != Vector2.ZERO and (g.S.velocity as Vector2).length() < 25.0 and unstick_t <= 0.0:
 			stuck_t += dt
 		else:
@@ -2223,7 +2224,10 @@ func test_autoplay():
 				g.buy_upgrade("cargo")
 			# v0.23: no passive fleet; once a mining wing flies with you, keep
 			# flying a minute and check the run earns more with it
-			if drones >= 4 and cols >= 2 and auto_check < 0.0 and g.fleet.wing().size() >= 4:
+			# start the check out in the belt, not on a trip home: the wing
+			# only mines near you (fleet.gd), and since v0.67 home is far
+			var in_belt: bool = not full and g.rocks.query(0, g.S.player, 420.0).size() >= 3
+			if drones >= 4 and cols >= 2 and auto_check < 0.0 and g.fleet.wing().size() >= 4 and in_belt:
 				auto_check = t
 				earned_at_check = float(g.S.earned)
 		if auto_check >= 0.0 and t - auto_check >= 60.0:
