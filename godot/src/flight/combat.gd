@@ -436,6 +436,8 @@ func step_world(wi: int, dt: float, vis: bool):
 		return
 	step_raids(wi, dt)
 	var ships: Array = w.get("warships", [])
+	if wi == int(g.S.current) and g.get("dogfight") != null:
+		g.dogfight.step_world_bolts(wi, dt)
 	if ships.is_empty() and w.get("outpost_hp", {}).is_empty():
 		step_wrecks(wi, dt)
 		return
@@ -711,6 +713,17 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 		sight *= g.pilot.signature()   # low-signature hulls are seen later
 	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
+		var df = g.get("dogfight")
+		if df != null and wi == int(g.S.current):
+			# v0.71: fighters fly attack runs and must face you to fire;
+			# turreted ships hold range and fire from any angle (dogfight.gd)
+			if df.fixed(s):
+				df.attack_run(wi, s, dt)
+			elif s.p.distance_to(g.S.player) > reach(s) * 0.8:
+				fly(s, g.S.player, dt)
+			else:
+				df.turret_fire(s, dt)
+			return
 		if s.p.distance_to(g.S.player) > reach(s) * 0.8:
 			fly(s, g.S.player, dt)
 		else:
@@ -985,6 +998,7 @@ func offline(t: float, earned: float) -> Dictionary:
 ## a replacement fee: a quarter of the hull price, capped at a fifth of
 ## your credits so a loss never spirals. Offline time never touches it.
 const RELAUNCH := 8.0
+const GUN_REACH := 380.0      # your guns pick a target this close (dogfight.BOLT_RANGE)
 
 func flag_size() -> String:
 	return {"S": "small", "M": "light", "L": "medium", "XL": "heavy", "X": "capital"}.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), "light")
@@ -1062,13 +1076,10 @@ func step_player(wi: int, dt: float, trigger: bool):
 			player_damage(wi, foe, turret_dps(str(foe.cls)) * dt)
 			if int(g.time * 6.0) % 2 == 0:
 				g.add_beam(g.vworld.fit.turret_muzzle(foe.p) if g.vworld != null else g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
-	if not trigger:
-		return
-	if g.get("damage") != null and g.damage.guns_offline():
-		return
+	# the ship your guns are on: the locked one while it is in range,
+	# otherwise the nearest (the lead marker sits on it)
 	var best: Dictionary = {}
-	var bd := 300.0 * 300.0
-	# your guns stay on the ship you have locked while it is in range
+	var bd := GUN_REACH * GUN_REACH
 	var lk: Dictionary = find(w, int(g.pilot.lock_id))
 	if not lk.is_empty() and g.pilot.targetable(lk) and lk.p.distance_squared_to(g.S.player) < bd:
 		best = lk
@@ -1079,14 +1090,32 @@ func step_player(wi: int, dt: float, trigger: bool):
 				if d < bd:
 					bd = d
 					best = s
-	if best.is_empty():
+	var df = g.get("dogfight")
+	if df != null:
+		df.target_id = int(best.get("id", -1))
+		df.trigger_held = trigger
+	if trigger:
+		_fire_guns(wi, best, dt)
+	if df != null:
+		df.step(wi, dt)
+
+## Your fixed guns on the trigger: real shots along the nose (dogfight.gd).
+func _fire_guns(wi: int, best: Dictionary, dt: float):
+	if g.get("damage") != null and g.damage.guns_offline():
 		return
-	var dmg: float = g.ship.gun_dps(g.ship.guns(), str(best.cls))
+	if best.is_empty() and not g.pilot.engaged():
+		return
+	var cls_k := str(best.get("cls", "fighter"))
+	var dmg: float = g.ship.gun_dps(g.ship.guns(), cls_k)
 	if dmg <= 0.0:
 		dmg = float(g.ship.st.get("dmg", 10.0)) * 0.3   # mining beam only
 	if g.get("pilot") != null:
 		dmg *= g.pilot.weapon_mult()
-	if g.get("crafting") != null:
+	if g.get("crafting") != null and not best.is_empty():
 		dmg = g.crafting.round_damage(wi, best, dmg, dt)
-	player_damage(wi, best, dmg * dt)
-	g.add_beam(g.vworld.fit.gun_muzzle(best.p) if g.vworld != null else g.S.player, best.p, Color("#ffb347"), 2.5, "unit")
+	var df = g.get("dogfight")
+	if df != null:
+		df.fire_guns(best, dmg, dt)
+	elif not best.is_empty():
+		player_damage(wi, best, dmg * dt)
+		g.add_beam(g.vworld.fit.gun_muzzle(best.p) if g.vworld != null else g.S.player, best.p, Color("#ffb347"), 2.5, "unit")

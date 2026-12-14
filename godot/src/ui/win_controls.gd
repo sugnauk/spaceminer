@@ -9,7 +9,7 @@ extends RefCounted
 static func build(ui, g):
 	var c = g.controls
 	var body: VBoxContainer = ui.body
-	body.add_child(ui.check("Flight assist", "assist", c.fill("Arcade handling (on) or full inertia (off). Also on the pilot console ({quick_menu}) in flight."), true))
+	body.add_child(ui.check("Flight assist", "assist", c.fill("Arcade handling (on) or decoupled (off): momentum carries you on, flip and burn to stop. Also on the pilot console ({quick_menu}) in flight."), true))
 	var pmodes := ["auto", "kb", "pad"]
 	body.add_child(ui.setting_row("Button prompts", "Which keys or buttons hints show. Auto follows the last device you used.", ui.option(["Auto", "Keyboard", "Controller"], maxi(0, pmodes.find(str(g.settings.get("prompts", "auto")))), func(i):
 		g.settings.prompts = pmodes[i]

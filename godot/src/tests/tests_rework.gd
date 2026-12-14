@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
 
 func run_all():
 	for s in suites():
@@ -322,6 +322,92 @@ func test_sites_combat():
 	ok(not pl.site_cleared(str(site.id)), "defenders return after 20 minutes")
 	w.warships = []
 	g.travel(0)
+
+# ------------------------------------------------- dogfighting (v0.71)
+
+func test_dogfight():
+	var df = g.dogfight
+	var cb = g.combat
+	var pl = g.pilot
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	g.S.facing = 0.0
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 1.0
+	# the pip leads a moving target
+	var lp: Vector2 = df.lead(Vector2.ZERO, Vector2(300, 0), Vector2(0, 100), df.BOLT_SPEED)
+	ok(lp.y > 10.0 and lp.x > 290.0, "the lead marker sits ahead of a crossing ship")
+	# your guns fire real shots along the nose
+	var foe: Dictionary = cb.spawn(wi, "rust", "corvette", Vector2(2200, 0))
+	foe.aggro = true
+	var hp0: float = float(foe.hp) + float(foe.sh)
+	cb.step_player(wi, 0.05, true)
+	ok(df.b_pos.size() > 0, "the trigger fires bolts")
+	for i in range(10):
+		cb.step_player(wi, 0.05, false)
+	ok(float(foe.hp) + float(foe.sh) < hp0, "bolts along the nose hit the ship ahead")
+	# ...and miss a ship off to the side
+	df.clear()
+	foe.p = Vector2(2000, 250)
+	hp0 = float(foe.hp) + float(foe.sh)
+	for i in range(10):
+		cb.step_player(wi, 0.05, i < 3)
+		foe.p = Vector2(2000, 250)
+	ok(is_equal_approx(float(foe.hp) + float(foe.sh), hp0), "bolts miss a ship you aren't facing")
+	w.warships = []
+	df.clear()
+	# a fighter makes an attack run: turns its nose on you and fires
+	var f: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(2300, 0))
+	f.aggro = true
+	f.a = PI / 2
+	var shots := false
+	for i in range(60):
+		cb.ai_ship(wi, w, f, 0.05)
+		if df.b_own.has(1):
+			shots = true
+	ok(str(f.state) == "engage" and shots, "an enemy fighter turns in and opens fire")
+	# its bolts land on your shields
+	df.clear()
+	var sh0: float = pl.shield("f") + pl.shield("r")
+	df.spawn(Vector2(2100, 0), Vector2(-df.ENEMY_BOLT_SPEED, 0), 1.0, 10.0, 1, "rust")
+	for i in range(10):
+		df.step(wi, 0.05)
+	ok(pl.shield("f") + pl.shield("r") < sh0 or cb.flag_hp() < cb.flag_max(), "enemy bolts hit you")
+	# dash: a tap of the afterburner throws the ship sideways
+	g.S.energy = 100.0
+	df.dash_cd = 0.0
+	var kick: Vector2 = df.try_dash(Vector2.UP, 200.0)
+	ok(kick.y < -100.0 and float(g.S.energy) < 100.0 and df.try_dash(Vector2.UP, 200.0) == Vector2.ZERO, "a dash kicks the ship sideways and then cools down")
+	# stage 2: turret arcs leave blind spots; engines are the weak point
+	w.warships = []
+	df.clear()
+	var cr: Dictionary = cb.spawn(wi, "vharr", "cruiser", Vector2(2000, 600))
+	cr.a = 0.0
+	var behind: Vector2 = cr.p + Vector2(-200, 0)
+	var abeam: Vector2 = cr.p + Vector2(0, 200)
+	var bears_behind := false
+	var bears_abeam := false
+	for hp in df.hardpoints(cr):
+		bears_behind = bears_behind or df.in_arc(cr, hp, behind)
+		bears_abeam = bears_abeam or df.in_arc(cr, hp, abeam)
+	ok(bears_abeam and not bears_behind, "a cruiser's turrets cover its beam but not its stern")
+	ok(df.engine_hit(cr, cr.p + Vector2(-25, 0)) and not df.engine_hit(cr, cr.p + Vector2(25, 0)), "hits from astern land on a cruiser's engines")
+	cr.sh = 0.0
+	var hp1: float = float(cr.hp)
+	df.player_hit(wi, cr, 50.0, cr.p + Vector2(-25, 0))
+	var eng_loss: float = hp1 - float(cr.hp)
+	ok(cb.esub(cr, "engines") < 1.0, "an engine hit wears the engines without aiming at them")
+	var hp2: float = float(cr.hp)
+	df.player_hit(wi, cr, 50.0, cr.p + Vector2(25, 0))
+	ok(eng_loss > hp2 - float(cr.hp), "engine hits do more damage than hits on the bow")
+	w.warships = []
+	df.clear()
 
 # -------------------------------------------------------------------- law
 

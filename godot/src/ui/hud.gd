@@ -673,7 +673,7 @@ func refresh_hud():
 		gauges.pips = [int(pp.get("wep", 2)), int(pp.get("shd", 2)), int(pp.get("eng", 2))]
 		gauges.pip_max = int(pl.PIP_MAX)
 		gauges.speed = "%d m/s" % int((S.velocity as Vector2).length())
-		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "INERTIAL")) + ("  ·  PAUSED" if g.paused else "")
+		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "DECOUPLED")) + ("  ·  PAUSED" if g.paused else "")
 		# lightspeed (lightspeed.gd), then cruise state (ship.gd): engaged,
 		# spooling, or why it can't engage
 		var ls = g.get("lightspeed")
@@ -690,7 +690,7 @@ func refresh_hud():
 		gauges.queue_redraw()
 	else:
 		_put(ui.ship_name, str(h.name).to_upper() + "  ·  " + str(h.get("role", "")))
-		_put(ui.ship_sub, ("Assist" if g.settings.get("assist", true) else "Inertial") + " flight  •  " + g.ship.E("weapon").name + \
+		_put(ui.ship_sub, ("Assist" if g.settings.get("assist", true) else "Decoupled") + " flight  •  " + g.ship.E("weapon").name + \
 			("  •  AUTOPILOT" if g.ship.autopilot else "") + ("  •  PAUSED" if g.paused else "") + ("  •  Mastery " + str(g.progress.mastery_level()) if g.progress.mastery_level() > 0 else ""))
 		_put(ui.pilot_lbl, pl.hud_line())
 	# status line: one dim line for the other careers' readouts

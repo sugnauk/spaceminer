@@ -260,6 +260,18 @@ func fly(dir: Vector2, dt: float):
 		var r: Dictionary = g.rocks.by_id(int(S.current), target_id)
 		if not r.is_empty():
 			want_face = (r.p - S.player).angle()
+	# v0.71: in a fight the nose follows the pointer (or the pip of the ship
+	# you are shooting at) while WASD strafes; a tap of the afterburner
+	# throws the ship sideways (dogfight.gd)
+	var df = g.get("dogfight")
+	var fight: bool = df != null and cruise_k <= 0.0 and not dry and df.in_fight()
+	if fight:
+		var wf = df.want_face()
+		if wf != null:
+			want_face = float(wf)
+			turn_rate *= 1.35
+		if Input.is_action_just_pressed("boost"):
+			v += df.try_dash(dir, top)
 	var diff := wrapf(want_face - facing, -PI, PI)
 	var step := clampf(diff, -turn_rate * dt, turn_rate * dt)
 	facing += step
@@ -277,11 +289,14 @@ func fly(dir: Vector2, dt: float):
 		thrust_dir = dv.normalized() if dv.length() > 1.0 else Vector2.ZERO
 		v += dv.limit_length(maxdv)
 	else:
+		# decoupled (assist off): momentum carries you on. The main engine
+		# pushes along the nose; RCS pushes any way, weaker. To stop fast,
+		# flip the nose against your drift and burn.
 		var fwd := Vector2.from_angle(facing)
 		if dir.length() > 0.05:
 			var align := maxf(0.0, fwd.dot(dir.normalized()))
 			v += fwd * accel * align * dt
-			v += dir.normalized() * accel * 0.35 * dt # lateral RCS
+			v += dir.normalized() * accel * (0.5 if fight else 0.35) * dt # lateral RCS
 			thrust_dir = dir.normalized()
 		v *= exp(-0.12 * dt)
 		v = v.limit_length(top * 1.3)

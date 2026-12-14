@@ -1457,7 +1457,9 @@ func test_combat():
 	g.pilot.st().med_wi = 0
 	g.S.credits = 1000.0
 	g.S.cargo[1] = 10
-	cb.spawn(vp, "vharr", "destroyer", Vector2(1560, 1500))
+	# a turreted cruiser: it fires from any angle (fixed-gun ships fly
+	# attack runs first, dogfight.gd)
+	cb.spawn(vp, "vharr", "cruiser", Vector2(1560, 1500))
 	for i in range(30):
 		cb.step_world(vp, 0.1, false)
 	ok(cb.flag_down() and int(g.S.stats.get("drones_lost", 0)) == 1 and int(g.S.cargo[1]) == 0, "your ship can be destroyed, losing its cargo")

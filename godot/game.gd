@@ -83,6 +83,7 @@ var bus                     # event bus between systems (src/core/bus.gd)
 var stores                  # the rework's save sections (src/core/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
+var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
 var law
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
 var contraband
@@ -283,6 +284,7 @@ func _ready():
 	pilot = Pilot.new(self)
 	stores.register(pilot)
 	pilot.connect_bus()
+	dogfight = preload("res://src/flight/dogfight.gd").new(self)
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -1222,6 +1224,13 @@ func _process(dt: float):
 	if stick_at != null and not ui.blocking():
 		aim = true
 		aim_at = stick_at
+	# in a fight the nose follows the pointer or the aim stick (dogfight.gd)
+	if stick_at != null:
+		dogfight.face_at = stick_at
+	elif touch or ui.mouse_over_ui():
+		dogfight.face_at = null
+	else:
+		dogfight.face_at = aim_at
 	var trigger = (Input.is_action_pressed("mine") and not (controls.device == "pad" and controls.active_surface() != null)) or aim
 	if scenes.busy():
 		# mid-jump: the ship coasts while the transition plays
@@ -1432,7 +1441,7 @@ func do_action(a: String):
 			ship.autopilot = waypoint != null
 		"assist":
 			settings.assist = not settings.get("assist", true)
-			notify("Flight assist " + ("ON: arcade handling" if settings.assist else "OFF: full inertia"))
+			notify("Flight assist " + ("ON: arcade handling" if settings.assist else "OFF: decoupled, flip the nose and burn to stop"))
 			saver.save_settings()
 		"overlay":
 			overlay = not overlay

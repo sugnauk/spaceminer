@@ -200,6 +200,9 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
 	var sh := shield(face)
 	var absorbed := minf(sh, amt)
 	s["sh_" + face] = sh - absorbed
+	# v0.71: the moment a face breaks, say which one (turn the other to them)
+	if sh > 0.0 and sh - absorbed <= 0.0 and not crash:
+		g.float_text(g.S.player + Vector2(0, -30), "FRONT SHIELD DOWN" if face == "f" else "REAR SHIELD DOWN", Color("#8fd8ff"))
 	if face == "f":
 		shield_flash.x = 1.0
 	else:
@@ -368,6 +371,8 @@ func launch_missile(from: Vector2, vel: Vector2, target: int, own: int, kind := 
 	m_kind.append(kind)
 
 func clear_missiles():
+	if g.get("dogfight") != null:
+		g.dogfight.clear()
 	m_pos.clear()
 	m_vel.clear()
 	m_life.clear()

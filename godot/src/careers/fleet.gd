@@ -130,7 +130,15 @@ func move_cargo(from: Array, to: Array, n: int, cap: int) -> int:
 ## Brownout: an underpowered grid slows vehicles (down to half speed) and
 ## cuts their mining damage in proportion to the shortfall.
 func speed(u: Dictionary, wi: int) -> float:
-	var s: float = float(spec(u).spd) * (0.5 + 0.5 * c_power(wi)) * (1.0 + g.fmod("drone_speed"))
+	if not c_sm.has(wi):
+		c_sm[wi] = speed_mult(wi)
+	return float(spec(u).spd) * float(c_sm[wi])
+
+## The speed factor every vehicle on a world shares. The modifier, plan and
+## ship lookups behind it are slow next to the per-vehicle work, so the world
+## step works it out once (c_sm) instead of once per vehicle per frame.
+func speed_mult(wi: int) -> float:
+	var s: float = (0.5 + 0.5 * c_power(wi)) * (1.0 + g.fmod("drone_speed"))
 	if g.has_plan("chrono"):
 		s *= 1.2
 	if g.mega_done("logistics_gate"):
@@ -138,6 +146,8 @@ func speed(u: Dictionary, wi: int) -> float:
 	if wi == int(g.S.current) and g.ship.spec("command") >= 2:
 		s *= 1.15
 	return s
+
+var c_sm := {}   # wi -> shared vehicle speed factor, refreshed once per world step
 
 var c_pr := {}   # wi -> grid power ratio, refreshed once per world step
 
@@ -291,6 +301,7 @@ func step_world(wi: int, dt: float, vis: bool):
 	var w: Dictionary = g.S.worlds[wi]
 	rebuild_claims(wi)
 	c_pr[wi] = g.industry.power_ratio(wi)
+	c_sm[wi] = speed_mult(wi)
 	c_dm = damage_mult(wi)
 	c_transports = []
 	c_centres = {}
