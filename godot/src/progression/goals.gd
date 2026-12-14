@@ -187,7 +187,7 @@ func on_claim(cost: float, pos = null):
 func on_colony(cost: float, hub: bool):
 	var xp := (1500.0 if hub else 600.0) + cost / 60.0
 	add_xp(xp)
-	toast("colony", "Habitat hub raised" if hub else "Colony founded", "+%d XP" % int(xp), Color("#7be07b"))
+	toast("colony", "Great station raised" if hub else "Station opened", "+%d XP" % int(xp), Color("#7be07b"))
 
 func on_trade_trip(credits: float):
 	add_xp(credits / 40.0)
@@ -216,11 +216,11 @@ func candidates() -> Array:
 		if cr.has("eq") and craft_lock(cr) == "" and craft_known(cr):
 			out.append("gear:" + str(cr.key))
 			gear += 1
-	# settle the planet you hold, then raise its hub; build up the navy
+	# open your station at the planet you work, then raise it; build up the navy
 	var wi := int(g.S.current)
 	var co = g.get("colonies")
 	if co != null:
-		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= co.COLONY_SECTORS:
+		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= 2 and _only_short(co.found_lock(wi)):
 			out.append("colony:%d" % wi)
 		elif co.stage(wi) == 1 and _only_short(co.hub_lock(wi)):
 			out.append("hub:%d" % wi)
@@ -296,10 +296,10 @@ func goal_def(key: String) -> Dictionary:
 			if not hub and (co.stage(wi) != 0 or not _only_short(co.found_lock(wi))):
 				return {}
 			var cost: float = co.hub_cost(wi) if hub else co.colony_cost(wi)
-			return {"key": key, "title": ("Raise a habitat hub at " if hub else "Found a colony at ") + str(g.db.planets[wi].name),
-				"sub": "bigger station, a shipyard and more command points" if hub else "a balanced orbital colony (open Colonies, C, to pick another template)",
+			return {"key": key, "title": ("Raise a Great station at " if hub else "Open your station at ") + str(g.db.planets[wi].name),
+				"sub": "a shipyard, more traffic and its speciality's megastructure" if hub else "a habitat ring (open Corp > Stations to pick another speciality)",
 				"mats": co.hub_mats() if hub else co.colony_mats(), "credits": cost, "xp": (1500.0 if hub else 600.0) + cost / 60.0,
-				"done_text": "Hub raised" if hub else "Colony founded"}
+				"done_text": "Great station raised" if hub else "Station opened"}
 		"ship":
 			var cb = g.get("combat")
 			if cb == null or p.size() < 3 or not cb.CLASSES.has(p[1]) or not _only_short(cb.build_lock(p[1], int(p[2]))):

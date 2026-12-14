@@ -106,7 +106,7 @@ func claim_lock(wi: int, k: int) -> String:
 		return "Held by the " + str(g.factions.def(owner(wi, k)).get("name", "another faction"))
 	if g.get("colonies") != null:
 		if not g.colonies.in_reach(wi, k):
-			return "Outside your influence: border a sector you own" + ("" if g.colonies.stage(wi) > 0 else ", or found a colony here")
+			return "Outside your influence: border a sector you own" + ("" if g.colonies.stage(wi) > 0 else ", or open a station here")
 	elif not borders_owned(wi, k):
 		return "Must border a sector you own"
 	if float(g.S.credits) < claim_cost(wi):

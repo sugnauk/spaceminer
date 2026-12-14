@@ -198,7 +198,7 @@ func pickup(wi: int):
 func scanner_near() -> Dictionary:
 	var wi := int(g.S.current)
 	var si: int = g.db.system_of(wi)
-	if not g.universe.lawful(si):
+	if not g.universe.lawful(si) or _free_port(wi):
 		return {}
 	var r := scan_range()
 	for s in g.universe.sites(wi):
@@ -295,7 +295,12 @@ func black_market() -> bool:
 	# v0.26: a Hostile owner (reputation.gd) won't fence for you
 	if g.get("reputation") != null and g.reputation.refusal() != "":
 		return false
+	if _free_port(int(g.S.current)) and g.fuel.at_station():
+		return true      # your own lawless free port (colonies.gd)
 	return g.universe.security(g.db.system_of(int(g.S.current))) == "outer" and g.universe.has_station(int(g.S.current)) and g.fuel.at_station()
+
+func _free_port(wi: int) -> bool:
+	return g.get("colonies") != null and g.colonies.lawless(wi)
 
 func price(k: String) -> float:
 	var si := str(g.db.system_of(int(g.S.current)))

@@ -36,7 +36,7 @@ func price(i: int, wi: int, player := false) -> float:
 	if w.get("demand", []).has(i):
 		f += 0.15
 	var ring: Dictionary = g.S.mega.get("industrial_ring", {})
-	if not ring.is_empty() and int(ring.planet) == wi and g.mega_done("industrial_ring"):
+	if (not ring.is_empty() and int(ring.planet) == wi and g.mega_done("industrial_ring")) or g.colonies.crowned(wi, "industrial_ring"):
 		f += 0.25
 	if player:
 		f += float(g.ship.st.get("sale", 0.0))

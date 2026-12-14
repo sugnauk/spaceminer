@@ -83,7 +83,7 @@ func colonies():
 				if m in [15, 30, 60, 120, 240]:
 					line += "  | %dm pop %d tax %.1f/s" % [m, int(c.pop), co.tax_rate(wi)]
 			var fuel_used := fuel0 - int(g.S.stock[39])
-			line += "  | hub-ready %s min, fuel %d/4h, payback %.0f min" % [str(hub_at), fuel_used, cost / maxf(0.01, co.tax_rate(wi) * (1.0 - float(c.budget))) / 60.0]
+			line += "  | hub-ready %s min, fuel %d/4h, payback %.0f min" % [str(hub_at), fuel_used, cost / maxf(0.01, co.tax_rate(wi)) / 60.0]
 			print(line)
 
 ## v0.47 passive income: what colonies, cleared belts and a trade route
@@ -104,7 +104,7 @@ func passive():
 		c.jobs = []
 		g.S.worlds[wi].done = true
 		g.S.player = Vector2(1e5, 1e5)    # nowhere near a station
-		var tax: float = co.tax_rate(wi) * (1.0 - float(c.budget))
+		var tax: float = co.tax_rate(wi)
 		var roy: float = g.royalty_of(wi)
 		var cr0 := float(g.S.credits)
 		for m in range(60):

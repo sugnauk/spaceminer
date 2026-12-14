@@ -25,7 +25,7 @@ const APPS := [
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Recipes"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
-		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
+		["colonies", "Stations"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
 	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["codex", "Codex"],
 		["achievements", "Achievements"]]],

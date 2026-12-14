@@ -1,5 +1,5 @@
 extends RefCounted
-## Faction windows: factions, diplomacy pages, colonies and military.
+## Faction windows: factions, diplomacy pages, your stations and military.
 ## Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
@@ -26,15 +26,15 @@ func build_factions():
 func build_colonies():
 	var co = g.colonies
 	var wi := int(g.S.current)
-	ui.body.add_child(ui.wrap_lbl("Settle a planet where you hold %d sectors. Colonies live in space, as orbital stations, ring habitats or colonies dug into large asteroids. Each colony follows a template that sets its bonus and its station's look. Population grows when you supply Fuel cells (and Electronics at hubs) and pays taxes into your station account there, which you collect by docking (it holds %d minutes of taxes, then stops filling), so a planet stays worth visiting after its belt is cleared. Colonies let you claim sectors two steps from your own; a hub reaches the whole planet and stops factions spreading there. Colonies are run by star system: each system supports two colonies plus two per hub (this system: %d of %d, tax efficiency %d%%)." % [int(g.accounts.HOLD_MINUTES), co.COLONY_SECTORS, co.region_worlds(co.region(wi)).size(), co.admin_cap(co.region(wi)), int(co.efficiency(co.region(wi)) * 100.0)], 8, ui.C_DIM, 760))
+	ui.body.add_child(ui.wrap_lbl("Your stations across the galaxy. The drop-off hub at any planet in a charted system can be opened as your own Station with a station kit, and later raised to a Great station. Each station follows a speciality that sets its bonus and its look; a lawless Free port fences contraband and draws smugglers instead of patrols. Your stations see their own traffic. Population grows when you supply Fuel cells (and Electronics at Great stations) and pays taxes into the station account, which you collect by docking (it holds %d minutes of taxes, then stops filling). A Great station is crowned with its speciality's megastructure and brings its effect." % int(g.accounts.HOLD_MINUTES), 8, ui.C_DIM, 760))
 	var st: int = co.stage(wi)
 	ui.body.add_child(ui.header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
 		var lock: String = co.found_lock(wi)
-		ui.body.add_child(ui.lbl("Founding costs %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost(wi)), 8, ui.C_TEXT))
+		ui.body.add_child(ui.lbl("Station kit: %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost(wi)), 8, ui.C_TEXT))
 		for t in co.ORDER:
 			var d: Dictionary = co.TEMPLATES[t]
-			var b := ui.btn("Found a " + str(d.name) + " " + str(co.FORM_NAMES[co.FORMS[t]]), func(): co.found(wi, t), lock != "", lock if lock != "" else str(d.desc), 8)
+			var b := ui.btn("Open a " + str(d.name), func(): co.found(wi, t), lock != "", lock if lock != "" else str(d.desc), 8)
 			b.custom_minimum_size = Vector2(240, 30)
 			var info := ui.wrap_lbl(str(d.desc), 8, d.col, 480)
 			ui.body.add_child(ui.hbox([b, info]))
@@ -47,43 +47,16 @@ func build_colonies():
 		ui.body.add_child(ui.hbox([ui.lbl("Population %d of %d" % [int(c.pop), int(co.pop_cap(wi))], 8, ui.C_TEXT), pb]))
 		ui.body.add_child(ui.lbl("Taxes %s CR/s  •  goods supplied %d%%  •  earned %s CR in total" % [g.fmt(co.tax_rate(wi)), int(float(c.get("met", 1.0)) * 100.0), g.fmt(float(c.made))], 8, ui.C_DIM))
 		var acct := ui.lbl("", 8, ui.C_GOLD)
-		ui.add_live(acct, func(): return "Station account: %s CR waiting%s" % [g.fmt(g.accounts.held(wi)), " (full: dock to collect)" if g.accounts.full(wi, "tax", co.tax_rate(wi) * (1.0 - float(c.budget))) and co.tax_rate(wi) > 0.0 else ", dock at the station to collect"])
+		ui.add_live(acct, func(): return "Station account: %s CR waiting%s" % [g.fmt(g.accounts.held(wi)), " (full: dock to collect)" if g.accounts.full(wi, "tax", co.tax_rate(wi)) and co.tax_rate(wi) > 0.0 else ", dock at the station to collect"])
 		acct.text = "…"
 		ui.body.add_child(acct)
+		var traffic: int = g.traffic.count_in(wi) if g.get("traffic") != null else 0
+		ui.body.add_child(ui.lbl("Traffic: %d ships based here" % traffic, 8, ui.C_DIM))
 		var pols: Array = ["low", "normal", "high"]
 		var names: Array = []
 		for p in pols:
 			names.append(co.POLICY[p].name)
 		ui.body.add_child(ui.hbox([ui.lbl("Tax policy", 8, ui.C_TEXT), ui.option(names, pols.find(str(c.policy)), func(i): co.set_policy(wi, pols[i]))]))
-		# budget and automation
-		ui.body.add_child(ui.header("BUDGET AND AUTOMATION"))
-		var shares: Array = []
-		for sh in co.BUDGET_SHARES:
-			shares.append("Keep %d%% of taxes" % int(sh * 100.0))
-		var fl := ui.lbl("Colony funds: %s CR" % g.fmt(float(c.funds)), 8, ui.C_GOLD)
-		ui.add_live(fl, func(): return "Colony funds: %s CR" % g.fmt(float(c.funds)))
-		ui.body.add_child(ui.hbox([ui.lbl("Budget", 8, ui.C_TEXT), ui.option(shares, co.BUDGET_SHARES.find(float(c.budget)), func(i): c.budget = co.BUDGET_SHARES[i]), fl]))
-		ui.body.add_child(ui.wrap_lbl("The colony spends its funds on these jobs automatically, top first. Untick a job to stop it.", 8, ui.C_DIM, 760))
-		var jobs_all: Array = (c.jobs as Array).duplicate()
-		for jk in co.JOBS:
-			if not jobs_all.has(jk):
-				jobs_all.append(jk)
-		for jk in jobs_all:
-			var on: bool = (c.jobs as Array).has(jk)
-			var row := ui.hbox([ui.check_btn(str(co.JOBS[jk]), on, func(_v): co.toggle_job(wi, jk))])
-			if on:
-				row.add_child(ui.btn("▲", func(): co.move_job(wi, jk, -1), false, "Raise priority", 8))
-				row.add_child(ui.btn("▼", func(): co.move_job(wi, jk, 1), false, "Lower priority", 8))
-			ui.body.add_child(row)
-		var tn: Array = ["0", "1", "2", "4", "6"]
-		ui.body.add_child(ui.hbox([ui.lbl("Point-defence batteries to keep", 8, ui.C_TEXT), ui.option(tn, tn.find(str(int(c.turrets))), func(i): c.turrets = int(tn[i]))]))
-		var fcls: Array = ["fighter", "gunship", "corvette", "frigate", "destroyer", "cruiser"]
-		var fr := ui.hbox([ui.lbl("Fleet requirement", 8, ui.C_TEXT)])
-		for fk in fcls:
-			var have := int((c.fleet_req as Dictionary).get(fk, 0))
-			var opts: Array = ["%s 0" % g.combat.cls(fk).name, "%s 2" % g.combat.cls(fk).name, "%s 4" % g.combat.cls(fk).name, "%s 8" % g.combat.cls(fk).name]
-			fr.add_child(ui.option(opts, [0, 2, 4, 8].find(have) if [0, 2, 4, 8].has(have) else 0, func(i): co.set_fleet_req(wi, fk, [0, 2, 4, 8][i])))
-		ui.body.add_child(fr)
 		var tr := ui.hbox([ui.lbl("Production targets", 8, ui.C_TEXT)])
 		for ri in co.TARGETABLE:
 			var cur := int((c.targets as Dictionary).get(str(ri), 0))
@@ -93,18 +66,18 @@ func build_colonies():
 				o2.append("%s %s" % [g.db.res(ri).name, "off" if x == 0 else str(x)])
 			tr.add_child(ui.option(o2, lv.find(cur) if lv.has(cur) else 0, func(i): co.set_target(wi, ri, lv[i])))
 		ui.body.add_child(tr)
-		var others: int = co.region_worlds(co.region(wi)).size() - 1
-		ui.body.add_child(ui.btn("Apply these settings to the %d other colon%s in this system" % [others, "y" if others == 1 else "ies"], func(): co.apply_region(wi), others <= 0, "Regional administration: one set of policies for the whole system.", 8))
 		if st == 1:
 			var hl: String = co.hub_lock(wi)
-			ui.body.add_child(ui.btn("Raise to a hub  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A system capital: shipyard, +4 command points, influence over the whole planet.", 8))
-	ui.body.add_child(ui.header("YOUR SETTLEMENTS"))
+			var mk := str(co.MEGA_OF.get(str(c.template), ""))
+			var crown: String = (" Crowned with the %s: %s" % [str(g.db.mega_by_key[mk].name), str(g.db.mega_by_key[mk].get("desc", ""))]) if mk != "" and g.db.mega_by_key.has(mk) else ""
+			ui.body.add_child(ui.btn("Raise to a Great station  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A shipyard, +4 command points and more traffic." + crown, 8))
+	ui.body.add_child(ui.header("YOUR STATIONS"))
 	var any := false
 	for k in range(g.S.worlds.size()):
 		if co.stage(k) > 0:
 			any = true
 			var c2: Dictionary = co.colony(k)
-			ui.body.add_child(ui.lbl("%s  •  %s %s  •  %d people  •  %s CR/s  •  %s CR waiting" % [g.db.planets[k].name, co.TEMPLATES[str(c2.template)].name, co.STAGES[co.stage(k)].to_lower(), int(c2.pop), g.fmt(co.tax_rate(k)), g.fmt(g.accounts.held(k))], 8, co.TEMPLATES[str(c2.template)].col))
+			ui.body.add_child(ui.lbl("%s  •  %s  •  %s  •  %d people  •  %s CR/s  •  %s CR waiting" % [g.db.planets[k].name, co.TEMPLATES[str(c2.template)].name, co.STAGES[co.stage(k)], int(c2.pop), g.fmt(co.tax_rate(k)), g.fmt(g.accounts.held(k))], 8, co.TEMPLATES[str(c2.template)].col))
 	if not any:
 		ui.body.add_child(ui.lbl("None yet.", 8, ui.C_DIM))
 
