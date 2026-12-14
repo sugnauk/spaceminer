@@ -62,7 +62,7 @@ static func floors(d, theme: String):
 		doors[dc] = true
 	var server := {}
 	for i in range(d.rooms.size()):
-		if d.room_kind(i) == "engine":
+		if d.site_kind(i) == "engine":
 			var r: Rect2i = d.rooms[i]
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
@@ -137,7 +137,7 @@ static func put(d, nm: String, p: Vector2, sz: Vector2, solid: int):
 static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 	var r: Rect2i = d.rooms[i]
 	var T: float = d.T
-	var kind: String = d.room_kind(i)
+	var kind: String = d.site_kind(i)
 	var spec: Array = KINDS.get(kind, KINDS.cargo)
 	var keep := keep_out(d, i)
 	var lk := look(theme)

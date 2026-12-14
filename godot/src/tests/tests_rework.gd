@@ -1093,7 +1093,13 @@ func test_ground():
 	room.player.ammo = 5
 	var e: Dictionary = room.enemies[0]
 	e.role = ""
+	# stand 40 wu off the guard, on open floor with a clear shot
 	room.player.p = e.p + Vector2(40, 0)
+	for k in range(8):
+		var sp: Vector2 = e.p + Vector2.from_angle(TAU * k / 8.0) * 40.0
+		if not room.blocked(sp, 7.0) and room.los(sp, e.p):
+			room.player.p = sp
+			break
 	var shots := 0
 	while not e.dead and shots < 60:
 		room.player.reload = 0.0

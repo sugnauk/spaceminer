@@ -362,7 +362,7 @@ func side_rooms() -> Array:
 	return out
 
 ## A room's kind (hab, server, armory...) from the plan, or "".
-func room_kind(i: int) -> String:
+func site_kind(i: int) -> String:
 	return str(plan.rooms[i].kind) if not plan.is_empty() and i < (plan.rooms as Array).size() else ""
 
 ## v0.58 ship mode: the hull's own floorplan (ship_layout.gd), the same

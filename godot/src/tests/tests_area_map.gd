@@ -127,6 +127,8 @@ func test_derelict_fog():
 	var gm: Dictionary = g.ground.make_offer(false)
 	gm.wi = int(g.S.current)
 	gm.erase("site_key")     # a landing-site contract is reached by landing, not boarding
+	gm.type = "clear"         # a strike's picket has to fall before you can board
+	gm.tier = 1
 	g.ground.st().active = gm
 	g.ground.board()
 	var room = g.scenes.mode_node
