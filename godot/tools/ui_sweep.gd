@@ -31,7 +31,6 @@ func _process(_dt: float) -> bool:
 		ui.build_settings()
 	elif step == tabs.size() + PAGES.size():
 		ui.build_achievements()
-		ui.show_offline(game.saver.offline(3600.0))
 	else:
 		print("ui sweep: %d windows opened" % (tabs.size() + PAGES.size() + 2))
 		# the game's background loader can keep the process alive after quit()

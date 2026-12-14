@@ -99,9 +99,6 @@ func build_home(body: VBoxContainer):
 	var n: int = g.contracts_app.active_count()
 	body.add_child(ui.hbox([ui.lbl("%d active job%s" % [n, "" if n == 1 else "s"] if any or n > 0 else "Nothing tracked. Pin jobs in Contracts.", 8, Style.DIM),
 		ui.btn("Contracts  " + g.controls.hotkey("win_contracts"), func(): ui.open("c_active" if n > 0 else "c_all"), false, "", 8)]))
-	var rep: Dictionary = g.saver.offline_report if g.saver != null else {}
-	if not rep.is_empty():
-		body.add_child(_left(ui.btn("While you were away: show the report", func(): ui.show_offline(rep), false, "", 8)))
 	# quick links: every app, as big touch-friendly tiles
 	body.add_child(ui.header("Apps"))
 	var grid := GridContainer.new()

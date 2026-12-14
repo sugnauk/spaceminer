@@ -523,13 +523,6 @@ func step_expansion(wi: int, dt: float):
 					g.notify("The %s moved into sector %d at %s" % [g.factions.def(fac).name, k + 1, g.db.planets[wi].name], g.factions.color(fac))
 				break
 
-# ---------------------------------------------------------------- offline
-
-## v0.47: colonies pay nothing while you are away. Taxes are collected in
-## person (accounts.gd), so offline time leaves colonies as they were.
-func offline(_t: float) -> float:
-	return 0.0
-
 # ---------------------------------------------------------------- look
 
 ## What the views need to draw a unique station for this planet.
