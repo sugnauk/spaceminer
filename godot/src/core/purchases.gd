@@ -214,7 +214,7 @@ func equip_lock(slot: String, i: int) -> String:
 		return ""
 	if m.get("craft", 0):
 		if m.has("plan") and not g.has_plan(str(m.plan)):
-			return "Needs the " + str(g.plans.def(str(m.plan)).get("name", "schematic"))
+			return "Needs the " + str(g.plans.def(str(m.plan)).get("name", "blueprint"))
 		return "Craft it in the Craft app (X)"
 	# v0.66: gear is sold in some places only (plans.gd sold_lock)
 	return g.plans.sold_lock(str(m.get("sold", "")))

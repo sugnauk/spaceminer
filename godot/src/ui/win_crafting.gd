@@ -75,9 +75,9 @@ class Bench extends CharPanels.Base:
 			"blueprints":
 				build_blueprints()
 		if ctx != "galley":
-			box.add_child(g.ui.btn("Refine and make gear from stock (Craft app)", func():
+			box.add_child(g.ui.btn("Make ship gear from stock (Craft app)", func():
 				close()
-				g.ui.open("refine"), false, "Your corporation's recipes: refined goods and craftable equipment", 8))
+				g.ui.open("craft_bench"), false, "Ship gear made from your corporation's stock", 8))
 		box.add_child(g.ui.btn("Done", close))
 
 	## Materials as coloured "have/need name" chips.

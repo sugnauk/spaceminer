@@ -36,7 +36,6 @@ func build(page: String, body: VBoxContainer):
 		"law": build_law(body)
 		"ships": build_ships(body)
 		"craft": build_recipes(body)
-		"refine": build_refine(body)
 		"craft_bench": build_bench(body)
 		_:
 			body.add_child(ui.lbl("Nothing here yet.", 8, Style.DIM))
@@ -407,12 +406,13 @@ func _job_text() -> String:
 		return "bench idle"
 	return "working: %s, %s left" % [str(j.name), g.crafting.time_text(float(j.left))]
 
-## Refine: the corporation's recipes (refined goods and craftable gear from
-## stock). These used to be the 3x3 grid on X; they need no bench, since
-## they draw on corporate stock like a plant order.
-func build_refine(body: VBoxContainer):
+## Ship gear made from your corporation's stock (v0.71: part of the Bench
+## page; the separate Refine tab is gone, and parts are made by your plants
+## on Auto in Corp > Industry).
+func build_stock_gear(body: VBoxContainer):
 	var go = g.goals
-	body.add_child(ui.wrap_lbl("Refine stock into parts and craft gear from your corporation's stock. Plants on Auto can make these in bulk too (Corp > Industry).", 8, Style.DIM, _w()))
+	body.add_child(ui.header("Ship gear from stock"))
+	body.add_child(ui.wrap_lbl("Gear made from your corporation's stock. Its parts come from your plants on Auto (Corp > Industry).", 8, Style.DIM, _w()))
 	var tabs := HBoxContainer.new()
 	for t in range(6):
 		var tt := t
@@ -424,6 +424,8 @@ func build_refine(body: VBoxContainer):
 	var rows: Array = []
 	var hidden := 0
 	for c in go.craft_list():
+		if not c.has("eq"):
+			continue
 		if refine_tier != 0 and go.craft_tier(c) != refine_tier:
 			continue
 		if not go.craft_known(c):
@@ -446,9 +448,7 @@ func build_refine(body: VBoxContainer):
 		need.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var row: HBoxContainer = ui.hbox([name_l, need])
 		row.add_child(ui.btn("Craft", func(): go.craft(key, 1), not can, "", 8))
-		if not c.has("eq"):
-			row.add_child(ui.btn("×5", func(): go.craft(key, 5), not go.can_craft(c, 5), "", 8))
-		elif lock == "" and not can:
+		if lock == "" and not can:
 			row.add_child(ui.btn("Track", func(): go.set_goal("gear:" + key, true), false, "Show it in the tracker; plants on Auto make the parts", 8))
 		body.add_child(row)
 	if hidden > 0:
@@ -467,6 +467,7 @@ func build_bench(body: VBoxContainer):
 		body.add_child(ui.lbl("·  %s  ·  %s" % [str(bp.get("name", j.get("key", ""))), cr.time_text(float(j.get("left", 0.0)))], 8, Style.TEXT))
 	if q.is_empty():
 		body.add_child(ui.lbl("Nothing queued (up to %d jobs)." % cr.MAX_QUEUE, 8, Style.DIM))
+	build_stock_gear(body)
 	body.add_child(ui.header("Where to craft"))
 	for ctx in cr.CTX_NAMES:
 		var tabs: Array = []

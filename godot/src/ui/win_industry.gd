@@ -203,7 +203,7 @@ func check_btn(text: String, on: bool, cb: Callable) -> Button:
 ## shop counters (src/stations/shop_items.gd), or here when the current
 ## system sells them.
 
-const PLAN_KINDS := [["schematic", "SCHEMATICS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"], ["charter", "CHARTERS  •  megastructure licences"]]
+const PLAN_KINDS := [["schematic", "BLUEPRINTS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"], ["charter", "CHARTERS  •  megastructure licences"]]
 const ZONE_SHOP := {"modules": "Habitat Works", "gear": "Rustbanner Works", "systems": "Rustbanner Systems", "outfit": "Outfitter", "outfit2": "Outfitter Mining", "fleet": "Drone Fleets"}
 
 func build_plans():

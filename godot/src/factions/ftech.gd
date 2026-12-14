@@ -168,7 +168,7 @@ func integrate_lock(key: String) -> String:
 	if active(key):
 		return ""
 	if used_slots() >= slots():
-		return "No free integration slot (buy more plans: schematics, retrofits, charters)"
+		return "No free integration slot (buy more plans: blueprints, retrofits, charters)"
 	return ""
 
 ## Fit or remove an acquired technology.

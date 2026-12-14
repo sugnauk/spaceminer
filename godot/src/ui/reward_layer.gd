@@ -97,7 +97,7 @@ func show_card(c: Dictionary):
 	k.body.visible = k.body.text != ""
 	if kind != "level":
 		k.add_button("OPEN CRAFT", func():
-			g.ui.open("refine")
+			g.ui.open("craft_bench")
 			close_card(), true)
 	k.add_button("CONTINUE", func(): close_card())
 	root.add_child(card)

@@ -27,7 +27,7 @@ const APPS := [
 		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["standing", "Standing", "factions", [["factions", "Factions"], ["law", "Law"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
-	["craft", "Craft", "craft", [["craft", "Recipes"], ["refine", "Refine"], ["craft_bench", "Bench"]]],
+	["craft", "Craft", "craft", [["craft", "Recipes"], ["craft_bench", "Bench"]]],
 	["records", "Records", "records", [["career", "Pilot record"], ["codex", "Codex"], ["achievements", "Achievements"]]],
 ]
 
@@ -75,8 +75,8 @@ const FEATURES := {
 	# v0.29 planet landings (src/planets/site_map.gd)
 	"landing": "landing", "site_map": "landing", "landing_sites": "landing",
 	# Craft
-	"craft": "craft", "crafting": "craft", "recipes": "craft", "blueprints": "craft", "refine": "refine",
-	"crafting_grid": "refine", "craft_goals": "goals", "goal_tree": "goals",
+	"craft": "craft", "crafting": "craft", "recipes": "craft", "blueprints": "craft", "refine": "craft_bench",
+	"crafting_grid": "craft_bench", "craft_goals": "goals", "goal_tree": "goals",
 	"craft_queue": "craft_bench", "craft_bench": "craft_bench", "nearest_bench": "craft_bench",
 	# Home
 	"home": "home", "corp_level": "home", "alerts": "home", "away_report": "home",

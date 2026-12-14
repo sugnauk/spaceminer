@@ -5914,7 +5914,7 @@ func test_hub_apps():
 	ui.hub.show_controls_card()
 	ok(ui.modal.visible and ui.modal.get_child(ui.modal.get_child_count() - 1).has_meta("card") and bool(g.settings.get(ui.hub.SET_CARD, false)), "the one-time controls card shows and is remembered")
 	ui.modal.hide()
-	# crafting: X opens the Craft app; the grid's recipes are its Refine tab
+	# crafting: X opens the Craft app; gear from stock is on its Bench page
 	ok(not g.rewards.has_method("open_bench"), "the 3x3 grid bench is retired")
 	ui.toggle("win_craft")
 	ok(ui.tab == "craft" and ui.body.get_child_count() > 3, "X opens the Craft app's recipe book")
@@ -5925,13 +5925,13 @@ func test_hub_apps():
 	for b in ui.body.find_children("*", "Button", true, false):
 		if (b as Button).text == "Craft":
 			crafts += 1
-	ok(crafts > 0, "Refine lists the corporation's recipes with Craft buttons (%d)" % crafts)
+	ok(ui.tab == "craft_bench" and crafts > 0, "the Bench page lists ship gear from stock with Craft buttons (%d)" % crafts)
 	ui.close()
 	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
 	var refine := false
 	for b in bench.box.find_children("*", "Button", true, false):
-		refine = refine or (b as Button).text.begins_with("Refine")
-	ok(refine, "the bench kiosk links to Refine")
+		refine = refine or (b as Button).text.begins_with("Make ship gear")
+	ok(refine, "the bench kiosk links to ship gear from stock")
 	bench.free()
 
 ## v0.28 (#98): the Visor HUD in flight, the Suit HUD on foot, cards in
