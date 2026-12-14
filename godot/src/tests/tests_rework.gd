@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.65 research refund)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.66 research refund)" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
 		var units2 := 0
 		for w in g.S.worlds:

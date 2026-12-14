@@ -19,7 +19,7 @@ extends RefCounted
 ##
 ## Acquired technology must be integrated into the player's systems to work.
 ## Integration slots are the corporation's own trait (modular equipment): two
-## to start, one more for every four plans the corporation owns (v0.65).
+## to start, one more for every four plans the corporation owns (v0.66).
 ##
 ## State: S.ftech {owned, active, frag, src} and S.fgoods {faction: count},
 ## both created on first use, so older saves need no migration. Every
@@ -228,7 +228,7 @@ func reverse_lock(key: String) -> String:
 	return ""
 
 ## Reverse-engineer it from that faction's goods: your engineers' time is
-## paid in credits (v0.65: there are no research points any more).
+## paid in credits (v0.66: there are no research points any more).
 func reverse_engineer(key: String) -> bool:
 	if reverse_lock(key) != "":
 		return false

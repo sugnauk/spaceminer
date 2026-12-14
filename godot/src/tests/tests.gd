@@ -193,7 +193,7 @@ func test_content():
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true
 	ok(rar.size() == 6, "six rarity tiers in use")
-	ok(not d.has("TECH"), "the research tree is gone (v0.65)")
+	ok(not d.has("TECH"), "the research tree is gone (v0.66)")
 	for p in d.PLANS:
 		ok(p.has("unique") or (int(p.price) > 0 and str(p.sold) in ["", "capital", "rust", "concord", "traders", "vharr"]), "plan %s is sold somewhere at a price" % p.key)
 	for slot in d.EQUIPMENT:
@@ -2044,7 +2044,7 @@ func test_offline():
 
 # ------------------------------------------------------------ progression
 
-## v0.65: research is gone; gear and plans are shop stock, sold in some
+## v0.66: research is gone; gear and plans are shop stock, sold in some
 ## places only, and older saves carry their research over.
 func test_plans():
 	var pl = g.plans
