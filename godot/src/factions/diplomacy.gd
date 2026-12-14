@@ -12,7 +12,7 @@ extends RefCounted
 ## they launch no raids. Each truce in a row costs more; the price relaxes
 ## again after an hour without one.
 ##
-## v0.75: buying and leasing faction sectors is gone; the late game is your
+## v0.76: buying and leasing faction sectors is gone; the late game is your
 ## own stations (colonies.gd).
 ##
 ## State: S.diplo {treaties, truce, truces, calm}, created on first use.

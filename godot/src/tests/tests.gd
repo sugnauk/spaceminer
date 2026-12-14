@@ -204,7 +204,7 @@ func test_content():
 	for c in d.CRAFT:
 		ok(not c.has("research") and (not c.has("plan") or g.plans.by_key.has(str(c.plan))), "craft %s schematic exists" % c.key)
 	for m in d.MEGA:
-		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.75)" % m.key)
+		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.76)" % m.key)
 	# legacy indices stay stable for old saves
 	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
 
@@ -1089,7 +1089,7 @@ func test_claims():
 	for k in range(n):
 		ok(cl.sector_at(0, cl.centre(0, k)) == k, "sector %d centre maps back to itself" % (k + 1))
 	var far := n / 2
-	ok(not cl.has_method("claim") and not cl.has_method("build_outpost") and not cl.has_method("claim_cost"), "no sector claims or outposts (v0.75)")
+	ok(not cl.has_method("claim") and not cl.has_method("build_outpost") and not cl.has_method("claim_cost"), "no sector claims or outposts (v0.76)")
 	# vehicles work any sector no other faction holds
 	ok(cl.owner(0, far) == "" and cl.can_mine(0, cl.centre(0, far)), "vehicles may work an open sector")
 	var u: Dictionary = g.fleet.new_unit(0, cl.centre(0, far))

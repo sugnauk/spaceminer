@@ -230,7 +230,7 @@ func vharr_presence(si: int) -> float:
 
 ## Threats grow with your territory, so early play stays safe.
 func escalation() -> float:
-	# v0.75: your stations stand in for the sectors you used to claim
+	# v0.76: your stations stand in for the sectors you used to claim
 	var n: int = g.colonies.count(1) * 3 if g.get("colonies") != null else 0
 	return clampf(0.25 + n / 12.0, 0.25, 1.0)
 

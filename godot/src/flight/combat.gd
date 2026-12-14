@@ -835,7 +835,7 @@ func escalation() -> float:
 		if not g.S.worlds[wi].get("stub", false):
 			owned += g.claims.owned_count(wi) - 3
 			visited += 1
-	# v0.75: each station you own counts like three claimed sectors used to.
+	# v0.76: each station you own counts like three claimed sectors used to.
 	# Planets you have actually worked, not how far you could fly: the whole
 	# home cluster is open from the start
 	owned += g.colonies.count(1) * 3 if g.get("colonies") != null else 0

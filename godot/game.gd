@@ -1033,7 +1033,7 @@ func fmod(k: String) -> float:
 	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
-	# v0.75: megastructures only come as the crown of a Great station
+	# v0.76: megastructures only come as the crown of a Great station
 	return colonies != null and colonies.mega_station(k) >= 0
 
 func sector_of(p: Vector2) -> int:
