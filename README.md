@@ -23,7 +23,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | Shift | Afterburner |
 | Ctrl (hold) | Cruise: spool up, then fly at 5x speed (drops out near rocks, stations and hostiles) |
 | E | Interact: dock in a docking lane, land in a planet's landing zone, land over your base pad or aboard your parked capital, board a disabled ship, tag loose cargo, resume the autopilot, leave the pilot seat. A prompt names what it will do |
-| B | Lightspeed hop: to your waypoint, else the far marker ahead (3 s spool; B again cancels) |
+| B | Lightspeed hop: to your waypoint, else the far marker ahead (3 s spool; B again cancels). Every lightspeed trip, hop, planet or system, shares a 2 minute recharge |
 | F | Unload cargo to a nearby transport or hauler |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage the autopilot; E resumes it |

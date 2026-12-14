@@ -189,6 +189,9 @@ func test_drive():
 	u.st().drive = 50.0
 	ok(u.go(other) and int(g.S.current) == other, "travelling by lightspeed arrives")
 	ok(is_equal_approx(u.drive(), 50.0 - c), "the trip burns drive fuel")
+	ok(u.cooldown() > 0.0 and u.travel_lock(0).begins_with("Lightspeed recharging"), "lightspeed recharges for two minutes after a trip")
+	g.S.play_time = float(g.S.play_time) + u.LIGHTSPEED_COOLDOWN + 1.0
+	ok(u.cooldown() == 0.0 and u.travel_lock(0) == "", "and is ready again after the recharge")
 
 # ---------------------------------------------------------- piloted combat
 
@@ -6681,6 +6684,8 @@ func test_lightspeed_v068():
 	ok(arrive < 1400.0 and arrive > 200.0, "lightspeed: you come out just short of your base (%.0f)" % arrive)
 	ok(g.universe.drive() < d0 and absf((d0 - g.universe.drive()) - L.cost(float(home.d) - 450.0)) < 0.3, "lightspeed: it burns drive fuel by distance (%.1f)" % (d0 - g.universe.drive()))
 	ok((g.S.velocity as Vector2).length() > 0.0 and g.ship.cruise_k == 0.0, "lightspeed: you drop out moving, out of cruise")
+	ok(L.block(L.target_by_key("home")).begins_with("recharging") or g.universe.cooldown() > 0.0, "lightspeed: a hop starts the shared recharge")
+	g.universe.st().ls_ready = 0.0
 	# the press toggles: B again cancels a spool
 	g.S.player = open_p
 	g.S.facing = 0.0
