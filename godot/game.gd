@@ -585,7 +585,7 @@ func _ready():
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
 		if args[i] == "--home-hangar":
-			# dev: in your own hangar at your base (v0.60), at your ship's ramp
+			# dev: in your own hangar at your base (v0.62), at your ship's ramp
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 0, "label": "HOME BASE", "wi": base.base_wi(), "home": true, "at_bay": true, "at_ramp": true})
 		if args[i] == "--aboard":
 			# dev: up from the seat walking your ship in space, for renders;

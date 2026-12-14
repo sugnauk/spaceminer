@@ -45,7 +45,7 @@ WALL_H = DECK_H + 7
 
 
 def _slab(m, top="gunmetal2", seam="gunmetal"):
-    """Raised ship deck slab. v0.60: one calm plate per tile, low contrast:
+    """Raised ship deck slab. v0.62: one calm plate per tile, low contrast:
     a plain top and a soft flush seam a shade lighter on the west and south
     edges only (so tiling gives one seam per joint). It replaces the v0.37
     grip-mat stripes, trims and floor lights, which read as a dense pixel
@@ -69,7 +69,7 @@ def build_ship_floor():
 
 
 def build_ship_cargo():
-    """Cargo deck (v0.60): the same calm plate a shade lighter, so the hold
+    """Cargo deck (v0.62): the same calm plate a shade lighter, so the hold
     reads as a work bay without the old gold tie-down grid."""
     m = V.Model(16, 16, DECK_H)
     _slab(m, top="gunmetal", seam="deck2")
@@ -77,7 +77,7 @@ def build_ship_cargo():
 
 
 def build_ship_hall():
-    """Corridor deck (v0.60): the calm plate with a soft, flush guide band
+    """Corridor deck (v0.62): the calm plate with a soft, flush guide band
     a shade lighter down the middle (N-S), continuous rather than dashed."""
     m = V.Model(16, 16, DECK_H)
     full, lu, lv = _slab(m)
@@ -678,7 +678,7 @@ def build_bay_door_tall_shut():
 
 
 def build_bay_door_frame():
-    """v0.60 the space door's frame alone: pillars, header and sill with no
+    """v0.62 the space door's frame alone: pillars, header and sill with no
     view of space in the opening, drawn over the door's slats as they lift
     (godot/src/stations/bay_door.gd). Each pillar carries a warning beacon
     under the header that spins while the door moves."""
@@ -692,7 +692,7 @@ def build_bay_door_frame():
 
 
 def build_bay_door_slat(low=False):
-    """v0.60 one of the space door's four lifting slats, 160 x 21 voxels:
+    """v0.62 one of the space door's four lifting slats, 160 x 21 voxels:
     heavy banded plate with stiffener ribs; the lowest slat has a hazard
     chevron kick edge and a row of red seal lamps."""
     m = V.Model(160, 4, 22)

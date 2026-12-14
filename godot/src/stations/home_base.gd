@@ -9,7 +9,7 @@ extends Node2D
 ## Rooms and what you do there (E at the lit spot):
 ##   command hub   the base planner terminal (and a lift down to the landing
 ##                 pad, only while the ship you fly is too big for your bays)
-##   hangar bays   your hulls, berthed by size. v0.60: the bay of the ship
+##   hangar bays   your hulls, berthed by size. v0.62: the bay of the ship
 ##                 you fly leads down to your own hangar (hangar.gd, home
 ##                 mode), where you land, walk aboard and launch through
 ##                 its space door; launch at the bay console to go straight
@@ -508,7 +508,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
 			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
 			if flown:
-				# v0.60: the gangway down to your hangar, where you walk aboard
+				# v0.62: the gangway down to your hangar, where you walk aboard
 				add_station("board", at(r, float(w) * 0.5, h - 0.8), r, "Walk aboard your ship")
 			if berth.has(int(r.id)):
 				var hi: int = int(berth[int(r.id)])
@@ -794,14 +794,14 @@ func bay_station():
 func can_launch() -> bool:
 	return flown_bay() != null
 
-## Launch from your ship's bay (v0.60): down to your hangar seated at the
+## Launch from your ship's bay (v0.62): down to your hangar seated at the
 ## helm, where the space door runs its sequence and you fly out through it.
 func start_launch() -> bool:
 	if launch >= 0.0 or not can_launch():
 		return false
 	return board(true)
 
-## Down to your own hangar (v0.60, hangar.gd home mode): at the foot of your
+## Down to your own hangar (v0.62, hangar.gd home mode): at the foot of your
 ## ship's ramp to walk aboard, or (launch) straight into the launch.
 func board(launch_now := false) -> bool:
 	if leaving or not can_launch():

@@ -2831,7 +2831,7 @@ func test_home_base():
 	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "up from your hangar you come out in your ship's bay")
 	ok(room.can_launch() and room.player.p.distance_to(room.bay_station().p) < 4.0, "you stand at your ship's bay console")
 	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "no hub lift while your ship has a bay; the hub keeps the base planner")
-	ok(room.stations.any(func(s): return str(s.kind) == "board"), "v0.60: your ship's bay has a way down to walk aboard")
+	ok(room.stations.any(func(s): return str(s.kind) == "board"), "v0.62: your ship's bay has a way down to walk aboard")
 	ok(room.board(false) and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.player.p.distance_to(g.exchange.node.board_p()) < 30.0 and g.exchange.node.launch < 0.0, "walking aboard takes you down to your own hangar, at your ship's ramp")
 	var hh = g.exchange.node
 	ok(hh.traffic.all(func(tr): return bool(tr.get("home", false))) and not hh.door_open(hh.bay), "your hangar has no station traffic and its space door is shut")
@@ -2840,7 +2840,7 @@ func test_home_base():
 	ok(g.exchange.undock() and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.launch >= 0.0, "launching from the bay takes you down to your hangar and into the launch")
 	g.exchange.launch_done()
 	ok(g.exchange.node == null and not g.exchange.inside(), "and out through its space door to space")
-	# v0.60 the space door's sequence (bay_door.gd)
+	# v0.62 the space door's sequence (bay_door.gd)
 	var dr = preload("res://src/stations/bay_door.gd").new()
 	dr.request(true)
 	dr.step(0.5)
@@ -3721,7 +3721,7 @@ func test_guided_start():
 		if ex.node.has_method("leave"):
 			ex.node.leave()
 		else:
-			ex.node.start_launch()      # v0.60: docking at home lands you in your hangar
+			ex.node.start_launch()      # v0.62: docking at home lands you in your hangar
 			ex.launch_done()
 	var keep_sites = g.db.data.SITES
 	g.db.data.SITES = []
@@ -3755,7 +3755,7 @@ func test_guided_start():
 	gs.check(0.1)                    # the game checks every frame: you are in the base
 	ex.node.leave()
 	if ex.in_hangar():
-		ex.launch_done()                 # v0.60: down to your hangar and out through its door
+		ex.launch_done()                 # v0.62: down to your hangar and out through its door
 	gs.check(0.1)
 	ok(gs.step() == "fly", "guided: steps can be jumped ahead by doing a later one (launching at once)")
 	gs.skip()

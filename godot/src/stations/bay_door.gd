@@ -1,5 +1,5 @@
 extends RefCounted
-## v0.60 hangar space door, shared by station hangars and your home hangar
+## v0.62 hangar space door, shared by station hangars and your home hangar
 ## (hangar.gd). One per bay. Asked to open, it runs a staged sequence:
 ##   warn     klaxon and spinning amber beacons on both pillars, the sill
 ##            lamps chase, the seal lamps on the bottom slat go red (WARN_T);
