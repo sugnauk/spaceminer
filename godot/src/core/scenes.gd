@@ -18,7 +18,7 @@ extends CanvasLayer
 ##    playing (k holds at 0.5) until it is ready: loading looks like play.
 ##
 ##  * Modes: full scenes shown instead of the space view (station interiors,
-##    racing, later a cockpit). Register once, then enter and exit:
+##    planet surfaces). Register once, then enter and exit:
 ##        g.scenes.register_mode("station_interior", {
 ##            "scene": "res://src/stations/interior.tscn", "sequence": "airlock",
 ##            "exit_sequence": "airlock", "keep_sim": true})
@@ -94,7 +94,7 @@ func register_mode(name: String, def: Dictionary):
 func busy() -> bool:
 	return not trans.is_empty()
 
-## True while a mode scene (interior, race...) replaces the space view.
+## True while a mode scene (interior, surface...) replaces the space view.
 func in_mode() -> bool:
 	return mode != ""
 

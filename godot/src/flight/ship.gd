@@ -502,8 +502,17 @@ func border_centre() -> Vector2:
 var border_hit := 0.0      # 1 on contact, fades; drives the shimmer
 
 ## Fuel needed to fly home from here at cruise, with a margin.
+## Fuel to fly home the way R does: the autopilot cruises legs longer than
+## CRUISE_AUTO_R (5x the speed for 1.5x the burn) and flies the last
+## CRUISE_AUTO_R at normal speed, with a 25% margin. Before v0.70 this
+## assumed the whole trip at normal speed, so the bingo warning fired far
+## too early in the bigger space.
 func fuel_to_home() -> float:
-	return g.fuel.pump_dist() / maxf(1.0, float(st.top)) * float(st.burn) * 1.25 + 2.0
+	var d: float = g.fuel.pump_dist()
+	var slow := minf(d, CRUISE_AUTO_R)
+	var fast := maxf(0.0, d - CRUISE_AUTO_R)
+	var per := float(st.burn) / maxf(1.0, float(st.top))
+	return (slow + fast * 1.5 / CRUISE_MULT) * per * 1.25 + 2.0
 
 func brownout_factor() -> float:
 	return brownout

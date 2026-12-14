@@ -14,7 +14,7 @@ extends RefCounted
 ##
 ## The service owns the off-screen clock, so it keeps the economy running
 ## whatever view is open (the top-down system, the galaxy map, and later
-## docking, interiors or racing). It has no drawing code.
+## docking or interiors). It has no drawing code.
 ##
 ## Faction strategy: each AI faction earns from the systems it holds, pays
 ## upkeep on its garrisons, buys strength up to what its systems can support,
