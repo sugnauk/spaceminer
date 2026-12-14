@@ -1,0 +1,11 @@
+{
+ "name": "vx_fit_dish_c",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

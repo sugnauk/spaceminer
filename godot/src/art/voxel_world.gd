@@ -6,6 +6,7 @@ extends RefCounted
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Refit = preload("res://src/core/refit.gd")
+const HullFit = preload("res://src/art/hull_fit.gd")
 const VOXEL := 1.5
 const ROCK_VARIANTS := 10
 const DECK := 6.0          # refinery deck height (voxels) that its moving parts stand on
@@ -24,6 +25,7 @@ const HUB_MODULES := [
 ]
 
 var g
+var fit               # HullFit: guns, turrets, radiators and mast on your hull (hull_fit.gd)
 var far               # FarRocks: zoomed-out rocks as one batch of dots (far_rocks.gd)
 var layer             # Voxel node (lit voxel objects, behind the game node's own drawing)
 var fx: Node2D        # additive glow on top of the world
@@ -42,6 +44,7 @@ var seen_rocks := {}  # id -> last position (for break-up bursts)
 
 func _init(game):
 	g = game
+	fit = HullFit.new(game)
 	layer = Voxel.new(game)
 	layer.draw_fn = draw_layer
 	fx = Node2D.new()
@@ -203,6 +206,7 @@ func draw_layer(v):
 	if ship_shown():
 		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), paint_tint())
 		draw_cargo_pods(v)
+		fit.draw_voxel(v)
 		g.mfx.draw_voxel(v)
 		if g.get("damage") != null:
 			g.damage.draw_voxel(v)

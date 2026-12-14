@@ -19,6 +19,7 @@ rocks are mined.
 | `refinery.py` | `vx_refinery` + drum, crane, conveyor frames, fan |
 | `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
 | `laser_heads.py` | mining laser heads `vx_lhead_*` (one per weapon style), drawn on the hull's mining hardpoints |
+| `hull_fittings.py` | hull fittings `vx_fit_*` (fixed guns and turrets by size, radiator wings and sensor masts by tier) and, with `--mounts`, each hull's `fit_*` mount points; rerun `--mounts` after rebuilding a hull |
 | `clutter.py` | v0.29 on-foot set dressing `vx_int_clut_*`: crates, drums, canisters, cables, junk, sacks, pipes, vent, bush, grass |
 | `kit_rough.py` | v0.29 rough finish shared by the interior scripts: chips, bumps, tone dapple, lifted plates, floor tile variants (`_v2`...) picked per tile by `godot/src/art/vx_vary.gd` |
 | `foot_combat.py` | v0.47 ground combat kit: the heavy's riot shield `vx_foot_riot_shield`, the hostile combat drone `vx_foot_drone` and the frag grenade `vx_foot_grenade` |

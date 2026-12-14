@@ -158,7 +158,7 @@ func want_space_art(wi := -1):
 	# the station ring and its furniture show on every planet (about 14 MB);
 	# faction ships and outposts come from what earlier visits learned
 	var base: Array = [vw.hull_name()] + names_with(["vx_station", "vx_crusher", "vx_cargo", "vx_refinery", "vx_drone_",
-		"vx_struct_", "vx_unit_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_"])
+		"vx_struct_", "vx_unit_", "vx_hub_", "vx_link_", "vx_dec_", "vx_mega_", "vx_fit_"])
 	var w: Dictionary = g.S.worlds[wi]
 	for u in w.units:
 		base.append(vw.unit_name(str(g.db.unit(int(u.kind)).key)))

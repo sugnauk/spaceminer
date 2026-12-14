@@ -1061,7 +1061,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 		if not foe.is_empty():
 			player_damage(wi, foe, turret_dps(str(foe.cls)) * dt)
 			if int(g.time * 6.0) % 2 == 0:
-				g.add_beam(g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
+				g.add_beam(g.vworld.fit.turret_muzzle(foe.p) if g.vworld != null else g.S.player, foe.p, Color("#8fd8ff"), 1.5, "unit")
 	if not trigger:
 		return
 	if g.get("damage") != null and g.damage.guns_offline():
@@ -1089,4 +1089,4 @@ func step_player(wi: int, dt: float, trigger: bool):
 	if g.get("crafting") != null:
 		dmg = g.crafting.round_damage(wi, best, dmg, dt)
 	player_damage(wi, best, dmg * dt)
-	g.add_beam(g.S.player, best.p, Color("#ffb347"), 2.5, "unit")
+	g.add_beam(g.vworld.fit.gun_muzzle(best.p) if g.vworld != null else g.S.player, best.p, Color("#ffb347"), 2.5, "unit")
