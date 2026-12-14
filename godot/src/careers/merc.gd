@@ -366,6 +366,8 @@ func bounty_ship(j: Dictionary) -> Dictionary:
 ## Taking a disabled bounty target aboard (pilot.loot asks first). Needs a
 ## prisoner cell; pays the bounty times CAPTURE_MULT.
 func capture(wi: int, o: Dictionary) -> bool:
+	if o.has("outlaw_id") and g.get("outlaws") != null:
+		return g.outlaws.capture(wi, o)
 	var id := int(o.get("bounty", -1))
 	if id < 0 or cells() <= 0 or not o.get("disabled", false):
 		return false

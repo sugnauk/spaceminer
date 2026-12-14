@@ -43,6 +43,17 @@ func run():
 		g.get_tree().quit(0)
 		return
 	var t0 := Time.get_ticks_msec()
+	if "--hunts-only" in OS.get_cmdline_user_args():
+		# dev: only the v0.80 outlaw and galaxy event suites
+		var ho = preload("res://src/tests/tests_hunts.gd").new(self)
+		for s in ho.suites():
+			fresh()
+			s.call()
+		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		for f in failures:
+			print("  - " + f)
+		g.get_tree().quit(0 if failures.is_empty() else 1)
+		return
 	if "--area-only" in OS.get_cmdline_user_args():
 		# dev: only the v0.55 area map suites
 		var ao = preload("res://src/tests/tests_area_map.gd").new(self)
@@ -150,6 +161,10 @@ func run():
 		s.call()
 	var amt = preload("res://src/tests/tests_area_map.gd").new(self)    # v0.55 area maps and routes on foot
 	for s in (amt.suites() if not only_old and not planets_only and not missions_only else []):
+		fresh()
+		s.call()
+	var hunts = preload("res://src/tests/tests_hunts.gd").new(self)    # v0.80 named outlaws and galaxy events
+	for s in (hunts.suites() if not rework_only and not only_old and not missions_only else []):
 		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
