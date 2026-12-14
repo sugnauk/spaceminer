@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.72.0 (2026-12-14)
+
+- Aimed subsystem targeting: press T (or use the pilot console) to aim at an enemy's hull, engines, weapons or shields.
+- Hits that get past its shields wear down the part you aim at, at the cost of a quarter of the hull damage.
+- Knock out a ship's engines and it drifts disabled, ready to board or strip. Worn engines slow it first.
+- Knocked-out weapons silence its guns and missiles; a knocked-out shield emitter means no more shields.
+- The target box shows the enemy's engines, weapons and shields, with a marker on the part you aim at.
+- Your guns now stay on the ship you have locked while it is in range, instead of the nearest one.
+
 ## v0.71.1 (2026-12-14)
 
 - Elite on-foot jobs are deadly again on the bigger maps: tougher, harder-hitting, quicker guards and more of them. Veteran hits a little harder too.
