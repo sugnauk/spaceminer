@@ -1046,6 +1046,7 @@ func test_units():
 	wing.call(2, Vector2(0, -100))
 	wing.call(3, Vector2(-100, 0))
 	var robot_attached := false
+	var hold0: int = g.total(g.S.cargo)
 	for i in range(240):
 		g.fleet.step_world(0, 0.1, false)
 		for u in w.units:
@@ -1064,9 +1065,11 @@ func test_units():
 	var carried := 0
 	for u in w.units:
 		carried += g.total(u.cargo)
+	# v0.70: wing collectors tip their loads into your hold when you're near
+	var fed: int = g.total(g.S.cargo) - hold0
 	var sold := int(g.S.stats.sold)
-	ok(g.rocks.remaining(w) + carried + sold + g.industry.stock_total() == before, "fleet mining conserves ore")
-	ok(sold > 0, "fleet delivered ore")
+	ok(g.rocks.remaining(w) + carried + fed + sold + g.industry.stock_total() == before, "fleet mining conserves ore")
+	ok(sold + fed > 0, "fleet delivered ore (to the base or your hold)")
 	ok(robot_attached, "robot attaches to an asteroid")
 	var tasks := {}
 	for u in w.units:
@@ -2182,6 +2185,15 @@ func test_autoplay():
 		if unstick_t > 0.0:
 			unstick_t -= dt
 			dir = dir.rotated(PI * 0.5)
+		# v0.70: like a player, a long way home is flown on the autopilot,
+		# which cruises legs past CRUISE_AUTO_R (the bigger space)
+		if full and g.S.player.length() > 900.0:
+			if not g.ship.autopilot:
+				g.waypoint = Vector2.ZERO
+				g.ship.autopilot = true
+			dir = Vector2.ZERO
+		elif g.ship.autopilot and not full:
+			g.ship.autopilot = false
 		g.input_dir = dir
 		g.bot_fire = not full and loose.is_empty() and auto_check < 0.0
 		if dir != Vector2.ZERO:
