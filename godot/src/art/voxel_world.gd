@@ -625,6 +625,13 @@ func megas(wi: int) -> Array:
 		var done := int(m.stage)
 		var frac := (done + float(m.progress) if m.funded else float(done)) / stages
 		out.append([key, MEGA_POS[key], frac, done, stages])
+	# v0.71: a Great station is crowned with its speciality's megastructure
+	var co = g.get("colonies")
+	if co != null and co.stage(wi) >= 2:
+		var mk := str(co.MEGA_OF.get(co.template(wi), ""))
+		if MEGA_POS.has(mk) and g.db.mega_by_key.has(mk) and not out.any(func(x): return x[0] == mk):
+			var n: int = g.db.mega_by_key[mk].stages.size()
+			out.append([mk, MEGA_POS[mk], 1.0, n, n])
 	return out
 
 ## Megastructures assemble piece by piece as their stages are funded.
@@ -1725,6 +1732,8 @@ const THEMES := {
 	"fortress": ["crimson", "vx_lm_bastion", "tube", ["vx_dec_pdturret_base", "vx_dec_radiator", "vx_dec_antenna", "vx_dec_crates"], ["vx_struct_power", "vx_struct_depot", "vx_struct_shipyard"]],
 	"logistics": ["violet", "vx_lm_logihub", "pipe", ["vx_dec_pad", "vx_dec_crates", "vx_dec_tanks", "vx_dec_antenna"], ["vx_struct_depot", "vx_struct_terminal", "vx_struct_tradeport"]],
 	"balanced": ["teal", "vx_lm_greenhouse", "bridge", ["vx_dec_greenhouse", "vx_dec_hab", "vx_dec_pad", "vx_dec_antenna"], ["vx_struct_lab", "vx_struct_terminal", "vx_struct_power"]],
+	# v0.71: your lawless free port wears a raider outpost as its landmark
+	"freeport": ["magenta", "vx_rust_outpost", "cable", ["vx_dec_billboard", "vx_dec_crates", "vx_dec_tanks", "vx_dec_pdturret_base"], ["vx_struct_depot", "vx_struct_tradeport", "vx_struct_terminal"]],
 }
 ## No colony yet: the planet's environment sets the theme.
 const ENV_THEMES := {

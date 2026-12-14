@@ -1507,39 +1507,37 @@ func test_combat():
 
 func test_colonies():
 	var co = g.colonies
-	ok(co.ORDER.size() == 7, "seven colony templates")
-	for t in ["mining", "manufacturing", "commercial", "research", "fortress", "logistics", "balanced"]:
-		ok(co.TEMPLATES.has(t) and co.DEFAULT_JOBS.has(t) and co.FORMS.has(t), "template " + t)
-	ok(co.stage(0) == 0 and co.tax_rate(0) == 0.0, "planets start unsettled")
-	ok(co.found_lock(0).begins_with("Hold 4 sectors"), "a colony needs four sectors on the planet")
-	ok(not co.in_reach(0, 3) and co.in_reach(0, 2), "without a colony you can only claim next to your sectors")
+	ok(co.ORDER.size() == 8, "eight station specialities")
+	for t in co.ORDER:
+		ok(co.TEMPLATES.has(t) and co.FORMS.has(t), "speciality " + t)
+	ok(not co.has_method("automate") and not co.has_method("step_expansion") and not co.has_method("admin_cap"), "no colony budgets, automatic jobs, regional admin or faction spreading (v0.71)")
+	ok(co.stage(0) == 0 and co.tax_rate(0) == 0.0, "planets start with an outpost station")
 	g.S.credits = 1e7
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 500
-	ok(g.claims.claim(0, 2), "claim a fourth sector")
-	ok(co.found_lock(0) == "", "now a colony can be founded")
-	var c0 := float(g.S.credits)
-	ok(co.found(0, "fortress") and co.stage(0) == 1 and co.template(0) == "fortress", "found a military fortress")
-	ok(float(g.S.credits) < c0 and int(g.S.stock[33]) == 460, "founding costs credits and materials")
-	ok(co.colony_look(0).template == "fortress" and co.colony_look(0).seed != co.colony(1).seed, "each colony has its own look and seed")
-	ok(co.colony_look(0).form == "orbital" and co.FORMS.mining == "asteroid" and co.FORMS.balanced == "ring", "colonies are stations, ring habitats or asteroid colonies, never on the surface")
-	ok(co.in_reach(0, 4) and not co.in_reach(0, 5), "a colony reaches two sectors out")
-	ok(g.combat.command_cap() == 10 + 2 * 4 + 4, "a fortress adds command points")
-	# growth from supplied goods (automation off for now)
-	co.colony(0).jobs = []
+	ok(co.found_lock(0) == "", "a station can be opened at a charted planet with no sectors held (%s)" % co.found_lock(0))
+	var cost0: float = co.colony_cost(0)
+	var cap0: int = g.combat.command_cap()
+	ok(co.found(0, "fortress") and co.stage(0) == 1 and co.template(0) == "fortress", "open a fortress station")
+	ok(cost0 > 0.0 and int(g.S.stock[33]) == 460, "the station kit costs credits and materials")
+	ok(co.colony_look(0).template == "fortress" and co.colony_look(0).seed != co.colony(1).seed, "each station has its own look and seed")
+	ok(co.colony_look(0).form == "orbital" and co.FORMS.mining == "asteroid" and co.FORMS.balanced == "ring", "stations are orbital, ring habitats or asteroid stations")
+	ok(g.combat.command_cap() == cap0 + 4, "a fortress adds command points")
+	if g.get("traffic") != null:
+		ok(bool(g.traffic.st_by_wi.get(0, {}).get("own", false)) or g.exchange.spots(0).size() > 0, "your station joins the traffic network")
+	# growth from supplied goods
 	var p0 := float(co.colony(0).pop)
 	var cr0 := float(g.S.credits)
 	for i in range(600):
 		co.step(0, 1.0)
 	var p1 := float(co.colony(0).pop)
-	ok(p1 > p0 * 1.5, "a supplied colony grows (%d -> %d)" % [int(p0), int(p1)])
-	ok(absf(float(g.S.credits) - cr0) < 0.01, "colony taxes don't reach your wallet on their own (v0.47)")
+	ok(p1 > p0 * 1.5, "a supplied station grows (%d -> %d)" % [int(p0), int(p1)])
+	ok(absf(float(g.S.credits) - cr0) < 0.01, "station taxes don't reach your wallet on their own (v0.47)")
 	var held: float = g.accounts.held(0)
-	ok(held > 0.0, "colonies pay taxes into the station account")
-	var cap: float = co.tax_rate(0) * (1.0 - float(co.colony(0).budget)) * g.accounts.HOLD_MINUTES * 60.0
+	ok(held > 0.0, "stations pay taxes into the station account")
+	var cap: float = co.tax_rate(0) * g.accounts.HOLD_MINUTES * 60.0
 	ok(float(g.accounts.account(0).tax) <= cap + 0.01, "the account holds at most %d minutes of taxes" % int(g.accounts.HOLD_MINUTES))
 	ok(absf(g.accounts.collect(0, true) - held) < 0.01 and absf(float(g.S.credits) - cr0 - held) < 0.01 and g.accounts.held(0) == 0.0, "collecting in person pays the account out")
-	# docking at the station collects it during play
 	for i in range(30):
 		co.step(0, 1.0)
 	var cra := float(g.S.credits)
@@ -1547,41 +1545,18 @@ func test_colonies():
 	g.S.player = g.fuel.pump().p
 	g.accounts.step(0.0)
 	ok(g.fuel.at_station() and h1 > 0.0 and absf(float(g.S.credits) - cra - h1) < 0.01, "docking at the station collects its account")
-	ok(float(co.colony(0).funds) > 0.0, "the colony keeps a share of taxes as its budget")
-	ok(int(g.S.stock[39]) < 500, "colonies use Fuel cells")
+	ok(int(g.S.stock[39]) < 500, "stations use Fuel cells")
 	g.S.stock[39] = 0
 	co.colony(0).pop = 2000.0
 	for i in range(1200):
 		co.step(0, 1.0)
-	ok(float(co.colony(0).get("met", 1.0)) < 0.5, "without Fuel cells the colony goes short")
+	ok(float(co.colony(0).get("met", 1.0)) < 0.5, "without Fuel cells the station goes short")
 	g.S.stock[39] = 5000
 	co.set_policy(0, "high")
 	var hi: float = co.tax_rate(0)
 	co.set_policy(0, "low")
 	ok(co.tax_rate(0) < hi, "lower taxes earn less")
 	co.set_policy(0, "normal")
-	# automation: budget spends on priorities
-	var c: Dictionary = co.colony(0)
-	c.funds = 1e6
-	c.jobs = ["defence", "claims"]
-	c.turrets = 2
-	var cr1 := float(g.S.credits)
-	co.automate(0)
-	ok(co.count_ships(0, "pdturret") == 1 and is_equal_approx(float(g.S.credits), cr1), "the colony orders defences from its own funds")
-	co.automate(0)
-	co.automate(0)
-	ok(co.count_ships(0, "pdturret") == 2 and g.claims.owned_count(0) == 5, "with defence met it moves on to claiming")
-	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(0, -200), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
-	co.set_fleet_req(0, "fighter", 2)
-	c.jobs = ["fleet"]
-	co.automate(0)
-	co.automate(0)
-	co.automate(0)
-	ok(co.count_ships(0, "fighter") == 2, "the colony keeps its fleet requirement")
-	co.toggle_job(0, "claims")
-	co.move_job(0, "claims", -1)
-	ok(c.jobs[0] == "claims" and c.jobs.size() == 2, "priorities can be reordered")
-	c.jobs = []
 	# production targets use real inputs
 	co.set_target(0, 33, 600)
 	var iron0 := int(g.S.stock[32])
@@ -1590,37 +1565,24 @@ func test_colonies():
 		co.produce(0, 1.0)
 	ok(int(g.S.stock[33]) > st0 and int(g.S.stock[32]) == iron0 - 2 * (int(g.S.stock[33]) - st0), "production targets run real recipes (Steel from Refined iron)")
 	co.set_target(0, 33, 0)
-	# hub
+	# Great station, crowned with its megastructure
+	ok(not g.mega_done("orbital_shipyard"), "no shipyard megastructure yet")
 	co.colony(0).pop = 2000.0
-	for k in [3, 10, 9]:
-		g.claims.claim(0, k)
-	ok(g.claims.owned_count(0) >= 7, "seven sectors held")
-	ok(co.hub_lock(0) == "", "a hub can be raised (" + co.hub_lock(0) + ")")
-	ok(co.raise_hub(0) and co.stage(0) == 2 and co.in_reach(0, 6), "a hub reaches the whole planet")
-	ok(co.admin_cap(co.region(0)) == 4, "a hub supports two more colonies in its system")
-	# regional administration
-	for wi in [1, 2, 3, 4, 5]:
-		co.colony(wi).stage = 1
-		co.colony(wi).template = "balanced"
-		co.colony(wi).pop = 1000.0
-	ok(co.efficiency(co.region(0)) < 1.0, "too many colonies for a system's hubs lowers tax efficiency")
-	ok(co.efficiency(co.region(19)) == 1.0, "other systems are unaffected")
-	co.colony(0).policy = "high"
-	ok(co.apply_region(0) == 5 and co.colony(3).policy == "high", "settings apply to the whole system")
-	for wi in [1, 2, 3, 4, 5]:
-		co.colony(wi).stage = 0
-	# templates
+	ok(co.hub_lock(0) == "", "a Great station can be raised (" + co.hub_lock(0) + ")")
+	ok(co.raise_hub(0) and co.stage(0) == 2, "raise a Great station")
+	ok(co.crowned(0, "orbital_shipyard") and g.mega_done("orbital_shipyard"), "a Great fortress is crowned with the orbital shipyard and brings its effect")
+	# specialities
 	co.colony(1).stage = 1
 	co.colony(1).template = "mining"
-	ok(co.cost_mult(1) < 1.0, "a mining colony makes claims cheaper")
+	ok(co.cost_mult(1) < 1.0, "a mining station makes claims cheaper")
 	co.colony(1).template = "research"
 	co.colony(1).pop = 2000.0
 	var rp0 := float(g.S.credits)
 	var acct0: float = g.accounts.held(1)
 	co.step(1, 10.0)
-	ok(float(g.S.credits) == rp0 and g.accounts.held(1) > acct0, "a research colony's patent fees wait in the station account")
+	ok(float(g.S.credits) == rp0 and g.accounts.held(1) > acct0, "a research station's patent fees wait in the station account")
 	co.colony(1).template = "logistics"
-	ok(co.demand_mult() < 1.0, "a logistics hub cuts every colony's goods needs")
+	ok(co.demand_mult() < 1.0, "a logistics depot cuts every station's goods needs")
 	co.colony(1).template = "commercial"
 	co.colony(1).pop = 1000.0
 	co.colony(2).stage = 1
@@ -1628,39 +1590,31 @@ func test_colonies():
 	co.colony(2).pop = 1000.0
 	co.colony(2).policy = "normal"
 	co.colony(1).policy = "normal"
-	ok(co.tax_rate(1) > co.tax_rate(2), "a commercial colony pays more tax")
-	co.colony(1).stage = 0
+	ok(co.tax_rate(1) > co.tax_rate(2), "a trade station pays more tax")
 	co.colony(2).stage = 0
+	# the lawless free port
+	co.colony(1).template = "freeport"
+	ok(co.lawless(1) and not co.lawless(0), "a free port is lawless")
+	var cur0 := int(g.S.current)
+	g.S.current = 1
+	ok(g.contraband.scanner_near().is_empty(), "no scans in a free port's space")
+	g.S.current = cur0
+	co.colony(1).stage = 0
 	# post-clear economy
 	var t0: float = co.tax_rate(0)
 	g.S.worlds[0].done = true
 	ok(co.tax_rate(0) > t0, "a cleared belt pays more in taxes")
 	g.S.worlds[0].done = false
-	# faction spread
-	var vp := 19
-	var secs: Array = g.claims.sectors(vp)
-	g.S.worlds[vp].stub = false
-	var empty0 := 0
-	for s in secs:
-		if str(s.owner) == "":
-			empty0 += 1
-	co.step_expansion(vp, 2500.0)
-	var empty1 := 0
-	for s in secs:
-		if str(s.owner) == "":
-			empty1 += 1
-	ok(empty1 < empty0, "factions spread into empty sectors over time")
-	g.S.worlds[vp].stub = true
 	# no taxes offline (v0.47), and save
 	var held0: float = g.accounts.held(0)
 	var cr2 := float(g.S.credits)
-	var gain: float = co.offline(3600.0)
-	ok(gain == 0.0 and float(g.S.credits) == cr2 and g.accounts.held(0) == held0, "colonies pay nothing while you are away")
+	g.saver.offline(3600.0)
+	ok(float(g.S.credits) == cr2 and g.accounts.held(0) == held0, "stations pay nothing while you are away")
 	var path := "user://test_col.save"
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(co.stage(0) == 2 and co.template(0) == "fortress" and co.colony(0).fleet_req.has("fighter"), "colonies and their settings survive a save")
+	ok(co.stage(0) == 2 and co.template(0) == "fortress", "your stations survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
@@ -1668,40 +1622,7 @@ func test_colonies():
 
 func test_endgame():
 	var eg = g.endgame
-	ok(eg.CATS.size() == 8 and eg.PATHS.size() == 4, "eight milestone areas and four victory paths")
-	var sh: float = eg.galaxy_share()
-	ok(sh > 0.0 and sh < 0.1, "galaxy share starts small (%.3f)" % sh)
-	ok(eg.milestone_count() == 0, "no milestones at the start")
-	g.S.earned = 2e6
-	var cr := float(g.S.credits)
-	eg.check_milestones()
-	ok(eg.reached("economy", 0) and not eg.reached("economy", 1), "earning a million reaches the first economy milestone")
-	var n1: int = eg.milestone_count()
-	eg.check_milestones()
-	ok(eg.milestone_count() == n1, "milestones are awarded once")
-	g.S.stats["ships_destroyed"] = 60
-	eg.check_milestones()
-	ok(eg.tier_of("military") == 2 and float(g.S.credits) > cr, "military milestones pay out")
-	# victory paths
-	for p in eg.PATHS:
-		ok(not eg.won(p) and eg.path_progress(p) < 1.0, p + " victory is not yet won")
-	g.factions.change("rust", 200.0)
-	g.factions.change("concord", 200.0)
-	g.S.standing["vharr"] = -20.0
-	ok(is_equal_approx(eg.path_progress("diplomacy"), 1.0), "allied with both and the Vharr calmed completes diplomacy")
-	eg.check_victory()
-	ok(eg.won("diplomacy"), "diplomatic victory is won")
-	eg.check_victory()
-	ok(eg.state().victories.size() == 1, "a victory is only won once, and play continues")
-	for t in g.db.data.PLANS:
-		g.S.plans[t.key] = true
-	for k in g.combat.TECH:
-		g.combat.navy().tech[k] = true
-	if g.ftech != null:
-		for d in g.ftech.DEFS:
-			g.ftech.grant(str(d.key), "test")
-	eg.check_victory()
-	ok(eg.won("technology"), "technological victory with every tech")
+	ok(not eg.has_method("check_milestones") and not eg.has_method("check_victory"), "no milestones or victory paths: the late game is an open sandbox (v0.71)")
 	# war arc
 	var vp := 19
 	g.S.unlocked = 20
@@ -1742,7 +1663,7 @@ func test_endgame():
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(eg.won("diplomacy") and eg.reached("economy", 0) and eg.state().arc.get("done", false), "milestones, victories and the arc survive a save")
+	ok(eg.state().arc.get("done", false), "the arc survives a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
@@ -1924,11 +1845,8 @@ func test_offline():
 		w.units.append(g.fleet.new_unit(3, Vector2.ZERO))
 	var before: int = g.rocks.remaining(w)
 	var c0 := float(g.S.credits)
-	var rep: Dictionary = g.saver.offline(3600.0)
-	var ext := 0
-	for k in rep.extracted:
-		ext += int(rep.extracted[k])
-	ok(ext == 0 and g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
+	g.saver.offline(3600.0)
+	ok(g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
 	ok(g.saver.OFFLINE_CAP <= 2.0 * 3600.0, "offline progress stops after two hours (v0.47)")
@@ -2454,12 +2372,12 @@ func test_loops():
 	# colonies, and the colony goal once enough sectors are held
 	for pass_i in range(3):
 		for k in range(g.claims.sectors(0).size()):
-			if g.claims.owned_count(0) < g.colonies.COLONY_SECTORS:
+			if g.claims.owned_count(0) < 4:
 				g.claims.claim(0, k)
 	g.S.current = 0
-	ok(g.goals.candidates().has("colony:0"), "holding enough sectors puts a colony on the goal list")
+	ok(g.goals.candidates().has("colony:0"), "working a planet puts opening your station there on the goal list")
 	x0 = xp.call()
-	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1 and xp.call() > x0, "finishing the colony goal founds it and pays XP")
+	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1 and xp.call() > x0, "finishing the station goal opens it and pays XP")
 	# combat: kills and salvage
 	var cb = g.combat
 	var e: Dictionary = cb.spawn(0, "vharr", "corvette", Vector2(1500, 0))

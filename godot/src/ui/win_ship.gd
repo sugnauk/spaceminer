@@ -93,7 +93,7 @@ func build_shipyard():
 	if ui.sel_hull < 0 or (remote and not g.S.hull_owned.has(ui.sel_hull)):
 		ui.sel_hull = int(g.S.hull_id)
 	if remote:
-		ui.body.add_child(ui.guide_note("yard", "New hulls, paint and mods"))
+		ui.body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint and mods are done at any exchange.", 8, ui.C_CYAN, 420))
 	var cols := HBoxContainer.new()
 	ui.body.add_child(cols)
 	# hull list: grouped by class or maker, filtered to owned or one brand
@@ -178,7 +178,9 @@ func build_shipyard():
 	var price_t: String = ("Owned" if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR") + "  •  Insurance " + ("covered" if ins and owned2 else g.fmt(fee) + " CR (one-off)")
 	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
 	var acts := HBoxContainer.new()
-	if sel != int(g.S.hull_id):
+	if not owned2 and not g.purchases.hull_sold_here():
+		mid.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ".", 8, ui.C_CYAN, 320))
+	elif sel != int(g.S.hull_id):
 		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel)) + " CR"
 		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(g.hull_cost(sel), {}), g.industry.missing_text(g.hull_cost(sel), {})), "yard", not owned2, label))
 	if owned2 and not ins:

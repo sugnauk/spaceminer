@@ -29,9 +29,6 @@ func setup():
 		g.S.plans[str(tk.key)] = true
 	g.goals.state()
 	g.ship.compute()
-	# settle the milestones this state already earns, so no round is paid for them
-	if g.get("endgame"):
-		g.endgame.check_milestones()
 
 func xp_total() -> float:
 	var c: Dictionary = g.goals.state()
@@ -50,7 +47,6 @@ func snap() -> Dictionary:
 	var s := {
 		"credits": float(g.S.credits), "xp": xp_total(), "plans": float(g.plans.owned_count()),
 		"raw": stock_value(0, 32), "made": stock_value(32, 999),
-		"milestones": float(g.endgame.milestone_count()) if g.get("endgame") else 0.0,
 	}
 	for f in AIS:
 		s["rep_" + f] = g.factions.standing(f)
@@ -153,8 +149,6 @@ func loop_combat():
 	for x in g.S.worlds[wi].get("wrecks", []).duplicate():
 		if str(x.fac) != "you":
 			cb.salvage(wi, x)
-	if g.get("endgame"):
-		g.endgame.check_milestones()
 	print("  combat: battle over in %ds" % int(tt))
 	record("combat", b, 3.0)
 
@@ -262,7 +256,7 @@ func loop_plans():
 
 # ------------------------------------------------------------------ report
 
-const KEYS := ["credits", "xp", "plans", "raw", "made", "rep_vharr", "rep_rust", "rep_concord", "fgoods", "milestones"]
+const KEYS := ["credits", "xp", "plans", "raw", "made", "rep_vharr", "rep_rust", "rep_concord", "fgoods"]
 
 func report():
 	print("")

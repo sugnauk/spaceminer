@@ -6,7 +6,7 @@ extends CanvasLayer
 ## v0.28: the fallback MiniTracker is gone; the visor's objective tracker
 ## reads g.goals.tracker_lines() itself.
 ## Data and rules live in goals.gd. (The X-key 3x3 crafting grid was
-## retired in v0.28: its recipes are the Craft app's Refine tab.)
+## retired in v0.28: its recipes are Ship > Bench.)
 
 const Style = preload("res://src/ui/ui_style.gd")
 const Kit = preload("res://src/ui/hud_kit.gd")
@@ -96,8 +96,8 @@ func show_card(c: Dictionary):
 		k.body.add_theme_color_override("font_color", Style.CYAN)
 	k.body.visible = k.body.text != ""
 	if kind != "level":
-		k.add_button("OPEN CRAFT  " + g.controls.hotkey("win_craft"), func():
-			g.ui.open("refine")
+		k.add_button("OPEN CRAFT", func():
+			g.ui.open("craft_bench")
 			close_card(), true)
 	k.add_button("CONTINUE", func(): close_card())
 	root.add_child(card)

@@ -265,8 +265,6 @@ func _exchange_floors(n) -> Array:
 				"name": "Hangar lift" if to == -1 else "Lift to L%d %s" % [int(FL[to].lv), str(FL[to].name).capitalize()]})
 		for sx in fd.stairs:
 			pois.append({"p": Vector2((float(sx) + 1.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "stairs", "name": "Stairs to the mezzanine", "minor": true})
-		if f == 0:
-			pois.append({"p": Vector2(38.5 * T, o + 2.3 * T), "kind": "door", "name": "Ship sales hall"})
 		for bx in fd.get("bays", []):
 			pois.append({"p": Vector2((float(bx) + 3.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "service", "name": "Service bay", "minor": true})
 		out.append({"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), str(fd.name)], "label": "L%d %s" % [int(fd.lv), str(fd.name).capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),

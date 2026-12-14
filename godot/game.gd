@@ -390,7 +390,6 @@ func _ready():
 	pmark("audio")
 	S = new_state(true)
 	pmark("new state")
-	var report := {}
 	var loaded := false
 	# dev/profiling: --fresh (and --perf-scenes) start a new game and never
 	# read or write the save, so runs are repeatable
@@ -400,7 +399,7 @@ func _ready():
 		var elapsed := Time.get_unix_time_from_system() - float(S.get("time_saved", 0.0))
 		if elapsed > 60.0 and float(S.get("time_saved", 0.0)) > 0.0:
 			rebuild_all()
-			report = saver.offline(elapsed)
+			saver.offline(elapsed)
 	rebuild_all()
 	ship.compute()
 	pmark("load save + rebuild")
@@ -461,8 +460,6 @@ func _ready():
 	fit_window()
 	apply_settings()
 	var begin := func():
-		if not report.is_empty():
-			ui.show_offline(report)
 		var dev_flags: bool = not OS.get_cmdline_user_args().is_empty() and not "--title" in OS.get_cmdline_user_args()
 		if not smoke and not dev_flags:
 			guided.on_begin(loaded)
@@ -540,7 +537,6 @@ func _ready():
 			var cc: Dictionary = colonies.colony(cw)
 			cc.stage = 2 if "--hub" in args else 1
 			cc.template = args[i + 1]
-			cc.jobs = (colonies.DEFAULT_JOBS[args[i + 1]] as Array).duplicate()
 			cc.pop = 2000.0
 			cc.pop = 3000.0
 		if args[i] == "--battle":
@@ -832,8 +828,8 @@ func _ready():
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/core/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
-			# dev: simulate hours offline and show the report
-			ui.show_offline(saver.offline(float(args[i + 1]) * 3600.0))
+			# dev: simulate hours offline
+			saver.offline(float(args[i + 1]) * 3600.0)
 		if args[i] == "--settings-page" and i + 1 < args.size():
 			ui.settings_page = args[i + 1]
 		if args[i] == "--open" and i + 1 < args.size():
@@ -1050,6 +1046,9 @@ func fmod(k: String) -> float:
 	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
+	# v0.71: a Great station crowned with this megastructure counts too
+	if colonies != null and colonies.mega_station(k) >= 0:
+		return true
 	var m: Dictionary = S.mega.get(k, {})
 	return not m.is_empty() and int(m.stage) >= db.mega_by_key[k].stages.size()
 
@@ -1086,7 +1085,7 @@ func royalty_of(i: int) -> float:
 		return 0.0
 	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
 	var ring: Dictionary = S.mega.get("industrial_ring", {})
-	if not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring"):
+	if (not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring")) or colonies.crowned(i, "industrial_ring"):
 		r *= 3.0
 	return r
 
@@ -1369,7 +1368,6 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	combat.step_queue(dt)
 	combat.step_world(wi, dt, true)
 	colonies.step_all(dt)
-	colonies.step_expansion(wi, dt)
 	endgame.step(wi, dt, S.player)
 	industry.step_intake(wi, dt)
 	if dev_grinder > 0.0:

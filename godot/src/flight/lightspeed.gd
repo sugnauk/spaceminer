@@ -1,4 +1,7 @@
 extends RefCounted
+## v0.71: every lightspeed trip (these hops, planet to planet and system
+## jumps) shares one 2 minute recharge (universe.gd LIGHTSPEED_COOLDOWN).
+##
 ## Lightspeed hops (v0.68): the third travel tier inside a planet's space,
 ## after regular flight and cruise (ship.gd). Pick a far target (the key
 ## takes your waypoint, else the marker nearest your nose; the pilot console
@@ -186,6 +189,8 @@ func block(o: Dictionary) -> String:
 		return "docked"
 	if g.get("landing") != null and (g.landing.landed() or g.landing.busy()):
 		return "landing"
+	if g.universe.cooldown() > 0.0:
+		return "recharging (%ds)" % int(ceil(g.universe.cooldown()))
 	var d: float = g.S.player.distance_to(o.p)
 	if d < MIN_D:
 		return "too close (%d km minimum)" % int(MIN_D / 1000.0)
@@ -271,6 +276,7 @@ func _depart():
 	from = p
 	var d := from.distance_to(to)
 	g.universe.st().drive = maxf(0.0, g.universe.drive() - cost(d))
+	g.universe.start_cooldown()
 	dur = hop_time(d)
 	t = 0.0
 	stop_at = 1.0

@@ -3,7 +3,7 @@ extends RefCounted
 ## before, or lived as part of another one. Everything else the hub shows is
 ## today's builders, hosted as they are (see ui.build_page).
 ##   Home: overview, log            Map: local (the radar, full size)
-##   Inventory: deliveries, warehouses
+##   Inventory: what you carry, ship storage and the hold
 ##   Ship: insurance                Corp: base, crew & hire
 ##   Standing: law                  Market: ships
 ##   Craft: recipes, refine, bench (the goal tree is ui_craft.gd)
@@ -28,16 +28,12 @@ func build(page: String, body: VBoxContainer):
 		"local": build_local(body)
 		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
 		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
-		"deliveries": build_deliveries(body)
-		"warehouse": build_warehouse(body)
 		"insurance": build_insurance(body)
 		"base": build_base(body)
 		"crew": build_crew(body)
 		"law": build_law(body)
 		"ships": build_ships(body)
 		"craft": build_recipes(body)
-		"refine": build_refine(body)
-		"craft_goals": g.goals_ui.build(body)
 		"craft_bench": build_bench(body)
 		_:
 			body.add_child(ui.lbl("Nothing here yet.", 8, Style.DIM))
@@ -99,9 +95,6 @@ func build_home(body: VBoxContainer):
 	var n: int = g.contracts_app.active_count()
 	body.add_child(ui.hbox([ui.lbl("%d active job%s" % [n, "" if n == 1 else "s"] if any or n > 0 else "Nothing tracked. Pin jobs in Contracts.", 8, Style.DIM),
 		ui.btn("Contracts  " + g.controls.hotkey("win_contracts"), func(): ui.open("c_active" if n > 0 else "c_all"), false, "", 8)]))
-	var rep: Dictionary = g.saver.offline_report if g.saver != null else {}
-	if not rep.is_empty():
-		body.add_child(_left(ui.btn("While you were away: show the report", func(): ui.show_offline(rep), false, "", 8)))
 	# quick links: every app, as big touch-friendly tiles
 	body.add_child(ui.header("Apps"))
 	var grid := GridContainer.new()
@@ -146,7 +139,7 @@ func build_local(body: VBoxContainer):
 	info.custom_minimum_size.x = 260
 	var wi := int(g.S.current)
 	info.add_child(Kit.text(ui, "title", str(g.db.planets[wi].name).to_upper(), Color.WHITE))
-	info.add_child(ui.lbl(str(g.db.systems[g.db.system_of(wi)].name) + "  ·  %d%% cleared" % int(g.rocks.clearance(wi) * 100.0), 8, Style.DIM))
+	info.add_child(ui.lbl(str(g.db.systems[g.db.system_of(wi)].name), 8, Style.DIM))
 	info.add_child(ui.wrap_lbl("Click the map to set a waypoint: autopilot flies you there. Coloured dots are your vehicles by role.", 8, Style.TEXT, 250))
 	info.add_child(ui.btn("Logistics overlay: %s  %s" % ["on" if g.overlay else "off", g.controls.hotkey("overlay")], func(): g.overlay = not g.overlay, false, "Industry routes over the belt", 8))
 	var tr: Dictionary = g.marks.tracked() if g.get("marks") != null else {}
@@ -155,47 +148,6 @@ func build_local(body: VBoxContainer):
 		info.add_child(ui.wrap_lbl("%s\n%s" % [str(tr.title), g.marks.where_text(tr)], 8, Style.TEXT, 250))
 	info.add_child(ui.btn("Galaxy and system map", func(): ui.open("galaxy"), false, "", 8))
 	body.add_child(ui.hbox([mm, info]))
-
-# ------------------------------------------------------------- inventory
-
-func build_deliveries(body: VBoxContainer):
-	var hm = g.get("home")
-	if hm == null:
-		return
-	body.add_child(ui.wrap_lbl("Shops can send what you buy to your base: press " + g.controls.prompt("deliver") + " at a display to switch delivery on. Guns and armour land in the armoury, everything else in storage.", 8, Style.DIM, _w()))
-	body.add_child(_left(ui.btn("Deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF"), func(): hm.toggle_deliver(), false, "", 8)))
-	body.add_child(ui.header("On their way"))
-	var os: Array = hm.orders()
-	if os.is_empty():
-		body.add_child(ui.lbl("Nothing on its way.", 8, Style.DIM))
-	for o in os:
-		var oo: Dictionary = o
-		var l: Label = ui.lbl("", 8, Style.TEXT)
-		ui.add_live(l, func(): return "%s  ·  lands in %s" % [str(oo.name), hm.eta_text(float(oo.eta))])
-		l.text = "%s  ·  lands in %s" % [str(oo.name), hm.eta_text(float(oo.eta))]
-		body.add_child(l)
-	body.add_child(ui.lbl("Delivered so far: %d" % int(hm.st().delivered), 8, Style.DIM))
-
-func build_warehouse(body: VBoxContainer):
-	var m = g.get("merchant")
-	if m == null:
-		return
-	body.add_child(ui.wrap_lbl("Trade goods you stored at station warehouses. Load them back aboard when you're docked there (Market > Commodities buys and sells).", 8, Style.DIM, _w()))
-	var here: int = m.here_si()
-	var any := false
-	for si in range(g.db.systems.size()):
-		var wh: Dictionary = m.warehouse(si)
-		if wh.is_empty():
-			continue
-		any = true
-		body.add_child(ui.header("%s  %d/%d" % [g.universe.station_name(si), m.stored(si), m.WAREHOUSE]))
-		for k in wh:
-			var kk = k
-			var n := int(wh[k])
-			body.add_child(ui.hbox([ui.lbl("%s  x%d" % [str(m.GOODS[kk].name), n], 8, Style.TEXT),
-				ui.btn("Load", func(): m.take_goods(kk, n), not (m.docked() and si == here), "Dock at this station to load", 8)]))
-	if not any:
-		body.add_child(ui.lbl("Nothing stored. Dock at a station and use Store on the trade terminal.", 8, Style.DIM))
 
 # ------------------------------------------------------------------ ship
 
@@ -249,8 +201,7 @@ func build_base(body: VBoxContainer):
 			l.add_theme_stylebox_override("normal", Style.chip(Style.CYAN))
 			f.add_child(l)
 		body.add_child(f)
-	body.add_child(ui.wrap_lbl("Build and theme rooms at the planner terminal in your base's command hub. Deliveries and storage are in the Inventory app.", 8, Style.DIM, _w()))
-	body.add_child(_left(ui.btn("Deliveries", func(): ui.open("deliveries"), false, "", 8)))
+	body.add_child(ui.wrap_lbl("Build and theme rooms at the planner terminal in your base's command hub. The armoury holds guns and armour; ship storage holds spare ship parts.", 8, Style.DIM, _w()))
 
 ## Everyone working for you: bots, hired crew, wingmen, haulers, your
 ## parked vehicles and a rented hull, with their timers.
@@ -300,7 +251,7 @@ func build_crew(body: VBoxContainer):
 		l.text = "%s  ·  %s left" % [nm, _hm(rent.time_left())]
 		body.add_child(l)
 	else:
-		body.add_child(ui.lbl("No rental. Ships can be rented at any Sales Hall.", 8, Style.DIM))
+		body.add_child(ui.lbl("No rental.", 8, Style.DIM))
 
 func _hm(t: float) -> String:
 	t = maxf(0.0, t)
@@ -351,11 +302,7 @@ func build_law(body: VBoxContainer):
 ## Every hull on sale, by maker, with a route to the Sales Hall. Buying,
 ## renting and insuring happen there in person (proposal decision 2).
 func build_ships(body: VBoxContainer):
-	body.add_child(ui.wrap_lbl("Every hull on the market. Ships are bought, rented and insured in person at the Sales Hall (through Concord Yards on any exchange concourse). Your own hulls are in Ship > Hangar.", 8, Style.DIM, _w()))
-	if g.exchange != null:
-		var rb: Button = ui.btn("Route to the Sales Hall", func(): g.exchange.route_to("yard"); ui.close(), g.exchange.can_buy(), "", 8)
-		rb.add_theme_color_override("font_color", Style.CYAN)
-		body.add_child(_left(rb))
+	body.add_child(ui.wrap_lbl("Every hull on the market. Ships are bought and insured in person in capital cities: land at the city and visit its maker showroom. Your own hulls are in Ship > Hangar.", 8, Style.DIM, _w()))
 	var by := {}
 	var order: Array = []
 	for i in range(g.db.data.HULLS.size()):
@@ -411,12 +358,13 @@ func _job_text() -> String:
 		return "bench idle"
 	return "working: %s, %s left" % [str(j.name), g.crafting.time_text(float(j.left))]
 
-## Refine: the corporation's recipes (refined goods and craftable gear from
-## stock). These used to be the 3x3 grid on X; they need no bench, since
-## they draw on corporate stock like a plant order.
-func build_refine(body: VBoxContainer):
+## Ship gear made from your corporation's stock (v0.71: part of the Bench
+## page; the separate Refine tab is gone, and parts are made by your plants
+## on Auto in Corp > Industry).
+func build_stock_gear(body: VBoxContainer):
 	var go = g.goals
-	body.add_child(ui.wrap_lbl("Refine stock into parts and craft gear from your corporation's stock. Plants on Auto can make these in bulk too (Corp > Industry).", 8, Style.DIM, _w()))
+	body.add_child(ui.header("Ship gear from stock"))
+	body.add_child(ui.wrap_lbl("Gear made from your corporation's stock. Its parts come from your plants on Auto (Corp > Industry).", 8, Style.DIM, _w()))
 	var tabs := HBoxContainer.new()
 	for t in range(6):
 		var tt := t
@@ -428,6 +376,8 @@ func build_refine(body: VBoxContainer):
 	var rows: Array = []
 	var hidden := 0
 	for c in go.craft_list():
+		if not c.has("eq"):
+			continue
 		if refine_tier != 0 and go.craft_tier(c) != refine_tier:
 			continue
 		if not go.craft_known(c):
@@ -450,9 +400,7 @@ func build_refine(body: VBoxContainer):
 		need.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var row: HBoxContainer = ui.hbox([name_l, need])
 		row.add_child(ui.btn("Craft", func(): go.craft(key, 1), not can, "", 8))
-		if not c.has("eq"):
-			row.add_child(ui.btn("×5", func(): go.craft(key, 5), not go.can_craft(c, 5), "", 8))
-		elif lock == "" and not can:
+		if lock == "" and not can:
 			row.add_child(ui.btn("Track", func(): go.set_goal("gear:" + key, true), false, "Show it in the tracker; plants on Auto make the parts", 8))
 		body.add_child(row)
 	if hidden > 0:
@@ -471,6 +419,7 @@ func build_bench(body: VBoxContainer):
 		body.add_child(ui.lbl("·  %s  ·  %s" % [str(bp.get("name", j.get("key", ""))), cr.time_text(float(j.get("left", 0.0)))], 8, Style.TEXT))
 	if q.is_empty():
 		body.add_child(ui.lbl("Nothing queued (up to %d jobs)." % cr.MAX_QUEUE, 8, Style.DIM))
+	build_stock_gear(body)
 	body.add_child(ui.header("Where to craft"))
 	for ctx in cr.CTX_NAMES:
 		var tabs: Array = []

@@ -25,6 +25,10 @@ const DRIVE_LIGHTSPEED := 6.0      # per trip to another planet in the system
 const DRIVE_JUMP := 22.0           # per lane crossed to another system
 const DRIVE_PRICE := 4.0           # credits per unit at a station
 const SITE_RANGE := 260.0          # how close counts as "at" a site
+## v0.71: Lightspeed is any near-instant trip (a hop inside a planet's
+## space, to another planet, or a jump to another system), and every kind
+## shares one recharge.
+const LIGHTSPEED_COOLDOWN := 120.0
 
 ## Orbital site kinds. weight: per security level [core, frontier, outer].
 ## fac: who holds it ("bandits" = Rustbanner gangs, "vharr", "concord",
@@ -283,10 +287,23 @@ func drive_cost(to_wi: int) -> float:
 	var hops: int = g.galaxy.hops(here, there)
 	return DRIVE_JUMP * float(maxi(1, hops))
 
+## Seconds until the lightspeed drive has recharged (0 = ready).
+func cooldown() -> float:
+	return maxf(0.0, float(st().get("ls_ready", 0.0)) - float(g.S.play_time))
+
+func start_cooldown():
+	st().ls_ready = float(g.S.play_time) + LIGHTSPEED_COOLDOWN
+
+func cooldown_text() -> String:
+	var s := int(ceil(cooldown()))
+	return "Lightspeed recharging (%d:%02d)" % [s / 60, s % 60]
+
 ## Why a trip cannot start ("" when it can).
 func travel_lock(to_wi: int) -> String:
 	if to_wi == int(g.S.current):
 		return "You are here"
+	if cooldown() > 0.0:
+		return cooldown_text()
 	if g.get("law") != null and g.law.in_prison():
 		return "You are serving time in Gravelock"
 	if g.get("pilot") != null and g.pilot.claim_pending():
@@ -313,6 +330,7 @@ func go(to_wi: int) -> bool:
 	var started: bool = g.scenes.jump(to_wi) if g.scenes != null else g.travel(to_wi)
 	if started:
 		burn(to_wi)
+		start_cooldown()
 		if g.bus:
 			g.bus.emit_event("location_entered", {"wi": to_wi, "site": "", "how": "lightspeed" if same else "jump"})
 	return started

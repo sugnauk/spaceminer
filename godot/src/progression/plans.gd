@@ -117,8 +117,6 @@ func grant(key: String, how := "bought"):
 		g.ship.compute()
 	if g.industry != null:
 		g.industry.refresh_needed()
-	if owned_count() >= 12 and g.progress != null:
-		g.progress.unlock_achievement("research20")
 
 ## A unique blueprint turned up: grant the plan it carries.
 func found_unique(ukey: String):
@@ -127,7 +125,7 @@ func found_unique(ukey: String):
 			grant(str(p.key), "found")
 
 func kind_name(key: String) -> String:
-	return {"schematic": "Schematic", "retrofit": "Retrofit", "charter": "Charter"}.get(str(def(key).get("kind", "")), "Plan")
+	return {"schematic": "Blueprint", "retrofit": "Retrofit", "charter": "Charter"}.get(str(def(key).get("kind", "")), "Plan")
 
 # ------------------------------------------------------------- old saves
 

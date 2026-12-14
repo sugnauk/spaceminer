@@ -12,10 +12,7 @@ extends RefCounted
 ##   bottom        prompt line (left), cargo/fuel strip (centre),
 ##                 weapon block (right)
 ##
-## Settings > Display > Flight HUD switches the gauges for the compact corner
-## card (g.settings.hud_style "visor" / "card"). The old command bar is kept
-## behind one switch, ui.show_command_bar / set_command_bar(), so the
-## Wristlink hub can retire it. Prison and the black market are cards and a
+## Prison and the black market are cards and a
 ## comms panel (comms key), not boxes inside the HUD.
 ##
 ## Frame time (web build): text refreshes at 10 Hz (ui.HUD_STEP) and only
@@ -65,9 +62,11 @@ func hud_card() -> PanelContainer:
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return pc
 
-## "visor" (gauges round the ship) or "card" (compact corner card).
+## The flight HUD layout: always the visor gauges round the ship (v0.71
+## removed the compact corner-card option; touch still shows the card for
+## credits).
 func hud_style() -> String:
-	return "card" if str(g.settings.get("hud_style", "visor")) == "card" else "visor"
+	return "visor"
 
 func build_hud():
 	ui.left_col = VBoxContainer.new()
@@ -236,11 +235,6 @@ func _build_top():
 	ui.title_sub = ui.lbl("", 8, ui.C_DIM)
 	ui.title_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(ui.title_sub)
-	ui.clear_bar = ui.bar(180, 4, ui.C_CYAN)
-	var cc := CenterContainer.new()
-	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cc.add_child(ui.clear_bar)
-	top.add_child(cc)
 	crime = Kit.CrimeChip.new(ui)
 	var cc2 := CenterContainer.new()
 	cc2.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -315,11 +309,6 @@ func _build_right():
 		card.hide()
 		ui.alerts.add_child(card)
 		ui.alert_cards.append([card, hz, al])
-
-## Whether the command bar shows (desktop only; touch has its own buttons).
-## v0.28: retired; every screen is an app in the Wristlink hub.
-func command_bar_on() -> bool:
-	return false
 
 ## Prompt line (bottom-left), cargo/fuel strip (bottom-centre) and the
 ## weapon block (bottom-right).
@@ -440,48 +429,12 @@ func _centre(c: Control, dy: float):
 	c.grow_vertical = Control.GROW_DIRECTION_BOTH
 	c.position.y += dy
 
-## Show or hide the old command bar. The Wristlink hub calls
-## ui.set_command_bar(false) once it replaces it.
-func set_command_bar(on: bool):
-	ui.show_command_bar = on
-	if ui.cmd_bar != null:
-		ui.cmd_bar.visible = command_bar_on()
-	place_bottom()
-
-## The cargo strip sits above the command bar while that bar is shown.
+## The cargo strip sits just above the bottom edge.
 func place_bottom():
 	if strip == null:
 		return
-	var lift: float = 0.0
-	if ui.cmd_bar != null and ui.cmd_bar.visible:
-		lift = ui.cmd_bar.size.y + 8.0
-	strip.offset_bottom = -10.0 - lift
+	strip.offset_bottom = -10.0
 	strip.offset_top = strip.offset_bottom
-
-## Command bar button: glowing hub icon over the hub name, key hint in the corner.
-func hub_button(id: String, text: String, key: String, cb: Callable) -> Button:
-	var b := ui.btn(text.to_upper(), cb, false, text + "  [" + key + "]", 8)
-	b.icon = ui.Style.icon(id, ui.C_ACC, 2)
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	b.custom_minimum_size = Vector2(74 if id != "menu" else 58, 50)
-	b.add_theme_font_override("font", ui.ui_caps)
-	b.add_theme_font_size_override("font_size", ui.fs(8) - 3)
-	var k := ui.lbl(key, 8, Color("#bff6ff"))
-	k.add_theme_font_size_override("font_size", ui.fs(8) - 4)
-	k.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	k.position = Vector2(-4 - 8.0 * key.length(), 1)
-	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(k)
-	b.set_meta("key_lbl", k)
-	b.set_meta("key_tip", text)
-	if HUB_ACTIONS.has(id):
-		b.set_meta("action", HUB_ACTIONS[id])
-	return b
-
-## The action each command bar button's key chip shows (controls.gd).
-const HUB_ACTIONS := {"ship": "win_upgrades", "fleet": "win_fleet", "industry": "win_industry", "research": "win_research",
-	"factions": "win_factions", "galaxy": "win_galaxy", "exchange": "win_market", "records": "win_codex", "menu": "menu"}
 
 ## Key chips follow the bindings and the device in use: keyboard keys, or on
 ## a pad only the buttons it has.
@@ -565,7 +518,7 @@ func update_alerts():
 			c[0].hide()
 
 ## Objectives: the tutorial step first, then an active job, goal chains,
-## other jobs and the galaxy share. Up to three rows.
+## other jobs. Up to three rows.
 func update_tracker():
 	var rows: Array = []        # [colour, text, value, sub]
 	var gs = g.get("guided")
@@ -610,9 +563,6 @@ func update_tracker():
 		if pinned.has(str(o.get("text", "Job"))):
 			continue
 		rows.append([ui.C_GOLD, str(o.get("text", "Job")), g.jobs.where_text(o), ""])
-	var eg = g.get("endgame")
-	if eg != null and rows.size() < 3:
-		rows.append([ui.C_CYAN, "Galaxy share", "%.1f%%" % (eg.galaxy_share() * 100.0), ""])
 	for i in range(obj_rows.size()):
 		var r: Array = obj_rows[i]
 		var on: bool = i < rows.size()
@@ -795,9 +745,7 @@ func refresh_hud():
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
 	_put(ui.title, p.name.to_upper())
-	_put(ui.title_sub, g.db.systems[int(p.system)].name + "  •  " + str(env.get("label", "")) + "  •  belt " + str(int(g.rocks.clearance(wi) * 100.0)) + "% cleared")
-	ui.clear_bar.value = g.rocks.clearance(wi)
-	ui.clear_bar.queue_redraw()
+	_put(ui.title_sub, g.db.systems[int(p.system)].name + "  •  " + str(env.get("label", "")))
 	ui.update_alerts()
 	ui.update_tracker()
 	_weapon_block()
@@ -853,7 +801,7 @@ func _prompt_line():
 	items.append([key(wl), "Wristlink", func():
 		if g.get("wristlink") != null:
 			g.wristlink.toggle()])
-	items.append([key(["win_map", "win_galaxy"]), "Map", func(): ui.toggle("win_map")])
+	items.append([key(["win_map"]), "Map", func(): ui.toggle("win_map")])
 	items.append([key(["command_wheel", "quick_menu"]), "Pilot console", func(): g.controls.open_quick()])
 	var ct := comms_target()
 	if ct != "":
@@ -1056,7 +1004,7 @@ func _dist(d: float) -> String:
 
 # ------------------------------------------------------------- layouts
 
-## Visor gauges or the compact corner card (Settings > Display > Flight HUD).
+## Visor gauges round the ship; the corner card shows only on touch.
 func apply_style():
 	style_now = hud_style()
 	var visor: bool = style_now == "visor"
@@ -1077,8 +1025,6 @@ func apply_touch():
 	ui.root.theme = ui.theme_res
 	ui.portrait.theme = ui.theme_res
 	ui.touch_ctrl.visible = t
-	if ui.cmd_bar != null:
-		ui.cmd_bar.visible = command_bar_on()
 	ui.alerts.visible = not t
 	radar_lbl.visible = not t
 	weapon.visible = not t

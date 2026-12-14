@@ -47,7 +47,6 @@ const ORDER := ["food", "water", "meds", "parts", "coolant", "plating", "textile
 const STOCK := 400.0              # a producer's full stock
 const RECOVER := 900.0            # seconds for prices to settle back
 const STALE := 1800.0
-const WAREHOUSE := 500
 const INSURE_RATE := 0.06
 const INSURE_REFUND := 0.8
 const OFFERS := 4
@@ -92,7 +91,7 @@ func connect_bus():
 
 func store_default() -> Dictionary:
 	return {"hold": {}, "paid": {}, "markets": {}, "seen": {}, "events": {}, "offers": {}, "jobs": [],
-		"warehouses": {}, "insured": 0.0, "next_id": 1, "profit": 0.0, "delivered": 0, "event_t": 120.0}
+		"insured": 0.0, "next_id": 1, "profit": 0.0, "delivered": 0, "event_t": 120.0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -307,48 +306,6 @@ func insure() -> bool:
 	st().insured = v
 	g.notify("Cargo insured for %s CR" % g.fmt(v), Color("#8fe07a"))
 	return true
-
-# --------------------------------------------------------------- warehouses
-
-func warehouse(si: int) -> Dictionary:
-	var w: Dictionary = st().warehouses
-	if not w.has(str(si)):
-		w[str(si)] = {}
-	return w[str(si)]
-
-func stored(si: int) -> int:
-	var n := 0
-	var w := warehouse(si)
-	for k in w:
-		n += int(w[k])
-	return n
-
-func store_goods(k: String, n: int) -> int:
-	if not docked():
-		return 0
-	var si := here_si()
-	n = mini(mini(n, int(st().hold.get(k, 0))), WAREHOUSE - stored(si))
-	if n <= 0:
-		return 0
-	var w := warehouse(si)
-	w[k] = int(w.get(k, 0)) + n
-	st().hold[k] = int(st().hold[k]) - n
-	if int(st().hold[k]) <= 0:
-		st().hold.erase(k)
-	return n
-
-func take_goods(k: String, n: int) -> int:
-	if not docked():
-		return 0
-	var w := warehouse(here_si())
-	n = mini(mini(n, int(w.get(k, 0))), room())
-	if n <= 0:
-		return 0
-	w[k] = int(w[k]) - n
-	if int(w[k]) <= 0:
-		w.erase(k)
-	st().hold[k] = int(st().hold.get(k, 0)) + n
-	return n
 
 # ---------------------------------------------------------------- contracts
 

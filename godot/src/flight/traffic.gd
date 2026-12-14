@@ -200,6 +200,18 @@ func build():
 		st["cap"] = capacity(st)
 		stations.append(st)
 		st_by_wi[wi] = st
+	# v0.71: your own stations see their own traffic; a lawless free port
+	# draws smugglers instead of patrols (colonies.gd)
+	var co = g.get("colonies")
+	if co != null:
+		for wi in range(mini(g.db.planets.size(), g.S.worlds.size())):
+			if st_by_wi.has(wi) or co.stage(wi) < 1:
+				continue
+			var si2: int = g.db.system_of(wi)
+			var own := {"wi": wi, "si": si2, "kind": "outer" if co.lawless(wi) else "frontier", "cul": culture_of(si2),
+				"main": false, "own": true, "cap": 2 + 2 * co.stage(wi)}
+			stations.append(own)
+			st_by_wi[wi] = own
 	for st in stations:
 		spawn_fleet(st)
 
@@ -454,6 +466,8 @@ func lane_hops(a: int, b: int) -> int:
 	return found
 
 func station_label(wi: int) -> String:
+	if bool(st_by_wi.get(wi, {}).get("own", false)):
+		return "your %s station" % str(g.db.planets[wi].get("name", ""))
 	if g.get("universe") != null and g.universe.has_station(wi):
 		return str(g.universe.station_name(g.db.system_of(wi)))
 	return str(g.db.planets[wi].get("name", "the")) + " Exchange"

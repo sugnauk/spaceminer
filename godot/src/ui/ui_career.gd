@@ -1,6 +1,6 @@
 extends RefCounted
 ## Career windows for the rework: the Trade terminal (commodities, cargo
-## contracts, warehouse, price data) and the Pilot record (combat loadout,
+## contracts, price data) and the Pilot record (combat loadout,
 ## law, contraband, plots, salvage and exploration). Built with ui.gd's
 ## helpers; the data lives in merchant.gd, pilot.gd, law.gd and friends.
 
@@ -45,20 +45,12 @@ func build_trade(body: VBoxContainer):
 			row.add_child(ui.btn("Fill", func(): m.buy(k, m.room()), not at or m.room() <= 0, "", 8))
 		if sp > 0.0 and have > 0:
 			row.add_child(ui.btn("Sell all", func(): m.sell(k, have), not at, "", 8))
-		if at and have > 0:
-			row.add_child(ui.btn("Store", func(): m.store_goods(k, have), false, "Put it in this station's warehouse", 8))
 		body.add_child(row)
 	var hv: float = m.hold_value()
 	if hv > 0.0:
 		var ins: float = float(m.st().insured)
 		body.add_child(ui.hbox([ui.lbl("Cargo value %s CR%s" % [g.fmt(hv), ("  //  insured for %s" % g.fmt(ins)) if ins > 0.0 else ""], 8, ui.C_TEXT),
 			ui.btn("Insure cargo: %s CR" % g.fmt(roundf(hv * m.INSURE_RATE)), func(): m.insure(), ins >= hv, "Pays out 80% of the value if your ship is destroyed", 8)]))
-	# warehouse
-	var wh: Dictionary = m.warehouse(si)
-	if not wh.is_empty():
-		body.add_child(ui.header("Warehouse  %d/%d" % [m.stored(si), m.WAREHOUSE]))
-		for k in wh:
-			body.add_child(ui.hbox([ui.lbl("%s  x%d" % [str(m.GOODS[k].name), int(wh[k])], 8, ui.C_TEXT), ui.btn("Load", func(): m.take_goods(k, int(wh[k])), not at, "", 8)]))
 	# contracts
 	body.add_child(ui.header("Cargo contracts"))
 	for j in m.st().jobs:

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
 
 func run_all():
 	for s in suites():
@@ -189,6 +189,9 @@ func test_drive():
 	u.st().drive = 50.0
 	ok(u.go(other) and int(g.S.current) == other, "travelling by lightspeed arrives")
 	ok(is_equal_approx(u.drive(), 50.0 - c), "the trip burns drive fuel")
+	ok(u.cooldown() > 0.0 and u.travel_lock(0).begins_with("Lightspeed recharging"), "lightspeed recharges for two minutes after a trip")
+	g.S.play_time = float(g.S.play_time) + u.LIGHTSPEED_COOLDOWN + 1.0
+	ok(u.cooldown() == 0.0 and u.travel_lock(0) == "", "and is ready again after the recharge")
 
 # ---------------------------------------------------------- piloted combat
 
@@ -632,10 +635,7 @@ func test_merchant():
 	g.S.play_time = float(g.S.play_time) + m.STALE + 10.0
 	ok(m.known(0).stale, "old price data is marked stale")
 	m.observe(0)
-	# warehouse
-	m.st().hold = {k: 10}
-	ok(m.store_goods(k, 10) == 10 and m.stored(0) == 10 and not m.st().hold.has(k), "goods can be left in a station warehouse")
-	ok(m.take_goods(k, 4) == 4 and int(m.st().hold[k]) == 4, "and loaded again")
+	m.st().hold = {k: 4}
 	# insurance
 	ok(m.insure() and float(m.st().insured) > 0.0, "cargo can be insured")
 	var cr2 := float(g.S.credits)
@@ -2570,16 +2570,11 @@ func test_station_floors():
 		for l in room.lifts:
 			if int(l.fl) == f:
 				goals.append(["lift " + str(l.label), room.lift_front(l)])
-		if f == 0:
-			goals.append(["sales hall", room.gate_point()])
-		for a in room.arcades:
-			if int(a.fl) == f:
-				goals.append(["arcade", a.p])
 		for gl in goals:
 			if not _reached(seen, gl[1]):
 				all_ok = false
 				missing += " %s(%d)" % [gl[0], f]
-	ok(all_ok, "every shop, lift and the sales hall doors can be walked to" + missing)
+	ok(all_ok, "every shop and lift can be walked to" + missing)
 	# riding the lifts
 	ok(room.ride(1) and room.fl == 1 and room.floor_of(room.player.p) == 1 and room.player.p.distance_to(room.lift_front(room.lift_to(1, 0))) < 1.0, "a lift takes you to another floor, out of the lift back")
 	ok(room.ride(3) and room.fl == 3 and room.baked_floor == 3, "the new floor is baked when you arrive")
@@ -2590,9 +2585,8 @@ func test_station_floors():
 	ok(room.fl == 0, "and it rides back to the concourse")
 	room.player.p = room.gate_point()
 	room.update_near()
-	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "the sales hall doors are on the concourse")
-	if not g.has_method("sales_hall_enter"):
-		ok(not room.showroom(), "until the sales hall opens its doors only show a note")
+	ok(not (room.near is Dictionary and int(room.near.get("to", 0)) == -2), "no sales hall doors on a station: ships are sold in capital cities")
+	ok(not g.purchases.hull_sold_here() and not room.items.buy({"kind": "hull", "key": 1}) and not g.S.hull_owned.has(1), "the concourse yard shows hulls but does not sell them")
 	# shops and the crowd keep to their own floor
 	var keepers_ok := true
 	for k in room.keepers:
@@ -2947,7 +2941,7 @@ func test_home_base():
 	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
 	g.stores.migrate(old, 9)
 	var oh: Dictionary = old.base.home
-	ok(oh.cells.size() == hm.STARTER.size() and str(oh.theme) == "steel" and (oh.orders as Array).is_empty(), "an older save gains the starter base, no deliveries")
+	ok(oh.cells.size() == hm.STARTER.size() and str(oh.theme) == "steel", "an older save gains the starter base")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}], "theme": "plaid", "guns": "oops"}}
 	hm.ensure(bad)
 	ok(bad.home.cells.size() == hm.STARTER.size() and str(bad.home.theme) == "steel" and bad.home.guns is Array, "a damaged base section is repaired")
@@ -3189,86 +3183,6 @@ func test_base_custom():
 	ok(nr != null and nr.has_method("room_at") and nr.rooms.size() == before + 1, "the base rebuilds round the new module")
 	leave_home_base()
 
-## #89: buying at a station for delivery to your base.
-func test_delivery():
-	var hm = g.home
-	g.S.credits = 100000.0
-	var bw: int = g.base.base_wi()
-	ok(hm.delivery_time(bw) == hm.DELIVER_BASE, "a delivery from your own system's exchange takes %d s" % int(hm.DELIVER_BASE))
-	var far := -1
-	for i in range(g.db.planets.size()):
-		if g.db.system_of(i) != g.db.system_of(bw) and g.galaxy.hops(g.db.system_of(i), g.db.system_of(bw)) >= 2:
-			far = i
-			break
-	var near := -1
-	for i in range(g.db.planets.size()):
-		if g.db.system_of(i) != g.db.system_of(bw) and g.galaxy.hops(g.db.system_of(i), g.db.system_of(bw)) == 1:
-			near = i
-			break
-	ok(far >= 0 and near >= 0 and hm.delivery_time(far) > hm.delivery_time(near) and hm.delivery_time(near) > hm.delivery_time(bw), "deliveries take longer from further away")
-	# armour: paid now, owned when it lands
-	var cr := float(g.S.credits)
-	ok(not g.personal.owns("torso", "medium"), "no marine plate yet")
-	ok(hm.order_shop({"name": "Marine plate", "price": 3200.0}, {"kind": "torso", "key": "medium"}), "order armour to the base")
-	ok(float(g.S.credits) == cr - 3200.0 and hm.orders().size() == 1 and not g.personal.owns("torso", "medium"), "paid now, still on its way")
-	hm.step(hm.DELIVER_BASE * 0.5)
-	ok(hm.orders().size() == 1, "not there yet halfway")
-	g.ui.note_items.clear()
-	hm.step(hm.DELIVER_BASE)
-	ok(hm.orders().is_empty() and g.personal.owns("torso", "medium") and g.gear.stored_armour().has("medium"), "it lands and stands in the armoury")
-	var noted := false
-	for n in g.ui.note_items:
-		if str(n[0].get_meta("text", "")).contains("landed"):
-			noted = true
-	ok(noted, "a notice tells you it landed")
-	# a gun hangs on the armoury wall; a full armoury sends it to your locker
-	hm.order_item("gun", "smg", "Hornet SMG", 1400.0)
-	hm.step(999.0)
-	ok(hm.guns().any(func(gd): return str(gd.key) == "smg"), "a delivered gun hangs in the armoury")
-	for c in hm.cells_of("armoury"):
-		hm.cells().erase(c)
-	var carried: int = g.personal.st().guns.size()
-	hm.order_item("gun", "shotgun", "Breacher", 2400.0)
-	hm.step(999.0)
-	ok(g.personal.st().guns.size() == carried + 1, "with no armoury room it goes to your locker")
-	# ship equipment goes into storage, ready to fit at the workshop
-	var slot := "engine"
-	var items = preload("res://src/stations/shop_items.gd").new(g)
-	var gi: int = items.gear_index(slot)
-	if gi >= 0 and not (g.S.owned[slot] as Array).has(gi):
-		ok(hm.order_shop({"name": "Engine", "price": 500.0}, {"kind": "equipment", "key": slot}), "order ship equipment")
-		hm.step(999.0)
-		ok((g.S.owned[slot] as Array).has(gi) and hm.stored_equipment().any(func(e): return str(e.slot) == slot and int(e.i) == gi), "it waits in storage, owned")
-	# anything else (decor, from the decor shop) goes into storage
-	ok(hm.order_item("decor", "vx_int_plant", "Potted fern", 120.0), "other systems can order to the base")
-	hm.step(999.0)
-	ok(hm.items().any(func(it): return str(it.name) == "Potted fern"), "and it lands in storage")
-	ok(not hm.order_item("decor", "x", "Too dear", 1e12), "no credits, no order")
-	# at a shop: B switches delivery on, E then orders instead of buying
-	ok(hm.deliverable({"kind": "helmet"}) and not hm.deliverable({"kind": "hull"}), "armour, guns and equipment can be delivered, hulls can't")
-	var ex = g.exchange
-	g.travel(0)
-	ex.dock()
-	ex.to_concourse()
-	var room = ex.node
-	var disp: Dictionary = {}
-	for d in room.displays:
-		if str(d.item.kind) == "helmet" and not g.personal.owns("helmet", str(d.item.key)):
-			disp = d
-			break
-	hm.st().deliver = true
-	room.near = disp
-	var n0: int = hm.orders().size()
-	room.interact()
-	ok(not disp.is_empty() and hm.orders().size() == n0 + 1 and not g.personal.owns("helmet", str(disp.item.key)), "with delivery on, a shop order heads for your base")
-	hm.st().deliver = false
-	ex.undock()
-	if ex.in_hangar():
-		ex.node.start_launch()
-		ex.launch_done()
-	# the storage panel lists what's on its way
-	ok(hm.career_lines().size() == 3, "the pilot record has a home base section")
-
 ## #94: the mission board from anywhere.
 func test_wristlink():
 	var wl = g.wristlink
@@ -3290,8 +3204,8 @@ func test_wristlink():
 	g.ground.st().done = maxi(1, int(g.ground.st().done))
 	wl.open("illegal")
 	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the back room tab")
-	wl.open("deliveries")
-	ok(g.ui.tab == "deliveries" and g.ui.body.get_child_count() > 2, "the deliveries tab")
+	wl.open("inventory")
+	ok(g.ui.tab == "inventory" and g.ui.body.get_child_count() > 0, "the inventory tab")
 	wl.toggle()
 	ok(not wl.is_open(), "Tab again closes it")
 	g.ground.abandon()
@@ -3558,8 +3472,8 @@ func test_audio_mix():
 
 # ------------------------------------------------------- travel events (v0.26)
 
-## Combat ladder (issue #91): the board points a new pilot at rung 1, a few
-## contracts on a rung open the next, the upper rungs want better ships.
+## Combat ladder (issue #91): the board points a new pilot at rung 1, and
+## the upper rungs want better ships (v0.71: no contract count gates a rung).
 func test_combat_ladder():
 	var L = g.ladder
 	var J = g.jobs
@@ -3571,7 +3485,7 @@ func test_combat_ladder():
 	ok(L.start_hint() != "", "ladder: the board tells a new pilot to start there")
 	var cr: float = float(first.get("reward", {}).get("credits", 0.0))
 	ok(cr >= 2000.0 and cr <= 4000.0, "ladder: a basic combat contract pays 2-4k (%d)" % int(cr))
-	ok(not L.unlocked(1) and L.lock_text(1).contains("Drone sweep"), "ladder: Wing patrol starts locked")
+	ok(L.unlocked(1), "ladder: Wing patrol is open from the start (rungs are gated by ship only)")
 	# the guided start's entry point
 	var o: Dictionary = J.offer_first_combat()
 	ok(not o.is_empty() and g.S.contracts.active.has(o) and int(o.planet) == int(g.S.current), "ladder: offer_first_combat takes a rung-1 contract here")
@@ -3591,7 +3505,7 @@ func test_combat_ladder():
 		g.economy.accept(int(o2.id))
 		for x in J.group(o2):
 			g.combat.destroy(int(o2.planet), x)
-	ok(L.done(0) == 3 and L.unlocked(1), "ladder: three Drone sweeps open Wing patrol")
+	ok(L.done(0) == 3, "ladder: every finished Drone sweep counts on its rung")
 	# a group contract needs the whole group gone
 	var w2: Dictionary = L.make_offer(1, int(g.S.current))
 	g.S.contracts.offers.append(w2)
@@ -3603,7 +3517,6 @@ func test_combat_ladder():
 	g.combat.destroy(int(w2.planet), J.group(w2)[0])
 	ok(not g.S.contracts.active.has(w2) and L.done(1) == 1, "ladder: the last raider down completes it")
 	# upper rungs: contracts and ships
-	L.st().done[1] = 3
 	ok(not L.unlocked(2) and L.lock_text(2).contains("bought"), "ladder: Gunship escort needs a ship you bought")
 	var hounds := -1
 	var mid := -1
@@ -3618,10 +3531,8 @@ func test_combat_ladder():
 			large = i
 	g.S.hull_owned.append(hounds)
 	ok(L.unlocked(2) and L.top() == 2, "ladder: a bought fighter opens Gunship escort")
-	L.st().done[2] = 4
 	ok(not L.unlocked(3), "ladder: Corvette strike needs a medium hull")
 	g.S.hull_owned.append(mid)
-	L.st().done[3] = 4
 	ok(L.unlocked(3) and not L.unlocked(4), "ladder: a medium hull opens Corvette strike; the Warlord hunt needs a large hull")
 	var strike: Dictionary = L.make_offer(3)
 	var sp := float(strike.reward.credits)
@@ -4834,11 +4745,10 @@ func test_controls_v26():
 	var old := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "use": [KEY_E],
 		"autopilot": [], "assist": [], "overlay": [], "pause": [KEY_P], "menu": [KEY_ESCAPE],
-		"win_upgrades": [], "win_shipyard": [], "win_fleet": [], "win_inventory": [KEY_I],
-		"win_research": [], "win_market": [], "win_galaxy": [], "win_map": [KEY_M], "win_factions": [], "win_contracts": [KEY_J], "win_colonies": [], "win_goals": [], "land": [], "win_craft": [], "win_jobs": [], "wristlink": [KEY_TAB],
+		"win_inventory": [KEY_I], "win_map": [KEY_M], "win_contracts": [KEY_J], "land": [], "wristlink": [KEY_TAB],
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
-		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
+		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE],
 		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
 	var diff: Array = []
@@ -4900,7 +4810,7 @@ func test_controls_v26():
 	ok(c.prompt("interact") == "[E]" and c.prompt("mine") == "[Space]" and c.label("move") == "WASD", "keyboard prompts: [E], [Space], WASD")
 	c.set_device("pad")
 	ok(c.prompt("interact") == "[A]" and c.prompt("mine") == "[RT]" and c.prompt("missile") == "[LB]" and c.label("move") == "LS", "pad prompts: [A], [RT], [LB], LS")
-	ok(c.fill("{interact} Take the pilot seat") == "[A] Take the pilot seat" and c.hotkey("win_craft") == "", "fill() writes prompts into hints")
+	ok(c.fill("{interact} Take the pilot seat") == "[A] Take the pilot seat" and c.hotkey("assist") == "", "fill() writes prompts into hints")
 	g.settings.prompts = "kb"
 	ok(c.prompt("interact") == "[E]", "Settings can pin keyboard prompts")
 	g.settings.prompts = "auto"
@@ -5739,7 +5649,7 @@ func test_hub_reachability():
 			if seen.has(s[0]):
 				dup.append(s[0])
 			seen[s[0]] = true
-	ok(Routes.APPS.size() == 10 and dup.is_empty(), "ten apps, each page in one app %s" % str(dup))
+	ok(Routes.APPS.size() == 7 and dup.is_empty(), "seven apps, each page in one app %s" % str(dup))
 	# every page builds
 	var empty: Array = []
 	for p in Routes.pages():
@@ -5751,8 +5661,8 @@ func test_hub_reachability():
 	var audit := ["upgrades", "shipyard", "refit", "career", "inventory", "fleet", "military", "industry", "sectors", "bottleneck",
 		"jobs", "combat_ladder", "research", "foreign_tech", "factions", "reputation", "criminal_record", "colonies", "goals",
 		"galaxy", "system_map", "local_map", "buyers_guide", "ore_prices", "trade_terminal", "cargo_contracts",
-		"warehouse", "cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
-		"deliveries", "law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
+		"cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
+		"law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
 		"dropship_crew", "rescue_calls", "merc_board", "mining_contracts", "crafting", "crafting_grid", "craft_goals", "craft_queue",
 		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "corp_level", "alerts", "base_plan",
 		"hire", "trophies", "ore_line", "ships", "base_storage", "active_contracts", "plots", "logistics_overlay"]
@@ -5818,13 +5728,13 @@ func test_hub_reachability():
 	g.wristlink._input(tab_k)
 	ok(ui.win.visible, "Tab opens the Wristlink")
 	var apps_ok := true
-	for i in range(10):
+	for i in range(Routes.APPS.size()):
 		var dk := InputEventKey.new()
 		dk.physical_keycode = hub.DIGITS[i]
 		dk.pressed = true
 		hub._input(dk)
 		apps_ok = apps_ok and hub.app == Routes.APPS[i][0]
-	ok(apps_ok, "keys 1-0 jump to each app")
+	ok(apps_ok, "number keys jump to each app")
 	ui.open("home")
 	var walked := {}
 	for i in range(Routes.pages().size()):
@@ -5838,7 +5748,7 @@ func test_hub_reachability():
 	qk.physical_keycode = KEY_Q
 	qk.pressed = true
 	hub._input(qk)
-	ok(ui.tab == Routes.APPS[9][3][-1][0], "Q steps back into the previous app")
+	ok(ui.tab == Routes.APPS[-1][3][-1][0], "Q steps back into the previous app")
 	g.wristlink._input(tab_k)
 	ok(not ui.win.visible, "Tab again closes it")
 	var mk := InputEventKey.new()
@@ -5873,10 +5783,10 @@ func test_hub_reachability():
 	var rb := InputEventJoypadButton.new()
 	rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
 	rb.pressed = true
-	for i in range(10):
+	for i in range(Routes.APPS.size()):
 		c._pad_menu_button(rb)
 		pad_apps[hub.app] = true
-	ok(pad_apps.size() == 10, "RB visits all ten apps (%d)" % pad_apps.size())
+	ok(pad_apps.size() == Routes.APPS.size(), "RB visits every app (%d)" % pad_apps.size())
 	var pad_pages := {}
 	for a in Routes.APPS:
 		ui.open(a[0])
@@ -5908,7 +5818,7 @@ func test_hub_reachability():
 	var small: Array = []
 	var touch_apps := {}
 	hub.more_btn.emit_signal("pressed")
-	ok(hub.more_row.visible, "More shows the other five apps")
+	ok(hub.more_row.visible, "More shows the other apps")
 	for id in hub.bar_btns:
 		var b: Button = hub.bar_btns[id]
 		if b.get_combined_minimum_size().y < 48.0:
@@ -5919,7 +5829,7 @@ func test_hub_reachability():
 			var tb: Button = ui.tab_btns[s[0]]
 			if not tb.visible or tb.get_combined_minimum_size().y < 48.0:
 				small.append(s[0])
-	ok(touch_apps.size() == 10 and small.is_empty(), "every app and tab is a finger-sized button on touch %s" % str(small))
+	ok(touch_apps.size() == Routes.APPS.size() and small.is_empty(), "every app and tab is a finger-sized button on touch %s" % str(small))
 	ok(ui.touch_ctrl != null and g.wristlink.chip.custom_minimum_size.y >= 48.0, "touch opens the Wristlink from the flight CMD button and the on-foot chip")
 	ui.close()
 	g.set_touch(was_touch)
@@ -5985,7 +5895,7 @@ func test_hub_apps():
 	ui.hub.show_controls_card()
 	ok(ui.modal.visible and ui.modal.get_child(ui.modal.get_child_count() - 1).has_meta("card") and bool(g.settings.get(ui.hub.SET_CARD, false)), "the one-time controls card shows and is remembered")
 	ui.modal.hide()
-	# crafting: X opens the Craft app; the grid's recipes are its Refine tab
+	# crafting: X opens the Craft app; gear from stock is on its Bench page
 	ok(not g.rewards.has_method("open_bench"), "the 3x3 grid bench is retired")
 	ui.toggle("win_craft")
 	ok(ui.tab == "craft" and ui.body.get_child_count() > 3, "X opens the Craft app's recipe book")
@@ -5996,13 +5906,13 @@ func test_hub_apps():
 	for b in ui.body.find_children("*", "Button", true, false):
 		if (b as Button).text == "Craft":
 			crafts += 1
-	ok(crafts > 0, "Refine lists the corporation's recipes with Craft buttons (%d)" % crafts)
+	ok(ui.tab == "craft_bench" and crafts > 0, "the Bench page lists ship gear from stock with Craft buttons (%d)" % crafts)
 	ui.close()
 	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
 	var refine := false
 	for b in bench.box.find_children("*", "Button", true, false):
-		refine = refine or (b as Button).text.begins_with("Refine")
-	ok(refine, "the bench kiosk links to Refine")
+		refine = refine or (b as Button).text.begins_with("Make ship gear")
+	ok(refine, "the bench kiosk links to ship gear from stock")
 	bench.free()
 
 ## v0.28 (#98): the Visor HUD in flight, the Suit HUD on foot, cards in
@@ -6021,14 +5931,8 @@ func test_hud_v028():
 	ok(vh.gauges.pips.size() == 3 and int(vh.gauges.pip_max) == int(g.pilot.PIP_MAX), "visor: power pips under the ship")
 	var sp: Vector2 = (g.get_global_transform_with_canvas() * Vector2(g.S.player)) / ui.ui_scale
 	ok(vh.gauges.position.distance_to(sp.round()) < 1.5, "visor: the gauges follow the ship on screen")
-	g.settings.hud_style = "card"
-	ui.refresh_hud()
-	vh.frame(0.016)
-	ok(ui.hud_panel.visible and not vh.gauges.visible, "settings: the compact corner card replaces the gauges")
-	g.settings.hud_style = "visor"
-	ui.refresh_hud()
 	# the old command bar is retired: the Wristlink hub replaces it
-	ok(ui.cmd_bar == null and not ui.w_hud.command_bar_on(), "the old command bar is gone (the Wristlink hub replaces it)")
+	ok(not "cmd_bar" in ui, "the old command bar is gone (the Wristlink hub replaces it)")
 	# crimestat chip
 	g.law.set_wanted(g.law.here(), 2)
 	ui.refresh_hud()
@@ -6844,6 +6748,8 @@ func test_lightspeed_v068():
 	ok(arrive < 1400.0 and arrive > 200.0, "lightspeed: you come out just short of your base (%.0f)" % arrive)
 	ok(g.universe.drive() < d0 and absf((d0 - g.universe.drive()) - L.cost(float(home.d) - 450.0)) < 0.3, "lightspeed: it burns drive fuel by distance (%.1f)" % (d0 - g.universe.drive()))
 	ok((g.S.velocity as Vector2).length() > 0.0 and g.ship.cruise_k == 0.0, "lightspeed: you drop out moving, out of cruise")
+	ok(L.block(L.target_by_key("home")).begins_with("recharging") or g.universe.cooldown() > 0.0, "lightspeed: a hop starts the shared recharge")
+	g.universe.st().ls_ready = 0.0
 	# the press toggles: B again cancels a spool
 	g.S.player = open_p
 	g.S.facing = 0.0

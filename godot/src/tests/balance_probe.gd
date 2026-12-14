@@ -17,7 +17,6 @@ func run():
 	passive()
 	raids()
 	incursion()
-	milestones()
 
 ## Earnings in the opening hour of real autoplay.
 func income():
@@ -84,7 +83,7 @@ func colonies():
 				if m in [15, 30, 60, 120, 240]:
 					line += "  | %dm pop %d tax %.1f/s" % [m, int(c.pop), co.tax_rate(wi)]
 			var fuel_used := fuel0 - int(g.S.stock[39])
-			line += "  | hub-ready %s min, fuel %d/4h, payback %.0f min" % [str(hub_at), fuel_used, cost / maxf(0.01, co.tax_rate(wi) * (1.0 - float(c.budget))) / 60.0]
+			line += "  | hub-ready %s min, fuel %d/4h, payback %.0f min" % [str(hub_at), fuel_used, cost / maxf(0.01, co.tax_rate(wi)) / 60.0]
 			print(line)
 
 ## v0.47 passive income: what colonies, cleared belts and a trade route
@@ -105,7 +104,7 @@ func passive():
 		c.jobs = []
 		g.S.worlds[wi].done = true
 		g.S.player = Vector2(1e5, 1e5)    # nowhere near a station
-		var tax: float = co.tax_rate(wi) * (1.0 - float(c.budget))
+		var tax: float = co.tax_rate(wi)
 		var roy: float = g.royalty_of(wi)
 		var cr0 := float(g.S.credits)
 		for m in range(60):
@@ -189,15 +188,6 @@ func incursion():
 	var eg = g.endgame
 	var m: float = 1.0 + eg.ARC_ESCALATION * 0.25
 	print("  triggers at escalation %.1f; waves %s CR" % [eg.ARC_ESCALATION, str([g.fmt(25000.0 * m), g.fmt(50000.0 * m), g.fmt(100000.0 * m)])])
-
-func milestones():
-	print("== milestones")
-	var eg = g.endgame
-	for cat in eg.CATS:
-		var parts: Array = []
-		for m in eg.MILESTONES[cat]:
-			parts.append("%s@%s:%s CR+%d RP" % [m[1], g.fmt(float(m[0])) if float(m[0]) >= 1000 else str(m[0]), g.fmt(float(m[2])), int(m[3])])
-		print("  %-14s %s" % [cat, "  ".join(parts)])
 
 # ------------------------------------------------------------ v0.26 economy
 

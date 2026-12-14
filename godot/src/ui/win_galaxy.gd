@@ -42,12 +42,6 @@ func build_galaxy():
 	ui.fill_galaxy_side(side)
 
 
-func galaxy_share_line() -> String:
-	var parts: Array = ["You %.1f%%" % (g.galaxy.share("player") * 100.0)]
-	for d in g.factions.DEFS:
-		parts.append("%s %.0f%%" % [d.short, g.galaxy.share(d.key) * 100.0])
-	return "  ".join(parts)
-
 
 func fill_galaxy_side(side: VBoxContainer):
 	for c in side.get_children():
@@ -56,9 +50,6 @@ func fill_galaxy_side(side: VBoxContainer):
 	var s: Dictionary = g.db.systems[si]
 	var here: int = g.db.system_of(int(g.S.current))
 	var kn: int = g.galaxy.known(si)
-	side.add_child(ui.lbl("GALAXY SHARE", 8, ui.C_DIM))
-	side.add_child(ui.wrap_lbl(ui.galaxy_share_line(), 8, ui.C_TEXT, 280))
-	side.add_child(ui.spacer(4))
 	if kn < 1:
 		side.add_child(ui.lbl("UNCHARTED SYSTEM", 16, ui.C_DIM))
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))
@@ -136,7 +127,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	side.add_child(ui.lbl(pl.name.to_upper(), 16, ui.C_GOLD))
 	side.add_child(ui.lbl(str(pl.env.get("label", "")) + " • " + g.rocks.belt_name(pi) + " • hardness " + str(pl.hard), 8, ui.C_TEXT))
 	side.add_child(ui.wrap_lbl(str(pl.env.get("desc", "")), 8, ui.C_DIM, 280))
-	side.add_child(ui.lbl(str(int(g.rocks.clearance(pi) * 100)) + "% cleared • " + str(w.rocks.size()) + " rocks left", 8, ui.C_TEXT))
+	side.add_child(ui.lbl(str(w.rocks.size()) + " rocks in the belt", 8, ui.C_TEXT))
 	side.add_child(ui.lbl(str(w.units.size()) + " vehicles • " + str(w.structures.size()) + " installations", 8, ui.C_TEXT))
 	var f: Dictionary = g.industry.flow_of(pi)
 	side.add_child(ui.lbl("Production: " + str(snappedf(float(f.r_delivered), 0.1)) + " ore/s delivered", 8, ui.C_TEXT))

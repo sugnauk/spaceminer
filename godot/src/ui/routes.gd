@@ -14,21 +14,21 @@ extends RefCounted
 ## one app. Feature ids, old window ids and hotkey actions all resolve to a
 ## page (or to Pause for settings, which stay out of the Wristlink).
 
-## The ten apps, in rail order (keys 1-0 jump to them): [id, name, icon,
+## The seven apps (v0.71: Inventory and Craft joined Ship, Standing joined
+## Records), in rail order (keys 1-7 jump to them): [id, name, icon,
 ## [[page id, tab label], ...]]. The first page is the app's front page.
 const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
-		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"], ["jobs", "Space board"]]],
+		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
-	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
-	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
+	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Recipes"],
+		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
-		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
-	["standing", "Standing", "factions", [["factions", "Factions"], ["law", "Law"]]],
+		["colonies", "Stations"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
-	["craft", "Craft", "craft", [["craft", "Recipes"], ["refine", "Refine"], ["craft_goals", "Goals"], ["craft_bench", "Bench"]]],
-	["records", "Records", "records", [["career", "Pilot record"], ["codex", "Codex"], ["achievements", "Achievements"]]],
+	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["codex", "Codex"],
+		["achievements", "Achievements"]]],
 ]
 
 ## Pages that open outside the Wristlink (Pause keeps Settings, proposal 3.4).
@@ -47,7 +47,7 @@ const FEATURES := {
 	"codex": "codex", "achievements": "achievements", "trophies": "achievements",
 	# Inventory
 	"inventory": "inventory", "body_storage": "inventory", "ship_storage": "inventory", "hold": "inventory",
-	"base_storage": "inventory", "deliveries": "deliveries", "deliver_toggle": "deliveries", "warehouse": "warehouse",
+	"base_storage": "inventory", "armoury": "inventory", "cargo_bay": "inventory",
 	# Corp
 	"fleet": "fleet", "vehicles": "fleet", "military": "military", "doctrines": "military",
 	"industry": "industry", "sectors": "industry", "bottleneck": "industry", "ore_line": "industry",
@@ -55,7 +55,7 @@ const FEATURES := {
 	"crew": "crew", "companions": "crew", "hire": "crew", "haulers": "crew", "rentals": "crew",
 	"mining_wing": "crew", "wingmen": "crew", "dropship_crew": "crew", "turret_crew": "crew",
 	# Contracts
-	"contracts": "c_all", "missions": "c_all", "jobs": "jobs", "combat_ladder": "jobs", "mission_board": "jobs",
+	"contracts": "c_all", "missions": "c_all", "jobs": "c_combat", "combat_ladder": "c_combat", "mission_board": "c_all",
 	"active_contracts": "c_active", "merc_board": "c_combat", "bounties": "c_combat",
 	"cargo_contracts": "c_cargo", "mining_contracts": "c_cargo", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
 	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
@@ -75,8 +75,8 @@ const FEATURES := {
 	# v0.29 planet landings (src/planets/site_map.gd)
 	"landing": "landing", "site_map": "landing", "landing_sites": "landing",
 	# Craft
-	"craft": "craft", "crafting": "craft", "recipes": "craft", "blueprints": "craft", "refine": "refine",
-	"crafting_grid": "refine", "craft_goals": "craft_goals", "goal_tree": "craft_goals",
+	"craft": "craft", "crafting": "craft", "recipes": "craft", "blueprints": "craft", "refine": "craft_bench",
+	"crafting_grid": "craft_bench", "craft_goals": "goals", "goal_tree": "goals",
 	"craft_queue": "craft_bench", "craft_bench": "craft_bench", "nearest_bench": "craft_bench",
 	# Home
 	"home": "home", "corp_level": "home", "alerts": "home", "away_report": "home",
@@ -87,17 +87,17 @@ const FEATURES := {
 
 ## Old command-window ids and aliases from before v0.28 (still accepted by
 ## ui.open / ui.toggle, the --window dev flag and saved shortcuts).
-const ALIASES := {"command": "@last", "wristlink": "@last", "menu": "@pause"}
+const ALIASES := {"command": "@last", "wristlink": "@last", "menu": "@pause",
+	# the old window ids (their one-letter keys were removed in v0.71)
+	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
+	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
+	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
+	"win_craft": "craft", "win_jobs": "c_combat"}
 
 ## Hotkey actions (controls.gd) and what they open. Every action in the
 ## "Menus and windows" category must be here (the reachability test checks).
 const ACTIONS := {
 	"wristlink": "@last", "win_map": "@map", "win_inventory": "inventory", "win_contracts": "c_all", "win_codex": "codex",
-	# old one-letter keys, kept as deep links for v0.28 (proposal 5.1)
-	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
-	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
-	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
-	"win_craft": "craft", "win_jobs": "jobs",
 	# actions in the same category that are not windows
 	"menu": "@pause", "pause": "@pause", "quick_menu": "@quick",
 }
@@ -109,7 +109,7 @@ const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
 	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"], "suitshop": ["Suit outfitter", "inventory"],
-	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"], "arcade": ["Arcade", "records_note"],
+	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
@@ -136,9 +136,8 @@ const KIOSKS := {
 	"sf_trade": ["Ore & salvage buyer", "market"], "sf_fab": ["Fabricator", "craft_bench"], "sf_outfit": ["Outfitter", "inventory"],
 }
 
-## A page that is really a note on another page (the arcade has no data of
-## its own: its scores are in the pilot record).
-const PAGE_ALIAS := {"records_note": "career"}
+## Pages that are really a note on another page (none at the moment).
+const PAGE_ALIAS := {}
 
 # ------------------------------------------------------------------ lookup
 

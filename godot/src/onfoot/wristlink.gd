@@ -61,11 +61,11 @@ func toggle():
 		open("")
 
 ## Open the hub. tab: "" for the last app, a page or feature id (routes.gd),
-## or the board's old tab names ("legal", "illegal", "deliveries").
+## or the board's old tab names ("legal", "illegal").
 func open(tab := "") -> bool:
 	if not can_open():
 		return false
-	var page: String = {"legal": "c_onfoot", "illegal": "c_backroom", "deliveries": "deliveries"}.get(tab, tab)
+	var page: String = {"legal": "c_onfoot", "illegal": "c_backroom"}.get(tab, tab)
 	g.ui.open(page if page != "" else "wristlink")
 	return true
 
@@ -131,7 +131,7 @@ func _process(dt: float):
 		chip.text = "WRISTLINK  " + g.controls.prompt("wristlink")
 		chip.reset_size()
 		chip.position = Vector2(vs.x - chip.size.x - 16.0, vs.y - chip.size.y - 12.0)
-	# deliveries keep landing while you shop (the exchange pauses the sim)
+	# the base gardens keep growing while you shop (the exchange pauses the sim)
 	if not g.smoke and g.get("home") != null and g.paused and g.get("exchange") != null and g.exchange.node != null:
 		g.home.step(dt)
 

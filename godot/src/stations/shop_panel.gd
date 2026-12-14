@@ -25,7 +25,7 @@ var lift_lbls: Array = []
 var lift_arrow: Label
 var floor_lbl: Label
 var way_lbls: Array = []        # one per wayfinding pylon
-var extra_lbls: Array = []      # [label, room point, height, floor]: arcade, sales hall
+var extra_lbls: Array = []      # [label, room point, height, floor]: sales hall
 var banner: Label
 var suit                        # the Suit HUD (src/ui/suit_hud.gd, v0.28): place, credits, vitals
 var veil: ColorRect
@@ -133,11 +133,9 @@ func _init(game, r):
 		wp.add_child(wb)
 		add_child(wp)
 		way_lbls.append(wp)
-	# the sales hall doors and the arcade corner
-	add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
-	for f in range(room.FLOORS.size()):
-		if room.FLOORS[f].id == "food":
-			add_extra("ARCADE", "5 CR a round", Color("#b06aff"), room.at(f, 28.0, room.ROW_S + 3.4), 36.0, f)
+	# the sales hall doors
+	if room.has_hall():
+		add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
 	banner = UI.title_lbl("", 16, Color("#ffcf8a"))
 	banner.add_theme_font_override("font", UI.ui_caps)
 	glow(banner, Color("#ffb347"), 10)
@@ -275,10 +273,10 @@ func refresh():
 		tint = Items.livery(int(n.zone))
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
-	if n is String or str(n.get("kind", "")) in ["lift", "arcade"]:
+	if n is String or str(n.get("kind", "")) == "lift":
 		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
-		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(g.home.deliver_on()) if g.get("home") != null else "")
+		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)
 	if key != str(shown):
 		shown = key
@@ -305,16 +303,13 @@ func refresh():
 		# v0.28: the display card is a kiosk on the right (world on the left)
 		card.position = Vector2(vs.x - card.size.x - 12.0, clampf(vs.y * 0.5 - card.size.y * 0.5, 64.0, maxf(64.0, vs.y - card.size.y - 40.0))).round()
 
-## Lift, sales hall doors and the arcade: what it is and the use bar.
+## Lift and sales hall doors: what it is and the use bar.
 func build_door_card(n):
 	var UI = g.ui
 	var to := int(n.get("to", -1)) if n is Dictionary else -1
 	var title := "LIFT TO HANGAR"
 	var what := "Return to your ship"
-	if n is Dictionary and str(n.get("kind", "")) == "arcade":
-		title = "ARCADE · ASTRO BLASTER"
-		what = "Play a round (5 CR)"
-	elif to == -2:
+	if to == -2:
 		title = "SHIP SALES HALL"
 		what = "Walk in and browse every hull"
 	elif to >= 0:
@@ -363,29 +358,13 @@ func build_item_card(n):
 		card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
 		return
 	var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
-	var hm = g.get("home")
-	var deliverable: bool = hm != null and hm.deliverable(n.item)
-	if deliverable and hm.deliver_on():
-		card_box.add_child(use_bar("Deliver to base  ·  %s" % price, col, true))
-		card_box.add_child(UI.lbl("Lands in %s" % hm.eta_text(hm.delivery_time(int(g.S.current))), 8, UI.C_DIM))
-		card_box.add_child(deliver_bar("Carry it yourself", col))
-	else:
-		card_box.add_child(use_bar("%s  ·  %s" % [str(inf.verb), price], col, true))
-		if deliverable:
-			card_box.add_child(deliver_bar("Send to base instead", col))
+	card_box.add_child(use_bar("%s  ·  %s" % [str(inf.verb), price], col, true))
 
 ## The lit bar that does what E does here.
 func use_bar(text: String, col: Color, lit: bool) -> Button:
 	var b := Kiosk.action_bar(g, text, func(): room.interact(), col, Kiosk.key_for(g, "interact"), lit)
 	b.set_meta("use_bar", true)
 	return b
-
-## The secondary bar that switches delivery to your base (B).
-func deliver_bar(text: String, col: Color) -> Button:
-	return Kiosk.action_bar(g, text, func():
-		var on: bool = g.home.toggle_deliver()
-		g.notify("Deliver to base: " + ("ON (armour, guns, equipment)" if on else "OFF"), Color("#7fd3ff"))
-		shown = null, col, Kiosk.key_for(g, "deliver"), false)
 
 ## Stat sheet rows against what you have now ([] when there's nothing to
 ## compare).

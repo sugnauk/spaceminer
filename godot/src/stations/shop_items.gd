@@ -49,7 +49,7 @@ const ZONES := [
 	# --- Concourse
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "lobby", "row": "n", "col": 10, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "lobby", "row": "n", "col": 26, "front": "neon"},
-	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hulls · full range in the sales hall", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hull showcase · sold in capital cities", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
 	# v0.26: pay fines, settle warrants, check your standing
 	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
 	# --- Food court
@@ -99,6 +99,7 @@ const MISSILE_PRICE := 220
 const FLARE_PRICE := 60
 
 var g
+var city := false        # a capital city's counter (city_shop.gd): hulls sell here
 
 func _init(game):
 	g = game
@@ -124,7 +125,10 @@ func stock(zone: String) -> Array:
 	var out: Array = []
 	var cu := culture()
 	var p = g.get("personal")
-	if CATALOGUE.has(zone):
+	# ordinary stations sell basic gear off the shelves; the full catalogue
+	# terminal is in capital space only (audit v0.71)
+	var capital: bool = cu.is_empty() or bool(cu.get("capital", false))
+	if CATALOGUE.has(zone) and capital:
 		out.append({"kind": "catalogue", "key": zone})
 	match zone:
 		"outfit":
@@ -255,7 +259,7 @@ func stock(zone: String) -> Array:
 	# the system's speciality: its culture adds one item to a shop
 	# capitals have the capital shopping district: every shop fully stocked;
 	# ordinary stations carry a smaller range (the speciality always shows)
-	var cap: int = 6 if cu.is_empty() or bool(cu.get("capital", false)) else 4
+	var cap: int = 6 if capital else 4
 	out = out.slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item):
@@ -730,6 +734,9 @@ func _buy(item: Dictionary) -> bool:
 		"plan":
 			return g.plans.buy(str(item.key))
 		"hull":
+			if not city and not g.S.hull_owned.has(int(item.key)) and not g.purchases.hull_sold_here():
+				g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
+				return false
 			return g.select_hull(int(item.key))
 		"unit":
 			return g.buy_unit(int(item.key))

@@ -2,6 +2,39 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.74.0 (2026-12-14)
+
+- Planets now have a fixed look of their own: capitals are busy, lit worlds with traffic lanes and a commercial hub, other planets are quieter. It no longer depends on how much of the belt you have mined.
+- The "belt X% cleared" bar is gone from the HUD, the Map and the Wristlink, along with the Clean sweep and System secured achievements.
+- The old one-letter window keys are gone from Settings > Controls; Tab and the Wristlink reach every app.
+- The compact corner-card flight HUD option is gone: the visor gauges are the flight HUD (touch still shows the card).
+- The arcade cabinets in the food court are decoration now.
+- Escorts, convoys, traders, the on-foot orbital site, haulers and the hauler drop point sit further out, to match the bigger space.
+- Lightspeed now covers every near-instant trip: hops inside a planet's space, trips to another planet and jumps to another system. All of them share one 2 minute recharge.
+- The galaxy map has five overlays: Territory, Danger, Trade, Resources and Your stations. Diplomacy, Military, Industry, Fleets, Contested and Threats are gone.
+- Galaxy share, the eight milestone areas and the four victory paths are gone. The late game is now an open sandbox. Home > Goals keeps the goal list, the Vharr incursion and relic sites.
+- One way to make things: you craft at a bench from blueprints. The Craft app's Refine tab is gone; ship gear made from your corporation's stock is now on the Bench page, and your plants on Auto make the parts.
+- Factory schematics are now called blueprints (for example "Refinery blueprints"), sold in shops as before.
+- The Think tank achievement is gone; Blueprint collector covers it.
+- The combat ladder now follows the five mission tiers alone: every rung opens as soon as you fly the ship its tier expects, with no count of contracts to finish first.
+- The old Space board tab is gone: its missions are in the Contracts list, and the combat ladder sits under Contracts > Combat.
+- One Goals page: your corporation level and goal list now live in Home > Goals instead of a separate tab in the Craft app.
+- Two idle-era achievements (Industrial horizon and Just in time) are gone.
+- Ships are now sold in capital cities only. Land at a capital and visit its maker's showroom to buy a hull.
+- Station exchanges no longer have the Ship Sales Hall doors. The Concord Yards shop on the concourse still shows a few hulls, and tells you which capital sells them.
+- Ordinary stations stock basic gear on their shelves. The full catalogue terminals are in capital space.
+- Storage is now the armoury, the cargo bay and ship storage. Station warehouses and shop deliveries to your base are gone, along with the B key, the Deliveries and Warehouses tabs, and the Store button on the trade terminal.
+- Your base's Storage module is now called Ship storage and holds the ship equipment you own but aren't flying with.
+- The Wristlink has seven apps instead of ten. Inventory, Recipes and Bench are now tabs in the Ship app, and Factions and Law are tabs in Records. Number keys 1-7 jump to an app.
+- Colonies are now your own stations. Open one at any planet in a charted system with a station kit, then raise it to a Great station. No sectors are needed.
+- Your stations get their own NPC traffic. A new speciality, the Lawless free port, has no customs or police scans in its space, fences contraband, and draws smugglers instead of patrols.
+- A Great station is crowned with its speciality's megastructure and gets that megastructure's effect: the orbital shipyard for a fortress, the refinery complex for factory and mining stations, the logistics gate for a depot, and the industrial ring for a trade station.
+- Colony budgets, automatic colony jobs, regional admin limits and AI factions spreading into empty sectors are gone. Corp > Colonies is now Corp > Stations.
+
+## v0.73.1 (2026-12-14)
+
+- The "While you were away" report is gone, from the start screen and the Wristlink hub. Passive income was already removed, so it had nothing left to report.
+
 ## v0.73.0 (2026-12-14)
 
 - Companion bots can now take a job aboard: gunner, engineer or co-pilot (Pilot record, Ship window).

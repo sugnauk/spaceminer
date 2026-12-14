@@ -6,7 +6,7 @@ extends RefCounted
 ##   Planner   build, place and sell modules; themes; utilities (#71)
 ##   Bay       the hull in a hangar bay: fly it next, or launch
 ##   Armoury   guns between you and the walls, armour on and off the stands
-##   Storage   deliveries on their way and what's landed (#89)
+##   Storage   ship storage: spare ship equipment
 ##   Workshop  repairs, paint, mods, fitting stored equipment
 ##   Trophies  your achievements and tallies
 ##   Hire      crew and parked vehicles
@@ -53,7 +53,7 @@ class Hud extends Control:
 	func refresh():
 		var vs := get_viewport_rect().size
 		var out := "{launch} at your ship's bay launches, its gangway leads aboard" if room.can_launch() else "the lift in the command hub goes down to your ship"
-		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %d deliveries on the way  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.home.orders().size(), g.controls.fill(out)])
+		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
@@ -333,7 +333,7 @@ class Armoury extends CharPanels.Base:
 			g.personal.apply_tints(room.vox)
 		super()
 
-## Storage: deliveries on the way and what's landed.
+## Ship storage: spare ship equipment (and anything kept from older saves).
 class Storage extends CharPanels.Base:
 	func _init(game, r):
 		super(game, r)
@@ -344,16 +344,7 @@ class Storage extends CharPanels.Base:
 	func rebuild():
 		clear()
 		var hm = g.home
-		heading("STORAGE", "Deliveries from any station land here (guns and armour go to the armoury).")
-		box.add_child(g.ui.btn("Shops deliver to base: %s" % ("ON" if hm.deliver_on() else "OFF  (%s at a shop display)" % g.controls.prompt("deliver")), func():
-			hm.toggle_deliver()
-			rebuild()))
-		box.add_child(g.ui.lbl("ON THE WAY", 8, accent().lightened(0.4)))
-		if hm.orders().is_empty():
-			box.add_child(g.ui.lbl("Nothing on its way.", 8, g.ui.C_DIM))
-		for o in hm.orders():
-			box.add_child(g.ui.lbl("%s  ·  lands in %s" % [str(o.name), hm.eta_text(float(o.eta))], 8, g.ui.C_TEXT))
-		box.add_child(g.ui.lbl("IN STORAGE  (%d / %d)" % [hm.items().size(), hm.item_cap()], 8, accent().lightened(0.4)))
+		heading("SHIP STORAGE", "Ship equipment you own but aren't flying with. Guns and armour are in the armoury.")
 		for it in hm.items():
 			box.add_child(g.ui.lbl("%s  (%s)" % [str(it.name), str(it.kind)], 8, g.ui.C_TEXT))
 		var eq: Array = hm.stored_equipment()
@@ -364,11 +355,6 @@ class Storage extends CharPanels.Base:
 		if hm.items().is_empty() and eq.is_empty():
 			box.add_child(g.ui.lbl("Empty.", 8, g.ui.C_DIM))
 		box.add_child(g.ui.btn("Done", close))
-
-	func _process(dt: float):
-		super(dt)
-		if not g.home.orders().is_empty() and Engine.get_process_frames() % 30 == 0:
-			rebuild()
 
 ## Ship workshop: repairs, paint, mods and stored equipment.
 class Workshop extends CharPanels.Base:
