@@ -2056,6 +2056,11 @@ func test_autoplay():
 	var eq_slot := "cargo"
 	var auto_check := -1.0
 	var earned_at_check := 0.0
+	var hold_worth := func() -> float:
+		var v := 0.0
+		for i in range(g.S.cargo.size()):
+			v += int(g.S.cargo[i]) * g.economy.price(i, 0)
+		return v
 	# rocks are solid: like a player, the bot slides round one it is pinned
 	# against and gives up on loose ore it can't reach behind it
 	var stuck_t := 0.0
@@ -2139,9 +2144,11 @@ func test_autoplay():
 			var in_belt: bool = not full and g.rocks.query(0, g.S.player, 420.0).size() >= 3
 			if drones >= 4 and cols >= 2 and auto_check < 0.0 and g.fleet.wing().size() >= 4 and in_belt:
 				auto_check = t
-				earned_at_check = float(g.S.earned)
+				earned_at_check = float(g.S.earned) + float(hold_worth.call())
 		if auto_check >= 0.0 and t - auto_check >= 60.0:
-			var rate := (float(g.S.earned) - earned_at_check) / 60.0
+			# v0.76: ore mined but not yet sold counts too, so the minute
+			# measures mining, not whether a trip home happens to fall in it
+			var rate: float = (float(g.S.earned) + float(hold_worth.call()) - earned_at_check) / 60.0
 			wing_rate = rate
 			print("    run with a wing earns %.1f CR/s" % rate)
 			if rate > 2.0:
