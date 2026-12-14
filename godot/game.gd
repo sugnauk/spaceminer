@@ -99,6 +99,8 @@ var flagship                # capital ships as mobile bases: hangars, parked cap
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
+var area_map                # floor plans and routes on foot (src/onfoot/area_map.gd)
+var foot_map                # the on-foot minimap (src/onfoot/foot_map.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
 var personal
@@ -429,6 +431,9 @@ func _ready():
 	add_child(scenes)
 	wristlink = preload("res://src/onfoot/wristlink.gd").new(self)
 	add_child(wristlink)
+	area_map = preload("res://src/onfoot/area_map.gd").new(self)
+	foot_map = preload("res://src/onfoot/foot_map.gd").new(self)
+	add_child(foot_map)
 	add_child(guided)
 	add_child(landing)
 	pmark("scenes")
@@ -587,6 +592,9 @@ func _ready():
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--home-hangar":
+			# dev: in your own hangar at your base (v0.62), at your ship's ramp
+			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 0, "label": "HOME BASE", "wi": base.base_wi(), "home": true, "at_bay": true, "at_ramp": true})
 		if args[i] == "--aboard":
 			# dev: up from the seat walking your ship in space, for renders;
 			# a capital gets its hangar stocked with the small ships

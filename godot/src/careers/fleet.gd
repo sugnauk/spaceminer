@@ -171,7 +171,7 @@ func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 		return true
 	var want: float = (to - u.p).angle()
 	u.angle = lerp_angle(float(u.angle), want, minf(1.0, dt * 6.0))
-	# v0.63: vehicles cruise the long legs of the bigger planet space, easing
+	# v0.65: vehicles cruise the long legs of the bigger planet space, easing
 	# back to working speed over the last stretch
 	spd *= lerpf(1.0, CRUISE_K, clampf((d - CRUISE_NEAR) / CRUISE_NEAR, 0.0, 1.0))
 	u.p = u.p.move_toward(to, spd * dt)

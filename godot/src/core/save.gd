@@ -382,7 +382,7 @@ func scale_layout(s: Dictionary):
 	s.player = Vector2(0, 220)
 	s.velocity = Vector2.ZERO
 
-## v11 (v0.63): planet space is three times bigger. Each belt keeps its
+## v11 (v0.65): planet space is three times bigger. Each belt keeps its
 ## rocks: every rock, loose chunk and field building keeps its bearing round
 ## the planet and its place across the band, mapped onto the new, wider and
 ## further ring. Your hub and its modules stay where they are; drones gather

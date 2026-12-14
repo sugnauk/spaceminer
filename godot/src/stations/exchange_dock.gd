@@ -12,7 +12,7 @@ const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const DOCK_R := 90.0          # fly this close to the lane's entry beacon to dock
 const REARM_R := 420.0        # leave this far before you can dock again
-## v0.63: exchanges are great stations, about ten times the old spire: a
+## v0.65: exchanges are great stations, about ten times the old spire: a
 ## central exchange tower, a habitat ring of RING_N segments joined to it by
 ## four spokes, and docks round the outside of the ring. You dock at the
 ## dock that fits your hull class (open pads for S, a hangar hall for M and
@@ -417,12 +417,11 @@ func dock(pt := {}) -> bool:
 	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
-	# v0.28: at home you land straight in your base, in the bay your ship
-	# berths in (one hangar, no lift); the separate hangar is only for a
-	# hull too big for every bay you've built
+	# v0.62: at home you land in your own hangar, through its space door,
+	# like at a station; its lift goes up into your base, beside the bay
+	# your ship berths in (at_bay), or by the hub's lift if it has none
 	var dest := HANGAR
 	if home and home_bay(wi):
-		dest = BASE
 		opts["at_bay"] = true
 	ResourceLoader.load_threaded_request(dest)
 	ResourceLoader.load_threaded_request(SCENE)
@@ -513,6 +512,11 @@ func to_concourse(opts := {}) -> bool:
 	o.merge(opts, true)
 	# at your own base the lift goes up into the base, not a concourse
 	var dest := BASE if bool(o.get("home", false)) and str(o.get("zone", "")) == "" else SCENE
+	if dest == BASE:
+		o["arrive"] = false
+		o["at_bay"] = home_bay(int(o.get("wi", g.S.current)))
+		for k in ["at_ramp", "auto_launch", "from_lift"]:
+			o.erase(k)
 	if g.smoke:
 		_swap(dest, o)
 		return true
@@ -531,6 +535,26 @@ func to_hangar() -> bool:
 		_swap(HANGAR, o)
 		return true
 	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
+	return true
+
+## v0.62 from your base down to your own hangar: at the foot of your ship's
+## ramp to walk aboard, or (launch) straight into the launch, the bay door
+## opening ahead of you.
+func board_home(launch := false) -> bool:
+	if busy() or node == null:
+		return false
+	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
+	o["home"] = true
+	o["arrive"] = false
+	o["from_lift"] = false
+	o["at_bay"] = true
+	o["at_ramp"] = not launch
+	o["auto_launch"] = launch
+	o["zone"] = ""
+	if g.smoke:
+		_swap(HANGAR, o)
+		return true
+	_begin(HANGAR, o, "airlock", "YOUR HANGAR · LAUNCH" if launch else "YOUR HANGAR")
 	return true
 
 ## Leaving: from the concourse you go down to your bay; from your base you

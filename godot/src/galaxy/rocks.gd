@@ -16,12 +16,12 @@ var g # main game node
 ## Ring geometry. The station (world origin) sits just inside the inner edge
 ## of a wide ring that circles the planet off to the side; the belt turns
 ## slowly past the station, so every arc of it comes round in time.
-## v0.63: planet space is three times bigger to match the great exchange
+## v0.65: planet space is three times bigger to match the great exchange
 ## stations: the ring is three times further out and wider, and the clear
 ## space round your hub four times bigger.
-const RING_SCALE := 9.0      # ring centre-line radius / planet "radius" from content (3.0 before v0.63)
-const RING_WIDTH := 2.7      # band width / planet radius (0.9 before v0.63)
-const BASE_GAP := 1200.0     # clear space between the station and the inner edge (300 before v0.63, 110 before v0.23)
+const RING_SCALE := 9.0      # ring centre-line radius / planet "radius" from content (3.0 before v0.65)
+const RING_WIDTH := 2.7      # band width / planet radius (0.9 before v0.65)
+const BASE_GAP := 1200.0     # clear space between the station and the inner edge (300 before v0.65, 110 before v0.23)
 const V8_RING_SCALE := 3.0
 const V8_RING_WIDTH := 0.9
 const V8_BASE_GAP := 300.0
@@ -30,9 +30,9 @@ const RING_DIR := -0.5 * PI  # direction from the station to the planet: straigh
                               # so the station sits at the bottom of the ring, in front
                               # of the planet in the zoomed-out orbital view
 const OLD_RING_DIR := 0.75 * PI  # v5 saves had the planet to the lower left
-const ORBIT_REF := 10350.0   # orbit speed reference radius (1150 before v0.63: the bigger ring keeps a 20-60 min turn)
-const COUNT_SCALE := 18.0    # rocks per planet relative to the content count (12 before v0.63)
-const CLUSTER_ROCKS := 30    # about this many rocks per field (v0.63)
+const ORBIT_REF := 10350.0   # orbit speed reference radius (1150 before v0.65: the bigger ring keeps a 20-60 min turn)
+const COUNT_SCALE := 18.0    # rocks per planet relative to the content count (12 before v0.65)
+const CLUSTER_ROCKS := 30    # about this many rocks per field (v0.65)
 const CLUSTER_SHARE := 0.75  # share of rocks that sit in fields; the rest drift loose
 var ring_cache := {}
 
@@ -154,7 +154,7 @@ func gen_world(pi: int) -> Dictionary:
 	var c: Vector2 = ring_g.c
 	var rin: float = ring_g["in"]
 	var rout: float = ring_g.out
-	# v0.63: the band is wide, so most rocks bunch into fields with quiet
+	# v0.65: the band is wide, so most rocks bunch into fields with quiet
 	# lanes of open space between them
 	var fields: Array = []
 	for f in range(maxi(1, count / CLUSTER_ROCKS)):

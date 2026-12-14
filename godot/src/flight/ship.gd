@@ -174,7 +174,7 @@ func crew_fee() -> float:
 func mass_now() -> float:
 	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
 
-## ---- Cruise (v0.63): the fast-travel tier between regular flight and
+## ---- Cruise (v0.65): the fast-travel tier between regular flight and
 ## quantum. Hold Cruise: the drive spools for CRUISE_SPOOL seconds, then the
 ## ship flies at CRUISE_MULT times its top speed. No weapons, no mining, no
 ## tractor while cruising, and it drops out near rocks, stations, other
@@ -487,7 +487,7 @@ func avoid(dir: Vector2) -> Vector2:
 ## Radius of the flight-control border around the station.
 ## The flight area is a circle round the planet: the whole ring and open
 ## space beyond it (it used to be a small circle round the station).
-const BORDER_MARGIN := 3000.0   # 1400 before v0.63
+const BORDER_MARGIN := 3000.0   # 1400 before v0.65
 
 func border() -> float:
 	if g.get("law") != null and g.law.in_prison():

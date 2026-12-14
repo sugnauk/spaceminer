@@ -317,7 +317,7 @@ func exchange_spots(wi: int) -> Array:
 		return [exchange_centre(wi)]
 	return []
 
-## v0.63: the exchange is a great station (exchange_dock.BODY_R across the
+## v0.65: the exchange is a great station (exchange_dock.BODY_R across the
 ## mouths of its docks), so it stands well off to the west of your hub, out
 ## over the planet, with its south traffic lane ending just clear of the
 ## belt's inner edge.

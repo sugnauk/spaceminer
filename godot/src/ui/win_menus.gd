@@ -131,6 +131,7 @@ func build_settings():
 				g.settings.touch = tmodes[i]
 				g.saver.save_settings()
 				g.set_touch(g.detect_touch()))))
+			ui.body.add_child(ui.check("On-foot minimap", "foot_map", "A small floor plan bottom right when you walk a station, ship, city or site; it points the way to a route set on the Area map", true))
 		"access":
 			ui.body.add_child(ui.slider("Screen shake", "shake", 0, 1, "How hard impacts and explosions shake the camera"))
 			ui.body.add_child(ui.check("Flashing effects", "flash", "Turn off to remove screen flashes and fast light blinking", true))

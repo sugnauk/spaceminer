@@ -1,4 +1,4 @@
-"""Beltbreaker great exchange station (v0.63): the trade exchange in space,
+"""Beltbreaker great exchange station (v0.65): the trade exchange in space,
 built at true station scale from modular pieces the game assembles
 (godot/src/stations/exchange_dock.gd, draw_voxel). Run from the repo root:
 
