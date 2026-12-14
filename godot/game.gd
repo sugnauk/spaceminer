@@ -545,7 +545,6 @@ func _ready():
 			if combat.shipyard(bw).is_empty():
 				world().structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 			combat.navy().queue.append({"cls": "destroyer", "wi": bw, "prog": 0.55, "fleet": 0})
-			combat.navy().fleets[0].doctrine = "aggressive"
 			var mine := ["gunship", "frigate", "destroyer", "fighter", "fighter", "corvette", "cruiser"]
 			var theirs := ["fighter", "corvette", "destroyer", "fighter", "corvette", "cruiser"]
 			for k in range(mine.size()):
