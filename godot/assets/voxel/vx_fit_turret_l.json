@@ -1,0 +1,22 @@
+{
+ "name": "vx_fit_turret_l",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 18,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    19.8,
+    -2.88
+   ],
+   [
+    19.8,
+    2.88
+   ]
+  ]
+ },
+ "parts": {}
+}

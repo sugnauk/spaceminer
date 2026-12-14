@@ -29,7 +29,7 @@ Automated tests live in `godot/src/tests/tests.gd` and run with `godot --headles
 | 19 | Reactor and energy | Verified | Reactor output, capacitor, per-system draw, brownout. A test checks a shortfall causes brownout (T). |
 | 20 | Thermal management | Verified | Weapon heat, cooling, buffer, overheat penalty and environment heat. Tested (T). |
 | 21 | Shipyard interface | Implemented | Tiered hull list, animated preview, stat comparison with deltas, 9 slots with per-item deltas, mastery specialisations, 4 loadouts (R). |
-| 22 | Physical ship upgrades | Not started | The pixel hull overlays (pods, turrets, radiators, dishes) were removed with the pixel art in v0.56; fitted parts are not yet shown on the voxel hulls. |
+| 22 | Physical ship upgrades | Done (v0.75) | Fitted guns, turrets, radiators and the sensor mast are drawn on every voxel hull (`art/voxel/pipeline/hull_fittings.py`, `godot/src/art/hull_fit.gd`), with cargo pods and mining heads from earlier work. |
 | 23 | Ship mastery and specialisation | Verified | XP per hull, 5 levels, 5 specialisation paths with 3 ranks each. Tested (T). |
 | 24 | Drone intelligence | Verified | Claim-based scoring, fleet behaviours, sector and resource preferences, retarget throttling. A test checks drones spread across rocks (T). |
 | 25 | Mining robots and attachment | Verified | Robots land on rocks, rotate with them and strip the surface; deep drillers work formations. A test checks attachment (T). |

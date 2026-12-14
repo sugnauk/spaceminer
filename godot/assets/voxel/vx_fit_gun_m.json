@@ -1,0 +1,18 @@
+{
+ "name": "vx_fit_gun_m",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    14.77,
+    -0.0
+   ]
+  ]
+ },
+ "parts": {}
+}
