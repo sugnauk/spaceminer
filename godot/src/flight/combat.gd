@@ -4,9 +4,12 @@ extends RefCounted
 ##
 ##  * Ten warship classes with a counter table, built at shipyards from
 ##    credits plus manufactured parts, in a visible construction queue.
-##  * Player war fleets with doctrines (defensive, aggressive, escort,
-##    interception), a retreat threshold, repairs at the station and
-##    automatic replacement of losses.
+##  * v0.79: your warships take one order per planet, Guard (hunt anything
+##    hostile on the planet, raiders first, then hold by the station) or
+##    Escort (stay with you). No doctrines or command points: each planet
+##    bases up to MAX_BASED hulls (more at fortress and Great stations).
+##    Badly damaged ships fall back to the station to repair, and losses are
+##    replaced where a shipyard and parts allow.
 ##  * Raids by hostile factions, paid from their treasury, announced ahead,
 ##    escalating with the player's territory and progress. Raiders steal
 ##    cargo and disable civilian vehicles; they never destroy them and never
@@ -64,10 +67,14 @@ const COUNTER := {
 	"dreadnought": {"small": 0.2, "light": 0.5, "medium": 1.2, "heavy": 1.5, "capital": 1.6},
 	"pdturret":    {"small": 2.4, "light": 1.4, "medium": 0.7, "heavy": 0.4, "capital": 0.3},
 }
-const DOCTRINES := ["defensive", "aggressive", "escort", "interception"]
-const DOCTRINE_TEXT := {"defensive": "Hold near the station and outposts; engage what comes close.",
-	"aggressive": "Hunt every enemy ship on the planet.", "escort": "Shadow your haulers and miners.",
-	"interception": "Fly fast to raiders attacking your vehicles."}
+## Orders for your warships at a planet (w.war_order).
+const ORDERS := ["guard", "escort"]
+const ORDER_NAMES := {"guard": "Guard station", "escort": "Escort me"}
+const ORDER_TEXT := {"guard": "Hunt anything hostile on this planet, raiders on your vehicles first, then hold by the station.",
+	"escort": "Fly with you while you're at this planet and fight what comes near. Elsewhere they guard the station."}
+const RETREAT := 0.3          # ships fall back to repair below this share of hull
+const MAX_BASED := 12         # warships (and turrets) a planet can base
+const ESCORT_RANGE := 700.0
 
 ## Faction modules unlocked by salvage (four fragments each).
 const TECH := {
@@ -105,14 +112,46 @@ func navy() -> Dictionary:
 	var n: Dictionary = g.S.navy
 	if not n.has("queue"):
 		n.queue = []
-		n.fleets = [{"name": "Home guard", "doctrine": "defensive", "retreat": 0.3, "target": [-1, -1], "auto": true, "want": {}}]
+		n.fleets = [{"name": "Warships", "retreat": RETREAT, "auto": true}]
 		n.tech = {}
 		n.frag = {}
 		n.next = 1
-	for f in n.fleets:
-		if not DOCTRINES.has(str(f.get("doctrine", ""))):
-			f.doctrine = "aggressive"
-		f.target = [-1, -1]
+	if n.fleets.size() > 1 or n.fleets[0].has("doctrine"):
+		# v0.79: war fleets, doctrines and sector targets are gone; every
+		# warship belongs to the one group and takes its planet's order
+		n.fleets = [{"name": "Warships", "retreat": RETREAT, "auto": bool(n.fleets[0].get("auto", true))}]
+		for w in g.S.worlds:
+			for s in w.get("warships", []):
+				if str(s.get("fac", "")) == "you":
+					s.fleet = 0
+	return n
+
+## Your warships' order at planet wi: "guard" or "escort".
+func war_order(wi: int) -> String:
+	var o := str(g.S.worlds[wi].get("war_order", "guard"))
+	return o if ORDERS.has(o) else "guard"
+
+func set_war_order(wi: int, o: String):
+	if ORDERS.has(o):
+		g.S.worlds[wi].war_order = o
+
+## How many warships planet wi can base: MAX_BASED, +6 at a fortress
+## station, +4 at a Great station.
+func based_cap(wi: int) -> int:
+	var n := MAX_BASED
+	if g.get("colonies") != null:
+		n += g.colonies.based_bonus(wi)
+	return n
+
+## Your warships at planet wi, plus the hulls queued there.
+func based(wi: int) -> int:
+	var n := 0
+	for s in g.S.worlds[wi].get("warships", []):
+		if str(s.fac) == "you" and not s.has("from"):
+			n += 1
+	for q in navy().queue:
+		if int(q.wi) == wi:
+			n += 1
 	return n
 
 ## Combat effects need the tech active (integrated); build unlocks only
@@ -159,24 +198,6 @@ func shipyard(wi: int) -> Dictionary:
 			return b
 	return {}
 
-func command_cap() -> int:
-	var n := 0
-	for wi in range(g.S.worlds.size()):
-		if not g.S.worlds[wi].get("stub", false):
-			n += g.claims.owned_count(wi)
-	var bonus: int = g.colonies.command_bonus() if g.get("colonies") != null else 0
-	return 10 + 2 * n + bonus
-
-func command_used() -> int:
-	var n := 0
-	for w in g.S.worlds:
-		for s in w.get("warships", []):
-			if str(s.fac) == "you":
-				n += int(cls(str(s.cls)).cp)
-	for q in navy().queue:
-		n += int(cls(str(q.cls)).cp)
-	return n
-
 func build_lock(k: String, wi: int) -> String:
 	var c := cls(k)
 	if k != "pdturret" and shipyard(wi).is_empty():
@@ -185,8 +206,8 @@ func build_lock(k: String, wi: int) -> String:
 		return "Unlocks after charting %d planets" % int(c.unlock)
 	if c.get("foreign", false) and foreign_count() == 0:
 		return "Needs a faction technology (salvage foreign wrecks)"
-	if command_used() + int(c.cp) > command_cap():
-		return "Command points full (%d/%d): claim more sectors" % [command_used(), command_cap()]
+	if based(wi) >= based_cap(wi):
+		return "No room: %d of %d warships based here" % [based(wi), based_cap(wi)]
 	return g.industry.missing_text(float(c.cost), mats(k))
 
 func mats(k: String) -> Dictionary:
@@ -554,7 +575,7 @@ func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: floa
 	var static_ship: bool = c.get("static", false)
 	var frac := float(s.hp) / max_hp("you", str(s.cls))
 	# retreat when badly damaged, repair at the station
-	if not static_ship and (s.state == "retreat" or frac < float(fl.get("retreat", 0.3))):
+	if not static_ship and (s.state == "retreat" or frac < float(fl.get("retreat", RETREAT))):
 		s.state = "retreat"
 		s.tid = -1
 		if fly(s, Vector2(0, 120), dt) or s.p.length() < REPAIR_RADIUS:
@@ -564,35 +585,28 @@ func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: floa
 		return
 	if s.p.length() < REPAIR_RADIUS and not enemies_near(w, s, 600.0):
 		repair(s, dt)
-	var doctrine := str(fl.get("doctrine", "defensive"))
+	var escort := war_order(wi) == "escort" and wi == int(g.S.current)
 	var t: Dictionary = find(w, int(s.tid))
 	if t.is_empty() or (retarget_due(s, dt)):
-		var anchor := Vector2.ZERO
-		var r := 900.0
-		match doctrine:
-			"aggressive": r = -1.0
-			"interception": r = -1.0
-			"escort":
-				anchor = escort_point(w, s)
-				r = 600.0
 		if static_ship:
-			anchor = s.p
-			r = reach(s)
-		t = nearest_enemy(w, s, anchor if r >= 0.0 else s.p, r, doctrine == "interception")
+			t = nearest_enemy(w, s, s.p, reach(s))
+		elif escort:
+			t = nearest_enemy(w, s, g.S.player, ESCORT_RANGE)
+		else:
+			t = nearest_enemy(w, s, s.p, -1.0, true)
 		s.tid = int(t.get("id", -1))
 	if static_ship:
 		return
 	if not t.is_empty():
 		s.state = "engage"
 		if s.p.distance_to(t.p) > reach(s) * 0.8:
-			fly(s, t.p, dt, 1.3 if doctrine == "interception" else 1.0)
+			fly(s, t.p, dt, 1.3 if t.get("raid", false) else 1.0)
 		return
 	s.state = "idle"
-	match doctrine:
-		"escort":
-			fly(s, patrol_spot(s, escort_point(w, s)), dt)
-		_:
-			fly(s, patrol_spot(s, Vector2(0, 160)), dt)
+	if escort:
+		fly(s, patrol_spot(s, g.S.player), dt, 1.4)
+	else:
+		fly(s, patrol_spot(s, Vector2(0, 160)), dt)
 
 func retarget_due(s: Dictionary, dt: float) -> bool:
 	s.rt = float(s.get("rt", 0.0)) - dt
@@ -604,12 +618,6 @@ func retarget_due(s: Dictionary, dt: float) -> bool:
 func patrol_spot(s: Dictionary, centre: Vector2) -> Vector2:
 	var a := float(int(s.id) % 12) * TAU / 12.0
 	return centre + Vector2.from_angle(a) * (60.0 + float(int(s.id) % 5) * 22.0)
-
-func escort_point(w: Dictionary, s: Dictionary) -> Vector2:
-	var us: Array = w.units
-	if us.is_empty():
-		return Vector2.ZERO
-	return us[int(s.id) % us.size()].p
 
 func repair(s: Dictionary, dt: float):
 	var mh := max_hp("you", str(s.cls))

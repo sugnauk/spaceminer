@@ -22,9 +22,9 @@ const APPS := [
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
-	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Recipes"],
+	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Blueprints"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
-	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
+	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"],
 		["colonies", "Stations"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
 	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["codex", "Codex"],
@@ -49,9 +49,9 @@ const FEATURES := {
 	"inventory": "inventory", "body_storage": "inventory", "ship_storage": "inventory", "hold": "inventory",
 	"base_storage": "inventory", "armoury": "inventory", "cargo_bay": "inventory",
 	# Corp
-	"fleet": "fleet", "vehicles": "fleet", "military": "military", "doctrines": "military",
+	"fleet": "fleet", "vehicles": "fleet", "military": "fleet", "doctrines": "fleet", "warships": "fleet",
 	"industry": "industry", "sectors": "industry", "bottleneck": "industry", "ore_line": "industry",
-	"plans": "plans", "schematics": "plans", "retrofits": "plans", "research": "plans", "colonies": "colonies", "base_plan": "base", "base": "base",
+	"plans": "craft", "schematics": "craft", "retrofits": "craft", "research": "craft", "colonies": "colonies", "base_plan": "base", "base": "base",
 	"crew": "crew", "companions": "crew", "hire": "crew", "haulers": "crew", "rentals": "crew",
 	"mining_wing": "crew", "wingmen": "crew", "dropship_crew": "crew", "turret_crew": "crew",
 	# Contracts
@@ -90,8 +90,8 @@ const FEATURES := {
 const ALIASES := {"command": "@last", "wristlink": "@last", "menu": "@pause",
 	# the old window ids (their one-letter keys were removed in v0.71)
 	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
-	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
-	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
+	"win_research": "craft", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
+	"win_military": "fleet", "win_colonies": "colonies", "win_goals": "goals",
 	"win_craft": "craft", "win_jobs": "c_combat"}
 
 ## Hotkey actions (controls.gd) and what they open. Every action in the

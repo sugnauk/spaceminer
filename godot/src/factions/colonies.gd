@@ -30,7 +30,7 @@ const TEMPLATES := {
 	"research": {"name": "Research station", "col": Color("#7fd6ff"),
 		"desc": "Laboratories. Scientists license patents: credits from the population."},
 	"fortress": {"name": "Fortress station", "col": Color("#ff5d6c"),
-		"desc": "+4 command points and the shipyard here builds 30% faster."},
+		"desc": "Bases 6 more warships, and the shipyard here builds 30% faster."},
 	"logistics": {"name": "Logistics depot", "col": Color("#b18cff"),
 		"desc": "Docks and depots. Every station needs 15% fewer goods (up to 45% with three)."},
 	"balanced": {"name": "Habitat ring", "col": Color("#7dffa8"),
@@ -227,17 +227,18 @@ func tax_rate(wi: int) -> float:
 	var r: float = float(c.pop) * float(POLICY[str(c.policy)].tax) * (1.0 + 0.15 * g.db.rank(wi))
 	if has_bonus(wi, "commercial"):
 		r *= 1.75
-	if g.S.worlds[wi].get("done", false):
-		r *= 1.25  # a cleared belt becomes a services economy
+	if crowned(wi, "industrial_ring"):
+		r *= 1.5   # v0.79: the ring's trade pays taxes (it tripled belt royalties before)
 	return r
 
-func command_bonus() -> int:
+## Extra warships planet wi can base (combat.based_cap): +6 at a fortress
+## station, +4 at a Great station.
+func based_bonus(wi: int) -> int:
 	var n := 0
-	for wi in range(g.S.worlds.size()):
-		if has_bonus(wi, "fortress"):
-			n += 4
-		if stage(wi) >= 2:
-			n += 4
+	if has_bonus(wi, "fortress"):
+		n += 6
+	if stage(wi) >= 2:
+		n += 4
 	return n
 
 func yard_speed(wi: int) -> float:

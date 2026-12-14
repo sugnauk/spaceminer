@@ -1,5 +1,5 @@
 extends RefCounted
-## Faction windows: factions, diplomacy pages, your stations and military.
+## Faction windows: factions, diplomacy pages, your stations and warships.
 ## Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
@@ -70,7 +70,7 @@ func build_colonies():
 			var hl: String = co.hub_lock(wi)
 			var mk := str(co.MEGA_OF.get(str(c.template), ""))
 			var crown: String = (" Crowned with the %s: %s" % [str(g.db.mega_by_key[mk].name), str(g.db.mega_by_key[mk].get("desc", ""))]) if mk != "" and g.db.mega_by_key.has(mk) else ""
-			ui.body.add_child(ui.btn("Raise to a Great station  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A shipyard, +4 command points and more traffic." + crown, 8))
+			ui.body.add_child(ui.btn("Raise to a Great station  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A shipyard, room to base 4 more warships and more traffic." + crown, 8))
 	ui.body.add_child(ui.header("YOUR STATIONS"))
 	var any := false
 	for k in range(g.S.worlds.size()):
@@ -81,66 +81,53 @@ func build_colonies():
 	if not any:
 		ui.body.add_child(ui.lbl("None yet.", 8, ui.C_DIM))
 
-## Military window: shipyard queue, war fleets and doctrines, salvaged tech.
-
-
-func build_military():
+## Warships (v0.79, the end of the Military page): a section at the foot of
+## Corp > Fleet. One order per planet (Guard station / Escort me), a
+## shipyard queue and what's based here. Faction modules for warships are
+## in Records > Factions > Foreign tech.
+func build_warships():
 	var cb = g.combat
 	var wi := int(g.S.current)
 	var nv: Dictionary = cb.navy()
 	var yard: bool = not cb.shipyard(wi).is_empty()
-	ui.body.add_child(ui.wrap_lbl("Warships are built from credits and factory parts at a shipyard, one hull at a time. Command points (%d of %d used) grow with your home space and your stations. Raids only come where hostile factions live, or once you own many stations; your home sectors can never be taken." % [cb.command_used(), cb.command_cap()], 8, ui.C_DIM, 760))
-	ui.body.add_child(ui.header("Shipyard at " + g.db.planets[wi].name + ("" if yard else "  (none: build one in Industry)")))
+	ui.body.add_child(ui.header("Warships at %s  •  %d of %d based" % [g.db.planets[wi].name, cb.based(wi), cb.based_cap(wi)]))
+	ui.body.add_child(ui.wrap_lbl("Warships are built from credits and factory parts at a shipyard (build one in Industry), one hull at a time. A fortress station bases 6 more and a Great station 4 more. Badly damaged ships fall back to the station to repair, and losses are replaced while a shipyard has the parts.", 8, ui.C_DIM, 760))
+	var ords: Array = cb.ORDERS
+	ui.body.add_child(ui.hbox([ui.lbl("Order here:", 8, ui.C_DIM),
+		ui.option(ords.map(func(x): return str(cb.ORDER_NAMES[x])), maxi(0, ords.find(cb.war_order(wi))), func(i): cb.set_war_order(wi, ords[i])),
+		ui.check_btn("Replace losses", nv.fleets[0].get("auto", true), func(on): nv.fleets[0].auto = on)]))
+	ui.body.add_child(ui.lbl("  " + str(cb.ORDER_TEXT[cb.war_order(wi)]), 8, ui.C_DIM))
+	var counts := {}
+	for s in g.S.worlds[wi].get("warships", []):
+		if str(s.fac) == "you" and not s.has("from"):
+			counts[str(s.cls)] = int(counts.get(str(s.cls), 0)) + 1
+	var comp: Array = []
+	for k in counts:
+		comp.append(str(counts[k]) + " " + str(cb.cls(k).name))
+	ui.body.add_child(ui.lbl(("  Based here: " + ", ".join(comp)) if not comp.is_empty() else "  No warships based here yet", 8, ui.C_TEXT))
 	for q in nv.queue:
-		var row := ui.hbox([ui.lbl(str(cb.cls(str(q.cls)).name) + " at " + g.db.planets[int(q.wi)].name, 8, ui.C_TEXT)])
+		var row := ui.hbox([ui.lbl("  Building: " + str(cb.cls(str(q.cls)).name) + " at " + g.db.planets[int(q.wi)].name, 8, ui.C_TEXT)])
 		var pb := ui.bar(160, 6, ui.C_GOLD)
 		ui.add_live(pb, func(): return float(q.prog))
 		pb.value = float(q.prog)
 		row.add_child(pb)
 		ui.body.add_child(row)
-	var names: Array = []
-	for f in nv.fleets:
-		names.append(str(f.name))
-	ui.body.add_child(ui.hbox([ui.lbl("Assign new warships to:", 8, ui.C_DIM), ui.option(names, clampi(ui.war_fleet, 0, names.size() - 1), func(i): ui.war_fleet = i)]))
+	if not yard:
+		ui.body.add_child(ui.lbl("  No shipyard here: point-defence turrets only.", 8, ui.C_DIM))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	for k in cb.ORDER:
 		var c: Dictionary = cb.cls(k)
 		var lock: String = cb.build_lock(k, wi)
 		var mt: String = g.db.mats_text(cb.mats(k))
-		var b := ui.btn(str(c.name) + "\n" + g.fmt(float(c.cost)) + " CR + " + mt, func(): cb.order(k, wi, ui.war_fleet), lock != "", lock if lock != "" else str(c.role), 8)
+		var b := ui.btn(str(c.name) + "\n" + g.fmt(float(c.cost)) + " CR + " + mt, func(): cb.order(k, wi), lock != "", lock if lock != "" else str(c.role), 8)
 		b.custom_minimum_size = Vector2(250, 34)
 		var best: Array = []
 		for sz in ["small", "light", "medium", "heavy", "capital"]:
 			if float(cb.COUNTER[k][sz]) >= 1.4:
 				best.append(sz)
-		var inf := ui.vbox([ui.lbl(str(c.role), 8, ui.C_TEXT if lock == "" else ui.C_DIM), ui.lbl("Strong vs %s  •  %d CP" % ["/".join(best) if not best.is_empty() else "all-round", int(c.cp)], 8, ui.C_DIM)])
+		var inf := ui.vbox([ui.lbl(str(c.role), 8, ui.C_TEXT if lock == "" else ui.C_DIM), ui.lbl("Strong vs %s" % ("/".join(best) if not best.is_empty() else "all-round"), 8, ui.C_DIM)])
 		inf.custom_minimum_size.x = 250
 		grid.add_child(ui.hbox([b, inf]))
 	ui.body.add_child(grid)
-	ui.body.add_child(ui.header("War fleets"))
-	for fi in range(nv.fleets.size()):
-		var f: Dictionary = nv.fleets[fi]
-		var counts := {}
-		for w in g.S.worlds:
-			for s in w.get("warships", []):
-				if str(s.fac) == "you" and int(s.fleet) == fi:
-					counts[str(s.cls)] = int(counts.get(str(s.cls), 0)) + 1
-		var comp: Array = []
-		for k in counts:
-			comp.append(str(counts[k]) + " " + str(cb.cls(k).name))
-		var docs: Array = cb.DOCTRINES
-		var retreats := [0.1, 0.3, 0.5]
-		ui.body.add_child(ui.hbox([ui.lbl(str(f.name), 8, ui.C_GOLD),
-			ui.option(docs.map(func(x): return x.capitalize()), maxi(0, docs.find(str(f.doctrine))), func(i): f.doctrine = docs[i]),
-			ui.option(["Retreat at 10%", "Retreat at 30%", "Retreat at 50%"], maxi(0, retreats.find(float(f.get("retreat", 0.3)))), func(i): f.retreat = retreats[i]),
-			ui.check_btn("Replace losses", f.get("auto", true), func(on): f.auto = on)]))
-		ui.body.add_child(ui.lbl(("  " + ", ".join(comp)) if not comp.is_empty() else "  No ships yet", 8, ui.C_DIM))
-		ui.body.add_child(ui.lbl("  " + str(cb.DOCTRINE_TEXT[str(f.doctrine)]), 8, ui.C_DIM))
-	ui.body.add_child(ui.btn("+ New war fleet", func(): nv.fleets.append({"name": "Battle group " + str(nv.fleets.size()), "doctrine": "aggressive", "retreat": 0.3, "target": [-1, -1], "auto": true, "want": {}}), nv.fleets.size() >= 4, "", 8))
-	ui.body.add_child(ui.header("Faction technology"))
-	ui.body.add_child(ui.wrap_lbl("Salvage foreign wrecks (fly your ship over them) for tech fragments. Every %d fragments reverse-engineer a faction module for all your warships. Carriers and dreadnoughts need at least one." % cb.FRAGMENTS, 8, ui.C_DIM, 760))
-	for k in cb.TECH:
-		var t: Dictionary = cb.TECH[k]
-		var got: bool = cb.has_tech(k)
-		ui.body.add_child(ui.lbl(("✓ " if got else "  ") + str(t.name) + "  •  " + str(t.desc) + ("" if got else "  (%s fragments: %d/%d)" % [g.factions.def(str(t.fac)).short, int(nv.frag.get(str(t.fac), 0)), cb.FRAGMENTS]), 8, g.factions.color(str(t.fac)) if got else ui.C_DIM))
+	ui.body.add_child(ui.btn("Faction modules for warships (Foreign tech)", func(): ui.open("foreign_tech"), false, "", 8))

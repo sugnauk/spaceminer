@@ -324,7 +324,8 @@ func build_ships(body: VBoxContainer):
 
 # ----------------------------------------------------------------- craft
 
-## Recipe book: every bench blueprint, what it needs and where it's made.
+## Ship > Blueprints: every bench blueprint, what it needs and where it's
+## made, then (v0.79) factory blueprints and retrofits from the old Plans page.
 ## Crafting itself happens at a bench (the Bench tab says where).
 func build_recipes(body: VBoxContainer):
 	var cr = g.crafting
@@ -351,6 +352,8 @@ func build_recipes(body: VBoxContainer):
 			var mats: String = cr.ing_short(b) if str(b.kind) == "meal" else cr.short_text(cr.mats_for(b))
 			body.add_child(ui.hbox([ui.lbl(str(b.name), 8, Color.WHITE if owned else Style.DIM),
 				ui.lbl(mats if owned else "no blueprint  ·  " + cr.source_text(b), 8, Style.TEXT if owned else Style.DIM)]))
+	# v0.79: factory blueprints and retrofits (the old Corp > Plans page)
+	ui.w_industry.build_plans()
 
 func _job_text() -> String:
 	var j: Dictionary = g.crafting.current_job()

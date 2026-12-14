@@ -131,21 +131,23 @@ func check_btn(text: String, on: bool, cb: Callable) -> Button:
 	return b
 
 # ------------------------------------------------------------- plans tab
-## v0.66: research is gone. This page lists every plan (schematic, retrofit,
-## charter), which you own and where each is sold; they are bought at the
-## shop counters (src/stations/shop_items.gd), or here when the current
-## system sells them.
+## v0.66: research is gone. v0.79: the Plans page is gone too; these
+## sections sit under the bench blueprints on Ship > Blueprints
+## (hub_apps.build_recipes). They list every factory blueprint and retrofit,
+## which you own and where each is sold; they are bought at the shop
+## counters (src/stations/shop_items.gd), or here when the current system
+## sells them.
 
 const PLAN_KINDS := [["schematic", "BLUEPRINTS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"]]
 const ZONE_SHOP := {"modules": "Habitat Works", "gear": "Rustbanner Works", "systems": "Rustbanner Systems", "outfit": "Outfitter", "outfit2": "Outfitter Mining", "fleet": "Drone Fleets"}
 
 func build_plans():
 	var pl = g.plans
-	var top := ui.lbl("", 16, ui.C_TEXT)
-	ui.add_live(top, func(): return "%d of %d plans owned" % [pl.owned_count(), g.db.data.PLANS.size()])
+	var top := ui.lbl("", 8, ui.C_CYAN)
+	ui.add_live(top, func(): return "%d of %d factory blueprints and retrofits owned" % [pl.owned_count(), g.db.data.PLANS.size()])
 	top.text = "…"
 	ui.body.add_child(top)
-	ui.body.add_child(ui.wrap_lbl("There is no research: gear, vehicles, base kits and plans are bought in shops. Every station stocks the basics, capitals and your home system carry the broad range, and specialist lines are sold only in their makers' space (Rustbanner, Concord, Free Port and Vharr systems). Outposts' workshops sell local makes found nowhere else. A few plans come only from unique blueprints found in rare asteroid cores.", 8, ui.C_DIM, 760))
+	ui.body.add_child(ui.wrap_lbl("Factory blueprints and retrofits are bought at shop counters. Every station stocks the basics, capitals and your home system carry the broad range, and specialist lines are sold only in their makers' space (Rustbanner, Concord, Free Port and Vharr systems). A few come only from unique blueprints found in rare asteroid cores.", 8, ui.C_DIM, 760))
 	for kk in PLAN_KINDS:
 		ui.body.add_child(ui.header(str(kk[1])))
 		var grid := GridContainer.new()

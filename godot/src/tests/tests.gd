@@ -1287,7 +1287,6 @@ func battle(wi: int, a: Array, b: Array, limit := 120.0) -> String:
 		s.fleet = 0
 	for i in range(b.size()):
 		cb.spawn(wi, "vharr", b[i], Vector2(2000 + i * 20, 2150))
-	cb.navy().fleets[0].doctrine = "aggressive"
 	cb.navy().fleets[0].retreat = 0.0
 	cb.navy().fleets[0].auto = false
 	var t := 0.0
@@ -1411,10 +1410,12 @@ func test_combat():
 		cb.step_world(vp, 0.1, false)
 	ok(int(far.cargo[1]) == 0 and float(far.get("disabled", 0.0)) > 0.0 and int(g.S.stats.get("raided", 0)) >= 30, "raiders steal cargo and disable vehicles")
 	ok(w.units.size() == 2 and int(safe.cargo[1]) == 30, "vehicles are never destroyed and the station is safe")
-	# sieges are gone (v0.79): an old save's siege fleet turns aggressive
-	cb.navy().fleets[0].doctrine = "siege"
-	cb.navy().fleets[0].target = [vp, 6]
-	ok(str(cb.navy().fleets[0].doctrine) == "aggressive" and cb.navy().fleets[0].target == [-1, -1] and not cb.DOCTRINES.has("siege"), "old siege fleets turn aggressive and lose their sector target")
+	# v0.79: war fleets and doctrines are gone; an old save's fleets fold into one group
+	cb.navy().fleets = [{"name": "Home guard", "doctrine": "siege", "retreat": 0.3, "target": [vp, 6], "auto": true}, {"name": "B", "doctrine": "escort"}]
+	ok(cb.navy().fleets.size() == 1 and not cb.navy().fleets[0].has("doctrine") and cb.war_order(vp) == "guard", "old war fleets fold into one group that guards")
+	cb.set_war_order(vp, "escort")
+	ok(cb.war_order(vp) == "escort", "warships can be ordered to escort you")
+	cb.set_war_order(vp, "guard")
 	# your own ship can be shot down: cargo lost, you wake in the med bay at
 	# the last station and the insurer replaces the hull after a claim wait
 	g.S.current = vp
@@ -1486,12 +1487,12 @@ func test_colonies():
 		g.S.stock[i] = 500
 	ok(co.found_lock(0) == "", "a station can be opened at a charted planet with no sectors held (%s)" % co.found_lock(0))
 	var cost0: float = co.colony_cost(0)
-	var cap0: int = g.combat.command_cap()
+	var cap0: int = g.combat.based_cap(0)
 	ok(co.found(0, "fortress") and co.stage(0) == 1 and co.template(0) == "fortress", "open a fortress station")
 	ok(cost0 > 0.0 and int(g.S.stock[33]) == 460, "the station kit costs credits and materials")
 	ok(co.colony_look(0).template == "fortress" and co.colony_look(0).seed != co.colony(1).seed, "each station has its own look and seed")
 	ok(co.colony_look(0).form == "orbital" and co.FORMS.mining == "asteroid" and co.FORMS.balanced == "ring", "stations are orbital, ring habitats or asteroid stations")
-	ok(g.combat.command_cap() == cap0 + 4, "a fortress adds command points")
+	ok(g.combat.based_cap(0) == cap0 + 6, "a fortress bases 6 more warships")
 	if g.get("traffic") != null:
 		ok(bool(g.traffic.st_by_wi.get(0, {}).get("own", false)) or g.exchange.spots(0).size() > 0, "your station joins the traffic network")
 	# growth from supplied goods
@@ -1585,10 +1586,10 @@ func test_colonies():
 	ok(g.contraband.scanner_near().is_empty(), "no scans in a free port's space")
 	g.S.current = cur0
 	co.colony(1).stage = 0
-	# post-clear economy
+	# v0.79: a worked-out belt no longer changes taxes
 	var t0: float = co.tax_rate(0)
 	g.S.worlds[0].done = true
-	ok(co.tax_rate(0) > t0, "a cleared belt pays more in taxes")
+	ok(is_equal_approx(co.tax_rate(0), t0), "a cleared belt pays no extra taxes")
 	g.S.worlds[0].done = false
 	# no taxes offline (v0.47), and save
 	var held0: float = g.accounts.held(0)
@@ -1840,18 +1841,21 @@ func test_offline():
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
-	# a cleared belt's royalties: nothing offline, held while playing
+	# v0.79: a cleared belt pays no royalties, offline or in play
 	fresh()
 	g.S.worlds[0].done = true
 	var c1 := float(g.S.credits)
 	var rep3: Dictionary = g.saver.offline(2.0 * 3600.0)
-	ok(float(g.S.credits) - c1 <= 1.0 and g.accounts.held(0) == 0.0, "no royalties while you are away (%s CR)" % g.fmt(float(rep3.credits)))
+	ok(float(g.S.credits) - c1 <= 1.0 and g.accounts.held(0) == 0.0, "nothing pays while you are away (%s CR)" % g.fmt(float(rep3.credits)))
 	g.S.player = Vector2(5000, 5000)
 	for i in range(60 * 30):
 		g.accounts.step(1.0)
-	var rr: float = g.royalty_of(0)
-	ok(absf(float(g.S.credits) - c1) <= 1.0 and absf(float(g.accounts.account(0).royalty) - rr * g.accounts.HOLD_MINUTES * 60.0) < 0.5, "royalties fill the station account up to %d minutes, away from the station" % int(g.accounts.HOLD_MINUTES))
-	ok(float(g.accounts.st().capped) > 0.0, "royalties past the cap are lost")
+	ok(float(g.accounts.account(0).get("royalty", 0.0)) == 0.0, "a cleared belt pays no royalties")
+	# station accounts still hold only HOLD_MINUTES of income
+	for i in range(60 * 30):
+		g.accounts.deposit(0, "tax", 2.0, 2.0)
+	ok(absf(float(g.accounts.account(0).tax) - 2.0 * g.accounts.HOLD_MINUTES * 60.0) < 0.5, "station accounts fill up to %d minutes of income" % int(g.accounts.HOLD_MINUTES))
+	ok(float(g.accounts.st().capped) > 0.0, "income past the cap is lost")
 
 # ------------------------------------------------------------ progression
 

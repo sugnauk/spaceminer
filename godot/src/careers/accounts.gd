@@ -99,14 +99,9 @@ func collect(wi: int, quiet := false) -> float:
 			g.audio.play("deliver", Vector2.ZERO)
 	return total
 
-## Live play: belt royalties pay into each cleared planet's account, and
-## docking at your station collects it.
+## Live play: docking at your station collects its account. (Belt
+## royalties ended in v0.79; royalties an old save still holds pay out.)
 func step(dt: float):
-	for i in range(g.S.worlds.size()):
-		if not g.S.worlds[i].done:
-			continue
-		var r: float = g.royalty_of(i)
-		deposit(i, "royalty", r * dt, r)
 	var wi := int(g.S.current)
 	if held(wi) > 0.0 and g.fuel != null and g.fuel.at_station():
 		collect(wi)

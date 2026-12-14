@@ -343,7 +343,7 @@ MEGA = [
   dict(name="Field coils", credits=140000, mats=m(Superconductor=20, Fuel_cells=60), time=120),
   dict(name="Gate lattice", credits=200000, mats=m(Exotic_alloy=6, Quantum_core=4), time=180),
   dict(name="Ignition", credits=260000, mats=m(Quantum_core=6, Dark_matter=6), time=200)]),
- dict(key="industrial_ring", name="Planetary industrial ring", desc="A ring around the planet: royalties from it x3 and +25% sale prices there.", stages=[
+ dict(key="industrial_ring", name="Planetary industrial ring", desc="A ring around the planet: +25% sale prices and +50% station taxes there.", stages=[
   dict(name="Ring segments", credits=120000, mats=m(Steel=120, Hull_plating=40), time=120),
   dict(name="Habitat modules", credits=160000, mats=m(Machinery=40, Electronics=40), time=150),
   dict(name="Mass drivers", credits=220000, mats=m(Advanced_components=20, Superconductor=16), time=180),
