@@ -85,6 +85,8 @@ func test_marks():
 			if not x.has("site_key"):
 				pick = x
 				break
+		if not pick.is_empty():
+			pick.tier = 1      # offers can roll a tier above yours (locked)
 		if not pick.is_empty() and gr.accept(str(pick.id)):
 			mk.invalidate()
 			var gm: Dictionary = mk.by_key("ground:" + str(pick.id))
