@@ -5,7 +5,9 @@ extends Control
 ##
 ## Left half:   floating analogue stick (appears where the thumb lands).
 ## Right side:  MINE, BOOST, DROP (unload) are held; HOME and the small
-##              buttons under the minimap are tapped.
+##              buttons under the minimap are tapped. A gold USE button
+##              (v0.58) appears when there is something to dock at, land
+##              on or board: the interact key (src/flight/interact.gd).
 ## Free area:   tap to set a waypoint, pinch with two fingers to zoom.
 ##
 ## v0.28 (#98): on foot (stations, your base, the hangar, the sales hall and
@@ -71,8 +73,13 @@ func buttons() -> Array:
 		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
 		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
 	]
+	# v0.58: the interact key as a gold USE button, only while there is
+	# something to dock, land, board or use (src/flight/interact.gd)
+	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
+	if not it.is_empty():
+		list.append(["use", str(it.get("short", "USE")), Vector2(W - 214, H - 170), 26.0, false])
 	# small square buttons in two columns under the minimap
-	var small := [["cmd", "WRIST"], ["map", "MAP"], ["menu", "MENU"], ["overlay", "INFO"], ["zoom_in", "+"], ["zoom_out", "-"]]
+	var small := [["cmd", "WRIST"], ["map", "MAP"], ["menu", "MENU"], ["quick", "CMD"], ["zoom_in", "+"], ["zoom_out", "-"]]
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		small.append(["full", "FULL"])
 	for i in range(small.size()):
@@ -217,7 +224,8 @@ func tap(id: String):
 		"cmd": open_wristlink()
 		"map": g.ui.toggle("win_map")
 		"menu": g.ui.escape()
-		"overlay": g.overlay = not g.overlay
+		"quick": g.controls.open_quick()
+		"use": g.interact.use()
 		"zoom_in": g.zoom_target = clampf(g.zoom_target * 1.25, 0.08, 2.4)
 		"zoom_out": g.zoom_target = clampf(g.zoom_target / 1.25, 0.08, 2.4)
 		"full": g.toggle_fullscreen()
@@ -276,10 +284,15 @@ func _draw():
 	draw_circle(knob, 18.0, Color(0.95, 0.6, 0.17, 0.3 * a + 0.1))
 	draw_arc(knob, 18.0, 0, TAU, 24, Color(C_HOT, 0.85 * a), 2.0)
 	for b in buttons():
-		var held: bool = is_held(b[0]) or (b[0] == "overlay" and g.overlay)
+		var held: bool = is_held(b[0])
 		var c: Vector2 = b[2]
 		var r: float = b[3]
-		if r > 14.0:
+		if b[0] == "use":
+			# gold, pulsing: there is something here to use
+			var gold := Color("#ffc94a")
+			draw_circle(c, r, Color(gold, 0.35 + 0.15 * sin(g.time * 4.0)))
+			draw_arc(c, r, 0, TAU, 40, gold, 2.5)
+		elif r > 14.0:
 			draw_circle(c, r, C_ON if held else C_FILL)
 			draw_arc(c, r, 0, TAU, 40, C_LINE if not held else C_HOT, 2.0)
 			draw_arc(c, r - 4.0, -PI * 0.75, -PI * 0.55, 8, Color(0.95, 0.6, 0.17, 0.8), 2.0)

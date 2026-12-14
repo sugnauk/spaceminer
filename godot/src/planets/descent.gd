@@ -14,7 +14,7 @@ extends Node2D
 ##   "descent"  entry with plasma and a steerable corridor (Terra) or a
 ##              retro-burn (airless Selka); the cloud break or a dust flash;
 ##              the final approach: the tower's pad call, line up with WASD
-##              or press L to auto-land; touchdown, then landing.touchdown().
+##              or press E (interact) to auto-land; touchdown, then landing.touchdown().
 ##   "ascent"   lift-off from the pad, the climb through the clouds as the
 ##              sky darkens to stars, then landing.ascent_done().
 ##   "parked"   stand-in for the surface scene while it is not in the build:
@@ -891,7 +891,7 @@ func _draw_hud():
 			var dist := sp.distance_to(pad_pos())
 			_txt(r.position + Vector2(12, 22) * s, "FINAL APPROACH  ·  PAD %d" % pad, 8, Color.WHITE)
 			_txt(r.position + Vector2(12, 44) * s, "ALT %d m  ·  %s" % [int(sz * 0.25), "OVER PAD" if dist < pad_r() * 0.45 else "%d m TO PAD" % int(dist * 0.25)], 8, Style.GOOD)
-			var mode_txt: String = "AUTO-LAND ENGAGED" if auto else g.controls.prompt("land") + " auto-land  ·  " + g.controls.prompt("move") + " line up"
+			var mode_txt: String = "AUTO-LAND ENGAGED" if auto else g.controls.prompt("use") + " auto-land  ·  " + g.controls.prompt("move") + " line up"
 			_txt(r.position + Vector2(12, 66) * s, mode_txt, 8, Style.DIM)
 			if stage == "approach" and not auto and sz <= HOVER_Z + 1.0 and dist >= pad_r() * 0.45 and not comms.visible:
 				_txt(Vector2(0, vs.y - 90 * s), "HOLDING HOVER: LINE UP WITH PAD %d" % pad, 8, Style.GOLD, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
@@ -900,17 +900,19 @@ func _draw_hud():
 			var r2 := Rect2(Vector2(tr.x - w2, tr.y), Vector2(w2, 64 * s))
 			_box(r2, Style.CYAN)
 			_txt(r2.position + Vector2(12, 22) * s, "ON PAD %d  ·  ENGINES SAFE" % pad, 8, Color.WHITE)
-			_txt(r2.position + Vector2(12, 46) * s, g.controls.prompt("land") + " take off", 8, Style.CYAN)
+			_txt(r2.position + Vector2(12, 46) * s, g.controls.prompt("use") + " take off", 8, Style.CYAN)
 	# skip prompt (entry and burn, after the first time)
 	if (stage == "entry" or stage == "burn") and seen:
-		_txt(Vector2(0, vs.y - 40 * s), g.controls.prompt("land") + " skip to the final approach", 8, Style.DIM, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		_txt(Vector2(0, vs.y - 40 * s), g.controls.prompt("use") + " skip to the final approach", 8, Style.DIM, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 
 # ----------------------------------------------------------------- input
 
 func _unhandled_input(event):
 	if g == null or g.controls == null:
 		return
-	if not g.controls.hit(event, "land"):
+	# v0.58: the interact key (E / A) drives the descent; a pad's A counts
+	# through "interact" because the descent is a scene, not flight
+	if not (g.controls.hit(event, "use") or g.controls.hit(event, "interact")):
 		return
 	match stage:
 		"entry", "burn", "clouds", "dust":
