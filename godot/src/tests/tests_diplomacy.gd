@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_ftech, test_ftech_salvage, test_treaties, test_truce, test_land, test_lease, test_trade, test_trade_raids, test_trade_offline, test_diplo_save, test_diplo_perf]
+	return [test_ftech, test_ftech_salvage, test_treaties, test_truce, test_no_land, test_trade, test_trade_raids, test_trade_offline, test_diplo_save, test_diplo_perf]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -74,10 +74,10 @@ func test_ftech():
 	ft.st().active.erase("concord_harmonic")
 	var pw0: Vector2 = g.industry.power(0)
 	ok(absf(pw.x / pw0.x - 1.2) < 0.01, "Harmonic reactors give 20% more grid power")
-	var cc0: float = g.claims.claim_cost(0)
+	var cc0: float = g.colonies.colony_cost(0)
 	ft.grant("vharr_spawn", "researched")
 	ft.st().active["vharr_spawn"] = true
-	ok(absf(g.claims.claim_cost(0) / cc0 - 0.7) < 0.02, "Spawning pods cut claim costs by 30%")
+	ok(absf(g.colonies.colony_cost(0) / cc0 - 0.7) < 0.02, "Spawning pods cut the cost of a station by 30%")
 	# reverse-engineering needs that faction's goods
 	ok(ft.reverse_lock("concord_relic").begins_with("Needs"), "reverse-engineering needs relic shards")
 	ft.add_goods("concord", 20)
@@ -161,77 +161,18 @@ func test_truce():
 
 # ------------------------------------------------------------------- land
 
-func test_land():
+## v0.77: no buying or leasing faction sectors. A mining contract is the
+## way to work a faction plot.
+func test_no_land():
 	var dp = g.diplomacy
 	var cl = g.claims
-	g.S.credits = 1e8
-	var rp := chart(1)          # Ember Verge: the Clans' home system
-	var kp := chart(0, 1)       # second Kepler planet: one Clan sector
-	var k := first_sector(kp, "rust")
-	ok(k >= 0, "the Clans hold a sector on the second planet")
-	ok(not cl.can_mine(kp, cl.centre(kp, k)), "your vehicles cannot work it yet")
-	var cost: float = dp.buy_cost(kp, k)
-	var c0 := float(g.S.credits)
-	var e0 := float(g.factions.econ("rust").credits)
-	ok(dp.buy(kp, k), "buy a Clan sector")
-	ok(cl.owned(kp, k) and cl.can_mine(kp, cl.centre(kp, k)), "the bought sector is yours")
-	ok(absf(c0 - float(g.S.credits) - cost) < 0.01 and absf(float(g.factions.econ("rust").credits) - e0 - cost) < 0.01, "the price moves to their treasury")
-	# prices follow standing
-	var k2 := first_sector(rp, "rust")
-	g.S.standing["rust"] = 0.0
-	var p0: float = dp.buy_cost(rp, k2)
-	g.S.standing["rust"] = 60.0
-	ok(dp.buy_cost(rp, k2) < p0, "land is cheaper at higher standing")
-	g.S.standing["rust"] = -40.0
-	ok(dp.buy_lock(rp, k2).begins_with("They sell"), "the Clans will not sell when they dislike you")
-	g.S.standing["rust"] = 10.0
-	# their home region keeps half its holdings
-	var bought := 0
-	for i in range(4):
-		var kk := first_sector(rp, "rust")
-		if kk >= 0 and dp.buy(rp, kk):
-			bought += 1
-	ok(bought == 2 and dp.buy_lock(rp, first_sector(rp, "rust")) == "Part of their home region", "a faction keeps half of each home planet (%d bought)" % bought)
-	# the Vharr never sell; the Concord only to friends
-	var vp := chart(3)
-	ok(dp.buy_lock(vp, first_sector(vp, "vharr")) == "The Vharr never sell land", "the Vharr never sell land")
-	var cp := chart(2)
-	g.S.standing["concord"] = 5.0
-	ok(dp.buy_lock(cp, first_sector(cp, "concord")).begins_with("They sell"), "the Concord sell only at Friendly")
-	g.S.standing["concord"] = 30.0
-	ok(dp.buy(cp, first_sector(cp, "concord")), "the Concord sell to friends")
-
-func test_lease():
-	var dp = g.diplomacy
-	var cl = g.claims
-	g.S.credits = 1e7
+	ok(not dp.has_method("buy") and not dp.has_method("lease") and not dp.has_method("on_ore"), "no land sales or leases")
 	var kp := chart(0, 1)
 	var k := first_sector(kp, "rust")
-	ok(dp.lease(kp, k) and dp.leased(kp, k) and cl.owner(kp, k) == "rust", "lease a Clan sector; they still own it")
-	ok(cl.can_mine(kp, cl.centre(kp, k)), "your vehicles may work a leased sector")
-	# royalty on ore freed there
-	var w: Dictionary = g.S.worlds[kp]
-	var c0 := float(g.S.credits)
-	var e0 := float(g.factions.econ("rust").credits)
-	g.rocks.spawn_ore(w, cl.centre(kp, k), 1, 10, Vector2.ZERO)
-	var fee: float = 10.0 * float(g.db.res(1).value) * dp.lease_share("rust")
-	ok(absf(c0 - float(g.S.credits) - fee) < 0.01 and absf(float(g.factions.econ("rust").credits) - e0 - fee) < 0.01, "a quarter of the ore value goes to the owner")
-	var c1 := float(g.S.credits)
-	g.rocks.spawn_ore(w, cl.centre(kp, 0), 1, 10, Vector2.ZERO)
-	ok(float(g.S.credits) == c1, "no royalty in your own sectors")
-	# no poaching penalty, and their miners stand down
-	var s0: float = g.factions.standing("rust")
-	g.factions.on_player_break(kp, cl.centre(kp, k))
-	ok(g.factions.standing("rust") == s0, "mining a leased sector is not poaching")
-	var m0 := int(g.factions.econ("rust").mined)
-	for i in range(400):
-		g.factions.step_world(kp, 0.25)
-	ok(int(g.factions.econ("rust").mined) == m0, "their miners stand down in a leased sector")
-	# the lease ends if they turn against you
-	g.S.standing["rust"] = -60.0
-	dp.tick = 0.0
-	dp.step(0.1)
-	ok(not dp.leased(kp, k) and not cl.can_mine(kp, cl.centre(kp, k)), "a lease ends when standing collapses")
+	ok(k >= 0 and not cl.can_mine(kp, cl.centre(kp, k)), "your vehicles stay out of a Clan sector")
+	g.plots.st().jobs.append({"id": 999, "wi": kp, "k": k, "n": 10, "got": 0, "pay": 100.0, "tier": 0})
+	ok(cl.can_mine(kp, cl.centre(kp, k)) and not g.plots.illegal(kp, k), "a mining contract gives rights to the plot")
+	g.plots.st().jobs.clear()
 
 # ------------------------------------------------------------------ trade
 
@@ -343,11 +284,10 @@ func test_trade_raids():
 	r.to = ep
 	r.sec = first_sector(ep, "concord")
 	r.fac = "concord"
-	# a big empire draws raiders
-	for wi in range(3):
-		for k in range(g.claims.SECTORS):
-			if g.claims.owner(0, k) == "":
-				g.claims.sectors(0)[k].owner = "you"
+	# a big empire (many stations of your own) draws raiders
+	for wi in range(4):
+		g.colonies.colony(wi).stage = 1
+		g.colonies.colony(wi).template = "commercial"
 	var base: float = tr.risk(r).risk
 	ok(base > 0.15, "a large empire's route into Vharr space is risky (%.2f)" % base)
 	r.mercs = true
@@ -412,8 +352,6 @@ func test_diplo_save():
 	g.S.credits = 1e7
 	var r := setup_route()
 	var kp := int(r.to)
-	var k := first_sector(chart(1), "rust")
-	g.diplomacy.lease(chart(1), k)
 	g.diplomacy.sign_treaty("concord", "border")
 	g.S.stock[1] = 5000
 	g.diplomacy.pay_truce()
@@ -424,7 +362,7 @@ func test_diplo_save():
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
 	ok(g.trade.routes().size() == 1 and int(g.trade.routes()[0].freighters) == 2 and int(g.trade.st().freighters) == 2, "routes and freighters survive a save")
-	ok(g.diplomacy.leased(chart(1), k) and g.diplomacy.has_treaty("concord", "border") and g.diplomacy.truce_left() > 0.0, "leases, treaties and truces survive a save")
+	ok(g.diplomacy.has_treaty("concord", "border") and g.diplomacy.truce_left() > 0.0, "treaties and truces survive a save")
 	ok(g.ftech.active("rust_jury") and g.ftech.goods_of("vharr") == 3, "foreign tech and goods survive a save")
 	ok(int(r.to) == kp, "route target unchanged")
 	# a stage 3 save has none of these keys: the modules create them
@@ -439,8 +377,8 @@ func test_diplo_save():
 
 # ------------------------------------------------------------ performance
 
-## The stage 4 systems at their limits (six full routes, a lease on every
-## faction sector in reach) must cost next to nothing per frame.
+## The stage 4 systems at their limits (six full routes) must cost next to
+## nothing per frame.
 func test_diplo_perf():
 	g.S.credits = 1e9
 	g.S.stock[32] = 1000
@@ -460,23 +398,12 @@ func test_diplo_perf():
 					n += 1
 	g.S.standing["rust"] = 40.0
 	g.S.standing["concord"] = 40.0
-	var leases := 0
-	for e in g.diplomacy.faction_sectors():
-		if g.diplomacy.lease(int(e[0]), int(e[1])):
-			leases += 1
 	var frames := 12000
 	var t0 := Time.get_ticks_usec()
 	for i in range(frames):
 		g.trade.step(1.0 / 60.0)
 		g.diplomacy.step(1.0 / 60.0)
 	var per := float(Time.get_ticks_usec() - t0) / frames / 1000.0
-	print("  stage 4 per frame: %.4f ms (%d routes, %d leased sectors, %d trips)" % [per, n, leases, int(g.trade.routes()[0].trips)])
-	ok(n == g.trade.MAX_ROUTES and leases > 5, "perf setup: six full routes and %d leases" % leases)
+	print("  stage 4 per frame: %.4f ms (%d routes, %d trips)" % [per, n, int(g.trade.routes()[0].trips)])
+	ok(n == g.trade.MAX_ROUTES, "perf setup: six full routes")
 	ok(per < 0.5, "trade and diplomacy cost under 0.5 ms a frame (%.4f)" % per)
-	var w: Dictionary = g.world()
-	t0 = Time.get_ticks_usec()
-	for i in range(20000):
-		g.diplomacy.on_ore(w, Vector2(i % 500, 300), 1, 1)
-	var ore_us := float(Time.get_ticks_usec() - t0) / 20000.0
-	print("  lease royalty hook: %.2f us per ore chunk" % ore_us)
-	ok(ore_us < 20.0, "the royalty hook is cheap (%.2f us)" % ore_us)

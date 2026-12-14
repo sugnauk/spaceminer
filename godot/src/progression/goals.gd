@@ -1,6 +1,6 @@
 extends RefCounted
-## Corporation goals and progression: the "next goal" chain (megastructure
-## stages, contracts and craft orders), crafting plans that
+## Corporation goals and progression: the "next goal" chain (your stations,
+## contracts and craft orders), crafting plans that
 ## expand a goal into its full recipe tree, "Make it" production orders that
 ## steer Auto plants and ore policy behind the goal, and the corporation level
 ## (XP from almost everything, with a reward at every level).
@@ -181,9 +181,6 @@ func on_kill(cost: float, pos = null):
 func on_salvage(cost: float, pos = null):
 	add_xp(20.0 + cost / 100.0, pos, "salvage")
 
-func on_claim(cost: float, pos = null):
-	add_xp(50.0 + cost / 20.0, pos, "sector")
-
 func on_colony(cost: float, hub: bool):
 	var xp := (1500.0 if hub else 600.0) + cost / 60.0
 	add_xp(xp)
@@ -220,17 +217,13 @@ func candidates() -> Array:
 	var wi := int(g.S.current)
 	var co = g.get("colonies")
 	if co != null:
-		if co.stage(wi) == 0 and g.claims.owned_count(wi) >= 2 and _only_short(co.found_lock(wi)):
+		if co.stage(wi) == 0 and _only_short(co.found_lock(wi)):
 			out.append("colony:%d" % wi)
 		elif co.stage(wi) == 1 and _only_short(co.hub_lock(wi)):
 			out.append("hub:%d" % wi)
 	var ship := next_warship(wi)
 	if ship != "":
 		out.append("ship:%s:%d" % [ship, wi])
-	for key in g.S.mega:
-		var m: Dictionary = g.S.mega[key]
-		if not m.funded and int(m.stage) < g.db.mega_by_key[key].stages.size():
-			out.append("mega:" + str(key))
 	for o in g.S.contracts.active:
 		if int(o.get("res", -1)) >= 0 and str(o.get("kind", "")) == "rare":
 			out.append("contract:" + str(o.id))
@@ -263,15 +256,6 @@ func next_warship(wi: int) -> String:
 func goal_def(key: String) -> Dictionary:
 	var p := key.split(":")
 	match p[0]:
-		"mega":
-			var key2 := p[1]
-			var m: Dictionary = g.S.mega.get(key2, {})
-			var def: Dictionary = g.db.mega_by_key.get(key2, {})
-			if m.is_empty() or m.funded or int(m.stage) >= def.stages.size():
-				return {}
-			var s: Dictionary = def.stages[int(m.stage)]
-			return {"key": key, "title": str(def.name) + ": " + str(s.name), "sub": "megastructure stage %d of %d" % [int(m.stage) + 1, def.stages.size()],
-				"mats": s.mats, "credits": float(s.credits), "xp": 200.0 + float(s.credits) / 60.0, "done_text": "Stage supplied"}
 		"contract":
 			for o in g.S.contracts.active:
 				if str(o.id) == p[1]:
@@ -509,8 +493,6 @@ func complete(key: String) -> bool:
 	var parts := key.split(":")
 	var ok := false
 	match parts[0]:
-		"mega":
-			ok = g.industry.mega_fund(parts[1])
 		"contract":
 			for o in g.S.contracts.active.duplicate():
 				if str(o.id) == parts[1]:
@@ -534,7 +516,7 @@ func complete(key: String) -> bool:
 		c.run = false
 	cache = {}
 	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "+%d XP" % int(def.xp), Color("#7be07b"), "")
-	if parts[0] in ["craft", "mega", "ship"]:
+	if parts[0] in ["craft", "ship"]:
 		add_xp(float(def.xp))     # contracts pay XP in their own hooks
 	refresh()
 	return true

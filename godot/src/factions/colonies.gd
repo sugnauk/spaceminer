@@ -22,7 +22,7 @@ const STAGES := ["Outpost station", "Station", "Great station"]
 
 const TEMPLATES := {
 	"mining": {"name": "Mining station", "col": Color("#c9a26b"),
-		"desc": "Built into a large asteroid. Claims and outposts here cost 40% less."},
+		"desc": "Built into a large asteroid. Your vehicles at this planet fly 25% faster."},
 	"manufacturing": {"name": "Factory station", "col": Color("#ff9a4a"),
 		"desc": "Factory decks. Workers fill production targets 2.5x faster."},
 	"commercial": {"name": "Trade station", "col": Color("#ffd45e"),
@@ -104,7 +104,7 @@ func count(min_stage := 1) -> int:
 
 ## Settling costs more on later planets and for each colony you already run.
 func colony_cost(wi := -1) -> float:
-	return 90000.0 * pow(1.6, count(1)) * _rank_mult(wi)
+	return 90000.0 * pow(1.6, count(1)) * _rank_mult(wi) * (1.0 + g.fmod("station_cost"))
 
 func _rank_mult(wi: int) -> float:
 	if wi < 0:
@@ -230,22 +230,6 @@ func tax_rate(wi: int) -> float:
 	if g.S.worlds[wi].get("done", false):
 		r *= 1.25  # a cleared belt becomes a services economy
 	return r
-
-## Influence: a colony lets you claim sectors two steps from your own,
-## a hub lets you claim anywhere on the planet.
-func in_reach(wi: int, k: int) -> bool:
-	var s := stage(wi)
-	if s >= 2:
-		return true
-	var n: int = g.claims.SECTORS
-	var reach := 2 if s == 1 else 1
-	for d in range(1, reach + 1):
-		if g.claims.owned(wi, (k + d) % n) or g.claims.owned(wi, (k - d + n) % n):
-			return true
-	return false
-
-func cost_mult(wi: int) -> float:
-	return 0.6 if has_bonus(wi, "mining") else 1.0
 
 func command_bonus() -> int:
 	var n := 0

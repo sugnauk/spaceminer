@@ -775,8 +775,6 @@ func build_fleet_tab():
 
 func build_industry():
 	return w_industry.build_industry()
-func build_sectors(wi: int):
-	return w_industry.build_sectors(wi)
 var dip_ui
 
 func dip_page(p: String):

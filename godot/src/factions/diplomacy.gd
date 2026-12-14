@@ -1,12 +1,10 @@
 extends RefCounted
-## Diplomacy (factions stage 4): treaties, Vharr tribute truces, and buying or
-## leasing ring sectors from the other factions.
+## Diplomacy (factions stage 4): treaties and Vharr tribute truces.
 ##
 ## Treaties need a minimum standing to sign and lapse if standing falls well
 ## below it:
-##  * border pact: freezes the border, so neither side spreads into the other's
-##    empty sectors (colonies, stage 5, read border_frozen);
-##  * open trade: no tariff on trade routes, 10% off their land and technology;
+##  * border pact: freezes the border between you;
+##  * open trade: no tariff on trade routes, 10% off their technology;
 ##  * non-aggression: they launch no raids on you or your freighters;
 ##  * alliance: shared defence (allied ships join your fights) and escorts that
 ##    halve raids on your routes.
@@ -14,32 +12,24 @@ extends RefCounted
 ## they launch no raids. Each truce in a row costs more; the price relaxes
 ## again after an hour without one.
 ##
-## Land: the Clans sell sectors readily, the Concord only to friends, and the
-## Vharr never. Prices fall as standing rises. A lease lets your vehicles work
-## a faction sector for a share of the ore value mined there; the faction's own
-## miners stand down meanwhile. A faction always keeps half of its holdings on
-## each planet of its home system, so it can never be bought out of existence.
+## v0.77: buying and leasing faction sectors is gone; the late game is your
+## own stations (colonies.gd).
 ##
-## State: S.diplo {treaties, truce, truces, calm, royalties} and per-sector
-## fields (lease) on w.sectors, all created on first use.
+## State: S.diplo {treaties, truce, truces, calm}, created on first use.
 
 const TREATIES := [
 	{"key": "border", "name": "Border pact", "min": -15.0, "cost": 1500.0,
 		"desc": "Freezes the border between you: neither side expands into the other's empty sectors."},
 	{"key": "trade", "name": "Open trade", "min": 10.0, "cost": 2500.0,
-		"desc": "No tariff on your trade routes to them, and 10% off their land and technology."},
+		"desc": "No tariff on your trade routes to them, and 10% off their technology."},
 	{"key": "nonaggression", "name": "Non-aggression pact", "min": 0.0, "cost": 3500.0,
-		"desc": "They launch no raids on your sectors or your freighters."},
+		"desc": "They launch no raids on your stations or your freighters."},
 	{"key": "alliance", "name": "Alliance", "min": 50.0, "cost": 12000.0,
 		"desc": "Shared defence: their warships join your fights, and their escorts halve raids on your routes. Includes non-aggression."},
 ]
 const LAPSE := 10.0             # a treaty lapses this far below its minimum
 const TRUCE_TIME := 1800.0      # seconds of peace one tribute buys
 const TRUCE_GROW := 1.35
-const LAND_MIN := {"rust": -30.0, "concord": 15.0}
-const LEASE_MIN := {"rust": -30.0, "concord": 0.0}
-const LEASE_SHARE := 0.25
-const HOME_SYSTEM := {"rust": 1, "vharr": 3, "concord": 4}
 
 var g
 var tick := 0.0
@@ -49,7 +39,7 @@ func _init(game):
 
 func st() -> Dictionary:
 	if not g.S.has("diplo"):
-		g.S.diplo = {"treaties": {}, "truce": 0.0, "truces": 0, "calm": 0.0, "royalties": {}}
+		g.S.diplo = {"treaties": {}, "truce": 0.0, "truces": 0, "calm": 0.0}
 	return g.S.diplo
 
 func treaty_def(key: String) -> Dictionary:
@@ -177,149 +167,6 @@ func pay_truce() -> bool:
 	g.notify("Ore tribute accepted: the Vharr hold off their raids for %d minutes" % int(truce_left() / 60.0), g.factions.color("vharr"))
 	return true
 
-# ---------------------------------------------------------------- land
-
-## Faction sectors on planets you have charted: [[wi, k, fac], ...].
-func faction_sectors(fac := "") -> Array:
-	var out: Array = []
-	for wi in range(mini(int(g.S.unlocked), g.S.worlds.size())):
-		var w: Dictionary = g.S.worlds[wi]
-		if w.get("stub", false):
-			continue
-		var secs: Array = g.claims.sectors(wi)
-		for k in range(secs.size()):
-			var o := str(secs[k].owner)
-			if g.factions.is_ai(o) and (fac == "" or o == fac):
-				out.append([wi, k, o])
-	return out
-
-## A faction keeps at least half its holdings on each planet of its home system.
-func protected(wi: int, k: int) -> bool:
-	var fac: String = g.claims.owner(wi, k)
-	if g.db.system_of(wi) != int(HOME_SYSTEM.get(fac, -1)):
-		return false
-	var base := 0
-	for h in g.factions.holdings(wi):
-		if str(h[0]) == fac:
-			base = int(h[1])
-	var left := 0
-	for s in g.claims.sectors(wi):
-		if str(s.owner) == fac:
-			left += 1
-	return left - 1 < int(ceil(base / 2.0))
-
-func sector_value(wi: int, k: int) -> float:
-	var v := 0.0
-	for r in g.S.worlds[wi].rocks:
-		if g.claims.sector_at(wi, r.p) == k:
-			v += int(r.amount) * float(g.db.res(int(r.type)).value)
-			for l in r.get("layers", []):
-				v += int(l.amount) * float(g.db.res(int(l.type)).value)
-	return v
-
-func land_mult(fac: String) -> float:
-	var f := clampf(2.2 - g.factions.standing(fac) / 100.0, 1.2, 3.0)
-	if has_treaty(fac, "trade"):
-		f *= 0.9
-	return f
-
-func buy_cost(wi: int, k: int) -> float:
-	var fac: String = g.claims.owner(wi, k)
-	var base := 1000.0 * pow(wi + 1, 1.3) + sector_value(wi, k) * 0.2
-	return float(g.price(base * land_mult(fac), 1.0, 0))
-
-func buy_lock(wi: int, k: int) -> String:
-	var fac: String = g.claims.owner(wi, k)
-	if not g.factions.is_ai(fac):
-		return "Not a faction sector"
-	if fac == "vharr":
-		return "The Vharr never sell land"
-	if g.factions.standing(fac) < float(LAND_MIN[fac]):
-		return "They sell land at standing %+d or better" % int(LAND_MIN[fac])
-	if protected(wi, k):
-		return "Part of their home region"
-	if float(g.S.credits) < buy_cost(wi, k):
-		return "Not enough credits"
-	return ""
-
-func buy(wi: int, k: int) -> bool:
-	if buy_lock(wi, k) != "":
-		return false
-	var fac: String = g.claims.owner(wi, k)
-	var cost := buy_cost(wi, k)
-	g.S.credits = float(g.S.credits) - cost
-	var e: Dictionary = g.factions.econ(fac)
-	e.credits = float(e.credits) + cost
-	var s: Dictionary = g.claims.sectors(wi)[k]
-	s.owner = g.claims.PLAYER
-	s.stage = 1
-	s.erase("lease")
-	s["bought"] = fac
-	s["claimed"] = float(g.S.play_time)
-	g.factions.change(fac, 2.0 if fac == "rust" else 0.0, "land sale")
-	g.notify("Bought sector %d of %s from the %s for %s CR" % [k + 1, g.db.planets[wi].name, g.factions.def(fac).name, g.fmt(cost)], g.claims.OWNER_COL[g.claims.PLAYER])
-	g.audio.play("build", Vector2.ZERO)
-	return true
-
-func leased(wi: int, k: int) -> bool:
-	return str(g.claims.sectors(wi)[posmod(k, g.claims.SECTORS)].get("lease", "")) == g.claims.PLAYER
-
-func lease_share(fac: String) -> float:
-	return LEASE_SHARE * (0.8 if has_treaty(fac, "trade") else 1.0)
-
-func lease_cost(wi: int, k: int) -> float:
-	return float(g.price(buy_cost(wi, k) * 0.12, 1.0, 0))
-
-func lease_lock(wi: int, k: int) -> String:
-	var fac: String = g.claims.owner(wi, k)
-	if not g.factions.is_ai(fac):
-		return "Not a faction sector"
-	if fac == "vharr":
-		return "The Vharr never lease land"
-	if leased(wi, k):
-		return "Leased"
-	if g.factions.standing(fac) < float(LEASE_MIN[fac]):
-		return "They lease at standing %+d or better" % int(LEASE_MIN[fac])
-	if float(g.S.credits) < lease_cost(wi, k):
-		return "Not enough credits"
-	return ""
-
-func lease(wi: int, k: int) -> bool:
-	if lease_lock(wi, k) != "":
-		return false
-	var fac: String = g.claims.owner(wi, k)
-	var cost := lease_cost(wi, k)
-	g.S.credits = float(g.S.credits) - cost
-	var e: Dictionary = g.factions.econ(fac)
-	e.credits = float(e.credits) + cost
-	g.claims.sectors(wi)[k]["lease"] = g.claims.PLAYER
-	g.notify("Leased sector %d of %s from the %s: they take %d%% of the ore value mined there" % [k + 1, g.db.planets[wi].name, g.factions.def(fac).short, int(lease_share(fac) * 100.0)], g.factions.color(fac))
-	return true
-
-func end_lease(wi: int, k: int, why := ""):
-	var s: Dictionary = g.claims.sectors(wi)[k]
-	if not s.has("lease"):
-		return
-	s.erase("lease")
-	for u in g.S.worlds[wi].units:
-		g.fleet.claim(wi, u, -1)
-	g.notify("Lease on sector %d of %s ended%s" % [k + 1, g.db.planets[wi].name, " (" + why + ")" if why != "" else ""], g.factions.color(str(s.owner)))
-
-## Royalty on ore freed from rocks in a leased sector (rocks.spawn_ore).
-func on_ore(w: Dictionary, p: Vector2, t: int, n: int):
-	var wi := int(w.get("planet", 0))
-	if w.get("stub", false) or not w.has("sectors"):
-		return
-	var k: int = g.claims.sector_at(wi, p)
-	if not leased(wi, k):
-		return
-	var fac: String = g.claims.owner(wi, k)
-	var fee := n * float(g.db.res(t).value) * lease_share(fac)
-	g.S.credits = float(g.S.credits) - fee
-	var e: Dictionary = g.factions.econ(fac)
-	e.credits = float(e.credits) + fee
-	st().royalties[fac] = float(st().royalties.get(fac, 0.0)) + fee
-
 # ---------------------------------------------------------------- clock
 
 ## Runs online every frame and once for the whole offline span.
@@ -344,26 +191,12 @@ func step(dt: float):
 			if g.factions.standing(fac) < float(treaty_def(key).min) - LAPSE:
 				s.treaties[fac].erase(key)
 				g.notify("The %s let the %s lapse: standing too low" % [g.factions.def(fac).name, treaty_def(key).name], Color("#ff6b4a"))
-	# leases end when the owner turns against you or the sector changes hands
-	for wi in range(mini(int(g.S.unlocked), g.S.worlds.size())):
-		var w: Dictionary = g.S.worlds[wi]
-		if w.get("stub", false) or not w.has("sectors"):
-			continue
-		for k in range(w.sectors.size()):
-			var sec: Dictionary = w.sectors[k]
-			if not sec.has("lease"):
-				continue
-			var o := str(sec.owner)
-			if not g.factions.is_ai(o):
-				sec.erase("lease")
-			elif g.factions.standing(o) < float(LEASE_MIN.get(o, 0.0)) - LAPSE:
-				end_lease(wi, k, "standing too low")
 
 # ------------------------------------------------------------------ dev
 
 ## --diplo-demo: a mid-game diplomatic position for renders. The player is at
 ## the second Kepler planet with freighters running to the Clans' port in the
-## same ring, a bought sector, a leased one, treaties and foreign tech.
+## same ring, treaties and foreign tech.
 func dev_demo():
 	var wi := int(g.db.systems[0].first) + 1
 	for key in ["trade", "diplo", "ftech", "fgoods"]:
@@ -401,14 +234,6 @@ func dev_demo():
 	sign_treaty("rust", "trade")
 	sign_treaty("concord", "nonaggression")
 	sign_treaty("concord", "trade")
-	var ep := int(g.db.systems[1].first)
-	for k in range(g.claims.SECTORS):
-		if g.claims.owner(ep, k) == "rust":
-			if buy_lock(ep, k) == "":
-				buy(ep, k)
-			else:
-				lease(ep, k)
-				break
 	g.ftech.buy("rust_salvage")
 	g.ftech.buy("concord_shield")
 	g.ftech.add_salvage("vharr", 3)

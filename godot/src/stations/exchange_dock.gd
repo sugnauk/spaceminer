@@ -412,8 +412,8 @@ func dock(pt := {}) -> bool:
 	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
 	want_zone = ""
 	if home:
-		opts["label"] = "HOME BASE · " + str(g.db.planets[wi].name).to_upper()
-		opts["sub"] = "Your hangar · base concourse"
+		opts["label"] = ("HOME BASE · " if wi == g.base.base_wi() else "YOUR STATION · ") + str(g.db.planets[wi].name).to_upper()
+		opts["sub"] = "Your hangar · base concourse" if wi == g.base.base_wi() else "Your hangar · station decks"
 		opts["home"] = true
 	elif g.galaxy.owner(g.galaxy.system_of(wi)) == "concord":
 		opts["style"] = "white"
@@ -457,7 +457,14 @@ func dock(pt := {}) -> bool:
 ## Your base on this planet berths the ship you fly, so you land in (and
 ## launch from) its bay in the base itself.
 func home_bay(wi: int) -> bool:
-	return g.get("base") != null and g.base.has_hub(wi) and g.get("home") != null and g.home.bay_of(int(g.S.hull_id)) >= 0
+	if g.get("base") == null or not g.base.has_hub(wi) or g.get("home") == null:
+		return false
+	# v0.77: a station you own has its own bays
+	var keep: int = g.home.site
+	g.home.use_site(wi)
+	var r: bool = g.home.bay_of(int(g.S.hull_id)) >= 0
+	g.home.site = keep
+	return r
 
 ## Wake up in your base (the guided start of a new game): the base scene
 ## mounts beside your ship in its bay (v0.28), where you launch from.
@@ -465,7 +472,7 @@ func enter_base() -> bool:
 	if inside() or busy() or g.get("base") == null or not g.base.has_hub(int(g.S.current)):
 		return false
 	var wi := int(g.S.current)
-	var opts := {"wi": wi, "home": true, "bay": bay, "label": "HOME BASE · " + str(g.db.planets[wi].name).to_upper(), "sub": "Your hangar · base concourse"}
+	var opts := {"wi": wi, "home": true, "bay": bay, "label": ("HOME BASE · " if wi == g.base.base_wi() else "YOUR STATION · ") + str(g.db.planets[wi].name).to_upper(), "sub": "Your hangar · base concourse"}
 	if home_bay(wi):
 		opts["at_bay"] = true
 	last_home = true

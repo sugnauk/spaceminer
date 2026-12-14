@@ -39,7 +39,7 @@ func build(body: VBoxContainer):
 	left.custom_minimum_size.x = 250
 	row.add_child(left)
 	if keys.is_empty():
-		left.add_child(ui.wrap_lbl("No open goals right now. Chart new systems, survey a megastructure or pick a craft order from the recipe book below.", 8, ui.C_DIM, 240))
+		left.add_child(ui.wrap_lbl("No open goals right now. Chart new systems, open a station of your own or pick a craft order from the recipe book below.", 8, ui.C_DIM, 240))
 	for k in keys:
 		var d: Dictionary = goals.goal_def(k)
 		var p: Dictionary = goals.plan(k)

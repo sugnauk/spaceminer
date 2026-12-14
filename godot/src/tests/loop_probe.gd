@@ -75,7 +75,6 @@ func run():
 	loop_crafting()
 	loop_exchange()
 	loop_combat()
-	loop_territory()
 	loop_colonies()
 	loop_trade()
 	loop_diplomacy()
@@ -159,25 +158,9 @@ func chart(si: int, n := 0) -> int:
 	g.rocks.ensure(wi)
 	return wi
 
-func claim_up_to(wi: int, n: int) -> int:
-	var got := 0
-	for pass_i in range(3):
-		for k in range(g.claims.sectors(wi).size()):
-			if g.claims.owned_count(wi) < n and g.claims.claim(wi, k):
-				got += 1
-	return got
-
-func loop_territory():
-	setup()
-	var b := snap()
-	var got := claim_up_to(0, 6)
-	print("  territory: %d sectors claimed" % got)
-	record("territory", b, 2.0)
-
 func loop_colonies():
 	setup()
 	var co = g.colonies
-	claim_up_to(0, 4)
 	var b := snap()
 	print("  colonies: found lock '%s'" % co.found_lock(0))
 	var ok: bool = co.found(0, "commercial")

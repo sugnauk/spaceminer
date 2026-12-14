@@ -21,6 +21,11 @@ extends RefCounted
 ## base stores what is placed on them (place_decor). The scene draws a
 ## placed item's key as a voxel sprite when one exists.
 ##
+## v0.77: every station you own (colonies.gd) is walkable too, built from the
+## same modules with the same planner. Each keeps its own layout, theme and
+## decor (w.colony.home); your guns, items, garden and records stay with the
+## home base. `site` is the station being walked or planned (-1: home base).
+##
 ## State: S.base.home (inside the base store, filled in for older saves).
 
 var g
@@ -98,6 +103,7 @@ const HYDRO_GROW := 240.0          # seconds per food pack, per garden
 const HYDRO_MAX := 6               # packs a garden holds
 const REPAIR_DISCOUNT := 0.75
 
+var site := -1                     # v0.77: the owned station being walked (-1: home base)
 var _hangar_fn := ""               # hangar.gd's own size mapping, when it has one
 var _hangar_script = null
 
@@ -144,6 +150,50 @@ static func ensure(b: Dictionary) -> Dictionary:
 func st() -> Dictionary:
 	return ensure(g.base.st())
 
+## Starter layouts for a station you own, by its speciality: the hub, a
+## hangar, and the rooms that suit it.
+const STATION_STARTER := {
+	"": [["core", 0, 0], ["hangar_m", 1, 0], ["storage", -1, 0], ["quarters", 0, 1]],
+	"fortress": [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["range", 0, 1]],
+	"mining": [["core", 0, 0], ["hangar_m", 1, 0], ["ore", -2, 0], ["storage", 0, 1]],
+	"manufacturing": [["core", 0, 0], ["hangar_m", 1, 0], ["workshop", -2, 0], ["ore", 0, 1]],
+	"logistics": [["core", 0, 0], ["hangar_l", 1, 0], ["storage", -1, 0], ["hire", 0, 1]],
+	"commercial": [["core", 0, 0], ["hangar_m", 1, 0], ["ops", -1, 0], ["trophy", 0, 1]],
+	"research": [["core", 0, 0], ["hangar_m", 1, 0], ["ops", -1, 0], ["hydro", 0, 1]],
+	"balanced": [["core", 0, 0], ["hangar_m", 1, 0], ["hydro", -1, 0], ["quarters", 0, 1]],
+	"freeport": [["core", 0, 0], ["hangar_m", 1, 0], ["hire", -1, 0], ["quarters", 0, 1]],
+}
+const STATION_THEME := {"fortress": "midnight", "mining": "ember", "manufacturing": "ember", "research": "glacier", "balanced": "verdant", "freeport": "ember"}
+
+## The layout being walked or planned: the home base, or the station you own
+## at `site` ({cells, next_id, theme, decor}).
+func lay() -> Dictionary:
+	if site < 0 or g.get("colonies") == null or site >= g.S.worlds.size() or g.colonies.stage(site) < 1:
+		return st()
+	return station_layout(site)
+
+func station_layout(wi: int) -> Dictionary:
+	var c: Dictionary = g.colonies.colony(wi)
+	var t: String = str(c.get("template", ""))
+	if not c.has("home") or not c.home is Dictionary or not (c.home as Dictionary).has("cells"):
+		var cells: Array = []
+		var id := 1
+		for s in STATION_STARTER.get(t, STATION_STARTER[""]):
+			cells.append({"id": id, "key": str(s[0]), "x": int(s[1]), "y": int(s[2])})
+			id += 1
+		var th: String = str(STATION_THEME.get(t, "steel"))
+		c["home"] = {"cells": cells, "next_id": id, "theme": th if THEMES.has(th) else "steel", "decor": []}
+	return c.home
+
+## Pick which layout the scene and planner use (wi -1 or your home base:
+## the home base itself).
+func use_site(wi: int):
+	site = wi if wi >= 0 and wi != g.base.base_wi() and g.get("colonies") != null and g.colonies.stage(wi) >= 1 else -1
+
+## The home base's own modules (storage caps and the garden live there).
+func _base_cells_of(key: String) -> Array:
+	return st().cells.filter(func(c): return str(c.key) == key)
+
 # ---------------------------------------------------------------- modules
 
 static func size_of(key: String) -> Vector2i:
@@ -151,7 +201,7 @@ static func size_of(key: String) -> Vector2i:
 	return Vector2i(int(s[0]), int(s[1]))
 
 func cells() -> Array:
-	return st().cells
+	return lay().cells
 
 func cell(id: int) -> Dictionary:
 	for c in cells():
@@ -260,7 +310,7 @@ func place_lock(key: String, x: int, y: int) -> String:
 func place(key: String, x: int, y: int) -> int:
 	if place_lock(key, x, y) != "":
 		return -1
-	var h := st()
+	var h := lay()
 	g.S.credits = float(g.S.credits) - float(MODULES[key].cost)
 	var id := int(h.next_id)
 	h.next_id = id + 1
@@ -314,10 +364,10 @@ func remove(id: int) -> bool:
 	g.S.credits = float(g.S.credits) + float(MODULES[str(c.key)].cost) * SELL_BACK
 	cells().erase(c)
 	var keep: Array = []
-	for dd in st().decor:
+	for dd in lay().decor:
 		if int(dd.get("room", -1)) != id:
 			keep.append(dd)
-	st().decor = keep
+	lay().decor = keep
 	return true
 
 ## Doors between modules that share an edge: [{a, b, q (grid square of a),
@@ -340,16 +390,16 @@ func links() -> Array:
 # ----------------------------------------------------------------- themes
 
 func theme() -> Dictionary:
-	return THEMES[str(st().theme)]
+	return THEMES.get(str(lay().theme), THEMES.steel)
 
 func set_theme(key: String) -> bool:
-	if not THEMES.has(key) or key == str(st().theme):
+	if not THEMES.has(key) or key == str(lay().theme):
 		return false
 	if float(g.S.credits) < THEME_PRICE:
 		g.notify("Not enough credits", Color("#ff8a4a"))
 		return false
 	g.S.credits = float(g.S.credits) - THEME_PRICE
-	st().theme = key
+	lay().theme = key
 	return true
 
 # ----------------------------------------------------------- hangar bays
@@ -418,10 +468,10 @@ func unberthed() -> Array:
 # ---------------------------------------------------------------- armoury
 
 func gun_cap() -> int:
-	return cells_of("armoury").size() * GUNS_PER_ARMOURY
+	return _base_cells_of("armoury").size() * GUNS_PER_ARMOURY
 
 func item_cap() -> int:
-	return cells_of("storage").size() * ITEMS_PER_STORAGE
+	return _base_cells_of("storage").size() * ITEMS_PER_STORAGE
 
 func guns() -> Array:
 	return st().guns
@@ -474,7 +524,7 @@ func stored_equipment() -> Array:
 func step(dt: float):
 	var h := st()
 	# the gardens grow food packs
-	var gardens := cells_of("hydro").size()
+	var gardens := _base_cells_of("hydro").size()
 	if gardens > 0 and int(h.pantry) < HYDRO_MAX * gardens:
 		h.hydro = float(h.hydro) + dt * gardens
 		while float(h.hydro) >= HYDRO_GROW and int(h.pantry) < HYDRO_MAX * gardens:
@@ -517,7 +567,7 @@ func repair() -> bool:
 func rest():
 	if g.get("roles") != null:
 		g.roles.set_injury(0.0)
-	g.pilot.st().med_wi = g.base.base_wi()
+	g.pilot.st().med_wi = site if site >= 0 else g.base.base_wi()
 
 ## Trophies for the trophy room: [{name, desc, tier}] (tier 0..3 picks the
 ## stand: plaque, bronze, silver, gold).
@@ -566,7 +616,7 @@ static func room_rect_tiles(c: Dictionary) -> Rect2i:
 
 func decor_in(id: int) -> Array:
 	var out: Array = []
-	for d in st().decor:
+	for d in lay().decor:
 		if int(d.get("room", -1)) == id:
 			out.append(d)
 	return out
@@ -578,13 +628,13 @@ func place_decor(id: int, spot: Vector2i, key: String) -> bool:
 	for d in decor_in(id):
 		if Vector2i(int(d.x), int(d.y)) == spot:
 			return false
-	st().decor.append({"room": id, "x": spot.x, "y": spot.y, "key": key})
+	lay().decor.append({"room": id, "x": spot.x, "y": spot.y, "key": key})
 	return true
 
 func remove_decor(id: int, spot: Vector2i) -> bool:
 	for d in decor_in(id):
 		if Vector2i(int(d.x), int(d.y)) == spot:
-			st().decor.erase(d)
+			lay().decor.erase(d)
 			return true
 	return false
 

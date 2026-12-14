@@ -835,8 +835,10 @@ func escalation() -> float:
 		if not g.S.worlds[wi].get("stub", false):
 			owned += g.claims.owned_count(wi) - 3
 			visited += 1
-	# planets you have actually worked, not how far you could fly: the whole
+	# v0.77: each station you own counts like three claimed sectors used to.
+	# Planets you have actually worked, not how far you could fly: the whole
 	# home cluster is open from the start
+	owned += g.colonies.count(1) * 3 if g.get("colonies") != null else 0
 	return float(owned) / 4.0 + float(maxi(0, visited - 1)) / 5.0
 
 func step_raids(wi: int, dt: float):

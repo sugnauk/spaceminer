@@ -203,19 +203,15 @@ func build_plots(body: VBoxContainer):
 	var pp = g.plots
 	var wi := int(g.S.current)
 	body.add_child(ui.header("Plots at %s" % str(g.db.planets[wi].name)))
-	body.add_child(ui.wrap_lbl("Fly through a plot in the ring to survey it. Lease one for 30 minutes and your drones work it; mining a plot another faction holds without rights is unlicensed mining.", 8, ui.C_DIM, 620))
+	body.add_child(ui.wrap_lbl("Fly through a plot in the ring to survey it. Take a mining contract and your drones work that plot too; mining a plot another faction holds without a contract is unlicensed mining.", 8, ui.C_DIM, 620))
 	for k in range(g.claims.SECTORS):
 		var own: String = g.claims.owner(wi, k)
-		var who := "yours" if own == g.claims.PLAYER else ("free" if own == "" else str(g.factions.def(own).get("short", own)))
+		var who := "home" if own == g.claims.PLAYER else ("free" if own == "" else str(g.factions.def(own).get("short", own)))
 		var rights := ""
-		if pp.leased(wi, k):
-			rights = "leased %dm" % int(pp.lease_left(wi, k) / 60.0)
-		elif not pp.contract_on(wi, k).is_empty():
+		if not pp.contract_on(wi, k).is_empty():
 			rights = "contract"
 		var cind := "  CINDRITE" if pp.surveyed(wi, k) and pp.cindrite(wi, k) else ""
 		var row: HBoxContainer = ui.hbox([ui.lbl("Plot %d  grade %s  %s%s  %s" % [k + 1, pp.known_grade(wi, k), who, cind, rights], 8, ui.C_TEXT)])
-		if own != g.claims.PLAYER:
-			row.add_child(ui.btn("Lease: %s CR" % g.fmt(pp.lease_cost(wi, k)), func(): pp.lease(wi, k), float(g.S.credits) < pp.lease_cost(wi, k), "30 minutes of mining rights", 8))
 		body.add_child(row)
 	body.add_child(ui.header("Mining contracts"))
 	for o in pp.offers(wi):

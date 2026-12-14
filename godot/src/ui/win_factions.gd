@@ -26,7 +26,7 @@ func build_factions():
 func build_colonies():
 	var co = g.colonies
 	var wi := int(g.S.current)
-	ui.body.add_child(ui.wrap_lbl("Your stations across the galaxy. The drop-off hub at any planet in a charted system can be opened as your own Station with a station kit, and later raised to a Great station. Each station follows a speciality that sets its bonus and its look; a lawless Free port fences contraband and draws smugglers instead of patrols. Your stations see their own traffic. Population grows when you supply Fuel cells (and Electronics at Great stations) and pays taxes into the station account, which you collect by docking (it holds %d minutes of taxes, then stops filling). A Great station is crowned with its speciality's megastructure and brings its effect." % int(g.accounts.HOLD_MINUTES), 8, ui.C_DIM, 760))
+	ui.body.add_child(ui.wrap_lbl("Your stations across the galaxy. The drop-off hub at any planet in a charted system can be opened as your own Station with a station kit, and later raised to a Great station. Each station follows a speciality that sets its bonus and its look; a lawless Free port fences contraband and draws smugglers instead of patrols. Your stations see their own traffic. Population grows when you supply Fuel cells (and Electronics at Great stations) and pays taxes into the station account, which you collect by docking (it holds %d minutes of taxes, then stops filling). A Great station is crowned with its speciality's megastructure and brings its effect. Land at your station's pads to walk its decks: it is built from the same modules as your home base, and its command hub has its own planner." % int(g.accounts.HOLD_MINUTES), 8, ui.C_DIM, 760))
 	var st: int = co.stage(wi)
 	ui.body.add_child(ui.header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
@@ -89,7 +89,7 @@ func build_military():
 	var wi := int(g.S.current)
 	var nv: Dictionary = cb.navy()
 	var yard: bool = not cb.shipyard(wi).is_empty()
-	ui.body.add_child(ui.wrap_lbl("Warships are built from credits and factory parts at a shipyard, one hull at a time. Command points (%d of %d used) grow with the sectors you hold. Raids only come where hostile factions live, or once your territory is large; your station and home sectors can never be taken." % [cb.command_used(), cb.command_cap()], 8, ui.C_DIM, 760))
+	ui.body.add_child(ui.wrap_lbl("Warships are built from credits and factory parts at a shipyard, one hull at a time. Command points (%d of %d used) grow with your home space and your stations. Raids only come where hostile factions live, or once you own many stations; your home sectors can never be taken." % [cb.command_used(), cb.command_cap()], 8, ui.C_DIM, 760))
 	ui.body.add_child(ui.header("Shipyard at " + g.db.planets[wi].name + ("" if yard else "  (none: build one in Industry)")))
 	for q in nv.queue:
 		var row := ui.hbox([ui.lbl(str(cb.cls(str(q.cls)).name) + " at " + g.db.planets[int(q.wi)].name, 8, ui.C_TEXT)])

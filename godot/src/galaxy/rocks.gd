@@ -508,8 +508,6 @@ func spawn_ore(w: Dictionary, p: Vector2, t: int, n: int, v: Vector2):
 		return
 	w.ore.append({"p": p, "v": v, "type": t, "n": n})
 	ver += 1
-	if g.diplomacy != null:
-		g.diplomacy.on_ore(w, p, t, n)
 	var f: Dictionary = g.industry.flow_of(int(w.get("planet", 0)))
 	f.mined = float(f.mined) + n
 

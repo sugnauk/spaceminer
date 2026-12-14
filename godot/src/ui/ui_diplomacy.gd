@@ -8,7 +8,7 @@ var ui
 var g
 var page := "rep"
 
-const PAGES := [["rep", "Reputation"], ["standing", "Standing & treaties"], ["land", "Land"], ["trade", "Trade routes"], ["tech", "Foreign tech"]]
+const PAGES := [["rep", "Reputation"], ["standing", "Standing & treaties"], ["trade", "Trade routes"], ["tech", "Foreign tech"]]
 
 func _init(u):
 	ui = u
@@ -25,7 +25,6 @@ func build_factions(body: VBoxContainer):
 	match page:
 		"rep": preload("res://src/ui/win_reputation.gd").new(ui).build(body)
 		"standing": build_standing(body)
-		"land": build_land(body)
 		"trade": build_trade(body)
 		"tech": build_ftech(body)
 
@@ -85,43 +84,6 @@ func build_standing(body: VBoxContainer):
 	for f in g.db.data.FACTIONS:
 		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
 	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
-
-# ---------------------------------------------------------------- land
-
-func build_land(body: VBoxContainer):
-	var dp = g.diplomacy
-	body.add_child(ui.wrap_lbl("Buy faction sectors outright, or lease them: your vehicles work a leased sector and the owner takes a share of the ore value mined there. The Clans sell readily, the Concord only to friends, and the Vharr never. Better standing means lower prices; open trade takes 10% off. Every faction keeps half of its home region.", 8, ui.C_DIM, 760))
-	var list: Array = dp.faction_sectors()
-	if list.is_empty():
-		body.add_child(ui.lbl("No faction sectors on the planets you have charted yet. Chart more planets from the Galaxy map.", 8, ui.C_DIM))
-		return
-	var last := -1
-	for e in list:
-		var wi := int(e[0])
-		var k := int(e[1])
-		var fac := str(e[2])
-		if wi != last:
-			last = wi
-			body.add_child(ui.header(str(g.db.planets[wi].name) + "  •  " + str(g.db.systems[g.db.system_of(wi)].name)))
-		var leased: bool = dp.leased(wi, k)
-		var name: Label = ui.lbl("Sector %d  •  %s%s  •  %s CR of ore" % [k + 1, g.factions.def(fac).short, "  •  LEASED" if leased else "", g.fmt(dp.sector_value(wi, k))], 8, g.factions.color(fac))
-		name.custom_minimum_size.x = 330
-		var bl: String = dp.buy_lock(wi, k)
-		var buy: Button = ui.btn("Buy  " + g.fmt(dp.buy_cost(wi, k)) + " CR", func(): dp.buy(wi, k), bl != "", bl if bl != "" else "The sector becomes yours: claim beacon, outposts and vehicles.", 8)
-		var lb: Button
-		if leased:
-			lb = ui.btn("End lease", func(): dp.end_lease(wi, k, "you ended it"), false, "Hand the sector back.", 8)
-		else:
-			var ll: String = dp.lease_lock(wi, k)
-			lb = ui.btn("Lease  " + g.fmt(dp.lease_cost(wi, k)) + " CR", func(): dp.lease(wi, k), ll != "",
-				ll if ll != "" else "Up front, then %d%% of the ore value you mine there." % int(dp.lease_share(fac) * 100.0), 8)
-		body.add_child(ui.hbox([name, buy, lb]))
-	var roy: Dictionary = dp.st().royalties
-	if not roy.is_empty():
-		var parts: Array = []
-		for f in roy:
-			parts.append("%s %s CR" % [g.factions.def(f).short, g.fmt(float(roy[f]))])
-		body.add_child(ui.lbl("Lease royalties paid so far: " + ",  ".join(parts), 8, ui.C_DIM))
 
 # --------------------------------------------------------------- trade
 
