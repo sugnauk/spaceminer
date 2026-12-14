@@ -76,14 +76,14 @@ func st() -> Dictionary:
 	return g.stores.section(self)
 
 ## Every planet of the home cluster is open from the start: no clearance
-## gate, no permits. (S.unlocked stays: it now records how far into the
+## gate, no jump permits. (S.unlocked stays: it now records how far into the
 ## cluster you have flown, which older systems use to scale prices.)
 func open_home(s: Dictionary):
-	if not s.has("permits") or not s.permits is Dictionary:
-		s.permits = {}
+	if not s.has("open_systems") or not s.open_systems is Dictionary:
+		s.open_systems = {}
 	for si in range(g.db.systems.size()):
 		if g.db.is_home(si):
-			s.permits[str(si)] = true
+			s.open_systems[str(si)] = true
 	if s.has(store_key):
 		s[store_key].home_open = true
 
@@ -254,8 +254,9 @@ func travel_lock(to_wi: int) -> String:
 		return "You are serving time in Gravelock"
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
-	if not g.progress.planet_open(to_wi):
-		var lock: String = g.explore.chart_lock(to_wi) if g.get("explore") != null else "Not charted"
+	# no jump permits: any system on a known lane route can be reached
+	if g.db.system_of(to_wi) != g.db.system_of(int(g.S.current)):
+		var lock: String = g.galaxy.jump_lock(g.db.system_of(to_wi))
 		if lock != "":
 			return lock
 	if drive() + 0.001 < drive_cost(to_wi):
