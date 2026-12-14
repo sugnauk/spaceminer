@@ -2,6 +2,41 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.63.1 (2026-12-14)
+
+- Behind the scenes: the automated tests for on-foot contracts no longer fail at random. They sometimes picked a contract a tier above the test ship, which the game rightly refuses. No change to gameplay.
+
+## v0.63.0 (2026-12-14)
+
+- Your home base now has its own hangar, like a station's: you land through its space door, walk off your ship and take the lift up into the base.
+- From your ship's bay in the base, walk aboard to explore your ship in the hangar, or launch to go straight down into the launch.
+- Your other ships park in the other bays of your home hangar.
+- Hangar space doors at stations and at home now open in stages: a launch klaxon and spinning warning beacons, four heavy slats lifting one after another, and an atmosphere shield across the opening that ripples as you pass through. They close again behind you after landing.
+- Ships wait for the door to open before they fly out, and station traffic does the same.
+
+## v0.62.0 (2026-12-14)
+
+- One interact key for docking and landing: fly into a docking lane, over your base pad, beside your parked capital ship, alongside a disabled ship or into a planet's landing zone and press E (pad A, touch USE). A prompt names what it does, for example "Land at Hollow Fall".
+- Exchanges, your base pad and your capital ship no longer dock you automatically. Buyer's guide routes to a shop still do.
+- Landing zones are drawn in flight as dashed rings with the world's name. E lands at your picked site, your contract's site or the capital; pick another on Map, Landing.
+- The descent uses E too: skip to the final approach, auto-land and take off.
+- New pilot console (` or middle click, pad D-pad down, touch CMD): flight assist, weapons safe/free, power, special missiles and the logistics overlay as ship settings, plus every flight command.
+- Fewer keys: missiles Q, flares G, scanner V. L, F3, O, 7, 9, 0, F4 and the one-letter window keys (U B N T K H C Y Z G X) are unbound; their actions are on the pilot console or in the Wristlink, and can still be bound in Settings.
+- Touch: a gold USE button appears when there is something to use; INFO became CMD.
+
+## v0.61.0 (2026-12-14)
+
+- Boarding a disabled ship now puts you on that hull's own deck plan, the same layout you walk on your own ship of that model, instead of a generated maze of compartments. A Packhorse has a Packhorse's bridge, quarters and hold. A Leviathan has its flight deck, crew deck, long hold and engine room.
+- You come aboard through the stern hatch. The crew are spread through the real rooms, the captain stands behind the helm, and the ship's cargo is stacked in its hold either side of the aisle.
+- Inside a boarded ship the camera uses the near top-down ship view, so walls don't hide the rooms.
+- Fighters and other ships with just a cockpit can't be boarded: crack their hold instead.
+
+## v0.60.0 (2026-12-14)
+
+- Jump permits are gone: every system can be jumped to for free, as long as a lane route to it runs through systems on your map. Drive fuel per lane is the only limit on how far one jump goes.
+- Jumping into a new system charts it and opens all its planets. The galaxy map's "Buy jump permit" button and the permit goals are removed.
+- Older saves keep every system they had a permit for. A permit goal you were working on is cleared.
+
 ## v0.59.0 (2026-12-13)
 
 - Every mission now uses one five-tier difficulty scale: Easy, Standard, Hard, Veteran and Elite.

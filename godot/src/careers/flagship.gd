@@ -237,7 +237,7 @@ func launch(i: int) -> bool:
 	armed = false
 	st().launches = int(st().launches) + 1
 	st().spawn = bool(st().spawn)
-	g.notify("%s launched from the %s. Fly back alongside and slow down to land aboard" % [str(g.db.hull(i).name), str(g.db.hull(cap).name)], Color("#8fe07a"))
+	g.notify("%s launched from the %s. Fly back alongside and press %s to land aboard" % [str(g.db.hull(i).name), str(g.db.hull(cap).name), g.controls.prompt("use")], Color("#8fe07a"))
 	return true
 
 ## The small ship back into its bay; you fly (and walk) the capital again.
@@ -316,10 +316,37 @@ func step(dt: float, unload := false):
 		return
 	if unload and d < RECOVER_R * 1.5 and g.total(g.S.cargo) > 0:
 		unload_to_parked()
-	if d < RECOVER_R and (g.S.velocity as Vector2).length() < RECOVER_SPEED and float(g.S.get("relaunch", 0.0)) <= 0.0:
-		armed = false
-		if recover() and g.get("aboard") != null:
+	# v0.58: landing aboard is the interact key (src/flight/interact.gd):
+	# recover_range() shows the prompt, recover_now() lands you
+	if bool(g.settings.get("auto_dock", false)) and recover_range() and recover_held() == "":
+		recover_now()
+
+## Close enough to the parked capital to land aboard (the interact prompt).
+func recover_range() -> bool:
+	var pk := parked()
+	if pk.is_empty() or not armed or int(g.S.current) != int(pk.wi):
+		return false
+	var s := carrier()
+	return not s.is_empty() and (g.S.player as Vector2).distance_to(s.p) < RECOVER_R
+
+## Why you can't land aboard yet ("" = you can).
+func recover_held() -> String:
+	if float(g.S.get("relaunch", 0.0)) > 0.0:
+		return "Your ship is still being replaced"
+	if (g.S.velocity as Vector2).length() >= RECOVER_SPEED:
+		return "Slow down to land aboard"
+	return ""
+
+## Land aboard the parked capital and walk its flight deck.
+func recover_now() -> bool:
+	if not recover_range() or recover_held() != "":
+		return false
+	armed = false
+	if recover():
+		if g.get("aboard") != null:
 			g.aboard.enter({"at_bay": true})
+		return true
+	return false
 
 ## combat.destroy: the parked capital was lost.
 func on_lost(s: Dictionary):

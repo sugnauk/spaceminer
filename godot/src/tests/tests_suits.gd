@@ -109,6 +109,7 @@ func board_site() -> Variant:
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
 	m.type = "clear"
+	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
 	m.foe = "bandit"
 	m.wi = int(g.S.current)
 	gr.accept(str(m.id))

@@ -23,7 +23,7 @@ const Routes := preload("res://src/ui/routes.gd")
 
 ## Touch bottom bar: these five, then "More" for the rest (proposal 5.3).
 const TOUCH_MAIN := ["home", "contracts", "map", "inventory", "ship"]
-const SET_CARD := "ui_v028_card"      # settings: the "controls changed" card was seen
+const SET_CARD := "ui_v058_card"      # settings: the "controls changed" card was seen (v0.58 scheme)
 const DIGITS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 
 var ui
@@ -407,9 +407,9 @@ func mark_card_seen():
 func show_controls_card():
 	var c = g.controls
 	var lines := [
-		"Every screen now lives in the Wristlink, in space and on foot: %s opens it (pad: View). %s jump to an app, %s step through the tabs." % [c.prompt("wristlink", "kb"), "[1]-[0]", "[Q] [E]"],
-		"New keys: %s Map, %s Inventory, %s Contracts. Industry and Military moved into the Corp app." % [c.prompt("win_map", "kb"), c.prompt("win_inventory", "kb"), c.prompt("win_contracts", "kb")],
-		"The old window keys (U, B, N, T, K, H, C, Y, L, Z) still open their page in the Wristlink. Crafting is now at the bench and in the Craft app (%s)." % c.prompt("win_craft", "kb"),
+		"One interact key: fly into a docking lane, over your base pad, beside your capital ship, alongside a disabled ship or into a planet's landing zone and press %s (pad: A, touch: USE). Exchanges no longer dock you automatically." % c.prompt("use", "kb"),
+		"%s also sends loader drones, resumes the autopilot and gets you out of the seat. Missiles %s, flares %s, scanner %s." % [c.prompt("use", "kb"), c.prompt("missile", "kb"), c.prompt("flares", "kb"), c.prompt("ping", "kb")],
+		"Flight assist, the logistics overlay, weapons free and interdiction moved to the pilot console (%s or middle click), with power and special missiles. The one-letter window keys are gone: %s opens every app." % [c.prompt("quick_menu", "kb"), c.prompt("wristlink", "kb")],
 		"Change any key in Settings > Controls.",
 	]
 	for ch in ui.modal.get_children():

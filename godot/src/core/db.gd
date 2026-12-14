@@ -20,15 +20,6 @@ const TYPE_COLORS := {
 	"toxic": ["#9aae3a", "#4c5a20", "#d0e060"], "magnetic": ["#4f62b0", "#262e60", "#9fa8ff"],
 }
 
-# Permit required to open each system after the first (industrial gate).
-const PERMITS := [
-	{},
-	{"credits": 60000, "mats": {"33": 20, "34": 40}},                 # Steel, Copper wire
-	{"credits": 250000, "mats": {"37": 20, "39": 30, "45": 30}},      # Electronics, Fuel cells, Coolant
-	{"credits": 900000, "mats": {"40": 12, "43": 30, "38": 20}},      # Superconductor, Hull plating, Machinery
-	{"credits": 3000000, "mats": {"42": 4, "41": 12, "46": 4}},       # Quantum core, Advanced components, Exotic alloy
-]
-
 ## Galaxy size for new games: total star systems including the 5-system home
 ## cluster. The single setting that scales the galaxy (300+ works unchanged);
 ## a save keeps the size and seed it was started with. Dev: --galaxy-size N.

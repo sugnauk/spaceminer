@@ -4,4 +4,3 @@ bump: minor
 - Set a route by clicking a shop, room or spot on the plan. The new on-foot minimap (bottom right) points the way and tells you which lift to take, and clears the route when you arrive.
 - Derelicts and boarded ships are mapped as you explore them.
 - The minimap can be turned off in Settings > Interface.
-- Fix: the on-foot prompt line showed G for Map; it now shows M, the key that opens it.

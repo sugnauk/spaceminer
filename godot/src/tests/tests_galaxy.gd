@@ -1,5 +1,5 @@
 extends RefCounted
-## Stage 6 checks: procedural galaxy, fog, permits, simulation levels,
+## Stage 6 checks: procedural galaxy, fog, free jumps (no permits), simulation levels,
 ## faction strategy, saves and a light full-size benchmark. Run as part of
 ## the smoke suite (tests.gd calls run(t) with the shared harness).
 
@@ -16,7 +16,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func run_all():
-	for s in [test_generation, test_home_unchanged, test_fog_permits, test_archetype_effects, test_levels,
+	for s in [test_generation, test_home_unchanged, test_fog_jumps, test_archetype_effects, test_levels,
 			test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_benchmark]:
 		t.fresh()
 		s.call()
@@ -130,7 +130,7 @@ func test_home_unchanged():
 			lanes_ok = false
 	ok(lanes_ok, "lanes are symmetric")
 
-# ------------------------------------------------------- fog and permits
+# --------------------------------------------------- fog and free jumps
 
 func neighbour_of_kepler() -> int:
 	for j in g.db.systems[0].lanes:
@@ -138,7 +138,7 @@ func neighbour_of_kepler() -> int:
 			return int(j)
 	return -1
 
-func test_fog_permits():
+func test_fog_jumps():
 	var gal = g.galaxy
 	ok(gal.known(0) == 2 and gal.known(4) == 2, "home cluster starts surveyed")
 	var n := neighbour_of_kepler()
@@ -153,21 +153,27 @@ func test_fog_permits():
 		if bool(g.db.systems[si].capital) and si >= 5 and gal.known(si) >= 1:
 			caps += 1
 	ok(caps == 3, "faction capitals are visible landmarks")
-	# a system two jumps out cannot be opened before its neighbour
+	# no jump permits: a system is reachable as soon as a known lane route
+	# leads there; one deep in the fog is not
+	var deep := -1
+	for si in range(5, gal.count()):
+		if gal.known(si) == 0 and gal.route(0, si, false).is_empty():
+			deep = si
+			break
+	ok(deep < 0 or gal.jump_lock(deep) != "", "a system with no known lane route can't be jumped to yet")
+	ok(not g.progress.planet_open(int(g.db.systems[n].first)), "generated planets are uncharted before the first visit")
+	ok(gal.jump_lock(n) == "", "Kepler's neighbour can be jumped to with no permit and no payment")
 	var far := -1
 	for j in g.db.systems[n].lanes:
 		if int(j) >= 5 and not g.db.systems[0].lanes.has(int(j)) and not g.progress.system_open(int(j)):
 			far = int(j)
-	g.galaxy.reveal(far, 1)
-	ok(far < 0 or gal.permit_lock(far) != "", "no permit without a lane from an open system")
-	ok(not g.progress.planet_open(int(g.db.systems[n].first)), "generated planets are closed before the permit")
-	ok(not gal.buy_permit(n), "permit needs the price")
-	g.S.credits = 1e9
-	for i in range(g.db.res_count):
-		g.S.stock[i] = 9999
-	ok(gal.buy_permit(n), "permit for Kepler's neighbour")
-	ok(g.progress.planet_open(int(g.db.systems[n].first)) and g.progress.planet_open(int(g.db.systems[n].first) + int(g.db.systems[n].count) - 1), "the permit opens every planet of a generated system")
+	if far >= 0:
+		g.galaxy.reveal(far, 1)
+		ok(gal.jump_lock(far) == "", "a mapped system two lanes out can be jumped to directly")
+	var credits0 := float(g.S.credits)
 	ok(gal.jump(n), "jump along the lane")
+	ok(float(g.S.credits) >= credits0, "jumping costs no permit")
+	ok(g.progress.planet_open(int(g.db.systems[n].first)) and g.progress.planet_open(int(g.db.systems[n].first) + int(g.db.systems[n].count) - 1), "arriving charts every planet of a generated system")
 	ok(g.db.system_of(int(g.S.current)) == n and gal.known(n) == 2, "arrived and surveyed")
 	ok(not g.S.worlds[int(g.S.current)].get("stub", false) and not g.world().rocks.is_empty(), "the arrival planet's ring generated")
 	var charted := true
@@ -175,8 +181,6 @@ func test_fog_permits():
 		if gal.known(int(j)) < 1:
 			charted = false
 	ok(charted, "arriving charts the neighbours")
-	if far >= 0:
-		ok(gal.permit_lock(far) == "", "a neighbour of an open system can be permitted")
 	# survey probes were removed: one left in flight by an older save lands on load
 	var target := -1
 	for si in range(5, gal.count()):
@@ -190,7 +194,7 @@ func test_fog_permits():
 	# routes
 	var r: Array = gal.route(0, n)
 	ok(r.size() == 2 and r[0] == 0 and r[1] == n, "route along a lane")
-	ok(gal.route(0, target).is_empty() or g.progress.system_open(target), "jump routes only cross open systems")
+	ok(gal.route(0, target).is_empty() or g.progress.system_open(target), "route() with only_open crosses charted systems only")
 
 # --------------------------------------------------------- archetype effects
 
@@ -203,7 +207,6 @@ func first_of(arch: String) -> int:
 func test_archetype_effects():
 	var cm := first_of("commercial")
 	ok(g.galaxy.sell_bonus(int(g.db.systems[cm].first)) > 0.0, "free ports pay more for ore")
-	ok(g.galaxy.permit(cm).mats.is_empty(), "free ports need no goods for the permit")
 	ok(g.galaxy.exchanges().has(cm) and g.galaxy.nearest_exchange(0) >= 0, "exchanges are exposed for docking")
 	ok(not g.galaxy.exchange_spots(int(g.db.systems[cm].first)).is_empty() and not g.galaxy.exchange_spots(0).is_empty() and g.galaxy.exchange_spots(1).is_empty(), "exchange stations stand at free ports and Terra")
 	var rl := first_of("relic")
@@ -231,7 +234,7 @@ func test_archetype_effects():
 
 func open_all():
 	for si in range(g.galaxy.count()):
-		g.S.permits[str(si)] = true
+		g.progress.open_system(si)
 	g.S.unlocked = 30
 
 func distant_world() -> int:
@@ -377,10 +380,6 @@ func test_offline_safe():
 func test_save():
 	var path := "user://test_galaxy.save"
 	var n := neighbour_of_kepler()
-	g.S.credits = 1e9
-	for i in range(g.db.res_count):
-		g.S.stock[i] = 9999
-	g.galaxy.buy_permit(n)
 	g.galaxy.jump(n)
 	for i in range(50):
 		g.gsim.strategy(2.0, true)
@@ -422,6 +421,19 @@ func test_save():
 	g.rebuild_all()
 	t.step(1.0 / 30.0, 30)
 	ok(true, "an old save runs after migration")
+	# a save from before jump permits were removed: its permits become
+	# charted systems and a permit goal in progress is dropped
+	t.fresh()
+	var pre: Dictionary = g.S.duplicate(true)
+	pre.erase("open_systems")
+	pre.permits = {"0": true, "1": true, "7": true, "9": false}
+	pre.corp = {"goal": "permit:9", "run": true}
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_var(pre)
+	f.close()
+	ok(g.saver.load_game(path), "load a save that still has jump permits")
+	ok(not g.S.has("permits") and g.progress.system_open(7) and g.progress.system_open(1) and not g.progress.system_open(9), "held permits carry over as charted systems")
+	ok(str(g.S.corp.get("goal", "")) == "", "a jump permit goal in progress is dropped")
 	for p in [path, path + ".bak1", path + ".bak2"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))

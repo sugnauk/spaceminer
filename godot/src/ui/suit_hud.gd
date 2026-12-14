@@ -293,7 +293,7 @@ func refresh():
 	nav.visible = show_nav and not g.touch
 	if nav.visible:
 		var wl: String = g.controls.label("wristlink")
-		var mp: String = g.controls.label("win_map")
+		var mp: String = g.controls.label("map") if g.controls.by_id.has("map") else g.controls.label("win_map")
 		nav.set_items([[wl, "Wristlink", func(): g.wristlink.toggle() if g.get("wristlink") != null else null], [mp, "Map", func(): g.wristlink.open_map() if g.get("wristlink") != null else null]])
 	# vitals: the fight's numbers in combat, else your suit
 	var p = g.personal

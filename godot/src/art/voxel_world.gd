@@ -1403,6 +1403,8 @@ func _draw_fx():
 			g.traffic.draw_fx(fx)
 		if g.get("haul") != null and not g.exchange.inside():
 			g.haul.draw_fx(fx)
+		if g.get("interact") != null and not g.exchange.inside():
+			g.interact.draw_fx(fx)
 	if g.get("ground") != null:
 		g.ground.draw_fx(fx)
 	if has_station() and g.drawer.visible(Vector2.ZERO, 260):
