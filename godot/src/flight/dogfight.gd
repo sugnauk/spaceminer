@@ -131,7 +131,7 @@ func fire_guns(t: Dictionary, dps: float, dt: float):
 	var face := float(g.S.facing)
 	var dir := Vector2.from_angle(face)
 	if not t.is_empty():
-		var to := pip(t) - g.S.player
+		var to: Vector2 = pip(t) - g.S.player
 		if absf(wrapf(to.angle() - face, -PI, PI)) < GIMBAL:
 			dir = to.normalized()
 	var n := 0
