@@ -7,7 +7,7 @@ extends RefCounted
 ## apart scatters what survives. Nothing teleports into your hold any more.
 ##
 ##  * Crates drift where they spilled. Fly near and press the haul key
-##    ({haul}) to tag every loose crate in TAG_RANGE: your loader drones
+##    (the interact key, {use}) to tag every loose crate in TAG_RANGE: your loader drones
 ##    launch from the hull, fly to each tagged crate, clamp it, and carry it
 ##    back to the cargo pods, where it is loaded into the open hold
 ##    (hold.load_units). You fly and fight while they work.
@@ -408,7 +408,7 @@ func hud_text() -> String:
 		return "DRONES HAULING · %d crate%s to go" % [tg, "" if tg == 1 else "s"]
 	var n := near(TAG_RANGE * 1.6).size()
 	if n > 0:
-		var key: String = g.controls.fill("{haul}") if g.get("controls") != null else "\\"
+		var key: String = g.controls.fill("{use}") if g.get("controls") != null else "\\"
 		return "LOOSE CARGO · %d crate%s · %s tag for drones" % [n, "" if n == 1 else "s", key]
 	return ""
 
