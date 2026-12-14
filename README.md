@@ -22,6 +22,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | Space / hold left mouse | Mine (auto-target, or aim with the mouse) |
 | Shift | Afterburner |
 | Ctrl (hold) | Cruise: spool up, then fly at 5x speed (drops out near rocks, stations and hostiles) |
+| B | Lightspeed hop: to your waypoint, else the far marker ahead (3 s spool; B again cancels) |
 | V | Flight assist on (arcade) / off (full inertia) |
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |

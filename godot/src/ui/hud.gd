@@ -33,6 +33,8 @@ var g
 
 var gauges                      # Visor.Gauges round the ship
 var target                      # Visor.TargetBox on the locked / nearest hostile
+var far                         # Visor.FarMarkers: lightspeed targets with distances (v0.68)
+var far_src: Array = []         # [world point] for far.items, refreshed at 10 Hz
 var target_id := -1
 var crime                       # Kit.CrimeChip under the location
 var status_lbl: Label           # contraband, hauler, merc ... one dim line
@@ -87,6 +89,9 @@ func build_hud():
 	ui.root.add_child(target)
 	ui.root.move_child(target, 2)
 	target.hide()
+	far = Visor.FarMarkers.new(ui.ui_caps)
+	ui.root.add_child(far)
+	ui.root.move_child(far, 1)
 	ui.banner = ui.title_lbl("", 32, ui.C_GOLD)
 	ui.banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	ui.banner.position.y = 120
@@ -672,6 +677,7 @@ func refresh_hud():
 		style_now = hud_style()
 		apply_style()
 	ui.place_top()
+	_update_far()
 	var cr := float(S.credits)
 	ui.shown_credits = lerpf(ui.shown_credits, cr, 0.6) if absf(cr - ui.shown_credits) > 1.0 else cr
 	if float(S.credits) < 0.0:
@@ -714,8 +720,14 @@ func refresh_hud():
 		gauges.pip_max = int(pl.PIP_MAX)
 		gauges.speed = "%d m/s" % int((S.velocity as Vector2).length())
 		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "INERTIAL")) + ("  ·  PAUSED" if g.paused else "")
-		# cruise state (ship.gd): engaged, spooling, or why it can't engage
-		if g.ship.cruising():
+		# lightspeed (lightspeed.gd), then cruise state (ship.gd): engaged,
+		# spooling, or why it can't engage
+		var ls = g.get("lightspeed")
+		if ls != null and ls.jumping():
+			gauges.mode = "LIGHTSPEED  ·  " + gauges.mode
+		elif ls != null and ls.busy():
+			gauges.mode = "LIGHTSPEED SPOOLING %d%%  ·  " % int(100.0 * ls.spool_frac()) + gauges.mode
+		elif g.ship.cruising():
 			gauges.mode = "CRUISE  ·  " + gauges.mode
 		elif g.ship.cruise_spool > 0.0:
 			gauges.mode = "CRUISE SPOOLING %d%%  ·  " % int(100.0 * g.ship.cruise_spool / g.ship.CRUISE_SPOOL) + gauges.mode
@@ -941,6 +953,11 @@ func frame(_dt: float):
 		if absf(r - gauges.radius) > 1.0:
 			gauges.radius = r
 			gauges.queue_redraw()
+	if far != null and far.visible and far_src.size() == far.items.size():
+		far.ship_pt = (xf * Vector2(g.S.player)) / s
+		for i in range(far_src.size()):
+			far.items[i].pt = (xf * Vector2(far_src[i])) / s
+		far.queue_redraw()
 	if target.visible and target_id >= 0:
 		var t: Dictionary = g.combat.find(g.world(), target_id)
 		if t.is_empty():
@@ -951,6 +968,34 @@ func frame(_dt: float):
 				target.lock = clampf(g.pilot.lock_t / g.pilot.MISSILE_LOCK, 0.0, 1.0)
 				target.locked = g.pilot.locked()
 				target.queue_redraw()
+
+## Far markers: the lightspeed targets (lightspeed.gd), nearest first,
+## with the key's pick marked. Hidden off the flight view and inside the
+## exchange; the waypoint has its own marker, so it only shows when far.
+const FAR_MAX := 8
+func _update_far():
+	if far == null:
+		return
+	var ls = g.get("lightspeed")
+	var on: bool = ls != null and ui.left_col.visible and not (g.get("scenes") != null and g.scenes.in_mode()) \
+		and not g.exchange.inside() and not g.pilot.claim_pending()
+	far.visible = on
+	if not on:
+		far.items = []
+		far_src = []
+		return
+	var pk: Dictionary = ls.target if ls.busy() else ls.pick()
+	far.key_t = key("lightspeed")
+	far.items = []
+	far_src = []
+	for o in ls.targets():
+		if far_src.size() >= FAR_MAX:
+			break
+		if float(o.d) < 600.0:
+			continue
+		far.items.append({"name": o.name, "d": o.d, "kind": o.kind, "far": float(o.d) >= ls.MIN_D,
+			"pick": not pk.is_empty() and str(pk.key) == str(o.key), "pt": Vector2.ZERO})
+		far_src.append(o.p)
 
 ## Pick the target: the missile lock, else the nearest hostile in range.
 func _update_target():

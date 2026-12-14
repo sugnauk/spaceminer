@@ -581,8 +581,8 @@ func pick_target(aim: bool, mouse: Vector2) -> Dictionary:
 func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 	pulse_cd = maxf(0.0, pulse_cd - dt)
 	charge_cd = maxf(0.0, charge_cd - dt)
-	if cruising():
-		trigger = false              # no weapons or mining in cruise
+	if cruising() or g.lightspeed.busy():
+		trigger = false              # no weapons or mining in cruise or at lightspeed
 	if not trigger:
 		fire_time = 0.0
 		firing = false
@@ -706,7 +706,7 @@ func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
 ## Tractor beam: pull up to `streams` chunks, accelerating them into the hold.
 func tractor(dt: float) -> bool:
 	var S: Dictionary = g.S
-	if cruising():
+	if cruising() or g.lightspeed.busy():
 		return false
 	var wi := int(S.current)
 	var room: int = int(st.cap) - g.total(S.cargo)

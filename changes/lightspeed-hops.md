@@ -1,0 +1,6 @@
+bump: minor
+- New lightspeed hops inside a planet's space, the third travel speed after flight and cruise. Press B to hop to your waypoint or the far marker ahead of you (the pilot console lists every target). The drive spools for three seconds while the ship swings onto the line, then you cross the system in a few seconds. Hops burn a little drive fuel by distance, and won't spool with hostiles near, close to rocks or a station, or while docking.
+- Targets: the exchange's lane for your ship class, your base or the local station, the three densest belt fields, and the landing corridors of the planet and its moons. The autopilot hops very long legs to a waypoint on its own.
+- Far markers on the HUD show every target with its distance, riding the screen edge when it's off screen, and the minimap pins them on its rim. The key's current pick is shown in gold.
+- Encounters along your route: a hop counts as a trip for travel events, and a pirate ambush can interdict it and pull you out partway. Events now turn up ahead of you as you fly, and cruise counts for more toward the next one. They start further from the station to match the bigger space.
+- Pay retuned for the bigger space: haul contracts allow more time to load and dock, and rush hauls give you 8 minutes instead of 7. Escorted convoys make way between raider waves instead of crawling the whole route.
