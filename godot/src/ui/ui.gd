@@ -732,7 +732,6 @@ func build_page(t: String):
 			build_fleet_tab()
 			w_factions.build_warships()
 		"industry": build_industry()
-		"plans": build_plans()
 		"market": build_market()
 		"galaxy", "system": build_galaxy()
 		"factions": build_factions()

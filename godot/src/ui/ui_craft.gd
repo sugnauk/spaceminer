@@ -75,7 +75,7 @@ func build(body: VBoxContainer):
 		if str(l).begins_with("Buy a") and g.exchange != null:
 			right.add_child(ui.hbox([lk, ui.btn("Route to Station Modules", func(): g.exchange.route_to("modules"), false, "Autopilot to the exchange's module shop", 8)]))
 		elif str(l).begins_with("Buy the"):
-			right.add_child(ui.hbox([lk, ui.btn("Open Plans", func(): ui.open("plans"), false, "Where each plan is sold", 8)]))
+			right.add_child(ui.hbox([lk, ui.btn("Open Blueprints", func(): ui.open("craft"), false, "Where each blueprint is sold", 8)]))
 		else:
 			right.add_child(lk)
 	# actions

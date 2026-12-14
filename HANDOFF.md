@@ -10,11 +10,11 @@ Angus approved all three (audit doc: https://claude.ai/artifact/MUUk8i2VHqnTc1oa
 - No BELT CLEARED reward/banner, no royalties (old held royalties still collect), no x1.25 tax for cleared belts. `w.done` is still set (ring art, contract board).
 - Industrial ring (the commercial station's megastructure) now gives +25% sale prices and +50% station taxes there (was x3 royalties). Tests updated.
 
-## 3. Merge Corp > Plans into one Ship > Blueprints tab (not started)
-- `src/ui/routes.gd`: rename Ship tab "craft" label "Recipes" to "Blueprints"; remove "plans" page from Corp; map "plans", "schematics", "retrofits", "research" features to "craft".
-- `src/ui/hub_apps.gd` `build_recipes`: add the factory blueprints and retrofits sections from `src/ui/win_industry.gd` `build_plans` (owned, where sold, buy here). Remove `build_plans` from ui.gd build_page.
-- Reword "There is no research" to say where blueprints and retrofits are sold.
-- Tests: `tests_rework.gd` hub reachability lists old ids "research" etc.; they must still route.
+## 3. Merge Plans into Ship > Blueprints (done, compiles; full suite not yet run)
+- `routes.gd`: Ship tab "Blueprints"; Corp > Plans removed; plans/schematics/retrofits/research route to "craft". `hub_apps.build_recipes` appends `w_industry.build_plans()`.
+- Patch note: `changes/audit-reworks.md` (minor).
+
+Left: run the full suite and ui sweep, fix failures, open the PR, merge when green, delete this file.
 
 ## Checks before the PR
 - `python3 tools/content.py` (CI fails if content.json differs)
