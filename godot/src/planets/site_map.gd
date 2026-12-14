@@ -12,7 +12,7 @@ const GLOBE := preload("res://shaders/globe_hd.gdshader")
 
 ## Marker shape and colour by site kind.
 const MARKS := {"city": ["square", Style.GOLD], "lz": ["square", Style.GOOD], "outpost": ["diamond", Style.GOLD], "camp": ["triangle", Style.BAD],
-	"crash": ["cross", Style.ACCENT], "ore": ["circle", Style.CYAN]}
+	"crash": ["cross", Style.ACCENT], "ore": ["circle", Style.CYAN], "cave": ["circle", Style.BAD], "bunker": ["triangle", Style.GOLD]}
 
 static func build(ui, body: VBoxContainer):
 	var g = ui.g
@@ -59,7 +59,7 @@ static func build(ui, body: VBoxContainer):
 			list.add_child(_site_row(ui, g, L, s, here == bk, list.custom_minimum_size.x))
 	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
 	list.add_child(foot)
-	list.add_child(ui.lbl(g.controls.prompt("land") + " in a descent corridor starts the descent  ·  corridors are marked in flight", 8, Style.DIM))
+	list.add_child(ui.lbl("Fly into a landing zone (the dashed ring in flight) and press " + g.controls.prompt("use") + " to land  ·  the site you pick here becomes the default", 8, Style.DIM))
 
 static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Control:
 	var key := str(s.key)
@@ -92,9 +92,9 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	v.add_child(ui.lbl(info, 8, Style.DIM))
 	v.add_child(ui.wrap_lbl(str(s.get("desc", "")), 8, Style.TEXT, w - 40.0))
 	var why: String = L.lock(key)
-	var label: String = ("Land  " + g.controls.prompt("land")) if in_corr else "Fly to the corridor and land"
+	var label: String = "Land here" if in_corr else "Fly to the landing zone"
 	if str(L.st().target) == key and not in_corr:
-		label = "Corridor marked: fly in"
+		label = "Landing zone marked: fly in"
 	var b: Button = ui.btn(label if why == "" else why, func(): L.choose(key), why != "", why, 8)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	v.add_child(b)

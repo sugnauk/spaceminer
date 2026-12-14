@@ -76,13 +76,17 @@ const DEFS := [
 	["mine", "Mine / fire (auto-target)", "Flight", "flight", [KEY_SPACE], ["a5+"], {}],
 	["fire_pointer", "Fire at the pointer / aim stick", "Flight", "flight", ["m1"], [], {"pad": "aim"}],
 	["boost", "Afterburner", "Flight", "flight", [KEY_SHIFT], ["a4+"], {}],
+	# v0.58: one interact key in flight (src/flight/interact.gd): dock,
+	# land, board, land aboard your capital, send drones, resume autopilot,
+	# walk the ship. E / A, the same as "interact" on foot.
 	["cruise", "Cruise (hold: fast travel at 5x speed)", "Flight", "flight", [KEY_CTRL], [], {"pad": "quick"}],
-	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_5], [JOY_BUTTON_LEFT_SHOULDER], {}],
-	["flares", "Drop flares", "Flight", "flight", [KEY_6], [JOY_BUTTON_RIGHT_SHOULDER], {}],
-	["missile_cycle", "Cycle special missiles", "Flight", "flight", [KEY_0], [], {"pad": "quick"}],
+	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
+	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
+	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["missile_cycle", "Cycle special missiles", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
 	["unload", "Unload to transport (tractor)", "Flight", "flight", [KEY_F], [JOY_BUTTON_X], {}],
-	["ping", "Scanner ping", "Flight", "flight", [KEY_8], [JOY_BUTTON_Y], {}],
-	["autopilot", "Autopilot to waypoint", "Flight", "flight", [KEY_Q], [JOY_BUTTON_A], {}],
+	["ping", "Scanner ping", "Flight", "flight", [KEY_V], [JOY_BUTTON_Y], {}],
+	["autopilot", "Resume autopilot to the waypoint", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
 	["pip_wep", "Power to weapons", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_UP], {}],
 	["pip_shd", "Power to shields", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_LEFT], {}],
 	["pip_eng", "Power to engines", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
@@ -91,12 +95,15 @@ const DEFS := [
 	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [JOY_BUTTON_LEFT_STICK], {}],
 	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "wristlink"}],
 	["return", "Return to drop-off", "Flight", "flight", [KEY_R], [], {"pad": "quick"}],
-	["assist", "Toggle flight assist", "Flight", "flight", [KEY_V], [], {"pad": "quick"}],
-	["overlay", "Logistics overlay", "Flight", "flight", [KEY_O], [], {"pad": "quick"}],
-	["weapons_free", "Weapons free (fire on anyone)", "Flight", "flight", [KEY_7], [], {"pad": "quick"}],
-	["interdict", "Interdict a trader", "Flight", "flight", [KEY_9], [], {"pad": "quick"}],
-	["haul", "Tag loose cargo for your loader drones", "Flight", "flight", [KEY_E], [], {"pad": "quick"}],
-	["leave_seat", "Leave the pilot seat and walk the ship (autopilot or parked)", "Flight", "flight", [KEY_F3], [], {"pad": "quick"}],
+	# v0.58: rarely used flight commands live on the pilot console (and can
+	# still be bound here); the ones the interact key covers say so
+	["assist", "Toggle flight assist", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
+	["overlay", "Logistics overlay", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
+	["weapons_free", "Weapons free (fire on anyone)", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
+	["interdict", "Interdict a trader", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
+	["haul", "Tag loose cargo for your loader drones", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
+	["leave_seat", "Leave the pilot seat and walk the ship (autopilot or parked)", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
+	["land", "Land at a planet or moon (in a landing zone)", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
 
 	["fire", "Fire weapon", "Combat on foot", "combat", ["m1", KEY_F], ["a5+"], {}],
 	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
@@ -114,7 +121,7 @@ const DEFS := [
 	["gun_5", "Weapon 5", "Combat on foot", "combat", [KEY_5], [], {"pad": "gun_next"}],
 
 	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
-	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [KEY_SPACE], [], {"pad": "interact"}],
+	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [], [], {"kb": "interact", "pad": "interact"}],
 	["deliver", "Shops: deliver to base on/off", "On foot", "shop", [KEY_B], [JOY_BUTTON_X], {}],
 
 	["launch", "Launch (from the pilot seat)", "Hangar and decor", "hangar", [KEY_SPACE], [JOY_BUTTON_X], {}],
@@ -127,32 +134,31 @@ const DEFS := [
 
 	["menu", "Menu / close", "Menus and windows", "global", [KEY_ESCAPE], [JOY_BUTTON_START], {}],
 	["pause", "Pause", "Menus and windows", "global", [KEY_P], [], {"pad": "quick"}],
-	["quick_menu", "Quick menu (every command and window)", "Menus and windows", "global", [KEY_QUOTELEFT], [JOY_BUTTON_DPAD_DOWN], {}],
+	["quick_menu", "Pilot console: ship settings and every command", "Menus and windows", "global", [KEY_QUOTELEFT, "m3"], [JOY_BUTTON_DPAD_DOWN], {}],
 	# v0.28 (issue #98): every screen is an app in the Wristlink. Tab / View
-	# opens it anywhere; M, I and J open Map, Inventory and Contracts. The
-	# old one-letter window keys stay as deep links into the Wristlink (in
-	# flight, where they never clash with on-foot keys); Industry and Military
-	# lost I and J and are reached through the Corp app.
+	# opens it anywhere; M, I and J open Map, Inventory and Contracts. v0.58:
+	# the old one-letter deep links (U B N T K H C Y Z G X) are unbound by
+	# default (Tab, then 1-0 or Q/E, reaches every app); players can still
+	# bind them here.
 	["wristlink", "Wristlink (every app, anywhere)", "Menus and windows", "global", [KEY_TAB], [JOY_BUTTON_BACK], {}],
 	["win_map", "Map", "Menus and windows", "foot", [KEY_M], [JOY_BUTTON_Y], {"pad": "wristlink"}],
 	["win_inventory", "Inventory", "Menus and windows", "global", [KEY_I], [], {"pad": "wristlink"}],
 	["win_contracts", "Contracts", "Menus and windows", "global", [KEY_J], [], {"pad": "wristlink"}],
-	["win_galaxy", "Galaxy map (deep link)", "Menus and windows", "windows", [KEY_G], [], {"pad": "wristlink"}],
-	["win_upgrades", "Ship loadout (deep link)", "Menus and windows", "windows", [KEY_U], [], {"pad": "wristlink"}],
-	["win_shipyard", "Hangar and shipyard (deep link)", "Menus and windows", "windows", [KEY_B], [], {"pad": "wristlink"}],
-	["win_fleet", "Fleet command (deep link)", "Menus and windows", "windows", [KEY_N], [], {"pad": "wristlink"}],
+	["win_galaxy", "Galaxy map (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_upgrades", "Ship loadout (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_shipyard", "Hangar and shipyard (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_fleet", "Fleet command (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_industry", "Industry (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
-	["win_research", "Research (deep link)", "Menus and windows", "windows", [KEY_T], [], {"pad": "wristlink"}],
-	["win_market", "Market: buyer's guide (deep link)", "Menus and windows", "windows", [KEY_K], [], {"pad": "wristlink"}],
-	["win_factions", "Standing: factions (deep link)", "Menus and windows", "windows", [KEY_H], [], {"pad": "wristlink"}],
+	["win_research", "Research (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_market", "Market: buyer's guide (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_factions", "Standing: factions (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 	["win_military", "Military (Corp app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
-	["win_colonies", "Colonies (deep link)", "Menus and windows", "windows", [KEY_C], [], {"pad": "wristlink"}],
-	["win_goals", "Goals and victory (deep link)", "Menus and windows", "windows", [KEY_Y], [], {"pad": "wristlink"}],
-	# v0.29: L lands on planets and moons (landing.gd registers "land"); racing
-	# is reached through the Wristlink (Contracts > Racing)
+	["win_colonies", "Colonies (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_goals", "Goals and victory (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	# racing is reached through the Wristlink (Contracts > Racing)
 	["win_racing", "Drone racing (Contracts app)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
-	["win_craft", "Craft app (deep link)", "Menus and windows", "windows", [KEY_X], [], {"pad": "wristlink"}],
-	["win_jobs", "Space mission board (deep link)", "Menus and windows", "windows", [KEY_Z], [], {"pad": "wristlink"}],
+	["win_craft", "Craft app (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
+	["win_jobs", "Space mission board (deep link)", "Menus and windows", "windows", [], [], {"kb": "wristlink", "pad": "wristlink"}],
 ]
 
 ## Xbox-style names for pad buttons (SDL / Godot standard mapping).
@@ -422,7 +428,7 @@ func binding_text(action: String, dev: String) -> String:
 		if v == "pointer":
 			return "Mouse"
 		if v == "quick":
-			return "Quick menu"
+			return "Pilot console"
 		if v == "aim":
 			return "Aim stick"
 		if v != "" and by_id.has(v):
@@ -465,8 +471,8 @@ func prompt(action: String, dev := "") -> String:
 ## Shortcut hint for a button label: "[X]", or "" on a pad when the action
 ## has no pad button of its own (the button itself is pressed with A).
 func hotkey(action: String) -> String:
-	if shown_device() == "pad" and bindings(action, "pad").is_empty():
-		return ""
+	if bindings(action, shown_device()).is_empty():
+		return ""      # no key of its own (v0.58: deep links route through menus)
 	return prompt(action)
 
 ## Replace every {action} in a string with its prompt.
@@ -845,42 +851,59 @@ func cycle_tab(step: int):
 
 ## Every command and window in one list, for pads (and the ` key): the
 ## commands that have no button of their own on a pad live here.
+## v0.58: in flight this is the pilot console. Each entry is
+## [label, callable, action for the key hint, section, stays open]:
+##   "ship"    ship settings you toggle (assist, weapons, power, overlay,
+##             special missiles): the console stays open and refreshes
+##   "flight"  things to do now (land, return, autopilot, drones, seat)
+##   "apps"    the Wristlink's apps, photo mode, settings, pause
 func quick_entries() -> Array:
 	var out: Array = []
 	var flying: bool = g.scenes == null or not g.scenes.in_mode()
 	if flying:
-		out.append(["Return to drop-off", func(): g.do_action("return"), "return"])
-		out.append(["Autopilot to waypoint", func(): g.do_action("autopilot"), "autopilot"])
-		out.append(["Cruise: " + ("on" if g.ship.cruise_toggle else "off"), func(): g.ship.cruise_toggle = not g.ship.cruise_toggle, "cruise"])
-		out.append(["Flight assist: " + ("on" if g.settings.get("assist", true) else "off"), func(): g.do_action("assist"), "assist"])
-		out.append(["Logistics overlay", func(): g.do_action("overlay"), "overlay"])
-		out.append(["Weapons " + ("safe" if g.pilot.weapons_free else "free"), func(): g.do_action("weapons_free"), "weapons_free"])
-		out.append(["Interdict a trader", func(): g.do_action("interdict"), "interdict"])
+		var pl = g.pilot
+		out.append(["Flight assist: " + ("ON (arcade)" if g.settings.get("assist", true) else "OFF (inertia)"), func(): g.do_action("assist"), "assist", "ship", true])
+		out.append(["Weapons: " + ("FREE (fire on anyone)" if pl.weapons_free else "SAFE (hostiles only)"), func(): g.do_action("weapons_free"), "weapons_free", "ship", true])
+		out.append(["Power to weapons  %d" % pl.pips("wep"), func(): g.do_action("pip_wep"), "pip_wep", "ship", true])
+		out.append(["Power to shields  %d" % pl.pips("shd"), func(): g.do_action("pip_shd"), "pip_shd", "ship", true])
+		out.append(["Power to engines  %d" % pl.pips("eng"), func(): g.do_action("pip_eng"), "pip_eng", "ship", true])
+		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset", "ship", true])
+		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
+		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])
+		out.append(["Cruise: " + ("ON" if g.ship.cruise_toggle else "OFF"), func(): g.ship.cruise_toggle = not g.ship.cruise_toggle, "cruise", "ship", true])
+		out.append(["Logistics overlay: " + ("ON" if g.overlay else "OFF"), func(): g.do_action("overlay"), "overlay", "ship", true])
+		var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
+		if not it.is_empty():
+			out.append([str(it.text), func(): g.do_action("use"), "use", "flight", false])
+		if g.get("landing") != null and not g.landing.bodies(int(g.S.current)).is_empty() and str(it.get("kind", "")) != "land":
+			out.append(["Land (planets and moons)", func(): g.do_action("land"), "land", "flight", false])
+		out.append(["Return to drop-off", func(): g.do_action("return"), "return", "flight", false])
+		if g.waypoint != null:
+			out.append(["Autopilot to waypoint", func(): g.do_action("autopilot"), "autopilot", "flight", false])
+		out.append(["Interdict a trader", func(): g.do_action("interdict"), "interdict", "flight", false])
 		if g.get("haul") != null and not g.haul.loose().is_empty():
-			out.append(["Send loader drones", func(): g.do_action("haul"), "haul"])
+			out.append(["Send loader drones", func(): g.do_action("haul"), "haul", "flight", false])
 		# v0.48: alongside a disabled cargo ship (the comms card asks too)
 		if g.get("boarding") != null and not g.boarding.target().is_empty():
-			out.append(["Board the disabled ship on foot", func(): g.boarding.answer(true), ""])
-			out.append(["Crack its hold (crates for your drones)", func(): g.boarding.answer(false), ""])
-		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset"])
+			out.append(["Board the disabled ship on foot", func(): g.boarding.answer(true), "", "flight", false])
+			out.append(["Crack its hold (crates for your drones)", func(): g.boarding.answer(false), "", "flight", false])
 		if g.get("aboard") != null:
-			out.append(["Leave the pilot seat", func(): g.do_action("leave_seat"), "leave_seat"])
-		out.append(["Cycle special missiles", func(): g.do_action("missile_cycle"), "missile_cycle"])
-		if g.get("landing") != null and not g.landing.bodies(int(g.S.current)).is_empty():
-			out.append(["Land (planets and moons)", func(): g.do_action("land"), "land"])
+			out.append(["Leave the pilot seat", func(): g.do_action("leave_seat"), "leave_seat", "flight", false])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
-		out.append(["Decorate your ship", func(): node.decor_ui.enter(), ""])
+		out.append(["Decorate your ship", func(): node.decor_ui.enter(), "", "flight", false])
 	# the Wristlink's ten apps (v0.28: every screen lives there)
 	var keys := {"map": "win_map", "inventory": "win_inventory", "contracts": "win_contracts", "craft": "win_craft", "records": "win_codex"}
 	for a in preload("res://src/ui/routes.gd").APPS:
 		var id: String = a[0]
-		out.append(["Wristlink: " + str(a[1]), func(): g.ui.open(id), str(keys.get(id, "wristlink" if id == "home" else ""))])
+		out.append(["Wristlink: " + str(a[1]), func(): g.ui.open(id), str(keys.get(id, "wristlink" if id == "home" else "")), "apps", false])
 	if g.get("photo") != null:
-		out.append(["Photo mode", func(): g.photo.enter(), "photo"])
-	out.append(["Settings", func(): g.ui.open("settings"), ""])
-	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause"])
+		out.append(["Photo mode", func(): g.photo.enter(), "photo", "apps", false])
+	out.append(["Settings", func(): g.ui.open("settings"), "", "apps", false])
+	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause", "apps", false])
 	return out
+
+const QUICK_SECTIONS := [["ship", "SHIP SETTINGS"], ["flight", "FLIGHT"], ["apps", "APPS AND GAME"]]
 
 func open_quick():
 	var ui = g.ui
@@ -889,24 +912,36 @@ func open_quick():
 	for c in ui.modal.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(560, 0)
+	v.custom_minimum_size = Vector2(600, 0)
 	ui.modal.add_child(v)
-	v.add_child(ui.lbl("QUICK MENU", 16, ui.C_ACC))
-	v.add_child(ui.lbl("[A] choose   ·   [B] close" if device == "pad" else "Click a command  ·  Esc closes", 8, ui.C_DIM))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	v.add_child(grid)
-	for q in quick_entries():
-		var cb: Callable = q[1]
-		var key := ""
-		if str(q[2]) != "":
-			key = "  " + prompt(str(q[2]), "kb")
-		var b: Button = ui.btn(str(q[0]) + key, func():
-			ui.modal.hide()
-			cb.call(), false, "", 8)
-		b.custom_minimum_size = Vector2(180, 0)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		grid.add_child(b)
+	var flying: bool = g.scenes == null or not g.scenes.in_mode()
+	v.add_child(ui.lbl("PILOT CONSOLE" if flying else "COMMANDS", 16, ui.C_ACC))
+	v.add_child(ui.lbl("[A] choose   ·   [B] close" if device == "pad" else "Click to change a setting or run a command  ·  Esc closes", 8, ui.C_DIM))
+	var entries := quick_entries()
+	for sec in QUICK_SECTIONS:
+		var rows: Array = entries.filter(func(q): return str(q[3]) == str(sec[0]))
+		if rows.is_empty():
+			continue
+		v.add_child(ui.lbl(str(sec[1]), 9, ui.C_DIM))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		v.add_child(grid)
+		for q in rows:
+			var cb: Callable = q[1]
+			var stay: bool = bool(q[4])
+			var key := ""
+			if str(q[2]) != "" and not bindings(str(q[2]), "kb").is_empty():
+				key = "  " + prompt(str(q[2]), "kb")
+			var b: Button = ui.btn(str(q[0]) + key, func():
+				if stay:
+					cb.call()
+					open_quick.call_deferred()      # the console refreshes its settings
+				else:
+					ui.modal.hide()
+					cb.call(), false, "", 8)
+			b.custom_minimum_size = Vector2(196, 0)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			grid.add_child(b)
 	ui.modal.show()
 	focus_idx = 0
 	focus_surf = null

@@ -109,30 +109,17 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Resources: " + ", ".join(names), 8, ui.C_DIM, 280))
 	else:
 		side.add_child(ui.lbl("%d planets, not surveyed" % int(s.count), 8, ui.C_DIM))
+	_mission_side(side, si)
 	# ---- orders
 	side.add_child(ui.spacer(4))
 	side.add_child(ui.lbl("ORDERS", 8, ui.C_DIM))
 	if si != here:
-		var jlock := ""
-		if not g.progress.system_open(si):
-			jlock = "Needs a jump permit"
-		elif g.galaxy.route(here, si).is_empty():
-			jlock = "No route through open systems"
-		elif g.galaxy.entry_planet(si) < 0:
-			jlock = "No open planet there yet"
+		var jlock: String = g.galaxy.jump_lock(si)
 		side.add_child(ui.btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
 			ui.close()
 			g.galaxy.jump(si), jlock != "", jlock, 8))
 	if not g.progress.system_open(si):
-		var pm: Dictionary = g.galaxy.permit(si)
-		var plock: String = g.galaxy.permit_lock(si)
-		side.add_child(ui.wrap_lbl("Jump permit: " + g.fmt(float(pm.credits)) + " CR + " + g.db.mats_text(pm.mats), 8, ui.C_TEXT, 280))
-		side.add_child(ui.btn("Buy jump permit", func(): g.galaxy.buy_permit(si), plock != "" or not g.industry.can_pay(float(pm.credits), pm.mats),
-			plock if plock != "" else g.industry.missing_text(float(pm.credits), pm.mats), 8))
-	if kn < 2:
-		var slock: String = g.galaxy.survey_lock(si)
-		var sc: float = g.galaxy.survey_cost(si)
-		side.add_child(ui.btn("Send survey probe (" + g.fmt(sc) + " CR)", func(): g.galaxy.survey(si), slock != "" or float(g.S.credits) < sc, slock, 8))
+		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 8, ui.C_DIM, 280))
 	if ui.galaxy_ctrl.zoom_target < 0.5:
 		side.add_child(ui.btn("Open system view", func(): ui.galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
 	else:
@@ -167,12 +154,15 @@ func fill_galaxy_side(side: VBoxContainer):
 				ui.close()
 				g.universe.go(pi), ll != "", ll, 16))
 		else:
-			var tl := "" if not g.galaxy.route(here, si).is_empty() else "No route through open systems"
+			var tl: String = g.galaxy.jump_lock(si)
 			side.add_child(ui.btn("Jump here", func():
 				ui.close()
 				g.galaxy.jump(si, pi), tl != "", tl, 16))
 	else:
-		side.add_child(ui.lbl("Locked: buy this system's jump permit.", 8, ui.C_BAD))
+		var cl: String = g.galaxy.jump_lock(si)
+		side.add_child(ui.btn("Jump here to chart it", func():
+			ui.close()
+			g.galaxy.jump(si), cl != "", cl, 16))
 	if not open:
 		return
 	# fleet order: send a whole fleet from the current planet here
@@ -214,3 +204,34 @@ func fill_galaxy_side(side: VBoxContainer):
 			side.add_child(ui.lbl("No claimable sector borders yours here.", 8, ui.C_DIM))
 
 # ------------------------------------------------------ settings and menu
+
+
+## v0.55: the jobs in the selected system, and a jump to the tracked one's
+## system and planet (mission_marks.gd).
+func _mission_side(side: VBoxContainer, si: int):
+	if g.get("marks") == null:
+		return
+	var MM = preload("res://src/ui/mission_marks.gd")
+	var tr: Dictionary = g.marks.tracked()
+	var here_list: Array = g.marks.in_system(si)
+	if tr.is_empty() and here_list.is_empty():
+		return
+	side.add_child(ui.spacer(4))
+	side.add_child(ui.lbl("MISSIONS", 8, ui.C_DIM))
+	if not tr.is_empty():
+		side.add_child(ui.wrap_lbl("Tracked: %s" % str(tr.title), 8, MM.MISSION, 280))
+		side.add_child(ui.lbl(g.marks.where_text(tr), 8, ui.C_TEXT))
+		if int(tr.si) != si or int(tr.wi) != ui.galaxy_ctrl.planet_sel:
+			var tsi := int(tr.si)
+			var twi := int(tr.wi)
+			side.add_child(ui.btn("Show tracked mission", func():
+				ui.galaxy_ctrl.select_system(tsi)
+				if twi >= 0:
+					ui.galaxy_ctrl.planet_sel = twi
+					ui.gmap.planet = twi
+				ui.galaxy_ctrl.open_system(tsi), false, "Open its system on the map", 8))
+	for m in here_list:
+		if not tr.is_empty() and str(m.key) == str(tr.key):
+			continue
+		var pn := str(g.db.planets[int(m.wi)].name) if int(m.wi) >= 0 else ""
+		side.add_child(ui.wrap_lbl("%s%s" % [str(m.title), ("  ·  " + pn) if pn != "" else ""], 8, m.col, 280))

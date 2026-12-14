@@ -167,7 +167,7 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx + 28, 24, 26, 22)
 			_stamp(m, m.field, 2, SURF_FIELD)
 			if m.shops:
-				# v0.54 trading post: a short row of counters west of the yard
+				# v0.55 trading post: a short row of counters west of the yard
 				m.post = Rect2i(cx - 54, 27, 28, 8)
 				_stamp(m, Rect2i(cx - 56, 21, 30, 18), 2, SURF_GROUND)
 				_stamp(m, m.post, 2, SURF_PLAZA)
@@ -175,6 +175,16 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.camp = Rect2i(cx - 18 + rng.randi_range(-6, 6), 26, 36, 22)
 			_stamp(m, m.camp, 3, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 64, 24, 22), 1)
+		"cave":
+			# v0.57: a rock basin tucked under the back cliffs
+			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
+			_stamp(m, m.cave, 3, SURF_FIELD)
+			_landing_patch(m, Rect2i(cx - 12, 64, 24, 22), 1)
+		"bunker":
+			# v0.57: a walled post on a raised concrete apron
+			m.bunker = Rect2i(cx - 22 + rng.randi_range(-8, 8), 27, 44, 22)
+			_stamp(m, m.bunker, 3, SURF_PLAZA)
+			_landing_patch(m, Rect2i(cx - 30, 64, 24, 22), 1)
 		"crash":
 			m.crash = Rect2i(cx - 30, 34, 60, 22)
 			_stamp(m, m.crash, 2, SURF_GROUND)
@@ -315,6 +325,10 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			_outpost(m, site, rng)
 		"camp":
 			_camp(m, rng)
+		"cave":
+			_cave(m, site, rng)
+		"bunker":
+			_bunker(m, rng)
 		"crash":
 			_crash(m, rng)
 		_:
@@ -514,7 +528,7 @@ static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.npcs.append(zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y))
 	m.focus_city = true
 
-## v0.54: an outpost's trading post: four small shops on a paved strip
+## v0.55: an outpost's trading post: four small shops on a paved strip
 ## (capitals.gd OUTPOST_SHOPS), with a crate stack and lamps.
 static func _trading_post(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.post
@@ -582,6 +596,76 @@ static func _camp(m: Dictionary, rng: RandomNumberGenerator):
 	m.boss_p = c + Vector2(0, 2.0 * T)
 	m.lamps.append(c)
 	m.lamps.append(c + Vector2(-10.0 * T, 4.0 * T))
+	_path(m, Vector2i(r.get_center().x, r.end.y), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 2)
+
+## v0.57 caves: a dark mouth along the back of the basin, boulders heaped
+## round it, crystal seams of the planet's ore, and a nest in the dark.
+static func _cave(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
+	var r: Rect2i = m.cave
+	var c := Vector2(r.get_center()) * T
+	var lunar: bool = m.biome == 1
+	# the mouth: scorched dark rock along the back rows
+	_fill_surf(m, Rect2i(r.position.x + 6, r.position.y, r.size.x - 12, 5), SURF_SCORCH)
+	var big := "vx_ter_rock_l0" if lunar else "vx_ter_boulder_0"
+	var small := "vx_ter_rock_l1" if lunar else "vx_ter_boulder_1"
+	for i in range(14):
+		var x := float(r.position.x) + 1.0 + float(r.size.x - 2) * float(i) / 13.0
+		var edge := i < 3 or i > 10
+		var p := Vector2(x * T, (float(r.position.y) + (rng.randf_range(4.0, 7.0) if edge else rng.randf_range(0.6, 1.6))) * T)
+		var sc := rng.randf_range(1.8, 2.6) if edge else rng.randf_range(1.2, 1.7)
+		_prop(m, big if i % 2 == 0 else small, p, rng.randf() * TAU, sc, Vector2(30, 20) * sc * 0.8, 0, true)
+	# boulders down the sides of the basin as cover
+	for i in range(8):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var p2 := c + Vector2(side * rng.randf_range(15.0, 22.0) * T, rng.randf_range(-2.0, 8.0) * T)
+		_prop(m, small, p2, rng.randf() * TAU, rng.randf_range(1.0, 1.5), Vector2(24, 16), 0, true)
+	var inner := Rect2i(r.position.x + 8, r.position.y + 5, r.size.x - 16, r.size.y - 7)
+	_ore_nodes(m, inner, 12, rng, int(site.get("ore", 5)))
+	m.rooms.append(r)
+	for i in range(5):
+		m.foes.append({"p": c + Vector2(rng.randf_range(-18, 18) * T, rng.randf_range(-7, 2) * T), "room": 0})
+	m.boss_p = Vector2(c.x, (float(r.position.y) + 3.0) * T)
+	m.crates.append({"p": m.boss_p + Vector2(3.0 * T, 0), "rare": true})
+	m.crates.append({"p": c + Vector2(-12.0 * T, 4.0 * T), "rare": false})
+	for i in range(3):
+		m.lamps.append(Vector2((float(r.position.x) + 12.0 + 14.0 * i) * T, (float(r.position.y) + 3.0) * T))
+	_path(m, Vector2i(m.pads[0].r.get_center().x, r.end.y), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 2)
+
+## v0.57 bunkers: a blockhouse inside a wall with one gate to the south,
+## turret mounts at the corners, crates for cover and a guarded cache.
+static func _bunker(m: Dictionary, rng: RandomNumberGenerator):
+	var r: Rect2i = m.bunker
+	var c := Vector2(r.get_center()) * T
+	_prop(m, "vx_struct_outpost", c + Vector2(0, -3.0 * T), 0.0, 1.2, Vector2(110, 60))
+	# the wall: segments round the apron's edge, a gate in the south side
+	var x0 := float(r.position.x) + 1.0
+	var x1 := float(r.end.x) - 1.0
+	var y0 := float(r.position.y) + 1.0
+	var y1 := float(r.end.y) - 1.0
+	var n := 10
+	for i in range(n + 1):
+		var x := lerpf(x0, x1, float(i) / float(n))
+		_prop(m, "vx_ter_scrapwall", Vector2(x * T, y0 * T), 0.0, 1.0, Vector2(34, 12), 0, true)
+		if absf(x - (x0 + x1) * 0.5) > 4.0:
+			_prop(m, "vx_ter_scrapwall", Vector2(x * T, y1 * T), 0.0, 1.0, Vector2(34, 12), 0, true)
+	for i in range(1, 6):
+		var y := lerpf(y0, y1, float(i) / 6.0)
+		_prop(m, "vx_ter_scrapwall", Vector2(x0 * T, y * T), PI * 0.5, 1.0, Vector2(12, 34), 0, true)
+		_prop(m, "vx_ter_scrapwall", Vector2(x1 * T, y * T), PI * 0.5, 1.0, Vector2(12, 34), 0, true)
+	for cn in [Vector2(x0 + 2.0, y0 + 2.0), Vector2(x1 - 2.0, y0 + 2.0), Vector2(x0 + 2.0, y1 - 2.0), Vector2(x1 - 2.0, y1 - 2.0)]:
+		_prop(m, "vx_dec_pdturret_base", cn * T, 0.0, 1.0, Vector2(30, 24))
+		m.lamps.append(cn * T)
+	for i in range(6):
+		var p := c + Vector2(rng.randf_range(-15, 15) * T, rng.randf_range(1, 7) * T)
+		if p.distance_to(c) > 5.0 * T:
+			_prop(m, "vx_ter_scrap_crate" if i % 2 == 0 else "vx_int_crates", p, rng.randf_range(-0.3, 0.3), 1.0, Vector2(22, 18), 0, true)
+	m.rooms.append(r)
+	for i in range(6):
+		m.foes.append({"p": c + Vector2(rng.randf_range(-16, 16) * T, rng.randf_range(-4, 7) * T), "room": 0})
+	m.boss_p = c + Vector2(0, 1.0 * T)
+	m.crates.append({"p": c + Vector2(6.0 * T, -1.0 * T), "rare": true})
+	m.crates.append({"p": c + Vector2(-8.0 * T, 3.0 * T), "rare": false})
+	m.crates.append({"p": c + Vector2(10.0 * T, 5.0 * T), "rare": false})
 	_path(m, Vector2i(r.get_center().x, r.end.y), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 2)
 
 static func _crash(m: Dictionary, rng: RandomNumberGenerator):

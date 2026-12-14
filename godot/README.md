@@ -9,18 +9,21 @@ Open `project.godot` in Godot 4.8 and run the main scene. GitHub Actions compile
 | W A S D / arrows | Thrust |
 | Space / left mouse | Mine (auto-target, or aim with the mouse) |
 | Shift | Afterburner |
-| V | Toggle flight assist (arcade) / inertial flight |
+| E | Interact: dock at an exchange, land on your base pad, land aboard your capital ship, board a disabled ship, land in a planet's landing zone, send loader drones, resume the autopilot, walk the ship. The HUD names what it will do |
 | F | Transfer cargo to a nearby transport |
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
-| Right mouse / minimap click | Set a waypoint (autopilot engages); Q resumes |
+| Q · G · V | Missile · flares · scanner ping |
+| 1 2 3 4 | Power to weapons / shields / engines, balance |
+| Right mouse / minimap click | Set a waypoint (autopilot engages; thrust cancels, E resumes) |
 | Tab | Wristlink: every app (Home, Contracts, Map, Inventory, Ship, Corp, Standing, Market, Craft, Records); 1-0 jump to an app, Q / E step through the tabs |
-| M · I · J · F4 | Map · Inventory · Contracts · Records |
-| U B N T K H C Y L Z G | Deep links into the Wristlink: Loadout, Hangar, Fleet, Research, Market, Standing, Colonies, Goals, Racing, Space board, Galaxy |
-| X | Craft app (crafting itself happens at a bench) |
-| O | Logistics overlay with bottleneck diagnosis |
+| M · I · J | Map · Inventory · Contracts |
+| ` / middle mouse | Pilot console: flight assist, weapons safe/free, power, special missiles, logistics overlay and every flight command |
+| \\ | Photo mode |
 | P | Pause |
 | Esc | Close window / menu |
 | Mouse wheel | Zoom |
+
+On a controller A is interact in flight and on foot; D-pad down opens the pilot console.
 
 ### Touch (phones and tablets, landscape)
 
@@ -31,10 +34,11 @@ Touch controls appear automatically on phones and tablets, or whenever the scree
 | Left thumb anywhere on the left half | Floating stick: fly |
 | MINE (hold) | Mine the nearest asteroid |
 | BOOST (hold) · DROP (hold) | Afterburner · transfer cargo to a nearby transport |
+| USE (gold, appears in range) | Interact: dock, land, board, land aboard your capital |
 | HOME | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Tap open space · tap the minimap | Set a waypoint |
 | Pinch · + / − | Zoom |
-| CMD · MAP · MENU · INFO | Command windows · galaxy map · menu · logistics overlay |
+| WRIST · MAP · MENU · CMD | Wristlink · galaxy map · menu · pilot console |
 | FULL | Fullscreen (in the browser; Android also locks landscape) |
 
 Steering and the hold buttons work at the same time, so you can fly with one thumb while mining with the other.
@@ -57,7 +61,7 @@ The game version is `application/config/version` in `project.godot`; bump it for
 godot --headless --path godot -- --smoke
 ```
 
-Runs about 290 checks: content counts, generation, orbits, ore conservation through destruction, formations, delivery, processing, the market, contracts, every weapon, energy and heat, flight modes, fleet AI, save/backup/migration, offline progression, progression purchases, planets and permits, a 500-unit / 3000-rock stress frame, and a scripted autoplay that measures early milestone times.
+Runs about 290 checks: content counts, generation, orbits, ore conservation through destruction, formations, delivery, processing, the market, contracts, every weapon, energy and heat, flight modes, fleet AI, save/backup/migration, offline progression, progression purchases, planets and charting, a 500-unit / 3000-rock stress frame, and a scripted autoplay that measures early milestone times.
 
 Performance: `-- --profile out.json --perf-run` drives a fixed scenario (fly, mine, every window, orbital zoom, jumps) and writes startup phases, frame-time percentiles and every frame over 50 ms with what happened in it; `--perf-exchange` does the same inside the exchange. `--perf-scenes` starts a fresh game (the save is not read or written; `--fresh` does that alone) and tours space, a 20-ship battle, the concourse, sales hall, home base and a hangar, timing each scene's load and swap; run it headless for CPU-only frame times (`godot --headless -- --profile /tmp/p.json --perf-scenes`, one `PERF_SUMMARY` line at the end). `src/core/loader.gd` loads art and rock images on worker threads on PC and in small per-frame slices in the browser, and holds the loading screen and jump tunnel until they are ready. After re-exporting rock volumes, run `godot --headless --path godot --script res://tools/bake_volumes.gd` (the smoke suite fails if the cache is stale).
 

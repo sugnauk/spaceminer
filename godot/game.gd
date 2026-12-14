@@ -56,6 +56,7 @@ const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Flagship = preload("res://src/careers/flagship.gd")
 const Aboard = preload("res://src/flight/aboard.gd")
+const Interact = preload("res://src/flight/interact.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
@@ -96,8 +97,10 @@ var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
+var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
+var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
 var personal
 var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
@@ -135,7 +138,7 @@ var jobs                    # job board: hauling, bounty and salvage jobs
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
 var guided                  # guided start for new games (src/progression/guided_start.gd)
-var galaxy                  # procedural galaxy: fog, permits, routes, ownership
+var galaxy                  # procedural galaxy: fog, jump routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
@@ -307,6 +310,7 @@ func _ready():
 	flagship = Flagship.new(self)
 	stores.register(flagship)
 	aboard = Aboard.new(self)
+	interact = Interact.new(self)
 	personal = Personal.new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -341,6 +345,7 @@ func _ready():
 	stores.register(codex)
 	contracts_app = preload("res://src/ui/app_contracts.gd").new(self)
 	stores.register(contracts_app)
+	marks = preload("res://src/ui/mission_marks.gd").new(self)
 	codex.connect_bus()
 	discoveries = Discoveries.new(self)
 	mlog = preload("res://src/careers/mission_log.gd").new(self)
@@ -563,7 +568,7 @@ func _ready():
 			# dev: jump straight to planet N (ignores unlocks) for renders
 			var pi := int(args[i + 1])
 			S.unlocked = maxi(int(S.unlocked), pi + 1)
-			S.permits[str(db.system_of(pi))] = true
+			S.open_systems[str(db.system_of(pi))] = true
 			travel(pi)
 		if args[i] == "--settle":
 			# dev: a grown station ring on the current planet, for renders
@@ -796,6 +801,8 @@ func _ready():
 			bot_fire = true
 		if args[i] == "--jobs":
 			jobs.dev_demo()
+		if args[i] == "--marks-demo":
+			marks.dev_demo(args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "here")
 		if args[i] == "--raid-demo":
 			haul.dev_demo.call_deferred(args[i + 1] if i + 1 < args.size() and not args[i + 1].begins_with("--") else "haul")
 		if args[i] == "--write-save" and i + 1 < args.size():
@@ -806,6 +813,9 @@ func _ready():
 				saver.save(out)
 				print("save written: ", out)
 				get_tree().quit())
+		if args[i] == "--console":
+			# dev: open the pilot console, for renders
+			get_tree().create_timer(2.0).timeout.connect(func(): controls.open_quick())
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/core/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
@@ -940,7 +950,7 @@ func rebuild_all():
 func new_state(gen: bool) -> Dictionary:
 	var s := {
 		"version": 4, "time_saved": 0.0, "play_time": 0.0, "credits": 0.0, "earned": 0.0, "rp": 0.0, "blueprints": 0,
-		"uniques": {}, "current": 0, "unlocked": 1, "permits": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
+		"uniques": {}, "current": 0, "unlocked": 1, "open_systems": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
 		"upgrades": {}, "equipment": {}, "owned": {}, "research": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
 		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
 		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
@@ -1348,7 +1358,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			hold[randi() % 6] += 10
 			industry.receive(wi, hold, industry.HUB_CRUSHER + Vector2(randf_range(-110, 110), randf_range(-70, 90)), Vector2.ZERO, true)
 	# every other world and the galaxy: nearby systems at 4 Hz, distant ones as
-	# aggregate economies, faction strategy and probes (galaxy_sim.gd)
+	# aggregate economies, and faction strategy (galaxy_sim.gd)
 	gsim.step(dt)
 	industry.step(dt)
 	industry.mega_step(dt)
@@ -1382,7 +1392,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1402,6 +1412,8 @@ func do_action(a: String):
 		"pause":
 			paused = not paused
 			notify("Paused" if paused else "Resumed")
+		"use":
+			interact.use()
 		"return":
 			return_home()
 		"autopilot":
@@ -1443,7 +1455,7 @@ func do_action(a: String):
 func set_waypoint(p: Vector2):
 	waypoint = p
 	ship.autopilot = true
-	notify(controls.fill("Waypoint set: autopilot engaged ({autopilot} to resume, any thrust to cancel)"))
+	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:

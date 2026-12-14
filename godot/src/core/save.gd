@@ -145,6 +145,21 @@ func migrate(s: Dictionary) -> Dictionary:
 	var fresh: Dictionary = g.new_state(false)
 	var v := int(s.get("version", 0))
 	var rc: int = g.db.res_count
+	# v0.57: jump permits are gone. The systems a save had permits for (and so
+	# had already opened) carry over as charted systems; a permit was spent
+	# the moment it was bought, so nothing is left in hand to refund. A
+	# "permit" corporation goal that was being worked on is simply dropped.
+	if s.has("permits"):
+		var opened: Dictionary = s.get("open_systems", {}) if s.get("open_systems", {}) is Dictionary else {}
+		if s.permits is Dictionary:
+			for k in s.permits:
+				if s.permits[k]:
+					opened[str(k)] = true
+		s.open_systems = opened
+		s.erase("permits")
+	if s.has("corp") and s.corp is Dictionary and str(s.corp.get("goal", "")).begins_with("permit:"):
+		s.corp.goal = ""
+		s.corp.run = false
 	# fill missing top-level keys
 	for k in fresh:
 		if not s.has(k):

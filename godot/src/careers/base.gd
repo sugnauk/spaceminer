@@ -113,7 +113,7 @@ func choose(i: int) -> bool:
 	var wi: int = g.universe.station_planet(int(o.si))
 	st().wi = wi
 	st().chosen = true
-	g.S.permits[str(int(o.si))] = true
+	g.progress.open_system(int(o.si))
 	g.pilot.st().med_wi = wi
 	if int(g.S.current) != wi:
 		g.travel(wi)

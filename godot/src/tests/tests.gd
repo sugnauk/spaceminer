@@ -129,6 +129,10 @@ func run():
 	for s in (mis.suites() if not only_old and not planets_only else []):
 		fresh()
 		s.call()
+	var marks = preload("res://src/tests/tests_marks.gd").new(self)    # v0.55 missions on the maps
+	for s in (marks.suites() if not only_old and not planets_only else []):
+		fresh()
+		s.call()
 	var flag = preload("res://src/tests/tests_flagship.gd").new(self)    # v0.47 capitals as mobile bases
 	for s in (flag.suites() if not only_old else []):
 		fresh()
@@ -2075,7 +2079,7 @@ func test_galaxy():
 	ok(w.done, "empty belt marked complete")
 	ok(g.travel(1), "travel to another planet")
 	ok(int(g.S.current) == 1, "current planet changed")
-	ok(g.progress.system_open(1), "the next home system needs no permit")
+	ok(g.progress.system_open(1), "the next home system is open from the start")
 	var gen: int = g.db.home_systems
 	ok(not g.progress.system_open(gen), "generated systems are not open from the start")
 	# environment hooks

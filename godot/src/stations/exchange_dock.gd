@@ -339,13 +339,17 @@ func _process(dt: float):
 		if not sp.is_empty():
 			armed = true
 			g.set_waypoint(entry_of(sp[0]))
+	# v0.58: docking is a button (the interact key, src/flight/interact.gd
+	# reads port_here()). Only a route you asked for (Buyer's guide "go to
+	# the shop") or the auto-dock setting still docks you on arrival.
 	var near_any := false
+	var auto: bool = want_zone != "" or bool(g.settings.get("auto_dock", false))
 	for pt in ports(int(g.S.current)):
 		var d: float = g.S.player.distance_to(pt.entry)
 		if d > REARM_R + LANE:
 			continue
 		near_any = true
-		if armed and _ready_to_dock(pt) and not g.smoke:
+		if auto and armed and _ready_to_dock(pt) and not g.smoke:
 			dock(pt)
 			return
 	if not near_any:
@@ -367,6 +371,19 @@ func _near_zoom():
 		if absf(float(g.zoom_target) - NEAR_ZOOM) < 0.01:
 			g.zoom_target = zoom_before
 		zoom_before = -1.0
+
+## The port whose docking zone you are in now ({} = none): the interact key
+## docks there. Keyed off ports() and _ready_to_dock(), so it follows the
+## station's geometry.
+func port_here() -> Dictionary:
+	if g.S.is_empty() or inside() or busy():
+		return {}
+	var pl: Vector2 = g.S.player
+	for pt in ports(int(g.S.current)):
+		# over your base pad at any speed: the landing autopilot slows you
+		if _ready_to_dock(pt) or (str(pt.kind) == "base" and pl.distance_to(pt.door) < PAD_R * 1.4):
+			return pt
+	return {}
 
 ## Docking is a procedure: the station grants a bay, the autopilot takes the
 ## ship in along the lane and through the hangar door (or down onto your
@@ -769,7 +786,7 @@ func draw_fx(fx: Node2D):
 			fx.draw_polyline([c2 + dir * w * 0.5 + side * w, c2, c2 + dir * w * 0.5 - side * w], Color(col, a * 0.6 * (1.0 - f2 * 0.6)), 2.5)
 		var lab := e + dir * (DOCK_R + 24.0)
 		fx.draw_string(font, lab + Vector2(-110, 0), label(int(g.S.current)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 220, 11, Color(1.0, 0.85, 0.55, a))
-		fx.draw_string(font, lab + Vector2(-110, 14), dock_name(pt) + " · fly into the lane to dock", HORIZONTAL_ALIGNMENT_CENTER, 220, 8, Color(0.8, 0.9, 1.0, a * 0.8))
+		fx.draw_string(font, lab + Vector2(-110, 14), dock_name(pt) + " · " + g.controls.fill("fly into the lane, {use} to dock"), HORIZONTAL_ALIGNMENT_CENTER, 220, 8, Color(0.8, 0.9, 1.0, a * 0.8))
 
 ## What a dock is called on its lane sign.
 static func dock_name(pt: Dictionary) -> String:

@@ -28,6 +28,17 @@ extends RefCounted
 var g
 var store_key := "merc"
 
+## v0.48 difficulty tiers (tiers.gd, index 0 Easy .. 4 Elite): what each
+## tier sends against you.
+const Tiers := preload("res://src/careers/tiers.gd")
+const ESCORT_RAIDERS := [2, 3, 4, 5, 6]
+const ESCORT_CLS := [["fighter"], ["fighter", "gunship"], ["fighter", "gunship", "corvette"],
+	["interceptor", "gunship", "corvette", "frigate"], ["interceptor", "corvette", "frigate", "destroyer"]]
+const ACE_CLASS := ["gunship", "corvette", "frigate", "destroyer", "cruiser"]
+const ACE_HP := [1.2, 1.5, 1.8, 2.2, 2.6]
+const ACE_ESCORTS := [1, 2, 3, 4, 5]
+const ACE_ESCORT_CLS := ["fighter", "fighter", "interceptor", "interceptor", "gunship"]
+
 const OFFERS := 3
 ## Contract minutes (payscale.gd prices them by the rank of the ship you fly)
 const ESCORT_MIN := 4.0
@@ -88,10 +99,11 @@ func offers(wi: int) -> Array:
 			var id := int(st().next_id)
 			st().next_id = id + 1
 			var esc := rng.randf() < 0.5
+			var tier := roll_tier()
 			if esc:
 				var sites: Array = g.universe.sites(wi)
 				var s: Dictionary = sites[rng.randi() % sites.size()]
-				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "pay": g.pay.job_pay(g.pay.flying_rank(), ESCORT_MIN * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))})
+				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "tier": tier, "pay": tier_pay(tier, ESCORT_MIN * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))})
 			else:
 				var targets: Array = []
 				for w2 in range(g.db.home_planets):
@@ -101,7 +113,7 @@ func offers(wi: int) -> Array:
 				var rg: Dictionary = g.rocks.ring(tw)
 				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 500.0)).round()
 				list.append({"id": id, "kind": "bounty", "wi": tw, "p": p, "name": NAMES[rng.randi() % NAMES.size()],
-					"pay": g.pay.job_pay(g.pay.flying_rank(), BOUNTY_MIN * (1.0 + 0.05 * minf(10.0, g.db.rank(tw))))})
+					"tier": tier, "pay": tier_pay(tier, BOUNTY_MIN * (1.0 + 0.05 * minf(10.0, g.db.rank(tw))))})
 		var ro := raid_offer(wi)
 		if not ro.is_empty():
 			list.append(ro)
@@ -130,8 +142,28 @@ func raid_offer(wi: int) -> Dictionary:
 	st().next_id = id + 1
 	var runner := role == "bandit"
 	var mins := RUNNER_MIN if runner else HEIST_MIN
+	var tier := roll_tier()
 	return {"id": id, "kind": "runner" if runner else "heist", "role": role, "wi": wi, "station": g.traffic.station_label(wi),
-		"pay": g.pay.job_pay(g.pay.flying_rank(), mins * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))}
+		"tier": tier, "pay": tier_pay(tier, mins * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))}
+
+## A new offer's tier from the ships you fly (tiers.gd).
+func roll_tier() -> int:
+	return Tiers.roll(g.pay.flying_rank(), rng.randf())
+
+## A contract's tier, 0-4 (old saves: your level).
+func tier_of(j: Dictionary) -> int:
+	return Tiers.clamp_idx(int(j.get("tier", Tiers.for_rank(g.pay.flying_rank()))))
+
+## Pay for minutes of work at a tier: its pay rank, a little more work the
+## harder it gets.
+func tier_pay(tier: int, minutes: float) -> float:
+	return g.pay.job_pay(int(Tiers.PAY_RANK[Tiers.clamp_idx(tier)]), minutes * (1.0 + 0.08 * tier))
+
+## Why you can't take this contract yet ("" when you can).
+func lock_text(j: Dictionary) -> String:
+	if not j.has("tier"):
+		return ""
+	return Tiers.ship_lock(tier_of(j), g.pay.flying_rank())
 
 ## Traffic ships of a role working out of (or flying through) a system.
 func raid_pool(wi: int, role: String) -> Array:
@@ -167,6 +199,10 @@ func accept(id: int) -> bool:
 	for o in offers(wi):
 		if int(o.id) != id:
 			continue
+		var why := lock_text(o)
+		if why != "":
+			g.notify(why, Color("#ff8a4a"))
+			return false
 		offers(wi).erase(o)
 		var j: Dictionary = o.duplicate()
 		st().jobs.append(j)
@@ -282,8 +318,11 @@ func step_escort(j: Dictionary, dt: float):
 		g.combat.fly(f, to, dt, 1.4 if d > 2000.0 else 0.35)
 	if not j.raided and d < f.p.distance_to(Vector2.ZERO) + 50.0:
 		j.raided = true
-		for i in range(2 + int(g.db.rank(wi) > 3)):
-			var r: Dictionary = g.combat.spawn(wi, "rust", ["fighter", "gunship", "corvette"][i % 3], f.p + Vector2.from_angle(rng.randf() * TAU) * 600.0)
+		var t := tier_of(j)
+		var cls: Array = ESCORT_CLS[t]
+		var n: int = int(ESCORT_RAIDERS[t]) if j.has("tier") else 2 + int(g.db.rank(wi) > 3)
+		for i in range(n):
+			var r: Dictionary = g.combat.spawn(wi, "rust", str(cls[i % cls.size()]), f.p + Vector2.from_angle(rng.randf() * TAU) * 600.0)
 			r.aggro = true
 			r.prey = int(f.id)
 		g.combat.alert("Raiders closing on your convoy", Color("#ff6a5a"))
@@ -332,13 +371,14 @@ func step_bounty(j: Dictionary):
 	if not j.get("spawned", false):
 		if (g.S.player as Vector2).distance_to(j.p) < track_range():
 			j.spawned = true
-			var a: Dictionary = g.combat.spawn(wi, "rust", "cruiser" if g.db.rank(wi) > 4 else "corvette", j.p)
+			var t := tier_of(j)
+			var a: Dictionary = g.combat.spawn(wi, "rust", str(ACE_CLASS[t]), j.p)
 			a.aggro = true
 			a.bounty = int(j.id)
 			a.home = j.p
-			a.hp = float(a.hp) * 1.5
-			for i in range(2):
-				var e: Dictionary = g.combat.spawn(wi, "rust", "fighter", j.p + Vector2(60 * (i * 2 - 1), 40))
+			a.hp = float(a.hp) * float(ACE_HP[t])
+			for i in range(int(ACE_ESCORTS[t])):
+				var e: Dictionary = g.combat.spawn(wi, "rust", str(ACE_ESCORT_CLS[t]), j.p + Vector2.from_angle(TAU * i / float(ACE_ESCORTS[t])) * 70.0)
 				e.aggro = true
 				e.home = j.p
 			g.combat.alert("%s spotted. Take them down" % str(j.name), Color("#ff6a5a"))
@@ -467,7 +507,7 @@ func board(o: Dictionary) -> bool:
 	if str(o.fac) != "rust" and not o.get("outlaw", false) and not o.get("pirated", false):
 		o.pirated = true
 		g.law.report("piracy", int(g.S.current), o.p, {"victim": str(o.fac)})
-	g.notify(g.controls.fill("Hold cracked open: %d crate%s adrift. {haul} sends your loader drones" % [made, "" if made == 1 else "s"]), Color("#ffb347"))
+	g.notify(g.controls.fill("Hold cracked open: %d crate%s adrift. {use} sends your loader drones" % [made, "" if made == 1 else "s"]), Color("#ffb347"))
 	return true
 
 # ------------------------------------------------------------------ wingmen

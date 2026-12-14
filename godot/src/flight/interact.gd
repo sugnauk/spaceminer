@@ -1,0 +1,229 @@
+extends RefCounted
+## One interact key in flight (v0.58). Reached as g.interact.
+##
+## Docking, landing, boarding and the other "do the thing here" actions all
+## share one key: E on a keyboard, A on a pad, the gold USE button on touch
+## (the same key that interacts on foot). Fly into a zone and the HUD names
+## what the key will do ("[E] Dock at Kepler Reach Exchange"); nothing
+## happens until you press it.
+##
+## In priority order (the first that applies wins):
+##   dock     an exchange's docking lane or entry beacon, or your base pad
+##            (exchange_dock.port_here(): keyed off ports(), not offsets)
+##   recover  beside your parked capital ship: land aboard (flagship.gd)
+##   board    alongside a disabled cargo ship (boarding.gd)
+##   land     over a planet's or moon's landing zone (landing.gd): lands at
+##            the default site (landing.default_site())
+##   haul     loose cargo in drone range: send the loader drones (haul.gd)
+##   autopilot a waypoint is set but the autopilot is off: resume it
+##   seat     parked or on autopilot: get up and walk the ship (aboard.gd)
+##
+## current() -> {kind, text, short, pos, held, run}: text is the HUD line,
+## short the touch button's word, pos the world point the floating chip
+## sits over (null for none), held why pressing won't work yet ("" = it
+## will) and run the Callable. use() presses the key.
+
+const C_CHIP := Color("#ffd27a")
+const C_HELD := Color("#9fb3c8")
+
+var g
+var cache := {}
+var cache_t := -1.0
+
+func _init(game):
+	g = game
+
+## Nothing to interact with while a scene, a window or a hand-off owns the screen.
+func _blocked() -> bool:
+	if g.S.is_empty() or g.get("scenes") == null:
+		return true
+	if g.scenes.in_mode() or g.scenes.busy():
+		return true
+	if g.exchange != null and (g.exchange.inside() or g.exchange.busy()):
+		return true
+	if g.get("landing") != null and g.landing.busy():
+		return true
+	return false
+
+## The best interaction in range now, or {} (cached for the frame).
+func current() -> Dictionary:
+	if is_equal_approx(cache_t, float(g.time)) and not g.smoke:
+		return cache
+	cache_t = float(g.time)
+	cache = _find()
+	return cache
+
+func _find() -> Dictionary:
+	if _blocked():
+		return {}
+	var o := _dock()
+	if o.is_empty():
+		o = _recover()
+	if o.is_empty():
+		o = _board()
+	if o.is_empty():
+		o = _land()
+	if o.is_empty():
+		o = _haul()
+	if o.is_empty():
+		o = _autopilot()
+	if o.is_empty():
+		o = _seat()
+	return o
+
+## Press the interact key. Returns true when something happened.
+func use() -> bool:
+	cache_t = -1.0
+	var o := current()
+	if o.is_empty():
+		return false
+	if str(o.get("held", "")) != "":
+		g.notify(str(o.held), Color("#ff8a4a"))
+		return false
+	var cb: Callable = o.run
+	cache_t = -1.0
+	var r = cb.call()
+	return r != false
+
+## The HUD prompt for the current interaction: "[E] Dock at ..." or "".
+func prompt_text() -> String:
+	var o := current()
+	if o.is_empty():
+		return ""
+	return "%s %s" % [g.controls.prompt("use"), str(o.text)]
+
+# ------------------------------------------------------------- the zones
+
+func _dock() -> Dictionary:
+	if g.exchange == null or not g.exchange.has_method("port_here"):
+		return {}
+	var pt: Dictionary = g.exchange.port_here()
+	if pt.is_empty():
+		return {}
+	var home := str(pt.kind) == "base"
+	var nm: String = "home base" if home else g.exchange.label(int(g.S.current))
+	return {"kind": "dock", "text": ("Land at " if home else "Dock at ") + nm, "short": "LAND" if home else "DOCK",
+		"pos": pt.door if home else pt.entry, "held": "", "run": func(): return g.exchange.dock(pt)}
+
+func _recover() -> Dictionary:
+	var fs = g.get("flagship")
+	if fs == null or not fs.has_method("recover_range"):
+		return {}
+	if not fs.recover_range():
+		return {}
+	var s: Dictionary = fs.carrier()
+	return {"kind": "recover", "text": "Land aboard the " + fs.parked_name(), "short": "LAND",
+		"pos": s.p if not s.is_empty() else null, "held": fs.recover_held(), "run": func(): return fs.recover_now()}
+
+func _board() -> Dictionary:
+	var b = g.get("boarding")
+	if b == null:
+		return {}
+	var o: Dictionary = b.target()
+	if o.is_empty():
+		return {}
+	return {"kind": "board", "text": "Board the " + b.ship_name(o), "short": "BOARD", "pos": o.p,
+		"held": b.held_reason(), "run": func(): return b.answer(true)}
+
+func _land() -> Dictionary:
+	var L = g.get("landing")
+	if L == null or L.landed():
+		return {}
+	var here: String = L.in_corridor()
+	if here == "":
+		return {}
+	var key: String = L.default_site(here)
+	var pos: Vector2 = L.corridor(here)
+	if key == "":
+		var bn := str(L.body(here).get("name", here))
+		return {"kind": "land", "text": "Choose a landing site on " + bn, "short": "LAND", "pos": pos, "held": "",
+			"run": _open_sites.bind(here)}
+	return {"kind": "land", "text": "Land at " + str(L.site(key).get("name", key)), "short": "LAND", "pos": pos,
+		"held": L.lock(key), "site": key, "run": func(): return L.begin(key)}
+
+func _haul() -> Dictionary:
+	var h = g.get("haul")
+	if h == null or h.near().is_empty() or h.bays() == 0:
+		return {}
+	var tagged := true
+	for c in h.near():
+		if not c.tag:
+			tagged = false
+	if tagged:
+		return {}
+	return {"kind": "haul", "text": "Send loader drones", "short": "DRONES", "pos": null, "held": "", "run": func(): return h.tag_near() > 0}
+
+func _autopilot() -> Dictionary:
+	if g.waypoint == null or g.ship.autopilot:
+		return {}
+	return {"kind": "autopilot", "text": "Resume autopilot", "short": "AUTO", "pos": null, "held": "",
+		"run": _resume}
+
+func _seat() -> Dictionary:
+	var a = g.get("aboard")
+	if a == null or a.leave_lock() != "":
+		return {}
+	return {"kind": "seat", "text": "Walk the ship", "short": "WALK", "pos": null, "held": "", "run": func(): return a.leave_seat()}
+
+func _open_sites(body_key: String) -> bool:
+	g.landing.focus_body = body_key
+	g.ui.open("landing")
+	return true
+
+func _resume() -> bool:
+	g.ship.autopilot = true
+	return true
+
+# ------------------------------------------------------------- drawing
+
+## World overlay (voxel_world.gd's fx layer): every landing zone at this
+## planet as a ringed circle with its name, and the floating key chip over
+## the zone you are in.
+func draw_fx(fx: Node2D):
+	if g.S.is_empty() or (g.exchange != null and g.exchange.inside()):
+		return
+	var font := ThemeDB.fallback_font
+	var L = g.get("landing")
+	var pulse := 0.5 + 0.5 * sin(float(g.time) * 3.0)
+	if L != null and not L.landed():
+		var wi := int(g.S.current)
+		for b in L.bodies(wi):
+			var c: Vector2 = L.corridor(b.key, wi)
+			var r: float = L.corridor_r(b.key)
+			if not g.drawer.visible(c, r + 60.0):
+				continue
+			var inside: bool = g.S.player.distance_to(c) < r
+			var col := Color(0.5, 0.95, 1.0)
+			var a := 0.55 if inside else 0.3
+			# dashed ring: the zone's edge
+			var n := 36
+			for i in range(n):
+				if i % 2 == 1:
+					continue
+				var a0 := TAU * i / n + float(g.time) * 0.15
+				fx.draw_arc(c, r, a0, a0 + TAU / n, 4, Color(col, a + 0.2 * pulse), 2.0)
+			var tag := "LANDING ZONE  ·  " + str(b.name).to_upper()
+			fx.draw_string(font, c + Vector2(-140, -r - 12), tag, HORIZONTAL_ALIGNMENT_CENTER, 280, 10, Color(col, 0.85))
+	var o := current()
+	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "land", "haul"]:
+		return
+	# the chip rides under your ship, the same size at every zoom, so it
+	# never hides behind the station or the flight rings
+	var z: float = g.camera.zoom.x if g.camera != null else 1.0
+	var k := 1.0 / maxf(z, 0.05)
+	var held := str(o.get("held", "")) != ""
+	var col2 := C_HELD if held else C_CHIP
+	var line := "%s  %s" % [g.controls.prompt("use"), str(o.text)]
+	if g.touch:
+		line = "USE  ·  " + str(o.text)
+	var fs := 14
+	var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
+	var at: Vector2 = g.S.player + Vector2(0, 150.0 * k)
+	fx.draw_set_transform(at, 0.0, Vector2(k, k))
+	var r := Rect2(Vector2(-w * 0.5, 0), Vector2(w, 26))
+	fx.draw_rect(r, Color(0.03, 0.05, 0.09, 0.82))
+	fx.draw_rect(r, Color(col2, 0.6 + 0.3 * pulse), false, 2.0)
+	fx.draw_string(font, Vector2(-w * 0.5 + 12, 18), line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col2)
+	if held:
+		fx.draw_string(font, Vector2(-w * 0.5 - 80, 44), str(o.held), HORIZONTAL_ALIGNMENT_CENTER, w + 160, 11, Color(1.0, 0.6, 0.4, 0.95))
+	fx.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

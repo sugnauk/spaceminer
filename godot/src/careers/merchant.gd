@@ -51,6 +51,11 @@ const WAREHOUSE := 500
 const INSURE_RATE := 0.06
 const INSURE_REFUND := 0.8
 const OFFERS := 4
+## v0.48 difficulty tiers (tiers.gd, 0 Easy .. 4 Elite): a cargo run's tier
+## is how dangerous its twist is, one higher into outer space. Ambush and
+## blockade drops send one more raider pack for each tier above Hard.
+const Tiers := preload("res://src/careers/tiers.gd")
+const TWIST_TIER := {"": 0, "rush": 1, "fragile": 1, "ambush": 2, "hidden": 2, "blockade": 3, "smuggle": 3}
 const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden", "blockade", "smuggle"]
 const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7, "blockade": 2.1, "smuggle": 2.4}
 const TWIST_TEXT := {"": "", "rush": "RUSH: deliver within the time limit", "fragile": "FRAGILE: hull damage cuts the pay",
@@ -387,7 +392,18 @@ func make_offer(from_si: int, to_si: int) -> Dictionary:
 	var pay: float = g.pay.tidy((run + n * unit * 0.35) * float(TWIST_PAY[tw]))
 	var id := int(st().next_id)
 	st().next_id = id + 1
-	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops}
+	var tier := Tiers.clamp_idx(int(TWIST_TIER[tw]) + (1 if g.universe.security(to_si) == "outer" else 0))
+	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops, "tier": tier}
+
+## A run's tier, 0-4 (old saves work it out from the twist).
+func tier_of(j: Dictionary) -> int:
+	if j.has("tier"):
+		return Tiers.clamp_idx(int(j.tier))
+	return Tiers.clamp_idx(int(TWIST_TIER.get(str(j.get("twist", "")), 0)) + (1 if g.universe.security(int(j.to)) == "outer" else 0))
+
+## Why you can't take this run yet ("" when you can): the ship it expects.
+func lock_text(j: Dictionary) -> String:
+	return Tiers.ship_lock(tier_of(j), g.pay.flying_rank())
 
 func accept(id: int) -> bool:
 	if not docked():
@@ -396,6 +412,10 @@ func accept(id: int) -> bool:
 	var list: Array = offers(si)
 	for o in list:
 		if int(o.id) == id:
+			var why := lock_text(o)
+			if why != "":
+				g.notify(why, Color("#ff8a4a"))
+				return false
 			if str(o.twist) == "smuggle":
 				if smuggle_room() < int(o.n):
 					g.notify("Nowhere to stow %d units of contraband" % int(o.n), Color("#ff8a4a"))
@@ -494,8 +514,10 @@ func step_jobs():
 		if str(j.twist) in ["ambush", "blockade"] and not j.get("sprung", false) and int(g.S.current) == g.universe.station_planet(int(j.to)) and not at:
 			j.sprung = true
 			g.pilot.ambush_t = 2.0
-			if str(j.twist) == "blockade":
-				g.pilot.spring_ambush(int(g.S.current))      # a second pack holds the line
+			# a second pack holds the line on a blockade, one more for each
+			# tier above Hard on either
+			for i in range(maxi(0, tier_of(j) - 2)):
+				g.pilot.spring_ambush(int(g.S.current))
 		if at and int(j.to) == si:
 			if str(j.twist) == "smuggle":
 				if contra_have(str(j.res)) < int(j.n):

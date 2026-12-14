@@ -31,9 +31,10 @@ extends Node2D
 ## fell (loadout.gd); come back while the contract is open to recover it.
 ##
 ## v0.48 ship mode (mission.ship, src/careers/boarding.gd): a disabled ship
-## you docked with. The interior is a grid of compartments sized by the hull
-## (mission.grid: across x decks), entered aft at the airlock with the bridge
-## farthest forward. The hold compartments carry the ship's real load as
+## you docked with. v0.58: the interior is that hull's own walkable
+## floorplan (src/stations/ship_layout.gd, the deck you walk on your own
+## ship of that model), entered by the stern hatch, under the near top-down
+## ship camera (FootZoom.SHIP_DEG). The hold compartments carry the ship's real load as
 ## cargo stacks, the crew holds every room and the captain the bridge. Beat
 ## the captain down and they surrender: an outlaw can be taken prisoner (E)
 ## for the bounty. Leaving hands what you took back to boarding.on_leave().
@@ -53,6 +54,9 @@ const CH := 11
 const MW := CW * 3
 const MH := CH * 3
 const VIEW_DEG := FootZoom.VIEW_DEG   # same fixed on-foot camera as the high street
+const ShipPlan := preload("res://src/stations/ship_layout.gd")
+const SHIP_SLOT := 56                 # the ship floorplan's hull tint (ship_layout.gd)
+const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on tile edges
 const ZOOM := 3.4
 const SPEED := 112.0
 const ROLL_T := 0.32
@@ -63,7 +67,6 @@ const SHIELD_DELAY := 3.0
 const SHIELD_RATE := 18.0
 const SEE_R := 380.0
 const GRACE := 3.0               # s after boarding before anyone can spot you (the airlock cycling)
-const REACT := Vector2(0.55, 0.95)  # s a guard takes to bring its gun up after spotting you
 ## v0.47 enemy types that force tactics. Each multiplies the faction's own
 ## stats (FOES in src/onfoot/ground.gd):
 ##  heavy  - a riot shield blocks shots from the front: flank it, or break
@@ -79,13 +82,39 @@ const ROLES := {
 	"sniper": {"name": "Sniper", "hp": 0.8, "speed": 0.9, "dmg": 3.0, "rate": 0.3, "range": 1.0},
 	"drone": {"name": "Combat drone", "hp": 0.45, "speed": 1.7, "dmg": 0.4, "rate": 2.4, "range": 0.75},
 }
-## Chance a spawn is each type: [base, per tier] for heavy, sniper, drone.
+## v0.55: what each mission tier (1 Easy, 2 Standard, 3 Hard, 4 Veteran,
+## 5 Elite; labels and pay in src/careers/tiers.gd) means inside a fight,
+## tuned with the playtest bot so tier 1 is fair with starter gear for
+## every job and Elite is a real fight with relic gear.
+##  hp, dmg - multipliers on the faction's health and damage
+##  extra   - guards per room on top of 1-2 (goal: more in the goal room)
+##  spread  - enemy aim wobble (rad); react - [min, max] s to open fire
+##  roles   - multiplier on ROLE_ODDS; nades - which foes throw grenades
+##  alarm   - response team size after a facility's prize is taken
+const TIERS := [
+	{},
+	{"hp": 0.85, "dmg": 0.7, "extra": 0, "goal": 1, "spread": 0.17, "react": [0.85, 1.25], "roles": 0.5, "nades": [], "alarm": 1},
+	{"hp": 1.0, "dmg": 0.9, "extra": 0, "goal": 2, "spread": 0.13, "react": [0.6, 1.0], "roles": 1.0, "nades": ["guard", "rust"], "alarm": 2},
+	{"hp": 1.15, "dmg": 1.05, "extra": 1, "goal": 2, "spread": 0.11, "react": [0.5, 0.85], "roles": 1.2, "nades": ["guard", "rust", "bandit"], "alarm": 3},
+	{"hp": 1.35, "dmg": 1.2, "extra": 2, "goal": 3, "spread": 0.09, "react": [0.4, 0.7], "roles": 1.4, "nades": ["guard", "rust", "bandit"], "alarm": 4},
+	{"hp": 1.6, "dmg": 1.4, "extra": 3, "goal": 3, "spread": 0.07, "react": [0.35, 0.6], "roles": 1.6, "nades": ["guard", "rust", "bandit"], "alarm": 5},
+]
+
+func tier_n() -> int:
+	return clampi(int(mission.get("tier", 1)), 1, TIERS.size() - 1)
+
+func td() -> Dictionary:
+	return TIERS[tier_n()]
+
+## Chance a spawn is each type: [base, per tier] for heavy, sniper, drone,
+## times the tier's "roles" (never more than ROLE_CAP in all).
 const ROLE_ODDS := {
-	"bandit": [[0.0, 0.04], [0.02, 0.05], [0.0, 0.04]],
+	"bandit": [[0.0, 0.04], [0.02, 0.05], [0.0, 0.07]],
 	"rust": [[0.03, 0.06], [0.0, 0.04], [0.0, 0.0]],
 	"husk": [[0.0, 0.06], [0.0, 0.0], [0.0, 0.0]],
 	"guard": [[0.0, 0.05], [0.0, 0.04], [0.04, 0.05]],
 }
+const ROLE_CAP := 0.6
 const SNIPER_R := 640.0          # a sniper's reach (wu), whatever its faction
 const SNIPE_AIM := 1.3           # s of laser before the shot
 const SHIELD_ARC := 1.15         # rad either side of a heavy's facing its shield covers
@@ -198,6 +227,12 @@ var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
 var took := {}                    # ship mode: units your robots stowed {item id: n}
+var layout = null                 # ship mode: the hull's ShipLayout floorplan
+var room_kind: Array = []         # ship mode: each room's section (bridge, hab, cargo...)
+var deck_z := 0.0                 # ship mode: the deck slab's height (bodies stand on it)
+var view_deg := VIEW_DEG
+var nav_c := 24.0                 # nav grid: cell size and the offset of a cell's centre
+var nav_o := 12.0
 
 func setup(game, o := {}):
 	g = game
@@ -225,11 +260,17 @@ func setup(game, o := {}):
 	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
 	g.personal.apply_tints(vox)
 	if ship_mode:
+		# hull plating by who flies it: clan rust, Concord blue-grey, Vharr bone
+		var hc := {"rust": Color("#6e5240"), "concord": Color("#5a6878"), "vharr": Color("#8a8070")}
+		vox.set_tint(SHIP_SLOT, hc.get(str(mission.get("fac", "")), Color("#5d6470")))
+		view_deg = FootZoom.SHIP_DEG
+	if ship_mode:
 		generate_ship()
 	else:
 		generate()
 	setup_loot()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	floor_layer.calm = true
 	world.add_child(floor_layer)
 	world.add_child(vox)
 	fx_node = Node2D.new()
@@ -298,53 +339,135 @@ func generate():
 	player.p = exit_p + Vector2(0, T)
 	build()
 
-## v0.48 ship mode: compartments on a grid sized by the hull (mission.grid,
-## across x decks), every deck the same height, joined along the deck and
-## deck to deck at alternating ends. The airlock is aft on the first deck,
-## the bridge is the last compartment on the way through, and the hold is
-## in the middle.
+## v0.58 ship mode: the hull's own floorplan (ship_layout.gd), the same
+## deck you walk on your own ship of that model. Its rows become the floor
+## tiles, its walls, bulkheads and fittings the solids, and each run of rows
+## of one kind a room: the bridge forward (the captain's), quarters, the
+## hold (the ship's load), and on capitals the shuttle bay and engine room.
+## You come aboard by the stern hatch, where the ramp would be.
 func generate_ship():
-	var gd: Array = mission.get("grid", [3, 2])
-	var gw := clampi(int(gd[0]), 2, 4)
-	var gh := clampi(int(gd[1]), 1, 3)
-	mw = CW * gw
-	mh = CH * gh
-	for cy in range(gh):
-		var h := rng.randi_range(CH - 4, CH - 3)
-		var y := cy * CH + (CH - h) / 2
-		for cx in range(gw):
-			var w := rng.randi_range(CW - 6, CW - 3)
-			rooms.append(Rect2i(cx * CW + (CW - w) / 2, y, w, h))
-	for r in rooms:
-		carve(r)
-	var order: Array = []
-	for cy in range(gh):
-		for k in range(gw):
-			order.append(cy * gw + (k if cy % 2 == 0 else gw - 1 - k))
-	for i in range(order.size() - 1):
-		corridor(Vector2i(room_centre(order[i]) / T), Vector2i(room_centre(order[i + 1]) / T))
-	# a second way between decks through the middle of the ship
-	if gh > 1:
-		var mid := gw / 2
-		corridor(Vector2i(room_centre(mid) / T), Vector2i(room_centre(gw + mid) / T))
-	start_room = order[0]
-	goal_room = order[order.size() - 1]
-	var hm := order.size() / 2
-	hold_rooms = [order[hm]]
-	if order.size() >= 9:
-		hold_rooms.append(order[hm - 1])
-	exit_p = room_centre(start_room)
-	player.p = exit_p + Vector2(0, T)
-	build()
+	var pad := 2
+	var hd: Dictionary = mission.get("hull", {})
+	if hd.is_empty():
+		hd = {"key": "packhorse", "cls": "M", "role": "Cheapest bulk hauler"}
+	var dm: Array = mission.get("dims", [])
+	var dims := Vector2(float(dm[0]), float(dm[1])) if dm.size() == 2 else ShipPlan.shuttle_dims(str(mission.get("model", "vx_ship_packhorse")))
+	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")))
+	var centre := Vector2((pad + sz.x * 0.5) * T, (pad + (sz.y + 2) * 0.5) * T)
+	layout = ShipPlan.new(str(hd.get("key", "")), centre, dims, hd)
+	layout.build(null, 0.0)
+	layout.crate_props.clear()
+	deck_z = ShipPlan.DECK_Z
+	mw = layout.cols + pad * 2
+	mh = layout.deck + 2 + pad * 2
+	# the deck: every row past the nose glass
+	for r in range(layout.rows.size()):
+		var sp: Array = layout.rows[r]
+		if str(sp[2]) == "nose":
+			continue
+		for c in range(int(sp[0]), int(sp[1]) + 1):
+			tiles[Vector2i(c + pad, r + pad)] = 1
+	solids.append_array(layout.solids)
+	# no ramp out here: the stern hatch is the airlock, shut behind you
+	layout.statics = layout.statics.filter(func(st): return str(st[0]) != "vx_int_ship_ramp")
+	var hatch := Rect2(layout.tile(layout.ramp_c0, layout.deck) - Vector2(0, 4), Vector2((layout.ramp_c1 - layout.ramp_c0 + 1) * T, 8))
+	solids.append(hatch)
+	props.append(["vx_int_bulkhead", layout.tile(layout.cc, layout.deck), 0.0, SITE_SLOT, deck_z, layout.o.y + layout.deck * T + 1.0])
+	for l in layout.lamps:
+		lamps.append(l)
+	# rooms: each run of rows of one kind
+	var r0 := 0
+	for r in range(1, layout.rows.size() + 1):
+		if r < layout.rows.size() and str(layout.rows[r][2]) == str(layout.rows[r0][2]):
+			continue
+		var kind := str(layout.rows[r0][2])
+		if kind != "nose":
+			var c0 := 99
+			var c1 := -1
+			for q in range(r0, r):
+				c0 = mini(c0, int(layout.rows[q][0]))
+				c1 = maxi(c1, int(layout.rows[q][1]))
+			rooms.append(Rect2i(c0 + pad, r0 + pad, c1 - c0 + 1, r - r0))
+			room_kind.append(kind)
+		r0 = r
+	start_room = rooms.size() - 1
+	goal_room = maxi(0, room_kind.find("bridge"))
+	hold_rooms = []
+	for i in range(room_kind.size()):
+		if room_kind[i] == "cargo":
+			hold_rooms.append(i)
+	exit_p = layout.tile(layout.cc, layout.deck - 0.55)
+	player.p = clear_spot(exit_p + Vector2(0, -T * 0.6))
+	build_ship()
+
+## Ship mode: the crew in its rooms, a stash or two, and the captain on the
+## bridge. Nobody waits right at the hatch.
+func build_ship():
+	var tier := int(mission.tier)
+	var per := {"bridge": 1, "hab": 2, "crew": 2, "med": 1, "cell": 1, "hall": 1, "cargo": 2, "bay": 2, "engine": 1}
+	for i in range(rooms.size()):
+		var r: Rect2i = rooms[i]
+		var kind: String = room_kind[i]
+		var n := rng.randi_range(0, int(per.get(kind, 1))) + (1 if tier >= 3 and r.size.y >= 4 else 0)
+		if kind == "bridge":
+			n = 1 + (tier / 3)
+		for k in range(n):
+			var sp := room_spot(i, kind == "cargo" or i == start_room)
+			if sp != Vector2.INF:
+				spawn_enemy(sp, i)
+		# a stash on the bridge and in the quarters
+		if kind == "bridge" or kind == "hab" or kind == "crew":
+			var lp := room_spot(i, false)
+			if lp != Vector2.INF and not blocked(lp, 12.0):
+				crates.append({"p": lp, "rare": false, "open": false})
+				solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
+	var gp := room_centre(goal_room)
+	objective = {"kind": "ship", "p": gp, "done": false, "taken": false}
+	var cs := str(mission.get("captain_state", ""))
+	if cs != "captured" and cs != "dead":
+		# behind the helm, by the pilot's seat
+		var cp: Vector2 = layout.seat_p + Vector2(0, T * 0.9)
+		var b := spawn_enemy(cp if floor_at(cp) else gp, goal_room, "")
+		b.boss = true
+		b.captain = true
+		b.hp = float(foe.hp) * 2.5 + 30.0 * tier
+		b.max_hp = b.hp
+		b.dmg = float(foe.dmg) * 1.3
+		b.name = "Captain " + str(mission.get("captain", ""))
+		captain = b
+		if cs == "surrendered":
+			surrender(b, false)
+	trim_crew()
+
+## A free spot in a room (Vector2.INF if none). far_from_hatch keeps it a
+## few tiles from the airlock so nobody is waiting on the threshold.
+func room_spot(i: int, far_from_hatch: bool) -> Vector2:
+	var r: Rect2i = rooms[i]
+	for k in range(24):
+		var p := Vector2((r.position.x + rng.randf_range(0.6, r.size.x - 0.6)) * T, (r.position.y + rng.randf_range(0.5, r.size.y - 0.5)) * T)
+		if far_from_hatch and p.distance_to(exit_p) < T * 4.0:
+			continue
+		if floor_at(p) and not blocked(p, 7.0):
+			return p
+	return Vector2.INF
+
+## A second trip finds only the crew still standing.
+func trim_crew():
+	if not ship_mode or int(mission.get("crew_left", -1)) < 0:
+		return
+	var hands: Array = enemies.filter(func(e): return not e.get("captain", false))
+	for k in range(int(mission.crew_left), hands.size()):
+		enemies.erase(hands[k])
 
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
 	# floors (baked) and walls around them
 	for key in tiles:
 		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
-		var roll := rng.randf()
-		var nm := "vx_int_floor_dark" if roll < 0.9 else "vx_int_ship_floor"
-		statics.append([Vary.tile(nm, key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
+		# v0.55: one calm floor throughout (the odd raised ship-deck slab
+		# read as a pale crate); the roll is kept so layouts stay the same
+		rng.randf()
+		statics.append([Vary.tile("vx_int_floor_dark", key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
 	for key in tiles:
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var n: Vector2i = key + d
@@ -364,21 +487,13 @@ func build():
 	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
 	lamps.append(exit_p)
 	# every room: cover, junk, a lamp and its guards
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	for i in range(rooms.size()):
 		var r: Rect2i = rooms[i]
 		var c := room_centre(i)
 		lamps.append(c)
 		if i == start_room:
 			continue
-		if ship_mode and hold_rooms.has(i):
-			# the hold: racks on the back wall; its cargo stacks are the cover
-			furnish_hold(r)
-			for k in range(rng.randi_range(1, 2)):
-				spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
-			continue
-		if ship_mode and i == goal_room:
-			furnish_bridge(r)
 		var nc := rng.randi_range(2, 4)
 		for k in range(nc):
 			var p := Vector2((r.position.x + rng.randf_range(1.5, r.size.x - 1.5)) * T, (r.position.y + rng.randf_range(1.5, r.size.y - 1.5)) * T)
@@ -398,10 +513,7 @@ func build():
 			crates.append({"p": lp, "rare": i == goal_room and str(mission.type) == "vault", "open": false})
 			solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
 		# the goal room holds two more (one more beside a bounty's boss)
-		var n := rng.randi_range(1, 2) + tier - 1 + ((1 if str(mission.type) == "bounty" else 2) if i == goal_room else 0)
-		if ship_mode:
-			# a ship's crew is thinner than a gang holding a station
-			n = rng.randi_range(0, 1) + (tier + 1) / 2 + (1 if i == goal_room else 0)
+		var n := rng.randi_range(1, 2) + int(td().extra) + ((int(td().goal) - 1 if str(mission.type) == "bounty" else int(td().goal)) if i == goal_room else 0)
 		if str(mission.type) == "defend":
 			n = 0      # a friendly outpost: the enemy comes in waves
 		for k in range(n):
@@ -462,48 +574,8 @@ func build():
 		"escort":
 			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
 			objective = {"kind": "escort", "p": gp, "done": false, "taken": false, "failed": false, "stage": "lead", "work": 0.0, "need": 10.0 + 2.0 * tier}
-		"ship":
-			objective = {"kind": "ship", "p": gp, "done": false, "taken": false}
-			var cs := str(mission.get("captain_state", ""))
-			if cs != "captured" and cs != "dead":
-				var b := spawn_enemy(gp + Vector2(0, T), goal_room)
-				b.boss = true
-				b.captain = true
-				b.hp = float(foe.hp) * 2.5 + 30.0 * tier
-				b.max_hp = b.hp
-				b.dmg = float(foe.dmg) * 1.3
-				b.name = "Captain " + str(mission.get("captain", ""))
-				captain = b
-				if cs == "surrendered":
-					surrender(b, false)
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
-	# a second trip finds only the crew still standing
-	if ship_mode and int(mission.get("crew_left", -1)) >= 0:
-		var hands: Array = enemies.filter(func(e): return not e.get("captain", false))
-		for k in range(int(mission.crew_left), hands.size()):
-			enemies.erase(hands[k])
-
-## Ship mode: racks along the hold's back wall.
-func furnish_hold(r: Rect2i):
-	var x := r.position.x + 1.2
-	while x < r.end.x - 1.0:
-		var jp := Vector2(x * T, (r.position.y + 0.8) * T)
-		solids.append(Rect2(jp - Vector2(12, 8), Vector2(24, 16)))
-		props.append(["vx_int_rack", jp, 0.0, RUST_SLOT, 0.0, jp.y])
-		x += 2.4
-
-## Ship mode: the helm and its screens on the bridge's front wall.
-func furnish_bridge(r: Rect2i):
-	var c := Vector2((r.position.x + r.size.x * 0.5) * T, (r.position.y + 1.0) * T)
-	solids.append(Rect2(c - Vector2(14, 9), Vector2(28, 18)))
-	props.append(["vx_int_helm", c, 0.0, SITE_SLOT, 0.0, c.y])
-	for sd in [-1.0, 1.0]:
-		var sp := c + Vector2(sd * 2.4 * T, 0)
-		if floor_at(sp):
-			solids.append(Rect2(sp - Vector2(10, 7), Vector2(20, 14)))
-			props.append(["vx_int_terminal", sp, 0.0, SITE_SLOT, 0.0, sp.y])
-	lamps.append(c + Vector2(0, T))
 
 ## Hired crew who came with you on a dropship start by the airlock.
 func spawn_allies():
@@ -521,14 +593,13 @@ func spawn_allies():
 ## role: "" a plain trooper, "heavy", "sniper", "drone", or "?" to roll
 ## one from ROLE_ODDS for this faction and tier.
 func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	p = clear_spot(p)
 	if role == "?":
 		role = roll_role()
 	var rd: Dictionary = ROLES.get(role, {})
-	var k := 0.85 + 0.15 * tier
-	var e := {"p": p, "room": room, "face": rng.randf() * TAU, "walk": 0.0, "hp": float(foe.hp) * k * float(rd.get("hp", 1.0)),
-		"dmg": float(foe.dmg) * k * float(rd.get("dmg", 1.0)), "state": "patrol", "to": p, "wait": rng.randf_range(0.5, 3.0), "cool": rng.randf_range(0.5, 1.5),
+	var e := {"p": p, "room": room, "face": rng.randf() * TAU, "walk": 0.0, "hp": float(foe.hp) * float(td().hp) * float(rd.get("hp", 1.0)),
+		"dmg": float(foe.dmg) * float(td().dmg) * float(rd.get("dmg", 1.0)), "state": "patrol", "to": p, "wait": rng.randf_range(0.5, 3.0), "cool": rng.randf_range(0.5, 1.5),
 		"flank": rng.randf_range(4.0, 8.0), "hit": 0.0, "boss": false, "name": "", "dead": false, "moving": false,
 		"role": role, "speed": float(foe.speed) * float(rd.get("speed", 1.0)), "rate": float(foe.rate) * float(rd.get("rate", 1.0)),
 		"range": float(foe.range) * float(rd.get("range", 1.0)), "stagger": 0.0, "shield_down": 0.0, "snipe": 0.0, "aim_at": p}
@@ -543,11 +614,15 @@ func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 
 func roll_role() -> String:
 	var odds: Array = ROLE_ODDS.get(str(mission.foe), [])
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var r := rng.randf()
 	var names := ["heavy", "sniper", "drone"]
+	var total := 0.0
 	for i in range(mini(odds.size(), 3)):
-		var p: float = float(odds[i][0]) + float(odds[i][1]) * tier
+		total += float(odds[i][0]) + float(odds[i][1]) * tier
+	var scale: float = float(td().roles) * (minf(1.0, ROLE_CAP / (total * float(td().roles))) if total > 0.0 else 1.0)
+	for i in range(mini(odds.size(), 3)):
+		var p: float = (float(odds[i][0]) + float(odds[i][1]) * tier) * scale
 		if r < p:
 			return names[i]
 		r -= p
@@ -642,11 +717,11 @@ func _process(dt: float):
 	update_near()
 	# camera
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, GUN_H * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
-	var z := ZOOM * FootZoom.tick(dt)
+	var z := ZOOM * FootZoom.tick(dt) * (FootZoom.SHIP_ZOOM if ship_mode else 1.0)
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale + shake_offset()).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1006,14 +1081,18 @@ func die():
 
 # ------------------------------------------------------------- enemies
 
+## How far a guard can spot you (further on open ground, src/planets/surface.gd).
+func see_r() -> float:
+	return SEE_R
+
 func sees(e: Dictionary) -> bool:
-	return e.p.distance_to(player.p) < SEE_R and los(e.p, player.p)
+	return e.p.distance_to(player.p) < see_r() and los(e.p, player.p)
 
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
 func target_of(e: Dictionary) -> Dictionary:
 	var best := {}
-	var bd := SEE_R
+	var bd := see_r()
 	if sees(e):
 		best = {"p": player.p, "ally": null}
 		bd = e.p.distance_to(player.p)
@@ -1052,7 +1131,7 @@ func step_enemy(e: Dictionary, dt: float):
 	if e.state == "patrol":
 		if (not tg.is_empty() and t > GRACE) or alarm:
 			e.state = "fight"
-			e.cool = maxf(float(e.cool), rng.randf_range(REACT.x, REACT.y))
+			e.cool = maxf(float(e.cool), rng.randf_range(float(td().react[0]), float(td().react[1])))
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			alert_near(e.p, 220.0)
 		else:
@@ -1109,7 +1188,7 @@ func step_enemy(e: Dictionary, dt: float):
 		e.cool = 1.0 / float(e.get("rate", foe.rate)) * rng.randf_range(0.8, 1.4)
 		if role != "heavy":
 			e.face = d.angle()
-		var a := d.angle() + rng.randf_range(-0.12, 0.12)
+		var a := d.angle() + rng.randf_range(-float(td().spread), float(td().spread))
 		bullets.append({"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
 			"life": float(e.get("range", foe.range)) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")})
 		maybe_foe_nade(e, tp)
@@ -1145,7 +1224,7 @@ func step_drone(e: Dictionary, tg: Dictionary, dt: float):
 	e.face = turn(float(e.face), d.angle(), dt)
 	if not tg.is_empty() and float(e.cool) <= 0.0 and d.length() < float(e.range):
 		e.cool = 1.0 / float(e.rate) * rng.randf_range(0.7, 1.3)
-		var a := d.angle() + rng.randf_range(-0.16, 0.16)
+		var a := d.angle() + rng.randf_range(-float(td().spread) * 1.3, float(td().spread) * 1.3)
 		bullets.append({"p": e.p + Vector2.from_angle(a) * 8.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.7, "dmg": float(e.dmg), "player": false,
 			"air": true, "life": float(e.range) / (BULLET_SPEED * 0.7), "col": Color("#ff8a3a")})
 
@@ -1193,8 +1272,8 @@ func step_sniper(e: Dictionary, tg: Dictionary, dt: float):
 ## Guards and Rust clan flush you out of cover with a grenade now and then.
 func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	var f := str(mission.foe)
-	var tier := int(mission.tier)
-	if t - foe_nade_t < FOE_NADE_GAP or f == "husk" or (f == "bandit" and tier < 3) or tier < 2 or e.boss:
+	var tier := tier_n()
+	if t - foe_nade_t < FOE_NADE_GAP or not (td().nades as Array).has(f) or e.boss:
 		return
 	var dist: float = e.p.distance_to(tp)
 	if dist < 110.0 or dist > 260.0 or cover_mult(player.p, e.p) >= 1.0 or rng.randf() > 0.25:
@@ -1823,6 +1902,16 @@ func update_near():
 			near = {"kind": "revive", "a": a}
 			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
 			return
+	# a captain who gave up beats a stash beside them
+	if not captain.is_empty() and captain.get("surrendered", false) and not captain.dead and p.distance_to(captain.p) < 34.0:
+		near = {"kind": "captain"}
+		if not bool(mission.get("outlaw", false)):
+			prompt = "%s has surrendered. Leave them be: killing them is murder" % str(captain.name)
+		elif g.get("merc") != null and g.merc.cells() > 0:
+			prompt = g.controls.prompt("interact") + " Take %s prisoner (bounty)" % str(captain.name)
+		else:
+			prompt = "%s has surrendered: your ship has no prisoner cell" % str(captain.name)
+		return
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
@@ -1864,15 +1953,6 @@ func update_near():
 			near = {"kind": "drop", "d": d}
 			prompt = g.controls.prompt("interact") + (" Open your body box" if d.kind == "box" else " Search the body")
 			return
-	if not captain.is_empty() and captain.get("surrendered", false) and not captain.dead and p.distance_to(captain.p) < 34.0:
-		near = {"kind": "captain"}
-		if not bool(mission.get("outlaw", false)):
-			prompt = "%s has surrendered. Leave them be: killing them is murder" % str(captain.name)
-		elif g.get("merc") != null and g.merc.cells() > 0:
-			prompt = g.controls.prompt("interact") + " Take %s prisoner (bounty)" % str(captain.name)
-		else:
-			prompt = "%s has surrendered: your ship has no prisoner cell" % str(captain.name)
-		return
 	for cg in cargo:
 		if not cg.gone and p.distance_to(cg.p) < 30.0:
 			near = {"kind": "cargo", "cg": cg}
@@ -1937,7 +2017,7 @@ func raise_alarm():
 		if not e.dead:
 			e.state = "fight"
 	# a response team cycles in through the airlock a few seconds later
-	alarm_wave = 1 + int(mission.tier)
+	alarm_wave = int(td().alarm)
 	alarm_wave_t = t + ALARM_DELAY
 	g.notify("Security response team inbound at the airlock", Color("#ff6b4a"))
 	g.audio.play("alert", Vector2.ZERO)
@@ -1969,7 +2049,7 @@ func open_crate(c: Dictionary):
 
 ## v0.35: a crate's contents, rolled when it's first opened.
 func crate_loot(c: Dictionary) -> Array:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var its: Array = [{"k": "cr", "n": rng.randi_range(80, 300) * tier}]
 	if rng.randf() < 0.4:
 		its.append({"k": "medpen", "n": 1})
@@ -1997,7 +2077,7 @@ func crate_loot(c: Dictionary) -> Array:
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
 ## tags or data chips, and a few credits.
 func body_loot(e: Dictionary) -> Array:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var fk := str(mission.foe)
 	var its: Array = []
 	var guns := {"bandit": ["pistol", "smg", "shotgun"], "rust": ["shotgun", "rifle", "pistol"], "guard": ["rifle", "smg", "pistol"]}
@@ -2031,7 +2111,7 @@ func body_loot(e: Dictionary) -> Array:
 ## A suit piece fitting this site: what these foes wear (any maker's set
 ## of the site's tier for crates).
 func roll_piece(any_maker: bool) -> String:
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var pool: Array = Suits.foe_sets(str(mission.foe), tier)
 	if any_maker or pool.is_empty():
 		pool = []
@@ -2105,6 +2185,9 @@ func setup_loot():
 		loot_demo.call_deferred()
 	if ship_mode and "--board-view" in OS.get_cmdline_user_args():
 		board_demo.call_deferred()
+	if ship_mode:
+		build_ship_nav()
+		return
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, mw, mh)
 	astar.cell_size = Vector2(T, T)
@@ -2124,6 +2207,53 @@ func setup_loot():
 				if x >= 0 and y >= 0 and x < mw and y < mh and rr.grow(2.0).has_point(cc):
 					astar.set_point_solid(Vector2i(x, y), true)
 	build_walk_astar()
+
+## Ship mode: the floorplan's walls are thin plates on the tile edges with
+## hatches between them, so the nav grids are finer (NAV_FINE) and centred
+## on the edges: a wall fills its row of cells, an open hatch leaves a gap.
+## astar (robots) counts walls and fittings; walk_astar (people) keeps a
+## body's width off them and counts cover too.
+func build_ship_nav():
+	nav_c = NAV_FINE
+	nav_o = 0.0
+	var n := nav_size()
+	astar = AStarGrid2D.new()
+	walk_astar = AStarGrid2D.new()
+	for a in [astar, walk_astar]:
+		a.region = Rect2i(Vector2i.ZERO, n)
+		a.cell_size = Vector2(nav_c, nav_c)
+		a.offset = Vector2(nav_o, nav_o)
+		a.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES if a == astar else AStarGrid2D.DIAGONAL_MODE_NEVER
+		a.update()
+	for x in range(n.x):
+		for y in range(n.y):
+			if not floor_at(nav_centre(Vector2i(x, y))):
+				astar.set_point_solid(Vector2i(x, y), true)
+				walk_astar.set_point_solid(Vector2i(x, y), true)
+	_nav_mark(astar, solids, 0.0)
+	_nav_mark(walk_astar, solids + covers, 4.0)
+
+func _nav_mark(a: AStarGrid2D, rects: Array, grow: float):
+	var n := nav_size()
+	for r in rects:
+		var rr: Rect2 = (r as Rect2).grow(grow)
+		var lo := nav_cell(rr.position)
+		var hi := nav_cell(rr.end)
+		for x in range(maxi(0, lo.x - 1), mini(n.x, hi.x + 2)):
+			for y in range(maxi(0, lo.y - 1), mini(n.y, hi.y + 2)):
+				if rr.has_point(nav_centre(Vector2i(x, y))):
+					a.set_point_solid(Vector2i(x, y), true)
+
+## Nav grid size, and the cell under a point / the centre of a cell.
+func nav_size() -> Vector2i:
+	return Vector2i(int(ceil(mw * T / nav_c)) + 1, int(ceil(mh * T / nav_c)) + 1)
+
+func nav_cell(p: Vector2) -> Vector2i:
+	var n := nav_size()
+	return Vector2i(clampi(floori((p.x - nav_o) / nav_c + 0.5), 0, n.x - 1), clampi(floori((p.y - nav_o) / nav_c + 0.5), 0, n.y - 1))
+
+func nav_centre(c: Vector2i) -> Vector2:
+	return Vector2(c) * nav_c + Vector2(nav_o, nav_o)
 
 ## A grid for followers, hunters and runners that steers round props and
 ## cover too, so nobody walks into a crate and stays there.
@@ -2196,7 +2326,7 @@ func board_demo():
 			e.dead = true
 	if what == "bridge" and not captain.is_empty():
 		hurt_enemy(captain, 9999.0, captain.p)
-		player.p = captain.p + Vector2(-30, 24)
+		player.p = clear_spot(captain.p + Vector2(-28, 6))
 	elif not cargo.is_empty():
 		player.p = cargo[0].p + Vector2(-20, 34)
 		for cg in cargo.slice(0, 3):
@@ -2218,7 +2348,7 @@ func gen_cargo():
 		return
 	var cr := RandomNumberGenerator.new()
 	cr.seed = int(mission.seed) * 31 + 7
-	var tier := int(mission.tier)
+	var tier := tier_n()
 	var n := 1 + cr.randi() % 2 + (1 if bool(mission.get("illegal", false)) else 0)
 	var hauled: Array = mission.get("hauled", []) if mission.get("hauled") is Array else []
 	var used := {}
@@ -2266,17 +2396,17 @@ func gen_cargo():
 func gen_ship_cargo():
 	var items: Dictionary = mission.get("items", {})
 	var spots: Array = []
+	# the hold's floor either side of the centre aisle, clear of the hatch
+	var aisle: float = (layout.cc + float(mw - layout.cols) * 0.5) if layout != null else -9.0
 	for ri in hold_rooms:
 		var r: Rect2i = rooms[ri]
-		var y := r.position.y + 2.4
-		while y < r.end.y - 0.8:
-			var x := r.position.x + 1.4
-			while x < r.end.x - 1.0:
-				var p := Vector2(x * T, y * T)
-				if not blocked(p, 10.0):
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var p := Vector2((x + 0.5) * T, (y + 0.55) * T)
+				if absf(x + 0.5 - aisle) < 1.1 or p.distance_to(exit_p) < T * 2.5:
+					continue
+				if floor_at(p) and not blocked(p, 10.0):
 					spots.append(p)
-				x += 1.6
-			y += 2.2
 	if spots.is_empty() or items.is_empty():
 		return
 	var cu := int(g.ship.CELL_UNITS) if g.get("ship") != null else 3
@@ -2290,15 +2420,20 @@ func gen_ship_cargo():
 		per = int(ceil(float(total) / float(maxi(1, spots.size() - items.size()))))
 	var keys: Array = items.keys()
 	keys.sort()
+	var lots: Array = []
 	for k in keys:
 		var left := int(items[k])
-		while left > 0 and cargo.size() < spots.size():
+		while left > 0 and lots.size() < spots.size():
 			var units := mini(per, left)
 			left -= units
-			var p: Vector2 = spots[cargo.size()]
-			var size := "1x1" if units <= cu else ("1x2" if units <= cu * 2 else "2x2")
-			cargo.append({"i": cargo.size(), "p": p, "k": "cargo:" + str(k), "n": units, "size": size, "tagged": false, "gone": false})
-			covers.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
+			lots.append([str(k), units])
+	# spread the stacks through the hold rather than packing the first row
+	for i in range(lots.size()):
+		var p: Vector2 = spots[int(float(i) * float(spots.size()) / float(lots.size()))]
+		var units: int = lots[i][1]
+		var size := "1x1" if units <= cu else ("1x2" if units <= cu * 2 else "2x2")
+		cargo.append({"i": cargo.size(), "p": p, "k": "cargo:" + str(lots[i][0]), "n": units, "size": size, "tagged": false, "gone": false})
+		covers.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
 
 ## Room in your hold for a stack, after what's already tagged.
 func tag_room(cg: Dictionary) -> int:
@@ -2335,8 +2470,8 @@ func spawn_bots():
 			"job": {}, "carry": "", "face": PI * 0.5, "k": rng.randf() * 3.0, "wait": 0.6 * i, "stage": ""})
 
 func path_to(a: Vector2, b: Vector2) -> Array:
-	var ta := Vector2i(clampi(floori(a.x / T), 0, mw - 1), clampi(floori(a.y / T), 0, mh - 1))
-	var tb := Vector2i(clampi(floori(b.x / T), 0, mw - 1), clampi(floori(b.y / T), 0, mh - 1))
+	var ta := nav_cell(a)
+	var tb := nav_cell(b)
 	if astar != null:
 		ta = open_cell(ta)
 		tb = open_cell(tb)
@@ -2360,7 +2495,8 @@ func foot_path(a: Vector2, b: Vector2) -> Array:
 	return pts
 
 func open_tile(p: Vector2) -> Vector2i:
-	var t0 := Vector2i(clampi(floori(p.x / T), 0, mw - 1), clampi(floori(p.y / T), 0, mh - 1))
+	var t0 := nav_cell(p)
+	var n := nav_size()
 	if not walk_astar.is_point_solid(t0):
 		return t0
 	for r in range(1, 4):
@@ -2369,9 +2505,9 @@ func open_tile(p: Vector2) -> Vector2i:
 		for dx in range(-r, r + 1):
 			for dy in range(-r, r + 1):
 				var c := t0 + Vector2i(dx, dy)
-				if c.x < 0 or c.y < 0 or c.x >= mw or c.y >= mh or walk_astar.is_point_solid(c):
+				if c.x < 0 or c.y < 0 or c.x >= n.x or c.y >= n.y or walk_astar.is_point_solid(c):
 					continue
-				var d := ((Vector2(c) + Vector2(0.5, 0.5)) * T).distance_to(p)
+				var d := nav_centre(c).distance_to(p)
 				if d < bd:
 					bd = d
 					best = c
@@ -2515,15 +2651,33 @@ func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
 func draw_statics(v):
+	if layout != null:
+		layout.draw_statics(v)
 	for st in statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
 
 func frame(base: String, e: Dictionary) -> String:
 	if not e.moving:
 		return base + "_aim" if e.state == "fight" else base + "_idle"
-	return base + ("_walk0" if int(float(e.walk) / 9.0) % 2 == 0 else "_walk1")
+	return Gait.frame(base, float(e.walk), true)
+
+## Ship mode: what the floorplan's draw_live wants of its room (no gear on
+## show: it isn't your ship).
+class LayoutView:
+	var g = null
+	var d
+	func _init(owner):
+		d = owner
+	func visible_at(p: Vector2, r: float, _z := 0.0) -> bool:
+		return d.visible_at(p, r)
+
+var layout_view = null
 
 func draw_room(v):
+	if layout != null:
+		if layout_view == null:
+			layout_view = LayoutView.new(self)
+		layout.draw_live(v, layout_view)
 	for pr in props:
 		if visible_at(pr[1], 60.0):
 			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
@@ -2531,20 +2685,20 @@ func draw_room(v):
 		if visible_at(d.p, 30.0) and not (d.items as Array).is_empty():
 			var hl := 0.3 if near is Dictionary and near.get("d") == d else 0.0
 			if d.kind == "box":
-				v.put("vx_int_body_box", d.p, 0.0, 1.0, Color(0, 0, hl, 1), 0.0, d.p.y)
+				v.put("vx_int_body_box", d.p, 0.0, 1.0, Color(0, 0, hl, 1), deck_z, d.p.y)
 				v.add_light(d.p, 14.0, 60.0, Color(0.3, 1.0, 0.9), 0.7 + 0.3 * sin(t * 3.0))
 			else:
-				v.put("vx_int_loot_drop", d.p, float(hash(d.p)) * 0.001, 1.0, Color(0, 0, hl, 1), 0.0, d.p.y - 2.0)
+				v.put("vx_int_loot_drop", d.p, float(hash(d.p)) * 0.001, 1.0, Color(0, 0, hl, 1), deck_z, d.p.y - 2.0)
 				v.add_light(d.p, 10.0, 34.0, Color(1.0, 0.75, 0.3), 0.45)
 	for cg in cargo:
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
-			v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), 0.0, cg.p.y)
+			v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
 			if cg.tagged:
 				v.add_light(cg.p, 18.0, 40.0, Color(0.35, 0.9, 1.0), 0.7)
 	for b in bots:
 		if visible_at(b.p, 30.0):
-			var z := absf(sin(float(b.k) * 9.0)) * 0.4
+			var z := absf(sin(float(b.k) * 9.0)) * 0.4 + deck_z
 			v.put("vx_int_loader_bot", b.p, float(b.face), 1.0, Color(float(SITE_SLOT) / 255.0, 0, 0, 1), z, b.p.y + 0.2)
 			if str(b.carry) != "":
 				v.put("vx_int_crate_" + str(b.carry), b.p, float(b.face), 0.8 if str(b.carry) == "2x2" else 1.0, Color(float(RUST_SLOT) / 255.0, 0, 0, 1), z + 13.5, b.p.y + 0.3)
@@ -2552,7 +2706,7 @@ func draw_room(v):
 	for c in crates:
 		if visible_at(c.p, 40.0):
 			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
-			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), 0.0, c.p.y)
+			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.4, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), deck_z, c.p.y)
 			if not c.open:
 				v.add_light(c.p, 20.0, 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
 	if str(objective.kind) == "core" and not objective.taken:
@@ -2596,14 +2750,14 @@ func draw_room(v):
 		v.put(cm, crew.p, crew.face, 1.0, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1)
 	for a in allies:
 		if visible_at(a.p, 30.0):
-			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), 0.0, a.p.y + 0.1)
+			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), deck_z, a.p.y + 0.1)
 	if not dead:
 		var pose := "aim"
 		if player.moving and float(player.roll) <= 0.0:
-			pose = "walk0" if int(float(player.walk) / 9.0) % 2 == 0 else "walk1"
-		var lift := 0.0
+			pose = Gait.pose(float(player.walk), true)
+		var lift := deck_z + Gait.bounce(float(player.walk), pose != "aim", 0.6)
 		if float(player.roll) > 0.0:
-			lift = sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+			lift = deck_z + sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
 	# lights
 	var ls := lamps.duplicate()
@@ -2618,9 +2772,10 @@ func draw_room(v):
 			v.add_light(b.p, GUN_H, 40.0, b.col, 0.8)
 			nb += 1
 
-## Height of the ground at p (flat in a station; terraces on a planet).
+## Height of the ground at p (flat in a station; terraces on a planet; a
+## ship's deck slab in ship mode).
 func ground_lift(_p: Vector2) -> float:
-	return 0.0
+	return deck_z
 
 ## One enemy: its faction's model and pose, plus what its type carries
 ## (the heavy's shield, a husk's carapace, the sniper's scope light) or a
@@ -2679,7 +2834,7 @@ func draw_combat_fx(lift: Callable):
 ## Bullets, muzzle sparks and the aim line, over the voxels (room space,
 ## lifted to gun height).
 func draw_fx():
-	var lift := Vector2(0, -GUN_H * vox.view_tan)
+	var lift := Vector2(0, -(GUN_H + deck_z) * vox.view_tan)
 	for b in bullets:
 		var tail: Vector2 = b.p - b.v.normalized() * 14.0
 		fx_node.draw_line(tail + lift, b.p + lift, b.col, 2.0)
