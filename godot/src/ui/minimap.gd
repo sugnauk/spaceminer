@@ -123,6 +123,16 @@ func _draw_inner():
 		# edge pointer back to the station
 		var hp := c + (hub - c).normalized() * (R - 6.0)
 		ci.draw_circle(hp, 3.0, Color("#75d8c2"), true, -1.0, true)
+	# trade exchanges at their real size: the ring, tower and docks
+	if g.get("exchange") != null:
+		for xc in g.exchange.spots(wi):
+			var xm := to_map(xc)
+			var xr: float = g.exchange.RING_R * s
+			if xm.distance_to(c) < R + xr + 4.0:
+				ci.draw_arc(xm, xr, 0, TAU, 48, Color("#ffd27a", 0.85), maxf(1.5, 90.0 * s), true)
+				ci.draw_circle(xm, maxf(2.5, 250.0 * s), Color("#ffd27a"), true, -1.0, true)
+				for pt in g.exchange.all_ports(wi):
+					ci.draw_circle(to_map(pt.piece), maxf(1.5, 120.0 * s), Color("#ffb347"), true, -1.0, true)
 	for b in w.structures:
 		if not inside(to_map(b.p)):
 			continue

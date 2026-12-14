@@ -390,8 +390,29 @@ func nearest_exchange(si: int) -> int:
 func exchange_spots(wi: int) -> Array:
 	var u = g.get("universe")
 	if (u != null and u.has_station(wi)) or wi == 0 or archetype(system_of(wi)) == "commercial":
-		return [Vector2(-950, -160)]
+		return [exchange_centre(wi)]
 	return []
+
+## v0.63: the exchange is a great station (exchange_dock.BODY_R across the
+## mouths of its docks), so it stands well off to the west of your hub, out
+## over the planet, with its south traffic lane ending just clear of the
+## belt's inner edge.
+const EXCHANGE_X := -2900.0
+const EXCHANGE_BELT_GAP := 260.0
+var _xc_cache := {}
+
+func exchange_centre(wi: int) -> Vector2:
+	if _xc_cache.has(wi):
+		return _xc_cache[wi]
+	var rg: Dictionary = g.rocks.ring(wi)
+	var c0: Vector2 = rg.c
+	var lim := float(rg["in"]) - EXCHANGE_BELT_GAP
+	var x := EXCHANGE_X
+	var ey: float = c0.y + sqrt(maxf(lim * lim - (x - c0.x) * (x - c0.x), 0.0))
+	var reach: float = g.exchange.RING_R + g.exchange.RING_OUT + 354.0 + g.exchange.LANE
+	var p := Vector2(x, ey - reach).round()
+	_xc_cache[wi] = p
+	return p
 
 # --------------------------------------------------------------- cultures
 ## v0.23: every system has a culture, from who runs it. It shows in its

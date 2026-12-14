@@ -160,6 +160,9 @@ func fleet_of(u: Dictionary) -> Dictionary:
 	var fl: Array = g.S.fleets
 	return fl[clampi(int(u.get("fleet", 0)), 0, fl.size() - 1)]
 
+const CRUISE_K := 3.0          # top cruise multiple on long legs
+const CRUISE_NEAR := 300.0     # working speed inside this distance, full cruise past twice it
+
 func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 	var d: float = u.p.distance_to(to)
 	var r := R(u)
@@ -168,6 +171,9 @@ func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 		return true
 	var want: float = (to - u.p).angle()
 	u.angle = lerp_angle(float(u.angle), want, minf(1.0, dt * 6.0))
+	# v0.63: vehicles cruise the long legs of the bigger planet space, easing
+	# back to working speed over the last stretch
+	spd *= lerpf(1.0, CRUISE_K, clampf((d - CRUISE_NEAR) / CRUISE_NEAR, 0.0, 1.0))
 	u.p = u.p.move_toward(to, spd * dt)
 	r.th = minf(1.0, float(r.th) + dt * 4)
 	return d <= spd * dt

@@ -163,7 +163,7 @@ func sites(wi: int) -> Array:
 		# opposite sides of the planet, in the open space past the ring, never
 		# on the station's side (the station sits by the ring's near edge)
 		var a := a0 + PI * i + rng.randf_range(-0.5, 0.5)
-		var rad := float(rg.out) + rng.randf_range(420.0, 900.0)
+		var rad := float(rg.out) + rng.randf_range(1200.0, 2600.0)   # 420..900 before v0.63
 		var p: Vector2 = (rg.c + Vector2.from_angle(a) * rad).round()
 		var d: Dictionary = SITES[k]
 		var tag := "%s-%d" % [String.chr(65 + rng.randi() % 26), 1 + rng.randi() % 9]

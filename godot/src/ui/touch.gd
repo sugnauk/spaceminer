@@ -143,7 +143,7 @@ func drag(i: int, pos: Vector2):
 		if free.size() >= 2:
 			var dist: float = free[0].pos.distance_to(free[1].pos)
 			if pinch_dist > 0.0:
-				g.zoom_target = clampf(g.zoom_target * dist / pinch_dist, 0.08, 2.4)
+				g.zoom_target = clampf(g.zoom_target * dist / pinch_dist, 0.03, 2.4)
 			pinch_dist = dist
 	queue_redraw()
 
@@ -218,8 +218,8 @@ func tap(id: String):
 		"map": g.ui.toggle("win_map")
 		"menu": g.ui.escape()
 		"overlay": g.overlay = not g.overlay
-		"zoom_in": g.zoom_target = clampf(g.zoom_target * 1.25, 0.08, 2.4)
-		"zoom_out": g.zoom_target = clampf(g.zoom_target / 1.25, 0.08, 2.4)
+		"zoom_in": g.zoom_target = clampf(g.zoom_target * 1.25, 0.03, 2.4)
+		"zoom_out": g.zoom_target = clampf(g.zoom_target / 1.25, 0.03, 2.4)
 		"full": g.toggle_fullscreen()
 
 ## Open the Wristlink, at an app when the hub has one (the v0.28 hub's

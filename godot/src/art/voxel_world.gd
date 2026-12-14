@@ -1324,6 +1324,26 @@ func _defer_fx(method: String, args: Array) -> bool:
 		fx_q.append([method, args])
 	return true
 
+## Cruise (ship.gd): streaks of dust stream past, fixed in the world so they
+## slide by at the ship's real speed.
+const STREAK_CELL := 260.0
+func _draw_cruise_streaks():
+	var k: float = g.ship.cruise_k if g.get("ship") != null else 0.0
+	if k <= 0.02 or g.exchange.inside():
+		return
+	var v: Vector2 = g.S.velocity
+	var tail := v * 0.07 * k
+	var pc: Vector2 = g.S.player
+	var cx := floori(pc.x / STREAK_CELL)
+	var cy := floori(pc.y / STREAK_CELL)
+	for i in range(-5, 6):
+		for j in range(-4, 5):
+			var h := posmod((cx + i) * 73856093 ^ (cy + j) * 19349663, 1000)
+			if h > 520:
+				continue
+			var p := Vector2((cx + i) + (h % 37) / 37.0, (cy + j) + (h % 23) / 23.0) * STREAK_CELL
+			fx.draw_line(p, p - tail, Color(0.7, 0.85, 1.0, 0.35 * k), 1.5)
+
 func _draw_fx():
 	var t: float = g.time
 	# engine plumes (electric blue), brighter with thrust
@@ -1397,6 +1417,7 @@ func _draw_fx():
 	# hub docking ring chase lights and crusher hazard strips
 	if has_station():
 		draw_settlement_fx(look(int(g.S.current)))
+	_draw_cruise_streaks()
 	if g.exchange != null:
 		g.exchange.draw_fx(fx)
 		if g.get("traffic") != null and not g.exchange.inside():

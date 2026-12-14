@@ -76,6 +76,7 @@ const DEFS := [
 	["mine", "Mine / fire (auto-target)", "Flight", "flight", [KEY_SPACE], ["a5+"], {}],
 	["fire_pointer", "Fire at the pointer / aim stick", "Flight", "flight", ["m1"], [], {"pad": "aim"}],
 	["boost", "Afterburner", "Flight", "flight", [KEY_SHIFT], ["a4+"], {}],
+	["cruise", "Cruise (hold: fast travel at 5x speed)", "Flight", "flight", [KEY_CTRL], [], {"pad": "quick"}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_5], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_6], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["missile_cycle", "Cycle special missiles", "Flight", "flight", [KEY_0], [], {"pad": "quick"}],
@@ -850,6 +851,7 @@ func quick_entries() -> Array:
 	if flying:
 		out.append(["Return to drop-off", func(): g.do_action("return"), "return"])
 		out.append(["Autopilot to waypoint", func(): g.do_action("autopilot"), "autopilot"])
+		out.append(["Cruise: " + ("on" if g.ship.cruise_toggle else "off"), func(): g.ship.cruise_toggle = not g.ship.cruise_toggle, "cruise"])
 		out.append(["Flight assist: " + ("on" if g.settings.get("assist", true) else "off"), func(): g.do_action("assist"), "assist"])
 		out.append(["Logistics overlay", func(): g.do_action("overlay"), "overlay"])
 		out.append(["Weapons " + ("safe" if g.pilot.weapons_free else "free"), func(): g.do_action("weapons_free"), "weapons_free"])

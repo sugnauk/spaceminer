@@ -686,7 +686,16 @@ func _ready():
 				S.player = vworld.look(int(S.current)).land_pos + Vector2(0, 90)
 				camera.position = S.player
 			if args[i + 1] == "exchange":
-				S.player = exchange.entry_of(exchange.spots(int(S.current))[0]) + Vector2(0, 40)
+				# just outside your dock's lane, facing the station
+				var xpt: Dictionary = exchange.dock_for(exchange.spots(int(S.current))[0], exchange.my_class())
+				S.player = (xpt.entry as Vector2) + (xpt.dir as Vector2) * 260.0
+				S.facing = float(xpt.face)
+				camera.position = S.player
+			if args[i + 1] == "exchange_lane":
+				# dev: in your dock's lane, so the docking approach starts
+				var lpt: Dictionary = exchange.dock_for(exchange.spots(int(S.current))[0], exchange.my_class())
+				S.player = (lpt.door as Vector2) + (lpt.dir as Vector2) * 300.0
+				S.facing = float(lpt.face)
 				camera.position = S.player
 			if args[i + 1] == "hub":
 				S.player = Vector2(0, 180)
@@ -1267,6 +1276,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	var home: Dictionary = fleet.dropoff(w, S.player)
 	if input_dir.length() > 0.1:
 		ship.autopilot = false
+	if not ship.autopilot:
+		ship.cruise_auto = false
 	if ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
 		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
@@ -1274,6 +1285,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		# stop short of a solid station rather than ramming it, and steer
 		# round rocks on the way (ship.gd)
 		var d: float = S.player.distance_to(dest) - ship.standoff(dest)
+		# long legs cruise (ship.gd), dropping out with room to slow down
+		ship.cruise_auto = d > (1300.0 if ship.cruising() else ship.CRUISE_AUTO_R)
 		input_dir = ship.avoid(S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0)) if d > 20.0 else Vector2.ZERO
 		if d <= 20.0:
 			ship.autopilot = false
@@ -1376,9 +1389,9 @@ func _unhandled_input(event):
 	# window keys open the Wristlink hub: handled by src/onfoot/wristlink.gd
 	# in every scene (routes.gd ACTIONS)
 	if controls.hit(event, "zoom_in"):
-		zoom_target = clampf(zoom_target * 1.13, 0.08, 2.4)
+		zoom_target = clampf(zoom_target * 1.13, 0.03, 2.4)
 	elif controls.hit(event, "zoom_out"):
-		zoom_target = clampf(zoom_target / 1.13, 0.08, 2.4)
+		zoom_target = clampf(zoom_target / 1.13, 0.03, 2.4)
 	elif controls.hit(event, "waypoint"):
 		set_waypoint(get_local_mouse_position())
 

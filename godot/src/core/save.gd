@@ -13,7 +13,7 @@ const SETTINGS := "user://settings.cfg"
 ## 10: v0.24 hulls, refits (S.paint / S.paints / S.mods), insurance
 ##     (S.insured), the hold, gear, roles and damage stores. Every load also
 ##     runs sanitize(), so any older save's ship fields default safely.
-const VERSION := 10
+const VERSION := 11
 ## v0.47: offline time only finishes work you started (refining your own
 ## ore, megastructure stages, belt regrowth). No taxes, royalties or trade
 ## sales accrue while you are away, and it stops after two hours.
@@ -233,6 +233,8 @@ func migrate(s: Dictionary) -> Dictionary:
 		rotate_layout(s, g.rocks.RING_DIR - g.rocks.OLD_RING_DIR)
 	if int(s.get("version", 0)) >= 5 and int(s.get("version", 0)) < 8:
 		scale_layout(s)
+	if int(s.get("version", 0)) >= 5 and int(s.get("version", 0)) < 11:
+		grow_layout(s)
 	while s.worlds.size() < g.db.planets.size():
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
@@ -345,7 +347,7 @@ func rotate_layout(s: Dictionary, delta: float):
 ## moved out from the hub. Rocks, loose ore and field buildings move with
 ## the ring; hub modules move out to the new rings.
 func scale_layout(s: Dictionary):
-	var shift: Vector2 = -Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.BASE_GAP - g.rocks.OLD_BASE_GAP)
+	var shift: Vector2 = -Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.V8_BASE_GAP - g.rocks.OLD_BASE_GAP)
 	for w in s.worlds:
 		if w.get("stub", false):
 			continue
@@ -364,6 +366,50 @@ func scale_layout(s: Dictionary):
 				k += 1
 	s.player = Vector2(0, 220)
 	s.velocity = Vector2.ZERO
+
+## v11 (v0.63): planet space is three times bigger. Each belt keeps its
+## rocks: every rock, loose chunk and field building keeps its bearing round
+## the planet and its place across the band, mapped onto the new, wider and
+## further ring. Your hub and its modules stay where they are; drones gather
+## at the hub and you start beside it.
+func grow_layout(s: Dictionary):
+	for wi in range(s.worlds.size()):
+		var w: Dictionary = s.worlds[wi]
+		if w.get("stub", false) or wi >= g.db.planets.size():
+			continue
+		for key in ["rocks", "ore"]:
+			for item in w.get(key, []):
+				if item is Dictionary and item.get("p") is Vector2:
+					item.p = layout_remap(wi, item.p, true)
+		for b in w.get("structures", []):
+			if g.db.struct_by_key.get(b.key, {}).has("field") and b.get("p") is Vector2:
+				b.p = layout_remap(wi, b.p, true)
+		for u in w.get("units", []):
+			if u is Dictionary and u.get("p") is Vector2:
+				u.p = Vector2(randf_range(-160.0, 160.0), randf_range(60.0, 220.0))
+				u.tid = -1
+				u.state = "idle"
+	s.player = Vector2(0, 220)
+	s.velocity = Vector2.ZERO
+
+## A point of a world's belt from the v8-v10 ring onto the v11 ring (or
+## back with to_new false): same bearing round the planet, same place across
+## the band.
+func layout_remap(wi: int, p: Vector2, to_new: bool) -> Vector2:
+	var R = g.rocks
+	var pr := float(g.db.planets[wi].radius)
+	var rr0: float = pr * R.V8_RING_SCALE
+	var w0: float = pr * R.V8_RING_WIDTH
+	var a := {"c": Vector2.from_angle(R.RING_DIR) * (rr0 - w0 * 0.5 - R.V8_BASE_GAP), "in": rr0 - w0 * 0.5, "w": w0}
+	var rg: Dictionary = R.ring(wi)
+	var b := {"c": Vector2(rg.c), "in": float(rg["in"]), "w": float(rg.w)}
+	if not to_new:
+		var t := a
+		a = b
+		b = t
+	var rel: Vector2 = p - (a.c as Vector2)
+	var f := (rel.length() - float(a["in"])) / maxf(float(a.w), 1.0)
+	return (b.c as Vector2) + rel.normalized() * (float(b["in"]) + f * float(b.w))
 
 func rotate_fields(d: Dictionary, delta: float):
 	for k in d:

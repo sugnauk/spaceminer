@@ -227,7 +227,7 @@ func test_orbit():
 		if outer.is_empty() or d > (outer.p - c).length():
 			outer = r
 	ok(in_band, "every rock starts inside the ring band")
-	ok(c.length() < float(rg["in"]) and c.length() > float(rg["in"]) - 400.0, "station sits just inside the ring's inner edge")
+	ok(c.length() < float(rg["in"]) and c.length() > float(rg["in"]) - g.rocks.BASE_GAP - 100.0, "station sits just inside the ring's inner edge")
 	ok(w.rocks.size() >= int(g.db.planets[0].count) * 5, "ring holds several times the old belt (%d rocks)" % w.rocks.size())
 	var ri: float = (inner.p - c).length()
 	var ro: float = (outer.p - c).length()
@@ -242,7 +242,7 @@ func test_orbit():
 	var wo_ := absf(angle_difference(ao, (outer.p - c).angle())) / so
 	ok(wi_ > wo_, "inner orbits are faster (differential rotation)")
 	# the ring turns slowly: a full revolution near the station takes 20-60 minutes
-	var om := 18.0 * sqrt(1150.0 / float(rg["in"])) / float(rg["in"])
+	var om := 18.0 * sqrt(g.rocks.ORBIT_REF / float(rg["in"])) / float(rg["in"])
 	ok(TAU / om > 1200.0 and TAU / om < 3600.0, "ring revolution near the station takes %.0f min" % (TAU / om / 60.0))
 	# unreached planets are stubs until unlocked, then generate
 	var wb := belted(3)
@@ -618,10 +618,10 @@ func test_layout_v6():
 		orig.append(Vector2(r.p))
 	var s: Dictionary = g.S.duplicate(true)
 	var d: float = g.rocks.OLD_RING_DIR - g.rocks.RING_DIR
-	var unshift: Vector2 = Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.BASE_GAP - g.rocks.OLD_BASE_GAP)
-	for q in s.worlds:
-		for r in q.rocks:
-			r.p = r.p + unshift      # undo the v8 move of the belt
+	var unshift: Vector2 = Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.V8_BASE_GAP - g.rocks.OLD_BASE_GAP)
+	for qi in range(s.worlds.size()):
+		for r in s.worlds[qi].rocks:
+			r.p = g.saver.layout_remap(qi, r.p, false) + unshift      # undo the v11 and v8 moves of the belt
 	g.saver.rotate_layout(s, d)          # what a v5 save looked like
 	s.fleets[0].sector = 3
 	s.version = 5
@@ -1005,7 +1005,9 @@ func test_units():
 		g.fleet.step_world(0, 0.1, false)
 	ok(g.fleet.parked(parked) and parked.state == "parked" and int(parked.tid) < 0 and g.rocks.remaining(w) == before, "parked vehicles wait at the base and mine nothing")
 	w.units.erase(parked)
-	# brought along as your wing, they mine and haul
+	# brought along as your wing, they mine and haul (out at the belt's edge:
+	# a wing works the rocks round you)
+	g.S.player = Vector2(0, g.rocks.BASE_GAP + 220.0)
 	var wing := func(k: int, p: Vector2):
 		var u: Dictionary = g.fleet.new_unit(k, p, 0, true)
 		u.hired = true
