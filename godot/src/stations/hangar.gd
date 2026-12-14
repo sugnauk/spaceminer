@@ -48,6 +48,7 @@ const Clutter := preload("res://src/art/clutter.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const Refit := preload("res://src/core/refit.gd")
+const HullFit := preload("res://src/art/hull_fit.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
@@ -1329,6 +1330,11 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
 		# parked ships idle on a pilot light; engines light up for launch
 		v.put(m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order)
+		# your own hull wears what you fitted to it (guns, turrets, radiators, mast)
+		if m == "vx_ship_" + hull_key and g != null and not g.S.is_empty():
+			var h: Dictionary = g.db.hull(int(g.S.hull_id))
+			if str(h.get("key", "")) == hull_key:
+				HullFit.draw_on(v, g.S, h, m, p, ang, fit_scale(m), z, order, paint, [], [], 0.0, t)
 
 ## A ship passing the lobby windows (external moorings).
 func draw_flyby(v, tr: Dictionary):
