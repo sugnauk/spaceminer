@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.63.1 (2026-12-14)
+
+- Behind the scenes: the automated tests for on-foot contracts no longer fail at random. They sometimes picked a contract a tier above the test ship, which the game rightly refuses. No change to gameplay.
+
 ## v0.63.0 (2026-12-14)
 
 - Your home base now has its own hangar, like a station's: you land through its space door, walk off your ship and take the lift up into the base.
