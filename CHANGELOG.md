@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.60.0 (2026-12-14)
+
+- Jump permits are gone: every system can be jumped to for free, as long as a lane route to it runs through systems on your map. Drive fuel per lane is the only limit on how far one jump goes.
+- Jumping into a new system charts it and opens all its planets. The galaxy map's "Buy jump permit" button and the permit goals are removed.
+- Older saves keep every system they had a permit for. A permit goal you were working on is cleared.
+
 ## v0.59.0 (2026-12-13)
 
 - Every mission now uses one five-tier difficulty scale: Easy, Standard, Hard, Veteran and Elite.
