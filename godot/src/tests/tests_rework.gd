@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
 
 func run_all():
 	for s in suites():
@@ -6660,3 +6660,159 @@ func test_interact_v058():
 		(row[1] as Callable).call()
 	g.S.player = Vector2.ZERO
 	g.S.velocity = Vector2.ZERO
+
+## v0.68: lightspeed hops inside a planet's space, far markers, encounters
+## along the route and the retuned haul pay.
+func test_lightspeed_v068():
+	leave_home_base()
+	var L = g.lightspeed
+	var te = g.travel_events
+	var wi := int(g.S.current)
+	g.waypoint = null
+	g.ship.autopilot = false
+	g.input_dir = Vector2.ZERO
+	if g.world().has("warships"):
+		g.world().warships.clear()
+	g.S.velocity = Vector2.ZERO
+	g.universe.st().drive = g.universe.DRIVE_TANK
+	g.S.fuel = g.fuel.cap()
+	# --- targets: the exchange lane, your base, belt fields and landing corridors
+	var all: Array = L.targets()
+	var kinds := {}
+	for o in all:
+		kinds[str(o.kind)] = true
+	ok(kinds.has("exchange") and kinds.has("home") and kinds.has("field"), "lightspeed: the exchange, your base and belt fields are targets (%s)" % str(kinds.keys()))
+	ok(L.fields(wi).size() == L.FIELDS, "lightspeed: the three densest belt fields are offered")
+	var sorted := true
+	for i in range(1, all.size()):
+		if float(all[i].d) < float(all[i - 1].d):
+			sorted = false
+	ok(sorted, "lightspeed: targets come nearest first")
+	ok(g.controls.label("lightspeed", "kb") == "B", "lightspeed: B on a keyboard")
+	# --- rules: too close, hostiles, drive fuel
+	var home: Dictionary = L.target_by_key("home")
+	g.S.player = Vector2(0, 900)
+	ok(L.block(home).begins_with("too close"), "lightspeed: a target under 4 km is too close (%s)" % L.block(home))
+	# a clear spot in open space off the rim of the belt
+	var rg: Dictionary = g.rocks.ring(wi)
+	var open_p: Vector2 = (Vector2(rg.c) + Vector2.from_angle(g.rocks.base_angle() + PI * 0.5) * (float(rg.out) + 1500.0)).round()
+	g.S.player = open_p
+	home = L.target_by_key("home")
+	ok(float(home.d) >= L.MIN_D, "lightspeed: open space off the rim is far from your base (%.0f)" % float(home.d))
+	ok(L.block(home) == "", "lightspeed: clear to hop home from open space (%s)" % L.block(home))
+	g.universe.st().drive = 0.0
+	ok(L.block(home).begins_with("drive fuel"), "lightspeed: it needs drive fuel")
+	g.universe.st().drive = g.universe.DRIVE_TANK
+	var e: Dictionary = g.combat.spawn(wi, "rust", "fighter", open_p + Vector2(120, 0))
+	e.aggro = true
+	ok(L.block(home) != "", "lightspeed: no hop with a pirate on you (%s)" % L.block(home))
+	g.world().warships.erase(e)
+	# --- a hop: spool, swing onto the line, jump, arrive short of the base
+	te.auto = false
+	var d0: float = g.universe.drive()
+	ok(L.engage(home) == "" and L.busy() and not L.jumping(), "lightspeed: the drive spools")
+	var tt := 0.0
+	var spooled := -1.0
+	while tt < 20.0 and L.busy():
+		g.sim_step(0.05)
+		tt += 0.05
+		if spooled < 0.0 and L.jumping():
+			spooled = tt
+	ok(spooled >= L.SPOOL - 0.06, "lightspeed: it jumps after the %.0f s spool (%.2f s)" % [L.SPOOL, spooled])
+	ok(not L.busy() and tt - spooled <= L.hop_time(float(home.d)) + 0.2, "lightspeed: the hop takes a few seconds (%.1f s for %.1f km)" % [tt - spooled, float(home.d) / 1000.0])
+	var arrive: float = g.S.player.distance_to(Vector2.ZERO)
+	ok(arrive < 1400.0 and arrive > 200.0, "lightspeed: you come out just short of your base (%.0f)" % arrive)
+	ok(g.universe.drive() < d0 and absf((d0 - g.universe.drive()) - L.cost(float(home.d) - 450.0)) < 0.3, "lightspeed: it burns drive fuel by distance (%.1f)" % (d0 - g.universe.drive()))
+	ok((g.S.velocity as Vector2).length() > 0.0 and g.ship.cruise_k == 0.0, "lightspeed: you drop out moving, out of cruise")
+	# the press toggles: B again cancels a spool
+	g.S.player = open_p
+	g.S.facing = 0.0
+	L.press()
+	ok(L.busy(), "lightspeed: the key starts a spool toward the far marker ahead")
+	L.press()
+	ok(not L.busy(), "lightspeed: the key again cancels it")
+	# no weapons while spooling, nothing hits you mid-hop
+	L.engage(L.target_by_key("home"))
+	ok(not g.ship.fire(0.05, true, false, Vector2.ZERO), "lightspeed: no mining or guns while spooling")
+	L.phase = "jump"
+	L.from = g.S.player
+	L.to = Vector2.ZERO
+	L.dur = 3.0
+	L.t = 0.0
+	L.stop_at = 1.0
+	var hp: float = g.combat.flag_hp()
+	g.pilot.take_hit(50.0, g.S.player, "rust")
+	ok(g.combat.flag_hp() >= hp, "lightspeed: nothing touches the ship mid-hop")
+	L.phase = ""
+	L.target = {}
+	# the waypoint is the key's first pick when it is far
+	g.S.player = open_p
+	g.waypoint = open_p + Vector2(0, -6000)
+	ok(str(L.pick().get("key", "")) == "waypoint", "lightspeed: a far waypoint is the key's pick")
+	g.waypoint = null
+	# --- the autopilot hops very long legs on its own
+	L.auto_hop = true
+	g.S.player = open_p
+	g.waypoint = open_p + (Vector2.ZERO - open_p).normalized() * minf(open_p.length() - 700.0, L.AUTO_D + 2000.0)
+	g.ship.autopilot = true
+	if open_p.distance_to(g.waypoint) > L.AUTO_D:
+		g.sim_step(0.05)
+		ok(L.busy(), "lightspeed: the autopilot hops a very long leg")
+	L.cancel()
+	L.auto_hop = false
+	g.waypoint = null
+	g.ship.autopilot = false
+	# --- encounters: an ambush rolled on departure interdicts the hop
+	g.S.play_time = 5000.0
+	g.guided.st().step = "done"
+	g.S[te.store_key] = te.store_default()
+	te.ev = {}
+	te.auto = true
+	var forced := false
+	for i in range(400):
+		var st0: Dictionary = te.store_default()
+		g.S[te.store_key] = st0
+		te.ev = {}
+		var k: String = te.roll_hop(wi)
+		if k == "ambush":
+			forced = true
+			break
+	ok(forced, "lightspeed: hops can roll ambushes")
+	g.S[te.store_key] = te.store_default()
+	te.ev = {}
+	te.auto = false
+	L.target = L.target_by_key("home")
+	L.phase = "jump"
+	L.from = open_p
+	L.to = Vector2(0, 600)
+	L.stop_at = 0.5
+	L.dur = 1.0
+	L.t = 0.0
+	te.auto = true
+	for i in range(40):
+		if not L.busy():
+			break
+		L.step(0.05)
+	var mid: Vector2 = open_p.lerp(Vector2(0, 600), 0.5)
+	ok(g.S.player.distance_to(mid) < 5.0, "lightspeed: an interdicted hop drops you out partway along the line")
+	ok(str(te.ev.get("kind", "")) == "ambush", "lightspeed: the pirates wait where you drop out")
+	te.ev = {}
+	te.auto = false
+	ok(te.DOCK_CLEAR >= 1500.0 and te.CRUISE_CLEAR >= 2500.0, "encounters: the clear zones round the station grew with the space")
+	# events turn up ahead of you along your route
+	g.S.player = open_p
+	g.S.velocity = Vector2(600, 0)
+	var ahead := 0
+	for i in range(40):
+		var sp: Vector2 = te.spot(900.0, 1400.0)
+		if (sp - open_p).normalized().dot(Vector2.RIGHT) > 0.5:
+			ahead += 1
+	ok(ahead >= 28, "encounters: events spawn ahead along your route (%d of 40)" % ahead)
+	g.S.velocity = Vector2.ZERO
+	# --- pay: local jobs pay more for the bigger space, rush hauls get longer
+	ok(g.merchant.RUSH_TIME >= 480.0, "pay: rush hauls give you eight minutes")
+	# --- far markers on the HUD
+	var hud = g.ui.w_hud
+	if hud != null and hud.far != null:
+		hud._update_far()
+		ok(hud.far.items.size() > 0 or not hud.far.visible, "hud: far markers list the lightspeed targets (%d)" % hud.far.items.size())

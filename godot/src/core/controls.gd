@@ -79,6 +79,7 @@ const DEFS := [
 	# land, board, land aboard your capital, send drones, resume autopilot,
 	# walk the ship. E / A, the same as "interact" on foot.
 	["cruise", "Cruise (hold: fast travel at 5x speed)", "Flight", "flight", [KEY_CTRL], [], {"pad": "quick"}],
+	["lightspeed", "Lightspeed hop (waypoint, else the far marker ahead; again cancels)", "Flight", "flight", [KEY_B], [], {"pad": "quick"}],
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
@@ -867,6 +868,13 @@ func quick_entries() -> Array:
 		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])
 		out.append(["Cruise: " + ("ON" if g.ship.cruise_toggle else "OFF"), func(): g.ship.cruise_toggle = not g.ship.cruise_toggle, "cruise", "ship", true])
+		if g.get("lightspeed") != null:
+			if g.lightspeed.busy():
+				out.append(["Lightspeed: cancel the spool", func(): g.lightspeed.cancel("drive spun down"), "lightspeed", "flight", false])
+			else:
+				for e in g.lightspeed.console():
+					var key: String = e[1]
+					out.append([e[0], func(): g.lightspeed.go(key), "lightspeed", "flight", false])
 		out.append(["Logistics overlay: " + ("ON" if g.overlay else "OFF"), func(): g.do_action("overlay"), "overlay", "ship", true])
 		var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
 		if not it.is_empty():
