@@ -53,7 +53,7 @@ class Hud extends Control:
 	func refresh():
 		var vs := get_viewport_rect().size
 		var out := "{launch} at your ship's bay launches, its gangway leads aboard" if room.can_launch() else "the lift in the command hub goes down to your ship"
-		suit.set_place("HOME BASE · " + str(g.base.option_of_base().name), "%s  ·  %s theme  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.controls.fill(out)])
+		suit.set_place(("YOUR STATION · " + str(g.db.planets[g.home.site].name).to_upper()) if g.home.site >= 0 else ("HOME BASE · " + str(g.base.option_of_base().name)), "%s  ·  %s theme  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
 			var r: Dictionary = s[1]
@@ -138,7 +138,7 @@ class Planner extends CharPanels.Base:
 				if hm.set_theme(tk):
 					room.apply_theme()
 					dirty = true
-				rebuild(), tk == str(hm.st().theme), "Walls and floors in " + str(th.name), 8)
+				rebuild(), tk == str(hm.lay().theme), "Walls and floors in " + str(th.name), 8)
 			tb.add_theme_color_override("font_color", Color(str(th.trim)))
 			row.add_child(tb)
 		box.add_child(row)

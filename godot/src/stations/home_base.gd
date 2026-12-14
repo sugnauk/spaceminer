@@ -121,6 +121,8 @@ var aim := Vector2.RIGHT
 func setup(game, o := {}):
 	g = game
 	opts = o
+	# v0.76: a station you own walks with its own layout
+	g.home.use_site(int(o.get("wi", g.base.base_wi())))
 	rng.seed = 9091
 	var th: Dictionary = g.home.theme()
 	bg = ColorRect.new()
@@ -213,6 +215,8 @@ func slot_of(key: String) -> int:
 	return int(ROOM_SLOTS.get(key, 49))
 
 func _exit_tree():
+	if g != null and g.get("home") != null:
+		g.home.use_site(-1)
 	# the floor palette's source layer never joins the tree
 	if fvox != null and is_instance_valid(fvox) and fvox.get_parent() == null:
 		fvox.free()
@@ -990,7 +994,7 @@ func draw_trophies(v):
 
 ## Decor placed on a room's free spots: the item's key is its sprite.
 func draw_decor(v):
-	for d in g.home.st().decor:
+	for d in g.home.lay().decor:
 		var r: Dictionary = room_by_id.get(int(d.get("room", -1)), {})
 		if r.is_empty():
 			continue

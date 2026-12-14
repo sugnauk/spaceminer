@@ -1551,6 +1551,22 @@ func test_colonies():
 	co.colony(1).stage = 1
 	co.colony(1).template = "mining"
 	ok(co.has_bonus(1, "mining"), "a mining station speeds up your vehicles")
+	# v0.76: a station you own is walkable, with its own modules
+	g.rocks.ensure(1)
+	ok(g.base.hub_kind(1) == "hub" and g.exchange.ports(1).any(func(p): return str(p.kind) == "base"), "a station you own is a hub with landing pads")
+	var hm = g.home
+	var base_n: int = hm.cells().size()
+	hm.use_site(1)
+	ok(hm.site == 1 and hm.has_module("ore") and hm.has_module("core") and not hm.has_module("armoury"), "a mining station starts with a hub, a hangar and an ore line")
+	g.S.credits = 1e7
+	var spots: Array = hm.free_spots("corridor")
+	ok(not spots.is_empty() and hm.place("corridor", spots[0].x, spots[0].y) >= 0, "the station's planner builds on its own layout")
+	var st_n: int = hm.cells().size()
+	hm.use_site(-1)
+	ok(hm.site == -1 and hm.cells().size() == base_n and st_n == 5, "your home base keeps its own modules (%d, station %d)" % [hm.cells().size(), st_n])
+	hm.use_site(1)
+	ok(hm.cells().size() == 5, "the station keeps what you built there")
+	hm.use_site(-1)
 	co.colony(1).template = "research"
 	co.colony(1).pop = 2000.0
 	var rp0 := float(g.S.credits)

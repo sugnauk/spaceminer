@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_station_walk, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
 
 func run_all():
 	for s in suites():
@@ -2948,6 +2948,33 @@ func leave_home_base():
 	if ex.in_hangar():
 		ex.node.start_launch()
 		ex.launch_done()
+
+## v0.76: a station you own is walkable, built from the base modules with
+## its own layout.
+func test_station_walk():
+	var bw: int = g.base.base_wi()
+	var wi: int = bw + 1
+	g.S.unlocked = maxi(int(g.S.unlocked), wi + 1)
+	g.rocks.ensure(wi)
+	g.colonies.colony(wi).stage = 1
+	g.colonies.colony(wi).template = "fortress"
+	var ex = g.exchange
+	var pt: Dictionary = {}
+	for q in ex.ports(wi):
+		if str(q.kind) == "base":
+			pt = q
+	ok(not pt.is_empty(), "your station has landing pads")
+	g.travel(wi)
+	ex.dock(pt)
+	if ex.in_hangar():
+		ex.to_concourse()
+	var room = ex.node
+	ok(room != null and room.has_method("room_at") and g.home.site == wi, "you walk up into your own station")
+	ok(room != null and room.rooms.size() == g.home.station_layout(wi).cells.size() and g.home.has_module("range") and g.home.has_module("armoury"), "a fortress station has its own rooms: armoury and firing range")
+	ok(str(ex.node.opts.get("label", "")).begins_with("YOUR STATION"), "the docking card names your station")
+	leave_home_base()
+	ok(g.home.site == -1 and g.home.cells().size() == g.home.st().cells.size(), "leaving puts the planner back on your home base")
+	g.travel(bw)
 
 ## #88 #93: the walkable base, its rooms and how you get in and out.
 func test_home_base():

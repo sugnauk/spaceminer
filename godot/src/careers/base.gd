@@ -98,6 +98,9 @@ func chosen() -> bool:
 func hub_kind(wi: int) -> String:
 	if wi == base_wi() or (st().legacy as Array).has(wi):
 		return "hub"
+	# v0.76: a station you own is a hub: it docks you, takes ore and walks
+	if g.get("colonies") != null and wi >= 0 and wi < g.S.worlds.size() and g.colonies.stage(wi) >= 1:
+		return "hub"
 	if g.universe.has_station(wi):
 		return "station"
 	return "none"
