@@ -28,7 +28,7 @@ extends Node
 ## marked NEW until you read it.
 ##
 ## The window: the command bar's RECORDS hub (Codex and Achievements tabs),
-## the "win_codex" action (F4 by default, rebindable), the pad quick menu and
+## the "win_codex" action (unbound by default since v0.58, rebindable), the Commands menu and
 ## the Wristlink on foot (src/ui/win_codex.gd).
 ##
 ## State: S.codex (store): {seen: {key: play time}, unread: {key: true},
@@ -67,7 +67,7 @@ func connect_bus():
 ## The rebindable hotkey (called once controls exist).
 func register_controls():
 	if g.get("controls") != null:
-		g.controls.register("win_codex", "Records: codex and achievements", "Menus and windows", "global", [KEY_F4], [], {"pad": "wristlink"})
+		g.controls.register("win_codex", "Records: codex and achievements", "Menus and windows", "global", [], [], {"kb": "wristlink", "pad": "wristlink"})
 
 # ------------------------------------------------------------------ store
 

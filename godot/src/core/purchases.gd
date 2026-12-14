@@ -76,7 +76,7 @@ func unit_cost(kind: int) -> int:
 
 func unit_lock(kind: int) -> String:
 	var u: Dictionary = g.db.unit(kind)
-	# v0.62: vehicles are sold in some places only (plans.gd sold_lock)
+	# v0.65: vehicles are sold in some places only (plans.gd sold_lock)
 	var sl: String = g.plans.sold_lock(str(u.get("sold", "")))
 	if sl != "":
 		return sl
@@ -216,7 +216,7 @@ func equip_lock(slot: String, i: int) -> String:
 		if m.has("plan") and not g.has_plan(str(m.plan)):
 			return "Needs the " + str(g.plans.def(str(m.plan)).get("name", "schematic"))
 		return "Craft it in the Craft app (X)"
-	# v0.62: gear is sold in some places only (plans.gd sold_lock)
+	# v0.65: gear is sold in some places only (plans.gd sold_lock)
 	return g.plans.sold_lock(str(m.get("sold", "")))
 
 

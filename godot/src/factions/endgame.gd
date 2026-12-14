@@ -16,7 +16,7 @@ const CAT_NAMES := {"territory": "Territory", "population": "Population", "indus
 	"economy": "Economy", "military": "Military", "diplomacy": "Diplomacy", "megastructures": "Megastructures"}
 
 ## Three tiers per area: [threshold, name, credits reward, bonus credits
-## (pre-v0.62 research reward, paid at 5 CR a point)].
+## (pre-v0.65 research reward, paid at 5 CR a point)].
 const MILESTONES := {
 	"territory": [[0.05, "Frontier", 20000, 100], [0.15, "Sector power", 200000, 400], [0.35, "Galactic power", 2000000, 1500]],
 	"population": [[1000, "First settlers", 20000, 100], [10000, "Thriving worlds", 200000, 400], [60000, "Star nation", 2000000, 1500]],

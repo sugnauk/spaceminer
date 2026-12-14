@@ -195,7 +195,7 @@ func check_btn(text: String, on: bool, cb: Callable) -> Button:
 	return b
 
 # ------------------------------------------------------------- plans tab
-## v0.62: research is gone. This page lists every plan (schematic, retrofit,
+## v0.65: research is gone. This page lists every plan (schematic, retrofit,
 ## charter), which you own and where each is sold; they are bought at the
 ## shop counters (src/stations/shop_items.gd), or here when the current
 ## system sells them.

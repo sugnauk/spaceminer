@@ -57,6 +57,7 @@ const Base = preload("res://src/careers/base.gd")
 const Home = preload("res://src/careers/home.gd")
 const Flagship = preload("res://src/careers/flagship.gd")
 const Aboard = preload("res://src/flight/aboard.gd")
+const Interact = preload("res://src/flight/interact.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Ground = preload("res://src/onfoot/ground.gd")
 const Roles = preload("res://src/careers/roles.gd")
@@ -97,7 +98,10 @@ var base
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
+var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
 var wristlink               # mission board from anywhere (src/onfoot/wristlink.gd)
+var area_map                # floor plans and routes on foot (src/onfoot/area_map.gd)
+var foot_map                # the on-foot minimap (src/onfoot/foot_map.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
 var personal
@@ -121,7 +125,7 @@ var fuel
 var industry
 var economy
 var progress
-var plans                   # v0.62 schematics, retrofits and charters bought in shops (src/progression/plans.gd)
+var plans                   # v0.65 schematics, retrofits and charters bought in shops (src/progression/plans.gd)
 var goals                   # corporation goals, craft orders and corp level
 var goals_ui                # Craft & goals panel (Industry window)
 var career_ui
@@ -310,6 +314,7 @@ func _ready():
 	flagship = Flagship.new(self)
 	stores.register(flagship)
 	aboard = Aboard.new(self)
+	interact = Interact.new(self)
 	personal = Personal.new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -429,6 +434,9 @@ func _ready():
 	add_child(scenes)
 	wristlink = preload("res://src/onfoot/wristlink.gd").new(self)
 	add_child(wristlink)
+	area_map = preload("res://src/onfoot/area_map.gd").new(self)
+	foot_map = preload("res://src/onfoot/foot_map.gd").new(self)
+	add_child(foot_map)
 	add_child(guided)
 	add_child(landing)
 	pmark("scenes")
@@ -458,7 +466,7 @@ func _ready():
 		if not smoke:
 			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
 		if float(S.get("plans_refund", 0.0)) > 0.0:
-			# v0.62: a save from before research was removed
+			# v0.65: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
@@ -591,6 +599,9 @@ func _ready():
 		if args[i] == "--hangar":
 			# dev: docked in a station hangar straight away, for renders
 			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 1, "label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
+		if args[i] == "--home-hangar":
+			# dev: in your own hangar at your base (v0.65), at your ship's ramp
+			exchange._swap.call_deferred(exchange.HANGAR, {"bay": 0, "label": "HOME BASE", "wi": base.base_wi(), "home": true, "at_bay": true, "at_ramp": true})
 		if args[i] == "--aboard":
 			# dev: up from the seat walking your ship in space, for renders;
 			# a capital gets its hangar stocked with the small ships
@@ -808,6 +819,9 @@ func _ready():
 				saver.save(out)
 				print("save written: ", out)
 				get_tree().quit())
+		if args[i] == "--console":
+			# dev: open the pilot console, for renders
+			get_tree().create_timer(2.0).timeout.connect(func(): controls.open_quick())
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/core/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
@@ -1020,7 +1034,7 @@ func total(a: Array) -> int:
 		n += int(v)
 	return n
 
-## v0.62: a plan (schematic, retrofit or charter) the corporation owns.
+## v0.65: a plan (schematic, retrofit or charter) the corporation owns.
 func has_plan(k: String) -> bool:
 	return S.get("plans", {}).get(k, false)
 
@@ -1376,7 +1390,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1396,6 +1410,8 @@ func do_action(a: String):
 		"pause":
 			paused = not paused
 			notify("Paused" if paused else "Resumed")
+		"use":
+			interact.use()
 		"return":
 			return_home()
 		"autopilot":
@@ -1437,7 +1453,7 @@ func do_action(a: String):
 func set_waypoint(p: Vector2):
 	waypoint = p
 	ship.autopilot = true
-	notify(controls.fill("Waypoint set: autopilot engaged ({autopilot} to resume, any thrust to cancel)"))
+	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:

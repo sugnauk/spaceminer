@@ -642,6 +642,38 @@ def ui25():
     click = highpass(nz25(n), 2500) * env(n, 0.001, 0.008) * 0.4
     write_wav("place", norm(thunk + click, 0.45))
 
+def hangar_door_sfx():
+    """v0.65 hangar space door (godot/src/stations/bay_door.gd): the launch
+    klaxon, the slat motors and the seal clunk."""
+    # klaxon: two slow rotating-siren whoops with a hard-edged horn tone
+    d = 1.5
+    n = int(SR * d)
+    sweep = 430 + 170 * (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n) / SR / 0.75))
+    horn = 0.55 * square(sweep, d, 0.42) + 0.6 * sine(sweep, d) + 0.25 * sine(sweep * 2.0, d)
+    trem = 0.75 + 0.25 * sine(9.0, d)
+    x = lp_fast(horn * trem, 2200) * env(n, 0.04, 9.0, total=d)
+    write_wav("hangar_klaxon", norm(verb(x, tail=0.4), 0.45))
+    # door motors: heavy geared grind, a whine climbing as the slats speed up
+    d = 2.6
+    n = int(SR * d)
+    whine_f = np.linspace(180, 340, n)
+    whine = (sine(whine_f, d) * 0.4 + saw(whine_f / 2, d) * 0.25) * (0.8 + 0.2 * sine(23.0, d))
+    grind = band(rng.uniform(-1, 1, n), 60, 420) * (0.7 + 0.3 * sine(11.0, d))
+    rumble = sine(np.linspace(42, 55, n), d)
+    x = lp_fast(whine, 1600) * 0.6 + grind * 1.6 + rumble * 0.7
+    x *= env(n, 0.25, 9.0, r=0.6, total=d)
+    x[:len(clank_hit(0.6))] += clank_hit(0.6) * 0.6
+    write_wav("hangar_door", norm(highpass(x, 30), 0.5))
+    # seal: a deep clunk, the latch ring and a short air hiss
+    d = 0.9
+    n = int(SR * d)
+    thump = sine(np.linspace(95, 48, n), d) * env(n, 0.002, 0.12)
+    hit = np.zeros(n)
+    ch = clank_hit(0.45)
+    hit[:len(ch)] += ch[:n]
+    hiss = band(rng.uniform(-1, 1, n), 2500, 7000) * env(n, 0.05, 0.25) * 0.25
+    write_wav("hangar_seal", norm(thump * 1.4 + hit * 0.5 + hiss, 0.5))
+
 def v025():
     ui25()
     engines()
@@ -653,6 +685,9 @@ if __name__ == "__main__":
     if "--mining" in sys.argv:
         mining_sfx()
         raise SystemExit
+    if "--hangar-door" in sys.argv:
+        hangar_door_sfx()
+        raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
@@ -661,3 +696,4 @@ if __name__ == "__main__":
     print("sfx done")
     music()
     v025()
+    hangar_door_sfx()

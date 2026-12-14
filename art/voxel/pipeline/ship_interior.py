@@ -45,7 +45,7 @@ WALL_H = DECK_H + 7
 
 
 def _slab(m, top="gunmetal2", seam="gunmetal"):
-    """Raised ship deck slab. v0.55: one calm plate per tile, low contrast:
+    """Raised ship deck slab. v0.62: one calm plate per tile, low contrast:
     a plain top and a soft flush seam a shade lighter on the west and south
     edges only (so tiling gives one seam per joint). It replaces the v0.37
     grip-mat stripes, trims and floor lights, which read as a dense pixel
@@ -69,7 +69,7 @@ def build_ship_floor():
 
 
 def build_ship_cargo():
-    """Cargo deck (v0.55): the same calm plate a shade lighter, so the hold
+    """Cargo deck (v0.62): the same calm plate a shade lighter, so the hold
     reads as a work bay without the old gold tie-down grid."""
     m = V.Model(16, 16, DECK_H)
     _slab(m, top="gunmetal", seam="deck2")
@@ -77,7 +77,7 @@ def build_ship_cargo():
 
 
 def build_ship_hall():
-    """Corridor deck (v0.55): the calm plate with a soft, flush guide band
+    """Corridor deck (v0.62): the calm plate with a soft, flush guide band
     a shade lighter down the middle (N-S), continuous rather than dashed."""
     m = V.Model(16, 16, DECK_H)
     full, lu, lv = _slab(m)
@@ -677,7 +677,50 @@ def build_bay_door_tall_shut():
     return m
 
 
+def build_bay_door_frame():
+    """v0.62 the space door's frame alone: pillars, header and sill with no
+    view of space in the opening, drawn over the door's slats as they lift
+    (godot/src/stations/bay_door.gd). Each pillar carries a warning beacon
+    under the header that spins while the door moves."""
+    m = build_bay_door_tall()
+    X, _Y = K.xy(m)
+    m.g[np.abs(X[:, 0]) < 80, :, 2:85] = M["empty"]
+    for x0 in (-88, 80):
+        m.box(x0 + 1, -2, 76, x0 + 7, -1, 83, "gunmetal2")
+        m.box(x0 + 2, -2, 77, x0 + 6, -1, 82, "lamp_amber")
+    return m
+
+
+def build_bay_door_slat(low=False):
+    """v0.62 one of the space door's four lifting slats, 160 x 21 voxels:
+    heavy banded plate with stiffener ribs; the lowest slat has a hazard
+    chevron kick edge and a row of red seal lamps."""
+    m = V.Model(160, 4, 22)
+    m.box(-80, -1, 0, 80, 2, 21, "gunmetal2")
+    X, _Y = K.xy(m)
+    xs = np.abs(X[:, 0]) < 80
+    for z in range(0, 21):
+        if z % 4 == 1:
+            m.g[xs, 0:2, z] = M["steel2"]
+    for x in range(-76, 77, 19):
+        m.box(x, -2, 1, x + 2, -1, 20, "steel2")
+    m.box(-80, -2, 20, 80, 2, 21, "dark")
+    if low:
+        for z in range(0, 5):
+            s = (np.floor(X[:, 0] + z) % 8) < 4
+            m.g[xs & s, 0, z] = M["hazard"]
+            m.g[xs & ~s, 0, z] = M["hazard_k"]
+        for x in range(-70, 71, 20):
+            K.vox(m, x + 0.5, -1.5, 6, "lamp_red")
+    else:
+        m.box(-2, -2, 6, 2, -1, 15, "orange")
+    return m
+
+
 MODELS = {
+    "vx_int_bay_door_frame": build_bay_door_frame,
+    "vx_int_bay_door_slat": build_bay_door_slat,
+    "vx_int_bay_door_slat_low": lambda: build_bay_door_slat(True),
     "vx_int_ship_floor": build_ship_floor,
     "vx_int_ship_cargo": build_ship_cargo,
     "vx_int_ship_hall": build_ship_hall,

@@ -8,15 +8,17 @@ extends Node
 ## surface thread; this module only calls into it.
 ##
 ## Flow:
-##  1. At a planet with landable bodies, L opens the Map app's Landing page
-##     (src/planets/site_map.gd): Terra and its moon Selka with their sites.
-##  2. Pick a site. If you are in the body's descent corridor (a marker over
-##     the planet disc inside the ring, or close to the moon) the descent
-##     starts; otherwise the corridor is marked and autopilot flies you there:
-##     press L inside it.
+##  1. Every landable body has a landing zone in flight (a dashed ring over
+##     the planet disc inside the asteroid ring, or round the moon). Fly into
+##     it and the interact key (E / A / USE, src/flight/interact.gd) offers
+##     "Land at <site>": default_site() picks your map choice, your ground
+##     contract's site, or the capital. v0.58: the old L key is gone.
+##  2. To land somewhere else, pick a site on the Map app's Landing page
+##     (src/planets/site_map.gd). Inside the zone the descent starts; outside
+##     it the zone is marked and autopilot flies you there.
 ##  3. Descent (mode "landing"): atmospheric entry (Terra) or a retro-burn
 ##     (airless Selka), the cloud break, then the final approach over the site
-##     with the tower's pad call: line up with WASD or press L to auto-land.
+##     with the tower's pad call: line up with WASD or press E to auto-land.
 ##  4. Touchdown: the fee is paid, the landed state is saved, and behind a
 ##     dark curtain the surface scene takes over: g.surface_enter(site, pad).
 ##  5. The surface scene calls take_off() when you launch: the ascent plays
@@ -87,8 +89,6 @@ func _ready():
 		g.scenes.register_mode(MODE, {"scene": "res://src/planets/descent.gd", "sequence": "landing_veil",
 			"exit_sequence": "landing_veil", "keep_sim": true})
 		g.scenes.register_sequence("landing_veil", Veil.new())
-	if g.get("controls") != null and not g.controls.by_id.has("land"):
-		g.controls.register("land", "Land / take off (planets and moons)", "Flight", "flight", [KEY_L], [], {"pad": "quick"})
 	curtain_layer = CanvasLayer.new()
 	curtain_layer.layer = 90
 	add_child(curtain_layer)
@@ -340,28 +340,50 @@ func busy() -> bool:
 # ----------------------------------------------------------------- prompt
 
 ## The context prompt for the flight HUD ("" when there is nothing to land on).
+## v0.58: the interact key lands (src/flight/interact.gd); this names it.
 func prompt() -> String:
 	if landed() or busy() or (g.get("scenes") != null and (g.scenes.in_mode() or g.scenes.busy())):
 		return ""
 	var here := in_corridor()
-	var tgt := str(st().target)
-	if tgt != "" and here != "" and str(site(tgt).get("body", "")) == here:
-		return "Begin descent: " + str(site(tgt).get("name", tgt))
-	if here != "":
-		return "Land on " + str(body(here).get("name", here))
-	return ""
+	if here == "":
+		return ""
+	var key := default_site(here)
+	return ("Land at " + str(site(key).get("name", key))) if key != "" else "Choose a landing site on " + str(body(here).get("name", here))
 
-## The L key in flight.
+## The site the interact key lands at over a body: the site you picked on
+## the map, then your active ground contract's site, then the body's
+## capital city or landing zone, then any site your hull fits.
+func default_site(body_key: String) -> String:
+	var on := sites_on(body_key)
+	if on.is_empty():
+		return ""
+	var tgt := str(st().target)
+	if tgt != "" and str(site(tgt).get("body", "")) == body_key:
+		return tgt
+	if g.get("ground") != null:
+		var m: Dictionary = g.ground.active()
+		var mk := str(m.get("site_key", ""))
+		if mk != "" and str(site(mk).get("body", "")) == body_key:
+			return mk
+	for s in on:
+		if is_port(s) and size_lock(s) == "":
+			return str(s.key)
+	for s in on:
+		if size_lock(s) == "":
+			return str(s.key)
+	return str(on[0].key)
+
+## Land from the Commands menu or the Map: inside a landing zone, land at
+## the default site; elsewhere, open the site map to pick one.
 func on_key():
 	if landed() or busy():
 		return
 	var here := in_corridor()
-	var tgt := str(st().target)
-	if tgt != "" and here != "" and str(site(tgt).get("body", "")) == here:
-		begin(tgt)
+	if here != "" and default_site(here) != "":
+		begin(default_site(here))
 		return
 	if bodies(int(g.S.current)).is_empty():
-		g.notify("Nothing to land on here: Terra and its moon Selka have landing sites", Color("#9fb3c8"))
+		g.notify("Nothing to land on here: capital worlds and some moons have landing sites", Color("#9fb3c8"))
 		return
 	focus_body = here
 	g.ui.open("landing")
@@ -383,7 +405,7 @@ func choose(key: String) -> bool:
 	var c := corridor(str(s.body))
 	g.waypoint = c
 	g.ship.autopilot = true
-	g.notify(g.controls.fill("Descent corridor marked: autopilot is flying you there. Press {land} inside it."), Color("#7fd3ff"))
+	g.notify(g.controls.fill("Landing zone marked: autopilot is flying you there. Press {use} inside it to land."), Color("#7fd3ff"))
 	if g.ui != null:
 		g.ui.close()
 	return true

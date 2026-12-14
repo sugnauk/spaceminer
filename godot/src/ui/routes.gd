@@ -20,7 +20,7 @@ const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["racing", "Racing"], ["c_backroom", "Back room"], ["jobs", "Space board"]]],
-	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["landing", "Landing"]]],
+	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["inventory", "Inventory", "inventory", [["inventory", "Carried"], ["deliveries", "Deliveries"], ["warehouse", "Warehouses"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
@@ -70,6 +70,8 @@ const FEATURES := {
 	# Map
 	"galaxy": "galaxy", "galaxy_map": "galaxy", "map": "galaxy", "system": "system", "system_map": "system",
 	"local": "local", "local_map": "local", "logistics_overlay": "local",
+	# v0.55 area maps: floor plans of wherever you are on foot (src/ui/area_map_ui.gd)
+	"area": "area", "area_map": "area", "station_map": "area", "floor_plan": "area", "deck_plan": "area", "minimap": "area",
 	# v0.29 planet landings (src/planets/site_map.gd)
 	"landing": "landing", "site_map": "landing", "landing_sites": "landing",
 	# Craft

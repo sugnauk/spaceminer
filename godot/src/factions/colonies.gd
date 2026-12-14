@@ -354,7 +354,7 @@ func step(wi: int, dt: float):
 		var put: float = g.accounts.deposit(wi, "tax", t - keep, rate * (1.0 - float(c.budget)))
 		c.made = float(c.made) + keep + put
 		g.S.stats["colony_tax"] = float(g.S.stats.get("colony_tax", 0.0)) + keep + put
-	# v0.62: research is gone; research colonies license their patents.
+	# v0.65: research is gone; research colonies license their patents.
 	# Like taxes, the fees wait in the station account (accounts.gd).
 	var pat := float(c.pop) * (0.002 if has_bonus(wi, "research") else (0.0005 if has_bonus(wi, "balanced") else 0.0))
 	if pat > 0.0:

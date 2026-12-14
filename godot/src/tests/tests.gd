@@ -43,6 +43,17 @@ func run():
 		g.get_tree().quit(0)
 		return
 	var t0 := Time.get_ticks_msec()
+	if "--area-only" in OS.get_cmdline_user_args():
+		# dev: only the v0.55 area map suites
+		var ao = preload("res://src/tests/tests_area_map.gd").new(self)
+		for s in ao.suites():
+			fresh()
+			s.call()
+		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		for f in failures:
+			print("  - " + f)
+		g.get_tree().quit(0 if failures.is_empty() else 1)
+		return
 	if "--flagship-only" in OS.get_cmdline_user_args():
 		# dev: only the v0.47 capital ship and walk-aboard suites
 		var fo = preload("res://src/tests/tests_flagship.gd").new(self)
@@ -137,6 +148,10 @@ func run():
 	for s in (flag.suites() if not only_old else []):
 		fresh()
 		s.call()
+	var amt = preload("res://src/tests/tests_area_map.gd").new(self)    # v0.55 area maps and routes on foot
+	for s in (amt.suites() if not only_old and not planets_only and not missions_only else []):
+		fresh()
+		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)
 	for s in (uit.suites() if not rework_only and not only_old and not missions_only else []):
 		fresh()
@@ -178,7 +193,7 @@ func test_content():
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true
 	ok(rar.size() == 6, "six rarity tiers in use")
-	ok(not d.has("TECH"), "the research tree is gone (v0.62)")
+	ok(not d.has("TECH"), "the research tree is gone (v0.65)")
 	for p in d.PLANS:
 		ok(p.has("unique") or (int(p.price) > 0 and str(p.sold) in ["", "capital", "rust", "concord", "traders", "vharr"]), "plan %s is sold somewhere at a price" % p.key)
 	for slot in d.EQUIPMENT:
@@ -2029,7 +2044,7 @@ func test_offline():
 
 # ------------------------------------------------------------ progression
 
-## v0.62: research is gone; gear and plans are shop stock, sold in some
+## v0.65: research is gone; gear and plans are shop stock, sold in some
 ## places only, and older saves carry their research over.
 func test_plans():
 	var pl = g.plans

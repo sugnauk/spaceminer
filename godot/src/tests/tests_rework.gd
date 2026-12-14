@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058]
 
 func run_all():
 	for s in suites():
@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.62 research refund)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.65 research refund)" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -1070,9 +1070,8 @@ func test_ground():
 	ok(gr.offers("legal").size() == 3, "the contract hub has offers")
 	ok(gr.hidden_lock() != "", "the back room wants a known face first")
 	var m: Dictionary = gr.offers("legal")[0]
-	m.tier = 1     # a rolled stretch tier would be locked for a new pilot
-	m.erase("site_key")
 	m.type = "clear"
+	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
 	m.wi = int(g.S.current)
 	ok(gr.accept(str(m.id)) and not gr.active().is_empty(), "accepting a contract makes it active")
 	g.S.player = gr.site_pos(gr.active())
@@ -1123,9 +1122,8 @@ func test_ground():
 	ok(gr.hidden_lock() == "", "a finished job opens the back room")
 	# an illegal job: steal a core, get a crimestat, die, prison
 	var im: Dictionary = gr.offers("illegal")[0]
-	im.tier = 1     # a rolled stretch tier would be locked for a new pilot
-	im.erase("site_key")
 	im.type = "core"
+	im.tier = 1
 	im.wi = int(g.S.current)
 	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
 	ok(gr.board(), "boarding a guarded facility")
@@ -1476,9 +1474,8 @@ func test_role_crew():
 		rl.hire()
 	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
 	var m: Dictionary = gr.offers("legal")[0]
-	m.tier = 1     # a rolled stretch tier would be locked for a new pilot
-	m.erase("site_key")
 	m.type = "clear"
+	m.tier = 1
 	m.wi = int(g.S.current)
 	gr.accept(str(m.id))
 	ok(gr.board(), "boarding with crew aboard")
@@ -2834,10 +2831,33 @@ func test_home_base():
 	var room = enter_home_base()
 	ok(room != null and room.has_method("room_at") and g.exchange.inside(), "the home hangar's lift goes up into your base")
 	ok(room.rooms.size() == hm.cells().size(), "every module is a room")
-	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "landing at home puts you in your ship's bay (v0.28)")
+	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "up from your hangar you come out in your ship's bay")
 	ok(room.can_launch() and room.player.p.distance_to(room.bay_station().p) < 4.0, "you stand at your ship's bay console")
-	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "one hangar: no lift, the hub keeps the base planner")
-	ok(g.exchange.undock() and g.exchange.node == null and not g.exchange.inside(), "you launch straight out of the bay to space")
+	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "no hub lift while your ship has a bay; the hub keeps the base planner")
+	ok(room.stations.any(func(s): return str(s.kind) == "board"), "v0.65: your ship's bay has a way down to walk aboard")
+	ok(room.board(false) and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.player.p.distance_to(g.exchange.node.board_p()) < 30.0 and g.exchange.node.launch < 0.0, "walking aboard takes you down to your own hangar, at your ship's ramp")
+	var hh = g.exchange.node
+	ok(hh.traffic.all(func(tr): return bool(tr.get("home", false))) and not hh.door_open(hh.bay), "your hangar has no station traffic and its space door is shut")
+	ok(g.exchange.to_concourse() and g.exchange.node.has_method("room_at") and g.exchange.node.can_launch() and g.exchange.node.player.p.distance_to(g.exchange.node.bay_station().p) < 4.0, "its lift goes back up into your base, at your ship's bay")
+	room = g.exchange.node
+	ok(g.exchange.undock() and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.launch >= 0.0, "launching from the bay takes you down to your hangar and into the launch")
+	g.exchange.launch_done()
+	ok(g.exchange.node == null and not g.exchange.inside(), "and out through its space door to space")
+	# v0.65 the space door's sequence (bay_door.gd)
+	var dr = preload("res://src/stations/bay_door.gd").new()
+	dr.request(true)
+	dr.step(0.5)
+	ok(dr.alarm() and dr.k == 0.0 and dr.events.has("klaxon"), "a door asked to open sounds the klaxon and waits before moving")
+	for i in range(60):
+		dr.step(0.1)
+	ok(dr.open() and not dr.alarm() and dr.events.has("door") and dr.events.has("seal") and dr.shield() > 0.99, "then its slats lift, it seals open and the atmosphere shield is up")
+	dr.k = 0.4
+	ok(dr.slat_rise(3) > dr.slat_rise(2) and dr.slat_rise(2) > dr.slat_rise(1) and dr.slat_rise(1) >= dr.slat_rise(0), "the slats lift top first, one after another")
+	dr.k = 1.0
+	dr.request(false)
+	for i in range(40):
+		dr.step(0.1)
+	ok(dr.shut() and not dr.alarm(), "and closes again when asked")
 	# a ship too big for every bay you've built waits on the pad below, by the lift
 	var keys0 := []
 	for i in range(g.db.data.HULLS.size()):
@@ -3135,7 +3155,7 @@ func test_wristlink():
 	ok(g.ui.body.get_child_count() > 1, "it lists the contracts")
 	var offers: Array = g.ground.offers("legal")
 	if not offers.is_empty():
-		offers[0].tier = 1     # a rolled stretch tier would be locked for a new pilot
+		offers[0].tier = 1      # offers can roll a tier above yours (locked)
 	ok(not offers.is_empty() and g.ground.accept(str(offers[0].id)), "and you can take one from deep space")
 	g.ground.st().done = maxi(1, int(g.ground.st().done))
 	wl.open("illegal")
@@ -3150,7 +3170,7 @@ func test_wristlink():
 	ok(wl.on_foot(), "inside your base you're on foot")
 	ok(wl.open("legal") and g.ui.win.is_visible_in_tree() and g.ui.body.get_child_count() > 1, "the Wristlink opens on foot too")
 	wl.open_map()
-	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "system", "M opens the map at your system on foot")
+	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "area", "M opens the area map (your base's floor plan) on foot")
 	wl.close()
 	leave_home_base()
 
@@ -3687,7 +3707,13 @@ func test_guided_start():
 	for q in ex.ports(int(g.S.current)):
 		if str(q.kind) == "base":
 			pt = q
-	ex.dock(pt)
+	# v0.58: over the pad the interact key docks (no automatic docking)
+	g.S.player = pt.door
+	g.S.velocity = Vector2.ZERO
+	var use_it: Dictionary = g.interact.current()
+	ok(str(use_it.get("kind", "")) == "dock" and str(use_it.get("text", "")) == "Land at home base", "guided: over your pad the interact key offers to land at home base %s" % str(use_it.get("text", "")))
+	ok(gs.objective()[1].contains(gs.use_key_flight()), "guided: the dock step names the interact key")
+	g.interact.use()
 	gs.check(0.1)
 	ok(gs.step() == "careers" and gs.objective()[1].contains(g.fmt(float(gs.st().pay) + float(gs.st().ground_pay))), "guided: docking moves on to the careers card with both pays")
 	var sub: String = gs.objective()[2]
@@ -3703,7 +3729,11 @@ func test_guided_start():
 	ok(str(old_end.guided.step) == "careers", "guided: a save stopped at the old debrief carries on at the careers card")
 	# a home system with no landing site: the on-foot fight is a derelict in orbit
 	if ex.node != null:
-		ex.node.leave()
+		if ex.node.has_method("leave"):
+			ex.node.leave()
+		else:
+			ex.node.start_launch()      # v0.65: docking at home lands you in your hangar
+			ex.launch_done()
 	var keep_sites = g.db.data.SITES
 	g.db.data.SITES = []
 	# generated sites too (cities, outposts and the wild sites of v0.57)
@@ -3735,6 +3765,8 @@ func test_guided_start():
 	gs.pick(1)
 	gs.check(0.1)                    # the game checks every frame: you are in the base
 	ex.node.leave()
+	if ex.in_hangar():
+		ex.launch_done()                 # v0.65: down to your hangar and out through its door
 	gs.check(0.1)
 	ok(gs.step() == "fly", "guided: steps can be jumped ahead by doing a later one (launching at once)")
 	gs.skip()
@@ -4167,8 +4199,6 @@ func test_crafting_v26():
 	var gr = g.ground
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
-	m.tier = 1     # a rolled stretch tier would be locked for a new pilot
-	m.erase("site_key")
 	m.type = "clear"
 	m.wi = int(g.S.current)
 	m.tier = 1
@@ -4650,7 +4680,7 @@ func test_controls_v26():
 			if not covered:
 				bad.append("%s/%s" % [d.id, dev])
 	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))
-	var core := ["move_up", "move_down", "move_left", "move_right", "aim_up", "aim_down", "aim_left", "aim_right", "mine", "boost", "missile", "flares", "ping", "unload", "autopilot",
+	var core := ["move_up", "move_down", "move_left", "move_right", "aim_up", "aim_down", "aim_left", "aim_right", "mine", "boost", "missile", "flares", "ping", "unload", "use",
 		"interact", "wristlink", "fire", "ads", "reload", "roll", "launch", "menu", "win_map", "quick_menu", "decor_place", "decor_done"]
 	var nopad: Array = []
 	for a in core:
@@ -4659,12 +4689,13 @@ func test_controls_v26():
 	ok(nopad.is_empty(), "flying, fighting, walking and menus all have pad buttons %s" % str(nopad))
 	# the keys from before v0.26 (game.gd ACTIONS and the scenes' own keys)
 	var old := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "autopilot": [KEY_Q],
-		"assist": [KEY_V], "overlay": [KEY_O], "pause": [KEY_P], "menu": [KEY_ESCAPE],
-		"win_upgrades": [KEY_U], "win_shipyard": [KEY_B], "win_fleet": [KEY_N], "win_inventory": [KEY_I],
-		"win_research": [KEY_T], "win_market": [KEY_K], "win_galaxy": [KEY_G], "win_map": [KEY_M], "win_factions": [KEY_H], "win_contracts": [KEY_J], "win_colonies": [KEY_C], "win_goals": [KEY_Y], "land": [KEY_L], "win_craft": [KEY_X], "win_jobs": [KEY_Z], "wristlink": [KEY_TAB],
-		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_5], "flares": [KEY_6], "weapons_free": [KEY_7], "ping": [KEY_8], "interdict": [KEY_9],
-		"interact": [KEY_E, KEY_ENTER], "interact_alt": [KEY_SPACE], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
+		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "use": [KEY_E],
+		"autopilot": [], "assist": [], "overlay": [], "pause": [KEY_P], "menu": [KEY_ESCAPE],
+		"win_upgrades": [], "win_shipyard": [], "win_fleet": [], "win_inventory": [KEY_I],
+		"win_research": [], "win_market": [], "win_galaxy": [], "win_map": [KEY_M], "win_factions": [], "win_contracts": [KEY_J], "win_colonies": [], "win_goals": [], "land": [], "win_craft": [], "win_jobs": [], "wristlink": [KEY_TAB],
+		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
+		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
+		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE], "race_again": [KEY_R],
 		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
 	var diff: Array = []
@@ -4679,7 +4710,7 @@ func test_controls_v26():
 						found = true
 				if not found:
 					diff.append(a + " (InputMap)")
-	ok(diff.is_empty(), "keyboard defaults are the v0.28 keys (old window keys kept as deep links) %s" % str(diff))
+	ok(diff.is_empty(), "keyboard defaults are the v0.58 scheme (one interact key, deep links unbound) %s" % str(diff))
 	ok(c.all_conflicts("kb").is_empty() and c.all_conflicts("pad").is_empty(), "the defaults never clash %s %s" % [str(c.all_conflicts("kb")), str(c.all_conflicts("pad"))])
 	# rebinding, clashes and persistence
 	ok(c.set_binding("ping", "kb", [KEY_F12]).is_empty() and c.bindings("ping", "kb") == ["k%d" % KEY_F12], "a key rebinds")
@@ -4833,7 +4864,7 @@ func test_controls_v26():
 	var aa := InputEventJoypadButton.new()
 	aa.button_index = JOY_BUTTON_A
 	aa.pressed = true
-	ok(c.hit(aa, "interact") and not c.hit(aa, "autopilot"), "on foot A interacts (not the flight autopilot)")
+	ok(c.hit(aa, "interact") and not c.hit(aa, "use"), "on foot A interacts (the flight interact key stays in flight)")
 	up.axis_value = 0.0
 	Input.parse_input_event(up)
 	Input.flush_buffered_events()
@@ -5258,7 +5289,7 @@ func test_codex_v27():
 		cx.scan()
 	# --- the window
 	ok(g.ui.hub_of("codex") == "records" and g.ui.hub_of("achievements") == "records", "codex and achievements share the Records app")
-	ok(g.controls.by_id.has("win_codex") and g.controls.label("win_codex", "kb") == "F4", "the records window has a rebindable key (F4)")
+	ok(g.controls.by_id.has("win_codex") and g.controls.bindings("win_codex", "kb").is_empty() and g.controls.label("win_codex", "kb") == g.controls.label("wristlink", "kb"), "the records window is a rebindable action, reached through the Wristlink by default")
 	var conflicts: Array = g.controls.conflicts("win_codex", "kb") if g.controls.has_method("conflicts") else []
 	ok(conflicts.is_empty(), "its key clashes with nothing %s" % str(conflicts))
 	var quick := false
@@ -5683,7 +5714,7 @@ func test_hub_reachability():
 	uk.physical_keycode = KEY_U
 	uk.pressed = true
 	g.wristlink._input(uk)
-	ok(ui.tab == "upgrades", "an old window key (U) still deep-links to its page")
+	ok(ui.tab == "c_all", "the old window keys (U) are unbound by default (v0.58)")
 	ui.close()
 	# pad: View opens it, the bumpers visit every app, the triggers every tab
 	c.set_device("pad")
@@ -5877,7 +5908,7 @@ func test_hud_v028():
 	ok(not vh.target.visible, "target box goes with the target")
 	# prompt line: routes with live key chips, clickable
 	var texts: Array = _texts(vh.prompts)
-	ok(texts.has("Wristlink") and texts.has("Map") and texts.has("Commands"), "prompt line: Wristlink, Map and Commands %s" % str(texts))
+	ok(texts.has("Wristlink") and texts.has("Map") and texts.has("Pilot console"), "prompt line: Wristlink, Map and the pilot console %s" % str(texts))
 	ok(texts.has(g.controls.label("wristlink")), "prompt line: the key chips follow the bindings")
 	# notifications: under the radar, with a history
 	var n0: int = ui.note_log.size()
@@ -6219,9 +6250,8 @@ func test_touch_foot_v28():
 	var gr = g.ground
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
-	m.tier = 1     # a rolled stretch tier would be locked for a new pilot
-	m.erase("site_key")
 	m.type = "clear"
+	m.tier = 1
 	m.wi = int(g.S.current)
 	gr.accept(str(m.id))
 	g.S.player = gr.site_pos(gr.active())
@@ -6407,10 +6437,12 @@ func test_landings():
 	g.S.current = other
 	ok(L.lock(lz).begins_with("Fly to"), "you have to be at the planet to land")
 	g.S.current = terra
-	# --- prompt and the L key
-	ok(g.controls.bindings("land", "kb").has("k%d" % KEY_L), "L is the land key")
+	# --- prompt and the interact key (v0.58: no L key)
+	ok(g.controls.bindings("land", "kb").is_empty() and g.controls.label("land", "kb") == g.controls.label("use", "kb"), "landing is the interact key")
 	g.S.player = L.corridor("terra", terra)
-	ok(L.in_corridor() == "terra" and L.prompt().begins_with("Land on"), "inside Terra's corridor the HUD offers to land")
+	ok(L.in_corridor() == "terra" and L.prompt().begins_with("Land at") and L.default_site("terra") != "", "inside Terra's landing zone the HUD offers to land at a site")
+	var it: Dictionary = g.interact.current()
+	ok(str(it.get("kind", "")) == "land" and str(it.get("site", "")) == L.default_site("terra"), "the interact key lands at the default site")
 	g.S.player = L.corridor("terra", terra) + Vector2(L.corridor_r("terra") * 3.0, 0)
 	ok(L.in_corridor() != "terra", "outside the corridor there is no Terra prompt")
 	g.S.player = L.moon_pos(sel, terra) + Vector2(0, L.moon_radius(sel) * 0.5)
@@ -6511,3 +6543,70 @@ func test_foot_zoom():
 	ok(not FZ.handle(key), "other keys pass through")
 	_leave_station()
 	FZ.reset()
+
+## v0.58: one interact key in flight. Zones name what it does; nothing
+## docks or lands until you press it.
+func test_interact_v058():
+	leave_home_base()
+	var it = g.interact
+	var ex = g.exchange
+	g.S.current = 0
+	g.waypoint = null
+	g.ship.autopilot = false
+	var sp: Array = ex.spots(0)
+	ok(not sp.is_empty(), "interact: Terra has an exchange to test docking at")
+	if sp.is_empty():
+		return
+	var entry: Vector2 = ex.entry_of(sp[0])
+	g.S.player = entry
+	g.S.velocity = Vector2(200, 0)
+	var o: Dictionary = it.current()
+	ok(str(o.get("kind", "")) == "dock" and str(o.text).begins_with("Dock at") and it.prompt_text().begins_with(g.controls.prompt("use")), "interact: at the lane's beacon the key offers to dock (%s)" % it.prompt_text())
+	ok(not ex.inside(), "interact: flying into the lane does not dock you by itself")
+	ok(g.controls.label("use", "kb") == "E" and g.controls.label("use", "pad") == "A", "interact: E on a keyboard, A on a pad")
+	ok(g.controls.label("land", "kb") == "E" and g.controls.label("leave_seat", "kb") == "E" and g.controls.label("haul", "kb") == "E", "interact: landing, the seat and the drones all point at the interact key")
+	# away from every zone: a set waypoint makes it resume the autopilot
+	g.S.player = entry + Vector2(5000, 5000)
+	g.S.velocity = Vector2(300, 0)
+	g.waypoint = entry + Vector2(5200, 5000)
+	g.ship.autopilot = false
+	o = it.current()
+	ok(str(o.get("kind", "")) == "autopilot", "interact: with a waypoint set it resumes the autopilot (%s)" % str(o.get("kind", "")))
+	ok(it.use() and g.ship.autopilot, "interact: pressing it engages the autopilot")
+	g.waypoint = null
+	g.ship.autopilot = false
+	# held: a zone that won't take you yet says why and does nothing
+	var L = g.landing
+	var terra: int = L.body_wi("terra")
+	if terra >= 0:
+		g.S.current = terra
+		g.S.player = L.corridor("terra", terra)
+		var cr := float(g.S.credits)
+		g.S.credits = 0.0
+		var key: String = L.default_site("terra")
+		o = it.current()
+		ok(str(o.get("kind", "")) == "land" and str(o.site) == key, "interact: in Terra's landing zone it offers %s" % str(o.get("text", "")))
+		if L.fee(L.site(key)) > 0.0:
+			ok(str(o.held) != "" and not it.use() and not L.landed(), "interact: a landing you can't pay for is held, with the reason shown")
+		g.S.credits = cr
+		g.S.current = 0
+	# commands menu: everything that lost its key is still there
+	var names: Array = []
+	for q in g.controls.quick_entries():
+		names.append(str(q[0]))
+	var want := ["Logistics overlay", "Interdict a trader", "Balance power", "Cycle special missiles", "Flight assist", "Weapons"]
+	var missing: Array = want.filter(func(w): return names.filter(func(n): return str(n).begins_with(w)).is_empty())
+	ok(missing.is_empty(), "interact: the pilot console keeps the commands that lost their keys %s" % str(missing))
+	# the pilot console: ship settings toggle in place and the console stays open
+	var assist0: bool = bool(g.settings.get("assist", true))
+	var row: Array = []
+	for q in g.controls.quick_entries():
+		if str(q[0]).begins_with("Flight assist"):
+			row = q
+	ok(not row.is_empty() and str(row[3]) == "ship" and bool(row[4]), "interact: flight assist is a ship setting on the pilot console")
+	if not row.is_empty():
+		(row[1] as Callable).call()
+		ok(bool(g.settings.get("assist", true)) != assist0, "interact: the console toggles flight assist")
+		(row[1] as Callable).call()
+	g.S.player = Vector2.ZERO
+	g.S.velocity = Vector2.ZERO

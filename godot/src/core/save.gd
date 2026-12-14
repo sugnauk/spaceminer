@@ -21,7 +21,7 @@ const OFFLINE_CAP := 2.0 * 3600.0
 var offline_report := {}
 const OFFLINE_MINING := false   # v0.23: no passive drone income
 
-var running_offline := false     # v0.62: offline() is running (assay fees skip it)
+var running_offline := false     # v0.65: offline() is running (assay fees skip it)
 
 func _init(game):
 	g = game
@@ -254,7 +254,7 @@ func migrate(s: Dictionary) -> Dictionary:
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
 		s.fleets = fresh.fleets
-	# v0.62: research is gone; researched technology becomes plans, the rest
+	# v0.65: research is gone; researched technology becomes plans, the rest
 	# is refunded as credits (src/progression/plans.gd)
 	g.plans.migrate(s)
 	# the rework's own stores (law, universe, careers...) convert themselves,

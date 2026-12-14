@@ -27,6 +27,7 @@ func build(page: String, body: VBoxContainer):
 		"log": build_log(body)
 		"local": build_local(body)
 		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
+		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
 		"deliveries": build_deliveries(body)
 		"warehouse": build_warehouse(body)
 		"insurance": build_insurance(body)
@@ -136,7 +137,7 @@ func build_log(body: VBoxContainer):
 ## Local: the radar at full size. Click to set a waypoint.
 func build_local(body: VBoxContainer):
 	if g.controls.on_foot():
-		body.add_child(ui.wrap_lbl("The local map shows the space around your ship. You're on foot: the System tab shows where you are.", 8, Style.DIM, _w()))
+		body.add_child(ui.wrap_lbl("The local map shows the space around your ship. You're on foot: the Area tab has the floor plan of where you are.", 8, Style.DIM, _w()))
 	var cs: Vector2 = ui.content_size()
 	var side := clampf(minf(cs.x - 300.0, cs.y - 40.0), 280.0, 760.0)
 	var mm: Control = ui.Minimap.new(g)

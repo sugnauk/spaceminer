@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_bay_door_slat_low",
+ "voxel": 1.5,
+ "w": 162,
+ "h": 6,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

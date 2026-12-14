@@ -262,7 +262,7 @@ STRUCTURES = [
  dict(key="tradeport", name="Orbital trade port", cost=5200, power=2, color="#ffd08a", desc="+8% sale prices on this planet; doubles contract offers."),
 ]
 
-# Plans (v0.62, replaces the research tree): one-time purchases sold in
+# Plans (v0.65, replaces the research tree): one-time purchases sold in
 # shops. A schematic unlocks factory recipes or crafting gear, a retrofit is a
 # lasting bonus, a charter licenses megastructure projects. zone: the shop
 # that sells it (src/stations/shop_items.gd ZONES); sold: where (see SOLD_AT
@@ -305,7 +305,7 @@ PLANS = [
  dict(key="chrono", kind="retrofit", unique="chrono", name="Chronite resonance", desc="Every vehicle moves 20% faster."),
 ]
 
-# Research points a pre-v0.62 save had spent or banked are refunded at this
+# Research points a pre-v0.65 save had spent or banked are refunded at this
 # rate (credits per point; blueprint points at BP_CREDITS each).
 RP_CREDITS = 5
 BP_CREDITS = 1500
