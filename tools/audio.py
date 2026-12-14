@@ -643,7 +643,7 @@ def ui25():
     write_wav("place", norm(thunk + click, 0.45))
 
 def hangar_door_sfx():
-    """v0.65 hangar space door (godot/src/stations/bay_door.gd): the launch
+    """v0.62 hangar space door (godot/src/stations/bay_door.gd): the launch
     klaxon, the slat motors and the seal clunk."""
     # klaxon: two slow rotating-siren whoops with a hard-edged horn tone
     d = 1.5

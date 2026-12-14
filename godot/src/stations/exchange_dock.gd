@@ -308,7 +308,7 @@ func dock(pt := {}) -> bool:
 	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
-	# v0.65: at home you land in your own hangar, through its space door,
+	# v0.62: at home you land in your own hangar, through its space door,
 	# like at a station; its lift goes up into your base, beside the bay
 	# your ship berths in (at_bay), or by the hub's lift if it has none
 	var dest := HANGAR
@@ -426,7 +426,7 @@ func to_hangar() -> bool:
 	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
 	return true
 
-## v0.65 from your base down to your own hangar: at the foot of your ship's
+## v0.62 from your base down to your own hangar: at the foot of your ship's
 ## ramp to walk aboard, or (launch) straight into the launch, the bay door
 ## opening ahead of you.
 func board_home(launch := false) -> bool:

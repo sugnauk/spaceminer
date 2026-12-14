@@ -32,7 +32,7 @@ extends Node2D
 ## seat returns you to flight. A capital's flight deck console launches the
 ## ships in its hangar there (flagship.gd), and stows them while docked.
 ##
-## v0.65 space doors and your home hangar: every bay's space door runs a
+## v0.62 space doors and your home hangar: every bay's space door runs a
 ## staged sequence (bay_door.gd: klaxon and beacons, slats lifting one by
 ## one, an atmosphere shield across the opening) and ships only pass once
 ## it's open; it closes behind a landing. At your base (opts.home) this is
@@ -129,8 +129,8 @@ var free_later := true          # scenes.gd: we may leave from inside our own ca
 const Flagship := preload("res://src/careers/flagship.gd")
 const FlightDeck := preload("res://src/stations/flight_deck.gd")
 const BayDoor := preload("res://src/stations/bay_door.gd")
-var doors: Array = []           # v0.65: one BayDoor per bay (the space doors)
-var home := false               # v0.65: your own hangar at your base (opts.home)
+var doors: Array = []           # v0.62: one BayDoor per bay (the space doors)
+var home := false               # v0.62: your own hangar at your base (opts.home)
 
 ## Which hangar a hull lands in: "S_pad", "M", "L", "XL" or "external"
 ## (hangar_sizes.gd; home-base hangars use the same sizes).
@@ -198,7 +198,7 @@ func setup(game, o := {}):
 		player.p = LIFT_P * T + Vector2(0, 14)
 		player.face = -PI * 0.5
 	elif bool(o.get("at_ramp", false)):
-		# v0.65: walked down from your base: at the foot of your ship's ramp
+		# v0.62: walked down from your base: at the foot of your ship's ramp
 		player.p = board_p() + Vector2(0, 0.4 * T)
 		player.face = -PI * 0.5
 	elif ship != null:
@@ -261,7 +261,7 @@ func setup(game, o := {}):
 	cam = player.p
 	_process(0.0)
 	if bool(o.get("auto_launch", false)):
-		start_launch()                    # v0.65: launched from the base's bay console
+		start_launch()                    # v0.62: launched from the base's bay console
 
 ## Your hull, its class and the hangar that takes it; then your bay.
 ## opts.size (or --hg-size) forces a hangar size.
@@ -441,7 +441,7 @@ func build():
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
 
-## v0.65 home hangar: the other hulls you own (keys), to fill the other bays.
+## v0.62 home hangar: the other hulls you own (keys), to fill the other bays.
 func home_fleet() -> Array:
 	var out: Array = []
 	if not home or g == null or g.get("S") == null:
@@ -737,7 +737,7 @@ func max_door() -> float:
 func door_open(b: int) -> bool:
 	return b >= 0 and b < doors.size() and not doors[b].shut()
 
-## v0.65 the space doors: your bay's opens for a launch (the hull lifts and
+## v0.62 the space doors: your bay's opens for a launch (the hull lifts and
 ## waits for it) and closes behind a landing; traffic bays the same. Each
 ## door's klaxon, motors and seals play as it goes (yours loud, others soft).
 func step_doors(dt: float):
