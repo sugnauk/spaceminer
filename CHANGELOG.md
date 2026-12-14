@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.78.0 (2026-12-14)
+
+- The walkable Ship Sales Hall is now part of every capital city. Walk through the doors in the city's ship showroom, and the hall's lift brings you back out into the city.
+- Stations on the Frontier sell two light fighters and Outer Rim stations sell three, picked per system. Their yard lists them first. Every other hull is still sold only in capital cities.
+
 ## v0.77.0 (2026-12-14)
 
 - Megastructures are no longer a separate build project. You can't survey or fund stages any more. Each one crowns a Great station of the matching speciality and brings its effect there.
