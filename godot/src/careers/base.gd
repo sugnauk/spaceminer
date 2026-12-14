@@ -197,7 +197,7 @@ func send_home(h: Dictionary):
 		return
 	h.state = "leave"
 	var rg: Dictionary = g.rocks.ring(int(g.S.current))
-	h.dest = rg.c + Vector2(0, float(rg.out) + 1300.0)
+	h.dest = rg.c + Vector2(0, float(rg.out) + 2600.0)
 	g.notify("Hauler heading home with %d ore" % hold_n(h), Color("#7fd3ff"))
 
 func _jumped(wi: int, h: Dictionary):

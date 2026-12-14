@@ -5900,16 +5900,6 @@
    "desc": "Discover a mythic mineral."
   },
   {
-   "key": "clear1",
-   "name": "Clean sweep",
-   "desc": "Clear a planetary belt."
-  },
-  {
-   "key": "clear_system",
-   "name": "System secured",
-   "desc": "Clear every planet in a system."
-  },
-  {
    "key": "system2",
    "name": "Beyond Kepler",
    "desc": "Reach a second solar system."

@@ -873,11 +873,8 @@ func draw_system(z: float):
 			draw_arc(p, 26.0, 0, TAU, 24, Color(0.5, 1, 0.8, z), 2.0)
 		if pi == planet_sel:
 			draw_arc(p, 30.0, 0, TAU, 24, Color(1, 0.88, 0.54, z), 1.0)
-		var clear: float = g.rocks.clearance(pi)
 		txt(p + Vector2(0, 34), g.db.planets[pi].name, Color(1, 1, 1, z), 8, HORIZONTAL_ALIGNMENT_CENTER, 140)
 		if open or w.done:
-			draw_rect(Rect2(p + Vector2(-20, 40), Vector2(40, 3)), Color(0.1, 0.15, 0.2, z))
-			draw_rect(Rect2(p + Vector2(-20, 40), Vector2(40 * clear, 3)), Color(0.48, 0.88, 0.48, z))
 			var units: int = w.units.size()
 			if units > 0:
 				txt(p + Vector2(22, -12), str(units) + "v", Color(0.46, 0.9, 0.8, z))

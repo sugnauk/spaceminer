@@ -25,7 +25,7 @@ var lift_lbls: Array = []
 var lift_arrow: Label
 var floor_lbl: Label
 var way_lbls: Array = []        # one per wayfinding pylon
-var extra_lbls: Array = []      # [label, room point, height, floor]: arcade, sales hall
+var extra_lbls: Array = []      # [label, room point, height, floor]: sales hall
 var banner: Label
 var suit                        # the Suit HUD (src/ui/suit_hud.gd, v0.28): place, credits, vitals
 var veil: ColorRect
@@ -133,11 +133,8 @@ func _init(game, r):
 		wp.add_child(wb)
 		add_child(wp)
 		way_lbls.append(wp)
-	# the sales hall doors and the arcade corner
+	# the sales hall doors
 	add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
-	for f in range(room.FLOORS.size()):
-		if room.FLOORS[f].id == "food":
-			add_extra("ARCADE", "5 CR a round", Color("#b06aff"), room.at(f, 28.0, room.ROW_S + 3.4), 36.0, f)
 	banner = UI.title_lbl("", 16, Color("#ffcf8a"))
 	banner.add_theme_font_override("font", UI.ui_caps)
 	glow(banner, Color("#ffb347"), 10)
@@ -275,7 +272,7 @@ func refresh():
 		tint = Items.livery(int(n.zone))
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
-	if n is String or str(n.get("kind", "")) in ["lift", "arcade"]:
+	if n is String or str(n.get("kind", "")) == "lift":
 		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits) + (str(g.home.deliver_on()) if g.get("home") != null else "")
@@ -305,16 +302,13 @@ func refresh():
 		# v0.28: the display card is a kiosk on the right (world on the left)
 		card.position = Vector2(vs.x - card.size.x - 12.0, clampf(vs.y * 0.5 - card.size.y * 0.5, 64.0, maxf(64.0, vs.y - card.size.y - 40.0))).round()
 
-## Lift, sales hall doors and the arcade: what it is and the use bar.
+## Lift and sales hall doors: what it is and the use bar.
 func build_door_card(n):
 	var UI = g.ui
 	var to := int(n.get("to", -1)) if n is Dictionary else -1
 	var title := "LIFT TO HANGAR"
 	var what := "Return to your ship"
-	if n is Dictionary and str(n.get("kind", "")) == "arcade":
-		title = "ARCADE · ASTRO BLASTER"
-		what = "Play a round (5 CR)"
-	elif to == -2:
+	if to == -2:
 		title = "SHIP SALES HALL"
 		what = "Walk in and browse every hull"
 	elif to >= 0:

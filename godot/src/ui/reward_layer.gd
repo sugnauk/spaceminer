@@ -96,7 +96,7 @@ func show_card(c: Dictionary):
 		k.body.add_theme_color_override("font_color", Style.CYAN)
 	k.body.visible = k.body.text != ""
 	if kind != "level":
-		k.add_button("OPEN CRAFT  " + g.controls.hotkey("win_craft"), func():
+		k.add_button("OPEN CRAFT", func():
 			g.ui.open("refine")
 			close_card(), true)
 	k.add_button("CONTINUE", func(): close_card())

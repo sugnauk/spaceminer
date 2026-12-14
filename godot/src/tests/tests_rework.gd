@@ -2508,9 +2508,6 @@ func test_station_floors():
 				goals.append(["lift " + str(l.label), room.lift_front(l)])
 		if f == 0:
 			goals.append(["sales hall", room.gate_point()])
-		for a in room.arcades:
-			if int(a.fl) == f:
-				goals.append(["arcade", a.p])
 		for gl in goals:
 			if not _reached(seen, gl[1]):
 				all_ok = false
@@ -4770,8 +4767,7 @@ func test_controls_v26():
 	var old := {"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "use": [KEY_E],
 		"autopilot": [], "assist": [], "overlay": [], "pause": [KEY_P], "menu": [KEY_ESCAPE],
-		"win_upgrades": [], "win_shipyard": [], "win_fleet": [], "win_inventory": [KEY_I],
-		"win_research": [], "win_market": [], "win_galaxy": [], "win_map": [KEY_M], "win_factions": [], "win_contracts": [KEY_J], "win_colonies": [], "win_goals": [], "land": [], "win_craft": [], "win_jobs": [], "wristlink": [KEY_TAB],
+		"win_inventory": [KEY_I], "win_map": [KEY_M], "win_contracts": [KEY_J], "land": [], "wristlink": [KEY_TAB],
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
 		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "deliver": [KEY_B], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
@@ -4836,7 +4832,7 @@ func test_controls_v26():
 	ok(c.prompt("interact") == "[E]" and c.prompt("mine") == "[Space]" and c.label("move") == "WASD", "keyboard prompts: [E], [Space], WASD")
 	c.set_device("pad")
 	ok(c.prompt("interact") == "[A]" and c.prompt("mine") == "[RT]" and c.prompt("missile") == "[LB]" and c.label("move") == "LS", "pad prompts: [A], [RT], [LB], LS")
-	ok(c.fill("{interact} Take the pilot seat") == "[A] Take the pilot seat" and c.hotkey("win_craft") == "", "fill() writes prompts into hints")
+	ok(c.fill("{interact} Take the pilot seat") == "[A] Take the pilot seat" and c.hotkey("assist") == "", "fill() writes prompts into hints")
 	g.settings.prompts = "kb"
 	ok(c.prompt("interact") == "[E]", "Settings can pin keyboard prompts")
 	g.settings.prompts = "auto"
@@ -5957,14 +5953,8 @@ func test_hud_v028():
 	ok(vh.gauges.pips.size() == 3 and int(vh.gauges.pip_max) == int(g.pilot.PIP_MAX), "visor: power pips under the ship")
 	var sp: Vector2 = (g.get_global_transform_with_canvas() * Vector2(g.S.player)) / ui.ui_scale
 	ok(vh.gauges.position.distance_to(sp.round()) < 1.5, "visor: the gauges follow the ship on screen")
-	g.settings.hud_style = "card"
-	ui.refresh_hud()
-	vh.frame(0.016)
-	ok(ui.hud_panel.visible and not vh.gauges.visible, "settings: the compact corner card replaces the gauges")
-	g.settings.hud_style = "visor"
-	ui.refresh_hud()
 	# the old command bar is retired: the Wristlink hub replaces it
-	ok(ui.cmd_bar == null and not ui.w_hud.command_bar_on(), "the old command bar is gone (the Wristlink hub replaces it)")
+	ok(not "cmd_bar" in ui, "the old command bar is gone (the Wristlink hub replaces it)")
 	# crimestat chip
 	g.law.set_wanted(g.law.here(), 2)
 	ui.refresh_hud()

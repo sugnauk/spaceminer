@@ -143,7 +143,7 @@ func build_local(body: VBoxContainer):
 	info.custom_minimum_size.x = 260
 	var wi := int(g.S.current)
 	info.add_child(Kit.text(ui, "title", str(g.db.planets[wi].name).to_upper(), Color.WHITE))
-	info.add_child(ui.lbl(str(g.db.systems[g.db.system_of(wi)].name) + "  ·  %d%% cleared" % int(g.rocks.clearance(wi) * 100.0), 8, Style.DIM))
+	info.add_child(ui.lbl(str(g.db.systems[g.db.system_of(wi)].name), 8, Style.DIM))
 	info.add_child(ui.wrap_lbl("Click the map to set a waypoint: autopilot flies you there. Coloured dots are your vehicles by role.", 8, Style.TEXT, 250))
 	info.add_child(ui.btn("Logistics overlay: %s  %s" % ["on" if g.overlay else "off", g.controls.hotkey("overlay")], func(): g.overlay = not g.overlay, false, "Industry routes over the belt", 8))
 	var tr: Dictionary = g.marks.tracked() if g.get("marks") != null else {}

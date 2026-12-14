@@ -446,8 +446,6 @@ ACHIEVEMENTS = [
  dict(key="epic", name="Motherlode", desc="Discover an epic mineral."),
  dict(key="legendary", name="Legend of the belt", desc="Discover a legendary mineral."),
  dict(key="mythic", name="Mythic find", desc="Discover a mythic mineral."),
- dict(key="clear1", name="Clean sweep", desc="Clear a planetary belt."),
- dict(key="clear_system", name="System secured", desc="Clear every planet in a system."),
  dict(key="system2", name="Beyond Kepler", desc="Reach a second solar system."),
  dict(key="refine", name="Value added", desc="Produce a refined material."),
  dict(key="component", name="Assembly line", desc="Manufacture a component."),

@@ -87,17 +87,17 @@ const FEATURES := {
 
 ## Old command-window ids and aliases from before v0.28 (still accepted by
 ## ui.open / ui.toggle, the --window dev flag and saved shortcuts).
-const ALIASES := {"command": "@last", "wristlink": "@last", "menu": "@pause"}
+const ALIASES := {"command": "@last", "wristlink": "@last", "menu": "@pause",
+	# the old window ids (their one-letter keys were removed in v0.71)
+	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
+	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
+	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
+	"win_craft": "craft", "win_jobs": "jobs"}
 
 ## Hotkey actions (controls.gd) and what they open. Every action in the
 ## "Menus and windows" category must be here (the reachability test checks).
 const ACTIONS := {
 	"wristlink": "@last", "win_map": "@map", "win_inventory": "inventory", "win_contracts": "c_all", "win_codex": "codex",
-	# old one-letter keys, kept as deep links for v0.28 (proposal 5.1)
-	"win_upgrades": "upgrades", "win_shipyard": "shipyard", "win_fleet": "fleet", "win_industry": "industry",
-	"win_research": "plans", "win_market": "guide", "win_galaxy": "galaxy", "win_factions": "factions",
-	"win_military": "military", "win_colonies": "colonies", "win_goals": "goals",
-	"win_craft": "craft", "win_jobs": "jobs",
 	# actions in the same category that are not windows
 	"menu": "@pause", "pause": "@pause", "quick_menu": "@quick",
 }
@@ -109,7 +109,7 @@ const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
 	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"], "suitshop": ["Suit outfitter", "inventory"],
-	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"], "arcade": ["Arcade", "records_note"],
+	"missions": ["Contract Hub / Back Room", "c_onfoot"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
@@ -136,9 +136,8 @@ const KIOSKS := {
 	"sf_trade": ["Ore & salvage buyer", "market"], "sf_fab": ["Fabricator", "craft_bench"], "sf_outfit": ["Outfitter", "inventory"],
 }
 
-## A page that is really a note on another page (the arcade has no data of
-## its own: its scores are in the pilot record).
-const PAGE_ALIAS := {"records_note": "career"}
+## Pages that are really a note on another page (none at the moment).
+const PAGE_ALIAS := {}
 
 # ------------------------------------------------------------------ lookup
 

@@ -136,7 +136,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	side.add_child(ui.lbl(pl.name.to_upper(), 16, ui.C_GOLD))
 	side.add_child(ui.lbl(str(pl.env.get("label", "")) + " • " + g.rocks.belt_name(pi) + " • hardness " + str(pl.hard), 8, ui.C_TEXT))
 	side.add_child(ui.wrap_lbl(str(pl.env.get("desc", "")), 8, ui.C_DIM, 280))
-	side.add_child(ui.lbl(str(int(g.rocks.clearance(pi) * 100)) + "% cleared • " + str(w.rocks.size()) + " rocks left", 8, ui.C_TEXT))
+	side.add_child(ui.lbl(str(w.rocks.size()) + " rocks in the belt", 8, ui.C_TEXT))
 	side.add_child(ui.lbl(str(w.units.size()) + " vehicles • " + str(w.structures.size()) + " installations", 8, ui.C_TEXT))
 	var f: Dictionary = g.industry.flow_of(pi)
 	side.add_child(ui.lbl("Production: " + str(snappedf(float(f.r_delivered), 0.1)) + " ore/s delivered", 8, ui.C_TEXT))

@@ -127,7 +127,7 @@ func offers(wi: int) -> Array:
 				if g.S.worlds[tw].get("stub", false):
 					g.rocks.ensure(tw)
 				var rg: Dictionary = g.rocks.ring(tw)
-				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 500.0)).round()
+				var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1300.0)).round()
 				list.append({"id": id, "kind": "bounty", "wi": tw, "p": p, "name": NAMES[rng.randi() % NAMES.size()],
 					"tier": tier, "pay": tier_pay(tier, BOUNTY_MIN * (1.0 + 0.05 * minf(10.0, g.db.rank(tw))))})
 		var ro := raid_offer(wi)
@@ -413,7 +413,7 @@ func cz_here() -> bool:
 
 func start_cz(wi: int):
 	var rg: Dictionary = g.rocks.ring(wi)
-	var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 700.0)).round()
+	var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1800.0)).round()
 	st().cz = {"wi": wi, "p": p, "until": float(g.S.play_time) + CZ_TIME}
 	if wi == int(g.S.current):
 		spawn_cz()
@@ -438,8 +438,8 @@ func spawn_cz():
 func spawn_trader(wi: int):
 	var rg: Dictionary = g.rocks.ring(wi)
 	var a := rng.randf() * TAU
-	var from: Vector2 = rg.c + Vector2.from_angle(a) * (float(rg.out) + 1100.0)
-	var to: Vector2 = rg.c + Vector2.from_angle(a + PI) * (float(rg.out) + 1100.0)
+	var from: Vector2 = rg.c + Vector2.from_angle(a) * (float(rg.out) + 2600.0)
+	var to: Vector2 = rg.c + Vector2.from_angle(a + PI) * (float(rg.out) + 2600.0)
 	var t: Dictionary = g.combat.spawn(wi, "concord", "corvette", from)
 	t.scripted = true
 	t.trader = true

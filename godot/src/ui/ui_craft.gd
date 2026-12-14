@@ -97,7 +97,7 @@ func build(body: VBoxContainer):
 		mb.add_theme_color_override("font_color", ui.C_ACC)
 		acts.add_child(mb)
 	if pick.begins_with("gear:"):
-		acts.add_child(ui.btn("Craft it " + g.controls.hotkey("win_craft"), func(): ui.open("refine"), false, "Craft gear from stock in the Craft app", 8))
+		acts.add_child(ui.btn("Craft it", func(): ui.open("refine"), false, "Craft gear from stock in the Craft app", 8))
 	if pick != str(goals.state().goal):
 		acts.add_child(ui.btn("Track in HUD", func(): goals.set_goal(pick, false), false, "Show this goal in the HUD tracker", 8))
 	for r in plan.raws:
