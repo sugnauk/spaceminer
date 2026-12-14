@@ -342,7 +342,7 @@ func dev_demo(which := "here"):
 		g.galaxy.reveal(si, 2)
 	var fac: String = g.db.data.FACTIONS[0].key
 	var o := {"id": 9990, "faction": fac, "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0}
-	var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
+	var r := {"credits": 0.0, "items": {}, "rep": 10.0}
 	if g.jobs.make(o, r, 0):
 		o.reward = r
 		o.planet = int(g.S.current)

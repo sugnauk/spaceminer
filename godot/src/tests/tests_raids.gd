@@ -265,6 +265,7 @@ func test_runner_contract():
 		if str(ro.get("kind", "")) == "runner":
 			break
 	ok(str(ro.get("kind", "")) == "runner", "the board offers bandit runner raids")
+	ro.tier = 0      # Easy: the starter ship can take it
 	mc.st().offers[str(wi)] = [ro]
 	ok(mc.accept(int(ro.id)), "accepting a runner raid")
 	var j: Dictionary = mc.job(int(ro.id))
@@ -397,22 +398,49 @@ func test_board_prompt():
 func test_board_layouts():
 	_space()
 	g.S.hull_id = _big_hull()
-	for cls in ["gunship", "corvette", "frigate", "cruiser"]:
-		var o := _disabled(cls, false)
-		ok(g.boarding.board(o), "board a disabled %s" % cls)
+	var f := _disabled("fighter", false)
+	f.model = "vx_ship_kestrel"
+	ok(not g.boarding.boardable(f), "a fighter's cockpit is too small to board")
+	g.S.worlds[0].warships.erase(f)
+	for m in ["vx_ship_halberd", "vx_ship_packhorse", "vx_rust_hauler", "vx_ship_harrow", "vx_ship_leviathan"]:
+		var o := _disabled("corvette", false)
+		o.model = m
+		ok(g.boarding.board(o), "board a disabled %s" % m)
 		var room = g.scenes.mode_node
 		if room == null:
 			continue
-		var lay: Array = g.boarding.LAYOUT[cls]
-		ok(room.ship_mode and room.rooms.size() == int(lay[0]) * int(lay[1]), "a %s has %d compartments" % [cls, room.rooms.size()])
-		var reach := true
-		var a := Vector2i(room.exit_p / room.T)
+		var sp: Dictionary = g.boarding.layout_spec(o)
+		ok(room.ship_mode and room.layout != null and str(room.layout.hull) == str(sp.hull.key), "the %s is its own hull's floorplan" % m)
+		var deck := 0
+		for row in room.layout.rows:
+			if str(row[2]) != "nose":
+				deck += int(row[1]) - int(row[0]) + 1
+		ok(room.tiles.size() == deck and room.mw == room.layout.cols + 4, "every deck tile of the %s plan is walkable, nothing more" % m)
+		ok(room.room_kind.has("bridge") and room.room_kind[room.goal_room] == "bridge" and not room.hold_rooms.is_empty(), "the %s has its bridge and hold (%s)" % [m, ", ".join(room.room_kind)])
+		var walk := true
+		var bots := true
 		for i in range(room.rooms.size()):
-			if room.astar.get_point_path(a, Vector2i(room.room_centre(i) / room.T)).is_empty():
-				reach = false
-		ok(reach, "every compartment of the %s can be reached from the airlock" % cls)
-		ok(_units(room) == 18 and not room.hold_rooms.has(room.start_room), "the %s's whole load is in its hold" % cls)
-		ok(not room.captain.is_empty() and int(room.captain.room) == room.goal_room, "the captain holds the bridge")
+			var b: Vector2 = room.room_centre(i)
+			if room.walk_astar.get_point_path(room.open_tile(room.exit_p), room.open_tile(b)).is_empty():
+				walk = false
+			if room.astar.get_point_path(room.open_cell(room.nav_cell(room.exit_p)), room.open_cell(room.nav_cell(b))).is_empty():
+				bots = false
+		ok(walk and bots, "every room of the %s can be reached from the hatch, on foot and by the robots" % m)
+		var in_hold := true
+		for cg in room.cargo:
+			var t := Vector2i(cg.p / room.T)
+			var hit := false
+			for ri in room.hold_rooms:
+				if (room.rooms[ri] as Rect2i).has_point(t):
+					hit = true
+			in_hold = in_hold and hit
+		ok(_units(room) == 18 and in_hold, "the %s's whole load is in its hold" % m)
+		ok(not room.captain.is_empty() and int(room.captain.room) == room.goal_room, "the captain holds the %s's bridge" % m)
+		var near_hatch := 0
+		for e in room.enemies:
+			if (e.p as Vector2).distance_to(room.exit_p) < room.T * 3.5:
+				near_hatch += 1
+		ok(near_hatch == 0, "nobody waits at the hatch")
 		room.leave()
 		g.S.worlds[0].warships.erase(o)
 	ok(g.scenes.mode == "", "back in space")

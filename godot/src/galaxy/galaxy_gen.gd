@@ -33,7 +33,7 @@ const ARCH_INFO := {
 	"relic": {"label": "Ancient relic system", "desc": "Anomalous worlds seeded with relics and exotic matter. Rare cores turn up more often here."},
 	"stronghold": {"label": "Hostile stronghold", "desc": "A faction capital, heavily garrisoned. It cannot be taken, only contained."},
 	"frontier": {"label": "Isolated frontier", "desc": "A dead end far from any market. Rare minerals, nobody to share them with."},
-	"commercial": {"label": "Neutral commercial capital", "desc": "A free port that no faction may claim. Better prices and an open jump licence."},
+	"commercial": {"label": "Neutral commercial capital", "desc": "A free port that no faction may claim. Better prices and busy trade lanes."},
 	"abandoned": {"label": "Abandoned industrial territory", "desc": "Half-stripped belts and derelict stations left by a collapsed company. Salvage waits in the wrecks."},
 }
 

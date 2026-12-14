@@ -2,6 +2,28 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.61.0 (2026-12-14)
+
+- Boarding a disabled ship now puts you on that hull's own deck plan, the same layout you walk on your own ship of that model, instead of a generated maze of compartments. A Packhorse has a Packhorse's bridge, quarters and hold. A Leviathan has its flight deck, crew deck, long hold and engine room.
+- You come aboard through the stern hatch. The crew are spread through the real rooms, the captain stands behind the helm, and the ship's cargo is stacked in its hold either side of the aisle.
+- Inside a boarded ship the camera uses the near top-down ship view, so walls don't hide the rooms.
+- Fighters and other ships with just a cockpit can't be boarded: crack their hold instead.
+
+## v0.60.0 (2026-12-14)
+
+- Jump permits are gone: every system can be jumped to for free, as long as a lane route to it runs through systems on your map. Drive fuel per lane is the only limit on how far one jump goes.
+- Jumping into a new system charts it and opens all its planets. The galaxy map's "Buy jump permit" button and the permit goals are removed.
+- Older saves keep every system they had a permit for. A permit goal you were working on is cleared.
+
+## v0.59.0 (2026-12-13)
+
+- Every mission now uses one five-tier difficulty scale: Easy, Standard, Hard, Veteran and Elite.
+- Space missions, on-foot and surface contracts, merc escorts and bounties, and cargo runs all show their tier.
+- Each tier expects a ship (starter ship up to a large hull) and, on foot, gear (starter pistol up to Juggernaut plate with relic gear).
+- Harder tiers pay more and send more and bigger enemies: bigger convoys and cordons, tougher claim-jumpers and bounty aces with wingmen, more raider packs on dangerous cargo drops.
+- Easy work is fair in the starter ship. Elite on foot also needs three Veteran contracts finished first.
+- The Contracts app shows each job's difficulty, and the ship or gear it expects.
+
 ## v0.58.1 (2026-12-13)
 
 - Calm floors everywhere: your ship's deck, cargo hold and corridors are now plain soft plates instead of the dense striped grip-mat, gold grid and dashed lights.

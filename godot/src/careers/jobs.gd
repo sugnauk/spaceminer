@@ -24,8 +24,9 @@ extends RefCounted
 ## Priority or Elite job), cutting a prize rock draws pirate waves. They
 ## jam your mining laser while they're close and go after your drones.
 ## Old kinds (deliver, clear, build) stay as they were. Every mission has a
-## tier (Standard, Priority, Elite) that scales pay and danger; higher tiers
-## unlock with the poster's reputation. Nothing here takes hold space and
+## tier on the shared five-step scale (tiers.gd: Easy, Standard, Hard,
+## Veteran, Elite; o.tier is 0-4) that scales pay and danger; higher tiers
+## unlock with the poster's reputation and the ships you own. Nothing here takes hold space and
 ## accepting never takes over the flight controls: Track sets a waypoint.
 ## State lives on the contract dicts in S.contracts, so saves need nothing new.
 
@@ -34,14 +35,21 @@ var g
 const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
-const TIER_NAMES := ["Standard", "Priority", "Elite"]
-const TIER_MULT := [1.0, 1.8, 3.0]
-const TIER_COL := ["#9fd3ff", "#ffd27a", "#ff8a5c"]
-const JUMPER_CLASS := ["fighter", "corvette", "destroyer"]
-const JUMPER_ESCORTS := [0, 1, 2]
-const PRIZE_SIZE := [34.0, 46.0, 58.0]
-const PRIZE_UNITS := [24, 45, 80]
-const SALVAGE_TIME := [12.0, 18.0, 25.0]
+const Tiers := preload("res://src/careers/tiers.gd")
+const TIER_NAMES := Tiers.NAMES
+const TIER_MULT := Tiers.MULT
+const TIER_COL := Tiers.COLS
+const TOP := 4                 # highest tier index (Elite)
+## Per tier (Easy .. Elite): what each mission brings
+const JUMPER_CLASS := ["fighter", "corvette", "corvette", "destroyer", "cruiser"]
+const JUMPER_ESCORTS := [0, 1, 2, 3, 4]
+const PRIZE_SIZE := [30.0, 40.0, 50.0, 58.0, 66.0]
+const PRIZE_UNITS := [20, 36, 55, 80, 110]
+const SALVAGE_TIME := [10.0, 15.0, 20.0, 25.0, 32.0]
+const CONVOY_SHIPS := [2, 3, 4, 4, 5]
+const CONVOY_NEED := [1, 2, 2, 3, 3]
+const CONVOY_WAVES := [1, 2, 3, 3, 4]
+const CORDON_SIZE := [3, 5, 6, 8, 10]
 const RESPAWN := 45.0          # a lost prize rock or target returns after this
 const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clearance", "build": "Expansion",
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
@@ -55,18 +63,19 @@ const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 800.0     # the convoy only moves with you this close
 const CONVOY_SPEED := 0.35     # times a frigate's speed
 const CONVOY_CARGO := ["medical supplies", "reactor coolant", "machine parts", "hydroponic food", "hull plating"]
-const CORDON_CLS := [["fighter", "fighter", "corvette"], ["fighter", "corvette", "gunship"], ["corvette", "gunship", "destroyer"]]
+const CORDON_CLS := [["fighter", "fighter", "corvette"], ["fighter", "corvette", "gunship"], ["corvette", "gunship", "destroyer"],
+	["gunship", "destroyer", "destroyer"], ["destroyer", "cruiser", "gunship"]]
 const CORDON_R := 520.0        # the cordon rings the outpost this far out
 const CORDON_SEE := 430.0      # a cordon ship spots you this close (times your signature)
 const DOCK_R := 130.0          # slow down this close to the outpost to dock
 const BLOCKADE_RISK := 1.35    # blockade runs pay for the risk
 ## v0.47 mining under fire
-const HARASS_AT := [5.0, 30.0, 55.0]   # seconds of cutting before each wave
+const HARASS_AT := [5.0, 30.0, 55.0, 80.0, 105.0]   # seconds of cutting before each wave
 const HARASS_JAM := 420.0      # a pirate this close jams your mining laser
 const JAM_MULT := 0.55         # mining damage while jammed
 const DRONE_KO := 20.0         # seconds a pirate knocks a drone out for
 ## Progression rank (payscale.gd) each board tier needs on top of reputation.
-const TIER_RANK := [0, 1, 2]
+const TIER_RANK := Tiers.SHIP_RANK
 const RAIDER_NAMES := ["Kesh-Talon", "Vor Nightcoil", "Ixa the Hollow", "Grex-Nine", "Sable Maw", "Thrask", "Ul-Venna", "Coil Seventeen", "Morrow Fang", "Zhet Ashwing"]
 
 var drone_marks := {}           # harasser id -> the drone it's after (runtime)
@@ -87,29 +96,42 @@ func record(o: Dictionary, what: String):
 
 # ---------------------------------------------------------------- tiers
 
-## Highest job tier (0-2) the poster will hand you.
+## Reputation each tier needs from the poster: Easy and Standard anyone,
+## Hard Friendly, Veteran Trusted, Elite Honoured.
+const REP_RANK := [0, 0, 3, 4, 5]
+const REP_NAME := ["", "", "Friendly", "Trusted", "Honoured"]
+const REP_POINTS := [0.0, 0.0, 100.0, 300.0, 600.0]      # old division rep
+const REP_STANDING := [-100.0, -100.0, 15.0, 50.0, 80.0]   # AI faction standing
+
+## Highest job tier (0-4) the poster will hand you.
 func tier_unlocked(fac: String) -> int:
 	var rp = g.get("reputation")
-	if rp != null and rp.known(fac):
-		var rk: int = rp.rank(fac)
-		return 2 if rk >= 4 else (1 if rk >= 3 else 0)
-	if g.factions.is_ai(fac):
-		var st: float = g.factions.standing(fac)
-		return 2 if st >= 50.0 else (1 if st >= 15.0 else 0)
-	var r := float(g.S.rep.get(fac, 0.0))
-	return 2 if r >= 300.0 else (1 if r >= 100.0 else 0)
+	var t := TOP
+	while t > 1:
+		var ok := false
+		if rp != null and rp.known(fac):
+			ok = rp.rank(fac) >= int(REP_RANK[t])
+		elif g.factions.is_ai(fac):
+			ok = g.factions.standing(fac) >= float(REP_STANDING[t])
+		else:
+			ok = float(g.S.rep.get(fac, 0.0)) >= float(REP_POINTS[t])
+		if ok:
+			break
+		t -= 1
+	return t
 
 ## What the poster needs before it offers a tier, for locked offers.
 func tier_need(fac: String, tier: int) -> String:
-	if tier <= 0:
+	tier = clampi(tier, 0, TOP)
+	if tier <= 1:
 		return ""
 	var rp = g.get("reputation")
 	if rp != null and rp.known(fac):
 		var why := " (crime stat)" if rp.capped(fac) else ""
-		return "Needs %s rank%s" % ["Trusted" if tier >= 2 else "Friendly", why]
+		return "Needs %s rank%s" % [REP_NAME[tier], why]
 	if g.factions.is_ai(fac):
-		return "Needs %s standing" % ("Trusted" if tier >= 2 else "Friendly")
-	return "Needs %d rep" % (300 if tier >= 2 else 100)
+		return "Needs %s standing" % REP_NAME[tier]
+	return "Needs %d rep" % int(REP_POINTS[tier])
 
 ## Highest board tier open to you: reputation and the ships you own.
 func tier_open(fac: String) -> int:
@@ -122,19 +144,18 @@ func tier_open(fac: String) -> int:
 func lock_text(o: Dictionary) -> String:
 	if str(o.get("kind", "")) == "combat":
 		return g.ladder.lock_text(int(o.get("rung", 0)))
-	var tier := int(o.get("tier", 0))
+	var tier := clampi(int(o.get("tier", 0)), 0, TOP)
 	if tier > tier_unlocked(str(o.faction)):
 		return tier_need(str(o.faction), tier)
-	if g.pay.rank() < int(TIER_RANK[clampi(tier, 0, 2)]):
-		return "Needs a medium (M) hull or bigger" if tier >= 2 else "Needs a ship you bought"
-	return ""
+	return Tiers.ship_lock(tier, g.pay.rank())
 
 func locked(o: Dictionary) -> bool:
 	return lock_text(o) != ""
 
+## A new offer's tier: mostly your level (the ships you own), sometimes
+## easier, now and then one step up to aim for (tiers.gd).
 func roll_tier() -> int:
-	var r := randf()
-	return 2 if r < 0.14 else (1 if r < 0.44 else 0)
+	return Tiers.roll(g.pay.rank())
 
 func category(o: Dictionary) -> String:
 	match str(o.kind):
@@ -261,7 +282,9 @@ func prize_ore(wi: int, tier: int) -> int:
 func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 	var tier := int(o.tier)
 	var tm: float = TIER_MULT[tier]
-	var far := str(o.kind) == "jumpers" or tier >= 2
+	tier = clampi(tier, 0, TOP)
+	o.tier = tier
+	var far := str(o.kind) == "jumpers" or tier >= 3
 	var worlds := site_worlds(far)
 	var wi := int(worlds[randi() % worlds.size()])
 	var cur := int(g.S.current)
@@ -316,11 +339,11 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			reward.credits = g.pay.job_pay(tier, MINUTES.prospect * travel_mult(wi))
 			o.text = "Prospect a %s%s" % [str(g.discoveries.KINDS[pick[1].kind].name).to_lower(), (" at " + place(wi)) if wi != cur else ""]
 		"convoy":
-			var n := 2 + mini(tier, 2)
+			var n: int = CONVOY_SHIPS[tier]
 			o.n = n
-			o.need = [1, 2, 2][tier]
+			o.need = CONVOY_NEED[tier]
 			o.site = rim_pos(wi)
-			o.waves = 1 + tier
+			o.waves = CONVOY_WAVES[tier]
 			o.wave = 0
 			o.got = 0
 			o.spawned = false
@@ -330,7 +353,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 		"blockade":
 			o.site = rim_pos(wi)
 			o.foe = "vharr" if randf() < 0.5 else "rust"
-			o.cordon = 3 + 2 * tier
+			o.cordon = CORDON_SIZE[tier]
 			o.spawned = false
 			o.spotted = false
 			reward.credits = g.pay.tidy(g.pay.job_pay(tier, MINUTES.blockade * travel_mult(wi)) * BLOCKADE_RISK)
@@ -346,8 +369,8 @@ func maybe_blueprint(o: Dictionary, reward: Dictionary):
 	if gl == null or not gl.has_method("blueprint_pool"):
 		return
 	var tier := int(o.get("tier", 0))
-	if tier == 2 or (tier == 1 and randf() < 0.3):
-		var pool = gl.blueprint_pool(tier)
+	if tier >= 3 or (tier == 2 and randf() < 0.3):
+		var pool = gl.blueprint_pool(clampi(tier - 2, 0, 2))
 		if typeof(pool) == TYPE_ARRAY and not pool.is_empty():
 			reward.blueprint = str(pool[randi() % pool.size()])
 
@@ -779,7 +802,7 @@ func cordon(o: Dictionary) -> Array:
 func spawn_cordon(o: Dictionary):
 	var wi := int(o.planet)
 	var n := int(o.cordon)
-	var tier := clampi(int(o.get("tier", 0)), 0, 2)
+	var tier := clampi(int(o.get("tier", 0)), 0, TOP)
 	var face: float = (o.site as Vector2).angle() + PI    # the side facing the station
 	for k in range(n):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6

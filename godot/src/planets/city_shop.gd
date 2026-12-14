@@ -13,7 +13,7 @@ extends "res://src/stations/char_panels.gd".Base
 ## outpost's local makes, guns and ship weapons sold nowhere else
 ## (local_makes.gd).
 ##
-## v0.59: ship shop counters in capitals list the shop's whole catalogue
+## v0.62: ship shop counters in capitals list the shop's whole catalogue
 ## here (shop_items.gd catalogue(): the broad range), and the station
 ## exchanges' catalogue terminals open this panel with catalogue = true.
 
@@ -29,7 +29,7 @@ var tab := "maker"
 var on_bought: Callable
 var site := {}
 var workshop := false            # the outpost's local workshop counter
-var catalogue := false           # list the shop's whole catalogue (v0.59)
+var catalogue := false           # list the shop's whole catalogue (v0.62)
 
 func _init(game, r, z: String, s := {}, ws := false, cat := false):
 	zone = z

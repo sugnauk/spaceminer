@@ -1,7 +1,7 @@
 extends RefCounted
 ## Station accounts (v0.47): income from gameplay, not from waiting.
 ##
-## Colony taxes, belt royalties, unescorted trade-route sales and (v0.59)
+## Colony taxes, belt royalties, unescorted trade-route sales and (v0.62)
 ## assay lab fees and research colonies' patent licences no longer
 ## land in your wallet on their own. They pile up in the account of your
 ## station at that planet, and you collect in person: fly to the station (or

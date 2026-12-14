@@ -178,7 +178,7 @@ func test_content():
 	for i in range(g.db.res_count):
 		rar[g.db.rarity(i)] = true
 	ok(rar.size() == 6, "six rarity tiers in use")
-	ok(not d.has("TECH"), "the research tree is gone (v0.59)")
+	ok(not d.has("TECH"), "the research tree is gone (v0.62)")
 	for p in d.PLANS:
 		ok(p.has("unique") or (int(p.price) > 0 and str(p.sold) in ["", "capital", "rust", "concord", "traders", "vharr"]), "plan %s is sold somewhere at a price" % p.key)
 	for slot in d.EQUIPMENT:
@@ -2029,7 +2029,7 @@ func test_offline():
 
 # ------------------------------------------------------------ progression
 
-## v0.59: research is gone; gear and plans are shop stock, sold in some
+## v0.62: research is gone; gear and plans are shop stock, sold in some
 ## places only, and older saves carry their research over.
 func test_plans():
 	var pl = g.plans
@@ -2163,7 +2163,7 @@ func test_galaxy():
 	ok(w.done, "empty belt marked complete")
 	ok(g.travel(1), "travel to another planet")
 	ok(int(g.S.current) == 1, "current planet changed")
-	ok(g.progress.system_open(1), "the next home system needs no permit")
+	ok(g.progress.system_open(1), "the next home system is open from the start")
 	var gen: int = g.db.home_systems
 	ok(not g.progress.system_open(gen), "generated systems are not open from the start")
 	# environment hooks

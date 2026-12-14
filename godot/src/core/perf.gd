@@ -352,10 +352,7 @@ func _run():
 	await _wait(3.0)
 	_step("travel")
 	g.S.unlocked = maxi(int(g.S.unlocked), 3)
-	for k in g.S.get("permits", {}).keys():
-		g.S.permits[k] = true
-	if g.S.has("permits"):
-		g.S.permits[str(g.db.system_of(1))] = true
+	g.progress.open_system(g.db.system_of(1))
 	await _go(1)
 	await _wait(2.0)
 	_step("travel_back")

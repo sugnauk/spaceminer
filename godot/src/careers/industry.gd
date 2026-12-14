@@ -478,7 +478,7 @@ func step(dt: float):
 		for b in w.structures:
 			match b.key:
 				"lab":
-					# v0.59: assay fees wait in the station account (accounts.gd):
+					# v0.62: assay fees wait in the station account (accounts.gd):
 					# collected in person, capped, nothing while you're away
 					if not g.saver.running_offline:
 						var lr: float = float(g.db.struct_by_key.lab.get("cr", 6.0)) * ratio * (1.0 + g.fmod("lab"))

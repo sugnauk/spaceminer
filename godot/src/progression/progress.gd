@@ -1,6 +1,6 @@
 extends RefCounted
 ## Discoveries, rare cores and unique blueprints, ship mastery,
-## achievements, planetary clearance and system permits. (The opening
+## achievements, planetary clearance and which systems you have charted. (The opening
 ## tutorial is the guided start: src/progression/guided_start.gd.)
 
 var g
@@ -155,25 +155,21 @@ func check_achievements():
 	if g.db.system_of(int(g.S.current)) >= 1:
 		unlock_achievement("system2")
 
-# ------------------------------------------------------- clearance/permits
+# ------------------------------------------------------- charted systems
 
+## A system you have charted (been to, or opened from the start). Charting is
+## a record of where you have been, not a gate: there are no jump permits, and
+## any system on a known lane can be jumped to (universe.travel_lock).
 func system_open(si: int) -> bool:
-	return si == 0 or g.S.permits.get(str(si), false)
+	return si == 0 or g.S.open_systems.get(str(si), false)
 
-## Home cluster planets open one after another as rings are cleared; every
-## planet of a generated system opens with its jump permit.
+func open_system(si: int):
+	g.S.open_systems[str(si)] = true
+
+## Every planet of a charted system is open (and so is the whole home cluster
+## from the start).
 func planet_open(pi: int) -> bool:
-	var si: int = g.db.system_of(pi)
-	if not g.db.is_home(si):
-		return system_open(si)
-	# the whole home cluster is open from the start (rework); S.unlocked only
-	# tracks how far you have flown
-	return system_open(si)
-
-func buy_permit(si: int) -> bool:
-	if si < 0 or si >= g.db.systems.size():
-		return false
-	return g.galaxy.buy_permit(si)
+	return system_open(g.db.system_of(pi))
 
 ## Clearance that charts the next planet. Rings are large and take a long
 ## time to clear completely, so the campaign opens up well before that.
