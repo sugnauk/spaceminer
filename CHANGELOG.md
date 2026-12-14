@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.65.0 (2026-12-14)
+
+- The combat ladder's five rungs are now the five tiers: Drone sweep is Easy, up to the Warlord hunt at Elite.
+- Rescue calls have tiers. Harder calls drift further out, carry more survivors, have raiders circling them and pay more.
+- Mining plot contracts have tiers. Harder ones want bigger loads, pay more a unit and draw claim raiders once you start cutting.
+- The Contracts app shows the tier on ladder, rescue and mining work too.
+
 ## v0.64.0 (2026-12-14)
 
 - Area maps: the Wristlink's Map app has a new Area tab with the floor plan of wherever you are on foot. M opens it straight away when you're walking.

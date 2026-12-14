@@ -282,7 +282,7 @@ func job_reward_text(o: Dictionary, rep := false) -> String:
 
 func job_chip(o: Dictionary) -> Label:
 	var t := int(o.get("tier", 0))
-	var sub := ("RUNG %d" % (int(o.get("rung", 0)) + 1)) if str(o.kind) == "combat" else str(g.jobs.TIER_NAMES[t]).to_upper()
+	var sub := ("RUNG %d  %s" % [int(o.get("rung", 0)) + 1, str(g.jobs.TIER_NAMES[t]).to_upper()]) if str(o.kind) == "combat" else str(g.jobs.TIER_NAMES[t]).to_upper()
 	var l := ui.lbl(str(g.jobs.KIND_NAMES.get(str(o.kind), "Job")).to_upper() + "\n" + sub, 8, Color(g.jobs.TIER_COL[t]))
 	l.custom_minimum_size.x = 92
 	return l
@@ -336,7 +336,7 @@ func build_jobs():
 		ui.body.add_child(ui.wrap_lbl(hint, 8, ui.C_GOLD, 640))
 	for lr in g.ladder.board_rows():
 		var col: Color = ui.C_TEXT if lr.open else ui.C_DIM
-		var txt := "%d. %s  •  %s  •  about %s CR" % [int(lr.rung) + 1, str(lr.name), str(lr.progress), g.fmt(float(lr.pay))]
+		var txt := "%d. %s (%s)  •  %s  •  about %s CR" % [int(lr.rung) + 1, str(lr.name), str(g.jobs.TIER_NAMES[int(lr.get("tier", lr.rung))]), str(lr.progress), g.fmt(float(lr.pay))]
 		if not lr.open:
 			txt += "  •  " + str(lr.lock)
 		ui.body.add_child(ui.lbl(txt, 8, col))

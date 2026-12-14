@@ -38,7 +38,11 @@ const RUNGS := [
 ]
 const WARLORDS := ["Brann Ironjaw", "Mother Kessel", "Oru the Red", "Vexa Hallow", "Captain Dross"]
 const TRAVEL_CAP := 1.6          # ladder pay rises with travel, but only so far
-const TIER_SHOWN := [0, 0, 1, 1, 2]   # board chip colour (Standard/Priority/Elite)
+## v0.60: the five rungs are the five mission tiers (tiers.gd), Easy to
+## Elite. The rungs keep their own ship gates and pay, tuned as the
+## combat-first start (EXPECT says what each wants).
+const TIER_SHOWN := [0, 1, 2, 3, 4]
+const EXPECT := ["The starter ship", "The starter ship", "A ship you bought", "A medium (M) hull", "A large (L) hull"]
 
 func _init(game):
 	g = game
@@ -198,7 +202,7 @@ func board_rows() -> Array:
 		var rd: Dictionary = RUNGS[r]
 		var lk := lock_text(r)
 		var prog := ("%d/%d done" % [mini(done(r), int(rd.need)), int(rd.need)]) if int(rd.need) > 0 else ("%d done" % done(r))
-		out.append({"rung": r, "name": str(rd.name), "open": lk == "", "lock": lk, "progress": prog,
+		out.append({"rung": r, "name": str(rd.name), "tier": int(TIER_SHOWN[r]), "open": lk == "", "lock": lk, "progress": prog,
 			"pay": rung_pay(pay_tier(r), float(rd.minutes))})
 	return out
 

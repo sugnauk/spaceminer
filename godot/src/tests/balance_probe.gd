@@ -302,12 +302,16 @@ func career_rates(rank: int) -> Dictionary:
 				bsum += float(o.pay)
 				bmin += (g.merc.ESCORT_MIN if str(o.kind) == "escort" else g.merc.BOUNTY_MIN) * (1.0 + 0.05 * minf(10.0, g.db.rank(int(o.wi)))) * (1.0 + 0.08 * at)
 	out.bounty = bsum / maxf(0.1, bmin)
-	var rs: Array = g.roles.offers(int(g.S.current))
+	# (v0.60: rescue calls at your own tier too)
 	var rsum := 0.0
 	var rmin := 0.0
-	for o in rs:
-		rsum += float(o.pay)
-		rmin += (g.roles.RESCUE_MIN + g.roles.RESCUE_PER * int(o.n)) * (1.0 + 0.04 * minf(10.0, g.db.rank(int(o.wi))))
+	for k in range(10):
+		g.roles.st().offers.erase(str(int(g.S.current)))
+		for o in g.roles.offers(int(g.S.current)):
+			if int(o.get("tier", at)) != at:
+				continue
+			rsum += float(o.pay)
+			rmin += (g.roles.RESCUE_MIN + g.roles.RESCUE_PER * int(o.n)) * (1.0 + 0.1 * at) * (1.0 + 0.04 * minf(10.0, g.db.rank(int(o.wi))))
 	out.rescue = rsum / maxf(0.1, rmin)
 	var M = g.merchant
 	var hsum := 0.0

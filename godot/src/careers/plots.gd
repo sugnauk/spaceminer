@@ -35,6 +35,12 @@ const CINDRITE_SHARE := 0.25
 const CINDRITE_CHANCE := {"core": 0.0, "frontier": 0.08, "outer": 0.2}
 const ILLEGAL_COOL := 120.0
 const CONTRACTS := 3
+## v0.60 difficulty tiers (tiers.gd, 0 Easy .. 4 Elite): harder contracts
+## want bigger loads, pay more a unit, and from Standard up raiders come for
+## the plot once you start cutting it. Locked by the ship you fly.
+const Tiers := preload("res://src/careers/tiers.gd")
+const PLOT_N := [Vector2i(40, 70), Vector2i(70, 110), Vector2i(110, 160), Vector2i(160, 230), Vector2i(230, 320)]
+const PLOT_RAIDERS := [[], ["fighter"], ["fighter", "gunship"], ["gunship", "corvette", "fighter"], ["corvette", "frigate", "gunship", "fighter"]]
 
 var rng := RandomNumberGenerator.new()
 var last_cargo := -1
@@ -147,11 +153,14 @@ func offers(wi: int) -> Array:
 			var k := rng.randi_range(0, g.claims.SECTORS - 1)
 			if g.claims.owned(wi, k):
 				continue
-			var n := rng.randi_range(40, 120)
+			var tier: int = Tiers.roll(g.pay.flying_rank(), rng.randf())
+			var nn: Vector2i = PLOT_N[tier]
+			var n := rng.randi_range(nn.x, nn.y)
 			var gr := grade(wi, k)
 			var id := int(st().next_id)
 			st().next_id = id + 1
-			list.append({"id": id, "wi": wi, "k": k, "n": n, "pay": roundf((n * 22.0 + 600.0) * (1.0 + 0.2 * g.db.rank(wi)) * (1.3 if gr == "D" else 1.0) / 10.0) * 10.0})
+			list.append({"id": id, "wi": wi, "k": k, "n": n, "tier": tier,
+				"pay": roundf((n * 22.0 + 600.0) * (1.0 + 0.2 * g.db.rank(wi)) * (1.3 if gr == "D" else 1.0) * (1.0 + 0.15 * tier) / 10.0) * 10.0})
 		o[str(wi)] = list
 	return o[str(wi)]
 
@@ -159,6 +168,10 @@ func accept(id: int) -> bool:
 	var wi := int(g.S.current)
 	for o in offers(wi):
 		if int(o.id) == id:
+			var why := lock_text(o)
+			if why != "":
+				g.notify(why, Color("#ff8a4a"))
+				return false
 			offers(wi).erase(o)
 			var j: Dictionary = o.duplicate()
 			j.got = 0
@@ -169,6 +182,28 @@ func accept(id: int) -> bool:
 	return false
 
 # ------------------------------------------------------------------- step
+
+## A contract's tier, 0-4 (old saves: Easy).
+func tier_of(j: Dictionary) -> int:
+	return Tiers.clamp_idx(int(j.get("tier", 0)))
+
+## Why you can't take this contract yet ("" when you can).
+func lock_text(j: Dictionary) -> String:
+	return Tiers.ship_lock(tier_of(j), g.pay.flying_rank())
+
+## Claim raiders come for a contract plot the first time you cut it.
+func spawn_raiders(j: Dictionary):
+	j.raided = true
+	var cls: Array = PLOT_RAIDERS[tier_of(j)]
+	if cls.is_empty() or int(j.wi) != int(g.S.current):
+		return
+	var a := randf() * TAU
+	for i in range(cls.size()):
+		var p: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(a + i * 0.5) * 600.0
+		var o: Dictionary = g.combat.spawn(int(j.wi), "rust", str(cls[i]), p)
+		o.aggro = true
+		o.home = p
+	g.combat.alert("Claim raiders inbound: defend your contract plot", Color("#ff6a5a"))
 
 func _mined(wi: int, k: int, n: int):
 	st().mined = int(st().mined) + n
@@ -193,6 +228,8 @@ func _mined(wi: int, k: int, n: int):
 	# contract progress
 	var j := contract_on(wi, k)
 	if not j.is_empty():
+		if tier_of(j) > 0 and not j.get("raided", false):
+			spawn_raiders(j)
 		j.got = int(j.got) + n
 		if int(j.got) >= int(j.n):
 			g.earn(float(j.pay))
