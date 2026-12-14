@@ -4922,24 +4922,6 @@
    "desc": "+35% cargo for every transport vehicle."
   },
   {
-   "key": "megastructures",
-   "kind": "charter",
-   "zone": "modules",
-   "sold": "capital",
-   "price": 75000,
-   "name": "Megastructure charter",
-   "desc": "Licenses the orbital shipyard, grand refinery complex and industrial ring projects."
-  },
-  {
-   "key": "gate",
-   "kind": "charter",
-   "zone": "modules",
-   "sold": "traders",
-   "price": 200000,
-   "name": "Gate charter",
-   "desc": "Licenses the interplanetary logistics gate."
-  },
-  {
    "key": "graviton",
    "kind": "schematic",
    "unique": "graviton",
@@ -5005,7 +4987,6 @@
    "key": "orbital_shipyard",
    "name": "Orbital shipyard",
    "desc": "Hull prices -25% and capital vehicles -20%.",
-   "plan": "megastructures",
    "stages": [
     {
      "name": "Keel frame",
@@ -5049,7 +5030,6 @@
    "key": "refinery_complex",
    "name": "Grand refinery complex",
    "desc": "Every refinery and plant runs twice as fast.",
-   "plan": "megastructures",
    "stages": [
     {
      "name": "Smelter foundations",
@@ -5084,7 +5064,6 @@
    "key": "logistics_gate",
    "name": "Interplanetary logistics gate",
    "desc": "Fleet relocation is instant and every planet's vehicles move 15% faster.",
-   "plan": "gate",
    "stages": [
     {
      "name": "Anchor ring",
@@ -5128,7 +5107,6 @@
    "key": "industrial_ring",
    "name": "Planetary industrial ring",
    "desc": "A ring around the planet: royalties from it x3 and +25% sale prices there.",
-   "plan": "megastructures",
    "stages": [
     {
      "name": "Ring segments",
@@ -5928,16 +5906,6 @@
    "key": "formation",
    "name": "Giant slayer",
    "desc": "Break a unique asteroid formation."
-  },
-  {
-   "key": "mega_stage",
-   "name": "Ground breaking",
-   "desc": "Complete a megastructure stage."
-  },
-  {
-   "key": "mega",
-   "name": "Wonder of industry",
-   "desc": "Complete a megastructure."
   },
   {
    "key": "contracts10",

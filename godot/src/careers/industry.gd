@@ -39,12 +39,6 @@ func refresh_needed():
 				for r2 in available_recipes(b.key):
 					for k in r2.inp:
 						needed[int(k)] = true
-	for key in g.S.mega:
-		var m: Dictionary = g.S.mega[key]
-		var def: Dictionary = g.db.mega_by_key[key]
-		if int(m.stage) < def.stages.size():
-			for k in def.stages[int(m.stage)].mats:
-				needed[int(k)] = true
 	for c in g.S.contracts.active:
 		if int(c.get("res", -1)) >= 0:
 			needed[int(c.res)] = true
@@ -544,55 +538,3 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 		f.processed = float(f.processed) + 1.0
 		if wi == int(g.S.current):
 			g.fx_spark(b.p, Color("#ffd27a"), 400.0)
-
-# ---------------------------------------------------------- megastructures
-
-func mega_state(key: String) -> Dictionary:
-	return g.S.mega.get(key, {})
-
-func mega_start(key: String, wi: int) -> bool:
-	var def: Dictionary = g.db.mega_by_key[key]
-	if g.S.mega.has(key) or not g.has_plan(def.plan):
-		return false
-	g.S.mega[key] = {"planet": wi, "stage": 0, "progress": 0.0, "funded": false}
-	g.notify("Megastructure site surveyed: " + def.name, Color("#ffd27a"))
-	refresh_needed()
-	return true
-
-func mega_fund(key: String) -> bool:
-	var m: Dictionary = g.S.mega.get(key, {})
-	if m.is_empty() or m.funded:
-		return false
-	var def: Dictionary = g.db.mega_by_key[key]
-	if int(m.stage) >= def.stages.size():
-		return false
-	var s: Dictionary = def.stages[int(m.stage)]
-	if not pay(float(s.credits), s.mats):
-		return false
-	m.funded = true
-	m.progress = 0.0
-	g.audio.play("build", Vector2.ZERO)
-	return true
-
-func mega_step(dt: float):
-	for key in g.S.mega:
-		var m: Dictionary = g.S.mega[key]
-		var def: Dictionary = g.db.mega_by_key[key]
-		if not m.funded or int(m.stage) >= def.stages.size():
-			continue
-		var s: Dictionary = def.stages[int(m.stage)]
-		m.progress = float(m.progress) + dt / float(s.time)
-		if float(m.progress) >= 1.0:
-			m.funded = false
-			m.progress = 0.0
-			m.stage = int(m.stage) + 1
-			g.progress.unlock_achievement("mega_stage")
-			if g.goals:
-				g.goals.add_xp(float(s.credits) / 40.0 + 200.0)
-			if int(m.stage) >= def.stages.size():
-				g.notify(def.name + " complete!", Color("#ffd27a"))
-				g.progress.unlock_achievement("mega")
-				g.audio.play("clear", Vector2.ZERO)
-			else:
-				g.notify(def.name + ": " + s.name + " finished", Color("#ffd27a"))
-			g.ship.compute()

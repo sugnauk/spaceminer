@@ -143,10 +143,8 @@ func _draw_orbit():
 			orbit.draw_rect(Rect2(q - Vector2(3, 3), Vector2(6, 2)), Color("#d6e6ee"))
 			if (k + int(g.time * 2)) % 6 == 0:
 				orbit.draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), Color("#ffe08a"))
-	var ring: Dictionary = g.S.mega.get("industrial_ring", {})
-	if not ring.is_empty() and int(ring.planet) == wi:
-		var stages: int = g.db.mega_by_key["industrial_ring"].stages.size()
-		var frac := float(ring.stage) / stages
+	if g.colonies.crowned(wi, "industrial_ring"):
+		var frac := 1.0
 		var segs := 64
 		var rr2 := radius * 1.28
 		for k in range(int(segs * frac)):

@@ -1,6 +1,6 @@
 extends RefCounted
-## Corporation goals and progression: the "next goal" chain (megastructure
-## stages, contracts and craft orders), crafting plans that
+## Corporation goals and progression: the "next goal" chain (your stations,
+## contracts and craft orders), crafting plans that
 ## expand a goal into its full recipe tree, "Make it" production orders that
 ## steer Auto plants and ore policy behind the goal, and the corporation level
 ## (XP from almost everything, with a reward at every level).
@@ -224,10 +224,6 @@ func candidates() -> Array:
 	var ship := next_warship(wi)
 	if ship != "":
 		out.append("ship:%s:%d" % [ship, wi])
-	for key in g.S.mega:
-		var m: Dictionary = g.S.mega[key]
-		if not m.funded and int(m.stage) < g.db.mega_by_key[key].stages.size():
-			out.append("mega:" + str(key))
 	for o in g.S.contracts.active:
 		if int(o.get("res", -1)) >= 0 and str(o.get("kind", "")) == "rare":
 			out.append("contract:" + str(o.id))
@@ -260,15 +256,6 @@ func next_warship(wi: int) -> String:
 func goal_def(key: String) -> Dictionary:
 	var p := key.split(":")
 	match p[0]:
-		"mega":
-			var key2 := p[1]
-			var m: Dictionary = g.S.mega.get(key2, {})
-			var def: Dictionary = g.db.mega_by_key.get(key2, {})
-			if m.is_empty() or m.funded or int(m.stage) >= def.stages.size():
-				return {}
-			var s: Dictionary = def.stages[int(m.stage)]
-			return {"key": key, "title": str(def.name) + ": " + str(s.name), "sub": "megastructure stage %d of %d" % [int(m.stage) + 1, def.stages.size()],
-				"mats": s.mats, "credits": float(s.credits), "xp": 200.0 + float(s.credits) / 60.0, "done_text": "Stage supplied"}
 		"contract":
 			for o in g.S.contracts.active:
 				if str(o.id) == p[1]:
@@ -506,8 +493,6 @@ func complete(key: String) -> bool:
 	var parts := key.split(":")
 	var ok := false
 	match parts[0]:
-		"mega":
-			ok = g.industry.mega_fund(parts[1])
 		"contract":
 			for o in g.S.contracts.active.duplicate():
 				if str(o.id) == parts[1]:
@@ -531,7 +516,7 @@ func complete(key: String) -> bool:
 		c.run = false
 	cache = {}
 	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "+%d XP" % int(def.xp), Color("#7be07b"), "")
-	if parts[0] in ["craft", "mega", "ship"]:
+	if parts[0] in ["craft", "ship"]:
 		add_xp(float(def.xp))     # contracts pay XP in their own hooks
 	refresh()
 	return true

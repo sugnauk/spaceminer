@@ -93,27 +93,11 @@ func build_industry():
 		sg.add_child(cell)
 	ui.body.add_child(sg)
 	ui.body.add_child(ui.header("Megastructures"))
+	ui.body.add_child(ui.wrap_lbl("Megastructures crown your Great stations: raise a station to a Great station and it is crowned with its speciality's megastructure, which brings that effect. Corp > Stations shows which.", 8, ui.C_DIM, 700))
 	for m in g.db.data.MEGA:
-		var stt: Dictionary = g.industry.mega_state(m.key)
-		var ok2: bool = g.has_plan(m.plan)
-		var line := ui.vbox([ui.lbl(m.name, 16, ui.C_GOLD if ok2 else ui.C_DIM), ui.lbl(m.desc, 8, ui.C_DIM)])
-		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var right := VBoxContainer.new()
-		if stt.is_empty():
-			right.add_child(ui.btn("Survey site at " + g.db.planets[wi].name, func(): g.industry.mega_start(m.key, wi), not ok2, "Needs the " + str(g.plans.def(m.plan).name) + " (" + g.plans.where_text(str(g.plans.def(m.plan).get("sold", ""))) + ")", 8))
-		elif int(stt.stage) >= m.stages.size():
-			right.add_child(ui.lbl("COMPLETE at " + g.db.planets[int(stt.planet)].name, 8, Color("#7be07b")))
-		else:
-			var s: Dictionary = m.stages[int(stt.stage)]
-			right.add_child(ui.lbl("Stage " + str(int(stt.stage) + 1) + "/" + str(m.stages.size()) + ": " + s.name + " (" + g.db.planets[int(stt.planet)].name + ")", 8))
-			if stt.funded:
-				var pb3 := ui.bar(180, 6, ui.C_GOLD)
-				ui.add_live(pb3, func(): return float(stt.progress))
-				right.add_child(pb3)
-			else:
-				right.add_child(ui.lbl(g.fmt(float(s.credits)) + " CR + " + g.db.mats_text(s.mats), 8, ui.C_DIM))
-				right.add_child(ui.btn("Supply stage", func(): g.industry.mega_fund(m.key), not g.industry.can_pay(float(s.credits), s.mats), g.industry.missing_text(float(s.credits), s.mats), 8))
-		ui.body.add_child(ui.hbox([line, right]))
+		var at: int = g.colonies.mega_station(str(m.key))
+		var where := ("Crowning your station at " + str(g.db.planets[at].name)) if at >= 0 else "Not built"
+		ui.body.add_child(ui.hbox([ui.lbl(str(m.name), 8, ui.C_GOLD if at >= 0 else ui.C_DIM), ui.lbl(str(m.desc), 8, ui.C_DIM), ui.lbl(where, 8, Color("#7be07b") if at >= 0 else ui.C_DIM)]))
 
 ## Factions window (stage 4 pages live in ui_diplomacy.gd).
 
@@ -152,7 +136,7 @@ func check_btn(text: String, on: bool, cb: Callable) -> Button:
 ## shop counters (src/stations/shop_items.gd), or here when the current
 ## system sells them.
 
-const PLAN_KINDS := [["schematic", "BLUEPRINTS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"], ["charter", "CHARTERS  •  megastructure licences"]]
+const PLAN_KINDS := [["schematic", "BLUEPRINTS  •  factory recipes and bench gear"], ["retrofit", "RETROFITS  •  lasting bonuses"]]
 const ZONE_SHOP := {"modules": "Habitat Works", "gear": "Rustbanner Works", "systems": "Rustbanner Systems", "outfit": "Outfitter", "outfit2": "Outfitter Mining", "fleet": "Drone Fleets"}
 
 func build_plans():

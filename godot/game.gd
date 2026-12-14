@@ -675,11 +675,6 @@ func _ready():
 		if args[i] == "--foot-bot":
 			# dev: a bot plays the on-foot scene and reports (src/onfoot/foot_bot.gd)
 			add_child(preload("res://src/onfoot/foot_bot.gd").new(self))
-		if args[i] == "--megas":
-			# dev: every megastructure on this planet, part-built, for renders
-			var st := {"orbital_shipyard": [4, 0.0], "refinery_complex": [2, 0.6], "logistics_gate": [1, 0.5], "industrial_ring": [1, 0.4]}
-			for k in st:
-				S.mega[k] = {"planet": int(S.current), "stage": st[k][0], "progress": st[k][1], "funded": st[k][1] > 0.0}
 		if args[i] == "--at" and i + 1 < args.size():
 			# dev: park beside the first structure of a kind (e.g. --at depot, --at hub)
 			if args[i + 1] == "space":
@@ -1038,11 +1033,8 @@ func fmod(k: String) -> float:
 	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
-	# v0.71: a Great station crowned with this megastructure counts too
-	if colonies != null and colonies.mega_station(k) >= 0:
-		return true
-	var m: Dictionary = S.mega.get(k, {})
-	return not m.is_empty() and int(m.stage) >= db.mega_by_key[k].stages.size()
+	# v0.75: megastructures only come as the crown of a Great station
+	return colonies != null and colonies.mega_station(k) >= 0
 
 func sector_of(p: Vector2) -> int:
 	return int(fposmod(p.angle(), TAU) / TAU * 8)
@@ -1076,8 +1068,7 @@ func royalty_of(i: int) -> float:
 	if not S.worlds[i].done:
 		return 0.0
 	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
-	var ring: Dictionary = S.mega.get("industrial_ring", {})
-	if (not ring.is_empty() and int(ring.planet) == i and mega_done("industrial_ring")) or colonies.crowned(i, "industrial_ring"):
+	if colonies.crowned(i, "industrial_ring"):
 		r *= 3.0
 	return r
 
@@ -1374,7 +1365,6 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	# aggregate economies, and faction strategy (galaxy_sim.gd)
 	gsim.step(dt)
 	industry.step(dt)
-	industry.mega_step(dt)
 	economy.step(dt)
 	diplomacy.step(dt)
 	trade.step(dt)

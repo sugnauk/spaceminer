@@ -204,7 +204,7 @@ func test_content():
 	for c in d.CRAFT:
 		ok(not c.has("research") and (not c.has("plan") or g.plans.by_key.has(str(c.plan))), "craft %s schematic exists" % c.key)
 	for m in d.MEGA:
-		ok(g.plans.by_key.has(str(m.plan)), "megastructure %s has a charter" % m.key)
+		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.75)" % m.key)
 	# legacy indices stay stable for old saves
 	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
 

@@ -264,7 +264,8 @@ STRUCTURES = [
 
 # Plans (v0.66, replaces the research tree): one-time purchases sold in
 # shops. A schematic unlocks factory recipes or crafting gear, a retrofit is a
-# lasting bonus, a charter licenses megastructure projects. zone: the shop
+# lasting bonus. (v0.75: charters are gone; megastructures crown your Great
+# stations instead.) zone: the shop
 # that sells it (src/stations/shop_items.gd ZONES); sold: where (see SOLD_AT
 # below); unique: a field blueprint that grants the plan instead (never
 # sold). Keys keep the old technology keys so older saves carry over.
@@ -295,9 +296,6 @@ PLANS = [
  dict(key="logistics1", kind="retrofit", zone="fleet", sold="", price=2500, name="Transfer protocols", desc="Collectors hand their ore to nearby transports instead of flying home."),
  dict(key="carrier", kind="retrofit", zone="fleet", sold="capital", price=15000, name="Carrier doctrine", desc="Drone carriers launch four drones instead of two."),
  dict(key="bulk", kind="retrofit", zone="fleet", sold="traders", price=12000, name="Bulk freight racks", desc="+35% cargo for every transport vehicle."),
- # --- charters: megastructure licences
- dict(key="megastructures", kind="charter", zone="modules", sold="capital", price=75000, name="Megastructure charter", desc="Licenses the orbital shipyard, grand refinery complex and industrial ring projects."),
- dict(key="gate", kind="charter", zone="modules", sold="traders", price=200000, name="Gate charter", desc="Licenses the interplanetary logistics gate."),
  # --- found in the field only: a unique blueprint grants these
  dict(key="graviton", kind="schematic", unique="graviton", name="Graviton disruptor blueprints", desc="Craft the Graviton disruptor: ignores hardness and drags ore inward."),
  dict(key="seed_swarm", kind="retrofit", unique="seed", name="Seed swarm protocol", desc="Drone factories assemble a free mining drone every 90 s (up to 12 per planet)."),
@@ -327,22 +325,25 @@ UNIQUE_BLUEPRINTS = [
  dict(key="chrono", name="Chronite resonance lattice", min_planet=10),
 ]
 
+# Megastructures (v0.75): no longer built on their own. A Great station is
+# crowned with its speciality's megastructure (colonies.gd MEGA_OF), which
+# brings the effect; the stages only set how the voxel model is drawn.
 MEGA = [
- dict(key="orbital_shipyard", name="Orbital shipyard", desc="Hull prices -25% and capital vehicles -20%.", plan="megastructures", stages=[
+ dict(key="orbital_shipyard", name="Orbital shipyard", desc="Hull prices -25% and capital vehicles -20%.", stages=[
   dict(name="Keel frame", credits=40000, mats=m(Steel=40, Hull_plating=10), time=60),
   dict(name="Dry docks", credits=60000, mats=m(Machinery=20, Hull_plating=20), time=90),
   dict(name="Gantry cranes", credits=80000, mats=m(Advanced_components=8, Electronics=20), time=120),
   dict(name="Commissioning", credits=120000, mats=m(Quantum_core=2, Superconductor=10), time=150)]),
- dict(key="refinery_complex", name="Grand refinery complex", desc="Every refinery and plant runs twice as fast.", plan="megastructures", stages=[
+ dict(key="refinery_complex", name="Grand refinery complex", desc="Every refinery and plant runs twice as fast.", stages=[
   dict(name="Smelter foundations", credits=50000, mats=m(Steel=50, Refined_iron=80), time=60),
   dict(name="Furnace array", credits=70000, mats=m(Machinery=24, Coolant=60), time=90),
   dict(name="Process towers", credits=100000, mats=m(Superconductor=8, Electronics=24), time=120)]),
- dict(key="logistics_gate", name="Interplanetary logistics gate", desc="Fleet relocation is instant and every planet's vehicles move 15% faster.", plan="gate", stages=[
+ dict(key="logistics_gate", name="Interplanetary logistics gate", desc="Fleet relocation is instant and every planet's vehicles move 15% faster.", stages=[
   dict(name="Anchor ring", credits=90000, mats=m(Hull_plating=40, Steel=80), time=90),
   dict(name="Field coils", credits=140000, mats=m(Superconductor=20, Fuel_cells=60), time=120),
   dict(name="Gate lattice", credits=200000, mats=m(Exotic_alloy=6, Quantum_core=4), time=180),
   dict(name="Ignition", credits=260000, mats=m(Quantum_core=6, Dark_matter=6), time=200)]),
- dict(key="industrial_ring", name="Planetary industrial ring", desc="A ring around the planet: royalties from it x3 and +25% sale prices there.", plan="megastructures", stages=[
+ dict(key="industrial_ring", name="Planetary industrial ring", desc="A ring around the planet: royalties from it x3 and +25% sale prices there.", stages=[
   dict(name="Ring segments", credits=120000, mats=m(Steel=120, Hull_plating=40), time=120),
   dict(name="Habitat modules", credits=160000, mats=m(Machinery=40, Electronics=40), time=150),
   dict(name="Mass drivers", credits=220000, mats=m(Advanced_components=20, Superconductor=16), time=180),
@@ -452,8 +453,6 @@ ACHIEVEMENTS = [
  dict(key="million", name="Millionaire", desc="Earn 1,000,000 credits in total."),
  dict(key="billion", name="Conglomerate", desc="Earn 1,000,000,000 credits in total."),
  dict(key="formation", name="Giant slayer", desc="Break a unique asteroid formation."),
- dict(key="mega_stage", name="Ground breaking", desc="Complete a megastructure stage."),
- dict(key="mega", name="Wonder of industry", desc="Complete a megastructure."),
  dict(key="contracts10", name="Reliable partner", desc="Complete 10 contracts."),
  dict(key="mastery", name="One with the ship", desc="Reach mastery 5 with a hull."),
  dict(key="tier5", name="Exotic engineering", desc="Own a tier 5 hull."),

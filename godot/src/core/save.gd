@@ -529,7 +529,6 @@ func _offline(elapsed: float) -> Dictionary:
 	for s in range(steps):
 		g.industry.step(dt)
 		g.economy.step(dt)
-		g.industry.mega_step(dt)
 	g.diplomacy.step(t)
 	g.progress.check_planets()
 	g.progress.check_contracts()

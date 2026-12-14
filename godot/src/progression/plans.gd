@@ -3,8 +3,8 @@ extends RefCounted
 ## shops. Reached as g.plans.
 ##
 ## A plan (content.json PLANS) is a one-time purchase: a schematic unlocks
-## factory recipes or crafting gear, a retrofit is a lasting bonus, a charter
-## licenses megastructure projects. Each is sold by one shop (zone) in some
+## factory recipes or crafting gear, a retrofit is a lasting bonus (v0.75: the
+## megastructure charters are gone). Each is sold by one shop (zone) in some
 ## places (sold); a few are never sold and come only from the unique
 ## blueprints found in rare cores.
 ##

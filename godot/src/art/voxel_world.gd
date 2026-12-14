@@ -620,19 +620,11 @@ func has_megas() -> bool:
 ## [key, position, built fraction, finished stages, stage count] for this planet.
 func megas(wi: int) -> Array:
 	var out: Array = []
-	for key in g.S.mega:
-		var m: Dictionary = g.S.mega[key]
-		if int(m.planet) != wi or not MEGA_POS.has(key):
-			continue
-		var stages: int = g.db.mega_by_key[key].stages.size()
-		var done := int(m.stage)
-		var frac := (done + float(m.progress) if m.funded else float(done)) / stages
-		out.append([key, MEGA_POS[key], frac, done, stages])
 	# v0.71: a Great station is crowned with its speciality's megastructure
 	var co = g.get("colonies")
 	if co != null and co.stage(wi) >= 2:
 		var mk := str(co.MEGA_OF.get(co.template(wi), ""))
-		if MEGA_POS.has(mk) and g.db.mega_by_key.has(mk) and not out.any(func(x): return x[0] == mk):
+		if MEGA_POS.has(mk) and g.db.mega_by_key.has(mk):
 			var n: int = g.db.mega_by_key[mk].stages.size()
 			out.append([mk, MEGA_POS[mk], 1.0, n, n])
 	return out
