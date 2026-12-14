@@ -178,7 +178,7 @@ func build_shipyard():
 	var price_t: String = ("Owned" if owned2 else "Price " + g.fmt(g.hull_cost(sel)) + " CR") + "  •  Insurance " + ("covered" if ins and owned2 else g.fmt(fee) + " CR (one-off)")
 	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
 	var acts := HBoxContainer.new()
-	if not owned2 and not g.purchases.hull_sold_here():
+	if not owned2 and not g.purchases.hull_sold_here(sel):
 		mid.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ".", 8, ui.C_CYAN, 320))
 	elif sel != int(g.S.hull_id):
 		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(g.hull_cost(sel)) + " CR"

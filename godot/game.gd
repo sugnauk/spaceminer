@@ -1527,6 +1527,11 @@ func sales_hall_enter() -> bool:
 	# instead of at every start-up
 	return load("res://src/stations/sales_hall.gd").enter(self)
 
+## v0.77: walk from a capital city's showroom into the Sales Hall; its lift
+## brings you back to the showroom.
+func sales_hall_enter_city(site_key: String, pad: int) -> bool:
+	return load("res://src/stations/sales_hall.gd").enter(self, {"from_city": {"site_key": site_key, "pad": pad}})
+
 func relocate_cost(wi: int) -> float:
 	return purchases.relocate_cost(wi)
 

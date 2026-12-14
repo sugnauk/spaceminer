@@ -168,6 +168,9 @@ static func enter(game, o := {}) -> bool:
 		sc.register_mode("sales_hall", {"scene": SCENE, "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 	var od := {"label": "SHIP SALES HALL", "sub": "Every hull from all six makers", "wi": int(game.S.current)}
 	od.merge(o, true)
+	# v0.77: from a capital city's showroom the hall replaces the city scene
+	if sc.in_mode() and sc.has_method("switch"):
+		return sc.switch("sales_hall", od)
 	return sc.enter("sales_hall", od)
 
 func setup(game, o := {}):
@@ -1100,6 +1103,13 @@ func leave():
 		return
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode() and sc.mode == "sales_hall":
+		var fc: Dictionary = opts.get("from_city", {})
+		if not fc.is_empty() and g.get("sites") != null:
+			# v0.77: back out through the doors into the city's showroom
+			var s: Dictionary = g.sites.site(str(fc.site_key))
+			g.sites.ensure_mode()
+			leaving = sc.switch("surface", {"label": str(s.get("name", "")).to_upper(), "sub": g.sites.body_name(s), "site_key": str(fc.site_key), "pad": int(fc.get("pad", 0)), "spot": "showroom"})
+			return
 		leaving = sc.exit({"exit_label": "SHIP SALES HALL", "exit_sub": "Back to your ship"})
 
 # ----------------------------------------------------------------- draw

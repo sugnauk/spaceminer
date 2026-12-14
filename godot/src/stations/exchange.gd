@@ -649,8 +649,9 @@ func build_lobby(f: int):
 	# big screen on the back wall
 	build_lounge(f)
 
-## Ships are sold in capital cities only (audit v0.71): station exchanges
-## no longer open onto the sales hall.
+## Ships are sold in capital cities (audit v0.71): station exchanges no
+## longer open onto the Sales Hall, which you walk into from a capital
+## city's showroom (v0.77).
 func has_hall() -> bool:
 	return false
 

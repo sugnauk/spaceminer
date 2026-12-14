@@ -748,12 +748,18 @@ func use_ship():
 		return
 	leave()
 
+func site_key_now() -> String:
+	return str(opts.get("site_key", site.get("key", "")))
+
 ## Shops and desks. Each is the matching Wristlink page or a counter action.
 func use_kiosk(k: Dictionary):
 	var wi: int = g.sites.planet_of(site)
 	match str(k.kind):
 		"sf_shop", "sf_showroom", "sf_workshop":
 			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop")
+		"sf_hall":
+			# v0.77: the walkable Sales Hall is part of the capital city
+			leaving = g.sales_hall_enter_city(site_key_now(), int(ship_pad.n))
 		"sf_contracts":
 			g.ui.open("c_onfoot")
 		"sf_fab":
