@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.79.1 (2026-12-14)
+
+- The 19 original achievements now sit in the matching categories (Mining, Trade & hauling, Crafting & home, Travel, Ships) with bronze, silver or gold tiers, instead of a catch-all Corporation group. Their XP now follows their tier.
+
 ## v0.79.0 (2026-12-14)
 
 - Corp > Military is gone. Your warships now sit at the foot of Corp > Fleet, with one order per planet: Guard station (hunt anything hostile there, raiders on your vehicles first) or Escort me (fly with you while you're at that planet).
