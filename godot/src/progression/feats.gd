@@ -18,10 +18,10 @@ extends RefCounted
 const TIER_XP := {"bronze": 60.0, "silver": 150.0, "gold": 400.0}
 const TIER_COL := {"bronze": Color("#d08a4a"), "silver": Color("#c9d6e3"), "gold": Color("#ffcf4a")}
 const TIER_NAMES := {"bronze": "Bronze", "silver": "Silver", "gold": "Gold"}
-## Category for the achievements from before v0.27 (they have none).
+## Fallback category (since v0.79 every achievement names its own).
 const OLD_CAT := "Corporation"
 const CAT_ORDER := ["Combat", "Bounties & law", "Mining", "Trade & hauling", "Salvage & exploration", "Underworld",
-	"Crew & rescue", "Crafting & home", "Reputation", "Travel", "Ships", OLD_CAT]
+	"Crew & rescue", "Crafting & home", "Reputation", "Travel", "Ships", OLD_CAT]   # OLD_CAT: unused fallback
 
 ## Every metric metric() understands (plus ladder_<rung>).
 const METRICS := ["warlords", "kills", "sites_cleared", "ground", "ground_illegal", "bounties", "escorts", "boarded", "hunters",

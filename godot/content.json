@@ -5830,97 +5830,135 @@
   {
    "key": "first_rock",
    "name": "Breaking ground",
-   "desc": "Destroy your first asteroid."
+   "desc": "Destroy your first asteroid.",
+   "cat": "Mining",
+   "tier": "bronze"
   },
   {
    "key": "first_sale",
    "name": "Open for business",
-   "desc": "Deliver your first cargo."
+   "desc": "Deliver your first cargo.",
+   "cat": "Trade & hauling",
+   "tier": "bronze"
   },
   {
    "key": "first_drone",
    "name": "Not alone",
-   "desc": "Build your first autonomous vehicle."
+   "desc": "Build your first autonomous vehicle.",
+   "cat": "Crafting & home",
+   "tier": "bronze"
   },
   {
    "key": "fleet25",
    "name": "Swarm",
-   "desc": "Operate 25 vehicles."
+   "desc": "Operate 25 vehicles.",
+   "cat": "Mining",
+   "tier": "silver"
   },
   {
    "key": "fleet100",
    "name": "Armada",
-   "desc": "Operate 100 vehicles."
+   "desc": "Operate 100 vehicles.",
+   "cat": "Mining",
+   "tier": "gold"
   },
   {
    "key": "rare",
    "name": "Glitter",
-   "desc": "Discover a rare mineral."
+   "desc": "Discover a rare mineral.",
+   "cat": "Mining",
+   "tier": "bronze"
   },
   {
    "key": "epic",
    "name": "Motherlode",
-   "desc": "Discover an epic mineral."
+   "desc": "Discover an epic mineral.",
+   "cat": "Mining",
+   "tier": "silver"
   },
   {
    "key": "legendary",
    "name": "Legend of the belt",
-   "desc": "Discover a legendary mineral."
+   "desc": "Discover a legendary mineral.",
+   "cat": "Mining",
+   "tier": "gold"
   },
   {
    "key": "mythic",
    "name": "Mythic find",
-   "desc": "Discover a mythic mineral."
+   "desc": "Discover a mythic mineral.",
+   "cat": "Mining",
+   "tier": "gold"
   },
   {
    "key": "system2",
    "name": "Beyond Kepler",
-   "desc": "Reach a second solar system."
+   "desc": "Reach a second solar system.",
+   "cat": "Travel",
+   "tier": "bronze"
   },
   {
    "key": "refine",
    "name": "Value added",
-   "desc": "Produce a refined material."
+   "desc": "Produce a refined material.",
+   "cat": "Crafting & home",
+   "tier": "bronze"
   },
   {
    "key": "component",
    "name": "Assembly line",
-   "desc": "Manufacture a component."
+   "desc": "Manufacture a component.",
+   "cat": "Crafting & home",
+   "tier": "bronze"
   },
   {
    "key": "quantum",
    "name": "Quantum leap",
-   "desc": "Manufacture a quantum core."
+   "desc": "Manufacture a quantum core.",
+   "cat": "Crafting & home",
+   "tier": "gold"
   },
   {
    "key": "million",
    "name": "Millionaire",
-   "desc": "Earn 1,000,000 credits in total."
+   "desc": "Earn 1,000,000 credits in total.",
+   "cat": "Trade & hauling",
+   "tier": "silver"
   },
   {
    "key": "billion",
    "name": "Conglomerate",
-   "desc": "Earn 1,000,000,000 credits in total."
+   "desc": "Earn 1,000,000,000 credits in total.",
+   "cat": "Trade & hauling",
+   "tier": "gold"
   },
   {
    "key": "formation",
    "name": "Giant slayer",
-   "desc": "Break a unique asteroid formation."
+   "desc": "Break a unique asteroid formation.",
+   "cat": "Mining",
+   "tier": "silver"
   },
   {
    "key": "contracts10",
    "name": "Reliable partner",
-   "desc": "Complete 10 contracts."
+   "desc": "Complete 10 contracts.",
+   "cat": "Trade & hauling",
+   "tier": "silver"
   },
   {
    "key": "mastery",
    "name": "One with the ship",
-   "desc": "Reach mastery 5 with a hull."
+   "desc": "Reach mastery 5 with a hull.",
+   "cat": "Ships",
+   "tier": "gold"
   },
   {
    "key": "tier5",
    "name": "Exotic engineering",
-   "desc": "Own a tier 5 hull."
+   "desc": "Own a tier 5 hull.",
+   "cat": "Ships",
+   "tier": "gold"
   },
   {
    "key": "ladder_drone",
