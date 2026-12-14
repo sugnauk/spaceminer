@@ -34,8 +34,6 @@ const Background = preload("res://src/galaxy/background.gd")
 const PlanetView = preload("res://src/galaxy/planet_view.gd")
 const Audio = preload("res://src/core/audio.gd")
 const UI = preload("res://src/ui/ui.gd")
-const RaceSim = preload("res://src/racing/race_sim.gd")
-const RaceEntry = preload("res://src/racing/race_entry.gd")
 
 const BuildInfo = preload("res://src/core/build_info.gd")
 const Bus = preload("res://src/core/bus.gd")
@@ -560,11 +558,6 @@ func _ready():
 			diplomacy.dev_demo()
 		if args[i] == "--fac-page" and i + 1 < args.size():
 			ui.dip_page(args[i + 1])
-		if args[i] == "--race":
-			# dev: own a racing drone and launch straight into a race
-			RaceSim.career(S).drones = maxi(1, int(RaceSim.career(S).drones))
-			S.credits = maxf(float(S.credits), 5000.0)
-			(func(): RaceEntry.start(self)).call_deferred()
 		if args[i] == "--fps":
 			fps_probe = 1
 		if args[i] == "--overlay":

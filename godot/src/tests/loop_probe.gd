@@ -84,7 +84,6 @@ func run():
 	loop_colonies()
 	loop_trade()
 	loop_diplomacy()
-	loop_racing()
 	loop_exploration()
 	loop_research()
 	report()
@@ -229,32 +228,6 @@ func loop_diplomacy():
 				signed += 1
 	print("  diplomacy: %d gifts, %d treaties" % [gifts, signed])
 	record("diplomacy", b, 2.0)
-
-func loop_racing():
-	setup()
-	var RS = preload("res://src/racing/race_sim.gd")
-	var b := snap()
-	RS.buy_drone(g.S)
-	var won := 0.0
-	var tt := 0.0
-	for race in range(3):
-		if not RS.pay_fee(g.S):
-			break
-		var r = RS.new(7 + race)
-		var n := 0
-		while r.state in ["countdown", "race"] and n < 60 * 240:
-			var ap: Array = r.autopilot()
-			r.step(1.0 / 60.0, ap[0], ap[1], ap[2], false)
-			n += 1
-		tt += n / 60.0
-		var prize: float = r.settle(g.S)
-		if prize > 0.0:
-			g.earn(prize)
-			won += prize
-		if r.state == "finished":
-			g.goals.on_race(int(r.place))     # what race_view does at the flag
-	print("  racing: 3 races, %s CR in prizes over %d min" % [g.fmt(won), int(tt / 60.0)])
-	record("racing", b, maxf(1.0, tt / 60.0))
 
 func loop_exploration():
 	setup()

@@ -1,5 +1,5 @@
 extends RefCounted
-## Menus: settings, home base choice, reset confirmation, racing and the
+## Menus: settings, home base choice, reset confirmation and the
 ## away report (achievements moved to win_codex.gd in v0.27). Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
@@ -258,44 +258,6 @@ func confirm_fresh():
 	v.add_child(ui.btn("Cancel", func(): ui.modal.hide()))
 	ui.modal.show()
 
-
-## Drone racing: buy racing drones and launch into the circuit for prize money.
-
-
-func build_racing():
-	var RS = preload("res://src/racing/race_sim.gd")
-	var c: Dictionary = RS.career(g.S)
-	var R: Dictionary = RS.money(g.S)
-	ui.body.add_child(ui.wrap_lbl("Station racing event: you take the controls of a small, nimble remote racing drone through hoops around the rocks of the " + RS.COURSE_NAME + ", against three faction rivals, for prize money. Crash it and the drone is gone, but nobody gets hurt. Your mines, fleets and factories keep working while you race.", 8, ui.C_DIM, 640))
-	ui.body.add_child(ui.spacer(6))
-	ui.body.add_child(ui.header(RS.COURSE_NAME.to_upper() + "  //  %d LAPS" % RS.LAPS))
-	ui.body.add_child(ui.lbl("Entry fee " + g.fmt(R.fee) + " CR   •   Prizes  1st " + g.fmt(R.prizes[0]) + "  2nd " + g.fmt(R.prizes[1]) + "  3rd " + g.fmt(R.prizes[2]) + " CR", 8, ui.C_GOLD))
-	ui.body.add_child(ui.lbl("Stakes grow with your corporation's earnings: currently x%.1f of the rookie purse" % float(R.k), 8, ui.C_DIM))
-	ui.body.add_child(ui.lbl("Missed hoop: +%.1f s   •   Hoops refill boost   •   Three hard impacts destroy the drone" % RS.MISS_PENALTY, 8, ui.C_DIM))
-	ui.body.add_child(ui.spacer(6))
-	ui.body.add_child(ui.lbl("Racing drones in your hangar: %d" % int(c.drones), 16, ui.C_TEXT if int(c.drones) > 0 else ui.C_BAD))
-	var can_buy: bool = float(g.S.credits) >= float(R.drone)
-	var buy := func():
-		if RS.buy_drone(g.S):
-			g.notify("Racing drone delivered to the paddock", ui.C_GOOD)
-		ui.refresh()
-	var launch := func():
-		var why: String = preload("res://src/racing/race_entry.gd").start(g)
-		if why != "":
-			g.notify(why, ui.C_BAD)
-	ui.body.add_child(ui.hbox([
-		ui.btn("Buy racing drone  (" + g.fmt(R.drone) + " CR)", buy, not can_buy, "A racing drone. If it crashes, it's lost."),
-		ui.btn("Launch into a race", launch, RS.entry_lock(g.S) != "", RS.entry_lock(g.S)),
-	]))
-	var lock: String = RS.entry_lock(g.S)
-	if lock != "":
-		ui.body.add_child(ui.lbl(lock, 8, ui.C_BAD))
-	ui.body.add_child(ui.spacer(8))
-	ui.body.add_child(ui.header("CAREER"))
-	var best := "-" if float(c.best) <= 0.0 else "%d:%05.2f" % [int(c.best) / 60, fmod(float(c.best), 60.0)]
-	var best_lap := "-" if float(c.best_lap) <= 0.0 else "%d:%05.2f" % [int(c.best_lap) / 60, fmod(float(c.best_lap), 60.0)]
-	ui.body.add_child(ui.lbl("Races %d   •   Wins %d   •   Podiums %d   •   Drones lost %d" % [int(c.races), int(c.wins), int(c.podiums), int(c.lost)], 8))
-	ui.body.add_child(ui.lbl("Best race " + best + "   •   Best lap " + best_lap + "   •   Prize money " + g.fmt(float(c.prizes)) + " CR   •   Spent " + g.fmt(float(c.spent)) + " CR", 8, ui.C_DIM))
 
 ## "While you were away": a report card with headline stat tiles, then the
 ## details (ores, belts, raids, trade, galaxy news).

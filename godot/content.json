@@ -6899,33 +6899,6 @@
    "tier": "gold",
    "metric": "makers",
    "goal": 6
-  },
-  {
-   "key": "race1",
-   "name": "Off the line",
-   "desc": "Fly a drone race.",
-   "cat": "Racing",
-   "tier": "bronze",
-   "metric": "races",
-   "goal": 1
-  },
-  {
-   "key": "race_win",
-   "name": "Chequered flag",
-   "desc": "Win a drone race.",
-   "cat": "Racing",
-   "tier": "silver",
-   "metric": "race_wins",
-   "goal": 1
-  },
-  {
-   "key": "race_win10",
-   "name": "Circuit legend",
-   "desc": "Win 10 drone races.",
-   "cat": "Racing",
-   "tier": "gold",
-   "metric": "race_wins",
-   "goal": 10
   }
  ],
  "MASTERY": [
@@ -7890,13 +7863,6 @@
    "title": "Insurance and the med bay",
    "text": "Lose your ship and the insurer replaces it for a claim fee, after a wait. You wake up in the med bay, or in Gravelock if you were wanted enough.",
    "hint": "Lose a ship."
-  },
-  {
-   "key": "guide_racing",
-   "cat": "guide",
-   "title": "Drone racing",
-   "text": "Station racing events put you behind the controls of a remote racing drone, through hoops round the rocks, for prize money. Crash it and the drone is gone; nobody gets hurt.",
-   "hint": "Fly a drone race."
   }
  ],
  "CODEX_CATS": [

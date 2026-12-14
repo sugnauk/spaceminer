@@ -279,7 +279,7 @@ func _n(d: Dictionary, k: String) -> int:
 	return int(v) if (v is int or v is float) else 0
 
 ## What the player is standing in on foot: "exchange", "sales_hall", "home",
-## "derelict", "race" or "".
+## "derelict" or "".
 func where_on_foot() -> String:
 	var sc = g.get("scenes")
 	if sc != null and str(sc.mode) != "":
@@ -287,7 +287,6 @@ func where_on_foot() -> String:
 			"sales_hall": return "sales_hall"
 			"derelict": return "derelict"
 			"station_interior": return "exchange"
-			"race": return "race"
 	var ex = g.get("exchange")
 	if ex != null and ex.node != null and is_instance_valid(ex.node) and ex.node.get_script() != null:
 		var f: String = str(ex.node.get_script().resource_path).get_file()
@@ -453,8 +452,6 @@ func _scan_guides():
 			discover("guide_travel")
 	if _n(_s("pilot"), "deaths") > 0:
 		discover("guide_insurance")
-	if _n(_s("racing"), "races") > 0:
-		discover("guide_racing")
 
 # -------------------------------------------------------------------- clock
 

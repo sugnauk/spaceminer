@@ -36,7 +36,6 @@ Scripts live in `godot/src/`, one folder per area, matching the `area:` labels. 
 | `progression/` | | Research, achievements, goals |
 | `ui/` | ui | `ui.gd` (theme, helpers, window frame), `hud.gd`, one `win_*.gd` per group of windows, menus, minimap, touch |
 | `art/` | art | Voxel engine, sprites, world drawing, mining and world effects |
-| `racing/` | | Drone racing |
 | `tests/` | tech | Smoke tests and balance probes |
 
 `game.gd` (the main node) and `ui.gd` keep thin forwarders for functions that moved out, so `g.buy_unit(...)` and `g.ui.build_jobs()` still work. New code can call the module directly (`g.purchases`, `g.ui.w_industry`).

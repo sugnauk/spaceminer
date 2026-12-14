@@ -376,7 +376,7 @@ class Foot extends Control:
 	func active() -> bool:
 		if not g.touch or g.S.is_empty() or g.get("scenes") == null or g.ui == null:
 			return false
-		if not g.controls.on_foot() or g.scenes.busy() or str(g.scenes.mode) == "race":
+		if not g.controls.on_foot() or g.scenes.busy():
 			return false
 		if g.ui.blocking():
 			return false
