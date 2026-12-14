@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.78.1 (2026-12-14)
+
+- War fleets no longer have a Siege doctrine. Sectors stopped being claimable in v0.77, so a siege could still hand you a sector nobody else can own. Fleets set to Siege in old saves switch to Aggressive.
+- The Military page drops its sector target picker, and planets no longer show "UNDER SIEGE" bars.
+- Market > Ships now says that Frontier and Outer Rim stations sell a few light fighters, and that you can insure hulls at any station.
+- Text fixes: the Claim worker achievement counts plots you hold a mining contract on (plot leases are gone), the divisions note points to the Contracts app, and foreign tech slots no longer mention charters.
+
 ## v0.78.0 (2026-12-14)
 
 - The walkable Ship Sales Hall is now part of every capital city. Walk through the doors in the city's ship showroom, and the hall's lift brings you back out into the city.
