@@ -176,6 +176,38 @@ func enter(name: String, opts := {}) -> bool:
 		return (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
 	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
 
+## v0.77: swap one mode scene for another behind the new mode's sequence
+## (a capital city's showroom and its Sales Hall), staying out of space.
+func switch(name: String, opts := {}) -> bool:
+	if not modes.has(name) or not in_mode() or busy():
+		return false
+	var def: Dictionary = modes[name]
+	var path := str(def.scene)
+	if path != "":
+		ResourceLoader.load_threaded_request(path)
+	var ld = g.get("loader")
+	if ld != null:
+		ld.want_mode_art(name)
+	var ready := func() -> bool:
+		return (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
+	var swap := func():
+		_free_mode_node()
+		_mount(name, opts)
+	return transition(str(def.sequence), str(opts.get("label", "")), swap, ready, str(opts.get("sub", "")), opts)
+
+func _free_mode_node():
+	if mode_node:
+		if g.smoke:
+			if "free_later" in mode_node:
+				if mode_node.get_parent() != null:
+					mode_node.get_parent().remove_child(mode_node)
+				mode_node.queue_free()
+			else:
+				mode_node.free()
+		else:
+			mode_node.queue_free()
+	mode_node = null
+
 func _mount(name: String, opts: Dictionary):
 	var def: Dictionary = modes[name]
 	mode = name

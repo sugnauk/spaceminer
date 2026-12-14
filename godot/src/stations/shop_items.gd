@@ -49,7 +49,7 @@ const ZONES := [
 	# --- Concourse
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "lobby", "row": "n", "col": 10, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "lobby", "row": "n", "col": 26, "front": "neon"},
-	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hull showcase · sold in capital cities", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hull showcase · fighters out on the Frontier", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
 	# v0.26: pay fines, settle warrants, check your standing
 	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
 	# --- Food court
@@ -163,8 +163,15 @@ func stock(zone: String) -> Array:
 					picks[mk] = i
 			var ids: Array = picks.values()
 			ids.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
-			for i in ids.slice(0, 6):
+			# v0.77: fighters this station sells come first
+			var fs: Array = g.purchases.station_fighters(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
+			for i in fs:
 				out.append({"kind": "hull", "key": int(i)})
+			for i in ids:
+				if out.size() >= 6:
+					break
+				if not fs.has(i):
+					out.append({"kind": "hull", "key": int(i)})
 		"fleet":
 			for it in specialities(zone):
 				out.append(it)
@@ -734,7 +741,7 @@ func _buy(item: Dictionary) -> bool:
 		"plan":
 			return g.plans.buy(str(item.key))
 		"hull":
-			if not city and not g.S.hull_owned.has(int(item.key)) and not g.purchases.hull_sold_here():
+			if not city and not g.S.hull_owned.has(int(item.key)) and not g.purchases.hull_sold_here(int(item.key)):
 				g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
 				return false
 			return g.select_hull(int(item.key))

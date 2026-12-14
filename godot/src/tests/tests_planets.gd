@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
+	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_hall, test_station_fighters, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -114,6 +114,52 @@ func test_city_landing():
 	if g.get("scenes") != null and g.scenes.in_mode():
 		g.scenes.exit()
 	g.landing.st().site = ""
+
+## v0.77: the walkable Sales Hall opens off a capital city's showroom, and
+## its doors lead back into the city.
+func test_city_hall():
+	var fh: int = g.db.capital_planet(1)
+	for si in range(3):
+		g.progress.open_system(si)
+	g.S.unlocked = maxi(int(g.S.unlocked), fh + 1)
+	g.travel(fh)
+	g.landing.choose("city_forgeheart")
+	var sc = g.sites.scene()
+	ok(sc != null, "land at Anvilgate for the hall")
+	if sc == null:
+		return
+	var doors: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_hall")
+	ok(doors.size() == 1, "the city showroom has doors to the Ship Sales Hall")
+	if doors.is_empty():
+		return
+	sc.use_kiosk(doors[0])
+	ok(g.scenes.mode == "sales_hall" and g.scenes.mode_node != null, "walk through into the Sales Hall")
+	ok(g.purchases.hull_sold_here(), "every hull is for sale in the hall")
+	g.scenes.mode_node.leave()
+	var back = g.sites.scene()
+	ok(g.scenes.mode == "surface" and back != null and str(back.site_key_now()) == "city_forgeheart", "the hall's doors lead back into the city")
+	if back != null:
+		back.leave()
+	if g.scenes.in_mode():
+		g.scenes.exit()
+	g.landing.st().site = ""
+
+## v0.77: Frontier and Outer Rim stations sell a few light fighters.
+func test_station_fighters():
+	var pu = g.purchases
+	var by_sec := {}
+	for si in range(5):
+		var wi: int = g.universe.station_planet(si)
+		by_sec[g.universe.security_of_planet(wi)] = pu.station_fighters(wi)
+	ok(by_sec.has("core") and (by_sec.core as Array).is_empty(), "Core stations sell no hulls")
+	ok(by_sec.has("frontier") and (by_sec.frontier as Array).size() == 2, "a Frontier station sells two fighters")
+	var all_f: Array = []
+	for k in by_sec:
+		all_f += by_sec[k]
+	ok(all_f.all(func(i): return str(g.db.hull(i).cls) == "S" and pu.FIGHTERS.has(str(g.db.hull(i).key))), "only light fighters")
+	g.S.current = g.universe.station_planet(0)
+	var fs: Array = pu.station_fighters(int(g.S.current))
+	ok(fs.is_empty() or not pu.hull_sold_here(int(fs[0])), "a station's fighters are bought there, not from the Wristlink")
 
 func test_city_shops():
 	g.S.current = 0

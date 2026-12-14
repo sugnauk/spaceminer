@@ -490,6 +490,8 @@ static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "p": desk, "label": str(site.get("maker", "Ship")) + " showroom · every hull for sale", "model": "vx_int_kiosk_brand"})
 	_prop(m, "vx_int_counter", desk, 0.0, 1.3, Vector2(44, 12))
 	_prop(m, "vx_int_holo_globe", desk + Vector2(-3.0 * T, 0), 0.0, 1.0, Vector2(20, 14))
+	# v0.77: the doors through to the walkable Ship Sales Hall
+	m.kiosks.append({"kind": "sf_hall", "p": desk + Vector2(4.0 * T, 0), "label": "Ship Sales Hall · walk in among every hull", "model": "vx_int_kiosk_brand"})
 	m.npc_zones.append(Rect2(Vector2(sr.position) * T + Vector2(2.0 * T, 4.0 * T), Vector2(sr.size) * T - Vector2(4.0 * T, 6.0 * T)))
 	# --- spaceport: the concourse under the tower, then the pads
 	var cc: Rect2i = CITY_CONCOURSE
