@@ -2,6 +2,23 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.77.0 (2026-12-14)
+
+- Megastructures are no longer a separate build project. You can't survey or fund stages any more. Each one crowns a Great station of the matching speciality and brings its effect there.
+- The megastructure and gate charters are gone from the shops, along with the two megastructure-stage achievements.
+- The Industry page now lists each megastructure and which of your stations it crowns.
+- Ring sectors are now just the layout of faction space. You no longer claim sectors, build sector outposts, or buy and lease faction land. Your own stations are the late game.
+- Your vehicles work any sector that no other faction holds, plus any plot you have a mining contract on.
+- Plot leases are gone. Mining contracts still come with the rights to their plot, and survey grades still pay a bonus there.
+- Mining stations now make your vehicles at that planet fly 25% faster, instead of making claims cheaper.
+- Spawning pods (Vharr tech) now take 30% off the cost of opening a station.
+- Raiders and trade-route risk now grow with the number of stations you own.
+- Fix: wing vehicles no longer pick a rock that is out of their reach from you. They used to target it, drop it straight away and never start cutting.
+- Your own stations are walkable. Land at a station's pads and the lift takes you up into its decks.
+- Each station is built from the same modules as your home base and has its own planner, layout, theme and decor. It starts with rooms that suit its speciality: a fortress gets an armoury and a firing range, a mining station gets an ore line, and so on.
+- A station you own is a full hub. It docks you, takes your vehicles' ore and has hangar bays for your ships. Resting in its quarters makes it your med bay.
+- Your guns, stored items and garden stay with your home base.
+
 ## v0.76.0 (2026-12-14)
 
 - Capital combat: turrets on cruisers, battleships, carriers and dreadnoughts have firing arcs. Big ships turn side-on to fire a broadside, and have blind spots you can sit in.
