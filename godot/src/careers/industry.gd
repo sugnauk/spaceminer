@@ -478,7 +478,11 @@ func step(dt: float):
 		for b in w.structures:
 			match b.key:
 				"lab":
-					g.earn(float(g.db.struct_by_key.lab.get("cr", 6.0)) * ratio * dt * (1.0 + g.fmod("lab")))
+					# v0.59: assay fees wait in the station account (accounts.gd):
+					# collected in person, capped, nothing while you're away
+					if not g.saver.running_offline:
+						var lr: float = float(g.db.struct_by_key.lab.get("cr", 6.0)) * ratio * (1.0 + g.fmod("lab"))
+						g.accounts.deposit(wi, "assay", lr * dt, lr * float(w.structures.filter(func(x): return x.key == "lab").size()))
 					b.status = "working" if ratio > 0 else "no power"
 				"refinery", "factory":
 					process(b, wi, dt * ratio * complex, ratio)

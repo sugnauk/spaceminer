@@ -256,7 +256,7 @@ STRUCTURES = [
  dict(key="factory", name="Manufacturing plant", cost=3200, power=5, color="#be9ef8", desc="Runs manufacturing recipes. Each plant cuts vehicle prices 10% (max 40%)."),
  dict(key="dronefab", name="Drone factory", cost=2400, power=4, color="#8ff0c8", desc="Required for advanced vehicles. Cuts vehicle prices 10% (max 40% with plants)."),
  dict(key="power", name="Power station", cost=1500, power=-20, color="#ffe46b", desc="Supplies 20 power to this planet's installations."),
- dict(key="lab", name="Assay laboratory", cost=2000, power=3, cr=6.0, color="#a6c8ff", desc="Runs ore assays for clients: earns 6 credits per second while powered."),
+ dict(key="lab", name="Assay laboratory", cost=2000, power=3, cr=6.0, color="#a6c8ff", desc="Runs ore assays for clients: 6 credits a second while powered, paid into your station account (collect in person, holds 10 minutes)."),
  dict(key="shipyard", name="Shipyard", cost=6000, power=6, color="#ffb08a", desc="Builds tier 3+ hulls and capital vehicles; -10% hull prices."),
  dict(key="terminal", name="Logistics terminal", cost=2800, power=2, storage=300, dropoff=1, field=1, color="#c8f08a", desc="Field drop-off with fast docking; transports here unload instantly."),
  dict(key="tradeport", name="Orbital trade port", cost=5200, power=2, color="#ffd08a", desc="+8% sale prices on this planet; doubles contract offers."),

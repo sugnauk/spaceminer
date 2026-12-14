@@ -21,6 +21,8 @@ const OFFLINE_CAP := 2.0 * 3600.0
 var offline_report := {}
 const OFFLINE_MINING := false   # v0.23: no passive drone income
 
+var running_offline := false     # v0.59: offline() is running (assay fees skip it)
+
 func _init(game):
 	g = game
 
@@ -448,6 +450,12 @@ func pad_str(a, n: int) -> Array:
 ## (OFFLINE_MINING) and passive income doesn't pay (accounts.gd), so credits
 ## only change through refined overflow sold from your own stock.
 func offline(elapsed: float) -> Dictionary:
+	running_offline = true
+	var rep := _offline(elapsed)
+	running_offline = false
+	return rep
+
+func _offline(elapsed: float) -> Dictionary:
 	var t := minf(elapsed, OFFLINE_CAP)
 	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
 	if t < 60.0:

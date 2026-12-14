@@ -4728,7 +4728,7 @@
    "power": 3,
    "cr": 6.0,
    "color": "#a6c8ff",
-   "desc": "Runs ore assays for clients: earns 6 credits per second while powered."
+   "desc": "Runs ore assays for clients: 6 credits a second while powered, paid into your station account (collect in person, holds 10 minutes)."
   },
   {
    "key": "shipyard",

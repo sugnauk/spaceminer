@@ -1597,8 +1597,9 @@ func test_colonies():
 	co.colony(1).template = "research"
 	co.colony(1).pop = 2000.0
 	var rp0 := float(g.S.credits)
+	var acct0: float = g.accounts.held(1)
 	co.step(1, 10.0)
-	ok(float(g.S.credits) > rp0, "a research colony licenses patents for credits")
+	ok(float(g.S.credits) == rp0 and g.accounts.held(1) > acct0, "a research colony's patent fees wait in the station account")
 	co.colony(1).template = "logistics"
 	ok(co.demand_mult() < 1.0, "a logistics hub cuts every colony's goods needs")
 	co.colony(1).template = "commercial"
@@ -2094,6 +2095,19 @@ func test_plans():
 	ok(not old.has("research") and not old.has("rp") and not old.has("blueprints"), "research fields are cleared")
 	ok(is_equal_approx(pl.migrate(old), 0.0), "migrating twice refunds nothing more")
 	g.S.current = 0
+	# the assay lab pays into the station account, never straight to you
+	g.industry.build("power", 0)
+	g.industry.build("lab", 0)
+	var c0 := float(g.S.credits)
+	var a0 := float(g.accounts.account(0).get("assay", 0.0))
+	g.industry.step(1.0)
+	ok(float(g.S.credits) == c0 and float(g.accounts.account(0).get("assay", 0.0)) > a0, "assay fees wait in the station account")
+	for k in range(60):
+		g.industry.step(60.0)
+	ok(float(g.accounts.account(0).get("assay", 0.0)) <= 6.0 * 1.25 * 600.0 + 1.0, "the account holds about ten minutes of fees")
+	g.accounts.account(0).assay = 0.0
+	g.saver.offline(3600.0)
+	ok(float(g.accounts.account(0).get("assay", 0.0)) == 0.0, "no assay fees build up while you are away")
 
 func test_progression():
 	g.S.credits = 1e7
