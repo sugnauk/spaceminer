@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.70.0 (2026-12-14)
+
+- On-foot sites are rebuilt: bigger rooms, big halls, wider corridors and loops, so there's usually more than one way through.
+- Each job has its own kind of site: rusting derelicts with caved-in corners, clean corporate facilities with server halls and a vault, bunkers with dog-leg trenches, barracks and armories.
+- Rooms are furnished for what they were (bunks, mess tables, med bays, rack rows, weapon walls), with cover spread to match their size.
+- Easy sites are compact; Hard, Veteran and Elite sites are bigger and hold more rooms.
+
 ## v0.69.0 (2026-12-14)
 
 - Planets are now built from voxel blocks that scale with distance: whole continents of blocks from afar, finer blocks as you close in, with smooth HD oceans, clouds and atmosphere kept.
