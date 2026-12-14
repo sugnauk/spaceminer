@@ -1,6 +1,7 @@
 extends CanvasLayer
-## Guided start (v0.26, issue #99; rebuilt around combat in v0.47): the
-## opening hour of a new game. The game is a career sandbox whose main loop
+## Guided start (v0.26, issue #99; rebuilt around combat in v0.47; brought
+## up to date with the one-key controls, cruise and the home hangar in
+## v0.71): the opening hour of a new game. The game is a career sandbox whose main loop
 ## is space and ground combat, so the opening teaches a ship fight, a
 ## landing and an on-foot fight, then points at mining, trade, salvage and
 ## exploration as other ways to earn.
@@ -8,21 +9,25 @@ extends CanvasLayer
 ##   base      pick a home base (Kepler Yard, Glacier Drift or Ember Freeport;
 ##             the chooser in win_menus.gd)
 ##   walk      you start on foot beside your ship in its bay: walk
-##   lift      (v0.28: no lift at home) back to your ship's bay and launch;
-##             the old lift, when your ship is too big for every bay
-##   board     the old hangar only: walk aboard and take the pilot seat
-##   launch    launch out of the bay (or the hangar)
-##   fly       thrust, turn and (with an afterburner fitted) boost
+##   lift      back to your ship's bay console and launch (or take the
+##             gangway down to your hangar to walk aboard); the old lift,
+##             when your ship is too big for every bay
+##   board     in your hangar: walk up the ramp and take the pilot seat
+##   launch    launch out through the hangar's space door
+##   fly       thrust, turn, (with an afterburner fitted) boost, and cruise
+##             (hold Ctrl; v0.67)
 ##   contract  take the Drone sweep from the combat ladder
 ##             (g.jobs.offer_first_combat)
-##   kill      destroy the pirate drone (the waypoint follows it)
+##   kill      destroy the pirate drone (the autopilot takes you there and
+##             hands back the stick in gun range; the waypoint follows it)
 ##   land      a ground contract is posted and taken for you at a hostile
 ##             landing site in your home system (g.ground.tutorial_contract):
 ##             fly to the descent corridor and land
 ##   ground    clear the site on foot, walk back to your ship and take off
 ##             (with no landing site in the system, the same job is a
 ##             bandit-held derelict in orbit: fly to it to board)
-##   dock      fly home and land on your base's pad
+##   dock      fly home and press the interact key in your base's space door
+##             lane to land in your hangar (v0.62)
 ##   careers   the pay is in; the card names the other careers (mining,
 ##             trade, salvage, exploration) with a button into each one's
 ##             app, plus Keep fighting (the combat ladder)
@@ -31,8 +36,8 @@ extends CanvasLayer
 ## Every step moves on when you actually do the thing (check() looks at the
 ## game, never at a clock). An objective card shows the step everywhere, in
 ## space and on foot, with a marker on foot and the waypoint in space, and a
-## Skip button. The card's key names come from the InputMap, so they follow
-## rebinding. Skipping at any point leaves you with a base (Kepler Yard when
+## Skip button. The card's key names come from the bindings, so they follow
+## rebinding and switch to pad buttons when you play on a pad. Skipping at any point leaves you with a base (Kepler Yard when
 ## none was picked) and a normal game.
 ##
 ## State: S.guided (store). The default is "done", so saves from before the
@@ -43,11 +48,16 @@ var g
 var store_key := "guided"
 
 const STEPS := ["base", "walk", "lift", "board", "launch", "fly", "contract", "kill", "land", "ground", "dock", "careers"]
-const ON_FOOT := ["walk", "lift", "board", "launch"]
+## What the card counts as "step n of STAGES": the bay, the hangar and the
+## launch are one stage, however you get through them.
+const STAGE := {"walk": 1, "lift": 2, "board": 2, "launch": 2, "fly": 3, "contract": 4, "kill": 5, "land": 6, "ground": 7, "dock": 8}
+const STAGES := 8
 const WALK_D := 150.0           # world units walked in the base
 const FLY_D := 450.0            # world units flown
 const TURN_A := PI              # radians turned in flight
 const BOOST_T := 0.8            # seconds of afterburner
+const CRUISE_T := 1.0           # seconds at cruise speed
+const ENGAGE_D := 420.0         # the autopilot hands back the stick this close to the drone
 const DEFAULT_BASE := 0         # base.OPTIONS index picked when you skip
 ## Landing site kinds the tutorial's ground fight prefers, best first. The
 ## v0.47 ground playtest: with starter gear (pistol, no armour, two health
@@ -57,7 +67,7 @@ const SITE_KINDS := ["crash", "camp", "ore"]
 const TUTORIAL_FOE := "bandit"
 ## The other careers on the last card: [id, name, one line, page to open].
 const CAREERS := [
-	["mining", "Mining", "Cut belt rocks with your laser and sell the ore at any station.", "market"],
+	["mining", "Mining", "Cut belt rocks with your laser and sell the ore at any exchange.", "market"],
 	["trade", "Trade", "Buy low, sell high. The best margins run through dangerous space.", "trade"],
 	["salvage", "Salvage", "Cut parts from derelict hulks and wrecks; rescue calls pay too.", "c_salvage"],
 	["explore", "Exploration", "Ping your scanner (%s) for signals, chart new systems, sell the data.", "system"],
@@ -86,8 +96,8 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"step": "done", "contract": -1, "pay": 0.0, "rung0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "skipped": false,
-		"site": "", "ground_id": "", "ground0": 0, "ground_pay": 0.0, "career": ""}
+	return {"step": "done", "contract": -1, "pay": 0.0, "rung0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "cruised": 0.0, "skipped": false,
+		"site": "", "ground_id": "", "ground0": 0, "ground_pay": 0.0, "career": "", "routed": false, "handed": false}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	# v0.47: the old last step (the debrief) is now the careers card
@@ -112,10 +122,14 @@ func set_step(k: String):
 	s.step = k
 	seen_inside = scene() != null
 	last_p = null
+	s.routed = false
+	s.handed = false
+	track_t = 0.0
 	if k == "fly":
 		s.flown = 0.0
 		s.turned = 0.0
 		s.boosted = 0.0
+		s.cruised = 0.0
 	if k == "contract":
 		# the Drone sweep goes on the board at your planet, ready to take
 		g.jobs.offer_first_combat(false)
@@ -126,12 +140,10 @@ func set_step(k: String):
 			s.step = "ground"
 			if not g.ground.active().is_empty() and not g.ground.active().has("site_key"):
 				g.set_waypoint(g.ground.site_pos(g.ground.active()))
-		elif int(g.sites.planet_of(g.sites.site(str(s.site)))) == int(g.S.current):
-			g.set_waypoint(g.landing.corridor(str(g.sites.site(str(s.site)).body)))
+		else:
+			route_landing()
 	if k == "dock":
-		var pd := pad()
-		if pd != Vector2.INF:
-			g.set_waypoint(pd)
+		route_home()
 	if k != "done" and not g.smoke:
 		g.audio.play("tick", Vector2.ZERO)
 	refresh_card()
@@ -312,7 +324,69 @@ func site_name() -> String:
 
 func flight_done() -> Dictionary:
 	var s := st()
-	return {"thrust": float(s.flown) >= FLY_D, "turn": float(s.turned) >= TURN_A, "boost": float(s.boosted) >= BOOST_T or not booster()}
+	return {"thrust": float(s.flown) >= FLY_D, "turn": float(s.turned) >= TURN_A, "boost": float(s.boosted) >= BOOST_T or not booster(),
+		"cruise": float(s.cruised) >= CRUISE_T or not cruise_taught()}
+
+## Cruise (v0.67) is part of the flight lesson wherever it has a control:
+## held on a keyboard, switched on from the pilot console on a pad. Touch
+## play leaves it to the autopilot.
+func cruise_taught() -> bool:
+	return not g.touch and "cruise_k" in g.ship
+
+func cruising() -> bool:
+	return "cruise_k" in g.ship and g.ship.cruising()
+
+## In your hangar, seated at the helm or already lifting out.
+func hangar_launching() -> bool:
+	if not in_hangar():
+		return false
+	var n = scene()
+	return float(n.launch) >= 0.0 or bool(n.player.seated)
+
+## Point the autopilot at the landing zone once you are at the site's
+## planet (from another planet the route starts in Contracts).
+func route_landing():
+	var s := st()
+	if bool(s.routed) or str(s.site) == "":
+		return
+	var st_: Dictionary = g.sites.site(str(s.site))
+	if st_.is_empty() or int(g.sites.planet_of(st_)) != int(g.S.current):
+		return
+	s.routed = true
+	g.set_waypoint(g.landing.corridor(str(st_.body)))
+
+## Point the autopilot at your base's space door once you are home.
+func route_home():
+	var s := st()
+	if bool(s.routed):
+		return
+	var pd := pad()
+	if pd == Vector2.INF:
+		return
+	s.routed = true
+	g.set_waypoint(pd)
+
+## The kill step's waypoint rides on the drone. The autopilot is engaged
+## once, flies you out (cruising the long legs) and hands the stick back in
+## gun range; after that the marker follows silently, so thrusting is never
+## overridden and the "waypoint set" note doesn't repeat.
+func follow_drone():
+	var s := st()
+	var o := contract()
+	if o.is_empty():
+		return
+	var t: Dictionary = g.jobs.target(o)
+	if t.is_empty() or int(t.get("planet", -1)) != int(g.S.current):
+		return
+	var p: Vector2 = t.p
+	if not bool(s.routed):
+		s.routed = true
+		g.set_waypoint(p)
+	elif g.waypoint != null:
+		g.waypoint = p
+	if not bool(s.handed) and (g.S.player as Vector2).distance_to(p) < ENGAGE_D:
+		s.handed = true
+		g.ship.autopilot = false
 
 ## One look at the game; moves the step on when its action is done. Called
 ## every frame (and by the tests).
@@ -328,7 +402,9 @@ func check(dt := 0.0):
 			if g.base.chosen():
 				set_step("walk")
 		"walk":
-			if in_hangar():
+			if hangar_launching():
+				set_step("launch")
+			elif in_hangar():
 				set_step("board")
 			elif base_launching():
 				set_step("launch")
@@ -340,7 +416,9 @@ func check(dt := 0.0):
 				# no base scene to wake up in here: carry on from the launch
 				set_step("fly")
 		"lift":
-			if in_hangar():
+			if hangar_launching():
+				set_step("launch")
+			elif in_hangar():
 				set_step("board")
 			elif base_launching():
 				set_step("launch")
@@ -368,8 +446,10 @@ func check(dt := 0.0):
 				last_face = f
 				if g.ship.boost:
 					s.boosted = float(s.boosted) + dt
+				if cruising():
+					s.cruised = float(s.cruised) + dt
 				var fd := flight_done()
-				if fd.thrust and fd.turn and fd.boost:
+				if fd.thrust and fd.turn and fd.boost and fd.cruise:
 					set_step("contract")
 		"contract":
 			var o := contract()
@@ -386,8 +466,8 @@ func check(dt := 0.0):
 			else:
 				track_t -= dt
 				if track_t <= 0.0 and in_space():
-					track_t = 1.0
-					g.jobs.track(contract())
+					track_t = 0.5
+					follow_drone()
 		"land":
 			if ground_done():
 				set_step("dock")
@@ -395,6 +475,8 @@ func check(dt := 0.0):
 				set_step("ground")
 			elif ground_job().is_empty():
 				set_step("land")            # abandoned: post it again
+			else:
+				route_landing()             # arrived from another planet
 		"ground":
 			if ground_done():
 				set_step("dock")
@@ -403,6 +485,8 @@ func check(dt := 0.0):
 		"dock":
 			if scene() != null:
 				set_step("careers")
+			else:
+				route_home()                # back from another planet
 		"careers":
 			var board_open: bool = (g.wristlink != null and g.wristlink.is_open()) or (g.ui.win.visible and str(g.ui.tab) == "jobs")
 			if board_open:
@@ -451,8 +535,13 @@ func dev_jump(k: String):
 
 # ------------------------------------------------------------- key names
 
-## The key bound to an action, for prompts ("" -> fallback).
+## The key bound to an action, for prompts ("" -> fallback). On a pad the
+## button's name instead (controls.gd label()).
 func key(action: String, fallback := "") -> String:
+	if pad_prompts():
+		var l: String = g.controls.label(action, "pad")
+		if l != "" and l != "—":
+			return l
 	if InputMap.has_action(action):
 		for ev in InputMap.action_get_events(action):
 			if ev is InputEventKey:
@@ -461,7 +550,28 @@ func key(action: String, fallback := "") -> String:
 					return OS.get_keycode_string(kc).to_upper()
 	return fallback
 
+func pad_prompts() -> bool:
+	var c = g.get("controls") if g != null else null
+	return c != null and c.by_id is Dictionary and c.shown_device() == "pad"
+
+## The pilot console's key (` on a keyboard).
+func console_key() -> String:
+	if g.touch:
+		return "CMD"
+	var c = g.get("controls")
+	if c != null and c.by_id.has("quick_menu"):
+		return str(c.label("quick_menu"))
+	return "`"
+
+## The cruise control: the held key, or the pilot console on a pad.
+func cruise_how() -> String:
+	if pad_prompts():
+		return "switch Cruise on from the pilot console (%s)" % console_key()
+	return "hold %s" % key("cruise", "CTRL")
+
 func move_keys() -> String:
+	if pad_prompts():
+		return "the left stick"
 	return "%s %s %s %s" % [key("move_up", "W"), key("move_left", "A"), key("move_down", "S"), key("move_right", "D")]
 
 ## On foot the scenes use E (or Enter) to use things and Space to launch;
@@ -482,44 +592,54 @@ func launch_key() -> String:
 
 ## [heading, objective, detail] for the current step.
 func objective() -> Array:
-	var n := index()
-	var hd := "GUIDED START  %d / %d" % [maxi(1, n), STEPS.size() - 1]
+	var hd := "GUIDED START  %d / %d" % [int(STAGE.get(step(), 1)), STAGES]
 	var s := st()
+	var ukey := use_key_flight()
 	match step():
 		"walk":
-			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up beside your ship in your new base." if base_bay() else "You wake up in the command hub of your new base."]
+			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up beside your ship in its bay at your new base." if base_bay() else "You wake up in the command hub of your new base."]
 		"lift":
 			if base_bay():
-				return [hd, "Walk back to your ship's bay console and press %s to launch." % launch_key(), "Or press %s there for the bay console. Your ship is marked." % use_key()]
+				return [hd, "Walk back to your ship's bay console and press %s to launch." % launch_key(),
+					"Or take the gangway beside it (%s) down to your hangar and walk aboard first. Your ship is marked." % use_key()]
 			return [hd, "Walk to the lift and press %s to ride down to your ship." % use_key(), "The lift is marked on the floor."]
 		"board":
 			var hs = scene()
 			if hs != null and "ship" in hs and hs.ship != null:
-				return [hd, "Walk aboard your ship and press %s at the pilot seat." % use_key(), "Up the stern ramp, then forward to the bridge."]
-			return [hd, "Walk to your ship and press %s to board." % use_key(), "Your ship waits on its pad."]
+				return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "Up the stern ramp, then forward to the bridge. The seat is marked."]
+			return [hd, "Walk to your ship and press %s to board." % use_key(), "Your ship waits in its bay."]
 		"launch":
 			var ls = scene()
 			if ls != null and "launch" in ls and float(ls.launch) >= 0.0:
-				return [hd, "Launching…", "The bay doors open."]
-			return [hd, "Press %s to launch." % launch_key(), "Or %s to stand up again." % use_key()]
+				return [hd, "Launching…", "Klaxon and beacons, the space door's slats lift, and you fly out through the shield."]
+			return [hd, "Press %s to launch." % launch_key(), "The hangar's space door opens ahead of you. %s stands you up again." % use_key()]
 		"fly":
 			var fd := flight_done()
 			var parts: Array = ["Thrust: " + ("done" if fd.thrust else "%d%%" % int(100.0 * float(s.flown) / FLY_D)),
 				"Turn: " + ("done" if fd.turn else "%d%%" % int(100.0 * float(s.turned) / TURN_A))]
 			if booster():
 				parts.append("Boost: " + ("done" if fd.boost else "hold " + key("boost", "SHIFT")))
+			if cruise_taught():
+				var why: String = str(g.ship.cruise_why) if "cruise_why" in g.ship else ""
+				parts.append("Cruise: " + ("done" if fd.cruise else ("spooling…" if float(g.ship.cruise_spool) > 0.0 and why == "" else cruise_how() + ((" (" + why + ")") if why != "" else ""))))
 			var how := "Drag on the left of the screen to fly: the ship turns to follow." if g.touch else "Fly with %s: the ship turns to face where you thrust." % move_keys()
 			if booster() and not g.touch:
-				how += " Hold %s to boost." % key("boost", "SHIFT")
+				how += " %s boosts." % key("boost", "SHIFT")
+			if cruise_taught():
+				how += " Clear of the base, %s to cruise at five times the speed." % cruise_how()
 			return [hd, how, "  ·  ".join(parts)]
 		"contract":
 			return [hd, "Take your first combat contract: open Contracts (%s) and accept the Drone sweep." % key("win_contracts", "J"),
-				"Kepler Mining Authority pays %s CR for one pirate drone." % g.fmt(offer_pay())]
+				"Kepler Mining Authority pays %s CR for one pirate drone. It's an Easy job, a fair fight for your starter ship. Every other flight command is on the pilot console (%s)." % [g.fmt(offer_pay()), console_key()]]
 		"kill":
 			var o := contract()
 			var wt: String = g.jobs.where_text(o) if not o.is_empty() else ""
 			var fire := "tap FIRE" if g.touch else "hold %s (or the left mouse button)" % key("mine", "SPACE")
-			return [hd, "Destroy the pirate drone: follow the waypoint and %s when it is in range." % fire, ("Target " + wt) if wt != "" else "Your guns fire at the nearest hostile in range."]
+			if g.ship.autopilot and not bool(s.handed):
+				return [hd, "Destroy the pirate drone. The autopilot is taking you there and hands you the stick in gun range.",
+					(("Target " + wt + ".  ·  ") if wt != "" else "") + "Thrust to fly yourself; %s resumes the autopilot." % ukey]
+			return [hd, "Destroy the pirate drone: %s when it is in range." % fire,
+				"Your guns lock onto the nearest hostile. %s puts power into weapons; keep moving so its shots miss." % key("pip_wep", "1")]
 		"land":
 			var sn := site_name()
 			var m := ground_job()
@@ -527,30 +647,39 @@ func objective() -> Array:
 			var st_: Dictionary = g.sites.site(str(s.site))
 			if not st_.is_empty() and int(g.sites.planet_of(st_)) != int(g.S.current):
 				return [hd, "Now a fight on the ground. Travel to %s, then land at %s." % [str(g.db.planets[int(g.sites.planet_of(st_))].name), sn],
-					"The route is in Contracts (%s): select the job and press Route.%s" % [key("win_contracts", "J"), pay]]
-			return [hd, "Now a fight on the ground. Fly into the marked landing zone and press %s to land at %s." % [use_key_flight(), sn],
-				"Or press Land and the autopilot flies you there. On the final approach, %s auto-lands.%s" % [use_key_flight(), pay]]
+					"Open Contracts (%s), select the job and press ROUTE to lightspeed there.%s" % [key("win_contracts", "J"), pay]]
+			return [hd, "Now a fight on the ground. Fly into the marked landing zone and press %s to land at %s." % [ukey, sn],
+				"The autopilot is heading there, or press Land. On the final approach %s auto-lands.%s" % [ukey, pay]]
 		"ground":
 			var m := ground_job()
 			var foe := str(g.ground.FOES.get(str(m.get("foe", "bandit")), g.ground.FOES.bandit).name).to_lower() if not m.is_empty() else "hostiles"
 			if not on_foot():
 				if str(s.site) == "":
-					return [hd, "Now a fight on foot. Fly to the marked derelict and slow down to board it.", "%s have taken it over. Your contract pays %s CR." % [foe.capitalize(), g.fmt(float(s.ground_pay))]]
-				return [hd, "Land at %s to finish the job." % site_name(), "Fly into the planet's landing zone (the dashed ring) and press %s." % use_key_flight()]
+					return [hd, "Now a fight on foot. Fly to the marked derelict and slow right down beside it to board.", "%s have taken it over. Your contract pays %s CR." % [foe.capitalize(), g.fmt(float(s.ground_pay))]]
+				return [hd, "Land at %s to finish the job." % site_name(), "Fly into the planet's landing zone (the dashed ring) and press %s." % ukey]
 			var fire := "Tap FIRE to shoot." if g.touch else "Click (or %s) to fire." % key("fire", "F")
 			var goal := "Clear out the %s, then press %s at your ship to take off." % [foe, use_key()]
 			if str(m.get("type", "")) == "rescue":
-				goal = "Rescue the survivors: fight through the %s, press %s to rally them and lead them to your ship." % [foe, use_key()]
-			return [hd, goal, "%s Cover halves the damage you take. %s rolls, %s is a health shot, %s reloads. Pays %s CR." % [fire, key("roll", "SPACE"), key("medpen", "Q"), key("reload", "R"), g.fmt(float(s.ground_pay))]]
+				goal = "Rescue the survivors: fight through the %s, press %s to help them up and lead them back to your ship." % [foe, use_key()]
+			return [hd, goal, "%s Cover halves the damage you take. %s rolls, %s is a health shot, %s reloads. %s opens the area map. Pays %s CR." % [fire, key("roll", "SPACE"), key("medpen", "Q"), key("reload", "R"), key("win_map", "M"), g.fmt(float(s.ground_pay))]]
 		"dock":
-			return [hd, "Fly home and press %s over your base's landing pad to dock." % use_key_flight(), "The green ring is the pad. %s flies you home." % key("return", "R")]
+			var bw: int = g.base.base_wi()
+			if int(g.S.current) != bw:
+				return [hd, "Head home to %s and land at your base." % str(g.db.planets[bw].name),
+					"Lightspeed there from the Map's System tab (%s). At home, press %s in your base's docking lane." % [key("win_map", "M"), ukey]]
+			var far := ""
+			if g.get("lightspeed") != null and InputMap.has_action("lightspeed"):
+				far = " Far out? %s hops you most of the way." % key("lightspeed", "B")
+			return [hd, "Fly home and press %s in your base's docking lane to land in your hangar." % ukey,
+				"The autopilot is heading for the space door; thrust to fly yourself, %s resumes it.%s" % [ukey, far]]
 		"careers":
 			var paid := float(s.pay) + float(s.ground_pay)
 			var lines: Array = []
 			for c in CAREERS:
 				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "V") if str(c[2]).contains("%s") else str(c[2])])
 			return ["TRAINING COMPLETE", "Two contracts paid: +%s CR. Fighting is the main road, but not the only one." % g.fmt(paid),
-				"\n".join(lines) + "\nMore fights wait on the Combat ladder in Contracts (%s)." % key("win_contracts", "J")]
+				"\n".join(lines) + "\nJobs run from Easy to Elite: core space posts the easy work, harder tiers wait further out." +
+				"\nMore fights wait on the Combat ladder in Contracts (%s)." % key("win_contracts", "J")]
 	return [hd, "", ""]
 
 func offer_pay() -> float:
