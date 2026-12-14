@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Guided start (v0.26, issue #99; rebuilt around combat in v0.47; brought
 ## up to date with the one-key controls, cruise and the home hangar in
-## v0.71.1): the opening hour of a new game. The game is a career sandbox whose main loop
+## v0.71): the opening hour of a new game. The game is a career sandbox whose main loop
 ## is space and ground combat, so the opening teaches a ship fight, a
 ## landing and an on-foot fight, then points at mining, trade, salvage and
 ## exploration as other ways to earn.
