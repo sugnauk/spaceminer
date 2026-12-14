@@ -242,7 +242,7 @@ func build_plans():
 
 func build_market():
 	var wi := int(g.S.current)
-	ui.body.add_child(ui.hbox([ui.wrap_lbl("Contracts are now missions, in the Industry window.", 8, ui.C_DIM, 420), ui.btn("Open missions (Z)", func(): ui.open("jobs"), false, "", 8)]))
+	ui.body.add_child(ui.hbox([ui.wrap_lbl("Contracts and missions are in the Contracts app (%s)." % g.controls.label("win_contracts"), 8, ui.C_DIM, 420), ui.btn("Open contracts", func(): ui.open("contracts"), false, "", 8)]))
 	ui.body.add_child(ui.header("Market at " + g.db.planets[wi].name))
 	for e in g.S.market.events:
 		ui.body.add_child(ui.lbl("• " + e.text + " (" + str(int(e.time)) + "s)", 8, ui.C_GOLD))

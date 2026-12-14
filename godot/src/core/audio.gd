@@ -31,7 +31,7 @@ const ZONES := {
 	"space": {"bed": "amb_space", "db": -27.0, "accents": []},
 }
 const AMB_FADE := 2.5          # seconds to crossfade between places
-var amb_zone := ""             # the place being heard ("" = none, e.g. a race)
+var amb_zone := ""             # the place being heard ("" = none)
 var amb_mix := {}              # zone -> 0..1 crossfade level
 var amb_beds := {}             # zone -> AudioStreamPlayer
 var amb_streams := {}          # accent name -> stream
@@ -280,7 +280,7 @@ func _setup_ambience():
 
 ## Which place you are in, for the ambience: "concourse", "hangar", "ship"
 ## (aboard your hull in the hangar, landing or seated), "space", or "" where
-## a mode brings its own sound (racing).
+## a mode brings its own sound.
 func zone() -> String:
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null and is_instance_valid(ex.node):

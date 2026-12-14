@@ -2,7 +2,8 @@ extends RefCounted
 ## Combat ladder (v0.26, issue #91): the combat-first way into the game.
 ##
 ## Five rungs of security contracts from the Kepler Mining Authority, posted
-## on the mission board (Z) above everything else. A new pilot is pointed at
+## in the Contracts app (Combat tab) above everything else. Since v0.65
+## the five rungs line up with the five mission tiers (tiers.gd), Easy to Elite. A new pilot is pointed at
 ## rung 1 first; finishing NEED contracts on a rung opens the next one, and
 ## the upper rungs also want a better ship (HULL: the progression rank from
 ## payscale.gd, 1 = any bought ship, 2 = a medium hull, 3 = a large hull).
@@ -187,7 +188,7 @@ func on_complete(o: Dictionary):
 		var nx: Dictionary = RUNGS[top()]
 		g.notify("Combat ladder: %s contracts are open on the mission board" % str(nx.name), Color("#ffd27a"))
 		if g.goals:
-			g.goals.toast("contract", "New combat rung: " + str(nx.name), "Open the mission board (Z)", Color("#ffd27a"))
+			g.goals.toast("contract", "New combat rung: " + str(nx.name), "Open Contracts (%s)" % g.controls.label("win_contracts"), Color("#ffd27a"))
 	elif r + 1 < RUNGS.size() and d[r] == int(RUNGS[r].need):
 		var why := lock_text(r + 1)
 		if why != "":
