@@ -14,7 +14,7 @@ extends RefCounted
 ##    parked ship holds still. Nobody touches the stick.
 ##  * You can't leave the seat with hostiles close (pilot.engaged) unless
 ##    crew are aboard to fly and fight (pilot.crewed: companion bots or
-##    rented crew on the turrets).
+##    rented crew on the turrets; v0.71: or a companion bot co-pilot).
 ##  * If hostiles turn up while you walk, an alarm sounds and the HUD tells
 ##    you to get back to the seat; crewed turrets keep firing. If the ship is
 ##    lost you go down with it as usual (pilot.die).
@@ -50,6 +50,8 @@ func threat() -> bool:
 
 ## Crew aboard who can fly and fight while you're out of the seat.
 func crewed() -> bool:
+	if g.get("companions") != null and not g.companions.copilot().is_empty():
+		return true
 	return g.get("pilot") != null and g.pilot.crewed()
 
 ## Why you can't leave the seat right now ("" = you can).
@@ -113,7 +115,10 @@ func status() -> String:
 func alert_text() -> String:
 	if not alarm:
 		return ""
-	return "HOSTILES CLOSE  ·  %s" % ("crew have the helm and guns" if crewed() else "get back to the pilot seat")
+	var cp: Dictionary = g.companions.copilot() if g.get("companions") != null else {}
+	if not cp.is_empty():
+		return "HOSTILES CLOSE  ·  %s has the helm" % str(cp.name)
+	return "HOSTILES CLOSE  ·  %s" % ("crew have the guns" if crewed() else "get back to the pilot seat")
 
 ## Runs with the simulation (also while the interior is on screen).
 func step(dt: float):
