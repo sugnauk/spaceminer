@@ -873,8 +873,6 @@ func build_achievements():
 	return CodexWin.new(g).build(body, "achievements", content_size().x - 20.0)
 func build_codex():
 	return CodexWin.new(g).build(body, "codex", content_size().x - 20.0)
-func show_offline(rep: Dictionary):
-	return w_menus.show_offline(rep)
 
 func apply_scale(s: float):
 	ui_scale = s

@@ -18,8 +18,6 @@ const VERSION := 11
 ## ore, megastructure stages, belt regrowth). No taxes, royalties or trade
 ## sales accrue while you are away, and it stops after two hours.
 const OFFLINE_CAP := 2.0 * 3600.0
-var offline_report := {}
-const OFFLINE_MINING := false   # v0.23: no passive drone income
 
 var running_offline := false     # v0.66: offline() is running (assay fees skip it)
 
@@ -507,9 +505,10 @@ func pad_str(a, n: int) -> Array:
 # -------------------------------------------------------------- offline
 
 ## Bounded offline progression: processing, megastructures, market recovery
-## and belt regrowth for up to OFFLINE_CAP. Parked drones don't mine
-## (OFFLINE_MINING) and passive income doesn't pay (accounts.gd), so credits
-## only change through refined overflow sold from your own stock.
+## and belt regrowth for up to OFFLINE_CAP. Parked drones don't mine and
+## passive income doesn't pay (accounts.gd), so credits only change through
+## refined overflow sold from your own stock. v0.67.1: there is no "while you
+## were away" report any more; the result is only used by tests and probes.
 func offline(elapsed: float) -> Dictionary:
 	running_offline = true
 	var rep := _offline(elapsed)
@@ -518,55 +517,27 @@ func offline(elapsed: float) -> Dictionary:
 
 func _offline(elapsed: float) -> Dictionary:
 	var t := minf(elapsed, OFFLINE_CAP)
-	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
 	if t < 60.0:
 		return {}
 	var credits0 := float(g.S.credits)
-	var made0 := int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0))
 	# mined belts slowly grow back while away (every generated ring)
-	rep.regrown = 0
 	for wi in range(g.S.worlds.size()):
-		rep.regrown = int(rep.regrown) + g.rocks.regen(wi, t)
-	var slices := 24
-	var dt := t / slices
-	for s in range(slices):
-		for wi in range(g.S.worlds.size()):
-			var w: Dictionary = g.S.worlds[wi]
-			# v0.23: parked vehicles don't mine while you're away
-			if w.units.is_empty() or w.done or not OFFLINE_MINING:
-				continue
-			var rate := throughput(wi)
-			var amount := int(rate * dt * 0.7)
-			if amount <= 0:
-				continue
-			var hold: Array = g.empty_cargo()
-			var got := extract(wi, amount, hold)
-			for i in range(hold.size()):
-				if int(hold[i]) > 0:
-					rep.extracted[i] = int(rep.extracted.get(i, 0)) + int(hold[i])
-			if got > 0:
-				g.industry.deliver(wi, hold, Vector2.ZERO, false)
-		# processing, labs, market recovery, megastructures
-		var sub := dt / 10.0
-		for k in range(10):
-			g.industry.step(sub)
-			g.economy.step(sub)
-			g.industry.mega_step(sub)
+		g.rocks.regen(wi, t)
+	# processing, labs, market recovery, megastructures
+	var steps := 240
+	var dt := t / steps
+	for s in range(steps):
+		g.industry.step(dt)
+		g.economy.step(dt)
+		g.industry.mega_step(dt)
 	g.diplomacy.step(t)
-	for wi in range(g.S.worlds.size()):
-		var was: bool = g.S.worlds[wi].done
-		g.progress.check_planets()
-		if g.S.worlds[wi].done and not was:
-			rep.cleared.append(g.db.planets[wi].name)
+	g.progress.check_planets()
 	g.progress.check_contracts()
-	rep.colony = g.colonies.offline(t)
 	# raids while away: never ships or territory, at most a tenth of the earnings
-	rep.military = g.combat.offline(t, float(g.S.credits) - credits0)
+	g.combat.offline(t, float(g.S.credits) - credits0)
 	# the factions' galaxy-level strategy, in coarse steps (never touches yours)
-	rep.galaxy = g.gsim.offline(t)
-	rep.credits = float(g.S.credits) - credits0
-	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0
-	return rep
+	g.gsim.offline(t)
+	return {"seconds": t, "capped": elapsed > OFFLINE_CAP, "credits": float(g.S.credits) - credits0}
 
 ## Ore per second a world's fleet can sustainably extract AND haul.
 func throughput(wi: int) -> float:

@@ -388,7 +388,6 @@ func _ready():
 	pmark("audio")
 	S = new_state(true)
 	pmark("new state")
-	var report := {}
 	var loaded := false
 	# dev/profiling: --fresh (and --perf-scenes) start a new game and never
 	# read or write the save, so runs are repeatable
@@ -398,7 +397,7 @@ func _ready():
 		var elapsed := Time.get_unix_time_from_system() - float(S.get("time_saved", 0.0))
 		if elapsed > 60.0 and float(S.get("time_saved", 0.0)) > 0.0:
 			rebuild_all()
-			report = saver.offline(elapsed)
+			saver.offline(elapsed)
 	rebuild_all()
 	ship.compute()
 	pmark("load save + rebuild")
@@ -459,8 +458,6 @@ func _ready():
 	fit_window()
 	apply_settings()
 	var begin := func():
-		if not report.is_empty():
-			ui.show_offline(report)
 		var dev_flags: bool = not OS.get_cmdline_user_args().is_empty() and not "--title" in OS.get_cmdline_user_args()
 		if not smoke and not dev_flags:
 			guided.on_begin(loaded)
@@ -830,8 +827,8 @@ func _ready():
 		if args[i] == "--shot" and i + 1 < args.size():
 			add_child(preload("res://src/core/shot.gd").new(self, args[i + 1]))
 		if args[i] == "--away" and i + 1 < args.size():
-			# dev: simulate hours offline and show the report
-			ui.show_offline(saver.offline(float(args[i + 1]) * 3600.0))
+			# dev: simulate hours offline
+			saver.offline(float(args[i + 1]) * 3600.0)
 		if args[i] == "--settings-page" and i + 1 < args.size():
 			ui.settings_page = args[i + 1]
 		if args[i] == "--open" and i + 1 < args.size():

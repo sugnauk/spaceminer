@@ -1652,8 +1652,8 @@ func test_colonies():
 	# no taxes offline (v0.47), and save
 	var held0: float = g.accounts.held(0)
 	var cr2 := float(g.S.credits)
-	var gain: float = co.offline(3600.0)
-	ok(gain == 0.0 and float(g.S.credits) == cr2 and g.accounts.held(0) == held0, "colonies pay nothing while you are away")
+	g.saver.offline(3600.0)
+	ok( float(g.S.credits) == cr2 and g.accounts.held(0) == held0, "colonies pay nothing while you are away")
 	var path := "user://test_col.save"
 	g.saver.save(path)
 	g.S = g.new_state(true)
@@ -1922,11 +1922,8 @@ func test_offline():
 		w.units.append(g.fleet.new_unit(3, Vector2.ZERO))
 	var before: int = g.rocks.remaining(w)
 	var c0 := float(g.S.credits)
-	var rep: Dictionary = g.saver.offline(3600.0)
-	var ext := 0
-	for k in rep.extracted:
-		ext += int(rep.extracted[k])
-	ok(ext == 0 and g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
+	g.saver.offline(3600.0)
+	ok(g.rocks.remaining(w) >= before, "parked vehicles don't mine while you're away (v0.23)")
 	var rep2: Dictionary = g.saver.offline(100.0 * 3600.0)
 	ok(rep2.capped and float(rep2.seconds) <= g.saver.OFFLINE_CAP, "offline time is capped")
 	ok(g.saver.OFFLINE_CAP <= 2.0 * 3600.0, "offline progress stops after two hours (v0.47)")

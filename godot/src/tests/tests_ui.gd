@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_offline_card]
+	return [test_front_menu, test_toasts, test_settings_pages]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -78,9 +78,3 @@ func test_settings_pages():
 	ui.close()
 	ui.settings_page = "audio"
 
-func test_offline_card():
-	var ui = g.ui
-	var rep: Dictionary = g.saver.offline(3600.0)
-	ui.show_offline(rep)
-	ok(ui.modal.visible and ui.modal.get_child_count() > 0, "Offline report opens as a card")
-	ui.modal.hide()
