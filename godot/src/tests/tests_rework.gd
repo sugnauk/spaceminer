@@ -1807,10 +1807,13 @@ func test_showroom_v24():
 	# exchange cards
 	var items = preload("res://src/stations/shop_items.gd").new(g)
 	var stock: Array = items.stock("yard")
+	# v0.77: a Frontier or Outer Rim station lists its fighters for sale first
+	var fs: Array = g.purchases.station_fighters(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
 	var makers := {}
-	for it in stock:
+	for it in stock.slice(fs.size()):
 		makers[str(g.db.hull(int(it.key)).brand).split(" ")[0]] = true
-	ok(stock.size() == 6 and makers.size() == 6, "the showroom shows one hull per maker")
+	var lead: Array = stock.slice(0, fs.size()).map(func(it): return int(it.key))
+	ok(stock.size() == 6 and lead == fs and makers.size() == 6 - fs.size(), "the showroom leads with the station's fighters, then shows one hull per maker")
 	var card: Dictionary = items.info({"kind": "hull", "key": 21})
 	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insurance") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
 	# paint and mods
