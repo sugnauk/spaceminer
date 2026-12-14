@@ -137,7 +137,7 @@ const DEFS := [
 	# v0.28 (issue #98): every screen is an app in the Wristlink. Tab / View
 	# opens it anywhere; M, I and J open Map, Inventory and Contracts. v0.71:
 	# the old one-letter deep links (U B N T K H C Y Z G X) are gone; Tab,
-	# then 1-0 or Q/E, reaches every app.
+	# then 1-7 or Q/E, reaches every app.
 	["wristlink", "Wristlink (every app, anywhere)", "Menus and windows", "global", [KEY_TAB], [JOY_BUTTON_BACK], {}],
 	["win_map", "Map", "Menus and windows", "foot", [KEY_M], [JOY_BUTTON_Y], {"pad": "wristlink"}],
 	["win_inventory", "Inventory", "Menus and windows", "global", [KEY_I], [], {"pad": "wristlink"}],
@@ -883,7 +883,7 @@ func quick_entries() -> Array:
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
 		out.append(["Decorate your ship", func(): node.decor_ui.enter(), "", "flight", false])
-	# the Wristlink's ten apps (v0.28: every screen lives there)
+	# the Wristlink's apps (v0.28: every screen lives there)
 	var keys := {"map": "win_map", "inventory": "win_inventory", "contracts": "win_contracts", "records": "win_codex"}
 	for a in preload("res://src/ui/routes.gd").APPS:
 		var id: String = a[0]

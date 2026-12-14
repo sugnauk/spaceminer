@@ -6,7 +6,7 @@ extends CanvasLayer
 ## v0.28: the fallback MiniTracker is gone; the visor's objective tracker
 ## reads g.goals.tracker_lines() itself.
 ## Data and rules live in goals.gd. (The X-key 3x3 crafting grid was
-## retired in v0.28: its recipes are the Craft app's Refine tab.)
+## retired in v0.28: its recipes are Ship > Bench.)
 
 const Style = preload("res://src/ui/ui_style.gd")
 const Kit = preload("res://src/ui/hud_kit.gd")

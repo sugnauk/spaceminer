@@ -68,7 +68,7 @@ func build_industry():
 		row.add_child(st)
 		ui.body.add_child(row)
 	ui.body.add_child(ui.header("Corporate stock"))
-	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Craft app, X) and your plants. The exchange buys materials back at half price and sells them at full price.", 8, ui.C_DIM, 700))
+	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. The exchange buys materials back at half price and sells them at full price.", 8, ui.C_DIM, 700))
 	var sg := GridContainer.new()
 	sg.columns = 3
 	for i in range(g.db.res_count):

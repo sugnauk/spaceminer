@@ -5582,7 +5582,7 @@ func test_hub_reachability():
 			if seen.has(s[0]):
 				dup.append(s[0])
 			seen[s[0]] = true
-	ok(Routes.APPS.size() == 10 and dup.is_empty(), "ten apps, each page in one app %s" % str(dup))
+	ok(Routes.APPS.size() == 7 and dup.is_empty(), "seven apps, each page in one app %s" % str(dup))
 	# every page builds
 	var empty: Array = []
 	for p in Routes.pages():
@@ -5661,13 +5661,13 @@ func test_hub_reachability():
 	g.wristlink._input(tab_k)
 	ok(ui.win.visible, "Tab opens the Wristlink")
 	var apps_ok := true
-	for i in range(10):
+	for i in range(Routes.APPS.size()):
 		var dk := InputEventKey.new()
 		dk.physical_keycode = hub.DIGITS[i]
 		dk.pressed = true
 		hub._input(dk)
 		apps_ok = apps_ok and hub.app == Routes.APPS[i][0]
-	ok(apps_ok, "keys 1-0 jump to each app")
+	ok(apps_ok, "number keys jump to each app")
 	ui.open("home")
 	var walked := {}
 	for i in range(Routes.pages().size()):
@@ -5681,7 +5681,7 @@ func test_hub_reachability():
 	qk.physical_keycode = KEY_Q
 	qk.pressed = true
 	hub._input(qk)
-	ok(ui.tab == Routes.APPS[9][3][-1][0], "Q steps back into the previous app")
+	ok(ui.tab == Routes.APPS[-1][3][-1][0], "Q steps back into the previous app")
 	g.wristlink._input(tab_k)
 	ok(not ui.win.visible, "Tab again closes it")
 	var mk := InputEventKey.new()
@@ -5716,10 +5716,10 @@ func test_hub_reachability():
 	var rb := InputEventJoypadButton.new()
 	rb.button_index = JOY_BUTTON_RIGHT_SHOULDER
 	rb.pressed = true
-	for i in range(10):
+	for i in range(Routes.APPS.size()):
 		c._pad_menu_button(rb)
 		pad_apps[hub.app] = true
-	ok(pad_apps.size() == 10, "RB visits all ten apps (%d)" % pad_apps.size())
+	ok(pad_apps.size() == Routes.APPS.size(), "RB visits every app (%d)" % pad_apps.size())
 	var pad_pages := {}
 	for a in Routes.APPS:
 		ui.open(a[0])

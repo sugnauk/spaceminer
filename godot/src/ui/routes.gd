@@ -14,21 +14,21 @@ extends RefCounted
 ## one app. Feature ids, old window ids and hotkey actions all resolve to a
 ## page (or to Pause for settings, which stay out of the Wristlink).
 
-## The ten apps, in rail order (keys 1-0 jump to them): [id, name, icon,
+## The seven apps (v0.71: Inventory and Craft joined Ship, Standing joined
+## Records), in rail order (keys 1-7 jump to them): [id, name, icon,
 ## [[page id, tab label], ...]]. The first page is the app's front page.
 const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
-	["inventory", "Inventory", "inventory", [["inventory", "Carried"]]],
-	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["shipyard", "Hangar"], ["insurance", "Insurance"]]],
+	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Recipes"],
+		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"], ["military", "Military"], ["plans", "Plans"],
 		["colonies", "Colonies"], ["base", "Base"], ["crew", "Crew & hire"]]],
-	["standing", "Standing", "factions", [["factions", "Factions"], ["law", "Law"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
-	["craft", "Craft", "craft", [["craft", "Recipes"], ["craft_bench", "Bench"]]],
-	["records", "Records", "records", [["career", "Pilot record"], ["codex", "Codex"], ["achievements", "Achievements"]]],
+	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["codex", "Codex"],
+		["achievements", "Achievements"]]],
 ]
 
 ## Pages that open outside the Wristlink (Pause keeps Settings, proposal 3.4).

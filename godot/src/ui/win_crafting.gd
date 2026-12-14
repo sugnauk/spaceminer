@@ -75,7 +75,7 @@ class Bench extends CharPanels.Base:
 			"blueprints":
 				build_blueprints()
 		if ctx != "galley":
-			box.add_child(g.ui.btn("Make ship gear from stock (Craft app)", func():
+			box.add_child(g.ui.btn("Make ship gear from stock (Ship > Bench)", func():
 				close()
 				g.ui.open("craft_bench"), false, "Ship gear made from your corporation's stock", 8))
 		box.add_child(g.ui.btn("Done", close))

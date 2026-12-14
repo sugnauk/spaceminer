@@ -28,7 +28,7 @@ All keys can be remapped in Menu → Settings. Touch controls are described belo
 | R | Autopilot to the nearest drop-off (to the station when fuel is below half); call a rescue tug when out of fuel |
 | Right mouse / minimap click | Set a waypoint and engage the autopilot; E resumes it |
 | ` (backquote) or middle click | Pilot console: flight assist, weapons safe / free, interdiction, special missiles, the logistics overlay and every flight command |
-| Tab (pad View) | Wristlink: every screen in one hub, in space and on foot. Ten apps: Home, Contracts, Map, Inventory, Ship, Corp, Standing, Market, Craft, Records. 1-0 jump to an app, Q / E step through the tabs (pad: LB/RB app, LT/RT tab) |
+| Tab (pad View) | Wristlink: every screen in one hub, in space and on foot. Seven apps: Home, Contracts, Map, Ship, Corp, Market, Records. 1-7 jump to an app, Q / E step through the tabs (pad: LB/RB app, LT/RT tab) |
 | M · I · J | Map (pad Y on foot) · Inventory · Contracts (every job in one list) |
 | 1 · 2 · 3 · 4 | Power to weapons · shields · engines · balance |
 | Q · G · V | Fire a missile (once the lock ring turns red) · drop flares · scanner ping |
