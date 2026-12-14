@@ -63,7 +63,7 @@ func entries() -> Array:
 
 func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
 	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
-		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false}
+		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false, "expect": ""}
 
 func _space_cat(o: Dictionary) -> String:
 	match g.jobs.category(o):
@@ -83,8 +83,9 @@ func _space(out: Array):
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.faction_name(oo.faction), true)
 		e.where = g.jobs.where_text(oo)
 		e.log = g.jobs.log_key(oo)
-		if str(oo.kind) != "combat":
-			e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
+		e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
+		if str(oo.kind) == "combat":
+			e.expect = str(g.ladder.EXPECT[clampi(int(oo.get("rung", 0)), 0, 4)])
 		e.desc = "%s  ·  %d%% done" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), int(g.economy.progress_of(oo) * 100.0)]
 		if g.jobs.is_field(oo):
 			e.route = func(): _route_job(oo)
@@ -95,8 +96,9 @@ func _space(out: Array):
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
 		e.log = g.jobs.log_key(oo)
-		if str(oo.kind) != "combat":
-			e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
+		e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
+		if str(oo.kind) == "combat":
+			e.expect = str(g.ladder.EXPECT[clampi(int(oo.get("rung", 0)), 0, 4)])
 		if g.jobs.locked(oo):
 			e.lock = g.jobs.lock_text(oo)
 		elif full:
@@ -186,12 +188,17 @@ func _plots(out: Array):
 		var e := _e("plot:%d" % int(jj.id), "cargo", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
 			"%s  ·  %d/%d mined" % [str(g.db.planets[int(jj.wi)].name), int(jj.get("got", 0)), int(jj.n)], true)
 		e.desc = "Mining contract: your drones and your ship may work this plot until it's done."
+		e.tier = pp.tier_of(jj)
 		out.append(e)
 	for o in pp.offers(wi):
 		var oo: Dictionary = o
 		var e := _e("plot:o%d" % int(oo.id), "cargo", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
-		e.desc = "Mining contract: comes with the rights to the plot."
-		e.accept = func(): pp.accept(int(oo.id))
+		e.desc = "Mining contract: comes with the rights to the plot." + ("  Claim raiders come for it once you start cutting." if pp.tier_of(oo) > 0 else "")
+		e.tier = pp.tier_of(oo)
+		if pp.lock_text(oo) != "":
+			e.lock = pp.lock_text(oo)
+		else:
+			e.accept = func(): pp.accept(int(oo.id))
 		out.append(e)
 
 func _merc(out: Array):
@@ -231,6 +238,7 @@ func _rescue(out: Array):
 		var rr: Dictionary = r
 		var e := _e("rescue:%d" % int(rr.id), "salvage", rl.describe(rr).capitalize(), g.fmt(rl.payout(rr)) + " CR", "Aboard: dock at any station" if rr.aboard else "Rescue call", true)
 		e.desc = "Pick them up (slow down next to them), then dock at any station."
+		e.tier = rl.tier_of(rr)
 		if not rr.aboard:
 			e.route = func(): _route(int(rr.wi), rr.p)
 		out.append(e)
@@ -239,8 +247,12 @@ func _rescue(out: Array):
 	for o in rl.offers(int(g.S.current)):
 		var oo: Dictionary = o
 		var e := _e("rescue:o%d" % int(oo.id), "salvage", rl.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Station rescue board", false)
-		e.desc = "A ship with a med bay earns more."
-		e.accept = func(): rl.accept(int(oo.id))
+		e.desc = "A ship with a med bay earns more." + ("  Raiders are circling it." if rl.tier_of(oo) > 0 else "")
+		e.tier = rl.tier_of(oo)
+		if rl.lock_text(oo) != "":
+			e.lock = rl.lock_text(oo)
+		else:
+			e.accept = func(): rl.accept(int(oo.id))
 		out.append(e)
 
 ## Work that isn't a contract you accept but belongs on the board: drone
@@ -539,7 +551,10 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	if ti >= 0:
 		v.add_child(Kit.text(ui, "label", "Difficulty", Style.ACCENT))
 		v.add_child(ui.lbl("%s  (tier %d of %d)" % [Tiers.name_of(ti), ti + 1, Tiers.COUNT], 8, Tiers.col_of(ti)))
-		v.add_child(ui.wrap_lbl("Expects: %s" % (str(Tiers.GEAR_TEXT[ti]).to_lower() if bool(e.get("foot", false)) else str(Tiers.SHIP_TEXT[ti]).to_lower()), 8, Style.DIM, w))
+		var ex: String = str(e.get("expect", ""))
+		if ex == "":
+			ex = str(Tiers.GEAR_TEXT[ti]) if bool(e.get("foot", false)) else str(Tiers.SHIP_TEXT[ti])
+		v.add_child(ui.wrap_lbl("Expects: %s" % ex.to_lower(), 8, Style.DIM, w))
 	if str(e.where) != "":
 		v.add_child(Kit.text(ui, "label", "Where", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(str(e.where), 8, Style.TEXT, w))

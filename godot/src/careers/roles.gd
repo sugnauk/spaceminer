@@ -41,6 +41,14 @@ const RESCUE_PER := 0.75          # extra minutes per survivor
 const LIFELINE_BONUS := 1.5
 const PICKUP_R := 80.0
 const PICKUP_SPEED := 220.0
+## v0.60 difficulty tiers (tiers.gd, 0 Easy .. 4 Elite): harder calls drift
+## further out, carry more survivors and have raiders circling them, and pay
+## at the tier's rate. Locked by the ship you fly.
+const Tiers := preload("res://src/careers/tiers.gd")
+const RESCUE_FAR := [Vector2(350, 600), Vector2(450, 800), Vector2(600, 1000), Vector2(800, 1300), Vector2(1000, 1600)]
+const RESCUE_N := [Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4), Vector2i(3, 5)]
+const RESCUE_GUARD := [[], ["fighter"], ["fighter", "gunship"], ["gunship", "corvette", "fighter"], ["corvette", "frigate", "gunship", "fighter"]]
+const GUARD_R := 1200.0
 
 var rng := RandomNumberGenerator.new()
 var tick := 0.0
@@ -155,21 +163,47 @@ func offers(wi: int) -> Array:
 			var id := int(st().next_id)
 			st().next_id = id + 1
 			var tw: int = targets[rng.randi() % targets.size()]
+			var tier: int = Tiers.roll(g.pay.flying_rank(), rng.randf())
 			var rg: Dictionary = g.rocks.ring(tw)
-			var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + rng.randf_range(350.0, 800.0))).round()
-			var n := rng.randi_range(1, 3)
+			var far: Vector2 = RESCUE_FAR[tier]
+			var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + rng.randf_range(far.x, far.y))).round()
+			var nn: Vector2i = RESCUE_N[tier]
+			var n := rng.randi_range(nn.x, nn.y)
 			var pod := rng.randf() < 0.5
-			list.append({"id": id, "wi": tw, "p": p, "n": n, "pod": pod, "aboard": false, "med": false,
-				"pay": rescue_pay(tw, n)})
+			list.append({"id": id, "wi": tw, "p": p, "n": n, "pod": pod, "aboard": false, "med": false, "tier": tier,
+				"pay": rescue_pay(tw, n, tier)})
 		o[str(wi)] = list
 	return o[str(wi)]
 
 func rescues() -> Array:
 	return st().rescues
 
-## What a rescue call pays for `n` survivors off planet `wi`.
-func rescue_pay(wi: int, n: int) -> float:
-	return g.pay.job_pay(g.pay.flying_rank(), (RESCUE_MIN + RESCUE_PER * n) * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))
+## What a rescue call pays for `n` survivors off planet `wi` at a tier
+## (-1: the rank of the ship you fly).
+func rescue_pay(wi: int, n: int, tier := -1) -> float:
+	var pr: int = g.pay.flying_rank() if tier < 0 else int(Tiers.PAY_RANK[Tiers.clamp_idx(tier)])
+	var extra := 1.0 if tier < 0 else 1.0 + 0.1 * tier
+	return g.pay.job_pay(pr, (RESCUE_MIN + RESCUE_PER * n) * extra * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))
+
+## A call's tier, 0-4 (old saves and beacons: Easy).
+func tier_of(r: Dictionary) -> int:
+	return Tiers.clamp_idx(int(r.get("tier", 0)))
+
+## Why you can't take this call yet ("" when you can).
+func lock_text(r: Dictionary) -> String:
+	return Tiers.ship_lock(tier_of(r), g.pay.flying_rank())
+
+## Raiders circling a call, spawned when you come close.
+func spawn_guard(r: Dictionary):
+	r.guarded = true
+	var cls: Array = RESCUE_GUARD[tier_of(r)]
+	for i in range(cls.size()):
+		var p: Vector2 = (r.p as Vector2) + Vector2.from_angle(TAU * i / float(cls.size())) * 160.0
+		var o: Dictionary = g.combat.spawn(int(r.wi), "rust", str(cls[i]), p)
+		o.aggro = true
+		o.home = r.p
+	if not cls.is_empty():
+		g.combat.alert("Raiders are circling the %s" % ("escape pod" if r.pod else "survivors"), Color("#ff6a5a"))
 
 ## A rescue taken straight from a distress beacon (travel_events.gd): it is
 ## yours at once, picked up and paid like a call from the station board.
@@ -196,6 +230,10 @@ func accept(id: int) -> bool:
 	for o in offers(wi):
 		if int(o.id) != id:
 			continue
+		var why := lock_text(o)
+		if why != "":
+			g.notify(why, Color("#ff8a4a"))
+			return false
 		offers(wi).erase(o)
 		rescues().append(o.duplicate())
 		g.bus.emit_event("contract", {"id": "rescue:%d" % id, "kind": "rescue", "state": "accepted"})
@@ -210,6 +248,8 @@ func payout(r: Dictionary) -> float:
 func step_rescues(docked: bool):
 	for r in rescues().duplicate():
 		if not r.aboard:
+			if int(r.wi) == int(g.S.current) and tier_of(r) > 0 and not r.get("guarded", false) and (g.S.player as Vector2).distance_to(r.p) < GUARD_R:
+				spawn_guard(r)
 			if int(r.wi) == int(g.S.current) and not g.combat.flag_down() and (g.S.player as Vector2).distance_to(r.p) < PICKUP_R and (g.S.velocity as Vector2).length() < PICKUP_SPEED:
 				r.aboard = true
 				r.med = has_medbay()

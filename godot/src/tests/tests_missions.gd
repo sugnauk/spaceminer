@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -445,6 +445,7 @@ func test_foot_failures():
 	# abandoning is recorded
 	var gr = g.ground
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # Easy: the starter ship can take it
 	gr.accept(str(m.id))
 	var key: String = gr.log_key(m)
 	var a0 := _log(key, "abandoned")
@@ -748,3 +749,61 @@ func _board_tier(ty: String, tier: int) -> Variant:
 		ok(false, "the tier-%d site scene is up" % tier)
 		return null
 	return room
+
+## v0.60: the combat ladder, rescue calls and mining plot contracts on the
+## same five tiers.
+func test_tiers_more():
+	t.fresh()
+	var L = g.ladder
+	var ok_rungs := true
+	for r in range(L.RUNGS.size()):
+		ok_rungs = ok_rungs and int(L.make_offer(r, 0).tier) == r and int(L.board_rows()[r].tier) == r
+	ok(ok_rungs, "the five ladder rungs are the five tiers, Drone sweep Easy to Warlord hunt Elite")
+	# rescue calls
+	var rl = g.roles
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	rl.st().offers.clear()
+	var seen := {}
+	for i in range(12):
+		rl.st().offers.clear()
+		for o in rl.offers(0):
+			seen[int(o.get("tier", -1))] = true
+	ok(not seen.has(-1) and not seen.has(2) and seen.has(0), "rescue calls carry a tier: Easy for a new pilot, now and then Standard")
+	ok(rl.lock_text({"tier": 0}) == "" and rl.lock_text({"tier": 1}) != "", "a Standard rescue call needs a bought ship")
+	ok(rl.rescue_pay(0, 2, 4) > rl.rescue_pay(0, 2, 0), "an Elite rescue pays more than an Easy one")
+	var call := {"id": 9970, "wi": 0, "p": Vector2(2400, 0), "n": 3, "pod": true, "aboard": false, "med": false, "tier": 3, "pay": 1000.0}
+	rl.rescues().append(call)
+	g.S.player = Vector2(2400, 900)
+	g.S.velocity = Vector2.ZERO
+	rl.tick = 1.0
+	rl.step(0.1, false)
+	var guards := 0
+	for x in g.S.worlds[0].warships:
+		if x.get("home", null) == call.p:
+			guards += 1
+	ok(call.get("guarded", false) and guards == (rl.RESCUE_GUARD[3] as Array).size(), "raiders circle a Veteran rescue call (%d)" % guards)
+	g.S.worlds[0].warships = []
+	rl.rescues().clear()
+	# mining plot contracts
+	var pp = g.plots
+	var wi := int(g.S.current)
+	pp.st().offers.erase(str(wi))
+	var tiers_ok := true
+	for o in pp.offers(wi):
+		var nn: Vector2i = pp.PLOT_N[pp.tier_of(o)]
+		tiers_ok = tiers_ok and o.has("tier") and int(o.n) >= nn.x and int(o.n) <= nn.y
+	ok(tiers_ok, "mining contracts carry a tier, and the load fits it")
+	ok(pp.lock_text({"tier": 0}) == "" and pp.lock_text({"tier": 2}) != "", "a Hard mining contract needs a medium hull")
+	var j := {"id": 9980, "wi": wi, "k": 5, "n": 200, "tier": 2, "pay": 1.0, "got": 0}
+	pp.spawn_raiders(j)
+	ok(j.raided and g.S.worlds[wi].warships.size() == (pp.PLOT_RAIDERS[2] as Array).size(), "claim raiders come for a Hard contract plot")
+	g.S.worlds[wi].warships = []
+	# the app shows them all
+	var keys := {}
+	g.S.contracts.offers.append(L.make_offer(0, 0))
+	g.S.contracts.offers.back().id = 99990
+	for e in g.contracts_app.entries():
+		if int(e.get("tier", -1)) >= 0:
+			keys[str(e.key).get_slice(":", 0)] = true
+	ok(keys.has("plot") and keys.has("job"), "the Contracts app shows tiers on mining contracts and ladder rungs (%s)" % ", ".join(keys.keys()))
