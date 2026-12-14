@@ -108,6 +108,7 @@ func board_site() -> Variant:
 	var gr = g.ground
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
 	m.foe = "bandit"
