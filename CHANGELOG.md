@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.68.0 (2026-12-14)
+
+- Drone racing has been removed from the game: the Racing tab, the menu entry, the race controls and its achievements and codex entry are gone.
+- Old saves still load; racing drones and race records in them are simply ignored.
+
 ## v0.67.1 (2026-12-14)
 
 - Fixed two automated tests: the area map test no longer fails when it rolls a strike contract, and the pacing test allows the quicker first upgrade that the bigger space brings.
