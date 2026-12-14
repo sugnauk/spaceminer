@@ -444,9 +444,11 @@ func test_foot_failures():
 		_leave(room)
 	# abandoning is recorded
 	var gr = g.ground
+	if not gr.active().is_empty():
+		gr.abandon()     # a contract left over from the escort run above
 	var m: Dictionary = gr.offers("legal")[0]
 	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
-	gr.accept(str(m.id))
+	ok(gr.accept(str(m.id)), "took a contract to abandon")
 	var key: String = gr.log_key(m)
 	var a0 := _log(key, "abandoned")
 	gr.abandon()
