@@ -80,7 +80,7 @@ func step(dt: float):
 		g.audio.play("overheat", S.player)
 	if f > 0.0 and not warned_bingo and pump_dist() > DOCK_R * 3.0 and f < g.ship.fuel_to_home():
 		warned_bingo = true
-		g.notify("Bingo fuel: barely enough to cruise home. Turn back now (R)", Color("#ff8a4a"))
+		g.notify("Bingo fuel: not enough to fly home at cruise. Turn back now (R)", Color("#ff8a4a"))
 	if stranded() and not warned_dry:
 		warned_dry = true
 		g.notify("Out of fuel: you are drifting. Call a rescue tug (R) or wait for a refuelling drone", Color("#ff8a6a"))

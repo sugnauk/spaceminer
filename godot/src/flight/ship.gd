@@ -501,7 +501,6 @@ func border_centre() -> Vector2:
 
 var border_hit := 0.0      # 1 on contact, fades; drives the shimmer
 
-## Fuel needed to fly home from here at cruise, with a margin.
 ## Fuel to fly home the way R does: the autopilot cruises legs longer than
 ## CRUISE_AUTO_R (5x the speed for 1.5x the burn) and flies the last
 ## CRUISE_AUTO_R at normal speed, with a 25% margin. Before v0.70 this
