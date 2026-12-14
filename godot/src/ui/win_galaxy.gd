@@ -42,12 +42,6 @@ func build_galaxy():
 	ui.fill_galaxy_side(side)
 
 
-func galaxy_share_line() -> String:
-	var parts: Array = ["You %.1f%%" % (g.galaxy.share("player") * 100.0)]
-	for d in g.factions.DEFS:
-		parts.append("%s %.0f%%" % [d.short, g.galaxy.share(d.key) * 100.0])
-	return "  ".join(parts)
-
 
 func fill_galaxy_side(side: VBoxContainer):
 	for c in side.get_children():
@@ -56,9 +50,6 @@ func fill_galaxy_side(side: VBoxContainer):
 	var s: Dictionary = g.db.systems[si]
 	var here: int = g.db.system_of(int(g.S.current))
 	var kn: int = g.galaxy.known(si)
-	side.add_child(ui.lbl("GALAXY SHARE", 8, ui.C_DIM))
-	side.add_child(ui.wrap_lbl(ui.galaxy_share_line(), 8, ui.C_TEXT, 280))
-	side.add_child(ui.spacer(4))
 	if kn < 1:
 		side.add_child(ui.lbl("UNCHARTED SYSTEM", 16, ui.C_DIM))
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))

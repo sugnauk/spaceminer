@@ -148,32 +148,10 @@ func build_sectors(wi: int):
 
 
 ## Home > Goals (v0.71: one goals page): corporation level and the goal list
-## (ui_craft.gd), then the corporation's long-run standing.
+## (ui_craft.gd), then the Vharr incursion and relic sites.
 func build_goals():
 	g.goals_ui.build(ui.body)
 	var eg = g.endgame
-	var share: float = eg.galaxy_share()
-	ui.body.add_child(ui.wrap_lbl("Galaxy share is the main measure of your corporation: the part of every ring sector in the galaxy that you hold. Milestones mark progress in eight areas. Each victory path can be won once, and you can keep playing after winning.", 8, ui.C_DIM, 760))
-	var sb := ui.bar(300, 10, ui.C_GOLD)
-	sb.value = share
-	sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ui.body.add_child(ui.hbox([ui.lbl("Galaxy share %.1f%%" % (share * 100.0), 16, ui.C_GOLD), sb]))
-	ui.body.add_child(ui.header("VICTORY PATHS"))
-	for p in eg.PATHS:
-		var pb := ui.bar(220, 8, Color("#7be07b") if eg.won(p) else ui.C_GOLD)
-		pb.value = eg.path_progress(p)
-		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var nm: String = str(eg.PATHS[p].name) + ("  (WON)" if eg.won(p) else "  %d%%" % int(eg.path_progress(p) * 100.0))
-		var info := ui.vbox([ui.lbl(nm, 8, Color("#7be07b") if eg.won(p) else ui.C_TEXT), ui.wrap_lbl(str(eg.PATHS[p].desc), 8, ui.C_DIM, 460)])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ui.body.add_child(ui.hbox([info, pb]))
-	ui.body.add_child(ui.header("MILESTONES  •  %d of %d" % [eg.milestone_count(), eg.CATS.size() * 3]))
-	for cat in eg.CATS:
-		var parts: Array = []
-		for t in range(3):
-			var m: Array = eg.MILESTONES[cat][t]
-			parts.append(("✓ " if eg.reached(cat, t) else "○ ") + str(m[1]))
-		ui.body.add_child(ui.hbox([ui.lbl(str(eg.CAT_NAMES[cat]), 8, ui.C_TEXT), ui.lbl("   ".join(parts), 8, ui.C_GOLD if eg.tier_of(cat) > 0 else ui.C_DIM)]))
 	var a: Dictionary = eg.state().arc
 	ui.body.add_child(ui.header("VHARR INCURSION"))
 	var txt := "Quiet for now. The Vharr launch a major offensive once your territory grows large."

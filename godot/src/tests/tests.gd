@@ -1666,40 +1666,7 @@ func test_colonies():
 
 func test_endgame():
 	var eg = g.endgame
-	ok(eg.CATS.size() == 8 and eg.PATHS.size() == 4, "eight milestone areas and four victory paths")
-	var sh: float = eg.galaxy_share()
-	ok(sh > 0.0 and sh < 0.1, "galaxy share starts small (%.3f)" % sh)
-	ok(eg.milestone_count() == 0, "no milestones at the start")
-	g.S.earned = 2e6
-	var cr := float(g.S.credits)
-	eg.check_milestones()
-	ok(eg.reached("economy", 0) and not eg.reached("economy", 1), "earning a million reaches the first economy milestone")
-	var n1: int = eg.milestone_count()
-	eg.check_milestones()
-	ok(eg.milestone_count() == n1, "milestones are awarded once")
-	g.S.stats["ships_destroyed"] = 60
-	eg.check_milestones()
-	ok(eg.tier_of("military") == 2 and float(g.S.credits) > cr, "military milestones pay out")
-	# victory paths
-	for p in eg.PATHS:
-		ok(not eg.won(p) and eg.path_progress(p) < 1.0, p + " victory is not yet won")
-	g.factions.change("rust", 200.0)
-	g.factions.change("concord", 200.0)
-	g.S.standing["vharr"] = -20.0
-	ok(is_equal_approx(eg.path_progress("diplomacy"), 1.0), "allied with both and the Vharr calmed completes diplomacy")
-	eg.check_victory()
-	ok(eg.won("diplomacy"), "diplomatic victory is won")
-	eg.check_victory()
-	ok(eg.state().victories.size() == 1, "a victory is only won once, and play continues")
-	for t in g.db.data.PLANS:
-		g.S.plans[t.key] = true
-	for k in g.combat.TECH:
-		g.combat.navy().tech[k] = true
-	if g.ftech != null:
-		for d in g.ftech.DEFS:
-			g.ftech.grant(str(d.key), "test")
-	eg.check_victory()
-	ok(eg.won("technology"), "technological victory with every tech")
+	ok(not eg.has_method("check_milestones") and not eg.has_method("check_victory"), "no milestones or victory paths: the late game is an open sandbox (v0.71)")
 	# war arc
 	var vp := 19
 	g.S.unlocked = 20
@@ -1740,7 +1707,7 @@ func test_endgame():
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(eg.won("diplomacy") and eg.reached("economy", 0) and eg.state().arc.get("done", false), "milestones, victories and the arc survive a save")
+	ok(eg.state().arc.get("done", false), "the arc survives a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 

@@ -518,7 +518,7 @@ func update_alerts():
 			c[0].hide()
 
 ## Objectives: the tutorial step first, then an active job, goal chains,
-## other jobs and the galaxy share. Up to three rows.
+## other jobs. Up to three rows.
 func update_tracker():
 	var rows: Array = []        # [colour, text, value, sub]
 	var gs = g.get("guided")
@@ -563,9 +563,6 @@ func update_tracker():
 		if pinned.has(str(o.get("text", "Job"))):
 			continue
 		rows.append([ui.C_GOLD, str(o.get("text", "Job")), g.jobs.where_text(o), ""])
-	var eg = g.get("endgame")
-	if eg != null and rows.size() < 3:
-		rows.append([ui.C_CYAN, "Galaxy share", "%.1f%%" % (eg.galaxy_share() * 100.0), ""])
 	for i in range(obj_rows.size()):
 		var r: Array = obj_rows[i]
 		var on: bool = i < rows.size()

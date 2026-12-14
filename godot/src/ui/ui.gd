@@ -787,7 +787,7 @@ func build_factions():
 
 var war_fleet := 0
 
-## Goals window: galaxy share, victory paths, milestones and the war arc.
+## Goals page: the goal list, the war arc and relic sites.
 func build_goals():
 	return w_industry.build_goals()
 func build_colonies():
@@ -814,9 +814,6 @@ var gmap := {}
 
 func build_galaxy():
 	return w_galaxy.build_galaxy()
-
-func galaxy_share_line() -> String:
-	return w_galaxy.galaxy_share_line()
 
 func fill_galaxy_side(side: VBoxContainer):
 	return w_galaxy.fill_galaxy_side(side)

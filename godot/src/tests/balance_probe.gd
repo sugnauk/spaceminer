@@ -17,7 +17,6 @@ func run():
 	passive()
 	raids()
 	incursion()
-	milestones()
 
 ## Earnings in the opening hour of real autoplay.
 func income():
@@ -189,15 +188,6 @@ func incursion():
 	var eg = g.endgame
 	var m: float = 1.0 + eg.ARC_ESCALATION * 0.25
 	print("  triggers at escalation %.1f; waves %s CR" % [eg.ARC_ESCALATION, str([g.fmt(25000.0 * m), g.fmt(50000.0 * m), g.fmt(100000.0 * m)])])
-
-func milestones():
-	print("== milestones")
-	var eg = g.endgame
-	for cat in eg.CATS:
-		var parts: Array = []
-		for m in eg.MILESTONES[cat]:
-			parts.append("%s@%s:%s CR+%d RP" % [m[1], g.fmt(float(m[0])) if float(m[0]) >= 1000 else str(m[0]), g.fmt(float(m[2])), int(m[3])])
-		print("  %-14s %s" % [cat, "  ".join(parts)])
 
 # ------------------------------------------------------------ v0.26 economy
 

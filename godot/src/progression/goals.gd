@@ -203,10 +203,6 @@ func on_system():
 	add_xp(200.0)
 	toast("system", "New system charted", "+200 XP", Color("#9fe8ff"))
 
-func on_milestone(cat: String, tier: int):
-	add_xp(150.0 * pow(3.0, tier))
-	toast("milestone", "Milestone reached", "+%d XP" % int(150.0 * pow(3.0, tier)), Color("#ffd27a"))
-
 # ----------------------------------------------------------------- goals
 
 ## Every goal the corporation could pursue right now, most useful first.
