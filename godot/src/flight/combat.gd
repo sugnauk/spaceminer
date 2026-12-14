@@ -436,6 +436,8 @@ func step_world(wi: int, dt: float, vis: bool):
 		return
 	step_raids(wi, dt)
 	var ships: Array = w.get("warships", [])
+	if wi == int(g.S.current) and g.get("dogfight") != null:
+		g.dogfight.step_world_bolts(wi, dt)
 	if ships.is_empty() and w.get("outpost_hp", {}).is_empty():
 		step_wrecks(wi, dt)
 		return

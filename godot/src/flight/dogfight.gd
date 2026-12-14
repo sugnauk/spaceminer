@@ -56,6 +56,7 @@ var ai := {}                         # warship id -> attack-run state
 var seen := {}                       # warship id -> [last p, velocity]
 var bubble := {}                     # warship id -> shield flash 0..1
 var target_id := -1                  # the ship your guns are on (pip)
+var stepped := false                 # step_player stepped us this frame
 
 func _init(game):
 	g = game
@@ -231,8 +232,10 @@ func enemy_shot(s: Dictionary, dir: Vector2, cad: float):
 
 # ------------------------------------------------------------------ step
 
-## Per frame on the current planet (combat.step_player calls it).
+## Per frame on the current planet. combat.step_player calls it; the
+## world step (step_world_bolts) covers frames where step_player didn't run.
 func step(wi: int, dt: float):
+	stepped = true
 	dash_cd = maxf(0.0, dash_cd - dt)
 	dash_vis = maxf(0.0, dash_vis - dt * 3.0)
 	var w: Dictionary = g.S.worlds[wi]
@@ -259,6 +262,14 @@ func step(wi: int, dt: float):
 		if float(bubble[id]) <= 0.0:
 			bubble.erase(id)
 	step_bolts(wi, ws, dt)
+
+## From combat.step_world on the current planet: bolts keep flying on
+## frames where step_player didn't run (your ship down, tests).
+func step_world_bolts(wi: int, dt: float):
+	if stepped:
+		stepped = false
+		return
+	step_bolts(wi, g.S.worlds[wi].get("warships", []), dt)
 
 func step_bolts(wi: int, ws: Array, dt: float):
 	var i := b_pos.size() - 1
