@@ -445,6 +445,7 @@ func test_foot_failures():
 	# abandoning is recorded
 	var gr = g.ground
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
 	gr.accept(str(m.id))
 	var key: String = gr.log_key(m)
 	var a0 := _log(key, "abandoned")
