@@ -136,7 +136,7 @@ var jobs                    # job board: hauling, bounty and salvage jobs
 var pay                     # pay scale: CR per minute by rank (src/careers/payscale.gd)
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
 var guided                  # guided start for new games (src/progression/guided_start.gd)
-var galaxy                  # procedural galaxy: fog, permits, routes, ownership
+var galaxy                  # procedural galaxy: fog, jump routes, ownership
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
@@ -565,7 +565,7 @@ func _ready():
 			# dev: jump straight to planet N (ignores unlocks) for renders
 			var pi := int(args[i + 1])
 			S.unlocked = maxi(int(S.unlocked), pi + 1)
-			S.permits[str(db.system_of(pi))] = true
+			S.open_systems[str(db.system_of(pi))] = true
 			travel(pi)
 		if args[i] == "--settle":
 			# dev: a grown station ring on the current planet, for renders
@@ -935,7 +935,7 @@ func rebuild_all():
 func new_state(gen: bool) -> Dictionary:
 	var s := {
 		"version": 4, "time_saved": 0.0, "play_time": 0.0, "credits": 0.0, "earned": 0.0, "rp": 0.0, "blueprints": 0,
-		"uniques": {}, "current": 0, "unlocked": 1, "permits": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
+		"uniques": {}, "current": 0, "unlocked": 1, "open_systems": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
 		"upgrades": {}, "equipment": {}, "owned": {}, "research": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
 		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
 		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
