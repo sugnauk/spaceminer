@@ -1204,6 +1204,39 @@ func _arrived(b: Dictionary):
 		b.job = {}
 		b.path = [ramp_low(), b.home] if j.dir == "on" else [b.home]
 
+## v0.71 crew jobs: your companion bots at their stations aboard
+## (companions.crew_spots): the co-pilot beside the pilot seat, the engineer
+## at the panel it is fixing (sparks and a welding glow while it works),
+## gunners at the gun feeds. Your follower stays with you in a hangar; aboard
+## in space it goes to its station like the rest.
+func draw_crew(v, t: float):
+	var cm = g.get("companions") if g != null else null
+	if cm == null:
+		return
+	var fid: int = int(buddy.bot.get("id", -1)) if buddy != null and not buddy.hidden() else -1
+	var i := 0
+	for e in cm.crew_spots(ship):
+		var b: Dictionary = e.bot
+		i += 1
+		if int(b.id) == fid or not visible_at(e.p, 30.0):
+			continue
+		var kd: Dictionary = cm.kind_of(b)
+		var hov: bool = bool(kd.get("hover", false))
+		var fz := floor_z(e.p)
+		var z := fz + (5.0 + sin(t * 2.2 + i) * 1.2 if hov else 0.0)
+		var ang: float = float(e.face)
+		if bool(e.busy):
+			z += absf(sin(t * 7.0 + i)) * 0.8
+			ang += sin(t * 3.0 + i) * 0.25
+		v.put(cm.model(b), e.p, ang, cm.DRAW_SCALE, Color(0, 0, 0, 1), z, e.p.y + 0.1)
+		match str(e.job):
+			"engineer":
+				if bool(e.busy):
+					var flick := 0.5 + 0.5 * absf(sin(t * 23.0)) * (0.6 + 0.4 * sin(t * 5.0))
+					v.add_light(e.p + Vector2(0, -8), fz + 8.0, 26.0, Color(1.0, 0.7, 0.35), flick)
+			"copilot":
+				v.add_light(e.p + Vector2(0, -8), fz + 10.0, 18.0, Color(1.0, 0.35, 0.3) if bool(e.busy) else Color(0.45, 0.95, 1.0), 0.45)
+
 func draw_bots(v):
 	var pp := pile_p()
 	for i in range(pile.size()):
@@ -1360,6 +1393,8 @@ func draw_room(v):
 			mdl = frame("vx_chr_player", n.walk, n.wait <= 0.0)
 		v.put(mdl, n.p, n.face, 1.0, tint(SLOT), floor_z(n.p) + bounce(n.walk, n.wait <= 0.0), n.p.y + 0.1)
 	draw_bots(v)
+	if ship != null and not exterior and arrive < 0.0 and launch < 0.0:
+		draw_crew(v, t)
 	if buddy != null:
 		buddy.draw(v)
 	if arrive < 0.0 and launch < 0.0:

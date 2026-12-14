@@ -2261,6 +2261,36 @@ func test_companions():
 	ok(cm.owned().size() == n_bots and not g.pilot.rented(), "bots are not lost with the ship (rented crew is)")
 	g.S.relaunch = 0.0
 	g.S.flag_hp = g.combat.flag_max()
+	# v0.71 crew jobs: engineer and co-pilot
+	ok(cm.assign_job(int(bots[1].id), "engineer") and cm.job_of(bots[1]) == "engineer" and str(cm.engineer().name) == str(bots[1].name), "a bot can be your engineer")
+	ok(cm.assign_job(int(bots[2].id), "copilot") and str(cm.copilot().name) == str(bots[2].name), "and another your co-pilot")
+	ok(cm.assign_job(int(bots[0].id), "engineer") and cm.job_of(bots[1]) == "" and cm.job_of(bots[0]) == "engineer" and cm.crewing(bots[0]) == -1, "one engineer per ship: a new one moves the old one off (and off its turret)")
+	var subs: Dictionary = g.pilot.st().sub
+	subs.engines = 0.0
+	subs.shields = 0.5
+	ok(cm.repair_target() == "engines", "the engineer works on failed systems first")
+	for i in range(400):
+		cm.step_crew(0.1)
+	ok(is_equal_approx(float(subs.engines), cm.FIELD_CAP) and is_equal_approx(float(subs.shields), cm.FIELD_CAP), "engineers patch systems back up to the field cap")
+	ok(cm.repair_target() == "", "and leave the rest for the hangar")
+	g.pilot.st().flares = 3
+	g.pilot.flare_cd = 0.0
+	var fl0: int = cm.flares_out
+	g.pilot.launch_missile(g.S.player + Vector2(120, 0), Vector2.ZERO, -1, 1)
+	for i in range(30):
+		cm.step_crew(0.05)
+	ok(cm.flares_out == fl0 + 1 and int(g.pilot.st().flares) == 2, "the co-pilot drops flares against a missile locked on to you")
+	g.pilot.clear_missiles()
+	ok(g.aboard.crewed(), "a co-pilot counts as crew to leave the seat")
+	g.S.hull_id = _hull("halberd")
+	g.ship.compute()
+	ok(cm.copilot().is_empty() and cm.job_of(bots[2]) == "", "crew jobs belong to the hull they were given on")
+	g.S.hull_id = _hull("leviathan")
+	g.ship.compute()
+	cm.unassign(int(bots[0].id))
+	cm.unassign(int(bots[2].id))
+	for k in g.pilot.SUBSYSTEMS:
+		subs[k] = 1.0
 	# follower
 	cm.set_active(int(bots[2].id))
 	ok(str(cm.active().kind) == "rollo", "any bot can be your follower")

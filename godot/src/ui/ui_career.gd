@@ -154,7 +154,8 @@ func build_career(body: VBoxContainer):
 				for i in range(1, lines.size()):
 					body.add_child(ui.lbl(str(lines[i]), 8, ui.C_TEXT))
 
-## Companion bots: your follower on foot, turret crew and aim chips.
+## Companion bots: your follower on foot, their crew jobs aboard (gunner,
+## engineer, co-pilot) and upgrade chips.
 func build_companions(body: VBoxContainer):
 	var ui = g.ui
 	var cm = g.companions
@@ -162,7 +163,7 @@ func build_companions(body: VBoxContainer):
 		return
 	body.add_child(ui.header("Companions  %d/%d" % [cm.owned().size(), cm.MAX_BOTS]))
 	if cm.owned().is_empty():
-		body.add_child(ui.wrap_lbl("Companion bots follow you on foot and crew a turret for free. Buy one at BOLT & BEEP on any station's Promenade (Tink %s, Rollo %s, Glim %s CR)." % [g.fmt(cm.KINDS.tink.price), g.fmt(cm.KINDS.rollo.price), g.fmt(cm.KINDS.glim.price)], 8, ui.C_DIM, 620))
+		body.add_child(ui.wrap_lbl("Companion bots follow you on foot and work aboard for free: as a gunner, an engineer who patches systems mid-fight, or a co-pilot who takes the helm and the flares. Buy one at BOLT & BEEP on any station's Promenade (Tink %s, Rollo %s, Glim %s CR)." % [g.fmt(cm.KINDS.tink.price), g.fmt(cm.KINDS.rollo.price), g.fmt(cm.KINDS.glim.price)], 8, ui.C_DIM, 620))
 		return
 	var ts: Array = g.ship.guns(true)
 	var tm: Array = cm.turret_map()
@@ -179,6 +180,10 @@ func build_companions(body: VBoxContainer):
 		body.add_child(ui.lbl("Turrets  //  " + "   ".join(parts), 8, ui.C_TEXT))
 	else:
 		body.add_child(ui.lbl("This ship has no turrets for your bots to crew.", 8, ui.C_DIM))
+	var en: Dictionary = cm.engineer()
+	var cpb: Dictionary = cm.copilot()
+	body.add_child(ui.lbl("Stations  //  Engineer: %s   Co-pilot: %s" % [str(en.get("name", "none")), str(cpb.get("name", "none"))], 8, ui.C_TEXT))
+	body.add_child(ui.wrap_lbl("Engineers patch damaged systems in flight, failed ones first, up to %d%% (the rest is a hangar job). A co-pilot lets you leave the seat with hostiles close and drops flares when a missile closes in." % int(cm.FIELD_CAP * 100.0), 8, ui.C_DIM, 620))
 	for b in cm.owned():
 		var bid := int(b.id)
 		var nm: Label = ui.lbl("%s  (%s)" % [str(b.name), str(cm.kind_of(b).get("name", ""))], 8, ui.C_CYAN if bid == int(cm.st().active) else ui.C_TEXT)
@@ -188,13 +193,13 @@ func build_companions(body: VBoxContainer):
 		var row: HBoxContainer = ui.hbox([nm, inf])
 		var act: bool = bid == int(cm.st().active)
 		row.add_child(ui.btn("Following" if act else "Follow me", func(): cm.set_active(bid); ui.refresh(), act, "Your active follower on foot", 8))
-		var slot: int = cm.crewing(b)
-		if slot >= 0:
-			row.add_child(ui.btn("Leave turret", func(): cm.unassign(bid); ui.refresh(), false, "", 8))
-		else:
-			row.add_child(ui.btn("Crew a turret", func(): cm.assign(bid); ui.refresh(), ts.is_empty() or cm.free_turrets().is_empty(), "Crews a free turret on this ship for good", 8))
+		var job: String = cm.job_of(b)
+		row.add_child(ui.btn("Gunner", func(): cm.assign_job(bid, "gunner"); ui.refresh(), job == "gunner" or ts.is_empty() or cm.free_turrets().is_empty(), "Crews a free turret on this ship", 8))
+		row.add_child(ui.btn("Engineer", func(): cm.assign_job(bid, "engineer"); ui.refresh(), job == "engineer", "Patches damaged systems in flight", 8))
+		row.add_child(ui.btn("Co-pilot", func(): cm.assign_job(bid, "copilot"); ui.refresh(), job == "copilot", "Takes the helm and drops flares against missiles", 8))
+		row.add_child(ui.btn("Off duty", func(): cm.unassign(bid); ui.refresh(), job == "" and int(b.get("hull", -1)) < 0, "No job aboard", 8))
 		var cp: float = cm.chip_price(b)
-		row.add_child(ui.btn("Aim chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Aim maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "+10% turret aim", 8))
+		row.add_child(ui.btn("Chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Chips maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "Better at every job: +10% aim, faster repairs, quicker flares", 8))
 		body.add_child(row)
 	var fn := "Nobody"
 	if not cm.active().is_empty():

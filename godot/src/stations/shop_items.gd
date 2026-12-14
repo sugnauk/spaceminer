@@ -578,7 +578,7 @@ func info(item: Dictionary) -> Dictionary:
 			var cm = g.companions
 			var bk: Dictionary = cm.KINDS.get(str(item.key), {})
 			d.name = str(bk.get("name", item.key)) + " companion bot"
-			d.desc = str(bk.get("desc", "")) + " Follows you on foot and crews a turret for free (aim %d%%, chips raise it). You own %d of %d." % [int(cm.AIM_BASE * 100.0), cm.owned().size(), cm.MAX_BOTS]
+			d.desc = str(bk.get("desc", "")) + " Follows you on foot and works aboard for free as a gunner (aim %d%%), engineer or co-pilot; chips make it better at each. You own %d of %d." % [int(cm.AIM_BASE * 100.0), cm.owned().size(), cm.MAX_BOTS]
 			d.price = float(bk.get("price", 0.0))
 			d.lock = cm.buy_lock(str(item.key))
 			d.model = str(bk.get("model", ""))
@@ -586,14 +586,14 @@ func info(item: Dictionary) -> Dictionary:
 		"botchip":
 			var cm2 = g.companions
 			var tb: Dictionary = chip_target()
-			d.name = "Turret aim chip"
+			d.name = "Bot upgrade chip"
 			d.model = "vx_holo_range"
 			d.scale = -10.0
 			if tb.is_empty():
-				d.desc = "+10% turret aim for a companion bot (two chips each)."
+				d.desc = "Makes a companion bot better at its job: +10% turret aim, faster repairs or quicker flares (two chips each)."
 				d.lock = "You have no bots" if cm2.owned().is_empty() else "Every bot has both chips"
 			else:
-				d.desc = "+10%% turret aim for %s (now %d%%). Two chips per bot." % [str(tb.name), int(round(cm2.aim(tb) * 100.0))]
+				d.desc = "Makes %s better at its job: +10%% aim, faster repairs or quicker flares (now %s). Two chips per bot." % [str(tb.name), cm2.skill_line(tb)]
 				d.price = cm2.chip_price(tb)
 		"decor":
 			var dc = g.get("decor")
@@ -657,7 +657,7 @@ func info(item: Dictionary) -> Dictionary:
 		d["short"] = true
 	return d
 
-## The bot an aim chip bought here goes to: your follower, else the first
+## The bot an upgrade chip bought here goes to: your follower, else the first
 ## bot with a chip slot left.
 func chip_target() -> Dictionary:
 	var cm = g.get("companions")

@@ -688,6 +688,9 @@ func step(dt: float, docked: bool):
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)
+	# v0.71 crew jobs: the engineer patches subsystems, the co-pilot flares
+	if g.get("companions") != null:
+		g.companions.step_crew(dt)
 	var w: Dictionary = g.S.worlds[wi]
 	enemy_missiles(w, dt)
 	step_missiles(dt)

@@ -530,6 +530,10 @@ func update_alerts():
 	var fails: Array = g.damage.failures() if g.get("damage") != null and not g.combat.flag_down() else []
 	if not fails.is_empty():
 		list.append([ui.C_BAD, "\n".join(fails)])
+	# v0.71 crew jobs: what your engineer and co-pilot are up to
+	var cl: String = g.companions.crew_line() if g.get("companions") != null and not g.combat.flag_down() else ""
+	if cl != "":
+		list.append([ui.C_CYAN, "CREW  •  " + cl])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
 		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet (Wristlink %s)" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("wristlink")]])
