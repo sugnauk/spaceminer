@@ -14,6 +14,7 @@ shader_type canvas_item;
 uniform sampler2D surf : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nrm : filter_linear_mipmap, repeat_disable;
 uniform sampler2D misc : filter_linear_mipmap, repeat_disable;
+uniform sampler2D hmax : filter_nearest, repeat_disable;       // max height per 16x16 misc texels (+ neighbours)
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;   // tiling bump noise for close-ups
 uniform sampler2D grain_tex : filter_linear_mipmap, repeat_enable;    // tiling smooth noise: albedo and cloud detail
 uniform float F = 512.0;          // atlas texels per face edge
@@ -39,6 +40,14 @@ uniform float tilt = 0.0;         // view tilt (radians): 0 = looking down the p
 uniform float atmo = 1.0;         // atmosphere thickness
 uniform float fade = 1.0;         // overall opacity (backdrop giant sits behind haze)
 uniform int quality = 2;          // 0 web-lite, 1 web, 2 desktop: close-up detail octaves
+// v0.60 voxel planets (style B): the ground is ray-marched through a block
+// grid fixed to the planet, the block size scaled to the screen (about
+// vox_px pixels a block, stepping by powers of two), so a planet reads as
+// voxel terrain at every zoom and its blocks subdivide as you close in,
+// under the same soft HD atmosphere, clouds and lights.
+uniform float voxel_on = 1.0;
+uniform float vox_amp = 0.07;     // relief height, fraction of the radius
+uniform float vox_px = 5.0;
 
 float rh1(float x) {
 	return fract(sin(x * 127.1 + ring_seed * 3.7) * 43758.5453);
@@ -90,6 +99,134 @@ vec2 atlas_uv(vec3 d) {
 	return (cell * S + local) / (vec2(3.0, 2.0) * S);
 }
 
+// Voxel terrain columns on the cube-sphere: each cube face is cut into
+// nf x nf columns, and a column of land stands up in whole blocks (about as
+// tall as they are wide) by its terrain height. Sea level stays a smooth HD
+// sphere, so oceans read smooth and every mountain, mesa and canyon is built
+// of blocks.
+// Column at point p: (face, column x, column y); f = where in the column
+// (0..1); auv = the column centre in the atlas.
+vec3 col_id(vec3 p, float nf, out vec2 f, out vec2 auv) {
+	vec3 c = cube_uv(p);
+	vec2 g = (c.xy * 0.5 + 0.5) * nf;
+	vec2 gi = floor(g);
+	f = g - gi;
+	float S = F + 2.0 * G;
+	vec2 cell = vec2(mod(c.z, 3.0), floor(c.z / 3.0));
+	auv = (cell * S + (gi + 0.5) / nf * F + G) / (vec2(3.0, 2.0) * S);
+	return vec3(c.z, gi);
+}
+
+vec3 col_dir(vec3 id, float nf) {
+	return normalize(cube_dir(id.x, (id.yz + 0.5) / nf * 2.0 - 1.0));
+}
+
+float col_top(vec2 auv, float k, float levels, float hl) {
+	float h = textureLod(misc, auv, hl).a;
+	float q = floor(h * levels + 0.5);
+	return q < 0.5 ? 0.0 : 1.0 + k * q / levels;
+}
+
+// March a ray (planet space, radius 1) to the ground, column by column.
+// Returns 0 miss, 1 a block top, 2 a block side, 3 the smooth ground sphere.
+// cdir: the column's centre; fn: face normal; hp: hit point; f2: where on
+// the face (0..1); hk: the block's height (0..1).
+int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out vec3 fn, out vec3 hp, out vec2 f2, out float hk) {
+	cdir = vec3(0.0, 0.0, 1.0); fn = cdir; hp = cdir; f2 = vec2(0.5); hk = 0.0;
+	float rmax = 1.0 + k + 1.0 / nf;
+	float b = dot(ro, rd);
+	float hd = b * b - (dot(ro, ro) - rmax * rmax);
+	if (hd < 0.0) return 0;
+	float t = -b - sqrt(hd);
+	float hs = b * b - (dot(ro, ro) - 1.0);
+	float ts = hs > 0.0 ? -b - sqrt(hs) : -b + sqrt(hd);
+	float levels = max(floor(k * nf + 0.5), 1.0);
+	float cellw = 12.0 / F;                 // a bit under half an hmax cell, in radii
+	float eps = 0.03 / nf;
+	vec3 pid = vec3(-1.0);
+	for (int i = 0; i < 48; i++) {
+		if (t >= ts) {
+			if (hs <= 0.0) return 0;
+			hp = normalize(ro + rd * ts);
+			cdir = hp; fn = hp;
+			return 3;
+		}
+		vec3 p = ro + rd * t;
+		float r = length(p);
+		vec3 u = p / r;
+		float down = max(-dot(rd, u), 1e-3);
+		vec2 f;
+		vec2 auv;
+		vec3 id = col_id(p, nf, f, auv);
+		// above the highest ground nearby: stride down to it, at most half a cell
+		float hm = textureLod(hmax, auv, 0.0).r;
+		float tmax = 1.0 + k * (ceil(hm * levels + 0.5) / levels) + 1.0 / nf;
+		if (r > tmax + eps) {
+			t += max(min((r - tmax) / max(down, 0.02), cellw), eps);
+			pid = vec3(-1.0);
+			continue;
+		}
+		float top = col_top(auv, k, levels, hl);
+		if (r < top) {
+			cdir = col_dir(id, nf);
+			hp = p;
+			hk = (top - 1.0) / max(k, 1e-4);
+			if (pid.x >= 0.0 && pid != id && r < top - 0.12 / nf) {
+				// came in through the side of the block
+				vec3 c0 = col_dir(pid, nf);
+				fn = normalize(c0 - cdir * dot(c0, cdir));
+				f2 = vec2(fract(dot(u, cross(fn, cdir)) * nf * 0.5), fract((r - 1.0) * nf));
+				return 2;
+			}
+			fn = cdir; f2 = f;
+			return 1;
+		}
+		// drop to this column's top, or cross into the next column, whichever
+		// comes first
+		float st = (r - max(top, 1.0)) / down + 0.01 / nf;
+		vec3 c1 = cube_uv(p + rd * (0.25 / nf));
+		if (c1.z == id.x) {
+			vec2 dg = ((c1.xy * 0.5 + 0.5) * nf - (id.yz + f)) * nf * 4.0;   // columns per unit t
+			vec2 tx = vec2(1e3);
+			if (abs(dg.x) > 1e-3) tx.x = (dg.x > 0.0 ? 1.0 - f.x : f.x) / abs(dg.x);
+			if (abs(dg.y) > 1e-3) tx.y = (dg.y > 0.0 ? 1.0 - f.y : f.y) / abs(dg.y);
+			st = min(st, min(tx.x, tx.y) + eps);
+		} else {
+			st = min(st, 0.25 / nf);
+		}
+		pid = id;
+		t += max(st, eps);
+	}
+	return 0;
+}
+
+// Taller columns between a point and the sun shade it.
+float vox_shadow(vec3 p, vec3 L, float nf, float k, float hl) {
+	float levels = max(floor(k * nf + 0.5), 1.0);
+	vec3 q = p + normalize(p) * (0.25 / nf);
+	float t = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec3 s = q + L * t;
+		float r = length(s);
+		if (r > 1.0 + k) break;
+		vec2 f;
+		vec2 auv;
+		vec3 id = col_id(s, nf, f, auv);
+		if (r < col_top(auv, k, levels, hl)) return 0.32;
+		vec3 c1 = cube_uv(s + L * (0.25 / nf));
+		float st = 0.25 / nf;
+		if (c1.z == id.x) {
+			vec2 dg = ((c1.xy * 0.5 + 0.5) * nf - (id.yz + f)) * nf * 4.0;
+			vec2 tx = vec2(1e3);
+			if (abs(dg.x) > 1e-3) tx.x = (dg.x > 0.0 ? 1.0 - f.x : f.x) / abs(dg.x);
+			if (abs(dg.y) > 1e-3) tx.y = (dg.y > 0.0 ? 1.0 - f.y : f.y) / abs(dg.y);
+			st = min(tx.x, tx.y) + 0.05 / nf;
+		}
+		t += max(st, 0.05 / nf);
+	}
+	return 1.0;
+}
+
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = length(q) / body;
@@ -114,7 +251,10 @@ void fragment() {
 		vec3 ac = mix(warm, rim.rgb, smoothstep(-0.05, 0.4, ld));
 		outc = vec4(ac * (1.0 + exp(-h * 9.0) * 0.6), g * 0.85 * side * min(atmo, 1.0));
 	}
-	if (r < 1.0 + aa) {
+	bool vox = voxel_on > 0.5 && ready > 0.5 && kind != 3;   // gas giants have no ground
+	float vamp = kind == 3 ? vox_amp * 0.15 : vox_amp;
+	float rcap = 1.0 + aa + (vox ? vamp * 1.15 + 0.01 : 0.0);
+	if (r < rcap) {
 		vec3 nv = vec3(q / body, sqrt(max(0.0, 1.0 - min(r * r, 1.0))));
 		vec3 n = vec3(nv.x, nv.y * ct + nv.z * st, -nv.y * st + nv.z * ct);
 		float ang = TIME * spin;
@@ -123,6 +263,39 @@ void fragment() {
 		float pix = max(length(fwidth(s)), 1e-5);
 		float tpp = pix * F * 0.5;
 		float lod = clamp(log2(max(tpp, 1.0)), 0.0, 3.0);
+		bool vhit = false;
+		vec3 vfn = n;
+		float vhk = 0.0;
+		float vsh = 1.0;
+		vec2 vf2 = vec2(0.5);
+		float vbev = 0.0;
+		if (vox) {
+			// blocks per radius: about vox_px screen pixels a block, in powers of two
+			float rpx = body / max(length(fwidth(q)) * 0.7071, 1e-5);
+			float nb_ = exp2(floor(log2(max(rpx / vox_px, 16.0)) + 0.5));
+			vec3 o = vec3(q / body, 2.0);
+			vec3 ot = vec3(o.x, o.y * ct + o.z * st, -o.y * st + o.z * ct);
+			vec3 dt = vec3(0.0, -st, -ct);
+			vec3 cdir;
+			vec3 fnp;
+			vec3 hpp;
+			float nf = nb_ * 1.5;                 // columns per cube face edge
+			float hl = clamp(log2(max(F / nf, 1.0)), 0.0, 6.0);
+			int kind_hit = vox_march(turn(ot, ang), turn(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
+			vhit = kind_hit > 0;
+			if (vhit) {
+				// cast block shadows on the day side (web: only onto blocks)
+				vec3 Lp = turn(L, ang);
+				bool want_sh = dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
+				vsh = want_sh ? vox_shadow(hpp, Lp, nf, vamp, hl) : 1.0;
+				s = cdir;                       // one colour per column
+				n = normalize(turn(hpp, -ang));
+				vfn = turn(fnp, -ang);
+				vbev = kind_hit < 3 ? 1.0 : 0.0;
+				lod = kind_hit < 3 ? hl : lod;
+				if (kind_hit == 3) s = hpp;     // the smooth ground keeps full detail
+			}
+		}
 		vec2 auv = atlas_uv(s);
 		vec4 A = textureLod(surf, auv, lod);
 		vec4 N = textureLod(nrm, auv, lod);
@@ -131,10 +304,18 @@ void fragment() {
 		float shine = N.a;                          // specular strength; 1.0 = open water
 		float water = smoothstep(0.84, 0.97, shine);   // crystal and metal top out lower
 		vec3 nb = turn(normalize(N.xyz * 2.0 - 1.0), -ang);
+		if (vhit && vbev > 0.5) {
+			nb = vfn;
+			// valleys sit in the shade of their walls; peaks catch the light
+			col *= 0.62 + 0.55 * clamp(vhk, 0.0, 1.0);
+			// each block a tile: a bevelled rim, so blocks read even on flats
+			float e = min(min(vf2.x, 1.0 - vf2.x), min(vf2.y, 1.0 - vf2.y));
+			col *= 1.0 - (1.0 - smoothstep(0.0, 0.14, e)) * 0.11 * vbev * (1.0 - water);
+		}
 		// open water: the smooth sphere (8-bit baked normals would band the glint)
 		nb = normalize(mix(nb, n, water));
 		float mag = 1.0 / tpp;
-		float det = smoothstep(1.2, 3.0, mag) * (quality > 0 ? 1.0 : 0.0);
+		float det = smoothstep(1.2, 3.0, mag) * (quality > 0 ? 1.0 : 0.0) * (vox ? 0.0 : 1.0);
 		if (det > 0.0) {
 			// close up: one or two octaves of fine relief below the texel
 			vec3 w = pow(abs(s), vec3(4.0));
@@ -187,7 +368,7 @@ void fragment() {
 		float t = (ring_h * (1.0 - tilt / 1.2) - n.z) / max(L.z, 0.05);
 		vec2 hit = n.xy + L.xy * t;
 		float rsh = ring_density(length(hit)) * (1.0 - clear * 0.85) * step(0.0, t);
-		float shadow = (1.0 - csh * 0.5 * (1.0 - cl)) * (1.0 - rsh * 0.5);
+		float shadow = (1.0 - csh * 0.5 * (1.0 - cl)) * (1.0 - rsh * 0.5) * vsh;
 		// warm light along the terminator (sunlight through more air)
 		float band = exp(-pow((ndl_s - 0.04) / 0.16, 2.0)) * atmo;
 		vec3 sun = mix(vec3(1.0, 0.98, 0.94), vec3(1.0, 0.6, 0.38), clamp(band * 0.8, 0.0, 1.0));
@@ -224,11 +405,11 @@ void fragment() {
 			lit += city_col.rgb * cg * dark * lights_on * (1.0 - cl * 0.85) * 1.3;
 		}
 		// atmosphere seen through the limb: blue haze on the day side
-		float limb = pow(1.0 - nv.z, 2.2);
+		float limb = pow(1.0 - nv.z, 2.2) * (1.0 - vbev * 0.65);
 		float day = smoothstep(-0.2, 0.45, ndl_s);
 		lit = mix(lit, rim.rgb * mix(0.25, 1.0, day), clamp(limb * (0.15 + 0.6 * day) * atmo, 0.0, 0.8));
-		lit += rim.rgb * pow(1.0 - nv.z, 5.0) * day * 0.35 * atmo;
-		float body_a = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
+		lit += rim.rgb * pow(1.0 - nv.z, 5.0) * day * 0.35 * atmo * (1.0 - vbev * 0.8);
+		float body_a = vox ? (vhit ? 1.0 : 0.0) : 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
 		body_a *= ready;
 		float oa = outc.a * (1.0 - body_a);
 		float ta = body_a + oa;
