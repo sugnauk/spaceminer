@@ -223,9 +223,14 @@ func choose_rock(wi: int, u: Dictionary, near_pos: Vector2, whole := false) -> D
 	var best: Dictionary = {}
 	var bs := -INF
 	var checked := 0
+	# a wing vehicle drops any rock more than WING_REACH from you
+	# (mine_target), so it must not pick one: it would never start cutting
+	var leash: float = WING_REACH if u.get("companion", false) else INF
 	for r in cands:
-		# vehicles only work sectors the corporation has claimed
+		# vehicles work sectors no other faction holds (claims.gd)
 		if not g.claims.can_mine(wi, r.p):
+			continue
+		if near_pos.distance_to(r.p) > leash:
 			continue
 		checked += 1
 		if checked > 260:
@@ -266,8 +271,8 @@ func choose_rock(wi: int, u: Dictionary, near_pos: Vector2, whole := false) -> D
 		for r2 in w.rocks:
 			if g.sector_of(r2.p) == sector and g.claims.can_mine(wi, r2.p):
 				return r2
-	if best.is_empty() and sector < 0 and cands != w.rocks:
-		# everything nearby lies in unclaimed sectors: look across the claims
+	if best.is_empty() and sector < 0 and cands != w.rocks and leash == INF:
+		# nothing workable nearby: look across the whole belt
 		return choose_rock(wi, u, near_pos, true)
 	return best
 
@@ -367,6 +372,9 @@ func step_world(wi: int, dt: float, vis: bool):
 				if vis:
 					g.notify("Seed swarm: a drone factory assembled a free mining drone", Color("#8ff0c8"))
 
+## How far from you a wing vehicle will cut rock.
+const WING_REACH := 450.0
+
 func companion_anchor(u: Dictionary) -> Vector2:
 	return g.S.player + Vector2.from_angle(float(u.uid) * 2.4 + g.time * 0.4) * 70.0
 
@@ -378,7 +386,7 @@ func mine_target(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool, dm
 	var r := R(u)
 	r.retarget = float(r.retarget) - dt
 	var t: Dictionary = g.rocks.by_id(wi, int(u.get("tid", -1)))
-	if not t.is_empty() and u.get("companion", false) and t.p.distance_to(g.S.player) > 450.0:
+	if not t.is_empty() and u.get("companion", false) and t.p.distance_to(g.S.player) > WING_REACH:
 		t = {}
 	if t.is_empty():
 		if int(u.get("tid", -1)) >= 0:

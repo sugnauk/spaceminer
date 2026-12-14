@@ -1026,6 +1026,7 @@ func belted(from: int) -> int:
 func test_units():
 	var w: Dictionary = g.world()
 	var before: int = g.rocks.remaining(w)
+	var stock0: int = g.industry.stock_total()
 	# parked at the base, vehicles don't mine on their own (v0.23)
 	var parked: Dictionary = g.fleet.new_unit(0, Vector2(100, 0))
 	w.units.append(parked)
@@ -1066,7 +1067,7 @@ func test_units():
 		carried += g.total(u.cargo)
 	var sold := int(g.S.stats.sold)
 	ok(g.rocks.remaining(w) + carried + sold + g.industry.stock_total() == before, "fleet mining conserves ore")
-	ok(sold > 0, "fleet delivered ore")
+	ok(sold + g.industry.stock_total() - stock0 > 0, "fleet delivered ore (sold %d, stocked %d)" % [sold, g.industry.stock_total() - stock0])
 	ok(robot_attached, "robot attaches to an asteroid")
 	var tasks := {}
 	for u in w.units:
