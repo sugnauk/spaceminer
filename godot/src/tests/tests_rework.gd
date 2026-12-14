@@ -3170,7 +3170,7 @@ func test_wristlink():
 	ok(wl.on_foot(), "inside your base you're on foot")
 	ok(wl.open("legal") and g.ui.win.is_visible_in_tree() and g.ui.body.get_child_count() > 1, "the Wristlink opens on foot too")
 	wl.open_map()
-	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "system", "M opens the map at your system on foot")
+	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "area", "M opens the area map (your base's floor plan) on foot")
 	wl.close()
 	leave_home_base()
 
