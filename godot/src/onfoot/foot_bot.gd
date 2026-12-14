@@ -25,6 +25,7 @@ var rng := RandomNumberGenerator.new()
 
 # what the room reads each frame
 var move_dir := Vector2.ZERO
+var charge_to := {}                # raid: the charge we're heading for
 var aim_dir := Vector2.ZERO
 var ads := false
 var nade_to := Vector2.ZERO
@@ -163,6 +164,8 @@ func _process(dt: float):
 		var te := _target()
 		if not te.is_empty():
 			print("   target p=%s hp=%d state=%s dist=%d moving=%s floor=%s blocked=%s" % [str(te.p.round()), int(te.hp), str(te.state), int(te.p.distance_to(room.player.p)), str(te.moving), str(room.floor_at(te.p)), str(room.blocked(te.p, 6.0))])
+		for h in room.hostages:
+			print("   hostage p=%s following=%s" % [str(h.p.round()), str(h.following)])
 		print("BOT t=%d p=%s goal=%s path=%d near=%s hp=%d alive=%d obj=%s" % [int(t), str(room.player.p.round()), str(_goal().round()), path.size(), str(room.near.kind) if room.near != null else "-", int(room.player.hp), room.alive(), str(room.objective.kind)])
 
 var _done_flag := false
@@ -240,8 +243,8 @@ func _build_nav():
 		nav_w = room.Gen.W
 		nav_h = room.Gen.H
 	else:
-		nav_w = room.MW
-		nav_h = room.MH
+		nav_w = room.mw
+		nav_h = room.mh
 	for y in range(nav_h):
 		for x in range(nav_w):
 			var c := Vector2((x + 0.5) * T, (y + 0.5) * T)
@@ -348,6 +351,20 @@ func _goal() -> Vector2:
 			return ob.p
 		"rescue":
 			return room.exit_p if room.crew.following else room.crew.p
+		"raid":
+			# v0.56: the nearest charge still to plant, kept until it's set
+			# (two at the same distance would have it turning back and forth)
+			if charge_to.is_empty() or charge_to.set:
+				charge_to = {}
+				for c in ob.get("charges", []):
+					if not c.set and (charge_to.is_empty() or p.distance_to(c.p) < p.distance_to(charge_to.p)):
+						charge_to = c
+			return charge_to.p if not charge_to.is_empty() else room.exit_p
+		"hostage":
+			for h in room.hostages:
+				if not h.following and not h.get("dead", false):
+					return h.p
+			return room.exit_p
 		"salvage":
 			var best = null
 			var bd := INF
@@ -427,7 +444,7 @@ func _think(dt: float):
 		var ob: Dictionary = room.objective
 		var want := false
 		match k:
-			"objective", "crew", "sf_survivor", "revive", "sf_revive":
+			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage":
 				want = true
 			"sf_salvage":
 				want = true

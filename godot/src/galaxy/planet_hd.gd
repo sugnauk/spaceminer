@@ -37,7 +37,7 @@ var bake_rect: ColorRect
 var key := ""               # what is baked (or baking) now
 var gen := 0                # bumps on every request, so a stale bake stops
 var face := FACE
-var textures: Array = []    # [surf, nrm, misc] ImageTextures once baked
+var textures: Array = []    # [surf, nrm, misc, hmax] ImageTextures once baked
 
 signal baked
 
@@ -209,10 +209,28 @@ func _bake(d: Dictionary, my_gen: int):
 		var img: Image = bake_vp.get_texture().get_image()
 		if img == null or img.is_empty():
 			return
-		if layer != 1:
-			img.convert(Image.FORMAT_RGB8)   # only the normal layer needs alpha (specular)
+		if layer == 0:
+			img.convert(Image.FORMAT_RGB8)   # normals keep specular, misc keeps the voxel height
 		img.generate_mipmaps()
 		out.append(ImageTexture.create_from_image(img))
+	# a coarse max-height grid over the misc atlas: lets the voxel march skip
+	# empty space in big strides
+	var hc := Vector2i(ceili(cs * 3 / 16.0), ceili(cs * 2 / 16.0))
+	bake_vp.size = hc
+	bake_rect.position = Vector2.ZERO
+	bake_rect.size = Vector2(hc)
+	b.set_shader_parameter("layer", 3)
+	b.set_shader_parameter("src", out[2])
+	bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	if my_gen != gen or not is_inside_tree():
+		return
+	var himg: Image = bake_vp.get_texture().get_image()
+	if himg == null or himg.is_empty():
+		return
+	himg.convert(Image.FORMAT_L8)
+	out.append(ImageTexture.create_from_image(himg))
+	b.set_shader_parameter("src", null)
 	if my_gen != gen:
 		return
 	# the bake target is only needed again for the next planet
@@ -221,5 +239,6 @@ func _bake(d: Dictionary, my_gen: int):
 	m.set_shader_parameter("surf", out[0])
 	m.set_shader_parameter("nrm", out[1])
 	m.set_shader_parameter("misc", out[2])
+	m.set_shader_parameter("hmax", out[3])
 	m.set_shader_parameter("ready", 1.0)
 	baked.emit()
