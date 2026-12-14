@@ -8,7 +8,7 @@ extends RefCounted
 ##  * Each hulk has a chance of a black box (data the stations pay for) and
 ##    a blueprint for a piece of gear you can then craft at the bench.
 ##  * Very rarely a component is rare tech: a guaranteed blueprint plus
-##    research points.
+##    a cash bonus.
 ##  * Warship wrecks from fights still salvage on contact (combat.gd); now
 ##    they can also give up a black box or a blueprint.
 ##  * A stripped hulk drifts off; a new one appears in about 40 minutes.
@@ -164,9 +164,9 @@ func strip(site: Dictionary):
 	var msg := "Cut free: %s" % str(PARTS[part].name)
 	if rng.randf() < RARE_CHANCE:
 		s.rare = int(s.rare) + 1
-		g.S.rp = float(g.S.rp) + 150.0
+		g.earn(750.0)
 		grant_bp()
-		msg += ". Rare tech inside! +150 RP"
+		msg += ". Rare tech inside! +750 CR"
 	g.notify(msg, Color("#ffd27a"))
 	# v0.26 crafting: parts for the bench, and a crafting blueprint at the end
 	var cr = g.get("crafting")

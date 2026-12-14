@@ -20,6 +20,13 @@ extends RefCounted
 ##
 ## Each system's culture (galaxy.culture) changes what some shops carry and
 ## their prices; see stock().
+##
+## v0.66: research is gone, so the ship shops carry more. Gear, vehicles and
+## plans (schematics, retrofits, charters: src/progression/plans.gd) each say
+## where they are sold: every station, capitals (and your home system), or
+## only in one culture's space. Those shops open with a catalogue terminal
+## (kind "catalogue") listing everything they stock here (catalogue()); the
+## pedestals feature the local specialities first, then the next upgrades.
 
 const Refit := preload("res://src/core/refit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
@@ -84,6 +91,9 @@ const SLOT_HOLO := {"weapon": "vx_holo_laser", "tractor": "vx_holo_tractor", "sc
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
 const UP_FLIGHT := ["engine", "cargo", "fuel", "range", "fleetPower"]
+## Shops with a catalogue terminal, and the gear slots each one sells.
+const CATALOGUE := {"outfit": [], "outfit2": [], "gear": ["weapon", "tractor", "scanner"],
+	"systems": ["cargo", "engine", "reactor", "cooling", "aux", "bay"], "fleet": [], "modules": []}
 const VENDOR := "exchange"
 const MISSILE_PRICE := 220
 const FLARE_PRICE := 60
@@ -114,6 +124,8 @@ func stock(zone: String) -> Array:
 	var out: Array = []
 	var cu := culture()
 	var p = g.get("personal")
+	if CATALOGUE.has(zone):
+		out.append({"kind": "catalogue", "key": zone})
 	match zone:
 		"outfit":
 			for u in g.db.data.UP:
@@ -123,14 +135,16 @@ func stock(zone: String) -> Array:
 			for u in g.db.data.UP:
 				if not UP_FLIGHT.has(str(u.key)):
 					out.append({"kind": "upgrade", "key": str(u.key)})
-		"gear":
-			for s in ["weapon", "tractor", "scanner"]:
+		"gear", "systems":
+			# this space's specialities first (the reason to come here),
+			# then the next piece for each slot
+			for it in specialities(zone):
+				out.append(it)
+			for s in CATALOGUE[zone]:
 				if g.db.data.EQUIPMENT.has(s):
-					out.append({"kind": "equipment", "key": s})
-		"systems":
-			for s in ["cargo", "engine", "reactor", "cooling", "aux", "bay"]:
-				if g.db.data.EQUIPMENT.has(s):
-					out.append({"kind": "equipment", "key": s})
+					var it := {"kind": "equipment", "key": s}
+					if not _has_gear(out, s, gear_index(s)):
+						out.append(it)
 		"yard":
 			# v0.24: the cheapest hull you don't own from each of the six
 			# makers (collaborations count for their first-named maker);
@@ -148,9 +162,16 @@ func stock(zone: String) -> Array:
 			for i in ids.slice(0, 6):
 				out.append({"kind": "hull", "key": int(i)})
 		"fleet":
-			for i in range(mini(6, g.db.data.UNITS.size())):
-				out.append({"kind": "unit", "key": i})
+			for it in specialities(zone):
+				out.append(it)
+			for i in range(g.db.data.UNITS.size()):
+				if out.size() >= 6:
+					break
+				if g.plans.sold_here(str(g.db.unit(i).get("sold", ""))) and not out.has({"kind": "unit", "key": i}):
+					out.append({"kind": "unit", "key": i})
 		"modules":
+			for it in specialities(zone):
+				out.append(it)
 			for b in g.db.data.STRUCTURES:
 				if out.size() < 6:
 					out.append({"kind": "structure", "key": str(b.key)})
@@ -243,6 +264,62 @@ func stock(zone: String) -> Array:
 			out.append(extra.item)
 	return out.slice(0, 6)
 
+## What this shop sells only in this space (sold tag = this culture), then
+## plans for it that are on sale here and not owned yet.
+func specialities(zone: String) -> Array:
+	var out: Array = []
+	var ck := str(culture().get("key", ""))
+	if ck != "":
+		for s in CATALOGUE.get(zone, []):
+			var list: Array = g.db.data.EQUIPMENT.get(s, [])
+			for i in range(list.size()):
+				if str(list[i].get("sold", "")) == ck and not g.S.owned[s].has(i):
+					out.append({"kind": "equipment", "key": s, "i": i})
+		if zone == "fleet":
+			for i in range(g.db.data.UNITS.size()):
+				if str(g.db.unit(i).get("sold", "")) == ck:
+					out.append({"kind": "unit", "key": i})
+	for k in g.plans.for_zone(zone):
+		if not g.plans.has(k) and g.plans.sold_here(str(g.plans.def(k).get("sold", ""))):
+			out.append({"kind": "plan", "key": k})
+	return out
+
+func _has_gear(list: Array, slot: String, i: int) -> bool:
+	for it in list:
+		if str(it.kind) == "equipment" and str(it.key) == slot and int(it.get("i", gear_index(slot))) == i:
+			return true
+	return false
+
+## Everything a ship shop stocks here: its upgrades or gear (every piece
+## sold in this space, owned ones too so you can refit), vehicles, kits and
+## plans. The catalogue terminal and the capital city counters list this.
+func catalogue(zone: String) -> Array:
+	var out: Array = []
+	match zone:
+		"outfit", "outfit2":
+			for u in g.db.data.UP:
+				if UP_FLIGHT.has(str(u.key)) == (zone == "outfit"):
+					out.append({"kind": "upgrade", "key": str(u.key)})
+		"gear", "systems":
+			for s in CATALOGUE[zone]:
+				var list: Array = g.db.data.EQUIPMENT.get(s, [])
+				for i in range(list.size()):
+					if list[i].get("craft", 0) or float(list[i].get("cost", 0)) <= 0.0:
+						continue
+					if g.S.owned[s].has(i) or g.plans.sold_here(str(list[i].get("sold", ""))):
+						out.append({"kind": "equipment", "key": s, "i": i})
+		"fleet":
+			for i in range(g.db.data.UNITS.size()):
+				if g.plans.sold_here(str(g.db.unit(i).get("sold", ""))):
+					out.append({"kind": "unit", "key": i})
+		"modules":
+			for b in g.db.data.STRUCTURES:
+				out.append({"kind": "structure", "key": str(b.key)})
+	for k in g.plans.for_zone(zone):
+		if g.plans.has(k) or g.plans.sold_here(str(g.plans.def(k).get("sold", ""))):
+			out.append({"kind": "plan", "key": k})
+	return out
+
 ## Featured decor at this station: a plant first, then a mix, picked by
 ## the station so each exchange shows a different selection.
 func decor_featured(n: int) -> Array:
@@ -266,14 +343,20 @@ func _trade_has(item: Dictionary) -> bool:
 	var t = g.get("trade")
 	return t != null and t.has_method("item_price") and float(t.item_price(item, int(g.S.current), VENDOR)) >= 0.0
 
-## Next piece of equipment for a slot: the first one not owned yet.
+## Next piece of equipment for a slot: the first one not owned yet that is
+## sold here (v0.66: some gear is sold only in capitals or one culture's
+## space; plans.gd sold_here).
 func gear_index(slot: String) -> int:
 	var list: Array = g.db.data.EQUIPMENT[slot]
 	var owned: Array = g.S.owned[slot]
+	var last := 0
 	for i in range(list.size()):
-		if not owned.has(i) and not list[i].get("craft", 0):     # craft-only gear comes from the bench
+		if list[i].get("craft", 0):     # craft-only gear comes from the bench
+			continue
+		last = i
+		if not owned.has(i) and g.plans.sold_here(str(list[i].get("sold", ""))):
 			return i
-	return list.size() - 1
+	return last
 
 ## Price factor at this station (its culture's markup on personal goods).
 func markup(kind: String) -> float:
@@ -309,7 +392,7 @@ func info(item: Dictionary) -> Dictionary:
 					d.model = UP_HOLO.get(item.key, "vx_holo_cargo")
 		"equipment":
 			var slot := str(item.key)
-			var i := gear_index(slot)
+			var i := int(item.get("i", gear_index(slot)))
 			var m: Dictionary = g.db.eq(slot, i)
 			d.name = str(m.name)
 			d.desc = SLOT_NAME.get(slot, slot) + ". " + str(m.get("desc", ""))
@@ -348,7 +431,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.desc = str(b.get("desc", "")) + " Built at your base."
 			d.price = float(b.cost)
 			if not g.industry.can_build(item.key):
-				d.lock = "Research " + str(g.db.tech_by_key[b.research].name) if b.has("research") else "Locked"
+				d.lock = "Locked"
 			elif g.world().structures.size() >= 26:
 				d.lock = "Station is full"
 			d.model = "vx_struct_" + str(item.key) if item.key != "refinery" else "vx_refinery"
@@ -522,6 +605,21 @@ func info(item: Dictionary) -> Dictionary:
 				d.desc += " You own %d." % dc.total(str(item.key))
 			d.model = str(di.get("model", ""))
 			d.scale = -15.0
+		"catalogue":
+			var zi := zone_index(str(item.key))
+			d.name = "Catalogue"
+			d.desc = "Everything %s stocks here: %d lines. Capitals carry the broad range; some lines are sold only in their makers' space." % [str(ZONES[zi].name) if zi >= 0 else "this shop", catalogue(str(item.key)).size()]
+			d.verb = "Browse"
+			d.model = ""
+		"plan":
+			var pl = g.plans
+			var pd: Dictionary = pl.def(str(item.key))
+			d.name = str(pd.get("name", item.key))
+			d.desc = "%s. %s Sold in %s." % [pl.kind_name(str(item.key)), str(pd.get("desc", "")), pl.where_text(str(pd.get("sold", "")))]
+			d.price = pl.price(str(item.key))
+			d.owned = pl.has(str(item.key))
+			d.lock = "Owned" if d.owned else pl.sold_lock(str(pd.get("sold", "")))
+			d.model = {"schematic": "vx_holo_refine", "retrofit": "vx_holo_engine", "charter": "vx_holo_cargo"}.get(str(pd.get("kind", "")), "vx_holo_cargo")
 		"decor_cat":
 			d.name = "Full catalogue"
 			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
@@ -628,7 +726,9 @@ func _buy(item: Dictionary) -> bool:
 		"upgrade":
 			return g.buy_upgrade(str(item.key))
 		"equipment":
-			return g.equip(str(item.key), gear_index(str(item.key)))
+			return g.equip(str(item.key), int(item.get("i", gear_index(str(item.key)))))
+		"plan":
+			return g.plans.buy(str(item.key))
 		"hull":
 			return g.select_hull(int(item.key))
 		"unit":

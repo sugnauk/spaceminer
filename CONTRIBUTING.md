@@ -33,7 +33,7 @@ Scripts live in `godot/src/`, one folder per area, matching the `area:` labels. 
 | `onfoot/` | on-foot | Your character and on-foot contracts |
 | `stations/` | stations, interiors | Docking, hangar, exchange interior, shops, ship layouts, derelicts |
 | `factions/` | factions | Factions, diplomacy, colonies, faction tech and styles, endgame |
-| `progression/` | | Research, achievements, goals |
+| `progression/` | | Plans (shop schematics and retrofits), achievements, goals |
 | `ui/` | ui | `ui.gd` (theme, helpers, window frame), `hud.gd`, one `win_*.gd` per group of windows, menus, minimap, touch |
 | `art/` | art | Voxel engine, sprites, world drawing, mining and world effects |
 | `tests/` | tech | Smoke tests and balance probes |

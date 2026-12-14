@@ -152,7 +152,7 @@ func make_contract() -> Dictionary:
 		return {}
 	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	c.next = int(o.id) + 1
-	var reward := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
+	var reward := {"credits": 0.0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
 	if kind in g.jobs.FIELD_KINDS:
 		if not g.jobs.make(o, reward, top):
 			return {}
@@ -165,7 +165,7 @@ func make_contract() -> Dictionary:
 		"deliver":
 			var pool := available_resources()
 			for r in g.db.data.RECIPES:
-				if not r.has("research") or g.has_tech(r.research):
+				if not r.has("plan") or g.has_plan(r.plan):
 					for k in r.out:
 						pool.append(int(k))
 			var i := int(pool[randi() % pool.size()])
@@ -174,7 +174,6 @@ func make_contract() -> Dictionary:
 			o.n = maxi(3, roundi(60.0 * scale / sqrt(value / 6.0)))
 			# the goods at a premium, plus the run to the client
 			reward.credits = g.pay.tidy(value * o.n * 2.2 * float(g.jobs.TIER_MULT[tier]) + g.pay.job_pay(tier, 3.0))
-			reward.rp = round(5.0 * scale)
 			o.text = "Deliver " + str(o.n) + " " + g.db.res(i).name
 		"clear":
 			var pi := -1
@@ -192,7 +191,6 @@ func make_contract() -> Dictionary:
 			o.planet = pi
 			o.sector = sec
 			reward.credits = g.pay.job_pay(tier, 4.0 + 0.3 * int(counts[sec]))
-			reward.rp = round(20.0 * (g.db.rank(pi) + 1.0))
 			o.text = "Clear sector " + str(sec + 1) + " of " + g.db.planets[pi].name + " (" + str(counts[sec]) + " rocks)"
 		"rare":
 			var pool: Array = []
@@ -205,8 +203,6 @@ func make_contract() -> Dictionary:
 			o.res = i
 			o.n = maxi(1, roundi(8.0 / (g.db.rarity(i) - 1)))
 			reward.credits = round(float(g.db.res(i).value) * o.n * 3.0 * float(g.jobs.TIER_MULT[tier]))
-			reward.bp = 1
-			reward.rp = round(30.0 * scale)
 			o.text = "Recover " + str(o.n) + " " + g.db.res(i).name + " (" + g.db.rarity_name(i) + ")"
 		"build":
 			var opts: Array = []
@@ -222,8 +218,6 @@ func make_contract() -> Dictionary:
 			var item := int(comp[mini(comp.size() - 1, top / 3)])
 			reward.items = {str(item): 4 + top}
 			o.text = "Build a " + b.name + " at " + g.db.planets[pi].name
-	# higher tiers pay more for the same work (credits already priced by tier)
-	reward.rp = round(float(reward.rp) * float(g.jobs.TIER_MULT[tier]))
 	g.jobs.maybe_blueprint(o, reward)
 	o.reward = reward
 	return o
@@ -299,8 +293,6 @@ func complete(o: Dictionary):
 		g.jobs.record(o, "done")
 	g.S.contracts.active.erase(o)
 	g.earn(float(r.credits))
-	g.S.rp = float(g.S.rp) + float(r.rp)
-	g.S.blueprints = int(g.S.blueprints) + int(r.bp)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
 	if r.has("blueprint"):

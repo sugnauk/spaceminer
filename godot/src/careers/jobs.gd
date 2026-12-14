@@ -199,6 +199,57 @@ func site_worlds(far := false) -> Array:
 		out.append(cur)
 	return out
 
+## v0.60: a planet for a mission of this tier. Missions are posted where
+## their difficulty lives (universe.mission_band): Easy work in safe space,
+## Elite work out on the far Outer Rim. Charted planets first, then the
+## station planet of an uncharted system you can jump to, then the place
+## whose band comes closest (the tier is fitted to it by fit_tier).
+func site_for_tier(tier: int, far := false) -> int:
+	var worlds := site_worlds(far)
+	var fits: Array = worlds.filter(func(w): return band_has(int(w), tier))
+	if fits.is_empty():
+		fits = uncharted_sites(tier)
+	if fits.is_empty():
+		var best := 99
+		for w in worlds:
+			var b: Vector2i = g.universe.mission_band_of_planet(int(w))
+			var d := maxi(b.x - tier, tier - b.y)
+			if d < best:
+				best = d
+				fits = [int(w)]
+			elif d == best:
+				fits.append(int(w))
+	var wi := int(fits[randi() % fits.size()])
+	if g.S.worlds[wi].get("stub", false):
+		g.rocks.ensure(wi)
+	return wi
+
+func band_has(wi: int, tier: int) -> bool:
+	if g.get("universe") == null:
+		return true
+	var b: Vector2i = g.universe.mission_band_of_planet(wi)
+	return tier >= b.x and tier <= b.y
+
+## A tier fitted to the band of the planet's system.
+func fit_tier(tier: int, wi: int) -> int:
+	if g.get("universe") == null:
+		return tier
+	return g.universe.fit_tier(tier, g.db.system_of(wi))
+
+## Station planets of systems you have not charted yet but can jump to, whose
+## band holds this tier: harder work pulls you out into new space.
+func uncharted_sites(tier: int) -> Array:
+	var out: Array = []
+	if g.get("galaxy") == null or g.get("universe") == null:
+		return out
+	for si in range(g.db.systems.size()):
+		if g.progress.system_open(si) or g.galaxy.jump_lock(si) != "":
+			continue
+		var wi: int = g.universe.station_planet(si)
+		if wi >= 0 and wi < g.S.worlds.size() and band_has(wi, tier):
+			out.append(wi)
+	return out
+
 ## Jumps between two planets' systems (0 inside one system).
 func jumps(a: int, b: int) -> int:
 	var sa: int = g.db.system_of(a)
@@ -206,7 +257,7 @@ func jumps(a: int, b: int) -> int:
 	if sa == sb:
 		return 0
 	if g.get("galaxy") != null and g.galaxy.has_method("route"):
-		var r = g.galaxy.route(sa, sb)
+		var r = g.galaxy.route(sa, sb, false)
 		if typeof(r) == TYPE_ARRAY and r.size() > 1:
 			return r.size() - 1
 	return 1
@@ -280,13 +331,13 @@ func prize_ore(wi: int, tier: int) -> int:
 ## Fills a field mission into the offer `o` (economy.make_contract). Returns
 ## false when it can't be posted right now.
 func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
-	var tier := int(o.tier)
-	var tm: float = TIER_MULT[tier]
-	tier = clampi(tier, 0, TOP)
-	o.tier = tier
+	var tier := clampi(int(o.tier), 0, TOP)
 	var far := str(o.kind) == "jumpers" or tier >= 3
-	var worlds := site_worlds(far)
-	var wi := int(worlds[randi() % worlds.size()])
+	# v0.60: the mission goes where its difficulty lives (universe.mission_band)
+	var wi := site_for_tier(tier, far)
+	tier = fit_tier(tier, wi)
+	o.tier = tier
+	var tm: float = TIER_MULT[tier]
 	var cur := int(g.S.current)
 	var rk: float = g.db.rank(wi)
 	var at: String = (" at " + place(wi)) if wi != cur else ""
@@ -302,7 +353,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.wait = 0.0
 			o.guards = tier
 			reward.credits = g.pay.job_pay(tier, MINUTES.extract * travel_mult(wi))
-			reward.rp = round(12.0 * (rk + 1.0) * tm)
 			o.text = "Extract %d %s from a prize rock%s" % [int(o.n), g.db.res(t).name, at] + (" (claim-jumpers guard it)" if tier > 0 else "")
 		"jumpers":
 			var cls: String = JUMPER_CLASS[tier]
@@ -313,7 +363,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.ship_id = -1
 			o.wait = 0.0
 			reward.credits = g.pay.job_pay(tier, MINUTES.jumpers * travel_mult(wi))
-			reward.rp = round(10.0 * (rk + 1.0) * tm)
 			var gang := (" + %d escort%s" % [int(o.escorts), "" if int(o.escorts) == 1 else "s"]) if int(o.escorts) > 0 else ""
 			o.text = "Bounty: %s's claim-jumpers have set up on the outer rim of %s (%s%s)" % [o.target, place(wi), g.combat.cls(cls).name, gang]
 		"salvage":
@@ -322,7 +371,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.time = SALVAGE_TIME[tier]
 			o.hull = ["survey skiff", "ore barge", "mining tender", "rock hauler", "drill rig"][randi() % 5]
 			reward.credits = g.pay.job_pay(tier, MINUTES.salvage * travel_mult(wi))
-			reward.rp = round(8.0 * (rk + 1.0) * tm)
 			var comp := [32, 34, 33, 36, 37, 38]
 			var part := int(comp[mini(comp.size() - 1, top / 3 + tier)])
 			reward.items = merge_items(reward.items, {str(part): 2 + tier * 2 + top / 2})
@@ -334,13 +382,19 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 					opts.append([int(w2), p])
 			if opts.is_empty():
 				return false
+			# prefer signals where this tier's work is posted
+			var fit_opts: Array = opts.filter(func(x): return band_has(int(x[0]), tier))
+			if not fit_opts.is_empty():
+				opts = fit_opts
 			var pick: Array = opts[randi() % opts.size()]
 			wi = int(pick[0])
+			tier = fit_tier(tier, wi)
+			o.tier = tier
+			tm = TIER_MULT[tier]
 			o.planet = wi
 			o.poi = int(pick[1].id)
 			o.site = pick[1].p
 			reward.credits = g.pay.job_pay(tier, MINUTES.prospect * travel_mult(wi))
-			reward.rp = round(15.0 * (g.db.rank(wi) + 1.0) * tm)
 			o.text = "Prospect a %s%s" % [str(g.discoveries.KINDS[pick[1].kind].name).to_lower(), (" at " + place(wi)) if wi != cur else ""]
 		"convoy":
 			var n: int = CONVOY_SHIPS[tier]
@@ -353,7 +407,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.spawned = false
 			o.cargo = CONVOY_CARGO[randi() % CONVOY_CARGO.size()]
 			reward.credits = g.pay.job_pay(tier, MINUTES.convoy * travel_mult(wi))
-			reward.rp = round(12.0 * (rk + 1.0) * tm)
 			o.text = "Escort a %d-ship convoy of %s across %s (%d must get through)" % [n, o.cargo, place(wi), int(o.need)]
 		"blockade":
 			o.site = rim_pos(wi)
@@ -362,7 +415,6 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.spawned = false
 			o.spotted = false
 			reward.credits = g.pay.tidy(g.pay.job_pay(tier, MINUTES.blockade * travel_mult(wi)) * BLOCKADE_RISK)
-			reward.rp = round(14.0 * (rk + 1.0) * tm)
 			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "Clan", place(wi)]
 		_:
 			return false

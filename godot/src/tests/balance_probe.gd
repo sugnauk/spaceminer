@@ -295,6 +295,10 @@ func career_rates(rank: int) -> Dictionary:
 	var bsum := 0.0
 	var bmin := 0.0
 	var at := mini(g.pay.flying_rank(), 4)
+	# v0.60: bounties go where their tier's danger lives; map the galaxy so
+	# the far Outer Rim is on offer to a late-game pilot
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
 	for k in range(8):
 		g.merc.st().offers.erase(str(int(g.S.current)))
 		for o in g.merc.offers(int(g.S.current)):

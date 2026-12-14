@@ -15,8 +15,9 @@ extends Control
 
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
-const OVERLAYS := ["territory", "diplomacy", "military", "trade", "resources", "industry", "colonies", "fleets", "contested", "threats"]
-const OVERLAY_NAMES := {"territory": "Territory", "diplomacy": "Diplomacy", "military": "Military", "trade": "Trade", "resources": "Resources",
+const OVERLAYS := ["territory", "danger", "diplomacy", "military", "trade", "resources", "industry", "colonies", "fleets", "contested", "threats"]
+const Tiers := preload("res://src/careers/tiers.gd")
+const OVERLAY_NAMES := {"territory": "Territory", "danger": "Danger", "diplomacy": "Diplomacy", "military": "Military", "trade": "Trade", "resources": "Resources",
 	"industry": "Industry", "colonies": "Colonies", "fleets": "Fleets", "contested": "Contested", "threats": "Threats"}
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
@@ -429,7 +430,7 @@ func place_labels(here: int):
 			continue
 		order.append(si)
 		# overlays that mark the space above a star keep labels out of it
-		var up := 30.0 if overlay() in ["resources", "industry", "trade", "colonies", "contested", "threats", "military"] else 11.0
+		var up := 30.0 if overlay() in ["resources", "industry", "trade", "colonies", "contested", "threats", "military", "danger"] else 11.0
 		stars.append(Rect2(p - Vector2(11, up), Vector2(22, 11.0 + up)))
 	var prio := func(si: int) -> float:
 		var v := float(g.db.systems[si].value)
@@ -592,6 +593,18 @@ func player_warships(si: int) -> int:
 
 func draw_overlay_under(a: float, ov: String, t: float):
 	match ov:
+		"danger":
+			# v0.60: the tiers missions are posted at in each system (no jump
+			# permits, so this is how you tell safe space from deadly)
+			for si in range(g.db.systems.size()):
+				if g.galaxy.known(si) < 1:
+					continue
+				var b: Vector2i = g.universe.mission_band(si)
+				var col: Color = Tiers.col_of(b.y)
+				var p := sys_screen(si)
+				var r := 13.0 + 3.0 * b.y
+				draw_circle(p, r, Color(col, 0.16 * a))
+				draw_arc(p, r, 0, TAU, 40, Color(col, 0.7 * a), 1.5)
 		"military":
 			var mx := 1.0
 			for k in gal().strength:
@@ -640,6 +653,13 @@ func draw_overlay_under(a: float, ov: String, t: float):
 
 func draw_overlay_over(a: float, ov: String, t: float):
 	match ov:
+		"danger":
+			for si in range(g.db.systems.size()):
+				if g.galaxy.known(si) < 1:
+					continue
+				var b: Vector2i = g.universe.mission_band(si)
+				var lbl := Tiers.name_of(b.x).to_upper() if b.x == b.y else "%s-%s" % [Tiers.name_of(b.x).to_upper(), Tiers.name_of(b.y).to_upper()]
+				txt(sys_screen(si) + Vector2(0, -18), lbl, Color(Tiers.col_of(b.y), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
 		"military":
 			for si in range(g.db.systems.size()):
 				if g.galaxy.known(si) < 1:
@@ -765,6 +785,12 @@ func draw_fleets(a: float, t: float):
 
 func legend_items(ov: String) -> Array:
 	match ov:
+		"danger":
+			var outd: Array = []
+			for i in range(Tiers.COUNT):
+				outd.append([Tiers.col_of(i), Tiers.name_of(i)])
+			outd.append([Color(0.8, 0.85, 0.9), "Mission tiers posted in each system"])
+			return outd
 		"territory", "military":
 			var out: Array = [[C_YOU, "You"]]
 			for d in g.factions.DEFS:

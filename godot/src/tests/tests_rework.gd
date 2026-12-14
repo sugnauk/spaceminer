@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 10, "save version 10")
+	ok(g.saver.VERSION == 11, "save version 11")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits, "fixture %s keeps its credits" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.66 research refund)" % name)
 		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -1128,6 +1128,7 @@ func test_ground():
 	im.type = "core"
 	im.tier = 1
 	im.wi = int(g.S.current)
+	im.tier = 1          # v0.60 bands: an outer system posts Standard work and up
 	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
 	ok(gr.board(), "boarding a guarded facility")
 	room = g.scenes.mode_node
@@ -2039,7 +2040,7 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits and g.S.hull_owned == hulls and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) and g.S.hull_owned == hulls and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
 		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(0) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
@@ -3556,10 +3557,17 @@ func test_economy_v26():
 	g.S.hull_owned.append(10)     # Forge, a large hull
 	G.st().veteran = G.ELITE_NEED
 	var top_pay := 0.0
+	# v0.60: Elite ground work is only posted where Elite danger lives
+	var cur0 := int(g.S.current)
+	for si in range(g.db.systems.size()):
+		if g.universe.mission_band(si).y == 4:
+			g.S.current = int(g.universe.station_planet(si))
+			break
 	for i in range(60):
 		var m: Dictionary = G.make_offer(i % 2 == 0)
 		if int(m.tier) == 5:
 			top_pay = maxf(top_pay, float(m.reward))
+	g.S.current = cur0
 	ok(top_pay >= 120000.0 and top_pay <= 400000.0, "ground: Elite sites pay the late-game band (best %s)" % g.fmt(top_pay))
 	# costs follow the hull; insurance stays 8% of hull value
 	var wb := -1
@@ -5415,19 +5423,20 @@ func test_collisions_v28():
 	# autopilot parks off the hub's hull rather than flying into it
 	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
 	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
-	# the exchange's hangar door sits inside its solid hull: the docking
-	# approach must be able to fly you through it (v0.31.1 fix)
+	# v0.65: the great exchange's ring is solid; the docking approach flies
+	# you through a dock's mouth onto a bay inside it
 	var exs: Array = g.exchange.spots(wi)
 	if not exs.is_empty():
-		var door: Vector2 = (exs[0] as Vector2) + Vector2(0, g.exchange.DOOR_D)
+		var hull: Vector2 = (exs[0] as Vector2) + Vector2.from_angle(0.0) * g.exchange.RING_R
 		g.S.velocity = Vector2.ZERO
-		g.S.player = door
+		g.S.player = hull
 		g.ship.fly(Vector2.ZERO, 0.016)
-		ok(Vector2(g.S.player).distance_to(door) > 2.0, "collisions: the exchange hull is solid at its door outside a docking approach")
-		g.exchange.appr = {"t": 0.0, "path": [door], "face": -PI * 0.5, "home": false, "opts": {}, "k": 0.0}
-		g.S.player = door
+		ok(Vector2(g.S.player).distance_to(hull) > 2.0, "collisions: the exchange's ring is solid outside a docking approach")
+		var bay: Vector2 = g.exchange.dock_for(exs[0], "XL").bay
+		g.exchange.appr = {"t": 0.0, "path": [bay], "face": PI, "home": false, "opts": {}, "k": 0.0}
+		g.S.player = bay
 		g.ship.fly(Vector2.ZERO, 0.016)
-		ok(Vector2(g.S.player).distance_to(door) < 0.5, "collisions: the docking approach flies you in through the exchange's hangar door")
+		ok(Vector2(g.S.player).distance_to(bay) < 0.5, "collisions: the docking approach flies you in onto a bay")
 		g.exchange.appr = {}
 		g.S.player = Vector2(0, 400)
 	# last, since dying moves you to the med bay
@@ -5813,6 +5822,8 @@ func test_hub_apps():
 		cats[e.cat] = true
 	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and not cats.has("racing"), "the Contracts list mixes space, on-foot, cargo and merc work %s" % str(cats.keys()))
 	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Back Room jobs stay hidden until it deals with you")
+	for o in g.ground.offers("legal"):
+		o.tier = 1      # offers can roll a tier above yours (locked)
 	var onfoot: Array = ca.filtered("c_onfoot")
 	var pick: Dictionary = {}
 	for e in onfoot:
@@ -6262,6 +6273,7 @@ func test_touch_foot_v28():
 	m.type = "clear"
 	m.tier = 1
 	m.wi = int(g.S.current)
+	m.tier = 1          # v0.60 bands: outer systems post Standard work and up
 	gr.accept(str(m.id))
 	g.S.player = gr.site_pos(gr.active())
 	g.S.velocity = Vector2.ZERO

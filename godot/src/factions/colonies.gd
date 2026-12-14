@@ -25,13 +25,13 @@ const TEMPLATES := {
 	"commercial": {"name": "Commercial colony", "col": Color("#ffd45e"),
 		"desc": "A trade port. Taxes are 75% higher."},
 	"research": {"name": "Research colony", "col": Color("#7fd6ff"),
-		"desc": "Laboratories. Scientists add research points from the population."},
+		"desc": "Laboratories. Scientists license patents: credits from the population."},
 	"fortress": {"name": "Military fortress", "col": Color("#ff5d6c"),
 		"desc": "+4 command points, the shipyard here builds 30% faster and its budget keeps defences manned."},
 	"logistics": {"name": "Logistics hub", "col": Color("#b18cff"),
 		"desc": "Docks and depots. Every colony needs 15% fewer goods (up to 45% with three)."},
 	"balanced": {"name": "Balanced colony", "col": Color("#7dffa8"),
-		"desc": "A ring habitat. Population can grow 50% larger and adds a little research."},
+		"desc": "A ring habitat. Population can grow 50% larger and licenses a few patents."},
 }
 const ORDER := ["mining", "manufacturing", "commercial", "research", "fortress", "logistics", "balanced"]
 
@@ -354,10 +354,12 @@ func step(wi: int, dt: float):
 		var put: float = g.accounts.deposit(wi, "tax", t - keep, rate * (1.0 - float(c.budget)))
 		c.made = float(c.made) + keep + put
 		g.S.stats["colony_tax"] = float(g.S.stats.get("colony_tax", 0.0)) + keep + put
-	if has_bonus(wi, "research"):
-		g.S.rp = float(g.S.rp) + float(c.pop) * 0.0004 * dt
-	elif has_bonus(wi, "balanced"):
-		g.S.rp = float(g.S.rp) + float(c.pop) * 0.0001 * dt
+	# v0.66: research is gone; research colonies license their patents.
+	# Like taxes, the fees wait in the station account (accounts.gd).
+	var pat := float(c.pop) * (0.002 if has_bonus(wi, "research") else (0.0005 if has_bonus(wi, "balanced") else 0.0))
+	if pat > 0.0:
+		var put_p: float = g.accounts.deposit(wi, "tax", pat * dt, rate * (1.0 - float(c.budget)) + pat)
+		c.made = float(c.made) + put_p
 	produce(wi, dt)
 	c.tick = float(c.tick) + dt
 	if float(c.tick) >= 5.0:

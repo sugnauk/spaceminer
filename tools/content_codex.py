@@ -474,7 +474,7 @@ CODEX = [
     "Everything you discover lands here: factions you meet, ships you fly or inspect, places you visit and the things that tried to kill you. Locked entries show a hint. Achievements live in the next tab, tiered bronze, silver and gold.",
     "Always open."),
  _c("guide_mining", "guide", "Mining",
-    "Point the laser at a rock, break it, and sweep the ore into your hold. Rarer rock pays more and teaches your research team something new. Deliver to the drop-off or a station to get paid.",
+    "Point the laser at a rock, break it, and sweep the ore into your hold. Rarer rock pays more, and every new mineral earns a cataloguing bounty. Deliver to the drop-off or a station to get paid.",
     "Break an asteroid."),
  _c("guide_drive", "guide", "Lightspeed and jumps",
     "The drive takes you to another planet in the system at lightspeed, or through a jump tunnel to the next system. Both burn drive fuel, which only stations and fuel stops sell. Watch the gauge.",

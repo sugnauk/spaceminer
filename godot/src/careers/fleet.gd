@@ -22,7 +22,7 @@ func is_transport(u: Dictionary) -> bool:
 
 func capacity(u: Dictionary) -> int:
 	var c := int(spec(u).cap)
-	if role(u) == "transport" and g.has_tech("bulk"):
+	if role(u) == "transport" and g.has_plan("bulk"):
 		c = int(c * 1.35)
 	return c
 
@@ -131,7 +131,7 @@ func move_cargo(from: Array, to: Array, n: int, cap: int) -> int:
 ## cuts their mining damage in proportion to the shortfall.
 func speed(u: Dictionary, wi: int) -> float:
 	var s: float = float(spec(u).spd) * (0.5 + 0.5 * c_power(wi)) * (1.0 + g.fmod("drone_speed"))
-	if g.has_tech("chrono"):
+	if g.has_plan("chrono"):
 		s *= 1.2
 	if g.mega_done("logistics_gate"):
 		s *= 1.15
@@ -148,7 +148,7 @@ func c_power(wi: int) -> float:
 
 func damage_mult(wi: int) -> float:
 	var m := (1.0 + int(g.S.upgrades.droneTech) * 0.35) * c_power(wi)
-	if g.has_tech("swarm_coord"):
+	if g.has_plan("swarm_coord"):
 		m *= 1.15
 	if wi == int(g.S.current):
 		m *= 1.0 + float(g.ship.E("aux").get("drone_boost", 0.0))
@@ -160,6 +160,9 @@ func fleet_of(u: Dictionary) -> Dictionary:
 	var fl: Array = g.S.fleets
 	return fl[clampi(int(u.get("fleet", 0)), 0, fl.size() - 1)]
 
+const CRUISE_K := 3.0          # top cruise multiple on long legs
+const CRUISE_NEAR := 300.0     # working speed inside this distance, full cruise past twice it
+
 func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 	var d: float = u.p.distance_to(to)
 	var r := R(u)
@@ -168,6 +171,9 @@ func move(u: Dictionary, to: Vector2, spd: float, dt: float) -> bool:
 		return true
 	var want: float = (to - u.p).angle()
 	u.angle = lerp_angle(float(u.angle), want, minf(1.0, dt * 6.0))
+	# v0.65: vehicles cruise the long legs of the bigger planet space, easing
+	# back to working speed over the last stretch
+	spd *= lerpf(1.0, CRUISE_K, clampf((d - CRUISE_NEAR) / CRUISE_NEAR, 0.0, 1.0))
 	u.p = u.p.move_toward(to, spd * dt)
 	r.th = minf(1.0, float(r.th) + dt * 4)
 	return d <= spd * dt
@@ -334,7 +340,7 @@ func step_world(wi: int, dt: float, vis: bool):
 			"platform": platform(wi, w, u, dt, vis)
 			"tanker": g.fuel.tanker(wi, w, u, dt, vis)
 	# Seed swarm blueprint: drone factories assemble free drones over time.
-	if g.has_tech("seed_swarm"):
+	if g.has_plan("seed_swarm"):
 		var fabs := 0
 		for b in w.structures:
 			if b.key == "dronefab":
@@ -486,7 +492,7 @@ func find_transport(w: Dictionary, pos: Vector2, reach: float, exclude: Dictiona
 
 func unload(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool):
 	# prefer a nearby field transport, otherwise the nearest drop-off
-	var t := find_transport(w, u.p, 520.0, u) if g.has_tech("logistics1") or role(u) != "collector" else {}
+	var t := find_transport(w, u.p, 520.0, u) if g.has_plan("logistics1") or role(u) != "collector" else {}
 	if not t.is_empty() and t.p.distance_to(u.p) < dropoff(w, u.p).p.distance_to(u.p):
 		if u.p.distance_to(t.p) > 40.0:
 			move(u, t.p, speed(u, wi), dt)

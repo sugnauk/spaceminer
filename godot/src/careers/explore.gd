@@ -11,7 +11,7 @@ extends RefCounted
 ##  * Data: charting, signals and colony ratings become exploration data in
 ##    your scanner memory. It sells at any station when you dock (research
 ##    platforms pay half again).
-##  * Relics: a resolved relic beacon gives research points and sometimes a
+##  * Relics: a resolved relic beacon pays credits and sometimes a
 ##    gear blueprint. Rare fields mark their plot grade A for you.
 ##  * Colony ratings: every planet has a 1 to 5 star rating for settling,
 ##    learned by pinging there.
@@ -150,8 +150,8 @@ func resolve(s: Dictionary):
 	var msg := "%s logged" % str(d.name)
 	match str(s.kind):
 		"relic":
-			g.S.rp = float(g.S.rp) + 120.0
-			msg += ": +120 RP"
+			g.earn(600.0)
+			msg += ": +600 CR"
 			if rng.randf() < 0.35 and g.get("salvage") != null:
 				g.salvage.grant_bp()
 		"field":

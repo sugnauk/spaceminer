@@ -1,7 +1,7 @@
 extends RefCounted
 ## Loop probe (dev): plays one round of every gameplay loop from the same
 ## mid-game state and prints what each round changed in the shared
-## currencies (credits, corp XP, research, stock, standing, faction goods,
+## currencies (credits, corp XP, plans, stock, standing, faction goods,
 ## milestones). Then it flags loops that are cut off: no XP, credits only,
 ## nothing another loop uses, or a payout that falls behind the game.
 ## v0.26: credits per minute are compared with payscale.gd's mid-game rate.
@@ -25,9 +25,8 @@ func setup():
 	g.S.credits = 2.0e6
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 400 if i < 32 else 120
-	for tk in g.db.data.TECH:
-		if not g.S.research.has(str(tk.key)):
-			g.S.research[str(tk.key)] = true
+	for tk in g.db.data.PLANS:
+		g.S.plans[str(tk.key)] = true
 	g.goals.state()
 	g.ship.compute()
 	# settle the milestones this state already earns, so no round is paid for them
@@ -49,7 +48,7 @@ func stock_value(lo: int, hi: int) -> float:
 
 func snap() -> Dictionary:
 	var s := {
-		"credits": float(g.S.credits), "xp": xp_total(), "rp": float(g.S.rp), "bp": float(g.S.blueprints),
+		"credits": float(g.S.credits), "xp": xp_total(), "plans": float(g.plans.owned_count()),
 		"raw": stock_value(0, 32), "made": stock_value(32, 999),
 		"milestones": float(g.endgame.milestone_count()) if g.get("endgame") else 0.0,
 	}
@@ -85,7 +84,7 @@ func run():
 	loop_trade()
 	loop_diplomacy()
 	loop_exploration()
-	loop_research()
+	loop_plans()
 	report()
 
 func loop_mining():
@@ -246,25 +245,24 @@ func loop_exploration():
 	print("  exploration: %d discoveries, %d surveys" % [found, surveyed])
 	record("exploration", b, 6.0)
 
-func loop_research():
+## v0.66: plans are bought in shops (where the current system sells them).
+func loop_plans():
 	t.fresh()
 	g.S.credits = 2.0e6
-	g.S.rp = 1.0e6
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 400 if i < 32 else 120
 	g.goals.state()
 	var b := snap()
 	var n := 0
-	for tk in g.db.data.TECH:
-		if g.progress.research(str(tk.key)):
+	for tk in g.db.data.PLANS:
+		if g.plans.buy(str(tk.key)):
 			n += 1
-	g.S.rp = float(g.S.rp)
-	print("  research: %d techs" % n)
-	record("research", b, 5.0)
+	print("  plans: %d bought here" % n)
+	record("plans", b, 5.0)
 
 # ------------------------------------------------------------------ report
 
-const KEYS := ["credits", "xp", "rp", "bp", "raw", "made", "rep_vharr", "rep_rust", "rep_concord", "fgoods", "milestones"]
+const KEYS := ["credits", "xp", "plans", "raw", "made", "rep_vharr", "rep_rust", "rep_concord", "fgoods", "milestones"]
 
 func report():
 	print("")
@@ -289,7 +287,7 @@ func report():
 		if not d.has("xp") or float(d.xp) <= 0.0:
 			print("  %-12s gives no corp XP: it does not feed progression" % loop)
 		if gains == ["credits"] or gains == ["credits", "xp"] or gains == ["xp", "credits"]:
-			print("  %-12s pays only credits and XP: no goods, standing or research come out of it" % loop)
+			print("  %-12s pays only credits and XP: no goods, standing or plans come out of it" % loop)
 		if gains.is_empty():
 			print("  %-12s gains nothing measurable" % loop)
 	var cpm := {}

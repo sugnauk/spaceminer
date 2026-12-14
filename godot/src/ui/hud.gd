@@ -680,7 +680,7 @@ func refresh_hud():
 	else:
 		_put(ui.hud_left, g.fmt(ui.shown_credits) + " CR")
 		ui.font_col(ui.hud_left, ui.C_GOLD)
-	_put(ui.hud_sub, str(int(S.rp)) + " RP  •  " + str(int(S.blueprints)) + " BP")
+	_put(ui.hud_sub, str(g.plans.owned_count()) + " plans")
 	var st: Dictionary = g.ship.st
 	var c: int = g.total(S.cargo)
 	var pl = g.pilot
@@ -714,6 +714,13 @@ func refresh_hud():
 		gauges.pip_max = int(pl.PIP_MAX)
 		gauges.speed = "%d m/s" % int((S.velocity as Vector2).length())
 		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "INERTIAL")) + ("  ·  PAUSED" if g.paused else "")
+		# cruise state (ship.gd): engaged, spooling, or why it can't engage
+		if g.ship.cruising():
+			gauges.mode = "CRUISE  ·  " + gauges.mode
+		elif g.ship.cruise_spool > 0.0:
+			gauges.mode = "CRUISE SPOOLING %d%%  ·  " % int(100.0 * g.ship.cruise_spool / g.ship.CRUISE_SPOOL) + gauges.mode
+		elif g.ship.cruise_why != "":
+			gauges.mode = "NO CRUISE: " + g.ship.cruise_why.to_upper() + "  ·  " + gauges.mode
 		gauges.queue_redraw()
 	else:
 		_put(ui.ship_name, str(h.name).to_upper() + "  ·  " + str(h.get("role", "")))

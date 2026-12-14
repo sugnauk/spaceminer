@@ -2,6 +2,33 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.67.0 (2026-12-14)
+
+- Trade exchanges are now great stations, about ten times bigger: a central exchange tower, a habitat ring on four spokes, and docks round the outside. A small ship is a speck beside one, and an XL capital fits inside its hangar.
+- Each hull class has its own dock: open pads for S ships, a hangar hall for M and L, the capital hangar for XL and a mooring arm for the Worldbreaker. Fly into its lane and the autopilot takes you through the mouth onto a bay, past other ships parked inside.
+- Every planet's space is three times bigger: the belt is three times wider and further round, there is far more open space round your base, and the station stands out over the planet.
+- Belts bunch into dense asteroid fields with quiet open lanes between them.
+- New cruise speed: hold Ctrl to spool up, then fly at five times your top speed, with speed streaks. No weapons or mining in cruise, and you drop out near rocks, stations and hostiles. The autopilot cruises long legs on its own, and pads can toggle it from the quick menu.
+- The camera pulls back when you near an exchange so the whole station fits, and you can zoom out further in space.
+- The minimap shows the exchange at its real size.
+- Your drones and escorted freighters cruise the long legs too, so trips across the bigger space don't drag.
+- Existing saves carry over: every rock and field building keeps its place in the belt on the new, bigger ring.
+- Missions now go where their difficulty lives: core space posts Easy and Standard work, the Frontier Standard to Veteran, and the far Outer Rim and faction strongholds Veteran and Elite. Board, merc, cargo, rescue, mining plot and on-foot jobs all follow this.
+- A new Danger overlay on the galaxy map, and the system panel, show which mission tiers each system posts.
+- Rustbanner Clan systems now count as lawless Outer Rim space, as intended.
+
+## v0.66.0 (2026-12-14)
+
+- Research is gone. Everything it used to unlock is now bought in shops: no more research points or blueprint points.
+- Gear, drones and vehicles that needed research are now plain shop stock. Every station stocks the basics, capitals and your home system carry the broad range, and specialist lines are sold only in their makers' space: heavy industry in Rustbanner systems, energy and precision kit in Concord space, logistics in Free Port systems, exotic gear in Vharr space.
+- New shop items, called plans: schematics (factory recipes and bench gear), retrofits (lasting bonuses such as +30% capacitor or +15% fleet damage) and megastructure charters.
+- Ship shops open with a catalogue terminal that lists everything they stock at that station, and capital city counters list the whole range.
+- The Research page is now Plans: what you own, and where each plan is sold.
+- The research laboratory is now an assay laboratory, and research colonies license patents. Both pay into your station account like colony taxes: collect in person, it holds 10 minutes of fees, and nothing builds up while you are away.
+- Contracts, discoveries, relics and milestones that paid research points now pay credits. Foreign technology is reverse-engineered for credits plus that faction's goods.
+- Unique blueprints from rare cores now grant their bonus as soon as you find them.
+- Older saves keep every schematic, retrofit and charter they had researched. Research points spent on everything else, plus banked research and blueprint points, are refunded as credits.
+
 ## v0.65.0 (2026-12-14)
 
 - The combat ladder's five rungs are now the five tiers: Drone sweep is Easy, up to the Warlord hunt at Elite.

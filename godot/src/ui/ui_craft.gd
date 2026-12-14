@@ -74,8 +74,8 @@ func build(body: VBoxContainer):
 		var lk: Label = ui.lbl("! " + str(l), 8, ui.C_BAD)
 		if str(l).begins_with("Buy a") and g.exchange != null:
 			right.add_child(ui.hbox([lk, ui.btn("Route to Station Modules", func(): g.exchange.route_to("modules"), false, "Autopilot to the exchange's module shop", 8)]))
-		elif str(l).begins_with("Research"):
-			right.add_child(ui.hbox([lk, ui.btn("Open Research", func(): ui.open("research"), false, "", 8)]))
+		elif str(l).begins_with("Buy the"):
+			right.add_child(ui.hbox([lk, ui.btn("Open Plans", func(): ui.open("plans"), false, "Where each plan is sold", 8)]))
 		else:
 			right.add_child(lk)
 	# actions
@@ -155,13 +155,13 @@ func build_book(body: VBoxContainer):
 		for k in r.out:
 			outs.append(str(g.db.res(int(k)).name))
 			res = int(k)
-		var unlocked: bool = not r.has("research") or g.has_tech(r.research)
+		var unlocked: bool = not r.has("plan") or g.has_plan(r.plan)
 		var txt: String = ", ".join(outs) + "  ←  " + g.db.mats_text(r.inp)
 		var info: Label = ui.lbl(txt, 8, ui.C_TEXT if unlocked else ui.C_DIM)
 		info.custom_minimum_size.x = 360
 		var act: Control
 		if not unlocked:
-			act = ui.lbl("🔒 research " + str(g.db.tech_by_key[r.research].name), 8, ui.C_DIM)
+			act = ui.lbl("🔒 buy the " + str(g.plans.def(r.plan).name), 8, ui.C_DIM)
 		else:
 			var h := HBoxContainer.new()
 			for n in [5, 20]:

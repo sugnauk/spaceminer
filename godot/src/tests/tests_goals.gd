@@ -88,11 +88,11 @@ func test_bench():
 	g.S.stock[iron] = 10
 	ok(g.goals.craft("r_ref_iron", 5) == 2, "crafts as many as the materials allow")
 	ok(int(g.S.stock[iron]) == 2 and int(g.S.stock[ri]) == 2, "bench consumes inputs and adds outputs")
-	# research-gated recipes stay locked
+	# schematic-gated recipes stay locked
 	var st: Dictionary = g.goals.craft_by_key("r_steel")
-	ok(g.goals.craft_lock(st) != "", "steel needs its research")
-	g.S.research["steel"] = true
-	ok(g.goals.craft_lock(st) == "", "research unlocks it")
+	ok(g.goals.craft_lock(st) != "", "steel needs its schematics")
+	g.S.plans["steel"] = true
+	ok(g.goals.craft_lock(st) == "", "the schematics unlock it")
 	var xp0 := float(g.goals.state().xp) + float(g.goals.state().level) * 1e6
 	g.S.stock[ri] = 4
 	g.S.stock[idx("Nickel")] = 4
@@ -161,7 +161,7 @@ func test_upgrade_mats():
 	ok(g.buy_upgrade("laser") and int(g.S.upgrades.laser) == 3, "credits plus materials buy the upgrade")
 
 func test_goal_plan():
-	g.S.research["steel"] = true
+	g.S.plans["steel"] = true
 	# jump permits are gone: no permit goals, even for a system not yet charted
 	g.S.open_systems.erase("1")
 	g.goals.cache = {}
@@ -183,7 +183,7 @@ func test_goal_plan():
 			ok(n.kids.size() == 2, "steel expands into refined iron and nickel")
 	ok(found, "the plan lists steel")
 	ok(p.raws.has(idx("Iron")) and p.raws.has(idx("Nickel")), "plan names the ores to mine")
-	ok(p.locks.size() > 0, "plan says a plant or research is still missing")
+	ok(p.locks.size() > 0, "plan says a plant or schematic is still missing")
 	ok(not p.ready and float(p.frac) < 0.5, "an empty stock is far from ready")
 	ok(g.goals.tracker_lines().size() >= 1, "tracker has a goal line")
 	# with no jump permit goals a fresh corporation can have nothing on offer;
@@ -196,7 +196,7 @@ func test_goal_plan():
 
 func test_make_it():
 	g.S.credits = 1e9
-	g.S.research["refining"] = true
+	g.S.plans["refining"] = true
 	g.industry.build("refinery", 0)
 	g.industry.build("power", 0)
 	var iron := idx("Iron")

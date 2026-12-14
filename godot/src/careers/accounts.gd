@@ -1,7 +1,8 @@
 extends RefCounted
 ## Station accounts (v0.47): income from gameplay, not from waiting.
 ##
-## Colony taxes, belt royalties and unescorted trade-route sales no longer
+## Colony taxes, belt royalties, unescorted trade-route sales and (v0.66)
+## assay lab fees and research colonies' patent licences no longer
 ## land in your wallet on their own. They pile up in the account of your
 ## station at that planet, and you collect in person: fly to the station (or
 ## its ore drop zone) and the terminal pays out. Each source only holds
@@ -18,8 +19,8 @@ var g
 var store_key := "accounts"
 
 const HOLD_MINUTES := 10.0
-const SOURCES := ["tax", "royalty", "trade"]
-const NAMES := {"tax": "colony taxes", "royalty": "belt royalties", "trade": "trade sales"}
+const SOURCES := ["tax", "royalty", "trade", "assay"]
+const NAMES := {"tax": "colony taxes", "royalty": "belt royalties", "trade": "trade sales", "assay": "assay fees"}
 
 func _init(game):
 	g = game

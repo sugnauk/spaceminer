@@ -44,7 +44,7 @@ func state() -> Dictionary:
 ## already achieved (no back-paid rewards), with today's recipes already seen.
 func seed_from_save():
 	var c: Dictionary = g.S.corp
-	var xp := float(g.S.get("earned", 0.0)) / 30.0 + float(g.S.research.size()) * 40.0
+	var xp := float(g.S.get("earned", 0.0)) / 30.0 + float(g.plans.owned_count() if g.get("plans") != null else 0) * 40.0
 	var lvl := 1
 	while xp >= xp_need(lvl) and lvl < 99:
 		xp -= xp_need(lvl)
@@ -71,7 +71,7 @@ func corp_level() -> Dictionary:
 	var need := xp_need(int(c.level))
 	return {"level": int(c.level), "frac": clampf(float(c.xp) / need, 0.0, 1.0), "xp": float(c.xp), "next": need}
 
-## What the next level pays: credits, research and a blueprint every 4 levels.
+## What the next level pays, in credits.
 ## v0.26: once you own a bought ship, never less than LEVEL_MINUTES of play
 ## at your rank (payscale.gd), so a level-up still matters as pay rises.
 const LEVEL_MINUTES := 1.5
@@ -80,12 +80,10 @@ func level_reward(level: int) -> Dictionary:
 	var need := xp_need(level)
 	var rk: int = g.pay.rank() if g.get("pay") != null else 0
 	var floor_cr: float = g.pay.rate(rk) * LEVEL_MINUTES if rk > 0 else 0.0
-	return {"credits": roundf(maxf(need * 1.2, floor_cr) / 10.0) * 10.0, "rp": roundf(need * 0.15), "bp": 1 if level % 4 == 0 else 0}
+	return {"credits": roundf(maxf(need * 1.2, floor_cr) / 10.0) * 10.0}
 
 func reward_text(r: Dictionary) -> String:
-	var parts: Array = ["+" + g.fmt(float(r.credits)) + " CR", "+" + str(int(r.rp)) + " RP"]
-	if int(r.bp) > 0:
-		parts.append(str(int(r.bp)) + " blueprint")
+	var parts: Array = ["+" + g.fmt(float(r.credits)) + " CR"]
 	return " · ".join(parts)
 
 func add_xp(amount: float, pos = null, label := ""):
@@ -97,17 +95,13 @@ func add_xp(amount: float, pos = null, label := ""):
 	if pos != null and not g.smoke:
 		g.float_text(pos + Vector2(randf_range(-8, 8), -44), "+" + str(int(amount)) + " XP" + (" " + label if label != "" else ""), Color("#7fe6ff"))
 	var from := int(c.level)
-	var got := {"credits": 0.0, "rp": 0.0, "bp": 0}
+	var got := {"credits": 0.0}
 	while float(c.xp) >= xp_need(int(c.level)):
 		c.xp = float(c.xp) - xp_need(int(c.level))
 		var r := level_reward(int(c.level))
 		c.level = int(c.level) + 1
 		g.earn(float(r.credits))
-		g.S.rp = float(g.S.rp) + float(r.rp)
-		g.S.blueprints = int(g.S.blueprints) + int(r.bp)
 		got.credits = float(got.credits) + float(r.credits)
-		got.rp = float(got.rp) + float(r.rp)
-		got.bp = int(got.bp) + int(r.bp)
 	if int(c.level) > from:
 		var head := "LEVEL " + str(int(c.level))
 		g.notify("Corporation level %d: %s" % [int(c.level), reward_text(got)], Color("#ffd27a"))
@@ -127,8 +121,7 @@ func push_card(card: Dictionary):
 				c.title = card.title
 				c.level = card.level
 				c.next = card.next
-				for k in ["credits", "rp", "bp"]:
-					c.reward[k] = c.reward[k] + card.reward[k]
+				c.reward.credits = float(c.reward.get("credits", 0.0)) + float(card.reward.get("credits", 0.0))
 				return
 	# new recipes found together share one card
 	if str(card.kind) == "recipe":
@@ -375,7 +368,7 @@ func recipe_for(res: int) -> Dictionary:
 	var best: Dictionary = {}
 	for r in g.db.data.RECIPES:
 		if r.out.has(str(res)) and str(r.key) != "relic_study":
-			if not r.has("research") or g.has_tech(r.research):
+			if not r.has("plan") or g.has_plan(r.plan):
 				return r
 			if best.is_empty():
 				best = r
@@ -399,8 +392,8 @@ func expand(res: int, need: int, avail: Dictionary, depth: int) -> Dictionary:
 			node.lock = "No known recipe"
 			return node
 		node.recipe = r
-		if r.has("research") and not g.has_tech(r.research):
-			node.lock = "Research " + str(g.db.tech_by_key[r.research].name)
+		if r.has("plan") and not g.has_plan(r.plan):
+			node.lock = "Buy the " + str(g.plans.def(r.plan).name)
 		elif not has_building(str(r.building)):
 			node.lock = "Buy a " + str(g.db.struct_by_key[r.building].name) + " at the exchange"
 		var batches := int(ceil(float(node.short) / float(r.out[str(res)])))
@@ -664,8 +657,8 @@ func craft_known(c: Dictionary) -> bool:
 
 ## Why the recipe can't be crafted at all right now ("" when it can be tried).
 func craft_lock(c: Dictionary) -> String:
-	if c.has("research") and not g.has_tech(str(c.research)):
-		return "Research " + str(g.db.tech_by_key[c.research].name)
+	if c.has("plan") and not g.has_plan(str(c.plan)):
+		return "Buy the " + str(g.plans.def(str(c.plan)).name)
 	if c.has("eq") and g.S.owned[str(c.eq[0])].has(int(c.eq[1])):
 		return "Already built"
 	if c.has("eq") and g.get("salvage") != null and not g.salvage.has_bp(str(c.key)):

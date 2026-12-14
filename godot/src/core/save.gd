@@ -13,13 +13,15 @@ const SETTINGS := "user://settings.cfg"
 ## 10: v0.24 hulls, refits (S.paint / S.paints / S.mods), insurance
 ##     (S.insured), the hold, gear, roles and damage stores. Every load also
 ##     runs sanitize(), so any older save's ship fields default safely.
-const VERSION := 10
+const VERSION := 11
 ## v0.47: offline time only finishes work you started (refining your own
 ## ore, megastructure stages, belt regrowth). No taxes, royalties or trade
 ## sales accrue while you are away, and it stops after two hours.
 const OFFLINE_CAP := 2.0 * 3600.0
 var offline_report := {}
 const OFFLINE_MINING := false   # v0.23: no passive drone income
+
+var running_offline := false     # v0.66: offline() is running (assay fees skip it)
 
 func _init(game):
 	g = game
@@ -248,10 +250,15 @@ func migrate(s: Dictionary) -> Dictionary:
 		rotate_layout(s, g.rocks.RING_DIR - g.rocks.OLD_RING_DIR)
 	if int(s.get("version", 0)) >= 5 and int(s.get("version", 0)) < 8:
 		scale_layout(s)
+	if int(s.get("version", 0)) >= 5 and int(s.get("version", 0)) < 11:
+		grow_layout(s)
 	while s.worlds.size() < g.db.planets.size():
 		s.worlds.append(g.rocks.stub_world(s.worlds.size()))
 	if s.fleets.is_empty():
 		s.fleets = fresh.fleets
+	# v0.66: research is gone; researched technology becomes plans, the rest
+	# is refunded as credits (src/progression/plans.gd)
+	g.plans.migrate(s)
 	# the rework's own stores (law, universe, careers...) convert themselves,
 	# each in its own step, in a fixed order (src/core/stores.gd)
 	g.stores.migrate(s, v)
@@ -360,7 +367,7 @@ func rotate_layout(s: Dictionary, delta: float):
 ## moved out from the hub. Rocks, loose ore and field buildings move with
 ## the ring; hub modules move out to the new rings.
 func scale_layout(s: Dictionary):
-	var shift: Vector2 = -Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.BASE_GAP - g.rocks.OLD_BASE_GAP)
+	var shift: Vector2 = -Vector2.from_angle(g.rocks.RING_DIR) * (g.rocks.V8_BASE_GAP - g.rocks.OLD_BASE_GAP)
 	for w in s.worlds:
 		if w.get("stub", false):
 			continue
@@ -379,6 +386,50 @@ func scale_layout(s: Dictionary):
 				k += 1
 	s.player = Vector2(0, 220)
 	s.velocity = Vector2.ZERO
+
+## v11 (v0.65): planet space is three times bigger. Each belt keeps its
+## rocks: every rock, loose chunk and field building keeps its bearing round
+## the planet and its place across the band, mapped onto the new, wider and
+## further ring. Your hub and its modules stay where they are; drones gather
+## at the hub and you start beside it.
+func grow_layout(s: Dictionary):
+	for wi in range(s.worlds.size()):
+		var w: Dictionary = s.worlds[wi]
+		if w.get("stub", false) or wi >= g.db.planets.size():
+			continue
+		for key in ["rocks", "ore"]:
+			for item in w.get(key, []):
+				if item is Dictionary and item.get("p") is Vector2:
+					item.p = layout_remap(wi, item.p, true)
+		for b in w.get("structures", []):
+			if g.db.struct_by_key.get(b.key, {}).has("field") and b.get("p") is Vector2:
+				b.p = layout_remap(wi, b.p, true)
+		for u in w.get("units", []):
+			if u is Dictionary and u.get("p") is Vector2:
+				u.p = Vector2(randf_range(-160.0, 160.0), randf_range(60.0, 220.0))
+				u.tid = -1
+				u.state = "idle"
+	s.player = Vector2(0, 220)
+	s.velocity = Vector2.ZERO
+
+## A point of a world's belt from the v8-v10 ring onto the v11 ring (or
+## back with to_new false): same bearing round the planet, same place across
+## the band.
+func layout_remap(wi: int, p: Vector2, to_new: bool) -> Vector2:
+	var R = g.rocks
+	var pr := float(g.db.planets[wi].radius)
+	var rr0: float = pr * R.V8_RING_SCALE
+	var w0: float = pr * R.V8_RING_WIDTH
+	var a := {"c": Vector2.from_angle(R.RING_DIR) * (rr0 - w0 * 0.5 - R.V8_BASE_GAP), "in": rr0 - w0 * 0.5, "w": w0}
+	var rg: Dictionary = R.ring(wi)
+	var b := {"c": Vector2(rg.c), "in": float(rg["in"]), "w": float(rg.w)}
+	if not to_new:
+		var t := a
+		a = b
+		b = t
+	var rel: Vector2 = p - (a.c as Vector2)
+	var f := (rel.length() - float(a["in"])) / maxf(float(a.w), 1.0)
+	return (b.c as Vector2) + rel.normalized() * (float(b["in"]) + f * float(b.w))
 
 func rotate_fields(d: Dictionary, delta: float):
 	for k in d:
@@ -460,12 +511,17 @@ func pad_str(a, n: int) -> Array:
 ## (OFFLINE_MINING) and passive income doesn't pay (accounts.gd), so credits
 ## only change through refined overflow sold from your own stock.
 func offline(elapsed: float) -> Dictionary:
+	running_offline = true
+	var rep := _offline(elapsed)
+	running_offline = false
+	return rep
+
+func _offline(elapsed: float) -> Dictionary:
 	var t := minf(elapsed, OFFLINE_CAP)
-	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "rp": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
+	var rep := {"seconds": t, "capped": elapsed > OFFLINE_CAP, "extracted": {}, "credits": 0.0, "processed": 0, "cleared": [], "royalties": 0.0}
 	if t < 60.0:
 		return {}
 	var credits0 := float(g.S.credits)
-	var rp0 := float(g.S.rp)
 	var made0 := int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0))
 	# mined belts slowly grow back while away (every generated ring)
 	rep.regrown = 0
@@ -509,7 +565,6 @@ func offline(elapsed: float) -> Dictionary:
 	# the factions' galaxy-level strategy, in coarse steps (never touches yours)
 	rep.galaxy = g.gsim.offline(t)
 	rep.credits = float(g.S.credits) - credits0
-	rep.rp = float(g.S.rp) - rp0
 	rep.processed = int(g.S.stats.get("refined", 0)) + int(g.S.stats.get("manufactured", 0)) - made0
 	return rep
 
