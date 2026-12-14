@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.71.1 (2026-12-14)
+
+- Elite on-foot jobs are deadly again on the bigger maps: tougher, harder-hitting, quicker guards and more of them. Veteran hits a little harder too.
+
 ## v0.71.0 (2026-12-14)
 
 - New lightspeed hops inside a planet's space, the third travel speed after flight and cruise. Press B to hop to your waypoint or the far marker ahead of you (the pilot console lists every target). The drive spools for three seconds while the ship swings onto the line, then you cross the system in a few seconds. Hops burn a little drive fuel by distance, and won't spool with hostiles near, close to rocks or a station, or while docking.
