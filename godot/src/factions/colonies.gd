@@ -227,8 +227,8 @@ func tax_rate(wi: int) -> float:
 	var r: float = float(c.pop) * float(POLICY[str(c.policy)].tax) * (1.0 + 0.15 * g.db.rank(wi))
 	if has_bonus(wi, "commercial"):
 		r *= 1.75
-	if g.S.worlds[wi].get("done", false):
-		r *= 1.25  # a cleared belt becomes a services economy
+	if crowned(wi, "industrial_ring"):
+		r *= 1.5   # v0.79: the ring's trade pays taxes (it tripled belt royalties before)
 	return r
 
 ## Extra warships planet wi can base (combat.based_cap): +6 at a fortress

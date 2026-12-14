@@ -1,6 +1,6 @@
 extends RefCounted
 ## Discoveries, rare cores and unique blueprints, ship mastery,
-## achievements, belt clearance (royalties) and which systems you have charted. (The opening
+## achievements, worked-out belts and which systems you have charted. (The opening
 ## tutorial is the guided start: src/progression/guided_start.gd.)
 
 var g
@@ -170,7 +170,7 @@ func check_planets():
 		var w: Dictionary = g.S.worlds[i]
 		# the rework opens the whole home cluster from the start: rings are
 		# generated when first visited, and clearing one no longer gates the
-		# next planet (it still pays and starts royalties)
+		# next planet (and since v0.79 it pays nothing)
 		if w.get("stub", false) or not planet_open(i):
 			continue
 		# belts grow back slowly, so a ring counts as cleared once only the
@@ -185,13 +185,9 @@ func check_planets():
 				busy = true
 		if busy:
 			continue
+		# v0.79: a worked-out belt is only marked (its ring art and the
+		# contract board read it); it no longer pays a reward or royalties
 		w.done = true
-		var rk: float = g.db.rank(i)
-		var reward := 500.0 * pow(rk + 1.0, 2)
-		g.earn(reward)
-		show_banner("BELT CLEARED: " + g.db.planets[i].name.to_upper(), "+" + g.fmt(reward) + " CR, royalties now pay into your station here", Color("#7be07b"), 3)
-		g.audio.play("clear", Vector2.ZERO)
-		g.save_now()
 
 func check_contracts():
 	for o in g.S.contracts.active.duplicate():

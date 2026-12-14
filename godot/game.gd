@@ -1055,22 +1055,6 @@ func fmt(x: float) -> String:
 func price(base: float, growth: float, count: int) -> int:
 	return roundi(base * pow(growth, count) / 5.0) * 5
 
-func royalty() -> float:
-	var n := 0.0
-	for i in range(S.worlds.size()):
-		n += royalty_of(i)
-	return n
-
-## A cleared belt's royalty a second. It pays into that planet's station
-## account (accounts.gd), collected when you dock there.
-func royalty_of(i: int) -> float:
-	if not S.worlds[i].done:
-		return 0.0
-	var r := 2.0 * pow(db.rank(i) + 1.0, 2)
-	if colonies.crowned(i, "industrial_ring"):
-		r *= 3.0
-	return r
-
 func notify(text: String, col := Color("#a7e2d6")):
 	if ui:
 		ui.notify(text, col)

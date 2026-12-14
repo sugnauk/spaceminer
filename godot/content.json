@@ -5106,7 +5106,7 @@
   {
    "key": "industrial_ring",
    "name": "Planetary industrial ring",
-   "desc": "A ring around the planet: royalties from it x3 and +25% sale prices there.",
+   "desc": "A ring around the planet: +25% sale prices and +50% station taxes there.",
    "stages": [
     {
      "name": "Ring segments",

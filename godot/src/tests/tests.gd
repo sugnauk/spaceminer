@@ -1586,10 +1586,10 @@ func test_colonies():
 	ok(g.contraband.scanner_near().is_empty(), "no scans in a free port's space")
 	g.S.current = cur0
 	co.colony(1).stage = 0
-	# post-clear economy
+	# v0.79: a worked-out belt no longer changes taxes
 	var t0: float = co.tax_rate(0)
 	g.S.worlds[0].done = true
-	ok(co.tax_rate(0) > t0, "a cleared belt pays more in taxes")
+	ok(is_equal_approx(co.tax_rate(0), t0), "a cleared belt pays no extra taxes")
 	g.S.worlds[0].done = false
 	# no taxes offline (v0.47), and save
 	var held0: float = g.accounts.held(0)
@@ -1841,18 +1841,21 @@ func test_offline():
 	var left: int = g.rocks.remaining(w)
 	g.saver.offline(8 * 3600.0)
 	ok(g.rocks.remaining(w) <= left, "exhausted belts stay exhausted")
-	# a cleared belt's royalties: nothing offline, held while playing
+	# v0.79: a cleared belt pays no royalties, offline or in play
 	fresh()
 	g.S.worlds[0].done = true
 	var c1 := float(g.S.credits)
 	var rep3: Dictionary = g.saver.offline(2.0 * 3600.0)
-	ok(float(g.S.credits) - c1 <= 1.0 and g.accounts.held(0) == 0.0, "no royalties while you are away (%s CR)" % g.fmt(float(rep3.credits)))
+	ok(float(g.S.credits) - c1 <= 1.0 and g.accounts.held(0) == 0.0, "nothing pays while you are away (%s CR)" % g.fmt(float(rep3.credits)))
 	g.S.player = Vector2(5000, 5000)
 	for i in range(60 * 30):
 		g.accounts.step(1.0)
-	var rr: float = g.royalty_of(0)
-	ok(absf(float(g.S.credits) - c1) <= 1.0 and absf(float(g.accounts.account(0).royalty) - rr * g.accounts.HOLD_MINUTES * 60.0) < 0.5, "royalties fill the station account up to %d minutes, away from the station" % int(g.accounts.HOLD_MINUTES))
-	ok(float(g.accounts.st().capped) > 0.0, "royalties past the cap are lost")
+	ok(float(g.accounts.account(0).get("royalty", 0.0)) == 0.0, "a cleared belt pays no royalties")
+	# station accounts still hold only HOLD_MINUTES of income
+	for i in range(60 * 30):
+		g.accounts.deposit(0, "tax", 2.0, 2.0)
+	ok(absf(float(g.accounts.account(0).tax) - 2.0 * g.accounts.HOLD_MINUTES * 60.0) < 0.5, "station accounts fill up to %d minutes of income" % int(g.accounts.HOLD_MINUTES))
+	ok(float(g.accounts.st().capped) > 0.0, "income past the cap is lost")
 
 # ------------------------------------------------------------ progression
 

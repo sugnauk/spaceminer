@@ -105,7 +105,7 @@ func passive():
 		g.S.worlds[wi].done = true
 		g.S.player = Vector2(1e5, 1e5)    # nowhere near a station
 		var tax: float = co.tax_rate(wi)
-		var roy: float = g.royalty_of(wi)
+		var roy := 0.0     # belt royalties ended in v0.79
 		var cr0 := float(g.S.credits)
 		for m in range(60):
 			for k in range(6):
