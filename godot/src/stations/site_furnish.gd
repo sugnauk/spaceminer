@@ -1,0 +1,250 @@
+extends RefCounted
+## v0.56 furniture for planned sites (site_layout.gd): each room kind gets the
+## fittings that say what it was (bunks in a hab, rack rows in a server hall,
+## weapon walls in an armory), then cover spread by the room's size, the
+## theme's clutter and lamps. Big props go along the walls and never in front
+## of a doorway, so corridors and the route through stay open.
+##
+## d is the derelict scene (src/stations/derelict.gd): this writes to its
+## props, solids, covers, crates, statics and lamps.
+
+const V := 1.5                    # voxel size (wu)
+
+## Theme look: floors for rooms and corridors, clutter and lamp colour.
+const LOOK := {
+	"derelict": {"floor": "vx_int_floor_dark", "hall": "vx_int_floor_walk", "clutter": ["vx_int_clut_junk", "vx_int_clut_cables", "vx_int_clut_crates", "vx_int_clut_canisters"], "lamp": Color(1.0, 0.72, 0.5)},
+	"facility": {"floor": "vx_int_floor_walk", "hall": "vx_int_floor_plaza", "clutter": ["vx_int_plant", "vx_int_clut_vent", "vx_int_vending"], "lamp": Color(0.75, 0.9, 1.0)},
+	"bunker": {"floor": "vx_int_hangar_deck", "hall": "vx_int_floor_dark", "clutter": ["vx_int_clut_sacks", "vx_int_clut_barrels", "vx_int_clut_pipes", "vx_int_clut_crates"], "lamp": Color(1.0, 0.6, 0.35)},
+	"outpost": {"floor": "vx_int_bay_floor", "hall": "vx_int_floor_walk", "clutter": ["vx_int_clut_barrels", "vx_int_fuel_cart", "vx_int_clut_crates"], "lamp": Color(1.0, 0.85, 0.6)},
+}
+
+## kind -> [wall pieces along the back wall, floor pieces, cover share (x1)]
+## A piece: [model, footprint w, footprint h (voxels), solid?]
+const KINDS := {
+	"airlock": [[["vx_int_locker", 16, 10], ["vx_int_bench", 16, 8], ["vx_int_locker_tiny", 12, 9]], [], 0.0],
+	"entry": [[["vx_int_locker", 16, 10], ["vx_int_weapon_wall", 34, 7]], [], 0.0],
+	"lobby": [[["vx_int_counter", 34, 12], ["vx_int_plant", 10, 10], ["vx_int_screen", 66, 5]], [["vx_int_planter_big", 22, 22]], 0.0],
+	"dock": [[["vx_int_rack", 18, 8], ["vx_int_locker", 16, 10]], [["vx_int_fuel_cart", 18, 12]], 0.0],
+	"hab": [[["vx_int_bunk", 16, 32], ["vx_int_bunk", 16, 32], ["vx_int_locker", 16, 10], ["vx_int_bunk", 16, 32]], [["vx_int_table", 16, 12]], 0.8],
+	"barracks": [[["vx_int_bunk", 16, 32], ["vx_int_bunk", 16, 32], ["vx_int_bunk", 16, 32], ["vx_int_locker", 16, 10]], [["vx_int_table", 16, 12]], 0.8],
+	"cargo": [[["vx_int_rack", 18, 8], ["vx_int_rack", 18, 8], ["vx_int_crates", 16, 14]], [["vx_int_crate_2x2", 18, 18, true], ["vx_int_cargo_box", 16, 16, true], ["vx_int_crate_1x2", 10, 18, true]], 1.2],
+	"store": [[["vx_int_rack", 18, 8], ["vx_int_crates", 16, 14], ["vx_int_rack", 18, 8]], [["vx_int_cargo_box", 16, 16, true], ["vx_int_crate_2x2", 18, 18, true], ["vx_int_clut_barrels", 18, 14]], 1.2],
+	"yard": [[["vx_int_rack", 18, 8], ["vx_int_crates", 16, 14]], [["vx_int_cargo_box", 16, 16, true], ["vx_int_fuel_cart", 18, 12], ["vx_int_crate_2x2", 18, 18, true]], 1.3],
+	"mess": [[["vx_int_galley", 34, 12], ["vx_int_vending", 14, 10]], [["vx_int_table", 16, 12], ["vx_int_table", 16, 12], ["vx_int_table", 16, 12]], 0.7],
+	"med": [[["vx_int_med_bed", 16, 30], ["vx_int_med_station", 18, 9], ["vx_int_med_bed", 16, 30]], [], 0.8],
+	"engine": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_canisters", 14, 12], ["vx_int_clut_pipes", 34, 9]], [["vx_int_ship_engine", 26, 26]], 1.0],
+	"hub": [[["vx_int_screen", 66, 5], ["vx_int_terminal", 8, 8], ["vx_int_bench", 16, 8]], [["vx_int_holo_globe", 24, 24], ["vx_int_bench", 16, 8]], 1.0],
+	"office": [[["vx_int_screen", 66, 5], ["vx_int_locker_tiny", 12, 9], ["vx_int_plant", 10, 10]], [["vx_int_table", 16, 12], ["vx_int_terminal", 8, 8], ["vx_int_table", 16, 12]], 0.8],
+	"server": [[["vx_int_terminal", 8, 8], ["vx_int_screen", 66, 5]], [], 0.4],
+	"lab": [[["vx_int_craft_bench", 34, 16], ["vx_int_med_station", 18, 9]], [["vx_int_table", 16, 12], ["vx_int_terminal", 8, 8]], 0.8],
+	"security": [[["vx_int_weapon_wall", 34, 7], ["vx_int_locker", 16, 10], ["vx_int_locker", 16, 10]], [], 1.3],
+	"atrium": [[["vx_int_screen", 66, 5], ["vx_int_plant", 10, 10], ["vx_int_bench", 16, 8]], [["vx_int_planter_big", 22, 22], ["vx_int_planter_big", 22, 22]], 1.0],
+	"vault": [[["vx_int_locker", 16, 10], ["vx_int_weapon_wall", 34, 7], ["vx_int_locker", 16, 10]], [["vx_int_cargo_box", 16, 16, true]], 1.3],
+	"armory": [[["vx_int_weapon_wall", 34, 7], ["vx_int_armour_stand", 16, 14], ["vx_int_weapon_wall", 34, 7]], [["vx_int_rack", 18, 8], ["vx_int_crate_2x2", 18, 18, true]], 1.0],
+	"relay": [[["vx_int_terminal", 8, 8], ["vx_int_clut_cables", 16, 14], ["vx_int_screen", 66, 5]], [["vx_int_clut_cables", 16, 14]], 1.1],
+	"command": [[["vx_int_screen", 66, 5], ["vx_int_terminal", 8, 8], ["vx_int_screen", 66, 5]], [["vx_int_holo_globe", 24, 24]], 1.1],
+}
+
+static func look(theme: String) -> Dictionary:
+	return LOOK.get(theme, LOOK.derelict)
+
+## Floors: the room floor inside rooms, the corridor floor between them, a
+## hazard stripe across each doorway.
+static func floors(d, theme: String):
+	var lk := look(theme)
+	var in_room := {}
+	for r in d.rooms:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				in_room[Vector2i(x, y)] = true
+	var doors := {}
+	for dc in d.plan.get("doors", []):
+		doors[dc] = true
+	var server := {}
+	for i in range(d.rooms.size()):
+		if d.room_kind(i) == "engine":
+			var r: Rect2i = d.rooms[i]
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					server[Vector2i(x, y)] = true
+	for key in d.tiles:
+		var p: Vector2 = (Vector2(key) + Vector2(0.5, 0.5)) * d.T
+		var nm: String = lk.floor if in_room.has(key) else lk.hall
+		if server.has(key):
+			nm = "vx_int_bay_floor"
+		if doors.has(key):
+			nm = "vx_int_floor_hazard"
+		d.statics.append([d.Vary.tile(nm, key.x, key.y), p, 0.0, d.RUST_SLOT, 0.0, -10000.0 + p.y])
+
+## Is a footprint (centre p, size in wu) clear: on floor, off other props,
+## off the doorways and, in the goal room, off the objective. gap is the room
+## left round it (a walkway, so props never seal off part of a room); a wall
+## piece (wall true) only needs its walkway in front.
+static func clear(d, p: Vector2, sz: Vector2, keep: Array, gap := -1.0, wall := false) -> bool:
+	var T: float = d.T
+	if gap < 0.0:
+		gap = T * 1.1
+	var box := Rect2(p - sz * 0.5, sz)
+	for c in [box.position, box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), box.get_center()]:
+		if not d.floor_at(c):
+			return false
+	# the walkway: floor all round (or in front of a wall piece)
+	var ring := box.grow(gap) if not wall else Rect2(box.position.x, box.end.y, box.size.x, gap)
+	for c in [ring.position, ring.end, Vector2(ring.position.x, ring.end.y), Vector2(ring.end.x, ring.position.y),
+			Vector2(ring.get_center().x, ring.position.y), Vector2(ring.get_center().x, ring.end.y), Vector2(ring.position.x, ring.get_center().y), Vector2(ring.end.x, ring.get_center().y)]:
+		if wall and c.y < box.end.y:
+			continue
+		if not d.floor_at(c):
+			return false
+	var g := box.grow(4.0).merge(ring)
+	for s in d.solids:
+		if s.intersects(g):
+			return false
+	for s in d.covers:
+		if s.intersects(g):
+			return false
+	for k in keep:
+		if (k as Rect2).intersects(box):
+			return false
+	return true
+
+## Areas no prop may sit on in room i: the doorways (and two tiles in from
+## them) and the middle of the room.
+static func keep_out(d, i: int) -> Array:
+	var out: Array = []
+	var r: Rect2i = d.rooms[i]
+	var rr := Rect2(Vector2(r.position) * d.T, Vector2(r.size) * d.T).grow(d.T * 2.0)
+	for dc in d.plan.get("doors", []):
+		var p: Vector2 = (Vector2(dc) + Vector2(0.5, 0.5)) * d.T
+		if rr.has_point(p):
+			out.append(Rect2(p - Vector2(d.T * 3.0, d.T * 3.0), Vector2(d.T * 6.0, d.T * 6.0)))
+	if true:
+		# every room keeps its middle clear: objectives, charges and hostages stand there
+		var c: Vector2 = d.room_centre(i)
+		var big: bool = i == d.goal_room or i == d.start_room
+		var hs := Vector2(2.5, 2.0) if big else Vector2(1.5, 1.0)
+		out.append(Rect2(c - hs * d.T, hs * 2.0 * d.T))
+	return out
+
+static func put(d, nm: String, p: Vector2, sz: Vector2, solid: int):
+	d.props.append([nm, p, 0.0, d.RUST_SLOT, 0.0, p.y])
+	if solid == 1:
+		d.solids.append(Rect2(p - sz * 0.5, sz))
+	elif solid == 2:
+		d.covers.append(Rect2(p - sz * 0.5, sz))
+
+## Furnish room i.
+static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
+	var r: Rect2i = d.rooms[i]
+	var T: float = d.T
+	var kind: String = d.room_kind(i)
+	var spec: Array = KINDS.get(kind, KINDS.cargo)
+	var keep := keep_out(d, i)
+	var lk := look(theme)
+	var area := r.size.x * r.size.y
+	# along the back (north) wall, left to right with gaps
+	var x := float(r.position.x) * T + T * rng.randf_range(0.8, 2.0)
+	var wall: Array = spec[0]
+	var wi := rng.randi() % maxi(1, wall.size())
+	while not wall.is_empty() and x < float(r.end.x) * T - T:
+		var pc: Array = wall[wi % wall.size()]
+		wi += 1
+		var sz := Vector2(float(pc[1]), float(pc[2])) * V
+		var p := Vector2(x + sz.x * 0.5, float(r.position.y) * T + sz.y * 0.5 + 3.0)
+		if clear(d, p, sz, keep, T * 1.1, true):
+			put(d, str(pc[0]), p, sz, 1)
+			x += sz.x + T * rng.randf_range(0.3, 1.6)
+		else:
+			x += T
+	# kind-specific floor layouts
+	match kind:
+		"server":
+			# rack rows with aisles between: long cover lanes
+			var y := float(r.position.y) * T + T * 2.6
+			while y < float(r.end.y) * T - T * 1.8:
+				var xx := float(r.position.x) * T + T * 2.0
+				while xx < float(r.end.x) * T - T * 2.0:
+					var sz2 := Vector2(18, 8) * V
+					var p2 := Vector2(xx + sz2.x * 0.5, y)
+					if clear(d, p2, sz2, keep, 4.0):
+						put(d, "vx_int_rack", p2, sz2, 1)
+					xx += sz2.x + (T * 1.6 if rng.randf() < 0.25 else 9.0)
+				y += T * 2.8
+		"barracks", "hab":
+			# a second row of bunks in a big room
+			if r.size.y >= 10:
+				var xb := float(r.position.x) * T + T * 2.0
+				var yb := float(r.end.y) * T - T * 2.2
+				while xb < float(r.end.x) * T - T * 2.0:
+					var szb := Vector2(16, 32) * V
+					var pb := Vector2(xb, yb)
+					if rng.randf() < 0.6 and clear(d, pb, szb, keep):
+						put(d, "vx_int_bunk", pb, szb, 1)
+					xb += T * 2.4
+	# floor pieces scattered (away from walls)
+	var floor_pcs: Array = spec[1]
+	for k in range(floor_pcs.size() + (area / 120 if not floor_pcs.is_empty() else 0)):
+		var pc: Array = floor_pcs[k % floor_pcs.size()]
+		var sz := Vector2(float(pc[1]), float(pc[2])) * V
+		for attempt in range(8):
+			var p := Vector2((r.position.x + rng.randf_range(2.5, r.size.x - 2.5)) * T, (r.position.y + rng.randf_range(3.0, r.size.y - 2.0)) * T)
+			if clear(d, p, sz, keep):
+				put(d, str(pc[0]), p, sz, 2 if pc.size() > 3 else 1)
+				break
+	# cover: barricades and cases, more in a bigger room
+	var nc := int(round(float(area) / 34.0 * float(spec[2])))
+	if d.ship_mode == false and i != d.start_room:
+		nc = clampi(nc, 2, 9)
+	for k in range(nc):
+		var cases := rng.randf() < 0.4
+		var sz := Vector2(32, 14) if not cases else Vector2(26, 20)
+		for attempt in range(8):
+			var p := Vector2((r.position.x + rng.randf_range(1.5, r.size.x - 1.5)) * T, (r.position.y + rng.randf_range(2.5, r.size.y - 1.5)) * T)
+			if clear(d, p, sz, keep):
+				d.covers.append(Rect2(p - sz * 0.5, sz))
+				d.props.append(["vx_int_cover_cases" if cases else "vx_int_cover_barricade", p, 0.0, d.RUST_SLOT, 0.0, p.y])
+				break
+	# clutter: small and walk-through, it just dresses the floor
+	var clut: Array = lk.clutter
+	for k in range(area / 45):
+		var p := Vector2((r.position.x + rng.randf_range(0.8, r.size.x - 0.8)) * T, (r.position.y + rng.randf_range(1.2, r.size.y - 0.8)) * T)
+		if clear(d, p, Vector2(20, 16), keep, 4.0):
+			d.props.append([str(clut[rng.randi() % clut.size()]), p, 0.0, d.RUST_SLOT, 0.0, p.y - 4.0])
+	# loot crate in most rooms, two in a big one
+	var n_loot := (1 if rng.randf() < 0.65 or i == d.goal_room else 0) + (1 if area > 220 and rng.randf() < 0.5 else 0)
+	for k in range(n_loot):
+		for attempt in range(10):
+			var lp := Vector2((r.end.x - rng.randf_range(1.2, 3.0)) * T if k == 0 else (r.position.x + rng.randf_range(1.2, 3.0)) * T,
+				(r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T)
+			if clear(d, lp, Vector2(20, 14), keep):
+				d.crates.append({"p": lp, "rare": i == d.goal_room and str(d.mission.type) == "vault" and k == 0, "open": false})
+				d.solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
+				break
+	# lamps: one per ~9 tiles across
+	var nl := maxi(1, r.size.x / 9) * maxi(1, r.size.y / 9)
+	var cols := maxi(1, r.size.x / 9)
+	for k in range(nl):
+		var cx := (k % cols + 0.5) / float(cols)
+		var cy := (k / cols + 0.5) / float(maxi(1, r.size.y / 9))
+		d.lamps.append(Vector2((r.position.x + r.size.x * cx) * T, (r.position.y + r.size.y * cy) * T))
+
+## Corridor lamps every ~10 tiles of corridor floor (outside rooms).
+static func corridor_lamps(d, rng: RandomNumberGenerator):
+	var in_room := {}
+	for r in d.rooms:
+		for y in range(r.position.y - 1, r.end.y + 1):
+			for x in range(r.position.x - 1, r.end.x + 1):
+				in_room[Vector2i(x, y)] = true
+	var taken: Array = []
+	for key in d.tiles:
+		if in_room.has(key) or (key.x + key.y * 3) % 7 != 0:
+			continue
+		var p: Vector2 = (Vector2(key) + Vector2(0.5, 0.5)) * d.T
+		var near := false
+		for q in taken:
+			if (q as Vector2).distance_to(p) < d.T * 9.0:
+				near = true
+				break
+		if not near:
+			taken.append(p)
+			d.lamps.append(p)

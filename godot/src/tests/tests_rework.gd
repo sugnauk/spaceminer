@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_base_custom, test_delivery, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058]
 
 func run_all():
 	for s in suites():
@@ -1084,7 +1084,7 @@ func test_ground():
 	ok(g.scenes.mode == "derelict" and room != null and room.has_method("shoot_at"), "flying to the site boards it on foot")
 	if room == null:
 		return
-	ok(room.enemies.size() >= 3 and room.covers.size() >= 4 and room.rooms.size() == 9, "the site has rooms, cover and guards")
+	ok(room.enemies.size() >= 3 and room.covers.size() >= 4 and room.rooms.size() >= 5, "the site has rooms, cover and guards (%d guards, %d cover, %d rooms)" % [room.enemies.size(), room.covers.size(), room.rooms.size()])
 	ok(room.cover_mult(Vector2(0, 0), Vector2(0, 0)) == 1.0, "no cover, full damage")
 	if not room.covers.is_empty():
 		var c: Rect2 = room.covers[0]
@@ -1147,6 +1147,29 @@ func test_ground():
 ## v0.47 ground tactics: the new enemy types (shield heavies, snipers,
 ## drones), grenades and melee, and the playtest fixes (no spawns inside
 ## props, rescued crew follow your footsteps).
+## v0.56 planned on-foot sites: every theme and tier gives a walkable map
+## with the goal far from the start, and Easy sites are smaller than Elite.
+func test_site_layouts():
+	var L = preload("res://src/stations/site_layout.gd")
+	var bad := []
+	var sizes := {}
+	for theme in L.THEMES:
+		for tier in [1, 3, 5]:
+			for sd in range(6):
+				var rng := RandomNumberGenerator.new()
+				rng.seed = 100 + sd
+				var p: Dictionary = L.plan(theme, tier, rng)
+				sizes[tier] = maxi(int(sizes.get(tier, 0)), int(p.w) * int(p.h))
+				for i in range(p.rooms.size()):
+					var c := Vector2i(L._c(p.rooms[i].r))
+					if not p.tiles.has(c):
+						bad.append("%s t%d s%d room %d centre walled" % [theme, tier, sd, i])
+				if int(p.goal) == int(p.start) or int(p.dist[p.goal]) < 2:
+					bad.append("%s t%d s%d goal next to start" % [theme, tier, sd])
+	ok(bad.is_empty(), "sites: every room of every planned site is reachable and the goal is a walk away (%s)" % str(bad.slice(0, 3)))
+	ok(int(sizes[1]) < int(sizes[3]) and int(sizes[3]) <= int(sizes[5]), "sites: Easy sites are smaller than Elite ones (%s)" % str(sizes))
+	ok(L.theme_of("vault") == "facility" and L.theme_of("raid") == "bunker" and L.theme_of("clear") == "derelict", "sites: each job has its own kind of site")
+
 func test_ground_tactics():
 	var gr = g.ground
 	gr.abandon()
@@ -1269,7 +1292,7 @@ func test_ground_tactics():
 	for k in range(240):
 		room.step_crew(1.0 / 60.0)
 	room.check_objective()
-	ok(room.objective.done, "the rescued crew follow you all the way to the airlock (crew %d from it)" % int(room.crew.p.distance_to(room.exit_p)))
+	ok(room.objective.done, "the rescued crew follow you all the way to the airlock (crew %d from it, you %d, path %d, at %s, end %s)" % [int(room.crew.p.distance_to(room.exit_p)), int(room.player.p.distance_to(room.exit_p)), path.size(), str(room.player.p.round()), str(path.back() if not path.is_empty() else Vector2.ZERO)])
 	gr.abandon()
 	g.scenes.exit({})
 

@@ -46,6 +46,8 @@ const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
+const SiteLayout := preload("res://src/stations/site_layout.gd")
+const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 
 const T := 24.0
 const V := 1.5
@@ -226,6 +228,8 @@ var mh := MH
 var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
+var overview := 0.0               # dev: --foot-overview zoom for layout review shots
+var plan := {}                    # v0.56 the site plan (site_layout.gd), {} in ship mode
 var took := {}                    # ship mode: units your robots stowed {item id: n}
 var layout = null                 # ship mode: the hull's ShipLayout floorplan
 var room_kind: Array = []         # ship mode: each room's section (bridge, hab, cargo...)
@@ -291,6 +295,16 @@ func setup(game, o := {}):
 	player.shield = g.personal.max_shield()
 	player.ammo = int(stats().mag)
 	cam = player.p
+	var a := OS.get_cmdline_user_args()
+	if "--foot-overview" in a and a.find("--foot-overview") + 1 < a.size():
+		overview = float(a[a.find("--foot-overview") + 1])
+	if "--foot-room" in a and a.find("--foot-room") + 1 < a.size():
+		# dev: start in room N (layout review shots)
+		var ri := clampi(int(a[a.find("--foot-room") + 1]), 0, rooms.size() - 1)
+		if not plan.is_empty():
+			print(SiteLayout.ascii(plan))
+		player.p = clear_spot(room_centre(ri) + Vector2(0, T * 2.0))
+		cam = player.p
 	_process(0.0)
 
 func stats() -> Dictionary:
@@ -316,28 +330,40 @@ func corridor(a: Vector2i, b: Vector2i):
 	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
 
 func generate():
-	# rooms: one per cell of a 3x3 grid, random size inside it
-	for cy in range(3):
-		for cx in range(3):
-			var w := rng.randi_range(8, CW - 3)
-			var h := rng.randi_range(6, CH - 3)
-			var x := cx * CW + rng.randi_range(1, CW - w - 1)
-			var y := cy * CH + rng.randi_range(1, CH - h - 1)
-			rooms.append(Rect2i(x, y, w, h))
-	for r in rooms:
-		carve(r)
-	# corridors: a snake through every cell, plus two shortcuts
-	var order := [0, 1, 2, 5, 4, 3, 6, 7, 8]
-	for i in range(order.size() - 1):
-		corridor(Vector2i(room_centre(order[i]) / T), Vector2i(room_centre(order[i + 1]) / T))
-	for k in range(2):
-		var a := rng.randi_range(0, 5)
-		corridor(Vector2i(room_centre(a) / T), Vector2i(room_centre(a + 3) / T))
-	start_room = 6 if rng.randf() < 0.5 else 0
-	goal_room = 2 if start_room == 6 else 8
+	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
+	# derelict, corporate facility, bunker or outpost, bigger with the tier
+	plan = SiteLayout.plan(SiteLayout.theme_of(str(mission.type)), tier_n(), rng)
+	mw = int(plan.w)
+	mh = int(plan.h)
+	for rm in plan.rooms:
+		rooms.append(rm.r)
+	tiles = plan.tiles
+	start_room = int(plan.start)
+	goal_room = int(plan.goal)
+	# the goal room is what the job is about
+	var gk: String = {"vault": "vault", "core": "server", "assassin": "office", "raid": "command", "strike": "command"}.get(str(mission.type), "")
+	if gk != "":
+		plan.rooms[goal_room].kind = gk
 	exit_p = room_centre(start_room)
 	player.p = exit_p + Vector2(0, T)
 	build()
+
+## Rooms other than the start and goal, nearest the middle of the route
+## first (for charges, hostages and the like).
+func side_rooms() -> Array:
+	var out: Array = []
+	for i in range(rooms.size()):
+		if i != start_room and i != goal_room:
+			out.append(i)
+	if plan.is_empty():
+		return out
+	var half := int(plan.dist[goal_room]) / 2.0
+	out.sort_custom(func(a, b): return absf(int(plan.dist[a]) - half) < absf(int(plan.dist[b]) - half))
+	return out
+
+## A room's kind (hab, server, armory...) from the plan, or "".
+func room_kind(i: int) -> String:
+	return str(plan.rooms[i].kind) if not plan.is_empty() and i < (plan.rooms as Array).size() else ""
 
 ## v0.58 ship mode: the hull's own floorplan (ship_layout.gd), the same
 ## deck you walk on your own ship of that model. Its rows become the floor
@@ -462,12 +488,15 @@ func trim_crew():
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
 	# floors (baked) and walls around them
-	for key in tiles:
-		var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
-		# v0.55: one calm floor throughout (the odd raised ship-deck slab
-		# read as a pale crate); the roll is kept so layouts stay the same
-		rng.randf()
-		statics.append([Vary.tile("vx_int_floor_dark", key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
+	if not plan.is_empty():
+		SiteFurnish.floors(self, str(plan.theme))
+	else:
+		for key in tiles:
+			var p := (Vector2(key) + Vector2(0.5, 0.5)) * T
+			# v0.55: one calm floor throughout (the odd raised ship-deck slab
+			# read as a pale crate); the roll is kept so layouts stay the same
+			rng.randf()
+			statics.append([Vary.tile("vx_int_floor_dark", key.x, key.y), p, 0.0, RUST_SLOT, 0.0, -10000.0 + p.y])
 	for key in tiles:
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var n: Vector2i = key + d
@@ -488,13 +517,34 @@ func build():
 	lamps.append(exit_p)
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
+	var share := {}
+	if not plan.is_empty():
+		SiteFurnish.corridor_lamps(self, rng)
+		# v0.56: the tier's extra guards as one budget (what the old nine-room
+		# sites held), dealt out to rooms by size so the halls hold squads
+		var weights: Array = []
+		var total := 0.0
+		for i in range(rooms.size()):
+			var a := float(rooms[i].size.x * rooms[i].size.y) if i != start_room else 0.0
+			weights.append(a)
+			total += a
+		for k in range(int(td().extra) * 7):
+			var pick := rng.randf() * total
+			for i in range(rooms.size()):
+				pick -= float(weights[i])
+				if pick <= 0.0:
+					share[i] = int(share.get(i, 0)) + 1
+					break
 	for i in range(rooms.size()):
 		var r: Rect2i = rooms[i]
 		var c := room_centre(i)
-		lamps.append(c)
+		if not plan.is_empty():
+			SiteFurnish.room(self, i, str(plan.theme), rng)
+		else:
+			lamps.append(c)
 		if i == start_room:
 			continue
-		var nc := rng.randi_range(2, 4)
+		var nc := rng.randi_range(2, 4) if plan.is_empty() else 0
 		for k in range(nc):
 			var p := Vector2((r.position.x + rng.randf_range(1.5, r.size.x - 1.5)) * T, (r.position.y + rng.randf_range(1.5, r.size.y - 1.5)) * T)
 			if p.distance_to(c) < 30.0 and i == goal_room:
@@ -503,19 +553,37 @@ func build():
 			var sz := Vector2(32, 14) if not cases else Vector2(26, 20)
 			covers.append(Rect2(p - sz * 0.5, sz))
 			props.append(["vx_int_cover_cases" if cases else "vx_int_cover_barricade", p, 0.0, RUST_SLOT, 0.0, p.y])
-		if rng.randf() < 0.6:
+		if plan.is_empty() and rng.randf() < 0.6:
 			var jp := Vector2((r.position.x + 1.0) * T, (r.position.y + 0.8) * T)
 			solids.append(Rect2(jp - Vector2(12, 8), Vector2(24, 16)))
 			props.append(["vx_int_crates" if rng.randf() < 0.5 else "vx_int_rack", jp, 0.0, RUST_SLOT, 0.0, jp.y])
 		# loot crate in most rooms
-		if rng.randf() < 0.65 or i == goal_room:
+		if plan.is_empty() and (rng.randf() < 0.65 or i == goal_room):
 			var lp := Vector2((r.end.x - 1.2) * T, (r.position.y + 1.0) * T)
 			crates.append({"p": lp, "rare": i == goal_room and str(mission.type) == "vault", "open": false})
 			solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
 		# the goal room holds two more (one more beside a bounty's boss)
-		var n := rng.randi_range(1, 2) + int(td().extra) + ((int(td().goal) - 1 if str(mission.type) == "bounty" else int(td().goal)) if i == goal_room else 0)
+		var base := rng.randi_range(1, 2)
+		if not plan.is_empty():
+			# v0.56: guards by room size (a side room may stand empty)
+			var area := r.size.x * r.size.y
+			base = rng.randi_range(0, 1) if area < 110 else (1 if area < 230 else rng.randi_range(1, 2) + (1 if area > 400 else 0))
+		var extra := int(td().extra) if plan.is_empty() else int(share.get(i, 0))
+		var n := base + extra + ((int(td().goal) - 1 if str(mission.type) == "bounty" else int(td().goal)) if i == goal_room else 0)
 		if str(mission.type) == "defend":
 			n = 0      # a friendly outpost: the enemy comes in waves
+		if not plan.is_empty():
+			# v0.56: in squads of up to three round a spot, so a big room is
+			# a proper firefight rather than one guard at a time
+			var anchor := Vector2.ZERO
+			for k in range(n):
+				if k % 3 == 0:
+					anchor = Vector2((r.position.x + rng.randf_range(2.0, r.size.x - 2.0)) * T, (r.position.y + rng.randf_range(2.0, r.size.y - 2.0)) * T)
+				var sp := anchor + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.6, 2.2) * T
+				if not floor_at(sp):
+					sp = anchor
+				spawn_enemy(sp, i)
+			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
 	# objective
@@ -540,7 +608,7 @@ func build():
 		"raid", "strike":
 			# plant a charge on three relay cores: the goal room and two more
 			var spots: Array = [gp]
-			var pool: Array = [1, 3, 4, 5, 7]
+			var pool: Array = side_rooms().slice(0, 4)
 			for k in range(2):
 				var ri: int = pool.pop_at(rng.randi() % pool.size())
 				spots.append(room_centre(ri) + Vector2(0, -T * 0.5))
@@ -553,7 +621,7 @@ func build():
 			objective = {"kind": "defend", "p": exit_p, "done": false, "taken": false, "wave": 0, "waves": 3 + (1 if tier >= 3 else 0), "next": 6.0}
 		"hostage":
 			var hr: Array = [goal_room]
-			var pool2: Array = [1, 3, 4, 5, 7]
+			var pool2: Array = side_rooms().slice(0, 5)
 			for k in range(1 + (1 if tier >= 3 else 0)):
 				hr.append(pool2.pop_at(rng.randi() % pool2.size()))
 			for k in range(hr.size()):
@@ -570,7 +638,11 @@ func build():
 			v.dmg = float(foe.dmg) * 0.6
 			v.name = str(mission.get("boss", "The fixer"))
 			# the escape pod: the corner room away from you and the target
-			pod_p = room_centre(0 if goal_room == 2 else 6) if start_room != (0 if goal_room == 2 else 6) else room_centre(8)
+			var pod_r := -1
+			for i in side_rooms():
+				if pod_r < 0 or room_centre(i).distance_to(gp) + room_centre(i).distance_to(exit_p) * 0.5 > room_centre(pod_r).distance_to(gp) + room_centre(pod_r).distance_to(exit_p) * 0.5:
+					pod_r = i
+			pod_p = room_centre(pod_r)
 		"escort":
 			vip = {"p": clear_spot(player.p + Vector2(T * 0.6, 0)), "hp": VIP_HP + 15.0 * tier, "max_hp": VIP_HP + 15.0 * tier, "face": 0.0, "walk": 0.0, "moving": false, "dead": false, "name": "the engineer"}
 			objective = {"kind": "escort", "p": gp, "done": false, "taken": false, "failed": false, "stage": "lead", "work": 0.0, "need": 10.0 + 2.0 * tier}
@@ -643,6 +715,10 @@ func clear_spot(p: Vector2) -> Vector2:
 	return p
 
 # ------------------------------------------------------------- geometry
+
+func in_room(p: Vector2, i: int) -> bool:
+	var r: Rect2i = rooms[i]
+	return Rect2(Vector2(r.position) * T, Vector2(r.size) * T).has_point(p)
 
 func floor_at(p: Vector2) -> bool:
 	return tiles.has(Vector2i(floori(p.x / T), floori(p.y / T)))
@@ -722,6 +798,10 @@ func _process(dt: float):
 	var focus: Vector2 = player.p - Vector2(0, GUN_H * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
 	var z := ZOOM * FootZoom.tick(dt) * (FootZoom.SHIP_ZOOM if ship_mode else 1.0)
+	if overview > 0.0:
+		# dev (--foot-overview 0.3): the whole map in view, for layout review
+		z = ZOOM * overview
+		cam = Vector2(mw, mh) * T * 0.5
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale + shake_offset()).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -913,7 +993,7 @@ func fire() -> bool:
 			b.frags = int(gs.get("frags", 6))
 		bullets.append(b)
 	g.audio.play("pulse", Vector2.ZERO, -6.0)
-	alert_near(player.p, HEAR_R)
+	alert_near(player.p, hear_r())
 	if int(player.ammo) <= 0:
 		reload()
 	return true
@@ -949,7 +1029,7 @@ func throw_nade(from: Vector2, to: Vector2, by_player: bool):
 	var n := int(d.length() / 6.0) + 1
 	for i in range(1, n + 1):
 		var q := from + d * (float(i) / n)
-		if not los(land, q):
+		if not los(land, q) or not los(from, q):
 			break
 		land = q
 	nades.append({"p0": from, "p1": land, "p": from, "t": 0.0, "fly": float(NADE.fly) * clampf(d.length() / 200.0, 0.4, 1.0),
@@ -1002,7 +1082,7 @@ func explode(p: Vector2, by_player: bool):
 	for a in allies:
 		if not a.down and a.p.distance_to(p) < r and los(p, a.p):
 			hurt_ally(a, float(NADE.dmg) * 0.3, p)
-	alert_near(p, HEAR_R * 1.3)
+	alert_near(p, hear_r() * 1.3)
 
 ## A quick strike in front of you.
 func melee() -> bool:
@@ -1040,9 +1120,9 @@ func shake_offset() -> Vector2:
 		return Vector2.ZERO
 	return Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
-func alert_near(p: Vector2, r: float):
+func alert_near(p: Vector2, r: float, room := -1):
 	for e in enemies:
-		if not e.dead and e.state == "patrol" and e.p.distance_to(p) < r:
+		if not e.dead and e.state == "patrol" and (e.p.distance_to(p) < r or (room >= 0 and int(e.room) == room and not plan.is_empty())):
 			e.state = "fight"
 
 ## air: drone fire and blasts, which cover doesn't stop.
@@ -1082,6 +1162,11 @@ func die():
 # ------------------------------------------------------------- enemies
 
 ## How far a guard can spot you (further on open ground, src/planets/surface.gd).
+## How far gunfire carries (v0.56: further on the bigger planned sites, so
+## the next room over comes to see what the noise is).
+func hear_r() -> float:
+	return HEAR_R * (1.35 if not plan.is_empty() else 1.0)
+
 func see_r() -> float:
 	return SEE_R
 
@@ -1133,7 +1218,7 @@ func step_enemy(e: Dictionary, dt: float):
 			e.state = "fight"
 			e.cool = maxf(float(e.cool), rng.randf_range(float(td().react[0]), float(td().react[1])))
 			g.audio.play("alert", Vector2.ZERO, -8.0)
-			alert_near(e.p, 220.0)
+			alert_near(e.p, 220.0, int(e.room))     # v0.56: the whole room wakes with them
 		else:
 			e.wait = float(e.wait) - dt
 			if float(e.wait) <= 0.0:
@@ -1819,7 +1904,9 @@ func check_objective():
 		"hostage":
 			var all_out := not hostages.is_empty()
 			for h in hostages:
-				if not h.following or h.p.distance_to(exit_p) > 70.0:
+				# out: at the airlock, or anywhere in its room (a line of three
+				# trails further back than one)
+				if not h.following or (h.p.distance_to(exit_p) > 70.0 and not in_room(h.p, start_room)):
 					all_out = false
 			objective.done = all_out
 		"assassin":
@@ -2204,7 +2291,10 @@ func setup_loot():
 		for x in range(floori(rr.position.x / T), floori(rr.end.x / T) + 1):
 			for y in range(floori(rr.position.y / T), floori(rr.end.y / T) + 1):
 				var cc := (Vector2(x, y) + Vector2(0.5, 0.5)) * T
-				if x >= 0 and y >= 0 and x < mw and y < mh and rr.grow(2.0).has_point(cc):
+				# v0.56 planned sites: any prop a walker at the tile's centre
+				# would brush counts (wall pieces don't line up with tiles)
+				var hit := rr.grow(2.0).has_point(cc) if plan.is_empty() else rr.intersects(Rect2(cc - Vector2(8.0, 5.0), Vector2(16.0, 10.0)))
+				if x >= 0 and y >= 0 and x < mw and y < mh and hit:
 					astar.set_point_solid(Vector2i(x, y), true)
 	build_walk_astar()
 
