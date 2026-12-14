@@ -30,11 +30,11 @@ var slow_t := 0.0
 var rng := RandomNumberGenerator.new()
 var next_id := 1
 
-const JUMP_R := 3400.0          # how far out ships enter and leave quantum
+const JUMP_R := 8000.0          # how far out ships enter and leave quantum
 const CORRIDOR := 70.0          # half the gap between the in and out corridors
 const LANE_X := 16.0            # inbound flies the lane's left, outbound its right
 const LANE_SPD := 85.0
-const CRUISE := 230.0
+const CRUISE := 520.0
 const HOP_T := 35.0             # seconds of quantum travel per lane hop
 const SLOW_DT := 0.25           # how often ships in other systems tick
 const HOLD_R := 120.0
@@ -500,15 +500,18 @@ func station_c(wi: int) -> Vector2:
 	var sp: Array = g.exchange.spots(wi)
 	return sp[0] if not sp.is_empty() else Vector2.ZERO
 
+## The station's traffic hangar faces south, so its lane runs down +y.
 func door(wi: int) -> Vector2:
-	return station_c(wi) + Vector2(0, g.exchange.DOOR_D)
+	var pt: Dictionary = g.exchange.traffic_port(wi)
+	return pt.door if not pt.is_empty() else station_c(wi)
 
 func entry(wi: int) -> Vector2:
 	return door(wi) + Vector2(0, g.exchange.LANE)
 
-## Where ships wait their turn for the inbound lane (off the lane's left side).
+## Where ships wait their turn for the inbound lane (off the lane's right
+## side, toward your hub and away from the belt).
 func hold_c(wi: int) -> Vector2:
-	return entry(wi) + Vector2(-240.0, 200.0)
+	return entry(wi) + Vector2(320.0, -160.0)
 
 ## Direction of the corridor from a world toward another: toward the other
 ## system on the galaxy map, or for a planet in the same system a fixed bearing.
@@ -569,7 +572,7 @@ func patrol_pts(wi: int) -> Array:
 		for s in g.universe.sites(wi):
 			if str(s.get("fac", "")) == "police":
 				pts.append(s.p + Vector2(0, 120))
-	pts.append(c + Vector2(-700, 300))
+	pts.append(c + Vector2(-g.exchange.BODY_R - 300.0, 300.0))
 	pts.append(hold_c(wi) + Vector2(-260, 260))
 	pts.append(hold_c(wi) + Vector2(-HOLD_R, 0))
 	return pts

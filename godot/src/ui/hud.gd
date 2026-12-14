@@ -714,6 +714,13 @@ func refresh_hud():
 		gauges.pip_max = int(pl.PIP_MAX)
 		gauges.speed = "%d m/s" % int((S.velocity as Vector2).length())
 		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "INERTIAL")) + ("  ·  PAUSED" if g.paused else "")
+		# cruise state (ship.gd): engaged, spooling, or why it can't engage
+		if g.ship.cruising():
+			gauges.mode = "CRUISE  ·  " + gauges.mode
+		elif g.ship.cruise_spool > 0.0:
+			gauges.mode = "CRUISE SPOOLING %d%%  ·  " % int(100.0 * g.ship.cruise_spool / g.ship.CRUISE_SPOOL) + gauges.mode
+		elif g.ship.cruise_why != "":
+			gauges.mode = "NO CRUISE: " + g.ship.cruise_why.to_upper() + "  ·  " + gauges.mode
 		gauges.queue_redraw()
 	else:
 		_put(ui.ship_name, str(h.name).to_upper() + "  ·  " + str(h.get("role", "")))

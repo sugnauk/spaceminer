@@ -10,18 +10,38 @@ const HANGAR := "res://src/stations/hangar.tscn"
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
-const DOCK_R := 70.0          # fly this close to the lane's entry beacon to dock
-const REARM_R := 260.0        # leave this far before you can dock again
-## v0.23: exchanges are drawn to scale with your ship. The hull is solid
-## (BODY_R); you dock through the hangar door on its south face, flying in
-## along a marked approach lane. At your base you land on a pad on the hub.
-const SCALE := 3.0
-const BODY_R := 150.0
-const DOOR_D := 158.0         # door distance from the exchange's centre
-const LANE := 300.0           # lane length out from the door
+const DOCK_R := 90.0          # fly this close to the lane's entry beacon to dock
+const REARM_R := 420.0        # leave this far before you can dock again
+## v0.65: exchanges are great stations, about ten times the old spire: a
+## central exchange tower, a habitat ring of RING_N segments joined to it by
+## four spokes, and docks round the outside of the ring. You dock at the
+## dock that fits your hull class (open pads for S, a hangar hall for M and
+## L, the capital hangar for XL, the mooring arm for X), flying in along its
+## marked lane; the autopilot takes you through the mouth onto a bay. The
+## hangar on the south side serves NPC traffic.
+const XS_K := 2.0             # draw scale of the station pieces
+const CORE_K := 2.6           # draw scale of the central tower
+const RING_R := 1350.0        # habitat ring centre line
+const RING_N := 28
+const RING_OUT := 87.0        # ring segment reach outward from its centre line
+const SPOKES := [0.25 * PI, 0.75 * PI, 1.25 * PI, 1.75 * PI]
+const LANE := 520.0           # lane length out from a dock's mouth
+## Docks round the ring. a: bearing from the centre (0 = east, +y is down);
+## len: the piece's length along the bearing (world units at its draw scale k, XS_K unless set); cls: hull
+## classes it serves ("traffic": the NPC hangar); hw: lane half width; bay:
+## where a docking ship comes to rest (x: fraction of len out from the piece's
+## centre, y: world units across, + = the piece's model +y side).
+const DOCKS := [
+	{"model": "vx_xs_hangar_xl", "a": 0.0, "len": 616.0, "k": 2.6, "cls": ["XL"], "hw": 170.0, "bay": Vector2(0.15, -47.0)},
+	{"model": "vx_xs_hangar_m", "a": -0.62, "len": 354.0, "cls": ["M", "L"], "hw": 80.0, "bay": Vector2(0.15, -69.0)},
+	{"model": "vx_xs_pads", "a": 0.62, "len": 318.0, "cls": ["S"], "hw": 60.0, "bay": Vector2(0.245, -78.0)},
+	{"model": "vx_xs_arm", "a": -0.5 * PI, "len": 474.0, "cls": ["X"], "hw": 150.0, "bay": Vector2(0.3, -180.0)},
+	{"model": "vx_xs_hangar_m", "a": 0.5 * PI, "len": 354.0, "cls": ["traffic"], "hw": 80.0, "bay": Vector2(0.15, 69.0)},
+]
+## Overall radius (to the mouths of the longest docks), for clearance.
+const BODY_R := RING_R + RING_OUT + 616.0
 const PAD_R := 46.0           # how close to a base pad starts the landing
-const LANE_SPEED := 150.0
-const MODEL := "vx_hub_spire"
+const LANE_SPEED := 190.0
 const SLOT := 62              # tint slot for the exchange's livery (voxel layer)
 const LIVERY := Color("#c9a24a")
 
@@ -202,13 +222,83 @@ func route_to(zone: String) -> bool:
 
 # ------------------------------------------------------------ docking
 
-## Places you can dock at this planet: exchanges (hangar door and lane) and
-## your base hub (its landing pads).
-func ports(wi: int) -> Array:
+## One dock of the station at c, as a port: {kind, c, door (the mouth),
+## entry (the lane's outer beacon), face (heading into the dock), dir (the
+## lane's outward direction), hw (lane half width), bay (where a docking ship
+## comes to rest), piece (the dock's centre), a, cls, model, i}.
+func dock_port(c: Vector2, i: int) -> Dictionary:
+	var d: Dictionary = DOCKS[i]
+	var a := float(d.a)
+	var dir := Vector2.from_angle(a)
+	var side := dir.orthogonal()
+	var L := float(d.len)
+	var rc := RING_R + RING_OUT + L * 0.5 - 12.0
+	var piece := c + dir * rc
+	var door := piece + dir * (L * 0.5)
+	var bv: Vector2 = d.bay
+	var bay_p := piece + dir * (L * bv.x) + side * bv.y
+	return {"k": float(d.get("k", XS_K)), "kind": "exchange", "c": c, "door": door, "entry": door + dir * LANE, "face": a + PI, "dir": dir,
+		"hw": float(d.hw), "bay": bay_p, "piece": piece, "a": a, "cls": d.cls, "model": str(d.model), "i": i}
+
+## Every dock of every exchange at a planet (traffic, drawing).
+func all_ports(wi: int) -> Array:
 	var out: Array = []
 	for p in spots(wi):
-		var door: Vector2 = p + Vector2(0, DOOR_D)
-		out.append({"kind": "exchange", "c": p, "door": door, "entry": door + Vector2(0, LANE), "face": -PI * 0.5})
+		for i in range(DOCKS.size()):
+			out.append(dock_port(p, i))
+	return out
+
+## The dock of the exchange at c that takes a hull class.
+func dock_for(c: Vector2, cls: String) -> Dictionary:
+	for i in range(DOCKS.size()):
+		if cls in DOCKS[i].cls:
+			return dock_port(c, i)
+	return dock_port(c, 1)
+
+func my_class() -> String:
+	return str(g.db.hull(int(g.S.hull_id)).get("cls", "S"))
+
+## The NPC traffic hangar of the exchange at a planet (faces south).
+func traffic_port(wi: int) -> Dictionary:
+	var sp: Array = spots(wi)
+	return dock_for(sp[0], "traffic") if not sp.is_empty() else {}
+
+## Solid parts of the exchanges at a planet: [centre, radius] circles round
+## the tower, along the ring and over each dock's roofed back. The space
+## inside the ring and between the docks is open.
+var _bodies := {}               # wi -> [centre, circles] (the layout never moves)
+
+func bodies(wi: int) -> Array:
+	var sp: Array = spots(wi)
+	var key: Vector2 = sp[0] if not sp.is_empty() else Vector2.INF
+	var hit = _bodies.get(wi)
+	if hit != null and hit[0] == key:
+		return hit[1]
+	var out: Array = []
+	_bodies[wi] = [key, out]
+	for c in sp:
+		out.append([c, 250.0])
+		for k in range(RING_N):
+			out.append([c + Vector2.from_angle(k * TAU / RING_N) * (RING_R + 20.0), 150.0])
+		for i in range(DOCKS.size()):
+			var pt := dock_port(c, i)
+			var L := float(DOCKS[i].len)
+			if str(pt.model) == "vx_xs_arm":
+				continue
+			# the side walls; the lane down the middle stays open
+			for sgn in [-1.0, 1.0]:
+				var w := L * 0.42
+				for f in [0.2, 0.75]:
+					out.append([(pt.piece as Vector2) + (pt.dir as Vector2) * (L * (f - 0.5)) + (pt.dir as Vector2).orthogonal() * sgn * w, L * 0.1])
+	return out
+
+## Places you can dock at this planet: the exchange dock for the hull you
+## fly (mouth and lane), and your base hub (its landing pads).
+func ports(wi: int) -> Array:
+	var out: Array = []
+	var cls := my_class()
+	for p in spots(wi):
+		out.append(dock_for(p, cls))
 	if g.get("base") != null and g.base.has_hub(wi):
 		var K: float = g.industry.HUB_SCALE
 		var pads: Array = [Vector2(24.9, -24.9) * 1.5 * K, Vector2(-24.9, 24.9) * 1.5 * K]
@@ -216,22 +306,30 @@ func ports(wi: int) -> Array:
 			out.append({"kind": "base", "c": Vector2.ZERO, "door": pd, "entry": pd + (pd as Vector2).normalized() * 70.0, "face": (pd as Vector2).angle() + PI})
 	return out
 
-## The exchange lane's entry beacon nearest to p (autopilot target).
+## The lane entry beacon of your dock at the exchange at p (autopilot target).
 func entry_of(p: Vector2) -> Vector2:
-	return p + Vector2(0, DOOR_D + LANE)
+	return dock_for(p, my_class()).entry
+
+## Where you are along a dock's lane: x = distance out from the mouth, y =
+## distance from the centre line.
+func lane_pos(pt: Dictionary, p: Vector2) -> Vector2:
+	var dir: Vector2 = pt.dir
+	var rel: Vector2 = p - (pt.door as Vector2)
+	return Vector2(rel.dot(dir), absf(rel.dot(dir.orthogonal())))
 
 func _ready_to_dock(pt: Dictionary) -> bool:
 	var pl: Vector2 = g.S.player
 	if str(pt.kind) == "base":
 		return pl.distance_to(pt.door) < PAD_R and (g.S.velocity as Vector2).length() < 140.0
 	# inside the lane, or at its entry beacon
-	var c: Vector2 = pt.c
-	var in_lane: bool = absf(pl.x - c.x) < 46.0 and pl.y > float(pt.door.y) and pl.y < float(pt.entry.y)
+	var lp := lane_pos(pt, pl)
+	var in_lane: bool = lp.y < float(pt.hw) and lp.x > 0.0 and lp.x < LANE
 	return in_lane or pl.distance_to(pt.entry) < DOCK_R
 
 func _process(dt: float):
 	if g.S.is_empty():
 		return
+	_near_zoom()
 	if not tr.is_empty():
 		step_fallback(dt)
 		return
@@ -262,6 +360,23 @@ func _process(dt: float):
 			return
 	if not near_any:
 		armed = true
+
+## Near a great station the camera pulls back so it fits on screen, and
+## eases back to where you had it once you leave (unless you zoomed since).
+const NEAR_ZOOM := 0.42
+var zoom_before := -1.0
+func _near_zoom():
+	if inside() or g.get("zoom_target") == null:
+		return
+	var sp: Array = spots(int(g.S.current))
+	var d: float = INF if sp.is_empty() else g.S.player.distance_to(sp[0])
+	if d < BODY_R + 900.0 and zoom_before < 0.0 and float(g.zoom_target) > NEAR_ZOOM:
+		zoom_before = float(g.zoom_target)
+		g.zoom_target = NEAR_ZOOM
+	elif d > BODY_R + 1600.0 and zoom_before > 0.0:
+		if absf(float(g.zoom_target) - NEAR_ZOOM) < 0.01:
+			g.zoom_target = zoom_before
+		zoom_before = -1.0
 
 ## The port whose docking zone you are in now ({} = none): the interact key
 ## docks there. Keyed off ports() and _ready_to_dock(), so it follows the
@@ -328,11 +443,13 @@ func dock(pt := {}) -> bool:
 		if home:
 			path = [pt.door]
 		else:
-			# join the lane at its centre line, then slow in through the door
-			var pl: Vector2 = g.S.player
-			var c: Vector2 = pt.c
-			var join := Vector2(c.x, clampf(pl.y, float(pt.door.y) + 60.0, float(pt.entry.y)))
-			path = [join, pt.door]
+			# join the lane at its centre line, slow in through the mouth and
+			# set down on the bay inside
+			var dir: Vector2 = pt.dir
+			var lp := lane_pos(pt, g.S.player)
+			var join: Vector2 = (pt.door as Vector2) + dir * clampf(lp.x, 60.0, LANE)
+			path = [join, pt.door, pt.bay]
+			opts["dock_cls"] = str(pt.cls[0])
 	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest}
 	g.audio.play("tick", Vector2.ZERO)
 	return true
@@ -487,9 +604,10 @@ func _park():
 		if g.get("camera") != null:
 			g.camera.position = g.S.player
 	elif not sp.is_empty():
-		g.S.player = entry_of(sp[0]) + Vector2(0, 40)
-		g.S.velocity = Vector2.ZERO
-		g.S.facing = PI * 0.5
+		var pt := dock_for(sp[0], my_class())
+		g.S.player = (pt.door as Vector2) + (pt.dir as Vector2) * 60.0
+		g.S.velocity = (pt.dir as Vector2) * 120.0
+		g.S.facing = float(pt.a)
 		if g.get("camera") != null:
 			g.camera.position = g.S.player
 
@@ -582,17 +700,70 @@ static func dock_steps(b: int) -> Array:
 
 # ------------------------------------------------------------- drawing
 
+## Parked ships in the docks (a fixed set per station, by bay size).
+const PARKED := {"vx_xs_hangar_xl": [["vx_ship_monarch", "vx_ship_leviathan", "vx_ship_bastion"], 1.5],
+	"vx_xs_hangar_m": [["vx_ship_lodestar", "vx_ship_packhorse", "vx_ship_nomad", "vx_ship_forge", "vx_ship_seeker"], 0.9],
+	"vx_xs_pads": [["vx_ship_sparrow", "vx_ship_pilgrim", "vx_ship_cutter", "vx_ship_swift", "vx_ship_prospector"], 0.7]}
+
 func draw_voxel(v, wi: int):
-	if not v.has_sprite(MODEL):
+	if not v.has_sprite("vx_xs_core"):
 		return
 	v.set_tint(SLOT, livery(wi))
-	for p in spots(wi):
-		if g.drawer.visible(p, 420):
-			v.put(MODEL, p, 0.0, SCALE, Color(float(SLOT) / 255.0, 0, 0, 1))
-			for b in v.anchor(MODEL, "beacon", p, 0.0, SCALE):
-				v.add_light(b, 90.0, 220.0, Color(1.0, 0.85, 0.5), 0.6)
-			# the hangar door glows on the south face
-			v.add_light(p + Vector2(0, DOOR_D - 6.0), 20.0, 120.0, Color(0.4, 0.75, 1.0), 0.9)
+	var tint := Color(float(SLOT) / 255.0, 0, 0, 1)
+	for c in spots(wi):
+		if not g.drawer.visible(c, BODY_R + 200.0):
+			continue
+		# habitat ring and spokes
+		for k in range(RING_N):
+			var a := k * TAU / RING_N
+			var p: Vector2 = c + Vector2.from_angle(a) * RING_R
+			if g.drawer.visible(p, 220.0):
+				v.put("vx_xs_ring", p, a + PI * 0.5, XS_K, tint)
+		for a2 in SPOKES:
+			for k2 in range(4):
+				var p2: Vector2 = c + Vector2.from_angle(a2) * (459.0 + k2 * 224.0)
+				if g.drawer.visible(p2, 160.0):
+					v.put("vx_xs_spoke", p2, a2, XS_K, tint)
+		if g.drawer.visible(c, 420.0):
+			v.put("vx_xs_core", c, 0.0, CORE_K, tint)
+			for b in v.anchor("vx_xs_core", "beacon", c, 0.0, CORE_K):
+				v.add_light(b, 220.0, 360.0, Color(1.0, 0.85, 0.5), 0.7)
+			for l in v.anchor("vx_xs_core", "lights", c, 0.0, CORE_K).slice(0, 8):
+				v.add_light(l, 60.0, 160.0, Color(1.0, 0.8, 0.5), 0.5)
+		# docks, their lights and the ships parked in them
+		for i in range(DOCKS.size()):
+			var pt := dock_port(c, i)
+			if not g.drawer.visible(pt.piece, 340.0):
+				continue
+			v.put(str(pt.model), pt.piece, float(pt.a), float(pt.k), tint)
+			var lts: Array = v.anchor(str(pt.model), "lights", pt.piece, float(pt.a), float(pt.k))
+			for li in range(0, lts.size(), maxi(1, lts.size() / 6)):
+				v.add_light(lts[li], 30.0, 150.0, Color(0.45, 0.85, 1.0), 0.6)
+			_draw_parked(v, wi, pt)
+
+## Ships berthed in a dock: every bay and pad but the one you are flying into.
+func _draw_parked(v, wi: int, pt: Dictionary):
+	var pk = PARKED.get(str(pt.model))
+	if pk == null:
+		return
+	var spots_l: Array = v.anchor(str(pt.model), "bays", pt.piece, float(pt.a), float(pt.k))
+	spots_l.append_array(v.anchor(str(pt.model), "pads", pt.piece, float(pt.a), float(pt.k)))
+	var into: Vector2 = appr.path.back() if not appr.is_empty() and not (appr.path as Array).is_empty() else Vector2.INF
+	var pool: Array = pk[0]
+	for j in range(spots_l.size()):
+		var sp: Vector2 = spots_l[j]
+		if sp.distance_to(into) < 90.0:
+			continue
+		var h := posmod(wi * 31 + int(pt.i) * 7 + j * 13, 97)
+		if h % 5 == 0:
+			continue                  # an empty berth now and then
+		var model: String = pool[h % pool.size()]
+		var sc := float(pk[1])
+		if str(pt.model) == "vx_xs_hangar_xl" and j > 0:
+			model = PARKED.vx_xs_pads[0][h % 5]
+			sc = 0.7
+		if v.has_sprite(model):
+			v.put(model, sp, float(pt.a) + (PI if h % 2 == 0 else 0.0), sc, Color(0, 0, 0, 1), 12.0)
 
 ## The exchange's colours follow the system's culture (v0.23).
 func livery(wi: int) -> Color:
@@ -610,10 +781,10 @@ func draw_fx(fx: Node2D):
 	for pt in ports(int(g.S.current)):
 		var e: Vector2 = pt.entry
 		var door: Vector2 = pt.door
-		if not g.drawer.visible(e, 420):
+		if not g.drawer.visible(e, LANE + 200.0):
 			continue
 		var d: float = g.S.player.distance_to(e)
-		var a := clampf(1.0 - (d - 200.0) / 900.0, 0.0, 1.0)
+		var a := clampf(1.0 - (d - 600.0) / 2400.0, 0.0, 1.0)
 		if a <= 0.0:
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 3.0)
@@ -627,17 +798,30 @@ func draw_fx(fx: Node2D):
 			fx.draw_string(font, door + Vector2(-60, -PAD_R - 10), "LANDING PAD", HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(col, a))
 			continue
 		# approach lane: entry beacon ring, edge lights and chevrons running in
+		var dir: Vector2 = pt.dir
+		var side: Vector2 = dir.orthogonal()
+		var hw := float(pt.hw)
 		fx.draw_arc(e, DOCK_R, 0.0, TAU, 48, Color(col, 0.25 * a + 0.2 * pulse * a), 1.5)
-		var n := 10
+		var n := 12
 		for i in range(n + 1):
 			var f := float(i) / n
 			var q: Vector2 = e.lerp(door, f)
 			var lit := int(g.time * 6.0) % n == n - i
-			for sx in [-46.0, 46.0]:
-				fx.draw_circle(q + Vector2(sx, 0), 2.5 if lit else 1.6, Color(col, a * (1.0 if lit else 0.45)))
+			for sx in [-hw, hw]:
+				fx.draw_circle(q + side * sx, 3.0 if lit else 2.0, Color(col, a * (1.0 if lit else 0.45)))
 		for i in range(4):
 			var f2 := fmod(g.time * 0.5 + i * 0.25, 1.0)
 			var c2: Vector2 = e.lerp(door, f2)
-			fx.draw_polyline([c2 + Vector2(-12, 6), c2, c2 + Vector2(12, 6)], Color(col, a * 0.6 * (1.0 - f2 * 0.6)), 2.0)
-		fx.draw_string(font, e + Vector2(-80, DOCK_R + 16), label(int(g.S.current)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 160, 9, Color(1.0, 0.85, 0.55, a))
-		fx.draw_string(font, e + Vector2(-80, DOCK_R + 28), g.controls.fill("fly into the lane, {use} to dock"), HORIZONTAL_ALIGNMENT_CENTER, 160, 7, Color(0.8, 0.9, 1.0, a * 0.8))
+			var w := minf(hw * 0.5, 40.0)
+			fx.draw_polyline([c2 + dir * w * 0.5 + side * w, c2, c2 + dir * w * 0.5 - side * w], Color(col, a * 0.6 * (1.0 - f2 * 0.6)), 2.5)
+		var lab := e + dir * (DOCK_R + 24.0)
+		fx.draw_string(font, lab + Vector2(-110, 0), label(int(g.S.current)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 220, 11, Color(1.0, 0.85, 0.55, a))
+		fx.draw_string(font, lab + Vector2(-110, 14), dock_name(pt) + " · " + g.controls.fill("fly into the lane, {use} to dock"), HORIZONTAL_ALIGNMENT_CENTER, 220, 8, Color(0.8, 0.9, 1.0, a * 0.8))
+
+## What a dock is called on its lane sign.
+static func dock_name(pt: Dictionary) -> String:
+	match str(pt.get("model", "")):
+		"vx_xs_hangar_xl": return "Capital hangar"
+		"vx_xs_pads": return "Small craft pads"
+		"vx_xs_arm": return "Mooring arm"
+	return "Hangar hall"

@@ -16,15 +16,24 @@ var g # main game node
 ## Ring geometry. The station (world origin) sits just inside the inner edge
 ## of a wide ring that circles the planet off to the side; the belt turns
 ## slowly past the station, so every arc of it comes round in time.
-const RING_SCALE := 3.0      # ring centre-line radius / planet "radius" from content
-const RING_WIDTH := 0.9      # band width / planet radius
-const BASE_GAP := 300.0      # clear space between the station and the inner edge (110 before v0.23)
+## v0.65: planet space is three times bigger to match the great exchange
+## stations: the ring is three times further out and wider, and the clear
+## space round your hub four times bigger.
+const RING_SCALE := 9.0      # ring centre-line radius / planet "radius" from content (3.0 before v0.65)
+const RING_WIDTH := 2.7      # band width / planet radius (0.9 before v0.65)
+const BASE_GAP := 1200.0     # clear space between the station and the inner edge (300 before v0.65, 110 before v0.23)
+const V8_RING_SCALE := 3.0
+const V8_RING_WIDTH := 0.9
+const V8_BASE_GAP := 300.0
 const OLD_BASE_GAP := 110.0
 const RING_DIR := -0.5 * PI  # direction from the station to the planet: straight up,
                               # so the station sits at the bottom of the ring, in front
                               # of the planet in the zoomed-out orbital view
 const OLD_RING_DIR := 0.75 * PI  # v5 saves had the planet to the lower left
-const COUNT_SCALE := 12.0    # rocks per planet relative to the content count
+const ORBIT_REF := 10350.0   # orbit speed reference radius (1150 before v0.65: the bigger ring keeps a 20-60 min turn)
+const COUNT_SCALE := 18.0    # rocks per planet relative to the content count (12 before v0.65)
+const CLUSTER_ROCKS := 30    # about this many rocks per field (v0.65)
+const CLUSTER_SHARE := 0.75  # share of rocks that sit in fields; the rest drift loose
 var ring_cache := {}
 
 func ring(pi: int) -> Dictionary:
@@ -145,8 +154,19 @@ func gen_world(pi: int) -> Dictionary:
 	var c: Vector2 = ring_g.c
 	var rin: float = ring_g["in"]
 	var rout: float = ring_g.out
+	# v0.65: the band is wide, so most rocks bunch into fields with quiet
+	# lanes of open space between them
+	var fields: Array = []
+	for f in range(maxi(1, count / CLUSTER_ROCKS)):
+		var fr := lerpf(rin + (rout - rin) * 0.12, rout - (rout - rin) * 0.12, rng.randf())
+		fields.append([c + Vector2.from_angle(rng.randf() * TAU) * fr, (rout - rin) * rng.randf_range(0.05, 0.11)])
 	for j in range(count):
 		var pos: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(rin * rin, rout * rout, rng.randf()))
+		if rng.randf() < CLUSTER_SHARE:
+			var fd: Array = fields[rng.randi() % fields.size()]
+			pos = (fd[0] as Vector2) + Vector2.from_angle(rng.randf() * TAU) * float(fd[1]) * sqrt(rng.randf())
+			var rel := pos - c
+			pos = c + rel.normalized() * clampf(rel.length(), rin, rout)
 		var size := float(rng.randi_range(14, 40) + (24 if rng.randf() < 0.13 else 0))
 		if dense:
 			size = size * 0.75
@@ -247,7 +267,7 @@ func orbit(w: Dictionary, dt: float):
 	for r in w.rocks:
 		var q: Vector2 = r.p - c
 		var dist := maxf(200.0, q.length())
-		var v := float(r.speed) * sqrt(1150.0 / dist)
+		var v := float(r.speed) * sqrt(ORBIT_REF / dist)
 		q = q.rotated(v * dt / dist)
 		var drift: Vector2 = r.get("drift", Vector2.ZERO)
 		if drift.length_squared() > 0.25:

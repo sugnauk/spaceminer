@@ -328,8 +328,10 @@ func step_escort(j: Dictionary, dt: float):
 	var to: Vector2 = j.to
 	var d: float = f.p.distance_to(to)
 	# the freighter waits for you to stay close
+	# v0.65: on the long open legs of the bigger planet space it runs at full
+	# speed, slowing to convoy pace for the last stretch
 	if (g.S.player as Vector2).distance_to(f.p) < 700.0:
-		g.combat.fly(f, to, dt, 0.35)
+		g.combat.fly(f, to, dt, 1.4 if d > 2000.0 else 0.35)
 	if not j.raided and d < f.p.distance_to(Vector2.ZERO) + 50.0:
 		j.raided = true
 		var t := tier_of(j)

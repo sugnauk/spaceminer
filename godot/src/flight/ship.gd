@@ -174,6 +174,56 @@ func crew_fee() -> float:
 func mass_now() -> float:
 	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
 
+## ---- Cruise (v0.65): the fast-travel tier between regular flight and
+## quantum. Hold Cruise: the drive spools for CRUISE_SPOOL seconds, then the
+## ship flies at CRUISE_MULT times its top speed. No weapons, no mining, no
+## tractor while cruising, and it drops out near rocks, stations, other
+## ships or hostiles. The autopilot cruises on its own on long legs.
+const CRUISE_MULT := 5.0
+const CRUISE_SPOOL := 1.5
+const CRUISE_CLEAR := 320.0      # nothing solid this close (plus the look ahead)
+const CRUISE_AUTO_R := 2600.0    # autopilot legs longer than this cruise
+var cruise_spool := 0.0          # 0..CRUISE_SPOOL while the drive winds up
+var cruise_k := 0.0              # 0..1 how far into cruise the ship is
+var cruise_why := ""             # why cruise can't engage right now ("" = clear)
+var cruise_auto := false         # the autopilot asks for cruise
+var cruise_toggle := false       # cruise left on from the quick menu (pads)
+
+func cruising() -> bool:
+	return cruise_k > 0.05
+
+## Why cruise is blocked here, or "" when it is clear to engage.
+func cruise_block(v: Vector2) -> String:
+	if float(g.S.fuel) <= 0.0:
+		return "no fuel"
+	if docking() or g.rescue_active():
+		return "docking"
+	if g.combat.flag_down() or (g.get("pilot") != null and g.pilot.engaged()):
+		return "hostiles near"
+	var p: Vector2 = g.S.player
+	var look := p + v * 0.6
+	var wi := int(g.S.current)
+	for q in [p, look]:
+		if not g.rocks.query(wi, q, CRUISE_CLEAR).is_empty():
+			return "rocks near"
+	for b in bodies(wi):
+		if p.distance_to(b[0]) < float(b[1]) + CRUISE_CLEAR or look.distance_to(b[0]) < float(b[1]) + CRUISE_CLEAR:
+			return "too close to a station"
+	return ""
+
+func step_cruise(dt: float, v: Vector2) -> void:
+	if float(g.S.fuel) <= 0.0:
+		cruise_toggle = false
+	var want: bool = Input.is_action_pressed("cruise") or cruise_auto or cruise_toggle
+	cruise_why = cruise_block(v) if want else ""
+	if want and cruise_why == "":
+		cruise_spool = minf(CRUISE_SPOOL, cruise_spool + dt)
+		if cruise_spool >= CRUISE_SPOOL:
+			cruise_k = minf(1.0, cruise_k + dt / 0.8)
+	else:
+		cruise_spool = 0.0
+		cruise_k = maxf(0.0, cruise_k - dt / (0.25 if cruise_why != "" else 0.6))
+
 ## Flight. dir = desired direction (input or autopilot), length 0..1.
 func fly(dir: Vector2, dt: float):
 	var S: Dictionary = g.S
@@ -183,7 +233,11 @@ func fly(dir: Vector2, dt: float):
 	var dry := float(S.fuel) <= 0.0
 	if dry or g.rescue_active():
 		dir = Vector2.ZERO
-	boost = not dry and Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
+	step_cruise(dt, v)
+	if cruise_k > 0.0:
+		top *= lerpf(1.0, CRUISE_MULT, cruise_k)
+		accel *= lerpf(1.0, CRUISE_MULT * 0.8, cruise_k)
+	boost = not dry and cruise_k <= 0.0 and Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
 	if boost:
 		top *= float(st.boost)
 		accel *= 1.5
@@ -194,7 +248,10 @@ func fly(dir: Vector2, dt: float):
 		var em: float = g.pilot.engine_mult()
 		accel *= em
 		top *= lerpf(1.0, em, 0.5)
-	var turn_rate := float(st.turn) * 1.6 / sqrt(mass_now() / 12.0)
+	if v.length() > top * 1.05:
+		# dropping out of cruise sheds the extra speed fast
+		v = v.limit_length(lerpf(v.length(), top, minf(1.0, dt * 2.5)))
+	var turn_rate := float(st.turn) * 1.6 / sqrt(mass_now() / 12.0) * lerpf(1.0, 0.4, cruise_k)
 	var facing := float(S.facing)
 	var want_face := facing
 	if dir.length() > 0.05:
@@ -235,7 +292,8 @@ func fly(dir: Vector2, dt: float):
 	# fuel burns with thrust; boosting burns it three times as fast
 	var used := thrust_dir.length()
 	if not dry and used > 0.0:
-		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 if boost else 1.0) * dt)
+		# cruise burns 1.5x per second at 5x the speed: far cheaper per distance
+		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 if boost else lerpf(1.0, 1.5, cruise_k)) * dt)
 	# flight-control border: an invisible limit around the station that the
 	# player ship cannot cross (vehicles can); it pushes back softly
 	var p: Vector2 = S.player + v * dt
@@ -281,8 +339,7 @@ func bodies(wi: int) -> Array:
 	if g.get("base") != null and g.base.hub_kind(wi) != "none":
 		out.append([Vector2.ZERO, g.industry.HUB_BODY_R])
 	if g.get("exchange") != null:
-		for q in g.exchange.spots(wi):
-			out.append([q, g.exchange.BODY_R])
+		out.append_array(g.exchange.bodies(wi))
 	for b in g.S.worlds[wi].structures:
 		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
 	return out
@@ -430,7 +487,7 @@ func avoid(dir: Vector2) -> Vector2:
 ## Radius of the flight-control border around the station.
 ## The flight area is a circle round the planet: the whole ring and open
 ## space beyond it (it used to be a small circle round the station).
-const BORDER_MARGIN := 1400.0
+const BORDER_MARGIN := 3000.0   # 1400 before v0.65
 
 func border() -> float:
 	if g.get("law") != null and g.law.in_prison():
@@ -524,6 +581,8 @@ func pick_target(aim: bool, mouse: Vector2) -> Dictionary:
 func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 	pulse_cd = maxf(0.0, pulse_cd - dt)
 	charge_cd = maxf(0.0, charge_cd - dt)
+	if cruising():
+		trigger = false              # no weapons or mining in cruise
 	if not trigger:
 		fire_time = 0.0
 		firing = false
@@ -647,6 +706,8 @@ func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
 ## Tractor beam: pull up to `streams` chunks, accelerating them into the hold.
 func tractor(dt: float) -> bool:
 	var S: Dictionary = g.S
+	if cruising():
+		return false
 	var wi := int(S.current)
 	var room: int = int(st.cap) - g.total(S.cargo)
 	pulled.clear()
