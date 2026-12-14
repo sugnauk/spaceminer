@@ -6642,7 +6642,8 @@ func test_lightspeed_v068():
 	g.waypoint = null
 	g.ship.autopilot = false
 	g.input_dir = Vector2.ZERO
-	g.world().warships.clear()
+	if g.world().has("warships"):
+		g.world().warships.clear()
 	g.S.velocity = Vector2.ZERO
 	g.universe.st().drive = g.universe.DRIVE_TANK
 	g.S.fuel = g.fuel.cap()
