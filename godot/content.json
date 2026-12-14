@@ -6132,7 +6132,7 @@
   {
    "key": "plot_ore",
    "name": "Claim worker",
-   "desc": "Mine 500 ore from leased plots.",
+   "desc": "Mine 500 ore from plots you hold a mining contract on.",
    "cat": "Mining",
    "tier": "silver",
    "metric": "plot_mined",

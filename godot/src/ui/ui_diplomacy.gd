@@ -83,7 +83,7 @@ func build_standing(body: VBoxContainer):
 	var reps: Array = []
 	for f in g.db.data.FACTIONS:
 		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
-	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post contracts in the Market window. Reputation: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post work in the Contracts app. Reputation: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
 
 # --------------------------------------------------------------- trade
 
@@ -151,7 +151,7 @@ func build_trade(body: VBoxContainer):
 func build_ftech(body: VBoxContainer):
 	var ft = g.ftech
 	body.add_child(ui.header("FOREIGN TECHNOLOGY  •  %d of %d integration slots used" % [ft.used_slots(), ft.slots()]))
-	body.add_child(ui.wrap_lbl("Each faction's technology does something no other faction's can. Buy it from the Clans or the Concord, reverse-engineer it for credits and that faction's goods (from trade routes and salvage; Vharr cores also turn up when you break rocks in Vharr space), or rebuild it from %d salvage fragments. Integrate what you acquire to switch it on: your corporation's modular design gives you two slots, plus one for every four plans you own (schematics, retrofits and charters from the shops)." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("Each faction's technology does something no other faction's can. Buy it from the Clans or the Concord, reverse-engineer it for credits and that faction's goods (from trade routes and salvage; Vharr cores also turn up when you break rocks in Vharr space), or rebuild it from %d salvage fragments. Integrate what you acquire to switch it on: your corporation's modular design gives you two slots, plus one for every four plans you own (blueprints and retrofits from the shops)." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
 	var gd: Array = []
 	for f in ft.GOODS:
 		gd.append("%d %s" % [ft.goods_of(f), ft.GOODS[f].name])
