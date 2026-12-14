@@ -5754,7 +5754,7 @@ func test_hub_reachability():
 	var small: Array = []
 	var touch_apps := {}
 	hub.more_btn.emit_signal("pressed")
-	ok(hub.more_row.visible, "More shows the other five apps")
+	ok(hub.more_row.visible, "More shows the other apps")
 	for id in hub.bar_btns:
 		var b: Button = hub.bar_btns[id]
 		if b.get_combined_minimum_size().y < 48.0:
@@ -5765,7 +5765,7 @@ func test_hub_reachability():
 			var tb: Button = ui.tab_btns[s[0]]
 			if not tb.visible or tb.get_combined_minimum_size().y < 48.0:
 				small.append(s[0])
-	ok(touch_apps.size() == 10 and small.is_empty(), "every app and tab is a finger-sized button on touch %s" % str(small))
+	ok(touch_apps.size() == Routes.APPS.size() and small.is_empty(), "every app and tab is a finger-sized button on touch %s" % str(small))
 	ok(ui.touch_ctrl != null and g.wristlink.chip.custom_minimum_size.y >= 48.0, "touch opens the Wristlink from the flight CMD button and the on-foot chip")
 	ui.close()
 	g.set_touch(was_touch)

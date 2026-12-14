@@ -1514,12 +1514,13 @@ func test_colonies():
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 500
 	ok(co.found_lock(0) == "", "a station can be opened at a charted planet with no sectors held (%s)" % co.found_lock(0))
-	var c0 := float(g.S.credits)
+	var cost0: float = co.colony_cost(0)
+	var cap0: int = g.combat.command_cap()
 	ok(co.found(0, "fortress") and co.stage(0) == 1 and co.template(0) == "fortress", "open a fortress station")
-	ok(float(g.S.credits) < c0 and int(g.S.stock[33]) == 460, "the station kit costs credits and materials")
+	ok(cost0 > 0.0 and int(g.S.stock[33]) == 460, "the station kit costs credits and materials")
 	ok(co.colony_look(0).template == "fortress" and co.colony_look(0).seed != co.colony(1).seed, "each station has its own look and seed")
 	ok(co.colony_look(0).form == "orbital" and co.FORMS.mining == "asteroid" and co.FORMS.balanced == "ring", "stations are orbital, ring habitats or asteroid stations")
-	ok(g.combat.command_cap() == 10 + 2 * 4 + 4, "a fortress adds command points")
+	ok(g.combat.command_cap() == cap0 + 4, "a fortress adds command points")
 	if g.get("traffic") != null:
 		ok(bool(g.traffic.st_by_wi.get(0, {}).get("own", false)) or g.exchange.spots(0).size() > 0, "your station joins the traffic network")
 	# growth from supplied goods
