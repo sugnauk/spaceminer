@@ -70,6 +70,26 @@ func _ready():
 					g.photo._show_panel()
 					g.photo.hint.visible = false
 			await get_tree().create_timer(1.0).timeout
+	for i in range(args.size() - 1):
+		if args[i] == "--shot-route" and g.get("area_map") != null:
+			# dev: a route to a named place on the area map (v0.55), e.g.
+			# -- --concourse --shot-route Ironhide [--shot-open area]
+			var info: Dictionary = g.area_map.current()
+			for fi in range((info.get("floors", []) as Array).size()):
+				for p in g.area_map.places(info, fi):
+					if str(p.name).to_lower().begins_with(args[i + 1].to_lower()) and g.area_map.dest.is_empty():
+						g.area_map.set_dest(info, fi, p.p, str(p.name))
+			if g.area_map.dest.is_empty():
+				print("shot-route: no place called ", args[i + 1])
+			await get_tree().create_timer(0.5).timeout
+		if args[i] == "--shot-open":
+			# dev: open a Wristlink page once the scene is up (--open fires too early)
+			for j in range(args.size() - 1):
+				if args[j] == "--shot-floor" and g.get("area_map") != null:
+					g.area_map.view_venue = str(g.area_map.current().get("venue", ""))
+					g.area_map.view_floor = int(args[j + 1])
+			g.ui.open(args[i + 1])
+			await get_tree().create_timer(1.0).timeout
 	if zooms.is_empty():
 		await _grab(path)
 	else:

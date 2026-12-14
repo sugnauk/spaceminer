@@ -43,6 +43,17 @@ func run():
 		g.get_tree().quit(0)
 		return
 	var t0 := Time.get_ticks_msec()
+	if "--area-only" in OS.get_cmdline_user_args():
+		# dev: only the v0.55 area map suites
+		var ao = preload("res://src/tests/tests_area_map.gd").new(self)
+		for s in ao.suites():
+			fresh()
+			s.call()
+		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		for f in failures:
+			print("  - " + f)
+		g.get_tree().quit(0 if failures.is_empty() else 1)
+		return
 	if "--flagship-only" in OS.get_cmdline_user_args():
 		# dev: only the v0.47 capital ship and walk-aboard suites
 		var fo = preload("res://src/tests/tests_flagship.gd").new(self)
@@ -135,6 +146,10 @@ func run():
 		s.call()
 	var flag = preload("res://src/tests/tests_flagship.gd").new(self)    # v0.47 capitals as mobile bases
 	for s in (flag.suites() if not only_old else []):
+		fresh()
+		s.call()
+	var amt = preload("res://src/tests/tests_area_map.gd").new(self)    # v0.55 area maps and routes on foot
+	for s in (amt.suites() if not only_old and not planets_only and not missions_only else []):
 		fresh()
 		s.call()
 	var uit = preload("res://src/tests/tests_ui.gd").new(self)

@@ -16,7 +16,7 @@ Open `project.godot` in Godot 4.8 and run the main scene. GitHub Actions compile
 | 1 2 3 4 | Power to weapons / shields / engines, balance |
 | Right mouse / minimap click | Set a waypoint (autopilot engages; thrust cancels, E resumes) |
 | Tab | Wristlink: every app (Home, Contracts, Map, Inventory, Ship, Corp, Standing, Market, Craft, Records); 1-0 jump to an app, Q / E step through the tabs |
-| M · I · J | Map · Inventory · Contracts |
+| M · I · J | Map (on foot: the Area floor plan; click to set a route for the minimap) · Inventory · Contracts |
 | ` / middle mouse | Pilot console: flight assist, weapons safe/free, power, special missiles, logistics overlay and every flight command |
 | \\ | Photo mode |
 | P | Pause |

@@ -647,6 +647,7 @@ func test_plots():
 	# contract plots
 	var o: Dictionary = pp.offers(wi)[0]
 	o.n = 10
+	o.tier = 0      # Easy: no claim raiders
 	ok(pp.accept(int(o.id)) and pp.has_rights(wi, int(o.k)), "a mining contract grants rights to its plot")
 	var cr := float(g.S.credits)
 	g.S.player = _ring_point(wi, int(o.k))
@@ -1070,6 +1071,7 @@ func test_ground():
 	ok(gr.offers("legal").size() == 3, "the contract hub has offers")
 	ok(gr.hidden_lock() != "", "the back room wants a known face first")
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1      # offers can roll a tier above yours (locked): take one you can
 	m.wi = int(g.S.current)
@@ -1122,6 +1124,7 @@ func test_ground():
 	ok(gr.hidden_lock() == "", "a finished job opens the back room")
 	# an illegal job: steal a core, get a crimestat, die, prison
 	var im: Dictionary = gr.offers("illegal")[0]
+	im.tier = 1      # Easy: the starter ship can take it
 	im.type = "core"
 	im.tier = 1
 	im.wi = int(g.S.current)
@@ -1475,6 +1478,7 @@ func test_role_crew():
 		rl.hire()
 	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1
 	m.wi = int(g.S.current)
@@ -1561,6 +1565,7 @@ func test_role_rescue():
 	ok(offs.size() == rl.RESCUE_OFFERS, "the station posts rescue calls")
 	var run := func(key: String) -> float:
 		var o: Dictionary = rl.offers(0)[0]
+		o.tier = 0
 		rl.accept(int(o.id))
 		var r: Dictionary = rl.rescue(int(o.id))
 		r.wi = 0
@@ -1582,6 +1587,7 @@ func test_role_rescue():
 	ok(is_equal_approx(k_plain, 1.0) and is_equal_approx(k_life, rl.LIFELINE_BONUS), "rescues pay %d%% more flown in the Lifeline" % int((rl.LIFELINE_BONUS - 1.0) * 100.0))
 	# losing the ship loses the survivors
 	var o2: Dictionary = rl.offers(0)[0]
+	o2.tier = 0
 	rl.accept(int(o2.id))
 	rl.rescue(int(o2.id)).aboard = true
 	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": Vector2.ZERO, "wi": 0, "by": ""})
@@ -3171,7 +3177,7 @@ func test_wristlink():
 	ok(wl.on_foot(), "inside your base you're on foot")
 	ok(wl.open("legal") and g.ui.win.is_visible_in_tree() and g.ui.body.get_child_count() > 1, "the Wristlink opens on foot too")
 	wl.open_map()
-	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "system", "M opens the map at your system on foot")
+	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "area", "M opens the area map (your base's floor plan) on foot")
 	wl.close()
 	leave_home_base()
 
@@ -4207,9 +4213,9 @@ func test_crafting_v26():
 	var gr = g.ground
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.wi = int(g.S.current)
-	m.tier = 1
 	gr.accept(str(m.id))
 	gr.board()
 	var room = g.scenes.mode_node
@@ -5237,6 +5243,7 @@ func test_codex_v27():
 	g.S.current = 0
 	g.S.player = Vector2(0, 60)
 	var o: Dictionary = rl.offers(0)[0]
+	o.tier = 0
 	rl.accept(int(o.id))
 	var r: Dictionary = rl.rescue(int(o.id))
 	r.wi = 0
@@ -6258,6 +6265,7 @@ func test_touch_foot_v28():
 	var gr = g.ground
 	gr.abandon()
 	var m: Dictionary = gr.offers("legal")[0]
+	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
 	m.tier = 1
 	m.wi = int(g.S.current)
