@@ -107,7 +107,7 @@ func test_pack():
 func board_site() -> Variant:
 	var gr = g.ground
 	gr.abandon()
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = gr.offers("legal").filter(func(x): return gr.tier_lock(x) == "")[0]   # a tier above yours is offered locked now and then
 	m.type = "clear"
 	m.foe = "bandit"
 	m.wi = int(g.S.current)

@@ -444,7 +444,7 @@ func test_foot_failures():
 		_leave(room)
 	# abandoning is recorded
 	var gr = g.ground
-	var m: Dictionary = gr.offers("legal")[0]
+	var m: Dictionary = gr.offers("legal").filter(func(x): return gr.tier_lock(x) == "")[0]   # a tier above yours is offered locked now and then
 	gr.accept(str(m.id))
 	var key: String = gr.log_key(m)
 	var a0 := _log(key, "abandoned")
