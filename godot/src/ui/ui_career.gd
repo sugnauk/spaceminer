@@ -137,7 +137,7 @@ func build_career(body: VBoxContainer):
 	build_plots(body)
 	build_merc(body)
 	build_roles(body)
-	for extra in ["base", "home", "flagship", "plots", "salvage", "explore", "merc", "roles", "crafting", "travel_events"]:
+	for extra in ["base", "home", "flagship", "plots", "salvage", "explore", "merc", "outlaws", "gevents", "roles", "crafting", "travel_events"]:
 		var mod = g.get(extra)
 		if mod != null and mod.has_method("career_lines"):
 			var lines: Array = mod.career_lines()

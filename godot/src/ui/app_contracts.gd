@@ -57,6 +57,9 @@ func entries() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
+	for m in ["outlaws", "gevents"]:
+		if g.get(m) != null:
+			out.append_array(g.get(m).entries(self))
 	_rescue(out)
 	_extras(out)
 	return out
@@ -278,6 +281,10 @@ func active_count() -> int:
 			n += (g.get(m).st().jobs as Array).size()
 	if g.get("roles") != null:
 		n += g.roles.rescues().size()
+	if g.get("outlaws") != null:
+		n += g.outlaws.hunted().size()
+	if g.get("gevents") != null:
+		n += g.gevents.live().filter(func(e): return e.joined).size()
 	return n
 
 ## The entries a filter tab shows.
@@ -590,6 +597,8 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 			if not mark.is_empty():
 				g.marks.track(key)
 			rt.call(), false, "Track it and set a waypoint, or open the map on its system", 16))
+	for x in e.get("extra", []):
+		acts.add_child(ui.btn(str(x[0]), x[1], false, str(x[2]) if x.size() > 2 else "", 16))
 	if e.abandon is Callable:
 		acts.add_child(ui.btn("Abandon", e.abandon, false, "", 8))
 	v.add_child(acts)

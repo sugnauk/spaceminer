@@ -68,6 +68,10 @@ func _collect() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
+	for mod in ["outlaws", "gevents"]:
+		if g.get(mod) != null:
+			for k in g.get(mod).marks():
+				out.append(_t(str(k[0]), str(k[1]), k[2], int(k[3]), k[4], str(k[5])))
 	_rescue(out)
 	return out.filter(func(t): return int(t.si) >= 0)
 

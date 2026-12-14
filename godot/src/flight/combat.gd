@@ -315,6 +315,9 @@ func foe_of_player(o: Dictionary) -> bool:
 	return o.get("aggro", false) or o.get("outlaw", false) or hostile(str(o.fac), "you")
 
 func _foes(a: Dictionary, b: Dictionary) -> bool:
+	# the two sides of a galaxy event fight each other whatever their factions
+	if a.has("ev_side") and b.has("ev_side") and int(a.get("ev", -1)) == int(b.get("ev", -2)):
+		return str(a.ev_side) != str(b.ev_side)
 	if str(a.fac) == "you":
 		return foe_of_player(b)
 	if str(b.fac) == "you":
@@ -333,7 +336,7 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		amt = aimed_hit(t, amt, pilot_aim())
 	if hit(wi, t, amt):
 		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
-		if int(t.get("bounty", -1)) >= 0 and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
+		if (int(t.get("bounty", -1)) >= 0 or t.has("outlaw_id")) and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
 			t.hp = 1.0
 			disable(t)
 			return false
@@ -398,7 +401,7 @@ func disable(t: Dictionary, why := ""):
 	t.disabled = true
 	t.tid = -1
 	t.sh = 0.0
-	var take: bool = int(t.get("bounty", -1)) >= 0 and g.get("merc") != null and g.merc.cells() > 0
+	var take: bool = (int(t.get("bounty", -1)) >= 0 or t.has("outlaw_id")) and g.get("merc") != null and g.merc.cells() > 0
 	var what := "take them prisoner" if take else "strip it"
 	if not take and g.get("boarding") != null and g.boarding.boardable(t):
 		what = "dock and board it, or crack its hold"
@@ -434,7 +437,8 @@ func destroy(wi: int, s: Dictionary):
 		w.wrecks.append({"p": s.p, "fac": str(s.fac), "cls": str(s.cls), "t": 0.0})
 	g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if g.get("bus") != null and not s.get("looted", false):
-		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false)})
+		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false),
+			"ev": int(s.get("ev", -1)), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 		# v0.38: a cargo ship blown apart scatters what survives as crates
