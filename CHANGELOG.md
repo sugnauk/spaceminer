@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.86.1 (2026-12-18)
+
+- Zooming out in space keeps the camera on your ship; it only swings over to the planet when you zoom all the way out.
+- The planet below no longer slides down over your ship when you zoom in, and its edge no longer breaks into strips and dark blocks up close.
+
 ## v0.86.0 (2026-12-18)
 
 - Every inventory is now a slot grid: your suit, loadout, medpen belt, food pouch and pack, the ship's weapon wall, armour stands, valuables locker, fridge and med station, the cargo hold's crates, loot crates and bodies, and your home base's armoury and ship storage.
