@@ -395,7 +395,7 @@ For each batch:
 - **Tests:** depletion floor.
 - **Risk:** low.
 
-## Phase 9: Faction politics (needs design question 3, still open)
+## Phase 9: Faction politics (design question 3 is open; working default "both, in stages")
 
 ### 9.1 Sovereignty vs control (M)
 - **Goal:** separate legal owner, practical control and loyalty.
@@ -435,6 +435,15 @@ For each batch:
 - **Done when:** a faction colony grows only with delivered goods.
 - **Tests:** stage needs resources.
 - **Risk:** low.
+
+### 9.5b Player territory (L, working default, revisit with Angus)
+- **Goal:** the player wins systems for a faction and can be made governor; later breaks away and holds systems of their own.
+- **Needs:** 9.1, 9.4, 6.6.
+- **Files:** `galaxy/galaxy_sim.gd`, `factions/colonies.gd`, `factions/reputation.gd`.
+- **Do:** first half: enlistment and governorship granted by rank; second half: independent claims backed by player stations and garrisons, defended in sieges, protected offline.
+- **Done when:** either half ships alone and is playable.
+- **Tests:** offline never loses a player system; governorship follows standing.
+- **Risk:** high (design still open).
 
 ### 9.6 Anti-snowball and soak (M)
 - **Goal:** no faction wipes the others in long runs.

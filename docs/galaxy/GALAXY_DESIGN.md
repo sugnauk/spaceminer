@@ -176,11 +176,14 @@ Answered by Angus on 18 December 2026:
 2. **Whether the Vharr trade: decided.** The Swarm stays hostile by
    default. Vharr Gate is the one place they trade, behind heavy customs
    and only above a standing threshold.
-3. **The player's part in territory: open.** Angus turned down the first
-   suggestion (factions fight among themselves and the player only sways
-   them). Alternatives are with him: the player owning and holding systems,
-   or the player fighting for a faction and being granted a system. **Needed
-   before Phase 9.**
+3. **The player's part in territory: open, with a working default.**
+   Angus turned down "factions fight among themselves and the player only
+   sways them", and is undecided between the alternatives (own and hold
+   systems; win systems for a faction; both). Working default until he
+   decides: **both, in stages**. You fight for a faction first and can be
+   made governor of a system; later you can break away and hold systems of
+   your own. Phase 9 is planned so either half can ship alone. **Revisit
+   with Angus before Phase 9 starts.**
 4. **Old saves: decided, not kept.** The new galaxy replaces the old one for
    everyone. A save from before the atlas is not migrated: loading one
    shows a notice, keeps the old file as a backup and starts a new game.

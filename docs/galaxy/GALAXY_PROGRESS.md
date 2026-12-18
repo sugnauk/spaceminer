@@ -14,7 +14,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [~] Angus answers the design questions in GALAXY_DESIGN.md section 5
   - [x] 1. Who the Concord are: civilian government, relic order inside it
   - [x] 2. Whether the Vharr trade: hostile, trade only at Vharr Gate
-  - [ ] 3. The player's part in territory (before Phase 9)
+  - [ ] 3. The player's part in territory: undecided; working default "both, in stages" (revisit before Phase 9)
   - [x] 4. Old saves: not kept, a pre-atlas save starts a new game
   - [x] 5. Outlaw Port is Gallows Rock in game
   - [x] 6. Release names are milestones
@@ -78,6 +78,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [ ] 9.3 Faction diplomacy
 - [ ] 9.4 Conflict events
 - [ ] 9.5 Faction colonies
+- [ ] 9.5b Player territory (working default)
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
 - [ ] 10.2 History log
