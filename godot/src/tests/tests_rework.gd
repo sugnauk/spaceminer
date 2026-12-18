@@ -819,19 +819,40 @@ func test_salvage():
 	if hulk.is_empty():
 		return
 	g.travel(int(hulk.wi))
-	g.S.player = hulk.p + Vector2(60, 0)
-	ok(sv.target_hulk().get("id", "") == hulk.id, "a hulk in beam range is the salvage target")
-	for i in range(int(sv.cut_time() / 0.5) + 1):
-		sv.step(0.5, true, false)
-	ok(sv.components_left(str(hulk.id)) == sv.COMPONENTS - 1 and not sv.st().rack.is_empty(), "holding the beam cuts a component free")
+	var hid := str(hulk.id)
+	var h: Dictionary = sv.hulk(hid)
+	var bl: Dictionary = sv.blocks(str(h.model))
+	ok(bl.img != null and bl.list.size() >= 20, "a hulk is made of voxel blocks you can scrape (%d)" % bl.list.size())
+	# park at the hulk's east end: the beam takes the nearest block first
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	ok(sv.target_hulk().get("id", "") == hid, "a hulk in beam range is the salvage target")
+	var first: int = sv.nearest_block(h, g.S.player)
+	ok(sv.block_pos(h, first).x > hulk.p.x, "the beam bites the side you're on")
+	var steel: int = g.crafting.res_index("Steel")
+	g.S.cargo[steel] = 0
+	var cargo0: int = g.total(g.S.cargo)
+	for i in range(100):
+		sv.step(0.25, true, false)
+	var hs: Dictionary = sv.hulk_state(hid)
+	ok(hs.cut.size() >= 2 and hs.cut.has(first), "holding the beam scrapes blocks off one by one (%d)" % hs.cut.size())
+	ok(sv.hull_left(hid) < 1.0 and sv.hulk_tex(h) != null, "the hull wears away where it's scraped")
+	ok(g.total(g.S.cargo) > cargo0, "scraped blocks become reclaimed material in the hold")
+	var n0: int = hs.cut.size()
 	sv.step(0.5, false, false)
-	ok(sv.cut_t < 0.5, "letting go stops the cut")
-	for i in range(int(sv.cut_time() / 0.5) * 3):
-		sv.step(0.5, true, false)
-	ok(sv.components_left(str(hulk.id)) == 0, "a hulk holds three components")
-	ok(sv.target_hulk().is_empty(), "a stripped hulk can't be salvaged again")
+	ok(sv.hulk_state(hid).cut.size() == n0 and sv.cut_t == 0.0, "letting go stops the beam")
+	# a full hold stops the scraper
+	var cap: int = int(g.ship.st.get("cap", 0))
+	g.S.cargo[steel] = int(g.S.cargo[steel]) + maxi(0, cap - g.total(g.S.cargo))
+	for i in range(20):
+		sv.step(0.25, true, false)
+	ok(sv.hulk_state(hid).cut.size() == n0, "a full hold stops the scraper")
+	for ci in range(g.S.cargo.size()):
+		g.S.cargo[ci] = 0
+	sv.strip_all(h)
+	ok(sv.components_left(hid) == 0 and sv.st().rack.size() > 0, "components come loose as the hull comes apart")
+	ok(sv.stripped(hid) and sv.target_hulk().is_empty(), "a stripped hulk can't be salvaged again")
 	g.S.play_time = float(g.S.play_time) + sv.RESPAWN + 1.0
-	ok(sv.components_left(str(hulk.id)) == sv.COMPONENTS, "a fresh hulk drifts in later")
+	ok(sv.components_left(hid) == sv.COMPONENTS and sv.hull_left(hid) == 1.0, "a fresh hulk drifts in later")
 	var v: float = sv.rack_value()
 	var cr := float(g.S.credits)
 	sv.step(0.1, false, true)
@@ -880,15 +901,62 @@ func test_explore():
 	g.travel(sig_wi)
 	var s0: Dictionary = ex.signals(sig_wi)[0]
 	ok(not ex.found(str(s0.id)), "signals are hidden until you ping")
+	# out of range: nothing
+	g.S.player = s0.p + Vector2(ex.PING_RANGE + 400.0, 0)
 	ex.ping_cd = 0.0
-	ok(ex.ping() >= 1 and ex.found(str(s0.id)), "a scanner ping reveals the planet's signals")
+	ex.ping()
+	ok(not ex.found(str(s0.id)), "a signal beyond the ping's reach stays hidden")
 	ok(ex.ping() == -1, "the scanner has a cooldown")
 	ok(ex.st().ratings.has(str(sig_wi)), "a ping learns the planet's colony rating")
+	# near the edge: a faint contact
+	g.S.player = s0.p + Vector2(ex.PING_RANGE - 200.0, 0)
+	ex.ping_cd = 0.0
+	ok(ex.ping() >= 1 and ex.found(str(s0.id)) and not ex.locked(str(s0.id)), "a far signal comes back as a faint contact")
+	var d_far: float = ex.doubt(str(s0.id))
+	g.S.player = s0.p + Vector2(ex.LOCK_R + 600.0, 0)
+	ex.ping_cd = 0.0
+	ex.ping()
+	ok(ex.doubt(str(s0.id)) < d_far and ex.doubt(str(s0.id)) > 0.0, "pinging from closer shrinks the circle of doubt")
+	g.S.player = s0.p + Vector2(ex.LOCK_R - 100.0, 0)
+	ex.ping_cd = 0.0
+	ex.ping()
+	ok(ex.locked(str(s0.id)), "close in, the contact locks")
 	var d0: float = ex.data_value()
-	g.S.player = s0.p
-	for i in range(int(ex.RESOLVE_TIME / 0.5) + 1):
-		ex.step(0.5, false)
-	ok(ex.done(str(s0.id)) and ex.data_value() > d0, "holding position at a signal resolves it")
+	if str(s0.kind) == "derelict":
+		var dh: Dictionary = g.salvage.hulk("deep:" + str(s0.id))
+		ok(not dh.is_empty(), "a locked derelict is a hulk you can scrape")
+		g.salvage.strip_all(dh)
+		ok(ex.done(str(s0.id)) and ex.data_value() > d0 and ex.derelicts(sig_wi).is_empty(), "stripping a deep-space derelict logs it and it's gone")
+	else:
+		g.S.player = s0.p + Vector2(ex.RESOLVE_R * 3.0, 0)
+		ex.step(0.1, false)
+		ok(not ex.done(str(s0.id)), "a locked signal waits for you to fly through it")
+		g.S.player = s0.p
+		ex.step(0.1, false)
+		ok(ex.done(str(s0.id)) and ex.data_value() > d0, "flying through a locked signal scans it")
+	# every kind turns up somewhere
+	var kinds := {}
+	for w3 in range(g.db.planets.size()):
+		for sg in ex.signals(w3):
+			kinds[str(sg.kind)] = true
+	ok(kinds.has("anomaly") and kinds.has("derelict"), "anomalies and deep-space derelicts are among the signals (%s)" % str(kinds.keys()))
+	# hidden caves
+	var cave: Dictionary = {}
+	for w4 in range(g.db.planets.size()):
+		var cs: Array = ex.caves(w4)
+		if not cs.is_empty():
+			cave = cs[0]
+			break
+	ok(not cave.is_empty(), "some planets have cave sites")
+	if not cave.is_empty():
+		var cwi: int = g.landing.body_wi(str(cave.body))
+		g.travel(cwi)
+		ok(g.landing.lock(str(cave.key)).begins_with("Hidden"), "a cave stays hidden until you ping its planet (%s)" % g.landing.lock(str(cave.key)))
+		g.S.player = g.landing.corridor(str(cave.body), cwi)
+		ex.ping_cd = 0.0
+		var dc: float = ex.data_value()
+		ex.ping()
+		ok(ex.cave_known(cave) and not g.landing.lock(str(cave.key)).begins_with("Hidden") and ex.data_value() > dc, "a ping near the planet finds its caves and logs survey data")
 	var cr := float(g.S.credits)
 	var v: float = ex.data_value()
 	ex.step(0.1, true)
@@ -1479,7 +1547,7 @@ func test_role_salvage():
 	g.S.hull_id = 0
 	ok(is_equal_approx(sv.rating(), sv.BASIC_RATING), "an ordinary hull salvages at half rate")
 	g.S.hull_id = _hull("scrapjaw")
-	ok(sv.rating() >= 2.0 and sv.cut_time() < sv.CUT_TIME * 0.6, "the Scrapjaw salvages far better and cuts hulks faster")
+	ok(sv.rating() >= 2.0 and sv.strip_time() < sv.STRIP_TIME * 0.6, "the Scrapjaw salvages far better and scrapes hulks faster")
 	g.S.hull_id = _hull("sparrow")
 	ok(not sv.can_salvage(), "a scout with no hold can't salvage")
 	var wi := int(g.S.current)
