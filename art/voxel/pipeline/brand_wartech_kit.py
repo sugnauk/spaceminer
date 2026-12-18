@@ -45,9 +45,51 @@ def cut_to(m, hmax, mask=None):
     m.g[c] = 0
 
 
+# v0.87: hulls built with rounded plates (Angus: fewer recognisable boxes on
+# the big ships). Brand scripts set ROUND (voxels) per hull before building.
+ROUND = 0.0
+ROUND_HULLS = {"vx_ship_paragon": 5.0, "vx_ship_halberd": 4.0, "vx_ship_harrow": 4.0, "vx_ship_lancer": 3.5}
+
+
+def _disc(r):
+    k = int(np.ceil(r))
+    return [(dx, dy) for dx in range(-k, k + 1) for dy in range(-k, k + 1) if dx * dx + dy * dy <= r * r]
+
+
+def _morph(a, r, grow):
+    out = a.copy()
+    sx, sy = a.shape
+    for dx, dy in _disc(r):
+        sh = np.zeros_like(a)
+        sh[max(dx, 0):sx + min(dx, 0), max(dy, 0):sy + min(dy, 0)] = a[max(-dx, 0):sx + min(-dx, 0), max(-dy, 0):sy + min(-dy, 0)]
+        out = (out | sh) if grow else (out & sh)
+    return out
+
+
+def rounded(m, msk, z0, z1, mat, r):
+    """Lay a plate on plan mask msk with its convex corners rounded to r and
+    its top edge rolled over (a pillow-edged plate instead of a slab)."""
+    r = min(r, (z1 - z0) * 1.2)
+    keep = _morph(_morph(msk, r, False), r, True) & msk if r >= 1.5 else msk
+    d = np.zeros(msk.shape, float)
+    for k in range(1, int(np.ceil(r)) + 1):
+        d += _morph(keep, k, False)
+    drop = np.where(d < r, r - np.sqrt(np.maximum(0.0, r * r - (r - d) ** 2)), 0.0)
+    top = np.floor(z1 - np.minimum(drop, (z1 - z0) - 1) + 0.5).astype(int)
+    zz = np.arange(m.sz)[None, None, :]
+    fill = keep[:, :, None] & (zz >= z0) & (zz < top[:, :, None])
+    m.g[fill] = V.M[mat]
+    return keep
+
+
 def wedge(m, pts, z0, z1, mat=HULL, trim=HULL2, bevel=1):
-    """Extruded polygon plate with its top rim stepped down `bevel` rows."""
+    """Extruded polygon plate with its top rim stepped down `bevel` rows
+    (rounded corners and a rolled top edge on the ROUND hulls)."""
     msk = C.poly2d(m, pts)
+    if ROUND > 0 and msk.sum() > 60:
+        keep = rounded(m, msk, z0, z1, mat, ROUND)
+        m.paint_top(H.ring(keep), trim)
+        return keep
     C.layers(m, msk, z0, z1, mat)
     inner = msk.copy()
     for k in range(bevel):

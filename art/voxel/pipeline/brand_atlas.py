@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+from brand_optimus_a_kit import pebble  # noqa: E402
 import lived_in  # noqa: E402
 import kit_ships as K  # noqa: E402
 import kit_hulls as H  # noqa: E402
@@ -225,14 +226,42 @@ def mule():
 # ------------------------------------------------------------- packhorse
 
 
+def cargo_pod(m, x0, x1, y0, y1, z0, z1, body):
+    """Rounded cargo capsule (v0.87, replaces the square container on the
+    big haulers): a pebble in the body colour with darker hoop bands and a
+    lit end cap."""
+    if body is None:
+        return
+    xc, yc, zc = (x0 + x1) / 2.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0
+    a, b, h = (x1 - x0) / 2.0, (y1 - y0) / 2.0, (z1 - z0) / 2.0
+    solid = pebble(m, (xc, yc, zc), a, a, b, h, body, p=2.6)
+    xg = m._grid()[0]
+    dk = A.DARKER.get(body, body)
+    band = solid & (np.mod(np.floor(xg - x0), 6) == 0)
+    m.g[band] = V.M[dk]
+    K.v(m, x1 - 1.5, yc, int(zc + h * 0.6), "lamp_amber")
+
+
+def hoop(m, x, yc, z0, r, t, mat, inner):
+    """Arched hoop across the ship at x: a half ring of radius r from layer
+    z0, thickness t, with a darker inner face."""
+    xg, yg, zg = m._grid()
+    rr = np.hypot(yg - yc, zg - z0)
+    ring = (np.abs(xg - x) < 1.0) & (rr <= r) & (rr > r - t) & (zg >= z0)
+    m.fill(ring, mat)
+    m.fill((np.abs(xg - x) < 1.0) & (rr <= r - t + 0.6) & (rr > r - t) & (zg >= z0), inner)
+
+
 def packhorse():
     m = V.Model(126, 68, 36)
     # Heights: keel 3..6, spine 20 (+walkway 21), rack decks 3..5, containers
     # 5..14 / 14..23, gantry beams 24..26 (+lamps 27), cab module 14, cockpit
     # pod 24 (+mast), engine block 24.
-    blk(m, -48, 38, -5, 5, 3, 6, "gunmetal")
-    # --- spine: green box girder, lightening holes, cream catwalk ---------
-    A.slab(m, -48, 38, -6, 6, 6, 20, mat=G, under=None)
+    # v0.87: rounded forms (Angus: no recognisable boxes on the big ships):
+    # a rounded spine, capsule cargo pods in cradles under arched hoops, a
+    # pebble cab module and a rounded engine pod.
+    pebble(m, (-5, 0, 5), 44, 44, 6, 3, "gunmetal", p=2.6)
+    pebble(m, (-5, 0, 12), 44, 45, 7, 9, G, p=2.8)
     x, y = m.xy()
     walk = rect(m, -48, 38, -2, 2)
     m.paint_top(walk, C)
@@ -256,14 +285,12 @@ def packhorse():
     }
     for s in (1, -1):
         for bi, (bx0, bx1) in enumerate(bays):
-            blk(m, bx0 - 1, bx1 + 1, *sym(s, 6, 33), 3, 5, "gunmetal2")      # rack deck
-            m.paint_top(rect(m, bx0 - 1, bx1 + 1, *sym(s, 6, 33)) & H.grid_mod(m, "x", 3), "steel2")
+            pebble(m, ((bx0 + bx1) / 2.0, 19.5 * s, 4), (bx1 - bx0) / 2.0 + 1, (bx1 - bx0) / 2.0 + 1, 14, 1.6, "gunmetal2", p=3.0)
             for ci, (ya, yb) in enumerate(((7, 19), (20, 32))):
                 lo, hi = colours[(bi, s)][ci]
-                A.container(m, bx0, bx1, *sym(s, ya, yb), 5, 14, body=lo, door=1, seed=bi * 10 + ci + (s > 0) * 50)
+                cargo_pod(m, bx0, bx1, *sym(s, ya, yb), 5, 14, lo)
                 if hi:
-                    A.container(m, bx0, bx1, *sym(s, ya, yb), 14, 23, body=hi, door=1,
-                                seed=bi * 10 + ci + (s > 0) * 50 + 5)
+                    cargo_pod(m, bx0, bx1, *sym(s, ya, yb), 14, 23, hi)
                 else:
                     # empty top slot: clamp pads and tie-down points showing
                     pads = rect(m, bx0 + 1, bx1 - 1, *sym(s, ya, yb))
@@ -278,16 +305,9 @@ def packhorse():
     m.paint_top(rect(m, 0, 1, 7, 19), "orange2")
     # --- gantry frames over the racks --------------------------------------
     for f in frames:
-        A.gantry(m, f, f + 2, -34, 34, 3, 26, mat=C, post=G)
-        for s in (1, -1):
-            for cy in (13, 26):
-                blk(m, f - 1, f + 3, *sym(s, cy - 1.5, cy + 1.5), 23, 24, "steel")
-                K.v(m, f + 1, (cy) * s, 23, "tractor_dim")
-            blk(m, f, f + 2, *sym(s, 5, 7), 3, 24, "steel2")
+        hoop(m, f + 1, 0, 3, 33.5, 2.0, C, G)
     # --- forward module and cockpit pod -----------------------------------
-    fwd = T5.poly2d(m, [(36, -15), (56, -15), (61, -11), (61, 11), (56, 15), (36, 15)])
-    T5.layers(m, fwd, 3, 14, G)
-    bevel_top(m, fwd, 14, G2)
+    fwd = pebble(m, (47, 0, 7), 14, 11, 15, 8, G, p=2.4).any(axis=2)
     m.paint_top(fwd & (x > 40) & H.grid_mod(m, "y", 5), G2)
     A.skin(m, 36, 62, 3, 13, seams=5, band=12, lit=9, lit_step=3, only=(G,), lit_span=(38, 46))
     # docking collar on the nose
@@ -302,9 +322,7 @@ def packhorse():
         K.v(m, 60.5, 13.5 * s, 12, "lamp_white")
         K.v(m, 59.5, 13.5 * s, 12, "lamp_amber")
     # cockpit pod: cream, wraparound glass, roof sensors
-    pod = T5.poly2d(m, [(39, -9), (52, -9), (57, -6), (57, 6), (52, 9), (39, 9)])
-    T5.layers(m, pod, 14, 24, C)
-    bevel_top(m, pod, 24, C2)
+    pod = pebble(m, (47, 0, 14), 10.5, 8, 9, 10.5, C, p=2.3).any(axis=2)
     K.cut_above(m, pod & (x > 53), 21)
     A.windscreen(m, 50, 53, -6, 6, 24, mullions=4, seed=4, frame=G2)
     A.plate(m, 40, 49, -7, 7, C, ribs=None)
@@ -328,7 +346,7 @@ def packhorse():
     A.hatch_door(m, 37, 43, 4, 13, 1)
     m.anchor("door", 40, 15.5)
     # --- engine block: six bells ---------------------------------------
-    A.slab(m, -62, -48, -20, 20, 3, 24, mat=G)
+    pebble(m, (-55, 0, 13), 8, 7.5, 20.5, 11, G, p=2.6)
     for s in (1, -1):
         A.plate(m, -60, -50, *sym(s, 9, 18), C, ribs=2)
         A.hazard_rect(m, -62, -59, *sym(s, 2, 8))
@@ -337,9 +355,8 @@ def packhorse():
     A.bells(m, -63, [(7, 9, 4.6), (-7, 9, 4.6), (7, 18, 4.2), (-7, 18, 4.2), (16, 12, 3.6), (-16, 12, 3.6)], length=3)
     # radiator wings beside the engine block
     for s in (1, -1):
-        blk(m, -60, -50, *sym(s, 20, 27), 10, 12, "gunmetal")
-        H.radiator(m, -59, -51, *sym(s, 20, 27), 12, 13, frame=G, fin="radiator", axis="x")
-        m.paint_top(H.ring(rect(m, -59, -51, *sym(s, 20, 27))), G2)
+        pebble(m, (-55, 23.5 * s, 11), 5.5, 5.5, 4, 1.6, "gunmetal", p=2.2)
+        H.radiator(m, -58, -52, *sym(s, 21, 26), 12, 13, frame=G, fin="radiator", axis="x")
     belly(m)
     m.anchor("tractor", -4, 0)
     A.nav_lamps(m, -17, 33, -55, 0)
@@ -571,11 +588,12 @@ def leviathan():
     # Heights: keel 3..6, hull 14 (deck), containers 14..26 in 4-voxel tiers,
     # crane beams 31..33 (+trolley 35), forecastle 18, bridge tower 34 (+mast
     # 39), engine block 22.
-    blk(m, -64, 66, -16, 16, 2, 6, "gunmetal")
-    hull = T5.poly2d(m, [(-64, -24), (54, -24), (68, -15), (74, -8), (74, 8), (68, 15), (54, 24), (-64, 24)])
-    T5.layers(m, hull, 4, 14, G)
-    T5.layers(m, hull, 12, 14, C)
-    bevel_top(m, hull, 14, C2)
+    # v0.87: rounded forms: a whale-backed pebble hull, capsule cargo pods,
+    # a stepped pebble bridge tower and a rounded engine pod
+    pebble(m, (2, 0, 4), 70, 66, 16, 3, "gunmetal", p=2.6)
+    hull = pebble(m, (4, 0, 8), 70, 68, 24, 7, G, p=2.7).any(axis=2)
+    zg = m._grid()[2]
+    m.g[(m.g == V.M[G]) & (zg >= 12)] = V.M[C]
     x, y = m.xy()
     deck = rect(m, -62, 54, -23, 23)
     m.paint_top(deck, "deck")
@@ -584,9 +602,7 @@ def leviathan():
     A.walls2(m, -64, 75, lambda xx, z, cur: C2 if int(np.floor(xx)) % 8 == 0 else None, z0=12, z1=14, only=(C,))
     # crew sponsons along the flanks: lit decks, cream caps, lamps
     for s in (1, -1):
-        sp = T5.poly2d(m, A_mir([(-30, 23), (-26, 28), (36, 28), (40, 23)], s))
-        T5.layers(m, sp, 5, 12, G)
-        bevel_top(m, sp, 12, G2)
+        sp = pebble(m, (5, 25 * s, 8.5), 36, 36, 4, 4, G, p=2.4).any(axis=2)
         m.paint_top(sp & (m.heights() == 12) & ~H.ring(sp), C)
         m.paint_top(sp & (m.heights() == 12) & H.grid_mod(m, "x", 4), C2)
         for lx in np.arange(-24, 36, 8):
@@ -610,10 +626,9 @@ def leviathan():
                 n = min(n, 2)
             for t in range(n):
                 body = pal[int(rng.integers(len(pal)))]
-                A.container(m, bx0, bx1, ya, yb, 14 + 4 * t, 18 + 4 * t, body=body, door=1,
-                            seed=bi * 100 + ri * 10 + t, stencil=(t == n - 1))
+                cargo_pod(m, bx0, bx1, ya, yb, 14 + 4 * t, 18 + 4 * t, body)
         # lashing bridges between bays
-        blk(m, bx1, bx1 + 2, -23, 23, 14, 20, "steel2")
+        hoop(m, bx1 + 1, 0, 10, 24, 1.8, "steel2", "steel")
         m.paint_top(rect(m, bx1, bx1 + 2, -23, 23) & H.grid_mod(m, "y", 4), "hazard")
     # orange repaint accent: two containers' roofs carry a stripe
     m.paint_top(rect(m, 8, 10, -21, -14.5), "orange")
@@ -621,9 +636,7 @@ def leviathan():
     for xc_, ty in ((-1, 7.0), (39, -10.0)):
         portal_crane(m, xc_, -26, 26, 14, 31, trolley_y=ty)
     # --- forecastle: raised bow deck, shuttle pad, turrets, bow door ------
-    fc = T5.poly2d(m, [(55, -22), (66, -15), (72, -8), (72, 8), (66, 15), (55, 22)])
-    T5.layers(m, fc, 14, 18, G)
-    bevel_top(m, fc, 18, G2)
+    fc = pebble(m, (60, 0, 14), 13, 8, 21, 4.5, G, p=2.4).any(axis=2)
     T5.pad(m, 63, 0, 6.5)
     for s in (1, -1):
         t = A.turret(m, 60, 15 * s, 18, r=2.6, barrel=5, angle=0.35 * s)
@@ -635,14 +648,10 @@ def leviathan():
     A.wallsx(m, -15, 15, lambda yy, z, cur: "window" if z == 16 and int(np.floor(yy)) % 3 == 0 else None,
              front=True, z0=15, z1=18, xlim=(60, 80))
     # --- bridge tower aft --------------------------------------------------
-    A.slab(m, -60, -38, -16, 16, 14, 22, mat=C, under=None)
-    A.slab(m, -58, -42, -13, 13, 22, 28, mat=C, under=None)
-    A.slab(m, -56, -42, -11, 11, 28, 34, mat=C, under=None)
-    blk(m, -49, -42, -22, 22, 30, 34, C)                               # bridge wings
-    wing = rect(m, -49, -42, -22, 22)
-    bevel_top(m, wing, 34, C2)
-    m.paint_top(wing & (np.abs(y) > 11), G)
-    m.paint_top(wing & (np.abs(y) > 11) & H.grid_mod(m, "y", 3), G2)
+    pebble(m, (-49, 0, 14), 11, 11, 16, 8.5, C, p=2.4)
+    pebble(m, (-50, 0, 21), 8, 8, 13, 7.5, C, p=2.4)
+    pebble(m, (-49, 0, 27), 7, 7, 11, 7, C, p=2.3)
+    pebble(m, (-45.5, 0, 32), 3.5, 3.5, 22, 2.2, C, p=2.2)             # bridge wings
     roof = rect(m, -56, -46, -11, 11)
     K.raise_top(m, roof & ~H.ring(roof), G)
     m.paint_top(roof & ~H.ring(roof) & H.grid_mod(m, "x", 2), G2)
@@ -663,7 +672,7 @@ def leviathan():
     m.anchor("seat", -44, 0)
     # heat-exchanger stacks behind the tower
     for s in (1, -1):
-        blk(m, -64, -60, *sym(s, 4, 12), 14, 30, G)
+        pebble(m, (-62, 8 * s, 14), 2.5, 2.5, 4, 16, G, p=2.2)
         m.paint_top(rect(m, -64, -60, *sym(s, 4, 12)), "dark")
         m.paint_top(rect(m, -64, -60, *sym(s, 4, 12)) & H.grid_mod(m, "y", 2), "radiator")
         A.walls2(m, -64, -60, lambda xx, z, cur: C if z in (27, 28) else None, only=(G,), sides=(s,))
@@ -675,7 +684,7 @@ def leviathan():
         for (dx0, dx1) in ((-24, -6), (12, 30)):
             A.cargo_door(m, dx0, dx1, 4, 12, s, lamp=False)
     # --- engine block: six bells, aft turrets --------------------------------
-    A.slab(m, -76, -62, -27, 27, 3, 22, mat=G)
+    pebble(m, (-69, 0, 12.5), 7.5, 7, 27, 10, G, p=2.6)
     for s in (1, -1):
         A.plate(m, -73, -65, *sym(s, 15, 25), C, ribs=2)
         A.hazard_rect(m, -76, -74, *sym(s, 1, 14))

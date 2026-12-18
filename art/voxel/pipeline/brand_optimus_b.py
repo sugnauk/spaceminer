@@ -215,8 +215,9 @@ def bastion():
     # Heights: keel 3, deck 10, curtain parapet 12, bastions 13 (+turrets
     # 18), citadel 15 / 20, bridge 24, masts 30. Augers centred z 5.
     hull = [(-52, -22), (36, -22), (44, -14), (44, 14), (36, 22), (-52, 22)]
-    m.polygon([(-54, -23), (37, -23), (46, -14), (46, 14), (37, 23), (-54, 23)], 0, 2.9, "opt_iron")
-    m.polygon(hull, 1, 9.9, "opt_yellow")
+    # v0.87: rounded keel and hull (pebbles) instead of a slab
+    pebble(m, (-4, 0, 1.5), 50, 50, 23, 2, "opt_iron", p=2.8)
+    pebble(m, (-4, 0, 5), 48, 48, 22, 5.5, "opt_yellow", p=2.8)
     x, y = m.xy()
     ay = np.abs(y)
     deck = C.poly2d(m, [(-49, -19), (34, -19), (41, -12), (41, 12), (34, 19), (-49, 19)])
@@ -326,7 +327,7 @@ def bastion():
     for yy in (-0.5, 0.5):
         K.v(m, 47.5, yy, 10, "lamp_amber")
     # --- engines ---------------------------------------------------------------------
-    O.slab(m, -56, -48, -22, 22, 0, 14)
+    pebble(m, (-52, 0, 7), 4.5, 4.5, 22, 7, "opt_yellow", p=2.6)
     for s in (1, -1):
         O.chev_band(m, -55, -49, *sym(s, 15, 21))
     O.skin(m, -56, -48, 14, lit=10, iron=(2,), seams=3, seed=26)
@@ -351,10 +352,11 @@ def worldbreaker():
     L1 = [(-66, -34), (36, -34), (44, -28), (44, 28), (36, 34), (-66, 34)]
     L2 = [(-60, -24), (24, -24), (32, -18), (32, 18), (24, 24), (-60, 24)]
     L3 = [(-52, -13), (8, -13), (14, -8), (14, 8), (8, 13), (-52, 13)]
-    m.polygon([(-68, -35), (38, -35), (46, -28), (46, 28), (38, 35), (-68, 35)], 0, 3.9, "opt_iron")
-    m.polygon(L1, 1, 15.9, "opt_yellow")
-    m.polygon(L2, 16, 25.9, "opt_yellow")
-    m.polygon(L3, 26, 33.9, "opt_iron")
+    # v0.87: stepped decks rebuilt as rounded pebble tiers instead of slabs
+    pebble(m, (-11, 0, 2), 57, 57, 35, 3, "opt_iron", p=2.8)
+    pebble(m, (-11, 0, 8), 55, 55, 34, 8.5, "opt_yellow", p=2.8)
+    pebble(m, (-14, 0, 16), 46, 46, 24, 10.5, "opt_yellow", p=2.6)
+    pebble(m, (-19, 0, 26), 33, 33, 13, 8.5, "opt_iron", p=2.4)
     x, y = m.xy()
     ay = np.abs(y)
     h = m.heights()
@@ -393,7 +395,7 @@ def worldbreaker():
         O.hopper(m, -22, -10, *sym(s, 14, 23), 26, 31, seed=46 + s)
         O.hopper(m, -9, 0, *sym(s, 14, 23), 26, 30, seed=48 + s)
     # --- bridge tower ---------------------------------------------------------------
-    O.slab(m, 0, 22, -10, 10, 26, 34, under=None)
+    pebble(m, (11, 0, 26), 11, 11, 10, 8.5, "opt_yellow", p=2.4)
     O.skin(m, 0, 22, 34, lit=31, lit2=28, iron=(27,), seams=4, seed=34, step=2)
     O.bridge(m, 4, 24, -8, 8, 34, 38, glass_len=4, seed=7)
     H.mast(m, 8.5, 5.0, 38, 5, bars=((2, 2), (4, 1)), mat="steel")
@@ -401,7 +403,7 @@ def worldbreaker():
     m.paint_top(rect(m, 14, 19, 5, 8) & (m.heights() == 38), "orange")
     m.paint_top(rect(m, 14, 19, -8, -5) & (m.heights() == 38), "orange")
     # --- ore intake: conveyor trench from the drum ------------------------------
-    O.slab(m, 32, 46, -20, 20, 0, 18, mat="opt_iron", trim="opt_iron2", under=None, bolts="steel2")
+    pebble(m, (39, 0, 8.5), 8, 8, 20, 9.5, "opt_iron", p=2.8)
     K.chevrons(m, 33, -19, 45, 19, period=2, a="hazard", b="hazard_k")
     O.conveyor(m, 22, 46, 0, w=4.0)
     O.conveyor(m, 26, 46, 12, w=2.5)
@@ -443,7 +445,7 @@ def worldbreaker():
     m.fill(hood & (rad > 15.3) & (ang < 2.15), "hazard_k")
     m.fill(hood & (rad > 15.3) & (ang < 2.15) & (np.mod(np.floor(yg), 4) < 2), "hazard")
     # --- engine wall ------------------------------------------------------------------
-    O.slab(m, -72, -60, -35, 35, 0, 34)
+    pebble(m, (-66, 0, 17), 6.5, 6.5, 35, 17, "opt_yellow", p=2.6)
     for s in (1, -1):
         O.chev_band(m, -71, -61, *sym(s, 27, 34))
         O.fins(m, -71, -61, *sym(s, 6, 25), 34, 38, seed=50 + s)
