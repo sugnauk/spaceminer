@@ -417,8 +417,8 @@ def lodestar():
     RI, RO = 26, 33
     # --- body ---------------------------------------------------------------
     blk(m, -64, 6, -10, 10, 3, 6, "gunmetal")
-    body = T5.poly2d(m, [(-64, -16), (-2, -16), (8, -11), (8, 11), (-2, 16), (-64, 16)])
-    T5.layers(m, body, 5, 20, G)
+    # v0.87: rounded masses (pebbles) instead of boxes
+    body = pebble(m, (-28, 0, 10), 36, 37, 16, 10.5, G, p=2.6).any(axis=2)
     bevel_top(m, body, 20, G2)
     x, y = m.xy()
     # --- giant tractor ring on yoke arms ----------------------------------
@@ -483,8 +483,7 @@ def lodestar():
     m.paint_top(rect(m, -16, 4, -3, 3) & H.grid_mod(m, "x", 2), "dark")
     m.paint_top(rect(m, -16, 4, -2, 2) & H.grid_mod(m, "x", 4), "ore_grey")
     # --- bridge: cream block over the bow, glass toward the ring ---------
-    br = T5.poly2d(m, [(-12, -9), (-2, -9), (4, -6), (4, 6), (-2, 9), (-12, 9)])
-    T5.layers(m, br, 20, 28, C)
+    br = pebble(m, (-4, 0, 20), 8.5, 8, 9, 8.5, C, p=2.3).any(axis=2)
     bevel_top(m, br, 28, C2)
     K.cut_above(m, br & (x > 0), 25)
     A.windscreen(m, -4, 0, -6, 6, 28, mullions=4, seed=8, frame=G2)
@@ -500,7 +499,7 @@ def lodestar():
     m.anchor("seat", -1, 0)
     # --- ore hold (small): open hopper, lids folded out ---------------------
     hold = rect(m, -42, -18, -11, 11)
-    A.slab(m, -44, -16, -13, 13, 19, 22, mat="gunmetal", trim="steel2", under=None)
+    pebble(m, (-30, 0, 19), 14, 14, 13, 3.5, "gunmetal", p=2.6)
     K.cut_above(m, hold, 18)
     m.paint_top(hold, "dark")
     rng = np.random.default_rng(5)
@@ -523,7 +522,7 @@ def lodestar():
         m.paint_top(rect(m, -42, -18, *sym(s, 11, 12)) & H.grid_mod(m, "x", 2), "tractor_dim")
     # --- processing sponsons ----------------------------------------------
     for s in (1, -1):
-        A.slab(m, -56, -20, *sym(s, 15, 25), 4, 14, mat=G)
+        pebble(m, (-38, 20 * s, 9), 18, 18, 5, 5.5, G, p=2.4)
         A.skin(m, -56, -20, 4, 13, seams=6, band=12, lit=9, lit_step=4, sides=(s,), only=(G,))
         K.vent(m, -54, *sym(s, 17, 23)[:1], -46, sym(s, 17, 23)[1], axis="x")
         A.plate(m, -44, -34, *sym(s, 17, 23), C, ribs=2)
@@ -537,7 +536,7 @@ def lodestar():
     A.hatch_door(m, -12, -6, 6, 16, 1)
     m.anchor("door", -9, 16.5)
     # --- engine block -----------------------------------------------------
-    A.slab(m, -68, -56, -19, 19, 3, 22, mat=G)
+    pebble(m, (-62, 0, 12.5), 6, 6, 19, 9.5, G, p=2.6)
     for s in (1, -1):
         A.plate(m, -66, -58, *sym(s, 9, 17), C, ribs=2)
         A.hazard_rect(m, -68, -66, *sym(s, 1, 8))
