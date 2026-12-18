@@ -52,7 +52,7 @@ tools/test.sh all --timings          # full suite with per-suite times
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
 - Every suite starts from fixed seeds (`fresh()` in `tests.gd` seeds the global RNG and `g.ground.rng`), so results repeat run to run. Seed any new module-level RNG there too.
 - Slow suites: `galaxy.test_benchmark` (~60 s, builds a 300-system galaxy and 20 full belts). `test_stress` and `test_benchmark` time the best of three samples so a stalled CI runner does not fail them; do the same for any new timing check.
-- Probes (not checks): `--balance`, `--loops`, `--measure`. Perf: `--profile out.json --perf-run|--perf-exchange|--perf-scenes` (see `godot/README.md`).
+- Probes (not checks): `--balance`, `--loops`, `--measure`, `--mission-bot` (`tests/mission_bot.gd`: plays board missions, ladder rungs and plain mining through the real sim with each tier's ship; `--mb-kinds`, `--mb-tiers`, `--mb-fuel`, `--mb-trace`, `--mb-board` prints the Contracts app). Perf: `--profile out.json --perf-run|--perf-exchange|--perf-scenes` (see `godot/README.md`).
 - CI (`.github/workflows/godot.yml`): validate `content.json`, import, compile every script, full suite with `--timings`, export Windows/Linux/Web.
 
 ## Conventions

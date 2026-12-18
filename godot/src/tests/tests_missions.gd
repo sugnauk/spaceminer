@@ -940,7 +940,7 @@ func test_playtest_fixes():
 		ok(int(J.target(e).planet) == far, "with the hold empty the marker goes back for another prize rock")
 		g.S.contracts.active.erase(e)
 	# prize rocks are worth the name even before rare ores are known
-	var pz := J.prize_ore(int(g.S.current), 0)
+	var pz: int = J.prize_ore(int(g.S.current), 0)
 	ok(g.db.rarity(pz) >= 1, "a prize rock is never plain stone or iron (%s)" % g.db.res(pz).name)
 	# board titles: first letter up, pay not repeated, "T8" kept whole
 	ok(g.contracts_app.title_case("escort a freighter to Fuel Stop T8 (7800 CR)") == "Escort a freighter to Fuel Stop T8", "board titles keep their words and drop the repeated pay")
@@ -950,14 +950,19 @@ func test_playtest_fixes():
 	if not spots.is_empty():
 		var c: Vector2 = spots[0]
 		var r: float = float(g.exchange.BODY_R)
+		# from your base straight across the exchange (the line the bot's
+		# Drone sweep took when it wedged in a dock)
 		var dirv := (c - Vector2.ZERO).normalized()
-		g.S.player = c - dirv * (r + 900.0)
+		g.S.player = Vector2.ZERO
 		g.S.velocity = Vector2.ZERO
+		g.S.fuel = g.fuel.cap()
+		g.input_dir = Vector2.ZERO
 		var dest: Vector2 = c + dirv * (r + 900.0)
 		g.set_waypoint(dest)
 		g.ship.autopilot = true
 		var reached := false
 		for k in range(20 * 90):
+			g.input_dir = Vector2.ZERO      # the keys, read fresh each frame in play
 			g.sim_step(0.05)
 			if g.S.player.distance_to(dest) < 120.0 or not g.ship.autopilot:
 				reached = g.S.player.distance_to(dest) < 200.0
