@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.89.0 (2026-12-18)
+
+- Mining contracts now pay on the same scale as other jobs at their tier, so Hard and Elite mining is worth taking.
+- Convoy escorts move faster and wait less, so an escort takes a few minutes instead of over ten.
+- Extraction ore can be handed in at the station exchange on the mission planet, not just at your base.
+- After a prize rock breaks, the leftover ore is marked so you can sweep it up, and the marker only sends you home once you carry enough.
+
 ## v0.88.2 (2026-12-18)
 
 - More rounded big ships: the Forge's radiator wings are leaf-shaped and its engine block rounded, the Lodestar's hull, bridge and engines are rounded, the Tender's drone spars and bridge tower are smoothed, and the Lifeline's med bay is rounder.
