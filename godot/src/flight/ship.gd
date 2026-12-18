@@ -182,6 +182,12 @@ func mass_now() -> float:
 const CRUISE_MULT := 5.0
 const CRUISE_SPOOL := 1.5
 const CRUISE_CLEAR := 320.0      # nothing solid this close (plus the look ahead)
+## v0.86: thrust outside cruise (manoeuvring, dogfights, escorts, mining)
+## burns 15% of what it did: a tank used to hold about a minute of full
+## thrust, so one fight or a convoy escort left you drifting and paying the
+## tug. Cruise burns as before (travel is what the tank is for); lightspeed
+## uses its own drive fuel (universe.gd).
+const MANOEUVRE_BURN := 0.15
 const CRUISE_AUTO_R := 2600.0    # autopilot legs longer than this cruise
 var cruise_spool := 0.0          # 0..CRUISE_SPOOL while the drive winds up
 var cruise_k := 0.0              # 0..1 how far into cruise the ship is
@@ -308,7 +314,7 @@ func fly(dir: Vector2, dt: float):
 	var used := thrust_dir.length()
 	if not dry and used > 0.0:
 		# cruise burns 1.5x per second at 5x the speed: far cheaper per distance
-		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 if boost else lerpf(1.0, 1.5, cruise_k)) * dt)
+		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 * MANOEUVRE_BURN if boost else lerpf(MANOEUVRE_BURN, 1.5, cruise_k)) * dt)
 	# flight-control border: an invisible limit around the station that the
 	# player ship cannot cross (vehicles can); it pushes back softly
 	var p: Vector2 = S.player + v * dt
@@ -459,7 +465,7 @@ func collide(p: Vector2, dt := 0.016) -> Vector2:
 func _ram(wi: int, s: Dictionary, into: float, mine: String):
 	var theirs: String = g.combat.SIZE.get(str(s.cls), "light")
 	var frac: float = g.damage.crash_frac(into, float(st.top)) * size_k(theirs, mine)
-	var amt: float = frac * g.combat.max_hp(str(s.fac), str(s.cls))
+	var amt: float = frac * g.combat.hp_cap(s)
 	if amt >= 0.5:
 		g.combat.player_damage(wi, s, amt)
 
@@ -588,7 +594,7 @@ func fuel_to_home() -> float:
 	var slow := minf(d, CRUISE_AUTO_R)
 	var fast := maxf(0.0, d - CRUISE_AUTO_R)
 	var per := float(st.burn) / maxf(1.0, float(st.top))
-	return (slow + fast * 1.5 / CRUISE_MULT) * per * 1.25 + 2.0
+	return (slow * MANOEUVRE_BURN + fast * 1.5 / CRUISE_MULT) * per * 1.25 + 2.0
 
 func brownout_factor() -> float:
 	return brownout

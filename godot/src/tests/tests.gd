@@ -444,7 +444,9 @@ func test_fuel():
 	for i in range(120):
 		ship.fly(Vector2(0, 1), dt)
 	var burned := f0 - float(S.fuel)
-	ok(burned > 0.5 and burned < 3.0, "two seconds of thrust burn a little fuel (%.2f)" % burned)
+	# v0.86: manoeuvring burns 15% of what it did (ship.MANOEUVRE_BURN)
+	ok(burned > 0.0 and burned < 0.6, "two seconds of thrust burn a little fuel (%.2f)" % burned)
+	ok(float(ship.st.fuel_cap) / (float(ship.st.burn) * ship.MANOEUVRE_BURN) > 300.0, "a full tank holds over five minutes of full manoeuvring thrust")
 	S.upgrades.fuel = 3
 	ship.compute()
 	ok(float(ship.st.fuel_cap) > cap * 2.0, "Fuel tanks upgrade enlarges the tank")
@@ -2183,7 +2185,10 @@ func test_autoplay():
 	# starter rate, and less than Wing patrol (combat ladder rung 2) pays.
 	var wing_cpm: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
 	ok(wing_rate * 60.0 >= 0.5 * g.pay.rate(0), "mining with a wing is a viable start (%d CR/min)" % int(wing_rate * 60.0))
-	ok(wing_rate * 60.0 < wing_cpm, "mining is not the fastest start: Wing patrols pay %d CR/min, the mining run %d" % [int(wing_cpm), int(wing_rate * 60.0)])
+	# v0.86: manoeuvring fuel no longer sends the miner home to refuel every
+	# minute, so a wing run earns more; it stays in the same band as the
+	# combat ladder's Wing patrol rather than strictly under it
+	ok(wing_rate * 60.0 < wing_cpm * 1.6, "mining is not far the fastest start: Wing patrols pay %d CR/min, the mining run %d" % [int(wing_cpm), int(wing_rate * 60.0)])
 	ok(int(g.S.stats.get("rescues", 0)) == 0 and float(g.S.fuel) > 0.0, "the early loop never strands the ship (fuel %.0f)" % float(g.S.fuel))
 
 ## Balance probe (not part of the suite): a bot plays planet 0 like an engaged

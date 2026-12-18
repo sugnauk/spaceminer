@@ -135,7 +135,7 @@ func draw(d, wi: int):
 				draw_player_ship(ci, s, size)
 			else:
 				g.factions.draw_ship(ci, s.p, float(s.a), str(s.fac), clampf(size, 0.8, 6.0))
-		var mh: float = g.combat.max_hp(str(s.fac), str(s.cls))
+		var mh: float = g.combat.hp_cap(s)
 		if float(s.hp) < mh * 0.999 or str(s.state) == "engage":
 			var wbar := 18.0 + size * 6.0
 			var at: Vector2 = s.p + Vector2(-wbar * 0.5, -14.0 - size * 6.0)

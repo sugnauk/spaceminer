@@ -50,12 +50,14 @@ func pump_rate() -> float:
 func stranded() -> bool:
 	return float(g.S.fuel) <= 0.0 and not at_station() and rescue.is_empty()
 
-## Rescue fee: a base that grows with the planet plus a fifth of your
-## credits. If you cannot pay, the tug comes anyway and you go into debt,
+## Rescue fee: a base that grows with the planet plus a twentieth of your
+## credits (capped). If you cannot pay, the tug comes anyway and you go into debt,
 ## which your mining and sales pay off (nothing can be bought meanwhile).
 func rescue_fee() -> int:
 	var base := 300.0 * pow(g.db.rank(int(g.S.current)) + 1.0, 1.3)
-	return int(round((base + maxf(0.0, float(g.S.credits)) * 0.2) * (1.0 + g.fmod("rescue_fee"))))
+	# v0.86: a twentieth of your credits, at most four times the base (it was
+	# a fifth of everything you had, uncapped)
+	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * (1.0 + g.fmod("rescue_fee"))))
 
 func in_debt() -> bool:
 	return float(g.S.credits) < 0.0

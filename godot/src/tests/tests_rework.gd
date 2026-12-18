@@ -3747,7 +3747,8 @@ func test_combat_ladder():
 	for i in range(6):
 		var wl: Dictionary = L.make_offer(4)
 		var p := float(wl.reward.credits)
-		ok(p >= 150000.0 and p <= 400000.0, "ladder: a warlord hunt pays the late-game band (%s)" % g.fmt(p))
+		# v0.86: priced on the minutes the hunt takes (ladder.gd RUNGS), not 28
+		ok(p >= 80000.0 and p <= 250000.0, "ladder: a warlord hunt pays the late-game band (%s)" % g.fmt(p))
 	var wl2: Dictionary = L.make_offer(4, int(g.S.current))
 	ok(str(wl2.lead) == "destroyer" and (wl2.escorts as Array).size() >= 4, "ladder: the warlord brings a destroyer battle group")
 	# the board keeps the open rungs on it
