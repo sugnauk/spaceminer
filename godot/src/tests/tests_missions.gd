@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -889,3 +889,81 @@ func test_tiers_more():
 		if int(e.get("tier", -1)) >= 0:
 			keys[str(e.key).get_slice(":", 0)] = true
 	ok(keys.has("plot") and keys.has("job"), "the Contracts app shows tiers on mining contracts and ladder rungs (%s)" % ", ".join(keys.keys()))
+
+
+## Fixes from the mission playtest bot (tests/mission_bot.gd).
+func test_playtest_fixes():
+	_space_setup()
+	var J = g.jobs
+	# a combat-ladder group whose last raiders are disabled (they drift; your
+	# guns won't target them) finishes the job instead of waiting forever
+	var o: Dictionary = g.ladder.make_offer(1, 0)
+	g.S.contracts.active.append(o)
+	J.step(0, g.S.player, 0.1)
+	var grp: Array = J.group(o)
+	ok(grp.size() == 2, "the wing patrol is out (%d)" % grp.size())
+	g.combat.destroy(0, grp[0])
+	grp[1].hp = 1.0
+	g.combat.disable(grp[1])
+	var cr := float(g.S.credits)
+	J.step(0, g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(o) and float(g.S.credits) > cr, "a ladder job ends when its last raider is disabled")
+	g.S.worlds[0].warships = []
+	# a claim-jumper bounty pays when the target is disabled
+	var b := _mk("jumpers", 0, false)
+	b.planet = 0
+	g.economy.accept(int(b.id))
+	J.step(0, g.S.player, 0.1)
+	var tgt: Dictionary = J.target_ship(b)
+	ok(not tgt.is_empty(), "the claim-jumper is out")
+	if not tgt.is_empty():
+		g.combat.disable(tgt)
+	J.step(0, g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(b), "a disabled claim-jumper pays the bounty")
+	g.S.worlds[0].warships = []
+	# extraction on a planet without a hub: home is your base, and once the
+	# hold is empty the marker goes back to the site for a new prize rock
+	var far := -1
+	for wi in range(1, g.S.worlds.size()):
+		if g.progress.planet_open(wi) and not g.base.has_hub(wi):
+			far = wi
+			break
+	if far >= 0:
+		var e := _mk("extract", 0, false)
+		e.planet = far
+		e.rock_id = 4242
+		g.S.contracts.active.append(e)
+		g.S.cargo[int(e.res)] = 5
+		var tg: Dictionary = J.target(e)
+		ok(int(tg.planet) == g.base.base_wi() and str(tg.label).begins_with("BRING"), "extraction ore goes home to your base (%s)" % str(tg.label))
+		g.S.cargo[int(e.res)] = 0
+		ok(int(J.target(e).planet) == far, "with the hold empty the marker goes back for another prize rock")
+		g.S.contracts.active.erase(e)
+	# prize rocks are worth the name even before rare ores are known
+	var pz := J.prize_ore(int(g.S.current), 0)
+	ok(g.db.rarity(pz) >= 1, "a prize rock is never plain stone or iron (%s)" % g.db.res(pz).name)
+	# board titles: first letter up, pay not repeated, "T8" kept whole
+	ok(g.contracts_app.title_case("escort a freighter to Fuel Stop T8 (7800 CR)") == "Escort a freighter to Fuel Stop T8", "board titles keep their words and drop the repeated pay")
+	ok(g.contracts_app.title_case("escape pod with 1 aboard off Null (3650 CR, 5475 with a med bay)") == "Escape pod with 1 aboard off Null", "rescue titles read as sentences")
+	# the autopilot flies round the exchange instead of wedging in its docks
+	var spots: Array = g.exchange.spots(0)
+	if not spots.is_empty():
+		var c: Vector2 = spots[0]
+		var r: float = float(g.exchange.BODY_R)
+		var dirv := (c - Vector2.ZERO).normalized()
+		g.S.player = c - dirv * (r + 900.0)
+		g.S.velocity = Vector2.ZERO
+		var dest: Vector2 = c + dirv * (r + 900.0)
+		g.set_waypoint(dest)
+		g.ship.autopilot = true
+		var reached := false
+		for k in range(20 * 90):
+			g.sim_step(0.05)
+			if g.S.player.distance_to(dest) < 120.0 or not g.ship.autopilot:
+				reached = g.S.player.distance_to(dest) < 200.0
+				break
+		ok(reached, "the autopilot gets past the exchange to a waypoint behind it (%d m short)" % int(g.S.player.distance_to(dest)))
+		g.ship.autopilot = false
+		g.waypoint = null
+	# a new game's missile rack fits the starter ship
+	ok(int(g.pilot.store_default().missiles) <= g.pilot.missiles_max(), "a new game's missile count fits the starter's rack")

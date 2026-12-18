@@ -106,6 +106,10 @@ func run():
 		preload("res://src/tests/loop_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
+	if "--mission-bot" in OS.get_cmdline_user_args():
+		preload("res://src/tests/mission_bot.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--measure" in OS.get_cmdline_user_args():
 		fresh()
 		measure_clear()

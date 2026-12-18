@@ -152,7 +152,7 @@ func _merc(out: Array):
 		var kind := str(j.get("kind", ""))
 		var col := _cat_col("backroom" if kind == "heist" else "combat")
 		var key := "merc:%d" % int(j.id)
-		var title: String = mc.describe(j).capitalize()
+		var title: String = g.contracts_app.title_case(mc.describe(j))
 		var p = null
 		var label := kind.to_upper()
 		match kind:
@@ -188,9 +188,9 @@ func _rescue(out: Array):
 			# aboard: any station takes them, so point at this system's
 			var cur := int(g.S.current)
 			var si: int = g.db.system_of(cur)
-			out.append(_t(key, rl.describe(r).capitalize(), _cat_col("salvage"), g.universe.station_planet(si), Vector2.ZERO, "DROP OFF SURVIVORS", "station"))
+			out.append(_t(key, g.contracts_app.title_case(rl.describe(r)), _cat_col("salvage"), g.universe.station_planet(si), Vector2.ZERO, "DROP OFF SURVIVORS", "station"))
 		else:
-			out.append(_t(key, rl.describe(r).capitalize(), _cat_col("salvage"), int(r.wi), r.p, "RESCUE"))
+			out.append(_t(key, g.contracts_app.title_case(rl.describe(r)), _cat_col("salvage"), int(r.wi), r.p, "RESCUE"))
 
 # ------------------------------------------------------------- tracking
 

@@ -82,7 +82,7 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"sh_f": -1.0, "sh_r": -1.0, "pips": {"wep": 2, "shd": 2, "eng": 2}, "missiles": 4, "flares": 6,
+	return {"sh_f": -1.0, "sh_r": -1.0, "pips": {"wep": 2, "shd": 2, "eng": 2}, "missiles": 2, "flares": 6,
 		"sub": {"engines": 1.0, "weapons": 1.0, "shields": 1.0, "power": 1.0}, "calm": 99.0,
 		"med_wi": 0, "deaths": 0, "heat": 0.0, "kills": 0, "sites_cleared": 0, "claim_fee": 0.0}
 
@@ -358,6 +358,11 @@ func expedite() -> bool:
 
 func missiles_max() -> int:
 	return 2 + int(hull_mass() / 12.0)
+
+## A smaller ship's rack holds fewer: a new game showed "Missiles 4/2".
+func clamp_rack():
+	var s := st()
+	s.missiles = mini(int(s.missiles), missiles_max())
 
 func flares_max() -> int:
 	return 6

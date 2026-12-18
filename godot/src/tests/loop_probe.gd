@@ -215,7 +215,8 @@ func loop_exploration():
 			found += 1
 	var surveyed := 0
 	for si in range(g.db.systems.size()):
-		if surveyed < 2 and g.galaxy.survey_lock(si) == "" and g.galaxy.survey(si):
+		# probe surveys were retired; the exploration round is discoveries now
+		if surveyed < 2 and g.galaxy.has_method("survey_lock") and g.galaxy.call("survey_lock", si) == "" and g.galaxy.call("survey", si):
 			surveyed += 1
 	for k in range(600):
 		g.galaxy.step_probes(1.0)

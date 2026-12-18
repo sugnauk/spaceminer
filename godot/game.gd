@@ -1299,7 +1299,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		ship.cruise_auto = d > (1300.0 if ship.cruising() else ship.CRUISE_AUTO_R)
 		# very long legs to a waypoint hop at lightspeed (lightspeed.gd)
 		lightspeed.autopilot(dest, d)
-		input_dir = ship.avoid(S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0)) if d > 20.0 else Vector2.ZERO
+		input_dir = ship.avoid(S.player.direction_to(dest) * clampf(d / 120.0, 0.0, 1.0), dest) if d > 20.0 else Vector2.ZERO
+		ship.step_unstick(dt, input_dir)
 		if d <= 20.0:
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:

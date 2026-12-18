@@ -216,7 +216,7 @@ func make_contract() -> Dictionary:
 			var comp := [32, 34, 36, 33, 37, 38]
 			var item := int(comp[mini(comp.size() - 1, top / 3)])
 			reward.items = {str(item): 4 + top}
-			o.text = "Build a " + b.name + " at " + g.db.planets[pi].name
+			o.text = "Build %s %s at %s" % ["an" if str(b.name).left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a", b.name, g.db.planets[pi].name]
 	g.jobs.maybe_blueprint(o, reward)
 	o.reward = reward
 	return o

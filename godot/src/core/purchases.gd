@@ -265,6 +265,8 @@ func select_hull(i: int) -> bool:
 		return false
 	if g.get("flagship") != null and g.flagship.carrier_of(i) >= 0:
 		g.flagship.unstow(g.flagship.carrier_of(i), i)     # out of its capital's hangar
+	if g.get("pilot") != null:
+		g.pilot.clamp_rack()
 	g.rebuild_companions()
 	return true
 

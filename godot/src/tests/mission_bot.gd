@@ -1,0 +1,350 @@
+extends RefCounted
+## Mission playtest bot (dev): plays space board missions and combat ladder
+## rungs the way a player would, through the real simulation (sim_step with
+## thrust, the trigger and the autopilot), instead of the suite's shortcuts.
+## Each run starts fresh, flies the ship its tier expects (tiers.gd), takes
+## one mission, travels there and then flies, mines and fights until the
+## mission ends or a time limit passes. It prints one line per run: outcome,
+## minutes, deaths, lowest hull, pay and pay per minute.
+## Run: godot --headless --path godot -- --smoke --mission-bot [--mb-kinds extract,convoy] [--mb-tiers 0,1] [--mb-reps 2]
+
+var g
+var t
+var deaths := 0
+var min_hull := 1.0
+var log_lines: Array = []
+var trace := "--mb-trace" in OS.get_cmdline_user_args()
+var free_fuel := "--mb-fuel" in OS.get_cmdline_user_args()   # refill the tank (to test the missions apart from fuel)
+var dry_t := 0.0
+
+## Ship each tier expects (tiers.gd SHIP_TEXT): starter, bought small,
+## medium, large, large/proven.
+const HULL_KEYS := ["prospector", "kestrel", "lancer", "harrow", "paragon"]
+const LIMIT := [480.0, 540.0, 600.0, 720.0, 840.0]   # seconds before a run counts as stuck
+const DT := 1.0 / 20.0
+
+func _init(game, tests):
+	g = game
+	t = tests
+
+func _arg(name: String, def: String) -> String:
+	var a := OS.get_cmdline_user_args()
+	for i in range(a.size() - 1):
+		if a[i] == name:
+			return a[i + 1]
+	return def
+
+func run():
+	if "--mb-board" in OS.get_cmdline_user_args():
+		board()
+		return
+	var kinds: PackedStringArray = _arg("--mb-kinds", "ladder,extract,jumpers,salvage,prospect,convoy,blockade").split(",")
+	var tiers: Array = Array(_arg("--mb-tiers", "0,1,2,3,4").split(",")).map(func(x): return int(x))
+	var reps := int(_arg("--mb-reps", "1"))
+	g.bus.ship_destroyed.connect(_on_destroyed)
+	print("== mission bot")
+	print("  %-9s %-9s %-10s %-8s %5s %6s %5s %8s %7s  %s" % ["kind", "tier", "hull", "result", "min", "deaths", "hull", "pay", "cr/min", "notes"])
+	for kind in kinds:
+		for tier in tiers:
+			for rep in range(reps):
+				seed(1000 + rep * 77 + tier * 13 + hash(kind) % 1000)
+				var r: Dictionary = play(kind, tier)
+				var pm: float = float(r.pay) / maxf(0.5, float(r.mins))
+				print("  %-9s %-9s %-10s %-8s %5.1f %6d %4d%% %8s %7s  %s" % [kind, g.jobs.TIER_NAMES[tier], r.hull, r.result, r.mins, r.deaths, int(r.min_hull * 100), g.fmt(r.pay), g.fmt(pm), r.notes])
+
+func _on_destroyed(info: Dictionary):
+	if str(info.get("who", "")) == "player":
+		deaths += 1
+
+func _hull(key: String) -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).get("key", "")) == key or str(g.db.hull(i).name).to_lower() == key:
+			return i
+	return 0
+
+func setup(tier: int):
+	t.fresh()
+	g.smoke = true
+	g.S.credits = 5.0e6
+	g.S.unlocked = maxi(int(g.S.unlocked), 3)
+	for f in g.db.data.FACTIONS:
+		g.S.rep[str(f.key)] = 900.0
+	var keys: PackedStringArray = _arg("--mb-hulls", ",".join(HULL_KEYS)).split(",")
+	var h := _hull(keys[tier])
+	if not g.S.hull_owned.has(h):
+		g.S.hull_owned.append(h)
+	g.S.hull_id = h
+	g.ship.compute()
+	g.S.flag_hp = g.combat.flag_max()
+	g.S.fuel = g.fuel.cap()
+	g.S.contracts.offers.clear()
+	g.S.contracts.active.clear()
+	g.S.worlds[int(g.S.current)].warships = []
+	deaths = 0
+	min_hull = 1.0
+	dry_t = 0.0
+
+func make(kind: String, tier: int) -> Dictionary:
+	if kind == "ladder":
+		var rung := clampi(tier, 0, g.ladder.RUNGS.size() - 1)
+		return g.ladder.make_offer(rung)
+	for attempt in range(40):
+		var c: Dictionary = g.S.contracts
+		var o := {"id": int(c.get("next", 1)), "faction": str(g.db.data.FACTIONS[0].key), "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
+		c.next = int(o.id) + 1
+		var reward := {"credits": 0.0, "items": {}, "rep": 10.0}
+		if g.jobs.make(o, reward, 2):
+			o.reward = reward
+			return o
+	return {}
+
+func foes() -> Array:
+	var out: Array = []
+	for s in g.S.worlds[int(g.S.current)].get("warships", []):
+		if g.combat.foe_of_player(s):
+			out.append(s)
+	return out
+
+func nearest(list: Array, p: Vector2) -> Dictionary:
+	var best := {}
+	var bd := INF
+	for s in list:
+		var d: float = p.distance_to(s.p)
+		if d < bd:
+			bd = d
+			best = s
+	return best
+
+## Thrust toward a point, easing off as you arrive.
+func steer_to(p: Vector2, stop := 30.0) -> Vector2:
+	var to: Vector2 = p - g.S.player
+	var d := to.length()
+	if d < stop:
+		# brake
+		return -g.S.velocity.normalized() * clampf(g.S.velocity.length() / 80.0, 0.0, 1.0)
+	if d > 2500.0:
+		g.set_waypoint(p)
+		g.ship.autopilot = true
+		return Vector2.ZERO
+	g.ship.autopilot = false
+	var want: Vector2 = to.normalized() * clampf(d / 3.0, 60.0, 600.0)
+	var dv: Vector2 = want - g.S.velocity
+	return g.ship.avoid(dv.normalized() * clampf(dv.length() / 60.0, 0.0, 1.0))
+
+## Dogfight: hold about 230 out, circle and fire.
+func fight(s: Dictionary) -> Vector2:
+	var to: Vector2 = s.p - g.S.player
+	var d := to.length()
+	g.dogfight.face_at = s.p
+	var want: Vector2
+	if d > 280.0:
+		want = to.normalized() * clampf(d, 150.0, 500.0)
+	elif d < 160.0:
+		want = -to.normalized() * 200.0
+	else:
+		want = to.normalized().orthogonal() * 180.0
+	var dv: Vector2 = want - g.S.velocity
+	g.ship.autopilot = false
+	return dv.normalized() * clampf(dv.length() / 50.0, 0.0, 1.0)
+
+func play(kind: String, tier: int) -> Dictionary:
+	setup(tier)
+	if kind == "mine":
+		return mine(tier)
+	var o := make(kind, tier)
+	var res: Dictionary = {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "nooffer", "mins": 0.0, "deaths": 0, "min_hull": 1.0, "pay": 0.0, "notes": ""}
+	if o.is_empty():
+		return res
+	var notes: Array = []
+	if int(o.tier) != tier:
+		notes.append("tier fitted to %s" % g.jobs.TIER_NAMES[int(o.tier)])
+	var pay := float(o.reward.credits)
+	res.pay = pay
+	var wi := int(o.planet)
+	if wi != int(g.S.current):
+		var j: int = g.jobs.jumps(int(g.S.current), wi)
+		notes.append("%s, %d jump%s" % [g.db.planets[wi].name, j, "" if j == 1 else "s"])
+		if not g.progress.planet_open(wi):
+			g.progress.open_system(g.db.system_of(wi))
+			notes.append("uncharted system")
+		g.travel(wi)
+		g.S.fuel = g.fuel.cap()      # you'd top up at the station you arrive at
+		g.S.worlds[wi].warships = g.S.worlds[wi].get("warships", []).filter(func(s): return not g.combat.foe_of_player(s))
+	g.S.contracts.active.append(o)
+	g.jobs.on_accept(o)
+	var cr0 := float(g.S.credits)
+	var tt := 0.0
+	var stuck_why := ""
+	var limit: float = LIMIT[tier]
+	var spawned_at := -1.0
+	while tt < limit:
+		if not g.S.contracts.active.has(o):
+			break
+		var trig := false
+		var aim := false
+		var aim_at := Vector2.ZERO
+		var dir := Vector2.ZERO
+		g.dogfight.face_at = null
+		if g.combat.flag_down():
+			g.sim_step(DT)
+			tt += DT
+			continue
+		var tg: Dictionary = g.jobs.target(o)
+		if not tg.is_empty() and int(tg.planet) != int(g.S.current) and g.progress.planet_open(int(tg.planet)):
+			notes.append("flew to %s at %.1f min" % [g.db.planets[int(tg.planet)].name, tt / 60.0])
+			g.travel(int(tg.planet))
+			g.S.fuel = g.fuel.cap()
+			continue
+		var fs := foes()
+		var near := nearest(fs, g.S.player)
+		var near_d: float = INF if near.is_empty() else g.S.player.distance_to(near.p)
+		match kind:
+			"blockade":
+				# run straight in, fight only what gets in the way
+				dir = steer_to(o.site, 60.0)
+				if g.S.player.distance_to(o.site) < g.jobs.DOCK_R * 1.2:
+					dir = -g.S.velocity.normalized() * clampf(g.S.velocity.length() / 40.0, 0.0, 1.0)
+				trig = near_d < 380.0
+			"convoy":
+				if near_d < 900.0:
+					dir = fight(near)
+					trig = near_d < 400.0
+				else:
+					dir = steer_to(tg.p + Vector2(0, 80) if not tg.is_empty() else o.site, 60.0)
+			"extract":
+				var cap := int(g.ship.st.cap)
+				var full: bool = g.total(g.S.cargo) >= cap
+				var have := int(g.S.cargo[int(o.res)])
+				var need := int(o.n) - int(o.get("got", 0))
+				var rock: Dictionary = g.jobs.prize_rock(o)
+				if near_d < 600.0 and not full:
+					dir = fight(near)
+					trig = near_d < 400.0
+				elif full or (have >= need) or (rock.is_empty() and have > 0 and g.rocks.nearest(wi, g.S.player, 500.0, Callable(), true).is_empty()):
+					# head home to deliver
+					dir = steer_to(tg.p if str(tg.get("label", "")).begins_with("BRING") else g.fleet.dropoff(g.world(), g.S.player).p, 20.0)
+				else:
+					var loose: Dictionary = g.rocks.nearest(wi, g.S.player, 500.0, Callable(), true)
+					if not loose.is_empty():
+						dir = steer_to(loose.p, 20.0)
+					elif not rock.is_empty():
+						var d: float = g.S.player.distance_to(rock.p)
+						dir = steer_to(rock.p, float(rock.size) + 90.0)
+						if d < float(g.ship.st.range) + float(rock.size):
+							trig = true
+							aim = true
+							aim_at = rock.p
+					elif not tg.is_empty():
+						dir = steer_to(tg.p, 40.0)
+			_:
+				# jumpers, ladder (combat), salvage, prospect
+				if near_d < 700.0:
+					dir = fight(near)
+					trig = near_d < 400.0
+				elif not tg.is_empty() and int(tg.planet) == int(g.S.current):
+					dir = steer_to(tg.p, 30.0 if kind in ["salvage", "prospect"] else 200.0)
+		g.input_dir = dir
+		if dir != Vector2.ZERO:
+			g.S.facing = dir.angle() if g.dogfight.face_at == null else g.S.facing
+		g.sim_step(DT, trig, aim, aim_at)
+		tt += DT
+		if float(g.S.fuel) <= 0.0:
+			dry_t += DT
+			if free_fuel:
+				g.S.fuel = g.fuel.cap()
+		elif free_fuel and float(g.S.fuel) < g.fuel.cap() * 0.2:
+			g.S.fuel = g.fuel.cap()
+		if trace and fmod(tt, 15.0) < DT:
+			for s2 in fs:
+				print("      foe %s %s hp %d/%d d %d tgt %s dis %s fac %s" % [str(s2.id), str(s2.cls), int(s2.get("hp", 0)), int(s2.get("max", s2.get("hp_max", 0))), int(g.S.player.distance_to(s2.p)), str(g.pilot.targetable(s2)), str(s2.get("disabled", false)), str(s2.fac)])
+			for b in g.ship.bodies(int(g.S.current)):
+				if g.S.player.distance_to(b[0]) < float(b[1]) + 60.0:
+					print("    touching body at %s r %d" % [str(b[0]), int(b[1])])
+			for r in g.rocks.query(int(g.S.current), g.S.player, 80.0):
+				print("    rock near size %d at %s" % [int(r.size), str(r.p)])
+			print("    t=%3ds pos %s v %d tgt %s d %d ap %s wp %s foes %d near %d hull %d%% cruise %s fuel %s rescue %s in %s ring %s border %d bd %d" % [int(tt), str(g.S.player.round()), int(g.S.velocity.length()), str(tg.get("label", "")), int(g.S.player.distance_to(tg.get("p", g.S.player))), str(g.ship.autopilot), str(g.waypoint), fs.size(), int(near_d) if near_d < INF else -1, int(g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()) * 100), str(g.ship.cruising()), str(g.S.fuel), str(g.rescue_active()), str(g.input_dir), str(g.rocks.ring(int(g.S.current)).c), int(g.ship.border()), int(g.S.player.distance_to(g.ship.border_centre()))])
+		min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
+	g.input_dir = Vector2.ZERO
+	g.ship.autopilot = false
+	var done: bool = not g.S.contracts.active.has(o)
+	var failed: bool = done and g.mlog.count(g.jobs.log_key(o), "failed") > 0
+	res.result = ("failed" if failed else "done") if done else "timeout"
+	if not done:
+		var tg2: Dictionary = g.jobs.target(o)
+		notes.append("progress %d%%, %s" % [int(g.economy.progress_of(o) * 100), str(tg2.get("label", "?")) + " " + g.jobs.where_text(o)])
+		if kind == "extract":
+			notes.append("got %d/%d, cargo %d" % [int(o.get("got", 0)), int(o.n), int(g.S.cargo[int(o.res)])])
+	res.mins = tt / 60.0
+	res.deaths = deaths
+	res.min_hull = min_hull
+	res.pay = float(g.S.credits) - cr0 if done and not failed else pay
+	if dry_t > 0.0:
+		notes.append("OUT OF FUEL at %.1f min (%ds dry)" % [(tt - dry_t) / 60.0, int(dry_t)])
+	res.notes = "; ".join(notes)
+	return res
+
+## What the Contracts app shows a new player, and after a few ship buys.
+func board():
+	for stage in [["fresh", 0], ["bought small", 1], ["medium hull", 2], ["large hull", 3]]:
+		t.fresh()
+		g.smoke = true
+		if int(stage[1]) > 0:
+			var h := _hull(HULL_KEYS[int(stage[1])])
+			g.S.hull_owned.append(h)
+			g.S.hull_id = h
+			g.ship.compute()
+		for i in range(30):
+			g.sim_step(1.0)
+		var rows: Array = g.contracts_app.entries()
+		print("== board: %s (rank %d) %d entries" % [stage[0], g.pay.rank(), rows.size()])
+		for e in rows:
+			print("  %-9s %-8s %-60s %-10s %-34s %s" % [str(e.get("cat", "")), g.jobs.TIER_NAMES[int(e.get("tier", 0))] if e.has("tier") else "-", str(e.get("title", "")).left(60), str(e.get("reward", "")), str(e.get("sub", "")).left(34), ("LOCKED: " + str(e.lock)) if str(e.get("lock", "")) != "" else ""])
+
+
+## Plain mining for 8 minutes with the tier's ship at the home belt: what
+## the game's namesake loop pays (ore sold through the station, credits
+## earned per minute, fuel trips).
+func mine(tier: int) -> Dictionary:
+	var wi := int(g.S.current)
+	var cr0 := float(g.S.earned)
+	var ov0 := float(g.S.stats.get("ore_value", 0.0))
+	var tt := 0.0
+	var trips := 0
+	var was_full := false
+	while tt < 480.0:
+		var cap := int(g.ship.st.cap)
+		var full: bool = g.total(g.S.cargo) >= cap or float(g.S.fuel) < g.fuel.cap() * 0.25
+		var dir := Vector2.ZERO
+		var trig := false
+		var aim := false
+		var aim_at := Vector2.ZERO
+		var home: Dictionary = g.fleet.dropoff(g.world(), g.S.player)
+		if full:
+			was_full = true
+			dir = steer_to(home.p, 20.0)
+		else:
+			if was_full:
+				trips += 1
+				was_full = false
+			var loose: Dictionary = g.rocks.nearest(wi, g.S.player, 500.0, Callable(), true)
+			if not loose.is_empty():
+				dir = steer_to(loose.p, 15.0)
+			else:
+				var r: Dictionary = g.rocks.nearest(wi, g.S.player, 6000.0, func(x): return not x.has("layers"))
+				if not r.is_empty():
+					var d: float = g.S.player.distance_to(r.p)
+					dir = steer_to(r.p, float(r.size) + 70.0)
+					if d < float(g.ship.st.range) + float(r.size):
+						trig = true
+						aim = true
+						aim_at = r.p
+		g.input_dir = dir
+		if dir != Vector2.ZERO:
+			g.S.facing = dir.angle()
+		g.sim_step(DT, trig, aim, aim_at)
+		tt += DT
+		if float(g.S.fuel) <= 0.0:
+			dry_t += DT
+	var earned := float(g.S.earned) - cr0
+	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "mined", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull, "pay": earned,
+		"notes": "ore value %s (%s/min), hold %d, %s" % [g.fmt(float(g.S.stats.get("ore_value", 0.0)) - ov0), g.fmt((float(g.S.stats.get("ore_value", 0.0)) - ov0) / 8.0), int(g.ship.st.cap), ("dry %ds" % int(dry_t)) if dry_t > 0.0 else "never ran dry"]}
