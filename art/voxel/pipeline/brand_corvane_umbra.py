@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+from brand_optimus_a_kit import pebble  # noqa: E402
 import lived_in  # noqa: E402
 import kit_ships as K  # noqa: E402
 import kit_hulls as H  # noqa: E402
@@ -153,8 +154,7 @@ def tender():
     # --- flank drone cradle racks ------------------------------------------
     for s in (1, -1):
         # longeron spar carrying four cradles
-        blk(m, -42, 36, *sym(s, 14, 23), 1, 2, NAVY2)
-        blk(m, -42, 36, *sym(s, 14, 23), 2, 7, NAVY)
+        pebble(m, (-3, 18.5 * s, 4), 39, 39, 4.5, 3.5, NAVY, p=2.4)
         r = rect(m, -42, 36, *sym(s, 14, 23))
         m.paint_top(H.ring(r), GOLD2)
         m.paint_top(r & H.grid_mod(m, "x", 4) & ~H.ring(r), NAVY2)
@@ -190,13 +190,13 @@ def tender():
     t = B.turret_corv(m, 14, 0, 22, r=3.4, barrel=7)
     m.anchor("muzzle", *t)
     # --- command bridge tower ------------------------------------------------
-    H.armour(m, -26, 2, -10, 10, 22, 26, mat=NAVY, trim=GOLD2, under=None)
+    pebble(m, (-12, 0, 22), 14, 14, 10, 4.5, NAVY, p=2.4)
     B.walls_corv(m, -26, 2, 26, gold_row=24, lit_row=None, seams=3, only=(NAVY,))
     B.bridge_corv(m, -20, 4, -8, 8, 26, 31, glass_rows=1, seed=21)
-    H.armour(m, -18, -6, -5, 5, 31, 33, mat=NAVY2, trim=GOLD, under=None)
+    pebble(m, (-12, 0, 31), 6, 6, 5, 2.5, NAVY2, p=2.3)
     for s in (1, -1):
         # bridge wings: lookout stubs with glass ends
-        blk(m, -6, 2, *sym(s, 8, 12), 27, 30, NAVY)
+        pebble(m, (-2, 10 * s, 28.5), 4, 4, 2.5, 2, NAVY, p=2.3)
         m.paint_top(H.ring(rect(m, -6, 2, *sym(s, 8, 12))), GOLD2)
         H.walls(m, -6, 2, lambda xx, z: "glass" if z == 28 else None, only=(NAVY,), sides=(s,))
         K.paint(m, 1.5, 11.5 * s, "lamp_red" if s > 0 else "lamp_green")

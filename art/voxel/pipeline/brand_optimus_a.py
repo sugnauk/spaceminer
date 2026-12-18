@@ -257,6 +257,14 @@ def forge():
             strut(m, (sx_, 8 * s, 12), (sx_, 17 * s, 10), 1.6, I2)
         O.fin_bank(m, -34, -10, *sym(s, 15, 29), 4, 19, pitch=2, seed=1 + (s > 0))
         O.fin_bank(m, -8, 12, *sym(s, 15, 27), 4, 17, pitch=2, seed=3 + (s > 0))
+        # v0.87: round the radiator wings into leaf shapes, not boxes
+        for (a, b, yo, z0, z1) in ((-34, -10, 29, 4, 19), (-8, 12, 27, 4, 17)):
+            xg, yg, zg = m._grid()
+            yc = (15 + yo) / 2.0 * s
+            box = (xg > a) & (xg < b) & (np.abs(yg - yc) < (yo - 15) / 2.0 + 0.5) & (zg > z0) & (zg < z1 + 1)
+            d = (np.abs((xg - (a + b) / 2.0) / ((b - a) / 2.0)) ** 2.2 + np.abs((yg - yc) / ((yo - 15) / 2.0 + 1.5)) ** 2.2
+                 + np.abs((zg - z0) / (z1 - z0 + 0.5)) ** 2.2)
+            m.g[box & (d > 1.0)] = 0
         O.hazard_band(m, -10, -8, *sym(s, 15, 27))
         # copper heat pipes from the drum into the wing roots
         for px in (-22, 2):
@@ -271,8 +279,8 @@ def forge():
         m.cylinder((-20, 4 * s, 25), 1.3, 4, "z", "pipe")
         K.v(m, -20, 4 * s, 29, "ember")
     blk(m, 15, 27, -4, 4, 24, 28, I2)
-    O.slab(m, 15, 29, -5, 5, 27, 31, mat=I, trim=I2, under=None)
-    O.slab(m, 16, 28, -4, 4, 28, 32, under=None)
+    O.pebble(m, (22, 0, 27), 7.5, 7, 5.5, 4.5, I, p=2.4)
+    O.pebble(m, (22, 0, 28), 6.5, 6, 4.5, 4.5, Y, p=2.4)
     O.canopy(m, 22, 28, -3, 3, 32, step_x=26, seed=21, bars=3)
     O.lit_row(m, 16, 22, 30, seed=22, step=2)
     O.mast(m, 17.5, 2.5, 32, 1, lamp="lamp_amber", bars=())
@@ -293,13 +301,13 @@ def forge():
     m.anchor("muzzle", 51, 0)
     # --- twin side lances under the wings -----------------------------------
     for s in (1, -1):
-        blk(m, 12, 26, *sym(s, 8, 16), 2, 10, I)
+        O.pebble(m, (19, 12 * s, 6), 7.5, 7, 4.5, 4.5, I, p=2.4)
         O.plate(m, 14, 24, *sym(s, 9, 15), mat=Y)
         t = O.laser_head(m, 24, 40, 12 * s, 6, r=2.5, coil="copper")
         m.anchor("muzzle", t, 12 * s)
         O.piston(m, (14, 15.5 * s, 9), (28, 15.5 * s, 8), r=0.8)
     # --- engines ------------------------------------------------------------
-    O.slab(m, -50, -42, -14, 14, 1, 27, mat=Y, trim=Y2)
+    O.pebble(m, (-46, 0, 14), 4.5, 4.5, 14.5, 13.5, Y, p=2.6)
     O.hazard_band(m, -50, -47, -13, 13)
     O.grille(m, -46, -43, -11, 11)
     for s in (1, -1):
