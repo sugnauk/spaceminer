@@ -4193,7 +4193,9 @@ func test_reputation_v26():
 	box.free()
 	var CP = preload("res://src/stations/char_panels.gd")
 	var desk = CP.LawDesk.new(g, null)
-	ok(desk.box.get_child_count() > 3, "the Security office panel builds")
+	ok(desk.box.get_child_count() >= 1, "the Security office panel builds")
+	desk.pick_tab("standing")
+	ok(desk.box.get_child_count() > 3, "its Standing tab lists every faction")
 	desk.free()
 	ok(I_zone("law") >= 0, "the concourse has a Security office")
 	g.S.rep["gov"] = 0.0
@@ -6303,7 +6305,7 @@ func test_kiosk_v28():
 	ok(desk.head_title.text == "SECURITY OFFICE" and desk.head_icon != null, "the header carries the counter's icon and name")
 	ok(desk.frame.position.x > 0.0 and desk.frame.size.x <= maxf(K.DESK_MAX, vs.x * 0.72) and absf(desk.frame.position.x + desk.frame.size.x - (vs.x - 10.0)) < 1.0, "the kiosk sits on the right, the world stays visible on the left")
 	ok(desk.frame.size.y <= vs.y - 64.0, "and fits the screen's height (the list scrolls)")
-	ok(desk.box.get_child_count() > 3, "the Security office still lists your record and standing")
+	ok(desk.box.get_child_count() >= 1 and desk.kiosk_tabs().size() == 2, "the Security office shows your record, with standing on its second tab")
 	ok(_press(desk, "Leave counter"), "the footer's Leave counter closes the kiosk")
 	ok(desk.is_queued_for_deletion(), "and it goes")
 	desk.free()
@@ -6318,7 +6320,7 @@ func test_kiosk_v28():
 		enter.keycode = KEY_ENTER
 		enter.pressed = true
 		desk2._unhandled_input(enter)
-		ok(float(g.S.credits) <= cr0 and pb.text.begins_with("Pay everything"), "Enter presses the lit bar (pay your fines)")
+		ok(float(g.S.credits) <= cr0 and pb.text.begins_with("Pay "), "Enter presses the lit bar (pay your fines)")
 	desk2.free()
 	g.law.set_wanted(int(g.law.here()), 0)
 	# touch: the kiosk fills the right 60% with finger-sized bars

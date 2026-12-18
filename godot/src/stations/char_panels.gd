@@ -488,7 +488,18 @@ class Missions extends Base:
 ## Security office on the concourse (v0.26): pay fines and settle warrants
 ## below prison level, turn yourself in, and see where you stand with every
 ## faction (law.gd, reputation.gd).
+##
+## v0.90.2: reads like the station shops (city_shop.gd, shop_card.gd). Two
+## tabs browsed with Q / E: RECORD is a status plate (clean, fines owed or a
+## warrant for arrest, with your crime stat as pips), then one picture-style
+## row per system you owe in; the picked row gets a bill (stat sheet and the
+## shop's price strip) and the pay bar. STANDING lists every faction with its
+## rank, a progress bar to the next rank and this station's discount.
 class LawDesk extends Base:
+	const Card := preload("res://src/stations/shop_card.gd")
+	var tab := "record"
+	var sel := 0
+
 	func icon_name() -> String:
 		return "factions"
 
@@ -498,47 +509,209 @@ class LawDesk extends Base:
 	func accent() -> Color:
 		return Color("#3a8fd8")
 
+	func kiosk_tabs() -> Array:
+		return [["record", "RECORD"], ["standing", "STANDING"]]
+
+	func kiosk_tab() -> String:
+		return tab
+
+	func pick_tab(id: String):
+		tab = id
+		rebuild()
+
 	func rebuild():
 		clear()
 		var lw = g.law
-		var rp = g.reputation
 		var si: int = lw.here()
 		heading("SECURITY OFFICE", "%s · %s space" % [str(g.universe.station_name(si)), str(g.universe.security_name(si))])
-		if not lw.desk_here():
-			box.add_child(g.ui.wrap_lbl("The desk is empty. Outer Rim freeports keep no records and take no fines: pay them at a lawful station.", 8, g.ui.C_DIM, 300))
+		if tab == "standing":
+			_standing()
 		else:
-			var owed: Array = lw.owed_systems()
-			if owed.is_empty() and lw.max_wanted() < lw.PRISON_LEVEL:
-				box.add_child(g.ui.lbl("Your record is clean.", 8, g.ui.C_GOOD))
-			for s2 in owed:
-				var k := int(s2)
-				var parts: Array = []
-				if lw.fines(k) > 0.0:
-					parts.append("fines %s CR" % g.fmt(lw.fines(k)))
-				if lw.wanted(k) > 0 and lw.wanted(k) < lw.PRISON_LEVEL:
-					parts.append("warrant level %d: %s CR" % [lw.wanted(k), g.fmt(lw.settle_fee() * lw.wanted(k))])
-				box.add_child(g.ui.lbl("%s: %s" % [str(g.galaxy.sys(k).name), ", ".join(parts)], 8, g.ui.C_TEXT))
-			if not owed.is_empty():
-				var lk: String = lw.pay_lock()
-				action("Pay everything: %s CR" % g.fmt(lw.record_total()), func():
-					lw.pay_record()
-					rebuild(), lk != "", lk)
-		if lw.max_wanted() >= lw.PRISON_LEVEL:
-			box.add_child(HSeparator.new())
-			box.add_child(g.ui.lbl("WARRANT FOR ARREST · wanted %d" % lw.max_wanted(), 8, g.ui.C_BAD))
-			box.add_child(g.ui.wrap_lbl("Prison-level crimes can't be paid off. Turn yourself in for a sentence cut by a quarter, or keep running: hunters are on your trail.", 8, g.ui.C_DIM, 300))
+			_record()
+
+	## A wrapped line that fills the kiosk's width (narrow on touch).
+	func para(text: String, col: Color) -> Label:
+		var l: Label = g.ui.wrap_lbl(text, 8, col, 120.0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return l
+
+	## A tinted plate (the shop card's frame) holding a few controls.
+	func plate(col: Color, kids: Array) -> PanelContainer:
+		var pc := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(col.r, col.g, col.b, 0.12)
+		sb.border_color = Color(col.r, col.g, col.b, 0.7)
+		sb.border_width_left = 3
+		sb.set_content_margin_all(8)
+		sb.content_margin_left = 12
+		pc.add_theme_stylebox_override("panel", sb)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		for k in kids:
+			v.add_child(k)
+		pc.add_child(v)
+		return pc
+
+	## Crime stat as five pips, lit in the status colour.
+	func pips(n: int, col: Color) -> HBoxContainer:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 3)
+		h.add_child(Kiosk.caps(g, "CRIME STAT", g.ui.C_DIM))
+		for i in range(5):
+			var cr := ColorRect.new()
+			cr.custom_minimum_size = Vector2(14, 8)
+			cr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			cr.color = col if i < n else Color(Style.STEEL.r, Style.STEEL.g, Style.STEEL.b, 0.6)
+			h.add_child(cr)
+		return h
+
+	func _record():
+		var lw = g.law
+		if not lw.desk_here():
+			box.add_child(plate(g.ui.C_DIM, [Kiosk.caps(g, "DESK UNMANNED", Style.WHITE, 16),
+				para("Outer Rim freeports keep no records and take no fines: pay them at a lawful station.", g.ui.C_DIM)]))
+			return
+		var owed: Array = lw.owed_systems()
+		var wanted: int = lw.max_wanted()
+		var arrest: bool = wanted >= lw.PRISON_LEVEL
+		var col: Color = Style.BAD if arrest else (Style.GOLD if not owed.is_empty() else Style.GOOD)
+		var title := "WARRANT FOR ARREST" if arrest else ("FINES OWED" if not owed.is_empty() else "RECORD CLEAN")
+		var line := "Prison-level crimes can't be paid off. Turn yourself in for a sentence cut by a quarter, or keep running: hunters are on your trail." if arrest \
+			else ("Pay here to clear your record in every lawful system." if not owed.is_empty() else "Nothing on file. Keep it that way.")
+		box.add_child(plate(col, [Kiosk.caps(g, title, col, 16), para(line, g.ui.C_TEXT), pips(wanted, col)]))
+		if not owed.is_empty():
+			box.add_child(Kiosk.caps(g, "ON FILE", accent().lightened(0.35)))
+			sel = clampi(sel, 0, owed.size() - 1)
+			for i in range(owed.size()):
+				var idx := i
+				box.add_child(record_row(int(owed[i]), i == sel, func():
+					sel = idx
+					rebuild()))
+			_bill(int(owed[sel]), owed.size() > 1)
+		if arrest:
 			action("Turn yourself in", func():
 				if lw.surrender():
-					close(), lw.surrender_lock() != "", lw.surrender_lock(), false)
-		box.add_child(HSeparator.new())
-		box.add_child(g.ui.lbl("YOUR STANDING", 8, accent().lightened(0.4)))
+					close(), lw.surrender_lock() != "", lw.surrender_lock(), owed.is_empty())
+
+	## One system's record as a shop row: name over what's on file, the
+	## amount in gold on the right.
+	func record_row(si: int, selected: bool, cb: Callable) -> Button:
+		var lw = g.law
+		var tint := accent()
+		var b: Button = g.ui.btn("", cb, false, "", 8)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 10.0 if g.touch else 40.0
+		b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if selected else "line", tint))
+		b.add_theme_stylebox_override("hover", Kiosk.bar("sel", tint))
+		b.add_theme_stylebox_override("pressed", Kiosk.bar("sel", tint))
+		var h := HBoxContainer.new()
+		h.set_anchors_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 8
+		h.offset_right = -10
+		h.add_theme_constant_override("separation", 8)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := Style.icon_rect("alert", 2, Style.GOLD if lw.wanted(si) <= 0 else Style.BAD)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var nv := VBoxContainer.new()
+		nv.add_theme_constant_override("separation", 0)
+		nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nv.alignment = BoxContainer.ALIGNMENT_CENTER
+		var nm: Label = g.ui.lbl(str(g.galaxy.sys(si).name) + ("  (here)" if si == lw.here() else ""), 8, Style.WHITE)
+		nm.add_theme_font_override("font", g.ui.ui_bold)
+		nv.add_child(nm)
+		var parts: Array = []
+		if lw.fines(si) > 0.0:
+			parts.append("FINES")
+		if lw.wanted(si) > 0:
+			parts.append("WARRANT LV %d" % lw.wanted(si))
+		nv.add_child(Kiosk.caps(g, " · ".join(parts), tint.lightened(0.3)))
+		h.add_child(nv)
+		var pl: Label = g.ui.lbl(g.fmt(lw.record_cost(si)) + " CR", 8, Style.GOLD)
+		pl.add_theme_font_override("font", g.ui.ui_bold)
+		pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(pl)
+		for c in h.get_children() + nv.get_children():
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(h)
+		return b
+
+	## The bill for the picked system, the price strip and the pay bars.
+	func _bill(si: int, many: bool):
+		var lw = g.law
+		var rows: Array = []
+		if lw.fines(si) > 0.0:
+			rows.append(["Fines", g.fmt(lw.fines(si)) + " CR", ""])
+		var w: int = lw.wanted(si)
+		if w > 0 and w < lw.PRISON_LEVEL:
+			rows.append(["Warrant level %d settled" % w, g.fmt(lw.settle_fee() * w) + " CR", ""])
+		var cost: float = lw.record_cost(si)
+		actions.add_child(Kiosk.caps(g, "BILL · " + str(g.galaxy.sys(si).name).to_upper(), accent().lightened(0.35)))
+		actions.add_child(Kiosk.stat_sheet(g, rows))
+		actions.add_child(Card.price_strip(g, {"price": cost}))
+		var lk: String = lw.pay_lock(si)
+		action("Pay %s: %s CR" % [str(g.galaxy.sys(si).name), g.fmt(cost)], func():
+			if lw.pay_record(si):
+				g.audio.play("collect", Vector2.ZERO)
+			rebuild(), lk != "", lk)
+		if many:
+			var lk2: String = lw.pay_lock()
+			action("Pay everything: %s CR" % g.fmt(lw.record_total()), func():
+				if lw.pay_record():
+					g.audio.play("collect", Vector2.ZERO)
+				rebuild(), lk2 != "", lk2, false)
+
+	func _standing():
+		var rp = g.reputation
+		box.add_child(Kiosk.caps(g, "YOUR STANDING", accent().lightened(0.35)))
 		for k in rp.keys():
-			var r: int = rp.rank(k)
-			box.add_child(g.ui.lbl("%s: %s%s" % [rp.name_of(k), rp.RANKS[r], "  (crime stat caps it)" if rp.capped(k) else ""], 8, Color(rp.RANK_COL[r])))
+			box.add_child(faction_row(str(k)))
 		var dc: float = rp.discount()
-		if dc > 0.0:
-			box.add_child(g.ui.lbl("%d%% off at this station's shops and ship sales" % int(round(dc * 100.0)), 8, g.ui.C_GOOD))
-		box.add_child(g.ui.btn("Close", close))
+		box.add_child(plate(Style.GOOD if dc > 0.0 else g.ui.C_DIM, [Kiosk.caps(g, "THIS STATION", Style.WHITE),
+			para(("%d%% off at this station's shops and ship sales." % int(round(dc * 100.0))) if dc > 0.0 else "No discount here yet: Friendly standing with the station's faction takes money off its shops and ship sales.", g.ui.C_TEXT)]))
+
+	## A faction's rank in its colour, a bar through the rank and what the
+	## next one needs.
+	func faction_row(k: String) -> PanelContainer:
+		var rp = g.reputation
+		var r: int = rp.rank(k)
+		var rc := Color(rp.RANK_COL[r])
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", Kiosk.bar("line", accent()))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var sw := ColorRect.new()
+		sw.custom_minimum_size = Vector2(4, 14)
+		sw.color = rp.color(k)
+		h.add_child(sw)
+		var nm: Label = g.ui.lbl(rp.name_of(k), 8, Style.WHITE)
+		nm.add_theme_font_override("font", g.ui.ui_bold)
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nm.clip_text = true
+		h.add_child(nm)
+		h.add_child(Kiosk.caps(g, str(rp.RANKS[r]).to_upper(), rc))
+		v.add_child(h)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 4)
+		bar.min_value = 0.0
+		bar.max_value = 1.0
+		bar.value = rp.progress(k)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = rc
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(Style.STEEL.r, Style.STEEL.g, Style.STEEL.b, 0.5)
+		bar.add_theme_stylebox_override("fill", fill)
+		bar.add_theme_stylebox_override("background", bg)
+		v.add_child(bar)
+		var note: String = "Capped by your crime stat" if rp.capped(k) else str(rp.next_text(k))
+		v.add_child(g.ui.lbl(note, 7, Style.BAD if rp.capped(k) else g.ui.C_DIM))
+		pc.add_child(v)
+		return pc
 
 ## A lift's floor picker (the exchange's floor lifts, the sales hall's stage
 ## lifts): the room gives lift_dests() [{to, label, sub, here}], ride_to(to)
