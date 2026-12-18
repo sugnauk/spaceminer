@@ -11,7 +11,7 @@ extends Control
 const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
-const SalesUI := preload("res://src/stations/sales_ui.gd")
+const Card := preload("res://src/stations/shop_card.gd")
 
 var g
 var room
@@ -32,6 +32,7 @@ var veil: ColorRect
 var shown = null
 var nope_t := 0.0
 var nope_style
+var tags: Array = []            # v0.85: price tags over the displays near you
 
 func _init(game, r):
 	g = game
@@ -262,6 +263,7 @@ func refresh():
 		lift_arrow.text = "◀ LIFTS" if left else "LIFTS ▶"
 		lift_arrow.position = Vector2(14.0 if left else vs.x - lift_arrow.size.x - 14.0, clampf(tgt.y, 150.0, vs.y - 60.0))
 		lift_arrow.modulate.a = pulse
+	price_tags(vs)
 	var n = room.near
 	if n == null:
 		card.visible = false
@@ -301,7 +303,54 @@ func refresh():
 		card.position.y = maxf(card.position.y, 6.0)
 	else:
 		# v0.28: the display card is a kiosk on the right (world on the left)
-		card.position = Vector2(vs.x - card.size.x - 12.0, clampf(vs.y * 0.5 - card.size.y * 0.5, 64.0, maxf(64.0, vs.y - card.size.y - 40.0))).round()
+		# v0.85: from the top, clear of the minimap in the bottom corner
+		card.position = Vector2(vs.x - card.size.x - 12.0, clampf(76.0, 8.0, maxf(8.0, vs.y - card.size.y - 40.0))).round()
+
+## v0.85: a small price tag floats over each display near you (gold
+## price, green when it's yours, red when something's in the way), so a
+## shop reads at a glance before you walk up to every pedestal.
+func price_tags(vs: Vector2):
+	var shown_n := 0
+	var reach: float = 7.0 * room.T
+	for d in room.displays:
+		if shown_n >= 12:
+			break
+		if int(d.fl) != room.fl or d.get("gone", false) or (d.info as Dictionary).is_empty() or str(d.item.kind) == "missions":
+			continue
+		if (d.p as Vector2).distance_to(room.player.p) > reach or (room.near is Dictionary and is_same(room.near, d)):
+			continue
+		var sp: Vector2 = room.to_screen(d.p, room.floor_z(d.p) + float(d.h) * room.V + 30.0)
+		if not Rect2(Vector2.ZERO, vs).has_point(sp):
+			continue
+		var l: Label = tag_label(shown_n)
+		var tt: Array = Card.tag_text(g, d.info)
+		l.text = str(tt[0])
+		l.add_theme_color_override("font_color", tt[1])
+		l.visible = true
+		l.reset_size()
+		l.position = (sp - Vector2(l.size.x * 0.5, l.size.y)).round()
+		shown_n += 1
+	for i in range(shown_n, tags.size()):
+		tags[i].visible = false
+
+func tag_label(i: int) -> Label:
+	while tags.size() <= i:
+		var l: Label = g.ui.lbl("", 8, Style.GOLD)
+		l.add_theme_font_override("font", g.ui.ui_bold)
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.02, 0.03, 0.05, 0.78)
+		s.border_color = Color(1, 1, 1, 0.18)
+		s.border_width_bottom = 1
+		s.content_margin_left = 5
+		s.content_margin_right = 5
+		s.content_margin_top = 1
+		s.content_margin_bottom = 1
+		l.add_theme_stylebox_override("normal", s)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(l)
+		move_child(l, card.get_index())
+		tags.append(l)
+	return tags[i]
 
 ## Lift and sales hall doors: what it is and the use bar.
 func build_door_card(n):
@@ -320,55 +369,12 @@ func build_door_card(n):
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
 	card_box.add_child(use_bar(what if g.touch else "Use", Style.EXCHANGE, true))
 
-## The display card (v0.28 kiosk style): brand header and standing, the
-## item, a stat sheet against what you have, then the buy bar and the
-## send-to-base bar. Both bars can be clicked or tapped.
+## The display card (v0.28 kiosk style; v0.85 the shared shop card,
+## shop_card.gd, so city and outpost shops show the same): brand header and
+## standing, a picture, the item, a stat sheet against what you have, then
+## the price strip and the buy bar (clickable or tappable).
 func build_item_card(n):
-	var UI = g.ui
-	var inf: Dictionary = room.items.info(n.item)
-	var z: Dictionary = Items.ZONES[int(n.zone)]
-	var zl2: Color = Items.livery(int(n.zone))
-	var col: Color = zl2.lightened(0.15)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	head.add_child(Style.icon_rect(zone_icon(str(z.id)), 2, zl2))
-	var hv := VBoxContainer.new()
-	hv.add_theme_constant_override("separation", 0)
-	var brand: Label = Kiosk.caps(g, z.name, zl2.lightened(0.45))
-	hv.add_child(brand)
-	var st: String = Kiosk.standing_text(g)
-	hv.add_child(UI.lbl(str(z.sub) + (("  ·  " + st) if st != "" and not g.touch else ""), 8, UI.C_DIM))
-	head.add_child(hv)
-	card_box.add_child(head)
-	card_box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
-	card_box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, 230.0 if g.touch else 300.0))
-	if inf.has("swatch"):
-		# paint schemes show their main and trim colours
-		var sw := HBoxContainer.new()
-		sw.add_theme_constant_override("separation", 4)
-		for c in inf.swatch:
-			var cr := ColorRect.new()
-			cr.color = c
-			cr.custom_minimum_size = Vector2(28, 10)
-			sw.add_child(cr)
-		card_box.add_child(sw)
-	var rows := stat_rows(n.item)
-	if not rows.is_empty() and not g.touch:
-		var fit := fitted_text(n.item)
-		if fit != "":
-			card_box.add_child(Kiosk.caps(g, "VS FITTED (%s)" % fit.to_upper(), zl2.lightened(0.35)))
-		card_box.add_child(Kiosk.stat_sheet(g, rows))
-	if str(inf.lock) != "":
-		var lk: Label = UI.lbl(str(inf.lock), 8, UI.C_GOOD if inf.owned else UI.C_BAD)
-		lk.add_theme_stylebox_override("normal", Style.chip(UI.C_GOOD if inf.owned else UI.C_BAD))
-		card_box.add_child(lk)
-		return
-	if inf.get("short", false):
-		card_box.add_child(Kiosk.action_bar(g, g.fmt(float(inf.price)) + " CR", func(): pass, col, "", true, true))
-		card_box.add_child(UI.lbl("Not enough credits", 8, UI.C_BAD))
-		return
-	var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price)) + " CR"
-	card_box.add_child(use_bar("%s  ·  %s" % [str(inf.verb), price], col, true))
+	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"preview": false})
 
 ## The lit bar that does what E does here.
 func use_bar(text: String, col: Color, lit: bool) -> Button:
@@ -376,49 +382,15 @@ func use_bar(text: String, col: Color, lit: bool) -> Button:
 	b.set_meta("use_bar", true)
 	return b
 
-## Stat sheet rows against what you have now ([] when there's nothing to
-## compare).
+## Stat sheet rows against what you have now (shop_card.gd).
 func stat_rows(item: Dictionary) -> Array:
-	match str(item.kind):
-		"equipment":
-			var slot := str(item.key)
-			return Kiosk.equipment_rows(g, slot, room.items.gear_index(slot))
-		"gun":
-			return Kiosk.gun_rows(g, str(item.key))
-		"hull":
-			var i := int(item.key)
-			var Sheet = SalesUI.Sheet
-			return Kiosk.hull_rows(Sheet.stats(g.db.hull(i)), Sheet.stats(g.db.hull(int(g.S.hull_id))), i == int(g.S.hull_id))
-		"upgrade":
-			var lvl := int(g.S.upgrades.get(str(item.key), 0))
-			return [["Level", "%d" % (lvl + 1), "+1", true]]
-	return []
+	return Card.stat_rows(g, item)
 
 func fitted_text(item: Dictionary) -> String:
-	match str(item.kind):
-		"equipment":
-			return Kiosk.fitted_name(g, str(item.key))
-		"gun":
-			var p = g.get("personal")
-			return str(p.WEAPONS.get(str(p.gun().get("key", "")), {}).get("name", "")) if p != null else ""
-		"hull":
-			return str(g.db.hull(int(g.S.hull_id)).name)
-		"upgrade":
-			return "Lv %d" % int(g.S.upgrades.get(str(item.key), 0))
-	return ""
+	return Card.fitted_text(g, item)
 
-## A kit icon for a shop.
 func zone_icon(id: String) -> String:
-	match id:
-		"contracts", "hidden":
-			return "jobs"
-		"yard", "fleet", "haulers", "outfit", "outfit2", "gear", "systems", "ordnance":
-			return "ship"
-		"law":
-			return "factions"
-		"modules", "bots":
-			return "industry"
-	return "exchange"
+	return Card.zone_icon(id)
 
 func hbox_of(children: Array) -> HBoxContainer:
 	var h := HBoxContainer.new()

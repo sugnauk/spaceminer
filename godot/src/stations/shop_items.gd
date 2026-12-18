@@ -49,7 +49,7 @@ const ZONES := [
 	# --- Concourse
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "lobby", "row": "n", "col": 10, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "lobby", "row": "n", "col": 26, "front": "neon"},
-	{"id": "yard", "name": "CONCORD YARDS", "sub": "Hull showcase · fighters out on the Frontier", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Fighters out on the Frontier · ship insurance", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
 	# v0.26: pay fines, settle warrants, check your standing
 	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
 	# --- Food court
@@ -155,28 +155,23 @@ func stock(zone: String) -> Array:
 					if not _has_gear(out, s, gear_index(s)):
 						out.append(it)
 		"yard":
-			# v0.24: the cheapest hull you don't own from each of the six
-			# makers (collaborations count for their first-named maker);
-			# the shipyard window [B] lists all 26
-			var picks := {}
-			for i in range(g.db.data.HULLS.size()):
-				if g.S.hull_owned.has(i):
-					continue
-				var h: Dictionary = g.db.hull(i)
-				var mk := str(h.get("brand", "")).split(" ")[0]
-				if not picks.has(mk) or float(h.price) < float(g.db.hull(int(picks[mk])).price):
-					picks[mk] = i
-			var ids: Array = picks.values()
-			ids.sort_custom(func(x, y): return float(g.db.hull(x).price) < float(g.db.hull(y).price))
-			# v0.77: fighters this station sells come first
+			# v0.85: only what this yard can sell. Frontier and Outer Rim
+			# yards sell light fighters (purchases.station_fighters); every
+			# yard insures the ships you own. Other hulls are sold in capital
+			# cities, so a yard with no fighters says where instead of
+			# showing hulls it would refuse to sell.
 			var fs: Array = g.purchases.station_fighters(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
 			for i in fs:
 				out.append({"kind": "hull", "key": int(i)})
-			for i in ids:
-				if out.size() >= 6:
-					break
-				if not fs.has(i):
-					out.append({"kind": "hull", "key": int(i)})
+			if fs.is_empty():
+				out.append({"kind": "shipdir", "key": ""})
+			var mine: Array = [int(g.S.hull_id)]
+			for i in g.S.hull_owned:
+				if not mine.has(int(i)):
+					mine.append(int(i))
+			for i in mine:
+				if not g.purchases.insured(i) and not g.purchases.rentals.is_rented(i):
+					out.append({"kind": "insure", "key": i})
 		"fleet":
 			# v0.84: the ground rover, until you own one (or to repair it)
 			if g.get("sites") != null and (not g.sites.kit.has_rover() or bool(g.sites.kit.rv().wrecked)):
@@ -280,13 +275,26 @@ func stock(zone: String) -> Array:
 	# capitals have the capital shopping district: every shop fully stocked;
 	# ordinary stations carry a smaller range (the speciality always shows)
 	var cap: int = 6 if capital else 4
-	out = out.slice(0, cap)
+	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
-		if str(extra.get("zone", "")) == zone and not out.has(extra.item):
+		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
 			if out.size() >= cap:
 				out.pop_back()
 			out.append(extra.item)
 	return out.slice(0, 6)
+
+## Kinds whose lock means "not sold to you here" (not "come back later"):
+## a shelf never shows these locked (v0.85: shops only show what they can
+## sell you).
+const AWAY_LOCKS := ["hull", "unit", "paint", "botchip", "plan", "structure", "insure"]
+
+## Can this shop sell (or fit, or serve) this item to you here? Locked
+## items of the AWAY_LOCKS kinds can't be, so shelves leave them out.
+func sellable(item: Dictionary) -> bool:
+	if not AWAY_LOCKS.has(str(item.kind)):
+		return true
+	var d := info(item)
+	return str(d.lock) == "" or bool(d.owned)
 
 ## What this shop sells only in this space (sold tag = this culture), then
 ## plans for it that are on sale here and not owned yet.
@@ -701,6 +709,32 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = rf.paint_lock(hi, str(item.key))
 			d.model = "vx_ship_" + str(h.key)
 			d.scale = -16.0
+		"shipdir":
+			# v0.85: a yard with no hulls to sell says where they're sold
+			d.name = "Ship directory"
+			d.desc = g.purchases.hull_market_note() + ". Your Wristlink's Shipyard app lists every hull."
+			d.verb = "Where to buy"
+			var ch := -1
+			for i in range(g.db.data.HULLS.size()):
+				if not g.S.hull_owned.has(i) and (ch < 0 or float(g.db.hull(i).price) < float(g.db.hull(ch).price)):
+					ch = i
+			d.model = "vx_ship_" + str(g.db.hull(maxi(ch, 0)).key)
+			d.scale = -16.0
+			d.info_only = true
+		"insure":
+			var ih := int(item.key)
+			var hn := str(g.db.hull(ih).name)
+			d.name = "Insure the " + hn
+			d.desc = "If your %s is destroyed while insured you get it back at your base, paint and mods included. Uninsured, it is lost for good." % hn
+			d.price = g.purchases.insure_fee(ih)
+			d.verb = "Insure"
+			d.owned = g.purchases.insured(ih)
+			if d.owned:
+				d.lock = "Insured"
+			elif g.purchases.rentals.is_rented(ih):
+				d.lock = "Rented: the hire firm covers it"
+			d.model = "vx_ship_" + str(g.db.hull(ih).key)
+			d.scale = -16.0
 		"decor_cat":
 			d.name = "Full catalogue"
 			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
@@ -846,6 +880,11 @@ func _buy(item: Dictionary) -> bool:
 			return g.purchases.refit.apply_paint(int(g.S.hull_id), str(item.key))
 		"groundkit":
 			return g.sites.kit.buy(str(item.key))
+		"insure":
+			return g.purchases.insure(int(item.key))
+		"shipdir":
+			g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
+			return false
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false

@@ -16,11 +16,17 @@ extends "res://src/stations/char_panels.gd".Base
 ## v0.66: ship shop counters in capitals list the shop's whole catalogue
 ## here (shop_items.gd catalogue(): the broad range), and the station
 ## exchanges' catalogue terminals open this panel with catalogue = true.
+##
+## v0.85: the counter reads like the station shops: picture rows (voxel
+## thumbnail, name, kind, price or status on the right) over the shared
+## shop card (shop_card.gd) for the one you've picked, and it lists only
+## what it can sell you (shop_items.gd sellable()).
 
 const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Capitals := preload("res://src/planets/capitals.gd")
+const Card := preload("res://src/stations/shop_card.gd")
 
 var zone := ""
 var items
@@ -96,7 +102,7 @@ func list() -> Array:
 	if not showroom():
 		var cat_zone: bool = items.CATALOGUE.has(zone)
 		if cat_zone and (catalogue or not outpost()):
-			return items.catalogue(zone)
+			return items.catalogue(zone).filter(func(it): return items.sellable(it))
 		var st: Array = items.stock(zone).filter(func(it): return str(it.kind) != "catalogue")
 		if outpost():
 			st = st.slice(0, int(Capitals.OUTPOST_SHELF.get(zone, 3)))
@@ -144,21 +150,72 @@ func rebuild():
 		return
 	sel = clampi(sel, 0, lst.size() - 1)
 	for i in range(lst.size()):
-		var it: Dictionary = lst[i]
-		var d: Dictionary = info_of(it)
-		var pr := price_of(it, d)
-		var sub_t := str(d.lock) if str(d.lock) != "" else ("Owned" if bool(d.owned) and float(d.price) <= 0.0 else "%s CR" % g.fmt(pr))
-		if discount(it) > 0.0 and str(d.lock) == "":
-			sub_t += "  (maker's price)"
 		var idx := i
-		box.add_child(Kiosk.list_row(g, str(d.name), sub_t, g.ui.C_BAD if str(d.lock) != "" else (g.ui.C_GOLD if not d.get("short", false) else g.ui.C_DIM),
-			accent(), i == sel, func(): sel = idx; rebuild()))
+		box.add_child(item_row(lst[i], card_info(lst[i]), i == sel, func(): sel = idx; rebuild()))
 	var cur: Dictionary = lst[sel]
-	var cd: Dictionary = info_of(cur)
-	box.add_child(g.ui.wrap_lbl(str(cd.desc), 8, g.ui.C_TEXT, 340))
-	var can: bool = str(cd.lock) == "" and float(g.S.credits) + 0.01 >= price_of(cur, cd)
-	var verb := str(cd.verb) if not (bool(cd.owned) and str(cur.kind) == "hull") else "Take delivery"
-	action("%s  ·  %s CR" % [verb, g.fmt(price_of(cur, cd))] if price_of(cur, cd) > 0.0 else verb, func(): buy(cur), not can and not (bool(cd.owned) and str(cur.kind) == "hull"), str(cd.lock))
+	Card.build(g, actions, cur, card_info(cur), Items.zone_index(zone), func(text, col): return buy_bar(text, cur, col),
+		{"brand": false, "width": maxf(260.0, frame.size.x - 40.0) if frame != null and frame.size.x > 0.0 else 340.0, "discount": discount(cur)})
+
+## Card info, with a hull you already own offered for delivery to your pad.
+func card_info(item: Dictionary) -> Dictionary:
+	var d: Dictionary = info_of(item)
+	if str(item.kind) == "hull" and g.S.hull_owned.has(int(item.key)):
+		d.verb = "Take delivery"
+		d.price = 0.0
+		d.erase("short")
+	return d
+
+## The buy bar: Enter (or A) presses it, like every kiosk.
+func buy_bar(text: String, item: Dictionary, col: Color) -> Button:
+	var b := Kiosk.action_bar(g, text, func(): buy(item), col, Kiosk.key_for(g, "accept"), true)
+	b.set_meta("lit", true)
+	return b
+
+## A picture row: voxel thumbnail, name over its kind, and on the right the
+## price in gold, a green status when it's yours or a red reason.
+func item_row(item: Dictionary, d: Dictionary, selected: bool, cb: Callable) -> Button:
+	var tint := accent()
+	var b: Button = g.ui.btn("", cb, false, "", 8)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 10.0 if g.touch else 40.0
+	b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if selected else "line", tint))
+	b.add_theme_stylebox_override("hover", Kiosk.bar("sel", tint))
+	b.add_theme_stylebox_override("pressed", Kiosk.bar("sel", tint))
+	b.set_meta("item_name", str(d.name))
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 6
+	h.offset_right = -10
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not g.touch:
+		h.add_child(Card.row_thumb(g, str(d.get("model", "")), 34))
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", 0)
+	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nv.alignment = BoxContainer.ALIGNMENT_CENTER
+	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nm: Label = g.ui.lbl(str(d.name), 8, Style.WHITE)
+	nm.add_theme_font_override("font", g.ui.ui_bold)
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm.clip_text = true
+	nv.add_child(nm)
+	var kt := Card.kind_tag(g, item, d)
+	if kt != "":
+		nv.add_child(Kiosk.caps(g, kt, tint.lightened(0.3)))
+	h.add_child(nv)
+	var tt: Array = Card.tag_text(g, d)
+	var pr := price_of(item, d)
+	if str(d.lock) == "" and pr > 0.0 and not d.get("info_only", false):
+		tt[0] = g.fmt(pr) + " CR"
+	var pl: Label = g.ui.lbl(str(tt[0]), 8, tt[1])
+	pl.add_theme_font_override("font", g.ui.ui_bold)
+	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(pl)
+	for c in [nm, pl]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	return b
 
 ## Buy through the shop code; the showroom refunds the maker's discount.
 func buy(item: Dictionary) -> bool:

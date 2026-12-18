@@ -40,6 +40,9 @@ func _ready():
 		# dev: a derelict hulk with a third of its hull scraped off, and a
 		# scanner ping going out (v0.81)
 		_scrape_scene()
+	for i in range(args.size() - 1):
+		if args[i] == "--shot-credits":
+			g.S.credits = float(args[i + 1])
 	await get_tree().create_timer(delay).timeout
 	for i in range(args.size() - 1):
 		if args[i] == "--shot-near":
@@ -50,6 +53,19 @@ func _ready():
 				else:
 					var d: Dictionary = room.displays[int(args[i + 1]) % room.displays.size()]
 					room.player.p = d.p + Vector2(0, 14)
+			await get_tree().create_timer(1.0).timeout
+	for i in range(args.size() - 1):
+		if args[i] == "--shot-stand":
+			# dev: stand at a street display stand N (surface.gd, v0.85)
+			var sc2 = g.scenes.mode_node if g.get("scenes") != null else null
+			if sc2 != null and sc2.get("stands") != null and not sc2.stands.is_empty():
+				sc2.player.p = sc2.stands[int(args[i + 1]) % sc2.stands.size()].p + Vector2(0, 16)
+			await get_tree().create_timer(1.0).timeout
+		if args[i] == "--shot-shop":
+			# dev: open a shop counter (city_shop.gd) on the surface you're on
+			var sc = g.scenes.mode_node if g.get("scenes") != null else null
+			if sc != null and sc.has_method("open_shop"):
+				sc.open_shop(args[i + 1])
 			await get_tree().create_timer(1.0).timeout
 	for i in range(args.size() - 1):
 		if args[i] == "--shot-photo" and g.photo != null:

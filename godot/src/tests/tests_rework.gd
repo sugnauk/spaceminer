@@ -1896,13 +1896,12 @@ func test_showroom_v24():
 	# exchange cards
 	var items = preload("res://src/stations/shop_items.gd").new(g)
 	var stock: Array = items.stock("yard")
-	# v0.77: a Frontier or Outer Rim station lists its fighters for sale first
+	# v0.77: a Frontier or Outer Rim station lists its fighters for sale
+	# first; v0.85: and no hull it would refuse to sell
 	var fs: Array = g.purchases.station_fighters(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
-	var makers := {}
-	for it in stock.slice(fs.size()):
-		makers[str(g.db.hull(int(it.key)).brand).split(" ")[0]] = true
 	var lead: Array = stock.slice(0, fs.size()).map(func(it): return int(it.key))
-	ok(stock.size() == 6 and lead == fs and makers.size() == 6 - fs.size(), "the showroom leads with the station's fighters, then shows one hull per maker")
+	var only_fs: bool = stock.all(func(it): return str(it.kind) != "hull" or fs.has(int(it.key)))
+	ok(lead == fs and only_fs and (not fs.is_empty() or str(stock[0].kind) == "shipdir"), "the yard sells only the station's fighters, else says where ships are sold")
 	var card: Dictionary = items.info({"kind": "hull", "key": 21})
 	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insurance") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
 	# paint and mods
@@ -2884,6 +2883,7 @@ func test_crowds():
 			break
 	if not st.is_empty():
 		var h: Vector2 = st.home
+		st.t = 10.0     # still busy at their place for the whole check
 		room.player.p = h + Vector2(3, 0)
 		cr.step_npc(st, 0.05)
 		var pushed: float = (st.p as Vector2).distance_to(h)

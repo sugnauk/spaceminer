@@ -457,6 +457,13 @@ static func _city_shop(m: Dictionary, zone: String, x: float, top: float, w := 1
 	m.kiosks.append({"kind": "sf_shop", "zone": zone, "p": Vector2(x, top + 30.0), "label": str(z.name).capitalize() + " · " + str(z.sub), "model": ctr})
 	_prop(m, ctr, Vector2(x, top + 30.0), 0.0, 1.0, Vector2(30, 10))
 	m.lamps.append(Vector2(x, top + 40.0))
+	# v0.85: two display stands on the pavement either side of the counter,
+	# like the station shops' pedestals (surface.gd fills them with the
+	# shop's featured stock)
+	if not m.has("shop_stands"):
+		m.shop_stands = []
+	for n in range(2):
+		m.shop_stands.append({"p": Vector2(x + (-46.0 if n == 0 else 46.0), top + 66.0), "zone": zone, "n": n})
 
 static func _city(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var style := str(m.get("style", "meadow"))
