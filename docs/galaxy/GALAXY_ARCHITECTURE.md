@@ -76,14 +76,14 @@ and archetype (`galaxy/universe.gd security()`).
 
 | Conflict | Resolution |
 |---|---|
-| The brief wants the galaxy fixed; today 20 systems come from a per-save seed, and existing saves depend on that seed for planet indices 30+ | Add a layout version to `S.galaxy` (`layout: 1` seeded, `2` atlas). Old saves keep layout 1, new games get 2; `db.build_galaxy(seed, size, layout)`. A prototype of exactly this versioning was built and tested for the shelved ring layout (`/mnt/project-files/galaxy-remap/shelved_ring_layout.patch`, project files) and can be reused |
+| The brief wants the galaxy fixed; today 20 systems come from a per-save seed, and existing saves depend on that seed for planet indices 30+ | Old saves are not kept (Angus, design decision 4). The atlas replaces the seeded layout outright; a pre-atlas save is detected by its save version, backed up, and a new game starts with a notice. The seeded generator's planet and resource helpers are reused for the new systems' secondary detail |
 | Planet indices are global integers saved everywhere (worlds, missions, bases) | Atlas systems append planets in a fixed, append-only order; tests freeze the order. Stable string keys (`concord_prime`) are added for lookups by name |
 | The home cluster is one chain of 5 systems; the brief scatters them (Eidolon goes east) | Indices 0 to 4 keep their planets; only positions and lanes change. Anything that assumes "home cluster = 5 adjacent systems" (guided start, `open_home`, `HOME_SECURITY`, ranks by hops from home) is listed in task 1.4 |
 | ~15 balance tables are keyed by `core / frontier / outer` | Keep the string API: `security(si)` returns the computed label (Secured maps to `core`, Patrolled to a new `patrolled` key, Frontier to `frontier`, Lawless to `outer`). The shelved ring work already added `patrolled` to every table |
 | Ore prices are one global market | Phase 8 adds per-system multipliers on top first, then inventories. The global market stays the fallback so nothing breaks midway |
 | Traffic NPCs are not saved and are rebuilt on load | Fine for incidental ships. Cargo that matters (freight flows) lives in the economy store, and traffic only *shows* it, so nothing duplicates or vanishes |
 | "Concord" are ancient aliens and the Vharr never trade in today's lore | Design questions 1 and 2 in GALAXY_DESIGN.md |
-| v0.71 removed territory from the player's late game | Design question 3 |
+| v0.71 removed territory from the player's late game | Design question 3 (open) |
 | 7 security variables, 16 route fields, 30 entity types in the brief | Simplified, see section 7 |
 
 ## 5. Target architecture
@@ -94,9 +94,9 @@ Keep the existing module pattern. New code goes in new small modules, not in
 ```
 tools/content.py  ──►  content.json: ATLAS (systems, routes, regions, authorities, commodities, recipes)
                                    │  static, data-driven, versioned
-core/db.gd  build_galaxy(seed, size, layout)
-   ├─ layout 1: galaxy/galaxy_gen.gd (legacy seeded spiral, unchanged)
-   └─ layout 2: galaxy/atlas.gd  (fixed systems + seeded secondary detail per system)
+core/db.gd  build_galaxy()
+   └─ galaxy/atlas.gd  (fixed systems + seeded secondary detail per system;
+                        reuses galaxy_gen.gd's planet and resource helpers)
                                    │
 runtime state (stores, saved)      ▼
    galaxy/galaxy.gd        fog, ownership (exists)
@@ -192,18 +192,24 @@ duplicated.
              10 Living universe (needs 7, 8, 9)
 ```
 
-## 9. Save compatibility strategy
+## 9. Save strategy
 
-- Bump `save.gd VERSION` once per phase that adds saved state, with a
-  migration and an old-fixture test each time.
-- `S.galaxy.layout`: missing means 1 (seeded). New games write 2.
+Old saves are not kept (design decision 4), so there is no legacy layout and
+no migration of pre-atlas worlds.
+
+- The atlas switch bumps `save.gd VERSION`. Loading an older save shows a
+  notice ("this save is from the old galaxy"), keeps the file as a
+  `.pre-atlas` backup and starts a new game. Nothing is deleted.
+- From the atlas on, saves are versioned as today: each phase that adds
+  saved state bumps `VERSION`, with a migration and a fixture test, so
+  players are not wiped again by later phases.
 - Every new store has `store_default()` and `store_migrate()`; a missing
   store is filled on load (existing `stores.gd` behaviour).
 - Never reuse or reorder a saved integer index (systems, planets,
-  resources). Atlas lists are append-only.
-- Optional migration of a layout-1 save to the atlas (task 1.7) runs on a
-  copy, keeps the original as a `.pre-atlas` backup, moves what the player
-  owns to the matching atlas system and refunds what cannot move.
+  resources). Atlas lists are append-only from the first atlas release.
+- The old fixture saves in `tests/fixtures/` that hold seeded galaxies are
+  replaced by atlas fixtures; tests check the "old save starts a new game"
+  path once.
 
 ## 10. Performance strategy
 
@@ -225,7 +231,7 @@ ms every 5 s for 20 fleets. With 25 systems there is large headroom.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Hidden assumptions that systems 5+ are generated (archetype, `generated: true`, ranks from hops) | Crashes or odd difficulty on the atlas | Task 1.4 audit with a grep list; tests run every suite on an atlas game |
-| Tests written against the seeded default galaxy | Many failures when new games switch layout | Run the suite on layout 2 behind a flag first (task 1.5), then flip the default |
+| Tests written against the seeded default galaxy | Many failures when the atlas lands | Task 1.4 fixes them in the same PR series; the atlas lands behind a dev flag until the suite passes |
 | Save bloat from inventories, intel and history | Slow saves on web | Caps and pruning (history keeps summaries; intel expires) |
 | Simulation runaway (inflation, snowballing) | Broken long games | Accelerated soak tests per phase (Balance doc section 6) |
 | Map rendering cost of organic borders and nebulae on web | Frame drops | Bake to textures; measure with `--profile` on the Web export |

@@ -11,23 +11,21 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 ## Planning
 
 - [x] Repository audit, design, architecture, roadmap and balance docs (this PR)
-- [ ] Angus confirms the design questions in GALAXY_DESIGN.md section 5
-  - [ ] 1. Who the Concord are (before Phase 5)
-  - [ ] 2. Whether the Vharr trade (before Phase 5)
-  - [ ] 3. Territory in the late game (before Phase 9)
-  - [ ] 4. Old saves (before 1.7)
-  - [ ] 5. Outlaw Port name
-  - [ ] 6. Release naming
+- [~] Angus answers the design questions in GALAXY_DESIGN.md section 5
+  - [x] 1. Who the Concord are: civilian government, relic order inside it
+  - [x] 2. Whether the Vharr trade: hostile, trade only at Vharr Gate
+  - [ ] 3. The player's part in territory (before Phase 9)
+  - [x] 4. Old saves: not kept, a pre-atlas save starts a new game
+  - [x] 5. Outlaw Port is Gallows Rock in game
+  - [x] 6. Release names are milestones
 
 ## Milestone A: Galactic Atlas
 
 - [ ] 1.1 Atlas data
-- [ ] 1.2 Layout versioning
+- [ ] 1.2 Old saves start fresh
 - [ ] 1.3 Atlas builder
 - [ ] 1.4 Remove generated-galaxy assumptions
-- [ ] 1.5 Whole suite on the atlas
-- [ ] 1.6 New games use the atlas
-- [ ] 1.7 Opt-in move of old saves
+- [ ] 1.5 Switch the game to the atlas
 - [ ] 2.1 Atlas map drawing
 - [ ] 2.2 Organic territory borders
 - [ ] 2.3 Map controls
@@ -89,9 +87,9 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Notes for the next session
 
-- The shelved four-ring prototype (layout versioning, a `patrolled`
-  security key in every balance table, a `gsim.live` refresh fix) is saved
-  as `galaxy-remap/shelved_ring_layout.patch` in the project files. Tasks
-  1.2 and 6.2 can reuse it; the ring layout itself is not wanted.
-- Gallows Rock (PR 235) finds its system by `outlaw_port: true`; set that
-  flag on Outlaw Port in 1.4.
+- The shelved four-ring prototype (a `patrolled` security key in every
+  balance table, a `gsim.live` refresh fix) is saved as
+  `galaxy-remap/shelved_ring_layout.patch` in the project files. Tasks 1.2
+  and 6.2 can reuse those parts; the ring layout itself is not wanted.
+- Gallows Rock (merged in PR 235) finds its system by `outlaw_port: true`;
+  set that flag on Outlaw Port in 1.4.

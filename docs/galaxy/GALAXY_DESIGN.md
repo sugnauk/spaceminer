@@ -165,43 +165,32 @@ The existing law code (wanted levels per system, fines, Gravelock prison,
 bounties, customs scans, black markets) is kept and fed from the new
 numbers.
 
-## 5. Decisions to confirm with Angus
+## 5. Design decisions
 
-These are big or game-changing, so the plan does not decide them. Each has
-a recommendation; the roadmap is written so work can start on Phase 1
-before they are settled, except where marked.
+Answered by Angus on 18 December 2026:
 
-1. **Who the Concord are.** In the game today the "Aurelian Concord" are
-   ancient aliens who guard relics. The brief describes the Concord as a
-   human-style civilian government with flight schools, banks and resorts.
-   *Recommendation:* keep the name and colours; make them the settled,
-   civilian power the brief describes, with the relic-guardian order as one
-   institution inside it. **Needed before Phase 5 (system identities).**
-2. **Whether the Vharr trade.** Today the Vharr are hostile aliens who never
-   sell and only accept tribute. The brief gives them Vharr Gate, a trading
-   gateway with diplomats and customs. *Recommendation:* the Swarm stays
-   hostile by default, and Vharr Gate is the one place they trade, behind
-   heavy customs and only above a standing threshold. **Needed before
-   Phase 5.**
-3. **Bringing territory back.** v0.71 removed the territory strategy layer
-   ("the late game is a network of stations, not territory"). Phase 9 brings
-   faction territory, sieges and colonisation back. *Recommendation:* the
-   factions fight each other over territory in the simulation, and the
-   player influences it through contracts, supply and reputation rather than
-   by owning territory directly. Player stations stay as they are. **Needed
+1. **Who the Concord are: decided.** They become the settled, civilian
+   power the brief describes (government, banks, flight schools, resorts),
+   keeping their name and colours. The relic-guardian order of today's lore
+   becomes one institution inside the Concord.
+2. **Whether the Vharr trade: decided.** The Swarm stays hostile by
+   default. Vharr Gate is the one place they trade, behind heavy customs
+   and only above a standing threshold.
+3. **The player's part in territory: open.** Angus turned down the first
+   suggestion (factions fight among themselves and the player only sways
+   them). Alternatives are with him: the player owning and holding systems,
+   or the player fighting for a faction and being granted a system. **Needed
    before Phase 9.**
-4. **Old saves.** *Recommendation:* existing saves keep their current
-   seeded galaxy and stay fully playable; new games get the atlas; an
-   opt-in "move to the new galaxy" migration is offered once the atlas is
-   stable (Phase 1.7). **Needed before Phase 1.7.**
-5. **Outlaw Port's name.** The outlaw station already in development is
-   Gallows Rock (PR 235). *Recommendation:* the system is "Outlaw Port" on
-   the map in the brief's terms, named in game after its station, Gallows
-   Rock, and the station moves there in Phase 1.
-6. **Release numbering.** The brief names releases 0.1 to 0.4, but the game
-   is already past v0.90. *Recommendation:* treat them as milestone names
-   (Galactic Atlas, The Frontier, Underworld, Living Galaxy); the version
-   number keeps following the changelog convention.
+4. **Old saves: decided, not kept.** The new galaxy replaces the old one for
+   everyone. A save from before the atlas is not migrated: loading one
+   shows a notice, keeps the old file as a backup and starts a new game.
+   This removes the legacy-layout and migration work from Phase 1.
+5. **Outlaw Port: decided.** The system is Outlaw Port in the plan; in game
+   it is named after its station, Gallows Rock (merged in PR 235), which
+   finds its system through `outlaw_port: true`.
+6. **Release naming: decided.** Galactic Atlas, The Frontier, Underworld and
+   Living Galaxy are milestone names; version numbers keep following the
+   changelog convention from v0.9x.
 
 ## 6. Out of scope for now
 

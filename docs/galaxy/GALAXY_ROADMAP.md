@@ -20,7 +20,7 @@ Milestones:
 | C. Underworld | 6, 7 | Jurisdictions, smuggling career, knowledge and hidden routes |
 | D. Living Galaxy | 8, 9, 10 | Real economy, faction politics, news and history |
 
-**Recommended first milestone:** Phase 1.1 to 1.6 plus 2.1 and 2.2. That
+**Recommended first milestone:** Phase 1.1 to 1.5 plus 2.1 and 2.2. That
 gets a new game into the atlas with a readable map, which is the foundation
 for everything else, and it can be reviewed by Angus in game before any
 mechanic changes.
@@ -38,21 +38,21 @@ mechanic changes.
 - **Tests:** content validation; a galaxy test that the atlas has 25 systems, 41 + 10 routes, no duplicates.
 - **Risk:** low.
 
-### 1.2 Layout versioning (M)
-- **Goal:** saves record which galaxy layout they use.
-- **Needs:** none (can land before 1.3).
-- **Files:** `core/db.gd`, `core/save.gd`, `galaxy/galaxy.gd`, `game.gd`.
-- **Do:** `S.galaxy.layout` (missing = 1), `db.build_galaxy(seed, size, layout)` with the layout in the cache key, home systems' layout-only fields cleared on rebuild, `gsim.live` refreshed when the galaxy shrinks. Reuse the tested code from the shelved ring patch.
-- **Done when:** a layout-1 save loads its own galaxy unchanged; switching layouts in one session cannot crash.
-- **Tests:** old fixture save loads as layout 1; save/load round-trip keeps the layout.
+### 1.2 Old saves start fresh (S)
+- **Goal:** a save from before the atlas never loads into a broken galaxy.
+- **Needs:** none.
+- **Files:** `core/save.gd`, `ui/front_menu.gd`.
+- **Do:** bump `VERSION` with the atlas; an older save is copied to `.pre-atlas`, the player sees a one-line notice, and a new game starts. Include the `gsim.live` refresh fix from the shelved ring patch so a smaller galaxy in the same session can never index past its planets.
+- **Done when:** loading any old fixture gives a clean new game and the backup file exists.
+- **Tests:** old fixture save starts a new game; backup written; no script errors.
 - **Risk:** low.
 
 ### 1.3 Atlas builder (L)
-- **Goal:** layout 2 builds the galaxy from the atlas.
-- **Needs:** 1.1, 1.2.
+- **Goal:** the galaxy is built from the atlas.
+- **Needs:** 1.1.
 - **Files:** new `galaxy/atlas.gd`, `core/db.gd`.
 - **Do:** fixed positions and lanes from data; home systems keep indices 0-4 and planets 0-29; the 20 new systems append in atlas order; planets of new systems generated with a per-system seed (`hash(key)`), reusing `galaxy_gen.gd`'s planet and resource helpers; faction, capital and protected flags from territory. Every raw resource still obtainable outside protected space (existing guarantee).
-- **Done when:** `build_galaxy(seed, 25, 2)` gives the atlas; changing one system's data changes only that system's planets.
+- **Done when:** `build_galaxy()` gives the atlas; changing one system's data changes only that system's planets.
 - **Tests:** 25 systems, positions match data, lanes match data, all established routes connect settled space, Eastern Gulf reachable only by hidden routes, determinism, per-system seed isolation, resource obtainability.
 - **Risk:** medium (the helpers assume generated archetypes).
 
@@ -65,32 +65,14 @@ mechanic changes.
 - **Tests:** the existing suites run on a layout-2 game (see 1.5).
 - **Risk:** medium.
 
-### 1.5 Whole suite on the atlas (M)
-- **Goal:** prove the game works on the atlas before switching new games to it.
-- **Needs:** 1.4.
-- **Files:** `tests/tests.gd` (`fresh()` layout option), affected suites.
-- **Do:** a `--layout=2` test flag; fix suites that hard-code seeded-galaxy facts by asking the galaxy instead.
-- **Done when:** the full suite passes on both layouts.
-- **Tests:** CI job runs both layouts.
+### 1.5 Switch the game to the atlas (M)
+- **Goal:** every game, new or loaded, uses the atlas; the seeded spiral layout is retired.
+- **Needs:** 1.2, 1.4, 2.1.
+- **Files:** `core/db.gd`, `game.gd`, `galaxy/galaxy_gen.gd` (keep only the helpers the atlas uses), `tests/tests.gd` and suites that hard-code seeded-galaxy facts, `tests/fixtures/`.
+- **Do:** remove the per-save galaxy seed and size from new state (keep the per-system seeds); fix suites to ask the galaxy instead of assuming seeded facts; replace seeded fixtures with atlas fixtures; Kepler Reach start; check guided start text.
+- **Done when:** the full suite passes on the atlas and a fresh game starts at Kepler Reach.
+- **Tests:** full CI suite; new-game test; old-save test from 1.2.
 - **Risk:** medium (volume of test edits).
-
-### 1.6 New games use the atlas (S)
-- **Goal:** flip the default.
-- **Needs:** 1.5, 2.1.
-- **Files:** `game.gd`, `core/db.gd`.
-- **Do:** new games write `layout: 2`; Kepler Reach start; guided start text checked.
-- **Done when:** a fresh game starts at Kepler in the atlas; old saves unchanged.
-- **Tests:** new-game test; fixture saves still on layout 1.
-- **Risk:** low.
-
-### 1.7 Opt-in move of old saves (M)
-- **Goal:** players with old saves can move to the new galaxy.
-- **Needs:** 1.6, design question 4.
-- **Files:** new `core/atlas_migrate.gd`, `core/save.gd`, a menu prompt.
-- **Do:** keep a `.pre-atlas` backup; keep home-cluster worlds; move player stations, bases, warehouses, plots and parked ships in generated systems to the closest matching atlas system (same role or planet type); refund what cannot move; clear faction state for generated systems; report what moved.
-- **Done when:** a migrated save loads with no lost credits, ships or cargo.
-- **Tests:** fixture saves with assets in generated systems migrate; totals conserved.
-- **Risk:** medium.
 
 ## Phase 2: Galaxy map
 
@@ -413,7 +395,7 @@ For each batch:
 - **Tests:** depletion floor.
 - **Risk:** low.
 
-## Phase 9: Faction politics (needs design question 3)
+## Phase 9: Faction politics (needs design question 3, still open)
 
 ### 9.1 Sovereignty vs control (M)
 - **Goal:** separate legal owner, practical control and loyalty.
