@@ -24,6 +24,9 @@ const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
+const Weather := preload("res://src/planets/weather.gd")
+const Rover := preload("res://src/planets/rover.gd")
+const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
 var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
@@ -63,6 +66,9 @@ var ship_solid := Rect2()
 var claim_wi := -1               # v0.83: this is your outpost on that planet (outposts.gd)
 var claim_rev := -1              # the outpost layout this scene was built from
 var raid_on := false             # raiders were on the plot when you landed
+var wx := {"kind": "", "phase": "calm", "strength": 0.0, "left": 0.0}   # the weather now (weather.gd, v0.84)
+var veil: ColorRect               # the storm drawn over the world
+var rover = null                  # your ground rover here (rover.gd, v0.84), or null
 
 func setup(game, o := {}):
 	g = game
@@ -135,6 +141,8 @@ func setup(game, o := {}):
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
+	_weather_setup()
+	_spawn_rover()
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -187,6 +195,84 @@ func _base_look() -> Dictionary:
 		"fill_col": Color(0.3, 0.33, 0.38), "rim_col": Color(1.0, 0.72, 0.45), "rock_tint": Color(1.05, 0.95, 0.85),
 		"zenith": Color(0.2, 0.42, 0.72), "haze": Color(0.74, 0.83, 0.9), "ranges": Color(0.38, 0.5, 0.6), "fog": Color(0.74, 0.83, 0.9, 0.6),
 		"lamp": Color(1.0, 0.85, 0.6), "lamp_k": 0.35}
+
+# ------------------------------------------------------- weather, rover
+
+## v0.84 surface weather: the storm veil over the world (weather.gd).
+func _weather_setup():
+	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
+	veil = ColorRect.new()
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = WEATHER_SHADER
+	veil.material = sm
+	veil.visible = false
+	var kd: Dictionary = Weather.info(str(wx.kind))
+	if not kd.is_empty():
+		sm.set_shader_parameter("col", kd.col)
+		sm.set_shader_parameter("streak", kd.streak)
+		sm.set_shader_parameter("wind", kd.wind)
+		sm.set_shader_parameter("speed", float(kd.speed))
+		sm.set_shader_parameter("streak_len", float(kd.len))
+		sm.set_shader_parameter("ember", 1.0 if kd.get("ember", false) else 0.0)
+	add_child(veil)
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size() - 1):
+		if args[i] == "--surface-storm":
+			_dev_storm = clampf(float(args[i + 1]), 0.0, 1.0)
+
+var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at that strength
+
+func _weather_step():
+	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
+	if _dev_storm >= 0.0 and str(wx.kind) != "":
+		wx.strength = _dev_storm
+		wx.phase = "storm" if _dev_storm > 0.0 else "calm"
+	if veil == null:
+		return
+	var s := float(wx.strength)
+	veil.visible = s > 0.01
+	if not veil.visible:
+		return
+	var vs := get_viewport_rect().size
+	veil.size = vs
+	var sm: ShaderMaterial = veil.material
+	var pc: Vector2 = world.position + (player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vox.view_tan)) * world.scale
+	sm.set_shader_parameter("strength", s)
+	sm.set_shader_parameter("centre", pc)
+	sm.set_shader_parameter("clear_r", see_r() * world.scale.x * 0.6)
+	sm.set_shader_parameter("size", vs)
+	sm.set_shader_parameter("t", t)
+
+## How far you and they can see in this weather (1 on a clear day).
+func see_mult() -> float:
+	return Weather.see_mult(str(wx.kind), float(wx.strength))
+
+## v0.84: the ground rover rides down in an L hull's bay (ground_kit.gd).
+func _spawn_rover():
+	rover = null
+	if "--surface-rover" in OS.get_cmdline_user_args():
+		# dev: a rover on the ground whatever you fly, for review shots
+		g.sites.kit.rv().owned = true
+		g.sites.kit.rv().wrecked = false
+		rover = Rover.new(self, _free_spot(ramp_p + Vector2(64.0, 6.0)), -PI * 0.5)
+		if "--surface-drive" in OS.get_cmdline_user_args() and not ore_nodes.is_empty():
+			# dev: at the wheel, the arm on the first ore node
+			var o: Dictionary = ore_nodes[0]
+			rover.p = _free_spot(o.p + Vector2(-34.0, 6.0))
+			rover.ang = (o.p - rover.p).angle()
+			rover.board()
+			rover.start_arm(o)
+		return
+	if g.get("sites") == null or not g.sites.kit.deploys() or bool(g.sites.kit.rv().wrecked):
+		return
+	if g.get("landing") != null and g.landing.shuttle():
+		return
+	var at: Vector2 = _free_spot(ramp_p + Vector2(64.0, 6.0))
+	rover = Rover.new(self, at, -PI * 0.5)
+
+func driving() -> bool:
+	return rover != null and rover.driving
 
 # ------------------------------------------------------------- generation
 
@@ -408,7 +494,11 @@ func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
 			return false
 	return true
 
+## On foot (everyone): a blizzard drags at your boots (weather.gd).
 func move(p: Vector2, step: Vector2, r: float) -> Vector2:
+	return _move(p, step * Weather.walk_mult(str(wx.kind), float(wx.strength)), r)
+
+func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 	var nx := p + Vector2(step.x, 0)
 	if not blocked(nx, r) and step_ok(p, nx, r):
 		p = nx
@@ -443,7 +533,10 @@ func _process(dt: float):
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
 	if not dead and not leaving and not busy and modal == null:
-		step_player(dt)
+		if driving():
+			rover.drive(dt)
+		else:
+			step_player(dt)
 	for e in enemies:
 		if not e.dead and not calm:
 			step_enemy(e, dt)
@@ -483,6 +576,7 @@ func _process(dt: float):
 	sm.set_shader_parameter("cam_x", cam.x)
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
+	_weather_step()
 	terrain.update(view_rect, world.scale, vt)
 	vox.queue_redraw()
 	shade.queue_redraw()
@@ -522,6 +616,8 @@ func step_npcs(dt: float):
 				n.to = n.p
 
 func fire() -> bool:
+	if driving():
+		return false
 	if nofire:
 		if t - warn_t > 3.0:
 			warn_t = t
@@ -530,12 +626,16 @@ func fire() -> bool:
 	return super.fire()
 
 func grenade() -> bool:
+	if driving():
+		return false
 	if nofire:
 		fire()
 		return false
 	return super.grenade()
 
 func melee() -> bool:
+	if driving():
+		return false
 	if nofire:
 		fire()
 		return false
@@ -548,7 +648,18 @@ const OPEN_RANGE := 1.4
 const OPEN_SEE := 620.0           # v0.55: in the open they spot you as far as a rifle reaches
 
 func see_r() -> float:
-	return OPEN_SEE
+	return OPEN_SEE * see_mult()      # v0.84: storms close it right in
+
+func roll():
+	if driving():
+		return
+	super()
+
+## v0.84: at the wheel, shots hit the rover instead of you.
+func hurt_player(dmg: float, from: Vector2, air := false):
+	if rover != null and rover.absorb(dmg):
+		return
+	super(dmg, from, air)
 
 func spawn_enemy(p: Vector2, room: int, role := "?") -> Dictionary:
 	var e: Dictionary = super.spawn_enemy(p, room, role)
@@ -574,7 +685,7 @@ func step_work(dt: float):
 		"ore":
 			var o: Dictionary = work.ref
 			var res := int(o.res)
-			work.acc = float(work.acc) + g.sites.drill_rate(res) * dt
+			work.acc = float(work.acc) + g.sites.drill_rate(res) * g.sites.kit.tool_rate() * dt
 			if float(work.acc) >= 1.0:
 				var n := mini(int(work.acc), int(o.n))
 				work.acc = float(work.acc) - n
@@ -697,13 +808,18 @@ func update_near():
 	var keep = near if not work.is_empty() else null
 	near = null
 	prompt = ""
+	if driving():
+		var ni: Array = rover.near_info()
+		near = ni[0]
+		prompt = ni[1]
+		return
 	var p: Vector2 = player.p
 	for a in allies:
 		if a.down and p.distance_to(a.p) < REVIVE_R:
 			near = {"kind": "sf_revive", "a": a, "at": a.p}
 			prompt = g.controls.prompt("interact") + " Revive %s" % str(a.name)
 			return
-	if keep != null and str(keep.kind) in ["sf_ore", "sf_salvage"] and p.distance_to(keep.at) < 46.0:
+	if keep != null and str(keep.kind) in ["sf_ore", "sf_salvage"] and p.distance_to(keep.at) < maxf(46.0, g.sites.kit.tool_reach() + 6.0):
 		near = keep
 		prompt = "Drilling..." if str(keep.kind) == "sf_ore" else "Cutting... %d%%" % int(100.0 * float(keep.ref.t) / cut_time())
 		return
@@ -713,6 +829,10 @@ func update_near():
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
 			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done else "")
+		return
+	if rover != null and not rover.wrecked and p.distance_to(rover.p) < Rover.BOARD_R:
+		near = {"kind": "sf_rover", "at": rover.p}
+		prompt = g.controls.prompt("interact") + " Drive the rover" + ("  ·  hopper %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
 		return
 	for k in kiosks:
 		if p.distance_to(k.p) < 34.0:
@@ -734,7 +854,7 @@ func update_near():
 			prompt = g.controls.prompt("interact") + " Cut free: %s" % str(s.label)
 			return
 	for o in ore_nodes:
-		if int(o.n) > 0 and p.distance_to(o.p) < 40.0:
+		if int(o.n) > 0 and p.distance_to(o.p) < g.sites.kit.tool_reach():
 			near = {"kind": "sf_ore", "ref": o, "at": o.p}
 			var room: int = g.sites.pack_room(int(o.res))
 			prompt = (g.controls.prompt("interact") + " Drill %s" % str(g.db.res(int(o.res)).name)) if room > 0 else "Backpack full: stow it in your ship"
@@ -743,7 +863,12 @@ func update_near():
 func interact():
 	if near == null or leaving or modal != null:
 		return
+	if str(near.kind).begins_with("rv_"):
+		rover.interact(near)
+		return
 	match str(near.kind):
+		"sf_rover":
+			rover.board()
 		"sf_revive":
 			revive(near.a)
 		"sf_ship":
@@ -887,6 +1012,10 @@ func leave():
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if g.sites.pack_units() > 0:
 		g.sites.stow()
+	if rover != null or g.sites.kit.hopper_units() > 0 or bool(g.sites.kit.rv().wrecked):
+		var rn: String = g.sites.kit.recover()
+		if rn != "":
+			g.notify(rn, Color("#a7e2d6"))
 	if not contract.is_empty() and objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -933,6 +1062,8 @@ func draw_room(v):
 		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
+	if rover != null:
+		rover.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -951,7 +1082,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1)
-	if not dead:
+	if not dead and not driving():
 		var pose := player_pose()
 		var lift := ground_lift(player.p) + player_bob(pose)
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
@@ -1011,7 +1142,9 @@ func draw_shade():
 			_shadow(a.p, 11.0)
 	if not crew.is_empty():
 		_shadow(crew.p, 11.0)
-	if not dead:
+	if rover != null and visible_at(rover.p, 40.0):
+		_shadow(rover.p, 26.0, 0.9)
+	if not dead and not driving():
 		_shadow(player.p, 11.0)
 
 ## Bullets, sparks and marks over the voxels, lifted to gun height above the
@@ -1032,6 +1165,17 @@ func draw_fx():
 			fx_node.draw_line(c - Vector2(k, 0), c + Vector2(k, 0), Color(1.0, 0.3, 0.3), 2.0)
 			fx_node.draw_line(c - Vector2(0, k), c + Vector2(0, k), Color(1.0, 0.3, 0.3), 2.0)
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
+	if rover != null:
+		rover.draw_fx(fx_node, vt)
+	# v0.84: a handheld mining beam (the pulse cutter and arc multitool)
+	if str(work.get("kind", "")) == "ore" and int(g.sites.kit.st().tool) > 0:
+		var o: Dictionary = work.ref
+		var a: Vector2 = player.p + Vector2.from_angle(float(player.face)) * 10.0 - Vector2(0, (GUN_H + ground_lift(player.p)) * vt)
+		var b: Vector2 = o.p - Vector2(0, (ground_lift(o.p) + 6.0) * vt)
+		var bc: Color = Color(g.db.res(int(o.res)).color)
+		fx_node.draw_line(a, b, Color(bc.r, bc.g, bc.b, 0.6), 2.0 + sin(t * 30.0))
+		fx_node.draw_line(a, b, Color(1, 1, 1, 0.8), 1.0)
+		fx_node.draw_circle(b, 3.5 + sin(t * 22.0), Color(bc.r, bc.g, bc.b, 0.8))
 	if player.aim and not dead:
 		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
 		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
@@ -1072,9 +1216,13 @@ func feed_suit():
 	if not salvage_pts.is_empty():
 		lines.append(["Salvage: %d to cut" % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
 	lines.append(["Your ship: pad %d" % int(ship_pad.n) if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
+	if rover != null:
+		lines.append(rover.hud_line())
+	if str(wx.kind) != "":
+		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
-	var ammo := "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)])
+	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)])
 	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
 	var squad := ""
 	if not allies.is_empty():

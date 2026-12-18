@@ -9,6 +9,7 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const GLOBE := preload("res://shaders/globe_hd.gdshader")
+const Weather := preload("res://src/planets/weather.gd")
 
 ## Marker shape and colour by site kind.
 const MARKS := {"city": ["square", Style.GOLD], "lz": ["square", Style.GOOD], "outpost": ["diamond", Style.GOLD], "camp": ["triangle", Style.BAD],
@@ -57,7 +58,7 @@ static func build(ui, body: VBoxContainer):
 		list.add_child(ui.lbl(("%s  ·  %s" % [str(b.name).to_upper(), "moon, airless" if b.airless else "planet, atmosphere"]), 8, Style.DIM))
 		for s in L.sites_on(bk):
 			list.add_child(_site_row(ui, g, L, s, here == bk, list.custom_minimum_size.x))
-	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
+	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts, and any L hull carrying a ground rover at wild sites). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
 	list.add_child(foot)
 	list.add_child(ui.lbl("Fly into a landing zone (the dashed ring in flight) and press " + g.controls.prompt("use") + " to land  ·  the site you pick here becomes the default", 8, Style.DIM))
 
@@ -79,6 +80,8 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	sizes.add_theme_constant_override("separation", 4)
 	for c in ["S", "M", "L"]:
 		var ok: bool = L.CLS_RANK[c] <= int(L.CLS_RANK.get(str(s.get("max_cls", "M")), 1))
+		if c == "L" and str(s.get("kind", "")) in L.ROUGH_KINDS and g.sites.kit.has_rover():
+			ok = true
 		sizes.add_child(ui.lbl(c, 8, Style.GOOD if ok else Color(Style.DIM, 0.45)))
 	if str(s.get("kind", "")) in ["lz", "city"]:
 		sizes.add_child(ui.lbl("XL", 8, Style.GOLD))
@@ -90,6 +93,10 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	if int(L.st().visited.get(key, 0)) > 0:
 		info += "  ·  visited"
 	v.add_child(ui.lbl(info, 8, Style.DIM))
+	# v0.84 surface weather: the forecast at the site (src/planets/weather.gd)
+	if Weather.kind_of(s) != "":
+		var ws: Dictionary = Weather.state(s, float(g.S.get("play_time", 0.0)))
+		v.add_child(ui.lbl("Weather: " + Weather.forecast(s, float(g.S.get("play_time", 0.0))), 8, Color("#ffb347") if float(ws.strength) > 0.0 else Style.DIM))
 	v.add_child(ui.wrap_lbl(str(s.get("desc", "")), 8, Style.TEXT, w - 40.0))
 	var why: String = L.lock(key)
 	var label: String = "Land here" if in_corr else "Fly to the landing zone"
