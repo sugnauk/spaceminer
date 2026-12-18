@@ -465,12 +465,15 @@ func battles(dt: float, offline: bool):
 	for k in s.contested.keys():
 		var si := int(k)
 		var c: Dictionary = s.contested[k]
-		c.t = float(c.t) + dt
+		# a battle that is a galaxy event (galaxy_events.gd) runs slowed down,
+		# so it lasts long enough for you to join and swing it
+		var bdt := dt * float(c.get("pace", 1.0))
+		c.t = float(c.t) + bdt
 		var att := float(c.s)
 		var def_s := float(s.strength.get(k, 0.0))
 		var dm: float = g.galaxy.defence_mult(si)
-		att = maxf(0.0, att - BATTLE_K * def_s * dm * dt)
-		def_s = maxf(0.0, def_s - BATTLE_K * float(c.s) * dt / dm)
+		att = maxf(0.0, att - BATTLE_K * def_s * dm * bdt)
+		def_s = maxf(0.0, def_s - BATTLE_K * float(c.s) * bdt / dm)
 		var floor_s := garrison_cap(si) * 0.15 if g.galaxy.protected(si) else 0.0
 		def_s = maxf(def_s, floor_s)
 		c.s = att
