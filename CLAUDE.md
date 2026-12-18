@@ -10,7 +10,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `godot/content.json` | Generated data tables (resources, hulls, units, structures, plans, codex). **Edit `tools/content.py` (+ `content_codex.py`) and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
 | `godot/src/<area>/` | One module per system; see below |
 | `godot/src/tests/` | Headless test suites (see Testing) |
-| `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
+| `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `kiosk_shot.gd` (screenshot the Security office kiosk, run under xvfb-run), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
 | `godot/shaders/`, `godot/assets/` | Shaders; music, sfx, fonts, brand, voxel models |
 | `tools/` | `content.py` (data), `release.py` (CI release), `audio.py` (generated sound), `brand*.py`, `foot_sweep.sh`, `test.sh` |
 | `tests/fixtures/` | Old saves for migration tests |
