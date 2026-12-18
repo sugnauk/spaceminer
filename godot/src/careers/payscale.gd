@@ -4,7 +4,7 @@ extends RefCounted
 ## about the same per hour for the same tier of ship.
 ##
 ## Ranks follow the ships you fly (HULLS tier in content.json):
-##   0 starter   the free Prospector                 RATE  800 CR/min (~48k/h)
+##   0 starter   the free Skiff (v0.87; the Prospector before)                 RATE  800 CR/min (~48k/h)
 ##   1 early     a bought small (S) ship                  1,800       (~108k/h)
 ##   2 mid       a medium (M) hull                         3,500       (~210k/h)
 ##   3 upper     a large (L) hull                          5,500       (~330k/h)

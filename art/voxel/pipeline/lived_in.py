@@ -32,7 +32,7 @@ import voxlib as V
 
 # lead brand of each hull (collabs: the lead brand sets the wear)
 BRAND = {
-    "prospector": "optimus", "cutter": "optimus", "forge": "optimus", "dreadminer": "optimus",
+    "prospector": "optimus", "skiff": "optimus", "cutter": "optimus", "forge": "optimus", "dreadminer": "optimus",
     "worldbreaker": "optimus", "bastion": "optimus", "scrapjaw": "optimus",
     "kestrel": "wartech", "hound": "wartech", "halberd": "wartech", "harrow": "wartech",
     "paragon": "wartech", "talon": "wartech", "lancer": "wartech", "gemini": "wartech",

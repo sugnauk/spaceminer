@@ -170,8 +170,11 @@ CODEX = [
     "Own or inspect an Umbra hull."),
  # ----------------------------------------------------------------- ships
  _c("ship_prospector", "ships", "Optimus Prospector",
-    "The tug every new corporation is handed on day one: a mining laser, a gun and a hold the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+    "Optimus's little ore ferry, grown up: a bubble cab, a mining laser, a gun and an open ore skip half again the Skiff's. The ship most crews buy once the Skiff's hold starts to pinch.",
     "Own or inspect the Prospector."),
+ _c("ship_skiff", "ships", "Optimus Skiff",
+    "The runabout every new corporation is handed on day one: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+    "Own or inspect the Skiff."),
  _c("ship_mule", "ships", "Atlas Mule",
     "A box truck with thrusters. The Mule's tall cargo box makes it the cheapest way to move small loads, and its sheer plainness keeps pirates from guessing what's inside.",
     "Own or inspect the Mule."),

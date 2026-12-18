@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+from brand_optimus_a_kit import pebble  # noqa: E402
 import lived_in  # noqa: E402
 import kit_ships as K  # noqa: E402
 import kit_hulls as H  # noqa: E402
@@ -52,9 +53,10 @@ def dreadminer():
     # Heights: keel 4, hull 16, upper deck 19, sponsons 12, head 14,
     # mandibles 13, bridge 23, hoppers 25, smelter 25 (+stacks 32).
     # --- hull ----------------------------------------------------------
-    m.polygon([(-62, -15), (34, -15), (40, -12), (40, 12), (34, 15), (-62, 15)], 0, 3.9, "opt_iron")
-    m.polygon([(-60, -14), (30, -14), (37, -10), (37, 10), (30, 14), (-60, 14)], 1, 15.9, "opt_yellow")
-    m.polygon([(-54, -9), (18, -9), (18, 9), (-54, 9)], 16, 18.9, "opt_iron")
+    # v0.87: rounded masses (pebbles) instead of boxes, after Angus's note
+    pebble(m, (-12, 0, 2), 53, 52, 16, 4, "opt_iron", p=2.8)
+    pebble(m, (-12, 0, 7), 50, 49, 15, 9.5, "opt_yellow", p=2.6)
+    pebble(m, (-18, 0, 16), 37, 36, 9.5, 3.5, "opt_iron", p=2.6)
     x, y = m.xy()
     ay = np.abs(y)
     h = m.heights()
@@ -66,26 +68,15 @@ def dreadminer():
     O.iron_skin(m, -54, 18, rows=(17,), seams=3)
     # --- sponsons: heavy bolted armour, fin banks, boarding hatch ------
     for s in (1, -1):
-        O.slab(m, -58, 22, *sym(s, 13, 25), 1, 12)
+        pebble(m, (-18, 19 * s, 6), 40, 40, 6.5, 6.2, "opt_yellow", p=2.4)
+        pebble(m, (-18, 19 * s, 2), 41, 41, 7, 2.5, "opt_iron", p=2.4)
         x, y = m.xy()
-        side = s * y > 13.5
-        K.cut_above(m, side & (x - 22 > -(25 - s * y) * 0.0) & (x + s * y > 41), 9)      # chamfered nose
-        K.cut_above(m, side & (x + s * y > 44), 6)
-        K.cut_above(m, side & (x < -48) & (s * y - 18 > (x + 48) * -0.0) & (s * y > 21), 7)
-        K.cut_above(m, side & (x - (-58) < (s * y - 18) * 1.2), 0)
         O.fins(m, -52, -30, *sym(s, 16, 24), 12, 16, seed=3 + s)
         O.plate_grid(m, rect(m, -28, 18, *sym(s, 14, 24)) & (m.heights() == 12), px=8, py=5, ox=3, oy=1)
         H.panel(m, -24, -10, *sym(s, 16, 22), "opt_yellow", trim="opt_yellow2", seam=[-17.5])
         O.chev_band(m, 14, 18, *sym(s, 14, 24))
         K.vent(m, -6, sym(s, 16, 22)[0], 6, sym(s, 16, 22)[1], slat="opt_iron", gap="dark", axis="x")
         O.skin(m, -58, 22, 12, lit=8, iron=(2,), hazard_rows=(4,), seams=8, seed=13 + s, sides=(s,))
-    for s in (1, -1):                                   # iron buttress ribs on the flanks
-        for rx in range(-50, 14, 9):
-            blk(m, rx, rx + 2, *sym(s, 25, 26), 1, 11, "opt_iron")
-            K.v(m, rx + 0.5, s * 25.5, 10, "opt_iron2")
-            K.v(m, rx + 1.5, s * 25.5, 6, "steel2")
-        for rx in (-64, -60):
-            blk(m, rx, rx + 2, *sym(s, 24, 25), 1, 20, "opt_iron")
     for (px, py) in ((-17, 19), (10, 19)):
         for s in (1, -1):
             pr = rect(m, px - 3.5, px + 3.5, s * py - 3.5, s * py + 3.5)
@@ -98,7 +89,7 @@ def dreadminer():
     O.side_hatch(m, -1, 3, 1, 3, 8)
     K.stack(m, 1.0, 23.5, "lamp_amber")
     # --- crusher head between the mandible roots --------------------------
-    O.slab(m, 32, 46, -17, 17, 0, 14, mat="opt_iron", trim="opt_iron2", under=None, bolts="steel2")
+    pebble(m, (39, 0, 6.5), 8, 8, 17, 7.5, "opt_iron", p=2.8)
     H.panel(m, 33, 40, -15, 15, "opt_yellow", trim="opt_yellow2", seam=[36.5])
     K.chevrons(m, 40.5, -15, 45, 15, period=2, a="hazard", b="hazard_k")
     x, y = m.xy()
@@ -143,7 +134,7 @@ def dreadminer():
         m.cylinder((34, 20 * s, 13), 3.0, 2.0, "z", "steel")
         K.v(m, 34, 20 * s, 15, "hazard")
     # --- bridge, forward over the head ---------------------------------------
-    O.slab(m, 18, 34, -8, 8, 16, 21, under=None)
+    pebble(m, (26, 0, 17), 9, 9, 8.5, 5, "opt_yellow", p=2.4)
     O.skin(m, 18, 34, 21, lit=19, iron=(17,), seams=4, seed=8)
     O.bridge(m, 20, 36, -7, 7, 21, 25, glass_len=4, seed=3)
     H.mast(m, 23.5, 4.5, 25, 6, bars=((2, 2), (4, 1)), mat="steel")
@@ -191,7 +182,7 @@ def dreadminer():
     m.paint_top(rect(m, 26, 30, 4, 7) & (m.heights() == 25), "orange")
     m.paint_top(rect(m, 26, 30, -7, -4) & (m.heights() == 25), "orange")
     # --- engines -----------------------------------------------------------------
-    O.slab(m, -66, -56, -24, 24, 0, 22)
+    pebble(m, (-60, 0, 10.5), 6, 6.5, 24, 11.5, "opt_yellow", p=2.6)
     for s in (1, -1):
         O.chev_band(m, -65, -57, *sym(s, 15, 23))
         H.panel(m, -65, -58, *sym(s, 3, 12), "opt_iron", trim="opt_iron2")

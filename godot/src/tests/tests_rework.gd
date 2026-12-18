@@ -93,7 +93,7 @@ func test_fixtures():
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
 		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)), "fixture %s keeps its credits (plus the v0.66 research refund)" % name)
-		ok(g.S.hull_owned == hulls, "fixture %s keeps its hulls" % name)
+		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the v0.87 Skiff starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
 			units2 += w.units.size()
@@ -1487,11 +1487,11 @@ func test_ships_v24():
 		var h: Dictionary = g.db.hull(i)
 		keys.append(str(h.key))
 		ok(FileAccess.file_exists("res://assets/voxel/vx_ship_%s.json" % h.key), "%s has a voxel model" % h.name)
-		if i > 0:
+		if i != g.db.starter:
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok(g.hull_lock(i) == "", "%s is for sale for credits alone" % h.name)
-	ok(keys.size() == 32 and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "32 hulls including the new ones and the fighters")
+	ok(keys.size() == 33 and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "33 hulls including the new ones, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -2278,10 +2278,10 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) and g.S.hull_owned == hulls and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
 		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
-		ok(g.purchases.insured(0) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
+		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
 		ok(g.combat.flag_hp() > 0.0 and g.combat.flag_hp() <= g.combat.flag_max() + 0.01 and g.damage.spots().is_empty(), "v0.23.1 fixture %s flies with a sound hull" % name)
 		ok(g.hold.lots() is Array and g.gear.display() is Dictionary and g.hold.cells() > 0, "v0.23.1 fixture %s: the hold and ship storage work" % name)
 		var c0 := float(g.S.credits)
@@ -2305,7 +2305,7 @@ func test_save_migration():
 		b.flag_hp = NAN
 		b.loadouts = [{"name": "old", "hull": 999, "equipment": {}}, {}, 7, {}]
 		var m: Dictionary = g.saver.migrate(b)
-		ok(m.hull_owned == [0, 9] and int(m.hull_id) == 0, "a broken save keeps only real, owned hulls and flies the starter")
+		ok(m.hull_owned == [0, 9, g.db.starter] and int(m.hull_id) == g.db.starter, "a broken save keeps only real, owned hulls and flies the starter")
 		ok(m.insured == [] and m.mods == {} and m.paint == {"9": "hazard"} and m.paints == {"9": ["hazard"]}, "a broken save's refits and insurance are cleaned up")
 		ok(m.hold.hidden is Dictionary and float(m.pilot.sub.engines) == 1.0 and float(m.pilot.sub.power) == 1.0 and int(m.pilot.pips.wep) == 2, "a broken save's stores get safe defaults")
 		ok(not m.has("flag_hp") and m.loadouts[0] == {} and m.loadouts[2] == {}, "a broken save's hull points and stale loadouts reset")
@@ -2931,7 +2931,7 @@ func test_sales_hall():
 	var old_owned: Array = g.S.hull_owned.duplicate()
 	g.S.credits = 3000000.0
 	ok(rent.fee(9, 3) == roundf(g.hull_cost(9) * 0.06), "a rental costs 2% of the price per in-game hour")
-	ok(rent.lock(9, 0) != "" and rent.lock(9, 25) != "" and rent.lock(0, 2) != "", "rentals run 1 to 24 hours, and not for a ship you own")
+	ok(rent.lock(9, 0) != "" and rent.lock(9, 25) != "" and rent.lock(g.db.starter, 2) != "", "rentals run 1 to 24 hours, and not for a ship you own")
 	# from a docked station the hall replaces the hangar
 	ok(ex.dock() and ex.in_hangar(), "dock first")
 	ok(g.has_method("sales_hall_enter") and g.sales_hall_enter(), "game.sales_hall_enter() opens the sales hall")
@@ -5442,7 +5442,7 @@ func test_codex_v27():
 	g.S[cx.store_key] = cx.store_default()
 	g.S.achievements = {}
 	cx.scan()
-	ok(cx.is_unlocked("sys_kepler") and cx.is_unlocked("world_temperate") and cx.is_unlocked("ship_prospector") and cx.is_unlocked("maker_optimus") and cx.is_unlocked("lore_charter") and cx.is_unlocked("guide_records"), "a new game's codex starts with home, its planet and the starter ship")
+	ok(cx.is_unlocked("sys_kepler") and cx.is_unlocked("world_temperate") and cx.is_unlocked("ship_skiff") and cx.is_unlocked("maker_optimus") and cx.is_unlocked("lore_charter") and cx.is_unlocked("guide_records"), "a new game's codex starts with home, its planet and the starter ship")
 	ok(bool(cx.st().primed) and cx.unread() == 0, "the first scan is silent")
 	ok(not cx.is_unlocked("sys_ember") and not cx.is_unlocked("thr_rust_gunship"), "undiscovered entries stay locked")
 	# --- discovery from events
@@ -5562,10 +5562,10 @@ func test_codex_v27():
 	g.ui.open("codex")
 	var texts := _texts(g.ui.body)
 	ok(g.ui.tab == "codex" and g.ui.win.visible and texts.has("???") and texts.has("Not yet discovered.  Hint: Own or inspect the Nightjar."), "the codex shows a locked entry as ??? with its hint")
-	cx.ui_entry = "ship_prospector"
+	cx.ui_entry = "ship_skiff"
 	g.ui.refresh()
 	texts = _texts(g.ui.body)
-	ok(texts.has(str(cx.entry("ship_prospector").text)), "an unlocked entry shows its text")
+	ok(texts.has(str(cx.entry("ship_skiff").text)), "an unlocked entry shows its text")
 	g.ui.open("achievements")
 	var cards := 0
 	for n in g.ui.body.find_children("*", "PanelContainer", true, false):

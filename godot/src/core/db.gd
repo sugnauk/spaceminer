@@ -7,6 +7,7 @@ var systems: Array = []      # SYSTEMS with "first" and "count" planet indices
 var slots: Array = ["weapon", "engine", "cargo", "reactor", "scanner", "tractor", "bay", "cooling", "aux"]
 var res_count := 0
 var struct_by_key: Dictionary = {}
+var starter := 0            # the free starter hull (v0.87: the Skiff; it was hull 0, the Prospector)
 var mega_by_key: Dictionary = {}
 
 # Default palettes for generated planets that do not specify colours.
@@ -34,6 +35,9 @@ var lanes: Array = []        # [[a, b], ...] system index pairs
 func _init():
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))
 	res_count = data.RES.size()
+	for hi in range(data.HULLS.size()):
+		if bool(data.HULLS[hi].get("starter", false)):
+			starter = hi
 	for si in range(data.SYSTEMS.size()):
 		_add_system(data.SYSTEMS[si])
 	home_systems = systems.size()

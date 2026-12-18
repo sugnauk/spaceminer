@@ -136,11 +136,11 @@ func give_back(why := "returned"):
 	if g.purchases != null and g.purchases.refit != null:
 		g.purchases.refit.strip(i)
 	if int(g.S.hull_id) == i:
-		var prev := int(a.get("prev", 0))
+		var prev := int(a.get("prev", g.db.starter))
 		if not g.S.hull_owned.has(prev):
-			prev = 0
-		if not g.S.hull_owned.has(0):
-			g.S.hull_owned.append(0)
+			prev = g.db.starter
+		if not g.S.hull_owned.has(g.db.starter):
+			g.S.hull_owned.append(g.db.starter)
 		g.S.hull_id = prev
 		g.ship.compute()
 		g.rebuild_companions()
