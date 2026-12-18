@@ -53,4 +53,6 @@ jobs:
           node run.mjs ${{ matrix.channel }} ${{ matrix.angle }} 150 ${{ matrix.channel }}-${{ matrix.angle }} || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots-${{ matrix.channel }}-${{ matrix.angle }}, path: tools/wintest/shots/ }
+        with:
+          name: shots-${{ matrix.channel }}-${{ matrix.angle }}
+          path: tools/wintest/shots/
