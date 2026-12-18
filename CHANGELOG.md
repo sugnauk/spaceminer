@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.83.2 (2026-12-18)
+
+- Developer: the test suite can now run one group or one check at a time (`tools/test.sh`), and CI prints how long each suite takes.
+- Two timing checks (galaxy simulation and the 500-ship stress frame) no longer fail when a build machine stalls for a moment.
+
 ## v0.83.1 (2026-12-18)
 
 - Ground combat (derelicts, boarding and planet sites) now walks like the stations: steps ease in and out, the body turns smoothly and the full walk bob plays.
