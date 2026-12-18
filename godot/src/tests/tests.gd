@@ -2306,21 +2306,14 @@ func test_no_pixel_art():
 ## outlying structure has cargo, then each trip lifts off a hub berth, flies a
 ## curved course to that structure, sets down there and flies home to a new berth.
 func test_ferries():
-	fresh()
+	# leaves the game state alone: test_autoplay runs on what earlier suites left
 	var VW = preload("res://src/art/voxel_world.gd")
 	var vw = VW.new(g)
-	var w: Dictionary = g.world()
-	w.structures.clear()
+	var w := {"structures": [{"key": "refinery", "p": Vector2(-680, 2107), "status": "idle"},
+		{"key": "depot", "p": Vector2(680, 2107), "status": "idle"}]}
+	var drops_before: Dictionary = g.fleet.recent_drop.duplicate()
 	g.fleet.recent_drop.clear()
-	g.S.credits = 1e6
-	for k in g.db.res_count:
-		g.S.stock[k] = 50
-	g.S.plans["refining"] = true
-	ok(g.industry.build("refinery", int(g.S.current)) and g.industry.build("depot", int(g.S.current)), "built a refinery and a depot out in the field")
 	var field: Array = vw.links(w).filter(func(l): return l[3])
-	for b in w.structures:
-		b.status = "idle"
-	field = vw.links(w).filter(func(l): return l[3])
 	ok(field.size() == 2 and vw.ferry_poses(field, 10.0).is_empty(), "no ferries while nothing out there has cargo")
 	var depot: Dictionary = w.structures.filter(func(b): return b.key == "depot")[0]
 	g.fleet.recent_drop[depot.p] = 100.0
@@ -2356,6 +2349,7 @@ func test_ferries():
 	ok(at_dest > 100, "ferries set down on the structures they serve")
 	ok(berths.size() >= 4, "ferries use different hub berths trip to trip (%d)" % berths.size())
 	ok(bend > 15.0, "courses curve away from the old straight line (%.0f)" % bend)
+	g.fleet.recent_drop = drops_before
 	vw.layer.free()
 	vw.fx.free()
 
