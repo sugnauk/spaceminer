@@ -1153,9 +1153,10 @@ func draw_room(v):
 	for n in npcs:
 		if not visible_at(n.p, 30.0, floor_z(n.p)):
 			continue
-		var mdl := "vx_chr_crew"
-		if n.model == "pilot":
-			mdl = frame("vx_chr_player", n.walk, bool(n.get("mv", false)))
+		if n.model != "pilot":
+			Gait.crew(v, n.p, n.face, tint(n.slot), floor_z(n.p), char_order(n.p), float(n.walk), bool(n.get("mv", false)))
+			continue
+		var mdl: String = frame("vx_chr_player", n.walk, bool(n.get("mv", false)))
 		v.put(mdl, n.p, n.face, 1.0, tint(n.slot), floor_z(n.p) + bounce(n.walk, bool(n.get("mv", false))), char_order(n.p))
 	if buddy != null:
 		buddy.draw(v)

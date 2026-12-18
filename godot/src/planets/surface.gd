@@ -1205,13 +1205,16 @@ func draw_room(v):
 	for n in npcs:
 		if visible_at(n.p, 30.0):
 			var base := str(n.model)
-			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving and base != "vx_chr_crew" else (base + "_idle" if base != "vx_chr_crew" else base)
+			if base == "vx_chr_crew":
+				Gait.crew(v, n.p, n.face, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving)
+				continue
+			var nm2 := Gait.frame(base, float(n.walk), true, v) if n.moving else base + "_idle"
 			v.put(nm2, n.p, n.face, 1.0, Color(0, 0, 0, 1), ground_lift(n.p), n.p.y + 0.1)
 	if not crew.is_empty():
-		v.put("vx_chr_crew", crew.p, crew.face, 1.0, Color(0, 0, 0, 1), ground_lift(crew.p), crew.p.y + 0.1)
+		Gait.crew(v, crew.p, crew.face, Color(0, 0, 0, 1), ground_lift(crew.p), crew.p.y + 0.1, float(crew.walk), bool(crew.get("moving", false)))
 	for a in allies:
 		if visible_at(a.p, 30.0):
-			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1)
+			Gait.crew(v, a.p, float(a.face), Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1, float(a.walk), bool(a.get("moving", false)) and not a.down)
 	if not dead and not driving():
 		var pose := player_pose()
 		var lift := ground_lift(player.p) + player_bob(pose)

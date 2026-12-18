@@ -2884,11 +2884,10 @@ func draw_room(v):
 	for b in blasts:
 		v.add_light(b.p, ground_lift(b.p) + 16.0, float(b.r) * 2.2, Color(1.0, 0.65, 0.3), float(b.t) * 3.0)
 	if not crew.is_empty():
-		var cm := "vx_chr_crew"
-		v.put(cm, crew.p, crew.face, 1.0, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1)
+		Gait.crew(v, crew.p, crew.face, Color(0, 0, 0, 1), 0.0, crew.p.y + 0.1, float(crew.walk), bool(crew.get("moving", false)))
 	for a in allies:
 		if visible_at(a.p, 30.0):
-			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), deck_z, a.p.y + 0.1)
+			Gait.crew(v, a.p, float(a.face), Color(0, 0, 0.45 if a.down else 0.0, 1), deck_z, a.p.y + 0.1, float(a.walk), bool(a.get("moving", false)) and not a.down)
 	if not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
