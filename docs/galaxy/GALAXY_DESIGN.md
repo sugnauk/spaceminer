@@ -176,14 +176,21 @@ Answered by Angus on 18 December 2026:
 2. **Whether the Vharr trade: decided.** The Swarm stays hostile by
    default. Vharr Gate is the one place they trade, behind heavy customs
    and only above a standing threshold.
-3. **The player's part in territory: open, with a working default.**
-   Angus turned down "factions fight among themselves and the player only
-   sways them", and is undecided between the alternatives (own and hold
-   systems; win systems for a faction; both). Working default until he
-   decides: **both, in stages**. You fight for a faction first and can be
-   made governor of a system; later you can break away and hold systems of
-   your own. Phase 9 is planned so either half can ship alone. **Revisit
-   with Angus before Phase 9 starts.**
+3. **The late game: decided, missions and a personal empire, not
+   territory.** Angus wants the core of the late game to be missions:
+   story arcs told through mission chains, establishing your bases across
+   systems, and unlocking every ship, "a bit like GTA's late game". So:
+   - the player does not own or govern systems; the factions' territorial
+     struggle (Phase 9) runs as the backdrop that creates missions,
+     shortages and danger;
+   - each region gets story chains with recurring characters (Phase 10.3),
+     and their outcomes change that region;
+   - your bases and stations spread across systems (today's home base and
+     station network, `careers/base.gd`, `factions/colonies.gd`), each
+     unlocking local missions, services and income;
+   - the full ship roster is a long-term collection goal, with some hulls
+     unlocked by story chains, reputation or region (Foundry shipyards,
+     Outlaw Port's illegal dealers, Vharr Gate tech).
 4. **Old saves: decided, not kept.** The new galaxy replaces the old one for
    everyone. A save from before the atlas is not migrated: loading one
    shows a notice, keeps the old file as a backup and starts a new game.

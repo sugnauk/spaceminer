@@ -83,7 +83,7 @@ and archetype (`galaxy/universe.gd security()`).
 | Ore prices are one global market | Phase 8 adds per-system multipliers on top first, then inventories. The global market stays the fallback so nothing breaks midway |
 | Traffic NPCs are not saved and are rebuilt on load | Fine for incidental ships. Cargo that matters (freight flows) lives in the economy store, and traffic only *shows* it, so nothing duplicates or vanishes |
 | "Concord" are ancient aliens and the Vharr never trade in today's lore | Design questions 1 and 2 in GALAXY_DESIGN.md |
-| v0.71 removed territory from the player's late game | Design question 3 (open) |
+| v0.71 removed territory from the player's late game | Kept that way: Angus chose a mission-led late game (design decision 3); faction territory is simulated as the backdrop |
 | 7 security variables, 16 route fields, 30 entity types in the brief | Simplified, see section 7 |
 
 ## 5. Target architecture

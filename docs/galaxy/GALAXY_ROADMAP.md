@@ -395,7 +395,7 @@ For each batch:
 - **Tests:** depletion floor.
 - **Risk:** low.
 
-## Phase 9: Faction politics (design question 3 is open; working default "both, in stages")
+## Phase 9: Faction politics and the late-game loop
 
 ### 9.1 Sovereignty vs control (M)
 - **Goal:** separate legal owner, practical control and loyalty.
@@ -436,14 +436,14 @@ For each batch:
 - **Tests:** stage needs resources.
 - **Risk:** low.
 
-### 9.5b Player territory (L, working default, revisit with Angus)
-- **Goal:** the player wins systems for a faction and can be made governor; later breaks away and holds systems of their own.
-- **Needs:** 9.1, 9.4, 6.6.
-- **Files:** `galaxy/galaxy_sim.gd`, `factions/colonies.gd`, `factions/reputation.gd`.
-- **Do:** first half: enlistment and governorship granted by rank; second half: independent claims backed by player stations and garrisons, defended in sieges, protected offline.
-- **Done when:** either half ships alone and is playable.
-- **Tests:** offline never loses a player system; governorship follows standing.
-- **Risk:** high (design still open).
+### 9.5b Late-game loop: story chains, base network, ship collection (XL, split when started)
+- **Goal:** the late game Angus asked for: missions first, story arcs told through mission chains, your bases across systems, and every ship to unlock. Faction territory is the backdrop, not something the player owns.
+- **Needs:** 5.x identities (for regional stories), 6.6 reputation, 9.4 conflict events; story chains use 10.3 characters.
+- **Files:** `careers/jobs.gd`, `stations/contract_board.gd`, `progression/goals.gd`, `careers/base.gd`, `factions/colonies.gd`, `stations/sales_hall.gd`, `tools/content.py` (chains and unlocks as data).
+- **Do:** (a) mission chains as data: steps, characters, branching outcomes that change a region (a blockade lifted, a shipyard reopened); one chain per territory to start. (b) Bases in several systems, each unlocking local missions, services and income, building on today's base and station network. (c) A ship collection: every hull has an unlock path (buy, reputation, region dealer, story reward), shown as a collection screen.
+- **Done when:** a player past the mid game always has a story chain to follow, a base to expand and a ship to chase.
+- **Tests:** chain state survives save and load; outcomes apply once; every hull has a reachable unlock path.
+- **Risk:** medium (content volume; ship chains per batch like Phase 5).
 
 ### 9.6 Anti-snowball and soak (M)
 - **Goal:** no faction wipes the others in long runs.
