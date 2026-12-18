@@ -952,12 +952,8 @@ func draw_room(v):
 		if visible_at(a.p, 30.0):
 			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1)
 	if not dead:
-		var pose := "aim"
-		if player.moving and float(player.roll) <= 0.0:
-			pose = Gait.pose(float(player.walk), true)
-		var lift := ground_lift(player.p) + Gait.bounce(float(player.walk), pose != "aim", 0.6)
-		if float(player.roll) > 0.0:
-			lift += sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+		var pose := player_pose()
+		var lift := ground_lift(player.p) + player_bob(pose)
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
 	var ls: Array = (map.lamps as Array).duplicate()
