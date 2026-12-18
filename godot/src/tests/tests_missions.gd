@@ -939,6 +939,22 @@ func test_playtest_fixes():
 		g.S.cargo[int(e.res)] = 0
 		ok(int(J.target(e).planet) == far, "with the hold empty the marker goes back for another prize rock")
 		g.S.contracts.active.erase(e)
+	# v0.86: a station exchange takes extraction ore
+	var xw := -1
+	for wi in range(g.S.worlds.size()):
+		if g.progress.planet_open(wi) and not J.exchange_at(wi).is_empty() and not g.base.has_hub(wi):
+			xw = wi
+			break
+	if xw >= 0:
+		var hx := _mk("extract", 0, false)
+		hx.planet = xw
+		hx.rock_id = 4243
+		g.S.contracts.active.append(hx)
+		g.S.cargo[int(hx.res)] = int(hx.n)
+		ok(str(J.target(hx).label).begins_with("HAND IN") and int(J.target(hx).planet) == xw, "extraction ore goes to the exchange on the mission planet")
+		var crx := float(g.S.credits)
+		J.step_handin(hx, xw, J.exchange_at(xw)[0] + Vector2(0, g.exchange.BODY_R + 200.0))
+		ok(not g.S.contracts.active.has(hx) and float(g.S.credits) > crx and int(g.S.cargo[int(hx.res)]) == 0, "handing the ore in at the exchange finishes the job")
 	# prize rocks are worth the name even before rare ores are known
 	var pz: int = J.prize_ore(int(g.S.current), 0)
 	ok(g.db.rarity(pz) >= 1, "a prize rock is never plain stone or iron (%s)" % g.db.res(pz).name)
@@ -970,5 +986,16 @@ func test_playtest_fixes():
 		ok(reached, "the autopilot gets past the exchange to a waypoint behind it (%d m short)" % int(g.S.player.distance_to(dest)))
 		g.ship.autopilot = false
 		g.waypoint = null
+	# v0.86: mining contracts are priced on the pay scale at every tier
+	var pp = g.plots
+	var band_ok := true
+	for tier in range(5):
+		var nn: Vector2i = pp.PLOT_N[tier]
+		var n := (nn.x + nn.y) / 2
+		var mins: float = float(n) / float(pp.UNITS_PM[tier]) + pp.TRIP_MIN
+		var per_min: float = pp.pay_for(n, tier, "C") / mins
+		band_ok = band_ok and per_min >= 0.8 * g.pay.rate(tier) and per_min <= 1.2 * g.pay.rate(tier)
+	ok(band_ok, "mining contracts pay the tier's rate for the minutes they take")
+	ok(pp.pay_for(270, 4, "C") > 5.0 * pp.pay_for(55, 0, "C"), "an Elite mining contract pays far more than an Easy one (%s vs %s)" % [g.fmt(pp.pay_for(270, 4, "C")), g.fmt(pp.pay_for(55, 0, "C"))])
 	# a new game's missile rack fits the starter ship
 	ok(int(g.pilot.store_default().missiles) <= g.pilot.missiles_max(), "a new game's missile count fits the starter's rack")

@@ -116,6 +116,18 @@ func illegal(wi: int, k: int) -> bool:
 
 # --------------------------------------------------------------- contracts
 
+## v0.86: a mining contract is priced on the pay scale (payscale.gd) like
+## every other contract: the minutes the tier's ship takes to cut the load
+## (UNITS_PM, measured with the mission bot's mining run) plus the trip.
+## It was n x 22 + 600 whatever the tier, so a Hard plot paid about a third
+## of the Hard rate and an Elite one a sixth. You keep the ore as well.
+const UNITS_PM := [36.0, 41.0, 54.0, 59.0, 58.0]
+const TRIP_MIN := 1.5
+func pay_for(n: int, tier: int, gr: String) -> float:
+	var t := clampi(tier, 0, UNITS_PM.size() - 1)
+	var mins := float(n) / float(UNITS_PM[t]) + TRIP_MIN
+	return g.pay.tidy(g.pay.job_pay(t, mins) * (1.3 if gr == "D" else 1.0))
+
 func offers(wi: int) -> Array:
 	var o: Dictionary = st().offers
 	if not o.has(str(wi)) or (o[str(wi)] as Array).is_empty():
@@ -132,7 +144,7 @@ func offers(wi: int) -> Array:
 			var id := int(st().next_id)
 			st().next_id = id + 1
 			list.append({"id": id, "wi": wi, "k": k, "n": n, "tier": tier,
-				"pay": roundf((n * 22.0 + 600.0) * (1.0 + 0.2 * g.db.rank(wi)) * (1.3 if gr == "D" else 1.0) * (1.0 + 0.15 * tier) / 10.0) * 10.0})
+				"pay": pay_for(n, tier, gr)})
 		o[str(wi)] = list
 	return o[str(wi)]
 
