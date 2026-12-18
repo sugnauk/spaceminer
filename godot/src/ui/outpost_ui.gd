@@ -1,5 +1,5 @@
 extends RefCounted
-## Corp > Outposts (v0.82): buy land claims and plan your planet outposts
+## Corp > Outposts (v0.83): buy land claims and plan your planet outposts
 ## (src/planets/outposts.gd). The claim terminal on the ground opens this
 ## page too. Pick a module, then click a green square on the plot; click a
 ## module to sell or repair it.

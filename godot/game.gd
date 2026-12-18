@@ -120,7 +120,7 @@ var gevents                 # galaxy events: sim battles you can join (src/galax
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
 var sites                   # v0.29 planet landing sites on foot: surface scene, backpack (src/planets/sites.gd)
-var outposts                # v0.82 your planet outposts: claims, modules, silo, raids (src/planets/outposts.gd)
+var outposts                # v0.83 your planet outposts: claims, modules, silo, raids (src/planets/outposts.gd)
 var landing                 # v0.29 planet landings: sites, descent, ascent, landed state (src/planets/landing.gd)
 var rocks
 var ship

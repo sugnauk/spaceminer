@@ -581,7 +581,7 @@ static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 	if m.shops:
 		_trading_post(m, site, rng)
 
-# ------------------------------------------------------- your outpost (v0.82)
+# ------------------------------------------------------- your outpost (v0.83)
 
 ## Your land claim (src/planets/outposts.gd): a flat plot of GW x GH build
 ## cells (CELL_T tiles each) north of a bare landing patch. Pad modules

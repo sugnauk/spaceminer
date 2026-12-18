@@ -1,4 +1,4 @@
-"""Beltbreaker planet outpost modules (voxel), v0.82. Run from the repo root:
+"""Beltbreaker planet outpost modules (voxel), v0.83. Run from the repo root:
 
     python3 art/voxel/pipeline/homestead.py [--fast]
 

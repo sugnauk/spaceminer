@@ -54,7 +54,7 @@ func all() -> Array:
 	if not is_same(_all_src, gen) or not is_same(_all_content, content) or orev != _all_rev or not is_same(ost, _all_ost):
 		_all = content.duplicate()
 		_all.append_array(gen)
-		# v0.82: your land claims are landing sites too (outposts.gd)
+		# v0.83: your land claims are landing sites too (outposts.gd)
 		if op != null and ost != null:
 			_all.append_array(op.sites())
 		_all_src = gen

@@ -1,5 +1,5 @@
 extends RefCounted
-## v0.82 planet outposts (src/planets/outposts.gd), run as part of the
+## v0.83 planet outposts (src/planets/outposts.gd), run as part of the
 ## headless suite in tests.gd (dev: -- --smoke --outposts-only).
 
 const Gen := preload("res://src/planets/surface_gen.gd")

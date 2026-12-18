@@ -60,7 +60,7 @@ var calm := false                # dev: --surface-calm holds everyone still for 
 var modal = null                 # an open shop counter (city_shop.gd), v0.48
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
 var ship_solid := Rect2()
-var claim_wi := -1               # v0.82: this is your outpost on that planet (outposts.gd)
+var claim_wi := -1               # v0.83: this is your outpost on that planet (outposts.gd)
 var claim_rev := -1              # the outpost layout this scene was built from
 var raid_on := false             # raiders were on the plot when you landed
 
@@ -265,7 +265,7 @@ func generate():
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
-	# v0.82 your outpost: raiders on the plot are the fight
+	# v0.83 your outpost: raiders on the plot are the fight
 	if str(site.get("kind", "")) == "claim":
 		claim_wi = int(site.get("claim_wi", -1))
 		claim_rev = int(g.outposts.rev)
@@ -845,7 +845,7 @@ func use_kiosk(k: Dictionary):
 				g.notify("Nothing to sell: bring ore in your backpack or salvage on your rack", Color("#a7e2d6"))
 	g.audio.play("tick", Vector2.ZERO)
 
-## v0.82: you built, sold or repaired something on this claim, or raiders
+## v0.83: you built, sold or repaired something on this claim, or raiders
 ## arrived: rebuild the site around you (once no window is open).
 func _claim_changed():
 	if claim_wi < 0 or leaving or g.get("outposts") == null or int(g.outposts.rev) == claim_rev:

@@ -135,7 +135,7 @@ const KIOSKS := {
 	"sf_contracts": ["Surface contract board", "c_onfoot"], "sf_tower": ["Control tower desk", "local"],
 	"sf_med": ["Med bay", "career"], "sf_galley": ["Galley", "craft_bench"], "sf_fuel": ["Fuel & repair", "upgrades"],
 	"sf_trade": ["Ore & salvage buyer", "market"], "sf_fab": ["Fabricator", "craft_bench"], "sf_outfit": ["Outfitter", "inventory"],
-	# v0.82 your outpost (planets/outposts.gd)
+	# v0.83 your outpost (planets/outposts.gd)
 	"sf_claim": ["Claim terminal", "outposts"], "sf_silo": ["Outpost silo", "outposts"], "sf_bunk": ["Outpost hab", "outposts"],
 	"sf_garage": ["Vehicle garage", "outposts"],
 }
