@@ -78,6 +78,8 @@ const ZONES := [
 	{"id": "bots", "name": "BOLT & BEEP", "sub": "Companion bots", "sector": 4, "floor": "ship", "row": "s", "col": 32, "front": "neon"},
 	# v0.25: decor shop on the shipworks floor
 	{"id": "decor", "name": "GREEN THUMB", "sub": "Decor & Plants · furniture for your ship and base", "sector": 6, "floor": "ship", "row": "s", "col": 44, "front": "garden"},
+	# v0.80: paints and liveries (paint_shop.gd, refit.gd)
+	{"id": "paint", "name": "CHROMA WORKS", "sub": "Paints and liveries · faction and maker colours", "sector": 3, "floor": "ship", "row": "n", "col": 44, "front": "neon"},
 ]
 ## The small dish each food shows on its display.
 const FOOD_MODEL := {"noodles": "vx_int_food_bowl", "skewers": "vx_int_food_skewer", "tea": "vx_int_food_cup", "coffee": "vx_int_food_cup",
@@ -258,6 +260,11 @@ func stock(zone: String) -> Array:
 			out.append({"kind": "decor_cat", "key": ""})
 			for k in decor_featured(5):
 				out.append({"kind": "decor", "key": k})
+		"paint":
+			# the catalogue counter, then featured schemes for your ship
+			out.append({"kind": "paintshop", "key": ""})
+			for k in paint_featured():
+				out.append({"kind": "paint", "key": k})
 		"ordnance":
 			out.append({"kind": "missile", "key": ""})
 			out.append({"kind": "flare", "key": ""})
@@ -329,6 +336,30 @@ func catalogue(zone: String) -> Array:
 	for k in g.plans.for_zone(zone):
 		if g.plans.has(k) or g.plans.sold_here(str(g.plans.def(k).get("sold", ""))):
 			out.append({"kind": "plan", "key": k})
+	return out
+
+## Featured paint at this station, for the ship you fly: the livery of the
+## faction that runs the station, your hull maker's signature, then two-tone
+## liveries picked by the station.
+func paint_featured() -> Array:
+	var out: Array = []
+	var rp = g.get("reputation")
+	var sf: String = rp.station_faction(rp.here()) if rp != null else ""
+	var hi := int(g.S.hull_id)
+	var brand := str(g.db.hull(hi).get("brand", ""))
+	var two: Array = []
+	for p in Refit.PAINTS:
+		var kind := str(p.get("kind", "basic"))
+		if kind == "faction" and str(p.faction) == sf:
+			out.push_front(str(p.key))
+		elif kind == "maker" and brand.contains(str(p.brand)):
+			out.append(str(p.key))
+		elif kind == "basic" and p.has("col2"):
+			two.append(str(p.key))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242 + int(g.S.current) * 17
+	while out.size() < 5 and not two.is_empty():
+		out.append(two.pop_at(rng.randi() % two.size()))
 	return out
 
 ## Featured decor at this station: a plant first, then a mix, picked by
@@ -631,6 +662,39 @@ func info(item: Dictionary) -> Dictionary:
 			d.owned = pl.has(str(item.key))
 			d.lock = "Owned" if d.owned else pl.sold_lock(str(pd.get("sold", "")))
 			d.model = {"schematic": "vx_holo_refine", "retrofit": "vx_holo_engine", "charter": "vx_holo_cargo"}.get(str(pd.get("kind", "")), "vx_holo_cargo")
+		"paintshop":
+			d.name = "Paint catalogue"
+			d.desc = "Every paint scheme and livery for your %s: faction liveries, maker signatures, two-tone liveries and solid colours." % str(g.db.hull(int(g.S.hull_id)).name)
+			d.verb = "Browse"
+			d.model = ""
+		"paint":
+			var rf = g.purchases.refit
+			var hi := int(g.S.hull_id)
+			var pd: Dictionary = Refit.paint_def(str(item.key))
+			var h: Dictionary = g.db.hull(hi)
+			d.name = str(pd.get("name", item.key))
+			var what := "Solid colour"
+			match str(pd.get("kind", "basic")):
+				"faction":
+					what = "Livery of the %s (needs Friendly standing, sold at their stations)" % (g.reputation.name_of(str(pd.faction)) if g.get("reputation") != null else str(pd.faction))
+				"maker":
+					what = "%s signature livery, only on their hulls" % str(pd.brand)
+				_:
+					if pd.has("col2"):
+						what = "Two-tone livery"
+			d.desc = "%s. For your %s; it stays with the ship." % [what, str(h.name)]
+			d.swatch = [Color(str(pd.get("col", "#ffffff"))), Refit.accent_of(pd)]
+			d.owned = rf.paints_owned(hi).has(str(item.key))
+			d.price = 0.0 if d.owned else rf.paint_price(hi, str(item.key))
+			d.verb = "Apply" if d.owned else "Buy and apply"
+			if rf.rented(hi):
+				d.lock = "Rented ships can't be painted"
+			elif rf.paint_of(g.S, hi) == str(item.key):
+				d.lock = "Applied"
+			else:
+				d.lock = rf.paint_lock(hi, str(item.key))
+			d.model = "vx_ship_" + str(h.key)
+			d.scale = -16.0
 		"decor_cat":
 			d.name = "Full catalogue"
 			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
@@ -770,6 +834,8 @@ func _buy(item: Dictionary) -> bool:
 			return not tb.is_empty() and g.companions.buy_chip(int(tb.id))
 		"decor":
 			return g.get("decor") != null and g.decor.buy(str(item.key))
+		"paint":
+			return g.purchases.refit.apply_paint(int(g.S.hull_id), str(item.key))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false

@@ -40,16 +40,23 @@ func _init(game = null):
 	material = ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
-	tints_img = Image.create(64, 1, false, Image.FORMAT_RGBA8)
+	# row 0: mineral colours and livery main colours; row 1: livery trim
+	# (the orange2 stripes; a darker shade of row 0 unless set_tint says)
+	tints_img = Image.create(64, 2, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
+	for i in range(64):
+		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
 	if g != null and g.db != null:
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
 	tints_tex = ImageTexture.create_from_image(tints_img)
 	material.set_shader_parameter("tints", tints_tex)
 
-func set_tint(i: int, c: Color):
+## Set tint slot i. For livery slots (48+), trim is the colour on a model's
+## orange2 stripes; left out it is a darker shade of c, as it always was.
+func set_tint(i: int, c: Color, trim := Color(0, 0, 0, 0)):
 	tints_img.set_pixel(i, 0, c)
+	tints_img.set_pixel(i, 1, trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74, c.a))
 	tints_tex.update(tints_img)
 
 func has_sprite(name: String) -> bool:

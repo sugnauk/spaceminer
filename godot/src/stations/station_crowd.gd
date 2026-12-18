@@ -335,7 +335,13 @@ func _move(n: Dictionary, dt: float):
 	var want: Vector2 = (d / dl if dl > 0.01 else Vector2.ZERO) * sp
 	# keep space from others (not on the final stride into a seat or queue)
 	if not (last and dl < 16.0):
-		want += (n.sep as Vector2) * sp * 0.9
+		var sv: Vector2 = n.sep
+		want += sv * sp * 0.9
+		# someone dead ahead pushes straight back along the path and two
+		# walkers meeting head-on would stall nose to nose: keep to the side
+		# (the same hand for everyone, so they pass each other)
+		if sv.length() > 0.05 and want.length() > 0.01 and -sv.normalized().dot(d / maxf(dl, 0.01)) > 0.8:
+			want += (d / maxf(dl, 0.01)).orthogonal() * sp * minf(1.0, sv.length()) * 0.8
 		# swerve round you if you're just ahead
 		if room.fl == int(n.fl):
 			var pd: Vector2 = (room.player.p as Vector2) - p

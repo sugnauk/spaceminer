@@ -27,7 +27,7 @@ render_mode unshaded;
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
-uniform sampler2D tints : filter_nearest;       // 64 x 1: mineral colours
+uniform sampler2D tints : filter_nearest;       // 64 x 2: mineral colours; row 1 livery trim
 uniform vec3 sun_dir = vec3(-0.55, -0.6, 0.58); // toward the sun; game axes (+y down)
 uniform vec3 sun_col : source_color = vec3(1.0, 0.945, 0.84);   // #FFF1D6, shared with the planet
 uniform float sun_power = 1.35;
@@ -265,7 +265,7 @@ void fragment() {
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
 		if (atlas && li >= 48 && (mat == 3 || mat == 4))
-			albedo = texelFetch(tints, ivec2(li, 0), 0).rgb * (mat == 4 ? 0.74 : 1.0);
+			albedo = texelFetch(tints, ivec2(li, mat == 4 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
 		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;

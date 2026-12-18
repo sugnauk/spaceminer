@@ -379,14 +379,15 @@ class Workshop extends CharPanels.Base:
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl("PAINT", 8, accent().lightened(0.4)))
 		var flow := HFlowContainer.new()
-		for p in rf.PAINTS:
+		for p in rf.paints_for(hi):
 			var pk: String = str(p.key)
 			var cur: bool = rf.paint_of(g.S, hi) == pk
+			var why: String = rf.paint_lock(hi, pk)
 			var b: Button = g.ui.btn("%s %s" % [str(p.name), "" if rf.paints_owned(hi).has(pk) else "(" + g.fmt(rf.paint_price(hi, pk)) + ")"], func():
 				rf.apply_paint(hi, pk)
-				rebuild(), cur, "", 8)
+				rebuild(), cur or why != "", why, 8)
 			b.add_theme_color_override("font_color", Color(str(p.col)))
-			flow.add_child(b)
+			flow.add_child(g.ui.hbox([rf.swatch(p, Vector2(8, 14)), b]))
 		box.add_child(flow)
 		box.add_child(g.ui.lbl("MODS  (%s CR each)" % g.fmt(rf.mod_price(hi)), 8, accent().lightened(0.4)))
 		for m in rf.MODS:
