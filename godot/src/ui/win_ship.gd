@@ -219,7 +219,7 @@ func build_refit(box: VBoxContainer, i: int):
 	box.add_child(ui.lbl("PAINT  •  " + (str(rf.paint_def(cur).name) if cur != "" else "Factory finish"), 8, ui.C_ACC))
 	var pg := GridContainer.new()
 	pg.columns = 3
-	var opts: Array = [{"key": "", "name": "Factory", "col": "#e0631c"}] + rf.PAINTS
+	var opts: Array = [{"key": "", "name": "Factory", "col": "#e0631c"}] + rf.paints_for(i)
 	var remote := ui.remote_shop()
 	for p in opts:
 		var key := str(p.key)
@@ -227,13 +227,12 @@ func build_refit(box: VBoxContainer, i: int):
 		if remote and not have:
 			continue      # new schemes are sold at the yard (see the note above)
 		var cost: float = 0.0 if have else rf.paint_price(i, key)
-		var sw := ColorRect.new()
-		sw.color = Color(str(p.col))
-		sw.custom_minimum_size = Vector2(10, 10)
+		var why: String = "" if have else rf.paint_lock(i, key)
+		var sw: Control = rf.swatch(p, Vector2(10, 10))
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var txt: String = ("> " if key == cur else "") + str(p.name) + ("" if have else "  " + g.fmt(cost))
-		var tip: String = ("House colour of " + str(p.brand) + ": half price. " if rf.house_paint(i, key) else "") + ("Owned: re-apply free." if have else "Buy and apply for " + g.fmt(cost) + " CR. Kept with this ship.")
-		var pb := ui.btn(txt, func(): rf.apply_paint(i, key), key == cur or (not have and float(g.S.credits) < cost), tip, 8)
+		var tip: String = (why + ". " if why != "" else "") + ("House colour of " + str(p.brand) + ": half price. " if rf.house_paint(i, key) else "") + ("Owned: re-apply free." if have else "Buy and apply for " + g.fmt(cost) + " CR. Kept with this ship.")
+		var pb := ui.btn(txt, func(): rf.apply_paint(i, key), key == cur or why != "" or (not have and float(g.S.credits) < cost), tip, 8)
 		pb.custom_minimum_size.x = 104
 		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if key == cur:

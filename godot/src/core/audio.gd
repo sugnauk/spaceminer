@@ -4,6 +4,10 @@ extends Node
 ## fleets never become a wall of noise, looping weapon/engine/machinery beds
 ## and a layered soundtrack that grows with the industrial empire.
 ##
+## v0.80: the soundtrack is composed (tools/score.py): 2-3 minute tracks in
+## sections instead of short loops, plus station and planet themes that
+## crossfade in by place (music_place()).
+##
 ## v0.25 (#103): ambience per place (station concourse, hangar, ship
 ## interior, deep space) crossfaded on the Ambience bus, engine timbres by
 ## hull maker, a combat music layer over the calm exploration layer, and
@@ -65,6 +69,17 @@ var combat_on := false
 var combat_mix := 0.0
 var combat_hold := 0.0
 var combat_poll := 0.0
+
+# ---- themes by place (v0.80, tools/score.py): the layered space soundtrack
+# and the combat layer play in space; walking a station (its hangar and
+# high street, the ship sales hall or a capital city) crossfades to the
+# station theme, a planet's surface to the planet theme.
+const THEMES := {"station": "theme_station", "planet": "theme_planet"}
+const PLACE_FADE := 3.0        # seconds to crossfade between places
+var place := "space"
+var place_mix := {"space": 1.0, "station": 0.0, "planet": 0.0}
+var theme_players := {}        # place -> player
+var theme_pos := {}            # place -> where its track paused (s)
 
 const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1], "pulse": [4, 0.04], "clamp": [2, 0.2],
 	"crunch": [2, 0.25], "deliver": [2, 0.15], "explode": [3, 0.08], "build": [2, 0.2], "tick": [2, 0.05],
@@ -141,6 +156,17 @@ func _ready():
 			p.volume_db = -80.0
 			add_child(p)
 			combat_stems[n] = p
+	for k in THEMES:
+		var path := "res://assets/music/%s.ogg" % str(THEMES[k])
+		if ResourceLoader.exists(path):
+			var s = load(path)
+			s.loop = true
+			var p := AudioStreamPlayer.new()
+			p.stream = s
+			p.bus = "Music"
+			p.volume_db = -80.0
+			add_child(p)
+			theme_players[k] = p
 	for n in stems:
 		stems[n].play()
 	_setup_ambience()
@@ -457,11 +483,47 @@ func step_combat(dt: float, engaged: bool):
 		if combat_mix <= 0.0 and p.playing:
 			p.stop()
 
+## Where the soundtrack is: "station" (a station's hangar, decks and high
+## street, the ship sales hall, a capital city), "planet" (a planet's
+## surface) or "space" (flying, and everywhere else).
+func music_place() -> String:
+	if zone() in ["concourse", "hangar", "ship"]:
+		return "station"
+	var sc = g.get("scenes")
+	if sc != null and sc.in_mode():
+		match str(sc.mode):
+			"sales_hall":
+				return "station"
+			"surface":
+				var n = sc.get("mode_node")
+				var m = n.get("map") if n != null and is_instance_valid(n) else null
+				if m is Dictionary and str(m.get("kind", "")) == "city":
+					return "station"
+				return "planet"
+	return "space"
+
+## Crossfade the place themes: the one for where you are rises, the rest
+## fall and pause where they were, so coming back picks the track up again.
+func step_place(dt: float, to: String):
+	place = to
+	for k in place_mix:
+		place_mix[k] = move_toward(float(place_mix[k]), 1.0 if k == to else 0.0, dt / PLACE_FADE)
+	for k in theme_players:
+		var p: AudioStreamPlayer = theme_players[k]
+		var m := float(place_mix[k])
+		p.volume_db = lin(sin(m * PI * 0.5)) - 5.0
+		if m > 0.0 and not p.playing:
+			p.play(float(theme_pos.get(k, 0.0)))
+		elif m <= 0.0 and p.playing:
+			theme_pos[k] = p.get_playback_position()
+			p.stop()
+
 func step_music(dt: float):
 	combat_poll -= dt
 	if combat_poll <= 0.0:
 		combat_poll = 0.25
 		step_combat(0.25, combat_now())
+	step_place(dt, music_place())
 	# soundtrack layers: isolation early, rhythm and industry as the empire grows
 	var units: int = g.progress.units_total() if g.get("progress") != null else 0
 	var structs := 0
@@ -471,8 +533,9 @@ func step_music(dt: float):
 	var target := {"pad": 1.0, "arp": clampf(e - 0.3, 0.0, 1.0), "bass": clampf(e - 0.9, 0.0, 1.0), "drums": clampf(e - 1.5, 0.0, 1.0),
 		# the calm bells thin out as the soundtrack fills
 		"explore": clampf(0.9 - e * 0.25, 0.35, 0.9)}
-	# combat ducks the exploration layers almost out
-	var duck := 1.0 - 0.9 * combat_mix
+	# combat ducks the exploration layers almost out; stations and planets
+	# have their own themes
+	var duck := (1.0 - 0.9 * combat_mix) * sin(float(place_mix.space) * PI * 0.5)
 	for n in stems:
 		layer_vol[n] = lerpf(float(layer_vol[n]), float(target[n]), minf(1.0, dt * 0.2))
 		stems[n].volume_db = lin(float(layer_vol[n]) * duck) - 6.0

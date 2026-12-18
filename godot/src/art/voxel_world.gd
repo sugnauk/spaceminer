@@ -91,15 +91,15 @@ func hull_scale() -> float:
 
 ## The player's paint scheme (purchases.refit): the hull's orange safety
 ## paint is swapped for the PAINT_SLOT tint. Factory finish draws untinted.
-var paint_applied := Color(0, 0, 0, 0)
+var paint_applied := ""
 
 func paint_tint() -> Color:
-	var c: Color = Refit.paint_color(g.S, int(g.S.hull_id))
-	if c.a <= 0.0:
+	var key: String = Refit.paint_of(g.S, int(g.S.hull_id))
+	if key == "" or Refit.paint_def(key).is_empty():
 		return Color(0, 0, 0, 1)
-	if c != paint_applied:
-		layer.set_tint(Refit.PAINT_SLOT, c)
-		paint_applied = c
+	if key != paint_applied:
+		Refit.paint_into(layer, Refit.PAINT_SLOT, g.S, int(g.S.hull_id))
+		paint_applied = key
 	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
 
 func hull_name() -> String:

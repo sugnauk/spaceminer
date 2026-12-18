@@ -168,11 +168,11 @@ func setup(game, o := {}):
 		# crate labels: ore colours, freight and contraband livery
 		for i in range(mini(g.db.res_count, 48)):
 			vox.tints_img.set_pixel(i, 0, Color(str(g.db.res(i).color)))
-		vox.tints_img.set_pixel(62, 0, Color("#2ab8a0"))
-		vox.tints_img.set_pixel(63, 0, Color("#8a4ad0"))
 		vox.tints_tex.update(vox.tints_img)
+		vox.set_tint(62, Color("#2ab8a0"))
+		vox.set_tint(63, Color("#8a4ad0"))
 	if g != null and g.get("S") != null:
-		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
+		Refit.paint_into(vox, Refit.PAINT_SLOT, g.S, int(g.S.hull_id))
 	if g != null and g.get("personal") != null:
 		g.personal.apply_tints(vox)
 	build()

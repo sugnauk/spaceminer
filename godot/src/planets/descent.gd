@@ -125,8 +125,8 @@ func setup(game, o := {}):
 	var c: Color = Refit.paint_color(g.S, int(g.S.hull_id))
 	_build()
 	if c.a > 0.0 and model.begins_with("vx_ship_"):
-		vox.set_tint(PAINT, c)
-		svox.set_tint(PAINT, c)
+		Refit.paint_into(vox, PAINT, g.S, int(g.S.hull_id))
+		Refit.paint_into(svox, PAINT, g.S, int(g.S.hull_id))
 		paint = Color(float(PAINT) / 255.0, 0, 0, 1)
 	var s = vox.sprite(model)
 	if s != null:

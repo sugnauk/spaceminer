@@ -4,7 +4,9 @@
 All audio is original: generated here with numpy oscillators, noise and
 envelopes. Run `python3 tools/audio.py` (needs numpy and ffmpeg with
 libvorbis). Writes godot/assets/sfx/*.wav, godot/assets/music/*.ogg and
-godot/assets/ambience/*.ogg. `--v025` writes only the v0.25 sound pass.
+godot/assets/ambience/*.ogg. The music itself is composed in tools/score.py
+(v0.80); music() and music25() below are the older short loops, kept for
+reference. `--v025` writes only the v0.25 sound pass.
 """
 import os, subprocess, wave
 import numpy as np
@@ -674,11 +676,18 @@ def hangar_door_sfx():
     hiss = band(rng.uniform(-1, 1, n), 2500, 7000) * env(n, 0.05, 0.25) * 0.25
     write_wav("hangar_seal", norm(thump * 1.4 + hit * 0.5 + hiss, 0.5))
 
+def score():
+    """v0.80: the long composed soundtrack (tools/score.py) replaces the
+    40 s stems from music() and the 16 s combat stems from music25()."""
+    import score as sc
+    sc.write_all()
+
 def v025():
     ui25()
     engines()
     ambience()
-    music25()
+    # music25() wrote the 16 s combat stems and the explore stem; the v0.80
+    # score (score()) writes their longer replacements
 
 if __name__ == "__main__":
     import sys
@@ -694,6 +703,6 @@ if __name__ == "__main__":
     mining_sfx()
     sfx()
     print("sfx done")
-    music()
     v025()
+    score()
     hangar_door_sfx()

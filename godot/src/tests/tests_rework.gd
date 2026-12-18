@@ -1786,7 +1786,16 @@ func test_role_no_perks():
 func test_showroom_v24():
 	var rf = g.purchases.refit
 	var ws = g.ui.w_ship
-	ok(rf.PAINTS.size() >= 8 and rf.PAINTS.size() <= 12, "8 to 12 named paint schemes")
+	var solids: Array = rf.PAINTS.filter(func(pp): return str(pp.get("kind", "basic")) == "basic" and not pp.has("col2"))
+	ok(solids.size() >= 8 and solids.size() <= 12, "8 to 12 solid paint colours")
+	var makers := {}
+	var facs := {}
+	for pp in rf.PAINTS:
+		if str(pp.get("kind", "")) == "maker":
+			makers[str(pp.brand)] = true
+		if str(pp.get("kind", "")) == "faction":
+			facs[str(pp.faction)] = true
+	ok(makers.size() == 6 and facs.size() >= 6, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [makers.size(), facs.size()])
 	for m in rf.MODS:
 		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
 	# every hull lands in exactly one class group and one brand group
@@ -1831,6 +1840,44 @@ func test_showroom_v24():
 	rf.apply_paint(hal, "")
 	cr = float(g.S.credits)
 	ok(rf.apply_paint(hal, "glacier") and float(g.S.credits) == cr, "re-applying an owned scheme is free")
+	# v0.80 liveries: two-tone trim, maker signatures, faction liveries, the paint shop
+	ok(rf.paint_accent(g.S, hal) == Color(Color("#7fe6ff").r * 0.74, Color("#7fe6ff").g * 0.74, Color("#7fe6ff").b * 0.74, 1.0), "a solid colour keeps its darker trim")
+	var hb := str(g.db.hull(hal).get("brand", ""))
+	var own_sig := ""
+	var other_sig := ""
+	for pp in rf.PAINTS:
+		if str(pp.get("kind", "")) == "maker":
+			if hb.contains(str(pp.brand)) and own_sig == "":
+				own_sig = str(pp.key)
+			elif not hb.contains(str(pp.brand)) and other_sig == "":
+				other_sig = str(pp.key)
+	ok(own_sig != "" and rf.paint_lock(hal, own_sig) == "" and rf.paint_lock(hal, other_sig).begins_with("Only on"), "a maker's signature livery fits only that maker's hulls")
+	ok(not rf.paints_for(hal).any(func(pp): return str(pp.key) == other_sig), "other makers' signatures aren't listed for a hull")
+	cr = float(g.S.credits)
+	ok(rf.apply_paint(hal, own_sig) and is_equal_approx(float(g.S.credits), cr - 6000.0) and rf.paint_accent(g.S, hal) == Color(str(rf.paint_def(own_sig).col2)), "a signature livery costs 1.5x and paints its own trim colour")
+	ok(not rf.apply_paint(hal, other_sig), "another maker's signature can't be bought")
+	if not g.S.has("standing"):
+		g.S.standing = {}
+	var old_st = g.S.standing.get("rust", 0.0)
+	g.S.standing["rust"] = 0.0
+	ok(rf.paint_lock(hal, "fac_rust").begins_with("Needs Friendly"), "a faction livery needs Friendly standing")
+	g.S.standing["rust"] = 60.0
+	var rust_here: bool = g.reputation.station_faction(g.reputation.here()) == "rust"
+	ok(rf.paint_lock(hal, "fac_rust") == ("" if rust_here else "Sold at %s stations" % g.reputation.name_of("rust")), "a faction livery is sold at that faction's stations")
+	g.S.standing["rust"] = old_st
+	var vx = preload("res://src/art/voxel.gd").new(g)
+	vx.set_tint(54, Color("#ffffff"), Color("#ff0000"))
+	var vx_ok: bool = vx.tints_img.get_pixel(54, 1).r > 0.9 and vx.tints_img.get_pixel(54, 1).g < 0.1
+	vx.set_tint(55, Color("#ffffff"))
+	vx_ok = vx_ok and absf(vx.tints_img.get_pixel(55, 1).r - 0.74) < 0.02
+	vx.free()
+	ok(vx_ok, "voxel tint slots carry a trim colour (a darker shade by default)")
+	var pstock: Array = items.stock("paint")
+	ok(not pstock.is_empty() and str(pstock[0].kind) == "paintshop" and pstock.slice(1).all(func(it): return str(it.kind) == "paint"), "CHROMA WORKS sells paint: its catalogue counter, then featured liveries")
+	ok(pstock.any(func(it): return str(it.key) == own_sig) and items.info({"kind": "paint", "key": own_sig}).lock == "Applied", "the paint shop features your maker's signature and knows it's applied")
+	var pcard: Dictionary = items.info({"kind": "paint", "key": "racer"})
+	ok(pcard.has("swatch") and (pcard.swatch as Array).size() == 2 and float(pcard.price) > 0.0 and float(pcard.price) <= 5000.0, "paint cards show main and trim colours and the price for your hull")
+	rf.apply_paint(hal, "glacier")
 	if g.vworld != null:
 		ok(g.vworld.paint_tint().r * 255.0 > 53.5, "the flight view draws the hull in the paint slot")
 	g.ship.compute()
@@ -3432,6 +3479,7 @@ func test_audio_mix():
 			for i in range(20):
 				au.step_ambience(0.2)
 			ok(float(au.amb_mix.concourse) > 0.99 and float(au.amb_mix.hangar) <= 0.0, "and settles on the concourse")
+			ok(au.music_place() == "station", "the high street plays the station theme")
 			ok(au.amb_next.has("amb_chime") and au.amb_next.has("amb_steps"), "chimes and footsteps are scheduled on the concourse")
 		ex.undock()
 		if ex.in_hangar():
@@ -3501,7 +3549,8 @@ func test_audio_mix():
 	g.saver.save_settings()
 	# web budget for the v0.25 sound pass
 	var total := 0
-	var files: Array = ["music/combat_pad.ogg", "music/combat_perc.ogg", "music/combat_bass.ogg", "music/explore.ogg", "sfx/purchase.wav", "sfx/panel.wav", "sfx/place.wav"]
+	# (the music moved to the v0.80 score, with its own budget below)
+	var files: Array = ["sfx/purchase.wav", "sfx/panel.wav", "sfx/place.wav"]
 	for b in au.ENGINES:
 		files.append("sfx/engine_%s.wav" % b)
 	for z in au.ZONES:
@@ -3514,6 +3563,36 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+	# v0.80 score: long composed tracks, themes by place, a web budget
+	var mus := 0
+	var long_ok := true
+	for n in ["pad", "arp", "bass", "drums", "explore", "combat_pad", "combat_perc", "combat_bass", "theme_station", "theme_planet"]:
+		var path := "res://assets/music/%s.ogg" % n
+		var fa2 := FileAccess.open(path, FileAccess.READ)
+		if fa2 != null:
+			mus += fa2.get_length()
+			fa2.close()
+		var st = load(path)
+		if st == null or st.get_length() < 110.0:
+			long_ok = false
+	ok(long_ok, "every music track runs at least 110 seconds before it loops")
+	ok(mus > 0 and mus < 5000000, "the whole score stays under 5 MB (%d KB)" % (mus / 1024))
+	var ln: Array = []
+	for n in ["pad", "arp", "bass", "drums", "explore"]:
+		ln.append(snappedf(au.stems[n].stream.get_length(), 0.1) if au.stems.has(n) else -1.0)
+	ok(ln.all(func(x): return is_equal_approx(x, ln[0])), "the space layers are the same length, so they stay locked together")
+	ok(au.theme_players.has("station") and au.theme_players.has("planet"), "the station and planet themes are loaded")
+	ok(au.music_place() == "space", "in space the layered soundtrack plays")
+	for k in au.place_mix:
+		au.place_mix[k] = 1.0 if k == "space" else 0.0
+	au.step_place(1.0, "station")
+	ok(float(au.place_mix.station) > 0.0 and float(au.place_mix.station) < 1.0 and float(au.place_mix.space) > 0.0, "arriving at a station crossfades to its theme")
+	for i in range(10):
+		au.step_place(0.5, "station")
+	ok(float(au.place_mix.station) >= 1.0 and float(au.place_mix.space) <= 0.0, "and settles on the station theme")
+	for i in range(10):
+		au.step_place(0.5, "space")
+	ok(float(au.place_mix.space) >= 1.0 and not au.theme_players.station.playing, "leaving fades it out and pauses it")
 
 
 # ------------------------------------------------------- travel events (v0.26)
