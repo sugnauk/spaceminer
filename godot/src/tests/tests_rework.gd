@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_station_walk, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_home_base, test_station_walk, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus]
 
 func run_all():
 	for s in suites():
@@ -7047,3 +7047,16 @@ func test_lightspeed_v068():
 	if hud != null and hud.far != null:
 		hud._update_far()
 		ok(hud.far.items.size() > 0 or not hud.far.visible, "hud: far markers list the lightspeed targets (%d)" % hud.far.items.size())
+
+## Zooming out keeps the camera on your ship; it only slides over to the
+## planet once you're zoomed nearly all the way out.
+func test_zoom_out_focus():
+	g.zoom = 0.85
+	ok(g.planet_pull() == 0.0, "zoom: play distance stays on the ship")
+	g.zoom = 0.12
+	ok(g.planet_pull() == 0.0, "zoom: the tilted orbital view still stays on the ship")
+	g.zoom = g.PAN_FROM
+	ok(g.planet_pull() == 0.0, "zoom: no pull until the last few steps out")
+	g.zoom = g.ZOOM_OUT_MAX
+	ok(is_equal_approx(g.planet_pull(), 0.9), "zoom: fully zoomed out frames the planet")
+	g.zoom = g.PLAY_ZOOM
