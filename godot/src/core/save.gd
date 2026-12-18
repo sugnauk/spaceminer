@@ -530,6 +530,8 @@ func _offline(elapsed: float) -> Dictionary:
 		g.industry.step(dt)
 		g.economy.step(dt)
 	g.diplomacy.step(t)
+	if g.get("outposts") != null:
+		g.outposts.offline(t)
 	g.progress.check_planets()
 	g.progress.check_contracts()
 	# raids while away: never ships or territory, at most a tenth of the earnings

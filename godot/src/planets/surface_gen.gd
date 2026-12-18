@@ -171,6 +171,8 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 				m.post = Rect2i(cx - 54, 27, 28, 8)
 				_stamp(m, Rect2i(cx - 56, 21, 30, 18), 2, SURF_GROUND)
 				_stamp(m, m.post, 2, SURF_PLAZA)
+		"claim":
+			_plan_claim(m, site)
 		"camp":
 			m.camp = Rect2i(cx - 18 + rng.randi_range(-6, 6), 26, 36, 22)
 			_stamp(m, m.camp, 3, SURF_GROUND)
@@ -323,6 +325,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			_lz(m, rng)
 		"outpost":
 			_outpost(m, site, rng)
+		"claim":
+			_claim(m, site, rng)
 		"camp":
 			_camp(m, rng)
 		"cave":
@@ -576,6 +580,118 @@ static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 	m.rooms.append(m.field)
 	if m.shops:
 		_trading_post(m, site, rng)
+
+# ------------------------------------------------------- your outpost (v0.80)
+
+## Your land claim (src/planets/outposts.gd): a flat plot of GW x GH build
+## cells (CELL_T tiles each) north of a bare landing patch. Pad modules
+## stamp real pads; every other module stands as a voxel building in its
+## cell, with its counter. Seams without a drill are ore nodes you can
+## hand-mine.
+const CLAIM_ORIGIN := Vector2i(32, 20)
+const CLAIM_CELL := 8
+const CLAIM_GRID := Vector2i(8, 5)
+## Module -> [model, scale, solid size (wu), kiosk kind, kiosk label].
+const CLAIM_MODELS := {
+	"terminal": ["vx_hs_terminal", 1.0, Vector2(70, 40), "sf_claim", "Claim terminal"],
+	"drill": ["vx_hs_drill", 1.0, Vector2(70, 50), "", ""],
+	"silo": ["vx_hs_silo", 1.0, Vector2(60, 50), "sf_silo", "Silo"],
+	"refinery": ["vx_hs_refinery", 1.0, Vector2(220, 60), "sf_silo", "Ground refinery"],
+	"solar": ["vx_ter_solar", 1.0, Vector2(80, 30), "", ""],
+	"geo": ["vx_hs_geo", 1.0, Vector2(70, 50), "", ""],
+	"hab": ["vx_ter_hab", 1.0, Vector2(126, 44), "sf_bunk", "Hab"],
+	"lifesup": ["vx_hs_lifesup", 1.0, Vector2(60, 40), "", ""],
+	"garage": ["vx_hs_garage", 1.0, Vector2(240, 70), "sf_garage", "Vehicle garage"],
+	"turret": ["vx_hs_turret", 1.0, Vector2(40, 40), "", ""],
+	"uplink": ["vx_hs_uplink", 1.0, Vector2(50, 50), "", ""],
+}
+
+static func claim_cell_rect(x: int, y: int, sz: Vector2i) -> Rect2i:
+	return Rect2i(CLAIM_ORIGIN + Vector2i(x, y) * CLAIM_CELL, sz * CLAIM_CELL)
+
+static func _claim_size(key: String) -> Vector2i:
+	match key:
+		"pad_m":
+			return Vector2i(2, 2)
+		"pad_l":
+			return Vector2i(3, 3)
+		"refinery", "garage":
+			return Vector2i(2, 1)
+	return Vector2i(1, 1)
+
+static func _plan_claim(m: Dictionary, site: Dictionary):
+	var plot := Rect2i(CLAIM_ORIGIN, CLAIM_GRID * CLAIM_CELL)
+	m.plot = plot
+	_stamp(m, plot.grow(2), 2, SURF_GROUND)
+	_landing_patch(m, Rect2i(W / 2 - 12, plot.end.y + 4, 24, 22), 2)
+	var n := 1
+	for md in site.get("modules", []):
+		var key := str(md.key)
+		if not key in ["pad_m", "pad_l"]:
+			continue
+		var r := claim_cell_rect(int(md.x), int(md.y), _claim_size(key))
+		var big := key == "pad_l"
+		var sz := PAD_L if big else PAD
+		var pr := Rect2i(r.position + (r.size - Vector2i(sz, sz)) / 2, Vector2i(sz, sz))
+		_stamp(m, pr, 2, SURF_PAD)
+		n += 1
+		m.pads.append({"r": pr, "c": Vector2(pr.get_center()) * T, "size": sz, "n": n, "big": big, "on": bool(md.get("on", true))})
+
+static func _claim(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
+	var plot: Rect2i = m.plot
+	var drilled := {}
+	for md in site.get("modules", []):
+		var key := str(md.key)
+		var r := claim_cell_rect(int(md.x), int(md.y), _claim_size(key))
+		var c := Vector2(r.get_center()) * T
+		var on := bool(md.get("on", true))
+		if key == "drill":
+			drilled[Vector2i(int(md.x), int(md.y))] = true
+		if key == "pad_m" and on:
+			_kiosk(m, "sf_fuel", Vector2(float(r.end.x) * T - 20.0, float(r.position.y) * T + 14.0), "Fuel pump", "vx_int_fuel_cart", Vector2(26, 16))
+			continue
+		if not CLAIM_MODELS.has(key):
+			continue
+		var cm: Array = CLAIM_MODELS[key]
+		if key == "solar":
+			_prop(m, "vx_ter_solar", c + Vector2(0, -26), 0.0, 1.0, Vector2(80, 26))
+			_prop(m, "vx_ter_solar", c + Vector2(0, 26), 0.0, 1.0, Vector2(80, 26))
+		else:
+			_prop(m, str(cm[0]), c, 0.0, float(cm[1]), cm[2])
+		if not on:
+			# knocked offline by raiders: scorched and sparking until repaired
+			_prop(m, "vx_ter_debris_%d" % (int(md.get("id", 0)) % 3), c + Vector2(30, 40), 0.0, 0.7)
+			m.kiosks.append({"kind": "sf_claim", "p": c + Vector2(0, (cm[2] as Vector2).y * 0.5 + 18.0), "label": str(cm[4]) + " (offline: repair at the claim terminal)" if str(cm[4]) != "" else "Offline: repair at the claim terminal", "model": ""})
+			continue
+		if str(cm[3]) != "":
+			var kp := c + Vector2(0, (cm[2] as Vector2).y * 0.5 + 18.0)
+			m.kiosks.append({"kind": str(cm[3]), "p": kp, "label": str(cm[4]), "model": "vx_int_terminal"})
+			_prop(m, "vx_int_terminal", kp, 0.0, 1.0, Vector2(14, 12))
+		m.lamps.append(c + Vector2(0, 30))
+	# seams: a drill stands on its seam, the rest are ore you can hand-mine
+	for sm in site.get("seams", []):
+		var q := Vector2i(int(sm.x), int(sm.y))
+		if drilled.has(q):
+			continue
+		var r2 := claim_cell_rect(q.x, q.y, Vector2i.ONE)
+		var p := Vector2(r2.get_center()) * T
+		m.ore.append({"p": p, "res": int(sm.res), "n": 40, "max": 40, "big": true, "v": (q.x + q.y) % 2})
+		m.solids.append(Rect2(p - Vector2(34, 22) * 0.5, Vector2(34, 22)))
+	# fence posts round the plot and a claim beacon by the landing patch
+	for i in range(0, plot.size.x + 1, 8):
+		for yy in [plot.position.y - 1, plot.end.y + 1]:
+			var lp := Vector2(float(plot.position.x + i) * T, float(yy) * T)
+			_prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
+			m.lamps.append(lp)
+	var pd: Rect2i = m.pads[0].r
+	_prop(m, "vx_struct_beacon", Vector2(float(pd.end.x + 3) * T, float(pd.position.y + 3) * T), 0.0, 1.0, Vector2(26, 26))
+	_path(m, Vector2i(pd.get_center().x - 1, plot.end.y), Vector2i(pd.get_center().x - 1, pd.position.y), 3)
+	m.rooms.append(plot)
+	# raiders on the plot (outposts.gd raid): the turrets have thinned them
+	var n := int(site.get("raiders", 0))
+	for i in range(n):
+		m.foes.append({"p": Vector2((float(plot.position.x) + rng.randf_range(2.0, float(plot.size.x) - 2.0)) * T, (float(plot.position.y) + rng.randf_range(1.0, float(plot.size.y) * 0.6)) * T), "room": 0})
+	m.boss_p = Vector2(plot.get_center()) * T
 
 static func _camp(m: Dictionary, rng: RandomNumberGenerator):
 	var r: Rect2i = m.camp

@@ -118,6 +118,7 @@ var lightspeed              # v0.68 lightspeed hops inside a planet's space (src
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
 var sites                   # v0.29 planet landing sites on foot: surface scene, backpack (src/planets/sites.gd)
+var outposts                # v0.80 your planet outposts: claims, modules, silo, raids (src/planets/outposts.gd)
 var landing                 # v0.29 planet landings: sites, descent, ascent, landed state (src/planets/landing.gd)
 var rocks
 var ship
@@ -345,6 +346,8 @@ func _ready():
 	lightspeed = Lightspeed.new(self)
 	sites = Sites.new(self)
 	stores.register(sites)
+	outposts = preload("res://src/planets/outposts.gd").new(self)
+	stores.register(outposts)
 	landing = preload("res://src/planets/landing.gd").new(self)
 	stores.register(landing)
 	codex = Codex.new(self)
@@ -1319,6 +1322,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	personal.step(dt)
 	crafting.step(dt)
 	ground.step(dt)
+	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	travel_events.step(dt)
 	jobs.step(wi, S.player, dt)

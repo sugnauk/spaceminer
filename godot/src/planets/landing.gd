@@ -254,6 +254,8 @@ func size_lock(s: Dictionary, hid := -1) -> String:
 	if cls == "L" and str(g.db.hull(hid).get("key", "")) == "harrow" and kind in ["camp", "outpost"]:
 		return ""
 	if rank > int(CLS_RANK.get(max_cls, 1)):
+		if cls == "L" and kind == "claim":
+			return "Build a Landing pad L on your claim first"
 		if cls == "L":
 			return "L hulls land at the landing zone's large pad only"
 		return "No pad here fits a %s hull (up to %s)" % [cls, max_cls]
@@ -296,6 +298,19 @@ func assign_pad(key: String, hid := -1) -> int:
 		return 1
 	if hid < 0:
 		hid = int(g.S.hull_id)
+	if str(s.get("kind", "")) == "claim":
+		# v0.80 your outpost: the L pad for L hulls, else your first pad
+		# module, else the bare ground (pad 1); module pads follow in order
+		var n := 1
+		var first := 0
+		for m in s.get("modules", []):
+			if str(m.key) in ["pad_m", "pad_l"]:
+				n += 1
+				if str(m.key) == "pad_l" and hull_cls(hid) == "L":
+					return n
+				if first == 0 and str(m.key) == "pad_m":
+					first = n
+		return first if first > 0 else 1
 	if hull_cls(hid) == "L" and is_port(s):
 		return pads
 	var rng := RandomNumberGenerator.new()
