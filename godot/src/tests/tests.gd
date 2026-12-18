@@ -39,6 +39,7 @@ const GROUPS := {
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",
 	"outposts": "res://src/tests/tests_outposts.gd",
+	"ground": "res://src/tests/tests_ground.gd",
 	"missions": "res://src/tests/tests_missions.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",
@@ -53,7 +54,7 @@ const IN_CORE := ["galaxy", "goals"]
 ## Old per-area flags, kept so existing notes still work.
 const LEGACY := {
 	"--rework-only": "--group=rework", "--diplo": "--group=diplomacy", "--suits-only": "--group=suits",
-	"--planets-only": "--group=planets,outposts", "--outposts-only": "--group=outposts",
+	"--planets-only": "--group=planets,outposts,ground", "--outposts-only": "--group=outposts",
 	"--missions-only": "--group=missions,marks", "--flagship-only": "--group=flagship",
 	"--area-only": "--group=area", "--hunts-only": "--group=hunts", "--galaxy-only": "--group=galaxy",
 	"--goals-only": "--group=goals", "--jobs-only": "--only=test_contracts,test_jobs",

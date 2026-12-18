@@ -28,7 +28,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `flight/` | `ship`, `pilot`, `dogfight`, `combat` + `combat_view` + `damage`, `fuel`, `hold`, `haul`, `interact` (the E key), `lightspeed`, `traffic`, `travel_events`, `aboard` | core, rework, raids |
 | `careers/` | `economy`, `trade`, `merchant`, `industry`, `fleet` (drones/units), `claims`, `plots`, `salvage`, `explore`, `merc`, `outlaws`, `law`, `contraband`, `boarding`, `jobs` + `mission_log` (`mlog`) + `payscale` (`pay`) + `tiers` + `ladder`, `crafting`, `roles`, `accounts`, `base`, `home`, `flagship` | core, rework, missions, raids, hunts, flagship, goals |
 | `onfoot/` | `personal` (your character), `ground` (on-foot combat), `gait`, `gear`, `loadout`, `suits`, `companions` (+ follow), `foot_bot`, `foot_zoom`, `area_map`, `foot_map`, `wristlink` | rework, suits, area |
-| `planets/` | `capitals`, `city_shop`, `sites`, `site_map`, `landing`, `descent`, `surface` + `surface_gen` + `terrain`, `wilds`, `outposts` (land claims), `local_makes`, `moon_view` | planets, outposts |
+| `planets/` | `capitals`, `city_shop`, `sites`, `site_map`, `landing`, `descent`, `surface` + `surface_gen` + `terrain`, `wilds`, `outposts` (land claims), `weather`, `ground_kit` + `rover` (rover, hand tools), `local_makes`, `moon_view` | planets, outposts |
 | `stations/` | `exchange` + `exchange_dock`, `hangar` (+ sizes, `bay_door`, `flight_deck`), `home_base`, `sales_hall` + `sales_ui`, shops (`shop_items`, `shop_panel`, `paint_shop`, `decor_shop`), `decor` + `decor_mode`, `ship_layout`, `site_layout` + `site_furnish`, `derelict`, `station_crowd`, `airlock_seq`, panels | rework, core (`test_exchange`), area, flagship |
 | `factions/` | `factions`, `reputation`, `diplomacy`, `ftech`, `colonies`, `endgame`, `faction_style` | core, diplomacy |
 | `progression/` | `plans`, `goals`, `progress`, `feats`, `codex`, `guided_start` (`guided`) | core, goals, rework |
@@ -47,7 +47,7 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 tools/test.sh all --timings          # full suite with per-suite times
 ```
 
-`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
+`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `ground`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
 
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
 - Slow suites: `galaxy.test_benchmark` (~60 s, builds a 300-system galaxy and 20 full belts). `test_stress` and `test_benchmark` time the best of three samples so a stalled CI runner does not fail them; do the same for any new timing check.

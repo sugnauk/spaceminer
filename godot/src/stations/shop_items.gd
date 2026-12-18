@@ -146,6 +146,9 @@ func stock(zone: String) -> Array:
 			# then the next piece for each slot
 			for it in specialities(zone):
 				out.append(it)
+			# v0.84: the next handheld mining tool (src/planets/ground_kit.gd)
+			if zone == "gear" and g.get("sites") != null and g.sites.kit.next_tool() != "":
+				out.append({"kind": "groundkit", "key": g.sites.kit.next_tool()})
 			for s in CATALOGUE[zone]:
 				if g.db.data.EQUIPMENT.has(s):
 					var it := {"kind": "equipment", "key": s}
@@ -175,6 +178,9 @@ func stock(zone: String) -> Array:
 				if not fs.has(i):
 					out.append({"kind": "hull", "key": int(i)})
 		"fleet":
+			# v0.84: the ground rover, until you own one (or to repair it)
+			if g.get("sites") != null and (not g.sites.kit.has_rover() or bool(g.sites.kit.rv().wrecked)):
+				out.append({"kind": "groundkit", "key": "rover"})
 			for it in specialities(zone):
 				out.append(it)
 			for i in range(g.db.data.UNITS.size()):
@@ -701,6 +707,8 @@ func info(item: Dictionary) -> Dictionary:
 			d.verb = "Browse"
 			d.model = "vx_decor_bonsai"
 			d.scale = -15.0
+		"groundkit":
+			d.merge(g.sites.kit.shop_info(str(item.key)), true)
 		"fabricator":
 			d.name = "Fabricator bench"
 			var crf = g.get("crafting")
@@ -836,6 +844,8 @@ func _buy(item: Dictionary) -> bool:
 			return g.get("decor") != null and g.decor.buy(str(item.key))
 		"paint":
 			return g.purchases.refit.apply_paint(int(g.S.hull_id), str(item.key))
+		"groundkit":
+			return g.sites.kit.buy(str(item.key))
 		"missile":
 			if float(g.S.credits) < MISSILE_PRICE:
 				return false

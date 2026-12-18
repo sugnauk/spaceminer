@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## Store "surface": {backpack: {res index (String): units}, stripped:
 ## {site key: time stripped}, visits: {site key: count}, mined, stowed,
-## salvaged}.
+## salvaged, rover, tool}. rover and tool belong to the ground kit
+## (src/planets/ground_kit.gd, v0.84).
 
 const RESTOCK := 2400.0          # a stripped crash site has new salvage after this (s of play)
 ## Hand mining (proposal 10): a full backpack is about TRIP_MIN minutes of
@@ -23,17 +24,21 @@ const PACK_MIN := 12
 const PACK_MAX := 600
 
 const Capitals := preload("res://src/planets/capitals.gd")
+const GroundKit := preload("res://src/planets/ground_kit.gd")
 
 var g
 var store_key := "surface"
 var capitals                     # Capitals: capital planets and their cities (v0.48)
+var kit                          # GroundKit: your rover and hand mining tool (v0.84)
 
 func _init(game):
 	g = game
 	capitals = Capitals.new(game)
+	kit = GroundKit.new(game)
 
 func store_default() -> Dictionary:
-	return {"backpack": {}, "stripped": {}, "visits": {}, "mined": 0, "stowed": 0, "salvaged": 0}
+	return {"backpack": {}, "stripped": {}, "visits": {}, "mined": 0, "stowed": 0, "salvaged": 0,
+		"rover": {"owned": false, "hp": 1.0, "wrecked": false, "hopper": {}}, "tool": 0}
 
 func store_migrate(_s: Dictionary, _from: int):
 	pass

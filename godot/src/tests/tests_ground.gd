@@ -1,0 +1,210 @@
+extends RefCounted
+## v0.84 ground kit and surface weather: the rover your L hull carries down,
+## handheld mining tools, and sandstorms, blizzards and ash fall. Run as part
+## of the headless suite in tests.gd (dev: -- --smoke --group=ground).
+
+const Weather := preload("res://src/planets/weather.gd")
+const Kit := preload("res://src/planets/ground_kit.gd")
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func suites() -> Array:
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_rover_landing, test_rover_drive]
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+## A wild site of this weather kind (the first ore field if there is one).
+func wild_with(kind: String) -> Dictionary:
+	var best := {}
+	for s in g.sites.all():
+		if bool(s.get("wild", false)) and Weather.kind_of(s) == kind:
+			if str(s.kind) == "ore":
+				return s
+			if best.is_empty():
+				best = s
+	return best
+
+func l_hull() -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).get("cls", "")) == "L" and str(g.db.hull(i).key) != "harrow":
+			return i
+	return -1
+
+## Fly to the site's planet with hull hid and land there on foot.
+func land(s: Dictionary, hid: int):
+	var wi: int = g.sites.planet_of(s)
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	g.S.unlocked = maxi(int(g.S.unlocked), wi + 1)
+	if not g.S.hull_owned.has(hid):
+		g.S.hull_owned.append(hid)
+	g.S.hull_id = hid
+	g.ship.compute()
+	g.S.current = wi
+	g.landing.choose(str(s.key))
+
+func lift_off(sc):
+	if sc != null:
+		sc.leave()
+	if g.get("scenes") != null and g.scenes.in_mode():
+		g.scenes.exit()
+	g.landing.st().site = ""
+
+func test_weather_cycle():
+	var sand := wild_with("sandstorm")
+	var snow := wild_with("blizzard")
+	var ash := wild_with("ashfall")
+	ok(not sand.is_empty() and not snow.is_empty() and not ash.is_empty(), "wild sites get sandstorms, blizzards and ash fall (%s, %s, %s)" % [str(sand.get("ptype", "-")), str(snow.get("ptype", "-")), str(ash.get("ptype", "-"))])
+	ok(Weather.kind_of({"ptype": "desert", "biome": "lunar"}) == "" and Weather.kind_of({"ptype": "temperate"}) == "", "airless and mild sites stay clear")
+	var phases := {}
+	var lo := 1.0
+	var hi := 0.0
+	for i in range(300):
+		var w: Dictionary = Weather.state(sand, float(i))
+		phases[str(w.phase)] = true
+		lo = minf(lo, float(w.strength))
+		hi = maxf(hi, float(w.strength))
+	ok(phases.size() == 4 and lo == 0.0 and hi == 1.0, "a sandstorm builds, blows, clears and calms over a cycle (%s)" % str(phases.keys()))
+	ok(Weather.see_mult("sandstorm", 1.0) < 0.5 and Weather.see_mult("ashfall", 0.0) == 1.0, "a full storm cuts how far you see by more than half")
+	ok(Weather.walk_mult("blizzard", 1.0) < 1.0 and Weather.walk_mult("sandstorm", 1.0) == 1.0, "only blizzards slow you on foot")
+	ok(Weather.forecast(sand, 0.0) != "" and Weather.forecast(snow, 100.0) != "", "the Landing page has a forecast (%s)" % Weather.forecast(sand, 0.0))
+	# the same site and time always give the same weather
+	ok(Weather.state(ash, 1234.0).strength == Weather.state(ash, 1234.0).strength, "weather is the same for the same site and time")
+
+func test_storm_sight():
+	var s := wild_with("sandstorm")
+	if s.is_empty():
+		ok(false, "a sandstorm site to land at")
+		return
+	land(s, 0)
+	var sc = g.sites.scene()
+	ok(sc != null, "land at %s on foot" % str(s.name))
+	if sc == null:
+		return
+	sc._dev_storm = 0.0
+	sc._process(0.016)
+	var clear: float = sc.see_r()
+	sc._dev_storm = 1.0
+	sc._process(0.016)
+	var storm: float = sc.see_r()
+	ok(storm < clear * 0.5, "guards see less than half as far in a full sandstorm (%d vs %d)" % [int(storm), int(clear)])
+	ok(sc.veil != null and sc.veil.visible, "the storm is drawn over the site")
+	lift_off(sc)
+
+func test_hand_tools():
+	g.S.credits = 100000.0
+	var si = preload("res://src/stations/shop_items.gd").new(g)
+	var stock: Array = si.stock("gear")
+	ok(stock.has({"kind": "groundkit", "key": "pulse"}), "Rustbanner Works sells the pulse cutter")
+	var info: Dictionary = si.info({"kind": "groundkit", "key": "pulse"})
+	ok(float(info.price) > 0.0 and str(info.lock) == "", "the pulse cutter has a price (%s CR)" % g.fmt(float(info.price)))
+	var s := wild_with("sandstorm")
+	land(s, 0)
+	var sc = g.sites.scene()
+	if sc == null or sc.ore_nodes.is_empty():
+		ok(false, "an ore node to drill")
+		lift_off(sc)
+		return
+	var o: Dictionary = sc.ore_nodes[0]
+	o.n = 9999
+	g.sites.st().backpack = {}
+	var hand: int = sc.drill(o, 30.0)
+	g.sites.st().backpack = {}
+	ok(si.buy({"kind": "groundkit", "key": "pulse"}), "buy the pulse cutter")
+	ok(g.sites.kit.tool_reach() > Kit.TOOLS[0].reach and not si.stock("gear").has({"kind": "groundkit", "key": "pulse"}), "it reaches further, and the shop moves on to the next tool")
+	var pulse: int = sc.drill(o, 30.0)
+	ok(pulse > hand, "the pulse cutter drills faster than the hand drill (%d vs %d units in 30 s)" % [pulse, hand])
+	g.sites.st().backpack = {}
+	lift_off(sc)
+
+func test_rover_landing():
+	var s := wild_with("blizzard")
+	var hid := l_hull()
+	ok(hid >= 0 and not s.is_empty(), "an L hull and a blizzard site")
+	if hid < 0 or s.is_empty():
+		return
+	ok(g.landing.size_lock(s, hid) != "", "an L hull alone can't set down at a wild site")
+	var si = preload("res://src/stations/shop_items.gd").new(g)
+	ok(si.stock("fleet").has({"kind": "groundkit", "key": "rover"}), "Drone Fleets sells the ground rover")
+	g.S.credits = 10.0
+	ok(not g.sites.kit.buy("rover"), "the rover isn't free")
+	g.S.credits = 100000.0
+	ok(si.buy({"kind": "groundkit", "key": "rover"}) and g.sites.kit.has_rover(), "buy the rover")
+	ok(not si.stock("fleet").has({"kind": "groundkit", "key": "rover"}), "the shop stops offering it once you own one")
+	ok(g.landing.size_lock(s, hid) == "", "with a rover aboard, an L hull can set down at a wild site")
+	ok(g.landing.size_lock(g.sites.site("drywell") if not g.sites.site("drywell").is_empty() else {"kind": "outpost", "max_cls": "M"}, hid) != "", "outposts still only take S and M hulls")
+	g.S.hull_id = 0
+	ok(not g.sites.kit.deploys(), "a small hull leaves the rover behind")
+
+func test_rover_drive():
+	var s := wild_with("ashfall")
+	var hid := l_hull()
+	if s.is_empty() or hid < 0:
+		ok(false, "an ash fall site and an L hull")
+		return
+	g.sites.kit.rv().owned = true
+	g.S.credits = 100000.0
+	land(s, hid)
+	var sc = g.sites.scene()
+	ok(sc != null and sc.rover != null, "the rover waits by your ramp at %s" % str(s.name))
+	if sc == null or sc.rover == null:
+		lift_off(sc)
+		return
+	var rv = sc.rover
+	sc.player.p = rv.p + Vector2(10, 0)
+	sc.update_near()
+	ok(sc.near != null and str(sc.near.kind) == "sf_rover", "walk up to it and it offers a drive (%s)" % sc.prompt)
+	sc.interact()
+	ok(sc.driving() and sc.player.p == rv.p, "climb in and drive")
+	# drive: a second at full stick, then let go
+	var p0: Vector2 = rv.p
+	var top := 0.0
+	var far := 0.0
+	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		rv.p = p0
+		rv.speed = 0.0
+		rv.ang = d.angle()
+		sc.bot = {"move_dir": d}
+		var tp := 0.0
+		for i in range(60):
+			rv.drive(1.0 / 60.0)
+			tp = maxf(tp, rv.speed)
+		if rv.p.distance_to(p0) > far:
+			far = rv.p.distance_to(p0)
+			top = tp
+	sc.bot = null
+	ok(far > 120.0 and top > 112.0, "the rover drives off faster than you run (%d wu, top %d wu/s)" % [int(far), int(top)])
+	ok(sc.player.p == rv.p, "you ride along")
+	for i in range(90):
+		rv.drive(1.0 / 60.0)
+	ok(rv.speed < 1.0, "let go and it rolls to a stop")
+	# the mining arm fills the hopper far faster than a backpack
+	if not sc.ore_nodes.is_empty():
+		var o: Dictionary = sc.ore_nodes[0]
+		o.n = 9999
+		var got: int = rv.arm(o, 10.0)
+		ok(got > g.sites.pack_cap(int(o.res)) / 3, "the arm cuts %d units into the hopper in 10 s" % got)
+		ok(g.sites.kit.hopper_cap(int(o.res)) == g.sites.pack_cap(int(o.res)) * Kit.HOPPER_PACKS, "the hopper holds %d backpacks" % Kit.HOPPER_PACKS)
+	# shots hit the rover, not you
+	var hp0: float = float(sc.player.hp)
+	var r0: float = rv.hp
+	sc.hurt_player(50.0, rv.p + Vector2(100, 0))
+	ok(float(sc.player.hp) == hp0 and rv.hp < r0, "shots at you hit the rover while you drive")
+	sc.hurt_player(9999.0, rv.p + Vector2(100, 0))
+	ok(rv.wrecked and not sc.driving() and g.sites.kit.rv().wrecked, "a wrecked rover throws you out")
+	sc.update_near()
+	ok(sc.near == null or str(sc.near.kind) != "sf_rover", "a wreck can't be driven")
+	# take off: the hopper goes in the hold and the wreck is patched for a fee
+	var held: int = g.sites.kit.hopper_units()
+	var room: int = g.sites.hold_room()
+	var cargo0: int = g.total(g.S.cargo)
+	var cr0: float = float(g.S.credits)
+	lift_off(sc)
+	ok(g.total(g.S.cargo) - cargo0 == mini(held, room), "taking off unloads the hopper into the hold (%d units)" % mini(held, room))
+	ok(not g.sites.kit.rv().wrecked and float(g.S.credits) < cr0, "and the crew patch up the wreck for a fee")

@@ -43,6 +43,7 @@ const FEE_BASE := 60.0              # CR at a landing zone, times payscale.cost_
 const CORRIDOR_R := 260.0           # how close to the descent marker counts as inside
 const MOON_MARGIN := 140.0          # past the moon's visible edge you can still begin
 const CLS_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3, "X": 4}
+const ROUGH_KINDS := ["camp", "crash", "ore", "cave", "bunker"]   # wild sites on bare ground
 const KIND_NAMES := {"city": "Capital city", "lz": "Landing zone", "outpost": "Outpost", "camp": "Hostile camp", "crash": "Crash site", "ore": "Ore field", "cave": "Caves", "bunker": "Bunker"}
 const LAW_NAMES := {"nofire": "No-fire zone", "system": "System law", "lawless": "Lawless"}
 const MODE := "landing"
@@ -253,11 +254,15 @@ func size_lock(s: Dictionary, hid := -1) -> String:
 		return "" if kind in ["lz", "city"] else "Capital ships stay in orbit: the shuttle only flies to landing zones"
 	if cls == "L" and str(g.db.hull(hid).get("key", "")) == "harrow" and kind in ["camp", "outpost"]:
 		return ""
+	# v0.84: an L hull carrying a ground rover sets down on a wild site's
+	# rough ground and drops the rover (src/planets/ground_kit.gd)
+	if cls == "L" and kind in ROUGH_KINDS and g.get("sites") != null and g.sites.kit.has_rover():
+		return ""
 	if rank > int(CLS_RANK.get(max_cls, 1)):
 		if cls == "L" and kind == "claim":
 			return "Build a Landing pad L on your claim first"
 		if cls == "L":
-			return "L hulls land at the landing zone's large pad only"
+			return "L hulls land at the landing zone's large pad only, or at wild sites with a ground rover aboard"
 		return "No pad here fits a %s hull (up to %s)" % [cls, max_cls]
 	return ""
 
