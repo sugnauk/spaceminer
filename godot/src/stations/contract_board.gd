@@ -24,77 +24,6 @@ const App := preload("res://src/ui/app_contracts.gd")
 const ORDER := ["combat", "mining", "cargo", "onfoot", "crew", "salvage", "backroom"]
 
 class Board extends "res://src/stations/char_panels.gd".Base:
-	## Row stripe: dark plate, a thin edge in the career colour, a thick left bar.
-	static var _rows := {}
-	static func row_box(col: Color, lit: bool) -> StyleBoxFlat:
-		var k := col.to_html() + str(lit)
-		if not _rows.has(k):
-			var s := StyleBoxFlat.new()
-			s.bg_color = Color(col.r, col.g, col.b, 0.14) if lit else Color(Style.GUN.r, Style.GUN.g, Style.GUN.b, 0.92)
-			s.border_color = col if lit else Color(col.r, col.g, col.b, 0.35)
-			s.set_border_width_all(1)
-			s.border_width_left = 4
-			s.content_margin_left = 10
-			s.content_margin_right = 10
-			s.content_margin_top = 4
-			s.content_margin_bottom = 4
-			_rows[k] = s
-		return _rows[k]
-
-	## One stripe row: title on top, a caps line in the career colour
-	## (CAREER · TIER · where), a status chip and the reward in gold.
-	func job_row(e: Dictionary, selected: bool, cb: Callable) -> Button:
-		var cat: Array = App.CATS[e.cat]
-		var col: Color = cat[1]
-		var b: Button = g.ui.btn("", cb, false, "", 8)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 10.0 if g.touch else 40.0
-		b.add_theme_stylebox_override("normal", row_box(col, selected))
-		b.add_theme_stylebox_override("hover", row_box(col, true))
-		b.add_theme_stylebox_override("pressed", row_box(col, true))
-		b.add_theme_stylebox_override("focus", row_box(col, true))
-		b.set_meta("contract", str(e.key))
-		var h := HBoxContainer.new()
-		h.set_anchors_preset(Control.PRESET_FULL_RECT)
-		h.offset_left = 12
-		h.offset_right = -10
-		h.add_theme_constant_override("separation", 8)
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(h)
-		var nv := VBoxContainer.new()
-		nv.add_theme_constant_override("separation", 0)
-		nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nv.alignment = BoxContainer.ALIGNMENT_CENTER
-		nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		h.add_child(nv)
-		var locked := App.is_locked(e)
-		var nm: Label = g.ui.lbl(str(e.title), 8, Style.DIM if locked else Style.WHITE)
-		nm.add_theme_font_override("font", g.ui.ui_bold)
-		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		nm.clip_text = true
-		nv.add_child(nm)
-		var bits: Array = [str(cat[0])]
-		if int(e.get("tier", -1)) >= 0:
-			bits.append(Tiers.name_of(int(e.tier)).to_upper())
-		if str(e.sub) != "":
-			bits.append(str(e.sub).to_upper())
-		var sl := Kiosk.caps(g, " · ".join(bits), col.lightened(0.2) if not locked else Style.DIM)
-		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		sl.clip_text = true
-		nv.add_child(sl)
-		var status := "ACTIVE" if e.active else ("LOCKED" if locked else ("PINNED" if g.contracts_app.pinned(str(e.key)) else ""))
-		if status != "":
-			var stc := Kiosk.caps(g, status, Style.GOOD if e.active else (Style.DIM if locked else Style.CYAN))
-			stc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			h.add_child(stc)
-		var r: Label = g.ui.lbl(str(e.reward), 8, Style.DIM if locked else Style.GOLD)
-		r.add_theme_font_override("font", g.ui.ui_bold)
-		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.add_child(r)
-		for c in [nm, sl, r]:
-			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return b
-
 	var key := "legal"
 	var tab := "board"
 	var sel := ""
@@ -195,7 +124,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			if App.is_locked(e) and last != "_locked":
 				last = "_locked"
 				box.add_child(section("LOCKED"))
-			box.add_child(job_row(e, str(e.key) == sel, func():
+			box.add_child(App.stripe_row(g, e, str(e.key) == sel, func():
 				sel = str(e.key)
 				g.audio.play("tick", Vector2.ZERO)
 				rebuild()))
