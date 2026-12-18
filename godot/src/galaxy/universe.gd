@@ -376,7 +376,11 @@ func draw_voxel(v, wi: int):
 		if not g.drawer.visible(s.p, 220):
 			continue
 		var d: Dictionary = SITES[s.kind]
-		v.put(str(d.model), s.p, 0.0, 1.0)
+		if str(s.kind) == "derelict" and g.get("salvage") != null:
+			# v0.81: the hulk wears away as you scrape it (salvage.gd)
+			g.salvage.put_hulk(v, {"id": str(s.id), "p": s.p, "model": str(d.model), "name": str(s.name), "deep": false})
+		else:
+			v.put(str(d.model), s.p, 0.0, 1.0)
 		if str(d.deco) != "":
 			v.put(str(d.deco), s.p + Vector2(46, 22), 0.0, 0.8)
 
