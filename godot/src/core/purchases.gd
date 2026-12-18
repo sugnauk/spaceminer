@@ -186,9 +186,9 @@ func lose_uninsured() -> String:
 
 ## Ships are sold in capital cities (audit v0.71): landed at a capital's
 ## city (its maker showroom), or inside the walkable Sales Hall, which you
-## walk into from the city showroom (v0.77). Station exchanges show hulls;
-## out on the Frontier and in the Outer Rim (v0.77) a station's yard also
-## sells a few light fighters (station_fighters()).
+## walk into from the city showroom (v0.77). v0.90.1: every station's yard
+## also sells a range of small (class S) ships (station_hulls()); medium and
+## larger hulls are only ever sold on planets.
 func hull_sold_here(hid := -1) -> bool:
 	var ld = g.get("landing")
 	if ld != null and ld.has_method("landed_site") and str(ld.landed_site()).begins_with("city_"):
@@ -196,26 +196,37 @@ func hull_sold_here(hid := -1) -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.has_method("in_mode") and sc.in_mode() and str(sc.mode) == "sales_hall":
 		return true
-	return hid >= 0 and docked_at_station() and station_fighters(int(g.S.current)).has(hid)
+	return hid >= 0 and docked_at_station() and station_hulls(int(g.S.current)).has(hid)
 
-## Light fighters a station yard may stock (hull keys).
+## Small work ships and light fighters a station yard may stock (hull keys).
+## Only class S hulls: anything bigger is sold on planets.
+const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim"]
 const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini"]
+## How many of each a station stocks, by its system's security: Core yards
+## lean to work boats, the Frontier and Outer Rim to fighters. Four in all,
+## so the yard's six displays keep room for insurance (shop_items.gd).
+const STATION_MIX := {"core": [3, 1], "frontier": [2, 2], "outer": [1, 3]}
 
-## Fighters this planet's station sells (hull ids): none in Core space, two
-## on the Frontier and three in the Outer Rim, picked per system.
-func station_fighters(wi: int) -> Array:
+## Small ships this planet's station sells (hull ids): work boats first, then
+## fighters, picked per system.
+func station_hulls(wi: int) -> Array:
 	if wi < 0 or g.get("universe") == null or not g.universe.has_station(wi):
 		return []
-	var n: int = {"frontier": 2, "outer": 3}.get(g.universe.security_of_planet(wi), 0)
-	if n <= 0:
-		return []
-	var ids: Array = []
-	for k in FIGHTERS:
-		var i: int = _hull_id(k)
-		if i >= 0:
-			ids.append(i)
+	var mix: Array = STATION_MIX.get(g.universe.security_of_planet(wi), [3, 1])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7717 + g.db.system_of(wi) * 131
+	return _pick(WORKBOATS, int(mix[0]), rng) + _pick(FIGHTERS, int(mix[1]), rng)
+
+## Old name (v0.77), kept for callers.
+func station_fighters(wi: int) -> Array:
+	return station_hulls(wi)
+
+func _pick(keys: Array, n: int, rng: RandomNumberGenerator) -> Array:
+	var ids: Array = []
+	for k in keys:
+		var i: int = _hull_id(k)
+		if i >= 0 and str(g.db.hull(i).get("cls", "S")) == "S":
+			ids.append(i)
 	for j in range(ids.size() - 1, 0, -1):
 		var r := rng.randi_range(0, j)
 		var tmp = ids[j]
@@ -240,9 +251,9 @@ func docked_at_station() -> bool:
 ## Where the nearest hull dealer is, for a refused purchase.
 func hull_market_note() -> String:
 	var wi: int = g.db.capital_planet(g.db.system_of(int(g.S.current)))
-	var fs := station_fighters(int(g.S.current))
+	var fs := station_hulls(int(g.S.current))
 	if not fs.is_empty() and docked_at_station():
-		return "This station sells only light fighters (%s); every other hull is sold in capital cities: land at %s on %s" % [", ".join(fs.map(func(i): return str(g.db.hull(i).name))), g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
+		return "This station sells only small ships (%s); medium and larger hulls are sold on planets: land at %s on %s" % [", ".join(fs.map(func(i): return str(g.db.hull(i).name))), g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
 	return "Ships are sold in capital cities: land at %s on %s" % [g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
 
 func select_hull(i: int) -> bool:

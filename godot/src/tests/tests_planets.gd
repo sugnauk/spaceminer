@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_hall, test_station_fighters, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
+	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -144,22 +144,30 @@ func test_city_hall():
 		g.scenes.exit()
 	g.landing.st().site = ""
 
-## v0.77: Frontier and Outer Rim stations sell a few light fighters.
-func test_station_fighters():
+## v0.90.1: every station sells small ships (Core more work boats, the
+## Frontier and Outer Rim more fighters); medium and larger only on planets.
+func test_station_hulls():
 	var pu = g.purchases
 	var by_sec := {}
 	for si in range(5):
 		var wi: int = g.universe.station_planet(si)
-		by_sec[g.universe.security_of_planet(wi)] = pu.station_fighters(wi)
-	ok(by_sec.has("core") and (by_sec.core as Array).is_empty(), "Core stations sell no hulls")
-	ok(by_sec.has("frontier") and (by_sec.frontier as Array).size() == 2, "a Frontier station sells two fighters")
+		by_sec[g.universe.security_of_planet(wi)] = pu.station_hulls(wi)
+	ok(by_sec.has("core") and (by_sec.core as Array).size() == 4, "a Core station sells four small ships")
+	ok(by_sec.has("frontier") and (by_sec.frontier as Array).size() == 4, "a Frontier station sells four small ships")
 	var all_f: Array = []
 	for k in by_sec:
 		all_f += by_sec[k]
-	ok(all_f.all(func(i): return str(g.db.hull(i).cls) == "S" and pu.FIGHTERS.has(str(g.db.hull(i).key))), "only light fighters")
+	ok(all_f.all(func(i): return str(g.db.hull(i).cls) == "S"), "stations sell only small ships")
+	ok(not all_f.has(g.db.starter), "the starter runabout is not sold")
 	g.S.current = g.universe.station_planet(0)
-	var fs: Array = pu.station_fighters(int(g.S.current))
-	ok(fs.is_empty() or not pu.hull_sold_here(int(fs[0])), "a station's fighters are bought there, not from the Wristlink")
+	var fs: Array = pu.station_hulls(int(g.S.current))
+	ok(fs.is_empty() or not pu.hull_sold_here(int(fs[0])), "a station's ships are bought there, not from the Wristlink")
+	var mid := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).cls) == "M":
+			mid = i
+			break
+	ok(mid >= 0 and not pu.hull_sold_here(mid), "a medium hull is not sold off-planet")
 
 func test_city_shops():
 	g.S.current = 0
@@ -201,7 +209,7 @@ func test_shops_sell_only():
 		for z in Items.ZONES:
 			for item in it.stock(str(z.id)):
 				var d: Dictionary = it.info(item)
-				if str(item.kind) == "hull" and not g.purchases.station_fighters(wi).has(int(item.key)):
+				if str(item.kind) == "hull" and not g.purchases.station_hulls(wi).has(int(item.key)):
 					bad.append("%s: %s" % [z.id, d.name])
 				elif Items.AWAY_LOCKS.has(str(item.kind)) and str(d.lock) != "" and not bool(d.owned):
 					bad.append("%s: %s (%s)" % [z.id, d.name, d.lock])
@@ -209,7 +217,7 @@ func test_shops_sell_only():
 					dirs += 1
 	g.S.current = old_cur
 	ok(bad.is_empty(), "station shelves show only what they can sell %s" % str(bad.slice(0, 4)))
-	ok(dirs > 0, "a Core yard with no fighters says where ships are sold")
+	ok(dirs > 0, "every yard says where bigger ships are sold")
 	# the yard insures the ships you own
 	var it2 = Items.new(g)
 	var hal := 21

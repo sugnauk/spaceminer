@@ -303,7 +303,7 @@ func build_law(body: VBoxContainer):
 ## Every hull on sale, by maker, with a route to the Sales Hall. Buying,
 ## renting and insuring happen there in person (proposal decision 2).
 func build_ships(body: VBoxContainer):
-	body.add_child(ui.wrap_lbl("Every hull on the market. Ships are bought in person: land at a capital city and visit its maker showroom. Frontier stations also sell two light fighters and Outer Rim stations three. Insure your hulls at any station (Ship > Insurance). Your own hulls are in Ship > Hangar.", 8, Style.DIM, _w()))
+	body.add_child(ui.wrap_lbl("Every hull on the market. Ships are bought in person. Every station's yard sells a range of small ships; medium and larger hulls are sold only on planets: land at a capital city and visit its maker showroom. Insure your hulls at any station (Ship > Insurance). Your own hulls are in Ship > Hangar.", 8, Style.DIM, _w()))
 	var by := {}
 	var order: Array = []
 	for i in range(g.db.data.HULLS.size()):
