@@ -584,7 +584,9 @@ def main(args):
     fast = "--fast" in args
     names = [a for a in args if not a.startswith("--")]
     for n in names or MODELS:
+        W.ROUND = W.ROUND_HULLS.get(n, 0.0)
         m = MODELS[n]()
+        W.ROUND = 0.0
         lived_in.finish(m, n)
         man = m.export(n, blend=not fast, preview=not fast)
         h = m.heights()
