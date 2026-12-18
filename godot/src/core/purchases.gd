@@ -186,7 +186,7 @@ func lose_uninsured() -> String:
 
 ## Ships are sold in capital cities (audit v0.71): landed at a capital's
 ## city (its maker showroom), or inside the walkable Sales Hall, which you
-## walk into from the city showroom (v0.77). v0.90.2: every station's yard
+## walk into from the city showroom (v0.77). v0.91.1: every station's yard
 ## also sells a range of small (class S) ships (station_hulls()); medium and
 ## larger hulls are only ever sold on planets.
 func hull_sold_here(hid := -1) -> bool:
