@@ -1898,10 +1898,10 @@ func test_showroom_v24():
 	var stock: Array = items.stock("yard")
 	# v0.77: a Frontier or Outer Rim station lists its fighters for sale
 	# first; v0.85: and no hull it would refuse to sell
-	var fs: Array = g.purchases.station_fighters(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
+	var fs: Array = g.purchases.station_hulls(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
 	var lead: Array = stock.slice(0, fs.size()).map(func(it): return int(it.key))
 	var only_fs: bool = stock.all(func(it): return str(it.kind) != "hull" or fs.has(int(it.key)))
-	ok(lead == fs and only_fs and (not fs.is_empty() or str(stock[0].kind) == "shipdir"), "the yard sells only the station's fighters, else says where ships are sold")
+	ok(lead == fs and only_fs and stock.any(func(it): return str(it.kind) == "shipdir"), "the yard sells only the station's small ships and says where bigger ones are sold")
 	var card: Dictionary = items.info({"kind": "hull", "key": 21})
 	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insurance") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
 	# paint and mods
@@ -2740,7 +2740,7 @@ func test_station_floors():
 	room.player.p = room.gate_point()
 	room.update_near()
 	ok(not (room.near is Dictionary and int(room.near.get("to", 0)) == -2), "no sales hall doors on a station: ships are sold in capital cities")
-	ok(not g.purchases.hull_sold_here() and not room.items.buy({"kind": "hull", "key": 1}) and not g.S.hull_owned.has(1), "the concourse yard shows hulls but does not sell them")
+	ok(not g.purchases.hull_sold_here() and not room.items.buy({"kind": "hull", "key": 8}) and not g.S.hull_owned.has(8), "the concourse yard does not sell medium hulls")
 	# shops and the crowd keep to their own floor
 	var keepers_ok := true
 	for k in room.keepers:
@@ -2874,6 +2874,10 @@ func test_crowds():
 	var w: Dictionary = {}
 	for n in cr.floors[1]:
 		if str(n.state) == "walk" and not n.path.is_empty() and (n.path[0] as Vector2).distance_to(n.p) > 40.0:
+			# in the open, so a display or wall doesn't pin them against you
+			var ahead: Vector2 = (n.p as Vector2) + ((n.path[0] as Vector2) - (n.p as Vector2)).normalized() * 24.0
+			if room.blocked(n.p, 24.0) or room.blocked(ahead, 24.0):
+				continue
 			w = n
 			break
 	if not w.is_empty():

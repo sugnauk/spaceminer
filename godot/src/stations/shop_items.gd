@@ -49,7 +49,7 @@ const ZONES := [
 	# --- Concourse
 	{"id": "contracts", "name": "CONTRACT HUB", "sub": "On-foot jobs · bounties", "sector": 5, "floor": "lobby", "row": "n", "col": 10, "front": "pillars"},
 	{"id": "hidden", "name": "BACK ROOM", "sub": "No questions asked", "sector": 5, "floor": "lobby", "row": "n", "col": 26, "front": "neon"},
-	{"id": "yard", "name": "CONCORD YARDS", "sub": "Fighters out on the Frontier · ship insurance", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
+	{"id": "yard", "name": "CONCORD YARDS", "sub": "Small ships · ship insurance", "sector": 4, "floor": "lobby", "row": "s", "col": 12, "front": "neon"},
 	# v0.26: pay fines, settle warrants, check your standing
 	{"id": "law", "name": "SECURITY OFFICE", "sub": "Fines · warrants · standing", "sector": 5, "floor": "lobby", "row": "s", "col": 28, "front": "pillars"},
 	# --- Food court
@@ -155,16 +155,14 @@ func stock(zone: String) -> Array:
 					if not _has_gear(out, s, gear_index(s)):
 						out.append(it)
 		"yard":
-			# v0.85: only what this yard can sell. Frontier and Outer Rim
-			# yards sell light fighters (purchases.station_fighters); every
-			# yard insures the ships you own. Other hulls are sold in capital
-			# cities, so a yard with no fighters says where instead of
-			# showing hulls it would refuse to sell.
-			var fs: Array = g.purchases.station_fighters(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
+			# v0.85: only what this yard can sell. v0.91.1: every yard sells
+			# small ships (purchases.station_hulls); every yard insures the
+			# ships you own. Medium and larger hulls are sold on planets, so
+			# a yard with nothing left to sell says where instead of showing
+			# hulls it would refuse to sell.
+			var fs: Array = g.purchases.station_hulls(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
 			for i in fs:
 				out.append({"kind": "hull", "key": int(i)})
-			if fs.is_empty():
-				out.append({"kind": "shipdir", "key": ""})
 			var mine: Array = [int(g.S.hull_id)]
 			for i in g.S.hull_owned:
 				if not mine.has(int(i)):
@@ -172,6 +170,8 @@ func stock(zone: String) -> Array:
 			for i in mine:
 				if not g.purchases.insured(i) and not g.purchases.rentals.is_rented(i):
 					out.append({"kind": "insure", "key": i})
+			# last, so it takes a display only when one is free
+			out.append({"kind": "shipdir", "key": ""})
 		"fleet":
 			# v0.84: the ground rover, until you own one (or to repair it)
 			if g.get("sites") != null and (not g.sites.kit.has_rover() or bool(g.sites.kit.rv().wrecked)):
@@ -274,7 +274,7 @@ func stock(zone: String) -> Array:
 	# the system's speciality: its culture adds one item to a shop
 	# capitals have the capital shopping district: every shop fully stocked;
 	# ordinary stations carry a smaller range (the speciality always shows)
-	var cap: int = 6 if capital else 4
+	var cap: int = 6 if capital or zone == "yard" else 4    # v0.91.1: every yard is a full ship dealer
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -710,13 +710,14 @@ func info(item: Dictionary) -> Dictionary:
 			d.model = "vx_ship_" + str(h.key)
 			d.scale = -16.0
 		"shipdir":
-			# v0.85: a yard with no hulls to sell says where they're sold
+			# v0.85: says where the hulls this yard doesn't sell are sold
+			# (v0.91.1: medium and larger, on planets)
 			d.name = "Ship directory"
 			d.desc = g.purchases.hull_market_note() + ". Your Wristlink's Shipyard app lists every hull."
 			d.verb = "Where to buy"
 			var ch := -1
 			for i in range(g.db.data.HULLS.size()):
-				if not g.S.hull_owned.has(i) and (ch < 0 or float(g.db.hull(i).price) < float(g.db.hull(ch).price)):
+				if not g.S.hull_owned.has(i) and str(g.db.hull(i).get("cls", "S")) != "S" and (ch < 0 or float(g.db.hull(i).price) < float(g.db.hull(ch).price)):
 					ch = i
 			d.model = "vx_ship_" + str(g.db.hull(maxi(ch, 0)).key)
 			d.scale = -16.0
