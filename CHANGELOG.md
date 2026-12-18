@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.91.0 (2026-12-18)
+
+- Each exchange floor now has one lift instead of a row of them: step in and pick any floor (or the hangar from the concourse).
+- The area map shows one lift per floor and routes still tell you which floor to pick.
+
 ## v0.90.1 (2026-12-18)
 
 - Zooming out in space no longer feels like the camera flips: the view tilts one way only.
