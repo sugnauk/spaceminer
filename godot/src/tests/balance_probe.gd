@@ -241,7 +241,7 @@ func career_path(eff := 0.6) -> Dictionary:
 	var cr := 0.0
 	var earned := 0.0
 	var bi := 0
-	g.S.hull_owned = [0]
+	g.S.hull_owned = [g.db.starter]
 	while tm < 80.0 * 60.0 and bi < buys.size():
 		var price: float = float(g.db.hull(int(buys[bi])).price) * (1.0 + g.purchases.INSURE_SHARE)
 		if cr >= price:
@@ -268,10 +268,10 @@ func career_path(eff := 0.6) -> Dictionary:
 ## constants each module documents; found goods use the estimates noted).
 func career_rates(rank: int) -> Dictionary:
 	t.fresh()
-	var hid := 0
+	var hid: int = g.db.starter
 	if rank > 0:
 		hid = cheapest(func(h): return float(h.price) > 0.0 and clampi(int(h.tier), 1, 4) == rank)
-	g.S.hull_owned = [0, hid]
+	g.S.hull_owned = [g.db.starter, hid]
 	g.S.hull_id = hid
 	g.ship.compute()
 	var out := {}

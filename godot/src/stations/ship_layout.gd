@@ -162,7 +162,8 @@ static func fittings(p: String, c: String) -> Dictionary:
 	if k >= 3:
 		# capital decks: a second crew quarter's worth
 		hab += ["bunk", "bunk", "galley", "med_station", "locker", "locker", "wall"]
-	return {"hab": hab}
+	# v0.87: runabouts too short for a hab deck (the Skiff) keep a tiny locker in the hall
+	return {"hab": hab, "hall": ["tiny_locker"]}
 
 ## Footprint in tiles [wide, rows], model, solid depth (wu) per fitting.
 const FIT := {
