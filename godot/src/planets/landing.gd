@@ -269,6 +269,8 @@ func lock(key: String) -> String:
 	var s := site(key)
 	if s.is_empty():
 		return "Unknown site"
+	if g.get("explore") != null and not g.explore.cave_known(s):
+		return "Hidden: fly near %s and ping your scanner to find the way in" % str(body(str(s.body)).get("name", s.body))
 	if landed():
 		return "You're already on the ground"
 	var wi := body_wi(str(s.body))

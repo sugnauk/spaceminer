@@ -36,6 +36,10 @@ func _ready():
 		g.S.velocity = Vector2.ZERO
 		if g.camera != null:
 			g.camera.position = c + off
+	if "--shot-scrape" in args:
+		# dev: a derelict hulk with a third of its hull scraped off, and a
+		# scanner ping going out (v0.81)
+		_scrape_scene()
 	await get_tree().create_timer(delay).timeout
 	for i in range(args.size() - 1):
 		if args[i] == "--shot-near":
@@ -150,3 +154,24 @@ func _rooms(n: Node) -> Array:
 			out.append(c)
 		out.append_array(_rooms(c))
 	return out
+
+func _scrape_scene():
+	var sv = g.salvage
+	for wi in range(g.db.home_planets):
+		for st in g.universe.sites(wi):
+			if str(st.kind) != "derelict":
+				continue
+			g.travel(wi)
+			var h: Dictionary = sv.hulk(str(st.id))
+			var b: Dictionary = sv.blocks(str(h.model))
+			var me: Vector2 = h.p + Vector2(float(b.w) * 0.75 + 40.0, -30.0)
+			var n := int(b.list.size() * 0.35)
+			for k in range(n):
+				sv.scrape(h, sv.nearest_block(h, me))
+			g.S.player = me
+			g.S.velocity = Vector2.ZERO
+			if g.camera != null:
+				g.camera.position = h.p
+			g.explore.ping_cd = 0.0
+			g.explore.ping()
+			return
