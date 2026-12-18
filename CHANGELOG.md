@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.88.2 (2026-12-18)
+
+- More rounded big ships: the Forge's radiator wings are leaf-shaped and its engine block rounded, the Lodestar's hull, bridge and engines are rounded, the Tender's drone spars and bridge tower are smoothed, and the Lifeline's med bay is rounder.
+
 ## v0.88.1 (2026-12-18)
 
 - Rounder big ships: the Packhorse and Leviathan carry rounded cargo pods under arched hoops instead of square containers, and the Scrapjaw, Bastion and Worldbreaker have rounded hulls and engine blocks.
