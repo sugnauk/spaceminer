@@ -1,0 +1,18 @@
+{
+ "name": "vx_hs_turret",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 32,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {
+  "muzzle": [
+   [
+    0.0,
+    22.5
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -588,9 +588,10 @@ static func _outpost(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 ## stamp real pads; every other module stands as a voxel building in its
 ## cell, with its counter. Seams without a drill are ore nodes you can
 ## hand-mine.
-const CLAIM_ORIGIN := Vector2i(32, 20)
-const CLAIM_CELL := 8
-const CLAIM_GRID := Vector2i(8, 5)
+const Outposts := preload("res://src/planets/outposts.gd")
+const CLAIM_CELL := Outposts.CELL_T
+const CLAIM_GRID := Vector2i(Outposts.GW, Outposts.GH)
+const CLAIM_ORIGIN := Vector2i(W / 2 - Outposts.GW * Outposts.CELL_T / 2, 20)
 ## Module -> [model, scale, solid size (wu), kiosk kind, kiosk label].
 const CLAIM_MODELS := {
 	"terminal": ["vx_hs_terminal", 1.0, Vector2(70, 40), "sf_claim", "Claim terminal"],
@@ -610,14 +611,7 @@ static func claim_cell_rect(x: int, y: int, sz: Vector2i) -> Rect2i:
 	return Rect2i(CLAIM_ORIGIN + Vector2i(x, y) * CLAIM_CELL, sz * CLAIM_CELL)
 
 static func _claim_size(key: String) -> Vector2i:
-	match key:
-		"pad_m":
-			return Vector2i(2, 2)
-		"pad_l":
-			return Vector2i(3, 3)
-		"refinery", "garage":
-			return Vector2i(2, 1)
-	return Vector2i(1, 1)
+	return Outposts.size_of(key) if Outposts.MODULES.has(key) else Vector2i.ONE
 
 static func _plan_claim(m: Dictionary, site: Dictionary):
 	var plot := Rect2i(CLAIM_ORIGIN, CLAIM_GRID * CLAIM_CELL)

@@ -679,6 +679,12 @@ func _ready():
 			if "--g-type" in args:
 				preload("res://src/onfoot/foot_bot.gd").dev_surface(self, sk)
 			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
+		if args[i] == "--outpost":
+			# dev: a built-up land claim on this planet, then onto it on foot
+			# (-- --outpost [raid]; see src/planets/outposts.gd dev_full)
+			var ok_k: String = outposts.dev_full(int(S.current), "raid" in args)
+			if ok_k != "":
+				(func(): sites.enter(ok_k, 0, {"spot": "plot"})).call_deferred()
 		if args[i] == "--foot-kit" and i + 1 < args.size():
 			# dev: a starter, mid or late-game gear set for on-foot playtests
 			preload("res://src/onfoot/foot_bot.gd").dev_kit(self, args[i + 1])

@@ -350,6 +350,9 @@ func _dev_spot(spot: String):
 				p = Vector2(map.yard.get_center()) * T + Vector2(0, 4.0 * T)
 		"ridge":
 			p = Vector2(map.focus.x, (Gen.RIDGE + 4) * T)
+		"plot":
+			if map.has("plot"):
+				p = Vector2(map.plot.get_center()) * T
 		"cave":
 			if map.has("cave"):
 				p = Vector2(map.cave.get_center()) * T + Vector2(0, 8.0 * T)

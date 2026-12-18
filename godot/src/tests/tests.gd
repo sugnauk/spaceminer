@@ -43,6 +43,17 @@ func run():
 		g.get_tree().quit(0)
 		return
 	var t0 := Time.get_ticks_msec()
+	if "--outposts-only" in OS.get_cmdline_user_args():
+		# dev: only the v0.80 planet outpost suites
+		var oo = preload("res://src/tests/tests_outposts.gd").new(self)
+		for s in oo.suites():
+			fresh()
+			s.call()
+		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		for f in failures:
+			print("  - " + f)
+		g.get_tree().quit(0 if failures.is_empty() else 1)
+		return
 	if "--hunts-only" in OS.get_cmdline_user_args():
 		# dev: only the v0.80 outlaw and galaxy event suites
 		var ho = preload("res://src/tests/tests_hunts.gd").new(self)
@@ -145,6 +156,10 @@ func run():
 		s.call()
 	var pl = preload("res://src/tests/tests_planets.gd").new(self)    # v0.48 capital planets and cities
 	for s in (pl.suites() if not only_old and not missions_only else []):
+		fresh()
+		s.call()
+	var outp = preload("res://src/tests/tests_outposts.gd").new(self)    # v0.80 planet outposts
+	for s in (outp.suites() if not only_old and not missions_only else []):
 		fresh()
 		s.call()
 	var mis = preload("res://src/tests/tests_missions.gd").new(self)    # v0.47 every mission type, start to finish

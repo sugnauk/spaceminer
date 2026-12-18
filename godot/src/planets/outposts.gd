@@ -28,17 +28,17 @@ extends RefCounted
 ## units}, made, acc: {cell id: fraction}, raid: {} or {t, foe, n},
 ## raid_t, seed}.
 
-const GW := 8
-const GH := 5
+const GW := 10
+const GH := 6
 ## Tiles per grid cell on the ground (surface_gen.gd claim layout).
-const CELL_T := 8
+const CELL_T := 6
 
 const MODULES := {
 	"terminal": {"name": "Claim terminal", "size": [1, 1], "cost": 0, "power": 4, "life": 0, "col": "#3a8fd8", "unique": true,
 		"desc": "The planner, a respawn point and the outpost's account. Comes with the claim."},
-	"pad_m": {"name": "Landing pad M", "size": [2, 2], "cost": 8000, "power": 0, "life": 0, "col": "#e0823a",
+	"pad_m": {"name": "Landing pad M", "size": [3, 3], "cost": 8000, "power": 0, "life": 0, "col": "#e0823a",
 		"desc": "A lit pad for S and M hulls with a fuel pump."},
-	"pad_l": {"name": "Landing pad L", "size": [3, 3], "cost": 22000, "power": -1, "life": 0, "col": "#e0823a", "max": 1,
+	"pad_l": {"name": "Landing pad L", "size": [4, 4], "cost": 22000, "power": -1, "life": 0, "col": "#e0823a", "max": 1,
 		"desc": "Land L hulls here. Ground vehicles dropped from an L hull park on it."},
 	"drill": {"name": "Ore drill", "size": [1, 1], "cost": 12000, "power": -2, "life": 0, "col": "#b5653a", "max": 4, "seam": true,
 		"desc": "Built on an ore seam. Mines that seam's ore into the silo, about a twelfth of what you earn mining by hand."},
@@ -76,6 +76,8 @@ const DRILL_SHARE := 1.0 / 12.0  # a drill's value per minute as a share of your
 const REFINE_EVERY := 6.0        # seconds per refinery batch
 const UPLINK_KEEP := 0.85
 const SEAMS := 3
+## The claim terminal stands at the front of the plot, by the landing patch.
+const TERMINAL_AT := Vector2i(4, 5)
 ## Raids: seconds between them by security, the window to land, turrets.
 const RAID_EVERY := {"frontier": Vector2(900.0, 1500.0), "outer": Vector2(600.0, 1000.0)}
 const RAID_WINDOW := 180.0
@@ -154,7 +156,7 @@ func claim(wi := -1) -> bool:
 	var c := {"cells": [], "silo": {}, "made": 0, "acc": {}, "raid": {}, "seed": 4001 + wi * 7717, "refine_t": 0.0}
 	c.raid_t = _next_raid(wi)
 	claims()[str(wi)] = c
-	_add_cell(c, "terminal", 0, 0)
+	_add_cell(c, "terminal", TERMINAL_AT.x, TERMINAL_AT.y)
 	rev += 1
 	g.S.stats["outposts"] = int(g.S.stats.get("outposts", 0)) + 1
 	g.notify("Land claim on %s: fly down and build your outpost" % str(g.db.planets[wi].name), Color("#8fe07a"))
@@ -211,11 +213,11 @@ func seams(wi: int) -> Array:
 	if res.is_empty():
 		res = [1]
 	var out: Array = []
-	var taken := {Vector2i(0, 0): true}
+	var taken := {TERMINAL_AT: true}
 	var tries := 0
 	while out.size() < SEAMS and tries < 200:
 		tries += 1
-		var q := Vector2i(r.randi_range(1, GW - 1), r.randi_range(1, GH - 1))
+		var q := Vector2i(r.randi_range(0, GW - 1), r.randi_range(0, GH - 2))
 		if taken.has(q):
 			continue
 		taken[q] = true
@@ -714,3 +716,33 @@ func career_lines() -> Array:
 ## Every module's ground footprint on the claim map, in tiles (surface_gen).
 static func cell_rect_tiles(origin: Vector2i, x: int, y: int, s: Vector2i) -> Rect2i:
 	return Rect2i(origin + Vector2i(x, y) * CELL_T, s * CELL_T)
+
+## Dev (--outpost): claim this planet (or the first landable one in its
+## system) and build a sample outpost on it. Returns the site key.
+func dev_full(wi: int, with_raid := false) -> String:
+	if ptype(wi) == "gas" or wi == g.db.capital_planet(g.db.system_of(wi)):
+		var sy: Dictionary = g.db.systems[g.db.system_of(wi)]
+		for w2 in range(int(sy.first), int(sy.first) + int(sy.count)):
+			if ptype(w2) != "gas" and w2 != g.db.capital_planet(g.db.system_of(wi)):
+				wi = w2
+				break
+	g.S.credits = maxf(float(g.S.credits), 2000000.0)
+	if g.get("progress") != null and g.progress.has_method("open_system"):
+		g.progress.open_system(g.db.system_of(wi))
+	if not has_claim(wi):
+		claims()[str(wi)] = {"cells": [], "silo": {}, "made": 0, "acc": {}, "raid": {}, "seed": 4001 + wi * 7717, "refine_t": 0.0, "raid_t": -1.0}
+		_add_cell(claim_of(wi), "terminal", TERMINAL_AT.x, TERMINAL_AT.y)
+	g.S.current = wi
+	for sm in seams(wi):
+		var sp := free_spots(wi, "solar")
+		if not sp.is_empty():
+			place(wi, "solar", sp[0].x, sp[0].y)
+		place(wi, "drill", int(sm.x), int(sm.y))
+	for key in ["pad_m", "silo", "refinery", "hab", "lifesup", "turret", "turret", "uplink", "garage"]:
+		var sp2 := free_spots(wi, key)
+		if not sp2.is_empty():
+			place(wi, key, sp2[0].x, sp2[0].y)
+	if with_raid:
+		claim_of(wi).raid = {"t": RAID_WINDOW, "foe": "bandit", "n": 6}
+	rev += 1
+	return site_key(wi)
