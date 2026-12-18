@@ -19,7 +19,7 @@ var dry_t := 0.0
 
 ## Ship each tier expects (tiers.gd SHIP_TEXT): starter, bought small,
 ## medium, large, large/proven.
-const HULL_KEYS := ["prospector", "kestrel", "lancer", "harrow", "paragon"]
+const HULL_KEYS := ["prospector", "kestrel", "lancer", "paragon", "worldbreaker"]
 const LIMIT := [480.0, 540.0, 600.0, 720.0, 840.0]   # seconds before a run counts as stuck
 const DT := 1.0 / 20.0
 
@@ -35,6 +35,11 @@ func _arg(name: String, def: String) -> String:
 	return def
 
 func run():
+	if "--mb-dps" in OS.get_cmdline_user_args():
+		for tier in range(5):
+			setup(tier)
+			print("  %-10s gun dps vs fighter %d, gunship %d, destroyer %d; hull %d" % [g.db.hull(int(g.S.hull_id)).name, int(g.ship.gun_dps(g.ship.guns(), "fighter")), int(g.ship.gun_dps(g.ship.guns(), "gunship")), int(g.ship.gun_dps(g.ship.guns(), "destroyer")), int(g.combat.flag_max())])
+		return
 	if "--mb-board" in OS.get_cmdline_user_args():
 		board()
 		return
@@ -101,7 +106,7 @@ func make(kind: String, tier: int) -> Dictionary:
 func foes() -> Array:
 	var out: Array = []
 	for s in g.S.worlds[int(g.S.current)].get("warships", []):
-		if g.combat.foe_of_player(s):
+		if g.combat.foe_of_player(s) and not s.get("disabled", false):
 			out.append(s)
 	return out
 

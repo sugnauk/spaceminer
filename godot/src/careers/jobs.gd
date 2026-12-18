@@ -545,7 +545,7 @@ func target(o: Dictionary) -> Dictionary:
 			var nm := str(g.db.res(int(o.res)).name).to_upper()
 			if not r.is_empty():
 				return {"planet": wi, "p": r.p, "label": "PRIZE ROCK: " + nm}
-			if int(o.get("rock_id", -1)) >= 0 and int(g.S.cargo[int(o.res)]) <= 0 and loose_ore(g.S.worlds[wi], int(o.res)) <= 0:
+			if int(o.get("rock_id", -1)) >= 0 and int(g.S.cargo[int(o.res)]) <= 0:
 				# handed in what you had and still short: a new prize rock is
 				# charted back at the site once you're there
 				return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
@@ -658,7 +658,7 @@ func spawn_prize(o: Dictionary):
 	for k in range(int(o.get("guards", 0))):
 		var cls := "fighter" if k == 0 or tier < 2 else "corvette"
 		for j in range(2 if k == 0 else 1):
-			var e: Dictionary = g.combat.spawn(wi, "vharr", cls, o.site + Vector2.from_angle(TAU * (k * 2 + j) / 4.0) * 90.0)
+			var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, "vharr", cls, o.site + Vector2.from_angle(TAU * (k * 2 + j) / 4.0) * 90.0), int(o.get("tier", 0)), false)
 			e.home = o.site
 			e.guard = int(o.id)
 	if wi == int(g.S.current) and not g.smoke:
@@ -667,13 +667,13 @@ func spawn_prize(o: Dictionary):
 func spawn_jumper(o: Dictionary):
 	var wi := int(o.planet)
 	var site: Vector2 = o.site
-	var s: Dictionary = g.combat.spawn(wi, "vharr", str(o.cls), site)
+	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "vharr", str(o.cls), site), int(o.get("tier", 0)), false)
 	s.home = site
 	s.bounty = int(o.id)
 	s.wanted = str(o.target)
 	o.ship_id = int(s.id)
 	for k in range(int(o.get("escorts", 0))):
-		var e: Dictionary = g.combat.spawn(wi, "vharr", "fighter", site + Vector2.from_angle(TAU * k / 2.0) * 60.0)
+		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, "vharr", "fighter", site + Vector2.from_angle(TAU * k / 2.0) * 60.0), int(o.get("tier", 0)), false)
 		e.home = site
 		e.guard = int(o.id)
 	if wi == int(g.S.current) and not g.smoke:
@@ -684,7 +684,7 @@ func spawn_jumper(o: Dictionary):
 func spawn_raiders(o: Dictionary):
 	var wi := int(o.planet)
 	var site: Vector2 = o.site
-	var s: Dictionary = g.combat.spawn(wi, "rust", str(o.lead), site)
+	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", str(o.lead), site), int(o.get("tier", 0)))
 	s.home = site
 	s.aggro = true
 	s.bounty = int(o.id)
@@ -692,7 +692,7 @@ func spawn_raiders(o: Dictionary):
 	o.ship_id = int(s.id)
 	var esc: Array = o.get("escorts", [])
 	for k in range(esc.size()):
-		var e: Dictionary = g.combat.spawn(wi, "rust", str(esc[k]), site + Vector2.from_angle(TAU * k / maxf(1.0, esc.size())) * 70.0)
+		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", str(esc[k]), site + Vector2.from_angle(TAU * k / maxf(1.0, esc.size())) * 70.0), int(o.get("tier", 0)))
 		e.home = site
 		e.aggro = true
 		e.guard = int(o.id)
@@ -869,7 +869,7 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 	for k in range(2 + tier):
 		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
 		var p: Vector2 = c + ahead.rotated(randf_range(-1.2, 1.2)) * randf_range(550.0, 750.0)
-		var r: Dictionary = g.combat.spawn(wi, "rust", cls, p)
+		var r: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", cls, p), int(o.get("tier", 0)), false)
 		r.aggro = true
 		r.guard = int(o.id)
 		r.home = p
@@ -927,7 +927,7 @@ func spawn_cordon(o: Dictionary):
 	for k in range(n):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
 		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
-		var x: Dictionary = g.combat.spawn(wi, str(o.foe), CORDON_CLS[tier][k % 3], p)
+		var x: Dictionary = g.combat.spawn(wi, str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
 		x.home = p
 		x.guard = int(o.id)
 		x.cordon = true
@@ -983,7 +983,7 @@ func spawn_harass(o: Dictionary, wi: int, r: Dictionary):
 	var tier := int(o.get("tier", 0))
 	var from: Vector2 = (r.p as Vector2) + Vector2.from_angle(randf() * TAU) * 750.0
 	for k in range(1 + tier + (1 if g.pay.rank() >= 3 else 0)):
-		var x: Dictionary = g.combat.spawn(wi, "rust", ["fighter", "gunship", "fighter", "corvette"][k % 4], from + Vector2(40.0 * k, 25.0 * (k % 2)))
+		var x: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", ["fighter", "gunship", "fighter", "corvette"][k % 4], from + Vector2(40.0 * k, 25.0 * (k % 2))), int(o.get("tier", 0)), false)
 		x.aggro = true
 		x.harass = int(o.id)
 		x.home = r.p

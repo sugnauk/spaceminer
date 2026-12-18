@@ -276,6 +276,33 @@ func spawn(wi: int, fac: String, k: String, p: Vector2) -> Dictionary:
 func max_hp(fac: String, k: String) -> float:
 	return float(cls(k).hp) * (1.15 if fac == "vharr" else 1.0)
 
+## One ship's caps: mission raiders are toughened by tier (toughen()).
+func hp_cap(s: Dictionary) -> float:
+	return max_hp(str(s.fac), str(s.cls)) * float(s.get("tough", 1.0))
+
+func sh_cap(s: Dictionary) -> float:
+	return max_sh(str(s.fac), str(s.cls)) * float(s.get("tough", 1.0))
+
+## v0.86 mission difficulty: raiders posted by a mission of tier 0-4 (Easy
+## to Elite) carry more hull and shields and hit harder. Raider classes are
+## fleet units (a fighter has 60 hull), and the ship each tier expects kills
+## one in a second or two: the mission bot (tests/mission_bot.gd) had every
+## ladder rung, the Elite warlord included, over in under a minute with the
+## hull above 95%. Hunts (ladder rungs, claim-jumper bounties) take the full
+## boost; raiders that come at you on the way through something else
+## (convoy waves, blockade cordons, prize-rock guards, mining pirates) take
+## its square root.
+const TIER_TOUGH := [6.0, 14.0, 20.0, 6.0, 5.0]
+const TIER_PUNCH := [1.0, 1.6, 2.0, 2.2, 2.4]
+func toughen(s: Dictionary, tier: int, hunt := true) -> Dictionary:
+	var t := clampi(tier, 0, TIER_TOUGH.size() - 1)
+	var k := 1.0 if hunt else 0.5
+	s.tough = pow(float(TIER_TOUGH[t]), k)
+	s.punch = pow(float(TIER_PUNCH[t]), k)
+	s.hp = hp_cap(s)
+	s.sh = sh_cap(s)
+	return s
+
 func max_sh(fac: String, k: String) -> float:
 	var m := 1.0
 	if fac == "concord":
@@ -285,7 +312,7 @@ func max_sh(fac: String, k: String) -> float:
 	return float(cls(k).sh) * m
 
 func dps(s: Dictionary) -> float:
-	var d := float(cls(str(s.cls)).dps) * esub_guns(s)
+	var d := float(cls(str(s.cls)).dps) * esub_guns(s) * float(s.get("punch", 1.0))
 	if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_lance")):
 		d *= 1.25
 	if str(s.fac) == "you" and has_tech("rust_jury"):
@@ -348,7 +375,7 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	var c := cls(str(t.cls))
 	if not c.get("static", false) and not t.get("disabled", false) and esub(t, "engines") <= 0.0:
 		disable(t, "Engines knocked out! ")
-	elif not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < max_hp(str(t.fac), str(t.cls)) * 0.3 and randf() < 0.004 * amt:
+	elif not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < hp_cap(t) * 0.3 and randf() < 0.004 * amt:
 		disable(t)
 	return false
 
@@ -387,7 +414,7 @@ func aimed_hit(t: Dictionary, amt: float, k: String) -> float:
 	if not t.has("sub"):
 		t.sub = {"engines": 1.0, "weapons": 1.0, "shields": 1.0}
 	var was := esub(t, k)
-	t.sub[k] = maxf(0.0, was - through / maxf(1.0, max_hp(str(t.fac), str(t.cls))) * AIM_WEAR)
+	t.sub[k] = maxf(0.0, was - through / maxf(1.0, hp_cap(t)) * AIM_WEAR)
 	if was > 0.0 and float(t.sub[k]) <= 0.0:
 		var nm := str(cls(str(t.cls)).name)
 		if k == "weapons":
@@ -483,9 +510,9 @@ func step_world(wi: int, dt: float, vis: bool):
 		# shields recharge out of combat; Vharr armour knits itself
 		if float(s.calm) > 4.0:
 			var shf := esub(s, "shields")    # a worn emitter holds and recharges less
-			s.sh = minf(max_sh(str(s.fac), str(s.cls)) * shf, float(s.sh) + max_sh(str(s.fac), str(s.cls)) * 0.08 * shf * dt)
+			s.sh = minf(sh_cap(s) * shf, float(s.sh) + sh_cap(s) * 0.08 * shf * dt)
 			if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_regen")):
-				s.hp = minf(max_hp(str(s.fac), str(s.cls)), float(s.hp) + max_hp(str(s.fac), str(s.cls)) * 0.01 * dt)
+				s.hp = minf(hp_cap(s), float(s.hp) + hp_cap(s) * 0.01 * dt)
 		if s.get("disabled", false):
 			s.tid = -1
 			continue
@@ -513,7 +540,7 @@ func step_world(wi: int, dt: float, vis: bool):
 		if str(s.cls) == "frigate":
 			for o in ships:
 				if o != s and str(o.fac) == str(s.fac) and o.p.distance_squared_to(s.p) < 250.0 * 250.0:
-					o.hp = minf(max_hp(str(o.fac), str(o.cls)), float(o.hp) + 3.0 * dt)
+					o.hp = minf(hp_cap(o), float(o.hp) + 3.0 * dt)
 		# carriers keep a wing of fighters in the air
 		if str(s.cls) == "carrier" and float(s.cool) <= 0.0 and enemies_near(w, s, 900.0):
 			s.cool = 20.0
