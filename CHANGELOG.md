@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.86.4 (2026-12-18)
+
+- The Prospector starter has a new look based on the base cargo ferries: a rounded hull, a bubble cab with a wraparound screen, an open ore skip and twin pod engines. Same stats, laser and gun.
+
 ## v0.86.3 (2026-12-18)
 
 - Crew in stations, hangars, the sales hall, cities and your boarding squad now walk instead of gliding.
