@@ -203,6 +203,7 @@ func _bake(d: Dictionary, my_gen: int):
 			b.set_shader_parameter("face_i", float(f))
 			bake_rect.position = Vector2((f % 3) * cs, (f / 3) * cs)
 			bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			print("PROBE bake face ", face, " layer ", layer, " f ", f, " at ", Time.get_ticks_msec())
 			await RenderingServer.frame_post_draw
 			if my_gen != gen or not is_inside_tree():
 				return
