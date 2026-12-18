@@ -67,7 +67,7 @@ var held := {}     # suite objects, held so their callables stay valid
 func core_suites() -> Array:
 	return [test_content, test_generation, test_orbit, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression, test_plans,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_goals, test_loops, test_stress, test_perf, test_no_pixel_art, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_goals, test_loops, test_stress, test_perf, test_no_pixel_art, test_ferries, test_autoplay]
 
 func group_suites(name: String) -> Array:
 	if name == "core":
@@ -2299,6 +2299,57 @@ func test_no_pixel_art():
 	ok(vw.layer.has_sprite(nm) and m != u.p and m.distance_to(u.p) < 60.0, "drone beams leave the voxel model's muzzle")
 	ok(g.drawer.hull_half() > 4.0 and g.drawer.hull_half() < 400.0, "ship effects size from the voxel hull (%.1f)" % g.drawer.hull_half())
 	g.vworld = null
+	vw.layer.free()
+	vw.fx.free()
+
+## Base cargo ferries are free traffic with real destinations: none until an
+## outlying structure has cargo, then each trip lifts off a hub berth, flies a
+## curved course to that structure, sets down there and flies home to a new berth.
+func test_ferries():
+	# leaves the game state alone: test_autoplay runs on what earlier suites left
+	var VW = preload("res://src/art/voxel_world.gd")
+	var vw = VW.new(g)
+	var w := {"structures": [{"key": "refinery", "p": Vector2(-680, 2107), "status": "idle"},
+		{"key": "depot", "p": Vector2(680, 2107), "status": "idle"}]}
+	var drops_before: Dictionary = g.fleet.recent_drop.duplicate()
+	g.fleet.recent_drop.clear()
+	var field: Array = vw.links(w).filter(func(l): return l[3])
+	ok(field.size() == 2 and vw.ferry_poses(field, 10.0).is_empty(), "no ferries while nothing out there has cargo")
+	var depot: Dictionary = w.structures.filter(func(b): return b.key == "depot")[0]
+	g.fleet.recent_drop[depot.p] = 100.0
+	ok(vw.ferry_poses(field, 120.0).size() == 1 and vw.ferry_poses(field, 160.0).is_empty(), "a drop-off at the depot calls a ferry, which stops coming 45 s later")
+	g.fleet.recent_drop.clear()
+	for b in w.structures:
+		b.status = "working"
+	field = vw.links(w).filter(func(l): return l[3])
+	var last: Array = vw.ferry_poses(field, 0.0)
+	var jump := 0.0
+	var at_dest := 0
+	var berths := {}
+	var bend := 0.0
+	for s in range(1, 3000):
+		var t := s * 0.05
+		var now: Array = vw.ferry_poses(field, t)
+		for i in now.size():
+			var p: Vector2 = now[i][0]
+			jump = maxf(jump, p.distance_to(last[i][0]))
+			for l in field:
+				if p.distance_to(l[1]) < 8.0:
+					at_dest += 1
+			if absf(p.length() - VW.HUB_R) < 0.5:
+				berths[snappedf(p.angle(), 0.01)] = true
+			if now[i][3] > 0.99:
+				var nearest := INF
+				for l in field:
+					var a: Vector2 = (l[1] as Vector2).normalized() * VW.HUB_R
+					nearest = minf(nearest, Geometry2D.get_closest_point_to_segment(p, a, l[1] as Vector2).distance_to(p))
+				bend = maxf(bend, nearest)
+		last = now
+	ok(jump < 12.0, "ferries move smoothly, never jump (max step %.1f)" % jump)
+	ok(at_dest > 100, "ferries set down on the structures they serve")
+	ok(berths.size() >= 4, "ferries use different hub berths trip to trip (%d)" % berths.size())
+	ok(bend > 15.0, "courses curve away from the old straight line (%.0f)" % bend)
+	g.fleet.recent_drop = drops_before
 	vw.layer.free()
 	vw.fx.free()
 
