@@ -76,13 +76,6 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			return ""
 		return "%s · %s space" % [str(g.universe.station_name(si)), str(g.universe.security_name(si))]
 
-	func para(text: String, col: Color) -> Label:
-		var l: Label = g.ui.lbl(text, 8, col)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.custom_minimum_size.x = 80.0
-		return l
-
 	## The first lit, enabled bar, also inside an action pair (Enter).
 	func primary() -> Button:
 		for c in actions.find_children("*", "Button", true, false):
@@ -98,8 +91,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		heading("BACK ROOM" if key == "illegal" else "CONTRACT BOARD", place())
 		var gr = g.get("ground")
 		if key == "illegal" and gr != null and gr.hidden_lock() != "":
-			box.add_child(section("CLOSED TO YOU"))
-			box.add_child(para(str(gr.hidden_lock()) + ". The fixer's jobs show here once they deal with you.", Style.BAD))
+			box.add_child(plate(Style.BAD, [Kiosk.caps(g, "CLOSED TO YOU", Style.BAD), para(str(gr.hidden_lock()) + ". The fixer's jobs show here once they deal with you.", Style.TEXT)]))
 			return
 		if tab == "record":
 			g.contracts_app.build_record(box)
