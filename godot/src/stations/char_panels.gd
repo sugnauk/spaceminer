@@ -489,7 +489,7 @@ class Missions extends Base:
 ## below prison level, turn yourself in, and see where you stand with every
 ## faction (law.gd, reputation.gd).
 ##
-## v0.90.2: reads like the station shops (city_shop.gd, shop_card.gd). Two
+## v0.90.3: reads like the station shops (city_shop.gd, shop_card.gd). Two
 ## tabs browsed with Q / E: RECORD is a status plate (clean, fines owed or a
 ## warrant for arrest, with your crime stat as pips), then one picture-style
 ## row per system you owe in; the picked row gets a bill (stat sheet and the
