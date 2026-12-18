@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.90.1 (2026-12-18)
+
+- Zooming out in space no longer feels like the camera flips: the view tilts one way only.
+
 ## v0.90.0 (2026-12-18)
 
 - The Contracts app has a Mining tab: mining plots, extraction, ore deliveries and prospecting jobs moved there from Cargo and Salvage, and hauling jobs now sit under Cargo.
