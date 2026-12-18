@@ -56,103 +56,91 @@ def side_hatch(m, x0, x1, z0, z1, s, only=(Y, Y2, I, I2)):
 # ------------------------------------------------------------ prospector
 
 
+def pebble(m, c, a_fore, a_aft, b, h, mat, p=2.4, **kw):
+    """Rounded pebble / teardrop solid: a superellipsoid centred at c with
+    half-length a_fore ahead of c and a_aft behind it, half-width b and
+    half-height h. Higher p is boxier; 2 is an ellipsoid."""
+    x, y, z = m._grid()
+    dx = x - c[0]
+    a = np.where(dx > 0, a_fore, a_aft)
+    d = np.abs(dx / a) ** p + np.abs((y - c[1]) / b) ** p + np.abs((z - c[2]) / h) ** p
+    m.fill(d <= 1.0, mat, **kw)
+    return d <= 1.0
+
+
 def prospector():
     m = V.Model(84, 48, 28)
-    # Dumbbell tug: wide armoured cab forward, narrow cargo waist, outboard
-    # engine nacelles on a cross beam aft. Heights: keel 4, waist 13, cab 22
-    # (+roll bar 25), nacelles centred z 9 (top 15), laser chin z 5.
-    # Pilot = 10 voxels.
-    # --- waist: cargo spine -------------------------------------------------
-    blk(m, -34, 10, -8, 8, 0, 4, I)
-    O.slab(m, -32, 8, -7, 7, 2, 13)
-    O.grille(m, -30, -24, -5, 5)
-    hatch = rect(m, -21, -5, -6, 6)
-    m.paint_top(hatch, I2)
-    O.hazard_band(m, -21, -5, -6, 6)
-    m.paint_top(rect(m, -20, -6, -5, 5), "dark")
-    m.paint_top(rect(m, -19, -7, -4, 4), I2)
-    m.paint_top(rect(m, -19, -7, -4, 4) & H.grid_mod(m, "x", 3), "steel2")
-    K.paint(m, -13.5, 0, "lamp_amber")
-    O.grille(m, -3, 6, -5, 5, axis="y")
-    for s in (1, -1):
-        # side cargo clamp rails and hydraulic lines
-        blk(m, -24, -2, *sym(s, 7, 9), 4, 10, I2)
-        for cx in (-21, -13, -5):
-            blk(m, cx - 1, cx + 1, *sym(s, 8, 10), 3, 11, "steel")
-            K.v(m, cx, 9.5 * s, 11, "lamp_amber")
-        O.hose(m, [(-30, 6 * s), (8, 6 * s)], 13, every=5)
-    # --- aft cross beam and engine nacelles ----------------------------------
-    O.slab(m, -34, -24, -20, 20, 3, 11, mat=I, trim=I2, under=None)
-    O.hazard_band(m, -34, -31, -19, 19)
-    for s in (1, -1):
-        yc = 16 * s
-        m.cylinder((-38, yc, 9), 5.4, 26, "x", Y)
-        for xb in (-35, -27, -19):
-            m.cylinder((xb, yc, 9), 5.9, 1.0, "x", I2)
-        m.cylinder((-14, yc, 9), 4.8, 3, "x", I, r2=3.6)               # intake cowl
-        m.cylinder((-11.5, yc, 9), 2.6, 1, "x", "dark")
-        x, y = m.xy()
-        top = rect(m, -34, -27, *sym(s, 13, 19))
-        m.paint_top(top & H.grid_mod(m, "x", 2), "dark")
-        m.paint_top(rect(m, -26, -19, *sym(s, 14, 18)), Y2)
-        m.paint_top(rect(m, -25, -20, *sym(s, 15, 17)), "hazard_k")
-        m.paint_top(rect(m, -25, -20, *sym(s, 15, 17)) & H.grid_mod(m, "x", 2), "hazard")
-        O.bell(m, -42, yc, 9, 4.6, length=4)
-        # pylon strut nacelle -> waist
-        strut(m, (-20, 6 * s, 8), (-14, 12 * s, 9), 1.4, I2)
-        O.piston(m, (-24, 7 * s, 11), (-16, 13 * s, 13), r=0.7)
-    blk(m, -38, -32, -6, 6, 2, 12, I)
-    O.bell(m, -40, 0, 7, 3.2, length=3)
-    O.mast(m, -29.5, 0, 11, 5, lamp="lamp_amber", bars=((2, 2),))
-    # --- cab: wide armoured cockpit, glass canopy ---------------------------
-    blk(m, 6, 34, -13, 13, 0, 4, I)
-    O.slab(m, 6, 34, -14, 14, 2, 15)
-    O.slab(m, 8, 32, -11, 11, 14, 22, under=None)
-    for s in (1, -1):
-        O.chamfer(m, 34, 14 * s, 1, s, 6, 0)
-        O.chamfer(m, 6, 14 * s, -1, s, 3, 0)
-        O.chamfer(m, 32, 11 * s, 1, s, 4, 15)
-        O.chamfer(m, 8, 11 * s, -1, s, 2, 16)
-        # cheek tool lockers with grilles and floodlights
-        O.plate(m, 10, 22, *sym(s, 11, 14))
-        O.grille(m, 12, 20, *sym(s, 12, 13), axis="x")
-        O.flood(m, 26, 12.5 * s, 15)
-        O.flood(m, 24, 12.5 * s, 15)
+    # v0.87: remodelled after the base cargo ferry (links.py ferry) at ship
+    # scale, in rounded forms rather than boxes: a pebble-shaped gunmetal
+    # hull, a white bubble cab with a wraparound screen forward, a rounded
+    # orange ore skip on the back, twin pod engines outboard, and the
+    # Optimus mining laser slung under the nose. Pilot = 10 voxels.
+    W, W2, G = "white", "white2", "gunmetal"
     x, y = m.xy()
-    O.canopy(m, 21, 32, -8, 8, 22, step_x=28, seed=3)
-    m.paint_top(rect(m, 8, 21, -1, 1), I2)
-    O.plate(m, 11, 17, 3, 8, mat="orange", trim="orange2", bolt=False)
-    O.grille(m, 11, 17, -8, -3, axis="y")
-    O.roll_bar(m, 19.5, -11, 11, 22, 25)
-    K.dish(m, 13.5, 0, 22, r=1.6, mat="steel", core="dark", mast=I2)
-    H.walls(m, 21, 31.5, lambda xx, z: "glass" if 17 <= z <= 19 else None, only=(Y, Y2))
-    O.lit_row(m, 9, 20, 18, seed=4)
-    # --- chin, push bar and the mining laser -------------------------------
-    O.slab(m, 30, 37, -8, 8, 1, 9, mat=I, trim=I2, under=None)
-    O.chevrons(m, 31, 37, -7, 7, period=1)
+    # --- hull: one long flattened pebble ----------------------------------
+    pebble(m, (-2, 0, 5), 39, 36, 17, 7.5, G, p=2.6)
+    deck = (x > -33) & (x < 6) & (np.abs(y) < 14)
+    m.paint_top(deck, "steel2")
+    m.paint_top(deck & ((x - 0.5) % 6 < 1), G)
     for s in (1, -1):
-        blk(m, 36, 38, *sym(s, 4, 9), 1, 7, I2)
-        K.v(m, 37.5, 8.5 * s, 7, "lamp_amber")
-        O.piston(m, (30, 5 * s, 9), (37, 3 * s, 7), r=0.8)
-    t = O.laser_head(m, 33, 42, 0, 4.5, r=1.8)
+        for cx in (-27, -17, -7, 3):
+            K.v(m, cx, 14.5 * s, m.heights()[int(cx + m.cx), int(14.5 * s + m.cy)], "lamp_amber")
+    # --- ore skip: rounded orange tub heaped with ore ---------------------
+    tub = pebble(m, (-14, 0, 14), 17, 17, 12.5, 7, "orange", p=3.0)
+    m.g[tub & (m._grid()[2] < 10)] = V.M[G]          # sits in the hull
+    _, _, z = m._grid()
+    inner = pebble(m, (-14, 0, 15.5), 15.5, 15.5, 11, 7, 0, p=3.0)
+    m.g[inner & (z >= 13)] = 0
+    rng = np.random.default_rng(11)
+    lip = (np.abs((x + 14) / 17) ** 3 + np.abs(y / 12.5) ** 3 <= 1) & ~(np.abs((x + 14) / 15.5) ** 3 + np.abs(y / 11) ** 3 <= 1)
+    m.paint_top(lip & ((np.floor(x) + np.floor(y)) % 5 == 0), "orange2")
+    for (i, j) in zip(*np.nonzero(np.abs((x + 14) / 15) ** 2.6 + np.abs(y / 10.5) ** 2.6 <= 1)):
+        xx, yy = i + 0.5 - m.cx, j + 0.5 - m.cy
+        d = ((xx + 14) / 15) ** 2 + (yy / 10.5) ** 2
+        top = int(17 + 2.2 * (1 - d) + rng.random() * 1.5)
+        for k in range(12, min(top, m.sz)):
+            m.g[i, j, k] = V.M[["ore_grey", "rock1", "rock3", "rock4", "ore_grey"][rng.integers(5)]]
+        if rng.random() < 0.02:
+            m.g[i, j, min(top, m.sz) - 1] = V.M["copper"]
+    # --- cab: white bubble with a wraparound screen -----------------------
+    cab = pebble(m, (19, 0, 11), 15, 12, 12, 12.5, W, p=2.3)
+    _, _, z = m._grid()
+    xg = m._grid()[0]
+    yg = m._grid()[1]
+    scr = cab & (xg > 23) & (z >= 13) & (z < 20)
+    m.g[scr] = V.M["glass"]
+    m.g[scr & ((np.floor(yg) % 6 == 0) | (z == 13))] = V.M[G]
+    band = cab & (xg <= 23) & (z >= 11) & (z < 13)
+    m.g[band] = V.M["orange"]
+    roof = (x > 23) & (x < 31) & (np.abs(y) < 7)
+    m.paint_top(roof, "glass")
+    m.paint_top(roof & ((np.abs(y) < 0.6) | ((x - 23.5) % 4 < 1)), G)
+    K.dish(m, 11, 0, m.heights()[int(11 + m.cx), int(m.cy)], r=1.6, mat="steel", core="dark", mast=G)
+    O.mast(m, 15.5, 7, m.heights()[int(15.5 + m.cx), int(7 + m.cy)], 3, lamp="lamp_amber", bars=())
+    for s in (1, -1):
+        K.v(m, 33, 6 * s, 9, "lamp_white")
+    # --- twin pod engines on short struts ---------------------------------
+    for s in (1, -1):
+        yc = 20 * s
+        pebble(m, (-23, yc, 5.5), 13, 12, 3.8, 4.8, W2, p=2.2)
+        pebble(m, (-21, yc, 5.5), 2, 2, 4.0, 5.0, "orange", p=4.0)
+        strut(m, (-24, 12 * s, 6), (-24, 17 * s, 6), 1.8, G)
+        strut(m, (-12, 12 * s, 5), (-14, 17 * s, 5.5), 1.4, G)
+        m.cylinder((-10.5, yc, 5.5), 1.8, 1, "x", "dark")
+        O.bell(m, -39, yc, 5.5, 3.0, length=4)
+    O.bell(m, -40, 0, 5, 3.0, length=3)
+    # --- mining laser under the nose --------------------------------------
+    t = O.laser_head(m, 34, 42, 0, 4.0, r=1.8)
     m.anchor("muzzle", t, 0)
-    # --- walls ---------------------------------------------------------------
-    O.walls_opt(m, -32, 8, 13, seams=5, lit=9, seed=5)
-    O.walls_opt(m, 6, 34, 15, seams=4, seed=6, hazard_row=None)
-    O.walls_opt(m, 8, 32, 22, z_low=15, seams=5, seed=7)
-    H.walls(m, -38, -12, lambda xx, z: (Y2 if int(np.floor(xx)) % 4 == 0 else None) if z > 4 else I2,
-            only=(Y,))
-    side_hatch(m, 9, 15, 4, 11, 1)
-    m.anchor("tractor", -12, 0)
-    nav_lamps(m, -24.5, 19.5, -36.5, 0)
-    cargo_points(m, [(-21, 11), (-21, -11), (-13, 11), (-13, -11), (-5, 11), (-5, -11)])
+    # --- sides --------------------------------------------------------------
+    H.walls(m, -35, 30, lambda xx, z: "steel" if z == 5 else None, only=(G,))
+    side_hatch(m, 0, 6, 2, 8, 1, only=(G, "steel"))
+    m.anchor("tractor", -6, 0)
+    nav_lamps(m, -30, 15, -37, 0)
+    cargo_points(m, [(-27, 18.5), (-27, -18.5), (-14, 18.5), (-14, -18.5), (-1, 18.5), (-1, -18.5)])
     m.anchor("seat", 25, 0)
-    m.anchor("door", 12, 14)
+    m.anchor("door", 3, 19)
     return m
-
-
-# ---------------------------------------------------------------- cutter
-
 
 def cutter():
     m = V.Model(100, 52, 28)
