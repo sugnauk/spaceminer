@@ -476,7 +476,7 @@ func standoff(dest: Vector2) -> float:
 ## Autopilot: steer the wanted direction round rocks ahead, so a long
 ## autopilot run across the belt doesn't end in a crash.
 const AVOID_LOOK := 1.2         # seconds ahead
-func avoid(dir: Vector2) -> Vector2:
+func avoid(dir: Vector2, dest := Vector2.INF) -> Vector2:
 	if dir.length() < 0.05:
 		return dir
 	var S: Dictionary = g.S
@@ -484,6 +484,26 @@ func avoid(dir: Vector2) -> Vector2:
 	var fwd := dir.normalized()
 	var look := clampf((S.velocity as Vector2).length() * AVOID_LOOK, 60.0, 360.0)
 	var push := Vector2.ZERO
+	# a station exchange is a ring of docks with pockets a ship can fly into
+	# and wedge in: legs that pass it go round the whole thing
+	var ex = g.get("exchange")
+	if ex != null and not docking():
+		var xr: float = float(ex.BODY_R) + 60.0
+		for c in ex.spots(int(S.current)):
+			var to_c: Vector2 = (c as Vector2) - p
+			if to_c.length() < xr or (dest != Vector2.INF and (dest as Vector2).distance_to(c) < xr + float(ex.LANE)):
+				continue
+			var ahead_c := to_c.dot(fwd)
+			if ahead_c <= 0.0 or to_c.length() - xr > 1500.0:
+				continue
+			var side_c := to_c - fwd * ahead_c
+			var clear_c := xr + SHIP_R + 40.0
+			if side_c.length() >= clear_c:
+				continue
+			var away_c := -side_c.normalized() if side_c.length() > 0.5 else fwd.orthogonal()
+			# steer harder the closer the edge gets
+			var near_k := clampf(1.0 - (to_c.length() - xr) / 1500.0, 0.15, 1.0)
+			push += away_c * (1.0 - side_c.length() / clear_c + 0.35) * near_k * 3.0
 	for r in g.rocks.query(int(S.current), p + fwd * look * 0.5, look * 0.5 + SHIP_R):
 		var to: Vector2 = r.p - p
 		var ahead := to.dot(fwd)
@@ -495,9 +515,51 @@ func avoid(dir: Vector2) -> Vector2:
 			continue
 		var away := -side.normalized() if side.length() > 0.5 else fwd.orthogonal()
 		push += away * (1.0 - side.length() / clear) * (1.0 - ahead / look) * 2.0
+	# stations, the exchange's ring and docks, and structures are solid too:
+	# without this the autopilot flew into the exchange and wedged itself
+	# between its ring and a dock wall for good
+	for b in bodies(int(S.current)):
+		var to2: Vector2 = (b[0] as Vector2) - p
+		var br := float(b[1])
+		var ahead2 := to2.dot(fwd)
+		if ahead2 <= -br or ahead2 > look + br:
+			continue
+		var side2 := to2 - fwd * ahead2
+		var clear2 := br + SHIP_R + 24.0
+		if side2.length() >= clear2:
+			continue
+		var away2 := -side2.normalized() if side2.length() > 0.5 else fwd.orthogonal()
+		push += away2 * (1.0 - side2.length() / clear2) * clampf(1.0 - (ahead2 - br) / look, 0.2, 1.0) * 2.5
+	if unstick_t > 0.0:
+		push += unstick_dir * 3.0
 	if push == Vector2.ZERO:
 		return dir
 	return (fwd + push).normalized() * dir.length()
+
+## Autopilot stuck check: thrusting while the ship has hardly moved for a
+## while means it is pinned against something (a collision keeps eating the
+## speed, so the velocity alone doesn't show it); back off and slide out
+## sideways for a moment.
+var stuck_t := 0.0
+var stuck_from := Vector2.INF
+var unstick_t := 0.0
+var unstick_dir := Vector2.ZERO
+func step_unstick(dt: float, dir: Vector2):
+	unstick_t = maxf(0.0, unstick_t - dt)
+	if dir.length() < 0.5 or unstick_t > 0.0:
+		stuck_t = 0.0
+		stuck_from = Vector2.INF
+		return
+	if stuck_from == Vector2.INF or g.S.player.distance_to(stuck_from) > 40.0:
+		stuck_from = g.S.player
+		stuck_t = 0.0
+		return
+	stuck_t += dt
+	if stuck_t > 1.5:
+		stuck_t = 0.0
+		stuck_from = Vector2.INF
+		unstick_t = 1.6
+		unstick_dir = (dir.normalized().orthogonal() * (1.0 if randf() < 0.5 else -1.0) - dir.normalized() * 1.2).normalized()
 
 ## Radius of the flight-control border around the station.
 ## The flight area is a circle round the planet: the whole ring and open

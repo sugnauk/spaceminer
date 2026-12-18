@@ -20,6 +20,9 @@ signal ship_destroyed(info: Dictionary)
 signal location_entered(info: Dictionary)
 ## A scan of the player's hold: {by, wi, found (Dictionary res -> amount)}.
 signal scanned(info: Dictionary)
+## A lightspeed hop inside a planet's space set off: {wi, from, to,
+## interdicted (bool: an ambush drops you out partway)}.
+signal lightspeed(info: Dictionary)
 ## A contract changed state: {id, kind, state ("accepted", "done", "failed")}.
 signal contract(info: Dictionary)
 

@@ -279,6 +279,11 @@ func place(wi: int) -> String:
 		return "%s (%s system)" % [pn, g.galaxy.sys(g.db.system_of(wi)).name] if g.get("galaxy") != null else pn
 	return pn
 
+## A planet's name for mission text: "the outer rim of Terra" reads better
+## than "the outer rim of here".
+func place_name(wi: int) -> String:
+	return str(g.db.planets[wi].name) if wi == int(g.S.current) else place(wi)
+
 ## Open space just beyond a world's ring: the outer rim, where bandits camp.
 func rim_pos(wi: int) -> Vector2:
 	var rg: Dictionary = g.rocks.ring(wi)
@@ -323,6 +328,17 @@ func prize_ore(wi: int, tier: int) -> int:
 			if g.db.rarity(int(t)) >= 2 + mini(tier, 1) and not pool.has(int(t)):
 				pool.append(int(t))
 	if pool.is_empty():
+		# early on nothing rare is known yet: a prize rock is still worth the
+		# name (it was Stone or Iron before), so it is the planet's best
+		# uncommon ore, or an uncommon one from anywhere (cutting it charts it)
+		for t in g.db.planets[wi].resources:
+			if g.db.rarity(int(t)) >= 1 and not g.db.is_money(int(t)):
+				pool.append(int(t))
+		if pool.is_empty():
+			for t in range(mini(32, g.db.res_count)):
+				if g.db.rarity(t) == 1 and not g.db.is_money(t):
+					pool.append(t)
+	if pool.is_empty():
 		for t in g.db.planets[wi].resources:
 			pool.append(int(t))
 		pool.sort_custom(func(a, b): return g.db.rarity(a) > g.db.rarity(b))
@@ -365,7 +381,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.wait = 0.0
 			reward.credits = g.pay.job_pay(tier, MINUTES.jumpers * travel_mult(wi))
 			var gang := (" + %d escort%s" % [int(o.escorts), "" if int(o.escorts) == 1 else "s"]) if int(o.escorts) > 0 else ""
-			o.text = "Bounty: %s's claim-jumpers have set up on the outer rim of %s (%s%s)" % [o.target, place(wi), g.combat.cls(cls).name, gang]
+			o.text = "Bounty: %s's claim-jumpers have set up on the outer rim of %s (%s%s)" % [o.target, place_name(wi), g.combat.cls(cls).name, gang]
 		"salvage":
 			o.site = ring_pos(wi, TAU) if randf() < 0.6 else rim_pos(wi)
 			o.t = 0.0
@@ -408,7 +424,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.spawned = false
 			o.cargo = CONVOY_CARGO[randi() % CONVOY_CARGO.size()]
 			reward.credits = g.pay.job_pay(tier, MINUTES.convoy * travel_mult(wi))
-			o.text = "Escort a %d-ship convoy of %s across %s (%d must get through)" % [n, o.cargo, place(wi), int(o.need)]
+			o.text = "Escort a %d-ship convoy of %s out to the rim of %s (%d must get through)" % [n, o.cargo, place_name(wi), int(o.need)]
 		"blockade":
 			o.site = rim_pos(wi)
 			o.foe = "vharr" if randf() < 0.5 else "rust"
@@ -416,7 +432,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.spawned = false
 			o.spotted = false
 			reward.credits = g.pay.tidy(g.pay.job_pay(tier, MINUTES.blockade * travel_mult(wi)) * BLOCKADE_RISK)
-			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "Clan", place(wi)]
+			o.text = "Run the %s blockade: relief supplies to the besieged outpost on the rim of %s" % ["Vharr" if str(o.foe) == "vharr" else "Clan", place_name(wi)]
 		_:
 			return false
 	reward.items = merge_items(reward.items, craft_reward(tier, top))
@@ -500,6 +516,26 @@ func group(o: Dictionary) -> Array:
 			out.append(x)
 	return out
 
+## Where ore from a mission planet is handed in: the planet itself when you
+## have a hub or a depot there, else your base.
+func home_world(wi: int) -> int:
+	if g.get("base") == null or g.base.has_hub(wi):
+		return wi
+	for b in g.S.worlds[wi].structures:
+		if g.db.struct_by_key.get(b.key, {}).has("dropoff"):
+			return wi
+	var bw: int = g.base.base_wi()
+	return bw if world_ok(bw) else wi
+
+## True when a mission's raiders are all disabled (at least one left).
+func out_of_fight(ships: Array) -> bool:
+	if ships.is_empty():
+		return false
+	for x in ships:
+		if not x.get("disabled", false):
+			return false
+	return true
+
 ## Where the mission wants you next: {planet, p, label}, or {} if nowhere.
 func target(o: Dictionary) -> Dictionary:
 	var wi := int(o.get("planet", -1))
@@ -509,8 +545,16 @@ func target(o: Dictionary) -> Dictionary:
 			var nm := str(g.db.res(int(o.res)).name).to_upper()
 			if not r.is_empty():
 				return {"planet": wi, "p": r.p, "label": "PRIZE ROCK: " + nm}
+			if int(o.get("rock_id", -1)) >= 0 and int(g.S.cargo[int(o.res)]) <= 0 and loose_ore(g.S.worlds[wi], int(o.res)) <= 0:
+				# handed in what you had and still short: a new prize rock is
+				# charted back at the site once you're there
+				return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
 			if int(o.get("rock_id", -1)) >= 0:
-				return {"planet": wi, "p": Vector2.ZERO, "label": "BRING THE %s HOME" % nm}
+				# ore is only taken in at a hub you own (your base or a station
+				# you run): on a planet without one, home is your base, not the
+				# empty middle of this planet's space
+				var hw := home_world(wi)
+				return {"planet": hw, "p": g.fleet.dropoff(g.S.worlds[hw], g.S.player if hw == int(g.S.current) else Vector2.ZERO).p, "label": "BRING THE %s HOME" % nm}
 			return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
 		"salvage":
 			return {"planet": wi, "p": o.site, "label": "SALVAGE"}
@@ -522,7 +566,7 @@ func target(o: Dictionary) -> Dictionary:
 				return {"planet": wi, "p": s.p, "label": "WANTED: " + str(o.target).to_upper()}
 			return {"planet": wi, "p": o.site, "label": "BANDIT CAMP: " + str(o.get("target", "")).to_upper()}
 		"combat":
-			var left := group(o)
+			var left := group(o).filter(func(x): return not x.get("disabled", false))
 			if not left.is_empty():
 				var best: Dictionary = left[0]
 				for x in left:
@@ -743,13 +787,23 @@ func step(wi: int, pos: Vector2, dt: float):
 				# the group spawns when you arrive; a beaten leader stays down
 				if int(o.planet) == wi and int(o.get("ship_id", -1)) < 0:
 					spawn_raiders(o)
+				elif int(o.planet) == wi and out_of_fight(group(o)):
+					# the last raiders are disabled, drifting: your guns no
+					# longer fire on them, so the job is done (strip or board
+					# the hulks for extra pay). It used to wait forever for
+					# you to find and fly over every one.
+					g.economy.complete(o)
+					g.notify("Raiders disabled: job done. Fly over the hulks to strip them for components", Color("#ffd27a"))
 				elif int(o.planet) == wi and group(o).is_empty() and not o.get("lead_down", false):
 					o.wait = float(o.get("wait", 0.0)) + dt
 					if float(o.wait) >= RESPAWN:
 						o.wait = 0.0
 						o.ship_id = -1
 			"jumpers", "bounty":
-				if int(o.planet) == wi and target_ship(o).is_empty():
+				if int(o.planet) == wi and target_ship(o).get("disabled", false):
+					g.economy.complete(o)
+					g.notify("%s is disabled: bounty paid. Fly over the hulk to strip it" % str(o.get("target", "The target")), Color("#ffd27a"))
+				elif int(o.planet) == wi and target_ship(o).is_empty():
 					o.wait = float(o.get("wait", RESPAWN)) + dt
 					if float(o.wait) >= RESPAWN or int(o.get("ship_id", -1)) < 0:
 						o.wait = 0.0

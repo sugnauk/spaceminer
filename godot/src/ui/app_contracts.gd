@@ -64,6 +64,16 @@ func entries() -> Array:
 	_extras(out)
 	return out
 
+## A board title from a contract's one-line description: first letter up,
+## the rest as written (String.capitalize() title-cased every word, split
+## "T8" into "T 8" and turned "CR" into "Cr"), without the pay in brackets
+## at the end, which the reward column already shows.
+static func title_case(s: String) -> String:
+	var re := RegEx.new()
+	re.compile("\\s*\\([^()]*CR[^()]*\\)$")
+	s = re.sub(s, "").strip_edges()
+	return s.left(1).to_upper() + s.substr(1) if s != "" else s
+
 func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
 	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
 		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false, "expect": ""}
@@ -167,7 +177,7 @@ func _cargo(out: Array):
 		var oo: Dictionary = o
 		var tw: String = str(m.TWIST_TEXT[oo.twist])
 		var e := _e("cargo:o%d" % int(oo.id), "cargo", "Haul %d %s to %s" % [int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
-			g.fmt(float(oo.pay)) + " CR", "%d jumps%s" % [int(oo.hops), ("  ·  " + tw) if tw != "" else ""], false)
+			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
 		e.desc = "Cargo contract posted at %s.%s" % [g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
 		e.log = "cargo:" + (str(oo.twist) if str(oo.twist) != "" else "plain")
 		e.tier = m.tier_of(oo)
@@ -210,7 +220,7 @@ func _merc(out: Array):
 		return
 	for j in mc.st().jobs:
 		var jj: Dictionary = j
-		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", mc.describe(jj).capitalize(), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
+		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", title_case(mc.describe(jj)), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(jj.kind)
 		if jj.has("tier"):
@@ -223,7 +233,7 @@ func _merc(out: Array):
 	for o in mc.offers(int(g.S.current)):
 		var oo: Dictionary = o
 		var heist := str(oo.kind) == "heist"
-		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", mc.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
+		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(oo.kind)
 		e.tier = mc.tier_of(oo)
@@ -239,7 +249,7 @@ func _rescue(out: Array):
 		return
 	for r in rl.rescues():
 		var rr: Dictionary = r
-		var e := _e("rescue:%d" % int(rr.id), "salvage", rl.describe(rr).capitalize(), g.fmt(rl.payout(rr)) + " CR", "Aboard: dock at any station" if rr.aboard else "Rescue call", true)
+		var e := _e("rescue:%d" % int(rr.id), "salvage", title_case(rl.describe(rr)), g.fmt(rl.payout(rr)) + " CR", "Aboard: dock at any station" if rr.aboard else "Rescue call", true)
 		e.desc = "Pick them up (slow down next to them), then dock at any station."
 		e.tier = rl.tier_of(rr)
 		if not rr.aboard:
@@ -249,7 +259,7 @@ func _rescue(out: Array):
 		return
 	for o in rl.offers(int(g.S.current)):
 		var oo: Dictionary = o
-		var e := _e("rescue:o%d" % int(oo.id), "salvage", rl.describe(oo).capitalize(), g.fmt(float(oo.pay)) + " CR", "Station rescue board", false)
+		var e := _e("rescue:o%d" % int(oo.id), "salvage", title_case(rl.describe(oo)), g.fmt(float(oo.pay)) + " CR", "Station rescue board", false)
 		e.desc = "A ship with a med bay earns more." + ("  Raiders are circling it." if rl.tier_of(oo) > 0 else "")
 		e.tier = rl.tier_of(oo)
 		if rl.lock_text(oo) != "":
