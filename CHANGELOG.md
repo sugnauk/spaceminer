@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.86.3 (2026-12-18)
+
+- Crew in stations, hangars, the sales hall, cities and your boarding squad now walk instead of gliding.
+
 ## v0.86.2 (2026-12-18)
 
 - Cargo ferries at your base now fly free: they lift off a berth on the hub, fly their own curved course to an outlying refinery, depot or terminal, set down and load, then head home to a different berth.
