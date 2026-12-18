@@ -11,7 +11,15 @@ extends RefCounted
 ## 56 room, 57-61 suit).
 const PAINT_SLOT := 54
 
-## Named schemes. brand: the maker whose house colour it is ("" = any).
+## Named schemes (v0.80: liveries). col: main colour, on the hull's safety
+## paint (orange); col2: trim colour, on its stripes and chevrons (orange2;
+## left out = a darker shade of col). kind:
+##   "basic"   any hull, sold at every paint shop.
+##   "maker"   a maker's signature livery: only on that maker's hulls.
+##   "faction" needs Friendly standing with `faction`, and is sold only at
+##             stations that faction runs (reputation.station_faction).
+## brand on a basic scheme is the maker whose house colour it is (half price
+## on that maker's hulls). k scales the class price.
 const PAINTS := [
 	{"key": "hazard", "name": "Hazard Yellow", "col": "#f2c230", "brand": "Optimus Heavy Industries"},
 	{"key": "warcrimson", "name": "WarTech Crimson", "col": "#c8323a", "brand": "WarTech Arms"},
@@ -24,9 +32,30 @@ const PAINTS := [
 	{"key": "midnight", "name": "Midnight", "col": "#26304a", "brand": ""},
 	{"key": "teal", "name": "Reef Teal", "col": "#1fa89a", "brand": ""},
 	{"key": "magenta", "name": "Neon Magenta", "col": "#d03a8a", "brand": ""},
+	# two-tone liveries, any hull
+	{"key": "racer", "name": "Racing Stripe", "col": "#e4ebf0", "col2": "#d0303a", "brand": "", "k": 1.25},
+	{"key": "copper", "name": "Copper Burn", "col": "#b06a3a", "col2": "#2e2420", "brand": "", "k": 1.25},
+	{"key": "deepsea", "name": "Deep Sea", "col": "#1a3c5a", "col2": "#2fd0b8", "brand": "", "k": 1.25},
+	{"key": "sunset", "name": "Belt Sunset", "col": "#e2703a", "col2": "#6a2a6a", "brand": "", "k": 1.25},
+	# maker signatures: only on that maker's own hulls
+	{"key": "sig_optimus", "name": "Optimus Ironclad", "col": "#f2c230", "col2": "#24262c", "brand": "Optimus Heavy Industries", "kind": "maker", "k": 1.5},
+	{"key": "sig_wartech", "name": "WarTech Strike", "col": "#2b2e34", "col2": "#e0303a", "brand": "WarTech Arms", "kind": "maker", "k": 1.5},
+	{"key": "sig_helix", "name": "Helix Aurora", "col": "#e8f4fa", "col2": "#3fb8ff", "brand": "Helix Dynamics", "kind": "maker", "k": 1.5},
+	{"key": "sig_atlas", "name": "Atlas Long Haul", "col": "#3f6e3a", "col2": "#e8c050", "brand": "Atlas Haulage", "kind": "maker", "k": 1.5},
+	{"key": "sig_corvane", "name": "Corvane Regent", "col": "#1c2a48", "col2": "#d8b25a", "brand": "Corvane Systems", "kind": "maker", "k": 1.5},
+	{"key": "sig_umbra", "name": "Umbra Eclipse", "col": "#16141c", "col2": "#9a6af0", "brand": "Umbra Works", "kind": "maker", "k": 1.5},
+	# faction liveries: earn their trust, buy at their stations
+	{"key": "fac_rust", "name": "Rustbanner Colours", "col": "#8a9a3c", "col2": "#4a2e18", "brand": "", "kind": "faction", "faction": "rust", "k": 2.0},
+	{"key": "fac_concord", "name": "Concord Ivory", "col": "#e8dcc0", "col2": "#2fd8c8", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
+	{"key": "fac_gov", "name": "Authority Blue", "col": "#2f6fb0", "col2": "#e4ebf0", "brand": "", "kind": "faction", "faction": "gov", "k": 2.0},
+	{"key": "fac_corp", "name": "Halvorsen Ember", "col": "#e0631c", "col2": "#26282e", "brand": "", "kind": "faction", "faction": "corp", "k": 2.0},
+	{"key": "fac_sci", "name": "Meridian Lilac", "col": "#b88cf0", "col2": "#f2fbff", "brand": "", "kind": "faction", "faction": "sci", "k": 2.0},
+	{"key": "fac_guild", "name": "Guild Gold", "col": "#d9a522", "col2": "#1e1e24", "brand": "", "kind": "faction", "faction": "guild", "k": 2.0},
 ]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
+## Standing rank (reputation.gd RANKS) a faction livery needs: Friendly.
+const FACTION_RANK := 3
 
 ## Small mods: one of each per ship. stat is read by ship.gd.
 const MODS := [
@@ -65,6 +94,46 @@ static func paint_color(S: Dictionary, i: int) -> Color:
 	var p := paint_def(paint_of(S, i))
 	return Color(str(p.col)) if not p.is_empty() else Color(0, 0, 0, 0)
 
+## Trim colour of a scheme: its col2, or a darker shade of its main colour
+## (how single-colour schemes always looked on the stripes).
+static func accent_of(p: Dictionary) -> Color:
+	if p.is_empty():
+		return Color(0, 0, 0, 0)
+	if p.has("col2"):
+		return Color(str(p.col2))
+	var c := Color(str(p.col))
+	return Color(c.r * 0.74, c.g * 0.74, c.b * 0.74, 1.0)
+
+## Trim colour on a hull; alpha 0 = factory finish.
+static func paint_accent(S: Dictionary, i: int) -> Color:
+	return accent_of(paint_def(paint_of(S, i)))
+
+## A paint scheme's swatch: its main colour with a band of its trim.
+static func swatch(p: Dictionary, sz: Vector2) -> Control:
+	var sw := ColorRect.new()
+	sw.color = Color(str(p.col))
+	sw.custom_minimum_size = sz
+	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if p.has("col2"):
+		var tr := ColorRect.new()
+		tr.color = Color(str(p.col2))
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.anchor_left = 0.0
+		tr.anchor_right = 1.0
+		tr.anchor_top = 0.62
+		tr.anchor_bottom = 1.0
+		sw.add_child(tr)
+	return sw
+
+## Write a hull's paint into a voxel layer's tint slot (main and trim).
+## Returns false (and writes nothing) for a factory finish.
+static func paint_into(v, slot: int, S: Dictionary, i: int) -> bool:
+	var c := paint_color(S, i)
+	if c.a <= 0.0:
+		return false
+	v.set_tint(slot, c, paint_accent(S, i))
+	return true
+
 static func mods_of(S: Dictionary, i: int) -> Array:
 	return S.get("mods", {}).get(str(i), [])
 
@@ -90,13 +159,51 @@ static func mult(S: Dictionary, i: int, stat: String) -> float:
 
 func paint_price(i: int, key: String) -> float:
 	var h: Dictionary = g.db.hull(i)
-	var c := float(PAINT_PRICE.get(str(h.get("cls", "S")), 1500.0))
+	var c := float(PAINT_PRICE.get(str(h.get("cls", "S")), 1500.0)) * float(paint_def(key).get("k", 1.0))
 	return c * 0.5 if house_paint(i, key) else c
 
 ## True when the scheme is the house colour of (one of) the hull's makers.
+## Maker signatures are exclusive, not discounted.
 func house_paint(i: int, key: String) -> bool:
-	var b := str(paint_def(key).get("brand", ""))
-	return b != "" and str(g.db.hull(i).get("brand", "")).contains(b)
+	var p := paint_def(key)
+	var b := str(p.get("brand", ""))
+	return b != "" and str(p.get("kind", "basic")) == "basic" and str(g.db.hull(i).get("brand", "")).contains(b)
+
+static func paint_kind(key: String) -> String:
+	return str(paint_def(key).get("kind", "basic"))
+
+## Why a scheme can't be bought for a hull here ("" when it can, or when the
+## hull already owns it: owned schemes re-apply anywhere). Maker signatures
+## fit only that maker's hulls; faction liveries need Friendly standing and
+## a station that faction runs.
+func paint_lock(i: int, key: String) -> String:
+	var p := paint_def(key)
+	if key == "" or p.is_empty() or paints_owned(i).has(key):
+		return ""
+	match str(p.get("kind", "basic")):
+		"maker":
+			if not str(g.db.hull(i).get("brand", "")).contains(str(p.brand)):
+				return "Only on %s hulls" % str(p.brand)
+		"faction":
+			var f := str(p.faction)
+			var rp = g.get("reputation")
+			if rp == null:
+				return ""
+			if rp.rank(f) < FACTION_RANK:
+				return "Needs %s with %s" % [rp.RANKS[FACTION_RANK], rp.name_of(f)]
+			if rp.station_faction(rp.here()) != f:
+				return "Sold at %s stations" % rp.name_of(f)
+	return ""
+
+## Schemes worth listing for a hull: everything except other makers'
+## signatures (owned schemes always show).
+func paints_for(i: int) -> Array:
+	var out: Array = []
+	for p in PAINTS:
+		if str(p.get("kind", "basic")) == "maker" and paint_lock(i, str(p.key)) != "":
+			continue
+		out.append(p)
+	return out
 
 func mod_price(i: int) -> float:
 	return float(MOD_PRICE.get(str(g.db.hull(i).get("cls", "S")), 3000.0))
@@ -114,6 +221,10 @@ func apply_paint(i: int, key: String) -> bool:
 	if not g.S.has("paints"):
 		g.S.paints = {}
 	if key != "" and not paints_owned(i).has(key):
+		var why := paint_lock(i, key)
+		if why != "":
+			g.notify(why, Color("#ff8a4a"))
+			return false
 		var c := paint_price(i, key)
 		if float(g.S.credits) < c:
 			g.notify("Not enough credits for the paint job", Color("#ff8a4a"))

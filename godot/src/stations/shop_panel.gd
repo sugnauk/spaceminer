@@ -342,6 +342,16 @@ func build_item_card(n):
 	card_box.add_child(head)
 	card_box.add_child(UI.title_lbl(str(inf.name).to_upper(), 16, Color.WHITE))
 	card_box.add_child(UI.wrap_lbl(str(inf.desc), 8, UI.C_DIM, 230.0 if g.touch else 300.0))
+	if inf.has("swatch"):
+		# paint schemes show their main and trim colours
+		var sw := HBoxContainer.new()
+		sw.add_theme_constant_override("separation", 4)
+		for c in inf.swatch:
+			var cr := ColorRect.new()
+			cr.color = c
+			cr.custom_minimum_size = Vector2(28, 10)
+			sw.add_child(cr)
+		card_box.add_child(sw)
 	var rows := stat_rows(n.item)
 	if not rows.is_empty() and not g.touch:
 		var fit := fitted_text(n.item)

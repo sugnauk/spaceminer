@@ -118,8 +118,7 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("grain", 0.08)
 	vox.set_tint(RUST_SLOT, Color("#6a4a36"))
 	vox.set_tint(SITE_SLOT, Color("#d9a522"))
-	if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0:
-		vox.set_tint(Refit.PAINT_SLOT, Refit.paint_color(g.S, int(g.S.hull_id)))
+	Refit.paint_into(vox, Refit.PAINT_SLOT, g.S, int(g.S.hull_id))
 	g.personal.apply_tints(vox)
 	if str(map.kind) == "city" or bool(map.get("shops", false)):
 		for sc in range(ShopItems.SECTORS.size()):

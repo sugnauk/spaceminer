@@ -450,11 +450,11 @@ class Deal extends CharPanels.Base:
 		var grid := GridContainer.new()
 		grid.columns = 2
 		box.add_child(grid)
-		grid.add_child(paint_btn(i, "", "Factory finish", Color(0.5, 0.5, 0.5), cur == "", 0.0))
-		for p in rf.PAINTS:
+		grid.add_child(paint_btn(i, "", "Factory finish", {"col": "#808080"}, cur == "", 0.0))
+		for p in rf.paints_for(i):
 			var key := str(p.key)
 			var price: float = 0.0 if rf.paints_owned(i).has(key) else rf.paint_price(i, key)
-			grid.add_child(paint_btn(i, key, str(p.name), Color(str(p.col)), cur == key, price))
+			grid.add_child(paint_btn(i, key, str(p.name), p, cur == key, price))
 		box.add_child(UI.lbl("MODS (one of each per ship · %s CR each)" % g.fmt(rf.mod_price(i)), 8, accent().lightened(0.4)))
 		for m in rf.MODS:
 			var key2 := str(m.key)
@@ -465,16 +465,15 @@ class Deal extends CharPanels.Base:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			box.add_child(b)
 
-	func paint_btn(i: int, key: String, nm: String, col: Color, on: bool, price: float) -> Control:
+	func paint_btn(i: int, key: String, nm: String, p: Dictionary, on: bool, price: float) -> Control:
 		var UI = g.ui
 		var rf = g.purchases.refit
-		var sw := ColorRect.new()
-		sw.color = col
-		sw.custom_minimum_size = Vector2(12, 18)
+		var sw: Control = rf.swatch(p, Vector2(12, 18))
+		var why: String = rf.paint_lock(i, key)
 		var txt: String = ("● " if on else "") + nm + ("" if price <= 0.0 else " · " + g.fmt(price))
 		var b: Button = UI.btn(txt, func():
 			if rf.apply_paint(i, key):
-				done("%s painted %s" % [g.db.hull(i).name, nm]), on or float(g.S.credits) < price)
+				done("%s painted %s" % [g.db.hull(i).name, nm]), on or why != "" or float(g.S.credits) < price, why)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.x = 170
 		return UI.hbox([sw, b])

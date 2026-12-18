@@ -40,6 +40,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
+const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 
 const T := 24.0                 # tile size (wu)
@@ -1107,6 +1108,9 @@ func interact():
 		return
 	if kind == "decor_cat":
 		open_modal(DecorShop.new(g, self))
+		return
+	if kind == "paintshop":
+		open_modal(PaintShop.Counter.new(g, self))
 		return
 	if kind == "catalogue":
 		# v0.66: everything this ship shop stocks here (shop_items.gd catalogue)

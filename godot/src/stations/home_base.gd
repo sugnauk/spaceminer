@@ -531,7 +531,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 				elif paint != "" and not bays.any(func(bb): return int(bb.slot) == int(BAY_SLOTS[1])):
 					slot = BAY_SLOTS[1]
 				if slot > 0:
-					vox.set_tint(slot, Refit.paint_color(g.S, hi))
+					vox.set_tint(slot, Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
 				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot})
 				var foot := Vector2(minf(dims.x * V * sc * 0.84, (w - 6.0) * T), minf(dims.y * V * sc * 0.64, (h - 3.0) * T))
 				solids.append(Rect2(cpos - foot * 0.5, foot))
