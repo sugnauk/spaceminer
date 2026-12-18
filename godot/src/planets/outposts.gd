@@ -1,5 +1,5 @@
 extends RefCounted
-## Your planet outposts (v0.80). Reached as g.outposts.
+## Your planet outposts (v0.82). Reached as g.outposts.
 ##
 ## Buy a land claim on any landable world (not a gas giant) in a system
 ## you have charted, and the planet gets a new landing site: your claim, a

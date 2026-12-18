@@ -301,7 +301,7 @@ func assign_pad(key: String, hid := -1) -> int:
 	if hid < 0:
 		hid = int(g.S.hull_id)
 	if str(s.get("kind", "")) == "claim":
-		# v0.80 your outpost: the L pad for L hulls, else your first pad
+		# v0.82 your outpost: the L pad for L hulls, else your first pad
 		# module, else the bare ground (pad 1); module pads follow in order
 		var n := 1
 		var first := 0

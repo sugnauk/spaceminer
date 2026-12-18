@@ -44,7 +44,7 @@ func run():
 		return
 	var t0 := Time.get_ticks_msec()
 	if "--outposts-only" in OS.get_cmdline_user_args():
-		# dev: only the v0.80 planet outpost suites
+		# dev: only the v0.82 planet outpost suites
 		var oo = preload("res://src/tests/tests_outposts.gd").new(self)
 		for s in oo.suites():
 			fresh()
@@ -158,7 +158,7 @@ func run():
 	for s in (pl.suites() if not only_old and not missions_only else []):
 		fresh()
 		s.call()
-	var outp = preload("res://src/tests/tests_outposts.gd").new(self)    # v0.80 planet outposts
+	var outp = preload("res://src/tests/tests_outposts.gd").new(self)    # v0.82 planet outposts
 	for s in (outp.suites() if not only_old and not missions_only else []):
 		fresh()
 		s.call()
