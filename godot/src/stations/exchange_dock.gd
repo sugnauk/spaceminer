@@ -91,6 +91,39 @@ func label(wi: int) -> String:
 	var si: int = g.db.system_of(wi)
 	return str(g.db.systems[si].name) + " Exchange"
 
+## A port's name on its lane sign and the dock prompt.
+func port_label(pt: Dictionary) -> String:
+	if str(pt.get("kind", "")) == "den":
+		return str(g.universe.OUTLAW_NAME)
+	return label(int(g.S.current))
+
+# ------------------------------------------------------- outlaw port (v0.93)
+
+## Gallows Rock (universe.gd outlaw_si): a hollowed rock with scrap pads, one
+## lane in from the east. You dock as at an exchange; inside is the station
+## concourse in its den dress (exchange.gd den).
+const DEN_K := 2.2            # draw scale of the rock
+const DEN_R := 260.0          # its solid body
+const DEN_A := -0.3           # the lane's bearing out from the rock
+
+func den_centre(wi: int) -> Vector2:
+	if g.get("universe") == null or g.S.is_empty() or wi != int(g.universe.outlaw_wi()):
+		return Vector2.INF
+	return g.universe.outlaw_pos(wi)
+
+func den_port(wi: int) -> Dictionary:
+	var c := den_centre(wi)
+	if c == Vector2.INF:
+		return {}
+	var dir := Vector2.from_angle(DEN_A)
+	var door := c + dir * (DEN_R + 20.0)
+	return {"k": DEN_K, "kind": "den", "c": c, "door": door, "entry": door + dir * LANE, "face": DEN_A + PI, "dir": dir,
+		"hw": 70.0, "bay": c + dir * (DEN_R * 0.5), "piece": c, "a": DEN_A, "cls": ["S", "M", "L", "XL", "X"], "model": "den", "i": -1}
+
+## Docked at the outlaw port (in its hangar or on its concourse)?
+func at_den() -> bool:
+	return node != null and "opts" in node and str(node.opts.get("style", "")) == "den"
+
 func inside() -> bool:
 	return node != null or (g.get("scenes") != null and g.scenes.has_method("in_mode") and g.scenes.in_mode() and str(g.scenes.mode) == "station_interior")
 
@@ -276,6 +309,9 @@ func bodies(wi: int) -> Array:
 		return hit[1]
 	var out: Array = []
 	_bodies[wi] = [key, out]
+	var dc := den_centre(wi)
+	if dc != Vector2.INF:
+		out.append([dc, DEN_R])
 	for c in sp:
 		out.append([c, 250.0])
 		for k in range(RING_N):
@@ -299,6 +335,9 @@ func ports(wi: int) -> Array:
 	var cls := my_class()
 	for p in spots(wi):
 		out.append(dock_for(p, cls))
+	var dp := den_port(wi)
+	if not dp.is_empty():
+		out.append(dp)
 	if g.get("base") != null and g.base.has_hub(wi):
 		var K: float = g.industry.HUB_SCALE
 		var pads: Array = [Vector2(24.9, -24.9) * 1.5 * K, Vector2(-24.9, 24.9) * 1.5 * K]
@@ -415,6 +454,10 @@ func dock(pt := {}) -> bool:
 		opts["label"] = ("HOME BASE · " if wi == g.base.base_wi() else "YOUR STATION · ") + str(g.db.planets[wi].name).to_upper()
 		opts["sub"] = "Your hangar · base concourse" if wi == g.base.base_wi() else "Your hangar · station decks"
 		opts["home"] = true
+	elif str(pt.get("kind", "")) == "den":
+		opts["label"] = str(g.universe.OUTLAW_NAME).to_upper()
+		opts["sub"] = "Outlaw port · no questions asked"
+		opts["style"] = "den"
 	elif g.galaxy.owner(g.galaxy.system_of(wi)) == "concord":
 		opts["style"] = "white"
 		opts["sub"] = "Aurelian Concord showroom · all vendors"
@@ -713,6 +756,7 @@ const PARKED := {"vx_xs_hangar_xl": [["vx_ship_monarch", "vx_ship_leviathan", "v
 	"vx_xs_pads": [["vx_ship_sparrow", "vx_ship_pilgrim", "vx_ship_cutter", "vx_ship_swift", "vx_ship_prospector"], 0.7]}
 
 func draw_voxel(v, wi: int):
+	_draw_den(v, wi)
 	if not v.has_sprite("vx_xs_core"):
 		return
 	v.set_tint(SLOT, livery(wi))
@@ -747,6 +791,26 @@ func draw_voxel(v, wi: int):
 			for li in range(0, lts.size(), maxi(1, lts.size() / 6)):
 				v.add_light(lts[li], 30.0, 150.0, Color(0.45, 0.85, 1.0), 0.6)
 			_draw_parked(v, wi, pt)
+
+## Gallows Rock: the hollowed rock, a Clan hab bolted on top, scrap pads at
+## the lane mouth, a billboard and point-defence mounts, red and amber lamps.
+func _draw_den(v, wi: int):
+	var c := den_centre(wi)
+	if c == Vector2.INF or not g.drawer.visible(c, DEN_R + 400.0):
+		return
+	var dir := Vector2.from_angle(DEN_A)
+	var side := dir.orthogonal()
+	var parts := [["vx_lm_rockhold", Vector2.ZERO, 0.4, DEN_K * 1.6], ["vx_rust_outpost", -dir * 60.0 + side * 40.0, DEN_A, DEN_K],
+		["vx_struct_tradeport", dir * (DEN_R * 0.55), DEN_A, 1.3], ["vx_dec_billboard", side * 150.0, DEN_A + PI * 0.5, 1.6],
+		["vx_dec_pdturret_base", -side * 170.0 + dir * 40.0, 0.0, 1.4], ["vx_dec_pdturret_base", side * 120.0 - dir * 150.0, 0.0, 1.4],
+		["vx_dec_tanks", -dir * 170.0 - side * 60.0, 1.1, 1.4], ["vx_dec_crates", dir * 120.0 - side * 120.0, 0.3, 1.4]]
+	for pr in parts:
+		if v.has_sprite(str(pr[0])):
+			v.put(str(pr[0]), c + (pr[1] as Vector2), float(pr[2]), float(pr[3]))
+	var pulse := 0.6 + 0.4 * sin(g.time * 2.3)
+	v.add_light(c + side * 150.0, 80.0, 220.0, Color(1.0, 0.25, 0.35), 0.8 * pulse)
+	v.add_light(c + dir * (DEN_R * 0.55), 60.0, 200.0, Color(1.0, 0.6, 0.25), 0.7)
+	v.add_light(c - dir * 60.0 + side * 40.0, 50.0, 160.0, Color(1.0, 0.45, 0.2), 0.6)
 
 ## Ships berthed in a dock: every bay and pad but the one you are flying into.
 func _draw_parked(v, wi: int, pt: Dictionary):
@@ -822,7 +886,7 @@ func draw_fx(fx: Node2D):
 			var w := minf(hw * 0.5, 40.0)
 			fx.draw_polyline([c2 + dir * w * 0.5 + side * w, c2, c2 + dir * w * 0.5 - side * w], Color(col, a * 0.6 * (1.0 - f2 * 0.6)), 2.5)
 		var lab := e + dir * (DOCK_R + 24.0)
-		fx.draw_string(font, lab + Vector2(-110, 0), label(int(g.S.current)).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 220, 11, Color(1.0, 0.85, 0.55, a))
+		fx.draw_string(font, lab + Vector2(-110, 0), port_label(pt).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 220, 11, Color(1.0, 0.85, 0.55, a))
 		fx.draw_string(font, lab + Vector2(-110, 14), dock_name(pt) + " · " + g.controls.fill("fly into the lane, {use} to dock"), HORIZONTAL_ALIGNMENT_CENTER, 220, 8, Color(0.8, 0.9, 1.0, a * 0.8))
 
 ## What a dock is called on its lane sign.
@@ -831,4 +895,5 @@ static func dock_name(pt: Dictionary) -> String:
 		"vx_xs_hangar_xl": return "Capital hangar"
 		"vx_xs_pads": return "Small craft pads"
 		"vx_xs_arm": return "Mooring arm"
+		"den": return "Scrap pads"
 	return "Hangar hall"
