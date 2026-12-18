@@ -1,5 +1,3 @@
-shader_type canvas_item;
-render_mode blend_disabled;
 // Bakes one HD planet into a cube-sphere atlas (6 faces, 3 x 2), once per
 // planet, in three passes (layer):
 //   0: albedo rgb, height a
@@ -8,15 +6,22 @@ render_mode blend_disabled;
 // planet_hd.gdshader then only samples these, so it stays cheap every frame.
 // Land is softly terraced into layers, so relief reads as stacked voxel strata
 // under smooth light rather than flat pixel art.
+//
+// Not a shader on its own: planet_hd.gd compiles one small program per layer
+// and planet kind, defining BAKE_LAYER and BAKE_KIND before including this.
+// With both fixed, every other kind's terrain and every other layer drop out
+// of the program. As one program with them as uniforms it was so large that
+// Direct3D (Chrome and Edge on Windows) spent minutes compiling it during
+// loading, until the browser gave up on WebGL.
 
 #include "res://shaders/planet_noise.gdshaderinc"
 
-uniform int layer = 0;
+const int layer = BAKE_LAYER;
 uniform sampler2D src : filter_nearest, repeat_disable;   // layer 3: the baked misc atlas
 uniform float face_i = 0.0;       // which cube face this pass draws (one face per frame)
 uniform float F = 512.0;          // texels per face edge
 uniform float G = 8.0;            // gutter texels around each face (keeps mips from bleeding)
-uniform int kind = 0;
+const int kind = BAKE_KIND;
 uniform vec4 pal[8] : source_color;
 uniform vec4 hi : source_color = vec4(1.0, 0.5, 0.2, 1.0);
 uniform float cloud_amt = 0.0;

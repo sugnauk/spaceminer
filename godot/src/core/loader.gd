@@ -38,6 +38,7 @@ var queued := {}              # sprite names / rock keys already asked for
 var all_sprites: Array = []   # every voxel sprite shipped with the game
 var warm_vp: SubViewport
 var warmed := false
+var yield_frame := false      # a job asked to end this frame's work (one shader compile per frame)
 var stats := {"sprites": 0, "rocks": 0, "shaders": 0, "jobs": 0, "misses": 0}
 ## Sprites that were still loaded mid-frame, by where they were needed
 ## ("planet:3", "mode:interior"). Kept in user://warm_cache.json (not the save),
@@ -228,19 +229,20 @@ func want_rock(k: int, s: float, n: int):
 
 ## Compile every canvas shader once, off screen, so the first orbital zoom or
 ## jump does not stall on the driver compiling it (up to 1.5 s measured).
+## One shader per frame, so no single frame holds the GPU for long.
 func warm_shaders():
 	if warmed:
 		return
 	warmed = true
+	var d := DirAccess.open("res://shaders/")
+	if d == null:
+		return
 	warm_vp = SubViewport.new()
 	warm_vp.size = Vector2i(8, 8)
 	warm_vp.transparent_bg = true
 	warm_vp.disable_3d = true
-	warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	warm_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(warm_vp)
-	var d := DirAccess.open("res://shaders/")
-	if d == null:
-		return
 	var tex: Texture2D = PlaceholderTexture2D.new()
 	for f in d.get_files():
 		var fn := f.trim_suffix(".remap")
@@ -249,24 +251,32 @@ func warm_shaders():
 		var sh = load("res://shaders/" + fn)
 		if not sh is Shader:
 			continue
-		var m := ShaderMaterial.new()
-		m.shader = sh
-		# draw it the ways the game does: a plain rect and a textured rect
-		var rect := ColorRect.new()
-		rect.size = Vector2(8, 8)
-		rect.material = m
-		warm_vp.add_child(rect)
-		var tr := TextureRect.new()
-		tr.texture = tex
-		tr.size = Vector2(8, 8)
-		tr.material = m
-		warm_vp.add_child(tr)
-		stats.shaders += 1
-	# drop the viewport once it has drawn
-	get_tree().create_timer(0.5, true, false, true).timeout.connect(func():
-		if is_instance_valid(warm_vp):
-			warm_vp.queue_free()
-			warm_vp = null)
+		jobs.append(func():
+			if not is_instance_valid(warm_vp):
+				return
+			for c in warm_vp.get_children():
+				c.queue_free()
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			# draw it the ways the game does: a plain rect and a textured rect
+			var rect := ColorRect.new()
+			rect.size = Vector2(8, 8)
+			rect.material = m
+			warm_vp.add_child(rect)
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.size = Vector2(8, 8)
+			tr.material = m
+			warm_vp.add_child(tr)
+			warm_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			yield_frame = true
+			stats.shaders += 1)
+	# drop the viewport once the last one has drawn
+	jobs.append(func():
+		get_tree().create_timer(0.5, true, false, true).timeout.connect(func():
+			if is_instance_valid(warm_vp):
+				warm_vp.queue_free()
+				warm_vp = null))
 
 # ------------------------------------------------------------- per frame
 
@@ -316,7 +326,8 @@ func _process(dt: float):
 		if wi == int(g.S.current):
 			want_rocks(wi)
 	# main-thread jobs (the browser build does everything here)
-	while not jobs.is_empty() and Time.get_ticks_usec() - t0 < limit:
+	yield_frame = false
+	while not jobs.is_empty() and Time.get_ticks_usec() - t0 < limit and not yield_frame:
 		var j: Callable = jobs.pop_front()
 		j.call()
 		stats.jobs += 1
