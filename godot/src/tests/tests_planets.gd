@@ -144,7 +144,7 @@ func test_city_hall():
 		g.scenes.exit()
 	g.landing.st().site = ""
 
-## v0.90.1: every station sells small ships (Core more work boats, the
+## v0.90.2: every station sells small ships (Core more work boats, the
 ## Frontier and Outer Rim more fighters); medium and larger only on planets.
 func test_station_hulls():
 	var pu = g.purchases

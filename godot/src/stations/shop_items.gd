@@ -155,7 +155,7 @@ func stock(zone: String) -> Array:
 					if not _has_gear(out, s, gear_index(s)):
 						out.append(it)
 		"yard":
-			# v0.85: only what this yard can sell. v0.90.1: every yard sells
+			# v0.85: only what this yard can sell. v0.90.2: every yard sells
 			# small ships (purchases.station_hulls); every yard insures the
 			# ships you own. Medium and larger hulls are sold on planets, so
 			# a yard with nothing left to sell says where instead of showing
@@ -274,7 +274,7 @@ func stock(zone: String) -> Array:
 	# the system's speciality: its culture adds one item to a shop
 	# capitals have the capital shopping district: every shop fully stocked;
 	# ordinary stations carry a smaller range (the speciality always shows)
-	var cap: int = 6 if capital or zone == "yard" else 4    # v0.90.1: every yard is a full ship dealer
+	var cap: int = 6 if capital or zone == "yard" else 4    # v0.90.2: every yard is a full ship dealer
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -711,7 +711,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -16.0
 		"shipdir":
 			# v0.85: says where the hulls this yard doesn't sell are sold
-			# (v0.90.1: medium and larger, on planets)
+			# (v0.90.2: medium and larger, on planets)
 			d.name = "Ship directory"
 			d.desc = g.purchases.hull_market_note() + ". Your Wristlink's Shipyard app lists every hull."
 			d.verb = "Where to buy"
