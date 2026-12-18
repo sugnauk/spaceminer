@@ -344,12 +344,14 @@ static func gun_rows(g, key: String) -> Array:
 	var cur_key := str(p.gun().get("key", ""))
 	var c: Dictionary = p.WEAPONS.get(cur_key, {})
 	var rows: Array = []
-	for dfn in [["Damage", "dmg", true], ["Shots a second", "rate", true], ["Magazine", "mag", true], ["Range", "range", true]]:
-		var v := float(w.get(dfn[1], 0.0)) * (float(w.get("pellets", 1)) if dfn[1] == "dmg" else 1.0)
+	for dfn in [["Damage", "dmg", true], ["Shots a second", "rate", true], ["Magazine", "mag", true], ["Range (m)", "range", true]]:
+		# range in metres, as the card's description gives it (10 wu a metre)
+		var unit := 0.1 if dfn[1] == "range" else 1.0
+		var v := float(w.get(dfn[1], 0.0)) * (float(w.get("pellets", 1)) if dfn[1] == "dmg" else 1.0) * unit
 		if c.is_empty() or cur_key == key:
 			rows.append([dfn[0], num_text(v), "", null])
 		else:
-			var cv := float(c.get(dfn[1], 0.0)) * (float(c.get("pellets", 1)) if dfn[1] == "dmg" else 1.0)
+			var cv := float(c.get(dfn[1], 0.0)) * (float(c.get("pellets", 1)) if dfn[1] == "dmg" else 1.0) * unit
 			var d := v - cv
 			rows.append([dfn[0], num_text(v), delta_text(d), null if absf(d) < 0.001 else d > 0.0])
 	return rows

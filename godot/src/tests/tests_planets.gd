@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_hall, test_station_fighters, test_city_shops, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
+	return [test_capitals, test_city_sites, test_city_map, test_city_landing, test_city_hall, test_station_fighters, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_outposts, test_outpost_map, test_outpost_shops, test_wilds, test_wild_maps, test_wild_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -184,6 +184,65 @@ func test_city_shops():
 	ok(sh2.list().size() > 0, "specialist shops sell the station's stock")
 	sh.free()
 	sh2.free()
+
+## v0.85: a shelf only shows what it can sell you: no hull a station yard
+## would refuse, no drones that need a shipyard you lack, no locked paint.
+func test_shops_sell_only():
+	var Items = load("res://src/stations/shop_items.gd")
+	var old_cur := int(g.S.current)
+	g.S.credits = 10000000.0
+	var bad: Array = []
+	var dirs := 0
+	for wi in range(g.db.planets.size()):
+		if not g.universe.has_station(wi):
+			continue
+		g.S.current = wi
+		var it = Items.new(g)
+		for z in Items.ZONES:
+			for item in it.stock(str(z.id)):
+				var d: Dictionary = it.info(item)
+				if str(item.kind) == "hull" and not g.purchases.station_fighters(wi).has(int(item.key)):
+					bad.append("%s: %s" % [z.id, d.name])
+				elif Items.AWAY_LOCKS.has(str(item.kind)) and str(d.lock) != "" and not bool(d.owned):
+					bad.append("%s: %s (%s)" % [z.id, d.name, d.lock])
+				if str(item.kind) == "shipdir":
+					dirs += 1
+	g.S.current = old_cur
+	ok(bad.is_empty(), "station shelves show only what they can sell %s" % str(bad.slice(0, 4)))
+	ok(dirs > 0, "a Core yard with no fighters says where ships are sold")
+	# the yard insures the ships you own
+	var it2 = Items.new(g)
+	var hal := 21
+	g.S.hull_owned.append(hal)
+	ok(it2.stock("yard").has({"kind": "insure", "key": hal}), "the yard offers insurance for an uninsured ship you own")
+	ok(it2.buy({"kind": "insure", "key": hal}) and g.purchases.insured(hal) and not it2.stock("yard").has({"kind": "insure", "key": hal}), "insure it at the yard, and the offer goes")
+	g.S.hull_owned.erase(hal)
+	g.S.insured.erase(hal)
+	# the shared card: owned things read green, a price strip when for sale
+	var Card = load("res://src/stations/shop_card.gd")
+	ok(Card.mine({"lock": "Equipped", "owned": true}) and not Card.mine({"lock": "Racks full", "owned": false}), "owned items show a green status, blocked ones red")
+	ok(Card.kind_tag(g, {"kind": "gun", "key": "smg"}, {}) == "PERSONAL WEAPON", "cards say what kind of thing is for sale")
+
+## v0.85: city and outpost shops put featured stock on stands outside,
+## like the station pedestals, and their counters list picture rows.
+func test_shop_stands():
+	var s: Dictionary = g.sites.site("city_terra")
+	var m: Dictionary = Gen.generate(s)
+	var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
+	ok(m.has("shop_stands") and (m.shop_stands as Array).size() == shops.size() * 2, "two display stands outside every city shop (%d)" % (m.get("shop_stands", []) as Array).size())
+	var blocked := 0
+	for st in m.shop_stands:
+		for r in m.solids:
+			if (r as Rect2).has_point(st.p):
+				blocked += 1
+	ok(blocked == 0, "the stands stand on open pavement")
+	var sh = CityShop.new(g, null, "guns")
+	var rows := 0
+	for c in sh.box.get_children():
+		if c is Button and c.has_meta("item_name"):
+			rows += 1
+	ok(rows == sh.list().size() and rows > 0, "the gun counter lists picture rows (%d)" % rows)
+	sh.free()
 
 func test_base_at_capital():
 	var ember := -1

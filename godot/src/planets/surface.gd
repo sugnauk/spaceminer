@@ -24,6 +24,8 @@ const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
+const ShopCard := preload("res://src/stations/shop_card.gd")
+const Kiosk := preload("res://src/ui/kiosk.gd")
 const Weather := preload("res://src/planets/weather.gd")
 const Rover := preload("res://src/planets/rover.gd")
 const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
@@ -62,6 +64,11 @@ var started := false
 var calm := false                # dev: --surface-calm holds everyone still for review shots
 var modal = null                 # an open shop counter (city_shop.gd), v0.48
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
+var stands: Array = []           # v0.85: street display stands: [{p, zone, n, item, info, t}]
+var stand_items                  # shop_items.gd for the stands (a city counter's stock)
+var stand_card: PanelContainer   # the card for the stand you're at (shop_card.gd)
+var stand_box: VBoxContainer
+var stand_key := ""
 var ship_solid := Rect2()
 var claim_wi := -1               # v0.83: this is your outpost on that planet (outposts.gd)
 var claim_rev := -1              # the outpost layout this scene was built from
@@ -307,6 +314,7 @@ func generate():
 				break
 		npcs.append(nd)
 	_showcase()
+	_stands()
 	_place_ship()
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
@@ -387,6 +395,91 @@ func _showcase():
 		var w: float = float(spr.w) if spr != null else 80.0
 		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))), 118.0 / maxf(1.0, w * V))
 		showcase.append({"p": map.displays[j].p, "model": model, "k": k, "name": str(h2.name)})
+
+## v0.85: street display stands outside the shops, filled with each shop's
+## featured stock the way the station exchange fills its pedestals; walk up
+## to one for the same shop card, and buy it there with the use key.
+const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "shipdir", "hauler"]
+const STAND_R := 24.0
+
+func _stands():
+	for st in stands:
+		solids.erase(st.solid)
+	stands = []
+	if not map.has("shop_stands") or g.get("sites") == null:
+		return
+	if stand_items == null:
+		stand_items = ShopItems.new(g)
+		stand_items.city = true
+	var outpost := str(site.get("kind", "")) == "outpost"
+	var per := {}
+	for sd in map.shop_stands:
+		var zone := str(sd.zone)
+		if not per.has(zone):
+			var lst: Array = stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
+			if outpost:
+				lst = lst.slice(0, int(preload("res://src/planets/capitals.gd").OUTPOST_SHELF.get(zone, 3)))
+			per[zone] = lst
+		var items_z: Array = per[zone]
+		if int(sd.n) >= items_z.size():
+			continue
+		var p: Vector2 = sd.p
+		var solid := Rect2(p - Vector2(8, 6), Vector2(16, 12))
+		solids.append(solid)
+		stands.append({"p": p, "zone": zone, "zi": ShopItems.zone_index(zone), "item": items_z[int(sd.n)], "info": {}, "t": -1.0, "solid": solid})
+
+func stand_info(st: Dictionary) -> Dictionary:
+	st.info = stand_items.info(st.item)
+	return st.info
+
+## Buy what's on a stand, through the station shop code.
+func use_stand(st: Dictionary):
+	var inf := stand_info(st)
+	if str(inf.lock) != "" or inf.get("short", false):
+		g.notify(str(inf.lock) if str(inf.lock) != "" else "Not enough credits", Color("#ff8a4a"))
+		g.audio.play("tick", Vector2.ZERO)
+		return
+	if stand_items.buy(st.item):
+		st.t = t
+		g.audio.play("purchase", Vector2.ZERO, -4.0)
+		g.notify("Bought: %s" % str(inf.name), Color("#8fe07a"))
+		g.personal.apply_tints(vox)
+		var was: Dictionary = st
+		_stands()
+		for s2 in stands:
+			if s2.p == was.p:
+				s2.t = t
+	else:
+		g.audio.play("tick", Vector2.ZERO)
+	stand_key = ""
+
+## The stand card: the station display card (shop_card.gd), on the right.
+func stand_card_update():
+	var st = near.get("s") if near is Dictionary and str(near.get("kind", "")) == "sf_stand" else null
+	if stand_card == null:
+		stand_card = PanelContainer.new()
+		stand_card.mouse_filter = Control.MOUSE_FILTER_PASS
+		stand_box = VBoxContainer.new()
+		stand_box.add_theme_constant_override("separation", 3)
+		stand_card.add_child(stand_box)
+		hud.add_child(stand_card)
+	stand_card.visible = st != null and modal == null
+	if not stand_card.visible:
+		stand_key = ""
+		return
+	var key: String = str(st.item) + str(g.S.credits) + g.controls.shown_device() + str(g.touch)
+	if key != stand_key:
+		stand_key = key
+		for c in stand_box.get_children():
+			stand_box.remove_child(c)
+			c.queue_free()
+		var tint: Color = ShopItems.livery(int(st.zi)) if int(st.zi) >= 0 else Style.EXCHANGE
+		stand_card.add_theme_stylebox_override("panel", Kiosk.frame(tint, 10.0))
+		ShopCard.build(g, stand_box, st.item, stand_info(st), int(st.zi), func(text, col):
+			return Kiosk.action_bar(g, text, func(): use_stand(st), col, Kiosk.key_for(g, "interact"), true), {"preview": false})
+	stand_card.reset_size()
+	var vs := get_viewport_rect().size
+	stand_card.position = Vector2(vs.x - stand_card.size.x - 12.0, clampf(76.0, 8.0, maxf(8.0, vs.y - stand_card.size.y - 40.0))).round()
 
 ## Your ship on its pad: the pad the tower gave you (1-based), else the
 ## first that fits the hull.
@@ -551,6 +644,7 @@ func _process(dt: float):
 	step_work(dt)
 	check_objective()
 	update_near()
+	stand_card_update()
 	_claim_changed()
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
@@ -834,6 +928,12 @@ func update_near():
 		near = {"kind": "sf_rover", "at": rover.p}
 		prompt = g.controls.prompt("interact") + " Drive the rover" + ("  ·  hopper %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
 		return
+	for st in stands:
+		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
+			var si := stand_info(st)
+			near = {"kind": "sf_stand", "s": st, "at": st.p}
+			prompt = g.controls.prompt("interact") + " %s: %s" % [str(si.verb), str(si.name)]
+			return
 	for k in kiosks:
 		if p.distance_to(k.p) < 34.0:
 			near = {"kind": "sf_kiosk", "k": k, "at": k.p}
@@ -875,6 +975,8 @@ func interact():
 			use_ship()
 		"sf_kiosk":
 			use_kiosk(near.k)
+		"sf_stand":
+			use_stand(near.s)
 		"sf_crate":
 			open_crate(near.c)
 		"sf_salvage":
@@ -1052,6 +1154,34 @@ func draw_room(v):
 		if visible_at(c.p, 40.0):
 			var nm := "vx_int_loot_crate_rare" if c.rare else "vx_int_loot_crate"
 			v.put(nm, c.p, 0.0, 1.0 if not c.rare else 1.3, Color(0, 0, 0.3 if near is Dictionary and near.get("c") == c else 0.0, 1), ground_lift(c.p), c.p.y)
+	for st in stands:
+		if not visible_at(st.p, 50.0):
+			continue
+		var hl := 0.25 + 0.25 * sin(t * 8.0) if near is Dictionary and near.get("s") == st else 0.0
+		var sslot: int = Gen.sector_slot(int(ShopItems.ZONES[int(st.zi)].sector)) if int(st.zi) >= 0 else 0
+		var gz := ground_lift(st.p)
+		v.put("vx_int_pedestal", st.p, 0.0, 1.0, Color(float(sslot) / 255.0, 0, 0, 1), gz, st.p.y)
+		if (st.info as Dictionary).is_empty() or t - float(st.get("it", -9.0)) > 1.0:
+			stand_info(st)          # prices and locks follow your credits
+			st.it = t
+		var inf: Dictionary = st.info
+		var m := str(inf.get("model", ""))
+		if m == "" or not v.has_sprite(m):
+			continue
+		var spr = v.sprite(m)
+		var sc := float(inf.get("scale", 1.0))
+		if sc < 0.0:
+			sc = -sc / maxf(float(spr.w), float(spr.h))
+		if str(st.item.kind) == "food":
+			sc = 1.25
+		var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - (t - float(st.t)) * 2.0) if float(st.t) >= 0.0 else 1.0
+		var dt2 := Color(0, 0, hl, 1)
+		var kind := str(st.item.kind)
+		if kind in ["hair", "helmet", "torso"] and g.get("personal") != null:
+			var slot: int = {"hair": g.personal.SLOT_HAIR, "helmet": g.personal.SLOT_HELMET, "torso": g.personal.SLOT_TORSO}[kind]
+			dt2 = Color(float(slot) / 255.0, 0, hl, 1)
+		v.put(m, st.p, t * 0.6 + st.p.x * 0.1, sc * pop, dt2, gz + 9.0 * V + sin(t * 2.0 + st.p.x * 0.05) * 1.2, st.p.y + 0.2)
+		v.add_light(st.p, gz + 30.0, 46.0, Color(0.8, 0.9, 1.0), 0.35)
 	for d in showcase:
 		if visible_at(d.p, 80.0):
 			v.put(d.model, d.p, -PI * 0.5 + 0.35 * sin(t * 0.3), float(d.k), Color(0, 0, 0, 1), ground_lift(d.p) + 8.0, d.p.y + 30.0)
@@ -1257,3 +1387,17 @@ func draw_hud():
 			col = Color.WHITE
 		hud.draw_rect(Rect2(sp - Vector2(w * 0.5 + 6.0, 13.0), Vector2(w + 12.0, 18.0)), Color(0.02, 0.04, 0.08, 0.72))
 		hud.draw_string(f, sp - Vector2(w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	# v0.85: price tags over the stands near you (gold price, green when
+	# it's yours, red when something's in the way)
+	var fb: Font = g.ui.ui_bold if g.ui.ui_bold != null else f
+	for st in stands:
+		if (st.info as Dictionary).is_empty() or player.p.distance_to(st.p) > 7.0 * T or not visible_at(st.p, 40.0):
+			continue
+		if near is Dictionary and near.get("s") == st:
+			continue
+		var tt: Array = ShopCard.tag_text(g, st.info)
+		var wp2: Vector2 = st.p - Vector2(0, (ground_lift(st.p) + 9.0 * V + 26.0) * vt)
+		var sp2: Vector2 = world.position + wp2 * world.scale
+		var w2 := fb.get_string_size(str(tt[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		hud.draw_rect(Rect2(sp2 - Vector2(w2 * 0.5 + 5.0, 12.0), Vector2(w2 + 10.0, 17.0)), Color(0.02, 0.03, 0.05, 0.8))
+		hud.draw_string(fb, sp2 - Vector2(w2 * 0.5, 0), str(tt[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tt[1])

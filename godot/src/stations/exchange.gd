@@ -832,7 +832,7 @@ func build_shop(z: int):
 		var dyy: float = (2.3 + row * 1.5) if north else (SHOP_D - 2.3 - row * 1.5)
 		var p := Vector2(r.position.x + (1.6 + col * 2.4) * T, r.position.y + dyy * T)
 		var it: Dictionary = stock[i]
-		var big := str(it.kind) == "hull"
+		var big := str(it.kind) in ["hull", "insure", "shipdir"]
 		if str(it.kind) == "wardrobe":
 			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
@@ -1055,7 +1055,7 @@ func update_near():
 	var best := REACH
 	var pz := floor_z(player.p)
 	for d in displays:
-		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > 4.0:
+		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > 4.0 or d.get("gone", false):
 			continue
 		var dist: float = player.p.distance_to(d.p + Vector2(0, 10))
 		if dist < best:
@@ -1133,6 +1133,10 @@ func interact():
 		g.ui.open("c_backroom" if str(d.item.key) == "illegal" else "c_onfoot")
 		return
 	var inf: Dictionary = items.info(d.item)
+	if inf.get("info_only", false):
+		# a signpost, not stock (v0.85): it tells you where to go
+		items.buy(d.item)
+		return
 	if (str(inf.lock) != "" and not (inf.owned and str(inf.lock) == "")) or inf.get("short", false):
 		if str(inf.lock) != "" or inf.get("short", false):
 			g.audio.play("tick", Vector2.ZERO)
@@ -1150,7 +1154,7 @@ func interact():
 		if g.get("personal") != null:
 			g.personal.apply_tints(vox)
 		# shelves restock with what's next
-		if kind == "hull" or kind == "unit":
+		if kind in ["hull", "unit", "insure"]:
 			restock(d.zone)
 	else:
 		panel.nope(d)
@@ -1175,6 +1179,9 @@ func restock(z: int):
 	var k := 0
 	for d in displays:
 		if d.zone == z and str(d.item.kind) != "missions":
+			# v0.85: a shelf with nothing left to sell goes dark rather
+			# than keep what it can't sell
+			d.gone = k >= stock.size()
 			if k < stock.size():
 				d.item = stock[k]
 			k += 1
@@ -1277,7 +1284,7 @@ func draw_room(v):
 		if d.base == "pedestal":
 			v.put("vx_int_pedestal", d.p, 0.0, 1.0, tint(ZONE_SLOT + int(Items.ZONES[d.zone].sector)), dz)
 		var m := str(inf.model)
-		if m == "" or not v.has_sprite(m):
+		if m == "" or not v.has_sprite(m) or d.get("gone", false):
 			continue
 		var s = v.sprite(m)
 		var sc := float(inf.scale)
