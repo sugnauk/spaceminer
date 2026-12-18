@@ -677,7 +677,7 @@ func draw(v, f: int):
 			"guard":
 				v.put(room.frame("vx_chr_guard", n.walk, mv), p, face, 1.0, room.tint(room.HALL_SLOT), bz, order)
 			"crew":
-				v.put("vx_chr_crew", p, face, 1.0, room.tint(int(n.look.suit)), bz, order)
+				Gait.crew(v, p, face, room.tint(int(n.look.suit)), z, order, float(n.walk), mv)
 			_:
 				var lk: Dictionary = n.look
 				var pose := "idle"

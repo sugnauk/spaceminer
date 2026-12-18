@@ -57,3 +57,24 @@ static func ease_move(body: Dictionary, dir: Vector2, dt: float) -> Vector2:
 ## Ease a facing angle towards a target.
 static func turn(face: float, to: float, dt: float, rate := TURN) -> float:
 	return lerp_angle(face, to, minf(1.0, dt * rate))
+
+## A crew member who walks (v0.85.1): the one-piece vx_chr_crew model has
+## no walk frames, so anyone in it glided. Crew are drawn from the body
+## parts instead (body in the walk cycle, a dockhand core, a head and a
+## cap of hair), all in the given tint, so their legs move like everyone
+## else's. Falls back to the old model where the parts are missing.
+## lift: the height the feet stand at; the walk bob is added here.
+static func crew(v, p: Vector2, face: float, tint: Color, lift: float, order: float, dist: float, moving: bool):
+	var ps := pose(dist, moving)
+	var body := "vx_chr_body_" + ps
+	if not v.has_sprite(body) and ps.ends_with("h"):
+		body = "vx_chr_body_" + ps.left(5)
+	if not v.has_sprite(body) or not v.has_sprite("vx_chr_torso_dockhand"):
+		v.put("vx_chr_crew", p, face, 1.0, tint, lift, order)
+		return
+	var z := lift + bounce(dist, moving)
+	v.put(body, p, face, 1.0, tint, z, order)
+	v.put("vx_chr_torso_dockhand", p, face, 1.0, tint, z, order + 0.001)
+	var skin := Color(0, 0, tint.b, 1)
+	v.put("vx_chr_head_round", p, face, 1.0, skin, z, order + 0.002)
+	v.put("vx_chr_hair_crop", p, face, 1.0, skin, z, order + 0.003)
