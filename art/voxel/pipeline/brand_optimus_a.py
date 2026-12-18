@@ -343,8 +343,9 @@ def scrapjaw():
     m = V.Model(118, 72, 36)
     # 0.27 m/vox: pilot = 7 voxels. Heights: keel 4, hull 15, salvage bay
     # floor 6, container racks 14, gantry 26, cab 25, claws z 10.
-    m.polygon([(-52, -13), (26, -13), (32, -10), (32, 10), (26, 13), (-52, 13)], 0, 3.9, I)
-    m.polygon([(-51, -12), (24, -12), (30, -9), (30, 9), (24, 12), (-51, 12)], 2, 14.9, Y)
+    # v0.87: rounded masses (pebbles) instead of boxes
+    O.pebble(m, (-11, 0, 2), 43, 42, 13, 2.5, I, p=2.6)
+    O.pebble(m, (-11, 0, 7), 41, 41, 12, 8.5, Y, p=2.6)
     x, y = m.xy()
     hull = m.heights() == 15
     K.seam_x(m, [-44.5, 6.5, 14.5], hull, Y2)
@@ -363,20 +364,19 @@ def scrapjaw():
         blk(m, -48, -2, *sym(s, 12, 27), 1, 3, "atlas_green2")
         for k, (a, b) in enumerate(((-47, -33), (-32, -18), (-17, -3))):
             body = "atlas_green" if (k + (s > 0)) % 2 == 0 else "atlas_cream"
-            O.container(m, a, b, *sym(s, 13, 26), 3, 13, body=body, seed=k + 5 * s)
+            O.pebble(m, ((a + b) / 2.0, 19.5 * s, 8), (b - a) / 2.0, (b - a) / 2.0, 6.5, 5, body, p=2.6)
         for px in (-48, -32.5, -17.5, -2.5):
             blk(m, px, px + 1, *sym(s, 25, 27), 1, 16, "steel")
             K.v(m, px + 0.5, 26.5 * s, 16, "lamp_amber")
         blk(m, -48, -2, *sym(s, 26, 27), 14, 15, "atlas_green2")
     # --- shoulders, booms and claws ----------------------------------------
     for s in (1, -1):
-        O.slab(m, -2, 22, *sym(s, 12, 25), 1, 16)
-        O.chamfer(m, 22, 25 * s, 1, s, 4, 0)
+        O.pebble(m, (10, 18.5 * s, 7), 12.5, 12, 6.5, 8.5, Y, p=2.4)
         O.plate(m, 1, 12, *sym(s, 15, 22), mat="atlas_green", trim="atlas_green2")
         O.hazard_band(m, 18, 22, *sym(s, 13, 25))
         m.cylinder((15, 19 * s, 16), 3.4, 3, "z", I2)
         m.cylinder((15, 19 * s, 18), 2.2, 1, "z", "steel")
-        O.slab(m, 20, 40, *sym(s, 16, 24), 5, 14, mat=I, trim=I2, under=None)
+        O.pebble(m, (30, 20 * s, 9.5), 10, 10, 4, 4.5, I, p=2.4)
         O.plate(m, 23, 36, *sym(s, 17, 23), mat=Y)
         O.piston(m, (8, 17 * s, 16), (34, 18 * s, 14.5), r=1.2)
         O.piston(m, (8, 23 * s, 15), (34, 22.5 * s, 14.5), r=1.0)
@@ -385,7 +385,7 @@ def scrapjaw():
         m.anchor("muzzle", gx, gy)
         O.flood(m, 39, 23.5 * s, 14)
     # --- stripping beam projector under the chin ---------------------------
-    O.slab(m, 24, 34, -9, 9, 1, 12, mat=I, trim=I2, under=None)
+    O.pebble(m, (29, 0, 6.5), 5.5, 5, 9, 5.5, I, p=2.4)
     O.chevrons(m, 28, 34, -8, 8, period=1)
     m.cylinder((32, 0, 6), 5.2, 4, "x", I2)
     m.cylinder((33, 0, 6), 5.8, 1, "x", Y)
@@ -398,7 +398,7 @@ def scrapjaw():
     m.cylinder((45, 0, 6), 1.2, 1, "x", "plasma")
     m.anchor("muzzle", 46, 0)
     # --- cab -----------------------------------------------------------------
-    O.slab(m, 6, 30, -8, 8, 12, 25, under=None)
+    O.pebble(m, (18, 0, 12), 12.5, 12, 8, 13, Y, p=2.3)
     x, y = m.xy()
     K.cut_above(m, (x > 27) & (np.abs(y) > 5), 23)
     O.canopy(m, 21, 30, -6, 6, 25, step_x=27, seed=33)
@@ -411,7 +411,7 @@ def scrapjaw():
     O.mast(m, 8.5, -6, 25, 5, lamp="lamp_amber", bars=((2, 2),))
     K.dish(m, 11.5, 0, 25, r=1.8, mat="atlas_cream", core="dark", mast=I2)
     # --- engines ------------------------------------------------------------
-    O.slab(m, -56, -48, -14, 14, 1, 18, mat=I, trim=I2)
+    O.pebble(m, (-52, 0, 9.5), 4.5, 4.5, 14, 8.5, I, p=2.6)
     O.hazard_band(m, -56, -53, -13, 13)
     O.grille(m, -52, -49, -10, 10)
     for s in (1, -1):
