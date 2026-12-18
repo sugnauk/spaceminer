@@ -1,0 +1,62 @@
+# CLAUDE.md: codebase map
+
+Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Read this first and go straight to the files below instead of exploring. Keep it current when you add or move a system.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `godot/game.gd` | Main node `g`: state schema (`new_state`), main loop (`sim_step`), effects, startup in `_ready` (creates every module as `g.<name>`), dev flags |
+| `godot/content.json` | Generated data tables (resources, hulls, units, structures, plans, codex). **Edit `tools/content.py` (+ `content_codex.py`) and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
+| `godot/src/<area>/` | One module per system; see below |
+| `godot/src/tests/` | Headless test suites (see Testing) |
+| `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
+| `godot/shaders/`, `godot/assets/` | Shaders; music, sfx, fonts, brand, voxel models |
+| `tools/` | `content.py` (data), `release.py` (CI release), `audio.py` (generated sound), `brand*.py`, `foot_sweep.sh`, `test.sh` |
+| `tests/fixtures/` | Old saves for migration tests |
+| `changes/` | Patch-note fragments (one per PR) |
+| `DEVELOPMENT_ROADMAP.md` | Design history per stage; read only the section you need |
+
+## Systems (`godot/src/`)
+
+Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` (e.g. `g.jobs`, `g.ui.w_industry`). They talk through the event bus (`core/bus.gd`) and keep their save data in stores (`core/stores.gd`). `game.gd` and `ui/ui.gd` keep thin forwarders for moved functions. `content.json`, `game.gd` and `ui.gd` are shared by almost everything: keep edits there small.
+
+| Folder | Systems (file → `g.` name) | Test groups |
+|---|---|---|
+| `core/` | `bus`, `stores`, `save` (saver, atomic + 2 backups, migration), `db` (content + galaxy build), `loader`, `scenes`, `purchases`, `refit`, `rentals`, `controls`, `audio`, `perf`, `photo`, `render_scale`, `build_info` (CI-stamped) | core, rework |
+| `galaxy/` | `universe`, `galaxy` (fog, jumps, ownership), `galaxy_gen` (seeded, pure data), `galaxy_sim` (`gsim`: sim levels, faction strategy), `galaxy_map`, `galaxy_events` (`gevents`), `rocks` (belts, orbits, ore), `far_rocks`, `discoveries`, planet views/palettes, `background` | galaxy, core, hunts |
+| `flight/` | `ship`, `pilot`, `dogfight`, `combat` + `combat_view` + `damage`, `fuel`, `hold`, `haul`, `interact` (the E key), `lightspeed`, `traffic`, `travel_events`, `aboard` | core, rework, raids |
+| `careers/` | `economy`, `trade`, `merchant`, `industry`, `fleet` (drones/units), `claims`, `plots`, `salvage`, `explore`, `merc`, `outlaws`, `law`, `contraband`, `boarding`, `jobs` + `mission_log` (`mlog`) + `payscale` (`pay`) + `tiers` + `ladder`, `crafting`, `roles`, `accounts`, `base`, `home`, `flagship` | core, rework, missions, raids, hunts, flagship, goals |
+| `onfoot/` | `personal` (your character), `ground` (on-foot combat), `gait`, `gear`, `loadout`, `suits`, `companions` (+ follow), `foot_bot`, `foot_zoom`, `area_map`, `foot_map`, `wristlink` | rework, suits, area |
+| `planets/` | `capitals`, `city_shop`, `sites`, `site_map`, `landing`, `descent`, `surface` + `surface_gen` + `terrain`, `wilds`, `outposts` (land claims), `local_makes`, `moon_view` | planets, outposts |
+| `stations/` | `exchange` + `exchange_dock`, `hangar` (+ sizes, `bay_door`, `flight_deck`), `home_base`, `sales_hall` + `sales_ui`, shops (`shop_items`, `shop_panel`, `paint_shop`, `decor_shop`), `decor` + `decor_mode`, `ship_layout`, `site_layout` + `site_furnish`, `derelict`, `station_crowd`, `airlock_seq`, panels | rework, core (`test_exchange`), area, flagship |
+| `factions/` | `factions`, `reputation`, `diplomacy`, `ftech`, `colonies`, `endgame`, `faction_style` | core, diplomacy |
+| `progression/` | `plans`, `goals`, `progress`, `feats`, `codex`, `guided_start` (`guided`) | core, goals, rework |
+| `ui/` | `ui.gd` (theme, helpers, window frame), `hud`, `hud_kit`, `ui_kit`, `ui_style`, `routes` (Wristlink apps), `hub_apps`, `win_*.gd` (one per window group), `app_contracts`, `mission_marks` (`marks`), `minimap`, `touch`, `front_menu`, `loading_screen`, `kiosk`, `visor`, `suit_hud` | ui, rework, marks; also run `godot/tools/ui_sweep.gd` |
+| `art/` | `voxel` + `voxel_world` (voxel engine), `draw` (world drawing), `effects`, `mining_fx` (`mfx`), `hull_fit`, `clutter`, `storage` | core (`test_no_pixel_art`, `test_perf`) |
+
+## Testing
+
+Run only the groups near your change; CI runs the full suite (~5 min) on every PR. From the repo root:
+
+```bash
+tools/test.sh                        # list groups and suites
+tools/test.sh missions marks         # whole groups
+tools/test.sh test_jobs              # one suite, in every group that has it
+tools/test.sh galaxy.test_strategy   # one suite in one group
+tools/test.sh all --timings          # full suite with per-suite times
+```
+
+`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
+
+- First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
+- Slow suites: `galaxy.test_benchmark` (~60 s, builds a 300-system galaxy and 20 full belts). `test_stress` and `test_benchmark` time the best of three samples so a stalled CI runner does not fail them; do the same for any new timing check.
+- Probes (not checks): `--balance`, `--loops`, `--measure`. Perf: `--profile out.json --perf-run|--perf-exchange|--perf-scenes` (see `godot/README.md`).
+- CI (`.github/workflows/godot.yml`): validate `content.json`, import, compile every script, full suite with `--timings`, export Windows/Linux/Web.
+
+## Conventions
+
+- **Every PR adds `changes/<topic>.md`** with `bump: patch` (fix, small change) or `bump: minor` (stage or feature) and one short player-facing line per change. Don't touch the version or `CHANGELOG.md`: on merge, `release.yml` runs `tools/release.py`, bumps `application/config/version` in `godot/project.godot`, writes the changelog, tags and publishes the GitHub release, and redeploys Pages.
+- Work is tracked as GitHub issues with `area:` labels (`CONTRIBUTING.md`). PR body: `Closes #<issue>`.
+- Design reference: Star Citizen feel, adapted to our voxel style and our own factions/brands; never its names or logos. Big design calls go to Angus first.
+- Stay on Godot.

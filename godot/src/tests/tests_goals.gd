@@ -13,9 +13,12 @@ func _init(game, harness):
 func ok(c: bool, what: String):
 	t.ok(c, what)
 
+func suites() -> Array:
+	return [test_split, test_material_trade, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat]
+
 func run_all():
-	for s in [test_split, test_material_trade, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
-			test_goal_plan, test_make_it, test_corp_level, test_save_compat]:
+	for s in suites():
 		t.fresh()
 		s.call()
 
