@@ -2874,6 +2874,10 @@ func test_crowds():
 	var w: Dictionary = {}
 	for n in cr.floors[1]:
 		if str(n.state) == "walk" and not n.path.is_empty() and (n.path[0] as Vector2).distance_to(n.p) > 40.0:
+			# in the open, so a display or wall doesn't pin them against you
+			var ahead: Vector2 = (n.p as Vector2) + ((n.path[0] as Vector2) - (n.p as Vector2)).normalized() * 24.0
+			if room.blocked(n.p, 24.0) or room.blocked(ahead, 24.0):
+				continue
 			w = n
 			break
 	if not w.is_empty():
