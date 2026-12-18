@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.88.0 (2026-12-18)
+
+- New starter ship, the Skiff: a small Optimus ore runabout with a laser, a gun and a pocket-sized ore skip. New games start in it.
+- The Prospector is now a ship you buy (10,000 CR in Optimus showrooms), with a bigger hold (16) and a little more armour. If you already fly one you keep it, and you get a Skiff too.
+- The Dreadminer has a rounder hull: curved flanks, crusher head, bridge and engine block instead of boxes.
+
 ## v0.87.0 (2026-12-18)
 
 - Thrust outside cruise now burns 15% of the fuel it did, so a tank holds over five minutes of hard manoeuvring. Before, about a minute of dogfighting or a convoy escort emptied it and left you drifting. Cruise still burns as before, and lightspeed keeps its own drive fuel.
