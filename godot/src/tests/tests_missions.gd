@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_contract_board]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1047,3 +1047,45 @@ func _find_meta(n: Node, k: String) -> Node:
 		if f != null:
 			return f
 	return null
+
+## v0.92: the Contract Hub / atrium board / Back Room is a terminal in the
+## Security office's style: tabs, career stripe rows, a job card with the
+## reward, and Accept on the lit bar (Enter).
+func test_contract_board():
+	_space_setup()
+	var CB = preload("res://src/stations/contract_board.gd")
+	var was_touch: bool = g.touch
+	g.set_touch(false)
+	g.S.contracts.offers.append(g.ladder.make_offer(0, 0))
+	var b = CB.Board.new(g, null, "legal")
+	g.add_child(b)
+	b.layout()
+	ok(b.head_title.text == "CONTRACT BOARD" and b.tab_row.visible, "the board has the terminal header and tabs")
+	var rows := _contract_rows(b.box)
+	ok(not rows.is_empty(), "the board lists open jobs as stripe rows (%d)" % rows.size())
+	ok(b.jobs().all(func(e): return str(e.cat) != "backroom"), "no Back Room work on the legal board")
+	var acc: Button = b.primary()
+	ok(acc != null and acc.text.begins_with("Accept"), "the picked job's lit bar is Accept")
+	var n0: int = g.contracts_app.active_count()
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	b._unhandled_input(enter)
+	ok(g.contracts_app.active_count() == n0 + 1, "Enter accepts the job")
+	b.pick_tab("active")
+	ok(b.jobs().all(func(e): return e.active) and not _contract_rows(b.box).is_empty(), "the Active tab lists your jobs")
+	b.pick_tab("record")
+	ok(b.box.get_child_count() > 0, "the Record tab shows your mission record")
+	b.free()
+	var br = CB.Board.new(g, null, "illegal")
+	g.add_child(br)
+	ok(br.head_title.text == "BACK ROOM" and br.jobs().all(func(e): return str(e.cat) == "backroom"), "the Back Room board shows only illegal work")
+	br.free()
+	g.set_touch(true)
+	var bt = CB.Board.new(g, null, "legal")
+	g.add_child(bt)
+	bt.layout()
+	var vs: Vector2 = bt.get_viewport_rect().size
+	ok(bt.frame.position.x > vs.x * 0.2 and bt.find_children("*", "Button", true, false).all(func(x): return x.custom_minimum_size.y == 0.0 or x.custom_minimum_size.y >= 32.0), "on touch it is the right-hand kiosk with finger-sized bars")
+	bt.free()
+	g.set_touch(was_touch)
