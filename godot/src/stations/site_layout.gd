@@ -291,6 +291,8 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 		if hi >= lo and not dog:
 			var y := rng.randi_range(lo, hi)
 			_carve(tiles, Rect2i(x0, y, x1 - x0, wide))
+			_dig(tiles, Vector2i(x0 - 1, y), Vector2i(-1, 0), Vector2i(0, 1), wide, l)
+			_dig(tiles, Vector2i(x1, y), Vector2i(1, 0), Vector2i(0, 1), wide, r)
 			doors.append(Vector2i(x0, y + wide / 2))
 			doors.append(Vector2i(x1 - 1, y + wide / 2))
 			return
@@ -301,6 +303,8 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 		_carve(tiles, Rect2i(x0, ya, xm - x0 + wide, wide))
 		_carve(tiles, Rect2i(xm, mini(ya, yb), wide, absi(yb - ya) + wide))
 		_carve(tiles, Rect2i(xm, yb, x1 - xm, wide))
+		_dig(tiles, Vector2i(x0 - 1, ya), Vector2i(-1, 0), Vector2i(0, 1), wide, l)
+		_dig(tiles, Vector2i(x1, yb), Vector2i(1, 0), Vector2i(0, 1), wide, r)
 		doors.append(Vector2i(x0, ya + wide / 2))
 		doors.append(Vector2i(x1 - 1, yb + wide / 2))
 	else:
@@ -313,6 +317,8 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 		if hi >= lo and not dog:
 			var x := rng.randi_range(lo, hi)
 			_carve(tiles, Rect2i(x, y0, wide, y1 - y0))
+			_dig(tiles, Vector2i(x, y0 - 1), Vector2i(0, -1), Vector2i(1, 0), wide, t)
+			_dig(tiles, Vector2i(x, y1), Vector2i(0, 1), Vector2i(1, 0), wide, u)
 			doors.append(Vector2i(x + wide / 2, y0))
 			doors.append(Vector2i(x + wide / 2, y1 - 1))
 			return
@@ -322,8 +328,27 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 		_carve(tiles, Rect2i(xa, y0, wide, ym - y0 + wide))
 		_carve(tiles, Rect2i(mini(xa, xb), ym, absi(xb - xa) + wide, wide))
 		_carve(tiles, Rect2i(xb, ym, wide, y1 - ym))
+		_dig(tiles, Vector2i(xa, y0 - 1), Vector2i(0, -1), Vector2i(1, 0), wide, t)
+		_dig(tiles, Vector2i(xb, y1), Vector2i(0, 1), Vector2i(1, 0), wide, u)
 		doors.append(Vector2i(xa + wide / 2, y0))
 		doors.append(Vector2i(xb + wide / 2, y1 - 1))
+
+## Carry a corridor's end on into its room until it meets open floor, so a
+## caved-in corner or column standing in front of the door can't seal the
+## corridor off (the prune would then drop every room behind it). A door
+## onto open floor carves nothing.
+static func _dig(tiles: Dictionary, p: Vector2i, step: Vector2i, across: Vector2i, wide: int, room: Rect2i):
+	while room.has_point(p):
+		var open := true
+		for i in range(wide):
+			if not tiles.has(p + across * i):
+				open = false
+		if open:
+			return
+		for i in range(wide):
+			if room.has_point(p + across * i):
+				tiles[p + across * i] = 1
+		p += step
 
 ## Drop floor that can't be walked to from p (tile coordinates).
 static func _prune(tiles: Dictionary, p: Vector2):
