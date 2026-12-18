@@ -1,0 +1,97 @@
+# Galaxy redesign: progress
+
+Part of the galaxy redesign plan. Start at [README.md](README.md).
+
+The live checklist. Tick a box in the same PR that finishes the task, and add
+the PR number. Claim a task by writing the thread or branch next to it, so
+parallel work doesn't collide.
+
+Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
+
+## Planning
+
+- [x] Repository audit, design, architecture, roadmap and balance docs (this PR)
+- [ ] Angus confirms the design questions in GALAXY_DESIGN.md section 5
+  - [ ] 1. Who the Concord are (before Phase 5)
+  - [ ] 2. Whether the Vharr trade (before Phase 5)
+  - [ ] 3. Territory in the late game (before Phase 9)
+  - [ ] 4. Old saves (before 1.7)
+  - [ ] 5. Outlaw Port name
+  - [ ] 6. Release naming
+
+## Milestone A: Galactic Atlas
+
+- [ ] 1.1 Atlas data
+- [ ] 1.2 Layout versioning
+- [ ] 1.3 Atlas builder
+- [ ] 1.4 Remove generated-galaxy assumptions
+- [ ] 1.5 Whole suite on the atlas
+- [ ] 1.6 New games use the atlas
+- [ ] 1.7 Opt-in move of old saves
+- [ ] 2.1 Atlas map drawing
+- [ ] 2.2 Organic territory borders
+- [ ] 2.3 Map controls
+- [ ] 2.4 Overlays (political, geography, resources, discoveries first)
+- [ ] 2.5 System information panel
+
+## Milestone B: The Frontier
+
+- [ ] 3.1 Region modifier module
+- [ ] 3.2 Regions in play
+- [ ] 3.3 Region content
+- [ ] 3.4 Hull and gear counters
+- [ ] 4.1 Route records and status
+- [ ] 4.2 Jump gates as places
+- [ ] 4.3 Jump drive and natural passages
+- [ ] 4.4 Route planner
+- [ ] 4.5 Fuel economy
+- [ ] 4.6 Travel time pass
+- [ ] 5.1 Identity data model
+- [ ] 5.2 Concord batch
+- [ ] 5.3 Rustbanner batch
+- [ ] 5.4 Vharr batch
+- [ ] 5.5 Independent and contested batch
+- [ ] 5.6 Uncharted batch
+- [ ] 5.7 Station regional identity
+
+## Milestone C: Underworld
+
+- [ ] 6.1 Authorities and laws
+- [ ] 6.2 Local security numbers (and overlay 2.4)
+- [ ] 6.3 Danger to you
+- [ ] 6.4 Records and response
+- [ ] 6.5 Smuggling career
+- [ ] 6.6 Reputation with organisations
+- [ ] 7.1 Intel store
+- [ ] 7.2 Hidden routes and places discovered
+- [ ] 7.3 Information trading
+- [ ] 7.4 Personal map tools
+
+## Milestone D: Living Galaxy
+
+- [ ] 8.1 Commodities and inventories
+- [ ] 8.2 Production and consumption
+- [ ] 8.3 Freight flows and NPC traffic
+- [ ] 8.4 Ore market regionalised
+- [ ] 8.5 Economic contracts
+- [ ] 8.6 Mining concessions
+- [ ] 9.1 Sovereignty vs control
+- [ ] 9.2 Supply-limited militaries
+- [ ] 9.3 Faction diplomacy
+- [ ] 9.4 Conflict events
+- [ ] 9.5 Faction colonies
+- [ ] 9.6 Anti-snowball and soak
+- [ ] 10.1 News feed
+- [ ] 10.2 History log
+- [ ] 10.3 Named characters
+- [ ] 10.4 Purpose-driven traffic
+- [ ] 10.5 Scenario checks
+
+## Notes for the next session
+
+- The shelved four-ring prototype (layout versioning, a `patrolled`
+  security key in every balance table, a `gsim.live` refresh fix) is saved
+  as `galaxy-remap/shelved_ring_layout.patch` in the project files. Tasks
+  1.2 and 6.2 can reuse it; the ring layout itself is not wanted.
+- Gallows Rock (PR 235) finds its system by `outlaw_port: true`; set that
+  flag on Outlaw Port in 1.4.
