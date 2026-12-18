@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.83.1 (2026-12-18)
+
+- Ground combat (derelicts, boarding and planet sites) now walks like the stations: steps ease in and out, the body turns smoothly and the full walk bob plays.
+- Out of a fight you face where you walk and stand at ease; aiming, shooting or a hostile who has seen you raises your weapon and turns you to your aim.
+- On a pad or touch with the aim stick at rest, you now aim where you walk.
+
 ## v0.83.0 (2026-12-18)
 
 - Planet outposts: buy a land claim on any landable world (Corp > Outposts) and your claim becomes a landing site on that planet.
