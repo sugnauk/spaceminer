@@ -64,7 +64,7 @@ const SPEED := 112.0
 const ROLL_T := 0.32
 const ROLL_CD := 0.9
 const ROLL_SPEED := 300.0
-const STANCE_T := 2.0            # v0.83 the weapon stays up this long after a shot
+const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
 const GUN_H := 21.0             # muzzle height (wu)
@@ -891,7 +891,7 @@ func step_player(dt: float):
 			aim = ma.normalized()
 	player.aim = bot.ads if bot != null else Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
 	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
-	# v0.83 the station walk (Gait, as in the exchange and hangar): steps
+	# v0.83.1 the station walk (Gait, as in the exchange and hangar): steps
 	# ease in and out over a beat instead of snapping to full speed, and
 	# the eased input keeps running through a roll so you come out of it
 	# still moving.
@@ -916,7 +916,7 @@ func step_player(dt: float):
 			fire()
 	player.p = p
 
-## v0.83 weapon up or down. Out of a fight you walk like you do in a
+## v0.83.1 weapon up or down. Out of a fight you walk like you do in a
 ## station: you face where you're going and stand at ease. Aiming down
 ## sights, shooting, holding the aim stick or a hostile within FIGHT_R who
 ## has seen you raises the weapon, and you turn to face your aim.
