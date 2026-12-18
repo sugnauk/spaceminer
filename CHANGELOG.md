@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.92.0 (2026-12-18)
+
+- The Contract Hub, the atrium's contract board and the Back Room are now terminals in the Security office style: Board, Active and Record tabs, jobs grouped by career on coloured stripes, and a job card with the reward and Accept on Enter.
+- The Contracts app's job rows use the same career stripes, with the reward shown large.
+
 ## v0.91.2 (2026-12-18)
 
 - The station Security office has a new look matching the shops: a status plate with your crime stat, a row per system you owe in with its own bill and pay button, and a Standing tab with rank bars for every faction.
