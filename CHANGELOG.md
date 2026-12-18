@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.91.1 (2026-12-18)
+
+- Every space station yard now sells four small ships: work boats in Core space, more fighters out on the Frontier and Outer Rim.
+- Medium and larger ships are sold only on planets: land at a capital city to buy one. Ships you already own are kept.
+
 ## v0.91.0 (2026-12-18)
 
 - Each exchange floor now has one lift instead of a row of them: step in and pick any floor (or the hangar from the concourse).
