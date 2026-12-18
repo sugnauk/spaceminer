@@ -485,33 +485,8 @@ class Deal extends CharPanels.Base:
 
 ## The floor picker of a stage lift: one button per floor (the hall itself
 ## marked as here), the hangar, or back to your ship outside a station.
-class LiftPicker extends CharPanels.Base:
-	func _init(game, r):
-		super(game, r)
-		(panel.get_child(0) as Control).custom_minimum_size = Vector2(330, 320)
-
-	func rebuild():
-		clear()
-		var UI = g.ui
-		heading("LIFT", "Pick a floor.")
-		var here: Button = UI.btn("SHIP SALES HALL  ·  you are here", func(): pass)
-		here.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		here.disabled = true
-		box.add_child(here)
-		for d in room.lift_dests():
-			var to := int(d.to)
-			var b: Button = UI.btn(str(d.label), func(): pick(to))
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.tooltip_text = str(d.sub)
-			box.add_child(b)
-			box.add_child(UI.lbl("   " + str(d.sub), 8, UI.C_DIM))
-		box.add_child(HSeparator.new())
-		box.add_child(UI.btn("Close", close))
-
-	func pick(to: int):
-		var r = room
-		close()
-		r.ride_to(to)
+class LiftPicker extends CharPanels.LiftPicker:
+	pass
 
 ## The sales desk: your rental and the catalogue of every hull, by maker.
 ## v0.28: a kiosk with one tab per maker (Q / E) and your rental on top.

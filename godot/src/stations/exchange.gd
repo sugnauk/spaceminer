@@ -59,7 +59,9 @@ const LANES := [6.9, 12.6, 19.5, 26.4]
 const ISLE_A := [14.0, 18.4]
 const ISLE_B := [20.6, 25.4]
 const LIFT_ROW := 10.0          # the lift bank stands in the mezzanine facade
-const LIFT_COLS := [1.6, 4.0, 6.4, 8.8]
+const LIFT_COLS := [1.6, 4.0, 6.4, 8.8]   # old lift bank (v0.86 and before)
+const LIFT_X := 4.0             # the one lift in each floor's lobby (v0.87)
+const LIFT_ANY := -4            # a lift's "to": pick the floor inside
 const CHUNK := 16               # baked floor chunk width (tiles)
 ## The floors, bottom up. w: width in tiles; stairs: west column of each
 ## wide stair; isles: what stands on each atrium island [north half, south
@@ -110,7 +112,7 @@ var statics: Array = []         # per floor (baked): [model, pos, angle, tint sl
 var lamps: Array = []           # per floor: light positions (ground)
 var glows: Array = []           # per floor: coloured floor glows [pos, radius, colour]
 var keepers: Array = []         # {p, zone, fl, room: Rect2, face, state, st, inside, z}
-var lifts: Array = []           # {p, fl, to (floor, -1 hangar, -2 sales hall), label}
+var lifts: Array = []           # one per floor: {p, fl, to = LIFT_ANY, dests (floors, -1 hangar), label}
 var LIFTS: Array = []           # lift positions in tiles (older callers)
 var spots: Array = []           # per floor: crowd activity spots (station_crowd.gd)
 var queues: Array = []          # per floor: counter queues
@@ -474,23 +476,21 @@ func build_floor(f: int):
 		var z := DECK_Z if y < DECK_D else 0.0
 		for wx in [-3.0, rw + 3.0]:
 			add_prop("vx_int_wall_side", Vector2(wx, o + (y + 0.5) * T), HALL_SLOT, 0.0, Vector2.ZERO, z)
-	# ---- lift lobby at the west end: a lift to every other floor (and the
-	# hangar from the concourse), a wayfinding pylon
+	# ---- lift lobby at the west end: one lift that stops at every floor
+	# (and the hangar from the concourse); you pick the floor inside
 	var dests: Array = []
 	if f == 0:
 		dests.append(-1)
 	for k in range(FLOORS.size()):
 		if k != f:
 			dests.append(k)
-	for i in range(dests.size()):
-		var lp := at(f, LIFT_COLS[i], LIFT_ROW)
-		var to: int = dests[i]
-		add_prop("vx_int_lift" if to == -1 else "vx_int_lift_floor", lp, HALL_SLOT, 0.0, Vector2(40, 22))
-		var lab := "HANGAR" if to == -1 else "L%d %s" % [int(FLOORS[to].lv), str(FLOORS[to].name)]
-		lifts.append({"p": lp, "fl": f, "to": to, "label": lab})
-		lamp(lp + Vector2(0, 1.5 * T))
-		glow(lp + Vector2(0, 1.0 * T), 46.0, Color(0.35, 0.85, 1.0, 0.3) if to == -1 else Color(1.0, 0.65, 0.3, 0.26))
-		add_spot("lift", lp + Vector2(0, 1.25 * T), -PI * 0.5, 1)
+	var lp := at(f, LIFT_X, LIFT_ROW)
+	add_prop("vx_int_lift", lp, HALL_SLOT, 0.0, Vector2(40, 22))
+	lifts.append({"p": lp, "fl": f, "to": LIFT_ANY, "dests": dests, "label": "LIFT"})
+	lamp(lp + Vector2(0, 1.5 * T))
+	glow(lp + Vector2(0, 1.0 * T), 56.0, Color(0.35, 0.85, 1.0, 0.32))
+	for sx in [-0.7, 0.0, 0.7]:
+		add_spot("lift", lp + Vector2(sx * T, 1.3 * T), -PI * 0.5, 1)
 	sign_at(at(f, 1.2, 16.0))
 	for sx in stairs:
 		sign_at(at(f, float(sx) - 1.0, DECK_D - 1.1))
@@ -881,26 +881,47 @@ func zone_tag(z: int) -> Array:
 
 func hangar_lift() -> Dictionary:
 	for l in lifts:
-		if int(l.to) == -1:
+		if -1 in l.dests:
 			return l
 	return lifts[0]
 
-## The k-th lift on a floor.
-func lift_on(f: int, k := 0) -> Dictionary:
-	var n := 0
+## The lift on a floor (one per floor since v0.87; k is kept for old calls).
+func lift_on(f: int, _k := 0) -> Dictionary:
 	for l in lifts:
 		if int(l.fl) == f:
-			if n == k:
-				return l
-			n += 1
+			return l
 	return lifts[0]
 
-## The lift on floor f that goes to floor `to` (-1 the hangar).
+## The lift on floor f that goes to floor `to` (-1 the hangar), or {}.
 func lift_to(f: int, to: int) -> Dictionary:
 	for l in lifts:
-		if int(l.fl) == f and int(l.to) == to:
+		if int(l.fl) == f and to in l.dests:
 			return l
 	return {}
+
+## Where the lift on your floor goes: [{to, label, sub, here}], the hangar
+## first, then every floor top-down from the concourse.
+func lift_dests() -> Array:
+	var out: Array = []
+	if fl == 0:
+		out.append({"to": -1, "label": "HANGAR", "sub": "Down to your ship's bay", "here": false})
+	for k in range(FLOORS.size()):
+		var fd: Dictionary = FLOORS[k]
+		out.append({"to": k, "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub), "here": k == fl})
+	return out
+
+## Ride the lift to a pick from lift_dests(): -1 the hangar, else a floor.
+func ride_to(to: int) -> bool:
+	if to == -1:
+		if fl != 0:
+			return false
+		leave()
+		return true
+	return ride(to)
+
+## Step into the lift: the floor picker (a kiosk over the room).
+func open_lift():
+	open_modal(CharPanels.LiftPicker.new(g, self))
 
 func lift_front(l: Dictionary) -> Vector2:
 	return (l.p as Vector2) + Vector2(0, 1.4 * T)
@@ -913,8 +934,7 @@ func gate_point() -> Vector2:
 func ride(to: int) -> bool:
 	if to < 0 or to >= FLOORS.size() or to == fl:
 		return false
-	var back := lift_to(to, fl)
-	player.p = lift_front(back) if not back.is_empty() else lift_front(lift_on(to))
+	player.p = lift_front(lift_on(to))
 	player.face = PI * 0.5
 	fade = 1.0
 	enter_floor(to)
@@ -1066,7 +1086,7 @@ func update_near():
 			continue
 		var q: Vector2 = (l.p as Vector2) + Vector2(0, 1.2 * T)
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < 4.0:
-			near = {"kind": "lift", "p": l.p, "to": l.to, "label": l.label}
+			near = {"kind": "lift", "p": l.p, "to": LIFT_ANY, "label": l.label}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
 
@@ -1092,7 +1112,9 @@ func interact():
 	match str(d.get("kind", "")):
 		"lift":
 			var to := int(d.get("to", -1))
-			if to == -1:
+			if to == LIFT_ANY:
+				open_lift()
+			elif to == -1:
 				leave()
 			elif to == -2:
 				showroom()
@@ -1333,7 +1355,7 @@ func draw_room(v):
 	var nl := 0
 	for l in lifts:
 		if int(l.fl) == fl and nl < 2 and (l.p as Vector2).distance_to(player.p) < 300.0:
-			v.add_light(l.p, floor_z(l.p) + 30.0, 120.0, Color(0.35, 0.85, 1.0) if int(l.to) == -1 else Color(1.0, 0.7, 0.35), pulse)
+			v.add_light(l.p, floor_z(l.p) + 30.0, 120.0, Color(0.35, 0.85, 1.0), pulse)
 			nl += 1
 	if near is Dictionary:
 		v.add_light(near.p, floor_z(near.p) + 16.0, 60.0, Color(0.45, 0.95, 1.0), 1.0 + flash)

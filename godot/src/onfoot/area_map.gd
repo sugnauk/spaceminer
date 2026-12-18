@@ -258,11 +258,13 @@ func _exchange_floors(n) -> Array:
 		for k in range(FL.size()):
 			if k != f:
 				dests.append(k)
-		for i in range(dests.size()):
-			var to: int = dests[i]
-			var lp := Vector2(float(Ex.LIFT_COLS[i]) * T, o + Ex.LIFT_ROW * T)
-			pois.append({"p": lp + Vector2(0, T), "kind": "lift", "to": "hangar" if to == -1 else str(FL[to].id), "tag": "H" if to == -1 else "L%d" % int(FL[to].lv),
-				"name": "Hangar lift" if to == -1 else "Lift to L%d %s" % [int(FL[to].lv), str(FL[to].name).capitalize()]})
+		# one lift a floor (v0.87) that stops everywhere: "tos" lists them
+		var tos: Array = []
+		for to in dests:
+			tos.append("hangar" if int(to) == -1 else str(FL[int(to)].id))
+		var lp := Vector2(Ex.LIFT_X * T, o + Ex.LIFT_ROW * T)
+		pois.append({"p": lp + Vector2(0, T), "kind": "lift", "to": tos[0], "tos": tos, "tag": "LIFT",
+			"name": "Lift (hangar + all floors)" if f == 0 else "Lift (all floors)"})
 		for sx in fd.stairs:
 			pois.append({"p": Vector2((float(sx) + 1.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "stairs", "name": "Stairs to the mezzanine", "minor": true})
 		for bx in fd.get("bays", []):
@@ -578,14 +580,23 @@ func _first_hop(info: Dictionary, a: int, b: int) -> Dictionary:
 	var best := {}
 	var best_d := 99
 	for poi in fs[a].pois:
-		var to := str(poi.get("to", ""))
-		if to == "" or floor_index(info, to) < 0:
-			continue
-		var d := _hops(info, to, target)
-		if d >= 0 and d < best_d:
-			best_d = d
-			best = poi
+		for to in _tos(poi):
+			if floor_index(info, to) < 0:
+				continue
+			var d := _hops(info, to, target)
+			if d >= 0 and d < best_d:
+				best_d = d
+				best = poi.duplicate()
+				best["to"] = to
 	return best
+
+## The floors a lift or door leads to ("tos" on a lift that stops everywhere).
+func _tos(poi: Dictionary) -> Array:
+	var out: Array = []
+	for to in poi.get("tos", [poi.get("to", "")]):
+		if str(to) != "":
+			out.append(str(to))
+	return out
 
 func _hops(info: Dictionary, from: String, target: String) -> int:
 	var seen := {from: 0}
@@ -598,10 +609,10 @@ func _hops(info: Dictionary, from: String, target: String) -> int:
 		if fi < 0:
 			continue
 		for poi in info.floors[fi].pois:
-			var to := str(poi.get("to", ""))
-			if to != "" and not seen.has(to):
-				seen[to] = int(seen[id]) + 1
-				q.append(to)
+			for to in _tos(poi):
+				if not seen.has(to):
+					seen[to] = int(seen[id]) + 1
+					q.append(to)
 	return -1
 
 ## Everything a route can be pinned to on a floor, for lists: rooms (shops,

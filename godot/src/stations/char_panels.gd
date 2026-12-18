@@ -539,3 +539,41 @@ class LawDesk extends Base:
 		if dc > 0.0:
 			box.add_child(g.ui.lbl("%d%% off at this station's shops and ship sales" % int(round(dc * 100.0)), 8, g.ui.C_GOOD))
 		box.add_child(g.ui.btn("Close", close))
+
+## A lift's floor picker (the exchange's floor lifts, the sales hall's stage
+## lifts): the room gives lift_dests() [{to, label, sub, here}], ride_to(to)
+## and, if you are not on one of its floors, lift_here().
+class LiftPicker extends Base:
+	func _init(game, r):
+		super(game, r)
+		(panel.get_child(0) as Control).custom_minimum_size = Vector2(330, 320)
+
+	func rebuild():
+		clear()
+		var UI = g.ui
+		heading("LIFT", "Pick a floor.")
+		if room.has_method("lift_here"):
+			box.add_child(here_btn(str(room.lift_here())))
+		for d in room.lift_dests():
+			var to := int(d.to)
+			if d.get("here", false):
+				box.add_child(here_btn(str(d.label)))
+				continue
+			var b: Button = UI.btn(str(d.label), func(): pick(to))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.tooltip_text = str(d.sub)
+			box.add_child(b)
+			box.add_child(UI.lbl("   " + str(d.sub), 8, UI.C_DIM))
+		box.add_child(HSeparator.new())
+		box.add_child(UI.btn("Close", close))
+
+	func here_btn(text: String) -> Button:
+		var here: Button = g.ui.btn(text + "  ·  you are here", func(): pass)
+		here.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		here.disabled = true
+		return here
+
+	func pick(to: int):
+		var r = room
+		close()
+		r.ride_to(to)

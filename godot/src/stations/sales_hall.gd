@@ -718,6 +718,9 @@ func lift_dests() -> Array:
 		out.append({"to": -3, "label": "BACK TO YOUR SHIP", "sub": "Leave the sales hall"})
 	return out
 
+func lift_here() -> String:
+	return "SHIP SALES HALL"
+
 ## Ride a stage lift: to = a station floor, -1 the hangar, -3 out.
 func ride_to(to: int) -> bool:
 	if leaving:
