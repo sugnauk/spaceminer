@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_gait]
+	return [test_catalogue, test_classes, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_gait]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -247,6 +247,56 @@ func test_inventory_ui():
 	var panel = preload("res://src/ui/win_inventory.gd").LootPanel.new(g, "TEST", "", [{"k": "cell", "n": 2}, {"k": "cargo:ore:0", "n": 4}])
 	ok(panel.box.get_child_count() > 4, "the loot panel lists items and your inventory")
 	panel.free()
+
+## v0.86 grid inventories: one slot grid (slot_grid.gd) for every store,
+## with stacks split by stack size, wide suit pieces and placed crates.
+func test_slot_grid():
+	var SG := preload("res://src/ui/slot_grid.gd")
+	var lo = g.loadout
+	var tl: Array = SG.item_tiles(lo, [{"k": "chip", "n": 12}, {"k": "suit:helmet:shade", "n": 1}])
+	ok(tl.size() == 3 and int(tl[0].n) == 10 and int(tl[1].n) == 2 and int(tl[2].w) == int(lo.PIECE_SIZE.helmet),
+		"slot grid: a stack splits at its stack size and suit pieces span their slots %s" % str(tl.map(func(x): return [x.n, x.w])))
+	var pk: Array = [{"key": "a", "w": 4}, {"key": "b"}, {"key": "c", "w": 5}, {"key": "d", "w": 4}]
+	var used: int = SG.pack_tiles(pk, 9, 18)
+	ok(int(pk[0].x) == 0 and int(pk[1].x) == 4 and int(pk[2].y) == 1 and int(pk[3].x) == 5 and int(pk[3].y) == 0 and used <= 18,
+		"slot grid: tiles pack in reading order into the first run that fits %s" % str(pk.map(func(x): return [x.x, x.y])))
+	var over: Array = [{"key": "a", "w": 3}, {"key": "b", "w": 3}]
+	ok(SG.pack_tiles(over, 4, 4) > 4, "slot grid: more than fits spills past the last slot (drawn as overflow)")
+	var icons := ["helmet", "armour", "legs", "backpack", "gun", "food", "medpen", "grenade", "crate", "gem", "ore", "module", "coin"]
+	ok(icons.all(func(i): return SG.icon_for(i) == i or i in ["helmet", "armour", "legs", "backpack"]) and SG.icon_for("suit:torso:x") == "armour"
+		and SG.icon_for("cargo:ore:1") == "ore" and SG.icon_for("goods:tea") == "crate" and SG.icon_for("chip") == "gem", "slot grid: item keys map to icons")
+	var Style := preload("res://src/ui/ui_style.gd")
+	ok(icons.all(func(i): return Style.ICONS.has(i)), "slot grid: every item icon is drawn")
+	# the inventory window: suit, loadout, belt and pack are grids, and a
+	# picked slot opens its card with actions
+	lo.st().pack.clear()
+	lo.pack_add("chip", 3)
+	var box := VBoxContainer.new()
+	var inv = g.ui.w_inventory
+	inv.sel.clear()
+	inv.build_body(box, Callable(), 520.0)
+	var grids: Array = box.get_children().filter(func(c): return c.get_script() == SG)
+	ok(grids.size() == 4, "slot grid: suit, loadout, belt and pack are grids (%d)" % grids.size())
+	var pack_grid = grids[3]
+	ok(pack_grid.cells == lo.capacity() and pack_grid.tiles.size() == 1 and int(pack_grid.tiles[0].n) == 3, "slot grid: the pack grid has a slot per inventory slot and the chip stack")
+	box.free()
+	inv.sel["pack"] = "chip#0"
+	box = VBoxContainer.new()
+	inv.build_pack(box, Callable(), 520.0)
+	ok(box.get_children().any(func(c): return c.has_meta("slot_card") and str(c.get_meta("slot_card")) == "chip#0"), "slot grid: a selected slot shows its card")
+	box.free()
+	inv.sel.clear()
+	box = VBoxContainer.new()
+	inv.build(box, "hold", Callable(), 520.0)
+	ok(box.get_children().filter(func(c): return c.get_script() == SG).size() >= 9, "slot grid: ship storage and the hold are grids too")
+	box.free()
+	# the home base's armoury and storage
+	var BP := preload("res://src/stations/base_panels.gd")
+	for cls in [BP.Armoury, BP.Storage]:
+		var pnl = cls.new(g, null)
+		ok(pnl.box.get_children().any(func(c): return c.get_script() == SG), "slot grid: the base's %s panel is a grid" % ("armoury" if cls == BP.Armoury else "storage"))
+		pnl.free()
+	lo.st().pack.clear()
 
 ## v0.57 smoother walking: an 8-frame cycle with in-betweens, a soft bob and
 ## eased steps.

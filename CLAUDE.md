@@ -32,7 +32,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `stations/` | `exchange` + `exchange_dock`, `hangar` (+ sizes, `bay_door`, `flight_deck`), `home_base`, `sales_hall` + `sales_ui`, shops (`shop_items`, `shop_panel`, `shop_card` (the item card every shop shares, stations and ground), `paint_shop`, `decor_shop`), `decor` + `decor_mode`, `ship_layout`, `site_layout` + `site_furnish`, `derelict`, `station_crowd`, `airlock_seq`, panels | rework, core (`test_exchange`), area, flagship |
 | `factions/` | `factions`, `reputation`, `diplomacy`, `ftech`, `colonies`, `endgame`, `faction_style` | core, diplomacy |
 | `progression/` | `plans`, `goals`, `progress`, `feats`, `codex`, `guided_start` (`guided`) | core, goals, rework |
-| `ui/` | `ui.gd` (theme, helpers, window frame), `hud`, `hud_kit`, `ui_kit`, `ui_style`, `routes` (Wristlink apps), `hub_apps`, `win_*.gd` (one per window group), `app_contracts`, `mission_marks` (`marks`), `minimap`, `touch`, `front_menu`, `loading_screen`, `kiosk`, `visor`, `suit_hud` | ui, rework, marks; also run `godot/tools/ui_sweep.gd` |
+| `ui/` | `ui.gd` (theme, helpers, window frame), `hud`, `hud_kit`, `ui_kit`, `ui_style`, `slot_grid` (the grid inventory every store shares), `routes` (Wristlink apps), `hub_apps`, `win_*.gd` (one per window group), `app_contracts`, `mission_marks` (`marks`), `minimap`, `touch`, `front_menu`, `loading_screen`, `kiosk`, `visor`, `suit_hud` | ui, rework, marks; also run `godot/tools/ui_sweep.gd` |
 | `art/` | `voxel` + `voxel_world` (voxel engine), `draw` (world drawing), `effects`, `mining_fx` (`mfx`), `hull_fit`, `clutter`, `storage` | core (`test_no_pixel_art`, `test_perf`) |
 
 ## Testing
