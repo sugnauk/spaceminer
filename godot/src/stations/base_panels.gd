@@ -18,6 +18,8 @@ const Home := preload("res://src/careers/home.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Refit := preload("res://src/core/refit.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
+const SlotGrid := preload("res://src/ui/slot_grid.gd")
+const Suits := preload("res://src/onfoot/suits.gd")
 
 ## The scene's screen layer.
 class Hud extends Control:
@@ -284,6 +286,8 @@ class Bay extends CharPanels.Base:
 
 ## Armoury and quarters locker: guns and armour.
 class Armoury extends CharPanels.Base:
+	var sel := {}
+
 	func _init(game, r):
 		super(game, r)
 
@@ -294,32 +298,46 @@ class Armoury extends CharPanels.Base:
 		clear()
 		var hm = g.home
 		var p = g.personal
+		var acc := accent().lightened(0.4)
 		heading("ARMOURY", "Guns on the walls, armour on the stands. %d / %d gun slots." % [hm.guns().size(), hm.gun_cap()])
-		box.add_child(g.ui.lbl("ON YOU", 8, accent().lightened(0.4)))
+		box.add_child(g.ui.lbl("ON YOU", 8, acc))
 		var gs: Array = p.st().guns
+		var on: Array = []
 		for i in range(gs.size()):
-			var gi := i
-			box.add_child(g.ui.btn("Hang up: " + p.gun_name(gs[i]), func():
-				hm.gun_to_base(gi)
-				rebuild(), gs.size() <= 1 or hm.guns().size() >= hm.gun_cap()))
-		box.add_child(g.ui.lbl("ON THE WALLS", 8, accent().lightened(0.4)))
-		if hm.guns().is_empty():
-			box.add_child(g.ui.lbl("Empty. Guns delivered here hang on the walls.", 8, g.ui.C_DIM))
+			on.append({"key": "b%d" % i, "i": i, "name": p.gun_name(gs[i]), "col": Color(p.RARITY_COL[clampi(int(gs[i].get("r", 0)), 0, 3)]), "icon": "gun"})
+		SlotGrid.add(g, box, sel, "body", {"cells": maxi(1, p.equip_slots()), "tiles": on, "ghosts": ["gun", "gun", "gun"]}, func(t):
+			var gi: int = t.i
+			var full: bool = hm.guns().size() >= hm.gun_cap()
+			return {"sub": "Drawn", "acts": [["Hang up", func(): hm.gun_to_base(gi), gs.size() <= 1 or full,
+				"Your last weapon stays on you" if gs.size() <= 1 else ("The walls are full" if full else "")]]}, rebuild, 400.0)
+		box.add_child(g.ui.lbl("ON THE WALLS  %d / %d" % [hm.guns().size(), hm.gun_cap()], 8, acc))
+		var wall: Array = []
 		for i in range(hm.guns().size()):
-			var gj := i
-			box.add_child(g.ui.btn("Take: " + p.gun_name(hm.guns()[i]), func():
-				hm.gun_from_base(gj)
-				rebuild(), not g.loadout.can_carry_gun()))
+			var gd: Dictionary = hm.guns()[i]
+			wall.append({"key": "w%d" % i, "i": i, "name": p.gun_name(gd), "col": Color(p.RARITY_COL[clampi(int(gd.get("r", 0)), 0, 3)]), "icon": "gun"})
+		var wg: Array = []
+		for i in range(hm.gun_cap()):
+			wg.append("gun")
+		SlotGrid.add(g, box, sel, "wall", {"cells": maxi(1, hm.gun_cap()), "tiles": wall, "ghosts": wg}, func(t):
+			var gj: int = t.i
+			return {"sub": "On the armoury wall", "acts": [["Take", func(): hm.gun_from_base(gj), not g.loadout.can_carry_gun(),
+				"" if g.loadout.can_carry_gun() else "Your suit carries no more weapons"]]}, rebuild, 400.0)
+		if hm.guns().is_empty():
+			box.add_child(g.ui.lbl("Empty. Hang guns here from your loadout.", 8, g.ui.C_DIM))
 		box.add_child(HSeparator.new())
-		box.add_child(g.ui.lbl("ARMOUR AND HELMETS", 8, accent().lightened(0.4)))
+		box.add_child(g.ui.lbl("ARMOUR AND HELMETS", 8, acc))
 		var lk: Dictionary = p.look()
 		box.add_child(g.ui.lbl("Wearing: %s" % g.gear.worn_text(), 8, g.ui.C_TEXT))
+		var pt: Array = []
 		for pair in g.gear.stored_pieces():
 			var sl: String = pair[0]
 			var kk: String = pair[1]
-			box.add_child(g.ui.btn("Wear " + str(p.info(sl, kk).get("name", kk)), func():
-				g.gear.wear_stored(sl, kk)
-				rebuild()))
+			pt.append({"key": "a%s:%s" % [sl, kk], "sl": sl, "k": kk, "name": str(p.info(sl, kk).get("name", kk)),
+				"col": Color(Suits.CLASS_COL[p.piece_class(sl, kk)]) if g.loadout.is_gear(sl, kk) else g.ui.C_TEXT, "icon": SlotGrid.icon_for("suit:" + sl)})
+		SlotGrid.add(g, box, sel, "stands", {"cells": maxi(SlotGrid.MAX_COLS, int(ceil(pt.size() / float(SlotGrid.MAX_COLS))) * SlotGrid.MAX_COLS), "tiles": pt}, func(t):
+			var sl2: String = t.sl
+			var k2: String = t.k
+			return {"sub": "On the stands", "acts": [["Wear", func(): g.gear.wear_stored(sl2, k2), false]]}, rebuild, 400.0)
 		box.add_child(g.ui.btn("Take off armour", func():
 			g.gear.store_worn("torso")
 			rebuild(), str(lk.torso) == ""))
@@ -335,6 +353,8 @@ class Armoury extends CharPanels.Base:
 
 ## Ship storage: spare ship equipment (and anything kept from older saves).
 class Storage extends CharPanels.Base:
+	var sel := {}
+
 	func _init(game, r):
 		super(game, r)
 
@@ -345,14 +365,16 @@ class Storage extends CharPanels.Base:
 		clear()
 		var hm = g.home
 		heading("SHIP STORAGE", "Ship equipment you own but aren't flying with. Guns and armour are in the armoury.")
+		var tl: Array = []
 		for it in hm.items():
-			box.add_child(g.ui.lbl("%s  (%s)" % [str(it.name), str(it.kind)], 8, g.ui.C_TEXT))
-		var eq: Array = hm.stored_equipment()
-		if not eq.is_empty():
-			box.add_child(g.ui.lbl("SHIP EQUIPMENT  (fit it at the workshop)", 8, accent().lightened(0.4)))
-			for e in eq:
-				box.add_child(g.ui.lbl(str(e.name), 8, g.ui.C_TEXT))
-		if hm.items().is_empty() and eq.is_empty():
+			tl.append({"key": "it%d" % tl.size(), "name": str(it.name), "sub": str(it.kind), "col": g.ui.C_TEXT, "icon": "module"})
+		for e in hm.stored_equipment():
+			tl.append({"key": "eq%s%d" % [str(e.slot), int(e.i)], "name": str(e.name), "sub": "%s · fit it at the workshop" % str(e.slot).capitalize(), "col": accent().lightened(0.3), "icon": "module"})
+		var cap: int = maxi(int(hm.item_cap()), tl.size())
+		box.add_child(g.ui.lbl("STORED  %d / %d" % [tl.size(), int(hm.item_cap())], 8, accent().lightened(0.4)))
+		SlotGrid.add(g, box, sel, "store", {"cells": maxi(SlotGrid.MAX_COLS, int(ceil(cap / float(SlotGrid.MAX_COLS))) * SlotGrid.MAX_COLS), "tiles": tl}, func(t):
+			return {"sub": str(t.sub), "acts": []}, rebuild, 400.0)
+		if tl.is_empty():
 			box.add_child(g.ui.lbl("Empty.", 8, g.ui.C_DIM))
 		box.add_child(g.ui.btn("Done", close))
 
