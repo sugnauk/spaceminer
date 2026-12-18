@@ -60,6 +60,9 @@ var calm := false                # dev: --surface-calm holds everyone still for 
 var modal = null                 # an open shop counter (city_shop.gd), v0.48
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
 var ship_solid := Rect2()
+var claim_wi := -1               # v0.83: this is your outpost on that planet (outposts.gd)
+var claim_rev := -1              # the outpost layout this scene was built from
+var raid_on := false             # raiders were on the plot when you landed
 
 func setup(game, o := {}):
 	g = game
@@ -262,6 +265,15 @@ func generate():
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}
+	# v0.83 your outpost: raiders on the plot are the fight
+	if str(site.get("kind", "")) == "claim":
+		claim_wi = int(site.get("claim_wi", -1))
+		claim_rev = int(g.outposts.rev)
+		raid_on = int(site.get("raiders", 0)) > 0 and contract.is_empty()
+		if raid_on:
+			objective = {"kind": "clear", "p": map.boss_p, "done": false, "taken": false, "raid": true}
+			var tk: int = g.outposts.turret_kills(claim_wi)
+			g.notify(("Your turrets took out %d raiders. " % tk if tk > 0 else "") + "Clear the rest off your claim!", Color("#ff6a5a"))
 
 ## Capital showroom: the maker's hulls on the display platforms, scaled to
 ## fit (smallest class first, so the line-up reads S, M, L).
@@ -337,6 +349,9 @@ func _dev_spot(spot: String):
 				p = Vector2(map.yard.get_center()) * T + Vector2(0, 4.0 * T)
 		"ridge":
 			p = Vector2(map.focus.x, (Gen.RIDGE + 4) * T)
+		"plot":
+			if map.has("plot"):
+				p = Vector2(map.plot.get_center()) * T
 		"cave":
 			if map.has("cave"):
 				p = Vector2(map.cave.get_center()) * T + Vector2(0, 8.0 * T)
@@ -443,6 +458,7 @@ func _process(dt: float):
 	step_work(dt)
 	check_objective()
 	update_near()
+	_claim_changed()
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
 	var vs := get_viewport_rect().size
@@ -645,6 +661,9 @@ func check_objective():
 			objective.done = left <= 1 and _box_done()
 	if objective.done:
 		g.audio.play("contract", Vector2.ZERO)
+		if bool(objective.get("raid", false)) and claim_wi >= 0:
+			g.outposts.repelled(claim_wi)
+			claim_rev = int(g.outposts.rev)
 
 func _box_done() -> bool:
 	for s in salvage_pts:
@@ -656,9 +675,13 @@ func objective_text() -> String:
 	if str(objective.kind) == "none":
 		return ""
 	if objective.done:
+		if bool(objective.get("raid", false)):
+			return ""
 		return "Done: walk back to your ship and take off to finish the contract"
 	match str(objective.kind):
 		"clear":
+			if bool(objective.get("raid", false)):
+				return "Raid! Drive the raiders off your claim: %d left" % alive()
 			return "Clear %s: %d hostiles left" % [str(site.name), alive()]
 		"bounty":
 			return "Take down %s" % str(contract.get("boss", "the boss"))
@@ -794,6 +817,25 @@ func use_kiosk(k: Dictionary):
 				g.notify("Refuelled and repaired (%s CR)" % g.fmt(cost), Color("#8fe07a"))
 			else:
 				g.notify("Refuelled", Color("#8fe07a"))
+		"sf_claim":
+			g.ui.open("outposts")
+		"sf_silo":
+			var n: int = g.outposts.load_hold(claim_wi) if claim_wi >= 0 else 0
+			if n > 0:
+				g.notify("Loaded %d units from the silo into your hold" % n, Color("#8fe07a"))
+			elif claim_wi >= 0 and g.outposts.lifted(claim_wi):
+				g.notify("The silo goes up to corporation stock by orbital lift", Color("#a7e2d6"))
+			elif claim_wi >= 0 and g.outposts.silo_units(claim_wi) > 0:
+				g.notify("No room in your hold", Color("#ff8a4a"))
+			else:
+				g.notify("The silo is empty", Color("#a7e2d6"))
+		"sf_bunk":
+			player.hp = g.personal.max_hp()
+			if g.get("roles") != null:
+				g.roles.set_injury(0.0)
+			g.notify("You rest in the hab: patched up", Color("#8fe07a"))
+		"sf_garage":
+			g.notify("The garage keeps your ground vehicles repaired and fuelled", Color("#a7e2d6"))
 		"sf_trade":
 			var v: float = g.sites.sell_pack(wi)
 			var r: float = g.salvage.sell_rack() if g.get("salvage") != null else 0.0
@@ -802,6 +844,21 @@ func use_kiosk(k: Dictionary):
 			elif r <= 0.0:
 				g.notify("Nothing to sell: bring ore in your backpack or salvage on your rack", Color("#a7e2d6"))
 	g.audio.play("tick", Vector2.ZERO)
+
+## v0.83: you built, sold or repaired something on this claim, or raiders
+## arrived: rebuild the site around you (once no window is open).
+func _claim_changed():
+	if claim_wi < 0 or leaving or g.get("outposts") == null or int(g.outposts.rev) == claim_rev:
+		return
+	if (g.ui != null and g.ui.blocking()) or modal != null or g.scenes.busy() or alive() > 0:
+		return
+	claim_rev = int(g.outposts.rev)
+	if not g.outposts.has_claim(claim_wi):
+		return
+	var o := opts.duplicate()
+	o.label = str(site.name).to_upper()
+	o.pad = int(ship_pad.get("n", 1))     # your ship stays on its pad
+	g.scenes.switch("surface", o)
 
 ## A capital city's shop counter (city_shop.gd), over the scene.
 func open_shop(zone: String, workshop := false):

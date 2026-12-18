@@ -1,0 +1,18 @@
+{
+ "name": "vx_hs_drill",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 36,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {
+  "lamp": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

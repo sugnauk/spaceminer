@@ -22,6 +22,7 @@ rocks are mined.
 | `hull_fittings.py` | hull fittings `vx_fit_*` (fixed guns and turrets by size, radiator wings and sensor masts by tier) and, with `--mounts`, each hull's `fit_*` mount points; rerun `--mounts` after rebuilding a hull |
 | `clutter.py` | v0.29 on-foot set dressing `vx_int_clut_*`: crates, drums, canisters, cables, junk, sacks, pipes, vent, bush, grass |
 | `kit_rough.py` | v0.29 rough finish shared by the interior scripts: chips, bumps, tone dapple, lifted plates, floor tile variants (`_v2`...) picked per tile by `godot/src/art/vx_vary.gd` |
+| `homestead.py` | v0.83 planet outpost modules `vx_hs_*`: claim terminal, ore drill, silo, ground refinery, geothermal tap, life support, vehicle garage, turret, comms uplink |
 | `foot_combat.py` | v0.47 ground combat kit: the heavy's riot shield `vx_foot_riot_shield`, the hostile combat drone `vx_foot_drone` and the frag grenade `vx_foot_grenade` |
 | `lived_in.py` | lived-in pass run on every `vx_ship_*` hull before export: panel patchwork, chipped paint, soot, grime streaks and small fittings (hatches, vents, caps, antennas, stencils), tuned per maker |
 

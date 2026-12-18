@@ -30,6 +30,7 @@ func build(page: String, body: VBoxContainer):
 		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
 		"insurance": build_insurance(body)
 		"base": build_base(body)
+		"outposts": preload("res://src/ui/outpost_ui.gd").build(ui, body)
 		"crew": build_crew(body)
 		"law": build_law(body)
 		"ships": build_ships(body)

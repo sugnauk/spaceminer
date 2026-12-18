@@ -120,6 +120,7 @@ var gevents                 # galaxy events: sim battles you can join (src/galax
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
 var sites                   # v0.29 planet landing sites on foot: surface scene, backpack (src/planets/sites.gd)
+var outposts                # v0.83 your planet outposts: claims, modules, silo, raids (src/planets/outposts.gd)
 var landing                 # v0.29 planet landings: sites, descent, ascent, landed state (src/planets/landing.gd)
 var rocks
 var ship
@@ -353,6 +354,8 @@ func _ready():
 	lightspeed = Lightspeed.new(self)
 	sites = Sites.new(self)
 	stores.register(sites)
+	outposts = preload("res://src/planets/outposts.gd").new(self)
+	stores.register(outposts)
 	landing = preload("res://src/planets/landing.gd").new(self)
 	stores.register(landing)
 	codex = Codex.new(self)
@@ -676,6 +679,12 @@ func _ready():
 			if "--g-type" in args:
 				preload("res://src/onfoot/foot_bot.gd").dev_surface(self, sk)
 			(func(): sites.enter(sk, spad, {"spot": sspot})).call_deferred()
+		if args[i] == "--outpost":
+			# dev: a built-up land claim on this planet, then onto it on foot
+			# (-- --outpost [raid]; see src/planets/outposts.gd dev_full)
+			var ok_k: String = outposts.dev_full(int(S.current), "raid" in args)
+			if ok_k != "":
+				(func(): sites.enter(ok_k, 0, {"spot": "plot"})).call_deferred()
 		if args[i] == "--foot-kit" and i + 1 < args.size():
 			# dev: a starter, mid or late-game gear set for on-foot playtests
 			preload("res://src/onfoot/foot_bot.gd").dev_kit(self, args[i + 1])
@@ -1329,6 +1338,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	personal.step(dt)
 	crafting.step(dt)
 	ground.step(dt)
+	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	travel_events.step(dt)
 	jobs.step(wi, S.player, dt)

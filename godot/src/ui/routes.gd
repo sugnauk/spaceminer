@@ -25,7 +25,7 @@ const APPS := [
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Blueprints"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"],
-		["colonies", "Stations"], ["base", "Base"], ["crew", "Crew & hire"]]],
+		["colonies", "Stations"], ["outposts", "Outposts"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
 	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["codex", "Codex"],
 		["achievements", "Achievements"]]],
@@ -52,6 +52,7 @@ const FEATURES := {
 	"fleet": "fleet", "vehicles": "fleet", "military": "fleet", "doctrines": "fleet", "warships": "fleet",
 	"industry": "industry", "sectors": "industry", "bottleneck": "industry", "ore_line": "industry",
 	"plans": "craft", "schematics": "craft", "retrofits": "craft", "research": "craft", "colonies": "colonies", "base_plan": "base", "base": "base",
+	"outposts": "outposts", "outpost": "outposts", "land_claim": "outposts", "claims_ground": "outposts",
 	"crew": "crew", "companions": "crew", "hire": "crew", "haulers": "crew", "rentals": "crew",
 	"mining_wing": "crew", "wingmen": "crew", "dropship_crew": "crew", "turret_crew": "crew",
 	# Contracts
@@ -134,6 +135,9 @@ const KIOSKS := {
 	"sf_contracts": ["Surface contract board", "c_onfoot"], "sf_tower": ["Control tower desk", "local"],
 	"sf_med": ["Med bay", "career"], "sf_galley": ["Galley", "craft_bench"], "sf_fuel": ["Fuel & repair", "upgrades"],
 	"sf_trade": ["Ore & salvage buyer", "market"], "sf_fab": ["Fabricator", "craft_bench"], "sf_outfit": ["Outfitter", "inventory"],
+	# v0.83 your outpost (planets/outposts.gd)
+	"sf_claim": ["Claim terminal", "outposts"], "sf_silo": ["Outpost silo", "outposts"], "sf_bunk": ["Outpost hab", "outposts"],
+	"sf_garage": ["Vehicle garage", "outposts"],
 }
 
 ## Pages that are really a note on another page (none at the moment).

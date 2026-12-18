@@ -48,16 +48,26 @@ func st() -> Dictionary:
 func all() -> Array:
 	var gen: Array = capitals.sites()
 	var content: Array = g.db.data.get("SITES", [])
-	if not is_same(_all_src, gen) or not is_same(_all_content, content):
+	var op = g.get("outposts")
+	var orev: int = int(op.rev) if op != null else 0
+	var ost = g.S.get("outposts") if not g.S.is_empty() else null
+	if not is_same(_all_src, gen) or not is_same(_all_content, content) or orev != _all_rev or not is_same(ost, _all_ost):
 		_all = content.duplicate()
 		_all.append_array(gen)
+		# v0.83: your land claims are landing sites too (outposts.gd)
+		if op != null and ost != null:
+			_all.append_array(op.sites())
 		_all_src = gen
 		_all_content = content
+		_all_rev = orev
+		_all_ost = ost
 	return _all
 
 var _all: Array = []
 var _all_src = null
 var _all_content = null
+var _all_rev := -1
+var _all_ost = null
 
 func site(key: String) -> Dictionary:
 	for s in all():
