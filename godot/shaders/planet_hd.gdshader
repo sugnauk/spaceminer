@@ -48,6 +48,7 @@ uniform int quality = 2;          // 0 web-lite, 1 web, 2 desktop: close-up deta
 uniform float voxel_on = 1.0;
 uniform float vox_amp = 0.07;     // relief height, fraction of the radius
 uniform float vox_px = 5.0;
+uniform float vox_relief_px = 90.0;   // tallest relief on screen, in pixels
 
 float rh1(float x) {
 	return fract(sin(x * 127.1 + ring_seed * 3.7) * 43758.5453);
@@ -128,7 +129,8 @@ float col_top(vec2 auv, float k, float levels, float hl) {
 }
 
 // March a ray (planet space, radius 1) to the ground, column by column.
-// Returns 0 miss, 1 a block top, 2 a block side, 3 the smooth ground sphere.
+// Returns 0 miss, 1 a block top, 2 a block side, 3 the smooth ground sphere,
+// 4 the smooth ground as a fallback when the march ran out of steps.
 // cdir: the column's centre; fn: face normal; hp: hit point; f2: where on
 // the face (0..1); hk: the block's height (0..1).
 int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out vec3 fn, out vec3 hp, out vec2 f2, out float hk) {
@@ -197,6 +199,14 @@ int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out 
 		pid = id;
 		t += max(st, eps);
 	}
+	// out of steps: a grazing ray near the limb crosses more columns than
+	// the loop allows when the blocks are small (zoomed in). Fall back to
+	// the smooth ground rather than a miss, which left see-through strips.
+	if (hs > 0.0) {
+		hp = normalize(ro + rd * ts);
+		cdir = hp; fn = hp;
+		return 4;
+	}
 	return 0;
 }
 
@@ -253,6 +263,11 @@ void fragment() {
 	}
 	bool vox = voxel_on > 0.5 && ready > 0.5 && kind != 3;   // gas giants have no ground
 	float vamp = kind == 3 ? vox_amp * 0.15 : vox_amp;
+	// planet radius in screen pixels. Close in (the planet under your ship at
+	// play zoom), full relief would stand hundreds of pixels tall at the limb
+	// and the march could not cross it, so relief is capped in pixels
+	float rpx = body / max(length(fwidth(q)) * 0.7071, 1e-5);
+	vamp = min(vamp, vox_relief_px / rpx);
 	float rcap = 1.0 + aa + (vox ? vamp * 1.15 + 0.01 : 0.0);
 	if (r < rcap) {
 		vec3 nv = vec3(q / body, sqrt(max(0.0, 1.0 - min(r * r, 1.0))));
@@ -271,7 +286,6 @@ void fragment() {
 		float vbev = 0.0;
 		if (vox) {
 			// blocks per radius: about vox_px screen pixels a block, in powers of two
-			float rpx = body / max(length(fwidth(q)) * 0.7071, 1e-5);
 			float nb_ = exp2(floor(log2(max(rpx / vox_px, 16.0)) + 0.5));
 			vec3 o = vec3(q / body, 2.0);
 			vec3 ot = vec3(o.x, o.y * ct + o.z * st, -o.y * st + o.z * ct);
@@ -283,10 +297,12 @@ void fragment() {
 			float hl = clamp(log2(max(F / nf, 1.0)), 0.0, 6.0);
 			int kind_hit = vox_march(turn(ot, ang), turn(dt, ang), nf, vamp, hl, cdir, fnp, hpp, vf2, vhk);
 			vhit = kind_hit > 0;
+			bool fell_back = kind_hit == 4;   // no shadow: it sits under the block tops
+			kind_hit = min(kind_hit, 3);
 			if (vhit) {
 				// cast block shadows on the day side (web: only onto blocks)
 				vec3 Lp = turn(L, ang);
-				bool want_sh = dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
+				bool want_sh = !fell_back && dot(hpp, Lp) > -0.05 && (quality > 1 || kind_hit < 3);
 				vsh = want_sh ? vox_shadow(hpp, Lp, nf, vamp, hl) : 1.0;
 				s = cdir;                       // one colour per column
 				n = normalize(turn(hpp, -ang));

@@ -7059,4 +7059,10 @@ func test_zoom_out_focus():
 	ok(g.planet_pull() == 0.0, "zoom: no pull until the last few steps out")
 	g.zoom = g.ZOOM_OUT_MAX
 	ok(is_equal_approx(g.planet_pull(), 0.9), "zoom: fully zoomed out frames the planet")
+	# zooming in steepens the camera; the planet must not slide down onto the ship
+	g.tilt = 0.0
+	var gap := func(z: float) -> float:
+		g.zoom = z
+		return (g.planet_view.centre().y - g.camera.position.y) * g.tilt_sy()
+	ok(absf(gap.call(2.4) - gap.call(0.85)) < 1.0, "zoom: the planet keeps its place on screen as the camera steepens")
 	g.zoom = g.PLAY_ZOOM
