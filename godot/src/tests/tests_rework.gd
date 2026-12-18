@@ -1309,9 +1309,11 @@ func test_site_layouts():
 	var sizes := {}
 	for theme in L.THEMES:
 		for tier in [1, 3, 5]:
-			for sd in range(6):
+			# about 1 site in 100 used to lose rooms (a caved-in corner sealed a
+			# door), so sample widely; 192229787 is one that did
+			for sd in range(41):
 				var rng := RandomNumberGenerator.new()
-				rng.seed = 100 + sd
+				rng.seed = 100 + sd if sd < 40 else 192229787
 				var p: Dictionary = L.plan(theme, tier, rng)
 				sizes[tier] = maxi(int(sizes.get(tier, 0)), int(p.w) * int(p.h))
 				for i in range(p.rooms.size()):
@@ -1669,9 +1671,19 @@ func test_role_crew():
 	var a: Dictionary = room.allies[0]
 	# a guard in sight: the crew shoot it
 	var e: Dictionary = room.enemies[0]
+	# stand the crewman in the open with a clear line to the guard; the
+	# derelict layout varies with the mission seed, so try a ring of spots
 	a.p = e.p + Vector2(60, 0)
-	if room.blocked(a.p, 6.0):
-		a.p = e.p + Vector2(-60, 0)
+	for r in [60.0, 45.0, 80.0, 30.0]:
+		var placed := false
+		for k in range(16):
+			var q: Vector2 = e.p + Vector2.from_angle(k * TAU / 16.0) * r
+			if not room.blocked(q, 6.0) and room.los(q, e.p):
+				a.p = q
+				placed = true
+				break
+		if placed:
+			break
 	a.cool = 0.0
 	room.bullets.clear()
 	room.step_allies(0.016)
@@ -1679,7 +1691,7 @@ func test_role_crew():
 	for b in room.bullets:
 		if b.get("from", null) != null:
 			shot = true
-	ok(shot, "crew shoot the guards they can see")
+	ok(shot, "crew shoot the guards they can see (at %s, guard %s, %d enemies)" % [str(a.p), str(e.p), room.enemies.size()])
 	# guards go for the crew too
 	room.player.p = room.exit_p
 	room.bullets.clear()
@@ -4497,7 +4509,7 @@ func test_crafting_v26():
 		room.bullets = [{"p": e2.p - Vector2(20, 0), "v": Vector2.RIGHT * room.BULLET_SPEED, "dmg": 20.0, "player": true, "life": 1.0, "col": Color.WHITE, "leech": 0.15}]
 		for i in range(6):
 			room.step_bullets(1.0 / 60.0)
-		ok(float(room.player.hp) > 50.0, "Leech: hits heal you")
+		ok(float(room.player.hp) > 50.0, "Leech: hits heal you (e2 %s blocked %s los %s)" % [str(e2.p), str(room.blocked(e2.p - Vector2(20, 0), 2.0)), str(room.los(e2.p - Vector2(20, 0), e2.p))])
 		var found0 := int(cr.st().found)
 		for i in range(12):
 			room.vault_loot()

@@ -50,6 +50,7 @@ tools/test.sh all --timings          # full suite with per-suite times
 `tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `ground`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
 
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
+- Every suite starts from fixed seeds (`fresh()` in `tests.gd` seeds the global RNG and `g.ground.rng`), so results repeat run to run. Seed any new module-level RNG there too.
 - Slow suites: `galaxy.test_benchmark` (~60 s, builds a 300-system galaxy and 20 full belts). `test_stress` and `test_benchmark` time the best of three samples so a stalled CI runner does not fail them; do the same for any new timing check.
 - Probes (not checks): `--balance`, `--loops`, `--measure`. Perf: `--profile out.json --perf-run|--perf-exchange|--perf-scenes` (see `godot/README.md`).
 - CI (`.github/workflows/godot.yml`): validate `content.json`, import, compile every script, full suite with `--timings`, export Windows/Linux/Web.

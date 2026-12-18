@@ -20,6 +20,7 @@ func ok(cond: bool, what: String):
 func fresh():
 	# every suite starts from the same random sequence, so runs are repeatable
 	seed(1234)
+	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
 	g.fleet.c_pr = {}
