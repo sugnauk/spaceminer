@@ -1788,14 +1788,14 @@ func test_showroom_v24():
 	var ws = g.ui.w_ship
 	var solids: Array = rf.PAINTS.filter(func(pp): return str(pp.get("kind", "basic")) == "basic" and not pp.has("col2"))
 	ok(solids.size() >= 8 and solids.size() <= 12, "8 to 12 solid paint colours")
-	var makers := {}
+	var sig_makers := {}
 	var facs := {}
 	for pp in rf.PAINTS:
 		if str(pp.get("kind", "")) == "maker":
-			makers[str(pp.brand)] = true
+			sig_makers[str(pp.brand)] = true
 		if str(pp.get("kind", "")) == "faction":
 			facs[str(pp.faction)] = true
-	ok(makers.size() == 6 and facs.size() >= 6, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [makers.size(), facs.size()])
+	ok(sig_makers.size() == 6 and facs.size() >= 6, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
 	for m in rf.MODS:
 		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
 	# every hull lands in exactly one class group and one brand group
