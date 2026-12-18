@@ -36,6 +36,7 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
+const ContractBoard := preload("res://src/stations/contract_board.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
@@ -1161,9 +1162,10 @@ func interact():
 			g.notify(str(inf0.lock), Color("#ff8a4a"))
 			panel.nope(d)
 			return
-		# v0.28: the Contract Hub and Back Room counters are the Wristlink's
-		# Contracts app, filtered (one list for every job)
-		g.ui.open("c_backroom" if str(d.item.key) == "illegal" else "c_onfoot")
+		# v0.92: the Contract Hub, the atrium board and the Back Room are a
+		# terminal like the Security office (contract_board.gd), reading the
+		# Contracts app's jobs
+		open_modal(ContractBoard.Board.new(g, self, "illegal" if str(d.item.key) == "illegal" else "legal"))
 		return
 	var inf: Dictionary = items.info(d.item)
 	if inf.get("info_only", false):
