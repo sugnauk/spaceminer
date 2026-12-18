@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.86.0 (2026-12-18)
+
+- Every inventory is now a slot grid: your suit, loadout, medpen belt, food pouch and pack, the ship's weapon wall, armour stands, valuables locker, fridge and med station, the cargo hold's crates, loot crates and bodies, and your home base's armoury and ship storage.
+- Items show as icons with their stack count in the corner; empty slots show what belongs there.
+- Click a slot to open its card with everything you can do with it; right-click (or shift-click) does the first action straight away.
+
 ## v0.85.0 (2026-12-18)
 
 - Station shops only show what they can sell you: Concord Yards no longer displays hulls it won't sell, drones that need a shipyard and locked liveries stay off the shelves.
