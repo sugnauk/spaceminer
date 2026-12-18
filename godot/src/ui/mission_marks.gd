@@ -139,7 +139,7 @@ func _plots(out: Array):
 	for j in pp.st().jobs:
 		var wi := int(j.wi)
 		var p = g.claims.centre(wi, int(j.k)) if g.get("claims") != null else null
-		out.append(_t("plot:%d" % int(j.id), "Mine %d units in plot %d" % [int(j.n), int(j.k) + 1], _cat_col("cargo"), wi, p, "PLOT %d" % (int(j.k) + 1)))
+		out.append(_t("plot:%d" % int(j.id), "Mine %d units in plot %d" % [int(j.n), int(j.k) + 1], _cat_col("mining"), wi, p, "PLOT %d" % (int(j.k) + 1)))
 
 func _merc(out: Array):
 	var mc = g.get("merc")

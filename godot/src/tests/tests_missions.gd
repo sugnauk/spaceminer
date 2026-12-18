@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -999,3 +999,51 @@ func test_playtest_fixes():
 	ok(pp.pay_for(270, 4, "C") > 5.0 * pp.pay_for(55, 0, "C"), "an Elite mining contract pays far more than an Easy one (%s vs %s)" % [g.fmt(pp.pay_for(270, 4, "C")), g.fmt(pp.pay_for(55, 0, "C"))])
 	# a new game's missile rack fits the starter ship
 	ok(int(g.pilot.store_default().missiles) <= g.pilot.missiles_max(), "a new game's missile count fits the starter's rack")
+
+## v0.89: a Contracts tab per career, with locked jobs folded away.
+func test_contract_tabs():
+	_space_setup()
+	var ca = g.contracts_app
+	ok(ca._space_cat({"kind": "extract"}) == "mining" and ca._space_cat({"kind": "prospect"}) == "mining"
+		and ca._space_cat({"kind": "deliver"}) == "mining" and ca._space_cat({"kind": "haul"}) == "cargo"
+		and ca._space_cat({"kind": "salvage"}) == "salvage", "mining missions file under Mining, hauls under Cargo")
+	var plots: Array = ca.entries().filter(func(e): return str(e.key).begins_with("plot:"))
+	ok(plots.is_empty() or plots.all(func(e): return e.cat == "mining"), "mining plots file under Mining")
+	ok(ca.filtered("c_mining").all(func(e): return e.cat == "mining"), "the Mining tab shows only mining work")
+	var easy: Dictionary = g.ladder.make_offer(0, 0)
+	var elite: Dictionary = g.ladder.make_offer(4, 0)
+	g.S.contracts.offers.append_array([easy, elite])
+	var combat: Array = ca.filtered("c_combat")
+	var locked: Array = combat.filter(func(e): return ca.is_locked(e))
+	var open: Array = combat.filter(func(e): return not ca.is_locked(e))
+	ok(not locked.is_empty() and not open.is_empty(), "the combat tab has jobs you can take and locked ones (%d/%d)" % [open.size(), locked.size()])
+	ok(combat.all(func(e): return str(e.where) != "" or e.active == false and not str(e.key).begins_with("job:")), "every space offer says where it is")
+	ca.show_locked = false
+	g.ui.open("c_combat")
+	var rows := _contract_rows(g.ui.body)
+	var fold := _find_meta(g.ui.body, "locked_fold")
+	ok(fold != null and int(fold.get_meta("locked_fold")) == locked.size(), "locked jobs fold under one button")
+	ok(not rows.has(str(locked[0].key)) and rows.has(str(open[0].key)), "folded locked jobs aren't listed")
+	fold.pressed.emit()
+	ok(_contract_rows(g.ui.body).has(str(locked[0].key)), "the button unfolds them")
+	ca.show_locked = false
+	g.ui.open("c_mining")
+	ok(g.ui.win.visible and g.ui.tab == "c_mining", "the Mining tab opens")
+	g.ui.close()
+
+func _contract_rows(n: Node) -> Array:
+	var out: Array = []
+	if n.has_meta("contract"):
+		out.append(str(n.get_meta("contract")))
+	for c in n.get_children():
+		out.append_array(_contract_rows(c))
+	return out
+
+func _find_meta(n: Node, k: String) -> Node:
+	if n.has_meta(k):
+		return n
+	for c in n.get_children():
+		var f := _find_meta(c, k)
+		if f != null:
+			return f
+	return null
