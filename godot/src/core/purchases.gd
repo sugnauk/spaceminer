@@ -139,7 +139,7 @@ func insure_fee(i: int) -> float:
 
 ## The starter hull is always covered.
 func insured(i: int) -> bool:
-	return i == 0 or g.S.get("insured", []).has(i)
+	return i == g.db.starter or g.S.get("insured", []).has(i)
 
 func insure(i: int) -> bool:
 	if insured(i) or not g.S.hull_owned.has(i):
@@ -169,15 +169,15 @@ func lose_uninsured() -> String:
 	var nm: String = g.db.hull(i).name
 	g.S.hull_owned.erase(i)
 	refit.strip(i)
-	var best := 0
+	var best: int = g.db.starter
 	var away := int(g.flagship.parked().get("hull", -1)) if g.get("flagship") != null else -1
 	for j in g.S.hull_owned:
 		if int(j) == away:
 			continue     # parked out in space as a mobile base (flagship.gd)
 		if float(g.db.hull(int(j)).get("price", 0)) > float(g.db.hull(best).get("price", 0)):
 			best = int(j)
-	if not g.S.hull_owned.has(0):
-		g.S.hull_owned.append(0)
+	if not g.S.hull_owned.has(g.db.starter):
+		g.S.hull_owned.append(g.db.starter)
 	g.S.hull_id = best
 	g.ship.compute()
 	g.rebuild_companions()

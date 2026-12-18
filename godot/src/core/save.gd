@@ -271,16 +271,19 @@ func migrate(s: Dictionary) -> Dictionary:
 func sanitize(s: Dictionary):
 	var n: int = g.db.data.HULLS.size()
 	var owned: Array = []
-	var ho = s.get("hull_owned", [0])
-	for i in (ho if ho is Array else [0]):
+	var st: int = g.db.starter
+	var ho = s.get("hull_owned", [st])
+	for i in (ho if ho is Array else [st]):
 		if (i is int or i is float) and int(i) >= 0 and int(i) < n and not owned.has(int(i)):
 			owned.append(int(i))
-	if not owned.has(0):
-		owned.push_front(0)
+	# the starter is always yours (v0.87: older saves keep their Prospector
+	# and are handed the new Skiff starter too)
+	if not owned.has(st):
+		owned.append(st)
 	s.hull_owned = owned
-	var hid = s.get("hull_id", 0)
+	var hid = s.get("hull_id", st)
 	if not (hid is int or hid is float) or not owned.has(int(hid)):
-		hid = 0
+		hid = st
 	s.hull_id = int(hid)
 	var ins: Array = []
 	var si = s.get("insured", [])

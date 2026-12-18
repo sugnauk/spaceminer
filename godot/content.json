@@ -3378,13 +3378,13 @@
    "brand": "Optimus Heavy Industries",
    "cls": "S",
    "tier": 1,
-   "role": "Starter all-rounder",
-   "price": 0,
-   "rebuy": 8000,
-   "hp": 1.0,
-   "shield": 1.0,
+   "role": "Small all-rounder",
+   "price": 9000,
+   "rebuy": 9000,
+   "hp": 1.1,
+   "shield": 1.1,
    "regen": 1.0,
-   "cargo": 12,
+   "cargo": 16,
    "spd": 1.0,
    "mass": 10,
    "thrust": 1.0,
@@ -3403,7 +3403,7 @@
    "cool": 1.0,
    "energy": 1.0,
    "color": "#f2c230",
-   "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. Does a bit of everything."
+   "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first upgrade from the Skiff."
   },
   {
    "key": "mule",
@@ -4448,6 +4448,40 @@
    "stealth": true,
    "color": "#9a6cff",
    "desc": "Umbra flying-wing stealth bomber with buried engines and a bomb bay."
+  },
+  {
+   "key": "skiff",
+   "name": "Skiff",
+   "brand": "Optimus Heavy Industries",
+   "cls": "S",
+   "tier": 1,
+   "role": "Starter runabout",
+   "price": 0,
+   "rebuy": 5000,
+   "starter": true,
+   "hp": 0.85,
+   "shield": 0.85,
+   "regen": 1.0,
+   "cargo": 10,
+   "spd": 1.05,
+   "mass": 7,
+   "thrust": 0.9,
+   "turn": 4.6,
+   "mining": 1.0,
+   "tractor": 1.0,
+   "scan": 1.0,
+   "fuel": 0.9,
+   "guns": [
+    "S",
+    "Sm"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.0,
+   "energy": 0.9,
+   "color": "#f2c230",
+   "desc": "Little Optimus ore runabout every new corporation is handed: a laser, a gun and a pocket-sized skip."
   }
  ],
  "UNITS": [
@@ -6773,8 +6807,15 @@
    "key": "ship_prospector",
    "cat": "ships",
    "title": "Optimus Prospector",
-   "text": "The tug every new corporation is handed on day one: a mining laser, a gun and a hold the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+   "text": "Optimus's little ore ferry, grown up: a bubble cab, a mining laser, a gun and an open ore skip half again the Skiff's. The ship most crews buy once the Skiff's hold starts to pinch.",
    "hint": "Own or inspect the Prospector."
+  },
+  {
+   "key": "ship_skiff",
+   "cat": "ships",
+   "title": "Optimus Skiff",
+   "text": "The runabout every new corporation is handed on day one: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+   "hint": "Own or inspect the Skiff."
   },
   {
    "key": "ship_mule",

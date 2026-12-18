@@ -960,7 +960,7 @@ func new_state(gen: bool) -> Dictionary:
 	var s := {
 		"version": 4, "time_saved": 0.0, "play_time": 0.0, "credits": 0.0, "earned": 0.0,
 		"uniques": {}, "current": 0, "unlocked": 1, "open_systems": {}, "worlds": [], "stock": empty_cargo(), "policy": [],
-		"upgrades": {}, "equipment": {}, "owned": {}, "plans": {}, "hull_owned": [0], "hull_id": 0, "loadouts": [],
+		"upgrades": {}, "equipment": {}, "owned": {}, "plans": {}, "hull_owned": [db.starter], "hull_id": db.starter, "loadouts": [],
 		"mastery": {}, "player": Vector2.ZERO, "velocity": Vector2.ZERO, "facing": 0.0, "cargo": empty_cargo(),
 		"energy": 60.0, "heat": 0.0, "fuel": -1.0, "market": {"mult": [], "sold": [], "events": [], "t": 60.0},
 		"rep": {}, "standing": {}, "gifts": {}, "fac_econ": {}, "contracts": {"offers": [], "active": [], "done": 0, "next": 1, "refresh": 20.0}, "mega": {},
