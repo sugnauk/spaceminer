@@ -16,6 +16,7 @@ const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
 const SIZE := 0.5           # planet radius as a fraction of the ring's centre-line radius
 const PARALLAX := 0.15      # fraction of camera motion the planet follows (its depth)
+const PLAY_SY := 0.8829     # cos(28 deg): the world's squash at the default play zoom
 const RING_H := 1.2         # ring plane height above the planet centre, in planet radii
 ## Depth layers of decorative ring debris between the planet and the play
 ## plane: [parallax, count, brightness]. Deeper = slower, smaller, hazier.
@@ -61,11 +62,21 @@ func _init(game):
 var ring_c := Vector2.ZERO
 
 ## Where the planet appears: its true centre pulled toward the camera by its
-## depth below the ring plane (perspective parallax).
+## depth below the ring plane (perspective parallax). In play the camera
+## steepens as you zoom in, which squashes the world's height but not the
+## round planet, so the planet used to slide down over your ship; its
+## on-screen distance from the camera is kept at the default view's instead.
+## The orbital view (tilt 1) and photo mode use the true squash.
 func centre() -> Vector2:
 	var cam: Vector2 = g.camera.position if g.camera else Vector2.ZERO
 	var f: float = PARALLAX * motion() * (1.0 - g.tilt)
-	return ring_c * (1.0 - f) + cam * f
+	var c: Vector2 = ring_c * (1.0 - f) + cam * f
+	var sy: float = g.tilt_sy()
+	if g.photo != null and g.photo.sy_override > 0.0:
+		return c
+	var ref: float = lerpf(PLAY_SY if g.voxel else 1.0, sy, g.tilt)
+	c.y = cam.y + (c.y - cam.y) * ref / maxf(sy, 0.01)
+	return c
 
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0

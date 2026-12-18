@@ -209,6 +209,8 @@ var tilt := 0.0                 # 0 = top-down play view, 1 = full orbital view
 const TILT_FROM := 0.3          # zoom where the camera starts to tilt
 const TILT_FULL := 0.12         # zoom where the tilt is complete
 const TILT_K := 0.36            # vertical squash of the ring plane at full tilt
+const ZOOM_OUT_MAX := 0.03      # furthest the player can zoom out
+const PAN_FROM := 0.05          # zoom where the camera starts to pan from the ship to the planet
 
 ## The voxel look keeps the camera angled in play, linked to zoom: about 28
 ## degrees from straight down at the default zoom, up to 42 zoomed in for
@@ -1259,13 +1261,23 @@ func update_camera(dt: float, lead: Vector2):
 	var tt := clampf((TILT_FROM - zoom) / (TILT_FROM - TILT_FULL), 0.0, 1.0)
 	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
 	scale = Vector2(1.0, tilt_sy())
-	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, tilt * 0.9)
+	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:
 		focus = industry.HUB_CRUSHER + Vector2(0, 12)     # dev (--grinder): frame the grinder
 	camera.position = camera.position.lerp(focus, minf(1.0, dt * 6))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
 	camera.zoom = Vector2.ONE * zoom
+
+## How far the camera slides from the ship to the planet (0..0.9). The tilt
+## comes in from zoom 0.3, but the view stays on your ship until you're
+## nearly all the way out (PAN_FROM down to ZOOM_OUT_MAX). The title screen
+## keeps its old framing, which follows the tilt.
+func planet_pull() -> float:
+	if title_up():
+		return tilt * 0.9
+	var t := clampf((log(PAN_FROM) - log(maxf(zoom, 0.001))) / (log(PAN_FROM) - log(ZOOM_OUT_MAX)), 0.0, 1.0)
+	return 0.9 * t * t * (3.0 - 2.0 * t)
 
 ## One simulation frame. Input is passed in so tests can drive the ship.
 var bot_fire := false
@@ -1406,9 +1418,9 @@ func _unhandled_input(event):
 	# window keys open the Wristlink hub: handled by src/onfoot/wristlink.gd
 	# in every scene (routes.gd ACTIONS)
 	if controls.hit(event, "zoom_in"):
-		zoom_target = clampf(zoom_target * 1.13, 0.03, 2.4)
+		zoom_target = clampf(zoom_target * 1.13, ZOOM_OUT_MAX, 2.4)
 	elif controls.hit(event, "zoom_out"):
-		zoom_target = clampf(zoom_target / 1.13, 0.03, 2.4)
+		zoom_target = clampf(zoom_target / 1.13, ZOOM_OUT_MAX, 2.4)
 	elif controls.hit(event, "waypoint"):
 		set_waypoint(get_local_mouse_position())
 
