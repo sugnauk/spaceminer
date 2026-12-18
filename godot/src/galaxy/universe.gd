@@ -377,7 +377,7 @@ func draw_voxel(v, wi: int):
 			continue
 		var d: Dictionary = SITES[s.kind]
 		if str(s.kind) == "derelict" and g.get("salvage") != null:
-			# v0.80: the hulk wears away as you scrape it (salvage.gd)
+			# v0.81: the hulk wears away as you scrape it (salvage.gd)
 			g.salvage.put_hulk(v, {"id": str(s.id), "p": s.p, "model": str(d.model), "name": str(s.name), "deep": false})
 		else:
 			v.put(str(d.model), s.p, 0.0, 1.0)

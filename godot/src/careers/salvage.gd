@@ -1,7 +1,7 @@
 extends RefCounted
 ## Salvager career (rework milestone 7) and blueprint crafting.
 ##
-##  * Hull scraping (v0.80): derelict hulks are real voxel hulls. Hold fire
+##  * Hull scraping (v0.81): derelict hulks are real voxel hulls. Hold fire
 ##    near one and the scraper beam strips it block by block, always the
 ##    block nearest your ship, so the hull wears away from the side you work
 ##    and you fly round it to reach the rest. Every block is reclaimed into

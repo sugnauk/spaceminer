@@ -38,7 +38,7 @@ func _ready():
 			g.camera.position = c + off
 	if "--shot-scrape" in args:
 		# dev: a derelict hulk with a third of its hull scraped off, and a
-		# scanner ping going out (v0.80)
+		# scanner ping going out (v0.81)
 		_scrape_scene()
 	await get_tree().create_timer(delay).timeout
 	for i in range(args.size() - 1):

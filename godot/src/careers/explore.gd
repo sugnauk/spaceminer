@@ -4,7 +4,7 @@ extends RefCounted
 ##  * Charting: there are no jump permits. Any system with a lane route
 ##    through systems on your map can be jumped to; arriving charts it and
 ##    opens all its planets. The first visit pays exploration data.
-##  * Scanner ping (v0.80, ping key, ten-second cooldown): a pulse that
+##  * Scanner ping (v0.81, ping key, ten-second cooldown): a pulse that
 ##    sweeps out PING_RANGE from your ship. Signals inside it show up; ones
 ##    near the edge come back as faint contacts, a circle of doubt that
 ##    shrinks each time you ping from closer, until within LOCK_R the
