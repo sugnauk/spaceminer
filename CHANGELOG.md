@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.84.2 (2026-12-18)
+
+- Fixed about one boarding or ground site in a hundred where a caved-in corner blocked a doorway and most of the site was missing, leaving guards stranded in the walls.
+
 ## v0.84.1 (2026-12-18)
 
 - Fixed the browser version freezing and crashing while loading in Chrome and Edge on Windows. The planet surface baker now compiles as small programs per planet type, which Windows graphics drivers handle in a fraction of a second instead of minutes.
