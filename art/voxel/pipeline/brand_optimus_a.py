@@ -56,18 +56,6 @@ def side_hatch(m, x0, x1, z0, z1, s, only=(Y, Y2, I, I2)):
 # ------------------------------------------------------------ prospector
 
 
-def pebble(m, c, a_fore, a_aft, b, h, mat, p=2.4, **kw):
-    """Rounded pebble / teardrop solid: a superellipsoid centred at c with
-    half-length a_fore ahead of c and a_aft behind it, half-width b and
-    half-height h. Higher p is boxier; 2 is an ellipsoid."""
-    x, y, z = m._grid()
-    dx = x - c[0]
-    a = np.where(dx > 0, a_fore, a_aft)
-    d = np.abs(dx / a) ** p + np.abs((y - c[1]) / b) ** p + np.abs((z - c[2]) / h) ** p
-    m.fill(d <= 1.0, mat, **kw)
-    return d <= 1.0
-
-
 def prospector():
     m = V.Model(84, 48, 28)
     # v0.87: remodelled after the base cargo ferry (links.py ferry) at ship
@@ -78,7 +66,7 @@ def prospector():
     W, W2, G = "white", "white2", "gunmetal"
     x, y = m.xy()
     # --- hull: one long flattened pebble ----------------------------------
-    pebble(m, (-2, 0, 5), 39, 36, 17, 7.5, G, p=2.6)
+    O.pebble(m, (-2, 0, 5), 39, 36, 17, 7.5, G, p=2.6)
     deck = (x > -33) & (x < 6) & (np.abs(y) < 14)
     m.paint_top(deck, "steel2")
     m.paint_top(deck & ((x - 0.5) % 6 < 1), G)
@@ -86,10 +74,10 @@ def prospector():
         for cx in (-27, -17, -7, 3):
             K.v(m, cx, 14.5 * s, m.heights()[int(cx + m.cx), int(14.5 * s + m.cy)], "lamp_amber")
     # --- ore skip: rounded orange tub heaped with ore ---------------------
-    tub = pebble(m, (-14, 0, 14), 17, 17, 12.5, 7, "orange", p=3.0)
+    tub = O.pebble(m, (-14, 0, 14), 17, 17, 12.5, 7, "orange", p=3.0)
     m.g[tub & (m._grid()[2] < 10)] = V.M[G]          # sits in the hull
     _, _, z = m._grid()
-    inner = pebble(m, (-14, 0, 15.5), 15.5, 15.5, 11, 7, 0, p=3.0)
+    inner = O.pebble(m, (-14, 0, 15.5), 15.5, 15.5, 11, 7, 0, p=3.0)
     m.g[inner & (z >= 13)] = 0
     rng = np.random.default_rng(11)
     lip = (np.abs((x + 14) / 17) ** 3 + np.abs(y / 12.5) ** 3 <= 1) & ~(np.abs((x + 14) / 15.5) ** 3 + np.abs(y / 11) ** 3 <= 1)
@@ -103,7 +91,7 @@ def prospector():
         if rng.random() < 0.02:
             m.g[i, j, min(top, m.sz) - 1] = V.M["copper"]
     # --- cab: white bubble with a wraparound screen -----------------------
-    cab = pebble(m, (19, 0, 11), 15, 12, 12, 12.5, W, p=2.3)
+    cab = O.pebble(m, (19, 0, 11), 15, 12, 12, 12.5, W, p=2.3)
     _, _, z = m._grid()
     xg = m._grid()[0]
     yg = m._grid()[1]
@@ -122,8 +110,8 @@ def prospector():
     # --- twin pod engines on short struts ---------------------------------
     for s in (1, -1):
         yc = 20 * s
-        pebble(m, (-23, yc, 5.5), 13, 12, 3.8, 4.8, W2, p=2.2)
-        pebble(m, (-21, yc, 5.5), 2, 2, 4.0, 5.0, "orange", p=4.0)
+        O.pebble(m, (-23, yc, 5.5), 13, 12, 3.8, 4.8, W2, p=2.2)
+        O.pebble(m, (-21, yc, 5.5), 2, 2, 4.0, 5.0, "orange", p=4.0)
         strut(m, (-24, 12 * s, 6), (-24, 17 * s, 6), 1.8, G)
         strut(m, (-12, 12 * s, 5), (-14, 17 * s, 5.5), 1.4, G)
         m.cylinder((-10.5, yc, 5.5), 1.8, 1, "x", "dark")

@@ -25,6 +25,19 @@ def sym(s, a, b):
 # --------------------------------------------------------------- plating
 
 
+def pebble(m, c, a_fore, a_aft, b, h, mat, p=2.4, **kw):
+    """Rounded pebble / teardrop solid: a superellipsoid centred at c with
+    half-length a_fore ahead of c and a_aft behind it, half-width b and
+    half-height h. Higher p is boxier; 2 is an ellipsoid."""
+    x, y, z = m._grid()
+    dx = x - c[0]
+    a = np.where(dx > 0, a_fore, a_aft)
+    d = np.abs(dx / a) ** p + np.abs((y - c[1]) / b) ** p + np.abs((z - c[2]) / h) ** p
+    m.fill(d <= 1.0, mat, **kw)
+    return d <= 1.0
+
+
+
 def slab(m, x0, x1, y0, y1, z0, z1, mat=Y, trim=Y2, under=I, bevel=True):
     """Chunky armour slab: iron under-layer, bevelled yellow plate."""
     return H.armour(m, x0, x1, y0, y1, z0, z1, mat=mat, trim=trim, bevel=bevel, under=under)
