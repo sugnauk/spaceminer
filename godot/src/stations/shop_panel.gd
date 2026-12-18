@@ -218,12 +218,13 @@ func refresh():
 	var f: int = room.fl
 	var fd: Dictionary = room.FLOORS[f]
 	floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), str(fd.name), str(fd.sub)]
-	suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), str(fd.name).capitalize(), str(fd.sub)])
+	suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), str(fd.name).capitalize(), "Back Room · fixers · no law" if room.get("den") and fd.id == "lobby" else str(fd.sub)])
 	for i in range(zone_lbls.size()):
 		var tag: Array = room.zone_tag(i)
 		var sp: Vector2 = room.to_screen(tag[0], tag[1])
 		var l: Control = zone_lbls[i]
-		l.visible = room.zone_floor(i) == f and scr.has_point(sp)
+		# v0.93: a shuttered shop has no sign
+		l.visible = room.zone_floor(i) == f and scr.has_point(sp) and (not room.has_method("zone_open") or room.zone_open(i))
 		l.position = sp - Vector2(l.size.x * 0.5, l.size.y)
 	var any_lift := false
 	var pulse := 0.75 + 0.25 * sin(room.t * 4.0)

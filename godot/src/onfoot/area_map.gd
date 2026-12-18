@@ -244,7 +244,7 @@ func _exchange_floors(n) -> Array:
 		var rooms: Array = []
 		for z in range(Items.ZONES.size()):
 			var zd: Dictionary = Items.ZONES[z]
-			if str(zd.floor) != str(fd.id):
+			if str(zd.floor) != str(fd.id) or (n != null and n.has_method("zone_open") and not n.zone_open(z)):
 				continue
 			var r0: int = Ex.ROW_N if zd.row == "n" else Ex.ROW_S
 			var sr := Rect2(float(zd.col) * T, o + r0 * T, Ex.SHOP_W * T, Ex.SHOP_D * T)
