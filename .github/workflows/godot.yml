@@ -41,7 +41,7 @@ jobs:
             if echo "$out" | grep -q "SCRIPT ERROR"; then echo "$out"; exit 1; fi
           done
       - name: Run automated test suite
-        run: timeout 600 godot --headless --path godot -- --smoke
+        run: timeout 600 godot --headless --path godot -- --smoke --timings
       - name: Stamp build version
         run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/core/build_info.gd
       - name: Export Windows, Linux and Web

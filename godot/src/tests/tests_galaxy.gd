@@ -15,9 +15,12 @@ func _init(game, harness):
 func ok(c: bool, what: String):
 	t.ok(c, what)
 
+func suites() -> Array:
+	return [test_generation, test_home_unchanged, test_fog_jumps, test_archetype_effects, test_levels,
+		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_benchmark]
+
 func run_all():
-	for s in [test_generation, test_home_unchanged, test_fog_jumps, test_archetype_effects, test_levels,
-			test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_benchmark]:
+	for s in suites():
 		t.fresh()
 		s.call()
 
@@ -468,9 +471,13 @@ func test_benchmark():
 	for i in range(20):
 		g.gsim.strategy(2.0, true)
 	var strat_ms := (Time.get_ticks_usec() - t0) / 1000.0 / 20.0
-	t0 = Time.get_ticks_usec()
-	g.gsim.step_distant(5.0)
-	var dist_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	# a single 5 s aggregate step is one short sample, so take the best of
+	# three: shared CI runners stall now and then and this flaked at 100 ms
+	var dist_ms := 1.0e9
+	for k in range(3):
+		t0 = Time.get_ticks_usec()
+		g.gsim.step_distant(5.0)
+		dist_ms = minf(dist_ms, (Time.get_ticks_usec() - t0) / 1000.0)
 	t0 = Time.get_ticks_usec()
 	for i in range(60):
 		g.gsim.step(1.0 / 60.0)
