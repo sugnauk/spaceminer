@@ -292,6 +292,29 @@ class Base extends Control:
 			box.add_child(Kiosk.caps(g, title, accent().lightened(0.35)))
 		box.add_child(Kiosk.stat_sheet(g, rows))
 
+	## A wrapped line that fills the kiosk's width (narrow on touch).
+	func para(text: String, col: Color) -> Label:
+		var l: Label = g.ui.wrap_lbl(text, 8, col, 120.0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return l
+
+	## A tinted plate (the shop card's frame) holding a few controls.
+	func plate(col: Color, kids: Array) -> PanelContainer:
+		var pc := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(col.r, col.g, col.b, 0.12)
+		sb.border_color = Color(col.r, col.g, col.b, 0.7)
+		sb.border_width_left = 3
+		sb.set_content_margin_all(8)
+		sb.content_margin_left = 12
+		pc.add_theme_stylebox_override("panel", sb)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		for k in kids:
+			v.add_child(k)
+		pc.add_child(v)
+		return pc
+
 	func rebuild():
 		pass
 
@@ -528,29 +551,6 @@ class LawDesk extends Base:
 			_standing()
 		else:
 			_record()
-
-	## A wrapped line that fills the kiosk's width (narrow on touch).
-	func para(text: String, col: Color) -> Label:
-		var l: Label = g.ui.wrap_lbl(text, 8, col, 120.0)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		return l
-
-	## A tinted plate (the shop card's frame) holding a few controls.
-	func plate(col: Color, kids: Array) -> PanelContainer:
-		var pc := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(col.r, col.g, col.b, 0.12)
-		sb.border_color = Color(col.r, col.g, col.b, 0.7)
-		sb.border_width_left = 3
-		sb.set_content_margin_all(8)
-		sb.content_margin_left = 12
-		pc.add_theme_stylebox_override("panel", sb)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 2)
-		for k in kids:
-			v.add_child(k)
-		pc.add_child(v)
-		return pc
 
 	## Crime stat as five pips, lit in the status colour.
 	func pips(n: int, col: Color) -> HBoxContainer:

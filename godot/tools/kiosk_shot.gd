@@ -1,13 +1,14 @@
 extends SceneTree
 ## Dev tool: docks at the home exchange, opens the Security office kiosk with
 ## a sample record (fines in two systems) and saves a screenshot.
-##   godot --path godot -s res://tools/kiosk_shot.gd -- out.png [tab]
+##   godot --path godot -s res://tools/kiosk_shot.gd -- out.png [record|standing|world]
+## world: stand at the office's terminal with no kiosk open.
 
 var game: Node
 var frame := 0
 var out := "/tmp/kiosk.png"
 var tab := ""
-var md
+var md = null
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -47,6 +48,16 @@ func _process(_dt: float) -> bool:
 		var other := (si + 1) % 5
 		g.law.st().fines[str(other)] = {"amount": 450.0, "since": 0.0}
 		g.reputation.st()
+		if tab == "world":
+			# stand in front of the Security office's terminal instead
+			md = true
+			for d in ex.node.displays:
+				if str(d.item.kind) == "lawdesk":
+					if int(d.fl) != int(ex.node.fl):
+						ex.node.enter_floor(int(d.fl))
+					ex.node.player.p = (d.p as Vector2) + Vector2(-30, 34)
+					print("terminal at ", d.p, " floor ", d.fl)
+			return false
 		md = preload("res://src/stations/char_panels.gd").LawDesk.new(g, ex.node)
 		ex.node.open_modal(md)
 		if tab != "" and md.has_method("pick_tab"):
