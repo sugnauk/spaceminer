@@ -334,8 +334,8 @@ func draw_station(v, w: Dictionary):
 # ------------------------------------------------- connectors and transport
 # Ring buildings hang off the hub on open glass transit tubes with trams
 # running in them; outlying field structures (depots, refineries, terminals)
-# are served by cargo ferries. Both run faster and busier while the building
-# they serve is working, so the traffic shows the station's activity.
+# are served by free-flying cargo ferries (draw_ferries). Trams run faster
+# and busier while their building is working; ferries fly only to ones with cargo.
 
 const LINK_SEG := 24.0       # tube segment length (16 voxels)
 const LINK_Z := 6.0          # tube floor height (4 voxels)
@@ -364,6 +364,7 @@ func draw_links(v, w: Dictionary):
 	var style := str(look(int(g.S.current)).link)
 	cable_fx.clear()
 	pipe_fx.clear()
+	var field: Array = []
 	for l in links(w):
 		var a: Vector2 = l[0]
 		var e: Vector2 = l[1]
@@ -371,7 +372,7 @@ func draw_links(v, w: Dictionary):
 		var ang := dir.angle()
 		var L := a.distance_to(e)
 		if l[3]:
-			draw_ferries(v, a, e, l[2], int(l[4]))
+			field.append(l)
 			continue
 		if not g.drawer.visible((a + e) * 0.5, L * 0.5 + 40.0):
 			continue
@@ -400,27 +401,112 @@ func draw_links(v, w: Dictionary):
 			f = smoothstep(0.0, 1.0, f) * 0.9 + 0.05
 			var tp := a + dir * L * f
 			v.put("vx_link_tram", tp, ang if ph < 1.0 else ang + PI, 1.0, Color(0, 0, 0, 1), LINK_Z, tp.y + 0.3)
+	draw_ferries(v, field)
 
-## Cargo ferries fly ore between the hub and an outlying structure.
-func draw_ferries(v, a: Vector2, e: Vector2, working: bool, uid: int):
+## Cargo ferries are free traffic, not shuttles on rails. Each one sits on a
+## berth on the hub rim, lifts off, flies its own curved course to one of the
+## outlying structures (a different one and a different course each trip),
+## sets down on its pad, turns on the spot while it loads, and flies a new
+## curve home to a new berth. Ferries only exist while there is cargo to
+## move: one for each outlying structure that is working or has had a drone
+## or transport drop off ore in the last 45 s, none otherwise.
+## Stateless: every trip comes from g.time and a hash of (ferry, trip), so
+## nothing is saved and the traffic replays the same.
+const FERRY_DOCK := 3.5      # seconds parked at each end
+const FERRY_SPEED := 70.0    # cruise speed, world units per second
+const FERRY_MAX := 8
+const FERRY_PAD_H := 16.0    # height parked on a deck
+const FERRY_CRUISE_H := 30.0 # extra height at mid-flight
+
+func _fh(i: int, k: int, c: int) -> float:
+	return float(hash([i, k, c]) & 0xffff) / 65535.0
+
+## Field structure ferry i visits on trip k (only working ones are passed in).
+func _ferry_dest(field: Array, i: int, k: int) -> Vector2:
+	var l: Array = field[int(_fh(i, k, 1) * field.size()) % field.size()]
+	return (l[1] as Vector2) + Vector2.from_angle(_fh(i, k, 2) * TAU) * 6.0
+
+## Hub berth ferry i leaves from on trip k: on the rim, roughly facing its destination.
+func _ferry_berth(field: Array, i: int, k: int) -> Vector2:
+	var d := _ferry_dest(field, i, k)
+	return Vector2.from_angle(d.angle() + (_fh(i, k, 3) - 0.5) * 1.4) * HUB_R
+
+## One leg as a cubic curve [p0, c1, c2, p3]; the bends are hashed per leg.
+func _ferry_leg(p0: Vector2, p3: Vector2, i: int, k: int, c: int, out_dir: Vector2) -> Array:
+	var L := p0.distance_to(p3)
+	var c1 := p0 + out_dir.rotated((_fh(i, k, c) - 0.5) * 1.2) * L * (0.3 + 0.2 * _fh(i, k, c + 1))
+	var side := (p3 - p0).orthogonal().normalized() * L * (_fh(i, k, c + 2) - 0.5) * 0.9
+	var c2 := p3 + (p0 - p3) * 0.3 + side
+	return [p0, c1, c2, p3]
+
+func _bez(q: Array, u: float) -> Vector2:
+	var w := 1.0 - u
+	return q[0] * w * w * w + q[1] * 3.0 * w * w * u + q[2] * 3.0 * w * u * u + q[3] * u * u * u
+
+func _bez_dir(q: Array, u: float) -> Vector2:
+	var w := 1.0 - u
+	return (q[1] - q[0]) * 3.0 * w * w + (q[2] - q[1]) * 6.0 * w * u + (q[3] - q[2]) * 3.0 * u * u
+
+func draw_ferries(v, field: Array):
 	if not v.has_sprite("vx_link_ferry"):
 		return
-	var t: float = g.time
-	var n := 2 if working else 1
-	var L := a.distance_to(e)
-	var dur := maxf(6.0, L / 70.0)
-	for i in range(n):
-		var ph := fmod(t / dur + uid * 0.29 + i * 0.5, 2.0)
-		var out := ph < 1.0
-		var f := smoothstep(0.0, 1.0, ph if out else 2.0 - ph)
-		var side := (e - a).orthogonal().normalized() * (10.0 if out else -10.0)
-		var p := a.lerp(e, f) + side * sin(f * PI)
+	for fp in ferry_poses(field, g.time):
+		var p: Vector2 = fp[0]
+		var h: float = fp[2]
 		if not g.drawer.visible(p, 30):
 			continue
-		var heading := (e - a).angle() if out else (a - e).angle()
-		var h := 18.0 + 14.0 * sin(f * PI)
-		v.put("vx_link_ferry", p, heading, 1.0, Color(0, 0, 0, 1), h, p.y + h * 0.01)
-		ferry_fx.append([p - Vector2(0, h * layer.view_tan), heading, clampf(sin(f * PI) * 2.0, 0.3, 1.0)])
+		v.put("vx_link_ferry", p, fp[1], 1.0, Color(0, 0, 0, 1), h, p.y + h * 0.01)
+		if fp[3] > 0.0:
+			ferry_fx.append([p - Vector2(0, h * layer.view_tan), fp[1], clampf(fp[3] * 2.0, 0.3, 1.0)])
+
+## Where every ferry is at time t: [pos, heading, height, flight 0..1].
+## field is links() rows for the outlying structures; only those with cargo get ferries.
+func ferry_poses(field: Array, t: float) -> Array:
+	var drops: Dictionary = g.fleet.recent_drop if g.fleet != null else {}
+	field = field.filter(func(l): return l[2] or float(drops.get(l[1], -1e9)) > t - 45.0)
+	var out: Array = []
+	if field.is_empty():
+		return out
+	var far := 0.0
+	for l in field:
+		far = maxf(far, (l[1] as Vector2).length())
+	var n := mini(FERRY_MAX, field.size())
+	var fly := maxf(6.0, far * 1.3 / FERRY_SPEED)
+	var period := 2.0 * (fly + FERRY_DOCK)
+	for i in range(n):
+		var tt: float = t + (float(i) / n + _fh(i, 0, 9) * 0.3) * period
+		var k := int(floor(tt / period))
+		var ph := tt - k * period
+		var berth := _ferry_berth(field, i, k)
+		var dest := _ferry_dest(field, i, k)
+		var home := _ferry_berth(field, i, k + 1)
+		var outq := _ferry_leg(berth, dest, i, k, 10, berth.normalized())
+		var back := _ferry_leg(dest, home, i, k, 20, (home - dest).normalized().rotated((_fh(i, k, 30) - 0.5) * 2.0))
+		var p: Vector2
+		var heading: float
+		var f := 0.0   # 0 parked .. 1 cruising
+		if ph < FERRY_DOCK:
+			# parked on the hub berth, swinging round from the last arrival to face out
+			var pd := _ferry_dest(field, i, k - 1)
+			var prev := _ferry_leg(pd, berth, i, k - 1, 20, (berth - pd).normalized().rotated((_fh(i, k - 1, 30) - 0.5) * 2.0))
+			p = berth
+			heading = lerp_angle(_bez_dir(prev, 1.0).angle(), _bez_dir(outq, 0.0).angle(), smoothstep(0.3, 0.9, ph / FERRY_DOCK))
+		elif ph < FERRY_DOCK + fly:
+			var u := smoothstep(0.0, 1.0, (ph - FERRY_DOCK) / fly)
+			p = _bez(outq, u)
+			heading = _bez_dir(outq, clampf(u, 0.02, 0.98)).angle()
+			f = sin(u * PI)
+		elif ph < 2.0 * FERRY_DOCK + fly:
+			# set down on the structure's pad, turning while it loads
+			p = dest
+			heading = lerp_angle(_bez_dir(outq, 1.0).angle(), _bez_dir(back, 0.0).angle(), smoothstep(0.3, 0.9, (ph - FERRY_DOCK - fly) / FERRY_DOCK))
+		else:
+			var u := smoothstep(0.0, 1.0, (ph - 2.0 * FERRY_DOCK - fly) / fly)
+			p = _bez(back, u)
+			heading = _bez_dir(back, clampf(u, 0.02, 0.98)).angle()
+			f = sin(u * PI)
+		out.append([p, heading, FERRY_PAD_H + FERRY_CRUISE_H * pow(f, 0.6), f])
+	return out
 
 var ferry_fx: Array = []   # [screen pos, heading, thrust] for this frame's plumes
 

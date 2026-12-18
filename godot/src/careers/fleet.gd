@@ -491,9 +491,15 @@ func deliver_home(wi: int, w: Dictionary, u: Dictionary, dt: float, vis: bool) -
 		var n = g.total(u.cargo)
 		u.hauled = float(u.hauled) + n
 		g.industry.receive(wi, u.cargo, u.p, d.p, vis)
+		if d.has("built"):
+			recent_drop[d.p] = g.time   # an outlying drop-off: ferries come for the cargo
 		u.state = "idle"
 		return true
 	return false
+
+## Field drop-off position -> g.time of its last delivery (not saved). The base
+## ferries (art/voxel_world.gd) fly only to structures with cargo to move.
+var recent_drop: Dictionary = {}
 
 ## Find a field transport with room near pos.
 func find_transport(w: Dictionary, pos: Vector2, reach: float, exclude: Dictionary) -> Dictionary:
