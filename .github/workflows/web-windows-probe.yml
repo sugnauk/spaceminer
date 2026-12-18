@@ -27,10 +27,6 @@ jobs:
           mkdir -p godot/build/web
           godot --headless --path godot --export-release Web build/web/index.html
           cp godot/assets/brand/web/*.png godot/build/web/
-          cd tools/wintest/shaderprobe && cp -r ../../../godot/shaders . && rm -f shaders/*.uid
-          godot --headless --path . --editor --import --quit || true
-          mkdir -p build && godot --headless --path . --export-release Web build/index.html
-          mkdir -p ../../../godot/build/web/sp && cp build/* ../../../godot/build/web/sp/
       - uses: actions/upload-artifact@v4
         with: { name: web, path: godot/build/web/ }
   windows:
@@ -41,6 +37,7 @@ jobs:
       matrix:
         include:
           - { channel: msedge, angle: default }
+          - { channel: chrome, angle: d3d11 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -51,11 +48,7 @@ jobs:
           cd tools/wintest && npm init -y >/dev/null && npm i playwright@1 >/dev/null && mkdir -p shots
           (cd ../../web && python -m http.server 8765 >/dev/null 2>&1 &)
           sleep 2
-          (cd ../../web/sp && python -m http.server 8766 >/dev/null 2>&1 &)
-          sleep 1
-          node probe_shaders.mjs planet_hd_bake descent_view planet_hd $(cd ../../godot/shaders && ls *.gdshader | sed "s/.gdshader//" | grep -v -x -e planet_hd_bake -e descent_view -e planet_hd) || true
-          exit 0
-          node run.mjs ${{ matrix.channel }} ${{ matrix.angle }} 300 ${{ matrix.channel }}-${{ matrix.angle }} || true
+          node run.mjs ${{ matrix.channel }} ${{ matrix.angle }} 240 ${{ matrix.channel }}-${{ matrix.angle }} || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

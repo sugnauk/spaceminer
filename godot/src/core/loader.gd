@@ -256,7 +256,6 @@ func warm_shaders():
 				return
 			for c in warm_vp.get_children():
 				c.queue_free()
-			print("warm shader ", fn, " at ", Time.get_ticks_msec())
 			var m := ShaderMaterial.new()
 			m.shader = sh
 			# draw it the ways the game does: a plain rect and a textured rect

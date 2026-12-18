@@ -15,7 +15,7 @@ extends Node
 ## planet changes. Detail beyond the atlas fades in procedurally when the
 ## camera gets close, so the same material works from orbit down to a descent.
 
-const BAKE_SHADER := preload("res://shaders/planet_hd_bake.gdshader")
+const BAKE_INC := "res://shaders/planet_hd_bake.gdshaderinc"
 const SHADER := preload("res://shaders/planet_hd.gdshader")
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
@@ -25,13 +25,14 @@ const FACE_WEB := 640
 ## Gutter texels baked around each face so mip levels don't bleed across seams.
 const GUTTER := 8
 
-## Shader kind per planet type (planet_hd_bake.gdshader).
+## Shader kind per planet type (planet_hd_bake.gdshaderinc).
 const KINDS := {"temperate": 0, "ocean": 0, "volcanic": 1, "frozen": 2, "gas": 3, "toxic": 3,
 	"crystalline": 4, "metallic": 8, "anomalous": 5, "desert": 6, "rogue": 7, "magnetic": 7}
 
 var material := ShaderMaterial.new()
 static var detail: NoiseTexture2D   # shared tiling bump noise for close-ups
 static var grain: NoiseTexture2D    # shared tiling smooth noise for albedo and cloud detail
+static var bake_shaders := {}       # "layer:kind" -> Shader, compiled on first use
 var bake_vp: SubViewport
 var bake_rect: ColorRect
 var key := ""               # what is baked (or baking) now
@@ -40,6 +41,17 @@ var face := FACE
 var textures: Array = []    # [surf, nrm, misc, hmax] ImageTextures once baked
 
 signal baked
+
+## The bake program for one layer and planet kind. Both are compile-time
+## constants, so each program holds only its own terrain: the all-in-one
+## version took minutes to compile on Direct3D (Windows browsers).
+static func bake_shader(layer: int, kind: int) -> Shader:
+	var k := "%d:%d" % [layer, kind]
+	if not bake_shaders.has(k):
+		var sh := Shader.new()
+		sh.code = "shader_type canvas_item;\nrender_mode blend_disabled;\n#define BAKE_LAYER %d\n#define BAKE_KIND %d\n#include \"%s\"\n" % [layer, kind, BAKE_INC]
+		bake_shaders[k] = sh
+	return bake_shaders[k]
 
 ## face_px: texels per cube face edge; 0 picks the default for this platform.
 ## Far-off planets (the backdrop giant) can use less.
@@ -183,27 +195,28 @@ func _bake(d: Dictionary, my_gen: int):
 		bake_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
 		bake_rect = ColorRect.new()
 		bake_rect.material = ShaderMaterial.new()
-		bake_rect.material.shader = BAKE_SHADER
 		bake_vp.add_child(bake_rect)
 		add_child(bake_vp)
 	var cs := face + GUTTER * 2
 	bake_vp.size = Vector2i(cs * 3, cs * 2)
 	bake_rect.size = Vector2(cs, cs)
 	var b: ShaderMaterial = bake_rect.material
-	b.set_shader_parameter("F", float(face))
-	b.set_shader_parameter("G", float(GUTTER))
-	for k in ["kind", "pal", "hi", "cloud_amt", "sea", "seed", "edge_glow", "relief", "cities"]:
-		b.set_shader_parameter(k, d[k])
+	# each layer is its own program, so set the parameters after every switch
+	var use := func(layer: int):
+		b.shader = bake_shader(layer, int(d.kind))
+		b.set_shader_parameter("F", float(face))
+		b.set_shader_parameter("G", float(GUTTER))
+		for k in ["pal", "hi", "cloud_amt", "sea", "seed", "edge_glow", "relief", "cities"]:
+			b.set_shader_parameter(k, d[k])
 	var out: Array = []
 	# 3 layers x 6 faces, one face per frame, so no single frame stalls the
 	# GPU (a long stall can reset the browser's WebGL context)
 	for layer in range(3):
-		b.set_shader_parameter("layer", layer)
+		use.call(layer)
 		for f in range(6):
 			b.set_shader_parameter("face_i", float(f))
 			bake_rect.position = Vector2((f % 3) * cs, (f / 3) * cs)
 			bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-			print("PROBE bake face ", face, " layer ", layer, " f ", f, " at ", Time.get_ticks_msec())
 			await RenderingServer.frame_post_draw
 			if my_gen != gen or not is_inside_tree():
 				return
@@ -220,7 +233,7 @@ func _bake(d: Dictionary, my_gen: int):
 	bake_vp.size = hc
 	bake_rect.position = Vector2.ZERO
 	bake_rect.size = Vector2(hc)
-	b.set_shader_parameter("layer", 3)
+	use.call(3)
 	b.set_shader_parameter("src", out[2])
 	bake_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
