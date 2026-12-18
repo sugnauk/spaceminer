@@ -56,12 +56,16 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
-const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 7.0, "blockade": 6.0}
+const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
-const CONVOY_WAIT := 800.0     # the convoy only moves with you this close
-const CONVOY_SPEED := 0.35     # times a frigate's speed
-const CONVOY_FAR := 1.0        # v0.68: clear of raiders and far from the site, the convoy makes way
+const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
+## v0.86: the mission bot's escorts took over 10 minutes (paid as 7) and
+## stopped dead whenever you turned to chase a raider, so the convoy moves
+## at twice the speed under fire, makes way faster when the coast is clear
+## and keeps going while you fight within 1.4 km.
+const CONVOY_SPEED := 0.7      # times a frigate's speed (0.35 before v0.86)
+const CONVOY_FAR := 1.6        # v0.68: clear of raiders and far from the site, the convoy makes way (1.0 before v0.86)
 const CONVOY_FAR_D := 2000.0
 const CONVOY_CARGO := ["medical supplies", "reactor coolant", "machine parts", "hydroponic food", "hull plating"]
 const CORDON_CLS := [["fighter", "fighter", "corvette"], ["fighter", "corvette", "gunship"], ["corvette", "gunship", "destroyer"],
@@ -485,6 +489,21 @@ func loose_ore(w: Dictionary, t: int) -> int:
 			n += int(c.n)
 	return n
 
+## The nearest drifting chunk of one ore at a planet ({} when none).
+func loose_chunk(wi: int, t: int) -> Dictionary:
+	if not world_ok(wi):
+		return {}
+	var best := {}
+	var bd := INF
+	var from: Vector2 = g.S.player if wi == int(g.S.current) else Vector2.ZERO
+	for c in g.S.worlds[wi].get("ore", []):
+		if int(c.get("type", -1)) == t:
+			var d: float = from.distance_to(c.p)
+			if d < bd:
+				bd = d
+				best = c
+	return best
+
 func world_ok(wi: int) -> bool:
 	return wi >= 0 and wi < g.S.worlds.size()
 
@@ -516,6 +535,37 @@ func group(o: Dictionary) -> Array:
 			out.append(x)
 	return out
 
+## The station exchange(s) at a planet ([] when it has none).
+func exchange_at(wi: int) -> Array:
+	var ex = g.get("exchange")
+	return ex.spots(wi) if ex != null else []
+
+## v0.86: a station exchange takes extraction ore too (it used to count only
+## at your own hub, so a job on another planet meant a round trip home).
+## Fly within HANDIN_R of the exchange (or dock there) with the ore aboard.
+const HANDIN_R := 600.0
+func step_handin(o: Dictionary, wi: int, pos: Vector2):
+	var t := int(o.res)
+	var have := int(g.S.cargo[t]) if t >= 0 and t < g.S.cargo.size() else 0
+	if have <= 0 or int(o.get("rock_id", -1)) < 0:
+		return
+	var near := false
+	var ex = g.get("exchange")
+	for c in exchange_at(wi):
+		if pos.distance_to(c) < float(ex.BODY_R) + HANDIN_R:
+			near = true
+	if not near:
+		return
+	var take := mini(have, int(o.n) - int(o.get("got", 0)))
+	if take <= 0:
+		return
+	g.S.cargo[t] = have - take
+	o.got = int(o.get("got", 0)) + take
+	if int(o.got) >= int(o.n):
+		g.economy.complete(o)
+	elif not g.smoke:
+		g.notify("Handed in %d %s at the exchange: %d/%d" % [take, g.db.res(t).name, int(o.got), int(o.n)], Color("#ffd27a"))
+
 ## Where ore from a mission planet is handed in: the planet itself when you
 ## have a hub or a depot there, else your base.
 func home_world(wi: int) -> int:
@@ -543,16 +593,31 @@ func target(o: Dictionary) -> Dictionary:
 		"extract":
 			var r := prize_rock(o)
 			var nm := str(g.db.res(int(o.res)).name).to_upper()
-			if not r.is_empty():
+			var enough := int(o.get("rock_id", -1)) >= 0 and int(g.S.cargo[int(o.res)]) > 0 \
+					and int(g.S.cargo[int(o.res)]) >= int(o.n) - int(o.get("got", 0))
+			if not r.is_empty() and not enough:
 				return {"planet": wi, "p": r.p, "label": "PRIZE ROCK: " + nm}
 			if int(o.get("rock_id", -1)) >= 0 and int(g.S.cargo[int(o.res)]) <= 0:
-				# handed in what you had and still short: a new prize rock is
-				# charted back at the site once you're there
+				# handed in what you had and still short: pick up what the rock
+				# left drifting, else a new prize rock is charted at the site
+				var chunk := loose_chunk(wi, int(o.res))
+				if not chunk.is_empty():
+					return {"planet": wi, "p": chunk.p, "label": "LOOSE " + nm}
 				return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
+			if int(o.get("rock_id", -1)) >= 0 and int(g.S.cargo[int(o.res)]) < int(o.n) - int(o.get("got", 0)) \
+					and int(g.ship.st.cap) - g.total(g.S.cargo) > 0:
+				# still short and there's room: sweep up what's drifting first,
+				# so one trip home carries it all
+				var more := loose_chunk(wi, int(o.res))
+				if not more.is_empty():
+					return {"planet": wi, "p": more.p, "label": "LOOSE " + nm}
+			if int(o.get("rock_id", -1)) >= 0 and not exchange_at(wi).is_empty() and not g.base.has_hub(wi):
+				# v0.86: the station exchange on the mission planet takes it
+				return {"planet": wi, "p": exchange_at(wi)[0], "label": "HAND IN THE %s AT THE EXCHANGE" % nm}
 			if int(o.get("rock_id", -1)) >= 0:
-				# ore is only taken in at a hub you own (your base or a station
-				# you run): on a planet without one, home is your base, not the
-				# empty middle of this planet's space
+				# ore is taken in at a hub you own (your base or a station you
+				# run) or a station exchange: with neither on this planet, home
+				# is your base, not the empty middle of this planet's space
 				var hw := home_world(wi)
 				return {"planet": hw, "p": g.fleet.dropoff(g.S.worlds[hw], g.S.player if hw == int(g.S.current) else Vector2.ZERO).p, "label": "BRING THE %s HOME" % nm}
 			return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
@@ -814,6 +879,8 @@ func step(wi: int, pos: Vector2, dt: float):
 			"blockade":
 				if int(o.planet) == wi:
 					step_blockade(o, wi, pos)
+		if str(o.kind) == "extract" and g.S.contracts.active.has(o):
+			step_handin(o, wi, pos)
 		if str(o.kind) == "extract" and int(o.planet) == wi and g.S.contracts.active.has(o):
 			step_harass(o, wi, dt)
 	if not drone_marks.is_empty() or harassing(wi):

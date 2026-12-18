@@ -227,7 +227,7 @@ func play(kind: String, tier: int) -> Dictionary:
 					trig = near_d < 400.0
 				elif full or (have >= need) or (rock.is_empty() and have > 0 and g.rocks.nearest(wi, g.S.player, 500.0, Callable(), true).is_empty()):
 					# head home to deliver
-					dir = steer_to(tg.p if str(tg.get("label", "")).begins_with("BRING") else g.fleet.dropoff(g.world(), g.S.player).p, 20.0)
+					dir = steer_to(tg.p if (str(tg.get("label", "")).begins_with("BRING") or str(tg.get("label", "")).begins_with("HAND IN")) else g.fleet.dropoff(g.world(), g.S.player).p, 20.0)
 				else:
 					var loose: Dictionary = g.rocks.nearest(wi, g.S.player, 500.0, Callable(), true)
 					if not loose.is_empty():
@@ -240,7 +240,7 @@ func play(kind: String, tier: int) -> Dictionary:
 							aim = true
 							aim_at = rock.p
 					elif not tg.is_empty():
-						dir = steer_to(tg.p, 40.0)
+						dir = steer_to(tg.p, 10.0 if str(tg.label).begins_with("LOOSE") else 40.0)
 			_:
 				# jumpers, ladder (combat), salvage, prospect
 				if near_d < 700.0:
@@ -313,6 +313,7 @@ func mine(tier: int) -> Dictionary:
 	var wi := int(g.S.current)
 	var cr0 := float(g.S.earned)
 	var ov0 := float(g.S.stats.get("ore_value", 0.0))
+	var mu0 := int(g.S.stats.get("mined", 0))
 	var tt := 0.0
 	var trips := 0
 	var was_full := false
@@ -352,4 +353,4 @@ func mine(tier: int) -> Dictionary:
 			dry_t += DT
 	var earned := float(g.S.earned) - cr0
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "mined", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull, "pay": earned,
-		"notes": "ore value %s (%s/min), hold %d, %s" % [g.fmt(float(g.S.stats.get("ore_value", 0.0)) - ov0), g.fmt((float(g.S.stats.get("ore_value", 0.0)) - ov0) / 8.0), int(g.ship.st.cap), ("dry %ds" % int(dry_t)) if dry_t > 0.0 else "never ran dry"]}
+		"notes": "%d units mined (%.0f/min), ore value %s (%s/min), hold %d, %s" % [int(g.S.stats.get("mined", 0)) - mu0, (int(g.S.stats.get("mined", 0)) - mu0) / 8.0, g.fmt(float(g.S.stats.get("ore_value", 0.0)) - ov0), g.fmt((float(g.S.stats.get("ore_value", 0.0)) - ov0) / 8.0), int(g.ship.st.cap), ("dry %ds" % int(dry_t)) if dry_t > 0.0 else "never ran dry"]}
