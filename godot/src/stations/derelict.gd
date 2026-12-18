@@ -64,6 +64,9 @@ const SPEED := 112.0
 const ROLL_T := 0.32
 const ROLL_CD := 0.9
 const ROLL_SPEED := 300.0
+const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
+const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
+const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
 const GUN_H := 21.0             # muzzle height (wu)
 const SHIELD_DELAY := 3.0
 const SHIELD_RATE := 18.0
@@ -199,7 +202,7 @@ const FLEE_SPEED := 0.62        # times your walking speed: you can always catch
 var allies: Array = []          # hired crew: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
 var exit_p := Vector2.ZERO
 var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
-	"since_hit": 99.0, "roll": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.ZERO, "cool": 0.0, "reload": 0.0, "ammo": 0, "aim": false}
+	"since_hit": 99.0, "roll": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.ZERO, "cool": 0.0, "reload": 0.0, "ammo": 0, "aim": false, "stance": false, "stick_aim": false}
 var aim := Vector2.RIGHT
 var cam := Vector2.ZERO
 var view_rect := Rect2()
@@ -887,23 +890,67 @@ func step_player(dt: float):
 		if ma.length() > 4.0:
 			aim = ma.normalized()
 	player.aim = bot.ads if bot != null else Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
-	var dir: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
+	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
+	# v0.83.1 the station walk (Gait, as in the exchange and hangar): steps
+	# ease in and out over a beat instead of snapping to full speed, and
+	# the eased input keeps running through a roll so you come out of it
+	# still moving.
+	var dir: Vector2 = Gait.ease_move(player, raw, dt)
+	player.stick_aim = stick.length() > 0.2
 	if float(player.roll) > 0.0:
 		player.roll = float(player.roll) - dt
 		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
 	else:
-		player.moving = dir.length() > 0.1
+		player.moving = dir.length() > 0.02
 		if player.moving:
 			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
 			var step: Vector2 = dir * sp * dt
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
-		elif g.controls.device == "pad" and stick.length() <= 0.2 and dir.length() > 0.1:
-			aim = dir.normalized()
-		player.face = aim.angle()
+			# on a pad or touch with the aim stick at rest, you aim where you walk
+			if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2 and raw.length() > 0.1:
+				aim = raw.normalized()
+		player.stance = in_stance()
+		player.face = face_toward(float(player.face), dir, dt)
 		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
 			fire()
 	player.p = p
+
+## v0.83.1 weapon up or down. Out of a fight you walk like you do in a
+## station: you face where you're going and stand at ease. Aiming down
+## sights, shooting, holding the aim stick or a hostile within FIGHT_R who
+## has seen you raises the weapon, and you turn to face your aim.
+func in_stance() -> bool:
+	if player.aim or player.get("stick_aim", false):
+		return true
+	if t - float(player.get("last_shot", -99.0)) < STANCE_T:
+		return true
+	for e in enemies:
+		if not e.dead and str(e.get("state", "")) == "fight" and (e.p as Vector2).distance_squared_to(player.p) < FIGHT_R * FIGHT_R:
+			return true
+	return false
+
+## Ease the body towards your aim (weapon up) or the way you walk (at ease).
+func face_toward(face: float, dir: Vector2, dt: float) -> float:
+	if player.get("stance", true):
+		return Gait.turn(face, aim.angle(), dt, STANCE_TURN)
+	if dir.length() > 0.02:
+		return Gait.turn(face, dir.angle(), dt, 14.0)
+	return face
+
+## The player's pose and body lift, shared by the derelict and planet
+## surfaces: the station gait while walking, aim or idle standing still.
+func player_pose() -> String:
+	if player.moving and float(player.roll) <= 0.0:
+		return Gait.pose(float(player.walk), true)
+	return "aim" if player.get("stance", true) else "idle"
+
+func player_bob(pose: String) -> float:
+	if float(player.roll) > 0.0:
+		return sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+	if pose == "aim" or pose == "idle":
+		return 0.0
+	return Gait.bounce(float(player.walk), true, 0.6 if player.aim else Gait.BOB)
 
 func _unhandled_input(e: InputEvent):
 	if dead or leaving or g == null or g.controls.ui_captures(e):
@@ -2750,7 +2797,7 @@ func draw_statics(v):
 func frame(base: String, e: Dictionary) -> String:
 	if not e.moving:
 		return base + "_aim" if e.state == "fight" else base + "_idle"
-	return Gait.frame(base, float(e.walk), true)
+	return Gait.frame(base, float(e.walk), true, vox)
 
 ## Ship mode: what the floorplan's draw_live wants of its room (no gear on
 ## show: it isn't your ship).
@@ -2843,12 +2890,8 @@ func draw_room(v):
 		if visible_at(a.p, 30.0):
 			v.put("vx_chr_crew", a.p, float(a.face), 1.0, Color(0, 0, 0.45 if a.down else 0.0, 1), deck_z, a.p.y + 0.1)
 	if not dead:
-		var pose := "aim"
-		if player.moving and float(player.roll) <= 0.0:
-			pose = Gait.pose(float(player.walk), true)
-		var lift := deck_z + Gait.bounce(float(player.walk), pose != "aim", 0.6)
-		if float(player.roll) > 0.0:
-			lift = deck_z + sin((1.0 - float(player.roll) / ROLL_T) * PI) * 6.0
+		var pose := player_pose()
+		var lift := deck_z + player_bob(pose)
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
 	# lights
 	var ls := lamps.duplicate()
