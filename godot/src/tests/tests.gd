@@ -1758,12 +1758,16 @@ func test_high_street(room):
 		reached_n += reached.size()
 	ok(reached_n == goals_n, "every shop and lift can be walked to (%d of %d)" % [reached_n, goals_n])
 	var stocked := 0
+	var open_n := 0
 	for i in range(I.ZONES.size()):
+		if not room.zone_open(i):
+			continue      # v0.93: the Back Room is at Gallows Rock only
+		open_n += 1
 		for d in room.displays:
 			if d.zone == i:
 				stocked += 1
 				break
-	ok(stocked == I.ZONES.size(), "every shop has something on display (%d of %d)" % [stocked, I.ZONES.size()])
+	ok(stocked == open_n, "every open shop has something on display (%d of %d)" % [stocked, open_n])
 
 ## Walk the hangar on a coarse grid: from the pilot seat, out of the ship
 ## and to the concourse lift (and from a whole-parked hull's boarding spot).

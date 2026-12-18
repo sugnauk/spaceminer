@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.93.0 (2026-12-18)
+
+- New outlaw port: Gallows Rock, a hollowed rock past the belt in Ember Verge, one jump from Kepler Reach. Dock in its lane like any station.
+- Back Room (illegal) work moved off the main stations: it is posted only at Gallows Rock, on its own contract board. Jobs you've already taken still show everywhere.
+- Gallows Rock's concourse has the Back Room, a bar, food, guns, armour and meds, and no Security office; the other units are shuttered.
+- The Contracts app's Back Room tab tells you where to go and routes you there.
+
 ## v0.92.0 (2026-12-18)
 
 - The Contract Hub, the atrium's contract board and the Back Room are now terminals in the Security office style: Board, Active and Record tabs, jobs grouped by career on coloured stripes, and a job card with the reward and Accept on Enter.

@@ -181,6 +181,36 @@ func station_name(si: int) -> String:
 		"outer": return base + " Freeport"
 	return base + " Station"
 
+# ------------------------------------------------------------ outlaw port
+
+## v0.93 Gallows Rock: the one outlaw port, a hollowed rock past the belt of
+## a lawless system's station planet, where the Back Room's illegal work is
+## posted (main stations have no Back Room any more). The galaxy remap tags
+## its system with `outlaw_port: true`; until then it is Ember Verge, the
+## home cluster's lawless system one jump from Kepler Reach.
+const OUTLAW_NAME := "Gallows Rock"
+const OUTLAW_HOME := 1            # home cluster index of Ember Verge
+
+func outlaw_si() -> int:
+	for si in range(g.db.systems.size()):
+		if bool(g.db.systems[si].get("outlaw_port", false)):
+			return si
+	return OUTLAW_HOME if g.db.systems.size() > OUTLAW_HOME else 0
+
+## The planet whose space holds the outlaw port.
+func outlaw_wi() -> int:
+	return station_planet(outlaw_si())
+
+## Where the outlaw port stands in that planet's space: out past the far
+## side of the belt from the exchange, clear of the rocks.
+func outlaw_pos(wi: int) -> Vector2:
+	var rg: Dictionary = g.rocks.ring(wi)
+	return ((rg.c as Vector2) + Vector2.from_angle(-0.3) * (float(rg.out) + 900.0)).round()
+
+## "Gallows Rock, Ember Verge": for cards and hints.
+func outlaw_where() -> String:
+	return "%s, %s" % [OUTLAW_NAME, str(g.db.systems[outlaw_si()].name)]
+
 # ------------------------------------------------------------------- sites
 
 ## The planet's two orbital sites: [{id, kind, name, p, fac, hostile}].

@@ -66,7 +66,22 @@ func entries() -> Array:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
 	_extras(out)
+	# v0.93: Back Room work is posted only at the outlaw port (Gallows
+	# Rock); jobs you already took stay with you everywhere
+	if not at_den():
+		out = out.filter(func(e): return e.active or str(e.cat) != "backroom")
 	return out
+
+## Docked at Gallows Rock, the outlaw port (exchange_dock.gd at_den)?
+func at_den() -> bool:
+	var ex = g.get("exchange")
+	return ex != null and ex.has_method("at_den") and ex.at_den()
+
+## "Back Room work is posted at Gallows Rock, Ember Verge."
+func den_hint() -> String:
+	if g.get("universe") == null:
+		return ""
+	return "Back Room work is posted only at %s, an outlaw port in the Outer Rim. Dock there to see it; jobs you've taken stay here." % g.universe.outlaw_where()
 
 ## A board title from a contract's one-line description: first letter up,
 ## the rest as written (String.capitalize() title-cased every word, split
@@ -421,7 +436,12 @@ func build(body: VBoxContainer, page: String):
 	if page == "c_backroom" and gr != null and gr.hidden_lock() != "":
 		body.add_child(ui.wrap_lbl(str(gr.hidden_lock()) + ". Back Room jobs show here once it deals with you.", 8, Style.BAD, 600))
 		return
+	if page == "c_backroom" and not at_den():
+		head = den_hint()
 	body.add_child(ui.wrap_lbl(head, 8, Style.DIM, 600))
+	if page == "c_backroom" and not at_den() and g.get("universe") != null:
+		var dwi: int = g.universe.outlaw_wi()
+		body.add_child(ui.btn("Route to " + str(g.universe.OUTLAW_NAME), func(): _route(dwi, g.exchange.den_centre(dwi) if dwi == int(g.S.current) else null), false, "Set a course for the outlaw port", 8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	body.add_child(row)

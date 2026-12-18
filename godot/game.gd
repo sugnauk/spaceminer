@@ -581,6 +581,13 @@ func _ready():
 			S.unlocked = maxi(int(S.unlocked), pi + 1)
 			S.open_systems[str(db.system_of(pi))] = true
 			travel(pi)
+		if args[i] == "--den":
+			# dev: at Gallows Rock's lane beacon, the outlaw port, for renders
+			var dwi: int = universe.outlaw_wi()
+			S.open_systems[str(db.system_of(dwi))] = true
+			travel(dwi)
+			S.player = exchange.den_port(dwi).entry + Vector2(250, 120)
+			camera.position = S.player
 		if args[i] == "--settle":
 			# dev: a grown station ring on the current planet, for renders
 			var sw: Dictionary = world()

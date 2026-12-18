@@ -89,6 +89,11 @@ const ZONE_SLOT := 48           # sector livery slots: 48 + sector index
 const HALL_SLOT := 56           # hall livery
 const SKIN_SLOTS := [54, 55]   # crowd skin tones (free livery slots; 62, 63 are crowd hair)
 const LAMP_COL := Color(1.0, 0.78, 0.5)
+## v0.93: the shops open at Gallows Rock, the outlaw port. The rest stand
+## shuttered behind cargo. Lawful stations have no Back Room ("hidden").
+const DEN_ZONES := ["hidden", "bar", "noodles", "rations", "guns", "armour", "pharmacy", "ordnance", "haulers", "cafe"]
+const DEN_HALL := Color("#7a3a26")
+const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
 var g
 var opts := {}
@@ -130,6 +135,7 @@ var fade := 0.0                 # black veil after a lift ride (panel draws it)
 var arrived_t := -10.0          # when you last arrived on a floor
 var leaving := false
 var white := false           # bright Concord showroom variant
+var den := false             # v0.93 Gallows Rock, the outlaw port (DEN_ZONES only)
 var rng := RandomNumberGenerator.new()
 var buddy                       # your companion bot on foot (companion_follow.gd)
 var bf := 0                     # the floor being built
@@ -143,6 +149,7 @@ func setup(game, o := {}):
 	rng.seed = 4242 + int(o.get("wi", 0))
 	var args := OS.get_cmdline_user_args()
 	white = str(o.get("style", "")) == "white" or args.has("--ex-white")
+	den = str(o.get("style", "")) == "den" or args.has("--ex-den")
 	var va := args.find("--ex-view")
 	if va >= 0 and va + 2 < args.size():
 		VIEW_DEG = float(args[va + 1])
@@ -159,11 +166,11 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("sun_power", 0.8 if not white else 0.95)
 	vox.material.set_shader_parameter("bands", 14.0)
 	vox.material.set_shader_parameter("grain", 0.03 if white else 0.12)
-	vox.material.set_shader_parameter("amb_col", Color(0.74, 0.76, 0.78) if white else Color(0.36, 0.31, 0.27))
+	vox.material.set_shader_parameter("amb_col", Color(0.74, 0.76, 0.78) if white else (Color(0.4, 0.24, 0.2) if den else Color(0.36, 0.31, 0.27)))
 	for i in range(Items.SECTORS.size()):
 		vox.set_tint(ZONE_SLOT + i, Items.SECTORS[i].livery)
 	var cu: Dictionary = items.culture()
-	vox.set_tint(HALL_SLOT, Color(str(cu.get("hall", "#c9a24a"))))
+	vox.set_tint(HALL_SLOT, DEN_HALL if den else Color(str(cu.get("hall", "#c9a24a"))))
 	var skins: Array = ["#e8c4a0", "#8a5a38"]
 	for i in range(SKIN_SLOTS.size()):
 		vox.set_tint(SKIN_SLOTS[i], Color(skins[i]))
@@ -380,7 +387,10 @@ func build():
 	for f in range(FLOORS.size()):
 		build_floor(f)
 	for z in range(Items.ZONES.size()):
-		build_shop(z)
+		if zone_open(z):
+			build_shop(z)
+		else:
+			build_shutter(z)
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
@@ -597,8 +607,8 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 		"board":
 			var bp2 := at(f, cx, mid - 0.3)
 			add_prop("vx_int_mission_board", bp2, ZONE_SLOT + 5, 0.0, Vector2(64, 10))
-			var cz := Items.zone_index("contracts")
-			add_display(bp2 + Vector2(0, 1.0 * T), {"kind": "missions", "key": "legal"}, cz, "none", 0.0, 0.0, false, Vector2.ZERO)
+			var cz := Items.zone_index("hidden" if den else "contracts")
+			add_display(bp2 + Vector2(0, 1.0 * T), {"kind": "missions", "key": "illegal" if den else "legal"}, cz, "none", 0.0, 0.0, false, Vector2.ZERO)
 			lamp(bp2 + Vector2(0, T))
 			for sx in [-1.6, 1.6]:
 				add_spot("watch", bp2 + Vector2(sx * T, 1.4 * T), -PI * 0.5, lane_bot)
@@ -776,6 +786,23 @@ func _dress_garden(r: Rect2, north: bool):
 	add_prop("vx_decor_bloom", Vector2(r.end.x - 0.5 * T, back + dir * 2.0 * T), 0, 0.0, Vector2(12, 12))
 	add_prop("vx_decor_bamboo", Vector2(r.position.x + 0.4 * T, back + dir * 2.4 * T), 0, 0.0, Vector2(14, 10))
 	lamp(Vector2(r.end.x - 1.4 * T, back + T))
+
+## Is this shop open here? Gallows Rock opens only DEN_ZONES; lawful
+## stations have every shop but the Back Room.
+func zone_open(z: int) -> bool:
+	var id := str(Items.ZONES[z].id)
+	return DEN_ZONES.has(id) if den else id != "hidden"
+
+## A closed shop: a low front with its unit piled with cargo, walled off.
+func build_shutter(z: int):
+	var zd: Dictionary = Items.ZONES[z]
+	bf = zone_floor(z)
+	var r := shop_rect(z)
+	var north: bool = zd.row == "n"
+	var front := shop_front(z)
+	add_prop("vx_int_shopfront_low", front, HALL_SLOT, 0.0 if north else PI, Vector2.ZERO, DECK_Z if north else 0.0, front.y + (0.5 if north else -0.5))
+	solids.append(Rect2(r.position.x, front.y - 5.0, r.size.x, 10.0))
+	Clutter.pile(_clut_add, "cargo", r.get_center(), 3, Vector2.RIGHT, 26.0)
 
 func build_shop(z: int):
 	var zd: Dictionary = Items.ZONES[z]
@@ -1266,7 +1293,7 @@ func draw_statics_chunk(v, f: int, r: Rect2):
 	var ls: Array = lamps[f].duplicate()
 	ls.sort_custom(func(a, b): return absf(a.x - c.x) + absf(a.y - c.y) * 0.5 < absf(b.x - c.x) + absf(b.y - c.y) * 0.5)
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, Color(0.9, 0.97, 1.0) if white else LAMP_COL, 0.35 if white else 1.0)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, Color(0.9, 0.97, 1.0) if white else (DEN_LAMP if den else LAMP_COL), 0.35 if white else 1.0)
 
 ## Warm pools of light on the floor under the lamps (additive), so the
 ## halls read amber on every renderer.
@@ -1363,7 +1390,7 @@ func draw_room(v):
 	var ls: Array = lamps[fl].duplicate()
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, Color(0.9, 0.97, 1.0) if white else LAMP_COL, 0.4 if white else 1.0)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, Color(0.9, 0.97, 1.0) if white else (DEN_LAMP if den else LAMP_COL), 0.4 if white else 1.0)
 	var pulse := 0.8 + 0.4 * sin(t0 * 3.0)
 	var nl := 0
 	for l in lifts:

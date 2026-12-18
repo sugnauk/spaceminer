@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_contract_board]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_contract_board, test_outlaw_port]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1089,3 +1089,41 @@ func test_contract_board():
 	ok(bt.frame.position.x > vs.x * 0.2 and bt.find_children("*", "Button", true, false).all(func(x): return x.custom_minimum_size.y == 0.0 or x.custom_minimum_size.y >= 32.0), "on touch it is the right-hand kiosk with finger-sized bars")
 	bt.free()
 	g.set_touch(was_touch)
+
+## v0.93 Gallows Rock: the outlaw port in Ember Verge (until the galaxy remap
+## tags a system with outlaw_port). Back Room work is posted only there; the
+## lawful stations lose their Back Room.
+func test_outlaw_port():
+	var u = g.universe
+	var ex = g.exchange
+	ok(u.outlaw_si() == u.OUTLAW_HOME and not u.lawful(u.outlaw_si()), "Gallows Rock is in Ember Verge, a lawless system")
+	g.db.systems[3]["outlaw_port"] = true
+	ok(u.outlaw_si() == 3, "a system tagged outlaw_port takes it (the galaxy remap)")
+	g.db.systems[3].erase("outlaw_port")
+	var wi: int = u.outlaw_wi()
+	g.S.current = 0
+	ok(ex.den_port(0).is_empty() and not ex.ports(0).any(func(p): return str(p.kind) == "den"), "no outlaw port at Kepler Reach")
+	g.ground.st().done = 5      # the fixer deals with you
+	var ca = g.contracts_app
+	ok(not ca.entries().any(func(e): return str(e.cat) == "backroom" and not e.active), "no Back Room offers away from Gallows Rock")
+	g.S.current = wi
+	var dp: Dictionary = ex.den_port(wi)
+	ok(not dp.is_empty() and ex.ports(wi).any(func(p): return str(p.kind) == "den"), "Gallows Rock is a port in Ember Verge's space")
+	ok(ex.bodies(wi).any(func(b): return (b[0] as Vector2).distance_to(dp.c) < 1.0), "and a solid body ships fly round")
+	g.S.player = dp.entry
+	ok(str(ex.port_here().get("kind", "")) == "den", "at its lane beacon you can dock there")
+	ok(ex.dock(dp) and ex.in_hangar() and ex.at_den(), "docking lands you in its hangar")
+	ok(ex.to_concourse() and ex.at_den(), "and the lift goes up to its concourse")
+	var room = ex.node
+	var I = room.Items
+	ok(room.den and room.zone_open(I.zone_index("hidden")) and not room.zone_open(I.zone_index("law")) and not room.zone_open(I.zone_index("yard")),
+		"the den has a Back Room, no Security office and no showroom")
+	ok(room.displays.any(func(d): return str(d.item.kind) == "missions" and str(d.item.key) == "illegal"), "its contract board is the Back Room's")
+	ok(not room.displays.any(func(d): return str(d.item.kind) == "missions" and str(d.item.key) == "legal"), "and there is no legal contract board")
+	ok(ca.entries().any(func(e): return str(e.cat) == "backroom" and not e.active), "Back Room jobs are posted here")
+	ex.undock()
+	if ex.in_hangar():
+		ex.node.start_launch()
+		ex.launch_done()
+	ok(not ex.inside(), "you can leave again")
+	g.S.current = 0
