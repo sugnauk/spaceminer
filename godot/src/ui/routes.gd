@@ -19,7 +19,8 @@ extends RefCounted
 ## [[page id, tab label], ...]]. The first page is the app's front page.
 const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["goals", "Goals"], ["log", "Log"]]],
-	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_cargo", "Cargo"],
+	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_mining", "Mining"],
+		["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Blueprints"],
@@ -58,7 +59,7 @@ const FEATURES := {
 	# Contracts
 	"contracts": "c_all", "missions": "c_all", "jobs": "c_combat", "combat_ladder": "c_combat", "mission_board": "c_all",
 	"active_contracts": "c_active", "merc_board": "c_combat", "bounties": "c_combat",
-	"cargo_contracts": "c_cargo", "mining_contracts": "c_cargo", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
+	"cargo_contracts": "c_cargo", "mining_contracts": "c_mining", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
 	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
 	# Standing
 	"factions": "factions", "reputation": "factions", "diplomacy": "factions",

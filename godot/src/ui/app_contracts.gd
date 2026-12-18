@@ -16,12 +16,14 @@ const Kit := preload("res://src/ui/ui_kit.gd")
 const Tiers := preload("res://src/careers/tiers.gd")
 
 const MAX_PINS := 3
-## Filter tab -> category ("" = every category).
-const FILTERS := {"c_all": "", "c_active": "", "c_combat": "combat", "c_cargo": "cargo", "c_onfoot": "onfoot",
-	"c_salvage": "salvage", "c_backroom": "backroom"}
+## Career tab -> the categories it shows ([] = every category). v0.89:
+## one tab per career; mining got its own (it used to sit under Cargo).
+const FILTERS := {"c_all": [], "c_active": [], "c_combat": ["combat"], "c_mining": ["mining"], "c_cargo": ["cargo"],
+	"c_onfoot": ["onfoot", "crew"], "c_salvage": ["salvage"], "c_backroom": ["backroom"]}
 ## Category -> [chip text, colour, icon].
 const CATS := {
-	"combat": ["COMBAT", Color("#ff5a3c"), "combat"], "cargo": ["CARGO", Color("#56d8ff"), "inventory"],
+	"combat": ["COMBAT", Color("#ff5a3c"), "combat"], "mining": ["MINING", Color("#d49cff"), "ore"],
+	"cargo": ["CARGO", Color("#56d8ff"), "inventory"],
 	"onfoot": ["ON FOOT", Color("#f39a2b"), "onfoot"], "salvage": ["SALVAGE", Color("#8fe07a"), "salvage"],
 	"backroom": ["BACK ROOM", Color("#ffcf4a"), "backroom"],
 	"crew": ["CREW", Color("#6fb4ff"), "onfoot"],
@@ -30,6 +32,7 @@ const CATS := {
 var g
 var store_key := "contracts_ui"
 var sel := ""                  # selected entry key
+var show_locked := false       # locked jobs unfolded under the list
 
 func _init(game):
 	g = game
@@ -82,9 +85,14 @@ func _space_cat(o: Dictionary) -> String:
 	match g.jobs.category(o):
 		"combat", "jumpers", "escort":
 			return "combat"
-		"field":
-			return "salvage"
-	return "cargo"
+		"ore", "extract":
+			return "mining"
+	match str(o.get("kind", "")):
+		"prospect":
+			return "mining"
+		"haul":
+			return "cargo"
+	return "salvage"
 
 func _space(out: Array):
 	if g.get("jobs") == null or not g.S.has("contracts"):
@@ -108,6 +116,9 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
+		if int(oo.get("planet", -1)) >= 0:
+			var pl: String = g.jobs.place(int(oo.planet))
+			e.where = ("Around " + str(g.db.planets[int(oo.planet)].name) + ", where you are") if pl == "here" else pl
 		e.log = g.jobs.log_key(oo)
 		e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
 		if str(oo.kind) == "combat":
@@ -166,6 +177,7 @@ func _cargo(out: Array):
 		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), m.goods_name(str(jj.res)), g.universe.station_name(int(jj.to))],
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
+		e.where = "Deliver to " + g.universe.station_name(int(jj.to))
 		e.log = "cargo:" + (str(jj.twist) if str(jj.get("twist", "")) != "" else "plain")
 		e.tier = m.tier_of(jj)
 		e.route = func(): _route_system(int(jj.to))
@@ -181,6 +193,7 @@ func _cargo(out: Array):
 		e.desc = "Cargo contract posted at %s.%s" % [g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
 		e.log = "cargo:" + (str(oo.twist) if str(oo.twist) != "" else "plain")
 		e.tier = m.tier_of(oo)
+		e.where = "Deliver to " + g.universe.station_name(int(oo.to))
 		if m.lock_text(oo) != "":
 			e.lock = m.lock_text(oo)
 		elif str(oo.twist) == "smuggle" and m.smuggle_room() < int(oo.n):
@@ -198,16 +211,18 @@ func _plots(out: Array):
 	var wi := int(g.S.current)
 	for j in pp.st().jobs:
 		var jj: Dictionary = j
-		var e := _e("plot:%d" % int(jj.id), "cargo", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
+		var e := _e("plot:%d" % int(jj.id), "mining", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
 			"%s  ·  %d/%d mined" % [str(g.db.planets[int(jj.wi)].name), int(jj.get("got", 0)), int(jj.n)], true)
 		e.desc = "Mining contract: your drones and your ship may work this plot until it's done."
+		e.where = "Plot %d on %s" % [int(jj.k) + 1, str(g.db.planets[int(jj.wi)].name)]
 		e.tier = pp.tier_of(jj)
 		out.append(e)
 	for o in pp.offers(wi):
 		var oo: Dictionary = o
-		var e := _e("plot:o%d" % int(oo.id), "cargo", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
+		var e := _e("plot:o%d" % int(oo.id), "mining", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
 		e.desc = "Mining contract: comes with the rights to the plot." + ("  Claim raiders come for it once you start cutting." if pp.tier_of(oo) > 0 else "")
 		e.tier = pp.tier_of(oo)
+		e.where = "Plot %d on %s" % [int(oo.k) + 1, str(g.db.planets[wi].name)]
 		if pp.lock_text(oo) != "":
 			e.lock = pp.lock_text(oo)
 		else:
@@ -299,12 +314,12 @@ func active_count() -> int:
 
 ## The entries a filter tab shows.
 func filtered(page: String) -> Array:
-	var cat: String = FILTERS.get(page, "")
+	var cats: Array = FILTERS.get(page, [])
 	var out: Array = []
 	for e in entries():
 		if page == "c_active" and not e.active:
 			continue
-		if cat != "" and e.cat != cat:
+		if not cats.is_empty() and not cats.has(e.cat):
 			continue
 		out.append(e)
 	# active first, then what you can take, then locked
@@ -313,6 +328,10 @@ func filtered(page: String) -> Array:
 		var rb: int = 0 if b.active else (1 if b.accept is Callable else 2)
 		return ra < rb)
 	return out
+
+## A job on offer that you can't take yet (ship, standing, slots, room).
+static func is_locked(e: Dictionary) -> bool:
+	return not e.active and not (e.accept is Callable) and str(e.lock) != ""
 
 # ------------------------------------------------------------- pins
 
@@ -409,18 +428,34 @@ func build(body: VBoxContainer, page: String):
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 4)
 	row.add_child(left)
+	# v0.89: jobs you can't take yet fold away under the list, so the board
+	# leads with work you can do now
+	var open: Array = list.filter(func(e): return not is_locked(e))
+	var locked: Array = list.filter(func(e): return is_locked(e))
+	var shown: Array = open + (locked if show_locked else [])
 	var keys: Array = []
-	for e in list:
+	for e in shown:
 		keys.append(e.key)
 	if sel == "" or not keys.has(sel):
 		sel = str(keys[0]) if not keys.is_empty() else ""
-	if list.is_empty():
-		left.add_child(ui.lbl("Nothing here right now. New work is posted every few minutes.", 8, Style.DIM))
+	if open.is_empty():
+		left.add_child(ui.lbl("Nothing you can take here right now. New work is posted every few minutes.", 8, Style.DIM))
 	var pick: Dictionary = {}
-	for e in list:
+	for e in open:
 		left.add_child(_row(e))
 		if e.key == sel:
 			pick = e
+	if not locked.is_empty():
+		var fb: Button = ui.btn(("Hide the %d locked job%s" if show_locked else "Show %d locked job%s (need a better ship, more standing or a free slot)") % [locked.size(), "" if locked.size() == 1 else "s"], func():
+			show_locked = not show_locked
+			ui.refresh(), false, "Jobs you can't take yet", 8)
+		fb.set_meta("locked_fold", locked.size())
+		left.add_child(fb)
+	if show_locked:
+		for e in locked:
+			left.add_child(_row(e))
+			if e.key == sel:
+				pick = e
 	var w: float = ui.content_size().x
 	var detail := PanelContainer.new()
 	detail.add_theme_stylebox_override("panel", Kit.sheet(false, Color(0, 0, 0, 0), 12.0))
@@ -522,7 +557,8 @@ func _row(e: Dictionary) -> Button:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(t)
-	var st_l: Label = ui.lbl("ACTIVE" if e.active else ("PINNED" if pinned(e.key) else ""), 8, Style.GOOD if e.active else Style.CYAN)
+	var st_l: Label = ui.lbl("ACTIVE" if e.active else ("LOCKED" if is_locked(e) else ("PINNED" if pinned(e.key) else "")),
+		8, Style.GOOD if e.active else (Style.DIM if is_locked(e) else Style.CYAN))
 	st_l.add_theme_font_override("font", ui.ui_caps)
 	st_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
