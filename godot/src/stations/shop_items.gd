@@ -615,7 +615,7 @@ func info(item: Dictionary) -> Dictionary:
 			var lw = g.get("law")
 			d.name = "Security terminal"
 			d.verb = "Use"
-			d.model = "vx_holo_range"
+			d.model = ""        # v0.91.2: the booking kiosk prop is the terminal (exchange.gd)
 			d.scale = -12.0
 			if lw != null and not lw.desk_here():
 				d.desc = "An empty desk: Outer Rim freeports keep no records. Fines can only be paid in lawful space."
