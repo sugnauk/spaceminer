@@ -2,6 +2,16 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.85.0 (2026-12-18)
+
+- Station shops only show what they can sell you: Concord Yards no longer displays hulls it won't sell, drones that need a shipyard and locked liveries stay off the shelves.
+- Station yards now sell ship insurance for the ships you own, and Core yards with no fighters point you to the capital city's showroom.
+- City and outpost shops now feel like the station shops: display stands outside every shop with featured stock you can walk up to and buy.
+- Shop counters on the ground list items with pictures, a kind tag and the price, over the same item card as the station.
+- New item card everywhere: what kind of thing it is, a price strip with what you'll have left (or how much you're short), and green status for things you own.
+- Price tags float over the displays near you, on stations and planets.
+- Gun ranges on shop cards are now in metres, matching the description.
+
 ## v0.84.3 (2026-12-18)
 
 - Combat ladder jobs and claim-jumper bounties now finish when the last raider is disabled. Before, a disabled raider (which your guns won't target) kept the job open until you found it and flew over it.
