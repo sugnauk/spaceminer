@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.88.1 (2026-12-18)
+
+- Rounder big ships: the Packhorse and Leviathan carry rounded cargo pods under arched hoops instead of square containers, and the Scrapjaw, Bastion and Worldbreaker have rounded hulls and engine blocks.
+- WarTech's Paragon, Halberd, Harrow and Lancer have softer, rolled plate edges.
+
 ## v0.88.0 (2026-12-18)
 
 - New starter ship, the Skiff: a small Optimus ore runabout with a laser, a gun and a pocket-sized ore skip. New games start in it.
