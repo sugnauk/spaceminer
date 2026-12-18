@@ -103,14 +103,14 @@ func _init(game, r):
 		sign.add_child(l)
 		add_child(sign)
 		zone_lbls.append(sign)
-	# lift signs: where each lift goes (cyan for the hangar, amber between floors)
+	# lift signs: one lift a floor, to every floor (and the hangar from the concourse)
 	for l in room.lifts:
-		var hangar: bool = int(l.to) == -1
-		var col: Color = Style.NEON if hangar else Color("#ffb347")
+		var hangar: bool = -1 in l.get("dests", [l.to])
+		var col: Color = Style.NEON
 		var ls := PanelContainer.new()
 		ls.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8) if hangar else Color(0.12, 0.07, 0.02, 0.8), Color(0.01, 0.05, 0.08, 0.9), col, col, 10, 8.0, 3))
 		ls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ll: Label = UI.lbl(("▼ LIFT TO HANGAR" if hangar else ("▲ " if int(l.to) > int(l.fl) else "▼ ") + str(l.label)), 8, col.lightened(0.5))
+		var ll: Label = UI.lbl("▲▼ LIFT · HANGAR + ALL FLOORS" if hangar else "▲▼ LIFT · ALL FLOORS", 8, col.lightened(0.5))
 		ll.add_theme_font_override("font", UI.ui_caps)
 		glow(ll, col, 6)
 		ls.add_child(ll)
@@ -233,7 +233,7 @@ func refresh():
 		var sp2: Vector2 = room.to_screen(lp, room.floor_z(lp) + 64.0)
 		var l2: Control = lift_lbls[i]
 		l2.visible = int(lf.fl) == f and scr.has_point(sp2)
-		l2.modulate.a = pulse if int(lf.to) == -1 else 0.9
+		l2.modulate.a = pulse if -1 in lf.get("dests", [lf.to]) else 0.9
 		any_lift = any_lift or (l2.visible and Rect2(Vector2.ZERO, vs).has_point(sp2))
 		l2.position = sp2 - Vector2(l2.size.x * 0.5, l2.size.y)
 	for i in range(way_lbls.size()):
@@ -358,7 +358,10 @@ func build_door_card(n):
 	var to := int(n.get("to", -1)) if n is Dictionary else -1
 	var title := "LIFT TO HANGAR"
 	var what := "Return to your ship"
-	if to == -2:
+	if to == room.LIFT_ANY:
+		title = "LIFT"
+		what = "Hangar and every floor" if room.fl == 0 else "Every floor of the exchange"
+	elif to == -2:
 		title = "SHIP SALES HALL"
 		what = "Walk in and browse every hull"
 	elif to >= 0:

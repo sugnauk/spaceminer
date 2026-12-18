@@ -2675,7 +2675,7 @@ func test_station_floors():
 		for k in range(room.FLOORS.size()):
 			if k != f and room.lift_to(f, k).is_empty():
 				linked = false
-	ok(linked, "every floor has a lift to every other floor")
+	ok(linked and room.lifts.size() == room.FLOORS.size(), "one lift on every floor goes to every other floor")
 	ok(not room.lift_to(0, -1).is_empty() and room.lift_to(1, -1).is_empty(), "only the concourse has the hangar lift")
 	# shops sit inside their floor, on the floor the brief puts them
 	var inside := true
@@ -2725,9 +2725,18 @@ func test_station_floors():
 	ok(room.ride(3) and room.fl == 3 and room.baked_floor == 3, "the new floor is baked when you arrive")
 	room.player.p = room.lift_front(room.lift_to(3, 0)) + Vector2(0, -0.2 * room.T)
 	room.update_near()
-	ok(room.near is Dictionary and str(room.near.get("kind", "")) == "lift" and int(room.near.to) == 0, "stand at a lift to use it")
+	ok(room.near is Dictionary and str(room.near.get("kind", "")) == "lift" and int(room.near.to) == room.LIFT_ANY, "stand at a lift to use it")
 	room.interact()
-	ok(room.fl == 0, "and it rides back to the concourse")
+	var pick = room.modal
+	ok(pick != null and pick.has_method("pick"), "the lift asks which floor")
+	var labels: Array = []
+	for d in room.lift_dests():
+		labels.append(str(d.label) + ("*" if d.here else ""))
+	ok(labels.size() == room.FLOORS.size() and str(labels[3]).ends_with("*") and not labels.any(func(s): return s.begins_with("HANGAR")), "every floor is on the list, this one marked (%s)" % ", ".join(labels))
+	if pick != null:
+		pick.pick(0)
+	ok(room.fl == 0 and room.modal == null, "and it rides back to the concourse")
+	ok(room.lift_dests()[0].to == -1, "from the concourse the lift also goes down to the hangar")
 	room.player.p = room.gate_point()
 	room.update_near()
 	ok(not (room.near is Dictionary and int(room.near.get("to", 0)) == -2), "no sales hall doors on a station: ships are sold in capital cities")
@@ -6498,7 +6507,10 @@ func test_touch_foot_v28():
 	ok(room.fl == fl0 and float(g.S.credits) == cr, "a thumb on the stick doesn't also click the lift")
 	# USE is the E key
 	ok(room.near is Dictionary and _tap_button(foot, "use"), "USE shows at a lift")
-	ok(room.fl != fl0, "tapping USE rides the lift")
+	ok(room.modal != null and room.modal.has_method("pick"), "tapping USE opens the lift's floor list")
+	if room.modal != null:
+		room.modal.pick(1)
+	ok(room.fl != fl0, "and a floor rides the lift")
 	# the bar opens the Wristlink; the layout gets out of the way
 	var jobs: Array = []
 	for b in foot.bar():

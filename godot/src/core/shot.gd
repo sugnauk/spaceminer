@@ -61,6 +61,13 @@ func _ready():
 			if sc2 != null and sc2.get("stands") != null and not sc2.stands.is_empty():
 				sc2.player.p = sc2.stands[int(args[i + 1]) % sc2.stands.size()].p + Vector2(0, 16)
 			await get_tree().create_timer(1.0).timeout
+		if args[i] == "--shot-lift":
+			# dev: open the exchange lift's floor picker (v0.87)
+			var ex = g.get("exchange")
+			var rm = ex.get("node") if ex != null else null
+			if rm != null and rm.has_method("open_lift"):
+				rm.open_lift()
+			await get_tree().create_timer(1.0).timeout
 		if args[i] == "--shot-shop":
 			# dev: open a shop counter (city_shop.gd) on the surface you're on
 			var sc = g.scenes.mode_node if g.get("scenes") != null else null

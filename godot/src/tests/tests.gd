@@ -1725,7 +1725,7 @@ func test_high_street(room):
 		if z.row == "n":
 			ups += 1
 	ok(ups >= 8 and I.ZONES.size() - ups >= 8, "shops on the mezzanines and in the atriums (%d up, %d down)" % [ups, I.ZONES.size() - ups])
-	ok(room.FLOORS.size() >= 4 and room.lifts.size() >= room.FLOORS.size() * (room.FLOORS.size() - 1), "lifts join every floor (%d lifts)" % room.lifts.size())
+	ok(room.FLOORS.size() >= 4 and room.lifts.size() == room.FLOORS.size() and room.lifts.all(func(l): return l.dests.size() >= room.FLOORS.size() - 1), "one lift a floor, to every other floor (%d lifts)" % room.lifts.size())
 	var goals_n := 0
 	var reached_n := 0
 	for f in range(room.FLOORS.size()):
