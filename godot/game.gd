@@ -149,6 +149,7 @@ var guided                  # guided start for new games (src/progression/guided
 var galaxy                  # procedural galaxy: fog, jump routes, ownership
 var routes                  # jump route records: class, fuel, toll, status, known (src/galaxy/routes.gd)
 var regions                 # environmental regions: modifier set per system, planet or map point (src/galaxy/regions.gd)
+var rfx                     # region effects in flight: warning, then speed, fuel, scan, wear, shear (src/flight/region_fx.gd)
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
 var scenes                  # view switching and jump transitions
@@ -288,6 +289,7 @@ func _ready():
 	galaxy = Galaxy.new(self)
 	routes = preload("res://src/galaxy/routes.gd").new(self)
 	regions = preload("res://src/galaxy/regions.gd").new(self)
+	rfx = preload("res://src/flight/region_fx.gd").new(self)
 	universe = Universe.new(self)
 	traffic = preload("res://src/flight/traffic.gd").new(self)
 	stores.register(universe)
@@ -1345,6 +1347,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	ship.transfer(dt, unload)
 	ship.power(dt, shooting, thrusting, pulling)
 	fuel.step(dt)
+	rfx.step(dt, fuel.at_station())
 	discoveries.step(wi, S.player)
 	universe.step(dt)
 	traffic.step(dt)

@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_region_fx, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_benchmark]
 
 func run_all():
@@ -398,7 +398,7 @@ func test_jump_drive():
 	g.S.equipment.aux = lr
 	var fv: Dictionary = R.of("farwatch-vharr_gate")
 	ok(R.known(fv) and R.usable(fv) and gal.jump_lock(far) == "", "a long-range drive reaches the Eastern Gulf")
-	ok(is_equal_approx(u.drive_cost(g.db.capital_planet(far)), u.DRIVE_JUMP * 2.0), "the Farwatch passage burns double fuel")
+	ok(is_equal_approx(u.drive_cost(g.db.capital_planet(far)), u.DRIVE_JUMP * 2.0 * 1.5), "the Farwatch passage burns double fuel, half again for the Gulf")
 	g.S.equipment.aux = sd
 	ok(not R.usable(fv) and "long-range" in R.catch_lock(fv), "the Farwatch passage needs the long-range drive")
 	# a found passage needs knowledge
@@ -523,6 +523,67 @@ func test_regions():
 	ok(Rg.at_atlas(Vector2(91, 31)) == Rg.mods("maelstrom"), "the Maelstrom's centre returns its modifiers")
 	# a seeded dev galaxy has no regions and stays neutral
 	ok(Rg.effect_lines(Rg.NEUTRAL).is_empty(), "neutral space lists no effects")
+
+## Region effects in play (galaxy redesign 3.2): a warning first, then each
+## modifier changes the stat it should.
+func test_region_fx():
+	var F = g.rfx
+	var k := func(key): return g.db.system_by_key(key)
+	var settle := func(key: String):
+		g.S.current = g.db.capital_planet(k.call(key))
+		F.step(0.01, false)
+		F.step(F.WARN_T + F.RAMP + 0.1, false)
+	# open space: nothing changes
+	g.S.current = g.db.capital_planet(k.call("kepler"))
+	F.step(0.1, false)
+	ok(F.key == "" and F.speed_mult() == 1.0 and F.scan_mult() == 1.0 and F.alert_line() == "", "Kepler Reach has no region effects")
+	# warnings first: entering the Crucible warns, and nothing changes yet
+	g.S.hull_id = hull_of("X")
+	g.S.current = g.db.capital_planet(k.call("ironwake"))
+	var scar0: float = g.damage.scar()
+	F.step(0.1, false)
+	ok(F.key == "crucible" and F.k() == 0.0 and F.warning_left() > 0.0, "entering the Crucible starts a warning")
+	ok("EFFECTS IN" in F.alert_line() and str(g.progress.banner.get("sub", "")) == g.regions.warning("crucible"), "the warning banner and alert card show first")
+	ok(F.speed_mult() == 1.0 and g.damage.scar() == scar0, "no speed loss or wear during the warning")
+	F.step(F.WARN_T, false)
+	F.step(F.RAMP + 1.0, false)
+	ok(F.k() == 1.0 and "IN EFFECT" in F.alert_line(), "effects are on after the warning")
+	var big: float = F.speed_mult()
+	ok(big < 1.0 and g.damage.scar() > scar0 and F.hud_text() != "", "the Crucible slows and wears a capital hull (%.2f)" % big)
+	ok(g.combat.flag_hp() <= g.damage.hull_cap() + 0.001, "wear lowers the hull's repair cap")
+	g.S.hull_id = hull_of("S")
+	ok(F.speed_mult() > big and F.wear_rate() < float(g.regions.mods("crucible").wear) / 60.0, "small hulls slip through dense rock")
+	# The Veil halves scanner and customs range; the Narrows extends it
+	var ping0: float = g.explore.PING_RANGE
+	settle.call("outlaw_port")
+	ok(g.explore.ping_range() < ping0 * 0.6 and g.contraband.scan_range() < g.contraband.SCAN_RANGE * 0.6, "the Veil fogs scanners and customs")
+	settle.call("narrows")
+	ok(F.detect_mult() > 1.0 and g.contraband.scan_range() > g.contraband.SCAN_RANGE, "the Narrows chokepoint scans you from further out")
+	# The Eastern Gulf: dearer fuel and no local tug
+	g.S.current = g.db.capital_planet(k.call("kepler"))
+	F.step(0.1, false)
+	var fee0: int = g.fuel.rescue_fee()
+	settle.call("farwatch")
+	ok(F.fuel_mult() > 1.0 and not F.rescue_ok() and g.fuel.rescue_fee() > fee0 * 2, "the Gulf burns more fuel and the tug is long-haul")
+	ok(F.jump_fuel(k.call("vharr_gate"), k.call("farwatch")) == 1.5 and F.jump_fuel(k.call("kepler"), k.call("ember")) == 1.0, "jumps into the Gulf cost half again")
+	# The Maelstrom shears the ship sideways; a stabiliser holds it
+	settle.call("eidolon")
+	g.S.equipment.aux = 0
+	var p0: Vector2 = g.S.player
+	F.step(1.0, false)
+	ok(F.shear_on() and (g.S.player as Vector2).distance_to(p0) > 10.0, "gravity shear drifts the ship")
+	g.S.equipment.aux = aux_of("stabiliser")
+	p0 = g.S.player
+	F.step(1.0, false)
+	ok(not F.shear_on() and (g.S.player as Vector2) == p0, "a gravity stabiliser cancels the shear")
+	# docked, nothing wears
+	settle.call("ironwake")
+	var s1: float = g.damage.scar()
+	F.step(5.0, true)
+	ok(g.damage.scar() == s1, "no wear while docked")
+	# the Crucible packs its belts
+	var wi: int = g.db.capital_planet(k.call("ironwake"))
+	ok(float(g.regions.of_planet(wi).rocks) > 1.0, "Crucible belts are denser")
 
 func test_archetype_effects():
 	var cm := first_of("commercial")

@@ -35,7 +35,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 ## Milestone B: The Frontier
 
 - [x] 3.1 Region modifier module (PR #243)
-- [ ] 3.2 Regions in play
+- [x] 3.2 Regions in play
 - [ ] 3.3 Region content
 - [ ] 3.4 Hull and gear counters
 - [x] 4.1 Route records and status
@@ -131,5 +131,15 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   (a 40x25 grid built from the ATLAS.regions blobs). Shapes and system
   membership come from the atlas data; the modifier values (scan, detect,
   fuel, speed, wear, hazard, rocks, rescue), HUD warning and counter text
-  per region are in `regions.gd MODS`. Nothing applies them yet: 3.2 wires
-  them into flight, scanning, combat and fuel, warnings first.
+  per region are in `regions.gd MODS`.
+- 3.2 notes: `flight/region_fx.gd` (`g.rfx`) applies them. Entering a
+  region's system shows a banner and an alert card; effects wait `WARN_T`
+  (8 s), then ramp in over `RAMP` (4 s). Speed and fuel in `ship.fly`
+  (Crucible speed loss and all wear scale with hull size, `SIZE_K`), scan in
+  `explore.ping_range()`, detect in `contraband.scan_range()` and hostile
+  sight (`combat.gd`), wear adds structural damage (`damage.gd` scar),
+  Maelstrom `shear` drifts the ship unless a gravity stabiliser is fitted,
+  the Gulf's tug is long-haul (`RESCUE_FAR` x fee), jumps into or out of a
+  region pay its fuel multiplier (`rfx.jump_fuel`), belts use `rocks`. The
+  galaxy map's system panel lists each region's warning, effects and counter.
+  3.4 adds the other counters (shielding, sensor booster).

@@ -57,7 +57,8 @@ func rescue_fee() -> int:
 	var base := 300.0 * pow(g.db.rank(int(g.S.current)) + 1.0, 1.3)
 	# v0.86: a twentieth of your credits, at most four times the base (it was
 	# a fifth of everything you had, uncapped)
-	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * (1.0 + g.fmod("rescue_fee"))))
+	var far: float = 1.0 if g.get("rfx") == null or g.rfx.rescue_ok() else g.rfx.RESCUE_FAR
+	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * (1.0 + g.fmod("rescue_fee")) * far))
 
 func in_debt() -> bool:
 	return float(g.S.credits) < 0.0
@@ -101,7 +102,10 @@ func call_rescue():
 	g.S.stats["rescues"] = int(g.S.stats.get("rescues", 0)) + 1
 	rescue = {"phase": "out", "p": Vector2(0, -30), "fee": fee}
 	g.ship.autopilot = false
-	g.notify("Rescue tug launched: " + str(fee) + " CR", Color("#ffe08a"))
+	if g.get("rfx") != null and not g.rfx.rescue_ok():
+		g.notify("No local tug out here: a long-haul tug is coming, %d CR" % fee, Color("#ffb347"))
+	else:
+		g.notify("Rescue tug launched: " + str(fee) + " CR", Color("#ffe08a"))
 	if in_debt():
 		was_debt = true
 		g.notify("In debt: " + g.fmt(-float(g.S.credits)) + " CR. Purchases are frozen until mining pays it off", Color("#ff8a6a"))

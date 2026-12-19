@@ -495,6 +495,10 @@ func update_alerts():
 		var a: Dictionary = eg.state().arc
 		if not a.is_empty() and not a.get("done", false) and int(a.get("wi", -1)) >= 0:
 			list.append([ui.C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
+	# region hazard (region_fx.gd): warning and countdown, then a while after
+	var rl: String = g.rfx.alert_line() if g.get("rfx") != null and not g.combat.flag_down() else ""
+	if rl != "":
+		list.append([ui.C_ACC, rl])
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	if low and not g.fuel.stranded():
 		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
@@ -695,7 +699,7 @@ func refresh_hud():
 		_put(ui.pilot_lbl, pl.hud_line())
 	# status line: one dim line for the other careers' readouts
 	var lt: Array = []
-	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.outlaws.hud_text(), g.gevents.hud_text(), g.haul.hud_text(), g.roles.hud_text()]:
+	for t_ in [g.base.hud_text(), g.flagship.hud_text() if g.get("flagship") != null else "", g.contraband.hud_text(), g.merchant.hud_text(), g.explore.hud_text(), g.ground.hud_text(), g.merc.hud_text(), g.outlaws.hud_text(), g.gevents.hud_text(), g.haul.hud_text(), g.roles.hud_text(), g.rfx.hud_text() if g.get("rfx") != null else ""]:
 		if t_ != "":
 			lt.append(t_)
 	_put(status_lbl, "  ·  ".join(lt))
