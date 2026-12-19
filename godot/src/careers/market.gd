@@ -256,9 +256,9 @@ func source(si: int, k: String) -> int:
 
 ## Route hops between two systems over open routes (INF when cut off).
 func hops(a: int, b: int) -> float:
-	if _hops.is_empty():
+	if _hops.size() != g.db.systems.size():
 		_route_hops()
-	if a < 0 or a >= _hops.size():
+	if a < 0 or a >= _hops.size() or b < 0 or b >= _hops.size():
 		return INF
 	return float(_hops[a][b])
 

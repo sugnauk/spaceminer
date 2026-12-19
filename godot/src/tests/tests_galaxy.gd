@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2277,6 +2277,89 @@ func _sov_settle(si: int):
 	s.sov[k] = "concord"
 	s.loyalty[k] = 100.0
 	s.strength[k] = g.gsim.garrison_cap(si)
+
+## Run the economy and faction strategy together for secs.
+func _sup_run(secs: float, dt := 60.0):
+	var t := 0.0
+	while t < secs:
+		g.S.play_time = float(g.S.play_time) + dt
+		g.market.sim(dt)
+		g.gsim.strategy(dt, true)
+		t += dt
+
+func _sup_str(keys: Array) -> float:
+	var n := 0.0
+	for key in keys:
+		n += float(g.galaxy.state().strength.get(str(g.db.system_by_key(key)), 0.0))
+	return n
+
+## Task 9.2: garrisons are kept from the economy's war goods (plating, parts,
+## coolant). Blockading Foundry cuts its works off from the other Clan holds
+## and its own garrison off from fuel, and Clan strength falls over time
+## against the same galaxy left alone; works stopped everywhere thin every
+## garrison towards its floor, and they rebuild when supply returns.
+func test_supply():
+	var sim = g.gsim
+	var clans := ["clan_hold", "anvil", "cinder", "ironwake", "foundry"]
+	var fd: int = g.db.system_by_key("foundry")
+	var ch: int = g.db.system_by_key("clan_hold")
+	# control: the same galaxy, left alone
+	t.fresh()
+	sim.refresh_supply()
+	var full := true
+	for f in sim.PERSONA:
+		for si in sim.systems_of(f):
+			full = full and is_equal_approx(sim.supply(si), 1.0)
+	ok(full, "every faction starts fully supplied by its own works")
+	ok(sim.works_share("rust", fd, "parts") == 1.0 and sim.works_share("concord", fd, "parts") == 0.0, "Foundry's works supply the Clans, not the Concord")
+	_sup_run(3600)
+	var ctl_sup: float = sim.supply(ch)
+	_sup_run(7200)
+	var ctl: float = _sup_str(clans)
+	var ctl_fd: float = _sup_str(["foundry"])
+	# blockade Foundry after the same first hour
+	t.fresh()
+	_sup_run(3600)
+	var cut: Array = []
+	for r in g.routes.touching(fd):
+		cut.append(str(r.id))
+		g.routes.blockade(str(r.id), 1.0e6)
+	_sup_run(1800)
+	ok(sim.supply(fd) < 0.8, "blockaded, Foundry's garrison gets no fuel (supply %d%%)" % int(sim.supply(fd) * 100.0))
+	ok(sim.supply(ch) < ctl_sup - 0.02, "and Foundry's parts and plating stop reaching Clan Hold (%d%% vs %d%%)" % [int(sim.supply(ch) * 100.0), int(ctl_sup * 100.0)])
+	_sup_run(5400)
+	var blk: float = _sup_str(clans)
+	ok(blk < ctl - 15.0, "blockading Foundry weakens the Clan garrisons over time (%d vs %d left alone)" % [int(blk), int(ctl)])
+	ok(_sup_str(["foundry"]) < ctl_fd * 0.9, "Foundry's own garrison most of all (%d vs %d)" % [int(_sup_str(["foundry"])), int(ctl_fd)])
+	ok(_sup_str(["foundry"]) > sim.garrison_cap(fd) * sim.SUPPLY_FLOOR * 0.9, "but it thins, it does not vanish")
+	for id in cut:
+		g.routes.lift(id)
+	_sup_run(600)
+	ok(sim.supply(fd) > 0.8 and sim.supply(ch) >= ctl_sup - 0.05, "lift the blockade and supply returns (%d%%, %d%%)" % [int(sim.supply(fd) * 100.0), int(sim.supply(ch) * 100.0)])
+	# strength follows supply: every Clan works stopped
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	for key in clans:
+		s.strength[str(g.db.system_by_key(key))] = sim.garrison_cap(g.db.system_by_key(key))
+		g.market.disrupt(g.db.system_by_key(key), 1.0e6)
+	sim.refresh_supply()
+	ok(sim.supply(ch) < 0.3, "with every Clan works down the Clans have only what they buy in unclaimed space (%d%%)" % int(sim.supply(ch) * 100.0))
+	for i in range(90):
+		sim.strategy(60.0, true)
+	var lo: float = float(s.strength[str(ch)]) / sim.garrison_cap(ch)
+	ok(lo < 0.6 and lo > sim.SUPPLY_FLOOR * 0.9, "an unsupplied garrison wears towards its floor (%d%% of its cap)" % int(lo * 100.0))
+	for key in clans:
+		g.market.restore(g.db.system_by_key(key))
+	for i in range(90):
+		sim.strategy(60.0, true)
+	ok(float(s.strength[str(ch)]) / sim.garrison_cap(ch) > lo + 0.1, "and rebuilds once the works run again")
+	# spread thin: a faction holding more than its works can keep
+	t.fresh()
+	s = g.galaxy.state()
+	for key in ["haven", "crossroads", "narrows", "kepler", "ember"]:
+		s.owner[str(g.db.system_by_key(key))] = "concord"
+	sim.refresh_supply()
+	ok(sim.supply(g.db.system_by_key("concord_prime")) < 1.0, "holding more than its works can supply stretches a faction thin (%d%%)" % int(sim.supply(g.db.system_by_key("concord_prime")) * 100.0))
 
 ## A battle the attacker wins outright, then a full garrison.
 func _sov_conquer(si: int, by: String):

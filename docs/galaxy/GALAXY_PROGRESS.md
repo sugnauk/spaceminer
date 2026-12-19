@@ -74,7 +74,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 8.5 Economic contracts
 - [x] 8.6 Mining concessions
 - [x] 9.1 Sovereignty vs control (faction home regions stay protected; whether armies may occupy them is a design call for Angus)
-- [ ] 9.2 Supply-limited militaries
+- [x] 9.2 Supply-limited militaries (garrisons sized by war goods from reachable works; overextension and blockades thin them)
 - [ ] 9.3 Faction diplomacy
 - [ ] 9.4 Conflict events
 - [ ] 9.5 Faction colonies
