@@ -34,7 +34,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone B: The Frontier
 
-- [x] 3.1 Region modifier module (PR #NNN)
+- [x] 3.1 Region modifier module (PR #243)
 - [ ] 3.2 Regions in play
 - [ ] 3.3 Region content
 - [ ] 3.4 Hull and gear counters
