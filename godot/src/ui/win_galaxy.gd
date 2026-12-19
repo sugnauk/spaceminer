@@ -251,8 +251,9 @@ const SERVICES := {"core": "Hangar, showroom, outfitter", "frontier": "General s
 
 ## What the player knows of a system, one [label, text] row per field, in
 ## the order the panel shows them. A field the player has not learned reads
-## "Unknown": surveying (known 2) or visiting fills it in. Nothing here is
-## invented: imports and exports wait for the trade data of phase 8.
+## "Unknown": surveying (known 2) or visiting fills it in. Government,
+## population, landmark, imports and exports come from the system's identity
+## (galaxy 5.1, g.identity); phase 8 makes the trade live.
 func system_facts(si: int) -> Array:
 	var s: Dictionary = g.db.systems[si]
 	var kn: int = g.galaxy.known(si)
@@ -261,9 +262,20 @@ func system_facts(si: int) -> Array:
 	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
 	out.append(["Held by", owner_text(si) if kn >= 1 else UNKNOWN])
 	out.append(["Security", g.universe.security_name(si) if kn >= 1 else UNKNOWN])
-	out.append(["Economy", str(ECONOMY.get(str(s.archetype), g.galaxy.archetype_label(si))) if kn >= 2 else UNKNOWN])
+	# galaxy 5.1: the system's identity (g.identity) once surveyed or visited
+	var idn: Dictionary = g.identity.of_system(si)
+	if not idn.is_empty():
+		out.append(["Government", str(idn.gov) if kn >= 1 else UNKNOWN])
+	var econ: String = g.identity.economy_label(si)
+	if econ == "":
+		econ = str(ECONOMY.get(str(s.archetype), g.galaxy.archetype_label(si)))
+	out.append(["Economy", econ if kn >= 2 else UNKNOWN])
+	if not idn.is_empty():
+		out.append(["Population", g.identity.pop_text(int(idn.pop)) if kn >= 2 else UNKNOWN])
+		out.append(["Landmark", g.identity.landmark_text(si) if kn >= 2 else UNKNOWN])
 	out.append(["Services", services_text(si) if kn >= 2 else UNKNOWN])
-	out.append(["Imports, exports", "No trade reports yet" if kn >= 1 else UNKNOWN])
+	var trade: String = g.identity.trade_text(si) if kn >= 2 else ""
+	out.append(["Imports, exports", trade if trade != "" else ("No trade reports yet" if kn >= 1 else UNKNOWN)])
 	out.append(["Hazards", hazards_text(si) if kn >= 1 else UNKNOWN])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])

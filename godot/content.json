@@ -9080,5 +9080,757 @@
     ]
    }
   ]
+ },
+ "IDENTITY": {
+  "kepler": {
+   "gov": "Concord Assembly",
+   "authority": "concord",
+   "economy": "mixed",
+   "exports": [
+    "food",
+    "water",
+    "parts"
+   ],
+   "imports": [
+    "meds",
+    "coolant",
+    "textiles"
+   ],
+   "pop": 38000000,
+   "landmark": [
+    "Terra Skyhook",
+    "A cable to orbit from Terra's capital, lit like a needle at night."
+   ],
+   "flavour": "Where most corporations start: gentle belts, busy lanes and a helpful port authority.",
+   "traffic": [
+    "courier",
+    "hauler",
+    "police",
+    "miner",
+    "courier"
+   ],
+   "mood": "calm",
+   "ambience": "civic"
+  },
+  "ember": {
+   "gov": "Forgeheart Guilds, under the Concord",
+   "authority": "concord",
+   "economy": "industry",
+   "exports": [
+    "plating",
+    "parts",
+    "coolant"
+   ],
+   "imports": [
+    "food",
+    "water",
+    "meds"
+   ],
+   "pop": 9000000,
+   "landmark": [
+    "The Forgeheart Crucibles",
+    "Furnace towers on Forgeheart that glow through the ash."
+   ],
+   "flavour": "A furnace system of guild smelters, run hot and loose by Concord standards.",
+   "traffic": [
+    "miner",
+    "hauler",
+    "miner",
+    "hauler",
+    "courier"
+   ],
+   "mood": "industrial",
+   "ambience": "industrial"
+  },
+  "glacier": {
+   "gov": "Concord Assembly",
+   "authority": "concord",
+   "economy": "ice",
+   "exports": [
+    "water",
+    "coolant",
+    "food"
+   ],
+   "imports": [
+    "parts",
+    "plating",
+    "textiles"
+   ],
+   "pop": 6000000,
+   "landmark": [
+    "Boreal Ice Cathedral",
+    "A frozen dome of ice vaults where the Concord keeps its seed banks."
+   ],
+   "flavour": "Cold, quiet and orderly: the cheapest drive fuel in the Concord and the slowest engines.",
+   "traffic": [
+    "hauler",
+    "hauler",
+    "police",
+    "courier",
+    "miner"
+   ],
+   "mood": "calm",
+   "ambience": "ice"
+  },
+  "aurora": {
+   "gov": "Concord Assembly",
+   "authority": "concord",
+   "economy": "mining",
+   "exports": [
+    "plating",
+    "cores",
+    "water"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "parts"
+   ],
+   "pop": 2500000,
+   "landmark": [
+    "The Ringed Giants",
+    "Two banded giants whose rings light up in every magnetic storm."
+   ],
+   "flavour": "Storm-lit belts at the edge of the Veil, where the Concord's patrols thin out.",
+   "traffic": [
+    "miner",
+    "miner",
+    "hauler",
+    "courier",
+    "police"
+   ],
+   "mood": "bright",
+   "ambience": "storm"
+  },
+  "eidolon": {
+   "gov": "Nobody",
+   "authority": "none",
+   "economy": "relic",
+   "exports": [
+    "cores",
+    "plating",
+    "water"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "coolant"
+   ],
+   "pop": 1200,
+   "landmark": [
+    "The Fold",
+    "A rift where space folds back on itself and the stars repeat."
+   ],
+   "flavour": "A handful of relic hunters live here, and they rarely agree on what they have seen.",
+   "traffic": [
+    "courier",
+    "miner",
+    "bandit",
+    "courier",
+    "hauler"
+   ],
+   "mood": "eerie",
+   "ambience": "void"
+  },
+  "concord_prime": {
+   "gov": "Concord Assembly (seat)",
+   "authority": "concord",
+   "economy": "finance",
+   "exports": [
+    "cores",
+    "textiles",
+    "meds"
+   ],
+   "imports": [
+    "food",
+    "water",
+    "plating"
+   ],
+   "pop": 120000000,
+   "landmark": [
+    "The Assembly Spires",
+    "White government towers above the banks and flight schools."
+   ],
+   "flavour": "Seat of the Concord: banks, flight schools, resorts and more patrols than anywhere else.",
+   "traffic": [
+    "courier",
+    "police",
+    "courier",
+    "hauler",
+    "police"
+   ],
+   "mood": "bright",
+   "ambience": "civic"
+  },
+  "free_port": {
+   "gov": "Free Port Charter",
+   "authority": "port",
+   "economy": "trade",
+   "exports": [
+    "textiles",
+    "food",
+    "parts"
+   ],
+   "imports": [
+    "cores",
+    "meds",
+    "coolant"
+   ],
+   "pop": 22000000,
+   "landmark": [
+    "The Grand Exchange",
+    "A gilded trading floor where every faction's traders meet."
+   ],
+   "flavour": "Everything is for sale and nobody may claim the port: the Charter sees to that.",
+   "traffic": [
+    "hauler",
+    "courier",
+    "hauler",
+    "police",
+    "courier"
+   ],
+   "mood": "bright",
+   "ambience": "market"
+  },
+  "highbank": {
+   "gov": "Concord Assembly",
+   "authority": "concord",
+   "economy": "finance",
+   "exports": [
+    "cores",
+    "meds",
+    "textiles"
+   ],
+   "imports": [
+    "food",
+    "parts",
+    "coolant"
+   ],
+   "pop": 15000000,
+   "landmark": [
+    "The Vault Moon",
+    "A hollowed moon that holds the Concord's reserves, ringed with guns."
+   ],
+   "flavour": "Bankers and soldiers: the last staging post before the Narrows.",
+   "traffic": [
+    "police",
+    "hauler",
+    "courier",
+    "police",
+    "hauler"
+   ],
+   "mood": "tense",
+   "ambience": "civic"
+  },
+  "clan_hold": {
+   "gov": "Clan Council",
+   "authority": "rust",
+   "economy": "military",
+   "exports": [
+    "plating",
+    "parts",
+    "coolant"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "textiles"
+   ],
+   "pop": 14000000,
+   "landmark": [
+    "The Banner Wall",
+    "A fortress ring hung with the battle banners of every clan."
+   ],
+   "flavour": "The Clans' fortress capital. Loud, proud and armed to the teeth.",
+   "traffic": [
+    "hauler",
+    "courier",
+    "miner",
+    "hauler",
+    "courier"
+   ],
+   "mood": "tense",
+   "ambience": "industrial"
+  },
+  "anvil": {
+   "gov": "Clan Council",
+   "authority": "rust",
+   "economy": "industry",
+   "exports": [
+    "parts",
+    "plating",
+    "water"
+   ],
+   "imports": [
+    "food",
+    "coolant",
+    "cores"
+   ],
+   "pop": 7000000,
+   "landmark": [
+    "The Hammerworks",
+    "Smelters the size of moons, ringing day and night."
+   ],
+   "flavour": "Clan smelters and ore yards, and the back door to Ember Verge.",
+   "traffic": [
+    "miner",
+    "hauler",
+    "miner",
+    "hauler",
+    "courier"
+   ],
+   "mood": "industrial",
+   "ambience": "industrial"
+  },
+  "cinder": {
+   "gov": "Clan Council",
+   "authority": "rust",
+   "economy": "industry",
+   "exports": [
+    "coolant",
+    "plating",
+    "parts"
+   ],
+   "imports": [
+    "water",
+    "food",
+    "meds"
+   ],
+   "pop": 5000000,
+   "landmark": [
+    "The Burning Stair",
+    "Foundry terraces cut into a world that never stops burning."
+   ],
+   "flavour": "Burning foundry worlds on the edge of the Crucible.",
+   "traffic": [
+    "miner",
+    "hauler",
+    "hauler",
+    "miner",
+    "courier"
+   ],
+   "mood": "industrial",
+   "ambience": "industrial"
+  },
+  "ironwake": {
+   "gov": "Clan Council",
+   "authority": "rust",
+   "economy": "mining",
+   "exports": [
+    "plating",
+    "water",
+    "parts"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "coolant"
+   ],
+   "pop": 1800000,
+   "landmark": [
+    "The Grinding Field",
+    "Belts so dense the rocks wear each other smooth."
+   ],
+   "flavour": "Dense Crucible belts where big hulls grind and small ones hide.",
+   "traffic": [
+    "miner",
+    "miner",
+    "hauler",
+    "miner",
+    "courier"
+   ],
+   "mood": "industrial",
+   "ambience": "storm"
+  },
+  "foundry": {
+   "gov": "Clan Council",
+   "authority": "rust",
+   "economy": "shipyards",
+   "exports": [
+    "plating",
+    "parts",
+    "cores"
+   ],
+   "imports": [
+    "food",
+    "water",
+    "coolant"
+   ],
+   "pop": 4000000,
+   "landmark": [
+    "The Slipways",
+    "Open-space shipyards where Clan warships are welded in the dark."
+   ],
+   "flavour": "The Clans' shipyards, deep in the Crucible.",
+   "traffic": [
+    "hauler",
+    "miner",
+    "hauler",
+    "courier",
+    "hauler"
+   ],
+   "mood": "industrial",
+   "ambience": "industrial"
+  },
+  "vharr_hive": {
+   "gov": "The Swarm",
+   "authority": "vharr",
+   "economy": "hive",
+   "exports": [
+    "cores",
+    "meds",
+    "coolant"
+   ],
+   "imports": [
+    "food",
+    "water",
+    "plating"
+   ],
+   "pop": 900000000,
+   "landmark": [
+    "The Mother Spire",
+    "A living tower of resin that sings on every frequency."
+   ],
+   "flavour": "Heart of the Vharr Swarm. Nothing human comes back from it.",
+   "traffic": [
+    "hauler",
+    "bandit",
+    "hauler",
+    "courier",
+    "bandit"
+   ],
+   "mood": "alien",
+   "ambience": "hive"
+  },
+  "keth": {
+   "gov": "The Swarm",
+   "authority": "vharr",
+   "economy": "hive",
+   "exports": [
+    "plating",
+    "coolant",
+    "cores"
+   ],
+   "imports": [
+    "water",
+    "parts",
+    "food"
+   ],
+   "pop": 60000000,
+   "landmark": [
+    "The Watching Ridge",
+    "Hive towers that face the Graveyard and never sleep."
+   ],
+   "flavour": "A Swarm world facing the Graveyard.",
+   "traffic": [
+    "hauler",
+    "bandit",
+    "miner",
+    "bandit",
+    "hauler"
+   ],
+   "mood": "alien",
+   "ambience": "hive"
+  },
+  "silith": {
+   "gov": "The Swarm",
+   "authority": "vharr",
+   "economy": "relic",
+   "exports": [
+    "cores",
+    "meds",
+    "textiles"
+   ],
+   "imports": [
+    "water",
+    "parts",
+    "plating"
+   ],
+   "pop": 25000000,
+   "landmark": [
+    "The Grown Ruins",
+    "Relic halls the Swarm has grown over and kept alive."
+   ],
+   "flavour": "Swarm-grown relic worlds.",
+   "traffic": [
+    "courier",
+    "hauler",
+    "bandit",
+    "courier",
+    "hauler"
+   ],
+   "mood": "alien",
+   "ambience": "hive"
+  },
+  "broodfall": {
+   "gov": "The Swarm",
+   "authority": "vharr",
+   "economy": "hive",
+   "exports": [
+    "meds",
+    "food",
+    "coolant"
+   ],
+   "imports": [
+    "parts",
+    "plating",
+    "cores"
+   ],
+   "pop": 300000000,
+   "landmark": [
+    "The Brood Fields",
+    "Warm nurseries drifting at the Maelstrom's edge."
+   ],
+   "flavour": "The Swarm's breeding grounds, facing the Maelstrom.",
+   "traffic": [
+    "bandit",
+    "hauler",
+    "bandit",
+    "miner",
+    "hauler"
+   ],
+   "mood": "alien",
+   "ambience": "hive"
+  },
+  "vharr_gate": {
+   "gov": "The Swarm (Gate customs)",
+   "authority": "vharr",
+   "economy": "trade",
+   "exports": [
+    "cores",
+    "meds",
+    "coolant"
+   ],
+   "imports": [
+    "parts",
+    "food",
+    "textiles"
+   ],
+   "pop": 3000000,
+   "landmark": [
+    "The Customs Maw",
+    "The Swarm's only trading dock, behind a gate of resin teeth."
+   ],
+   "flavour": "The one place the Swarm trades, behind heavy customs and only with those it trusts.",
+   "traffic": [
+    "hauler",
+    "hauler",
+    "courier",
+    "bandit",
+    "hauler"
+   ],
+   "mood": "tense",
+   "ambience": "hive"
+  },
+  "haven": {
+   "gov": "Haven Mining Co-op",
+   "authority": "coop",
+   "economy": "mining",
+   "exports": [
+    "water",
+    "plating",
+    "parts"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "textiles"
+   ],
+   "pop": 3500000,
+   "landmark": [
+    "The Co-op Rigs",
+    "Old mining platforms bolted together into one town."
+   ],
+   "flavour": "An independent mining colony south of the Narrows: honest work, few questions.",
+   "traffic": [
+    "miner",
+    "hauler",
+    "miner",
+    "courier",
+    "police"
+   ],
+   "mood": "calm",
+   "ambience": "industrial"
+  },
+  "crossroads": {
+   "gov": "Crossroads Lane Authority",
+   "authority": "port",
+   "economy": "transit",
+   "exports": [
+    "food",
+    "textiles",
+    "parts"
+   ],
+   "imports": [
+    "coolant",
+    "water",
+    "cores"
+   ],
+   "pop": 8000000,
+   "landmark": [
+    "The Beacon Cross",
+    "Four lane beacons that light the busiest junction in the east."
+   ],
+   "flavour": "Safe inside its patrolled lanes and dangerous a few km off them.",
+   "traffic": [
+    "hauler",
+    "courier",
+    "police",
+    "hauler",
+    "courier"
+   ],
+   "mood": "tense",
+   "ambience": "market"
+  },
+  "outlaw_port": {
+   "gov": "The Gallows Code",
+   "authority": "gallows",
+   "economy": "trade",
+   "exports": [
+    "meds",
+    "cores",
+    "textiles"
+   ],
+   "imports": [
+    "food",
+    "plating",
+    "coolant"
+   ],
+   "pop": 400000,
+   "landmark": [
+    "The Gallows",
+    "The old ore gantry where the port hangs its own rule-breakers' ships."
+   ],
+   "flavour": "Lawless to the Concord, strict by its own rules: pay your dues and keep your word.",
+   "traffic": [
+    "bandit",
+    "courier",
+    "hauler",
+    "bandit",
+    "courier"
+   ],
+   "mood": "tense",
+   "ambience": "den"
+  },
+  "narrows": {
+   "gov": "Whoever holds the toll stations",
+   "authority": "none",
+   "economy": "transit",
+   "exports": [
+    "coolant",
+    "parts",
+    "food"
+   ],
+   "imports": [
+    "plating",
+    "meds",
+    "water"
+   ],
+   "pop": 600000,
+   "landmark": [
+    "The Toll Gates",
+    "Fortified stations across the only highway east, bristling with flags."
+   ],
+   "flavour": "The only highway between the Concord and the east. Whoever holds it taxes it.",
+   "traffic": [
+    "hauler",
+    "hauler",
+    "courier",
+    "hauler",
+    "courier"
+   ],
+   "mood": "tense",
+   "ambience": "civic"
+  },
+  "abandoned_works": {
+   "gov": "Nobody",
+   "authority": "none",
+   "economy": "salvage",
+   "exports": [
+    "parts",
+    "plating",
+    "cores"
+   ],
+   "imports": [
+    "food",
+    "water",
+    "meds"
+   ],
+   "pop": 2000,
+   "landmark": [
+    "The Dead Works",
+    "A collapsed company's refinery, still lit by failing reactors."
+   ],
+   "flavour": "Wrecks, salvage and scavengers in the Graveyard.",
+   "traffic": [
+    "miner",
+    "courier",
+    "hauler",
+    "courier",
+    "miner"
+   ],
+   "mood": "eerie",
+   "ambience": "wreck"
+  },
+  "pale_reach": {
+   "gov": "Nobody",
+   "authority": "none",
+   "economy": "relic",
+   "exports": [
+    "cores",
+    "water",
+    "coolant"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "parts"
+   ],
+   "pop": 300,
+   "landmark": [
+    "The White Shoal",
+    "A drift of pale relic stones that hum when scanned."
+   ],
+   "flavour": "Uncharted relic space beyond the Eastern Gulf. Bring everything you need.",
+   "traffic": [
+    "courier",
+    "miner",
+    "courier",
+    "hauler",
+    "miner"
+   ],
+   "mood": "lonely",
+   "ambience": "void"
+  },
+  "farwatch": {
+   "gov": "Farwatch Keepers",
+   "authority": "none",
+   "economy": "research",
+   "exports": [
+    "cores",
+    "water",
+    "plating"
+   ],
+   "imports": [
+    "food",
+    "meds",
+    "parts"
+   ],
+   "pop": 800,
+   "landmark": [
+    "The Listening Dish",
+    "A dish the size of a moon, still listening to the dark."
+   ],
+   "flavour": "An old listening post at the edge of the Gulf, kept running by a stubborn few.",
+   "traffic": [
+    "courier",
+    "hauler",
+    "miner",
+    "courier",
+    "hauler"
+   ],
+   "mood": "lonely",
+   "ambience": "void"
+  }
  }
 }

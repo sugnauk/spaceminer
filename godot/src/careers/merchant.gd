@@ -101,7 +101,9 @@ func st() -> Dictionary:
 
 # ---------------------------------------------------------------- markets
 
-## What a system's station produces and consumes (seeded).
+## What a system's station produces and consumes: its exports and imports
+## (galaxy 5.1, g.identity), or a seeded pick in a dev galaxy. The price
+## noise is always seeded.
 func profile(si: int) -> Dictionary:
 	if market_cache.has(si):
 		return market_cache[si]
@@ -117,6 +119,10 @@ func profile(si: int) -> Dictionary:
 	for k in ORDER:
 		noise[k] = r.randf_range(0.9, 1.1)
 	var p := {"produces": pool.slice(0, 3), "consumes": pool.slice(3, 6), "noise": noise}
+	var idn = g.get("identity")
+	if idn != null and idn.has(si):
+		p.produces = idn.exports(si).duplicate()
+		p.consumes = idn.imports(si).duplicate()
 	market_cache[si] = p
 	return p
 
@@ -325,11 +331,23 @@ func offers(si: int) -> Array:
 		if dests.is_empty():
 			return o[str(si)]
 		for i in range(OFFERS):
-			o[str(si)].append(make_offer(si, dests[rng.randi() % dests.size()]))
+			var k := offer_good(si, i)
+			# galaxy 5.1: a run carries one of this station's exports to a
+			# system that imports it, when one is open
+			var buyers: Array = dests.filter(func(s2): return profile(s2).consumes.has(k))
+			var pool: Array = buyers if not buyers.is_empty() else dests
+			o[str(si)].append(make_offer(si, pool[rng.randi() % pool.size()], k))
 	return o[str(si)]
 
-func make_offer(from_si: int, to_si: int) -> Dictionary:
-	var k: String = ORDER[rng.randi() % ORDER.size()]
+## The good the i-th cargo run from si carries: mostly its exports.
+func offer_good(si: int, i: int) -> String:
+	var ex: Array = profile(si).produces
+	if ex.is_empty() or i % 4 == 3:
+		return ORDER[rng.randi() % ORDER.size()]
+	return str(ex[rng.randi() % ex.size()])
+
+func make_offer(from_si: int, to_si: int, good := "") -> Dictionary:
+	var k: String = good if good != "" else ORDER[rng.randi() % ORDER.size()]
 	# loads fit the hold you fly; the run is priced by payscale.gd at the
 	# rank of that ship (HAUL_MIN + HAUL_HOP minutes a jump), plus the load
 	var n := rng.randi_range(8, maxi(30, int(hold_cap() * 0.6)))

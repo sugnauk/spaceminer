@@ -237,6 +237,9 @@ func capacity(st: Dictionary) -> int:
 	return n
 
 ## Which roles a station's fleet holds, in order (the first are always there).
+## Galaxy 5.1: after the hauler, the miner and the law (or the lack of it),
+## the system's identity traffic mix fills the rest (g.identity); police only
+## fly in lawful space and bandits only in lawless space.
 func roles_for(st: Dictionary) -> Array:
 	var out: Array = []
 	var lawful: bool = str(st.kind) != "outer"
@@ -246,11 +249,14 @@ func roles_for(st: Dictionary) -> Array:
 		out.append("police")
 	elif not lawful:
 		out.append("bandit")
-	out.append("courier")
-	out.append("hauler")
-	out.append("miner" if lawful else "bandit")
-	out.append("courier")
-	out.append("hauler")
+	var mix: Array = ["courier", "hauler", "miner" if lawful else "bandit", "courier", "hauler"]
+	var idn = g.get("identity")
+	if idn != null and not bool(st.get("own", false)) and idn.has(int(st.si)):
+		mix = idn.of_system(int(st.si)).traffic
+	for role in mix:
+		if (role == "police" and not lawful) or (role == "bandit" and lawful):
+			role = "courier" if lawful else "hauler"
+		out.append(str(role))
 	return out
 
 func spawn_fleet(st: Dictionary):

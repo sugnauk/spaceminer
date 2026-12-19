@@ -150,6 +150,7 @@ var galaxy                  # procedural galaxy: fog, jump routes, ownership
 var routes                  # jump route records: class, fuel, toll, status, known (src/galaxy/routes.gd)
 var planner                 # route planner: cost profiles, refuel stops (src/galaxy/planner.gd)
 var regions                 # environmental regions: modifier set per system, planet or map point (src/galaxy/regions.gd)
+var identity                # system identities: government, economy, imports, exports, traffic mix (src/galaxy/identity.gd)
 var rfx                     # region effects in flight: warning, then speed, fuel, scan, wear, shear (src/flight/region_fx.gd)
 var gsim                    # simulation service: active / nearby / distant levels
 var galaxy_sim              # same object as gsim (name other stages use)
@@ -291,6 +292,7 @@ func _ready():
 	routes = preload("res://src/galaxy/routes.gd").new(self)
 	planner = preload("res://src/galaxy/planner.gd").new(self)
 	regions = preload("res://src/galaxy/regions.gd").new(self)
+	identity = preload("res://src/galaxy/identity.gd").new(self)
 	rfx = preload("res://src/flight/region_fx.gd").new(self)
 	universe = Universe.new(self)
 	traffic = preload("res://src/flight/traffic.gd").new(self)

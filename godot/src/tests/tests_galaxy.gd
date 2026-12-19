@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -804,6 +804,47 @@ func test_region_counters():
 	F.step(0.1, false)
 	ok(F.fit_line() == "", "open space needs no counter")
 
+## Galaxy 5.1: every system has an identity, and it changes what its
+## station trades and who flies there.
+func test_identity():
+	var I = g.identity
+	var k := func(key): return g.db.system_by_key(key)
+	var M = g.merchant
+	var fields := ["gov", "authority", "economy", "exports", "imports", "pop", "landmark", "flavour", "traffic", "mood", "ambience"]
+	for si in range(g.db.systems.size()):
+		var d: Dictionary = I.of_system(si)
+		var missing: Array = fields.filter(func(f): return not d.has(f))
+		ok(missing.is_empty(), "%s has every identity field (missing %s)" % [str(g.db.systems[si].name), missing])
+		ok(I.economy_label(si) != "", "%s has a known economy" % str(g.db.systems[si].name))
+	# shops: the commodity market follows the data
+	var kp: int = k.call("kepler")
+	var cp: int = k.call("concord_prime")
+	ok(M.profile(kp).produces == I.exports(kp) and M.profile(kp).consumes == I.imports(kp), "Kepler's station trades its exports and imports")
+	ok(M.profile(cp).produces.has("cores") and M.buy_price(cp, "cores") < float(M.GOODS.cores.price) * 1.05, "Concord Prime sells data cores cheap")
+	ok(M.sell_price(k.call("anvil"), "food") > 0.0 and M.sell_price(k.call("glacier"), "food") == 0.0 and M.buy_price(k.call("glacier"), "food") > 0.0, "Anvil pays for food, Glacier makes it")
+	# contracts: cargo runs carry an export to a system that imports it
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	M.st().offers.erase(str(kp))
+	var fits := 0
+	var offers: Array = M.offers(kp)
+	for o in offers:
+		if I.exports(kp).has(str(o.res)) and M.profile(int(o.to)).consumes.has(str(o.res)):
+			fits += 1
+	ok(fits >= 1, "Kepler's cargo runs carry its exports to buyers (%d of %d)" % [fits, offers.size()])
+	# traffic: the station fleet follows the mix
+	var tf = g.traffic
+	var mine: Array = tf.roles_for({"si": k.call("ironwake"), "kind": "outer", "cul": "rust", "main": true})
+	var prime: Array = tf.roles_for({"si": cp, "kind": "core", "cul": "concord", "main": true})
+	var count := func(list: Array, role: String) -> int: return list.filter(func(r): return r == role).size()
+	ok(count.call(mine, "miner") > count.call(prime, "miner"), "Ironwake flies more miners than Concord Prime (%s / %s)" % [mine, prime])
+	ok(count.call(prime, "police") > count.call(mine, "police"), "and Concord Prime more police")
+	ok(not mine.has("police") and not prime.has("bandit"), "no police in lawless space, no bandits in lawful space")
+	ok(count.call(tf.roles_for({"si": k.call("outlaw_port"), "kind": "outer", "cul": "frontier", "main": true}), "bandit") >= 3, "Gallows Rock's lanes are full of bandits")
+	# readouts
+	ok(I.pop_text(0) == "Nobody" and I.pop_text(38000000) == "38 million" and I.pop_text(2500000) == "2.5 million" and I.pop_text(1200) == "1,200", "population reads plainly")
+	ok(I.trade_text(kp).begins_with("Exports ") and I.landmark_text(kp).begins_with("Terra Skyhook"), "the panel lines read from the data")
+
 func test_archetype_effects():
 	var cm := first_of("commercial")
 	ok(g.galaxy.sell_bonus(int(g.db.systems[cm].first)) > 0.0, "free ports pay more for ore")
@@ -1375,4 +1416,5 @@ func test_map_panel():
 		if fu[k] == wg.UNKNOWN:
 			named += 1
 	ok(named == 9, "an unknown system shows every field as unknown")
-	ok(fh["Imports, exports"] == "No trade reports yet", "imports and exports are not invented before trade data exists")
+	ok(fh["Imports, exports"].begins_with("Exports ") and fh["Government"] != wg.UNKNOWN and fh["Landmark"] != wg.UNKNOWN, "your own system shows its identity: government, landmark, imports and exports (%s)" % fh["Imports, exports"])
+	ok(fc["Imports, exports"] == "No trade reports yet" and fc["Population"] == wg.UNKNOWN, "a charted system's trade and population wait for a survey")

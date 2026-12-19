@@ -44,7 +44,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 4.4 Route planner
 - [x] 4.5 Fuel economy
 - [ ] 4.6 Travel time pass
-- [ ] 5.1 Identity data model
+- [x] 5.1 Identity data model
 - [ ] 5.2 Concord batch
 - [ ] 5.3 Rustbanner batch
 - [ ] 5.4 Vharr batch
@@ -192,3 +192,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   region's kinds (Gulf anomalies, Graveyard derelicts), with `sig_mult` on
   scanner data. `plots.gd` shifts Crucible grades towards A and adds
   cindrite; `salvage.gd` raises the Graveyard's black-box chance (`box`).
+- 5.1 notes: `galaxy/identity.gd` (`g.identity`) reads content.json
+  IDENTITY (`tools/content_identity.py`, keyed by atlas system key; a dev
+  galaxy has none and callers fall back). Fields: `gov`, `authority`
+  (concord, rust, vharr, port, coop, gallows, none: 6.1 builds law tables
+  on it), `economy` (`identity.gd ECONOMY` labels), three `exports` and
+  three `imports` from `merchant.gd GOODS`, `pop`, `landmark` [name, line],
+  `flavour`, `traffic` (five roles after the fixed hauler and miner,
+  `traffic.roles_for()`), `mood` and `ambience` (not wired into
+  `core/audio.gd` yet: 5.2-5.6 add the themes). `merchant.profile()`
+  trades exports and imports, and cargo offers carry an export to an
+  importer (`offer_good()`). The map panel adds Government, Population and
+  Landmark rows and fills "Imports, exports" once surveyed. 8.1-8.2 should
+  start production and consumption from these lists.

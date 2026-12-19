@@ -10,6 +10,7 @@ store them as integers.
 import json, os, sys
 from content_codex import ACHIEVEMENTS_V27, CODEX, CODEX_CATS, validate as validate_codex
 from content_atlas import ATLAS, validate_atlas
+from content_identity import IDENTITY, validate_identity
 
 R = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
 
@@ -822,6 +823,7 @@ def main():
     crafting = validate_crafting()
     validate_codex()
     validate_atlas(SYSTEMS)
+    validate_identity(ATLAS)
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
                   use="money" if r[0] in MONEY else "craft", tier=res_tier(i)) for i, r in enumerate(RES)],
@@ -835,6 +837,7 @@ def main():
     out["SITES"] = SITES        # v0.29 planet landing sites (surface)
     out["MOONS"] = MOONS  # v0.29 planet landings: moons (LAND)
     out["ATLAS"] = ATLAS  # galaxy redesign 1.1: the fixed 25-system map (content_atlas.py)
+    out["IDENTITY"] = IDENTITY  # galaxy redesign 5.1: each system's character (content_identity.py)
     path = os.path.join(os.path.dirname(__file__), "..", "godot", "content.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
