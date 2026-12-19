@@ -34,6 +34,21 @@ extends RefCounted
 ## sovereign with little loyalty, which grows back over LOYAL_REGROW. While
 ## occupied a system pays its holder less (resistance) and the sovereign
 ## would rather retake it than attack anywhere else.
+##
+## Supply-limited militaries (task 9.2): garrisons are built and kept from
+## the economy. A faction's war goods (WAR_GOODS: hull plating, machine
+## parts, reactor coolant for fuel) come from the station works it controls,
+## plus a smaller share bought from works in unclaimed space, that can reach
+## its systems over open routes (market.hops) and are working (not
+## disrupted, not short of an input; market.gd). Each connected group of a
+## faction's systems pools what its works make against what its garrisons
+## need into supply(si), 0..1: 1 when they make as much per point of garrison
+## cap as the faction's home works do at full health (baseline()). A
+## system supports garrison_cap * (SUPPLY_FLOOR .. 1) by its supply; a
+## garrison above that wears down over about 1 / SUPPLY_WEAR seconds instead
+## of vanishing. Blockade Foundry's routes and its parts and plating stop
+## reaching the other Clan holds, then its own works starve of alloys, and
+## Clan garrisons thin over the next hour; lift it and they rebuild.
 
 var g
 var near_acc := 0.0
@@ -65,6 +80,16 @@ const LOYAL_REGROW := 1800.0                  # s for loyalty to grow from 0 to 
 const NEW_LOYALTY := 20.0                     # loyalty to a sovereign that has just taken over
 const RESIST := 0.5                           # income lost to resistance at full loyalty to the old rulers
 const LIBERATE := 1.5                         # a sovereign's eagerness to retake its own systems
+const WAR_GOODS := ["plating", "parts", "coolant"]   # hulls, fittings and fuel (9.2)
+const SUPPLY_FLOOR := 0.35                    # share of its cap a cut-off garrison still holds (local stores, militia)
+const SUPPLY_WEAR := 1.0 / 1800.0             # share of an unsupplied surplus lost each second
+const TRADE_SHARE := 0.25                     # works in unclaimed space sell this share to any faction
+
+var _supply := {}                             # si -> 0..1, worked out each strategy step
+var _base := {}                               # faction -> baseline()
+var _base_db = null
+var _works := {}                              # good -> [[si, capacity]] of its works
+var _works_db = null
 
 func _init(game):
 	g = game
@@ -331,6 +356,7 @@ func strategy(dt: float, offline := false):
 	s.tick = int(s.get("tick", 0)) + 1
 	var rng := rng_for(int(s.tick))
 	sovereignty(dt, offline)
+	refresh_supply()
 	for f in PERSONA:
 		var e: Dictionary = g.factions.econ(f)
 		var mine := systems_of(f)
@@ -349,7 +375,7 @@ func strategy(dt: float, offline := false):
 		mine.sort_custom(func(a, b): return threat(a) > threat(b))
 		for si in mine:
 			var cur := float(s.strength.get(str(si), 0.0))
-			var room := garrison_cap(si) - cur
+			var room := supplied_cap(si) - cur
 			if room <= 0.0 or budget < STRENGTH_COST:
 				continue
 			var buy := minf(room, budget / STRENGTH_COST)
@@ -363,6 +389,11 @@ func strategy(dt: float, offline := false):
 			var over := float(s.strength.get(str(si), 0.0)) - garrison_cap(si)
 			if over > 0.0:
 				s.strength[str(si)] = garrison_cap(si) + over * maxf(0.0, 1.0 - 0.05 * dt)
+			# 9.2: what its supply cannot keep up wears away slowly
+			var sc := supplied_cap(si)
+			var short_s := minf(float(s.strength.get(str(si), 0.0)), garrison_cap(si)) - sc
+			if short_s > 0.0 and not s.contested.has(str(si)):
+				s.strength[str(si)] = float(s.strength[str(si)]) - short_s * minf(1.0, SUPPLY_WEAR * dt)
 		# a broke faction's garrisons wither instead of the treasury going negative
 		if float(e.credits) < 0.0:
 			for si in mine:
@@ -372,6 +403,147 @@ func strategy(dt: float, offline := false):
 		attack(f, p, rng)
 	move_fleets(dt)
 	battles(dt, offline)
+
+# ------------------------------------------------------- supply (9.2)
+
+## Share 0..1 of what a system's garrison needs that its faction's works can
+## supply (1 for a system no faction holds, or before the first step).
+func supply(si: int) -> float:
+	return float(_supply.get(si, 1.0))
+
+## The garrison a system's supply keeps up.
+func supplied_cap(si: int) -> float:
+	return garrison_cap(si) * (SUPPLY_FLOOR + (1.0 - SUPPLY_FLOOR) * supply(si))
+
+## How much of a works' war good counts for a faction: its own in full,
+## unclaimed space's in part, a rival's or yours not at all; nothing from
+## works that are stopped or short of an input.
+func works_share(f: String, m: int, k: String) -> float:
+	var o := str(gs().owner.get(str(m), ""))
+	var w := 1.0 if o == f else (TRADE_SHARE if o == "" else 0.0)
+	if w <= 0.0 or g.market.is_down(m) or not g.market.short(m, k).is_empty():
+		return 0.0
+	return w
+
+## What a faction's works make at full health: its own home systems' works
+## in full and unclaimed atlas systems' in part, every route open and every
+## works running. {good: capacity}, and "cap": the garrison cap of its home
+## systems, which that output is sized for.
+func baseline(f: String) -> Dictionary:
+	if is_same(_base_db, g.db.systems) and _base.has(f):
+		return _base[f]
+	if not is_same(_base_db, g.db.systems):
+		_base = {}
+		_base_db = g.db.systems
+	var out := {"cap": 0.0}
+	for k in WAR_GOODS:
+		out[k] = 0.0
+	for m in range(g.db.systems.size()):
+		var home := str(g.db.systems[m].get("faction", ""))
+		if home == f:
+			out.cap = float(out.cap) + garrison_cap(m)
+		var w := 1.0 if home == f else (TRADE_SHARE if home == "" else 0.0)
+		if w <= 0.0:
+			continue
+		for k in WAR_GOODS:
+			if g.market.role(m, k) == "sell":
+				out[k] = float(out[k]) + w * g.market.cap(m)
+	_base[f] = out
+	return out
+
+## Supply of each war good to a group of a faction's systems: {good: share
+## 0..1} of what their garrisons need, against the faction's full-health
+## output sized for its home garrisons. A faction spread past its home
+## systems with no new works stretches its supply thin.
+func supply_of(f: String, group: Array, avail := {}) -> Dictionary:
+	if avail.is_empty():
+		avail = available(f)
+	var base := baseline(f)
+	var need := 0.0
+	for si in group:
+		need += garrison_cap(si)
+	need /= maxf(1.0, float(base.cap))
+	var out := {}
+	for k in WAR_GOODS:
+		var have := 0.0
+		for wk in avail[k]:
+			if g.market.hops(int(wk[0]), int(group[0])) < INF:
+				have += float(wk[1])
+		out[k] = clampf(have / maxf(1.0, float(base[k]) * need), 0.0, 1.0)
+	return out
+
+## The works making each war good right now (not stopped, not short of an
+## input): {good: [[si, capacity, holder]]}.
+func working() -> Dictionary:
+	var out := {}
+	var wt := works_table()
+	var o: Dictionary = gs().owner
+	var down := {}
+	for k in WAR_GOODS:
+		out[k] = []
+		for wk in wt[k]:
+			var m := int(wk[0])
+			if not down.has(m):
+				down[m] = g.market.is_down(m)
+			if down[m] or not g.market.short(m, k).is_empty():
+				continue
+			out[k].append([m, float(wk[1]), str(o.get(str(m), ""))])
+	return out
+
+## The works whose war goods a faction can use this step, wherever they
+## are: {good: [[si, share * capacity]]} (see works_share()).
+func available(f: String, live := {}) -> Dictionary:
+	if live.is_empty():
+		live = working()
+	var out := {}
+	for k in WAR_GOODS:
+		out[k] = []
+		for wk in live[k]:
+			var w := 1.0 if wk[2] == f else (TRADE_SHARE if wk[2] == "" else 0.0)
+			if w > 0.0:
+				out[k].append([int(wk[0]), w * float(wk[1])])
+	return out
+
+## The works that make each war good: {good: [[si, capacity]]} (what a
+## station makes never changes in a galaxy, so it is worked out once).
+func works_table() -> Dictionary:
+	if is_same(_works_db, g.db.systems) and not _works.is_empty():
+		return _works
+	_works_db = g.db.systems
+	var out := {}
+	for k in WAR_GOODS:
+		out[k] = []
+	for m in range(g.db.systems.size()):
+		for k in WAR_GOODS:
+			if g.market.role(m, k) == "sell":
+				out[k].append([m, g.market.cap(m)])
+	return out
+
+## Every faction's systems, in groups that reach each other over open
+## routes, each group pooling its works' war goods.
+func refresh_supply():
+	_supply = {}
+	if g.get("market") == null:
+		return
+	var live := working()
+	for f in PERSONA:
+		var avail := available(f, live)
+		var left := systems_of(f)
+		while not left.is_empty():
+			var group: Array = []
+			var rest: Array = []
+			for si in left:
+				if group.is_empty() or g.market.hops(int(group[0]), si) < INF:
+					group.append(si)
+				else:
+					rest.append(si)
+			left = rest
+			var sup := supply_of(f, group, avail)
+			var r := 0.0
+			for k in WAR_GOODS:
+				r += float(sup[k]) / WAR_GOODS.size()
+			for si in group:
+				_supply[int(si)] = r
 
 ## Claim the best free neighbouring system the treasury can afford.
 func expand(f: String, p: Dictionary, rng: RandomNumberGenerator, offline: bool):

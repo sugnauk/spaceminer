@@ -140,6 +140,10 @@ func fill_galaxy_side(side: VBoxContainer):
 	var th: float = g.gsim.threat(si)
 	if gar > 0.5 or th > 0.5:
 		side.add_child(ui.lbl("Garrison %d   •   threat %d" % [int(gar), int(th)], 8, ui.C_BAD if th > gar else ui.C_TEXT))
+	var holder: String = g.galaxy.owner(si)
+	if g.gsim.PERSONA.has(holder) and g.gsim.supply(si) < 0.995:
+		var sp: float = g.gsim.supply(si)
+		side.add_child(ui.lbl("Supply %d%%: war goods cut off or short, garrison thinning" % int(sp * 100.0), 8, ui.C_BAD if sp < 0.6 else ui.C_DIM))
 	if gs.contested.has(str(si)):
 		var c: Dictionary = gs.contested[str(si)]
 		side.add_child(ui.lbl("CONTESTED: %s attack %s (%d vs %d)" % [g.factions.def(str(c.att)).get("short", c.att), g.factions.def(str(c.get("def", ""))).get("short", "?"), int(c.s), int(gar)], 8, ui.C_BAD))
