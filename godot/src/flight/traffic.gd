@@ -525,6 +525,8 @@ func load_cargo(a: Dictionary, what: String, from_wi := -1):
 	# task 5.1: freighters carry the exports of the system they load in
 	var at: int = int(a.home) if from_wi < 0 else from_wi
 	var ex: Array = g.galaxy.identity(g.db.system_of(at)).get("exports", []) if g.get("galaxy") != null else []
+	if not ex.is_empty() and g.get("merchant") != null:
+		ex = g.merchant.profile(g.db.system_of(at)).produces   # task 8.1: plus its economy's goods
 	if str(a.get("role", "")) == "hauler" and not ex.is_empty() and g.get("merchant") != null:
 		a.value = 0
 		for _i in range(rng.randi_range(1, 2)):

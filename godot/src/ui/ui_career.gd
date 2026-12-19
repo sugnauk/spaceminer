@@ -24,27 +24,36 @@ func build_trade(body: VBoxContainer):
 	var si: int = m.here_si()
 	var at: bool = m.docked()
 	var sname: String = g.universe.station_name(si)
-	body.add_child(ui.wrap_lbl("Buy where a station produces, sell where it consumes. Prices move as you trade and recover over time; what you know about other stations is only as fresh as your last visit.", 8, ui.C_DIM, 620))
+	body.add_child(ui.wrap_lbl("Buy where a station produces, sell where it consumes. Every station holds real stock: buying it out runs the price up, filling its store runs it down, and both drift back over time. What you know about other stations is only as fresh as your last visit.", 8, ui.C_DIM, 620))
 	body.add_child(ui.header("%s  //  freight %d/%d  //  %s" % [sname.to_upper(), m.used(), m.hold_cap(), "DOCKED" if at else "NOT DOCKED: fly to the station hub to trade"]))
 	var ev: String = m.event_text(si)
 	if ev != "":
 		body.add_child(ui.lbl("Station event: " + ev, 8, ui.C_GOLD))
+	var cat := ""
 	for k in m.ORDER:
 		var bp: float = m.buy_price(si, k)
 		var sp: float = m.sell_price(si, k)
 		var have := int(m.st().hold.get(k, 0))
 		if bp <= 0.0 and sp <= 0.0 and have == 0:
 			continue
+		# task 8.1: goods grouped by tier, each with the station's stock
+		var kc := str(m.GOODS[k].get("cat", ""))
+		if kc != cat:
+			cat = kc
+			body.add_child(ui.lbl(cat.to_upper(), 7, ui.C_CYAN))
 		var name_l: Label = ui.lbl(str(m.GOODS[k].name), 8, ui.C_TEXT)
 		name_l.custom_minimum_size.x = 150
-		var info: Label = ui.lbl(("sells %s" % g.fmt(bp) if bp > 0.0 else "") + ("   buys %s" % g.fmt(sp) if sp > 0.0 else "") + ("   hold %d" % have if have > 0 else ""), 8, ui.C_DIM)
+		var stx: String = g.market.stock_text(si, k)
+		var info: Label = ui.lbl(("sells %s" % g.fmt(bp) if bp > 0.0 else "") + ("   buys %s" % g.fmt(sp) if sp > 0.0 else "") + ("   (%s)" % stx if stx != "" else "") + ("   hold %d" % have if have > 0 else ""), 8, ui.C_DIM)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var row: HBoxContainer = ui.hbox([name_l, info])
 		if bp > 0.0:
-			row.add_child(ui.btn("Buy 10", func(): m.buy(k, 10), not at or m.room() <= 0, "", 8))
-			row.add_child(ui.btn("Fill", func(): m.buy(k, m.room()), not at or m.room() <= 0, "", 8))
+			var dry: bool = g.market.stock(si, k) < 1.0
+			row.add_child(ui.btn("Buy 10", func(): m.buy(k, 10), not at or m.room() <= 0 or dry, "Sold out" if dry else "", 8))
+			row.add_child(ui.btn("Fill", func(): m.buy(k, m.room()), not at or m.room() <= 0 or dry, "Sold out" if dry else "", 8))
 		if sp > 0.0 and have > 0:
-			row.add_child(ui.btn("Sell all", func(): m.sell(k, have), not at, "", 8))
+			var full: bool = g.market.room(si, k) <= 0
+			row.add_child(ui.btn("Sell all", func(): m.sell(k, have), not at or full, "The station's store is full" if full else "", 8))
 		body.add_child(row)
 	var hv: float = m.hold_value()
 	if hv > 0.0:
@@ -76,7 +85,7 @@ func build_trade(body: VBoxContainer):
 		var best_b := ""
 		var best_s := ""
 		for k in m.ORDER:
-			var pr: Array = kn.prices[k]
+			var pr: Array = kn.prices.get(k, [0.0, 0.0])
 			if float(pr[0]) > 0.0:
 				best_b += "%s %s  " % [str(m.GOODS[k].name).split(" ")[-1], g.fmt(float(pr[0]))]
 			if float(pr[1]) > 0.0:

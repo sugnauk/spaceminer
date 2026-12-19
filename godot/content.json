@@ -12164,5 +12164,212 @@
     ]
    ]
   }
+ },
+ "COMMODITIES": [
+  {
+   "name": "Water ice",
+   "cat": "raw",
+   "base": 14,
+   "key": "water"
+  },
+  {
+   "name": "Bulk ore",
+   "cat": "raw",
+   "base": 18,
+   "key": "bulkore"
+  },
+  {
+   "name": "Volatile gas",
+   "cat": "raw",
+   "base": 20,
+   "key": "volatiles"
+  },
+  {
+   "name": "Biomass",
+   "cat": "raw",
+   "base": 12,
+   "key": "biomass"
+  },
+  {
+   "name": "Hydroponic food",
+   "cat": "processed",
+   "base": 22,
+   "key": "food"
+  },
+  {
+   "name": "Reactor coolant",
+   "cat": "processed",
+   "base": 38,
+   "key": "coolant"
+  },
+  {
+   "name": "Refined alloys",
+   "cat": "processed",
+   "base": 44,
+   "key": "alloys"
+  },
+  {
+   "name": "Hull plating",
+   "cat": "processed",
+   "base": 56,
+   "key": "plating"
+  },
+  {
+   "name": "Machine parts",
+   "cat": "manufactured",
+   "base": 48,
+   "key": "parts"
+  },
+  {
+   "name": "Medical supplies",
+   "cat": "manufactured",
+   "base": 64,
+   "key": "meds"
+  },
+  {
+   "name": "Luxury textiles",
+   "cat": "manufactured",
+   "base": 90,
+   "key": "textiles"
+  },
+  {
+   "name": "Data cores",
+   "cat": "manufactured",
+   "base": 120,
+   "key": "cores"
+  }
+ ],
+ "ECONOMY_TRADE": {
+  "settled": {
+   "sells": [],
+   "buys": [
+    "volatiles"
+   ]
+  },
+  "mining": {
+   "sells": [
+    "bulkore"
+   ],
+   "buys": [
+    "volatiles"
+   ]
+  },
+  "ice": {
+   "sells": [
+    "volatiles"
+   ],
+   "buys": [
+    "alloys"
+   ]
+  },
+  "resort": {
+   "sells": [
+    "biomass"
+   ],
+   "buys": [
+    "alloys"
+   ]
+  },
+  "relic": {
+   "sells": [],
+   "buys": [
+    "volatiles"
+   ]
+  },
+  "capital": {
+   "sells": [],
+   "buys": [
+    "biomass"
+   ]
+  },
+  "trade": {
+   "sells": [
+    "alloys"
+   ],
+   "buys": [
+    "bulkore"
+   ]
+  },
+  "finance": {
+   "sells": [],
+   "buys": [
+    "biomass"
+   ]
+  },
+  "military": {
+   "sells": [],
+   "buys": [
+    "alloys"
+   ]
+  },
+  "industry": {
+   "sells": [],
+   "buys": [
+    "alloys",
+    "bulkore"
+   ]
+  },
+  "refining": {
+   "sells": [
+    "alloys"
+   ],
+   "buys": [
+    "bulkore"
+   ]
+  },
+  "shipyard": {
+   "sells": [],
+   "buys": [
+    "alloys"
+   ]
+  },
+  "hive": {
+   "sells": [
+    "volatiles"
+   ],
+   "buys": [
+    "biomass"
+   ]
+  },
+  "brood": {
+   "sells": [
+    "biomass"
+   ],
+   "buys": [
+    "bulkore"
+   ]
+  },
+  "electronics": {
+   "sells": [],
+   "buys": [
+    "volatiles"
+   ]
+  },
+  "customs": {
+   "sells": [
+    "biomass"
+   ],
+   "buys": [
+    "alloys"
+   ]
+  },
+  "transit": {
+   "sells": [],
+   "buys": [
+    "volatiles"
+   ]
+  },
+  "salvage": {
+   "sells": [
+    "alloys"
+   ],
+   "buys": []
+  },
+  "listening": {
+   "sells": [],
+   "buys": [
+    "volatiles"
+   ]
+  }
  }
 }

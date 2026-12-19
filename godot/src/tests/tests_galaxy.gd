@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -1810,7 +1810,7 @@ func test_identity():
 		ok(roles.all(func(r): return r in g.traffic.ROLES), "%s's traffic mix uses real roles" % nm)
 		# shops: the station's market is the identity's exports and imports
 		var pr: Dictionary = m.profile(si)
-		ok(pr.produces == idn.exports and pr.consumes == idn.imports, "%s's station sells its exports and buys its imports" % nm)
+		ok(pr.produces.slice(0, 3) == idn.exports and pr.consumes.slice(0, 3) == idn.imports, "%s's station sells its exports and buys its imports" % nm)
 		ok(m.buy_price(si, str(idn.exports[0])) > 0.0 and m.sell_price(si, str(idn.imports[0])) > 0.0, "%s prices its trade goods" % nm)
 	ok(gx.population_text(4_200_000_000) == "4.2 billion" and gx.population_text(310_000_000) == "310 million" and gx.population_text(8000) == "8,000", "populations read in words")
 	# changing the data changes the market
@@ -2761,3 +2761,73 @@ func test_map_panel():
 	ok(named == 9, "an unknown system shows every field as unknown")
 	ok(fh["Imports, exports"].begins_with("Exports ") and fh.has("Government") and fh.has("Landmark"), "your own system's panel shows its identity: government, landmark, trade (%s)" % fh["Imports, exports"])
 	ok(fc.get("Government", "") != wg.UNKNOWN and fc["Imports, exports"] == wg.UNKNOWN, "a charted system shows who runs it, not its trade")
+
+# ------------------------------------------------ station inventories (8.1)
+
+## Task 8.1: twelve commodities, real stock at every station, prices from
+## stock bounded by a floor and a ceiling, no negative stock, conservation.
+func test_inventories():
+	var m = g.merchant
+	var mk = g.market
+	ok(m.ORDER.size() == 12 and m.GOODS.has("bulkore") and m.GOODS.has("alloys"), "twelve commodities come from content.json")
+	for c in ["raw", "processed", "manufactured"]:
+		ok(m.ORDER.filter(func(k): return str(m.GOODS[k].cat) == c).size() == 4, "four %s goods" % c)
+	# every new good is traded somewhere
+	for k in m.ORDER:
+		var sold := false
+		var bought := false
+		for si in range(g.db.systems.size()):
+			sold = sold or mk.role(si, k) == "sell"
+			bought = bought or mk.role(si, k) == "buy"
+		ok(sold and bought, "%s is sold somewhere and bought somewhere" % m.GOODS[k].name)
+	var iw: int = g.db.system_by_key("ironwake")
+	var ci: int = g.db.system_by_key("cinder")
+	ok(mk.role(iw, "bulkore") == "sell" and mk.role(ci, "bulkore") == "buy" and mk.role(ci, "alloys") == "sell", "Ironwake sells bulk ore, Cinder buys it and sells alloys")
+	# liquidity: a capital holds more than a listening post
+	var prime: int = g.db.system_by_key("concord_prime")
+	var fw: int = g.db.system_by_key("farwatch")
+	ok(mk.cap(prime) > mk.cap(fw) and mk.cap(fw) >= mk.CAP_MIN, "a busy capital holds more stock than a listening post (%d vs %d)" % [mk.cap(prime), mk.cap(fw)])
+	# buy a station out: dock at Ironwake
+	g.S.current = g.universe.station_planet(iw)
+	g.S.player = g.fuel.pump().p
+	ok(m.docked() and m.here_si() == iw, "docked at Ironwake")
+	g.S.credits = 1.0e7
+	g.ship.st.cap = 5000
+	m.st().hold = {}
+	var stock0: float = mk.stock(iw, "bulkore")
+	var p0: float = m.buy_price(iw, "bulkore")
+	var tot0: float = mk.total("bulkore")
+	var got: int = m.buy("bulkore", 100)
+	ok(got == 100 and is_equal_approx(mk.stock(iw, "bulkore"), stock0 - 100.0), "buying takes units out of the station's stock")
+	ok(is_equal_approx(mk.total("bulkore") + float(m.st().hold.bulkore), tot0), "units are conserved between the station and your hold")
+	ok(m.buy_price(iw, "bulkore") > p0, "buying raises the price")
+	got += m.buy("bulkore", 5000)
+	ok(mk.stock(iw, "bulkore") == 0.0 and got == int(stock0), "buying a station out empties its stock (%d units)" % got)
+	ok(m.buy("bulkore", 10) == 0 and mk.stock(iw, "bulkore") >= 0.0, "an empty station sells no more, and stock never goes negative")
+	var base_p: float = float(m.GOODS.bulkore.price) * 0.75 * float(m.profile(iw).noise.bulkore)
+	ok(m.buy_price(iw, "bulkore") <= roundf(base_p * mk.CEIL * 10.0) / 10.0 + 0.1 and m.buy_price(iw, "bulkore") >= base_p * 1.7, "the price tops out at the ceiling")
+	# sell into Cinder until its store is full
+	g.S.current = g.universe.station_planet(ci)
+	g.S.player = g.fuel.pump().p
+	var s0: float = m.sell_price(ci, "bulkore")
+	var room0: int = mk.room(ci, "bulkore")
+	var have: int = int(m.st().hold.bulkore)
+	var tot1: float = mk.total("bulkore") + have
+	m.sell("bulkore", 20)
+	ok(m.sell_price(ci, "bulkore") < s0, "selling fills the buyer's store and lowers its price")
+	m.sell("bulkore", have)
+	var sold_n: int = have - int(m.st().hold.get("bulkore", 0))
+	ok(sold_n == mini(have, room0), "a buyer takes no more than its store holds (%d of %d)" % [sold_n, have])
+	ok(is_equal_approx(mk.total("bulkore") + int(m.st().hold.get("bulkore", 0)), tot1), "selling conserves units too")
+	ok(mk.factor(ci, "bulkore") >= mk.FLOOR and m.sell_price(ci, "bulkore") > 0.0, "the price never drops under the floor (%.2f)" % mk.factor(ci, "bulkore"))
+	# both drift back to target
+	for i in range(int(mk.RECOVER) + 5):
+		mk.step(1.0)
+	ok(is_equal_approx(mk.stock(iw, "bulkore"), mk.target(iw, "bulkore")) and is_equal_approx(mk.stock(ci, "bulkore"), mk.target(ci, "bulkore")), "stock drifts back to its target over time")
+	ok(is_equal_approx(m.buy_price(iw, "bulkore"), roundf(base_p * 10.0) / 10.0), "and the price with it")
+	# saves keep stock
+	var mk_save: Dictionary = g.S.inventory.duplicate(true)
+	ok(mk_save.stock.has(str(iw)), "stock is saved in the inventory store")
+	g.ship.st.cap = 40
+	m.st().hold = {}
+	g.S.current = 0

@@ -67,7 +67,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone D: Living Galaxy
 
-- [ ] 8.1 Commodities and inventories
+- [x] 8.1 Commodities and inventories
 - [ ] 8.2 Production and consumption
 - [ ] 8.3 Freight flows and NPC traffic
 - [ ] 8.4 Ore market regionalised
@@ -460,3 +460,13 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   region's kinds (Gulf anomalies, Graveyard derelicts), with `sig_mult` on
   scanner data. `plots.gd` shifts Crucible grades towards A and adds
   cindrite; `salvage.gd` raises the Graveyard's black-box chance (`box`).
+- 8.1 notes: `careers/market.gd` (`g.market`, store S.inventory {stock
+  {si: {good: units}}}). Twelve goods in content.json COMMODITIES
+  (`tools/content_market.py`: four raw, four processed, four manufactured);
+  a station trades its identity's exports and imports plus its economy's
+  goods (`ECONOMY_TRADE`), read through `merchant.profile()`. Sellers sit at
+  `TARGET_SELL` of capacity, buyers at `TARGET_BUY`; capacity (liquidity)
+  comes from population. Price factor `(target/stock)^ELASTIC` in
+  [`FLOOR`, `CEIL`]; `take`/`put` never go below 0 or above capacity. The
+  drift back to target in `market.step` is the stand-in 8.2 replaces with
+  recipes. The old `S.merchant.markets` stock and demand are dropped on load.

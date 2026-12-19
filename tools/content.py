@@ -12,6 +12,8 @@ from content_codex import ACHIEVEMENTS_V27, CODEX, CODEX_CATS, validate as valid
 from content_atlas import ATLAS, validate_atlas
 from content_identity import AUTHORITIES as IDENTITY_AUTHORITIES
 from content_law import table as law_table, validate_law, POSTS as SEC_POSTS, CONTACTS, TRUST_MAX, ORGS
+from content_identity import IDENTITY, ECONOMIES, GOODS as IDENTITY_GOODS
+from content_market import COMMODITIES, ECONOMY_TRADE, validate_market
 
 R = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
 
@@ -825,6 +827,7 @@ def main():
     validate_codex()
     validate_atlas(SYSTEMS)
     validate_law(IDENTITY_AUTHORITIES)
+    validate_market(IDENTITY, ECONOMIES, IDENTITY_GOODS)
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
                   use="money" if r[0] in MONEY else "craft", tier=res_tier(i)) for i, r in enumerate(RES)],
@@ -843,6 +846,8 @@ def main():
     out["CONTACTS"] = {k: dict(v, goods=list(v["goods"])) for k, v in CONTACTS.items()}  # 6.5: smuggler contacts
     out["TRUST_MAX"] = TRUST_MAX
     out["ORGS"] = {k: dict(v) for k, v in ORGS.items()}  # 6.6: organisations below faction level
+    out["COMMODITIES"] = [dict(v, key=k) for k, v in COMMODITIES.items()]  # 8.1: trade goods (content_market.py)
+    out["ECONOMY_TRADE"] = {k: dict(sells=list(v["sells"]), buys=list(v["buys"])) for k, v in ECONOMY_TRADE.items()}
     path = os.path.join(os.path.dirname(__file__), "..", "godot", "content.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)

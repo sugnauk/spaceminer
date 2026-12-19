@@ -1,12 +1,14 @@
 extends RefCounted
 ## Merchant career (rework milestone 5): commodity trading between stations.
 ##
-##  * Commodities: eight legal goods, separate from ore. Every station
-##    produces three (it sells them cheap) and consumes three (it buys them
-##    dear); the rest it does not trade. Which ones is seeded per system.
-##  * Prices move: buying drains a station's stock and raises its price,
-##    selling floods its demand and lowers its price; both recover over about
-##    fifteen minutes. Station events (shortages, gluts) push prices further.
+##  * Commodities: twelve legal goods in three tiers (task 8.1, content.json
+##    COMMODITIES), separate from ore. Every station produces some (it sells
+##    them cheap) and consumes others (it buys them dear): its identity's
+##    exports and imports plus its economy's raw and processed goods.
+##  * Prices come from real stock (careers/market.gd): buying drains a
+##    station's stock and raises its price, selling fills its store and
+##    lowers its price; both drift back over about fifteen minutes. Station
+##    events (shortages, gluts) push prices further.
 ##  * You only know a station's prices from your last visit: the trade
 ##    terminal shows how old each reading is. Data older than 30 minutes is
 ##    marked stale.
@@ -36,19 +38,10 @@ extends RefCounted
 var g
 var store_key := "merchant"
 
-const GOODS := {
-	"food": {"name": "Hydroponic food", "price": 22.0},
-	"water": {"name": "Water ice", "price": 14.0},
-	"meds": {"name": "Medical supplies", "price": 64.0},
-	"parts": {"name": "Machine parts", "price": 48.0},
-	"coolant": {"name": "Reactor coolant", "price": 38.0},
-	"plating": {"name": "Hull plating", "price": 56.0},
-	"textiles": {"name": "Luxury textiles", "price": 90.0},
-	"cores": {"name": "Data cores", "price": 120.0},
-}
-const ORDER := ["food", "water", "meds", "parts", "coolant", "plating", "textiles", "cores"]
-const STOCK := 400.0              # a producer's full stock
-const RECOVER := 900.0            # seconds for prices to settle back
+## Trade goods from content.json COMMODITIES (task 8.1): {key: {name,
+## price, cat}}, in the trade terminal's order.
+var GOODS := {}
+var ORDER: Array = []
 const STALE := 1800.0
 const INSURE_RATE := 0.06
 const INSURE_REFUND := 0.8
@@ -86,6 +79,9 @@ var interdict_cd := 60.0
 func _init(game):
 	g = game
 	rng.seed = 2468
+	for c in g.db.data.get("COMMODITIES", []):
+		GOODS[str(c.key)] = {"name": str(c.name), "price": float(c.base), "cat": str(c.cat)}
+		ORDER.append(str(c.key))
 
 func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
@@ -94,11 +90,13 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"hold": {}, "paid": {}, "markets": {}, "seen": {}, "events": {}, "offers": {}, "jobs": [],
+	return {"hold": {}, "paid": {}, "seen": {}, "events": {}, "offers": {}, "jobs": [],
 		"insured": 0.0, "next_id": 1, "profit": 0.0, "delivered": 0, "event_t": 120.0}
 
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
+func store_migrate(s: Dictionary, _from_version: int):
+	# task 8.1: station stock moved to S.inventory (market.gd)
+	if s.has("merchant") and s.merchant is Dictionary:
+		s.merchant.erase("markets")
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -106,7 +104,8 @@ func st() -> Dictionary:
 # ---------------------------------------------------------------- markets
 
 ## What a system's station produces and consumes: its identity's exports
-## and imports (task 5.1), else seeded.
+## and imports (task 5.1) plus its economy's extra goods (task 8.1), else
+## seeded.
 func profile(si: int) -> Dictionary:
 	if market_cache.has(si):
 		return market_cache[si]
@@ -121,29 +120,22 @@ func profile(si: int) -> Dictionary:
 	var noise := {}
 	for k in ORDER:
 		noise[k] = r.randf_range(0.9, 1.1)
-	var p := {"produces": pool.slice(0, 3), "consumes": pool.slice(3, 6), "noise": noise}
+	var p := {"produces": pool.slice(0, 4), "consumes": pool.slice(4, 8), "noise": noise}
 	# task 5.1: an atlas system's identity names its exports and imports
 	var idn: Dictionary = g.galaxy.identity(si) if g.get("galaxy") != null else {}
 	if idn.has("exports"):
 		p.produces = (idn.exports as Array).duplicate()
 		p.consumes = (idn.imports as Array).duplicate()
+		# task 8.1: its economy trades the raw and processed goods too
+		var et: Dictionary = g.db.data.get("ECONOMY_TRADE", {}).get(str(idn.get("economy", "")), {})
+		for k in et.get("sells", []):
+			if not p.produces.has(k) and not p.consumes.has(k):
+				p.produces.append(str(k))
+		for k in et.get("buys", []):
+			if not p.produces.has(k) and not p.consumes.has(k):
+				p.consumes.append(str(k))
 	market_cache[si] = p
 	return p
-
-## Live state of a station's market: {stock {k}, demand {k}}; demand
-## counts units sold there recently.
-func market(si: int) -> Dictionary:
-	var m: Dictionary = st().markets
-	var key := str(si)
-	if not m.has(key):
-		var stock := {}
-		var demand := {}
-		for k in profile(si).produces:
-			stock[k] = STOCK
-		for k in profile(si).consumes:
-			demand[k] = 0.0
-		m[key] = {"stock": stock, "demand": demand}
-	return m[key]
 
 func event_mult(si: int, k: String) -> float:
 	var e: Dictionary = st().events.get(str(si), {})
@@ -156,19 +148,15 @@ func buy_price(si: int, k: String) -> float:
 	var pr := profile(si)
 	if not pr.produces.has(k):
 		return 0.0
-	var stock := float(market(si).stock.get(k, STOCK))
-	var scarce := 1.0 + 0.6 * (1.0 - stock / STOCK)
-	return roundf(float(GOODS[k].price) * 0.75 * float(pr.noise[k]) * scarce * event_mult(si, k) * 10.0) / 10.0
+	return roundf(float(GOODS[k].price) * 0.75 * float(pr.noise[k]) * g.market.factor(si, k) * event_mult(si, k) * 10.0) / 10.0
 
 ## Price the station pays you (0 = it does not buy this).
 func sell_price(si: int, k: String) -> float:
 	var pr := profile(si)
 	if not pr.consumes.has(k):
 		return 0.0
-	var dem := float(market(si).demand.get(k, 0.0))
-	var sat := clampf(1.0 - dem / 600.0, 0.55, 1.0)
 	var om: float = g.orgs.sell_mult(si, "sell") if g.get("orgs") != null else 1.0
-	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * sat * event_mult(si, k) * risk_premium(si) * om * 10.0) / 10.0
+	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * g.market.factor(si, k) * event_mult(si, k) * risk_premium(si) * om * 10.0) / 10.0
 
 ## What danger adds to a station's buying price (v0.47).
 func risk_premium(si: int) -> float:
@@ -225,14 +213,14 @@ func buy(k: String, n: int) -> int:
 	var p := buy_price(si, k)
 	if p <= 0.0:
 		return 0
-	var mk := market(si)
 	var got := 0
 	var spent := 0.0
-	while got < n and room() > 0 and float(mk.stock[k]) >= 1.0 and float(g.S.credits) >= buy_price(si, k):
+	while got < n and room() > 0 and float(g.S.credits) >= buy_price(si, k):
 		var u := buy_price(si, k)
+		if g.market.take(si, k, 1) < 1:
+			break       # sold out
 		g.S.credits = float(g.S.credits) - u
 		spent += u
-		mk.stock[k] = float(mk.stock[k]) - 1.0
 		st().hold[k] = int(st().hold.get(k, 0)) + 1
 		got += 1
 	if got > 0:
@@ -247,14 +235,15 @@ func sell(k: String, n: int) -> float:
 	if sell_price(si, k) <= 0.0:
 		return 0.0
 	var have := int(st().hold.get(k, 0))
-	n = mini(n, have)
+	n = mini(mini(n, have), g.market.room(si, k))
 	if n <= 0:
+		if have > 0 and not g.smoke:
+			g.notify("%s's store of %s is full" % [g.universe.station_name(si), goods_name(k)], Color("#ff8a4a"))
 		return 0.0
-	var mk := market(si)
 	var got := 0.0
 	for i in range(n):
 		got += sell_price(si, k)
-		mk.demand[k] = float(mk.demand[k]) + 1.0
+		g.market.put(si, k, 1)
 	var avg := float(st().paid.get(k, 0.0)) / maxf(1.0, float(have))
 	st().paid[k] = maxf(0.0, float(st().paid.get(k, 0.0)) - avg * n)
 	st().hold[k] = have - n
@@ -568,13 +557,8 @@ func step(dt: float):
 	var dt1 := tick
 	tick = 0.0
 	var s := st()
-	# markets recover
-	for key in s.markets:
-		var mk: Dictionary = s.markets[key]
-		for k in mk.stock:
-			mk.stock[k] = minf(STOCK, float(mk.stock[k]) + STOCK * dt1 / RECOVER)
-		for k in mk.demand:
-			mk.demand[k] = maxf(0.0, float(mk.demand[k]) - 600.0 * dt1 / RECOVER)
+	# station stock drifts back (task 8.1, market.gd)
+	g.market.step(dt1)
 	# station events come and go
 	s.event_t = float(s.event_t) - dt1
 	for key in s.events.keys():
