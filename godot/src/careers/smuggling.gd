@@ -125,7 +125,8 @@ func meet(si: int) -> bool:
 
 ## The highest tier a contact offers you.
 func tier_cap(k: String) -> int:
-	return mini(4, trust(k) + 1)
+	var bonus: int = g.orgs.tier_bonus(k) if g.get("orgs") != null else 0
+	return mini(4, trust(k) + 1 + bonus)
 
 func _trust_add(k: String, d: int):
 	if k == "" or not met(k):
@@ -410,6 +411,8 @@ func declare(si: int, by := "customs") -> Dictionary:
 	for k in found:
 		n += int(found[k])
 	st().declared = int(st().declared) + 1
+	if g.get("orgs") != null:
+		g.orgs.on_declare(si, found)
 	g.bus.emit_event("scanned", {"by": by, "wi": int(g.S.current), "found": found, "declared": true})
 	g.notify("Declared %d unit%s: seized, nothing on your record" % [n, "" if n == 1 else "s"], Color("#7fd3ff"))
 	return found

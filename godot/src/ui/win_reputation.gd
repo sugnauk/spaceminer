@@ -20,6 +20,7 @@ func build(body: VBoxContainer):
 		body.add_child(ui.lbl("Crime stat %d: lawful factions rank you %s at best until your record is clear." % [lw.max_wanted(), rp.RANKS[cap]], 8, ui.C_BAD))
 	for k in rp.keys():
 		build_faction(body, str(k))
+	build_orgs(body)
 	build_record(body)
 	build_log(body)
 
@@ -64,6 +65,41 @@ func build_faction(body: VBoxContainer, key: String):
 		if not nxt.is_empty():
 			info.add_child(ui.wrap_lbl("At %s: %s" % [rp.RANKS[r + 1], "  •  ".join(nxt)], 8, ui.C_DIM, 740))
 	body.add_child(info)
+
+## Task 6.6: organisations below faction level, each its own score.
+func build_orgs(body: VBoxContainer):
+	var og = g.get("orgs")
+	if og == null:
+		return
+	var rp = g.reputation
+	body.add_child(ui.header("ORGANISATIONS"))
+	body.add_child(ui.wrap_lbl("Guilds, syndicates, settlements and customs services keep their own score. Each moves only on what it cares about: helping a syndicate never costs you with the law unless the law sees you break it.", 8, ui.C_DIM, 760))
+	for k in og.keys():
+		var r: int = og.rank(str(k))
+		var col := Color(rp.RANK_COL[r])
+		var bar: Control = ui.bar(160, 6, col)
+		bar.value = og.progress(str(k))
+		var d: Dictionary = og.def(str(k))
+		var head: Label = ui.lbl("%s  •  %s  •  %s  •  %s" % [og.name_of(str(k)), str(d.kind).capitalize(), rp.RANKS[r], og.next_text(str(k))], 8, col)
+		head.tooltip_text = "%s\nWorks in %s" % [str(d.line), og.where_text(str(k))]
+		head.mouse_filter = Control.MOUSE_FILTER_STOP
+		var info: VBoxContainer = ui.vbox([ui.hbox([head, bar])])
+		var now: Array = og.unlocks(str(k), r)
+		if not now.is_empty():
+			info.add_child(ui.wrap_lbl("Now: " + "  •  ".join(now), 8, ui.C_TEXT, 740))
+		if r < 5:
+			var nxt: Array = og.unlocks(str(k), maxi(3, r + 1))
+			if not nxt.is_empty():
+				info.add_child(ui.wrap_lbl("At %s: %s" % [rp.RANKS[maxi(3, r + 1)], "  •  ".join(nxt)], 8, ui.C_DIM, 740))
+		body.add_child(info)
+	var lg: Array = og.st().log
+	var n := 0
+	for i in range(lg.size() - 1, -1, -1):
+		var e: Dictionary = lg[i]
+		body.add_child(ui.lbl("%s %+d  •  %s" % [og.name_of(str(e.key)), roundi(float(e.d)), str(e.why)], 8, ui.C_GOOD if float(e.d) > 0.0 else ui.C_BAD))
+		n += 1
+		if n >= 5:
+			break
 
 func build_record(body: VBoxContainer):
 	var lw = g.law

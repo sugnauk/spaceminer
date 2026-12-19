@@ -17,7 +17,10 @@ extends RefCounted
 ##    plot contracts, rescues, cleared orbital sites and on-foot contracts
 ##    raise rep with whoever posted the work and cost rep with the faction
 ##    the work hurt (bounties on Clan aces cost Clan rep, Vharr kills cost
-##    Vharr rep, smuggling costs the law's rep and earns the Clans').
+##    Vharr rep, smuggling earns the Clans'). Since task 6.6 the law loses
+##    no rep over smuggling it never saw: only witnessed crimes cost it.
+##    Organisations below faction level (guilds, syndicates, settlements,
+##    customs) keep their own scores in orgs.gd.
 ##    Contract events arrive on the bus (bus.contract); board missions call
 ##    on_board_mission.
 ##  * crimes: every crime the law sees costs rep with the faction that
@@ -326,9 +329,10 @@ func discount(si := -1) -> float:
 	if si < 0:
 		si = here()
 	var f := station_faction(si)
+	var od: float = g.orgs.shop_discount(si) if g.get("orgs") != null else 0.0
 	if f == "":
-		return 0.0
-	return float(DISCOUNT[rank(f)])
+		return od
+	return maxf(float(DISCOUNT[rank(f)]), od)
 
 ## Discount that applies right now (0 unless docked).
 func discount_here() -> float:
@@ -341,6 +345,9 @@ func refusal(si := -1) -> String:
 	var f := station_faction(si)
 	if f != "" and hostile(f):
 		return "%s won't deal with you (Hostile)" % name_of(f)
+	# task 6.6: the organisation running the dock
+	if g.get("orgs") != null:
+		return g.orgs.dock_refusal(si)
 	return ""
 
 ## Shop display hook (shop_items.info): refusal and discount.
@@ -399,6 +406,8 @@ func on_board_mission(o: Dictionary, done: bool):
 		st().lines_done = int(st().lines_done) + 1
 		change(fac, LINE_BONUS + (HONOURED_BONUS if int(line.rank) >= 5 else 0.0), str(line.name))
 		why = str(line.name)
+	if g.get("orgs") != null:
+		g.orgs.on_board(o, here())
 	var rival := rival_of(o)
 	if rival != "" and rival != fac:
 		change(rival, -RIVAL_LOSS, why + " for " + name_of(fac))
@@ -437,10 +446,14 @@ func _on_contract(info: Dictionary):
 			rival = "rust"
 		"haul":
 			why = "cargo haul"
+			# task 6.6: a fixer's run counts with their organisation
+			# (orgs.gd), not with whoever runs the drop's station
+			if str(info.get("contact", "")) != "":
+				return
 			if bool(info.get("hidden", false)):
-				# laced cargo: the Clans pay for it, the law notices
+				# laced cargo: the Clans pay for it. The law minds it only
+				# if it catches you (law.gd), not as a morality score
 				issuer = "rust"
-				rival = law_faction(si)
 				why = "smuggling run"
 		"plot":
 			why = "plot contract"
@@ -461,7 +474,6 @@ func _on_contract(info: Dictionary):
 		"ground":
 			if bool(info.get("illegal", false)):
 				issuer = "rust"
-				rival = "corp" if law_faction(si) == "" else law_faction(si)
 				why = "back-room job"
 			else:
 				why = "on-foot contract"
@@ -478,7 +490,8 @@ func _on_contract(info: Dictionary):
 	if rival != "" and rival != issuer:
 		change(rival, -RIVAL_LOSS, why)
 
-## Contraband sold at a black market: the Clans like it, the law does not.
+## Contraband sold at a black market: the Clans like it. The law only minds
+## what it catches (task 6.6: no morality score).
 func _on_sold(info: Dictionary):
 	if not bool(info.get("illegal", false)):
 		return
@@ -486,7 +499,6 @@ func _on_sold(info: Dictionary):
 	if n <= 0:
 		return
 	change("rust", minf(3.0, 0.1 * n), "smuggling")
-	change("concord", -minf(2.0, 0.05 * n), "smuggling")
 
 # ---------------------------------------------------------------- crimes
 
@@ -496,6 +508,8 @@ func on_crime(kind: String, si: int, victim: String, levels: int):
 	var lf := law_faction(si)
 	var loss := CRIME_FINE_LOSS if levels <= 0 else CRIME_LEVEL_LOSS * levels
 	var label: String = str(g.law.CRIME_NAMES.get(kind, kind)).to_lower() if g.get("law") != null else kind
+	if g.get("orgs") != null:
+		g.orgs.on_crime(si, levels, label)
 	if lf != "":
 		change(lf, -loss, label)
 	var vk := victim

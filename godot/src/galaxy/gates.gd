@@ -172,7 +172,8 @@ func customs_chance(gt: Dictionary, terr := "") -> float:
 	if int(gt.si) == g.universe.outlaw_si():
 		return 0.0
 	var cls: String = g.routes.cls(g.routes.of(str(gt.route)))
-	return float(CUSTOMS.get(t, {}).get(cls, 0.0))
+	var om: float = g.orgs.scan_mult(int(gt.si)) if g.get("orgs") != null else 1.0
+	return float(CUSTOMS.get(t, {}).get(cls, 0.0)) * om
 
 func route_of(gt: Dictionary) -> Dictionary:
 	return g.routes.of(str(gt.route))
@@ -182,7 +183,9 @@ func fuel_cost(gt: Dictionary) -> float:
 	return g.universe.DRIVE_JUMP * g.routes.fuel_mult(route_of(gt)) * g.rfx.jump_fuel(int(gt.si), int(gt.to))
 
 func toll(gt: Dictionary) -> float:
-	return g.routes.toll(route_of(gt))
+	var om: float = g.orgs.buy_mult(int(gt.si), "toll") if g.get("orgs") != null else 1.0
+	var t: float = g.routes.toll(route_of(gt))
+	return t if om == 1.0 else roundf(t * om)
 
 # ----------------------------------------------------------- trip planning
 
@@ -305,6 +308,12 @@ func start(gt: Dictionary) -> bool:
 		g.notify(l, Color("#ff8a4a"))
 		return false
 	var q := _queue(gt)
+	# task 6.6: wardens who trust you wave you to the front
+	if g.get("orgs") != null and g.orgs.queue_skip(int(gt.si)):
+		seq = {"id": str(gt.id), "phase": "queue", "t": 0.0, "ahead": 0, "s": g.S}
+		if int(q.n) > 0:
+			g.notify("%s: the wardens wave you past %d waiting ship%s" % [str(gt.name), int(q.n), "" if int(q.n) == 1 else "s"], Color("#9fe8ff"))
+		return true
 	seq = {"id": str(gt.id), "phase": "queue", "t": QUEUE_STEP if int(q.n) > 0 else 0.0, "ahead": int(q.n), "s": g.S}
 	if int(q.n) > 0:
 		g.notify("%s: %d ship%s ahead of you in the queue" % [str(gt.name), int(q.n), "" if int(q.n) == 1 else "s"], Color("#9fe8ff"))

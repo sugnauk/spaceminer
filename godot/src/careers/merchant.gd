@@ -167,7 +167,8 @@ func sell_price(si: int, k: String) -> float:
 		return 0.0
 	var dem := float(market(si).demand.get(k, 0.0))
 	var sat := clampf(1.0 - dem / 600.0, 0.55, 1.0)
-	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * sat * event_mult(si, k) * risk_premium(si) * 10.0) / 10.0
+	var om: float = g.orgs.sell_mult(si, "sell") if g.get("orgs") != null else 1.0
+	return roundf(float(GOODS[k].price) * 1.3 * float(pr.noise[k]) * sat * event_mult(si, k) * risk_premium(si) * om * 10.0) / 10.0
 
 ## What danger adds to a station's buying price (v0.47).
 func risk_premium(si: int) -> float:
@@ -355,6 +356,9 @@ func offers(si: int) -> Array:
 	# task 6.5: a smuggler contact you have met posts runs here
 	if g.get("smuggling") != null and o[str(si)].filter(func(x): return x.has("contact")).is_empty():
 		o[str(si)].append_array(g.smuggling.runs_for(si))
+	# task 6.6: who posted each run, its pay by their view of you
+	if g.get("orgs") != null:
+		g.orgs.tag_offers(o[str(si)], si)
 	return o[str(si)]
 
 func make_offer(from_si: int, to_si: int) -> Dictionary:
@@ -495,7 +499,7 @@ func fail(j: Dictionary, why: String):
 	st().jobs.erase(j)
 	if g.get("smuggling") != null:
 		g.smuggling.on_run(j, false)
-	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed"})
+	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed", "org": str(j.get("org", "")), "contact": str(j.get("contact", ""))})
 	_log(j, "failed")
 	g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
 
@@ -531,7 +535,7 @@ func step_jobs():
 			if g.get("smuggling") != null:
 				g.smuggling.on_run(j, true)
 			_log(j, "done")
-			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done", "hidden": str(j.twist) == "hidden"})
+			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done", "hidden": str(j.twist) == "hidden", "org": str(j.get("org", "")), "contact": str(j.get("contact", ""))})
 			g.notify("Delivered %d %s: +%s CR" % [int(j.n), goods_name(str(j.res)), g.fmt(pay)], Color("#8fe07a"))
 
 # ------------------------------------------------------------------- death

@@ -59,7 +59,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 6.3 Danger to you
 - [x] 6.4 Records and response
 - [x] 6.5 Smuggling career
-- [ ] 6.6 Reputation with organisations
+- [x] 6.6 Reputation with organisations
 - [ ] 7.1 Intel store
 - [ ] 7.2 Hidden routes and places discovered
 - [ ] 7.3 Information trading
@@ -140,6 +140,28 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 6.6 notes: `factions/orgs.gd` (`g.orgs`), data in content.json `ORGS`
+  (content_law.py, validated). Nine organisations (authority, guild,
+  syndicate, settlement), each with `docks` (runs the station dock), `reach`,
+  `trade`, `earns`, `minds` and `access` perks. Rep points per org in
+  S.orgs on reputation.gd's six ranks (`STEPS`). Effects where it works:
+  Hostile dock refuses clearance (`dock_refusal`, interact.gd `held`; also
+  `reputation.refusal`), `buy_mult`/`sell_mult` by rank on shops
+  (`reputation.discount` takes the better), drive fuel (`fuel.unit_price`),
+  gate tolls (`gates.toll`), cargo sales (`merchant.sell_price`), fence
+  (`contraband.price`); `tag_offers` stamps `org` on cargo board offers
+  (contact's org for runs, the dock's org if it earns hauls), scales pay and
+  drops a Hostile org's work; perks `fast_lane` (`scan_mult` on gate and
+  dock customs), `queue_skip` (`gates.start`), `inner_circle`
+  (`smuggling.tier_cap`). Events: bus.contract (hauls carry `org` and
+  `contact`), cargo_sold, `reputation.on_crime` -> `on_crime` (only
+  witnessed crimes), `smuggling.declare` -> `on_declare` (betrayal of a
+  fixer's load), `law.pay_record` -> `on_fines`, board missions via
+  `reputation.on_board_mission`. The old morality links are gone: black
+  market sales and hidden hauls no longer cost the law's faction rep, and
+  contact runs no longer pay rep to the drop station's faction. Later:
+  orgs as mission-chain posters (9.5b), named leaders (10.3), reputation as
+  a discovery condition (7.2).
 - 6.5 notes: `careers/smuggling.gd` (`g.smuggling`). Customs hail: when
   `contraband.start_scan()` or a gate's customs roll (`gates._begin_scan`,
   new `hail` phase) would scan you with goods banned in that system aboard,

@@ -136,23 +136,102 @@ POSTS = {
 # delivery and falls with each lost load, and opens riskier, better-paid
 # runs (careers/smuggling.gd). Names are our own.
 #   system  atlas key of the station they work from
+#   org     the organisation they work for (ORGS, task 6.6)
 #   goods   contraband.gd GOODS keys they move
 #   line    how they introduce themselves
 CONTACTS = {
-    "crowe": dict(name="Vesna Crowe", system="outlaw_port", goods=["starsalt", "driftmoss", "burnrush", "spawnglass"],
+    "crowe": dict(name="Vesna Crowe", system="outlaw_port", org="lantern", goods=["starsalt", "driftmoss", "burnrush", "spawnglass"],
                   line="Runs the Lantern Market's back stalls. Moves anything, to anywhere, for a cut."),
-    "harrow": dict(name="Old Harrow", system="clan_hold", goods=["starsalt", "burnrush"],
+    "harrow": dict(name="Old Harrow", system="clan_hold", org="cinder_hand", goods=["starsalt", "burnrush"],
                    line="Clan cook with more product than the Clans can use. Wants it in Concord hands."),
-    "tensho": dict(name="Mira Tensho", system="free_port", goods=["driftmoss", "starsalt"],
+    "tensho": dict(name="Mira Tensho", system="free_port", org="lantern", goods=["driftmoss", "starsalt"],
                    line="Free-port broker. Legal on her dock, banned one jump away: that is her margin."),
-    "quill": dict(name="Quill", system="abandoned_works", goods=["burnrush", "cindrite"],
+    "quill": dict(name="Quill", system="abandoned_works", org="cinder_hand", goods=["burnrush", "cindrite"],
                   line="Strips the dead company's vaults for cindrite and stims. Pays in cash, asks nothing."),
-    "morrow": dict(name="Dace Morrow", system="crossroads", goods=["driftmoss", "cindrite"],
+    "morrow": dict(name="Dace Morrow", system="crossroads", org="lantern", goods=["driftmoss", "cindrite"],
                    line="Lane warden on the take. Knows which inspectors look away and when."),
-    "listener": dict(name="The Listener", system="farwatch", goods=["spawnglass", "burnrush"],
+    "listener": dict(name="The Listener", system="farwatch", org="lantern", goods=["spawnglass", "burnrush"],
                      line="Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."),
 }
 TRUST_MAX = 4
+
+# Organisations (task 6.6): standing with groups below faction level, each
+# its own score. Helping one never touches another by itself: a syndicate's
+# runs cost you with the law only through the crimes the law actually sees
+# (law.gd on_crime), never through a morality score. factions/orgs.gd.
+#   kind    authority, guild, syndicate or settlement
+#   faction the faction it answers to ("" for independents)
+#   docks   atlas systems where it runs the station dock: Hostile, you are
+#           refused docking there
+#   reach   further systems where it works (earns, minds and prices count
+#           in docks + reach)
+#   trade   prices its rank moves where it works: shops (station shops),
+#           fuel (drive fuel), toll (gate tolls), sell (what stations pay for
+#           cargo), fence (black market prices)
+#   earns   what raises it: haul (cargo hauls from its docks), run (its
+#           contacts' smuggling runs), fence, sell, bounty (bounties, escorts,
+#           cleared sites), rescue, salvage, plot (mining plots), back_room
+#           (Back Room jobs), declare (declaring at customs), fines (paying
+#           your record)
+#   minds   what lowers it besides failing its work: crime (a crime its
+#           people witness where it works), betrayal (losing or declaring a
+#           load its contacts gave you)
+#   access  [rank, perk, text]: fast_lane (customs scan you less where it
+#           works), queue_skip (waved to the front of its gate queues),
+#           inner_circle (its contacts offer runs a tier harder)
+ORG_KINDS = ["authority", "guild", "syndicate", "settlement"]
+ORG_TRADE = ["shops", "fuel", "toll", "sell", "fence"]
+ORG_EARNS = ["haul", "run", "fence", "sell", "bounty", "rescue", "salvage", "plot", "back_room", "declare", "fines"]
+ORG_MINDS = ["crime", "betrayal"]
+ORG_PERKS = ["fast_lane", "queue_skip", "inner_circle"]
+ORGS = {
+    "customs": dict(name="Concord Customs Service", kind="authority", faction="concord",
+                    docks=[], reach=["kepler", "ember", "glacier", "aurora", "concord_prime", "highbank"],
+                    line="Inspectors at every Concord dock and gate. Honest declarations earn a trusted-trader flag.",
+                    trade=["toll"], earns=["declare", "fines", "bounty"], minds=["crime"],
+                    access=[[3, "fast_lane", "Trusted-trader flag: customs scan you a quarter less"],
+                            [4, "fast_lane", "Green channel: customs scan you half as often"]]),
+    "charter": dict(name="Free-port Charter Board", kind="authority", faction="",
+                    docks=["free_port"], reach=["highbank"],
+                    line="The merchant houses that write the free port's charter and keep its lanes open.",
+                    trade=["shops", "sell"], earns=["haul", "sell", "declare", "fines"], minds=["crime"],
+                    access=[[4, "fast_lane", "Charter member: free-port customs scan you half as often"]]),
+    "toll_line": dict(name="Toll Line Wardens", kind="authority", faction="",
+                      docks=["narrows"], reach=["crossroads"],
+                      line="Wardens who hold the Narrows highway and charge every ship that uses it.",
+                      trade=["toll", "fuel"], earns=["bounty", "haul", "fines"], minds=["crime"],
+                      access=[[3, "queue_skip", "Waved to the front of the Toll Line gate queues"]]),
+    "prospectors": dict(name="Prospectors' Union", kind="guild", faction="",
+                        docks=[], reach=["kepler", "ember", "ironwake", "haven"],
+                        line="Independent miners who pool claims, haulers and rescue tugs.",
+                        trade=["sell", "fuel"], earns=["plot", "sell", "rescue"], minds=["crime"],
+                        access=[]),
+    "wreckwrights": dict(name="Wreckwrights' Guild", kind="guild", faction="",
+                         docks=["abandoned_works"], reach=["foundry", "crossroads"],
+                         line="Salvors who strip dead hulls and the dead company's yards, by guild rules.",
+                         trade=["shops", "sell"], earns=["salvage", "haul", "sell"], minds=["crime"],
+                         access=[]),
+    "colonies": dict(name="Free Colonies Compact", kind="settlement", faction="",
+                     docks=["haven", "crossroads"], reach=[],
+                     line="Settler councils who share patrols, fuel and work between their worlds.",
+                     trade=["fuel", "shops"], earns=["haul", "rescue", "bounty"], minds=["crime"],
+                     access=[]),
+    "frontier": dict(name="Gulf Settlers' Pact", kind="settlement", faction="",
+                     docks=["eidolon", "pale_reach", "farwatch"], reach=[],
+                     line="Three frontier towns past the Gulf that live on what pilots bring them.",
+                     trade=["shops", "sell"], earns=["haul", "rescue", "bounty", "sell"], minds=["crime"],
+                     access=[]),
+    "lantern": dict(name="Lantern Syndicate", kind="syndicate", faction="",
+                    docks=["outlaw_port"], reach=["free_port", "crossroads", "farwatch"],
+                    line="Runs the Lantern Market and every fixer who sells out of it.",
+                    trade=["fence"], earns=["run", "fence", "back_room"], minds=["betrayal"],
+                    access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
+    "cinder_hand": dict(name="Cinder Hand", kind="syndicate", faction="",
+                        docks=[], reach=["clan_hold", "abandoned_works"],
+                        line="Clan cooks and vault strippers who sell what the Clans can't use.",
+                        trade=["fence"], earns=["run", "fence"], minds=["betrayal"],
+                        access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
+}
 
 def validate_law(identity_authorities):
     """Every authority the identities name has a full law table (task 6.1)."""
@@ -177,6 +256,24 @@ def validate_law(identity_authorities):
         # a contact deals where their goods are not banned
         auth = IDENTITY[c["system"]]["authority"]
         assert not set(c["goods"]) & set(AUTHORITIES[auth]["illegal"]), (k, auth)
+    docked = {}
+    for k, o in ORGS.items():
+        assert o["name"] and o["line"] and o["kind"] in ORG_KINDS, k
+        assert o["docks"] or o["reach"], k
+        assert set(o["docks"]) <= keys and set(o["reach"]) <= keys, k
+        assert not set(o["docks"]) & set(o["reach"]), k
+        for d in o["docks"]:
+            assert d not in docked, (k, d, docked.get(d))   # one org runs a dock
+            docked[d] = k
+        assert set(o["trade"]) <= set(ORG_TRADE) and set(o["earns"]) <= set(ORG_EARNS), k
+        assert set(o["minds"]) <= set(ORG_MINDS), k
+        for a in o["access"]:
+            assert 1 <= a[0] <= 5 and a[1] in ORG_PERKS and a[2], (k, a)
+        # a syndicate never minds crime, and no faction answers for one
+        if o["kind"] == "syndicate":
+            assert "crime" not in o["minds"] and o["faction"] == "", k
+    for k, c in CONTACTS.items():
+        assert ORGS.get(c["org"], {}).get("kind") == "syndicate", k
     # the point of 6.1: the same act is legal somewhere and a crime elsewhere
     for act in ["illegal_mining", "restricted_ore", "salvage", "contraband"]:
         pens = {tuple(a["laws"][act]) for a in AUTHORITIES.values()}

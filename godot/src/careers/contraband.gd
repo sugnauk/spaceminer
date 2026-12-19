@@ -317,7 +317,9 @@ func step_scan(dt: float, docked: bool):
 	if docked or public:
 		if public and not dock_scanned:
 			dock_scanned = true
-			if rng.randf() < g.authority.customs(g.db.system_of(int(g.S.current))) / 100.0:
+			var csi: int = g.db.system_of(int(g.S.current))
+			var om: float = g.orgs.scan_mult(csi) if g.get("orgs") != null else 1.0
+			if rng.randf() < g.authority.customs(csi) / 100.0 * om:
 				start_scan(g.S.player, "customs")
 	else:
 		dock_scanned = false
@@ -350,7 +352,8 @@ func _free_port(wi: int) -> bool:
 func price(k: String) -> float:
 	var si := str(g.db.system_of(int(g.S.current)))
 	var sold := float(st().sold.get(si, {}).get(k, 0.0))
-	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0) * g.pay.found_mult())
+	var om: float = g.orgs.sell_mult(int(si), "fence") if g.get("orgs") != null else 1.0
+	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0) * g.pay.found_mult() * om)
 
 func sale_value() -> float:
 	var v := 0.0

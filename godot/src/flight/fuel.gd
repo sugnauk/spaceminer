@@ -234,7 +234,8 @@ func is_depot(si: int) -> bool:
 
 ## Credits per unit of drive fuel at a system's station, for your hull.
 func unit_price(si: int, markup := 1.0) -> float:
-	return g.universe.DRIVE_PRICE * markup * price(si) * g.pay.cost_mult()
+	var om: float = g.orgs.buy_mult(si, "fuel") if g.get("orgs") != null else 1.0
+	return g.universe.DRIVE_PRICE * markup * price(si) * g.pay.cost_mult() * om
 
 ## For the galaxy map's system panel.
 func price_text(si: int) -> String:

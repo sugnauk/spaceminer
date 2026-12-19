@@ -89,6 +89,7 @@ var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
+var orgs                    # galaxy 6.6: standing with organisations below faction level (src/factions/orgs.gd)
 var contraband
 var merchant
 var plots
@@ -315,6 +316,9 @@ func _ready():
 	reputation = Reputation.new(self)
 	stores.register(reputation)
 	reputation.connect_bus()
+	orgs = preload("res://src/factions/orgs.gd").new(self)
+	stores.register(orgs)
+	orgs.connect_bus()
 	contraband = Contraband.new(self)
 	stores.register(contraband)
 	contraband.connect_bus()
