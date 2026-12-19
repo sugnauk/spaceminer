@@ -37,7 +37,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 3.1 Region modifier module (PR #243)
 - [x] 3.2 Regions in play
 - [ ] 3.3 Region content
-- [x] 3.4 Hull and gear counters
+- [x] 3.4 Hull and gear counters (PR #246)
 - [x] 4.1 Route records and status
 - [ ] 4.2 Jump gates as places
 - [x] 4.3 Jump drive and natural passages
