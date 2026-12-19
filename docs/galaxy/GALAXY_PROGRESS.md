@@ -28,9 +28,9 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 1.5 Switch the game to the atlas (PR #237)
 - [x] 2.1 Atlas map drawing (PR #238)
 - [x] 2.2 Organic territory borders (PR #240)
-- [x] 2.3 Map controls (PR #NNN)
-- [x] 2.4 Overlays (political, geography, resources, discoveries first) (PR #NNN)
-- [x] 2.5 System information panel (PR #NNN)
+- [x] 2.3 Map controls (PR #244)
+- [x] 2.4 Overlays (political, geography, resources, discoveries first) (PR #244)
+- [x] 2.5 System information panel (PR #244)
 
 ## Milestone B: The Frontier
 
