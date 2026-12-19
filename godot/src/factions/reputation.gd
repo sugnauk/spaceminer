@@ -289,7 +289,7 @@ func station_faction(si: int) -> String:
 		return ""
 	if g.db.is_home(si):
 		return ["gov", "rust", "concord", "rust", "concord"][si % 5]
-	var own: String = g.galaxy.owner(si)
+	var own: String = g.galaxy.sovereign(si)    # staff stay on under an occupier
 	if own == "player":
 		return "gov"
 	if own == "vharr":

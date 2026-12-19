@@ -266,6 +266,8 @@ func system_facts(si: int) -> Array:
 	var out: Array = []
 	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
 	out.append(["Held by", owner_text(si) if kn >= 1 else UNKNOWN])
+	if kn >= 1 and g.galaxy.occupied(si):
+		out.append(["Sovereign", sovereign_text(si)])
 	out.append(["Security", (g.authority.security_text(si) if g.get("authority") != null else g.universe.security_name(si)) if kn >= 1 else UNKNOWN])
 	if g.get("authority") != null:
 		out.append(["Danger to you", g.authority.danger_text(si) if kn >= 1 else UNKNOWN])
@@ -331,6 +333,11 @@ func owner_text(si: int) -> String:
 	if o == "":
 		return "Neutral free port" if str(g.db.systems[si].archetype) == "commercial" else "Unclaimed"
 	return "%s (%s)" % [str(g.factions.def(o).name), g.factions.tier(o)]
+
+## Task 9.1: an occupied system's legal owner and how loyal its people are.
+func sovereign_text(si: int) -> String:
+	var sv: String = g.galaxy.sovereign(si)
+	return "%s by law, under occupation; loyalty %d%%" % [str(g.factions.def(sv).name), int(roundf(g.galaxy.loyalty(si)))]
 
 func services_text(si: int) -> String:
 	if str(g.db.systems[si].archetype) == "abandoned":

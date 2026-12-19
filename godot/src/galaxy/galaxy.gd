@@ -12,6 +12,8 @@ extends RefCounted
 ##   fleets      faction fleets moving along lanes (galaxy_sim.gd)
 ##   contested   {si: {...}} battles between factions (galaxy_sim.gd)
 ##   salvaged    {si: true} abandoned systems whose derelicts were stripped
+##   sov         {si: faction key} legal owner (task 9.1); absent = the holder
+##   loyalty     {si: 0..100} the people's loyalty to that sovereign
 ## Older saves get the block on load (migrate fills missing keys), with the
 ## default seed, so they see the same galaxy every time.
 
@@ -24,7 +26,7 @@ func state() -> Dictionary:
 	if not g.S.has("galaxy") or not g.S.galaxy is Dictionary:
 		g.S.galaxy = {}
 	var s: Dictionary = g.S.galaxy
-	for k in ["known", "owner", "strength", "contested", "salvaged"]:
+	for k in ["known", "owner", "strength", "contested", "salvaged", "sov", "loyalty"]:
 		if not s.has(k):
 			s[k] = {}
 	if not s.has("fleets"):
@@ -56,6 +58,7 @@ func _init_state(s: Dictionary):
 			continue
 		if str(sy.faction) != "":
 			s.owner[str(si)] = str(sy.faction)
+			s.sov[str(si)] = str(sy.faction)
 			s.strength[str(si)] = g.gsim.garrison_cap(si) * (0.8 if bool(sy.capital) else 0.5)
 		if bool(sy.capital):
 			s.known[str(si)] = maxi(1, int(s.known.get(str(si), 0)))
@@ -322,6 +325,37 @@ func owner(si: int) -> String:
 			return "player"
 	return o
 
+# ----------------------------------------------------------- sovereignty
+## Task 9.1: who owns a system by law is not always who holds it. owner()
+## above is practical control: the garrison, the gates, the rings and the
+## income. sovereign() is the legal owner whose law, stations and culture the
+## system keeps. A conquest changes control at once; the sovereign changes
+## only once the occupier has held the system long enough to wear the
+## people's loyalty to their old rulers down to nothing (galaxy_sim.gd
+## sovereignty()). Peaceful claims and your own systems change both at once.
+
+## The legal owner: "player", a faction key, or "".
+func sovereign(si: int) -> String:
+	var o := owner(si)
+	if o == "player" or g.db.is_home(si):
+		return o
+	var s := state()
+	return str(s.sov.get(str(si), o))
+
+## Practical control (the same as owner(), named for readers of 9.1).
+func controller(si: int) -> String:
+	return owner(si)
+
+## The people's loyalty to their sovereign, 0..100.
+func loyalty(si: int) -> float:
+	return float(state().loyalty.get(str(si), 100.0))
+
+## Held by a faction that is not its legal owner.
+func occupied(si: int) -> bool:
+	var c := owner(si)
+	var sv := sovereign(si)
+	return c != "" and sv != "" and c != sv
+
 ## Fraction of ring sectors you own across a system's reached planets.
 func player_sector_share(si: int) -> float:
 	var tot := 0
@@ -460,7 +494,7 @@ func culture_key(si: int) -> String:
 		return "rust"
 	if archetype(si) == "commercial":
 		return "traders"
-	var o := owner(si)
+	var o := sovereign(si)     # an occupied system keeps its own culture
 	if CULTURES.has(o):
 		return o
 	var fh := str(sys(si).get("faction", sys(si).get("home_of", "")))

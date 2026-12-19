@@ -23,6 +23,17 @@ extends RefCounted
 ## who owns a system, except in protected home regions. It never attacks the
 ## player (raids on the player belong to the combat stage) and offline it can
 ## never take territory from the player.
+##
+## Sovereignty vs control (task 9.1): a battle hands the winner control of a
+## system (S.galaxy.owner: garrison, gates, rings, income) but not the law.
+## The legal owner (S.galaxy.sov) and its laws, stations and culture stay
+## until the occupier has held it long enough to wear the people's loyalty
+## to them (S.galaxy.loyalty, 0..100) down to nothing: about SOV_HOLD seconds
+## with a full garrison, longer with a thin one, and never while the
+## sovereign is fighting to take it back. Then the occupier becomes the
+## sovereign with little loyalty, which grows back over LOYAL_REGROW. While
+## occupied a system pays its holder less (resistance) and the sovereign
+## would rather retake it than attack anywhere else.
 
 var g
 var near_acc := 0.0
@@ -48,6 +59,12 @@ const RIVALS := [["rust", "concord"]]          # skirmish only with a big edge
 const STRENGTH_COST := 12.0                   # credits per point of garrison
 const UPKEEP := 0.004                         # credits per point per second
 const BATTLE_K := 0.05                        # losses per second per enemy point
+const SOV_HOLD := 3600.0                      # s of full-garrison occupation to change the sovereign
+const MIN_GRIP := 0.25                        # a thin garrison still wears loyalty, slowly
+const LOYAL_REGROW := 1800.0                  # s for loyalty to grow from 0 to 100
+const NEW_LOYALTY := 20.0                     # loyalty to a sovereign that has just taken over
+const RESIST := 0.5                           # income lost to resistance at full loyalty to the old rulers
+const LIBERATE := 1.5                         # a sovereign's eagerness to retake its own systems
 
 func _init(game):
 	g = game
@@ -246,9 +263,13 @@ func garrison_cap(si: int) -> float:
 		c *= 2.0
 	return c
 
-## Credits a system yields its owner per second.
+## Credits a system yields its owner per second; an occupied one pays less
+## while its people are still loyal to their old rulers.
 func income(si: int) -> float:
-	return 2.0 + 0.35 * float(g.db.systems[si].value)
+	var inc := 2.0 + 0.35 * float(g.db.systems[si].value)
+	if g.galaxy.occupied(si):
+		inc *= 1.0 - RESIST * g.galaxy.loyalty(si) / 100.0
+	return inc
 
 ## Garrison strength a faction has in a system (0 if it does not hold it).
 ## The combat stage reads this to size raids.
@@ -309,6 +330,7 @@ func strategy(dt: float, offline := false):
 	var s := gs()
 	s.tick = int(s.get("tick", 0)) + 1
 	var rng := rng_for(int(s.tick))
+	sovereignty(dt, offline)
 	for f in PERSONA:
 		var e: Dictionary = g.factions.econ(f)
 		var mine := systems_of(f)
@@ -421,6 +443,8 @@ func attack(f: String, p: Dictionary, rng: RandomNumberGenerator):
 			if not at_war_or_rival_edge(f, o, mine, theirs):
 				continue
 			var ratio := mine / maxf(1.0, theirs)
+			if str(s.sov.get(str(j), "")) == f:
+				ratio *= LIBERATE     # its own people, under an occupier
 			if ratio > best_ratio:
 				best_ratio = ratio
 				best = [si, j]
@@ -490,11 +514,51 @@ func battles(dt: float, offline: bool):
 		if def_s <= 0.5 and floor_s == 0.0:
 			s.contested.erase(k)
 			var old := str(s.owner.get(k, ""))
+			if not s.sov.has(k):
+				s.sov[k] = old
 			s.owner[k] = str(c.att)
 			s.strength[k] = att
 			flip_sectors(si, old, str(c.att))
 			if not offline and g.galaxy.known(si) >= 1:
-				g.notify("%s took %s from the %s" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short], Color("#ff8a4a"))
+				var sv := str(s.sov.get(k, ""))
+				if sv == str(c.att):
+					g.notify("%s liberated %s from the %s" % [g.factions.def(sv).name, g.db.systems[si].name, g.factions.def(old).short], Color("#ff8a4a"))
+				else:
+					g.notify("%s took %s from the %s; %s law still applies" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short, g.factions.def(sv).short if sv != "" else "the old"], Color("#ff8a4a"))
+
+## Task 9.1: loyalty and the legal owner follow sustained control. Runs at
+## the start of every strategy step, so every held system has its sovereign
+## on record before a battle can change hands.
+func sovereignty(dt: float, offline := false):
+	var s := gs()
+	for k in s.owner.keys():
+		var ctl := str(s.owner[k])
+		if not s.sov.has(k):
+			s.sov[k] = ctl
+		var sv := str(s.sov[k])
+		var loy := float(s.loyalty.get(k, 100.0))
+		if sv == "" or sv == "player" or ctl == "player" or ctl == "" or ctl == sv:
+			# peaceful claims and your own space change hands at once; a
+			# sovereign's own people grow loyal again over time
+			if ctl != "":
+				s.sov[k] = ctl
+			s.loyalty[k] = minf(100.0, loy + 100.0 * dt / LOYAL_REGROW)
+			continue
+		var si := int(k)
+		var c: Dictionary = s.contested.get(k, {})
+		if not c.is_empty() and str(c.att) == sv:
+			continue    # the sovereign is fighting for it: nobody gives up yet
+		var grip := clampf(float(s.strength.get(k, 0.0)) / maxf(1.0, garrison_cap(si)), MIN_GRIP, 1.0)
+		loy -= 100.0 * dt / SOV_HOLD * grip
+		if loy > 0.0:
+			s.loyalty[k] = loy
+			continue
+		s.sov[k] = ctl
+		s.loyalty[k] = NEW_LOYALTY
+		if g.get("authority") != null:
+			g.authority.refresh()
+		if not offline and g.galaxy.known(si) >= 1:
+			g.notify("%s is now %s space: %s law applies" % [g.db.systems[si].name, g.factions.def(ctl).short, g.factions.def(ctl).short], g.factions.color(ctl))
 
 ## Hand ring sectors of reached planets to a system's new owner.
 func flip_sectors(si: int, from: String, to: String):

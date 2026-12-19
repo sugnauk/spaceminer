@@ -8,8 +8,11 @@ extends RefCounted
 ##    legal), a list of banned goods, and customs and corruption numbers for
 ##    tasks 6.2 and 6.5.
 ##  * Who rules a system: its identity's authority (content_identity.py),
-##    unless a faction has taken it from its atlas territory (then that
-##    faction's law applies), or nobody rules it and a faction holds it.
+##    unless a faction has become its legal sovereign in place of its atlas
+##    territory (then that faction's law applies), or nobody rules it and a
+##    faction holds it. Task 9.1: it follows the sovereign, not the military
+##    holder, so an occupied system keeps its laws until the occupation has
+##    lasted long enough to change the sovereign (galaxy_sim.gd).
 ##    Seeded dev galaxies have no identities: faction holders bring their law,
 ##    other lawful space falls back to Concord law, the rest has none.
 ##  * law.gd asks penalty(kind, si) before it records a crime: a legal act is
@@ -67,9 +70,9 @@ func get_auth(key: String) -> Dictionary:
 func key_of(si: int) -> String:
 	if si < 0 or si >= g.db.systems.size():
 		return "none"
-	var o: String = g.galaxy.owner(si) if g.get("galaxy") != null else ""
+	var o: String = g.galaxy.sovereign(si) if g.get("galaxy") != null else ""
 	var terr := str(g.db.systems[si].get("territory", ""))
-	# a faction that took the system from its atlas territory brings its law
+	# a faction that became sovereign in place of its atlas territory brings its law
 	if FACTION_AUTH.has(o) and o != terr:
 		return FACTION_AUTH[o]
 	var a := str(g.galaxy.identity(si).get("authority", "")) if g.get("galaxy") != null else ""
@@ -182,6 +185,7 @@ const HIDEOUT_CRIME := 5.0      # each gang hideout or Vharr nest
 const HAZARD_CRIME := 20.0      # region hazard 1.0
 const THIN_CRIME := 0.25        # per point of coverage under 50
 const THREAT_CRIME := 15.0
+const OCCUPIED_CRIME := 20.0    # unrest under an occupier, at full loyalty to the old rulers
 ## Inside a system (coverage_at): other planets keep this share, and coverage
 ## falls off away from the station and the gates (the patrol lanes).
 const OFF_PLANET := 0.7
@@ -271,6 +275,10 @@ func base_numbers(si: int) -> Dictionary:
 	var a := of(si)
 	var fac := str(a.get("faction", ""))
 	var gs = g.get("gsim")
+	# task 9.1: an occupied system's police are cut off from their garrison
+	# (strength() below is 0 for them) and its people resist the occupier
+	if g.get("galaxy") != null and g.galaxy.occupied(si):
+		out.crime += OCCUPIED_CRIME * g.galaxy.loyalty(si) / 100.0
 	if float(a.get("patrol", 0.0)) <= 0.0 or fac == "" or gs == null:
 		return out
 	var cap: float = gs.garrison_cap(si)

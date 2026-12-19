@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -1522,14 +1522,22 @@ func test_authority():
 	law.st().fines = {}
 	cb.st().hold = {}
 	g.S.current = 0
-	# a faction that takes a system brings its law
+	# a faction that becomes a system's sovereign brings its law (9.1: holding
+	# it is not enough, see test_sovereignty)
 	var held = gx.state().owner.get(str(hb), null)
+	var sov_was = gx.state().sov.get(str(hb), null)
 	gx.state().owner[str(hb)] = "vharr"
-	ok(au.key_of(hb) == "swarm", "Highbank taken by the Vharr falls under Swarm law")
+	ok(au.key_of(hb) == "concord", "Highbank held by a Vharr army keeps Concord law")
+	gx.state().sov[str(hb)] = "vharr"
+	ok(au.key_of(hb) == "swarm", "Highbank ruled by the Vharr falls under Swarm law")
 	if held == null:
 		gx.state().owner.erase(str(hb))
 	else:
 		gx.state().owner[str(hb)] = held
+	if sov_was == null:
+		gx.state().sov.erase(str(hb))
+	else:
+		gx.state().sov[str(hb)] = sov_was
 	ok(au.key_of(hb) == "concord", "and back under Concord law when it is returned")
 	# what the player reads
 	ok(au.summary(prime).begins_with("Concord law. Bans Starsalt"), "the map panel names the law and its banned goods")
@@ -2261,6 +2269,93 @@ func test_strategy():
 	for i in range(300):
 		g.gsim.strategy(2.0, true)
 	ok(str(a) == str(snapshot()), "faction strategy is deterministic for a seed")
+
+func _sov_settle(si: int):
+	var s: Dictionary = g.galaxy.state()
+	var k := str(si)
+	s.owner[k] = "concord"
+	s.sov[k] = "concord"
+	s.loyalty[k] = 100.0
+	s.strength[k] = g.gsim.garrison_cap(si)
+
+## A battle the attacker wins outright, then a full garrison.
+func _sov_conquer(si: int, by: String):
+	var s: Dictionary = g.galaxy.state()
+	var k := str(si)
+	var cap: float = g.gsim.garrison_cap(si)
+	s.strength[k] = 0.0
+	s.contested[k] = {"att": by, "def": str(s.owner.get(k, "")), "s": cap, "from": int(g.galaxy.sys(si).lanes[0]), "t": 0.0}
+	g.gsim.battles(2.0, true)
+	s.strength[k] = cap
+
+## Task 9.1: a Concord-ruled Crossroads taken by a Clan army stays Concord by
+## law until the Clans have held it for about an hour; a thin garrison takes
+## longer, a counter-attack stops the clock, and liberation brings it back.
+## (Faction home regions are protected and never change hands at all.)
+func test_sovereignty():
+	t.fresh()
+	var gx = g.galaxy
+	var sim = g.gsim
+	var au = g.authority
+	var s: Dictionary = gx.state()
+	var hb: int = g.db.system_by_key("crossroads")
+	var k := str(hb)
+	var cap: float = sim.garrison_cap(hb)
+	_sov_settle(hb)
+	ok(gx.sovereign(hb) == "concord" and not gx.occupied(hb) and is_equal_approx(gx.loyalty(hb), 100.0), "Crossroads starts as Concord space, loyal")
+	var crime0: float = au.base_numbers(hb).crime
+	var inc0: float = sim.income(hb)
+	_sov_conquer(hb, "rust")
+	au.refresh()
+	ok(gx.owner(hb) == "rust" and gx.sovereign(hb) == "concord" and gx.occupied(hb), "a Clan victory takes control, not sovereignty")
+	ok(au.key_of(hb) == "concord", "the occupied system keeps Concord law")
+	ok(not g.galaxy.occupied(g.db.system_by_key("highbank")), "nothing else is occupied")
+	ok(float(au.base_numbers(hb).crime) > crime0, "occupation brings unrest")
+	ok(sim.income(hb) < inc0, "a loyal people pay their occupier less")
+	for i in range(30):
+		sim.sovereignty(60.0, true)
+	ok(gx.sovereign(hb) == "concord" and gx.loyalty(hb) > 0.0 and gx.loyalty(hb) < 100.0, "half an hour later: still Concord by law, loyalty %d%%" % int(gx.loyalty(hb)))
+	# the Concord fighting to take it back stops the clock
+	var l0: float = gx.loyalty(hb)
+	s.contested[k] = {"att": "concord", "def": "rust", "s": 10.0, "from": 0, "t": 0.0}
+	for i in range(30):
+		sim.sovereignty(60.0, true)
+	ok(is_equal_approx(gx.loyalty(hb), l0), "loyalty holds while the sovereign fights for it")
+	s.contested.erase(k)
+	var mins := 30
+	while gx.sovereign(hb) == "concord" and mins < 120:
+		sim.sovereignty(60.0, true)
+		mins += 1
+	au.refresh()
+	ok(mins >= 55 and mins <= 65, "the law changes after about an hour of sustained control (%d min)" % mins)
+	ok(gx.sovereign(hb) == "rust" and au.key_of(hb) == "clans" and not gx.occupied(hb), "after an hour of sustained control it is Clan space under Clan law")
+	ok(gx.loyalty(hb) < 30.0, "a new sovereign starts with little loyalty")
+	# liberation: the Concord retakes it and its new loyalty wears fast
+	_sov_conquer(hb, "concord")
+	ok(gx.owner(hb) == "concord" and gx.sovereign(hb) == "rust" and au.key_of(hb) == "clans", "retaken by the Concord: Clan law until the Clans' hold fades")
+	for i in range(15):
+		sim.sovereignty(60.0, true)
+	au.refresh()
+	ok(gx.sovereign(hb) == "concord" and au.key_of(hb) == "concord", "a shallow new loyalty is gone in a quarter hour")
+	# a thin garrison wears loyalty slower
+	t.fresh()
+	s = gx.state()
+	_sov_settle(hb)
+	_sov_conquer(hb, "rust")
+	s.strength[k] = cap * 0.1
+	for i in range(65):
+		sim.sovereignty(60.0, true)
+	ok(gx.sovereign(hb) == "concord", "a thin garrison has not changed the law in an hour")
+	# saves
+	var path := "user://test_sov.save"
+	var loy: float = gx.loyalty(hb)
+	ok(g.saver.save(path) and g.saver.load_game(path), "save and load")
+	ok(gx.sovereign(hb) == "concord" and gx.owner(hb) == "rust" and absf(gx.loyalty(hb) - loy) < 0.01, "sovereignty, control and loyalty survive a save")
+	# peaceful claims and older saves: no record means the holder rules it
+	s = gx.state()
+	s.sov.erase(k)
+	ok(gx.sovereign(hb) == gx.owner(hb), "a system with no sovereign on record is ruled by its holder")
+	t.fresh()
 
 func test_offline_safe():
 	open_all()
