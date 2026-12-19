@@ -182,6 +182,10 @@ func build_market():
 	var wi := int(g.S.current)
 	ui.body.add_child(ui.hbox([ui.wrap_lbl("Contracts and missions are in the Contracts app (%s)." % g.controls.label("win_contracts"), 8, ui.C_DIM, 420), ui.btn("Open contracts", func(): ui.open("contracts"), false, "", 8)]))
 	ui.body.add_child(ui.header("Market at " + g.db.planets[wi].name))
+	var ore_note := ui.lbl("", 8, ui.C_DIM)
+	ui.add_live(ore_note, func(): return g.economy.region_note(g.db.system_of(wi)))
+	ore_note.text = g.economy.region_note(g.db.system_of(wi))
+	ui.body.add_child(ore_note)
 	for e in g.S.market.events:
 		ui.body.add_child(ui.lbl("• " + e.text + " (" + str(int(e.time)) + "s)", 8, ui.C_GOLD))
 	var grid := GridContainer.new()

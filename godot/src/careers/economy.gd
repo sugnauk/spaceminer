@@ -1,6 +1,13 @@
 extends RefCounted
 ## Dynamic market (bounded prices, saturation and recovery, demand events)
 ## and contracts with faction reputation.
+##
+## Ore is regional (galaxy 8.4): on top of the global market, each system
+## pays its own rate for mined ore, from what its station does with bulk
+## ore (careers/market.gd). A refinery or foundry that buys ore pays a
+## premium that climbs as its shelf runs short (a raided or blockaded
+## supply line makes it dearer); a mining system that sells ore is glutted
+## and pays less; a system that does neither pays the plain rate.
 
 var g
 const FLOOR := 0.6
@@ -16,6 +23,40 @@ func mult(i: int) -> float:
 			m *= float(e.mult)
 	return clampf(m, FLOOR, CEIL + 0.4)
 
+const ORE_BUY := 0.85     # buyer's rate = ORE_BUY + ORE_SHORT * its bulk ore price factor
+const ORE_SHORT := 0.35   # (1.2 at target, up to 1.48 when its shelf runs dry)
+const ORE_GLUT := 0.75    # miner's rate = ORE_GLUT + ORE_SPARE * factor (0.85 at target)
+const ORE_SPARE := 0.1
+
+## A system's rate for mined ore (1 = the plain global price).
+func region_si(si: int) -> float:
+	if si < 0 or g.get("market") == null:
+		return 1.0
+	match g.market.role(si, "bulkore"):
+		"buy":
+			return ORE_BUY + ORE_SHORT * g.market.factor(si, "bulkore")
+		"sell":
+			return ORE_GLUT + ORE_SPARE * g.market.factor(si, "bulkore")
+	return 1.0
+
+## The ore rate at a planet's system.
+func region(wi: int) -> float:
+	if wi < 0 or wi >= g.db.planets.size():
+		return 1.0
+	return region_si(g.db.system_of(wi))
+
+## One line on why this system pays what it does for ore.
+func region_note(si: int) -> String:
+	var r := region_si(si)
+	var pct := int(roundf((r - 1.0) * 100.0))
+	match g.market.role(si, "bulkore") if si >= 0 and g.get("market") != null else "":
+		"buy":
+			var why := "its works are short of ore" if g.market.factor(si, "bulkore") > 1.15 else "its works buy ore"
+			return "Ore pays +%d%% here: %s." % [pct, why]
+		"sell":
+			return "Ore pays %d%% here: ore is mined locally, so the market is glutted." % pct
+	return "Ore pays the plain rate here: nobody local buys or mines bulk ore."
+
 func rep_bonus() -> float:
 	var best := 0.0
 	for k in g.S.rep:
@@ -25,7 +66,7 @@ func rep_bonus() -> float:
 ## Unit price at a planet, including every modifier. Never below 60% of base.
 func price(i: int, wi: int, player := false) -> float:
 	var base := float(g.db.res(i).value)
-	var p := base * mult(i)
+	var p := base * mult(i) * region(wi)
 	var f := 1.0 + int(g.S.upgrades.refine) * 0.08 + rep_bonus()
 	var w: Dictionary = g.S.worlds[wi]
 	for b in w.structures:

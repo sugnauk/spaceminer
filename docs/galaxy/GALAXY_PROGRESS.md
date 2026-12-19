@@ -70,7 +70,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 8.1 Commodities and inventories
 - [x] 8.2 Production and consumption
 - [x] 8.3 Freight flows and NPC traffic
-- [ ] 8.4 Ore market regionalised
+- [x] 8.4 Ore market regionalised
 - [ ] 8.5 Economic contracts
 - [ ] 8.6 Mining concessions
 - [ ] 9.1 Sovereignty vs control
@@ -508,3 +508,13 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   from 1.08x to 1.34x; soak median stays 1.00. The live order book resets
   when the game state changes (`_check_game`). 8.5 can read `freight()` and
   `inbound()` for real needs; 9.4 conflict events can call `raid()`.
+- 8.4 notes: `careers/economy.gd` `region_si()` scales mined-ore prices
+  by system on top of the global market, from what the station does with
+  bulk ore in `careers/market.gd`: a buyer (refining, industry, trade,
+  brood) pays 0.85 + 0.35 x its live bulk ore price factor (+20% at
+  target, up to +48% when its yard runs dry, so a raided ore line makes
+  the foundry dearer), a mining system pays 0.75 + 0.1 x factor (-15%),
+  others the plain rate. Cinder pays about 1.2x, Concord Prime 1.0,
+  Ironwake 0.85. The market tab says why; the map panel has an Ore price
+  row (the usual rate, not today's). Selling ore does not fill the
+  station's bulk ore shelf: mined ore stays in its own global market.
