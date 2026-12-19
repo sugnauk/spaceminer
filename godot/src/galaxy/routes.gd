@@ -39,6 +39,9 @@ const CLASS := {
 }
 ## Known hidden passages are jumpable (task 4.3). Corridors open with 6.1.
 const HIDDEN_JUMPABLE := true
+## A slow passage's catch: the drive recharge it leaves you with, times its
+## "slow" (kept at the old two minutes when 4.6 cut the normal recharge).
+const SLOW_RECHARGE := 120.0
 ## Drive fuel multiplier per galaxy unit of an off-lane drive jump (on top of
 ## the passage class's 1.5), with a lane's length (0.2) as the minimum.
 const DRIVE_LANE := 0.2
@@ -322,7 +325,7 @@ func cross(legs: Array, to_wi: int, roll := -1.0) -> String:
 	if slow > 1.0 and g.get("universe") != null:
 		var st: Dictionary = g.universe.st()
 		var left := maxf(0.0, float(st.get("ls_ready", 0.0)) - _now())
-		st.ls_ready = _now() + maxf(left, g.universe.LIGHTSPEED_COOLDOWN) * slow
+		st.ls_ready = _now() + maxf(left, SLOW_RECHARGE) * slow
 		said.append("the slow passage drains the drive")
 	return ", ".join(said)
 
