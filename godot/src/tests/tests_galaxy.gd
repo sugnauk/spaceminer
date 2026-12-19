@@ -48,13 +48,32 @@ func test_travel_times():
 	ok(u.LIGHTSPEED_COOLDOWN <= u.TRIP_SPOOL + u.trip_tunnel(here + 1), "the recharge is shorter than a trip, so it is never dead time")
 	ok(g.routes.SLOW_RECHARGE > u.LIGHTSPEED_COOLDOWN, "a slow passage still costs a long recharge")
 	u.trip_spool = false
+	# the flights draw on module RNGs; put them back after, so later suites
+	# (test_autoplay in core) run on the same random sequence as before
+	var rngs := _module_rngs()
+	var saved: Array = rngs.map(func(r): return r.state)
 	var r: Dictionary = preload("res://src/tests/travel_probe.gd").new(g, t).measure(["moon", "planet", "outer", "gate"])
+	for i in range(rngs.size()):
+		rngs[i].state = saved[i]
 	var P = preload("res://src/tests/travel_probe.gd")
 	for k in r:
 		var tg: Array = P.TARGETS[k]
 		var sec := float(r[k].s)
 		ok(sec >= float(tg[1]) * 0.75 and sec <= float(tg[2]) * 1.25, "%s takes %.0f s (target %d-%d s, within 25%%)" % [tg[0], sec, int(tg[1]), int(tg[2])])
 	t.fresh()
+
+## Every RandomNumberGenerator a module keeps (g.<name>.<var>).
+func _module_rngs() -> Array:
+	var out: Array = []
+	for p in g.get_property_list():
+		var m = g.get(str(p.name))
+		if not (m is RefCounted) or m is RandomNumberGenerator:
+			continue
+		for q in m.get_property_list():
+			var v = m.get(str(q.name))
+			if v is RandomNumberGenerator and not out.has(v):
+				out.append(v)
+	return out
 
 # ------------------------------------------------------------- generation
 
