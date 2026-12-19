@@ -11,7 +11,7 @@ extends Control
 ## given from the side panel (ui.gd fill_galaxy_side).
 ## Dev: --map-overlay <name>, --map-zoom <z>, --map-system, --reveal (every
 ## system surveyed), --map-passages (every hidden passage known), --map-sim <seconds> (fast-forward faction strategy),
-## --map-plan <key,key> (plot a route).
+## --map-plan <key,key> (plot a route), --map-mode <profile[,avoid]>.
 
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
@@ -101,6 +101,12 @@ func _init(game):
 				for k in args[i + 1].split(","):
 					if g.db.system_by_key(k) >= 0:
 						g.galaxy.plan_add(g.db.system_by_key(k))
+			if args[i] == "--map-mode" and i + 1 < args.size():
+				# dev: route planner profile and avoid faction, "safest" or "quiet,concord"
+				var mv := args[i + 1].split(",")
+				g.planner.set_mode(mv[0])
+				if mv.size() > 1:
+					g.planner.set_avoid(mv[1])
 			if args[i] == "--reveal":
 				for si in range(g.db.systems.size()):
 					g.galaxy.reveal(si, 2)
@@ -743,14 +749,37 @@ func draw_galaxy(a: float):
 	draw_legend(a, ov)
 
 ## Your plotted route (task 2.3): a bright line through every stop, each stop
-## numbered and the destination marked.
+## numbered and the destination marked. The planner (task 4.4) picks the
+## path by profile: the other profiles' routes show dashed in their own
+## colours where they differ, and refuel stops get a FUEL tag.
 func draw_plan(a: float, here: int, t: float):
-	var path: Array = g.galaxy.plan_path(here)
+	if g.galaxy.plan().is_empty():
+		return
+	var pl = g.planner
+	var res: Dictionary = pl.current()
+	var path: Array = res.path
+	var cur: String = pl.mode()
+	var mine := {}
+	for i in range(path.size() - 1):
+		mine[_pk(int(path[i]), int(path[i + 1]))] = true
+	for m in pl.ORDER:
+		if m == cur:
+			continue
+		var alt: Array = pl.current(m).path
+		var col: Color = pl.profile_col(m)
+		for i in range(alt.size() - 1):
+			if mine.has(_pk(int(alt[i]), int(alt[i + 1]))):
+				continue
+			dashed(sys_screen(int(alt[i])), sys_screen(int(alt[i + 1])), Color(col, 0.85 * a), 2.0, 6.0)
+	var col0 := C_DEST
 	for i in range(path.size() - 1):
 		var p1 := sys_screen(int(path[i]))
 		var p2 := sys_screen(int(path[i + 1]))
-		draw_line(p1, p2, Color(C_DEST, 0.22 * a), 7.0, true)
-		draw_line(p1, p2, Color(C_DEST, 0.95 * a), 2.0, true)
+		if res.drive.has(i):
+			dashed(p1, p2, Color(0.78, 0.6, 1.0, 0.95 * a), 2.0, 7.0)
+			continue
+		draw_line(p1, p2, Color(col0, 0.22 * a), 7.0, true)
+		draw_line(p1, p2, Color(col0, 0.95 * a), 2.0, true)
 	var stops: Array = g.galaxy.plan()
 	for k in range(stops.size()):
 		var p := sys_screen(int(stops[k]))
@@ -758,6 +787,15 @@ func draw_plan(a: float, here: int, t: float):
 		draw_arc(p, 13.0 + 1.5 * sin(t * 3.0 + k), 0, TAU, 32, Color(C_DEST, a), 2.0, true)
 		var tag := "DEST" if last else "STOP %d" % (k + 1)
 		txt(p + Vector2(16, -12), tag, Color(C_DEST, a), 7)
+	for si in res.refuel:
+		if int(si) == here or stops.has(int(si)):
+			continue
+		var p := sys_screen(int(si))
+		draw_arc(p, 11.0, 0, TAU, 24, Color(C_HIGHWAY, 0.9 * a), 1.5, true)
+		txt(p + Vector2(16, -12), "FUEL", Color(C_HIGHWAY, a), 7)
+
+static func _pk(x: int, y: int) -> int:
+	return mini(x, y) * 1000 + maxi(x, y)
 
 # ------------------------------------------------------------ missions (v0.55)
 

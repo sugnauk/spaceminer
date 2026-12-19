@@ -173,6 +173,11 @@ func drive_jump(si: int) -> bool:
 func route(a: int, b: int, only_open := true) -> Array:
 	if a == b:
 		return [a]
+	# along your plotted route, jumps fly the planner's path (planner.gd)
+	if not only_open and g.get("planner") != null:
+		var sl: Array = g.planner.slice(a, b)
+		if sl.size() >= 2:
+			return sl
 	var prev := {a: -1}
 	var q: Array = [a]
 	var head := 0
@@ -201,7 +206,8 @@ func route(a: int, b: int, only_open := true) -> Array:
 
 ## The route you plotted on the map (task 2.3): stops in order, the last one
 ## is the destination. Saved in the galaxy state. Reaching a stop drops it
-## and every stop before it. The full route planner (4.4) builds on this.
+## and every stop before it. The route planner (planner.gd, task 4.4) picks
+## the path between stops by profile and adds refuel stops.
 func plan() -> Array:
 	var s := state()
 	if not s.get("plan") is Array:
@@ -225,17 +231,17 @@ func plan_clear():
 	state().plan = []
 
 ## Every system on the plotted route from a system, through each stop in
-## turn, along routes you know. A stop with no known route is skipped.
+## turn, along routes you know, by the planner's profile. A stop with no
+## known route is skipped (or reached by a jump drive jump in range).
 func plan_path(from: int) -> Array:
-	var out: Array = [from]
-	var at := from
-	for stop in plan():
-		var leg := route(at, int(stop), false)
-		if leg.size() < 2:
-			continue
-		out.append_array(leg.slice(1))
-		at = int(stop)
-	return out if out.size() > 1 else []
+	var p: Array = g.planner.plan(from).path
+	return p if p.size() > 1 else []
+
+## Where the next jump along the plotted route ends: the next stop, or a
+## refuel stop on the way (-1 with no route plotted).
+func plan_hop() -> int:
+	var h: int = g.planner.next_hop()
+	return h if h >= 0 else plan_next()
 
 ## The next stop to head for, -1 with no route plotted.
 func plan_next() -> int:

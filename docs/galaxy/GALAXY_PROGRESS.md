@@ -41,7 +41,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 4.1 Route records and status
 - [ ] 4.2 Jump gates as places
 - [x] 4.3 Jump drive and natural passages
-- [ ] 4.4 Route planner
+- [x] 4.4 Route planner
 - [x] 4.5 Fuel economy
 - [ ] 4.6 Travel time pass
 - [ ] 5.1 Identity data model
@@ -173,6 +173,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   and `fuel_text()` warns before a jump into a dry system you could not
   leave. Thruster fuel stays free. 4.4's planner should use
   `fuel.sells()`/`exit_cost()` for refuel stops.
+- 4.4 notes: `galaxy/planner.gd` (`g.planner`) plans `galaxy.plan()` with a
+  profile (`ORDER`: fastest, cheapest, safest, quiet) and an optional faction
+  to avoid (`plan_mode`, `plan_avoid` in the galaxy state). Edge weights are
+  `weight()`; safest uses the security label (`SEC_RISK`) until 6.2 gives
+  numbers, so swap `risk_of()` then. `_cut()` splits the path into jumps the
+  tank can make (same fuel sum as `universe.drive_cost()`), with refuel
+  stops at `fuel.sells()` systems. `galaxy.route()` returns
+  `planner.slice()` for systems on the plotted path, so jumps fly the plan;
+  `galaxy.plan_hop()` is the next jump's end. 4.2 gates: if a gate adds a
+  per-route time or customs cost, add it to `weight()` (fastest, quiet).
 - 3.3 notes: what each region holds is `regions.gd CONTENT` (`content(key)`,
   `content_of_planet(wi)`, `finds(key)` for the map panel's "Finds" line).
   `discoveries.gd` mixes in region-only POI kinds (`REGION_ONLY`: Graveyard
