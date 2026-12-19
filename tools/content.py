@@ -372,7 +372,7 @@ MEGA = [
 # Environment types: temperate volcanic frozen crystalline gas rogue metallic
 # anomalous desert ocean toxic magnetic.
 SYSTEMS = [
- dict(key="kepler", name="Kepler Reach", star="#ffe9a8", nebula=["#1b2d4f","#3a2f6b","#16485a"], desc="Home system. Gentle belts for a new corporation.", planets=[
+ dict(key="kepler", name="Kepler Reach", star="#ffe9a8", nebula=["#1b2d4f","#3a2f6b","#16485a"], desc="Where most careers start: the Ring Docks sign on new pilots, the lanes are friendly and the belts gentle.", planets=[
   dict(name="Terra", capital=True, type="temperate", color="#3f92a7", shade="#244b6a", land="#61977c", count=84, hard=1, resources=[0,0,1,1,2,14,15,19], radius=1150),
   dict(name="Vulcan", type="volcanic", color="#c26b42", shade="#643849", land="#f3a34d", count=115, hard=1.45, resources=[1,2,2,3,8,14,22,19,18], radius=1430),
   dict(name="Cryos", type="frozen", color="#84d3df", shade="#3b6597", land="#d4e4f3", count=150, hard=2.1, resources=[9,9,10,4,3,25,23,19,26], radius=1650),
@@ -382,7 +382,7 @@ SYSTEMS = [
   dict(name="Helios", type="metallic", color="#c7a55f", shade="#766042", land="#f3dba3", count=330, hard=8, resources=[5,6,11,7,18,20], radius=2600),
   dict(name="Oblivion", type="anomalous", color="#704a96", shade="#28213d", land="#e875a9", count=390, hard=11, resources=[6,7,7,12,29], radius=2850),
  ]),
- dict(key="ember", name="Ember Verge", star="#ff9a5c", nebula=["#3d1a1a","#5a2a14","#2a1430"], desc="A furnace system. Mining runs hot; rich metals and radioactives.", planets=[
+ dict(key="ember", name="Ember Verge", star="#ff9a5c", nebula=["#3d1a1a","#5a2a14","#2a1430"], desc="Rough Concord border space settled by Clan miners: the Ember Cut still glows, and mining runs hot.", planets=[
   dict(name="Cinder", type="volcanic", count=300, hard=13, resources=[1,8,8,14,22,16], radius=2300),
   dict(name="Brimstone", type="toxic", count=330, hard=15, resources=[15,21,22,17,8], radius=2450),
   dict(name="Forgeheart", capital=True, type="metallic", count=360, hard=17, resources=[8,3,16,18,19,4], radius=2600),
@@ -390,14 +390,14 @@ SYSTEMS = [
   dict(name="Pyre", type="volcanic", count=400, hard=22, resources=[21,22,28,26,8], radius=2750),
   dict(name="Kiln Prime", type="gas", count=440, hard=24, resources=[10,24,20,6], radius=2900, rings=1),
  ]),
- dict(key="glacier", name="Glacier Drift", star="#a8dcff", nebula=["#10304a","#1d4a6b","#203060"], desc="Frozen worlds. Engines struggle; cryogenic gases are everywhere.", planets=[
+ dict(key="glacier", name="Glacier Drift", star="#a8dcff", nebula=["#10304a","#1d4a6b","#203060"], desc="Ice worlds that fuel the Concord: the Shelf is cut into the cheapest drive fuel in charted space.", planets=[
   dict(name="Rime", type="frozen", count=380, hard=26, resources=[9,25,23,17,3], radius=2600),
   dict(name="Glasswater", type="ocean", count=400, hard=28, resources=[9,10,23,19,27], radius=2700),
   dict(name="Hoarfrost", type="frozen", count=430, hard=31, resources=[25,24,28,4,17], radius=2850),
   dict(name="Boreal", capital=True, type="temperate", count=420, hard=33, resources=[14,16,15,18,27], radius=2800),
   dict(name="Whiteout", type="gas", count=520, hard=36, resources=[10,24,9,25,23], radius=3100, rings=1),
  ]),
- dict(key="aurora", name="Aurora Expanse", star="#d0a8ff", nebula=["#2a1850","#123c40","#40205a"], desc="Magnetic storms and ringed giants with dense, high-volume belts.", planets=[
+ dict(key="aurora", name="Aurora Expanse", star="#d0a8ff", nebula=["#2a1850","#123c40","#40205a"], desc="Resorts and clinics on the edge of the Veil, over magnetic storms and dense ringed giants.", planets=[
   dict(name="Halo", type="magnetic", count=460, hard=40, resources=[4,11,21,20,29], radius=2900),
   dict(name="Corona", type="gas", count=600, hard=42, resources=[10,24,9,11,6], radius=3200, rings=1),
   dict(name="Lumen", capital=True, type="crystalline", count=480, hard=46, resources=[5,26,27,28,12], radius=3000),

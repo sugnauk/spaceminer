@@ -45,7 +45,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 4.5 Fuel economy
 - [~] 4.6 Travel time pass (PR pending; end-to-end target waits on Angus)
 - [x] 5.1 Identity data model
-- [ ] 5.2 Concord batch
+- [x] 5.2 Concord batch
 - [ ] 5.3 Rustbanner batch
 - [ ] 5.4 Vharr batch
 - [ ] 5.5 Independent and contested batch
@@ -152,6 +152,22 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   `goods:` items), and the map panel (government, economy, population,
   landmark, trade). `authority` is the key 6.1 hangs law tables on; `music`
   and `ambience` are mood keys the 5.2-5.6 batches score and record.
+- 5.2 notes: `tools/content_showcase.py` holds each batch's showcase
+  (generated systems' world names and types, capital first; station name;
+  capital city [name, maker, line]; landmark [voxel model, scale]; two or
+  three signature contracts), validated by `validate_showcase()` and shipped
+  on ATLAS systems as `showcase`; `galaxy.showcase(si)` reads it. Applied in
+  `atlas.gd` (worlds), `universe.station_name()`, `capitals.gd` (city, maker
+  before `HOME_CITIES`). `galaxy/landmarks.gd` (`g.landmarks`) draws the
+  landmark round the station planet on the bearing furthest from sites and
+  gates, logs a first visit (`landmark_seen` on the bus), and posts the
+  signature contracts: a haul is an extra offer on `merchant.offers()` (no
+  dice), an escort or bounty relabels one of `merc.offers()` own offers; they
+  take turns per system. `audio.gd MOODS` lean the space layers by identity
+  `music`; `SYS_BEDS` play a bed by identity `ambience` in space (busy, quiet
+  and forge recorded by `tools/audio.py --system-beds`; hive, void and storm
+  wait for their batches). 5.3-5.6 add SHOWCASE entries and their beds.
+  Screenshots: `godot/tools/landmark_shot.gd`.
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip

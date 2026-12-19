@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -719,6 +719,111 @@ func first_of(arch: String) -> int:
 ## Environmental regions (galaxy redesign 3.1): one lookup for "what
 ## environment is here", by system, planet or map point.
 # ------------------------------------------------- system identities (5.1)
+
+# ------------------------------------------------- Concord batch (5.2)
+
+const CONCORD := ["kepler", "ember", "glacier", "aurora", "concord_prime", "free_port", "highbank"]
+
+## Task 5.2: the Concord's seven systems each have named worlds, a capital
+## city and maker, a landmark in orbit, signature contracts and their own
+## music mood and ambience bed.
+func test_showcase():
+	var gx = g.galaxy
+	for k in CONCORD:
+		var si: int = g.db.system_by_key(k)
+		var sc: Dictionary = gx.showcase(si)
+		var nm := str(gx.sys(si).name)
+		ok(not sc.is_empty(), "%s is showcased" % nm)
+		if sc.is_empty():
+			continue
+		# capital city and maker HQ come from the data
+		var city: Dictionary = g.sites.capitals.city_site(si)
+		ok(str(city.get("name", "")) == str(sc.city[0]) and g.sites.capitals.maker(si) == str(sc.city[1]) and str(city.get("desc", "")) == str(sc.city[2]),
+			"%s's capital is %s, %s's home showroom" % [nm, sc.city[0], sc.city[1]])
+		# the landmark stands in orbit, clear of the gates and the orbital sites
+		var lm: Dictionary = g.landmarks.of_system(si)
+		ok(not lm.is_empty() and str(lm.name) == str(gx.identity(si).landmark[0]) and int(lm.wi) == g.universe.station_planet(si), "%s's landmark %s orbits the station planet" % [nm, lm.get("name", "?")])
+		if not lm.is_empty():
+			var clear := true
+			for gt in g.gates.of_system(si):
+				clear = clear and Vector2(gt.p).distance_to(lm.p) > 900.0
+			for st in g.universe.sites(int(lm.wi)):
+				clear = clear and Vector2(st.p).distance_to(lm.p) > 600.0
+			ok(clear, "%s's landmark keeps clear of its gates and sites" % nm)
+			ok(ResourceLoader.exists("res://assets/voxel/%s.json" % str(lm.model)), "%s's landmark model exists" % nm)
+		ok((sc.contracts as Array).size() >= 2, "%s has signature contracts" % nm)
+	# the new systems' worlds are named, their capital first
+	var prime: int = g.db.system_by_key("concord_prime")
+	var fp: int = g.db.system_by_key("free_port")
+	var p0: Dictionary = g.db.planets[g.db.capital_planet(prime)]
+	ok(str(p0.name) == "Prime" and str(p0.type) == "temperate" and g.db.capital_planet(prime) == int(g.db.systems[prime].first), "Concord Prime's capital world is Prime (%s)" % p0.name)
+	ok(str(g.db.planets[int(g.db.systems[fp].first) + 1].name) == "Tradewind", "the Free Port's worlds are named")
+	ok(g.universe.station_name(fp) == "Free Port Exchange" and g.universe.station_name(prime) == "Concord Exchange", "station names (%s, %s)" % [g.universe.station_name(fp), g.universe.station_name(prime)])
+	ok(g.sites.capitals.city_name(prime) == "Concordia", "Concord Prime's capital city is Concordia")
+	# visiting the landmark logs it once
+	var lmp: Dictionary = g.landmarks.of_system(prime)
+	var cur := int(g.S.current)
+	var pos: Vector2 = g.S.player
+	g.S.current = int(lmp.wi)
+	g.S.player = Vector2(lmp.p) + Vector2(200, 0)
+	ok(not g.landmarks.here().is_empty() and not g.landmarks.seen(prime), "the Senate Spires are in the space you fly")
+	g.landmarks.step(0.1)
+	ok(g.landmarks.seen(prime), "flying up to a landmark logs it")
+	g.S.current = cur
+	g.S.player = pos
+	# signature hauls: the station's board posts one, with the data's goods and drop
+	for k in CONCORD + ["clan_hold", "narrows", "crossroads"]:
+		g.progress.open_system(g.db.system_by_key(k))
+	var m = g.merchant
+	var hb: int = g.db.system_by_key("highbank")
+	for round_ in range(2):
+		m.st().offers.erase(str(hb))
+		var sigs: Array = m.offers(hb).filter(func(o): return o.has("sig"))
+		ok(sigs.size() == 1, "Highbank's cargo board posts one signature run (%d)" % sigs.size())
+		if sigs.size() == 1:
+			var o: Dictionary = sigs[0]
+			var want: Array = (gx.showcase(hb).contracts as Array).filter(func(c): return str(c.kind) == "haul" and str(c.title) == str(o.sig.title))
+			ok(want.size() == 1 and str(o.res) == str(want[0].goods) and int(o.to) == g.db.system_by_key(str(want[0].to)) and str(o.twist) == str(want[0].twist) and float(o.pay) > 0.0,
+				"%s carries %s to %s" % [o.sig.title, o.res, g.universe.station_name(int(o.to))])
+	ok(int(g.landmarks.st().turn.get("%d:haul" % hb, 0)) == 2, "signature runs take turns")
+	# a closed drop is skipped
+	var only := int(g.landmarks.st().turn.get("%d:haul" % fp, 0))
+	g.S.open_systems.erase(str(g.db.system_by_key("clan_hold")))
+	g.S.open_systems.erase(str(g.db.system_by_key("crossroads")))
+	m.st().offers.erase(str(fp))
+	ok(m.offers(fp).filter(func(o): return o.has("sig")).is_empty() and int(g.landmarks.st().turn.get("%d:haul" % fp, 0)) == only, "no signature run to a system you can't reach")
+	# signature escorts and bounties take over one of the mercenary board's own offers
+	var mc = g.merc
+	var hits := 0
+	for k in CONCORD:
+		var si: int = g.db.system_by_key(k)
+		var wi: int = g.universe.station_planet(si)
+		mc.st().offers.erase(str(wi))
+		var list: Array = mc.offers(wi)
+		var s2: Array = list.filter(func(o): return o.has("sig"))
+		var kinds: Array = (gx.showcase(si).contracts as Array).filter(func(c): return str(c.kind) != "haul").map(func(c): return str(c.kind))
+		var could: bool = list.any(func(o): return str(o.kind) in kinds)
+		ok(s2.size() == (1 if could else 0), "%s's mercenary board: %d signature job(s)" % [k, s2.size()])
+		hits += s2.size()
+	ok(hits >= 3, "signature escorts and bounties turn up on the Concord's boards (%d)" % hits)
+	# the Contracts app shows them by their own title
+	var e := {"title": "Haul 10 data cores to Concord Exchange", "desc": "Cargo contract."}
+	g.contracts_app._sig(e, {"sig": {"title": "Vault transfer", "text": "Bonded cores."}})
+	ok(str(e.title) == "Vault transfer" and str(e.desc).contains("Bonded cores.") and str(e.desc).contains("Haul 10") and bool(e.sig), "the Contracts app titles a signature job by its story")
+	# music moods and ambience beds
+	var au = g.audio
+	for si in range(gx.count()):
+		var idn: Dictionary = gx.identity(si)
+		ok(au.MOODS.has(str(idn.music)) and au.SYS_BEDS.has(str(idn.ambience)), "%s's music and ambience keys are known" % gx.sys(si).name)
+	for k in ["busy", "quiet", "forge"]:
+		ok(ResourceLoader.exists("res://assets/ambience/%s.ogg" % str(au.SYS_BEDS[k][0])), "the %s system bed is recorded" % k)
+	g.S.current = g.universe.station_planet(prime)
+	ok(au.sys_moods().music == "bright" and au.sys_moods().ambience == "busy", "Concord Prime plays bright over busy lanes")
+	au.step_sys_bed(0.5, "space")
+	ok(au.sys_bed == "busy", "its bed plays while you fly there")
+	au.step_sys_bed(0.5, "concourse")
+	ok(au.sys_bed == "", "and not inside the station")
+	g.S.current = cur
 
 const ID_FIELDS := ["government", "authority", "economy", "exports", "imports", "population", "landmark", "flavour", "traffic", "music", "ambience"]
 

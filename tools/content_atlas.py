@@ -29,6 +29,7 @@ first atlas release: never reorder or delete one, saves store the index.
              reshuffles another
   tags       extra flags copied onto the system (outlaw_port...)
   identity   the system's character (task 5.1): content_identity.py
+  showcase   what makes it recognisable (tasks 5.2-5.6): content_showcase.py
 
 ATLAS["routes"]: established routes (41) and hidden passages (10).
   id, a, b   route id and its two ends (system keys)
@@ -46,9 +47,11 @@ ATLAS["routes"]: established routes (41) and hidden passages (10).
 ATLAS["regions"]: label position and rotation (degrees) for the map, and a
 few soft blobs [x, y, r] for the region tint.
 """
+import os
 import zlib
 
 from content_identity import IDENTITY, ECONOMIES, validate_identity
+from content_showcase import SHOWCASE, validate_showcase
 
 W, H = 100.0, 100.0   # percent of the frame; ASPECT is width / height
 ASPECT = 1.6
@@ -120,7 +123,7 @@ def _systems():
         s = dict(key=k, name=n, x=x, y=y, territory=ter, capital=cap, region=reg, sys=si,
                  start=(k == "kepler"), home=(arch == "home"), faction=fac, protected=prot,
                  archetype=arch, security=sec, rank=rank, seed=_seed(k), tags=_TAGS.get(k, {}),
-                 identity=IDENTITY[k])
+                 identity=IDENTITY[k], showcase=SHOWCASE.get(k, {}))
         if si < 0:
             h = s["seed"]
             s.update(planets=np, star=_STARS[h % len(_STARS)], nebula=_NEB[ter], desc=_DESC[k])
@@ -215,6 +218,8 @@ def validate_atlas(systems_table):
     assert len({s["name"] for s in sy}) == len(sy), "duplicate system name"
     assert len({s["seed"] for s in sy}) == len(sy), "duplicate system seed"
     validate_identity(keys)
+    vox = os.path.join(os.path.dirname(__file__), "..", "godot", "assets", "voxel")
+    validate_showcase(sy, {f.split(".")[0] for f in os.listdir(vox)})
     for i, s in enumerate(sy[:len(systems_table)]):
         assert s["sys"] == i and systems_table[i]["key"] == s["key"], ("home systems keep their indices", s["key"])
     for s in sy[len(systems_table):]:

@@ -133,6 +133,9 @@ func offers(wi: int) -> Array:
 		var ro := raid_offer(wi)
 		if not ro.is_empty():
 			list.append(ro)
+		# the system's signature escort or bounty (galaxy/landmarks.gd, 5.2)
+		if g.get("landmarks") != null:
+			g.landmarks.sig_merc(wi, list)
 		o[str(wi)] = list
 	return o[str(wi)]
 

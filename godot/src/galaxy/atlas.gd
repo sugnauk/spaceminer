@@ -67,6 +67,14 @@ static func build(db) -> Dictionary:
 		srng.seed = int(r.seed)
 		var base := str(r.name).trim_prefix("The ")
 		var planets := Gen.make_planets(db, srng, arch[i], str(r.faction), base, float(r.rank), int(r.planets), int(r.seed) * 31, home_cur)
+		# a showcased system (5.2-5.6) names its worlds and sets their types,
+		# its first world is the capital; rocks and ores stay seeded
+		var named: Array = r.get("showcase", {}).get("planets", [])
+		for k in range(mini(named.size(), planets.size())):
+			planets[k].name = str(named[k][0])
+			planets[k].type = str(named[k][1])
+			if k == 0:
+				planets[k]["capital"] = true
 		# every system's station and capital city need a world that isn't a gas giant
 		if planets.all(func(p): return str(p.type) == "gas"):
 			planets[0].type = "temperate"
@@ -83,7 +91,7 @@ static func build(db) -> Dictionary:
 			"territory": str(r.territory), "region": str(r.region), "security": str(r.security),
 			"tier": int(hops[i]) if int(hops[i]) < 1000 else far + 2, "rank": float(r.rank),
 			"value": value[i], "betweenness": bc[i], "atlas_seed": int(r.seed),
-			"identity": r.get("identity", {}),
+			"identity": r.get("identity", {}), "showcase": r.get("showcase", {}),
 		}
 		extra.merge(r.get("tags", {}), true)
 		if i < home_n:

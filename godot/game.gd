@@ -147,6 +147,7 @@ var pay                     # pay scale: CR per minute by rank (src/careers/pays
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
 var guided                  # guided start for new games (src/progression/guided_start.gd)
 var galaxy                  # procedural galaxy: fog, jump routes, ownership
+var landmarks               # system showcases in play: landmarks, signature contracts (src/galaxy/landmarks.gd)
 var gates                   # jump gates as places: queue, customs, toll, spool (src/galaxy/gates.gd)
 var routes                  # jump route records: class, fuel, toll, status, known (src/galaxy/routes.gd)
 var planner                 # route planner: cost profiles, refuel stops (src/galaxy/planner.gd)
@@ -295,8 +296,10 @@ func _ready():
 	rfx = preload("res://src/flight/region_fx.gd").new(self)
 	universe = Universe.new(self)
 	gates = preload("res://src/galaxy/gates.gd").new(self)
+	landmarks = preload("res://src/galaxy/landmarks.gd").new(self)
 	traffic = preload("res://src/flight/traffic.gd").new(self)
 	stores.register(universe)
+	stores.register(landmarks)
 	pilot = Pilot.new(self)
 	stores.register(pilot)
 	pilot.connect_bus()

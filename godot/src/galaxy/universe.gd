@@ -195,6 +195,9 @@ func station_kind(si: int) -> String:
 	return "frontier"
 
 func station_name(si: int) -> String:
+	var own := str(g.galaxy.showcase(si).get("station", "")) if g.get("galaxy") != null else ""
+	if own != "":
+		return own
 	var base := str(g.db.systems[si].name).split(" ")[0]
 	match station_kind(si):
 		"core": return base + " Exchange"
@@ -316,6 +319,7 @@ var pump_t := 0.0
 func step(dt: float):
 	_step_spool(dt)
 	g.gates.step(dt)
+	g.landmarks.step(dt)
 	pump_t += dt
 	if pump_t >= 1.0:
 		pump_t = 0.0
@@ -543,6 +547,7 @@ func near_pump() -> float:
 
 func draw_voxel(v, wi: int):
 	g.gates.draw_voxel(v, wi)
+	g.landmarks.draw_voxel(v, wi)
 	for s in sites(wi):
 		if not g.drawer.visible(s.p, 220):
 			continue
@@ -557,6 +562,7 @@ func draw_voxel(v, wi: int):
 
 func draw(dr, wi: int):
 	g.gates.draw(dr, wi)
+	g.landmarks.draw(dr, wi)
 	var near := 0.55
 	for s in sites(wi):
 		var col: Color = SEC_COLORS[security_of_planet(wi)] if not s.hostile else Color("#ff6a5a")

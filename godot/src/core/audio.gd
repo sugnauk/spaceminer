@@ -35,6 +35,26 @@ const ZONES := {
 	"space": {"bed": "amb_space", "db": -27.0, "accents": []},
 }
 const AMB_FADE := 2.5          # seconds to crossfade between places
+## System beds (galaxy 5.2): a system's identity `ambience` key picks a bed
+## that plays under the deep-space wash while you fly there. Keys with no
+## file yet (later batches record them) play nothing.
+const SYS_BEDS := {"busy": ["amb_sys_busy", -29.0], "quiet": ["amb_sys_quiet", -28.0], "forge": ["amb_sys_forge", -27.0],
+	"hive": ["amb_sys_hive", -28.0], "void": ["amb_sys_void", -29.0], "storm": ["amb_sys_storm", -27.0]}
+var sys_bed := ""              # the system bed being heard ("" = none)
+var sys_mix := {}              # key -> 0..1 crossfade level
+var sys_players := {}          # key -> AudioStreamPlayer
+## Music moods (galaxy 5.2): a system's identity `music` key leans the space
+## soundtrack's layers (added to their targets in step_music) while you fly
+## there, so the Concord's calm lanes, bright capitals and forge worlds sound
+## apart on the same score.
+const MOODS := {
+	"calm": {"arp": -0.2, "drums": -0.35, "explore": 0.1},
+	"bright": {"arp": 0.35, "explore": 0.1, "drums": -0.1},
+	"industrial": {"bass": 0.45, "drums": 0.3, "explore": -0.25},
+	"alien": {"arp": -0.4, "drums": -0.5, "bass": 0.2},
+	"tense": {"bass": 0.35, "explore": -0.35, "arp": 0.1},
+	"sparse": {"arp": -0.5, "bass": -0.4, "drums": -0.6, "explore": 0.15},
+}
 var amb_zone := ""             # the place being heard ("" = none)
 var amb_mix := {}              # zone -> 0..1 crossfade level
 var amb_beds := {}             # zone -> AudioStreamPlayer
@@ -298,6 +318,19 @@ func _setup_ambience():
 			var ap := "res://assets/ambience/%s.ogg" % str(a[0])
 			if ResourceLoader.exists(ap):
 				amb_streams[str(a[0])] = load(ap)
+	for k in SYS_BEDS:
+		sys_mix[k] = 0.0
+		var sp := "res://assets/ambience/%s.ogg" % str(SYS_BEDS[k][0])
+		if not ResourceLoader.exists(sp):
+			continue
+		var ss = load(sp)
+		ss.loop = true
+		var sq := AudioStreamPlayer.new()
+		sq.stream = ss
+		sq.bus = "Ambience"
+		sq.volume_db = -80.0
+		add_child(sq)
+		sys_players[k] = sq
 	for i in range(3):
 		var q := AudioStreamPlayer.new()
 		q.bus = "Ambience"
@@ -346,6 +379,7 @@ func step_ambience(dt: float):
 				p.play(randf() * p.stream.get_length())
 			elif m <= 0.0 and p.playing:
 				p.stop()
+	step_sys_bed(dt, z)
 	if not ZONES.has(z):
 		return
 	for a in ZONES[z].accents:
@@ -358,6 +392,28 @@ func step_ambience(dt: float):
 			gap *= 0.5 if _bots_busy() else 1.6
 		amb_next[nm] = amb_t + gap
 		_accent(nm, float(a[3]))
+
+## The current system's identity moods: {"music": key, "ambience": key}
+## ("" each in dev galaxies or before a game is loaded).
+func sys_moods() -> Dictionary:
+	if g.S.is_empty() or g.get("galaxy") == null:
+		return {"music": "", "ambience": ""}
+	var idn: Dictionary = g.galaxy.identity(g.db.system_of(int(g.S.current)))
+	return {"music": str(idn.get("music", "")), "ambience": str(idn.get("ambience", ""))}
+
+## Crossfade the system beds: the current system's plays in space only.
+func step_sys_bed(dt: float, z: String):
+	sys_bed = str(sys_moods().ambience) if z == "space" else ""
+	for k in sys_mix:
+		sys_mix[k] = move_toward(float(sys_mix[k]), 1.0 if k == sys_bed else 0.0, dt / AMB_FADE)
+		if sys_players.has(k):
+			var p: AudioStreamPlayer = sys_players[k]
+			var m := float(sys_mix[k])
+			p.volume_db = float(SYS_BEDS[k][1]) + lin(sin(m * PI * 0.5))
+			if m > 0.0 and not p.playing:
+				p.play(randf() * p.stream.get_length())
+			elif m <= 0.0 and p.playing:
+				p.stop()
 
 func _bots_busy() -> bool:
 	var ex = g.get("exchange")
@@ -533,6 +589,10 @@ func step_music(dt: float):
 	var target := {"pad": 1.0, "arp": clampf(e - 0.3, 0.0, 1.0), "bass": clampf(e - 0.9, 0.0, 1.0), "drums": clampf(e - 1.5, 0.0, 1.0),
 		# the calm bells thin out as the soundtrack fills
 		"explore": clampf(0.9 - e * 0.25, 0.35, 0.9)}
+	# the system's music mood leans the layers (galaxy 5.2)
+	var lean: Dictionary = MOODS.get(str(sys_moods().music), {})
+	for n in lean:
+		target[n] = clampf(float(target[n]) + float(lean[n]), 0.0, 1.0)
 	# combat ducks the exploration layers almost out; stations and planets
 	# have their own themes
 	var duck := (1.0 - 0.9 * combat_mix) * sin(float(place_mix.space) * PI * 0.5)

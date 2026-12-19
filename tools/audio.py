@@ -495,6 +495,78 @@ def amb_space():
     x = lowwash * (0.5 + 0.5 * slow(n, [1, 2, 3])) * 2.0 + air * 0.25
     return norm(loopify(x, int(SR * L), int(SR * X)), 0.45)
 
+# System beds (galaxy task 5.2): a system's ambience key (content_identity.py)
+# picks a bed that plays under the deep-space wash while you fly there.
+# 5.2 records the Concord's three: busy lanes, quiet ice, forge worlds.
+
+def amb_sys_busy():
+    """Busy lanes: far engine passes, a low traffic hum and faint radio
+    chatter (band-limited bursts, no words)."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    hum = lp_fast(nz25(n), 120, 2) * (0.6 + 0.4 * slow(n, [1, 2, 3]))
+    x = hum * 1.6
+    for tt in [1.5, 7.2, 13.9, 21.0, 27.4]:
+        d = R25.uniform(3.5, 5.5)
+        m = int(SR * d)
+        w = np.sin(np.linspace(0, np.pi, m)) ** 2
+        f0 = R25.uniform(90, 140)
+        fr = np.linspace(f0 * 1.08, f0 * 0.92, m)
+        ph = 2 * np.pi * np.cumsum(fr) / SR
+        pas = (np.sin(ph) * 0.5 + band(nz25(m), 200, 900) * 0.6) * w
+        put(x, pas * R25.uniform(0.35, 0.6), int(SR * tt))
+    chat = np.zeros(n)
+    tt = 0.8
+    while tt < L:
+        m = int(SR * R25.uniform(0.6, 1.4)); s0 = int(SR * tt)
+        syl = np.zeros(m)
+        k = 0
+        while k < m:
+            ln = int(SR * R25.uniform(0.05, 0.12))
+            syl[k:k + ln] += np.hanning(len(syl[k:k + ln])) * R25.uniform(0.3, 1.0)
+            k += ln + int(SR * R25.uniform(0.02, 0.07))
+        burst = band(nz25(m), 600, 2400) * lp_fast(syl, 25)
+        put(chat, burst, s0)
+        tt += R25.uniform(2.5, 6.0)
+    x = x + chat * 0.5
+    return norm(loopify(highpass(x, 35), int(SR * L), int(SR * X)), 0.45)
+
+def amb_sys_quiet():
+    """Quiet ice: a cold high shimmer and slow low swells, mostly silence."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    sw = slow(n, [1, 2])
+    low = lp_var(nz25(n), 90 + 160 * sw) * (0.4 + 0.6 * slow(n, [1, 3]))
+    t = np.arange(n) / SR
+    shimmer = np.zeros(n)
+    for f, a in [(midi(84), 0.05), (midi(91), 0.03), (midi(88), 0.025)]:
+        f = round(f * L) / L      # whole cycles over the loop
+        shimmer += np.sin(2 * np.pi * f * t) * a * slow(n, [1, 2, 4])
+    x = highpass(low, 40) * 1.4 + shimmer + band(nz25(n), 3000, 6000) * 0.04
+    return norm(loopify(x, int(SR * L), int(SR * X)), 0.4)
+
+def amb_sys_forge():
+    """Forge worlds: a deep furnace rumble, slow metal groans and far hammer
+    strikes ringing across the yards."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    rumble = lp_fast(nz25(n), 90, 3) * (0.7 + 0.3 * slow(n, [1, 2, 5]))
+    x = rumble * 3.0
+    for tt in [2.0, 2.9, 3.8, 11.5, 12.3, 19.6, 20.5, 21.4, 28.0]:
+        h = verb(clank_hit(R25.uniform(0.45, 0.6)), tail=2.2)
+        put(x, lp_fast(h, 900) * 0.22, int(SR * tt))
+    for tt in [6.0, 24.0]:
+        m = int(SR * 3.0)
+        fr = np.linspace(55, 48, m)
+        g0 = np.sin(np.linspace(0, np.pi, m)) ** 2
+        put(x, saw(fr, 3.0)[:m] * g0 * 0.08, int(SR * tt))
+    return norm(loopify(highpass(lp_fast(x, 1800), 28), int(SR * L), int(SR * X)), 0.5)
+
+def system_beds():
+    for name, fn in [("amb_sys_busy", amb_sys_busy), ("amb_sys_quiet", amb_sys_quiet), ("amb_sys_forge", amb_sys_forge)]:
+        write_ogg(name, fn(), sub="ambience", q=1)
+        print("ambience", name)
+
 def ambience():
     for name, fn in [("amb_concourse", amb_concourse), ("amb_hangar", amb_hangar), ("amb_ship", amb_ship), ("amb_space", amb_space),
             ("amb_chime", amb_chime), ("amb_steps", amb_steps), ("amb_clank", amb_clank), ("amb_whir", amb_whir)]:
@@ -686,6 +758,7 @@ def v025():
     ui25()
     engines()
     ambience()
+    system_beds()
     # music25() wrote the 16 s combat stems and the explore stem; the v0.80
     # score (score()) writes their longer replacements
 
@@ -696,6 +769,9 @@ if __name__ == "__main__":
         raise SystemExit
     if "--hangar-door" in sys.argv:
         hangar_door_sfx()
+        raise SystemExit
+    if "--system-beds" in sys.argv:
+        system_beds()
         raise SystemExit
     if "--v025" in sys.argv:
         v025()

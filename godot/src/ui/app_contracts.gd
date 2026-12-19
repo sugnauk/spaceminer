@@ -194,6 +194,7 @@ func _cargo(out: Array):
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
 		e.where = "Deliver to " + g.universe.station_name(int(jj.to))
+		_sig(e, jj)
 		e.log = "cargo:" + (str(jj.twist) if str(jj.get("twist", "")) != "" else "plain")
 		e.tier = m.tier_of(jj)
 		e.route = func(): _route_system(int(jj.to))
@@ -210,6 +211,7 @@ func _cargo(out: Array):
 		e.log = "cargo:" + (str(oo.twist) if str(oo.twist) != "" else "plain")
 		e.tier = m.tier_of(oo)
 		e.where = "Deliver to " + g.universe.station_name(int(oo.to))
+		_sig(e, oo)
 		if m.lock_text(oo) != "":
 			e.lock = m.lock_text(oo)
 		elif str(oo.twist) == "smuggle" and m.smuggle_room() < int(oo.n):
@@ -219,6 +221,16 @@ func _cargo(out: Array):
 		else:
 			e.accept = func(): m.accept(int(oo.id))
 		out.append(e)
+
+## A system's signature contract (galaxy/landmarks.gd) keeps its own title
+## and story; the plain line it replaces stays in the detail text.
+func _sig(e: Dictionary, o: Dictionary):
+	if not o.has("sig"):
+		return
+	var plain := str(e.title)
+	e.title = str(o.sig.title)
+	e.desc = "%s\n%s.  %s" % [str(o.sig.text), plain, str(e.get("desc", ""))]
+	e.sig = true
 
 func _plots(out: Array):
 	var pp = g.get("plots")
@@ -254,6 +266,7 @@ func _merc(out: Array):
 		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", title_case(mc.describe(jj)), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(jj.kind)
+		_sig(e, jj)
 		if jj.has("tier"):
 			e.tier = mc.tier_of(jj)
 		if jj.has("p"):
@@ -267,6 +280,7 @@ func _merc(out: Array):
 		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(oo.kind)
+		_sig(e, oo)
 		e.tier = mc.tier_of(oo)
 		if mc.lock_text(oo) != "":
 			e.lock = mc.lock_text(oo)
@@ -596,6 +610,8 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button
 	nm.clip_text = true
 	nv.add_child(nm)
 	var bits: Array = [str(cat[0])]
+	if bool(e.get("sig", false)):
+		bits.append("SIGNATURE")
 	if int(e.get("tier", -1)) >= 0:
 		bits.append(Tiers.name_of(int(e.tier)).to_upper())
 	if str(e.sub) != "":
@@ -628,7 +644,7 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		return v
 	var cat: Array = CATS[e.cat]
 	var tracked: bool = e.active and g.get("marks") != null and g.marks.is_tracked(str(e.key))
-	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  ACTIVE" if e.active else "") + ("  ·  TRACKED" if tracked else ""), 8, cat[1])
+	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  SIGNATURE" if bool(e.get("sig", false)) else "") + ("  ·  ACTIVE" if e.active else "") + ("  ·  TRACKED" if tracked else ""), 8, cat[1])
 	chip.add_theme_font_override("font", ui.ui_caps)
 	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
