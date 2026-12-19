@@ -10,7 +10,9 @@ extends RefCounted
 ## its own, otherwise the interact key). Then:
 ##   queue   NPC freighters waiting ahead of you go through one at a time
 ##   scan    customs, by the territory that runs the gate (CUSTOMS: Vharr scan
-##           everyone, lawless space nobody); finds go through contraband.gd
+##           everyone, lawless space nobody); finds go through contraband.gd.
+##           Task 6.5: with banned goods aboard a "hail" phase comes first
+##           (smuggling.gd: declare, bribe or stay quiet)
 ##   spool   the gate winds up; the toll is paid as it fires (once)
 ## then the tunnel, and you come out of the matching gate in the next system.
 ## The gate powers the jump, so it needs drive fuel but not your lightspeed
@@ -359,11 +361,33 @@ func _held() -> bool:
 
 func _begin_scan(gt: Dictionary):
 	if rng.randf() < customs_chance(gt):
+		# task 6.5: with anything banned aboard, customs hail you first
+		if g.get("smuggling") != null and g.smuggling.open_hail("customs", int(gt.si), "gate"):
+			seq.phase = "hail"
+			seq.t = INF
+			return
 		seq.phase = "scan"
 		seq.t = SCAN_TIME
 		g.notify("%s customs scan: hold position" % str(TERR_NAMES.get(str(gt.terr), "Gate")).capitalize(), Color("#7fd3ff"))
 	else:
 		_begin_spool(gt)
+
+## smuggling.gd: how the customs hail was answered.
+func hail_done(r: String):
+	if not busy() or phase() != "hail":
+		return
+	var gt := by_id(str(seq.id))
+	if gt.is_empty():
+		return
+	match r:
+		"declared", "bribed":
+			_begin_spool(gt)
+		"refused":
+			_end_scan(gt)
+		_:
+			seq.phase = "scan"
+			seq.t = SCAN_TIME
+			g.notify("%s customs scan: hold position" % str(TERR_NAMES.get(str(gt.terr), "Gate")).capitalize(), Color("#7fd3ff"))
 
 func _end_scan(gt: Dictionary):
 	scan(int(gt.wi))
@@ -450,7 +474,11 @@ func _out_of_gate(a: Dictionary):
 			g.bus.emit_event("border_crossed", {"from": t_from, "to": t_to, "si": int(gt.si)})
 		if rng.randf() < customs_chance(gt, t_to):
 			g.notify("%s customs scan at the arrival gate" % str(TERR_NAMES[t_to]).capitalize(), col)
-			scan(int(gt.wi))
+			# task 6.5: carrying banned goods, they hail you first
+			if g.get("contraband") != null and g.contraband.illegal_total(int(gt.si)) > 0 and g.get("smuggling") != null:
+				g.contraband.start_scan(g.S.player, "customs")
+			else:
+				scan(int(gt.wi))
 	_continue_trip()
 
 ## After an arrival gate: on to the next gate of the trip, or done.
@@ -524,6 +552,8 @@ func hud_text() -> String:
 	match phase():
 		"queue":
 			return "GATE QUEUE: %d AHEAD" % int(seq.ahead)
+		"hail":
+			return "CUSTOMS HAIL"
 		"scan":
 			return "CUSTOMS SCAN %d s" % int(ceil(float(seq.t)))
 		"spool":

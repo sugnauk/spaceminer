@@ -27,6 +27,9 @@ extends RefCounted
 ##    can rush to fill. Two new cargo twists: blockade (the drop is in
 ##    contested space and raiders wait in force) and smuggle (the whole load
 ##    is contraband: get it past the scans or lose the job).
+##  * Task 6.5: smuggling runs come only from smuggler contacts
+##    (smuggling.gd), priced by the customs on the route. Cargo insurance is
+##    refused while contraband is aboard and voided when a scan finds some.
 ##
 ## State: S.merchant (store).
 
@@ -55,7 +58,8 @@ const OFFERS := 4
 ## blockade drops send one more raider pack for each tier above Hard.
 const Tiers := preload("res://src/careers/tiers.gd")
 const TWIST_TIER := {"": 0, "rush": 1, "fragile": 1, "ambush": 2, "hidden": 2, "blockade": 3, "smuggle": 3}
-const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden", "blockade", "smuggle"]
+## Smuggling runs come from contacts (smuggling.gd, task 6.5), not the open board.
+const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden", "blockade"]
 const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7, "blockade": 2.1, "smuggle": 2.4}
 const TWIST_TEXT := {"": "", "rush": "RUSH: deliver within the time limit", "fragile": "FRAGILE: hull damage cuts the pay",
 	"ambush": "Reports of raiders near the drop", "hidden": "No questions asked: don't get scanned",
@@ -309,10 +313,21 @@ func insure() -> bool:
 	var fee := roundf(v * INSURE_RATE)
 	if v <= 0.0 or float(g.S.credits) < fee:
 		return false
+	var why := insure_lock()
+	if why != "":
+		g.notify(why, Color("#ff8a4a"))
+		return false
 	g.S.credits = float(g.S.credits) - fee
 	st().insured = v
 	g.notify("Cargo insured for %s CR" % g.fmt(v), Color("#8fe07a"))
 	return true
+
+## Why the underwriters won't cover you now ("" when they will): task 6.5,
+## no policy while contraband is aboard.
+func insure_lock() -> String:
+	if g.get("contraband") != null and g.contraband.total() > 0:
+		return "Underwriters won't cover a ship carrying contraband"
+	return ""
 
 # ---------------------------------------------------------------- contracts
 
@@ -337,6 +352,9 @@ func offers(si: int) -> Array:
 		var sig: Dictionary = g.landmarks.sig_haul(si) if g.get("landmarks") != null else {}
 		if not sig.is_empty():
 			o[str(si)].append(sig)
+	# task 6.5: a smuggler contact you have met posts runs here
+	if g.get("smuggling") != null and o[str(si)].filter(func(x): return x.has("contact")).is_empty():
+		o[str(si)].append_array(g.smuggling.runs_for(si))
 	return o[str(si)]
 
 func make_offer(from_si: int, to_si: int) -> Dictionary:
@@ -451,9 +469,15 @@ func contra_take(k: String, n: int):
 ## A scan that finds a smuggled load ends the job.
 func _on_scanned(info: Dictionary):
 	var found: Dictionary = info.get("found", {})
+	if found.is_empty():
+		return
+	# task 6.5: contraband found (or declared) voids your cargo policy
+	if float(st().insured) > 0.0:
+		st().insured = 0.0
+		g.notify("Your underwriter voids the cargo policy: contraband aboard", Color("#ff8a4a"))
 	for j in st().jobs.duplicate():
 		if str(j.get("twist", "")) == "smuggle" and int(found.get(str(j.res), 0)) > 0:
-			fail(j, "the load was found and confiscated")
+			fail(j, "you handed the load to customs" if info.get("declared", false) else "the load was found and confiscated")
 
 func time_left(j: Dictionary) -> float:
 	if str(j.twist) != "rush":
@@ -469,6 +493,8 @@ func payout(j: Dictionary) -> float:
 
 func fail(j: Dictionary, why: String):
 	st().jobs.erase(j)
+	if g.get("smuggling") != null:
+		g.smuggling.on_run(j, false)
 	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed"})
 	_log(j, "failed")
 	g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
@@ -502,6 +528,8 @@ func step_jobs():
 			g.earn(pay)
 			st().jobs.erase(j)
 			st().delivered = int(st().delivered) + 1
+			if g.get("smuggling") != null:
+				g.smuggling.on_run(j, true)
 			_log(j, "done")
 			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done", "hidden": str(j.twist) == "hidden"})
 			g.notify("Delivered %d %s: +%s CR" % [int(j.n), goods_name(str(j.res)), g.fmt(pay)], Color("#8fe07a"))
@@ -562,6 +590,8 @@ func step(dt: float):
 		observe(si)
 		if docked_si != si:
 			docked_si = si
+			if g.get("smuggling") != null:
+				g.smuggling.meet(si)
 			if s.offers.has(str(si)) and s.offers[str(si)].size() < 2:
 				s.offers.erase(str(si))
 	else:

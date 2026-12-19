@@ -19,6 +19,8 @@ extends RefCounted
 ##    customs scan some dockings at public stations in lawful space (never at
 ##    your own base, and lawless freeports don't care). Found goods are confiscated and reported.
 ##    Flying off before a scan finishes is evading (a crime of its own).
+##    Task 6.5: with anything banned aboard, the scan opens with a hail
+##    (smuggling.gd): declare, bribe or stay quiet.
 ##  * Black markets: stations in the Outer Rim buy everything. Prices drop as
 ##    you sell into one market and recover over time.
 ##
@@ -222,7 +224,23 @@ func start_scan(from: Vector2, by: String):
 	scan_t = SCAN_TIME
 	scan_from = from
 	scan_by = by
+	# task 6.5: carrying something banned here, they hail you first
+	# (declare, bribe or stay quiet); the countdown waits for your answer
+	if g.get("smuggling") != null and g.smuggling.open_hail(by, g.db.system_of(int(g.S.current)), "scan"):
+		return
 	g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
+
+## smuggling.gd: how the hail before this scan was answered.
+func hail_done(r: String):
+	if scan_t < 0.0:
+		return
+	match r:
+		"declared", "bribed":
+			scan_t = -1.0
+		"refused":
+			resolve_scan()
+		_:
+			g.notify("Scan in progress: hold your course", Color("#7fd3ff"))
 
 ## Run the scan now: what it finds is confiscated and reported.
 func resolve_scan() -> Dictionary:
@@ -285,6 +303,9 @@ func step_scan(dt: float, docked: bool):
 			scan_t = -1.0
 			if illegal_total() > 0:
 				g.law.report("evade_scan", -1, Vector2.INF, {"witnessed": true})
+			return
+		if g.get("smuggling") != null and g.smuggling.hailing("scan"):
+			scan_t += dt      # the countdown waits for your answer
 			return
 		if scan_t <= 0.0:
 			resolve_scan()

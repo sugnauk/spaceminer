@@ -11205,6 +11205,10 @@
      1,
      0
     ],
+    "bribery": [
+     1,
+     0
+    ],
     "illegal_mining": [
      0,
      300
@@ -11280,6 +11284,10 @@
     "evade_scan": [
      0,
      600
+    ],
+    "bribery": [
+     0,
+     1000
     ],
     "illegal_mining": [
      0,
@@ -11358,6 +11366,10 @@
      0,
      600
     ],
+    "bribery": [
+     0,
+     800
+    ],
     "illegal_mining": [
      0,
      0
@@ -11432,6 +11444,10 @@
     "evade_scan": [
      0,
      0
+    ],
+    "bribery": [
+     0,
+     500
     ],
     "illegal_mining": [
      0,
@@ -11508,6 +11524,10 @@
      2,
      0
     ],
+    "bribery": [
+     2,
+     0
+    ],
     "illegal_mining": [
      1,
      0
@@ -11578,6 +11598,10 @@
      0
     ],
     "evade_scan": [
+     0,
+     0
+    ],
+    "bribery": [
      0,
      0
     ],
@@ -11654,6 +11678,10 @@
      0,
      0
     ],
+    "bribery": [
+     0,
+     0
+    ],
     "illegal_mining": [
      0,
      0
@@ -11704,5 +11732,64 @@
    "crime": 10,
    "why": "A claim rush: jumpers and gangs work the start belts"
   }
- }
+ },
+ "CONTACTS": {
+  "crowe": {
+   "name": "Vesna Crowe",
+   "system": "outlaw_port",
+   "goods": [
+    "starsalt",
+    "driftmoss",
+    "burnrush",
+    "spawnglass"
+   ],
+   "line": "Runs the Lantern Market's back stalls. Moves anything, to anywhere, for a cut."
+  },
+  "harrow": {
+   "name": "Old Harrow",
+   "system": "clan_hold",
+   "goods": [
+    "starsalt",
+    "burnrush"
+   ],
+   "line": "Clan cook with more product than the Clans can use. Wants it in Concord hands."
+  },
+  "tensho": {
+   "name": "Mira Tensho",
+   "system": "free_port",
+   "goods": [
+    "driftmoss",
+    "starsalt"
+   ],
+   "line": "Free-port broker. Legal on her dock, banned one jump away: that is her margin."
+  },
+  "quill": {
+   "name": "Quill",
+   "system": "abandoned_works",
+   "goods": [
+    "burnrush",
+    "cindrite"
+   ],
+   "line": "Strips the dead company's vaults for cindrite and stims. Pays in cash, asks nothing."
+  },
+  "morrow": {
+   "name": "Dace Morrow",
+   "system": "crossroads",
+   "goods": [
+    "driftmoss",
+    "cindrite"
+   ],
+   "line": "Lane warden on the take. Knows which inspectors look away and when."
+  },
+  "listener": {
+   "name": "The Listener",
+   "system": "farwatch",
+   "goods": [
+    "spawnglass",
+    "burnrush"
+   ],
+   "line": "Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."
+  }
+ },
+ "TRUST_MAX": 4
 }

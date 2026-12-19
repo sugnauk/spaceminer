@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -349,6 +349,10 @@ func _gate_steps(secs: float):
 	for _i in range(n):
 		g.S.play_time = float(g.S.play_time) + 0.1
 		g.gates.step(0.1)
+		# task 6.5: a customs hail times out to "stay quiet", then the scan runs
+		g.smuggling.step(0.1)
+		if g.contraband.scan_t >= 0.0:
+			g.contraband.step_scan(0.1, false)
 
 func test_gates():
 	var G = g.gates
@@ -454,6 +458,180 @@ func test_gates():
 	_gate_steps(30.0)
 	var g2: Dictionary = G.first_gate(k.call("anvil"))
 	ok(int(g.S.current) == g.db.capital_planet(int(path[1])) and not g2.is_empty() and g.waypoint != null and Vector2(g.waypoint).distance_to(g2.p) < 1.0, "after the first gate a waypoint leads to the next one")
+
+# ------------------------------------------------- smuggling career (task 6.5)
+
+func test_smuggling():
+	var sm = g.smuggling
+	var cb = g.contraband
+	var m = g.merchant
+	var law = g.law
+	var G = g.gates
+	var uv = g.universe
+	g.authority.refresh()
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var prime: int = k.call("concord_prime")
+	var fp: int = k.call("free_port")
+	var ch: int = k.call("clan_hold")
+	var gal: int = k.call("outlaw_port")
+	var keth: int = k.call("keth")
+	var clear := func():
+		cb.st().hold = {}
+		cb.st().hidden = {}
+		cb.st().ghost = {}
+		cb.scan_t = -1.0
+		sm.hail = {}
+		law.st().wanted = {}
+		law.st().fines = {}
+		law.st().spread = {}
+		law.st().wide = {}
+	g.S.credits = 100000.0
+	# contacts are data, met by docking at their station
+	ok(sm.contacts().size() >= 5 and sm.contact_at(gal) == "crowe" and sm.contact_at(ch) == "harrow", "smuggler contacts work out of Gallows Rock, Clan Hold and more")
+	for c in sm.contacts():
+		var csi: int = sm.contact_si(c)
+		var legal := true
+		for gd in sm.contact(c).goods:
+			if g.authority.illegal_good(str(gd), csi):
+				legal = false
+		ok(legal, "%s deals only goods that are legal on their own dock" % str(sm.contact(c).name))
+	ok(not sm.met("crowe") and sm.runs_for(gal).is_empty(), "a contact you have not met posts nothing")
+	ok(sm.meet(gal) and sm.met("crowe") and sm.trust("crowe") == 0 and not sm.meet(gal), "docking at Gallows Rock meets Vesna Crowe, once")
+	for key in ["concord_prime", "highbank", "kepler", "ember", "glacier", "aurora", "free_port", "haven", "crossroads"]:
+		g.progress.open_system(k.call(key))
+	# route risk: customs checks where the load is banned, on the quiet route
+	ok(sm.exposure(ch, k.call("anvil"), "starsalt") == 0.0, "Starsalt from Clan Hold to Anvil is legal all the way: no risk")
+	var rp: float = sm.exposure(fp, prime, "starsalt")
+	ok(rp > 0.3, "Starsalt into Concord Prime crosses customs (%d%% chance of a scan)" % roundi(rp * 100.0))
+	ok(sm.exposure(fp, prime, "burnrush") >= rp, "Burnrush, banned at the free port too, is at least as exposed")
+	# pay reflects risk, route and trust
+	ok(sm.run_pay(2, "starsalt", 10, 0.6) > sm.run_pay(2, "starsalt", 10, 0.1), "a riskier run pays more")
+	ok(sm.run_pay(4, "starsalt", 10, 0.3) > sm.run_pay(1, "starsalt", 10, 0.3), "a longer route pays more")
+	ok(sm.run_pay(2, "starsalt", 10, 0.3, 4) > sm.run_pay(2, "starsalt", 10, 0.3, 0), "a contact who trusts you pays more")
+	var legal_pay: float = g.pay.tidy((g.pay.rate(g.pay.flying_rank()) * (m.HAUL_MIN + m.HAUL_HOP * 2) + 10 * float(m.GOODS.parts.price) * 0.35))
+	ok(sm.run_pay(2, "starsalt", 10, 0.4) > legal_pay * 1.8, "a smuggling run pays far more than legal freight on the same route (%s vs %s)" % [g.fmt(sm.run_pay(2, "starsalt", 10, 0.4)), g.fmt(legal_pay)])
+	# runs: banned at the drop, within the contact's trust
+	var runs: Array = sm.runs_for(gal)
+	ok(not runs.is_empty(), "Crowe posts smuggling runs (%d)" % runs.size())
+	var good := true
+	for r in runs:
+		if str(r.twist) != "smuggle" or str(r.contact) != "crowe" or not g.authority.illegal_good(str(r.res), int(r.to)) or int(r.tier) > sm.tier_cap("crowe") or float(r.pay) <= 0.0:
+			good = false
+	ok(good, "every run carries a good banned at its drop, at a tier Crowe trusts you with")
+	ok(sm.runs_for(gal).is_empty(), "then she waits before posting more")
+	if g.ui != null and g.ui.get("apps") != null:
+		var page := VBoxContainer.new()
+		g.ui.apps.build_law(page)
+		var txt := ""
+		for c in page.get_children():
+			if c is Label:
+				txt += (c as Label).text + "\n"
+		page.free()
+		ok(txt.contains("Vesna Crowe"), "the Wristlink law page lists the contacts you have met")
+	ok(sm.run_text(runs[0]).contains("Vesna Crowe") and sm.run_text(runs[0]).contains("never insured"), "the board says who it is for, the customs on the way and no insurance")
+	# the open board no longer posts smuggling runs
+	var any_smuggle := false
+	for i in range(60):
+		if str(m.make_offer(fp, prime).twist) == "smuggle":
+			any_smuggle = true
+	ok(not any_smuggle, "smuggling runs come from contacts, not the open cargo board")
+	# trust grows with deliveries and opens riskier runs
+	var cap0: int = sm.tier_cap("crowe")
+	sm.on_run({"contact": "crowe", "pay": 1000.0}, true)
+	sm.on_run({"contact": "crowe", "pay": 1000.0}, true)
+	ok(sm.trust("crowe") == 2 and sm.tier_cap("crowe") == cap0 + 2, "two deliveries: trust 2, runs two tiers harder")
+	sm.on_run({"contact": "crowe"}, false)
+	ok(sm.trust("crowe") == 1 and int(sm.st().lost) == 1, "a lost load costs trust")
+	# insurance refuses contraband
+	clear.call()
+	m.st().hold = {"parts": 5}
+	cb.st().hold = {"starsalt": 3}
+	ok(not m.insure() and m.insure_lock() != "", "underwriters won't cover a hold with contraband aboard")
+	cb.st().hold = {}
+	ok(m.insure() and float(m.st().insured) > 0.0, "legal freight alone can be insured")
+	g.bus.emit_event("scanned", {"by": "police", "wi": int(g.S.current), "found": {"starsalt": 1}})
+	ok(float(m.st().insured) == 0.0, "a scan that finds contraband voids the policy")
+	m.st().hold = {}
+	# the hail: declare in Concord space (no bribes there)
+	clear.call()
+	g.S.current = uv.station_planet(prime)
+	cb.st().hold = {"starsalt": 6}
+	cb.start_scan(g.S.player, "police")
+	var pr: Dictionary = sm.prompt()
+	ok(sm.hailing("scan") and str(pr.get("yes", "")) == "Declare" and not pr.has("alt"), "carrying Starsalt in Concord space, police hail you first; Concord officers take no bribes")
+	cb.step_scan(5.0, false)
+	ok(cb.scan_t > 0.0 and cb.count("hold") == 6, "the scan waits for your answer")
+	ok(sm.choose("declare") == "declared" and cb.count("hold") == 0 and law.wanted(prime) == 0 and law.fines(prime) == 0.0 and cb.scan_t < 0.0, "declaring hands the goods over with nothing on your record")
+	# no hail when nothing aboard is banned here
+	clear.call()
+	g.S.current = uv.station_planet(fp)
+	cb.st().hold = {"starsalt": 4}
+	cb.start_scan(g.S.player, "customs")
+	ok(not sm.hailing(), "Starsalt is legal at the free port: no hail")
+	# bribes in Clan space
+	clear.call()
+	g.S.current = uv.station_planet(ch)
+	cb.st().hold = {"spawnglass": 2, "starsalt": 5}
+	cb.start_scan(g.S.player, "customs")
+	pr = sm.prompt()
+	var price: float = float(sm.hail.get("bribe", 0.0))
+	ok(pr.has("alt") and price > 0.0 and sm.odds(ch) >= 0.5, "Clan officials take bribes (%s CR, odds %d%%)" % [g.fmt(price), roundi(sm.odds(ch) * 100.0)])
+	sm.hail.odds = 1.0
+	var cr := float(g.S.credits)
+	ok(sm.choose("bribe") == "bribed" and is_equal_approx(float(g.S.credits), cr - price) and cb.count("hold") == 7 and cb.scan_t < 0.0 and law.fines(ch) == 0.0, "a bribe taken: paid, waved through, every unit kept")
+	cb.start_scan(g.S.player, "customs")
+	sm.hail.odds = 0.0
+	cr = float(g.S.credits)
+	ok(sm.choose("bribe") == "refused" and float(g.S.credits) == cr and law.fines(ch) > 0.0 and int(cb.st().hold.get("spawnglass", 0)) == 0 and int(cb.st().hold.get("starsalt", 0)) == 5, "a bribe refused: reported (a fine under Clan law) and the scan takes the glass at once")
+	# odds drop with your record
+	law.set_wanted(ch, 2)
+	ok(sm.odds(ch) < g.authority.corruption(ch), "a wanted pilot's bribe is a bigger gamble")
+	# staying quiet: the scan runs when the hail times out
+	clear.call()
+	cb.st().hold = {"spawnglass": 1}
+	cb.start_scan(g.S.player, "customs")
+	sm.step(sm.HAIL_TIME + 0.1)
+	ok(not sm.hailing() and cb.scan_t > 0.0, "no answer is staying quiet: the scan starts")
+	for i in range(40):
+		cb.step_scan(0.1, false)
+	ok(cb.count("hold") == 0, "and finds what is in the open hold")
+	# the Swarm takes no bribes
+	clear.call()
+	g.S.current = uv.station_planet(keth)
+	cb.st().hold = {"spawnglass": 1}
+	cb.start_scan(g.S.player, "customs")
+	ok(sm.hailing() and not sm.prompt().has("alt"), "Swarm wardens take no bribes")
+	# the hail at a gate: declare, then the gate spools
+	clear.call()
+	g.S.current = g.db.capital_planet(fp)
+	uv.st().drive = uv.DRIVE_TANK
+	var gt: Dictionary = G.toward(fp, ch)
+	g.S.player = Vector2(gt.p)
+	cb.st().hold = {"burnrush": 3}
+	G.seq = {}
+	ok(G.start(gt), "into the Free Port's Clan Hold gate with Burnrush aboard")
+	for i in range(30):
+		if G.phase() == "hail":
+			break
+		G.seq.phase = "queue"
+		G.seq.ahead = 0
+		G.seq.t = 0.0
+		G.step(0.01)
+	ok(G.phase() == "hail" and sm.hailing("gate") and G.hud_text() == "CUSTOMS HAIL", "free-port customs hail you at the gate")
+	sm.choose("declare")
+	ok(G.phase() == "spool" and cb.count("hold") == 0, "declared: the Burnrush is seized and the gate spools")
+	G.seq = {}
+	# paperwork: a Clan clerk loses the report before your warrant spreads
+	clear.call()
+	var cwi: int = uv.station_planet(ch)
+	law.on_crime({"kind": "murder", "wi": cwi, "p": Vector2.ZERO, "witnessed": true})
+	ok(law.st().spread.has("clans") and sm.paper_price(ch) > 0.0, "a Clan warrant about to spread can be bought off here (%s CR)" % g.fmt(sm.paper_price(ch)))
+	ok(sm.lose_paperwork(ch) and not law.st().spread.has("clans") and law.local_wanted(ch) == 2, "the report is lost: the warrant stays in Clan Hold")
+	law.on_crime({"kind": "murder", "wi": uv.station_planet(prime), "p": Vector2.ZERO, "witnessed": true})
+	ok(law.st().spread.has("concord") and sm.paper_price(prime) == 0.0, "Concord clerks can't be bought")
+	clear.call()
+	g.S.current = 0
+	g.S.player = Vector2(0, 60)
 
 # ------------------------------------------------- route records (task 4.1)
 

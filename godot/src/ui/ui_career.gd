@@ -50,7 +50,7 @@ func build_trade(body: VBoxContainer):
 	if hv > 0.0:
 		var ins: float = float(m.st().insured)
 		body.add_child(ui.hbox([ui.lbl("Cargo value %s CR%s" % [g.fmt(hv), ("  //  insured for %s" % g.fmt(ins)) if ins > 0.0 else ""], 8, ui.C_TEXT),
-			ui.btn("Insure cargo: %s CR" % g.fmt(roundf(hv * m.INSURE_RATE)), func(): m.insure(), ins >= hv, "Pays out 80% of the value if your ship is destroyed", 8)]))
+			ui.btn("Insure cargo: %s CR" % g.fmt(roundf(hv * m.INSURE_RATE)), func(): m.insure(), ins >= hv or m.insure_lock() != "", m.insure_lock() if m.insure_lock() != "" else "Pays out 80% of the value if your ship is destroyed", 8)]))
 	# contracts
 	body.add_child(ui.header("Cargo contracts"))
 	for j in m.st().jobs:
@@ -61,6 +61,8 @@ func build_trade(body: VBoxContainer):
 			var tw: String = str(m.TWIST_TEXT[o.twist])
 			var inf: VBoxContainer = ui.vbox([ui.lbl("%d %s to %s (%d jumps)" % [int(o.n), m.goods_name(str(o.res)), g.universe.station_name(int(o.to)), int(o.hops)], 8, ui.C_TEXT),
 				ui.lbl("%s CR%s" % [g.fmt(float(o.pay)), ("  //  " + tw) if tw != "" else ""], 8, ui.C_GOLD if tw != "" else ui.C_DIM)])
+			if str(o.twist) == "smuggle" and g.get("smuggling") != null:
+				inf.add_child(ui.wrap_lbl(g.smuggling.run_text(o), 8, ui.C_DIM, 520))
 			inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			body.add_child(ui.hbox([inf, ui.btn("Accept", func(): m.accept(int(o.id)), (m.smuggle_room() if str(o.twist) == "smuggle" else m.room()) < int(o.n), "", 8)]))
 	else:
