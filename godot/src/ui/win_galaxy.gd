@@ -99,6 +99,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	var s: Dictionary = g.db.systems[si]
 	var here: int = g.db.system_of(int(g.S.current))
 	var kn: int = g.intel.level(si)
+	_journal_side(side)
 	if kn < 1:
 		side.add_child(ui.lbl("UNCHARTED SYSTEM", 16, ui.C_DIM))
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))
@@ -156,6 +157,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	else:
 		side.add_child(ui.lbl("%d planets, not surveyed" % int(s.count), 8, ui.C_DIM))
 	_route_side(side, si, here)
+	_notes_side(side, si)
 	_mission_side(side, si)
 	# ---- orders
 	side.add_child(ui.spacer(4))
@@ -467,10 +469,115 @@ func _route_side(side: VBoxContainer, si: int, here: int):
 			row2.add_child(ui.btn(lbl, func():
 				ui.close()
 				g.galaxy.jump(nxt), jl != "", jl if jl != "" else "Next jump on your route", 8))
+		row2.add_child(ui.btn("Save route", func():
+			var i: int = g.mapnotes.save_route()
+			if i >= 0:
+				g.notify("Route saved: " + str(g.mapnotes.routes()[i].name))
+			fill_galaxy_side(side), g.mapnotes.routes().size() >= g.mapnotes.MAX_ROUTES, "Keep this route to plot again later (Your notes)", 8))
 		row2.add_child(ui.btn("Clear route", func():
 			g.galaxy.plan_clear()
 			fill_galaxy_side(side), false, "", 8))
 		side.add_child(row2)
+
+## Personal map tools (task 7.4, map_notes.gd): mark the selected system
+## with a pin and a note, and plot a saved route again.
+func _notes_side(side: VBoxContainer, si: int):
+	var mn = g.mapnotes
+	if mn == null:
+		return
+	var gm = ui.galaxy_ctrl
+	side.add_child(ui.spacer(4))
+	side.add_child(ui.lbl("YOUR NOTES", 8, ui.C_DIM))
+	if g.intel.level(si) >= 1:
+		var m: Dictionary = mn.mark_of(si)
+		var cur := str(m.get("icon", ""))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		for k in mn.ICON_ORDER:
+			var ik: String = k
+			var b: Button = ui.btn(("● " if ik == cur else "") + mn.icon_name(ik), func():
+				if not mn.mark(si, ik):
+					g.notify("No room for more marks: remove one first (%d at most)" % mn.MAX_MARKS)
+				fill_galaxy_side(side), false, "Mark this system: " + mn.icon_name(ik), 7)
+			b.add_theme_color_override("font_color", mn.icon_col(ik))
+			grid.add_child(b)
+		side.add_child(grid)
+		var ed := LineEdit.new()
+		ed.placeholder_text = "Write a note on this system"
+		ed.max_length = mn.NOTE_LEN
+		ed.text = str(m.get("note", ""))
+		ed.custom_minimum_size.x = 280
+		ed.add_theme_font_size_override("font_size", ui.fs(7))
+		var keep := func(_x = null):
+			var tx: String = mn.clean(ed.text, mn.NOTE_LEN)
+			if tx != str(mn.mark_of(si).get("note", "")) and (tx != "" or mn.marked(si)):
+				mn.set_note(si, tx)
+				if is_instance_valid(gm):
+					gm.queue_redraw()
+		ed.text_submitted.connect(func(_t):
+			keep.call()
+			ed.release_focus())
+		ed.focus_exited.connect(keep)
+		side.add_child(ed)
+		if not m.is_empty():
+			side.add_child(ui.btn("Remove mark", func():
+				mn.unmark(si)
+				fill_galaxy_side(side), false, "Take your pin and note off this system", 7))
+	else:
+		side.add_child(ui.wrap_lbl("Chart it first to mark it.", 8, ui.C_DIM, 280))
+	# saved routes, always listed once you have some
+	var rs: Array = mn.routes()
+	if not rs.is_empty():
+		side.add_child(ui.lbl("SAVED ROUTES", 7, ui.C_DIM))
+		for i in range(rs.size()):
+			var ri: int = i
+			var row := HBoxContainer.new()
+			var plot: Button = ui.btn(str(rs[i].name), func():
+				if mn.load_route(ri):
+					gm.queue_redraw()
+				else:
+					g.notify("None of that route's stops can be plotted from here")
+				fill_galaxy_side(side), false, "Plot this route again (%s)" % g.planner.profile_name(str(rs[i].get("mode", "fastest"))), 7)
+			plot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			plot.clip_text = true
+			row.add_child(plot)
+			row.add_child(ui.btn("Delete", func():
+				mn.delete_route(ri)
+				fill_galaxy_side(side), false, "Forget this saved route", 7))
+			side.add_child(row)
+
+## The "Your notes" overlay opens the panel with your journal: every mark
+## (click to go there), recent journeys and what you found lately.
+func _journal_side(side: VBoxContainer):
+	var mn = g.mapnotes
+	var gm = ui.galaxy_ctrl
+	if mn == null or gm.overlay() != "notes":
+		return
+	side.add_child(ui.lbl("YOUR JOURNAL", 16, ui.C_GOLD))
+	var marks: Array = mn.marks()
+	if not marks.is_empty():
+		side.add_child(ui.lbl("YOUR MARKS", 7, ui.C_DIM))
+		for mk in marks:
+			var msi := int(mk.si)
+			var t := str(g.db.systems[msi].name) + (": " + str(mk.note) if str(mk.note) != "" else "")
+			var b: Button = ui.btn(t, func(): gm.go_to(msi), false, "Show it on the map", 7)
+			b.add_theme_color_override("font_color", mn.icon_col(str(mk.icon)))
+			b.clip_text = true
+			b.custom_minimum_size.x = 280
+			side.add_child(b)
+	var tr: Array = mn.trips(8)
+	side.add_child(ui.lbl("RECENT JOURNEYS", 7, ui.C_DIM))
+	if tr.is_empty():
+		side.add_child(ui.wrap_lbl("None yet: your jumps between systems show here and on the map.", 7, ui.C_DIM, 280))
+	for j in tr:
+		side.add_child(ui.wrap_lbl("%s → %s  ·  %s" % [str(g.db.systems[int(j.from)].name), str(g.db.systems[int(j.to)].name), mn.ago(float(j.t))], 7, ui.C_TEXT, 280))
+	var hist: Array = mn.history(8)
+	side.add_child(ui.lbl("FOUND LATELY", 7, ui.C_DIM))
+	if hist.is_empty():
+		side.add_child(ui.wrap_lbl("Nothing yet: charts, surveys, passages and hidden places you find show here.", 7, ui.C_DIM, 280))
+	for h in hist:
+		side.add_child(ui.wrap_lbl("%s  ·  %s, %s" % [str(h.label), str(h.src), mn.ago(float(h.t))], 7, ui.C_GOLD, 280))
+	side.add_child(ui.spacer(8))
 
 ## v0.55: the jobs in the selected system, and a jump to the tracked one's
 ## system and planet (mission_marks.gd).
