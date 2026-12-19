@@ -17,6 +17,10 @@ extends RefCounted
 ## Task 7.2: where a station sells hidden route charts (galaxy/finds.gd,
 ## Gallows Rock's Back Room and the Crossroads board), a CHARTS tab lists
 ## them by the region they run through, never by their ends.
+##
+## Task 7.3: at a station with an information broker (careers/brokers.gd)
+## the tab is INTEL: the broker's stock (passage charts, surveys, region
+## site charts, market readings) and what it would pay for your intel.
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
@@ -50,9 +54,58 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var t: Array = [["board", "BOARD"], ["active", "ACTIVE"]]
 		if key == "legal":
 			t.append(["record", "RECORD"])
-		if not charts().is_empty() or tab == "charts":
+		if broker() != "" or tab == "intel":
+			t.append(["intel", "INTEL"])
+		elif not charts().is_empty() or tab == "charts":
 			t.append(["charts", "CHARTS"])
 		return t
+
+	func broker() -> String:
+		return g.brokers.here() if g.get("brokers") != null else ""
+
+	## The information broker's desk (7.3): buy, then sell.
+	func build_intel():
+		var b := broker()
+		if b == "":
+			box.add_child(para("No information broker works this station.", Style.DIM))
+			return
+		var B = g.brokers
+		box.add_child(section(B.name_of(b).to_upper()))
+		box.add_child(para("Charts, surveys, site charts and market readings, bought and sold. A broker pays once for any piece of intel, less the more brokers already have it, and nothing for what it sold you.", Style.DIM))
+		var stock: Array = B.stock(b)
+		actions.add_child(section("FOR SALE"))
+		if stock.is_empty():
+			actions.add_child(para("Nothing you don't already know.", Style.DIM))
+		for it in stock:
+			var kind := str(it.kind)
+			var id := str(it.id)
+			var price := float(it.price)
+			var poor := float(g.S.credits) < price
+			action("%s: %s CR" % [str(it.title), g.fmt(price)], func():
+				var why: String = B.buy(b, kind, id)
+				if why != "":
+					g.notify(why, Style.BAD)
+				else:
+					g.audio.play("collect", Vector2.ZERO)
+				rebuild(), poor, "Not enough credits" if poor else "Buy", not poor)
+		var offers: Array = B.offers(b)
+		actions.add_child(section("THEY WOULD BUY"))
+		if offers.is_empty():
+			actions.add_child(para("Nothing you know is worth anything to this broker. Chart new systems, find hidden passages and places, or bring fresh market prices from afar.", Style.DIM))
+			return
+		var total := 0.0
+		for o in offers:
+			total += float(o.value)
+		action("Sell everything: +%s CR" % g.fmt(total), func():
+			B.sell_all(b)
+			g.audio.play("collect", Vector2.ZERO)
+			rebuild(), false, "Sell all %d" % offers.size(), true)
+		for o in offers.slice(0, 12):
+			var r: Dictionary = o.rec
+			action("%s: +%s CR" % [str(o.label), g.fmt(float(o.value))], func():
+				B.sell(r, b)
+				g.audio.play("collect", Vector2.ZERO)
+				rebuild(), false, "Sell", true)
 
 	func charts() -> Array:
 		return g.finds.charts_here() if g.get("finds") != null else []
@@ -124,6 +177,9 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			return
 		if tab == "charts":
 			build_charts()
+			return
+		if tab == "intel":
+			build_intel()
 			return
 		if tab == "record":
 			g.contracts_app.build_record(box)

@@ -1836,7 +1836,9 @@ func test_role_bounty():
 	bo.tier = 0
 	mc.accept(int(bo.id))
 	var j: Dictionary = mc.job(int(bo.id))
+	g.progress.open_system(g.db.system_of(int(j.wi)))   # the target can sit in another system
 	g.travel(int(j.wi))
+	ok(int(g.S.current) == int(j.wi), "flown to the bounty's planet")
 	var w: Dictionary = g.S.worlds[int(j.wi)]
 	w.warships = []
 	g.S.player = (j.p as Vector2) + Vector2(1800, 0)

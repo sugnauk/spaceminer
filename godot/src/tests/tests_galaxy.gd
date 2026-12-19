@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -566,6 +566,125 @@ func test_finds():
 		var p1: Dictionary = hide[1]
 		F.reveal_places(aw, p1.p, 10.0, "scanner ping")
 		ok(g.discoveries.shown(aw).has(p1) and str(g.intel.rec("place", F.place_key(aw, int(p1.id))).src) == "scanner ping", "a ping in range finds one too")
+
+func test_brokers():
+	var B = g.brokers
+	var I = g.intel
+	var R = g.routes
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var cr: int = k.call("crossroads")
+	var fp: int = k.call("free_port")
+	var far: int = k.call("farwatch")
+	g.S.play_time = 1000.0
+	ok(B.BROKERS.size() >= 5 and B.BROKERS.keys().all(func(b): return k.call(str(b)) >= 0), "every broker sits in a real system")
+	# done when: a broker at Crossroads sells a Veil chart
+	g.S.current = g.universe.station_planet(cr)
+	g.S.player = g.fuel.pump().p
+	ok(B.here() == "crossroads", "docked with the Crossroads broker")
+	var stock: Array = B.stock("crossroads")
+	var veil: Array = stock.filter(func(x): return str(x.kind) == "passage" and str(x.title).contains("Veil"))
+	ok(veil.size() == 1 and not str(veil[0].title).contains("Aurora"), "the Crossroads broker sells a Veil chart, named by its region")
+	g.S.credits = 50000.0
+	ok(B.buy("crossroads", "passage", "aurora-crossroads") == "" and R.known(R.of("aurora-crossroads")), "bought: the Veil passage is on the map")
+	ok(is_equal_approx(float(B.st().spent), 3000.0), "and the broker counts what you spent")
+	# what the broker pays nothing for: starting charts, nav beacons, its own stock
+	var home_c: Dictionary = I.rec("chart", g.db.system_of(0))
+	ok(B.worth(home_c, "crossroads") == 0.0, "starting charts are common knowledge")
+	ok(B.worth(I.rec("passage", "aurora-crossroads"), "free_port") == 0.0, "a bought chart sells for nothing anywhere")
+	# a found passage and a survey are worth something, rarer is worth more
+	R.discover("glacier-haven", "scanner ping")
+	var pas: Dictionary = I.rec("passage", "glacier-haven")
+	var v1: float = B.worth(pas, "free_port")
+	ok(v1 > 0.0, "a found passage sells (%d CR)" % int(v1))
+	g.galaxy.reveal(far, 2, "charting")
+	g.galaxy.reveal(k.call("highbank"), 2, "charting")
+	var vf: float = B.worth(I.rec("chart", far), "crossroads")
+	var vh: float = B.worth(I.rec("chart", k.call("highbank")), "crossroads")
+	ok(vf > vh and vh > 0.0, "a Farwatch survey is worth more than a Highbank one (%d > %d)" % [int(vf), int(vh)])
+	# no infinite resale: once per broker, halving across brokers
+	ok(is_equal_approx(B.sell(pas, "free_port"), v1), "sold once for its worth")
+	ok(B.worth(pas, "free_port") == 0.0 and B.sell(pas, "free_port") == 0.0, "the same broker never pays twice")
+	var v2: float = B.worth(pas, "crossroads")
+	ok(v2 > 0.0 and v2 <= v1 * B.SPREAD + 1.0, "the next broker pays half (%d)" % int(v2))
+	var c0 := float(g.S.credits)
+	for i in range(5):
+		for b in B.BROKERS:
+			B.sell_all(str(b))
+	var gained := float(g.S.credits) - c0
+	var c1 := float(g.S.credits)
+	for i in range(3):
+		for b in B.BROKERS:
+			B.sell_all(str(b))
+	ok(is_equal_approx(float(g.S.credits), c1) and gained > 0.0, "selling round every broker again pays nothing more")
+	ok(B.offers("crossroads").is_empty(), "nothing left the Crossroads broker would buy")
+	# a survey sold after its chart pays only the difference
+	var aw: int = k.call("abandoned_works")
+	g.galaxy.reveal(aw, 1, "charting")
+	var ch1: Dictionary = I.rec("chart", aw)
+	var p1: float = B.sell(ch1, "vharr_gate")
+	g.galaxy.reveal(aw, 2, "charting")
+	var p2: float = B.worth(I.rec("chart", aw), "vharr_gate")
+	var fresh2: float = B.worth(I.rec("chart", aw), "anvil")
+	ok(p1 > 0.0 and p2 > 0.0 and p2 < fresh2, "the survey after its chart pays the difference")
+	# surveys, site charts and market readings bought from a broker
+	g.S.current = g.universe.station_planet(cr)
+	stock = B.stock("crossroads")
+	var sv: Array = stock.filter(func(x): return str(x.kind) == "survey")
+	ok(not sv.is_empty(), "the broker sells surveys of nearby systems")
+	var tsi := int(sv[0].si)
+	ok(B.buy("crossroads", "survey", str(tsi)) == "" and I.surveyed(tsi) and str(I.rec("chart", tsi).src).begins_with("broker"), "a bought survey shows on the map, from the broker")
+	ok(B.worth(I.rec("chart", tsi), "free_port") == 0.0, "and is worth nothing to sell on")
+	var pz: Array = stock.filter(func(x): return str(x.kind) == "prices")
+	if not pz.is_empty():
+		var psi := int(pz[0].si)
+		ok(B.buy("crossroads", "prices", str(psi)) == "" and not I.prices(psi).is_empty() and str(I.rec("prices", psi).src).begins_with("broker"), "bought market prices are a reading from the broker")
+	var ps: Array = []
+	for b in B.BROKERS:
+		for x in B.stock(str(b)):
+			if str(x.kind) == "places":
+				ps.append([str(b), x])
+	ok(not ps.is_empty(), "some broker sells a region site chart")
+	if not ps.is_empty():
+		var bb: String = ps[0][0]
+		var it: Dictionary = ps[0][1]
+		g.S.credits = 1.0e6
+		var n: int = B.places(int(it.si)).size()
+		ok(B.buy(bb, "places", str(it.id)) == "" and B.places(int(it.si)).is_empty() and n > 0, "a site chart reveals the region's hidden places")
+	# market readings age: a fresh one sells, a stale one does not
+	var gla: int = k.call("ember")
+	g.merchant.observe(gla)
+	var pr: Dictionary = I.rec("prices", gla)
+	var pv: float = B.worth(pr, "farwatch")
+	ok(pv > 0.0, "fresh market prices sell to a far broker")
+	ok(B.worth(pr, "farwatch") > B.worth(pr, "free_port") and B.worth(pr, "free_port") > 0.0, "less to the broker next door")
+	g.S.play_time += float(g.merchant.STALE) * 0.5
+	ok(B.worth(I.rec("prices", gla), "farwatch") < pv, "and less as they age")
+	g.S.play_time += float(g.merchant.STALE)
+	ok(B.worth(I.rec("prices", gla), "farwatch") == 0.0, "stale prices are worth nothing")
+	# the sales survive a save
+	var path := "user://test_brokers.save"
+	ok(g.saver.save(path), "save with broker sales")
+	g.S = g.new_state(true)
+	ok(g.saver.load_game(path) and B.sold_to("free_port", pas), "what you sold each broker survives a save")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for b in [".bak1", ".bak2"]:
+		if FileAccess.file_exists(path + b):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + b))
+	# the broker's desk: an INTEL tab on the Crossroads contract board
+	g.S.current = g.universe.station_planet(cr)
+	g.S.player = g.fuel.pump().p
+	g.galaxy.reveal(k.call("narrows"), 2, "charting")
+	var CB = preload("res://src/stations/contract_board.gd")
+	var bd = CB.Board.new(g, null, "legal")
+	g.add_child(bd)
+	bd.layout()
+	ok(bd.kiosk_tabs().any(func(t): return str(t[0]) == "intel"), "the Crossroads board has an INTEL tab")
+	bd.pick_tab("intel")
+	var bars: Array = bd.actions.find_children("*", "Button", true, false).filter(func(x): return not x.is_queued_for_deletion())
+	ok(bars.size() >= 2 and bars.any(func(x): return (x as Button).text.begins_with("Sell")), "it lists what is for sale and what the broker would buy (%d bars)" % bars.size())
+	bd.free()
+	g.S.current = g.universe.station_planet(k.call("kepler"))
+	ok(B.here() == "" and fp >= 0, "no broker at Kepler")
 
 func test_intel():
 	var I = g.intel

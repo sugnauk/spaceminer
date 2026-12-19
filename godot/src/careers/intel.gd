@@ -11,7 +11,7 @@ extends RefCounted
 ##     t      play time it was learned (0 for what you started with)
 ##     ttl    seconds it stays good; 0 = permanent, never expires
 ##     conf   0..1 how far to trust it now (timed intel fades with age)
-##     value  what it would sell for (7.3 sets it; 0 today)
+##     value  0 here; what a broker pays is careers/brokers.gd worth()
 ##     data   kind-specific detail
 ##
 ## Knowledge reuses the stores that already keep it (GALAXY_ARCHITECTURE
@@ -155,7 +155,7 @@ func rec(kind: String, key) -> Dictionary:
 			var p := prices(si)
 			if p.is_empty():
 				return {}
-			var r := _rec("prices", si, si, "visit", float(p.t), float(g.merchant.STALE), 1.0, {"prices": p.prices})
+			var r := _rec("prices", si, si, str(p.get("src", "visit")), float(p.t), float(g.merchant.STALE), 1.0, {"prices": p.prices})
 			r.conf = confidence(r)
 			return r
 		"signal":
