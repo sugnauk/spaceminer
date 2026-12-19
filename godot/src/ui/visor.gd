@@ -163,7 +163,7 @@ class TargetBox extends Control:
 class FarMarkers extends Control:
 	const EDGE := 46.0
 	const KIND_COL := {"exchange": Color("#ffc457"), "home": Color("#8fe07a"), "field": Color("#b8a0ff"),
-		"land": Color("#7ad7ff"), "waypoint": Color("#e3e8ee")}
+		"land": Color("#7ad7ff"), "waypoint": Color("#e3e8ee"), "gate": Color("#c79bff")}
 	var font: Font
 	var fsize := 11
 	var items: Array = []     # [{name, d, kind, pick, pt (screen point), far (>= hop range)}]

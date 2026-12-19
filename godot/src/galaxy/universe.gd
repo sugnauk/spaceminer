@@ -307,6 +307,7 @@ var pump_t := 0.0
 ## Called every sim step (cheap: two distance checks).
 func step(dt: float):
 	_step_spool(dt)
+	g.gates.step(dt)
 	pump_t += dt
 	if pump_t >= 1.0:
 		pump_t = 0.0
@@ -372,12 +373,18 @@ func cooldown_text() -> String:
 func travel_lock(to_wi: int) -> String:
 	if to_wi == int(g.S.current):
 		return "You are here"
-	if cooldown() > 0.0:
+	if cooldown() > 0.0 and (g.get("gates") == null or g.db.system_of(to_wi) == g.db.system_of(int(g.S.current)) or g.gates.first_gate(g.db.system_of(to_wi)).is_empty()):
 		return cooldown_text()
 	if g.get("law") != null and g.law.in_prison():
 		return "You are serving time in Gravelock"
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
+	# a gated first leg leaves from its jump gate (gates.gd, task 4.2): the
+	# gate powers the jump, so only a hop to the gate needs the recharge
+	if g.db.system_of(to_wi) != g.db.system_of(int(g.S.current)) and g.get("gates") != null:
+		var gt: Dictionary = g.gates.first_gate(g.db.system_of(to_wi))
+		if not gt.is_empty():
+			return g.gates.trip_lock(gt)
 	# no jump permits: any system on a known lane route can be reached
 	if g.db.system_of(to_wi) != g.db.system_of(int(g.S.current)):
 		var lock: String = g.galaxy.jump_lock(g.db.system_of(to_wi))
@@ -394,6 +401,19 @@ func travel_lock(to_wi: int) -> String:
 ## a jump through the tunnel to another system. Checks and burns drive fuel.
 ## A direct jump drive jump spools first (spool_left()), then goes.
 func go(to_wi: int, spooled := false) -> bool:
+	# jump gates (gates.gd, task 4.2): a gated first leg heads for its gate;
+	# ungated legs that run on into a gate stop in the system before it
+	if g.get("gates") != null and g.db.system_of(to_wi) != g.db.system_of(int(g.S.current)) and not spooled:
+		var gt: Dictionary = g.gates.first_gate(g.db.system_of(to_wi))
+		if not gt.is_empty():
+			if travel_lock(to_wi) != "":
+				g.notify(travel_lock(to_wi), Color("#ff8a4a"))
+				return false
+			return g.gates.begin_trip(to_wi, gt)
+		var stop: int = g.gates.stop_before_gate(g.db.system_of(to_wi))
+		if stop >= 0 and travel_lock(stop) == "":
+			g.gates.trip = {"dest": to_wi, "s": g.S}
+			to_wi = stop
 	if travel_lock(to_wi) != "":
 		g.notify(travel_lock(to_wi), Color("#ff8a4a"))
 		return false
@@ -487,6 +507,7 @@ func near_pump() -> float:
 # ------------------------------------------------------------------ drawing
 
 func draw_voxel(v, wi: int):
+	g.gates.draw_voxel(v, wi)
 	for s in sites(wi):
 		if not g.drawer.visible(s.p, 220):
 			continue
@@ -500,6 +521,7 @@ func draw_voxel(v, wi: int):
 			v.put(str(d.deco), s.p + Vector2(46, 22), 0.0, 0.8)
 
 func draw(dr, wi: int):
+	g.gates.draw(dr, wi)
 	var near := 0.55
 	for s in sites(wi):
 		var col: Color = SEC_COLORS[security_of_planet(wi)] if not s.hostile else Color("#ff6a5a")

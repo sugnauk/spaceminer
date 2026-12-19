@@ -147,6 +147,7 @@ var pay                     # pay scale: CR per minute by rank (src/careers/pays
 var ladder                  # combat ladder contracts (src/careers/ladder.gd)
 var guided                  # guided start for new games (src/progression/guided_start.gd)
 var galaxy                  # procedural galaxy: fog, jump routes, ownership
+var gates                   # jump gates as places: queue, customs, toll, spool (src/galaxy/gates.gd)
 var routes                  # jump route records: class, fuel, toll, status, known (src/galaxy/routes.gd)
 var planner                 # route planner: cost profiles, refuel stops (src/galaxy/planner.gd)
 var regions                 # environmental regions: modifier set per system, planet or map point (src/galaxy/regions.gd)
@@ -293,6 +294,7 @@ func _ready():
 	regions = preload("res://src/galaxy/regions.gd").new(self)
 	rfx = preload("res://src/flight/region_fx.gd").new(self)
 	universe = Universe.new(self)
+	gates = preload("res://src/galaxy/gates.gd").new(self)
 	traffic = preload("res://src/flight/traffic.gd").new(self)
 	stores.register(universe)
 	pilot = Pilot.new(self)
@@ -1609,4 +1611,5 @@ func travel(i: int) -> bool:
 	galaxy.arrive(db.system_of(i))
 	audio.play("warp", Vector2.ZERO)
 	notify("Arrived at " + db.planets[i].name + " (" + db.systems[db.system_of(i)].name + ")", Color("#9fe8ff"))
+	gates.arrived(i)   # out of a jump gate, or at a gate's approach (gates.gd)
 	return true
