@@ -235,6 +235,10 @@ func sweep_caves(wi: int) -> int:
 ## faint ones sharpen, close ones lock; it sweeps nearby planet surfaces for
 ## caves and learns the planet's colony rating. Returns new contacts plus
 ## caves found, or -1 when the scanner can't ping.
+## Ping reach here: region sensor fog cuts it (region_fx.gd).
+func ping_range() -> float:
+	return PING_RANGE * (g.rfx.scan_mult() if g.get("rfx") != null else 1.0)
+
 func ping() -> int:
 	if ping_cd > 0.0:
 		return -1
@@ -249,12 +253,13 @@ func ping() -> int:
 	var me: Vector2 = g.S.player
 	var n := 0
 	var locks := 0
+	var reach := ping_range()
 	for s in signals(wi):
 		var id := str(s.id)
 		if done(id):
 			continue
 		var d := me.distance_to(s.p)
-		if d > PING_RANGE:
+		if d > reach:
 			continue
 		var err := 0.0 if d <= LOCK_R else snappedf((d - LOCK_R) * DOUBT + 60.0, 10.0)
 		var was_locked := locked(id)
@@ -352,10 +357,10 @@ func draw(dr, wi: int):
 	var lw := 1.5 / maxf(0.25, g.zoom)
 	if ping_fx > 0.0:
 		var t := 1.0 - ping_fx
-		var r := PING_RANGE * minf(1.0, t * 1.15)
+		var r := ping_range() * minf(1.0, t * 1.15)
 		dr.ci.draw_arc(ping_at, r, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.7), lw * 3.0)
 		dr.ci.draw_arc(ping_at, r * 0.92, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.25), lw * 1.5)
-		dr.ci.draw_arc(ping_at, PING_RANGE, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.2), lw)
+		dr.ci.draw_arc(ping_at, ping_range(), 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.2), lw)
 	for s in signals(wi):
 		var id := str(s.id)
 		if not found(id) or done(id):

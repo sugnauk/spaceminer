@@ -107,6 +107,12 @@ func fill_galaxy_side(side: VBoxContainer):
 	side.add_child(ui.lbl(str(s.name).to_upper(), 16, Color(s.star)))
 	side.add_child(ui.wrap_lbl(str(s.desc), 8, ui.C_DIM, 280))
 	_fact_rows(side, si)
+	# region hazard (regions.gd, region_fx.gd): what it does and the counter,
+	# shown before you jump in
+	var rk: String = g.regions.key_of_system(si)
+	if rk != "":
+		side.add_child(ui.wrap_lbl("⚠ " + g.regions.warning(rk) + "\n" + "  ·  ".join(g.regions.effect_lines(g.regions.mods(rk))), 8, ui.C_ACC, 280))
+		side.add_child(ui.wrap_lbl("Counter: " + g.regions.counter(rk), 8, ui.C_DIM, 280))
 	if bool(s.protected) and not g.db.is_home(si):
 		side.add_child(ui.lbl("Protected home region: it cannot fall", 8, ui.C_DIM))
 	if bool(s.capital) and not g.db.is_home(si):
@@ -159,7 +165,7 @@ func fill_galaxy_side(side: VBoxContainer):
 			g.galaxy.jump(si), jlock != "", jlock, 8))
 	if si != here and g.galaxy.drive_jump(si):
 		side.add_child(ui.wrap_lbl("Jump drive: straight there, no route (%d drive fuel, spools %d s)." % [
-			int(ceil(g.universe.DRIVE_JUMP * g.routes.drive_fuel(here, si))), int(g.routes.spool_time())], 8, ui.C_ACC, 280))
+			int(ceil(g.universe.DRIVE_JUMP * g.routes.drive_fuel(here, si) * g.rfx.jump_fuel(here, si))), int(g.routes.spool_time())], 8, ui.C_ACC, 280))
 	if not g.progress.system_open(si):
 		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 8, ui.C_DIM, 280))
 	if ui.galaxy_ctrl.zoom_target < 0.5:
@@ -299,7 +305,10 @@ func hazards_text(si: int) -> String:
 	var out: Array = []
 	if g.universe.security(si) == "outer":
 		out.append("Lawless: pirates")
-	if g.routes.maelstrom(si):
+	var rk: String = g.regions.key_of_system(si) if g.get("regions") != null else ""
+	if rk != "":
+		out.append(g.regions.name_of(rk) + " (see below)")
+	elif g.routes.maelstrom(si):
 		out.append("Maelstrom gravity storms")
 	for r in g.routes.touching(si):
 		if not g.routes.known(r):
