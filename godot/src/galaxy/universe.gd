@@ -101,12 +101,17 @@ func open_home(s: Dictionary):
 
 # --------------------------------------------------------------- security
 
+## Task 6.2: security is worked out from local numbers (authority.gd
+## numbers(): coverage, crime, customs) and this is the derived balance key
+## every table reads: Secured is core, Patrolled and Frontier are frontier,
+## Lawless (or an authority that does not protect outsiders) is outer.
 func security(si: int) -> String:
-	# the atlas gives every system its security (content_atlas.py); a seeded
-	# dev galaxy derives it below
-	var fixed := str(g.db.systems[si].get("security", ""))
-	if fixed != "":
-		return fixed
+	if g.get("authority") != null:
+		return g.authority.sec_key(si)
+	return _fallback_security(si)
+
+## Before the authority module exists (early startup only).
+func _fallback_security(si: int) -> String:
 	if g.db.is_home(si):
 		return HOME_SECURITY[si % HOME_SECURITY.size()]
 	var arch: String = g.galaxy.archetype(si)
@@ -164,7 +169,10 @@ func first_of_security(sec: String) -> int:
 func security_of_planet(wi: int) -> String:
 	return security(g.db.system_of(wi))
 
+## "Secured", "Patrolled", "Frontier" or "Lawless" (task 6.2 label).
 func security_name(si: int) -> String:
+	if g.get("authority") != null:
+		return g.authority.level_name(si)
 	return SEC_NAMES[security(si)]
 
 func lawful(si: int) -> bool:
@@ -242,7 +250,8 @@ func sites(wi: int) -> Array:
 	if site_cache.has(wi):
 		return site_cache[wi]
 	var si: int = g.db.system_of(wi)
-	var sec := security(si)
+	# picked from coverage before relays and checkpoints (they are sites)
+	var sec: String = g.authority.base_key(si) if g.get("authority") != null else _fallback_security(si)
 	var col: int = ["core", "frontier", "outer"].find(sec)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(g.db.planets[wi].get("seed", wi * 7919)) * 31 + 4049

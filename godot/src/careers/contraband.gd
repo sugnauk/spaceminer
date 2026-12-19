@@ -52,7 +52,6 @@ const SCAN_TIME := 3.0
 const SCAN_RANGE := 380.0
 const EVADE_RANGE := 750.0
 const DEEP_SCAN := 0.15           # chance a core-space scan finds the compartment
-const CUSTOMS := {"core": 0.5, "frontier": 0.25, "outer": 0.0}
 const HEAVY := 20                 # units found that count as trafficking
 const PICKUP := 60.0
 
@@ -290,14 +289,14 @@ func step_scan(dt: float, docked: bool):
 		if scan_t <= 0.0:
 			resolve_scan()
 		return
-	# customs only check you at public stations in lawful space: never at
-	# your own base, a depot, or a lawless freeport (CUSTOMS outer is 0)
+	# customs check you at public stations by the system's customs number
+	# (task 6.2: authority customs x coverage): never at your own base, a
+	# depot, or where nobody patrols
 	var public := public_dock()
 	if docked or public:
 		if public and not dock_scanned:
 			dock_scanned = true
-			var sec: String = g.universe.security(g.db.system_of(int(g.S.current)))
-			if g.universe.lawful(g.db.system_of(int(g.S.current))) and rng.randf() < float(CUSTOMS.get(sec, 0.0)):
+			if rng.randf() < g.authority.customs(g.db.system_of(int(g.S.current))) / 100.0:
 				start_scan(g.S.player, "customs")
 	else:
 		dock_scanned = false

@@ -21,7 +21,7 @@ first atlas release: never reorder or delete one, saves store the index.
              belongs to that faction's home region and cannot be taken
   archetype  gameplay tag (galaxy_gen.gd ARCH_INFO); "home" for the start
              region
-  security   core | frontier | outer (universe.gd security())
+  (security is not data: careers/authority.gd computes it, task 6.2)
   rank       difficulty on the home cluster's planet scale (0..29 there)
   planets    planet count for a generated system (galaxy/atlas.gd builds them
              from the per-system seed)
@@ -56,33 +56,35 @@ from content_showcase import SHOWCASE, validate_showcase
 W, H = 100.0, 100.0   # percent of the frame; ASPECT is width / height
 ASPECT = 1.6
 
-# key, name, x, y, territory, capital, region, sys, faction, protected, archetype, security, rank, planets
+# key, name, x, y, territory, capital, region, sys, faction, protected, archetype, rank, planets
+# (no security column: careers/authority.gd works it out from the authority,
+# stations, relays, gates and the faction sim, task 6.2)
 _S = [
-    ("kepler", "Kepler Reach", 37, 47, "concord", False, "", 0, "", False, "home", "frontier", 3.5, 0),
-    ("ember", "Ember Verge", 28, 56, "concord", False, "", 1, "", False, "home", "frontier", 10.5, 0),
-    ("glacier", "Glacier Drift", 44, 56, "concord", False, "", 2, "", False, "home", "core", 16.0, 0),
-    ("aurora", "Aurora Expanse", 37, 63, "concord", False, "veil", 3, "", False, "home", "frontier", 21.5, 0),
-    ("eidolon", "Eidolon Rift", 91, 33, "uncharted", False, "maelstrom", 4, "", False, "relic", "outer", 30.0, 0),
-    ("concord_prime", "Concord Prime", 36, 34, "concord", True, "", -1, "concord", True, "stronghold", "core", 8.0, 4),
-    ("free_port", "Central Free Port", 27, 44, "concord", False, "", -1, "", False, "commercial", "core", 6.0, 3),
-    ("highbank", "Highbank", 46, 42, "concord", False, "", -1, "concord", True, "junction", "core", 12.0, 3),
-    ("clan_hold", "Clan Hold", 8, 49, "rust", True, "", -1, "rust", True, "stronghold", "outer", 22.0, 4),
-    ("anvil", "Anvil", 16, 54, "rust", False, "", -1, "rust", True, "industrial", "outer", 16.0, 5),
-    ("cinder", "Cinder", 19, 65, "rust", False, "crucible", -1, "rust", True, "industrial", "outer", 20.0, 5),
-    ("ironwake", "Ironwake", 9, 72, "rust", False, "crucible", -1, "rust", True, "industrial", "outer", 24.0, 4),
-    ("foundry", "Foundry", 21, 76, "rust", False, "crucible", -1, "rust", True, "industrial", "outer", 26.0, 5),
-    ("vharr_hive", "Vharr Hive", 67, 10, "vharr", True, "", -1, "vharr", True, "stronghold", "outer", 36.0, 4),
-    ("keth", "Keth", 60, 21, "vharr", False, "", -1, "vharr", True, "industrial", "outer", 30.0, 4),
-    ("silith", "Silith", 75, 17, "vharr", False, "", -1, "vharr", True, "relic", "outer", 33.0, 3),
-    ("broodfall", "Broodfall", 83, 25, "vharr", False, "", -1, "vharr", True, "frontier", "outer", 35.0, 3),
-    ("vharr_gate", "Vharr Gate", 70, 33, "vharr", False, "", -1, "vharr", True, "chokepoint", "outer", 30.0, 2),
-    ("haven", "Haven", 58, 68, "independent", False, "", -1, "", False, "industrial", "frontier", 20.0, 4),
-    ("crossroads", "Crossroads", 65, 62, "independent", False, "", -1, "", False, "junction", "frontier", 22.0, 3),
-    ("outlaw_port", "Gallows Rock", 72, 74, "independent", False, "veil", -1, "", False, "frontier", "outer", 26.0, 3),
-    ("narrows", "The Narrows", 55, 42, "contested", False, "narrows", -1, "", False, "chokepoint", "frontier", 20.0, 2),
-    ("abandoned_works", "Abandoned Works", 51, 26, "contested", False, "graveyard", -1, "", False, "abandoned", "frontier", 18.0, 4),
-    ("pale_reach", "Pale Reach", 94, 46, "uncharted", False, "gulf", -1, "", False, "relic", "outer", 32.0, 3),
-    ("farwatch", "Farwatch", 89, 57, "uncharted", False, "gulf", -1, "", False, "frontier", "outer", 30.0, 2),
+    ("kepler", "Kepler Reach", 37, 47, "concord", False, "", 0, "", False, "home", 3.5, 0),
+    ("ember", "Ember Verge", 28, 56, "concord", False, "", 1, "", False, "home", 10.5, 0),
+    ("glacier", "Glacier Drift", 44, 56, "concord", False, "", 2, "", False, "home", 16.0, 0),
+    ("aurora", "Aurora Expanse", 37, 63, "concord", False, "veil", 3, "", False, "home", 21.5, 0),
+    ("eidolon", "Eidolon Rift", 91, 33, "uncharted", False, "maelstrom", 4, "", False, "relic", 30.0, 0),
+    ("concord_prime", "Concord Prime", 36, 34, "concord", True, "", -1, "concord", True, "stronghold", 8.0, 4),
+    ("free_port", "Central Free Port", 27, 44, "concord", False, "", -1, "", False, "commercial", 6.0, 3),
+    ("highbank", "Highbank", 46, 42, "concord", False, "", -1, "concord", True, "junction", 12.0, 3),
+    ("clan_hold", "Clan Hold", 8, 49, "rust", True, "", -1, "rust", True, "stronghold", 22.0, 4),
+    ("anvil", "Anvil", 16, 54, "rust", False, "", -1, "rust", True, "industrial", 16.0, 5),
+    ("cinder", "Cinder", 19, 65, "rust", False, "crucible", -1, "rust", True, "industrial", 20.0, 5),
+    ("ironwake", "Ironwake", 9, 72, "rust", False, "crucible", -1, "rust", True, "industrial", 24.0, 4),
+    ("foundry", "Foundry", 21, 76, "rust", False, "crucible", -1, "rust", True, "industrial", 26.0, 5),
+    ("vharr_hive", "Vharr Hive", 67, 10, "vharr", True, "", -1, "vharr", True, "stronghold", 36.0, 4),
+    ("keth", "Keth", 60, 21, "vharr", False, "", -1, "vharr", True, "industrial", 30.0, 4),
+    ("silith", "Silith", 75, 17, "vharr", False, "", -1, "vharr", True, "relic", 33.0, 3),
+    ("broodfall", "Broodfall", 83, 25, "vharr", False, "", -1, "vharr", True, "frontier", 35.0, 3),
+    ("vharr_gate", "Vharr Gate", 70, 33, "vharr", False, "", -1, "vharr", True, "chokepoint", 30.0, 2),
+    ("haven", "Haven", 58, 68, "independent", False, "", -1, "", False, "industrial", 20.0, 4),
+    ("crossroads", "Crossroads", 65, 62, "independent", False, "", -1, "", False, "junction", 22.0, 3),
+    ("outlaw_port", "Gallows Rock", 72, 74, "independent", False, "veil", -1, "", False, "frontier", 26.0, 3),
+    ("narrows", "The Narrows", 55, 42, "contested", False, "narrows", -1, "", False, "chokepoint", 20.0, 2),
+    ("abandoned_works", "Abandoned Works", 51, 26, "contested", False, "graveyard", -1, "", False, "abandoned", 18.0, 4),
+    ("pale_reach", "Pale Reach", 94, 46, "uncharted", False, "gulf", -1, "", False, "relic", 32.0, 3),
+    ("farwatch", "Farwatch", 89, 57, "uncharted", False, "gulf", -1, "", False, "frontier", 30.0, 2),
 ]
 _TAGS = {"outlaw_port": {"outlaw_port": True}}
 _DESC = {
@@ -119,10 +121,10 @@ def _seed(key):
 
 def _systems():
     out = []
-    for (k, n, x, y, ter, cap, reg, si, fac, prot, arch, sec, rank, np) in _S:
+    for (k, n, x, y, ter, cap, reg, si, fac, prot, arch, rank, np) in _S:
         s = dict(key=k, name=n, x=x, y=y, territory=ter, capital=cap, region=reg, sys=si,
                  start=(k == "kepler"), home=(arch == "home"), faction=fac, protected=prot,
-                 archetype=arch, security=sec, rank=rank, seed=_seed(k), tags=_TAGS.get(k, {}),
+                 archetype=arch, rank=rank, seed=_seed(k), tags=_TAGS.get(k, {}),
                  identity=IDENTITY[k], showcase=SHOWCASE.get(k, {}))
         if si < 0:
             h = s["seed"]
@@ -228,7 +230,6 @@ def validate_atlas(systems_table):
     for s in sy:
         assert 0 <= s["x"] <= W and 0 <= s["y"] <= H, ("off the map", s["key"])
         assert s["territory"] in ("concord", "rust", "vharr", "independent", "contested", "uncharted"), s["key"]
-        assert s["security"] in ("core", "frontier", "outer"), s["key"]
         assert s["region"] == "" or s["region"] in {r["key"] for r in REGIONS}, s["key"]
     assert sum(1 for s in sy if s["start"]) == 1
     assert sum(1 for s in sy if s["tags"].get("outlaw_port")) == 1

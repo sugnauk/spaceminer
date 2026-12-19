@@ -55,7 +55,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 ## Milestone C: Underworld
 
 - [x] 6.1 Authorities and laws
-- [ ] 6.2 Local security numbers (and overlay 2.4)
+- [x] 6.2 Local security numbers (and overlay 2.4)
 - [ ] 6.3 Danger to you
 - [ ] 6.4 Records and response
 - [ ] 6.5 Smuggling career
@@ -100,8 +100,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   galaxies and the 300-system benchmark). Atlas x and y are percent of the
   16:10 frame (y is not on a 62.5 scale). `db.is_home()` now means the
   starting region (Kepler, Ember, Glacier, Aurora); Eidolon Rift is in the
-  uncharted east. Each system's `security` comes from the atlas data until
-  6.2 computes it. Hidden passages are in `db.routes` but are not lanes, so
+  uncharted east. Security is no longer atlas data: 6.2 computes it. Hidden passages are in `db.routes` but are not lanes, so
   the Eastern Gulf (Eidolon, Pale Reach, Farwatch) is unreachable in play
   until 4.3 makes passages usable.
 - 4.1 notes: `galaxy/routes.gd` (`g.routes`) holds a record per route
@@ -141,6 +140,26 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 6.2 notes: `careers/authority.gd numbers(si)` gives coverage, crime and
+  customs (0-100) and the derived label (`level_of`, GALAXY_BALANCE.md
+  section 2). Coverage = authority `patrol` (content_law.py) + `POSTS`
+  (per-system police posts, with the reason shown in the Wristlink law page)
+  + capital and staffed station, times the region's detect factor; then the
+  ruling faction's garrison and enemies at war next door (gsim), then
+  working comms relays, customs checkpoints and gates. Orbital sites are
+  picked from `static_numbers()` (no sim, no sites), so they stay put.
+  `universe.security()` is now `authority.sec_key()`: Secured is `core`,
+  Patrolled and Frontier `frontier`, Lawless `outer`; an authority with
+  `protects: false` (Clans, Swarm, syndicate) is `outer` whatever its
+  coverage, until 6.3 rates danger by standing. Every system keeps its old
+  key except Abandoned Works (now Lawless, as section 2 asks). No `patrolled`
+  balance key was added: the tables still read three keys.
+  `law.witnessed()` uses `coverage_at(wi, p)` (thins off the station planet
+  and away from the station and gates), so Clan and Swarm law are seen in
+  their own space. Station customs scans use `customs(si)`; the planner's
+  safest and quiet profiles use `planner.sec_risk()` / `sec_watch()`. The map
+  has a Security overlay. Gate customs (`gates.CUSTOMS`) still go by
+  territory; 6.5 can feed `customs(si)` in with declare and bribe.
 - 6.1 notes: `tools/content_law.py` holds the law table per authority
   (`concord`, `free_port`, `colony`, `clans`, `swarm`, `syndicate`, `none`:
   act -> [wanted, fine], banned goods, `customs` and `corruption` numbers),
@@ -289,8 +308,8 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - 4.4 notes: `galaxy/planner.gd` (`g.planner`) plans `galaxy.plan()` with a
   profile (`ORDER`: fastest, cheapest, safest, quiet) and an optional faction
   to avoid (`plan_mode`, `plan_avoid` in the galaxy state). Edge weights are
-  `weight()`; safest uses the security label (`SEC_RISK`) until 6.2 gives
-  numbers, so swap `risk_of()` then. `_cut()` splits the path into jumps the
+  `weight()`; safest and quiet read 6.2's numbers (`sec_risk()`,
+  `sec_watch()`). `_cut()` splits the path into jumps the
   tank can make (same fuel sum as `universe.drive_cost()`), with refuel
   stops at `fuel.sells()` systems. `galaxy.route()` returns
   `planner.slice()` for systems on the plotted path, so jumps fly the plan;

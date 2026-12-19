@@ -264,7 +264,7 @@ func system_facts(si: int) -> Array:
 	var out: Array = []
 	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
 	out.append(["Held by", owner_text(si) if kn >= 1 else UNKNOWN])
-	out.append(["Security", g.universe.security_name(si) if kn >= 1 else UNKNOWN])
+	out.append(["Security", (g.authority.security_text(si) if g.get("authority") != null else g.universe.security_name(si)) if kn >= 1 else UNKNOWN])
 	var idn: Dictionary = g.galaxy.identity(si)
 	if not idn.is_empty():
 		out.append(["Government", str(idn.government) if kn >= 1 else UNKNOWN])

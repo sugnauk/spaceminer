@@ -17,11 +17,11 @@ const P = preload("res://src/galaxy/planet_palettes.gd")
 
 ## Galaxy task 2.4: political (key "territory", kept for saves), geography,
 ## resources and discoveries first; the others wait for their phases' data.
-const OVERLAYS := ["territory", "geography", "resources", "discoveries", "danger", "trade", "colonies"]
+const OVERLAYS := ["territory", "geography", "resources", "discoveries", "danger", "security", "trade", "colonies"]
 const Tiers := preload("res://src/careers/tiers.gd")
 ## v0.71: five overlays (diplomacy, military, industry, fleets, contested
 ## and threats are gone with the strategy layer).
-const OVERLAY_NAMES := {"territory": "Political", "geography": "Geography", "resources": "Resources", "discoveries": "Discoveries", "danger": "Danger", "trade": "Trade", "colonies": "Your stations"}
+const OVERLAY_NAMES := {"territory": "Political", "geography": "Geography", "resources": "Resources", "discoveries": "Discoveries", "danger": "Danger", "security": "Security", "trade": "Trade", "colonies": "Your stations"}
 const C_DEST := Color("#5dffb4")   # your plotted route (task 2.3)
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
@@ -896,7 +896,7 @@ func place_labels(here: int):
 			continue
 		order.append(si)
 		# overlays that mark the space above a star keep labels out of it
-		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger", "discoveries"] else 12.0
+		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger", "security", "discoveries"] else 12.0
 		if bool(g.db.systems[si].capital):
 			up = maxf(up, 30.0)  # crown or START tag
 		var hw := 26.0 if bool(g.db.systems[si].get("start", false)) else 12.0
@@ -1337,6 +1337,17 @@ func draw_overlay_under(a: float, ov: String, t: float):
 				var r := 13.0 + 3.0 * b.y
 				draw_circle(p, r, Color(col, 0.16 * a))
 				draw_arc(p, r, 0, TAU, 40, Color(col, 0.7 * a), 1.5)
+		"security":
+			# task 6.2: each system's label, ring size by police coverage;
+			# violet where patrols guard their own and not outsiders
+			for si in range(g.db.systems.size()):
+				if not ov_shows(ov, si):
+					continue
+				var col := sec_col(si)
+				var p := sys_screen(si)
+				var r: float = 11.0 + 0.1 * float(g.authority.coverage(si))
+				draw_circle(p, r, Color(col, 0.16 * a))
+				draw_arc(p, r, 0, TAU, 40, Color(col, 0.75 * a), 1.5)
 		"colonies":
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
@@ -1363,6 +1374,12 @@ func draw_overlay_over(a: float, ov: String, t: float):
 				var b: Vector2i = g.universe.mission_band(si)
 				var lbl := Tiers.name_of(b.x).to_upper() if b.x == b.y else "%s-%s" % [Tiers.name_of(b.x).to_upper(), Tiers.name_of(b.y).to_upper()]
 				txt(sys_screen(si) + Vector2(0, -18), lbl, Color(Tiers.col_of(b.y), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
+		"security":
+			for si in range(g.db.systems.size()):
+				if not ov_shows(ov, si):
+					continue
+				var n: Dictionary = g.authority.numbers(si)
+				txt(sys_screen(si) + Vector2(0, -18), "%s %d" % [str(g.authority.LEVEL_NAMES[n.level]).to_upper(), int(n.coverage)], Color(sec_col(si), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
 		"trade":
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
@@ -1406,8 +1423,26 @@ func draw_overlay_over(a: float, ov: String, t: float):
 							draw_circle(q, 3.0, Color(C_YOU, a))
 						j += 1
 
+## Security overlay colour (task 6.2): by label, violet where the patrols
+## do not protect outsiders.
+const SEC_COLS := {"secured": Color("#5fe0c0"), "patrolled": Color("#6aa8ff"), "frontier": Color("#ffd27a"), "lawless": Color("#ff6a5a")}
+const C_SEC_OWN := Color("#c77dff")
+
+func sec_col(si: int) -> Color:
+	var n: Dictionary = g.authority.numbers(si)
+	if not bool(n.protects) and str(n.level) != "lawless":
+		return C_SEC_OWN
+	return SEC_COLS[str(n.level)]
+
 func legend_items(ov: String) -> Array:
 	match ov:
+		"security":
+			var outs: Array = []
+			for k in SEC_COLS:
+				outs.append([SEC_COLS[k], str(g.authority.LEVEL_NAMES[k])])
+			outs.append([C_SEC_OWN, "Patrols guard their own, not you"])
+			outs.append([Color(0.8, 0.85, 0.9), "Ring size and number = police coverage"])
+			return outs
 		"geography":
 			var outg: Array = []
 			if g.db.data.has("ATLAS"):

@@ -7959,7 +7959,6 @@
     "faction": "",
     "protected": false,
     "archetype": "home",
-    "security": "frontier",
     "rank": 3.5,
     "seed": 240171821,
     "tags": {},
@@ -8036,7 +8035,6 @@
     "faction": "",
     "protected": false,
     "archetype": "home",
-    "security": "frontier",
     "rank": 10.5,
     "seed": 862892099,
     "tags": {},
@@ -8113,7 +8111,6 @@
     "faction": "",
     "protected": false,
     "archetype": "home",
-    "security": "core",
     "rank": 16.0,
     "seed": 1074600826,
     "tags": {},
@@ -8190,7 +8187,6 @@
     "faction": "",
     "protected": false,
     "archetype": "home",
-    "security": "frontier",
     "rank": 21.5,
     "seed": 1717156948,
     "tags": {},
@@ -8267,7 +8263,6 @@
     "faction": "",
     "protected": false,
     "archetype": "relic",
-    "security": "outer",
     "rank": 30.0,
     "seed": 1833753861,
     "tags": {},
@@ -8354,7 +8349,6 @@
     "faction": "concord",
     "protected": true,
     "archetype": "stronghold",
-    "security": "core",
     "rank": 8.0,
     "seed": 589230881,
     "tags": {},
@@ -8463,7 +8457,6 @@
     "faction": "",
     "protected": false,
     "archetype": "commercial",
-    "security": "core",
     "rank": 6.0,
     "seed": 2116312332,
     "tags": {},
@@ -8572,7 +8565,6 @@
     "faction": "concord",
     "protected": true,
     "archetype": "junction",
-    "security": "core",
     "rank": 12.0,
     "seed": 1033178713,
     "tags": {},
@@ -8680,7 +8672,6 @@
     "faction": "rust",
     "protected": true,
     "archetype": "stronghold",
-    "security": "outer",
     "rank": 22.0,
     "seed": 525451074,
     "tags": {},
@@ -8789,7 +8780,6 @@
     "faction": "rust",
     "protected": true,
     "archetype": "industrial",
-    "security": "outer",
     "rank": 16.0,
     "seed": 432980143,
     "tags": {},
@@ -8896,7 +8886,6 @@
     "faction": "rust",
     "protected": true,
     "archetype": "industrial",
-    "security": "outer",
     "rank": 20.0,
     "seed": 421963094,
     "tags": {},
@@ -9012,7 +9001,6 @@
     "faction": "rust",
     "protected": true,
     "archetype": "industrial",
-    "security": "outer",
     "rank": 24.0,
     "seed": 184405969,
     "tags": {},
@@ -9124,7 +9112,6 @@
     "faction": "rust",
     "protected": true,
     "archetype": "industrial",
-    "security": "outer",
     "rank": 26.0,
     "seed": 493700529,
     "tags": {},
@@ -9237,7 +9224,6 @@
     "faction": "vharr",
     "protected": true,
     "archetype": "stronghold",
-    "security": "outer",
     "rank": 36.0,
     "seed": 424693511,
     "tags": {},
@@ -9350,7 +9336,6 @@
     "faction": "vharr",
     "protected": true,
     "archetype": "industrial",
-    "security": "outer",
     "rank": 30.0,
     "seed": 189133646,
     "tags": {},
@@ -9462,7 +9447,6 @@
     "faction": "vharr",
     "protected": true,
     "archetype": "relic",
-    "security": "outer",
     "rank": 33.0,
     "seed": 379201149,
     "tags": {},
@@ -9561,7 +9545,6 @@
     "faction": "vharr",
     "protected": true,
     "archetype": "frontier",
-    "security": "outer",
     "rank": 35.0,
     "seed": 1209236351,
     "tags": {},
@@ -9666,7 +9649,6 @@
     "faction": "vharr",
     "protected": true,
     "archetype": "chokepoint",
-    "security": "outer",
     "rank": 30.0,
     "seed": 2098621547,
     "tags": {},
@@ -9771,7 +9753,6 @@
     "faction": "",
     "protected": false,
     "archetype": "industrial",
-    "security": "frontier",
     "rank": 20.0,
     "seed": 235314344,
     "tags": {},
@@ -9883,7 +9864,6 @@
     "faction": "",
     "protected": false,
     "archetype": "junction",
-    "security": "frontier",
     "rank": 22.0,
     "seed": 1059930192,
     "tags": {},
@@ -9992,7 +9972,6 @@
     "faction": "",
     "protected": false,
     "archetype": "frontier",
-    "security": "outer",
     "rank": 26.0,
     "seed": 1907366401,
     "tags": {
@@ -10102,7 +10081,6 @@
     "faction": "",
     "protected": false,
     "archetype": "chokepoint",
-    "security": "frontier",
     "rank": 20.0,
     "seed": 764455979,
     "tags": {},
@@ -10204,7 +10182,6 @@
     "faction": "",
     "protected": false,
     "archetype": "abandoned",
-    "security": "frontier",
     "rank": 18.0,
     "seed": 755893121,
     "tags": {},
@@ -10317,7 +10294,6 @@
     "faction": "",
     "protected": false,
     "archetype": "relic",
-    "security": "outer",
     "rank": 32.0,
     "seed": 915394586,
     "tags": {},
@@ -10426,7 +10402,6 @@
     "faction": "",
     "protected": false,
     "archetype": "frontier",
-    "security": "outer",
     "rank": 30.0,
     "seed": 245637366,
     "tags": {},
@@ -11252,7 +11227,10 @@
     ]
    },
    "customs": 0.6,
-   "corruption": 0.05
+   "corruption": 0.05,
+   "patrol": 50,
+   "crime": 15,
+   "protects": true
   },
   "free_port": {
    "name": "Free-port charter",
@@ -11325,7 +11303,10 @@
     ]
    },
    "customs": 0.4,
-   "corruption": 0.3
+   "corruption": 0.3,
+   "patrol": 50,
+   "crime": 20,
+   "protects": true
   },
   "colony": {
    "name": "Colony code",
@@ -11399,7 +11380,10 @@
     ]
    },
    "customs": 0.3,
-   "corruption": 0.25
+   "corruption": 0.25,
+   "patrol": 25,
+   "crime": 35,
+   "protects": true
   },
   "clans": {
    "name": "Clan law",
@@ -11471,7 +11455,10 @@
     ]
    },
    "customs": 0.1,
-   "corruption": 0.6
+   "corruption": 0.6,
+   "patrol": 40,
+   "crime": 55,
+   "protects": false
   },
   "swarm": {
    "name": "Swarm law",
@@ -11543,7 +11530,10 @@
     ]
    },
    "customs": 1.0,
-   "corruption": 0.0
+   "corruption": 0.0,
+   "patrol": 65,
+   "crime": 5,
+   "protects": false
   },
   "syndicate": {
    "name": "Syndicate rules",
@@ -11613,7 +11603,10 @@
     ]
    },
    "customs": 0.0,
-   "corruption": 1.0
+   "corruption": 1.0,
+   "patrol": 0,
+   "crime": 70,
+   "protects": false
   },
   "none": {
    "name": "No authority",
@@ -11683,7 +11676,33 @@
     ]
    },
    "customs": 0.0,
-   "corruption": 0.0
+   "corruption": 0.0,
+   "patrol": 0,
+   "crime": 50,
+   "protects": false
+  }
+ },
+ "SEC_POSTS": {
+  "narrows": {
+   "cov": 45,
+   "protects": true,
+   "why": "Toll Line wardens patrol the highway lanes"
+  },
+  "glacier": {
+   "cov": 12,
+   "why": "Concord escorts ride with every ice-haul convoy"
+  },
+  "free_port": {
+   "cov": 12,
+   "why": "Charter guards keep the market lanes open"
+  },
+  "highbank": {
+   "cov": 12,
+   "why": "Bank-charter security ships watch the vaults"
+  },
+  "kepler": {
+   "crime": 10,
+   "why": "A claim rush: jumpers and gangs work the start belts"
   }
  }
 }

@@ -286,6 +286,11 @@ func build_law(body: VBoxContainer):
 		body.add_child(ui.header("Local law: %s" % g.authority.name_of(si)))
 		body.add_child(ui.wrap_lbl(str(g.authority.of(si).get("line", "")), 8, Style.DIM, _w()))
 		body.add_child(ui.lbl("Banned goods: %s" % g.authority.goods_text(si), 8, Style.TEXT))
+		# 6.2: how well this law is watched here
+		body.add_child(ui.wrap_lbl("Security: %s" % g.authority.security_text(si), 8, Style.TEXT, _w()))
+		var why := str(g.authority.post_of(si).get("why", ""))
+		if why != "":
+			body.add_child(ui.wrap_lbl(why + ".", 8, Style.DIM, _w()))
 		for row in g.authority.law_rows(si):
 			body.add_child(ui.hbox([ui.lbl(str(row[0]), 8, Style.TEXT),
 				ui.lbl(str(row[1]), 8, Style.GOOD if str(row[1]) == "Legal" else (Style.BAD if str(row[1]).begins_with("Wanted") else Style.GOLD))]))
