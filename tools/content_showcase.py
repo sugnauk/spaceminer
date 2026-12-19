@@ -8,7 +8,9 @@ Central Free Port, Highbank, and a retheme of the four starting systems.
 Batch 5.3 is the Rustbanner Clans: Clan Hold, Anvil, Cinder, Ironwake and
 Foundry. Batch 5.4 is the Vharr Swarm: Vharr Hive, Keth, Silith, Broodfall
 and Vharr Gate (no Swarm ship maker yet: each city hosts the one outsider
-maker the Swarm tolerates there).
+maker the Swarm tolerates there). Batch 5.5 is independent and contested
+space: Haven, Crossroads, Gallows Rock (the outlaw port), The Narrows and
+Abandoned Works.
 
   planets    generated systems only: [name, planet type] for each planet in
              order (the count must match the atlas), the capital first. The
@@ -187,6 +189,55 @@ SHOWCASE = {
             _haul("Swarm tech for the Free Port", "Bonded Swarm cores for the Central Free Port's tech traders. Customs seals every crate; break a seal and the deal is off.", "cores", "free_port", 1.35, "fragile"),
             _haul("Brood silk", "Swarm-spun textiles for the merchants at Crossroads. Raiders in the Narrows know what silk fetches.", "textiles", "crossroads", 1.3, "ambush"),
             _merc("escort", "Border convoy", "A licensed freighter convoy is leaving the Maw for the Narrows highway. Raiders hit convoys at the border; fly wing.", 1.4),
+        ]),
+    # ---- 5.5 independent and contested space ----------------------------
+    "haven": dict(
+        planets=[["Steadfast", "metallic"], ["Pithead", "desert"], ["Coldlamp", "frozen"], ["Tailings", "volcanic"]],
+        city=["Shaftside", "Optimus", "A free miners' town on the lip of Haven Shaft: headframes, bunkhouses, a council hall built from old ore skips and an Optimus used-hull yard where colonists buy their first real ship."],
+        landmark=["vx_lm_rockhold", 2.8],
+        contracts=[
+            _haul("Shaft water", "Water pumped up from the bottom of Haven Shaft for the lane stations at Crossroads. The colony council sells it cheap to keep the lanes friendly.", "water", "crossroads", 1.25),
+            _haul("Beacon plating", "Fresh plate for the toll beacons in the Narrows. Whoever holds the line this week wants it yesterday.", "plating", "narrows", 1.35, "rush"),
+            _merc("bounty", "Claim jumpers", "A crew is stripping Haven's registered claims at night and selling the ore at Gallows Rock. The colony council pays to see them gone.", 1.4),
+        ]),
+    "crossroads": dict(
+        planets=[["Waymark", "temperate"], ["Lamplight", "ocean"], ["Signal", "gas"]],
+        station="Four Lanes Exchange",
+        city=["Lanesend", "Helix", "A bright junction city where every lane's crews come down to eat: night markets, courier lofts, warden posts on every corner and a Helix showroom of fast couriers."],
+        landmark=["vx_lm_logihub", 3.0],
+        contracts=[
+            _haul("Lane market silks", "Bolts of cloth from the Crossroads night markets for the traders at the Central Free Port, up the Narrows highway. Raiders wait just off the lanes.", "textiles", "free_port", 1.3, "ambush"),
+            _haul("Rations for the Line", "Hot rations for the crews that man the Toll Line in the Narrows. They pay double when the shift changes on time.", "food", "narrows", 1.3, "rush"),
+            _merc("escort", "Off the lanes", "A merchant wants to cut across open space to save a day. The wardens won't cover them a few km off the lanes; you will.", 1.4),
+        ]),
+    "outlaw_port": dict(
+        planets=[["Gibbet", "rogue"], ["Scaffold", "toxic"], ["Cutpurse", "volcanic"]],
+        city=["Lowtown", "Umbra", "Gallows Rock's ground city, under a black sky: stacked bars and chop shops, syndicate courts that hang cheats, and an Umbra Works den that sells stealth hulls with no questions asked."],
+        landmark=["vx_lm_bazaar", 2.6],
+        contracts=[
+            _haul("Back-door clinic", "Unlicensed medicine for the clinics at Haven, where the colony council looks the other way. Don't let a scan see it.", "meds", "haven", 1.35, "hidden"),
+            _haul("Syndicate silk", "Fine textiles from the syndicate's own looms for the Crossroads markets. Rival crews know the route.", "textiles", "crossroads", 1.3, "ambush"),
+            _merc("bounty", "Syndicate debt", "A pilot ran out on a syndicate debt. Gallows Rock is strict by its own rules, and the syndicate pays any gun that brings them back.", 1.5),
+        ]),
+    "narrows": dict(
+        planets=[["Tollgate", "metallic"], ["Squeeze", "gas"]],
+        station="Toll Line Station",
+        city=["Tollmarket", "WarTech", "A fortified waystation town under the toll beacons: barracks, bonded warehouses, a market that changes flags with the Line's holder and a WarTech yard that arms whoever holds it."],
+        landmark=["vx_lm_megadish", 2.6],
+        contracts=[
+            _haul("Toll Line coolant", "Coolant for Highbank's staging yards, the last Concord stop before the Line. Every hour in the Narrows costs a toll.", "coolant", "highbank", 1.3, "rush"),
+            _merc("escort", "Running the Line", "A freighter wants through the Narrows without paying the toll. The Line's holder will send ships; stay with it to the gate.", 1.5),
+            _merc("bounty", "Toll pirate", "A crew posing as Line guards is stopping ships and taking 'tolls'. The real holder wants the impostor's head.", 1.45),
+        ]),
+    "abandoned_works": dict(
+        planets=[["Lastshift", "metallic"], ["Payday", "desert"], ["Severance", "frozen"], ["Ledger", "gas"]],
+        station="Receivers' Dock",
+        city=["Lights-On", "Atlas", "The company town that never got the order to close: squatter crews in empty offices, lights still on in the plazas and an Atlas salvage depot that refits wrecks into working freighters."],
+        landmark=["vx_lm_elevator", 3.0],
+        contracts=[
+            _haul("Company cores", "Data cores pulled from the Dead Works for the auditors at Highbank, who still want to know where the money went. Handle with care.", "cores", "highbank", 1.4, "fragile"),
+            _haul("Graveyard plate", "Salvaged hull plate across the Graveyard to the Swarm brood at Keth. Nobody human asks where it goes.", "plating", "keth", 1.35, "ambush"),
+            _merc("bounty", "Scavenger king", "A scavenger boss has claimed the Dead Works and shoots anyone who lands. Every other crew in the Graveyard chipped in for the bounty.", 1.5),
         ]),
 }
 

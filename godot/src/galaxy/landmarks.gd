@@ -55,6 +55,9 @@ func of_system(si: int) -> Dictionary:
 		taken.append((Vector2(s.p) - c).angle())
 	for gt in g.gates.of_system(si):
 		taken.append(float(gt.a))
+	# Gallows Rock's own rock hangs there too (universe.outlaw_pos)
+	if si == g.universe.outlaw_si():
+		taken.append((g.universe.outlaw_pos(wi) - c).angle())
 	var best := 0.0
 	var bd := -1.0
 	for i in range(SLOTS):

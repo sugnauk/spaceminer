@@ -498,7 +498,8 @@ def amb_space():
 # System beds (galaxy task 5.2): a system's ambience key (content_identity.py)
 # picks a bed that plays under the deep-space wash while you fly there.
 # 5.2 records the Concord's three: busy lanes, quiet ice, forge worlds;
-# 5.3 adds the Rustbanner's rock storm, 5.4 the Vharr hive.
+# 5.3 adds the Rustbanner's rock storm, 5.4 the Vharr hive, 5.5 the wreck
+# field of the Graveyard.
 
 def amb_sys_busy():
     """Busy lanes: far engine passes, a low traffic hum and faint radio
@@ -611,11 +612,42 @@ def amb_sys_hive():
         put(x, verb(chit, tail=0.6) * r.uniform(0.05, 0.11), int(SR * tt))
     return norm(loopify(highpass(lp_fast(x, 5500), 28), int(SR * L), int(SR * X)), 0.45)
 
+def amb_sys_wreck():
+    """The Graveyard (galaxy 5.5, the Dead Works): a dying generator's
+    uneven hum, slow hull creaks and groans from drifting wrecks, far loose
+    panels clanking and a lonely beacon pip that still answers nobody."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    r = np.random.default_rng(5505)
+    t = np.arange(n) / SR
+    sag = slow(n, [1, 2, 3], r)
+    f = round(midi(31) * L) / L          # whole cycles over the loop
+    hum = (np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * 2 * f * t + 1.0)
+           + 0.25 * np.sin(2 * np.pi * 3 * f * t + 2.0)) * (0.35 + 0.65 * sag)
+    hum += np.sin(2 * np.pi * round(120.0 * L) / L * t) * 0.06 * slow(n, [3, 5], r)
+    air = lp_var(nz25(n), 60 + 120 * slow(n, [1, 2], r))
+    x = lp_fast(hum, 400) * 0.5 + highpass(air, 30) * 1.4
+    for tt in [3.0, 12.5, 22.0, 28.4]:
+        m = int(SR * r.uniform(2.0, 3.5))
+        fr = np.linspace(r.uniform(70, 110), r.uniform(45, 65), m)
+        ph = 2 * np.pi * np.cumsum(fr) / SR
+        w = np.sin(np.linspace(0, np.pi, m)) ** 3
+        creak = (np.sign(np.sin(ph)) * 0.3 + band(r.uniform(-1, 1, m), 150, 700)) * w
+        put(x, verb(lp_fast(creak, 900), tail=1.6) * 0.18, int(SR * tt))
+    for tt in [1.4, 7.9, 8.3, 16.8, 25.1, 25.6]:
+        h = verb(clank_hit(r.uniform(0.7, 1.0)), tail=2.5)
+        put(x, lp_fast(h, 1400) * r.uniform(0.06, 0.12), int(SR * tt))
+    pip = np.sin(2 * np.pi * 1760 * np.arange(int(SR * 0.09)) / SR) * np.hanning(int(SR * 0.09))
+    for k in range(4):
+        put(x, verb(pip, tail=1.2) * 0.035, int(SR * (5.0 + 8.0 * k)))
+    return norm(loopify(highpass(lp_fast(x, 4000), 25), int(SR * L), int(SR * X)), 0.45)
+
 ONLY_BED = ""
 
 def system_beds():
     for name, fn in [("amb_sys_busy", amb_sys_busy), ("amb_sys_quiet", amb_sys_quiet), ("amb_sys_forge", amb_sys_forge),
-            ("amb_sys_storm", amb_sys_storm), ("amb_sys_hive", amb_sys_hive)]:
+            ("amb_sys_storm", amb_sys_storm), ("amb_sys_hive", amb_sys_hive),
+            ("amb_sys_wreck", amb_sys_wreck)]:
         if ONLY_BED and name != ONLY_BED:
             continue
         write_ogg(name, fn(), sub="ambience", q=1)
