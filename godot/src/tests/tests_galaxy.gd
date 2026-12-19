@@ -5,6 +5,7 @@ extends RefCounted
 
 const Gen = preload("res://src/galaxy/galaxy_gen.gd")
 const Atlas = preload("res://src/galaxy/atlas.gd")
+const Borders = preload("res://src/galaxy/borders.gd")
 
 var g
 var t      # tests.gd harness (ok, fresh, step)
@@ -18,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -587,3 +588,36 @@ func test_benchmark():
 	ok(dist_ms < 100.0, "aggregate step for 20 distant fleets: %.1f ms" % dist_ms)
 	print("  benchmark (300 systems, %d planets): generate %.0f ms, strategy %.2f ms/step (every 2 s), distant aggregate %.1f ms/step (every 5 s, 20 fleets), service %.2f ms/frame" % [g.db.planets.size(), gen_ms, strat_ms, dist_ms, step_ms])
 	g.db.build_galaxy(g.db.DEFAULT_GALAXY_SEED, g.db.GALAXY_SYSTEMS)
+
+## Organic territory borders (galaxy redesign 2.2, borders.gd): fields follow
+## who holds each system, the bake is fast and reruns only when a system
+## changes hands.
+func test_borders():
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+	var b = Borders.new(g)
+	var vh: int = b.factions.find("vharr")
+	var co: int = b.factions.find("concord")
+	var ru: int = b.factions.find("rust")
+	ok(b.ensure() and b.tex != null and b.bakes == 1, "the territory field bakes on first use")
+	ok(not b.ensure() and b.bakes == 1, "nothing changed: no rebake")
+	var hb: int = g.db.system_by_key("highbank")
+	var hp: Vector2 = g.db.systems[hb].pos
+	ok(b.holder(g.db.systems[g.db.system_by_key("vharr_hive")].pos) == vh and b.holder(g.db.systems[g.db.system_by_key("clan_hold")].pos) == ru, "Vharr and Rustbanner hold their capitals")
+	ok(b.holder(hp) == co and b.holder(g.db.systems[0].pos) == co, "Highbank and the starting system read as Concord space")
+	ok(b.holder(g.db.systems[g.db.system_by_key("pale_reach")].pos) == -1, "the uncharted Eastern Gulf belongs to nobody")
+	var named := {}
+	for n in b.names:
+		named[str(n[0])] = true
+	ok(named.size() == 3, "every faction gets a spot for its name")
+	g.galaxy.state().owner[str(hb)] = "vharr"
+	ok(b.ensure() and b.bakes == 2 and b.holder(hp) == vh, "Highbank falls to the Vharr: the border rebakes around it")
+	ok(not b.ensure(), "and stays baked until the next change")
+	# best of three, so a stalled runner does not fail it
+	var best := 1e9
+	for k in range(3):
+		b.bake()
+		best = minf(best, b.bake_ms)
+	ok(best < 20.0, "a border bake takes under 20 ms (%.1f ms)" % best)
+	b.free()
+

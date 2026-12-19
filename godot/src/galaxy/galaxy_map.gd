@@ -23,6 +23,14 @@ const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
 const GZ_MIN := 0.7
 const GZ_MAX := 4.0
+const Borders := preload("res://src/galaxy/borders.gd")
+
+## A layer drawn behind the map's own drawing (show_behind_parent): the
+## backdrop, then the territory field (borders.gd), then lanes and stars.
+class Layer extends Control:
+	var fn: Callable
+	func _draw():
+		fn.call(self)
 
 var g
 var st: Dictionary            # persistent view state (g.ui.gmap)
@@ -35,6 +43,9 @@ var on_select: Callable
 var dust: Array = []
 var hover := -1
 var last_click := 0
+var backdrop: Layer
+var border_check := 0
+var borders
 
 func _init(game):
 	g = game
@@ -73,6 +84,13 @@ func _init(game):
 					if bool(r.hidden):
 						found[str(r.id)] = true
 				g.galaxy.state()["passages"] = found
+			if args[i] == "--map-seize" and i + 1 < args.size():
+				# dev: hand systems to a faction for border renders, "highbank=vharr,anvil=concord"
+				for pair in args[i + 1].split(","):
+					var kv := pair.split("=")
+					var si: int = g.db.system_by_key(kv[0]) if kv.size() == 2 else -1
+					if si >= 0:
+						g.galaxy.state().owner[str(si)] = kv[1]
 			if args[i] == "--reveal":
 				for si in range(g.db.systems.size()):
 					g.galaxy.reveal(si, 2)
@@ -81,6 +99,14 @@ func _init(game):
 	zoom = float(st.level)
 	zoom_target = zoom
 	_make_dust()
+	backdrop = Layer.new()
+	backdrop.fn = draw_backdrop
+	borders = Borders.new(g)
+	for c in [backdrop, borders]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.show_behind_parent = true
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(c)
 
 func overlay() -> String:
 	return str(st.overlay)
@@ -198,6 +224,20 @@ func _process(dt):
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 6.0))
 	st.level = zoom_target
 	queue_redraw()
+	backdrop.queue_redraw()
+	var a := 1.0 - zoom
+	if a > 0.02:
+		# ownership moves on strategy steps (seconds apart): look twice a second
+		var now := Time.get_ticks_msec()
+		if now >= border_check:
+			border_check = now + 500
+			if borders.ensure():
+				name_key = ""
+		var r0 := to_screen(Borders.RECT.position)
+		var r1 := to_screen(Borders.RECT.end)
+		borders.show_field(Rect2(r0, r1 - r0), a * (1.0 if overlay() == "territory" else 0.35))
+	else:
+		borders.show_field(Rect2(), 0.0)
 
 func thumb(pi: int) -> Texture2D:
 	if not thumbs.has(pi):
@@ -239,6 +279,10 @@ func gscale() -> float:
 func to_screen(p: Vector2) -> Vector2:
 	refit()
 	return size * 0.5 + (p - fit_c) * gscale() + st.pan
+
+func from_screen(p: Vector2) -> Vector2:
+	refit()
+	return (p - size * 0.5 - st.pan) / gscale() + fit_c
 
 func sys_screen(si: int) -> Vector2:
 	return to_screen(g.db.systems[si].pos)
@@ -379,8 +423,26 @@ func owner_name(o: String) -> String:
 func anim() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
+## Backdrop layer: the dark fill, the baked nebula and starfield dust.
+func draw_backdrop(c: Control):
+	c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.02, 0.05))
+	var a := 1.0 - zoom
+	if a <= 0.02:
+		return
+	refit()
+	if neb_tex != null:
+		var r0 := to_screen(NEB_RECT.position)
+		var r1 := to_screen(NEB_RECT.end)
+		c.draw_texture_rect(neb_tex, Rect2(r0, r1 - r0), false, Color(1, 1, 1, a))
+	for d in dust:
+		var p := to_screen(d[0])
+		if p.x < 0 or p.y < 0 or p.x > size.x or p.y > size.y:
+			continue
+		var tw: float = 0.25 + 0.45 * float(d[1])
+		var big := float(d[2]) > 0.94
+		c.draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if big else 1.0)), Color(0.8, 0.84, 1.0, tw * (0.8 if big else 0.55) * a))
+
 func _draw():
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.02, 0.05))
 	var a := 1.0 - zoom
 	if a > 0.02:
 		draw_galaxy(a)
@@ -390,22 +452,12 @@ func _draw():
 
 func draw_galaxy(a: float):
 	var t := anim()
-	# backdrop: the baked nebula, then starfield dust
 	refit()
-	if neb_tex != null:
-		var r0 := to_screen(NEB_RECT.position)
-		var r1 := to_screen(NEB_RECT.end)
-		draw_texture_rect(neb_tex, Rect2(r0, r1 - r0), false, Color(1, 1, 1, a))
-	for d in dust:
-		var p := to_screen(d[0])
-		if p.x < 0 or p.y < 0 or p.x > size.x or p.y > size.y:
-			continue
-		var tw: float = 0.25 + 0.45 * float(d[1])
-		var big := float(d[2]) > 0.94
-		draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if big else 1.0)), Color(0.8, 0.84, 1.0, tw * (0.8 if big else 0.55) * a))
 	place_labels(g.db.system_of(int(g.S.current)))
 	draw_regions(a)
 	var ov := overlay()
+	if ov == "territory":
+		draw_faction_names(a)
 	var here: int = g.db.system_of(int(g.S.current))
 	draw_lanes(a, ov)
 	# route preview
@@ -744,6 +796,84 @@ func draw_regions(a: float):
 		draw_set_transform(lp, rot, Vector2.ONE)
 		draw_string(fnt(), Vector2(-w * 0.5, fz * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Color(0.78, 0.8, 0.95, 0.3 * a))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Big faction names inside their territory, in slanted caps with a glow in
+## the faction's rim colour. The spot is the candidate (borders.gd) whose text
+## box stays inside the territory and furthest from stars and system names;
+## cached until the view or the territory changes.
+var name_spots: Array = []
+var name_key := ""
+func layout_faction_names():
+	var k := "%d|%s|%s|%s|%d" % [borders.bakes, size, st.gz, st.pan, labels.hash()]
+	if k == name_key:
+		return
+	name_key = k
+	name_spots.clear()
+	var keep := Rect2(Vector2(4, HEAD_H), size - Vector2(8, HEAD_H + FOOT_H + 4))
+	var obstacles: Array = label_rects.duplicate()
+	obstacles.append(Rect2(0, 0, 380, HEAD_H))
+	var fi := -1
+	for n in borders.names:
+		fi = borders.factions.find(str(n[0]))
+		var lines: PackedStringArray = n[2]
+		var big := int(clampf(0.05 * gscale(), float(g.ui.fs(12)), float(g.ui.fs(26))))
+		for opt in [[big, true], [int(big * 0.8), true], [int(big * 0.8), false], [int(big * 0.65), false]]:
+			var fz: int = opt[0]
+			var shown := PackedStringArray()
+			for ln in lines:
+				shown.append(" ".join(ln.split("")) if opt[1] else ln)
+			var w := 0.0
+			for ln in shown:
+				w = maxf(w, fnt().get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x)
+			var hgt: float = fz * 1.05 * lines.size()
+			var best := -1.0
+			var bc := Vector2.ZERO
+			for q in n[1]:
+				var c := to_screen(q)
+				var box := Rect2(c - Vector2(w, hgt) * 0.5, Vector2(w, hgt)).grow(2.0)
+				if not keep.encloses(box):
+					continue
+				var inside := true
+				for corner in [box.get_center(), Vector2(box.position.x, box.get_center().y), Vector2(box.end.x, box.get_center().y)]:
+					if borders.holder(from_screen(corner)) != fi:
+						inside = false
+						break
+				if not inside:
+					continue
+				var gap := 60.0
+				for u in obstacles:
+					if box.intersects(u):
+						gap = -1.0
+						break
+					var dx := maxf(0.0, maxf(u.position.x - box.end.x, box.position.x - u.end.x))
+					var dy := maxf(0.0, maxf(u.position.y - box.end.y, box.position.y - u.end.y))
+					gap = minf(gap, maxf(dx, dy))
+				if gap > best:
+					best = gap
+					bc = c
+			if best >= 0.0:
+				name_spots.append([n[0], bc, shown, fz])
+				obstacles.append(Rect2(bc - Vector2(w, hgt) * 0.5, Vector2(w, hgt)))
+				break
+
+func draw_faction_names(a: float):
+	layout_faction_names()
+	for n in name_spots:
+		var col: Color = borders.tint(str(n[0]))
+		var lines: PackedStringArray = n[2]
+		var c: Vector2 = n[1]
+		var fz: int = n[3]
+		var lh := fz * 1.05
+		for i in range(lines.size()):
+			var s := lines[i]
+			var w := fnt().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+			var y := c.y + (i - (lines.size() - 1) * 0.5) * lh
+			draw_set_transform_matrix(Transform2D(0.0, Vector2.ONE, -0.22, Vector2(c.x, y)))
+			var o := Vector2(-w * 0.5, fz * 0.35)
+			draw_string_outline(fnt(), o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, 6, Color(col, 0.18 * a))
+			draw_string_outline(fnt(), o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, 2, Color(col.darkened(0.6), 0.8 * a))
+			draw_string(fnt(), o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Color(col.lightened(0.15), 0.95 * a))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func spaced(s: String) -> String:
 	var out := ""
