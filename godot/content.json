@@ -3376,7 +3376,7 @@
     "spool": 8,
     "energy": 2,
     "mass": 2,
-    "cost": 19500,
+    "cost": 9600,
     "desc": "Jumps straight to a system up to one lane away, no route needed. Spools for 8 s."
    },
    {
@@ -3386,7 +3386,7 @@
     "spool": 14,
     "energy": 3,
     "mass": 3,
-    "cost": 72000,
+    "cost": 33000,
     "sold": "capital",
     "mats": {
      "37": 2,
@@ -3399,7 +3399,7 @@
     "stabiliser": 1,
     "energy": 2,
     "mass": 2,
-    "cost": 15500,
+    "cost": 8400,
     "sold": "vharr",
     "desc": "Holds the hull steady in gravity shear: needed to jump into or out of the Maelstrom."
    }
