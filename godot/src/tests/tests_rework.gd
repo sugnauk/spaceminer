@@ -181,11 +181,12 @@ func test_drive():
 	u.st().drive = 1.0
 	g.S.credits = 1000.0
 	var spent: float = u.refuel_drive(1.0)
-	ok(is_equal_approx(spent, 99.0 * u.DRIVE_PRICE) and is_equal_approx(float(g.S.credits), 1000.0 - spent), "drive fuel costs credits")
+	var up: float = g.fuel.unit_price(g.db.system_of(int(g.S.current)))
+	ok(is_equal_approx(spent, 99.0 * up) and is_equal_approx(float(g.S.credits), 1000.0 - spent), "drive fuel costs credits")
 	u.st().drive = 1.0
 	g.S.credits = 40.0
 	u.refuel_drive(1.0)
-	ok(is_equal_approx(u.drive(), 11.0) and float(g.S.credits) <= 0.001, "you only get the drive fuel you can pay for")
+	ok(is_equal_approx(u.drive(), 1.0 + 40.0 / up) and float(g.S.credits) <= 0.001, "you only get the drive fuel you can pay for")
 	u.st().drive = 50.0
 	ok(u.go(other) and int(g.S.current) == other, "travelling by lightspeed arrives")
 	ok(is_equal_approx(u.drive(), 50.0 - c), "the trip burns drive fuel")

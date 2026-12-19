@@ -267,6 +267,7 @@ func system_facts(si: int) -> Array:
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
 	out.append(["Jumps", jumps_text(si, here)])
 	out.append(["Fuel", fuel_text(si, here)])
+	out.append(["Fuel price", g.fuel.price_text(si) if kn >= 2 else UNKNOWN])
 	out.append(["Last update", update_text(si, here)])
 	return out
 
@@ -346,7 +347,11 @@ func fuel_text(si: int, here: int) -> String:
 	if g.galaxy.route(here, si, false).size() < 2 and not g.galaxy.drive_jump(si):
 		return UNKNOWN
 	var need := int(ceil(g.universe.drive_cost(g.galaxy.entry_planet(si))))
-	return "%d drive fuel (you have %d)" % [need, int(g.universe.drive())]
+	var t := "%d drive fuel (you have %d)" % [need, int(g.universe.drive())]
+	# no fuel sold there: warn if you could not jump out again (fuel.gd)
+	if not g.fuel.sells(si) and g.universe.drive() - need + 0.001 < g.fuel.exit_cost(si):
+		t += ". None sold there: not enough to leave again"
+	return t
 
 ## How fresh the panel is: live where you are, otherwise how long ago you saw
 ## it yourself, or that you only know it from the charts.

@@ -42,7 +42,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [ ] 4.2 Jump gates as places
 - [x] 4.3 Jump drive and natural passages
 - [ ] 4.4 Route planner
-- [ ] 4.5 Fuel economy
+- [x] 4.5 Fuel economy
 - [ ] 4.6 Travel time pass
 - [ ] 5.1 Identity data model
 - [ ] 5.2 Concord batch
@@ -160,3 +160,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   stabiliser cancels shear. `speed_full`/`scan_full`/`detect_full` give the
   at-full-strength numbers; `fit_line()` is shown on the alert card. Aux is
   one slot, so shielding competes with the jump drive and stabiliser.
+- 4.5 notes: drive fuel price per system is `fuel.gd price()` (security
+  default `PRICE_SEC`, overrides `PRICE_AT` by atlas key, none in
+  `DRY_REGIONS`, the Eastern Gulf); `universe.refuel_drive()` charges
+  `fuel.unit_price()`. `DEPOTS` force a Fuel stop site on those systems'
+  station planets (`universe.sites()`), and dry systems get no fuel stops.
+  Fuel cells and hydrogen in the hold burn as drive fuel (`fuel.harvest()`,
+  `HARVEST`). `fuel.drive_stranded()` (no pump you can reach or pay, less
+  than `exit_cost()`) shows a HUD card with "Burn hold fuel" and "Call fuel
+  courier" (full tank after `COURIER_T`, on credit), so a drive never
+  softlocks; the thruster tug stays the floor. Map panel: "Fuel price" row,
+  and `fuel_text()` warns before a jump into a dry system you could not
+  leave. Thruster fuel stays free. 4.4's planner should use
+  `fuel.sells()`/`exit_cost()` for refuel stops.

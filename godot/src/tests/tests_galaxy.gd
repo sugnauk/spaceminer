@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_region_fx, test_region_counters, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_regions, test_region_fx, test_region_counters, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -465,6 +465,87 @@ func test_jump_drive():
 	ok(str(g.travel_events.ev.get("kind", "")) == "ambush", "pirates can wait at the end of a lawless passage")
 	g.travel_events.ev = {}
 	g.S.equipment.aux = 0
+
+# ------------------------------------------------------- fuel economy (4.5)
+
+func test_fuel_economy():
+	var F = g.fuel
+	var u = g.universe
+	var k := func(key): return g.db.system_by_key(key)
+	var gl: int = k.call("glacier")
+	var kp: int = k.call("kepler")
+	var far: int = k.call("farwatch")
+	var pr: int = k.call("pale_reach")
+	var op: int = k.call("outlaw_port")
+	ok(F.price(gl) < F.price(kp) and F.price(kp) < F.price(op), "Glacier Drift is cheap, Gallows Rock dear")
+	ok(not F.sells(far) and not F.sells(pr) and "None" in F.price_text(far), "the Eastern Gulf sells no drive fuel")
+	# station refuel charges the local price
+	g.S.credits = 10000.0
+	g.S.current = g.db.capital_planet(gl)
+	u.st().drive = 50.0
+	var c_gl: float = u.refuel_drive(1.0)
+	g.S.current = g.db.capital_planet(op)
+	u.st().drive = 50.0
+	var c_op: float = u.refuel_drive(1.0)
+	ok(c_gl > 0.0 and c_op > c_gl * 2.0, "the same top-up costs more at Gallows Rock (%d vs %d CR)" % [int(c_op), int(c_gl)])
+	g.S.current = g.db.capital_planet(far)
+	u.st().drive = 50.0
+	ok(u.refuel_drive(1.0) == 0.0 and is_equal_approx(u.drive(), 50.0), "a Gulf station pumps no drive fuel")
+	# remote depots and no fuel stops in the Gulf
+	var has_fuel := func(wi: int) -> bool:
+		for st in u.sites(wi):
+			if str(st.kind) == "fuel":
+				return true
+		return false
+	ok(has_fuel.call(g.db.capital_planet(op)) and has_fuel.call(g.db.capital_planet(k.call("vharr_gate"))), "remote depots keep a fuel stop")
+	var gulf_stop := false
+	for si in [far, pr]:
+		for wi in range(g.db.planets.size()):
+			if g.db.system_of(wi) == si and has_fuel.call(wi):
+				gulf_stop = true
+	ok(not gulf_stop, "no fuel stops in the Gulf")
+	# stranded in the Gulf: a plain warning first, then hold fuel or a courier
+	g.routes.discover("outlaw_port-farwatch")
+	g.explore.chart(far)
+	g.explore.chart(pr)
+	ok(F.exit_cost(far) < INF, "a known route leads out of Farwatch (%.1f)" % F.exit_cost(far))
+	g.S.current = g.db.capital_planet(far)
+	g.S.fuel = F.cap()
+	F.rescue = {}
+	F.courier = {}
+	u.st().drive = 3.0
+	ok(F.exit_cost(far) > 3.0 and F.drive_stranded(), "too little drive fuel in the Gulf is stranded")
+	var cargo: Array = g.S.cargo
+	cargo[39] = 2.0
+	ok(F.harvest_value() >= 40.0, "fuel cells in the hold count as drive fuel")
+	var got: float = F.harvest()
+	ok(got >= 40.0 and is_equal_approx(float(cargo[39]), 0.0) and not F.drive_stranded(), "burning them gets you out (+%d, %.1f to leave)" % [int(got), F.exit_cost(far)])
+	# stranding always recovers: broke, no cargo, nowhere to buy
+	for sys in [far, pr, kp]:
+		g.S.current = g.db.capital_planet(sys) if sys != kp else g.galaxy.entry_planet(kp)
+		g.S.credits = -500.0
+		cargo[39] = 0.0
+		cargo[10] = 0.0
+		u.st().drive = 0.0
+		F.courier = {}
+		var stuck: bool = F.drive_stranded()
+		if not stuck:
+			ok(F.can_buy_here() or u.drive() >= F.exit_cost(sys), "%s: not stranded" % str(g.db.systems[sys].name))
+			continue
+		F.call_courier()
+		ok(not F.courier.is_empty() and float(g.S.credits) < -500.0, "%s: the courier comes on credit" % str(g.db.systems[sys].name))
+		F.step_courier(F.COURIER_T * 2.0 + 1.0)
+		ok(F.courier.is_empty() and u.drive() >= F.exit_cost(sys) and not F.drive_stranded(), "%s: after the courier you can jump out" % str(g.db.systems[sys].name))
+	# the map warns before a one-way trip
+	g.S.current = g.db.capital_planet(op)
+	g.S.credits = 10000.0
+	g.routes.discover("outlaw_port-farwatch")
+	u.st().drive = u.DRIVE_TANK * 0.7
+	var wg = g.ui.w_galaxy if g.ui.get("w_galaxy") != null else null
+	if wg != null:
+		ok("not enough to leave" in wg.fuel_text(far, op), "the map warns that Farwatch would strand you: " + wg.fuel_text(far, op))
+	u.st().drive = u.DRIVE_TANK
+	g.S.cargo[39] = 0.0
 
 # --------------------------------------------------------- archetype effects
 

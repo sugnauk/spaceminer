@@ -52,6 +52,9 @@ var wpn_ord: Label
 var prison_seen := false        # the prison card opened itself once this stay
 var comms_open := ""            # "fence" while the black market panel is up
 var style_now := ""
+var drive_box                   # Kit.Card: out of drive fuel with no way to buy it (fuel.gd 4.5)
+var drive_burn: Button
+var drive_call: Button
 
 func _init(owner_ui):
 	ui = owner_ui
@@ -390,6 +393,18 @@ func _build_cards():
 	sc.add_to_group("pad_surface")
 	ui.root.add_child(sc)
 	sc.hide()
+	# out of drive fuel with nowhere to buy it: burn hold fuel or call a
+	# courier. Kept near the top so you can still fly (and mine hydrogen).
+	var dc := Kit.Card.new(ui, "report", 420.0)
+	drive_box = dc
+	dc.set_text("JUMP DRIVE", "NO DRIVE FUEL", "Not enough drive fuel to jump out, and nowhere here to buy it. Burn fuel cells or hydrogen from the hold, or a courier brings a full tank (on credit if you cannot pay).")
+	drive_burn = dc.add_button("Burn hold fuel", func(): g.fuel.harvest(), false)
+	drive_call = dc.add_button("Call fuel courier", func(): g.fuel.call_courier(), true)
+	dc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	dc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	dc.position.y += 90.0
+	ui.root.add_child(dc)
+	dc.hide()
 	var cl := Kit.Card.new(ui, "danger", 460.0)
 	ui.claim_box = cl
 	cl.set_text("INSURANCE CLAIM", "SHIP DESTROYED", "")
@@ -504,6 +519,10 @@ func update_alerts():
 		list.append([ui.C_ACC, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
 	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
 		list.append([ui.C_ACC, "FUEL %d%%  •  %s return to refuel" % [int(g.fuel.frac() * 100.0), g.controls.prompt("return")]])
+	if not g.fuel.courier.is_empty():
+		list.append([ui.C_ACC, "FUEL COURIER  •  arriving in %d s" % int(ceil(float(g.fuel.courier.t)))])
+	elif not g.fuel.sells(g.db.system_of(int(S.current))):
+		list.append([ui.C_ACC, "NO FUEL SOLD HERE  •  %d drive fuel left" % int(g.universe.drive())])
 	if float(S.credits) < 0.0:
 		list.append([ui.C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
 	for i in range(ui.alert_cards.size()):
@@ -745,6 +764,14 @@ func refresh_hud():
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
 		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
+	var dr_on: bool = not str_on and g.fuel.drive_stranded()
+	drive_box.visible = dr_on and not title_up
+	if dr_on:
+		var hv: float = g.fuel.harvest_value()
+		drive_burn.visible = hv > 0.0
+		drive_burn.text = "Burn hold fuel: +%d" % int(minf(hv, g.universe.DRIVE_TANK - g.universe.drive()))
+		var cf: int = g.fuel.courier_fee()
+		drive_call.text = "Call fuel courier: %d CR" % cf + (" (on credit)" if float(S.credits) < cf else "")
 	var wi := int(S.current)
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
