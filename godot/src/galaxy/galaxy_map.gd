@@ -17,11 +17,11 @@ const P = preload("res://src/galaxy/planet_palettes.gd")
 
 ## Galaxy task 2.4: political (key "territory", kept for saves), geography,
 ## resources and discoveries first; the others wait for their phases' data.
-const OVERLAYS := ["territory", "geography", "resources", "discoveries", "danger", "security", "trade", "colonies"]
+const OVERLAYS := ["territory", "geography", "resources", "discoveries", "danger", "security", "trade", "colonies", "notes"]
 const Tiers := preload("res://src/careers/tiers.gd")
 ## v0.71: five overlays (diplomacy, military, industry, fleets, contested
 ## and threats are gone with the strategy layer).
-const OVERLAY_NAMES := {"territory": "Political", "geography": "Geography", "resources": "Resources", "discoveries": "Discoveries", "danger": "Danger", "security": "Security", "trade": "Trade", "colonies": "Your stations"}
+const OVERLAY_NAMES := {"territory": "Political", "geography": "Geography", "resources": "Resources", "discoveries": "Discoveries", "danger": "Danger", "security": "Security", "trade": "Trade", "colonies": "Your stations", "notes": "Your notes"}
 const C_DEST := Color("#5dffb4")   # your plotted route (task 2.3)
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
@@ -736,6 +736,7 @@ func draw_galaxy(a: float):
 	for si in range(g.db.systems.size()):
 		draw_star(si, a, ov, here, t)
 	draw_overlay_over(a, ov, t)
+	draw_marks(a, ov)
 	draw_mission_systems(a, t)
 	if _pad():
 		# the pad's centre ring: the system in it is selected when the stick lets go
@@ -1346,6 +1347,8 @@ func draw_overlay_under(a: float, ov: String, t: float):
 				var r: float = 11.0 + 0.1 * float(g.authority.coverage(si))
 				draw_circle(p, r, Color(col, 0.16 * a))
 				draw_arc(p, r, 0, TAU, 40, Color(col, 0.75 * a), 1.5)
+		"notes":
+			draw_trips(a)
 		"colonies":
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
@@ -1420,6 +1423,45 @@ func draw_overlay_over(a: float, ov: String, t: float):
 							draw_circle(q, 3.0, Color(C_YOU, a))
 						j += 1
 
+## Your marks (task 7.4, map_notes.gd): a pin beside each marked star on
+## every overlay; its note shows on the "Your notes" overlay, or when the
+## star is selected or under the pointer.
+func draw_marks(a: float, ov: String):
+	if g.get("mapnotes") == null:
+		return
+	for m in g.mapnotes.marks():
+		var si := int(m.si)
+		if g.intel.level(si) < 1:
+			continue
+		var p := sys_screen(si)
+		var col: Color = g.mapnotes.icon_col(str(m.icon))
+		var head := p + Vector2(9, -15)
+		draw_line(p + Vector2(3, -5), head, Color(col, 0.8 * a), 1.5, true)
+		draw_colored_polygon(PackedVector2Array([head + Vector2(0, -6), head + Vector2(5, 0), head + Vector2(0, 6), head + Vector2(-5, 0)]), Color(col, a))
+		draw_circle(head, 1.8, Color(0.02, 0.04, 0.08, a))
+		var note := str(m.note)
+		if note != "" and (ov == "notes" or si == sys_sel or si == hover):
+			var short := note if note.length() <= 28 else note.substr(0, 27) + "…"
+			var tp := head + Vector2(8, 4)
+			draw_rect(Rect2(tp + Vector2(-3, -11), Vector2(text_w(short, 7) + 6, 15)), Color(0.02, 0.04, 0.08, 0.75 * a))
+			txt(tp, short, Color(col, a), 7)
+
+## Your recent journeys (task 7.4): a line per jump, newest brightest.
+func draw_trips(a: float):
+	if g.get("mapnotes") == null:
+		return
+	var tr: Array = g.mapnotes.trips()
+	for i in range(tr.size()):
+		var j: Dictionary = tr[i]
+		var p1 := sys_screen(int(j.from))
+		var p2 := sys_screen(int(j.to))
+		var k := 1.0 - float(i) / float(maxi(1, tr.size()))
+		draw_line(p1, p2, Color(C_YOU, (0.15 + 0.7 * k) * a), 1.0 + 2.0 * k, true)
+		var mid := p1.lerp(p2, 0.55)
+		var d := (p2 - p1).normalized()
+		var n := Vector2(-d.y, d.x)
+		draw_colored_polygon(PackedVector2Array([mid + d * 5.0, mid - d * 3.0 + n * 4.0, mid - d * 3.0 - n * 4.0]), Color(C_YOU, (0.2 + 0.7 * k) * a))
+
 ## Security overlay colour: the danger to you (task 6.3, authority.gd
 ## danger()), so Clan space turns safe once the Clans are your friends and
 ## a Concord capital turns red when you are wanted there.
@@ -1466,6 +1508,12 @@ func legend_items(ov: String) -> Array:
 				out3.append([g.db.rarity_color(r), str(g.db.data.RARITY[r])])
 			out3.append([Color(0.7, 0.75, 0.8), "Surveyed systems only"])
 			return out3
+		"notes":
+			var outn: Array = []
+			for k in g.mapnotes.ICON_ORDER:
+				outn.append([g.mapnotes.icon_col(k), g.mapnotes.icon_name(k)])
+			outn.append([C_YOU, "Your recent journeys"])
+			return outn
 		"colonies":
 			return [[C_YOU, "Arc = your share of ring sectors"], [C_YOU, "Dot = station, square = Great station"]]
 	return []

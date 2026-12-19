@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -2639,6 +2639,94 @@ func test_map_controls():
 	m.st.gz = 1.2
 	ok(few < 25 and m.label_budget(25) == 25, "zoomed out the map shows only the main names (%d)" % few)
 	g.ui.close()
+
+## Galaxy task 7.4: your own marks, notes, saved routes, journeys and a
+## history of finds; done when marks survive a save and show on the map.
+func test_map_notes():
+	var N = g.mapnotes
+	var gx = g.galaxy
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var here: int = g.db.system_of(int(g.S.current))
+	var hb: int = k.call("highbank")
+	var fp: int = k.call("free_port")
+	var far: int = k.call("farwatch")
+	g.S.play_time = 500.0
+	ok(N != null and N.marks().is_empty() and N.routes().is_empty() and N.trips().is_empty(), "a new game has no marks, routes or journeys")
+	# marks and notes
+	ok(N.mark(hb, "trade", "Sells cheap fuel\nask at the dock"), "mark a known system")
+	ok(str(N.mark_of(hb).icon) == "trade" and str(N.mark_of(hb).note) == "Sells cheap fuel ask at the dock", "the mark keeps its kind and a one-line note")
+	ok(N.mark(hb, "danger") and str(N.mark_of(hb).note) == "Sells cheap fuel ask at the dock", "changing the pin keeps the note")
+	ok(N.set_note(fp, "x".repeat(200)) and str(N.mark_of(fp).icon) == "pin" and str(N.mark_of(fp).note).length() == N.NOTE_LEN, "a note alone makes a plain pin, trimmed to %d characters" % N.NOTE_LEN)
+	ok(gx.known(far) == 0 and not N.mark(far, "pin") and not N.marked(far), "a system you know nothing of can't be marked")
+	ok(not N.mark(hb, "nonsense"), "only the listed kinds of pin")
+	N.unmark(fp)
+	ok(not N.marked(fp) and N.marks().size() == 1, "a mark comes off")
+	# saved routes
+	gx.plan_clear()
+	ok(N.save_route() == -1, "nothing to save with no route plotted")
+	gx.plan_dest(hb)
+	gx.plan_add(fp)
+	g.planner.set_mode("safest")
+	var ri: int = N.save_route()
+	ok(ri == 0 and N.routes()[0].stops == [hb, fp] and str(N.routes()[0].mode) == "safest", "save the plotted route with its profile (%s)" % str(N.routes()[0].name))
+	ok(N.save_route("Fuel run") == 0 and N.routes().size() == 1 and str(N.routes()[0].name) == "Fuel run", "the same stops saved again replace the old entry")
+	gx.plan_clear()
+	g.planner.set_mode("fastest")
+	ok(N.load_route(0) and gx.plan() == [hb, fp] and g.planner.mode() == "safest", "a saved route plots again with its profile")
+	gx.plan_clear()
+	# journeys: a jump to another system is logged, a hop inside one is not
+	var hb_wi: int = int(g.db.systems[hb].first)
+	g.bus.emit_event("location_entered", {"wi": int(g.S.current), "site": "", "how": "launch"})
+	g.bus.emit_event("location_entered", {"wi": hb_wi, "site": "", "how": "jump"})
+	g.bus.emit_event("location_entered", {"wi": hb_wi + 1, "site": "", "how": "lightspeed"})
+	g.bus.emit_event("location_entered", {"wi": hb_wi, "site": "", "how": "gate"})
+	var tr: Array = N.trips()
+	ok(tr.size() == 1 and int(tr[0].from) == here and int(tr[0].to) == hb, "a jump to another system is a journey; hops inside one are not (%s)" % str(tr))
+	for i in range(N.MAX_TRIPS + 5):
+		g.bus.emit_event("location_entered", {"wi": int(g.db.systems[here if i % 2 == 0 else hb].first), "site": "", "how": "jump"})
+	ok(N.trips().size() == N.MAX_TRIPS, "only the last %d journeys are kept" % N.MAX_TRIPS)
+	# discovery history from intel
+	g.S.play_time = 900.0
+	g.galaxy.reveal(far, 1, "test survey")
+	g.routes.discover("glacier-haven", "scanner ping")
+	var hist: Array = N.history()
+	ok(hist.size() >= 2 and hist.any(func(h): return int(h.si) == far and str(h.src) == "test survey"), "found charts show in your history with their source")
+	ok(hist.any(func(h): return str(h.kind) == "passage") and not hist.any(func(h): return str(h.src) == g.intel.START_SRC), "and passages, never your starting charts")
+	ok(float(hist[0].t) >= float(hist[-1].t), "newest first")
+	# done when: marks survive a save and load ...
+	N.mark(fp, "mining", "Grade A plots")
+	N.save_route()
+	var path := "user://test_mapnotes.save"
+	ok(g.saver.save(path), "save with map notes")
+	g.S = g.new_state(true)
+	ok(N.marks().is_empty(), "a fresh state has none")
+	ok(g.saver.load_game(path), "load")
+	ok(str(N.mark_of(hb).icon) == "danger" and str(N.mark_of(fp).note) == "Grade A plots", "marks and notes survive a save")
+	ok(N.routes().size() >= 1 and str(N.routes()[0].name) == "Fuel run" and N.trips().size() == N.MAX_TRIPS, "saved routes and journeys survive a save")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for b in [".bak1", ".bak2"]:
+		if FileAccess.file_exists(path + b):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + b))
+	# ... and show on the map
+	g.ui.open("galaxy")
+	var m = g.ui.galaxy_ctrl
+	m.set_overlay("notes")
+	ok(m != null and m.OVERLAYS.has("notes") and m.legend_items("notes").size() == N.ICON_ORDER.size() + 1, "the map has a Your notes overlay with its key")
+	m.size = Vector2(900, 560)
+	m.select_system(hb)
+	var side_txt := ""
+	for c in g.ui.body.find_children("*", "", true, false):
+		if c is Button or c is Label:
+			side_txt += (c as Control).get("text") + "|"
+		elif c is LineEdit:
+			side_txt += "edit:" + (c as LineEdit).text + "|"
+	ok(side_txt.contains("YOUR NOTES") and side_txt.contains("edit:Sells cheap fuel"), "the side panel edits the selected system's note")
+	ok(side_txt.contains("SAVED ROUTES") and side_txt.contains("Fuel run") and side_txt.contains("RECENT JOURNEYS") and side_txt.contains("FOUND LATELY"), "and lists saved routes, journeys and finds")
+	m.set_overlay("territory")
+	g.ui.close()
+	# old saves have no map notes section
+	g.S.erase("mapnotes")
+	ok(N.marks().is_empty() and N.routes().is_empty(), "an old save reads as no notes")
 
 ## Galaxy task 2.5: the side panel shows what you know and marks the rest.
 func test_map_panel():

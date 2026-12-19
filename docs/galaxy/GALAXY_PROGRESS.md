@@ -63,7 +63,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 7.1 Intel store
 - [x] 7.2 Hidden routes and places discovered
 - [x] 7.3 Information trading
-- [ ] 7.4 Personal map tools
+- [x] 7.4 Personal map tools
 
 ## Milestone D: Living Galaxy
 
@@ -140,6 +140,18 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 7.4 notes: `galaxy/map_notes.gd` (`g.mapnotes`, store S.mapnotes {marks,
+  routes, trips, last}). Marks: one per known system, a kind from `ICONS`
+  (pin, trade, mining, danger, explore, base) and a one-line note
+  (`NOTE_LEN`), at most `MAX_MARKS`. Saved routes keep the plotted stops,
+  planner profile and avoid (`MAX_ROUTES`; same stops replace);
+  `load_route` plots only stops still known. Journeys: bus
+  `location_entered` with how jump, gate or lightspeed into another system
+  (`MAX_TRIPS`). History: intel chart, passage and place records learned in
+  play, labelled by `brokers.label`. Map: pins on every overlay (note on
+  hover or select), the "Your notes" overlay adds full notes and the
+  journey trail; the panel edits marks and lists saved routes, and on that
+  overlay opens with the journal.
 - 7.3 notes: `careers/brokers.gd` (`g.brokers`, store S.brokers {sold,
   spread, earned, spent}). Brokers in six systems (`BROKERS`: crossroads,
   outlaw_port, free_port, anvil, vharr_gate, farwatch); their desk is the
