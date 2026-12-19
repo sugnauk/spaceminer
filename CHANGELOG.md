@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.122.0 (2026-12-19)
+
+- Hidden passages are found by play, each in its own way: a scanner ping past the belt, salvaged survey logs, a mining contract, a relic beacon, a smuggler's trust, faction standing, or a chart bought at Gallows Rock's Back Room or the Crossroads contract board (new CHARTS tab).
+- Until you find one, a hidden passage stays off the map, the system panel and the route planner.
+- Concord Trusted rank now reveals the Keth to Highbank corridor and clears you to fly it.
+- War wrecks, rich deposits, smuggler hideouts and void rifts in the regions stay off your minimap until a scanner ping or a close pass finds them.
+
 ## v0.121.0 (2026-12-19)
 
 - Everything you know about the galaxy now lives in one intel store: each chart, passage, price reading and scanner contact remembers where it came from and when, and timed intel fades and expires while discoveries stay for good.
