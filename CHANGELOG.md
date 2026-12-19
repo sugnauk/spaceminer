@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.132.0 (2026-12-19)
+
+- Faction militaries now run on supply: garrisons are built and kept from hull plating, machine parts and reactor coolant made by the works a faction holds and can reach over open routes.
+- Blockade a faction's works (Foundry for the Clans) or knock them out and its garrisons thin over the next hour; lift it and they rebuild.
+- A faction that spreads past what its works can supply stretches its garrisons thin.
+- The map panel shows a faction system's supply when it falls short.
+
 ## v0.131.0 (2026-12-19)
 
 - A system won in battle is only occupied at first: its laws, stations and culture stay with its legal owner until the occupier has held it for about an hour (longer with a thin garrison, never while the owner fights back).
