@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -1048,6 +1048,54 @@ func test_security():
 	var pl = g.planner
 	ok(pl.sec_risk(prime) < pl.sec_risk(k.call("kepler")) and pl.sec_risk(k.call("kepler")) < pl.sec_risk(k.call("outlaw_port")), "route risk follows security: Concord Prime, Kepler Reach, Gallows Rock")
 	ok(pl.sec_watch(gate) > pl.sec_watch(k.call("outlaw_port")), "the least-monitored route counts Swarm patrols as watchers")
+
+## Task 6.3: danger to you is the security label read through your standing
+## and your record.
+func test_danger():
+	var au = g.authority
+	var gx = g.galaxy
+	var uv = g.universe
+	var fx = g.factions
+	au.refresh()
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var st0: Dictionary = (g.S.get("standing", {}) as Dictionary).duplicate()
+	var set_st := func(f: String, v: float):
+		if not g.S.has("standing"):
+			g.S.standing = {}
+		g.S.standing[f] = v
+	# a fresh pilot meets the same balance as before 6.3 everywhere
+	for si in range(gx.count()):
+		ok(au.danger_key(si) == uv.security(si), "%s: danger to a new pilot keeps the balance key (%s vs %s)" % [gx.sys(si).name, au.danger_key(si), uv.security(si)])
+	var prime: int = k.call("concord_prime")
+	ok(fx.standing("concord") >= 15.0 and au.danger_level(prime) == "secured", "Concord Prime is Secured to a citizen in good standing")
+	g.law.set_wanted(prime, 1)
+	ok(au.danger_level(prime) == "patrolled", "wanted 1: the patrols look away, one step worse (%s)" % au.danger_level(prime))
+	g.law.set_wanted(prime, 3)
+	ok(au.danger_level(prime) == "hostile" and au.danger_key(prime) == "outer", "wanted 3: Concord Prime is Hostile")
+	ok(au.danger_text(prime).contains("Wanted 3"), "the panel says why: " + au.danger_text(prime))
+	ok(g.planner.sec_risk(prime) > g.planner.sec_risk(k.call("kepler")), "the safest route now steers round Concord Prime")
+	g.law.set_wanted(prime, 0)
+	ok(au.danger_level(prime) == "secured", "a clean record makes it Secured again")
+	set_st.call("concord", -30.0)
+	ok(au.danger_level(prime) == "patrolled", "Unfriendly with the Concord: one step worse")
+	set_st.call("concord", -70.0)
+	ok(au.danger_level(prime) == "hostile", "Hostile with the Concord: Hostile")
+	set_st.call("concord", float(st0.get("concord", fx.def("concord").get("start", 20.0))))
+	# Clan space: Lawless until the Clans are your friends
+	var clan: int = k.call("clan_hold")
+	set_st.call("rust", 0.0)
+	ok(au.danger_level(clan) == "lawless" and au.danger_key(clan) == "outer", "Clan Hold is Lawless to a stranger")
+	var r0: float = g.planner.sec_risk(clan)
+	set_st.call("rust", 30.0)
+	ok(au.danger_level(clan) == au.level(clan) and au.danger_key(clan) != "outer", "Friendly with the Clans: Clan Hold reads its own %s" % au.level_name(clan))
+	ok(g.planner.sec_risk(clan) < r0, "and the safest route trusts it more")
+	ok(g.travel_events._danger(uv.station_planet(clan)) == au.danger_key(clan) and g.pilot._danger(uv.station_planet(clan)) != "outer", "travel events and ambushes roll by the danger to you")
+	set_st.call("rust", -70.0)
+	ok(au.danger_level(clan) == "hostile", "Hostile with the Clans: Hostile")
+	ok(au.danger_level(k.call("vharr_gate")) == "hostile", "the Swarm attacks on sight: Vharr Gate is Hostile")
+	ok(au.danger_level(k.call("outlaw_port")) == "lawless", "Gallows Rock is Lawless: nobody comes to help")
+	g.S.standing = st0
+	ok(g.ui.w_galaxy.system_facts(prime).any(func(f): return str(f[0]) == "Danger to you"), "the map panel shows the danger to you")
 
 func test_identity():
 	var gx = g.galaxy

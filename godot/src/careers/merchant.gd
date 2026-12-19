@@ -293,7 +293,8 @@ func step_interdict(dt: float):
 		return
 	if g.law.in_prison() or g.scenes.in_mode():
 		return
-	var sec: String = g.universe.security_of_planet(int(g.S.current))
+	# task 6.3: pirates go for you where nobody guards you
+	var sec: String = g.authority.danger_key_of_planet(int(g.S.current)) if g.get("authority") != null else g.universe.security_of_planet(int(g.S.current))
 	if not INTERDICT_EVERY.has(sec) or freight_value() < 400.0:
 		return
 	var every: float = float(INTERDICT_EVERY[sec]) / clampf(freight_value() / 4000.0, 0.5, 2.0)

@@ -1338,8 +1338,8 @@ func draw_overlay_under(a: float, ov: String, t: float):
 				draw_circle(p, r, Color(col, 0.16 * a))
 				draw_arc(p, r, 0, TAU, 40, Color(col, 0.7 * a), 1.5)
 		"security":
-			# task 6.2: each system's label, ring size by police coverage;
-			# violet where patrols guard their own and not outsiders
+			# task 6.2: ring size by police coverage; 6.3: coloured by the
+			# danger to you (your standing and record)
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
 					continue
@@ -1378,8 +1378,7 @@ func draw_overlay_over(a: float, ov: String, t: float):
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
 					continue
-				var n: Dictionary = g.authority.numbers(si)
-				txt(sys_screen(si) + Vector2(0, -18), "%s %d" % [str(g.authority.LEVEL_NAMES[n.level]).to_upper(), int(n.coverage)], Color(sec_col(si), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
+				txt(sys_screen(si) + Vector2(0, -18), "%s %d" % [g.authority.danger_name(si).to_upper(), int(g.authority.coverage(si))], Color(sec_col(si), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
 		"trade":
 			for si in range(g.db.systems.size()):
 				if not ov_shows(ov, si):
@@ -1423,24 +1422,19 @@ func draw_overlay_over(a: float, ov: String, t: float):
 							draw_circle(q, 3.0, Color(C_YOU, a))
 						j += 1
 
-## Security overlay colour (task 6.2): by label, violet where the patrols
-## do not protect outsiders.
-const SEC_COLS := {"secured": Color("#5fe0c0"), "patrolled": Color("#6aa8ff"), "frontier": Color("#ffd27a"), "lawless": Color("#ff6a5a")}
-const C_SEC_OWN := Color("#c77dff")
-
+## Security overlay colour: the danger to you (task 6.3, authority.gd
+## danger()), so Clan space turns safe once the Clans are your friends and
+## a Concord capital turns red when you are wanted there.
 func sec_col(si: int) -> Color:
-	var n: Dictionary = g.authority.numbers(si)
-	if not bool(n.protects) and str(n.level) != "lawless":
-		return C_SEC_OWN
-	return SEC_COLS[str(n.level)]
+	return g.authority.danger_col(si)
 
 func legend_items(ov: String) -> Array:
 	match ov:
 		"security":
 			var outs: Array = []
-			for k in SEC_COLS:
-				outs.append([SEC_COLS[k], str(g.authority.LEVEL_NAMES[k])])
-			outs.append([C_SEC_OWN, "Patrols guard their own, not you"])
+			for k in g.authority.DANGERS:
+				outs.append([Color(g.authority.DANGER_COLS[k]), str(g.authority.DANGER_NAMES[k])])
+			outs.append([Color(0.8, 0.85, 0.9), "Colour = danger to you, from your standing"])
 			outs.append([Color(0.8, 0.85, 0.9), "Ring size and number = police coverage"])
 			return outs
 		"geography":

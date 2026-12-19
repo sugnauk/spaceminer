@@ -82,12 +82,19 @@ func _sec(si: int) -> String:
 
 ## Danger of entering a system from its security numbers: low where patrols
 ## that protect you cover it, higher with its crime. About 0.1 in a Concord
-## capital, 0.4 in the start region, 1.2 to 1.5 in lawless space.
+## capital, 0.4 in the start region, 1.2 to 1.5 in lawless space. Task 6.3:
+## whether the patrols protect you is the danger to you (standing, record);
+## Hostile space is worst of all.
 func sec_risk(si: int) -> float:
 	if g.get("authority") == null:
 		return float(SEC_RISK.get(_sec(si), 0.5))
 	var n: Dictionary = g.authority.numbers(si)
-	var prot: float = float(n.coverage) if bool(n.protects) else 0.0
+	var d: String = g.authority.danger_level(si)
+	if d == "hostile":
+		return 2.0
+	var prot: float = 0.0 if d == "lawless" else float(n.coverage)
+	if g.authority.DANGERS.find(d) > g.authority.DANGERS.find(str(n.level)):
+		prot *= 0.6     # patrols look the other way
 	return 0.1 + 1.4 * clampf(1.0 - prot / 80.0, 0.0, 1.0) * (0.5 + float(n.crime) / 200.0)
 
 ## How watched a system is: whoever patrols it, friendly to you or not.

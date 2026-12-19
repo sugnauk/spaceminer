@@ -34,6 +34,7 @@ var far                         # Visor.FarMarkers: lightspeed targets with dist
 var far_src: Array = []         # [world point] for far.items, refreshed at 10 Hz
 var target_id := -1
 var crime                       # Kit.CrimeChip under the location
+var danger_lbl: Label           # task 6.3: danger to you here, under the location
 var status_lbl: Label           # contraband, hauler, merc ... one dim line
 var obj_head: Label
 var obj_rows: Array = []        # [row hbox, dot, text, value, sub]
@@ -238,6 +239,10 @@ func _build_top():
 	ui.title_sub = ui.lbl("", 8, ui.C_DIM)
 	ui.title_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(ui.title_sub)
+	danger_lbl = ui.lbl("", 8, ui.C_DIM)
+	danger_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	danger_lbl.add_theme_font_override("font", ui.ui_caps)
+	top.add_child(danger_lbl)
 	crime = Kit.CrimeChip.new(ui)
 	var cc2 := CenterContainer.new()
 	cc2.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -777,6 +782,9 @@ func refresh_hud():
 	var env: Dictionary = p.env
 	_put(ui.title, p.name.to_upper())
 	_put(ui.title_sub, g.db.systems[int(p.system)].name + "  •  " + str(env.get("label", "")))
+	if g.get("authority") != null:
+		_put(danger_lbl, "DANGER TO YOU: " + g.authority.danger_name(int(p.system)).to_upper())
+		ui.font_col(danger_lbl, g.authority.danger_col(int(p.system)))
 	ui.update_alerts()
 	ui.update_tracker()
 	_weapon_block()
