@@ -160,7 +160,7 @@ static func station_key(g, si: int) -> String:
 	var gx = g.get("galaxy") if g != null else null
 	if gx == null or si < 0:
 		return "colony"
-	var o := str(gx.owner(si))
+	var o := str(gx.sovereign(si))     # stations keep their look under an occupier
 	if STATION_OWNER.has(o):
 		return STATION_OWNER[o]
 	if o == "player":
