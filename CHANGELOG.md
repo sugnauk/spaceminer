@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.105.0 (2026-12-19)
+
+- Route planner on the galaxy map: plot a route and compare the Fastest, Cheapest, Safest and Least monitored ways there, each with its jumps, drive fuel, tolls, credits, risk and patrols.
+- The other routes show as dashed lines in their own colours; your chosen one is flown when you jump along the route.
+- Avoid a faction's space (Concord, Rustbanner or Vharr); the planner says when there is no way round.
+- The planner cuts long routes into jumps your tank can make and marks refuel stops, and warns when there is no pump on the way.
+- "Jump to next stop" now jumps to the next stop or refuel stop on your route.
+
 ## v0.104.0 (2026-12-19)
 
 - Each galaxy region now has its own finds: war wrecks in the Graveyard, rich ore deposits in the Crucible, smuggler hideouts in the Veil and void rifts in the Eastern Gulf and the Maelstrom.
