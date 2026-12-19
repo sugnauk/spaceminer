@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_region_fx, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_region_fx, test_region_counters, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -584,6 +584,71 @@ func test_region_fx():
 	# the Crucible packs its belts
 	var wi: int = g.db.capital_planet(k.call("ironwake"))
 	ok(float(g.regions.of_planet(wi).rocks) > 1.0, "Crucible belts are denser")
+
+## Hull and gear counters (galaxy redesign 3.4): each counter reduces the
+## modifier it answers, and only that one.
+func test_region_counters():
+	var F = g.rfx
+	var k := func(key): return g.db.system_by_key(key)
+	var settle := func(key: String):
+		g.S.current = g.db.capital_planet(k.call("kepler"))
+		F.step(0.01, false)
+		g.S.current = g.db.capital_planet(k.call(key))
+		F.step(0.01, false)
+		F.step(F.WARN_T + F.RAMP + 0.1, false)
+	var hull_where := func(pred: Callable) -> int:
+		for i in range(g.db.data.HULLS.size()):
+			if pred.call(g.db.hull(i)):
+				return i
+		return -1
+	var plain: int = hull_where.call(func(h): return str(h.cls) == "L" and not h.get("stealth", false) and float(h.get("scan", 1.0)) <= 1.0)
+	var sc0 := int(g.S.equipment.get("scanner", 0))
+	var booster := -1
+	for i in range(g.db.data.EQUIPMENT.scanner.size()):
+		if g.db.data.EQUIPMENT.scanner[i].has("fog"):
+			booster = i
+	ok(booster >= 0 and aux_of("shielding") > 0, "the sensor booster and hull shielding are in the shops' data")
+	g.S.hull_id = plain
+	g.S.equipment.aux = 0
+	g.S.equipment.scanner = 0
+	# hull shielding: less wear and less drag in the Crucible
+	settle.call("ironwake")
+	var wear0: float = F.wear_rate()
+	var spd0: float = F.speed_mult()
+	ok(F.fit_line() == "Your fit: no counter", "an unfitted ship is told it has no counter")
+	g.S.equipment.aux = aux_of("shielding")
+	ok(F.wear_rate() < wear0 * 0.5 and F.speed_mult() > spd0 and F.speed_mult() < 1.0, "hull shielding cuts wear (%.5f -> %.5f) and some drag" % [wear0, F.wear_rate()])
+	ok("hull shielding" in F.fit_line() and "hull shielding" in F.alert_line(), "the alert card names the counter you fitted")
+	ok(F.scan_mult() == 1.0 and F.detect_mult() == 1.0, "shielding changes nothing the Crucible doesn't do")
+	g.S.equipment.aux = 0
+	# sensor booster: most of the Veil's scanner loss back, customs fog stays
+	settle.call("outlaw_port")
+	var scan0: float = F.scan_mult()
+	var det0: float = F.detect_mult()
+	g.S.equipment.scanner = booster
+	ok(F.scan_mult() > scan0 and F.scan_mult() < 1.0 and F.scan_mult() >= 1.0 - (1.0 - scan0) * 0.26, "a sensor booster cancels most of the fog (%.2f -> %.2f)" % [scan0, F.scan_mult()])
+	ok(F.detect_mult() == det0, "the fog still hides you with a booster fitted")
+	g.S.equipment.scanner = 0
+	# explorer hulls lose less scanner range on their own
+	var scout: int = hull_where.call(func(h): return float(h.get("scan", 1.0)) > 1.2)
+	g.S.hull_id = scout
+	ok(F.scan_mult() > scan0, "an explorer hull keeps more scanner range in fog")
+	# stealth hulls ignore the chokepoint's raised detection
+	g.S.hull_id = plain
+	settle.call("narrows")
+	ok(F.detect_mult() > 1.0 and "no counter" in F.fit_line(), "a plain hull is scanned from further in the Narrows")
+	g.S.hull_id = hull_where.call(func(h): return bool(h.get("stealth", false)))
+	ok(F.detect_mult() == 1.0 and "low signature" in F.fit_line(), "a low-signature hull slips the chokepoint")
+	# the stabiliser shows as the Maelstrom's counter
+	g.S.hull_id = plain
+	settle.call("eidolon")
+	g.S.equipment.aux = aux_of("stabiliser")
+	ok("stabiliser" in F.fit_line() and not F.shear_on(), "the stabiliser answers the Maelstrom")
+	g.S.equipment.aux = 0
+	g.S.equipment.scanner = sc0
+	g.S.current = g.db.capital_planet(k.call("kepler"))
+	F.step(0.1, false)
+	ok(F.fit_line() == "", "open space needs no counter")
 
 func test_archetype_effects():
 	var cm := first_of("commercial")

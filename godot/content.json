@@ -3068,6 +3068,17 @@
     },
     "craft": 1,
     "desc": "Reveals all rare cores on the minimap."
+   },
+   {
+    "name": "Sensor booster",
+    "range": 460,
+    "rare": 0.05,
+    "labels": 1,
+    "fog": 0.75,
+    "energy": 2,
+    "mass": 1,
+    "cost": 7200,
+    "desc": "Cuts through sensor fog and dust: cancels three quarters of a region's scanner-range loss."
    }
   ],
   "tractor": [
@@ -3402,6 +3413,14 @@
     "cost": 8400,
     "sold": "vharr",
     "desc": "Holds the hull steady in gravity shear: needed to jump into or out of the Maelstrom."
+   },
+   {
+    "name": "Hull shielding",
+    "shielding": 0.7,
+    "energy": 2,
+    "mass": 3,
+    "cost": 7800,
+    "desc": "Deflector plating turns rock and dust aside: 70% less region hull wear and a third less speed loss in rock fields and dust banks."
    }
   ]
  },

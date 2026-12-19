@@ -37,7 +37,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 3.1 Region modifier module (PR #243)
 - [x] 3.2 Regions in play
 - [ ] 3.3 Region content
-- [ ] 3.4 Hull and gear counters
+- [x] 3.4 Hull and gear counters (PR #246)
 - [x] 4.1 Route records and status
 - [ ] 4.2 Jump gates as places
 - [x] 4.3 Jump drive and natural passages
@@ -153,3 +153,10 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   region pay its fuel multiplier (`rfx.jump_fuel`), belts use `rocks`. The
   galaxy map's system panel lists each region's warning, effects and counter.
   3.4 adds the other counters (shielding, sensor booster).
+- 3.4 notes: `rfx.fit()` says what share of each penalty your ship cancels:
+  Hull shielding (aux, `shielding` 0.7) cuts wear and half that share of
+  speed loss; Sensor booster (scanner, `fog` 0.75) and the hull `scan` stat
+  cut scanner-range loss; stealth hulls cancel raised detection; the
+  stabiliser cancels shear. `speed_full`/`scan_full`/`detect_full` give the
+  at-full-strength numbers; `fit_line()` is shown on the alert card. Aux is
+  one slot, so shielding competes with the jump drive and stabiliser.
