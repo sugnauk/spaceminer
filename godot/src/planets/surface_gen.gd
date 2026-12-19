@@ -71,7 +71,9 @@ static func generate(site: Dictionary) -> Dictionary:
 	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else Vector2i(MAP_W, MAP_H)
 	W = dm.x
 	H = dm.y
-	LEVEL_H = 22.0 if str(site.get("kind", "")) == "city" else 10.0
+	# a city is as tall as the ground can be: terrain heights cap at 250 texels
+	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
+	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else 10.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "pads": [], "npc_zones": [], "props": [], "solids": [],

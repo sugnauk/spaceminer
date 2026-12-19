@@ -199,6 +199,21 @@ void fragment() {
 			mat = seam ? 9 : 6;
 			vec2 tl = fract(gt / tt);
 			if (abs(tl.x - 0.5) < 0.04 && abs(tl.y - 0.5) < 0.3) mat = 18;
+		} else if (surf > 6.5) {
+			// the canyon river: dark water sunk below the deck, slow swirls
+			// of navy and glass, streaks of neon reflected from the signs
+			// above (cyan, teal, violet) and a steel lip along each bank
+			h = max(base_h + lv * level_h - 9.0, 1.0);
+			float w1 = fbm(vec2(gt.x * 0.012, gt.y * 0.05) + 9.0);
+			float w2 = vnoise(vec2(gt.x * 0.004 + gt.y * 0.02, gt.y * 0.3));
+			mat = w1 > 0.55 ? 90 : (w1 > 0.4 ? 91 : 10);
+			float st = vnoise(vec2(gt.x * 0.06, gt.y * 0.9));
+			if (w2 > 0.78 && st > 0.6) mat = h21(floor(gt / vec2(40.0, 6.0))) > 0.6 ? 97 : 64;
+			if (w2 > 0.7 && st > 0.82) mat = 53;
+			float sa; float sb;
+			level_at(gt + vec2(0.0, -3.0), sa);
+			level_at(gt + vec2(0.0, 3.0), sb);
+			if (sa < 6.5 || sb < 6.5) { mat = 7; h = base_h + lv * level_h - 1.0; }
 		} else if (surf > 5.5) {
 			vec2 gf = fract(gt / tt);
 			vec2 g4 = fract(gt / (tt * 4.0));
@@ -206,11 +221,12 @@ void fragment() {
 		}
 		if (surf > 4.5 && surf < 5.5) mat = 9;
 		// grime: dark patches, the odd puddle, worn paint at the edges
-		float gr = fbm(gt * 0.035 + 40.0);
+		bool river = surf > 6.5;
+		float gr = river ? 0.0 : fbm(gt * 0.035 + 40.0);
 		if (gr > 0.7 && mat != 53 && mat != 9) mat = gr > 0.75 ? 101 : 104;
-		if (fbm(gt * 0.05 + 77.0) > 0.79 && mat != 53) { mat = 9; h -= 0.3; }
+		if (!river && fbm(gt * 0.05 + 77.0) > 0.79 && mat != 53) { mat = 9; h -= 0.3; }
 		vec2 mh = fract(gt / (tt * 5.0)) - 0.5;
-		if (length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
+		if (!river && length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
 		if (stair) {
 			// step treads with an amber nosing on each edge
 			float ramp = floor(rd.g * 255.0 + 0.5);

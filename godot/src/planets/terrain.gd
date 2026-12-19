@@ -50,7 +50,9 @@ var mats := {}
 
 func _init(m: Dictionary, look: Dictionary):
 	map = m
-	ZMAX = maxf(64.0, Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H + 8.0) * RES
+	# the bound is in texels (heights times RES; put_tex caps it at 255); the
+	# voxel shader marches up to 320 cells, enough for a city's lowest level
+	ZMAX = minf(255.0, maxf(64.0, Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H + 8.0) * RES)
 	cols = ceili(float(Gen.W) / CHUNK)
 	rows = ceili(float(Gen.H) / CHUNK)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

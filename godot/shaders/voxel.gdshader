@@ -140,7 +140,7 @@ void fragment() {
 		vec2 tdel = inv;
 		float t = 0.0;
 		int axis = -1;
-		for (int i = 0; i < 160; i++) {
+		for (int i = 0; i < 320; i++) {   // v0.94: deep city canyons need long rays (the loop stops at len)
 			float zin = zmax - t / k;           // ray height entering this cell
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);

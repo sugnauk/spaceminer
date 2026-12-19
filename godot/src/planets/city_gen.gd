@@ -42,7 +42,12 @@ static func district(site: Dictionary) -> String:
 	return d if DISTRICTS.has(d) else "port"
 
 static func dims(site: Dictionary) -> Vector2i:
-	return Vector2i(PORT_W, PORT_H) if district(site) == "port" else Vector2i(Gen.MAP_W, Gen.MAP_H)
+	match district(site):
+		"port":
+			return Vector2i(PORT_W, PORT_H)
+		"market":
+			return Vector2i(Gen.MAP_W, CANYON_H)
+	return Vector2i(Gen.MAP_W, Gen.MAP_H)
 
 static func plan(m: Dictionary, site: Dictionary):
 	var d := district(site)
@@ -76,12 +81,22 @@ static func plan(m: Dictionary, site: Dictionary):
 				n += 1
 			m.cargo = Rect2i(6, 97, 140, 15)
 		"market":
-			m.streets = [Rect2i(8, 22, W - 16, 7), Rect2i(8, 66, W - 16, 7)]
-			m.park = Rect2i(14, 30, W - 28, 30)
+			# the river canyon: five terraces stepping down to a river
+			var walks: Array = []
+			for lvl in range(6):
+				for sg in range(SEGS.size()):
+					var top := _canyon_top(lvl, sg)
+					walks.append(Rect2i(int(SEGS[sg][0]) + 1, top + SHOP_D, int(SEGS[sg][1]) - int(SEGS[sg][0]) - 2, 4))
+			m.streets = walks
+			m.park = Rect2i(55, 62, 18, 14)
 			m.plaza = m.park
-			for r in m.streets:
-				_stamp(m, r, Gen.SURF_PLAZA)
+			m.river = Rect2i(0, RIVER_Y, W, RIVER_D)
+			m.promenade = Rect2i(2, 96, W - 4, RIVER_Y - 96)
 			_stamp(m, m.park, Gen.SURF_PLAZA)
+			_stamp(m, m.promenade, Gen.SURF_PLAZA)
+			_stamp(m, m.river, SURF_RIVER)
+			m.jetty = Rect2i(56, RIVER_Y, 16, 4)
+			_stamp(m, m.jetty, Gen.SURF_PLAZA)
 		"show":
 			m.showroom = Rect2i(6, 24, W - 12, 58)
 			m.plaza = m.showroom
@@ -97,6 +112,52 @@ const STAIRS := {
 	"market": [[29, 16, 4], [29, 43, 4], [29, 81, 4], [29, 108, 4], [41, 30, 4], [41, 62, 4], [41, 94, 4], [75, 30, 4], [75, 62, 4], [75, 94, 4]],
 	"show": [[24, 18, 4], [24, 50, 4], [24, 74, 4], [24, 106, 4], [41, 22, 4], [41, 50, 4], [41, 74, 4], [41, 104, 4], [84, 30, 4], [84, 94, 4]]}
 
+## The market canyon (v0.94 river canyon): five terraces stepping down from
+## the mag-train to a river, each a run of segments whose walls jog north
+## and south so the terraces read as stacked platforms, not one straight
+## step. BOUNDS[k][s]: first row of level 4-k in segment s. Stairs are
+## [x, y, w, h, dir]: tiles on the low side of a wall that rise towards dir
+## (1 north, 2 east, 3 west), so a flight can run straight down a wall or
+## sideways along a jog.
+const CANYON_H := 118
+const SURF_RIVER := 7
+const RIVER_Y := 101
+const RIVER_D := 10
+const SEGS := [[0, 30], [30, 54], [54, 74], [74, 98], [98, 128]]
+const BOUNDS := [[28, 31, 29, 31, 28], [44, 46, 43, 46, 44], [60, 61, 57, 61, 60], [76, 76, 78, 76, 76], [90, 91, 92, 91, 90]]
+const CANYON_STAIRS := [
+	[60, 29, 8, 1, 1], [22, 28, 3, 1, 1], [29, 28, 1, 3, 2], [98, 28, 1, 3, 3],
+	[12, 44, 5, 1, 1], [66, 43, 3, 1, 1], [102, 44, 4, 1, 1], [73, 43, 1, 3, 2],
+	[59, 57, 10, 1, 1], [86, 61, 3, 1, 1], [24, 60, 4, 1, 1],
+	[34, 76, 4, 1, 1], [104, 76, 6, 1, 1], [53, 76, 1, 2, 2], [74, 76, 1, 2, 3],
+	[18, 90, 5, 1, 1], [62, 92, 4, 1, 1], [112, 90, 3, 1, 1], [48, 91, 6, 1, 1]]
+## Shops by level, top (the train) down to the riverside: [zone, x].
+const CANYON_SHOPS := [
+	[["threads", 6], ["helmets", 20], ["barber", 102]],
+	[["armour", 6], ["guns", 86], ["law", 110]],
+	[["bots", 36], ["modules", 80], ["haulers", 114]],
+	[["pharmacy", 8], ["decor", 38], ["rations", 110]],
+	[["grill", 14], ["food2", 60], ["bar", 84]],
+	[["cafe", 34], ["noodles", 82]]]
+
+static func _seg_of(x: int) -> int:
+	for i in range(SEGS.size()):
+		if x < int(SEGS[i][1]):
+			return i
+	return SEGS.size() - 1
+
+## First row of level (5 - lvl) in segment sg: the shops' back wall.
+static func _canyon_top(lvl: int, sg: int) -> int:
+	return 17 if lvl == 0 else int(BOUNDS[lvl - 1][sg])
+
+static func canyon_level(x: int, y: int) -> int:
+	var sg := _seg_of(x)
+	var l := 5
+	for b in BOUNDS:
+		if y >= int(b[sg]):
+			l -= 1
+	return l
+
 static func level_of(d: String, y: int) -> int:
 	var lv := 0
 	for b in LEVELS.get(d, LEVELS.port):
@@ -108,12 +169,28 @@ static func levels(m: Dictionary):
 	var W: int = Gen.W
 	var H: int = Gen.H
 	var d := str(m.get("district", "port"))
+	m.walls = []
+	m.stairs = []
+	if d == "market":
+		for y in range(H):
+			for x in range(W):
+				m.lv[y * W + x] = canyon_level(x, y)
+		for st in CANYON_STAIRS:
+			var dir := int(st[4])
+			var step := Vector2i(0, -1) if dir == 1 else (Vector2i(1, 0) if dir == 2 else Vector2i(-1, 0))
+			for yy in range(int(st[1]), int(st[1]) + int(st[3])):
+				for xx in range(int(st[0]), int(st[0]) + int(st[2])):
+					var hi := Vector2i(xx, yy) + step
+					if canyon_level(hi.x, hi.y) == canyon_level(xx, yy) + 1:
+						m.ramp[yy * W + xx] = dir
+					else:
+						push_warning("city canyon: stair tile %d,%d has no wall to climb" % [xx, yy])
+			m.stairs.append(Rect2i(int(st[0]), int(st[1]), int(st[2]), int(st[3])))
+		return
 	for y in range(H):
 		var l := level_of(d, y)
 		for x in range(W):
 			m.lv[y * W + x] = l
-	m.walls = []
-	m.stairs = []
 	for st in STAIRS.get(d, []):
 		var yw := int(st[0])
 		var hi := level_of(d, yw - 1)
@@ -271,55 +348,70 @@ const WALL_DRESS := [["vx_city_door", Vector2(30, 8)], ["vx_city_pipes_wall", Ve
 	["vx_int_clut_junk", Vector2.ZERO], ["vx_city_stall", Vector2(40, 22)], ["vx_int_clut_sacks", Vector2(18, 14)], ["vx_city_sign_v", Vector2(12, 8)]]
 static func _dress_walls(m: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
+	var H: int = Gen.H
 	var keep: Array = []
 	for k in m.kiosks:
 		keep.append(Rect2((k.p as Vector2) - Vector2(30, 30), Vector2(60, 60)))
-	for yw in m.walls:
-		var y := int(yw)
-		var x := 3
-		var dress_x := 4.0
-		while x < W - 3:
-			var on_stair := false
-			for sr in m.stairs:
-				var r: Rect2i = sr
-				if r.position.y == y and x >= r.position.x - 1 and x < r.end.x + 1:
-					on_stair = true
-			if not on_stair and y >= Gen.RIDGE + 3:
-				_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, float(y) * T - 5.0), 1.5)
-			x += 1
-		# the wall foot
-		while dress_x < float(W) - 5.0:
-			var px := dress_x * T
-			var p := Vector2(px, float(y) * T + 9.0)
-			var blocked := false
-			for sr in m.stairs:
-				var r2: Rect2i = sr
-				if r2.position.y == y and dress_x > float(r2.position.x) - 2.0 and dress_x < float(r2.end.x) + 2.0:
-					blocked = true
-			for kr in keep:
-				if (kr as Rect2).has_point(p):
-					blocked = true
-			for s0 in m.solids:
-				if (s0 as Rect2).grow(6.0).has_point(p):
-					blocked = true
-			if not blocked:
-				var pick: Array = WALL_DRESS[rng.randi() % WALL_DRESS.size()]
-				var sz: Vector2 = pick[1]
-				_prop(m, str(pick[0]), p + Vector2(0, sz.y * 0.5 - 4.0), 1.0, sz)
-				if rng.randf() < 0.35:
-					m.lamps.append(p + Vector2(0, 10))
-			dress_x += rng.randf_range(2.2, 4.2)
-	for sr in m.stairs:
-		var r3: Rect2i = sr
-		for k in range(r3.size.y):
-			for sx in [float(r3.position.x) - 0.1, float(r3.end.x) + 0.1]:
-				_prop(m, "vx_city_rail_y_side", Vector2(sx * T, (float(r3.position.y) + 0.5 + k) * T), 1.5)
+	var near_stair := func(x: int, y: int, pad: int) -> bool:
+		for sr in m.stairs:
+			if (sr as Rect2i).grow(pad).has_point(Vector2i(x, y)):
+				return true
+		return false
+	for y in range(Gen.RIDGE + 3, H - 1):
+		for x in range(1, W - 1):
+			var i := y * W + x
+			var l := int(m.lv[i])
+			var r := int(m.ramp[i])
+			if r == 0:
+				# a brink: railing along the top edge of the wall
+				if int(m.lv[i - W]) > l and m.ramp[i - W] == 0:
+					_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, float(y) * T - 5.0), 1.5)
+				# a jog: railing down the side of the higher terrace
+				for dx in [-1, 1]:
+					var j: int = i + dx
+					if int(m.lv[j]) > l and m.ramp[j] == 0:
+						_prop(m, "vx_city_rail_y_side", Vector2((float(x) + 0.5 + 0.5 * dx) * T, (float(y) + 0.5) * T), 1.5)
+			else:
+				# a stair: rails along both sides of the flight
+				var up := Vector2i(0, -1) if r == 1 else (Vector2i(1, 0) if r == 2 else Vector2i(-1, 0))
+				for sd in [Vector2i(up.y, up.x), Vector2i(-up.y, -up.x)]:
+					var j2: int = i + sd.y * W + sd.x
+					if m.ramp[j2] == r:
+						continue
+					if sd.x != 0:
+						_prop(m, "vx_city_rail_y_side", Vector2((float(x) + 0.5 + 0.5 * sd.x) * T, (float(y) + 0.5) * T), 1.5)
+					else:
+						_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, (float(y) + (1.0 if sd.y > 0 else 0.0)) * T - 5.0), 1.5)
+	# the wall foot: doors, pipe runs, signs, vending and clutter
+	for y in range(Gen.RIDGE + 4, H - 2):
+		var dress_x := 3.0 + rng.randf() * 2.0
+		while dress_x < float(W) - 4.0:
+			var tx := int(dress_x)
+			var i2 := y * W + tx
+			if int(m.lv[i2 - W]) > int(m.lv[i2]) and m.ramp[i2] == 0 and not near_stair.call(tx, y, 2):
+				var p := Vector2(dress_x * T, float(y) * T + 9.0)
+				var blocked := false
+				for kr in keep:
+					if (kr as Rect2).has_point(p):
+						blocked = true
+				for s0 in m.solids:
+					if (s0 as Rect2).grow(6.0).has_point(p):
+						blocked = true
+				if not blocked:
+					var pick: Array = WALL_DRESS[rng.randi() % WALL_DRESS.size()]
+					var sz: Vector2 = pick[1]
+					_prop(m, str(pick[0]), p + Vector2(0, sz.y * 0.5 - 4.0), 1.0, sz)
+					if rng.randf() < 0.35:
+						m.lamps.append(p + Vector2(0, 10))
+				dress_x += rng.randf_range(2.2, 4.2)
+			else:
+				dress_x += 1.0
 
 ## Density: islands of street furniture and clutter over every open
 ## stretch of deck, clear of counters, stairs, pads and walkways' middles.
 const FILL := [["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_int_vending", Vector2(20, 12), 1.0],
 	["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0],
-	["vx_city_stall", Vector2(40, 22), 1.0], ["vx_city_billboard", Vector2(14, 10), 1.0], ["vx_city_glowtree", Vector2(18, 14), 1.0],
+	["vx_city_stall", Vector2(40, 22), 1.0], ["vx_city_ac", Vector2(22, 12), 1.0], ["vx_city_glowtree", Vector2(18, 14), 1.0],
 	["vx_int_clut_sacks", Vector2(18, 14), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0],
 	["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_int_plant", Vector2(14, 12), 1.0]]
 static func _fill(m: Dictionary, rng: RandomNumberGenerator):
@@ -457,43 +549,73 @@ static func _port(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 
 static func _market(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
-	var cx := float(W / 2)
-	_shops_row(m, MARKET_A, 17.0, 6.0, 13.0)
-	_shops_row(m, MARKET_B, 61.0, 12.0, 13.5)
-	# promenades: neon posts and adverts along the shop fronts
+	# two or three open shops at the back of every terrace, top to river
+	for lvl in range(CANYON_SHOPS.size()):
+		for sh in CANYON_SHOPS[lvl]:
+			var sx := int(sh[1])
+			_shop(m, str(sh[0]), float(sx), float(_canyon_top(lvl, _seg_of(sx))))
+	# every terrace walkway: neon posts along the brink and a crowd
 	for st in m.streets:
 		var r: Rect2i = st
-		for i in range(10):
-			var lx := float(r.position.x) + 2.0 + 12.4 * i
-			_post(m, Vector2(lx * T, (float(r.end.y) - 0.6) * T))
-		_crowd(m, Rect2(Vector2(r.position) * T + Vector2(T, T), Vector2(r.size) * T - Vector2(2.0 * T, 2.0 * T)), 14, rng)
-	# the park: the holo fountain in the middle, four monuments, glow trees
-	# in a ring, benches, food carts and holo billboards
+		if r.size.x < 6:
+			continue
+		var lx := float(r.position.x) + 2.0
+		while lx < float(r.end.x) - 1.0:
+			var lt := Vector2i(int(lx), r.end.y)
+			if canyon_level(lt.x, lt.y) == canyon_level(lt.x, r.position.y) and Gen.idx(lt.x, lt.y + 1) < m.lv.size() and int(m.lv[Gen.idx(lt.x, lt.y + 1)]) < canyon_level(lt.x, r.position.y):
+				_post(m, Vector2(lx * T, (float(r.end.y) + 0.3) * T))
+			lx += rng.randf_range(7.0, 10.0)
+		_crowd(m, Rect2(Vector2(r.position) * T + Vector2(T, 0), Vector2(r.size) * T - Vector2(2.0 * T, 0)), 3, rng)
+	# the fountain plaza on the wide middle terrace, monuments either side
 	var pk: Rect2i = m.park
-	var c := Vector2(pk.get_center()) * T + Vector2(0, 5.0 * T)
+	var c := Vector2(pk.get_center()) * T + Vector2(0, 1.0 * T)
 	_prop(m, "vx_city_fountain", c, 1.0, Vector2(130, 96))
 	m.lamps.append(c)
 	m.fountain = c
-	for mp in [Vector2(-26, -12), Vector2(26, -12), Vector2(-26, 6), Vector2(26, 6)]:
-		_prop(m, "vx_city_monument", c + mp * T, 1.0, Vector2(44, 36))
-		m.lamps.append(c + mp * T + Vector2(0, 24))
-	for i in range(14):
-		var a := TAU * float(i) / 14.0
-		var tp := c + Vector2(cos(a) * 15.0, sin(a) * 7.5) * T
-		_prop(m, "vx_city_glowtree", tp, rng.randf_range(0.9, 1.2), Vector2(18, 14))
+	for mx in [-7.5, 7.5]:
+		_prop(m, "vx_city_monument", c + Vector2(mx, -3.5) * T, 1.0, Vector2(44, 36))
+		m.lamps.append(c + Vector2(mx, -2.5) * T)
 	for i in range(8):
 		var a2 := TAU * (float(i) + 0.5) / 8.0
-		var bp := c + Vector2(cos(a2) * 8.5, sin(a2) * 5.2) * T
-		_prop(m, "vx_city_bench", bp, 1.0, Vector2(40, 10), 0.0)
-	for fx in [-40.0, -12.0, 12.0, 40.0]:
-		_prop(m, "vx_city_foodcart", c + Vector2(fx, 9.0) * T, 1.0, Vector2(44, 22))
-		m.lamps.append(c + Vector2(fx, 10.0) * T)
-	for bx2 in [-46.0, 46.0]:
-		for by in [-12.0, 3.0]:
-			_billboard(m, c + Vector2(bx2, by) * T)
-	Gen._kiosk(m, "sf_contracts", c + Vector2(-38.0, -2.0) * T, "Contract board", "vx_int_mission_board", Vector2(60, 10))
-	Gen._kiosk(m, "sf_fab", c + Vector2(38.0, -2.0) * T, "Fabricator", "vx_int_craft_bench", Vector2(26, 14))
-	_crowd(m, Rect2(Vector2(pk.position) * T + Vector2(2.0 * T, 2.0 * T), Vector2(pk.size) * T - Vector2(4.0 * T, 4.0 * T)), 30, rng)
+		_prop(m, "vx_city_glowtree", c + Vector2(cos(a2) * 6.5, sin(a2) * 4.6) * T, rng.randf_range(0.9, 1.15), Vector2(18, 14))
+	_crowd(m, Rect2(Vector2(pk.position) * T, Vector2(pk.size) * T), 10, rng)
+	Gen._kiosk(m, "sf_contracts", Vector2(44.0, 72.0) * T, "Contract board", "vx_int_mission_board", Vector2(60, 10))
+	Gen._kiosk(m, "sf_fab", Vector2(92.0, 70.0) * T, "Fabricator", "vx_int_craft_bench", Vector2(26, 14))
+	# the riverside: a promenade along the water, a railing on the bank,
+	# a jetty to stand on over the river, food carts, benches and monuments
+	var rv: Rect2i = m.river
+	var jt: Rect2i = m.jetty
+	var bank := float(rv.position.y) * T
+	m.solids.append(Rect2(0, bank, float(jt.position.x) * T, float(rv.size.y) * T))
+	m.solids.append(Rect2(float(jt.end.x) * T, bank, float(W - jt.end.x) * T, float(rv.size.y) * T))
+	m.solids.append(Rect2(float(jt.position.x) * T, float(jt.end.y) * T, float(jt.size.x) * T, float(rv.end.y - jt.end.y) * T))
+	var x := 1
+	while x < W - 1:
+		var on_jetty: bool = x >= jt.position.x and x < jt.end.x
+		if not on_jetty:
+			_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, bank - 3.0), 1.5)
+		x += 1
+	for k in range(jt.size.x):
+		_prop(m, "vx_city_rail_y", Vector2((float(jt.position.x + k) + 0.5) * T, float(jt.end.y) * T - 3.0), 1.5)
+	for k2 in range(jt.size.y):
+		for ex in [float(jt.position.x), float(jt.end.x)]:
+			_prop(m, "vx_city_rail_y_side", Vector2(ex * T, (float(jt.position.y + k2) + 0.5) * T), 1.5)
+	var jc := Vector2(jt.get_center()) * T
+	_prop(m, "vx_city_monument", jc + Vector2(0, -0.6 * T), 0.8, Vector2(36, 28))
+	m.lamps.append(jc)
+	for bx in [-5.0, 5.0]:
+		_prop(m, "vx_city_bench", jc + Vector2(bx * T, 0.6 * T), 1.0, Vector2(40, 10))
+	var pr: Rect2i = m.promenade
+	for fx in [10.0, 26.0, 50.0, 76.0, 100.0, 118.0]:
+		_prop(m, "vx_city_foodcart", Vector2(fx, float(pr.position.y) + 2.2) * T, 1.0, Vector2(44, 22))
+		m.lamps.append(Vector2(fx, float(pr.position.y) + 3.0) * T)
+	var px := 4.0
+	while px < float(W) - 3.0:
+		if px < float(jt.position.x) - 1.0 or px > float(jt.end.x) + 1.0:
+			_post(m, Vector2(px * T, bank - 8.0))
+		px += 9.0
+	_crowd(m, Rect2(Vector2(pr.position) * T, Vector2(pr.size) * T - Vector2(0, 0.5 * T)), 18, rng)
+	_crowd(m, Rect2(Vector2(jt.position + Vector2i(1, 1)) * T, Vector2(jt.size - Vector2i(2, 2)) * T), 4, rng)
 
 # ------------------------------------------------------- the ship showroom
 
