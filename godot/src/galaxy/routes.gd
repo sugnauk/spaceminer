@@ -25,8 +25,9 @@ extends RefCounted
 ## and on crossing an ambush chance, hull wear and a slower recharge. A jump
 ## drive (an aux item: jump tier, jrange, spool) also jumps straight to any
 ## system within its range, no route needed (drive_jump()); it marks the
-## systems in range on the map and pings passages flagged ping. Restricted
-## corridors stay shut until Concord clearance (task 6.1).
+## systems in range on the map and pings passages flagged ping. Task 7.2
+## (galaxy/finds.gd): the other ways to find a hidden route come from atlas
+## data; the restricted corridor needs Concord clearance (Trusted rank).
 
 ## Per class: drive fuel multiplier on universe.DRIVE_JUMP and the toll (CR,
 ## scaled by hull size through payscale.cost_mult).
@@ -289,8 +290,8 @@ static func cls_rank(c: String) -> int:
 
 ## Why the ship can't take a route because of its catch ("" when it can).
 func catch_lock(r: Dictionary) -> String:
-	if cls(r) == "corridor":
-		return "Restricted corridor: needs Concord clearance"
+	if cls(r) == "corridor" and not (g.get("finds") != null and g.finds.cleared()):
+		return "Restricted corridor: needs Concord clearance (Trusted)"
 	if r.has("max_cls") and cls_rank(_hull_cls()) > cls_rank(str(r.max_cls)):
 		return "Too big for this passage (%s hulls or smaller)" % str(r.max_cls)
 	if int(r.get("drive", 0)) > drive_tier():

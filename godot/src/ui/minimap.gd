@@ -151,7 +151,7 @@ func _draw_inner():
 		var sz := 2.0 if role in ["capital", "platform"] else 1.0
 		ci.draw_circle(p, sz * 0.5 + 0.6, Color(ROLE_COL.get(role, "#ffffff")), true, -1.0, true)
 	# open points of interest: hollow diamonds, edge pips when off the map
-	for poi in g.discoveries.open(wi):
+	for poi in g.discoveries.shown(wi):
 		var q := to_map(poi.p)
 		var pc2 := Color(g.discoveries.KINDS[poi.kind].col)
 		if not inside(q):

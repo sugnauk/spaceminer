@@ -289,6 +289,9 @@ func ping() -> int:
 		st().data = float(st().data) + RATING_VALUE * rating(wi) * g.pay.found_mult()
 		g.notify("Colony rating for %s: %d of 5" % [str(g.db.planets[wi].name), rating(wi)], Color("#8fe07a"))
 	var cv := sweep_caves(wi)
+	# 7.2: a ping past the belt can find a hidden passage; one in range finds hidden places
+	if g.get("finds") != null:
+		g.finds.on_ping(wi, me)
 	var msg := "Scanner ping: nothing new in range"
 	if n > 0:
 		msg = "Scanner ping: %d new contact%s%s" % [n, "" if n == 1 else "s", ". Ping closer to pin them down" if locks < n else ""]
@@ -323,6 +326,8 @@ func resolve(s: Dictionary):
 			msg += ": plot %d holds rich ore" % (k + 1)
 		"anomaly":
 			msg += ": rare readings logged"
+	if g.get("finds") != null:
+		g.finds.on_signal(str(s.kind), int(s.wi))
 	g.notify(msg, SIGNALS[s.kind].col)
 	if not g.smoke:
 		g.float_text(s.p, "SCANNED", SIGNALS[s.kind].col)

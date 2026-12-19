@@ -346,7 +346,7 @@ func hazards_text(si: int) -> String:
 			out.append("Ambushes on the passage to " + to)
 		if r.has("wear"):
 			out.append("Hull wear on the passage to " + to)
-		if bool(r.get("unstable", false)):
+		if r.has("unstable"):
 			out.append("Unstable route to " + to)
 	return "None reported" if out.is_empty() else ", ".join(out)
 

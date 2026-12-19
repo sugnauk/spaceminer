@@ -34,8 +34,9 @@ first atlas release: never reorder or delete one, saves store the index.
 ATLAS["routes"]: established routes (41) and hidden passages (10).
   id, a, b   route id and its two ends (system keys)
   cls        highway | lane | local | passage | corridor
-  hidden     unknown until discovered (usable once known, task 4.3; more ways
-             to find them in 7.2)
+  hidden     unknown until discovered (usable once known, task 4.3)
+  how        the ways a hidden route is found (task 7.2, _HOW below;
+             galaxy/finds.gd checks them in play)
   charted    known to the player from the start (Eastern Gulf lanes are not)
   via        region the passage runs through; find = how it is discovered;
              catch = its drawback (text; the mechanics are the _FX keys below)
@@ -188,12 +189,37 @@ _FX = {
     "aurora-crossroads": dict(ambush=0.35),
 }
 
+# How each hidden route is found (task 7.2, godot/src/galaxy/finds.gd). Any
+# one of its ways reveals it:
+#   scan      an explorer scanner ping in one of `at`, out past the belt
+#   sweep     a jump drive's nav sweep from either end (the _FX ping flag)
+#   salvage   strip `n` hulks or claim `n` wrecks in `at` (survey logs)
+#   contract  finish a contract of `kind` in one of `at`
+#   signal    scan a signal of one of `kinds` in one of `at`
+#   buy       buy the chart at `at`'s station for `price` CR
+#   trust     a smuggler contact's trust reaches `min`
+#   standing  a faction's rank reaches `rank` (0 Hostile .. 5 Honoured)
+#   drive     a jump drive of `tier` plots it (the _FX drive key)
+_HOW = {
+    "ember-outlaw_port": [dict(by="buy", at="outlaw_port", price=2500), dict(by="scan", at=["ember"]), dict(by="sweep")],
+    "foundry-haven": [dict(by="salvage", at=["foundry", "haven"], n=2)],
+    "ironwake-aurora": [dict(by="contract", kind="plot", at=["ironwake", "aurora"])],
+    "outlaw_port-farwatch": [dict(by="trust", contact="crowe", min=3)],
+    "broodfall-eidolon": [dict(by="standing", faction="vharr", rank=3), dict(by="signal", kinds=["relic", "anomaly"], at=["broodfall", "eidolon"])],
+    "glacier-haven": [dict(by="scan", at=["glacier", "haven"]), dict(by="sweep")],
+    "anvil-abandoned_works": [dict(by="salvage", at=["abandoned_works"], n=2)],
+    "keth-highbank": [dict(by="standing", faction="concord", rank=4)],
+    "farwatch-vharr_gate": [dict(by="drive", tier=2)],
+    "aurora-crossroads": [dict(by="buy", at="crossroads", price=3000)],
+}
+_HOW_BY = ("scan", "sweep", "salvage", "contract", "signal", "buy", "trust", "standing", "drive")
+
 def _routes():
     out = []
     for a, b, cls in _R:
         out.append(dict(id=f"{a}-{b}", a=a, b=b, cls=cls, hidden=False, charted=(a, b) not in _GULF))
     for a, b, cls, via, find, catch in _P:
-        out.append(dict(id=f"{a}-{b}", a=a, b=b, cls=cls, hidden=True, charted=False, via=via, find=find, catch=catch))
+        out.append(dict(id=f"{a}-{b}", a=a, b=b, cls=cls, hidden=True, charted=False, via=via, find=find, catch=catch, how=_HOW.get(f"{a}-{b}", [])))
     for r in out:
         r.update(_FX.get(r["id"], {}))
     return out
@@ -246,5 +272,19 @@ def validate_atlas(systems_table):
         pairs.add(p)
         assert r.get("via", "") == "" or r["via"] in {g["key"] for g in REGIONS}, r["id"]
     assert set(_FX) <= ids, ("route mechanics for an unknown route", set(_FX) - ids)
+    assert set(_HOW) <= ids, ("discovery ways for an unknown route", set(_HOW) - ids)
+    for r in ATLAS["routes"]:
+        if not r["hidden"]:
+            continue
+        how = r.get("how", [])
+        assert how, ("a hidden route nobody can find", r["id"])
+        for w in how:
+            assert w["by"] in _HOW_BY, (r["id"], w)
+            at = w.get("at", [])
+            for k in ([at] if isinstance(at, str) else at):
+                assert k in keys, ("discovery at an unknown system", r["id"], k)
+            assert w["by"] not in ("scan", "salvage", "contract", "signal", "buy") or at, ("discovery needs a place", r["id"])
+        assert any(w["by"] == "sweep" for w in how) == bool(r.get("ping")), ("sweep and ping go together", r["id"])
+        assert any(w["by"] == "drive" for w in how) == bool(r.get("drive")), ("drive way and drive catch go together", r["id"])
     est = [r for r in ATLAS["routes"] if not r["hidden"]]
     assert len(est) == 41 and len(ATLAS["routes"]) - len(est) == 10, (len(est), len(ATLAS["routes"]))

@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -462,6 +462,110 @@ func test_gates():
 # ------------------------------------------------- smuggling career (task 6.5)
 
 # ------------------------------------------------------- intel store (7.1)
+
+## Task 7.2: hidden routes are found by play, each by its own ways from
+## atlas data, and stay invisible to the map, panel, planner and jumps until
+## then; region places stay off the minimap until a ping or a close pass.
+func test_finds():
+	var F = g.finds
+	var R = g.routes
+	var P = g.planner
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var hid: Array = R.all().filter(func(r): return bool(r.get("hidden", false)))
+	ok(hid.size() == 10 and hid.all(func(r): return not F.ways(r).is_empty()), "every hidden route has a way to be found")
+	# for every system, open the map fully and check no unknown route leaks
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 2, "test")
+	var leak := []
+	var GM = preload("res://src/galaxy/galaxy_map.gd")
+	var gm = GM.new(g)
+	var wg = g.ui.w_galaxy if g.get("ui") != null and g.ui.get("w_galaxy") != null else null
+	for r in F.unknown():
+		if str(r.id) == "farwatch-vharr_gate":
+			continue
+		var a := int(r.ia)
+		var b := int(r.ib)
+		if gm.passage_known(r):
+			leak.append("map " + str(r.id))
+		if R.neighbours(a).has(b) or R.usable(r):
+			leak.append("jumps " + str(r.id))
+		for m in P.ORDER:
+			var pth: Array = P.path(a, b, m)
+			for i in range(pth.size() - 1):
+				if R.between(int(pth[i]), int(pth[i + 1])) == r:
+					leak.append("planner %s %s" % [m, str(r.id)])
+		if wg != null:
+			var other := str(g.db.systems[b].name)
+			if wg.hazards_text(a).contains("passage to " + other) or wg.hazards_text(a).contains("route to " + other):
+				leak.append("panel " + str(r.id))
+	gm.free()
+	ok(leak.is_empty(), "no unknown route leaks through map, jumps, planner or panel %s" % str(leak))
+	ok(F.unknown().size() == 10, "with no jump drive, no hidden route is known yet")
+	# a chart listing names the region, never the ends
+	var cr: int = k.call("crossroads")
+	var sale: Array = F.charts_at(cr)
+	ok(sale.size() == 1 and str(sale[0].id) == "aurora-crossroads", "Crossroads sells one chart")
+	var title: String = F.chart_title(sale[0])
+	ok(not title.contains("Aurora") and not title.contains("Crossroads") and title.contains("Veil"), "listed by its region only: " + title)
+	# scan: a ping past Glacier's belt finds the passage to Haven; inside it does not
+	var gw: int = g.universe.station_planet(k.call("glacier"))
+	var rg: Dictionary = g.rocks.ring(gw)
+	F.on_ping(gw, rg.c)
+	ok(not R.known(R.of("glacier-haven")), "a ping inside the belt finds nothing")
+	F.on_ping(gw, rg.c + Vector2(float(rg.out) + 300.0, 0.0))
+	ok(R.known(R.of("glacier-haven")) and str(g.intel.rec("passage", "glacier-haven").src) == "scanner ping", "a ping past the belt finds the Haven passage")
+	# salvage: two survey logs at Foundry
+	var fw: int = g.universe.station_planet(k.call("foundry"))
+	F.on_salvage(fw)
+	ok(not R.known(R.of("foundry-haven")), "one log is not enough")
+	F.on_salvage(fw)
+	ok(R.known(R.of("foundry-haven")), "the second log gives the Bank passage away")
+	# contract: a mining contract finished at Ironwake
+	g.bus.emit_event("contract", {"id": "plot:1", "kind": "haul", "state": "done", "wi": g.universe.station_planet(k.call("ironwake"))})
+	ok(not R.known(R.of("ironwake-aurora")), "the wrong kind of contract finds nothing")
+	g.bus.emit_event("contract", {"id": "plot:1", "kind": "plot", "state": "done", "wi": g.universe.station_planet(k.call("ironwake"))})
+	ok(R.known(R.of("ironwake-aurora")), "a mining contract at Ironwake finds the Crucible passage")
+	# signal: a relic scanned at Broodfall
+	F.on_signal("probe", g.universe.station_planet(k.call("broodfall")))
+	ok(not R.known(R.of("broodfall-eidolon")), "a lost probe tells you nothing")
+	F.on_signal("relic", g.universe.station_planet(k.call("broodfall")))
+	ok(R.known(R.of("broodfall-eidolon")), "a relic beacon at Broodfall points to Eidolon")
+	# trust and standing
+	g.smuggling.st().trust["crowe"] = 3
+	F.check_standing()
+	ok(R.known(R.of("outlaw_port-farwatch")), "Vesna Crowe's trust shows the long jump to Farwatch")
+	var cor: Dictionary = R.of("keth-highbank")
+	ok(not R.known(cor), "the corridor stays hidden")
+	g.factions.change("concord", 90.0, "test")
+	F.check_standing()
+	ok(R.known(cor) and F.cleared() and R.catch_lock(cor) == "", "Trusted Concord rank reveals the corridor and clears you through it")
+	# buy: at Crossroads station, the chart costs credits and reveals the passage
+	g.S.current = g.universe.station_planet(cr)
+	g.S.player = g.fuel.pump().p
+	g.S.credits = 100.0
+	ok(F.buy("aurora-crossroads") == "Not enough credits" and not R.known(R.of("aurora-crossroads")), "no chart without the credits")
+	g.S.credits = 5000.0
+	ok(F.buy("aurora-crossroads") == "" and is_equal_approx(float(g.S.credits), 2000.0) and R.known(R.of("aurora-crossroads")), "bought: on the map, credits spent")
+	ok(F.charts_at(cr).is_empty(), "and it is off the shelf")
+	# places: region kinds hide until found
+	var aw: int = g.universe.station_planet(k.call("abandoned_works"))
+	var hide: Array = g.discoveries.open(aw).filter(func(p): return F.hidden_kind(str(p.kind)))
+	ok(not hide.is_empty(), "the Graveyard has hidden places")
+	var p0: Dictionary = hide[0]
+	ok(not g.discoveries.shown(aw).has(p0), "hidden from the minimap and world view")
+	ok(g.discoveries.shown(aw).all(func(p): return not F.hidden_kind(str(p.kind))), "ordinary points still show")
+	var stub = g.S.worlds[aw].get("stub", null)
+	g.S.worlds[aw].erase("stub")
+	g.discoveries.step(aw, p0.p + Vector2(F.SIGHT_R + 50.0, 0.0))
+	ok(not g.discoveries.shown(aw).has(p0), "out of sight it stays hidden")
+	g.discoveries.step(aw, p0.p + Vector2(F.SIGHT_R - 50.0, 0.0))
+	ok(g.discoveries.shown(aw).has(p0) and g.intel.knows("place", F.place_key(aw, int(p0.id))), "a close pass finds it, as a place record")
+	if stub != null:
+		g.S.worlds[aw].stub = stub
+	if hide.size() > 1:
+		var p1: Dictionary = hide[1]
+		F.reveal_places(aw, p1.p, 10.0, "scanner ping")
+		ok(g.discoveries.shown(aw).has(p1) and str(g.intel.rec("place", F.place_key(aw, int(p1.id))).src) == "scanner ping", "a ping in range finds one too")
 
 func test_intel():
 	var I = g.intel

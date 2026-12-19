@@ -367,6 +367,8 @@ func _stripped(h: Dictionary):
 		return
 	hs.box = true
 	hs.t = float(g.S.play_time)
+	if g.get("finds") != null:
+		g.finds.on_salvage(int(g.S.current))     # 7.2: survey logs give passages away
 	var s := st()
 	var cr = g.get("crafting")
 	if cr != null:
