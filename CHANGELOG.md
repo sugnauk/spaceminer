@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.129.0 (2026-12-19)
+
+- Cargo contracts now come from real shortages: each run carries a good this station makes to a station that is running short of it, and the board says why it is needed.
+- A contract's load comes out of the station's real stock and fills the buyer's store when you deliver; lose it and it is gone from the economy.
+- Runs to a buyer that is badly short pay more, and a run whose buyer has filled up is taken off the board.
+- Ore orders name the works that most need ore and pay its rate.
+- Station shortage and glut news now names the good a station is really short of or full of.
+
 ## v0.128.0 (2026-12-19)
 
 - Ore prices now differ by region: foundry and refinery systems like Cinder pay about 20% more for ore (more when their ore supply runs short), mining systems like Ironwake pay about 15% less.
