@@ -116,6 +116,13 @@ func signals(wi: int) -> Array:
 	var rg: Dictionary = g.rocks.ring(wi)
 	var out: Array = []
 	var kinds: Array = ["relic", "field", "colony", "probe", "anomaly", "derelict", "field", "anomaly", "derelict", "probe"]
+	# regions (galaxy redesign 3.3) add signals and lean the mix their way
+	var reg: Dictionary = g.regions.content_of_planet(wi) if g.get("regions") != null else {}
+	n += int(reg.get("extra", 0))
+	for rk in reg.get("signals", []):
+		kinds.append(str(rk))
+		kinds.append(str(rk))
+	var mult := float(reg.get("sig_mult", 1.0))
 	for i in range(n):
 		var k: String = kinds[r.randi() % kinds.size()]
 		var p: Vector2
@@ -126,7 +133,10 @@ func signals(wi: int) -> Array:
 		var nm := str(SIGNALS[k].name)
 		if k == "anomaly":
 			nm = str(ANOMALIES[r.randi() % ANOMALIES.size()])
-		out.append({"id": "%d:%d" % [wi, i], "kind": k, "p": p.round(), "wi": wi, "name": nm})
+		var sg := {"id": "%d:%d" % [wi, i], "kind": k, "p": p.round(), "wi": wi, "name": nm}
+		if mult != 1.0:
+			sg["mult"] = mult
+		out.append(sg)
 	cache[wi] = out
 	return out
 
@@ -298,7 +308,7 @@ func resolve(s: Dictionary):
 	var id := str(s.id)
 	st().done[id] = true
 	var d: Dictionary = SIGNALS[s.kind]
-	st().data = float(st().data) + float(d.value) * g.pay.found_mult()
+	st().data = float(st().data) + float(d.value) * float(s.get("mult", 1.0)) * g.pay.found_mult()
 	var msg := "%s scanned" % str(s.get("name", d.name))
 	match str(s.kind):
 		"relic":

@@ -1,6 +1,9 @@
 extends RefCounted
 ## Discoveries: seeded points of interest spread round each system's ring and
 ## the open space beyond it, so the larger flight area has things to find.
+## Regions (galaxy redesign 3.3, regions.gd CONTENT) mix in their own kinds:
+## Graveyard war wrecks, Crucible deposits, Veil hideouts, Gulf and Maelstrom
+## rifts. Region kinds never appear outside their region.
 ## Positions come from the planet's seed (nothing to save); only the ids of
 ## the ones already found are stored, in w["pois_found"].
 
@@ -14,7 +17,16 @@ const KINDS := {
 	"derelict": {"name": "Derelict hulk", "col": "#9fd3ff"},
 	"cache": {"name": "Signal cache", "col": "#ffd27a"},
 	"vein": {"name": "Rich vein", "col": "#c79bff"},
+	# region-only kinds (regions.gd CONTENT)
+	"warwreck": {"name": "War wreck", "col": "#ff9a6a"},
+	"deposit": {"name": "Rich deposit", "col": "#e0a2ff"},
+	"hideout": {"name": "Smuggler hideout", "col": "#7affc8"},
+	"rift": {"name": "Void rift", "col": "#a8b8ff"},
 }
+const REGION_ONLY := ["warwreck", "deposit", "hideout", "rift"]
+const REGION_FORCED := 2       # the first POIs of a region planet are always its own kinds
+const REGION_SHARE := 0.5      # chance each later one is too
+const RIFT_DATA := 1400.0      # scanner data a void rift logs
 
 func _init(game):
 	g = game
@@ -30,6 +42,7 @@ func pois(wi: int) -> Array:
 	var out := float(rg.out)
 	var lim: float = out + g.ship.BORDER_MARGIN
 	var list: Array = []
+	var reg: Dictionary = region_pois(wi)
 	for k in range(COUNT):
 		# spread evenly round the planet with jitter, skipping the station's arc
 		var span := TAU - NEAR_STATION * 2.0
@@ -43,9 +56,27 @@ func pois(wi: int) -> Array:
 			r = rng.randf_range(float(rg["in"]) + 40.0, out - 40.0)
 		var roll := rng.randf()
 		var kind := "derelict" if roll < 0.4 else ("cache" if roll < 0.75 else "vein")
+		if not reg.is_empty() and (k < REGION_FORCED or rng.randf() < REGION_SHARE):
+			kind = _weighted(reg, rng)
 		list.append({"id": k, "kind": kind, "p": (c + Vector2.from_angle(ang) * r).round(), "outer": outer})
 	cache[wi] = list
 	return list
+
+## The region's point-of-interest weights at a world ({} outside regions).
+func region_pois(wi: int) -> Dictionary:
+	var R = g.get("regions")
+	return R.content_of_planet(wi).get("pois", {}) if R != null else {}
+
+static func _weighted(w: Dictionary, rng: RandomNumberGenerator) -> String:
+	var total := 0
+	for k in w:
+		total += int(w[k])
+	var roll := rng.randi_range(1, maxi(1, total))
+	for k in w:
+		roll -= int(w[k])
+		if roll <= 0:
+			return str(k)
+	return str(w.keys()[0])
 
 func found(wi: int) -> Array:
 	var w: Dictionary = g.S.worlds[wi]
@@ -103,6 +134,39 @@ func claim(wi: int, p: Dictionary):
 				g.rocks.add_rock(w, q, size, t, -1, roundi(size / 2.0 + 8), wi, rng, true)
 			g.rocks.rebuild(wi)
 			msg = "Rich vein charted: five %s rocks" % g.db.res(t).name
+		"warwreck":
+			var v := roundf(salvage_value(wi) * 2.5)
+			g.S.credits = float(g.S.credits) + v
+			g.S.fuel = minf(g.fuel.cap(), float(g.S.fuel) + g.fuel.cap() * 0.25)
+			msg = "War wreck picked over: +%d cr of ordnance and parts" % int(v)
+			if rng.randf() < 0.3 and g.get("salvage") != null:
+				var bp: String = g.salvage.grant_bp()
+				if bp != "":
+					msg += ", and a blueprint"
+		"deposit":
+			# a seam of the planet's two rarest ores, bigger than a vein
+			var t := rarest(pl.resources)
+			var t2 := second_rarest(pl.resources, t)
+			for i in range(9):
+				var q: Vector2 = p.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 200.0)
+				var size := rng.randf_range(34.0, 56.0)
+				var ty := t if i % 3 != 2 else t2
+				g.rocks.add_rock(w, q, size, ty, -1, roundi(size / 2.0 + 10), wi, rng, true)
+			g.rocks.rebuild(wi)
+			msg = "Rich deposit charted: nine big %s rocks" % g.db.res(t).name
+		"hideout":
+			# a smuggler's stash the sensor fog hid from customs
+			var v := roundf(salvage_value(wi) * 1.5)
+			g.S.credits = float(g.S.credits) + v
+			var t := rarest(pl.resources)
+			g.rocks.burst(w, p.p, t, 12 + int(g.db.rank(wi)) * 2, 60.0)
+			msg = "Smuggler hideout raided: +%d cr and a stash of %s" % [int(v), g.db.res(t).name]
+		"rift":
+			var ex = g.get("explore")
+			var d: float = RIFT_DATA * (g.pay.found_mult() if g.get("pay") != null else 1.0)
+			if ex != null:
+				ex.st().data = float(ex.st().data) + d
+			msg = "Void rift charted: %d of scanner data logged" % int(d)
 	g.S.stats["discoveries"] = int(g.S.stats.get("discoveries", 0)) + 1
 	g.notify(msg, Color(KINDS[p.kind].col))
 	if not g.smoke:
@@ -114,6 +178,13 @@ func rarest(list: Array) -> int:
 		if g.db.rarity(int(t)) > g.db.rarity(best):
 			best = int(t)
 	return best
+
+func second_rarest(list: Array, not_t: int) -> int:
+	var best := -1
+	for t in list:
+		if int(t) != not_t and (best < 0 or g.db.rarity(int(t)) > g.db.rarity(best)):
+			best = int(t)
+	return best if best >= 0 else not_t
 
 ## World view: a pulsing beacon on each open point of interest in view.
 func draw(d, wi: int):
