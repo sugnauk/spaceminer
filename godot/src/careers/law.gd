@@ -7,8 +7,9 @@ extends RefCounted
 ##  * Crimes arrive on the event bus (bus.crime) from combat, scans, mining
 ##    and cargo; this module decides if anyone saw it and what it costs.
 ##  * Witnesses: police ships close by always report. Otherwise a comms relay
-##    at the planet reports everything; without one, core space reports most
-##    crimes and frontier space about half. The Outer Rim has no law.
+##    at the planet reports everything; without one, the local police
+##    coverage is the chance (task 6.2, authority.gd coverage_at(): Clan and
+##    Swarm patrols watch their own law too). Where nobody patrols, nobody sees.
 ##  * Minor offences are fines, paid automatically when you next dock in that
 ##    system. A fine left unpaid for 30 minutes turns into wanted level 1.
 ##  * Wanted 1: police scan you and fine you. Wanted 2+: police attack on
@@ -166,7 +167,10 @@ func bounty_on_you() -> float:
 ## Would anyone report a crime at planet wi, position p?
 func witnessed(wi: int, p: Vector2) -> bool:
 	var si: int = g.db.system_of(wi)
-	if not g.universe.lawful(si):
+	# task 6.2: whoever's law runs here sees by its coverage (Clan and Swarm
+	# patrols included); nobody watches where nobody patrols
+	var cov: float = g.authority.coverage_at(wi, p)
+	if cov <= 0.0:
 		return false
 	for o in g.S.worlds[wi].get("warships", []):
 		if o.get("police", false) and o.p.distance_to(p) < 1400.0:
@@ -174,8 +178,7 @@ func witnessed(wi: int, p: Vector2) -> bool:
 	for s in g.universe.sites(wi):
 		if str(s.kind) == "relay" and not relay_down(str(s.id)):
 			return true
-	var chance := 0.85 if g.universe.security(si) == "core" else 0.5
-	return rng.randf() < chance
+	return rng.randf() < clampf(cov / 100.0, 0.0, 0.95)
 
 func relay_down(id: String) -> bool:
 	var ss: Dictionary = g.universe.site_state(id)
@@ -747,6 +750,7 @@ func step(dt: float, docked: bool):
 			hack_t = 0.0
 			set_wanted(si, lvl - 1)
 			g.universe.site_state(str(site.id)).down_until = float(g.S.play_time) + 300.0
+			g.authority.refresh()
 			g.notify("Records hacked at %s: wanted level %d. The relay is down for 5 minutes" % [str(site.name), wanted(si)], Color("#ffd27a"))
 			report("trespass", wi, g.S.player, {"witnessed": false})
 	else:

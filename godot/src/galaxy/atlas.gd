@@ -88,7 +88,7 @@ static func build(db) -> Dictionary:
 			"pos": to_galaxy(float(r.x), float(r.y), aspect), "atlas": Vector2(float(r.x), float(r.y)), "arm": -1,
 			"lanes": adj[i].duplicate(), "archetype": arch[i], "home": bool(r.home), "start": bool(r.start),
 			"faction": str(r.faction), "protected": protect[i], "capital": bool(r.capital) or bool(r.start),
-			"territory": str(r.territory), "region": str(r.region), "security": str(r.security),
+			"territory": str(r.territory), "region": str(r.region), 
 			"tier": int(hops[i]) if int(hops[i]) < 1000 else far + 2, "rank": float(r.rank),
 			"value": value[i], "betweenness": bc[i], "atlas_seed": int(r.seed),
 			"identity": r.get("identity", {}), "showcase": r.get("showcase", {}),

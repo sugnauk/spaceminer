@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -158,7 +158,7 @@ func test_atlas():
 	# every field the game reads is filled in from data
 	var missing: Array = []
 	for sy in db.systems:
-		for k in ["pos", "lanes", "archetype", "faction", "protected", "capital", "tier", "rank", "value", "betweenness", "territory", "security"]:
+		for k in ["pos", "lanes", "archetype", "faction", "protected", "capital", "tier", "rank", "value", "betweenness", "territory"]:
 			if not sy.has(k):
 				missing.append("%s.%s" % [sy.key, k])
 	ok(missing.is_empty(), "no system falls back to a default %s" % str(missing))
@@ -949,6 +949,105 @@ func test_authority():
 	au._on_enter({"wi": int(g.db.systems[clan].first), "how": "jump"})
 	ok(au.last_key == "clans", "arriving under a new authority is noticed")
 	au.last_key = ""
+
+## Task 6.2: security comes from local numbers (coverage, crime, customs),
+## not from data or distance; the label is derived from them.
+func test_security():
+	var au = g.authority
+	var gx = g.galaxy
+	var uv = g.universe
+	au.refresh()
+	# the label each system read before 6.2 (atlas data), kept as the
+	# balance key; Abandoned Works drops to Lawless as GALAXY_BALANCE.md asks
+	var before := {"kepler": "frontier", "ember": "frontier", "glacier": "core", "aurora": "frontier", "eidolon": "outer",
+		"concord_prime": "core", "free_port": "core", "highbank": "core", "clan_hold": "outer", "anvil": "outer",
+		"cinder": "outer", "ironwake": "outer", "foundry": "outer", "vharr_hive": "outer", "keth": "outer", "silith": "outer",
+		"broodfall": "outer", "vharr_gate": "outer", "haven": "frontier", "crossroads": "frontier", "outlaw_port": "outer",
+		"narrows": "frontier", "abandoned_works": "outer", "pale_reach": "outer", "farwatch": "outer"}
+	for si in range(gx.count()):
+		var sy: Dictionary = gx.sys(si)
+		var n: Dictionary = au.numbers(si)
+		ok(not sy.has("security"), "%s carries no security in its data" % sy.name)
+		ok(float(n.coverage) >= 0.0 and float(n.coverage) <= 100.0 and float(n.crime) >= 0.0 and float(n.crime) <= 100.0 and float(n.customs) >= 0.0 and float(n.customs) <= 100.0, "%s numbers are on 0..100" % sy.name)
+		ok(str(n.level) == au.level_of(float(n.coverage), float(n.crime)), "%s label is derived from its numbers" % sy.name)
+		ok(uv.security(si) == str(before.get(str(sy.key), "?")), "%s keeps its balance key (%s, numbers say %s)" % [sy.name, before.get(str(sy.key), "?"), uv.security(si)])
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	ok(au.level(k.call("concord_prime")) == "secured" and au.level(k.call("kepler")) == "patrolled", "Concord Prime is Secured, Kepler Reach Patrolled")
+	ok(au.level(k.call("outlaw_port")) == "lawless" and au.level(k.call("eidolon")) == "lawless" and au.level(k.call("abandoned_works")) == "lawless", "Gallows Rock, the Eidolon Rift and Abandoned Works are Lawless")
+	var clan: int = k.call("clan_hold")
+	var gate: int = k.call("vharr_gate")
+	ok(au.coverage(clan) >= au.PATROLLED_COV and uv.security(clan) == "outer", "Clan Hold is patrolled by the Clans but still outer space to a traveller")
+	ok(au.coverage(gate) >= au.SECURED_COV and uv.security(gate) == "outer", "the Swarm watches Vharr Gate closely, and it is no safer for that")
+	ok(au.customs(gate) > au.customs(k.call("concord_prime")) and au.customs(k.call("concord_prime")) > au.customs(clan), "customs: Swarm strictest, Concord next, Clans barely look")
+	ok(uv.security_name(k.call("concord_prime")) == "Secured", "the readout is the label")
+	# a relay knocked out lowers coverage, and at Crossroads the label with it
+	var cr: int = k.call("crossroads")
+	var relays: Array = []
+	for wi in gx.planets_of(cr):
+		for st in uv.sites(wi):
+			if str(st.kind) == "relay":
+				relays.append(st)
+	ok(not relays.is_empty(), "Crossroads has a comms relay")
+	var cov0: float = au.coverage(cr)
+	var lvl0: String = au.level(cr)
+	if not relays.is_empty():
+		uv.site_state(str(relays[0].id)).down_until = float(g.S.play_time) + 300.0
+		au.refresh()
+		ok(au.coverage(cr) < cov0, "a relay down lowers coverage (%d to %d)" % [int(cov0), int(au.coverage(cr))])
+		ok(lvl0 == "patrolled" and au.level(cr) == "frontier", "Crossroads drops from Patrolled to Frontier with its relay down")
+		uv.site_state(str(relays[0].id)).down_until = -1.0
+		au.refresh()
+		ok(au.level(cr) == lvl0, "and is Patrolled again when the relay is back")
+	# the faction sim: a garrison adds coverage, enemies next door take it away
+	var prime: int = k.call("concord_prime")
+	var gs: Dictionary = gx.state()
+	var held := float(gs.strength.get(str(prime), 0.0))
+	var c_full: float = au.coverage(prime)
+	gs.strength[str(prime)] = 0.0
+	au.refresh()
+	var c_none: float = au.base_numbers(prime).base
+	gs.strength[str(prime)] = held
+	au.refresh()
+	ok(float(au.base_numbers(prime).base) > c_none, "Concord Prime's garrison adds coverage")
+	var hb: int = k.call("highbank")
+	var b0: float = au.base_numbers(hb).base
+	var nb: int = int(gx.sys(hb).lanes[0])
+	var o_was = gs.owner.get(str(nb), null)
+	var s_was = gs.strength.get(str(nb), null)
+	gs.owner[str(nb)] = "vharr"
+	gs.strength[str(nb)] = 400.0
+	au.refresh()
+	ok(float(au.base_numbers(hb).base) < b0 and float(au.base_numbers(hb).crime) > float(au.static_numbers(hb).crime), "a Vharr fleet next door thins Highbank's patrols and raises crime")
+	if o_was == null: gs.owner.erase(str(nb))
+	else: gs.owner[str(nb)] = o_was
+	if s_was == null: gs.strength.erase(str(nb))
+	else: gs.strength[str(nb)] = s_was
+	au.refresh()
+	ok(is_equal_approx(au.coverage(prime), c_full), "numbers come back when the sim does")
+	# inside a system: full on the patrol lanes, thin off them
+	var nar: int = k.call("narrows")
+	var nwi: int = uv.station_planet(nar)
+	var sp: Array = g.exchange.spots(nwi)
+	var at_st: float = au.coverage_at(nwi, Vector2(sp[0]) if not sp.is_empty() else Vector2(g.rocks.ring(nwi).c))
+	var rg: Dictionary = g.rocks.ring(nwi)
+	var far := 100.0
+	for i in range(24):
+		far = minf(far, au.coverage_at(nwi, Vector2(rg.c) + Vector2.from_angle(TAU * i / 24.0) * float(rg.r)))
+	ok(at_st >= 55.0 and far <= 35.0, "the Narrows: about 60 on its lanes, 25 off them (%d, %d)" % [int(at_st), int(far)])
+	# Clan law now has eyes in Clan space
+	var cwi: int = uv.station_planet(clan)
+	var csp: Array = g.exchange.spots(cwi)
+	var seen := 0
+	for i in range(40):
+		if g.law.witnessed(cwi, Vector2(csp[0]) if not csp.is_empty() else Vector2(g.rocks.ring(cwi).c)):
+			seen += 1
+	ok(seen > 10, "crimes by a Clan station are seen by Clan patrols (%d of 40)" % seen)
+	var gwi: int = uv.station_planet(k.call("outlaw_port"))
+	ok(not g.law.witnessed(gwi, Vector2(g.rocks.ring(gwi).c)), "nobody at all watches Gallows Rock")
+	# routes: the safest profile reads the numbers
+	var pl = g.planner
+	ok(pl.sec_risk(prime) < pl.sec_risk(k.call("kepler")) and pl.sec_risk(k.call("kepler")) < pl.sec_risk(k.call("outlaw_port")), "route risk follows security: Concord Prime, Kepler Reach, Gallows Rock")
+	ok(pl.sec_watch(gate) > pl.sec_watch(k.call("outlaw_port")), "the least-monitored route counts Swarm patrols as watchers")
 
 func test_identity():
 	var gx = g.galaxy

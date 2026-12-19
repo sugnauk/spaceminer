@@ -11,7 +11,7 @@ import json, os, sys
 from content_codex import ACHIEVEMENTS_V27, CODEX, CODEX_CATS, validate as validate_codex
 from content_atlas import ATLAS, validate_atlas
 from content_identity import AUTHORITIES as IDENTITY_AUTHORITIES
-from content_law import table as law_table, validate_law
+from content_law import table as law_table, validate_law, POSTS as SEC_POSTS
 
 R = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
 
@@ -839,6 +839,7 @@ def main():
     out["MOONS"] = MOONS  # v0.29 planet landings: moons (LAND)
     out["ATLAS"] = ATLAS  # galaxy redesign 1.1: the fixed 25-system map (content_atlas.py)
     out["AUTHORITIES"] = law_table()  # galaxy redesign 6.1: laws per authority (content_law.py)
+    out["SEC_POSTS"] = {k: dict(v) for k, v in SEC_POSTS.items()}  # 6.2: police posts per system
     path = os.path.join(os.path.dirname(__file__), "..", "godot", "content.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)

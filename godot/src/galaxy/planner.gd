@@ -34,9 +34,10 @@ const PROFILES := {
 }
 ## Factions you can route around (galaxy state owner keys).
 const AVOID := ["concord", "rust", "vharr"]
-## Danger of entering a system by its security label (safest).
+## Danger of entering a system by its security label (safest): the fallback
+## where there are no security numbers; sec_risk() reads them (task 6.2).
 const SEC_RISK := {"core": 0.1, "frontier": 0.5, "outer": 1.5}
-## How watched a system is by its security label (least monitored).
+## How watched a system is by its security label (least monitored); sec_watch().
 const SEC_WATCH := {"core": 2.0, "frontier": 0.6, "outer": 0.2}
 const HIGHWAY_WATCH := 1.0    # customs and toll booths on every highway
 const CONTESTED_RISK := 2.0   # a battle you know of in the system
@@ -79,6 +80,24 @@ func profile_col(m: String) -> Color:
 func _sec(si: int) -> String:
 	return str(g.universe.security(si)) if g.get("universe") != null else "frontier"
 
+## Danger of entering a system from its security numbers: low where patrols
+## that protect you cover it, higher with its crime. About 0.1 in a Concord
+## capital, 0.4 in the start region, 1.2 to 1.5 in lawless space.
+func sec_risk(si: int) -> float:
+	if g.get("authority") == null:
+		return float(SEC_RISK.get(_sec(si), 0.5))
+	var n: Dictionary = g.authority.numbers(si)
+	var prot: float = float(n.coverage) if bool(n.protects) else 0.0
+	return 0.1 + 1.4 * clampf(1.0 - prot / 80.0, 0.0, 1.0) * (0.5 + float(n.crime) / 200.0)
+
+## How watched a system is: whoever patrols it, friendly to you or not.
+## 0.2 under Frontier coverage, 2.0 from Secured coverage up.
+func sec_watch(si: int) -> float:
+	if g.get("authority") == null:
+		return float(SEC_WATCH.get(_sec(si), 0.6))
+	var c := clampf((float(g.authority.coverage(si)) - 15.0) / 55.0, 0.0, 1.0)
+	return 0.2 + 1.8 * c * c
+
 func _faction(si: int) -> String:
 	var s: Dictionary = g.galaxy.state()
 	return str(s.owner.get(str(si), g.db.systems[si].get("faction", "")))
@@ -90,7 +109,7 @@ func _region_mods(si: int) -> Dictionary:
 
 ## Danger of crossing route r into system b (safest profile).
 func risk_of(r: Dictionary, b: int) -> float:
-	var v := float(SEC_RISK.get(_sec(b), 0.5))
+	var v := sec_risk(b)
 	v += float(_region_mods(b).get("hazard", 0.0)) * 2.0
 	if g.galaxy.state().contested.has(str(b)):
 		v += CONTESTED_RISK
@@ -99,7 +118,7 @@ func risk_of(r: Dictionary, b: int) -> float:
 
 ## How watched crossing route r into system b is (least monitored profile).
 func watch_of(r: Dictionary, b: int) -> float:
-	var v := float(SEC_WATCH.get(_sec(b), 0.6)) * float(_region_mods(b).get("detect", 1.0))
+	var v := sec_watch(b) * float(_region_mods(b).get("detect", 1.0))
 	if g.routes.cls(r) == "highway":
 		v += HIGHWAY_WATCH
 	if bool(r.get("hidden", false)):
@@ -224,8 +243,8 @@ func _totals(res: Dictionary):
 		res.legs += 1
 		if res.drive.has(i):
 			res.fuel += g.universe.DRIVE_JUMP * g.routes.drive_fuel(a, b) * g.rfx.jump_fuel(a, b)
-			res.risk += float(SEC_RISK.get(_sec(b), 0.5))
-			res.watch += float(SEC_WATCH.get(_sec(b), 0.6)) * 0.5
+			res.risk += sec_risk(b)
+			res.watch += sec_watch(b) * 0.5
 			continue
 		var r: Dictionary = g.routes.between(a, b)
 		res.fuel += fuel_of(r, a, b)

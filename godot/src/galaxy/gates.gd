@@ -50,7 +50,7 @@ const TERR_COLS := {"concord": Color("#7fd3ff"), "vharr": Color("#c77dff"), "rus
 const BORDER_TEXT := {
 	"vharr": "Vharr customs scan every ship. They trade only at Vharr Gate.",
 	"concord": "Concord law: customs scans, patrols and highway tolls.",
-	"rust": "Clan space: no customs, no police. Watch for raiders.",
+	"rust": "Clan space: Clan patrols keep Clan law, not you. Little customs; watch for raiders.",
 	"contested": "Contested space: law depends on who holds the lanes.",
 	"independent": "Independent space: light customs, your own risk.",
 	"uncharted": "No law and no help out here.",

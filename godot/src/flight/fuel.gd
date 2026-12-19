@@ -220,8 +220,14 @@ func price(si: int) -> float:
 		return float(PRICE_AT[k])
 	return float(PRICE_SEC.get(g.universe.security(si), 1.2))
 
+## Whether a system sells drive fuel at all (never asks security: orbital
+## sites read this while security is worked out from them).
 func sells(si: int) -> bool:
-	return price(si) > 0.0
+	if si < 0 or si >= g.db.systems.size():
+		return true
+	if DRY_REGIONS.has(str(g.db.systems[si].get("region", ""))):
+		return false
+	return float(PRICE_AT.get(_key(si), 1.0)) > 0.0
 
 func is_depot(si: int) -> bool:
 	return DEPOTS.has(_key(si))
