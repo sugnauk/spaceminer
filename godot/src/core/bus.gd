@@ -27,6 +27,10 @@ signal lightspeed(info: Dictionary)
 signal contract(info: Dictionary)
 ## A hidden jump passage became known: {id} (galaxy/routes.gd).
 signal route_discovered(info: Dictionary)
+## A jump gate fired: {route, from, to (systems), toll} (galaxy/gates.gd).
+signal gate_jump(info: Dictionary)
+## A gate jump crossed into another territory: {from, to (territory keys), si}.
+signal border_crossed(info: Dictionary)
 
 var log_enabled := false
 var history: Array = []          # recent events (tests and debugging)

@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -292,6 +292,118 @@ func test_fog_jumps():
 	var r: Array = gal.route(0, n)
 	ok(r.size() == 2 and r[0] == 0 and r[1] == n, "route along a lane")
 	ok(gal.route(0, target).is_empty() or g.progress.system_open(target), "route() with only_open crosses charted systems only")
+
+# ------------------------------------------------------ jump gates (task 4.2)
+
+func _gate_steps(secs: float):
+	var n := int(secs / 0.1)
+	for _i in range(n):
+		g.S.play_time = float(g.S.play_time) + 0.1
+		g.gates.step(0.1)
+
+func test_gates():
+	var G = g.gates
+	var R = g.routes
+	var u = g.universe
+	var k := func(key): return g.db.system_by_key(key)
+	# every highway and lane end has a gate, out by its station planet's border
+	var n := 0
+	var want := 0
+	for r in R.all():
+		if G.gated(r):
+			want += 2
+	var inside := true
+	var apart := true
+	for si in range(g.db.systems.size()):
+		var gs: Array = G.of_system(si)
+		n += gs.size()
+		var wi: int = u.station_planet(si)
+		var rg: Dictionary = g.rocks.ring(wi)
+		for i in range(gs.size()):
+			var gt: Dictionary = gs[i]
+			if Vector2(gt.p).distance_to(rg.c) > float(rg.out) + 2800.0 or int(gt.wi) != wi:
+				inside = false
+			for j in range(i + 1, gs.size()):
+				if Vector2(gt.p).distance_to(gs[j].p) < 600.0:
+					apart = false
+	ok(n == want and n > 0, "a gate at each end of every highway and lane (%d)" % n)
+	ok(inside and apart, "gates sit inside the flight border, apart from each other")
+	ok(G.toward(k.call("farwatch"), k.call("pale_reach")).is_empty() and G.toward(k.call("ember"), k.call("outlaw_port")).is_empty(), "local routes and hidden passages have no gate")
+	# the map's jump on a gated route plots a course to the gate
+	var fp: int = k.call("free_port")
+	var ch: int = k.call("clan_hold")
+	u.st().drive = u.DRIVE_TANK
+	g.S.credits = 10000.0
+	g.S.current = g.db.capital_planet(fp)
+	g.S.player = Vector2.ZERO
+	var clan: int = g.db.capital_planet(ch)
+	g.explore.chart(ch)
+	var gt: Dictionary = G.first_gate(ch)
+	ok(not gt.is_empty() and int(gt.to) == ch and int(gt.wi) == int(g.S.current), "Free Port's Clan Hold Gate is the departure gate")
+	ok(u.go(clan) and int(g.S.current) != clan and g.waypoint != null and Vector2(g.waypoint).distance_to(gt.p) < 1.0, "Jump here sets a course to the gate instead of jumping")
+	# leaving the ring cancels with nothing paid
+	g.S.player = Vector2(gt.p)
+	var cr := float(g.S.credits)
+	ok(G.start(gt) and G.busy(), "flying into the ring starts the gate sequence")
+	g.S.player = Vector2(gt.p) + Vector2(2000, 0)
+	_gate_steps(0.2)
+	ok(not G.busy() and float(g.S.credits) == cr and int(g.S.current) != clan, "leaving the gate cancels, no toll taken")
+	# the full gate jump: queue, customs, spool, tunnel; the gate ignores the lightspeed recharge
+	u.st().ls_ready = float(g.S.play_time) + 100.0
+	g.S.player = Vector2(gt.p)
+	var fuel0: float = u.drive()
+	var cost: float = G.fuel_cost(gt)
+	var tl: float = G.toll(gt)
+	var jumps := []
+	var jcb := func(i): jumps.append(i)
+	g.bus.gate_jump.connect(jcb)
+	_gate_steps(0.2)
+	ok(G.busy(), "the plotted trip starts on its own in the ring, recharge or not")
+	_gate_steps(30.0)
+	ok(int(g.S.current) == clan, "the gate jumps you to Clan Hold")
+	g.bus.gate_jump.disconnect(jcb)
+	ok(jumps.size() == 1 and is_equal_approx(float(jumps[0].toll), tl) and tl > 0.0, "one gate jump, the highway toll charged once (%s CR)" % str(tl))
+	ok(is_equal_approx(u.drive(), fuel0 - cost), "the jump burns the highway's drive fuel")
+	var back: Dictionary = G.toward(ch, fp)
+	ok(Vector2(g.S.player).distance_to(back.p) < G.EXIT + 5.0, "you come out of the matching gate at Clan Hold")
+	# scan rules
+	ok(G.customs_chance(G.toward(k.call("vharr_gate"), k.call("narrows"))) == 1.0, "Vharr customs scan every ship at their gates")
+	ok(G.customs_chance(G.toward(ch, k.call("anvil"))) == 0.0, "Clan lanes have no customs")
+	ok(G.customs_chance(G.toward(k.call("outlaw_port"), k.call("haven"))) == 0.0, "Gallows Rock runs no customs")
+	ok(G.customs_chance(G.toward(fp, ch)) > G.customs_chance(G.toward(fp, k.call("ember"))), "Concord highways scan more than lanes")
+	# contraband through lawless Clan space is kept
+	g.contraband.add("starsalt", 5)
+	var held: int = g.contraband.count("hold")
+	G.start(G.toward(ch, k.call("anvil")))
+	g.S.player = Vector2(G.toward(ch, k.call("anvil")).p)
+	_gate_steps(30.0)
+	ok(int(g.S.current) == g.db.capital_planet(k.call("anvil")) and g.contraband.count("hold") == held and held > 0, "no customs on a Clan lane: the goods stay")
+	# crossing into Vharr space is a border: their customs find it
+	var nar: int = k.call("narrows")
+	var vg: int = k.call("vharr_gate")
+	g.S.current = g.db.capital_planet(nar)
+	var crossed := []
+	var cb := func(i): crossed.append(i)
+	g.bus.border_crossed.connect(cb)
+	var vgt: Dictionary = G.toward(nar, vg)
+	g.S.player = Vector2(vgt.p)
+	ok(G.start(vgt), "the Narrows has a gate to Vharr Gate")
+	_gate_steps(30.0)
+	ok(int(g.S.current) == g.db.capital_planet(vg), "through the Vharr Gate highway")
+	ok(crossed.size() == 1 and str(crossed[0].to) == "vharr", "entering Vharr space is a border crossing")
+	g.bus.border_crossed.disconnect(cb)
+	ok(g.contraband.count("hold") == 0, "Vharr customs confiscate open contraband")
+	# a trip of several systems hands you on to the next gate
+	g.S.current = g.db.capital_planet(fp)
+	var anvil: int = g.db.capital_planet(k.call("anvil"))
+	var path: Array = g.galaxy.route(fp, k.call("anvil"), false)
+	ok(path.size() == 3, "Anvil is two jumps from Free Port (%s)" % str(path))
+	var g1: Dictionary = G.first_gate(k.call("anvil"))
+	g.S.player = Vector2(g1.p)
+	u.go(anvil)
+	_gate_steps(30.0)
+	var g2: Dictionary = G.first_gate(k.call("anvil"))
+	ok(int(g.S.current) == g.db.capital_planet(int(path[1])) and not g2.is_empty() and g.waypoint != null and Vector2(g.waypoint).distance_to(g2.p) < 1.0, "after the first gate a waypoint leads to the next one")
 
 # ------------------------------------------------- route records (task 4.1)
 

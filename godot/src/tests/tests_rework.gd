@@ -889,7 +889,16 @@ func test_explore():
 	u.st().drive = u.DRIVE_TANK
 	ok(ex.chart_lock(wi) == "" and u.travel_lock(wi) == "", "a mapped neighbour can be jumped to with no permit")
 	u.st().drive = u.DRIVE_TANK
-	ok(u.go(wi) and int(g.S.current) == wi and g.progress.system_open(gen), "jumping in charts the system and opens it")
+	# lanes leave from jump gates (gates.gd): Jump here heads for the gate, the gate jumps
+	ok(u.go(wi), "Jump here sets off for the jump gate")
+	var gt: Dictionary = g.gates.first_gate(gen)
+	if not gt.is_empty():
+		g.S.player = Vector2(gt.p)
+		for _i in range(400):
+			g.gates.step(0.1)
+			if int(g.S.current) == wi:
+				break
+	ok(int(g.S.current) == wi and g.progress.system_open(gen), "jumping in charts the system and opens it")
 	ok(ex.data_value() >= ex.CHART_VALUE, "charting logs exploration data")
 	# signals at a wild planet
 	var sig_wi := -1

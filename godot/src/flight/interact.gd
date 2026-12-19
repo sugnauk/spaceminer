@@ -12,6 +12,7 @@ extends RefCounted
 ##            (exchange_dock.port_here(): keyed off ports(), not offsets)
 ##   recover  beside your parked capital ship: land aboard (flagship.gd)
 ##   board    alongside a disabled cargo ship (boarding.gd)
+##   gate     in a jump gate's ring: start the gate sequence (gates.gd)
 ##   land     over a planet's or moon's landing zone (landing.gd): lands at
 ##            the default site (landing.default_site())
 ##   haul     loose cargo in drone range: send the loader drones (haul.gd)
@@ -61,6 +62,8 @@ func _find() -> Dictionary:
 		o = _recover()
 	if o.is_empty():
 		o = _board()
+	if o.is_empty():
+		o = g.gates.interact() if g.get("gates") != null else {}
 	if o.is_empty():
 		o = _land()
 	if o.is_empty():

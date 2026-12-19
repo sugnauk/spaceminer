@@ -101,6 +101,9 @@ func targets() -> Array:
 	var hub: String = g.base.hub_kind(wi) if g.get("base") != null else "station"
 	if hub != "none":
 		out.append({"key": "home", "name": "Your base" if hub == "hub" else "Station", "p": Vector2.ZERO, "gap": 450.0, "kind": "home"})
+	if g.get("gates") != null:
+		for gt in g.gates.here_list():
+			out.append({"key": "gate_" + str(gt.id), "name": str(gt.name), "p": gt.p, "gap": 600.0, "kind": "gate"})
 	var n := 0
 	for f in fields(wi):
 		n += 1

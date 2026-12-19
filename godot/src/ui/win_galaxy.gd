@@ -165,6 +165,9 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
 			ui.close()
 			g.galaxy.jump(si), jlock != "", jlock, 8))
+		var gnote: String = g.gates.note(si)
+		if gnote != "":
+			side.add_child(ui.wrap_lbl("Jump gate: " + gnote, 8, ui.C_DIM, 280))
 	if si != here and g.galaxy.drive_jump(si):
 		side.add_child(ui.wrap_lbl("Jump drive: straight there, no route (%d drive fuel, spools %d s)." % [
 			int(ceil(g.universe.DRIVE_JUMP * g.routes.drive_fuel(here, si) * g.rfx.jump_fuel(here, si))), int(g.routes.spool_time())], 8, ui.C_ACC, 280))

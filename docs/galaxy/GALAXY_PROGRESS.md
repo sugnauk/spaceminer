@@ -39,7 +39,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 3.3 Region content (PR #247)
 - [x] 3.4 Hull and gear counters (PR #246)
 - [x] 4.1 Route records and status
-- [ ] 4.2 Jump gates as places
+- [x] 4.2 Jump gates as places
 - [x] 4.3 Jump drive and natural passages
 - [x] 4.4 Route planner
 - [x] 4.5 Fuel economy
@@ -126,6 +126,21 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   pings `ping` passages (Ember to Gallows Rock, Glacier to Haven); a tier 2
   drive plots Farwatch to Vharr Gate. The Keth to Highbank corridor waits for
   clearance in 6.1. Other finds (charts, contracts, standing) are 7.2.
+- 4.2 notes: `galaxy/gates.gd` (`g.gates`) puts a gate at each end of every
+  highway and lane (`gates.GATED`) in the station planet's space, on the
+  bearing of the far system (24 slots, clear of orbital sites). A cross-system
+  `universe.go` whose first leg is gated becomes a trip (`gates.begin_trip`):
+  waypoint to the gate, or a lightspeed hop to its approach first. In the ring
+  the sequence runs queue (NPC freighters, runtime), customs (`gates.CUSTOMS`
+  by territory: Vharr 1.0, Clan and Gallows Rock 0; finds go through
+  `contraband.resolve_scan`), spool, then `fire()` pays the toll and burns
+  fuel once. Gate jumps skip the lightspeed recharge. Arrival (`game.travel`
+  calls `gates.arrived`) puts you at the far gate, raises `border_crossed`
+  and an arrival scan on a territory change, and sets a waypoint to the next
+  gate of a long trip. 6.1 should feed real customs rules into `CUSTOMS`, 6.5
+  adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
+  `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
+  pylons and a drawn ring); a dedicated gate model is art work for later.
 - 2.3 to 2.5 notes: map input lives in `galaxy_map.gd` (section
   "controls"); rebindable map actions are the "Galaxy map" category in
   `controls.gd` (context `map`). The plotted route is `galaxy.gd plan()`
