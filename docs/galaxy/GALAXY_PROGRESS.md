@@ -47,7 +47,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 5.1 Identity data model
 - [x] 5.2 Concord batch
 - [x] 5.3 Rustbanner batch
-- [ ] 5.4 Vharr batch
+- [x] 5.4 Vharr batch
 - [ ] 5.5 Independent and contested batch
 - [ ] 5.6 Uncharted batch
 - [ ] 5.7 Station regional identity
@@ -175,6 +175,15 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   `vx_lm_*` models (bastion, forge, solarfarm, rockhold, logihub); dedicated
   Banner Wall, Burning Fields and Slipways models are art work for later.
   Codex `sys_` entries for all five. No new Clan maker: the six MAKERS stay.
+- 5.4 notes: Vharr SHOWCASE entries for Vharr Hive, Keth, Silith, Broodfall
+  and Vharr Gate (worlds; stations Crown Spire and Customs Maw; cities
+  Thousandvoice, Kethmaw, Prismhollow, Warmcomb, Gatecomb; makers Umbra,
+  WarTech, Helix, Corvane, Atlas, each framed as the one outsider maker the
+  Swarm tolerates there) and the hive bed (`amb_sys_hive`, all five;
+  `tools/audio.py --system-beds amb_sys_hive` records one bed). Landmarks
+  reuse megadish, forge, icetower, greenhouse and bastion; grown Swarm
+  landmark models and a Swarm ship maker (Vharr Gate tech hulls) are for
+  later and need Angus. Codex `sys_` entries for all five.
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip

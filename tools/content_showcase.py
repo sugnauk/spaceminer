@@ -6,7 +6,9 @@ ATLAS system as `showcase` (systems without one get {}). The game reads it
 through galaxy.gd showcase(si). Batch 5.2 is the Concord: Concord Prime,
 Central Free Port, Highbank, and a retheme of the four starting systems.
 Batch 5.3 is the Rustbanner Clans: Clan Hold, Anvil, Cinder, Ironwake and
-Foundry.
+Foundry. Batch 5.4 is the Vharr Swarm: Vharr Hive, Keth, Silith, Broodfall
+and Vharr Gate (no Swarm ship maker yet: each city hosts the one outsider
+maker the Swarm tolerates there).
 
   planets    generated systems only: [name, planet type] for each planet in
              order (the count must match the atlas), the capital first. The
@@ -138,6 +140,53 @@ SHOWCASE = {
             _haul("Fire-control cores", "Fire-control cores for the war council's newest warship at Clan Hold. It sails when the cores arrive, so don't be late.", "cores", "clan_hold", 1.35, "rush"),
             _merc("escort", "Shakedown cruise", "A fresh-welded Clan warship is flying its shakedown cruise, and raiders want to test it first. Fly wing.", 1.4),
             _merc("bounty", "Slipway saboteur", "Someone cut the welds on a hull in the Slipways and ran. The shipwrights have put a price on them.", 1.45),
+        ]),
+    # ---- 5.4 the Vharr Swarm ---------------------------------------------
+    "vharr_hive": dict(
+        planets=[["Crownmother", "anomalous"], ["Chorus", "toxic"], ["Hollowsong", "crystalline"], ["Thrum", "gas"]],
+        station="Crown Spire",
+        city=["Thousandvoice", "Umbra", "The Swarm's crown city: resin towers that hum on every band, tunnels lit from inside the walls and one sealed Umbra Works pavilion, the only outsiders the Swarm mind lets land."],
+        landmark=["vx_lm_megadish", 3.0],
+        contracts=[
+            _haul("Crown hive cores", "Grown cores from the Crown Hive for the brood engineers at Keth. The Swarm pays outsiders in cores when its own ships are busy.", "cores", "keth", 1.4),
+            _haul("Out of the Hive", "A sealed brood-tissue load, slipped out past the Swarm's own scans to buyers at Gallows Rock. If the mind notices, run.", "meds", "outlaw_port", 1.3, "hidden"),
+            _merc("bounty", "Hive raider", "A human crew raided a brood tender in the Crown Hive's shadow. The Swarm marks them, and it pays any outsider who brings them down.", 1.6),
+        ]),
+    "keth": dict(
+        planets=[["Resinhold", "volcanic"], ["Carapace", "metallic"], ["Mandible", "desert"], ["Seep", "gas"]],
+        city=["Kethmaw", "WarTech", "A brood city built round the Resin Forges: warm resin streets, grown hull plate cooling on racks and a WarTech buying office that tests Swarm armour against its guns."],
+        landmark=["vx_lm_forge", 3.0],
+        contracts=[
+            _haul("Resin plate run", "Fresh resin plate from the forges for the Swarm's customs fleet at Vharr Gate. The broods want it before the next border scan.", "plating", "vharr_gate", 1.3, "rush"),
+            _haul("Graveyard coolant", "Forge coolant across the lane to the scavengers in the Abandoned Works. The Swarm trades with the Graveyard when nobody human is watching.", "coolant", "abandoned_works", 1.3, "ambush"),
+            _merc("escort", "Resin barge", "A brood barge heavy with plate is crossing to the Hive. Graveyard scavengers wait for it on the lane; fly with it.", 1.4),
+        ]),
+    "silith": dict(
+        planets=[["Glasswake", "crystalline"], ["Lattice", "anomalous"], ["Shardveil", "frozen"]],
+        city=["Prismhollow", "Helix", "A city grown from crystal circuitry among the Glass Gardens: singing towers, relic vaults and a Helix research lab that pays well for every grown chip it can study."],
+        landmark=["vx_lm_icetower", 2.8],
+        contracts=[
+            _haul("Glass Garden circuits", "Grown crystal cores for the Helix lab at Prism Reach, through the Narrows and Concord space. Fragile, and worth more than your ship.", "cores", "aurora", 1.45, "fragile"),
+            _merc("bounty", "Garden poachers", "A crew is cutting crystal out of the Glass Gardens and selling it in the Narrows. The brood wants them stopped.", 1.5),
+        ]),
+    "broodfall": dict(
+        planets=[["Nestmoon", "ocean"], ["Cradle", "temperate"], ["Tidecaul", "toxic"]],
+        city=["Warmcomb", "Corvane", "Nursery terraces wrapped in resin, warm against the Maelstrom. Corvane keeps a quiet showroom here: its hulls carry brood-grown linings that nobody in the Concord asks about."],
+        landmark=["vx_lm_greenhouse", 3.0],
+        contracts=[
+            _haul("Brood rations", "Brood food for the Swarm's border crews at Vharr Gate. The broods feed their own before anyone else.", "food", "vharr_gate", 1.25),
+            _merc("escort", "Nursery tender", "A nursery tender is towing brood pods away from the Maelstrom's edge. Shear throws rocks across its path; keep them and the raiders off it.", 1.45),
+            _merc("bounty", "Maelstrom hunter", "Relic hunters coming through the Maelstrom passage shot up a nursery moon. The brood wants their leader.", 1.55),
+        ]),
+    "vharr_gate": dict(
+        planets=[["Maw", "metallic"], ["Tollshell", "gas"]],
+        station="Customs Maw",
+        city=["Gatecomb", "Atlas", "The only Swarm city outsiders may walk: scan arches at every street, bonded warehouses, a market in grown tech and Atlas Haulage's depot of freighters licensed for the border."],
+        landmark=["vx_lm_bastion", 3.0],
+        contracts=[
+            _haul("Swarm tech for the Free Port", "Bonded Swarm cores for the Central Free Port's tech traders. Customs seals every crate; break a seal and the deal is off.", "cores", "free_port", 1.35, "fragile"),
+            _haul("Brood silk", "Swarm-spun textiles for the merchants at Crossroads. Raiders in the Narrows know what silk fetches.", "textiles", "crossroads", 1.3, "ambush"),
+            _merc("escort", "Border convoy", "A licensed freighter convoy is leaving the Maw for the Narrows highway. Raiders hit convoys at the border; fly wing.", 1.4),
         ]),
 }
 
