@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.108.0 (2026-12-19)
+
+- Every star system now has its own identity: who governs it, what it lives on, its population, a landmark and what it exports and imports.
+- Station markets sell each system's exports and buy its imports, so trade routes follow the galaxy's economy.
+- Each system's traffic mix differs: Concord Prime's lanes are thick with patrols, Gallows Rock's with unregistered ships, and freighters carry their system's exports.
+- The galaxy map's system panel shows government, economy, population, landmark and trade once you have surveyed or visited a system.
+
 ## v0.107.0 (2026-12-19)
 
 - Lightspeed trips between planets now take their time on the way: the drive spools for 6 seconds in flight, then the tunnel lasts longer the more orbits you cross (about 30 seconds to a neighbouring planet, up to a minute to the far side).
