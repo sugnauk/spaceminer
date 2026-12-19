@@ -327,8 +327,20 @@ func drive_cost(to_wi: int) -> float:
 	var there: int = g.db.system_of(to_wi)
 	if here == there:
 		return DRIVE_LIGHTSPEED
-	var hops: int = g.galaxy.hops(here, there)
-	return DRIVE_JUMP * float(maxi(1, hops))
+	# each route on the way burns its own share (routes.gd: highways less,
+	# passages more)
+	var path: Array = g.galaxy.route(here, there, false)
+	if path.size() < 2:
+		return DRIVE_JUMP
+	return DRIVE_JUMP * float(g.routes.path_cost(path).fuel)
+
+## Tolls (CR) on the routes of a jump to a planet's system (0 inside a system).
+func toll_cost(to_wi: int) -> float:
+	var here: int = g.db.system_of(int(g.S.current))
+	var there: int = g.db.system_of(to_wi)
+	if here == there:
+		return 0.0
+	return float(g.routes.path_cost(g.galaxy.route(here, there, false)).toll)
 
 ## Seconds until the lightspeed drive has recharged (0 = ready).
 func cooldown() -> float:
@@ -358,6 +370,9 @@ func travel_lock(to_wi: int) -> String:
 			return lock
 	if drive() + 0.001 < drive_cost(to_wi):
 		return "Not enough drive fuel (%d needed)" % int(ceil(drive_cost(to_wi)))
+	var tl := toll_cost(to_wi)
+	if tl > 0.0 and float(g.S.credits) + 0.001 < tl:
+		return "Can't pay the highway toll (%s CR)" % g.fmt(tl)
 	return ""
 
 ## Travel to a planet the way the player does: lightspeed inside the system,
@@ -370,8 +385,12 @@ func go(to_wi: int) -> bool:
 	# an uncharted system next to one you know: jumping in charts it
 	if not g.progress.planet_open(to_wi) and g.get("explore") != null:
 		g.explore.chart(g.db.system_of(to_wi))
+	var tl := toll_cost(to_wi)
 	var started: bool = g.scenes.jump(to_wi) if g.scenes != null else g.travel(to_wi)
 	if started:
+		if tl > 0.0:
+			g.S.credits = float(g.S.credits) - tl
+			g.notify("Highway toll paid: %s CR" % g.fmt(tl), Color("#9fe8ff"))
 		burn(to_wi)
 		start_cooldown()
 		if g.bus:

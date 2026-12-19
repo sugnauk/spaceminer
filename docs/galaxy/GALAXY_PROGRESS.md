@@ -27,7 +27,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 1.4 Remove generated-galaxy assumptions (PR #237)
 - [x] 1.5 Switch the game to the atlas (PR #237)
 - [x] 2.1 Atlas map drawing (PR #238)
-- [x] 2.2 Organic territory borders
+- [x] 2.2 Organic territory borders (PR #240)
 - [ ] 2.3 Map controls
 - [ ] 2.4 Overlays (political, geography, resources, discoveries first)
 - [ ] 2.5 System information panel
@@ -38,7 +38,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [ ] 3.2 Regions in play
 - [ ] 3.3 Region content
 - [ ] 3.4 Hull and gear counters
-- [ ] 4.1 Route records and status
+- [x] 4.1 Route records and status
 - [ ] 4.2 Jump gates as places
 - [ ] 4.3 Jump drive and natural passages
 - [ ] 4.4 Route planner
@@ -104,3 +104,12 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   6.2 computes it. Hidden passages are in `db.routes` but are not lanes, so
   the Eastern Gulf (Eidolon, Pale Reach, Farwatch) is unreachable in play
   until 4.3 makes passages usable.
+- 4.1 notes: `galaxy/routes.gd` (`g.routes`) holds a record per route
+  (atlas data, or plain lanes in a seeded dev galaxy). Class defaults for fuel
+  and toll are in `routes.gd CLASS`; per-route overrides (`fuel`, `unstable`)
+  are in `tools/content_atlas.py _FX`. `galaxy.route()` walks
+  `routes.neighbours()`, so blockades and closed routes reroute every jump,
+  fuel estimate and map preview. `routes.blockade(id, secs, by)` is the hook
+  for conflict events (9.4). Hidden passages can be discovered
+  (`routes.discover`, stored in the galaxy state's `passages`) but stay
+  unjumpable until 4.3 flips `HIDDEN_JUMPABLE` and adds the jump drive.

@@ -25,6 +25,8 @@ signal scanned(info: Dictionary)
 signal lightspeed(info: Dictionary)
 ## A contract changed state: {id, kind, state ("accepted", "done", "failed")}.
 signal contract(info: Dictionary)
+## A hidden jump passage became known: {id} (galaxy/routes.gd).
+signal route_discovered(info: Dictionary)
 
 var log_enabled := false
 var history: Array = []          # recent events (tests and debugging)

@@ -8739,7 +8739,8 @@
     "charted": false,
     "via": "south_bank",
     "find": "Salvage a Clan survey log in the Bank",
-    "catch": "Slow, hull wear for L hulls"
+    "catch": "Slow, hull wear for L hulls",
+    "fuel": 1.75
    },
    {
     "id": "ironwake-aurora",
@@ -8761,7 +8762,8 @@
     "charted": false,
     "via": "gulf",
     "find": "Smuggler contact (reputation)",
-    "catch": "Long jump: extra drive fuel, no rescue"
+    "catch": "Long jump: extra drive fuel, no rescue",
+    "fuel": 2.0
    },
    {
     "id": "broodfall-eidolon",
@@ -8783,7 +8785,8 @@
     "charted": false,
     "via": "veil",
     "find": "Explorer ping",
-    "catch": "Drive fuel x1.5"
+    "catch": "Drive fuel x1.5",
+    "fuel": 1.5
    },
    {
     "id": "anvil-abandoned_works",
@@ -8794,7 +8797,11 @@
     "charted": false,
     "via": "north_bank",
     "find": "Graveyard salvage data",
-    "catch": "Unstable: open some hours, closed others"
+    "catch": "Unstable: open some hours, closed others",
+    "unstable": [
+     3,
+     2
+    ]
    },
    {
     "id": "keth-highbank",
@@ -8816,7 +8823,8 @@
     "charted": false,
     "via": "gulf",
     "find": "Long-range jump drive only",
-    "catch": "Range-limited, Vharr customs on arrival"
+    "catch": "Range-limited, Vharr customs on arrival",
+    "fuel": 2.0
    },
    {
     "id": "aurora-crossroads",

@@ -127,6 +127,7 @@ const C_HIGHWAY := Color("#3fe3ff")
 const C_LANE := Color(0.86, 0.9, 1.0)
 const C_PASSAGE := Color("#ffd23f")
 const C_CORRIDOR := Color("#ff5a4a")
+const C_BLOCKED := Color("#ff4a6a")    # blockaded or closed route (routes.gd status)
 const C_GATE := Color("#ffc94a")
 const C_GOLD := Color("#ffc457")
 ## Region tints in the nebula (atlas region keys, tools/content_atlas.py).
@@ -652,6 +653,10 @@ func draw_lanes(a: float, ov: String):
 		var p2 := sys_screen(j)
 		if ki < 1 or kj < 1 or not bool(r.charted):
 			dashed(p1, p2, Color(0.6, 0.7, 0.9, 0.3 * a), 1.0, 3.0)
+			continue
+		if g.routes.status(r) != "open":
+			# blockaded, or an unstable route outside its window (routes.gd)
+			dashed(p1, p2, Color(C_BLOCKED, 0.85 * a), 2.0, 5.0)
 			continue
 		if ov == "trade":
 			var k := (float(g.db.systems[i].betweenness) + float(g.db.systems[j].betweenness)) / (2.0 * bmax)
