@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.104.0 (2026-12-19)
+
+- Each galaxy region now has its own finds: war wrecks in the Graveyard, rich ore deposits in the Crucible, smuggler hideouts in the Veil and void rifts in the Eastern Gulf and the Maelstrom.
+- Crucible mining plots grade richer and hold more cindrite; Graveyard hulks give up black boxes more often.
+- Gulf and Maelstrom scanner signals lean to anomalies and pay more data; the Graveyard hides more deep-space derelicts.
+- The galaxy map's system panel now lists what you find in each region.
+
 ## v0.103.0 (2026-12-19)
 
 - Drive fuel now costs different amounts by system: Glacier Drift is cheap, the far outposts charge more, and the Eastern Gulf sells none.
