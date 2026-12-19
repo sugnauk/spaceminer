@@ -10,7 +10,9 @@ Foundry. Batch 5.4 is the Vharr Swarm: Vharr Hive, Keth, Silith, Broodfall
 and Vharr Gate (no Swarm ship maker yet: each city hosts the one outsider
 maker the Swarm tolerates there). Batch 5.5 is independent and contested
 space: Haven, Crossroads, Gallows Rock (the outlaw port), The Narrows and
-Abandoned Works.
+Abandoned Works. Batch 5.6 is uncharted space past the Eastern Gulf:
+Eidolon Rift, Pale Reach and Farwatch, kept small (camps and listening
+posts, not cities of millions) by design.
 
   planets    generated systems only: [name, planet type] for each planet in
              order (the count must match the atlas), the capital first. The
@@ -238,6 +240,36 @@ SHOWCASE = {
             _haul("Company cores", "Data cores pulled from the Dead Works for the auditors at Highbank, who still want to know where the money went. Handle with care.", "cores", "highbank", 1.4, "fragile"),
             _haul("Graveyard plate", "Salvaged hull plate across the Graveyard to the Swarm brood at Keth. Nobody human asks where it goes.", "plating", "keth", 1.35, "ambush"),
             _merc("bounty", "Scavenger king", "A scavenger boss has claimed the Dead Works and shoots anyone who lands. Every other crew in the Graveyard chipped in for the bounty.", 1.5),
+        ]),
+    # ---- 5.6 uncharted space -------------------------------------------
+    "eidolon": dict(
+        station="Rift Watch",
+        city=["Last Light", "Umbra", "The last city before the fold: a relic order's cloisters cut into Terminus, instrument towers that never agree, a Vharr brood camp across the square and an Umbra Works den selling stealth hulls under a violet sky."],
+        landmark=["vx_lm_statue", 2.6],
+        contracts=[
+            _haul("Fold cores", "Data cores read off the Fold for the Senate's relic office at Concord Prime. The readings shift if the cores get knocked, so fly gently.", "cores", "concord_prime", 1.45, "fragile"),
+            _haul("Rift coolant", "Exotic coolant drawn from the Rift for the brood at Broodfall, across the shear. The Swarm pays in standing as much as credits.", "coolant", "broodfall", 1.4),
+            _merc("escort", "Relic survey", "A relic order survey ship is going deeper into the fold, where instruments lie and things answer back. Keep it in sight.", 1.5),
+        ]),
+    "pale_reach": dict(
+        planets=[["Hollowlight", "crystalline"], ["Whitewake", "frozen"], ["Driftbone", "rogue"]],
+        station="Arch Camp",
+        city=["Archfoot", "Helix", "A prefab camp of two thousand souls at the foot of the Pale Arch: relic diggers' huts, a shared mess, one bar and a Helix research hangar that tunes fast scouts for the Gulf."],
+        landmark=["vx_lm_habring", 2.8],
+        contracts=[
+            _haul("Arch water", "Meltwater from Whitewake's ice for the relic order at Eidolon Rift, one long jump across the Gulf. Nobody out here can send a tug.", "water", "eidolon", 1.4, "rush"),
+            _haul("Starlight cores", "Cores that recorded the Arch catching starlight, for the dish crews at Farwatch. Fragile and, to the right buyer, priceless.", "cores", "farwatch", 1.4, "fragile"),
+            _merc("bounty", "Relic thieves", "A crew is cutting pieces off the Pale Arch to sell at Gallows Rock. The camp has no police, so it pays whoever stops them.", 1.5),
+        ]),
+    "farwatch": dict(
+        planets=[["Vigil", "frozen"], ["Murmur", "gas"]],
+        station="Listening Post",
+        city=["Earshot", "Atlas", "A warden town dug into Vigil's ice under the Farwatch Dish: antenna farms, heated tunnels, a mess hall that never closes and an Atlas yard that fits long-range tanks for the Gulf."],
+        landmark=["vx_lm_megadish", 3.0],
+        contracts=[
+            _haul("Dish recordings", "Cores full of what the Farwatch Dish heard in the dark, for the brokers at Gallows Rock. The wardens would rather not know who buys them.", "cores", "outlaw_port", 1.45, "hidden"),
+            _haul("Dish coolant", "Spent dish coolant, still cold, for the miners at Haven. A long run back from the edge of the Gulf.", "coolant", "haven", 1.35),
+            _merc("escort", "Out past the Dish", "A warden crew is flying out to fix a relay buoy past the edge of the map. Something has been hitting the buoys.", 1.5),
         ]),
 }
 
