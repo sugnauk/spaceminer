@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.99.0 (2026-12-19)
+
+- New jump drives (aux slot): jump straight to a system with no route, within range, after a short spool. The long-range drive reaches the Eastern Gulf.
+- Hidden passages you know are now usable, each with its catch: pirate ambushes, hull wear, hull size limits, slow recharge or gravity shear.
+- New Gravity stabiliser, sold in Vharr space, for jumps into the Maelstrom around Eidolon Rift.
+- A fitted jump drive marks systems in its range on the galaxy map and can ping nearby hidden passages.
+
 ## v0.98.0 (2026-12-19)
 
 - Jump routes now have a class: highways burn less drive fuel but charge a small toll, lanes are free, and some routes cost more fuel.
