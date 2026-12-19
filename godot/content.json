@@ -3368,6 +3368,40 @@
     "cost": 7600,
     "sold": "rust",
     "desc": "+30% weapon damage, +50% weapon heat."
+   },
+   {
+    "name": "Jump drive",
+    "jump": 1,
+    "jrange": 0.26,
+    "spool": 8,
+    "energy": 2,
+    "mass": 2,
+    "cost": 9600,
+    "desc": "Jumps straight to a system up to one lane away, no route needed. Spools for 8 s."
+   },
+   {
+    "name": "Long-range jump drive",
+    "jump": 2,
+    "jrange": 0.5,
+    "spool": 14,
+    "energy": 3,
+    "mass": 3,
+    "cost": 33000,
+    "sold": "capital",
+    "mats": {
+     "37": 2,
+     "5": 4
+    },
+    "desc": "Jumps up to two lanes away, far enough to cross the Eastern Gulf. Spools for 14 s."
+   },
+   {
+    "name": "Gravity stabiliser",
+    "stabiliser": 1,
+    "energy": 2,
+    "mass": 2,
+    "cost": 8400,
+    "sold": "vharr",
+    "desc": "Holds the hull steady in gravity shear: needed to jump into or out of the Maelstrom."
    }
   ]
  },
@@ -8728,7 +8762,9 @@
     "charted": false,
     "via": "veil",
     "find": "Buy the chart at Gallows Rock, or ping it from Ember's edge",
-    "catch": "Sensor blackout, pirate ambush chance"
+    "catch": "Sensor blackout, pirate ambush chance",
+    "ambush": 0.35,
+    "ping": true
    },
    {
     "id": "foundry-haven",
@@ -8740,7 +8776,9 @@
     "via": "south_bank",
     "find": "Salvage a Clan survey log in the Bank",
     "catch": "Slow, hull wear for L hulls",
-    "fuel": 1.75
+    "fuel": 1.75,
+    "wear": 0.15,
+    "slow": 1.5
    },
    {
     "id": "ironwake-aurora",
@@ -8751,7 +8789,8 @@
     "charted": false,
     "via": "crucible",
     "find": "Mining survey contract",
-    "catch": "Small and medium hulls only"
+    "catch": "Small and medium hulls only",
+    "max_cls": "M"
    },
    {
     "id": "outlaw_port-farwatch",
@@ -8774,7 +8813,8 @@
     "charted": false,
     "via": "maelstrom",
     "find": "Vharr standing or relic beacon",
-    "catch": "Gravity shear, needs a stabiliser"
+    "catch": "Gravity shear, needs a stabiliser",
+    "stabiliser": true
    },
    {
     "id": "glacier-haven",
@@ -8786,7 +8826,8 @@
     "via": "veil",
     "find": "Explorer ping",
     "catch": "Drive fuel x1.5",
-    "fuel": 1.5
+    "fuel": 1.5,
+    "ping": true
    },
    {
     "id": "anvil-abandoned_works",
@@ -8824,7 +8865,8 @@
     "via": "gulf",
     "find": "Long-range jump drive only",
     "catch": "Range-limited, Vharr customs on arrival",
-    "fuel": 2.0
+    "fuel": 2.0,
+    "drive": 2
    },
    {
     "id": "aurora-crossroads",
@@ -8835,7 +8877,8 @@
     "charted": false,
     "via": "veil",
     "find": "Buy from an information broker",
-    "catch": "Patrol-free, so piracy is high"
+    "catch": "Patrol-free, so piracy is high",
+    "ambush": 0.35
    }
   ],
   "regions": [

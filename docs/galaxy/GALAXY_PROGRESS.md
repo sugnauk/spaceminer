@@ -40,7 +40,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [ ] 3.4 Hull and gear counters
 - [x] 4.1 Route records and status
 - [ ] 4.2 Jump gates as places
-- [ ] 4.3 Jump drive and natural passages
+- [x] 4.3 Jump drive and natural passages
 - [ ] 4.4 Route planner
 - [ ] 4.5 Fuel economy
 - [ ] 4.6 Travel time pass
@@ -113,6 +113,19 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   for conflict events (9.4). Hidden passages can be discovered
   (`routes.discover`, stored in the galaxy state's `passages`) but stay
   unjumpable until 4.3 flips `HIDDEN_JUMPABLE` and adds the jump drive.
+- 4.3 notes: known passages are jumpable, with catches from `_FX` keys
+  (`ambush`, `wear`, `slow`, `max_cls`, `stabiliser`, `drive`, `ping`) checked
+  in `routes.catch_lock()` and rolled on crossing in `routes.cross()` (called
+  by `universe.go`). Jump drives are aux items (`jump` tier, `jrange` in
+  galaxy units, `spool` s): Jump drive 0.26, Long-range 0.5 (reaches Farwatch
+  from Vharr Gate, Outlaw Port or Crossroads), plus a Gravity stabiliser
+  (sold in Vharr space) for any jump touching the Maelstrom. With no known
+  route, `galaxy.drive_jump()` lets the drive jump straight to a system in
+  range (fuel `DRIVE_JUMP x 1.5 x dist/0.2`, at least one lane), after a
+  spool (`universe.spool`). The drive marks systems in range on the map and
+  pings `ping` passages (Ember to Gallows Rock, Glacier to Haven); a tier 2
+  drive plots Farwatch to Vharr Gate. The Keth to Highbank corridor waits for
+  clearance in 6.1. Other finds (charts, contracts, standing) are 7.2.
 - 3.1 notes: `galaxy/regions.gd` (`g.regions`) answers "what environment
   is here": `of_system(si)`, `of_planet(wi)`, `here()` and `at_atlas(p)`
   (a 40x25 grid built from the ATLAS.regions blobs). Shapes and system

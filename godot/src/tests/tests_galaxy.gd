@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_regions, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_benchmark]
 
 func run_all():
@@ -344,7 +344,7 @@ func test_routes():
 	var pas: Dictionary = R.of("glacier-haven")
 	ok(not R.known(pas) and not R.neighbours(k.call("glacier")).has(k.call("haven")), "a hidden passage starts unknown")
 	ok(R.discover("glacier-haven") and R.known(pas) and not R.discover("glacier-haven"), "discovering a passage records it once")
-	ok(not R.usable(pas) and "drive" in R.lock(pas), "a known passage still needs the jump drive (task 4.3)")
+	ok(R.usable(pas) and R.neighbours(k.call("glacier")).has(k.call("haven")), "a known passage can be jumped (task 4.3)")
 	ok(not R.discover("kepler-ember"), "established routes are not discovered")
 	# unstable routes open and close on their cycle
 	var un: Dictionary = R.of("anvil-abandoned_works")
@@ -356,6 +356,115 @@ func test_routes():
 	# blockades are saved with the galaxy
 	R.blockade("aurora-glacier", 300.0, "vharr")
 	ok(g.S.galaxy.route_block.has("aurora-glacier"), "blockades live in the saved galaxy state")
+
+func aux_of(key: String) -> int:
+	for i in range(g.db.data.EQUIPMENT.aux.size()):
+		if g.db.data.EQUIPMENT.aux[i].has(key):
+			return i
+	return 0
+
+func hull_of(c: String) -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).get("cls", "")) == c:
+			return i
+	return -1
+
+## Task 4.3: the jump drive (range, spool, fuel) and passage catches.
+func test_jump_drive():
+	var R = g.routes
+	var gal = g.galaxy
+	var u = g.universe
+	var k := func(key): return g.db.system_by_key(key)
+	var lr := -1
+	var sd := -1
+	for i in range(g.db.data.EQUIPMENT.aux.size()):
+		var e: Dictionary = g.db.data.EQUIPMENT.aux[i]
+		if int(e.get("jump", 0)) == 1: sd = i
+		if int(e.get("jump", 0)) == 2: lr = i
+	ok(sd > 0 and lr > 0 and aux_of("stabiliser") > 0, "jump drives and the stabiliser are aux equipment")
+	u.st().drive = u.DRIVE_TANK
+	g.S.credits = 100000.0
+	var far: int = k.call("farwatch")
+	var vg: int = k.call("vharr_gate")
+	# no drive: the Eastern Gulf is cut off
+	g.S.current = g.db.capital_planet(vg)
+	g.S.equipment.aux = 0
+	ok(gal.jump_lock(far) != "" and not R.known(R.of("farwatch-vharr_gate")), "without a drive the Gulf can't be reached: " + gal.jump_lock(far))
+	# a standard drive is range limited
+	g.S.equipment.aux = sd
+	ok(R.drive_tier() == 1 and "range" in R.drive_lock(vg, far), "the jump drive can't reach Farwatch: " + R.drive_lock(vg, far))
+	ok(gal.jump_lock(far) != "", "so the Gulf is still out of reach")
+	# the long-range drive plots the Farwatch passage and reaches the Gulf
+	g.S.equipment.aux = lr
+	var fv: Dictionary = R.of("farwatch-vharr_gate")
+	ok(R.known(fv) and R.usable(fv) and gal.jump_lock(far) == "", "a long-range drive reaches the Eastern Gulf")
+	ok(is_equal_approx(u.drive_cost(g.db.capital_planet(far)), u.DRIVE_JUMP * 2.0), "the Farwatch passage burns double fuel")
+	g.S.equipment.aux = sd
+	ok(not R.usable(fv) and "long-range" in R.catch_lock(fv), "the Farwatch passage needs the long-range drive")
+	# a found passage needs knowledge
+	g.S.equipment.aux = 0
+	var op: int = k.call("outlaw_port")
+	g.S.current = g.db.capital_planet(op)
+	var of_: Dictionary = R.of("outlaw_port-farwatch")
+	ok(not R.usable(of_) and gal.jump_lock(far) != "", "the smugglers' passage is unusable until known")
+	R.discover("outlaw_port-farwatch")
+	ok(R.usable(of_) and gal.jump_lock(far) == "", "once found, it reaches the Gulf with no drive")
+	# Maelstrom gravity shear needs a stabiliser
+	R.discover("broodfall-eidolon")
+	var bf: int = k.call("broodfall")
+	var ei: int = k.call("eidolon")
+	g.S.current = g.db.capital_planet(bf)
+	ok("stabiliser" in gal.jump_lock(ei), "the Maelstrom needs a stabiliser: " + gal.jump_lock(ei))
+	g.S.equipment.aux = sd
+	ok("stabiliser" in R.drive_lock(bf, ei), "a drive jump into the Maelstrom needs it too")
+	g.S.equipment.aux = aux_of("stabiliser")
+	ok(gal.jump_lock(ei) == "", "with a stabiliser the passage to Eidolon opens")
+	# hull limits
+	R.discover("ironwake-aurora")
+	var iw: Dictionary = R.of("ironwake-aurora")
+	var big := hull_of("L")
+	var hid := int(g.S.hull_id)
+	if big >= 0:
+		g.S.hull_id = big
+		ok("Too big" in R.lock(iw), "L hulls don't fit the Crucible passage")
+	g.S.hull_id = hull_of("S")
+	ok(R.usable(iw), "small hulls do")
+	ok("clearance" in R.catch_lock(R.of("keth-highbank")), "the military corridor waits for clearance (6.1)")
+	# a drive jumps round a blockade, after its spool
+	g.S.equipment.aux = sd
+	var kp: int = k.call("kepler")
+	var em: int = k.call("ember")
+	g.S.current = g.db.capital_planet(kp)
+	for r in R.touching(em):
+		R.blockade(str(r.id), 600.0)
+	ok(gal.route(kp, em, false).is_empty() and gal.drive_jump(em) and gal.jump_lock(em) == "", "the drive jumps straight to a cut-off system")
+	var to: int = g.db.capital_planet(em)
+	var cost: float = u.drive_cost(to)
+	ok(is_equal_approx(cost, u.DRIVE_JUMP * R.drive_fuel(kp, em)) and cost >= u.DRIVE_JUMP * 1.5, "an off-lane jump costs passage fuel (%.1f)" % cost)
+	u.st().ls_ready = 0.0
+	ok(u.go(to) and int(g.S.current) != to and u.spool_left() > 0.0, "the drive spools before it jumps")
+	# just the spool (a full step would also let the station pump refill the tank)
+	u._step_spool(R.spool_time() + 0.5)
+	ok(int(g.S.current) == to and is_equal_approx(u.drive(), u.DRIVE_TANK - cost), "after the spool it jumps and burns the fuel (%.1f left)" % u.drive())
+	for r in R.touching(em):
+		R.lift(str(r.id))
+	# ping passages and catches on crossing
+	g.S.current = g.db.capital_planet(em)
+	ok(R.known(R.of("ember-outlaw_port")) and R.drive_sweep(em).is_empty(), "arriving at Ember, the drive pings the Veil passage once")
+	g.S.hull_id = big if big >= 0 else hid
+	var hp: float = g.combat.flag_max()
+	g.S.flag_hp = hp
+	var said: String = R.cross([R.of("foundry-haven")], g.db.capital_planet(k.call("haven")))
+	ok((big < 0 or g.combat.flag_hp() < hp) and "slow" in said, "the Dust Bank passage wears big hulls and slows the drive: " + said)
+	g.S.hull_id = hid
+	g.S.play_time = 100000.0
+	g.travel_events.ev = {}
+	g.travel_events.st().last = -99999.0
+	g.travel_events.st().since = 99
+	R.cross([R.of("aurora-crossroads")], g.db.capital_planet(k.call("crossroads")), 0.0)
+	ok(str(g.travel_events.ev.get("kind", "")) == "ambush", "pirates can wait at the end of a lawless passage")
+	g.travel_events.ev = {}
+	g.S.equipment.aux = 0
 
 # --------------------------------------------------------- archetype effects
 
