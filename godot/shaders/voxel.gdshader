@@ -51,6 +51,14 @@ uniform vec4 light_col[12];                     // rgb, a intensity
 uniform int strata_lo = 999;
 uniform int strata_hi = -1;
 uniform float strata_lip = 1.5;
+// v0.94 cyberpunk capitals: terrace walls (terrain side faces) drawn as
+// building fronts: storeys of lit windows, ledges, pipes, panels in muted
+// colours and the odd neon sign. tex_origin: this chunk's first texel.
+uniform int facade = 0;
+uniform int tiers = 0;                          // v0.94 market canyon: fronts by level
+uniform float tier_base = 8.0;                  // texels under level 0
+uniform float tier_h = 48.0;                    // texels per level
+uniform ivec2 tex_origin = ivec2(0);
 uniform bool clip_on = false;
 uniform vec4 hit_clip = vec4(0.0);
 // Top-face bevels: grid_k is the faint edge every voxel gets (the crisp
@@ -135,7 +143,7 @@ void fragment() {
 		vec2 tdel = inv;
 		float t = 0.0;
 		int axis = -1;
-		for (int i = 0; i < 160; i++) {
+		for (int i = 0; i < 320; i++) {   // v0.94: deep city canyons need long rays (the loop stops at len)
 			float zin = zmax - t / k;           // ray height entering this cell
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);
@@ -203,6 +211,70 @@ void fragment() {
 		// the top few voxels of a column; 244, a loose crystal shard, is
 		// crystal all the way down)
 		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
+	} else if (side && facade == 1 && hz < h - 1.0) {
+		float dz = h - hz;
+		float gx = float(c.x + tex_origin.x + c.y + tex_origin.y);
+		float seg = floor(gx / 52.0);
+		float hs = hash(vec2(seg, 3.0));
+		int walls[7] = int[](117, 45, 43, 44, 66, 68, 118);
+		mat = walls[int(hs * 6.99)];
+		float w = mod(dz, 22.0);
+		float wx = mod(gx, 13.0);
+		int tl = tiers == 1 ? int(floor((h - tier_base) / tier_h + 0.5)) : -1;
+		if (dz < 2.5) mat = 6;
+		else if (tl >= 5) {
+			// skyline: glass curtain wall, thin steel mullions, cool lit panes
+			int gl[3] = int[](10, 44, 90);
+			mat = gl[int(hs * 2.99)];
+			if (mod(gx, 9.0) < 1.0 || mod(dz, 11.0) < 1.0) mat = 7;
+			else if (hash(vec2(floor(gx / 9.0), floor(dz / 11.0))) < 0.3) mat = hash(vec2(floor(gx / 9.0), 4.0)) > 0.5 ? 41 : 52;
+		} else if (tl == 4) {
+			// gear row: corrugated steel, hazard band at the foot, amber slots
+			mat = mod(gx, 3.0) < 1.0 ? 8 : (hs > 0.5 ? 7 : 107);
+			if (dz > h - tier_base - 1.0) mat = 7;
+			if (w > 8.0 && w < 12.0 && wx > 1.0 && wx < 11.0 && hash(vec2(floor(gx / 13.0), floor(dz / 22.0))) < 0.55) mat = 46;
+			if (mod(dz, 22.0) > 18.0 && dz > tier_h - 8.0) mat = mod(floor((gx + dz) / 3.0), 2.0) < 1.0 ? 19 : 20;
+		} else if (tl == 3) {
+			// tech strip: black panels, violet light seams, screens
+			mat = hs > 0.5 ? 94 : 96;
+			if (mod(gx, 26.0) < 1.0 || w < 1.0) mat = 97;
+			else if (w > 5.0 && w < 16.0 && wx > 2.0 && wx < 11.0) {
+				float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
+				mat = lit < 0.3 ? 63 : (lit < 0.45 ? 97 : 95);
+			}
+		} else if (tl == 2) {
+			// neon plaza: dark navy towers, magenta and cyan sign boxes
+			mat = hs > 0.5 ? 90 : 91;
+			if (w < 1.0) mat = 58;
+			else if (w > 5.0 && w < 15.0 && wx > 2.0 && wx < 11.0) {
+				float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
+				mat = lit < 0.12 ? 97 : (lit < 0.24 ? 53 : (lit < 0.34 ? 58 : (lit < 0.7 ? 10 : 9)));
+			}
+		} else if (tl == 1) {
+			// night market: grimy shopfronts, shutters and red neon
+			int sf[4] = int[](69, 68, 79, 56);
+			mat = sf[int(hs * 3.99)];
+			if (w < 1.5) mat = 6;
+			else if (w > 4.0 && w < 16.0 && wx > 1.0 && wx < 12.0) {
+				float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
+				mat = lit < 0.35 ? (mod(dz, 2.0) < 1.0 ? 8 : 7) : (lit < 0.6 ? 11 : (lit < 0.75 ? 57 : 46));
+			}
+		} else if (tl == 0) {
+			// riverside: wet teal-black steel, rust runs, glowing vents
+			mat = hs > 0.5 ? 43 : 79;
+			if (hash(vec2(floor(gx / 2.0), 7.0)) > 0.85 && dz > 4.0) mat = 105;
+			if (w > 7.0 && w < 13.0 && wx > 3.0 && wx < 9.0 && hash(vec2(floor(gx / 13.0), floor(dz / 22.0))) < 0.4) mat = 64;
+		} else if (w < 1.5) mat = 6;
+		else if (w > 6.0 && w < 15.0 && wx > 2.0 && wx < 10.0) {
+			float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
+			mat = lit < 0.18 ? 46 : (lit < 0.26 ? 53 : (lit < 0.3 ? 58 : (lit < 0.65 ? 10 : 9)));
+		}
+		if (mod(gx, 41.0) < 2.0) mat = tl == 3 ? 97 : 26;
+		if (hs > 0.78 && w > 3.0 && w < 18.0 && mod(gx, 52.0) > 14.0 && mod(gx, 52.0) < 36.0) {
+			int sc[4] = int[](97, 52, 57, 18);
+			float e = min(min(w - 3.0, 18.0 - w), min(mod(gx, 52.0) - 14.0, 36.0 - mod(gx, 52.0)));
+			mat = e < 1.2 ? sc[int(hash(vec2(seg, 9.0)) * 3.99)] : (hash(vec2(floor(gx / 3.0), floor(dz / 3.0))) > 0.45 ? sc[int(hash(vec2(seg, 5.0)) * 3.99)] : 9);
+		}
 	} else if (side && mat >= strata_lo && mat <= strata_hi && hz < h - strata_lip) {
 		mat = 33 + int(mod(floor(hz / 2.0) + hash(vec2(float(c.x), floor(hz / 2.0))) * 1.6, 4.0));
 	}

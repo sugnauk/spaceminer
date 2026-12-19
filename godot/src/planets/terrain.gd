@@ -33,7 +33,7 @@ const APRON_NW := 12 * RES                    # extra texels round each chunk (c
 const APRON_SE := 12 * RES
 const MAX_CHUNKS := 12
 const OVERLAP := 2 * RES                      # texels each chunk draws past its east and south edges
-const ZMAX := 64.0 * RES                # height bound of the terrain (voxels)
+var ZMAX := 64.0 * RES                  # height bound of the terrain (voxels; v0.94 taller for a city's levels)
 
 var map: Dictionary
 var live                                # a Voxel holding the terrain look (sun, bands, strata)
@@ -50,6 +50,9 @@ var mats := {}
 
 func _init(m: Dictionary, look: Dictionary):
 	map = m
+	# the bound is in texels (heights times RES; put_tex caps it at 255); the
+	# voxel shader marches up to 320 cells, enough for a city's lowest level
+	ZMAX = minf(255.0, maxf(64.0, Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H + 8.0) * RES)
 	cols = ceili(float(Gen.W) / CHUNK)
 	rows = ceili(float(Gen.H) / CHUNK)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -170,14 +173,23 @@ func _make(c: Vector2i) -> Dictionary:
 	for pd in map.pads:
 		var r: Rect2i = pd.r
 		pr.append(Vector4(r.position.x, r.position.y, r.end.x, r.end.y) if not pd.get("bare", false) else Vector4.ZERO)
-	while pr.size() < 6:
+	while pr.size() < 16:
 		pr.append(Vector4.ZERO)
 	mt.set_shader_parameter("pads", pr)
-	mt.set_shader_parameter("pad_n", mini(6, (map.pads as Array).size()))
+	mt.set_shader_parameter("pad_n", mini(16, (map.pads as Array).size()))
+	# v0.94 cyberpunk capitals: metal deck, dark pads with glowing marks
+	var deck := str(map.get("kind", "")) == "city"
+	mt.set_shader_parameter("deck", 1 if deck else 0)
+	mt.set_shader_parameter("tiers", 1 if str(map.get("district", "")) == "market" else 0)
 	# v0.48: a ground style swaps the meadow materials for sand, ash or snow
 	var swap: Dictionary = map.get("mat_swap", {})
 	for k in MAT:
 		mt.set_shader_parameter("m_" + str(k), int(MAT[str(swap.get(k, k))]))
+	if deck:
+		mt.set_shader_parameter("m_conc", 116)       # floor3
+		mt.set_shader_parameter("m_conc2", 6)        # gunmetal2
+		mt.set_shader_parameter("m_paint", 52)       # cyan
+		mt.set_shader_parameter("m_lamp", 52)
 	rect.material = mt
 	vp.add_child(rect)
 	add_child(vp)
@@ -211,6 +223,12 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 	ch.baked.bake(world_scale, vt)
 	var bm: ShaderMaterial = ch.baked.vox.material
 	bm.set_shader_parameter("clip_on", true)
+	bm.set_shader_parameter("tex_origin", ch.c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
+	bm.set_shader_parameter("facade", 1 if str(map.get("kind", "")) == "city" else 0)
+	# v0.94 market canyon: each level's walls get their own building fronts
+	bm.set_shader_parameter("tiers", 1 if str(map.get("district", "")) == "market" else 0)
+	bm.set_shader_parameter("tier_base", Gen.BASE_H * RES)
+	bm.set_shader_parameter("tier_h", Gen.LEVEL_H * RES)
 	bm.set_shader_parameter("hit_clip", Vector4(APRON_NW, APRON_NW, APRON_NW + CHUNK * TX + OVERLAP, APRON_NW + CHUNK * TX + OVERLAP))
 	ch.state = 1
 	baked_n += 1

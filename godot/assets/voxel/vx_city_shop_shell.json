@@ -1,0 +1,22 @@
+{
+ "name": "vx_city_shop_shell",
+ "voxel": 1.5,
+ "w": 130,
+ "h": 82,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -87.0,
+    -48.75
+   ],
+   [
+    87.0,
+    -48.75
+   ]
+  ]
+ },
+ "parts": {}
+}

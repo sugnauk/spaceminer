@@ -18,6 +18,7 @@ extends "res://src/stations/derelict.gd"
 ## falls back to the scene exit when there is no landing module.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const CityGen := preload("res://src/planets/city_gen.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -76,6 +77,9 @@ var raid_on := false             # raiders were on the plot when you landed
 var wx := {"kind": "", "phase": "calm", "strength": 0.0, "left": 0.0}   # the weather now (weather.gd, v0.84)
 var veil: ColorRect               # the storm drawn over the world
 var rover = null                  # your ground rover here (rover.gd, v0.84), or null
+var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
+var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
+var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 
 func setup(game, o := {}):
 	g = game
@@ -83,7 +87,12 @@ func setup(game, o := {}):
 	site = g.sites.site(str(o.get("site_key", "greenfall")))
 	if site.is_empty():
 		site = g.sites.all()[0]
-	map = Gen.generate(site)
+	var gsite := site
+	if str(site.get("kind", "")) == "city":
+		# v0.94: a capital is three maps joined by the mag-train (city_gen.gd)
+		gsite = site.duplicate()
+		gsite.district = district_for(o)
+	map = Gen.generate(gsite)
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
 	# a ground contract for this site, or the site's own trouble
@@ -173,10 +182,167 @@ func setup(game, o := {}):
 	started = true
 	_process(0.0)
 
+## v0.94 the spaceport's traffic: every pad but yours sees ships land, sit
+## a while and lift off again; fuel trucks and cargo crawlers run the
+## taxiways. Seeded, so the same visit starts the same way.
+const TRAFFIC_Z := 560.0          # height a ship comes down from (wu)
+func _traffic_setup():
+	traffic = []
+	vehicles = []
+	keepers = (map.get("keepers", []) as Array).duplicate()
+	if str(map.get("kind", "")) != "city" or str(map.get("district", "")) != "port":
+		return
+	var small: Array = []
+	var big: Array = []
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		var cls := str(h.get("cls", "S"))
+		if not vox.has_sprite("vx_ship_" + str(h.key)):
+			continue
+		if cls in ["S", "M"]:
+			small.append(str(h.key))
+		elif cls == "L":
+			big.append(str(h.key))
+	if small.is_empty():
+		return
+	if big.is_empty():
+		big = small
+	for pd in map.pads:
+		if int(pd.n) == int(ship_pad.get("n", -1)):
+			continue
+		var pool: Array = big if bool(pd.big) else small
+		var tr := {"pad": pd, "pool": pool, "model": "", "k": 1.0, "len": 0.0, "state": "gone", "t": rng.randf_range(1.0, 30.0), "dur": 1.0, "z": TRAFFIC_Z, "solid": Rect2()}
+		if rng.randf() < 0.55:
+			_traffic_pick(tr)
+			tr.state = "sit"
+			tr.t = rng.randf_range(4.0, 50.0)
+			tr.z = 0.0
+			_traffic_park(tr, true)
+		traffic.append(tr)
+	var models := ["vx_city_fueltruck", "vx_city_crawler"]
+	for li in range((map.get("lanes", []) as Array).size()):
+		for k in range(2):
+			var dir := 1.0 if (li + k) % 2 == 0 else -1.0
+			vehicles.append({"model": models[(li + k) % 2], "p": Vector2(rng.randf_range(10.0, 140.0) * T, float(map.lanes[li]) + (k * 2 - 1) * 10.0),
+				"dir": dir, "speed": rng.randf_range(38.0, 62.0), "x0": 8.0 * T, "x1": 146.0 * T, "wait": 0.0})
+
+func _traffic_pick(tr: Dictionary):
+	var pool: Array = tr.pool
+	tr.model = "vx_ship_" + str(pool[rng.randi() % pool.size()])
+	var pd: Dictionary = tr.pad
+	var spr = vox.sprite(tr.model)
+	var w: float = float(spr.w) if spr != null else 80.0
+	tr.k = minf(ShipLayout.hull_k("L" if bool(pd.big) else "M"), float(pd.size) * T * 0.8 / maxf(1.0, w * V))
+	tr.len = w * V * float(tr.k)
+
+func _traffic_park(tr: Dictionary, on: bool):
+	if tr.solid != Rect2():
+		solids.erase(tr.solid)
+		tr.solid = Rect2()
+	if on:
+		var c: Vector2 = tr.pad.c
+		var l := float(tr.len)
+		tr.solid = Rect2(c - Vector2(l * 0.18, l * 0.42), Vector2(l * 0.36, l * 0.84))
+		solids.append(tr.solid)
+
+func _traffic_step(dt: float):
+	for tr in traffic:
+		tr.t = float(tr.t) - dt
+		match str(tr.state):
+			"gone":
+				if float(tr.t) <= 0.0:
+					_traffic_pick(tr)
+					tr.state = "down"
+					tr.dur = rng.randf_range(5.0, 7.0)
+					tr.t = tr.dur
+			"down":
+				tr.z = TRAFFIC_Z * pow(maxf(0.0, float(tr.t)) / float(tr.dur), 2.0)
+				if float(tr.t) <= 0.0:
+					tr.state = "sit"
+					tr.z = 0.0
+					tr.t = rng.randf_range(18.0, 60.0)
+					_traffic_park(tr, true)
+			"sit":
+				if float(tr.t) <= 0.0:
+					tr.state = "up"
+					tr.dur = rng.randf_range(4.5, 6.5)
+					tr.t = tr.dur
+					_traffic_park(tr, false)
+			"up":
+				tr.z = TRAFFIC_Z * pow(1.0 - maxf(0.0, float(tr.t)) / float(tr.dur), 2.0)
+				if float(tr.t) <= 0.0:
+					tr.state = "gone"
+					tr.z = TRAFFIC_Z
+					tr.t = rng.randf_range(6.0, 30.0)
+	for vh in vehicles:
+		if float(vh.wait) > 0.0:
+			vh.wait = float(vh.wait) - dt
+			continue
+		var np: Vector2 = vh.p + Vector2(float(vh.dir) * float(vh.speed) * dt, 0)
+		# give way to you
+		if np.distance_to(player.p) < 40.0:
+			continue
+		vh.p = np
+		if vh.p.x > float(vh.x1) or vh.p.x < float(vh.x0):
+			vh.dir = -float(vh.dir)
+			vh.wait = rng.randf_range(1.0, 4.0)
+
+func _traffic_draw(v):
+	for tr in traffic:
+		if str(tr.state) == "gone":
+			continue
+		var c: Vector2 = tr.pad.c
+		if not visible_at(c, float(tr.len) + 40.0) and float(tr.z) < 1.0:
+			continue
+		var gl := ground_lift(c)
+		v.put(str(tr.model), c, -PI * 0.5, float(tr.k), Color(0, 0, 0, 1), gl + 3.0 + float(tr.z), c.y + float(tr.len) * 0.45)
+		if str(tr.state) != "sit":
+			v.add_light(c, gl + float(tr.z), 150.0, Color(0.45, 0.75, 1.0), 1.2)
+	for vh in vehicles:
+		var p: Vector2 = vh.p
+		if visible_at(p, 40.0):
+			v.put(str(vh.model), p, 0.0 if float(vh.dir) > 0.0 else PI, 1.0, Color(0, 0, 0, 1), ground_lift(p), p.y)
+			v.add_light(p + Vector2(float(vh.dir) * 30.0, 0), ground_lift(p) + 10.0, 60.0, Color(1.0, 0.9, 0.7), 0.6)
+	for kp in keepers:
+		var p2: Vector2 = kp.p
+		if visible_at(p2, 30.0):
+			v.put("vx_chr_keeper_idle" + str(int((t + p2.x * 0.01) * 1.4) % 2), p2, PI * 0.5, 1.0, Color(0, 0, 0, 1), ground_lift(p2), p2.y)
+
+## v0.94 which part of a capital city the scene opens on: the district the
+## mag-train brought you to, else the one a dev or Sales Hall spot is in,
+## else the spaceport where your ship is.
+static func district_for(o: Dictionary) -> String:
+	var d := str(o.get("district", ""))
+	if d != "":
+		return d
+	match str(o.get("spot", "")):
+		"market", "park", "river":
+			return "market"
+		"showroom":
+			return "show"
+	return "port"
+
+## v0.94: ride the mag-train to another district of this capital.
+func _ride(to: String):
+	if leaving or g.scenes.busy():
+		return
+	var o := opts.duplicate()
+	o.district = to
+	o.spot = "train"
+	o.pad = int(ship_pad.get("n", 1))     # your ship stays on its pad
+	o.label = "MAG-TRAIN"
+	o.sub = str(site.name) + " · " + str(CityGen.NAMES.get(to, ""))
+	if g.sites.pack_units() > 0:
+		g.sites.stow()
+	g.audio.play("tick", Vector2.ZERO)
+	leaving = g.scenes.switch("surface", o)
+
 ## Light and sky per body: Terra under a high morning sun, Selka in hard
 ## airless light with black shadows and Terra overhead.
 func site_look() -> Dictionary:
 	var lk := _base_look()
+	if str(map.get("kind", "")) == "city":
+		return _city_look()
 	# v0.48 capital cities stand on every kind of world: tint the sky, the
 	# far ranges and the rock to the planet's type
 	var tints := {
@@ -190,6 +356,23 @@ func site_look() -> Dictionary:
 		"anomalous": {"zenith": Color(0.08, 0.01, 0.08), "haze": Color(0.26, 0.08, 0.22), "rock_tint": Color(0.98, 0.84, 1.04)},
 	}
 	lk.merge(tints.get(str(site.get("ptype", "")), {}), true)
+	return lk
+
+## v0.94 cyberpunk capitals: always night, a dark sky tinted by the
+## planet's type, dim moonlight, and the neon doing the lighting.
+func _city_look() -> Dictionary:
+	var lk := {"sun_dir": Vector3(-0.55, 0.3, 0.78), "sun_col": Color(1.0, 0.72, 0.62), "sun_power": 0.62, "amb_col": Color(0.26, 0.24, 0.36),
+		"fill_col": Color(0.32, 0.28, 0.44), "rim_col": Color(0.95, 0.35, 0.85), "rock_tint": Color(1, 1, 1),
+		"zenith": Color(0.02, 0.02, 0.06), "haze": Color(0.2, 0.1, 0.28), "ranges": Color(0.08, 0.06, 0.14), "fog": Color(0.12, 0.06, 0.2, 0.0),
+		"lamp": Color(0.55, 0.9, 1.0), "lamp_k": 1.1}
+	var haze := {"desert": Color(0.34, 0.2, 0.1), "metallic": Color(0.3, 0.22, 0.14), "volcanic": Color(0.38, 0.1, 0.06), "toxic": Color(0.16, 0.24, 0.08),
+		"frozen": Color(0.1, 0.22, 0.32), "ocean": Color(0.06, 0.16, 0.3), "crystalline": Color(0.24, 0.08, 0.32), "anomalous": Color(0.3, 0.05, 0.22)}
+	var pt := str(site.get("ptype", ""))
+	if haze.has(pt):
+		lk.haze = haze[pt]
+	if int(map.biome) == 1:
+		lk.zenith = Color(0.0, 0.0, 0.01)
+		lk.haze = (lk.haze as Color).darkened(0.5)
 	return lk
 
 func _base_look() -> Dictionary:
@@ -318,6 +501,9 @@ func generate():
 	_place_ship()
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
+	if (map.pads as Array).is_empty() and map.has("train_p"):
+		player.p = map.train_p
+	_traffic_setup()
 	# who's here: the site's own trouble, more of it for a contract
 	var tier := tier_n()
 	var hostile := str(site.get("foe", "")) != "" and not nofire
@@ -388,12 +574,22 @@ func _showcase():
 			break
 		if g.sites.capitals.maker_builds(mk, i) and not pick.has(i):
 			pick.append(i)
+	if not pick.is_empty() and bool((map.displays as Array)[0].get("hero", false)):
+		# v0.94: the hero ring in the middle of the city showroom shows the maker's biggest hull
+		var best := 0
+		for j0 in range(pick.size()):
+			if "SMLXL".find(str(g.db.hull(int(pick[j0])).get("cls", "S"))) > "SMLXL".find(str(g.db.hull(int(pick[best])).get("cls", "S"))):
+				best = j0
+		var hb = pick[best]
+		pick.remove_at(best)
+		pick.push_front(hb)
 	for j in range(mini(pick.size(), (map.displays as Array).size())):
 		var h2: Dictionary = g.db.hull(int(pick[j]))
 		var model := "vx_ship_" + str(h2.key)
 		var spr = vox.sprite(model)
 		var w: float = float(spr.w) if spr != null else 80.0
-		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))), 118.0 / maxf(1.0, w * V))
+		var fit := 230.0 if bool(map.displays[j].get("hero", false)) else 118.0
+		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))) * (1.4 if fit > 200.0 else 1.0), fit / maxf(1.0, w * V))
 		showcase.append({"p": map.displays[j].p, "model": model, "k": k, "name": str(h2.name)})
 
 ## v0.85: street display stands outside the shops, filled with each shop's
@@ -490,6 +686,12 @@ func _place_ship():
 	ship_k = ShipLayout.hull_k(cls)
 	var pads: Array = map.pads
 	var want := int(opts.get("pad", 0))
+	if pads.is_empty():
+		# v0.94 a city district off the spaceport: your ship is back there
+		ship_pad = {"n": maxi(1, want), "c": Vector2(-1.0e6, -1.0e6), "size": 0, "big": false, "r": Rect2i()}
+		ramp_p = ship_pad.c
+		ship_len = 0.0
+		return
 	ship_pad = pads[0]
 	if want >= 1 and want <= pads.size():
 		ship_pad = pads[want - 1]
@@ -543,6 +745,15 @@ func _dev_spot(spot: String):
 		"market":
 			if map.has("streets"):
 				p = Vector2(map.streets[0].get_center()) * T + Vector2(0, 2.0 * T)
+		"river":
+			if map.has("promenade"):
+				p = Vector2(map.promenade.get_center()) * T + Vector2(10.0 * T, 0)
+		"train":
+			if map.has("train_p"):
+				p = map.train_p
+		"park":
+			if map.has("park"):
+				p = Vector2(map.park.get_center()) * T + Vector2(0, 7.0 * T)
 		"showroom":
 			if map.has("showroom"):
 				p = Vector2(map.showroom.get_center()) * T + Vector2(0, 6.0 * T)
@@ -637,6 +848,8 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	if not calm:
+		_traffic_step(dt)
 	step_crew(dt)
 	for s in sparks:
 		s.t -= dt
@@ -1004,6 +1217,9 @@ func site_key_now() -> String:
 func use_kiosk(k: Dictionary):
 	var wi: int = g.sites.planet_of(site)
 	match str(k.kind):
+		"sf_train":
+			_ride(str(k.get("to", "port")))
+			return
 		"sf_shop", "sf_showroom", "sf_workshop":
 			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop")
 		"sf_hall":
@@ -1192,6 +1408,7 @@ func draw_room(v):
 		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
+	_traffic_draw(v)
 	if rover != null:
 		rover.draw(v)
 	for e in enemies:

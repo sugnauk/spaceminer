@@ -1,0 +1,25 @@
+{
+ "name": "vx_city_ctower",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 42,
+ "pad": 1,
+ "depth": 140,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "beacon": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "beacon_z": 136
+}

@@ -1,0 +1,26 @@
+{
+ "name": "vx_city_canopy",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 26,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -54.0,
+    17.25
+   ],
+   [
+    0.0,
+    17.25
+   ],
+   [
+    54.0,
+    17.25
+   ]
+  ]
+ },
+ "parts": {}
+}

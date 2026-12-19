@@ -1,0 +1,18 @@
+{
+ "name": "vx_city_stall",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 20,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    11.25
+   ]
+  ]
+ },
+ "parts": {}
+}
