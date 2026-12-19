@@ -92,6 +92,7 @@ var reputation              # faction ranks, unlocks and discounts (src/factions
 var intel                   # galaxy 7.1: everything the player knows, permanent or timed (src/careers/intel.gd)
 var finds                   # galaxy 7.2: hidden routes and places found by play (src/galaxy/finds.gd)
 var brokers                 # galaxy 7.3: information brokers buy and sell intel (src/careers/brokers.gd)
+var market                  # galaxy 8.1: station stock of every commodity, prices from stock (src/careers/market.gd)
 var mapnotes                # galaxy 7.4: your marks, notes, saved routes and journeys on the map (src/galaxy/map_notes.gd)
 var orgs                    # galaxy 6.6: standing with organisations below faction level (src/factions/orgs.gd)
 var contraband
@@ -338,6 +339,8 @@ func _ready():
 	contraband.connect_bus()
 	merchant = Merchant.new(self)
 	stores.register(merchant)
+	market = preload("res://src/careers/market.gd").new(self)
+	stores.register(market)
 	merchant.connect_bus()
 	smuggling = preload("res://src/careers/smuggling.gd").new(self)
 	stores.register(smuggling)

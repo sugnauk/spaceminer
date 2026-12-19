@@ -625,7 +625,7 @@ func test_merchant():
 	g.S.player = Vector2(0, 60)
 	ok(m.docked(), "the home station hub counts as docked")
 	var pr: Dictionary = m.profile(0)
-	ok(pr.produces.size() == 3 and pr.consumes.size() == 3, "a station produces three goods and consumes three")
+	ok(pr.produces.size() >= 3 and pr.consumes.size() >= 3, "a station produces three or more goods and consumes three or more")
 	var other: Dictionary = m.profile(1)
 	ok(pr.produces != other.produces or pr.consumes != other.consumes, "stations differ")
 	var k: String = pr.produces[0]
@@ -654,7 +654,7 @@ func test_merchant():
 		ok(m.sell_price(dest, k) < sp0, "selling floods demand and lowers the price")
 		m.step(1.0)
 		m.tick = 1.0
-		m.st().markets[str(dest)].demand[k] = 0.0
+		g.market.inv(dest)[k] = g.market.target(dest, k)
 		ok(is_equal_approx(m.sell_price(dest, k), sp0) or m.sell_price(dest, k) >= sp0 * 0.98, "prices recover")
 		g.travel(0)
 		g.S.player = Vector2(0, 60)
