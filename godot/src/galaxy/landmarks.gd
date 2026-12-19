@@ -138,13 +138,22 @@ func sig_haul(si: int) -> Dictionary:
 	var m = g.merchant
 	var c := _next(si, "haul", signatures(si, ["haul"]), func(c):
 		var to: int = g.db.system_by_key(str(c.to))
-		return to >= 0 and to != si and g.progress.system_open(to))
+		return to >= 0 and to != si and g.progress.system_open(to) and _haul_needed(si, to, str(c.goods)))
 	if c.is_empty():
 		return {}
 	var to: int = g.db.system_by_key(str(c.to))
 	var tw := str(c.twist)
 	var k := str(c.goods)
 	var n := clampi(int(m.hold_cap() * 0.5), 8, 40)
+	# task 8.5: when this station makes the goods and the drop buys them,
+	# the run is real freight and waits for the drop to need it; otherwise
+	# it is a named client's consignment, posted in turn as before
+	var mk = g.get("market")
+	var econ: bool = mk != null and mk.role(si, k) == "sell" and mk.role(to, k) == "buy"
+	if econ:
+		n = mini(n, int(minf(mk.need(to, k), mk.spare(si, k))))
+		if n < int(m.NEED_LOAD_MIN):
+			return {}
 	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(si), g.universe.station_planet(to)))
 	var outer := 1 if g.universe.security(to) == "outer" else 0
 	var band: Vector2i = g.universe.mission_band(to)
@@ -153,8 +162,19 @@ func sig_haul(si: int) -> Dictionary:
 	var id := int(m.st().next_id)
 	m.st().next_id = id + 1
 	var tier := clampi(m.Tiers.clamp_idx(int(m.TWIST_TIER[tw]) + outer), band.x, band.y)
-	return {"id": id, "from": si, "to": to, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops, "tier": tier,
+	var o := {"id": id, "from": si, "to": to, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops, "tier": tier,
 		"sig": {"title": str(c.title), "text": str(c.text)}}
+	if econ:
+		o.econ = true
+	return o
+
+## Task 8.5: a signature run of real freight (this station makes the
+## goods, the drop buys them) is posted only while the drop needs a load.
+func _haul_needed(si: int, to: int, k: String) -> bool:
+	var mk = g.get("market")
+	if mk == null or mk.role(si, k) != "sell" or mk.role(to, k) != "buy":
+		return true
+	return minf(mk.need(to, k), mk.spare(si, k)) >= float(g.merchant.NEED_LOAD_MIN)
 
 ## Turn one of a fresh mercenary board's offers at a station planet into
 ## the system's signature escort or bounty (its title, text and pay factor).
