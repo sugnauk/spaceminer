@@ -5,6 +5,8 @@ Imported by content_atlas.py, which puts one SHOWCASE entry on the matching
 ATLAS system as `showcase` (systems without one get {}). The game reads it
 through galaxy.gd showcase(si). Batch 5.2 is the Concord: Concord Prime,
 Central Free Port, Highbank, and a retheme of the four starting systems.
+Batch 5.3 is the Rustbanner Clans: Clan Hold, Anvil, Cinder, Ironwake and
+Foundry.
 
   planets    generated systems only: [name, planet type] for each planet in
              order (the count must match the atlas), the capital first. The
@@ -92,12 +94,63 @@ SHOWCASE = {
             _haul("Narrows staging run", "Reactor coolant for the toll stations in the Narrows. Raiders watch the highway; the bank pays for the risk.", "coolant", "narrows", 1.2, "ambush"),
             _merc("bounty", "Bank robber at large", "A crew hit a Highbank bank courier and ran for the Narrows. The bank wants them caught.", 1.5),
         ]),
+    # ---- 5.3 the Rustbanner Clans ---------------------------------------
+    "clan_hold": dict(
+        planets=[["Warhall", "metallic"], ["Oathstone", "desert"], ["Redmarch", "volcanic"], ["Kinfire", "gas"]],
+        city=["Bannerhold", "WarTech", "The Clans' fortress city: muster yards, the war council's longhall under the banners, mess halls that never close and WarTech's frontline showroom."],
+        landmark=["vx_lm_bastion", 2.8],
+        contracts=[
+            _haul("Mess hall rations", "Field rations from the Bannerhold mess halls for the mining crews out in the Ironwake belts. The war council feeds every clan, near or far.", "food", "ironwake", 1.25),
+            _merc("bounty", "Oathbreaker's bounty", "The war council has named a clan captain oathbreaker for selling patrol routes to raiders. Their banner comes off the Wall when they are caught.", 1.5),
+            _merc("escort", "Banner procession", "A clan is flying its new banner to the Wall, and rival crews would love to shoot it down on the way. Fly in the procession.", 1.35),
+        ]),
+    "anvil": dict(
+        planets=[["Smeltmoor", "volcanic"], ["Slagheap", "metallic"], ["Tongs", "desert"], ["Bellows", "toxic"], ["Quench", "gas"]],
+        city=["Smeltgate", "Atlas", "An ore-yard city in the Great Smelter's glow: slag terraces, conveyor streets and Atlas Haulage's showroom of ore trucks and bulk freighters."],
+        landmark=["vx_lm_forge", 2.8],
+        contracts=[
+            _haul("Back-door parts run", "Smelter parts for the Clan settlers at the Ember Cut, through the back door into Concord space. Raiders know the lane, and they wait for laden haulers.", "parts", "ember", 1.3, "ambush"),
+            _merc("escort", "Ore-yard convoy", "A string of ore barges is leaving the Anvil yards for the Great Smelter. Slow, heavy and easy prey; keep the raiders off them.", 1.3),
+        ]),
+    "cinder": dict(
+        planets=[["Slagfall", "volcanic"], ["Emberlode", "volcanic"], ["Clinker", "metallic"], ["Soot", "toxic"], ["Flux", "gas"]],
+        city=["Ashport", "Optimus", "A refinery city on the edge of the Burning Fields: cooling towers, runoff canals that glow at night and Optimus's showroom for crews who mine the Crucible."],
+        landmark=["vx_lm_solarfarm", 2.4],
+        contracts=[
+            _haul("Quench-tank coolant", "Refined coolant for the Foundry slipways, where a warship's welds crack if they cool too slowly. The shipwrights want it now.", "coolant", "foundry", 1.3, "rush"),
+            _haul("Clan plating for the Concord", "Cinder plating sold across the border to Highbank. The Concord buys Clan steel when it thinks nobody is watching.", "plating", "highbank", 1.25),
+            _merc("bounty", "Runoff raiders", "A raider crew hides in the heat haze over the Burning Fields and picks off refinery barges. The foundry bosses want them gone.", 1.4),
+        ]),
+    "ironwake": dict(
+        planets=[["Grindstone", "metallic"], ["Shale", "desert"], ["Wakefall", "rogue"], ["Coldwake", "frozen"]],
+        city=["Grindhollow", "Umbra", "A mining town dug into Grindstone's crust: crew bunkhouses, ore scales and an Umbra Works dealer selling small, quiet hulls that slip through the belts."],
+        landmark=["vx_lm_rockhold", 2.6],
+        contracts=[
+            _haul("Belt ice for the Smelter", "Ice cut from the Grinding Belts for the Great Smelter's quench tanks at Anvil. Mind the rocks on the way out.", "water", "anvil", 1.25),
+            _haul("Out of the belts", "A crew hiding deep in the belts wants a sealed load slipped out to Haven through the Crucible. Nobody asks what it is.", "meds", "haven", 1.1, "hidden"),
+            _merc("escort", "Big hull through the Grind", "A capital miner has to cross the Grinding Belts, and it can't dodge. Clear the rocks and the raiders from its path.", 1.35),
+        ]),
+    "foundry": dict(
+        planets=[["Keelhaven", "metallic"], ["Rivet", "desert"], ["Weld", "volcanic"], ["Hullmark", "frozen"], ["Gantry", "gas"]],
+        city=["Keelyard", "Optimus", "The shipwrights' city under the Slipways: dry docks, rivet halls and Optimus Heavy Industries' yard showroom of capital hulls."],
+        landmark=["vx_lm_logihub", 2.6],
+        contracts=[
+            _haul("Fire-control cores", "Fire-control cores for the war council's newest warship at Clan Hold. It sails when the cores arrive, so don't be late.", "cores", "clan_hold", 1.35, "rush"),
+            _merc("escort", "Shakedown cruise", "A fresh-welded Clan warship is flying its shakedown cruise, and raiders want to test it first. Fly wing.", 1.4),
+            _merc("bounty", "Slipway saboteur", "Someone cut the welds on a hull in the Slipways and ran. The shipwrights have put a price on them.", 1.45),
+        ]),
 }
 
-def validate_showcase(systems, model_names):
+def validate_showcase(systems, model_names, taken=()):
     """Every showcase entry is complete and points at real things (task 5.2 test).
-    systems: the atlas system dicts (before showcase is attached)."""
+    systems: the atlas system dicts (before showcase is attached); taken: the
+    home systems' planet names, lower case (site keys are built from world
+    names, so every world name must be unique)."""
     by = {s["key"]: s for s in systems}
+    worlds = [n.lower() for d in SHOWCASE.values() for n, _ in d.get("planets", [])]
+    assert len(set(worlds)) == len(worlds), "showcase world names repeat"
+    clash = set(worlds) & set(taken)
+    assert not clash, ("showcase worlds share a name with a home world", clash)
     for k, d in SHOWCASE.items():
         assert k in by, ("showcase for an unknown system", k)
         s = by[k]

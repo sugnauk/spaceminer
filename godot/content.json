@@ -7137,6 +7137,41 @@
    "hint": "Travel to Highbank."
   },
   {
+   "key": "sys_clan_hold",
+   "cat": "places",
+   "title": "Clan Hold",
+   "text": "The Rustbanner Clans' fortress capital, one highway from the Free Port. Every clan hangs its battle banner on the Banner Wall, and the war council decides from Bannerhold where the Clans will fight next. No Concord patrols fly here.",
+   "hint": "Travel to Clan Hold."
+  },
+  {
+   "key": "sys_anvil",
+   "cat": "places",
+   "title": "Anvil",
+   "text": "Clan smelters and ore yards round the Great Smelter, a furnace the size of a moon that has never once cooled. A lane runs from here into Ember Verge: the back door the Clan settlers came through.",
+   "hint": "Travel to Anvil."
+  },
+  {
+   "key": "sys_cinder",
+   "cat": "places",
+   "title": "Cinder",
+   "text": "Foundry worlds on the edge of the Crucible. Their night sides glow with molten runoff, the Burning Fields, and the refineries of Ashport turn Clan ore into plating and coolant.",
+   "hint": "Travel to Cinder."
+  },
+  {
+   "key": "sys_ironwake",
+   "cat": "places",
+   "title": "Ironwake",
+   "text": "The Grinding Belts: rock so dense that big hulls grind their plating off, while small ones slip through and hide. Clan mining crews work it from Grindhollow, and they don't ask who else is out there.",
+   "hint": "Travel to Ironwake."
+  },
+  {
+   "key": "sys_foundry",
+   "cat": "places",
+   "title": "Foundry",
+   "text": "The Clans' shipyards, deep in the Crucible. Warships are welded in vacuum on the open Slipways over Keelhaven, and the shipwrights trade in parts and fire-control cores.",
+   "hint": "Travel to Foundry."
+  },
+  {
    "key": "sys_eidolon",
    "cat": "places",
    "title": "Eidolon Rift",
@@ -8558,7 +8593,58 @@
      "music": "industrial",
      "ambience": "forge"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Warhall",
+       "metallic"
+      ],
+      [
+       "Oathstone",
+       "desert"
+      ],
+      [
+       "Redmarch",
+       "volcanic"
+      ],
+      [
+       "Kinfire",
+       "gas"
+      ]
+     ],
+     "city": [
+      "Bannerhold",
+      "WarTech",
+      "The Clans' fortress city: muster yards, the war council's longhall under the banners, mess halls that never close and WarTech's frontline showroom."
+     ],
+     "landmark": [
+      "vx_lm_bastion",
+      2.8
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Mess hall rations",
+       "text": "Field rations from the Bannerhold mess halls for the mining crews out in the Ironwake belts. The war council feeds every clan, near or far.",
+       "goods": "food",
+       "to": "ironwake",
+       "twist": "",
+       "pay": 1.25
+      },
+      {
+       "kind": "bounty",
+       "title": "Oathbreaker's bounty",
+       "text": "The war council has named a clan captain oathbreaker for selling patrol routes to raiders. Their banner comes off the Wall when they are caught.",
+       "pay": 1.5
+      },
+      {
+       "kind": "escort",
+       "title": "Banner procession",
+       "text": "A clan is flying its new banner to the Wall, and rival crews would love to shoot it down on the way. Fly in the procession.",
+       "pay": 1.35
+      }
+     ]
+    },
     "planets": 4,
     "star": "#fff4e8",
     "nebula": [
@@ -8616,7 +8702,56 @@
      "music": "industrial",
      "ambience": "forge"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Smeltmoor",
+       "volcanic"
+      ],
+      [
+       "Slagheap",
+       "metallic"
+      ],
+      [
+       "Tongs",
+       "desert"
+      ],
+      [
+       "Bellows",
+       "toxic"
+      ],
+      [
+       "Quench",
+       "gas"
+      ]
+     ],
+     "city": [
+      "Smeltgate",
+      "Atlas",
+      "An ore-yard city in the Great Smelter's glow: slag terraces, conveyor streets and Atlas Haulage's showroom of ore trucks and bulk freighters."
+     ],
+     "landmark": [
+      "vx_lm_forge",
+      2.8
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Back-door parts run",
+       "text": "Smelter parts for the Clan settlers at the Ember Cut, through the back door into Concord space. Raiders know the lane, and they wait for laden haulers.",
+       "goods": "parts",
+       "to": "ember",
+       "twist": "ambush",
+       "pay": 1.3
+      },
+      {
+       "kind": "escort",
+       "title": "Ore-yard convoy",
+       "text": "A string of ore barges is leaving the Anvil yards for the Great Smelter. Slow, heavy and easy prey; keep the raiders off them.",
+       "pay": 1.3
+      }
+     ]
+    },
     "planets": 5,
     "star": "#c8f0ff",
     "nebula": [
@@ -8674,7 +8809,65 @@
      "music": "industrial",
      "ambience": "forge"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Slagfall",
+       "volcanic"
+      ],
+      [
+       "Emberlode",
+       "volcanic"
+      ],
+      [
+       "Clinker",
+       "metallic"
+      ],
+      [
+       "Soot",
+       "toxic"
+      ],
+      [
+       "Flux",
+       "gas"
+      ]
+     ],
+     "city": [
+      "Ashport",
+      "Optimus",
+      "A refinery city on the edge of the Burning Fields: cooling towers, runoff canals that glow at night and Optimus's showroom for crews who mine the Crucible."
+     ],
+     "landmark": [
+      "vx_lm_solarfarm",
+      2.4
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Quench-tank coolant",
+       "text": "Refined coolant for the Foundry slipways, where a warship's welds crack if they cool too slowly. The shipwrights want it now.",
+       "goods": "coolant",
+       "to": "foundry",
+       "twist": "rush",
+       "pay": 1.3
+      },
+      {
+       "kind": "haul",
+       "title": "Clan plating for the Concord",
+       "text": "Cinder plating sold across the border to Highbank. The Concord buys Clan steel when it thinks nobody is watching.",
+       "goods": "plating",
+       "to": "highbank",
+       "twist": "",
+       "pay": 1.25
+      },
+      {
+       "kind": "bounty",
+       "title": "Runoff raiders",
+       "text": "A raider crew hides in the heat haze over the Burning Fields and picks off refinery barges. The foundry bosses want them gone.",
+       "pay": 1.4
+      }
+     ]
+    },
     "planets": 5,
     "star": "#ff9a7a",
     "nebula": [
@@ -8732,7 +8925,61 @@
      "music": "industrial",
      "ambience": "storm"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Grindstone",
+       "metallic"
+      ],
+      [
+       "Shale",
+       "desert"
+      ],
+      [
+       "Wakefall",
+       "rogue"
+      ],
+      [
+       "Coldwake",
+       "frozen"
+      ]
+     ],
+     "city": [
+      "Grindhollow",
+      "Umbra",
+      "A mining town dug into Grindstone's crust: crew bunkhouses, ore scales and an Umbra Works dealer selling small, quiet hulls that slip through the belts."
+     ],
+     "landmark": [
+      "vx_lm_rockhold",
+      2.6
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Belt ice for the Smelter",
+       "text": "Ice cut from the Grinding Belts for the Great Smelter's quench tanks at Anvil. Mind the rocks on the way out.",
+       "goods": "water",
+       "to": "anvil",
+       "twist": "",
+       "pay": 1.25
+      },
+      {
+       "kind": "haul",
+       "title": "Out of the belts",
+       "text": "A crew hiding deep in the belts wants a sealed load slipped out to Haven through the Crucible. Nobody asks what it is.",
+       "goods": "meds",
+       "to": "haven",
+       "twist": "hidden",
+       "pay": 1.1
+      },
+      {
+       "kind": "escort",
+       "title": "Big hull through the Grind",
+       "text": "A capital miner has to cross the Grinding Belts, and it can't dodge. Clear the rocks and the raiders from its path.",
+       "pay": 1.35
+      }
+     ]
+    },
     "planets": 4,
     "star": "#ffd0a0",
     "nebula": [
@@ -8790,7 +9037,62 @@
      "music": "industrial",
      "ambience": "forge"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Keelhaven",
+       "metallic"
+      ],
+      [
+       "Rivet",
+       "desert"
+      ],
+      [
+       "Weld",
+       "volcanic"
+      ],
+      [
+       "Hullmark",
+       "frozen"
+      ],
+      [
+       "Gantry",
+       "gas"
+      ]
+     ],
+     "city": [
+      "Keelyard",
+      "Optimus",
+      "The shipwrights' city under the Slipways: dry docks, rivet halls and Optimus Heavy Industries' yard showroom of capital hulls."
+     ],
+     "landmark": [
+      "vx_lm_logihub",
+      2.6
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Fire-control cores",
+       "text": "Fire-control cores for the war council's newest warship at Clan Hold. It sails when the cores arrive, so don't be late.",
+       "goods": "cores",
+       "to": "clan_hold",
+       "twist": "rush",
+       "pay": 1.35
+      },
+      {
+       "kind": "escort",
+       "title": "Shakedown cruise",
+       "text": "A fresh-welded Clan warship is flying its shakedown cruise, and raiders want to test it first. Fly wing.",
+       "pay": 1.4
+      },
+      {
+       "kind": "bounty",
+       "title": "Slipway saboteur",
+       "text": "Someone cut the welds on a hull in the Slipways and ran. The shipwrights have put a price on them.",
+       "pay": 1.45
+      }
+     ]
+    },
     "planets": 5,
     "star": "#ffd0a0",
     "nebula": [
