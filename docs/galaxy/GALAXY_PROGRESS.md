@@ -69,7 +69,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 - [x] 8.1 Commodities and inventories
 - [x] 8.2 Production and consumption
-- [ ] 8.3 Freight flows and NPC traffic
+- [x] 8.3 Freight flows and NPC traffic
 - [ ] 8.4 Ore market regionalised
 - [ ] 8.5 Economic contracts
 - [ ] 8.6 Mining concessions
@@ -489,3 +489,22 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   `ECONOMY_TRADE` gained inputs so every maker trades one: settled buys
   alloys, capital coolant, trade biomass, military water. 8.3 swaps the
   abstract flow for visible haulers.
+- 8.3 notes: `careers/market.gd` swaps 8.2's instant supply for lots in
+  transit (S.inventory.freight: id, good, from, to, units, eta, the route
+  ids crossed, hauler). A buyer under target orders from the maker with the
+  best price gap less `FREIGHT_COST` a hop, up to target plus its smoothed
+  use (`_use`) times the transit time, at most `LOT` of its capacity per
+  order and one order per `ORDER_T` * hops^`HOP_EXP`, which keeps 8.2's
+  throughput. Transit is `TRANSIT_T0` + `TRANSIT_HOP` * hops^`HOP_EXP`.
+  `flight/traffic.gd`: a docked hauler `claim()`s a lot leaving its system
+  and flies it to the buyer's main station; docking there `deliver()`s it
+  (and it may claim a lot back home). A lot no hauler carries lands at its
+  eta; a carried one waits for its hauler up to `LATE`. `traffic.remove()`
+  (ambush, raid) `lose()`s the lot; `traffic.build()` (a load) unbinds every
+  lot, so a lot lands once. Haulers with no lot carry ore (not a commodity),
+  so no market goods come from nowhere. Piracy: `raid(route id, secs)`;
+  lots crossing a raided route lose `PIRACY_LOSS`, tallied in
+  S.inventory.lost. Measured: pirates on Ironwake-Cinder take ore at Cinder
+  from 1.08x to 1.34x; soak median stays 1.00. The live order book resets
+  when the game state changes (`_check_game`). 8.5 can read `freight()` and
+  `inbound()` for real needs; 9.4 conflict events can call `raid()`.

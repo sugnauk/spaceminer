@@ -23,19 +23,38 @@ extends RefCounted
 ##  * Consumption: a buyer's population and industry use target/USE_T a
 ##    second (less while short), and work through any surplus over target
 ##    in about ABSORB_T, so a store you flood frees up again.
-##  * Supply (the stand-in for 8.3's visible haulers): a buyer below target
-##    draws from the nearest maker with stock over open routes (blockaded
-##    or closed ones carry nothing; hidden passages count PASSAGE_HOPS),
-##    at most MAX_HOPS away, at cap/(FLOW_T * hops^2) a second, so far
-##    supply is thin; a drained maker counts FILL_W hops further. Cut a supply
-##    line and the next link runs short; open it and it recovers.
+##  * Freight (8.3): a buyer below target orders lots of each good it is
+##    short of, from the maker with the best price gap over open routes (gap
+##    = buyer's price factor - maker's, less FREIGHT_COST a hop; blockaded
+##    or closed routes carry nothing; hidden passages count PASSAGE_HOPS),
+##    at most MAX_HOPS away. It orders up to its target plus what it uses
+##    while a lot travels, a lot of at most LOT of its capacity once per
+##    ORDER_T * hops^HOP_EXP, so far supply is thin. The lot leaves the
+##    maker at once and is in transit (S.inventory.freight) for
+##    transit(hops) seconds. Cut a supply line and the next link runs short;
+##    open it and it recovers. Lots arrive in lumps, so an industrial buyer
+##    swings around a level a little under its target.
+##  * Haulers (flight/traffic.gd): a docked NPC hauler in the maker's system
+##    claim()s a lot and flies it; the lot is delivered when the hauler docks
+##    at the buyer (deliver()), and a hauler destroyed or raided loses it
+##    (lose()). A lot no hauler carries (the systems you are not in, or no
+##    hauler free) arrives on its own at its eta; a carried lot whose hauler
+##    is late by LATE arrives anyway. Each lot is delivered or lost once, by
+##    id, whichever level of the sim moves it, and traffic is rebuilt
+##    unbound on load, so cargo is never doubled.
+##  * Piracy: raid(route id, secs) puts pirates on a route; every lot that
+##    crosses it while they are there loses PIRACY_LOSS of its load, so the
+##    buyers downstream run short and dear.
 ##  * disrupt(si, secs) stops a system's makers (war damage, a test).
 ##  * Conservation: units move between stations and your hold, are created
 ##    only by extraction and salvage, turned into other goods by recipes and
-##    used up only by consumption.
+##    used up only by consumption, lost to pirates or spilled when a store is
+##    full on arrival (tallied in lost).
 ##
 ## State: S.inventory (store): {stock: {si: {good: units}}, down: {si:
-## until}}, built on first look.
+## until}, freight: [{id, k, from, to, n, t0, eta, via: [route ids],
+## hauler}], fid, raids: {route id: until}, lost: {good: units}}, built on
+## first look.
 
 var g
 var store_key := "inventory"
@@ -49,11 +68,19 @@ const RECOVER := 900.0      # reference swing time (s), kept for callers
 const PROD_T := 900.0       # a maker refills a full shelf in this long
 const USE_T := 3600.0       # a buyer at target uses target/USE_T a second
 const ABSORB_T := 900.0     # and works through any surplus over this long
-const FLOW_T := 1200.0      # supply rate cap/(FLOW_T * hops^2) a second
 const MAX_HOPS := 8.0
 const RESERVE := 0.5        # works stop when an input falls to half its target
 const HOP_EXP := 1.5         # supply thins with hops^HOP_EXP
-const FILL_W := 3.0         # hops a drained maker counts as
+const TRANSIT_T0 := 120.0   # a lot's transit: load, undock and dock
+const TRANSIT_HOP := 90.0   # plus this times hops^HOP_EXP
+const MIN_LOT := 0.1        # smallest lot, as a share of the buyer's target
+const LOT := 0.05           # biggest lot, as a share of the buyer's capacity
+const ORDER_T := 60.0      # a buyer orders a good once per ORDER_T * hops^HOP_EXP
+const FREIGHT_COST := 0.05  # price factor a trader allows for each hop
+const PIRACY_LOSS := 0.6    # share of a lot pirates take on a raided route
+const LATE := 1800.0        # a carried lot this late arrives without its hauler
+const USE_EMA := 600.0      # how fast a buyer's idea of its own use follows it
+const CLAIM_LEFT := 60.0    # a hauler claims a lot only with this much transit left
 const PASSAGE_HOPS := 2.0   # a hidden passage or corridor counts double
 const STEP := 5.0           # economy tick (s of play)
 const CHUNK := 60.0         # longest single sim step on catch-up
@@ -66,19 +93,29 @@ var _hops: Array = []       # [si][sj] route hops this tick (INF when cut)
 var _hops_sig := PackedByteArray()
 var _hops_src = null
 var _short := {}            # {si: {good: [missing inputs]}} (live, not saved)
-var _from := {}             # {si: {good: supplier si}} last tick
+var _from := {}             # {si: {good: supplier si}} latest order
+var _game = null            # the game state the live dicts below belong to
+var _use := {}              # {"si:good": units used a second, smoothed} (live)
+var _next := {}             # {"si:good": play time it may order again} (live)
+var _near := {}             # {"si:good": hops to its latest supplier} (live)
+var _via: Array = []        # [s0][v] = [previous system, route id] on the best path
 var _recipes := {}          # {si: [profile, {good: [inputs]}]} cache
 
 func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"stock": {}, "down": {}}
+	return {"stock": {}, "down": {}, "freight": [], "fid": 1, "raids": {}, "lost": {}}
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)
-	if not s.has("down") or not s.down is Dictionary:
-		s.down = {}
+	for k in ["down", "raids", "lost"]:
+		if not s.has(k) or not s[k] is Dictionary:
+			s[k] = {}
+	if not s.has("freight") or not s.freight is Array:
+		s.freight = []
+	if not s.has("fid"):
+		s.fid = 1
 	return s
 
 ## "sell" when the station sells k, "buy" when it buys k, "" otherwise.
@@ -233,18 +270,21 @@ func _route_hops():
 			if not open_r:
 				continue
 			var w := PASSAGE_HOPS if bool(r.get("hidden", false)) else 1.0
-			adj[int(r.ia)].append([int(r.ib), w])
-			adj[int(r.ib)].append([int(r.ia), w])
+			adj[int(r.ia)].append([int(r.ib), w, str(r.get("id", ""))])
+			adj[int(r.ib)].append([int(r.ia), w, str(r.get("id", ""))])
 	if _hops.size() == n and sig == _hops_sig and is_same(src, _hops_src):
 		return
 	_hops_sig = sig
 	_hops_src = src
 	_hops = []
+	_via = []
 	for s0 in range(n):
 		var d: Array = []
 		d.resize(n)
 		d.fill(INF)
 		d[s0] = 0.0
+		var via: Array = []
+		via.resize(n)
 		var open: Array = [s0]
 		while not open.is_empty():
 			var best := 0
@@ -259,7 +299,24 @@ func _route_hops():
 					if d[e[0]] == INF:
 						open.append(e[0])
 					d[e[0]] = nd
+					via[e[0]] = [u, e[2]]
 		_hops.append(d)
+		_via.append(via)
+
+## The route ids a lot crosses from a to b over open routes ([] if none).
+func path_via(a: int, b: int) -> Array:
+	if _hops.is_empty():
+		_route_hops()
+	var out: Array = []
+	if a < 0 or a >= _via.size() or b < 0 or b >= _via.size():
+		return out
+	var v := b
+	var guard := 0
+	while v != a and _via[a][v] != null and guard < 64:
+		out.push_front(str(_via[a][v][1]))
+		v = int(_via[a][v][0])
+		guard += 1
+	return out if v == a else []
 
 ## Makers make, buyers use, and supply flows from makers to buyers.
 func step(dt: float):
@@ -273,8 +330,20 @@ func step(dt: float):
 		sim(d)
 		left -= d
 
+## Live order book for another game (a load or a new game): forget it.
+func _check_game():
+	if is_same(_game, g.S):
+		return
+	_game = g.S
+	_use = {}
+	_next = {}
+	_near = {}
+	_from = {}
+	_short = {}
+
 ## One economy tick of dt seconds.
 func sim(dt: float):
+	_check_game()
 	var all: Dictionary = st().stock
 	var n: int = g.db.systems.size()
 	# this tick's targets and capacities, worked out once
@@ -295,6 +364,7 @@ func sim(dt: float):
 	var order: Array = g.merchant.ORDER
 	# production: raw first, then what is made from it (ORDER is by tier)
 	_short = {}
+	var used := {}              # units of each buyer's good used this tick
 	for si in range(n):
 		var d: Dictionary = all[str(si)]
 		var pr: Dictionary = g.merchant.profile(si)
@@ -325,6 +395,7 @@ func sim(dt: float):
 				continue
 			for i in recipe(si, k):
 				d[i] = maxf(0.0, float(d[i]) - m)
+				used["%d:%s" % [si, i]] = float(used.get("%d:%s" % [si, i], 0.0)) + m
 			d[k] = float(d[k]) + m
 	# consumption
 	for si in range(n):
@@ -334,8 +405,16 @@ func sim(dt: float):
 			var t: float = tg[si][k]
 			var use := minf(s, t) * dt / USE_T + maxf(0.0, s - t) * minf(1.0, dt / ABSORB_T)
 			d[k] = maxf(0.0, s - use)
-	# supply: each buyer below target draws from its nearest maker
-	_from = {}
+			var uk := "%d:%s" % [si, k]
+			var rate := (float(used.get(uk, 0.0)) + minf(s, t) * dt / USE_T) / dt
+			_use[uk] = lerpf(float(_use.get(uk, rate)), rate, minf(1.0, dt / USE_EMA))
+	# freight: lots in transit arrive, buyers short of a good order a lot
+	_arrive(caps)
+	var now := float(g.S.get("play_time", 0.0))
+	var inbound := {}
+	for f in st().freight:
+		var key := "%d:%s" % [int(f.to), str(f.k)]  # same key as _use
+		inbound[key] = float(inbound.get(key, 0.0)) + float(f.n)
 	var makers := {}
 	for k in order:
 		makers[k] = []
@@ -344,34 +423,197 @@ func sim(dt: float):
 			makers[k].append(si)
 	for si in range(n):
 		var d: Dictionary = all[str(si)]
-		var c: float = caps[si]
 		for k in g.merchant.profile(si).consumes:
-			var want: float = tg[si][k] - float(d[k])
-			if want <= 0.0:
+			var uk := "%d:%s" % [si, k]
+			var t: float = tg[si][k]
+			# order up to target plus what it uses while the next lot travels
+			var on: float = float(inbound.get(uk, 0.0))
+			var lead: float = float(_use.get(uk, 0.0)) * transit(maxf(1.0, float(_near.get(uk, 1.0))))
+			var want: float = t + lead - float(d[k]) - on
+			if want < maxf(1.0, MIN_LOT * t) or float(d[k]) >= t:
 				continue
+			if now < float(_next.get(uk, -INF)):
+				continue
+			var fi := _f(t, float(d[k]))
 			var best := -1
 			var bh := INF
-			var bs := INF
+			var bs := -INF
 			for sj in makers[k]:
 				var h: float = _hops[si][sj]
 				var have := float(all[str(sj)][k])
 				if h == INF or h <= 0.0 or have < 1.0:
 					continue
-				# nearest first, but a drained maker loses to a stocked one
-				var sc := h + FILL_W * (1.0 - clampf(have / maxf(1.0, tg[sj][k]), 0.0, 1.0))
-				if sc < bs:
+				# the best price gap after freight; a drained maker is dear
+				var gap := fi - _f(tg[sj][k], have)
+				if gap <= 0.0:
+					continue
+				var sc := gap - FREIGHT_COST * h
+				if sc > bs:
 					best = sj
 					bh = h
 					bs = sc
 			if best < 0:
+				if _from.has(si):
+					_from[si].erase(k)
 				continue
+			_near[uk] = bh
 			var src: Dictionary = all[str(best)]
-			var m := minf(minf(want, c * dt / (FLOW_T * pow(bh, HOP_EXP))), float(src[k]))
+			var m := minf(minf(want, LOT * caps[si]), floorf(float(src[k])))
+			if m < 1.0:
+				continue
 			src[k] = float(src[k]) - m
-			d[k] = float(d[k]) + m
+			ship(best, si, k, m, bh)
+			# one lot per ORDER_T * hops^HOP_EXP: far supply is thin
+			_next[uk] = now + ORDER_T * pow(bh, HOP_EXP)
 			if not _from.has(si):
 				_from[si] = {}
 			_from[si][k] = best
+
+## Price factor for a stock against a target (factor() without lookups).
+func _f(t: float, s: float) -> float:
+	return clampf(pow(t / maxf(1.0, s), ELASTIC), FLOOR, CEIL)
+
+# ------------------------------------------------------- freight (8.3)
+
+## Seconds a lot takes over h hops.
+func transit(h: float) -> float:
+	return TRANSIT_T0 + TRANSIT_HOP * pow(maxf(1.0, h), HOP_EXP)
+
+## Put a lot of n units of k in transit from a to b (already taken out of
+## a's stock). Returns the lot.
+func ship(a: int, b: int, k: String, n: float, h := -1.0) -> Dictionary:
+	var s := st()
+	if h < 0.0:
+		h = hops(a, b)
+	var now := float(g.S.get("play_time", 0.0))
+	var f := {"id": int(s.fid), "k": k, "from": a, "to": b, "n": n, "t0": now,
+		"eta": now + transit(h if h != INF else 1.0), "via": path_via(a, b), "hauler": -1}
+	s.fid = int(s.fid) + 1
+	s.freight.append(f)
+	return f
+
+## Every lot in transit.
+func freight() -> Array:
+	return st().freight
+
+func lot(id: int) -> Dictionary:
+	for f in st().freight:
+		if int(f.id) == id:
+			return f
+	return {}
+
+## Units of a good in transit (conservation checks).
+func in_transit(k: String) -> float:
+	var n := 0.0
+	for f in st().freight:
+		if str(f.k) == k:
+			n += float(f.n)
+	return n
+
+## Units of a good on its way to a station.
+func inbound(si: int, k: String) -> float:
+	var n := 0.0
+	for f in st().freight:
+		if int(f.to) == si and str(f.k) == k:
+			n += float(f.n)
+	return n
+
+## A docked hauler in system a takes the oldest lot leaving a that no other
+## hauler carries (to b only, when b >= 0). Returns the lot or {}.
+func claim(a: int, hauler_id: int, b := -1) -> Dictionary:
+	var now := float(g.S.get("play_time", 0.0))
+	for f in st().freight:
+		if int(f.from) != a or int(f.hauler) >= 0 or (b >= 0 and int(f.to) != b):
+			continue
+		if float(f.eta) - now < CLAIM_LEFT:
+			continue
+		f.hauler = hauler_id
+		return f
+	return {}
+
+## Traffic was rebuilt: no lot has a hauler any more.
+func unbind_all():
+	for f in st().freight:
+		f.hauler = -1
+
+## Pirates on a route for secs of play time.
+func raid(route_id: String, secs: float):
+	st().raids[route_id] = float(g.S.get("play_time", 0.0)) + secs
+
+func end_raid(route_id: String):
+	st().raids.erase(route_id)
+
+func raided(route_id: String) -> bool:
+	var u = st().raids.get(route_id, null)
+	if u == null:
+		return false
+	if float(g.S.get("play_time", 0.0)) >= float(u):
+		st().raids.erase(route_id)
+		return false
+	return true
+
+## A lot reaches its buyer now (its hauler docked). Pirates on a route it
+## crossed take their share; a full store spills the rest. Returns units
+## delivered (0 when the lot was already delivered or lost).
+func deliver(id: int) -> float:
+	var s := st()
+	for i in range(s.freight.size()):
+		var f: Dictionary = s.freight[i]
+		if int(f.id) != id:
+			continue
+		s.freight.remove_at(i)
+		return _land(f, cap(int(f.to)))
+	return 0.0
+
+func _land(f: Dictionary, c: float) -> float:
+	var n := float(f.n)
+	for rid in f.get("via", []):
+		if raided(str(rid)):
+			_tally(str(f.k), n * PIRACY_LOSS)
+			n *= 1.0 - PIRACY_LOSS
+	var d := inv(int(f.to))
+	if role(int(f.to), str(f.k)) != "buy":
+		_tally(str(f.k), n)
+		return 0.0
+	var put_n := minf(n, maxf(0.0, c - float(d[f.k])))
+	_tally(str(f.k), n - put_n)
+	d[f.k] = float(d[f.k]) + put_n
+	return put_n
+
+## A lot is gone (its hauler destroyed or raided). Returns units lost.
+func lose(id: int) -> float:
+	var s := st()
+	for i in range(s.freight.size()):
+		if int(s.freight[i].id) == id:
+			var f: Dictionary = s.freight[i]
+			s.freight.remove_at(i)
+			_tally(str(f.k), float(f.n))
+			return float(f.n)
+	return 0.0
+
+func _tally(k: String, n: float):
+	if n > 0.0:
+		st().lost[k] = float(st().lost.get(k, 0.0)) + n
+
+## Lots due arrive: any no hauler carries, and carried ones LATE overdue.
+func _arrive(caps: Array):
+	var s := st()
+	var now := float(g.S.get("play_time", 0.0))
+	var keep: Array = []
+	var due: Array = []
+	for f in s.freight:
+		var late := float(f.eta) + (LATE if int(f.hauler) >= 0 else 0.0)
+		if now >= late:
+			due.append(f)
+		else:
+			keep.append(f)
+	if due.is_empty():
+		return
+	s.freight = keep
+	for f in due:
+		if int(f.hauler) >= 0 and g.get("traffic") != null and g.traffic.has_method("freight_gone"):
+			g.traffic.freight_gone(int(f.hauler), int(f.id))
+		_land(f, float(caps[int(f.to)]) if int(f.to) < caps.size() else cap(int(f.to)))
 
 ## One line for the trade terminal.
 func stock_text(si: int, k: String) -> String:
@@ -387,6 +629,9 @@ func stock_text(si: int, k: String) -> String:
 			var r := room(si, k)
 			if r <= 0:
 				return "store full"
+			var on := inbound(si, k)
+			if on >= 1.0:
+				return "wants %d, %d on the way" % [r, int(on)]
 			if stock(si, k) < target(si, k) * 0.5 and not _hops.is_empty() and source(si, k) < 0:
 				return "wants %d, no supply" % r
 			return "wants %d" % r
