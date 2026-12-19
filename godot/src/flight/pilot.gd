@@ -556,6 +556,10 @@ func repair_all() -> bool:
 func _sec(wi: int) -> String:
 	return g.universe.security_of_planet(wi)
 
+## Ambushes go by the danger to you (task 6.3), sites by the system's own.
+func _danger(wi: int) -> String:
+	return g.authority.danger_key_of_planet(wi) if g.get("authority") != null else _sec(wi)
+
 ## Hostile site defenders still alive for `id`.
 func defenders(w: Dictionary, id: String) -> int:
 	var n := 0
@@ -628,12 +632,12 @@ func _on_enter(info: Dictionary):
 	if g.get("travel_events") != null:
 		return
 	if str(info.get("how", "")) in ["lightspeed", "jump"]:
-		var chance: float = AMBUSH.get(_sec(int(info.get("wi", g.S.current))), 0.0)
+		var chance: float = AMBUSH.get(_danger(int(info.get("wi", g.S.current))), 0.0)
 		if rng.randf() < chance:
 			ambush_t = 4.0
 
 func spring_ambush(wi: int):
-	var n := 2 + (1 if _sec(wi) == "outer" else 0)
+	var n := 2 + (1 if _danger(wi) == "outer" else 0)
 	var a := rng.randf() * TAU
 	for i in range(n):
 		var p: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(a + i * 0.4) * 520.0

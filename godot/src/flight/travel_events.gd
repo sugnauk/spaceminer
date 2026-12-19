@@ -232,7 +232,7 @@ func _on_enter(info: Dictionary):
 	if not auto or not how in ["lightspeed", "jump"]:
 		return
 	var wi := int(info.get("wi", g.S.current))
-	var kind := roll_trip(g.universe.security_of_planet(wi), how)
+	var kind := roll_trip(_danger(wi), how)
 	if kind != "":
 		queue(kind, wi)
 
@@ -242,7 +242,7 @@ func _on_enter(info: Dictionary):
 func roll_hop(wi: int) -> String:
 	if not auto:
 		return ""
-	var kind := roll_trip(g.universe.security_of_planet(wi), "hop")
+	var kind := roll_trip(_danger(wi), "hop")
 	if kind != "" and kind != "ambush":
 		queue(kind, wi)
 		ev.wait = START_DELAY
@@ -255,7 +255,12 @@ func _on_destroyed(info: Dictionary):
 ## Queue an event at a planet: it starts once you are clear of the station.
 func queue(kind: String, wi: int):
 	_sync()
-	ev = {"kind": kind, "wi": wi, "sec": g.universe.security_of_planet(wi), "stage": "pending", "t": 0.0, "p": Vector2.ZERO}
+	ev = {"kind": kind, "wi": wi, "sec": _danger(wi), "stage": "pending", "t": 0.0, "p": Vector2.ZERO}
+
+## Task 6.3: trouble is rolled by the danger to you (your standing and
+## record), not the system's own security.
+func _danger(wi: int) -> String:
+	return g.authority.danger_key_of_planet(wi) if g.get("authority") != null else g.universe.security_of_planet(wi)
 
 # --------------------------------------------------------------- stepping
 
@@ -316,7 +321,7 @@ func _cruise(dt: float):
 		if float(s.cruise) >= CRUISE_LEG:
 			s.cruise = 0.0
 			if auto:
-				var kind := roll_trip(g.universe.security_of_planet(int(g.S.current)), "cruise")
+				var kind := roll_trip(_danger(int(g.S.current)), "cruise")
 				if kind != "":
 					queue(kind, int(g.S.current))
 					ev.wait = START_DELAY

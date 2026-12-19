@@ -56,7 +56,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 - [x] 6.1 Authorities and laws
 - [x] 6.2 Local security numbers (and overlay 2.4)
-- [ ] 6.3 Danger to you
+- [x] 6.3 Danger to you
 - [ ] 6.4 Records and response
 - [ ] 6.5 Smuggling career
 - [ ] 6.6 Reputation with organisations
@@ -140,6 +140,20 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 6.3 notes: `careers/authority.gd danger(si)` gives {level, why}: the 6.2
+  label read through your standing with the authority's faction
+  (`faction` in content_law.py) and your wanted level there. Wanted 2+ or a
+  faction that attacks you on sight (Hostile standing; the Swarm always) is
+  `hostile`; patrols that do not protect outsiders (Clans, Swarm) guard you
+  only from Friendly up, else `lawless`; Unfriendly or wanted 1 is one step
+  worse. `danger_key()` maps it to core / frontier / outer (Hostile is
+  outer) for travel events, ambushes (`pilot._danger`), freight
+  interdiction and `planner.sec_risk()`. `universe.security()` stays the
+  system's own key (sites, services, `lawful()`, rent, pay). For a new
+  pilot every system's danger key equals its security key, so the opening
+  balance is unchanged. Shown on the HUD (under the system name), the map
+  panel, the Wristlink law page and the Security overlay (now coloured by
+  danger to you).
 - 6.2 notes: `careers/authority.gd numbers(si)` gives coverage, crime and
   customs (0-100) and the derived label (`level_of`, GALAXY_BALANCE.md
   section 2). Coverage = authority `patrol` (content_law.py) + `POSTS`

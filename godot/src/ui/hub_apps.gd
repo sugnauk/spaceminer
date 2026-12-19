@@ -288,6 +288,8 @@ func build_law(body: VBoxContainer):
 		body.add_child(ui.lbl("Banned goods: %s" % g.authority.goods_text(si), 8, Style.TEXT))
 		# 6.2: how well this law is watched here
 		body.add_child(ui.wrap_lbl("Security: %s" % g.authority.security_text(si), 8, Style.TEXT, _w()))
+		# 6.3: what that means for you, from your standing and record
+		body.add_child(ui.wrap_lbl("Danger to you: %s" % g.authority.danger_text(si), 8, g.authority.danger_col(si), _w()))
 		var why := str(g.authority.post_of(si).get("why", ""))
 		if why != "":
 			body.add_child(ui.wrap_lbl(why + ".", 8, Style.DIM, _w()))

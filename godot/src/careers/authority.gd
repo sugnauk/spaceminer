@@ -27,7 +27,10 @@ extends RefCounted
 ##    distance from the station planet, the station and the gates.
 ##    law.gd witnessed() asks coverage_at(), so Clan and Swarm law now bite
 ##    in their own space. Authorities that do not protect outsiders (Clans,
-##    Swarm, syndicate) still read Lawless to a traveller until 6.3.
+##    Swarm, syndicate) keep the outer balance key.
+##  * Danger to you (task 6.3): danger(si) reads the label through your
+##    standing and record (see the section at the end). Map, HUD and the
+##    tables that roll trouble for you use it.
 ##  * Arriving in a system under a different authority shows a one-line
 ##    notice of whose law you are under and what it bans.
 
@@ -150,6 +153,8 @@ func _on_enter(info: Dictionary):
 	if last_key != "" and k != last_key:
 		var a := get_auth(k)
 		g.notify("You are under %s here. Banned: %s." % [str(a.get("name", "")), goods_text(si)], Color("#7fd3ff"))
+	if k != last_key and danger_level(si) == "hostile":
+		g.notify("Hostile space for you: %s." % str(danger(si).why), Color(DANGER_COLS.hostile))
 	last_key = k
 
 # ------------------------------------------------- security numbers (6.2)
@@ -359,3 +364,82 @@ func security_text(si: int) -> String:
 	if not n.protects and float(n.coverage) >= FRONTIER_COV:
 		t += ". Its patrols guard their own, not outsiders"
 	return t
+
+# ------------------------------------------------- danger to you (6.3)
+
+## Security is the system's; danger is yours (GALAXY_DESIGN.md section 4).
+## The same four labels, plus Hostile, read through your standing with the
+## authority's faction and your record here:
+##  * Hostile: you are wanted 2+ here (the police hunt you), or its faction
+##    attacks you on sight (Hostile standing; the Swarm always).
+##  * Lawless: its patrols do not guard you. Clans and Swarm guard only
+##    their own, so their space reads Lawless until you are Friendly with
+##    them; then you read their coverage like anyone else's.
+##  * otherwise the system's own label, one step worse when its faction
+##    is Unfriendly to you or you are wanted 1 (patrols look the other way).
+## danger_key() turns it into core / frontier / outer for the tables that
+## roll trouble for you (travel events, ambushes, freight interdiction,
+## the planner's safest route). universe.security() stays the system's.
+const DANGERS := ["secured", "patrolled", "frontier", "lawless", "hostile"]
+const DANGER_NAMES := {"secured": "Secured", "patrolled": "Patrolled", "frontier": "Frontier", "lawless": "Lawless", "hostile": "Hostile"}
+const DANGER_KEY := {"secured": "core", "patrolled": "frontier", "frontier": "frontier", "lawless": "outer", "hostile": "outer"}
+const DANGER_COLS := {"secured": "#5fe0c0", "patrolled": "#6aa8ff", "frontier": "#ffd27a", "lawless": "#ff6a5a", "hostile": "#ff2a4a"}
+const HUNTED_WANTED := 2         # the police come for you from this level (traffic.gd)
+const GUARDED_RANK := 3          # Friendly: a faction's patrols guard you
+const COLD_RANK := 1             # Unfriendly: they look the other way
+
+## The faction behind system si's law ("" for charters, colonies, nobody).
+func faction_of(si: int) -> String:
+	return str(of(si).get("faction", ""))
+
+## {level, why}: how dangerous system si is to you right now.
+func danger(si: int) -> Dictionary:
+	if si < 0 or si >= g.db.systems.size():
+		return {"level": "lawless", "why": "Nobody is coming to help"}
+	var n := numbers(si)
+	var fac := faction_of(si)
+	var rep = g.get("reputation")
+	var fname := str(g.factions.def(fac).get("name", fac)) if fac != "" and g.get("factions") != null else ""
+	var w: int = g.law.wanted(si) if g.get("law") != null else 0
+	if w >= HUNTED_WANTED:
+		return {"level": "hostile", "why": "Wanted %d here: the police hunt you" % w}
+	if fac != "" and g.get("combat") != null and g.combat.hostile(fac, "you"):
+		return {"level": "hostile", "why": "The %s attack you on sight" % fname}
+	var r: int = rep.rank(fac) if fac != "" and rep != null else 2
+	var guarded := protects(si) or (fac != "" and r >= GUARDED_RANK)
+	if not guarded:
+		if fac != "" and float(n.coverage) >= FRONTIER_COV:
+			return {"level": "lawless", "why": "The %s guard only their own: be Friendly with them" % fname}
+		return {"level": "lawless", "why": "Nobody patrols here"}
+	var i := LEVELS.find(str(n.level))
+	var why := "The %s guard you as a friend" % fname if not protects(si) else "Patrols cover you"
+	if i >= LEVELS.size() - 1:
+		why = "Too few patrols to help you"
+	elif w == 1:
+		i += 1
+		why = "Wanted 1 here: patrols won't help you"
+	elif fac != "" and r <= COLD_RANK:
+		i += 1
+		why = "%s are %s to you: patrols look away" % [fname, rep.rank_name(fac)]
+	return {"level": LEVELS[mini(i, LEVELS.size() - 1)], "why": why}
+
+func danger_level(si: int) -> String:
+	return str(danger(si).level)
+
+func danger_name(si: int) -> String:
+	return str(DANGER_NAMES[danger_level(si)])
+
+func danger_col(si: int) -> Color:
+	return Color(DANGER_COLS[danger_level(si)])
+
+## core / frontier / outer for the tables that roll trouble for you.
+func danger_key(si: int) -> String:
+	return str(DANGER_KEY[danger_level(si)])
+
+func danger_key_of_planet(wi: int) -> String:
+	return danger_key(g.db.system_of(wi))
+
+## "Secured: Concord law patrols cover you" for panels.
+func danger_text(si: int) -> String:
+	var d := danger(si)
+	return "%s: %s" % [DANGER_NAMES[d.level], d.why]
