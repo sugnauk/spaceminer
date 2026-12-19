@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.96.0 (2026-12-19)
+
+- The galaxy map now shows each faction's territory as a glowing blob that follows who holds each system, with the faction's name written across it.
+- Borders redraw when a system changes hands, and a faint orange outline marks the systems you hold.
+
 ## v0.95.0 (2026-12-19)
 
 - The galaxy map is redrawn as the Settled Space atlas: a nebula backdrop, glowing stars, gold crowns on faction capitals and a START tag on Kepler Reach.
