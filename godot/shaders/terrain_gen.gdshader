@@ -39,6 +39,8 @@ uniform float skyline = 46.0;
 // v0.94 cyberpunk capitals: the whole map is metal deck plating with neon
 // grid lines (no grass, rock or relief)
 uniform int deck = 0;
+// v0.94 market canyon: each level its own floor (1 = on)
+uniform int tiers = 0;
 
 float h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031 + seed * 0.0137);
@@ -220,11 +222,86 @@ void fragment() {
 			mat = (g4.x < 0.012 || g4.y < 0.012) ? 53 : ((gf.x < 0.04 || gf.y < 0.04) ? 6 : 10);
 		}
 		if (surf > 4.5 && surf < 5.5) mat = 9;
-		// grime: dark patches, the odd puddle, worn paint at the edges
 		bool river = surf > 6.5;
+		float gth = 0.7;                               // grime threshold (lower = dirtier)
+		float pth = 0.79;                              // puddle threshold
+		if (tiers == 1 && !river && !stair) {
+			int tl = int(lv + 0.5);
+			h = base_h + lv * level_h;
+			if (tl >= 5) {
+				// skyline deck: big pale plates, glass inlays, cyan seams
+				vec2 bc = floor(gt / 48.0);
+				vec2 bf = fract(gt / 48.0);
+				bool sm = bf.x < 0.025 || bf.y < 0.025;
+				mat = sm ? 6 : (h21(bc + 1.0) > 0.5 ? 117 : (h21(bc + 2.0) > 0.4 ? 119 : 118));
+				if (abs(bf.x - 0.5) < 0.18 && abs(bf.y - 0.5) < 0.18 && h21(bc + 6.0) > 0.55) mat = 10;
+				if (sm && h21(floor(gt / 144.0)) > 0.72) { mat = 53; h += 0.2; }
+				gth = 0.84; pth = 0.95;
+			} else if (tl == 4) {
+				// gear row: tread plate in gunmetal, hazard bands along the brinks
+				vec2 bc = floor(gt / 32.0);
+				vec2 bf = fract(gt / 32.0);
+				mat = h21(bc + 4.0) > 0.5 ? 78 : 79;
+				vec2 st = fract(gt / 4.0) - 0.5;
+				if (abs(st.x + st.y) < 0.12 && mod(floor(gt.x / 4.0) + floor(gt.y / 4.0), 2.0) < 0.5) { mat = 7; h += 0.3; }
+				if (bf.x < 0.03 || bf.y < 0.03) mat = 9;
+				float ah = 0.0;
+				float sa;
+				if (level_at(gt + vec2(0.0, 10.0), sa) < lv - 0.5) ah = 1.0;
+				if (ah > 0.5) mat = mod(floor((gt.x + gt.y) / 6.0), 2.0) < 1.0 ? 19 : 20;
+				gth = 0.68;
+			} else if (tl == 3) {
+				// tech strip: black glass tiles with violet circuit traces
+				vec2 bc = floor(gt / 16.0);
+				vec2 bf = fract(gt / 16.0);
+				mat = h21(bc + 8.0) > 0.5 ? 94 : 95;
+				if (bf.x < 0.06 || bf.y < 0.06) mat = 6;
+				float tr = h21(bc + 11.0);
+				if (tr > 0.72 && abs(bf.y - 0.5) < 0.05) { mat = 97; h += 0.2; }
+				if (tr < 0.12 && abs(bf.x - 0.5) < 0.05) { mat = 53; h += 0.2; }
+				if (tr > 0.95 && length(bf - 0.5) < 0.16) mat = 96;
+				gth = 0.78; pth = 0.88;
+			} else if (tl == 2) {
+				// neon plaza: dark hex-cut pavers with magenta inlay rings
+				vec2 q = gt / 6.0;
+				float row = floor(q.y);
+				float col = floor((q.x + mod(row, 2.0) * 0.5) / 2.0);
+				vec2 bf = vec2(fract((q.x + mod(row, 2.0) * 0.5) / 2.0), fract(q.y));
+				float t = h21(vec2(col, row) + 13.0);
+				mat = t > 0.66 ? 116 : (t > 0.33 ? 114 : 90);
+				if (bf.x < 0.06 || bf.y < 0.12) { mat = 9; h -= 0.3; }
+				vec2 rc = fract(gt / 96.0) - 0.5;
+				float rr = length(rc);
+				if (abs(rr - 0.16) < 0.01 && h21(floor(gt / 96.0) + 3.0) > 0.55) { mat = h21(floor(gt / 96.0)) > 0.5 ? 58 : 53; h += 0.2; }
+				gth = 0.8;
+			} else if (tl == 1) {
+				// night market street: soot-black asphalt, worn red lane paint,
+				// puddles holding the red and magenta of the signs above
+				vec2 bc = floor(gt / 40.0);
+				vec2 bf = fract(gt / 40.0);
+				mat = h21(bc + 21.0) > 0.5 ? 115 : 101;
+				if (vnoise(gt * 0.09) > 0.64) mat = 6;
+				if (bf.x < 0.02 || bf.y < 0.02) mat = 9;
+				float cr = abs(vnoise(gt * 0.04 + 3.0) - 0.5);
+				if (cr < 0.012) { mat = 9; h -= 0.4; }
+				if (abs(fract(gt.y / 80.0) - 0.5) < 0.02 && fract(gt.x / 20.0) < 0.6) mat = vnoise(gt * 0.2) > 0.4 ? 55 : 101;
+				float pd = fbm(gt * 0.05 + 91.0);
+				if (pd > 0.7) { mat = pd > 0.74 ? 58 : 10; h -= 0.3; }
+				gth = 0.6; pth = 0.7;
+			} else {
+				// riverside: wet steel grating, teal light pooling in the puddles
+				vec2 gf = fract(gt / 3.0);
+				mat = (gf.x < 0.34 || gf.y < 0.34) ? 9 : (h21(floor(gt / 36.0)) > 0.5 ? 6 : 5);
+				if (fract(gt.y / 36.0) < 0.05) mat = 7;
+				float wet = fbm(gt * 0.03 + 55.0);
+				if (wet > 0.66) mat = wet > 0.72 ? 64 : 10;
+				gth = 0.8; pth = 0.74;
+			}
+		}
+		// grime: dark patches, the odd puddle, worn paint at the edges
 		float gr = river ? 0.0 : fbm(gt * 0.035 + 40.0);
-		if (gr > 0.7 && mat != 53 && mat != 9) mat = gr > 0.75 ? 101 : 104;
-		if (!river && fbm(gt * 0.05 + 77.0) > 0.79 && mat != 53) { mat = 9; h -= 0.3; }
+		if (gr > gth && mat != 53 && mat != 9 && mat != 97) mat = gr > gth + 0.05 ? 101 : 104;
+		if (!river && fbm(gt * 0.05 + 77.0) > pth && mat != 53) { mat = 9; h -= 0.3; }
 		vec2 mh = fract(gt / (tt * 5.0)) - 0.5;
 		if (!river && length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
 		if (stair) {

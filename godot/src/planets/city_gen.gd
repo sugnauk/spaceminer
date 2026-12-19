@@ -448,8 +448,22 @@ static func _fill(m: Dictionary, rng: RandomNumberGenerator):
 		for i in range(int(rg[1])):
 			_fill_one(m, rng, avoid, rr.position + Vector2(rng.randf() * rr.size.x, rng.randf() * rr.size.y))
 
+## The market canyon's levels each have their own street furniture, top
+## (clean skyline deck) to bottom (wet riverside), index = level.
+const FILL_TIER := [
+	[["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0], ["vx_city_neonpost", Vector2(6, 6), 1.0], ["vx_city_barrier", Vector2(24, 6), 1.0]],
+	[["vx_city_stall", Vector2(40, 22), 1.0], ["vx_int_clut_sacks", Vector2(18, 14), 1.0], ["vx_int_clut_junk", Vector2.ZERO, 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0], ["vx_city_foodcart", Vector2(44, 22), 1.0], ["vx_int_clut_crates", Vector2(24, 18), 1.0]],
+	[["vx_city_glowtree", Vector2(18, 14), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_city_neonpost", Vector2(6, 6), 1.0], ["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0]],
+	[["vx_int_vending", Vector2(20, 12), 1.0], ["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_city_ac", Vector2(22, 12), 1.0], ["vx_city_sign_v", Vector2(12, 8), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0]],
+	[["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut_barrels", Vector2(20, 16), 1.0], ["vx_int_clut_canisters", Vector2(16, 12), 1.0], ["vx_city_crawler", Vector2(40, 24), 1.0], ["vx_city_ac", Vector2(22, 12), 1.0], ["vx_int_clut_cables", Vector2.ZERO, 1.0]],
+	[["vx_int_planter_big", Vector2(30, 14), 1.0], ["vx_int_plant", Vector2(14, 12), 1.0], ["vx_city_bench", Vector2(40, 10), 1.0], ["vx_int_holo_globe", Vector2(20, 14), 1.0], ["vx_city_glowtree", Vector2(18, 14), 1.0]]]
+
 static func _fill_one(m: Dictionary, rng: RandomNumberGenerator, avoid: Array, p: Vector2):
-	var pick: Array = FILL[rng.randi() % FILL.size()]
+	var pool: Array = FILL
+	if str(m.get("district", "")) == "market":
+		var pt := Gen.tile_of(p)
+		pool = FILL_TIER[clampi(int(m.lv[Gen.idx(clampi(pt.x, 0, Gen.W - 1), clampi(pt.y, 0, Gen.H - 1))]), 0, 5)]
+	var pick: Array = pool[rng.randi() % pool.size()]
 	var sz: Vector2 = pick[1]
 	var box := Rect2(p - sz * 0.5 - Vector2(14, 14), sz + Vector2(28, 28))
 	var ok := true
@@ -470,7 +484,7 @@ static func _fill_one(m: Dictionary, rng: RandomNumberGenerator, avoid: Array, p
 	if int(m.lv[Gen.idx(t.x, t.y + 1)]) != lv0 or int(m.lv[Gen.idx(t.x, t.y - 1)]) != lv0 or int(m.lv[Gen.idx(t.x, t.y + 2)]) != lv0:
 		return
 	_prop(m, str(pick[0]), p, rng.randf_range(0.9, 1.15), sz)
-	if str(pick[0]) in ["vx_city_billboard", "vx_city_stall", "vx_int_vending", "vx_city_sign_v"]:
+	if str(pick[0]) in ["vx_city_billboard", "vx_city_stall", "vx_int_vending", "vx_city_sign_v", "vx_city_neonpost", "vx_int_holo_globe", "vx_city_glowtree", "vx_city_foodcart"]:
 		m.lamps.append(p + Vector2(0, 12))
 
 static func _crowd(m: Dictionary, zone: Rect2, n: int, rng: RandomNumberGenerator):
