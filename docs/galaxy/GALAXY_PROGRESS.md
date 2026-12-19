@@ -34,7 +34,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone B: The Frontier
 
-- [ ] 3.1 Region modifier module
+- [x] 3.1 Region modifier module (PR #243)
 - [ ] 3.2 Regions in play
 - [ ] 3.3 Region content
 - [ ] 3.4 Hull and gear counters
@@ -126,3 +126,10 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   pings `ping` passages (Ember to Gallows Rock, Glacier to Haven); a tier 2
   drive plots Farwatch to Vharr Gate. The Keth to Highbank corridor waits for
   clearance in 6.1. Other finds (charts, contracts, standing) are 7.2.
+- 3.1 notes: `galaxy/regions.gd` (`g.regions`) answers "what environment
+  is here": `of_system(si)`, `of_planet(wi)`, `here()` and `at_atlas(p)`
+  (a 40x25 grid built from the ATLAS.regions blobs). Shapes and system
+  membership come from the atlas data; the modifier values (scan, detect,
+  fuel, speed, wear, hazard, rocks, rescue), HUD warning and counter text
+  per region are in `regions.gd MODS`. Nothing applies them yet: 3.2 wires
+  them into flight, scanning, combat and fuel, warnings first.

@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_benchmark]
 
 func run_all():
@@ -473,6 +473,56 @@ func first_of(arch: String) -> int:
 		if g.galaxy.archetype(si) == arch:
 			return si
 	return -1
+
+## Environmental regions (galaxy redesign 3.1): one lookup for "what
+## environment is here", by system, planet or map point.
+func test_regions():
+	var Rg = g.regions
+	var k := func(key): return g.db.system_by_key(key)
+	var at: Dictionary = g.db.data.ATLAS
+	# data: every atlas region has a modifier entry and every set has every key
+	ok(Rg.keys().size() == at.regions.size() and Rg.keys().size() == 8, "every atlas region is indexed (%d)" % Rg.keys().size())
+	for key in Rg.keys():
+		ok(Rg.MODS.has(key) and Rg.warning(key) != "" and Rg.counter(key) != "", "%s has modifiers, a warning and a counter" % key)
+		var m: Dictionary = Rg.mods(key)
+		for nk in Rg.NEUTRAL:
+			ok(m.has(nk), "%s carries %s" % [key, nk])
+		ok(m != Rg.NEUTRAL and not Rg.effect_lines(m).is_empty(), "%s changes something" % key)
+		ok(float(m.hazard) > 0.0 and float(m.hazard) <= 1.0 and float(m.scan) > 0.0 and float(m.speed) > 0.0, "%s values are in range" % key)
+	for key in Rg.MODS:
+		ok(key in Rg.keys(), "modifiers for a known region: %s" % key)
+	# systems and planets
+	ok(Rg.key_of_system(k.call("kepler")) == "" and Rg.of_system(k.call("kepler")) == Rg.NEUTRAL, "Kepler Reach is open space")
+	ok(Rg.key_of_system(k.call("ironwake")) == "crucible" and float(Rg.of_system(k.call("ironwake")).wear) > 0.0, "Ironwake is in the Crucible and wears hulls")
+	ok(float(Rg.of_system(k.call("outlaw_port")).scan) < 1.0, "the Veil cuts scanner range at Gallows Rock")
+	ok(not bool(Rg.of_system(k.call("farwatch")).rescue), "no rescue in the Eastern Gulf")
+	ok(Rg.key_of_system(k.call("eidolon")) == "maelstrom", "Eidolon Rift is in the Maelstrom")
+	var wi: int = g.db.capital_planet(k.call("cinder"))
+	ok(Rg.key_of_planet(wi) == "crucible", "a planet shares its system's region")
+	g.S.current = wi
+	ok(Rg.here_key() == "crucible" and Rg.here() == Rg.mods("crucible"), "here() is the current planet's region")
+	ok(Rg.key_of_system(-1) == "" and Rg.key_of_planet(99999) == "", "out-of-range lookups are neutral")
+	var sum := 0
+	for key in Rg.keys():
+		for si in Rg.systems_in(key):
+			ok(Rg.key_of_system(si) == key, "systems_in agrees with key_of_system")
+			sum += 1
+	var tagged := 0
+	for sy in g.db.systems:
+		if str(sy.get("region", "")) != "":
+			tagged += 1
+	ok(sum == tagged, "every tagged system is in its region (%d)" % sum)
+	# map points: blob centres are inside, far corners are not
+	for r in at.regions:
+		for b in r.blobs:
+			ok(Rg.key_at_atlas(Vector2(float(b[0]), float(b[1]))) != "", "blob centre of %s is in a region" % r.key)
+		var b0: Array = r.blobs[0]
+		ok(Rg.key_at_atlas(Vector2(float(b0[0]), float(b0[1]))) == str(r.key) or r.blobs.size() > 1, "%s owns its first blob" % r.key)
+	ok(Rg.key_at_atlas(Vector2(37, 47)) == "", "Kepler's spot on the map is open space")
+	ok(Rg.key_at_atlas(Vector2(-5, 50)) == "" and Rg.key_at_atlas(Vector2(150, 50)) == "", "off-map points are neutral")
+	ok(Rg.at_atlas(Vector2(91, 31)) == Rg.mods("maelstrom"), "the Maelstrom's centre returns its modifiers")
+	# a seeded dev galaxy has no regions and stays neutral
+	ok(Rg.effect_lines(Rg.NEUTRAL).is_empty(), "neutral space lists no effects")
 
 func test_archetype_effects():
 	var cm := first_of("commercial")
