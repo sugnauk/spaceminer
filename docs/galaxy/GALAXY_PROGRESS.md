@@ -58,7 +58,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 6.2 Local security numbers (and overlay 2.4)
 - [x] 6.3 Danger to you
 - [x] 6.4 Records and response
-- [ ] 6.5 Smuggling career
+- [x] 6.5 Smuggling career
 - [ ] 6.6 Reputation with organisations
 - [ ] 7.1 Intel store
 - [ ] 7.2 Hidden routes and places discovered
@@ -140,6 +140,33 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 6.5 notes: `careers/smuggling.gd` (`g.smuggling`). Customs hail: when
+  `contraband.start_scan()` or a gate's customs roll (`gates._begin_scan`,
+  new `hail` phase) would scan you with goods banned in that system aboard,
+  `open_hail()` holds the scan and the comms card (`ui/event_prompt.gd`, src
+  `customs`, third button `comms_alt`) offers Declare (goods seized, no
+  record), Stay quiet (the old scan; the default after `HAIL_TIME`) and,
+  where `authority.corruption(si)` >= `BRIBE_MIN`, a bribe (`odds()`:
+  corruption, less per wanted level, more per contact trust). A refused
+  bribe is the new `bribery` act (content_law.py) and scans at once. The
+  arrival-gate border scan uses `contraband.start_scan` when you carry
+  banned goods, so it hails too. Contacts: content.json `CONTACTS`
+  (content_law.py, validated: each deals goods legal on their own dock),
+  met when you dock (`merchant.step` -> `meet()`), post `RUNS` runs on the
+  cargo board (`merchant.offers` -> `runs_for()`, cooldown `RUN_COOL`) to
+  open stations where the good is banned, up to tier trust + 1. Pay:
+  `run_pay()` = haul pay x (`RUN_BASE` + `RUN_RISK` x `exposure()`) x trust;
+  `route_risk()` multiplies the clean chances of every customs check on the
+  planner's quiet path where the good is banned (departure gate, arrival
+  gate on a border, the drop's station customs). The open board no longer
+  rolls the `smuggle` twist. Insurance: `merchant.insure_lock()` refuses
+  while contraband is aboard; a `scanned` event with finds voids the policy.
+  Paperwork: `paper_price()` / `lose_paperwork()` cancel a pending
+  faction-wide spread where corruption >= `PAPER_MIN` (Clan space today),
+  on the Wristlink law page with the contacts list. Gate customs chances
+  still come from `gates.CUSTOMS` by territory. Later: contacts as named
+  characters (10.3), standing with syndicates (6.6), smuggling routes as
+  intel (7.x).
 - 6.4 notes: `careers/law.gd witness(wi, p)` names who saw a crime ("" for
   nobody): a police ship within `POLICE_EYE`, station sensors within
   `STATION_EYE`, gate cameras, a working relay within `RELAY_EYE` (relays no

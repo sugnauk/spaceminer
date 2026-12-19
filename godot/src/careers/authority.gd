@@ -31,6 +31,8 @@ extends RefCounted
 ##  * Danger to you (task 6.3): danger(si) reads the label through your
 ##    standing and record (see the section at the end). Map, HUD and the
 ##    tables that roll trouble for you use it.
+##  * Corruption (task 6.5): corruption(si) is how easily its officials
+##    take a bribe; careers/smuggling.gd offers one from BRIBE_MIN up.
 ##  * Arriving in a system under a different authority shows a one-line
 ##    notice of whose law you are under and what it bans.
 
@@ -43,7 +45,7 @@ const ACT_NAMES := {"weapons": "Weapons and violence", "contraband": "Contraband
 	"salvage": "Salvage", "trespass": "Trespass"}
 const ACT_GROUPS := {
 	"weapons": ["assault", "murder", "police_assault", "police_kill", "piracy", "hunter_kill", "reckless"],
-	"contraband": ["contraband", "contraband_heavy", "evade_scan"],
+	"contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery"],
 	"mining": ["illegal_mining", "restricted_ore"],
 	"salvage": ["salvage"],
 	"trespass": ["trespass", "prison_escape"],
@@ -321,6 +323,10 @@ func crime(si: int) -> float:
 
 func customs(si: int) -> float:
 	return float(numbers(si).customs)
+
+## How easily system si's officials look away, 0..1 (content_law.py).
+func corruption(si: int) -> float:
+	return float(of(si).get("corruption", 0.0))
 
 func level(si: int) -> String:
 	return str(numbers(si).level)

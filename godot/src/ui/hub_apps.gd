@@ -310,6 +310,7 @@ func build_law(body: VBoxContainer):
 				body.add_child(ui.lbl("%s x%d  (%s)%s" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), {"hidden": "shielded", "ghost": "hidden hold"}.get(where, "open hold"),
 					"  illegal here" if cb.illegal_here(k) else "  legal here"], 8, Style.BAD if cb.illegal_here(k) else Style.TEXT))
 		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, Style.DIM))
+	_smuggling(body)
 	body.add_child(ui.header("Settle up"))
 	body.add_child(ui.wrap_lbl("Pay fines, settle warrants and check your standing in person at a Security office on any exchange concourse.", 8, Style.DIM, _w()))
 	if g.exchange != null:
@@ -320,6 +321,34 @@ func build_law(body: VBoxContainer):
 		if ui.dip_ui != null:
 			ui.dip_ui.page = "rep"
 		ui.open("factions"), false, "", 8)))
+
+## Task 6.5: your smuggler contacts, customs tallies and the paperwork bribe.
+func _smuggling(body: VBoxContainer):
+	var sm = g.get("smuggling")
+	if sm == null:
+		return
+	var si: int = g.db.system_of(int(g.S.current))
+	var pp: float = sm.paper_price(si)
+	if pp > 0.0:
+		body.add_child(ui.header("Paperwork"))
+		body.add_child(ui.wrap_lbl("Your warrant has not reached the rest of %s space yet, and the clerks here are for sale." % g.law.law_title(g.law.wide_key(si)), 8, Style.DIM, _w()))
+		var docked: bool = g.merchant.docked()
+		body.add_child(_left(ui.btn("Lose the paperwork: %s CR" % g.fmt(pp), func(): sm.lose_paperwork(si); ui.refresh(),
+			not docked or float(g.S.credits) < pp, "Dock here first" if not docked else "Stops the warrant spreading", 8)))
+	var rows: Array = []
+	for k in sm.contacts():
+		var c: Dictionary = sm.contact(k)
+		var csi: int = sm.contact_si(k)
+		if sm.met(k):
+			rows.append(["%s, %s: trust %d of %d, runs up to %s" % [str(c.name), str(g.galaxy.sys(csi).name), sm.trust(k), sm.trust_max(), g.merchant.Tiers.NAMES[sm.tier_cap(k)]], Style.TEXT])
+		elif g.galaxy.known(csi) >= 1:
+			rows.append(["Rumour: a fixer works out of %s" % str(g.galaxy.sys(csi).name), Style.DIM])
+	if rows.is_empty() and int(sm.st().bribes) + int(sm.st().declared) == 0:
+		return
+	body.add_child(ui.header("Smuggling contacts"))
+	for r in rows:
+		body.add_child(ui.wrap_lbl(str(r[0]), 8, r[1], _w()))
+	body.add_child(ui.lbl("Runs delivered %d  ·  lost %d  ·  bribes taken %d  ·  refused %d  ·  declared %d" % [int(sm.st().runs), int(sm.st().lost), int(sm.st().bribes), int(sm.st().refused), int(sm.st().declared)], 8, Style.DIM))
 
 # ---------------------------------------------------------------- market
 

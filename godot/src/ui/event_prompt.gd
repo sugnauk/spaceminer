@@ -16,12 +16,16 @@ extends CanvasLayer
 ## and letting the timer run out takes the other. Bind a pad button to
 ## comms_no and B goes back to plain "yes".
 ## The rules live in src/flight/travel_events.gd (g.travel_events.prompt()).
+## Task 6.5: a customs hail (careers/smuggling.gd prompt()) uses the same
+## card: yes declares, no stays quiet, and a third button (comms_alt,
+## Backslash) offers a bribe where the officials take them.
 
 const Style = preload("res://src/ui/ui_style.gd")
 const Kit = preload("res://src/ui/hud_kit.gd")
 
 const YES := "comms_yes"
 const NO := "comms_no"
+const ALT := "comms_alt"          # the third answer: a bribe at a customs hail (task 6.5)
 
 var g
 var root: Control
@@ -32,8 +36,9 @@ var timer: ProgressBar
 var row: HBoxContainer
 var yes_btn: Button
 var no_btn: Button
+var alt_btn: Button
 var sig := ""
-var src := ""                     # "" a travel event, "boarding" a disabled ship (v0.48)
+var src := ""                     # "" a travel event, "boarding" a disabled ship (v0.48), "customs" a customs hail (6.5)
 
 func _init(game):
 	g = game
@@ -49,6 +54,8 @@ func register_actions():
 		g.controls.register(YES, "Comms: answer / fight / accept (travel events, black market, prison)", "Flight", "flight", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B])
 	if not g.controls.by_id.has(NO):
 		g.controls.register(NO, "Comms: ignore / escape / fly out (travel events)", "Flight", "flight", [KEY_BACKSPACE], [], {"pad": YES})
+	if not g.controls.by_id.has(ALT):
+		g.controls.register(ALT, "Comms: bribe the official (customs hail)", "Flight", "flight", [KEY_BACKSLASH], [])
 
 func _ready():
 	register_actions()
@@ -72,12 +79,24 @@ func _ready():
 	row = c.row
 	yes_btn = c.add_button("", func(): _answer(true), true)
 	no_btn = c.add_button("", func(): _answer(false))
+	alt_btn = c.add_button("", func(): _bribe())
+	alt_btn.hide()
 	root.add_child(card)
 	card.hide()
 
 func _answer(yes: bool):
-	var done: bool = g.boarding.answer(yes) if src == "boarding" and g.get("boarding") != null else g.travel_events.answer(yes)
+	var done := false
+	if src == "customs" and g.get("smuggling") != null:
+		done = g.smuggling.answer(yes)
+	elif src == "boarding" and g.get("boarding") != null:
+		done = g.boarding.answer(yes)
+	else:
+		done = g.travel_events.answer(yes)
 	if done and g.audio != null:
+		g.audio.play("tick", Vector2.ZERO)
+
+func _bribe():
+	if src == "customs" and g.get("smuggling") != null and g.smuggling.choose("bribe") != "" and g.audio != null:
 		g.audio.play("tick", Vector2.ZERO)
 
 ## "[Enter]" / "[B]" for an answer, or "" when it has no key on this device.
@@ -99,6 +118,8 @@ func pad_split() -> bool:
 func pad_answer() -> bool:
 	if src == "boarding":
 		return true
+	if src == "customs":
+		return false     # the timer stays quiet, so B declares
 	var ev: Dictionary = g.travel_events.ev if g.get("travel_events") != null else {}
 	return not (str(ev.get("kind", "")) in ["ambush", "storm"])
 
@@ -106,7 +127,10 @@ func _process(_dt: float):
 	if g.S.is_empty() or g.get("travel_events") == null:
 		return
 	var in_mode: bool = g.get("scenes") != null and g.scenes.in_mode()
-	var p: Dictionary = g.travel_events.prompt() if not in_mode else {}
+	# task 6.5: a customs hail comes first (it holds a scan)
+	var p: Dictionary = g.smuggling.prompt() if not in_mode and g.get("smuggling") != null else {}
+	if p.is_empty() and not in_mode:
+		p = g.travel_events.prompt()
 	# v0.48: alongside a disabled cargo ship, board it or crack its hold
 	if p.is_empty() and not in_mode and g.get("boarding") != null:
 		p = g.boarding.prompt()
@@ -122,11 +146,13 @@ func _process(_dt: float):
 	var asking := float(p.left) >= 0.0
 	var col: Color = p.col
 	var dev: String = g.controls.shown_device() if g.get("controls") != null else "kb"
-	var key := "%s|%s|%s|%s" % [str(p.title), str(asking), col.to_html(), dev]
+	var key := "%s|%s|%s|%s|%s" % [str(p.title), str(asking), col.to_html(), dev, str(p.get("alt", ""))]
 	if key != sig:
 		sig = key
 		(card as Kit.Card).set_variant("choice", col)
-		(card as Kit.Card).set_text(("DOCKING" if src == "boarding" else "COMMS  ·  INCOMING") if asking else "COMMS", str(p.title), str(p.body))
+		(card as Kit.Card).set_text(({"boarding": "DOCKING", "customs": "CUSTOMS  ·  HAIL"}.get(src, "COMMS  ·  INCOMING")) if asking else "COMMS", str(p.title), str(p.body))
+		alt_btn.visible = p.has("alt")
+		alt_btn.text = str(p.get("alt", "")) + chip(ALT)
 		var pad_yes: bool = pad_answer()
 		if pad_split():
 			yes_btn.text = str(p.yes) + (chip(YES) if pad_yes else "")
@@ -137,9 +163,9 @@ func _process(_dt: float):
 	if body.text != str(p.body):
 		body.text = str(p.body)
 	row.visible = asking
-	timer.visible = asking and src == ""
-	if asking and src == "":
-		timer.value = float(p.left) / float(g.travel_events.PROMPT_TIME)
+	timer.visible = asking and src in ["", "customs"]
+	if asking and src in ["", "customs"]:
+		timer.value = float(p.left) / float(p.get("max", g.travel_events.PROMPT_TIME))
 	card.show()
 	card.reset_size()
 	card.position = Vector2(round((root.size.x - card.size.x) * 0.5), 112.0)
@@ -153,6 +179,11 @@ func _unhandled_input(event):
 		return
 	var yes: bool = g.controls.by_id.has(YES) and event.is_action_pressed(YES) and not event.is_echo()
 	var no: bool = g.controls.by_id.has(NO) and event.is_action_pressed(NO) and not event.is_echo()
+	var alt: bool = g.controls.by_id.has(ALT) and event.is_action_pressed(ALT) and not event.is_echo()
+	if alt and card.visible and row.visible and alt_btn.visible:
+		_bribe()
+		get_viewport().set_input_as_handled()
+		return
 	if not yes and not no:
 		return
 	if card.visible and row.visible:

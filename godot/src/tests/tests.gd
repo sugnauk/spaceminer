@@ -21,6 +21,8 @@ func fresh():
 	# every suite starts from the same random sequence, so runs are repeatable
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
+	g.smuggling.rng.seed = 6565   # bribes and contact runs
+	g.smuggling.hail = {}
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
 	g.fleet.c_pr = {}

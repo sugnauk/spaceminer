@@ -86,6 +86,7 @@ var universe                # security, orbital sites, stations, drive (src/gala
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
 var law
+var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
 var contraband
@@ -320,6 +321,9 @@ func _ready():
 	merchant = Merchant.new(self)
 	stores.register(merchant)
 	merchant.connect_bus()
+	smuggling = preload("res://src/careers/smuggling.gd").new(self)
+	stores.register(smuggling)
+	smuggling.connect_bus()
 	plots = Plots.new(self)
 	stores.register(plots)
 	salvage = Salvage.new(self)
@@ -1366,6 +1370,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	damage.step(dt)
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
+	smuggling.step(dt)
 	merchant.step(dt)
 	plots.step(dt)
 	salvage.step(dt, trigger, fuel.at_station())
