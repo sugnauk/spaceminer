@@ -15,6 +15,13 @@ extends RefCounted
 ## (agents_in(wi), agent(id)). Only ships in the system you are flying in
 ## move every frame; the rest tick a few times a second on timers. Ships are
 ## rebuilt from the galaxy when a game loads (nothing is saved yet).
+##
+## Task 8.3: a hauler flies real freight. Docked at home it claims a lot in
+## transit from its system (careers/market.gd claim()) and carries it to
+## the buyer's station; the lot is delivered when it docks there, and it
+## brings a lot back home if one is waiting. Ambushed or destroyed, its lot
+## is lost to the economy (market.lose()). With no lot to fly it hauls ore,
+## which is not a traded commodity. A rebuilt fleet starts unbound.
 
 var g
 var agents: Array = []          # every NPC ship
@@ -29,6 +36,7 @@ var built_wi := -1
 var slow_t := 0.0
 var rng := RandomNumberGenerator.new()
 var next_id := 1
+var _building := false          # spawning a fleet: claim no freight
 
 const JUMP_R := 8000.0          # how far out ships enter and leave quantum
 const CORRIDOR := 70.0          # half the gap between the in and out corridors
@@ -212,8 +220,12 @@ func build():
 				"main": false, "own": true, "cap": 2 + 2 * co.stage(wi)}
 			stations.append(own)
 			st_by_wi[wi] = own
+	if g.get("market") != null:
+		g.market.unbind_all()
+	_building = true
 	for st in stations:
 		spawn_fleet(st)
+	_building = false
 
 func kind_of(si: int) -> String:
 	return str(g.universe.station_kind(si)) if g.get("universe") != null else "frontier"
@@ -401,18 +413,66 @@ func plan(a: Dictionary):
 			else:
 				legs = trip(a, home, pick_dest(a, home, true), "contraband")
 		_:
-			legs = trip(a, home, pick_dest(a, home, false), "passengers" if str(a.role) == "courier" else "goods")
+			var fr := claim_freight(a, home)
+			if not fr.is_empty():
+				legs = trip(a, home, int(fr.wi), "freight", fr.lot)
+			else:
+				legs = trip(a, home, pick_dest(a, home, false), "passengers" if str(a.role) == "courier" else "goods")
 	a.plan = legs
 
+## Task 8.3: a lot in transit out of a hauler's system (to system `to` when
+## given), with the station it goes to: {lot, wi}, or {} when none.
+func claim_freight(a: Dictionary, at_wi: int, to := -1) -> Dictionary:
+	if _building or str(a.get("role", "")) != "hauler" or g.get("market") == null:
+		return {}
+	var lot: Dictionary = g.market.claim(g.db.system_of(at_wi), int(a.id), to)
+	if lot.is_empty():
+		return {}
+	var wi := station_in(int(lot.to))
+	if wi < 0 or wi == at_wi:
+		lot.hauler = -1
+		return {}
+	return {"lot": lot, "wi": wi}
+
+## The station a system's freight docks at (its main station first).
+func station_in(si: int) -> int:
+	var wi: int = g.universe.station_planet(si) if g.get("universe") != null else -1
+	if st_by_wi.has(wi) and not bool(st_by_wi[wi].get("own", false)):
+		return wi
+	for st in stations:
+		if int(st.si) == si and not bool(st.get("own", false)):
+			return int(st.wi)
+	return -1
+
+## A lot is no longer this hauler's (delivered without it): drop the load.
+func freight_gone(aid: int, fid: int):
+	var a: Dictionary = by_id.get(aid, {})
+	if a.is_empty() or int(a.get("fid", -1)) != fid:
+		return
+	a.fid = -1
+	a.cargo = {}
+	a.items = {}
+	a.value = 0
+
+## Hand a hauler's lot to its buyer (it docked there).
+func _drop_freight(a: Dictionary):
+	var fid := int(a.get("fid", -1))
+	if fid >= 0 and g.get("market") != null:
+		g.market.deliver(fid)
+	a.fid = -1
+	a.cargo = {}
+	a.items = {}
+	a.value = 0
+
 ## Out to another station, dock, and back home.
-func trip(a: Dictionary, home: int, dest: int, what: String) -> Array:
+func trip(a: Dictionary, home: int, dest: int, what: String, lot := {}) -> Array:
 	if dest < 0:
 		a.task = "Waiting for a contract"
 		return [{"k": "dock", "wi": home, "dur": rng.randf_range(60.0, 120.0)}]
 	a.dest = dest
-	load_cargo(a, what)
+	load_cargo(a, what, -1, lot)
 	var dn := station_label(dest)
-	a.task = ("Hauling %s to %s" if what == "goods" else ("Flying passengers to %s" if what == "passengers" else "Smuggling %s to %s")) % ([cargo_text(a), dn] if what != "passengers" else [dn])
+	a.task = ("Hauling %s to %s" if what in ["goods", "freight"] else ("Flying passengers to %s" if what == "passengers" else "Smuggling %s to %s")) % ([cargo_text(a), dn] if what != "passengers" else [dn])
 	var hops := maxi(0, lane_hops(g.db.system_of(home), g.db.system_of(dest)))
 	var dur := HOP_T * hops + 25.0
 	var legs: Array = []
@@ -503,10 +563,20 @@ func station_label(wi: int) -> String:
 
 ## Real cargo from the game's resources, with a credit value for later loot.
 ## from_wi: the station the load is taken on (default: the ship's home).
-func load_cargo(a: Dictionary, what: String, from_wi := -1):
+func load_cargo(a: Dictionary, what: String, from_wi := -1, lot := {}):
 	var res: Array = g.db.data.RES
 	a.cargo = {}
 	a.items = {}            # the same load as hold item ids (raids spill these)
+	a.fid = -1
+	if what == "freight" and not lot.is_empty() and g.get("merchant") != null:
+		# task 8.3: a real lot from the market, delivered or lost by its id
+		var gk := str(lot.k)
+		var u := int(floorf(float(lot.n)))
+		a.fid = int(lot.id)
+		a.cargo[str(g.merchant.GOODS[gk].name)] = u
+		a.items["goods:" + gk] = u
+		a.value = int(u * float(g.merchant.GOODS[gk].price))
+		return
 	if what == "passengers":
 		a.cargo["Passengers"] = rng.randi_range(2, 14)
 		a.value = int(a.cargo.Passengers) * 220
@@ -522,21 +592,8 @@ func load_cargo(a: Dictionary, what: String, from_wi := -1):
 		a.items["illicit:" + k] = n
 		a.value = rng.randi_range(6000, 24000)
 		return
-	# task 5.1: freighters carry the exports of the system they load in
-	var at: int = int(a.home) if from_wi < 0 else from_wi
-	var ex: Array = g.galaxy.identity(g.db.system_of(at)).get("exports", []) if g.get("galaxy") != null else []
-	if not ex.is_empty() and g.get("merchant") != null:
-		ex = g.merchant.profile(g.db.system_of(at)).produces   # task 8.1: plus its economy's goods
-	if str(a.get("role", "")) == "hauler" and not ex.is_empty() and g.get("merchant") != null:
-		a.value = 0
-		for _i in range(rng.randi_range(1, 2)):
-			var gk: String = ex[rng.randi() % ex.size()]
-			var u := rng.randi_range(20, 80) * (3 if float(a.sc) > 1.0 else 1)
-			var gn: String = str(g.merchant.GOODS[gk].name)
-			a.cargo[gn] = int(a.cargo.get(gn, 0)) + u
-			a.items["goods:" + gk] = int(a.items.get("goods:" + gk, 0)) + u
-			a.value += int(u * float(g.merchant.GOODS[gk].price))
-		return
+	# task 8.3: market goods move only as real lots (above); a hauler with
+	# no lot, like a mining team, carries ore, which is not a commodity
 	var n := rng.randi_range(1, 2)
 	for _i in range(n):
 		var ri := rng.randi_range(1, mini(res.size() - 1, 19))
@@ -773,11 +830,16 @@ func tick(a: Dictionary, dt: float, cur: int):
 			lg.t = float(lg.get("t", 0.0)) + dt
 			if float(lg.t) >= float(lg.get("dur", 60.0)):
 				if lg.has("sell"):
-					a.cargo = {}
-					a.items = {}
-					a.value = 0
+					_drop_freight(a)
 				if lg.has("swap") and str(a.role) == "hauler":
-					load_cargo(a, "goods", wi)
+					_drop_freight(a)
+					var back := claim_freight(a, wi, g.db.system_of(int(a.home)))
+					if not back.is_empty() and int(back.wi) == int(a.home):
+						load_cargo(a, "freight", wi, back.lot)
+					else:
+						if not back.is_empty():
+							back.lot.hauler = -1
+						load_cargo(a, "goods", wi)
 					a.task = "Hauling %s home to %s" % [cargo_text(a), station_label(int(a.home))]
 				elif lg.has("swap") and str(a.role) == "courier":
 					load_cargo(a, "passengers")
@@ -899,8 +961,12 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 	remove(a)
 	return o
 
-## Take a ship and its wingmen out of the traffic for good.
+## Take a ship and its wingmen out of the traffic for good. Its lot of
+## freight (task 8.3) is lost to the economy: a raid holds it now, or nothing.
 func remove(a: Dictionary):
+	if int(a.get("fid", -1)) >= 0 and g.get("market") != null:
+		g.market.lose(int(a.fid))
+		a.fid = -1
 	for wid in a.get("wings", []):
 		var wa: Dictionary = by_id.get(int(wid), {})
 		agents.erase(wa)
