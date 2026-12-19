@@ -290,6 +290,10 @@ func system_facts(si: int) -> Array:
 	out.append(["Services", services_text(si) if kn >= 2 else UNKNOWN])
 	out.append(["Imports, exports", trade_text(idn) if kn >= 2 else UNKNOWN])
 	out.append(["Hazards", hazards_text(si) if kn >= 1 else UNKNOWN])
+	if kn >= 1 and g.get("conflicts") != null:
+		var cl: Array = g.conflicts.panel_lines(si)
+		if not cl.is_empty():
+			out.append(["Conflict", "; ".join(cl)])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
 	out.append(["Jumps", jumps_text(si, here)])

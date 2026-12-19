@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2360,6 +2360,115 @@ func test_supply():
 		s.owner[str(g.db.system_by_key(key))] = "concord"
 	sim.refresh_supply()
 	ok(sim.supply(g.db.system_by_key("concord_prime")) < 1.0, "holding more than its works can supply stretches a faction thin (%d%%)" % int(sim.supply(g.db.system_by_key("concord_prime")) * 100.0))
+
+## Task 9.4: conflict events come out of the sim with warnings. A Concord
+## blockade of the Narrows is announced, then shuts the highway to Vharr
+## Gate: jumps and freight take the way round, and the route reopens when
+## it ends (or at once when the war stops). Raids put pirates on a route;
+## a fleet on its way is a warning, then a siege that stops the works; an
+## owner taking back its own system is a liberation. Same galaxy, same events.
+func _cf_run(secs: float, dt := 2.0):
+	var t := 0.0
+	while t < secs:
+		g.S.play_time = float(g.S.play_time) + dt
+		g.gsim.strategy(dt, true)
+		t += dt
+
+func test_conflicts():
+	var cf = g.conflicts
+	var dp = g.diplomacy
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	var nar: int = g.db.system_by_key("narrows")
+	var vg: int = g.db.system_by_key("vharr_gate")
+	var hb: int = g.db.system_by_key("highbank")
+	var nv: Dictionary = g.routes.between(nar, vg)
+	var tg: Array = cf.targets("concord", "vharr")
+	ok(not tg.is_empty() and str(tg[0][1]) == str(nv.id) and int(tg[0][2]) == nar and int(tg[0][3]) == hb,
+		"at war with the Swarm, the Concord's best blockade is the Narrows highway to Vharr Gate, held from Highbank (%s)" % (str(tg[0]) if not tg.is_empty() else "none"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var e: Dictionary = cf.plan_blockade("concord", rng)
+	ok(not e.is_empty() and str(e.route) == str(nv.id) and str(e.phase) == "warn" and "war" in str(e.why), "the blockade is announced first, with its reason: \"%s\"" % str(e.get("why", "")))
+	ok(g.routes.status(nv) == "open" and "Keth" in cf.detour_text(nv), "the route stays open through the warning, which names the way round (%s)" % cf.detour_text(nv))
+	_cf_run(cf.BLOCK_WARN + 4.0)
+	ok(str(e.phase) == "on" and g.routes.status(nv) == "blockaded" and "blockade" in g.routes.lock(nv), "then the highway shuts: \"%s\"" % g.routes.lock(nv))
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+	var p: Array = g.galaxy.route(hb, vg, false)
+	var through := false
+	for i in range(p.size() - 1):
+		through = through or (int(p[i]) == nar and int(p[i + 1]) == vg)
+	ok(p.size() >= 3 and not through, "jumps from Highbank to Vharr Gate go round it (%s)" % " > ".join(p.map(func(x): return str(g.db.systems[int(x)].name))))
+	g.market._hops = []
+	ok(g.market.hops(nar, vg) >= 2.0, "and so does freight (%d hops)" % int(g.market.hops(nar, vg)))
+	ok(not cf.panel_lines(nar).is_empty() and "blockade" in str(cf.panel_lines(nar)[0]), "the map panel shows it: %s" % str(cf.panel_lines(nar)))
+	_cf_run(cf.BLOCK_T + 4.0)
+	ok(str(e.phase) == "over" and g.routes.status(nv) == "open", "after %d min the blockade lifts and the route reopens (%s)" % [int(cf.BLOCK_T / 60.0), str(e.end)])
+	var logged := false
+	for l in cf.log_list():
+		logged = logged or ("lifted" in str(l.text) and int(l.id) == int(e.id))
+	ok(logged, "every step is logged")
+	# the war ends: the blockade lifts at once
+	t.fresh()
+	e = cf.blockade("concord", "vharr", str(nv.id), nar)
+	_cf_run(cf.BLOCK_WARN + 4.0)
+	ok(g.routes.status(nv) == "blockaded", "a second blockade shuts the route")
+	var r: Dictionary = dp.rel("concord", "vharr")
+	r.state = "ceasefire"
+	_cf_run(4.0)
+	ok(str(e.phase) == "over" and g.routes.status(nv) == "open" and "war" in str(e.end), "a ceasefire lifts it at once (%s)" % str(e.end))
+	# raids: pirates on a route take freight until they move on
+	t.fresh()
+	var fr: Dictionary = cf.plan_raid("vharr", rng)
+	ok(not fr.is_empty() and str(fr.vs) in ["concord", "rust"] and g.market.raided(str(fr.route)), "the Swarm raids an enemy's freight: \"%s\"" % str(fr.get("why", "none")))
+	var pe: Dictionary = cf.plan_pirates(rng)
+	var home: int = g.universe.outlaw_si()
+	var pr: Dictionary = g.routes.of(str(pe.get("route", "")))
+	ok(not pr.is_empty() and (int(pr.ia) == home or int(pr.ib) == home or g.db.systems[home].lanes.has(int(pr.ia)) or g.db.systems[home].lanes.has(int(pr.ib))), "Gallows Rock pirates raid a route round their port (%s)" % (g.routes.route_name(pr) if not pr.is_empty() else "none"))
+	ok(g.market.raided(str(pe.get("route", ""))), "and the market loses freight on it")
+	_cf_run(cf.RAID_T + 4.0)
+	ok(str(pe.phase) == "over" and not g.market.raided(str(pe.route)), "until they move on")
+	# sieges: a fleet on its way is a warning, then the works stop
+	t.fresh()
+	s = g.galaxy.state()
+	s.owner[str(nar)] = "vharr"
+	s.sov[str(nar)] = "vharr"
+	s.strength[str(nar)] = 15.0
+	s.strength[str(hb)] = 300.0
+	s.fleets.append({"fac": "concord", "from": hb, "to": nar, "strength": 200.0, "eta": 30.0, "total": 30.0})
+	_cf_run(2.0)
+	var sg: Dictionary = cf.get_event(int(s.fleets[0].get("cid", -1))) if not s.fleets.is_empty() else {}
+	ok(str(sg.get("kind", "")) == "siege" and str(sg.phase) == "warn" and "arrives" in cf.text(sg), "a Concord fleet heading for the Narrows is a warning first: %s" % cf.text(sg))
+	_cf_run(30.0)
+	for i in range(int(cf.SIEGE_AFTER / 2.0) + 2):
+		s.strength[str(nar)] = 400.0
+		if s.contested.has(str(nar)):
+			s.contested[str(nar)].s = 400.0
+		_cf_run(2.0)
+	ok(str(sg.phase) == "on" and g.market.is_down(nar), "then a siege that stops the Narrows' works")
+	s.strength[str(nar)] = 0.0
+	s.contested[str(nar)].s = 5000.0
+	_cf_run(4.0)
+	ok(str(sg.phase) == "over" and "took" in str(sg.end), "and ends when the battle does (%s)" % str(sg.end))
+	# liberation: the Vharr come back for the system they lost
+	_cf_run(4.0)
+	s.strength[str(nar)] = 200.0
+	s.contested[str(nar)] = {"att": "vharr", "def": "concord", "s": 200.0, "from": vg, "t": 0.0}
+	_cf_run(2.0)
+	var lb: Dictionary = cf.active().back() if not cf.active().is_empty() else {}
+	ok(str(lb.get("kind", "")) == "liberation" and "back" in str(lb.why), "the Vharr retaking it is a liberation: \"%s\"" % str(lb.get("why", "")))
+	# out of the sim: the same galaxy gives the same events
+	t.fresh()
+	_sup_run(10800, 60.0)
+	var kinds := {}
+	for l in cf.log_list():
+		kinds[str(l.kind)] = true
+	var log1 := str(cf.log_list())
+	ok(kinds.has("blockade") and kinds.has("raid"), "three hours of the live sim raise blockades and raids by themselves (%s)" % ", ".join(kinds.keys()))
+	t.fresh()
+	_sup_run(10800, 60.0)
+	ok(str(cf.log_list()) == log1, "and the same galaxy run again raises exactly the same ones")
 
 ## A battle the attacker wins outright, then a full garrison.
 ## Task 9.3: faction relations change only on measured causes, each change
