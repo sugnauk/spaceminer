@@ -18,7 +18,7 @@ extends CanvasLayer
 ## The rules live in src/flight/travel_events.gd (g.travel_events.prompt()).
 ## Task 6.5: a customs hail (careers/smuggling.gd prompt()) uses the same
 ## card: yes declares, no stays quiet, and a third button (comms_alt,
-## Backslash) offers a bribe where the officials take them.
+## Z) offers a bribe where the officials take them.
 
 const Style = preload("res://src/ui/ui_style.gd")
 const Kit = preload("res://src/ui/hud_kit.gd")
@@ -55,7 +55,7 @@ func register_actions():
 	if not g.controls.by_id.has(NO):
 		g.controls.register(NO, "Comms: ignore / escape / fly out (travel events)", "Flight", "flight", [KEY_BACKSPACE], [], {"pad": YES})
 	if not g.controls.by_id.has(ALT):
-		g.controls.register(ALT, "Comms: bribe the official (customs hail)", "Flight", "flight", [KEY_BACKSLASH], [])
+		g.controls.register(ALT, "Comms: bribe the official (customs hail)", "Flight", "flight", [KEY_Z], [], {"pad": YES})
 
 func _ready():
 	register_actions()
