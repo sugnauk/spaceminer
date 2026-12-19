@@ -450,7 +450,10 @@ func test_law():
 	w.warships = []
 	g.S.player = Vector2(1500, 0)
 	law.set_wanted(0, 2)
-	law.police_t = 0.0
+	_law_step()
+	ok(not law.resp.is_empty() and law.response_left() >= law.RESP_MIN, "police are dispatched with an arrival time (%.0f s)" % law.response_left())
+	ok(law.police_here(w) == 0, "and are not there yet")
+	law.resp.t = 0.0
 	_law_step()
 	ok(law.police_here(w) > 0, "police launch at wanted level 2")
 	var cop: Dictionary = {}
