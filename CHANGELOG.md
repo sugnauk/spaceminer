@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.99.1 (2026-12-19)
+
+- Galaxy groundwork: every region of the atlas (The Crucible, The Veil, the Eastern Gulf and the rest) now has its own environment effects defined, ready to be felt in flight in the next update.
+
 ## v0.99.0 (2026-12-19)
 
 - New jump drives (aux slot): jump straight to a system with no route, within range, after a short spool. The long-range drive reaches the Eastern Gulf.
