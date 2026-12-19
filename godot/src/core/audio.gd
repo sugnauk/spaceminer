@@ -39,7 +39,8 @@ const AMB_FADE := 2.5          # seconds to crossfade between places
 ## that plays under the deep-space wash while you fly there. Keys with no
 ## file yet (later batches record them) play nothing.
 const SYS_BEDS := {"busy": ["amb_sys_busy", -29.0], "quiet": ["amb_sys_quiet", -28.0], "forge": ["amb_sys_forge", -27.0],
-	"hive": ["amb_sys_hive", -28.0], "void": ["amb_sys_void", -29.0], "storm": ["amb_sys_storm", -27.0]}
+	"hive": ["amb_sys_hive", -28.0], "void": ["amb_sys_void", -29.0], "storm": ["amb_sys_storm", -27.0],
+	"wreck": ["amb_sys_wreck", -28.0]}
 var sys_bed := ""              # the system bed being heard ("" = none)
 var sys_mix := {}              # key -> 0..1 crossfade level
 var sys_players := {}          # key -> AudioStreamPlayer

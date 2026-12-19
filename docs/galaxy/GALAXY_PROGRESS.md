@@ -48,7 +48,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 5.2 Concord batch
 - [x] 5.3 Rustbanner batch
 - [x] 5.4 Vharr batch
-- [ ] 5.5 Independent and contested batch
+- [x] 5.5 Independent and contested batch
 - [ ] 5.6 Uncharted batch
 - [ ] 5.7 Station regional identity
 
@@ -184,6 +184,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   reuse megadish, forge, icetower, greenhouse and bastion; grown Swarm
   landmark models and a Swarm ship maker (Vharr Gate tech hulls) are for
   later and need Angus. Codex `sys_` entries for all five.
+- 5.5 notes: SHOWCASE entries for Haven, Crossroads, Gallows Rock, The
+  Narrows and Abandoned Works (worlds; stations Four Lanes Exchange, Toll
+  Line Station, Receivers' Dock; cities Shaftside, Lanesend, Lowtown,
+  Tollmarket, Lights-On; makers Optimus, Helix, Umbra, WarTech, Atlas).
+  Gallows Rock's identity landmark is now the Lantern Market (the rock is
+  already drawn as the den), and landmarks.gd keeps it clear of the rock.
+  Abandoned Works gets a new `wreck` bed (`amb_sys_wreck`); the `void` bed
+  waits for 5.6. Landmarks reuse rockhold, logihub, bazaar, megadish and
+  elevator; dedicated Toll Line and Dead Works models are art for later.
+  Codex `sys_` entries for all five.
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip

@@ -727,13 +727,15 @@ const CONCORD := ["kepler", "ember", "glacier", "aurora", "concord_prime", "free
 const RUSTBANNER := ["clan_hold", "anvil", "cinder", "ironwake", "foundry"]
 ## Task 5.4: the Vharr Swarm's five systems.
 const VHARR := ["vharr_hive", "keth", "silith", "broodfall", "vharr_gate"]
+## Task 5.5: independent and contested space.
+const FREE := ["haven", "crossroads", "outlaw_port", "narrows", "abandoned_works"]
 
 ## Task 5.2: the Concord's seven systems each have named worlds, a capital
 ## city and maker, a landmark in orbit, signature contracts and their own
 ## music mood and ambience bed.
 func test_showcase():
 	var gx = g.galaxy
-	for k in CONCORD + RUSTBANNER + VHARR:
+	for k in CONCORD + RUSTBANNER + VHARR + FREE:
 		var si: int = g.db.system_by_key(k)
 		var sc: Dictionary = gx.showcase(si)
 		var nm := str(gx.sys(si).name)
@@ -771,6 +773,13 @@ func test_showcase():
 	ok(str(g.db.planets[g.db.capital_planet(vh)].name) == "Crownmother" and g.sites.capitals.city_name(vh) == "Thousandvoice", "the Vharr Hive's capital is Thousandvoice on Crownmother")
 	ok(g.universe.station_name(vg) == "Customs Maw" and g.universe.station_name(vh) == "Crown Spire", "Vharr stations have their own names (%s, %s)" % [g.universe.station_name(vg), g.universe.station_name(vh)])
 	ok(g.sites.capitals.maker(g.db.system_by_key("silith")) == "Helix", "Helix studies the Glass Gardens at Silith")
+	var nw: int = g.db.system_by_key("narrows")
+	var gr: int = g.db.system_by_key("outlaw_port")
+	ok(g.universe.station_name(nw) == "Toll Line Station" and g.sites.capitals.city_name(nw) == "Tollmarket", "the Narrows has the Toll Line Station and Tollmarket")
+	ok(g.sites.capitals.city_name(gr) == "Lowtown" and g.sites.capitals.maker(gr) == "Umbra", "Umbra sells stealth hulls in Lowtown under Gallows Rock")
+	var glm: Dictionary = g.landmarks.of_system(gr)
+	var gwi: int = g.universe.station_planet(gr)
+	ok(str(glm.name) == "The Lantern Market" and (glm.p as Vector2).distance_to(g.universe.outlaw_pos(gwi)) > 1500.0, "the Lantern Market hangs clear of the rock itself")
 	ok(g.universe.station_name(fp) == "Free Port Exchange" and g.universe.station_name(prime) == "Concord Exchange", "station names (%s, %s)" % [g.universe.station_name(fp), g.universe.station_name(prime)])
 	ok(g.sites.capitals.city_name(prime) == "Concordia", "Concord Prime's capital city is Concordia")
 	# visiting the landmark logs it once
@@ -828,7 +837,7 @@ func test_showcase():
 	for si in range(gx.count()):
 		var idn: Dictionary = gx.identity(si)
 		ok(au.MOODS.has(str(idn.music)) and au.SYS_BEDS.has(str(idn.ambience)), "%s's music and ambience keys are known" % gx.sys(si).name)
-	for k in ["busy", "quiet", "forge", "storm", "hive"]:
+	for k in ["busy", "quiet", "forge", "storm", "hive", "wreck"]:
 		ok(ResourceLoader.exists("res://assets/ambience/%s.ogg" % str(au.SYS_BEDS[k][0])), "the %s system bed is recorded" % k)
 	g.S.current = g.universe.station_planet(prime)
 	ok(au.sys_moods().music == "bright" and au.sys_moods().ambience == "busy", "Concord Prime plays bright over busy lanes")
@@ -842,6 +851,9 @@ func test_showcase():
 	g.S.current = g.universe.station_planet(vh)
 	au.step_sys_bed(0.5, "space")
 	ok(au.sys_moods().music == "alien" and au.sys_bed == "hive", "the Vharr Hive plays alien over the hive hum")
+	g.S.current = g.universe.station_planet(g.db.system_by_key("abandoned_works"))
+	au.step_sys_bed(0.5, "space")
+	ok(au.sys_moods().music == "sparse" and au.sys_bed == "wreck", "Abandoned Works plays sparse over creaking wrecks")
 	g.S.current = cur
 
 const ID_FIELDS := ["government", "authority", "economy", "exports", "imports", "population", "landmark", "flavour", "traffic", "music", "ambience"]

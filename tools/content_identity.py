@@ -42,7 +42,7 @@ ECONOMIES = {
     "listening": "Listening post",
 }
 MUSIC = ["calm", "bright", "industrial", "alien", "tense", "sparse"]
-AMBIENCE = ["busy", "quiet", "forge", "hive", "void", "storm"]
+AMBIENCE = ["busy", "quiet", "forge", "hive", "void", "storm", "wreck"]
 
 def _t(hauler, courier, miner, police, bandit):
     return dict(hauler=hauler, courier=courier, miner=miner, police=police, bandit=bandit)
@@ -151,7 +151,7 @@ IDENTITY = {
         traffic=_t(4, 3, 1, 2, 2), music="tense", ambience="busy"),
     "outlaw_port": dict(government="Gallows Rock syndicate", authority="syndicate", economy="trade",
         exports=["textiles", "meds", "cores"], imports=["food", "water", "parts"], population=3_000_000,
-        landmark=["Gallows Rock", "An outlaw port carved into a hanging asteroid."],
+        landmark=["The Lantern Market", "Stalls and neon strung on cables outside the rock, where anything is for sale."],
         flavour="Gallows Rock, the outlaw port: lawless to the Concord, strict by its own rules.",
         traffic=_t(2, 2, 1, 0, 5), music="tense", ambience="busy"),
     "narrows": dict(government="Whoever holds it", authority="none", economy="transit",
@@ -163,7 +163,7 @@ IDENTITY = {
         exports=["plating", "parts", "cores"], imports=["food", "water", "meds"], population=20_000,
         landmark=["The Dead Works", "A whole company's works left to drift, lights still on in places."],
         flavour="A collapsed company's works in the Graveyard: wrecks, salvage and scavengers.",
-        traffic=_t(1, 0, 3, 0, 3), music="sparse", ambience="void"),
+        traffic=_t(1, 0, 3, 0, 3), music="sparse", ambience="wreck"),
     "pale_reach": dict(government="None", authority="none", economy="relic",
         exports=["cores", "water", "coolant"], imports=["food", "meds", "parts"], population=2_000,
         landmark=["The Pale Arch", "A relic arch catching starlight across the Gulf."],
