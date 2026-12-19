@@ -183,11 +183,15 @@ func here_si() -> int:
 	return g.db.system_of(int(g.S.current))
 
 ## Record what you can see at the station you are docked at.
-func observe(si: int):
+## src: where the reading came from ("visit", or a broker, galaxy 7.3).
+func observe(si: int, src := "visit"):
 	var prices := {}
 	for k in ORDER:
 		prices[k] = [buy_price(si, k), sell_price(si, k)]
-	st().seen[str(si)] = {"t": float(g.S.play_time), "prices": prices}
+	var rd := {"t": float(g.S.play_time), "prices": prices}
+	if src != "visit":
+		rd["src"] = src
+	st().seen[str(si)] = rd
 
 ## Last known prices at a station: {t, age, stale, prices} or {}.
 func known(si: int) -> Dictionary:
@@ -195,7 +199,7 @@ func known(si: int) -> Dictionary:
 	if s.is_empty():
 		return {}
 	var age := float(g.S.play_time) - float(s.t)
-	return {"t": s.t, "age": age, "stale": age > STALE, "prices": s.prices}
+	return {"t": s.t, "age": age, "stale": age > STALE, "prices": s.prices, "src": str(s.get("src", "visit"))}
 
 # -------------------------------------------------------------- freight hold
 

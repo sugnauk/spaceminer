@@ -417,6 +417,9 @@ func career_lines() -> Array:
 	var out: Array = ["Exploration", "Systems charted %d  //  signals scanned %d  //  caves found %d  //  data sold %s CR" % [s.charted.size(), s.done.size(), s.caves.size(), g.fmt(float(s.sold))]]
 	if data_value() > 0.0:
 		out.append("Scanner memory: %s CR of data (sells when you dock)" % g.fmt(data_value()))
+	var bl: String = g.brokers.career_line() if g.get("brokers") != null else ""
+	if bl != "":
+		out.append(bl)
 	var best := -1
 	for k in s.ratings:
 		if best < 0 or int(s.ratings[k]) > int(s.ratings[str(best)]):

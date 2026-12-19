@@ -91,6 +91,7 @@ var authority                  # galaxy 6.1: who rules each system and its laws 
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
 var intel                   # galaxy 7.1: everything the player knows, permanent or timed (src/careers/intel.gd)
 var finds                   # galaxy 7.2: hidden routes and places found by play (src/galaxy/finds.gd)
+var brokers                 # galaxy 7.3: information brokers buy and sell intel (src/careers/brokers.gd)
 var orgs                    # galaxy 6.6: standing with organisations below faction level (src/factions/orgs.gd)
 var contraband
 var merchant
@@ -326,6 +327,8 @@ func _ready():
 	finds = preload("res://src/galaxy/finds.gd").new(self)
 	stores.register(finds)
 	finds.connect_bus()
+	brokers = preload("res://src/careers/brokers.gd").new(self)
+	stores.register(brokers)
 	contraband = Contraband.new(self)
 	stores.register(contraband)
 	contraband.connect_bus()

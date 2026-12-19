@@ -62,7 +62,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 6.6 Reputation with organisations
 - [x] 7.1 Intel store
 - [x] 7.2 Hidden routes and places discovered
-- [ ] 7.3 Information trading
+- [x] 7.3 Information trading
 - [ ] 7.4 Personal map tools
 
 ## Milestone D: Living Galaxy
@@ -140,6 +140,20 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 7.3 notes: `careers/brokers.gd` (`g.brokers`, store S.brokers {sold,
+  spread, earned, spent}). Brokers in six systems (`BROKERS`: crossroads,
+  outlaw_port, free_port, anvil, vharr_gate, farwatch); their desk is the
+  INTEL tab of the contract board (replaces CHARTS there). `worth(rec, b)`:
+  `VALUE` by kind x `rarity(si)` (rank, uncharted, region) x
+  `intel.confidence` x `SPREAD`^brokers already sold to x `LOCAL` within one
+  lane x `pay.found_mult`. Zero for common sources (`COMMON`, any `broker:`
+  source), expired intel, the broker's own prices, or a sale key
+  (`id#grade`; chart level, price period of merchant.STALE) already sold to
+  that broker; a survey after its chart pays the difference. Stock: the
+  `finds` passage charts, surveys, region site charts (`places`) and market
+  readings within `HOPS`, at `MARKUP`. Bought readings carry their source
+  (`merchant.observe(si, src)`). Later: named brokers (10.3), org standing
+  on broker prices.
 - 7.2 notes: `galaxy/finds.gd` (`g.finds`, store S.finds {logs}). Each
   hidden route's ways are atlas data (`how`, content_atlas.py `_HOW`,
   validated: every hidden route has one, `sweep` pairs with `ping`, `drive`
