@@ -50,6 +50,24 @@ extends RefCounted
 ## fallback; on_crime asks g.authority first and a legal act is never
 ## recorded (cindrite in Clan space, unlicensed mining in a colony).
 ##
+## Galaxy 6.4, records and response:
+##  * Who saw it (witness()): a police ship close by, the station's sensors
+##    or a gate's cameras up close, a working comms relay nearby, a passing
+##    pilot (half the time), else a patrol sweep with the local coverage as
+##    the chance, fading to nothing past the patrol lanes. A crime deep in a
+##    remote asteroid field goes unseen; one by a station never does. Every
+##    record says who reported it.
+##  * Local and faction-wide records: a warrant of 2+ under an authority
+##    that belongs to a faction (Concord, Clans, Swarm) reaches every other
+##    system under that law after SPREAD_TIME, one level lower (slower when
+##    the system's relays are down; hacking one holds the report back).
+##    Settling the warrant where it was issued clears the copies too.
+##  * Response: at wanted 2+ the local force is dispatched with an arrival
+##    time from coverage and your distance from its station and gates
+##    (response_eta()); you are told when they set off and again just
+##    before they arrive. Clan enforcers and Swarm wardens answer their own
+##    law; free ports and colonies send port security.
+##
 ## State: S.law (store).
 
 var g
@@ -85,6 +103,32 @@ const BREAK_DIST := 1600.0         # exit beyond the yard edge
 const BREAK_GUARDS := 3
 const RECAPTURE_MULT := 1.5
 
+## Galaxy 6.4: who sees a crime (witness()).
+const POLICE_EYE := 1400.0         # a police ship this close always reports
+const STATION_EYE := 3000.0        # station sensors
+const GATE_EYE := 2500.0           # gate cameras
+const RELAY_EYE := 8000.0          # a working comms relay watches this far
+const TRAFFIC_EYE := 1500.0        # a passing pilot this close...
+const TRAFFIC_REPORT := 0.5        # ...calls it in this often
+## Faction-wide records: a warrant this high spreads to the authority's
+## other systems, SPREAD_DROP levels lower, after SPREAD_TIME (x SPREAD_SLOW
+## with no working relay in the system; a relay hack adds SPREAD_TIME).
+const SPREAD_MIN := 2
+const SPREAD_DROP := 1
+const SPREAD_TIME := 120.0
+const SPREAD_SLOW := 2.5
+## Response time (response_eta()): base, plus per point of coverage under
+## 100, plus the flight from the nearest station or gate, plus a hop from the
+## station planet; 10% faster per wanted level over 2.
+const RESP_BASE := 20.0
+const RESP_PER_COV := 0.5
+const RESP_SPEED := 400.0
+const RESP_OFF_PLANET := 45.0
+const RESP_MIN := 15.0
+const RESP_MAX := 240.0
+const RESP_WARN := 10.0
+const RESPONDERS := {"concord": "Concord police", "rust": "Clan enforcers", "vharr": "Swarm wardens", "": "Port security"}
+
 ## kind -> [wanted levels added, fine in credits]: the Concord's code. Other
 ## authorities' laws are in content.json AUTHORITIES (tools/content_law.py).
 const CRIMES := {
@@ -101,11 +145,11 @@ const CRIME_NAMES := {"assault": "Assault", "murder": "Murder", "police_assault"
 
 var rng := RandomNumberGenerator.new()
 var tick := 0.0
-var police_t := 20.0
 var hunter_t := 180.0
 var hack_t := 0.0
 var dock_noted := false            # reminded about fines this docking
 var warned_arrest := false
+var resp := {}                     # 6.4: a dispatched response {wi, t, eta, warned, fac}
 
 func _init(game):
 	g = game
@@ -120,7 +164,7 @@ func connect_bus():
 
 func store_default() -> Dictionary:
 	return {"wanted": {}, "fines": {}, "clean": {}, "prison": {}, "record": [], "served": 0, "escapes": 0, "merits": 0,
-		"pursuit": {}, "hunters_killed": 0, "hunter_packs": 0, "paid": 0.0, "surrenders": 0, "arrests": 0, "recaptured": 0}
+		"pursuit": {}, "wide": {}, "spread": {}, "hunters_killed": 0, "hunter_packs": 0, "paid": 0.0, "surrenders": 0, "arrests": 0, "recaptured": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -133,15 +177,29 @@ func st() -> Dictionary:
 func here() -> int:
 	return g.db.system_of(int(g.S.current))
 
+## Your wanted level in system si: its own record, or the faction-wide
+## record of the law that runs there, whichever is higher.
 func wanted(si := -1) -> int:
 	if si < 0:
 		si = here()
+	var w := local_wanted(si)
+	var wide: Dictionary = st().get("wide", {})
+	if not wide.is_empty() and g.get("authority") != null:
+		var k: String = g.authority.key_of(si)
+		if wide.has(k):
+			w = maxi(w, int(wide[k].lvl))
+	return w
+
+## The record kept in system si itself.
+func local_wanted(si: int) -> int:
 	return int(st().wanted.get(str(si), 0))
 
 func max_wanted() -> int:
 	var m := 0
 	for k in st().wanted:
 		m = maxi(m, int(st().wanted[k]))
+	for k in st().get("wide", {}):
+		m = maxi(m, int(st().wide[k].lvl))
 	return m
 
 func fines(si := -1) -> float:
@@ -166,19 +224,44 @@ func bounty_on_you() -> float:
 
 ## Would anyone report a crime at planet wi, position p?
 func witnessed(wi: int, p: Vector2) -> bool:
+	return witness(wi, p) != ""
+
+## Who reports a crime at planet wi, position p ("" when nobody does).
+## Task 6.2: whoever's law runs here watches by its coverage (Clan and Swarm
+## patrols included); nobody watches where nobody patrols. Task 6.4: the
+## eyes are real things near you, and patrol sweeps fade out past the lanes.
+func witness(wi: int, p: Vector2) -> String:
 	var si: int = g.db.system_of(wi)
-	# task 6.2: whoever's law runs here sees by its coverage (Clan and Swarm
-	# patrols included); nobody watches where nobody patrols
 	var cov: float = g.authority.coverage_at(wi, p)
 	if cov <= 0.0:
-		return false
+		return ""
 	for o in g.S.worlds[wi].get("warships", []):
-		if o.get("police", false) and o.p.distance_to(p) < 1400.0:
-			return true
+		if o.get("police", false) and o.p.distance_to(p) < POLICE_EYE:
+			return "a patrol"
+	var sp: Array = g.exchange.spots(wi) if g.get("exchange") != null else []
+	if not sp.is_empty() and g.universe.has_station(wi) and p.distance_to(Vector2(sp[0])) < STATION_EYE:
+		return "station sensors"
+	if wi == g.universe.station_planet(si) and g.get("gates") != null:
+		for gt in g.gates.of_system(si):
+			if p.distance_to(Vector2(gt.p)) < GATE_EYE:
+				return "gate cameras"
 	for s in g.universe.sites(wi):
-		if str(s.kind) == "relay" and not relay_down(str(s.id)):
-			return true
-	return rng.randf() < clampf(cov / 100.0, 0.0, 0.95)
+		if str(s.kind) == "relay" and not relay_down(str(s.id)) and p.distance_to(Vector2(s.p)) < RELAY_EYE:
+			return "a comms relay"
+	if g.get("traffic") != null:
+		for a in g.traffic.agents_in(wi):
+			if str(a.get("role", "")) == "bandit":
+				continue
+			var at = g.traffic.where(a)[0]
+			if at != null and (at as Vector2).distance_to(p) < TRAFFIC_EYE:
+				if rng.randf() < TRAFFIC_REPORT:
+					return "a passing pilot"
+				break
+	var A = g.authority
+	var sweep := 1.0 - clampf((A.lane_dist(wi, p) - A.LANE_NEAR) / (A.LANE_FAR - A.LANE_NEAR), 0.0, 1.0)
+	if rng.randf() < clampf(cov / 100.0, 0.0, 0.95) * sweep:
+		return "a patrol sweep"
+	return ""
 
 func relay_down(id: String) -> bool:
 	var ss: Dictionary = g.universe.site_state(id)
@@ -195,11 +278,15 @@ func on_crime(info: Dictionary):
 	if c.is_empty():
 		return      # legal under this system's authority
 	var p: Vector2 = info.get("p", g.S.player)
-	var seen: bool = info.get("witnessed", witnessed(wi, p))
-	if not seen:
+	var by := ""
+	if info.has("witnessed"):
+		by = str(info.get("by", "the authorities")) if bool(info.witnessed) else ""
+	else:
+		by = witness(wi, p)
+	if by == "":
 		return
 	var rec: Array = st().record
-	rec.append({"kind": kind, "si": si, "t": float(g.S.play_time)})
+	rec.append({"kind": kind, "si": si, "t": float(g.S.play_time), "by": by, "auth": g.authority.key_of(si) if g.get("authority") != null else ""})
 	if rec.size() > 30:
 		rec.pop_front()
 	if int(c[0]) > 0:
@@ -208,7 +295,8 @@ func on_crime(info: Dictionary):
 		var add := int(c[0])
 		if kind == "assault" and before >= 1:
 			add = 0
-		set_wanted(si, before + add)
+		set_wanted(si, maxi(local_wanted(si), before + add))
+		queue_spread(si)
 		if g.get("reputation") != null:
 			g.reputation.on_crime(kind, si, str(info.get("victim", "")), wanted(si) - before)
 		if wanted(si) > before:
@@ -258,14 +346,30 @@ func on_dock():
 func settle_fee() -> float:
 	return 1500.0
 
-## What clearing one jurisdiction's record costs ("" ones at prison level
-## can't be paid off: that is a warrant for arrest).
+## What clearing one jurisdiction's record costs (ones at prison level
+## can't be paid off: that is a warrant for arrest), the faction-wide record
+## of its law included.
 func record_cost(si: int) -> float:
+	var c := local_cost(si)
+	if g.get("authority") != null:
+		c += wide_fee(g.authority.key_of(si), {si: local_cost(si) > 0.0 or local_wanted(si) == 0})
+	return c
+
+## Fines and the settlement of system si's own warrant.
+func local_cost(si: int) -> float:
 	var c := fines(si)
-	var w := wanted(si)
+	var w := local_wanted(si)
 	if w > 0 and w < PRISON_LEVEL:
 		c += settle_fee() * float(w)
 	return c
+
+## Settling a faction-wide record (law key k): free when its home record is
+## being settled too (cleared: {si: true}), nothing when it is prison level.
+func wide_fee(k: String, cleared := {}) -> float:
+	var w: Dictionary = st().get("wide", {}).get(k, {})
+	if w.is_empty() or int(w.lvl) >= PRISON_LEVEL or cleared.has(int(w.from)):
+		return 0.0
+	return settle_fee() * float(w.lvl)
 
 ## Every jurisdiction you owe something in: [si, ...].
 func owed_systems() -> Array:
@@ -281,8 +385,13 @@ func owed_systems() -> Array:
 
 func record_total() -> float:
 	var t := 0.0
+	var cleared := {}
 	for si in owed_systems():
-		t += record_cost(int(si))
+		t += local_cost(int(si))
+		if local_wanted(int(si)) < PRISON_LEVEL:
+			cleared[int(si)] = true
+	for k in st().get("wide", {}):
+		t += wide_fee(str(k), cleared)
 	return t
 
 ## A Security office here: lawful stations only (Outer Rim freeports keep
@@ -310,15 +419,26 @@ func pay_record(si := -1) -> bool:
 		return false
 	var list: Array = owed_systems() if si < 0 else [si]
 	var total := 0.0
+	var cleared := {}
 	for s2 in list:
 		var k := int(s2)
-		var c := record_cost(k)
-		if c <= 0.0:
-			continue
-		total += c
+		total += local_cost(k)
 		st().fines.erase(str(k))
-		if wanted(k) < PRISON_LEVEL:
+		if local_wanted(k) < PRISON_LEVEL:
 			set_wanted(k, 0)
+			cleared[k] = true
+	# faction-wide records: settled with their home record, or paid here
+	var wide: Dictionary = st().get("wide", {})
+	var keys: Array = wide.keys() if si < 0 else ([g.authority.key_of(si)] if g.get("authority") != null else [])
+	for wk in keys:
+		if not wide.has(wk) or int(wide[wk].lvl) >= PRISON_LEVEL:
+			continue
+		total += wide_fee(str(wk), cleared)
+		wide.erase(wk)
+	var sp: Dictionary = st().get("spread", {})
+	for sk in sp.keys():
+		if cleared.has(int(sp[sk].from)):
+			sp.erase(sk)
 	g.S.credits = float(g.S.credits) - total
 	st().paid = float(st().get("paid", 0.0)) + total
 	g.notify("Record cleared: paid %s CR in fines and settlements" % g.fmt(total), Color("#8fe07a"))
@@ -383,7 +503,10 @@ func imprison(mult := 1.0):
 	s.prison = {"on": true, "left": secs, "full": secs, "kit": false, "merits": 0, "rest": false}
 	s.wanted = {}
 	s.fines = {}
+	s.wide = {}
+	s.spread = {}
 	s.pursuit = {}
+	resp = {}
 	clear_hunters()
 	g.S.relaunch = 0.0
 	var pw := prison_wi()
@@ -551,7 +674,168 @@ func border_override() -> Array:
 		return [yard(), YARD_RADIUS + BREAK_DIST + 400.0]
 	return [yard(), YARD_RADIUS]
 
+# ------------------------------------------------ records that spread (6.4)
+
+## The authority behind system si's law, if it keeps records across its
+## space (it belongs to a faction): its law key, else "".
+func wide_key(si: int) -> String:
+	if g.get("authority") == null:
+		return ""
+	if str(g.authority.of(si).get("faction", "")) == "":
+		return ""
+	return g.authority.key_of(si)
+
+## The systems a faction-wide record under law key k reaches.
+func wide_systems(k: String) -> Array:
+	var out: Array = []
+	for si in range(g.db.systems.size()):
+		if g.authority.key_of(si) == k:
+			out.append(si)
+	return out
+
+func law_title(k: String) -> String:
+	var fac := str(g.authority.get_auth(k).get("faction", ""))
+	return {"concord": "Concord", "rust": "Clan", "vharr": "Swarm"}.get(fac, str(g.authority.get_auth(k).get("name", k)))
+
+## How long a report from system si takes to reach the rest of its law's
+## space: slower with no working comms relay to send it.
+func spread_delay(si: int) -> float:
+	for wi in g.galaxy.planets_of(si):
+		for s in g.universe.sites(int(wi)):
+			if str(s.kind) == "relay" and not relay_down(str(s.id)):
+				return SPREAD_TIME
+	return SPREAD_TIME * SPREAD_SLOW
+
+## A warrant of SPREAD_MIN+ in system si: its law's other systems hear of it
+## after a delay, one level lower.
+func queue_spread(si: int):
+	var lw := local_wanted(si)
+	var k := wide_key(si)
+	if lw < SPREAD_MIN or k == "" or wide_systems(k).size() < 2:
+		return
+	var lvl := lw - SPREAD_DROP
+	var wide: Dictionary = st().wide
+	if int(wide.get(k, {}).get("lvl", 0)) >= lvl:
+		return
+	var sp: Dictionary = st().spread
+	if sp.has(k):
+		sp[k].lvl = maxi(int(sp[k].lvl), lvl)
+		return
+	var d := spread_delay(si)
+	sp[k] = {"lvl": lvl, "from": si, "at": float(g.S.play_time) + d}
+	g.notify("%s records will flag you across %s space in about %d minutes unless you settle it here" % [law_title(k), law_title(k), maxi(1, int(round(d / 60.0)))], Color("#ff8a4a"))
+
+func spread_left(si := -1) -> float:
+	var k := wide_key(here() if si < 0 else si)
+	var sp: Dictionary = st().get("spread", {})
+	if k == "" or not sp.has(k):
+		return -1.0
+	return maxf(0.0, float(sp[k].at) - float(g.S.play_time))
+
+func step_spread(dt1: float):
+	var sp: Dictionary = st().spread
+	for k in sp.keys():
+		var e: Dictionary = sp[k]
+		if float(g.S.play_time) < float(e.at):
+			continue
+		sp.erase(k)
+		var wide: Dictionary = st().wide
+		if int(wide.get(k, {}).get("lvl", 0)) >= int(e.lvl):
+			continue
+		wide[k] = {"lvl": int(e.lvl), "from": int(e.from), "since": float(g.S.play_time)}
+		g.combat.alert("Your warrant has reached all %d %s systems: wanted %d across %s space" % [wide_systems(k).size(), law_title(k), int(e.lvl), law_title(k)], Color("#ff5a4a"))
+	# a faction-wide wanted 1 fades like a local one
+	var wide2: Dictionary = st().wide
+	for k in wide2.keys():
+		wide2[k].since = float(wide2[k].get("since", 0.0))
+		if int(wide2[k].lvl) <= 1 and float(g.S.play_time) - float(wide2[k].since) > DECAY_1:
+			wide2.erase(k)
+			g.notify("Your %s-wide record has lapsed" % law_title(k), Color("#8fe07a"))
+
+## Lines for the record pages: [text, true when it is a warrant to fear].
+func wide_lines() -> Array:
+	var out: Array = []
+	for k in st().get("wide", {}):
+		var w: Dictionary = st().wide[k]
+		out.append(["Wanted %d across %s space (%d systems, from %s)" % [int(w.lvl), law_title(k), wide_systems(k).size(), g.galaxy.sys(int(w.from)).name], int(w.lvl) >= 2])
+	for k in st().get("spread", {}):
+		var e: Dictionary = st().spread[k]
+		var left := maxf(0.0, float(e.at) - float(g.S.play_time))
+		out.append(["Report from %s reaches the rest of %s space in %d:%02d (wanted %d there): settle it first" % [g.galaxy.sys(int(e.from)).name, law_title(k), int(left) / 60, int(left) % 60, int(e.lvl)], false])
+	return out
+
 # ----------------------------------------------------------------- police
+
+## Does the local law send forces after a wanted pilot in system si?
+## Lawful space does; so do the Clans and the Swarm where they patrol.
+func responds(si: int) -> bool:
+	if g.universe.lawful(si):
+		return true
+	if g.get("authority") == null:
+		return false
+	return str(g.authority.of(si).get("faction", "")) != "" and g.authority.coverage(si) > 0.0
+
+## Whose ships answer: the law's faction, or port security for independents.
+func responder_fac(si: int) -> String:
+	var f := str(g.authority.of(si).get("faction", "")) if g.get("authority") != null else ""
+	return f if f != "" else "concord"
+
+func responder_name(si: int) -> String:
+	var f := str(g.authority.of(si).get("faction", "")) if g.get("authority") != null else ""
+	return RESPONDERS.get(f, RESPONDERS[""])
+
+## Seconds until the local force reaches you at planet wi, position p:
+## quicker where coverage is high, slower the further you are from their
+## station and gates, and slower on a planet without the station.
+func response_eta(wi: int, p: Vector2, lvl := -1) -> float:
+	var si: int = g.db.system_of(wi)
+	if lvl < 0:
+		lvl = wanted(si)
+	var cov: float = g.authority.coverage(si) if g.get("authority") != null else 50.0
+	var t := RESP_BASE + maxf(0.0, 100.0 - cov) * RESP_PER_COV
+	var d: float = g.authority.lane_dist(wi, p) if g.get("authority") != null else 0.0
+	t += minf(d, 60000.0) / RESP_SPEED
+	if wi != g.universe.station_planet(si):
+		t += RESP_OFF_PLANET
+	t *= maxf(0.5, 1.0 - 0.1 * float(maxi(0, lvl - 2)))
+	return clampf(t, RESP_MIN, RESP_MAX)
+
+## Send the local force: they arrive after response_eta(), with a warning.
+func dispatch(wi: int):
+	var si: int = g.db.system_of(wi)
+	var eta := response_eta(wi, g.S.player)
+	resp = {"wi": wi, "t": eta, "eta": eta, "warned": eta <= RESP_WARN, "fac": responder_fac(si)}
+	g.combat.alert("%s dispatched: arriving in about %d seconds (wanted %d)" % [responder_name(si), int(ceil(eta)), wanted(si)], Color("#7fd3ff"))
+
+func response_left() -> float:
+	return float(resp.t) if not resp.is_empty() else -1.0
+
+func step_response(dt1: float, wi: int, si: int, w: Dictionary):
+	var lvl := wanted(si)
+	if lvl < 2 or not responds(si):
+		resp = {}
+		if lvl < 2:
+			# stand down: police leave once you are no longer worth chasing
+			for o in w.get("warships", []).duplicate():
+				if o.get("police", false) and not o.get("prison_guard", false):
+					w.warships.erase(o)
+		return
+	if g.pilot.claim_pending():
+		return
+	if not resp.is_empty() and int(resp.wi) != wi:
+		resp = {}
+	if resp.is_empty():
+		if police_here(w) < lvl:
+			dispatch(wi)
+		return
+	resp.t = float(resp.t) - dt1
+	if not resp.warned and float(resp.t) <= RESP_WARN:
+		resp.warned = true
+		g.combat.alert("%s arriving in %d seconds" % [responder_name(si), maxi(1, int(ceil(float(resp.t))))], Color("#ffb347"))
+	if float(resp.t) <= 0.0:
+		var fac := str(resp.fac)
+		resp = {}
+		spawn_police(wi, 1 + int(lvl >= 4), fac)
 
 func police_here(w: Dictionary) -> int:
 	var n := 0
@@ -560,16 +844,17 @@ func police_here(w: Dictionary) -> int:
 			n += 1
 	return n
 
-func spawn_police(wi: int, n: int):
-	var lvl := wanted(g.db.system_of(wi))
+func spawn_police(wi: int, n: int, fac := "concord"):
+	var si: int = g.db.system_of(wi)
+	var lvl := wanted(si)
 	var kinds: Array = ["interceptor", "interceptor", "frigate", "cruiser"]
 	for i in range(n):
 		var a := rng.randf() * TAU
-		var o: Dictionary = g.combat.spawn(wi, "concord", kinds[mini(lvl - 2 + i, kinds.size() - 1)], (g.S.player as Vector2) + Vector2.from_angle(a) * 700.0)
+		var o: Dictionary = g.combat.spawn(wi, fac, kinds[clampi(lvl - 2 + i, 0, kinds.size() - 1)], (g.S.player as Vector2) + Vector2.from_angle(a) * 700.0)
 		o.police = true
 		o.aggro = true
 		o.home = o.p
-	g.combat.alert("Police on intercept: wanted level %d" % lvl, Color("#7fd3ff"))
+	g.combat.alert("%s on intercept: wanted level %d" % [responder_name(si), lvl], Color("#7fd3ff"))
 
 # ---------------------------------------------------------- bounty hunters
 
@@ -728,18 +1013,11 @@ func step(dt: float, docked: bool):
 			if wanted(int(k)) < MAX_FINE_WANTED:
 				set_wanted(int(k), wanted(int(k)) + 1)
 				g.notify("Unpaid fines: you are now wanted level %d in %s" % [wanted(int(k)), g.galaxy.sys(int(k)).name], Color("#ff8a4a"))
-	# police respond at wanted 2+, in lawful space
+	# 6.4: warrants spread through their law's space
+	step_spread(dt1)
+	# the local force responds at wanted 2+, with a warning before it arrives
 	var lvl := wanted(si)
-	if lvl >= 2 and g.universe.lawful(si) and not g.pilot.claim_pending():
-		police_t -= dt1
-		if police_t <= 0.0 and police_here(w) < lvl:
-			police_t = maxf(15.0, 60.0 - 10.0 * lvl)
-			spawn_police(wi, 1 + int(lvl >= 4))
-	elif lvl < 2:
-		# stand down: police leave once you are no longer worth chasing
-		for o in w.get("warships", []).duplicate():
-			if o.get("police", false):
-				w.warships.erase(o)
+	step_response(dt1, wi, si, w)
 	# bounty hunters, anywhere
 	step_hunters(dt1, wi, w)
 	# wipe a level at a comms relay
@@ -748,8 +1026,12 @@ func step(dt: float, docked: bool):
 		hack_t += dt1
 		if hack_t >= HACK_TIME:
 			hack_t = 0.0
-			set_wanted(si, lvl - 1)
+			set_wanted(si, maxi(0, local_wanted(si) - 1))
 			g.universe.site_state(str(site.id)).down_until = float(g.S.play_time) + 300.0
+			# the report to the rest of this law's space waits for the relay
+			var sk := wide_key(si)
+			if sk != "" and st().spread.has(sk) and int(st().spread[sk].from) == si:
+				st().spread[sk].at = float(st().spread[sk].at) + SPREAD_TIME
 			g.authority.refresh()
 			g.notify("Records hacked at %s: wanted level %d. The relay is down for 5 minutes" % [str(site.name), wanted(si)], Color("#ffd27a"))
 			report("trespass", wi, g.S.player, {"witnessed": false})
@@ -771,4 +1053,8 @@ func hud_text() -> String:
 		parts.append("BOUNTY %s" % g.fmt(bounty_on_you()))
 	if pursuit_pending():
 		parts.append("HUNTERS TRACKING")
+	if response_left() >= 0.0:
+		parts.append("%s %ds" % ["POLICE" if str(resp.get("fac", "")) == "concord" else "ENFORCERS", int(ceil(response_left()))])
+	if spread_left() >= 0.0:
+		parts.append("REPORT SPREADS %d:%02d" % [int(spread_left()) / 60, int(spread_left()) % 60])
 	return "  ".join(parts)

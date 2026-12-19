@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -1048,6 +1048,112 @@ func test_security():
 	var pl = g.planner
 	ok(pl.sec_risk(prime) < pl.sec_risk(k.call("kepler")) and pl.sec_risk(k.call("kepler")) < pl.sec_risk(k.call("outlaw_port")), "route risk follows security: Concord Prime, Kepler Reach, Gallows Rock")
 	ok(pl.sec_watch(gate) > pl.sec_watch(k.call("outlaw_port")), "the least-monitored route counts Swarm patrols as watchers")
+
+## Task 6.4: records and response. Who sees a crime is someone real near
+## it; warrants spread through a faction's space after a delay; the local
+## force arrives after a time set by coverage and distance, with a warning.
+func test_records():
+	var au = g.authority
+	var uv = g.universe
+	var law = g.law
+	au.refresh()
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var prime: int = k.call("concord_prime")
+	var pwi: int = uv.station_planet(prime)
+	var sp: Array = g.exchange.spots(pwi)
+	var at_st: Vector2 = Vector2(sp[0])
+	g.S.worlds[pwi].warships = []
+	# the far side of the belt: as far from station, gates and relays as it gets
+	var rg: Dictionary = g.rocks.ring(pwi)
+	var far := Vector2.ZERO
+	var best := -1.0
+	for i in range(36):
+		var q: Vector2 = Vector2(rg.c) + Vector2.from_angle(TAU * i / 36.0) * float(rg.r)
+		var d: float = au.lane_dist(pwi, q)
+		for s in uv.sites(pwi):
+			d = minf(d, q.distance_to(Vector2(s.p)))
+		if d > best:
+			best = d
+			far = q
+	ok(best > au.LANE_FAR, "Concord Prime's belt reaches past its patrol lanes (%d)" % int(best))
+	var seen_st := 0
+	var seen_far := 0
+	for i in range(40):
+		if law.witnessed(pwi, at_st): seen_st += 1
+		if law.witnessed(pwi, far): seen_far += 1
+	ok(seen_st == 40 and law.witness(pwi, at_st) == "station sensors", "a crime by the station is always seen, by its sensors")
+	ok(seen_far == 0, "a crime in a remote asteroid field goes unseen (%d of 40)" % seen_far)
+	# a patrol close by sees it anywhere
+	var cop: Dictionary = g.combat.spawn(pwi, "concord", "interceptor", far + Vector2(300, 0))
+	cop.police = true
+	ok(law.witness(pwi, far) == "a patrol", "a police ship close by sees it even out there")
+	g.S.worlds[pwi].warships = []
+	# a working relay watches its neighbourhood, not the whole planet
+	for s in uv.sites(pwi):
+		if str(s.kind) == "relay":
+			ok(law.witness(pwi, Vector2(s.p) + Vector2(500, 0)) == "a comms relay", "a comms relay reports what happens next to it")
+	# unseen crimes leave no record; seen ones say who reported them
+	law.on_crime({"kind": "assault", "wi": pwi, "p": far})
+	ok(law.local_wanted(prime) == 0 and law.st().record.is_empty(), "the unseen assault is not on your record")
+	law.on_crime({"kind": "murder", "wi": pwi, "p": at_st})
+	var rec: Dictionary = law.st().record.back() if not law.st().record.is_empty() else {}
+	ok(law.local_wanted(prime) == 2 and str(rec.get("by", "")) == "station sensors" and str(rec.get("auth", "")) == "concord", "the murder by the station is: wanted 2, reported by station sensors, under Concord law")
+	# faction-wide records: the warrant reaches the rest of Concord space
+	var hb: int = k.call("highbank")
+	ok(law.wanted(hb) == 0 and law.st().spread.has("concord"), "Highbank has not heard yet; the report is on its way")
+	ok(law.spread_left(prime) > 0.0 and law.spread_left(prime) <= law.SPREAD_TIME * law.SPREAD_SLOW, "and it takes a while (%.0f s)" % law.spread_left(prime))
+	g.S.play_time = float(g.S.play_time) + law.SPREAD_TIME * law.SPREAD_SLOW + 1.0
+	law.step_spread(1.0)
+	ok(law.wanted(hb) == 1 and law.wanted(prime) == 2 and law.local_wanted(hb) == 0, "then Highbank has you at wanted 1, Concord Prime keeps 2")
+	ok(law.wanted(k.call("clan_hold")) == 0 and law.wanted(k.call("free_port")) == 0, "Clan Hold and the Central Free Port keep their own records")
+	ok(law.max_wanted() == 2 and law.wide_lines().size() == 1, "the record pages list the Concord-wide warrant")
+	# settling where it was issued clears the copies, for the one fee
+	g.S.credits = 10000.0
+	ok(is_equal_approx(law.record_total(), law.settle_fee() * 2.0), "settling costs the home warrant only (%.0f)" % law.record_total())
+	ok(law.pay_record(prime) and law.wanted(hb) == 0 and law.st().wide.is_empty(), "paying at Concord Prime clears the Concord-wide record")
+	# who spreads: only laws that belong to a faction
+	ok(law.wide_key(k.call("clan_hold")) == "clans" and law.wide_key(k.call("keth")) == "swarm", "Clan and Swarm law keep faction-wide records")
+	ok(law.wide_key(k.call("free_port")) == "" and law.wide_key(k.call("outlaw_port")) == "", "a free port and Gallows Rock do not")
+	law.st().record.clear()
+	law.on_crime({"kind": "assault", "wi": uv.station_planet(k.call("haven")), "p": Vector2(g.exchange.spots(uv.station_planet(k.call("haven")))[0]), "witnessed": true})
+	law.on_crime({"kind": "murder", "wi": uv.station_planet(k.call("haven")), "p": Vector2.ZERO, "witnessed": true})
+	ok(law.st().spread.is_empty(), "a colony's warrant stays in its own system")
+	law.st().wanted.clear()
+	# response: faster with more coverage and closer to the station
+	var eta_st: float = law.response_eta(pwi, at_st, 2)
+	var eta_far: float = law.response_eta(pwi, far, 2)
+	var kwi: int = uv.station_planet(k.call("kepler"))
+	var eta_low: float = law.response_eta(kwi, Vector2(g.exchange.spots(kwi)[0]), 2)
+	ok(eta_st < eta_far, "police reach the station sooner than the far belt (%.0f s, %.0f s)" % [eta_st, eta_far])
+	ok(eta_st < eta_low, "and sooner in Secured Concord Prime than Patrolled Kepler Reach (%.0f s, %.0f s)" % [eta_st, eta_low])
+	ok(law.response_eta(pwi, at_st, 4) < eta_st, "a worse warrant brings them faster")
+	ok(eta_st >= law.RESP_MIN and eta_far <= law.RESP_MAX, "always between %d s and %d s" % [int(law.RESP_MIN), int(law.RESP_MAX)])
+	# dispatch, warning, arrival
+	var w: Dictionary = g.S.worlds[pwi]
+	w.warships = []
+	var keep: Vector2 = g.S.player
+	g.S.player = at_st
+	law.set_wanted(prime, 2)
+	law.resp = {}
+	law.step_response(1.0, pwi, prime, w)
+	ok(not law.resp.is_empty() and law.police_here(w) == 0, "wanted 2: the police are dispatched, not there yet")
+	ok(law.hud_text().find("POLICE") >= 0, "the HUD counts their arrival down")
+	law.resp.t = law.RESP_WARN + 0.5
+	law.step_response(1.0, pwi, prime, w)
+	ok(law.resp.get("warned", false) and law.police_here(w) == 0, "a warning just before they arrive")
+	law.step_response(law.RESP_WARN, pwi, prime, w)
+	ok(law.police_here(w) >= 1 and law.resp.is_empty(), "then they arrive")
+	law.set_wanted(prime, 0)
+	law.step_response(1.0, pwi, prime, w)
+	ok(law.police_here(w) == 0, "and stand down when the warrant is gone")
+	# Clan enforcers answer Clan law; nobody answers at Gallows Rock
+	var clan: int = k.call("clan_hold")
+	ok(law.responds(clan) and law.responder_fac(clan) == "rust", "Clan enforcers answer Clan law in Clan space")
+	ok(law.responds(k.call("keth")) and law.responder_fac(k.call("keth")) == "vharr", "Swarm wardens answer Swarm law")
+	ok(not law.responds(k.call("outlaw_port")), "nobody answers at Gallows Rock")
+	g.S.player = keep
+	w.warships = []
+	law.st().wanted.clear()
 
 ## Task 6.3: danger to you is the security label read through your standing
 ## and your record.

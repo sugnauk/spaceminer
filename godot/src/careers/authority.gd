@@ -348,14 +348,20 @@ func coverage_at(wi: int, p: Vector2) -> float:
 	var cov := coverage(si)
 	if wi != g.universe.station_planet(si):
 		cov *= OFF_PLANET
+	var t := clampf((lane_dist(wi, p) - LANE_NEAR) / (LANE_FAR - LANE_NEAR), 0.0, 1.0)
+	return cov * lerpf(1.0, OFF_LANE, t)
+
+## How far p is from the patrol lanes at planet wi: the station (or the
+## planet itself) and, at the station planet, the system's gates.
+func lane_dist(wi: int, p: Vector2) -> float:
+	var si: int = g.db.system_of(wi)
 	var d := INF
 	var sp: Array = g.exchange.spots(wi) if g.get("exchange") != null else []
 	d = minf(d, p.distance_to(Vector2(sp[0]) if not sp.is_empty() else Vector2(g.rocks.ring(wi).c)))
 	if wi == g.universe.station_planet(si) and g.get("gates") != null:
 		for gt in g.gates.of_system(si):
 			d = minf(d, p.distance_to(Vector2(gt.p)))
-	var t := clampf((d - LANE_NEAR) / (LANE_FAR - LANE_NEAR), 0.0, 1.0)
-	return cov * lerpf(1.0, OFF_LANE, t)
+	return d
 
 ## "Patrolled: coverage 55, crime 40" for panels and the Security office.
 func security_text(si: int) -> String:
