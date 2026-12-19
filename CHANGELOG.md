@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.128.0 (2026-12-19)
+
+- Ore prices now differ by region: foundry and refinery systems like Cinder pay about 20% more for ore (more when their ore supply runs short), mining systems like Ironwake pay about 15% less.
+- The market tab says why a system pays what it does for ore, and the galaxy map panel shows each system's ore price.
+
 ## v0.127.0 (2026-12-19)
 
 - Goods now travel between systems as real freight: stations order lots from whichever maker has the best price, and the lots take time to arrive.
