@@ -111,6 +111,26 @@ func build_relations(body: VBoxContainer):
 			var e: Dictionary = lg[i]
 			lines.append("•  %s and %s: %s" % [fx.def(str(e.a)).short, fx.def(str(e.b)).short, str(e.why)])
 		body.add_child(ui.wrap_lbl("Lately:\n" + "\n".join(lines), 8, ui.C_DIM, 760))
+	build_conflicts(body)
+
+## Galaxy task 9.4: blockades, raids, sieges and liberations under way, and
+## the latest ones.
+func build_conflicts(body: VBoxContainer):
+	var cf = g.conflicts
+	if cf == null:
+		return
+	body.add_child(ui.header("CONFLICTS"))
+	var live: Array = cf.active()
+	if live.is_empty():
+		body.add_child(ui.lbl("No blockades, raids or sieges under way.", 8, ui.C_DIM))
+	for e in live:
+		var l: Label = ui.lbl(cf.text(e), 8, cf.col(e))
+		l.tooltip_text = str(e.why)
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		body.add_child(l)
+	var rc: Array = cf.recent(5)
+	if not rc.is_empty():
+		body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(rc), 8, ui.C_DIM, 760))
 
 # --------------------------------------------------------------- trade
 

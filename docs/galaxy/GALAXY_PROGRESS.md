@@ -76,7 +76,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.1 Sovereignty vs control (faction home regions stay protected; whether armies may occupy them is a design call for Angus)
 - [x] 9.2 Supply-limited militaries (garrisons sized by war goods from reachable works; overextension and blockades thin them)
 - [x] 9.3 Faction diplomacy (relations from measured causes: weariness, occupation, borders, common enemy; ceasefires, embargoes, alliances; every change logged with its reason)
-- [ ] 9.4 Conflict events
+- [x] 9.4 Conflict events (blockades, raids, sieges and liberations from the sim, announced with warnings; a Narrows blockade shuts the highway and jumps and freight go round)
 - [ ] 9.5 Faction colonies
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
@@ -549,3 +549,26 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   the fee. `yield_si(si)` averages richness over a system's plots and
   scales its mines' bulk ore output in `market.gd sim()`, so a worked-out
   system runs at 35% and recovers; faction NPC miners don't add wear.
+- 9.4 notes: `galaxy/conflicts.gd` (`g.conflicts`), stepped at the end of
+  `galaxy_sim.strategy()` with the sim's seeded rng and its own clock
+  (S.galaxy.conflicts.t, so offline catch-up ages events). Blockades: a
+  faction at war picks the best route into its enemy's space from a system
+  it holds or an unclaimed one next to its own, backed by a garrison of at
+  least `BLOCK_MIN` of its cap (`targets()`: highways 3x, chokepoints and
+  junctions 1.5x, enemy system value); announced `BLOCK_WARN` ahead with the
+  detour, then `routes.blockade()` (refreshed each step, tagged with the
+  event id) for `BLOCK_T`; lifts early when the war ends or the backing
+  garrison drops under `BLOCK_HOLD`. At the start the Concord's best is the
+  Narrows highway to Vharr Gate. Raids: factions at war (or rivals over
+  `RAID_TENSION`) and Gallows Rock pirates call `market.raid()` on the route
+  with the most freight. Sieges and liberations: every fleet gets a record
+  at launch (`fl.cid`, a warning with its eta) and every battle one
+  (`c.cid`); after `SIEGE_AFTER` the system's works are disrupted; a
+  sovereign attacking its occupied system is a liberation. Attacks on
+  protected home regions get no record (they cannot fall; the Vharr hit
+  Highbank every minute or so). Warnings go to notifications only for
+  systems you know within `MAX_JUMPS` or on your plotted route, with a
+  banner when it touches your system or route. Log in
+  S.galaxy.conflicts.log for 10.1 and 10.2; the Factions window Standing
+  page lists live conflicts, the map panel has a Conflict row. Measured: a
+  3 h free run announces 7 blockades (two called off), 8 faction raids and 5 pirate raids.

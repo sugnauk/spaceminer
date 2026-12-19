@@ -12,7 +12,7 @@ extends RefCounted
 ## Status is one of:
 ##   open        usable
 ##   blockaded   shut by someone until a time (blockade(); conflict events,
-##               task 9.4, will raise these)
+##               task 9.4, galaxy/conflicts.gd, raise these from the sim)
 ##   closed      an unstable route outside its open window (data: unstable =
 ##               [open hours, closed hours] of play time)
 ##

@@ -401,6 +401,9 @@ func strategy(dt: float, offline := false):
 		attack(f, p, rng)
 	move_fleets(dt)
 	battles(dt, offline)
+	# 9.4: blockades, raids, sieges and liberations from what just happened
+	if g.get("conflicts") != null:
+		g.conflicts.step(dt, rng, offline)
 
 # ------------------------------------------------------- supply (9.2)
 
@@ -763,6 +766,7 @@ func offline(seconds: float) -> Dictionary:
 		before[k] = str(gs().owner[k])
 	var dt := seconds / maxf(1.0, steps)
 	diplo_changes.clear()
+	var t0: float = g.conflicts.now() if g.get("conflicts") != null else 0.0
 	for i in range(steps):
 		strategy(dt, true)
 	var changes: Array = []
@@ -773,4 +777,8 @@ func offline(seconds: float) -> Dictionary:
 	for e in diplo_changes:
 		changes.append("%s and %s: %s" % [g.factions.def(str(e.a)).get("short", e.a), g.factions.def(str(e.b)).get("short", e.b), e.why])
 	diplo_changes.clear()
+	if g.get("conflicts") != null:
+		var cl: Array = g.conflicts.log_list().filter(func(e): return float(e.t) > t0)
+		for e in cl.slice(maxi(0, cl.size() - 8)):
+			changes.append(str(e.text))
 	return {"changes": changes}
