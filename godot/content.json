@@ -7748,5 +7748,1267 @@
    "gravity": 0.17,
    "desc": "Terra's grey moon: airless regolith plains, old craters and a few mining and survey camps."
   }
- ]
+ ],
+ "ATLAS": {
+  "aspect": 1.6,
+  "systems": [
+   {
+    "key": "kepler",
+    "name": "Kepler Reach",
+    "x": 37,
+    "y": 47,
+    "territory": "concord",
+    "capital": false,
+    "region": "",
+    "sys": 0,
+    "start": true,
+    "home": true,
+    "faction": "",
+    "protected": false,
+    "archetype": "home",
+    "security": "frontier",
+    "rank": 3.5,
+    "seed": 240171821,
+    "tags": {}
+   },
+   {
+    "key": "ember",
+    "name": "Ember Verge",
+    "x": 28,
+    "y": 56,
+    "territory": "concord",
+    "capital": false,
+    "region": "",
+    "sys": 1,
+    "start": false,
+    "home": true,
+    "faction": "",
+    "protected": false,
+    "archetype": "home",
+    "security": "frontier",
+    "rank": 10.5,
+    "seed": 862892099,
+    "tags": {}
+   },
+   {
+    "key": "glacier",
+    "name": "Glacier Drift",
+    "x": 44,
+    "y": 56,
+    "territory": "concord",
+    "capital": false,
+    "region": "",
+    "sys": 2,
+    "start": false,
+    "home": true,
+    "faction": "",
+    "protected": false,
+    "archetype": "home",
+    "security": "core",
+    "rank": 16.0,
+    "seed": 1074600826,
+    "tags": {}
+   },
+   {
+    "key": "aurora",
+    "name": "Aurora Expanse",
+    "x": 37,
+    "y": 63,
+    "territory": "concord",
+    "capital": false,
+    "region": "veil",
+    "sys": 3,
+    "start": false,
+    "home": true,
+    "faction": "",
+    "protected": false,
+    "archetype": "home",
+    "security": "frontier",
+    "rank": 21.5,
+    "seed": 1717156948,
+    "tags": {}
+   },
+   {
+    "key": "eidolon",
+    "name": "Eidolon Rift",
+    "x": 91,
+    "y": 33,
+    "territory": "uncharted",
+    "capital": false,
+    "region": "maelstrom",
+    "sys": 4,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "relic",
+    "security": "outer",
+    "rank": 30.0,
+    "seed": 1833753861,
+    "tags": {}
+   },
+   {
+    "key": "concord_prime",
+    "name": "Concord Prime",
+    "x": 36,
+    "y": 34,
+    "territory": "concord",
+    "capital": true,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "concord",
+    "protected": true,
+    "archetype": "stronghold",
+    "security": "core",
+    "rank": 8.0,
+    "seed": 589230881,
+    "tags": {},
+    "planets": 4,
+    "star": "#ffd0a0",
+    "nebula": [
+     "#16304a",
+     "#1b4a6b",
+     "#203a5a"
+    ],
+    "desc": "Seat of the Concord: government spires, banks and flight schools under heavy patrol."
+   },
+   {
+    "key": "free_port",
+    "name": "Central Free Port",
+    "x": 27,
+    "y": 44,
+    "territory": "concord",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "commercial",
+    "security": "core",
+    "rank": 6.0,
+    "seed": 2116312332,
+    "tags": {},
+    "planets": 3,
+    "star": "#ffb08a",
+    "nebula": [
+     "#16304a",
+     "#1b4a6b",
+     "#203a5a"
+    ],
+    "desc": "The Concord's open market. Every faction's traders meet here, and nobody may claim it."
+   },
+   {
+    "key": "highbank",
+    "name": "Highbank",
+    "x": 46,
+    "y": 42,
+    "territory": "concord",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "concord",
+    "protected": true,
+    "archetype": "junction",
+    "security": "core",
+    "rank": 12.0,
+    "seed": 1033178713,
+    "tags": {},
+    "planets": 3,
+    "star": "#ffd0a0",
+    "nebula": [
+     "#16304a",
+     "#1b4a6b",
+     "#203a5a"
+    ],
+    "desc": "Concord finance and the last staging post before the Narrows."
+   },
+   {
+    "key": "clan_hold",
+    "name": "Clan Hold",
+    "x": 8,
+    "y": 49,
+    "territory": "rust",
+    "capital": true,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "rust",
+    "protected": true,
+    "archetype": "stronghold",
+    "security": "outer",
+    "rank": 22.0,
+    "seed": 525451074,
+    "tags": {},
+    "planets": 4,
+    "star": "#fff4e8",
+    "nebula": [
+     "#2a2a14",
+     "#3a3a18",
+     "#2a2010"
+    ],
+    "desc": "The Rustbanner Clans' fortress capital, reached by one highway from the Free Port."
+   },
+   {
+    "key": "anvil",
+    "name": "Anvil",
+    "x": 16,
+    "y": 54,
+    "territory": "rust",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "rust",
+    "protected": true,
+    "archetype": "industrial",
+    "security": "outer",
+    "rank": 16.0,
+    "seed": 432980143,
+    "tags": {},
+    "planets": 5,
+    "star": "#c8f0ff",
+    "nebula": [
+     "#2a2a14",
+     "#3a3a18",
+     "#2a2010"
+    ],
+    "desc": "Clan smelters and ore yards; the back door to Ember Verge."
+   },
+   {
+    "key": "cinder",
+    "name": "Cinder",
+    "x": 19,
+    "y": 65,
+    "territory": "rust",
+    "capital": false,
+    "region": "crucible",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "rust",
+    "protected": true,
+    "archetype": "industrial",
+    "security": "outer",
+    "rank": 20.0,
+    "seed": 421963094,
+    "tags": {},
+    "planets": 5,
+    "star": "#ff9a7a",
+    "nebula": [
+     "#2a2a14",
+     "#3a3a18",
+     "#2a2010"
+    ],
+    "desc": "Burning Clan foundry worlds on the edge of the Crucible."
+   },
+   {
+    "key": "ironwake",
+    "name": "Ironwake",
+    "x": 9,
+    "y": 72,
+    "territory": "rust",
+    "capital": false,
+    "region": "crucible",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "rust",
+    "protected": true,
+    "archetype": "industrial",
+    "security": "outer",
+    "rank": 24.0,
+    "seed": 184405969,
+    "tags": {},
+    "planets": 4,
+    "star": "#ffd0a0",
+    "nebula": [
+     "#2a2a14",
+     "#3a3a18",
+     "#2a2010"
+    ],
+    "desc": "Dense Crucible belts where big hulls grind and small ones hide."
+   },
+   {
+    "key": "foundry",
+    "name": "Foundry",
+    "x": 21,
+    "y": 76,
+    "territory": "rust",
+    "capital": false,
+    "region": "crucible",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "rust",
+    "protected": true,
+    "archetype": "industrial",
+    "security": "outer",
+    "rank": 26.0,
+    "seed": 493700529,
+    "tags": {},
+    "planets": 5,
+    "star": "#ffd0a0",
+    "nebula": [
+     "#2a2a14",
+     "#3a3a18",
+     "#2a2010"
+    ],
+    "desc": "The Clans' shipyards, deep in the Crucible."
+   },
+   {
+    "key": "vharr_hive",
+    "name": "Vharr Hive",
+    "x": 67,
+    "y": 10,
+    "territory": "vharr",
+    "capital": true,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "vharr",
+    "protected": true,
+    "archetype": "stronghold",
+    "security": "outer",
+    "rank": 36.0,
+    "seed": 424693511,
+    "tags": {},
+    "planets": 4,
+    "star": "#c8f0ff",
+    "nebula": [
+     "#4a1010",
+     "#2a0c10",
+     "#3a1a2a"
+    ],
+    "desc": "Heart of the Vharr Swarm. Nothing human comes back from it."
+   },
+   {
+    "key": "keth",
+    "name": "Keth",
+    "x": 60,
+    "y": 21,
+    "territory": "vharr",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "vharr",
+    "protected": true,
+    "archetype": "industrial",
+    "security": "outer",
+    "rank": 30.0,
+    "seed": 189133646,
+    "tags": {},
+    "planets": 4,
+    "star": "#ff9a7a",
+    "nebula": [
+     "#4a1010",
+     "#2a0c10",
+     "#3a1a2a"
+    ],
+    "desc": "A Swarm world facing the Graveyard."
+   },
+   {
+    "key": "silith",
+    "name": "Silith",
+    "x": 75,
+    "y": 17,
+    "territory": "vharr",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "vharr",
+    "protected": true,
+    "archetype": "relic",
+    "security": "outer",
+    "rank": 33.0,
+    "seed": 379201149,
+    "tags": {},
+    "planets": 3,
+    "star": "#d8e8ff",
+    "nebula": [
+     "#4a1010",
+     "#2a0c10",
+     "#3a1a2a"
+    ],
+    "desc": "Swarm-grown relic worlds."
+   },
+   {
+    "key": "broodfall",
+    "name": "Broodfall",
+    "x": 83,
+    "y": 25,
+    "territory": "vharr",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "vharr",
+    "protected": true,
+    "archetype": "frontier",
+    "security": "outer",
+    "rank": 35.0,
+    "seed": 1209236351,
+    "tags": {},
+    "planets": 3,
+    "star": "#c8f0ff",
+    "nebula": [
+     "#4a1010",
+     "#2a0c10",
+     "#3a1a2a"
+    ],
+    "desc": "The Swarm's breeding grounds, facing the Maelstrom."
+   },
+   {
+    "key": "vharr_gate",
+    "name": "Vharr Gate",
+    "x": 70,
+    "y": 33,
+    "territory": "vharr",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "vharr",
+    "protected": true,
+    "archetype": "chokepoint",
+    "security": "outer",
+    "rank": 30.0,
+    "seed": 2098621547,
+    "tags": {},
+    "planets": 2,
+    "star": "#a8c8ff",
+    "nebula": [
+     "#4a1010",
+     "#2a0c10",
+     "#3a1a2a"
+    ],
+    "desc": "The one place the Swarm trades, behind heavy customs."
+   },
+   {
+    "key": "haven",
+    "name": "Haven",
+    "x": 58,
+    "y": 68,
+    "territory": "independent",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "industrial",
+    "security": "frontier",
+    "rank": 20.0,
+    "seed": 235314344,
+    "tags": {},
+    "planets": 4,
+    "star": "#ffe9a8",
+    "nebula": [
+     "#1b2d3f",
+     "#2f3a5b",
+     "#3a2f4b"
+    ],
+    "desc": "An independent mining colony south of the Narrows."
+   },
+   {
+    "key": "crossroads",
+    "name": "Crossroads",
+    "x": 65,
+    "y": 62,
+    "territory": "independent",
+    "capital": false,
+    "region": "",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "junction",
+    "security": "frontier",
+    "rank": 22.0,
+    "seed": 1059930192,
+    "tags": {},
+    "planets": 3,
+    "star": "#ffe9a8",
+    "nebula": [
+     "#1b2d3f",
+     "#2f3a5b",
+     "#3a2f4b"
+    ],
+    "desc": "Busy independent junction: safe in its lanes, dangerous a few km off them."
+   },
+   {
+    "key": "outlaw_port",
+    "name": "Gallows Rock",
+    "x": 72,
+    "y": 74,
+    "territory": "independent",
+    "capital": false,
+    "region": "veil",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "frontier",
+    "security": "outer",
+    "rank": 26.0,
+    "seed": 1907366401,
+    "tags": {
+     "outlaw_port": true
+    },
+    "planets": 3,
+    "star": "#ffd0a0",
+    "nebula": [
+     "#1b2d3f",
+     "#2f3a5b",
+     "#3a2f4b"
+    ],
+    "desc": "Gallows Rock, the outlaw port: lawless to the Concord, strict by its own rules."
+   },
+   {
+    "key": "narrows",
+    "name": "The Narrows",
+    "x": 55,
+    "y": 42,
+    "territory": "contested",
+    "capital": false,
+    "region": "narrows",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "chokepoint",
+    "security": "frontier",
+    "rank": 20.0,
+    "seed": 764455979,
+    "tags": {},
+    "planets": 2,
+    "star": "#a8c8ff",
+    "nebula": [
+     "#3a2a14",
+     "#2a1a2a",
+     "#3a3018"
+    ],
+    "desc": "The only highway between the Concord and the east. Whoever holds it taxes it."
+   },
+   {
+    "key": "abandoned_works",
+    "name": "Abandoned Works",
+    "x": 51,
+    "y": 26,
+    "territory": "contested",
+    "capital": false,
+    "region": "graveyard",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "abandoned",
+    "security": "frontier",
+    "rank": 18.0,
+    "seed": 755893121,
+    "tags": {},
+    "planets": 4,
+    "star": "#ffd0a0",
+    "nebula": [
+     "#3a2a14",
+     "#2a1a2a",
+     "#3a3018"
+    ],
+    "desc": "A collapsed company's works in the Graveyard: wrecks, salvage and scavengers."
+   },
+   {
+    "key": "pale_reach",
+    "name": "Pale Reach",
+    "x": 94,
+    "y": 46,
+    "territory": "uncharted",
+    "capital": false,
+    "region": "gulf",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "relic",
+    "security": "outer",
+    "rank": 32.0,
+    "seed": 915394586,
+    "tags": {},
+    "planets": 3,
+    "star": "#fff4e8",
+    "nebula": [
+     "#101828",
+     "#18202a",
+     "#20283a"
+    ],
+    "desc": "Uncharted relic space beyond the Eastern Gulf."
+   },
+   {
+    "key": "farwatch",
+    "name": "Farwatch",
+    "x": 89,
+    "y": 57,
+    "territory": "uncharted",
+    "capital": false,
+    "region": "gulf",
+    "sys": -1,
+    "start": false,
+    "home": false,
+    "faction": "",
+    "protected": false,
+    "archetype": "frontier",
+    "security": "outer",
+    "rank": 30.0,
+    "seed": 245637366,
+    "tags": {},
+    "planets": 2,
+    "star": "#ff9a7a",
+    "nebula": [
+     "#101828",
+     "#18202a",
+     "#20283a"
+    ],
+    "desc": "An old listening post at the edge of the Gulf."
+   }
+  ],
+  "routes": [
+   {
+    "id": "concord_prime-free_port",
+    "a": "concord_prime",
+    "b": "free_port",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "concord_prime-kepler",
+    "a": "concord_prime",
+    "b": "kepler",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "concord_prime-highbank",
+    "a": "concord_prime",
+    "b": "highbank",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "free_port-kepler",
+    "a": "free_port",
+    "b": "kepler",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "free_port-ember",
+    "a": "free_port",
+    "b": "ember",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "kepler-ember",
+    "a": "kepler",
+    "b": "ember",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "kepler-glacier",
+    "a": "kepler",
+    "b": "glacier",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "kepler-aurora",
+    "a": "kepler",
+    "b": "aurora",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "kepler-highbank",
+    "a": "kepler",
+    "b": "highbank",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "ember-aurora",
+    "a": "ember",
+    "b": "aurora",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "aurora-glacier",
+    "a": "aurora",
+    "b": "glacier",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "glacier-highbank",
+    "a": "glacier",
+    "b": "highbank",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "clan_hold-anvil",
+    "a": "clan_hold",
+    "b": "anvil",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "clan_hold-ironwake",
+    "a": "clan_hold",
+    "b": "ironwake",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "clan_hold-cinder",
+    "a": "clan_hold",
+    "b": "cinder",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "anvil-cinder",
+    "a": "anvil",
+    "b": "cinder",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "cinder-ironwake",
+    "a": "cinder",
+    "b": "ironwake",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "cinder-foundry",
+    "a": "cinder",
+    "b": "foundry",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "ironwake-foundry",
+    "a": "ironwake",
+    "b": "foundry",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "vharr_hive-keth",
+    "a": "vharr_hive",
+    "b": "keth",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "vharr_hive-silith",
+    "a": "vharr_hive",
+    "b": "silith",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "vharr_hive-vharr_gate",
+    "a": "vharr_hive",
+    "b": "vharr_gate",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "keth-vharr_gate",
+    "a": "keth",
+    "b": "vharr_gate",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "silith-vharr_gate",
+    "a": "silith",
+    "b": "vharr_gate",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "silith-broodfall",
+    "a": "silith",
+    "b": "broodfall",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "broodfall-vharr_gate",
+    "a": "broodfall",
+    "b": "vharr_gate",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "haven-crossroads",
+    "a": "haven",
+    "b": "crossroads",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "haven-outlaw_port",
+    "a": "haven",
+    "b": "outlaw_port",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "crossroads-outlaw_port",
+    "a": "crossroads",
+    "b": "outlaw_port",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "clan_hold-free_port",
+    "a": "clan_hold",
+    "b": "free_port",
+    "cls": "highway",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "anvil-ember",
+    "a": "anvil",
+    "b": "ember",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "highbank-narrows",
+    "a": "highbank",
+    "b": "narrows",
+    "cls": "highway",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "highbank-abandoned_works",
+    "a": "highbank",
+    "b": "abandoned_works",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "concord_prime-abandoned_works",
+    "a": "concord_prime",
+    "b": "abandoned_works",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "abandoned_works-keth",
+    "a": "abandoned_works",
+    "b": "keth",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "abandoned_works-narrows",
+    "a": "abandoned_works",
+    "b": "narrows",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "narrows-vharr_gate",
+    "a": "narrows",
+    "b": "vharr_gate",
+    "cls": "highway",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "narrows-keth",
+    "a": "narrows",
+    "b": "keth",
+    "cls": "lane",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "narrows-crossroads",
+    "a": "narrows",
+    "b": "crossroads",
+    "cls": "highway",
+    "hidden": false,
+    "charted": true
+   },
+   {
+    "id": "farwatch-pale_reach",
+    "a": "farwatch",
+    "b": "pale_reach",
+    "cls": "local",
+    "hidden": false,
+    "charted": false
+   },
+   {
+    "id": "pale_reach-eidolon",
+    "a": "pale_reach",
+    "b": "eidolon",
+    "cls": "local",
+    "hidden": false,
+    "charted": false
+   },
+   {
+    "id": "ember-outlaw_port",
+    "a": "ember",
+    "b": "outlaw_port",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "veil",
+    "find": "Buy the chart at Gallows Rock, or ping it from Ember's edge",
+    "catch": "Sensor blackout, pirate ambush chance"
+   },
+   {
+    "id": "foundry-haven",
+    "a": "foundry",
+    "b": "haven",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "south_bank",
+    "find": "Salvage a Clan survey log in the Bank",
+    "catch": "Slow, hull wear for L hulls"
+   },
+   {
+    "id": "ironwake-aurora",
+    "a": "ironwake",
+    "b": "aurora",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "crucible",
+    "find": "Mining survey contract",
+    "catch": "Small and medium hulls only"
+   },
+   {
+    "id": "outlaw_port-farwatch",
+    "a": "outlaw_port",
+    "b": "farwatch",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "gulf",
+    "find": "Smuggler contact (reputation)",
+    "catch": "Long jump: extra drive fuel, no rescue"
+   },
+   {
+    "id": "broodfall-eidolon",
+    "a": "broodfall",
+    "b": "eidolon",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "maelstrom",
+    "find": "Vharr standing or relic beacon",
+    "catch": "Gravity shear, needs a stabiliser"
+   },
+   {
+    "id": "glacier-haven",
+    "a": "glacier",
+    "b": "haven",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "veil",
+    "find": "Explorer ping",
+    "catch": "Drive fuel x1.5"
+   },
+   {
+    "id": "anvil-abandoned_works",
+    "a": "anvil",
+    "b": "abandoned_works",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "north_bank",
+    "find": "Graveyard salvage data",
+    "catch": "Unstable: open some hours, closed others"
+   },
+   {
+    "id": "keth-highbank",
+    "a": "keth",
+    "b": "highbank",
+    "cls": "corridor",
+    "hidden": true,
+    "charted": false,
+    "via": "",
+    "find": "Concord military rank",
+    "catch": "Restricted: crossing without clearance is trespass"
+   },
+   {
+    "id": "farwatch-vharr_gate",
+    "a": "farwatch",
+    "b": "vharr_gate",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "gulf",
+    "find": "Long-range jump drive only",
+    "catch": "Range-limited, Vharr customs on arrival"
+   },
+   {
+    "id": "aurora-crossroads",
+    "a": "aurora",
+    "b": "crossroads",
+    "cls": "passage",
+    "hidden": true,
+    "charted": false,
+    "via": "veil",
+    "find": "Buy from an information broker",
+    "catch": "Patrol-free, so piracy is high"
+   }
+  ],
+  "regions": [
+   {
+    "key": "crucible",
+    "name": "The Crucible",
+    "label": [
+     14,
+     86
+    ],
+    "rot": 18,
+    "blobs": [
+     [
+      8,
+      78,
+      9
+     ],
+     [
+      18,
+      84,
+      8
+     ],
+     [
+      28,
+      88,
+      6
+     ]
+    ]
+   },
+   {
+    "key": "veil",
+    "name": "The Veil",
+    "label": [
+     50,
+     76
+    ],
+    "rot": 4,
+    "blobs": [
+     [
+      42,
+      72,
+      9
+     ],
+     [
+      55,
+      78,
+      9
+     ],
+     [
+      66,
+      80,
+      7
+     ]
+    ]
+   },
+   {
+    "key": "gulf",
+    "name": "Eastern Gulf",
+    "label": [
+     83,
+     42
+    ],
+    "rot": -12,
+    "blobs": [
+     [
+      82,
+      40,
+      8
+     ],
+     [
+      86,
+      52,
+      8
+     ]
+    ]
+   },
+   {
+    "key": "narrows",
+    "name": "The Narrows",
+    "label": [
+     55,
+     47
+    ],
+    "rot": 0,
+    "blobs": [
+     [
+      55,
+      42,
+      5
+     ]
+    ]
+   },
+   {
+    "key": "north_bank",
+    "name": "North Dust Bank",
+    "label": [
+     25,
+     10
+    ],
+    "rot": -12,
+    "blobs": [
+     [
+      15,
+      14,
+      8
+     ],
+     [
+      27,
+      10,
+      8
+     ],
+     [
+      40,
+      8,
+      7
+     ]
+    ]
+   },
+   {
+    "key": "south_bank",
+    "name": "South Dust Bank",
+    "label": [
+     80,
+     84
+    ],
+    "rot": -12,
+    "blobs": [
+     [
+      72,
+      87,
+      8
+     ],
+     [
+      86,
+      82,
+      8
+     ],
+     [
+      96,
+      76,
+      6
+     ]
+    ]
+   },
+   {
+    "key": "graveyard",
+    "name": "The Graveyard",
+    "label": [
+     51,
+     31
+    ],
+    "rot": 0,
+    "blobs": [
+     [
+      51,
+      26,
+      6
+     ],
+     [
+      55,
+      32,
+      5
+     ]
+    ]
+   },
+   {
+    "key": "maelstrom",
+    "name": "The Maelstrom",
+    "label": [
+     91,
+     27
+    ],
+    "rot": 0,
+    "blobs": [
+     [
+      91,
+      31,
+      6
+     ]
+    ]
+   }
+  ]
+ }
 }

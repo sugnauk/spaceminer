@@ -2007,7 +2007,7 @@ func test_galaxy_stage6():
 	preload("res://src/tests/tests_galaxy.gd").new(g, self).run_all()
 
 func test_galaxy():
-	ok(g.progress.planet_open(0) and g.progress.planet_open(1) and g.progress.planet_open(g.db.home_planets - 1), "the whole home cluster starts open")
+	ok(g.progress.planet_open(0) and g.progress.planet_open(1) and g.progress.planet_open(int(g.db.systems[3].first) + int(g.db.systems[3].count) - 1), "the whole starting region starts open")
 	ok(g.S.worlds[1].get("stub", false), "rings are only generated when first visited")
 	var w: Dictionary = g.world()
 	w.rocks.clear()

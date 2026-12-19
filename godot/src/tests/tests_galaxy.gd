@@ -4,6 +4,7 @@ extends RefCounted
 ## the smoke suite (tests.gd calls run(t) with the shared harness).
 
 const Gen = preload("res://src/galaxy/galaxy_gen.gd")
+const Atlas = preload("res://src/galaxy/atlas.gd")
 
 var g
 var t      # tests.gd harness (ok, fresh, step)
@@ -16,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_generation, test_home_unchanged, test_fog_jumps, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_benchmark]
 
 func run_all():
@@ -44,6 +45,97 @@ func all_systems(gen: Dictionary) -> Array:
 	for s in gen.systems:
 		out.append(s)
 	return out
+
+## Galactic Atlas (galaxy redesign 1.1, 1.3, 1.5): the fixed 25-system map.
+func test_atlas():
+	var db = g.db
+	var at: Dictionary = db.data.ATLAS
+	ok(db.is_atlas() and db.systems.size() == 25, "a new game is on the 25-system atlas")
+	var est := 0
+	var hid := 0
+	var pairs := {}
+	for r in at.routes:
+		if bool(r.hidden):
+			hid += 1
+		else:
+			est += 1
+		pairs["%s|%s" % ([r.a, r.b] if str(r.a) < str(r.b) else [r.b, r.a])] = true
+	ok(est == 41 and hid == 10 and pairs.size() == 51, "41 established routes and 10 hidden passages, no duplicates")
+	var pos_ok := true
+	for i in range(25):
+		var row: Dictionary = at.systems[i]
+		var sy: Dictionary = db.systems[i]
+		if str(sy.key) != str(row.key) or str(sy.name) != str(row.name) or not sy.pos.is_equal_approx(Atlas.to_galaxy(float(row.x), float(row.y), float(at.aspect))):
+			pos_ok = false
+	ok(pos_ok, "every system sits where the atlas data puts it")
+	ok(db.lanes.size() == 41, "lanes are the established routes")
+	var keys: Array = ["kepler", "ember", "glacier", "aurora", "eidolon"]
+	var same := true
+	for i in range(5):
+		if str(db.systems[i].key) != keys[i] or str(db.systems[i].name) != str(db.data.SYSTEMS[i].name) or int(db.systems[i].count) != db.data.SYSTEMS[i].planets.size():
+			same = false
+	ok(same and db.planets[29].system == 4, "the hand-built systems keep indices 0-4 and planets 0-29")
+	ok(db.system_by_key("kepler") == 0 and bool(db.systems[0].start) and db.is_home(0) and not db.is_home(4), "Kepler Reach is the start; Eidolon Rift left the starting region")
+	ok(int(g.S.current) == 0, "a fresh game starts at Kepler Reach")
+	# settled space is one network; the Eastern Gulf hangs off it only by hidden passages
+	var gulf := ["eidolon", "pale_reach", "farwatch"]
+	var seen := {0: true}
+	var q: Array = [0]
+	while not q.is_empty():
+		var u: int = q.pop_back()
+		for v in db.systems[u].lanes:
+			if not seen.has(int(v)):
+				seen[int(v)] = true
+				q.append(int(v))
+	var gulf_cut := true
+	for k in gulf:
+		if seen.has(db.system_by_key(k)):
+			gulf_cut = false
+	ok(seen.size() == 22 and gulf_cut, "established routes connect all 22 settled systems and never reach the Eastern Gulf")
+	var into_gulf := 0
+	for r in db.routes:
+		if bool(r.hidden) and (gulf.has(str(r.a)) != gulf.has(str(r.b))):
+			into_gulf += 1
+	ok(into_gulf >= 2, "hidden passages lead into the Eastern Gulf (%d)" % into_gulf)
+	ok(str(db.systems[db.system_by_key("narrows")].archetype) == "chokepoint", "the Narrows is the chokepoint")
+	ok(g.universe.outlaw_si() == db.system_by_key("outlaw_port"), "Gallows Rock stands in the Outlaw Port system")
+	for fk in ["concord", "rust", "vharr"]:
+		var caps := 0
+		for sy in db.systems:
+			if bool(sy.capital) and str(sy.territory) == fk and not bool(sy.get("start", false)):
+				caps += 1
+		ok(caps == 1, "%s has one capital" % fk)
+	# every field the game reads is filled in from data
+	var missing: Array = []
+	for sy in db.systems:
+		for k in ["pos", "lanes", "archetype", "faction", "protected", "capital", "tier", "rank", "value", "betweenness", "territory", "security"]:
+			if not sy.has(k):
+				missing.append("%s.%s" % [sy.key, k])
+	ok(missing.is_empty(), "no system falls back to a default %s" % str(missing))
+	# resources: every raw one outside the protected faction regions
+	var have := {}
+	for si in range(db.systems.size()):
+		if bool(db.systems[si].protected):
+			continue
+		for pi in g.galaxy.planets_of(si):
+			for r in db.planets[pi].resources:
+				have[int(r)] = true
+	var lost: Array = Gen.raw_resources(db).filter(func(r): return not have.has(r))
+	ok(lost.is_empty(), "every raw resource is obtainable outside protected space %s" % str(lost))
+	# determinism and per-system seed isolation
+	var a: Dictionary = Atlas.build(db)
+	var b: Dictionary = Atlas.build(db)
+	ok(str(a.systems) == str(b.systems), "the atlas builds the same every time")
+	var row: Dictionary = db.data.ATLAS.systems[13]
+	var keep_seed := int(row.seed)
+	row.seed = keep_seed + 1
+	var c: Dictionary = Atlas.build(db)
+	row.seed = keep_seed
+	var changed: Array = []
+	for i in range(a.systems.size()):
+		if str(a.systems[i].planets) != str(c.systems[i].planets):
+			changed.append(str(a.systems[i].key))
+	ok(changed == [str(row.key)], "changing one system's seed changes only its planets %s" % str(changed))
 
 func test_generation():
 	var raw: Array = Gen.raw_resources(g.db)
@@ -143,7 +235,8 @@ func neighbour_of_kepler() -> int:
 
 func test_fog_jumps():
 	var gal = g.galaxy
-	ok(gal.known(0) == 2 and gal.known(4) == 2, "home cluster starts surveyed")
+	ok(gal.known(0) == 2 and gal.known(3) == 2, "the starting region starts surveyed")
+	ok(gal.known(g.db.system_by_key("eidolon")) == 0, "Eidolon Rift, beyond the Eastern Gulf, starts unknown")
 	var n := neighbour_of_kepler()
 	ok(n >= 0 and gal.known(n) == 1, "Kepler's generated neighbour starts charted")
 	var hidden := 0
@@ -217,9 +310,12 @@ func test_archetype_effects():
 	ok(g.galaxy.defence_mult(first_of("chokepoint")) > 1.0, "chokepoints favour defenders")
 	var ab := first_of("abandoned")
 	var pi := int(g.db.systems[ab].first)
-	var full: float = float(g.db.planets[pi].count) * float(g.rocks.COUNT_SCALE)
+	var dep := float(g.db.planets[pi].get("depleted", 0.0))
+	g.db.planets[pi].depleted = 0.0
+	var full: float = float(g.rocks.gen_world(pi).rocks.size())
+	g.db.planets[pi].depleted = dep
 	g.rocks.ensure(pi)
-	ok(g.S.worlds[pi].rocks.size() < full * 0.8, "abandoned belts start half-stripped (%d of ~%d)" % [g.S.worlds[pi].rocks.size(), int(full)])
+	ok(dep > 0.0 and g.S.worlds[pi].rocks.size() < full * 0.8, "abandoned belts start half-stripped (%d of %d)" % [g.S.worlds[pi].rocks.size(), int(full)])
 	var c0 := float(g.S.credits)
 	var s0: int = g.total(g.S.stock)
 	g.galaxy.arrive(ab)
@@ -393,37 +489,39 @@ func test_save():
 	var cur := int(g.S.current)
 	var rocks0: int = g.world().rocks.size()
 	ok(g.saver.save(path), "save with a galaxy")
-	# a different galaxy in memory, then load: the save's own seed comes back
+	# a different galaxy in memory, then load: the atlas comes back
 	g.db.build_galaxy(seed0 + 1, 25)
 	ok(g.saver.load_game(path), "load")
-	ok(int(g.S.galaxy.seed) == seed0 and g.db.galaxy_seed == seed0 and g.db.systems[n].name == name0, "load rebuilds the save's own galaxy")
+	ok(g.db.is_atlas() and g.db.systems[n].name == name0, "load rebuilds the atlas")
 	ok(str(g.S.galaxy.known) == known0 and str(g.S.galaxy.owner) == owner0, "fog and ownership survive a save")
 	ok(int(g.S.current) == cur and g.world().rocks.size() == rocks0, "the generated planet you are at survives a save")
-	# a save keeps its size even if the setting changes
+	# a dev galaxy (--galaxy-size) keeps its own seed and size
 	g.S.galaxy.size = 30
-	g.db.build_galaxy(seed0, 30)
+	g.S.galaxy.seed = 77
+	g.db.build_galaxy(77, 30)
 	while g.S.worlds.size() < g.db.planets.size():
 		g.S.worlds.append(g.rocks.stub_world(g.S.worlds.size()))
 	g.saver.save(path)
 	g.db.build_galaxy(seed0, 25)
 	g.saver.load_game(path)
-	ok(g.db.systems.size() == 30 and g.S.worlds.size() == g.db.planets.size(), "a 30-system save loads as 30 systems")
-	# pre-galaxy save: no galaxy key, worlds only for the home cluster
+	ok(g.db.systems.size() == 30 and g.S.worlds.size() == g.db.planets.size(), "a 30-system dev save loads as 30 systems")
+	g.db.build_galaxy(g.db.ATLAS_SEED, 25)
+	# a save from before the atlas is not migrated: it is kept as a
+	# .pre-atlas backup and the game starts fresh (design decision 4)
 	t.fresh()
 	var old: Dictionary = g.S.duplicate(true)
-	old.erase("galaxy")
-	old.worlds = old.worlds.slice(0, 30)
-	old.version = 6
-	g.db.build_galaxy(77, 25)
+	old.version = 11
+	old.credits = 123456.0
+	for p in [path, path + ".bak1", path + ".bak2", path + g.saver.PRE_ATLAS]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_var(old)
 	f.close()
-	ok(g.saver.load_game(path), "load a save from before the galaxy")
-	ok(int(g.S.galaxy.seed) == g.db.DEFAULT_GALAXY_SEED and g.db.galaxy_seed == g.db.DEFAULT_GALAXY_SEED, "old saves get the default galaxy seed")
-	ok(g.S.worlds.size() == g.db.planets.size() and g.galaxy.known(0) == 2, "old saves gain the generated worlds and fog")
-	g.rebuild_all()
-	t.step(1.0 / 30.0, 30)
-	ok(true, "an old save runs after migration")
+	ok(not g.saver.load_game(path) and g.saver.pre_atlas, "a pre-atlas save is not loaded")
+	ok(FileAccess.file_exists(path + g.saver.PRE_ATLAS) and FileAccess.file_exists(path), "it is kept as a .pre-atlas backup and nothing is deleted")
+	ok(float(g.S.credits) != 123456.0 and g.db.is_atlas(), "the game stays on a fresh atlas game")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + g.saver.PRE_ATLAS))
 	# a save from before jump permits were removed: its permits become
 	# charted systems and a permit goal in progress is dropped
 	t.fresh()
@@ -431,6 +529,7 @@ func test_save():
 	pre.erase("open_systems")
 	pre.permits = {"0": true, "1": true, "7": true, "9": false}
 	pre.corp = {"goal": "permit:9", "run": true}
+	pre.version = g.saver.VERSION
 	f = FileAccess.open(path, FileAccess.WRITE)
 	f.store_var(pre)
 	f.close()

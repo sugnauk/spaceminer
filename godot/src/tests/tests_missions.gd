@@ -760,7 +760,7 @@ func _board_tier(ty: String, tier: int) -> Variant:
 func test_tier_places():
 	t.fresh()
 	var u = g.universe
-	var core_si: int = u.HOME_SECURITY.find("core")
+	var core_si: int = u.first_of_security("core")
 	ok(u.mission_band(core_si) == Vector2i(0, 1), "home core space posts Easy and Standard work")
 	ok(u.mission_band(0).x == 0, "the starting system posts Easy work")
 	var worst := 0
@@ -1096,7 +1096,7 @@ func test_contract_board():
 func test_outlaw_port():
 	var u = g.universe
 	var ex = g.exchange
-	ok(u.outlaw_si() == u.OUTLAW_HOME and not u.lawful(u.outlaw_si()), "Gallows Rock is in Ember Verge, a lawless system")
+	ok(u.outlaw_si() == g.db.system_by_key("outlaw_port") and not u.lawful(u.outlaw_si()), "Gallows Rock has its own lawless system on the atlas")
 	g.db.systems[3]["outlaw_port"] = true
 	ok(u.outlaw_si() == 3, "a system tagged outlaw_port takes it (the galaxy remap)")
 	g.db.systems[3].erase("outlaw_port")

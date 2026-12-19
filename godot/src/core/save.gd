@@ -13,13 +13,19 @@ const SETTINGS := "user://settings.cfg"
 ## 10: v0.24 hulls, refits (S.paint / S.paints / S.mods), insurance
 ##     (S.insured), the hold, gear, roles and damage stores. Every load also
 ##     runs sanitize(), so any older save's ship fields default safely.
-const VERSION := 11
+## 11: v0.9x stores.
+## 12: the Galactic Atlas (docs/galaxy/): the fixed 25-system map. Saves from
+##     before it are not migrated (Angus, design decision 4): see load_game.
+const VERSION := 12
+const ATLAS_VERSION := 12
+const PRE_ATLAS := ".pre-atlas"
 ## v0.47: offline time only finishes work you started (refining your own
 ## ore, megastructure stages, belt regrowth). No taxes, royalties or trade
 ## sales accrue while you are away, and it stops after two hours.
 const OFFLINE_CAP := 2.0 * 3600.0
 
 var running_offline := false     # v0.66: offline() is running (assay fees skip it)
+var pre_atlas := false           # the last load found a pre-atlas save and started fresh
 
 func _init(game):
 	g = game
@@ -62,12 +68,21 @@ func read(path: String) -> Dictionary:
 
 ## Load the newest readable save, falling back to backups.
 func load_game(path := PATH) -> bool:
+	pre_atlas = false
 	for p in [path, path + ".bak1", path + ".bak2"]:
 		var s := read(p)
 		if s.is_empty():
 			continue
-		# the generated galaxy comes from the save's own seed and size, so planet
-		# indices past the home cluster mean the same worlds they did when saved
+		# a save from before the atlas is not migrated: it is copied aside as
+		# <save>.pre-atlas (once; nothing is deleted) and a new game starts.
+		# The first save of the new game rotates the old file into .bak1.
+		if int(s.get("version", 0)) < ATLAS_VERSION:
+			if not FileAccess.file_exists(path + PRE_ATLAS):
+				copy_file(p, path + PRE_ATLAS)
+			pre_atlas = true
+			return false
+		# a dev galaxy (--galaxy-size) comes from the save's own seed and size;
+		# every other save is on the atlas
 		var gal = s.get("galaxy", {})
 		if not gal is Dictionary:
 			gal = {}

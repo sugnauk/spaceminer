@@ -74,14 +74,16 @@ func level(wi: int) -> int:
 
 func refresh_live():
 	live.clear()
-	for wi in range(g.S.worlds.size()):
+	for wi in range(mini(g.S.worlds.size(), g.db.planets.size())):
 		var w: Dictionary = g.S.worlds[wi]
 		if not w.get("stub", false) or not w.get("intake", []).is_empty():
 			live.append(wi)
 
 func step(dt: float):
 	live_t -= dt
-	if live_t <= 0.0 or live.is_empty():
+	# a different save or new game can bring a smaller galaxy: drop stale
+	# worlds now so nothing indexes past its planets
+	if live_t <= 0.0 or live.is_empty() or int(live.max()) >= mini(g.S.worlds.size(), g.db.planets.size()):
 		live_t = 1.0
 		refresh_live()
 	near_acc += dt

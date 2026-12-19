@@ -69,7 +69,8 @@ civilisation on it changes through simulation.
 | 24 | `pale_reach` | Pale Reach | Uncharted | 94 | 46 | new |
 | 25 | `farwatch` | Farwatch | Uncharted | 89 | 57 | new |
 
-Coordinates are on a 100 x 62.5 map (16:10), X right, Y down. The five
+Coordinates are percent of the 16:10 map frame's width (X, right) and
+height (Y, down), read off the reference map. The five
 existing hand-built home systems keep their system indices 0 to 4 and their
 planet indices 0 to 29, so every save that references them stays valid.
 Eidolon Rift moves from the home cluster to the uncharted east; that suits

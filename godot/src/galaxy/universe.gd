@@ -94,6 +94,11 @@ func open_home(s: Dictionary):
 # --------------------------------------------------------------- security
 
 func security(si: int) -> String:
+	# the atlas gives every system its security (content_atlas.py); a seeded
+	# dev galaxy derives it below
+	var fixed := str(g.db.systems[si].get("security", ""))
+	if fixed != "":
+		return fixed
 	if g.db.is_home(si):
 		return HOME_SECURITY[si % HOME_SECURITY.size()]
 	var arch: String = g.galaxy.archetype(si)
@@ -141,6 +146,13 @@ func band_text(si: int) -> String:
 	var tn = preload("res://src/careers/tiers.gd")
 	return tn.name_of(b.x) if b.x == b.y else "%s to %s" % [tn.name_of(b.x), tn.name_of(b.y)]
 
+## The lowest-index system with that security, -1 if none (tests, dev).
+func first_of_security(sec: String) -> int:
+	for si in range(g.db.systems.size()):
+		if security(si) == sec:
+			return si
+	return -1
+
 func security_of_planet(wi: int) -> String:
 	return security(g.db.system_of(wi))
 
@@ -185,9 +197,9 @@ func station_name(si: int) -> String:
 
 ## v0.93 Gallows Rock: the one outlaw port, a hollowed rock past the belt of
 ## a lawless system's station planet, where the Back Room's illegal work is
-## posted (main stations have no Back Room any more). The galaxy remap tags
-## its system with `outlaw_port: true`; until then it is Ember Verge, the
-## home cluster's lawless system one jump from Kepler Reach.
+## posted (main stations have no Back Room any more). The atlas tags its
+## system (Outlaw Port, shown as Gallows Rock) with `outlaw_port: true`; a
+## seeded dev galaxy falls back to Ember Verge.
 const OUTLAW_NAME := "Gallows Rock"
 const OUTLAW_HOME := 1            # home cluster index of Ember Verge
 
@@ -209,7 +221,8 @@ func outlaw_pos(wi: int) -> Vector2:
 
 ## "Gallows Rock, Ember Verge": for cards and hints.
 func outlaw_where() -> String:
-	return "%s, %s" % [OUTLAW_NAME, str(g.db.systems[outlaw_si()].name)]
+	var sn := str(g.db.systems[outlaw_si()].name)
+	return OUTLAW_NAME if sn == OUTLAW_NAME else "%s, %s" % [OUTLAW_NAME, sn]
 
 # ------------------------------------------------------------------- sites
 

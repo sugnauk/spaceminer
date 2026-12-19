@@ -21,11 +21,11 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone A: Galactic Atlas
 
-- [ ] 1.1 Atlas data
-- [ ] 1.2 Old saves start fresh
-- [ ] 1.3 Atlas builder
-- [ ] 1.4 Remove generated-galaxy assumptions
-- [ ] 1.5 Switch the game to the atlas
+- [x] 1.1 Atlas data (PR #237)
+- [x] 1.2 Old saves start fresh (PR #237)
+- [x] 1.3 Atlas builder (PR #237)
+- [x] 1.4 Remove generated-galaxy assumptions (PR #237)
+- [x] 1.5 Switch the game to the atlas (PR #237)
 - [ ] 2.1 Atlas map drawing
 - [ ] 2.2 Organic territory borders
 - [ ] 2.3 Map controls
@@ -93,4 +93,14 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   `galaxy-remap/shelved_ring_layout.patch` in the project files. Tasks 1.2
   and 6.2 can reuse those parts; the ring layout itself is not wanted.
 - Gallows Rock (merged in PR 235) finds its system by `outlaw_port: true`;
-  set that flag on Outlaw Port in 1.4.
+  done in 1.4: the Outlaw Port system is named Gallows Rock in game.
+- Phase 1 notes: the atlas lives in `tools/content_atlas.py` (data) and
+  `godot/src/galaxy/atlas.gd` (builder; same output shape as
+  `galaxy_gen.gd generate()`, which is kept for `--galaxy-size N` dev
+  galaxies and the 300-system benchmark). Atlas x and y are percent of the
+  16:10 frame (y is not on a 62.5 scale). `db.is_home()` now means the
+  starting region (Kepler, Ember, Glacier, Aurora); Eidolon Rift is in the
+  uncharted east. Each system's `security` comes from the atlas data until
+  6.2 computes it. Hidden passages are in `db.routes` but are not lanes, so
+  the Eastern Gulf (Eidolon, Pale Reach, Farwatch) is unreachable in play
+  until 4.3 makes passages usable.

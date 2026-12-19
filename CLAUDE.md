@@ -7,7 +7,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | Path | What |
 |---|---|
 | `godot/game.gd` | Main node `g`: state schema (`new_state`), main loop (`sim_step`), effects, startup in `_ready` (creates every module as `g.<name>`), dev flags |
-| `godot/content.json` | Generated data tables (resources, hulls, units, structures, plans, codex). **Edit `tools/content.py` (+ `content_codex.py`) and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
+| `godot/content.json` | Generated data tables (resources, hulls, units, structures, plans, codex, galaxy atlas). **Edit `tools/content.py` (+ `content_codex.py`, `content_atlas.py`) and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
 | `godot/src/<area>/` | One module per system; see below |
 | `godot/src/tests/` | Headless test suites (see Testing) |
 | `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `kiosk_shot.gd` (screenshot the Security office kiosk, run under xvfb-run), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
@@ -25,7 +25,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | Folder | Systems (file → `g.` name) | Test groups |
 |---|---|---|
 | `core/` | `bus`, `stores`, `save` (saver, atomic + 2 backups, migration), `db` (content + galaxy build), `loader`, `scenes`, `purchases`, `refit`, `rentals`, `controls`, `audio`, `perf`, `photo`, `render_scale`, `build_info` (CI-stamped) | core, rework |
-| `galaxy/` | `universe`, `galaxy` (fog, jumps, ownership), `galaxy_gen` (seeded, pure data), `galaxy_sim` (`gsim`: sim levels, faction strategy), `galaxy_map`, `galaxy_events` (`gevents`), `rocks` (belts, orbits, ore), `far_rocks`, `discoveries`, planet views/palettes, `background` | galaxy, core, hunts |
+| `galaxy/` | `universe`, `galaxy` (fog, jumps, ownership), `atlas` (the fixed 25-system map from `content.json` ATLAS, data in `tools/content_atlas.py`), `galaxy_gen` (seeded dev/bench galaxies + planet helpers the atlas reuses), `galaxy_sim` (`gsim`: sim levels, faction strategy), `galaxy_map`, `galaxy_events` (`gevents`), `rocks` (belts, orbits, ore), `far_rocks`, `discoveries`, planet views/palettes, `background` | galaxy, core, hunts |
 | `flight/` | `ship`, `pilot`, `dogfight`, `combat` + `combat_view` + `damage`, `fuel`, `hold`, `haul`, `interact` (the E key), `lightspeed`, `traffic`, `travel_events`, `aboard` | core, rework, raids |
 | `careers/` | `economy`, `trade`, `merchant`, `industry`, `fleet` (drones/units), `claims`, `plots`, `salvage`, `explore`, `merc`, `outlaws`, `law`, `contraband`, `boarding`, `jobs` + `mission_log` (`mlog`) + `payscale` (`pay`) + `tiers` + `ladder`, `crafting`, `roles`, `accounts`, `base`, `home`, `flagship` | core, rework, missions, raids, hunts, flagship, goals |
 | `onfoot/` | `personal` (your character), `ground` (on-foot combat), `gait`, `gear`, `loadout`, `suits`, `companions` (+ follow), `foot_bot`, `foot_zoom`, `area_map`, `foot_map`, `wristlink` | rework, suits, area |

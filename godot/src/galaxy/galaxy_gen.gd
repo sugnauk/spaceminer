@@ -331,33 +331,61 @@ static func generate(db, seed_v: int, total: int) -> Dictionary:
 			neb = NEBULAE.stronghold[{"vharr": 0, "rust": 1, "concord": 2}.get(fk, 0)]
 		var cnt: Array = PLANET_COUNT[a]
 		var np := srng.randi_range(int(cnt[0]), int(cnt[1]))
-		var planets: Array = []
-		for k in range(np):
-			var types: Array = PLANET_TYPES.get(a + "_" + fk, PLANET_TYPES.get(a, PLANET_TYPES.industrial)) if a == "stronghold" else PLANET_TYPES[a]
-			var t: String = types[srng.randi() % types.size()]
-			var pr: float = float(rank[i]) + k * 0.9
-			var pl := {
-				"name": base + " " + ROMAN[k],
-				"type": t,
-				"count": roundi(_curve(home_cur.count, pr) * float(ROCK_MULT[a]) * srng.randf_range(0.9, 1.1)),
-				"hard": snappedf(_curve(home_cur.hard, pr), 0.1),
-				"radius": roundi(clampf(_curve(home_cur.radius, pr) * srng.randf_range(0.92, 1.08), 1150.0, 3600.0) / 10.0) * 10,
-				"resources": _resources(db, srng, a, pr, home_cur.first),
-				"rank": pr,
-				"seed": (seed_v * 31 + i * 977 + k * 131) % 2147483647,
-			}
-			if a == "abandoned":
-				pl["depleted"] = snappedf(srng.randf_range(0.35, 0.6), 0.01)
-				pl["derelicts"] = srng.randi_range(2, 4)
-			planets.append(pl)
+		var planets := make_planets(db, srng, a, fk, base, float(rank[i]), np, seed_v * 31 + i * 977, home_cur)
 		systems.append({
 			"key": "g%d" % i, "name": sname, "star": STARS[srng.randi() % STARS.size()], "nebula": neb,
 			"desc": str(ARCH_INFO[a].desc), "planets": planets, "generated": true,
 		})
 	# --- obtainability: every raw resource outside protected home regions
+	ensure_obtainable(db, systems, arch, protect, HOME)
+	# --- strategic value: economy x archetype + position (betweenness)
+	var value := strategic_value(db, systems, arch, bc, HOME)
+	for i in range(n):
+		var extra := {"pos": pos[i], "arm": arm_of[i], "lanes": adj[i].duplicate(), "archetype": arch[i], "faction": faction[i],
+			"protected": protect[i], "capital": capital[i], "tier": int(hops_home[i]), "rank": rank[i], "value": value[i],
+			"betweenness": bc[i]}
+		if i >= HOME:
+			systems[i - HOME].merge(extra)
+	var home: Array = []
+	for h in range(HOME):
+		home.append({"pos": pos[h], "arm": 0, "lanes": adj[h].duplicate(), "archetype": "home", "home": true, "faction": "", "protected": true,
+			"capital": h == 0, "tier": 0, "rank": rank[h], "value": value[h], "betweenness": bc[h]})
+	return {"home": home, "systems": systems, "lanes": lanes, "seed": seed_v, "total": total}
+
+
+# ------------------------------------------------- shared with galaxy/atlas.gd
+
+## The planets of one generated system: `np` worlds of the archetype's types,
+## sized and stocked on the home cluster's curves from `rank` up. seed_base
+## makes each planet's own seed (rocks, surface, sites).
+static func make_planets(db, srng: RandomNumberGenerator, a: String, fk: String, base: String, rank: float, np: int, seed_base: int, home_cur: Dictionary) -> Array:
+	var planets: Array = []
+	for k in range(np):
+		var types: Array = PLANET_TYPES.get(a + "_" + fk, PLANET_TYPES.get(a, PLANET_TYPES.industrial)) if a == "stronghold" else PLANET_TYPES.get(a, PLANET_TYPES.industrial)
+		var t: String = types[srng.randi() % types.size()]
+		var pr: float = rank + k * 0.9
+		var pl := {
+			"name": base + " " + ROMAN[k],
+			"type": t,
+			"count": roundi(_curve(home_cur.count, pr) * float(ROCK_MULT.get(a, 1.0)) * srng.randf_range(0.9, 1.1)),
+			"hard": snappedf(_curve(home_cur.hard, pr), 0.1),
+			"radius": roundi(clampf(_curve(home_cur.radius, pr) * srng.randf_range(0.92, 1.08), 1150.0, 3600.0) / 10.0) * 10,
+			"resources": _resources(db, srng, a, pr, home_cur.first),
+			"rank": pr,
+			"seed": posmod(seed_base + k * 131, 2147483647),
+		}
+		if a == "abandoned":
+			pl["depleted"] = snappedf(srng.randf_range(0.35, 0.6), 0.01)
+			pl["derelicts"] = srng.randi_range(2, 4)
+		planets.append(pl)
+	return planets
+
+## Every raw resource occurs in some system outside the protected faction
+## regions. `systems` are the generated systems, which start at index `first`.
+static func ensure_obtainable(db, systems: Array, arch: Array, protect: Array, first: int):
 	var have := {}
 	for gi in range(systems.size()):
-		var si := gi + HOME
+		var si := gi + first
 		if protect[si]:
 			continue
 		for pl in systems[gi].planets:
@@ -370,7 +398,7 @@ static func generate(db, seed_v: int, total: int) -> Dictionary:
 		var placed := false
 		for want in prefer:
 			for gi in range(systems.size()):
-				var si := gi + HOME
+				var si := gi + first
 				if arch[si] == want and not protect[si]:
 					var pl: Dictionary = systems[gi].planets[(r + gi) % systems[gi].planets.size()]
 					pl.resources.append(r)
@@ -381,17 +409,21 @@ static func generate(db, seed_v: int, total: int) -> Dictionary:
 				break
 		if not placed:
 			for gi in range(systems.size()):
-				if not protect[gi + HOME]:
+				if not protect[gi + first]:
 					systems[gi].planets[0].resources.append(r)
 					break
-	# --- strategic value: economy x archetype + position (betweenness)
+
+## Strategic value per system: economy x archetype + position (betweenness).
+## Systems before `first` are the hand-built ones in content SYSTEMS.
+static func strategic_value(db, systems: Array, arch: Array, bc: Array, first: int) -> Array:
+	var n := arch.size()
 	var bmax := 0.0
 	for v in bc:
 		bmax = maxf(bmax, v)
 	var econs: Array = []
 	for i in range(n):
 		var econ := 0.0
-		var pls: Array = db.data.SYSTEMS[i].planets if i < HOME else systems[i - HOME].planets
+		var pls: Array = db.data.SYSTEMS[i].planets if i < first else systems[i - first].planets
 		for pl in pls:
 			var rv := 0.0
 			for r in pl.resources:
@@ -409,18 +441,8 @@ static func generate(db, seed_v: int, total: int) -> Dictionary:
 			pos_v *= 1.6
 		elif arch[i] == "junction":
 			pos_v *= 1.3
-		value.append(snappedf(10.0 * float(econs[i]) / med * float(ARCH_VALUE[arch[i]]) + pos_v, 0.1))
-	for i in range(n):
-		var extra := {"pos": pos[i], "arm": arm_of[i], "lanes": adj[i].duplicate(), "archetype": arch[i], "faction": faction[i],
-			"protected": protect[i], "capital": capital[i], "tier": int(hops_home[i]), "rank": rank[i], "value": value[i],
-			"betweenness": bc[i]}
-		if i >= HOME:
-			systems[i - HOME].merge(extra)
-	var home: Array = []
-	for h in range(HOME):
-		home.append({"pos": pos[h], "arm": 0, "lanes": adj[h].duplicate(), "archetype": "home", "faction": "", "protected": true,
-			"capital": h == 0, "tier": 0, "rank": rank[h], "value": value[h], "betweenness": bc[h]})
-	return {"home": home, "systems": systems, "lanes": lanes, "seed": seed_v, "total": total}
+		value.append(snappedf(10.0 * float(econs[i]) / med * float(ARCH_VALUE.get(arch[i], 1.0)) + pos_v, 0.1))
+	return value
 
 # ------------------------------------------------------------------ helpers
 

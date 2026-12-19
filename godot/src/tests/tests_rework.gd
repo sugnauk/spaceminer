@@ -40,7 +40,7 @@ func test_bus():
 
 func test_save_v7():
 	ok(g.S.has("universe"), "new game has the universe store")
-	ok(g.saver.VERSION == 11, "save version 11")
+	ok(g.saver.VERSION == 12, "save version 12 (the Galactic Atlas)")
 	var path := "user://test_v7.save"
 	g.S.credits = 1234.0
 	ok(g.saver.save(path), "v7 save writes")
@@ -145,7 +145,7 @@ func test_universe():
 	u.site_cache.clear()
 	var again: Array = u.sites(3)
 	ok(again[0].p == u.sites(3)[0].p, "site positions are seeded")
-	ok(u.security(0) == "frontier" and u.security(2) == "core" and u.security(1) == "outer", "home cluster security levels")
+	ok(u.security(0) == "frontier" and u.security(2) == "core" and u.security(u.outlaw_si()) == "outer", "atlas security levels")
 	var levels := {}
 	for si in range(g.db.systems.size()):
 		levels[u.security(si)] = true
@@ -156,7 +156,7 @@ func test_universe():
 			st_ok = false
 	ok(st_ok, "every system has a station")
 	ok(not g.galaxy.exchange_spots(u.station_planet(1)).is_empty(), "every system's station can be docked at")
-	ok(g.progress.planet_open(g.db.home_planets - 1), "the whole home cluster is open in a new game")
+	ok(g.progress.planet_open(int(g.db.systems[3].first) + int(g.db.systems[3].count) - 1), "the whole starting region is open in a new game")
 	# visiting a site
 	var s0: Dictionary = u.sites(0)[0]
 	g.S.player = s0.p
@@ -418,7 +418,7 @@ func _law_step(docked := false):
 func test_law():
 	var law = g.law
 	var u = g.universe
-	var outer_si: int = u.HOME_SECURITY.find("outer")
+	var outer_si: int = u.first_of_security("outer")
 	var outer_wi := int(g.db.systems[outer_si].first)
 	law.on_crime({"kind": "murder", "wi": outer_wi, "p": Vector2.ZERO})
 	ok(law.wanted(outer_si) == 0, "the Outer Rim has no law: crimes there go unreported")
@@ -592,8 +592,9 @@ func test_contraband():
 		g.travel(0)
 	# black market in the Outer Rim
 	ok(not cb.black_market(), "lawful stations have no black market")
-	var outer_si: int = u.HOME_SECURITY.find("outer")
+	var outer_si: int = u.first_of_security("outer")
 	var owi: int = u.station_planet(outer_si)
+	g.progress.open_system(outer_si)     # outer systems lie beyond the starting region
 	g.travel(owi)
 	g.S.player = Vector2(0, 60)
 	ok(cb.black_market(), "Outer Rim stations run a black market")
@@ -1585,7 +1586,7 @@ func test_role_smuggler():
 	ok(cb.hidden_hold_cap() == 48 and cb.hidden_hold_room() == 48, "the Ghostrunner has a 16-cell hidden hold")
 	ok(cb.add("starsalt", 52) == 52 and cb.hidden_hold_used() == 48 and cb.count("hold") == 4, "the hidden hold fills first, the rest goes in the open hold")
 	# core space: deep scans find shielded compartments, never the hidden hold
-	var core_wi: int = u.station_planet(u.HOME_SECURITY.find("core"))
+	var core_wi: int = u.station_planet(u.first_of_security("core"))
 	g.travel(core_wi)
 	cb.scan_by = "police"
 	var found_any := 0
@@ -4261,7 +4262,7 @@ func test_bounty_hunters():
 	lic[0].by_player = true
 	g.combat.destroy(0, lic[0])
 	ok(law.wanted(0) == 4, "killing a licensed hunter in lawful space raises your crime stat")
-	var outer_si: int = g.universe.HOME_SECURITY.find("outer")
+	var outer_si: int = g.universe.first_of_security("outer")
 	var owi := int(g.db.systems[outer_si].first)
 	g.bus.emit_event("ship_destroyed", {"who": "concord", "cls": "interceptor", "p": Vector2.ZERO, "wi": owi, "by": "you", "hunter": true, "licensed": true})
 	ok(law.wanted(outer_si) == 0, "in the Outer Rim nobody reports it")
