@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2362,6 +2362,160 @@ func test_supply():
 	ok(sim.supply(g.db.system_by_key("concord_prime")) < 1.0, "holding more than its works can supply stretches a faction thin (%d%%)" % int(sim.supply(g.db.system_by_key("concord_prime")) * 100.0))
 
 ## A battle the attacker wins outright, then a full garrison.
+## Task 9.3: faction relations change only on measured causes, each change
+## logged with its reason: war-weary sides agree a ceasefire and break it
+## once rearmed; occupations push rivals to an embargo, then war; rivals at
+## peace facing a strong common enemy ally; the Vharr sign nothing.
+func test_diplomacy():
+	var dp = g.diplomacy
+	var sim = g.gsim
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	ok(sim.at_war("rust", "vharr") and sim.at_war("vharr", "concord") and sim.rivals("concord", "rust") and not sim.at_war("concord", "rust"), "the factions start as the lore has them: the Swarm at war with both, the Concord and Clans rivals")
+	ok(dp.rel_log().is_empty(), "with nothing logged yet")
+	# no random flips: a galaxy held still settles once and never flickers
+	for i in range(360):
+		dp.relations_step(60.0, true)
+	var pairs := {}
+	for e in dp.rel_log():
+		pairs[str(e.a) + str(e.b) + str(e.to)] = int(pairs.get(str(e.a) + str(e.b) + str(e.to), 0)) + 1
+	var once := true
+	for k in pairs:
+		once = once and int(pairs[k]) == 1
+	ok(once and dp.rel_log().size() <= 3 and sim.at_war("rust", "vharr"), "six hours of a galaxy held still: %d change%s, none undone (%s)" % [dp.rel_log().size(), "" if dp.rel_log().size() == 1 else "s", ", ".join(pairs.keys())])
+	# the whole sim is deterministic, and every change has its reason
+	t.fresh()
+	_sup_run(10800, 60.0)
+	var log1 := str(dp.rel_log())
+	var why: bool = not dp.rel_log().is_empty()
+	for e in dp.rel_log():
+		why = why and str(e.why).length() > 12
+	ok(why, "three hours of the live sim log %d changes, each with its reason" % dp.rel_log().size())
+	t.fresh()
+	_sup_run(10800, 60.0)
+	ok(str(dp.rel_log()) == log1, "the same galaxy run again makes exactly the same changes")
+	# war weariness: losses end a war in a ceasefire, but not before it has run an hour
+	t.fresh()
+	s = g.galaxy.state()
+	var r: Dictionary = dp.rel("rust", "vharr")
+	var foundry: int = g.db.system_by_key("foundry")
+	dp.on_losses("rust", "vharr", 5000.0, foundry)
+	ok(float(r.weary) >= dp.TO_CEASEFIRE, "heavy losses make both sides war-weary (%d)" % int(r.weary))
+	dp.relations_step(600.0, true)
+	ok(str(r.state) == "war", "a war runs its first hour whatever the losses")
+	var tgt := -1
+	for j in g.db.systems[foundry].lanes:
+		if str(s.owner.get(str(j), "")) == "vharr" or tgt < 0:
+			tgt = int(j)
+	s.contested[str(foundry)] = {"att": "vharr", "def": "rust", "s": 30.0, "from": tgt, "t": 0.0}
+	s.owner[str(tgt)] = "vharr"
+	var back0 := float(s.strength.get(str(tgt), 0.0))
+	r.weary = 90.0
+	r.since = -1.0e6
+	dp.relations_step(60.0, true)
+	ok(str(r.state) == "ceasefire" and "exhausted" in str(r.why) and "Foundry" in str(r.why), "then the exhausted sides agree a ceasefire: \"%s\"" % str(r.why))
+	ok(not sim.at_war("rust", "vharr") and not sim.rivals("rust", "vharr"), "and stop fighting")
+	ok(not s.contested.has(str(foundry)) and float(s.strength.get(str(tgt), 0.0)) > back0 + 29.0, "the battle at Foundry breaks off and the attackers go home")
+	s.fleets.append({"fac": "vharr", "from": tgt, "to": foundry, "strength": 20.0, "eta": 1.0, "total": 1.0})
+	sim.move_fleets(2.0)
+	ok(not s.contested.has(str(foundry)), "a fleet already on its way turns back")
+	var e_last: Dictionary = dp.rel_log().back()
+	ok(str(e_last.from) == "war" and str(e_last.to) == "ceasefire" and str(e_last.why) == str(r.why), "the change is logged with its reason")
+	r.tension = 95.0
+	r.weary = 0.0
+	dp.relations_step(60.0, true)
+	ok(str(r.state) == "ceasefire", "a ceasefire holds its minimum time however high tension runs")
+	var mins := 0
+	while str(r.state) == "ceasefire" and mins < 300:
+		dp.relations_step(60.0, true)
+		mins += 1
+	ok(str(r.state) == "war" and "rearmed" in str(r.why), "rearmed, with tension still high, it breaks back into war after %d more min" % mins)
+	# the Vharr sign nothing: a ceasefire with them never becomes peace
+	var cv: Dictionary = dp.rel("concord", "vharr")
+	cv.state = "ceasefire"
+	cv.since = -1.0e6
+	cv.tension = 0.0
+	cv.weary = 50.0
+	dp.relations_step(60.0, true)
+	ok(str(cv.state) == "ceasefire" and not dp.embargo("concord", "vharr"), "the Swarm never makes peace or embargoes: Vharr Gate keeps trading")
+	# occupations push rivals to an embargo, then war
+	t.fresh()
+	s = g.galaxy.state()
+	var cr: Dictionary = dp.rel("concord", "rust")
+	var occ: Array = []
+	var fight := -1
+	for k in s.sov.keys():
+		if str(s.sov[k]) != "concord" or str(s.owner.get(k, "")) != "concord":
+			continue
+		if occ.size() < 2:
+			s.owner[k] = "rust"
+			occ.append(int(k))
+	if not occ.is_empty():
+		fight = occ[0]
+		s.contested[str(fight)] = {"att": "concord", "def": "rust", "s": 1.0e4, "from": occ[0], "t": 0.0}
+	var tg0: float = dp.rel_causes("concord", "rust").target
+	ok(occ.size() == 2 and tg0 >= 93.0, "Clan armies occupy two Concord systems and the Concord fights back (tension heads for %d)" % int(tg0))
+	var emb_at := -1
+	mins = 0
+	while str(cr.state) == "tension" and mins < 240:
+		dp.relations_step(60.0, true)
+		mins += 1
+		if emb_at < 0 and bool(cr.embargo):
+			emb_at = mins
+	ok(emb_at > 0 and emb_at < mins, "tension rises to an embargo first (%d min)" % emb_at)
+	ok(str(cr.state) == "war" and "occupation of" in str(cr.why) and str(g.db.systems[occ[0]].name) in str(cr.why), "then to war over the occupation (%d min): \"%s\"" % [mins, str(cr.why)])
+	ok(sim.at_war("concord", "rust") and dp.embargo("concord", "rust"), "the sim now fights it, and no trade runs between them")
+	var csys := -1
+	var rsys := -1
+	for k in s.sov:
+		if str(s.sov[k]) == "concord" and csys < 0:
+			csys = int(k)
+		if str(s.sov[k]) == "rust" and rsys < 0:
+			rsys = int(k)
+	ok(dp.trade_blocked(csys, rsys) and not dp.trade_blocked(csys, csys), "freight between Concord and Clan systems is blocked")
+	g.market.st().freight.clear()
+	_sup_run(3600, 60.0)
+	var cross := 0
+	for f in g.market.freight():
+		if dp.trade_blocked(int(f.from), int(f.to)):
+			cross += 1
+	ok(cross == 0 and not g.market.freight().is_empty(), "an hour of trade ships %d lots, none across the embargo" % g.market.freight().size())
+	# a strong common enemy: rivals at peace ally, and allies share war goods
+	t.fresh()
+	s = g.galaxy.state()
+	cr = dp.rel("concord", "rust")
+	cr.state = "peace"
+	cr.since = -1.0e6
+	cr.tension = 5.0
+	for k in s.owner:
+		if str(s.owner[k]) == "vharr":
+			s.strength[k] = float(s.strength.get(k, 0.0)) * 6.0
+	ok(float(dp.rel_causes("concord", "rust").pressure) >= dp.ALLY_PRESSURE, "the Swarm's fleets rival the Concord and Clans combined")
+	var share0: float = sim.works_share("concord", foundry, "parts")
+	dp.relations_step(60.0, true)
+	ok(str(cr.state) == "alliance" and "Vharr" in str(cr.why), "so the old rivals ally: \"%s\"" % str(cr.why))
+	ok(share0 == 0.0 and sim.works_share("concord", foundry, "parts") == sim.TRADE_SHARE, "and Foundry's works now supply Concord garrisons in part")
+	dp.rel("concord", "vharr").state = "ceasefire"
+	dp.rel("rust", "vharr").state = "ceasefire"
+	mins = 0
+	while str(cr.state) == "alliance" and mins < 240:
+		dp.relations_step(60.0, true)
+		mins += 1
+	ok(str(cr.state) == "peace" and "grievances" in str(cr.why), "with no common war, the alliance lapses after %d min" % mins)
+	# the Factions window shows how they stand and why
+	var dui = preload("res://src/ui/ui_diplomacy.gd").new(g.ui)
+	var box := VBoxContainer.new()
+	dui.build_relations(box)
+	var txt := ""
+	for c in box.find_children("*", "Label", true, false):
+		txt += str(c.text) + "\n"
+	box.free()
+	ok("BETWEEN THE FACTIONS" in txt and "Allied" in txt and "grievances" in txt, "the Factions window lists each relation with its reason and the latest changes")
+	# an older save has no relations: they start from the lore
+	s.erase("rel")
+	s.erase("dlog")
+	ok(dp.rel_state("concord", "rust") == "tension" and dp.rel_log().is_empty(), "an older save starts its relations fresh")
+
 func _sov_conquer(si: int, by: String):
 	var s: Dictionary = g.galaxy.state()
 	var k := str(si)
