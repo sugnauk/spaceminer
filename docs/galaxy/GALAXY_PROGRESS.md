@@ -57,7 +57,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 6.1 Authorities and laws
 - [x] 6.2 Local security numbers (and overlay 2.4)
 - [x] 6.3 Danger to you
-- [ ] 6.4 Records and response
+- [x] 6.4 Records and response
 - [ ] 6.5 Smuggling career
 - [ ] 6.6 Reputation with organisations
 - [ ] 7.1 Intel store
@@ -140,6 +140,24 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 6.4 notes: `careers/law.gd witness(wi, p)` names who saw a crime ("" for
+  nobody): a police ship within `POLICE_EYE`, station sensors within
+  `STATION_EYE`, gate cameras, a working relay within `RELAY_EYE` (relays no
+  longer see the whole planet), a passing traffic ship half the time, else a
+  patrol sweep at `coverage_at()` that fades to nothing at
+  `authority.LANE_FAR` from the station and gates (`authority.lane_dist()`).
+  Records carry `by` and `auth`. Faction-wide records: `S.law.wide[law key]`
+  {lvl, from, since} and pending `S.law.spread`; a local warrant of
+  `SPREAD_MIN`+ under a law with a faction (concord, clans, swarm) spreads
+  one level lower after `SPREAD_TIME` (x `SPREAD_SLOW` with no working relay;
+  a relay hack adds `SPREAD_TIME`). `wanted(si)` is the higher of the local
+  and wide records, so danger, traffic police and arrests read it;
+  `local_wanted()` is the system's own. Paying the home record clears its
+  copies for no extra fee (`wide_fee`). Response: `step_response()` replaces
+  the old fixed police timer; `response_eta()` from coverage, `lane_dist`
+  and the station planet, 10% faster per level over 2, warning at
+  `RESP_WARN`; `responds(si)` adds Clan and Swarm space (their own faction's
+  ships). 6.5 can hook bribes into `resp` and the spread.
 - 6.3 notes: `careers/authority.gd danger(si)` gives {level, why}: the 6.2
   label read through your standing with the authority's faction
   (`faction` in content_law.py) and your wanted level there. Wanted 2+ or a

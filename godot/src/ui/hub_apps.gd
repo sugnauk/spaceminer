@@ -275,6 +275,12 @@ func build_law(body: VBoxContainer):
 	for k in law.st().fines:
 		any = true
 		body.add_child(ui.lbl("Fines %s CR in %s (paid when you dock there)" % [g.fmt(float(law.st().fines[k].amount)), g.galaxy.sys(int(k)).name], 8, Style.GOLD))
+	# 6.4: faction-wide records, and reports on their way
+	for ln in law.wide_lines():
+		any = true
+		body.add_child(ui.wrap_lbl(str(ln[0]), 8, Style.BAD if ln[1] else Style.GOLD, _w()))
+	if law.response_left() >= 0.0:
+		body.add_child(ui.lbl("%s on the way: %d s" % [law.responder_name(law.here()), int(ceil(law.response_left()))], 8, Style.BAD))
 	if not any:
 		body.add_child(ui.lbl("Clean record.", 8, Style.GOOD))
 	if law.bounty_on_you() > 0.0:
