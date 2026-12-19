@@ -88,3 +88,84 @@ static func ship(fac: String, cls: String) -> String:
 
 static func fx(fac: String) -> Dictionary:
 	return FX.get(fac, FX.you)
+
+# ------------------------------------------------------ station identity
+## Task 5.7: walkable stations look, light, sign, crowd and stock by the
+## system's authority (galaxy identity), so a Clan hold is never mistaken for
+## a Concord showroom. Read by stations/exchange.gd (palette, hall kit,
+## dressing, floor names, shuttered shops, the black market room),
+## station_crowd.gd (crowd mix) and shop_panel.gd (signage).
+##   kit      hall kit suffix: "" (dark steel), "white" (Concord),
+##            "clan" (rusted iron, green light lines), "hive" (black resin,
+##            red glow), "gilt" (navy and gold); art/voxel/pipeline/interior.py
+##   bg, amb  backdrop colour and ambient light; lamp: lamp colour and
+##            strength; pool: the light pools on the floor (a = 0: none)
+##   hall     the hall paint (floors, walls, signs); grain: shader grain
+##   floors   the four floor names, bottom up; sub: the station's tagline
+##   crowd    guard and crew shares, helmet and companion-bot chances,
+##            size (x the floor's crowd)
+##   decor    stand-in models for seating and plants (exchange DECOR_MODEL)
+##   dress    extra set dressing: "banners" (clan war banners on the atrium)
+##   closed   shops shuttered here (never the contract hub, security or yard)
+const STATIONS := {
+	"concord": {"name": "Aurelian Concord", "kit": "white", "bg": "#d8dcdc", "amb": "#bdc2c7", "lamp": "#e6f7ff", "lamp_k": 0.35,
+		"pool": "#00000000", "hall": "#d8e4f0", "grain": 0.03, "sun": 0.95,
+		"floors": ["CONCOURSE", "PROMENADE", "OUTFITTERS", "SHIPWORKS"], "sub": "Aurelian Concord showroom · all vendors",
+		"crowd": {"guard": 0.2, "crew": 0.08, "helmet": 0.04, "bot": 0.16, "size": 1.0},
+		"decor": {"plant": "vx_decor_bonsai", "planter": "vx_int_planter_big"}, "dress": "", "closed": []},
+	"clans": {"name": "Rustbanner Clans", "kit": "clan", "bg": "#0b0705", "amb": "#6b4a30", "lamp": "#ffa850", "lamp_k": 1.15,
+		"pool": "#ff8a3a4a", "hall": "#8a5a32", "grain": 0.2, "sun": 0.75,
+		"floors": ["MUSTER DECK", "MESS HALL", "ARMOURY ROW", "SHIPWRIGHTS"], "sub": "Clan hold · banners, guns and scrap",
+		"crowd": {"guard": 0.06, "crew": 0.38, "helmet": 0.3, "bot": 0.03, "size": 1.0},
+		"decor": {"table": "vx_decor_table_long", "seat": "vx_decor_stool", "plant": "vx_int_clut_barrels", "planter": "vx_int_clut_crates"},
+		"dress": "banners", "closed": ["decor"]},
+	"swarm": {"name": "Vharr Swarm", "kit": "hive", "bg": "#0a0410", "amb": "#4a2a5e", "lamp": "#ff4a66", "lamp_k": 0.9,
+		"pool": "#c02a5a40", "hall": "#5a3a7a", "grain": 0.16, "sun": 0.7,
+		"floors": ["CUSTOMS HALL", "FEEDING DECK", "OUTSIDER STALLS", "BROOD WORKS"], "sub": "Swarm station · outsiders trade under customs",
+		"crowd": {"guard": 0.3, "crew": 0.2, "helmet": 0.65, "bot": 0.0, "size": 0.6},
+		"decor": {"plant": "vx_decor_cactus", "planter": "vx_city_glowtree"}, "dress": "", "closed": ["barber", "threads", "decor", "paint"]},
+	"free_port": {"name": "Free Port", "kit": "gilt", "bg": "#05060c", "amb": "#5a5038", "lamp": "#ffd27a", "lamp_k": 1.1,
+		"pool": "#ffc85a3d", "hall": "#c9a24a", "grain": 0.1, "sun": 0.85,
+		"floors": ["GRAND CONCOURSE", "NIGHT MARKET", "BAZAAR", "SHIPWORKS"], "sub": "Free port · everything is for sale",
+		"crowd": {"guard": 0.08, "crew": 0.12, "helmet": 0.08, "bot": 0.22, "size": 1.2},
+		"decor": {"plant": "vx_decor_bloom", "planter": "vx_decor_tree_small"}, "dress": "", "closed": []},
+	"colony": {"name": "Independent colony", "kit": "", "bg": "#07060a", "amb": "#5c4f45", "lamp": "#ffc780", "lamp_k": 1.0,
+		"pool": "#ff9e4d3d", "hall": "#c9a24a", "grain": 0.12, "sun": 0.8,
+		"floors": ["CONCOURSE", "FOOD COURT", "OUTFITTERS", "SHIPWORKS"], "sub": "Colony exchange · working station",
+		"crowd": {"guard": 0.1, "crew": 0.3, "helmet": 0.15, "bot": 0.1, "size": 0.85},
+		"decor": {}, "dress": "", "closed": []},
+	"syndicate": {"name": "Syndicate", "kit": "", "bg": "#07060a", "amb": "#663d33", "lamp": "#ff7350", "lamp_k": 1.0,
+		"pool": "#ff5a3a3d", "hall": "#7a3a26", "grain": 0.16, "sun": 0.8,
+		"floors": ["CONCOURSE", "FOOD COURT", "OUTFITTERS", "SHIPWORKS"], "sub": "Syndicate port · no questions asked",
+		"crowd": {"guard": 0.04, "crew": 0.2, "helmet": 0.3, "bot": 0.05, "size": 0.8},
+		"decor": {"plant": "vx_int_clut_canisters", "planter": "vx_int_clut_crates"}, "dress": "", "closed": ["decor", "paint"]},
+	"none": {"name": "Uncharted", "kit": "", "bg": "#03050a", "amb": "#38424f", "lamp": "#a8ccff", "lamp_k": 0.8,
+		"pool": "#6aa0ff2e", "hall": "#5f6a74", "grain": 0.14, "sun": 0.7,
+		"floors": ["DOCK RING", "GALLEY", "STORES", "WORKSHOP"], "sub": "Frontier station · few vendors, long nights",
+		"crowd": {"guard": 0.02, "crew": 0.45, "helmet": 0.5, "bot": 0.06, "size": 0.4},
+		"decor": {"plant": "vx_int_clut_canisters", "planter": "vx_int_clut_crates", "seat": "vx_decor_stool"}, "dress": "",
+		"closed": ["barber", "threads", "decor", "paint", "bots", "grill", "food2", "helmets"]},
+}
+## A faction that holds a system restyles its stations (a Vharr-held
+## Highbank is a Swarm station); systems you hold keep the plain hall.
+const STATION_OWNER := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
+## Seeded dev galaxies have no identity: their culture picks the style.
+const STATION_CULTURE := {"concord": "concord", "rust": "clans", "vharr": "swarm", "traders": "free_port"}
+
+static func station(key: String) -> Dictionary:
+	return STATIONS.get(key, STATIONS.colony)
+
+## The station style key for system si.
+static func station_key(g, si: int) -> String:
+	var gx = g.get("galaxy") if g != null else null
+	if gx == null or si < 0:
+		return "colony"
+	var o := str(gx.owner(si))
+	if STATION_OWNER.has(o):
+		return STATION_OWNER[o]
+	if o == "player":
+		return "colony"     # your corporation's space (Kepler Reach from the start) keeps the plain working hall
+	var a := str(gx.identity(si).get("authority", ""))
+	if STATIONS.has(a):
+		return a
+	return STATION_CULTURE.get(gx.culture_key(si), "colony")

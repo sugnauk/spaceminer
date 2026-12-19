@@ -512,6 +512,15 @@ KR.add_floor_variants(MODELS, "vx_int_floor_walk", build_floor_walk, 21, plates=
 KR.add_floor_variants(MODELS, "vx_int_floor_plaza", build_floor_plaza, 23, plates=0, plain=1, features=("drain", "scuff"))
 
 
+# task 5.7: the atrium plating in each regional hall kit (interior.py
+# REGION_KITS: rusted Clan plate, Swarm resin, free-port navy)
+import interior as _INT  # noqa: E402
+_PLATING = [n for n in MODELS if n.startswith(("vx_int_floor_walk", "vx_int_floor_plaza"))]
+for _kit, _swap in _INT.REGION_KITS.items():
+    for _n in _PLATING:
+        MODELS[_n + "_" + _kit] = _INT.recolour(MODELS[_n], {k: v for k, v in _swap.items() if k.startswith("floor")})
+
+
 def resolve(a):
     if a in MODELS:
         return a

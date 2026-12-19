@@ -102,6 +102,7 @@ const FLARE_PRICE := 60
 
 var g
 var city := false        # a capital city's counter (city_shop.gd): hulls sell here
+var fence := false       # task 5.7: this station's Back Room is a black market (exchange.gd)
 
 func _init(game):
 	g = game
@@ -244,7 +245,9 @@ func stock(zone: String) -> Array:
 		"contracts":
 			out.append({"kind": "missions", "key": "legal"})
 		"hidden":
-			out.append({"kind": "missions", "key": "illegal"})
+			# Gallows Rock's fixers post illegal work; elsewhere in lawless
+			# space the Back Room is a black market that fences contraband
+			out.append({"kind": "fence", "key": ""} if fence else {"kind": "missions", "key": "illegal"})
 		"law":
 			out.append({"kind": "lawdesk", "key": ""})
 		"haulers":
@@ -611,6 +614,18 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -12.0
 			if illegal and g.get("ground") != null and g.ground.hidden_lock() != "":
 				d.lock = g.ground.hidden_lock()
+		"fence":
+			var cb = g.get("contraband")
+			var v: float = cb.sale_value() if cb != null else 0.0
+			d.name = "Black market fence"
+			d.desc = ("Sell your contraband here, no questions asked: %s CR for what you carry." % g.fmt(v)) if v > 0.0 else "Fences contraband, no questions asked. You carry none."
+			d.verb = "Sell"
+			d.model = "vx_holo_cargo"
+			d.scale = -12.0
+			if cb == null or v <= 0.0:
+				d.lock = "Nothing to fence"
+			elif not cb.black_market():
+				d.lock = "The fence won't deal with you"
 		"lawdesk":
 			var lw = g.get("law")
 			d.name = "Security terminal"
@@ -870,6 +885,8 @@ func _buy(item: Dictionary) -> bool:
 			return g.gear.buy_food(str(item.key)) if g.get("gear") != null else p.eat(str(item.key))
 		"hauler":
 			return g.base.call_hauler(false)
+		"fence":
+			return g.get("contraband") != null and g.contraband.sell_all() > 0.0
 		"bot":
 			return g.companions.buy(str(item.key))
 		"botchip":

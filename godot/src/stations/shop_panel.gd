@@ -58,6 +58,9 @@ func _init(game, r):
 	var sub_t := str(room.opts.get("sub", "Neutral trade concourse"))
 	if not cu.is_empty():
 		sub_t = "%s · %s" % [str(cu.name), "CAPITAL SHOPPING DISTRICT" if bool(cu.capital) else "station high street"]
+	# task 5.7: the station's regional tagline (faction_style.gd STATIONS)
+	if room.get("rs") is Dictionary and str(room.rs.get("sub", "")) != "" and not room.opts.get("home", false) and not room.get("den"):
+		sub_t = "%s · %s" % [str(room.rs.sub), "CAPITAL SHOPPING DISTRICT" if not cu.is_empty() and bool(cu.capital) else "station high street"]
 	hb.add_child(UI.lbl(sub_t, 8, UI.C_DIM))
 	floor_lbl = UI.lbl("", 8, Color("#ffcf8a"))
 	floor_lbl.add_theme_font_override("font", UI.ui_caps)
@@ -126,7 +129,7 @@ func _init(game, r):
 		for k in range(room.FLOORS.size() - 1, -1, -1):
 			var fd: Dictionary = room.FLOORS[k]
 			var here: bool = k == int(sg.fl)
-			var txt := "L%d  %s%s" % [int(fd.lv), str(fd.name), "  · YOU ARE HERE" if here else ""]
+			var txt := "L%d  %s%s" % [int(fd.lv), _fname(k), "  · YOU ARE HERE" if here else ""]
 			var wl: Label = UI.lbl(txt, 8, Color("#ffcf8a") if here else UI.C_TEXT)
 			if here:
 				wl.add_theme_font_override("font", UI.ui_caps)
@@ -217,8 +220,8 @@ func refresh():
 	var scr := Rect2(Vector2(-200, -100), vs + Vector2(400, 200))
 	var f: int = room.fl
 	var fd: Dictionary = room.FLOORS[f]
-	floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), str(fd.name), str(fd.sub)]
-	suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), str(fd.name).capitalize(), "Back Room · fixers · no law" if room.get("den") and fd.id == "lobby" else str(fd.sub)])
+	floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), _fname(f), str(fd.sub)]
+	suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), _fname(f).capitalize(), "Back Room · fixers · no law" if room.get("den") and fd.id == "lobby" else str(fd.sub)])
 	for i in range(zone_lbls.size()):
 		var tag: Array = room.zone_tag(i)
 		var sp: Vector2 = room.to_screen(tag[0], tag[1])
@@ -251,7 +254,7 @@ func refresh():
 	var since: float = room.t - float(room.arrived_t)
 	banner.visible = since < 2.6
 	if banner.visible:
-		banner.text = "LEVEL %d · %s" % [int(fd.lv), str(fd.name)]
+		banner.text = "LEVEL %d · %s" % [int(fd.lv), _fname(f)]
 		banner.modulate.a = clampf(minf(since * 3.0, (2.6 - since) * 1.5), 0.0, 1.0)
 		banner.reset_size()
 		banner.position = Vector2((vs.x - banner.size.x) * 0.5, 64.0)
@@ -368,7 +371,7 @@ func build_door_card(n):
 	elif to >= 0:
 		var tf: Dictionary = room.FLOORS[to]
 		title = "LIFT · LEVEL %d" % int(tf.lv)
-		what = "%s: %s" % [str(tf.name).capitalize(), str(tf.sub)]
+		what = "%s: %s" % [_fname(to).capitalize(), str(tf.sub)]
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
 	card_box.add_child(use_bar(what if g.touch else "Use", Style.EXCHANGE, true))
@@ -401,3 +404,7 @@ func hbox_of(children: Array) -> HBoxContainer:
 	for c in children:
 		h.add_child(c)
 	return h
+
+## A floor's name as this station signs it (task 5.7: exchange.floor_name).
+func _fname(f: int) -> String:
+	return str(room.floor_name(f)) if room.has_method("floor_name") else str(room.FLOORS[f].name)

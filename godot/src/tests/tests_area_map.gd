@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_station_map, test_other_maps, test_derelict_fog]
+	return [test_station_map, test_station_identity, test_other_maps, test_derelict_fog]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -93,6 +93,88 @@ func test_station_map():
 		if ex.node != null and ex.node.has_method("start_launch"):
 			ex.node.start_launch()
 			ex.launch_done()
+
+## Task 5.7: each authority's station wears its own hall kit, light,
+## floor names, crowd and shop mix, and its area map still builds. Clan
+## Hold's station must not be mistakable for Concord Prime's.
+func test_station_identity():
+	var FS = preload("res://src/factions/faction_style.gd")
+	var I = preload("res://src/stations/shop_items.gd")
+	var ex = g.exchange
+	var am = g.area_map
+	var was: int = int(g.S.current)
+	var seen := {}
+	for sys_key in ["concord_prime", "clan_hold", "vharr_hive", "free_port", "haven", "narrows"]:
+		var si: int = g.db.system_by_key(sys_key)
+		var want: String = FS.station_key(g, si)
+		var wi: int = g.db.capital_planet(si)
+		g.S.current = wi
+		var pt: Dictionary = {}
+		for q in ex.ports(wi):
+			if str(q.kind) == "exchange":
+				pt = q
+				break
+		if pt.is_empty():
+			ok(false, "%s has an exchange to dock at" % sys_key)
+			continue
+		g.S.player = pt.entry
+		if not (ex.dock(pt) and ex.to_concourse()):
+			ok(false, "dock and ride up at %s" % sys_key)
+			continue
+		var room = ex.node
+		var rs: Dictionary = FS.station(want)
+		ok(room.region == want and str(room.opts.get("sub", "")) == str(rs.sub), "%s's station wears the %s style" % [sys_key, want])
+		var k: String = str(rs.kit)
+		ok(room.sk("vx_int_floor_dark") == ("vx_int_floor_dark" + ("_" + k if k != "" else "")), "%s: its hall kit is %s" % [sys_key, k if k != "" else "plain steel"])
+		ok(room.floor_name(0) == str(rs.floors[0]) and room.floor_name(3) == str(rs.floors[3]), "%s: floors are signed %s to %s" % [sys_key, rs.floors[0], rs.floors[3]])
+		var closed_ok := true
+		for z in range(I.ZONES.size()):
+			var id := str(I.ZONES[z].id)
+			if id in ["contracts", "law", "yard"] and not room.zone_open(z):
+				closed_ok = false
+			if rs.closed.has(id) and room.zone_open(z):
+				closed_ok = false
+		ok(closed_ok, "%s: shuttered shops follow the style, the contract hub, security and yard stay open" % sys_key)
+		var lawless: bool = not g.universe.lawful(si)
+		var fenced: bool = room.displays.any(func(d): return str(d.item.kind) == "fence")
+		ok(room.zone_open(I.zone_index("hidden")) == lawless and fenced == lawless and not room.displays.any(func(d): return str(d.item.key) == "illegal"),
+			"%s: a black market Back Room only where the law allows (%s), never the fixers' jobs" % [sys_key, "lawless" if lawless else "lawful"])
+		var people := 0
+		for f in range(room.FLOORS.size()):
+			people += (room.crowd.floors[f] as Array).size()
+		var info: Dictionary = am.current()
+		var maps_ok: bool = not info.is_empty() and (info.floors as Array).size() == 4
+		if maps_ok:
+			for f in info.floors:
+				maps_ok = maps_ok and _floor_ok(f)
+			maps_ok = maps_ok and str(info.floors[0].name).ends_with(str(rs.floors[0]))
+		ok(maps_ok, "%s: the area map builds every floor under its own names" % sys_key)
+		seen[sys_key] = {"kit": room.kit, "lamp": room.lamp_col, "hall": Color(str(rs.hall)), "people": people,
+			"banners": _count_props(room, "vx_int_banner")}
+		ex.undock()
+		if ex.node != null and ex.node.has_method("start_launch"):
+			ex.node.start_launch()
+			ex.launch_done()
+	if seen.has("clan_hold") and seen.has("concord_prime"):
+		var a: Dictionary = seen.clan_hold
+		var b: Dictionary = seen.concord_prime
+		ok(a.kit != b.kit and a.lamp != b.lamp and a.hall != b.hall and int(a.banners) >= int(b.banners) + 6,
+			"Clan Hold's station (%s kit, %d war banners) is not mistakable for Concord Prime's (%s kit, %d banners)" % [a.kit, a.banners, b.kit, b.banners])
+	if seen.has("vharr_hive") and seen.has("free_port"):
+		ok(int(seen.vharr_hive.people) < int(seen.free_port.people), "a Swarm station is quieter than a free port (%d vs %d people)" % [seen.vharr_hive.people, seen.free_port.people])
+	var kits := {}
+	for sk in seen:
+		kits[str(seen[sk].kit)] = true
+	ok(kits.size() >= 4, "the stations use at least four hall kits (%s)" % ", ".join(kits.keys()))
+	g.S.current = was
+
+func _count_props(room, model: String) -> int:
+	var n := 0
+	for fp in room.props:
+		for pr in fp:
+			if str(pr[0]) == model:
+				n += 1
+	return n
 
 func test_other_maps():
 	var am = g.area_map

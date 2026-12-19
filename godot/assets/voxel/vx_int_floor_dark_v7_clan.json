@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_floor_dark_v7_clan",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

@@ -218,7 +218,7 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 			return "CATALOGUE"
 		"shipdir":
 			return "WHERE TO BUY SHIPS"
-		"wardrobe", "lawdesk", "fabricator", "missions":
+		"wardrobe", "lawdesk", "fabricator", "missions", "fence":
 			return "SERVICE"
 	return ""
 
