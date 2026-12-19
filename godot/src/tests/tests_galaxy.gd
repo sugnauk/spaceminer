@@ -729,13 +729,15 @@ const RUSTBANNER := ["clan_hold", "anvil", "cinder", "ironwake", "foundry"]
 const VHARR := ["vharr_hive", "keth", "silith", "broodfall", "vharr_gate"]
 ## Task 5.5: independent and contested space.
 const FREE := ["haven", "crossroads", "outlaw_port", "narrows", "abandoned_works"]
+## Task 5.6: uncharted space past the Eastern Gulf.
+const UNCHARTED := ["eidolon", "pale_reach", "farwatch"]
 
 ## Task 5.2: the Concord's seven systems each have named worlds, a capital
 ## city and maker, a landmark in orbit, signature contracts and their own
 ## music mood and ambience bed.
 func test_showcase():
 	var gx = g.galaxy
-	for k in CONCORD + RUSTBANNER + VHARR + FREE:
+	for k in CONCORD + RUSTBANNER + VHARR + FREE + UNCHARTED:
 		var si: int = g.db.system_by_key(k)
 		var sc: Dictionary = gx.showcase(si)
 		var nm := str(gx.sys(si).name)
@@ -780,6 +782,10 @@ func test_showcase():
 	var glm: Dictionary = g.landmarks.of_system(gr)
 	var gwi: int = g.universe.station_planet(gr)
 	ok(str(glm.name) == "The Lantern Market" and (glm.p as Vector2).distance_to(g.universe.outlaw_pos(gwi)) > 1500.0, "the Lantern Market hangs clear of the rock itself")
+	ok(g.universe.station_name(g.db.system_by_key("farwatch")) == "Listening Post" and g.sites.capitals.city_name(g.db.system_by_key("farwatch")) == "Earshot", "Farwatch has the Listening Post and Earshot")
+	ok(g.sites.capitals.city_name(g.db.system_by_key("eidolon")) == "Last Light" and g.universe.station_name(g.db.system_by_key("eidolon")) == "Rift Watch", "Eidolon Rift keeps Last Light and watches from Rift Watch")
+	for si in range(gx.count()):
+		ok(not gx.showcase(si).is_empty(), "%s is showcased (all 25 systems after 5.6)" % gx.sys(si).name)
 	ok(g.universe.station_name(fp) == "Free Port Exchange" and g.universe.station_name(prime) == "Concord Exchange", "station names (%s, %s)" % [g.universe.station_name(fp), g.universe.station_name(prime)])
 	ok(g.sites.capitals.city_name(prime) == "Concordia", "Concord Prime's capital city is Concordia")
 	# visiting the landmark logs it once
@@ -837,7 +843,7 @@ func test_showcase():
 	for si in range(gx.count()):
 		var idn: Dictionary = gx.identity(si)
 		ok(au.MOODS.has(str(idn.music)) and au.SYS_BEDS.has(str(idn.ambience)), "%s's music and ambience keys are known" % gx.sys(si).name)
-	for k in ["busy", "quiet", "forge", "storm", "hive", "wreck"]:
+	for k in ["busy", "quiet", "forge", "storm", "hive", "wreck", "void"]:
 		ok(ResourceLoader.exists("res://assets/ambience/%s.ogg" % str(au.SYS_BEDS[k][0])), "the %s system bed is recorded" % k)
 	g.S.current = g.universe.station_planet(prime)
 	ok(au.sys_moods().music == "bright" and au.sys_moods().ambience == "busy", "Concord Prime plays bright over busy lanes")
@@ -854,6 +860,9 @@ func test_showcase():
 	g.S.current = g.universe.station_planet(g.db.system_by_key("abandoned_works"))
 	au.step_sys_bed(0.5, "space")
 	ok(au.sys_moods().music == "sparse" and au.sys_bed == "wreck", "Abandoned Works plays sparse over creaking wrecks")
+	g.S.current = g.universe.station_planet(g.db.system_by_key("pale_reach"))
+	au.step_sys_bed(0.5, "space")
+	ok(au.sys_moods().music == "sparse" and au.sys_bed == "void", "Pale Reach plays sparse over the void")
 	g.S.current = cur
 
 const ID_FIELDS := ["government", "authority", "economy", "exports", "imports", "population", "landmark", "flavour", "traffic", "music", "ambience"]

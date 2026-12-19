@@ -7249,6 +7249,20 @@
    "hint": "Travel to Eidolon Rift."
   },
   {
+   "key": "sys_pale_reach",
+   "cat": "places",
+   "title": "Pale Reach",
+   "text": "Uncharted relic space past the Eastern Gulf. The Pale Arch catches starlight across the dark, and a camp of relic diggers at Archfoot is the only light for a long jump in any direction.",
+   "hint": "Travel to Pale Reach."
+  },
+  {
+   "key": "sys_farwatch",
+   "cat": "places",
+   "title": "Farwatch",
+   "text": "An old listening post at the edge of the Gulf. The Farwatch Dish is still turned toward the dark, and its wardens in Earshot sell what it hears to whoever pays.",
+   "hint": "Travel to Farwatch."
+  },
+  {
    "key": "sys_deep",
    "cat": "places",
    "title": "The deep charts",
@@ -8287,7 +8301,44 @@
      "music": "sparse",
      "ambience": "void"
     },
-    "showcase": {}
+    "showcase": {
+     "station": "Rift Watch",
+     "city": [
+      "Last Light",
+      "Umbra",
+      "The last city before the fold: a relic order's cloisters cut into Terminus, instrument towers that never agree, a Vharr brood camp across the square and an Umbra Works den selling stealth hulls under a violet sky."
+     ],
+     "landmark": [
+      "vx_lm_statue",
+      2.6
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Fold cores",
+       "text": "Data cores read off the Fold for the Senate's relic office at Concord Prime. The readings shift if the cores get knocked, so fly gently.",
+       "goods": "cores",
+       "to": "concord_prime",
+       "twist": "fragile",
+       "pay": 1.45
+      },
+      {
+       "kind": "haul",
+       "title": "Rift coolant",
+       "text": "Exotic coolant drawn from the Rift for the brood at Broodfall, across the shear. The Swarm pays in standing as much as credits.",
+       "goods": "coolant",
+       "to": "broodfall",
+       "twist": "",
+       "pay": 1.4
+      },
+      {
+       "kind": "escort",
+       "title": "Relic survey",
+       "text": "A relic order survey ship is going deeper into the fold, where instruments lie and things answer back. Keep it in sight.",
+       "pay": 1.5
+      }
+     ]
+    }
    },
    {
     "key": "concord_prime",
@@ -10300,7 +10351,58 @@
      "music": "sparse",
      "ambience": "void"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Hollowlight",
+       "crystalline"
+      ],
+      [
+       "Whitewake",
+       "frozen"
+      ],
+      [
+       "Driftbone",
+       "rogue"
+      ]
+     ],
+     "station": "Arch Camp",
+     "city": [
+      "Archfoot",
+      "Helix",
+      "A prefab camp of two thousand souls at the foot of the Pale Arch: relic diggers' huts, a shared mess, one bar and a Helix research hangar that tunes fast scouts for the Gulf."
+     ],
+     "landmark": [
+      "vx_lm_habring",
+      2.8
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Arch water",
+       "text": "Meltwater from Whitewake's ice for the relic order at Eidolon Rift, one long jump across the Gulf. Nobody out here can send a tug.",
+       "goods": "water",
+       "to": "eidolon",
+       "twist": "rush",
+       "pay": 1.4
+      },
+      {
+       "kind": "haul",
+       "title": "Starlight cores",
+       "text": "Cores that recorded the Arch catching starlight, for the dish crews at Farwatch. Fragile and, to the right buyer, priceless.",
+       "goods": "cores",
+       "to": "farwatch",
+       "twist": "fragile",
+       "pay": 1.4
+      },
+      {
+       "kind": "bounty",
+       "title": "Relic thieves",
+       "text": "A crew is cutting pieces off the Pale Arch to sell at Gallows Rock. The camp has no police, so it pays whoever stops them.",
+       "pay": 1.5
+      }
+     ]
+    },
     "planets": 3,
     "star": "#fff4e8",
     "nebula": [
@@ -10358,7 +10460,54 @@
      "music": "sparse",
      "ambience": "void"
     },
-    "showcase": {},
+    "showcase": {
+     "planets": [
+      [
+       "Vigil",
+       "frozen"
+      ],
+      [
+       "Murmur",
+       "gas"
+      ]
+     ],
+     "station": "Listening Post",
+     "city": [
+      "Earshot",
+      "Atlas",
+      "A warden town dug into Vigil's ice under the Farwatch Dish: antenna farms, heated tunnels, a mess hall that never closes and an Atlas yard that fits long-range tanks for the Gulf."
+     ],
+     "landmark": [
+      "vx_lm_megadish",
+      3.0
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Dish recordings",
+       "text": "Cores full of what the Farwatch Dish heard in the dark, for the brokers at Gallows Rock. The wardens would rather not know who buys them.",
+       "goods": "cores",
+       "to": "outlaw_port",
+       "twist": "hidden",
+       "pay": 1.45
+      },
+      {
+       "kind": "haul",
+       "title": "Dish coolant",
+       "text": "Spent dish coolant, still cold, for the miners at Haven. A long run back from the edge of the Gulf.",
+       "goods": "coolant",
+       "to": "haven",
+       "twist": "",
+       "pay": 1.35
+      },
+      {
+       "kind": "escort",
+       "title": "Out past the Dish",
+       "text": "A warden crew is flying out to fix a relay buoy past the edge of the map. Something has been hitting the buoys.",
+       "pay": 1.5
+      }
+     ]
+    },
     "planets": 2,
     "star": "#ff9a7a",
     "nebula": [

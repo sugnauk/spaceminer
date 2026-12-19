@@ -499,7 +499,7 @@ def amb_space():
 # picks a bed that plays under the deep-space wash while you fly there.
 # 5.2 records the Concord's three: busy lanes, quiet ice, forge worlds;
 # 5.3 adds the Rustbanner's rock storm, 5.4 the Vharr hive, 5.5 the wreck
-# field of the Graveyard.
+# field of the Graveyard, 5.6 the void of uncharted space.
 
 def amb_sys_busy():
     """Busy lanes: far engine passes, a low traffic hum and faint radio
@@ -642,12 +642,40 @@ def amb_sys_wreck():
         put(x, verb(pip, tail=1.2) * 0.035, int(SR * (5.0 + 8.0 * k)))
     return norm(loopify(highpass(lp_fast(x, 4000), 25), int(SR * L), int(SR * X)), 0.45)
 
+def amb_sys_void():
+    """Uncharted space (galaxy 5.6): almost nothing. A very low drone that
+    breathes in and out, a faint detuned choir of high partials that never
+    resolves, and now and then a far ping that comes back wrong, as if
+    something answered."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    r = np.random.default_rng(5606)
+    t = np.arange(n) / SR
+    breath = slow(n, [1, 2], r)
+    f = round(midi(26) * L) / L          # whole cycles over the loop
+    drone = (np.sin(2 * np.pi * f * t) + 0.4 * np.sin(2 * np.pi * (f + 1.0 / L) * t + 0.7)) * (0.3 + 0.7 * breath)
+    air = lp_var(nz25(n), 50 + 90 * slow(n, [1, 3], r))
+    choir = np.zeros(n)
+    for m, a in [(79, 0.02), (86, 0.015), (90, 0.012)]:
+        fc = round(midi(m) * L) / L
+        choir += (np.sin(2 * np.pi * fc * t) + np.sin(2 * np.pi * (fc + 2.0 / L) * t)) * a * slow(n, [1, 2, 3], r)
+    x = lp_fast(drone, 200) * 0.6 + highpass(air, 25) * 1.2 + choir
+    for k, tt in enumerate([6.0, 22.5]):
+        m = int(SR * 0.12)
+        ping = np.sin(2 * np.pi * 1320 * np.arange(m) / SR) * np.hanning(m)
+        put(x, verb(ping, tail=2.4) * 0.05, int(SR * tt))
+        # the reply: lower, later, slightly bent
+        fr = np.linspace(1190, 1150, m)
+        echo = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.hanning(m)
+        put(x, verb(echo, tail=3.0) * 0.03, int(SR * (tt + r.uniform(2.6, 3.4))))
+    return norm(loopify(highpass(lp_fast(x, 3500), 20), int(SR * L), int(SR * X)), 0.4)
+
 ONLY_BED = ""
 
 def system_beds():
     for name, fn in [("amb_sys_busy", amb_sys_busy), ("amb_sys_quiet", amb_sys_quiet), ("amb_sys_forge", amb_sys_forge),
             ("amb_sys_storm", amb_sys_storm), ("amb_sys_hive", amb_sys_hive),
-            ("amb_sys_wreck", amb_sys_wreck)]:
+            ("amb_sys_wreck", amb_sys_wreck), ("amb_sys_void", amb_sys_void)]:
         if ONLY_BED and name != ONLY_BED:
             continue
         write_ogg(name, fn(), sub="ambience", q=1)

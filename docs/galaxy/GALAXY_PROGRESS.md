@@ -49,7 +49,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 5.3 Rustbanner batch
 - [x] 5.4 Vharr batch
 - [x] 5.5 Independent and contested batch
-- [ ] 5.6 Uncharted batch
+- [x] 5.6 Uncharted batch
 - [ ] 5.7 Station regional identity
 
 ## Milestone C: Underworld
@@ -194,6 +194,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   waits for 5.6. Landmarks reuse rockhold, logihub, bazaar, megadish and
   elevator; dedicated Toll Line and Dead Works models are art for later.
   Codex `sys_` entries for all five.
+- 5.6 notes: SHOWCASE entries for Eidolon Rift, Pale Reach and Farwatch,
+  so all 25 atlas systems are showcased (tested). Kept small by design:
+  stations Rift Watch, Arch Camp and Listening Post; cities Last Light
+  (Eidolon keeps its home-cluster name, now with the relic order and a
+  Vharr brood camp), Archfoot and Earshot; makers Umbra, Helix, Atlas.
+  Landmarks reuse statue (the Fold), habring (the Pale Arch) and megadish
+  (the Farwatch Dish); dedicated Fold and Arch models are art for later.
+  The `void` bed (`amb_sys_void`) is recorded, so every ambience key now
+  has a file. Codex `sys_` entries for Pale Reach and Farwatch (Eidolon's
+  already existed).
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip
