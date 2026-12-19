@@ -155,6 +155,9 @@ EQ = {
   dict(name="Faraday scanner", range=480, rare=0.05, labels=1, shield=1, energy=1, mass=2, cost=1800, sold="capital", desc="Immune to magnetic interference."),
   dict(name="Prospector array", range=700, rare=0.35, labels=2, energy=3, mass=3, cost=6500, sold="concord", mats=m(Electronics=2, Crystal=3, Iridium=2), desc="Wide sweep, +35% rare finds."),
   dict(name="Quantum surveyor", range=1100, rare=0.5, labels=2, shield=1, reveal=1, energy=4, mass=2, cost=24000, plan="quantum_fab", mats=m(Quantum_core=1, Neutronium=3), craft=1, desc="Reveals all rare cores on the minimap."),
+  # galaxy task 3.4: region counters (flight/region_fx.gd). fog = share of a
+  # region's scanner-range loss this scanner cancels.
+  dict(name="Sensor booster", range=460, rare=0.05, labels=1, fog=0.75, energy=2, mass=1, cost=3600, desc="Cuts through sensor fog and dust: cancels three quarters of a region's scanner-range loss."),
  ],
  "tractor": [
   dict(name="Tractor beam", reach=55, rate=14, streams=3, energy=1, mass=1, cost=0, desc="Basic ore retrieval."),
@@ -196,6 +199,9 @@ EQ = {
   dict(name="Jump drive", jump=1, jrange=0.26, spool=8, energy=2, mass=2, cost=4800, desc="Jumps straight to a system up to one lane away, no route needed. Spools for 8 s."),
   dict(name="Long-range jump drive", jump=2, jrange=0.5, spool=14, energy=3, mass=3, cost=11000, sold="capital", mats=m(Electronics=2, Crystal=4), desc="Jumps up to two lanes away, far enough to cross the Eastern Gulf. Spools for 14 s."),
   dict(name="Gravity stabiliser", stabiliser=1, energy=2, mass=2, cost=4200, sold="vharr", desc="Holds the hull steady in gravity shear: needed to jump into or out of the Maelstrom."),
+  # galaxy task 3.4: shielding = share of region hull wear it stops (and half
+  # that share of the dense-rock and dust speed loss).
+  dict(name="Hull shielding", shielding=0.7, energy=2, mass=3, cost=3900, desc="Deflector plating turns rock and dust aside: 70% less region hull wear and a third less speed loss in rock fields and dust banks."),
  ],
 }
 

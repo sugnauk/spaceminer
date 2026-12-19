@@ -45,7 +45,7 @@ const MODS := {
 	"gulf": {"mods": {"fuel": 1.5, "hazard": 0.6, "rescue": false},
 		"warn": "Deep void: no fuel and no rescue", "counter": "Carry spare drive fuel and a long-range drive"},
 	"narrows": {"mods": {"detect": 1.4, "hazard": 0.2},
-		"warn": "Patrolled chokepoint: customs and tolls", "counter": "Fly clean, or take the Graveyard bypass"},
+		"warn": "Patrolled chokepoint: customs and tolls", "counter": "Fly clean or in a low-signature hull, or take the Graveyard bypass"},
 	"north_bank": {"mods": {"scan": 0.7, "speed": 0.8, "wear": 0.002, "hazard": 0.3},
 		"warn": "Dust bank: slow going, short scans", "counter": "Fit hull shielding and keep to charted routes"},
 	"south_bank": {"mods": {"scan": 0.7, "speed": 0.8, "wear": 0.003, "hazard": 0.35},

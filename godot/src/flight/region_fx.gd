@@ -24,6 +24,15 @@ extends RefCounted
 ##        rescue  no local tug: a long-haul tug at RESCUE_FAR times the fee
 ##        rocks   belt density, applied when a world is generated (rocks.gd)
 ##
+## Counters (task 3.4): your fit and hull blunt each effect (fit()):
+##   Hull shielding (aux)    cuts wear by its `shielding` share and the
+##                           Crucible and dust-bank speed loss by half that
+##   Sensor booster (scanner) cancels its `fog` share of scanner-range loss
+##   hull scan stat          explorer hulls (scan > 1) lose less range
+##   stealth hulls           ignore a chokepoint's raised detection
+##   small hulls             wear and the Crucible's drag scale with SIZE_K
+##   Gravity stabiliser      cancels shear (and gates Maelstrom jumps)
+##
 ## Runtime only: after a load you are warned again, which is harmless.
 
 const WARN_T := 8.0          # seconds of warning before anything changes
@@ -65,28 +74,90 @@ func size_k() -> float:
 func _mult(name: String) -> float:
 	return lerpf(1.0, float(_m()[name]), k())
 
-## Top speed multiplier. The Crucible's dense rock scales with hull size.
-func speed_mult() -> float:
+## What your fit and hull cancel, each 0..1 (share of that penalty removed).
+func fit() -> Dictionary:
+	var h: Dictionary = g.db.hull(int(g.S.get("hull_id", 0)))
+	var sh := float(g.ship.E("aux").get("shielding", 0.0)) if g.get("ship") != null else 0.0
+	var fog := float(g.ship.E("scanner").get("fog", 0.0)) if g.get("ship") != null else 0.0
+	var hs := maxf(1.0, float(h.get("scan", 1.0)))
+	return {
+		"wear": sh,
+		"speed": sh * 0.5,
+		"scan": 1.0 - (1.0 - fog) / hs,
+		"detect": 1.0 if bool(h.get("stealth", false)) else 0.0,
+		"shear": 1.0 if g.routes.has_stabiliser() else 0.0,
+	}
+
+## A penalty multiplier with `cut` of its loss removed (gains stay whole).
+static func _cut(v: float, cut: float, worse_above := false) -> float:
+	if (v > 1.0) == worse_above and v != 1.0:
+		return 1.0 + (v - 1.0) * (1.0 - clampf(cut, 0.0, 1.0))
+	return v
+
+## Top speed multiplier at full strength. The Crucible's dense rock scales
+## with hull size; shielding takes some of any loss off.
+func speed_full() -> float:
 	var s := float(_m().speed)
 	if key == "crucible":
 		s = clampf(1.0 - (1.0 - s) * size_k(), 0.5, 1.0)
-	return lerpf(1.0, s, k())
+	return _cut(s, float(fit().speed))
+
+func speed_mult() -> float:
+	return lerpf(1.0, speed_full(), k())
 
 func fuel_mult() -> float:
 	return _mult("fuel")
 
+func scan_full() -> float:
+	return _cut(float(_m().scan), float(fit().scan))
+
 func scan_mult() -> float:
-	return _mult("scan")
+	return lerpf(1.0, scan_full(), k())
+
+func detect_full() -> float:
+	return _cut(float(_m().detect), float(fit().detect), true)
 
 func detect_mult() -> float:
-	return _mult("detect")
+	return lerpf(1.0, detect_full(), k())
 
-## Structural wear per second at full strength for this hull.
+## Structural wear per second at full strength for this hull and fit.
 func wear_rate() -> float:
-	return float(_m().wear) / 60.0 * size_k()
+	return float(_m().wear) / 60.0 * size_k() * (1.0 - clampf(float(fit().wear), 0.0, 1.0))
+
+## How your fit answers this region, one short line ("" outside a region).
+func fit_line() -> String:
+	if key == "":
+		return ""
+	var m := _m()
+	var f := fit()
+	var got: Array = []
+	var miss := false
+	if float(m.wear) > 0.0 or float(m.speed) < 1.0:
+		if float(f.wear) > 0.0:
+			got.append("hull shielding")
+		elif float(m.wear) > 0.0:
+			miss = true
+	if float(m.scan) < 1.0:
+		if float(f.scan) > 0.0:
+			got.append("sensors %d%% of loss cancelled" % roundi(float(f.scan) * 100.0))
+		else:
+			miss = true
+	if float(m.detect) > 1.0:
+		if float(f.detect) > 0.0:
+			got.append("low signature")
+		else:
+			miss = true
+	if float(m.shear) > 0.0:
+		if float(f.shear) > 0.0:
+			got.append("stabiliser")
+		else:
+			miss = true
+	if got.is_empty():
+		return "Your fit: no counter" if miss else ""
+	return "Your fit: " + ", ".join(got)
 
 func shear_on() -> bool:
-	return float(_m().get("shear", 0.0)) > 0.0 and not g.routes.has_stabiliser()
+	return float(_m().get("shear", 0.0)) > 0.0 and float(fit().shear) < 1.0
 
 func rescue_ok() -> bool:
 	return bool(_m().rescue)
@@ -141,7 +212,9 @@ func alert_line() -> String:
 	var head: String = g.regions.name_of(key).to_upper()
 	var fx: Array = g.regions.effect_lines(_m())
 	var lead := ("EFFECTS IN %ds" % int(ceil(warning_left()))) if warning_left() > 0.0 else "IN EFFECT"
-	return "%s  •  %s\n%s\n%s" % [head, lead, "  ·  ".join(fx), g.regions.counter(key)]
+	var s := "%s  •  %s\n%s\n%s" % [head, lead, "  ·  ".join(fx), g.regions.counter(key)]
+	var fl := fit_line()
+	return s + ("\n" + fl if fl != "" else "")
 
 ## Short tag for the status line while effects are on.
 func hud_text() -> String:
