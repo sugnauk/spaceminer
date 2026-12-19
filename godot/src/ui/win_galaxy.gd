@@ -97,6 +97,23 @@ func fill_galaxy_side(side: VBoxContainer):
 	side.add_child(ui.lbl("Strategic value %d  (#%d of %d)" % [int(g.galaxy.value(si)), rank, vals.size()], 8, ui.C_TEXT))
 	var hp: int = g.galaxy.hops(here, si)
 	side.add_child(ui.lbl("You are here" if si == here else ("%d jumps from here" % hp if hp >= 0 else "No known route"), 8, ui.C_ACC if si == here else ui.C_TEXT))
+	if si != here:
+		# route records (galaxy task 4.1): classes, tolls and closed routes
+		var path: Array = g.galaxy.route(here, si, false)
+		if path.size() >= 2:
+			var pc: Dictionary = g.routes.path_cost(path)
+			var kinds: Array = []
+			for r in pc.legs:
+				if not r.is_empty() and not kinds.has(g.routes.class_name_of(r)):
+					kinds.append(g.routes.class_name_of(r))
+			var rt := "Via " + ", ".join(kinds).to_lower()
+			if float(pc.toll) > 0.0:
+				rt += "  •  toll %s CR" % g.fmt(float(pc.toll))
+			side.add_child(ui.lbl(rt, 8, ui.C_DIM))
+		else:
+			var direct: Dictionary = g.routes.between(here, si)
+			if not direct.is_empty() and g.routes.known(direct) and g.routes.status(direct) != "open":
+				side.add_child(ui.lbl(g.routes.status_text(direct), 8, ui.C_BAD))
 	var band: Vector2i = g.universe.mission_band(si)
 	side.add_child(ui.lbl("Missions: %s  •  %s" % [g.universe.band_text(si), g.universe.security_name(si)], 8, preload("res://src/careers/tiers.gd").col_of(band.y)))
 	var gs: Dictionary = g.galaxy.state()

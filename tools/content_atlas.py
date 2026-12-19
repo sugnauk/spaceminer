@@ -35,7 +35,11 @@ ATLAS["routes"]: established routes (41) and hidden passages (10).
   hidden     unknown until discovered (Phase 4.3 / 7.2 make them usable)
   charted    known to the player from the start (Eastern Gulf lanes are not)
   via        region the passage runs through; find = how it is discovered;
-             catch = its drawback (text for now, mechanics in Phase 4)
+             catch = its drawback (text; mechanics in Phase 4)
+  fuel       drive fuel multiplier for this route (optional; galaxy/routes.gd
+             has a default per class)
+  unstable   [open hours, closed hours] of play time: the route opens and
+             closes on that cycle (optional)
 
 ATLAS["regions"]: label position and rotation (degrees) for the map, and a
 few soft blobs [x, y, r] for the region tint.
@@ -156,12 +160,23 @@ _P = [
     ("aurora", "crossroads", "passage", "veil", "Buy from an information broker", "Patrol-free, so piracy is high"),
 ]
 
+# route mechanics that differ from their class default (galaxy task 4.1)
+_FX = {
+    "outlaw_port-farwatch": dict(fuel=2.0),
+    "glacier-haven": dict(fuel=1.5),
+    "foundry-haven": dict(fuel=1.75),
+    "farwatch-vharr_gate": dict(fuel=2.0),
+    "anvil-abandoned_works": dict(unstable=[3, 2]),
+}
+
 def _routes():
     out = []
     for a, b, cls in _R:
         out.append(dict(id=f"{a}-{b}", a=a, b=b, cls=cls, hidden=False, charted=(a, b) not in _GULF))
     for a, b, cls, via, find, catch in _P:
         out.append(dict(id=f"{a}-{b}", a=a, b=b, cls=cls, hidden=True, charted=False, via=via, find=find, catch=catch))
+    for r in out:
+        r.update(_FX.get(r["id"], {}))
     return out
 
 REGIONS = [
@@ -208,5 +223,6 @@ def validate_atlas(systems_table):
         ids.add(r["id"])
         pairs.add(p)
         assert r.get("via", "") == "" or r["via"] in {g["key"] for g in REGIONS}, r["id"]
+    assert set(_FX) <= ids, ("route mechanics for an unknown route", set(_FX) - ids)
     est = [r for r in ATLAS["routes"] if not r["hidden"]]
     assert len(est) == 41 and len(ATLAS["routes"]) - len(est) == 10, (len(est), len(ATLAS["routes"]))

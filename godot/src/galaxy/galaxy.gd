@@ -131,21 +131,26 @@ func system_of(pi: int) -> int:
 
 # ----------------------------------------------------------------- jumps
 
-## There are no jump permits: any system can be jumped to as long as a lane
-## route to it runs through systems on your map. The drive fuel each lane
-## burns (universe.gd) is what limits how far one jump goes.
+## There are no jump permits: any system can be jumped to as long as a route
+## to it runs through systems on your map, along routes you know that are
+## open (routes.gd: blockades, unstable routes). The drive fuel and tolls
+## each route costs (universe.gd) are what limit how far one jump goes.
 func jump_lock(si: int) -> String:
 	var here := system_of(int(g.S.current))
 	if si == here:
 		return "You are here"
 	if route(here, si, false).is_empty():
-		return "No known lane route: chart closer systems first"
+		var r: Dictionary = g.routes.between(here, si)
+		if not r.is_empty() and g.routes.lock(r) != "" and g.routes.known(r):
+			return g.routes.lock(r)
+		return "No known open route: chart closer systems first"
 	return ""
 
 # ---------------------------------------------------------------- routes
 
-## Shortest lane route a -> b (inclusive). only_open: every system on the way
-## must be open (a real jump route); otherwise any charted system will do.
+## Shortest route a -> b (inclusive) along routes you know that are open
+## (routes.gd). only_open: every system on the way must be open (a real jump
+## route); otherwise any charted system will do.
 func route(a: int, b: int, only_open := true) -> Array:
 	if a == b:
 		return [a]
@@ -155,8 +160,7 @@ func route(a: int, b: int, only_open := true) -> Array:
 	while head < q.size():
 		var u: int = q[head]
 		head += 1
-		for v in sys(u).lanes:
-			v = int(v)
+		for v in g.routes.neighbours(u):
 			if prev.has(v):
 				continue
 			if only_open and not g.progress.system_open(v):
