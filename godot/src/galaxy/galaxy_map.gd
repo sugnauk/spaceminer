@@ -963,8 +963,6 @@ func route_list() -> Array:
 ## A hidden passage stays invisible until the player knows it: discovered
 ## (the galaxy state's "passages") or plotted by your jump drive (routes.gd).
 func passage_known(r: Dictionary) -> bool:
-	if gal().get("passages", {}).has(str(r.get("id", ""))):
-		return true
 	var rec: Dictionary = g.routes.of(str(r.get("id", ""))) if g.get("routes") != null else {}
 	return not rec.is_empty() and g.intel.route_known(rec)
 

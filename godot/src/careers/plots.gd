@@ -222,7 +222,7 @@ func _mined(wi: int, k: int, n: int):
 		if int(j.got) >= int(j.n):
 			g.earn(float(j.pay))
 			s.jobs.erase(j)
-			g.bus.emit_event("contract", {"id": "plot:%d" % int(j.id), "kind": "plot", "state": "done"})
+			g.bus.emit_event("contract", {"id": "plot:%d" % int(j.id), "kind": "plot", "state": "done", "wi": wi})
 			g.notify("Mining contract complete: +%s CR" % g.fmt(float(j.pay)), Color("#8fe07a"))
 	# cindrite veins
 	if cindrite(wi, k):

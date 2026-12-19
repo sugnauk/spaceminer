@@ -10832,6 +10832,22 @@
     "via": "veil",
     "find": "Buy the chart at Gallows Rock, or ping it from Ember's edge",
     "catch": "Sensor blackout, pirate ambush chance",
+    "how": [
+     {
+      "by": "buy",
+      "at": "outlaw_port",
+      "price": 2500
+     },
+     {
+      "by": "scan",
+      "at": [
+       "ember"
+      ]
+     },
+     {
+      "by": "sweep"
+     }
+    ],
     "ambush": 0.35,
     "ping": true
    },
@@ -10845,6 +10861,16 @@
     "via": "south_bank",
     "find": "Salvage a Clan survey log in the Bank",
     "catch": "Slow, hull wear for L hulls",
+    "how": [
+     {
+      "by": "salvage",
+      "at": [
+       "foundry",
+       "haven"
+      ],
+      "n": 2
+     }
+    ],
     "fuel": 1.75,
     "wear": 0.15,
     "slow": 1.5
@@ -10859,6 +10885,16 @@
     "via": "crucible",
     "find": "Mining survey contract",
     "catch": "Small and medium hulls only",
+    "how": [
+     {
+      "by": "contract",
+      "kind": "plot",
+      "at": [
+       "ironwake",
+       "aurora"
+      ]
+     }
+    ],
     "max_cls": "M"
    },
    {
@@ -10871,6 +10907,13 @@
     "via": "gulf",
     "find": "Smuggler contact (reputation)",
     "catch": "Long jump: extra drive fuel, no rescue",
+    "how": [
+     {
+      "by": "trust",
+      "contact": "crowe",
+      "min": 3
+     }
+    ],
     "fuel": 2.0
    },
    {
@@ -10883,6 +10926,24 @@
     "via": "maelstrom",
     "find": "Vharr standing or relic beacon",
     "catch": "Gravity shear, needs a stabiliser",
+    "how": [
+     {
+      "by": "standing",
+      "faction": "vharr",
+      "rank": 3
+     },
+     {
+      "by": "signal",
+      "kinds": [
+       "relic",
+       "anomaly"
+      ],
+      "at": [
+       "broodfall",
+       "eidolon"
+      ]
+     }
+    ],
     "stabiliser": true
    },
    {
@@ -10895,6 +10956,18 @@
     "via": "veil",
     "find": "Explorer ping",
     "catch": "Drive fuel x1.5",
+    "how": [
+     {
+      "by": "scan",
+      "at": [
+       "glacier",
+       "haven"
+      ]
+     },
+     {
+      "by": "sweep"
+     }
+    ],
     "fuel": 1.5,
     "ping": true
    },
@@ -10908,6 +10981,15 @@
     "via": "north_bank",
     "find": "Graveyard salvage data",
     "catch": "Unstable: open some hours, closed others",
+    "how": [
+     {
+      "by": "salvage",
+      "at": [
+       "abandoned_works"
+      ],
+      "n": 2
+     }
+    ],
     "unstable": [
      3,
      2
@@ -10922,7 +11004,14 @@
     "charted": false,
     "via": "",
     "find": "Concord military rank",
-    "catch": "Restricted: crossing without clearance is trespass"
+    "catch": "Restricted: crossing without clearance is trespass",
+    "how": [
+     {
+      "by": "standing",
+      "faction": "concord",
+      "rank": 4
+     }
+    ]
    },
    {
     "id": "farwatch-vharr_gate",
@@ -10934,6 +11023,12 @@
     "via": "gulf",
     "find": "Long-range jump drive only",
     "catch": "Range-limited, Vharr customs on arrival",
+    "how": [
+     {
+      "by": "drive",
+      "tier": 2
+     }
+    ],
     "fuel": 2.0,
     "drive": 2
    },
@@ -10947,6 +11042,13 @@
     "via": "veil",
     "find": "Buy from an information broker",
     "catch": "Patrol-free, so piracy is high",
+    "how": [
+     {
+      "by": "buy",
+      "at": "crossroads",
+      "price": 3000
+     }
+    ],
     "ambush": 0.35
    }
   ],

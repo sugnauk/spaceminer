@@ -90,6 +90,7 @@ var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (ca
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
 var intel                   # galaxy 7.1: everything the player knows, permanent or timed (src/careers/intel.gd)
+var finds                   # galaxy 7.2: hidden routes and places found by play (src/galaxy/finds.gd)
 var orgs                    # galaxy 6.6: standing with organisations below faction level (src/factions/orgs.gd)
 var contraband
 var merchant
@@ -322,6 +323,9 @@ func _ready():
 	orgs = preload("res://src/factions/orgs.gd").new(self)
 	stores.register(orgs)
 	orgs.connect_bus()
+	finds = preload("res://src/galaxy/finds.gd").new(self)
+	stores.register(finds)
+	finds.connect_bus()
 	contraband = Contraband.new(self)
 	stores.register(contraband)
 	contraband.connect_bus()
@@ -1382,6 +1386,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	plots.step(dt)
 	salvage.step(dt, trigger, fuel.at_station())
 	explore.step(dt, fuel.at_station())
+	finds.step(dt)
 	merc.step(dt)
 	outlaws.step(dt)
 	gevents.step(dt)

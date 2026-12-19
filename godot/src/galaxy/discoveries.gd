@@ -6,6 +6,9 @@ extends RefCounted
 ## rifts. Region kinds never appear outside their region.
 ## Positions come from the planet's seed (nothing to save); only the ids of
 ## the ones already found are stored, in w["pois_found"].
+## Task 7.2: region kinds are hidden places. They stay off the minimap and
+## the world view (shown()) until a scanner ping or a close pass finds them
+## (galaxy/finds.gd, an intel "place" record).
 
 var g
 var cache := {}   # wi -> Array of poi dicts
@@ -94,6 +97,13 @@ func open(wi: int) -> Array:
 			res.append(p)
 	return res
 
+## Open points you can see: ordinary ones always, hidden places once found.
+func shown(wi: int) -> Array:
+	var F = g.get("finds")
+	if F == null:
+		return open(wi)
+	return open(wi).filter(func(p): return F.place_seen(wi, p))
+
 ## Credits a derelict is worth on this world.
 func salvage_value(wi: int) -> float:
 	return roundf(150.0 + 70.0 * g.db.rank(wi))
@@ -102,12 +112,20 @@ func salvage_value(wi: int) -> float:
 func step(wi: int, pos: Vector2):
 	if g.S.worlds[wi].get("stub", false):
 		return
+	var F = g.get("finds")
+	if F != null:
+		for p in open(wi):
+			if F.hidden_kind(str(p.kind)) and pos.distance_to(p.p) < F.SIGHT_R and not F.place_seen(wi, p):
+				F.reveal_places(wi, pos, F.SIGHT_R, "sighted")
+				break
 	for p in pois(wi):
 		if pos.distance_to(p.p) < PICK_R and not is_found(wi, int(p.id)):
 			claim(wi, p)
 
 func claim(wi: int, p: Dictionary):
 	found(wi).append(int(p.id))
+	if str(p.kind) in ["derelict", "warwreck"] and g.get("finds") != null:
+		g.finds.on_salvage(wi)
 	if g.get("goals") != null:
 		g.goals.on_discovery(float(g.db.rank(wi)), p.p if wi == int(g.S.current) and not g.smoke else null)
 	var w: Dictionary = g.S.worlds[wi]
@@ -189,7 +207,7 @@ func second_rarest(list: Array, not_t: int) -> int:
 ## World view: a pulsing beacon on each open point of interest in view.
 func draw(d, wi: int):
 	var ci = d.ci
-	for p in open(wi):
+	for p in shown(wi):
 		if not d.visible(p.p, 60):
 			continue
 		var col := Color(KINDS[p.kind].col)

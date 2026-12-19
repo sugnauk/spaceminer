@@ -13,6 +13,10 @@ extends RefCounted
 ## Every job comes from the Contracts app (g.contracts_app.entries()), so the
 ## board and the app always agree. key "legal" shows everything but Back
 ## Room work; "illegal" shows only Back Room work.
+##
+## Task 7.2: where a station sells hidden route charts (galaxy/finds.gd,
+## Gallows Rock's Back Room and the Crossroads board), a CHARTS tab lists
+## them by the region they run through, never by their ends.
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
@@ -46,7 +50,32 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var t: Array = [["board", "BOARD"], ["active", "ACTIVE"]]
 		if key == "legal":
 			t.append(["record", "RECORD"])
+		if not charts().is_empty() or tab == "charts":
+			t.append(["charts", "CHARTS"])
 		return t
+
+	func charts() -> Array:
+		return g.finds.charts_here() if g.get("finds") != null else []
+
+	## Hidden route charts for sale here (7.2).
+	func build_charts():
+		var list := charts()
+		if list.is_empty():
+			box.add_child(para("No charts for sale here now. Anything this broker had, you already know.", Style.DIM))
+			return
+		box.add_child(section("PASSAGE CHARTS"))
+		box.add_child(para("A chart puts a hidden route on your map and the route planner. What it costs you on the way through, you find out when you fly it.", Style.DIM))
+		for c in list:
+			var id := str(c.id)
+			var price := float(c.price)
+			var poor := float(g.S.credits) < price
+			action("%s: %s CR" % [g.finds.chart_title(c), g.fmt(price)], func():
+				var why: String = g.finds.buy(id)
+				if why != "":
+					g.notify(why, Style.BAD)
+				else:
+					g.audio.play("collect", Vector2.ZERO)
+				rebuild(), poor, "Not enough credits" if poor else "Buy the chart", not poor)
 
 	func kiosk_tab() -> String:
 		return tab
@@ -92,6 +121,9 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var gr = g.get("ground")
 		if key == "illegal" and gr != null and gr.hidden_lock() != "":
 			box.add_child(plate(Style.BAD, [Kiosk.caps(g, "CLOSED TO YOU", Style.BAD), para(str(gr.hidden_lock()) + ". The fixer's jobs show here once they deal with you.", Style.TEXT)]))
+			return
+		if tab == "charts":
+			build_charts()
 			return
 		if tab == "record":
 			g.contracts_app.build_record(box)

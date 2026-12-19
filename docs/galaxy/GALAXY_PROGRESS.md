@@ -61,7 +61,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 6.5 Smuggling career
 - [x] 6.6 Reputation with organisations
 - [x] 7.1 Intel store
-- [ ] 7.2 Hidden routes and places discovered
+- [x] 7.2 Hidden routes and places discovered
 - [ ] 7.3 Information trading
 - [ ] 7.4 Personal map tools
 
@@ -140,6 +140,20 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 7.2 notes: `galaxy/finds.gd` (`g.finds`, store S.finds {logs}). Each
+  hidden route's ways are atlas data (`how`, content_atlas.py `_HOW`,
+  validated: every hidden route has one, `sweep` pairs with `ping`, `drive`
+  with the drive catch). Hooks: `explore.ping` -> `on_ping` (scan, past the
+  belt), `explore.resolve` -> `on_signal`, `salvage._stripped` and
+  `discoveries.claim` (derelict, warwreck) -> `on_salvage` (survey logs per
+  system), bus `contract` done (plot contracts now carry `wi`), `step` checks
+  standing and contact trust. `buy` ways sell at that system's contract board
+  CHARTS tab, listed by region only. The corridor clears at Concord Trusted
+  (`CLEARANCE_RANK`, `routes.catch_lock`). Places: region-only POIs
+  (`discoveries.REGION_ONLY`) show (`discoveries.shown`) only once an intel
+  `place` record exists (key "wi:id"): a ping in range or a pass within
+  `SIGHT_R`. galaxy_map reads passages only through intel now. 7.3 can sell
+  charts and place records through brokers (records carry `value`).
 - 7.1 notes: `careers/intel.gd` (`g.intel`, store S.intel {recs, meta}).
   Records `{id, kind, key, si, src, t, ttl, conf, value, data}`; ttl 0 is
   permanent. Wrapped kinds read live from their stores: `chart`
