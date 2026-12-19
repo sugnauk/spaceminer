@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.121.0 (2026-12-19)
+
+- Everything you know about the galaxy now lives in one intel store: each chart, passage, price reading and scanner contact remembers where it came from and when, and timed intel fades and expires while discoveries stay for good.
+
 ## v0.120.0 (2026-12-19)
 
 - Reputation with organisations: nine groups below the factions keep their own score, including Concord Customs, the Free-port Charter Board, the Toll Line Wardens, the Prospectors' Union, the Wreckwrights' Guild, the Free Colonies Compact, the Gulf Settlers' Pact, the Lantern Syndicate and the Cinder Hand.
