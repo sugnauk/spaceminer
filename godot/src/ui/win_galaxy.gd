@@ -146,6 +146,9 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
 			ui.close()
 			g.galaxy.jump(si), jlock != "", jlock, 8))
+	if si != here and g.galaxy.drive_jump(si):
+		side.add_child(ui.wrap_lbl("Jump drive: straight there, no route (%d drive fuel, spools %d s)." % [
+			int(ceil(g.universe.DRIVE_JUMP * g.routes.drive_fuel(here, si))), int(g.routes.spool_time())], 8, ui.C_ACC, 280))
 	if not g.progress.system_open(si):
 		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 8, ui.C_DIM, 280))
 	if ui.galaxy_ctrl.zoom_target < 0.5:

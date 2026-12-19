@@ -300,9 +300,13 @@ var pump_t := 0.0
 
 ## Called every sim step (cheap: two distance checks).
 func step(dt: float):
+	_step_spool(dt)
 	pump_t += dt
 	if pump_t >= 1.0:
 		pump_t = 0.0
+		# a fitted jump drive sweeps the system you are in (routes.gd, 4.3)
+		for r in g.routes.drive_sweep(g.db.system_of(int(g.S.current))):
+			g.notify("Jump drive found a hidden passage: " + g.routes.route_name(r), Color("#c79bff"))
 		var mk := near_pump()
 		if mk > 0.0 and drive() < DRIVE_TANK - 0.5:
 			var spent := refuel_drive(mk)
@@ -331,6 +335,9 @@ func drive_cost(to_wi: int) -> float:
 	# passages more)
 	var path: Array = g.galaxy.route(here, there, false)
 	if path.size() < 2:
+		# no route: a direct jump drive jump (routes.gd, task 4.3)
+		if g.routes.drive_lock(here, there) == "":
+			return DRIVE_JUMP * g.routes.drive_fuel(here, there)
 		return DRIVE_JUMP
 	return DRIVE_JUMP * float(g.routes.path_cost(path).fuel)
 
@@ -377,30 +384,64 @@ func travel_lock(to_wi: int) -> String:
 
 ## Travel to a planet the way the player does: lightspeed inside the system,
 ## a jump through the tunnel to another system. Checks and burns drive fuel.
-func go(to_wi: int) -> bool:
+## A direct jump drive jump spools first (spool_left()), then goes.
+func go(to_wi: int, spooled := false) -> bool:
 	if travel_lock(to_wi) != "":
 		g.notify(travel_lock(to_wi), Color("#ff8a4a"))
 		return false
 	var same: bool = g.db.system_of(to_wi) == g.db.system_of(int(g.S.current))
+	var drive_j: bool = not same and g.galaxy.drive_jump(g.db.system_of(to_wi))
+	if drive_j and not spooled and g.routes.spool_time() > 0.0:
+		spool = {"wi": to_wi, "left": g.routes.spool_time(), "s": g.S}
+		g.notify("Jump drive spooling (%d s)" % int(ceil(g.routes.spool_time())), Color("#c79bff"))
+		return true
+	var legs: Array = [] if same or drive_j else g.routes.path_cost(g.galaxy.route(g.db.system_of(int(g.S.current)), g.db.system_of(to_wi), false)).legs
 	# an uncharted system next to one you know: jumping in charts it
 	if not g.progress.planet_open(to_wi) and g.get("explore") != null:
 		g.explore.chart(g.db.system_of(to_wi))
 	var tl := toll_cost(to_wi)
+	var fuel := drive_cost(to_wi)
 	var started: bool = g.scenes.jump(to_wi) if g.scenes != null else g.travel(to_wi)
 	if started:
 		if tl > 0.0:
 			g.S.credits = float(g.S.credits) - tl
 			g.notify("Highway toll paid: %s CR" % g.fmt(tl), Color("#9fe8ff"))
-		burn(to_wi)
+		burn(to_wi, fuel)
 		start_cooldown()
+		# passage catches: ambush, hull wear, slow recharge (routes.gd)
+		var said: String = g.routes.cross(legs, to_wi)
+		if said != "":
+			g.notify(said[0].to_upper() + said.substr(1), Color("#ffb066"))
 		if g.bus:
 			g.bus.emit_event("location_entered", {"wi": to_wi, "site": "", "how": "lightspeed" if same else "jump"})
 	return started
 
+## A jump drive jump winding up: {wi, left} or {} (runtime only).
+var spool := {}
+
+func spool_left() -> float:
+	return float(spool.get("left", 0.0))
+
+func cancel_spool():
+	spool = {}
+
+func _step_spool(dt: float):
+	if spool.is_empty():
+		return
+	if not is_same(spool.s, g.S):
+		spool = {}        # a new or loaded game
+		return
+	spool.left = float(spool.left) - dt
+	if float(spool.left) > 0.0:
+		return
+	var to := int(spool.wi)
+	spool = {}
+	go(to, true)
+
 ## Burn drive fuel for a trip that has just started.
-func burn(to_wi: int):
+func burn(to_wi: int, amount := -1.0):
 	var s := st()
-	s.drive = maxf(0.0, float(s.drive) - drive_cost(to_wi))
+	s.drive = maxf(0.0, float(s.drive) - (amount if amount >= 0.0 else drive_cost(to_wi)))
 	s.trips = int(s.trips) + 1
 
 ## Fill the drive tank at a station or fuel stop. Returns credits spent.
