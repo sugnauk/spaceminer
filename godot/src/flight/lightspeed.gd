@@ -1,6 +1,6 @@
 extends RefCounted
 ## v0.71: every lightspeed trip (these hops, planet to planet and system
-## jumps) shares one 2 minute recharge (universe.gd LIGHTSPEED_COOLDOWN).
+## jumps) shares one recharge (universe.gd LIGHTSPEED_COOLDOWN, 20 s since 4.6).
 ##
 ## Lightspeed hops (v0.68): the third travel tier inside a planet's space,
 ## after regular flight and cruise (ship.gd). Pick a far target (the key

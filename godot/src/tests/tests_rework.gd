@@ -190,7 +190,7 @@ func test_drive():
 	u.st().drive = 50.0
 	ok(u.go(other) and int(g.S.current) == other, "travelling by lightspeed arrives")
 	ok(is_equal_approx(u.drive(), 50.0 - c), "the trip burns drive fuel")
-	ok(u.cooldown() > 0.0 and u.travel_lock(0).begins_with("Lightspeed recharging"), "lightspeed recharges for two minutes after a trip")
+	ok(u.cooldown() > 0.0 and u.travel_lock(0).begins_with("Lightspeed recharging"), "lightspeed recharges after a trip")
 	g.S.play_time = float(g.S.play_time) + u.LIGHTSPEED_COOLDOWN + 1.0
 	ok(u.cooldown() == 0.0 and u.travel_lock(0) == "", "and is ready again after the recharge")
 

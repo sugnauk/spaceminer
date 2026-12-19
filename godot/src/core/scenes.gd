@@ -94,6 +94,10 @@ func register_mode(name: String, def: Dictionary):
 func busy() -> bool:
 	return not trans.is_empty()
 
+## True while the lightspeed tunnel plays (the ship can't be hit).
+func jumping() -> bool:
+	return not trans.is_empty() and str(trans.kind) == "jump"
+
 ## True while a mode scene (interior, surface...) replaces the space view.
 func in_mode() -> bool:
 	return mode != ""
@@ -124,6 +128,8 @@ func transition(kind: String, label: String, mid: Callable, ready := Callable(),
 		return false
 	var seq = sequences.get(kind, sequences.fade)
 	var dur := float(seq.get("duration")) if seq.get("duration") != null else 1.6
+	if float(opts.get("dur", 0.0)) > 0.0:
+		dur = float(opts.dur)
 	trans = {"kind": kind, "seq": seq, "label": label, "sub": sub, "mid": mid, "ready": ready, "t": 0.0, "dur": dur,
 		"done": false, "steer": Vector2.ZERO, "hold": 0.0, "opts": opts}
 	if g.smoke:
@@ -139,7 +145,9 @@ func _finish_now():
 	trans = {}
 
 ## Jump to a planet in another system: a live tunnel, travel behind the veil.
-func jump(pi: int) -> bool:
+## dur: how long the tunnel lasts (0 = the sequence's own 2.4 s); a trip to
+## another planet passes universe.trip_tunnel() (task 4.6).
+func jump(pi: int, dur := 0.0) -> bool:
 	if not g.progress.planet_open(pi) or pi == int(g.S.current) or busy():
 		return false
 	if g.smoke:
@@ -159,7 +167,7 @@ func jump(pi: int) -> bool:
 	if si == g.db.system_of(int(g.S.current)):
 		label = str(g.db.planets[pi].name).to_upper()
 		sub = str(g.db.systems[si].name)
-	return transition("jump", label, func(): g.travel(pi), ready, sub)
+	return transition("jump", label, func(): g.travel(pi), ready, sub, {"dur": dur} if dur > 0.0 else {})
 
 ## Enter a registered mode scene behind its sequence.
 func enter(name: String, opts := {}) -> bool:
@@ -304,12 +312,23 @@ class Veil extends Control:
 		var tr: Dictionary = hub.trans
 		if tr.is_empty():
 			return
-		var k: float = clampf(float(tr.t) / float(tr.dur), 0.0, 1.0)
-		tr.seq.draw(self, k, tr)
+		tr.seq.draw(self, Seq.shape(float(tr.t), float(tr.dur), float(tr.seq.duration)), tr)
 
 ## Shared helpers for sequences.
 class Seq extends RefCounted:
 	var duration := 1.6
+	## Draw progress 0..1 at time t of a sequence lasting dur. A sequence
+	## stretched past its own length (a long lightspeed tunnel) keeps its
+	## usual ramp in and out and holds the middle, with 0.5 at the midpoint.
+	static func shape(t: float, dur: float, own: float) -> float:
+		if dur <= own + 0.01:
+			return clampf(t / dur, 0.0, 1.0)
+		var ramp := own * 0.5
+		if t < ramp:
+			return 0.3 * t / ramp
+		if t > dur - ramp:
+			return 1.0 - 0.3 * (dur - t) / ramp
+		return 0.3 + 0.4 * (t - ramp) / (dur - 2.0 * ramp)
 	static func veil_alpha(k: float, width := 0.22) -> float:
 		return clampf(1.0 - absf(k - 0.5) / width, 0.0, 1.0)
 	static func title(ci: Control, tr: Dictionary, k: float, g):

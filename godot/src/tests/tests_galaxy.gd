@@ -18,13 +18,62 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
 		t.fresh()
 		s.call()
+
+# ------------------------------------------------------- travel times (4.6)
+
+## Task 4.6: a trip to another planet spools, then plays a tunnel by
+## distance; the recharge runs out during the trip, so nothing waits on it.
+## The short journeys of GALAXY_BALANCE.md section 1 are flown through the
+## sim (tests/travel_probe.gd; `--travel` also flies the long ones).
+func test_travel_times():
+	var u = g.universe
+	var here := int(g.S.current)
+	var si: int = g.db.system_of(here)
+	var to := here + 1
+	ok(g.db.system_of(to) == si, "the start planet has a neighbour in its system")
+	u.trip_spool = true
+	u.st().ls_ready = 0.0
+	ok(u.go(to) and int(g.S.current) == here and is_equal_approx(u.spool_left(), u.TRIP_SPOOL), "a trip to another planet spools first")
+	ok(u.hud_text().begins_with("LIGHTSPEED SPOOLING"), "and the HUD counts the spool down")
+	u._step_spool(u.TRIP_SPOOL + 0.1)
+	ok(int(g.S.current) == to and is_equal_approx(u.last_tunnel, u.TRIP_TUNNEL + u.TRIP_PER_ORBIT), "then it goes, with a tunnel by distance (%.0f s)" % u.last_tunnel)
+	ok(u.trip_tunnel(here + 3) > u.trip_tunnel(here + 2) and u.trip_tunnel(here + 9) <= u.TRIP_MAX, "farther orbits take longer, up to a cap")
+	ok(u.LIGHTSPEED_COOLDOWN <= u.TRIP_SPOOL + u.trip_tunnel(here + 1), "the recharge is shorter than a trip, so it is never dead time")
+	ok(g.routes.SLOW_RECHARGE > u.LIGHTSPEED_COOLDOWN, "a slow passage still costs a long recharge")
+	u.trip_spool = false
+	# the flights draw on module RNGs; put them back after, so later suites
+	# (test_autoplay in core) run on the same random sequence as before
+	var rngs := _module_rngs()
+	var saved: Array = rngs.map(func(r): return r.state)
+	var r: Dictionary = preload("res://src/tests/travel_probe.gd").new(g, t).measure(["moon", "planet", "outer", "gate"])
+	for i in range(rngs.size()):
+		rngs[i].state = saved[i]
+	var P = preload("res://src/tests/travel_probe.gd")
+	for k in r:
+		var tg: Array = P.TARGETS[k]
+		var sec := float(r[k].s)
+		ok(sec >= float(tg[1]) * 0.75 and sec <= float(tg[2]) * 1.25, "%s takes %.0f s (target %d-%d s, within 25%%)" % [tg[0], sec, int(tg[1]), int(tg[2])])
+	t.fresh()
+
+## Every RandomNumberGenerator a module keeps (g.<name>.<var>).
+func _module_rngs() -> Array:
+	var out: Array = []
+	for p in g.get_property_list():
+		var m = g.get(str(p.name))
+		if not (m is RefCounted) or m is RandomNumberGenerator:
+			continue
+		for q in m.get_property_list():
+			var v = m.get(str(q.name))
+			if v is RandomNumberGenerator and not out.has(v):
+				out.append(v)
+	return out
 
 # ------------------------------------------------------------- generation
 

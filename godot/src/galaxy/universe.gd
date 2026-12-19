@@ -25,10 +25,17 @@ const DRIVE_LIGHTSPEED := 6.0      # per trip to another planet in the system
 const DRIVE_JUMP := 22.0           # per lane crossed to another system
 const DRIVE_PRICE := 4.0           # credits per unit at a station
 const SITE_RANGE := 260.0          # how close counts as "at" a site
-## v0.71: Lightspeed is any near-instant trip (a hop inside a planet's
+## v0.71: Lightspeed is any trip by the drive (a hop inside a planet's
 ## space, to another planet, or a jump to another system), and every kind
-## shares one recharge.
-const LIGHTSPEED_COOLDOWN := 120.0
+## shares one recharge. Task 4.6 (travel time pass, docs/galaxy/GALAXY_BALANCE.md
+## section 1): a trip to another planet now takes its time on the way, a
+## spool in flight then a tunnel that grows with the orbits crossed, so the
+## recharge is short and mostly runs out during the trip itself.
+const LIGHTSPEED_COOLDOWN := 20.0
+const TRIP_SPOOL := 6.0            # a trip to another planet winds up in flight first
+const TRIP_TUNNEL := 14.0          # then the tunnel takes this...
+const TRIP_PER_ORBIT := 10.0       # ...plus this per orbit crossed
+const TRIP_MAX := 50.0
 
 ## Orbital site kinds. weight: per security level [core, frontier, outer].
 ## fac: who holds it ("bandits" = Rustbanner gangs, "vharr", "concord",
@@ -64,6 +71,7 @@ var site_cache := {}       # wi -> Array of site dictionaries (positions are see
 
 func _init(game):
 	g = game
+	trip_spool = not g.smoke
 
 # ------------------------------------------------------------------ store
 
@@ -420,8 +428,12 @@ func go(to_wi: int, spooled := false) -> bool:
 	var same: bool = g.db.system_of(to_wi) == g.db.system_of(int(g.S.current))
 	var drive_j: bool = not same and g.galaxy.drive_jump(g.db.system_of(to_wi))
 	if drive_j and not spooled and g.routes.spool_time() > 0.0:
-		spool = {"wi": to_wi, "left": g.routes.spool_time(), "s": g.S}
+		spool = {"wi": to_wi, "left": g.routes.spool_time(), "s": g.S, "what": "Jump drive"}
 		g.notify("Jump drive spooling (%d s)" % int(ceil(g.routes.spool_time())), Color("#c79bff"))
+		return true
+	if same and not spooled and trip_spool:
+		spool = {"wi": to_wi, "left": TRIP_SPOOL, "s": g.S, "what": "Lightspeed"}
+		g.notify("Lightspeed spooling for %s (%d s)" % [str(g.db.planets[to_wi].name), int(TRIP_SPOOL)], Color("#9fe8ff"))
 		return true
 	var legs: Array = [] if same or drive_j else g.routes.path_cost(g.galaxy.route(g.db.system_of(int(g.S.current)), g.db.system_of(to_wi), false)).legs
 	# an uncharted system next to one you know: jumping in charts it
@@ -429,7 +441,8 @@ func go(to_wi: int, spooled := false) -> bool:
 		g.explore.chart(g.db.system_of(to_wi))
 	var tl := toll_cost(to_wi)
 	var fuel := drive_cost(to_wi)
-	var started: bool = g.scenes.jump(to_wi) if g.scenes != null else g.travel(to_wi)
+	last_tunnel = trip_tunnel(to_wi) if same else 0.0
+	var started: bool = g.scenes.jump(to_wi, last_tunnel) if g.scenes != null else g.travel(to_wi)
 	if started:
 		if tl > 0.0:
 			g.S.credits = float(g.S.credits) - tl
@@ -444,8 +457,25 @@ func go(to_wi: int, spooled := false) -> bool:
 			g.bus.emit_event("location_entered", {"wi": to_wi, "site": "", "how": "lightspeed" if same else "jump"})
 	return started
 
-## A jump drive jump winding up: {wi, left} or {} (runtime only).
+## A drive winding up: {wi, left, what} or {} (runtime only). A jump drive
+## jump spools (routes.spool_time()), and so does a trip to another planet
+## (TRIP_SPOOL) unless trip_spool is off (smoke tests travel at once).
 var spool := {}
+var trip_spool: bool
+## Seconds the tunnel of the last trip to another planet lasts (0 for jumps).
+var last_tunnel := 0.0
+
+## How long the tunnel to another planet in this system lasts: longer the
+## more orbits it crosses (planets are listed inner to outer).
+func trip_tunnel(to_wi: int) -> float:
+	var orbits := absi(to_wi - int(g.S.current))
+	return minf(TRIP_MAX, TRIP_TUNNEL + TRIP_PER_ORBIT * float(maxi(1, orbits)))
+
+## HUD line while the drive spools ("" otherwise).
+func hud_text() -> String:
+	if spool.is_empty() or not is_same(spool.s, g.S):
+		return ""
+	return "%s SPOOLING %d s" % [str(spool.get("what", "Drive")).to_upper(), int(ceil(float(spool.left)))]
 
 func spool_left() -> float:
 	return float(spool.get("left", 0.0))
@@ -458,6 +488,11 @@ func _step_spool(dt: float):
 		return
 	if not is_same(spool.s, g.S):
 		spool = {}        # a new or loaded game
+		return
+	# docking, landing or losing the ship winds the drive down
+	if (g.get("exchange") != null and g.exchange.inside()) or (g.get("landing") != null and (g.landing.landed() or g.landing.busy())) or g.combat.flag_down():
+		spool = {}
+		g.notify("Lightspeed cancelled: drive spun down", Color("#ff8a4a"))
 		return
 	spool.left = float(spool.left) - dt
 	if float(spool.left) > 0.0:

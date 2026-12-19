@@ -192,6 +192,8 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false) -> bool:
 		return false
 	if g.get("lightspeed") != null and g.lightspeed.jumping():
 		return false               # nothing touches a ship mid-hop
+	if g.get("scenes") != null and g.scenes.jumping():
+		return false               # or in the lightspeed tunnel
 	if not crash:
 		amt *= evade()
 	var s := st()

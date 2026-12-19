@@ -43,7 +43,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 4.3 Jump drive and natural passages
 - [x] 4.4 Route planner
 - [x] 4.5 Fuel economy
-- [ ] 4.6 Travel time pass
+- [~] 4.6 Travel time pass (PR pending; end-to-end target waits on Angus)
 - [ ] 5.1 Identity data model
 - [ ] 5.2 Concord batch
 - [ ] 5.3 Rustbanner batch
@@ -141,6 +141,14 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
+  `--tp-verbose`) flies the balance doc's journeys through the sim and prints
+  them against their targets; `measure()` feeds `test_travel_times`. A trip
+  to another planet spools in flight (`universe.spool`, `TRIP_SPOOL`, off in
+  smoke tests via `universe.trip_spool`), then `scenes.jump(pi, dur)` plays
+  a tunnel of `universe.trip_tunnel()` seconds; `Seq.shape()` keeps a long
+  tunnel's ramp in and out at the usual length. Nothing hits the ship while
+  the tunnel plays (`scenes.jumping()`, `pilot.take_hit`).
 - 2.3 to 2.5 notes: map input lives in `galaxy_map.gd` (section
   "controls"); rebindable map actions are the "Galaxy map" category in
   `controls.gd` (context `map`). The plotted route is `galaxy.gd plan()`

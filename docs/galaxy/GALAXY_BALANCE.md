@@ -8,17 +8,33 @@ module, never scattered through gameplay code.
 
 ## 1. Travel time targets (from the brief)
 
-| Journey | Target | How it is made |
-|---|---|---|
-| Station to nearby moon | 15-30 s | Cruise or a short lightspeed hop |
-| Planet to neighbouring planet | 30-60 s | Lightspeed trip in system |
-| Inner to outer system | 1-3 min | Two trips, or cruise past hazards |
-| Gate traversal | 10-20 s | Approach, customs, spool, tunnel |
-| Neighbouring capitals | 5-10 min | 2-3 jumps with a gate stop each |
-| Opposite ends of settled space | 20-30 min | 6-8 jumps, refuelling once |
+| Journey | Target | How it is made | Measured (4.6) |
+|---|---|---|---|
+| Station to nearby moon | 15-30 s | Cruise or a short lightspeed hop | 23 s (cruise, Terra to Selka) |
+| Planet to neighbouring planet | 30-60 s | Lightspeed trip in system | 33 s (was 5 s, then a 2 min wait) |
+| Inner to outer system | 1-3 min | Two trips, or cruise past hazards | 1:52 (was 2:11, 2 min of it waiting) |
+| Gate traversal | 10-20 s | Approach, customs, spool, tunnel | 12-18 s (queue length varies) |
+| Neighbouring capitals | 5-10 min | 2-3 jumps with a gate stop each | 5:34 (Kepler Reach to Cinder, 3 jumps) |
+| Opposite ends of settled space | 20-30 min | 6-8 jumps, refuelling once | 10:08 (Cinder to The Narrows, 5 jumps, 1 refuel): open, see below |
 
-Today every lightspeed trip shares one 2-minute recharge. Phase 4.6
-measures whether that recharge or the gate stops dominate, and tunes them.
+Measured by `godot --headless --path godot -- --smoke --travel` (tests/travel_probe.gd),
+which flies each journey through the real sim. The galaxy suite's
+`test_travel_times` checks the four short ones stay within 25%.
+
+Phase 4.6 found the 2-minute recharge was the dead time: a trip to another
+planet took 5 s and then blocked the next one for 2 minutes. Now a trip
+spools for `universe.TRIP_SPOOL` (6 s) in flight, then the tunnel lasts
+`TRIP_TUNNEL + TRIP_PER_ORBIT x orbits crossed` (14 + 10 s per orbit, at most
+50 s), and the shared recharge (`LIGHTSPEED_COOLDOWN`) is 20 s, so it runs
+out during the trip. Gate times (`gates.QUEUE_STEP`, `SCAN_TIME`, `SPOOL`)
+were already on target and are unchanged. A slow passage's catch keeps the
+old 2 minutes (`routes.SLOW_RECHARGE`).
+
+Open: the fixed atlas's longest settled route is 5 jumps, not the brief's
+6-8, so end to end is about 10 minutes at roughly 2 minutes a jump. Meeting
+20-30 minutes would need every jump to take about 3.5 minutes, which would
+also put neighbouring capitals at the top of their range. Angus decides
+which target gives.
 
 ## 2. Security label from local numbers (Phase 6)
 
