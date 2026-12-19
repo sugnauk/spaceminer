@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -2820,14 +2820,116 @@ func test_inventories():
 	ok(sold_n == mini(have, room0), "a buyer takes no more than its store holds (%d of %d)" % [sold_n, have])
 	ok(is_equal_approx(mk.total("bulkore") + int(m.st().hold.get("bulkore", 0)), tot1), "selling conserves units too")
 	ok(mk.factor(ci, "bulkore") >= mk.FLOOR and m.sell_price(ci, "bulkore") > 0.0, "the price never drops under the floor (%.2f)" % mk.factor(ci, "bulkore"))
-	# both drift back to target
-	for i in range(int(mk.RECOVER) + 5):
+	# 8.2: the mine refills its shelf, the buyer works through the surplus
+	for i in range(int(mk.RECOVER) * 2):
 		mk.step(1.0)
-	ok(is_equal_approx(mk.stock(iw, "bulkore"), mk.target(iw, "bulkore")) and is_equal_approx(mk.stock(ci, "bulkore"), mk.target(ci, "bulkore")), "stock drifts back to its target over time")
-	ok(is_equal_approx(m.buy_price(iw, "bulkore"), roundf(base_p * 10.0) / 10.0), "and the price with it")
+	ok(mk.stock(iw, "bulkore") > mk.target(iw, "bulkore") * 0.97 and mk.stock(ci, "bulkore") < mk.target(ci, "bulkore") * 1.3, "stock returns to its target over time (%d, %d)" % [mk.stock(iw, "bulkore"), mk.stock(ci, "bulkore")])
+	ok(absf(m.buy_price(iw, "bulkore") - base_p) < base_p * 0.03, "and the price with it")
 	# saves keep stock
 	var mk_save: Dictionary = g.S.inventory.duplicate(true)
 	ok(mk_save.stock.has(str(iw)), "stock is saved in the inventory store")
 	g.ship.st.cap = 40
 	m.st().hold = {}
 	g.S.current = 0
+
+# --------------------------------------------- production and consumption (8.2)
+
+func _mk_run(secs: float, dt := 60.0):
+	var t := 0.0
+	while t < secs:
+		g.S.play_time = float(g.S.play_time) + dt
+		g.market.sim(dt)
+		t += dt
+
+## Task 8.2: makers make from real inputs, buyers use goods up, supply
+## flows over open routes; cutting supply starves the next link, which
+## recovers when it opens; a 50-hour soak stays inside the balance doc.
+func test_production():
+	var mk = g.market
+	var db = g.db
+	var iw: int = db.system_by_key("ironwake")
+	var ci: int = db.system_by_key("cinder")
+	var em: int = db.system_by_key("ember")
+	var hv: int = db.system_by_key("haven")
+	var ab: int = db.system_by_key("abandoned_works")
+	ok(mk.recipe(iw, "bulkore").is_empty() and mk.recipe(ci, "alloys") == ["bulkore"], "raw ore is mined from nothing; Cinder makes alloys from bulk ore")
+	ok(mk.recipe(ci, "plating").has("alloys") and mk.recipe(ab, "alloys").is_empty(), "plating needs alloys; the salvage yard strips wrecks")
+	# every maker of a made good uses at least one input (except salvage)
+	var bare := []
+	for si in range(db.systems.size()):
+		if si == ab:
+			continue
+		for k in g.merchant.profile(si).produces:
+			if str(g.merchant.GOODS[k].cat) != "raw" and mk.recipe(si, k).is_empty():
+				bare.append("%s %s" % [db.systems[si].key, k])
+	ok(bare.is_empty(), "every made good is made from something (%s)" % [bare])
+	# making uses inputs: Cinder cut off, alloys shelf empty
+	var cut: Array = []
+	for r in g.routes.touching(ci):
+		cut.append(str(r.id))
+		g.routes.blockade(str(r.id), 1.0e6)
+	var d: Dictionary = mk.inv(ci)
+	d.alloys = 0.0
+	d.bulkore = mk.target(ci, "bulkore") * 2.0
+	var ore0: float = d.bulkore
+	var pl0: float = d.plating
+	mk.sim(60.0)
+	ok(d.alloys > 0.0 and d.bulkore < ore0, "making alloys uses up bulk ore")
+	ok(d.alloys + 2.0 * maxf(0.0, d.plating - pl0) <= ore0 - d.bulkore + 0.01, "never more made than its inputs allow")
+	# cut the supply line: Cinder's ore runs out, its alloy works stop
+	_mk_run(3 * 3600)
+	ok(not mk.short(ci, "alloys").is_empty() and mk.short(ci, "alloys")[0] == "bulkore", "cut off, Cinder's alloy works stop for want of ore")
+	ok(mk.stock_text(ci, "alloys").contains("no bulk ore"), "the trade terminal says so (%s)" % mk.stock_text(ci, "alloys"))
+	ok(mk.factor(ci, "bulkore") > 1.3, "and ore is dear there (%.2f)" % mk.factor(ci, "bulkore"))
+	for id in cut:
+		g.routes.lift(id)
+	_mk_run(3600)
+	ok(mk.short(ci, "alloys").is_empty() and mk.factor(ci, "bulkore") < 1.1, "open the routes and it recovers (%.2f)" % mk.factor(ci, "bulkore"))
+	ok(mk.source(ci, "bulkore") == iw or mk.factor(ci, "bulkore") <= 1.0, "ore comes from Ironwake next door")
+	# Ironwake's mines down for 2 h: ore dearer at Cinder within 30 min
+	var f0: float = mk.factor(ci, "bulkore")
+	mk.disrupt(iw, 7200.0)
+	ok(mk.is_down(iw) and mk.stock_text(iw, "bulkore").contains("works down"), "a disrupted system's works stop")
+	_mk_run(1800)
+	ok(mk.factor(ci, "bulkore") > f0 + 0.15, "with Ironwake down, ore at Cinder rises within 30 min (%.2f to %.2f)" % [f0, mk.factor(ci, "bulkore")])
+	ok(mk.source(ci, "bulkore") != iw, "and comes from further off")
+	_mk_run(5400 + 3600)
+	ok(not mk.is_down(iw) and mk.factor(ci, "bulkore") < f0 + 0.05, "back within an hour of the mines reopening (%.2f)" % mk.factor(ci, "bulkore"))
+	# every ore mine down: the chain starves link by link
+	for s2 in [iw, em, hv]:
+		mk.disrupt(s2, 1.0e6)
+	var a0: float = mk.factor(ci, "alloys")
+	_mk_run(2 * 3600)
+	ok(mk.factor(ci, "bulkore") > 1.5 and mk.factor(ci, "alloys") > a0 + 0.3, "no ore anywhere: ore and then alloys run short (%.2f, %.2f)" % [mk.factor(ci, "bulkore"), mk.factor(ci, "alloys")])
+	ok(g.S.inventory.down.has(str(iw)), "disruptions are saved")
+	for s2 in [iw, em, hv]:
+		mk.restore(s2)
+	_mk_run(3 * 3600)
+	ok(mk.factor(ci, "bulkore") < 1.1 and mk.factor(ci, "alloys") < 1.1, "and the chain recovers (%.2f, %.2f)" % [mk.factor(ci, "bulkore"), mk.factor(ci, "alloys")])
+	# soak: 50 accelerated hours (balance doc section 6)
+	var neg := false
+	var streak := {}
+	var worst := 0.0
+	var dt := 600.0
+	for i in range(int(50.0 * 3600.0 / dt)):
+		_mk_run(dt, 120.0)
+		for si in range(db.systems.size()):
+			for k in mk.inv(si):
+				var st_k: float = mk.inv(si)[k]
+				neg = neg or st_k < 0.0
+				var f: float = mk.factor(si, k)
+				var key := "%d:%s" % [si, k]
+				if f <= mk.FLOOR + 0.001 or f >= mk.CEIL - 0.001:
+					streak[key] = float(streak.get(key, 0.0)) + dt
+					worst = maxf(worst, streak[key])
+				else:
+					streak[key] = 0.0
+	var fs: Array = []
+	for si in range(db.systems.size()):
+		for k in mk.inv(si):
+			fs.append(mk.factor(si, k))
+	fs.sort()
+	var med: float = fs[fs.size() / 2]
+	ok(not neg, "soak: no stock ever goes negative")
+	ok(med >= 0.8 and med <= 1.25, "soak: median price within 0.8-1.25x (%.2f)" % med)
+	ok(worst <= 5.0 * 3600.0, "soak: nothing stuck at the floor or ceiling for over 5 h (%.1f h)" % (worst / 3600.0))

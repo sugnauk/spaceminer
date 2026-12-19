@@ -12243,7 +12243,8 @@
   "settled": {
    "sells": [],
    "buys": [
-    "volatiles"
+    "volatiles",
+    "alloys"
    ]
   },
   "mining": {
@@ -12279,7 +12280,8 @@
   "capital": {
    "sells": [],
    "buys": [
-    "biomass"
+    "biomass",
+    "coolant"
    ]
   },
   "trade": {
@@ -12287,7 +12289,8 @@
     "alloys"
    ],
    "buys": [
-    "bulkore"
+    "bulkore",
+    "biomass"
    ]
   },
   "finance": {
@@ -12299,7 +12302,8 @@
   "military": {
    "sells": [],
    "buys": [
-    "alloys"
+    "alloys",
+    "water"
    ]
   },
   "industry": {
@@ -12371,5 +12375,40 @@
     "volatiles"
    ]
   }
- }
+ },
+ "MAKES": {
+  "food": [
+   "biomass",
+   "water"
+  ],
+  "coolant": [
+   "volatiles",
+   "water"
+  ],
+  "alloys": [
+   "bulkore"
+  ],
+  "plating": [
+   "alloys",
+   "bulkore"
+  ],
+  "parts": [
+   "alloys",
+   "plating"
+  ],
+  "meds": [
+   "biomass",
+   "volatiles"
+  ],
+  "textiles": [
+   "biomass"
+  ],
+  "cores": [
+   "parts",
+   "coolant"
+  ]
+ },
+ "LOCAL_WORKS": [
+  "salvage"
+ ]
 }
