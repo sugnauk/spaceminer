@@ -181,7 +181,7 @@ func path(a: int, b: int, m := "fastest", avoid_f := "") -> Array:
 			v = int(v)
 			if done.has(v) or v < 0 or v >= n:
 				continue
-			if v != b and g.galaxy.known(v) < 1:
+			if v != b and g.intel.level(v) < 1:
 				continue
 			if avoid_f != "" and v != b and _faction(v) == avoid_f:
 				continue
@@ -329,7 +329,7 @@ func current(m := "") -> Dictionary:
 		m = mode()
 	var here: int = g.db.system_of(int(g.S.current))
 	var gs: Dictionary = g.galaxy.state()
-	var sig := str([here, gs.get("plan", []), avoid(), gs.known.hash(), gs.get("passages", {}).hash(),
+	var sig := str([here, gs.get("plan", []), avoid(), g.intel.sig(),
 		gs.get("route_block", {}).hash(), gs.contested.hash(), int(float(g.S.get("play_time", 0.0)) / 30.0),
 		roundi(g.universe.drive()), int(g.S.get("hull_id", 0)), g.routes.drive_tier(), g.routes.has_stabiliser()])
 	if sig != _cache_sig or not is_same(_cache_s, g.S):

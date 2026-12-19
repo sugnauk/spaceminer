@@ -27,6 +27,8 @@ signal lightspeed(info: Dictionary)
 signal contract(info: Dictionary)
 ## A hidden jump passage became known: {id} (galaxy/routes.gd).
 signal route_discovered(info: Dictionary)
+## A stored intel record was learned or refreshed: {id, kind, si, src} (careers/intel.gd).
+signal intel_learned(info: Dictionary)
 ## A jump gate fired: {route, from, to (systems), toll} (galaxy/gates.gd).
 signal gate_jump(info: Dictionary)
 ## A gate jump crossed into another territory: {from, to (territory keys), si}.

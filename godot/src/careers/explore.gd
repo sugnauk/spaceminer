@@ -94,7 +94,7 @@ func chart(si: int) -> bool:
 	if g.progress.system_open(si):
 		return false
 	g.progress.open_system(si)
-	g.galaxy.reveal(si, 2)
+	g.galaxy.reveal(si, 2, "charting")
 	st().charted[str(si)] = float(g.S.play_time)
 	st().data = float(st().data) + CHART_VALUE * (1.0 + 0.1 * float(g.galaxy.sys(si).get("rank", 0))) * g.pay.found_mult()
 	g.notify("Charted %s: exploration data logged" % str(g.galaxy.sys(si).name), Color("#7fd3ff"))

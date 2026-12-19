@@ -150,20 +150,14 @@ func toll(r: Dictionary) -> float:
 
 # ------------------------------------------------------------- knowledge
 
+## Whether you know a route: asks the intel store (careers/intel.gd),
+## which owns every rule about what the player knows.
 func known(r: Dictionary) -> bool:
-	if r.is_empty():
-		return false
-	if bool(r.get("hidden", false)):
-		if int(r.get("drive", 0)) > 0 and drive_tier() >= int(r.drive):
-			return true
-		return _gs().passages.has(str(r.id))
-	if bool(r.get("charted", true)):
-		return true
-	return g.galaxy.known(int(r.ia)) >= 2 or g.galaxy.known(int(r.ib)) >= 2
+	return g.intel.route_known(r)
 
 ## Learn a hidden passage (explorer ping, chart purchase, contract...).
 ## Returns true when it was new.
-func discover(id: String) -> bool:
+func discover(id: String, src := "found") -> bool:
 	var r := of(id)
 	if r.is_empty() or not bool(r.get("hidden", false)):
 		return false
@@ -171,6 +165,8 @@ func discover(id: String) -> bool:
 	if s.passages.has(id):
 		return false
 	s.passages[id] = true
+	if g.get("intel") != null:
+		g.intel.note("passage", id, src)
 	if g.bus:
 		g.bus.emit_event("route_discovered", {"id": id})
 	return true
@@ -392,9 +388,9 @@ func drive_sweep(si: int) -> Array:
 		return found
 	for j in in_drive_range(si):
 		if g.galaxy.known(j) < 1:
-			g.galaxy.reveal(j, 1)
+			g.galaxy.reveal(j, 1, "jump drive")
 	for r in touching(si):
-		if bool(r.get("ping", false)) and discover(str(r.id)):
+		if bool(r.get("ping", false)) and discover(str(r.id), "nav sweep"):
 			found.append(r)
-			g.galaxy.reveal(other_end(r, si), 1)
+			g.galaxy.reveal(other_end(r, si), 1, "jump drive")
 	return found
