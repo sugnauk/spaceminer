@@ -26,7 +26,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 1.3 Atlas builder (PR #237)
 - [x] 1.4 Remove generated-galaxy assumptions (PR #237)
 - [x] 1.5 Switch the game to the atlas (PR #237)
-- [x] 2.1 Atlas map drawing (PR #PRNUM)
+- [x] 2.1 Atlas map drawing (PR #238)
 - [ ] 2.2 Organic territory borders
 - [ ] 2.3 Map controls
 - [ ] 2.4 Overlays (political, geography, resources, discoveries first)
