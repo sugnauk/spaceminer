@@ -5300,7 +5300,7 @@
     "#3a2f6b",
     "#16485a"
    ],
-   "desc": "Home system. Gentle belts for a new corporation.",
+   "desc": "Where most careers start: the Ring Docks sign on new pilots, the lanes are friendly and the belts gentle.",
    "planets": [
     {
      "name": "Terra",
@@ -5467,7 +5467,7 @@
     "#5a2a14",
     "#2a1430"
    ],
-   "desc": "A furnace system. Mining runs hot; rich metals and radioactives.",
+   "desc": "Rough Concord border space settled by Clan miners: the Ember Cut still glows, and mining runs hot.",
    "planets": [
     {
      "name": "Cinder",
@@ -5567,7 +5567,7 @@
     "#1d4a6b",
     "#203060"
    ],
-   "desc": "Frozen worlds. Engines struggle; cryogenic gases are everywhere.",
+   "desc": "Ice worlds that fuel the Concord: the Shelf is cut into the cheapest drive fuel in charted space.",
    "planets": [
     {
      "name": "Rime",
@@ -5652,7 +5652,7 @@
     "#123c40",
     "#40205a"
    ],
-   "desc": "Magnetic storms and ringed giants with dense, high-volume belts.",
+   "desc": "Resorts and clinics on the edge of the Veil, over magnetic storms and dense ringed giants.",
    "planets": [
     {
      "name": "Halo",
@@ -7091,29 +7091,50 @@
    "key": "sys_kepler",
    "cat": "places",
    "title": "Kepler Reach",
-   "text": "Home. Gentle belts, a friendly Authority and the station where most corporations sign their charter. Terra's ring is where a thousand careers began with a borrowed tug.",
+   "text": "Where most careers start. The Kepler Ring Docks have signed on new pilots since the first colony ships, the lanes are friendly and the belts are gentle. Terra's ring is where a thousand careers began with a borrowed tug.",
    "hint": "Fly in Kepler Reach."
   },
   {
    "key": "sys_ember",
    "cat": "places",
    "title": "Ember Verge",
-   "text": "A furnace of a system where metals and radioactives run thick and hulls run hot. The Clans hold the best rings and charge for the privilege of being shot at.",
+   "text": "Concord space, settled by Clan miners who came through the back door from Anvil. Metals and radioactives run thick, hulls run hot, and the Ember Cut, a strip-mined moon, still glows from the first claims.",
    "hint": "Travel to Ember Verge."
   },
   {
    "key": "sys_glacier",
    "cat": "places",
    "title": "Glacier Drift",
-   "text": "Frozen worlds and cryogenic gas everywhere. Engines labour in the cold, and the Concord keep a quiet presence among the ice. The safest space in the cluster, and the coldest.",
+   "text": "Ice worlds that fuel the Concord. The Shelf is cut into drive fuel by the megaton, so the pumps here are the cheapest in charted space. Engines labour in the cold, and tankers leave for every lane.",
    "hint": "Travel to Glacier Drift."
   },
   {
    "key": "sys_aurora",
    "cat": "places",
    "title": "Aurora Expanse",
-   "text": "Magnetic storms dance over ringed giants with the densest belts anyone has charted. The Vharr want those belts too, and they got here first.",
+   "text": "Resorts and clinics on the edge of the Veil. The Lightfall hotels hang in the aurora over magnetic storms and ringed giants with the densest belts anyone has charted, and the rich come here to rest.",
    "hint": "Travel to Aurora Expanse."
+  },
+  {
+   "key": "sys_concord_prime",
+   "cat": "places",
+   "title": "Concord Prime",
+   "text": "Seat of the Concord. The Senate Spires light the capital day and night, its banks fund half the charted lanes and its flight schools turn out the patrol pilots who keep them. The heaviest patrols in charted space fly here.",
+   "hint": "Travel to Concord Prime."
+  },
+  {
+   "key": "sys_free_port",
+   "cat": "places",
+   "title": "Central Free Port",
+   "text": "The Concord's open market. Under the free-port charter every faction's traders meet on the Open Exchange, Clan and Concord alike, and nobody may claim the system. The one highway into Clan space starts here.",
+   "hint": "Travel to the Central Free Port."
+  },
+  {
+   "key": "sys_highbank",
+   "cat": "places",
+   "title": "Highbank",
+   "text": "Concord finance behind the Vault Ring, a bank built as a fortress, and the last staging post before the Narrows. Fleets refit here, and bonded cargo leaves under guard.",
+   "hint": "Travel to Highbank."
   },
   {
    "key": "sys_eidolon",
@@ -7852,6 +7873,34 @@
      },
      "music": "calm",
      "ambience": "busy"
+    },
+    "showcase": {
+     "city": [
+      "Meridian",
+      "Optimus",
+      "Terra's capital, where most careers start: the old colony port under the tower, a market canyon and Optimus's home showroom of mining hulls."
+     ],
+     "landmark": [
+      "vx_lm_habring",
+      2.2
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Ring Docks supply run",
+       "text": "The Kepler Ring Docks send machine parts out to the Ember Verge claims. Steady work the docks keep for new pilots.",
+       "goods": "parts",
+       "to": "ember",
+       "twist": "",
+       "pay": 1.25
+      },
+      {
+       "kind": "bounty",
+       "title": "Ring Docks bounty",
+       "text": "The docks post a bounty on a raider who preys on new pilots leaving Kepler. They pay extra to see it gone.",
+       "pay": 1.35
+      }
+     ]
     }
    },
    {
@@ -7901,6 +7950,34 @@
      },
      "music": "industrial",
      "ambience": "forge"
+    },
+    "showcase": {
+     "city": [
+      "Anvilgate",
+      "WarTech",
+      "A furnace city that Clan settlers built on Concord ground: foundries, arms halls and WarTech's warship showroom."
+     ],
+     "landmark": [
+      "vx_lm_forge",
+      2.2
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Ember Cut plating",
+       "text": "Fresh plating from the Ember Cut for the traders at the Central Free Port. The Clan settlers pay well for a reliable hauler.",
+       "goods": "plating",
+       "to": "free_port",
+       "twist": "",
+       "pay": 1.25
+      },
+      {
+       "kind": "escort",
+       "title": "Ore freighter out of the Cut",
+       "text": "A Clan settler freighter is leaving the Ember Cut heavy with ore, and raiders know its schedule. Ride with it.",
+       "pay": 1.35
+      }
+     ]
     }
    },
    {
@@ -7950,6 +8027,34 @@
      },
      "music": "calm",
      "ambience": "quiet"
+    },
+    "showcase": {
+     "city": [
+      "Hearthmoor",
+      "Corvane",
+      "The Concord's fuel city: tanker docks over the ice shelf, spotless streets and Corvane's luxury showroom."
+     ],
+     "landmark": [
+      "vx_lm_icetower",
+      2.2
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Shelf fuel run",
+       "text": "Coolant from the Shelf for the patrol fleets staging at Highbank. The fleet wants it before its next push into the Narrows.",
+       "goods": "coolant",
+       "to": "highbank",
+       "twist": "rush",
+       "pay": 1.25
+      },
+      {
+       "kind": "escort",
+       "title": "Tanker escort",
+       "text": "A fuel tanker is leaving the Shelf for the lanes. A full tanker is the richest prize in the Concord; keep raiders off it.",
+       "pay": 1.3
+      }
+     ]
     }
    },
    {
@@ -7999,6 +8104,34 @@
      },
      "music": "bright",
      "ambience": "quiet"
+    },
+    "showcase": {
+     "city": [
+      "Prism Reach",
+      "Helix",
+      "Glass resort towers on a crystal plain, lit by the Veil. Helix Dynamics shows off its fast yachts here."
+     ],
+     "landmark": [
+      "vx_lm_greenhouse",
+      2.2
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Lightfall clinic supplies",
+       "text": "The Lightfall clinics send their medicines to the Senate hospitals on Concord Prime. Handle them gently.",
+       "goods": "meds",
+       "to": "concord_prime",
+       "twist": "fragile",
+       "pay": 1.3
+      },
+      {
+       "kind": "escort",
+       "title": "Resort yacht escort",
+       "text": "A guest of the Lightfall Resorts wants an armed escort past the Veil's edge. Rich guests tip well.",
+       "pay": 1.4
+      }
+     ]
     }
    },
    {
@@ -8048,7 +8181,8 @@
      },
      "music": "sparse",
      "ambience": "void"
-    }
+    },
+    "showcase": {}
    },
    {
     "key": "concord_prime",
@@ -8097,6 +8231,58 @@
      },
      "music": "bright",
      "ambience": "busy"
+    },
+    "showcase": {
+     "planets": [
+      [
+       "Prime",
+       "temperate"
+      ],
+      [
+       "Tribune",
+       "ocean"
+      ],
+      [
+       "Lyceum",
+       "crystalline"
+      ],
+      [
+       "Magistrate",
+       "gas"
+      ]
+     ],
+     "city": [
+      "Concordia",
+      "Corvane",
+      "The Senate's city under the Senate Spires: government towers, banks and flight schools, and Corvane's flagship showroom."
+     ],
+     "landmark": [
+      "vx_lm_elevator",
+      2.5
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Senate dispatch",
+       "text": "Sealed Senate data cores for the bank at Highbank, on the clock. The Senate pays for speed, not questions.",
+       "goods": "cores",
+       "to": "highbank",
+       "twist": "rush",
+       "pay": 1.4
+      },
+      {
+       "kind": "bounty",
+       "title": "Senate most-wanted",
+       "text": "The Senate has put a price on a raider captain who hit a government courier. Bring the Concord justice.",
+       "pay": 1.5
+      },
+      {
+       "kind": "escort",
+       "title": "Senator's escort",
+       "text": "A senator's shuttle is touring the system. Fly close escort, and look impressive doing it.",
+       "pay": 1.3
+      }
+     ]
     },
     "planets": 4,
     "star": "#ffd0a0",
@@ -8155,6 +8341,58 @@
      "music": "bright",
      "ambience": "busy"
     },
+    "showcase": {
+     "planets": [
+      [
+       "Mercato",
+       "temperate"
+      ],
+      [
+       "Tradewind",
+       "ocean"
+      ],
+      [
+       "Caravel",
+       "gas"
+      ]
+     ],
+     "station": "Free Port Exchange",
+     "city": [
+      "Port Mercato",
+      "Umbra",
+      "The free port's city: every faction's traders under one charter, and Umbra Works selling quiet hulls with no questions asked."
+     ],
+     "landmark": [
+      "vx_lm_bazaar",
+      2.4
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Open Exchange consignment",
+       "text": "Textiles from the Open Exchange for the Clan war council at Clan Hold, down the one highway into Clan space.",
+       "goods": "textiles",
+       "to": "clan_hold",
+       "twist": "",
+       "pay": 1.35
+      },
+      {
+       "kind": "haul",
+       "title": "No-questions consignment",
+       "text": "A trader on the Open Exchange floor wants a sealed load moved to Crossroads. Nobody opens it, and nobody gets scanned.",
+       "goods": "meds",
+       "to": "crossroads",
+       "twist": "hidden",
+       "pay": 1.0
+      },
+      {
+       "kind": "escort",
+       "title": "Trader escort",
+       "text": "A trader from the Open Exchange is heading out with a full hold. The charter keeps the peace here, not out there.",
+       "pay": 1.25
+      }
+     ]
+    },
     "planets": 3,
     "star": "#ffb08a",
     "nebula": [
@@ -8211,6 +8449,57 @@
      },
      "music": "calm",
      "ambience": "busy"
+    },
+    "showcase": {
+     "planets": [
+      [
+       "Sovereign",
+       "temperate"
+      ],
+      [
+       "Coffer",
+       "desert"
+      ],
+      [
+       "Tally",
+       "gas"
+      ]
+     ],
+     "city": [
+      "Bankside",
+      "WarTech",
+      "The bank city below the Vault Ring: counting houses, fleet offices and WarTech's patrol-hull showroom for the Narrows run."
+     ],
+     "landmark": [
+      "vx_lm_bastion",
+      2.4
+     ],
+     "contracts": [
+      {
+       "kind": "haul",
+       "title": "Vault transfer",
+       "text": "Bonded data cores from the Vault Ring to the Senate on Concord Prime. Every scratch on the hull comes off the fee.",
+       "goods": "cores",
+       "to": "concord_prime",
+       "twist": "fragile",
+       "pay": 1.3
+      },
+      {
+       "kind": "haul",
+       "title": "Narrows staging run",
+       "text": "Reactor coolant for the toll stations in the Narrows. Raiders watch the highway; the bank pays for the risk.",
+       "goods": "coolant",
+       "to": "narrows",
+       "twist": "ambush",
+       "pay": 1.2
+      },
+      {
+       "kind": "bounty",
+       "title": "Bank robber at large",
+       "text": "A crew hit a Highbank bank courier and ran for the Narrows. The bank wants them caught.",
+       "pay": 1.5
+      }
+     ]
     },
     "planets": 3,
     "star": "#ffd0a0",
@@ -8269,6 +8558,7 @@
      "music": "industrial",
      "ambience": "forge"
     },
+    "showcase": {},
     "planets": 4,
     "star": "#fff4e8",
     "nebula": [
@@ -8326,6 +8616,7 @@
      "music": "industrial",
      "ambience": "forge"
     },
+    "showcase": {},
     "planets": 5,
     "star": "#c8f0ff",
     "nebula": [
@@ -8383,6 +8674,7 @@
      "music": "industrial",
      "ambience": "forge"
     },
+    "showcase": {},
     "planets": 5,
     "star": "#ff9a7a",
     "nebula": [
@@ -8440,6 +8732,7 @@
      "music": "industrial",
      "ambience": "storm"
     },
+    "showcase": {},
     "planets": 4,
     "star": "#ffd0a0",
     "nebula": [
@@ -8497,6 +8790,7 @@
      "music": "industrial",
      "ambience": "forge"
     },
+    "showcase": {},
     "planets": 5,
     "star": "#ffd0a0",
     "nebula": [
@@ -8554,6 +8848,7 @@
      "music": "alien",
      "ambience": "hive"
     },
+    "showcase": {},
     "planets": 4,
     "star": "#c8f0ff",
     "nebula": [
@@ -8611,6 +8906,7 @@
      "music": "alien",
      "ambience": "hive"
     },
+    "showcase": {},
     "planets": 4,
     "star": "#ff9a7a",
     "nebula": [
@@ -8668,6 +8964,7 @@
      "music": "alien",
      "ambience": "hive"
     },
+    "showcase": {},
     "planets": 3,
     "star": "#d8e8ff",
     "nebula": [
@@ -8725,6 +9022,7 @@
      "music": "alien",
      "ambience": "hive"
     },
+    "showcase": {},
     "planets": 3,
     "star": "#c8f0ff",
     "nebula": [
@@ -8782,6 +9080,7 @@
      "music": "tense",
      "ambience": "hive"
     },
+    "showcase": {},
     "planets": 2,
     "star": "#a8c8ff",
     "nebula": [
@@ -8839,6 +9138,7 @@
      "music": "calm",
      "ambience": "quiet"
     },
+    "showcase": {},
     "planets": 4,
     "star": "#ffe9a8",
     "nebula": [
@@ -8896,6 +9196,7 @@
      "music": "tense",
      "ambience": "busy"
     },
+    "showcase": {},
     "planets": 3,
     "star": "#ffe9a8",
     "nebula": [
@@ -8955,6 +9256,7 @@
      "music": "tense",
      "ambience": "busy"
     },
+    "showcase": {},
     "planets": 3,
     "star": "#ffd0a0",
     "nebula": [
@@ -9012,6 +9314,7 @@
      "music": "tense",
      "ambience": "quiet"
     },
+    "showcase": {},
     "planets": 2,
     "star": "#a8c8ff",
     "nebula": [
@@ -9069,6 +9372,7 @@
      "music": "sparse",
      "ambience": "void"
     },
+    "showcase": {},
     "planets": 4,
     "star": "#ffd0a0",
     "nebula": [
@@ -9126,6 +9430,7 @@
      "music": "sparse",
      "ambience": "void"
     },
+    "showcase": {},
     "planets": 3,
     "star": "#fff4e8",
     "nebula": [
@@ -9183,6 +9488,7 @@
      "music": "sparse",
      "ambience": "void"
     },
+    "showcase": {},
     "planets": 2,
     "star": "#ff9a7a",
     "nebula": [

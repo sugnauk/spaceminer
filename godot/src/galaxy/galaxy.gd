@@ -472,6 +472,14 @@ func identity(si: int) -> Dictionary:
 		return {}
 	return sys(si).get("identity", {})
 
+## What makes a system recognisable (tasks 5.2-5.6, content_showcase.py):
+## named worlds, station name, capital city and maker, landmark model and
+## signature contracts. {} for systems not yet showcased and dev galaxies.
+func showcase(si: int) -> Dictionary:
+	if si < 0 or si >= count():
+		return {}
+	return sys(si).get("showcase", {})
+
 ## The economy line for a system's identity ("" when it has none).
 func economy_label(si: int) -> String:
 	var k := str(identity(si).get("economy", ""))

@@ -332,6 +332,10 @@ func offers(si: int) -> Array:
 			return o[str(si)]
 		for i in range(OFFERS):
 			o[str(si)].append(make_offer(si, dests[rng.randi() % dests.size()]))
+		# the system's signature run (galaxy/landmarks.gd, task 5.2)
+		var sig: Dictionary = g.landmarks.sig_haul(si) if g.get("landmarks") != null else {}
+		if not sig.is_empty():
+			o[str(si)].append(sig)
 	return o[str(si)]
 
 func make_offer(from_si: int, to_si: int) -> Dictionary:

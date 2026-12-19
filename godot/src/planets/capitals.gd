@@ -28,7 +28,8 @@ extends RefCounted
 const HQ_DISCOUNT := 0.15
 const Wilds := preload("res://src/planets/wilds.gd")
 
-## Hand-named capitals of the home cluster, by capital planet.
+## Hand-named capitals of the home cluster, by capital planet. A system's
+## showcase city (content_showcase.py, tasks 5.2-5.6) comes first.
 const HOME_CITIES := {
 	"terra": {"name": "Meridian", "maker": "Optimus", "desc": "Terra's capital: a spaceport under the tower, a market street and Optimus's home showroom."},
 	"forgeheart": {"name": "Anvilgate", "maker": "WarTech", "desc": "A furnace-world city of foundries and arms halls; WarTech builds its warships here."},
@@ -87,8 +88,17 @@ func is_capital_planet(wi: int) -> bool:
 static func ground(ptype: String) -> Dictionary:
 	return GROUND.get(ptype, GROUND.temperate)
 
+## A showcased system's city: [name, maker, line] (content_showcase.py), or [].
+func _show_city(si: int) -> Array:
+	if g.get("galaxy") == null:
+		return []
+	return g.galaxy.showcase(si).get("city", [])
+
 ## The maker whose home showroom is in this system's capital.
 func maker(si: int) -> String:
+	var sc := _show_city(si)
+	if sc.size() == 3:
+		return str(sc[1])
 	var pk := planet_key(str(g.db.planets[capital_planet(si)].name))
 	if HOME_CITIES.has(pk):
 		return str(HOME_CITIES[pk].maker)
@@ -100,6 +110,9 @@ func maker_builds(mk: String, hull_i: int) -> bool:
 	return brand.begins_with(mk) or brand.contains("x " + mk)
 
 func city_name(si: int) -> String:
+	var sc := _show_city(si)
+	if sc.size() == 3:
+		return str(sc[0])
 	var p: Dictionary = g.db.planets[capital_planet(si)]
 	var pk := planet_key(str(p.name))
 	if HOME_CITIES.has(pk):
@@ -189,7 +202,10 @@ func _city(si: int) -> Dictionary:
 	var pk := planet_key(str(p.name))
 	var gr := ground(str(p.type))
 	var desc := ""
-	if HOME_CITIES.has(pk):
+	var sc := _show_city(si)
+	if sc.size() == 3:
+		desc = str(sc[2])
+	elif HOME_CITIES.has(pk):
 		desc = str(HOME_CITIES[pk].desc)
 	else:
 		desc = "%s's capital: a spaceport, a market street and the %s showroom." % [str(p.name), maker(si)]

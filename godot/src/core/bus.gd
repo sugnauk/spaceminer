@@ -31,6 +31,8 @@ signal route_discovered(info: Dictionary)
 signal gate_jump(info: Dictionary)
 ## A gate jump crossed into another territory: {from, to (territory keys), si}.
 signal border_crossed(info: Dictionary)
+## A system's landmark was visited for the first time: {si, name} (galaxy/landmarks.gd).
+signal landmark_seen(info: Dictionary)
 
 var log_enabled := false
 var history: Array = []          # recent events (tests and debugging)

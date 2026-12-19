@@ -667,7 +667,9 @@ func test_merchant():
 	ok(m.st().hold.is_empty() and float(g.S.credits) > cr2, "insured cargo pays out when your ship is lost")
 	# contracts
 	var offers: Array = m.offers(0)
-	ok(offers.size() == m.OFFERS, "the station posts cargo contracts")
+	# plus the system's signature run when its drop is open (galaxy 5.2)
+	var plain: Array = offers.filter(func(x): return not x.has("sig"))
+	ok(plain.size() == m.OFFERS and offers.size() - plain.size() <= 1, "the station posts cargo contracts")
 	var o: Dictionary = offers[0]
 	o.twist = "rush"
 	o.tier = 0
