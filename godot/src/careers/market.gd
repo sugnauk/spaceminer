@@ -389,6 +389,9 @@ func sim(dt: float):
 			if down:
 				continue
 			var m := minf(room, rate)
+			# 8.6: worked-out deposits slow a system's mines (never below the floor)
+			if k == "bulkore" and g.get("plots") != null:
+				m = minf(room, rate * g.plots.yield_si(si))
 			var miss: Array = []
 			for i in recipe(si, k):
 				# works keep a reserve of each input for the station's own use

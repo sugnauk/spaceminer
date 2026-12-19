@@ -72,7 +72,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 8.3 Freight flows and NPC traffic
 - [x] 8.4 Ore market regionalised
 - [x] 8.5 Economic contracts
-- [ ] 8.6 Mining concessions
+- [x] 8.6 Mining concessions
 - [ ] 9.1 Sovereignty vs control
 - [ ] 9.2 Supply-limited militaries
 - [ ] 9.3 Faction diplomacy
@@ -537,3 +537,15 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   name `ore_client()`, the open ore buyer paying the most (8.4), and pay
   its rate. Station shortage and glut events pick the good the station is
   really shortest or fullest of.
+- 8.6 notes: `careers/plots.gd`. A plot an AI faction holds is a
+  concession (`concession()`); `buy_licence()` gives rights for `LIC_TIME`
+  (2 h play time), so `has_rights()` (contracts, home, licence) clears
+  illegal mining, poaching and drone limits. Fee `LIC_FEE[grade]` x
+  (0.4 + 0.6 x richness) x standing discount; the Swarm (`sells` false)
+  never licenses, Unfriendly and worse are refused. Every plot's wear
+  rises by ore cut / `RESERVE[grade]`, decays by half in `DEP_HALF` (4 h),
+  stored lazily as [wear, time] and dropped once recovered. `richness()` =
+  1 - wear, never below `RICH_FLOOR` (0.35); it scales the grade bonus and
+  the fee. `yield_si(si)` averages richness over a system's plots and
+  scales its mines' bulk ore output in `market.gd sim()`, so a worked-out
+  system runs at 35% and recovers; faction NPC miners don't add wear.

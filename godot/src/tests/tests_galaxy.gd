@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -3080,6 +3080,101 @@ func test_freight():
 	g.routes.lift(rid)
 
 ## Galaxy 8.4: ore is priced by region on top of the global market.
+## Galaxy 8.6: faction plots are concessions you licence; deposits wear as
+## they are mined and recover, and never below the floor.
+func test_concessions():
+	var pp = g.plots
+	var cl = g.claims
+	var wi := -1
+	var k := -1
+	var vw := -1
+	var vk := -1
+	var un0 := int(g.S.unlocked)
+	var open0 = g.S.open_systems.duplicate(true)
+	for key in ["anvil", "vharr_hive"]:
+		var si: int = g.db.system_by_key(key)
+		var w := int(g.db.systems[si].first)
+		g.S.unlocked = maxi(int(g.S.unlocked), w + 1)
+		g.progress.open_system(si)
+		g.rocks.ensure(w)
+		for s in range(cl.SECTORS):
+			var o: String = cl.owner(w, s)
+			if o == "rust" and wi < 0:
+				wi = w
+				k = s
+			elif o == "vharr" and vw < 0:
+				vw = w
+				vk = s
+	ok(wi >= 0, "a Rustbanner concession to test with")
+	var cr0: float = float(g.S.credits)
+	var st0: float = g.factions.standing("rust")
+	var t0: float = float(g.S.play_time)
+	g.S.standing["rust"] = 0.0
+	g.S.credits = 1e7
+	pp.st().dep = {}
+	pp.st().lic = {}
+	ok(pp.concession(wi, k) and pp.illegal(wi, k) and not cl.can_mine(wi, cl.centre(wi, k)), "a Clan plot is a concession: mining it unlicensed is illegal")
+	var fee0: float = pp.licence_fee(wi, k)
+	ok(fee0 > 0.0 and pp.licence_lock(wi, k) == "", "a Neutral pilot can buy its licence (%d CR)" % fee0)
+	ok(pp.buy_licence(wi, k) and pp.licensed(wi, k), "licence bought")
+	ok(is_equal_approx(float(g.S.credits), 1e7 - fee0), "the fee is paid")
+	ok(pp.has_rights(wi, k) and not pp.illegal(wi, k) and cl.can_mine(wi, cl.centre(wi, k)), "a licence gives rights: legal mining and drones may work it")
+	g.S.play_time = t0 + pp.LIC_TIME + 1.0
+	ok(not pp.licensed(wi, k) and pp.illegal(wi, k), "the licence runs out")
+	g.S.play_time = t0
+	pp.st().lic = {}
+	g.S.standing["rust"] = -30.0
+	ok(pp.licence_lock(wi, k) != "", "an Unfriendly Clan won't licence you")
+	g.S.standing["rust"] = 60.0
+	ok(pp.licence_fee(wi, k) < fee0, "a Friendly one charges less")
+	g.S.standing["rust"] = 0.0
+	if vw >= 0:
+		ok(pp.licence_lock(vw, vk).contains("never"), "the Swarm never sells mining rights")
+	ok(not pp.concession(0, 0), "home plots are not concessions")
+	# depletion and its floor
+	ok(is_equal_approx(pp.richness(wi, k), 1.0), "a fresh deposit is at full richness")
+	pp.deplete(wi, k, 100.0)
+	var w1: float = pp.wear(wi, k)
+	ok(w1 > 0.0 and pp.richness(wi, k) < 1.0, "mining wears the deposit (%.0f%%)" % (pp.richness(wi, k) * 100.0))
+	ok(pp.licence_fee(wi, k) < fee0, "a worn concession licenses for less")
+	pp.deplete(wi, k, 1e6)
+	ok(is_equal_approx(pp.richness(wi, k), pp.RICH_FLOOR), "however hard it is mined, the deposit stops at the floor (%.0f%%)" % (pp.richness(wi, k) * 100.0))
+	g.S.play_time = t0 + pp.DEP_HALF
+	ok(absf(pp.wear(wi, k) - 0.5) < 0.01, "half the wear recovers in %d h" % int(pp.DEP_HALF / 3600.0))
+	g.S.play_time = t0 + pp.DEP_HALF * 10.0
+	pp._tidy()
+	ok(pp.richness(wi, k) > 0.99 and pp.st().dep.is_empty(), "left alone it recovers fully and drops out of the save")
+	g.S.play_time = t0
+	# the economy: a worked-out mining system still puts ore on the market
+	var mk = g.market
+	var iw: int = g.db.system_by_key("ironwake")
+	ok(mk.role(iw, "bulkore") == "sell", "Ironwake mines bulk ore")
+	var keep: Dictionary = mk.st().stock.duplicate(true)
+	mk.inv(iw).bulkore = 0.0
+	mk.sim(300.0)
+	var fresh: float = mk.stock(iw, "bulkore")
+	mk.st().stock = keep.duplicate(true)
+	for w in range(mini(g.S.worlds.size(), g.db.planets.size())):
+		if g.db.system_of(w) == iw:
+			for s in range(cl.SECTORS):
+				pp.deplete(w, s, 1e6)
+	ok(is_equal_approx(pp.yield_si(iw), pp.RICH_FLOOR), "every Ironwake plot worked out: its mines run at the floor (%.2f)" % pp.yield_si(iw))
+	mk.inv(iw).bulkore = 0.0
+	mk.sim(300.0)
+	var worn: float = mk.stock(iw, "bulkore")
+	ok(worn > 0.0 and worn < fresh, "worked-out mines still put ore on the market, only slower (%.0f vs %.0f)" % [worn, fresh])
+	g.S.play_time = t0 + pp.DEP_HALF * 12.0
+	ok(pp.yield_si(iw) > 0.99, "and recover to full output (%.2f)" % pp.yield_si(iw))
+	mk.st().stock = keep
+	pp.st().dep = {}
+	pp.st().lic = {}
+	pp.st().fees = 0.0
+	g.S.play_time = t0
+	g.S.credits = cr0
+	g.S.standing["rust"] = st0
+	g.S.unlocked = un0
+	g.S.open_systems = open0
+
 func test_ore_regions():
 	var e = g.economy
 	var mk = g.market
