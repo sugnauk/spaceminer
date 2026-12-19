@@ -21,11 +21,11 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone A: Galactic Atlas
 
-- [x] 1.1 Atlas data (PR #ATLAS)
-- [x] 1.2 Old saves start fresh (PR #ATLAS)
-- [x] 1.3 Atlas builder (PR #ATLAS)
-- [x] 1.4 Remove generated-galaxy assumptions (PR #ATLAS)
-- [x] 1.5 Switch the game to the atlas (PR #ATLAS)
+- [x] 1.1 Atlas data (PR #237)
+- [x] 1.2 Old saves start fresh (PR #237)
+- [x] 1.3 Atlas builder (PR #237)
+- [x] 1.4 Remove generated-galaxy assumptions (PR #237)
+- [x] 1.5 Switch the game to the atlas (PR #237)
 - [ ] 2.1 Atlas map drawing
 - [ ] 2.2 Organic territory borders
 - [ ] 2.3 Map controls
