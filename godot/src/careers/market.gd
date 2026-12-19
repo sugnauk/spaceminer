@@ -45,6 +45,13 @@ extends RefCounted
 ##  * Piracy: raid(route id, secs) puts pirates on a route; every lot that
 ##    crosses it while they are there loses PIRACY_LOSS of its load, so the
 ##    buyers downstream run short and dear.
+##  * Economic contracts (8.5): cargo contracts on the trade terminal come
+##    from real needs (needs_from()): a buyer of a good this station makes
+##    that wants more than its stock, lots on the way and loads on contract
+##    cover over NEED_T. Accepting loads the units out of the maker's store,
+##    delivering puts them in the buyer's store, and a lost load is tallied
+##    lost. Loads on contract count as inbound, so NPC buyers don't order
+##    them twice.
 ##  * disrupt(si, secs) stops a system's makers (war damage, a test).
 ##  * Conservation: units move between stations and your hold, are created
 ##    only by extraction and salvage, turned into other goods by recipes and
@@ -78,6 +85,9 @@ const LOT := 0.05           # biggest lot, as a share of the buyer's capacity
 const ORDER_T := 60.0      # a buyer orders a good once per ORDER_T * hops^HOP_EXP
 const FREIGHT_COST := 0.05  # price factor a trader allows for each hop
 const PIRACY_LOSS := 0.6    # share of a lot pirates take on a raided route
+const NEED_T := 1800.0      # 8.5: a buyer contracts for what it uses over this long
+const NEED_MIN := 6.0       # smallest need worth a cargo contract (units)
+const SPARE_KEEP := 0.25    # a maker keeps this share of its target off contract
 const LATE := 1800.0        # a carried lot this late arrives without its hauler
 const USE_EMA := 600.0      # how fast a buyer's idea of its own use follows it
 const CLAIM_LEFT := 60.0    # a hauler claims a lot only with this much transit left
@@ -415,6 +425,10 @@ func sim(dt: float):
 	for f in st().freight:
 		var key := "%d:%s" % [int(f.to), str(f.k)]  # same key as _use
 		inbound[key] = float(inbound.get(key, 0.0)) + float(f.n)
+	# 8.5: a load you carry on contract counts as on its way
+	for j in _jobs():
+		var key := "%d:%s" % [int(j.to), str(j.res)]
+		inbound[key] = float(inbound.get(key, 0.0)) + float(j.n)
 	var makers := {}
 	for k in order:
 		makers[k] = []
@@ -614,6 +628,99 @@ func _arrive(caps: Array):
 		if int(f.hauler) >= 0 and g.get("traffic") != null and g.traffic.has_method("freight_gone"):
 			g.traffic.freight_gone(int(f.hauler), int(f.id))
 		_land(f, float(caps[int(f.to)]) if int(f.to) < caps.size() else cap(int(f.to)))
+
+# ------------------------------------------------ economic contracts (8.5)
+
+## Your accepted cargo contracts that carry real market goods.
+func _jobs() -> Array:
+	if g.get("merchant") == null:
+		return []
+	return (g.merchant.st().get("jobs", []) as Array).filter(func(j): return j.get("econ", false))
+
+## Units of a good on its way to a station in your hold, on contract.
+func contracted(si: int, k: String) -> float:
+	var n := 0.0
+	for j in _jobs():
+		if int(j.to) == si and str(j.res) == k:
+			n += float(j.n)
+	return n
+
+## Units a buyer wants delivered: its target plus what it will use over
+## NEED_T, less its stock, the lots on their way and the loads on contract.
+## A buyer whose supply is cut wants the most.
+func need(si: int, k: String) -> float:
+	if role(si, k) != "buy":
+		return 0.0
+	var t := target(si, k)
+	var use: float = float(_use.get("%d:%s" % [si, k], t / USE_T))
+	return maxf(0.0, t + use * NEED_T - stock(si, k) - inbound(si, k) - contracted(si, k))
+
+## Units a maker can spare for a contract: its stock over SPARE_KEEP of
+## its target (the rest stays for its own buyers).
+func spare(si: int, k: String) -> float:
+	if role(si, k) != "sell":
+		return 0.0
+	return maxf(0.0, stock(si, k) - SPARE_KEEP * target(si, k))
+
+## The real needs a station's makers can fill, most urgent first: every
+## buyer of a good this station makes, in one of `dests`, reachable over
+## open routes, that wants at least NEED_MIN units. Each is {to, k, n (the
+## units wanted, at most the spare), hops, factor (the buyer's price factor,
+## its urgency), cut (true when no lot is coming)}.
+func needs_from(a: int, dests: Array) -> Array:
+	var out: Array = []
+	if a < 0 or a >= g.db.systems.size():
+		return out
+	if _hops.is_empty():
+		_route_hops()
+	for k in g.merchant.profile(a).produces:
+		var sp := spare(a, k)
+		if sp < NEED_MIN:
+			continue
+		for b in dests:
+			if int(b) == a or role(int(b), k) != "buy":
+				continue
+			var h := hops(a, int(b))
+			if h == INF or h > MAX_HOPS:
+				continue
+			var want := need(int(b), k)
+			if want < NEED_MIN:
+				continue
+			out.append({"to": int(b), "k": k, "n": floorf(minf(want, sp)), "hops": h,
+				"factor": factor(int(b), k), "cut": inbound(int(b), k) < 1.0 and stock(int(b), k) < target(int(b), k)})
+	out.sort_custom(func(x, y): return float(x.factor) - FREIGHT_COST * float(x.hops) > float(y.factor) - FREIGHT_COST * float(y.hops))
+	return out
+
+## Whether a posted contract's need is still there (its buyer's store is
+## not yet full to target).
+func still_needed(o: Dictionary) -> bool:
+	var to := int(o.to)
+	var k := str(o.res)
+	return role(to, k) == "buy" and stock(to, k) + inbound(to, k) + contracted(to, k) < target(to, k) + float(_use.get("%d:%s" % [to, k], target(to, k) / USE_T)) * NEED_T
+
+## One line on the need behind a contract, for the board.
+func need_text(to: int, k: String) -> String:
+	if role(to, k) != "buy":
+		return ""
+	var nm: String = str(g.merchant.GOODS[k].name).to_lower() if g.merchant.GOODS.has(k) else k
+	var pct := int(roundf(100.0 * stock(to, k) / maxf(1.0, target(to, k))))
+	var why := "its store of %s is at %d%%" % [nm, pct]
+	if inbound(to, k) < 1.0 and stock(to, k) < target(to, k) * 0.5:
+		why += " and no supply is coming"
+	elif inbound(to, k) >= 1.0:
+		why += ", %d on the way" % int(inbound(to, k))
+	return "%s needs it: %s." % [g.universe.station_name(to), why]
+
+## Unload a contract into the buyer's store (you deliver it); what will
+## not fit spills. Returns the units the store took.
+func unload_contract(si: int, k: String, n: int) -> int:
+	var got := put(si, k, n)
+	_tally(k, float(n - got))
+	return got
+
+## A contract load lost (your ship, a failed run).
+func lose_contract(k: String, n: int):
+	_tally(k, float(n))
 
 ## One line for the trade terminal.
 func stock_text(si: int, k: String) -> String:

@@ -71,7 +71,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 8.2 Production and consumption
 - [x] 8.3 Freight flows and NPC traffic
 - [x] 8.4 Ore market regionalised
-- [ ] 8.5 Economic contracts
+- [x] 8.5 Economic contracts
 - [ ] 8.6 Mining concessions
 - [ ] 9.1 Sovereignty vs control
 - [ ] 9.2 Supply-limited militaries
@@ -518,3 +518,22 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   Ironwake 0.85. The market tab says why; the map panel has an Ore price
   row (the usual rate, not today's). Selling ore does not fill the
   station's bulk ore shelf: mined ore stays in its own global market.
+- 8.5 notes: cargo contracts on the trade terminal come from
+  `careers/market.gd` `needs_from(si, dests)`: every buyer of a good this
+  station makes, reachable over open routes, whose `need()` (target plus
+  `NEED_T` of its smoothed use, less stock, lots inbound and loads on
+  contract) is at least `NEED_MIN`, ranked by the buyer's price factor
+  less freight. `merchant.offers()` posts the top `OFFERS`, at most two to
+  one drop, and withdraws a run once `still_needed()` is false; fewer
+  needs, fewer runs. Accepting `take()`s the load from the maker (keeping
+  `SPARE_KEEP` of its target), delivering `put()`s it into the buyer (a
+  full store spills to `lost`), a failed or lost run is tallied lost.
+  Loads on contract (`econ` jobs) count as inbound in `sim()`, so NPC
+  buyers don't order them twice. Pay scales the load part by the buyer's
+  price factor. Signature runs (5.2) are real freight when their origin
+  makes the goods and the drop buys them (then posted only while needed);
+  the rest stay named consignments (about two thirds of them: their drop
+  doesn't import the good). Ore orders (`economy.make_contract` deliver)
+  name `ore_client()`, the open ore buyer paying the most (8.4), and pay
+  its rate. Station shortage and glut events pick the good the station is
+  really shortest or fullest of.

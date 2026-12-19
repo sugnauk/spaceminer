@@ -39,6 +39,23 @@ func region_si(si: int) -> float:
 			return ORE_GLUT + ORE_SPARE * g.market.factor(si, "bulkore")
 	return 1.0
 
+## Galaxy 8.5: the system whose works most need ore: of the systems you
+## can reach, the ore buyer paying the highest rate (its yard the
+## shortest). -1 when none is open.
+func ore_client() -> int:
+	if g.get("market") == null or g.get("progress") == null:
+		return -1
+	var best := -1
+	var br := 0.0
+	for si in range(g.db.systems.size()):
+		if not g.progress.system_open(si) or g.market.role(si, "bulkore") != "buy":
+			continue
+		var r := region_si(si)
+		if r > br:
+			best = si
+			br = r
+	return best
+
 ## The ore rate at a planet's system.
 func region(wi: int) -> float:
 	if wi < 0 or wi >= g.db.planets.size():
@@ -215,6 +232,13 @@ func make_contract() -> Dictionary:
 			# the goods at a premium, plus the run to the client
 			reward.credits = g.pay.tidy(value * o.n * 2.2 * float(g.jobs.TIER_MULT[tier]) + g.pay.job_pay(tier, 3.0))
 			o.text = "Deliver " + str(o.n) + " " + g.db.res(i).name
+			# galaxy 8.5: the order is for the works that most need ore
+			# (the open system paying the most for it, 8.4), and pays its rate
+			var client := ore_client()
+			if client >= 0:
+				o.client = client
+				reward.credits = g.pay.tidy(float(reward.credits) * maxf(1.0, region_si(client)))
+				o.text += " for the works at " + str(g.universe.station_name(client))
 		"clear":
 			var pi := -1
 			for k in range(top, -1, -1):

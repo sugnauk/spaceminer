@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -3116,3 +3116,108 @@ func test_ore_regions():
 	ok(e.price(ore, wc) < p0, "selling a lot still lowers the price")
 	ok(e.region_note(ci).begins_with("Ore pays +") and e.region_note(iw).find("glutted") >= 0 and e.region_note(prime).find("plain") >= 0, "the market tab says why")
 	ok(g.ui.w_galaxy.ore_text(ci).begins_with("Pays more") if g.ui.get("w_galaxy") != null else true, "the map panel shows the ore rate")
+
+## Galaxy 8.5: every cargo contract points at a real need, and its load is
+## real stock that leaves the maker and fills the buyer.
+func test_contract_sources():
+	var m = g.merchant
+	var mk = g.market
+	var iw: int = g.db.system_by_key("ironwake")
+	var ci: int = g.db.system_by_key("cinder")
+	var open0: Dictionary = g.S.open_systems.duplicate()
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	mk._game = null
+	_mk_run(1800)
+	g.travel(g.universe.station_planet(iw))
+	g.S.player = Vector2(0, 60)
+	ok(m.docked() and m.here_si() == iw, "docked at Ironwake")
+	g.ship.st.cap = 400
+	m.st().hold = {}
+	m.st().jobs = []
+	m.st().offers = {}
+	var list: Array = m.offers(iw)
+	var plain: Array = list.filter(func(o): return not o.has("sig") and not o.has("contact"))
+	ok(not plain.is_empty(), "Ironwake posts cargo contracts (%d)" % plain.size())
+	var bad := 0
+	for o in plain:
+		var k := str(o.res)
+		if not m.is_econ(o) or mk.role(iw, k) != "sell" or mk.role(int(o.to), k) != "buy" or m.need_text(o) == "":
+			bad += 1
+	ok(bad == 0, "every run carries a good Ironwake makes to a station that buys it, and says why it is needed")
+	for o in list.filter(func(o): return o.has("sig") and m.is_econ(o)):
+		ok(mk.role(iw, str(o.res)) == "sell" and mk.role(int(o.to), str(o.res)) == "buy", "a signature run of real freight runs maker to buyer")
+	# the most urgent need comes first: Cinder's foundry with an empty ore yard
+	mk.st().freight = mk.freight().filter(func(f): return int(f.to) != ci)
+	mk.inv(ci).bulkore = 0.0
+	var needs: Array = m.needs_from(iw)
+	ok(not needs.is_empty() and int(needs[0].to) == ci and str(needs[0].k) == "bulkore", "a starved buyer tops the list (%s)" % [needs.slice(0, 1)])
+	ok(mk.need_text(ci, "bulkore").find("no supply is coming") >= 0, "the board says its supply is cut")
+	# urgency pays: the same run to a starved yard pays more than to a full one
+	var rs = m.rng.state
+	var hot: Dictionary = m.make_offer(iw, ci, "bulkore", 30)
+	m.rng.state = rs
+	mk.inv(ci).bulkore = mk.target(ci, "bulkore")
+	var calm: Dictionary = m.make_offer(iw, ci, "bulkore", 30)
+	ok(float(hot.pay) > float(calm.pay), "a starved buyer pays more for the run (%d vs %d CR)" % [int(hot.pay), int(calm.pay)])
+	# a full buyer posts nothing, and its posted run is withdrawn
+	mk.inv(ci).bulkore = mk.cap(ci)
+	ok(mk.need(ci, "bulkore") == 0.0 and m.needs_from(iw).filter(func(x): return int(x.to) == ci and str(x.k) == "bulkore").is_empty(), "a full store needs nothing")
+	m.st().offers[str(iw)] = [hot]
+	m.offers(iw)
+	ok(not m.st().offers[str(iw)].has(hot), "a run whose buyer has filled up is withdrawn from the board")
+	# accepting loads real stock out of Ironwake; delivering fills Cinder
+	mk.inv(ci).bulkore = 0.0
+	mk.st().freight = mk.freight().filter(func(f): return int(f.to) != ci)
+	m.st().offers = {}
+	m.rng.state = rs
+	var run: Dictionary = m.make_offer(iw, ci, "bulkore", 30)
+	run.twist = ""
+	run.tier = 0
+	m.st().offers[str(iw)] = [run]
+	var s0: float = mk.stock(iw, "bulkore")
+	ok(m.accept(int(run.id)), "the run is accepted")
+	ok(is_equal_approx(mk.stock(iw, "bulkore"), s0 - int(run.n)), "the load leaves Ironwake's store (%.0f to %.0f)" % [s0, mk.stock(iw, "bulkore")])
+	ok(mk.contracted(ci, "bulkore") == float(run.n), "the load counts toward Cinder's need")
+	var want0: float = mk.need(ci, "bulkore")
+	m.st().jobs[0].n = 0
+	var want_no: float = mk.need(ci, "bulkore")
+	m.st().jobs[0].n = int(run.n)
+	ok(want_no - want0 >= float(run.n) - 0.5, "so nobody posts or orders it twice")
+	g.travel(g.universe.station_planet(ci))
+	g.S.player = Vector2(0, 60)
+	var c0: float = mk.stock(ci, "bulkore")
+	m.step_jobs()
+	ok(m.st().jobs.is_empty() and is_equal_approx(mk.stock(ci, "bulkore"), c0 + int(run.n)), "delivered, the load fills Cinder's store (%.0f to %.0f)" % [c0, mk.stock(ci, "bulkore")])
+	# a lost load is lost to the economy
+	g.travel(g.universe.station_planet(iw))
+	g.S.player = Vector2(0, 60)
+	m.rng.state = rs
+	var run2: Dictionary = m.make_offer(iw, ci, "bulkore", 20)
+	run2.twist = ""
+	run2.tier = 0
+	m.st().offers[str(iw)] = [run2]
+	m.accept(int(run2.id))
+	var lost0: float = float(mk.st().lost.get("bulkore", 0.0))
+	g.bus.emit_event("ship_destroyed", {"who": "player"})
+	ok(m.st().jobs.is_empty() and is_equal_approx(float(mk.st().lost.get("bulkore", 0.0)) - lost0, float(run2.n)), "a load lost with your ship is lost to the economy")
+	# a sold-out maker can't load
+	m.rng.state = rs
+	var run3: Dictionary = m.make_offer(iw, ci, "bulkore", 20)
+	run3.twist = ""
+	run3.tier = 0
+	m.st().offers[str(iw)] = [run3]
+	var keep: float = mk.stock(iw, "bulkore")
+	mk.inv(iw).bulkore = 2.0
+	ok(not m.accept(int(run3.id)) and m.st().jobs.is_empty(), "a sold-out maker can't load the run")
+	mk.inv(iw).bulkore = keep
+	# ore orders name the works that most need ore
+	mk.inv(ci).bulkore = 0.0
+	var cl: int = g.economy.ore_client()
+	ok(cl >= 0 and g.economy.region_si(cl) >= g.economy.region_si(ci) - 0.001, "ore orders go to the works shortest of ore (%s)" % g.universe.station_name(maxi(cl, 0)))
+	g.S.open_systems = open0
+	m.st().offers = {}
+	m.st().jobs = []
+	g.ship.st.cap = 40
+	g.travel(0)
+	g.S.player = Vector2(0, 60)

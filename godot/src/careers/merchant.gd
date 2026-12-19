@@ -29,6 +29,11 @@ extends RefCounted
 ##    can rush to fill. Two new cargo twists: blockade (the drop is in
 ##    contested space and raiders wait in force) and smuggle (the whole load
 ##    is contraband: get it past the scans or lose the job).
+##  * Task 8.5: cargo contracts come from real needs (market.gd
+##    needs_from()): a buyer short of a good this station makes. The load
+##    comes out of this station's store and goes into the buyer's, pay
+##    rises with the buyer's price (its urgency), and a run whose buyer has
+##    filled up is withdrawn from the board. Fewer needs, fewer runs.
 ##  * Task 6.5: smuggling runs come only from smuggler contacts
 ##    (smuggling.gd), priced by the customs on the route. Cargo insurance is
 ##    refused while contraband is aboard and voided when a scan finds some.
@@ -46,6 +51,7 @@ const STALE := 1800.0
 const INSURE_RATE := 0.06
 const INSURE_REFUND := 0.8
 const OFFERS := 4
+const NEED_LOAD_MIN := 6.0        # 8.5: smallest load a need is posted for
 ## v0.48 difficulty tiers (tiers.gd, 0 Easy .. 4 Elite): a cargo run's tier
 ## is how dangerous its twist is, one higher into outer space. Ambush and
 ## blockade drops send one more raider pack for each tier above Hard.
@@ -335,13 +341,27 @@ func destinations(si: int) -> Array:
 
 func offers(si: int) -> Array:
 	var o: Dictionary = st().offers
+	# task 8.5: a run whose buyer has filled up since is withdrawn
+	if o.has(str(si)) and g.get("market") != null:
+		for x in (o[str(si)] as Array).duplicate():
+			if x.get("econ", false) and not g.market.still_needed(x):
+				o[str(si)].erase(x)
 	if not o.has(str(si)) or o[str(si)].is_empty():
 		o[str(si)] = []
-		var dests := destinations(si)
-		if dests.is_empty():
-			return o[str(si)]
-		for i in range(OFFERS):
-			o[str(si)].append(make_offer(si, dests[rng.randi() % dests.size()]))
+		# task 8.5: every run answers a real need: a buyer of a good this
+		# station makes that is running short (market.needs_from()), the
+		# most urgent first, at most two to one drop
+		var per := {}
+		for nd in needs_from(si):
+			if o[str(si)].size() >= OFFERS:
+				break
+			if int(per.get(int(nd.to), 0)) >= 2:
+				continue
+			var off := make_offer(si, int(nd.to), str(nd.k), int(nd.n))
+			if off.is_empty():
+				continue
+			per[int(nd.to)] = int(per.get(int(nd.to), 0)) + 1
+			o[str(si)].append(off)
 		# the system's signature run (galaxy/landmarks.gd, task 5.2)
 		var sig: Dictionary = g.landmarks.sig_haul(si) if g.get("landmarks") != null else {}
 		if not sig.is_empty():
@@ -354,11 +374,29 @@ func offers(si: int) -> Array:
 		g.orgs.tag_offers(o[str(si)], si)
 	return o[str(si)]
 
-func make_offer(from_si: int, to_si: int) -> Dictionary:
-	var k: String = ORDER[rng.randi() % ORDER.size()]
-	# loads fit the hold you fly; the run is priced by payscale.gd at the
-	# rank of that ship (HAUL_MIN + HAUL_HOP minutes a jump), plus the load
+## Real needs this station can fill for the drops you can reach (8.5).
+func needs_from(si: int) -> Array:
+	if g.get("market") == null:
+		return []
+	return g.market.needs_from(si, destinations(si))
+
+## A cargo run of k from from_si to to_si for a need of up to `want`
+## units (task 8.5). With no good given (dev tools), a good the drop buys
+## and the origin makes, else any. {} when the need is too small to haul.
+func make_offer(from_si: int, to_si: int, k := "", want := -1) -> Dictionary:
+	var econ := k != ""
+	if k == "":
+		var both: Array = profile(from_si).produces.filter(func(x): return profile(to_si).consumes.has(x))
+		k = str(both[rng.randi() % both.size()]) if not both.is_empty() else str(ORDER[rng.randi() % ORDER.size()])
+	# loads fit the hold you fly and the need; the run is priced by
+	# payscale.gd at the rank of that ship (HAUL_MIN + HAUL_HOP minutes a
+	# jump), plus the load at the buyer's price factor (its urgency)
 	var n := rng.randi_range(8, maxi(30, int(hold_cap() * 0.6)))
+	if want >= 0:
+		n = mini(want, maxi(int(NEED_LOAD_MIN), int(hold_cap() * 0.8)))
+		if n < int(NEED_LOAD_MIN):
+			return {}
+	var urgency: float = g.market.factor(to_si, k) if econ and g.get("market") != null else 1.0
 	var hops: int = maxi(1, g.trade.hops(g.universe.station_planet(from_si), g.universe.station_planet(to_si)))
 	# v0.60: the drop's danger (universe.mission_band) decides which twists
 	# a run can have, so the tier matches the place
@@ -378,11 +416,26 @@ func make_offer(from_si: int, to_si: int) -> Dictionary:
 			n = rng.randi_range(6, 16)
 	var run: float = g.pay.rate(g.pay.flying_rank()) * (HAUL_MIN + HAUL_HOP * hops)
 	var unit: float = float(GOODS[k].price) if GOODS.has(k) else float(g.contraband.GOODS[k].price) * 0.25
-	var pay: float = g.pay.tidy((run + n * unit * 0.35) * float(TWIST_PAY[tw]))
+	var pay: float = g.pay.tidy((run + n * unit * 0.35 * maxf(1.0, urgency)) * float(TWIST_PAY[tw]))
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	var tier := clampi(Tiers.clamp_idx(int(TWIST_TIER[tw]) + outer), band.x, band.y)
-	return {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops, "tier": tier}
+	var o := {"id": id, "from": from_si, "to": to_si, "res": k, "n": n, "pay": pay, "twist": tw, "hops": hops, "tier": tier}
+	if econ and tw != "smuggle":
+		o.econ = true
+	return o
+
+## Whether a run carries real market goods: loaded out of the origin's
+## store and unloaded into the drop's (8.5). Signature runs do when their
+## origin makes the goods and their drop buys them.
+func is_econ(o: Dictionary) -> bool:
+	return o.get("econ", false) and str(o.get("twist", "")) != "smuggle" and GOODS.has(str(o.res))
+
+## The need behind a run, one line for the board ("" for none).
+func need_text(o: Dictionary) -> String:
+	if not is_econ(o) or g.get("market") == null:
+		return ""
+	return g.market.need_text(int(o.to), str(o.res))
 
 ## A run's tier, 0-4 (old saves work it out from the twist).
 func tier_of(j: Dictionary) -> int:
@@ -412,6 +465,16 @@ func accept(id: int) -> bool:
 			elif room() < int(o.n):
 				g.notify("Not enough room in your freight hold", Color("#ff8a4a"))
 				return false
+			# task 8.5: the load comes out of this station's store
+			if is_econ(o):
+				if g.market.stock(si, str(o.res)) < NEED_LOAD_MIN:
+					list.erase(o)
+					g.notify("%s has sold out of %s" % [g.universe.station_name(si), goods_name(str(o.res))], Color("#ff8a4a"))
+					return false
+				var got: int = g.market.take(si, str(o.res), int(o.n))
+				if got < int(o.n):
+					o.pay = g.pay.tidy(float(o.pay) * float(got) / float(o.n))
+					o.n = got
 			list.erase(o)
 			var j: Dictionary = o.duplicate()
 			j.t0 = float(g.S.play_time)
@@ -490,6 +553,8 @@ func payout(j: Dictionary) -> float:
 
 func fail(j: Dictionary, why: String):
 	st().jobs.erase(j)
+	if is_econ(j) and g.get("market") != null:
+		g.market.lose_contract(str(j.res), int(j.n))
 	if g.get("smuggling") != null:
 		g.smuggling.on_run(j, false)
 	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed", "org": str(j.get("org", "")), "contact": str(j.get("contact", ""))})
@@ -524,6 +589,9 @@ func step_jobs():
 			var pay := payout(j)
 			g.earn(pay)
 			st().jobs.erase(j)
+			# task 8.5: the load fills the buyer's store
+			if is_econ(j) and g.get("market") != null:
+				g.market.unload_contract(si, str(j.res), int(j.n))
 			st().delivered = int(st().delivered) + 1
 			if g.get("smuggling") != null:
 				g.smuggling.on_run(j, true)
@@ -575,7 +643,17 @@ func step(dt: float):
 			var kind: String = kinds[rng.randi() % kinds.size()]
 			var pr := profile(si)
 			var pool: Array = pr.consumes if kind != "glut" else pr.produces
-			s.events[str(si)] = {"kind": kind, "res": pool[rng.randi() % pool.size()], "until": float(g.S.play_time) + rng.randf_range(600.0, 1200.0)}
+			# task 8.5: the news follows the store: a shortage hits the good
+			# the station is shortest of, a glut the one it is fullest of
+			var res: String = pool[rng.randi() % pool.size()]
+			if g.get("market") != null:
+				var best := INF if kind != "glut" else -INF
+				for k in pool:
+					var r: float = g.market.stock(si, str(k)) / maxf(1.0, g.market.target(si, str(k)))
+					if (kind != "glut" and r < best) or (kind == "glut" and r > best):
+						best = r
+						res = str(k)
+			s.events[str(si)] = {"kind": kind, "res": res, "until": float(g.S.play_time) + rng.randf_range(600.0, 1200.0)}
 	var at := docked()
 	if at:
 		var si := here_si()

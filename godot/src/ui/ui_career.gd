@@ -66,10 +66,14 @@ func build_trade(body: VBoxContainer):
 		var tl: float = m.time_left(j)
 		body.add_child(ui.lbl("ACTIVE: %d %s to %s  //  %s CR%s" % [int(j.n), m.goods_name(str(j.res)), g.universe.station_name(int(j.to)), g.fmt(m.payout(j)), ("  //  %ds left" % int(tl)) if tl < INF else ""], 8, ui.C_GOOD))
 	if at:
+		if m.offers(si).is_empty():
+			body.add_child(ui.lbl("No station within reach is short of what %s makes right now." % g.universe.station_name(si), 8, ui.C_DIM))
 		for o in m.offers(si):
 			var tw: String = str(m.TWIST_TEXT[o.twist])
 			var inf: VBoxContainer = ui.vbox([ui.lbl("%d %s to %s (%d jumps)" % [int(o.n), m.goods_name(str(o.res)), g.universe.station_name(int(o.to)), int(o.hops)], 8, ui.C_TEXT),
 				ui.lbl("%s CR%s" % [g.fmt(float(o.pay)), ("  //  " + tw) if tw != "" else ""], 8, ui.C_GOLD if tw != "" else ui.C_DIM)])
+			if m.need_text(o) != "":
+				inf.add_child(ui.wrap_lbl(m.need_text(o), 8, ui.C_DIM, 520))
 			if str(o.twist) == "smuggle" and g.get("smuggling") != null:
 				inf.add_child(ui.wrap_lbl(g.smuggling.run_text(o), 8, ui.C_DIM, 520))
 			inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
