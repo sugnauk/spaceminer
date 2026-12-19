@@ -221,15 +221,24 @@ func build_plots(body: VBoxContainer):
 	var pp = g.plots
 	var wi := int(g.S.current)
 	body.add_child(ui.header("Plots at %s" % str(g.db.planets[wi].name)))
-	body.add_child(ui.wrap_lbl("Fly through a plot in the ring to survey it. Take a mining contract and your drones work that plot too; mining a plot another faction holds without a contract is unlicensed mining.", 8, ui.C_DIM, 620))
+	body.add_child(ui.wrap_lbl("Fly through a plot in the ring to survey it. A plot a faction holds is its concession: buy a licence (or take a mining contract) to mine it by right, or it is unlicensed mining. Deposits wear as they are mined and recover over a few hours; a worked plot yields less of its grade.", 8, ui.C_DIM, 620))
 	for k in range(g.claims.SECTORS):
 		var own: String = g.claims.owner(wi, k)
-		var who := "home" if own == g.claims.PLAYER else ("free" if own == "" else str(g.factions.def(own).get("short", own)))
+		var who := "home" if own == g.claims.PLAYER else ("free" if own == "" else str(g.factions.def(own).get("short", own)) + " concession")
 		var rights := ""
 		if not pp.contract_on(wi, k).is_empty():
 			rights = "contract"
+		elif pp.licensed(wi, k):
+			rights = "licensed %d min" % int(pp.licence_left(wi, k) / 60.0)
 		var cind := "  CINDRITE" if pp.surveyed(wi, k) and pp.cindrite(wi, k) else ""
-		var row: HBoxContainer = ui.hbox([ui.lbl("Plot %d  grade %s  %s%s  %s" % [k + 1, pp.known_grade(wi, k), who, cind, rights], 8, ui.C_TEXT)])
+		var rich := "  deposit %d%%" % int(roundf(pp.richness(wi, k) * 100.0)) if pp.wear(wi, k) >= 0.01 else ""
+		var info: Label = ui.lbl("Plot %d  grade %s  %s%s%s  %s" % [k + 1, pp.known_grade(wi, k), who, cind, rich, rights], 8, ui.C_TEXT)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row: HBoxContainer = ui.hbox([info])
+		if pp.concession(wi, k):
+			var kk := k
+			var lock: String = pp.licence_lock(wi, k)
+			row.add_child(ui.btn(("Renew" if pp.licensed(wi, k) else "Licence") + ": %s CR" % g.fmt(pp.licence_fee(wi, k)), func(): pp.buy_licence(wi, kk); ui.refresh(), lock != "", lock if lock != "" else "Mine this plot by right for %d hours" % int(pp.LIC_TIME / 3600.0), 8))
 		body.add_child(row)
 	body.add_child(ui.header("Mining contracts"))
 	for o in pp.offers(wi):
