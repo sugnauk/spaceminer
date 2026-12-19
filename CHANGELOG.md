@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.127.0 (2026-12-19)
+
+- Goods now travel between systems as real freight: stations order lots from whichever maker has the best price, and the lots take time to arrive.
+- NPC haulers fly that freight: the cargo you see in a hauler's hold is a real lot, and it reaches the buyer when the hauler docks.
+- Destroy or raid a hauler and its cargo never arrives; pirates on a route take a share of everything crossing it, and prices downstream climb.
+- The trade terminal shows how much of a good is on the way to a station.
+
 ## v0.126.0 (2026-12-19)
 
 - Stations now make and use goods: mines dig ore, refineries turn it into alloys, shipyards and factories need parts, and every world eats into what it buys.
