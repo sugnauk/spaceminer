@@ -382,9 +382,12 @@ static func age_text(secs: float) -> String:
 	return "%d days" % int(round(secs / 86400.0))
 
 ## Your plotted route (task 2.3): set the selected system as destination, add
-## it as a stop, take it off, clear, or jump towards the next stop.
+## it as a stop, take it off, clear, or jump towards the next stop. The
+## planner (task 4.4) lists each profile's route and cost; pick one, and
+## optionally a faction to route around.
 func _route_side(side: VBoxContainer, si: int, here: int):
 	var gm = ui.galaxy_ctrl
+	var pl = g.planner
 	var plan: Array = g.galaxy.plan()
 	side.add_child(ui.spacer(4))
 	side.add_child(ui.lbl("ROUTE", 8, ui.C_DIM))
@@ -392,8 +395,29 @@ func _route_side(side: VBoxContainer, si: int, here: int):
 		var names: Array = []
 		for stop in plan:
 			names.append(str(g.db.systems[int(stop)].name))
-		var legs: int = g.galaxy.plan_path(here).size() - 1
-		side.add_child(ui.wrap_lbl("%s  (%d jumps)" % [" → ".join(names), maxi(0, legs)], 8, gm.C_DEST, 280))
+		side.add_child(ui.wrap_lbl(" → ".join(names), 8, gm.C_DEST, 280))
+		# every profile's route and cost; the chosen one is flown
+		var all: Dictionary = pl.compare()
+		var cur: String = pl.mode()
+		var prow := HBoxContainer.new()
+		for m in pl.ORDER:
+			var b: Button = ui.btn(("● " if m == cur else "") + str(pl.PROFILES[m].short), func(): pl.set_mode(m), false, pl.profile_name(m) + ": " + str(pl.PROFILES[m].tip), 7)
+			b.add_theme_color_override("font_color", pl.profile_col(m))
+			prow.add_child(b)
+		side.add_child(prow)
+		for m in pl.ORDER:
+			var l: Label = ui.wrap_lbl("%s%s: %s" % ["▶ " if m == cur else "", pl.profile_name(m), pl.summary(all[m])], 7, pl.profile_col(m) if m == cur else ui.C_DIM, 280)
+			side.add_child(l)
+		var arow := HBoxContainer.new()
+		arow.add_child(ui.lbl("Avoid:", 7, ui.C_DIM))
+		for f in [""] + pl.AVOID:
+			var nm: String = "nobody" if f == "" else pl._faction_name(f)
+			var on: bool = pl.avoid() == f
+			arow.add_child(ui.btn(("● " if on else "") + nm, func(): pl.set_avoid(f), false, "Route around this faction's space" if f != "" else "Go anywhere", 7))
+		side.add_child(arow)
+		var nt: String = pl.notes(all[cur])
+		if nt != "":
+			side.add_child(ui.wrap_lbl(nt, 7, ui.C_GOLD, 280))
 	if gm.can_plot(si):
 		var row := HBoxContainer.new()
 		if plan.has(si):
@@ -409,12 +433,15 @@ func _route_side(side: VBoxContainer, si: int, here: int):
 		side.add_child(ui.wrap_lbl("Chart it first to plot a route.", 8, ui.C_DIM, 280))
 	if not plan.is_empty():
 		var row2 := HBoxContainer.new()
-		var nxt: int = g.galaxy.plan_next()
+		var nxt: int = g.galaxy.plan_hop()
 		if nxt >= 0 and nxt != here:
 			var jl: String = g.galaxy.jump_lock(nxt)
-			row2.add_child(ui.btn("Jump to next stop", func():
+			if jl == "" and g.get("universe") != null:
+				jl = g.universe.travel_lock(g.galaxy.entry_planet(nxt))
+			var lbl := "Jump to " + str(g.db.systems[nxt].name)
+			row2.add_child(ui.btn(lbl, func():
 				ui.close()
-				g.galaxy.jump(nxt), jl != "", jl, 8))
+				g.galaxy.jump(nxt), jl != "", jl if jl != "" else "Next jump on your route", 8))
 		row2.add_child(ui.btn("Clear route", func():
 			g.galaxy.plan_clear()
 			fill_galaxy_side(side), false, "", 8))

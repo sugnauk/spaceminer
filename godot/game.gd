@@ -148,6 +148,7 @@ var ladder                  # combat ladder contracts (src/careers/ladder.gd)
 var guided                  # guided start for new games (src/progression/guided_start.gd)
 var galaxy                  # procedural galaxy: fog, jump routes, ownership
 var routes                  # jump route records: class, fuel, toll, status, known (src/galaxy/routes.gd)
+var planner                 # route planner: cost profiles, refuel stops (src/galaxy/planner.gd)
 var regions                 # environmental regions: modifier set per system, planet or map point (src/galaxy/regions.gd)
 var rfx                     # region effects in flight: warning, then speed, fuel, scan, wear, shear (src/flight/region_fx.gd)
 var gsim                    # simulation service: active / nearby / distant levels
@@ -288,6 +289,7 @@ func _ready():
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
 	routes = preload("res://src/galaxy/routes.gd").new(self)
+	planner = preload("res://src/galaxy/planner.gd").new(self)
 	regions = preload("res://src/galaxy/regions.gd").new(self)
 	rfx = preload("res://src/flight/region_fx.gd").new(self)
 	universe = Universe.new(self)

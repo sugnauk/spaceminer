@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -1143,6 +1143,96 @@ func _mouse(m, pos: Vector2, pressed: bool, dbl := false):
 	e.pressed = pressed
 	e.double_click = dbl
 	m._gui_input(e)
+
+## Galaxy task 4.4: the route planner's profiles, refuel stops, avoid and
+## unreachable stops (planner.gd).
+func test_route_planner():
+	var P = g.planner
+	var gx = g.galaxy
+	var k := func(key): return g.db.system_by_key(key)
+	var names := func(p: Array) -> String:
+		var o: Array = []
+		for si in p:
+			o.append(str(g.db.systems[int(si)].key))
+		return ",".join(o)
+	for si in range(g.db.systems.size()):
+		gx.reveal(si, 2)
+	g.S.credits = 100000.0
+	var u = g.universe
+	var kp: int = k.call("kepler")
+	var nar: int = k.call("narrows")
+	var cr: int = k.call("crossroads")
+	g.S.current = g.db.capital_planet(kp)
+	u.st().drive = u.DRIVE_TANK
+	# each profile picks its own route on the atlas
+	var fast: Dictionary = P.plan(kp, [nar], "fastest")
+	var quiet: Dictionary = P.plan(kp, [nar], "quiet")
+	ok(names.call(fast.path) == "kepler,highbank,narrows", "fastest takes the Highbank highway (%s)" % names.call(fast.path))
+	ok(not quiet.path.has(k.call("highbank")) and quiet.path.has(k.call("abandoned_works")) and float(quiet.watch) < float(fast.watch),
+		"least monitored takes the Graveyard bypass round the highway (%s)" % names.call(quiet.path))
+	var cheap: Dictionary = P.plan(kp, [k.call("keth")], "cheapest")
+	var fk: Dictionary = P.plan(kp, [k.call("keth")], "fastest")
+	ok(float(cheap.toll) == 0.0 and float(fk.toll) > 0.0 and float(cheap.credits) < float(fk.credits), "cheapest skips the toll highway (%s)" % names.call(cheap.path))
+	g.routes.discover("aurora-crossroads")
+	var fc: Dictionary = P.plan(kp, [cr], "fastest")
+	var sc: Dictionary = P.plan(kp, [cr], "safest")
+	ok(names.call(fc.path) == "kepler,aurora,crossroads", "fastest takes the known pirate passage (%s)" % names.call(fc.path))
+	ok(not sc.path.has(k.call("aurora")) and float(sc.risk) < float(fc.risk), "safest stays off the ambush passage (%s)" % names.call(sc.path))
+	ok(P.summary(fc) != "" and "risk" in P.summary(fc), "each profile has a cost line: " + P.summary(fc))
+	# avoid a faction's space, or go through it when there's no way round
+	var av: Dictionary = P.plan(kp, [nar], "fastest", "concord")
+	ok(not av.path.has(k.call("highbank")) and not av.path.has(k.call("concord_prime")) and not bool(av.through), "avoiding the Concord goes round their space (%s)" % names.call(av.path))
+	var rf: Dictionary = P.plan(kp, [k.call("foundry")], "fastest", "rust")
+	ok(bool(rf.through) and rf.path[-1] == k.call("foundry") and "No way round" in P.notes(rf), "no way round Rustbanner space goes through and says so")
+	# the map's plan flies the chosen profile: jumps follow it
+	gx.plan_clear()
+	gx.plan_dest(nar)
+	P.set_mode("quiet")
+	quiet = P.plan(kp, [nar], "quiet")
+	fast = P.plan(kp, [nar], "fastest")
+	ok(gx.route(kp, nar, false) == quiet.path and gx.plan_path(kp) == quiet.path, "jumps along the plan follow its profile")
+	ok(is_equal_approx(u.drive_cost(g.db.capital_planet(nar)), float(quiet.fuel)), "the plan's fuel is what the jump burns (%.1f)" % float(quiet.fuel))
+	ok(gx.route(kp, k.call("ember"), false).size() == 2 and gx.route(nar, kp, false).size() >= 2, "routes off the plan still work")
+	P.set_mode("fastest")
+	ok(gx.route(kp, nar, false) == fast.path, "switching profile reroutes the plan")
+	# refuel stops: a low tank tops up before leaving, a long haul stops at
+	# the last pump before the dry Gulf
+	var vh: int = k.call("vharr_hive")
+	u.st().drive = 40.0
+	var lo: Dictionary = P.plan(kp, [vh], "fastest")
+	ok(lo.refuel == [kp] and lo.hops == [vh] and "Refuel: here" in P.notes(lo), "a low tank tops up before leaving: " + P.notes(lo))
+	g.routes.discover("outlaw_port-farwatch")
+	var op: int = k.call("outlaw_port")
+	g.S.current = g.db.capital_planet(cr)
+	u.st().drive = u.DRIVE_TANK
+	var gulf: Dictionary = P.plan(cr, [k.call("pale_reach")], "fastest")
+	ok(gulf.hops.size() == 2 and gulf.hops[0] == op and gulf.refuel == [op] and not bool(gulf.short),
+		"a long haul refuels at Gallows Rock before the Gulf (%s, refuel %s)" % [names.call(gulf.hops), names.call(gulf.refuel)])
+	ok("Refuel: " + str(g.db.systems[op].name) in P.notes(gulf), "the panel names the refuel stop: " + P.notes(gulf))
+	g.S.current = g.db.capital_planet(kp)
+	u.st().drive = u.DRIVE_TANK
+	var full: Dictionary = P.plan(kp, [vh], "fastest")
+	ok(full.hops == [vh] and full.refuel.is_empty(), "a full tank makes it in one jump")
+	# stuck in the Gulf with no pump: the plan says so
+	var far: int = k.call("farwatch")
+	g.S.current = g.db.capital_planet(far)
+	u.st().drive = 10.0
+	var dry: Dictionary = P.plan(far, [k.call("pale_reach")], "fastest")
+	ok(bool(dry.short) and "fuel cells" in P.notes(dry), "a dry system with too little fuel is flagged")
+	# unreachable stops are skipped and named
+	g.S.current = g.db.capital_planet(kp)
+	u.st().drive = u.DRIVE_TANK
+	var none: Dictionary = P.plan(kp, [k.call("eidolon")], "fastest")
+	ok(none.path == [kp] and none.skipped == [k.call("eidolon")] and "No known route" in P.notes(none) and P.summary(none) == "No known route", "an unreachable stop is skipped and named")
+	# multi-stop: every stop ends a jump, in order
+	var ms: Dictionary = P.plan(kp, [k.call("clan_hold"), nar], "fastest")
+	ok(ms.hops.size() == 2 and ms.hops[0] == k.call("clan_hold") and ms.hops[1] == nar, "each stop ends a jump (%s)" % names.call(ms.hops))
+	# the galaxy window lists every profile
+	gx.plan_dest(nar)
+	g.ui.open("galaxy")
+	ok(P.compare().size() == 4 and gx.plan_hop() == nar, "the window plans every profile; the next jump is the destination")
+	g.ui.close()
+	gx.plan_clear()
 
 ## Galaxy tasks 2.3 and 2.4: plotted routes, map controls on every device,
 ## search and overlay fog.
