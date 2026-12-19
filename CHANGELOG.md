@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.94.0 (2026-12-19)
+
+- Dev docs: added credit-saving working rules to the codebase map.
+- Galactic Atlas: every new game is on one fixed, hand-shaped map of 25 star systems, with the Concord at the centre, the Rustbanner Clans to the west, the Vharr Swarm to the north-east and the uncharted Eastern Gulf beyond.
+- You still start at Kepler Reach. Ember Verge, Glacier Drift and Aurora Expanse are now Concord worlds around it; Eidolon Rift has moved out to the far east, past the Eastern Gulf.
+- Gallows Rock now has a lawless system of its own in independent space.
+- Saves from before the atlas start a new game; the old save is kept beside it as a .pre-atlas backup.
+
 ## v0.93.1 (2026-12-19)
 
 - Added the plan for the galaxy redesign: a fixed 25-system map with regions, routes, local law, a living economy and faction politics. No gameplay changes yet.
