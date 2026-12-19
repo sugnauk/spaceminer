@@ -10,7 +10,7 @@ extends Control
 ## View state lives in g.ui.gmap so it survives window rebuilds. Orders are
 ## given from the side panel (ui.gd fill_galaxy_side).
 ## Dev: --map-overlay <name>, --map-zoom <z>, --map-system, --reveal (every
-## system surveyed), --map-sim <seconds> (fast-forward faction strategy).
+## system surveyed), --map-passages (every hidden passage known), --map-sim <seconds> (fast-forward faction strategy).
 
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
@@ -66,6 +66,13 @@ func _init(game):
 					var gst: Dictionary = g.galaxy.state()
 					if not gst.contested.is_empty():
 						break
+			if args[i] == "--map-passages":
+				# dev: mark every hidden passage known, for renders
+				var found: Dictionary = g.galaxy.state().get("passages", {})
+				for r in g.db.routes:
+					if bool(r.hidden):
+						found[str(r.id)] = true
+				g.galaxy.state()["passages"] = found
 			if args[i] == "--reveal":
 				for si in range(g.db.systems.size()):
 					g.galaxy.reveal(si, 2)
@@ -81,22 +88,111 @@ func overlay() -> String:
 func set_overlay(o: String):
 	st.overlay = o
 
-## Faint spiral-arm dust behind the systems, following the generator's arms.
+## Atlas frame (galaxy units): the 16:10 frame of docs/galaxy/reference_map.png,
+## x -1..1, y -0.625..0.625 (galaxy/atlas.gd to_galaxy). A seeded dev galaxy
+## that spills past it widens the fit to its bounding box.
+const FRAME := Rect2(-1.0, -0.625, 2.0, 1.25)
+## The baked backdrop covers the frame plus a margin so panning stays inside
+## the nebula.
+const NEB_RECT := Rect2(-1.3, -0.85, 2.6, 1.7)
+const NEB_W := 384
+const NEB_H := 252
+const C_HIGHWAY := Color("#3fe3ff")
+const C_LANE := Color(0.86, 0.9, 1.0)
+const C_PASSAGE := Color("#ffd23f")
+const C_CORRIDOR := Color("#ff5a4a")
+const C_GATE := Color("#ffc94a")
+const C_GOLD := Color("#ffc457")
+## Region tints in the nebula (atlas region keys, tools/content_atlas.py).
+const REGION_TINT := {
+	"crucible": Color("#9a5a22"), "veil": Color("#7a2ab0"), "gulf": Color("#2a3a8a"),
+	"narrows": Color("#b07020"), "north_bank": Color("#4a3a7a"), "south_bank": Color("#6a2a8a"),
+	"graveyard": Color("#8a5a24"), "maelstrom": Color("#8a2aa0"),
+}
+## Baked once per galaxy and shared by every map the window builds.
+static var neb_tex: Texture2D
+static var neb_key := ""
+static var glow_tex: Texture2D
+
+## Starfield dust and the nebula texture behind the systems.
 func _make_dust():
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(g.S.get("galaxy", {}).get("seed", 1))
-	var k0: Vector2 = g.db.systems[0].pos
-	var arm0 := k0.angle() - k0.length() * 2.6
-	var arms := 3 if g.db.systems.size() < 80 else 4
-	for i in range(900):
-		var r := pow(rng.randf(), 0.7)
-		var a: float
-		if i < 160:
-			a = rng.randf() * TAU
-			r *= 0.35
-		else:
-			a = arm0 + (i % arms) * TAU / arms + r * 2.6 + rng.randf_range(-0.28, 0.28) * (1.2 - r)
-		dust.append([Vector2.from_angle(a) * r * 1.05, rng.randf(), rng.randf()])
+	for i in range(700):
+		var q := Vector2(rng.randf_range(NEB_RECT.position.x, NEB_RECT.end.x), rng.randf_range(NEB_RECT.position.y, NEB_RECT.end.y))
+		dust.append([q, rng.randf(), rng.randf()])
+	if glow_tex == null:
+		var gt := GradientTexture2D.new()
+		gt.width = 64
+		gt.height = 64
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.35, Color(1, 1, 1, 0.35))
+		gt.gradient = gr
+		glow_tex = gt
+	bake_nebula()
+
+## Bake the nebula: two noise fields (FastNoiseLite, native) tinted by a low
+## resolution field of the atlas regions' blobs, composed once into an RGB8
+## texture. ~NEB_W x NEB_H pixels, a few tens of ms; cached per galaxy.
+func bake_nebula():
+	var gseed := int(g.S.get("galaxy", {}).get("seed", 1))
+	var key := "%d:%d" % [gseed, g.db.systems.size()]
+	if neb_tex != null and neb_key == key:
+		return
+	var n1 := FastNoiseLite.new()
+	n1.seed = gseed
+	n1.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n1.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n1.fractal_octaves = 5
+	n1.frequency = 0.011
+	var n2 := FastNoiseLite.new()
+	n2.seed = gseed + 7
+	n2.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n2.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	n2.fractal_octaves = 4
+	n2.frequency = 0.018
+	var a1: PackedByteArray = n1.get_image(NEB_W, NEB_H).get_data()
+	var a2: PackedByteArray = n2.get_image(NEB_W, NEB_H).get_data()
+	# region tint field at 1/8 resolution, upscaled bilinear
+	var tw := NEB_W / 8
+	var th := NEB_H / 8
+	var tint := Image.create(tw, th, false, Image.FORMAT_RGB8)
+	var blobs: Array = []
+	var aspect := 1.6
+	if g.db.data.has("ATLAS") and g.db.is_atlas():
+		aspect = float(g.db.data.ATLAS.get("aspect", 1.6))
+		for r in g.db.data.ATLAS.regions:
+			var col: Color = REGION_TINT.get(str(r.key), Color("#3a2a6a"))
+			for b in r.blobs:
+				var c := Vector2((float(b[0]) - 50.0) / 50.0, (float(b[1]) - 50.0) / 50.0 / aspect)
+				blobs.append([c, float(b[2]) / 50.0 * 1.6, col])
+	for y in range(th):
+		for x in range(tw):
+			var q := NEB_RECT.position + Vector2((x + 0.5) / tw * NEB_RECT.size.x, (y + 0.5) / th * NEB_RECT.size.y)
+			var c := Color(0.16, 0.09, 0.30)  # a purple wash everywhere
+			for b in blobs:
+				var d: float = q.distance_to(b[0]) / float(b[1])
+				var k := exp(-d * d * 1.6)
+				c = c.lerp(b[2], clampf(k, 0.0, 1.0) * 0.9)
+			tint.set_pixel(x, y, c)
+	tint.resize(NEB_W, NEB_H, Image.INTERPOLATE_CUBIC)
+	var tb: PackedByteArray = tint.get_data()
+	var out := PackedByteArray()
+	out.resize(NEB_W * NEB_H * 3)
+	for i in range(NEB_W * NEB_H):
+		var v1 := a1[i] / 255.0
+		var v2 := a2[i] / 255.0
+		var cloud := v1 * v1 * 1.1 + pow(v2, 3.0) * 0.45
+		for ch in range(3):
+			var base := 0.012 if ch < 2 else 0.04
+			out[i * 3 + ch] = int(clampf(base + tb[i * 3 + ch] / 255.0 * cloud * 1.15, 0.0, 1.0) * 255.0)
+	neb_tex = ImageTexture.create_from_image(Image.create_from_data(NEB_W, NEB_H, false, Image.FORMAT_RGB8, out))
+	neb_key = key
 
 func _process(dt):
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 6.0))
@@ -111,11 +207,15 @@ func thumb(pi: int) -> Texture2D:
 
 # ---------------------------------------------------------------- geometry
 
-## Fit: the galaxy's bounding box fills the map at zoom 1, leaving room for
-## the header above and the legend below.
+## Fit: the 16:10 atlas frame fills the map's width at zoom 1; when the map
+## is wider than 16:10 the frame's empty top and bottom edges are cropped,
+## but never the systems (plus room for crowns and names), which sit between
+## the header and the legend rows.
 var fit_c := Vector2.ZERO
 var fit_k := 1.0
 var fit_size := Vector2.ZERO
+const HEAD_H := 46.0
+const FOOT_H := 50.0
 
 func refit():
 	if fit_size == size:
@@ -126,16 +226,19 @@ func refit():
 	for sy in g.db.systems:
 		lo = lo.min(sy.pos)
 		hi = hi.max(sy.pos)
-	fit_c = (lo + hi) * 0.5
-	var ext := (hi - lo).max(Vector2(0.2, 0.2))
-	fit_k = minf((size.x - 120.0) / ext.x, (size.y - 130.0) / ext.y)
+	var sys_box := Rect2(lo, hi - lo).grow_individual(0.04, 0.07, 0.04, 0.05)
+	var box := FRAME.merge(sys_box)
+	var avail_h := size.y - HEAD_H - FOOT_H
+	fit_k = maxf(1.0, minf((size.x - 24.0) / box.size.x, minf(size.y / box.size.y, avail_h / sys_box.size.y)))
+	# the systems' centre sits midway between the header and the legend
+	fit_c = Vector2(box.get_center().x, sys_box.get_center().y - (HEAD_H - FOOT_H) * 0.5 / fit_k)
 
 func gscale() -> float:
 	return fit_k * float(st.gz)
 
 func to_screen(p: Vector2) -> Vector2:
 	refit()
-	return size * 0.5 + Vector2(0, 4) + (p - fit_c) * gscale() + st.pan
+	return size * 0.5 + (p - fit_c) * gscale() + st.pan
 
 func sys_screen(si: int) -> Vector2:
 	return to_screen(g.db.systems[si].pos)
@@ -287,32 +390,23 @@ func _draw():
 
 func draw_galaxy(a: float):
 	var t := anim()
-	# backdrop: core glow and arm dust
-	var c := to_screen(Vector2.ZERO)
+	# backdrop: the baked nebula, then starfield dust
 	refit()
-	for k in range(6):
-		draw_circle(c, gscale() * (0.42 - k * 0.065), Color(0.55, 0.45, 0.75, 0.025 * a))
-	draw_circle(c, gscale() * 0.05, Color(1.0, 0.9, 0.75, 0.10 * a))
+	if neb_tex != null:
+		var r0 := to_screen(NEB_RECT.position)
+		var r1 := to_screen(NEB_RECT.end)
+		draw_texture_rect(neb_tex, Rect2(r0, r1 - r0), false, Color(1, 1, 1, a))
 	for d in dust:
 		var p := to_screen(d[0])
 		if p.x < 0 or p.y < 0 or p.x > size.x or p.y > size.y:
 			continue
-		var tw: float = 0.25 + 0.35 * float(d[1])
-		draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if float(d[2]) > 0.93 else 1.0)), Color(0.75, 0.78, 1.0, tw * 0.5 * a))
+		var tw: float = 0.25 + 0.45 * float(d[1])
+		var big := float(d[2]) > 0.94
+		draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if big else 1.0)), Color(0.8, 0.84, 1.0, tw * (0.8 if big else 0.55) * a))
+	place_labels(g.db.system_of(int(g.S.current)))
+	draw_regions(a)
 	var ov := overlay()
 	var here: int = g.db.system_of(int(g.S.current))
-	# territory halos sit under the lanes
-	if ov == "territory":
-		for si in range(g.db.systems.size()):
-			if g.galaxy.known(si) < 1:
-				continue
-			var o: String = g.galaxy.owner(si)
-			if o == "":
-				continue
-			var col := owner_color(o)
-			var p := sys_screen(si)
-			draw_circle(p, 26.0, Color(col, 0.10 * a))
-			draw_circle(p, 17.0, Color(col, 0.12 * a))
 	draw_lanes(a, ov)
 	# route preview
 	if sys_sel != here and g.galaxy.known(sys_sel) >= 1:
@@ -321,14 +415,12 @@ func draw_galaxy(a: float):
 			dashed(sys_screen(int(r[i])), sys_screen(int(r[i + 1])), Color(1.0, 0.82, 0.4, 0.9 * a), 2.0, 4.0)
 	draw_mission_route(a, t)
 	draw_overlay_under(a, ov, t)
-	place_labels(here)
 	for si in range(g.db.systems.size()):
 		draw_star(si, a, ov, here, t)
 	draw_overlay_over(a, ov, t)
 	draw_mission_systems(a, t)
 	# header and legend
-	txt(Vector2(10, 18), "GALAXY  •  " + str(OVERLAY_NAMES[ov]).to_upper(), Color(0.85, 0.92, 1.0, a))
-	txt(Vector2(10, 34), "Wheel: zoom   Right-drag: pan   Double-click: open system", Color(0.55, 0.62, 0.72, a))
+	draw_header(a, ov)
 	draw_legend(a, ov)
 
 # ------------------------------------------------------------ missions (v0.55)
@@ -417,6 +509,7 @@ func draw_mission_planets(z: float):
 ## important systems pick first, each tries below, above, right, then left;
 ## a name with no free spot is left out (hover or select it to see it).
 var labels := {}
+var label_rects: Array = []
 func place_labels(here: int):
 	labels.clear()
 	var order: Array = []
@@ -429,8 +522,11 @@ func place_labels(here: int):
 			continue
 		order.append(si)
 		# overlays that mark the space above a star keep labels out of it
-		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger"] else 11.0
-		stars.append(Rect2(p - Vector2(11, up), Vector2(22, 11.0 + up)))
+		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger"] else 12.0
+		if bool(g.db.systems[si].capital):
+			up = maxf(up, 30.0)  # crown or START tag
+		var hw := 26.0 if bool(g.db.systems[si].get("start", false)) else 12.0
+		stars.append(Rect2(p - Vector2(hw, up), Vector2(hw * 2.0, 12.0 + up)))
 	var prio := func(si: int) -> float:
 		var v := float(g.db.systems[si].value)
 		if si == here or si == sys_sel or si == hover:
@@ -440,11 +536,11 @@ func place_labels(here: int):
 		return v
 	order.sort_custom(func(x, y): return prio.call(x) > prio.call(y))
 	var h := float(g.ui.fs(8))
-	var used: Array = [Rect2(0, 0, 420, 40), Rect2(0, size.y - h - 14.0, size.x, h + 14.0)]
+	var used: Array = [Rect2(0, 0, 380, HEAD_H - 4.0), Rect2(0, size.y - FOOT_H, size.x, FOOT_H)]
 	for si in order:
 		var p := sys_screen(si)
 		var w := text_w(str(g.db.systems[si].name)) + 4.0
-		for off in [Vector2(0, 26), Vector2(0, -16), Vector2(14 + w * 0.5, 5), Vector2(-14 - w * 0.5, 5)]:
+		for off in [Vector2(0, 26), Vector2(0, -16), Vector2(14 + w * 0.5, 5), Vector2(-14 - w * 0.5, 5), Vector2(14 + w * 0.5, 19), Vector2(-14 - w * 0.5, 19), Vector2(0, 40)]:
 			var base: Vector2 = p + off
 			var r := Rect2(base + Vector2(-w * 0.5, -h + 2), Vector2(w, h))
 			var ok := r.position.x >= 2 and r.end.x <= size.x - 2
@@ -462,35 +558,83 @@ func place_labels(here: int):
 				used.append(r)
 				labels[si] = base
 				break
+	label_rects = used.slice(2) + stars
+
+## Route records to draw: the atlas routes (hidden passages too), or the
+## seeded galaxy's plain lanes.
+func route_list() -> Array:
+	if not g.db.routes.is_empty():
+		return g.db.routes
+	var out: Array = []
+	for l in g.db.lanes:
+		out.append({"ia": int(l[0]), "ib": int(l[1]), "cls": "lane", "hidden": false, "charted": true, "id": ""})
+	return out
+
+## A hidden passage stays invisible until the player knows it. Discovery
+## (Phase 4.3) records route ids in the galaxy state's "passages".
+func passage_known(r: Dictionary) -> bool:
+	return gal().get("passages", {}).has(str(r.get("id", "")))
+
+## Uncharted space (the Eastern Gulf): drawn dim and dashed until charted.
+func uncharted(si: int) -> bool:
+	return str(g.db.systems[si].get("territory", "")) == "uncharted"
 
 func draw_lanes(a: float, ov: String):
 	var bmax := 1.0
 	for s in g.db.systems:
 		bmax = maxf(bmax, float(s.betweenness))
-	for l in g.db.lanes:
-		var i: int = l[0]
-		var j: int = l[1]
+	var glow := 0.75 + 0.25 * sin(anim() * 1.6)
+	for r in route_list():
+		var i: int = int(r.ia)
+		var j: int = int(r.ib)
+		var cls := str(r.cls)
+		if bool(r.hidden):
+			if passage_known(r):
+				draw_passage(sys_screen(i), sys_screen(j), C_CORRIDOR if cls == "corridor" else C_PASSAGE, a)
+			continue
 		var ki: int = g.galaxy.known(i)
 		var kj: int = g.galaxy.known(j)
 		if ki < 1 and kj < 1:
 			continue
 		var p1 := sys_screen(i)
 		var p2 := sys_screen(j)
-		if ki < 1 or kj < 1:
-			dashed(p1, p2, Color(0.5, 0.6, 0.8, 0.22 * a), 1.0, 3.0)
+		if ki < 1 or kj < 1 or not bool(r.charted):
+			dashed(p1, p2, Color(0.6, 0.7, 0.9, 0.3 * a), 1.0, 3.0)
 			continue
-		var col := Color(0.5, 0.62, 0.85, 0.42 * a)
-		var w := 1.5
-		if ov == "territory":
-			var oi: String = g.galaxy.owner(i)
-			if oi != "" and oi == g.galaxy.owner(j):
-				col = Color(owner_color(oi), 0.6 * a)
-				w = 2.5
-		elif ov == "trade":
+		if ov == "trade":
 			var k := (float(g.db.systems[i].betweenness) + float(g.db.systems[j].betweenness)) / (2.0 * bmax)
-			col = Color(1.0, 0.78, 0.35, (0.25 + 0.65 * k) * a)
-			w = 1.0 + 4.0 * k
-		draw_line(p1, p2, col, w)
+			draw_line(p1, p2, Color(1.0, 0.78, 0.35, (0.25 + 0.65 * k) * a), 1.0 + 4.0 * k, true)
+			continue
+		if cls == "highway":
+			draw_line(p1, p2, Color(C_HIGHWAY, 0.10 * glow * a), 9.0, true)
+			draw_line(p1, p2, Color(C_HIGHWAY, 0.22 * glow * a), 5.0, true)
+			draw_line(p1, p2, Color(C_HIGHWAY.lerp(Color.WHITE, 0.3), 0.95 * a), 2.0, true)
+		else:
+			draw_line(p1, p2, Color(C_LANE, 0.42 * a), 1.0, true)
+
+## A known hidden passage: a dashed curve bowed off the straight line, with
+## an arrowhead at its far end.
+func draw_passage(p1: Vector2, p2: Vector2, col: Color, a: float):
+	var mid := (p1 + p2) * 0.5
+	var bow := (p2 - p1).orthogonal() * 0.18
+	var pts: Array = []
+	for k in range(33):
+		var u := k / 32.0
+		pts.append(p1.lerp(mid + bow, u).lerp((mid + bow).lerp(p2, u), u))
+	for k in range(0, 32, 2):
+		draw_line(pts[k], pts[k + 1], Color(col, 0.9 * a), 2.0, true)
+	var dir: Vector2 = (pts[32] - pts[29]).normalized()
+	var tip: Vector2 = pts[32] - dir * 10.0
+	var n := dir.orthogonal() * 5.0
+	draw_colored_polygon(PackedVector2Array([tip + dir * 7.0, tip + n, tip - n]), Color(col, 0.95 * a))
+
+## The Narrows is drawn as a gate diamond, not a star.
+func is_gate(si: int) -> bool:
+	var sy: Dictionary = g.db.systems[si]
+	return str(sy.get("region", "")) == "narrows" and str(sy.archetype) == "chokepoint"
+
+func glow(p: Vector2, r: float, col: Color):
+	draw_texture_rect(glow_tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 func draw_star(si: int, a: float, ov: String, here: int, t: float):
 	var sy: Dictionary = g.db.systems[si]
@@ -500,36 +644,123 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 	var kn: int = g.galaxy.known(si)
 	var star := Color(sy.star)
 	if kn < 1:
-		draw_circle(p, 3.0, Color(star, 0.12 * a))
+		glow(p, 6.0, Color(star, 0.25 * a))
 		draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color(star, 0.6 * a))
 		return
 	var o: String = g.galaxy.owner(si)
 	var oc := owner_color(o)
-	# owner ring (all overlays): territory is never lost from view
-	draw_circle(p, 9.0, Color(0.02, 0.03, 0.06, 0.9 * a))
-	draw_arc(p, 9.0, 0, TAU, 28, Color(oc, (0.95 if o != "" else 0.45) * a), 2.0)
-	if bool(sy.protected) and not g.db.is_home(si):
-		draw_arc(p, 12.5, 0, TAU, 32, Color(oc, 0.55 * a), 1.0)
-	draw_circle(p, 4.0, Color(star, a))
-	draw_circle(p, 6.0, Color(star, 0.25 * a))
-	if bool(sy.capital):
-		# crown
-		var cp := p + Vector2(0, -15)
-		var pts := PackedVector2Array([cp + Vector2(-6, 3), cp + Vector2(-6, -3), cp + Vector2(-3, 0), cp + Vector2(0, -5), cp + Vector2(3, 0), cp + Vector2(6, -3), cp + Vector2(6, 3)])
-		draw_colored_polygon(pts, Color(C_YOU if si == 0 else Color("#ffc457"), a))
+	var cap := bool(sy.capital) and not bool(sy.get("start", false))
+	var big := 1.3 if (cap or bool(sy.get("start", false))) else 1.0
+	# the star's light: owner colour on the territory overlay, its own colour otherwise
+	var lc := oc if (ov == "territory" and o != "") else star
+	if uncharted(si):
+		lc = Color(0.7, 0.8, 1.0)
+	var tw := 0.85 + 0.15 * sin(t * 2.0 + si * 1.7)
+	if is_gate(si):
+		glow(p, 26.0, Color(C_GATE, 0.35 * tw * a))
+		var d := 9.0
+		var dia := PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0), p + Vector2(0, -d)])
+		draw_colored_polygon(dia, Color(0.05, 0.04, 0.02, 0.85 * a))
+		draw_polyline(dia, Color(C_GATE, a), 2.5, true)
+	elif uncharted(si):
+		glow(p, 12.0, Color(lc, 0.30 * tw * a))
+		draw_circle(p, 3.0, Color(0.85, 0.9, 1.0, 0.8 * a))
+		draw_arc(p, 6.5, 0, TAU, 20, Color(0.7, 0.8, 1.0, 0.45 * a), 1.0, true)
+	else:
+		glow(p, 22.0 * big, Color(lc, 0.30 * tw * a))
+		glow(p, 11.0 * big, Color(lc, 0.55 * a))
+		# owner ring (all overlays): territory is never lost from view
+		draw_arc(p, 8.0 * big, 0, TAU, 28, Color(oc, (0.95 if o != "" else 0.45) * a), 2.0, true)
+		if bool(sy.protected) and not g.db.is_home(si):
+			draw_arc(p, 11.5 * big, 0, TAU, 32, Color(oc, 0.45 * a), 1.0, true)
+		draw_circle(p, 4.5 * big, Color(lc.lerp(Color.WHITE, 0.55), a))
+		draw_circle(p, 2.2 * big, Color(1, 1, 1, a))
+	if cap:
+		draw_crown(p + Vector2(0, -19), a)
+	if bool(sy.get("start", false)):
+		draw_start_tag(p + Vector2(0, -21), a)
 	draw_glyph(p + Vector2(13, -11), str(sy.archetype), a)
 	if si == here:
 		var pr := 15.0 + 2.0 * sin(t * 3.0)
-		draw_arc(p, pr, 0, TAU, 36, Color(0.5, 1.0, 0.8, 0.9 * a), 2.0)
+		draw_arc(p, pr, 0, TAU, 36, Color(0.5, 1.0, 0.8, 0.9 * a), 2.0, true)
 	if si == sys_sel:
 		for q in range(4):
 			var ang := q * PI * 0.5 + PI * 0.25
 			var cpos := p + Vector2.from_angle(ang) * 19.0
 			draw_line(cpos, cpos + Vector2.from_angle(ang + PI * 0.75) * 6.0, Color(1, 0.85, 0.45, a), 2.0)
 			draw_line(cpos, cpos + Vector2.from_angle(ang - PI * 0.75) * 6.0, Color(1, 0.85, 0.45, a), 2.0)
-	var name_col := Color(1, 1, 1, a) if (si == sys_sel or si == hover or si == here) else Color(0.82, 0.86, 0.92, 0.85 * a)
+	var name_col := Color(1, 1, 1, a) if (si == sys_sel or si == hover or si == here) else Color(0.9, 0.93, 0.97, 0.92 * a)
+	if uncharted(si) and si != sys_sel and si != hover:
+		name_col = Color(0.75, 0.8, 0.9, 0.75 * a)
 	if labels.has(si):
 		txt(labels[si], str(sy.name), name_col, 8, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+## Gold crown over a faction capital.
+func draw_crown(cp: Vector2, a: float):
+	var pts := PackedVector2Array([cp + Vector2(-7, 4), cp + Vector2(-7, -3), cp + Vector2(-3.5, 0), cp + Vector2(0, -6), cp + Vector2(3.5, 0), cp + Vector2(7, -3), cp + Vector2(7, 4)])
+	glow(cp, 12.0, Color(C_GOLD, 0.35 * a))
+	draw_colored_polygon(pts, Color(C_GOLD, a))
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.35, 0.2, 0.02, a), 1.0, true)
+	for q in [Vector2(-7, -3), Vector2(0, -6), Vector2(7, -3)]:
+		draw_circle(cp + q, 1.6, Color(1, 0.95, 0.7, a))
+
+## The START tag over the new-game system.
+func draw_start_tag(c: Vector2, a: float):
+	var lab := "START"
+	var w := text_w(lab, 7) + 16.0
+	var hh := 7.0
+	var poly := PackedVector2Array([c + Vector2(-w * 0.5, 0), c + Vector2(-w * 0.5 + 5, -hh), c + Vector2(w * 0.5 - 5, -hh), c + Vector2(w * 0.5, 0), c + Vector2(w * 0.5 - 5, hh), c + Vector2(-w * 0.5 + 5, hh)])
+	draw_colored_polygon(poly, Color(0.12, 0.08, 0.0, 0.9 * a))
+	draw_polyline(poly + PackedVector2Array([poly[0]]), Color(C_GOLD, a), 1.5, true)
+	txt(c + Vector2(0, 4), lab, Color(C_GOLD, a), 7, HORIZONTAL_ALIGNMENT_CENTER, w)
+
+## Atlas region names in spaced caps along their rotation (ATLAS.regions).
+## A region named after a system (The Narrows) leaves the name to the star.
+func draw_regions(a: float):
+	if not (g.db.is_atlas() and g.db.data.has("ATLAS")):
+		return
+	var names := {}
+	for sy in g.db.systems:
+		names[str(sy.name)] = true
+	var aspect := float(g.db.data.ATLAS.get("aspect", 1.6))
+	var fz: int = g.ui.fs(9)
+	for r in g.db.data.ATLAS.regions:
+		if names.has(str(r.name)):
+			continue
+		var lp := to_screen(Vector2((float(r.label[0]) - 50.0) / 50.0, (float(r.label[1]) - 50.0) / 50.0 / aspect))
+		var s := spaced(str(r.name).to_upper())
+		var w := fnt().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz).x
+		# a region name never sits over a star or a system name
+		var rot := deg_to_rad(float(r.rot))
+		var half := Vector2(w * 0.5 * absf(cos(rot)) + fz * 0.5 * absf(sin(rot)), w * 0.5 * absf(sin(rot)) + fz * 0.5 * absf(cos(rot)))
+		var box := Rect2(lp - half * 0.8, half * 1.6)
+		var clear := true
+		for u in label_rects:
+			if box.intersects(u):
+				clear = false
+				break
+		if not clear:
+			continue
+		draw_set_transform(lp, rot, Vector2.ONE)
+		draw_string(fnt(), Vector2(-w * 0.5, fz * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Color(0.78, 0.8, 0.95, 0.3 * a))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func spaced(s: String) -> String:
+	var out := ""
+	for i in range(s.length()):
+		out += s[i] + (" " if s[i] != " " else "  ")
+	return out.strip_edges()
+
+## Header: "SETTLED SPACE / 25 SYSTEMS" on an angled plate, the overlay and
+## the controls under it.
+func draw_header(a: float, ov: String):
+	var title := spaced("SETTLED SPACE") + "   /   " + spaced("%d SYSTEMS" % g.db.systems.size())
+	var w := text_w(title, 9) + 36.0
+	var plate := PackedVector2Array([Vector2(0, 0), Vector2(w + 18, 0), Vector2(w, 26), Vector2(0, 26)])
+	draw_colored_polygon(plate, Color(0.02, 0.04, 0.08, 0.82 * a))
+	draw_polyline(PackedVector2Array([Vector2(0, 26), Vector2(w, 26), Vector2(w + 18, 0)]), Color(0.35, 0.6, 0.8, 0.8 * a), 1.0, true)
+	txt(Vector2(12, 19), title, Color(0.9, 0.95, 1.0, a), 9)
+	txt(Vector2(12, 40), str(OVERLAY_NAMES[ov]).to_upper() + "    Wheel: zoom   Right-drag: pan   Double-click: open system", Color(0.6, 0.68, 0.78, 0.9 * a), 7)
 
 ## Small archetype marks beside a star.
 func draw_glyph(p: Vector2, arch: String, a: float):
@@ -649,7 +880,7 @@ func legend_items(ov: String) -> Array:
 			for d in g.factions.DEFS:
 				out.append([g.factions.color(d.key), str(d.short)])
 			out.append([C_FREE, "Unclaimed"])
-			out.append([Color(0.8, 0.85, 0.9), "Double ring = protected home region, crown = capital"])
+			out.append([Color(0.8, 0.85, 0.9), "Double ring = protected, crown = capital"])
 			return out
 		"trade":
 			return [[Color("#ffc457"), "Junctions and free ports (+sale price)"], [Color(1.0, 0.78, 0.35), "Lane width = traffic through it"]]
@@ -663,19 +894,36 @@ func legend_items(ov: String) -> Array:
 			return [[C_YOU, "Arc = your share of ring sectors"], [C_YOU, "Dot = station, square = Great station"]]
 	return []
 
+## Two legend rows: the overlay's key, and under it the route key the atlas
+## shares with the reference map (highway, local lane, hidden passage, gate).
 func draw_legend(a: float, ov: String):
-	var items := legend_items(ov)
-	var x := 10.0
-	var y := size.y - 12.0
 	var h: float = g.ui.fs(8) + 8.0
-	var tot := 0.0
-	for it in items:
-		tot += 16.0 + text_w(str(it[1])) + 14.0
-	draw_rect(Rect2(Vector2(4, y - h + 2), Vector2(minf(size.x - 8, tot + 8), h)), Color(0.02, 0.03, 0.06, 0.8 * a))
-	for it in items:
+	draw_rect(Rect2(Vector2(0, size.y - FOOT_H), Vector2(size.x, FOOT_H)), Color(0.02, 0.03, 0.06, 0.78 * a))
+	draw_line(Vector2(0, size.y - FOOT_H), Vector2(size.x, size.y - FOOT_H), Color(0.35, 0.6, 0.8, 0.5 * a), 1.0)
+	var x := 10.0
+	var y := size.y - FOOT_H + h - 2.0
+	for it in legend_items(ov):
 		draw_rect(Rect2(Vector2(x, y - 10), Vector2(9, 9)), Color(it[0], a))
 		txt(Vector2(x + 14, y), str(it[1]), Color(0.82, 0.86, 0.92, a))
 		x += 16.0 + text_w(str(it[1])) + 14.0
+	x = 10.0
+	y = size.y - 8.0
+	var items := [["highway", "Highway"], ["lane", "Local lane"], ["passage", "Hidden passage"], ["gate", "Gate"]]
+	for it in items:
+		var c := Vector2(x + 14, y - 4)
+		match it[0]:
+			"highway":
+				draw_line(c - Vector2(13, 0), c + Vector2(13, 0), Color(C_HIGHWAY, 0.25 * a), 5.0)
+				draw_line(c - Vector2(13, 0), c + Vector2(13, 0), Color(C_HIGHWAY, a), 2.0)
+			"lane":
+				draw_line(c - Vector2(13, 0), c + Vector2(13, 0), Color(C_LANE, 0.6 * a), 1.0)
+			"passage":
+				dashed(c - Vector2(13, 0), c + Vector2(13, 0), Color(C_PASSAGE, a), 2.0, 3.0)
+			"gate":
+				var d := 5.0
+				draw_polyline(PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0), c + Vector2(0, -d)]), Color(C_GATE, a), 2.0)
+		txt(Vector2(x + 34, y), str(it[1]), Color(0.82, 0.86, 0.92, a))
+		x += 34.0 + text_w(str(it[1])) + 24.0
 
 func draw_system(z: float):
 	var s: Dictionary = g.db.systems[sys_sel]

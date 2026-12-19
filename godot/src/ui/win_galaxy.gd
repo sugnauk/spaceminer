@@ -43,6 +43,24 @@ func build_galaxy():
 
 
 
+## Where a system sits and what it is: "Concord space  •  Starting region",
+## "Eastern Gulf  •  Relic site". Seeded dev galaxies have no territory and
+## keep the archetype label alone.
+const TERRITORY_NAMES := {"concord": "Concord space", "rust": "Rustbanner space", "vharr": "Vharr space", "independent": "Independent space", "contested": "Contested space", "uncharted": "Uncharted space"}
+
+func place_line(si: int) -> String:
+	var s: Dictionary = g.db.systems[si]
+	var kind: String = "Starting region" if str(s.archetype) == "home" else g.galaxy.archetype_label(si)
+	var where := ""
+	var reg := str(s.get("region", ""))
+	if reg != "" and g.db.data.has("ATLAS") and str(s.get("territory", "")) == "uncharted":
+		for r in g.db.data.ATLAS.regions:
+			if str(r.key) == reg:
+				where = str(r.name)
+	if where == "":
+		where = str(TERRITORY_NAMES.get(str(s.get("territory", "")), ""))
+	return kind if where == "" else where + "  •  " + kind
+
 func fill_galaxy_side(side: VBoxContainer):
 	for c in side.get_children():
 		c.queue_free()
@@ -55,7 +73,7 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))
 		return
 	side.add_child(ui.lbl(str(s.name).to_upper(), 16, Color(s.star)))
-	side.add_child(ui.lbl(g.galaxy.archetype_label(si), 8, ui.C_CYAN))
+	side.add_child(ui.lbl(place_line(si), 8, ui.C_CYAN))
 	side.add_child(ui.wrap_lbl(str(s.desc), 8, ui.C_DIM, 280))
 	var o: String = g.galaxy.owner(si)
 	var otxt := "Owner: "
