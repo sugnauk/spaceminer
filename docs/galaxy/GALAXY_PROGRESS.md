@@ -34,7 +34,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone B: The Frontier
 
-- [ ] 3.1 Region modifier module
+- [x] 3.1 Region modifier module (PR #243)
 - [ ] 3.2 Regions in play
 - [ ] 3.3 Region content
 - [ ] 3.4 Hull and gear counters
@@ -136,3 +136,10 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   crime 6.x) must use it. The panel's rows come from
   `win_galaxy.gd system_facts()`; fill "Imports, exports" from 8.x and add
   region hazards from 3.1 in `hazards_text()`.
+- 3.1 notes: `galaxy/regions.gd` (`g.regions`) answers "what environment
+  is here": `of_system(si)`, `of_planet(wi)`, `here()` and `at_atlas(p)`
+  (a 40x25 grid built from the ATLAS.regions blobs). Shapes and system
+  membership come from the atlas data; the modifier values (scan, detect,
+  fuel, speed, wear, hazard, rocks, rescue), HUD warning and counter text
+  per region are in `regions.gd MODS`. Nothing applies them yet: 3.2 wires
+  them into flight, scanning, combat and fuel, warnings first.
