@@ -1,0 +1,22 @@
+{
+ "name": "vx_city_billboard",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 14,
+ "pad": 1,
+ "depth": 54,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -24.75,
+    2.25
+   ],
+   [
+    24.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

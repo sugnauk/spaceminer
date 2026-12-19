@@ -1,0 +1,26 @@
+{
+ "name": "vx_city_fueltruck",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 18,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    25.5,
+    7.5
+   ],
+   [
+    25.5,
+    -6.0
+   ],
+   [
+    18.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -10,6 +10,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `godot/content.json` | Generated data tables (resources, hulls, units, structures, plans, codex). **Edit `tools/content.py` (+ `content_codex.py`) and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
 | `godot/src/<area>/` | One module per system; see below |
 | `godot/src/tests/` | Headless test suites (see Testing) |
+| `art/voxel/pipeline/city.py` | City voxel kit (`vx_city_*`: megatowers, shop shells, train, terminal, railings, signs) |
 | `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `kiosk_shot.gd` (screenshot the Security office kiosk, run under xvfb-run), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
 | `godot/shaders/`, `godot/assets/` | Shaders; music, sfx, fonts, brand, voxel models |
 | `tools/` | `content.py` (data), `release.py` (CI release), `audio.py` (generated sound), `brand*.py`, `foot_sweep.sh`, `test.sh` |
@@ -29,7 +30,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `flight/` | `ship`, `pilot`, `dogfight`, `combat` + `combat_view` + `damage`, `fuel`, `hold`, `haul`, `interact` (the E key), `lightspeed`, `traffic`, `travel_events`, `aboard` | core, rework, raids |
 | `careers/` | `economy`, `trade`, `merchant`, `industry`, `fleet` (drones/units), `claims`, `plots`, `salvage`, `explore`, `merc`, `outlaws`, `law`, `contraband`, `boarding`, `jobs` + `mission_log` (`mlog`) + `payscale` (`pay`) + `tiers` + `ladder`, `crafting`, `roles`, `accounts`, `base`, `home`, `flagship` | core, rework, missions, raids, hunts, flagship, goals |
 | `onfoot/` | `personal` (your character), `ground` (on-foot combat), `gait`, `gear`, `loadout`, `suits`, `companions` (+ follow), `foot_bot`, `foot_zoom`, `area_map`, `foot_map`, `wristlink` | rework, suits, area |
-| `planets/` | `capitals`, `city_shop`, `sites`, `site_map`, `landing`, `descent`, `surface` + `surface_gen` + `terrain`, `wilds`, `outposts` (land claims), `weather`, `ground_kit` + `rover` (rover, hand tools), `local_makes`, `moon_view` | planets, outposts |
+| `planets/` | `capitals` + `city_gen` (cyberpunk capital: port/market/show districts, mag-train, terraces), `city_shop`, `sites`, `site_map`, `landing`, `descent`, `surface` + `surface_gen` + `terrain`, `wilds`, `outposts` (land claims), `weather`, `ground_kit` + `rover` (rover, hand tools), `local_makes`, `moon_view` | planets, outposts |
 | `stations/` | `exchange` + `exchange_dock`, `hangar` (+ sizes, `bay_door`, `flight_deck`), `home_base`, `contract_board` (Contract Hub / Back Room terminal); Gallows Rock outlaw port: `universe.outlaw_si()`, `exchange_dock.den_port()`, `exchange.gd` `den` + `DEN_ZONES`, `sales_hall` + `sales_ui`, shops (`shop_items`, `shop_panel`, `shop_card` (the item card every shop shares, stations and ground), `paint_shop`, `decor_shop`), `decor` + `decor_mode`, `ship_layout`, `site_layout` + `site_furnish`, `derelict`, `station_crowd`, `airlock_seq`, panels | rework, core (`test_exchange`), area, flagship |
 | `factions/` | `factions`, `reputation`, `diplomacy`, `ftech`, `colonies`, `endgame`, `faction_style` | core, diplomacy |
 | `progression/` | `plans`, `goals`, `progress`, `feats`, `codex`, `guided_start` (`guided`) | core, goals, rework |

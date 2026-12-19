@@ -59,37 +59,56 @@ func test_city_sites():
 	ok(g.sites.capitals.maker(1) == "WarTech" and g.sites.capitals.maker(0) == "Optimus", "each capital is a ship maker's home")
 	ok(str(c0.ground) == "sand" and str(g.sites.site("city_boreal").ground) == "meadow" and int(Gen.biome_of(g.sites.site("city_lumen"))) == 1, "cities get their planet's ground")
 
+func _district(key: String, d: String) -> Dictionary:
+	var s: Dictionary = g.sites.site(key).duplicate()
+	s.district = d
+	return Gen.generate(s)
+
+## v0.94 cyberpunk capitals: three maps (spaceport, market, showroom)
+## joined by the mag-train, every counter and pad walkable on each.
 func test_city_map():
 	for key in ["city_terra", "city_forgeheart", "city_lumen"]:
-		var s: Dictionary = g.sites.site(key)
-		var m: Dictionary = Gen.generate(s)
-		var pads: Array = m.pads
-		ok(pads.size() == 5 and pads.filter(func(p): return p.big).size() == 1 and bool(pads[4].big), "%s: five pads, the last one large" % key)
-		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
+		var port: Dictionary = _district(key, "port")
+		var pads: Array = port.pads
+		ok(pads.size() == 14 and pads.filter(func(p): return p.big).size() == 2 and bool(pads[13].big) and bool(pads[12].big), "%s: fourteen pads at the spaceport, the last two large" % key)
+		ok((port.kiosks as Array).any(func(k): return str(k.kind) == "sf_tower") and (port.kiosks as Array).any(func(k): return str(k.kind) == "sf_fuel"), "%s: a spaceport with the tower and fuel" % key)
+		var market: Dictionary = _district(key, "market")
+		var shops: Array = (market.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
 		var zones := {}
 		for k in shops:
 			zones[str(k.zone)] = true
-		ok(shops.size() >= 20 and zones.has("guns") and zones.has("outfit") and zones.has("cafe"), "%s: a market quarter and upgrade yard of %d shops" % [key, shops.size()])
-		ok((m.kiosks as Array).any(func(k): return str(k.kind) == "sf_showroom") and (m.displays as Array).size() == 3, "%s: a ship showroom with hulls on display" % key)
-		ok((m.kiosks as Array).any(func(k): return str(k.kind) == "sf_tower") and (m.kiosks as Array).any(func(k): return str(k.kind) == "sf_fuel"), "%s: a spaceport with the tower and fuel" % key)
-		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
-		var lost: Array = []
-		for k in m.kiosks:
-			var tt: Vector2i = Gen.tile_of(k.p + Vector2(0, 16))
-			if seen[tt.y * Gen.W + tt.x] == 0:
-				lost.append(str(k.label))
-		for p in pads:
-			var tp: Vector2i = Gen.tile_of(p.c)
-			if seen[tp.y * Gen.W + tp.x] == 0:
-				lost.append("pad %d" % int(p.n))
-		ok(lost.is_empty(), "%s: every counter and pad can be walked to %s" % [key, str(lost)])
-		var hit: Array = []
-		for k in m.kiosks:
-			for r in m.solids:
-				if (r as Rect2).has_point(k.p + Vector2(0, 18)):
-					hit.append(str(k.label))
-					break
-		ok(hit.is_empty(), "%s: nothing stands where you stand to use a counter %s" % [key, str(hit)])
+		ok(shops.size() >= 17 and zones.has("guns") and zones.has("cafe") and zones.has("law"), "%s: a market plaza of %d shops" % [key, shops.size()])
+		var show: Dictionary = _district(key, "show")
+		ok((show.kiosks as Array).any(func(k): return str(k.kind) == "sf_showroom") and (show.displays as Array).size() >= 16, "%s: a ship showroom with hulls on display" % key)
+		ok((show.kiosks as Array).any(func(k): return str(k.kind) == "sf_shop" and str(k.zone) == "outfit"), "%s: the upgrade shops are in the showroom" % key)
+		for d in ["port", "market", "show"]:
+			var m: Dictionary = {"port": port, "market": market, "show": show}[d]
+			var trains: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_train")
+			ok(trains.size() == 2 and not trains.any(func(k): return str(k.to) == d), "%s %s: the mag-train rides to the other two districts" % [key, d])
+			m = Gen.generate(_site_of(key, d))     # W and H belong to the map just generated
+			var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+			var lost: Array = []
+			for k in m.kiosks:
+				var tt: Vector2i = Gen.tile_of(k.p + Vector2(0, 16))
+				if seen[tt.y * Gen.W + tt.x] == 0:
+					lost.append(str(k.label))
+			for p in m.pads:
+				var tp: Vector2i = Gen.tile_of(p.c)
+				if seen[tp.y * Gen.W + tp.x] == 0:
+					lost.append("pad %d" % int(p.n))
+			ok(lost.is_empty(), "%s %s: every counter and pad can be walked to %s" % [key, d, str(lost)])
+			var hit: Array = []
+			for k in m.kiosks:
+				for r in m.solids:
+					if (r as Rect2).has_point(k.p + Vector2(0, 18)):
+						hit.append(str(k.label))
+						break
+			ok(hit.is_empty(), "%s %s: nothing stands where you stand to use a counter %s" % [key, d, str(hit)])
+
+func _site_of(key: String, d: String) -> Dictionary:
+	var s: Dictionary = g.sites.site(key).duplicate()
+	s.district = d
+	return s
 
 func test_city_landing():
 	var fh: int = g.db.capital_planet(1)
@@ -105,8 +124,9 @@ func test_city_landing():
 	var sc = g.sites.scene()
 	ok(sc != null and str(sc.map.kind) == "city", "Anvilgate opens on foot")
 	if sc != null:
-		ok(sc.showcase.size() == 3, "the WarTech showroom has three hulls on display")
-		ok(sc.ship_pad.n >= 1 and sc.ship_pad.n <= 5, "your ship stands on a numbered pad")
+		ok(str(sc.map.district) == "port", "you land at the spaceport")
+		ok(sc.ship_pad.n >= 1 and sc.ship_pad.n <= 14, "your ship stands on a numbered pad")
+		ok(sc.traffic.size() == 13, "the other thirteen pads see traffic (%d)" % sc.traffic.size())
 		sc.open_shop("guns")
 		ok(sc.modal != null and sc.modal.list().size() > 0, "the gun shop's counter lists its stock")
 		sc.modal.close()
@@ -128,6 +148,15 @@ func test_city_hall():
 	ok(sc != null, "land at Anvilgate for the hall")
 	if sc == null:
 		return
+	var pad: int = int(sc.ship_pad.n)
+	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show")
+	ok(rides.size() == 1, "the spaceport's mag-train goes to the showroom")
+	sc.use_kiosk(rides[0])
+	sc = g.sites.scene()
+	ok(sc != null and str(sc.map.district) == "show" and int(sc.ship_pad.n) == pad, "ride the mag-train to the showroom; your ship stays on its pad")
+	if sc == null:
+		return
+	ok(sc.showcase.size() >= 3 and sc.player.p.distance_to(sc.map.train_p) < 60.0, "step off the train among the hulls on display (%d)" % sc.showcase.size())
 	var doors: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_hall")
 	ok(doors.size() == 1, "the city showroom has doors to the Ship Sales Hall")
 	if doors.is_empty():
@@ -137,7 +166,12 @@ func test_city_hall():
 	ok(g.purchases.hull_sold_here(), "every hull is for sale in the hall")
 	g.scenes.mode_node.leave()
 	var back = g.sites.scene()
-	ok(g.scenes.mode == "surface" and back != null and str(back.site_key_now()) == "city_forgeheart", "the hall's doors lead back into the city")
+	ok(g.scenes.mode == "surface" and back != null and str(back.site_key_now()) == "city_forgeheart" and str(back.map.district) == "show", "the hall's doors lead back into the city showroom")
+	if back != null:
+		var home: Array = back.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "port")
+		back.use_kiosk(home[0])
+		back = g.sites.scene()
+		ok(back != null and str(back.map.district) == "port" and int(back.ship_pad.n) == pad, "the mag-train takes you back to your ship")
 	if back != null:
 		back.leave()
 	if g.scenes.in_mode():
@@ -234,10 +268,9 @@ func test_shops_sell_only():
 ## v0.85: city and outpost shops put featured stock on stands outside,
 ## like the station pedestals, and their counters list picture rows.
 func test_shop_stands():
-	var s: Dictionary = g.sites.site("city_terra")
-	var m: Dictionary = Gen.generate(s)
+	var m: Dictionary = _district("city_terra", "market")
 	var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
-	ok(m.has("shop_stands") and (m.shop_stands as Array).size() == shops.size() * 2, "two display stands outside every city shop (%d)" % (m.get("shop_stands", []) as Array).size())
+	ok(m.has("shop_stands") and (m.shop_stands as Array).size() == shops.size() * 2, "two display stands in every city shop (%d)" % (m.get("shop_stands", []) as Array).size())
 	var blocked := 0
 	for st in m.shop_stands:
 		for r in m.solids:

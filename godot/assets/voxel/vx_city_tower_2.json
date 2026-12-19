@@ -1,0 +1,29 @@
+{
+ "name": "vx_city_tower_2",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 38,
+ "pad": 1,
+ "depth": 170,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -41.25,
+    26.25
+   ],
+   [
+    41.25,
+    26.25
+   ]
+  ],
+  "beacon": [
+   [
+    -41.25,
+    26.25
+   ]
+  ]
+ },
+ "parts": {},
+ "beacon_z": 6
+}

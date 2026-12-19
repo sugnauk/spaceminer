@@ -1,0 +1,25 @@
+{
+ "name": "vx_city_arcology",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 52,
+ "pad": 1,
+ "depth": 200,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    0.0
+   ]
+  ],
+  "beacon": [
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "beacon_z": 198
+}

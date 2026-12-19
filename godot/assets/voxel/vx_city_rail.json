@@ -1,0 +1,11 @@
+{
+ "name": "vx_city_rail",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 20,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

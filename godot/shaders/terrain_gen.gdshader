@@ -32,10 +32,13 @@ uniform int m_r1; uniform int m_r2; uniform int m_r3; uniform int m_basalt; unif
 uniform int m_scorch; uniform int m_moss; uniform int m_flower; uniform int m_sand;
 uniform int m_haz = 19; uniform int m_hazk = 20; uniform int m_lamp = 18;
 // landing pads (tiles: x0, y0, x1, y1) for their markings
-uniform vec4 pads[6];
+uniform vec4 pads[16];
 uniform int pad_n = 0;
 // the ridge line against the sky: no ground north of it (texels)
 uniform float skyline = 46.0;
+// v0.94 cyberpunk capitals: the whole map is metal deck plating with neon
+// grid lines (no grass, rock or relief)
+uniform int deck = 0;
 
 float h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031 + seed * 0.0137);
@@ -77,9 +80,11 @@ float level_at(vec2 gt, out float surf) {
 	if (ramp > 0.5) {
 		vec2 f = (gt - vec2(t0) * tt) / tt;
 		float k = ramp < 1.5 ? 1.0 - f.y : (ramp < 2.5 ? f.x : (ramp < 3.5 ? 1.0 - f.x : f.y));
+		if (deck == 1) return lv + floor(k * 4.0) / 4.0 + 0.125;   // city stairs: four steps a level
 		return lv + smoothstep(0.05, 0.95, k);
 	}
 	if (surf > 1.5 && surf < 3.5) return lv;          // pads and plazas keep square edges
+	if (deck == 1) return lv;                         // the city's terraces are straight walls
 	// organic terrace outlines: look the level up at a warped position
 	vec2 w = vec2(fbm(gt * 0.045 + 3.1), fbm(gt * 0.045 + 11.7)) - 0.5;
 	ivec2 t1 = ivec2(floor((gt + w * 9.0) / tt));
@@ -117,7 +122,7 @@ float craters(vec2 gt, out float rimk) {
 
 float surf_relief(vec2 gt, float surf, out float rimk) {
 	rimk = 0.0;
-	if (surf > 1.5 && surf < 3.5) return 0.0;                    // pad, plaza
+	if (deck == 1 || (surf > 1.5 && surf < 3.5)) return 0.0;     // city deck, pad, plaza
 	float n = fbm(gt * 0.06);
 	if (biome == 1) {
 		float r = (n - 0.5) * 3.0 + (fbm(gt * 0.2) - 0.5) * 1.2;
@@ -159,11 +164,67 @@ void fragment() {
 	float n2 = fbm(gt * 0.08 + 21.0);
 	float hs = h21(gt);
 	int mat;
-	if (surf > 1.5 && surf < 2.5) {
+	if (deck == 1 && !(surf > 1.5 && surf < 2.5)) {
+		// deck plates two tiles square, alternating tones, dark seams; a
+		// glowing cyan line every six tiles; plazas in finer slabs with
+		// their own lines; paths a darker lane with an amber centre dash;
+		// the showroom floor (field) dark glass on a lit grid
+		h = base_h + lv * level_h;
+		vec2 pc = floor(gt / 32.0);
+		vec4 rd = tile_at(ivec2(floor(gt / tt)));
+		bool stair = rd.g > 0.002;
+		vec2 pf = fract(gt / 32.0);
+		bool seam = pf.x < 0.035 || pf.y < 0.035;
+		mat = h21(pc + 3.0) > 0.5 ? 114 : 115;
+		if (h21(pc + 17.0) > 0.86) mat = 116;
+		if (seam) { mat = 9; h -= 0.4; }
+		// rivets in the plate corners
+		vec2 rv = abs(pf - 0.5);
+		if (rv.x > 0.42 && rv.y > 0.42 && rv.x < 0.46 && rv.y < 0.46) mat = 7;
+		vec2 gl = fract(gt / (tt * 12.0));
+		if ((gl.x < 0.003 || gl.y < 0.003) && h21(floor(gt / (tt * 12.0)) + 4.0) > 0.5) { mat = 53; h += 0.2; }
+		if (surf > 2.5 && surf < 3.5) {
+			// pavers in a running bond, a few tones, some cracked or missing
+			float br = floor(gt.y / 5.0);
+			vec2 bc = vec2(floor((gt.x + mod(br, 2.0) * 5.0) / 10.0), br);
+			vec2 bf = vec2(fract((gt.x + mod(br, 2.0) * 5.0) / 10.0), fract(gt.y / 5.0));
+			bool sm = bf.x < 0.1 || bf.y < 0.2;
+			float bt = h21(bc + 5.0);
+			int pv[5] = int[](116, 116, 114, 115, 118);
+			mat = sm ? 9 : pv[int(bt * 4.99)];
+			if (!sm && h21(bc + 31.0) > 0.97) { mat = 104; h -= 0.5; }
+			if (sm) h -= 0.3;
+
+		} else if (surf > 0.5 && surf < 1.5) {
+			mat = seam ? 9 : 6;
+			vec2 tl = fract(gt / tt);
+			if (abs(tl.x - 0.5) < 0.04 && abs(tl.y - 0.5) < 0.3) mat = 18;
+		} else if (surf > 5.5) {
+			vec2 gf = fract(gt / tt);
+			vec2 g4 = fract(gt / (tt * 4.0));
+			mat = (g4.x < 0.012 || g4.y < 0.012) ? 53 : ((gf.x < 0.04 || gf.y < 0.04) ? 6 : 10);
+		}
+		if (surf > 4.5 && surf < 5.5) mat = 9;
+		// grime: dark patches, the odd puddle, worn paint at the edges
+		float gr = fbm(gt * 0.035 + 40.0);
+		if (gr > 0.7 && mat != 53 && mat != 9) mat = gr > 0.75 ? 101 : 104;
+		if (fbm(gt * 0.05 + 77.0) > 0.79 && mat != 53) { mat = 9; h -= 0.3; }
+		vec2 mh = fract(gt / (tt * 5.0)) - 0.5;
+		if (length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
+		if (stair) {
+			// step treads with an amber nosing on each edge
+			float ramp = floor(rd.g * 255.0 + 0.5);
+			vec2 f2 = fract(gt / tt);
+			float k = ramp < 1.5 ? 1.0 - f2.y : (ramp < 2.5 ? f2.x : (ramp < 3.5 ? 1.0 - f2.x : f2.y));
+			float q = fract(k * 4.0);
+			mat = q > 0.86 ? 19 : (q < 0.12 ? 6 : 116);
+			h = base_h + lv * level_h;
+		}
+	} else if (surf > 1.5 && surf < 2.5) {
 		// landing pad: a raised slab with a hazard-striped edge, amber edge
 		// lamps, a painted ring and centre cross, poured in big slabs
 		vec4 pr = vec4(0.0);
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < 16; i++) {
 			if (i >= pad_n) break;
 			vec4 q = pads[i] * tt;
 			if (gt.x >= q.x && gt.y >= q.y && gt.x < q.z && gt.y < q.w) pr = q;

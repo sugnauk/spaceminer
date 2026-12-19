@@ -51,6 +51,11 @@ uniform vec4 light_col[12];                     // rgb, a intensity
 uniform int strata_lo = 999;
 uniform int strata_hi = -1;
 uniform float strata_lip = 1.5;
+// v0.94 cyberpunk capitals: terrace walls (terrain side faces) drawn as
+// building fronts: storeys of lit windows, ledges, pipes, panels in muted
+// colours and the odd neon sign. tex_origin: this chunk's first texel.
+uniform int facade = 0;
+uniform ivec2 tex_origin = ivec2(0);
 uniform bool clip_on = false;
 uniform vec4 hit_clip = vec4(0.0);
 // Top-face bevels: grid_k is the faint edge every voxel gets (the crisp
@@ -203,6 +208,27 @@ void fragment() {
 		// the top few voxels of a column; 244, a loose crystal shard, is
 		// crystal all the way down)
 		mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
+	} else if (side && facade == 1 && hz < h - 1.0) {
+		float dz = h - hz;
+		float gx = float(c.x + tex_origin.x + c.y + tex_origin.y);
+		float seg = floor(gx / 52.0);
+		float hs = hash(vec2(seg, 3.0));
+		int walls[7] = int[](117, 45, 43, 44, 66, 68, 118);
+		mat = walls[int(hs * 6.99)];
+		float w = mod(dz, 22.0);
+		float wx = mod(gx, 13.0);
+		if (dz < 2.5) mat = 6;
+		else if (w < 1.5) mat = 6;
+		else if (w > 6.0 && w < 15.0 && wx > 2.0 && wx < 10.0) {
+			float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
+			mat = lit < 0.18 ? 46 : (lit < 0.26 ? 53 : (lit < 0.3 ? 58 : (lit < 0.65 ? 10 : 9)));
+		}
+		if (mod(gx, 41.0) < 2.0) mat = 26;
+		if (hs > 0.78 && w > 3.0 && w < 18.0 && mod(gx, 52.0) > 14.0 && mod(gx, 52.0) < 36.0) {
+			int sc[4] = int[](97, 52, 57, 18);
+			float e = min(min(w - 3.0, 18.0 - w), min(mod(gx, 52.0) - 14.0, 36.0 - mod(gx, 52.0)));
+			mat = e < 1.2 ? sc[int(hash(vec2(seg, 9.0)) * 3.99)] : (hash(vec2(floor(gx / 3.0), floor(dz / 3.0))) > 0.45 ? sc[int(hash(vec2(seg, 5.0)) * 3.99)] : 9);
+		}
 	} else if (side && mat >= strata_lo && mat <= strata_hi && hz < h - strata_lip) {
 		mat = 33 + int(mod(floor(hz / 2.0) + hash(vec2(float(c.x), floor(hz / 2.0))) * 1.6, 4.0));
 	}
