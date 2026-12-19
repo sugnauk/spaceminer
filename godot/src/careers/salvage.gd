@@ -367,7 +367,9 @@ func _stripped(h: Dictionary):
 	var cr = g.get("crafting")
 	if cr != null:
 		cr.roll("derelict", 2)
-	if rng.randf() < BLACK_BOX_CHANCE:
+	# the Graveyard's wrecks keep more of their flight data (regions.gd CONTENT)
+	var box_k: float = float(g.regions.content_of_planet(int(g.S.current)).get("box", 1.0)) if g.get("regions") != null else 1.0
+	if rng.randf() < BLACK_BOX_CHANCE * box_k:
 		s.boxes = int(s.boxes) + 1
 		g.notify("Black box recovered: stations pay for flight data", Color("#56d8ff"))
 		g.bus.emit_event("scanned", {"by": "you", "wi": int(g.S.current), "black_box": true, "site": id})

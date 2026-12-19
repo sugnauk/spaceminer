@@ -56,6 +56,34 @@ const MODS := {
 		"warn": "Gravity shear: drives drift and hulls strain", "counter": "Fit a gravity stabiliser"},
 }
 
+## What you find in each region (galaxy redesign 3.3), so a region is
+## recognisable by its finds. Everything reuses existing kinds:
+##   finds    one line for the map's system panel
+##   pois     discoveries.gd point-of-interest kinds and weights; the
+##            region-only kinds (warwreck, deposit, hideout, rift) appear
+##            nowhere else
+##   signals  extra explore.gd scanner signal kinds mixed into the draw
+##   extra    extra scanner signals per planet
+##   grade    plots.gd grade shift towards A (Crucible rich plots)
+##   cindrite plots.gd added cindrite chance
+##   sig_mult scanner data multiplier for signals resolved in the region
+##   box      salvage.gd black-box chance multiplier for stripped hulks
+const CONTENT := {
+	"graveyard": {"finds": "War wrecks, deep-space derelicts and black boxes",
+		"pois": {"warwreck": 3, "derelict": 2}, "signals": ["derelict", "derelict", "probe"], "extra": 2, "box": 1.75},
+	"crucible": {"finds": "Rich ore deposits, grade A plots and cindrite",
+		"pois": {"deposit": 3, "vein": 2}, "signals": ["field", "field"], "extra": 1, "grade": 3, "cindrite": 0.15},
+	"veil": {"finds": "Smuggler hideouts and hidden caches",
+		"pois": {"hideout": 3, "cache": 2}, "signals": ["probe", "derelict"], "extra": 1},
+	"gulf": {"finds": "Void anomalies worth rich scanner data",
+		"pois": {"rift": 2, "derelict": 1}, "signals": ["anomaly", "anomaly", "anomaly"], "extra": 2, "sig_mult": 1.5},
+	"maelstrom": {"finds": "Storm anomalies and wrecks the shear tore apart",
+		"pois": {"rift": 1, "derelict": 1}, "signals": ["anomaly", "anomaly", "derelict"], "extra": 1, "sig_mult": 1.25},
+	"north_bank": {"finds": "Ore veins under the dust", "pois": {"vein": 1}},
+	"south_bank": {"finds": "Ore veins under the dust", "pois": {"vein": 1}},
+	"narrows": {"finds": "Patrol traffic, little else"},
+}
+
 ## Coarse grid over the atlas frame (percent coordinates).
 const GRID_W := 40
 const GRID_H := 25
@@ -178,6 +206,16 @@ func warning(key: String) -> String:
 
 func counter(key: String) -> String:
 	return str(MODS.get(key, {}).get("counter", ""))
+
+## What a region holds (CONTENT entry, {} outside every region).
+func content(key: String) -> Dictionary:
+	return CONTENT.get(key, {})
+
+func content_of_planet(wi: int) -> Dictionary:
+	return content(key_of_planet(wi))
+
+func finds(key: String) -> String:
+	return str(content(key).get("finds", ""))
 
 ## Every region key in atlas order.
 func keys() -> Array:

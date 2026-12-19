@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_regions, test_region_fx, test_region_counters, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_fuel_economy, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -604,6 +604,79 @@ func test_regions():
 	ok(Rg.at_atlas(Vector2(91, 31)) == Rg.mods("maelstrom"), "the Maelstrom's centre returns its modifiers")
 	# a seeded dev galaxy has no regions and stays neutral
 	ok(Rg.effect_lines(Rg.NEUTRAL).is_empty(), "neutral space lists no effects")
+
+## Region content (galaxy redesign 3.3): each region is recognisable by what
+## you find there, and region kinds appear only in their region.
+func test_region_content():
+	var Rg = g.regions
+	var D = g.discoveries
+	for key in Rg.keys():
+		ok(Rg.CONTENT.has(key) and Rg.finds(key) != "", "%s says what you find there" % key)
+	for key in Rg.CONTENT:
+		for kind in Rg.content(key).get("pois", {}):
+			ok(D.KINDS.has(kind), "%s finds a known kind: %s" % [key, kind])
+		for kind in Rg.content(key).get("signals", []):
+			ok(g.explore.SIGNALS.has(kind), "%s signals a known kind: %s" % [key, kind])
+	# which region kinds show up where, across every planet
+	var seen := {}     # region key -> {kind: count}
+	var stray := 0
+	var anom := {"gulf": 0, "": 0}
+	var sigs := {"gulf": 0, "": 0}
+	var plan := {"gulf": 0, "": 0}
+	var own := {"graveyard": "warwreck", "crucible": "deposit", "veil": "hideout", "gulf": "rift"}
+	for wi in range(g.db.planets.size()):
+		var rk: String = Rg.key_of_planet(wi)
+		var allowed: Dictionary = Rg.content(rk).get("pois", {})
+		if not seen.has(rk):
+			seen[rk] = {}
+		for p in D.pois(wi):
+			seen[rk][p.kind] = int(seen[rk].get(p.kind, 0)) + 1
+			if str(p.kind) in D.REGION_ONLY and not allowed.has(str(p.kind)):
+				stray += 1
+		if rk == "gulf" or rk == "":
+			plan[rk] += 1
+			for sg in g.explore.signals(wi):
+				sigs[rk] += 1
+				if str(sg.kind) == "anomaly":
+					anom[rk] += 1
+	ok(stray == 0, "region-only finds never appear outside their region (%d strays)" % stray)
+	for rk in own:
+		ok(int(seen.get(rk, {}).get(own[rk], 0)) >= plan.get(rk, 1), "%s holds its own finds (%s: %d)" % [rk, own[rk], int(seen.get(rk, {}).get(own[rk], 0))])
+	ok(float(anom.gulf) / maxf(1, sigs.gulf) > float(anom[""]) / maxf(1, sigs[""]), "the Gulf's scanner signals lean to anomalies")
+	ok(float(sigs.gulf) / maxf(1, plan.gulf) > float(sigs[""]) / maxf(1, plan[""]), "the Gulf has more signals per planet than open space")
+	# Crucible plots grade richer than open space
+	var score := func(gr: String) -> int: return {"A": 3, "B": 2, "C": 1}.get(gr, 0)
+	var cru := [0, 0]
+	var open := [0, 0]
+	for wi in range(1, g.db.planets.size()):
+		var rk: String = Rg.key_of_planet(wi)
+		if rk != "crucible" and rk != "":
+			continue
+		var acc: Array = cru if rk == "crucible" else open
+		for k in range(g.claims.SECTORS):
+			acc[0] += score.call(g.plots.grade(wi, k))
+			acc[1] += 1
+	ok(float(cru[0]) / maxf(1, cru[1]) > float(open[0]) / maxf(1, open[1]), "Crucible plots grade richer (%.2f vs %.2f)" % [float(cru[0]) / maxf(1, cru[1]), float(open[0]) / maxf(1, open[1])])
+	# claiming each region kind pays out
+	var gy: int = g.db.capital_planet(g.db.system_by_key("abandoned_works"))
+	g.S.current = gy
+	var c0 := float(g.S.credits)
+	D.claim(gy, {"id": 99, "kind": "warwreck", "p": Vector2(100, 100)})
+	ok(float(g.S.credits) > c0, "a war wreck pays out")
+	var cw: int = g.db.capital_planet(g.db.system_by_key("ironwake"))
+	g.S.current = cw
+	var n0: int = g.S.worlds[cw].rocks.size() if g.S.worlds[cw].has("rocks") else 0
+	D.claim(cw, {"id": 98, "kind": "deposit", "p": Vector2(100, 100)})
+	ok((g.S.worlds[cw].rocks.size() if g.S.worlds[cw].has("rocks") else 0) > n0, "a deposit adds rocks")
+	var vw: int = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	g.S.current = vw
+	c0 = float(g.S.credits)
+	D.claim(vw, {"id": 97, "kind": "hideout", "p": Vector2(100, 100)})
+	ok(float(g.S.credits) > c0, "a smuggler hideout pays out")
+	var d0 := float(g.explore.st().data)
+	D.claim(vw, {"id": 96, "kind": "rift", "p": Vector2(100, 100)})
+	ok(float(g.explore.st().data) > d0, "a void rift logs scanner data")
+	ok(Rg.content("") == {} and Rg.finds("") == "", "open space has no region content")
 
 ## Region effects in play (galaxy redesign 3.2): a warning first, then each
 ## modifier changes the stat it should.

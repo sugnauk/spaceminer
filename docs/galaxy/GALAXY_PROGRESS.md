@@ -36,7 +36,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 - [x] 3.1 Region modifier module (PR #243)
 - [x] 3.2 Regions in play
-- [ ] 3.3 Region content
+- [x] 3.3 Region content (PR #247)
 - [x] 3.4 Hull and gear counters (PR #246)
 - [x] 4.1 Route records and status
 - [ ] 4.2 Jump gates as places
@@ -173,3 +173,12 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   and `fuel_text()` warns before a jump into a dry system you could not
   leave. Thruster fuel stays free. 4.4's planner should use
   `fuel.sells()`/`exit_cost()` for refuel stops.
+- 3.3 notes: what each region holds is `regions.gd CONTENT` (`content(key)`,
+  `content_of_planet(wi)`, `finds(key)` for the map panel's "Finds" line).
+  `discoveries.gd` mixes in region-only POI kinds (`REGION_ONLY`: Graveyard
+  war wrecks, Crucible deposits, Veil smuggler hideouts, Gulf and Maelstrom
+  void rifts); the first `REGION_FORCED` POIs of a region planet are its own.
+  `explore.gd signals()` adds `extra` signals and leans the mix to the
+  region's kinds (Gulf anomalies, Graveyard derelicts), with `sig_mult` on
+  scanner data. `plots.gd` shifts Crucible grades towards A and adds
+  cindrite; `salvage.gd` raises the Graveyard's black-box chance (`box`).

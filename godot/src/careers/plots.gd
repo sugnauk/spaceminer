@@ -73,6 +73,9 @@ func _seed(wi: int, k: int) -> RandomNumberGenerator:
 func grade(wi: int, k: int) -> String:
 	var r := _seed(wi, k)
 	var roll := r.randi_range(1, 11)
+	# rich regions (galaxy redesign 3.3: the Crucible) lean towards A
+	if g.get("regions") != null:
+		roll = maxi(1, roll - int(g.regions.content_of_planet(wi).get("grade", 0)))
 	var acc := 0
 	for i in range(GRADES.size()):
 		acc += GRADE_WEIGHT[i]
@@ -87,7 +90,8 @@ func cindrite(wi: int, k: int) -> bool:
 	var r := _seed(wi, k)
 	r.randi()
 	var sec: String = g.universe.security_of_planet(wi)
-	return r.randf() < float(CINDRITE_CHANCE.get(sec, 0.0))
+	var extra: float = float(g.regions.content_of_planet(wi).get("cindrite", 0.0)) if g.get("regions") != null else 0.0
+	return r.randf() < float(CINDRITE_CHANCE.get(sec, 0.0)) + extra
 
 func surveyed(wi: int, k: int) -> bool:
 	return st().surveyed.has(key(wi, k))

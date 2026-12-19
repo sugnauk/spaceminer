@@ -113,6 +113,8 @@ func fill_galaxy_side(side: VBoxContainer):
 	if rk != "":
 		side.add_child(ui.wrap_lbl("⚠ " + g.regions.warning(rk) + "\n" + "  ·  ".join(g.regions.effect_lines(g.regions.mods(rk))), 8, ui.C_ACC, 280))
 		side.add_child(ui.wrap_lbl("Counter: " + g.regions.counter(rk), 8, ui.C_DIM, 280))
+		if g.regions.finds(rk) != "":
+			side.add_child(ui.wrap_lbl("Finds: " + g.regions.finds(rk), 8, ui.C_GOLD, 280))
 	if bool(s.protected) and not g.db.is_home(si):
 		side.add_child(ui.lbl("Protected home region: it cannot fall", 8, ui.C_DIM))
 	if bool(s.capital) and not g.db.is_home(si):
