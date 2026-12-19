@@ -43,6 +43,7 @@ const Crowd := preload("res://src/stations/station_crowd.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
+const FStyle := preload("res://src/factions/faction_style.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -81,6 +82,7 @@ const FLOORS := [
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
 const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
+var decor_model := DECOR_MODEL.duplicate()   # this station's (DECOR_MODEL + its style's decor)
 var VIEW_DEG := FootZoom.VIEW_DEG   # fixed on-foot camera, degrees from straight down
 var ZOOM := 4.2
 const REACH := 24.0             # how close you must stand to a display
@@ -135,6 +137,15 @@ var fade := 0.0                 # black veil after a lift ride (panel draws it)
 var arrived_t := -10.0          # when you last arrived on a floor
 var leaving := false
 var white := false           # bright Concord showroom variant
+## Task 5.7: the station's regional style (faction_style.gd STATIONS): its
+## key, the style itself and the hall kit suffix ("" dark steel).
+var region := "colony"
+var rs: Dictionary = {}
+var kit := ""
+var lamp_col := LAMP_COL
+var lamp_k := 1.0
+var pool_col := Color(1.0, 0.62, 0.3, 0.24)
+var fence := false           # the Back Room is a black market (lawless space, not Gallows Rock)
 var den := false             # v0.93 Gallows Rock, the outlaw port (DEN_ZONES only)
 var rng := RandomNumberGenerator.new()
 var buddy                       # your companion bot on foot (companion_follow.gd)
@@ -150,12 +161,13 @@ func setup(game, o := {}):
 	var args := OS.get_cmdline_user_args()
 	white = str(o.get("style", "")) == "white" or args.has("--ex-white")
 	den = str(o.get("style", "")) == "den" or args.has("--ex-den")
+	pick_region(o, args)
 	var va := args.find("--ex-view")
 	if va >= 0 and va + 2 < args.size():
 		VIEW_DEG = float(args[va + 1])
 		ZOOM = float(args[va + 2])
 	bg = ColorRect.new()
-	bg.color = Color("#d8dcdc") if white else Color("#07060a")
+	bg.color = Color(str(rs.bg))
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	world = Node2D.new()
@@ -163,14 +175,13 @@ func setup(game, o := {}):
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
 	vox.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
-	vox.material.set_shader_parameter("sun_power", 0.8 if not white else 0.95)
+	vox.material.set_shader_parameter("sun_power", float(rs.sun))
 	vox.material.set_shader_parameter("bands", 14.0)
-	vox.material.set_shader_parameter("grain", 0.03 if white else 0.12)
-	vox.material.set_shader_parameter("amb_col", Color(0.74, 0.76, 0.78) if white else (Color(0.4, 0.24, 0.2) if den else Color(0.36, 0.31, 0.27)))
+	vox.material.set_shader_parameter("grain", float(rs.grain))
+	vox.material.set_shader_parameter("amb_col", Color(str(rs.amb)))
 	for i in range(Items.SECTORS.size()):
 		vox.set_tint(ZONE_SLOT + i, Items.SECTORS[i].livery)
-	var cu: Dictionary = items.culture()
-	vox.set_tint(HALL_SLOT, DEN_HALL if den else Color(str(cu.get("hall", "#c9a24a"))))
+	vox.set_tint(HALL_SLOT, DEN_HALL if den else Color(str(rs.hall)))
 	var skins: Array = ["#e8c4a0", "#8a5a38"]
 	for i in range(SKIN_SLOTS.size()):
 		vox.set_tint(SKIN_SLOTS[i], Color(skins[i]))
@@ -204,7 +215,7 @@ func setup(game, o := {}):
 	player.p = lift_front(hangar_lift())
 	var zone := str(o.get("zone", ""))
 	var zi := Items.zone_index(zone)
-	if zi >= 0:
+	if zi >= 0 and zone_open(zi):
 		player.p = shop_entry(zi)
 		player.face = -PI * 0.5 if Items.ZONES[zi].row == "n" else PI * 0.5
 	# the sales hall's stage lifts drop you at a floor's lift lobby
@@ -313,11 +324,52 @@ func on_stairs(p: Vector2) -> bool:
 	var z := floor_z(p)
 	return _stair_k(p) >= 0.0 and z > 0.5 and z < DECK_Z - 0.5
 
-## The hall kit model to use: its white twin in a Concord showroom.
+## The hall kit model to use: its regional twin (white in a Concord
+## showroom, rusted iron in a Clan hold, resin in a Swarm station, gilt in a
+## free port) where the kit has one.
 func sk(nm: String) -> String:
-	if white and vox.has_sprite(nm + "_white"):
-		return nm + "_white"
+	if kit != "" and vox.has_sprite(nm + "_" + kit):
+		return nm + "_" + kit
 	return nm
+
+## Task 5.7: which regional style this station wears. Gallows Rock is the
+## syndicate den, your own stations keep the plain dark hall, every other
+## station follows its system's authority (or the faction holding it).
+## Dev: --ex-region KEY.
+func pick_region(o: Dictionary, args: Array):
+	var key := str(o.get("region", ""))
+	var ra := args.find("--ex-region")
+	if ra >= 0 and ra + 1 < args.size():
+		key = str(args[ra + 1])
+	if key == "":
+		if den:
+			key = "syndicate"
+		elif white:
+			key = "concord"
+		elif bool(o.get("home", false)):
+			key = "colony"
+		else:
+			key = FStyle.station_key(g, int(g.db.system_of(int(o.get("wi", g.S.current)))) if g.get("db") != null else -1)
+	region = key if FStyle.STATIONS.has(key) else "colony"
+	rs = FStyle.station(region)
+	white = white or region == "concord"
+	kit = str(rs.kit)
+	lamp_col = DEN_LAMP if den else Color(str(rs.lamp))
+	lamp_k = float(rs.lamp_k)
+	pool_col = Color(str(rs.pool))
+	decor_model = DECOR_MODEL.duplicate()
+	decor_model.merge(rs.get("decor", {}), true)
+	# the Back Room fences contraband wherever the law allows a black market
+	# (contraband.gd black_market); Gallows Rock keeps it for its fixers
+	var u = g.get("universe")
+	fence = not den and u != null and g.get("db") != null and not u.lawful(int(g.db.system_of(int(o.get("wi", g.S.current)))))
+	if items != null:
+		items.fence = fence
+
+## A floor's name here (the style renames them: MUSTER DECK, FEEDING DECK).
+func floor_name(f: int) -> String:
+	var names: Array = rs.get("floors", [])
+	return str(names[f]) if f < names.size() else str(FLOORS[f].name)
 
 func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := -1.0, order = null):
 	var z := floor_z(p) if lift < 0.0 else lift
@@ -342,7 +394,7 @@ func _clut_add(m: String, p: Vector2, solid: Vector2):
 ## Seating or a plant at a decor spot (stand-in model from DECOR_MODEL).
 func decor(kind: String, p: Vector2, ang := 0.0, solid := Vector2.ZERO):
 	DECOR_SPOTS.append({"floor": FLOORS[bf].id, "kind": kind, "p": p, "ang": ang})
-	add_prop(DECOR_MODEL[kind], p, HALL_SLOT, ang, solid)
+	add_prop(decor_model[kind], p, HALL_SLOT, ang, solid)
 
 ## A crowd activity spot. lane: the lane it is reached from; dx: where on
 ## that lane (defaults to straight across); via: extra points after the lane.
@@ -386,6 +438,7 @@ func build():
 		queues.append([])
 	for f in range(FLOORS.size()):
 		build_floor(f)
+		dress_region(f)
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			build_shop(z)
@@ -394,6 +447,26 @@ func build():
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
+
+## Task 5.7: the style's own set dressing. A Clan hold hangs war banners
+## along the foot of the mezzanine, between the stairs and the service bays.
+func dress_region(f: int):
+	bf = f
+	if str(rs.get("dress", "")) != "banners":
+		return
+	var bays: Array = FLOORS[f].get("bays", [])
+	var x := 11
+	while x < floor_w(f) - 2:
+		var clear := not _is_stair_col(f, x) and not _is_stair_col(f, x + 1) and not _is_stair_col(f, x - 1)
+		for bx in bays:
+			if x >= int(bx) - 1 and x < int(bx) + 7:
+				clear = false
+		if clear:
+			add_prop("vx_int_banner", at(f, x + 0.5, DECK_D + 2.3), ZONE_SLOT + 6, 0.0, Vector2(10, 6))
+			lamp(at(f, x + 0.5, DECK_D + 2.6))
+			x += 6
+		else:
+			x += 1
 
 func build_floor(f: int):
 	bf = f
@@ -787,11 +860,16 @@ func _dress_garden(r: Rect2, north: bool):
 	add_prop("vx_decor_bamboo", Vector2(r.position.x + 0.4 * T, back + dir * 2.4 * T), 0, 0.0, Vector2(14, 10))
 	lamp(Vector2(r.end.x - 1.4 * T, back + T))
 
-## Is this shop open here? Gallows Rock opens only DEN_ZONES; lawful
-## stations have every shop but the Back Room.
+## Is this shop open here? Gallows Rock opens only DEN_ZONES. Elsewhere
+## the style shutters some shops (task 5.7: no barber in a Swarm station),
+## and the Back Room opens as a black market only in lawless space.
 func zone_open(z: int) -> bool:
 	var id := str(Items.ZONES[z].id)
-	return DEN_ZONES.has(id) if den else id != "hidden"
+	if den:
+		return DEN_ZONES.has(id)
+	if id == "hidden":
+		return fence
+	return not rs.get("closed", []).has(id)
 
 ## A closed shop: a low front with its unit piled with cargo, walled off.
 func build_shutter(z: int):
@@ -946,7 +1024,7 @@ func lift_dests() -> Array:
 		out.append({"to": -1, "label": "HANGAR", "sub": "Down to your ship's bay", "here": false})
 	for k in range(FLOORS.size()):
 		var fd: Dictionary = FLOORS[k]
-		out.append({"to": k, "label": "L%d  %s" % [int(fd.lv), str(fd.name)], "sub": str(fd.sub), "here": k == fl})
+		out.append({"to": k, "label": "L%d  %s" % [int(fd.lv), floor_name(k)], "sub": str(fd.sub), "here": k == fl})
 	return out
 
 ## Ride the lift to a pick from lift_dests(): -1 the hangar, else a floor.
@@ -1183,6 +1261,18 @@ func interact():
 	if kind == "fabricator":
 		open_modal(CraftWin.Bench.new(g, self, "station"))
 		return
+	if kind == "fence":
+		# task 5.7: the black market room fences everything you carry
+		var inf1: Dictionary = items.info(d.item)
+		if str(inf1.lock) != "" or g.contraband.sell_all() <= 0.0:
+			if str(inf1.lock) != "":
+				g.notify(str(inf1.lock), Color("#ff8a4a"))
+			panel.nope(d)
+			return
+		d.t = t
+		flash = 1.0
+		g.audio.play("purchase", Vector2.ZERO, -4.0)
+		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)
 		if str(inf0.lock) != "":
@@ -1293,18 +1383,18 @@ func draw_statics_chunk(v, f: int, r: Rect2):
 	var ls: Array = lamps[f].duplicate()
 	ls.sort_custom(func(a, b): return absf(a.x - c.x) + absf(a.y - c.y) * 0.5 < absf(b.x - c.x) + absf(b.y - c.y) * 0.5)
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, Color(0.9, 0.97, 1.0) if white else (DEN_LAMP if den else LAMP_COL), 0.35 if white else 1.0)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k)
 
 ## Warm pools of light on the floor under the lamps (additive), so the
 ## halls read amber on every renderer.
 func _draw_pools():
-	if white:
-		return
 	for l in lamps[fl]:
+		if pool_col.a <= 0.0:
+			break
 		var z := floor_z(l)
 		var c: Vector2 = l - Vector2(0, z * vox.view_tan)
 		var r := 92.0
-		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.0, 0.62, 0.3, 0.24))
+		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, pool_col)
 	for gl in glows[fl]:
 		var gp: Vector2 = gl[0]
 		var c2: Vector2 = gp - Vector2(0, floor_z(gp) * vox.view_tan)
@@ -1390,7 +1480,7 @@ func draw_room(v):
 	var ls: Array = lamps[fl].duplicate()
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, Color(0.9, 0.97, 1.0) if white else (DEN_LAMP if den else LAMP_COL), 0.4 if white else 1.0)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * (1.15 if white else 1.0))
 	var pulse := 0.8 + 0.4 * sin(t0 * 3.0)
 	var nl := 0
 	for l in lifts:

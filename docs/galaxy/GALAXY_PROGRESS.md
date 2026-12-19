@@ -50,7 +50,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 5.4 Vharr batch
 - [x] 5.5 Independent and contested batch
 - [x] 5.6 Uncharted batch
-- [ ] 5.7 Station regional identity
+- [x] 5.7 Station regional identity
 
 ## Milestone C: Underworld
 
@@ -204,6 +204,19 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   The `void` bed (`amb_sys_void`) is recorded, so every ambience key now
   has a file. Codex `sys_` entries for Pale Reach and Farwatch (Eidolon's
   already existed).
+- 5.7 notes: `factions/faction_style.gd` STATIONS holds one style per
+  authority (concord, clans, swarm, free_port, colony, syndicate, none):
+  hall kit, backdrop, ambient and lamp colours, floor light pools, hall
+  paint, floor names, tagline, crowd mix, decor stand-ins, set dressing and
+  shuttered shops. `station_key(g, si)`: a big faction holding the system
+  wins (a Vharr-held Highbank is a Swarm station), your own space keeps the
+  plain hall (Kepler), else the identity's authority. New hall kits `_clan`,
+  `_hive` and `_gilt` are recolours of the hall kit (interior.py
+  REGION_KITS, station_hall.py for the atrium plating). In lawless space the
+  Back Room opens as a black market fence (`fence` item, contraband
+  `sell_all`); Gallows Rock keeps it for the fixers' jobs. Tested in
+  `area.test_station_identity`; `godot/tools/station_shot.gd` screenshots
+  any system's station.
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip

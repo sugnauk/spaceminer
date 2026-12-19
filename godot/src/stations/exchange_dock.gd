@@ -5,6 +5,7 @@ extends CanvasLayer
 ## is never a loading screen. Uses the scene layer (g.scenes) when it is
 ## present; otherwise hosts the interior itself the same way.
 
+const FStyle := preload("res://src/factions/faction_style.gd")
 const SCENE := "res://src/stations/interior.tscn"
 const HANGAR := "res://src/stations/hangar.tscn"
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
@@ -458,9 +459,13 @@ func dock(pt := {}) -> bool:
 		opts["label"] = str(g.universe.OUTLAW_NAME).to_upper()
 		opts["sub"] = "Outlaw port · no questions asked"
 		opts["style"] = "den"
-	elif g.galaxy.owner(g.galaxy.system_of(wi)) == "concord":
-		opts["style"] = "white"
-		opts["sub"] = "Aurelian Concord showroom · all vendors"
+	else:
+		# task 5.7: the station wears its region's style (faction_style.gd)
+		var rk: String = FStyle.station_key(g, g.galaxy.system_of(wi))
+		opts["region"] = rk
+		opts["sub"] = str(FStyle.station(rk).sub)
+		if rk == "concord":
+			opts["style"] = "white"
 	bay = (bay + 1 + randi() % 3) % 4
 	opts["bay"] = bay
 	last_home = home

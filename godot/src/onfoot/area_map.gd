@@ -269,7 +269,8 @@ func _exchange_floors(n) -> Array:
 			pois.append({"p": Vector2((float(sx) + 1.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "stairs", "name": "Stairs to the mezzanine", "minor": true})
 		for bx in fd.get("bays", []):
 			pois.append({"p": Vector2((float(bx) + 3.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "service", "name": "Service bay", "minor": true})
-		out.append({"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), str(fd.name)], "label": "L%d %s" % [int(fd.lv), str(fd.name).capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
+		var fname: String = str(n.floor_name(f)) if n != null and n.has_method("floor_name") else str(fd.name)   # task 5.7: regional floor names
+		out.append({"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), fname], "label": "L%d %s" % [int(fd.lv), fname.capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
 			"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois})
 	return out
 

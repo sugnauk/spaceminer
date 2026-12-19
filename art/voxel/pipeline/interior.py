@@ -1930,6 +1930,51 @@ for _n in ["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(
                                    else {"umbra_black": "ivory2"})
 
 
+# ================================================ regional hall kits (task 5.7)
+# The same hall kit re-skinned for each authority's stations
+# (godot/src/stations/station_style.gd picks the kit by the system's
+# authority): Clan holds in rusted iron and olive plate with Rustbanner
+# green light lines, Swarm stations in black resin with violet seams and red
+# glow, free ports in navy and gilt with warm amber light.
+HALL_KIT = (["vx_int_floor_dark"] + ["vx_int_floor_dark_v%d" % _k for _k in range(2, 8)] +
+            ["vx_int_floor_line", "vx_int_platform", "vx_int_platform_hero",
+             "vx_int_deck_front", "vx_int_rail", "vx_int_wall_back", "vx_int_wall_back_door",
+             "vx_int_wall_back_window", "vx_int_wall_side", "vx_int_wall_front", "vx_int_stairs_wide",
+             "vx_int_ringlight"] + ["vx_int_%s_v%d" % (_w, _q + 2) for _q in range(len(WALL_FITTINGS))
+                                    for _w in ("wall_back", "deck_front")])
+REGION_KITS = {
+    "clan": {"gunmetal2": "olive2", "gunmetal": "rusty", "dark": "grime", "steel2": "rust_streak",
+             "steel": "ochre2", "window": "green_glow_dim", "window_dim": "rust_halo",
+             "cyan": "green_glow", "cyan_dim": "green_glow_dim", "umbra_black": "soot",
+             "ore_grey": "ochre2", "corv_navy2": "olive2",
+             "floor": "grime", "floor2": "soot", "floor3": "rust_streak"},
+    "hive": {"gunmetal2": "umbra_black2", "gunmetal": "umbra_black", "dark": "red_dark", "steel2": "red2",
+             "steel": "umbra_violet", "window": "red_glow_dim", "window_dim": "vharr_halo",
+             "cyan": "umbra_seam", "cyan_dim": "red_glow_dim", "ore_grey": "umbra_violet",
+             "rust2": "red2", "corv_navy2": "umbra_black2",
+             "floor": "umbra_black", "floor2": "umbra_black2", "floor3": "umbra_violet"},
+    "gilt": {"gunmetal2": "corv_navy2", "gunmetal": "corv_navy", "dark": "umbra_black2", "steel2": "gold2",
+             "steel": "corv_gold", "cyan": "lamp_amber", "cyan_dim": "window_dim", "ore_grey": "gold2",
+             "umbra_black": "corv_navy2",
+             "floor": "corv_navy2", "floor2": "umbra_black2", "floor3": "corv_navy"},
+}
+
+
+def recolour(build, swap):
+    def b():
+        m = build()
+        g = m.g.copy()
+        for a, w in swap.items():
+            m.g[g == M[a]] = M[w]
+        return m
+    return b
+
+
+for _kit, _swap in REGION_KITS.items():
+    for _n in HALL_KIT:
+        MODELS[_n + "_" + _kit] = recolour(MODELS[_n], _swap)
+
+
 def resolve(a):
     if a in MODELS:
         return a

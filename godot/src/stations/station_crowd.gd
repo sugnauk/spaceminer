@@ -45,14 +45,19 @@ var cloth: Array = []           # tint slots for clothes
 var hair_slots: Array = []      # tint slots for hair
 var drawn := 0                  # people drawn last frame (dev stats, tests)
 var stepped := 0                # people stepped last frame
+var mix: Dictionary = {}        # the station style's crowd mix
 
 func _init(r, seed_ := 777):
 	room = r
 	rng.seed = seed_
 	_pick_slots()
+	# task 5.7: the station's style sets who is about (faction_style.gd
+	# STATIONS crowd): a Swarm station is quieter and sealed-suited, a Clan
+	# hold full of dock crew, a free port busy with bots in tow
+	mix = room.get("rs").get("crowd", {}) if room.get("rs") is Dictionary else {}
 	for f in range(room.FLOORS.size()):
 		floors.append([])
-		for i in range(int(room.FLOORS[f].get("crowd", 24))):
+		for i in range(maxi(4, roundi(float(room.FLOORS[f].get("crowd", 24)) * float(mix.get("size", 1.0))))):
 			var n := make_npc(f)
 			floors[f].append(n)
 			npcs.append(n)
@@ -75,9 +80,10 @@ func _pick_slots():
 func make_npc(f: int) -> Dictionary:
 	var roll := rng.randf()
 	var style := "human"
-	if roll < 0.12:
+	var gs := float(mix.get("guard", 0.12))
+	if roll < gs:
 		style = "guard"
-	elif roll < 0.24:
+	elif roll < gs + float(mix.get("crew", 0.12)):
 		style = "crew"
 	var look := {
 		"suit": cloth[rng.randi() % cloth.size()],
@@ -87,12 +93,12 @@ func make_npc(f: int) -> Dictionary:
 		"skin": room.SKIN_SLOTS[rng.randi() % room.SKIN_SLOTS.size()],
 		"hair": HAIRS[rng.randi() % HAIRS.size()],
 		"hair_col": hair_slots[rng.randi() % hair_slots.size()],
-		"helmet": HELMETS[rng.randi() % HELMETS.size()] if rng.randf() < 0.15 else "",
+		"helmet": HELMETS[rng.randi() % HELMETS.size()] if rng.randf() < float(mix.get("helmet", 0.15)) else "",
 	}
 	return {"id": npcs.size(), "p": Vector2.ZERO, "fl": f, "path": [], "state": "idle", "t": 0.0, "spot": {}, "q": {}, "qi": -1,
 		"face": rng.randf() * TAU, "walk": rng.randf() * 10.0, "speed": rng.randf_range(34.0, 54.0) * (1.15 if style == "guard" else 1.0),
 		"lofs": rng.randf_range(-14.0, 14.0), "style": style, "look": look, "lane": 1, "moving": false, "vis": false,
-		"bot": BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < 0.1 else "", "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
+		"bot": BOTS[rng.randi() % BOTS.size()] if style == "human" and rng.randf() < float(mix.get("bot", 0.1)) else "", "bot_p": Vector2.ZERO, "slot": room.HALL_SLOT,
 		"v": Vector2.ZERO, "sep": Vector2.ZERO, "pause": 0.0, "gaze": 0.0, "home": Vector2.INF, "pace": rng.randf() * TAU}
 
 ## Put someone somewhere to begin with: mostly already busy at a spot, the
