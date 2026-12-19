@@ -310,10 +310,15 @@ func career_rates(rank: int) -> Dictionary:
 	var M = g.merchant
 	var hsum := 0.0
 	var hmin := 0.0
-	for k in range(6):
+	# a fixed seed and enough runs that the goods mix averages out (the
+	# merchant's rng is shared with every offer made before this probe)
+	var seed0: int = M.rng.seed
+	M.rng.seed = 4242 + rank
+	for k in range(30):
 		var o: Dictionary = M.make_offer(0, 1)
 		hsum += float(o.pay) / float(M.TWIST_PAY[str(o.twist)])
 		hmin += M.HAUL_MIN + M.HAUL_HOP * int(o.hops)
+	M.rng.seed = seed0
 	out.hauling = hsum / maxf(0.1, hmin)
 	# board missions at the tier this rank opens (salvage and prospecting)
 	var bt: int = mini(rank, 2)
