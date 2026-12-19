@@ -28,6 +28,7 @@ first atlas release: never reorder or delete one, saves store the index.
   seed       per-system seed (crc32 of the key): editing one system never
              reshuffles another
   tags       extra flags copied onto the system (outlaw_port...)
+  identity   the system's character (task 5.1): content_identity.py
 
 ATLAS["routes"]: established routes (41) and hidden passages (10).
   id, a, b   route id and its two ends (system keys)
@@ -46,6 +47,8 @@ ATLAS["regions"]: label position and rotation (degrees) for the map, and a
 few soft blobs [x, y, r] for the region tint.
 """
 import zlib
+
+from content_identity import IDENTITY, ECONOMIES, validate_identity
 
 W, H = 100.0, 100.0   # percent of the frame; ASPECT is width / height
 ASPECT = 1.6
@@ -116,7 +119,8 @@ def _systems():
     for (k, n, x, y, ter, cap, reg, si, fac, prot, arch, sec, rank, np) in _S:
         s = dict(key=k, name=n, x=x, y=y, territory=ter, capital=cap, region=reg, sys=si,
                  start=(k == "kepler"), home=(arch == "home"), faction=fac, protected=prot,
-                 archetype=arch, security=sec, rank=rank, seed=_seed(k), tags=_TAGS.get(k, {}))
+                 archetype=arch, security=sec, rank=rank, seed=_seed(k), tags=_TAGS.get(k, {}),
+                 identity=IDENTITY[k])
         if si < 0:
             h = s["seed"]
             s.update(planets=np, star=_STARS[h % len(_STARS)], nebula=_NEB[ter], desc=_DESC[k])
@@ -200,7 +204,7 @@ REGIONS = [
     dict(key="maelstrom", name="The Maelstrom", label=[91, 27], rot=0, blobs=[[91, 31, 6]]),
 ]
 
-ATLAS = dict(aspect=ASPECT, systems=_systems(), routes=_routes(), regions=REGIONS)
+ATLAS = dict(aspect=ASPECT, systems=_systems(), routes=_routes(), regions=REGIONS, economies=ECONOMIES)
 
 def validate_atlas(systems_table):
     """Fail on any broken reference (task 1.1 'done when')."""
@@ -210,6 +214,7 @@ def validate_atlas(systems_table):
     assert len(set(keys)) == len(keys), "duplicate system key"
     assert len({s["name"] for s in sy}) == len(sy), "duplicate system name"
     assert len({s["seed"] for s in sy}) == len(sy), "duplicate system seed"
+    validate_identity(keys)
     for i, s in enumerate(sy[:len(systems_table)]):
         assert s["sys"] == i and systems_table[i]["key"] == s["key"], ("home systems keep their indices", s["key"])
     for s in sy[len(systems_table):]:

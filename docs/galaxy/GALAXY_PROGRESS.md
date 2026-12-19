@@ -44,7 +44,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 4.4 Route planner
 - [x] 4.5 Fuel economy
 - [~] 4.6 Travel time pass (PR pending; end-to-end target waits on Angus)
-- [ ] 5.1 Identity data model
+- [x] 5.1 Identity data model
 - [ ] 5.2 Concord batch
 - [ ] 5.3 Rustbanner batch
 - [ ] 5.4 Vharr batch
@@ -141,6 +141,17 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 5.1 notes: `tools/content_identity.py` holds every system's identity
+  (government, authority, economy, exports, imports, population, landmark,
+  flavour, traffic mix, music, ambience), validated by `validate_identity()`
+  and shipped on each ATLAS system as `identity`; `galaxy.identity(si)` reads
+  it ({} in seeded dev galaxies). Used now by `merchant.profile()` (exports
+  and imports are the station's market), `traffic.roles_for()` /
+  `identity_roles()` (fleet mix; police only from a lawful main station) and
+  `traffic.load_cargo()` (freighters carry the loading system's exports as
+  `goods:` items), and the map panel (government, economy, population,
+  landmark, trade). `authority` is the key 6.1 hangs law tables on; `music`
+  and `ambience` are mood keys the 5.2-5.6 batches score and record.
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip

@@ -237,9 +237,13 @@ func capacity(st: Dictionary) -> int:
 	return n
 
 ## Which roles a station's fleet holds, in order (the first are always there).
+## Task 5.1: an atlas system's identity sets the mix (identity_roles).
 func roles_for(st: Dictionary) -> Array:
 	var out: Array = []
 	var lawful: bool = str(st.kind) != "outer"
+	var mix: Dictionary = g.galaxy.identity(int(st.si)).get("traffic", {}) if g.get("galaxy") != null else {}
+	if not mix.is_empty() and not bool(st.get("own", false)):
+		return identity_roles(mix, lawful, bool(st.main))
 	out.append("hauler")
 	out.append("miner")
 	if lawful and bool(st.main) and str(st.cul) != "rust":
@@ -251,6 +255,31 @@ func roles_for(st: Dictionary) -> Array:
 	out.append("miner" if lawful else "bandit")
 	out.append("courier")
 	out.append("hauler")
+	return out
+
+## The fleet's roles from an identity's traffic weights, dealt round by round
+## so the biggest weights come first and every role with a weight shows up
+## in a big enough fleet. Police only fly from a lawful main station; in
+## lawless space their slots go to bandits.
+const MIX_ORDER := ["hauler", "miner", "police", "bandit", "courier"]
+func identity_roles(mix: Dictionary, lawful: bool, main: bool) -> Array:
+	var w := {}
+	for r in MIX_ORDER:
+		w[r] = int(mix.get(r, 0))
+	if not lawful or not main:
+		if not lawful:
+			w.bandit += w.police
+		w.police = 0
+	var out: Array = []
+	var top := 0
+	for r in w:
+		top = maxi(top, int(w[r]))
+	for round_i in range(top):
+		for r in MIX_ORDER:
+			if int(w[r]) > round_i:
+				out.append(r)
+	if out.is_empty():
+		out.append("hauler")
 	return out
 
 func spawn_fleet(st: Dictionary):
@@ -473,7 +502,8 @@ func station_label(wi: int) -> String:
 	return str(g.db.planets[wi].get("name", "the")) + " Exchange"
 
 ## Real cargo from the game's resources, with a credit value for later loot.
-func load_cargo(a: Dictionary, what: String):
+## from_wi: the station the load is taken on (default: the ship's home).
+func load_cargo(a: Dictionary, what: String, from_wi := -1):
 	var res: Array = g.db.data.RES
 	a.cargo = {}
 	a.items = {}            # the same load as hold item ids (raids spill these)
@@ -491,6 +521,19 @@ func load_cargo(a: Dictionary, what: String):
 		a.cargo[nm] = n
 		a.items["illicit:" + k] = n
 		a.value = rng.randi_range(6000, 24000)
+		return
+	# task 5.1: freighters carry the exports of the system they load in
+	var at: int = int(a.home) if from_wi < 0 else from_wi
+	var ex: Array = g.galaxy.identity(g.db.system_of(at)).get("exports", []) if g.get("galaxy") != null else []
+	if str(a.get("role", "")) == "hauler" and not ex.is_empty() and g.get("merchant") != null:
+		a.value = 0
+		for _i in range(rng.randi_range(1, 2)):
+			var gk: String = ex[rng.randi() % ex.size()]
+			var u := rng.randi_range(20, 80) * (3 if float(a.sc) > 1.0 else 1)
+			var gn: String = str(g.merchant.GOODS[gk].name)
+			a.cargo[gn] = int(a.cargo.get(gn, 0)) + u
+			a.items["goods:" + gk] = int(a.items.get("goods:" + gk, 0)) + u
+			a.value += int(u * float(g.merchant.GOODS[gk].price))
 		return
 	var n := rng.randi_range(1, 2)
 	for _i in range(n):
@@ -732,7 +775,7 @@ func tick(a: Dictionary, dt: float, cur: int):
 					a.items = {}
 					a.value = 0
 				if lg.has("swap") and str(a.role) == "hauler":
-					load_cargo(a, "goods")
+					load_cargo(a, "goods", wi)
 					a.task = "Hauling %s home to %s" % [cargo_text(a), station_label(int(a.home))]
 				elif lg.has("swap") and str(a.role) == "courier":
 					load_cargo(a, "passengers")

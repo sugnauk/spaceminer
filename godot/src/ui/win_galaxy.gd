@@ -254,8 +254,9 @@ const SERVICES := {"core": "Hangar, showroom, outfitter", "frontier": "General s
 
 ## What the player knows of a system, one [label, text] row per field, in
 ## the order the panel shows them. A field the player has not learned reads
-## "Unknown": surveying (known 2) or visiting fills it in. Nothing here is
-## invented: imports and exports wait for the trade data of phase 8.
+## "Unknown": surveying (known 2) or visiting fills it in. Government,
+## economy, population, landmark and trade come from the system's identity
+## (task 5.1); the same exports and imports set its station's market.
 func system_facts(si: int) -> Array:
 	var s: Dictionary = g.db.systems[si]
 	var kn: int = g.galaxy.known(si)
@@ -264,9 +265,18 @@ func system_facts(si: int) -> Array:
 	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
 	out.append(["Held by", owner_text(si) if kn >= 1 else UNKNOWN])
 	out.append(["Security", g.universe.security_name(si) if kn >= 1 else UNKNOWN])
-	out.append(["Economy", str(ECONOMY.get(str(s.archetype), g.galaxy.archetype_label(si))) if kn >= 2 else UNKNOWN])
+	var idn: Dictionary = g.galaxy.identity(si)
+	if not idn.is_empty():
+		out.append(["Government", str(idn.government) if kn >= 1 else UNKNOWN])
+	var eco: String = g.galaxy.economy_label(si)
+	if eco == "":
+		eco = str(ECONOMY.get(str(s.archetype), g.galaxy.archetype_label(si)))
+	out.append(["Economy", eco if kn >= 2 else UNKNOWN])
+	if not idn.is_empty():
+		out.append(["Population", g.galaxy.population_text(int(idn.population)) if kn >= 2 else UNKNOWN])
+		out.append(["Landmark", "%s: %s" % [str(idn.landmark[0]), str(idn.landmark[1])] if kn >= 2 else UNKNOWN])
 	out.append(["Services", services_text(si) if kn >= 2 else UNKNOWN])
-	out.append(["Imports, exports", "No trade reports yet" if kn >= 1 else UNKNOWN])
+	out.append(["Imports, exports", trade_text(idn) if kn >= 2 else UNKNOWN])
 	out.append(["Hazards", hazards_text(si) if kn >= 1 else UNKNOWN])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
@@ -275,6 +285,14 @@ func system_facts(si: int) -> Array:
 	out.append(["Fuel price", g.fuel.price_text(si) if kn >= 2 else UNKNOWN])
 	out.append(["Last update", update_text(si, here)])
 	return out
+
+## "Exports food, water, parts. Imports meds, textiles, cores."
+func trade_text(idn: Dictionary) -> String:
+	if not idn.has("exports") or g.get("merchant") == null:
+		return "No trade reports yet"
+	var nm := func(arr: Array) -> String:
+		return ", ".join(arr.map(func(k): return str(g.merchant.goods_name(str(k))).to_lower()))
+	return "Exports %s. Imports %s." % [nm.call(idn.exports), nm.call(idn.imports)]
 
 func _fact_rows(side: VBoxContainer, si: int):
 	var grid := GridContainer.new()

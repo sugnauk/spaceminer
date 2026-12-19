@@ -101,7 +101,8 @@ func st() -> Dictionary:
 
 # ---------------------------------------------------------------- markets
 
-## What a system's station produces and consumes (seeded).
+## What a system's station produces and consumes: its identity's exports
+## and imports (task 5.1), else seeded.
 func profile(si: int) -> Dictionary:
 	if market_cache.has(si):
 		return market_cache[si]
@@ -117,6 +118,11 @@ func profile(si: int) -> Dictionary:
 	for k in ORDER:
 		noise[k] = r.randf_range(0.9, 1.1)
 	var p := {"produces": pool.slice(0, 3), "consumes": pool.slice(3, 6), "noise": noise}
+	# task 5.1: an atlas system's identity names its exports and imports
+	var idn: Dictionary = g.galaxy.identity(si) if g.get("galaxy") != null else {}
+	if idn.has("exports"):
+		p.produces = (idn.exports as Array).duplicate()
+		p.consumes = (idn.imports as Array).duplicate()
 	market_cache[si] = p
 	return p
 

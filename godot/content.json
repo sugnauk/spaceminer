@@ -7822,7 +7822,37 @@
     "security": "frontier",
     "rank": 3.5,
     "seed": 240171821,
-    "tags": {}
+    "tags": {},
+    "identity": {
+     "government": "Concord governor",
+     "authority": "concord",
+     "economy": "settled",
+     "exports": [
+      "food",
+      "water",
+      "parts"
+     ],
+     "imports": [
+      "meds",
+      "textiles",
+      "cores"
+     ],
+     "population": 180000000,
+     "landmark": [
+      "Kepler Ring Docks",
+      "The old colony docks where every new pilot is signed on."
+     ],
+     "flavour": "Where most careers start: steady work, friendly lanes and a busy belt.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 2,
+      "miner": 3,
+      "police": 2,
+      "bandit": 0
+     },
+     "music": "calm",
+     "ambience": "busy"
+    }
    },
    {
     "key": "ember",
@@ -7841,7 +7871,37 @@
     "security": "frontier",
     "rank": 10.5,
     "seed": 862892099,
-    "tags": {}
+    "tags": {},
+    "identity": {
+     "government": "Concord governor, Clan settlers",
+     "authority": "concord",
+     "economy": "mining",
+     "exports": [
+      "plating",
+      "parts",
+      "water"
+     ],
+     "imports": [
+      "food",
+      "meds",
+      "coolant"
+     ],
+     "population": 42000000,
+     "landmark": [
+      "The Ember Cut",
+      "A strip-mined moon still glowing from the first Clan claims."
+     ],
+     "flavour": "Rough Concord border space settled by Clan miners, with the Clans' back door next door.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 1,
+      "miner": 4,
+      "police": 1,
+      "bandit": 1
+     },
+     "music": "industrial",
+     "ambience": "forge"
+    }
    },
    {
     "key": "glacier",
@@ -7860,7 +7920,37 @@
     "security": "core",
     "rank": 16.0,
     "seed": 1074600826,
-    "tags": {}
+    "tags": {},
+    "identity": {
+     "government": "Concord governor",
+     "authority": "concord",
+     "economy": "ice",
+     "exports": [
+      "water",
+      "coolant",
+      "food"
+     ],
+     "imports": [
+      "parts",
+      "plating",
+      "textiles"
+     ],
+     "population": 65000000,
+     "landmark": [
+      "The Shelf",
+      "A frozen world's ice shelf, cut into drive fuel by the megaton."
+     ],
+     "flavour": "Ice worlds that fuel the Concord: the cheapest drive fuel in charted space.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 1,
+      "miner": 3,
+      "police": 2,
+      "bandit": 0
+     },
+     "music": "calm",
+     "ambience": "quiet"
+    }
    },
    {
     "key": "aurora",
@@ -7879,7 +7969,37 @@
     "security": "frontier",
     "rank": 21.5,
     "seed": 1717156948,
-    "tags": {}
+    "tags": {},
+    "identity": {
+     "government": "Concord governor",
+     "authority": "concord",
+     "economy": "resort",
+     "exports": [
+      "textiles",
+      "meds",
+      "food"
+     ],
+     "imports": [
+      "cores",
+      "parts",
+      "water"
+     ],
+     "population": 95000000,
+     "landmark": [
+      "The Lightfall Resorts",
+      "Hotels hung in the aurora, half lit by the Veil's glow."
+     ],
+     "flavour": "Resorts and clinics on the edge of the Veil, where the rich come to rest.",
+     "traffic": {
+      "hauler": 2,
+      "courier": 4,
+      "miner": 1,
+      "police": 2,
+      "bandit": 1
+     },
+     "music": "bright",
+     "ambience": "quiet"
+    }
    },
    {
     "key": "eidolon",
@@ -7898,7 +8018,37 @@
     "security": "outer",
     "rank": 30.0,
     "seed": 1833753861,
-    "tags": {}
+    "tags": {},
+    "identity": {
+     "government": "None: the relic order keeps watch",
+     "authority": "none",
+     "economy": "relic",
+     "exports": [
+      "cores",
+      "coolant",
+      "water"
+     ],
+     "imports": [
+      "food",
+      "meds",
+      "parts"
+     ],
+     "population": 8000,
+     "landmark": [
+      "The Fold",
+      "Where space folds back on itself around a relic older than anyone."
+     ],
+     "flavour": "Where space folds: relic research in the Maelstrom's grip.",
+     "traffic": {
+      "hauler": 1,
+      "courier": 1,
+      "miner": 2,
+      "police": 0,
+      "bandit": 1
+     },
+     "music": "sparse",
+     "ambience": "void"
+    }
    },
    {
     "key": "concord_prime",
@@ -7918,6 +8068,36 @@
     "rank": 8.0,
     "seed": 589230881,
     "tags": {},
+    "identity": {
+     "government": "The Concord Senate",
+     "authority": "concord",
+     "economy": "capital",
+     "exports": [
+      "cores",
+      "meds",
+      "textiles"
+     ],
+     "imports": [
+      "food",
+      "water",
+      "plating"
+     ],
+     "population": 4200000000,
+     "landmark": [
+      "The Senate Spires",
+      "Government towers lit day and night above the capital."
+     ],
+     "flavour": "Seat of the Concord: government spires, banks and flight schools under heavy patrol.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 3,
+      "miner": 1,
+      "police": 4,
+      "bandit": 0
+     },
+     "music": "bright",
+     "ambience": "busy"
+    },
     "planets": 4,
     "star": "#ffd0a0",
     "nebula": [
@@ -7945,6 +8125,36 @@
     "rank": 6.0,
     "seed": 2116312332,
     "tags": {},
+    "identity": {
+     "government": "Free-port charter",
+     "authority": "free_port",
+     "economy": "trade",
+     "exports": [
+      "textiles",
+      "parts",
+      "cores"
+     ],
+     "imports": [
+      "food",
+      "coolant",
+      "meds"
+     ],
+     "population": 310000000,
+     "landmark": [
+      "The Open Exchange",
+      "A trading floor where every faction's traders meet under one charter."
+     ],
+     "flavour": "The Concord's open market. Every faction's traders meet here, and nobody may claim it.",
+     "traffic": {
+      "hauler": 5,
+      "courier": 3,
+      "miner": 1,
+      "police": 2,
+      "bandit": 0
+     },
+     "music": "bright",
+     "ambience": "busy"
+    },
     "planets": 3,
     "star": "#ffb08a",
     "nebula": [
@@ -7972,6 +8182,36 @@
     "rank": 12.0,
     "seed": 1033178713,
     "tags": {},
+    "identity": {
+     "government": "Concord governor, bank charter",
+     "authority": "concord",
+     "economy": "finance",
+     "exports": [
+      "cores",
+      "meds",
+      "coolant"
+     ],
+     "imports": [
+      "food",
+      "plating",
+      "water"
+     ],
+     "population": 240000000,
+     "landmark": [
+      "The Vault Ring",
+      "A bank built as a ring station, guarded like a fortress."
+     ],
+     "flavour": "Concord finance and the last staging post before the Narrows.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 3,
+      "miner": 1,
+      "police": 3,
+      "bandit": 0
+     },
+     "music": "calm",
+     "ambience": "busy"
+    },
     "planets": 3,
     "star": "#ffd0a0",
     "nebula": [
@@ -7999,6 +8239,36 @@
     "rank": 22.0,
     "seed": 525451074,
     "tags": {},
+    "identity": {
+     "government": "Clan war council",
+     "authority": "clans",
+     "economy": "military",
+     "exports": [
+      "plating",
+      "parts",
+      "food"
+     ],
+     "imports": [
+      "meds",
+      "cores",
+      "textiles"
+     ],
+     "population": 520000000,
+     "landmark": [
+      "The Banner Wall",
+      "A fortress hull hung with every clan's battle banners."
+     ],
+     "flavour": "The Rustbanner Clans' fortress capital, reached by one highway from the Free Port.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 2,
+      "miner": 2,
+      "police": 0,
+      "bandit": 3
+     },
+     "music": "industrial",
+     "ambience": "forge"
+    },
     "planets": 4,
     "star": "#fff4e8",
     "nebula": [
@@ -8026,6 +8296,36 @@
     "rank": 16.0,
     "seed": 432980143,
     "tags": {},
+    "identity": {
+     "government": "Clan smelter bosses",
+     "authority": "clans",
+     "economy": "industry",
+     "exports": [
+      "parts",
+      "plating",
+      "coolant"
+     ],
+     "imports": [
+      "water",
+      "food",
+      "cores"
+     ],
+     "population": 150000000,
+     "landmark": [
+      "The Great Smelter",
+      "A smelter the size of a moon, never once cooled."
+     ],
+     "flavour": "Clan smelters and ore yards; the back door to Ember Verge.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 1,
+      "miner": 3,
+      "police": 0,
+      "bandit": 2
+     },
+     "music": "industrial",
+     "ambience": "forge"
+    },
     "planets": 5,
     "star": "#c8f0ff",
     "nebula": [
@@ -8053,6 +8353,36 @@
     "rank": 20.0,
     "seed": 421963094,
     "tags": {},
+    "identity": {
+     "government": "Clan foundry bosses",
+     "authority": "clans",
+     "economy": "refining",
+     "exports": [
+      "plating",
+      "coolant",
+      "water"
+     ],
+     "imports": [
+      "parts",
+      "food",
+      "meds"
+     ],
+     "population": 120000000,
+     "landmark": [
+      "The Burning Fields",
+      "Foundry worlds whose night sides glow with molten runoff."
+     ],
+     "flavour": "Burning Clan foundry worlds on the edge of the Crucible.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 1,
+      "miner": 3,
+      "police": 0,
+      "bandit": 2
+     },
+     "music": "industrial",
+     "ambience": "forge"
+    },
     "planets": 5,
     "star": "#ff9a7a",
     "nebula": [
@@ -8080,6 +8410,36 @@
     "rank": 24.0,
     "seed": 184405969,
     "tags": {},
+    "identity": {
+     "government": "Clan mining crews",
+     "authority": "clans",
+     "economy": "mining",
+     "exports": [
+      "water",
+      "plating",
+      "coolant"
+     ],
+     "imports": [
+      "food",
+      "parts",
+      "textiles"
+     ],
+     "population": 30000000,
+     "landmark": [
+      "The Grinding Belts",
+      "Belts so dense big hulls grind their plating off."
+     ],
+     "flavour": "Dense Crucible belts where big hulls grind and small ones hide.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 1,
+      "miner": 5,
+      "police": 0,
+      "bandit": 2
+     },
+     "music": "industrial",
+     "ambience": "storm"
+    },
     "planets": 4,
     "star": "#ffd0a0",
     "nebula": [
@@ -8107,6 +8467,36 @@
     "rank": 26.0,
     "seed": 493700529,
     "tags": {},
+    "identity": {
+     "government": "Clan shipwrights",
+     "authority": "clans",
+     "economy": "shipyard",
+     "exports": [
+      "plating",
+      "parts",
+      "cores"
+     ],
+     "imports": [
+      "coolant",
+      "water",
+      "food"
+     ],
+     "population": 90000000,
+     "landmark": [
+      "The Slipways",
+      "Open slipways where Clan warships are welded in vacuum."
+     ],
+     "flavour": "The Clans' shipyards, deep in the Crucible.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 1,
+      "miner": 2,
+      "police": 0,
+      "bandit": 2
+     },
+     "music": "industrial",
+     "ambience": "forge"
+    },
     "planets": 5,
     "star": "#ffd0a0",
     "nebula": [
@@ -8134,6 +8524,36 @@
     "rank": 36.0,
     "seed": 424693511,
     "tags": {},
+    "identity": {
+     "government": "The Swarm mind",
+     "authority": "swarm",
+     "economy": "hive",
+     "exports": [
+      "cores",
+      "meds",
+      "food"
+     ],
+     "imports": [
+      "water",
+      "parts",
+      "plating"
+     ],
+     "population": 6000000000,
+     "landmark": [
+      "The Crown Hive",
+      "A hive grown around a dead star, humming on every band."
+     ],
+     "flavour": "Heart of the Vharr Swarm. Nothing human comes back from it.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 0,
+      "miner": 2,
+      "police": 0,
+      "bandit": 4
+     },
+     "music": "alien",
+     "ambience": "hive"
+    },
     "planets": 4,
     "star": "#c8f0ff",
     "nebula": [
@@ -8161,6 +8581,36 @@
     "rank": 30.0,
     "seed": 189133646,
     "tags": {},
+    "identity": {
+     "government": "Swarm brood",
+     "authority": "swarm",
+     "economy": "industry",
+     "exports": [
+      "parts",
+      "plating",
+      "coolant"
+     ],
+     "imports": [
+      "water",
+      "food",
+      "textiles"
+     ],
+     "population": 900000000,
+     "landmark": [
+      "The Resin Forges",
+      "Swarm forges that grow hull plate out of resin."
+     ],
+     "flavour": "A Swarm world facing the Graveyard.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 0,
+      "miner": 3,
+      "police": 0,
+      "bandit": 3
+     },
+     "music": "alien",
+     "ambience": "hive"
+    },
     "planets": 4,
     "star": "#ff9a7a",
     "nebula": [
@@ -8188,6 +8638,36 @@
     "rank": 33.0,
     "seed": 379201149,
     "tags": {},
+    "identity": {
+     "government": "Swarm brood",
+     "authority": "swarm",
+     "economy": "electronics",
+     "exports": [
+      "cores",
+      "coolant",
+      "meds"
+     ],
+     "imports": [
+      "parts",
+      "plating",
+      "water"
+     ],
+     "population": 700000000,
+     "landmark": [
+      "The Glass Gardens",
+      "Fields of grown crystal circuitry around relic worlds."
+     ],
+     "flavour": "Swarm-grown relic worlds.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 0,
+      "miner": 2,
+      "police": 0,
+      "bandit": 3
+     },
+     "music": "alien",
+     "ambience": "hive"
+    },
     "planets": 3,
     "star": "#d8e8ff",
     "nebula": [
@@ -8215,6 +8695,36 @@
     "rank": 35.0,
     "seed": 1209236351,
     "tags": {},
+    "identity": {
+     "government": "Swarm brood",
+     "authority": "swarm",
+     "economy": "brood",
+     "exports": [
+      "food",
+      "meds",
+      "water"
+     ],
+     "imports": [
+      "plating",
+      "cores",
+      "parts"
+     ],
+     "population": 2500000000,
+     "landmark": [
+      "The Nurseries",
+      "Brood moons wrapped in resin, warm against the Maelstrom."
+     ],
+     "flavour": "The Swarm's breeding grounds, facing the Maelstrom.",
+     "traffic": {
+      "hauler": 2,
+      "courier": 0,
+      "miner": 2,
+      "police": 0,
+      "bandit": 4
+     },
+     "music": "alien",
+     "ambience": "hive"
+    },
     "planets": 3,
     "star": "#c8f0ff",
     "nebula": [
@@ -8242,6 +8752,36 @@
     "rank": 30.0,
     "seed": 2098621547,
     "tags": {},
+    "identity": {
+     "government": "Swarm customs",
+     "authority": "swarm",
+     "economy": "customs",
+     "exports": [
+      "cores",
+      "meds",
+      "textiles"
+     ],
+     "imports": [
+      "parts",
+      "plating",
+      "food"
+     ],
+     "population": 40000000,
+     "landmark": [
+      "The Customs Maw",
+      "The one dock the Swarm opens to outsiders, behind heavy scans."
+     ],
+     "flavour": "The one place the Swarm trades, behind heavy customs.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 1,
+      "miner": 1,
+      "police": 3,
+      "bandit": 1
+     },
+     "music": "tense",
+     "ambience": "hive"
+    },
     "planets": 2,
     "star": "#a8c8ff",
     "nebula": [
@@ -8269,6 +8809,36 @@
     "rank": 20.0,
     "seed": 235314344,
     "tags": {},
+    "identity": {
+     "government": "Colony council",
+     "authority": "colony",
+     "economy": "mining",
+     "exports": [
+      "water",
+      "plating",
+      "parts"
+     ],
+     "imports": [
+      "food",
+      "meds",
+      "textiles"
+     ],
+     "population": 12000000,
+     "landmark": [
+      "Haven Shaft",
+      "A mine sunk clean through a small world, open at both ends."
+     ],
+     "flavour": "An independent mining colony south of the Narrows.",
+     "traffic": {
+      "hauler": 3,
+      "courier": 1,
+      "miner": 4,
+      "police": 1,
+      "bandit": 1
+     },
+     "music": "calm",
+     "ambience": "quiet"
+    },
     "planets": 4,
     "star": "#ffe9a8",
     "nebula": [
@@ -8296,6 +8866,36 @@
     "rank": 22.0,
     "seed": 1059930192,
     "tags": {},
+    "identity": {
+     "government": "Lane wardens",
+     "authority": "colony",
+     "economy": "trade",
+     "exports": [
+      "textiles",
+      "food",
+      "parts"
+     ],
+     "imports": [
+      "coolant",
+      "cores",
+      "meds"
+     ],
+     "population": 55000000,
+     "landmark": [
+      "The Four Lanes",
+      "Four busy lanes meeting at one station, lit like a city street."
+     ],
+     "flavour": "Busy independent junction: safe in its lanes, dangerous a few km off them.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 3,
+      "miner": 1,
+      "police": 2,
+      "bandit": 2
+     },
+     "music": "tense",
+     "ambience": "busy"
+    },
     "planets": 3,
     "star": "#ffe9a8",
     "nebula": [
@@ -8325,6 +8925,36 @@
     "tags": {
      "outlaw_port": true
     },
+    "identity": {
+     "government": "Gallows Rock syndicate",
+     "authority": "syndicate",
+     "economy": "trade",
+     "exports": [
+      "textiles",
+      "meds",
+      "cores"
+     ],
+     "imports": [
+      "food",
+      "water",
+      "parts"
+     ],
+     "population": 3000000,
+     "landmark": [
+      "Gallows Rock",
+      "An outlaw port carved into a hanging asteroid."
+     ],
+     "flavour": "Gallows Rock, the outlaw port: lawless to the Concord, strict by its own rules.",
+     "traffic": {
+      "hauler": 2,
+      "courier": 2,
+      "miner": 1,
+      "police": 0,
+      "bandit": 5
+     },
+     "music": "tense",
+     "ambience": "busy"
+    },
     "planets": 3,
     "star": "#ffd0a0",
     "nebula": [
@@ -8352,6 +8982,36 @@
     "rank": 20.0,
     "seed": 764455979,
     "tags": {},
+    "identity": {
+     "government": "Whoever holds it",
+     "authority": "none",
+     "economy": "transit",
+     "exports": [
+      "coolant",
+      "parts",
+      "water"
+     ],
+     "imports": [
+      "food",
+      "meds",
+      "plating"
+     ],
+     "population": 600000,
+     "landmark": [
+      "The Toll Line",
+      "A string of toll beacons across the only highway east."
+     ],
+     "flavour": "The only highway between the Concord and the east. Whoever holds it taxes it.",
+     "traffic": {
+      "hauler": 4,
+      "courier": 2,
+      "miner": 0,
+      "police": 2,
+      "bandit": 2
+     },
+     "music": "tense",
+     "ambience": "quiet"
+    },
     "planets": 2,
     "star": "#a8c8ff",
     "nebula": [
@@ -8379,6 +9039,36 @@
     "rank": 18.0,
     "seed": 755893121,
     "tags": {},
+    "identity": {
+     "government": "None: the company collapsed",
+     "authority": "none",
+     "economy": "salvage",
+     "exports": [
+      "plating",
+      "parts",
+      "cores"
+     ],
+     "imports": [
+      "food",
+      "water",
+      "meds"
+     ],
+     "population": 20000,
+     "landmark": [
+      "The Dead Works",
+      "A whole company's works left to drift, lights still on in places."
+     ],
+     "flavour": "A collapsed company's works in the Graveyard: wrecks, salvage and scavengers.",
+     "traffic": {
+      "hauler": 1,
+      "courier": 0,
+      "miner": 3,
+      "police": 0,
+      "bandit": 3
+     },
+     "music": "sparse",
+     "ambience": "void"
+    },
     "planets": 4,
     "star": "#ffd0a0",
     "nebula": [
@@ -8406,6 +9096,36 @@
     "rank": 32.0,
     "seed": 915394586,
     "tags": {},
+    "identity": {
+     "government": "None",
+     "authority": "none",
+     "economy": "relic",
+     "exports": [
+      "cores",
+      "water",
+      "coolant"
+     ],
+     "imports": [
+      "food",
+      "meds",
+      "parts"
+     ],
+     "population": 2000,
+     "landmark": [
+      "The Pale Arch",
+      "A relic arch catching starlight across the Gulf."
+     ],
+     "flavour": "Uncharted relic space beyond the Eastern Gulf.",
+     "traffic": {
+      "hauler": 1,
+      "courier": 0,
+      "miner": 1,
+      "police": 0,
+      "bandit": 1
+     },
+     "music": "sparse",
+     "ambience": "void"
+    },
     "planets": 3,
     "star": "#fff4e8",
     "nebula": [
@@ -8433,6 +9153,36 @@
     "rank": 30.0,
     "seed": 245637366,
     "tags": {},
+    "identity": {
+     "government": "Listening post wardens",
+     "authority": "none",
+     "economy": "listening",
+     "exports": [
+      "cores",
+      "water",
+      "coolant"
+     ],
+     "imports": [
+      "food",
+      "meds",
+      "plating"
+     ],
+     "population": 5000,
+     "landmark": [
+      "The Farwatch Dish",
+      "An old listening dish still turned toward the dark."
+     ],
+     "flavour": "An old listening post at the edge of the Gulf.",
+     "traffic": {
+      "hauler": 1,
+      "courier": 1,
+      "miner": 1,
+      "police": 0,
+      "bandit": 1
+     },
+     "music": "sparse",
+     "ambience": "void"
+    },
     "planets": 2,
     "star": "#ff9a7a",
     "nebula": [
@@ -9079,6 +9829,27 @@
      ]
     ]
    }
-  ]
+  ],
+  "economies": {
+   "settled": "Settled worlds, mixed trade",
+   "mining": "Mining and ore yards",
+   "ice": "Ice and drive fuel",
+   "resort": "Resorts and medicine",
+   "relic": "Relic research",
+   "capital": "Government, banks and flight schools",
+   "trade": "Free-port trade",
+   "finance": "Finance and staging",
+   "military": "Clan war industry",
+   "industry": "Smelters and machinery",
+   "refining": "Foundries and refining",
+   "shipyard": "Shipyards",
+   "hive": "Swarm hive",
+   "brood": "Swarm breeding grounds",
+   "electronics": "Grown electronics",
+   "customs": "Swarm trade under customs",
+   "transit": "Transit and tolls",
+   "salvage": "Salvage and scavenging",
+   "listening": "Listening post"
+  }
  }
 }

@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -718,6 +718,73 @@ func first_of(arch: String) -> int:
 
 ## Environmental regions (galaxy redesign 3.1): one lookup for "what
 ## environment is here", by system, planet or map point.
+# ------------------------------------------------- system identities (5.1)
+
+const ID_FIELDS := ["government", "authority", "economy", "exports", "imports", "population", "landmark", "flavour", "traffic", "music", "ambience"]
+
+## Task 5.1: every system has every identity field, and the data changes what
+## its station sells and who flies there.
+func test_identity():
+	var gx = g.galaxy
+	var m = g.merchant
+	ok(gx.count() == 25, "the atlas galaxy is loaded")
+	for si in range(gx.count()):
+		var idn: Dictionary = gx.identity(si)
+		var nm := str(gx.sys(si).name)
+		var miss: Array = ID_FIELDS.filter(func(f): return not idn.has(f))
+		ok(miss.is_empty(), "%s has every identity field %s" % [nm, miss])
+		if not miss.is_empty():
+			continue
+		ok(gx.economy_label(si) != "", "%s's economy has a label" % nm)
+		var bad: Array = (idn.exports + idn.imports).filter(func(k): return not m.GOODS.has(str(k)))
+		ok(bad.is_empty() and idn.exports.size() == 3 and idn.imports.size() == 3, "%s trades three real goods each way" % nm)
+		var roles: Array = (idn.traffic as Dictionary).keys()
+		ok(roles.all(func(r): return r in g.traffic.ROLES), "%s's traffic mix uses real roles" % nm)
+		# shops: the station's market is the identity's exports and imports
+		var pr: Dictionary = m.profile(si)
+		ok(pr.produces == idn.exports and pr.consumes == idn.imports, "%s's station sells its exports and buys its imports" % nm)
+		ok(m.buy_price(si, str(idn.exports[0])) > 0.0 and m.sell_price(si, str(idn.imports[0])) > 0.0, "%s prices its trade goods" % nm)
+	ok(gx.population_text(4_200_000_000) == "4.2 billion" and gx.population_text(310_000_000) == "310 million" and gx.population_text(8000) == "8,000", "populations read in words")
+	# changing the data changes the market
+	var kep: int = g.db.system_by_key("kepler")
+	var saved: Dictionary = gx.identity(kep).duplicate(true)
+	gx.sys(kep).identity.exports = ["textiles", "meds", "cores"]
+	gx.sys(kep).identity.imports = ["food", "water", "parts"]
+	m.market_cache.erase(kep)
+	ok(m.buy_price(kep, "textiles") > 0.0 and m.buy_price(kep, "food") == 0.0 and m.sell_price(kep, "food") > 0.0, "editing a system's exports changes what its station sells")
+	gx.sys(kep).identity = saved
+	m.market_cache.erase(kep)
+	# traffic: the mix decides who flies there
+	var tf = g.traffic
+	var prime: int = g.db.system_by_key("concord_prime")
+	var gallows: int = g.db.system_by_key("outlaw_port")
+	var mix_p: Array = tf.identity_roles(gx.identity(prime).traffic, true, true)
+	var mix_g: Array = tf.identity_roles(gx.identity(gallows).traffic, false, true)
+	ok(mix_p.count("police") >= 3 and not mix_p.has("bandit"), "Concord Prime's lanes are full of patrols (%s)" % [mix_p])
+	ok(mix_g.count("bandit") >= 4 and not mix_g.has("police"), "Gallows Rock's are full of unregistered ships (%s)" % [mix_g])
+	ok(not tf.identity_roles({"police": 3, "hauler": 1}, false, true).has("police"), "no police fly out of lawless space")
+	ok(not tf.identity_roles({"police": 3, "hauler": 1}, true, false).has("police"), "police fly only from a system's main station")
+	var st := {"wi": g.universe.station_planet(prime), "si": prime, "kind": "core", "cul": "concord", "main": true}
+	ok(tf.roles_for(st) == mix_p, "a station's fleet follows its system's traffic mix")
+	# haulers carry what their system exports
+	var hauler := {"id": 99901, "role": "hauler", "home": g.universe.station_planet(prime), "sc": 1.0, "cargo": {}, "items": {}, "value": 0}
+	tf.load_cargo(hauler, "goods")
+	var keys: Array = (hauler.items as Dictionary).keys()
+	ok(not keys.is_empty() and keys.all(func(k): return str(k).begins_with("goods:") and gx.identity(prime).exports.has(str(k).trim_prefix("goods:"))), "a Concord Prime freighter carries Concord Prime's exports (%s)" % [keys])
+	ok(int(hauler.value) > 0, "and its load has a value")
+	var miner := {"id": 99902, "role": "miner", "home": g.universe.station_planet(prime), "sc": 1.0, "cargo": {}, "items": {}, "value": 0}
+	tf.load_cargo(miner, "goods")
+	ok(str((miner.items as Dictionary).keys()[0]).begins_with("ore:"), "mining teams still bring back ore")
+	# the map panel shows it
+	var wg = g.ui.w_galaxy if g.ui.get("w_galaxy") != null else null
+	if wg != null:
+		gx.reveal(prime, 2)
+		var d := {}
+		for f in wg.system_facts(prime):
+			d[str(f[0])] = str(f[1])
+		ok(d.get("Government", "") == "The Concord Senate" and d.get("Population", "") == "4.2 billion" and str(d.get("Landmark", "")).begins_with("The Senate Spires"), "the map panel shows Concord Prime's identity")
+		ok(str(d.get("Imports, exports", "")).contains("data cores"), "and its trade (%s)" % d.get("Imports, exports", ""))
+
 func test_regions():
 	var Rg = g.regions
 	var k := func(key): return g.db.system_by_key(key)
@@ -1536,4 +1603,5 @@ func test_map_panel():
 		if fu[k] == wg.UNKNOWN:
 			named += 1
 	ok(named == 9, "an unknown system shows every field as unknown")
-	ok(fh["Imports, exports"] == "No trade reports yet", "imports and exports are not invented before trade data exists")
+	ok(fh["Imports, exports"].begins_with("Exports ") and fh.has("Government") and fh.has("Landmark"), "your own system's panel shows its identity: government, landmark, trade (%s)" % fh["Imports, exports"])
+	ok(fc.get("Government", "") != wg.UNKNOWN and fc["Imports, exports"] == wg.UNKNOWN, "a charted system shows who runs it, not its trade")

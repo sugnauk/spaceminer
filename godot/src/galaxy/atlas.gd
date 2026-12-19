@@ -83,6 +83,7 @@ static func build(db) -> Dictionary:
 			"territory": str(r.territory), "region": str(r.region), "security": str(r.security),
 			"tier": int(hops[i]) if int(hops[i]) < 1000 else far + 2, "rank": float(r.rank),
 			"value": value[i], "betweenness": bc[i], "atlas_seed": int(r.seed),
+			"identity": r.get("identity", {}),
 		}
 		extra.merge(r.get("tags", {}), true)
 		if i < home_n:
