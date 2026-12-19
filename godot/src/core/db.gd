@@ -20,17 +20,21 @@ const TYPE_COLORS := {
 	"toxic": ["#9aae3a", "#4c5a20", "#d0e060"], "magnetic": ["#4f62b0", "#262e60", "#9fa8ff"],
 }
 
-## Galaxy size for new games: total star systems including the 5-system home
-## cluster. The single setting that scales the galaxy (300+ works unchanged);
-## a save keeps the size and seed it was started with. Dev: --galaxy-size N.
+## The galaxy is the fixed 25-system Galactic Atlas (galaxy/atlas.gd, data in
+## content.json ATLAS). The seeded spiral generator is kept for dev and
+## benchmarks only: --galaxy-size N (N != 25) or any other seed builds one.
 const GALAXY_SYSTEMS := 25
-const DEFAULT_GALAXY_SEED := 20261211
+const ATLAS_SEED := 0
+const DEFAULT_GALAXY_SEED := ATLAS_SEED
 const GalaxyGen = preload("res://src/galaxy/galaxy_gen.gd")
+const Atlas = preload("res://src/galaxy/atlas.gd")
 var home_systems := 0
 var home_planets := 0
 var galaxy_seed := -1
 var galaxy_total := 0
-var lanes: Array = []        # [[a, b], ...] system index pairs
+var lanes: Array = []        # [[a, b], ...] system index pairs (established routes)
+var routes: Array = []       # atlas route records, hidden passages too (empty for a seeded galaxy)
+var by_key: Dictionary = {}  # system key -> index
 
 func _init():
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://content.json"))
@@ -98,26 +102,49 @@ func _pick_capital(sys: Dictionary) -> int:
 func capital_planet(si: int) -> int:
 	return int(systems[si].get("capital_planet", systems[si].first))
 
-## Rebuild the generated part of the galaxy for a save's seed and size. The
-## home cluster (systems 0-4, planets 0-29) never changes, so every existing
-## planet index stays valid. Cheap: a 25-system galaxy builds in a few ms.
+## Build the galaxy: the atlas for ATLAS_SEED at 25 systems (every real
+## game), the seeded spiral otherwise (dev, benchmarks). The hand-built
+## systems 0-4 and planets 0-29 never change, so their indices stay valid.
+## Cheap: either builds in a few ms.
 func build_galaxy(seed_v: int, total: int):
 	total = GalaxyGen.size_ok(total)
 	if seed_v == galaxy_seed and total == galaxy_total:
 		return
 	systems.resize(home_systems)
 	planets.resize(home_planets)
-	var gen: Dictionary = GalaxyGen.generate(self, seed_v, total)
+	for h in range(home_systems):
+		# drop the previous layout's fields so nothing leaks between builds
+		var keep := {}
+		for k in ["key", "name", "star", "nebula", "desc", "index", "first", "count", "capital_planet"]:
+			if systems[h].has(k):
+				keep[k] = systems[h][k]
+		systems[h] = keep
+	var atlas := seed_v == ATLAS_SEED and total == GALAXY_SYSTEMS
+	var gen: Dictionary = Atlas.build(self) if atlas else GalaxyGen.generate(self, seed_v, total)
 	for h in range(home_systems):
 		systems[h].merge(gen.home[h], true)
 	for s in gen.systems:
 		_add_system(s)
 	lanes = gen.lanes
+	routes = gen.get("routes", [])
+	by_key.clear()
+	for si in range(systems.size()):
+		by_key[str(systems[si].get("key", "g%d" % si))] = si
 	galaxy_seed = seed_v
 	galaxy_total = total
 
+func is_atlas() -> bool:
+	return galaxy_seed == ATLAS_SEED and galaxy_total == GALAXY_SYSTEMS
+
+## System index by its stable key ("kepler", "narrows"...), -1 if none.
+func system_by_key(key: String) -> int:
+	return int(by_key.get(key, -1))
+
+## The starting region (Kepler Reach and its Concord neighbours on the atlas;
+## the whole hand-built cluster in a seeded dev galaxy): open from the start
+## and never owned by a faction.
 func is_home(si: int) -> bool:
-	return si < home_systems
+	return si >= 0 and si < systems.size() and bool(systems[si].get("home", false))
 
 ## Difficulty rank of a planet on the home cluster's scale (planet index
 ## there; generated planets get a rank from their distance to home). Prices,

@@ -438,6 +438,8 @@ func _ready():
 	layer.add_child(bg)
 	pmark("background")
 	ui = UI.new(self)
+	if saver.pre_atlas:
+		notify.call_deferred("This save is from the old galaxy. It is kept as a .pre-atlas backup and a new game has started.", Color("#ffce69"))
 	add_child(ui)
 	add_child(ui.hub)        # the Wristlink hub's own layer, above the scenes
 	pmark("ui")
@@ -988,16 +990,18 @@ func new_state(gen: bool) -> Dictionary:
 		s.owned[slot] = [0]
 	for i in range(4):
 		s.loadouts.append({})
+	if gen:
+		# every game is on the fixed atlas (db.gd); --galaxy-size N builds a
+		# seeded dev galaxy instead
+		s.galaxy.size = galaxy_size_arg()
+		if int(s.galaxy.size) != db.GALAXY_SYSTEMS:
+			s.galaxy.seed = 20261211
+		db.build_galaxy(int(s.galaxy.seed), int(s.galaxy.size))
 	if stores != null:
 		stores.fill_new(s)
-		# the rework opens the whole home cluster from the start
+		# the starting region is open from the start
 		universe.open_home(s)
 	if gen:
-		# a new game gets its own galaxy (tests keep the default seed)
-		if not smoke:
-			s.galaxy.seed = randi() % 1000000000
-		s.galaxy.size = galaxy_size_arg()
-		db.build_galaxy(int(s.galaxy.seed), int(s.galaxy.size))
 		S = s
 		# only the first ring exists at the start; the rest generate on unlock
 		for i in range(db.planets.size()):

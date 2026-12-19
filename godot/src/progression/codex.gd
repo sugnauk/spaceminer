@@ -178,7 +178,8 @@ func visit_planet(wi: int):
 		return
 	discover("world_" + str(g.db.planets[wi].get("type", "")))
 	var si: int = g.db.system_of(wi)
-	if g.db.is_home(si):
+	if si < g.db.home_systems:
+		# the five hand-built systems have their own entries
 		discover("sys_" + str(g.db.systems[si].get("key", "")))
 	else:
 		discover("sys_deep")
