@@ -62,3 +62,12 @@ tools/test.sh all --timings          # full suite with per-suite times
 - Work is tracked as GitHub issues with `area:` labels (`CONTRIBUTING.md`). PR body: `Closes #<issue>`.
 - Design reference: Star Citizen feel, adapted to our voxel style and our own factions/brands; never its names or logos. Big design calls go to Angus first.
 - Stay on Godot.
+
+## Credit efficiency
+
+- Read this map first and go straight to the files it names; don't re-explore the repo.
+- Locally, run only the test groups near your change and let CI run the full suite. Don't rerun the full suite repeatedly.
+- Start a fresh, short thread for each new ask instead of sending follow-ups into long-running threads (long threads re-read their whole history every step). Close each thread as soon as its work merges.
+- Run one or two threads at a time.
+- Use lower effort for routine fixes; keep high effort for design work.
+- No repeat audits unless Angus asks for one.
