@@ -725,13 +725,15 @@ func first_of(arch: String) -> int:
 const CONCORD := ["kepler", "ember", "glacier", "aurora", "concord_prime", "free_port", "highbank"]
 ## Task 5.3: the Rustbanner Clans' five systems.
 const RUSTBANNER := ["clan_hold", "anvil", "cinder", "ironwake", "foundry"]
+## Task 5.4: the Vharr Swarm's five systems.
+const VHARR := ["vharr_hive", "keth", "silith", "broodfall", "vharr_gate"]
 
 ## Task 5.2: the Concord's seven systems each have named worlds, a capital
 ## city and maker, a landmark in orbit, signature contracts and their own
 ## music mood and ambience bed.
 func test_showcase():
 	var gx = g.galaxy
-	for k in CONCORD + RUSTBANNER:
+	for k in CONCORD + RUSTBANNER + VHARR:
 		var si: int = g.db.system_by_key(k)
 		var sc: Dictionary = gx.showcase(si)
 		var nm := str(gx.sys(si).name)
@@ -764,6 +766,11 @@ func test_showcase():
 	var p1: Dictionary = g.db.planets[g.db.capital_planet(ch)]
 	ok(str(p1.name) == "Warhall" and str(p1.type) == "metallic", "Clan Hold's capital world is Warhall (%s)" % p1.name)
 	ok(g.sites.capitals.city_name(ch) == "Bannerhold" and g.sites.capitals.maker(g.db.system_by_key("anvil")) == "Atlas", "Clan Hold's city is Bannerhold, Atlas builds at Anvil")
+	var vh: int = g.db.system_by_key("vharr_hive")
+	var vg: int = g.db.system_by_key("vharr_gate")
+	ok(str(g.db.planets[g.db.capital_planet(vh)].name) == "Crownmother" and g.sites.capitals.city_name(vh) == "Thousandvoice", "the Vharr Hive's capital is Thousandvoice on Crownmother")
+	ok(g.universe.station_name(vg) == "Customs Maw" and g.universe.station_name(vh) == "Crown Spire", "Vharr stations have their own names (%s, %s)" % [g.universe.station_name(vg), g.universe.station_name(vh)])
+	ok(g.sites.capitals.maker(g.db.system_by_key("silith")) == "Helix", "Helix studies the Glass Gardens at Silith")
 	ok(g.universe.station_name(fp) == "Free Port Exchange" and g.universe.station_name(prime) == "Concord Exchange", "station names (%s, %s)" % [g.universe.station_name(fp), g.universe.station_name(prime)])
 	ok(g.sites.capitals.city_name(prime) == "Concordia", "Concord Prime's capital city is Concordia")
 	# visiting the landmark logs it once
@@ -821,7 +828,7 @@ func test_showcase():
 	for si in range(gx.count()):
 		var idn: Dictionary = gx.identity(si)
 		ok(au.MOODS.has(str(idn.music)) and au.SYS_BEDS.has(str(idn.ambience)), "%s's music and ambience keys are known" % gx.sys(si).name)
-	for k in ["busy", "quiet", "forge", "storm"]:
+	for k in ["busy", "quiet", "forge", "storm", "hive"]:
 		ok(ResourceLoader.exists("res://assets/ambience/%s.ogg" % str(au.SYS_BEDS[k][0])), "the %s system bed is recorded" % k)
 	g.S.current = g.universe.station_planet(prime)
 	ok(au.sys_moods().music == "bright" and au.sys_moods().ambience == "busy", "Concord Prime plays bright over busy lanes")
@@ -832,6 +839,9 @@ func test_showcase():
 	g.S.current = g.universe.station_planet(g.db.system_by_key("ironwake"))
 	au.step_sys_bed(0.5, "space")
 	ok(au.sys_moods().music == "industrial" and au.sys_bed == "storm", "Ironwake plays industrial over a rock storm")
+	g.S.current = g.universe.station_planet(vh)
+	au.step_sys_bed(0.5, "space")
+	ok(au.sys_moods().music == "alien" and au.sys_bed == "hive", "the Vharr Hive plays alien over the hive hum")
 	g.S.current = cur
 
 const ID_FIELDS := ["government", "authority", "economy", "exports", "imports", "population", "landmark", "flavour", "traffic", "music", "ambience"]

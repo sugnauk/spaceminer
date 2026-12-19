@@ -498,7 +498,7 @@ def amb_space():
 # System beds (galaxy task 5.2): a system's ambience key (content_identity.py)
 # picks a bed that plays under the deep-space wash while you fly there.
 # 5.2 records the Concord's three: busy lanes, quiet ice, forge worlds;
-# 5.3 adds the Rustbanner's rock storm.
+# 5.3 adds the Rustbanner's rock storm, 5.4 the Vharr hive.
 
 def amb_sys_busy():
     """Busy lanes: far engine passes, a low traffic hum and faint radio
@@ -584,9 +584,40 @@ def amb_sys_storm():
         put(x, scrape * 0.12, int(SR * tt))
     return norm(loopify(highpass(lp_fast(x, 2200), 25), int(SR * L), int(SR * X)), 0.5)
 
+def amb_sys_hive():
+    """The Swarm (galaxy 5.4, the Crown Hive): a choir-like hum of many close
+    voices beating against each other, a slow breath under it and bursts of
+    far insect chitter, like a hive heard through the hull."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    r = np.random.default_rng(5404)
+    t = np.arange(n) / SR
+    breath = slow(n, [1, 2], r)
+    hum = np.zeros(n)
+    for base in [midi(38), midi(45), midi(50)]:
+        for d in [-0.6, 0.0, 0.45, 0.9]:
+            f = round((base + d) * L) / L      # whole cycles over the loop
+            hum += np.sin(2 * np.pi * f * t + r.uniform(0, 6.28)) * (0.35 + 0.65 * slow(n, [1, 3], r))
+    hum = lp_fast(hum / 12.0, 900) * (0.55 + 0.45 * breath)
+    air = lp_var(nz25(n), 120 + 220 * breath) * 0.6
+    x = hum * 1.6 + highpass(air, 35)
+    for _ in range(14):
+        tt = r.uniform(0, L)
+        m = int(SR * r.uniform(0.4, 1.1))
+        rate = r.uniform(28, 60)
+        env = np.sin(np.linspace(0, np.pi, m)) ** 2
+        clicks = (np.sin(2 * np.pi * rate * np.arange(m) / SR) > 0.85).astype(float)
+        chit = band(r.uniform(-1, 1, m) * clicks, 1800, 5200) * env
+        put(x, verb(chit, tail=0.6) * r.uniform(0.05, 0.11), int(SR * tt))
+    return norm(loopify(highpass(lp_fast(x, 5500), 28), int(SR * L), int(SR * X)), 0.45)
+
+ONLY_BED = ""
+
 def system_beds():
     for name, fn in [("amb_sys_busy", amb_sys_busy), ("amb_sys_quiet", amb_sys_quiet), ("amb_sys_forge", amb_sys_forge),
-            ("amb_sys_storm", amb_sys_storm)]:
+            ("amb_sys_storm", amb_sys_storm), ("amb_sys_hive", amb_sys_hive)]:
+        if ONLY_BED and name != ONLY_BED:
+            continue
         write_ogg(name, fn(), sub="ambience", q=1)
         print("ambience", name)
 
@@ -794,6 +825,9 @@ if __name__ == "__main__":
         hangar_door_sfx()
         raise SystemExit
     if "--system-beds" in sys.argv:
+        # --system-beds amb_sys_hive records just that bed
+        i = sys.argv.index("--system-beds")
+        ONLY_BED = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
         system_beds()
         raise SystemExit
     if "--v025" in sys.argv:
