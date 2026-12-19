@@ -337,9 +337,11 @@ func drive_cost(to_wi: int) -> float:
 	if path.size() < 2:
 		# no route: a direct jump drive jump (routes.gd, task 4.3)
 		if g.routes.drive_lock(here, there) == "":
-			return DRIVE_JUMP * g.routes.drive_fuel(here, there)
+			return DRIVE_JUMP * g.routes.drive_fuel(here, there) * g.rfx.jump_fuel(here, there)
 		return DRIVE_JUMP
-	return DRIVE_JUMP * float(g.routes.path_cost(path).fuel)
+	# a region's fuel multiplier (the Eastern Gulf, the Maelstrom) applies to
+	# jumps into or out of it (region_fx.gd)
+	return DRIVE_JUMP * float(g.routes.path_cost(path).fuel) * g.rfx.jump_fuel(here, there)
 
 ## Tolls (CR) on the routes of a jump to a planet's system (0 inside a system).
 func toll_cost(to_wi: int) -> float:

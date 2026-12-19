@@ -217,7 +217,7 @@ func scanner_near() -> Dictionary:
 ## How close a scanner must be: shorter for low-signature hulls.
 func scan_range() -> float:
 	var sig: float = g.pilot.signature() if g.get("pilot") != null else 1.0
-	return SCAN_RANGE * sig
+	return SCAN_RANGE * sig * (g.rfx.detect_mult() if g.get("rfx") != null else 1.0)
 
 func start_scan(from: Vector2, by: String):
 	scan_t = SCAN_TIME

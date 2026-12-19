@@ -687,6 +687,8 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 	var sight := 750.0 if s.get("aggro", false) else 500.0
 	if g.get("pilot") != null:
 		sight *= g.pilot.signature()   # low-signature hulls are seen later
+	if g.get("rfx") != null:
+		sight *= g.rfx.detect_mult()   # sensor fog hides you, chokepoints expose you
 	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
 		var df = g.get("dogfight")

@@ -17,10 +17,10 @@ extends RefCounted
 ##                    through a coarse grid built once from the blobs
 ##
 ## A modifier set is a Dictionary with every key in NEUTRAL: multipliers are
-## 1.0 and additive keys 0.0 outside a region. Nothing reads them yet: task
-## 3.2 applies them to flight, scanning, combat and fuel, with the HUD warning
-## and map tint first (every effect is visible before it hurts and has a
-## counter, GALAXY_DESIGN.md 3.4).
+## 1.0 and additive keys 0.0 outside a region. flight/region_fx.gd (g.rfx,
+## task 3.2) applies them to flight, scanning, combat and fuel, with the HUD
+## warning first (every effect is visible before it hurts and has a counter,
+## GALAXY_DESIGN.md 3.4).
 
 ## Keys every modifier set carries.
 ##   scan     scanner range multiplier (explore ping, contacts)
@@ -32,7 +32,8 @@ extends RefCounted
 ##   hazard   0..1 general danger for warnings, sim risk and pay
 ##   rocks    rock density multiplier for belts
 ##   rescue   false where no rescue tug comes (Eastern Gulf)
-const NEUTRAL := {"scan": 1.0, "detect": 1.0, "fuel": 1.0, "speed": 1.0, "wear": 0.0, "hazard": 0.0, "rocks": 1.0, "rescue": true}
+##   shear    gravity shear: sideways drift in flight, 0..1 (The Maelstrom)
+const NEUTRAL := {"scan": 1.0, "detect": 1.0, "fuel": 1.0, "speed": 1.0, "wear": 0.0, "hazard": 0.0, "rocks": 1.0, "rescue": true, "shear": 0.0}
 
 ## Per region: the keys that differ from NEUTRAL, a HUD warning and the
 ## counter the player can use (GALAXY_DESIGN.md 3.4).
@@ -51,7 +52,7 @@ const MODS := {
 		"warn": "Dust bank: abrasive dust wears the hull", "counter": "Fit hull shielding and keep to charted routes"},
 	"graveyard": {"mods": {"scan": 0.8, "wear": 0.001, "hazard": 0.45},
 		"warn": "Wreck field: debris and live ordnance", "counter": "Slow down; salvagers fit sensor boosters"},
-	"maelstrom": {"mods": {"speed": 0.9, "fuel": 1.25, "wear": 0.003, "hazard": 0.7},
+	"maelstrom": {"mods": {"speed": 0.9, "fuel": 1.25, "wear": 0.003, "hazard": 0.7, "shear": 1.0},
 		"warn": "Gravity shear: drives drift and hulls strain", "counter": "Fit a gravity stabiliser"},
 }
 
@@ -209,6 +210,8 @@ static func effect_lines(m: Dictionary) -> Array:
 		out.append("Rock density %s" % pct.call(float(m.rocks)))
 	if float(m.wear) > 0.0:
 		out.append("Hull wear")
+	if float(m.shear) > 0.0:
+		out.append("Gravity shear")
 	if not bool(m.rescue):
 		out.append("No rescue")
 	return out

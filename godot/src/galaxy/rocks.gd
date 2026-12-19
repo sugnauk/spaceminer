@@ -147,6 +147,8 @@ func gen_world(pi: int) -> Dictionary:
 	var w := {"rocks": [], "ore": [], "units": [], "structures": [], "done": false, "next_id": 0, "initial": 0, "planet": pi, "time": 0.0, "demand": []}
 	var bk := belt(pi)
 	var count := int(float(p.count) * COUNT_SCALE * float(BELTS[bk]))
+	if g.get("regions") != null:
+		count = int(count * float(g.regions.of_planet(pi).rocks))   # the Crucible packs its belts
 	var dense: bool = p.env.has("dense")
 	if bk == "none":
 		w["no_belt"] = true

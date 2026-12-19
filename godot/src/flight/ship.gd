@@ -250,6 +250,9 @@ func fly(dir: Vector2, dt: float):
 		if not st.free_boost:
 			S.energy = float(S.energy) - 25.0 * dt
 	accel *= brownout_factor()
+	var rfx = g.get("rfx")
+	if rfx != null:
+		top *= rfx.speed_mult()     # region effects (region_fx.gd)
 	if g.get("pilot") != null:
 		var em: float = g.pilot.engine_mult()
 		accel *= em
@@ -314,7 +317,7 @@ func fly(dir: Vector2, dt: float):
 	var used := thrust_dir.length()
 	if not dry and used > 0.0:
 		# cruise burns 1.5x per second at 5x the speed: far cheaper per distance
-		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 * MANOEUVRE_BURN if boost else lerpf(MANOEUVRE_BURN, 1.5, cruise_k)) * dt)
+		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 * MANOEUVRE_BURN if boost else lerpf(MANOEUVRE_BURN, 1.5, cruise_k)) * (rfx.fuel_mult() if rfx != null else 1.0) * dt)
 	# flight-control border: an invisible limit around the station that the
 	# player ship cannot cross (vehicles can); it pushes back softly
 	var p: Vector2 = S.player + v * dt
