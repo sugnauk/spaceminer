@@ -28,9 +28,9 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 1.5 Switch the game to the atlas (PR #237)
 - [x] 2.1 Atlas map drawing (PR #238)
 - [x] 2.2 Organic territory borders (PR #240)
-- [ ] 2.3 Map controls
-- [ ] 2.4 Overlays (political, geography, resources, discoveries first)
-- [ ] 2.5 System information panel
+- [x] 2.3 Map controls (PR #244)
+- [x] 2.4 Overlays (political, geography, resources, discoveries first) (PR #244)
+- [x] 2.5 System information panel (PR #244)
 
 ## Milestone B: The Frontier
 
@@ -126,6 +126,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   pings `ping` passages (Ember to Gallows Rock, Glacier to Haven); a tier 2
   drive plots Farwatch to Vharr Gate. The Keth to Highbank corridor waits for
   clearance in 6.1. Other finds (charts, contracts, standing) are 7.2.
+- 2.3 to 2.5 notes: map input lives in `galaxy_map.gd` (section
+  "controls"); rebindable map actions are the "Galaxy map" category in
+  `controls.gd` (context `map`). The plotted route is `galaxy.gd plan()`
+  (stops in order, saved in the galaxy state's `plan`, a stop drops when you
+  arrive); 4.4 should extend it, not replace it. `galaxy.seen_age()` feeds
+  the panel's "last update" (stamped on arrival in `seen`). Overlay fog goes
+  through `galaxy_map.gd ov_shows()`: new overlays (security 6.2, trade 8.x,
+  crime 6.x) must use it. The panel's rows come from
+  `win_galaxy.gd system_facts()`; fill "Imports, exports" from 8.x and add
+  region hazards from 3.1 in `hazards_text()`.
 - 3.1 notes: `galaxy/regions.gd` (`g.regions`) answers "what environment
   is here": `of_system(si)`, `of_planet(wi)`, `here()` and `at_atlas(p)`
   (a 40x25 grid built from the ATLAS.regions blobs). Shapes and system

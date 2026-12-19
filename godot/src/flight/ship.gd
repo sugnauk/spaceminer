@@ -243,7 +243,7 @@ func fly(dir: Vector2, dt: float):
 	if cruise_k > 0.0:
 		top *= lerpf(1.0, CRUISE_MULT, cruise_k)
 		accel *= lerpf(1.0, CRUISE_MULT * 0.8, cruise_k)
-	boost = not dry and cruise_k <= 0.0 and Input.is_action_pressed("boost") and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
+	boost = not dry and cruise_k <= 0.0 and Input.is_action_pressed("boost") and (g.controls == null or not g.controls.ui_captures_any()) and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
 	if boost:
 		top *= float(st.boost)
 		accel *= 1.5

@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_jump_drive, test_regions, test_region_fx, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -905,3 +905,165 @@ func test_borders():
 	ok(best < 30.0, "a border bake takes under 30 ms (%.1f ms)" % best)
 	b.free()
 
+
+func _glide(m):
+	for k in range(80):
+		m._glide(0.05)
+
+func _key(m, key: int):
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.keycode = key
+	e.pressed = true
+	m._unhandled_input(e)
+
+func _mouse(m, pos: Vector2, pressed: bool, dbl := false):
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = pos
+	e.pressed = pressed
+	e.double_click = dbl
+	m._gui_input(e)
+
+## Galaxy tasks 2.3 and 2.4: plotted routes, map controls on every device,
+## search and overlay fog.
+func test_map_controls():
+	var gx = g.galaxy
+	var here: int = g.db.system_of(int(g.S.current))
+	var hb: int = g.db.system_by_key("highbank")
+	var fp: int = g.db.system_by_key("free_port")
+	gx.plan_clear()
+	gx.plan_dest(hb)
+	ok(gx.plan() == [hb] and gx.plan_next() == hb, "a destination is the whole route")
+	gx.plan_add(fp)
+	ok(gx.plan() == [hb, fp], "a stop goes on the end")
+	var path: Array = gx.plan_path(here)
+	ok(path[0] == here and path.has(hb) and path[-1] == fp and path.find(hb) < path.find(fp), "the plotted path runs through each stop in order (%s)" % str(path))
+	gx.arrive(hb)
+	ok(gx.plan() == [fp], "reaching a stop drops it")
+	ok(gx.seen_age(hb) == 0.0 and gx.seen_age(g.db.system_by_key("pale_reach")) < 0.0, "a visit stamps when you last saw a system")
+	gx.plan_clear()
+	g.ui.open("galaxy")
+	var m = g.ui.galaxy_ctrl
+	ok(m != null and m.is_inside_tree(), "the galaxy window builds its map")
+	m.size = Vector2(900, 560)
+	m.st.gz = 1.0
+	m.st.pan = Vector2(120, -80)
+	_key(m, KEY_H)
+	_glide(m)
+	ok(m.sys_sel == here and m.centred(here), "H glides to where you are")
+	m.select_system(hb)
+	_key(m, KEY_F)
+	_glide(m)
+	ok(m.centred(hb) and float(m.st.gz) >= m.FOCUS_GZ - 0.01, "F focuses the selected system")
+	m.focus_selected()
+	ok(m.zoom_target > 0.5, "focusing a centred system opens it")
+	m.close_system()
+	m.zoom = 0.0
+	# mouse: a click selects, a drag pans without selecting, a double-click glides
+	m.st.gz = 1.0
+	m.st.pan = Vector2.ZERO
+	var fpp: Vector2 = m.sys_screen(fp)
+	_mouse(m, fpp, true)
+	_mouse(m, fpp, false)
+	ok(m.sys_sel == fp, "a click selects a system")
+	var pan0: Vector2 = m.st.pan
+	_mouse(m, fpp, true)
+	var mv := InputEventMouseMotion.new()
+	mv.position = fpp + Vector2(60, 20)
+	mv.relative = Vector2(60, 20)
+	mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+	m._gui_input(mv)
+	_mouse(m, mv.position, false)
+	ok((m.st.pan as Vector2).distance_to(pan0 + Vector2(60, 20)) < 0.1 and m.sys_sel == fp, "a left-drag pans and selects nothing")
+	var hbp: Vector2 = m.sys_screen(hb)
+	_mouse(m, hbp, true)
+	_mouse(m, hbp, false)
+	_mouse(m, hbp, true, true)
+	_glide(m)
+	ok(m.sys_sel == hb and m.centred(hb), "a double-click glides to a system")
+	# touch: a two-finger pinch zooms
+	var gz0 := float(m.st.gz)
+	for k in range(2):
+		var tch := InputEventScreenTouch.new()
+		tch.index = k
+		tch.pressed = true
+		tch.position = Vector2(400 + k * 100, 280)
+		m._gui_input(tch)
+	for step in range(1, 4):
+		var d := InputEventScreenDrag.new()
+		d.index = 1
+		d.position = Vector2(500 + step * 30, 280)
+		m._gui_input(d)
+	ok(float(m.st.gz) > gz0 * 1.3, "pinching out zooms in (%.2f to %.2f)" % [gz0, float(m.st.gz)])
+	m.touches.clear()
+	# pad: X is where you are
+	var pb := InputEventJoypadButton.new()
+	pb.button_index = JOY_BUTTON_X
+	pb.pressed = true
+	m._unhandled_input(pb)
+	ok(m.sys_sel == here, "the pad's X button shows where you are")
+	# keys plot the route
+	m.select_system(hb)
+	_key(m, KEY_T)
+	m.select_system(fp)
+	_key(m, KEY_G)
+	ok(gx.plan() == [hb, fp], "T sets the destination, G adds a stop")
+	gx.plan_clear()
+	# search finds only systems you know
+	var unk := -1
+	for si in range(g.db.systems.size()):
+		if gx.known(si) < 1:
+			unk = si
+			break
+	ok(m.search("high").size() >= 1 and int(m.search("high")[0]) == hb, "search finds Highbank")
+	ok(unk >= 0 and m.search(str(g.db.systems[unk].name)).is_empty(), "search never finds a system you know nothing of")
+	m.go_to(fp)
+	_glide(m)
+	ok(m.sys_sel == fp and m.centred(fp), "a search result glides into view")
+	# overlay fog (2.4)
+	var leak := []
+	for ov in m.OVERLAYS:
+		if m.ov_shows(ov, unk):
+			leak.append(ov)
+	ok(leak.is_empty(), "no overlay shows anything for an unknown system (%s)" % str(leak))
+	ok(m.ov_shows("territory", here) and m.ov_shows("discoveries", here) and m.OVERLAYS.has("geography"), "political, geography and discoveries overlays are there")
+	# adaptive labels: fewer names zoomed out
+	m.st.gz = m.GZ_MIN
+	var few: int = m.label_budget(25)
+	m.st.gz = 1.2
+	ok(few < 25 and m.label_budget(25) == 25, "zoomed out the map shows only the main names (%d)" % few)
+	g.ui.close()
+
+## Galaxy task 2.5: the side panel shows what you know and marks the rest.
+func test_map_panel():
+	var gx = g.galaxy
+	var wg = g.ui.w_galaxy if g.ui.get("w_galaxy") != null else null
+	ok(wg != null, "the galaxy window module is reachable")
+	if wg == null:
+		return
+	var here: int = g.db.system_of(int(g.S.current))
+	var charted := -1
+	var unk := -1
+	for si in range(g.db.systems.size()):
+		if gx.known(si) == 1 and charted < 0:
+			charted = si
+		if gx.known(si) == 0 and unk < 0:
+			unk = si
+	var facts := func(si: int) -> Dictionary:
+		var d := {}
+		for f in wg.system_facts(si):
+			d[str(f[0])] = str(f[1])
+		return d
+	var fh: Dictionary = facts.call(here)
+	ok(fh["Last update"].begins_with("Live") and fh["Jumps"] == "You are here" and fh["Services"] != wg.UNKNOWN, "your own system: live, every field known")
+	var fc: Dictionary = facts.call(charted)
+	ok(fc["Territory"] != wg.UNKNOWN and fc["Security"] != wg.UNKNOWN and fc["Economy"] == wg.UNKNOWN and fc["Services"] == wg.UNKNOWN, "a charted system shows its territory and security, not its economy or services")
+	ok(fc["Last update"].contains("never visited"), "and says it was never visited (%s)" % fc["Last update"])
+	var fu: Dictionary = facts.call(unk)
+	var named := 0
+	for k in ["Territory", "Held by", "Security", "Economy", "Services", "Imports, exports", "Hazards", "Contracts", "Last update"]:
+		if fu[k] == wg.UNKNOWN:
+			named += 1
+	ok(named == 9, "an unknown system shows every field as unknown")
+	ok(fh["Imports, exports"] == "No trade reports yet", "imports and exports are not invented before trade data exists")

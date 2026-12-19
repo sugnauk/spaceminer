@@ -95,6 +95,11 @@ func arrive(si: int):
 		s.visited[str(si)] = true
 		if si != 0 and g.get("goals") != null:
 			g.goals.on_system()
+	# when your own eyes last saw it (the map's "last update", task 2.5)
+	if not s.has("seen"):
+		s.seen = {}
+	s.seen[str(si)] = float(g.S.get("play_time", 0.0))
+	_plan_arrive(si)
 	reveal(si, 2)
 	_chart_neighbours(s, si)
 	if g.get("routes") != null:
@@ -191,6 +196,64 @@ func route(a: int, b: int, only_open := true) -> Array:
 				return out
 			q.append(v)
 	return []
+
+# ------------------------------------------------------- plotted route
+
+## The route you plotted on the map (task 2.3): stops in order, the last one
+## is the destination. Saved in the galaxy state. Reaching a stop drops it
+## and every stop before it. The full route planner (4.4) builds on this.
+func plan() -> Array:
+	var s := state()
+	if not s.get("plan") is Array:
+		s.plan = []
+	return s.plan
+
+func plan_dest(si: int):
+	state().plan = [si]
+
+## Add a stop at the end (the new destination); a stop already on the route
+## moves to the end.
+func plan_add(si: int):
+	var p := plan()
+	p.erase(si)
+	p.append(si)
+
+func plan_remove(si: int):
+	plan().erase(si)
+
+func plan_clear():
+	state().plan = []
+
+## Every system on the plotted route from a system, through each stop in
+## turn, along routes you know. A stop with no known route is skipped.
+func plan_path(from: int) -> Array:
+	var out: Array = [from]
+	var at := from
+	for stop in plan():
+		var leg := route(at, int(stop), false)
+		if leg.size() < 2:
+			continue
+		out.append_array(leg.slice(1))
+		at = int(stop)
+	return out if out.size() > 1 else []
+
+## The next stop to head for, -1 with no route plotted.
+func plan_next() -> int:
+	var p := plan()
+	return int(p[0]) if not p.is_empty() else -1
+
+func _plan_arrive(si: int):
+	var p := plan()
+	var k := p.find(si)
+	if k >= 0:
+		state().plan = p.slice(k + 1)
+
+## Seconds of play since you last saw a system yourself, -1 if never.
+func seen_age(si: int) -> float:
+	var s := state()
+	if not s.has("seen") or not s.seen.has(str(si)):
+		return -1.0
+	return maxf(0.0, float(g.S.get("play_time", 0.0)) - float(s.seen[str(si)]))
 
 func hops(a: int, b: int) -> int:
 	var r := route(a, b, false)
