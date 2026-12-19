@@ -299,6 +299,10 @@ func scrape(h: Dictionary, i: int):
 	var hs := hulk_state(id, true)
 	if hs.cut.has(i):
 		return
+	# galaxy 6.1: the first cut is the act; whether it is a crime is up to
+	# the system's authority (the Swarm owns every wreck in its space)
+	if hs.cut.is_empty() and g.get("law") != null:
+		g.law.report("salvage", int(g.S.current), g.S.player)
 	hs.cut.append(i)
 	var b := blocks(str(h.model))
 	var s := st()

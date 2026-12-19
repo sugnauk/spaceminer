@@ -230,18 +230,19 @@ func resolve_scan() -> Dictionary:
 	scan_t = -1.0
 	var s := st()
 	var wi := int(g.S.current)
-	var found: Dictionary = s.hold.duplicate()
+	var si: int = g.db.system_of(wi)
+	var found := {}
+	# galaxy 6.1: only goods this system's authority bans are taken
+	_take_illegal(s.hold, found, si)
 	# goods left in a hidden hold this hull doesn't have are in plain sight
 	if hidden_hold_cap() <= 0:
 		for k in s.ghost:
-			found[k] = int(found.get(k, 0)) + int(s.ghost[k])
+			s.hold[k] = int(s.hold.get(k, 0)) + int(s.ghost[k])
 		s.ghost = {}
-	var deep: bool = g.universe.security(g.db.system_of(wi)) == "core" and rng.randf() < DEEP_SCAN
+		_take_illegal(s.hold, found, si)
+	var deep: bool = g.universe.security(si) == "core" and rng.randf() < DEEP_SCAN
 	if deep:
-		for k in s.hidden:
-			found[k] = int(found.get(k, 0)) + int(s.hidden[k])
-		s.hidden = {}
-	s.hold = {}
+		_take_illegal(s.hidden, found, si)
 	var n := 0
 	for k in found:
 		n += int(found[k])
@@ -254,12 +255,36 @@ func resolve_scan() -> Dictionary:
 		g.notify("Scan clear", Color("#8fe07a"))
 	return found
 
+## Move the goods banned in system si out of a hold into found.
+func _take_illegal(from: Dictionary, found: Dictionary, si: int):
+	for k in from.keys():
+		if illegal_here(k, si):
+			found[k] = int(found.get(k, 0)) + int(from[k])
+			from.erase(k)
+
+## Is this good banned in system si (galaxy 6.1: by its authority)?
+func illegal_here(k: String, si := -1) -> bool:
+	if si < 0:
+		si = g.db.system_of(int(g.S.current))
+	if g.get("authority") == null:
+		return true
+	return g.authority.illegal_good(k, si)
+
+## Units you carry that are banned in system si (any hold).
+func illegal_total(si := -1) -> int:
+	var n := 0
+	for where in ["hold", "hidden", "ghost"]:
+		for k in st()[where]:
+			if illegal_here(k, si):
+				n += int(st()[where][k])
+	return n
+
 func step_scan(dt: float, docked: bool):
 	if scan_t >= 0.0:
 		scan_t -= dt
 		if (g.S.player as Vector2).distance_to(scan_from) > EVADE_RANGE and scan_by != "customs":
 			scan_t = -1.0
-			if total() > 0:
+			if illegal_total() > 0:
 				g.law.report("evade_scan", -1, Vector2.INF, {"witnessed": true})
 			return
 		if scan_t <= 0.0:

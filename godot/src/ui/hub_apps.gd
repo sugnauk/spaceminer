@@ -280,12 +280,22 @@ func build_law(body: VBoxContainer):
 	if law.bounty_on_you() > 0.0:
 		body.add_child(ui.lbl("Bounty on your head: %s CR. Hunters will come." % g.fmt(law.bounty_on_you()), 8, Style.BAD))
 	body.add_child(ui.lbl("Sentences served %d  ·  escapes %d" % [int(law.st().served), int(law.st().escapes)], 8, Style.DIM))
+	if g.get("authority") != null:
+		# galaxy 6.1: whose law you are under here and what it costs
+		var si: int = g.db.system_of(int(g.S.current))
+		body.add_child(ui.header("Local law: %s" % g.authority.name_of(si)))
+		body.add_child(ui.wrap_lbl(str(g.authority.of(si).get("line", "")), 8, Style.DIM, _w()))
+		body.add_child(ui.lbl("Banned goods: %s" % g.authority.goods_text(si), 8, Style.TEXT))
+		for row in g.authority.law_rows(si):
+			body.add_child(ui.hbox([ui.lbl(str(row[0]), 8, Style.TEXT),
+				ui.lbl(str(row[1]), 8, Style.GOOD if str(row[1]) == "Legal" else (Style.BAD if str(row[1]).begins_with("Wanted") else Style.GOLD))]))
 	var cb = g.contraband
 	if cb != null and cb.total() > 0:
 		body.add_child(ui.header("Contraband"))
 		for where in ["hold", "hidden", "ghost"]:
 			for k in cb.st()[where]:
-				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), {"hidden": "shielded", "ghost": "hidden hold"}.get(where, "open hold")], 8, Style.TEXT))
+				body.add_child(ui.lbl("%s x%d  (%s)%s" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), {"hidden": "shielded", "ghost": "hidden hold"}.get(where, "open hold"),
+					"  illegal here" if cb.illegal_here(k) else "  legal here"], 8, Style.BAD if cb.illegal_here(k) else Style.TEXT))
 		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, Style.DIM))
 	body.add_child(ui.header("Settle up"))
 	body.add_child(ui.wrap_lbl("Pay fines, settle warrants and check your standing in person at a Security office on any exchange concourse.", 8, Style.DIM, _w()))
