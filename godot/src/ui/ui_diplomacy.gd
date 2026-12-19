@@ -79,11 +79,38 @@ func build_standing(body: VBoxContainer):
 					str(t.desc) + "\nNeeds standing %+d." % int(t.min) + ("\n" + tlock if tlock != "" else ""), 8)
 			tr.add_child(b)
 		body.add_child(tr)
+	build_relations(body)
 	body.add_child(ui.header("YOUR DIVISIONS"))
 	var reps: Array = []
 	for f in g.db.data.FACTIONS:
 		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
 	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post work in the Contracts app. Reputation: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
+
+## Galaxy task 9.3: how the factions stand with each other, why, and the
+## latest changes.
+func build_relations(body: VBoxContainer):
+	var dp = g.diplomacy
+	var fx = g.factions
+	body.add_child(ui.header("BETWEEN THE FACTIONS"))
+	body.add_child(ui.wrap_lbl("The factions make war, ceasefires, embargoes and alliances with each other for reasons you can see: losses wear a war down, occupations and border clashes raise tension, a strong common enemy draws rivals together. The Vharr sign nothing.", 8, ui.C_DIM, 760))
+	for pk in dp.relations():
+		var ab: PackedStringArray = str(pk).split("|")
+		var r: Dictionary = dp.rel(ab[0], ab[1])
+		var tb: Control = ui.bar(120, 8, dp.rel_color(str(r.state)))
+		tb.value = float(r.tension) / 100.0
+		var tip := "Tension %d  •  war weariness %d\nNow driven by %s." % [int(r.tension), int(r.weary), str(r.get("cause", "")) if str(r.get("cause", "")) != "" else "old grievances"]
+		var line: Label = ui.lbl("%s and %s: %s" % [fx.def(ab[0]).short, fx.def(ab[1]).short, dp.rel_text(ab[0], ab[1])], 8, dp.rel_color(str(r.state)))
+		line.tooltip_text = tip
+		line.mouse_filter = Control.MOUSE_FILTER_PASS
+		body.add_child(ui.hbox([line, ui.lbl("tension", 8, ui.C_DIM), tb]))
+		body.add_child(ui.wrap_lbl(str(r.why), 8, ui.C_DIM, 760))
+	var lg: Array = dp.rel_log()
+	if not lg.is_empty():
+		var lines: Array = []
+		for i in range(lg.size() - 1, maxi(-1, lg.size() - 6), -1):
+			var e: Dictionary = lg[i]
+			lines.append("•  %s and %s: %s" % [fx.def(str(e.a)).short, fx.def(str(e.b)).short, str(e.why)])
+		body.add_child(ui.wrap_lbl("Lately:\n" + "\n".join(lines), 8, ui.C_DIM, 760))
 
 # --------------------------------------------------------------- trade
 

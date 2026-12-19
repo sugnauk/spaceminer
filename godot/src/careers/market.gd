@@ -432,6 +432,7 @@ func sim(dt: float):
 	for j in _jobs():
 		var key := "%d:%s" % [int(j.to), str(j.res)]
 		inbound[key] = float(inbound.get(key, 0.0)) + float(j.n)
+	var blocked := _embargoed(n)
 	var makers := {}
 	for k in order:
 		makers[k] = []
@@ -460,6 +461,8 @@ func sim(dt: float):
 				var have := float(all[str(sj)][k])
 				if h == INF or h <= 0.0 or have < 1.0:
 					continue
+				if blocked.has(si * 1000 + sj):
+					continue    # 9.3: an embargo between their legal owners
 				# the best price gap after freight; a drained maker is dear
 				var gap := fi - _f(tg[sj][k], have)
 				if gap <= 0.0:
@@ -485,6 +488,30 @@ func sim(dt: float):
 			if not _from.has(si):
 				_from[si] = {}
 			_from[si][k] = best
+
+## Pairs of systems (a * 1000 + b) whose legal owners embargo each other
+## (faction diplomacy, 9.3): no freight runs between them.
+func _embargoed(n: int) -> Dictionary:
+	var out := {}
+	if g.get("diplomacy") == null or not g.S.has("galaxy"):
+		return out
+	var sov: Array = []
+	for si in range(n):
+		sov.append(g.galaxy.sovereign(si))
+	var any := false
+	for pk in g.diplomacy.relations():
+		var ab: PackedStringArray = str(pk).split("|")
+		if g.diplomacy.embargo(ab[0], ab[1]):
+			any = true
+	if not any:
+		return out
+	for a in range(n):
+		for b in range(n):
+			var fa := str(sov[a])
+			var fb := str(sov[b])
+			if fa != "" and fb != "" and fa != fb and fa != "player" and fb != "player" and g.diplomacy.embargo(fa, fb):
+				out[a * 1000 + b] = true
+	return out
 
 ## Price factor for a stock against a target (factor() without lookups).
 func _f(t: float, s: float) -> float:

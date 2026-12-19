@@ -191,6 +191,9 @@ func incursion() -> Dictionary:
 		var att := "vharr" if o != "vharr" else "concord"
 		if o == "concord" and rng.randf() < 0.4:
 			att = "rust"
+		# 9.3: only sides at war (or rivals) attack each other
+		if not (g.gsim.at_war(att, o) or g.gsim.rivals(att, o)):
+			continue
 		picks.append([si, att, o, absi(si - here)])
 	if picks.is_empty():
 		return {}

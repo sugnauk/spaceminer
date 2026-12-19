@@ -69,8 +69,8 @@ const PERSONA := {
 	"rust": {"mil": 0.35, "expand": 0.3, "aggr": 0.25},
 	"concord": {"mil": 0.45, "expand": 0.2, "aggr": 0.15},
 }
-const WARS := [["vharr", "rust"], ["vharr", "concord"]]
-const RIVALS := [["rust", "concord"]]          # skirmish only with a big edge
+## Who fights whom is faction diplomacy (task 9.3, factions/diplomacy.gd):
+## at war, rivals (skirmish only with a big edge), or at peace.
 const STRENGTH_COST := 12.0                   # credits per point of garrison
 const UPKEEP := 0.004                         # credits per point per second
 const BATTLE_K := 0.05                        # losses per second per enemy point
@@ -90,6 +90,7 @@ var _base := {}                               # faction -> baseline()
 var _base_db = null
 var _works := {}                              # good -> [[si, capacity]] of its works
 var _works_db = null
+var diplo_changes: Array = []                 # relation changes since offline() last read them
 
 func _init(game):
 	g = game
@@ -268,16 +269,10 @@ func persona(f: String) -> Dictionary:
 	return PERSONA.get(f, {"mil": 0.4, "expand": 0.2, "aggr": 0.2})
 
 func at_war(a: String, b: String) -> bool:
-	for p in WARS:
-		if (p[0] == a and p[1] == b) or (p[0] == b and p[1] == a):
-			return true
-	return false
+	return g.diplomacy.rel_state(a, b) == "war"
 
 func rivals(a: String, b: String) -> bool:
-	for p in RIVALS:
-		if (p[0] == a and p[1] == b) or (p[0] == b and p[1] == a):
-			return true
-	return false
+	return g.diplomacy.rel_state(a, b) == "tension"
 
 ## Garrison a system can support: bigger for valuable systems and strongholds,
 ## never unlimited (home regions included).
@@ -356,6 +351,9 @@ func strategy(dt: float, offline := false):
 	s.tick = int(s.get("tick", 0)) + 1
 	var rng := rng_for(int(s.tick))
 	sovereignty(dt, offline)
+	diplo_changes.append_array(g.diplomacy.relations_step(dt, offline))
+	if diplo_changes.size() > 40:
+		diplo_changes = diplo_changes.slice(diplo_changes.size() - 40)
 	refresh_supply()
 	for f in PERSONA:
 		var e: Dictionary = g.factions.econ(f)
@@ -420,7 +418,7 @@ func supplied_cap(si: int) -> float:
 ## works that are stopped or short of an input.
 func works_share(f: String, m: int, k: String) -> float:
 	var o := str(gs().owner.get(str(m), ""))
-	var w := 1.0 if o == f else (TRADE_SHARE if o == "" else 0.0)
+	var w := 1.0 if o == f else (TRADE_SHARE if o == "" or (o != "player" and g.diplomacy.allied(o, f)) else 0.0)
 	if w <= 0.0 or g.market.is_down(m) or not g.market.short(m, k).is_empty():
 		return 0.0
 	return w
@@ -641,8 +639,9 @@ func move_fleets(dt: float):
 		var o := str(s.owner.get(str(to), ""))
 		if o == str(fl.fac):
 			s.strength[str(to)] = float(s.strength.get(str(to), 0.0)) + float(fl.strength)
-		elif o == "" or o == "player":
-			# target changed hands to someone they won't fight: go home
+		elif o == "" or o == "player" or not (at_war(str(fl.fac), o) or rivals(str(fl.fac), o)):
+			# target changed hands to someone they won't fight, or a
+			# ceasefire or peace was agreed on the way: go home
 			var back := int(fl.from)
 			if str(s.owner.get(str(back), "")) == str(fl.fac):
 				s.strength[str(back)] = float(s.strength.get(str(back), 0.0)) + float(fl.strength)
@@ -670,10 +669,16 @@ func battles(dt: float, offline: bool):
 		var att := float(c.s)
 		var def_s := float(s.strength.get(k, 0.0))
 		var dm: float = g.galaxy.defence_mult(si)
+		var att0 := att
+		var def0 := def_s
 		att = maxf(0.0, att - BATTLE_K * def_s * dm * bdt)
 		def_s = maxf(0.0, def_s - BATTLE_K * float(c.s) * bdt / dm)
 		var floor_s := garrison_cap(si) * 0.15 if g.galaxy.protected(si) else 0.0
 		def_s = maxf(def_s, floor_s)
+		# 9.3: losses make both sides war-weary
+		var od := str(s.owner.get(k, ""))
+		if od != "" and od != "player":
+			g.diplomacy.on_losses(str(c.att), od, (att0 - att) + maxf(0.0, def0 - def_s), si)
 		c.s = att
 		s.strength[k] = def_s
 		if att <= 0.5 or (floor_s > 0.0 and c.t > 120.0):
@@ -757,6 +762,7 @@ func offline(seconds: float) -> Dictionary:
 	for k in gs().owner:
 		before[k] = str(gs().owner[k])
 	var dt := seconds / maxf(1.0, steps)
+	diplo_changes.clear()
 	for i in range(steps):
 		strategy(dt, true)
 	var changes: Array = []
@@ -764,4 +770,7 @@ func offline(seconds: float) -> Dictionary:
 		var now := str(gs().owner[k])
 		if str(before.get(k, "")) != now:
 			changes.append("%s now held by the %s" % [g.db.systems[int(k)].name, g.factions.def(now).get("short", now)])
+	for e in diplo_changes:
+		changes.append("%s and %s: %s" % [g.factions.def(str(e.a)).get("short", e.a), g.factions.def(str(e.b)).get("short", e.b), e.why])
+	diplo_changes.clear()
 	return {"changes": changes}
