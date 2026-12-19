@@ -32,10 +32,11 @@ first atlas release: never reorder or delete one, saves store the index.
 ATLAS["routes"]: established routes (41) and hidden passages (10).
   id, a, b   route id and its two ends (system keys)
   cls        highway | lane | local | passage | corridor
-  hidden     unknown until discovered (Phase 4.3 / 7.2 make them usable)
+  hidden     unknown until discovered (usable once known, task 4.3; more ways
+             to find them in 7.2)
   charted    known to the player from the start (Eastern Gulf lanes are not)
   via        region the passage runs through; find = how it is discovered;
-             catch = its drawback (text; mechanics in Phase 4)
+             catch = its drawback (text; the mechanics are the _FX keys below)
   fuel       drive fuel multiplier for this route (optional; galaxy/routes.gd
              has a default per class)
   unstable   [open hours, closed hours] of play time: the route opens and
@@ -161,12 +162,21 @@ _P = [
 ]
 
 # route mechanics that differ from their class default (galaxy task 4.1)
+# Passage catches (task 4.3, galaxy/routes.gd): ambush = pirate ambush chance
+# on arrival; wear = hull damage share for L and bigger hulls; slow = lightspeed
+# recharge multiplier; max_cls = biggest hull class that fits; stabiliser =
+# needs a gravity stabiliser; drive = needs a jump drive of this tier (and is
+# plotted by one); ping = a jump drive finds it from either end.
 _FX = {
+    "ember-outlaw_port": dict(ambush=0.35, ping=True),
+    "foundry-haven": dict(fuel=1.75, wear=0.15, slow=1.5),
+    "ironwake-aurora": dict(max_cls="M"),
     "outlaw_port-farwatch": dict(fuel=2.0),
-    "glacier-haven": dict(fuel=1.5),
-    "foundry-haven": dict(fuel=1.75),
-    "farwatch-vharr_gate": dict(fuel=2.0),
+    "broodfall-eidolon": dict(stabiliser=True),
+    "glacier-haven": dict(fuel=1.5, ping=True),
+    "farwatch-vharr_gate": dict(fuel=2.0, drive=2),
     "anvil-abandoned_works": dict(unstable=[3, 2]),
+    "aurora-crossroads": dict(ambush=0.35),
 }
 
 def _routes():

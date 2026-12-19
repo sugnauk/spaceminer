@@ -191,6 +191,11 @@ EQ = {
   dict(name="Cargo transfer pump", pump=1, energy=1, mass=2, cost=1300, desc="Transfer cargo to haulers from 160 units away at triple speed."),
   dict(name="Survey beacon", rare_bonus=0.2, energy=1, mass=1, cost=2600, desc="+20% rare finds; shows formations on the minimap."),
   dict(name="Overclock module", overclock=0.3, energy=2, mass=1, cost=3800, sold="rust", desc="+30% weapon damage, +50% weapon heat."),
+  # galaxy task 4.3: off-lane jumps (galaxy/routes.gd). range is in galaxy
+  # units (a typical lane is about 0.2), spool in seconds.
+  dict(name="Jump drive", jump=1, jrange=0.26, spool=8, energy=2, mass=2, cost=6500, desc="Jumps straight to a system up to one lane away, no route needed. Spools for 8 s."),
+  dict(name="Long-range jump drive", jump=2, jrange=0.5, spool=14, energy=3, mass=3, cost=24000, sold="capital", mats=m(Electronics=2, Crystal=4), desc="Jumps up to two lanes away, far enough to cross the Eastern Gulf. Spools for 14 s."),
+  dict(name="Gravity stabiliser", stabiliser=1, energy=2, mass=2, cost=5200, sold="vharr", desc="Holds the hull steady in gravity shear: needed to jump into or out of the Maelstrom."),
  ],
 }
 

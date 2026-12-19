@@ -466,6 +466,9 @@ func draw_galaxy(a: float):
 		var r: Array = g.galaxy.route(here, sys_sel, false)
 		for i in range(r.size() - 1):
 			dashed(sys_screen(int(r[i])), sys_screen(int(r[i + 1])), Color(1.0, 0.82, 0.4, 0.9 * a), 2.0, 4.0)
+		if r.is_empty() and g.galaxy.drive_jump(sys_sel):
+			# a direct jump drive jump (routes.gd, task 4.3)
+			dashed(sys_screen(here), sys_screen(sys_sel), Color(0.78, 0.6, 1.0, 0.9 * a), 2.0, 7.0)
 	draw_mission_route(a, t)
 	draw_overlay_under(a, ov, t)
 	for si in range(g.db.systems.size()):
@@ -623,10 +626,13 @@ func route_list() -> Array:
 		out.append({"ia": int(l[0]), "ib": int(l[1]), "cls": "lane", "hidden": false, "charted": true, "id": ""})
 	return out
 
-## A hidden passage stays invisible until the player knows it. Discovery
-## (Phase 4.3) records route ids in the galaxy state's "passages".
+## A hidden passage stays invisible until the player knows it: discovered
+## (the galaxy state's "passages") or plotted by your jump drive (routes.gd).
 func passage_known(r: Dictionary) -> bool:
-	return gal().get("passages", {}).has(str(r.get("id", "")))
+	if gal().get("passages", {}).has(str(r.get("id", ""))):
+		return true
+	var rec: Dictionary = g.routes.of(str(r.get("id", ""))) if g.get("routes") != null else {}
+	return not rec.is_empty() and g.routes.known(rec)
 
 ## Uncharted space (the Eastern Gulf): drawn dim and dashed until charted.
 func uncharted(si: int) -> bool:

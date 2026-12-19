@@ -97,6 +97,8 @@ func arrive(si: int):
 			g.goals.on_system()
 	reveal(si, 2)
 	_chart_neighbours(s, si)
+	if g.get("routes") != null:
+		g.routes.drive_sweep(si)
 	if str(sys(si).archetype) == "abandoned" and not s.salvaged.get(str(si), false):
 		s.salvaged[str(si)] = true
 		var got := salvage_value(si)
@@ -135,16 +137,28 @@ func system_of(pi: int) -> int:
 ## to it runs through systems on your map, along routes you know that are
 ## open (routes.gd: blockades, unstable routes). The drive fuel and tolls
 ## each route costs (universe.gd) are what limit how far one jump goes.
+## With no route, a fitted jump drive can jump straight there if it is in
+## range (routes.drive_lock, task 4.3).
 func jump_lock(si: int) -> String:
 	var here := system_of(int(g.S.current))
 	if si == here:
 		return "You are here"
 	if route(here, si, false).is_empty():
+		if drive_jump(si):
+			return ""
 		var r: Dictionary = g.routes.between(here, si)
 		if not r.is_empty() and g.routes.lock(r) != "" and g.routes.known(r):
 			return g.routes.lock(r)
+		if g.routes.drive_tier() > 0:
+			return g.routes.drive_lock(here, si)
 		return "No known open route: chart closer systems first"
 	return ""
+
+## A jump to a system would be a direct jump drive jump: no known open route,
+## and the fitted drive reaches it.
+func drive_jump(si: int) -> bool:
+	var here := system_of(int(g.S.current))
+	return si != here and route(here, si, false).is_empty() and g.routes.drive_lock(here, si) == ""
 
 # ---------------------------------------------------------------- routes
 
