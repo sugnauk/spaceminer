@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.102.0 (2026-12-19)
+
+- New Hull shielding (auxiliary): 70% less hull wear in hazardous regions and a third less drag in rock fields and dust banks.
+- New Sensor booster (scanner): cancels three quarters of a region's scanner-range loss in sensor fog and dust.
+- Explorer hulls keep more scanner range in fog, and low-signature hulls slip the Narrows' raised detection.
+- The region alert card now says which of your fittings answer the region, or that you have no counter.
+
 ## v0.101.0 (2026-12-19)
 
 - Galaxy map: drag with the left mouse button or a finger to pan, pinch to zoom, and double-click a system to glide to it (double-click again to open it).
