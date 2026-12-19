@@ -236,9 +236,15 @@ func sites(wi: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(g.db.planets[wi].get("seed", wi * 7919)) * 31 + 4049
 	var kinds: Array = []
+	# no fuel stops where no drive fuel is sold (the Eastern Gulf)
+	var dry: bool = not g.fuel.sells(si)
+	var taken: Array = ["fuel"] if dry else []
 	while kinds.size() < 2:
-		var k := _pick(rng, col, kinds)
+		var k := _pick(rng, col, kinds + taken)
 		kinds.append(k)
+	# remote depots: the last pumps before a long haul (fuel.gd DEPOTS)
+	if not dry and g.fuel.is_depot(si) and wi == station_planet(si) and not kinds.has("fuel"):
+		kinds[1] = "fuel"
 	var rg: Dictionary = g.rocks.ring(wi)
 	var out: Array = []
 	var a0 := rng.randf() * TAU
@@ -452,8 +458,12 @@ func refuel_drive(markup := 1.0) -> float:
 	var need := DRIVE_TANK - float(s.drive)
 	if need <= 0.01:
 		return 0.0
-	# bigger hulls burn dearer fuel (payscale.cost_mult)
-	var price: float = DRIVE_PRICE * markup * g.pay.cost_mult()
+	# bigger hulls burn dearer fuel (payscale.cost_mult); the price differs
+	# by system and the Eastern Gulf sells none (fuel.gd, galaxy task 4.5)
+	var si: int = g.db.system_of(int(g.S.current))
+	if not g.fuel.sells(si):
+		return 0.0
+	var price: float = g.fuel.unit_price(si, markup)
 	var afford := need
 	if price > 0.0:
 		afford = minf(need, maxf(0.0, float(g.S.credits)) / price)
