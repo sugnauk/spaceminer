@@ -89,6 +89,7 @@ var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
+var intel                   # galaxy 7.1: everything the player knows, permanent or timed (src/careers/intel.gd)
 var orgs                    # galaxy 6.6: standing with organisations below faction level (src/factions/orgs.gd)
 var contraband
 var merchant
@@ -302,6 +303,8 @@ func _ready():
 	gates = preload("res://src/galaxy/gates.gd").new(self)
 	landmarks = preload("res://src/galaxy/landmarks.gd").new(self)
 	traffic = preload("res://src/flight/traffic.gd").new(self)
+	intel = preload("res://src/careers/intel.gd").new(self)
+	stores.register(intel)
 	stores.register(universe)
 	stores.register(landmarks)
 	pilot = Pilot.new(self)

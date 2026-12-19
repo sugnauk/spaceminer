@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -460,6 +460,82 @@ func test_gates():
 	ok(int(g.S.current) == g.db.capital_planet(int(path[1])) and not g2.is_empty() and g.waypoint != null and Vector2(g.waypoint).distance_to(g2.p) < 1.0, "after the first gate a waypoint leads to the next one")
 
 # ------------------------------------------------- smuggling career (task 6.5)
+
+# ------------------------------------------------------- intel store (7.1)
+
+func test_intel():
+	var I = g.intel
+	var R = g.routes
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var gla: int = k.call("glacier")
+	var hav: int = k.call("haven")
+	var far: int = k.call("farwatch")
+	g.S.play_time = 1000.0
+	# charts are wrapped, not copied: level reads S.galaxy.known
+	ok(I.level(far) == g.galaxy.known(far) and I.level(far) == 0 and I.rec("chart", far).is_empty(), "an unknown system has no chart record")
+	g.galaxy.reveal(far, 1, "test broker")
+	var c: Dictionary = I.rec("chart", far)
+	ok(I.charted(far) and not I.surveyed(far) and int(c.data.level) == 1, "a chart is learned through the galaxy fog")
+	ok(str(c.src) == "test broker" and float(c.t) == 1000.0 and I.permanent(c), "with its source and time, permanent")
+	var home_c: Dictionary = I.rec("chart", g.db.system_of(int(g.S.current)))
+	ok(str(home_c.src) == I.START_SRC and float(home_c.t) == 0.0, "starting charts read as such")
+	# passages: hidden until found, then permanent with their source
+	var pas: Dictionary = R.of("glacier-haven")
+	ok(not I.route_known(pas) and I.rec("passage", "glacier-haven").is_empty(), "a hidden passage is unknown to intel")
+	R.discover("glacier-haven", "survey contract")
+	var pr: Dictionary = I.rec("passage", "glacier-haven")
+	ok(I.route_known(pas) and R.known(pas) and str(pr.src) == "survey contract", "found: known to routes and intel, with its source")
+	ok(I.records("passage").size() == 1 and I.records("chart").size() == I.records("chart").filter(func(r): return I.charted(int(r.si))).size(), "records lists what you know")
+	# permanent discoveries never expire
+	g.S.play_time = 1.0e7
+	ok(I.charted(far) and I.route_known(pas) and is_equal_approx(I.confidence(I.rec("chart", far)), 1.0), "permanent discoveries never expire or fade")
+	g.S.play_time = 1000.0
+	# timed intel: confidence fades, then it expires and is pruned
+	var tip: Dictionary = I.learn("tip", "convoy-1", hav, "bar rumour", {"note": "a convoy"}, 600.0, 0.8)
+	ok(I.knows("tip", "convoy-1") and is_equal_approx(I.confidence(tip), 0.8), "a timed tip is learned at full confidence")
+	g.S.play_time = 1300.0
+	var half: float = I.confidence(I.rec("tip", "convoy-1"))
+	ok(half < 0.8 and half > 0.8 * I.FADE, "and fades with age (%.2f)" % half)
+	ok(I.records("", hav).any(func(r): return str(r.kind) == "tip"), "listed with the system it is about")
+	g.S.play_time = 1700.0
+	ok(not I.knows("tip", "convoy-1") and I.records("tip").is_empty(), "past its life it expires")
+	ok(I.st().recs.has("tip:convoy-1") and I.prune() == 1 and not I.st().recs.has("tip:convoy-1"), "and is pruned from the save")
+	# a permanent record is not replaced by a weaker timed one
+	I.learn("cache", "gla-1", gla, "explorer log", {}, 0.0, 1.0)
+	I.learn("cache", "gla-1", gla, "rumour", {}, 300.0, 0.5)
+	ok(str(I.rec("cache", "gla-1").src) == "explorer log" and I.permanent(I.rec("cache", "gla-1")), "a rumour never downgrades a permanent find")
+	# merchant readings are timed intel: stale after merchant.STALE
+	g.merchant.observe(gla)
+	var p: Dictionary = I.rec("prices", gla)
+	ok(not p.is_empty() and str(p.src) == "visit" and is_equal_approx(float(p.ttl), float(g.merchant.STALE)) and is_equal_approx(float(p.conf), 1.0), "price readings are timed records")
+	g.S.play_time = 1700.0 + float(g.merchant.STALE) + 1.0
+	p = I.rec("prices", gla)
+	ok(I.expired(p) and bool(I.prices(gla).stale) and is_equal_approx(float(p.conf), I.STALE_CONF), "stale prices read as expired, low confidence")
+	# the planner's cache key moves when knowledge changes
+	var s0: int = I.sig()
+	g.galaxy.reveal(k.call("pale_reach"), 1, "test")
+	ok(I.sig() != s0, "learning a chart changes the planner's knowledge key")
+	# persistence across save and load
+	I.learn("tip", "raid-2", hav, "fixer", {"n": 3}, 900.0, 0.9)
+	var path := "user://test_intel.save"
+	ok(g.saver.save(path), "save with intel")
+	g.S = g.new_state(true)
+	ok(g.saver.load_game(path), "load")
+	var back: Dictionary = I.rec("tip", "raid-2")
+	ok(not back.is_empty() and str(back.src) == "fixer" and int(back.data.n) == 3, "timed intel survives a save")
+	ok(I.charted(far) and str(I.rec("chart", far).src) == "test broker" and I.route_known(R.of("glacier-haven")) and str(I.rec("passage", "glacier-haven").src) == "survey contract", "charts, passages and their sources survive a save")
+	ok(not I.rec("prices", gla).is_empty(), "price readings survive a save")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for b in [".bak1", ".bak2"]:
+		if FileAccess.file_exists(path + b):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + b))
+	# done when: the map and planner read knowledge only through intel
+	for f in ["galaxy/galaxy_map.gd", "galaxy/planner.gd", "ui/win_galaxy.gd", "galaxy/borders.gd"]:
+		var src := FileAccess.get_file_as_string("res://src/" + f)
+		ok(src != "" and not src.contains("galaxy.known(") and not src.contains("routes.known(") and not src.contains("galaxy.seen_age(") and not src.contains("merchant.known("), "%s reads knowledge only through intel" % f)
+	# old saves: no intel section, still everything known reads fine
+	g.S.erase("intel")
+	ok(I.charted(far) and str(I.rec("chart", far).src) == I.START_SRC, "an older save without intel reads its charts as starting charts")
 
 func test_orgs():
 	var og = g.orgs

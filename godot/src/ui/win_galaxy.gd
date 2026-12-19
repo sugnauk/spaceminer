@@ -45,7 +45,7 @@ func build_galaxy():
 	ui.galaxy_ctrl.on_search = func(): find.grab_focus()
 	var known: Array = []
 	for si in range(g.db.systems.size()):
-		if g.galaxy.known(si) >= 1:
+		if g.intel.level(si) >= 1:
 			known.append(si)
 	known.sort_custom(func(x, y): return str(g.db.systems[x].name) < str(g.db.systems[y].name))
 	var names: Array = ["Go to…"]
@@ -98,7 +98,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	var si: int = ui.galaxy_ctrl.sys_sel
 	var s: Dictionary = g.db.systems[si]
 	var here: int = g.db.system_of(int(g.S.current))
-	var kn: int = g.galaxy.known(si)
+	var kn: int = g.intel.level(si)
 	if kn < 1:
 		side.add_child(ui.lbl("UNCHARTED SYSTEM", 16, ui.C_DIM))
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))
@@ -130,7 +130,7 @@ func fill_galaxy_side(side: VBoxContainer):
 		var path: Array = g.galaxy.route(here, si, false)
 		if path.size() < 2:
 			var direct: Dictionary = g.routes.between(here, si)
-			if not direct.is_empty() and g.routes.known(direct) and g.routes.status(direct) != "open":
+			if not direct.is_empty() and g.intel.route_known(direct) and g.routes.status(direct) != "open":
 				side.add_child(ui.lbl(g.routes.status_text(direct), 8, ui.C_BAD))
 	var band: Vector2i = g.universe.mission_band(si)
 	side.add_child(ui.lbl("Missions: %s" % g.universe.band_text(si), 8, preload("res://src/careers/tiers.gd").col_of(band.y)))
@@ -259,7 +259,7 @@ const SERVICES := {"core": "Hangar, showroom, outfitter", "frontier": "General s
 ## (task 5.1); the same exports and imports set its station's market.
 func system_facts(si: int) -> Array:
 	var s: Dictionary = g.db.systems[si]
-	var kn: int = g.galaxy.known(si)
+	var kn: int = g.intel.level(si)
 	var here: int = g.db.system_of(int(g.S.current))
 	var out: Array = []
 	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
@@ -339,7 +339,7 @@ func hazards_text(si: int) -> String:
 	elif g.routes.maelstrom(si):
 		out.append("Maelstrom gravity storms")
 	for r in g.routes.touching(si):
-		if not g.routes.known(r):
+		if not g.intel.route_known(r):
 			continue
 		var to := str(g.db.systems[g.routes.other_end(r, si)].name)
 		if r.has("ambush"):
@@ -385,12 +385,12 @@ func fuel_text(si: int, here: int) -> String:
 func update_text(si: int, here: int) -> String:
 	if si == here:
 		return "Live: you are here"
-	var age: float = g.galaxy.seen_age(si)
+	var age: float = g.intel.seen_age(si)
 	if age >= 0.0:
 		return "Seen %s ago" % age_text(age)
 	if g.galaxy.state().get("visited", {}).has(str(si)):
 		return "Visited before"
-	match g.galaxy.known(si):
+	match g.intel.level(si):
 		2:
 			return "From the survey charts, never visited"
 		1:

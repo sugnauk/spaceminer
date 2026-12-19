@@ -60,7 +60,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 6.4 Records and response
 - [x] 6.5 Smuggling career
 - [x] 6.6 Reputation with organisations
-- [ ] 7.1 Intel store
+- [x] 7.1 Intel store
 - [ ] 7.2 Hidden routes and places discovered
 - [ ] 7.3 Information trading
 - [ ] 7.4 Personal map tools
@@ -140,6 +140,21 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 7.1 notes: `careers/intel.gd` (`g.intel`, store S.intel {recs, meta}).
+  Records `{id, kind, key, si, src, t, ttl, conf, value, data}`; ttl 0 is
+  permanent. Wrapped kinds read live from their stores: `chart`
+  (S.galaxy.known; source and time from `meta`, written by
+  `galaxy.reveal(si, lvl, src)` and `_chart_neighbours` "nav beacon"),
+  `passage` (S.galaxy.passages, `routes.discover(id, src)`, or "jump drive"
+  when plotted by drive tier), `sighting` (S.galaxy.seen), `prices`
+  (merchant readings, ttl `merchant.STALE`), `signal` (explore contacts,
+  confidence from doubt). Anything else is stored with `learn()` and pruned
+  once expired; a permanent record is never replaced by a weaker one.
+  Confidence fades linearly to `FADE` over a timed record's life, then
+  `STALE_CONF`. Route knowledge rules moved into `intel.route_known()`
+  (`routes.known()` forwards). galaxy_map, win_galaxy, borders and planner
+  read only `intel.level/route_known/seen_age`; the planner cache keys on
+  `intel.sig()`. Bus `intel_learned`. `value` is for 7.3 brokers.
 - 6.6 notes: `factions/orgs.gd` (`g.orgs`), data in content.json `ORGS`
   (content_law.py, validated). Nine organisations (authority, guild,
   syndicate, settlement), each with `docks` (runs the station dock), `reach`,

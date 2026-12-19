@@ -87,7 +87,7 @@ func weight(si: int) -> float:
 
 ## Who pours what into the fields, per system: [[channel, weight], ...].
 func sources(si: int) -> Array:
-	if g.galaxy.known(si) < 1:
+	if g.intel.level(si) < 1:
 		return []
 	var o: String = g.galaxy.owner(si)
 	var out: Array = []

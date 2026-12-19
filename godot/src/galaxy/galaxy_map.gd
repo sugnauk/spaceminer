@@ -446,7 +446,7 @@ func search(q: String) -> Array:
 	var starts: Array = []
 	var rest: Array = []
 	for si in range(g.db.systems.size()):
-		if g.galaxy.known(si) < 1:
+		if g.intel.level(si) < 1:
 			continue
 		var nm := str(g.db.systems[si].name).to_lower()
 		if nm.begins_with(q) or nm.begins_with("the " + q):
@@ -468,7 +468,7 @@ func go_to(si: int):
 ## Plot: the selected system becomes the destination, or is added as the
 ## next stop (galaxy.gd plan). Systems you know nothing of can't be plotted.
 func can_plot(si: int) -> bool:
-	return g.galaxy.known(si) >= 1 and si != g.db.system_of(int(g.S.current))
+	return g.intel.level(si) >= 1 and si != g.db.system_of(int(g.S.current))
 
 func set_dest(si: int):
 	if not can_plot(si):
@@ -723,7 +723,7 @@ func draw_galaxy(a: float):
 	var here: int = g.db.system_of(int(g.S.current))
 	draw_lanes(a, ov)
 	# route preview
-	if sys_sel != here and g.galaxy.known(sys_sel) >= 1:
+	if sys_sel != here and g.intel.level(sys_sel) >= 1:
 		var r: Array = g.galaxy.route(here, sys_sel, false)
 		for i in range(r.size() - 1):
 			dashed(sys_screen(int(r[i])), sys_screen(int(r[i + 1])), Color(1.0, 0.82, 0.4, 0.9 * a), 2.0, 4.0)
@@ -889,7 +889,7 @@ func place_labels(here: int):
 	var order: Array = []
 	var stars: Array = []
 	for si in range(g.db.systems.size()):
-		if g.galaxy.known(si) < 1:
+		if g.intel.level(si) < 1:
 			continue
 		var p := sys_screen(si)
 		if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40:
@@ -966,7 +966,7 @@ func passage_known(r: Dictionary) -> bool:
 	if gal().get("passages", {}).has(str(r.get("id", ""))):
 		return true
 	var rec: Dictionary = g.routes.of(str(r.get("id", ""))) if g.get("routes") != null else {}
-	return not rec.is_empty() and g.routes.known(rec)
+	return not rec.is_empty() and g.intel.route_known(rec)
 
 ## Uncharted space (the Eastern Gulf): drawn dim and dashed until charted.
 func uncharted(si: int) -> bool:
@@ -985,8 +985,8 @@ func draw_lanes(a: float, ov: String):
 			if passage_known(r):
 				draw_passage(sys_screen(i), sys_screen(j), C_CORRIDOR if cls == "corridor" else C_PASSAGE, a)
 			continue
-		var ki: int = g.galaxy.known(i)
-		var kj: int = g.galaxy.known(j)
+		var ki: int = g.intel.level(i)
+		var kj: int = g.intel.level(j)
 		if ki < 1 and kj < 1:
 			continue
 		var p1 := sys_screen(i)
@@ -1038,7 +1038,7 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 	var p := sys_screen(si)
 	if p.x < -40 or p.y < -40 or p.x > size.x + 40 or p.y > size.y + 40:
 		return
-	var kn: int = g.galaxy.known(si)
+	var kn: int = g.intel.level(si)
 	var star := Color(sy.star)
 	if kn < 1:
 		glow(p, 6.0, Color(star, 0.25 * a))
@@ -1278,7 +1278,7 @@ func gal() -> Dictionary:
 ## anything for a system you know nothing of; resources and finds need a
 ## survey or a visit.
 func ov_shows(ov: String, si: int) -> bool:
-	var kn: int = g.galaxy.known(si)
+	var kn: int = g.intel.level(si)
 	match ov:
 		"resources":
 			return kn >= 2
@@ -1508,7 +1508,7 @@ func draw_legend(a: float, ov: String):
 func draw_system(z: float):
 	var s: Dictionary = g.db.systems[sys_sel]
 	var c := size * 0.5
-	var surveyed: bool = g.galaxy.known(sys_sel) >= 2
+	var surveyed: bool = g.intel.level(sys_sel) >= 2
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.02, 0.05, z))
 	draw_circle(c, 18.0, Color(Color(s.star), z))
 	draw_circle(c, 34.0, Color(Color(s.star), 0.2 * z))

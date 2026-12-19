@@ -75,15 +75,23 @@ func count() -> int:
 func known(si: int) -> int:
 	return int(state().known.get(str(si), 0))
 
-func reveal(si: int, lvl: int):
+func reveal(si: int, lvl: int, src := ""):
 	var s := state()
 	if int(s.known.get(str(si), 0)) < lvl:
 		s.known[str(si)] = lvl
+		_note(si, src)
+
+## Tell the intel store where a chart came from (careers/intel.gd).
+func _note(si: int, src: String):
+	if g.get("intel") != null and g.S.has("intel"):
+		g.intel.note("chart", si, src)
 
 func _chart_neighbours(s: Dictionary, si: int):
 	for j in sys(si).lanes:
 		if int(s.known.get(str(j), 0)) < 1:
 			s.known[str(j)] = 1
+			if s.get("init", false):
+				_note(int(j), "nav beacon")
 
 ## The player's ship arrived in a system: survey it, chart its neighbours,
 ## and strip any derelicts in an abandoned system.
@@ -100,7 +108,7 @@ func arrive(si: int):
 		s.seen = {}
 	s.seen[str(si)] = float(g.S.get("play_time", 0.0))
 	_plan_arrive(si)
-	reveal(si, 2)
+	reveal(si, 2, "visit")
 	_chart_neighbours(s, si)
 	if g.get("routes") != null:
 		g.routes.drive_sweep(si)
