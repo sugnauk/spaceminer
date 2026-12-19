@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.93.1 (2026-12-19)
+
+- Added the plan for the galaxy redesign: a fixed 25-system map with regions, routes, local law, a living economy and faction politics. No gameplay changes yet.
+
 ## v0.93.0 (2026-12-18)
 
 - New outlaw port: Gallows Rock, a hollowed rock past the belt in Ember Verge, one jump from Kepler Reach. Dock in its lane like any station.
