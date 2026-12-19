@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -430,6 +430,7 @@ func test_gates():
 	# crossing into Vharr space is a border: their customs find it
 	var nar: int = k.call("narrows")
 	var vg: int = k.call("vharr_gate")
+	g.contraband.add("spawnglass", 2)
 	g.S.current = g.db.capital_planet(nar)
 	var crossed := []
 	var cb := func(i): crossed.append(i)
@@ -441,7 +442,7 @@ func test_gates():
 	ok(int(g.S.current) == g.db.capital_planet(vg), "through the Vharr Gate highway")
 	ok(crossed.size() == 1 and str(crossed[0].to) == "vharr", "entering Vharr space is a border crossing")
 	g.bus.border_crossed.disconnect(cb)
-	ok(g.contraband.count("hold") == 0, "Vharr customs confiscate open contraband")
+	ok(int(g.contraband.st().hold.get("spawnglass", 0)) == 0 and int(g.contraband.st().hold.get("starsalt", 0)) == held, "Vharr customs confiscate their glass and let human drugs through (Swarm law, 6.1)")
 	# a trip of several systems hands you on to the next gate
 	g.S.current = g.db.capital_planet(fp)
 	var anvil: int = g.db.capital_planet(k.call("anvil"))
@@ -869,6 +870,86 @@ const ID_FIELDS := ["government", "authority", "economy", "exports", "imports", 
 
 ## Task 5.1: every system has every identity field, and the data changes what
 ## its station sells and who flies there.
+## Task 6.1: each system has an authority with its own laws, and the same act
+## is legal in one place and a crime in another.
+func test_authority():
+	var au = g.authority
+	var law = g.law
+	var gx = g.galaxy
+	var cb = g.contraband
+	var tab: Dictionary = g.db.data.AUTHORITIES
+	# the law table per authority
+	var acts: Array = []
+	for grp in au.ACT_GROUPS:
+		acts.append_array(au.ACT_GROUPS[grp])
+	for k in tab:
+		var a: Dictionary = tab[k]
+		var miss: Array = acts.filter(func(x): return not (a.laws as Dictionary).has(x))
+		ok(miss.is_empty(), "%s lists every act %s" % [a.name, miss])
+		ok((a.illegal as Array).all(func(x): return cb.GOODS.has(str(x))), "%s bans only real goods" % a.name)
+	ok(acts.all(func(x): return law.CRIMES.has(x)), "every act in the law tables is a crime kind law.gd knows")
+	for si in range(gx.count()):
+		ok(tab.has(au.key_of(si)), "%s has an authority" % gx.sys(si).name)
+	var kep: int = g.db.system_by_key("kepler")
+	var prime: int = g.db.system_by_key("concord_prime")
+	var fp: int = g.db.system_by_key("free_port")
+	var haven: int = g.db.system_by_key("haven")
+	var clan: int = g.db.system_by_key("clan_hold")
+	var hive: int = g.db.system_by_key("vharr_hive")
+	var gallows: int = g.db.system_by_key("outlaw_port")
+	var hb: int = g.db.system_by_key("highbank")
+	ok(au.key_of(kep) == "concord" and au.key_of(prime) == "concord", "Concord systems are under Concord law (Kepler Reach too, though it is yours)")
+	ok(au.key_of(fp) == "free_port" and au.key_of(haven) == "colony" and au.key_of(clan) == "clans" and au.key_of(hive) == "swarm" and au.key_of(gallows) == "syndicate", "each system's identity names its authority")
+	ok(au.key_of(g.db.system_by_key("eidolon")) == "none", "nobody rules the Eidolon Rift")
+	# the same act, legal in one place and a crime in another
+	ok(au.is_crime("restricted_ore", prime) and not au.is_crime("restricted_ore", clan), "cutting cindrite is a crime under Concord law and legal in Clan space")
+	ok(au.is_crime("illegal_mining", prime) and not au.is_crime("illegal_mining", haven) and au.penalty("illegal_mining", hive)[0] >= 1, "unlicensed mining: a Concord fine, legal for colonists, theft from the Swarm")
+	ok(not au.is_crime("salvage", prime) and au.is_crime("salvage", hive), "stripping a hulk is legal in the Concord and a crime in Swarm space")
+	ok(au.illegal_good("starsalt", prime) and not au.illegal_good("starsalt", fp) and not au.illegal_good("starsalt", clan), "Starsalt is banned by the Concord, legal at the free port and in Clan space")
+	ok(au.illegal_good("spawnglass", hive) and not au.illegal_good("burnrush", hive), "the Swarm bans its own glass, not human drugs")
+	ok(au.illegal_goods(gallows).is_empty() and not au.is_crime("murder", gallows), "anything goes at Gallows Rock")
+	ok(au.penalty("contraband", fp)[0] == 0 and au.penalty("contraband", prime)[0] == 1, "smuggling is a fine at the free port, a warrant in the Concord")
+	# law.gd asks the authority: a legal act is never recorded
+	var fp_wi := int(g.db.systems[fp].first)
+	var prime_wi := int(g.db.systems[prime].first)
+	law.on_crime({"kind": "illegal_mining", "wi": prime_wi, "p": Vector2.ZERO, "witnessed": true, "amount": 0.0})
+	ok(law.fines(prime) == 300.0, "unlicensed mining at Concord Prime is a 300 CR fine")
+	var haven_wi := int(g.db.systems[haven].first)
+	law.on_crime({"kind": "illegal_mining", "wi": haven_wi, "p": Vector2.ZERO, "witnessed": true})
+	ok(law.fines(haven) == 0.0 and law.wanted(haven) == 0, "the same mining in Haven is legal: nothing recorded")
+	law.on_crime({"kind": "contraband", "wi": fp_wi, "p": Vector2.ZERO, "witnessed": true, "amount": 5.0})
+	ok(law.wanted(fp) == 0 and law.fines(fp) == 805.0, "contraband at the free port is a fine")
+	law.st().fines = {}
+	# a scan only takes what the local authority bans
+	g.S.current = fp_wi
+	cb.st().hold = {"starsalt": 4, "spawnglass": 2}
+	cb.st().hidden = {}
+	cb.st().ghost = {}
+	cb.scan_by = "police"
+	var found: Dictionary = cb.resolve_scan()
+	ok(found.size() == 1 and int(found.get("spawnglass", 0)) == 2 and int(cb.st().hold.get("starsalt", 0)) == 4, "a free-port scan takes the Vharr glass and leaves the legal Starsalt")
+	ok(cb.illegal_total() == 0, "nothing left on board is illegal here")
+	law.st().wanted = {}
+	law.st().fines = {}
+	cb.st().hold = {}
+	g.S.current = 0
+	# a faction that takes a system brings its law
+	var held = gx.state().owner.get(str(hb), null)
+	gx.state().owner[str(hb)] = "vharr"
+	ok(au.key_of(hb) == "swarm", "Highbank taken by the Vharr falls under Swarm law")
+	if held == null:
+		gx.state().owner.erase(str(hb))
+	else:
+		gx.state().owner[str(hb)] = held
+	ok(au.key_of(hb) == "concord", "and back under Concord law when it is returned")
+	# what the player reads
+	ok(au.summary(prime).begins_with("Concord law. Bans Starsalt"), "the map panel names the law and its banned goods")
+	ok(au.law_rows(clan).any(func(r): return r[0] == "Mining restricted ore" and r[1] == "Legal"), "the Security office lists each act and what it costs here")
+	au.last_key = "concord"
+	au._on_enter({"wi": int(g.db.systems[clan].first), "how": "jump"})
+	ok(au.last_key == "clans", "arriving under a new authority is noticed")
+	au.last_key = ""
+
 func test_identity():
 	var gx = g.galaxy
 	var m = g.merchant

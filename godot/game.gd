@@ -42,6 +42,7 @@ const Stores = preload("res://src/core/stores.gd")
 const Universe = preload("res://src/galaxy/universe.gd")
 const Pilot = preload("res://src/flight/pilot.gd")
 const Law = preload("res://src/careers/law.gd")
+const Authority = preload("res://src/careers/authority.gd")
 const Reputation = preload("res://src/factions/reputation.gd")
 const Contraband = preload("res://src/careers/contraband.gd")
 const Merchant = preload("res://src/careers/merchant.gd")
@@ -85,6 +86,7 @@ var universe                # security, orbital sites, stations, drive (src/gala
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
 var law
+var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
 var contraband
 var merchant
@@ -307,6 +309,8 @@ func _ready():
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
+	authority = Authority.new(self)
+	authority.connect_bus()
 	reputation = Reputation.new(self)
 	stores.register(reputation)
 	reputation.connect_bus()

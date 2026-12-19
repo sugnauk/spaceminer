@@ -54,7 +54,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 
 ## Milestone C: Underworld
 
-- [ ] 6.1 Authorities and laws
+- [x] 6.1 Authorities and laws
 - [ ] 6.2 Local security numbers (and overlay 2.4)
 - [ ] 6.3 Danger to you
 - [ ] 6.4 Records and response
@@ -141,6 +141,20 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   adds declare, conceal and bribe at the gate, 4.6 tunes `QUEUE_STEP`,
   `SCAN_TIME` and `SPOOL`. Gates are drawn from existing voxel parts (beacon
   pylons and a drawn ring); a dedicated gate model is art work for later.
+- 6.1 notes: `tools/content_law.py` holds the law table per authority
+  (`concord`, `free_port`, `colony`, `clans`, `swarm`, `syndicate`, `none`:
+  act -> [wanted, fine], banned goods, `customs` and `corruption` numbers),
+  validated by `validate_law()` and shipped as content.json `AUTHORITIES`.
+  `careers/authority.gd` (`g.authority`) is the only reader: `key_of(si)`
+  (identity authority; a faction that took the system from its territory, or
+  holds an unruled one, brings its own law), `penalty(kind, si)`,
+  `illegal_good(k, si)`. `law.on_crime` asks it first and drops legal acts;
+  `contraband.resolve_scan` takes only banned goods; salvage reports the
+  first cut of a hulk as `salvage` (a crime only under Swarm law). Who sees a
+  crime is still `law.witnessed()` (lawful security only), so Clan and Swarm
+  laws bite at gates today and everywhere once 6.2 gives them coverage.
+  `customs`/`corruption` are unused until 6.2 (feed `gates.CUSTOMS`) and 6.5
+  (bribes). The Keth to Highbank corridor clearance is still open.
 - 5.1 notes: `tools/content_identity.py` holds every system's identity
   (government, authority, economy, exports, imports, population, landmark,
   flavour, traffic mix, music, ambience), validated by `validate_identity()`

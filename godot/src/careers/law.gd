@@ -44,6 +44,11 @@ extends RefCounted
 ##    RECAPTURE_MULT.
 ##  * Every crime the law sees costs reputation (reputation.gd).
 ##
+## Galaxy 6.1: what is a crime, and what it costs, depends on who rules the
+## system (careers/authority.gd). CRIMES below is the Concord's code and the
+## fallback; on_crime asks g.authority first and a legal act is never
+## recorded (cindrite in Clan space, unlicensed mining in a colony).
+##
 ## State: S.law (store).
 
 var g
@@ -79,17 +84,19 @@ const BREAK_DIST := 1600.0         # exit beyond the yard edge
 const BREAK_GUARDS := 3
 const RECAPTURE_MULT := 1.5
 
-## kind -> [wanted levels added, fine in credits]
+## kind -> [wanted levels added, fine in credits]: the Concord's code. Other
+## authorities' laws are in content.json AUTHORITIES (tools/content_law.py).
 const CRIMES := {
 	"assault": [1, 0.0], "murder": [2, 0.0], "police_assault": [2, 0.0], "police_kill": [3, 0.0],
 	"piracy": [2, 0.0], "contraband": [1, 0.0], "contraband_heavy": [2, 0.0], "evade_scan": [1, 0.0],
 	"prison_escape": [3, 0.0], "restricted_ore": [1, 0.0], "hunter_kill": [1, 0.0],
-	"trespass": [0, 500.0], "illegal_mining": [0, 300.0], "reckless": [0, 150.0],
+	"trespass": [0, 500.0], "illegal_mining": [0, 300.0], "reckless": [0, 150.0], "salvage": [0, 0.0],
 }
 const CRIME_NAMES := {"assault": "Assault", "murder": "Murder", "police_assault": "Assaulting an officer",
 	"police_kill": "Killing an officer", "piracy": "Piracy", "contraband": "Possession of contraband",
 	"contraband_heavy": "Trafficking contraband", "evade_scan": "Evading a scan", "prison_escape": "Prison escape",
-	"restricted_ore": "Mining restricted ore", "hunter_kill": "Killing a licensed bounty hunter", "trespass": "Trespass", "illegal_mining": "Unlicensed mining", "reckless": "Reckless flying"}
+	"restricted_ore": "Mining restricted ore", "hunter_kill": "Killing a licensed bounty hunter", "trespass": "Trespass", "illegal_mining": "Unlicensed mining", "reckless": "Reckless flying",
+	"salvage": "Unlicensed salvage"}
 
 var rng := RandomNumberGenerator.new()
 var tick := 0.0
@@ -180,12 +187,14 @@ func on_crime(info: Dictionary):
 	if not CRIMES.has(kind) or in_prison():
 		return
 	var wi := int(info.get("wi", g.S.current))
+	var si: int = g.db.system_of(wi)
+	var c := penalty(kind, si)
+	if c.is_empty():
+		return      # legal under this system's authority
 	var p: Vector2 = info.get("p", g.S.player)
 	var seen: bool = info.get("witnessed", witnessed(wi, p))
 	if not seen:
 		return
-	var si: int = g.db.system_of(wi)
-	var c: Array = CRIMES[kind]
 	var rec: Array = st().record
 	rec.append({"kind": kind, "si": si, "t": float(g.S.play_time)})
 	if rec.size() > 30:
@@ -210,6 +219,13 @@ func on_crime(info: Dictionary):
 		f.amount = float(f.amount) + amt
 		st().fines[str(si)] = f
 		g.notify("%s: fined %s CR (pay at a station's Security office)" % [CRIME_NAMES[kind], g.fmt(amt)], Color("#ffb347"))
+
+## [wanted, fine] for an act in system si under its authority; [] if legal.
+func penalty(kind: String, si: int) -> Array:
+	if g.get("authority") != null and not g.db.data.get("AUTHORITIES", {}).is_empty():
+		return g.authority.penalty(kind, si)
+	var c: Array = CRIMES.get(kind, [])
+	return [] if c.is_empty() or (int(c[0]) <= 0 and float(c[1]) <= 0.0) else c
 
 func report(kind: String, wi := -1, p := Vector2.INF, extra := {}):
 	if wi < 0:

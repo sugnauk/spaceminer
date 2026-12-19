@@ -268,6 +268,8 @@ func system_facts(si: int) -> Array:
 	var idn: Dictionary = g.galaxy.identity(si)
 	if not idn.is_empty():
 		out.append(["Government", str(idn.government) if kn >= 1 else UNKNOWN])
+	if g.get("authority") != null:
+		out.append(["Law", g.authority.summary(si) if kn >= 1 else UNKNOWN])
 	var eco: String = g.galaxy.economy_label(si)
 	if eco == "":
 		eco = str(ECONOMY.get(str(s.archetype), g.galaxy.archetype_label(si)))
