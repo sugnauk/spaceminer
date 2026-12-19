@@ -10,15 +10,19 @@ extends Control
 ## View state lives in g.ui.gmap so it survives window rebuilds. Orders are
 ## given from the side panel (ui.gd fill_galaxy_side).
 ## Dev: --map-overlay <name>, --map-zoom <z>, --map-system, --reveal (every
-## system surveyed), --map-passages (every hidden passage known), --map-sim <seconds> (fast-forward faction strategy).
+## system surveyed), --map-passages (every hidden passage known), --map-sim <seconds> (fast-forward faction strategy),
+## --map-plan <key,key> (plot a route).
 
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
-const OVERLAYS := ["territory", "danger", "trade", "resources", "colonies"]
+## Galaxy task 2.4: political (key "territory", kept for saves), geography,
+## resources and discoveries first; the others wait for their phases' data.
+const OVERLAYS := ["territory", "geography", "resources", "discoveries", "danger", "trade", "colonies"]
 const Tiers := preload("res://src/careers/tiers.gd")
 ## v0.71: five overlays (diplomacy, military, industry, fleets, contested
 ## and threats are gone with the strategy layer).
-const OVERLAY_NAMES := {"territory": "Territory", "danger": "Danger", "trade": "Trade", "resources": "Resources", "colonies": "Your stations"}
+const OVERLAY_NAMES := {"territory": "Political", "geography": "Geography", "resources": "Resources", "discoveries": "Discoveries", "danger": "Danger", "trade": "Trade", "colonies": "Your stations"}
+const C_DEST := Color("#5dffb4")   # your plotted route (task 2.3)
 const C_YOU := Color("#f39a2b")
 const C_FREE := Color("#8d99a8")
 const GZ_MIN := 0.7
@@ -91,9 +95,20 @@ func _init(game):
 					var si: int = g.db.system_by_key(kv[0]) if kv.size() == 2 else -1
 					if si >= 0:
 						g.galaxy.state().owner[str(si)] = kv[1]
+			if args[i] == "--map-plan" and i + 1 < args.size():
+				# dev: plot a route for renders, "highbank,free_port"
+				g.galaxy.plan_clear()
+				for k in args[i + 1].split(","):
+					if g.db.system_by_key(k) >= 0:
+						g.galaxy.plan_add(g.db.system_by_key(k))
 			if args[i] == "--reveal":
 				for si in range(g.db.systems.size()):
 					g.galaxy.reveal(si, 2)
+	if not OVERLAYS.has(str(st.get("overlay", ""))):
+		st.overlay = "territory"
+	add_to_group("galaxy_map")
+	goal_gz = float(st.get("goal_gz", st.gz))
+	goal_pan = st.get("goal_pan")    # controls.gd: WASD and the right stick pan the map
 	sys_sel = clampi(int(st.sys), 0, g.db.systems.size() - 1)
 	planet_sel = int(st.planet)
 	zoom = float(st.level)
@@ -223,6 +238,8 @@ func bake_nebula():
 
 func _process(dt):
 	zoom = lerpf(zoom, zoom_target, minf(1.0, dt * 6.0))
+	_held_input(dt)
+	_glide(dt)
 	st.level = zoom_target
 	queue_redraw()
 	backdrop.queue_redraw()
@@ -297,9 +314,9 @@ func planet_screen(pi: int) -> Vector2:
 	var a = k * 2.1 + g.time * 0.03 / (1.0 + k * 0.4)
 	return size * 0.5 + Vector2(cos(a) * r * 1.35, sin(a) * r * 0.75)
 
-func system_at(pos: Vector2) -> int:
+func system_at(pos: Vector2, reach := 16.0) -> int:
 	var best := -1
-	var bd := 16.0
+	var bd := reach
 	for si in range(g.db.systems.size()):
 		var d := pos.distance_to(sys_screen(si))
 		if d < bd:
@@ -332,7 +349,38 @@ func close_system():
 	if on_select.is_valid():
 		on_select.call()
 
+# ---------------------------------------------------------------- controls
+## Galaxy task 2.3. Mouse: the wheel zooms about the cursor, left- or
+## right-drag pans, a click selects, a double-click glides to a system (and a
+## second one on the centred system opens it). Keys (rebindable, controls.gd
+## "Galaxy map"): WASD or arrows pan, = and - zoom, H where you are, F focus,
+## T destination, G add a stop, / search. Pad: the right stick pans, the
+## triggers zoom, the system in the centre ring is selected when the stick
+## lets go, X where you are, Y focus. Touch: drag with one finger, pinch with
+## two (trackpad pinch and two-finger pan too).
+const PAN_SPEED := 520.0      # px/s at full stick or key
+const ZOOM_SPEED := 2.2       # zoom factor per second held
+const DRAG_START := 6.0       # px before a press becomes a drag
+const FOCUS_GZ := 2.2         # zoom a focus glides to
+# glide target (Vector2, null when still): kept in gmap too, so a window
+# rebuild mid-glide carries on
+var goal_pan = null:
+	set(v):
+		goal_pan = v
+		st.goal_pan = v
+var goal_gz := 1.0:
+	set(v):
+		goal_gz = v
+		st.goal_gz = v
+var press_at = null           # where the left button went down
+var dragging := false
+var touches := {}             # finger -> position, for the pinch
+var pinch_d := 0.0
+var pad_moved := false
+var on_search: Callable       # win_galaxy.gd: focus the search box
+
 func zoom_about(at: Vector2, f: float):
+	goal_pan = null
 	var old := float(st.gz)
 	var nz := clampf(old * f, GZ_MIN, GZ_MAX)
 	# keep the galaxy point under the cursor fixed
@@ -340,9 +388,191 @@ func zoom_about(at: Vector2, f: float):
 	st.pan = at - c - (at - c - st.pan) * (nz / old)
 	st.gz = nz
 
+## The pan that puts a galaxy point at the centre of the map.
+func pan_for(p: Vector2, gz: float) -> Vector2:
+	refit()
+	return -(p - fit_c) * fit_k * gz
+
+## Glide the view to a system (smoothly, in _glide).
+func glide_to(si: int, gz := -1.0):
+	goal_gz = clampf(gz if gz > 0.0 else float(st.gz), GZ_MIN, GZ_MAX)
+	goal_pan = pan_for(g.db.systems[si].pos, goal_gz)
+
+func _glide(dt: float):
+	if goal_pan == null:
+		return
+	var k := minf(1.0, dt * 7.0)
+	st.gz = lerpf(float(st.gz), goal_gz, k)
+	st.pan = (st.pan as Vector2).lerp(goal_pan, k)
+	if (st.pan as Vector2).distance_to(goal_pan) < 0.5 and absf(float(st.gz) - goal_gz) < 0.002:
+		st.pan = goal_pan
+		st.gz = goal_gz
+		goal_pan = null
+
+## Whether a system sits at the centre of the view (and the view is still).
+func centred(si: int) -> bool:
+	return goal_pan == null and sys_screen(si).distance_to(size * 0.5) < 24.0
+
+## The current-location key: back to the galaxy level, your system selected
+## and centred.
+func focus_here():
+	var here: int = g.db.system_of(int(g.S.current))
+	if zoom_target > 0.5:
+		close_system()
+	select_system(here)
+	glide_to(here, maxf(float(st.gz), 1.6))
+
+## Focus: glide to the selected system; when it is already centred, open it.
+func focus_selected():
+	if zoom_target > 0.5:
+		return
+	if centred(sys_sel):
+		open_system(sys_sel)
+	else:
+		glide_to(sys_sel, maxf(float(st.gz), FOCUS_GZ))
+
+## Search: known systems whose name contains the text, best match first
+## (names that start with it, then the rest, alphabetical).
+func search(q: String) -> Array:
+	q = q.strip_edges().to_lower()
+	if q == "":
+		return []
+	var starts: Array = []
+	var rest: Array = []
+	for si in range(g.db.systems.size()):
+		if g.galaxy.known(si) < 1:
+			continue
+		var nm := str(g.db.systems[si].name).to_lower()
+		if nm.begins_with(q) or nm.begins_with("the " + q):
+			starts.append(si)
+		elif nm.contains(q):
+			rest.append(si)
+	var by_name := func(x, y): return str(g.db.systems[x].name) < str(g.db.systems[y].name)
+	starts.sort_custom(by_name)
+	rest.sort_custom(by_name)
+	return starts + rest
+
+## Jump the map to a system found by search or the "Go to" list.
+func go_to(si: int):
+	if zoom_target > 0.5:
+		close_system()
+	select_system(si)
+	glide_to(si, maxf(float(st.gz), FOCUS_GZ))
+
+## Plot: the selected system becomes the destination, or is added as the
+## next stop (galaxy.gd plan). Systems you know nothing of can't be plotted.
+func can_plot(si: int) -> bool:
+	return g.galaxy.known(si) >= 1 and si != g.db.system_of(int(g.S.current))
+
+func set_dest(si: int):
+	if not can_plot(si):
+		return
+	g.galaxy.plan_dest(si)
+	if on_select.is_valid():
+		on_select.call()
+
+func add_stop(si: int):
+	if not can_plot(si):
+		return
+	g.galaxy.plan_add(si)
+	if on_select.is_valid():
+		on_select.call()
+
+func typing() -> bool:
+	if not is_inside_tree():
+		return false
+	var fo := get_viewport().gui_get_focus_owner()
+	return fo is LineEdit or fo is TextEdit
+
+func _pad() -> bool:
+	return g.get("controls") != null and str(g.controls.device) == "pad"
+
+## Held input, every frame: pan with WASD (or the right stick on a pad),
+## zoom with the zoom keys or triggers.
+func _held_input(dt: float):
+	if not is_visible_in_tree() or zoom_target > 0.5 or (g.ui != null and g.ui.blocking()):
+		return
+	var pad := _pad()
+	if pad:
+		hover = system_at(size * 0.5, 40.0)
+	if typing():
+		return
+	var v := Vector2.ZERO
+	if pad:
+		v = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", 0.25)
+	elif InputMap.has_action("move_left"):
+		v = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if v != Vector2.ZERO:
+		goal_pan = null
+		st.pan = (st.pan as Vector2) - v * PAN_SPEED * dt
+		pad_moved = pad
+	elif pad_moved:
+		# the stick let go: pick the system in the centre ring
+		pad_moved = false
+		var si := system_at(size * 0.5, 40.0)
+		if si >= 0 and si != sys_sel:
+			select_system(si)
+	if InputMap.has_action("map_zoom_in"):
+		var z := Input.get_action_strength("map_zoom_in") - Input.get_action_strength("map_zoom_out")
+		if absf(z) > 0.05:
+			zoom_about(size * 0.5, pow(ZOOM_SPEED, z * dt))
+
+func _unhandled_input(e):
+	if not (e is InputEventKey or e is InputEventJoypadButton) or not is_visible_in_tree():
+		return
+	if g.get("controls") == null or (g.ui != null and g.ui.blocking()):
+		return
+	var c = g.controls
+	if c.hit(e, "map_here"):
+		focus_here()
+	elif c.hit(e, "map_focus"):
+		focus_selected()
+	elif c.hit(e, "map_search"):
+		if on_search.is_valid():
+			on_search.call()
+	elif c.hit(e, "map_dest"):
+		set_dest(sys_sel)
+	elif c.hit(e, "map_waypoint"):
+		add_stop(sys_sel)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
 func _gui_input(e):
-	if e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+	if e is InputEventMagnifyGesture:
+		if zoom_target < 0.5:
+			zoom_about(e.position, e.factor)
+		accept_event()
+		return
+	if e is InputEventPanGesture:
+		if zoom_target < 0.5:
+			goal_pan = null
+			st.pan = (st.pan as Vector2) - e.delta * 6.0
+		accept_event()
+		return
+	if e is InputEventScreenTouch:
+		# the first finger also arrives as a mouse: the pinch only needs both
+		if e.pressed:
+			touches[e.index] = e.position
+		else:
+			touches.erase(e.index)
+		pinch_d = 0.0
+		return
+	if e is InputEventScreenDrag:
+		touches[e.index] = e.position
+		if touches.size() >= 2 and zoom_target < 0.5:
+			var ks: Array = touches.keys()
+			var p1: Vector2 = touches[ks[0]]
+			var p2: Vector2 = touches[ks[1]]
+			var d := p1.distance_to(p2)
+			if pinch_d > 0.0 and d > 1.0:
+				zoom_about((p1 + p2) * 0.5, d / pinch_d)
+			pinch_d = d
+			dragging = true      # a pinch never ends in a select
+			accept_event()
+		return
+	if e is InputEventMouseButton:
+		if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			if zoom_target > 0.5:
 				pass
 			elif float(st.gz) >= GZ_MAX - 0.01:
@@ -351,33 +581,58 @@ func _gui_input(e):
 					open_system(si)
 			else:
 				zoom_about(e.position, 1.15)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if zoom_target > 0.5:
 				close_system()
 			else:
 				zoom_about(e.position, 1.0 / 1.15)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
-			if zoom_target < 0.5:
-				var si := system_at(e.position)
-				if si >= 0:
+			if e.pressed:
+				press_at = e.position
+				dragging = false
+				if zoom_target < 0.5:
 					if e.double_click:
-						open_system(si)
-					else:
-						select_system(si)
+						press_at = null
+						var si := system_at(e.position)
+						if si >= 0:
+							var was := centred(si)
+							if si != sys_sel:
+								select_system(si)
+							if was:
+								open_system(si)
+							else:
+								glide_to(si, maxf(float(st.gz), FOCUS_GZ))
+				else:
+					var s: Dictionary = g.db.systems[sys_sel]
+					for pi in range(int(s.first), int(s.first) + int(s.count)):
+						if e.position.distance_to(planet_screen(pi)) < 24.0:
+							planet_sel = pi
+							st.planet = pi
+							if on_select.is_valid():
+								on_select.call()
 			else:
-				var s: Dictionary = g.db.systems[sys_sel]
-				for pi in range(int(s.first), int(s.first) + int(s.count)):
-					if e.position.distance_to(planet_screen(pi)) < 24.0:
-						planet_sel = pi
-						st.planet = pi
-						if on_select.is_valid():
-							on_select.call()
+				# a click (not a drag) selects on release
+				if press_at != null and not dragging and zoom_target < 0.5:
+					var si := system_at(e.position)
+					if si >= 0:
+						select_system(si)
+				press_at = null
+				dragging = false
 		accept_event()
 	elif e is InputEventMouseMotion:
-		if e.button_mask & MOUSE_BUTTON_MASK_RIGHT and zoom_target < 0.5:
-			st.pan = st.pan + e.relative
-			accept_event()
-		hover = system_at(e.position) if zoom_target < 0.5 else -1
+		if zoom_target < 0.5:
+			var right: bool = (e.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0
+			var left: bool = (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and press_at != null
+			var delta: Vector2 = e.relative
+			if left and not dragging and e.position.distance_to(press_at) > DRAG_START:
+				dragging = true
+				delta = e.position - press_at
+			if right or (left and dragging):
+				goal_pan = null
+				st.pan = (st.pan as Vector2) + delta
+				accept_event()
+		if not _pad():
+			hover = system_at(e.position) if zoom_target < 0.5 else -1
 
 # ----------------------------------------------------------------- drawing
 
@@ -469,15 +724,40 @@ func draw_galaxy(a: float):
 		if r.is_empty() and g.galaxy.drive_jump(sys_sel):
 			# a direct jump drive jump (routes.gd, task 4.3)
 			dashed(sys_screen(here), sys_screen(sys_sel), Color(0.78, 0.6, 1.0, 0.9 * a), 2.0, 7.0)
+	draw_plan(a, here, t)
 	draw_mission_route(a, t)
 	draw_overlay_under(a, ov, t)
 	for si in range(g.db.systems.size()):
 		draw_star(si, a, ov, here, t)
 	draw_overlay_over(a, ov, t)
 	draw_mission_systems(a, t)
+	if _pad():
+		# the pad's centre ring: the system in it is selected when the stick lets go
+		var c := size * 0.5
+		draw_arc(c, 40.0, 0, TAU, 40, Color(0.55, 0.85, 1.0, 0.35 * a), 1.0, true)
+		for q in range(4):
+			var d := Vector2.from_angle(q * PI * 0.5)
+			draw_line(c + d * 34.0, c + d * 46.0, Color(0.55, 0.85, 1.0, 0.7 * a), 2.0)
 	# header and legend
 	draw_header(a, ov)
 	draw_legend(a, ov)
+
+## Your plotted route (task 2.3): a bright line through every stop, each stop
+## numbered and the destination marked.
+func draw_plan(a: float, here: int, t: float):
+	var path: Array = g.galaxy.plan_path(here)
+	for i in range(path.size() - 1):
+		var p1 := sys_screen(int(path[i]))
+		var p2 := sys_screen(int(path[i + 1]))
+		draw_line(p1, p2, Color(C_DEST, 0.22 * a), 7.0, true)
+		draw_line(p1, p2, Color(C_DEST, 0.95 * a), 2.0, true)
+	var stops: Array = g.galaxy.plan()
+	for k in range(stops.size()):
+		var p := sys_screen(int(stops[k]))
+		var last := k == stops.size() - 1
+		draw_arc(p, 13.0 + 1.5 * sin(t * 3.0 + k), 0, TAU, 32, Color(C_DEST, a), 2.0, true)
+		var tag := "DEST" if last else "STOP %d" % (k + 1)
+		txt(p + Vector2(16, -12), tag, Color(C_DEST, a), 7)
 
 # ------------------------------------------------------------ missions (v0.55)
 
@@ -578,7 +858,7 @@ func place_labels(here: int):
 			continue
 		order.append(si)
 		# overlays that mark the space above a star keep labels out of it
-		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger"] else 12.0
+		var up := 30.0 if overlay() in ["resources", "trade", "colonies", "danger", "discoveries"] else 12.0
 		if bool(g.db.systems[si].capital):
 			up = maxf(up, 30.0)  # crown or START tag
 		var hw := 26.0 if bool(g.db.systems[si].get("start", false)) else 12.0
@@ -591,9 +871,16 @@ func place_labels(here: int):
 			v += 1e4
 		return v
 	order.sort_custom(func(x, y): return prio.call(x) > prio.call(y))
+	# adaptive labels (task 2.3): zoomed out, only the most important names
+	var budget := label_budget(order.size())
+	var stops: Array = g.galaxy.plan()
 	var h := float(g.ui.fs(8))
 	var used: Array = [Rect2(0, 0, 380, HEAD_H - 4.0), Rect2(0, size.y - FOOT_H, size.x, FOOT_H)]
+	var shown := 0
 	for si in order:
+		var must: bool = si == here or si == sys_sel or si == hover or stops.has(si)
+		if shown >= budget and not must:
+			continue
 		var p := sys_screen(si)
 		var w := text_w(str(g.db.systems[si].name)) + 4.0
 		for off in [Vector2(0, 26), Vector2(0, -16), Vector2(14 + w * 0.5, 5), Vector2(-14 - w * 0.5, 5), Vector2(14 + w * 0.5, 19), Vector2(-14 - w * 0.5, 19), Vector2(0, 40)]:
@@ -613,8 +900,17 @@ func place_labels(here: int):
 			if ok:
 				used.append(r)
 				labels[si] = base
+				shown += 1
 				break
 	label_rects = used.slice(2) + stars
+
+## How many names fit the zoom: every known name from the default zoom in,
+## fewer as you zoom out, and never more than the map's area holds.
+func label_budget(n: int) -> int:
+	var gz := float(st.gz)
+	var k := clampf((gz - 0.55) / 0.45, 0.3, 1.0)
+	var room := int(size.x * size.y / 9000.0 * gz * gz)
+	return maxi(6, mini(int(ceil(n * k)), room))
 
 ## Route records to draw: the atlas routes (hidden passages too), or the
 ## seeded galaxy's plain lanes.
@@ -805,7 +1101,10 @@ func draw_regions(a: float):
 		if not clear:
 			continue
 		draw_set_transform(lp, rot, Vector2.ONE)
-		draw_string(fnt(), Vector2(-w * 0.5, fz * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, Color(0.78, 0.8, 0.95, 0.3 * a))
+		var rc := Color(0.78, 0.8, 0.95, 0.3 * a)
+		if overlay() == "geography":
+			rc = Color(Color(REGION_TINT.get(str(r.key), Color(0.6, 0.6, 0.9))).lightened(0.55), 0.85 * a)
+		draw_string(fnt(), Vector2(-w * 0.5, fz * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fz, rc)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## Big faction names inside their territory, in slanted caps with a glow in
@@ -901,7 +1200,12 @@ func draw_header(a: float, ov: String):
 	draw_colored_polygon(plate, Color(0.02, 0.04, 0.08, 0.82 * a))
 	draw_polyline(PackedVector2Array([Vector2(0, 26), Vector2(w, 26), Vector2(w + 18, 0)]), Color(0.35, 0.6, 0.8, 0.8 * a), 1.0, true)
 	txt(Vector2(12, 19), title, Color(0.9, 0.95, 1.0, a), 9)
-	txt(Vector2(12, 40), str(OVERLAY_NAMES[ov]).to_upper() + "    Wheel: zoom   Right-drag: pan   Double-click: open system", Color(0.6, 0.68, 0.78, 0.9 * a), 7)
+	txt(Vector2(12, 40), str(OVERLAY_NAMES[ov]).to_upper() + "    " + hint_text(), Color(0.6, 0.68, 0.78, 0.9 * a), 7)
+
+func hint_text() -> String:
+	if _pad():
+		return g.controls.fill("Right stick: pan   Triggers: zoom   {map_here}: where you are   {map_focus}: focus")
+	return "Wheel: zoom   Drag: pan   Double-click: focus   " + (g.controls.fill("{map_here}: where you are   {map_search}: search") if g.get("controls") != null else "")
 
 ## Small archetype marks beside a star.
 func draw_glyph(p: Vector2, arch: String, a: float):
@@ -932,13 +1236,62 @@ func draw_glyph(p: Vector2, arch: String, a: float):
 func gal() -> Dictionary:
 	return g.galaxy.state()
 
+## Fog for overlays (task 2.4): what an overlay may show for a system. Never
+## anything for a system you know nothing of; resources and finds need a
+## survey or a visit.
+func ov_shows(ov: String, si: int) -> bool:
+	var kn: int = g.galaxy.known(si)
+	match ov:
+		"resources":
+			return kn >= 2
+		"discoveries":
+			return kn >= 2 or visited(si)
+	return kn >= 1
+
+func visited(si: int) -> bool:
+	return gal().get("visited", {}).has(str(si)) or si == g.db.system_of(int(g.S.current))
+
+## Finds you made in a system's belts (discoveries.gd).
+func finds(si: int) -> int:
+	if g.get("discoveries") == null:
+		return 0
+	var n := 0
+	for pi in g.galaxy.planets_of(si):
+		if pi < g.S.worlds.size():
+			n += g.discoveries.found(pi).size()
+	return n
+
+## Geography: the atlas regions as soft tinted fields.
+func draw_geography(a: float):
+	if not (g.db.is_atlas() and g.db.data.has("ATLAS")):
+		return
+	var aspect := float(g.db.data.ATLAS.get("aspect", 1.6))
+	for r in g.db.data.ATLAS.regions:
+		var col: Color = REGION_TINT.get(str(r.key), Color(0.4, 0.4, 0.7))
+		for b in r.get("blobs", []):
+			var c := to_screen(Vector2((float(b[0]) - 50.0) / 50.0, (float(b[1]) - 50.0) / 50.0 / aspect))
+			var rad := float(b[2]) / 50.0 * gscale()
+			glow(c, rad * 1.5, Color(col.lightened(0.3), 0.45 * a))
+
 func draw_overlay_under(a: float, ov: String, t: float):
 	match ov:
+		"geography":
+			draw_geography(a)
+		"discoveries":
+			for si in range(g.db.systems.size()):
+				if not ov_shows(ov, si):
+					continue
+				var p := sys_screen(si)
+				if visited(si):
+					draw_circle(p, 15.0, Color(0.35, 0.85, 1.0, 0.14 * a))
+					draw_arc(p, 15.0, 0, TAU, 36, Color(0.35, 0.85, 1.0, 0.8 * a), 1.5, true)
+				else:
+					draw_arc(p, 15.0, 0, TAU, 36, Color(0.7, 0.75, 0.85, 0.45 * a), 1.0, true)
 		"danger":
 			# v0.60: the tiers missions are posted at in each system (no jump
 			# permits, so this is how you tell safe space from deadly)
 			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 1:
+				if not ov_shows(ov, si):
 					continue
 				var b: Vector2i = g.universe.mission_band(si)
 				var col: Color = Tiers.col_of(b.y)
@@ -948,7 +1301,7 @@ func draw_overlay_under(a: float, ov: String, t: float):
 				draw_arc(p, r, 0, TAU, 40, Color(col, 0.7 * a), 1.5)
 		"colonies":
 			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 1:
+				if not ov_shows(ov, si):
 					continue
 				var sh: float = g.galaxy.player_sector_share(si)
 				if sh <= 0.0:
@@ -958,16 +1311,23 @@ func draw_overlay_under(a: float, ov: String, t: float):
 
 func draw_overlay_over(a: float, ov: String, t: float):
 	match ov:
+		"discoveries":
+			for si in range(g.db.systems.size()):
+				if not ov_shows(ov, si):
+					continue
+				var n := finds(si)
+				if n > 0:
+					txt(sys_screen(si) + Vector2(0, -18), "%d FOUND" % n, Color(C_GOLD, a), 7, HORIZONTAL_ALIGNMENT_CENTER, 80)
 		"danger":
 			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 1:
+				if not ov_shows(ov, si):
 					continue
 				var b: Vector2i = g.universe.mission_band(si)
 				var lbl := Tiers.name_of(b.x).to_upper() if b.x == b.y else "%s-%s" % [Tiers.name_of(b.x).to_upper(), Tiers.name_of(b.y).to_upper()]
 				txt(sys_screen(si) + Vector2(0, -18), lbl, Color(Tiers.col_of(b.y), a), 8, HORIZONTAL_ALIGNMENT_CENTER, 160)
 		"trade":
 			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 1:
+				if not ov_shows(ov, si):
 					continue
 				var arch := str(g.db.systems[si].archetype)
 				if arch in ["junction", "commercial"]:
@@ -978,7 +1338,7 @@ func draw_overlay_over(a: float, ov: String, t: float):
 						txt(p + Vector2(0, -16), "+%d%%" % int(b * 100), Color("#ffe08a", a), 8, HORIZONTAL_ALIGNMENT_CENTER, 60)
 		"resources":
 			for si in range(g.db.systems.size()):
-				if g.galaxy.known(si) < 2:
+				if not ov_shows(ov, si):
 					continue
 				var res := {}
 				for pi in g.galaxy.planets_of(si):
@@ -994,7 +1354,7 @@ func draw_overlay_over(a: float, ov: String, t: float):
 			var col = g.get("colonies")
 			if col != null and col.has_method("stage"):
 				for si in range(g.db.systems.size()):
-					if g.galaxy.known(si) < 1:
+					if not ov_shows(ov, si):
 						continue
 					var j := 0
 					for pi in g.galaxy.planets_of(si):
@@ -1010,6 +1370,15 @@ func draw_overlay_over(a: float, ov: String, t: float):
 
 func legend_items(ov: String) -> Array:
 	match ov:
+		"geography":
+			var outg: Array = []
+			if g.db.data.has("ATLAS"):
+				for r in g.db.data.ATLAS.regions:
+					if REGION_TINT.has(str(r.key)):
+						outg.append([Color(REGION_TINT[str(r.key)]).lightened(0.35), str(r.name).trim_prefix("The ")])
+			return outg
+		"discoveries":
+			return [[Color(0.35, 0.85, 1.0), "Visited"], [Color(0.7, 0.75, 0.85), "Surveyed, not visited"], [C_GOLD, "Finds you made"], [C_PASSAGE, "Hidden passages you know"]]
 		"danger":
 			var outd: Array = []
 			for i in range(Tiers.COUNT):
@@ -1022,6 +1391,7 @@ func legend_items(ov: String) -> Array:
 				out.append([g.factions.color(d.key), str(d.short)])
 			out.append([C_FREE, "Unclaimed"])
 			out.append([Color(0.8, 0.85, 0.9), "Double ring = protected, crown = capital"])
+			out.append([C_DEST, "Your route"])
 			return out
 		"trade":
 			return [[Color("#ffc457"), "Junctions and free ports (+sale price)"], [Color(1.0, 0.78, 0.35), "Lane width = traffic through it"]]
@@ -1044,6 +1414,8 @@ func draw_legend(a: float, ov: String):
 	var x := 10.0
 	var y := size.y - FOOT_H + h - 2.0
 	for it in legend_items(ov):
+		if x + 16.0 + text_w(str(it[1])) > size.x - 6.0:
+			break      # a long key stops at the edge rather than running off
 		draw_rect(Rect2(Vector2(x, y - 10), Vector2(9, 9)), Color(it[0], a))
 		txt(Vector2(x + 14, y), str(it[1]), Color(0.82, 0.86, 0.92, a))
 		x += 16.0 + text_w(str(it[1])) + 14.0

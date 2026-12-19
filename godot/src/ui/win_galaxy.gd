@@ -23,6 +23,37 @@ func build_galaxy():
 			b.add_theme_stylebox_override("normal", ui.theme_res.get_stylebox("pressed", "Button"))
 			b.add_theme_color_override("font_color", ui.C_GOLD)
 		bar.add_child(b)
+	# search and "Go to" (task 2.3): typing glides to the best match, Enter
+	# keeps it; the list serves pads and touch
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(gap)
+	var find := LineEdit.new()
+	find.placeholder_text = g.controls.fill("Search systems  {map_search}") if g.get("controls") != null else "Search systems"
+	find.custom_minimum_size.x = 170
+	find.add_theme_font_size_override("font_size", ui.fs(8))
+	find.text_changed.connect(func(q):
+		var hits: Array = ui.galaxy_ctrl.search(q)
+		if not hits.is_empty():
+			ui.galaxy_ctrl.go_to(int(hits[0])))
+	find.text_submitted.connect(func(q):
+		var hits: Array = ui.galaxy_ctrl.search(q)
+		if not hits.is_empty():
+			ui.galaxy_ctrl.go_to(int(hits[0]))
+		find.release_focus())
+	bar.add_child(find)
+	ui.galaxy_ctrl.on_search = func(): find.grab_focus()
+	var known: Array = []
+	for si in range(g.db.systems.size()):
+		if g.galaxy.known(si) >= 1:
+			known.append(si)
+	known.sort_custom(func(x, y): return str(g.db.systems[x].name) < str(g.db.systems[y].name))
+	var names: Array = ["Go to…"]
+	for si in known:
+		names.append(str(g.db.systems[si].name))
+	bar.add_child(ui.option(names, 0, func(i):
+		if i > 0:
+			ui.galaxy_ctrl.go_to(int(known[i - 1]))))
 	var h := HBoxContainer.new()
 	ui.body.add_child(h)
 	# size from the window itself: the scroll area may not be laid out yet
@@ -71,19 +102,11 @@ func fill_galaxy_side(side: VBoxContainer):
 	if kn < 1:
 		side.add_child(ui.lbl("UNCHARTED SYSTEM", 16, ui.C_DIM))
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))
+		_fact_rows(side, si)
 		return
 	side.add_child(ui.lbl(str(s.name).to_upper(), 16, Color(s.star)))
-	side.add_child(ui.lbl(place_line(si), 8, ui.C_CYAN))
 	side.add_child(ui.wrap_lbl(str(s.desc), 8, ui.C_DIM, 280))
-	var o: String = g.galaxy.owner(si)
-	var otxt := "Owner: "
-	if o == "player":
-		otxt += "you"
-	elif o == "":
-		otxt += "unclaimed" if str(s.archetype) != "commercial" else "neutral free port"
-	else:
-		otxt += str(g.factions.def(o).name) + " (" + g.factions.tier(o) + ")"
-	side.add_child(ui.lbl(otxt, 8, ui.galaxy_ctrl.owner_color(o)))
+	_fact_rows(side, si)
 	if bool(s.protected) and not g.db.is_home(si):
 		side.add_child(ui.lbl("Protected home region: it cannot fall", 8, ui.C_DIM))
 	if bool(s.capital) and not g.db.is_home(si):
@@ -95,27 +118,14 @@ func fill_galaxy_side(side: VBoxContainer):
 	vals.reverse()
 	var rank := vals.find(g.galaxy.value(si)) + 1
 	side.add_child(ui.lbl("Strategic value %d  (#%d of %d)" % [int(g.galaxy.value(si)), rank, vals.size()], 8, ui.C_TEXT))
-	var hp: int = g.galaxy.hops(here, si)
-	side.add_child(ui.lbl("You are here" if si == here else ("%d jumps from here" % hp if hp >= 0 else "No known route"), 8, ui.C_ACC if si == here else ui.C_TEXT))
 	if si != here:
-		# route records (galaxy task 4.1): classes, tolls and closed routes
 		var path: Array = g.galaxy.route(here, si, false)
-		if path.size() >= 2:
-			var pc: Dictionary = g.routes.path_cost(path)
-			var kinds: Array = []
-			for r in pc.legs:
-				if not r.is_empty() and not kinds.has(g.routes.class_name_of(r)):
-					kinds.append(g.routes.class_name_of(r))
-			var rt := "Via " + ", ".join(kinds).to_lower()
-			if float(pc.toll) > 0.0:
-				rt += "  •  toll %s CR" % g.fmt(float(pc.toll))
-			side.add_child(ui.lbl(rt, 8, ui.C_DIM))
-		else:
+		if path.size() < 2:
 			var direct: Dictionary = g.routes.between(here, si)
 			if not direct.is_empty() and g.routes.known(direct) and g.routes.status(direct) != "open":
 				side.add_child(ui.lbl(g.routes.status_text(direct), 8, ui.C_BAD))
 	var band: Vector2i = g.universe.mission_band(si)
-	side.add_child(ui.lbl("Missions: %s  •  %s" % [g.universe.band_text(si), g.universe.security_name(si)], 8, preload("res://src/careers/tiers.gd").col_of(band.y)))
+	side.add_child(ui.lbl("Missions: %s" % g.universe.band_text(si), 8, preload("res://src/careers/tiers.gd").col_of(band.y)))
 	var gs: Dictionary = g.galaxy.state()
 	var gar := float(gs.strength.get(str(si), 0.0))
 	var th: float = g.gsim.threat(si)
@@ -137,6 +147,7 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Resources: " + ", ".join(names), 8, ui.C_DIM, 280))
 	else:
 		side.add_child(ui.lbl("%d planets, not surveyed" % int(s.count), 8, ui.C_DIM))
+	_route_side(side, si, here)
 	_mission_side(side, si)
 	# ---- orders
 	side.add_child(ui.spacer(4))
@@ -221,6 +232,177 @@ func fill_galaxy_side(side: VBoxContainer):
 
 # ------------------------------------------------------ settings and menu
 
+
+# ------------------------------------------------- system facts (task 2.5)
+
+const UNKNOWN := "Unknown"
+const ECONOMY := {"home": "Settled worlds, mixed trade", "industrial": "Industry and refining", "junction": "Trade junction",
+	"chokepoint": "Transit and tolls", "relic": "Relic research", "stronghold": "Military",
+	"frontier": "Frontier mining", "commercial": "Free-port trade", "abandoned": "None: abandoned"}
+const SERVICES := {"core": "Hangar, showroom, outfitter", "frontier": "General store, refinery", "outer": "Fence, black market"}
+
+## What the player knows of a system, one [label, text] row per field, in
+## the order the panel shows them. A field the player has not learned reads
+## "Unknown": surveying (known 2) or visiting fills it in. Nothing here is
+## invented: imports and exports wait for the trade data of phase 8.
+func system_facts(si: int) -> Array:
+	var s: Dictionary = g.db.systems[si]
+	var kn: int = g.galaxy.known(si)
+	var here: int = g.db.system_of(int(g.S.current))
+	var out: Array = []
+	out.append(["Territory", place_line(si) if kn >= 1 else UNKNOWN])
+	out.append(["Held by", owner_text(si) if kn >= 1 else UNKNOWN])
+	out.append(["Security", g.universe.security_name(si) if kn >= 1 else UNKNOWN])
+	out.append(["Economy", str(ECONOMY.get(str(s.archetype), g.galaxy.archetype_label(si))) if kn >= 2 else UNKNOWN])
+	out.append(["Services", services_text(si) if kn >= 2 else UNKNOWN])
+	out.append(["Imports, exports", "No trade reports yet" if kn >= 1 else UNKNOWN])
+	out.append(["Hazards", hazards_text(si) if kn >= 1 else UNKNOWN])
+	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
+	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
+	out.append(["Jumps", jumps_text(si, here)])
+	out.append(["Fuel", fuel_text(si, here)])
+	out.append(["Last update", update_text(si, here)])
+	return out
+
+func _fact_rows(side: VBoxContainer, si: int):
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 1)
+	for f in system_facts(si):
+		grid.add_child(ui.lbl(str(f[0]), 8, ui.C_DIM))
+		var unk: bool = str(f[1]) == UNKNOWN
+		grid.add_child(ui.wrap_lbl(str(f[1]), 8, ui.C_DIM if unk else ui.C_TEXT, 190))
+	side.add_child(grid)
+
+func owner_text(si: int) -> String:
+	var o: String = g.galaxy.owner(si)
+	if o == "player":
+		return "You"
+	if o == "":
+		return "Neutral free port" if str(g.db.systems[si].archetype) == "commercial" else "Unclaimed"
+	return "%s (%s)" % [str(g.factions.def(o).name), g.factions.tier(o)]
+
+func services_text(si: int) -> String:
+	if str(g.db.systems[si].archetype) == "abandoned":
+		return "None: derelict stations"
+	var out: Array = [str(SERVICES.get(g.universe.station_kind(si), ""))]
+	if g.galaxy.exchanges().has(si):
+		out.append("exchange")
+	if g.universe.outlaw_si() == si:
+		out.append("Gallows Rock")
+	return ", ".join(out)
+
+## Hazards the player can know of: lawless space, the Maelstrom, and the
+## catches of routes they know (unstable lanes, ambushes, hull wear).
+func hazards_text(si: int) -> String:
+	var out: Array = []
+	if g.universe.security(si) == "outer":
+		out.append("Lawless: pirates")
+	if g.routes.maelstrom(si):
+		out.append("Maelstrom gravity storms")
+	for r in g.routes.touching(si):
+		if not g.routes.known(r):
+			continue
+		var to := str(g.db.systems[g.routes.other_end(r, si)].name)
+		if r.has("ambush"):
+			out.append("Ambushes on the passage to " + to)
+		if r.has("wear"):
+			out.append("Hull wear on the passage to " + to)
+		if bool(r.get("unstable", false)):
+			out.append("Unstable route to " + to)
+	return "None reported" if out.is_empty() else ", ".join(out)
+
+func jumps_text(si: int, here: int) -> String:
+	if si == here:
+		return "You are here"
+	var path: Array = g.galaxy.route(here, si, false)
+	if path.size() >= 2:
+		var pc: Dictionary = g.routes.path_cost(path)
+		var kinds: Array = []
+		for r in pc.legs:
+			if not r.is_empty() and not kinds.has(g.routes.class_name_of(r)):
+				kinds.append(g.routes.class_name_of(r))
+		var t := "%d via %s" % [path.size() - 1, ", ".join(kinds).to_lower()]
+		if float(pc.toll) > 0.0:
+			t += ", toll %s CR" % g.fmt(float(pc.toll))
+		return t
+	if g.galaxy.drive_jump(si):
+		return "No route: one jump drive jump"
+	return "No known route"
+
+func fuel_text(si: int, here: int) -> String:
+	if si == here:
+		return "None"
+	if g.galaxy.route(here, si, false).size() < 2 and not g.galaxy.drive_jump(si):
+		return UNKNOWN
+	var need := int(ceil(g.universe.drive_cost(g.galaxy.entry_planet(si))))
+	return "%d drive fuel (you have %d)" % [need, int(g.universe.drive())]
+
+## How fresh the panel is: live where you are, otherwise how long ago you saw
+## it yourself, or that you only know it from the charts.
+func update_text(si: int, here: int) -> String:
+	if si == here:
+		return "Live: you are here"
+	var age: float = g.galaxy.seen_age(si)
+	if age >= 0.0:
+		return "Seen %s ago" % age_text(age)
+	if g.galaxy.state().get("visited", {}).has(str(si)):
+		return "Visited before"
+	match g.galaxy.known(si):
+		2:
+			return "From the survey charts, never visited"
+		1:
+			return "Seen from a neighbour, never visited"
+	return UNKNOWN
+
+static func age_text(secs: float) -> String:
+	if secs < 90.0:
+		return "a minute"
+	if secs < 5400.0:
+		return "%d minutes" % int(round(secs / 60.0))
+	if secs < 129600.0:
+		return "%d hours" % int(round(secs / 3600.0))
+	return "%d days" % int(round(secs / 86400.0))
+
+## Your plotted route (task 2.3): set the selected system as destination, add
+## it as a stop, take it off, clear, or jump towards the next stop.
+func _route_side(side: VBoxContainer, si: int, here: int):
+	var gm = ui.galaxy_ctrl
+	var plan: Array = g.galaxy.plan()
+	side.add_child(ui.spacer(4))
+	side.add_child(ui.lbl("ROUTE", 8, ui.C_DIM))
+	if not plan.is_empty():
+		var names: Array = []
+		for stop in plan:
+			names.append(str(g.db.systems[int(stop)].name))
+		var legs: int = g.galaxy.plan_path(here).size() - 1
+		side.add_child(ui.wrap_lbl("%s  (%d jumps)" % [" → ".join(names), maxi(0, legs)], 8, gm.C_DEST, 280))
+	if gm.can_plot(si):
+		var row := HBoxContainer.new()
+		if plan.has(si):
+			row.add_child(ui.btn("Take off route", func():
+				g.galaxy.plan_remove(si)
+				fill_galaxy_side(side), false, "Remove this stop", 8))
+		else:
+			row.add_child(ui.btn("Set destination", func(): gm.set_dest(si), false, g.controls.fill("Plot a route here  {map_dest}"), 8))
+			if not plan.is_empty():
+				row.add_child(ui.btn("Add stop", func(): gm.add_stop(si), false, g.controls.fill("Add it to the end of your route  {map_waypoint}"), 8))
+		side.add_child(row)
+	elif si != here:
+		side.add_child(ui.wrap_lbl("Chart it first to plot a route.", 8, ui.C_DIM, 280))
+	if not plan.is_empty():
+		var row2 := HBoxContainer.new()
+		var nxt: int = g.galaxy.plan_next()
+		if nxt >= 0 and nxt != here:
+			var jl: String = g.galaxy.jump_lock(nxt)
+			row2.add_child(ui.btn("Jump to next stop", func():
+				ui.close()
+				g.galaxy.jump(nxt), jl != "", jl, 8))
+		row2.add_child(ui.btn("Clear route", func():
+			g.galaxy.plan_clear()
+			fill_galaxy_side(side), false, "", 8))
+		side.add_child(row2)
 
 ## v0.55: the jobs in the selected system, and a jump to the tracked one's
 ## system and planet (mission_marks.gd).

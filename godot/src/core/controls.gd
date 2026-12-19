@@ -44,13 +44,14 @@ const NAV_FIRST := 0.32         # s: left stick menu navigation, first repeat
 const NAV_REPEAT := 0.11        # s: then every
 const AIM_REACH := 260.0        # flight: aim stick points this far ahead
 
-const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows", "Photo mode"]
+const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows", "Galaxy map", "Photo mode"]
 
 ## Which contexts can be live at the same time (for clash warnings).
 const OVERLAP := {
-	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "photo"],
+	"global": ["global", "flight", "windows", "foot", "combat", "hangar", "shop", "decor", "photo", "map"],
 	"flight": ["flight", "windows", "global"],
-	"windows": ["windows", "flight", "global"],
+	"windows": ["windows", "flight", "global", "map"],
+	"map": ["map", "windows", "global"],   # the galaxy map window (a pad drives the menu, not the ship)
 	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
 	"combat": ["combat", "foot", "global"],
 	"hangar": ["hangar", "foot", "global"],
@@ -142,6 +143,16 @@ const DEFS := [
 	["win_map", "Map", "Menus and windows", "foot", [KEY_M], [JOY_BUTTON_Y], {"pad": "wristlink"}],
 	["win_inventory", "Inventory", "Menus and windows", "global", [KEY_I], [], {"pad": "wristlink"}],
 	["win_contracts", "Contracts", "Menus and windows", "global", [KEY_J], [], {"pad": "wristlink"}],
+
+	# galaxy task 2.3 (src/galaxy/galaxy_map.gd): the map also pans with
+	# WASD / the right stick, drags with the mouse or a finger, and pinches
+	["map_here", "Map: show where you are", "Galaxy map", "map", [KEY_H, KEY_HOME], [JOY_BUTTON_X], {}],
+	["map_focus", "Map: focus the selected system", "Galaxy map", "map", [KEY_F], [JOY_BUTTON_Y], {}],
+	["map_zoom_in", "Map: zoom in", "Galaxy map", "map", [KEY_EQUAL, KEY_KP_ADD, KEY_PAGEUP], ["a5+"], {}],
+	["map_zoom_out", "Map: zoom out", "Galaxy map", "map", [KEY_MINUS, KEY_KP_SUBTRACT, KEY_PAGEDOWN], ["a4+"], {}],
+	["map_search", "Map: search systems", "Galaxy map", "map", [KEY_SLASH], [], {"pad": "interact"}],
+	["map_dest", "Map: set the selected system as destination", "Galaxy map", "map", [KEY_T], [], {"pad": "interact"}],
+	["map_waypoint", "Map: add the selected system as a stop", "Galaxy map", "map", [KEY_G], [], {"pad": "interact"}],
 ]
 
 ## Xbox-style names for pad buttons (SDL / Godot standard mapping).
@@ -510,7 +521,7 @@ func hit(e: InputEvent, action: String) -> bool:
 
 ## Whether pad presses for a context can act now.
 func ctx_live(ctx: String) -> bool:
-	if ctx == "global" or ctx == "photo" or g.scenes == null:
+	if ctx == "global" or ctx == "photo" or ctx == "map" or g.scenes == null:
 		return true
 	return (ctx == "flight" or ctx == "windows") != on_foot()
 
@@ -544,6 +555,8 @@ func move_vector() -> Vector2:
 		return Vector2.ZERO
 	if g.ui != null and g.ui.win != null and g.ui.win.visible and on_foot():
 		return Vector2.ZERO      # you stand still while the Wristlink is up
+	if g.ui != null and g.ui.win != null and g.ui.win.visible and _stick_owned("galaxy_map"):
+		return Vector2.ZERO      # WASD pans the open galaxy map instead (galaxy_map.gd)
 	return _shape(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 
 ## The right stick (or keys bound to aim), zero when centred.
@@ -747,10 +760,18 @@ func _stick_nav(dt: float, s: Control):
 			nav_t = NAV_REPEAT
 			_nav(d)
 	var r := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", 0.3)
+	if _stick_owned("galaxy_map"):
+		r = Vector2.ZERO          # the galaxy map pans with it instead
 	if absf(r.y) > 0.3:
 		var sc := _scroller(s)
 		if sc != null:
 			sc.scroll_vertical += int(r.y * 900.0 * dt)
+
+func _stick_owned(group: String) -> bool:
+	for n in get_tree().get_nodes_in_group(group):
+		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
+			return true
+	return false
 
 func _nav(d: Vector2i):
 	var a := "ui_down"
