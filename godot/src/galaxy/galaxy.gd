@@ -460,6 +460,36 @@ func culture_key(si: int) -> String:
 		return fh
 	return "frontier"
 
+# -------------------------------------------------------------- identity
+## Task 5.1: each atlas system's character as data (tools/content_identity.py):
+## government, authority, economy, exports, imports, population, landmark,
+## flavour, traffic mix, music and ambience. Merchant stock (exports and
+## imports), station traffic and the map panel read it. {} for a system
+## without one (seeded dev galaxies), and callers fall back to their seeded
+## defaults.
+func identity(si: int) -> Dictionary:
+	if si < 0 or si >= count():
+		return {}
+	return sys(si).get("identity", {})
+
+## The economy line for a system's identity ("" when it has none).
+func economy_label(si: int) -> String:
+	var k := str(identity(si).get("economy", ""))
+	return str(g.db.data.get("ATLAS", {}).get("economies", {}).get(k, ""))
+
+## "4.2 billion", "310 million", "8,000": a population in words.
+static func population_text(n: int) -> String:
+	if n >= 1_000_000_000:
+		return "%s billion" % _short(n / 1.0e9)
+	if n >= 1_000_000:
+		return "%s million" % _short(n / 1.0e6)
+	if n >= 1000:
+		return "%d,%03d" % [n / 1000, n % 1000]
+	return str(n)
+
+static func _short(v: float) -> String:
+	return str(int(v)) if v >= 10.0 or is_equal_approx(v, roundf(v)) else "%.1f" % v
+
 func is_capital(si: int) -> bool:
 	if si < 0 or si >= count():
 		return false
