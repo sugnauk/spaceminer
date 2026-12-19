@@ -219,7 +219,8 @@ def validate_atlas(systems_table):
     assert len({s["seed"] for s in sy}) == len(sy), "duplicate system seed"
     validate_identity(keys)
     vox = os.path.join(os.path.dirname(__file__), "..", "godot", "assets", "voxel")
-    validate_showcase(sy, {f.split(".")[0] for f in os.listdir(vox)})
+    taken = {p["name"].lower() for st in systems_table for p in st.get("planets", [])}
+    validate_showcase(sy, {f.split(".")[0] for f in os.listdir(vox)}, taken)
     for i, s in enumerate(sy[:len(systems_table)]):
         assert s["sys"] == i and systems_table[i]["key"] == s["key"], ("home systems keep their indices", s["key"])
     for s in sy[len(systems_table):]:

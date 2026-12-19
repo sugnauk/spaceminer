@@ -46,7 +46,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [~] 4.6 Travel time pass (PR pending; end-to-end target waits on Angus)
 - [x] 5.1 Identity data model
 - [x] 5.2 Concord batch
-- [ ] 5.3 Rustbanner batch
+- [x] 5.3 Rustbanner batch
 - [ ] 5.4 Vharr batch
 - [ ] 5.5 Independent and contested batch
 - [ ] 5.6 Uncharted batch
@@ -168,6 +168,13 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   and forge recorded by `tools/audio.py --system-beds`; hive, void and storm
   wait for their batches). 5.3-5.6 add SHOWCASE entries and their beds.
   Screenshots: `godot/tools/landmark_shot.gd`.
+- 5.3 notes: Rustbanner SHOWCASE entries for Clan Hold, Anvil, Cinder,
+  Ironwake and Foundry (worlds, cities Bannerhold, Smeltgate, Ashport,
+  Grindhollow, Keelyard; makers WarTech, Atlas, Optimus, Umbra, Optimus) and
+  the storm bed (`amb_sys_storm`, Ironwake). Landmarks reuse existing
+  `vx_lm_*` models (bastion, forge, solarfarm, rockhold, logihub); dedicated
+  Banner Wall, Burning Fields and Slipways models are art work for later.
+  Codex `sys_` entries for all five. No new Clan maker: the six MAKERS stay.
 - 4.6 notes: `tests/travel_probe.gd` (`--travel`, `--tp-only moon,planet`,
   `--tp-verbose`) flies the balance doc's journeys through the sim and prints
   them against their targets; `measure()` feeds `test_travel_times`. A trip

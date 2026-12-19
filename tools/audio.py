@@ -497,7 +497,8 @@ def amb_space():
 
 # System beds (galaxy task 5.2): a system's ambience key (content_identity.py)
 # picks a bed that plays under the deep-space wash while you fly there.
-# 5.2 records the Concord's three: busy lanes, quiet ice, forge worlds.
+# 5.2 records the Concord's three: busy lanes, quiet ice, forge worlds;
+# 5.3 adds the Rustbanner's rock storm.
 
 def amb_sys_busy():
     """Busy lanes: far engine passes, a low traffic hum and faint radio
@@ -562,8 +563,30 @@ def amb_sys_forge():
         put(x, saw(fr, 3.0)[:m] * g0 * 0.08, int(SR * tt))
     return norm(loopify(highpass(lp_fast(x, 1800), 28), int(SR * L), int(SR * X)), 0.5)
 
+def amb_sys_storm():
+    """Rock storms (galaxy 5.3, the Grinding Belts): a gritty low grind that
+    swells and falls, far rock-on-rock thuds and the odd long hull scrape."""
+    L, X = 32.0, 2.0
+    n = int(SR * (L + X))
+    sw = slow(n, [1, 2, 3])
+    grind = lp_var(nz25(n), 70 + 260 * sw) * (0.45 + 0.55 * sw)
+    grit = band(nz25(n), 300, 1400) * slow(n, [2, 3, 5]) * 0.08
+    x = highpass(grind, 30) * 2.2 + grit
+    for tt in [1.2, 4.7, 5.1, 9.8, 14.3, 16.0, 19.9, 23.5, 26.2, 29.7]:
+        m = int(SR * 1.2)
+        k = np.exp(-np.arange(m) / (SR * R25.uniform(0.12, 0.3)))
+        thud = lp_fast(nz25(m), R25.uniform(90, 200), 2) * k
+        put(x, verb(thud, tail=1.0) * R25.uniform(1.0, 1.8), int(SR * tt))
+    for tt in [7.0, 21.5]:
+        m = int(SR * 2.6)
+        w = np.sin(np.linspace(0, np.pi, m)) ** 2
+        scrape = band(nz25(m), 700, 2600) * w * (0.6 + 0.4 * np.sin(np.linspace(0, 40, m)))
+        put(x, scrape * 0.12, int(SR * tt))
+    return norm(loopify(highpass(lp_fast(x, 2200), 25), int(SR * L), int(SR * X)), 0.5)
+
 def system_beds():
-    for name, fn in [("amb_sys_busy", amb_sys_busy), ("amb_sys_quiet", amb_sys_quiet), ("amb_sys_forge", amb_sys_forge)]:
+    for name, fn in [("amb_sys_busy", amb_sys_busy), ("amb_sys_quiet", amb_sys_quiet), ("amb_sys_forge", amb_sys_forge),
+            ("amb_sys_storm", amb_sys_storm)]:
         write_ogg(name, fn(), sub="ambience", q=1)
         print("ambience", name)
 
