@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -460,6 +460,118 @@ func test_gates():
 	ok(int(g.S.current) == g.db.capital_planet(int(path[1])) and not g2.is_empty() and g.waypoint != null and Vector2(g.waypoint).distance_to(g2.p) < 1.0, "after the first gate a waypoint leads to the next one")
 
 # ------------------------------------------------- smuggling career (task 6.5)
+
+func test_orgs():
+	var og = g.orgs
+	var rp = g.reputation
+	var law = g.law
+	var cb = g.contraband
+	var uv = g.universe
+	g.authority.refresh()
+	var k := func(key: String) -> int: return g.db.system_by_key(key)
+	var prime: int = k.call("concord_prime")
+	var fp: int = k.call("free_port")
+	var gal: int = k.call("outlaw_port")
+	var nar: int = k.call("narrows")
+	var hav: int = k.call("haven")
+	var set_rank := func(key: String, r: int):
+		og.st().rep[key] = -450.0 if r == 0 else float(og.STEPS[r - 1]) + 1.0
+	# organisations are data, below faction level
+	ok(og.keys().size() >= 8, "organisations are data (%d)" % og.keys().size())
+	var kinds := {}
+	for key in og.keys():
+		kinds[og.kind_of(key)] = true
+	ok(kinds.has("authority") and kinds.has("guild") and kinds.has("syndicate") and kinds.has("settlement"), "authorities, guilds, syndicates and settlements")
+	ok(og.dock_org(gal) == "lantern" and og.org_of_contact("crowe") == "lantern" and og.org_of_contact("harrow") == "cinder_hand", "the Lantern Syndicate runs Gallows Rock and Vesna Crowe works for it")
+	ok(og.present(prime).has("customs") and og.rank("customs") == 2, "Concord Customs works Concord Prime; everyone starts Neutral")
+	# done when: helping the syndicate costs Concord standing only through crimes the law sees
+	var conc: float = g.factions.standing("concord")
+	var cust: float = og.value("customs")
+	for i in range(4):
+		g.bus.emit_event("contract", {"id": "haul:%d" % (900 + i), "kind": "haul", "state": "done", "org": "lantern", "contact": "crowe", "wi": uv.station_planet(prime)})
+	g.bus.emit_event("cargo_sold", {"wi": uv.station_planet(gal), "station": gal, "res": "starsalt", "amount": 12, "credits": 3000.0, "illegal": true})
+	ok(og.rank("lantern") >= 3, "four Lantern runs and a fence sale: the syndicate is %s" % og.rank_name("lantern"))
+	ok(g.factions.standing("concord") == conc and og.value("customs") == cust, "and the Concord and its customs think no less of you: nobody saw anything")
+	var lan: float = og.value("lantern")
+	g.S.current = uv.station_planet(prime)
+	law.report("contraband", -1, Vector2.INF, {"witnessed": true})
+	ok(g.factions.standing("concord") < conc and og.value("customs") < cust, "a contraband crime the Concord sees costs Concord standing and Customs standing")
+	ok(og.value("lantern") == lan, "a crime is no business of the syndicate")
+	law.st().wanted = {}
+	law.st().fines = {}
+	law.st().spread = {}
+	law.st().wide = {}
+	# docking: a Hostile dock organisation refuses clearance
+	for r in range(6):
+		set_rank.call("lantern", r)
+		ok((og.dock_refusal(gal) != "") == (r == 0), "Gallows Rock docking at %s: %s" % [rp.RANKS[r], "refused" if r == 0 else "cleared"])
+	g.S.current = uv.station_planet(gal)
+	set_rank.call("lantern", 0)
+	ok(rp.refusal(gal) != "", "and its shops and fence refuse you too")
+	# prices: fence by the syndicate's rank
+	cb.st().sold = {}
+	var base_p := 0.0
+	for r in [2, 0, 1, 3, 4, 5]:
+		set_rank.call("lantern", r)
+		var p: float = cb.price("starsalt")
+		if r == 2:
+			base_p = p
+		else:
+			ok(is_equal_approx(p, roundf(base_p * float(og.SELL[r]))) or absf(p - base_p * float(og.SELL[r])) <= 1.0, "Lantern %s: fence pays %d%% (%s vs %s CR)" % [rp.RANKS[r], roundi(float(og.SELL[r]) * 100.0), g.fmt(p), g.fmt(base_p)])
+	# prices: fuel at a colony dock, tolls at the Narrows, shops at the free port
+	set_rank.call("colonies", 2)
+	var f0: float = g.fuel.unit_price(hav)
+	set_rank.call("colonies", 4)
+	ok(g.fuel.unit_price(hav) < f0, "Trusted by the Colonies Compact: Haven fuel is cheaper")
+	set_rank.call("colonies", 1)
+	ok(g.fuel.unit_price(hav) > f0, "Unfriendly: dearer")
+	set_rank.call("charter", 2)
+	var d0: float = rp.discount(fp)
+	set_rank.call("charter", 5)
+	ok(rp.discount(fp) >= 0.15 and rp.discount(fp) > d0, "Honoured by the Charter Board: %d%% off free-port shops" % roundi(rp.discount(fp) * 100.0))
+	# contracts: work it posts pays by rank; Hostile posts none
+	for r in range(6):
+		set_rank.call("lantern", r)
+		var offs: Array = [{"id": 1, "pay": 1000.0, "contact": "crowe"}, {"id": 2, "pay": 1000.0}]
+		og.tag_offers(offs, gal)
+		if r == 0:
+			ok(offs.size() == 1 and int(offs[0].id) == 2, "Hostile: the syndicate posts you no work (an open-board haul stays)")
+		else:
+			ok(offs.size() == 2 and str(offs[0].org) == "lantern" and is_equal_approx(float(offs[0].pay), roundf(1000.0 * float(og.PAY[r]))), "Lantern %s: its runs pay %d%%" % [rp.RANKS[r], roundi(float(og.PAY[r]) * 100.0)])
+	# access: inner circle, fast lane, queue skip
+	set_rank.call("lantern", 2)
+	var cap0: int = g.smuggling.tier_cap("crowe")
+	set_rank.call("lantern", 3)
+	ok(g.smuggling.tier_cap("crowe") == mini(4, cap0 + 1), "Friendly with the syndicate: its fixers offer runs a tier harder")
+	for r in range(6):
+		set_rank.call("customs", r)
+		var want: float = 0.5 if r >= 4 else (0.75 if r == 3 else 1.0)
+		ok(is_equal_approx(og.scan_mult(prime), want), "Customs %s: scan chance x%s in Concord space" % [rp.RANKS[r], str(want)])
+	set_rank.call("customs", 2)
+	set_rank.call("toll_line", 2)
+	ok(not og.queue_skip(nar), "Neutral with the Toll Line Wardens: you queue like everyone")
+	set_rank.call("toll_line", 3)
+	ok(og.queue_skip(nar) and not og.queue_skip(prime), "Friendly: waved to the front of the Narrows gates, and only there")
+	# betrayal: declaring a fixer's load
+	set_rank.call("lantern", 3)
+	lan = og.value("lantern")
+	cust = og.value("customs")
+	g.merchant.st().jobs = [{"id": 77, "contact": "crowe", "res": "starsalt", "n": 5, "org": "lantern"}]
+	g.S.current = uv.station_planet(prime)
+	cb.st().hold = {"starsalt": 5}
+	g.smuggling.declare(prime)
+	ok(og.value("lantern") < lan and og.value("customs") > cust, "declaring Crowe's load: Customs approve, the syndicate remembers")
+	g.merchant.st().jobs = []
+	# the Reputation page lists them
+	if g.ui != null:
+		var page := VBoxContainer.new()
+		preload("res://src/ui/win_reputation.gd").new(g.ui).build_orgs(page)
+		var txt := ""
+		for c in page.get_children():
+			for l in c.find_children("*", "Label", true, false) + ([c] if c is Label else []):
+				txt += (l as Label).text + "\n"
+		page.free()
+		ok(txt.contains("Lantern Syndicate") and txt.contains("Gulf Settlers' Pact"), "the Reputation page lists the organisations")
 
 func test_smuggling():
 	var sm = g.smuggling

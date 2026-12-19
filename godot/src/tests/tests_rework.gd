@@ -4121,7 +4121,7 @@ func test_reputation_v26():
 	rust0 = g.factions.standing("rust")
 	gov0 = float(g.S.rep["gov"])
 	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "done", "wi": 0, "hidden": true})
-	ok(g.factions.standing("rust") > rust0 and float(g.S.rep["gov"]) < gov0, "a smuggling run earns Clan rep and costs the law's")
+	ok(g.factions.standing("rust") > rust0 and float(g.S.rep["gov"]) == gov0, "a smuggling run earns Clan rep; the law minds only what it catches (6.6)")
 	rust0 = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "ground:g1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "foe": "rust"})
 	ok(g.factions.standing("rust") < rust0, "an on-foot job against Clan gangs costs Clan rep")

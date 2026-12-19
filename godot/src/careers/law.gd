@@ -441,6 +441,8 @@ func pay_record(si := -1) -> bool:
 			sp.erase(sk)
 	g.S.credits = float(g.S.credits) - total
 	st().paid = float(st().get("paid", 0.0)) + total
+	if g.get("orgs") != null and total > 0.0:
+		g.orgs.on_fines(list)
 	g.notify("Record cleared: paid %s CR in fines and settlements" % g.fmt(total), Color("#8fe07a"))
 	return true
 

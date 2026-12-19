@@ -11737,6 +11737,7 @@
   "crowe": {
    "name": "Vesna Crowe",
    "system": "outlaw_port",
+   "org": "lantern",
    "goods": [
     "starsalt",
     "driftmoss",
@@ -11748,6 +11749,7 @@
   "harrow": {
    "name": "Old Harrow",
    "system": "clan_hold",
+   "org": "cinder_hand",
    "goods": [
     "starsalt",
     "burnrush"
@@ -11757,6 +11759,7 @@
   "tensho": {
    "name": "Mira Tensho",
    "system": "free_port",
+   "org": "lantern",
    "goods": [
     "driftmoss",
     "starsalt"
@@ -11766,6 +11769,7 @@
   "quill": {
    "name": "Quill",
    "system": "abandoned_works",
+   "org": "cinder_hand",
    "goods": [
     "burnrush",
     "cindrite"
@@ -11775,6 +11779,7 @@
   "morrow": {
    "name": "Dace Morrow",
    "system": "crossroads",
+   "org": "lantern",
    "goods": [
     "driftmoss",
     "cindrite"
@@ -11784,6 +11789,7 @@
   "listener": {
    "name": "The Listener",
    "system": "farwatch",
+   "org": "lantern",
    "goods": [
     "spawnglass",
     "burnrush"
@@ -11791,5 +11797,270 @@
    "line": "Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."
   }
  },
- "TRUST_MAX": 4
+ "TRUST_MAX": 4,
+ "ORGS": {
+  "customs": {
+   "name": "Concord Customs Service",
+   "kind": "authority",
+   "faction": "concord",
+   "docks": [],
+   "reach": [
+    "kepler",
+    "ember",
+    "glacier",
+    "aurora",
+    "concord_prime",
+    "highbank"
+   ],
+   "line": "Inspectors at every Concord dock and gate. Honest declarations earn a trusted-trader flag.",
+   "trade": [
+    "toll"
+   ],
+   "earns": [
+    "declare",
+    "fines",
+    "bounty"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": [
+    [
+     3,
+     "fast_lane",
+     "Trusted-trader flag: customs scan you a quarter less"
+    ],
+    [
+     4,
+     "fast_lane",
+     "Green channel: customs scan you half as often"
+    ]
+   ]
+  },
+  "charter": {
+   "name": "Free-port Charter Board",
+   "kind": "authority",
+   "faction": "",
+   "docks": [
+    "free_port"
+   ],
+   "reach": [
+    "highbank"
+   ],
+   "line": "The merchant houses that write the free port's charter and keep its lanes open.",
+   "trade": [
+    "shops",
+    "sell"
+   ],
+   "earns": [
+    "haul",
+    "sell",
+    "declare",
+    "fines"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": [
+    [
+     4,
+     "fast_lane",
+     "Charter member: free-port customs scan you half as often"
+    ]
+   ]
+  },
+  "toll_line": {
+   "name": "Toll Line Wardens",
+   "kind": "authority",
+   "faction": "",
+   "docks": [
+    "narrows"
+   ],
+   "reach": [
+    "crossroads"
+   ],
+   "line": "Wardens who hold the Narrows highway and charge every ship that uses it.",
+   "trade": [
+    "toll",
+    "fuel"
+   ],
+   "earns": [
+    "bounty",
+    "haul",
+    "fines"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": [
+    [
+     3,
+     "queue_skip",
+     "Waved to the front of the Toll Line gate queues"
+    ]
+   ]
+  },
+  "prospectors": {
+   "name": "Prospectors' Union",
+   "kind": "guild",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "kepler",
+    "ember",
+    "ironwake",
+    "haven"
+   ],
+   "line": "Independent miners who pool claims, haulers and rescue tugs.",
+   "trade": [
+    "sell",
+    "fuel"
+   ],
+   "earns": [
+    "plot",
+    "sell",
+    "rescue"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
+  },
+  "wreckwrights": {
+   "name": "Wreckwrights' Guild",
+   "kind": "guild",
+   "faction": "",
+   "docks": [
+    "abandoned_works"
+   ],
+   "reach": [
+    "foundry",
+    "crossroads"
+   ],
+   "line": "Salvors who strip dead hulls and the dead company's yards, by guild rules.",
+   "trade": [
+    "shops",
+    "sell"
+   ],
+   "earns": [
+    "salvage",
+    "haul",
+    "sell"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
+  },
+  "colonies": {
+   "name": "Free Colonies Compact",
+   "kind": "settlement",
+   "faction": "",
+   "docks": [
+    "haven",
+    "crossroads"
+   ],
+   "reach": [],
+   "line": "Settler councils who share patrols, fuel and work between their worlds.",
+   "trade": [
+    "fuel",
+    "shops"
+   ],
+   "earns": [
+    "haul",
+    "rescue",
+    "bounty"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
+  },
+  "frontier": {
+   "name": "Gulf Settlers' Pact",
+   "kind": "settlement",
+   "faction": "",
+   "docks": [
+    "eidolon",
+    "pale_reach",
+    "farwatch"
+   ],
+   "reach": [],
+   "line": "Three frontier towns past the Gulf that live on what pilots bring them.",
+   "trade": [
+    "shops",
+    "sell"
+   ],
+   "earns": [
+    "haul",
+    "rescue",
+    "bounty",
+    "sell"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
+  },
+  "lantern": {
+   "name": "Lantern Syndicate",
+   "kind": "syndicate",
+   "faction": "",
+   "docks": [
+    "outlaw_port"
+   ],
+   "reach": [
+    "free_port",
+    "crossroads",
+    "farwatch"
+   ],
+   "line": "Runs the Lantern Market and every fixer who sells out of it.",
+   "trade": [
+    "fence"
+   ],
+   "earns": [
+    "run",
+    "fence",
+    "back_room"
+   ],
+   "minds": [
+    "betrayal"
+   ],
+   "access": [
+    [
+     3,
+     "inner_circle",
+     "Its fixers offer runs a tier harder"
+    ]
+   ]
+  },
+  "cinder_hand": {
+   "name": "Cinder Hand",
+   "kind": "syndicate",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "clan_hold",
+    "abandoned_works"
+   ],
+   "line": "Clan cooks and vault strippers who sell what the Clans can't use.",
+   "trade": [
+    "fence"
+   ],
+   "earns": [
+    "run",
+    "fence"
+   ],
+   "minds": [
+    "betrayal"
+   ],
+   "access": [
+    [
+     3,
+     "inner_circle",
+     "Its fixers offer runs a tier harder"
+    ]
+   ]
+  }
+ }
 }

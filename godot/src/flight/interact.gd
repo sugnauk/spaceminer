@@ -105,8 +105,10 @@ func _dock() -> Dictionary:
 		return {}
 	var home := str(pt.kind) == "base"
 	var nm: String = "home base" if home else (g.exchange.port_label(pt) if g.exchange.has_method("port_label") else g.exchange.label(int(g.S.current)))
+	# task 6.6: a Hostile organisation that runs the dock refuses clearance
+	var held: String = "" if home or g.get("orgs") == null else g.orgs.dock_refusal(g.db.system_of(int(g.S.current)))
 	return {"kind": "dock", "text": ("Land at " if home else "Dock at ") + nm, "short": "LAND" if home else "DOCK",
-		"pos": pt.door if home else pt.entry, "held": "", "run": func(): return g.exchange.dock(pt)}
+		"pos": pt.door if home else pt.entry, "held": held, "run": func(): return g.exchange.dock(pt)}
 
 func _recover() -> Dictionary:
 	var fs = g.get("flagship")
