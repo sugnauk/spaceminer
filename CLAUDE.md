@@ -16,6 +16,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `tests/fixtures/` | Old saves for migration tests |
 | `changes/` | Patch-note fragments (one per PR) |
 | `DEVELOPMENT_ROADMAP.md` | Design history per stage; read only the section you need |
+| `docs/galaxy/` | Galaxy redesign plan (fixed 25-system atlas, living universe): start at `README.md`, tick `GALAXY_PROGRESS.md` in every galaxy PR |
 
 ## Systems (`godot/src/`)
 
