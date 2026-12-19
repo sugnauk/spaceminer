@@ -289,8 +289,21 @@ func system_facts(si: int) -> Array:
 	out.append(["Jumps", jumps_text(si, here)])
 	out.append(["Fuel", fuel_text(si, here)])
 	out.append(["Fuel price", g.fuel.price_text(si) if kn >= 2 else UNKNOWN])
+	out.append(["Ore price", ore_text(si) if kn >= 2 else UNKNOWN])
 	out.append(["Last update", update_text(si, here)])
 	return out
+
+## What the system pays for mined ore, from what it does with bulk ore
+## (galaxy 8.4). The usual rate, not today's: live prices are at the dock.
+func ore_text(si: int) -> String:
+	if g.get("market") == null:
+		return "No trade reports yet"
+	match g.market.role(si, "bulkore"):
+		"buy":
+			return "Pays more, about +%d%% (its works buy ore)" % int(roundf((g.economy.ORE_BUY + g.economy.ORE_SHORT - 1.0) * 100.0))
+		"sell":
+			return "Pays less, about %d%% (ore is mined here)" % int(roundf((g.economy.ORE_GLUT + g.economy.ORE_SPARE - 1.0) * 100.0))
+	return "Plain rate"
 
 ## "Exports food, water, parts. Imports meds, textiles, cores."
 func trade_text(idn: Dictionary) -> String:

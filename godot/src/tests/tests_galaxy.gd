@@ -18,7 +18,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_showcase, test_archetype_effects, test_levels,
+	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_showcase, test_archetype_effects, test_levels,
 		test_aggregate_conservation, test_strategy, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
@@ -3078,3 +3078,41 @@ func test_freight():
 	var through: int = mk.freight().filter(func(f): return (f.via as Array).has(rid)).size()
 	ok(through == 0, "no lot crosses a blockaded route")
 	g.routes.lift(rid)
+
+## Galaxy 8.4: ore is priced by region on top of the global market.
+func test_ore_regions():
+	var e = g.economy
+	var mk = g.market
+	var ci: int = g.db.system_by_key("cinder")
+	var prime: int = g.db.system_by_key("concord_prime")
+	var iw: int = g.db.system_by_key("ironwake")
+	var wc: int = g.universe.station_planet(ci)
+	var wp: int = g.universe.station_planet(prime)
+	var wi: int = g.universe.station_planet(iw)
+	var ore := -1
+	for i in range(g.db.res_count):
+		if g.db.is_money(i):
+			ore = i
+			break
+	ok(ore >= 0, "a money ore to test with")
+	# same world modifiers everywhere so only the region differs
+	for w in [wc, wp, wi]:
+		g.S.worlds[w].structures = []
+		g.S.worlds[w].demand = []
+	ok(e.region(wc) > 1.1 and is_equal_approx(e.region(wp), 1.0) and e.region(wi) < 0.95, "Cinder's foundries pay a premium for ore, Concord Prime the plain rate, Ironwake's miners less (%.2f, %.2f, %.2f)" % [e.region(wc), e.region(wp), e.region(wi)])
+	ok(e.price(ore, wc) > e.price(ore, wp), "Cinder pays more for raw ore than Concord Prime (%d vs %d CR)" % [e.price(ore, wc), e.price(ore, wp)])
+	# a foundry short of ore pays more; a flooded one less
+	var d: Dictionary = mk.inv(ci)
+	var keep: float = float(d.bulkore)
+	var r0: float = e.region(wc)
+	d.bulkore = 1.0
+	ok(e.region(wc) > r0 + 0.1, "a foundry starved of ore pays more (%.2f vs %.2f)" % [e.region(wc), r0])
+	d.bulkore = mk.cap(ci)
+	ok(e.region(wc) < r0 and e.region(wc) >= 1.0, "a full ore yard pays less, never below the plain rate (%.2f)" % e.region(wc))
+	d.bulkore = keep
+	# selling still saturates the global market on top of the region
+	var p0: float = e.price(ore, wc)
+	e.sell(ore, 2000, wc)
+	ok(e.price(ore, wc) < p0, "selling a lot still lowers the price")
+	ok(e.region_note(ci).begins_with("Ore pays +") and e.region_note(iw).find("glutted") >= 0 and e.region_note(prime).find("plain") >= 0, "the market tab says why")
+	ok(g.ui.w_galaxy.ore_text(ci).begins_with("Pays more") if g.ui.get("w_galaxy") != null else true, "the map panel shows the ore rate")
