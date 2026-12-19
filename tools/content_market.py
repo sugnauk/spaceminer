@@ -4,6 +4,11 @@ COMMODITIES  twelve legal trade goods in three tiers: four raw, four
              processed, four manufactured. `base` is the list price in CR a
              unit. careers/merchant.gd reads them as GOODS (key order is the
              trade terminal's order). Contraband stays in careers/contraband.gd.
+MAKES        (8.2) what each processed and manufactured good is made from.
+             A station uses the inputs it trades (buys or makes itself);
+             one unit of each per unit made. Raw goods are extracted.
+LOCAL_WORKS  (8.2) economies whose goods come from what is lying about
+             (salvage yards strip wrecks), so they need no inputs.
 ECONOMY_TRADE  what a system's economy adds to its station market on top of
              its identity's three exports and three imports
              (content_identity.py): the raw and processed goods the identity
@@ -28,17 +33,30 @@ COMMODITIES = {
 }
 CATS = ["raw", "processed", "manufactured"]
 
+# good: inputs (a station uses those it trades; at least one must be)
+MAKES = {
+    "food": ["biomass", "water"],
+    "coolant": ["volatiles", "water"],
+    "alloys": ["bulkore"],
+    "plating": ["alloys", "bulkore"],
+    "parts": ["alloys", "plating"],
+    "meds": ["biomass", "volatiles"],
+    "textiles": ["biomass"],
+    "cores": ["parts", "coolant"],
+}
+LOCAL_WORKS = ["salvage"]
+
 # economy (content_identity.py ECONOMIES key): extra goods its station trades
 ECONOMY_TRADE = {
-    "settled": dict(sells=[], buys=["volatiles"]),
+    "settled": dict(sells=[], buys=["volatiles", "alloys"]),
     "mining": dict(sells=["bulkore"], buys=["volatiles"]),
     "ice": dict(sells=["volatiles"], buys=["alloys"]),
     "resort": dict(sells=["biomass"], buys=["alloys"]),
     "relic": dict(sells=[], buys=["volatiles"]),
-    "capital": dict(sells=[], buys=["biomass"]),
-    "trade": dict(sells=["alloys"], buys=["bulkore"]),
+    "capital": dict(sells=[], buys=["biomass", "coolant"]),
+    "trade": dict(sells=["alloys"], buys=["bulkore", "biomass"]),
     "finance": dict(sells=[], buys=["biomass"]),
-    "military": dict(sells=[], buys=["alloys"]),
+    "military": dict(sells=[], buys=["alloys", "water"]),
     "industry": dict(sells=[], buys=["alloys", "bulkore"]),
     "refining": dict(sells=["alloys"], buys=["bulkore"]),
     "shipyard": dict(sells=[], buys=["alloys"]),
@@ -75,3 +93,18 @@ def validate_market(identity, economies, old_goods):
         bought.update(buys)
     for k in COMMODITIES:
         assert k in sold and k in bought, f"{k} is sold and bought somewhere"
+    # 8.2: every made good has a recipe, and every station that makes one
+    # trades at least one of its inputs (so cutting supply stops it)
+    for k, v in COMMODITIES.items():
+        assert (k in MAKES) == (v["cat"] != "raw"), f"{k}: recipe only for made goods"
+    for k, ins in MAKES.items():
+        for i in ins:
+            assert i in COMMODITIES and i != k, f"{k}: bad input {i}"
+    for key, idn in identity.items():
+        if idn["economy"] in LOCAL_WORKS:
+            continue
+        ex = ECONOMY_TRADE[idn["economy"]]
+        trades = set(idn["exports"]) | set(idn["imports"]) | set(ex["sells"]) | set(ex["buys"])
+        for k in list(idn["exports"]) + ex["sells"]:
+            if k in MAKES:
+                assert set(MAKES[k]) & trades, f"{key} makes {k} with none of {MAKES[k]}"

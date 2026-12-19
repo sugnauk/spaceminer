@@ -68,7 +68,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 ## Milestone D: Living Galaxy
 
 - [x] 8.1 Commodities and inventories
-- [ ] 8.2 Production and consumption
+- [x] 8.2 Production and consumption
 - [ ] 8.3 Freight flows and NPC traffic
 - [ ] 8.4 Ore market regionalised
 - [ ] 8.5 Economic contracts
@@ -470,3 +470,22 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   [`FLOOR`, `CEIL`]; `take`/`put` never go below 0 or above capacity. The
   drift back to target in `market.step` is the stand-in 8.2 replaces with
   recipes. The old `S.merchant.markets` stock and demand are dropped on load.
+- 8.2 notes: `careers/market.gd` replaces the drift with a real economy
+  ticked every `STEP` s (`sim(dt)`). Makers top up to target at
+  cap/`PROD_T`; raw goods from nothing, made goods from content.json
+  `MAKES` (`tools/content_market.py`): one unit of each input the station
+  trades, down to `RESERVE` of that input's target, else `short()` names
+  the missing input (trade terminal "no bulk ore"). Salvage yards
+  (`LOCAL_WORKS`) need no inputs. Buyers use target/`USE_T` and work off any
+  surplus in `ABSORB_T`. Supply: a buyer below target draws from the
+  nearest maker with stock over open routes (hidden passages count
+  `PASSAGE_HOPS`; blockaded or closed carry nothing), at
+  cap/(`FLOW_T` * hops^`HOP_EXP`); a drained maker counts `FILL_W` hops
+  further. `disrupt(si, secs)` stops a system's works (saved in
+  S.inventory.down). Measured: Ironwake down puts ore at Cinder up about
+  28% within 30 min and back within 15 min of reopening; 50-hour soak
+  median 1.00, nothing pinned at floor or ceiling (Keth plating sits near
+  1.4x: the Swarm imports its ore). Offline the economy is paused.
+  `ECONOMY_TRADE` gained inputs so every maker trades one: settled buys
+  alloys, capital coolant, trade biomass, military water. 8.3 swaps the
+  abstract flow for visible haulers.

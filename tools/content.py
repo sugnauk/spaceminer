@@ -13,7 +13,7 @@ from content_atlas import ATLAS, validate_atlas
 from content_identity import AUTHORITIES as IDENTITY_AUTHORITIES
 from content_law import table as law_table, validate_law, POSTS as SEC_POSTS, CONTACTS, TRUST_MAX, ORGS
 from content_identity import IDENTITY, ECONOMIES, GOODS as IDENTITY_GOODS
-from content_market import COMMODITIES, ECONOMY_TRADE, validate_market
+from content_market import COMMODITIES, ECONOMY_TRADE, MAKES, LOCAL_WORKS, validate_market
 
 R = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
 
@@ -848,6 +848,8 @@ def main():
     out["ORGS"] = {k: dict(v) for k, v in ORGS.items()}  # 6.6: organisations below faction level
     out["COMMODITIES"] = [dict(v, key=k) for k, v in COMMODITIES.items()]  # 8.1: trade goods (content_market.py)
     out["ECONOMY_TRADE"] = {k: dict(sells=list(v["sells"]), buys=list(v["buys"])) for k, v in ECONOMY_TRADE.items()}
+    out["MAKES"] = {k: list(v) for k, v in MAKES.items()}  # 8.2: what made goods are made from
+    out["LOCAL_WORKS"] = list(LOCAL_WORKS)
     path = os.path.join(os.path.dirname(__file__), "..", "godot", "content.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=1)
