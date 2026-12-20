@@ -16,8 +16,9 @@ extends RefCounted
 ##    sight in that system, more of them at higher levels. Wanted 3+: a bounty
 ##    is posted on you and Rustbanner hunters come looking, even out of law.
 ##  * Dying with wanted 3+ sends you to Gravelock prison instead of the med
-##    bay. Mining in the prison yard earns merits that cut the sentence; a
-##    rare escape kit lets you try to break out (wanted 3 if you make it).
+##    bay. The prison is served on foot (stations/prison.gd): drill
+##    ore veins in its tunnels for merits that cut the sentence; a cutting
+##    charge opens the old shaft for a break (wanted 3 if you make it).
 ##  * Wanted 1 clears after 15 clean minutes; higher levels stay until you
 ##    serve time, die, or wipe your record at a comms relay (stay close for
 ##    20 seconds: one level off, but the relay logs the hack as trespass).
@@ -37,12 +38,13 @@ extends RefCounted
 ##    PURSUIT_DELAY, for up to PURSUIT_HOPS jumps. Freelance (Rustbanner)
 ##    hunters can be shot freely; killing a Concord-licensed hunter in lawful
 ##    space is a crime.
-##  * Prison: rest in your cell (time runs REST_SPEED times faster, no
-##    merits) or work the yard; trade KIT_MERITS merits for a cutting charge.
-##    A break is a flight sequence: guards launch and you must reach the
-##    marked exit beyond the yard within BREAK_TIME. Get there and you are
-##    free (wanted 3); get caught or shot down and the sentence grows by
-##    RECAPTURE_MULT.
+##  * Prison: sleep in your bunk (time runs REST_SPEED times faster, no
+##    merits) or drill the tunnels; trade KIT_MERITS merits for a cutting
+##    charge. The break starts on foot (blow the shaft hatch, prison.gd);
+##    then the flight leg (foot_escape()): your ship leaves the impound,
+##    guards launch and you must reach the marked exit within BREAK_TIME.
+##    Get there and you are free (wanted 3); knocked out on foot, shot down
+##    or out of time and the sentence grows by RECAPTURE_MULT (recapture()).
 ##  * Every crime the law sees costs reputation (reputation.gd).
 ##
 ## Galaxy 6.1: what is a crime, and what it costs, depends on who rules the
@@ -102,6 +104,8 @@ const BREAK_TIME := 90.0           # seconds to reach the exit
 const BREAK_DIST := 1600.0         # exit beyond the yard edge
 const BREAK_GUARDS := 3
 const RECAPTURE_MULT := 1.5
+const PRISON_MODE := "prison"      # the on-foot prison scene (stations/prison.gd)
+const PRISON_SCENE := "res://src/stations/prison.gd"
 
 ## Galaxy 6.4: who sees a crime (witness()).
 const POLICE_EYE := 1400.0         # a police ship this close always reports
@@ -517,7 +521,7 @@ func imprison(mult := 1.0):
 		g.travel(pw)
 	g.S.player = yard()
 	g.S.velocity = Vector2.ZERO
-	g.combat.alert("Sentenced to %d minutes in Gravelock prison. Mine the yard to earn merits" % int(ceil(sentence() / 60.0)), Color("#ff6b4a"))
+	g.combat.alert("Sentenced to %d minutes in Gravelock prison. Drill the tunnels to earn merits" % int(ceil(sentence() / 60.0)), Color("#ff6b4a"))
 	if seized != "":
 		g.notify(seized, Color("#ff6b4a"))
 
@@ -549,6 +553,8 @@ func release(escaped: bool):
 	var pos: Vector2 = g.S.player
 	s.prison = {}
 	remove_guards()
+	if in_cells():
+		g.scenes.exit({"exit_label": "RELEASED", "exit_sub": "Gravelock gate"})
 	if escaped:
 		s.escapes = int(s.escapes) + 1
 		g.S.player = pos if pos.distance_to(yard()) > YARD_RADIUS else yard() + Vector2(0, YARD_RADIUS + 200.0)
@@ -557,7 +563,7 @@ func release(escaped: bool):
 	else:
 		s.served = int(s.served) + 1
 		g.S.player = Vector2(0, 60)
-		g.notify("Sentence served: you are free, with a clean record", Color("#8fe07a"))
+		g.notify("Sentence served: the gate opens, your ship is out of the impound and your record is clean", Color("#8fe07a"))
 		if g.get("reputation") != null:
 			g.reputation.change(g.reputation.law_faction(PRISON_SYSTEM), 2.0, "served your sentence")
 	g.S.velocity = Vector2.ZERO
@@ -605,8 +611,20 @@ func escape_lock() -> String:
 func try_escape() -> bool:
 	if escape_lock() != "":
 		return false
+	st().prison.kit = false
+	return start_break()
+
+## Through the shaft hatch on foot (prison.gd, which spent the charge): the
+## flight leg. Your ship comes out of the impound at the yard.
+func foot_escape() -> bool:
+	if not in_prison() or breaking():
+		return false
+	g.S.player = yard()
+	g.S.velocity = Vector2.ZERO
+	return start_break()
+
+func start_break() -> bool:
 	var pr: Dictionary = st().prison
-	pr.kit = false
 	pr.rest = false
 	var dir := Vector2.from_angle(rng.randf() * TAU)
 	var to: Vector2 = (yard() + dir * (YARD_RADIUS + BREAK_DIST)).round()
@@ -619,7 +637,7 @@ func try_escape() -> bool:
 		o.prison_guard = true
 		o.home = o.p
 	g.set_waypoint(to)
-	g.combat.alert("The fence is down! Reach the marked exit in %d seconds before the guards bring you down" % int(BREAK_TIME), Color("#ffb347"))
+	g.combat.alert("You're out of the impound! Reach the marked exit in %d seconds before the guards bring you down" % int(BREAK_TIME), Color("#ffb347"))
 	return true
 
 func remove_guards():
@@ -639,8 +657,16 @@ func finish_break(ok: bool, why := ""):
 		release(true)
 		g.combat.alert("You broke out of Gravelock! Every guard in the system is looking for you", Color("#ffb347"))
 		return
+	recapture(why)
+
+## Caught: on foot (knocked out in the prison) or in the flight leg. Back to
+## the cells with the sentence RECAPTURE_MULT longer.
+func recapture(why := ""):
+	if not in_prison():
+		return
 	var pr: Dictionary = st().prison
 	pr.erase("brk")
+	pr.rest = false
 	pr.left = float(pr.left) * RECAPTURE_MULT
 	pr.full = maxf(float(pr.get("full", 0.0)), float(pr.left))
 	st().recaptured = int(st().get("recaptured", 0)) + 1
@@ -654,9 +680,7 @@ func set_rest(on: bool):
 	if not in_prison() or breaking():
 		return
 	st().prison.rest = on
-	if on:
-		g.S.player = yard()
-		g.S.velocity = Vector2.ZERO
+	g.S.velocity = Vector2.ZERO
 
 func step_prison(dt: float):
 	var pr: Dictionary = st().prison
@@ -671,28 +695,45 @@ func step_prison(dt: float):
 		return
 	var resting: bool = pr.get("rest", false)
 	pr.left = float(pr.left) - dt * (REST_SPEED if resting else 1.0)
-	if resting:
-		g.S.velocity = Vector2.ZERO
-	# ore you mine goes to the warden as merits (none while resting)
-	var n: int = g.total(g.S.cargo)
-	if n > 0 and resting:
-		for i in range(g.S.cargo.size()):
-			g.S.cargo[i] = 0
-		n = 0
-	if n > 0:
-		for i in range(g.S.cargo.size()):
-			g.S.cargo[i] = 0
-		pr.merits = int(pr.get("merits", 0)) + n
-		st().merits = int(st().get("merits", 0)) + n
-		pr.left = float(pr.left) - MERIT_SECONDS * n
-		if not pr.get("kit", false):
-			for i in range(n):
-				if rng.randf() < ESCAPE_FIND:
-					pr.kit = true
-					g.notify("You found a cutting charge in the ore: an escape is possible", Color("#ffd27a"))
-					break
+	g.S.velocity = Vector2.ZERO
 	if float(pr.left) <= 0.0:
 		release(false)
+		return
+	# you serve on foot: back into the cells whenever nothing else is on screen
+	var sc = g.get("scenes")
+	if sc != null and not sc.in_mode() and not sc.busy():
+		enter_cells()
+
+## The on-foot prison scene (registered on first use: scenes is made later).
+func ensure_mode():
+	var sc = g.get("scenes")
+	if sc != null and not sc.modes.has(PRISON_MODE):
+		sc.register_mode(PRISON_MODE, {"scene": PRISON_SCENE, "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
+
+func enter_cells() -> bool:
+	if not in_prison() or breaking():
+		return false
+	ensure_mode()
+	return g.scenes.enter(PRISON_MODE, {"label": "GRAVELOCK", "sub": "Concord custody"})
+
+func in_cells() -> bool:
+	return g.get("scenes") != null and g.scenes.mode == PRISON_MODE
+
+## Ore drilled in the prison tunnels (prison.gd): merits off the sentence
+## (none while resting), and now and then a cutting charge in the rock.
+func add_merits(n: int):
+	var pr: Dictionary = st().prison
+	if not in_prison() or n <= 0 or pr.get("rest", false):
+		return
+	pr.merits = int(pr.get("merits", 0)) + n
+	st().merits = int(st().get("merits", 0)) + n
+	pr.left = float(pr.left) - MERIT_SECONDS * n
+	if not pr.get("kit", false):
+		for i in range(n):
+			if rng.randf() < ESCAPE_FIND:
+				pr.kit = true
+				g.notify("You found a cutting charge hidden in the rock: an escape is possible", Color("#ffd27a"))
+				break
 
 ## The prison yard is the flight border while you serve.
 func border_override() -> Array:

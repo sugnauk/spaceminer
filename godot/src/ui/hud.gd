@@ -431,7 +431,7 @@ func _build_cards():
 		"Another inmate sells you a cutting charge. The merits stop counting toward your release.")
 	ui.prison_btn = pc.add_button("Break out", func(): g.law.try_escape(); close_prison(), true,
 		"Blow the yard fence with your cutting charge and fly for the marked exit before the guards stop you. Caught: a longer sentence.")
-	pc.add_button("Back to the yard", func(): close_prison(), false, "Fold this card away (the comms key brings it back)")
+	pc.add_button("Close", func(): close_prison(), false, "Fold this card away (the comms key brings it back)")
 	pc.set_meta("rest", rest_b)
 	pc.set_meta("kit", kit_b)
 	_centre(pc, 40.0)
@@ -889,7 +889,7 @@ func _fill_prison():
 	elif pr.get("rest", false):
 		t = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
 	else:
-		t = "%d:%02d left. Mine the yard: every ore you haul in is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
+		t = "%d:%02d left. You serve on foot in the cell block: drill the tunnels, every ore is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
 	_put(ui.prison_lbl, t)
 	ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
 	rest_b.visible = not lw.breaking()

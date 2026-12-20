@@ -28,6 +28,10 @@ const THEMES := {
 		"kinds": ["barracks", "armory", "store", "relay", "barracks", "store"], "hall": "command", "start": "entry"},
 	"outpost": {"halls": [2, 2], "drop": 0.0, "loops": [2, 3], "spine": 5, "side": 4, "dogleg": 0.0, "cut": 0.0, "split": 0.0, "cols": 0.15,
 		"kinds": ["yard", "store", "hab", "yard", "mess"], "hall": "yard", "start": "dock"},
+	# Gravelock prison (stations/prison.gd): cut into rock, so dog-legged
+	# tunnels and caved-in corners; prison.gd names the rooms itself
+	"prison": {"halls": [1, 1], "drop": 0.2, "loops": [1, 2], "spine": 3, "side": 3, "dogleg": 0.5, "cut": 0.35, "split": 0.1, "cols": 0.3,
+		"kinds": ["mine", "mine", "mess", "mine"], "hall": "mine", "start": "cellblock"},
 }
 
 ## Which theme a contract type plays out in.
@@ -39,6 +43,8 @@ static func theme_of(type: String) -> String:
 			return "bunker"
 		"defend":
 			return "outpost"
+		"prison":
+			return "prison"
 	return "derelict"
 
 ## Grid size for a tier (cells across, cells down).
