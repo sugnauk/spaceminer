@@ -447,13 +447,6 @@ ENV = {
  "magnetic": dict(label="Magnetic storm", magnetic=1, desc="Sensors scrambled: minimap and labels jitter without a Faraday scanner."),
 }
 
-FACTIONS = [
- dict(key="gov", name="Kepler Mining Authority", kind="Planetary government"),
- dict(key="corp", name="Halvorsen Heavy Industries", kind="Corporation"),
- dict(key="sci", name="Meridian Research Institute", kind="Research organisation"),
- dict(key="guild", name="Free Haulers Guild", kind="Logistics corporation"),
-]
-
 ACHIEVEMENTS = [   # v0.79: the pre-v0.27 ones have a category and tier too
  dict(key="first_rock", name="Breaking ground", desc="Destroy your first asteroid.", cat="Mining", tier="bronze"),
  dict(key="first_sale", name="Open for business", desc="Deliver your first cargo.", cat="Trade & hauling", tier="bronze"),
@@ -837,7 +830,7 @@ def main():
         RARITY=R, RECIPES=RECIPES, UP=UP, EQUIPMENT=EQ, HULLS=HULLS, UNITS=UNITS,
         STRUCTURES=STRUCTURES, PLANS=PLANS, UNIQUE=UNIQUE_BLUEPRINTS, MEGA=MEGA,
         REFUND=dict(rp=RP_CREDITS, bp=BP_CREDITS, tech=OLD_TECH_RP),
-        SYSTEMS=SYSTEMS, ENV=ENV, FACTIONS=FACTIONS, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,
+        SYSTEMS=SYSTEMS, ENV=ENV, ACHIEVEMENTS=ACHIEVEMENTS, MASTERY=MASTERY,
         CODEX=CODEX, CODEX_CATS=CODEX_CATS,
     )
     out["SITES"] = SITES        # v0.29 planet landing sites (surface)

@@ -1954,7 +1954,7 @@ func test_showroom_v24():
 			sig_makers[str(pp.brand)] = true
 		if str(pp.get("kind", "")) == "faction":
 			facs[str(pp.faction)] = true
-	ok(sig_makers.size() == 6 and facs.size() >= 6, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
+	ok(sig_makers.size() == 6 and facs.size() >= 2, "a signature livery for each of the six makers (%d) and liveries for the factions you can befriend (%d)" % [sig_makers.size(), facs.size()])
 	for m in rf.MODS:
 		ok(float(m.k) >= 0.03 and float(m.k) <= 0.05, "%s is a minor tweak (3-5%%)" % m.name)
 	# every hull lands in exactly one class group and one brand group
@@ -2423,6 +2423,7 @@ func test_companions():
 		if str(it.kind) == "bot":
 			kinds.append(str(it.key))
 	ok(kinds == ["tink", "rollo", "glim"], "the shop sells Tink, Rollo and Glim")
+	g.S.standing["concord"] = 0.0    # Neutral: list prices at a Concord station
 	var inf: Dictionary = items.info({"kind": "bot", "key": "glim"})
 	ok(float(inf.price) == 60000.0 and str(inf.model) == "vx_bot_glim" and str(inf.lock) == "", "Glim costs 60,000 CR")
 	ok(float(cm.KINDS.tink.price) == 25000.0 and float(cm.KINDS.rollo.price) == 40000.0, "Tink 25,000 and Rollo 40,000 CR")
@@ -3508,6 +3509,7 @@ func test_decor():
 	var stock: Array = items.stock("decor")
 	ok(stock.size() >= 4 and str(stock[0].kind) == "decor_cat", "it shows the catalogue stand and featured pieces")
 	g.S.credits = 100000.0
+	g.S.standing["concord"] = 0.0    # Neutral: list prices at a Concord station
 	ok(items.buy({"kind": "decor", "key": "fern"}) and is_equal_approx(float(g.S.credits), 100000.0 - 450.0) and d.owned("fern") == 1, "buying a fern at the shop charges 450 and adds it to your decor")
 	ok(d.buy("sofa") and d.buy("rug") and d.buy("poster_belt") and d.buy("fern"), "more decor bought")
 	ok(str(items.info({"kind": "decor", "key": "fern"}).desc).contains("own 2"), "the shop shows how many you own")
@@ -3858,17 +3860,17 @@ func test_combat_ladder():
 func test_economy_v26():
 	var P = g.pay
 	var J = g.jobs
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac: String = "concord"
 	ok(P.rank() == 0 and P.cost_mult() == 1.0, "pay: a new pilot is rank 0 and pays starter prices")
 	# board tiers: reputation and ships
-	g.S.rep[fac] = 150.0
+	g.S.standing[fac] = 20.0
 	var pri := {"id": 9901, "faction": fac, "kind": "salvage", "tier": 1}
 	ok(J.locked(pri) and J.lock_text(pri).contains("bought"), "board: Standard missions need a ship you bought")
 	g.S.hull_owned.append(1)
 	ok(not J.locked(pri) and J.tier_open(fac) == 1, "board: a bought ship and 100 rep open Standard")
 	# reward bands at mid game (a medium hull, Allied-level rep)
 	g.S.hull_owned.append(3)
-	g.S.rep[fac] = 400.0
+	g.S.standing[fac] = 55.0
 	g.S.unlocked = maxi(3, int(g.S.unlocked))
 	var elite_sum := 0.0
 	var elite_n := 0
@@ -4144,7 +4146,7 @@ func _board_job(fac: String, kind: String, tier := 0, rep := 20.0) -> Dictionary
 func test_reputation_v26():
 	var rp = g.reputation
 	var law = g.law
-	ok(rp.keys().size() == 7 and rp.keys().has("concord") and rp.keys().has("gov"), "every faction and division has a reputation")
+	ok(rp.keys().size() == 3 and rp.keys().has("concord") and not rp.keys().has("gov"), "one ladder: only the factions have a reputation (the divisions are Concord bodies)")
 	# named ranks on both scales
 	g.S.standing["concord"] = 20.0
 	ok(rp.rank_name("concord") == "Friendly", "standing 20 is Friendly")
@@ -4155,37 +4157,34 @@ func test_reputation_v26():
 	g.S.standing["rust"] = -60.0
 	ok(rp.rank_name("rust") == "Hostile" and g.combat.hostile("rust", "you"), "Hostile factions attack on sight")
 	g.S.standing["rust"] = 0.0
-	g.S.rep["gov"] = 0.0
-	ok(rp.rank_name("gov") == "Neutral", "a division starts Neutral")
-	g.S.rep["gov"] = 100.0
-	ok(rp.rank_name("gov") == "Friendly" and g.jobs.tier_unlocked("gov") == 2, "100 rep is Friendly: Hard missions")
-	g.S.rep["gov"] = 300.0
-	ok(rp.rank_name("gov") == "Trusted" and g.jobs.tier_unlocked("gov") == 3, "300 rep is Trusted: Veteran missions")
-	g.S.rep["gov"] = -50.0
-	ok(rp.rank_name("gov") == "Unfriendly", "division rep can now fall below zero")
+	g.S.standing["concord"] = 55.0
+	ok(g.jobs.tier_unlocked("concord") == 3, "Trusted Concord standing opens Veteran Concord work")
+	g.S.standing["concord"] = 85.0
 	ok(rp.progress("concord") >= 0.0 and rp.progress("concord") <= 1.0 and rp.next_text("concord") == "Top rank", "progress toward the next rank")
 	# missions award the issuer and cost the faction they hurt
 	g.S.standing["concord"] = 0.0
 	g.S.standing["vharr"] = -40.0
-	g.S.rep["gov"] = 0.0
 	var o := _board_job("concord", "jumpers")
 	g.economy.complete(o)
 	ok(is_equal_approx(g.factions.standing("concord"), 6.0), "a board mission raises the issuer's standing")
 	ok(g.factions.standing("vharr") < -40.0, "a bounty on Vharr raiders costs Vharr standing")
-	var o2 := _board_job("gov", "deliver", 0, 20.0)
+	var c0: float = g.factions.standing("concord")
+	g.orgs.st().rep["kma"] = 0.0
+	var o2 := _board_job("concord", "deliver", 0, 18.0)
+	o2.org = "kma"
 	g.economy.complete(o2)
-	ok(is_equal_approx(float(g.S.rep["gov"]), 20.0), "a division mission adds its rep reward")
-	var gov0 := float(g.S.rep["gov"])
+	ok(is_equal_approx(g.orgs.value("kma"), 18.0) and is_equal_approx(g.factions.standing("concord"), c0 + 3.0), "a Concord body's mission pays its own score and Concord standing")
+	var gov0: float = g.factions.standing("concord")
 	var rust0: float = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "merc:1", "kind": "escort", "state": "done", "wi": 0})
-	ok(float(g.S.rep["gov"]) > gov0 and g.factions.standing("rust") < rust0, "an escort raises the station owner's rep and costs the Clans'")
-	gov0 = float(g.S.rep["gov"])
+	ok(g.factions.standing("concord") > gov0 and g.factions.standing("rust") < rust0, "an escort raises the station owner's rep and costs the Clans'")
+	gov0 = g.factions.standing("concord")
 	g.bus.emit_event("contract", {"id": "merc:2", "kind": "escort", "state": "failed", "wi": 0})
-	ok(float(g.S.rep["gov"]) < gov0, "a failed contract costs rep")
+	ok(g.factions.standing("concord") < gov0, "a failed contract costs rep")
 	rust0 = g.factions.standing("rust")
-	gov0 = float(g.S.rep["gov"])
+	gov0 = g.factions.standing("concord")
 	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "done", "wi": 0, "hidden": true})
-	ok(g.factions.standing("rust") > rust0 and float(g.S.rep["gov"]) == gov0, "a smuggling run earns Clan rep; the law minds only what it catches (6.6)")
+	ok(g.factions.standing("rust") > rust0 and g.factions.standing("concord") == gov0, "a smuggling run earns Clan rep; the law minds only what it catches (6.6)")
 	rust0 = g.factions.standing("rust")
 	g.bus.emit_event("contract", {"id": "ground:g1", "kind": "ground", "state": "done", "wi": 0, "illegal": false, "foe": "rust"})
 	ok(g.factions.standing("rust") < rust0, "an on-foot job against Clan gangs costs Clan rep")
@@ -4215,12 +4214,13 @@ func test_reputation_v26():
 		g.economy.complete(lined)
 		ok(rp.value(str(lined.faction)) > before and int(rp.st().lines_done) == 1, "a job line pays extra rep")
 	# station discounts through the purchase path
-	ok(rp.station_faction(0) == "gov" and rp.station_faction(2) == "concord" and rp.law_faction(0) == "gov", "stations have owners and space has a law")
-	g.S.rep["gov"] = 100.0
+	ok(rp.station_faction(0) == "concord" and rp.station_faction(2) == "concord" and rp.law_faction(0) == "concord", "stations have owners and space has a law")
+	g.orgs.st().rep["halvorsen"] = 0.0
+	g.S.standing["concord"] = 20.0
 	ok(is_equal_approx(rp.discount(0), 0.03), "Friendly: 3% off at their stations")
-	g.S.rep["gov"] = 300.0
+	g.S.standing["concord"] = 55.0
 	ok(is_equal_approx(rp.discount(0), 0.06), "Trusted: 6% off")
-	g.S.rep["gov"] = 600.0
+	g.S.standing["concord"] = 85.0
 	ok(is_equal_approx(rp.discount(0), 0.10), "Honoured: 10% off")
 	g.travel(0)
 	var items = preload("res://src/stations/shop_items.gd").new(g)
@@ -4236,21 +4236,21 @@ func test_reputation_v26():
 	g.S.player = Vector2(0, 60)
 	ok(g.fuel.at_station() and absf(g.hull_cost(1) - far * 0.9) <= 2.0, "ships are discounted when you are docked (%d vs %d)" % [int(g.hull_cost(1)), int(far)])
 	# Hostile: refused service and no work
-	g.S.rep["gov"] = -400.0
+	g.S.standing["concord"] = -60.0
 	g.S.credits = 1000.0
 	ok(rp.refusal() != "" and str(items.info(missile).lock) != "" and not items.buy(missile) and float(g.S.credits) == 1000.0, "a Hostile owner refuses service")
 	ok(str(items.info({"kind": "missions", "key": "legal"}).lock) != "", "and its contract board is closed to you")
 	var gov_jobs := 0
 	for i in range(60):
 		var oo2: Dictionary = g.economy.make_contract()
-		if not oo2.is_empty() and str(oo2.faction) == "gov":
+		if not oo2.is_empty() and str(oo2.faction) == "concord":
 			gov_jobs += 1
 	ok(gov_jobs == 0, "Hostile factions post you no missions")
 	# crimes cost rep, and a high crime stat caps lawful rep
-	g.S.rep["gov"] = 300.0
+	g.S.standing["concord"] = 55.0
 	g.S.standing["rust"] = 0.0
 	law.on_crime({"kind": "assault", "wi": 0, "p": Vector2.ZERO, "witnessed": true, "victim": "rust"})
-	ok(float(g.S.rep["gov"]) < 300.0 and g.factions.standing("rust") < 0.0, "a crime costs rep with the law and with the victim")
+	ok(g.factions.standing("concord") < 55.0 and g.factions.standing("rust") < 0.0, "a crime costs rep with the law and with the victim")
 	law.set_wanted(0, 0)
 	g.S.standing["concord"] = 85.0
 	law.set_wanted(0, 3)
@@ -4261,9 +4261,17 @@ func test_reputation_v26():
 	law.set_wanted(0, 0)
 	ok(rp.rank("concord") == 5, "a clean record lifts the cap")
 	# old saves
-	var old := {"rep": {"gov": 99999.0, "corp": 120.0}}
-	rp.store_migrate(old, 9)
-	ok(float(old.rep.gov) <= rp.DIV_RANGE[1] and float(old.rep.corp) == 120.0, "old saves keep their rep (clamped to the new range)")
+	var old := {"rep": {"gov": 99999.0, "corp": 120.0, "sci": -50.0}, "standing": {"concord": 10.0},
+		"contracts": {"offers": [{"id": 1, "faction": "sci", "kind": "salvage"}], "active": [{"id": 2, "faction": "rust", "kind": "deliver"}]},
+		"reputation": {"log": [{"key": "guild", "d": 12.0, "why": "mission"}]}}
+	rp.store_migrate(old, 12)
+	ok(not old.has("rep") and float(old.orgs.rep.kma) == 900.0 and float(old.orgs.rep.halvorsen) == 120.0 and float(old.orgs.rep.meridian) == -50.0, "old division rep becomes each Concord body's own score")
+	ok(float(old.standing.concord) >= 80.0, "the best division rank carries to Concord standing (Honoured)")
+	ok(str(old.contracts.offers[0].faction) == "concord" and str(old.contracts.offers[0].org) == "meridian" and str(old.contracts.active[0].faction) == "rust", "division offers become Concord work for its body")
+	ok(str(old.reputation.log[0].key) == "concord" and is_equal_approx(float(old.reputation.log[0].d), 2.0), "and the change log follows")
+	var old2 := {"rep": {"gov": 40.0}, "standing": {"concord": 30.0}}
+	rp.store_migrate(old2, 12)
+	ok(float(old2.standing.concord) == 30.0, "a low division rank never lowers Concord standing")
 	g.S.standing["concord"] = 60.0
 	ok(g.factions.tier("concord") == "Trusted", "an old Allied standing reads as Trusted")
 	# the UI pages build
@@ -4278,7 +4286,7 @@ func test_reputation_v26():
 	ok(desk.box.get_child_count() > 3, "its Standing tab lists every faction")
 	desk.free()
 	ok(I_zone("law") >= 0, "the concourse has a Security office")
-	g.S.rep["gov"] = 0.0
+	g.orgs.st().rep.clear()
 	g.S.standing["concord"] = 20.0
 	g.S.contracts.active.clear()
 

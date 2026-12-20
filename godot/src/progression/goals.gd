@@ -260,7 +260,7 @@ func goal_def(key: String) -> Dictionary:
 			for o in g.S.contracts.active:
 				if str(o.id) == p[1]:
 					var r := int(o.res)
-					return {"key": key, "title": "Contract: %d %s" % [int(o.n), str(g.db.res(r).name)], "sub": "for " + g.economy.faction_name(o.faction),
+					return {"key": key, "title": "Contract: %d %s" % [int(o.n), str(g.db.res(r).name)], "sub": "for " + g.economy.poster_name(o),
 						"mats": {str(r): int(o.n)}, "credits": 0.0, "xp": float(o.reward.credits) / 30.0, "done_text": "Contract fulfilled"}
 			return {}
 		"gear":

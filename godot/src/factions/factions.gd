@@ -10,10 +10,10 @@ extends RefCounted
 ##
 ## Standing moves with their contracts (which also shift their power through
 ## influence.gd), gifts (tribute for the Vharr), and falls when the player
-## mines rocks in their sectors. The four older contract posters (Kepler
-## Mining Authority and the rest) keep their reputation in S.rep; the audit
-## (Dec 2026) approved folding them into the factions and guilds. All read
-## as one ladder of named ranks with unlocks and discounts in reputation.gd.
+## mines rocks in their sectors. The old contract divisions (Kepler Mining
+## Authority and the rest) are Concord bodies now (orgs.gd): their board work
+## counts as Concord work. Standing reads as one ladder of named ranks with
+## unlocks and discounts in reputation.gd.
 
 const DEFS := [
 	{"key": "vharr", "name": "Vharr Swarm", "short": "Vharr", "role": "Enemy", "start": -60.0,

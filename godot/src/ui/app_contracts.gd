@@ -119,7 +119,7 @@ func _space(out: Array):
 	var full: bool = c.active.size() >= g.jobs.MAX_ACTIVE
 	for o in c.active:
 		var oo: Dictionary = o
-		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.faction_name(oo.faction), true)
+		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.poster_name(oo), true)
 		_place(e, oo)
 		e.where = g.jobs.where_text(oo)
 		e.log = g.jobs.log_key(oo)
@@ -134,7 +134,7 @@ func _space(out: Array):
 		out.append(e)
 	for o in c.offers:
 		var oo: Dictionary = o
-		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
+		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.poster_name(oo), false)
 		_place(e, oo)
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
 		if oo.has("ckey"):

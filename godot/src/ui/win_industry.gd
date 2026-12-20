@@ -218,7 +218,11 @@ func job_reward_text(o: Dictionary, rep := false) -> String:
 	if r.has("blueprint"):
 		parts.append("blueprint")
 	if rep:
-		parts.append(("+%d standing" % int(6.0 * (1.0 + 0.5 * int(o.get("tier", 0))))) if g.factions.is_ai(str(o.faction)) else ("+%d rep" % int(r.rep)))
+		if str(o.get("org", "")) != "":
+			# a Concord body's work: Concord standing plus the body's own score
+			parts.append("+%d standing  •  +%d %s rep" % [maxi(1, roundi(float(r.rep) / g.reputation.ORG_PACE)), int(r.rep), g.orgs.name_of(str(o.org))])
+		else:
+			parts.append("+%d standing" % int(6.0 * (1.0 + 0.5 * int(o.get("tier", 0)))))
 	return "  •  ".join(parts)
 
 

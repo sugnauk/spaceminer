@@ -25,7 +25,8 @@ extends RefCounted
 var g
 var store_key := "ladder"
 
-const POSTER := "gov"
+const POSTER := "concord"
+const POSTER_ORG := "kma"    # the Kepler Mining Authority posts it for the Concord
 ## v0.86: minutes re-measured with the mission bot once raiders were
 ## toughened by tier (combat.toughen): the flight out, the fight and the
 ## flight back. The warlord hunt was priced as 28 minutes and took one.
@@ -122,7 +123,7 @@ func make_offer(r: int, wi := -1) -> Dictionary:
 	c.next = id + 1
 	var travel := minf(TRAVEL_CAP, g.jobs.travel_mult(wi))
 	var pt := pay_tier(r)
-	var o := {"id": id, "faction": POSTER, "kind": "combat", "rung": r, "tier": TIER_SHOWN[r], "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "",
+	var o := {"id": id, "faction": POSTER, "org": POSTER_ORG, "kind": "combat", "rung": r, "tier": TIER_SHOWN[r], "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "",
 		"lead": str(rd.lead), "escorts": (rd.escorts as Array).duplicate(), "site": g.jobs.rim_pos(wi), "ship_id": -1, "wait": 0.0, "ladder": true}
 	var place: String = g.jobs.place(wi) if wi != int(g.S.current) else str(g.db.planets[wi].name)
 	if r == RUNGS.size() - 1:

@@ -72,8 +72,8 @@ func setup(tier: int):
 	g.smoke = true
 	g.S.credits = 5.0e6
 	g.S.unlocked = maxi(int(g.S.unlocked), 3)
-	for f in g.db.data.FACTIONS:
-		g.S.rep[str(f.key)] = 900.0
+	for f in ["concord", "rust"]:
+		g.S.standing[f] = 85.0
 	var keys: PackedStringArray = _arg("--mb-hulls", ",".join(HULL_KEYS)).split(",")
 	var h := _hull(keys[tier])
 	if not g.S.hull_owned.has(h):
@@ -95,7 +95,7 @@ func make(kind: String, tier: int) -> Dictionary:
 		return g.ladder.make_offer(rung)
 	for attempt in range(40):
 		var c: Dictionary = g.S.contracts
-		var o := {"id": int(c.get("next", 1)), "faction": str(g.db.data.FACTIONS[0].key), "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
+		var o := {"id": int(c.get("next", 1)), "faction": str("concord"), "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 		c.next = int(o.id) + 1
 		var reward := {"credits": 0.0, "items": {}, "rep": 10.0}
 		if g.jobs.make(o, reward, 2):

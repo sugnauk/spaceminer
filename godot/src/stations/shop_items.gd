@@ -368,7 +368,8 @@ func paint_featured() -> Array:
 	for p in Refit.PAINTS:
 		var kind := str(p.get("kind", "basic"))
 		if kind == "faction" and str(p.faction) == sf:
-			out.push_front(str(p.key))
+			if not out.any(func(x): return Refit.paint_kind(str(x)) == "faction"):
+				out.push_front(str(p.key))    # one livery from the station's faction
 		elif kind == "maker" and brand.contains(str(p.brand)):
 			out.append(str(p.key))
 		elif kind == "basic" and p.has("col2"):

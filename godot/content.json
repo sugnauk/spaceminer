@@ -5891,28 +5891,6 @@
    "desc": "Sensors scrambled: minimap and labels jitter without a Faraday scanner."
   }
  },
- "FACTIONS": [
-  {
-   "key": "gov",
-   "name": "Kepler Mining Authority",
-   "kind": "Planetary government"
-  },
-  {
-   "key": "corp",
-   "name": "Halvorsen Heavy Industries",
-   "kind": "Corporation"
-  },
-  {
-   "key": "sci",
-   "name": "Meridian Research Institute",
-   "kind": "Research organisation"
-  },
-  {
-   "key": "guild",
-   "name": "Free Haulers Guild",
-   "kind": "Logistics corporation"
-  }
- ],
  "ACHIEVEMENTS": [
   {
    "key": "first_rock",
@@ -6762,28 +6740,28 @@
    "key": "fac_gov",
    "cat": "factions",
    "title": "Kepler Mining Authority",
-   "text": "The planetary government of Kepler Reach and the oldest name on the charter. The Authority licenses every claim, posts the combat ladder and keeps the rim safe enough to mine. It pays on time and remembers who didn't.",
+   "text": "The Concord's mining regulator and the oldest name on the Kepler charter. The Authority licenses every claim, posts the combat ladder and keeps the rim safe enough to mine. Its work is Concord work: every contract you fly for it builds your Concord standing and the Concord's strength. It pays on time and remembers who didn't.",
    "hint": "Fly for the Authority."
   },
   {
    "key": "fac_corp",
    "cat": "factions",
    "title": "Halvorsen Heavy Industries",
-   "text": "Smelters, refineries and the biggest order books in the cluster. Halvorsen buys ore by the mountain and pays for rare extraction like it's personal. Their contracts are long, dull and very well paid.",
+   "text": "Concord-chartered smelters, refineries and the biggest order books in the cluster. Halvorsen buys ore by the mountain and pays for rare extraction like it's personal. Their contracts are long, dull, very well paid, and count as work for the Concord.",
    "hint": "Earn standing with Halvorsen."
   },
   {
    "key": "fac_sci",
    "cat": "factions",
    "title": "Meridian Research Institute",
-   "text": "Scientists with deep pockets and short attention spans. Meridian funds surveys, wreck studies and anything that glows. They will pay a fortune for a reading and nothing at all for an excuse.",
+   "text": "The Concord's research arm: scientists with deep pockets and short attention spans. Meridian funds surveys, wreck studies and anything that glows, and its contracts count as work for the Concord. They will pay a fortune for a reading and nothing at all for an excuse.",
    "hint": "Earn standing with Meridian."
   },
   {
    "key": "fac_guild",
    "cat": "factions",
    "title": "Free Haulers Guild",
-   "text": "A brotherhood of freighter crews who run the lanes between every station. Guild convoys carry everything, and the Guild hires guns to make sure it arrives. Join a convoy once and the radio chatter never stops.",
+   "text": "Concord-chartered freighter crews who run the lanes between every station. Guild convoys carry everything, and the Guild hires guns to make sure it arrives; its contracts count as work for the Concord. Join a convoy once and the radio chatter never stops.",
    "hint": "Earn standing with the Guild."
   },
   {
@@ -12001,6 +11979,117 @@
      "Waved to the front of the Toll Line gate queues"
     ]
    ]
+  },
+  "kma": {
+   "name": "Kepler Mining Authority",
+   "kind": "authority",
+   "faction": "concord",
+   "docks": [],
+   "reach": [
+    "kepler",
+    "ember",
+    "glacier",
+    "aurora",
+    "concord_prime",
+    "highbank"
+   ],
+   "line": "The Concord's mining regulator: licenses every claim, posts the combat ladder and keeps the rim safe enough to mine.",
+   "trade": [],
+   "earns": [
+    "plot",
+    "bounty",
+    "rescue"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": [
+    [
+     3,
+     "queue_skip",
+     "Licensed miner: waved to the front of Concord gate queues"
+    ]
+   ]
+  },
+  "halvorsen": {
+   "name": "Halvorsen Heavy Industries",
+   "kind": "corporation",
+   "faction": "concord",
+   "docks": [],
+   "reach": [
+    "kepler",
+    "ember",
+    "glacier",
+    "aurora",
+    "concord_prime",
+    "highbank"
+   ],
+   "line": "Concord-chartered smelters and refineries with the biggest ore order books in charted space.",
+   "trade": [
+    "shops"
+   ],
+   "earns": [
+    "salvage",
+    "plot",
+    "sell"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
+  },
+  "meridian": {
+   "name": "Meridian Research Institute",
+   "kind": "institute",
+   "faction": "concord",
+   "docks": [],
+   "reach": [
+    "kepler",
+    "ember",
+    "glacier",
+    "aurora",
+    "concord_prime",
+    "highbank"
+   ],
+   "line": "The Concord's research arm: funds surveys, wreck studies and anything that glows.",
+   "trade": [],
+   "earns": [
+    "salvage",
+    "plot",
+    "rescue"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
+  },
+  "haulers": {
+   "name": "Free Haulers Guild",
+   "kind": "guild",
+   "faction": "concord",
+   "docks": [],
+   "reach": [
+    "kepler",
+    "ember",
+    "glacier",
+    "aurora",
+    "concord_prime",
+    "highbank",
+    "free_port"
+   ],
+   "line": "Concord-chartered freighter crews who run the lanes between every station and hire guns to see cargo arrive.",
+   "trade": [
+    "fuel"
+   ],
+   "earns": [
+    "haul",
+    "sell",
+    "bounty"
+   ],
+   "minds": [
+    "crime"
+   ],
+   "access": []
   },
   "prospectors": {
    "name": "Prospectors' Union",

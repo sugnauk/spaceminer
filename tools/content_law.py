@@ -159,7 +159,7 @@ TRUST_MAX = 4
 # its own score. Helping one never touches another by itself: a syndicate's
 # runs cost you with the law only through the crimes the law actually sees
 # (law.gd on_crime), never through a morality score. factions/orgs.gd.
-#   kind    authority, guild, syndicate or settlement
+#   kind    authority, guild, corporation, institute, syndicate or settlement
 #   faction the faction it answers to ("" for independents)
 #   docks   atlas systems where it runs the station dock: Hostile, you are
 #           refused docking there
@@ -179,7 +179,7 @@ TRUST_MAX = 4
 #   access  [rank, perk, text]: fast_lane (customs scan you less where it
 #           works), queue_skip (waved to the front of its gate queues),
 #           inner_circle (its contacts offer runs a tier harder)
-ORG_KINDS = ["authority", "guild", "syndicate", "settlement"]
+ORG_KINDS = ["authority", "guild", "corporation", "institute", "syndicate", "settlement"]
 ORG_TRADE = ["shops", "fuel", "toll", "sell", "fence"]
 ORG_EARNS = ["haul", "run", "fence", "sell", "bounty", "rescue", "salvage", "plot", "back_room", "declare", "fines"]
 ORG_MINDS = ["crime", "betrayal"]
@@ -201,6 +201,30 @@ ORGS = {
                       line="Wardens who hold the Narrows highway and charge every ship that uses it.",
                       trade=["toll", "fuel"], earns=["bounty", "haul", "fines"], minds=["crime"],
                       access=[[3, "queue_skip", "Waved to the front of the Toll Line gate queues"]]),
+    # The four Concord bodies (audit 2026-12, Angus): once "your corporation's
+    # divisions" with a reputation of their own (S.rep), now Concord bodies.
+    # The board work they post counts as Concord work (faction standing,
+    # tiers, influence.gd); their own score here is the org layer on top.
+    "kma": dict(name="Kepler Mining Authority", kind="authority", faction="concord",
+                docks=[], reach=["kepler", "ember", "glacier", "aurora", "concord_prime", "highbank"],
+                line="The Concord's mining regulator: licenses every claim, posts the combat ladder and keeps the rim safe enough to mine.",
+                trade=[], earns=["plot", "bounty", "rescue"], minds=["crime"],
+                access=[[3, "queue_skip", "Licensed miner: waved to the front of Concord gate queues"]]),
+    "halvorsen": dict(name="Halvorsen Heavy Industries", kind="corporation", faction="concord",
+                      docks=[], reach=["kepler", "ember", "glacier", "aurora", "concord_prime", "highbank"],
+                      line="Concord-chartered smelters and refineries with the biggest ore order books in charted space.",
+                      trade=["shops"], earns=["salvage", "plot", "sell"], minds=["crime"],
+                      access=[]),
+    "meridian": dict(name="Meridian Research Institute", kind="institute", faction="concord",
+                     docks=[], reach=["kepler", "ember", "glacier", "aurora", "concord_prime", "highbank"],
+                     line="The Concord's research arm: funds surveys, wreck studies and anything that glows.",
+                     trade=[], earns=["salvage", "plot", "rescue"], minds=["crime"],
+                     access=[]),
+    "haulers": dict(name="Free Haulers Guild", kind="guild", faction="concord",
+                    docks=[], reach=["kepler", "ember", "glacier", "aurora", "concord_prime", "highbank", "free_port"],
+                    line="Concord-chartered freighter crews who run the lanes between every station and hire guns to see cargo arrive.",
+                    trade=["fuel"], earns=["haul", "sell", "bounty"], minds=["crime"],
+                    access=[]),
     "prospectors": dict(name="Prospectors' Union", kind="guild", faction="",
                         docks=[], reach=["kepler", "ember", "ironwake", "haven"],
                         line="Independent miners who pool claims, haulers and rescue tugs.",

@@ -344,17 +344,18 @@ func _scan_world():
 		discover("place_gravelock")
 
 func _scan_people():
-	var rep := _s("rep")
+	var rep: Dictionary = _s("orgs").get("rep", {})
 	var ld = _s("ladder").get("done", [])
 	var ladder_n := 0
 	if ld is Array:
 		for v in ld:
 			ladder_n += int(v)
-	if ladder_n > 0 or float(rep.get("gov", 0.0)) != 0.0 or bool(_s("ladder").get("first", false)):
+	# the Concord bodies keep their old codex keys (fac_gov ...)
+	if ladder_n > 0 or float(rep.get("kma", 0.0)) != 0.0 or bool(_s("ladder").get("first", false)):
 		discover("fac_gov")
-	for k in ["corp", "sci", "guild"]:
-		if float(rep.get(k, 0.0)) != 0.0:
-			discover("fac_" + k)
+	for k in [["halvorsen", "corp"], ["meridian", "sci"], ["haulers", "guild"]]:
+		if float(rep.get(k[0], 0.0)) != 0.0:
+			discover("fac_" + k[1])
 	for e in _s("reputation").get("log", []):
 		if e is Dictionary:
 			discover("fac_" + str(e.get("key", "")))

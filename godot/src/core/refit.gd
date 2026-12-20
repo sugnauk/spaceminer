@@ -47,10 +47,10 @@ const PAINTS := [
 	# faction liveries: earn their trust, buy at their stations
 	{"key": "fac_rust", "name": "Rustbanner Colours", "col": "#8a9a3c", "col2": "#4a2e18", "brand": "", "kind": "faction", "faction": "rust", "k": 2.0},
 	{"key": "fac_concord", "name": "Concord Ivory", "col": "#e8dcc0", "col2": "#2fd8c8", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
-	{"key": "fac_gov", "name": "Authority Blue", "col": "#2f6fb0", "col2": "#e4ebf0", "brand": "", "kind": "faction", "faction": "gov", "k": 2.0},
-	{"key": "fac_corp", "name": "Halvorsen Ember", "col": "#e0631c", "col2": "#26282e", "brand": "", "kind": "faction", "faction": "corp", "k": 2.0},
-	{"key": "fac_sci", "name": "Meridian Lilac", "col": "#b88cf0", "col2": "#f2fbff", "brand": "", "kind": "faction", "faction": "sci", "k": 2.0},
-	{"key": "fac_guild", "name": "Guild Gold", "col": "#d9a522", "col2": "#1e1e24", "brand": "", "kind": "faction", "faction": "guild", "k": 2.0},
+	{"key": "fac_gov", "name": "Authority Blue", "col": "#2f6fb0", "col2": "#e4ebf0", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
+	{"key": "fac_corp", "name": "Halvorsen Ember", "col": "#e0631c", "col2": "#26282e", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
+	{"key": "fac_sci", "name": "Meridian Lilac", "col": "#b88cf0", "col2": "#f2fbff", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
+	{"key": "fac_guild", "name": "Guild Gold", "col": "#d9a522", "col2": "#1e1e24", "brand": "", "kind": "faction", "faction": "concord", "k": 2.0},
 ]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
