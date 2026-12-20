@@ -309,7 +309,7 @@ func build_law(body: VBoxContainer):
 			for k in cb.st()[where]:
 				body.add_child(ui.lbl("%s x%d  (%s)%s" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), {"hidden": "shielded", "ghost": "hidden hold"}.get(where, "open hold"),
 					"  illegal here" if cb.illegal_here(k) else "  legal here"], 8, Style.BAD if cb.illegal_here(k) else Style.TEXT))
-		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, Style.DIM))
+		body.add_child(ui.lbl("Sell at a black market: Gallows Rock or a Clan station.", 8, Style.DIM))
 	_smuggling(body)
 	body.add_child(ui.header("Settle up"))
 	body.add_child(ui.wrap_lbl("Pay fines, settle warrants and check your standing in person at a Security office on any exchange concourse.", 8, Style.DIM, _w()))

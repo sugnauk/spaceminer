@@ -81,7 +81,7 @@ func at_den() -> bool:
 func den_hint() -> String:
 	if g.get("universe") == null:
 		return ""
-	return "Back Room work is posted only at %s, an outlaw port in the Outer Rim. Dock there to see it; jobs you've taken stay here." % g.universe.outlaw_where()
+	return "Back Room work is posted only at %s, the outlaw port out in lawless independent space. Dock there to see it; jobs you've taken stay here." % g.universe.outlaw_where()
 
 ## A board title from a contract's one-line description: first letter up,
 ## the rest as written (String.capitalize() title-cased every word, split
