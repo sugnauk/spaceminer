@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.146.1 (2026-12-20)
+
+- Developer builds gain galaxy dev tools (an atlas graph, economy and faction inspectors and galaxy time acceleration) behind a launch flag; players see no change.
+
 ## v0.146.0 (2026-12-20)
 
 - The galaxy's big stories are now checked by automated runs of the live sim: a works outage, a Narrows blockade, finding Pale Reach and Gallows Rock pirates.
