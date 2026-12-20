@@ -5,6 +5,7 @@ extends Node2D
 const DB = preload("res://src/core/db.gd")
 const Effects = preload("res://src/art/effects.gd")
 const Purchases = preload("res://src/core/purchases.gd")
+const DevTools = preload("res://src/core/devtools.gd")
 const Rocks = preload("res://src/galaxy/rocks.gd")
 const Ship = preload("res://src/flight/ship.gd")
 const Fleet = preload("res://src/careers/fleet.gd")
@@ -208,6 +209,7 @@ const TITLE_ZOOM := 0.2
 var cam_ease := 0.0
 var zoom := 0.85
 var perf = null            # dev: --profile frame-time profiler (src/core/perf.gd)
+var devtools = null        # dev: --devtools galaxy graph, inspectors, time acceleration (src/core/devtools.gd)
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
@@ -526,6 +528,9 @@ func _ready():
 	add_child(render_scale)
 	photo = preload("res://src/core/photo.gd").new(self)
 	add_child(photo)
+	if not smoke and DevTools.wanted(OS.get_cmdline_user_args()):
+		devtools = DevTools.new(self)
+		add_child(devtools)
 	if vworld and not smoke:
 		# stream the first planet's art and compile shaders behind an animated
 		# screen instead of stalling the first frames of play

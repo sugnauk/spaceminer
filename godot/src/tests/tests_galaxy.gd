@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_devtools, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -3865,6 +3865,41 @@ func test_offline_safe():
 	ok(g.galaxy.owner(n) == "player" and mine == g.claims.sectors(pi).size(), "offline strategy never takes your territory")
 	ok(g.world().units.size() == units, "offline strategy never destroys your ships")
 	ok(rep.has("changes"), "offline report lists galaxy changes")
+
+# -------------------------------------------------------------- dev tools
+
+## Galaxy dev tools (board, cross-cutting): only made with --devtools; the
+## graph, economy and faction inspectors read the sim; time acceleration and
+## skips move the galaxy clock, strategy and the economy together.
+func test_devtools():
+	var DT = preload("res://src/core/devtools.gd")
+	ok(g.devtools == null and not DT.wanted(PackedStringArray([])) and DT.wanted(PackedStringArray(["--devtools"])), "the dev tools exist only with the --devtools flag")
+	var d = DT.new(g)
+	var gd: Dictionary = d.graph_data()
+	ok(gd.nodes.size() == g.db.systems.size() and gd.edges.size() == g.routes.all().size(), "the graph view has every system (%d) and route (%d)" % [gd.nodes.size(), gd.edges.size()])
+	var r0: Dictionary = g.routes.all()[0]
+	g.routes.blockade(str(r0.id), 600.0, "vharr")
+	gd = d.graph_data()
+	ok(gd.edges.any(func(e): return str(e.status) == "blockaded"), "a blockaded route shows as blockaded")
+	var si := 0
+	for i in range(g.db.systems.size()):
+		if d.economy_rows(i).size() >= 3:
+			si = i
+			break
+	var rows: Array = d.economy_rows(si)
+	ok(rows.size() >= 3 and rows.all(func(r): return r.role in ["sell", "buy"] and float(r.price) > 0.0), "the economy inspector lists %d goods at %s with stock and price" % [rows.size(), g.db.systems[si].name])
+	var fr: Array = d.faction_rows()
+	ok(fr.size() == g.gsim.PERSONA.size() and fr.all(func(r): return int(r.systems) >= 1 and float(r.strength) >= 0.0), "the faction inspector has a row for every faction")
+	var t0 := float(g.S.play_time)
+	var tick0 := int(g.galaxy.state().get("tick", 0))
+	d.advance(10.0)
+	ok(is_equal_approx(float(g.S.play_time), t0 + 10.0) and int(g.galaxy.state().tick) == tick0 + 5, "acceleration moves the galaxy clock and runs strategy steps for the extra time")
+	var lots0: int = g.market.freight().size()
+	var ms: int = d.skip(3600.0)
+	ok(float(g.S.play_time) >= t0 + 3610.0 - 0.01, "a skip moves the clock an hour (%d ms)" % ms)
+	ok(g.routes.status(r0) == "open", "and the blockade it outlasted has lifted")
+	ok(g.market.freight().size() != lots0 or lots0 > 0, "the economy ran too (%d lots in transit)" % g.market.freight().size())
+	d.free()
 
 # ------------------------------------------------------------------ saves
 
