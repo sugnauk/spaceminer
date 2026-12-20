@@ -185,6 +185,31 @@ func live(o: Dictionary) -> bool:
 func _owner(si: int) -> String:
 	return str(g.galaxy.state().owner.get(str(si), ""))
 
+## Who is hurt by pirates on route r: [faction, the end to post at] for
+## the holder of either end, else the faction with the most freight on it
+## (["", -1] when nobody's goods cross it).
+func _raid_victim(r: Dictionary) -> Array:
+	for end in [int(r.ib), int(r.ia)]:
+		if poster_ok(_owner(end)):
+			return [_owner(end), end]
+	var by := {}
+	var at := {}
+	for f in g.market.freight():
+		if not (f.get("via", []) as Array).has(str(r.id)) or int(f.get("hauler", -1)) == g.market.PLAYER:
+			continue
+		var o: String = g.piracy.owner(f) if g.get("piracy") != null else ""
+		if poster_ok(o):
+			by[o] = float(by.get(o, 0.0)) + float(f.n)
+			at[o] = int(f.to)
+	var best := ""
+	for o in by:
+		if best == "" or float(by[o]) > float(by[best]):
+			best = o
+	if best == "":
+		return ["", -1]
+	var end := int(r.ia) if g.market.hops(int(at[best]), int(r.ia)) <= g.market.hops(int(at[best]), int(r.ib)) else int(r.ib)
+	return [best, end]
+
 ## A faction that will post work for you.
 func poster_ok(f: String) -> bool:
 	if f == "" or not g.factions.is_ai(f):
@@ -229,6 +254,14 @@ func candidates() -> Array:
 					continue
 				var land: int = g.routes.other_end(r, int(e.si))
 				var victim := vs if vs != "" else _owner(land)
+				if vs == "" and not poster_ok(victim):
+					# 10.5: pirates often raid a lane that does not touch their
+					# port; whoever holds an end, else whoever's freight is on
+					# it, wants them gone
+					var pick := _raid_victim(r)
+					victim = str(pick[0])
+					if int(pick[1]) >= 0:
+						land = int(pick[1])
 				if poster_ok(victim) and foe_ok(by) and victim != by:
 					out.append(_cand("c%d:hunt" % id, "hunt", victim, by, land, why, x))
 					out.append(_cand("c%d:escort" % id, "escort", victim, by, land, why, x))

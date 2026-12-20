@@ -631,9 +631,11 @@ func expand_cost(si: int) -> float:
 	return 300.0 + float(g.db.systems[si].value) * 30.0
 
 ## Systems a faction may settle peacefully: generated, unclaimed, not a free
-## port and not the player's.
+## port, not the outlaw port (Gallows Rock stays lawless) and not the player's.
 func free_for_faction(si: int) -> bool:
 	if g.db.is_home(si) or str(g.db.systems[si].archetype) == "commercial":
+		return false
+	if bool(g.db.systems[si].get("outlaw_port", false)):
 		return false
 	if str(gs().owner.get(str(si), "")) != "":
 		return false
