@@ -708,6 +708,8 @@ func step(dt: float):
 			docked_si = si
 			if g.get("smuggling") != null:
 				g.smuggling.meet(si)
+			if g.get("people") != null:
+				g.people.meet(si)
 			if s.offers.has(str(si)) and s.offers[str(si)].size() < 2:
 				s.offers.erase(str(si))
 	else:

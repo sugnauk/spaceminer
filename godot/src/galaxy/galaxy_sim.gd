@@ -733,7 +733,7 @@ func battles(dt: float, offline: bool):
 			else:
 				line = "%s took %s from the %s; %s law still applies" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short, g.factions.def(sv).short if sv != "" else "the old"]
 			if g.get("news") != null:
-				g.news.report("territory", line, [si], {"hist": true})
+				g.news.report("territory", line, [si], {"hist": true, "fac": str(c.att), "from": old})
 			if not offline and g.galaxy.known(si) >= 1:
 				g.notify(line, Color("#ff8a4a"))
 
@@ -780,7 +780,7 @@ func sovereignty(dt: float, offline := false):
 			g.authority.refresh()
 		var law := "%s is now %s space: %s law applies" % [g.db.systems[si].name, g.factions.def(ctl).short, g.factions.def(ctl).short]
 		if g.get("news") != null:
-			g.news.report("territory", law, [si], {"hist": true})
+			g.news.report("territory", law, [si], {"hist": true, "fac": ctl})
 		if not offline and g.galaxy.known(si) >= 1:
 			g.notify(law, g.factions.color(ctl))
 

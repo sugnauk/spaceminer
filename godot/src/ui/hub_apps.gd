@@ -26,6 +26,7 @@ func build(page: String, body: VBoxContainer):
 		"home": build_home(body)
 		"log": build_log(body)
 		"news": build_news(body)
+		"people": build_people(body)
 		"local": build_local(body)
 		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
 		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
@@ -164,11 +165,46 @@ func build_news(body: VBoxContainer):
 func _news_row(e: Dictionary, fresh := false) -> Control:
 	var nw = g.news
 	var src := str(e.src) + ("" if bool(e.conf) else ", unconfirmed")
+	if str(e.get("who_name", "")) != "":
+		src += " · " + str(e.who_name)
 	var head: HBoxContainer = ui.hbox([ui.lbl(("● " if fresh else "") + nw.kind_name(str(e.kind)), 8, nw.color(str(e.kind))),
 		ui.lbl("%s · %s" % [src, nw.ago(float(e.t))], 8, Style.DIM)])
 	var v := VBoxContainer.new()
 	v.add_child(head)
 	v.add_child(ui.wrap_lbl(str(e.text), 8, Style.TEXT, _w() - 20.0))
+	return v
+
+# ---------------------------------------------------------------- people
+
+## Named characters (10.3): the people you know of, by role.
+func build_people(body: VBoxContainer):
+	var pp = g.people
+	body.add_child(ui.wrap_lbl("The people who run the galaxy and the ones who work its edges. Leaders and organisation heads are public figures; you meet fixers and brokers by docking at their station, and hear of others when the news names them.", 8, Style.DIM, _w()))
+	var dir: Array = pp.directory()
+	for grp in dir:
+		body.add_child(ui.header(str(pp.ROLE_NAMES.get(grp[0], grp[0]))))
+		for k in grp[1]:
+			body.add_child(_person_row(str(k)))
+	var past: Array = []
+	for k in pp.keys():
+		for nm in pp.rec(k).get("past", []):
+			past.append("%s (%s)" % [str(nm), pp.title_of(k)])
+	if not past.is_empty():
+		body.add_child(ui.header("Former"))
+		body.add_child(ui.wrap_lbl(", ".join(past), 8, Style.DIM, _w()))
+
+func _person_row(k: String) -> Control:
+	var pp = g.people
+	var v := VBoxContainer.new()
+	var st: String = pp.status(k)
+	v.add_child(ui.hbox([ui.lbl(pp.name_of(k), 9, Style.TEXT), ui.lbl(pp.title_of(k), 8, Style.DIM),
+		ui.lbl(pp.status_text(k), 8, Style.GOLD if st != "active" else Style.DIM)]))
+	v.add_child(ui.wrap_lbl(str(pp.def(k).line), 8, Style.DIM, _w() - 20.0))
+	var bits: Array = [pp.rapport_text(k)]
+	var d: Dictionary = pp.last_deed(k)
+	if not d.is_empty():
+		bits.append("Lately: %s (%s)" % [str(d.text), g.news.ago(float(d.t)) if g.get("news") != null else ""])
+	v.add_child(ui.wrap_lbl("  ·  ".join(bits), 8, Style.CYAN, _w() - 20.0))
 	return v
 
 # ------------------------------------------------------------------- map

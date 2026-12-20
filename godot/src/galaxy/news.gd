@@ -8,7 +8,8 @@ extends RefCounted
 ## galaxy_sim.gd conquests and law handovers; influence.gd flips you helped;
 ## finds.gd and galaxy.gd for your own discoveries; scan() for real market
 ## shortages). Each report carries its source (the outlet of whoever rules
-## the place: Concord Newsnet, Banner Wire, Swarm intercepts...), whether it
+## the place: Concord Newsnet, Banner Wire, Swarm intercepts...), who is
+## behind it (people.gd names a leader, admiral or rival: who, who_name), whether it
 ## is confirmed, the time it happened and the time it reaches you: news
 ## travels, so a report from your own system arrives in seconds and one from
 ## the far side of the galaxy minutes later. A report about a place you have
@@ -38,6 +39,7 @@ const KINDS := {
 	"economy": {"name": "Markets", "col": "#c8b6ff"},
 	"discovery": {"name": "Discovery", "col": "#7fe7c4"},
 	"you": {"name": "Your doing", "col": "#ffce69"},
+	"people": {"name": "People", "col": "#e8b8ff"},
 }
 ## What an era line counts each kind as.
 const ERA_WORDS := {
@@ -45,6 +47,7 @@ const ERA_WORDS := {
 	"colony": ["colony milestone", "colony milestones"], "discovery": ["discovery", "discoveries"],
 	"you": ["flip you helped", "flips you helped"], "siege": ["siege", "sieges"], "blockade": ["blockade", "blockades"],
 	"raid": ["raid", "raids"], "liberation": ["liberation", "liberations"], "economy": ["shortage", "shortages"],
+	"people": ["change of leaders", "changes of leaders"],
 }
 ## News outlets by the authority of the place a story comes from.
 const OUTLETS := {
@@ -102,7 +105,8 @@ func now() -> float:
 ## Record something that just happened. sis: the systems it names (the first
 ## is where it happened); opts: hist (also goes in the history log), mine
 ## (your own doing: no delay, from your log), fac (the faction whose outlet
-## carries a story with no place, like a treaty).
+## carries a story with no place, like a treaty), from (who lost a system),
+## who (a named person's own story, people.gd).
 func report(kind: String, text: String, sis: Array = [], opts := {}) -> Dictionary:
 	var s := st()
 	var t := now()
@@ -115,6 +119,8 @@ func report(kind: String, text: String, sis: Array = [], opts := {}) -> Dictiona
 		conf = bool(o[1])
 	var due := t if src == MINE else t + delay(si, conf)
 	var e := {"t": t, "due": due, "kind": kind, "text": text, "sis": sis.duplicate(), "src": src, "conf": conf}
+	if g.get("people") != null:
+		g.people.on_report(e, opts)    # 10.3: who is behind it
 	s.items.append(e)
 	if s.items.size() > ITEMS:
 		s.items = s.items.slice(s.items.size() - ITEMS)

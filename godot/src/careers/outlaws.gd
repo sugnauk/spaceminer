@@ -390,6 +390,24 @@ func taken(o: Dictionary, alive: bool):
 		if g.get("mlog") != null:
 			g.mlog.note("outlaw", "done")
 	g.notify("%s %s: +%s CR%s" % [title(o), "captured" if alive else "destroyed", g.fmt(pay), "" if o.hunted else " (no warrant: half the bounty)"], Color("#8fe07a"))
+	if g.get("people") != null:
+		g.people.on_outlaw_taken(o)
+
+## A rival hunter (people.gd) brought them in: off the list, nothing paid,
+## and a warrant you held fails.
+func claimed(o: Dictionary, by: String):
+	var s := st()
+	s.taken.append({"name": title(o), "alive": true, "pay": 0.0, "by": by})
+	if (s.taken as Array).size() > 8:
+		s.taken.pop_front()
+	despawn(o)
+	s.list.erase(o)
+	s.new_t = rng.randf_range(NEW_EVERY.x, NEW_EVERY.y)
+	if o.hunted:
+		g.bus.emit_event("contract", {"id": "outlaw:%d" % int(o.id), "kind": "outlaw", "state": "failed"})
+		if g.get("mlog") != null:
+			g.mlog.note("outlaw", "failed")
+		g.notify("%s brought in %s first: your warrant is void" % [by, title(o)], Color("#ff8a4a"))
 
 # ------------------------------------------------------------- bus hooks
 

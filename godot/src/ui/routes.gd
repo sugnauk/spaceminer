@@ -18,7 +18,7 @@ extends RefCounted
 ## Records), in rail order (keys 1-7 jump to them): [id, name, icon,
 ## [[page id, tab label], ...]]. The first page is the app's front page.
 const APPS := [
-	["home", "Home", "home", [["home", "Overview"], ["news", "News"], ["goals", "Goals"], ["log", "Log"]]],
+	["home", "Home", "home", [["home", "Overview"], ["news", "News"], ["people", "People"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_mining", "Mining"],
 		["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
@@ -84,6 +84,7 @@ const FEATURES := {
 	"home": "home", "corp_level": "home", "alerts": "home", "away_report": "home",
 	"goals": "goals", "victory": "goals", "log": "log", "notifications": "log",
 	"news": "news", "galaxy_news": "news", "history": "news", "history_log": "news",
+	"people": "people", "characters": "people", "leaders": "people", "rivals": "people",
 	# Pause
 	"settings": "settings", "controls": "settings", "audio": "settings", "display": "settings", "accessibility": "settings",
 }
