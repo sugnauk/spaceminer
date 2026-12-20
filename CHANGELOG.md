@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.139.0 (2026-12-20)
+
+- Piracy on real freight: the Lantern Syndicate at Gallows Rock posts prize contracts on a faction's freight moving within four jumps. Marked haulers fly real cargo lots; take enough, then dock back at Gallows Rock to collect pay and Syndicate standing.
+- Every real freight lot you interdict now weakens the faction it belongs to a little, under the same per-hour taper as other missions, and shows in your influence log as "Piracy".
+- The career window counts the real freight you've taken, by faction.
+
 ## v0.138.0 (2026-12-20)
 
 - Trade terminals now post faction supply runs: war goods for a garrison that is short of supply or under siege, and goods a growing faction colony still needs.
