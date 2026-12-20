@@ -504,10 +504,13 @@ func test_prison():
 	var law = g.law
 	law.set_wanted(0, 3)
 	g.S.cargo[0] = 5
+	g.contraband.st().hold["starsalt"] = 4
 	g.pilot.die("concord")
+	ok(int(g.contraband.st().hold.get("starsalt", 0)) == 0, "contraband in the open hold is confiscated at intake")
 	ok(law.in_prison() and int(g.S.current) == law.prison_wi(), "dying with wanted 3 sends you to Gravelock prison")
 	ok(law.max_wanted() == 0 and not g.pilot.claim_pending(), "the sentence replaces the insurance claim and wipes the record")
 	ok(is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "the sentence is four minutes per wanted level")
+	ok(g.total(g.S.cargo) == 0, "ore in your hold at intake is impounded, not counted as merits")
 	ok(g.ship.border() == law.YARD_RADIUS and g.ship.border_centre() == law.yard(), "you are held inside the prison yard")
 	ok(g.universe.travel_lock(0) != "", "you cannot leave by lightspeed")
 	var left: float = law.sentence()

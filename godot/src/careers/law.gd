@@ -81,7 +81,7 @@ const SENTENCE_PER_LEVEL := 240.0  # seconds of prison per wanted level
 const MERIT_SECONDS := 3.0         # sentence cut per ore unit mined in prison
 const ESCAPE_FIND := 0.015         # chance per ore unit to find an escape kit
 const YARD_RADIUS := 650.0
-const PRISON_SYSTEM := 2           # Glacier Drift: the Concord's core system
+const PRISON_SYSTEM := 2           # Glacier Drift: a Concord-governed home system
 const BOUNTY_PER_LEVEL := 1500.0
 const PRISON_LEVEL := 3            # wanted level that means prison, not a fine
 const MAX_FINE_WANTED := 2         # unpaid fines push the warrant up to this
@@ -511,12 +511,38 @@ func imprison(mult := 1.0):
 	resp = {}
 	clear_hunters()
 	g.S.relaunch = 0.0
+	var seized := impound_hold()
 	var pw := prison_wi()
 	if int(g.S.current) != pw:
 		g.travel(pw)
 	g.S.player = yard()
 	g.S.velocity = Vector2.ZERO
 	g.combat.alert("Sentenced to %d minutes in Gravelock prison. Mine the yard to earn merits" % int(ceil(sentence() / 60.0)), Color("#ff6b4a"))
+	if seized != "":
+		g.notify(seized, Color("#ff6b4a"))
+
+## Intake: the ore already in your hold is impounded (only ore mined in the
+## yard earns merits; a full hold used to buy your way out at once), and
+## goods banned under Concord law in the open hold are confiscated. A
+## smuggler's hidden compartment goes unsearched. Returns a note, or "".
+func impound_hold() -> String:
+	var ore: int = g.total(g.S.cargo)
+	for i in range(g.S.cargo.size()):
+		g.S.cargo[i] = 0
+	var found := {}
+	if g.get("contraband") != null:
+		g.contraband._take_illegal(g.contraband.st().hold, found, PRISON_SYSTEM)
+	var n := 0
+	for k in found:
+		n += int(found[k])
+	if n > 0:
+		g.contraband.st().confiscated = int(g.contraband.st().get("confiscated", 0)) + n
+	var bits: Array = []
+	if ore > 0:
+		bits.append("%d ore impounded" % ore)
+	if n > 0:
+		bits.append("%d units of contraband confiscated" % n)
+	return ("Intake search: " + ", ".join(bits)) if not bits.is_empty() else ""
 
 func release(escaped: bool):
 	var s := st()
