@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.147.1 (2026-12-20)
+
+- The galaxy map's purple nebula now fills the whole view: zooming out or panning no longer shows its edges.
+
 ## v0.147.0 (2026-12-20)
 
 - New starting base: the Gallows Rock Hideout, a lawless start beside the outlaw port with no police, no customs and nothing illegal, but high raid risk.
