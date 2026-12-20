@@ -55,6 +55,11 @@ extends RefCounted
 ##  * Faction colonies (9.5, factions/colonies.gd) order lots tagged "col":
 ##    they fly and can be raided like any other, but land in the colony,
 ##    not the station's store, and never count as the station's inbound.
+##  * Supply runs (galaxy plan step 3, careers/supply_runs.gd): a load you
+##    carry for a faction's front or colony is a lot too (carry()): hauler
+##    PLAYER, so it never arrives without you and no NPC claims it; tagged
+##    "col" (a colony) or "war" (a front's stockpile), never the station's
+##    inbound. It lands when you dock (deliver()) and is lost with you.
 ##  * disrupt(si, secs) stops a system's makers (war damage, a test).
 ##  * Conservation: units move between stations and your hold, are created
 ##    only by extraction and salvage, turned into other goods by recipes and
@@ -100,6 +105,7 @@ const CHUNK := 60.0         # longest single sim step on catch-up
 const CAP_MIN := 160.0
 const CAP_MAX := 700.0
 const CAP_DEFAULT := 400.0
+const PLAYER := -2          # hauler id of a lot in your hold (supply runs)
 
 var tick := 0.0
 var _hops: Array = []       # [si][sj] route hops this tick (INF when cut)
@@ -430,8 +436,8 @@ func sim(dt: float):
 	var now := float(g.S.get("play_time", 0.0))
 	var inbound := {}
 	for f in st().freight:
-		if f.has("col"):
-			continue    # 9.5: bound for a faction colony, not the station
+		if f.has("col") or f.has("war"):
+			continue    # 9.5: bound for a faction colony or a front, not the station
 		var key := "%d:%s" % [int(f.to), str(f.k)]  # same key as _use
 		inbound[key] = float(inbound.get(key, 0.0)) + float(f.n)
 	# 8.5: a load you carry on contract counts as on its way
@@ -542,6 +548,18 @@ func ship(a: int, b: int, k: String, n: float, h := -1.0) -> Dictionary:
 	s.freight.append(f)
 	return f
 
+## Load n units of k at station a into your hold as a lot for b, tagged
+## (supply runs: {"col": si} or {"war": faction}). Returns the lot, or {}
+## when a has none to spare.
+func carry(a: int, b: int, k: String, n: int, tag: Dictionary) -> Dictionary:
+	var got := take(a, k, n)
+	if got < 1:
+		return {}
+	var f := ship(a, b, k, float(got))
+	f.hauler = PLAYER
+	f.merge(tag)
+	return f
+
 ## Every lot in transit.
 func freight() -> Array:
 	return st().freight
@@ -564,7 +582,7 @@ func in_transit(k: String) -> float:
 func inbound(si: int, k: String) -> float:
 	var n := 0.0
 	for f in st().freight:
-		if int(f.to) == si and str(f.k) == k and not f.has("col"):
+		if int(f.to) == si and str(f.k) == k and not f.has("col") and not f.has("war"):
 			n += float(f.n)
 	return n
 
@@ -573,7 +591,7 @@ func inbound(si: int, k: String) -> float:
 func claim(a: int, hauler_id: int, b := -1) -> Dictionary:
 	var now := float(g.S.get("play_time", 0.0))
 	for f in st().freight:
-		if int(f.from) != a or int(f.hauler) >= 0 or (b >= 0 and int(f.to) != b):
+		if int(f.from) != a or int(f.hauler) != -1 or (b >= 0 and int(f.to) != b):
 			continue
 		if float(f.eta) - now < CLAIM_LEFT:
 			continue
@@ -584,7 +602,8 @@ func claim(a: int, hauler_id: int, b := -1) -> Dictionary:
 ## Traffic was rebuilt: no lot has a hauler any more.
 func unbind_all():
 	for f in st().freight:
-		f.hauler = -1
+		if int(f.hauler) != PLAYER:
+			f.hauler = -1
 
 ## Pirates on a route for secs of play time.
 func raid(route_id: String, secs: float):
@@ -617,7 +636,8 @@ func deliver(id: int) -> float:
 
 func _land(f: Dictionary, c: float) -> float:
 	var n := float(f.n)
-	for rid in f.get("via", []):
+	# pirates take their share of NPC lots; you fight for your own
+	for rid in (f.get("via", []) if int(f.get("hauler", -1)) != PLAYER else []):
 		if raided(str(rid)):
 			_tally(str(f.k), n * PIRACY_LOSS)
 			n *= 1.0 - PIRACY_LOSS
@@ -626,6 +646,11 @@ func _land(f: Dictionary, c: float) -> float:
 		var used: float = g.colonies.receive(f, n) if g.get("colonies") != null else 0.0
 		_tally(str(f.k), n - used)
 		return used
+	# step 3: war goods you carried build the front's stockpile
+	if f.has("war"):
+		var wused: float = g.sruns.receive(f, n) if g.get("sruns") != null else 0.0
+		_tally(str(f.k), n - wused)
+		return wused
 	var d := inv(int(f.to))
 	if role(int(f.to), str(f.k)) != "buy":
 		_tally(str(f.k), n)
@@ -657,6 +682,9 @@ func _arrive(caps: Array):
 	var keep: Array = []
 	var due: Array = []
 	for f in s.freight:
+		if int(f.hauler) == PLAYER:
+			keep.append(f)    # in your hold: it lands when you dock
+			continue
 		var late := float(f.eta) + (LATE if int(f.hauler) >= 0 else 0.0)
 		if now >= late:
 			due.append(f)

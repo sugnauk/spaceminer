@@ -205,6 +205,8 @@ func _cargo(out: Array):
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
 		if m.is_econ(jj):
 			e.desc += "  The load fills %s's store." % g.universe.station_name(int(jj.to))
+		if jj.has("sup") and g.get("sruns") != null:
+			e.desc += "  " + g.sruns.text(jj)
 		if str(jj.get("twist", "")) == "smuggle" and g.get("smuggling") != null:
 			e.desc = "Smuggling run. Deliver at the station hub.  " + g.smuggling.run_text(jj)
 		e.where = "Deliver to " + g.universe.station_name(int(jj.to))
@@ -219,9 +221,10 @@ func _cargo(out: Array):
 	for o in m.offers(si):
 		var oo: Dictionary = o
 		var tw: String = str(m.TWIST_TEXT[oo.twist])
-		var e := _e("cargo:o%d" % int(oo.id), "cargo", "Haul %d %s to %s" % [int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
+		var sl: String = g.sruns.label(oo) if g.get("sruns") != null else ""
+		var e := _e("cargo:o%d" % int(oo.id), "cargo", "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
 			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
-		e.desc = "Cargo contract posted at %s.%s" % [g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
+		e.desc = "%s posted at %s.%s" % [("%s run for the %s" % [sl, g.sruns._short(str(oo.fac))]) if sl != "" else "Cargo contract", g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
 		var why: String = m.need_text(oo)
 		if why != "":
 			e.desc += "  " + why

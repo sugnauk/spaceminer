@@ -455,6 +455,10 @@ func _on_contract(info: Dictionary):
 			rival = "rust"
 		"haul":
 			why = "cargo haul"
+			# step 3: a faction's own supply run counts with that faction
+			if str(info.get("fac", "")) != "":
+				issuer = str(info.fac)
+				why = str(info.get("why", "supply run")).to_lower()
 			# task 6.6: a fixer's run counts with their organisation
 			# (orgs.gd), not with whoever runs the drop's station
 			if str(info.get("contact", "")) != "":
