@@ -692,17 +692,31 @@ func draw_backdrop(c: Control):
 	if a <= 0.02:
 		return
 	refit()
+	# The nebula and dust fill the whole view, past the baked rect: the texture
+	# repeats mirrored (no seams) and the dust repeats tile by tile, so zooming
+	# out or panning never shows the backdrop's edge.
+	var w0 := from_screen(Vector2.ZERO)
+	var w1 := from_screen(size)
 	if neb_tex != null:
-		var r0 := to_screen(NEB_RECT.position)
-		var r1 := to_screen(NEB_RECT.end)
-		c.draw_texture_rect(neb_tex, Rect2(r0, r1 - r0), false, Color(1, 1, 1, a))
-	for d in dust:
-		var p := to_screen(d[0])
-		if p.x < 0 or p.y < 0 or p.x > size.x or p.y > size.y:
-			continue
-		var tw: float = 0.25 + 0.45 * float(d[1])
-		var big := float(d[2]) > 0.94
-		c.draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if big else 1.0)), Color(0.8, 0.84, 1.0, tw * (0.8 if big else 0.55) * a))
+		var px := Vector2(NEB_W, NEB_H) / NEB_RECT.size
+		var s0 := (w0 - NEB_RECT.position) * px
+		var s1 := (w1 - NEB_RECT.position) * px
+		c.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+		c.draw_texture_rect_region(neb_tex, Rect2(Vector2.ZERO, size), Rect2(s0, s1 - s0), Color(1, 1, 1, a), false, false)
+	var tx0 := floori((w0.x - NEB_RECT.position.x) / NEB_RECT.size.x)
+	var tx1 := floori((w1.x - NEB_RECT.position.x) / NEB_RECT.size.x)
+	var ty0 := floori((w0.y - NEB_RECT.position.y) / NEB_RECT.size.y)
+	var ty1 := floori((w1.y - NEB_RECT.position.y) / NEB_RECT.size.y)
+	for ty in range(ty0, ty1 + 1):
+		for tx in range(tx0, tx1 + 1):
+			var off := Vector2(tx * NEB_RECT.size.x, ty * NEB_RECT.size.y)
+			for d in dust:
+				var p := to_screen(d[0] + off)
+				if p.x < 0 or p.y < 0 or p.x > size.x or p.y > size.y:
+					continue
+				var tw: float = 0.25 + 0.45 * float(d[1])
+				var big := float(d[2]) > 0.94
+				c.draw_rect(Rect2(p.floor(), Vector2.ONE * (2.0 if big else 1.0)), Color(0.8, 0.84, 1.0, tw * (0.8 if big else 0.55) * a))
 
 func _draw():
 	var a := 1.0 - zoom
