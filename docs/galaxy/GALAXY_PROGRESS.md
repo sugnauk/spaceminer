@@ -85,6 +85,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5m Show the why: cause lines on shortages, cargo runs and conflict warnings, a law countdown for occupied systems, and the systems that changed hands partly because of you (plan step 5)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [x] 9.6 Anti-snowball and soak: 50-hour soak (`tests_galaxy.gd test_soak`) alone and with a one-faction loyalist; fixes and tuning below
+- [x] Galaxy dev tools (with the phases): `--devtools` launch flag only; F9 atlas graph view, economy and faction inspectors; F10 galaxy time acceleration and a one-hour skip (`core/devtools.gd`, screenshots with `godot/tools/devtools_shot.gd`)
 - [x] 10.1 News feed: delayed reports from real sim events, with source, under Home > News
 - [x] 10.2 History log: wars, changes of hands, colonies, crises and your discoveries, folded into era lines past 120 entries
 - [x] 10.3 Named characters: 32 persistent leaders, admirals, organisation heads, fixers, brokers and rivals tied to the news, the sim, brokers, smuggling and the wanted list (Home > People)
