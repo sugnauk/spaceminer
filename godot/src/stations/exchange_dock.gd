@@ -630,6 +630,21 @@ func undock() -> bool:
 		return to_hangar()
 	return launch_done()
 
+## The flown launch: the hangar hands over to the run out through the bay
+## door (bay_exit.gd), which calls launch_done() once you're clear.
+const BayExit := preload("res://src/stations/bay_exit.gd")
+
+func exit_run(o: Dictionary) -> bool:
+	if node == null or not tr.is_empty():
+		return false
+	var run = BayExit.new()
+	node.queue_free()
+	stage.remove_child(node)
+	node = run
+	stage.add_child(run)
+	run.setup(g, o)
+	return true
+
 ## The hangar's launch animation has finished: fade back out to space.
 func launch_done() -> bool:
 	if node == null or not tr.is_empty():

@@ -1735,6 +1735,37 @@ func test_exchange():
 	ex.node.start_launch()
 	ok(ex.launch_done() and not ex.inside(), "launching from the bay unloads the hangar")
 	ok(g.visible and not g.paused, "space play resumes after undocking")
+	test_bay_exit(ex)
+
+## The flown launch (bay_exit.gd): the hangar hands over to a chase camera
+## run out through the door; you hold short of the door until you are lined
+## up, auto-align lines you up, the shield is crossed, and you are back in
+## space with the hangar gone.
+func test_bay_exit(ex):
+	ok(ex.dock() and ex.in_hangar(), "docked again for the flown launch")
+	var hg = ex.node
+	ok(not hg.can_exit_run(), "tests (and reduced motion) keep the plain hangar launch")
+	var o: Dictionary = hg.exit_opts()
+	ok(str(o.model).begins_with("vx_ship_") and str(o.cls) in ["S", "M", "L", "XL"], "the run flies your hull at its class")
+	ok(ex.exit_run(o) and ex.node != null and ex.node.has_method("lined"), "the hangar hands over to the run out of the bay")
+	var run = ex.node
+	ok(run.stage == "roll" and run.sp.z < run.HOLD_Z, "the run starts back in the bay")
+	var held := false
+	var crossed := false
+	for i in range(30 * 20):
+		run._process(1.0 / 30.0)
+		if run.stage == "line" and i < 30 * 9:
+			run.sp.y = 0.4          # off line: nobody on the stick yet
+			held = held or run.holding
+		elif run.stage == "line":
+			run.auto = true         # E: auto-align
+		if run.ripple >= 0.0:
+			crossed = true
+		if not ex.inside():
+			break
+	ok(held, "off line, the ship holds short of the door")
+	ok(crossed, "lined up, it crosses the atmosphere shield")
+	ok(not ex.inside() and g.visible and not g.paused, "clear of the door, you are back in space")
 
 ## The station (v0.25): floors joined by lifts. On every floor each shop's
 ## open front and each lift can be reached on foot from the floor's lifts

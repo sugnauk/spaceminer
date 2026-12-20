@@ -789,6 +789,9 @@ func _process(dt: float):
 			launch = minf(launch, 0.3)      # lifted off, engines up, waiting on the door
 		if was < 0.62 and launch >= 0.62 and bay < doors.size():
 			doors[bay].pulse()              # through the atmosphere shield
+		if was < EXIT_K and launch >= EXIT_K and can_exit_run():
+			g.exchange.exit_run(exit_opts())   # the flown run out through the door (bay_exit.gd)
+			return
 		if launch_hold >= 0.0:
 			launch = launch_hold
 		if launch >= 1.0 and not g.smoke:
@@ -1055,6 +1058,26 @@ func refresh_bay():
 	ship.build(self, hold_fill())
 	player.p = keep_p
 	baked_scale = Vector2.ZERO
+
+## The flown launch (bay_exit.gd): once the hull starts to slide toward the
+## open door, the chase camera takes over and you fly it out through the
+## shield. Not moored outside, not aboard a capital, not with reduced motion
+## (Settings), not in tests or a frozen dev launch.
+const EXIT_K := 0.34
+
+func can_exit_run() -> bool:
+	if g == null or g.smoke or external or aboard or launch_hold >= 0.0:
+		return false
+	if g.get("settings") != null and bool(g.settings.get("motion", false)):
+		return false
+	return g.get("exchange") != null and g.exchange.has_method("exit_run")
+
+func exit_opts() -> Dictionary:
+	var where := "Your base" if home else ""
+	if where == "" and g.get("exchange") != null and g.get("S") != null and not g.S.is_empty():
+		where = str(g.exchange.label(int(g.S.current)))
+	return {"model": "vx_ship_" + hull_key, "cls": hull_cls if hull_cls in ["S", "M", "L", "XL"] else "M",
+		"bay": bay, "where": where, "seed": int(t * 100.0) + bay}
 
 ## Request launch: the bay door opens, the hull lifts and leaves through it.
 func start_launch():
