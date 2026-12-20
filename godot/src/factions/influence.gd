@@ -23,8 +23,14 @@ extends RefCounted
 ## that holds less of the galaxy than the average pays more on the board
 ## (pay_mult, up to UNDERDOG), which pulls play back towards balance.
 ##
+## Plan step 5: every push, galaxy-event kill and loyalty job leaves a
+## touch on its system. When a system changes hands (a battle, a law
+## handover, a colony claim) soon after you touched it on the winning side,
+## on_flip() records it, and the Factions window names it.
+##
 ## State: S.influence = {log: [{t, why, help, hurt, si, cr, pts}], recent:
-## {fac: [times]}, net: {fac: pushes, + for help, - for hurt}}.
+## {fac: [times]}, net: {fac: pushes, + for help, - for hurt}, touch: [{t,
+## si, help, hurt, why}], flips: [{t, si, from, to, kind, how: [why]}]}.
 
 const MINUTES := 3.0          # one Easy mission ~ this many minutes of the faction's income
 const TIER_STEP := 0.25       # each tier above Easy adds this share
@@ -33,6 +39,10 @@ const TAPER_T := 3600.0
 const FLOOR := 0.5            # share of a garrison's cap a mission push never goes below
 const UNDERDOG := 0.3         # most extra board pay for the faction with the least galaxy
 const LOG := 20
+const TOUCH_T := 1800.0       # a touch counts towards a battle or colony this long
+const LAW_T := 3600.0         # and towards a law handover (an occupation's length) this long
+const TOUCH_MAX := 60
+const FLIPS := 10
 
 var g
 var store_key := "influence"
@@ -43,15 +53,16 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"log": [], "recent": {}, "net": {}}
+	return {"log": [], "recent": {}, "net": {}, "touch": [], "flips": []}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)
-	if not s.get("log") is Array:
-		s.log = []
+	for k in ["log", "touch", "flips"]:
+		if not s.get(k) is Array:
+			s[k] = []
 	for k in ["recent", "net"]:
 		if not s.get(k) is Dictionary:
 			s[k] = {}
@@ -123,6 +134,7 @@ func push(help: String, hurt: String, si: int, tier := 0, why := "contract", for
 		var pts: float = income_rate(x) * MINUTES * 60.0 * tm * weight(x) / g.gsim.STRENGTH_COST
 		out.pts = hit_force(x, si, pts) if force else weaken(x, si, pts)
 		_note(x, -1)
+	touch(si, h, x, why)
 	var lg: Array = st().log
 	lg.append({"t": _now(), "why": why, "help": h, "hurt": x, "si": si, "cr": snappedf(float(out.cr), 0.1), "pts": snappedf(float(out.pts), 0.01)})
 	if lg.size() > LOG:
@@ -267,4 +279,83 @@ func recent(n := 5) -> Array:
 		if str(e.hurt) != "":
 			bits.append(("%s -%.1f garrison" % [short(str(e.hurt)), float(e.pts)]) if float(e.pts) > 0.0 else "%s held (can't fall further)" % short(str(e.hurt)))
 		out.append("%s: %s" % [str(e.why), ", ".join(bits)])
+	return out
+
+# ------------------------------------------------- the why (plan step 5)
+
+## Note that you worked for `help` and against `hurt` at system si (a push,
+## a galaxy-event kill, a loyalty job). A repeat of the same work there
+## within a minute only refreshes the old touch.
+func touch(si: int, help: String, hurt: String, why: String):
+	if si < 0 or (not _ai(help) and not _ai(hurt)):
+		return
+	var tl: Array = st().touch
+	var now := _now()
+	for e in tl:
+		if int(e.si) == si and str(e.help) == help and str(e.hurt) == hurt and str(e.why) == why and now - float(e.t) < 60.0:
+			e.t = now
+			return
+	tl.append({"t": now, "si": si, "help": help if _ai(help) else "", "hurt": hurt if _ai(hurt) else "", "why": why})
+	if tl.size() > TOUCH_MAX:
+		st().touch = tl.slice(tl.size() - TOUCH_MAX)
+
+## Your recent work at si that helped `to` or hurt `from`, newest first.
+func touches(si: int, from: String, to: String, window: float) -> Array:
+	var out: Array = []
+	var now := _now()
+	var tl: Array = st().touch
+	for i in range(tl.size() - 1, -1, -1):
+		var e: Dictionary = tl[i]
+		if now - float(e.t) > window:
+			break
+		if int(e.si) != si:
+			continue
+		if (to != "" and str(e.help) == to) or (from != "" and str(e.hurt) == from):
+			out.append(e)
+	return out
+
+const FLIP_VERB := {"taken": "took", "liberated": "liberated", "law": "now rule", "colony": "claimed"}
+
+## A system changed hands (galaxy_sim battles and sovereignty, colonies).
+## When your recent work there was on the winning side, record it.
+func on_flip(si: int, from: String, to: String, kind: String, offline := false):
+	if not _ai(to):
+		return
+	var ts := touches(si, from, to, LAW_T if kind == "law" else TOUCH_T)
+	if ts.is_empty():
+		return
+	var how: Array = []
+	for e in ts:
+		if not how.has(str(e.why)) and how.size() < 3:
+			how.append(str(e.why))
+	var fl: Array = st().flips
+	fl.append({"t": _now(), "si": si, "from": from, "to": to, "kind": kind, "how": how})
+	if fl.size() > FLIPS:
+		st().flips = fl.slice(fl.size() - FLIPS)
+	if not offline and not g.smoke:
+		g.notify("Partly your doing: " + flip_text(fl.back()), g.factions.color(to))
+
+## "The Clans took Ironwake from the Vharr (your Convoy escort, Battle)".
+func flip_text(e: Dictionary) -> String:
+	var nm := str(g.db.systems[int(e.si)].name) if int(e.si) < g.db.systems.size() else "?"
+	var to := short(str(e.to))
+	var line: String
+	match str(e.kind):
+		"law":
+			line = "%s law now rules %s" % [to, nm]
+		"colony":
+			line = "the %s claimed %s with a new outpost" % [to, nm]
+		_:
+			line = "the %s %s %s" % [to, FLIP_VERB.get(str(e.kind), "took"), nm]
+			if _ai(str(e.from)):
+				line += " from the " + short(str(e.from))
+	line = line.substr(0, 1).to_upper() + line.substr(1)
+	return "%s (your %s)" % [line, ", ".join(e.how)] if not (e.how as Array).is_empty() else line
+
+## Newest first, for the Factions window.
+func flips(n := 5) -> Array:
+	var out: Array = []
+	var fl: Array = st().flips
+	for i in range(fl.size() - 1, maxi(-1, fl.size() - 1 - n), -1):
+		out.append(flip_text(fl[i]))
 	return out

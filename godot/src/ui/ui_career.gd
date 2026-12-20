@@ -55,6 +55,10 @@ func build_trade(body: VBoxContainer):
 			var full: bool = g.market.room(si, k) <= 0
 			row.add_child(ui.btn("Sell all", func(): m.sell(k, have), not at or full, "The station's store is full" if full else "", 8))
 		body.add_child(row)
+		# plan step 5: why a good is short here, from the live sim
+		var cz: String = g.market.cause(si, k)
+		if cz != "":
+			body.add_child(ui.lbl("      Why: " + cz, 7, ui.C_GOLD))
 	var hv: float = m.hold_value()
 	if hv > 0.0:
 		var ins: float = float(m.st().insured)

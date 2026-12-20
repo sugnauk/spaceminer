@@ -82,6 +82,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5j Conflict contracts: live blockades, raids, sieges and growing colonies post real board work (plan step 2)
 - [x] 9.5k Player cargo counts as freight: war-supply and colony-supply runs land as real lots (plan step 3)
 - [x] 9.5l Loyalty and envoy jobs: resistance and pacification work moves an occupied system's loyalty, envoy and proof couriers move faction tension (plan step 4)
+- [x] 9.5m Show the why: cause lines on shortages, cargo runs and conflict warnings, a law countdown for occupied systems, and the systems that changed hands partly because of you (plan step 5)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
@@ -662,3 +663,19 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   the poster's influence taper, repost every 15 min while the cause lasts
   (`cbase` keeps one of each on the board), and the board holds up to 6
   conflict offers. Cards add the loyalty or tension line (`sway_note`).
+- 9.5m notes (show the why, plan step 5): `market.cause(si, good)` reads the
+  live sim for why a store is short: a siege that stopped the works, a
+  maker out of an input, or a blockade, raid, closed route or embargo/war
+  on the way from the nearest maker (breadth first over every route, open
+  or not), else that maker's own trouble. Shown as a "Why:" line in the
+  trade window and at the end of `need_text` (cargo runs).
+  `conflicts.reason(e)` ("the Vharr are at war with the Concord over
+  fighting at Ironwake") goes on every warning and map panel line.
+  `galaxy_sim.law_eta(si)` (-1 not occupied, -2 clock stopped) shows on the
+  map panel, and a warning fires `LAW_WARN` (5 min) ahead of the handover
+  (`S.galaxy.law_warn`). `influence.touch()` notes your work in a system
+  (every push, galaxy-event kills, loyalty jobs); `influence.on_flip()`,
+  called from battles, law handovers and colony claims, records a flip
+  when you worked for the winner or against the loser there within 30 min
+  (60 for law), notifies "Partly your doing", and the Factions window
+  lists the last five.

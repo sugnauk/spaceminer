@@ -97,9 +97,13 @@ func build_influence(body: VBoxContainer):
 	var sm: String = inf.summary()
 	if sm == "":
 		body.add_child(ui.lbl("No missions yet.", 8, ui.C_DIM))
-		return
-	body.add_child(ui.lbl(sm, 8, ui.C_TEXT))
-	body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(inf.recent(5)), 8, ui.C_DIM, 760))
+	else:
+		body.add_child(ui.lbl(sm, 8, ui.C_TEXT))
+		body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(inf.recent(5)), 8, ui.C_DIM, 760))
+	# plan step 5: the systems that changed hands partly because of you
+	var fl: Array = inf.flips(5)
+	if not fl.is_empty():
+		body.add_child(ui.wrap_lbl("Changed hands partly because of you:\n•  " + "\n•  ".join(fl), 8, ui.C_GOLD, 760))
 
 ## Galaxy task 9.3: how the factions stand with each other, why, and the
 ## latest changes.

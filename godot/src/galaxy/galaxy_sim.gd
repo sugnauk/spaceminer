@@ -78,6 +78,7 @@ const SOV_HOLD := 3600.0                      # s of full-garrison occupation to
 const MIN_GRIP := 0.25                        # a thin garrison still wears loyalty, slowly
 const LOYAL_REGROW := 1800.0                  # s for loyalty to grow from 0 to 100
 const NEW_LOYALTY := 20.0                     # loyalty to a sovereign that has just taken over
+const LAW_WARN := 300.0                       # plan step 5: warn this long before an occupied system's law changes
 const RESIST := 0.5                           # income lost to resistance at full loyalty to the old rulers
 const LIBERATE := 1.5                         # a sovereign's eagerness to retake its own systems
 const WAR_GOODS := ["plating", "parts", "coolant"]   # hulls, fittings and fuel (9.2)
@@ -721,6 +722,8 @@ func battles(dt: float, offline: bool):
 			s.owner[k] = str(c.att)
 			s.strength[k] = att
 			flip_sectors(si, old, str(c.att))
+			if g.get("influence") != null:
+				g.influence.on_flip(si, old, str(c.att), "liberated" if str(s.sov.get(k, "")) == str(c.att) else "taken", offline)
 			if not offline and g.galaxy.known(si) >= 1:
 				var sv := str(s.sov.get(k, ""))
 				if sv == str(c.att):
@@ -745,6 +748,7 @@ func sovereignty(dt: float, offline := false):
 			if ctl != "":
 				s.sov[k] = ctl
 			s.loyalty[k] = minf(100.0, loy + 100.0 * dt / LOYAL_REGROW)
+			_law_warned().erase(k)
 			continue
 		var si := int(k)
 		var c: Dictionary = s.contested.get(k, {})
@@ -754,13 +758,45 @@ func sovereignty(dt: float, offline := false):
 		loy -= 100.0 * dt / SOV_HOLD * grip
 		if loy > 0.0:
 			s.loyalty[k] = loy
+			# plan step 5: the handover is an event, announced ahead
+			var lw := _law_warned()
+			if loy * SOV_HOLD / (100.0 * grip) <= LAW_WARN and not lw.has(k):
+				lw[k] = true
+				if not offline and g.galaxy.known(si) >= 1:
+					g.notify("%s: %s law takes over in about %d min unless the %s retake it or win its people back" % [g.db.systems[si].name, g.factions.def(ctl).short, maxi(1, int(ceil(loy * SOV_HOLD / (100.0 * grip) / 60.0))), g.factions.def(sv).short], g.factions.color(ctl))
 			continue
+		_law_warned().erase(k)
 		s.sov[k] = ctl
 		s.loyalty[k] = NEW_LOYALTY
+		if g.get("influence") != null:
+			g.influence.on_flip(si, sv, ctl, "law", offline)
 		if g.get("authority") != null:
 			g.authority.refresh()
 		if not offline and g.galaxy.known(si) >= 1:
 			g.notify("%s is now %s space: %s law applies" % [g.db.systems[si].name, g.factions.def(ctl).short, g.factions.def(ctl).short], g.factions.color(ctl))
+
+## Plan step 5: seconds until an occupied system's law changes at today's
+## grip: -1 when it is not under occupation, -2 while its legal owner is
+## fighting for it (the clock stops).
+func law_eta(si: int) -> float:
+	var s := gs()
+	var k := str(si)
+	var ctl := str(s.owner.get(k, ""))
+	var sv := str(s.sov.get(k, ctl))
+	if sv == "" or sv == "player" or ctl == "player" or ctl == "" or ctl == sv:
+		return -1.0
+	var c: Dictionary = s.contested.get(k, {})
+	if not c.is_empty() and str(c.att) == sv:
+		return -2.0
+	var grip := clampf(float(s.strength.get(k, 0.0)) / maxf(1.0, garrison_cap(si)), MIN_GRIP, 1.0)
+	return float(s.loyalty.get(k, 100.0)) * SOV_HOLD / (100.0 * grip)
+
+## Occupied systems already warned of their law change: {si: true}.
+func _law_warned() -> Dictionary:
+	var s := gs()
+	if not s.get("law_warn") is Dictionary:
+		s.law_warn = {}
+	return s.law_warn
 
 ## Hand ring sectors of reached planets to a system's new owner.
 func flip_sectors(si: int, from: String, to: String):

@@ -317,7 +317,9 @@ func _on_destroyed(info: Dictionary):
 	st().kills = int(st().kills) + 1
 	st().bonds = float(st().bonds) + pay
 	g.notify("Event bond: +%s CR" % g.fmt(pay), COL)
-	# the kill counts in the sim battle too
+	# the kill counts in the sim battle too, and towards who wins it (plan step 5)
+	if g.get("influence") != null:
+		g.influence.touch(int(e.si), str(e.ally), str(e.foe), "kills in " + name_of(e))
 	var k := str(e.si)
 	var c: Dictionary = gs().contested.get(k, {})
 	var hit := float(KILL_STR.get(size, 1.5))
