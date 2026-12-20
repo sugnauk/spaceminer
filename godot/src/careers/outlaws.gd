@@ -145,8 +145,8 @@ func next_planet(o: Dictionary) -> int:
 
 ## Open space beyond a planet's ring, where an outlaw parks.
 func park_pos(wi: int) -> Vector2:
-	if g.S.worlds[wi].get("stub", false):
-		g.rocks.ensure(wi)
+	# ring() is geometry only: no need to generate the planet's belt (that
+	# filled saves with belts of planets the player never visits)
 	var rg: Dictionary = g.rocks.ring(wi)
 	return (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + 1100.0 + rng.randf() * 600.0)).round()
 
