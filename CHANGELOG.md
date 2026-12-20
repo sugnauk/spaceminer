@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.146.3 (2026-12-20)
+
+- The mercenary board no longer lists two identical escorts to the same site.
+- Outlaws on the wanted list no longer share an alias.
+
 ## v0.146.2 (2026-12-20)
 
 - Saves no longer swell by megabytes as the galaxy runs: bounties, rescues, outlaws and galaxy events in far systems no longer generate those planets' whole asteroid belts before you get there.
