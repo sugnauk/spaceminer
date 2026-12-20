@@ -38,6 +38,7 @@ const TAPER := 5              # pushes per faction within TAPER_T at full weight
 const TAPER_T := 3600.0
 const FLOOR := 0.5            # share of a garrison's cap a mission push never goes below
 const UNDERDOG := 0.3         # most extra board pay for the faction with the least galaxy
+const HELP_STOCK := 0.1   # share of a full front stockpile (supply_runs.FULL) one Easy job adds (9.6)
 const LOG := 20
 const TOUCH_T := 1800.0       # a touch counts towards a battle or colony this long
 const LAW_T := 3600.0         # and towards a law handover (an occupation's length) this long
@@ -125,10 +126,15 @@ func push(help: String, hurt: String, si: int, tier := 0, why := "contract", for
 	if h == "" and x == "":
 		return out
 	if h != "":
-		var cr := income_rate(h) * MINUTES * 60.0 * tm * weight(h)
+		var w := weight(h)
+		var cr := income_rate(h) * MINUTES * 60.0 * tm * w
 		var e: Dictionary = g.factions.econ(h)
 		e.credits = float(e.credits) + cr
 		out.cr = cr
+		# 9.6: a faction's garrisons are bound by supply, not money, so help
+		# also lands as war stores at its worst-supplied front
+		if g.get("sruns") != null:
+			out.stock = g.sruns.help(h, si, HELP_STOCK * tm * w)
 		_note(h, 1)
 	if x != "":
 		var pts: float = income_rate(x) * MINUTES * 60.0 * tm * weight(x) / g.gsim.STRENGTH_COST

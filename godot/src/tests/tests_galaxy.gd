@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_soak, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2399,10 +2399,10 @@ func test_colonies():
 	var outpost_t := -1.0
 	var settle_t := -1.0
 	while float(g.S.play_time) - t0 < 7200.0 and settle_t < 0.0:
-		_sup_run(60.0, 10.0)
+		_sup_run(10.0, 10.0)     # look every step: a fresh outpost can be attacked soon after (9.6)
 		if outpost_t < 0.0 and co.fstage(nar) >= 2:
 			outpost_t = float(g.S.play_time) - t0
-			ok(g.galaxy.owner(nar) == "concord" and g.galaxy.sovereign(nar) == "concord" and not g.galaxy.occupied(nar), "delivered goods build an outpost: the Narrows is Concord space, law and all")
+			ok(g.galaxy.owner(nar) == "concord" and g.galaxy.sovereign(nar) == "concord" and not g.galaxy.occupied(nar), "delivered goods build an outpost: the Narrows is Concord space, law and all (%s, %s)" % [g.galaxy.owner(nar), g.galaxy.sovereign(nar)])
 			ok(absf(co.fmult(nar) - 0.5) < 0.01, "an outpost supports half a system's garrison and income")
 		if co.fstage(nar) >= 3:
 			settle_t = float(g.S.play_time) - t0
@@ -2517,7 +2517,9 @@ func test_conflicts():
 	_cf_run(2.0)
 	var sg: Dictionary = cf.get_event(int(s.fleets[0].get("cid", -1))) if not s.fleets.is_empty() else {}
 	ok(str(sg.get("kind", "")) == "siege" and str(sg.phase) == "warn" and "arrives" in cf.text(sg), "a Concord fleet heading for the Narrows is a warning first: %s" % cf.text(sg))
-	_cf_run(30.0)
+	for i in range(15):
+		s.strength[str(nar)] = maxf(150.0, float(s.strength[str(nar)]))    # 9.6: shipyards rebuild slowly, so hold it
+		_cf_run(2.0)
 	for i in range(int(cf.SIEGE_AFTER / 2.0) + 2):
 		s.strength[str(nar)] = 400.0
 		if s.contested.has(str(nar)):
@@ -2973,7 +2975,9 @@ func test_supply_runs():
 	ok(absf(sr.war_need(front) - (need0 - int(j.n))) < 0.01 or sr.war_need(front) == 0.0, "the front's need shrinks while you fly")
 	_sr_dock(front)
 	m.step_jobs()
-	var bump: float = float(j.n) / sr.full(front)
+	# 9.6: finishing it is help for the Concord too, which stores a little more
+	var bump: float = sr.stock(front) / sr.full(front)
+	ok(bump >= float(j.n) / sr.full(front) - 0.001, "the whole load goes into the front's stockpile")
 	ok(m.st().jobs.is_empty() and absf(g.gsim.supply(front) - minf(1.0, 0.4 + bump)) < 0.01, "delivered, the stockpile lifts the front's supply (40%% to %d%%)" % roundi(100.0 * g.gsim.supply(front)))
 	ok(g.gsim.supplied_cap(front) > g.gsim.garrison_cap(front) * (g.gsim.SUPPLY_FLOOR + (1.0 - g.gsim.SUPPLY_FLOOR) * 0.4), "so its supplied garrison cap rises")
 	sr.step(sr.STOCK_T * minf(bump, 1.0) * 0.5)
@@ -3570,6 +3574,277 @@ func test_loyalty_jobs():
 	ok(c.offers.filter(func(o): return str(o.get("role", "")) == "proof" and str(o.get("rb", "")) == "vharr").is_empty(), "no proof jobs for a war already on")
 
 ## Garrison plus what its treasury could buy.
+# ------------------------------------------------ anti-snowball soak (9.6)
+
+const SOAK_H := 50.0
+const SOAK_DT := 20.0         # strategy step (s); the economy steps every minute
+const SOAK_ACT := 360.0       # the loyalist finishes a job every 6 min (10 an hour, past the taper)
+
+## The rival a loyalist works against: whoever f is at war with, else the
+## strongest other faction.
+func _soak_rival(f: String) -> String:
+	var best := ""
+	var bp := -1.0
+	for o in g.gsim.PERSONA:
+		if o == f:
+			continue
+		var p := _power(o) + (1e6 if g.gsim.at_war(f, o) else 0.0)
+		if p > bp:
+			bp = p
+			best = o
+	return best
+
+## A conflict job for f: go to each live conflict f is part of (and its
+## growing colony) and do the first job f posts there.
+func _soak_conflict(f: String) -> bool:
+	var places: Array = []
+	for e in g.conflicts.active():
+		if str(e.phase) != "over" and (str(e.by) == f or str(e.vs) == f or str(e.kind) == "raid"):
+			places.append(int(e.si))
+	var gc: int = g.colonies.growing(f)
+	if gc >= 0:
+		places.append(gc)
+	# loyalty work in occupied systems, envoy and proof work on its borders
+	for si in range(g.galaxy.count()):
+		if g.galaxy.occupied(si) and f in [g.galaxy.owner(si), g.galaxy.sovereign(si)]:
+			places.append(si)
+	var fr := _soak_front(f)
+	if fr[1] >= 0:
+		places.append(int(fr[1]))
+	var here := int(g.S.current)
+	for si in places:
+		var wi: int = g.universe.station_planet(si)
+		if wi < 0:
+			continue
+		g.S.current = wi
+		var cs: Array = g.cjobs.candidates()
+		for c in cs:
+			if str(c.fac) != f:
+				continue
+			var o: Dictionary = g.cjobs.make(c)
+			if o.is_empty():
+				continue
+			g.cjobs.settle(o, g.cjobs.rival(o))
+			g.S.current = here
+			return true
+	g.S.current = here
+	return false
+
+## A supply run for f: war goods to its worst-supplied front, else what its
+## colony needs, loaded out of a real maker's stock and landed.
+func _soak_supply(f: String) -> bool:
+	var mk = g.market
+	var want: Array = []     # [si, good, units, tag]
+	var worst := -1
+	var fr := _soak_front(f)
+	if fr[1] >= 0 and g.sruns.war_need(int(fr[1])) >= g.sruns.MIN_LOAD:
+		worst = int(fr[1])
+	for si in ([] if worst >= 0 else g.gsim.systems_of(f)):
+		if g.sruns.war_need(int(si)) >= g.sruns.MIN_LOAD and (worst < 0 or g.gsim.supply(int(si)) < g.gsim.supply(worst)):
+			worst = int(si)
+	if worst >= 0:
+		for k in g.gsim.WAR_GOODS:
+			want.append([worst, k, g.sruns.war_need(worst), {g.sruns.WAR: f}])
+	var gc: int = g.colonies.growing(f)
+	if gc >= 0:
+		for k in g.colonies.FNEEDS.get(int(g.colonies.fcol(gc).stage), {}):
+			want.append([gc, k, g.sruns.col_need(gc, k), {g.sruns.COL: gc}])
+	for w in want:
+		if float(w[2]) < g.sruns.MIN_LOAD:
+			continue
+		for a in range(g.db.systems.size()):
+			if mk.role(a, str(w[1])) != "sell" or mk.spare(a, str(w[1])) < g.sruns.MIN_LOAD or not g.colonies._usable(f, a) or mk.hops(a, int(w[0])) == INF:
+				continue
+			var lot: Dictionary = mk.carry(a, int(w[0]), str(w[1]), int(minf(float(w[2]), minf(60.0, mk.spare(a, str(w[1]))))), w[3])
+			if lot.is_empty():
+				continue
+			mk.deliver(int(lot.id))
+			g.influence.push(f, "", int(w[0]), 1, "Supply run")
+			return true
+	return false
+
+## Interdict one of a rival's freight lots (piracy.taken, then the lot is lost).
+func _soak_piracy(f: String) -> bool:
+	var foe := _soak_rival(f)
+	for lot in g.market.freight():
+		if int(lot.get("hauler", -1)) == g.market.PLAYER or g.piracy.owner(lot) != foe:
+			continue
+		g.piracy.taken(lot, int(g.db.systems[int(lot.from)].first), {"id": -1})
+		g.market.lose(int(lot.id))
+		return true
+	return false
+
+## The front a loyalist pushes: the weakest rival-held system next to f
+## that can change hands, and f's strongest system beside it ([-1, -1]
+## when f borders nothing it can take).
+func _soak_front(f: String) -> Array:
+	var gs: Dictionary = g.galaxy.state()
+	var best := [-1, -1]
+	var lo := INF
+	for si in g.gsim.systems_of(f):
+		for j in g.db.systems[int(si)].lanes:
+			j = int(j)
+			var o: String = g.galaxy.owner(j)
+			if o == "" or o == f or o == "player" or g.galaxy.protected(j):
+				continue
+			var sj := float(gs.strength.get(str(j), 0.0))
+			if sj < lo or (j == best[0] and float(gs.strength.get(str(si), 0.0)) > float(gs.strength.get(str(best[1]), 0.0))):
+				lo = sj
+				best = [j, int(si)]
+	return best
+
+## One finished job for f, rotating through the kinds of work it posts,
+## all aimed at the same front (the worst case for the other factions).
+func _soak_act(f: String, k: int) -> String:
+	var fr := _soak_front(f)
+	for i in range(4):
+		match (k + i) % 4:
+			0:
+				if _soak_conflict(f):
+					return "conflict"
+			1:
+				if _soak_supply(f):
+					return "supply"
+			2:
+				if _soak_piracy(f):
+					return "piracy"
+			3:
+				if fr[0] >= 0:
+					g.influence.push(f, g.galaxy.owner(int(fr[0])), int(fr[0]), 2, "Contract")
+				else:
+					var mine: Array = g.gsim.systems_of(f)
+					g.influence.push(f, _soak_rival(f), int(mine[k % mine.size()]), 2, "Contract")
+				return "contract"
+	return ""
+
+## 50 accelerated hours of the whole galaxy (economy, freight, colonies,
+## sovereignty, supply, diplomacy, conflicts, mission influence), with an
+## optional loyalist who only ever works for one faction. Returns what was
+## measured.
+func _soak(loyal: String) -> Dictionary:
+	t.fresh()
+	open_all()
+	if loyal != "":
+		g.S.standing[loyal] = 60.0     # a loyalist has earned the faction's trust
+	var gs: Dictionary = g.galaxy.state()
+	var fs: Array = g.gsim.PERSONA.keys()
+	var out := {"min": {}, "max": {}, "share_max": {}, "flips": 0, "acts": {}, "end": {}, "share": {}, "power": {}, "wars": 0, "cols": 0, "cfl": 0, "atk": {}, "avg": {}}
+	for f in fs:
+		out.min[f] = 99
+		out.max[f] = 0
+		out.share_max[f] = 0.0
+	var prev: Dictionary = gs.owner.duplicate()
+	var tm := 0.0
+	var act_t := 0.0
+	var mk_t := 0.0
+	var k := 0
+	var steps := int(SOAK_H * 3600.0 / SOAK_DT)
+	out.start = {}
+	for f in fs:
+		out.start[f] = g.gsim.systems_of(f).size()
+	for i in range(steps):
+		g.S.play_time = float(g.S.play_time) + SOAK_DT
+		mk_t += SOAK_DT
+		if mk_t >= 60.0:
+			g.market.sim(mk_t)
+			g.sruns.step(mk_t)
+			mk_t = 0.0
+		var c0: Dictionary = gs.contested.duplicate()
+		g.gsim.strategy(SOAK_DT, true)
+		for kk in gs.contested:
+			if not c0.has(kk):
+				var key := "%s>%s" % [gs.contested[kk].att, g.db.systems[int(kk)].key]
+				out.atk[key] = int(out.atk.get(key, 0)) + 1
+		if loyal != "":
+			act_t += SOAK_DT
+			if act_t >= SOAK_ACT:
+				act_t = 0.0
+				var a := _soak_act(loyal, k)
+				k += 1
+				out.acts[a] = int(out.acts.get(a, 0)) + 1
+		tm += SOAK_DT
+		if tm >= 600.0:
+			tm = 0.0
+			for kk in gs.owner:
+				if str(prev.get(kk, "")) != str(gs.owner[kk]):
+					out.flips += 1
+			prev = gs.owner.duplicate()
+			for f in fs:
+				var n: int = g.gsim.systems_of(f).size()
+				out.min[f] = mini(out.min[f], n)
+				out.max[f] = maxi(out.max[f], n)
+				out.share_max[f] = maxf(out.share_max[f], g.galaxy.share(f))
+				out.avg[f] = float(out.avg.get(f, 0.0)) + g.galaxy.share(f) * 600.0 / (SOAK_H * 3600.0)
+	for f in fs:
+		out.end[f] = g.gsim.systems_of(f).size()
+		out.share[f] = snappedf(g.galaxy.share(f), 0.001)
+		out.power[f] = int(_power(f))
+	out.cfl = g.conflicts.log_list().size()
+	out.cols = (gs.get("fcol_log", []) as Array).size()
+	out.wars = (gs.get("dlog", []) as Array).size()
+	# everything the sim keeps (not the generated planet rings, which are
+	# whatever worlds jobs touched, saved compressed like any visited world)
+	var keep: Dictionary = g.S.duplicate()
+	keep.erase("worlds")
+	out.save = JSON.stringify(keep).length()
+	out.homes = true
+	for si in range(g.galaxy.count()):
+		var hf := str(g.db.systems[si].get("faction", ""))
+		if g.galaxy.protected(si) and hf != "" and g.galaxy.owner(si) != hf:
+			out.homes = false
+	out.finite = true
+	for f in fs:
+		out.finite = out.finite and float(g.factions.econ(f).credits) >= 0.0 and g.gsim.total_strength(f) < 1e6
+	return out
+
+func _soak_line(name: String, r: Dictionary) -> String:
+	var parts: Array = []
+	for f in g.gsim.PERSONA:
+		parts.append("%s %d-%d (end %d, %.0f%%, avg %.0f%%)" % [f, int(r.min[f]), int(r.max[f]), int(r.end[f]), 100.0 * float(r.share[f]), 100.0 * float(r.avg[f])])
+	return "  soak %s: %s; %d border changes, %d conflict log, %d colony log, %d diplomacy log, sim state %d KB, jobs %s" % [
+		name, ", ".join(parts), int(r.flips), int(r.cfl), int(r.cols), int(r.wars), int(r.save) / 1024, str(r.acts)]
+
+## Task 9.6: no faction snowballs. 50 simulated hours of everything from
+## 9.1 to 9.5 and the mission plan keep all three factions alive (at least 3
+## systems each, balance doc section 6) with borders that move; a loyalist
+## who only ever works for one faction nudges the galaxy its way but cannot
+## flip it alone.
+func test_soak():
+	var t0 := Time.get_ticks_msec()
+	var runs := {"": _soak("")}
+	print(_soak_line("alone", runs[""]))
+	# the loyalist works for the faction that does worst alone and has a
+	# front to push (the Clans are boxed in by the free port and the home
+	# cluster, so a Clan loyalist could move nothing)
+	var pick := ""
+	for f in g.gsim.PERSONA:
+		if _soak_front(f)[0] >= 0 and (pick == "" or float(runs[""].avg[f]) < float(runs[""].avg[pick])):
+			pick = f
+	ok(pick != "", "some faction has a front a player can push (%s)" % pick)
+	if pick == "":
+		return
+	runs[pick] = _soak(pick)
+	print(_soak_line("for " + pick, runs[pick]))
+	print("  soak: %d runs of %d h in %.1f s" % [runs.size(), int(SOAK_H), (Time.get_ticks_msec() - t0) / 1000.0])
+	for f in runs:
+		var r: Dictionary = runs[f]
+		var who: String = "alone" if str(f) == "" else "for the " + str(f)
+		var alive := true
+		var top := 0.0
+		for x in g.gsim.PERSONA:
+			alive = alive and int(r.min[x]) >= int(r.start[x])
+			top = maxf(top, float(r.share_max[x]))
+		ok(r.homes and alive, "soak %s: every faction keeps its home region and never drops below the systems it started with %s" % [who, str(r.min)])
+		ok(int(r.flips) >= 1, "soak %s: borders change (%d times)" % [who, int(r.flips)])
+		ok(top < 0.5, "soak %s: no faction ever holds half the galaxy (most %d%%)" % [who, int(top * 100.0)])
+		ok(r.finite and int(r.save) < 2 * 1024 * 1024, "soak %s: treasuries and fleets stay finite, sim state %d KB (under 2 MB)" % [who, int(r.save) / 1024])
+	var c: Dictionary = runs[""]
+	ok(int(c.end.concord) >= 3 and int(c.end.vharr) >= 3 and int(c.end.rust) >= 3, "left alone, all three hold at least 3 systems after 50 h %s" % str(c.end))
+	# one player nudges the galaxy, never flips it alone (no majority above)
+	var gain: float = float(runs[pick].avg[pick]) - float(c.avg[pick])
+	ok(gain >= 0.05, "working only for the %s wins them ground (%d%% of the galaxy on average vs %d%% alone)" % [pick, int(100.0 * float(runs[pick].avg[pick])), int(100.0 * float(c.avg[pick]))])
+	ok(int(runs[pick].flips) > int(c.flips), "and keeps the front moving (%d border changes vs %d alone)" % [int(runs[pick].flips), int(c.flips)])
+
 func _power(f: String) -> float:
 	return g.gsim.total_strength(f) + float(g.factions.econ(f).credits) / g.gsim.STRENGTH_COST
 

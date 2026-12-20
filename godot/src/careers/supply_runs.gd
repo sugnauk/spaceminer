@@ -94,6 +94,21 @@ func receive(lot: Dictionary, n: float) -> float:
 	st().stock[str(si)] = s
 	return used
 
+## Mission help (influence.push, 9.6): `share` of a full stockpile for
+## faction f at si if it holds it and runs short, else at its worst-supplied
+## system. Returns the units stored.
+func help(f: String, si: int, share: float) -> float:
+	var to := -1
+	if g.galaxy.owner(si) == f and g.gsim.supply(si) < 1.0:
+		to = si
+	else:
+		for m in g.gsim.systems_of(f):
+			if g.gsim.supply(int(m)) < 1.0 and (to < 0 or g.gsim.supply(int(m)) < g.gsim.supply(to)):
+				to = int(m)
+	if to < 0 or share <= 0.0:
+		return 0.0
+	return receive({"to": to, "war": f}, share * full(to))
+
 ## The garrisons use their stockpiles up: a full one lasts STOCK_T.
 func step(dt: float):
 	var stk: Dictionary = st().stock

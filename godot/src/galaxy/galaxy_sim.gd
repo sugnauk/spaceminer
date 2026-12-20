@@ -84,6 +84,8 @@ const LIBERATE := 1.5                         # a sovereign's eagerness to retak
 const WAR_GOODS := ["plating", "parts", "coolant"]   # hulls, fittings and fuel (9.2)
 const SUPPLY_FLOOR := 0.35                    # share of its cap a cut-off garrison still holds (local stores, militia)
 const SUPPLY_WEAR := 1.0 / 1800.0             # share of an unsupplied surplus lost each second
+const COLONY_CAP := 160.0                   # most garrison a system outside the faction home regions supports (9.6)
+const REBUILD_T := 900.0                     # s for shipyards to build a garrison from nothing to its cap (9.6)
 const TRADE_SHARE := 0.25                     # works in unclaimed space sell this share to any faction
 
 var _supply := {}                             # si -> 0..1, worked out each strategy step
@@ -282,6 +284,10 @@ func garrison_cap(si: int) -> float:
 	var c := 40.0 + float(sy.value) * 2.5
 	if str(sy.archetype) == "stronghold":
 		c *= 2.0
+	# 9.6: a colony in independent space is no fortress world, however rich
+	# (else the first to settle the Narrows holds it for good)
+	if str(sy.get("faction", "")) == "":
+		c = minf(c, COLONY_CAP)
 	# 9.5: a faction outpost supports half, a settlement all of it
 	if g.get("colonies") != null:
 		c *= g.colonies.fmult(si)
@@ -383,7 +389,7 @@ func strategy(dt: float, offline := false):
 			if room <= 0.0 or budget < STRENGTH_COST:
 				continue
 			var buy := minf(room, budget / STRENGTH_COST)
-			buy = minf(buy, garrison_cap(si) * 0.05 * dt)  # shipyards take time
+			buy = minf(buy, garrison_cap(si) * dt / REBUILD_T)  # shipyards take time
 			s.strength[str(si)] = cur + buy
 			budget -= buy * STRENGTH_COST
 			e.credits = float(e.credits) - buy * STRENGTH_COST
@@ -403,13 +409,19 @@ func strategy(dt: float, offline := false):
 			for si in mine:
 				s.strength[str(si)] = float(s.strength.get(str(si), 0.0)) * 0.98
 			e.credits = 0.0
-		expand(f, p, rng, offline)
-		attack(f, p, rng)
+		expand(f, p, rng, offline, dt)
+		attack(f, p, rng, dt)
 	# 9.5: faction colonies order the goods they need to grow
 	if g.get("colonies") != null:
 		g.colonies.faction_step(dt, offline)
 	move_fleets(dt)
-	battles(dt, offline)
+	# 9.6: long steps (offline catch-up, soaks) fight in STRAT_DT slices so a
+	# battle comes out the same however coarse the step
+	var left := dt
+	while left > 0.0:
+		var bdt := minf(left, STRAT_DT)
+		battles(bdt, offline)
+		left -= bdt
 	# 9.4: blockades, raids, sieges and liberations from what just happened
 	if g.get("conflicts") != null:
 		g.conflicts.step(dt, rng, offline)
@@ -480,6 +492,7 @@ func supply_of(f: String, group: Array, avail := {}) -> Dictionary:
 	for si in group:
 		need += garrison_cap(si)
 	need /= maxf(1.0, float(base.cap))
+	need *= overreach(f)
 	var out := {}
 	for k in WAR_GOODS:
 		var have := 0.0
@@ -488,6 +501,18 @@ func supply_of(f: String, group: Array, avail := {}) -> Dictionary:
 				have += float(wk[1])
 		out[k] = clampf(have / maxf(1.0, float(base[k]) * need), 0.0, 1.0)
 	return out
+
+## 9.6 anti-snowball (balance doc section 5: holding more costs more): each
+## system a faction holds beyond its home region raises what all its
+## garrisons need, the more so the more it holds, so a sprawling faction
+## runs thinner everywhere and can be pushed back.
+const OVERREACH := 0.08
+func overreach(f: String) -> float:
+	var extra := 0
+	for si in systems_of(f):
+		if str(g.db.systems[int(si)].get("faction", "")) != f:
+			extra += 1
+	return 1.0 + OVERREACH * extra * extra
 
 ## The works making each war good right now (not stopped, not short of an
 ## input): {good: [[si, capacity, holder]]}.
@@ -562,13 +587,18 @@ func refresh_supply():
 			for si in group:
 				_supply[int(si)] = r
 
+## Chance over a step of dt of something with chance p per STRAT_DT step,
+## so offline catch-up and soak runs in long steps decide as often as play.
+func chance(p: float, dt: float) -> float:
+	return 1.0 - pow(1.0 - clampf(p, 0.0, 1.0), dt / STRAT_DT)
+
 ## Survey the best free neighbouring system the treasury can afford for a
 ## colony (9.5: factions/colonies.gd). The system becomes the faction's
 ## only once delivered goods have built an outpost there; a faction grows
 ## one colony at a time.
-func expand(f: String, p: Dictionary, rng: RandomNumberGenerator, offline: bool):
+func expand(f: String, p: Dictionary, rng: RandomNumberGenerator, offline: bool, dt := STRAT_DT):
 	var e: Dictionary = g.factions.econ(f)
-	if rng.randf() > float(p.expand) * 0.2:
+	if rng.randf() > chance(float(p.expand) * 0.2 / lead_mult(f), dt):
 		return
 	var col = g.get("colonies")
 	if col != null and col.growing(f) >= 0:
@@ -612,46 +642,84 @@ func free_for_faction(si: int) -> bool:
 	return g.galaxy.player_sector_share(si) < 0.5
 
 func at_war_or_rival_edge(f: String, o: String, mine: float, theirs: float) -> bool:
+	var lead := lead_vs(f, o)
 	if at_war(f, o):
-		return mine > theirs * 1.15
+		return mine > theirs * 1.15 * lead
 	if rivals(f, o):
-		return mine > theirs * 3.0
+		return mine > theirs * 3.0 * lead
 	return false
 
-## Send a fleet from a strong border system against a weaker enemy system.
-func attack(f: String, p: Dictionary, rng: RandomNumberGenerator):
+## 9.6 anti-snowball: how a faction's galaxy share compares with the fair
+## share of the three: above 1 for the leader, below for the underdogs.
+## A leader needs a bigger edge to attack and expands less often; an
+## underdog fights back with less (clamped LEAD_MIN..LEAD_MAX).
+const LEAD_MIN := 0.85
+const LEAD_MAX := 2.0
+func lead_mult(f: String) -> float:
+	var tot := 0.0
+	for o in PERSONA:
+		tot += g.galaxy.share(o)
+	if tot <= 0.0:
+		return 1.0
+	return clampf(g.galaxy.share(f) / (tot / PERSONA.size()), LEAD_MIN, LEAD_MAX)
+
+const SEND := 0.6         # share of each border garrison an offensive takes
+## The same between two factions at odds: the bigger needs the bigger edge.
+func lead_vs(f: String, o: String) -> float:
+	return clampf(g.galaxy.share(f) / maxf(0.01, g.galaxy.share(o)), LEAD_MIN, LEAD_MAX)
+
+## Send a fleet against a weaker enemy system, gathered from every one of
+## the faction's systems next to it (9.6: a combined offensive, so a big
+## prize can be retaken by a faction with no single fortress beside it).
+func attack(f: String, p: Dictionary, rng: RandomNumberGenerator, dt := STRAT_DT):
 	var s := gs()
-	if rng.randf() > float(p.aggr) * 0.25:
+	if rng.randf() > chance(float(p.aggr) * 0.25, dt):
 		return
 	for fl in s.fleets:
 		if str(fl.fac) == f:
 			return   # one offensive at a time keeps fronts readable
-	var best: Array = []
-	var best_ratio := 0.0
+	var near := {}           # enemy system -> [own systems next to it]
 	for si in systems_of(f):
-		var mine := float(s.strength.get(str(si), 0.0))
 		for j in g.db.systems[si].lanes:
 			j = int(j)
 			var o := str(s.owner.get(str(j), ""))
 			if o == "" or o == f or o == "player" or g.db.is_home(j):
 				continue
-			if s.contested.has(str(j)):
+			# 9.6: protected home regions never fall, so no fleet is wasted on them
+			if g.galaxy.protected(j) or s.contested.has(str(j)):
 				continue
-			var theirs: float = float(s.strength.get(str(j), 0.0)) * float(g.galaxy.defence_mult(j))
-			if not at_war_or_rival_edge(f, o, mine, theirs):
-				continue
-			var ratio := mine / maxf(1.0, theirs)
-			if str(s.sov.get(str(j), "")) == f:
-				ratio *= LIBERATE     # its own people, under an occupier
-			if ratio > best_ratio:
-				best_ratio = ratio
-				best = [si, j]
+			if not near.has(j):
+				near[j] = []
+			near[j].append(si)
+	var best: Array = []
+	var best_ratio := 0.0
+	for j in near:
+		var o := str(s.owner.get(str(j), ""))
+		var mine := 0.0
+		for si in near[j]:
+			mine += float(s.strength.get(str(si), 0.0))
+		var theirs: float = float(s.strength.get(str(j), 0.0)) * float(g.galaxy.defence_mult(j))
+		# 9.6: judge the edge on the fleet it would send, not the garrisons
+		# it leaves behind (Lanchester: it wins only if it outweighs theirs)
+		if not at_war_or_rival_edge(f, o, mine * SEND, theirs):
+			continue
+		var ratio := mine / maxf(1.0, theirs)
+		if str(s.sov.get(str(j), "")) == f:
+			ratio *= LIBERATE     # its own people, under an occupier
+		if ratio > best_ratio:
+			best_ratio = ratio
+			best = [j]
 	if best.is_empty():
 		return
-	var from: int = best[0]
-	var to: int = best[1]
-	var send := float(s.strength.get(str(from), 0.0)) * 0.6
-	s.strength[str(from)] = float(s.strength.get(str(from), 0.0)) - send
+	var to: int = best[0]
+	var from: int = -1
+	var send := 0.0
+	for si in near[to]:
+		var cur := float(s.strength.get(str(si), 0.0))
+		if from < 0 or cur > float(s.strength.get(str(from), 0.0)):
+			from = si
+		send += cur * SEND
+		s.strength[str(si)] = cur * (1.0 - SEND)
 	var d: float = g.db.systems[from].pos.distance_to(g.db.systems[to].pos)
 	var eta := 20.0 + d * 120.0
 	s.fleets.append({"fac": f, "from": from, "to": to, "strength": send, "eta": eta, "total": eta})
