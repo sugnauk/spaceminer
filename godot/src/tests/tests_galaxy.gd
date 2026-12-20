@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -3108,6 +3108,93 @@ func test_conflict_jobs():
 ## Loyalty and envoy jobs (plan step 4): an occupied system posts
 ## resistance and pacification work that moves its loyalty; faction pairs
 ## post envoy and proof work that moves their tension.
+## Plan step 5 "show the why": systems that changed hands partly because of
+## you, a countdown before an occupied system's law changes, the reason on
+## every conflict warning, and why a station is short of a good.
+func test_show_why():
+	t.fresh()
+	var inf = g.influence
+	var sim = g.gsim
+	var s: Dictionary = g.galaxy.state()
+	var cr: int = g.db.system_by_key("crossroads")
+	var k := str(cr)
+	_sov_settle(cr)
+	# a battle you did nothing in is not your doing
+	_sov_conquer(cr, "rust")
+	ok(inf.st().flips.is_empty(), "a system taken without you is not on your list")
+	_sov_conquer(cr, "concord")
+	_sov_settle(cr)
+	# work against its holder there, then it falls: partly your doing
+	inf.touch(cr, "rust", "concord", "Sabotage run")
+	_sov_conquer(cr, "rust")
+	ok(inf.st().flips.size() == 1 and str(inf.st().flips[0].kind) == "taken", "a system taken after your work there is recorded")
+	var line: String = inf.flips(5)[0] if not inf.flips(5).is_empty() else ""
+	ok("Crossroads" in line and "Sabotage run" in line and "Rustbanner" in line, "the Factions window names it and how: %s" % line)
+	# the law countdown
+	var eta: float = sim.law_eta(cr)
+	ok(eta > 3000.0 and eta <= sim.SOV_HOLD + 1.0, "under occupation the law changes in about an hour (%d min)" % int(eta / 60.0))
+	ok("law in about" in g.ui.w_galaxy.sovereign_text(cr), "the map panel says when: %s" % g.ui.w_galaxy.sovereign_text(cr))
+	s.contested[k] = {"att": "concord", "def": "rust", "s": 10.0, "from": 0, "t": 0.0}
+	ok(sim.law_eta(cr) == -2.0 and "clock stopped" in g.ui.w_galaxy.sovereign_text(cr), "the clock stops while the legal owner fights for it")
+	s.contested.erase(k)
+	ok(sim.law_eta(g.db.system_by_key("highbank")) == -1.0, "an unoccupied system has no law clock")
+	inf.touch(cr, "rust", "concord", "Patrol")
+	var mins := 0
+	var warned_at := -1.0
+	while g.galaxy.sovereign(cr) == "concord" and mins < 120:
+		sim.sovereignty(60.0, true)
+		if warned_at < 0.0 and sim._law_warned().has(k):
+			warned_at = sim.law_eta(cr)
+		mins += 1
+	ok(warned_at >= 0.0 and warned_at <= sim.LAW_WARN, "the handover is announced about %d min ahead (%.0f s)" % [int(sim.LAW_WARN / 60.0), warned_at])
+	ok(g.galaxy.sovereign(cr) == "rust" and not sim._law_warned().has(k), "then the law changes and the warning clears")
+	ok(str(inf.st().flips.back().kind) == "law" and "Patrol" in inf.flips(1)[0], "a law handover after your pacification work is yours too: %s" % inf.flips(1)[0])
+	# conflict warnings say why
+	t.fresh()
+	var cf = g.conflicts
+	g.diplomacy.rel("concord", "vharr").state = "war"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var e: Dictionary = cf.plan_blockade("concord", rng)
+	ok(not e.is_empty() and "at war" in cf.reason(e), "a blockade gives its reason: %s" % (cf.reason(e) if not e.is_empty() else "none"))
+	var pl: Array = cf.panel_lines(g.db.system_by_key("narrows"))
+	ok(not pl.is_empty() and "at war" in str(pl[0]), "and so does the map panel: %s" % str(pl))
+	# why a station is short
+	t.fresh()
+	var mk = g.market
+	var buyer := -1
+	var good := ""
+	for si in range(g.db.systems.size()):
+		for gk in g.merchant.GOODS:
+			if mk.role(si, str(gk)) == "buy" and buyer < 0:
+				buyer = si
+				good = str(gk)
+	ok(buyer >= 0, "some station buys a good")
+	if buyer >= 0:
+		ok(mk.cause(buyer, good) == "", "a stocked station needs no reason")
+		mk.inv(buyer)[good] = 0.0
+		var shut: Array = []
+		for r in g.routes.all():
+			if int(r.ia) == buyer or int(r.ib) == buyer:
+				g.routes.blockade(str(r.id), 600.0, "vharr")
+				shut.append(str(r.id))
+		var why: String = mk.cause(buyer, good)
+		ok("blockade" in why, "an empty store behind a blockade says so: %s" % why)
+		ok("Why:" in mk.need_text(buyer, good), "and so does a cargo run to it: %s" % mk.need_text(buyer, good))
+		for id in shut:
+			g.routes.lift(id)
+	var maker := -1
+	var mg := ""
+	for si in range(g.db.systems.size()):
+		for gk in g.merchant.GOODS:
+			if mk.role(si, str(gk)) == "sell" and maker < 0:
+				maker = si
+				mg = str(gk)
+	if maker >= 0:
+		mk.disrupt(maker, 60.0)
+		ok("works stopped" in mk.cause(maker, mg), "a maker whose works are down says so: %s" % mk.cause(maker, mg))
+		mk.restore(maker)
+
 func test_loyalty_jobs():
 	var cj = g.cjobs
 	t.fresh()

@@ -349,7 +349,14 @@ func owner_text(si: int) -> String:
 ## Task 9.1: an occupied system's legal owner and how loyal its people are.
 func sovereign_text(si: int) -> String:
 	var sv: String = g.galaxy.sovereign(si)
-	return "%s by law, under occupation; loyalty %d%%" % [str(g.factions.def(sv).name), int(roundf(g.galaxy.loyalty(si)))]
+	var t := "%s by law, under occupation; loyalty %d%%" % [str(g.factions.def(sv).name), int(roundf(g.galaxy.loyalty(si)))]
+	# plan step 5: when the handover comes, so it is an event, not a surprise
+	var eta: float = g.gsim.law_eta(si) if g.get("gsim") != null else -1.0
+	if eta == -2.0:
+		t += "; law clock stopped while the %s fight for it" % str(g.factions.def(sv).short)
+	elif eta >= 0.0:
+		t += "; %s law in about %d min" % [str(g.factions.def(g.galaxy.owner(si)).short), maxi(1, int(ceil(eta / 60.0)))]
+	return t
 
 func services_text(si: int) -> String:
 	if str(g.db.systems[si].archetype) == "abandoned":

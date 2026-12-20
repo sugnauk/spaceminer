@@ -177,6 +177,28 @@ func text(e: Dictionary) -> String:
 			return "%s %s %s, held by the %s" % [who(str(e.by)), "liberating" if verb == "liberate" else "besieging", place, who(str(e.vs))]
 	return place
 
+## Plan step 5: the short reason behind an event, for warnings and the
+## map panel ("at war with the Concord over fighting at Ironwake").
+func reason(e: Dictionary) -> String:
+	var by := str(e.get("by", ""))
+	var vs := str(e.get("vs", ""))
+	if by == PIRATES:
+		return "pirates prey on the busy routes round Gallows Rock"
+	if str(e.get("kind", "")) == "liberation":
+		return "%s is %s space by law; the %s want it back" % [sname(int(e.si)), who(by), who(by)]
+	if vs == "" or vs == by or vs == PIRATES or g.get("gsim") == null:
+		return ""
+	var over := ""
+	if g.get("diplomacy") != null:
+		var c := str(g.diplomacy.rel(by, vs).get("cause", ""))
+		if c != "" and c != "old grievances":
+			over = " over " + c
+	if g.gsim.at_war(by, vs):
+		return "the %s are at war with the %s%s" % [who(by), who(vs), over]
+	if g.gsim.rivals(by, vs):
+		return "the %s and the %s are close to war%s" % [who(by), who(vs), over]
+	return ""
+
 # ------------------------------------------------------------------- step
 
 ## One strategy step (galaxy_sim.strategy, after battles).
@@ -579,7 +601,8 @@ func on_plan(e: Dictionary) -> bool:
 func _warn(e: Dictionary, msg: String, offline: bool, banner := true):
 	if offline or g.smoke or not relevant(e):
 		return
-	g.notify(msg, col(e))
+	var rs := reason(e)
+	g.notify(msg + ((" Why: %s." % rs) if rs != "" and str(e.phase) != "over" else ""), col(e))
 	if banner and g.get("progress") != null:
 		var here: int = g.db.system_of(int(g.S.current))
 		if on_plan(e) or _systems(e).has(here):
@@ -591,7 +614,8 @@ func _warn(e: Dictionary, msg: String, offline: bool, banner := true):
 func panel_lines(si: int) -> Array:
 	var out: Array = []
 	for e in at(si):
-		out.append(text(e))
+		var rs := reason(e)
+		out.append(text(e) + ((" (%s)" % rs) if rs != "" else ""))
 	return out
 
 ## Recent log lines, newest first.

@@ -540,6 +540,8 @@ func _grow(si: int, offline: bool):
 		s.loyalty[str(si)] = 100.0
 		s.strength[str(si)] = g.gsim.garrison_cap(si) * 0.15
 		g.gsim.flip_sectors(si, "", f)
+		if g.get("influence") != null:
+			g.influence.on_flip(si, "", f, "colony", offline)
 		_flog(si, "The %s outpost on %s is open: %s is now %s space" % [_fname(f), fplace(si), g.db.systems[si].name, _fname(f)], offline, g.factions.color(f))
 	else:
 		_flog(si, "The %s colony on %s has grown into a settlement" % [_fname(f), fplace(si)], offline, g.factions.color(f))

@@ -778,7 +778,8 @@ func need_text(to: int, k: String) -> String:
 		why += " and no supply is coming"
 	elif inbound(to, k) >= 1.0:
 		why += ", %d on the way" % int(inbound(to, k))
-	return "%s needs it: %s." % [g.universe.station_name(to), why]
+	var c := cause(to, k)
+	return "%s needs it: %s.%s" % [g.universe.station_name(to), why, ("  Why: %s." % c) if c != "" else ""]
 
 ## Unload a contract into the buyer's store (you deliver it); what will
 ## not fit spills. Returns the units the store took.
@@ -811,4 +812,100 @@ func stock_text(si: int, k: String) -> String:
 			if stock(si, k) < target(si, k) * 0.5 and not _hops.is_empty() and source(si, k) < 0:
 				return "wants %d, no supply" % r
 			return "wants %d" % r
+	return ""
+
+# ------------------------------------------------- the why (plan step 5)
+
+## Why a station is short of a good, in a few words for the trade terminal
+## and cargo runs ("" when it isn't short or nothing in the galaxy explains
+## it). Reads the live sim: a siege that stopped the works, a maker out of
+## an input, a blockade, a raid or an embargo on the way from the nearest
+## maker, or that maker's own trouble. depth stops input chains looping.
+func cause(si: int, k: String, depth := 0) -> String:
+	if depth > 1 or si < 0 or si >= g.db.systems.size():
+		return ""
+	match role(si, k):
+		"sell":
+			if is_down(si):
+				var sg := _siege_at(si)
+				return ("works stopped: %s" % sg) if sg != "" else "works stopped"
+			var miss := short(si, k)
+			if miss.is_empty():
+				return ""
+			var why := cause(si, str(miss[0]), depth + 1)
+			return "out of %s%s" % [_gname(str(miss[0])), (": " + why) if why != "" else ""]
+		"buy":
+			if stock(si, k) >= target(si, k) * 0.5:
+				return ""
+			return _supply_cause(si, k, depth)
+	return ""
+
+func _gname(k: String) -> String:
+	return str(g.merchant.GOODS[k].name).to_lower() if g.merchant.GOODS.has(k) else k
+
+## "the Vharr are besieging Ironwake" ("" when no siege is on there).
+func _siege_at(si: int) -> String:
+	if g.get("conflicts") == null:
+		return ""
+	for e in g.conflicts.at(si):
+		if str(e.kind) in ["siege", "liberation"] and str(e.phase) == "on" and int(e.si) == si:
+			return "the %s are %s %s" % [g.conflicts.who(str(e.by)), "liberating" if str(e.kind) == "liberation" else "besieging", g.conflicts.sname(si)]
+	return ""
+
+## Why a buyer's supply of k is thin: walk every route (open or not) out
+## to the nearest maker and report the first thing in the way.
+func _supply_cause(si: int, k: String, depth: int) -> String:
+	if g.get("routes") == null:
+		return ""
+	var adj := {}
+	for r in g.routes.all():
+		for pr in [[int(r.ia), int(r.ib)], [int(r.ib), int(r.ia)]]:
+			if not adj.has(pr[0]):
+				adj[pr[0]] = []
+			adj[pr[0]].append([pr[1], r])
+	# breadth first: the nearest maker and the routes that lead there
+	var back := {si: null}
+	var q: Array = [si]
+	var maker := -1
+	while not q.is_empty() and maker < 0:
+		var u: int = q.pop_front()
+		for e in adj.get(u, []):
+			var v := int(e[0])
+			if back.has(v):
+				continue
+			back[v] = [u, e[1]]
+			if role(v, k) == "sell":
+				maker = v
+				break
+			q.append(v)
+	if maker < 0:
+		return "no maker within reach"
+	var path: Array = []
+	var v := maker
+	while back[v] != null:
+		path.push_front(back[v][1])
+		v = int(back[v][0])
+	var cf = g.get("conflicts")
+	for r in path:
+		var e: Dictionary = cf.on_route(str(r.id)) if cf != null else {}
+		var st_r: String = g.routes.status(r)
+		if st_r == "blockaded":
+			var by: String = cf.who(str(e.by)) if not e.is_empty() else "a"
+			return "%s blockade on the %s route" % [by, cf.rname(r) if cf != null else g.routes.route_name(r)]
+		if not e.is_empty() and str(e.kind) == "raid":
+			return "%s raiding the %s route" % [cf.who(str(e.by)), cf.rname(r)]
+		if st_r == "closed":
+			return "the %s route is closed" % (cf.rname(r) if cf != null else g.routes.route_name(r))
+	if g.get("diplomacy") != null:
+		var a: String = g.galaxy.sovereign(si)
+		var b: String = g.galaxy.sovereign(maker)
+		if a != "" and b != "" and a != b and a != "player" and b != "player" and g.diplomacy.embargo(a, b):
+			var fa: String = g.factions.def(a).get("short", a)
+			var fb: String = g.factions.def(b).get("short", b)
+			if g.gsim.at_war(a, b):
+				return "no freight from %s: the %s and the %s are at war" % [str(g.db.systems[maker].name), fa, fb]
+			return "the %s and the %s embargo each other's freight" % [fa, fb]
+	var up := cause(maker, k, depth + 1)
+	if up != "":
+		return "%s %s" % [str(g.db.systems[maker].name), up]
 	return ""

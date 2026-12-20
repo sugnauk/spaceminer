@@ -499,6 +499,7 @@ func settle(o: Dictionary, hurt: String) -> Dictionary:
 	if ENDS.has(role) and o.has("cid"):
 		out.ended = g.conflicts.resolve(int(o.cid), str(ENDS[role]))
 	if LOYAL_ROLES.has(role) and o.has("lsi") and live(o):
+		g.influence.touch(int(o.lsi), str(o.get("faction", "")), hurt, str(o.get("cname", "Conflict job")))
 		out.loyalty = sway_loyalty(int(o.lsi), float(LOYAL_ROLES[role]) * LOYAL_PUSH * amt, str(o.lsov))
 	if REL_ROLES.has(role) and o.has("ra") and g.get("diplomacy") != null:
 		out.tension = sway_tension(str(o.ra), str(o.rb), (-1.0 if role == "envoy" else 1.0) * ENVOY_T * amt, ENVOY_WEARY * amt if role == "envoy" else 0.0)
