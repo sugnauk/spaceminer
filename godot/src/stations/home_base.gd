@@ -9,11 +9,11 @@ extends Node2D
 ## Rooms and what you do there (E at the lit spot):
 ##   command hub   the base planner terminal (and a lift down to the landing
 ##                 pad, only while the ship you fly is too big for your bays)
-##   hangar bays   your hulls, berthed by size. v0.62: the bay of the ship
-##                 you fly leads down to your own hangar (hangar.gd, home
-##                 mode), where you land, walk aboard and launch through
-##                 its space door; launch at the bay console to go straight
-##                 down into the launch
+##   hangar bays   your hulls, berthed by size. The bay of the ship you fly
+##                 holds a lift down to your own hangar (hangar.gd, home
+##                 mode), where the ship waits: you land there, walk aboard
+##                 and launch through its space door; launch at the bay
+##                 console to ride down seated, straight into the launch
 ##   ore line      crusher and refinery: stock and refining jobs
 ##   storage       ship storage: spare ship equipment
 ##   armoury       weapon walls and armour stands showing what you own
@@ -160,9 +160,12 @@ func setup(game, o := {}):
 	var core: Dictionary = first_room("core")
 	if not core.is_empty():
 		player.p = at(core, 2.5, 3.2)
-	# v0.28: landed (or woke up) at home: beside your ship in its bay
+	# v0.28: landed (or woke up) at home: in your ship's bay, at the lift
+	# up from your hangar where your ship waits
 	if bool(o.get("at_bay", false)):
-		var bs = bay_station()
+		var bs = lift_station()
+		if bs == null:
+			bs = bay_station()
 		if bs != null:
 			player.p = bs.p
 			player.face = -PI * 0.5
@@ -512,8 +515,10 @@ func build_room(r: Dictionary, berth: Dictionary):
 			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
 			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
 			if flown:
-				# v0.62: the gangway down to your hangar, where you walk aboard
-				add_station("board", at(r, float(w) * 0.5, h - 0.8), r, "Walk aboard your ship")
+				# the ship you fly waits below in your hangar (hangar.gd, home
+				# mode): its bay here holds the lift down to it, not the hull
+				add_prop("vx_int_lift", cpos, TRIM_SLOT, 0.0, Vector2(54, 30), 0.0, null, 1.2)
+				add_station("board", cpos + Vector2(0, 1.3 * T), r, "Lift down to your hangar")
 			if berth.has(int(r.id)):
 				var hi: int = int(berth[int(r.id)])
 				var m := "vx_ship_" + str(g.db.hull(hi).key)
@@ -532,9 +537,10 @@ func build_room(r: Dictionary, berth: Dictionary):
 					slot = BAY_SLOTS[1]
 				if slot > 0:
 					vox.set_tint(slot, Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
-				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot})
-				var foot := Vector2(minf(dims.x * V * sc * 0.84, (w - 6.0) * T), minf(dims.y * V * sc * 0.64, (h - 3.0) * T))
-				solids.append(Rect2(cpos - foot * 0.5, foot))
+				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot, "below": flown})
+				if not flown:
+					var foot := Vector2(minf(dims.x * V * sc * 0.84, (w - 6.0) * T), minf(dims.y * V * sc * 0.64, (h - 3.0) * T))
+					solids.append(Rect2(cpos - foot * 0.5, foot))
 			if h > 10:
 				add_prop("vx_int_fuel_cart", at(r, w - 2.5, h - 3.5), FLOOR_SLOT, 0.0, Vector2(26, 16))
 		"corridor":
@@ -794,6 +800,16 @@ func bay_station():
 			return s
 	return null
 
+## The lift down to your hangar in the bay of the ship you fly, or null.
+func lift_station():
+	var b = flown_bay()
+	if b == null:
+		return null
+	for s in stations:
+		if str(s.kind) == "board" and int(s.room) == int(b.room):
+			return s
+	return null
+
 ## You can fly out from here: the ship you fly sits in one of the bays.
 func can_launch() -> bool:
 	return flown_bay() != null
@@ -805,8 +821,8 @@ func start_launch() -> bool:
 		return false
 	return board(true)
 
-## Down to your own hangar (v0.62, hangar.gd home mode): at the foot of your
-## ship's ramp to walk aboard, or (launch) straight into the launch.
+## The lift down to your own hangar (hangar.gd home mode): out at its lift
+## to walk aboard, or (launch) seated at the helm, straight into the launch.
 func board(launch_now := false) -> bool:
 	if leaving or not can_launch():
 		return false
@@ -877,7 +893,7 @@ func draw_room(v):
 	# hulls in their bays
 	var lk := lift_k()
 	for b in bays:
-		if visible_at(b.p, 300.0 + LIFT_H):
+		if not bool(b.get("below", false)) and visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0
 			var sc := float(b.scale)
 			var eng: int = Voxel.ENGINES_IDLE

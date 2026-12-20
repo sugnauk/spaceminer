@@ -598,24 +598,24 @@ func to_hangar() -> bool:
 	_begin(HANGAR, o, "airlock", "HANGAR · BAY 0%d" % (int(o.get("bay", 0)) + 1))
 	return true
 
-## v0.62 from your base down to your own hangar: at the foot of your ship's
-## ramp to walk aboard, or (launch) straight into the launch, the bay door
-## opening ahead of you.
+## The lift from your base down to your own hangar: out at the hangar's lift
+## to walk to your ship, or (launch) seated at the helm, straight into the
+## launch, the bay door opening ahead of you.
 func board_home(launch := false) -> bool:
 	if busy() or node == null:
 		return false
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o["home"] = true
 	o["arrive"] = false
-	o["from_lift"] = false
+	o["from_lift"] = not launch
 	o["at_bay"] = true
-	o["at_ramp"] = not launch
+	o["at_ramp"] = false
 	o["auto_launch"] = launch
 	o["zone"] = ""
 	if g.smoke:
 		_swap(HANGAR, o)
 		return true
-	_begin(HANGAR, o, "airlock", "YOUR HANGAR · LAUNCH" if launch else "YOUR HANGAR")
+	_begin(HANGAR, o, "airlock", "LIFT · YOUR HANGAR · LAUNCH" if launch else "LIFT · YOUR HANGAR")
 	return true
 
 ## Leaving: from the concourse you go down to your bay; from your base you

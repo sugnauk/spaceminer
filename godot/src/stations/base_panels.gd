@@ -54,7 +54,7 @@ class Hud extends Control:
 
 	func refresh():
 		var vs := get_viewport_rect().size
-		var out := "{launch} at your ship's bay launches, its gangway leads aboard" if room.can_launch() else "the lift in the command hub goes down to your ship"
+		var out := "the lift in your ship's bay goes down to your hangar, {launch} at its console launches" if room.can_launch() else "the lift in the command hub goes down to your ship"
 		suit.set_place(("YOUR STATION · " + str(g.db.planets[g.home.site].name).to_upper()) if g.home.site >= 0 else ("HOME BASE · " + str(g.base.option_of_base().name)), "%s  ·  %s theme  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
