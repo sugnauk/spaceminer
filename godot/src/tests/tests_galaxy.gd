@@ -3448,7 +3448,9 @@ func test_people():
 	o.since = float(g.S.play_time) - pp.HUNT_AGE - 10.0
 	o.hunted = true
 	ok(pp.mark() == int(o.id), "Ysolde Marr goes after the outlaw free longest")
-	g.S.play_time = float(g.S.play_time) + pp.HUNT_WARN + 1.0
+	var lead: float = float(pp.st().hunt.at) - float(g.S.play_time)
+	ok(lead >= pp.HUNT_WARN.x and lead <= pp.HUNT_WARN.y, "her lead time falls in the varied range")
+	g.S.play_time = float(g.S.play_time) + pp.HUNT_WARN.y + 1.0
 	pp._hunt(0.0)
 	ok(g.outlaws.get_outlaw(int(o.id)).is_empty() and int(pp.st().score.marr) == 1, "after the warning she brings them in, ahead of you")
 	ok(str((g.outlaws.st().taken as Array).back().get("by", "")) == pp.name_of("marr"), "the wanted list says who took them")
