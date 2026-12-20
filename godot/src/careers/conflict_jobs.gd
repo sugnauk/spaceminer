@@ -430,6 +430,11 @@ func make(cand: Dictionary) -> Dictionary:
 		if cand.has(k):
 			o[k] = str(cand[k])
 	var jb = g.jobs
+	# audit (Dec 2026): work two or more jumps out pays for the trip, so a
+	# brand-new pilot saw 13-22K escorts beside a 2.6K drone sweep; it needs
+	# a ship you bought, like Standard work (jobs.lock_text)
+	if jb.jumps(int(g.S.current), wi) >= 2:
+		o.min_ship = 1
 	var pay: float = g.pay.job_pay(tier, float(jb.MINUTES[kind]) * jb.travel_mult(wi)) * PAY
 	var who := str(g.conflicts.who(o.foe))
 	var place: String = jb.place_name(wi)

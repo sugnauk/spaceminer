@@ -573,8 +573,14 @@ func update_tracker():
 	if not jobs.is_empty() and rows.size() < 3 and not pinned.has(str(jobs[0].get("text", "Job"))):
 		rows.append([ui.C_GOLD, str(jobs[0].get("text", "Job")), g.jobs.where_text(jobs[0]), ""])
 	var gl = g.get("goals")
+	# faction work first (goals.faction_lines), then station and craft goals
+	var glines: Array = []
+	if gl != null and gl.has_method("faction_lines") and not tut:
+		glines.append_array(gl.faction_lines())
 	if gl != null and gl.has_method("tracker_lines"):
-		for e in gl.tracker_lines():
+		glines.append_array(gl.tracker_lines())
+	if not glines.is_empty():
+		for e in glines:
 			if rows.size() >= 2:
 				break
 			var v: String = str(e.get("value_text", ""))

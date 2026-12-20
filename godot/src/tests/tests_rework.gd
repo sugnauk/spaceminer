@@ -4010,7 +4010,7 @@ func test_guided_start():
 	ok(gs.step() == "careers" and gs.objective()[1].contains(g.fmt(float(gs.st().pay) + float(gs.st().ground_pay))), "guided: docking moves on to the careers card with both pays")
 	var sub: String = gs.objective()[2]
 	ok(sub.contains("Mining") and sub.contains("Trade") and sub.contains("Salvage") and sub.contains("Exploration"), "guided: the careers card names mining, trade, salvage and exploration")
-	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Keep fighting", "guided: one button per career, plus Keep fighting")
+	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Open contracts", "guided: one button per career, plus Open contracts")
 	gs.pick_career("trade")
 	ok(not gs.active() and not bool(gs.st().skipped) and str(gs.st().career) == "trade", "guided: picking a career finishes it")
 	ok(g.ui.win.visible and str(g.ui.tab) == "trade", "guided: and opens that career's app")

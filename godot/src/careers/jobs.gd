@@ -154,7 +154,7 @@ func lock_text(o: Dictionary) -> String:
 	var tier := clampi(int(o.get("tier", 0)), 0, TOP)
 	if tier > tier_unlocked(str(o.faction)):
 		return tier_need(str(o.faction), tier)
-	return Tiers.ship_lock(tier, g.pay.rank())
+	return Tiers.ship_lock(maxi(tier, int(o.get("min_ship", 0))), g.pay.rank())
 
 func locked(o: Dictionary) -> bool:
 	return lock_text(o) != ""

@@ -577,6 +577,34 @@ func tracker_lines() -> Array:
 		out.append(st)
 	return out
 
+## Objectives that point at faction work (audit, Dec 2026): with no
+## contract running, "take a faction contract"; then the faction standing
+## you are closest to raising (Hostile and top ranks skipped, and a rank
+## your crime record caps). The HUD shows these before station goals.
+func faction_lines() -> Array:
+	var out: Array = []
+	var con = g.S.get("contracts", {})
+	var busy: bool = typeof(con) == TYPE_DICTIONARY and not (con.get("active", []) as Array).is_empty()
+	if not busy:
+		out.append({"text": "Take a faction contract on the board", "progress": 0.0, "value_text": "", "color": Color("#ffd27a")})
+	var rp = g.get("reputation")
+	if rp == null or g.get("factions") == null:
+		return out
+	var best := ""
+	var bp := -1.0
+	for f in g.factions.by_key:
+		var r: int = rp.rank(str(f))
+		if r <= 0 or r >= rp.RANKS.size() - 1 or rp.capped(str(f)):
+			continue
+		var pr: float = rp.progress(str(f))
+		if pr > bp:
+			bp = pr
+			best = str(f)
+	if best != "":
+		out.append({"text": "Reach %s with the %s" % [rp.RANKS[rp.rank(best) + 1], str(g.factions.def(best).name)],
+			"progress": bp, "value_text": "%d%%" % int(bp * 100.0), "color": rp.color(best)})
+	return out
+
 ## The single most useful next step of a plan.
 func next_step(p: Dictionary) -> Dictionary:
 	if not p.locks.is_empty():

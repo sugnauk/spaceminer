@@ -1,17 +1,19 @@
 extends RefCounted
 ## AI factions and standing (factions stage 2).
 ##
-## Three factions share the galaxy with the player: the Vharr Swarm (enemy),
-## the Rustbanner Clans (neutral) and the Aurelian Concord (friendly). They
-## hold ring sectors on the planets of their home systems and run their own
-## miners there, which strip those sectors' rocks. Each has a standing with
-## the player from -100 to +100.
+## Three factions share the atlas with the player: the Vharr Swarm (enemy),
+## the Rustbanner Clans (neutral) and the Aurelian Concord (friendly). Their
+## territory, garrisons, colonies and wars live in the galaxy sim
+## (galaxy_sim.gd, S.galaxy); this file keeps their standing with the player
+## (-100 to +100), their treasuries (econ) and their ring sectors in the five
+## hand-built systems (HOLDINGS), where their miners strip rocks.
 ##
-## Standing moves with gifts (tribute for the Vharr), their contracts, and
-## falls when the player mines rocks in their sectors. The old contract
-## factions (Kepler Mining Authority and the rest) are the player's own
-## divisions; their reputation is kept separately in S.rep. Both read as one
-## ladder of named ranks with unlocks and discounts in reputation.gd (v0.26).
+## Standing moves with their contracts (which also shift their power through
+## influence.gd), gifts (tribute for the Vharr), and falls when the player
+## mines rocks in their sectors. The four older contract posters (Kepler
+## Mining Authority and the rest) keep their reputation in S.rep; the audit
+## (Dec 2026) approved folding them into the factions and guilds. All read
+## as one ladder of named ranks with unlocks and discounts in reputation.gd.
 
 const DEFS := [
 	{"key": "vharr", "name": "Vharr Swarm", "short": "Vharr", "role": "Enemy", "start": -60.0,

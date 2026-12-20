@@ -388,7 +388,7 @@ SYSTEMS = [
   dict(name="Oblivion", type="anomalous", color="#704a96", shade="#28213d", land="#e875a9", count=390, hard=11, resources=[6,7,7,12,29], radius=2850),
  ]),
  dict(key="ember", name="Ember Verge", star="#ff9a5c", nebula=["#3d1a1a","#5a2a14","#2a1430"], desc="Rough Concord border space settled by Clan miners: the Ember Cut still glows, and mining runs hot.", planets=[
-  dict(name="Cinder", type="volcanic", count=300, hard=13, resources=[1,8,8,14,22,16], radius=2300),
+  dict(name="Scoria", type="volcanic", count=300, hard=13, resources=[1,8,8,14,22,16], radius=2300),
   dict(name="Brimstone", type="toxic", count=330, hard=15, resources=[15,21,22,17,8], radius=2450),
   dict(name="Forgeheart", capital=True, type="metallic", count=360, hard=17, resources=[8,3,16,18,19,4], radius=2600),
   dict(name="Ashfall", type="desert", count=340, hard=19, resources=[0,15,18,20,26], radius=2500),

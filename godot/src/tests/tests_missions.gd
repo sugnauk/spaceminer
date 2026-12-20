@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_contract_board, test_outlaw_port]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -999,6 +999,43 @@ func test_playtest_fixes():
 	ok(pp.pay_for(270, 4, "C") > 5.0 * pp.pay_for(55, 0, "C"), "an Elite mining contract pays far more than an Easy one (%s vs %s)" % [g.fmt(pp.pay_for(270, 4, "C")), g.fmt(pp.pay_for(55, 0, "C"))])
 	# a new game's missile rack fits the starter ship
 	ok(int(g.pilot.store_default().missiles) <= g.pilot.missiles_max(), "a new game's missile count fits the starter's rack")
+
+## Audit recommendations (Dec 2026): faction filter, Nearest first, far
+## conflict work locked for a new pilot, faction objectives, Scoria.
+func test_audit_board():
+	_space_setup()
+	var ca = g.contracts_app
+	var a: Dictionary = g.ladder.make_offer(0, 0)
+	a.faction = "concord"
+	var b: Dictionary = g.ladder.make_offer(0, 0)
+	b.faction = "rust"
+	g.S.contracts.offers.append_array([a, b])
+	ca.set_fac("rust")
+	var rows: Array = ca.filtered("c_all").filter(func(e): return str(e.key).begins_with("job:"))
+	ok(not rows.is_empty() and rows.all(func(e): return e.active or str(e.fac) == "rust"), "the faction filter shows only that faction's offers")
+	ca.set_fac("")
+	ok(ca.filtered("c_all").size() > rows.size(), "All factions shows every offer again")
+	g.ui.open("c_all")
+	ok(_find_meta(g.ui.body, "fac_filter") != null and _find_meta(g.ui.body, "near_sort") != null, "the board has a faction filter and a Nearest first toggle")
+	ca.set_near(true)
+	var open: Array = ca.filtered("c_all").filter(func(e): return not e.active and e.accept is Callable)
+	var js: Array = open.map(func(e): return int(e.jumps) if int(e.jumps) >= 0 else 99)
+	var sorted := js.duplicate()
+	sorted.sort()
+	ok(js == sorted, "Nearest first sorts open offers by jumps away")
+	ca.set_near(false)
+	# far conflict work needs a ship you bought
+	var far := {"faction": "concord", "kind": "jumpers", "tier": 0, "min_ship": 1}
+	g.S.hull_owned = [0]
+	ok(g.pay.rank() >= 1 or g.jobs.lock_text(far) == "Needs a ship you bought", "conflict work 2+ jumps away is locked until you buy a ship")
+	# objectives lead with faction work
+	g.S.contracts.active.clear()
+	var fl: Array = g.goals.faction_lines()
+	ok(not fl.is_empty() and str(fl[0].text).begins_with("Take a faction contract"), "with no contract running, the objectives say to take a faction contract")
+	ok(fl.any(func(x): return str(x.text).begins_with("Reach ")), "the objectives name the next standing rank to reach")
+	# the Ember Verge planet no longer shares the Cinder system's name
+	var names: Array = g.db.planets.map(func(pl): return str(pl.name))
+	ok(not names.has("Cinder") and names.has("Scoria"), "Ember Verge's planet Cinder is now Scoria")
 
 ## v0.89: a Contracts tab per career, with locked jobs folded away.
 func test_contract_tabs():

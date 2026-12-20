@@ -28,9 +28,10 @@ extends CanvasLayer
 ##             bandit-held derelict in orbit: fly to it to board)
 ##   dock      fly home and press the interact key in your base's space door
 ##             lane to land in your hangar (v0.62)
-##   careers   the pay is in; the card names the other careers (mining,
-##             trade, salvage, exploration) with a button into each one's
-##             app, plus Keep fighting (the combat ladder)
+##   careers   the pay is in; the card says every faction posts work on the
+##             board and your choices shift their power, names the other
+##             careers (mining, trade, salvage, exploration) with a button
+##             into each one's app, plus Open contracts (the whole board)
 ##   done
 ##
 ## Every step moves on when you actually do the thing (check() looks at the
@@ -214,8 +215,8 @@ func finish(skipped := false):
 	if skipped:
 		g.notify("Guided start skipped. Your first fight is waiting: a Drone sweep in the Wristlink's Contracts app (%s)." % key("win_contracts", "J"), Color("#ffd27a"))
 	else:
-		g.notify("Guided start complete. The Combat ladder in Contracts has your next fights; mining, trade, salvage and exploration pay too.", Color("#8fe07a"))
-		g.progress.show_banner("TRAINING COMPLETE", "Fight on up the Combat ladder, or try another career", Color("#8fe07a"), 4)
+		g.notify("Guided start complete. Every faction posts work in Contracts: the ones you work for grow, the ones you work against weaken.", Color("#8fe07a"))
+		g.progress.show_banner("TRAINING COMPLETE", "Pick a faction contract on the board", Color("#8fe07a"), 4)
 	refresh_card()
 	g.save_now()
 
@@ -677,9 +678,10 @@ func objective() -> Array:
 			var lines: Array = []
 			for c in CAREERS:
 				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "V") if str(c[2]).contains("%s") else str(c[2])])
-			return ["TRAINING COMPLETE", "Two contracts paid: +%s CR. Fighting is the main road, but not the only one." % g.fmt(paid),
-				"\n".join(lines) + "\nJobs run from Easy to Elite: core space posts the easy work, harder tiers wait further out." +
-				"\nMore fights wait on the Combat ladder in Contracts (%s)." % key("win_contracts", "J")]
+			return ["TRAINING COMPLETE", "Two contracts paid: +%s CR. From here, contracts are how you get on: every faction posts work on the board." % g.fmt(paid),
+				"The factions you work for grow stronger and take ground; the ones you work against weaken. Your standing opens better work." +
+				"\n" + "\n".join(lines) + "\nJobs run from Easy to Elite: core space posts the easy work, harder tiers wait further out." +
+				"\nPick your first faction contract in Contracts (%s)." % key("win_contracts", "J")]
 	return [hd, "", ""]
 
 func offer_pay() -> float:
@@ -766,15 +768,16 @@ func _act():
 			if str(st().site) != "":
 				g.landing.choose(str(st().site))
 		"careers":
-			pick_career("combat")
+			pick_career("contracts")
 	check()
 	g.audio.play("tick", Vector2.ZERO)
 
 ## The careers card: open the app that starts that career and finish.
-## "combat" opens the Combat tab of Contracts, with the combat ladder.
+## "combat" opens the Combat tab of Contracts, with the combat ladder;
+## "contracts" (the card's own button) opens the whole board.
 func pick_career(id: String):
 	st().career = id
-	var page := "c_combat"
+	var page := "c_all" if id == "contracts" else "c_combat"
 	for c in CAREERS:
 		if str(c[0]) == id:
 			page = str(c[3])
@@ -792,7 +795,7 @@ func act_text(k: String) -> String:
 			if not st_.is_empty() and int(g.sites.planet_of(st_)) == int(g.S.current):
 				return "Land"
 		"careers":
-			return "Keep fighting"
+			return "Open contracts"
 	return ""
 
 ## Skip needs a second click, so a stray click never ends the tutorial.
