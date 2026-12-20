@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.150.1 (2026-12-20)
+
+- Gravelock intake now impounds the ore in your hold and confiscates open-hold contraband, so a full hold no longer buys your release on arrival.
+
 ## v0.150.0 (2026-12-20)
 
 - New Developer mode in Settings > Developer: credits, materials, every ship, fly any ship, free instant jumps anywhere, reveal the map, top standing, repair and refuel, god mode and skip the guided start. F8 opens it, and F9/F10 run the galaxy dev tools without launch flags.
