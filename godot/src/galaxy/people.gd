@@ -45,7 +45,7 @@ const OUST_WINDOW := 3600.0      # galaxy-clock s
 const SEAT_EVERY := 5.0
 const HUNT_EVERY := Vector2(1500.0, 2400.0)   # play-time s between Marr's hunts
 const HUNT_AGE := 1800.0         # an outlaw free this long draws her
-const HUNT_WARN := 600.0         # warning before she takes them
+const HUNT_WARN := Vector2(300.0, 1080.0)   # play-time s she needs after the warning (varies per hunt)
 const TRADE_EVERY := Vector2(900.0, 1500.0)   # play-time s between Haddon runs
 const TRADE_HOPS := 2
 const TRADE_MAX := 40
@@ -456,10 +456,10 @@ func mark(k := "") -> int:
 		return -1
 	var h: Dictionary = st().hunt
 	h.id = int(best.id)
-	h.at = play() + HUNT_WARN
+	h.at = play() + rng.randf_range(HUNT_WARN.x, HUNT_WARN.y)
 	deed(k, "Took up the hunt for %s" % g.outlaws.title(best))
 	if best.get("hunted", false) and not g.smoke:
-		g.notify("%s is after %s too: she will have them in %d min unless you get there first" % [name_of(k), g.outlaws.title(best), int(HUNT_WARN / 60.0)], Color("#ff8a4a"))
+		g.notify("%s is after %s too: she could have them in as little as %d min, so get there first" % [name_of(k), g.outlaws.title(best), int(HUNT_WARN.x / 60.0)], Color("#ff8a4a"))
 	return int(best.id)
 
 func _claim(k: String, o: Dictionary):
