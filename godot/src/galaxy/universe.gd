@@ -446,7 +446,7 @@ func go(to_wi: int, spooled := false) -> bool:
 		return true
 	if same and not spooled and trip_spool:
 		spool = {"wi": to_wi, "left": TRIP_SPOOL, "s": g.S, "what": "Lightspeed"}
-		g.notify("Lightspeed spooling for %s (%d s)" % [str(g.db.planets[to_wi].name), int(TRIP_SPOOL)], Color("#9fe8ff"))
+		g.notify("Lightspeed spooling for %s (%d s), trip %d s" % [str(g.db.planets[to_wi].name), int(TRIP_SPOOL), int(trip_tunnel(to_wi))], Color("#9fe8ff"))
 		return true
 	var legs: Array = [] if same or drive_j else g.routes.path_cost(g.galaxy.route(g.db.system_of(int(g.S.current)), g.db.system_of(to_wi), false)).legs
 	# an uncharted system next to one you know: jumping in charts it

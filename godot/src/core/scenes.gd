@@ -167,7 +167,11 @@ func jump(pi: int, dur := 0.0) -> bool:
 	if si == g.db.system_of(int(g.S.current)):
 		label = str(g.db.planets[pi].name).to_upper()
 		sub = str(g.db.systems[si].name)
-	return transition("jump", label, func(): g.travel(pi), ready, sub, {"dur": dur} if dur > 0.0 else {})
+	var opts := {"dur": dur} if dur > 0.0 else {}
+	if si == g.db.system_of(int(g.S.current)):
+		# a trip inside the system shows its route and the planets it passes
+		opts["route"] = {"from": int(g.S.current), "to": pi}
+	return transition("jump", label, func(): g.travel(pi), ready, sub, opts)
 
 ## Enter a registered mode scene behind its sequence.
 func enter(name: String, opts := {}) -> bool:
@@ -388,6 +392,10 @@ class JumpTunnel extends Seq:
 				var dir := Vector2.from_angle(a)
 				var tint := Color(0.62, 0.86, 1.0) if i % 5 else Color(1.0, 0.8, 0.6)
 				ci.draw_line(c + dir * r0 * r0 * reach, c + dir * r1 * r1 * reach, Color(tint, 0.7 * strength), 1.0 + 2.0 * sp * strength)
+		var route: Dictionary = tr.opts.get("route", {})
+		var prog := clampf(float(tr.t) / maxf(0.01, float(tr.dur)), 0.0, 1.0)
+		if not route.is_empty():
+			_flybys(ci, g, route, prog, c, reach, strength)
 		# the ship, seen from behind, steering in the tunnel
 		if strength > 0.05:
 			var sp2 := size * 0.5 + steer * size * 0.18 + Vector2(0, size.y * 0.16)
@@ -403,15 +411,84 @@ class JumpTunnel extends Seq:
 				ci.draw_texture_rect(vt, Rect2(-vsz * 0.5, vsz), false, Color(1, 1, 1, strength))
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# the flash that hides the swap
-		var flash := clampf(1.0 - absf(k - 0.5) / 0.07, 0.0, 1.0) * (0.35 if reduced else 0.9)
+		# (timed in seconds round the midpoint, so a long tunnel's flash stays
+		# a blink instead of washing out its middle)
+		var flash := clampf(1.0 - absf(float(tr.t) - float(tr.dur) * 0.5) / (0.07 * duration), 0.0, 1.0) * (0.35 if reduced else 0.9)
 		if flash > 0.0:
 			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.92, 1.0, flash))
 		var f: Font = g.ui.ui_bold
+		# a long trip (another planet, up to 50 s) shows a countdown so the
+		# tunnel never looks stuck
+		var left := int(ceil(float(tr.dur) - float(tr.t)))
+		var long_trip := float(tr.dur) > duration + 0.01
 		if not tr.done:
 			var a2 := clampf(k / 0.15, 0.0, 1.0)
 			var txt := "JUMPING TO " + str(tr.label)
 			if float(tr.hold) > 0.0:
 				txt += "  •  LANE STABILISING"
+			elif long_trip:
+				txt += "  •  ARRIVING IN %d s" % left
 			ci.draw_string(f, Vector2(0, size.y * 0.12), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2))
 			ci.draw_string(f, Vector2(0, size.y * 0.12 + 14), "STEER WITH WASD", HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2 * 0.5))
+		elif long_trip and left > 1:
+			ci.draw_string(f, Vector2(0, size.y * 0.12), "DROPPING OUT IN %d s" % left, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, 0.8))
+		if not route.is_empty():
+			_route_strip(ci, g, route, prog, strength)
 		title(ci, tr, k, g)
+
+	## Each planet the trip crosses rushes past the ship, off to one side,
+	## as the ship reaches its orbit.
+	func _flybys(ci: Control, g, route: Dictionary, prog: float, c: Vector2, reach: float, strength: float):
+		var a := int(route.from)
+		var b := int(route.to)
+		var n := absi(b - a)
+		if n < 2:
+			return
+		var step := 1 if b > a else -1
+		for j in range(1, n):
+			var at := float(j) / float(n)
+			var z := (prog - at + 0.06) / 0.12
+			if z <= 0.0 or z >= 1.0:
+				continue
+			var pl: Dictionary = g.db.planets[a + step * j]
+			var side := Vector2(-1.0, -0.35) if j % 2 else Vector2(1.0, -0.2)
+			var p := c + side.normalized() * z * z * reach * 1.1
+			var r := 6.0 + 180.0 * z * z * z
+			var col := Color(str(pl.get("color", "#8899aa")))
+			var al := sin(z * PI) * strength
+			ci.draw_circle(p, r * 1.15, Color(col.lightened(0.3), 0.18 * al))
+			ci.draw_circle(p, r, Color(col, 0.9 * al))
+			ci.draw_circle(p + Vector2(r * 0.25, r * 0.25), r * 0.8, Color(Color(str(pl.get("shade", "#303040"))), 0.55 * al))
+
+	## The trip's route along the system's orbits: a dot per planet from
+	## where you left to where you are going, and your ship moving along it.
+	func _route_strip(ci: Control, g, route: Dictionary, prog: float, strength: float):
+		var a := int(route.from)
+		var b := int(route.to)
+		var n := absi(b - a)
+		if n < 1:
+			return
+		var size := ci.size
+		var w := minf(size.x * 0.5, 120.0 + 70.0 * float(n))
+		var y := size.y * 0.12 + 40.0
+		var x0 := (size.x - w) * 0.5
+		var al := clampf(strength * 2.0, 0.0, 1.0)
+		var f: Font = g.ui.ui_font
+		ci.draw_line(Vector2(x0, y), Vector2(x0 + w, y), Color(0.62, 0.86, 1.0, 0.35 * al), 2.0)
+		ci.draw_line(Vector2(x0, y), Vector2(x0 + w * prog, y), Color(0.62, 0.86, 1.0, 0.9 * al), 2.0)
+		var step := 1 if b > a else -1
+		for j in range(n + 1):
+			var pl: Dictionary = g.db.planets[a + step * j]
+			var px := x0 + w * float(j) / float(n)
+			var passed := prog >= float(j) / float(n) - 0.001
+			var col := Color(str(pl.get("color", "#8899aa")))
+			var end := j == 0 or j == n
+			ci.draw_circle(Vector2(px, y), 6.0 if end else 4.0, Color(col, (1.0 if passed or end else 0.45) * al))
+			if end or n <= 6:
+				ci.draw_string(f, Vector2(px - 60.0, y + 20.0), str(pl.name).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 120.0, g.ui.fs(7),
+					Color(0.8, 0.92, 1.0, (0.9 if end else 0.5) * al))
+		# your ship on the line, pointing the way you travel
+		var sx := x0 + w * prog
+		var d := float(step)
+		var tri := PackedVector2Array([Vector2(sx + 7.0 * d, y), Vector2(sx - 5.0 * d, y - 6.0), Vector2(sx - 5.0 * d, y + 6.0)])
+		ci.draw_colored_polygon(tri, Color(1.0, 1.0, 1.0, al))
