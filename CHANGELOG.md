@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.149.2 (2026-12-20)
+
+- Home base: your ship now waits in your hangar below its bay; take the lift in the bay down to it (or launch at the bay console to ride down seated) instead of walking from a parked ship into a second hangar.
+
 ## v0.149.1 (2026-12-20)
 
 - Removed the decorative shuttles that kept flying in and out of your home base.
