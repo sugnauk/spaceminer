@@ -289,7 +289,8 @@ func _process(dt: float):
 		var dir: Vector2 = g.controls.move_vector()
 		seq.input(trans, dir, dt)
 	var half := float(trans.dur) * 0.5
-	var nt := float(trans.t) + dt
+	# a flown tunnel runs faster while you hold its line (JumpTunnel.rate)
+	var nt := float(trans.t) + dt * float(trans.get("rate", 1.0))
 	if not trans.done and nt >= half:
 		# hold at the midpoint (still animating) until the load is ready
 		if trans.ready.is_valid() and not trans.ready.call():
@@ -354,41 +355,101 @@ class Fade extends Seq:
 ## a blue-white flash at the midpoint; if anything is still loading, the
 ## tunnel simply carries on.
 class JumpTunnel extends Seq:
+	## A long trip (another planet in the system) is flown: the lane winds
+	## like the landing entry corridor, only quicker, and WASD keeps the ship
+	## on its glowing centre line. On the line the drive runs up to RUN_MAX
+	## times faster, so a well-flown trip arrives sooner; off it the trip
+	## runs at its normal pace, so letting go never makes it longer.
+	const RUN_MAX := 1.45
+	const LANE_W := 0.2             # steer units counted as on the line
+	const SPREAD := 0.2             # screen share one steer unit moves the ship
 	func _init():
 		duration = 2.4
+	static func flown(tr: Dictionary) -> bool:
+		return not tr.opts.get("route", {}).is_empty() and float(tr.dur) > 6.0
+	## Where the lane's centre is at tunnel time T (steer units, -1..1).
+	static func lane_at(tr: Dictionary, T: float) -> Vector2:
+		var ramp := clampf(T / 2.5, 0.0, 1.0) * clampf((float(tr.dur) - T) / 2.5, 0.0, 1.0)
+		var s := T * 1.3
+		return Vector2(sin(s * 0.55) * 0.45 + sin(s * 1.35 + 1.0) * 0.2,
+			sin(s * 0.41 + 2.0) * 0.28 + sin(s * 1.1) * 0.12) * ramp
+	## Screen point of steer offset L at depth z (0 far, 1 at the ship).
+	static func proj(size: Vector2, L: Vector2, z: float) -> Vector2:
+		return size * 0.5 + (L * size * SPREAD + Vector2(0, size.y * 0.16)) * z * z
 	func input(tr: Dictionary, dir: Vector2, dt: float):
-		var s: Vector2 = tr.steer
-		s = (s + dir * dt * 1.6).limit_length(1.0)
-		s = s.lerp(Vector2.ZERO, minf(1.0, dt * 0.9))
-		tr.steer = s
+		if not flown(tr):
+			var s: Vector2 = tr.steer
+			s = (s + dir * dt * 1.6).limit_length(1.0)
+			s = s.lerp(Vector2.ZERO, minf(1.0, dt * 0.9))
+			tr.steer = s
+			return
+		# the landing entry's feel (velocity eases toward the stick), quicker
+		var v: Vector2 = tr.get("steer_v", Vector2.ZERO)
+		v = v.lerp(dir * 1.6, minf(1.0, dt * 4.0))
+		var s2: Vector2 = tr.steer + v * dt
+		if s2.length() > 1.0:
+			s2 = s2.normalized()
+			v *= 0.5
+		tr.steer = s2
+		tr.steer_v = v
+		var T := float(tr.t) + float(tr.hold)
+		var off: float = s2.distance_to(lane_at(tr, T))
+		var on := clampf(1.0 - (off - LANE_W * 0.5) / LANE_W, 0.0, 1.0)
+		var want := 1.0 + (RUN_MAX - 1.0) * on
+		tr.rate = lerpf(float(tr.get("rate", 1.0)), want, minf(1.0, dt * 2.0))
+		tr.off = off
+		tr.on_t = float(tr.get("on_t", 0.0)) + dt * on
 	func draw(ci: Control, k: float, tr: Dictionary):
 		var g = ci.hub.g
 		var size := ci.size
 		var reduced: bool = g.settings.get("motion", false)
 		var steer: Vector2 = tr.steer
+		var fly := flown(tr)
 		var c := size * 0.5 - steer * size * 0.12
 		var t := float(tr.t) + float(tr.hold)
 		var strength := sin(clampf(k, 0.0, 1.0) * PI)
+		var rate := float(tr.get("rate", 1.0))
 		# the tunnel darkens the world on the way in and out
 		var dark := clampf(strength * 1.4, 0.0, 1.0)
 		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.06, 0.9 * dark))
-		# lane rings rushing past
 		var reach := size.length() * 0.6
-		for i in range(10):
-			var z := fposmod(float(i) / 10.0 + t * 0.9, 1.0)
-			var r := z * z * reach
-			var col := Color(0.35, 0.6, 1.0, 0.35 * strength * z)
-			var ring_c := c + steer * size * 0.12 * z
-			ci.draw_arc(ring_c, r, 0.0, TAU, 48, col, 1.0 + 3.0 * z)
-		# star streaks
+		if fly:
+			c = size * 0.5
+			# lane rings rushing past, bending along the lane ahead
+			for i in range(14):
+				var z := fposmod(float(i) / 14.0 + t * 0.9 * rate, 1.0)
+				var L := lane_at(tr, t + (1.0 - z) * 1.2)
+				var col := Color(0.35, 0.6, 1.0, 0.4 * strength * z)
+				ci.draw_arc(proj(size, L, z), z * z * reach * 0.9, 0.0, TAU, 48, col, 1.0 + 3.0 * z)
+			# the lane's centre line: lights from far ahead to the ship
+			var prev := Vector2.INF
+			for i in range(24):
+				var z2 := 0.12 + 0.88 * float(i) / 23.0
+				var p := proj(size, lane_at(tr, t + (1.0 - z2) * 1.2), z2)
+				if prev != Vector2.INF:
+					ci.draw_line(prev, p, Color(0.45, 1.0, 0.85, 0.45 * strength), 1.5 + 4.0 * z2)
+				prev = p
+			for i in range(10):
+				var z3 := fposmod(float(i) / 10.0 + t * 1.3 * rate, 1.0)
+				var p3 := proj(size, lane_at(tr, t + (1.0 - z3) * 1.2), z3)
+				ci.draw_circle(p3, 2.0 + 8.0 * z3 * z3, Color(0.6, 1.0, 0.9, strength * minf(1.0, z3 * 1.6)))
+		else:
+			for i in range(10):
+				var z := fposmod(float(i) / 10.0 + t * 0.9, 1.0)
+				var r := z * z * reach
+				var col := Color(0.35, 0.6, 1.0, 0.35 * strength * z)
+				var ring_c := c + steer * size * 0.12 * z
+				ci.draw_arc(ring_c, r, 0.0, TAU, 48, col, 1.0 + 3.0 * z)
+		# star streaks (faster on the line)
 		if not reduced:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 77
+			var ts := t * (1.0 + (rate - 1.0) * 1.5)
 			for i in range(180):
 				var a := rng.randf() * TAU
 				var sp := rng.randf_range(0.3, 1.0)
-				var r0 := fposmod(rng.randf() + t * 1.4 * sp, 1.0)
-				var r1 := minf(1.2, r0 + 0.1 * strength * sp)
+				var r0 := fposmod(rng.randf() + ts * 1.4 * sp, 1.0)
+				var r1 := minf(1.2, r0 + 0.1 * strength * sp * rate)
 				var dir := Vector2.from_angle(a)
 				var tint := Color(0.62, 0.86, 1.0) if i % 5 else Color(1.0, 0.8, 0.6)
 				ci.draw_line(c + dir * r0 * r0 * reach, c + dir * r1 * r1 * reach, Color(tint, 0.7 * strength), 1.0 + 2.0 * sp * strength)
@@ -397,17 +458,30 @@ class JumpTunnel extends Seq:
 		if not route.is_empty():
 			_flybys(ci, g, route, prog, c, reach, strength)
 		# the ship, seen from behind, steering in the tunnel
+		var sp2 := size * 0.5 + steer * size * (SPREAD if fly else 0.18) + Vector2(0, size.y * 0.16)
+		if fly and strength > 0.05:
+			# the target bracket where the line meets the ship
+			var lp := proj(size, lane_at(tr, t), 1.0)
+			var on := float(tr.get("off", 1.0)) < LANE_W
+			var bc := Color(0.45, 1.0, 0.7, 0.8 * strength) if on else Color(1.0, 0.7, 0.35, 0.7 * strength)
+			var bw := size.y * 0.09
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					var corner := lp + Vector2(sx, sy) * bw
+					ci.draw_line(corner, corner - Vector2(sx * bw * 0.4, 0), bc, 2.0)
+					ci.draw_line(corner, corner - Vector2(0, sy * bw * 0.4), bc, 2.0)
 		if strength > 0.05:
-			var sp2 := size * 0.5 + steer * size * 0.18 + Vector2(0, size.y * 0.16)
 			var flick := 0.7 + 0.3 * sin(t * 40.0)
 			# engine glow trails behind (towards the viewer), then the hull, nose up
 			var vsz := Vector2(180, 180) * (0.7 + 0.3 * strength)
 			var tail := sp2 + Vector2(0, vsz.y * 0.32)
-			ci.draw_circle(tail, 10.0 * flick * strength, Color(0.5, 0.8, 1.0, 0.35 * strength))
+			var boost := (rate - 1.0) / (RUN_MAX - 1.0) if fly else 0.0
+			ci.draw_circle(tail, (10.0 + 10.0 * boost) * flick * strength, Color(0.5, 0.8, 1.0, 0.35 * strength))
 			ci.draw_circle(tail, 5.0 * flick, Color(0.85, 0.95, 1.0, 0.9 * strength))
 			var vt: Texture2D = g.vworld.hull_thumb(int(g.S.hull_id), Vector2i(180, 180), -PI / 2.0) if g.vworld else null
+			var bank: float = (float(tr.get("steer_v", Vector2.ZERO).x) * 0.3) if fly else steer.x * 0.35
 			if vt:
-				ci.draw_set_transform(sp2, steer.x * 0.35, Vector2.ONE)
+				ci.draw_set_transform(sp2, bank, Vector2.ONE)
 				ci.draw_texture_rect(vt, Rect2(-vsz * 0.5, vsz), false, Color(1, 1, 1, strength))
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# the flash that hides the swap
@@ -419,7 +493,7 @@ class JumpTunnel extends Seq:
 		var f: Font = g.ui.ui_bold
 		# a long trip (another planet, up to 50 s) shows a countdown so the
 		# tunnel never looks stuck
-		var left := int(ceil(float(tr.dur) - float(tr.t)))
+		var left := int(ceil((float(tr.dur) - float(tr.t)) / maxf(rate, 1.0)))
 		var long_trip := float(tr.dur) > duration + 0.01
 		if not tr.done:
 			var a2 := clampf(k / 0.15, 0.0, 1.0)
@@ -429,9 +503,14 @@ class JumpTunnel extends Seq:
 			elif long_trip:
 				txt += "  •  ARRIVING IN %d s" % left
 			ci.draw_string(f, Vector2(0, size.y * 0.12), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2))
-			ci.draw_string(f, Vector2(0, size.y * 0.12 + 14), "STEER WITH WASD", HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2 * 0.5))
+			ci.draw_string(f, Vector2(0, size.y * 0.12 + 14), "FLY THE LINE WITH WASD TO GO FASTER" if fly else "STEER WITH WASD", HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2 * 0.5))
 		elif long_trip and left > 1:
 			ci.draw_string(f, Vector2(0, size.y * 0.12), "DROPPING OUT IN %d s" % left, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, 0.8))
+		if fly and strength > 0.3:
+			var on2 := float(tr.get("off", 1.0)) < LANE_W
+			var hint := "ON THE LINE  ·  DRIVE x%.1f" % rate if on2 else "STEER TO THE LINE"
+			ci.draw_string(f, Vector2(0, size.y * 0.93), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8),
+				Color(0.45, 1.0, 0.7, 0.9) if on2 else Color(1.0, 0.75, 0.4, 0.8))
 		if not route.is_empty():
 			_route_strip(ci, g, route, prog, strength)
 		title(ci, tr, k, g)
