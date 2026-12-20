@@ -81,6 +81,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5i Mission influence: the missions you pick shift faction power (plan step 1 of "Galaxy systems: what the player actually does")
 - [x] 9.5j Conflict contracts: live blockades, raids, sieges and growing colonies post real board work (plan step 2)
 - [x] 9.5k Player cargo counts as freight: war-supply and colony-supply runs land as real lots (plan step 3)
+- [x] 9.5l Loyalty and envoy jobs: resistance and pacification work moves an occupied system's loyalty, envoy and proof couriers move faction tension (plan step 4)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
@@ -645,3 +646,19 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   system changes hands). Done, the run is a cargo haul for the posting
   faction (`reputation._on_contract` reads `fac`), so it goes through
   `influence.push`.
+- 9.5l notes (loyalty and envoy jobs, plan step 4): more causes in
+  `careers/conflict_jobs.gd`. Every occupied system near you posts
+  resistance work for its legal owner (sabotage = jumpers on the
+  occupier's picket, smuggle = blockade run) and pacification work for the
+  occupier (patrol = jumpers on resistance fighters, aid = convoy). Done,
+  each moves `S.galaxy.loyalty` by `LOYAL_PUSH` (8, about five minutes of
+  occupation) up or down; at 0 `galaxy_sim.sovereignty` hands the system
+  over on its next step. Each faction pair posts an envoy escort (convoy,
+  from the weaker side, in war, ceasefire or rivalry: tension -`ENVOY_T`,
+  plus `ENVOY_WEARY` weariness in a war; hurts nobody) and a proof courier
+  (blockade run, from the stronger side, in ceasefire, rivalry or peace:
+  tension +`ENVOY_T`, works against the other side). Tension still drifts
+  back to its measured target over about 30 min. Both scale with tier and
+  the poster's influence taper, repost every 15 min while the cause lasts
+  (`cbase` keeps one of each on the board), and the board holds up to 6
+  conflict offers. Cards add the loyalty or tension line (`sway_note`).

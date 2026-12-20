@@ -31,14 +31,45 @@ extends RefCounted
 ## took stays yours. This replaces the old invented blockade job and the
 ## random blockade twist on cargo runs.
 ##
-## Offer fields on top of a board job: ckey (cause key), role, cname (board
-## label), why (the cause, one line), foe, cid (conflict id) or csi + cstage
-## (colony). State: S.cjobs = {posted: {ckey: play time}}.
+## Plan step 4 adds two more causes, both still board jobs:
+##   occupation  sabotage  the legal owner (galaxy.sovereign) pays for a
+##                         strike on the occupier's picket
+##               smuggle   supplies for the resistance past the occupier
+##               patrol    the occupier pays you to hunt resistance fighters
+##               aid       an aid convoy for the occupier to win the people
+##               Resistance work raises the people's loyalty to their legal
+##               owner (galaxy_sim 9.1), pacification wears it down, by
+##               LOYAL_PUSH a job (about five minutes of occupation), so the
+##               law changes later or sooner; at 0 the sim hands the system
+##               to the occupier on its next step.
+##   relations   envoy     the side losing a war or rivalry pays you to
+##                         escort its envoy past hardliners: tension between
+##                         the pair drops by ENVOY_T (and a war grows ENVOY_WEARY
+##                         wearier, so a ceasefire comes sooner); hurts nobody
+##               proof     the stronger side pays you to carry proof of a
+##                         border clash past the other side's patrols:
+##                         tension rises by ENVOY_T
+##               Tension still drifts back towards its measured causes
+##               (diplomacy.gd, about 30 min), so one job nudges, a run of
+##               them tips a relation.
+## Both scale with the job's tier and the poster's influence taper, and
+## repost every REPOST_T while their cause lasts.
+##
+## Offer fields on top of a board job: ckey (cause key), cbase (the cause
+## without its repost round), role, cname (board label), why (the cause,
+## one line), foe, sway_note (the extra line on its card), and its cause:
+## cid (conflict id), csi + cstage (colony), lsi + lsov + lctl
+## (occupation) or ra + rb (relation). State: S.cjobs = {posted: {ckey:
+## play time}}.
 
-const MAX_OFFERS := 4          # conflict offers on the board at once (beyond the ordinary ones)
+const MAX_OFFERS := 6          # conflict offers on the board at once (beyond the ordinary ones)
 const SYNC_T := 10.0           # s between looks at the conflict list
 const PAY := 1.25              # conflict work pays over the same job's base pay
 const KEEP_T := 7200.0         # posted keys are forgotten after this
+const REPOST_T := 900.0        # s before occupation and relation work posts again
+const LOYAL_PUSH := 8.0        # loyalty one Easy occupation job moves (~5 min of occupation)
+const ENVOY_T := 8.0           # tension one Easy envoy or proof job moves
+const ENVOY_WEARY := 8.0       # war weariness one Easy envoy adds
 const ROLES := {
 	"break": {"kind": "jumpers", "name": "Break the blockade"},
 	"run": {"kind": "blockade", "name": "Blockade run"},
@@ -48,7 +79,17 @@ const ROLES := {
 	"relief": {"kind": "blockade", "name": "Siege relief"},
 	"attack": {"kind": "jumpers", "name": "Join the attack"},
 	"guard": {"kind": "convoy", "name": "Colony escort"},
+	"sabotage": {"kind": "jumpers", "name": "Resistance strike"},
+	"smuggle": {"kind": "blockade", "name": "Resistance supplies"},
+	"patrol": {"kind": "jumpers", "name": "Pacification patrol"},
+	"aid": {"kind": "convoy", "name": "Occupation aid convoy"},
+	"envoy": {"kind": "convoy", "name": "Envoy escort"},
+	"proof": {"kind": "blockade", "name": "Proof of a clash"},
 }
+## Occupation roles: +1 raises loyalty to the legal owner, -1 wears it down.
+const LOYAL_ROLES := {"sabotage": 1, "smuggle": 1, "patrol": -1, "aid": -1}
+## Relation roles and the states each can be posted in.
+const REL_ROLES := {"envoy": ["war", "ceasefire", "tension"], "proof": ["ceasefire", "tension", "peace"]}
 ## Roles whose hurt lands on the attacking fleet, not the foe's garrisons.
 const FORCE_ROLES := ["defend", "relief"]
 ## Roles that end their conflict when done.
@@ -107,14 +148,19 @@ func sync():
 	for k in posted.keys():
 		if _now() - float(posted[k]) > KEEP_T:
 			posted.erase(k)
+	var open := {}
+	for o in c.offers + c.get("active", []):
+		if o.has("cbase"):
+			open[str(o.cbase)] = true
 	for cand in candidates():
 		if n >= MAX_OFFERS:
 			break
-		if posted.has(str(cand.key)):
+		if posted.has(str(cand.key)) or open.has(str(cand.get("base", cand.key))):
 			continue
 		var o := make(cand)
 		if o.is_empty():
 			continue
+		open[str(o.cbase)] = true
 		c.offers.append(o)
 		posted[str(cand.key)] = _now()
 		n += 1
@@ -127,6 +173,11 @@ func live(o: Dictionary) -> bool:
 	if o.has("csi") and g.get("colonies") != null:
 		var col: Dictionary = g.colonies.fcol(int(o.csi))
 		return not col.is_empty() and str(col.fac) == str(o.faction) and int(col.stage) == int(o.cstage)
+	if o.has("lsi"):
+		var si := int(o.lsi)
+		return g.galaxy.occupied(si) and g.galaxy.sovereign(si) == str(o.lsov) and g.galaxy.controller(si) == str(o.lctl)
+	if o.has("ra") and g.get("diplomacy") != null:
+		return g.diplomacy.rel_state(str(o.ra), str(o.rb)) in REL_ROLES.get(str(o.role), [])
 	return false
 
 # -------------------------------------------------------------- candidates
@@ -201,7 +252,89 @@ func candidates() -> Array:
 			var why := "The %s are growing a colony at %s and need its supply runs protected from %s." % [
 				cf.who(fac), cf.sname(si), "the " + cf.who(foe) if foe != cf.PIRATES else cf.who(foe)]
 			out.append(_cand("col%d:%d:%s" % [si, int(col.stage), fac], "guard", fac, foe, si, why, {"csi": si, "cstage": int(col.stage)}))
+	out.append_array(occupation_cands())
+	out.append_array(relation_cands())
 	return out
+
+## A cause that keeps posting while it lasts: its key changes every REPOST_T.
+func _round(base: String) -> String:
+	return "%s:%d" % [base, int(_now() / REPOST_T)]
+
+## Resistance and pacification work for every occupied system near you
+## (plan step 4): the legal owner posts resistance, the occupier pacification.
+func occupation_cands() -> Array:
+	var out: Array = []
+	var cf = g.conflicts
+	var s: Dictionary = g.galaxy.state()
+	for k in s.owner.keys():
+		var si := int(k)
+		if not g.galaxy.occupied(si) or not near(si):
+			continue
+		var sv: String = g.galaxy.sovereign(si)
+		var ctl: String = g.galaxy.controller(si)
+		if not g.factions.is_ai(sv) or not g.factions.is_ai(ctl):
+			continue
+		var loy := int(round(g.galaxy.loyalty(si)))
+		var x := {"lsi": si, "lsov": sv, "lctl": ctl}
+		if poster_ok(sv):
+			var why := "The %s occupy %s; its people are still %d%% loyal to the %s. Resistance keeps %s law from giving way." % [cf.who(ctl), cf.sname(si), loy, cf.who(sv), g.influence.short(sv)]
+			for role in ["sabotage", "smuggle"]:
+				var base := "loy%d:%s:%s:%s" % [si, sv, ctl, role]
+				out.append(_cand(_round(base), role, sv, ctl, si, why, x.merged({"base": base})))
+		if poster_ok(ctl):
+			var why := "The %s hold %s, but its people are still %d%% loyal to the %s. Calm it and %s law comes sooner." % [cf.who(ctl), cf.sname(si), loy, cf.who(sv), g.influence.short(ctl)]
+			for role in ["patrol", "aid"]:
+				var base := "loy%d:%s:%s:%s" % [si, sv, ctl, role]
+				out.append(_cand(_round(base), role, ctl, sv, si, why, x.merged({"base": base})))
+	return out
+
+## Envoy and proof work for every faction pair whose relation can move
+## (plan step 4). The weaker side wants talks, the stronger a pretext. The
+## job runs to the nearest system near you held by the other side (envoy)
+## or by the poster's own border (proof).
+func relation_cands() -> Array:
+	var out: Array = []
+	var dp = g.get("diplomacy")
+	if dp == null:
+		return out
+	var rels: Dictionary = dp.relations()
+	for pk in rels.keys():
+		var ab: PackedStringArray = str(pk).split("|")
+		var a := ab[0]
+		var b := ab[1]
+		var st_key: String = dp.rel_state(a, b)
+		var t := int(round(float(rels[pk].get("tension", 0.0))))
+		var weak := a if g.gsim.total_strength(a) <= g.gsim.total_strength(b) else b
+		var strong := b if weak == a else a
+		var x := {"ra": a, "rb": b}
+		var head := "%s and %s: %s, tension %d." % [g.influence.short(a), g.influence.short(b), dp.rel_name(st_key), t]
+		if st_key in REL_ROLES.envoy and poster_ok(weak):
+			var si := nearest_of(strong)
+			if si >= 0:
+				var why := head + " Talks would ease it" + (" and bring a ceasefire sooner." if st_key == "war" else ".")
+				var base := "rel%s:envoy" % pk
+				out.append(_cand(_round(base), "envoy", weak, strong, si, why, x.merged({"base": base})))
+		if st_key in REL_ROLES.proof and poster_ok(strong):
+			var si := nearest_of(strong)
+			if si >= 0:
+				var why := head + " Proof of a clash would raise it."
+				var base := "rel%s:proof" % pk
+				out.append(_cand(_round(base), "proof", strong, weak, si, why, x.merged({"base": base})))
+	return out
+
+## The nearest known system near you that faction f holds (-1 if none).
+func nearest_of(f: String) -> int:
+	var here: int = g.db.system_of(int(g.S.current))
+	var best := -1
+	var bd := 999
+	for si in g.gsim.systems_of(f):
+		if not near(int(si)):
+			continue
+		var d: int = 0 if int(si) == here else g.galaxy.route(here, int(si), false).size() - 1
+		if d < bd:
+			bd = d
+			best = int(si)
+	return best
 
 ## A known system within warning range (conflicts.MAX_JUMPS) of you.
 func near(si: int) -> bool:
@@ -256,9 +389,13 @@ func make(cand: Dictionary) -> Dictionary:
 	o.role = str(cand.role)
 	o.cname = str(role.name)
 	o.why = str(cand.why)
-	for k in ["cid", "csi", "cstage"]:
+	o.cbase = str(cand.get("base", cand.key))
+	for k in ["cid", "csi", "cstage", "lsi"]:
 		if cand.has(k):
 			o[k] = int(cand[k])
+	for k in ["lsov", "lctl", "ra", "rb"]:
+		if cand.has(k):
+			o[k] = str(cand[k])
 	var jb = g.jobs
 	var pay: float = g.pay.job_pay(tier, float(jb.MINUTES[kind]) * jb.travel_mult(wi)) * PAY
 	var who := str(g.conflicts.who(o.foe))
@@ -276,6 +413,7 @@ func make(cand: Dictionary) -> Dictionary:
 			o.waves = jb.CONVOY_WAVES[tier]
 	reward.credits = g.pay.tidy(pay)
 	o.text = job_text(o, who, place)
+	o.sway_note = sway_note(o)
 	jb.maybe_blueprint(o, reward)
 	o.reward = reward
 	if g.get("influence") != null:
@@ -307,7 +445,29 @@ func job_text(o: Dictionary, who: String, place: String) -> String:
 		"guard":
 			return "Guard the %s colony at %s: escort a %d-ship supply convoy past %s (%d must get through)" % [
 				cf.who(str(o.faction)), cf.sname(int(o.csi)), int(o.n), ("the " + who) if str(o.foe) != cf.PIRATES else who, int(o.need)]
+		"sabotage":
+			return "Resistance strike at %s: hit the %s occupation picket for the %s (%s)" % [cf.sname(int(o.lsi)), who, cf.who(str(o.faction)), cls]
+		"smuggle":
+			return "Smuggle supplies to the %s resistance at %s, past the %s cordon off %s" % [cf.who(str(o.faction)), cf.sname(int(o.lsi)), who, place]
+		"patrol":
+			return "Pacification patrol at %s: hunt %s resistance fighters off %s (%s)" % [cf.sname(int(o.lsi)), who, place, cls]
+		"aid":
+			return "Escort a %d-ship %s aid convoy to %s to win over its people (%d must get through)" % [int(o.n), cf.who(str(o.faction)), cf.sname(int(o.lsi)), int(o.need)]
+		"envoy":
+			return "Escort a %s envoy's %d-ship party to %s for talks, past %s hardliners (%d must get through)" % [cf.who(str(o.faction)), int(o.n), place, who, int(o.need)]
+		"proof":
+			return "Carry proof of a %s border clash past their patrols to %s" % [who, place]
 	return str(o.get("text", ""))
+
+## The extra line on a card for work that moves loyalty or tension.
+func sway_note(o: Dictionary) -> String:
+	var role := str(o.get("role", ""))
+	if LOYAL_ROLES.has(role):
+		var sv: String = g.influence.short(str(o.lsov))
+		return ("%s loyalty up at %s" if int(LOYAL_ROLES[role]) > 0 else "%s loyalty down at %s") % [sv, g.conflicts.sname(int(o.lsi))]
+	if REL_ROLES.has(role):
+		return "%s-%s tension %s" % [g.influence.short(str(o.ra)), g.influence.short(str(o.rb)), "down" if role == "envoy" else "up"]
+	return ""
 
 # ------------------------------------------------------------------- jobs
 
@@ -323,6 +483,8 @@ func ship_fac(o: Dictionary, dflt: String) -> String:
 ## the pirates, who have no standing or garrisons).
 func rival(o: Dictionary) -> String:
 	var f := str(o.get("foe", ""))
+	if str(o.get("role", "")) == "envoy":
+		return ""    # peace talks work against nobody; the hardliners are not their government
 	return "" if f == g.conflicts.PIRATES else f
 
 ## A finished conflict job (influence.on_board): push power like any board
@@ -330,8 +492,38 @@ func rival(o: Dictionary) -> String:
 ## for the roles that break it.
 func settle(o: Dictionary, hurt: String) -> Dictionary:
 	var role := str(o.get("role", ""))
+	# loyalty and tension take the poster's taper before this push counts
+	var amt: float = g.influence.weight(str(o.get("faction", ""))) * (1.0 + g.influence.TIER_STEP * clampi(int(o.get("tier", 0)), 0, 4))
 	var out: Dictionary = g.influence.push(str(o.get("faction", "")), hurt, g.influence.mission_si(o), int(o.get("tier", 0)),
 		str(o.get("cname", "Conflict job")), role in FORCE_ROLES)
 	if ENDS.has(role) and o.has("cid"):
 		out.ended = g.conflicts.resolve(int(o.cid), str(ENDS[role]))
+	if LOYAL_ROLES.has(role) and o.has("lsi") and live(o):
+		out.loyalty = sway_loyalty(int(o.lsi), float(LOYAL_ROLES[role]) * LOYAL_PUSH * amt, str(o.lsov))
+	if REL_ROLES.has(role) and o.has("ra") and g.get("diplomacy") != null:
+		out.tension = sway_tension(str(o.ra), str(o.rb), (-1.0 if role == "envoy" else 1.0) * ENVOY_T * amt, ENVOY_WEARY * amt if role == "envoy" else 0.0)
 	return out
+
+## Move an occupied system's loyalty to its legal owner by d points (0..100).
+## Returns the change. At 0 galaxy_sim.sovereignty hands it over next step.
+func sway_loyalty(si: int, d: float, sv: String) -> float:
+	var s: Dictionary = g.galaxy.state()
+	var k := str(si)
+	var loy := float(s.loyalty.get(k, 100.0))
+	var nl := clampf(loy + d, 0.0, 100.0)
+	s.loyalty[k] = nl
+	g.notify("%s: loyalty to the %s %d%% -> %d%%" % [g.conflicts.sname(si), g.conflicts.who(sv), int(round(loy)), int(round(nl))], g.factions.color(sv))
+	return nl - loy
+
+## Move a pair's tension by d (and war weariness by w while at war).
+## Returns the tension change.
+func sway_tension(a: String, b: String, d: float, w: float) -> float:
+	var r: Dictionary = g.diplomacy.rel(a, b)
+	if r.is_empty():
+		return 0.0
+	var t0 := float(r.tension)
+	r.tension = clampf(t0 + d, 0.0, 100.0)
+	if w > 0.0 and str(r.state) == "war":
+		r.weary = minf(100.0, float(r.weary) + w)
+	g.notify("%s and %s: tension %d -> %d" % [g.influence.short(a), g.influence.short(b), int(round(t0)), int(round(float(r.tension)))], Color("#ffb04a"))
+	return float(r.tension) - t0

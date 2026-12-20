@@ -229,6 +229,8 @@ func sway_text(o: Dictionary, hurt := "") -> String:
 		bits.append("Hurts " + short(hurt))
 	if bits.is_empty():
 		return ""
+	if str(o.get("sway_note", "")) != "":
+		bits.append(str(o.sway_note))    # conflict_jobs: loyalty or tension it moves
 	var t := " · ".join(bits)
 	if int(o.get("underdog", 0)) > 0:
 		t += "  (underdog pay +%d%%)" % int(o.underdog)
