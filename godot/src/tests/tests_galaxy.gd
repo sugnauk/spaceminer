@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2856,6 +2856,115 @@ func test_influence():
 		if g.galaxy.share(d.key) > g.galaxy.share(hi):
 			hi = d.key
 	ok(inf.pay_mult(lo) >= inf.pay_mult(hi) and inf.pay_mult(lo) <= 1.0 + inf.UNDERDOG + 0.001 and inf.pay_mult("guild") == 1.0, "the faction with least galaxy pays most (x%.2f vs x%.2f)" % [inf.pay_mult(lo), inf.pay_mult(hi)])
+
+## Conflict contracts (plan step 2): live blockades, raids, sieges and
+## growing colonies post real board work; doing it moves power and can end
+## the conflict.
+func test_conflict_jobs():
+	var cf = g.conflicts
+	var cj = g.cjobs
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	var nar: int = g.db.system_by_key("narrows")
+	var vg: int = g.db.system_by_key("vharr_gate")
+	var hb: int = g.db.system_by_key("highbank")
+	var nv: Dictionary = g.routes.between(nar, vg)
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+	g.S.current = g.universe.station_planet(hb)
+	g.S.standing["vharr"] = -30.0      # Unfriendly: the Swarm deals with you
+	var c: Dictionary = g.S.contracts
+	c.offers = []
+	cj.sync()
+	ok(c.offers.filter(func(o): return o.has("ckey")).is_empty(), "no conflicts, no conflict contracts")
+	# a blockade posts a break and a run for the side it cuts off
+	var e: Dictionary = cf.blockade("concord", "vharr", str(nv.id), nar)
+	_cf_run(cf.BLOCK_WARN + 4.0)
+	cj.sync()
+	var mine: Array = c.offers.filter(func(o): return int(o.get("cid", -1)) == int(e.id))
+	var roles := {}
+	for o in mine:
+		roles[str(o.role)] = o
+	ok(roles.has("break") and roles.has("run"), "a Concord blockade posts a break and a blockade run (%s)" % ", ".join(roles.keys()))
+	var br: Dictionary = roles.get("break", {})
+	ok(str(br.get("faction", "")) == "vharr" and str(br.get("foe", "")) == "concord" and int(br.get("tier", 9)) <= 1, "posted by the cut-off Vharr against the Concord, Standard at most")
+	ok(g.db.system_of(int(br.get("planet", -1))) == nar and str(roles.get("run", {}).get("kind", "")) == "blockade" and g.db.system_of(int(roles.get("run", {}).get("planet", -1))) == vg,
+		"the break is fought where the blockade stands, the run lands on the cut-off end")
+	ok(g.economy.board_count() == 0 and "war" in str(br.get("why", "")) and str(br.get("cname", "")) == "Break the blockade", "it rides on top of the ordinary board and names its cause: %s" % str(br.get("why", "")))
+	ok(g.reputation.rival_of(br) == "concord" and g.influence.sway_text(br, g.reputation.rival_of(br)).begins_with("Helps Vharr · Hurts Concord"), "its card: %s" % g.influence.sway_text(br, g.reputation.rival_of(br)))
+	var n0: int = c.offers.size()
+	cj.sync()
+	ok(c.offers.size() == n0, "each job is posted once")
+	ok(g.economy.accept(int(br.id)), "the break can be taken")
+	g.economy.complete(br)
+	ok(str(e.phase) == "over" and g.routes.status(nv) == "open" and "hired" in str(e.end), "doing it lifts the blockade at once (%s)" % str(e.end))
+	var last: Dictionary = g.influence.st().log.back() if not g.influence.st().log.is_empty() else {}
+	ok(str(last.get("help", "")) == "vharr" and str(last.get("hurt", "")) == "concord", "and pushes power for the Vharr against the Concord")
+	cj.sync()
+	ok(c.offers.filter(func(o): return int(o.get("cid", -1)) == int(e.id)).is_empty(), "the run leaves the board once its blockade is over")
+	# a pirate raid posts a hunt for the raided side; doing it ends the raid
+	c.offers = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var pe: Dictionary = cf.plan_pirates(rng)
+	var pr: Dictionary = g.routes.of(str(pe.get("route", "")))
+	if not pr.is_empty():
+		s.owner[str(g.routes.other_end(pr, int(pe.si)))] = "concord"    # the freight lands in Concord space
+	cj.sync()
+	var hunt := {}
+	for o in c.offers:
+		if int(o.get("cid", -1)) == int(pe.get("id", -2)) and str(o.role) == "hunt":
+			hunt = o
+	if cf.relevant(pe):
+		ok(not hunt.is_empty() and g.reputation.rival_of(hunt) == "" and g.cjobs.ship_fac(hunt, "vharr") == "rust", "Gallows Rock pirates raiding nearby post a hunt (%s)" % str(hunt.get("text", "none")))
+		if not hunt.is_empty():
+			g.economy.accept(int(hunt.id))
+			g.economy.complete(hunt)
+			ok(str(pe.phase) == "over" and not g.market.raided(str(pe.route)), "hunting them ends the raid")
+	# a siege posts defend and attack work; defending hits the attacking fleet
+	c.offers = []
+	s.owner[str(nar)] = "vharr"
+	s.sov[str(nar)] = "vharr"
+	s.strength[str(nar)] = 200.0
+	s.contested[str(nar)] = {"att": "concord", "def": "vharr", "s": 300.0, "from": hb, "t": 0.0}
+	_cf_run(2.0)
+	s.contested[str(nar)].s = 300.0
+	cj.sync()
+	roles = {}
+	for o in c.offers:
+		if o.has("cid"):
+			roles[str(o.role)] = o
+	ok(roles.has("defend") and roles.has("attack"), "a siege of the Narrows posts defend and attack work (%s)" % ", ".join(roles.keys()))
+	ok(str(roles.get("attack", {}).get("faction", "")) == "concord" and str(roles.get("defend", {}).get("faction", "")) == "vharr", "each side posts its own")
+	var df: Dictionary = roles.get("defend", {})
+	if not df.is_empty():
+		g.economy.accept(int(df.id))
+		var a0 := float(s.contested[str(nar)].s)
+		var g0: float = g.gsim.total_strength("concord")
+		g.economy.complete(df)
+		ok(float(s.contested[str(nar)].s) < a0 and float(s.contested[str(nar)].s) >= a0 * 0.5 and absf(g.gsim.total_strength("concord") - g0) < 0.01,
+			"defending takes %.1f off the attacking fleet, not the Concord's garrisons" % (a0 - float(s.contested[str(nar)].s)))
+	# a growing colony posts a guarded supply convoy
+	c.offers = []
+	s.contested.erase(str(nar))
+	var free := -1
+	for si in range(g.db.systems.size()):
+		if str(s.owner.get(str(si), "")) == "" and cj.near(si) and not g.galaxy.protected(si):
+			free = si
+			break
+	if free >= 0:
+		g.galaxy.state().erase("fcol")
+		var col: Dictionary = g.colonies.survey("concord", free, true)
+		cj.sync()
+		var gd: Array = c.offers.filter(func(o): return str(o.get("role", "")) == "guard")
+		ok(not col.is_empty() and not gd.is_empty() and str(gd[0].kind) == "convoy" and int(gd[0].csi) == free, "a Concord survey at %s posts a colony escort" % cf.sname(free))
+	# cargo runs: the blockade twist needs a real blockade or siege
+	ok(not g.merchant.real_blockade(hb), "no invented blockades on cargo runs")
+	var tw := 0
+	for k in range(200):
+		if str(g.merchant.make_offer(hb, vg).get("twist", "")) == "blockade":
+			tw += 1
+	ok(tw == 0, "a run to a quiet system never gets the blockade twist")
 
 ## Garrison plus what its treasury could buy.
 func _power(f: String) -> float:

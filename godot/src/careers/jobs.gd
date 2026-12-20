@@ -19,6 +19,8 @@ extends RefCounted
 ##   blockade  (v0.47) run relief supplies through a cordon of Clan or Vharr
 ##             ships ringing a besieged outpost. Ships that spot you turn on
 ##             you; dock at the outpost to finish. Losing your ship fails it.
+##             Since conflict contracts (conflict_jobs.gd) these are posted
+##             only by real blockades and sieges, never at random.
 ## Mining under fire (v0.47): once you're past the starter ship (or on a
 ## Priority or Elite job), cutting a prize rock draws pirate waves. They
 ## jam your mining laser while they're close and go after your drones.
@@ -732,17 +734,29 @@ func spawn_prize(o: Dictionary):
 func spawn_jumper(o: Dictionary):
 	var wi := int(o.planet)
 	var site: Vector2 = o.site
-	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "vharr", str(o.cls), site), int(o.get("tier", 0)), false)
+	# conflict contracts (conflict_jobs.gd) fight their foe, who is out for you
+	var cj: bool = o.has("ckey") and g.get("cjobs") != null
+	var fac: String = g.cjobs.ship_fac(o, "vharr") if cj else "vharr"
+	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, str(o.cls), site), int(o.get("tier", 0)), false)
 	s.home = site
 	s.bounty = int(o.id)
 	s.wanted = str(o.target)
 	o.ship_id = int(s.id)
+	if cj:
+		s.aggro = true
+		s.licensed = true
 	for k in range(int(o.get("escorts", 0))):
-		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, "vharr", "fighter", site + Vector2.from_angle(TAU * k / 2.0) * 60.0), int(o.get("tier", 0)), false)
+		var e: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, "fighter", site + Vector2.from_angle(TAU * k / 2.0) * 60.0), int(o.get("tier", 0)), false)
 		e.home = site
 		e.guard = int(o.id)
+		if cj:
+			e.aggro = true
+			e.licensed = true
 	if wi == int(g.S.current) and not g.smoke:
-		g.notify("%s's claim-jumpers are camped on the outer rim. Hunt them down." % str(o.target), Color("#ff8a5c"))
+		if cj:
+			g.notify("%s: the %s are on the outer rim. Hunt them down." % [str(o.get("cname", "Contract")), g.conflicts.who(str(o.foe))], Color("#ff8a5c"))
+		else:
+			g.notify("%s's claim-jumpers are camped on the outer rim. Hunt them down." % str(o.target), Color("#ff8a5c"))
 
 ## A combat-ladder group: its leader and escorts camp on the rim, Rustbanner
 ## colours, out for you from the start.
@@ -933,10 +947,14 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var c := convoy_centre(ships)
 	var ahead: Vector2 = (o.site - c).normalized()
 	var tier := int(o.get("tier", 0))
+	# a conflict escort's raiders fly their own colours when those are a raider fleet
+	var fac := "rust"
+	if o.has("ckey") and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
+		fac = g.cjobs.ship_fac(o, "rust")
 	for k in range(2 + tier):
 		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
 		var p: Vector2 = c + ahead.rotated(randf_range(-1.2, 1.2)) * randf_range(550.0, 750.0)
-		var r: Dictionary = g.combat.toughen(g.combat.spawn(wi, "rust", cls, p), int(o.get("tier", 0)), false)
+		var r: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, cls, p), int(o.get("tier", 0)), false)
 		r.aggro = true
 		r.guard = int(o.id)
 		r.home = p
@@ -994,7 +1012,7 @@ func spawn_cordon(o: Dictionary):
 	for k in range(n):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
 		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
-		var x: Dictionary = g.combat.spawn(wi, str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
+		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if o.has("ckey") and g.get("cjobs") != null else str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
 		x.home = p
 		x.guard = int(o.id)
 		x.cordon = true

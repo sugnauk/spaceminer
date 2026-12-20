@@ -417,6 +417,8 @@ func on_board_mission(o: Dictionary, done: bool):
 
 ## The faction a board mission hurts.
 func rival_of(o: Dictionary) -> String:
+	if o.has("ckey") and g.get("cjobs") != null:
+		return g.cjobs.rival(o)    # conflict contracts name their foe
 	match str(o.get("kind", "")):
 		"jumpers", "bounty":
 			return "vharr"

@@ -137,7 +137,7 @@ func step(dt: float):
 			if board_count() >= limit:
 				# the oldest ordinary offer makes way (ladder contracts stay)
 				for o in c.offers:
-					if str(o.get("kind", "")) != "combat":
+					if str(o.get("kind", "")) != "combat" and not o.has("ckey"):
 						c.offers.erase(o)
 						break
 		while board_count() < limit:
@@ -146,6 +146,9 @@ func step(dt: float):
 				break
 			c.offers.append(o)
 	g.ladder.ensure_offers()
+	# conflict contracts: live blockades, raids, sieges and colonies post work
+	if g.get("cjobs") != null:
+		g.cjobs.step(dt)
 
 func available_resources() -> Array:
 	var out := {}
@@ -173,7 +176,7 @@ func new_event():
 func board_count() -> int:
 	var n := 0
 	for o in g.S.contracts.offers:
-		if str(o.get("kind", "")) != "combat":
+		if str(o.get("kind", "")) != "combat" and not o.has("ckey"):
 			n += 1
 	return n
 
@@ -197,13 +200,14 @@ func _make_contract() -> Dictionary:
 	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
-	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy", "blockade", "blockade"]
+	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy"]
 	var kind: String = kinds[randi() % kinds.size()]
 	# the Rustbanner Clans and the Concord also post work in their territory
 	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
 	if ai != "":
 		fac = {"key": ai}
-		kind = ["deliver", "extract", "jumpers", "convoy", "blockade"][randi() % 5]
+		kind = ["deliver", "extract", "jumpers", "convoy"][randi() % 4]
+		# blockade runs come only from real blockades and sieges (conflict_jobs.gd)
 	var tier: int = g.jobs.roll_tier()
 	if ai == "vharr":
 		# Swarm work: hauls, salvage and convoy cover against the Clans,

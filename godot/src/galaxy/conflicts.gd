@@ -504,6 +504,19 @@ func _run_siege(e: Dictionary, offline: bool):
 
 # ------------------------------------------------------------------ end
 
+## End a live blockade or raid early because the player broke it (a
+## conflict contract, careers/conflict_jobs.gd). Sieges are settled by
+## their battle. Returns whether it ended.
+func resolve(id: int, why: String) -> bool:
+	var e := get_event(id)
+	if e.is_empty() or str(e.phase) == "over" or not str(e.kind) in ["blockade", "raid"]:
+		return false
+	if str(e.kind) == "raid":
+		g.market.end_raid(str(e.route))
+	_finish(e, why, false)
+	return true
+
+
 func _finish(e: Dictionary, why: String, offline: bool):
 	var was := str(e.phase)
 	e.phase = "over"

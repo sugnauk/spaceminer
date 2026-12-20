@@ -59,7 +59,7 @@ func test_board_posts():
 		var o: Dictionary = g.economy.make_contract()
 		if not o.is_empty():
 			kinds[str(o.kind)] = true
-	ok(kinds.has("convoy") and kinds.has("blockade"), "the board posts convoy escorts and blockade runs")
+	ok(kinds.has("convoy") and not kinds.has("blockade"), "the board posts convoy escorts; blockade runs come only from real blockades (conflict contracts)")
 	ok(g.jobs.category({"kind": "convoy"}) == "escort" and g.contracts_app._space_cat({"kind": "blockade"}) == "combat", "convoys and blockades file under combat")
 
 ## The four classic field missions, start to finish, with the record.
