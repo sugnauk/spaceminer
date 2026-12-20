@@ -155,11 +155,17 @@ func choose_base():
 	for c in ui.modal.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(520, 0)
+	v.custom_minimum_size = Vector2(1000, 0)
 	ui.modal.add_child(v)
 	v.add_child(ui.lbl("CHOOSE YOUR HOME BASE", 16, ui.C_ACC))
-	v.add_child(ui.wrap_lbl("Your base is where everything you own lives: hangar, fleet, industry, storage and med bay. You start there on foot. Other systems have trade stations, so mining far away means hiring a hauler to carry the ore home.", 8, ui.C_TEXT, 500))
+	v.add_child(ui.wrap_lbl("Your base is where everything you own lives: hangar, fleet, industry, storage and med bay. You start there on foot. Other systems have trade stations, so mining far away means hiring a hauler to carry the ore home.", 8, ui.C_TEXT, 980))
 	v.add_child(ui.spacer(6))
+	# two cards a row, so four bases still fit a 720p screen
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
 	for i in range(g.base.OPTIONS.size()):
 		var o: Dictionary = g.base.OPTIONS[i]
 		var si := int(o.si)
@@ -167,19 +173,22 @@ func choose_base():
 		var wi: int = g.universe.station_planet(si)
 		var sec: String = g.universe.security(si)
 		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_STEEL_LIGHT, 8.0))
 		var cv := VBoxContainer.new()
 		cv.add_theme_constant_override("separation", 2)
 		card.add_child(cv)
 		cv.add_child(ui.lbl(str(o.name), 10, ui.C_TEXT))
 		cv.add_child(ui.lbl("%s system  ·  planet %s  ·  %s space" % [sysname, str(g.db.planets[wi].name), g.universe.security_name(si)], 8, ui.C_CYAN))
-		cv.add_child(ui.wrap_lbl(str(o.tag) + ". " + str(o.desc), 8, ui.C_DIM, 480))
+		var desc: Control = ui.wrap_lbl(str(o.tag) + ". " + str(o.desc), 8, ui.C_DIM, 476)
+		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cv.add_child(desc)
 		cv.add_child(ui.lbl("Hauler hire %s CR  ·  raid risk %d%%" % [g.fmt(float(g.base.RENT.get(sec, 1000.0))), int(100.0 * float(g.base.RAID_CHANCE.get(sec, 0.35)))], 8, ui.C_GOLD))
 		var idx := i
 		cv.add_child(ui.btn("Set up base here" + ("  (default)" if i == g.guided.DEFAULT_BASE else ""), func():
 			ui.modal.hide()
 			g.guided.pick(idx, guided_pick), false, "", 8))
-		v.add_child(card)
+		grid.add_child(card)
 	v.add_child(ui.spacer(4))
 	v.add_child(ui.setting_row("Guided start", "Launch, win a space fight, land and clear a camp on foot, then pick your next career. Recommended for new pilots.", ui.switch(guided_pick, func():
 		guided_pick = not guided_pick
