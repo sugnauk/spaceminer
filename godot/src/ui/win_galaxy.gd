@@ -294,6 +294,10 @@ func system_facts(si: int) -> Array:
 		var cl: Array = g.conflicts.panel_lines(si)
 		if not cl.is_empty():
 			out.append(["Conflict", "; ".join(cl)])
+	if kn >= 1 and g.get("colonies") != null:
+		var ct: String = g.colonies.ftext(si)
+		if ct != "":
+			out.append(["Colony", ct])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
 	out.append(["Jumps", jumps_text(si, here)])

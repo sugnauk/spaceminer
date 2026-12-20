@@ -77,7 +77,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.2 Supply-limited militaries (garrisons sized by war goods from reachable works; overextension and blockades thin them)
 - [x] 9.3 Faction diplomacy (relations from measured causes: weariness, occupation, borders, common enemy; ceasefires, embargoes, alliances; every change logged with its reason)
 - [x] 9.4 Conflict events (blockades, raids, sieges and liberations from the sim, announced with warnings; a Narrows blockade shuts the highway and jumps and freight go round)
-- [ ] 9.5 Faction colonies
+- [x] 9.5 Faction colonies (survey, outpost, settlement; each stage grows only with goods delivered as freight lots)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
@@ -572,3 +572,27 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   S.galaxy.conflicts.log for 10.1 and 10.2; the Factions window Standing
   page lists live conflicts, the map panel has a Conflict row. Measured: a
   3 h free run announces 7 blockades (two called off), 8 faction raids and 5 pirate raids.
+- 9.5 notes: faction colonies live in `factions/colonies.gd` (second half,
+  `fcol*` / `f*` names) beside your own stations, with three stages under
+  their own names (`FSTAGES`: Survey, Outpost, Settlement). `galaxy_sim.expand()`
+  no longer claims a system outright: it pays the same credits for a survey
+  (`colonies.survey()`), and a faction grows one colony at a time
+  (`growing()`). Each stage needs a bill of goods (`FNEEDS`: plating, parts,
+  coolant for an outpost; alloys, food, meds, parts for a settlement).
+  `faction_step()` (called from `strategy()`) orders lots of what is still
+  missing from the nearest works the faction may use (its own, unclaimed,
+  an ally's; not embargoed, not disrupted; at most `FMAX_HOPS`), taking them
+  out of the maker's stock above `FKEEP` of its target, and ships them with
+  `market.ship()` tagged `col`. They fly, get claimed by haulers and raided
+  like any lot; `market._land()` hands them to `colonies.receive()` instead of
+  the station store, and `inbound()` and the order book skip them. Only what
+  lands counts. Outpost: control and sovereign change together (a peaceful
+  claim), garrison at 15% of cap; `fmult()` gives 0 / 0.5 / 1 of a system's
+  garrison cap and income by stage (no record = 1, so home systems and older
+  saves are unchanged). A survey nothing reaches for `FABANDON_T` of play
+  time, or one another faction takes, is abandoned; a conquered outpost grows
+  for its new holder. Offline there is no economy, so lots ordered wait in
+  transit and no play time passes. Log in `S.galaxy.fcol_log` for 10.1/10.2.
+  Measured: a Concord colony at the Narrows is an outpost after 5 min and a
+  settlement after 20 min with the economy running. `market.short()` now
+  checks for a new game first (it could read the last game's shortages).

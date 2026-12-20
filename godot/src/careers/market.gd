@@ -52,6 +52,9 @@ extends RefCounted
 ##    delivering puts them in the buyer's store, and a lost load is tallied
 ##    lost. Loads on contract count as inbound, so NPC buyers don't order
 ##    them twice.
+##  * Faction colonies (9.5, factions/colonies.gd) order lots tagged "col":
+##    they fly and can be raided like any other, but land in the colony,
+##    not the station's store, and never count as the station's inbound.
 ##  * disrupt(si, secs) stops a system's makers (war damage, a test).
 ##  * Conservation: units move between stations and your hold, are created
 ##    only by extraction and salvage, turned into other goods by recipes and
@@ -248,6 +251,7 @@ func restore(si: int):
 
 ## The inputs a maker is out of ([] when it is making, or full).
 func short(si: int, k: String) -> Array:
+	_check_game()
 	return _short.get(si, {}).get(k, [])
 
 ## Where a buyer's supply of a good came from last tick (-1 if none).
@@ -426,6 +430,8 @@ func sim(dt: float):
 	var now := float(g.S.get("play_time", 0.0))
 	var inbound := {}
 	for f in st().freight:
+		if f.has("col"):
+			continue    # 9.5: bound for a faction colony, not the station
 		var key := "%d:%s" % [int(f.to), str(f.k)]  # same key as _use
 		inbound[key] = float(inbound.get(key, 0.0)) + float(f.n)
 	# 8.5: a load you carry on contract counts as on its way
@@ -558,7 +564,7 @@ func in_transit(k: String) -> float:
 func inbound(si: int, k: String) -> float:
 	var n := 0.0
 	for f in st().freight:
-		if int(f.to) == si and str(f.k) == k:
+		if int(f.to) == si and str(f.k) == k and not f.has("col"):
 			n += float(f.n)
 	return n
 
@@ -615,6 +621,11 @@ func _land(f: Dictionary, c: float) -> float:
 		if raided(str(rid)):
 			_tally(str(f.k), n * PIRACY_LOSS)
 			n *= 1.0 - PIRACY_LOSS
+	# 9.5: a lot for a faction colony builds the colony, not the station store
+	if f.has("col"):
+		var used: float = g.colonies.receive(f, n) if g.get("colonies") != null else 0.0
+		_tally(str(f.k), n - used)
+		return used
 	var d := inv(int(f.to))
 	if role(int(f.to), str(f.k)) != "buy":
 		_tally(str(f.k), n)

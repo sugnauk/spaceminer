@@ -15,6 +15,23 @@ extends RefCounted
 ## State: w.colony = {stage, template, seed, pop, policy, made, targets} per
 ## world (the old "colony" key, so older saves keep their stations).
 ## Views read colony_look() to pick a unique station look.
+##
+## Faction colonies (galaxy task 9.5) use the same three stages under
+## their own names: a faction surveys a free neighbouring system (Survey),
+## then settles it once real goods reach it (Outpost), then grows it into a
+## Settlement. A colony grows only with delivered goods: each stage needs a
+## bill of goods (FNEEDS) that the colony orders as freight lots from works
+## its faction can use (its own, unclaimed space's, an ally's) over open
+## routes. The lots leave the maker's real stock and travel like any other
+## (careers/market.gd ship(), tagged "col"): NPC haulers fly them, pirates
+## on a route take their share, a blockade or embargo stops them, and a
+## destroyed hauler loses its load. Only what lands counts. An outpost
+## gives its faction control and law at once (a peaceful claim) with half
+## a system's garrison cap and income (fmult()); a settlement the full
+## amount. A survey nothing reaches for FABANDON_T, or one another faction
+## takes, is abandoned. A faction grows one colony at a time.
+## State: S.galaxy.fcol = {si: {fac, stage 1..3, pi, got: {good: units},
+## t, fed, lots}}, S.galaxy.fcol_log = [{t, si, text}].
 
 var g
 
@@ -375,3 +392,259 @@ func draw(d, wi: int):
 		ci.draw_line(p, p * 0.82, Color(col, 0.5), 2.0)
 	if s >= 2:
 		ci.draw_arc(Vector2.ZERO, rad + 18.0, 0.0, TAU, 64, Color(col, 0.25), 1.5)
+
+# ------------------------------------------------- faction colonies (9.5)
+
+const FSTAGES := ["", "Survey", "Outpost", "Settlement"]
+## Goods a colony needs delivered to leave each stage.
+const FNEEDS := {
+	1: {"plating": 40, "parts": 30, "coolant": 20},
+	2: {"alloys": 60, "food": 60, "meds": 25, "parts": 30},
+}
+## Garrison cap and income a colony system gives, by stage (no record = 1).
+const FMULT := {1: 0.0, 2: 0.5, 3: 1.0}
+const FLOT := 20.0           # biggest lot a colony orders
+const FORDER_T := 90.0       # a colony orders a good once per FORDER_T * hops^1.5
+const FKEEP := 0.25          # a maker keeps this share of its target from colony orders
+const FMAX_HOPS := 6.0       # a colony is supplied from works at most this far
+const FABANDON_T := 2400.0   # a survey nothing reaches in this long is abandoned
+const FLOG := 20
+
+var _fnext := {}             # {"si:good": play time it may order again} (live)
+var _fgame = null            # the game state _fnext belongs to
+
+func _fcheck():
+	if not is_same(_fgame, g.S):
+		_fgame = g.S
+		_fnext = {}
+
+func fstate() -> Dictionary:
+	var s: Dictionary = g.galaxy.state()
+	if not s.has("fcol") or not s.fcol is Dictionary:
+		s.fcol = {}
+	if not s.has("fcol_log") or not s.fcol_log is Array:
+		s.fcol_log = []
+	return s
+
+func fcols() -> Dictionary:
+	return fstate().fcol
+
+## A faction colony record for a system ({} when none).
+func fcol(si: int) -> Dictionary:
+	return fcols().get(str(si), {})
+
+func fstage(si: int) -> int:
+	return int(fcol(si).get("stage", 0))
+
+## Share of a system's garrison cap and income its colony stage gives.
+func fmult(si: int) -> float:
+	var c := fcol(si)
+	if c.is_empty():
+		return 1.0
+	return float(FMULT.get(int(c.stage), 1.0))
+
+## The colony a faction is growing now ({} when none): one at a time.
+func growing(f: String) -> int:
+	for k in fcols():
+		var c: Dictionary = fcols()[k]
+		if str(c.fac) == f and int(c.stage) < 3:
+			return int(k)
+	return -1
+
+func _now() -> float:
+	return float(g.S.get("play_time", 0.0))
+
+func _fname(f: String) -> String:
+	return str(g.factions.def(f).get("short", f))
+
+## The world a colony settles: the system's outermost planet that is not
+## its capital.
+func _colony_planet(si: int) -> int:
+	var sy: Dictionary = g.db.systems[si]
+	var first := int(sy.first)
+	var capp: int = g.db.capital_planet(si)
+	for pi in range(first + int(sy.count) - 1, first - 1, -1):
+		if pi != capp:
+			return pi
+	return capp
+
+func fplace(si: int) -> String:
+	var c := fcol(si)
+	var pi := int(c.get("pi", _colony_planet(si)))
+	return str(g.db.planets[pi].name) if pi >= 0 and pi < g.db.planets.size() else str(g.db.systems[si].name)
+
+func _flog(si: int, text: String, offline: bool, col := Color("#9fd8ff")):
+	var lg: Array = fstate().fcol_log
+	lg.append({"t": _now(), "si": si, "text": text})
+	if lg.size() > FLOG:
+		fstate().fcol_log = lg.slice(lg.size() - FLOG)
+	if not offline and g.galaxy.known(si) >= 1:
+		g.notify(text, col)
+
+## A faction plants a survey in a free system (galaxy_sim.gd expand()).
+func survey(f: String, si: int, offline := false) -> Dictionary:
+	if fcols().has(str(si)) or growing(f) >= 0:
+		return {}
+	var c := {"fac": f, "stage": 1, "pi": _colony_planet(si), "got": {}, "t": _now(), "fed": _now(), "lots": 0}
+	fcols()[str(si)] = c
+	_flog(si, "The %s are surveying %s in %s for a colony" % [_fname(f), fplace(si), g.db.systems[si].name], offline, g.factions.color(f))
+	return c
+
+## Units of a good a colony still needs for its next stage.
+func fneed(si: int, k: String) -> float:
+	var c := fcol(si)
+	if c.is_empty() or not FNEEDS.has(int(c.stage)):
+		return 0.0
+	return maxf(0.0, float(FNEEDS[int(c.stage)].get(k, 0)) - float(c.got.get(k, 0.0)))
+
+## Units of a good on their way to a colony.
+func finbound(si: int, k: String) -> float:
+	var n := 0.0
+	for f in g.market.freight():
+		if int(f.get("col", -1)) == si and str(f.k) == k:
+			n += float(f.n)
+	return n
+
+## A colony lot landed (market.gd _land()): n units after pirates.
+func receive(lot: Dictionary, n: float) -> float:
+	var si := int(lot.col)
+	var c := fcol(si)
+	if c.is_empty() or not FNEEDS.has(int(c.stage)):
+		return 0.0
+	var k := str(lot.k)
+	var use := minf(n, fneed(si, k))
+	c.got[k] = float(c.got.get(k, 0.0)) + use
+	if use > 0.0:
+		c.fed = _now()
+		c.lots = int(c.lots) + 1
+	_grow(si, false)
+	return use
+
+## A stage is reached only when every good it needs has been delivered.
+func _grow(si: int, offline: bool):
+	var c := fcol(si)
+	if c.is_empty() or not FNEEDS.has(int(c.stage)):
+		return
+	for k in FNEEDS[int(c.stage)]:
+		if fneed(si, k) > 0.01:
+			return
+	var f := str(c.fac)
+	c.stage = int(c.stage) + 1
+	c.got = {}
+	c.fed = _now()
+	var s := fstate()
+	if int(c.stage) == 2:
+		# a peaceful claim: control and law change together
+		s.owner[str(si)] = f
+		s.sov[str(si)] = f
+		s.loyalty[str(si)] = 100.0
+		s.strength[str(si)] = g.gsim.garrison_cap(si) * 0.15
+		g.gsim.flip_sectors(si, "", f)
+		_flog(si, "The %s outpost on %s is open: %s is now %s space" % [_fname(f), fplace(si), g.db.systems[si].name, _fname(f)], offline, g.factions.color(f))
+	else:
+		_flog(si, "The %s colony on %s has grown into a settlement" % [_fname(f), fplace(si)], offline, g.factions.color(f))
+
+## Can faction f draw goods from works in system m?
+func _usable(f: String, m: int) -> bool:
+	var o: String = g.galaxy.owner(m)
+	if o == "player":
+		return false
+	if o != "" and o != f and not g.diplomacy.allied(o, f):
+		return false
+	var sv: String = g.galaxy.sovereign(m)
+	if sv != "" and sv != f and sv != "player" and g.diplomacy.embargo(sv, f):
+		return false
+	return not g.market.is_down(m)
+
+## Order one lot of a good for a colony from the nearest works that can
+## spare it. Returns the lot or {}.
+func forder(si: int, k: String) -> Dictionary:
+	var c := fcol(si)
+	var want := fneed(si, k) - finbound(si, k)
+	if c.is_empty() or want < 1.0:
+		return {}
+	var f := str(c.fac)
+	var best := -1
+	var bh := INF
+	var bspare := 0.0
+	for m in range(g.db.systems.size()):
+		if g.market.role(m, k) != "sell" or not _usable(f, m):
+			continue
+		var h: float = 0.0 if m == si else g.market.hops(m, si)
+		if h == INF or h > FMAX_HOPS:
+			continue
+		var spare: float = floorf(g.market.stock(m, k) - FKEEP * g.market.target(m, k))
+		if spare < 1.0:
+			continue
+		if h < bh or (h == bh and spare > bspare):
+			best = m
+			bh = h
+			bspare = spare
+	if best < 0:
+		return {}
+	var n := minf(minf(want, FLOT), bspare)
+	g.market.inv(best)[k] = float(g.market.inv(best)[k]) - n
+	var lot: Dictionary = g.market.ship(best, si, k, n, maxf(1.0, bh))
+	lot.col = si
+	_fnext["%d:%s" % [si, k]] = _now() + FORDER_T * pow(maxf(1.0, bh), 1.5)
+	return lot
+
+## One faction step (galaxy_sim.gd strategy()): colonies order the goods
+## they still need; surveys nothing reaches, or that someone else took, are
+## abandoned. Offline there is no economy: lots ordered then wait in
+## transit until you are back, and no play time passes to abandon one.
+func faction_step(_dt: float, offline := false):
+	if g.get("market") == null:
+		return
+	_fcheck()
+	var now := _now()
+	for key in fcols().keys():
+		var si := int(key)
+		var c: Dictionary = fcols()[key]
+		var o: String = g.galaxy.owner(si)
+		if int(c.stage) == 1 and o != "" and o != str(c.fac):
+			fcols().erase(key)
+			_flog(si, "The %s survey of %s was abandoned: the %s hold it" % [_fname(str(c.fac)), g.db.systems[si].name, "you" if o == "player" else _fname(o)], offline)
+			continue
+		if int(c.stage) >= 2 and o != "" and o != "player" and o != str(c.fac):
+			c.fac = o    # a conquered colony grows for its new holders
+		if int(c.stage) >= 3:
+			continue
+		if int(c.stage) >= 2 and o != str(c.fac):
+			continue
+		var inb := false
+		for k in FNEEDS[int(c.stage)]:
+			if finbound(si, k) > 0.0:
+				inb = true
+			if now < float(_fnext.get("%d:%s" % [si, k], -INF)):
+				continue
+			if not forder(si, k).is_empty():
+				inb = true
+		if int(c.stage) == 1 and not inb and now - float(c.fed) > FABANDON_T:
+			fcols().erase(key)
+			_flog(si, "The %s survey of %s was abandoned: no supplies reached it" % [_fname(str(c.fac)), g.db.systems[si].name], offline)
+
+## The colony's next stage and what it still needs, for the map panel.
+func ftext(si: int) -> String:
+	var c := fcol(si)
+	if c.is_empty():
+		return ""
+	var head := "%s %s on %s" % [_fname(str(c.fac)), FSTAGES[int(c.stage)].to_lower(), fplace(si)]
+	if not FNEEDS.has(int(c.stage)):
+		return head
+	var parts: Array = []
+	for k in FNEEDS[int(c.stage)]:
+		var n := fneed(si, k)
+		if n > 0.01:
+			var gname: String = str(g.merchant.GOODS.get(k, {}).get("name", k)).to_lower()
+			var inb := finbound(si, k)
+			parts.append("%d %s%s" % [ceili(n), gname, (" (%d on the way)" % int(inb)) if inb >= 1.0 else ""])
+	return "%s; to grow into %s it needs %s" % [head, ("an outpost" if int(c.stage) == 1 else "a settlement"), ", ".join(parts)]
+
+## Recent colony log lines, newest first.
+func frecent(n := 5) -> Array:
+	var lg: Array = fstate().fcol_log
+	var out: Array = []
+	for i in range(lg.size() - 1, maxi(-1, lg.size() - 1 - n), -1):
+		out.append(str(lg[i].text))
+	return out

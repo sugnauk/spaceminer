@@ -112,6 +112,7 @@ func build_relations(body: VBoxContainer):
 			lines.append("•  %s and %s: %s" % [fx.def(str(e.a)).short, fx.def(str(e.b)).short, str(e.why)])
 		body.add_child(ui.wrap_lbl("Lately:\n" + "\n".join(lines), 8, ui.C_DIM, 760))
 	build_conflicts(body)
+	build_colonies(body)
 
 ## Galaxy task 9.4: blockades, raids, sieges and liberations under way, and
 ## the latest ones.
@@ -129,6 +130,27 @@ func build_conflicts(body: VBoxContainer):
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		body.add_child(l)
 	var rc: Array = cf.recent(5)
+	if not rc.is_empty():
+		body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(rc), 8, ui.C_DIM, 760))
+
+## Galaxy task 9.5: the colonies the factions are growing, and what each
+## still needs delivered.
+func build_colonies(body: VBoxContainer):
+	var co = g.colonies
+	if co == null:
+		return
+	body.add_child(ui.header("FACTION COLONIES"))
+	body.add_child(ui.wrap_lbl("A faction settles a free system in three stages: a survey, an outpost (the system becomes theirs) and a settlement. Each stage grows only with goods its freighters deliver, so a raided or blockaded supply line stalls it.", 8, ui.C_DIM, 760))
+	var any := false
+	for key in co.fcols():
+		var si := int(key)
+		if g.galaxy.known(si) < 1:
+			continue
+		any = true
+		body.add_child(ui.wrap_lbl("%s: %s" % [str(g.db.systems[si].name), co.ftext(si)], 8, g.factions.color(str(co.fcol(si).fac)), 760))
+	if not any:
+		body.add_child(ui.lbl("No faction colonies in systems you know.", 8, ui.C_DIM))
+	var rc: Array = co.frecent(5)
 	if not rc.is_empty():
 		body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(rc), 8, ui.C_DIM, 760))
 
