@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.146.4 (2026-12-20)
+
+- Ysolde Marr no longer always needs exactly 10 minutes to reach an outlaw you are hunting: it now varies from 5 to 18 minutes.
+
 ## v0.146.3 (2026-12-20)
 
 - The mercenary board no longer lists two identical escorts to the same site.
