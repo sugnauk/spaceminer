@@ -9,8 +9,8 @@ extends CanvasLayer
 ##   base      pick a home base (Kepler Yard, Glacier Drift, Ember Cut Yard or the
 ##             lawless Gallows Rock Hideout; the chooser in win_menus.gd)
 ##   walk      you start on foot beside your ship in its bay: walk
-##   lift      back to your ship's bay console and launch (or take the
-##             gangway down to your hangar to walk aboard); the old lift,
+##   lift      the lift in your ship's bay down to your hangar (or launch
+##             at the bay console to ride down seated); the old lift,
 ##             when your ship is too big for every bay
 ##   board     in your hangar: walk up the ramp and take the pilot seat
 ##   launch    launch out through the hangar's space door
@@ -597,11 +597,11 @@ func objective() -> Array:
 	var ukey := use_key_flight()
 	match step():
 		"walk":
-			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up beside your ship in its bay at your new base." if base_bay() else "You wake up in the command hub of your new base."]
+			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up in your ship's bay at your new base. Your ship waits in the hangar below." if base_bay() else "You wake up in the command hub of your new base."]
 		"lift":
 			if base_bay():
-				return [hd, "Walk back to your ship's bay console and press %s to launch." % launch_key(),
-					"Or take the gangway beside it (%s) down to your hangar and walk aboard first. Your ship is marked." % use_key()]
+				return [hd, "Take the lift in your ship's bay (%s) down to your hangar." % use_key(),
+					"Or press %s at the bay console to ride down seated, straight into the launch. The lift is marked." % launch_key()]
 			return [hd, "Walk to the lift and press %s to ride down to your ship." % use_key(), "The lift is marked on the floor."]
 		"board":
 			var hs = scene()
@@ -861,9 +861,9 @@ func marker_target() -> Array:
 		"walk", "lift":
 			if in_base() and step() == "lift":
 				if base_bay():
-					var bs = n.bay_station()
+					var bs = n.lift_station()
 					if bs != null:
-						return [bs.p, "YOUR SHIP"]
+						return [bs.p, "LIFT"]
 				for s in n.stations:
 					if str(s.kind) == "lift":
 						return [s.p, "LIFT"]
