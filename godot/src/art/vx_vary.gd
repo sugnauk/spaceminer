@@ -18,12 +18,20 @@ const VARIANTS := {
 	"vx_int_wall_back": [0, 7],     # v0.37 wall fittings (vent, lamp, cables, sign, pipes, screen, panel)
 	"vx_int_deck_front": [0, 7],    # the same fittings on the mezzanine front
 	"vx_int_hull_ew": [0, 7],       # and squeezed onto ship hull walls and base partitions
+	"vx_pr_rock_floor": [3, 1],     # Gravelock prison (art/voxel/pipeline/prison.py): cave floor
+	"vx_pr_conc": [0, 3],           # cell block concrete
+	"vx_pr_rock_wall": [0, 5],      # rock face walls (mine prop, lamp, pipe, ore, level mark)
+	"vx_pr_wall": [0, 4],           # cell block walls (camera, speaker, floodlight, rules board)
 }
 ## per-tile share of plain cells where the default PLAIN is wrong
 const PLAIN_OF := {
 	"vx_int_wall_back": 50,
 	"vx_int_deck_front": 55,
 	"vx_int_hull_ew": 55,
+	"vx_pr_rock_floor": 85,
+	"vx_pr_conc": 92,
+	"vx_pr_rock_wall": 60,
+	"vx_pr_wall": 60,
 }
 ## share of cells (out of 100) that get a plain tile
 const PLAIN := 90

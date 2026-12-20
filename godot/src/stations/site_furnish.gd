@@ -15,7 +15,7 @@ const LOOK := {
 	"derelict": {"floor": "vx_int_floor_dark", "hall": "vx_int_floor_walk", "clutter": ["vx_int_clut_junk", "vx_int_clut_cables", "vx_int_clut_crates", "vx_int_clut_canisters"], "lamp": Color(1.0, 0.72, 0.5)},
 	"facility": {"floor": "vx_int_floor_walk", "hall": "vx_int_floor_plaza", "clutter": ["vx_int_plant", "vx_int_clut_vent", "vx_int_vending"], "lamp": Color(0.75, 0.9, 1.0)},
 	"bunker": {"floor": "vx_int_hangar_deck", "hall": "vx_int_floor_dark", "clutter": ["vx_int_clut_sacks", "vx_int_clut_barrels", "vx_int_clut_pipes", "vx_int_clut_crates"], "lamp": Color(1.0, 0.6, 0.35)},
-	"prison": {"floor": "vx_int_hangar_deck", "hall": "vx_int_floor_dark", "clutter": ["vx_int_clut_junk", "vx_int_clut_pipes", "vx_int_clut_canisters"], "lamp": Color(0.85, 0.9, 1.0)},
+	"prison": {"floor": "vx_pr_conc", "hall": "vx_pr_rock_floor", "clutter": ["vx_int_clut_junk", "vx_int_clut_pipes", "vx_int_clut_canisters"], "lamp": Color(0.85, 0.9, 1.0)},
 	"outpost": {"floor": "vx_int_bay_floor", "hall": "vx_int_floor_walk", "clutter": ["vx_int_clut_barrels", "vx_int_fuel_cart", "vx_int_clut_crates"], "lamp": Color(1.0, 0.85, 0.6)},
 }
 
@@ -44,11 +44,11 @@ const KINDS := {
 	"armory": [[["vx_int_weapon_wall", 34, 7], ["vx_int_armour_stand", 16, 14], ["vx_int_weapon_wall", 34, 7]], [["vx_int_rack", 18, 8], ["vx_int_crate_2x2", 18, 18, true]], 1.0],
 	"relay": [[["vx_int_terminal", 8, 8], ["vx_int_clut_cables", 16, 14], ["vx_int_screen", 66, 5]], [["vx_int_clut_cables", 16, 14]], 1.1],
 	# Gravelock prison (stations/prison.gd)
-	"cellblock": [[["vx_int_cell", 32, 24], ["vx_int_cell", 32, 24], ["vx_int_locker_tiny", 12, 9], ["vx_int_cell", 32, 24]], [["vx_int_bench", 16, 8]], 0.0],
+	"cellblock": [[["vx_pr_cell", 32, 24], ["vx_pr_cell", 32, 24], ["vx_int_locker_tiny", 12, 9], ["vx_pr_cell", 32, 24]], [["vx_int_bench", 16, 8]], 0.0],
 	"commissary": [[["vx_int_counter", 34, 12], ["vx_int_vending", 14, 10], ["vx_int_screen", 66, 5]], [["vx_int_table", 16, 12]], 0.3],
-	"mine": [[["vx_int_clut_pipes", 34, 9], ["vx_int_rack", 18, 8]], [["vx_int_clut_barrels", 18, 14], ["vx_int_fuel_cart", 18, 12]], 0.5],
-	"workings": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_canisters", 14, 12]], [["vx_int_crate_2x2", 18, 18, true], ["vx_int_clut_sacks", 18, 14]], 1.4],
-	"shaft": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_cables", 16, 14], ["vx_int_clut_pipes", 34, 9]], [["vx_int_clut_canisters", 14, 12]], 1.0],
+	"mine": [[["vx_int_clut_pipes", 34, 9], ["vx_int_rack", 18, 8]], [["vx_pr_ore_cart", 18, 12], ["vx_pr_floodlight", 10, 10]], 0.5],
+	"workings": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_canisters", 14, 12]], [["vx_pr_ore_cart", 18, 12, true], ["vx_int_clut_sacks", 18, 14]], 1.4],
+	"shaft": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_cables", 16, 14], ["vx_int_clut_pipes", 34, 9]], [["vx_pr_floodlight", 10, 10]], 1.0],
 	"command": [[["vx_int_screen", 66, 5], ["vx_int_terminal", 8, 8], ["vx_int_screen", 66, 5]], [["vx_int_holo_globe", 24, 24]], 1.1],
 }
 

@@ -32,6 +32,12 @@ const VEIN_RES := [1, 2, 3, 4]      # iron, copper, titanium, cobalt
 const FUSE := 4.0                   # s from planting the charge to the blast
 const DIM_SIGHT := 0.55             # guards' sight in the dim old workings (x SEE_R) out of the alarm
 const HATCH_GUARDS := 1             # guards left by the hatch itself
+const PR_SLOT := 61                 # Gravelock orange: jumpsuits, cell frames, wall bands
+const PR_ORANGE := "#e8661e"
+const FACILITY := ["cellblock", "commissary", "mess"]   # poured concrete; the rest is cut rock
+const LAMP_FACILITY := Color(0.78, 0.9, 1.0, 0.95)      # cold floodlight white
+const LAMP_TUNNEL := Color(1.0, 0.6, 0.24, 0.75)        # sodium work lamps
+const LAMP_OLD := Color(1.0, 0.28, 0.18, 0.4)           # dim red in the old workings
 const INMATE_NAMES := ["Rook", "Benny Sall", "Ma Teague", "Ozzie Venn", "Kit Darrow", "Juno Pike"]
 const INMATE_SAY := ["Keep your head down in the old workings.", "Guards never look behind the pipe runs.",
 	"Copper veins pay the same merits as iron. Drill what's close.", "Somebody stashes charges in the rock. Keep drilling.",
@@ -46,6 +52,7 @@ var counter_p := Vector2.ZERO
 var work := {}                      # drilling: {ref, acc}
 var warn_t := -9.0
 var said := {}                      # inmates who already spoke to you this stay
+var posts: Array = []               # guard posts: their searchlights sweep the cell block
 
 func setup(game, o := {}):
 	o = o.duplicate()
@@ -53,6 +60,7 @@ func setup(game, o := {}):
 	super.setup(game, o)
 	vox.set_tint(RUST_SLOT, Color("#4a5260"))
 	vox.set_tint(SITE_SLOT, Color("#ff7a2a"))
+	vox.set_tint(PR_SLOT, Color(PR_ORANGE))
 	for r in VEIN_RES:
 		vox.set_tint(int(r), Color(g.db.res(int(r)).color))
 
@@ -79,6 +87,7 @@ func generate():
 	exit_p = room_centre(start_room)
 	player.p = exit_p + Vector2(0, T)
 	build()
+	reskin()
 	crates.clear()                  # nothing to loot in a prison
 	var by_hatch := 0
 	for e in enemies.duplicate():
@@ -143,9 +152,75 @@ func place_fixtures():
 	var ci: int = int(cm[0]) if not cm.is_empty() else start_room
 	counter_p = free_spot(ci, Vector2(34, 12) * V, room_centre(ci) + Vector2(0, -T * 1.5))
 	SiteFurnish.put(self, "vx_int_counter", counter_p, Vector2(34, 12) * V, 1)
+	# the guard post over the cell block floor, its searchlight sweeping
+	var pp := free_spot(start_room, Vector2(26, 22) * V, room_centre(start_room) + Vector2(T * 2.0, -T * 0.5))
+	if pp.distance_to(bunk_p) > T * 2.0:
+		SiteFurnish.put(self, "vx_pr_guard_post", pp, Vector2(26, 22) * V, 1)
+		props[-1][3] = PR_SLOT
+		posts.append(pp)
 	var gp := room_centre(goal_room)
 	props.append(["vx_int_bulkhead", gp + Vector2(0, -T * 0.6), 0.0, SITE_SLOT, 0.0, gp.y - T * 0.5])
 	lamps.append(gp)
+
+## The prison look over the site builder's station pieces: cut rock (cave
+## floor, rock faces) in the tunnels and corridors, poured concrete and
+## painted walls in the cell block, commissary and mess, red and white
+## stripes across each doorway into the old workings, and the Gravelock
+## orange on the prison's own pieces.
+func reskin():
+	var fac := {}
+	var old := {}
+	for i in range(rooms.size()):
+		var r: Rect2i = rooms[i]
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if site_kind(i) in FACILITY:
+					fac[Vector2i(x, y)] = true
+				if restricted.has(i):
+					old[Vector2i(x, y)] = true
+	for st in statics:
+		var key := Vector2i((st[1] as Vector2) / T)
+		if str(st[0]).begins_with("vx_int_floor_hazard"):
+			for d in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+				if old.has(key + d):
+					st[0] = "vx_pr_keepout"
+					lamps.append(st[1])
+					break
+		else:
+			st[0] = Vary.tile("vx_pr_conc" if fac.has(key) else "vx_pr_rock_floor", key.x, key.y)
+			st[3] = PR_SLOT
+	for pr in props:
+		var nm := str(pr[0])
+		var p: Vector2 = pr[1]
+		if nm.begins_with("vx_int_hull_ew"):
+			var k := Vector2i((p + Vector2(0, T * 0.5)) / T)
+			pr[0] = Vary.tile("vx_pr_wall" if fac.has(k) else "vx_pr_rock_wall", k.x, k.y)
+			pr[3] = PR_SLOT
+		elif nm == "vx_int_wall_low":
+			var k := Vector2i((p - Vector2(0, T * 0.5)) / T)
+			pr[0] = "vx_int_wall_low" if fac.has(k) else "vx_pr_rock_low"
+		elif nm == "vx_int_hull_ns":
+			var kw := Vector2i((p - Vector2(T * 0.5, 0)) / T)
+			var ke := Vector2i((p + Vector2(T * 0.5, 0)) / T)
+			if not (fac.has(kw) or fac.has(ke)):
+				pr[0] = "vx_pr_rock_side"
+		elif nm == "vx_int_cover_cases" and not fac.has(Vector2i(p / T)):
+			pr[0] = "vx_pr_ore_cart"     # in the tunnels the cover is ore carts
+			pr[3] = PR_SLOT
+		elif nm.begins_with("vx_pr_"):
+			pr[3] = PR_SLOT
+			if nm == "vx_pr_floodlight":
+				lamps.append(p)
+
+func lamp_col(p: Vector2) -> Color:
+	var i := room_of(p)
+	if restricted.has(i):
+		var c := LAMP_OLD
+		c.a *= 0.75 + 0.25 * sin(t * 11.0 + p.x * 0.13) * sin(t * 3.7 + p.y)
+		return c
+	if i >= 0 and site_kind(i) in FACILITY:
+		return LAMP_FACILITY
+	return LAMP_TUNNEL
 
 ## A clear spot in room i for a footprint, as close to want as there is.
 func free_spot(i: int, sz: Vector2, want: Vector2) -> Vector2:
@@ -502,7 +577,14 @@ func draw_room(v):
 				v.add_light(o.p, 14.0, 60.0, Color(g.db.res(int(o.res)).color), 0.5)
 	for m in inmates:
 		if visible_at(m.p, 30.0):
-			Gait.crew(v, m.p, float(m.face), Color(0, 0, 0.25 if near is Dictionary and near.get("m") == m else 0.0, 1), 0.0, m.p.y + 0.1, float(m.walk), bool(m.moving))
+			Gait.crew(v, m.p, float(m.face), Color(float(PR_SLOT) / 255.0, 0, 0.25 if near is Dictionary and near.get("m") == m else 0.0, 1), 0.0, m.p.y + 0.1, float(m.walk), bool(m.moving))
+	# guard post searchlights sweep the cell block floor
+	for k in range(posts.size()):
+		var pp: Vector2 = posts[k]
+		if visible_at(pp, 260.0):
+			var a := t * 0.45 + float(k) * 2.1
+			var spot := pp + Vector2(sin(a) * T * 3.5, T * 2.2 + cos(a * 0.7) * T * 1.2)
+			v.add_light(spot, 40.0, 70.0, Color(0.9, 0.97, 1.0), 0.85)
 	# the hatch: amber while sealed, red with a charge on it, open and dark after
 	var hc := Color(1.0, 0.25, 0.15) if objective.planted and not objective.open else (Color(0.4, 0.4, 0.5) if objective.open else Color(1.0, 0.6, 0.25))
 	v.add_light(objective.p, 26.0, 90.0, hc, 0.5 + 0.5 * float(int(t * 4.0) % 2) if objective.planted and not objective.open else 0.7)
