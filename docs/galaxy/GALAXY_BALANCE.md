@@ -15,7 +15,7 @@ module, never scattered through gameplay code.
 | Inner to outer system | 1-3 min | Two trips, or cruise past hazards | 1:52 (was 2:11, 2 min of it waiting) |
 | Gate traversal | 10-20 s | Approach, customs, spool, tunnel | 12-18 s (queue length varies) |
 | Neighbouring capitals | 5-10 min | 2-3 jumps with a gate stop each | 5:34 (Kepler Reach to Cinder, 3 jumps) |
-| Opposite ends of settled space | 20-30 min | 6-8 jumps, refuelling once | 10:08 (Cinder to The Narrows, 5 jumps, 1 refuel): open, see below |
+| Opposite ends of settled space | 10-15 min | 5 jumps, refuelling once | 10:08 (Cinder to The Narrows, 5 jumps, 1 refuel) |
 
 Measured by `godot --headless --path godot -- --smoke --travel` (tests/travel_probe.gd),
 which flies each journey through the real sim. The galaxy suite's
@@ -30,11 +30,10 @@ out during the trip. Gate times (`gates.QUEUE_STEP`, `SCAN_TIME`, `SPOOL`)
 were already on target and are unchanged. A slow passage's catch keeps the
 old 2 minutes (`routes.SLOW_RECHARGE`).
 
-Open: the fixed atlas's longest settled route is 5 jumps, not the brief's
-6-8, so end to end is about 10 minutes at roughly 2 minutes a jump. Meeting
-20-30 minutes would need every jump to take about 3.5 minutes, which would
-also put neighbouring capitals at the top of their range. Angus decides
-which target gives.
+Decided (Angus, Dec 2026): jumps stay at about 2 minutes each. The fixed
+atlas's longest settled route is 5 jumps, not the brief's 6-8, so the
+end-to-end target is 10-15 minutes rather than 20-30. Slowing every jump to
+about 3.5 minutes was turned down: it would make every crossing longer.
 
 ## 2. Security label from local numbers (Phase 6)
 
