@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.147.0 (2026-12-20)
+
+- New starting base: the Gallows Rock Hideout, a lawless start beside the outlaw port with no police, no customs and nothing illegal, but high raid risk.
+
 ## v0.146.4 (2026-12-20)
 
 - Ysolde Marr no longer always needs exactly 10 minutes to reach an outlaw you are hunting: it now varies from 5 to 18 minutes.
