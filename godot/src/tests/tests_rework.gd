@@ -513,22 +513,80 @@ func test_prison():
 	ok(g.total(g.S.cargo) == 0, "ore in your hold at intake is impounded, not counted as merits")
 	ok(g.ship.border() == law.YARD_RADIUS and g.ship.border_centre() == law.yard(), "you are held inside the prison yard")
 	ok(g.universe.travel_lock(0) != "", "you cannot leave by lightspeed")
+	# on foot: you serve in the cell block (stations/prison.gd)
+	law.step(0.1, false)
+	var cell = g.scenes.mode_node
+	ok(g.scenes.mode == law.PRISON_MODE and cell != null and cell.has_method("drill"), "you wake on foot in the Gravelock cell block")
+	if cell == null or not cell.has_method("drill"):
+		return
+	ok(cell.veins.size() >= 3 and not cell.restricted.is_empty() and cell.crates.is_empty(), "the tunnels hold ore veins, the old workings are off limits, nothing to loot (%d veins)" % cell.veins.size())
+	ok(not cell.shoot_at(cell.player.p + Vector2(50, 0)), "your guns are in the impound")
+	var guard: Dictionary = {}
+	for e in cell.enemies:
+		if not cell.restricted.has(int(e.room)):
+			guard = e
+			break
+	if not guard.is_empty():
+		cell.t = 10.0
+		cell.player.p = guard.p + Vector2(30, 0)
+		ok(cell.target_of(guard).is_empty() and not cell.alarm, "guards leave a working inmate alone")
 	var left: float = law.sentence()
-	g.S.cargo[1] = 10
-	law.step(1.0, false)
-	ok(law.st().prison.merits == 10 and law.sentence() < left - 30.0, "mined ore earns merits that cut the sentence")
-	law.st().prison.kit = true
-	var out: bool = law.try_escape()
-	ok(out and law.breaking(), "a cutting charge starts a prison break")
+	var got: int = cell.drill(cell.veins[0], 3.0)
+	ok(got >= 3 and law.st().prison.merits == got and law.sentence() < left - 3.0 * got + 1.0, "drilling a vein earns merits that cut the sentence (%d)" % got)
+	cell.player.p = cell.bunk_p + Vector2(0, 20)
+	cell.update_near()
+	cell.interact()
+	left = law.sentence()
+	law.step(2.0, false)
+	ok(cell.resting() and is_equal_approx(law.sentence(), left - 2.0 * law.REST_SPEED), "sleeping in your bunk runs the clock faster")
+	law.set_rest(false)
+	law.st().prison.merits = law.KIT_MERITS
+	cell.player.p = cell.counter_p + Vector2(0, 26)
+	cell.update_near()
+	ok(cell.near != null and str(cell.near.kind) == "counter", "the commissary counter")
+	cell.interact()
+	ok(law.st().prison.kit, "the commissary trades merits for a cutting charge")
+	# sneak into the old workings: a guard there who sees you rings the alarm
+	var rg: Dictionary = {}
+	for e in cell.enemies:
+		if cell.restricted.has(int(e.room)):
+			rg = e
+			break
+	if not rg.is_empty():
+		cell.player.p = rg.p + Vector2(24, 0)
+		if cell.los(rg.p, cell.player.p) and cell.in_restricted(cell.player.p):
+			ok(not cell.target_of(rg).is_empty() and cell.alarm, "a guard who catches you in the old workings raises the alarm")
+	cell.player.p = cell.objective.p + Vector2(0, 20)
+	cell.update_near()
+	cell.interact()
+	ok(cell.objective.planted and not law.st().prison.kit, "the cutting charge goes on the shaft hatch")
+	cell.step_hatch(cell.FUSE + 0.1)
+	ok(cell.objective.open and cell.alarm, "the charge blows the hatch, and the blast rings the alarm")
+	cell.update_near()
+	cell.interact()
+	ok(law.breaking() and g.scenes.mode == "", "through the hatch: your ship leaves the impound for the flight leg")
+	var guards := 0
+	for o in g.world().warships:
+		if o.get("prison_guard", false):
+			guards += 1
+	ok(guards == law.BREAK_GUARDS and g.ship.border() > law.YARD_RADIUS, "guards launch after you and the yard opens")
 	g.S.player = law.st().prison.brk.to
 	law.step(0.1, false)
 	ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
 	law.set_wanted(law.here(), 0)
-	if not law.in_prison():
-		law.imprison()
+	# knocked out on foot: back to the cells with a longer sentence
+	law.imprison()
+	law.step(0.1, false)
+	cell = g.scenes.mode_node
+	left = law.sentence()
+	if cell != null and cell.has_method("drill"):
+		cell.die()
+		ok(law.in_prison() and law.sentence() > left * 1.4 and g.scenes.mode == "", "knocked out in the prison: recaptured, sentence extended")
+		law.step(0.1, false)
+		ok(g.scenes.mode == law.PRISON_MODE, "and back in the cell block")
 	law.st().prison.left = 0.5
 	law.step(1.0, false)
-	ok(not law.in_prison() and law.max_wanted() == 0, "serving the sentence frees you with a clean record")
+	ok(not law.in_prison() and law.max_wanted() == 0 and g.scenes.mode == "", "serving the sentence opens the gate, with a clean record")
 	g.travel(0)
 
 # ------------------------------------------------------------- contraband
