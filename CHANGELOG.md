@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.152.0 (2026-12-20)
+
+- Objectives now lead with faction work: take a faction contract, then the next standing rank to reach.
+- The guided start ends by showing that every faction posts work and that your choices shift their power; its button opens the whole contract board.
+- The Contracts app can filter offers by faction and sort them nearest first. Faction supply runs say whose front or colony they feed.
+- Conflict and envoy contracts two or more jumps away now need a ship you bought, so new pilots aren't offered far, dangerous runs at starter pay.
+- Ember Verge's planet Cinder is now Scoria, so it no longer shares a name with the Clans' Cinder system.
+
 ## v0.151.0 (2026-12-20)
 
 - Gravelock prison is now on foot: you wake in the cell block, drill ore veins in the tunnels for merits, trade merits at the commissary and sleep in your bunk to pass time faster.
