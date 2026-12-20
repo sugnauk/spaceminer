@@ -90,7 +90,7 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 	elif Outposts.RAID_EVERY.has(sec):
 		body.add_child(ui.lbl("Raiders hit outposts out here now and then. Turrets: %d (hold %d%% of unanswered raids)" % [op.working(wi, "turret"), int(op.win_chance(wi) * 100.0)], 8, Style.DIM))
 	else:
-		body.add_child(ui.lbl("Core space: raiders leave outposts here alone.", 8, Style.DIM))
+		body.add_child(ui.lbl("Secured space: raiders leave outposts here alone.", 8, Style.DIM))
 	# the plot
 	var map := PlotMap.new(g, wi)
 	body.add_child(map)

@@ -151,7 +151,7 @@ func build_career(body: VBoxContainer):
 			for k in cb.st()[where]:
 				var wn: String = {"hidden": "shielded", "ghost": "hidden hold" if cb.hidden_hold_cap() > 0 else "hidden hold, but this ship has none: scans see it"}.get(where, "open hold")
 				body.add_child(ui.lbl("%s x%d  (%s)" % [str(cb.GOODS[k].name), int(cb.st()[where][k]), wn], 8, ui.C_TEXT))
-		body.add_child(ui.lbl("Sell at an Outer Rim station's black market.", 8, ui.C_DIM))
+		body.add_child(ui.lbl("Sell at a black market: Gallows Rock or a Clan station.", 8, ui.C_DIM))
 	build_plots(body)
 	build_merc(body)
 	build_roles(body)
@@ -245,7 +245,7 @@ func build_plots(body: VBoxContainer):
 		body.add_child(ui.hbox([ui.lbl("Mine %d units in plot %d  //  %s CR" % [int(o.n), int(o.k) + 1, g.fmt(float(o.pay))], 8, ui.C_TEXT), ui.btn("Accept", func(): pp.accept(int(o.id)), false, "", 8)]))
 	var bs = g.base
 	body.add_child(ui.header("Hauler and crew"))
-	body.add_child(ui.wrap_lbl("Away from your base (%s), ore goes home by hauler. Mining contracts supply one; otherwise rent one here. Fly close and press F to tip your hold into it. Away from Core space raiders go after it." % str(g.db.planets[bs.base_wi()].name), 8, ui.C_DIM, 620))
+	body.add_child(ui.wrap_lbl("Away from your base (%s), ore goes home by hauler. Mining contracts supply one; otherwise rent one here. Fly close and press F to tip your hold into it. Outside Secured space raiders go after it." % str(g.db.planets[bs.base_wi()].name), 8, ui.C_DIM, 620))
 	var h: Dictionary = bs.hauler()
 	var lock: String = bs.hauler_lock()
 	var hrow: HBoxContainer = ui.hbox([ui.lbl(("Hauler %d/%d" % [bs.hold_n(h), bs.HAUL_CAP]) if not h.is_empty() else (lock if lock != "" else "No hauler here"), 8, ui.C_TEXT)])

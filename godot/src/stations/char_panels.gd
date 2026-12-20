@@ -569,7 +569,7 @@ class LawDesk extends Base:
 		var lw = g.law
 		if not lw.desk_here():
 			box.add_child(plate(g.ui.C_DIM, [Kiosk.caps(g, "DESK UNMANNED", Style.WHITE, 16),
-				para("Outer Rim freeports keep no records and take no fines: pay them at a lawful station.", g.ui.C_DIM)]))
+				para("Lawless ports keep no records and take no fines: pay them at a lawful station.", g.ui.C_DIM)]))
 			return
 		var owed: Array = lw.owed_systems()
 		var wanted: int = lw.max_wanted()

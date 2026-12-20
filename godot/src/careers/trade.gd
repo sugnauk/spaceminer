@@ -207,25 +207,33 @@ func trip_time(r: Dictionary) -> float:
 	var h := hops(from, to)
 	return 150.0 + 120.0 * h
 
-## Systems a route passes through (the galaxy is a chain of systems for now).
+## Systems a route passes through: the jump route between its ends on the
+## atlas (galaxy.gd route()), or just the two ends when no route is charted.
 func systems_on(r: Dictionary) -> Array:
 	var a: int = g.db.system_of(int(r.from))
 	var b: int = g.db.system_of(int(r.to))
-	var out: Array = []
-	for si in range(mini(a, b), maxi(a, b) + 1):
-		out.append(si)
-	return out
+	var path: Array = g.galaxy.route(a, b, false) if g.get("galaxy") != null else []
+	if path.is_empty():
+		return [a] if a == b else [a, b]
+	return path
+
+## The Vharr live in a system they hold (their eastern territory) or where
+## their broods hold ring sectors (Eidolon Rift); a lane away they still hunt.
+func vharr_in(si: int) -> bool:
+	if g.galaxy.owner(si) == "vharr":
+		return true
+	if si < g.factions.HOLDINGS.size():
+		for h in g.factions.HOLDINGS[si]:
+			if str(h[0]) == "vharr":
+				return true
+	return false
 
 func vharr_presence(si: int) -> float:
-	for h in g.factions.HOLDINGS[si % g.factions.HOLDINGS.size()]:
-		if str(h[0]) == "vharr":
-			return 0.22
-	for d in [-1, 1]:
-		var n: int = si + int(d)
-		if n >= 0 and n < g.db.systems.size():
-			for h in g.factions.HOLDINGS[n % g.factions.HOLDINGS.size()]:
-				if str(h[0]) == "vharr":
-					return 0.06
+	if vharr_in(si):
+		return 0.22
+	for n in g.db.systems[si].get("lanes", []):
+		if vharr_in(int(n)):
+			return 0.06
 	return 0.01
 
 ## Threats grow with your territory, so early play stays safe.
