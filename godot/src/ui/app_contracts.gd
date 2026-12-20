@@ -40,7 +40,8 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	# track: the job the maps point at (mission_marks.gd); seen: jobs it has met
-	return {"pins": [], "track": "", "seen": []}
+	# fac / near: the board's faction filter and Nearest first sort
+	return {"pins": [], "track": "", "seen": [], "fac": "", "near": false}
 
 func store_migrate(_s: Dictionary, _from: int):
 	pass
@@ -95,7 +96,8 @@ static func title_case(s: String) -> String:
 
 func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
 	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
-		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false, "expect": "", "sway": ""}
+		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false, "expect": "", "sway": "",
+		"fac": "", "jumps": -1}
 
 func _space_cat(o: Dictionary) -> String:
 	match g.jobs.category(o):
@@ -118,6 +120,7 @@ func _space(out: Array):
 	for o in c.active:
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.faction_name(oo.faction), true)
+		_place(e, oo)
 		e.where = g.jobs.where_text(oo)
 		e.log = g.jobs.log_key(oo)
 		e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
@@ -132,6 +135,7 @@ func _space(out: Array):
 	for o in c.offers:
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
+		_place(e, oo)
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
 		if oo.has("ckey"):
 			# conflict contracts (conflict_jobs.gd) say what they answer
@@ -151,6 +155,12 @@ func _space(out: Array):
 		else:
 			e.accept = func(): g.economy.accept(int(oo.id))
 		out.append(e)
+
+## The poster (for the faction filter) and jumps away (for Nearest first).
+func _place(e: Dictionary, o: Dictionary):
+	e.fac = str(o.get("faction", ""))
+	if int(o.get("planet", -1)) >= 0 and g.get("jobs") != null:
+		e.jumps = g.jobs.jumps(int(g.S.current), int(o.planet))
 
 ## Mission influence: who a board job helps and hurts in the galaxy.
 func _sway(e: Dictionary, o: Dictionary):
@@ -227,6 +237,11 @@ func _cargo(out: Array):
 		var sl: String = g.sruns.label(oo) if g.get("sruns") != null else ""
 		var e := _e("cargo:o%d" % int(oo.id), "cargo", "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
 			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
+		e.fac = str(oo.get("fac", ""))
+		e.jumps = int(oo.hops)
+		if sl != "":
+			# faction supply runs say whose front or colony they feed
+			e.sub += "  ·  for the " + g.sruns._short(e.fac)
 		e.desc = "%s posted at %s.%s" % [("%s run for the %s" % [sl, g.sruns._short(str(oo.fac))]) if sl != "" else "Cargo contract", g.universe.station_name(si), "  The drop pays a %d%% risk premium." % roundi((m.risk_premium(int(oo.to)) - 1.0) * 100.0) if m.risk_premium(int(oo.to)) > 1.0 else ""]
 		var why: String = m.need_text(oo)
 		if why != "":
@@ -374,19 +389,63 @@ func active_count() -> int:
 ## The entries a filter tab shows.
 func filtered(page: String) -> Array:
 	var cats: Array = FILTERS.get(page, [])
+	var fac := str(st().get("fac", ""))
+	var near: bool = bool(st().get("near", false))
 	var out: Array = []
 	for e in entries():
 		if page == "c_active" and not e.active:
 			continue
 		if not cats.is_empty() and not cats.has(e.cat):
 			continue
+		# the faction filter (audit, Dec 2026) hides offers, never your jobs
+		if fac != "" and not e.active and str(e.get("fac", "")) != fac:
+			continue
 		out.append(e)
-	# active first, then what you can take, then locked
+	# active first, then what you can take, then locked; Nearest first sorts
+	# each group by jumps away (unknown distance last)
 	out.sort_custom(func(a, b):
 		var ra: int = 0 if a.active else (1 if a.accept is Callable else 2)
 		var rb: int = 0 if b.active else (1 if b.accept is Callable else 2)
-		return ra < rb)
+		if ra != rb or not near:
+			return ra < rb
+		var ja: int = int(a.get("jumps", -1)) if int(a.get("jumps", -1)) >= 0 else 99
+		var jb: int = int(b.get("jumps", -1)) if int(b.get("jumps", -1)) >= 0 else 99
+		return ja < jb)
 	return out
+
+## Filter the board to one faction's offers ("" for all).
+func set_fac(f: String):
+	st().fac = f
+	sel = ""
+
+func set_near(on: bool):
+	st().near = on
+	sel = ""
+
+## The faction filter and Nearest first toggle above the list.
+func _filter_row(body: VBoxContainer):
+	var ui = g.ui
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	body.add_child(row)
+	var cur := str(st().get("fac", ""))
+	var opts: Array = [["", "All factions"]]
+	if g.get("factions") != null:
+		for f in g.factions.by_key:
+			opts.append([str(f), str(g.factions.def(str(f)).short)])
+	for o in opts:
+		var k := str(o[0])
+		var b: Button = ui.btn(("● " if cur == k else "") + str(o[1]), func():
+			set_fac(k)
+			ui.refresh(), false, "Show offers from %s" % ("every poster" if k == "" else str(o[1])), 8)
+		b.set_meta("fac_filter", k)
+		row.add_child(b)
+	var near: bool = bool(st().get("near", false))
+	var nb: Button = ui.btn(("● " if near else "") + "Nearest first", func():
+		set_near(not near)
+		ui.refresh(), false, "Sort offers by jumps away", 8)
+	nb.set_meta("near_sort", near)
+	row.add_child(nb)
 
 ## A job on offer that you can't take yet (ship, standing, slots, room).
 static func is_locked(e: Dictionary) -> bool:
@@ -482,6 +541,8 @@ func build(body: VBoxContainer, page: String):
 	if page == "c_backroom" and not at_den():
 		head = den_hint()
 	body.add_child(ui.wrap_lbl(head, 8, Style.DIM, 600))
+	if page != "c_backroom":
+		_filter_row(body)
 	if page == "c_backroom" and not at_den() and g.get("universe") != null:
 		var dwi: int = g.universe.outlaw_wi()
 		body.add_child(ui.btn("Route to " + str(g.universe.OUTLAW_NAME), func(): _route(dwi, g.exchange.den_centre(dwi) if dwi == int(g.S.current) else null), false, "Set a course for the outlaw port", 8))
