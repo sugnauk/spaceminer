@@ -149,6 +149,9 @@ func step(dt: float):
 	# conflict contracts: live blockades, raids, sieges and colonies post work
 	if g.get("cjobs") != null:
 		g.cjobs.step(dt)
+	# supply runs: front stockpiles you delivered are used up
+	if g.get("sruns") != null:
+		g.sruns.step(dt)
 
 func available_resources() -> Array:
 	var out := {}

@@ -80,6 +80,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5 Faction colonies (survey, outpost, settlement; each stage grows only with goods delivered as freight lots)
 - [x] 9.5i Mission influence: the missions you pick shift faction power (plan step 1 of "Galaxy systems: what the player actually does")
 - [x] 9.5j Conflict contracts: live blockades, raids, sieges and growing colonies post real board work (plan step 2)
+- [x] 9.5k Player cargo counts as freight: war-supply and colony-supply runs land as real lots (plan step 3)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
@@ -628,3 +629,19 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   instead of garrisons. The random blockade job is gone from the board, and
   a cargo run's blockade twist needs a real blockade or siege at the drop
   (`merchant.real_blockade`).
+- 9.5k notes (player cargo as freight, plan step 3): `careers/supply_runs.gd`
+  (`g.sruns`, store `S.sruns`). Trade terminals at stations that make the
+  goods post up to two supply runs beside the 8.5 cargo runs: war goods
+  (plating, parts or coolant) for a faction system below full supply or
+  under siege, and the goods a growing faction colony still needs. Posted
+  by the faction (no org tag), +15% pay and underdog pay. Accepting puts a
+  real lot in transit with `market.carry()` (hauler `market.PLAYER`: never
+  arrives on its own, never claimed by NPC haulers, no piracy share), tagged
+  `col` or `war`, so colonies and the front's need count it as inbound.
+  Docking at the drop lands it via `market.deliver()`: a colony lot builds
+  the stage (`colonies.receive`), a war lot goes into the front's stockpile
+  (`sruns.receive`), which adds to `galaxy_sim.supply(si)` (1.5 units per
+  point of garrison cap fill it, a full one lasts 40 min, lost if the
+  system changes hands). Done, the run is a cargo haul for the posting
+  faction (`reputation._on_contract` reads `fac`), so it goes through
+  `influence.push`.

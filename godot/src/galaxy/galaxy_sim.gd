@@ -417,8 +417,13 @@ func strategy(dt: float, offline := false):
 
 ## Share 0..1 of what a system's garrison needs that its faction's works can
 ## supply (1 for a system no faction holds, or before the first step).
+## War goods you delivered there (supply runs, careers/supply_runs.gd) top
+## it up while they last.
 func supply(si: int) -> float:
-	return float(_supply.get(si, 1.0))
+	var s := float(_supply.get(si, 1.0))
+	if s < 1.0 and g.get("sruns") != null:
+		s = minf(1.0, s + g.sruns.bonus(si))
+	return s
 
 ## The garrison a system's supply keeps up.
 func supplied_cap(si: int) -> float:

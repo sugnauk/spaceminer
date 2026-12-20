@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2860,6 +2860,145 @@ func test_influence():
 ## Conflict contracts (plan step 2): live blockades, raids, sieges and
 ## growing colonies post real board work; doing it moves power and can end
 ## the conflict.
+## Plan step 3: player cargo counts as freight. A growing faction colony and
+## a front short of war goods post supply runs at stations that make what
+## they need. The load is a real lot you carry: it leaves the maker's stock,
+## counts as on its way (so nobody orders it twice), never lands without
+## you, and lands in the colony's stage or the front's stockpile when you
+## dock. The stockpile lifts the front's supply until it is used up.
+func _sr_maker(k: String, f: String, to: int) -> int:
+	var mk = g.market
+	for m in range(g.db.systems.size()):
+		if m != to and mk.role(m, k) == "sell" and g.colonies._usable(f, m) and mk.hops(m, to) <= mk.MAX_HOPS:
+			return m
+	return -1
+
+func _sr_dock(si: int):
+	g.travel(g.universe.station_planet(si))
+	g.S.player = Vector2(0, 60)
+
+func test_supply_runs():
+	var mk = g.market
+	var m = g.merchant
+	var co = g.colonies
+	var sr = g.sruns
+	t.fresh()
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+		g.progress.open_system(si)
+		mk.inv(si)
+	mk._game = null
+	mk._hops = []
+	g.ship.st.cap = 400
+	m.st().hold = {}
+	m.st().jobs = []
+	# a colony supply run
+	var nar: int = g.db.system_by_key("narrows")
+	co.survey("concord", nar, true)
+	var a := _sr_maker("plating", "concord", nar)
+	ok(a >= 0, "a works the Concord can use makes plating within reach of the Narrows (%s)" % g.universe.station_name(maxi(a, 0)))
+	mk.inv(a).plating = mk.cap(a)
+	_sr_dock(a)
+	ok(m.docked() and m.here_si() == a, "docked at the maker")
+	m.st().offers = {}
+	var runs: Array = m.offers(a).filter(func(o): return str(o.get("sup", "")) == "col" and int(o.to) == nar)
+	ok(not runs.is_empty(), "the maker posts a colony supply run to the Narrows")
+	if runs.is_empty():
+		return
+	var run: Dictionary = runs[0]
+	ok(str(run.fac) == "concord" and str(run.res) == "plating" and not m.is_econ(run) and str(run.org) == "", "posted by the Concord for plating, not by a station")
+	ok("Colony supply" in m.need_text(run) and "Helps Concord" in m.need_text(run), "it names its cause: %s" % m.need_text(run))
+	run.twist = ""
+	run.tier = 0
+	var s0: float = mk.stock(a, "plating")
+	var fin0: float = co.finbound(nar, "plating")
+	ok(m.accept(int(run.id)), "the run is accepted")
+	var j: Dictionary = m.st().jobs[0]
+	var lot: Dictionary = mk.lot(int(j.get("lot", -1)))
+	ok(not lot.is_empty() and int(lot.hauler) == mk.PLAYER and int(lot.col) == nar, "the load is a freight lot in your hold, tagged for the colony")
+	ok(is_equal_approx(mk.stock(a, "plating"), s0 - int(j.n)), "it leaves the maker's real stock (%.0f to %.0f)" % [s0, mk.stock(a, "plating")])
+	ok(is_equal_approx(co.finbound(nar, "plating"), fin0 + int(j.n)) and mk.inbound(nar, "plating") == 0.0, "it counts as on its way to the colony, not the Narrows station")
+	ok(sr.col_need(nar, "plating") < co.fneed(nar, "plating"), "so the colony orders less and the run is not posted twice")
+	mk.unbind_all()
+	ok(mk.claim(a, 999).get("id", -1) != int(lot.id) and int(lot.hauler) == mk.PLAYER, "no NPC hauler can claim it, even after traffic is rebuilt")
+	_mk_run(3600)
+	ok(not mk.lot(int(lot.id)).is_empty(), "and it never lands without you")
+	var col: Dictionary = co.fcol(nar)
+	var got0 := float(col.got.get("plating", 0.0))
+	var want := minf(float(j.n), co.fneed(nar, "plating"))
+	var cr0 := float(g.factions.econ("concord").credits)
+	_sr_dock(nar)
+	m.step_jobs()
+	ok(m.st().jobs.is_empty() and mk.lot(int(lot.id)).is_empty(), "docking at the Narrows delivers the run")
+	ok(absf(float(co.fcol(nar).got.get("plating", 0.0)) - got0 - want) < 0.01, "the plating counts toward the colony's stage (%.0f to %.0f)" % [got0, float(co.fcol(nar).got.get("plating", 0.0))])
+	var lg: Array = g.influence.st().log
+	ok(float(g.factions.econ("concord").credits) > cr0 and not lg.is_empty() and str(lg[-1].why) == "Colony supply" and str(lg[-1].help) == "concord", "and it helps the Concord like any contract")
+	# a war supply run
+	t.fresh()
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+		g.progress.open_system(si)
+		mk.inv(si)
+	mk._game = null
+	mk._hops = []
+	g.ship.st.cap = 400
+	m.st().hold = {}
+	m.st().jobs = []
+	var front := -1
+	a = -1
+	for si in g.gsim.systems_of("concord"):
+		a = _sr_maker("plating", "concord", int(si))
+		if a >= 0:
+			front = int(si)
+			break
+	ok(front >= 0, "a Concord system a plating works can reach (%s)" % g.db.systems[maxi(front, 0)].name)
+	if front < 0:
+		return
+	g.gsim._supply[front] = 0.4
+	ok(sr.war_need(front) > 0.0 and is_equal_approx(g.gsim.supply(front), 0.4), "a front at 40%% supply wants war goods (%.0f)" % sr.war_need(front))
+	mk.inv(a).plating = mk.cap(a)
+	_sr_dock(a)
+	m.st().offers = {}
+	runs = m.offers(a).filter(func(o): return str(o.get("sup", "")) == "war" and int(o.to) == front)
+	ok(not runs.is_empty(), "the works posts a war supply run to it")
+	if runs.is_empty():
+		return
+	run = runs[0]
+	ok("War supply" in m.need_text(run) and "40%" in m.need_text(run), "it names its cause: %s" % m.need_text(run))
+	run.twist = ""
+	run.tier = 0
+	var need0: float = sr.war_need(front)
+	ok(m.accept(int(run.id)), "the run is accepted")
+	j = m.st().jobs[0]
+	ok(absf(sr.war_need(front) - (need0 - int(j.n))) < 0.01 or sr.war_need(front) == 0.0, "the front's need shrinks while you fly")
+	_sr_dock(front)
+	m.step_jobs()
+	var bump: float = float(j.n) / sr.full(front)
+	ok(m.st().jobs.is_empty() and absf(g.gsim.supply(front) - minf(1.0, 0.4 + bump)) < 0.01, "delivered, the stockpile lifts the front's supply (40%% to %d%%)" % roundi(100.0 * g.gsim.supply(front)))
+	ok(g.gsim.supplied_cap(front) > g.gsim.garrison_cap(front) * (g.gsim.SUPPLY_FLOOR + (1.0 - g.gsim.SUPPLY_FLOOR) * 0.4), "so its supplied garrison cap rises")
+	sr.step(sr.STOCK_T * minf(bump, 1.0) * 0.5)
+	ok(sr.stock(front) > 0.0 and g.gsim.supply(front) < minf(1.0, 0.4 + bump), "the garrison uses the stockpile up")
+	sr.step(sr.STOCK_T)
+	ok(sr.stock(front) == 0.0 and is_equal_approx(g.gsim.supply(front), 0.4), "until it is gone")
+	sr.receive({"to": front, "war": "concord"}, 20.0)
+	g.galaxy.state().owner[str(front)] = "vharr"
+	ok(sr.stock(front) == 0.0, "a stockpile is no use to a new holder")
+	g.galaxy.state().owner[str(front)] = "concord"
+	# a run lost with your ship loses its lot
+	g.gsim._supply[front] = 0.4
+	sr.st().stock = {}
+	_sr_dock(a)
+	m.st().offers = {}
+	runs = m.offers(a).filter(func(o): return str(o.get("sup", "")) == "war")
+	if not runs.is_empty():
+		runs[0].twist = ""
+		runs[0].tier = 0
+		m.accept(int(runs[0].id))
+		var lid := int(m.st().jobs[0].lot)
+		var lost0 := float(mk.st().lost.get("plating", 0.0))
+		g.bus.emit_event("ship_destroyed", {"who": "player"})
+		ok(m.st().jobs.is_empty() and mk.lot(lid).is_empty() and float(mk.st().lost.get("plating", 0.0)) > lost0, "a load lost with your ship is lost to the economy")
+
 func test_conflict_jobs():
 	var cf = g.conflicts
 	var cj = g.cjobs
@@ -3940,7 +4079,7 @@ func test_contract_sources():
 	m.st().jobs = []
 	m.st().offers = {}
 	var list: Array = m.offers(iw)
-	var plain: Array = list.filter(func(o): return not o.has("sig") and not o.has("contact"))
+	var plain: Array = list.filter(func(o): return not o.has("sig") and not o.has("contact") and not o.has("sup"))
 	ok(not plain.is_empty(), "Ironwake posts cargo contracts (%d)" % plain.size())
 	var bad := 0
 	for o in plain:

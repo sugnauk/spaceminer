@@ -346,6 +346,8 @@ func offers(si: int) -> Array:
 		for x in (o[str(si)] as Array).duplicate():
 			if x.get("econ", false) and not g.market.still_needed(x):
 				o[str(si)].erase(x)
+			elif x.has("sup") and g.get("sruns") != null and not g.sruns.live(x):
+				o[str(si)].erase(x)    # step 3: the front or colony no longer needs it
 	if not o.has(str(si)) or o[str(si)].is_empty():
 		o[str(si)] = []
 		# task 8.5: every run answers a real need: a buyer of a good this
@@ -362,6 +364,9 @@ func offers(si: int) -> Array:
 				continue
 			per[int(nd.to)] = int(per.get(int(nd.to), 0)) + 1
 			o[str(si)].append(off)
+		# step 3: faction war-supply and colony-supply runs (supply_runs.gd)
+		if g.get("sruns") != null:
+			o[str(si)].append_array(g.sruns.offers_from(si))
 		# the system's signature run (galaxy/landmarks.gd, task 5.2)
 		var sig: Dictionary = g.landmarks.sig_haul(si) if g.get("landmarks") != null else {}
 		if not sig.is_empty():
@@ -444,6 +449,8 @@ func is_econ(o: Dictionary) -> bool:
 
 ## The need behind a run, one line for the board ("" for none).
 func need_text(o: Dictionary) -> String:
+	if o.has("sup") and g.get("sruns") != null:
+		return g.sruns.text(o)
 	if not is_econ(o) or g.get("market") == null:
 		return ""
 	return g.market.need_text(int(o.to), str(o.res))
@@ -483,6 +490,19 @@ func accept(id: int) -> bool:
 					g.notify("%s has sold out of %s" % [g.universe.station_name(si), goods_name(str(o.res))], Color("#ff8a4a"))
 					return false
 				var got: int = g.market.take(si, str(o.res), int(o.n))
+				if got < int(o.n):
+					o.pay = g.pay.tidy(float(o.pay) * float(got) / float(o.n))
+					o.n = got
+			# step 3: a supply run's load is a real freight lot you carry
+			elif o.has("sup") and g.get("sruns") != null:
+				var got: int = g.sruns.load_run(o, si)
+				if got < int(NEED_LOAD_MIN):
+					if got > 0:
+						g.sruns.lose(o)
+						g.market.put(si, str(o.res), got)
+					list.erase(o)
+					g.notify("%s has sold out of %s" % [g.universe.station_name(si), goods_name(str(o.res))], Color("#ff8a4a"))
+					return false
 				if got < int(o.n):
 					o.pay = g.pay.tidy(float(o.pay) * float(got) / float(o.n))
 					o.n = got
@@ -566,9 +586,11 @@ func fail(j: Dictionary, why: String):
 	st().jobs.erase(j)
 	if is_econ(j) and g.get("market") != null:
 		g.market.lose_contract(str(j.res), int(j.n))
+	if j.has("sup") and g.get("sruns") != null:
+		g.sruns.lose(j)
 	if g.get("smuggling") != null:
 		g.smuggling.on_run(j, false)
-	g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "failed", "org": str(j.get("org", "")), "contact": str(j.get("contact", ""))})
+	g.bus.emit_event("contract", _event(j, "failed"))
 	_log(j, "failed")
 	g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
 
@@ -603,12 +625,25 @@ func step_jobs():
 			# task 8.5: the load fills the buyer's store
 			if is_econ(j) and g.get("market") != null:
 				g.market.unload_contract(si, str(j.res), int(j.n))
+			# step 3: a supply run's lot lands at the front or colony
+			if j.has("sup") and g.get("sruns") != null:
+				g.sruns.deliver(j)
 			st().delivered = int(st().delivered) + 1
 			if g.get("smuggling") != null:
 				g.smuggling.on_run(j, true)
 			_log(j, "done")
-			g.bus.emit_event("contract", {"id": "haul:%d" % int(j.id), "kind": "haul", "state": "done", "hidden": str(j.twist) == "hidden", "org": str(j.get("org", "")), "contact": str(j.get("contact", ""))})
+			g.bus.emit_event("contract", _event(j, "done"))
 			g.notify("Delivered %d %s: +%s CR" % [int(j.n), goods_name(str(j.res)), g.fmt(pay)], Color("#8fe07a"))
+
+## The bus contract event for a run (a supply run names its faction poster).
+func _event(j: Dictionary, state: String) -> Dictionary:
+	var e := {"id": "haul:%d" % int(j.id), "kind": "haul", "state": state, "hidden": state == "done" and str(j.twist) == "hidden",
+		"org": str(j.get("org", "")), "contact": str(j.get("contact", ""))}
+	if j.has("sup"):
+		e.tier = tier_of(j)
+		e.fac = str(j.get("fac", ""))
+		e.why = g.sruns.label(j) if g.get("sruns") != null else "Supply run"
+	return e
 
 # ------------------------------------------------------------------- death
 
