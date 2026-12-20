@@ -407,11 +407,19 @@ class JumpTunnel extends Seq:
 		if flash > 0.0:
 			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.92, 1.0, flash))
 		var f: Font = g.ui.ui_bold
+		# a long trip (another planet, up to 50 s) shows a countdown so the
+		# tunnel never looks stuck
+		var left := int(ceil(float(tr.dur) - float(tr.t)))
+		var long_trip := float(tr.dur) > duration + 0.01
 		if not tr.done:
 			var a2 := clampf(k / 0.15, 0.0, 1.0)
 			var txt := "JUMPING TO " + str(tr.label)
 			if float(tr.hold) > 0.0:
 				txt += "  •  LANE STABILISING"
+			elif long_trip:
+				txt += "  •  ARRIVING IN %d s" % left
 			ci.draw_string(f, Vector2(0, size.y * 0.12), txt, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2))
 			ci.draw_string(f, Vector2(0, size.y * 0.12 + 14), "STEER WITH WASD", HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, a2 * 0.5))
+		elif long_trip and left > 1:
+			ci.draw_string(f, Vector2(0, size.y * 0.12), "DROPPING OUT IN %d s" % left, HORIZONTAL_ALIGNMENT_CENTER, size.x, g.ui.fs(8), Color(0.62, 0.86, 1.0, 0.8))
 		title(ci, tr, k, g)
