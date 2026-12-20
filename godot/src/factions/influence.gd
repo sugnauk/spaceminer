@@ -100,7 +100,9 @@ func _note(f: String, d: int):
 ## A finished contract: helps `help`, hurts `hurt` (either may be "" or a
 ## non-AI poster, which changes nothing), around system si. Returns what it
 ## did: {cr: credits to the helper, pts: garrison taken off the target}.
-func push(help: String, hurt: String, si: int, tier := 0, why := "contract") -> Dictionary:
+## With force, the hurt lands on hurt's fleet attacking si (a siege), when
+## there is one, instead of its garrisons.
+func push(help: String, hurt: String, si: int, tier := 0, why := "contract", force := false) -> Dictionary:
 	var out := {"cr": 0.0, "pts": 0.0}
 	if g.get("gsim") == null:
 		return out
@@ -119,7 +121,7 @@ func push(help: String, hurt: String, si: int, tier := 0, why := "contract") -> 
 		_note(h, 1)
 	if x != "":
 		var pts: float = income_rate(x) * MINUTES * 60.0 * tm * weight(x) / g.gsim.STRENGTH_COST
-		out.pts = weaken(x, si, pts)
+		out.pts = hit_force(x, si, pts) if force else weaken(x, si, pts)
 		_note(x, -1)
 	var lg: Array = st().log
 	lg.append({"t": _now(), "why": why, "help": h, "hurt": x, "si": si, "cr": snappedf(float(out.cr), 0.1), "pts": snappedf(float(out.pts), 0.01)})
@@ -160,8 +162,23 @@ func weaken(f: String, si: int, pts: float) -> float:
 			taken += d
 	return taken
 
+## Take up to `pts` off faction f's fleet besieging si (at most FORCE_MAX of
+## it per push); with no such fleet, off its garrisons (weaken). A fleet is
+## not a home garrison, so this never touches a faction's floor.
+const FORCE_MAX := 0.5
+func hit_force(f: String, si: int, pts: float) -> float:
+	var c: Dictionary = g.gsim.gs().contested.get(str(si), {})
+	if c.is_empty() or str(c.get("att", "")) != f:
+		return weaken(f, si, pts)
+	var d := minf(pts, float(c.s) * FORCE_MAX)
+	c.s = float(c.s) - d
+	return d
+
 ## A board mission (economy.complete via reputation.on_board_mission).
 func on_board(o: Dictionary, hurt: String):
+	if o.has("ckey") and g.get("cjobs") != null:
+		g.cjobs.settle(o, hurt)
+		return
 	push(str(o.get("faction", "")), hurt, mission_si(o), int(o.get("tier", 0)), str(g.jobs.KIND_NAMES.get(str(o.get("kind", "")), "Mission")))
 
 ## The system a board mission happens in.

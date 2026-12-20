@@ -405,8 +405,9 @@ func make_offer(from_si: int, to_si: int, k := "", want := -1) -> Dictionary:
 	var fit_tw: Array = TWISTS.filter(func(x): return int(TWIST_TIER[x]) + outer >= band.x and int(TWIST_TIER[x]) + outer <= band.y)
 	var pool: Array = fit_tw if not fit_tw.is_empty() else TWISTS
 	var tw: String = pool[rng.randi() % pool.size()]
-	# a blockade needs a drop in contested space; smuggling a lawful one
-	if tw == "blockade" and g.universe.security(to_si) == "core":
+	# a blockade twist needs a real blockade or siege at the drop
+	# (galaxy/conflicts.gd); smuggling a lawful one
+	if tw == "blockade" and not real_blockade(to_si):
 		tw = "ambush"
 	if tw == "smuggle":
 		if not g.universe.lawful(to_si):
@@ -424,6 +425,16 @@ func make_offer(from_si: int, to_si: int, k := "", want := -1) -> Dictionary:
 	if econ and tw != "smuggle":
 		o.econ = true
 	return o
+
+## A live blockade or siege touching system si (conflicts.gd), so a cargo
+## run's blockade twist is never invented.
+func real_blockade(si: int) -> bool:
+	if g.get("conflicts") == null:
+		return false
+	for e in g.conflicts.at(si):
+		if str(e.kind) in ["blockade", "siege", "liberation"]:
+			return true
+	return false
 
 ## Whether a run carries real market goods: loaded out of the origin's
 ## store and unloaded into the drop's (8.5). Signature runs do when their

@@ -79,6 +79,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.4 Conflict events (blockades, raids, sieges and liberations from the sim, announced with warnings; a Narrows blockade shuts the highway and jumps and freight go round)
 - [x] 9.5 Faction colonies (survey, outpost, settlement; each stage grows only with goods delivered as freight lots)
 - [x] 9.5i Mission influence: the missions you pick shift faction power (plan step 1 of "Galaxy systems: what the player actually does")
+- [x] 9.5j Conflict contracts: live blockades, raids, sieges and growing colonies post real board work (plan step 2)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
@@ -613,3 +614,17 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   Helps X · Hurts Y"; the Factions window has a Your influence section.
   Measured: six Concord missions in 30 min leave the Concord measurably
   stronger and the Vharr a little weaker than the same galaxy left alone.
+- 9.5j notes (conflict contracts, plan step 2): `careers/conflict_jobs.gd`
+  (`g.cjobs`, store `S.cjobs`, synced every 10 s from `economy.step`). Each
+  live conflict near you or on your plotted route (`conflicts.relevant`)
+  posts board work for the factions in it: blockade = break (ends it via
+  `conflicts.resolve()`) + run; raid = hunt (ends it) + freight escort;
+  siege/liberation = defend + attack + relief; a growing faction colony =
+  colony escort. They are the board's own jumpers, blockade and convoy jobs
+  moved to the conflict's capital planet, at the poster's tier (Vharr
+  Standard at most), +25% pay, up to 4 on top of the ordinary board, gone
+  when the cause ends. Done, they go through `influence.push`; defend and
+  relief hit the attacking fleet (`influence.hit_force`, at most half of it)
+  instead of garrisons. The random blockade job is gone from the board, and
+  a cargo run's blockade twist needs a real blockade or siege at the drop
+  (`merchant.real_blockade`).

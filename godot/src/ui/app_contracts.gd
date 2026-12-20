@@ -124,7 +124,7 @@ func _space(out: Array):
 		_sway(e, oo)
 		if str(oo.kind) == "combat":
 			e.expect = str(g.ladder.EXPECT[clampi(int(oo.get("rung", 0)), 0, 4)])
-		e.desc = "%s  ·  %d%% done" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), int(g.economy.progress_of(oo) * 100.0)]
+		e.desc = "%s  ·  %d%% done" % [str(oo.get("cname", g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))), int(g.economy.progress_of(oo) * 100.0)]
 		if g.jobs.is_field(oo):
 			e.route = func(): _route_job(oo)
 		e.abandon = func(): g.economy.abandon(int(oo.id))
@@ -133,6 +133,9 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
+		if oo.has("ckey"):
+			# conflict contracts (conflict_jobs.gd) say what they answer
+			e.desc = "%s  ·  %s" % [str(oo.get("cname", e.desc)), str(oo.get("why", ""))]
 		_sway(e, oo)
 		if int(oo.get("planet", -1)) >= 0:
 			var pl: String = g.jobs.place(int(oo.planet))
