@@ -411,6 +411,9 @@ func on_board_mission(o: Dictionary, done: bool):
 	var rival := rival_of(o)
 	if rival != "" and rival != fac:
 		change(rival, -RIVAL_LOSS, why + " for " + name_of(fac))
+	# the same choice shifts faction power (influence.gd)
+	if g.get("influence") != null:
+		g.influence.on_board(o, rival)
 
 ## The faction a board mission hurts.
 func rival_of(o: Dictionary) -> String:
@@ -419,6 +422,10 @@ func rival_of(o: Dictionary) -> String:
 			return "vharr"
 		"extract":
 			return "vharr" if int(o.get("tier", 0)) > 0 else ""
+		"blockade":
+			return str(o.get("foe", ""))
+		"convoy":
+			return "rust"    # Clan raiders come for the freighters
 	return ""
 
 ## Contract events from the other careers (bus.contract).
@@ -489,6 +496,8 @@ func _on_contract(info: Dictionary):
 	change(issuer, MISSION_GAIN, why)
 	if rival != "" and rival != issuer:
 		change(rival, -RIVAL_LOSS, why)
+	if g.get("influence") != null:
+		g.influence.push(issuer, rival, si, int(info.get("tier", 0)), why[0].to_upper() + why.substr(1))
 
 ## Contraband sold at a black market: the Clans like it. The law only minds
 ## what it catches (task 6.6: no morality score).

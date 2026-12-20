@@ -79,12 +79,27 @@ func build_standing(body: VBoxContainer):
 					str(t.desc) + "\nNeeds standing %+d." % int(t.min) + ("\n" + tlock if tlock != "" else ""), 8)
 			tr.add_child(b)
 		body.add_child(tr)
+	build_influence(body)
 	build_relations(body)
 	body.add_child(ui.header("YOUR DIVISIONS"))
 	var reps: Array = []
 	for f in g.db.data.FACTIONS:
 		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
 	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post work in the Contracts app. Reputation: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
+
+## Mission influence: how the missions you pick have shifted faction power.
+func build_influence(body: VBoxContainer):
+	var inf = g.get("influence")
+	if inf == null:
+		return
+	body.add_child(ui.header("YOUR INFLUENCE"))
+	body.add_child(ui.wrap_lbl("Every faction posts work. Missions for a faction pay into its treasury, which buys garrisons and colonies; missions against one wear its garrisons down. Each faction feels the first few missions an hour in full, then less, and none can be wiped out. A faction losing ground pays more for help.", 8, ui.C_DIM, 760))
+	var sm: String = inf.summary()
+	if sm == "":
+		body.add_child(ui.lbl("No missions yet.", 8, ui.C_DIM))
+		return
+	body.add_child(ui.lbl(sm, 8, ui.C_TEXT))
+	body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(inf.recent(5)), 8, ui.C_DIM, 760))
 
 ## Galaxy task 9.3: how the factions stand with each other, why, and the
 ## latest changes.

@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2779,6 +2779,87 @@ func test_sovereignty():
 	s.sov.erase(k)
 	ok(gx.sovereign(hb) == gx.owner(hb), "a system with no sovereign on record is ruled by its holder")
 	t.fresh()
+
+## Mission influence (galaxy plan step 1): missions for a faction feed its
+## treasury, missions against one wear its garrisons, both taper, neither
+## can wipe a faction out, and the board says who a job helps and hurts.
+func test_influence():
+	var inf = g.influence
+	var sim = g.gsim
+	var vh: Array = sim.systems_of("vharr")
+	ok(not vh.is_empty() and not sim.systems_of("concord").is_empty(), "the factions hold systems to start")
+	# help: credits into the poster's treasury
+	var c0 := float(g.factions.econ("concord").credits)
+	var r: Dictionary = inf.push("concord", "", int(sim.systems_of("concord")[0]), 0, "Test")
+	var want: float = inf.income_rate("concord") * inf.MINUTES * 60.0
+	ok(float(r.cr) > 0.0 and absf(float(g.factions.econ("concord").credits) - c0 - want) < 0.5, "a mission for the Concord pays %d CR into its treasury" % int(r.cr))
+	ok(inf.push("guild", "", 0).cr == 0.0, "work for your own divisions moves no faction")
+	# hurt: garrison off the target, in the mission's system
+	var s: Dictionary = g.galaxy.state()
+	for si in vh:
+		s.strength[str(si)] = sim.garrison_cap(int(si))
+	var tgt := int(vh[vh.size() - 1])
+	var s0 := float(s.strength[str(tgt)])
+	r = inf.push("", "vharr", tgt, 0, "Test")
+	ok(float(r.pts) > 0.0 and float(s.strength[str(tgt)]) < s0, "a mission against the Vharr takes %.1f garrison off them there" % float(r.pts))
+	# taper and floor
+	ok(inf.weight("vharr") < 1.0 or inf.st().recent.vharr.size() < inf.TAPER, "weight follows recent pushes")
+	for k in range(60):
+		inf.push("", "vharr", tgt, 4, "Test")
+	ok(inf.weight("vharr") < 0.2, "sixty missions in an hour: each one counts for little (%.2f)" % inf.weight("vharr"))
+	ok(float(s.strength[str(tgt)]) >= sim.garrison_cap(tgt) * inf.FLOOR - 0.01, "a garrison never goes below half its cap from missions (%d of %d)" % [int(s.strength[str(tgt)]), int(sim.garrison_cap(tgt))])
+	ok(not sim.systems_of("vharr").is_empty(), "the Vharr are never wiped out")
+	ok(inf.summary().begins_with("Last 20 missions") and inf.summary().contains("Vharr -"), "the Factions window line: %s" % inf.summary())
+	# a sim run: working for the Concord makes it stronger than the same galaxy left alone
+	t.fresh()
+	_sup_run(1800)
+	var cp := _power("concord")
+	var vp := _power("vharr")
+	t.fresh()
+	var csi := int(sim.systems_of("concord")[0])
+	for k in range(6):
+		_sup_run(300)
+		g.influence.push("concord", "vharr", csi, 2, "Test")
+	ok(_power("concord") > cp * 1.02, "six Concord missions in 30 min leave the Concord stronger (%d vs %d)" % [int(_power("concord")), int(cp)])
+	ok(_power("vharr") < vp and _power("vharr") > vp * 0.5, "and the Vharr a little weaker, not broken (%d vs %d)" % [int(_power("vharr")), int(vp)])
+	# board missions: helps the poster, hurts the target, moves standing too
+	t.fresh()
+	var wi := int(g.db.systems[csi].first)
+	var o := {"id": 9999, "faction": "concord", "kind": "jumpers", "tier": 1, "planet": wi, "reward": {"credits": 100.0, "items": {}, "rep": 10.0}}
+	ok(inf.sway_text(o, g.reputation.rival_of(o)) == "Helps Concord · Hurts Vharr", "the card says who it helps and hurts (%s)" % inf.sway_text(o, g.reputation.rival_of(o)))
+	g.economy.complete(o)
+	var last: Dictionary = inf.st().log.back() if not inf.st().log.is_empty() else {}
+	ok(str(last.get("help", "")) == "concord" and str(last.get("hurt", "")) == "vharr", "completing it logs a push for the Concord against the Vharr")
+	# the Vharr post work once you are no longer Hostile to them
+	g.S.standing["vharr"] = -60.0
+	var seen := false
+	for k in range(200):
+		seen = seen or g.factions.contract_faction() == "vharr"
+	ok(not seen, "Hostile Vharr post nothing")
+	g.S.standing["vharr"] = -30.0
+	for k in range(200):
+		seen = seen or g.factions.contract_faction() == "vharr"
+	ok(seen, "Unfriendly Vharr post work")
+	var vo := {}
+	for k in range(600):
+		var oo: Dictionary = g.economy.make_contract()
+		if str(oo.get("faction", "")) == "vharr":
+			vo = oo
+			break
+	ok(not vo.is_empty() and str(vo.kind) in ["deliver", "salvage", "convoy"] and int(vo.tier) <= 1, "a Vharr job is a haul, salvage or convoy, Standard at most (%s)" % str(vo.get("kind", "none")))
+	# the underdog pays more
+	var lo := "vharr"
+	var hi := "vharr"
+	for d in g.factions.DEFS:
+		if g.galaxy.share(d.key) < g.galaxy.share(lo):
+			lo = d.key
+		if g.galaxy.share(d.key) > g.galaxy.share(hi):
+			hi = d.key
+	ok(inf.pay_mult(lo) >= inf.pay_mult(hi) and inf.pay_mult(lo) <= 1.0 + inf.UNDERDOG + 0.001 and inf.pay_mult("guild") == 1.0, "the faction with least galaxy pays most (x%.2f vs x%.2f)" % [inf.pay_mult(lo), inf.pay_mult(hi)])
+
+## Garrison plus what its treasury could buy.
+func _power(f: String) -> float:
+	return g.gsim.total_strength(f) + float(g.factions.econ(f).credits) / g.gsim.STRENGTH_COST
 
 func test_offline_safe():
 	open_all()

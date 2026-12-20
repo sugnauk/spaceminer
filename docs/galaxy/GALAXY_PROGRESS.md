@@ -78,6 +78,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.3 Faction diplomacy (relations from measured causes: weariness, occupation, borders, common enemy; ceasefires, embargoes, alliances; every change logged with its reason)
 - [x] 9.4 Conflict events (blockades, raids, sieges and liberations from the sim, announced with warnings; a Narrows blockade shuts the highway and jumps and freight go round)
 - [x] 9.5 Faction colonies (survey, outpost, settlement; each stage grows only with goods delivered as freight lots)
+- [x] 9.5i Mission influence: the missions you pick shift faction power (plan step 1 of "Galaxy systems: what the player actually does")
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
 - [ ] 10.1 News feed
@@ -596,3 +597,19 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   Measured: a Concord colony at the Narrows is an outpost after 5 min and a
   settlement after 20 min with the economy running. `market.short()` now
   checks for a new game first (it could read the last game's shortages).
+- 9.5i notes (mission influence, Angus's rule of 20 Dec 2026: every faction
+  offers missions, the ones you work for gain power, the ones you work
+  against weaken slightly, none is ever eliminated): `factions/influence.gd`
+  (`g.influence`, store `S.influence`). A finished contract helps its poster
+  (AI factions only) and hurts its target (`reputation.rival_of()`, now with
+  blockade foe and convoy Clans; other careers via `reputation._on_contract`).
+  Help pays `MINUTES` (3) of the poster's income into its treasury; hurt takes
+  the same value of garrison off the target in the mission's system (else
+  spread), never below `FLOOR` (50%) of a garrison's cap or of the faction's
+  home baseline. Pushes taper after `TAPER` (5) per faction per hour.
+  `pay_mult()` adds up to 30% board pay for a faction holding less galaxy
+  than average. The Vharr post work (deliver, salvage, convoy; Standard at
+  most) once you are not Hostile to them. Contract cards show "Faction power:
+  Helps X · Hurts Y"; the Factions window has a Your influence section.
+  Measured: six Concord missions in 30 min leave the Concord measurably
+  stronger and the Vharr a little weaker than the same galaxy left alone.

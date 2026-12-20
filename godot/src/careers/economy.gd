@@ -186,6 +186,13 @@ func offer_limit() -> int:
 	return n
 
 func make_contract() -> Dictionary:
+	var o := _make_contract()
+	# mission influence: a faction losing ground pays more for help
+	if not o.is_empty() and g.get("influence") != null:
+		g.influence.apply_underdog(o)
+	return o
+
+func _make_contract() -> Dictionary:
 	var c: Dictionary = g.S.contracts
 	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
@@ -198,6 +205,11 @@ func make_contract() -> Dictionary:
 		fac = {"key": ai}
 		kind = ["deliver", "extract", "jumpers", "convoy", "blockade"][randi() % 5]
 	var tier: int = g.jobs.roll_tier()
+	if ai == "vharr":
+		# Swarm work: hauls, salvage and convoy cover against the Clans,
+		# never past Standard (Vharr standing tops out at Unfriendly)
+		kind = ["deliver", "salvage", "convoy"][randi() % 3]
+		tier = mini(tier, 1)
 	# v0.26 reputation: faction job lines, and no work from Hostile posters
 	var rp = g.get("reputation")
 	var line: Dictionary = rp.roll_line() if rp != null else {}
