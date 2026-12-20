@@ -87,7 +87,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [ ] 9.6 Anti-snowball and soak
 - [x] 10.1 News feed: delayed reports from real sim events, with source, under Home > News
 - [x] 10.2 History log: wars, changes of hands, colonies, crises and your discoveries, folded into era lines past 120 entries
-- [ ] 10.3 Named characters
+- [x] 10.3 Named characters: 32 persistent leaders, admirals, organisation heads, fixers, brokers and rivals tied to the news, the sim, brokers, smuggling and the wanted list (Home > People)
 - [ ] 10.4 Purpose-driven traffic
 - [ ] 10.5 Scenario checks
 

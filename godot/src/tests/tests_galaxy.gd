@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -3300,6 +3300,97 @@ func test_news():
 	var body := VBoxContainer.new()
 	g.ui.apps.build_news(body)
 	ok(body.get_child_count() > 3, "the News page builds")
+	body.free()
+
+## Task 10.3: named characters live in the save and act through the sim:
+## leaders and admirals stand behind the news, an admiral who loses too many
+## systems is replaced, independent leaders go into exile, fixers lie low,
+## brokers pay regulars more, and two rivals compete with you for real.
+func test_people():
+	t.fresh()
+	var pp = g.people
+	var nw = g.news
+	ok(pp.keys().size() >= 25 and pp.keys().size() <= 40, "about thirty named people (%d)" % pp.keys().size())
+	for c in g.db.data.CONTACTS:
+		ok(pp.of_contact(str(c)) != "", "smuggler contact %s is a person" % c)
+	for b in g.brokers.BROKERS:
+		ok(pp.of_broker(str(b)) != "", "the %s desk has a broker" % g.brokers.name_of(str(b)))
+	for f in pp.HEADS:
+		ok(pp.head_of(f) != "" and pp.admiral_of(f) != "", "%s has a leader and an admiral" % f)
+	# leaders stand behind the news
+	var e: Dictionary = nw.report("diplomacy", "Concord and Rustbanner: war. Test.", [], {"hist": true, "fac": "concord"})
+	ok(str(e.get("who", "")) == "marchetti" and str(pp.last_deed("marchetti").text) == str(e.text), "a treaty story names the Chancellor and goes on her record")
+	var pr: Dictionary = nw.report("raid", "Pirates raid a route", [], {"fac": "pirates"})
+	ok(str(pr.get("who", "")) == "lamplighter", "pirate raids are the Lamplighter's doing")
+	# an admiral who loses three systems in an hour is replaced
+	var cr: int = g.db.system_by_key("crossroads")
+	var holt: String = pp.name_of("holt")
+	for i in range(pp.OUST_LOSSES):
+		_sov_settle(cr)
+		_sov_conquer(cr, "rust")
+	var terr: Array = (nw.st().items as Array).filter(func(x): return str(x.kind) == "territory" and x.has("who"))
+	ok(not terr.is_empty() and str(terr[0].who) == "teague", "a conquest names the winning admiral: %s" % (str(terr[0].get("who_name", "")) if not terr.is_empty() else "none"))
+	ok(pp.name_of("holt") != holt and (pp.rec("holt").past as Array).has(holt), "after %d lost systems %s is replaced by %s" % [pp.OUST_LOSSES, holt, pp.name_of("holt")])
+	var ousted: Array = (nw.st().hist as Array).filter(func(x): return str(x.kind) == "people" and holt in str(x.text))
+	ok(ousted.size() == 1, "the change of command is in the history log: %s" % (str(ousted[0].text) if not ousted.is_empty() else "none"))
+	# fixers lie low while their home is occupied
+	var morrow: String = pp.of_contact("morrow")
+	ok(pp.status(morrow) == "lying low" and g.smuggling.runs_for(cr).is_empty(), "with Crossroads occupied, %s posts no runs" % pp.name_of(morrow))
+	_sov_settle(cr)
+	ok(pp.status(morrow) == "active", "and is back once it is free")
+	# independent leaders go into exile
+	var hv: int = g.db.system_by_key("haven")
+	var s: Dictionary = g.galaxy.state()
+	var was := str(s.owner.get(str(hv), ""))
+	pp.seats()
+	s.owner[str(hv)] = "vharr"
+	pp.seats()
+	ok(pp.status("abara") == "exiled" and "In exile" in pp.status_text("abara"), "the Speaker flees Haven when the Vharr take it: %s" % pp.status_text("abara"))
+	s.owner[str(hv)] = was
+	pp.seats()
+	ok(pp.status("abara") == "active", "and comes back when it is free")
+	# you meet people by docking at their station
+	ok(not pp.met("ash") and not pp.known("ash", {}) and pp.known("marchetti", {}), "a broker is unknown until met; the Chancellor is a public figure")
+	var met: Array = pp.meet(cr)
+	ok(met.has("ash") and met.has("marr") and pp.known("ash", {}), "docking at Crossroads you meet %s" % ", ".join(met.map(func(k): return pp.name_of(k))))
+	# brokers pay regulars more
+	ok(is_equal_approx(pp.broker_mult("crossroads"), 1.0), "a new face gets the plain price")
+	for i in range(pp.BROKER_STEP):
+		pp.on_sale("crossroads")
+	ok(is_equal_approx(pp.broker_mult("crossroads"), 1.0 + pp.BROKER_BONUS), "after %d sales the broker pays %d%% more" % [pp.BROKER_STEP, int(pp.BROKER_BONUS * 100.0)])
+	# the rival hunter takes an outlaw you left too long
+	var ros: Array = g.outlaws.roster()
+	ok(ros.size() >= 2, "there are outlaws to hunt")
+	var o: Dictionary = ros[0]
+	o.since = float(g.S.play_time) - pp.HUNT_AGE - 10.0
+	o.hunted = true
+	ok(pp.mark() == int(o.id), "Ysolde Marr goes after the outlaw free longest")
+	g.S.play_time = float(g.S.play_time) + pp.HUNT_WARN + 1.0
+	pp._hunt(0.0)
+	ok(g.outlaws.get_outlaw(int(o.id)).is_empty() and int(pp.st().score.marr) == 1, "after the warning she brings them in, ahead of you")
+	ok(str((g.outlaws.st().taken as Array).back().get("by", "")) == pp.name_of("marr"), "the wanted list says who took them")
+	var o2: Dictionary = g.outlaws.roster()[0]
+	o2.since = float(g.S.play_time) - pp.HUNT_AGE - 10.0
+	ok(pp.mark() == int(o2.id), "she marks the next one")
+	g.outlaws.taken(o2, false)
+	ok(int(pp.st().score.you) == 1 and int(pp.st().hunt.id) == -1, "bring one in first and the rivalry swings your way: %s" % pp.rapport_text("marr"))
+	# the rival trader fills a real shortage with a real lot
+	var lot: Dictionary = pp.trade_run()
+	if lot.is_empty():
+		var here: int = g.db.system_of(int(g.S.current))
+		for si in range(g.db.systems.size()):
+			for gk in g.merchant.GOODS:
+				if g.market.role(si, str(gk)) == "buy" and g.galaxy.route(here, si, false).size() in [2, 3]:
+					g.market.inv(si)[str(gk)] = 0.0
+		lot = pp.trade_run()
+	ok(not lot.is_empty() and str(lot.get("rival", "")) == "haddon" and g.market.inbound(int(lot.to), str(lot.k)) >= float(lot.n), "Haddon Freight ships %s units to a shortage as a real lot" % (str(lot.get("n", 0))))
+	# cards say who a faction job is for
+	ok(pp.giver({"faction": "concord", "kind": "defend"}) == pp.name_of("holt") and pp.giver({"faction": "rust", "kind": "deliver"}) == pp.name_of("vosk"), "faction work names who it is for")
+	ok(pp.giver({"faction": "", "kind": "deliver"}) == "", "and nobody for independent work")
+	# the page builds
+	var body := VBoxContainer.new()
+	g.ui.apps.build_people(body)
+	ok(body.get_child_count() > 6, "the People page builds")
 	body.free()
 
 func test_loyalty_jobs():

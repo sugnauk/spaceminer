@@ -156,6 +156,9 @@ func _space(out: Array):
 func _sway(e: Dictionary, o: Dictionary):
 	if g.get("influence") != null and g.get("reputation") != null:
 		e.sway = g.influence.sway_text(o, g.reputation.rival_of(o))
+		var gv: String = g.people.giver(o) if g.get("people") != null else ""
+		if e.sway != "" and gv != "":
+			e.sway += "  ·  For " + gv
 
 func _ground(out: Array):
 	var gr = g.get("ground")

@@ -41,7 +41,11 @@ func build_standing(body: VBoxContainer):
 		var sb2: Control = ui.bar(240, 8, d.col)
 		sb2.value = (v + 100.0) / 200.0
 		var held: int = fx.sectors_of(key)
-		var info: VBoxContainer = ui.vbox([ui.wrap_lbl(str(d.desc), 8, ui.C_DIM, 520),
+		var led := ""
+		if g.get("people") != null:
+			var pp = g.people
+			led = "Led by %s  •  fleet under %s" % [pp.name_of(pp.head_of(key)), pp.name_of(pp.admiral_of(key))]
+		var info: VBoxContainer = ui.vbox([ui.wrap_lbl(str(d.desc), 8, ui.C_DIM, 520), ui.lbl(led, 8, ui.C_DIM),
 			ui.hbox([ui.lbl("Standing %+d  %s" % [int(v), fx.tier(key)], 8, d.col), sb2]),
 			ui.lbl("Holds %d sector%s on the planets you have charted  •  treasury %s CR" % [held, "" if held == 1 else "s", g.fmt(float(fx.econ(key).credits))], 8, ui.C_DIM)])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL

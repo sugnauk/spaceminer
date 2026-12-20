@@ -164,6 +164,8 @@ func worth(r: Dictionary, b: String) -> float:
 	v *= pow(SPREAD, int(st().spread.get(sale_key(r), 0)))
 	if si >= 0 and around(home, 1).has(si):
 		v *= LOCAL
+	if g.get("people") != null:
+		v *= g.people.broker_mult(b)     # 10.3: rapport with the broker
 	return roundf(v * _fm())
 
 ## A short name for a record in the broker's list.
@@ -213,6 +215,8 @@ func sell(r: Dictionary, b: String) -> float:
 	st().spread[key] = int(st().spread.get(key, 0)) + 1
 	g.S.credits = float(g.S.credits) + v
 	st().earned = float(st().get("earned", 0.0)) + v
+	if g.get("people") != null:
+		g.people.on_sale(b)
 	if not g.smoke:
 		g.notify("%s sold to %s: +%s CR" % [label(r), name_of(b), g.fmt(v)], Color("#ffd27a"))
 	return v

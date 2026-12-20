@@ -71,6 +71,11 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			return
 		var B = g.brokers
 		box.add_child(section(B.name_of(b).to_upper()))
+		var pk: String = g.people.of_broker(b) if g.get("people") != null else ""
+		if pk != "":
+			var bonus := int(roundf((g.people.broker_mult(b) - 1.0) * 100.0))
+			box.add_child(para("Run by %s. %s%s" % [g.people.name_of(pk), g.people.def(pk).line,
+				"  Pays you %d%% more as a regular." % bonus if bonus > 0 else ""], Style.TEXT))
 		box.add_child(para("Charts, surveys, site charts and market readings, bought and sold. A broker pays once for any piece of intel, less the more brokers already have it, and nothing for what it sold you.", Style.DIM))
 		var stock: Array = B.stock(b)
 		actions.add_child(section("FOR SALE"))

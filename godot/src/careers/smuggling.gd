@@ -230,6 +230,8 @@ func runs_for(si: int) -> Array:
 	var k := contact_at(si)
 	if k == "" or not met(k):
 		return []
+	if g.get("people") != null and g.people.contact_low(k):
+		return []      # 10.3: lying low while their home is besieged or occupied
 	if float(g.S.play_time) < float(st().cool.get(k, -1.0)):
 		return []
 	var out: Array = []
