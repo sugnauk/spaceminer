@@ -43,7 +43,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 4.3 Jump drive and natural passages
 - [x] 4.4 Route planner
 - [x] 4.5 Fuel economy
-- [~] 4.6 Travel time pass (PR pending; end-to-end target waits on Angus)
+- [x] 4.6 Travel time pass (PR #252; end-to-end target set to 10-15 min)
 - [x] 5.1 Identity data model
 - [x] 5.2 Concord batch
 - [x] 5.3 Rustbanner batch
