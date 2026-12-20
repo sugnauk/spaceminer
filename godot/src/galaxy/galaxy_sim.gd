@@ -281,12 +281,17 @@ func garrison_cap(si: int) -> float:
 	var c := 40.0 + float(sy.value) * 2.5
 	if str(sy.archetype) == "stronghold":
 		c *= 2.0
+	# 9.5: a faction outpost supports half, a settlement all of it
+	if g.get("colonies") != null:
+		c *= g.colonies.fmult(si)
 	return c
 
 ## Credits a system yields its owner per second; an occupied one pays less
 ## while its people are still loyal to their old rulers.
 func income(si: int) -> float:
 	var inc := 2.0 + 0.35 * float(g.db.systems[si].value)
+	if g.get("colonies") != null:
+		inc *= g.colonies.fmult(si)
 	if g.galaxy.occupied(si):
 		inc *= 1.0 - RESIST * g.galaxy.loyalty(si) / 100.0
 	return inc
@@ -399,6 +404,9 @@ func strategy(dt: float, offline := false):
 			e.credits = 0.0
 		expand(f, p, rng, offline)
 		attack(f, p, rng)
+	# 9.5: faction colonies order the goods they need to grow
+	if g.get("colonies") != null:
+		g.colonies.faction_step(dt, offline)
 	move_fleets(dt)
 	battles(dt, offline)
 	# 9.4: blockades, raids, sieges and liberations from what just happened
@@ -546,11 +554,16 @@ func refresh_supply():
 			for si in group:
 				_supply[int(si)] = r
 
-## Claim the best free neighbouring system the treasury can afford.
+## Survey the best free neighbouring system the treasury can afford for a
+## colony (9.5: factions/colonies.gd). The system becomes the faction's
+## only once delivered goods have built an outpost there; a faction grows
+## one colony at a time.
 func expand(f: String, p: Dictionary, rng: RandomNumberGenerator, offline: bool):
-	var s := gs()
 	var e: Dictionary = g.factions.econ(f)
 	if rng.randf() > float(p.expand) * 0.2:
+		return
+	var col = g.get("colonies")
+	if col != null and col.growing(f) >= 0:
 		return
 	var best := -1
 	var best_score := -1e9
@@ -568,11 +581,13 @@ func expand(f: String, p: Dictionary, rng: RandomNumberGenerator, offline: bool)
 	if best < 0 or float(e.credits) < expand_cost(best):
 		return
 	e.credits = float(e.credits) - expand_cost(best)
+	if col != null:
+		col.survey(f, best, offline)
+		return
+	var s := gs()
 	s.owner[str(best)] = f
 	s.strength[str(best)] = garrison_cap(best) * 0.15
 	flip_sectors(best, "", f)
-	if not offline and g.galaxy.known(best) >= 1:
-		g.notify("%s expanded into %s" % [g.factions.def(f).name, g.db.systems[best].name], g.factions.color(f))
 
 func expand_cost(si: int) -> float:
 	return 300.0 + float(g.db.systems[si].value) * 30.0
@@ -584,6 +599,8 @@ func free_for_faction(si: int) -> bool:
 		return false
 	if str(gs().owner.get(str(si), "")) != "":
 		return false
+	if g.get("colonies") != null and not g.colonies.fcol(si).is_empty():
+		return false    # 9.5: someone is already surveying it
 	return g.galaxy.player_sector_share(si) < 0.5
 
 func at_war_or_rival_edge(f: String, o: String, mine: float, theirs: float) -> bool:

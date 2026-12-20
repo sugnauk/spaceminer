@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -2222,6 +2222,10 @@ func test_strategy():
 	var owners0: Dictionary = gs.owner.duplicate()
 	for i in range(1500):
 		var o0 := str(gs.owner)
+		# 9.5: colonies grow only with delivered goods, so the economy runs too
+		g.S.play_time = float(g.S.play_time) + 2.0
+		if i % 15 == 0:
+			g.market.sim(30.0)
 		g.gsim.strategy(2.0, true)
 		if not gs.contested.is_empty():
 			battles += 1
@@ -2360,6 +2364,79 @@ func test_supply():
 		s.owner[str(g.db.system_by_key(key))] = "concord"
 	sim.refresh_supply()
 	ok(sim.supply(g.db.system_by_key("concord_prime")) < 1.0, "holding more than its works can supply stretches a faction thin (%d%%)" % int(sim.supply(g.db.system_by_key("concord_prime")) * 100.0))
+
+## Task 9.5: faction colonies. A survey gives a faction nothing until real
+## goods reach it: its lots leave the makers' stock, fly as freight and only
+## what lands counts. Enough delivered builds an outpost (control and law
+## at once, half the garrison cap and income), more a settlement. Cut every
+## route in and nothing arrives: the survey stalls and is abandoned.
+func test_colonies():
+	var co = g.colonies
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	var nar: int = g.db.system_by_key("narrows")
+	ok(g.gsim.free_for_faction(nar), "the Narrows is free to settle")
+	var c: Dictionary = co.survey("concord", nar, true)
+	ok(not c.is_empty() and co.fstage(nar) == 1 and g.galaxy.owner(nar) == "" and co.fmult(nar) == 0.0, "a survey claims nothing yet (owner \"%s\")" % g.galaxy.owner(nar))
+	ok(not g.gsim.free_for_faction(nar) and co.survey("rust", nar, true).is_empty(), "nobody else can survey it")
+	ok(co.survey("concord", g.db.system_by_key("haven"), true).is_empty(), "and a faction grows one colony at a time")
+	# lots are ordered from real stock but nothing lands without the economy
+	for si in range(g.db.systems.size()):
+		g.market.inv(si)
+	var pl0: float = g.market.total("plating")
+	for i in range(30):
+		g.S.play_time = float(g.S.play_time) + 2.0
+		g.gsim.strategy(2.0, false)
+	var lots: Array = g.market.freight().filter(func(f): return int(f.get("col", -1)) == nar)
+	ok(not lots.is_empty() and g.market.total("plating") < pl0, "the survey orders lots out of the makers' stock (%d lots)" % lots.size())
+	ok(g.market.inbound(nar, "plating") == 0.0 and co.finbound(nar, "plating") > 0.0, "they count for the colony, not the Narrows station")
+	ok(co.fstage(nar) == 1, "goods on the way are not goods delivered")
+	# a partial delivery is not a stage
+	co.receive({"col": nar, "k": "plating"}, 40.0)
+	ok(co.fstage(nar) == 1 and co.fneed(nar, "plating") == 0.0 and co.fneed(nar, "parts") > 0.0, "one good delivered in full is not enough: %s" % co.ftext(nar))
+	# run the economy: the lots land and the colony grows
+	var t0 := float(g.S.play_time)
+	var outpost_t := -1.0
+	var settle_t := -1.0
+	while float(g.S.play_time) - t0 < 7200.0 and settle_t < 0.0:
+		_sup_run(60.0, 10.0)
+		if outpost_t < 0.0 and co.fstage(nar) >= 2:
+			outpost_t = float(g.S.play_time) - t0
+			ok(g.galaxy.owner(nar) == "concord" and g.galaxy.sovereign(nar) == "concord" and not g.galaxy.occupied(nar), "delivered goods build an outpost: the Narrows is Concord space, law and all")
+			ok(absf(co.fmult(nar) - 0.5) < 0.01, "an outpost supports half a system's garrison and income")
+		if co.fstage(nar) >= 3:
+			settle_t = float(g.S.play_time) - t0
+	ok(outpost_t > 0.0 and settle_t > outpost_t, "then a settlement (outpost after %d min, settlement after %d min)" % [int(outpost_t / 60.0), int(settle_t / 60.0)])
+	print("  galaxy: a Concord colony at the Narrows: outpost after %d min, settlement after %d min" % [int(outpost_t / 60.0), int(settle_t / 60.0)])
+	ok(co.fmult(nar) == 1.0 and co.ftext(nar).begins_with("Concord settlement"), "a settlement gives the full amount: %s" % co.ftext(nar))
+	var logged := 0
+	for l in s.fcol_log:
+		if int(l.si) == nar:
+			logged += 1
+	ok(logged >= 3, "every stage is logged (%d)" % logged)
+	# cut every route in: nothing arrives, the survey stalls and is dropped
+	t.fresh()
+	s = g.galaxy.state()
+	for r in g.routes.touching(nar):
+		g.routes.blockade(str(r.id), 1.0e6, "test")
+	g.market._hops = []
+	co.survey("concord", nar, true)
+	_sup_run(1200.0, 10.0)
+	ok(co.fstage(nar) == 1 and float(co.fcol(nar).got.get("plating", 0.0)) == 0.0, "with every route into the Narrows shut, only what the Narrows makes itself reaches the survey, and no plating (%s)" % co.ftext(nar))
+	_sup_run(co.FABANDON_T, 10.0)
+	var dropped := false
+	for l in s.fcol_log:
+		dropped = dropped or (int(l.si) == nar and "abandoned" in str(l.text))
+	ok(dropped and g.galaxy.owner(nar) == "", "so it stalls and is abandoned")
+	# raided lots lose their share on the way
+	t.fresh()
+	co.survey("concord", nar, true)
+	var lot: Dictionary = g.market.ship(g.db.system_by_key("highbank"), nar, "plating", 20.0, 1.0)
+	lot.col = nar
+	lot.via = [str(g.routes.between(g.db.system_by_key("highbank"), nar).id)]
+	g.market.raid(str(lot.via[0]), 600.0)
+	g.market.deliver(int(lot.id))
+	ok(absf(float(co.fcol(nar).got.get("plating", 0.0)) - 20.0 * (1.0 - g.market.PIRACY_LOSS)) < 0.01, "pirates on the route take their share of a colony lot (%.0f of 20 landed)" % float(co.fcol(nar).got.get("plating", 0.0)))
 
 ## Task 9.4: conflict events come out of the sim with warnings. A Concord
 ## blockade of the Narrows is announced, then shuts the highway to Vharr
