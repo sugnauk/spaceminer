@@ -21,15 +21,18 @@ extends RefCounted
 var g
 var store_key := "base"
 
-## Base options: [system index, name, blurb]. The base sits at the first
-## planet of the system.
+## Base options: [system index, name, blurb]. The base sits at the system's
+## capital planet (universe.station_planet). All three are in the starting
+## region, Concord space at the centre of the atlas; the chooser shows each
+## one's live security level beside the blurb, so the blurbs say what the
+## place is like rather than how lawful it is.
 const OPTIONS := [
-	{"si": 0, "name": "Kepler Yard", "tag": "Frontier · balanced",
-		"desc": "Rich, safe-enough belts and fair prices. The classic start: some law, some trouble."},
-	{"si": 2, "name": "Glacier Drift Exchange", "tag": "Core · safe",
-		"desc": "Concord space: police everywhere, ambushes rare, fines cost more."},
-	{"si": 1, "name": "Ember Freeport", "tag": "Outer Rim · lawless",
-		"desc": "No law, a black market on the doorstep, and frequent raids."},
+	{"si": 0, "name": "Kepler Yard", "tag": "Concord heartland · balanced",
+		"desc": "Where most careers start: the Ring Docks sign on new pilots, the belts are rich, prices fair, and Concord Prime and the Central Free Port are one jump away."},
+	{"si": 2, "name": "Glacier Drift Exchange", "tag": "Concord core · safest",
+		"desc": "Ice worlds that fuel the Concord: police everywhere, ambushes rare, fines cost more, and the cheapest drive fuel in charted space."},
+	{"si": 1, "name": "Ember Cut Yard", "tag": "Concord border · rough",
+		"desc": "Clan-settled mining country: hot metal belts, thin patrols and bandits on the lanes. The Rustbanner Clans' Anvil is one jump through the back door."},
 ]
 const HAUL_CAP := 150
 const HAUL_TIME := 75.0          # seconds from the jump point to your base

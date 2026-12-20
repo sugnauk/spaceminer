@@ -291,7 +291,7 @@ func test_base_at_capital():
 		if int(g.base.OPTIONS[i].si) == 1:
 			ember = i
 	g.base.choose(ember)
-	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Freeport start puts your base at Forgeheart, beside the station")
+	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Cut Yard start puts your base at Forgeheart, beside the station")
 
 # ------------------------------------------------------------- v0.55 outposts
 

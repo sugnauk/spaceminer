@@ -1176,17 +1176,18 @@ func test_factions():
 	ok(fx.standing("vharr") < -50.0 and fx.tier("vharr") == "Hostile", "the Vharr start hostile")
 	ok(fx.tier("rust") == "Neutral" and fx.tier("concord") == "Friendly", "the Clans start neutral, the Concord friendly")
 	ok(cl.owned_count(0) == 3 and fx.sectors_of("rust") == 0, "the home planet has no faction sectors")
-	# a planet in the Vharr system
-	var vp := int(g.db.systems[3].first)
+	# a planet in Eidolon Rift, where Vharr broods hold sectors beside the
+	# Concord relic hunters
+	var vp := int(g.db.systems[4].first)
 	g.S.unlocked = vp + 1
 	g.rocks.ensure(vp)
 	var held := 0
 	for s in cl.sectors(vp):
 		if str(s.owner) == "vharr":
 			held += 1
-	ok(held == 5, "the Vharr hold 5 sectors around %s (%d)" % [g.db.planets[vp].name, held])
+	ok(held == 2, "the Vharr hold 2 sectors around %s (%d)" % [g.db.planets[vp].name, held])
 	ok(cl.owned(vp, 0) and cl.owned(vp, 1) and cl.owned(vp, cl.SECTORS - 1), "the player's home sectors stay free")
-	ok(cl.owner(vp, 6) == "vharr" and not cl.can_mine(vp, cl.centre(vp, 6)), "your vehicles stay out of a faction sector")
+	ok(cl.owner(vp, 8) == "vharr" and not cl.can_mine(vp, cl.centre(vp, 8)), "your vehicles stay out of a faction sector")
 	# their miners strip only their own sectors
 	var w: Dictionary = g.S.worlds[vp]
 	var before := {}
@@ -1194,18 +1195,26 @@ func test_factions():
 		before[k] = cl.ore_in(vp, k)
 	for i in range(600):
 		fx.step_world(vp, 0.25)
-	ok(w.npcs.size() == held * fx.NPC_PER_SECTOR, "two faction miners per held sector (%d)" % w.npcs.size())
+	# the Concord relic hunters hold the rest of the faction sectors there
+	var held_all := 0
+	for s in cl.sectors(vp):
+		if fx.is_ai(str(s.owner)):
+			held_all += 1
+	ok(held_all == 6 and w.npcs.size() == held_all * fx.NPC_PER_SECTOR, "two faction miners per held sector (%d)" % w.npcs.size())
 	var taken := 0
 	var outside := 0
+	var by_vharr := 0
 	for k in range(cl.SECTORS):
 		var d: int = int(before[k]) - cl.ore_in(vp, k)
-		if cl.owner(vp, k) == "vharr":
+		if fx.is_ai(cl.owner(vp, k)):
 			taken += d
+			if cl.owner(vp, k) == "vharr":
+				by_vharr += d
 		else:
 			outside += absi(d)
 	ok(taken > 0 and outside == 0, "faction miners strip their own sectors only (%d taken, %d elsewhere)" % [taken, outside])
 	ok(int(g.S.stats.get("faction_mined", 0)) == taken, "ore they take is counted")
-	ok(int(fx.econ("vharr").mined) == taken and float(fx.econ("vharr").credits) > 0.0, "their mining funds their treasury")
+	ok(int(fx.econ("vharr").mined) == by_vharr and by_vharr > 0 and float(fx.econ("vharr").credits) > 0.0, "their mining funds their treasury")
 	# poaching
 	var r0: float = fx.standing("rust")
 	var rp := int(g.db.systems[1].first)
@@ -1238,7 +1247,7 @@ func test_factions():
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(absf(fx.standing("rust") - v0) < 0.01 and cl.owner(vp, 6) == "vharr", "standing and faction sectors survive a save")
+	ok(absf(fx.standing("rust") - v0) < 0.01 and cl.owner(vp, 8) == "vharr", "standing and faction sectors survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
@@ -1354,8 +1363,8 @@ func test_combat():
 		if str(s.cls) == "gunship":
 			built += 1
 	ok(built == 1 and cb.building(0).is_empty(), "the gunship launches when finished")
-	# counters
-	var vp := int(g.db.systems[3].first)
+	# counters (Eidolon Rift: the Vharr broods live there)
+	var vp := int(g.db.systems[4].first)
 	g.S.unlocked = vp + 1
 	g.rocks.ensure(vp)
 	ok(battle(vp, ["gunship", "gunship", "gunship"], ["fighter", "fighter", "fighter", "fighter", "fighter", "fighter", "fighter", "fighter"]) == "you", "gunships beat a larger fighter swarm")

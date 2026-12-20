@@ -60,7 +60,7 @@ const SITES := {
 	"checkpoint": {"name": "Customs checkpoint", "model": "vx_struct_beacon", "deco": "vx_dec_pdturret_base", "w": [3, 1, 0], "fac": "police", "hostile": false,
 		"desc": "Faction scanner buoy. Ships passing close are scanned for contraband."},
 }
-const SEC_NAMES := {"core": "Core", "frontier": "Frontier", "outer": "Outer Rim"}
+const SEC_NAMES := {"core": "Secured", "frontier": "Patrolled", "outer": "Lawless"}
 const SEC_COLORS := {"core": Color("#7fd3ff"), "frontier": Color("#ffd27a"), "outer": Color("#ff7a5a")}
 ## The home cluster's security (Kepler Reach, Ember Verge, Glacier Drift,
 ## Aurora Expanse, Eidolon Rift): you start on the Frontier, the Concord holds

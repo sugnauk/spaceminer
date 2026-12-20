@@ -24,7 +24,7 @@ const DEFS := [
 		"floor": -100.0, "ceil": 100.0, "sells": true},
 	{"key": "concord", "name": "Aurelian Concord", "short": "Concord", "role": "Friendly", "start": 20.0,
 		"col": Color("#e8dcc0"), "dark": Color("#6b5424"), "glow": Color("#3ee8d8"),
-		"desc": "Ancient aliens who guard the relics. They trade exotic tech for refined goods and send escorts to their allies.",
+		"desc": "The settled power at the heart of charted space, and the law in your starting systems. Their relic order trades exotic tech for refined goods; they send escorts to their allies.",
 		"floor": -100.0, "ceil": 100.0, "sells": true},
 ]
 ## Named ranks (v0.26, reputation.gd): Hostile at -50 and below (they attack
@@ -32,12 +32,16 @@ const DEFS := [
 const TIERS := [[-50.0, "Hostile"], [-15.0, "Unfriendly"], [15.0, "Neutral"], [50.0, "Friendly"], [80.0, "Trusted"], [101.0, "Honoured"]]
 
 ## Sectors each faction holds per planet, by star system index. The first
-## planet of the home system is left to the player.
+## planet of the home system is left to the player. All five are now in the
+## atlas: Kepler Reach (Clan traders), Ember Verge (Clan settlers), Glacier
+## Drift (Concord ice and Clan haulers), Aurora Expanse (Concord resorts,
+## deep in Concord space, so no Vharr) and Eidolon Rift (Concord relic hunters
+## and Vharr broods, out past the Vharr border).
 const HOLDINGS := [
 	[["rust", 1]],
 	[["rust", 4]],
 	[["concord", 2], ["rust", 2]],
-	[["vharr", 5]],
+	[["concord", 3]],
 	[["concord", 4], ["vharr", 2]],
 ]
 ## Order in which faction holdings fill a ring: from the far side, outwards.
@@ -107,7 +111,8 @@ func holdings(pi: int) -> Array:
 	var first := int(g.db.systems[si].first)
 	if pi == first and si == 0:
 		return []
-	if g.db.is_home(si):
+	# the five hand-built systems (the starting region and Eidolon Rift)
+	if si < HOLDINGS.size():
 		return HOLDINGS[si]
 	# generated systems: whoever holds the system holds most of its rings;
 	# the Clans keep trading posts in every free port

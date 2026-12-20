@@ -157,7 +157,7 @@ func test_truce():
 	ok(next > value, "each truce in a row costs more")
 	dp.step(dp.TRUCE_TIME + 1.0)
 	ok(dp.raids_allowed("vharr", 0), "the truce expires")
-	ok(g.combat.threat(chart(3)).has("vharr") == true, "Vharr raids come back after it")
+	ok(g.combat.threat(chart(4)).has("vharr") == true, "Vharr raids come back after it")
 
 # ------------------------------------------------------------------- land
 

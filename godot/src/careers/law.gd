@@ -404,7 +404,7 @@ func pay_lock(si := -1) -> String:
 	if in_prison():
 		return "You are in prison"
 	if not desk_here():
-		return "No Security office in the Outer Rim"
+		return "No Security office in lawless space"
 	var c := record_total() if si < 0 else record_cost(si)
 	if c <= 0.0:
 		return "Nothing to pay"

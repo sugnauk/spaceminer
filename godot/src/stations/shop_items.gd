@@ -633,7 +633,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.model = ""        # v0.91.2: the booking kiosk prop is the terminal (exchange.gd)
 			d.scale = -12.0
 			if lw != null and not lw.desk_here():
-				d.desc = "An empty desk: Outer Rim freeports keep no records. Fines can only be paid in lawful space."
+				d.desc = "An empty desk: lawless ports keep no records. Fines can only be paid in lawful space."
 			elif lw != null and lw.record_total() > 0.0:
 				d.desc = "Pay %s CR to clear your fines and warrants. Also: your faction standing." % g.fmt(lw.record_total())
 			else:
