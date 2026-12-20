@@ -152,6 +152,14 @@ func park_pos(wi: int) -> Vector2:
 
 # ---------------------------------------------------------------- outlaws
 
+## An alias no outlaw on the wanted list already goes by.
+func _alias() -> String:
+	var used: Array = st().list.map(func(o): return str(o.get("alias", "")))
+	var pool: Array = ALIAS.filter(func(x): return not used.has(x))
+	if pool.is_empty():
+		pool = ALIAS
+	return str(pool[rng.randi() % pool.size()])
+
 func make() -> Dictionary:
 	var tier := clampi(Tiers.roll(g.pay.flying_rank(), rng.randf()) + 1, 1, Tiers.COUNT - 1)
 	# spread the list: at most two outlaws of a tier
@@ -178,7 +186,7 @@ func make() -> Dictionary:
 		wings.append(str(pool.pop_at(rng.randi() % pool.size())))
 	var base: float = g.merc.tier_pay(tier, BOUNTY_MIN)
 	return {"id": id, "name": "%s %s" % [FIRST[rng.randi() % FIRST.size()], LAST[rng.randi() % LAST.size()]],
-		"alias": str(ALIAS[rng.randi() % ALIAS.size()]), "tier": tier, "cls": str(ACE_CLASS[tier]),
+		"alias": _alias(), "tier": tier, "cls": str(ACE_CLASS[tier]),
 		"base": base, "bounty": base, "wi": wi, "p": park_pos(wi), "hide": hide, "hide_known": false,
 		"wings": wings, "wing_max": wings.size(), "recruit_t": RECRUIT, "state": "roam",
 		"move_t": rng.randf_range(MOVE_EVERY.x, MOVE_EVERY.y), "hp": 1.0, "hunted": false,

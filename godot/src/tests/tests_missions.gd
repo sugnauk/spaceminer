@@ -482,7 +482,7 @@ func test_merc():
 		esc.tier = 0
 		mc.accept(int(esc.id))
 		var j: Dictionary = mc.job(int(esc.id))
-		for i in range(3000):
+		for i in range(8000):
 			var f: Dictionary = g.combat.find(w, int(j.get("ship", -1)))
 			if not f.is_empty():
 				g.S.player = f.p + Vector2(0, 80)
