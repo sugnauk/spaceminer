@@ -114,6 +114,10 @@ func run():
 		preload("res://src/tests/mission_bot.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
+	if "--audit" in OS.get_cmdline_user_args():
+		preload("res://src/tests/audit_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--travel" in OS.get_cmdline_user_args():
 		preload("res://src/tests/travel_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)

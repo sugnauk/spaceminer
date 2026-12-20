@@ -35,6 +35,8 @@ signal gate_jump(info: Dictionary)
 signal border_crossed(info: Dictionary)
 ## A system's landmark was visited for the first time: {si, name} (galaxy/landmarks.gd).
 signal landmark_seen(info: Dictionary)
+## A mining licence was bought for a faction-held plot: {wi, k, fac, fee} (careers/plots.gd).
+signal licence(info: Dictionary)
 
 var log_enabled := false
 var history: Array = []          # recent events (tests and debugging)

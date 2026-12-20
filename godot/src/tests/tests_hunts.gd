@@ -22,6 +22,9 @@ func _space():
 	g.S.velocity = Vector2.ZERO
 	g.S.worlds[0].warships = []
 
+func _stubs() -> int:
+	return g.S.worlds.filter(func(w): return w.get("stub", false)).size()
+
 func _first() -> Dictionary:
 	return g.outlaws.roster()[0]
 
@@ -254,8 +257,12 @@ func test_event_pace():
 	ok(slow > 0.0 and slow < fast * 0.2, "events: an event battle runs at a tenth of the pace (%.2f vs %.2f)" % [slow, fast])
 
 func test_board_entries():
+	var stubs := _stubs()
 	_event()
 	var keys: Array = g.contracts_app.entries().map(func(e): return str(e.key))
+	# placing outlaws, events, bounties and rescues by a far planet's ring
+	# must not generate that planet's whole belt (it bloated saves by MBs)
+	ok(_stubs() == stubs, "board: posting work elsewhere generates no far belts (%d of %d planets still ungenerated)" % [_stubs(), stubs])
 	ok(keys.any(func(k): return k.begins_with("outlaw:")), "board: outlaws on the Contracts app")
 	ok(keys.any(func(k): return k.begins_with("event:")), "board: galaxy events on the Contracts app")
 	var o := _first()

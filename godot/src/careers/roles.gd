@@ -175,8 +175,6 @@ func offers(wi: int) -> Array:
 			var pool: Array = fits if not fits.is_empty() else targets
 			var tw: int = pool[rng.randi() % pool.size()]
 			tier = g.universe.fit_tier(tier, g.db.system_of(tw))
-			if g.S.worlds[tw].get("stub", false):
-				g.rocks.ensure(tw)
 			var rg: Dictionary = g.rocks.ring(tw)
 			var far: Vector2 = RESCUE_FAR[tier]
 			var p: Vector2 = (rg.c + Vector2.from_angle(rng.randf() * TAU) * (float(rg.out) + rng.randf_range(far.x, far.y))).round()

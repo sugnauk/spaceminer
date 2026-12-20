@@ -133,8 +133,6 @@ func open(si: int) -> Dictionary:
 	var wi := battle_planet(si)
 	if wi < 0:
 		return {}
-	if g.S.worlds[wi].get("stub", false):
-		g.rocks.ensure(wi)
 	var att := str(c.att)
 	var def := str(c.def)
 	var foe := foe_side(att, def)
