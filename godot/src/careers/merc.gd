@@ -104,6 +104,10 @@ func offers(wi: int) -> Array:
 				# escorts run in this system: its danger sets the tier (v0.60)
 				tier = g.universe.fit_tier(tier, g.db.system_of(wi))
 				var sites: Array = g.universe.sites(wi)
+				# two escorts to the same site read as one offer posted twice
+				var free: Array = sites.filter(func(x): return not list.any(func(j): return str(j.kind) == "escort" and str(j.to_name) == str(x.name)))
+				if not free.is_empty():
+					sites = free
 				var s: Dictionary = sites[rng.randi() % sites.size()]
 				list.append({"id": id, "kind": "escort", "wi": wi, "to": s.p, "to_name": str(s.name), "tier": tier, "pay": tier_pay(tier, ESCORT_MIN * (1.0 + 0.04 * minf(10.0, g.db.rank(wi))))})
 			else:
