@@ -137,6 +137,10 @@ func offers(wi: int) -> Array:
 		if g.get("landmarks") != null:
 			g.landmarks.sig_merc(wi, list)
 		o[str(wi)] = list
+	# the Lantern Syndicate's prize on real freight (piracy.gd), Gallows Rock
+	# only: kept fresh apart from the rest of the board
+	if g.get("piracy") != null:
+		g.piracy.top_up(wi, o[str(wi)])
 	return o[str(wi)]
 
 ## v0.38 raid contracts on the station's own traffic: the Concord's bounty
@@ -227,6 +231,8 @@ func accept(id: int) -> bool:
 		st().jobs.append(j)
 		if str(j.kind) == "escort":
 			start_escort(j)
+		if str(j.kind) == "prize":
+			g.piracy.start(j)
 		if str(j.kind) in ["runner", "heist"]:
 			var a := raid_target(j)
 			if a.is_empty():
@@ -246,6 +252,8 @@ func accept(id: int) -> bool:
 	return false
 
 func describe(j: Dictionary) -> String:
+	if str(j.kind) == "prize" and g.get("piracy") != null:
+		return g.piracy.describe(j)
 	if str(j.kind) == "runner":
 		return "raid %s out of %s (%s CR bounty, the contraband is yours)" % [("the bandit runner " + str(j.call)) if j.has("call") else "a bandit runner", str(j.station), g.fmt(float(j.pay))]
 	if str(j.kind) == "heist":
@@ -260,6 +268,8 @@ func describe(j: Dictionary) -> String:
 ## Detail text for the Contracts app.
 func blurb(j: Dictionary) -> String:
 	match str(j.kind):
+		"prize":
+			return g.piracy.blurb(j)
 		"runner":
 			return "A bandit runner is moving contraband out of %s. Find it (it's marked once you take the job), disable or destroy it: the Concord pays the bounty. Then board it on foot (fight the crew, have your loader robots carry the contraband out of its hold, and take the captain alive for a second bounty), or just crack its hold for your loader drones. Legal." % str(j.station)
 		"heist":
@@ -275,6 +285,10 @@ func finish(j: Dictionary, ok: bool, why := ""):
 		var a: Dictionary = g.traffic.agent(int(j.target))
 		if not a.is_empty():
 			a.erase("mark")
+	if g.get("traffic") != null and str(j.kind) == "prize":
+		for a in g.traffic.agents:
+			if int(a.get("mark", -1)) == int(j.id):
+				a.erase("mark")
 	if j.has("route"):
 		# your own trade convoy: the sale itself is the pay (trade.gd)
 		var o: Dictionary = g.trade.convoy_done(int(j.route), ok)
@@ -286,7 +300,7 @@ func finish(j: Dictionary, ok: bool, why := ""):
 		return
 	if ok:
 		g.earn(float(j.pay))
-		var stat: String = {"escort": "escorts", "runner": "runners", "heist": "heists"}.get(str(j.kind), "bounties")
+		var stat: String = {"escort": "escorts", "runner": "runners", "heist": "heists", "prize": "prizes"}.get(str(j.kind), "bounties")
 		st()[stat] = int(st().get(stat, 0)) + 1
 		g.notify("Contract complete: +%s CR" % g.fmt(float(j.pay)), Color("#8fe07a"))
 	else:
@@ -499,9 +513,15 @@ func interdict() -> bool:
 ## a mining team is piracy; a bandit runner is fair game.
 func raid(a: Dictionary, wi: int, job := -1) -> bool:
 	var bandit := str(a.role) == "bandit"
+	# a real freight lot (8.3) is lost when the hauler leaves the traffic
+	var lot: Dictionary = {}
+	if int(a.get("fid", -1)) >= 0 and g.get("market") != null:
+		lot = (g.market.lot(int(a.fid)) as Dictionary).duplicate()
 	var o: Dictionary = g.traffic.ambush(a, wi, job)
 	if o.is_empty():
 		return false
+	if not lot.is_empty() and g.get("piracy") != null:
+		g.piracy.taken(lot, wi, o)
 	if not bandit:
 		o.pirated = true
 		g.law.report("piracy", wi, g.S.player, {"victim": "concord"})
@@ -712,6 +732,9 @@ func step(dt: float):
 			step_escort(j, dt)
 		elif str(j.kind) in ["runner", "heist"]:
 			step_raid(j)
+		elif str(j.kind) == "prize":
+			if g.get("piracy") != null:
+				g.piracy.step(j)
 		else:
 			step_bounty(j)
 	tick += dt
@@ -753,6 +776,10 @@ func hud_text() -> String:
 			var t := raid_hud(j)
 			if t != "":
 				return t
+		if str(j.kind) == "prize" and g.get("piracy") != null:
+			var pt: String = g.piracy.hud(j)
+			if pt != "":
+				return pt
 	for j in st().jobs:
 		if str(j.kind) != "bounty" or int(j.wi) != int(g.S.current):
 			continue
@@ -771,6 +798,8 @@ func career_lines() -> Array:
 	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds %s CR  //  holds cracked %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
 	if g.get("haul") != null:
 		out.append(g.haul.career_line())
+	if g.get("piracy") != null and g.piracy.career_line() != "":
+		out.append(g.piracy.career_line())
 	if g.get("boarding") != null:
 		out.append(g.boarding.career_line())
 	for j in s.jobs:

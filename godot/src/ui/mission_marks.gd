@@ -150,7 +150,7 @@ func _merc(out: Array):
 		if wi < 0:
 			continue
 		var kind := str(j.get("kind", ""))
-		var col := _cat_col("backroom" if kind == "heist" else "combat")
+		var col := _cat_col("backroom" if kind in ["heist", "prize"] else "combat")
 		var key := "merc:%d" % int(j.id)
 		var title: String = g.contracts_app.title_case(mc.describe(j))
 		var p = null
@@ -164,6 +164,17 @@ func _merc(out: Array):
 				var f: Dictionary = g.combat.find(g.S.worlds[wi], int(j.get("ship", -1))) if wi == int(g.S.current) else {}
 				p = f.p if not f.is_empty() else j.get("to", null)
 				label = "ESCORT: " + str(j.get("to_name", "")).to_upper()
+			"prize":
+				label = "PRIZE: %s FREIGHT" % str(g.factions.def(str(j.get("fac", ""))).get("short", "")).to_upper()
+				var pr: Array = g.piracy.prey(j) if g.get("piracy") != null else []
+				if not pr.is_empty():
+					p = pr[0]
+				elif int(j.get("got", 0)) >= int(j.get("need", 1)):
+					wi = int(g.universe.outlaw_wi())
+					p = g.universe.outlaw_pos(wi)
+					label = "COLLECT YOUR PRIZE"
+				else:
+					p = Vector2.ZERO
 			"runner", "heist":
 				label = ("RAID " if kind == "runner" else "HEIST ") + str(j.get("call", "")).to_upper()
 				var o: Dictionary = mc.raid_ship(j) if wi == int(g.S.current) else {}

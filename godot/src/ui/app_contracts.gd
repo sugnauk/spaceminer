@@ -285,10 +285,12 @@ func _merc(out: Array):
 		return
 	for j in mc.st().jobs:
 		var jj: Dictionary = j
-		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) == "heist" else "combat", title_case(mc.describe(jj)), g.fmt(float(jj.pay)) + " CR", "Mercenary contract", true)
+		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) in ["heist", "prize"] else "combat", title_case(mc.describe(jj)), g.fmt(float(jj.pay)) + " CR", "Lantern Syndicate prize" if str(jj.kind) == "prize" else "Mercenary contract", true)
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(jj.kind)
 		_sig(e, jj)
+		if str(jj.kind) == "prize" and g.get("influence") != null:
+			e.sway = g.influence.sway_text({}, str(jj.fac))
 		if jj.has("tier"):
 			e.tier = mc.tier_of(jj)
 		if jj.has("p"):
@@ -298,11 +300,13 @@ func _merc(out: Array):
 		out.append(e)
 	for o in mc.offers(int(g.S.current)):
 		var oo: Dictionary = o
-		var heist := str(oo.kind) == "heist"
-		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), g.fmt(float(oo.pay)) + " CR", "Fence's job" if heist else "Mercenary board", false)
+		var heist := str(oo.kind) in ["heist", "prize"]
+		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), g.fmt(float(oo.pay)) + " CR", ("Lantern Syndicate prize" if str(oo.kind) == "prize" else "Fence's job") if heist else "Mercenary board", false)
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(oo.kind)
 		_sig(e, oo)
+		if str(oo.kind) == "prize" and g.get("influence") != null:
+			e.sway = g.influence.sway_text({}, str(oo.fac))
 		e.tier = mc.tier_of(oo)
 		if mc.lock_text(oo) != "":
 			e.lock = mc.lock_text(oo)
