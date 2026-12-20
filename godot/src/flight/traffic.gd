@@ -37,6 +37,7 @@ var slow_t := 0.0
 var rng := RandomNumberGenerator.new()
 var next_id := 1
 var _building := false          # spawning a fleet: claim no freight
+var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
 
 const JUMP_R := 8000.0          # how far out ships enter and leave quantum
 const CORRIDOR := 70.0          # half the gap between the in and out corridors
@@ -48,6 +49,8 @@ const SLOW_DT := 0.25           # how often ships in other systems tick
 const HOLD_R := 120.0
 const FLASH_T := 0.7
 const ROLES := ["hauler", "courier", "miner", "police", "bandit"]
+## Task 10.4: roles only events call up (purpose.gd), never in a home fleet's mix.
+const EVENT_ROLES := ["patrol", "refugee", "salvager"]
 
 ## Ship pools per role. Faction pools join in where that faction's culture runs
 ## the system; models a build lacks are skipped.
@@ -61,20 +64,29 @@ const POOL := {
 	"police": ["vx_ship_hound", "vx_ship_talon", "vx_ship_gemini", "vx_ship_halberd", "vx_ship_lancer"],
 	"bandit": ["vx_ship_ghostrunner", "vx_ship_scrapjaw", "vx_ship_wraith"],
 	"bandit_wing": ["vx_ship_kestrel", "vx_ship_vesper", "vx_ship_nightjar"],
+	"patrol": ["vx_ship_halberd", "vx_ship_lancer"],
+	"refugee": ["vx_ship_pilgrim", "vx_ship_nomad", "vx_ship_mule", "vx_ship_lifeline", "vx_ship_packhorse"],
+	"salvager": ["vx_ship_cutter", "vx_ship_forge", "vx_ship_mule"],
+	"salvager_wing": ["vx_ship_cutter", "vx_ship_prospector"],
 }
 const FACTION_POOL := {
-	"concord": {"hauler": ["vx_concord_hauler"], "police": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"]},
-	"rust": {"hauler": ["vx_rust_hauler"], "bandit": ["vx_rust_hauler", "vx_rust_raider"], "bandit_wing": ["vx_rust_fighter", "vx_rust_interceptor"]},
-	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_fighter", "vx_vharr_interceptor"]},
+	"concord": {"hauler": ["vx_concord_hauler"], "police": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"],
+		"patrol": ["vx_concord_interceptor", "vx_concord_fighter", "vx_concord_raider"]},
+	"rust": {"hauler": ["vx_rust_hauler"], "bandit": ["vx_rust_hauler", "vx_rust_raider"], "bandit_wing": ["vx_rust_fighter", "vx_rust_interceptor"],
+		"patrol": ["vx_rust_fighter", "vx_rust_raider", "vx_rust_interceptor"]},
+	"vharr": {"hauler": ["vx_vharr_hauler"], "bandit": ["vx_vharr_hauler", "vx_vharr_raider"], "bandit_wing": ["vx_vharr_fighter", "vx_vharr_interceptor"],
+		"patrol": ["vx_vharr_fighter", "vx_vharr_raider", "vx_vharr_interceptor"]},
 }
 ## Hull classes for the scale of faction models (rework hulls use HULLS).
 const FACTION_CLS := {"hauler": "M", "raider": "M", "fighter": "S", "interceptor": "S"}
 const SCALE := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
-const TAGS := {"hauler": "Cargo haul", "courier": "Passenger run", "miner": "Mining team", "police": "Security patrol", "bandit": "Unregistered"}
+const TAGS := {"hauler": "Cargo haul", "courier": "Passenger run", "miner": "Mining team", "police": "Security patrol", "bandit": "Unregistered",
+	"patrol": "War patrol", "refugee": "Refugee ship", "salvager": "Salvage crew"}
 const MAKERS := ["ATL", "OHI", "HLX", "CRV", "WTA", "UMB", "FRP", "KSA"]
 
 func _init(game):
 	g = game
+	purpose = preload("res://src/flight/purpose.gd").new(game, self)
 
 # ------------------------------------------------------------------ API
 
@@ -194,6 +206,7 @@ func build():
 	lane_out.clear()
 	flashes.clear()
 	next_id = 1
+	purpose.reset()
 	built_for = g.S
 	built_wi = int(g.S.current)
 	rng.seed = 7741 + int(g.db.systems.size()) * 131
@@ -327,7 +340,7 @@ func make(role: String, st: Dictionary) -> Dictionary:
 	agents.append(a)
 	by_id[int(a.id)] = a
 	# mining teams, police patrols and bandit runs fly in pairs
-	var wing_pool: String = {"miner": "miner_wing", "police": "police", "bandit": "bandit_wing"}.get(role, "")
+	var wing_pool: String = {"miner": "miner_wing", "police": "police", "bandit": "bandit_wing", "patrol": "patrol", "salvager": "salvager_wing"}.get(role, "")
 	if wing_pool != "":
 		var wm := pick_model(wing_pool, str(st.cul), false)
 		var w := {"id": next_id, "role": role, "home": int(st.wi), "model": wm, "sc": scale_of(wm), "fac": a.fac,
@@ -379,6 +392,9 @@ func plan(a: Dictionary):
 	a.cargo = {}
 	a.items = {}
 	a.value = 0
+	if str(a.role) in EVENT_ROLES:
+		a.plan = purpose.plan(a)
+		return
 	match str(a.role):
 		"miner":
 			var spot := belt_spot(home)
@@ -576,6 +592,23 @@ func load_cargo(a: Dictionary, what: String, from_wi := -1, lot := {}):
 		a.cargo[str(g.merchant.GOODS[gk].name)] = u
 		a.items["goods:" + gk] = u
 		a.value = int(u * float(g.merchant.GOODS[gk].price))
+		return
+	if what == "refugees":
+		a.cargo["Refugees"] = rng.randi_range(30, 180)
+		a.value = 0
+		return
+	if what == "salvage":
+		# task 10.4: plating and frames stripped off battle wrecks
+		for ri in [1, 3, 16]:
+			if rng.randf() < 0.7 and ri < res.size():
+				var u := rng.randi_range(8, 30)
+				a.cargo[str(res[ri].name)] = u
+				a.items["ore:%d" % ri] = u
+		a.cargo["Machine parts"] = rng.randi_range(2, 8)
+		a.items["goods:parts"] = int(a.cargo["Machine parts"])
+		a.value = 0
+		for k in a.cargo:
+			a.value += int(a.cargo[k]) * 55
 		return
 	if what == "passengers":
 		a.cargo["Passengers"] = rng.randi_range(2, 14)
@@ -816,6 +849,7 @@ func step(dt: float):
 		elif slow:
 			tick(a, slow_t, cur)
 	if slow:
+		purpose.step(slow_t)
 		slow_t = 0.0
 		step_police(cur)
 	var now: float = g.time
@@ -829,6 +863,9 @@ func tick(a: Dictionary, dt: float, cur: int):
 		"dock":
 			lg.t = float(lg.get("t", 0.0)) + dt
 			if float(lg.t) >= float(lg.get("dur", 60.0)):
+				if lg.has("settle"):
+					purpose.settle(a, wi)
+					return
 				if lg.has("sell"):
 					_drop_freight(a)
 				if lg.has("swap") and str(a.role) == "hauler":
@@ -857,6 +894,9 @@ func tick(a: Dictionary, dt: float, cur: int):
 				if lg.has("mine"):
 					load_cargo(a, "goods")
 					a.task = "Bringing %s back to %s" % [cargo_text(a), station_label(int(a.home))]
+				if lg.has("salvage"):
+					load_cargo(a, "salvage")
+					a.task = "Bringing salvage back to %s" % station_label(int(a.home))
 				if lg.has("unload"):
 					a.cargo = {}
 					a.items = {}
@@ -894,8 +934,8 @@ func tick(a: Dictionary, dt: float, cur: int):
 ## or a raid contract). The ship becomes a combat ship (combat.gd) flying its
 ## own hull, with its load as hold items: disable it and fly over to crack
 ## its hold, or blow it apart and pick through what's left (haul.gd).
-const RAID_ROLES := ["hauler", "miner", "bandit"]
-const RAID_CLS := {"hauler": "corvette", "miner": "gunship", "bandit": "corvette"}
+const RAID_ROLES := ["hauler", "miner", "bandit", "salvager"]
+const RAID_CLS := {"hauler": "corvette", "miner": "gunship", "bandit": "corvette", "salvager": "gunship"}
 
 func raidable(a: Dictionary) -> bool:
 	if a.is_empty() or a.has("lead") or a.get("raided", false) or not RAID_ROLES.has(str(a.role)):
@@ -1004,6 +1044,8 @@ func draw_voxel(v, wi: int):
 		var col := Color(1.0, 0.6, 0.3)
 		if str(a.role) == "police":
 			col = Color(0.4, 0.6, 1.0) if int(g.time * 2.0 + a.id) % 2 == 0 else Color(1.0, 0.3, 0.3)
+		elif str(a.role) == "patrol":
+			col = Color(1.0, 0.85, 0.4)
 		v.add_light(p - Vector2.from_angle(ang) * 22.0 * float(a.sc), 10.0, 60.0, col, 0.7)
 
 func draw_fx(fx: Node2D):
@@ -1042,6 +1084,12 @@ func draw_fx(fx: Node2D):
 		if not g.drawer.visible(p, 60):
 			continue
 		# mining teams cut rock with short pulsing beams
+		# salvage crews cut wrecks with blue-white torches (task 10.4)
+		if str(lg.k) == "work" and lg.has("salvage"):
+			var tg: Vector2 = p + Vector2.from_angle(float(w[1])) * 40.0 + Vector2(sin(now * 0.9 + a.id), cos(now * 0.6)) * 10.0
+			if fmod(now * 0.8 + a.id * 0.27, 1.0) < 0.6:
+				fx.draw_line(p, tg, Color(0.6, 0.85, 1.0, 0.6), 2.0)
+				fx.draw_circle(tg, 3.0 + sin(now * 40.0) * 1.5, Color(0.9, 0.95, 1.0, 0.8))
 		if str(lg.k) == "work" and lg.has("mine"):
 			var tgt: Vector2 = p + Vector2.from_angle(float(w[1])) * 46.0 + Vector2(sin(now * 0.7 + a.id), cos(now * 0.5)) * 8.0
 			var on := fmod(now * 0.6 + a.id * 0.31, 1.0) < 0.7
@@ -1065,5 +1113,9 @@ func draw_fx(fx: Node2D):
 		if dist < 300.0:
 			var al := clampf((300.0 - dist) / 120.0, 0.0, 1.0)
 			var col := Color(0.55, 0.75, 1.0) if str(a.role) == "police" else (Color(1.0, 0.45, 0.4) if str(a.role) == "bandit" else Color(0.85, 0.9, 1.0))
+			match str(a.role):
+				"patrol": col = Color(1.0, 0.85, 0.45)
+				"refugee": col = Color(0.75, 1.0, 0.8)
+				"salvager": col = Color(0.65, 0.85, 1.0)
 			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), TAGS.get(str(a.role), "")], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
 			fx.draw_string(font, p + Vector2(-130, -22), str(a.task), HORIZONTAL_ALIGNMENT_CENTER, 260, 9, Color(0.8, 0.85, 0.9, al * 0.8))

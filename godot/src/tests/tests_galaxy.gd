@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_people, test_purpose_traffic, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -3306,6 +3306,85 @@ func test_news():
 ## leaders and admirals stand behind the news, an admiral who loses too many
 ## systems is replaced, independent leaders go into exile, fixers lie low,
 ## brokers pay regulars more, and two rivals compete with you for real.
+## Task 10.4: the sim's own events call up traffic with a purpose: war
+## patrols where a faction fights or holds, refugees leaving a battle or a
+## resented occupation for a safe station, salvagers on a battle's wrecks
+## afterwards, and every one goes home when its reason ends.
+func test_purpose_traffic():
+	t.fresh()
+	var tf = g.traffic
+	tf.build()
+	var pu = tf.purpose
+	var s: Dictionary = g.gsim.gs()
+	# a lawful, unprotected system with a station, taken and held by the Clans
+	var si: int = g.db.system_by_key("crossroads")
+	s.owner[str(si)] = "rust"
+	ok(si >= 0, "a held frontier system with a station to test in")
+	if si < 0:
+		return
+	var own: String = g.galaxy.owner(si)
+	var foe: String = "vharr" if own != "vharr" else "concord"
+	ok(pu.wants(si).is_empty(), "a quiet system calls up no extra traffic")
+	s.contested[str(si)] = {"att": foe, "def": own, "s": 50.0, "from": -1, "t": 0.0}
+	var w: Dictionary = pu.wants(si)
+	ok(w.has("patrol") and str(w.patrol.fac) == own, "a battle calls up the holder's war patrols (%s)" % str(w.get("patrol", {})))
+	ok(w.has("refugee") and int(w.refugee.n) == 2, "and sends refugees running")
+	ok(not w.has("salvager"), "no salvagers while the shooting lasts")
+	pu.track_battles()
+	pu.sync()
+	var by_role := func(r: String) -> Array:
+		return tf.agents.filter(func(a): return not a.has("lead") and str(a.get("ev", "")) == "%d:%s" % [si, r] and not a.get("retire", false))
+	var pats: Array = by_role.call("patrol")
+	ok(pats.size() == int(w.patrol.n) and pats.all(func(a): return not (a.wings as Array).is_empty()), "the patrols fly in pairs (%d)" % pats.size())
+	ok(pats.all(func(a): return str(a.model).begins_with("vx_" + own) or str(a.model) in tf.POOL.patrol), "in %s hulls" % own)
+	var refs: Array = by_role.call("refugee")
+	ok(refs.size() == 2, "two refugee ships leave")
+	# a refugee flies one way to a safe station and settles there
+	var r: Dictionary = refs[0]
+	tf.plan(r)
+	var to := -1
+	for lg in r.plan:
+		if str(lg.k) == "jump":
+			to = int(lg.to)
+	var last: Dictionary = r.plan[r.plan.size() - 1]
+	ok(to >= 0 and g.db.system_of(to) != si and pu.safe(g.db.system_of(to)), "refugees head for a safe station (%s)" % tf.station_label(to))
+	ok(bool(last.get("settle", false)) and int(r.cargo.get("Refugees", 0)) > 0, "one way, with people aboard")
+	ok(str(r.task).contains("Fleeing"), "and say why: %s" % str(r.task))
+	ok(pu.summary(si).contains("war patrol"), "the map panel lists the traffic: %s" % pu.summary(si))
+	# the battle ends: salvagers come for the wrecks, refugees stop
+	s.contested.erase(str(si))
+	pu.track_battles()
+	w = pu.wants(si)
+	ok(w.has("salvager") and not w.has("refugee") and not w.has("patrol"), "after the battle, salvagers work the wrecks (%s)" % str(w.keys()))
+	pu.sync()
+	ok(by_role.call("patrol").is_empty() and by_role.call("salvager").size() == int(w.salvager.n), "patrols stand down and salvage crews fly")
+	var sv: Dictionary = by_role.call("salvager")[0]
+	tf.load_cargo(sv, "salvage")
+	ok(not (sv.items as Dictionary).is_empty() and tf.RAID_ROLES.has("salvager"), "salvage crews carry what they strip, and can be raided")
+	# run it on: refugees settle, crews go home, nothing is left over
+	var dsi: int = g.db.system_of(to)
+	for _i in range(3200):
+		tf.step(0.5)
+		g.time += 0.5
+	ok(int(pu.hosted.get(dsi, 0)) > 0, "refugees settled at %s (%d)" % [tf.station_label(to), int(pu.hosted.get(dsi, 0))])
+	ok(tf.agents.filter(func(a): return a.has("ev") and not a.has("lead")).is_empty(), "once the wrecks are stripped every purpose ship has gone home")
+	# a resented occupation: occupier patrols, a trickle of refugees
+	s.sov[str(si)] = foe
+	s.loyalty[str(si)] = 30.0
+	w = pu.wants(si)
+	ok(g.galaxy.occupied(si) and w.has("patrol") and str(w.patrol.why).contains("occupation") and int(w.get("refugee", {}).get("n", 0)) == 1, "an occupation the people resent: patrols and a trickle of refugees")
+	s.loyalty[str(si)] = 90.0
+	ok(not pu.wants(si).has("refugee"), "a content people stay put")
+	s.sov.erase(str(si))
+	s.loyalty.erase(str(si))
+	# protected home regions shrug off border clashes
+	for i in range(g.db.systems.size()):
+		if g.galaxy.protected(i) and tf.station_in(i) >= 0:
+			s.contested[str(i)] = {"att": "vharr", "def": g.galaxy.owner(i), "s": 50.0, "from": -1, "t": 0.0}
+			ok(not pu.wants(i).has("refugee"), "nobody flees a border clash at a protected home")
+			s.contested.erase(str(i))
+			break
+
 func test_people():
 	t.fresh()
 	var pp = g.people
