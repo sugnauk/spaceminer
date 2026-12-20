@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -78,3 +78,42 @@ func test_settings_pages():
 	ui.close()
 	ui.settings_page = "audio"
 
+
+## Developer mode (Settings > Developer): off by default, the page shows the
+## cheats only when on, and the cheats do what they say.
+func test_dev_mode():
+	var dm = g.devmode
+	var was: Dictionary = g.settings.duplicate()
+	g.settings.erase(dm.KEY)
+	g.settings.erase(dm.GOD)
+	ok(not dm.on() and not dm.god(), "developer mode is off by default")
+	g.ui.settings_page = "dev"
+	g.ui.open("settings")
+	var off_rows: int = g.ui.body.get_child_count()
+	g.settings[dm.KEY] = true
+	g.ui.open("settings")
+	ok(g.ui.body.get_child_count() > off_rows + 8, "the Developer page lists the cheats once the mode is on")
+	var cr := float(g.S.credits)
+	dm.add_credits(1000000.0)
+	ok(is_equal_approx(float(g.S.credits), cr + 1000000.0), "credits cheat pays in")
+	var st0 := int(g.S.stock[0])
+	dm.add_materials(100)
+	ok(int(g.S.stock[0]) == st0 + 100, "materials cheat fills the stock")
+	dm.own_all_hulls()
+	ok(g.S.hull_owned.size() == dm.hull_count(), "every hull owned")
+	dm.reveal_map()
+	var all_known := true
+	for si in range(g.db.systems.size()):
+		all_known = all_known and g.galaxy.known(si) >= 2 and g.progress.system_open(si)
+	ok(all_known, "the whole map is charted")
+	var far: int = g.db.systems.size() - 1
+	ok(dm.teleport(far) and g.db.system_of(int(g.S.current)) == far, "free jump lands in the picked system")
+	g.settings[dm.GOD] = true
+	ok(dm.god() and not g.pilot.take_hit(50.0, Vector2.ZERO, "pirate"), "god mode takes no hits")
+	g.S.fuel = 0.0
+	dm.keep_fuelled()
+	ok(float(g.S.fuel) >= g.fuel.cap() - 0.01, "god mode keeps the tank full")
+	g.settings = was
+	g.ui.close()
+	g.ui.settings_page = "audio"
+	t.fresh()

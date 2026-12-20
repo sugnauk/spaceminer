@@ -1177,6 +1177,8 @@ func alert_near(p: Vector2, r: float, room := -1):
 func hurt_player(dmg: float, from: Vector2, air := false):
 	if dead or float(player.roll) > 0.0:
 		return
+	if g.get("devmode") != null and g.devmode.god():
+		return                     # developer mode god mode
 	dmg *= (1.0 if air else cover_mult(player.p, from)) * (1.0 - g.personal.damage_cut())
 	player.since_hit = 0.0
 	var sh: float = minf(float(player.shield), dmg)
