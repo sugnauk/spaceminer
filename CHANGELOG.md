@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.146.2 (2026-12-20)
+
+- Saves no longer swell by megabytes as the galaxy runs: bounties, rescues, outlaws and galaxy events in far systems no longer generate those planets' whole asteroid belts before you get there.
+- Buying a mining licence no longer logs an engine error.
+
 ## v0.146.1 (2026-12-20)
 
 - Developer builds gain galaxy dev tools (an atlas graph, economy and faction inspectors and galaxy time acceleration) behind a launch flag; players see no change.
