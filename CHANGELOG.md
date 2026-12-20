@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.150.0 (2026-12-20)
+
+- New Developer mode in Settings > Developer: credits, materials, every ship, fly any ship, free instant jumps anywhere, reveal the map, top standing, repair and refuel, god mode and skip the guided start. F8 opens it, and F9/F10 run the galaxy dev tools without launch flags.
+
 ## v0.149.2 (2026-12-20)
 
 - Home base: your ship now waits in your hangar below its bay; take the lift in the bay down to it (or launch at the bay console to ride down seated) instead of walking from a parked ship into a second hangar.
