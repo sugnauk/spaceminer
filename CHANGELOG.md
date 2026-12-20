@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.149.0 (2026-12-20)
+
+- Lightspeed trips to another planet are now flown: the tunnel winds, and keeping your ship on its glowing centre line with WASD runs the drive up to 1.45 times faster. Let go and the trip takes its normal time.
+
 ## v0.148.0 (2026-12-20)
 
 - Launching from a hangar is now flown: a chase camera follows your ship down the bay, you line up with the door (WASD, or E to auto-align) and punch out through the atmosphere shield into space.
