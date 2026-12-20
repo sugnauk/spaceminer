@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -3015,7 +3015,7 @@ func test_conflict_jobs():
 	var c: Dictionary = g.S.contracts
 	c.offers = []
 	cj.sync()
-	ok(c.offers.filter(func(o): return o.has("ckey")).is_empty(), "no conflicts, no conflict contracts")
+	ok(c.offers.filter(func(o): return o.has("cid") or o.has("csi")).is_empty(), "no conflicts, no conflict contracts")
 	# a blockade posts a break and a run for the side it cuts off
 	var e: Dictionary = cf.blockade("concord", "vharr", str(nv.id), nar)
 	_cf_run(cf.BLOCK_WARN + 4.0)
@@ -3104,6 +3104,106 @@ func test_conflict_jobs():
 		if str(g.merchant.make_offer(hb, vg).get("twist", "")) == "blockade":
 			tw += 1
 	ok(tw == 0, "a run to a quiet system never gets the blockade twist")
+
+## Loyalty and envoy jobs (plan step 4): an occupied system posts
+## resistance and pacification work that moves its loyalty; faction pairs
+## post envoy and proof work that moves their tension.
+func test_loyalty_jobs():
+	var cj = g.cjobs
+	t.fresh()
+	var s: Dictionary = g.galaxy.state()
+	var nar: int = g.db.system_by_key("narrows")
+	var hb: int = g.db.system_by_key("highbank")
+	for si in range(g.db.systems.size()):
+		g.galaxy.reveal(si, 1)
+	g.S.current = g.universe.station_planet(hb)
+	g.S.standing["vharr"] = -30.0
+	var c: Dictionary = g.S.contracts
+	c.offers = []
+	# the Vharr hold the Narrows, Concord by law
+	s.owner[str(nar)] = "vharr"
+	s.sov[str(nar)] = "concord"
+	s.loyalty[str(nar)] = 50.0
+	s.strength[str(nar)] = 100.0
+	s.contested.erase(str(nar))
+	ok(g.galaxy.occupied(nar), "the Narrows is occupied")
+	cj.sync()
+	var roles := {}
+	for o in c.offers:
+		if int(o.get("lsi", -1)) == nar:
+			roles[str(o.role)] = o
+	ok(roles.has("sabotage") and roles.has("smuggle") and roles.has("patrol") and roles.has("aid"), "an occupation posts resistance and pacification work (%s)" % ", ".join(roles.keys()))
+	var sb: Dictionary = roles.get("sabotage", {})
+	var pt: Dictionary = roles.get("patrol", {})
+	ok(str(sb.get("faction", "")) == "concord" and str(sb.get("foe", "")) == "vharr" and str(pt.get("faction", "")) == "vharr" and str(pt.get("foe", "")) == "concord", "resistance from the legal owner, pacification from the occupier")
+	var card: String = g.influence.sway_text(sb, g.reputation.rival_of(sb))
+	ok("loyalty up" in card and "50%" in str(sb.get("why", "")), "the card says what it moves: %s / %s" % [card, str(sb.get("why", ""))])
+	var n0: int = c.offers.size()
+	cj.sync()
+	ok(c.offers.size() == n0, "each is posted once while it stands")
+	if not sb.is_empty():
+		g.economy.accept(int(sb.id))
+		g.economy.complete(sb)
+		ok(g.galaxy.loyalty(nar) > 50.0 and g.galaxy.loyalty(nar) <= 50.0 + cj.LOYAL_PUSH * 2.0, "resistance raises loyalty to the Concord (%.1f)" % g.galaxy.loyalty(nar))
+	var l1: float = g.galaxy.loyalty(nar)
+	if not pt.is_empty():
+		g.economy.accept(int(pt.id))
+		g.economy.complete(pt)
+		ok(g.galaxy.loyalty(nar) < l1, "pacification wears it down (%.1f)" % g.galaxy.loyalty(nar))
+	# pacification at the end of loyalty hands the system over on the next sim step
+	s.loyalty[str(nar)] = 2.0
+	cj.sync()
+	var aid := {}
+	for o in c.offers:
+		if str(o.get("role", "")) == "aid" and int(o.get("lsi", -1)) == nar:
+			aid = o
+	if not aid.is_empty():
+		g.economy.accept(int(aid.id))
+		g.economy.complete(aid)
+		g.gsim.sovereignty(1.0)
+		ok(g.galaxy.sovereign(nar) == "vharr", "pacified to nothing, the Narrows becomes Vharr space")
+		cj.sync()
+		ok(c.offers.filter(func(o): return int(o.get("lsi", -1)) == nar).is_empty(), "occupation work leaves the board once the law changes")
+	# relations: envoy work lowers tension, proof raises it
+	c.offers = []
+	cj.st().posted = {}
+	var r: Dictionary = g.diplomacy.rel("concord", "rust")
+	r.state = "tension"
+	r.tension = 50.0
+	cj.sync()
+	var env := {}
+	var prf := {}
+	for o in c.offers:
+		if str(o.get("ra", "")) + str(o.get("rb", "")) == "concordrust":
+			if str(o.role) == "envoy":
+				env = o
+			elif str(o.role) == "proof":
+				prf = o
+	ok(not env.is_empty() and not prf.is_empty(), "Concord-Clan rivalry posts an envoy and a proof job")
+	if not env.is_empty():
+		ok(g.reputation.rival_of(env) == "" and "tension down" in g.influence.sway_text(env, ""), "the envoy hurts nobody: %s" % g.influence.sway_text(env, ""))
+		g.economy.accept(int(env.id))
+		g.economy.complete(env)
+		ok(float(r.tension) < 50.0, "escorting the envoy lowers tension (%.1f)" % float(r.tension))
+	var t1 := float(r.tension)
+	if not prf.is_empty():
+		g.economy.accept(int(prf.id))
+		g.economy.complete(prf)
+		ok(float(r.tension) > t1 and g.reputation.rival_of(prf) != "", "carrying proof raises it (%.1f) and works against the other side" % float(r.tension))
+	# a war: an envoy adds weariness too
+	c.offers = []
+	cj.st().posted = {}
+	var rv: Dictionary = g.diplomacy.rel("concord", "vharr")
+	rv.state = "war"
+	rv.weary = 10.0
+	cj.sync()
+	var we: Array = c.offers.filter(func(o): return str(o.get("role", "")) == "envoy" and str(o.get("ra", "")) == "concord" and str(o.get("rb", "")) == "vharr")
+	ok(not we.is_empty(), "a war posts an envoy (%d offers)" % c.offers.size())
+	if not we.is_empty():
+		g.economy.accept(int(we[0].id))
+		g.economy.complete(we[0])
+		ok(float(rv.weary) > 10.0, "a war envoy brings a ceasefire nearer (weariness %.1f)" % float(rv.weary))
+	ok(c.offers.filter(func(o): return str(o.get("role", "")) == "proof" and str(o.get("rb", "")) == "vharr").is_empty(), "no proof jobs for a war already on")
 
 ## Garrison plus what its treasury could buy.
 func _power(f: String) -> float:
