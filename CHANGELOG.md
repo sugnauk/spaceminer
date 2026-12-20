@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.149.1 (2026-12-20)
+
+- Removed the decorative shuttles that kept flying in and out of your home base.
+
 ## v0.149.0 (2026-12-20)
 
 - Lightspeed trips to another planet are now flown: the tunnel winds, and keeping your ship on its glowing centre line with WASD runs the drive up to 1.45 times faster. Let go and the trip takes its normal time.
