@@ -25,6 +25,7 @@ func build(page: String, body: VBoxContainer):
 	match page:
 		"home": build_home(body)
 		"log": build_log(body)
+		"news": build_news(body)
 		"local": build_local(body)
 		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
 		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
@@ -108,6 +109,16 @@ func build_home(body: VBoxContainer):
 		b.icon = Kit.icon_tex(str(a[2]), Style.ACCENT, 2)
 		b.custom_minimum_size = Vector2(150, Kit.TOUCH_MIN)
 		grid.add_child(b)
+	# galaxy news (10.1)
+	if g.get("news") != null:
+		var nn: int = g.news.unread()
+		body.add_child(ui.header("Galaxy news"))
+		var top_news: Array = g.news.feed(3)
+		if top_news.is_empty():
+			body.add_child(ui.lbl("No news has reached you yet.", 8, Style.DIM))
+		for e in top_news:
+			body.add_child(_news_row(e))
+		body.add_child(_left(ui.btn("All news" + ("  (%d new)" % nn if nn > 0 else ""), func(): ui.open("news"), false, "", 8)))
 	# the latest notifications
 	body.add_child(ui.header("Latest"))
 	var log: Array = ui.note_log
@@ -125,6 +136,40 @@ func build_log(body: VBoxContainer):
 	for i in range(log.size() - 1, -1, -1):
 		var t := int(log[i][0])
 		body.add_child(ui.hbox([ui.lbl("%02d:%02d" % [t / 60 % 60, t % 60], 8, Style.DIM), Kit.notice(ui, str(log[i][1]), log[i][2])]))
+
+# ------------------------------------------------------------------ news
+
+## Galaxy news (10.1) and the history log (10.2).
+func build_news(body: VBoxContainer):
+	var nw = g.news
+	body.add_child(ui.wrap_lbl("Reports from across the galaxy. News travels: a story from your own system reaches you in seconds, one from the far side minutes later, and rumour from lawless space travels slower and may be wrong. Places you haven't found stay out of the news.", 8, Style.DIM, _w()))
+	var r := float(nw.st().read)
+	body.add_child(ui.header("News"))
+	var items: Array = nw.feed(40)
+	if items.is_empty():
+		body.add_child(ui.lbl("No news has reached you yet.", 8, Style.DIM))
+	for e in items:
+		body.add_child(_news_row(e, float(e.due) > r))
+	nw.mark_read()
+	body.add_child(ui.header("History"))
+	var h: Array = nw.history()
+	if h.is_empty() and nw.eras().is_empty():
+		body.add_child(ui.lbl("Nothing on record yet: wars, systems changing hands, colonies, crises and your discoveries will be kept here.", 8, Style.DIM))
+	for e in h:
+		body.add_child(ui.hbox([ui.lbl(nw.ago(float(e.t)), 8, Style.DIM), ui.lbl(nw.kind_name(str(e.kind)), 8, nw.color(str(e.kind))),
+			ui.wrap_lbl(str(e.text), 8, Style.TEXT, _w() - 200.0)]))
+	for er in nw.eras():
+		body.add_child(ui.hbox([ui.lbl("Earlier", 8, Style.DIM), ui.wrap_lbl("%s to %s: %s" % [nw.ago(float(er.t0)), nw.ago(float(er.t1)), nw.era_text(er)], 8, Style.DIM, _w() - 120.0)]))
+
+func _news_row(e: Dictionary, fresh := false) -> Control:
+	var nw = g.news
+	var src := str(e.src) + ("" if bool(e.conf) else ", unconfirmed")
+	var head: HBoxContainer = ui.hbox([ui.lbl(("● " if fresh else "") + nw.kind_name(str(e.kind)), 8, nw.color(str(e.kind))),
+		ui.lbl("%s · %s" % [src, nw.ago(float(e.t))], 8, Style.DIM)])
+	var v := VBoxContainer.new()
+	v.add_child(head)
+	v.add_child(ui.wrap_lbl(str(e.text), 8, Style.TEXT, _w() - 20.0))
+	return v
 
 # ------------------------------------------------------------------- map
 

@@ -464,8 +464,10 @@ func _log(a: String, b: String, to: String, why: String, offline: bool, from := 
 	lg.append(e)
 	while lg.size() > LOG_MAX:
 		lg.pop_front()
+	var head := "%s and %s: %s" % [_fac_short(a), _fac_short(b), rel_name(to) if REL_STATES.has(to) else ("embargo" if to == "embargo" else "trade resumes")]
+	if g.get("news") != null:
+		g.news.report("diplomacy", head + ". " + why, [], {"hist": true, "fac": a if a != "vharr" else b})
 	if not offline:
-		var head := "%s and %s: %s" % [_fac_short(a), _fac_short(b), rel_name(to) if REL_STATES.has(to) else ("embargo" if to == "embargo" else "trade resumes")]
 		g.notify(head + ". " + why, rel_color(to) if REL_STATES.has(to) else Color("#ffb04a"))
 	return e
 

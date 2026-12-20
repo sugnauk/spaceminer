@@ -413,6 +413,8 @@ func strategy(dt: float, offline := false):
 	# 9.4: blockades, raids, sieges and liberations from what just happened
 	if g.get("conflicts") != null:
 		g.conflicts.step(dt, rng, offline)
+	if g.get("news") != null:
+		g.news.scan(dt)
 
 # ------------------------------------------------------- supply (9.2)
 
@@ -724,12 +726,16 @@ func battles(dt: float, offline: bool):
 			flip_sectors(si, old, str(c.att))
 			if g.get("influence") != null:
 				g.influence.on_flip(si, old, str(c.att), "liberated" if str(s.sov.get(k, "")) == str(c.att) else "taken", offline)
+			var sv := str(s.sov.get(k, ""))
+			var line := ""
+			if sv == str(c.att):
+				line = "%s liberated %s from the %s" % [g.factions.def(sv).name, g.db.systems[si].name, g.factions.def(old).short]
+			else:
+				line = "%s took %s from the %s; %s law still applies" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short, g.factions.def(sv).short if sv != "" else "the old"]
+			if g.get("news") != null:
+				g.news.report("territory", line, [si], {"hist": true})
 			if not offline and g.galaxy.known(si) >= 1:
-				var sv := str(s.sov.get(k, ""))
-				if sv == str(c.att):
-					g.notify("%s liberated %s from the %s" % [g.factions.def(sv).name, g.db.systems[si].name, g.factions.def(old).short], Color("#ff8a4a"))
-				else:
-					g.notify("%s took %s from the %s; %s law still applies" % [g.factions.def(str(c.att)).name, g.db.systems[si].name, g.factions.def(old).short, g.factions.def(sv).short if sv != "" else "the old"], Color("#ff8a4a"))
+				g.notify(line, Color("#ff8a4a"))
 
 ## Task 9.1: loyalty and the legal owner follow sustained control. Runs at
 ## the start of every strategy step, so every held system has its sovereign
@@ -772,8 +778,11 @@ func sovereignty(dt: float, offline := false):
 			g.influence.on_flip(si, sv, ctl, "law", offline)
 		if g.get("authority") != null:
 			g.authority.refresh()
+		var law := "%s is now %s space: %s law applies" % [g.db.systems[si].name, g.factions.def(ctl).short, g.factions.def(ctl).short]
+		if g.get("news") != null:
+			g.news.report("territory", law, [si], {"hist": true})
 		if not offline and g.galaxy.known(si) >= 1:
-			g.notify("%s is now %s space: %s law applies" % [g.db.systems[si].name, g.factions.def(ctl).short, g.factions.def(ctl).short], g.factions.color(ctl))
+			g.notify(law, g.factions.color(ctl))
 
 ## Plan step 5: seconds until an occupied system's law changes at today's
 ## grip: -1 when it is not under occupation, -2 while its legal owner is
