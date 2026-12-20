@@ -764,10 +764,6 @@ func draw_development(w: Dictionary, wi: int):
 				ci.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color("#5a6a7a"))
 				if fmod(g.time + k * 0.2, 2.0) < 0.2:
 					ci.draw_circle(p, 6.0, Color(1, 0.4, 0.4, 0.6))
-	if c >= 0.5:
-		if visible(Vector2.ZERO, R * 1.2):
-			for k in range(4 if c < 0.75 else 8):
-				ci.draw_line(Vector2.ZERO, Vector2.from_angle((k + 0.5) * TAU / 8.0) * R * 1.05, Color(0.6, 0.8, 1.0, 0.05), 2.0)
 	if c >= 0.75:
 		var hub := dev_hub(wi)
 		if visible(hub, 150):
@@ -777,23 +773,12 @@ func dev_hub(wi: int) -> Vector2:
 	var R := float(g.db.planets[wi].radius)
 	return Vector2(R * 0.32, -R * 0.22)
 
-## Voxel pass of the planetary transformation: shuttles on the traffic lanes
-## and the commercial hub's trade port.
+## Voxel pass of the planetary transformation: the commercial hub's trade
+## port. (The decorative shuttles that flew in and out of the world's centre,
+## right through your home base, were removed: real traffic covers this.)
 func draw_development_voxel(v):
 	var wi := int(g.S.current)
 	var c: float = g.rocks.development(wi)
-	if c < 0.5:
-		return
-	var R := float(g.db.planets[wi].radius)
-	var ship := "vx_unit_shuttle"
-	if v.has_sprite(ship):
-		for k in range(4 if c < 0.75 else 8):
-			var end := Vector2.from_angle((k + 0.5) * TAU / 8.0) * R * 1.05
-			var f := fmod(g.time * 0.03 + k * 0.37, 1.0)
-			var out := k % 2 == 0
-			var p := end * (f if out else 1.0 - f)
-			if visible(p, 30):
-				v.put(ship, p, end.angle() + (0.0 if out else PI))
 	if c >= 0.75 and v.has_sprite("vx_struct_tradeport"):
 		var hub := dev_hub(wi)
 		if visible(hub, 150):
