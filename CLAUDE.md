@@ -11,7 +11,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `godot/src/<area>/` | One module per system; see below |
 | `godot/src/tests/` | Headless test suites (see Testing) |
 | `art/voxel/pipeline/city.py` | City voxel kit (`vx_city_*`: megatowers, shop shells, train, terminal, railings, signs) |
-| `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `kiosk_shot.gd` (screenshot the Security office kiosk, run under xvfb-run), `gate_shot.gd` (screenshot a jump gate), `landmark_shot.gd` (screenshot a system's landmark), `station_shot.gd` (screenshot a system's station concourse, compare regional styles), `devtools_shot.gd` (screenshot the galaxy dev tools panels after a skip), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
+| `godot/tools/` | Dev scripts: `ui_sweep.gd` (open every window), `kiosk_shot.gd` (screenshot the Security office kiosk, run under xvfb-run), `gate_shot.gd` (screenshot a jump gate), `landmark_shot.gd` (screenshot a system's landmark), `station_shot.gd` (screenshot a system's station concourse, compare regional styles), `devtools_shot.gd` (screenshot the galaxy dev tools panels after a skip), `map_shot.gd` (screenshot the galaxy map zoomed out and panned), `bake_volumes.gd`, sheet/closeup renderers, `galaxy_bench.gd` |
 | `godot/shaders/`, `godot/assets/` | Shaders; music, sfx, fonts, brand, voxel models |
 | `tools/` | `content.py` (data), `release.py` (CI release), `audio.py` (generated sound), `brand*.py`, `foot_sweep.sh`, `test.sh` |
 | `tests/fixtures/` | Old saves for migration tests |
