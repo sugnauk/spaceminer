@@ -473,9 +473,11 @@ func fplace(si: int) -> String:
 	var pi := int(c.get("pi", _colony_planet(si)))
 	return str(g.db.planets[pi].name) if pi >= 0 and pi < g.db.planets.size() else str(g.db.systems[si].name)
 
-func _flog(si: int, text: String, offline: bool, col := Color("#9fd8ff")):
+func _flog(si: int, text: String, offline: bool, col := Color("#9fd8ff"), hist := false):
 	var lg: Array = fstate().fcol_log
 	lg.append({"t": _now(), "si": si, "text": text})
+	if g.get("news") != null:
+		g.news.report("colony", text, [si], {"hist": hist})
 	if lg.size() > FLOG:
 		fstate().fcol_log = lg.slice(lg.size() - FLOG)
 	if not offline and g.galaxy.known(si) >= 1:
@@ -542,9 +544,9 @@ func _grow(si: int, offline: bool):
 		g.gsim.flip_sectors(si, "", f)
 		if g.get("influence") != null:
 			g.influence.on_flip(si, "", f, "colony", offline)
-		_flog(si, "The %s outpost on %s is open: %s is now %s space" % [_fname(f), fplace(si), g.db.systems[si].name, _fname(f)], offline, g.factions.color(f))
+		_flog(si, "The %s outpost on %s is open: %s is now %s space" % [_fname(f), fplace(si), g.db.systems[si].name, _fname(f)], offline, g.factions.color(f), true)
 	else:
-		_flog(si, "The %s colony on %s has grown into a settlement" % [_fname(f), fplace(si)], offline, g.factions.color(f))
+		_flog(si, "The %s colony on %s has grown into a settlement" % [_fname(f), fplace(si)], offline, g.factions.color(f), true)
 
 ## Can faction f draw goods from works in system m?
 func _usable(f: String, m: int) -> bool:

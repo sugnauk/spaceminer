@@ -87,7 +87,10 @@ func reveal(r: Dictionary, src: String) -> bool:
 		if g.galaxy.known(e) < 1:
 			g.galaxy.reveal(e, 1, src)
 	var what := "Restricted corridor" if g.routes.cls(r) == "corridor" else "Hidden passage"
-	g.notify("%s found (%s): %s" % [what, src, g.routes.route_name(r)], COL)
+	var line := "%s found (%s): %s" % [what, src, g.routes.route_name(r)]
+	g.notify(line, COL)
+	if g.get("news") != null:
+		g.news.report("discovery", line, [int(r.ia), int(r.ib)], {"hist": true, "mine": true})
 	return true
 
 ## Every unknown route with a way of this kind that `test` accepts.

@@ -332,6 +332,8 @@ func on_flip(si: int, from: String, to: String, kind: String, offline := false):
 	fl.append({"t": _now(), "si": si, "from": from, "to": to, "kind": kind, "how": how})
 	if fl.size() > FLIPS:
 		st().flips = fl.slice(fl.size() - FLIPS)
+	if g.get("news") != null:
+		g.news.report("you", "Partly your doing: " + flip_text(fl.back()), [si], {"hist": true, "mine": true})
 	if not offline and not g.smoke:
 		g.notify("Partly your doing: " + flip_text(fl.back()), g.factions.color(to))
 

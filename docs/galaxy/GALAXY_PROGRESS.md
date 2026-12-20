@@ -85,8 +85,8 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5m Show the why: cause lines on shortages, cargo runs and conflict warnings, a law countdown for occupied systems, and the systems that changed hands partly because of you (plan step 5)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
 - [ ] 9.6 Anti-snowball and soak
-- [ ] 10.1 News feed
-- [ ] 10.2 History log
+- [x] 10.1 News feed: delayed reports from real sim events, with source, under Home > News
+- [x] 10.2 History log: wars, changes of hands, colonies, crises and your discoveries, folded into era lines past 120 entries
 - [ ] 10.3 Named characters
 - [ ] 10.4 Purpose-driven traffic
 - [ ] 10.5 Scenario checks
@@ -679,3 +679,24 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   when you worked for the winner or against the loser there within 30 min
   (60 for law), notifies "Partly your doing", and the Factions window
   lists the last five.
+- 10.1/10.2 notes: `galaxy/news.gd` (`g.news`, store `S.news`). The
+  systems that make things happen call `news.report(kind, text, sis, opts)`
+  when they happen: `conflicts._log` (every blockade, raid, siege and
+  liberation line), `diplomacy._log` (relation changes and embargoes, now
+  also offline), `colonies._flog`, `galaxy_sim` battle flips and law
+  handovers, `influence.on_flip`, `finds.reveal` and a first visit in
+  `galaxy.arrive`; `news.scan()` (from `strategy()`, every `SCAN_T`) turns
+  real shortages (a buyer under `SHORT_AT` of target with a `market.cause()`)
+  into market news, once per station and good per `SHORT_COOL`. Clock is
+  `conflicts.now()`. A report reaches you `BASE` + `PER_JUMP` x jumps from
+  where you were when it happened (`FAR_JUMPS` if no route; x`RUMOUR` for
+  unconfirmed outlets); your own doings arrive at once. The outlet follows
+  the place's authority (`OUTLETS`: Concord Newsnet, Banner Wire, Swarm
+  intercepts...; Swarm, syndicate and lawless talk is unconfirmed). A report
+  stays hidden while any system it names is unknown (`visible()`), so the
+  news never reveals the map. Reports marked `hist` (wars and treaties,
+  changes of hands, colony outposts and settlements, blockades shut, sieges
+  stopping works, your discoveries and flips) also go into the history; past
+  `HIST_MAX` the oldest `FOLD` fold into an era line that counts by kind.
+  Shown on Home > News (feed, unread marks, history) and three headlines on
+  Home > Overview.

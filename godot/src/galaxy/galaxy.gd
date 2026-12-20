@@ -106,6 +106,8 @@ func arrive(si: int):
 		s.visited[str(si)] = true
 		if si != 0 and g.get("goals") != null:
 			g.goals.on_system()
+		if si != 0 and g.get("news") != null:
+			g.news.report("discovery", "First visit to %s" % str(sys(si).name), [si], {"hist": true, "mine": true})
 	# when your own eyes last saw it (the map's "last update", task 2.5)
 	if not s.has("seen"):
 		s.seen = {}

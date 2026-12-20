@@ -19,7 +19,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_atlas, test_generation, test_home_unchanged, test_fog_jumps, test_routes, test_gates, test_travel_times, test_jump_drive, test_fuel_economy, test_route_planner, test_regions, test_region_fx, test_region_counters, test_region_content, test_identity, test_authority, test_security, test_danger, test_records, test_smuggling, test_orgs, test_intel, test_finds, test_brokers, test_map_notes, test_inventories, test_production, test_freight, test_ore_regions, test_contract_sources, test_concessions, test_showcase, test_archetype_effects, test_levels,
-		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
+		test_aggregate_conservation, test_strategy, test_sovereignty, test_supply, test_diplomacy, test_conflicts, test_colonies, test_influence, test_conflict_jobs, test_supply_runs, test_loyalty_jobs, test_show_why, test_news, test_offline_safe, test_save, test_borders, test_map_controls, test_map_panel, test_benchmark]
 
 func run_all():
 	for s in suites():
@@ -3194,6 +3194,113 @@ func test_show_why():
 		mk.disrupt(maker, 60.0)
 		ok("works stopped" in mk.cause(maker, mg), "a maker whose works are down says so: %s" % mk.cause(maker, mg))
 		mk.restore(maker)
+
+## Tasks 10.1 and 10.2: news built from what the sim really did, reaching
+## you after a delay that grows with distance, never naming a place you have
+## not found; the big events also go into a history log that stays small.
+func _news_wait(secs: float):
+	var c: Dictionary = g.conflicts.st()
+	c.t = float(c.t) + secs
+
+func test_news():
+	t.fresh()
+	var nw = g.news
+	var here: int = g.db.system_of(int(g.S.current))
+	ok(nw.feed().is_empty() and nw.history().is_empty(), "a new game has no news yet")
+	# delay grows with distance
+	var e: Dictionary = nw.report("economy", "Test story here", [here])
+	ok(not nw.visible(e), "a story from your own system is not here at once")
+	_news_wait(nw.BASE + 1.0)
+	ok(nw.visible(e), "it arrives in about %d s" % int(nw.BASE))
+	var far := -1
+	var unknown := -1
+	for si in range(g.db.systems.size()):
+		if g.galaxy.known(si) >= 1 and nw.jumps(si) >= 3 and far < 0:
+			far = si
+		if g.galaxy.known(si) == 0 and unknown < 0:
+			unknown = si
+	ok(far >= 0 and unknown >= 0, "the start has far known systems and unknown ones")
+	var ef: Dictionary = nw.report("economy", "Far story", [far])
+	ok(float(ef.due) - float(ef.t) >= nw.BASE + 3.0 * nw.PER_JUMP, "a story %d jumps away takes %d s" % [nw.jumps(far), int(float(ef.due) - float(ef.t))])
+	# never reveals unknown places
+	var eu: Dictionary = nw.report("economy", "Secret story", [unknown])
+	_news_wait(3600.0)
+	ok(nw.visible(ef) and not nw.visible(eu), "a story from a place you have not found stays out of the feed")
+	g.galaxy.reveal(unknown, 1, "test")
+	ok(nw.visible(eu), "and turns up once you find it")
+	# outlets
+	var vh: int = g.db.system_by_key("vharr_hive")
+	if vh >= 0:
+		ok(nw.outlet(vh)[0] == "Swarm intercepts" and not bool(nw.outlet(vh)[1]), "Swarm news comes from intercepts, unconfirmed")
+	ok(bool(nw.outlet(g.db.system_by_key("concord_prime"))[1]), "Concord news is confirmed: %s" % nw.outlet(g.db.system_by_key("concord_prime"))[0])
+	ok(nw.unread() >= 2, "new stories are counted unread (%d)" % nw.unread())
+	nw.mark_read()
+	ok(nw.unread() == 0, "opening the news reads them")
+	# real events: diplomacy, a blockade, a conquest
+	t.fresh()
+	nw = g.news
+	g.galaxy.state().rel_t = float(g.galaxy.state().get("rel_t", 0.0))
+	g.diplomacy._rel_change("concord", "rust", g.diplomacy.rel("concord", "rust"), "war", "Test war.", true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	g.conflicts.plan_blockade("concord", rng, true)
+	var cr: int = g.db.system_by_key("crossroads")
+	_sov_settle(cr)
+	_sov_conquer(cr, "rust")
+	_news_wait(3600.0)
+	for x in nw.st().items:
+		for si in x.sis:
+			g.galaxy.reveal(int(si), 1, "test")
+	var kinds := {}
+	for x in nw.feed():
+		kinds[str(x.kind)] = true
+	ok(kinds.has("diplomacy") and kinds.has("blockade") and kinds.has("territory"), "a war, a blockade and a conquest are all in the news: %s" % str(kinds.keys()))
+	var hk := {}
+	for x in nw.history():
+		hk[str(x.kind)] = true
+	ok(hk.has("diplomacy") and hk.has("territory") and not hk.has("blockade"), "the war and the conquest go into history, the announcement does not: %s" % str(hk.keys()))
+	# your own discoveries are instant
+	var first := -1
+	for si in range(1, g.db.systems.size()):
+		if not g.galaxy.state().get("visited", {}).has(str(si)):
+			first = si
+			break
+	g.galaxy.arrive(first)
+	ok(not nw.history().is_empty() and str(nw.history()[0].kind) == "discovery" and str(nw.history()[0].src) == nw.MINE, "a first visit is in your history at once: %s" % str(nw.history()[0].text))
+	# history stays small
+	for i in range(nw.HIST_MAX + 5):
+		nw.report("territory", "Filler %d" % i, [], {"hist": true, "mine": true})
+	ok(nw.st().hist.size() <= nw.HIST_MAX and nw.eras().size() == 1, "past %d entries the oldest fold into an era line" % nw.HIST_MAX)
+	ok("changes of hands" in nw.era_text(nw.eras()[0]), "an era line counts what happened: %s" % nw.era_text(nw.eras()[0]))
+	# real shortages make market news
+	t.fresh()
+	nw = g.news
+	var mk = g.market
+	var buyer := -1
+	var good := ""
+	for si in range(g.db.systems.size()):
+		for gk in g.merchant.GOODS:
+			if mk.role(si, str(gk)) == "buy" and buyer < 0:
+				buyer = si
+				good = str(gk)
+	mk.inv(buyer)[good] = 0.0
+	var shut: Array = []
+	for r in g.routes.all():
+		if int(r.ia) == buyer or int(r.ib) == buyer:
+			g.routes.blockade(str(r.id), 600.0, "vharr")
+			shut.append(str(r.id))
+	nw.scan(nw.SCAN_T)
+	var shorts: Array = (nw.st().items as Array).filter(func(x): return str(x.kind) == "economy" and str(g.db.systems[buyer].name) in str(x.text))
+	ok(shorts.size() == 1, "an empty store behind a blockade is market news: %s" % (str(shorts[0].text) if not shorts.is_empty() else "none"))
+	nw.scan(nw.SCAN_T)
+	ok((nw.st().items as Array).filter(func(x): return str(x.kind) == "economy" and str(g.db.systems[buyer].name) in str(x.text)).size() == 1, "and is not repeated every scan")
+	for id in shut:
+		g.routes.lift(id)
+	# the page builds
+	var body := VBoxContainer.new()
+	g.ui.apps.build_news(body)
+	ok(body.get_child_count() > 3, "the News page builds")
+	body.free()
 
 func test_loyalty_jobs():
 	var cj = g.cjobs

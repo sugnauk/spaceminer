@@ -143,9 +143,11 @@ func _owner(si: int) -> String:
 func _str(si: int) -> float:
 	return float(g.galaxy.state().strength.get(str(si), 0.0))
 
-func _log(e: Dictionary, text: String):
+func _log(e: Dictionary, text: String, hist := false):
 	var lg: Array = st().log
 	lg.append({"t": now(), "id": int(e.id), "kind": str(e.kind), "text": text})
+	if g.get("news") != null:
+		g.news.report(str(e.kind), text, _systems(e), {"hist": hist, "fac": str(e.by)})
 	if lg.size() > LOG_MAX:
 		st().log = lg.slice(lg.size() - LOG_MAX)
 
@@ -326,7 +328,7 @@ func _run_blockade(e: Dictionary, offline: bool):
 	if str(e.phase) == "warn" and now() >= float(e.at):
 		e.phase = "on"
 		var r: Dictionary = g.routes.of(str(e.route))
-		_log(e, "%s blockade shut the %s route" % [who(f), rname(r)])
+		_log(e, "%s blockade shut the %s route" % [who(f), rname(r)], true)
 		_warn(e, "⛔ %s. %s" % [text(e), detour_text(r, true)], offline)
 	if str(e.phase) == "on":
 		g.routes.blockade(str(e.route), left(e), f)
@@ -516,7 +518,7 @@ func _run_siege(e: Dictionary, offline: bool):
 			g.market.disrupt(int(e.si), 10.0)
 			if not e.get("cut", false):
 				e.cut = true
-				_log(e, "%s's works stopped by the siege" % sname(int(e.si)))
+				_log(e, "%s's works stopped by the siege" % sname(int(e.si)), true)
 		return
 	var lib := str(e.kind) == "liberation"
 	if _owner(int(e.si)) == str(e.by):
