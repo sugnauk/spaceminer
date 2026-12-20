@@ -294,6 +294,10 @@ func system_facts(si: int) -> Array:
 		var cl: Array = g.conflicts.panel_lines(si)
 		if not cl.is_empty():
 			out.append(["Conflict", "; ".join(cl)])
+	if kn >= 1 and g.get("traffic") != null:
+		var tt: String = g.traffic.purpose.summary(si)    # task 10.4
+		if tt != "":
+			out.append(["Traffic", tt])
 	if kn >= 1 and g.get("colonies") != null:
 		var ct: String = g.colonies.ftext(si)
 		if ct != "":
