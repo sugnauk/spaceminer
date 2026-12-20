@@ -340,7 +340,7 @@ func test_outposts():
 	ok(gen_ok, "each outpost is reached from its own planet")
 
 func test_outpost_map():
-	for key in ["outpost_vulcan", "outpost_cinder", "outpost_amethyst"]:
+	for key in ["outpost_vulcan", "outpost_scoria", "outpost_amethyst"]:
 		var s: Dictionary = g.sites.site(key)
 		var m: Dictionary = Gen.generate(s)
 		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
