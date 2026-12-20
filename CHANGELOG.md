@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.138.0 (2026-12-20)
+
+- Trade terminals now post faction supply runs: war goods for a garrison that is short of supply or under siege, and goods a growing faction colony still needs.
+- Your supply cargo is real freight: it comes out of the station's stock, and when you deliver it, it lifts the garrison's supply for a while or counts toward the colony's next stage.
+- Supply runs pay a little more than ordinary cargo runs, and they help the faction that posts them like other missions.
+
 ## v0.137.0 (2026-12-20)
 
 - Live blockades, raids and sieges near you now post real contracts: break or run a blockade, hunt raiders or escort freight past them, defend a besieged system, join the attack or run relief through the lines.
