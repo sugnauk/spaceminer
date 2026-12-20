@@ -188,11 +188,16 @@ func gift(key: String) -> bool:
 	g.notify("%s %s: standing %d (%s)" % ["Tribute paid to" if key == "vharr" else "Gift sent to", def(key).name, int(standing(key)), tier(key)], color(key))
 	return true
 
-## A faction willing to offer the player work.
+## A faction willing to offer the player work. The Vharr Swarm posts work
+## too (Angus, 20 Dec 2026) once you are no longer Hostile to it (tribute).
 func contract_faction() -> String:
 	var pool: Array = []
 	for d in DEFS:
-		if d.key != "vharr" and standing(d.key) > -15.0 and sectors_of(d.key) > 0:
+		if d.key == "vharr":
+			# the Swarm deals from anywhere it holds a system
+			if standing("vharr") > -50.0 and (sectors_of("vharr") > 0 or (g.get("gsim") != null and not g.gsim.systems_of("vharr").is_empty())):
+				pool.append("vharr")
+		elif standing(d.key) > -15.0 and sectors_of(d.key) > 0:
 			pool.append(d.key)
 	return "" if pool.is_empty() else str(pool[randi() % pool.size()])
 

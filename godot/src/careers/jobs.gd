@@ -431,7 +431,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.text = "Escort a %d-ship convoy of %s out to the rim of %s (%d must get through)" % [n, o.cargo, place_name(wi), int(o.need)]
 		"blockade":
 			o.site = rim_pos(wi)
-			o.foe = "vharr" if randf() < 0.5 else "rust"
+			o.foe = "vharr" if randf() < 0.5 or str(o.get("faction", "")) == "rust" else "rust"
 			o.cordon = CORDON_SIZE[tier]
 			o.spawned = false
 			o.spotted = false

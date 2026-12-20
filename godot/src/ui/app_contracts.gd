@@ -95,7 +95,7 @@ static func title_case(s: String) -> String:
 
 func _e(key: String, cat: String, title: String, reward: String, sub: String, active: bool) -> Dictionary:
 	return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "where": "", "desc": "", "active": active,
-		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false, "expect": ""}
+		"lock": "", "accept": null, "route": null, "abandon": null, "log": "", "tier": -1, "foot": false, "expect": "", "sway": ""}
 
 func _space_cat(o: Dictionary) -> String:
 	match g.jobs.category(o):
@@ -121,6 +121,7 @@ func _space(out: Array):
 		e.where = g.jobs.where_text(oo)
 		e.log = g.jobs.log_key(oo)
 		e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
+		_sway(e, oo)
 		if str(oo.kind) == "combat":
 			e.expect = str(g.ladder.EXPECT[clampi(int(oo.get("rung", 0)), 0, 4)])
 		e.desc = "%s  ·  %d%% done" % [str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job")), int(g.economy.progress_of(oo) * 100.0)]
@@ -132,6 +133,7 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.faction_name(oo.faction), false)
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
+		_sway(e, oo)
 		if int(oo.get("planet", -1)) >= 0:
 			var pl: String = g.jobs.place(int(oo.planet))
 			e.where = ("Around " + str(g.db.planets[int(oo.planet)].name) + ", where you are") if pl == "here" else pl
@@ -146,6 +148,11 @@ func _space(out: Array):
 		else:
 			e.accept = func(): g.economy.accept(int(oo.id))
 		out.append(e)
+
+## Mission influence: who a board job helps and hurts in the galaxy.
+func _sway(e: Dictionary, o: Dictionary):
+	if g.get("influence") != null and g.get("reputation") != null:
+		e.sway = g.influence.sway_text(o, g.reputation.rival_of(o))
 
 func _ground(out: Array):
 	var gr = g.get("ground")
@@ -674,6 +681,9 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	if str(e.where) != "":
 		v.add_child(Kit.text(ui, "label", "Where", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(str(e.where), 8, Style.TEXT, w))
+	if str(e.get("sway", "")) != "":
+		v.add_child(Kit.text(ui, "label", "Faction power", Style.ACCENT))
+		v.add_child(ui.wrap_lbl(str(e.sway), 8, Style.TEXT, w))
 	v.add_child(Kit.text(ui, "label", "Reward", Style.ACCENT))
 	v.add_child(ui.title_lbl(str(e.reward), 16, Style.GOLD))
 	var rec := record_text(str(e.get("log", "")))
