@@ -210,6 +210,7 @@ var cam_ease := 0.0
 var zoom := 0.85
 var perf = null            # dev: --profile frame-time profiler (src/core/perf.gd)
 var devtools = null        # dev: --devtools galaxy graph, inspectors, time acceleration (src/core/devtools.gd)
+var devmode                # Settings > Developer: in-game dev mode and cheats, any build (src/core/devmode.gd)
 var fps_probe := 0          # dev: --fps prints the average frame time
 var fps_t0 := 0
 var zoom_target := 0.85
@@ -528,9 +529,9 @@ func _ready():
 	add_child(render_scale)
 	photo = preload("res://src/core/photo.gd").new(self)
 	add_child(photo)
-	if not smoke and DevTools.wanted(OS.get_cmdline_user_args()):
-		devtools = DevTools.new(self)
-		add_child(devtools)
+	devmode = preload("res://src/core/devmode.gd").new(self)
+	add_child(devmode)
+	devmode.sync_tools()    # makes the galaxy dev tools for --devtools or developer mode
 	if vworld and not smoke:
 		# stream the first planet's art and compile shaders behind an animated
 		# screen instead of stalling the first frames of play

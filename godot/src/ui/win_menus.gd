@@ -134,6 +134,8 @@ func build_settings():
 			ui.body.add_child(ui.check("Colour assistance", "colorblind", "Adds category symbols to scanned rocks so ore types never rely on colour alone"))
 		"controls":
 			preload("res://src/ui/win_controls.gd").build(ui, g)
+		"dev":
+			g.devmode.build(ui)
 		"game":
 			var gs = g.guided
 			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (base, flying, a space fight, a landing and a fight on foot)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",

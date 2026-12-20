@@ -814,7 +814,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	return w_galaxy.fill_galaxy_side(side)
 
 var settings_page := "audio"
-const SETTINGS_PAGES := [["audio", "Audio"], ["display", "Display"], ["access", "Accessibility"], ["controls", "Controls"], ["game", "Game"]]
+const SETTINGS_PAGES := [["audio", "Audio"], ["display", "Display"], ["access", "Accessibility"], ["controls", "Controls"], ["game", "Game"], ["dev", "Developer"]]
 
 ## One settings row: name and a dim explanation on the left, the control on
 ## the right, on a faint glass strip.
