@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_drones, test_spill_and_haul, test_full_hold, test_board, test_traffic_raid, test_runner_contract, test_heist_contract,
+	return [test_drones, test_spill_and_haul, test_full_hold, test_board, test_traffic_raid, test_runner_contract, test_heist_contract, test_piracy,
 		test_board_prompt, test_board_layouts, test_board_on_foot, test_board_captain, test_board_lawful, test_board_heist]
 
 func ok(c: bool, what: String):
@@ -580,3 +580,92 @@ func test_board_heist():
 	g.law.set_wanted(0, 0)
 	g.S.cargo.fill(0)
 	g.merchant.st().hold = {}
+
+## Piracy on real freight (piracy.gd): a raided lot hurts its owner through
+## mission influence, and Gallows Rock posts prizes on real freight.
+func test_piracy():
+	_space()
+	var mk = g.market
+	var pc = g.piracy
+	var mc = g.merc
+	var wi := 0
+	var si: int = g.db.system_of(wi)
+	for s in range(g.db.systems.size()):
+		g.galaxy.reveal(s, 1)
+		g.progress.open_system(s)
+		mk.inv(s)
+	# a lot from works an AI faction holds, bound for the system you're in
+	var src := -1
+	for s in range(g.db.systems.size()):
+		if s != si and g.factions.is_ai(g.galaxy.owner(s)):
+			src = s
+			break
+	var fac: String = g.galaxy.owner(maxi(src, 0))
+	ok(src >= 0, "an AI faction holds works (%s)" % fac)
+	if src < 0:
+		return
+	var gk: String = g.merchant.ORDER[0]
+	var lot: Dictionary = mk.ship(src, si, gk, 20.0)
+	ok(pc.owner(lot) == fac, "a lot belongs to the faction holding the works it left")
+	ok(pc.owner({"war": "vharr", "from": src, "to": si}) == "vharr", "a war lot belongs to the front's faction")
+	ok(int(pc.flows(si).get(fac, 0)) >= 1, "its freight moving there is counted")
+	# a prize offer only at Gallows Rock, on a faction whose freight moves
+	var home: int = g.universe.outlaw_si()
+	var tl: Array = []
+	for s in range(g.db.systems.size()):
+		var h: int = g.galaxy.hops(home, s)
+		var f: String = g.galaxy.owner(s)
+		if s != home and h >= 1 and h <= pc.MAX_HOPS and g.factions.is_ai(f) and g.universe.station_planet(s) >= 0:
+			mk.ship(s, home, gk, 10.0)
+			tl.append(s)
+			break
+	var po: Dictionary = pc.offer(int(g.universe.outlaw_wi()), 7777, 1, mc.rng)
+	ok(not po.is_empty() and str(po.kind) == "prize" and g.factions.is_ai(str(po.fac)), "the Lantern Syndicate posts a prize on real freight at Gallows Rock")
+	ok(pc.offer(wi if wi != int(g.universe.outlaw_wi()) else wi + 1, 7778, 1, mc.rng).is_empty(), "no prize anywhere else")
+	var board: Array = mc.offers(int(g.universe.outlaw_wi()))
+	ok(board.filter(func(x): return str(x.kind) == "prize").size() == 1, "the Gallows Rock board carries one prize")
+	# take a prize here, on the start system's faction
+	g.S.hull_id = _big_hull()
+	var j := {"id": 9201, "kind": "prize", "si": si, "wi": wi, "fac": fac, "need": 1, "station": "Test", "tier": 0, "pay": 6000.0}
+	mc.st().offers[str(wi)] = [j]
+	ok(mc.accept(9201), "accepting a prize")
+	var jj: Dictionary = mc.job(9201)
+	ok(mc.describe(jj).contains("piracy") and mc.blurb(jj).contains("Hurts"), "the prize says it's piracy and who it hurts")
+	var a := _agent(wi, "hauler")
+	if a.is_empty():
+		ok(false, "a hauler to rob")
+		return
+	g.traffic.load_cargo(a, "freight", -1, lot)
+	lot.hauler = int(a.id)
+	mc.step(0.016)
+	ok(int(a.get("mark", -1)) == 9201, "a hauler flying the faction's lot is marked")
+	ok(mc.hud_text().begins_with("PRIZE"), "the HUD tracks the prize: %s" % mc.hud_text())
+	var lg0: int = (g.influence.st().log as Array).size()
+	var id := int(lot.id)
+	var lost0: float = float(mk.st().lost.get(gk, 0.0))
+	ok(mc.raid(a, wi), "interdicting the hauler")
+	ok(mk.lot(id).is_empty() and float(mk.st().lost.get(gk, 0.0)) >= lost0 + 20.0, "its real lot is gone from the economy")
+	var lg: Array = g.influence.st().log
+	ok(lg.size() == lg0 + 1 and str(lg[lg.size() - 1].hurt) == fac and str(lg[lg.size() - 1].why).begins_with("Piracy"), "raiding it hurts %s through mission influence" % fac)
+	ok(int(pc.st().lots) >= 1 and int(pc.st().by.get(fac, 0)) >= 1, "the pirate tally counts it")
+	var o: Dictionary = {}
+	for s2 in g.S.worlds[wi].warships:
+		if int(s2.get("raid", -1)) == int(a.id):
+			o = s2
+	ok(not o.is_empty() and (jj.ships as Array).has(int(o.id)), "the hauler that turned to fight counts for the prize")
+	o.disabled = true
+	mc.step(0.016)
+	ok(int(jj.got) == 1 and mc.describe(jj).begins_with("collect"), "disabling it takes the prize")
+	var cr0 := float(g.S.credits)
+	var lan0: float = g.orgs.value("lantern")
+	pc.collect(jj)
+	ok(mc.job(9201).is_empty() and float(g.S.credits) > cr0 and g.orgs.value("lantern") > lan0, "collecting at Gallows Rock pays and raises Lantern standing")
+	# a prize runs out of time
+	var j2 := {"id": 9202, "kind": "prize", "si": si, "wi": wi, "fac": fac, "need": 2, "station": "Test", "tier": 0, "pay": 6000.0}
+	mc.st().offers[str(wi)] = [j2]
+	mc.accept(9202)
+	mc.job(9202).until = float(g.S.play_time) - 1.0
+	mc.step(0.016)
+	ok(mc.job(9202).is_empty(), "a prize not taken in time fails")
+	g.law.set_wanted(0, 0)
+	g.S.worlds[wi].warships = []
