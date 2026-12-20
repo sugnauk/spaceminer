@@ -464,7 +464,7 @@ func sim(dt: float):
 				continue
 			if now < float(_next.get(uk, -INF)):
 				continue
-			var fi := _f(t, float(d[k]))
+			var fi := _want_f(t, float(d[k]))
 			var best := -1
 			var bh := INF
 			var bs := -INF
@@ -476,7 +476,7 @@ func sim(dt: float):
 				if blocked.has(si * 1000 + sj):
 					continue    # 9.3: an embargo between their legal owners
 				# the best price gap after freight; a drained maker is dear
-				var gap := fi - _f(tg[sj][k], have)
+				var gap := fi - _want_f(tg[sj][k], have)
 				if gap <= 0.0:
 					continue
 				var sc := gap - FREIGHT_COST * h
@@ -526,8 +526,12 @@ func _embargoed(n: int) -> Dictionary:
 	return out
 
 ## Price factor for a stock against a target (factor() without lookups).
-func _f(t: float, s: float) -> float:
-	return clampf(pow(t / maxf(1.0, s), ELASTIC), FLOOR, CEIL)
+## How badly a store wants a good, for ordering: the price factor without
+## its ceiling, so a buyer run dry still outbids a maker that is only low
+## (10.5: with both at the ceiling no lot moved and the maker sat on its
+## stock while its buyers starved).
+func _want_f(t: float, s: float) -> float:
+	return maxf(FLOOR, pow(t / maxf(1.0, s), ELASTIC))
 
 # ------------------------------------------------------- freight (8.3)
 

@@ -49,7 +49,7 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 tools/test.sh all --timings          # full suite with per-suite times
 ```
 
-`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `ground`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
+`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `ground`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui`, `scenarios` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`; `scenarios` is galaxy task 10.5: the brief's four emergent scenarios run through the live sim, ~9 s), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
 
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
 - Every suite starts from fixed seeds (`fresh()` in `tests.gd` seeds the global RNG and `g.ground.rng`), so results repeat run to run. Seed any new module-level RNG there too.
