@@ -90,7 +90,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 10.2 History log: wars, changes of hands, colonies, crises and your discoveries, folded into era lines past 120 entries
 - [x] 10.3 Named characters: 32 persistent leaders, admirals, organisation heads, fixers, brokers and rivals tied to the news, the sim, brokers, smuggling and the wanted list (Home > People)
 - [x] 10.4 Purpose-driven traffic: war patrols, refugees and salvagers called up by battles, sieges, blockades, raids and occupations, sized by security (`flight/purpose.gd`)
-- [ ] 10.5 Scenario checks
+- [x] 10.5 Scenario checks: industrial disruption, Narrows blockade, Pale Reach discovery and Veil pirates as live-sim tests that check the chain of consequences (`tests_scenarios.gd`, group `scenarios`)
 
 ## Notes for the next session
 

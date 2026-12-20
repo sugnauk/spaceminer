@@ -50,6 +50,7 @@ const GROUPS := {
 	"area": "res://src/tests/tests_area_map.gd",
 	"hunts": "res://src/tests/tests_hunts.gd",
 	"ui": "res://src/tests/tests_ui.gd",
+	"scenarios": "res://src/tests/tests_scenarios.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",
@@ -77,7 +78,7 @@ func group_suites(name: String) -> Array:
 		return core_suites()
 	if not held.has(name):
 		var scr = load(GROUPS[name])
-		held[name] = scr.new(g, self) if name in ["rework", "galaxy", "goals"] else scr.new(self)
+		held[name] = scr.new(g, self) if name in ["rework", "galaxy", "goals", "scenarios"] else scr.new(self)
 	return held[name].suites()
 
 ## Reads --group=a,b  --only=test_x,test_y  --list  --timings (and the old

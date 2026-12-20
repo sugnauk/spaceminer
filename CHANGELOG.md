@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.146.0 (2026-12-20)
+
+- The galaxy's big stories are now checked by automated runs of the live sim: a works outage, a Narrows blockade, finding Pale Reach and Gallows Rock pirates.
+- Gallows Rock stays the outlaw port: the factions can no longer settle it and bring their law.
+- A station that runs dry now outbids a maker that is only low, so freight keeps moving in the worst shortages instead of freezing.
+- Gallows Rock pirates raiding a lane in independent space now post hunts for whoever's freight they are hitting.
+
 ## v0.145.0 (2026-12-20)
 
 - Factions no longer snowball: a 50-hour soak keeps all three alive, and a faction that sprawls past its home region runs thinner everywhere.
