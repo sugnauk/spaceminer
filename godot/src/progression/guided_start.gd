@@ -6,8 +6,8 @@ extends CanvasLayer
 ## landing and an on-foot fight, then points at mining, trade, salvage and
 ## exploration as other ways to earn.
 ##
-##   base      pick a home base (Kepler Yard, Glacier Drift or Ember Cut Yard;
-##             the chooser in win_menus.gd)
+##   base      pick a home base (Kepler Yard, Glacier Drift, Ember Cut Yard or the
+##             lawless Gallows Rock Hideout; the chooser in win_menus.gd)
 ##   walk      you start on foot beside your ship in its bay: walk
 ##   lift      back to your ship's bay console and launch (or take the
 ##             gangway down to your hangar to walk aboard); the old lift,

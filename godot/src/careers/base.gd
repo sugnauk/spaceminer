@@ -33,6 +33,8 @@ const OPTIONS := [
 		"desc": "Ice worlds that fuel the Concord: police everywhere, ambushes rare, fines cost more, and the cheapest drive fuel in charted space."},
 	{"si": 1, "name": "Ember Cut Yard", "tag": "Concord border · rough",
 		"desc": "Clan-settled mining country: hot metal belts, thin patrols and bandits on the lanes. The Rustbanner Clans' Anvil is one jump through the back door."},
+	{"si": 20, "name": "Gallows Rock Hideout", "tag": "Beyond the Veil · lawless",
+		"desc": "A rented berth in the shadow of the outlaw port: no police, no customs and nothing is illegal, but nobody comes when raiders do. The den buys anything and posts prize work on real freight; Haven and Crossroads are one jump away."},
 ]
 const HAUL_CAP := 150
 const HAUL_TIME := 75.0          # seconds from the jump point to your base
