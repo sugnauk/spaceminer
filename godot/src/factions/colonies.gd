@@ -408,6 +408,7 @@ const FORDER_T := 90.0       # a colony orders a good once per FORDER_T * hops^1
 const FKEEP := 0.25          # a maker keeps this share of its target from colony orders
 const FMAX_HOPS := 6.0       # a colony is supplied from works at most this far
 const FABANDON_T := 2400.0   # a survey nothing reaches in this long is abandoned
+const OPEN_GARRISON := 0.6  # share of its cap an outpost opens with: the war goods delivered to build it (9.6: shipyards rebuild slowly)
 const FLOG := 20
 
 var _fnext := {}             # {"si:good": play time it may order again} (live)
@@ -540,7 +541,7 @@ func _grow(si: int, offline: bool):
 		s.owner[str(si)] = f
 		s.sov[str(si)] = f
 		s.loyalty[str(si)] = 100.0
-		s.strength[str(si)] = g.gsim.garrison_cap(si) * 0.15
+		s.strength[str(si)] = g.gsim.garrison_cap(si) * OPEN_GARRISON
 		g.gsim.flip_sectors(si, "", f)
 		if g.get("influence") != null:
 			g.influence.on_flip(si, "", f, "colony", offline)

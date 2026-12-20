@@ -84,7 +84,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5l Loyalty and envoy jobs: resistance and pacification work moves an occupied system's loyalty, envoy and proof couriers move faction tension (plan step 4)
 - [x] 9.5m Show the why: cause lines on shortages, cargo runs and conflict warnings, a law countdown for occupied systems, and the systems that changed hands partly because of you (plan step 5)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
-- [ ] 9.6 Anti-snowball and soak
+- [x] 9.6 Anti-snowball and soak: 50-hour soak (`tests_galaxy.gd test_soak`) alone and with a one-faction loyalist; fixes and tuning below
 - [x] 10.1 News feed: delayed reports from real sim events, with source, under Home > News
 - [x] 10.2 History log: wars, changes of hands, colonies, crises and your discoveries, folded into era lines past 120 entries
 - [x] 10.3 Named characters: 32 persistent leaders, admirals, organisation heads, fixers, brokers and rivals tied to the news, the sim, brokers, smuggling and the wanted list (Home > People)
@@ -679,6 +679,35 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
   when you worked for the winner or against the loser there within 30 min
   (60 for law), notifies "Partly your doing", and the Factions window
   lists the last five.
+- 9.6 notes (anti-snowball and soak): `test_soak` runs the whole galaxy
+  (economy, freight, colonies, sovereignty, supply, diplomacy, conflicts,
+  mission influence, conflict and loyalty jobs, supply runs, piracy) for 50
+  accelerated hours in 20 s strategy steps, once alone and once with a
+  scripted loyalist who finishes a job every 6 min for the faction that did
+  worst alone (conflict job, supply run, piracy on its rival's freight, plain
+  contract, all at one front). First run found: the Vharr settled all
+  independent space in 75 min, then the map froze for 48 h; treasuries piled
+  up to millions and garrisons refilled at 5% of cap a second, so missions
+  changed nothing; the AI judged its edge on its whole garrison but sent 60%,
+  so most attacks were hopeless and drained border garrisons; the Narrows
+  (value 147, cap 409, x1.6 defence) was a fortress nobody could retake;
+  expansion and attack odds were per step, so offline catch-up in 60 s steps
+  expanded 30x less. Fixes in `galaxy_sim.gd`: `chance()` scales odds by
+  step, battles run in `STRAT_DT` slices, `REBUILD_T` 900 s from empty to cap,
+  `COLONY_CAP` 160 outside home regions, combined offensives from every
+  bordering system (`SEND` 0.6 of each) judged on what is sent, protected
+  systems never targeted, `lead_vs()` (a bigger faction needs a bigger edge,
+  0.85-2.0) and `lead_mult()` on expansion, `overreach()` (each system held
+  outside the home region raises garrison need, 1 + 0.08 n^2). Outposts open
+  at `colonies.OPEN_GARRISON` 0.6 of cap. Mission help also lands as war
+  stores at the poster's worst-supplied front (`influence.HELP_STOCK` 0.1 of
+  a full stockpile, `sruns.help()`). Result: alone, Concord 39% / Vharr 18% /
+  Clans 10% on average, every faction keeps its home region; a Vharr
+  loyalist lifts the Vharr to about 41% with 55 border changes, never a
+  majority. The Clans are boxed in by Central Free Port and the home cluster,
+  so they never grow or shrink. CI test timeout raised to 900 s (the soak
+  takes about 95 s). Open for Angus: the Narrows alone is about 18% of the
+  galaxy's value, so whoever wins it leads, and a dedicated player decides who.
 - 10.1/10.2 notes: `galaxy/news.gd` (`g.news`, store `S.news`). The
   systems that make things happen call `news.report(kind, text, sis, opts)`
   when they happen: `conflicts._log` (every blockade, raid, siege and
