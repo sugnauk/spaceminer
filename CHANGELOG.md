@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.141.0 (2026-12-20)
+
+- The trade window and cargo runs now say why a station is short: a siege, a blockade or raid on the supply route, a war or embargo, or a supplier out of its inputs.
+- Blockade, raid and siege warnings and the map panel now give the reason behind them.
+- Occupied systems show when their law will change, and you get a warning five minutes before it does.
+- The Factions window names the systems that changed hands partly because of you, and you are told when it happens.
+
 ## v0.140.0 (2026-12-20)
 
 - Occupied systems near you now post resistance work for their legal owner (strikes on the occupier, supplies for the resistance) and pacification work for the occupier (patrols, aid convoys). Resistance raises the people's loyalty and holds the old law longer; pacification wears it down so the new law comes sooner.
