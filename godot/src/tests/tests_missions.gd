@@ -28,7 +28,7 @@ func _log(key: String, what: String) -> int:
 var _n := 0
 func _mk(kind: String, tier := 0, here := true) -> Dictionary:
 	_n += 1
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac: String = "concord"
 	var o := {"id": 7000 + _n, "faction": fac, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
 	ok(g.jobs.make(o, r, 0), "a %s mission can be made" % kind)
@@ -40,11 +40,11 @@ func _mk(kind: String, tier := 0, here := true) -> Dictionary:
 	return o
 
 func _space_setup():
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac: String = "concord"
 	g.S.contracts.offers.clear()
 	g.S.contracts.active.clear()
 	g.S.unlocked = maxi(2, int(g.S.unlocked))
-	g.S.rep[fac] = 400.0
+	g.S.standing[fac] = 55.0
 	if not g.S.hull_owned.has(3):
 		g.S.hull_owned.append(3)
 	g.S.current = 0
@@ -630,7 +630,7 @@ func test_tiers():
 	ok(mono, "each tier pays more and expects at least as much ship as the one below")
 	# a new pilot: Easy work only, everywhere
 	t.fresh()
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac: String = "concord"
 	ok(g.jobs.lock_text({"faction": fac, "kind": "salvage", "tier": 0}) == "", "board: Easy missions are open to the starter ship")
 	ok(g.jobs.lock_text({"faction": fac, "kind": "salvage", "tier": 1}) != "", "board: Standard missions need more")
 	ok(g.ground.tier_lock({"tier": 1}) == "" and g.ground.tier_lock({"tier": 2}) != "", "on foot: Easy is open, Standard needs a bought ship")
@@ -645,7 +645,7 @@ func test_tiers():
 	_space_setup()
 	for si in range(g.db.systems.size()):
 		g.galaxy.reveal(si, 1)
-	g.S.rep[fac] = 700.0
+	g.S.standing[fac] = 85.0
 	g.S.hull_owned.append(10)
 	var J = g.jobs
 	for kind in ["convoy", "blockade", "extract", "jumpers", "salvage"]:
@@ -784,8 +784,8 @@ func test_tier_places():
 	_space_setup()
 	for si in range(g.db.systems.size()):
 		g.galaxy.reveal(si, 1)
-	var fac: String = g.db.data.FACTIONS[0].key
-	g.S.rep[fac] = 700.0
+	var fac: String = "concord"
+	g.S.standing[fac] = 85.0
 	g.S.hull_owned.append(10)
 	var placed := true
 	var elite_far := false

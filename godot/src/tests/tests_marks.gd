@@ -28,7 +28,7 @@ func test_marks():
 	mk.invalidate()
 	ok(mk.targets(true).filter(func(x): return str(x.key).begins_with("job:")).is_empty(), "no space jobs, no space job marks")
 	# a field mission on this planet: marked at its site and tracked
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac: String = "concord"
 	var o := {"id": 9901, "faction": fac, "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0}
 	var r := {"credits": 0.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 10.0}
 	ok(g.jobs.make(o, r, 0), "a salvage job can be made")

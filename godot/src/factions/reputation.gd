@@ -1,16 +1,17 @@
 extends RefCounted
 ## Faction reputation (v0.26, ticket #102): one ladder of named ranks for
-## every faction you deal with, built on the two reputation values the game
-## already kept:
-##  * the AI factions (Aurelian Concord, Rustbanner Clans, Vharr Swarm) keep
-##    their standing in S.standing, -100 to +100 (factions.gd);
-##  * your corporation's divisions (Kepler Mining Authority, Halvorsen Heavy
-##    Industries, Meridian Research Institute, Free Haulers Guild) keep rep
-##    points in S.rep (0 and up before v0.26; now it can fall below 0).
-## Both read as the same six ranks: Hostile, Unfriendly, Neutral, Friendly,
-## Trusted, Honoured. Old saves need no conversion: the division thresholds
-## sit on the old 100 / 300 rep job unlocks, the AI ones on the old
-## Friendly (15) and Allied (50) standing marks.
+## every faction you deal with. The AI factions (Aurelian Concord, Rustbanner
+## Clans, Vharr Swarm) keep their standing in S.standing, -100 to +100
+## (factions.gd), read as six ranks: Hostile, Unfriendly, Neutral, Friendly,
+## Trusted, Honoured.
+##
+## The old contract divisions (Kepler Mining Authority, Halvorsen Heavy
+## Industries, Meridian Research Institute, Free Haulers Guild) had a ladder
+## of their own in S.rep. Since the 2026-12 audit they are Concord bodies:
+## organisations in orgs.gd (DIVISIONS maps the old keys), and the board
+## work they post is Concord work (o.faction "concord", o.org the body), so
+## it moves Concord standing, Concord tiers and Concord power (influence.gd).
+## store_migrate folds old saves in (see there).
 ##
 ## What moves it:
 ##  * missions: the board (economy.complete), merc contracts, cargo hauls,
@@ -37,29 +38,29 @@ extends RefCounted
 ##    and (AI factions) attack you on sight (combat.hostile).
 ##
 ## State: S.reputation (store) for the change log and counters; the values
-## themselves stay in S.standing and S.rep.
+## themselves stay in S.standing (organisations: S.orgs).
 
 var g
 var store_key := "reputation"
 
 const RANKS := ["Hostile", "Unfriendly", "Neutral", "Friendly", "Trusted", "Honoured"]
 const RANK_COL := ["#ff4a3a", "#ff9a4a", "#c9d3dc", "#3ee8d8", "#8fe07a", "#ffd27a"]
-## Lower bound of each rank from Unfriendly up (Hostile is everything below).
-## AI standing (-100..100) and division rep points.
+## Lower bound of each rank from Unfriendly up (Hostile is everything below),
+## in AI standing (-100..100).
 const AI_STEPS := [-50.0, -15.0, 15.0, 50.0, 80.0]
-const DIV_STEPS := [-300.0, 0.0, 100.0, 300.0, 600.0]
 const AI_RANGE := [-100.0, 100.0]
-const DIV_RANGE := [-600.0, 900.0]
-## Division rep points per point of AI standing, so one rep effect can be
-## written once for every faction.
-const DIV_SCALE := 6.0
+## The old divisions' rep points (S.rep) and where they live now.
+const DIV_STEPS := [-300.0, 0.0, 100.0, 300.0, 600.0]
+const DIVISIONS := {"gov": "kma", "corp": "halvorsen", "sci": "meridian", "guild": "haulers"}
+## A Concord body's board work: its reward.rep goes to the body's org score
+## in full and to Concord standing at 1/ORG_PACE (the old division pace).
+const ORG_PACE := 6.0
 ## Station discount per rank (Friendly, Trusted, Honoured).
 const DISCOUNT := [0.0, 0.0, 0.0, 0.03, 0.06, 0.10]
 ## Best rank a lawful faction allows at each crime stat (0..5).
 const CRIME_CAP := [5, 5, 3, 2, 1, 1]
-const LAWFUL := ["concord", "gov", "corp", "sci", "guild"]
-const DIV_COL := {"gov": "#7fd3ff", "corp": "#e0631c", "sci": "#c08cff", "guild": "#d9a522"}
-## Rep effects, in AI standing points (divisions get DIV_SCALE times as much).
+const LAWFUL := ["concord"]
+## Rep effects, in AI standing points.
 const MISSION_GAIN := 3.0
 const MISSION_FAIL := 2.0
 const RIVAL_LOSS := 1.5
@@ -71,7 +72,8 @@ const VICTIM_LOSS := {"assault": 4.0, "murder": 10.0, "piracy": 6.0, "hunter_kil
 
 ## Each faction's own job lines: posted on the mission board once you reach
 ## the rank. kind is the board mission they run as, tier the job tier (pay
-## and danger follow it, as for any job).
+## and danger follow it, as for any job). Keyed by AI faction or by a Concord
+## body (orgs.gd): a body's lines open at your rank with its faction.
 ## Job lines post on the shared tier scale (tiers.gd): Friendly lines are
 ## Hard, Trusted Veteran, Honoured Elite.
 const LINES := {
@@ -83,19 +85,19 @@ const LINES := {
 		{"id": "rust_scrap", "rank": 3, "name": "Scrap Rights", "kind": "salvage", "tier": 2},
 		{"id": "rust_strike", "rank": 4, "name": "Deep-Belt Strike", "kind": "extract", "tier": 3},
 		{"id": "rust_chest", "rank": 5, "name": "Clan War-Chest", "kind": "extract", "tier": 4}],
-	"gov": [
+	"kma": [
 		{"id": "gov_charter", "rank": 3, "name": "Survey Charter", "kind": "prospect", "tier": 2},
 		{"id": "gov_order", "rank": 4, "name": "Authority Ore Order", "kind": "extract", "tier": 3},
 		{"id": "gov_strike", "rank": 5, "name": "Authority Strike Team", "kind": "jumpers", "tier": 4}],
-	"corp": [
+	"halvorsen": [
 		{"id": "corp_salvage", "rank": 3, "name": "Halvorsen Salvage", "kind": "salvage", "tier": 2},
 		{"id": "corp_rare", "rank": 4, "name": "Rare Extraction", "kind": "extract", "tier": 3},
 		{"id": "corp_heavy", "rank": 5, "name": "Heavy Extraction", "kind": "extract", "tier": 4}],
-	"sci": [
+	"meridian": [
 		{"id": "sci_field", "rank": 3, "name": "Field Survey", "kind": "prospect", "tier": 2},
 		{"id": "sci_wreck", "rank": 4, "name": "Wreck Study", "kind": "salvage", "tier": 3},
 		{"id": "sci_anomaly", "rank": 5, "name": "Deep Anomaly", "kind": "prospect", "tier": 4}],
-	"guild": [
+	"haulers": [
 		{"id": "guild_cover", "rank": 3, "name": "Convoy Cover", "kind": "jumpers", "tier": 2},
 		{"id": "guild_bulk", "rank": 4, "name": "Bulk Charter", "kind": "salvage", "tier": 3},
 		{"id": "guild_charter", "rank": 5, "name": "Guild Charter", "kind": "jumpers", "tier": 4}],
@@ -117,26 +119,66 @@ func connect_bus():
 func store_default() -> Dictionary:
 	return {"log": [], "gained": 0.0, "lost": 0.0, "lines_done": 0, "refused": 0}
 
-## Before v0.26 division rep could not fall below 0 and AI standing had five
-## ranks; the values carry over as they are (see the header).
+## The old divisions (S.rep) fold into the Concord (2026-12 audit). Keyed
+## on the old S.rep being there, so it runs once whatever the save version:
+##  * each division's points become its Concord body's org score (orgs.gd
+##    uses the same points scale);
+##  * your best division rank carries to the Concord: standing is raised to
+##    at least that rank's floor, so no tier you had earned closes;
+##  * board offers and running missions posted by a division become Concord
+##    work for its body, and change-log lines follow.
 func store_migrate(s: Dictionary, _from_version: int):
-	var r = s.get("rep", {})
-	if r is Dictionary:
-		for k in r:
-			r[k] = clampf(float(r[k]), DIV_RANGE[0], DIV_RANGE[1])
+	var r = s.get("rep", null)
+	if not r is Dictionary:
+		s.erase("rep")
+		return
+	if not s.get("orgs") is Dictionary:
+		s.orgs = {"rep": {}, "log": []}
+	if not s.orgs.get("rep") is Dictionary:
+		s.orgs.rep = {}
+	var best := 0
+	for k in r:
+		var org := str(DIVISIONS.get(str(k), ""))
+		if org == "":
+			continue
+		var v := clampf(float(r[k]), -600.0, 900.0)
+		s.orgs.rep[org] = v
+		var rk := 0
+		for i in range(DIV_STEPS.size()):
+			if v >= float(DIV_STEPS[i]) - 0.0001:
+				rk = i + 1
+		best = maxi(best, rk)
+	if best >= 3:
+		if not s.get("standing") is Dictionary:
+			s.standing = {}
+		var floor_v := float(AI_STEPS[best - 1])
+		var cur := float(s.standing.get("concord", g.factions.def("concord").get("start", 0.0)))
+		s.standing.concord = maxf(cur, floor_v)
+	var c = s.get("contracts", {})
+	if c is Dictionary:
+		for key in ["offers", "active"]:
+			for o in c.get(key, []):
+				if o is Dictionary and DIVISIONS.has(str(o.get("faction", ""))):
+					o.org = DIVISIONS[str(o.faction)]
+					o.faction = "concord"
+	var st = s.get(store_key, {})
+	if st is Dictionary:
+		for e in st.get("log", []):
+			if e is Dictionary and DIVISIONS.has(str(e.get("key", ""))):
+				e.key = "concord"
+				e.d = snappedf(float(e.get("d", 0.0)) / ORG_PACE, 0.1)
+	s.erase("rep")
 
 func st() -> Dictionary:
 	return g.stores.section(self)
 
 # --------------------------------------------------------------- factions
 
-## Every faction with a reputation, AI factions first.
+## Every faction with a reputation.
 func keys() -> Array:
 	var out: Array = []
 	for d in g.factions.DEFS:
 		out.append(str(d.key))
-	for f in g.db.data.FACTIONS:
-		out.append(str(f.key))
 	return out
 
 func is_ai(key: String) -> bool:
@@ -149,21 +191,17 @@ func name_of(key: String) -> String:
 	return g.economy.faction_name(key) if g.economy != null else key
 
 func color(key: String) -> Color:
-	if is_ai(key):
-		return g.factions.color(key)
-	return Color(DIV_COL.get(key, "#9fd3ff"))
+	return g.factions.color(key) if is_ai(key) else Color("#9fd3ff")
 
 func lawful(key: String) -> bool:
 	return LAWFUL.has(key)
 
-## The stored value: AI standing or division rep points.
+## The stored value: AI standing.
 func value(key: String) -> float:
-	if is_ai(key):
-		return g.factions.standing(key)
-	return float(g.S.rep.get(key, 0.0))
+	return g.factions.standing(key) if is_ai(key) else 0.0
 
-func steps(key: String) -> Array:
-	return AI_STEPS if is_ai(key) else DIV_STEPS
+func steps(_key: String) -> Array:
+	return AI_STEPS
 
 ## Rank from the value alone (0 Hostile .. 5 Honoured).
 func raw_rank(key: String) -> int:
@@ -174,7 +212,7 @@ func raw_rank(key: String) -> int:
 		if v >= float(s[i]) - 0.0001:
 			r = i + 1
 	# AI standing at exactly -50 is already hostile in combat
-	if is_ai(key) and v <= float(s[0]):
+	if v <= float(s[0]):
 		r = 0
 	return r
 
@@ -201,9 +239,8 @@ func hostile(key: String) -> bool:
 func progress(key: String) -> float:
 	var s: Array = steps(key)
 	var r := raw_rank(key)
-	var rng2: Array = AI_RANGE if is_ai(key) else DIV_RANGE
-	var lo: float = float(rng2[0]) if r == 0 else float(s[r - 1])
-	var hi: float = float(rng2[1]) if r >= s.size() else float(s[r])
+	var lo: float = float(AI_RANGE[0]) if r == 0 else float(s[r - 1])
+	var hi: float = float(AI_RANGE[1]) if r >= s.size() else float(s[r])
 	return clampf((value(key) - lo) / maxf(1.0, hi - lo), 0.0, 1.0)
 
 ## Points to the next rank ("" at the top).
@@ -231,29 +268,25 @@ func unlocks(key: String, r: int) -> Array:
 			out.append("Elite missions")
 	if DISCOUNT[r] > 0.0 and not stations_of(key).is_empty():
 		out.append("%d%% off at %s" % [int(round(DISCOUNT[r] * 100.0)), ", ".join(stations_of(key))])
-	for ln in LINES.get(key, []):
-		if int(ln.rank) == r:
-			out.append("Job line: " + str(ln.name))
+	for lk in LINES:
+		if line_fac(str(lk)) != key:
+			continue
+		for ln in LINES[lk]:
+			if int(ln.rank) == r:
+				out.append("Job line: " + str(ln.name) + ("" if lk == key else " (%s)" % g.orgs.name_of(str(lk))))
 	if key == "vharr" and r >= 1:
 		out.append("The Swarm never rises above Unfriendly")
 	return out
 
 # --------------------------------------------------------------- changing
 
-## Change a faction's rep by `delta` AI standing points (scaled for the
-## divisions). why: shown in the change log and on rank changes.
+## Change a faction's rep by `delta` standing points. why: shown in the
+## change log and on rank changes.
 func change(key: String, delta: float, why := "") -> float:
 	if not known(key) or delta == 0.0:
 		return 0.0
 	var before := raw_rank(key)
-	var moved := 0.0
-	if is_ai(key):
-		moved = g.factions.change(key, delta, "")
-	else:
-		var v := value(key)
-		var nv := clampf(v + delta * DIV_SCALE, DIV_RANGE[0], DIV_RANGE[1])
-		g.S.rep[key] = nv
-		moved = (nv - v) / DIV_SCALE
+	var moved: float = g.factions.change(key, delta, "")
 	if moved == 0.0:
 		return 0.0
 	var s := st()
@@ -271,8 +304,8 @@ func change(key: String, delta: float, why := "") -> float:
 		g.notify("%s: you are now %s (%s)" % [name_of(key), RANKS[after], why], color(key) if after > before else Color("#ff8a4a"))
 	return moved
 
-## Rep the AI faction or division gained directly (economy.complete, gifts):
-## tell the log without moving it again.
+## Rep the AI faction gained directly (gifts): tell the log without moving
+## it again.
 func note(key: String, moved: float, why: String):
 	if moved == 0.0:
 		return
@@ -288,23 +321,23 @@ func station_faction(si: int) -> String:
 	if si < 0 or si >= g.db.systems.size():
 		return ""
 	if g.db.is_home(si):
-		return ["gov", "rust", "concord", "rust", "concord"][si % 5]
+		return ["concord", "rust", "concord", "rust", "concord"][si % 5]
 	var own: String = g.galaxy.sovereign(si)    # staff stay on under an occupier
 	if own == "player":
-		return "gov"
+		return "concord"   # your plots sit in Concord space
 	if own == "vharr":
 		return "rust"      # the Clans run the freeports in Swarm space
 	if g.factions.is_ai(own):
 		return own
-	if str(g.db.systems[si].get("archetype", "")) == "commercial":
-		return "guild"
-	return "guild"
+	return ""          # independent: its organisations (orgs.gd) run it
 
 ## Who polices a system ("" in the Outer Rim).
 func law_faction(si: int) -> String:
 	if si < 0 or not g.universe.lawful(si):
 		return ""
 	var f := station_faction(si)
+	if f == "":
+		return ""    # independent: its organisations mind crime (orgs.gd)
 	return f if lawful(f) else "concord"
 
 func here() -> int:
@@ -388,19 +421,38 @@ func buy_discounted(f: Callable, full_price: float) -> bool:
 
 # -------------------------------------------------------------- missions
 
+## A finished board mission's gain for its poster (economy.complete): an
+## AI faction's own work moves its standing 6 a tier step; a Concord body's
+## work (o.org) pays reward.rep into the body's org score and 1/ORG_PACE of
+## it into its faction's standing.
+func board_gain(o: Dictionary) -> float:
+	var fac := str(o.get("faction", ""))
+	if not is_ai(fac):
+		return 0.0
+	var d := 6.0 * (1.0 + 0.5 * int(o.get("tier", 0)))
+	var org := str(o.get("org", ""))
+	if org != "" and g.get("orgs") != null and g.orgs.known(org):
+		var pts := float(o.get("reward", {}).get("rep", 0.0))
+		g.orgs.change(org, pts, "mission")
+		d = pts / ORG_PACE
+	return change(fac, d, "mission")
+
+## A board mission failed (jobs.fail): its poster thinks less of you.
+func board_fail(o: Dictionary):
+	var fac := str(o.get("faction", ""))
+	var org := str(o.get("org", ""))
+	if org != "" and g.get("orgs") != null:
+		g.orgs.change(org, -g.orgs.FAIL_LOSS, "mission failed")
+	change(fac, -MISSION_FAIL, "mission failed")
+
 ## A board mission finished (economy.complete) or failed (jobs.fail). The
-## issuer's own gain is applied by economy.complete; this adds the cost to
-## the faction it hurt and the bonus for faction job lines.
+## poster's own gain is board_gain; this adds the cost to the faction it
+## hurt and the bonus for faction job lines.
 func on_board_mission(o: Dictionary, done: bool):
 	var fac := str(o.get("faction", ""))
 	if not done:
 		return
 	var why := "mission"
-	# economy.complete already paid the issuer: log it
-	if is_ai(fac):
-		note(fac, 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "mission")
-	elif known(fac):
-		note(fac, float(o.get("reward", {}).get("rep", 0.0)) / DIV_SCALE, "mission")
 	var line := line_def(str(o.get("line", "")))
 	if not line.is_empty():
 		st().lines_done = int(st().lines_done) + 1
@@ -495,7 +547,8 @@ func _on_contract(info: Dictionary):
 			if id.begins_with("plot:"):
 				why = "plot contract"
 	if issuer == "":
-		issuer = "guild"
+		# independent space: its organisations (orgs.gd) take the credit
+		return
 	if state == "failed":
 		change(issuer, -MISSION_FAIL, why + " failed")
 		return
@@ -539,27 +592,38 @@ func on_crime(kind: String, si: int, victim: String, levels: int):
 
 # ------------------------------------------------------------- job lines
 
+## The faction a LINES key answers to: itself, or a Concord body's faction.
+func line_fac(k: String) -> String:
+	if is_ai(k):
+		return k
+	return str(g.orgs.def(k).get("faction", "")) if g.get("orgs") != null else ""
+
+func _line(k: String, ln: Dictionary) -> Dictionary:
+	var out: Dictionary = ln.duplicate()
+	out.fac = line_fac(k)
+	out.org = "" if is_ai(k) else k
+	return out
+
 func line_def(id: String) -> Dictionary:
 	if id == "":
 		return {}
 	for k in LINES:
 		for ln in LINES[k]:
 			if str(ln.id) == id:
-				var out: Dictionary = ln.duplicate()
-				out.fac = k
-				return out
+				return _line(str(k), ln)
 	return {}
 
-## Job lines open to you now: [{id, fac, rank, name, kind, tier}].
+## Job lines open to you now: [{id, fac, org, rank, name, kind, tier}].
 func open_lines() -> Array:
 	var out: Array = []
 	for k in LINES:
-		var r := rank(k)
+		var f := line_fac(str(k))
+		if not known(f):
+			continue
+		var r := rank(f)
 		for ln in LINES[k]:
 			if r >= int(ln.rank):
-				var d: Dictionary = ln.duplicate()
-				d.fac = k
-				out.append(d)
+				out.append(_line(str(k), ln))
 	return out
 
 ## economy.make_contract asks: post a faction job line this time? ({} = no)
@@ -574,6 +638,8 @@ func apply_line(o: Dictionary, line: Dictionary):
 	if line.is_empty() or o.is_empty():
 		return
 	o.line = str(line.id)
+	if str(line.get("org", "")) != "":
+		o.org = str(line.org)
 	o.text = "%s: %s" % [str(line.name).to_upper(), str(o.text)]
 
 ## Should the board skip work from this poster (Hostile)?

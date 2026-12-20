@@ -2795,7 +2795,18 @@ func test_influence():
 	var r: Dictionary = inf.push("concord", "", int(sim.systems_of("concord")[0]), 0, "Test")
 	var want: float = inf.income_rate("concord") * inf.MINUTES * 60.0
 	ok(float(r.cr) > 0.0 and absf(float(g.factions.econ("concord").credits) - c0 - want) < 0.5, "a mission for the Concord pays %d CR into its treasury" % int(r.cr))
-	ok(inf.push("guild", "", 0).cr == 0.0, "work for your own divisions moves no faction")
+	ok(inf.push("haulers", "", 0).cr == 0.0, "an organisation key alone moves no faction")
+	var cc := float(g.factions.econ("concord").credits)
+	inf.on_board({"faction": "concord", "org": "kma", "kind": "salvage", "tier": 0, "planet": -1}, "")
+	ok(float(g.factions.econ("concord").credits) > cc, "a Concord body's board work (the old divisions) builds Concord power")
+	var bodies := 0
+	for i in range(80):
+		var bo: Dictionary = g.economy.make_contract()
+		if not bo.is_empty() and str(bo.get("org", "")) != "":
+			ok(str(bo.faction) == "concord" and g.orgs.known(str(bo.org)), "board work from a Concord body is posted as Concord work")
+			bodies += 1
+			break
+	ok(bodies == 1, "the Concord bodies still post board work")
 	# hurt: garrison off the target, in the mission's system
 	var s: Dictionary = g.galaxy.state()
 	for si in vh:
@@ -2857,7 +2868,7 @@ func test_influence():
 			lo = d.key
 		if g.galaxy.share(d.key) > g.galaxy.share(hi):
 			hi = d.key
-	ok(inf.pay_mult(lo) >= inf.pay_mult(hi) and inf.pay_mult(lo) <= 1.0 + inf.UNDERDOG + 0.001 and inf.pay_mult("guild") == 1.0, "the faction with least galaxy pays most (x%.2f vs x%.2f)" % [inf.pay_mult(lo), inf.pay_mult(hi)])
+	ok(inf.pay_mult(lo) >= inf.pay_mult(hi) and inf.pay_mult(lo) <= 1.0 + inf.UNDERDOG + 0.001 and inf.pay_mult("haulers") == 1.0, "the faction with least galaxy pays most (x%.2f vs x%.2f)" % [inf.pay_mult(lo), inf.pay_mult(hi)])
 
 ## Conflict contracts (plan step 2): live blockades, raids, sieges and
 ## growing colonies post real board work; doing it moves power and can end

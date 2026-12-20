@@ -74,10 +74,13 @@ func region_note(si: int) -> String:
 			return "Ore pays %d%% here: ore is mined locally, so the market is glutted." % pct
 	return "Ore pays the plain rate here: nobody local buys or mines bulk ore."
 
+## Ore pays up to 10% more with standing at the Concord's mining bodies
+## (the old divisions, now organisations in orgs.gd).
 func rep_bonus() -> float:
 	var best := 0.0
-	for k in g.S.rep:
-		best = maxf(best, float(g.S.rep[k]))
+	if g.get("orgs") != null:
+		for k in g.reputation.DIVISIONS.values():
+			best = maxf(best, g.orgs.value(str(k)))
 	return minf(0.1, floorf(best / 100.0) * 0.02)
 
 ## Unit price at a planet, including every modifier. Never below 60% of base.
@@ -198,9 +201,17 @@ func make_contract() -> Dictionary:
 		g.influence.apply_underdog(o)
 	return o
 
+## The Concord bodies (orgs.gd, the old divisions) that post each kind of
+## board work in the Concord's name.
+const BODIES := {
+	"deliver": ["haulers", "halvorsen"], "extract": ["halvorsen", "kma"], "jumpers": ["kma", "haulers"],
+	"salvage": ["halvorsen", "meridian"], "prospect": ["meridian", "kma"], "clear": ["kma", "halvorsen"],
+	"build": ["kma", "halvorsen"], "convoy": ["haulers"], "rare": ["meridian", "halvorsen"],
+}
+
 func _make_contract() -> Dictionary:
 	var c: Dictionary = g.S.contracts
-	var fac: Dictionary = g.db.data.FACTIONS[randi() % g.db.data.FACTIONS.size()]
+	var fac: Dictionary = {"key": "concord"}
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
 	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy"]
@@ -228,6 +239,10 @@ func _make_contract() -> Dictionary:
 		return {}
 	var o := {"id": int(c.get("next", 1)), "faction": fac.key, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier}
 	c.next = int(o.id) + 1
+	# work the AI factions don't post themselves comes from a Concord body
+	if ai == "" and line.is_empty():
+		var bodies: Array = BODIES.get(kind, ["kma"])
+		o.org = str(bodies[randi() % bodies.size()])
 	var reward := {"credits": 0.0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
 	if kind in g.jobs.FIELD_KINDS:
 		if not g.jobs.make(o, reward, top):
@@ -314,10 +329,18 @@ func contract_tier(o: Dictionary) -> int:
 func faction_name(key: String) -> String:
 	if g.factions.is_ai(key):
 		return str(g.factions.def(key).name)
-	for f in g.db.data.FACTIONS:
-		if f.key == key:
-			return f.name
+	if g.get("orgs") != null and g.orgs.known(key):
+		return g.orgs.name_of(key)
 	return key
+
+## Who posted a board offer: a Concord body by name with its faction
+## ("Kepler Mining Authority (Concord)"), else the faction.
+func poster_name(o: Dictionary) -> String:
+	var org := str(o.get("org", ""))
+	var fac := str(o.get("faction", ""))
+	if org != "" and g.get("orgs") != null and g.orgs.known(org):
+		return "%s (%s)" % [g.orgs.name_of(org), str(g.factions.def(fac).get("short", fac))] if g.factions.is_ai(fac) else g.orgs.name_of(org)
+	return faction_name(fac)
 
 func accept(id: int) -> bool:
 	var c: Dictionary = g.S.contracts
@@ -381,17 +404,17 @@ func complete(o: Dictionary):
 	if r.has("blueprint"):
 		var gl = g.get("goals")
 		if gl != null and gl.has_method("grant_blueprint"):
-			gl.grant_blueprint(str(r.blueprint), "Mission for " + faction_name(str(o.faction)))
-	if g.factions.is_ai(str(o.faction)):
-		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
+			gl.grant_blueprint(str(r.blueprint), "Mission for " + poster_name(o))
+	if g.get("reputation") != null:
+		g.reputation.board_gain(o)
 	else:
-		g.S.rep[o.faction] = float(g.S.rep.get(o.faction, 0.0)) + float(r.rep)
+		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
 	g.ladder.on_complete(o)
 	if g.get("reputation") != null:
 		g.reputation.on_board_mission(o, true)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
-	g.notify("Mission complete for " + faction_name(o.faction) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
+	g.notify("Mission complete for " + poster_name(o) + ": +" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
 	if g.goals:
 		var xp: float = roundf(g.pay.xp_for(float(r.credits), contract_tier(o)) + 40.0)

@@ -29,11 +29,11 @@ func build_faction(body: VBoxContainer, key: String):
 	var r: int = rp.rank(key)
 	var raw: int = rp.raw_rank(key)
 	var col := Color(rp.RANK_COL[r])
-	var kind := "Faction" if rp.is_ai(key) else "Division"
+	var kind := "Faction"
 	body.add_child(ui.header("%s  •  %s" % [str(rp.name_of(key)).to_upper(), rp.RANKS[r].to_upper()]))
 	var bar: Control = ui.bar(240, 8, col)
 	bar.value = rp.progress(key)
-	var val_txt: String = ("standing %+d" % int(rp.value(key))) if rp.is_ai(key) else ("%d rep" % int(rp.value(key)))
+	var val_txt: String = "standing %+d" % int(rp.value(key))
 	var status := "%s  •  %s  •  %s" % [kind, val_txt, rp.next_text(key)]
 	if rp.capped(key):
 		status += "  •  really %s, capped by your crime stat" % rp.RANKS[raw]
@@ -149,7 +149,7 @@ func build_log(body: VBoxContainer):
 	var n := 0
 	for i in range(lg.size() - 1, -1, -1):
 		var e: Dictionary = lg[i]
-		var d: float = float(e.d) * (1.0 if rp.is_ai(str(e.key)) else float(rp.DIV_SCALE))
+		var d: float = float(e.d)
 		body.add_child(ui.lbl("%s %+d  •  %s" % [rp.name_of(str(e.key)), roundi(d), str(e.why)], 8, ui.C_GOOD if d > 0.0 else ui.C_BAD))
 		n += 1
 		if n >= 8:

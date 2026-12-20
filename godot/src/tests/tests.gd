@@ -841,7 +841,7 @@ func test_contracts():
 func test_jobs():
 	var J = g.jobs
 	var e = g.economy
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac: String = "concord"
 	g.S.contracts.offers.clear()
 	g.S.contracts.active.clear()
 	g.S.unlocked = maxi(2, int(g.S.unlocked))      # Terra and Vulcan open
@@ -870,10 +870,10 @@ func test_jobs():
 		g.S.contracts.offers.append(o)
 		return o
 	# tiers unlock with reputation
-	g.S.rep[fac] = 0.0
+	g.S.standing[fac] = 0.0
 	var elite: Dictionary = mk.call("salvage", 2)
 	ok(J.locked(elite) and not e.accept(int(elite.id)), "Elite missions are locked without reputation")
-	g.S.rep[fac] = 300.0
+	g.S.standing[fac] = 55.0
 	ok(J.locked(elite), "v0.26: reputation alone does not open Elite missions (they also need a medium hull)")
 	g.S.hull_owned.append(3)      # the Nomad, a medium hull
 	ok(not J.locked(elite) and e.accept(int(elite.id)), "300 rep and a medium hull unlock Elite missions")
@@ -955,10 +955,10 @@ func test_jobs():
 			left += 1
 	ok(left == 0, "abandoning clears the guards")
 	# old saves: a hauling job is cancelled without penalty
-	var rep0 := float(g.S.rep[fac])
+	var rep0: float = g.factions.standing(fac)
 	g.S.contracts.active.append({"id": 77, "faction": fac, "kind": "haul", "tier": 0, "planet": 1, "stage": "pickup", "reward": {"credits": 1.0, "rp": 0.0, "bp": 0, "items": {}, "rep": 1.0}})
 	J.step(1, g.S.player, 0.1)
-	ok(g.S.contracts.active.is_empty() and float(g.S.rep[fac]) == rep0, "old hauling jobs are cancelled without penalty")
+	ok(g.S.contracts.active.is_empty() and g.factions.standing(fac) == rep0, "old hauling jobs are cancelled without penalty")
 	# blueprint rewards are safe with or without the crafting hook
 	var bp: Dictionary = mk.call("salvage", 0)
 	bp.planet = 1

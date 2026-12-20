@@ -444,7 +444,7 @@ func crime(m: Dictionary):
 	var added: int = lvl - g.law.wanted(si)
 	g.law.set_wanted(si, lvl)
 	if g.get("reputation") != null:
-		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "corp", added)
+		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "concord", added)
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
 ## You went down on foot. With any crimestat you wake up in prison;

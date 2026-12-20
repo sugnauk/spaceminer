@@ -85,11 +85,11 @@ func build_standing(body: VBoxContainer):
 		body.add_child(tr)
 	build_influence(body)
 	build_relations(body)
-	body.add_child(ui.header("YOUR DIVISIONS"))
+	body.add_child(ui.header("CONCORD BODIES"))
 	var reps: Array = []
-	for f in g.db.data.FACTIONS:
-		reps.append(f.name + " " + str(int(g.S.rep.get(f.key, 0.0))))
-	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are divisions of your corporation. They post work in the Contracts app. Reputation: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
+	for k in g.reputation.DIVISIONS.values():
+		reps.append("%s %s" % [g.orgs.name_of(str(k)), g.orgs.rank_name(str(k))])
+	body.add_child(ui.wrap_lbl("The Kepler Mining Authority, Halvorsen Heavy Industries, the Meridian Research Institute and the Free Haulers Guild are Concord bodies. Their contracts count as Concord work: they raise your Concord standing and strengthen the Concord. Their own standing: " + "  •  ".join(reps), 8, ui.C_DIM, 760))
 
 ## Mission influence: how the missions you pick have shifted faction power.
 func build_influence(body: VBoxContainer):

@@ -355,7 +355,7 @@ func dev_demo(which := "here"):
 	var here: int = g.db.system_of(int(g.S.current))
 	for si in range(g.db.systems.size()):
 		g.galaxy.reveal(si, 2)
-	var fac: String = g.db.data.FACTIONS[0].key
+	var fac := "concord"
 	var o := {"id": 9990, "faction": fac, "kind": "salvage", "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": 0}
 	var r := {"credits": 0.0, "items": {}, "rep": 10.0}
 	if g.jobs.make(o, r, 0):

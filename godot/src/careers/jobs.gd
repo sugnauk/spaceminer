@@ -107,7 +107,6 @@ func record(o: Dictionary, what: String):
 ## Hard Friendly, Veteran Trusted, Elite Honoured.
 const REP_RANK := [0, 0, 3, 4, 5]
 const REP_NAME := ["", "", "Friendly", "Trusted", "Honoured"]
-const REP_POINTS := [0.0, 0.0, 100.0, 300.0, 600.0]      # old division rep
 const REP_STANDING := [-100.0, -100.0, 15.0, 50.0, 80.0]   # AI faction standing
 
 ## Highest job tier (0-4) the poster will hand you.
@@ -120,8 +119,6 @@ func tier_unlocked(fac: String) -> int:
 			ok = rp.rank(fac) >= int(REP_RANK[t])
 		elif g.factions.is_ai(fac):
 			ok = g.factions.standing(fac) >= float(REP_STANDING[t])
-		else:
-			ok = float(g.S.rep.get(fac, 0.0)) >= float(REP_POINTS[t])
 		if ok:
 			break
 		t -= 1
@@ -138,7 +135,7 @@ func tier_need(fac: String, tier: int) -> String:
 		return "Needs %s rank%s" % [REP_NAME[tier], why]
 	if g.factions.is_ai(fac):
 		return "Needs %s standing" % REP_NAME[tier]
-	return "Needs %d rep" % int(REP_POINTS[tier])
+	return "Needs %s rank" % REP_NAME[tier]
 
 ## Highest board tier open to you: reputation and the ships you own.
 func tier_open(fac: String) -> int:
@@ -822,14 +819,12 @@ func fail(o: Dictionary, why: String):
 		g.merchant.raid_shortage(g.db.system_of(int(o.planet)))   # the goods never arrived
 	var fac := str(o.faction)
 	var rp = g.get("reputation")
-	if rp != null and rp.known(fac):
-		rp.change(fac, -2.0 if g.factions.is_ai(fac) else -5.0 / rp.DIV_SCALE, "mission failed")
-	elif g.factions.is_ai(fac):
-		g.factions.change(fac, -2.0, "mission failed")
+	if rp != null:
+		rp.board_fail(o)
 	else:
-		g.S.rep[fac] = maxf(0.0, float(g.S.rep.get(fac, 0.0)) - 5.0)
+		g.factions.change(fac, -2.0, "mission failed")
 	g.S.contracts.failed = int(g.S.contracts.get("failed", 0)) + 1
-	g.notify("Mission failed for %s: %s" % [g.economy.faction_name(fac), why], Color("#ff6b4a"))
+	g.notify("Mission failed for %s: %s" % [g.economy.poster_name(o), why], Color("#ff6b4a"))
 
 ## Every frame on the current planet, with the player's position.
 func step(wi: int, pos: Vector2, dt: float):
@@ -1222,7 +1217,7 @@ func offer_first_combat(accept := true) -> Dictionary:
 ## Dev flag --jobs: fills the board and takes an extraction, a claim-jumper
 ## and a salvage mission, parking the ship by the prize rock for renders.
 func dev_demo():
-	g.S.rep[str(g.db.data.FACTIONS[0].key)] = 140.0
+	g.orgs.change("kma", 140.0)
 	g.S.unlocked = maxi(int(g.S.unlocked), 2)
 	var made := {}
 	for i in range(120):
