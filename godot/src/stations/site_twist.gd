@@ -23,6 +23,11 @@ extends RefCounted
 ##              a cave, a back exit down a side tunnel: site_dark.gd)
 ##   distress   someone else's crewman is trapped in a side room: patch them
 ##              up (E) for a reward
+## On a planet surface job (missions play item 7, src/planets/dropships.gd)
+## the squads come down in a dropship (husks burrow up out of the ground),
+## a running bounty heads for a pickup dropship, and the distress call is
+## a pilot who bailed out somewhere off the beaten track. The surface scene
+## says so by having drop_squad(), pickup() and sos_spot().
 ## The scene keeps its state in s.twist; what lasts between visits is on the
 ## contract (tw_on, tw_end), so a twist that has happened never repeats.
 
@@ -53,7 +58,7 @@ static func setup(s):
 	if m.is_empty():
 		return
 	var k := str(m.get("mtwist", ""))
-	if k == "" or bool(m.get("tw_on", false)) or m.has("site_key"):
+	if k == "" or bool(m.get("tw_on", false)):
 		return
 	var r := RandomNumberGenerator.new()
 	r.seed = int(m.seed) ^ 0x7157
@@ -65,6 +70,10 @@ static func setup(s):
 			tw.at = r.randf_range(RIVAL_T[0], RIVAL_T[1])
 		"distress":
 			tw.at = DISTRESS_T
+			if s.has_method("sos_spot"):
+				tw.sos = {"p": s.sos_spot(r), "name": SOS_NAMES[r.randi() % SOS_NAMES.size()], "saved": false}
+				s.twist = tw
+				return
 			var pool: Array = s.side_rooms()
 			if pool.is_empty():
 				return
@@ -102,7 +111,10 @@ static func step(s, dt: float):
 			if s.t >= float(tw.at):
 				m.tw_on = true
 				s.g.audio.play("alert", Vector2.ZERO, -6.0)
-				s.g.notify("Distress call on your suit radio: %s is trapped somewhere in here. Find them for a reward" % str(tw.sos.name), Color("#ffd27a"))
+				if surface(s):
+					s.g.notify("Distress call on your suit radio: %s bailed out nearby and is pinned down. Find them for a reward" % str(tw.sos.name), Color("#ffd27a"))
+				else:
+					s.g.notify("Distress call on your suit radio: %s is trapped somewhere in here. Find them for a reward" % str(tw.sos.name), Color("#ffd27a"))
 		"flee":
 			for e in s.enemies:
 				if e.boss and not e.dead and float(e.hp) < float(e.max_hp) * RUN_AT:
@@ -113,9 +125,18 @@ static func step(s, dt: float):
 static func _door(s, k: int) -> Vector2:
 	return s.exit_p + Vector2(-30.0 + 20.0 * (k % 4), T * (0.6 + 0.5 * float(k / 4)))
 
+## A planet surface scene (squads come by dropship).
+static func surface(s) -> bool:
+	return s.has_method("drop_squad")
+
 static func _reinforce(s, m: Dictionary):
 	m.tw_on = true
 	var n: int = 2 + int(s.tier_n()) / 2
+	if surface(s):
+		s.drop_squad(n, str(m.get("foe", "bandit")), "?", func(e):
+			e.state = "fight"
+			e.hunt = true)
+		return
 	for k in range(n):
 		var e: Dictionary = s.spawn_enemy(_door(s, k), s.start_room)
 		e.state = "fight"
@@ -129,22 +150,28 @@ static func _rival(s, m: Dictionary):
 	var rf: Dictionary = s.g.ground.FOES[fk]
 	var td: Dictionary = s.td()
 	var n: int = 2 + (1 if int(s.tier_n()) >= 3 else 0)
+	if surface(s):
+		s.drop_squad(n, fk, "", func(e): _make_rival(s, e, rf, td), "A rival %s is dropping in: they want the prize too" % str(RIVAL_NAMES.get(fk, "crew")))
+		return
 	for k in range(n):
 		var e: Dictionary = s.spawn_enemy(_door(s, k), s.start_room, "")
-		e.rival = true
-		e.model = str(rf.model)
-		e.hp = float(rf.hp) * float(td.hp) * 1.2
-		e.max_hp = e.hp
-		e.dmg = float(rf.dmg) * float(td.dmg)
-		e.speed = float(rf.speed)
-		e.rate = float(rf.rate)
-		e.range = float(rf.range)
-		e.state = "fight"
-		e.goal = s.objective.get("p", s.exit_p)
-		e.name = str(rf.name).trim_suffix("s")
-		s.twist.rivals.append(e)
+		_make_rival(s, e, rf, td)
 	s.g.audio.play("alert", Vector2.ZERO)
 	s.g.notify("A rival %s has boarded behind you: they want the prize too" % str(RIVAL_NAMES.get(fk, "crew")), Color("#ff8a4a"))
+
+static func _make_rival(s, e: Dictionary, rf: Dictionary, td: Dictionary):
+	e.rival = true
+	e.model = str(rf.model)
+	e.hp = float(rf.hp) * float(td.hp) * 1.2
+	e.max_hp = e.hp
+	e.dmg = float(rf.dmg) * float(td.dmg)
+	e.speed = float(rf.speed)
+	e.rate = float(rf.rate)
+	e.range = float(rf.range)
+	e.state = "fight"
+	e.goal = s.objective.get("p", s.exit_p)
+	e.name = str(rf.name).trim_suffix("s")
+	s.twist.rivals.append(e)
 
 static func _run(s, m: Dictionary, e: Dictionary):
 	m.tw_on = true
@@ -156,6 +183,9 @@ static func _run(s, m: Dictionary, e: Dictionary):
 static func bolt(s, e: Dictionary):
 	e.runner = true
 	e.state = "fight"
+	if surface(s):
+		s.pickup(e)          # a pickup dropship comes down for them (dropships.gd)
+		return
 	var cave: bool = s.theme() == "cave" and not s.dark.get("pockets", []).is_empty()
 	var best := Vector2.INF
 	var bd := -1.0
@@ -225,8 +255,9 @@ static func draw(s, v):
 	var sos := _sos(s)
 	if sos.is_empty() or not s.visible_at(sos.p, 30.0):
 		return
-	v.put("vx_chr_crew", sos.p, PI * 0.5, 1.0, Color(0, 0, 0, 1), 0.0, sos.p.y + 0.1)
-	v.add_light(sos.p, 14.0, 60.0, Color(1.0, 0.82, 0.4), 0.55 + 0.35 * sin(float(s.t) * 5.0))
+	var gl: float = s.ground_lift(sos.p)
+	v.put("vx_chr_crew", sos.p, PI * 0.5, 1.0, Color(0, 0, 0, 1), gl, sos.p.y + 0.1)
+	v.add_light(sos.p, 14.0 + gl, 60.0, Color(1.0, 0.82, 0.4), 0.55 + 0.35 * sin(float(s.t) * 5.0))
 
 # ----------------------------------------------------------- read-outs
 
@@ -251,7 +282,7 @@ static func hud(s) -> Array:
 					out.append(["Optional: find and patch up %s  +%s CR" % [str(tw.sos.name), s.g.fmt(pay(s))], Color("#ffd27a")])
 			"flee":
 				if s.pod_p != Vector2.INF and not s.objective.get("done", false) and not s.objective.get("failed", false):
-					out.append(["Stop them before they reach the %s" % ("back exit" if s.theme() == "cave" else "escape shuttle"), Color("#ff8a4a")])
+					out.append(["Stop them before they reach the %s" % ("pickup dropship" if surface(s) else "back exit" if s.theme() == "cave" else "escape shuttle"), Color("#ff8a4a")])
 	# a cave boss who ran without the flee twist (site_dark.gd)
 	if str(tw.get("k", "")) != "flee" and bool(s.dark.get("ran", false)) and s.pod_p != Vector2.INF and not s.objective.get("done", false) and not s.objective.get("failed", false):
 		out.append(["Stop them before they reach the back exit", Color("#ff8a4a")])

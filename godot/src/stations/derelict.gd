@@ -1047,6 +1047,8 @@ func _unhandled_input(e: InputEvent):
 		melee()
 	elif c.by_id.has("suit_light") and c.hit(e, "suit_light"):
 		SiteDark.toggle(self)
+	elif c.by_id.has("foot_flare") and c.hit(e, "foot_flare"):
+		flare()
 	elif c.hit(e, "interact"):
 		interact()
 	elif c.hit(e, "gun_next") or c.hit(e, "gun_prev"):
@@ -2129,7 +2131,19 @@ func flee(e: Dictionary, dt: float):
 		e.dead = true      # gone, not killed
 		e.escaped = true
 		sparks.append({"p": pod_p, "t": 1.0, "col": Color(0.5, 0.8, 1.0)})
-		fail_objective("the target reached the escape pod" if e.get("vip", false) else ("%s got away down a back tunnel" if theme() == "cave" else "%s got away in an escape shuttle") % str(e.name))
+		fail_objective(escape_text(e))
+
+## Why the contract was lost when a runner got away (the surface scene says
+## dropship).
+func escape_text(e: Dictionary) -> String:
+	if e.get("vip", false):
+		return "the target reached the escape pod"
+	return ("%s got away down a back tunnel" if theme() == "cave" else "%s got away in an escape shuttle") % str(e.name)
+
+## A flare (night jobs on a planet surface, src/planets/night_ops.gd);
+## nothing aboard a station.
+func flare() -> bool:
+	return false
 
 ## Per-frame work for the v0.47 objectives.
 func step_mission(dt: float):

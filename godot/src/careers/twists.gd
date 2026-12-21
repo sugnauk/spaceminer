@@ -14,8 +14,8 @@ extends RefCounted
 ## o.mtwist and play out here (step(), called from jobs.step() at the job's
 ## planet). On-foot contracts (ground.gd) roll when the offer is made
 ## (roll_foot) into m.mtwist; the site scene plays them out
-## (src/stations/site_twist.gd). Surface jobs wait for the planet pass
-## (play item 7: dropships). The key is "mtwist" because cargo contracts
+## (src/stations/site_twist.gd). Planet surface jobs roll from SURFACE and
+## play out with dropships (play item 7, src/planets/dropships.gd). The key is "mtwist" because cargo contracts
 ## already use "twist" for their own kinds (merchant.gd).
 ##
 ## State on the contract dict (old saves have none and play as before):
@@ -37,6 +37,11 @@ const FOOT := {
 	"raid": ["reinforce", "rival", "distress"], "strike": ["reinforce", "distress"],
 	"defend": ["rival", "distress"], "hostage": ["reinforce", "rival", "distress"],
 	"escort": ["reinforce", "distress"], "assassin": ["reinforce", "rival"],
+}
+## Planet surface jobs (ground.gd SURFACE_TYPES): squads come by dropship.
+const SURFACE := {
+	"clear": ["reinforce", "rival", "distress"], "bounty": ["flee", "reinforce", "rival"],
+	"rescue": ["reinforce", "rival", "distress"], "salvage": ["rival", "reinforce", "distress"],
 }
 const NAMES := {"reinforce": "Reinforcements", "rival": "Rival crew", "flee": "The target ran", "distress": "Distress call"}
 
@@ -80,9 +85,8 @@ func on_accept(o: Dictionary):
 
 ## ground.gd calls this for each on-foot offer it makes (not the tutorial).
 func roll_foot(m: Dictionary, rng: RandomNumberGenerator):
-	if m.has("site_key"):
-		return       # surface jobs: the planet pass (play item 7)
-	var k := _pick(FOOT.get(str(m.get("type", "")), []), rng.randi())
+	var pools: Dictionary = SURFACE if m.has("site_key") else FOOT
+	var k := _pick(pools.get(str(m.get("type", "")), []), rng.randi())
 	if k != "":
 		m.mtwist = k
 
@@ -326,14 +330,19 @@ func draw(d, wi: int):
 func foot_debrief(m: Dictionary) -> String:
 	if not bool(m.get("tw_on", false)):
 		return ""
+	var sf := m.has("site_key")
 	match str(m.get("mtwist", "")):
 		"reinforce":
-			return "⚑ Twist: reinforcements came through the airlock"
+			return "⚑ Twist: " + ("a dropship brought them reinforcements" if sf else "reinforcements came through the airlock")
 		"rival":
-			return "⚑ Twist: a rival crew boarded for the prize"
+			return "⚑ Twist: a rival crew " + ("dropped in" if sf else "boarded") + " for the prize"
 		"flee":
+			if sf:
+				return "⚑ Twist: %s ran for a pickup dropship" % str(m.get("boss", "the target"))
 			var way := "a back way out of the cave" if str(m.get("type", "")) == "bounty" else "an escape shuttle"
 			return "⚑ Twist: %s ran for %s" % [str(m.get("boss", "the target")), way]
 		"distress":
+			if sf and str(m.get("tw_end", "")) == "met":
+				return "⚑ Twist: you patched up a downed pilot"
 			return "⚑ Twist: you patched up a stranded crewman" if str(m.get("tw_end", "")) == "met" else "⚑ Twist: a distress call went unanswered"
 	return ""
