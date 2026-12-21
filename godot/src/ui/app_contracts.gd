@@ -229,6 +229,7 @@ func _cargo(out: Array):
 		if str(jj.get("twist", "")) == "smuggle" and g.get("smuggling") != null:
 			e.desc = "Smuggling run. Deliver at the station hub.  " + g.smuggling.run_text(jj)
 		e.where = "Deliver to " + g.universe.station_name(int(jj.to))
+		e.dest_si = int(jj.to)
 		_sig(e, jj)
 		e.log = "cargo:" + (str(jj.twist) if str(jj.get("twist", "")) != "" else "plain")
 		e.tier = m.tier_of(jj)
@@ -257,6 +258,7 @@ func _cargo(out: Array):
 		e.log = "cargo:" + (str(oo.twist) if str(oo.twist) != "" else "plain")
 		e.tier = m.tier_of(oo)
 		e.where = "Deliver to " + g.universe.station_name(int(oo.to))
+		e.dest_si = int(oo.to)
 		_sig(e, oo)
 		if m.lock_text(oo) != "":
 			e.lock = m.lock_text(oo)
@@ -673,14 +675,17 @@ static func row_box(col: Color, lit: bool) -> StyleBoxFlat:
 		_rows[k] = s
 	return _rows[k]
 
-## One stripe row: title on top, a caps line in the career colour
-## (CAREER · TIER · where), a status chip and the reward in gold.
+## One stripe row (v0.204, UI overhaul stage 5): the career icon on a
+## tile edged in the poster's faction colour, title over a caps line in the
+## career colour (CAREER · where), difficulty pips, how far it is, a status
+## chip, then the credits in gold with the other rewards small beneath.
 static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button:
 	var cat: Array = CATS[e.cat]
 	var col: Color = cat[1]
+	var locked := is_locked(e)
 	var b: Button = g.ui.btn("", cb, false, "", 8)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 10.0 if g.touch else 40.0
+	b.custom_minimum_size.y = Kiosk.TOUCH_ROW_H + 10.0 if g.touch else 50.0
 	b.add_theme_stylebox_override("normal", row_box(col, selected))
 	b.add_theme_stylebox_override("hover", row_box(col, true))
 	b.add_theme_stylebox_override("pressed", row_box(col, true))
@@ -688,18 +693,18 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button
 	b.set_meta("contract", str(e.key))
 	var h := HBoxContainer.new()
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 12
+	h.offset_left = 8
 	h.offset_right = -10
-	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("separation", 10)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(h)
+	h.add_child(type_tile(g, e, 38.0, locked))
 	var nv := VBoxContainer.new()
 	nv.add_theme_constant_override("separation", 0)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nv.alignment = BoxContainer.ALIGNMENT_CENTER
 	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(nv)
-	var locked := is_locked(e)
 	var nm: Label = g.ui.lbl(str(e.title), 8, Style.DIM if locked else Style.WHITE)
 	nm.add_theme_font_override("font", g.ui.ui_bold)
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -708,8 +713,6 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button
 	var bits: Array = [str(cat[0])]
 	if bool(e.get("sig", false)):
 		bits.append("SIGNATURE")
-	if int(e.get("tier", -1)) >= 0:
-		bits.append(Tiers.name_of(int(e.tier)).to_upper())
 	if str(e.sub) != "":
 		bits.append(str(e.sub).to_upper())
 	var sl := Kiosk.caps(g, " · ".join(bits), col.lightened(0.2) if not locked else Style.DIM)
@@ -721,13 +724,140 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button
 		var stc := Kiosk.caps(g, status, Style.GOOD if e.active else (Style.DIM if locked else Style.CYAN))
 		stc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(stc)
-	var r: Label = g.ui.lbl(str(e.reward), 8, Style.DIM if locked else Style.GOLD)
-	r.add_theme_font_override("font", g.ui.ui_bold)
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(r)
+	var mid := VBoxContainer.new()
+	mid.add_theme_constant_override("separation", 3)
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.custom_minimum_size.x = 64
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(mid)
+	var ti := int(e.get("tier", -1))
+	if ti >= 0:
+		var pp := Pips.new(ti, locked)
+		pp.tooltip_text = Tiers.name_of(ti)
+		mid.add_child(pp)
+	var dist := dist_text(e)
+	if dist != "" and not str(e.sub).to_upper().contains(dist):
+		mid.add_child(Kiosk.caps(g, dist, Style.DIM))
+	var parts: Array = reward_parts(str(e.reward))
+	var rv := VBoxContainer.new()
+	rv.add_theme_constant_override("separation", 0)
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	rv.custom_minimum_size.x = 118
+	rv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(rv)
+	var r: Label = g.ui.title_lbl(str(parts[0]) if not parts.is_empty() else "", 12, Style.DIM if locked else Style.GOLD)
+	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rv.add_child(r)
+	if parts.size() > 1:
+		var ex: Label = g.ui.lbl(" · ".join(parts.slice(1)), 8, Style.DIM if locked else Style.GOOD.lerp(Style.TEXT, 0.35))
+		ex.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		ex.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		ex.clip_text = true
+		ex.custom_minimum_size.x = 118
+		ex.add_theme_font_size_override("font_size", 11)
+		rv.add_child(ex)
 	for c in [nm, sl, r]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
+
+## "2650 CR  •  +1 standing  •  6 Silicon" -> ["2650 CR", "+1 standing", "6 Silicon"]
+static func reward_parts(t: String) -> Array:
+	var out: Array = []
+	for p in t.replace("·", "•").split("•"):
+		if p.strip_edges() != "":
+			out.append(p.strip_edges())
+	return out
+
+## "HERE", "1 JUMP", "3 JUMPS" or "" when unknown.
+static func dist_text(e: Dictionary) -> String:
+	var j := int(e.get("jumps", -1))
+	if j < 0:
+		return ""
+	return "HERE" if j == 0 else ("%d JUMP%s" % [j, "" if j == 1 else "S"])
+
+## The career icon on a tile in the career colour, with a bar along its
+## foot in the poster's faction colour (none for unaffiliated work).
+static func type_tile(g, e: Dictionary, px: float, locked := false) -> PanelContainer:
+	var cat: Array = CATS[e.cat]
+	var col: Color = Style.DIM if locked else cat[1]
+	var t := PanelContainer.new()
+	t.custom_minimum_size = Vector2(px, px)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.r, col.g, col.b, 0.22)
+	sb.border_color = Color(col.r, col.g, col.b, 0.7)
+	sb.set_border_width_all(1)
+	var fac := str(e.get("fac", ""))
+	if fac != "" and g.get("factions") != null and not g.factions.def(fac).is_empty():
+		sb.border_color = g.factions.color(fac)
+		sb.border_width_bottom = 4
+		t.tooltip_text = str(g.factions.def(fac).get("name", fac))
+	t.add_theme_stylebox_override("panel", sb)
+	var ic := Style.icon_rect(str(cat[2]), maxi(2, int(px / 16.0)), col.lightened(0.25))
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(ic)
+	return t
+
+## Five slanted difficulty pips, lit up to the job's tier in its colour.
+class Pips extends Control:
+	var tier := 0
+	var dim := false
+	func _init(t: int, d := false, px := Vector2(60, 9)):
+		tier = t
+		dim = d
+		custom_minimum_size = px
+		mouse_filter = Control.MOUSE_FILTER_PASS
+	func _draw():
+		var n := Tiers.COUNT
+		var w := (size.x - (n - 1) * 3.0) / n
+		var c: Color = Style.DIM if dim else Tiers.col_of(tier)
+		for i in range(n):
+			var x := i * (w + 3.0)
+			var pts := PackedVector2Array([Vector2(x + 2.0, 0), Vector2(x + w + 2.0, 0), Vector2(x + w, size.y), Vector2(x, size.y)])
+			draw_colored_polygon(pts, c if i <= tier else Color(1, 1, 1, 0.12))
+
+## The way there as a chain of stops: you, each jump, the job. Names come
+## from the navigator's legs when the job is on the maps.
+class RouteStrip extends Control:
+	var stops: Array = []
+	var col := Style.CYAN
+	var font: Font
+	func _init(f: Font, names: Array, c: Color, w: float):
+		font = f
+		stops = names
+		col = c
+		custom_minimum_size = Vector2(w, 40)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw():
+		var n := stops.size()
+		if n < 2:
+			return
+		var x0 := 10.0
+		var x1 := size.x - 10.0
+		var y := 10.0
+		draw_line(Vector2(x0, y), Vector2(x1, y), Color(col, 0.45), 2.0)
+		for i in range(n):
+			var x := lerpf(x0, x1, float(i) / float(n - 1))
+			var end := i == 0 or i == n - 1
+			draw_circle(Vector2(x, y), 6.0 if end else 4.0, Style.GUN_DEEP)
+			draw_arc(Vector2(x, y), 6.0 if end else 4.0, 0.0, TAU, 16, Style.WHITE if i == 0 else (col if end else Color(col, 0.8)), 2.0)
+			if i == n - 1:
+				draw_circle(Vector2(x, y), 3.0, col)
+			var lab := str(stops[i])
+			if lab == "" or (not end and n > 4):
+				continue
+			var al := HORIZONTAL_ALIGNMENT_CENTER
+			var lx := x - 60.0
+			if i == 0:
+				al = HORIZONTAL_ALIGNMENT_LEFT
+				lx = x - 6.0
+			elif i == n - 1:
+				al = HORIZONTAL_ALIGNMENT_RIGHT
+				lx = x - 114.0
+			draw_string(font, Vector2(lx, y + 24.0), lab, al, 120.0, 11, Style.TEXT if end else Style.DIM)
 
 
 ## Missions pass 1: the contractor's briefing and the live objective
@@ -769,6 +899,40 @@ func _brief_block(v: VBoxContainer, e: Dictionary, w: float):
 		l.set_meta("objective", st)
 		v.add_child(l)
 
+## The stops on the way to a job: your system, each system on the route,
+## then the job's world. Empty when the job has no place on the map.
+func route_stops(e: Dictionary) -> Array:
+	var wi := -1
+	var o = e.get("job")
+	if o is Dictionary:
+		wi = int(o.get("planet", -1))
+	elif e.get("gm") is Dictionary:
+		wi = int(e.gm.get("wi", -1))
+	var here_wi := int(g.S.current)
+	var a: int = g.db.system_of(here_wi)
+	var b := -1
+	var end := ""
+	if e.has("dest_si") and g.get("universe") != null:
+		b = int(e.dest_si)
+		end = g.universe.station_name(b)
+	elif wi >= 0 and wi < g.db.planets.size():
+		b = g.db.system_of(wi)
+		end = str(g.db.planets[wi].name)
+	if b < 0 or g.get("galaxy") == null or (wi == here_wi and b == a):
+		return []
+	var out: Array = ["You · " + str(g.db.planets[here_wi].name)]
+	if a != b:
+		var r = g.galaxy.route(a, b, false)
+		var sys: Array = r if typeof(r) == TYPE_ARRAY else []
+		for i in range(1, sys.size() - 1):
+			out.append(str(g.db.systems[int(sys[i])].name))
+		# uncharted on the way: unnamed stops, one per jump
+		if sys.size() < 2:
+			for i in range(maxi(0, int(e.get("jumps", 1)) - 1)):
+				out.append("")
+	out.append(end)
+	return out
+
 ## The detail card for the selected job, with its action bar.
 func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	var ui = g.ui
@@ -779,24 +943,39 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		return v
 	var cat: Array = CATS[e.cat]
 	var tracked: bool = e.active and g.get("marks") != null and g.marks.is_tracked(str(e.key))
+	# v0.204: a banner with the big career tile beside the chip and title
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	v.add_child(head)
+	head.add_child(type_tile(g, e, 64.0, is_locked(e)))
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 2)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hv)
 	var chip: Label = ui.lbl(str(cat[0]) + ("  ·  SIGNATURE" if bool(e.get("sig", false)) else "") + ("  ·  ACTIVE" if e.active else "") + ("  ·  TRACKED" if tracked else ""), 8, cat[1])
 	chip.add_theme_font_override("font", ui.ui_caps)
 	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(chip)
+	hv.add_child(chip)
 	var tl: Label = Kit.text(ui, "title", str(e.title), Color.WHITE)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART    # a long title no longer squeezes the list
-	tl.custom_minimum_size.x = w
-	v.add_child(tl)
+	tl.custom_minimum_size.x = w - 76.0
+	hv.add_child(tl)
 	if str(e.sub) != "":
-		v.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
+		hv.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
 	if str(e.desc) != "":
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
 	_brief_block(v, e, w)
 	var ti := int(e.get("tier", -1))
 	if ti >= 0:
 		v.add_child(Kit.text(ui, "label", "Difficulty", Style.ACCENT))
-		v.add_child(ui.lbl("%s  (tier %d of %d)" % [Tiers.name_of(ti), ti + 1, Tiers.COUNT], 8, Tiers.col_of(ti)))
+		var dr := HBoxContainer.new()
+		dr.add_theme_constant_override("separation", 10)
+		var pp := Pips.new(ti, false, Vector2(90, 11))
+		pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dr.add_child(pp)
+		dr.add_child(ui.lbl("%s  (tier %d of %d)" % [Tiers.name_of(ti), ti + 1, Tiers.COUNT], 8, Tiers.col_of(ti)))
+		v.add_child(dr)
 		var ex: String = str(e.get("expect", ""))
 		if ex == "":
 			ex = str(Tiers.GEAR_TEXT[ti]) if bool(e.get("foot", false)) else str(Tiers.SHIP_TEXT[ti])
@@ -804,11 +983,24 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	if str(e.where) != "":
 		v.add_child(Kit.text(ui, "label", "Where", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(str(e.where), 8, Style.TEXT, w))
+		var stops := route_stops(e)
+		if stops.size() >= 2:
+			v.add_child(RouteStrip.new(ui.ui_bold, stops, cat[1], w))
 	if str(e.get("sway", "")) != "":
 		v.add_child(Kit.text(ui, "label", "Faction power", Style.ACCENT))
 		v.add_child(ui.wrap_lbl(str(e.sway), 8, Style.TEXT, w))
 	v.add_child(Kit.text(ui, "label", "Reward", Style.ACCENT))
-	v.add_child(ui.title_lbl(str(e.reward), 16, Style.GOLD))
+	var parts: Array = reward_parts(str(e.reward))
+	v.add_child(ui.title_lbl(str(parts[0]) if not parts.is_empty() else str(e.reward), 16, Style.GOLD))
+	if parts.size() > 1:
+		var rf := HFlowContainer.new()
+		rf.add_theme_constant_override("h_separation", 6)
+		rf.add_theme_constant_override("v_separation", 4)
+		for p_ in parts.slice(1):
+			var rc: Label = ui.lbl(str(p_), 8, Style.GOOD)
+			rc.add_theme_stylebox_override("normal", Style.chip(Style.GOOD))
+			rf.add_child(rc)
+		v.add_child(rf)
 	var rec := record_text(str(e.get("log", "")))
 	if rec != "":
 		v.add_child(Kit.text(ui, "label", "Your record", Style.ACCENT))
