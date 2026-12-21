@@ -476,6 +476,13 @@ class Terminal extends Char.Base:
 			action("Unload and sell ore  ·  %s CR" % g.fmt(float(offer.cr)), func():
 				ind.sell_hold()
 				rebuild(), int(offer.n) <= 0, "This station's market won't take what you carry" if int(offer.n) <= 0 else "")
+		# v0.189 cargo storage here (or your base's bay), moved by the loader robots
+		var cb = g.get("cbay")
+		if cb != null:
+			var stored: int = cb.units_at("base" if room.home else cb.here_station())
+			action("Cargo storage  ·  %s" % ("%d units stored" % stored if stored > 0 else "empty"), func():
+				close()
+				room.open_cargo.call_deferred(), false, "", false)
 		var rc: float = ops.repair_cost()
 		if rc > 0.0:
 			var poor := float(g.S.credits) < rc

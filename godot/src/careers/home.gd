@@ -61,6 +61,8 @@ const MODULES := {
 		"desc": "Repairs at a discount, paint jobs, mods and fitting stored equipment."},
 	"paint": {"name": "Paint and mods bay", "size": [1, 1], "cost": 10000, "power": -1, "life": 0, "col": "#ff6a9a", "hub": true,
 		"desc": "A spray booth with two paint robots: repaint your ship and fit hull mods at home."},
+	"cargo": {"name": "Cargo bay", "size": [2, 2], "cost": 0, "power": 0, "life": 0, "col": "#e0a23a", "hub": true,
+		"desc": "Stored cargo stands on its floor grid as crates; loader drones carry them to and from your ship (careers/cargo_bay.gd)."},
 	"obs": {"name": "Observation deck", "size": [1, 1], "cost": 20000, "power": -1, "life": -1, "col": "#7fb8ff", "hub": true,
 		"desc": "A glass floor over open space, chairs to watch it from and room for decor."},
 	"trophy": {"name": "Trophy room", "size": [1, 1], "cost": 5000, "power": -1, "life": -1, "col": "#ffcf4a",
@@ -92,7 +94,7 @@ const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["stor
 ## workshop east and your quarters south. A bought room joins the far end
 ## of its wing (relayout()), so there is no plot to plan: just buy and sell.
 ## Owned stations (colonies) keep the old grid planner ("layout": "grid").
-const WING_OF := {"hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
+const WING_OF := {"cargo": "north", "hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
 	"armoury": "west", "range": "west", "workshop": "east", "paint": "east", "storage": "east", "ore": "east",
 	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south"}
 const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
@@ -262,15 +264,24 @@ static func relayout(h: Dictionary):
 	# v0.177 the hangar gallery: one bay per ship, left to right in the
 	# order you set at the hangar terminal, the row centred on the hub
 	(by.north as Array).sort_custom(func(a, b): return int(a.get("ord", int(a.id))) < int(b.get("ord", int(b.id))))
+	# v0.189 the cargo bay stands at the row's west end, off the centring
+	var hold_rooms: Array = (by.north as Array).filter(func(c): return str(c.key) == "cargo")
+	var row: Array = (by.north as Array).filter(func(c): return str(c.key) != "cargo")
 	var width := 0
-	for c in by.north:
+	for c in row:
 		width += cell_size(c).x
 	var bx := -((width - 1) / 2)
-	for c in by.north:
+	var west := bx
+	for c in row:
 		var s := cell_size(c)
 		c.y = -s.y
 		c.x = bx
 		bx += s.x
+	for c in hold_rooms:
+		var s2 := cell_size(c)
+		west -= s2.x
+		c.x = west
+		c.y = -s2.y
 
 ## v0.181 can you paint and mod at home? A hub base needs its paint and
 ## mods bay; an owned station's workshop still does it all.
@@ -713,6 +724,8 @@ func remove_lock(id: int) -> String:
 		var w := str(c.get("wing", ""))
 		if WING_ROOT.get(w, "") == str(c.key) and cells_of(str(c.key)).size() <= 1:
 			return "The wing's first room stays"
+		if str(c.key) == "cargo":
+			return "The cargo bay stays"
 		if w == "north":
 			return "Bays come and go with your ships: hide one at the hangar terminal"
 		return ""
@@ -884,9 +897,11 @@ func sync_bays():
 	var keep: Array = []
 	var refund := 0.0
 	var old_ids := {}
+	var has_cargo := false
 	for c in h.cells:
-		if str(c.get("wing", "")) != "north":
+		if str(c.get("wing", "")) != "north" or str(c.key) == "cargo":
 			keep.append(c)
+			has_cargo = has_cargo or str(c.key) == "cargo"
 		elif c.has("hull"):
 			old_ids[int(c.hull)] = int(c.id)
 		else:
@@ -905,6 +920,10 @@ func sync_bays():
 		if id2 == int(h.next_id):
 			h.next_id = id2 + 1
 		keep.append({"id": id2, "key": "hangar_s", "wing": "north", "hull": -1, "ord": 0, "x": 0, "y": 0})
+	if not has_cargo:
+		# v0.189 every hub base has a cargo bay by the hangar (free)
+		keep.append({"id": int(h.next_id), "key": "cargo", "wing": "north", "x": 0, "y": 0})
+		h.next_id = int(h.next_id) + 1
 	h.cells = keep
 	if refund > 0.0:
 		g.S.credits = float(g.S.credits) + refund

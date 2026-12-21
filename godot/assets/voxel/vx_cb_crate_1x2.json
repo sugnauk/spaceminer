@@ -1,0 +1,11 @@
+{
+ "name": "vx_cb_crate_1x2",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 34,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
