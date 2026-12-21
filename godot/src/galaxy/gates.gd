@@ -37,6 +37,13 @@ const EXIT := 450.0             # arrival point inside the far gate
 const QUEUE_STEP := 2.5         # seconds per freighter ahead of you
 const SCAN_TIME := 3.0
 const SPOOL := 4.0
+## v0.188 gate animation: after the spool the ring fires (FIRE_T s, skipped
+## in smoke tests): the vortex inside it collapses onto the ship, a flash and
+## a shockwave, then the tunnel in the gate's territory colour. The far gate
+## throws you out of a shockwave of its own (BURST_T s).
+const FIRE_T := 1.1
+const BURST_T := 1.4
+const SEGMENTS := 8             # ring segments that spin up with the spool
 ## Customs chance at a gate, by the territory that runs it.
 const CUSTOMS := {
 	"concord": {"highway": 0.7, "lane": 0.35},
@@ -67,6 +74,7 @@ var seq := {}                   # the sequence you are in: {id, phase, t, ahead,
 var trip := {}                  # a map trip under way: {dest (wi), s}
 var approach := ""              # gate id a lightspeed trip is heading for
 var arrive := {}                # {si, id, from}: the jump in flight
+var burst := {}                 # {id, t}: the arrival gate's shockwave (runtime)
 var rng := RandomNumberGenerator.new()
 
 func _init(game):
@@ -343,8 +351,11 @@ func step(dt: float):
 	if (g.S.player as Vector2).distance_to(gt2.p) > LEAVE:
 		cancel("Left the %s: jump cancelled" % str(gt2.name))
 		return
-	# hold position in the queue
-	g.S.velocity = (g.S.velocity as Vector2).lerp((Vector2(gt2.p) - g.S.player) * 0.5, minf(1.0, dt * 2.0))
+	# hold position in the queue (the firing ring pulls you to its heart)
+	var pull := 2.2 if str(seq.phase) == "fire" else 0.5
+	g.S.velocity = (g.S.velocity as Vector2).lerp((Vector2(gt2.p) - g.S.player) * pull, minf(1.0, dt * (5.0 if pull > 1.0 else 2.0)))
+	if str(seq.phase) == "fire" or str(seq.phase) == "spool":
+		g.S.facing = lerp_angle(float(g.S.facing), Vector2(gt2.dir).angle(), minf(1.0, dt * 3.0))
 	seq.t = float(seq.t) - dt
 	if float(seq.t) > 0.0:
 		return
@@ -363,6 +374,15 @@ func step(dt: float):
 		"scan":
 			_end_scan(gt2)
 		"spool":
+			if g.smoke:
+				fire(gt2)
+			else:
+				# the ring fires: the vortex pulls you in, then the jump
+				seq.phase = "fire"
+				seq.t = FIRE_T
+				if g.get("audio") != null:
+					g.audio.play("warp", gt2.p)
+		"fire":
 			fire(gt2)
 
 func _held() -> bool:
@@ -434,7 +454,7 @@ func fire(gt: Dictionary) -> bool:
 	var tl := toll(gt)
 	var fuel := fuel_cost(gt)
 	arrive = {"si": to_si, "id": "%s@%d" % [str(gt.route), to_si], "from": int(gt.si), "s": g.S}
-	var started: bool = g.scenes.jump(to_wi) if g.get("scenes") != null else g.travel(to_wi)
+	var started: bool = g.scenes.jump(to_wi, 0.0, {"gate": TERR_COLS.get(str(gt.terr), Color("#9fe8ff"))}) if g.get("scenes") != null else g.travel(to_wi)
 	if not started:
 		arrive = {}
 		return false
@@ -469,6 +489,7 @@ func _out_of_gate(a: Dictionary):
 	g.S.player = (Vector2(gt.p) - Vector2(gt.dir) * EXIT).round()
 	g.S.velocity = -Vector2(gt.dir) * 80.0
 	g.waypoint = null
+	burst = {"id": str(gt.id), "t": BURST_T, "s": g.S}
 	# crossing a border
 	var t_from := territory(int(a.from))
 	var t_to := str(gt.terr)
@@ -526,6 +547,10 @@ func _queue_target(gt: Dictionary) -> int:
 	return base + int(abs(hash(str(gt.id))) % 2)
 
 func _step_queues(dt: float):
+	if not burst.is_empty():
+		burst.t = float(burst.t) - dt
+		if float(burst.t) <= 0.0 or not is_same(burst.s, g.S):
+			burst = {}
 	var mine := str(seq.get("id", "")) if busy() else ""
 	for gt in here_list():
 		var q := _queue(gt)
@@ -567,6 +592,8 @@ func hud_text() -> String:
 			return "CUSTOMS SCAN %d s" % int(ceil(float(seq.t)))
 		"spool":
 			return "GATE SPOOLING %d s" % int(ceil(float(seq.t)))
+		"fire":
+			return "GATE FIRING"
 	return ""
 
 # ------------------------------------------------------------------ drawing
@@ -594,17 +621,91 @@ func draw(dr, _wi: int):
 			continue
 		var col: Color = TERR_COLS.get(str(gt.terr), Color("#9fe8ff"))
 		var mine := busy() and str(seq.id) == str(gt.id)
-		var pulse := 0.5 + 0.5 * sin(float(g.time) * (6.0 if mine and phase() == "spool" else 2.0))
+		var ph := phase() if mine else ""
+		var pulse := 0.5 + 0.5 * sin(float(g.time) * (6.0 if ph == "spool" else 2.0))
 		var q := _queue(gt)
 		var a := 0.35 + 0.25 * pulse + float(q.flash)
 		var w := 4.0 / maxf(0.2, g.zoom)
 		dr.ci.draw_arc(gt.p, 230.0, 0, TAU, 64, Color(col, minf(1.0, a)), w)
 		dr.ci.draw_arc(gt.p, 190.0, 0, TAU, 56, Color(col, minf(1.0, a * 0.6)), w * 0.6)
-		if mine and phase() == "spool":
-			var k := 1.0 - float(seq.t) / SPOOL
-			dr.ci.draw_circle(gt.p, 185.0 * k, Color(col, 0.25))
+		if ph == "spool" or ph == "fire":
+			var k := 1.0 - float(seq.t) / SPOOL if ph == "spool" else 1.0
+			var f := 1.0 - float(seq.t) / FIRE_T if ph == "fire" else 0.0
+			_draw_spool(dr, gt, col, k, f, w)
+		elif not burst.is_empty() and str(burst.id) == str(gt.id):
+			_draw_burst(dr, gt, col, 1.0 - float(burst.t) / BURST_T, w)
 		if float(q.flash) > 0.0:
 			dr.ci.draw_circle(gt.p, 220.0, Color(1, 1, 1, float(q.flash) * 0.5))
 		var near := (g.S.player as Vector2).distance_to(gt.p) < 1600.0
 		if g.zoom < 0.55 or near:
 			dr.label(gt.p + Vector2(0, -270), str(gt.name).to_upper(), col, 8 if g.zoom >= 0.55 else int(clampf(8.0 / g.zoom, 8, 60)))
+
+## The ring spinning up (k 0..1 over the spool) and firing (f 0..1): ring
+## segments that spin faster and close up, arcs of energy from the beacons,
+## a swirling vortex that fills the ring, and at the fire the vortex
+## collapses to a white core, a flash and a shockwave.
+func _draw_spool(dr, gt: Dictionary, col: Color, k: float, f: float, w: float):
+	var ci = dr.ci
+	var c: Vector2 = gt.p
+	var t := float(g.time)
+	var reduced: bool = g.settings.get("motion", false) if g.get("settings") != null else false
+	var hot := col.lerp(Color(1, 1, 1), 0.35 + 0.5 * f)
+	# spinning segments: start apart, close up into one ring as it charges
+	var spin := t * (0.6 + 7.0 * k * k + 10.0 * f)
+	var gap := lerpf(0.45, 0.05, k) * TAU / SEGMENTS
+	for i in range(SEGMENTS):
+		var a0 := spin + TAU * float(i) / SEGMENTS
+		ci.draw_arc(c, 212.0, a0, a0 + TAU / SEGMENTS - gap, 10, Color(hot, 0.5 + 0.5 * k), w * (1.6 + 1.4 * k))
+		ci.draw_arc(c, 248.0, -a0 * 0.7, -a0 * 0.7 + TAU / SEGMENTS * 0.5, 6, Color(col, 0.3 + 0.4 * k), w)
+	# energy arcs from the beacons into the ring
+	if not reduced:
+		var side: Vector2 = Vector2(gt.dir).orthogonal()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(t * 14.0) + abs(hash(str(gt.id)))
+		for b in [side * 240.0, -side * 240.0]:
+			if rng.randf() > 0.25 + 0.75 * k:
+				continue
+			var from: Vector2 = c + b
+			var to: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * 200.0
+			var prev := from
+			for s in range(1, 7):
+				var u := float(s) / 6.0
+				var pt := from.lerp(to, u) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 26.0 * (1.0 - absf(u - 0.5) * 2.0 + 0.2)
+				ci.draw_line(prev, pt, Color(hot, 0.85), w * 0.8)
+				prev = pt
+	# the vortex: spiral arms winding into the centre, filling as it charges
+	var fill := clampf(k * 1.2, 0.0, 1.0) * (1.0 - f * 0.6)
+	var arms := 5
+	for arm in range(arms):
+		var prev2 := Vector2.INF
+		for s in range(18):
+			var u2 := float(s) / 17.0
+			var r := 190.0 * (1.0 - u2) * (1.0 - f * 0.85)
+			var ang := spin * 1.5 + TAU * float(arm) / arms + u2 * 4.2
+			var pt2 := c + Vector2.from_angle(ang) * r
+			if prev2 != Vector2.INF:
+				ci.draw_line(prev2, pt2, Color(col.lerp(Color.WHITE, u2 * 0.6), fill * 0.55 * (0.3 + u2)), w * (0.6 + 1.6 * u2))
+			prev2 = pt2
+	ci.draw_circle(c, 180.0 * (1.0 - f * 0.85), Color(col, 0.08 + 0.17 * k))
+	ci.draw_circle(c, 30.0 + 50.0 * k * (1.0 - f) + 120.0 * f * f, Color(hot, 0.25 + 0.5 * k))
+	if f > 0.0:
+		# the fire: a white core, then a flash and a shockwave as you go
+		ci.draw_circle(c, 20.0 + 60.0 * f, Color(1, 1, 1, 0.5 + 0.5 * f))
+		if f > 0.7:
+			var e := (f - 0.7) / 0.3
+			ci.draw_arc(c, 230.0 + 500.0 * e, 0, TAU, 64, Color(hot, 1.0 - e), w * (6.0 - 4.0 * e))
+			ci.draw_circle(c, 260.0 * e, Color(1, 1, 1, 0.6 * e))
+
+## The arrival gate throws you out (e 0..1): a white flash, a shockwave
+## running out past the ring, and its segments spinning down.
+func _draw_burst(dr, gt: Dictionary, col: Color, e: float, w: float):
+	var ci = dr.ci
+	var c: Vector2 = gt.p
+	var hot := col.lerp(Color.WHITE, 0.5 * (1.0 - e))
+	ci.draw_circle(c, 220.0, Color(1, 1, 1, 0.6 * (1.0 - e) * (1.0 - e)))
+	ci.draw_arc(c, 230.0 + 900.0 * e, 0, TAU, 72, Color(hot, (1.0 - e) * 0.9), w * (7.0 - 5.0 * e))
+	ci.draw_arc(c, 230.0 + 500.0 * e, 0, TAU, 64, Color(col, (1.0 - e) * 0.5), w * 2.0)
+	var spin := float(g.time) * 6.0 * (1.0 - e)
+	for i in range(SEGMENTS):
+		var a0 := spin + TAU * float(i) / SEGMENTS
+		ci.draw_arc(c, 212.0, a0, a0 + TAU / SEGMENTS * 0.8, 10, Color(hot, 0.9 * (1.0 - e)), w * 2.4)

@@ -182,6 +182,16 @@ func mass_now() -> float:
 const CRUISE_MULT := 5.0
 const CRUISE_SPOOL := 1.5
 const CRUISE_CLEAR := 320.0      # nothing solid this close (plus the look ahead)
+## Field cruise (v0.188): rocks near no longer drop you out of cruise. In an
+## asteroid field the drive runs at FIELD_MULT times top speed (cruise is 5x,
+## lightspeed far more) behind a deflector: the nav computer steers round
+## the rocks ahead, and a rock you still touch glances off the field (you
+## slide past it, no crash damage). Stations, ships and hostiles still block.
+const FIELD_MULT := 3.5
+const FIELD_LOOK := 0.45         # seconds of flight the rock avoidance looks ahead
+const FIELD_STEER := 1.8         # how hard it steers round a rock ahead
+var cruise_field := false        # the cruise under way is a field cruise
+var field_k := 0.0               # 0..1 blend from open cruise to field cruise
 ## v0.86: thrust outside cruise (manoeuvring, dogfights, escorts, mining)
 ## burns 15% of what it did: a tank used to hold about a minute of full
 ## thrust, so one fight or a convoy escort left you drifting and paying the
@@ -198,8 +208,10 @@ var cruise_toggle := false       # cruise left on from the quick menu (pads)
 func cruising() -> bool:
 	return cruise_k > 0.05
 
-## Why cruise is blocked here, or "" when it is clear to engage.
-func cruise_block(v: Vector2) -> String:
+## Why cruise is blocked here, or "" when it is clear to engage. With
+## field_ok, rocks don't block it (field cruise); lightspeed still asks
+## without, so it never spools inside a field.
+func cruise_block(v: Vector2, field_ok := false) -> String:
 	if float(g.S.fuel) <= 0.0:
 		return "no fuel"
 	if docking() or g.rescue_active():
@@ -209,9 +221,10 @@ func cruise_block(v: Vector2) -> String:
 	var p: Vector2 = g.S.player
 	var look := p + v * 0.6
 	var wi := int(g.S.current)
-	for q in [p, look]:
-		if not g.rocks.query(wi, q, CRUISE_CLEAR).is_empty():
-			return "rocks near"
+	if not field_ok:
+		for q in [p, look]:
+			if not g.rocks.query(wi, q, CRUISE_CLEAR).is_empty():
+				return "rocks near"
 	for b in bodies(wi):
 		if p.distance_to(b[0]) < float(b[1]) + CRUISE_CLEAR or look.distance_to(b[0]) < float(b[1]) + CRUISE_CLEAR:
 			return "too close to a station"
@@ -221,14 +234,53 @@ func step_cruise(dt: float, v: Vector2) -> void:
 	if float(g.S.fuel) <= 0.0:
 		cruise_toggle = false
 	var want: bool = Input.is_action_pressed("cruise") or cruise_auto or cruise_toggle
-	cruise_why = cruise_block(v) if want else ""
+	cruise_why = cruise_block(v, true) if want else ""
 	if want and cruise_why == "":
+		cruise_field = in_field(v)
 		cruise_spool = minf(CRUISE_SPOOL, cruise_spool + dt)
 		if cruise_spool >= CRUISE_SPOOL:
 			cruise_k = minf(1.0, cruise_k + dt / 0.8)
 	else:
 		cruise_spool = 0.0
 		cruise_k = maxf(0.0, cruise_k - dt / (0.25 if cruise_why != "" else 0.6))
+	field_k = move_toward(field_k, 1.0 if cruise_field else 0.0, dt / 0.6)
+	if cruise_k <= 0.0:
+		cruise_field = false
+
+## Rocks round the ship or along its path: cruise here is a field cruise.
+func in_field(v: Vector2) -> bool:
+	var p: Vector2 = g.S.player
+	var wi := int(g.S.current)
+	for q in [p, p + v * 0.6]:
+		if not g.rocks.query(wi, q, CRUISE_CLEAR).is_empty():
+			return true
+	return false
+
+## The nav computer's steer in a field cruise: a sideways push away from the
+## nearest rock on the line ahead. Returns the change to the velocity.
+func field_avoid(p: Vector2, v: Vector2, dt: float) -> Vector2:
+	var sp := v.length()
+	if sp < 1.0:
+		return Vector2.ZERO
+	var fwd := v / sp
+	var ahead := sp * FIELD_LOOK
+	var push := Vector2.ZERO
+	var wi := int(g.S.current)
+	for r in g.rocks.query(wi, p + fwd * ahead * 0.5, ahead * 0.5 + 60.0):
+		var rel: Vector2 = Vector2(r.p) - p
+		var along := rel.dot(fwd)
+		if along <= 0.0 or along > ahead:
+			continue
+		var side := rel - fwd * along
+		var clear := float(r.size) * ROCK_SOLID + SHIP_R + 24.0
+		var off := side.length()
+		if off >= clear:
+			continue
+		var away := -side / off if off > 0.01 else fwd.orthogonal()
+		push += away * (1.0 - off / clear) * (1.0 - along / ahead)
+	if push == Vector2.ZERO:
+		return Vector2.ZERO
+	return push.limit_length(1.0) * sp * FIELD_STEER * dt * field_k * cruise_k
 
 ## Flight. dir = desired direction (input or autopilot), length 0..1.
 func fly(dir: Vector2, dt: float):
@@ -241,8 +293,9 @@ func fly(dir: Vector2, dt: float):
 		dir = Vector2.ZERO
 	step_cruise(dt, v)
 	if cruise_k > 0.0:
-		top *= lerpf(1.0, CRUISE_MULT, cruise_k)
-		accel *= lerpf(1.0, CRUISE_MULT * 0.8, cruise_k)
+		var mult := lerpf(CRUISE_MULT, FIELD_MULT, field_k)
+		top *= lerpf(1.0, mult, cruise_k)
+		accel *= lerpf(1.0, mult * 0.8, cruise_k)
 	boost = not dry and cruise_k <= 0.0 and Input.is_action_pressed("boost") and (g.controls == null or not g.controls.ui_captures_any()) and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
 	if boost:
 		top *= float(st.boost)
@@ -309,6 +362,10 @@ func fly(dir: Vector2, dt: float):
 			thrust_dir = dir.normalized()
 		v *= exp(-0.12 * dt)
 		v = v.limit_length(top * 1.3)
+	if field_k > 0.0 and cruise_k > 0.0:
+		# field cruise: the nav computer bends the line round rocks ahead
+		var spd := v.length()
+		v = (v + field_avoid(S.player, v, dt)).limit_length(spd)
 	S.velocity = v
 	var fwdv := Vector2.from_angle(facing)
 	thrust_vis = lerpf(thrust_vis, clampf(thrust_dir.dot(fwdv), 0.0, 1.0) * (1.5 if boost else 1.0), minf(1.0, dt * 10))
@@ -402,6 +459,10 @@ func collide(p: Vector2, dt := 0.016) -> Vector2:
 			var n := d / dl if dl > 0.01 else Vector2.DOWN
 			p = r.p + n * rr
 			var into := -v.dot(n)
+			if into > 0.0 and cruise_field and cruise_k > 0.0:
+				# the deflector: slide along the rock, no bounce, no damage
+				v += n * into
+				continue
 			if into > 0.0:
 				v += n * into * (1.0 + BOUNCE)
 				if into > hit:

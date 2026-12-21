@@ -147,7 +147,8 @@ func _finish_now():
 ## Jump to a planet in another system: a live tunnel, travel behind the veil.
 ## dur: how long the tunnel lasts (0 = the sequence's own 2.4 s); a trip to
 ## another planet passes universe.trip_tunnel() (task 4.6).
-func jump(pi: int, dur := 0.0) -> bool:
+## extra: more tunnel options ({"gate": Color} tints a gate jump's tunnel).
+func jump(pi: int, dur := 0.0, extra := {}) -> bool:
 	if not g.progress.planet_open(pi) or pi == int(g.S.current) or busy():
 		return false
 	if g.smoke:
@@ -168,6 +169,7 @@ func jump(pi: int, dur := 0.0) -> bool:
 		label = str(g.db.planets[pi].name).to_upper()
 		sub = str(g.db.systems[si].name)
 	var opts := {"dur": dur} if dur > 0.0 else {}
+	opts.merge(extra)
 	if si == g.db.system_of(int(g.S.current)):
 		# a trip inside the system shows its route and the planets it passes
 		opts["route"] = {"from": int(g.S.current), "to": pi}
@@ -399,6 +401,25 @@ class JumpTunnel extends Seq:
 		tr.rate = lerpf(float(tr.get("rate", 1.0)), want, minf(1.0, dt * 2.0))
 		tr.off = off
 		tr.on_t = float(tr.get("on_t", 0.0)) + dt * on
+	## A gate jump's tunnel (gates.gd): gate rings in the territory's colour
+	## rushing past, each in spinning segments like the ring you fired from,
+	## round a bright core, with a flash in the colour as it opens.
+	func _gate_rings(ci: Control, tr: Dictionary, c: Vector2, steer: Vector2, size: Vector2, reach: float, t: float, strength: float):
+		var gc: Color = tr.opts.gate
+		var open_k := clampf(float(tr.t) / 0.35, 0.0, 1.0)
+		if open_k < 1.0:
+			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(gc.lerp(Color.WHITE, 0.6), 0.7 * (1.0 - open_k)))
+		for i in range(12):
+			var z := fposmod(float(i) / 12.0 + t * 1.1, 1.0)
+			var r := z * z * reach
+			var ring_c := c + steer * size * 0.12 * z
+			var col := Color(gc, 0.55 * strength * z)
+			var spin := t * (1.5 if i % 2 else -1.5) + float(i) * 0.7
+			for sgi in range(8):
+				var a0 := spin + TAU * float(sgi) / 8.0
+				ci.draw_arc(ring_c, r, a0, a0 + TAU / 8.0 * 0.78, 8, col, 1.5 + 4.0 * z)
+		ci.draw_circle(c, size.y * 0.04, Color(gc.lerp(Color.WHITE, 0.7), 0.6 * strength))
+		ci.draw_circle(c, size.y * 0.09, Color(gc, 0.18 * strength))
 	func draw(ci: Control, k: float, tr: Dictionary):
 		var g = ci.hub.g
 		var size := ci.size
@@ -433,6 +454,8 @@ class JumpTunnel extends Seq:
 				var z3 := fposmod(float(i) / 10.0 + t * 1.3 * rate, 1.0)
 				var p3 := proj(size, lane_at(tr, t + (1.0 - z3) * 1.2), z3)
 				ci.draw_circle(p3, 2.0 + 8.0 * z3 * z3, Color(0.6, 1.0, 0.9, strength * minf(1.0, z3 * 1.6)))
+		elif tr.opts.has("gate"):
+			_gate_rings(ci, tr, c, steer, size, reach, t, strength)
 		else:
 			for i in range(10):
 				var z := fposmod(float(i) / 10.0 + t * 0.9, 1.0)

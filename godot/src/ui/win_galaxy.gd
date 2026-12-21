@@ -106,6 +106,11 @@ func fill_galaxy_side(side: VBoxContainer):
 		_fact_rows(side, si)
 		return
 	side.add_child(ui.lbl(str(s.name).to_upper(), 16, Color(s.star)))
+	# travel first: the jump and route buttons sit at the top, above the
+	# description and facts, so getting somewhere is one click
+	_travel_side(side, si, here)
+	_route_side(side, si, here)
+	side.add_child(ui.spacer(4))
 	side.add_child(ui.wrap_lbl(str(s.desc), 8, ui.C_DIM, 280))
 	_fact_rows(side, si)
 	# region hazard (regions.gd, region_fx.gd): what it does and the counter,
@@ -160,29 +165,8 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Resources: " + ", ".join(names), 8, ui.C_DIM, 280))
 	else:
 		side.add_child(ui.lbl("%d planets, not surveyed" % int(s.count), 8, ui.C_DIM))
-	_route_side(side, si, here)
 	_notes_side(side, si)
 	_mission_side(side, si)
-	# ---- orders
-	side.add_child(ui.spacer(4))
-	side.add_child(ui.lbl("ORDERS", 8, ui.C_DIM))
-	if si != here:
-		var jlock: String = g.galaxy.jump_lock(si)
-		side.add_child(ui.btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
-			ui.close()
-			g.galaxy.jump(si), jlock != "", jlock, 8))
-		var gnote: String = g.gates.note(si)
-		if gnote != "":
-			side.add_child(ui.wrap_lbl("Jump gate: " + gnote, 8, ui.C_DIM, 280))
-	if si != here and g.galaxy.drive_jump(si):
-		side.add_child(ui.wrap_lbl("Jump drive: straight there, no route (%d drive fuel, spools %d s)." % [
-			int(ceil(g.universe.DRIVE_JUMP * g.routes.drive_fuel(here, si) * g.rfx.jump_fuel(here, si))), int(g.routes.spool_time())], 8, ui.C_ACC, 280))
-	if not g.progress.system_open(si):
-		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 8, ui.C_DIM, 280))
-	if ui.galaxy_ctrl.zoom_target < 0.5:
-		side.add_child(ui.btn("Open system view", func(): ui.galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
-	else:
-		side.add_child(ui.btn("Back to galaxy map", func(): ui.galaxy_ctrl.close_system(), false, "Or scroll out", 8))
 	# ---- planet
 	var pi: int = ui.galaxy_ctrl.planet_sel
 	if pi < 0 or g.db.system_of(pi) != si or kn < 2:
@@ -191,6 +175,7 @@ func fill_galaxy_side(side: VBoxContainer):
 	var w: Dictionary = g.S.worlds[pi]
 	side.add_child(ui.spacer())
 	side.add_child(ui.lbl(pl.name.to_upper(), 16, ui.C_GOLD))
+	var open: bool = g.progress.planet_open(pi)
 	side.add_child(ui.lbl(str(pl.env.get("label", "")) + " • " + g.rocks.belt_name(pi) + " • hardness " + str(pl.hard), 8, ui.C_TEXT))
 	side.add_child(ui.wrap_lbl(str(pl.env.get("desc", "")), 8, ui.C_DIM, 280))
 	side.add_child(ui.lbl(str(w.rocks.size()) + " rocks in the belt", 8, ui.C_TEXT))
@@ -203,25 +188,6 @@ func fill_galaxy_side(side: VBoxContainer):
 		if not pnames.has(nm2):
 			pnames.append(nm2)
 	side.add_child(ui.wrap_lbl("Resources: " + ", ".join(pnames), 8, ui.C_DIM, 280))
-	var open: bool = g.progress.planet_open(pi)
-	if pi == int(g.S.current):
-		side.add_child(ui.lbl("You are here.", 8, ui.C_ACC))
-	elif open:
-		if si == here:
-			var ll: String = g.universe.travel_lock(pi)
-			side.add_child(ui.btn("Lightspeed here (%d drive fuel)" % int(g.universe.drive_cost(pi)), func():
-				ui.close()
-				g.universe.go(pi), ll != "", ll, 16))
-		else:
-			var tl: String = g.galaxy.jump_lock(si)
-			side.add_child(ui.btn("Jump here", func():
-				ui.close()
-				g.galaxy.jump(si, pi), tl != "", tl, 16))
-	else:
-		var cl: String = g.galaxy.jump_lock(si)
-		side.add_child(ui.btn("Jump here to chart it", func():
-			ui.close()
-			g.galaxy.jump(si), cl != "", cl, 16))
 	if not open:
 		return
 	# fleet order: send a whole fleet from the current planet here
@@ -453,6 +419,57 @@ static func age_text(secs: float) -> String:
 ## it as a stop, take it off, clear, or jump towards the next stop. The
 ## planner (task 4.4) lists each profile's route and cost; pick one, and
 ## optionally a faction to route around.
+## The travel buttons at the top of the side panel: jump (a gated trip runs
+## gate to gate on its own), the system view, and what the jump costs.
+func _travel_side(side: VBoxContainer, si: int, here: int):
+	side.add_child(ui.lbl("TRAVEL", 8, ui.C_DIM))
+	var row := HBoxContainer.new()
+	if si != here:
+		var jlock: String = g.galaxy.jump_lock(si)
+		row.add_child(ui.btn("Jump here" if jlock == "" else "Jump here (" + jlock.to_lower() + ")", func():
+			ui.close()
+			g.galaxy.jump(si), jlock != "", jlock if jlock != "" else "Sets off now: gates, queues and lightspeed legs run on their own", 10))
+	if ui.galaxy_ctrl.zoom_target < 0.5:
+		row.add_child(ui.btn("System view", func(): ui.galaxy_ctrl.open_system(si), false, "Or double-click the system", 8))
+	else:
+		row.add_child(ui.btn("Galaxy map", func(): ui.galaxy_ctrl.close_system(), false, "Or scroll out", 8))
+	side.add_child(row)
+	var psel: int = ui.galaxy_ctrl.planet_sel
+	if psel >= 0 and g.db.system_of(psel) == si and g.intel.level(si) >= 2:
+		_planet_travel(side, si, here, psel)
+	if si != here:
+		var gnote: String = g.gates.note(si)
+		if gnote != "":
+			side.add_child(ui.wrap_lbl("Jump gate: " + gnote, 7, ui.C_DIM, 280))
+	if si != here and g.galaxy.drive_jump(si):
+		side.add_child(ui.wrap_lbl("Jump drive: straight there, no route (%d drive fuel, spools %d s)." % [
+			int(ceil(g.universe.DRIVE_JUMP * g.routes.drive_fuel(here, si) * g.rfx.jump_fuel(here, si))), int(g.routes.spool_time())], 7, ui.C_ACC, 280))
+	if not g.progress.system_open(si):
+		side.add_child(ui.wrap_lbl("Not charted yet: jumping in charts it and opens every planet.", 7, ui.C_DIM, 280))
+
+## The selected planet's own travel button, at the top with the rest.
+func _planet_travel(side: VBoxContainer, si: int, here: int, pi: int):
+	var pl: Dictionary = g.db.planets[pi]
+	var open: bool = g.progress.planet_open(pi)
+	if pi == int(g.S.current):
+		side.add_child(ui.lbl("You are at %s." % str(pl.name), 8, ui.C_ACC))
+	elif open:
+		if si == here:
+			var ll: String = g.universe.travel_lock(pi)
+			side.add_child(ui.btn("Lightspeed to %s (%d drive fuel)" % [str(pl.name), int(g.universe.drive_cost(pi))], func():
+				ui.close()
+				g.universe.go(pi), ll != "", ll, 10))
+		else:
+			var tl: String = g.galaxy.jump_lock(si)
+			side.add_child(ui.btn("Jump to " + str(pl.name), func():
+				ui.close()
+				g.galaxy.jump(si, pi), tl != "", tl, 10))
+	else:
+		var cl: String = g.galaxy.jump_lock(si)
+		side.add_child(ui.btn("Jump to %s to chart it" % str(pl.name), func():
+			ui.close()
+			g.galaxy.jump(si), cl != "", cl, 10))
+
 func _route_side(side: VBoxContainer, si: int, here: int):
 	var gm = ui.galaxy_ctrl
 	var pl = g.planner
@@ -464,28 +481,6 @@ func _route_side(side: VBoxContainer, si: int, here: int):
 		for stop in plan:
 			names.append(str(g.db.systems[int(stop)].name))
 		side.add_child(ui.wrap_lbl(" → ".join(names), 8, gm.C_DEST, 280))
-		# every profile's route and cost; the chosen one is flown
-		var all: Dictionary = pl.compare()
-		var cur: String = pl.mode()
-		var prow := HBoxContainer.new()
-		for m in pl.ORDER:
-			var b: Button = ui.btn(("● " if m == cur else "") + str(pl.PROFILES[m].short), func(): pl.set_mode(m), false, pl.profile_name(m) + ": " + str(pl.PROFILES[m].tip), 7)
-			b.add_theme_color_override("font_color", pl.profile_col(m))
-			prow.add_child(b)
-		side.add_child(prow)
-		for m in pl.ORDER:
-			var l: Label = ui.wrap_lbl("%s%s: %s" % ["▶ " if m == cur else "", pl.profile_name(m), pl.summary(all[m])], 7, pl.profile_col(m) if m == cur else ui.C_DIM, 280)
-			side.add_child(l)
-		var arow := HBoxContainer.new()
-		arow.add_child(ui.lbl("Avoid:", 7, ui.C_DIM))
-		for f in [""] + pl.AVOID:
-			var nm: String = "nobody" if f == "" else pl._faction_name(f)
-			var on: bool = pl.avoid() == f
-			arow.add_child(ui.btn(("● " if on else "") + nm, func(): pl.set_avoid(f), false, "Route around this faction's space" if f != "" else "Go anywhere", 7))
-		side.add_child(arow)
-		var nt: String = pl.notes(all[cur])
-		if nt != "":
-			side.add_child(ui.wrap_lbl(nt, 7, ui.C_GOLD, 280))
 	if gm.can_plot(si):
 		var row := HBoxContainer.new()
 		if plan.has(si):
@@ -519,6 +514,29 @@ func _route_side(side: VBoxContainer, si: int, here: int):
 			g.galaxy.plan_clear()
 			fill_galaxy_side(side), false, "", 8))
 		side.add_child(row2)
+	if not plan.is_empty():
+		# every profile's route and cost; the chosen one is flown
+		var all: Dictionary = pl.compare()
+		var cur: String = pl.mode()
+		var prow := HBoxContainer.new()
+		for m in pl.ORDER:
+			var b: Button = ui.btn(("● " if m == cur else "") + str(pl.PROFILES[m].short), func(): pl.set_mode(m), false, pl.profile_name(m) + ": " + str(pl.PROFILES[m].tip), 7)
+			b.add_theme_color_override("font_color", pl.profile_col(m))
+			prow.add_child(b)
+		side.add_child(prow)
+		for m in pl.ORDER:
+			var l: Label = ui.wrap_lbl("%s%s: %s" % ["▶ " if m == cur else "", pl.profile_name(m), pl.summary(all[m])], 7, pl.profile_col(m) if m == cur else ui.C_DIM, 280)
+			side.add_child(l)
+		var arow := HBoxContainer.new()
+		arow.add_child(ui.lbl("Avoid:", 7, ui.C_DIM))
+		for f in [""] + pl.AVOID:
+			var nm: String = "nobody" if f == "" else pl._faction_name(f)
+			var on: bool = pl.avoid() == f
+			arow.add_child(ui.btn(("● " if on else "") + nm, func(): pl.set_avoid(f), false, "Route around this faction's space" if f != "" else "Go anywhere", 7))
+		side.add_child(arow)
+		var nt: String = pl.notes(all[cur])
+		if nt != "":
+			side.add_child(ui.wrap_lbl(nt, 7, ui.C_GOLD, 280))
 
 ## Personal map tools (task 7.4, map_notes.gd): mark the selected system
 ## with a pin and a note, and plot a saved route again.
