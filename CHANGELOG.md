@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.173.0 (2026-12-21)
+
+- Crafting costs are now priced from the local station's stores: the bench shows what an item costs to make at this station's prices, and names any material you'll have to mine or fetch.
+- Crafting goals price their raw shortfall at local store prices, say "buy here" with the going rate where the station sells a material, and have a Buy missing button.
+
 ## v0.172.0 (2026-12-21)
 
 - Boarded ships are taken deck by deck: the crew seal every bulkhead with a pressure door, dig in behind barricades and fall back through the next door when they're losing. Cut through with your torch.
