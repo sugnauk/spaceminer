@@ -3483,7 +3483,7 @@ func test_base_custom():
 	var gy: int = hm.buy("hydro")
 	ok(str(hm.cell(gy).wing) == "south" and int(hm.cell(gy).y) > int(hm.cells_of("quarters")[0].y), "the garden goes south of your quarters")
 	ok(hm.buy_lock("hangar_s") != "", "bays aren't bought in the planner: each ship brings its own")
-	# v0.176 the gallery: a bay per ship, in your order, the row centred on the hub
+	# v0.177 the gallery: a bay per ship, in your order, the row centred on the hub
 	var was_owned: Array = (g.S.hull_owned as Array).duplicate()
 	var keys := []
 	for i in range(g.db.data.HULLS.size()):

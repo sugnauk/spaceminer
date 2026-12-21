@@ -471,7 +471,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insurance %s CR." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
 				Refit.loadout_text(h), int(240.0 * float(h.get("hp", 1.0))), int(60.0 * float(h.get("shield", 1.0))), int(h.get("cargo", 10)), int(200.0 * float(h.get("spd", 1.0))),
 				(" " + str(h.gear) + "." if str(h.get("gear", "")) != "" else ""), g.fmt(g.purchases.insure_fee(i))]
-			# v0.176 the price includes its bay in your base's hangar
+			# v0.177 the price includes its bay in your base's hangar
 			var bay: float = g.purchases.bay_fee(i)
 			if bay > 0.0:
 				d.desc += " Includes a %s CR bay in your base's hangar." % g.fmt(bay)

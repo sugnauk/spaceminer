@@ -129,7 +129,7 @@ var hub := false
 var hub_holo := Vector2.INF
 var holo_stars: Array = []      # [unit-disc point, system index]
 var holo_lanes: Array = []      # [a, b] indexes into holo_stars
-## v0.176 the hangar gallery: the gantry crane's rail (room space, x from
+## v0.177 the hangar gallery: the gantry crane's rail (room space, x from
 ## and to, y) and its trolley; ships gliding to a new bay after a reorder
 ## ({from} on their bay, k 0..1) and bays being built (k 0..1).
 var gantry := Vector3.ZERO
@@ -485,7 +485,7 @@ func build():
 	if hub:
 		build_gallery()
 
-## v0.176 the gallery's shared fittings: the hangar terminal just east of
+## v0.177 the gallery's shared fittings: the hangar terminal just east of
 ## the hub's north arch, the gantry rail along the north wall, and the
 ## animations queued for it (new bays, ships moved along the row).
 func build_gallery():
@@ -798,7 +798,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
 			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
 			if flown and hub:
-				# v0.176 the gallery: your ship sits in its own bay; board it at
+				# v0.177 the gallery: your ship sits in its own bay; board it at
 				# its ramp (stage 3 walks you aboard here)
 				add_station("board", at(r, float(w) * 0.5 + 2.6, h - 0.8), r, "Board your ship")
 				flown = false

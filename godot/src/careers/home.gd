@@ -218,7 +218,7 @@ static func relayout(h: Dictionary):
 		c.x = -((s.x - 1) / 2)
 		c.y = y
 		y += s.y
-	# v0.176 the hangar gallery: one bay per ship, left to right in the
+	# v0.177 the hangar gallery: one bay per ship, left to right in the
 	# order you set at the hangar terminal, the row centred on the hub
 	(by.north as Array).sort_custom(func(a, b): return int(a.get("ord", int(a.id))) < int(b.get("ord", int(b.id))))
 	var width := 0
@@ -638,7 +638,7 @@ func bay_class_for(hi: int) -> String:
 		return "XL"
 	return cls if BAY_RANK.has(cls) else "S"
 
-# ---------------------------------------------- v0.176 the hangar gallery
+# ---------------------------------------------- v0.177 the hangar gallery
 
 ## Bay fees: building a bay for a ship you buy (shown at the dealer).
 const BAY_FEE := {"S": 5000.0, "M": 12000.0, "L": 35000.0, "XL": 80000.0}

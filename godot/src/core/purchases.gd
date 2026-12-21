@@ -256,7 +256,7 @@ func hull_market_note() -> String:
 		return "This station sells only small ships (%s); medium and larger hulls are sold on planets: land at %s on %s" % [", ".join(fs.map(func(i): return str(g.db.hull(i).name))), g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
 	return "Ships are sold in capital cities: land at %s on %s" % [g.sites.capitals.city_name(g.db.system_of(wi)) if g.get("sites") != null else "the capital city", str(g.db.planets[wi].name)]
 
-## v0.176 what buying hull i costs in all: the ship and its bay in your
+## v0.177 what buying hull i costs in all: the ship and its bay in your
 ## base's hangar (home.bay_fee; nothing once you own it).
 func buy_cost(i: int) -> float:
 	return g.hull_cost(i) + bay_fee(i)

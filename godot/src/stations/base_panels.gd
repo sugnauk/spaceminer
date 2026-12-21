@@ -358,7 +358,7 @@ class Bay extends CharPanels.Base:
 				room.leave()))
 		box.add_child(g.ui.btn("Close", close))
 
-## v0.176 the hangar terminal by the hub's north arch: every ship in the
+## v0.177 the hangar terminal by the hub's north arch: every ship in the
 ## gallery, left to right. Fly one, move it along the row (the gantry
 ## carries it), or hide it in the vault below; hidden ships come back up.
 class HangarTerm extends CharPanels.Base:
