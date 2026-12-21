@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.211.0 (2026-12-21)
+
+- The Shipworks floor is now physical showrooms: ship parts and ship guns lie on timber benches instead of floating as holograms.
+- Drone Fleets parks its craft on landing pads, Bolt & Beep keeps its bots on charging docks and Habitat Works shows scale models of base modules.
+- Chroma Works puts your ship on turntables, each wearing the colours of the scheme it sells.
+- Blueprints and retrofits stand on drafting easels, and the Ordnance Depot racks real missiles and flares.
+- Benches and crates no longer stand inside Chroma Works and Green Thumb.
+
 ## v0.210.1 (2026-12-21)
 
 - Big space battles run smoother: fleets no longer stutter when every ship picks a target at once.
