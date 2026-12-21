@@ -52,7 +52,7 @@ func run():
 	for kind in kinds:
 		for tier in tiers:
 			for rep in range(reps):
-				seed(1000 + rep * 77 + tier * 13 + hash(kind) % 1000)
+				seed(1000 + (rep + int(_arg("--mb-seed", "0"))) * 77 + tier * 13 + hash(kind) % 1000)
 				var r: Dictionary = play(kind, tier)
 				var pm: float = float(r.pay) / maxf(0.5, float(r.mins))
 				print("  %-9s %-9s %-10s %-8s %5.1f %6d %4d%% %8s %7s  %s" % [kind, g.jobs.TIER_NAMES[tier], r.hull, r.result, r.mins, r.deaths, int(r.min_hull * 100), g.fmt(r.pay), g.fmt(pm), r.notes])
@@ -294,10 +294,17 @@ func play(kind: String, tier: int) -> Dictionary:
 ## A fleet battle (galaxy/fleet_battle.gd) where you are, on the defenders'
 ## side: how long it runs, who wins, your kills and losses. --mb-idle keeps
 ## you out of the fight, to see it without your help; --mb-str 110,100 sets
-## the two sides' sim strengths.
+## the two sides' sim strengths. The pilot is a careful one: it falls back to
+## the safe line at half hull and out again once patched up, and its battle
+## ends when it is shot down; --mb-reckless never falls back and always comes
+## back out. --mb-capital parks a Bastion with three Kestrels aboard behind
+## the line and flies from it. Targets (plan section 4): 4 to 8 kills, under
+## one ship lost a battle, the capital lost in under 1 in 10.
 func battle(tier: int) -> Dictionary:
 	var ss: PackedStringArray = _arg("--mb-str", "110,100").split(",")
 	var idle := "--mb-idle" in OS.get_cmdline_user_args()
+	var reckless := "--mb-reckless" in OS.get_cmdline_user_args()
+	var capital := "--mb-capital" in OS.get_cmdline_user_args()
 	var si: int = g.db.system_of(int(g.S.current))
 	var gs: Dictionary = g.galaxy.state()
 	gs.owner[str(si)] = "concord"
@@ -305,11 +312,31 @@ func battle(tier: int) -> Dictionary:
 	gs.known[str(si)] = 1
 	gs.contested[str(si)] = {"att": "vharr", "def": "concord", "s": float(ss[0]), "from": si, "t": 0.0}
 	var e: Dictionary = g.gevents.open(si)
-	e.tier = tier
+	e.tier = mini(tier + 1, 4)       # what a battle in open space offers this ship
+	seed(9000 + tier * 13 + int(_arg("--mb-seed", "0")) * 77)      # setup() starts every run on the same seed
 	g.battle.rng.seed = randi()
+	g.pilot.rng.seed = randi()
 	if not idle:
 		g.gevents.join(int(e.id))
 	g.S.player = e.p + (Vector2(300, 0) if not idle else Vector2(300, 1900))
+	if capital:
+		var kes := _hull("kestrel")
+		var bas := _hull("bastion")
+		for h in [kes, bas]:
+			if not g.S.hull_owned.has(h):
+				g.S.hull_owned.append(h)
+		g.ownership.st().spares[str(kes)] = 2
+		g.flagship.st().stowed[str(bas)] = [kes, kes, kes]
+		g.S.hull_id = bas
+		g.ship.compute()
+		g.S.flag_hp = g.combat.flag_max()
+		g.S.player = e.p - g.battle.OUT * 1150.0
+		g.S.velocity = Vector2.ZERO
+		g.flagship.launch(kes)
+	var falls := 0
+	var back := false
+	var cap_low := 1.0
+	var cap_lost := false
 	var tt := 0.0
 	var ph: Array = []
 	var peak := 0
@@ -323,8 +350,25 @@ func battle(tier: int) -> Dictionary:
 		var dir := Vector2.ZERO
 		var trig := false
 		g.dogfight.face_at = null
-		if not idle and not g.combat.flag_down():
-			if was_down:
+		if e.get("out", false) and not reckless and not g.battle.pod_on():
+			break
+		if capital:
+			var cc: Dictionary = g.battle.my_capital()
+			if not cc.is_empty():
+				cap_low = minf(cap_low, float(cc.hp) / g.combat.hp_cap(cc))
+			elif g.flagship.flying_capital() >= 0:
+				cap_low = minf(cap_low, g.combat.flag_hp() / g.combat.flag_max())
+			elif not g.combat.flag_down():
+				cap_lost = true
+		if g.aboard.active():
+			# aboard after the pod: the next bay ship, or the helm
+			var bay: Array = g.flagship.stowed(int(g.S.hull_id))
+			if bay.is_empty():
+				g.aboard.take_seat()
+			elif g.flagship.launch_lock(int(bay[0])) == "" and g.flagship.launch(int(bay[0])):
+				g.aboard.take_seat()
+		elif not idle and not g.combat.flag_down():
+			if was_down and reckless:
 				# back out in the same ship, to go on measuring
 				if first < 0.0:
 					first = tt
@@ -332,11 +376,23 @@ func battle(tier: int) -> Dictionary:
 				g.ship.compute()
 				g.S.flag_hp = g.combat.flag_max()
 				g.S.player = e.p + Vector2(700, 0)
-			var near := nearest(foes(), g.S.player)
-			if not near.is_empty():
+			# nobody sane chases them deep behind their own line
+			var near := nearest(foes().filter(func(s): return (g.battle.OUT).dot(s.p - e.p) < 350.0), g.S.player)
+			if near.is_empty():
+				dir = steer_to(e.p + Vector2(300, 0), 100.0)
+			else:
 				var d: float = g.S.player.distance_to(near.p)
 				dir = fight(near) if d < 700.0 else steer_to(near.p, 100.0)
-				trig = d < 400.0
+				trig = d < 400.0 and (reckless or fposmod(tt, 2.4) < 1.2)     # a person hits about half the time
+			var hf: float = g.combat.flag_hp() / g.combat.flag_max()
+			if not reckless and g.battle.live(e):
+				if not back and hf < 0.5:
+					back = true
+					falls += 1
+				elif back and (hf > 0.85 or (hf > 0.78 and g.battle.in_safe(e))):
+					back = false
+				if back:
+					dir = steer_to(g.battle.safe_pos(e), 120.0)
 		was_down = g.combat.flag_down()
 		g.input_dir = dir
 		g.S.fuel = g.fuel.cap()
@@ -352,8 +408,8 @@ func battle(tier: int) -> Dictionary:
 		min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
 	g.input_dir = Vector2.ZERO
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "won" if e.get("won", false) else "lost", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull,
-		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step" % [
-			int(e.kills), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT)]}
+		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, %d assists, fell back %d times%s, bonus %d%%, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step" % [
+			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT)]}
 
 func board():
 	for stage in [["fresh", 0], ["bought small", 1], ["medium hull", 2], ["large hull", 3]]:

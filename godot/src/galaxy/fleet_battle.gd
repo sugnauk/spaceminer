@@ -24,6 +24,19 @@ extends RefCounted
 ##  * You are a small cog: line ships fight the line, and only budget() of
 ##    their screen come for you at once (2, up to 4 as your kills mount).
 ##
+##  * Safety (stage 4). Behind your heavy ships lies the safe line
+##    (safe_pos()): nobody hunts you there, and your side patches hull,
+##    shields and subsystems. Lose your ship and an escape pod takes you out
+##    untouched (eject(), step_pod()): back aboard your capital when it is
+##    parked here, to fly it or launch another ship from its bay; otherwise to
+##    the med bay, and the battle is over for you.
+##  * Pay is banked as it happens: kills (gevents.credit) and assists
+##    (gevents.assist), yours however it ends. The victory bonus takes a side
+##    that wins and you still in the fight, or gone no sooner than the capital
+##    clash; each ship you lose takes LOSS_CUT off it (bonus_share()).
+##
+## Event keys (stage 4): assists, losses, out (shot down with no capital
+## here), left_ph (the phase you flew off in).
 ## State: e.bt on the event = {s0, u, cmd: per side; t, ph, wave, over, end}.
 ## s0 is the opening sim strength, u the sim strength per point of ship
 ## weight. Ship keys: ev, ev_side (galaxy_events), row (0 screen, 1 line, 2
@@ -58,9 +71,16 @@ const ROWS := [[24, 5, 1], [18, 9, 3], [17, 8, 5]]    # ships per row of 30, by 
 const SCREEN := ["fighter", "fighter", "interceptor", "gunship", "fighter", "corvette"]
 const LINE := ["frigate", "destroyer", "destroyer", "frigate", "destroyer"]
 const HEAVY := ["cruiser", "battleship", "cruiser", "carrier"]
-const VS := [0.055, 0.06, 0.08]         # ship-to-ship damage by phase: stretches the battle to minutes
-const TOUGH := 0.6              # of a mission raider's toughness: there are a lot of them
-const PUNCH := 0.8
+const VS := [0.055, 0.065, 0.11]         # ship-to-ship damage by phase: stretches the battle to minutes
+## How much the line ships can take and how hard they hit, by the rank of the
+## ship you fly (payscale.flying_rank): tuned with the mission bot so that a
+## steady pilot gets 4 to 8 kills whatever they fly. Between line ships it
+## cancels out (vs_mult).
+const TOUGH := [1.6, 12.0, 15.0, 14.0, 8.0]
+const PUNCH := [0.7, 1.3, 1.6, 1.8, 2.0]
+const HIT_K := [0.55, 0.85, 1.0, 1.0, 1.0]     # what a hit on you counts for in a battle: small ships die to bursts
+const OWN_HIT := 0.1           # their damage to other ships of yours (wingmen, a parked capital)
+const OWN_TOUGH := 2.2         # and what those find a line ship's toughness to be
 ## The sim counts strength, not whose hulls: this evens out the Vharr's heavier
 ## guns and Concord shields between line ships, so equal strengths fight even.
 const QUAL := {"vharr": 0.7, "concord": 0.95}
@@ -69,11 +89,37 @@ const OUT := Vector2(-1.0, 0.0)        # the attackers' side
 const NEAR := 2600.0                   # this close to the middle, the battle is live
 const FAR := 4200.0                    # further out than this, you have left it
 const DUEL_R := 700.0
+const LINE_MSL := 5.0          # their whole line sends you one missile, or a pair, this often
+const CAST_GAP := 6.0          # seconds between their abilities on you (foe_abilities.gd)
+const SAFE_PD := 2.5           # missiles a second your line's point defence stops, each
+const EASE_HULL := 0.5         # below this hull only one presses you, and none once you hold fire and run
+const SAFE_BACK := 230.0       # the safe line lies this far behind your heavy ships
+const SAFE_R := 260.0
+const SAFE_CALM := 1.5         # seconds without a hit before the patching starts
+const SAFE_HULL := 0.06        # share of the hull patched a second
+const SAFE_SH := 0.15
+const SAFE_SCAR := 0.02        # structural damage mended a second, down to SCAR_LEFT:
+const SCAR_LEFT := 0.15        # the rest is a dock's work
+const SAFE_CAP := 0.012        # and of a capital parked there
+const CAP_WARN := 0.25         # your capital at this hull: warned to pull back
+const POD_HOME := 14.0         # seconds the pod flies to your capital
+const POD_OUT := 6.0           # and to your side's line, without one
+const PREP_T := 15.0           # then the next bay ship takes this long to ready
+const LOSS_CUT := 0.2          # off the victory bonus for each ship you lose
+const BONUS_MIN := 0.4
+const CHARGE_KEEP := 0.75      # of the war charge left after losing a ship
+const ASSIST_T := 12.0         # your hits count as an assist for this long
+const ASSIST_DMG := 0.1        # if they did this share of its hull
 
 var g
 var cur: Dictionary = {}       # the event being fought where you are
 var rng := RandomNumberGenerator.new()
 var duel_t := 0.0
+var msl_t := 0.0
+var msl_id := -1
+var pod: Dictionary = {}       # your escape pod: {t, dur, from, a, home, who, lost}
+var prep := 0.0                # until the capital's next bay ship is ready
+var cap_warned := false
 
 func _init(game):
 	g = game
@@ -172,6 +218,7 @@ func muster(e: Dictionary):
 			e.bt.u[side] = s / (n * AVG_WT)
 			e.bt.cmd[side] = true
 	e.bt.live = true
+	e.erase("left_ph")
 	e.p = field_pos(int(e.wi))
 	freeze(e, true)
 	cur = e
@@ -200,6 +247,11 @@ func pause(e: Dictionary):
 	if not live(e):
 		return
 	e.bt.live = false
+	if str(e.bt.over) == "":
+		e.left_ph = int(e.bt.ph)
+		if e.joined and not e.get("out", false) and int(e.kills) + int(e.get("assists", 0)) > 0:
+			g.notify("You leave the battle with %s CR banked. %s" % [g.fmt(float(e.bonds)), "The victory bonus is still yours if your side wins" if bonus_share(e) > 0.0 \
+				else "Leave once the capital clash is on to keep a share in the victory bonus"], g.gevents.COL)
 	freeze(e, false)
 	g.gevents.clear_ships(e)
 	if not cur.is_empty() and int(cur.id) == int(e.id):
@@ -258,9 +310,9 @@ func fill(e: Dictionary, side: String, first := false) -> int:
 
 func add(e: Dictionary, side: String, k: String, row: int, first: bool) -> Dictionary:
 	var s: Dictionary = g.combat.spawn(int(e.wi), side, k, e.p)
-	g.combat.toughen(s, int(e.tier), false)
-	s.tough = maxf(1.0, float(s.tough) * TOUGH)
-	s.punch = maxf(1.0, float(s.punch) * PUNCH)
+	var rank := clampi(g.pay.flying_rank(), 0, TOUGH.size() - 1)
+	s.tough = float(TOUGH[rank])
+	s.punch = float(PUNCH[rank])
 	s.hp = g.combat.hp_cap(s)
 	s.sh = g.combat.sh_cap(s)
 	s.ev = int(e.id)
@@ -297,7 +349,11 @@ func flag(e: Dictionary):
 
 ## Damage between line ships (combat.step_world): their hull and guns are
 ## toughened for your sake, so this evens that out and sets the pace.
-func vs_mult(s: Dictionary) -> float:
+func vs_mult(s: Dictionary, t: Dictionary) -> float:
+	if not s.has("row"):
+		return float(t.get("tough", 1.0)) / OWN_TOUGH      # yours, on a line ship
+	if not t.has("row"):
+		return OWN_HIT / maxf(0.1, float(s.get("punch", 1.0)))
 	var ph := int(cur.bt.ph) if live(cur) else 0
 	return float(VS[ph]) * float(QUAL.get(str(s.fac), 1.0)) * float(s.get("tough", 1.0)) / maxf(0.1, float(s.get("punch", 1.0)))
 
@@ -402,11 +458,14 @@ func step(e: Dictionary, dt: float):
 		for side in [str(e.att), str(e.def)]:
 			fill(e, side)
 	duel_t -= dt
+	msl_t -= dt
 	if duel_t <= 0.0:
 		duel_t = 0.5
 		duels(e)
+		cap_watch()
 		adrift(e)
 		check(e)      # contracts and other work here can break a side too
+	safe_step(e, dt)
 	if float(b.t) > LIVE_MAX and str(b.over) == "":
 		rout(e, str(e.att) if frac(e, str(e.att)) <= frac(e, str(e.def)) else str(e.def))
 
@@ -437,11 +496,43 @@ func adrift(e: Dictionary):
 
 ## How many enemies may come for you at once: more as you make a name.
 func budget(e: Dictionary) -> int:
-	return 2 + (1 if int(e.kills) >= 3 else 0) + (1 if int(e.kills) >= 7 else 0)
+	if g.combat.flag_hp() < g.combat.flag_max() * EASE_HULL:
+		return 1
+	var streak := int(e.kills) - int(e.get("streak0", 0))      # since you last lost a ship
+	return 2 + (1 if streak >= 3 else 0) + (1 if streak >= 7 else 0)
+
+func hit_k() -> float:
+	return float(HIT_K[clampi(g.pay.flying_rank(), 0, HIT_K.size() - 1)]) if live(cur) and cur.joined else 1.0
+
+## Badly hurt and no longer shooting: they let you go and turn on the line.
+func running() -> bool:
+	return g.combat.flag_hp() < g.combat.flag_max() * EASE_HULL and not g.dogfight.trigger_held
+
+## May this line ship work on a missile for you (pilot.enemy_missiles)? One at
+## a time out of the whole line: with thirty of them each firing when it
+## could, missiles killed you in half a minute.
+func may_missile(s: Dictionary) -> bool:
+	if not live(cur) or in_safe(cur) or running():
+		return false
+	if msl_t > 0.0:
+		return false
+	var d: float = (s.p as Vector2).distance_to(g.S.player)
+	if msl_id < 0 or g.combat.find(g.world(), msl_id).is_empty():
+		msl_id = int(s.id) if d < DUEL_R else -1
+	elif int(s.id) == msl_id and d > DUEL_R:
+		msl_id = -1            # out of reach: someone else's turn
+	return int(s.id) == msl_id
+
+## It fires: the next one has to wait. Returns how many leave the tubes.
+func missile_away(n: int) -> int:
+	msl_t = LINE_MSL
+	msl_id = -1
+	return mini(n, 2)
 
 func duels(e: Dictionary):
 	var me: Vector2 = g.S.player
-	var hide: bool = not e.joined or g.combat.flag_down() or (g.get("abilities") != null and g.abilities.cloaked())
+	var hide: bool = not e.joined or g.combat.flag_down() or (g.get("abilities") != null and g.abilities.cloaked()) \
+		or in_safe(e) or running() or (g.get("aboard") != null and g.aboard.active())
 	var n := 0
 	var pool: Array = []
 	for s in ships(e, str(e.foe)):
@@ -460,6 +551,146 @@ func duels(e: Dictionary):
 	for x in pool.slice(0, budget(e) - n):
 		x[1].duel = true
 		x[1].tid = -1
+
+# ------------------------------------------------------------ the safe line
+
+## The middle of your side's safe line, behind its heavy ships.
+func safe_pos(e: Dictionary) -> Vector2:
+	var to: float = float(OFF[int(e.bt.ph)][2]) + SAFE_BACK
+	return e.p + OUT * sgn(e, str(e.ally)) * float(e.bt.get("safe", to))
+
+func in_safe(e: Dictionary) -> bool:
+	return live(e) and bool(e.joined) and (g.S.player as Vector2).distance_to(safe_pos(e)) < SAFE_R
+
+## Your side's crews patch you up behind the line, and a capital of yours
+## parked there.
+func safe_step(e: Dictionary, dt: float):
+	# it follows the heavies as they move up
+	var to: float = float(OFF[int(e.bt.ph)][2]) + SAFE_BACK
+	e.bt.safe = move_toward(float(e.bt.get("safe", to)), to, 40.0 * dt)
+	if not e.joined:
+		return
+	var c := my_capital()
+	if not c.is_empty() and (c.p as Vector2).distance_to(safe_pos(e)) < SAFE_R:
+		c.hp = minf(g.combat.hp_cap(c), float(c.hp) + g.combat.hp_cap(c) * SAFE_CAP * dt)
+	if not in_safe(e) or g.combat.flag_down():
+		return
+	var s: Dictionary = g.pilot.st()
+	if float(s.calm) < SAFE_CALM:
+		return
+	if g.damage.scar() > SCAR_LEFT:
+		g.damage.st().scar = maxf(SCAR_LEFT, g.damage.scar() - SAFE_SCAR * dt)
+	var top: float = g.damage.hull_cap()
+	if g.combat.flag_hp() < top:
+		g.S.flag_hp = minf(top, g.combat.flag_hp() + g.combat.flag_max() * SAFE_HULL * dt)
+	var mx: float = g.pilot.shield_max()
+	if not g.damage.shields_offline():
+		for f in ["f", "r"]:
+			s["sh_" + f] = minf(mx, maxf(g.pilot.shield(f), g.pilot.shield(f) + mx * SAFE_SH * dt))
+	for k in g.pilot.SUBSYSTEMS:
+		s.sub[k] = minf(1.0, float(s.sub[k]) + SAFE_HULL * dt)
+
+## Point defence over the safe line: is the missile at p coming for you shot
+## down this frame (pilot.step_missiles)?
+func covers(p: Vector2, dt: float) -> bool:
+	if not in_safe(cur) or p.distance_to(safe_pos(cur)) > SAFE_R * 1.6 or rng.randf() > SAFE_PD * dt:
+		return false
+	if not g.smoke:
+		g.add_beam(safe_pos(cur), p, Color("#6fe0a0"), 1.5, "unit")
+		g.float_text(p + Vector2(0, -18), "INTERCEPTED", Color("#6fe0a0"))
+	return true
+
+## Your own capital parked in this system ({}: none).
+func my_capital() -> Dictionary:
+	if g.get("flagship") == null or not g.flagship.is_parked() or int(g.flagship.parked().wi) != int(g.S.current):
+		return {}
+	return g.flagship.carrier()
+
+## Your capital is in trouble: said once, while there is time to act.
+func cap_watch():
+	var f := 1.0
+	var c := my_capital()
+	if not c.is_empty():
+		f = float(c.hp) / maxf(1.0, g.combat.hp_cap(c))
+	elif g.flagship.flying_capital() >= 0 and not g.combat.flag_down():
+		f = g.combat.flag_hp() / maxf(1.0, g.combat.flag_max())
+	if f > 0.4:
+		cap_warned = false
+	elif f < CAP_WARN and not cap_warned:
+		cap_warned = true
+		g.combat.alert("Your capital is down to a quarter of its hull: %s" % ("pull back behind the line or jump out" if c.is_empty() else "land aboard and pull it back, or jump out"), Color("#ff6b4a"))
+
+# ----------------------------------------------------------- the escape pod
+
+func pod_on() -> bool:
+	return not pod.is_empty()
+
+## Your ship is gone (pilot.die): in a battle you are in, the pod carries you
+## out. `lost` is the ship in a claim, for the message. False: not in a battle.
+func eject(who: String, lost: String) -> bool:
+	if not live(cur) or not cur.joined or int(cur.wi) != int(g.S.current):
+		return false
+	var e := cur
+	var home := not my_capital().is_empty()
+	e.losses = int(e.get("losses", 0)) + 1
+	e.streak0 = int(e.kills)
+	if not home:
+		e.out = true
+	if g.get("abilities") != null:
+		g.abilities.st().charge = float(g.abilities.st().get("charge", 0.0)) * CHARGE_KEEP
+	var dur := POD_HOME if home else POD_OUT
+	pod = {"t": 0.0, "dur": dur, "from": g.S.player, "a": 0.0, "home": home, "who": who, "lost": lost}
+	g.S.relaunch = maxf(float(g.S.relaunch), dur + 0.1)
+	g.combat.alert("Ejected: %s CR stays banked" % g.fmt(float(e.bonds)), Color("#ff6b4a"))
+	return true
+
+func pod_to() -> Vector2:
+	var c := my_capital()
+	if bool(pod.home) and not c.is_empty():
+		return c.p
+	return safe_pos(cur) if live(cur) else pod.from
+
+## Runs in place of the claim wait while the pod flies (combat.step_player).
+func step_pod(dt: float):
+	pod.t = float(pod.t) + dt
+	g.S.relaunch = maxf(float(g.S.relaunch) - dt, 0.05)
+	var k := clampf(float(pod.t) / float(pod.dur), 0.0, 1.0)
+	var to := pod_to()
+	var p: Vector2 = (pod.from as Vector2).lerp(to, k * k * (3.0 - 2.0 * k))
+	if p.distance_to(g.S.player) > 0.01:
+		pod.a = (p - g.S.player).angle()
+	g.S.player = p
+	g.S.velocity = Vector2.ZERO
+	if k < 1.0:
+		return
+	var was := pod
+	pod = {}
+	if bool(was.home) and g.flagship.respawn_aboard(true):
+		prep = PREP_T
+		var cap: String = str(g.db.hull(int(g.S.hull_id)).name)
+		var more: bool = not g.flagship.stowed(int(g.S.hull_id)).is_empty()
+		g.combat.alert("The pod is aboard the %s. %s" % [cap, "The next ship in the bay is being readied, or take the helm" if more else "The bay is empty: take the helm and fight on"], Color("#8fe07a"))
+		if g.get("aboard") != null:
+			g.aboard.enter({"at_bay": true})
+		return
+	if not cur.is_empty():
+		cur.out = true         # the capital went while you were on the way
+	g.pilot.wake(str(was.who), str(was.lost))
+
+## Share of the victory bonus you have coming, 0..1.
+func bonus_share(e: Dictionary) -> float:
+	if e.get("out", false) or int(e.get("left_ph", 2)) < 2:
+		return 0.0
+	return maxf(BONUS_MIN, 1.0 - LOSS_CUT * int(e.get("losses", 0)))
+
+## Your guns hurt a line ship (combat.player_damage): towards an assist.
+func hurt(s: Dictionary, amt: float):
+	s.my_dmg = float(s.get("my_dmg", 0.0)) + amt
+	s.my_t = float(g.time)
+
+## You did enough to a ship someone else finished to be paid for it.
+func assisted(s: Dictionary) -> bool:
+	return not s.get("by_player", false) and s.has("my_t") and float(g.time) - float(s.my_t) < ASSIST_T and float(s.my_dmg) >= g.combat.hp_cap(s) * ASSIST_DMG
 
 # --------------------------------------------------------------------- AI
 
@@ -559,7 +790,7 @@ func front() -> Dictionary:
 		return {}
 	var l := str(cur.ally) if cur.joined else str(cur.def)
 	var out := {"phase": PHASES[int(cur.bt.ph)] if str(cur.bt.over) == "" else "%s ROUTED" % fac(other(cur, str(cur.bt.over))).to_upper(), "joined": bool(cur.joined),
-		"kills": int(cur.kills), "cr": g.fmt(float(cur.bonds)), "sides": []}
+		"kills": int(cur.kills), "assists": int(cur.get("assists", 0)), "bonus": int(round(bonus_share(cur) * 100.0)), "safe": in_safe(cur), "pod": "" if not pod_on() else "ESCAPE POD: %s IN %d s" % ["ABOARD YOUR CAPITAL" if pod.home else "CLEAR", ceili(float(pod.dur) - float(pod.t))], "cr": g.fmt(float(cur.bonds)), "sides": []}
 	for side in [l, other(cur, l)]:
 		out.sides.append({"name": fac(side).to_upper(), "col": g.factions.color(side), "frac": clampf((frac(cur, side) - BREAK) / (1.0 - BREAK), 0.0, 1.0),
 			"ships": ships(cur, side).size(), "waves": waves(cur, side)})
@@ -567,6 +798,10 @@ func front() -> Dictionary:
 
 ## Voxel pass: the rest of the war, far out beyond both flanks. Only drawn.
 func draw_voxel(v):
+	if pod_on() and v.has_sprite("vx_cargo_pod"):
+		var tail: Vector2 = g.S.player - Vector2.from_angle(float(pod.a)) * 12.0
+		v.put("vx_cargo_pod", g.S.player, float(pod.a), 1.6, Color(0, 0, 0, 1), 0.0, g.S.player.y + 5000.0)     # over every ship
+		v.add_light(tail, 8.0, 70.0, Color("#ffb35a"), 1.6)
 	if not live(cur):
 		return
 	var t := float(g.time)
@@ -585,9 +820,35 @@ func draw_voxel(v):
 		if fposmod(t * 0.7 + i * 0.37, 1.0) < 0.16:
 			g.vworld.faction_beam(side, q, q - OUT * sg * (440.0 + 60.0 * (i % 4)) + Vector2(0, 40.0 * sin(i * 3.0 + floorf(t * 0.7))), 0.9)
 
+## Your pod, and the safe line: a ring, and a pointer to it once you are hurt.
+func draw_safety(d):
+	var ci: CanvasItem = d.ci
+	var px := 1.0 / maxf(0.25, float(g.zoom))
+	var me: Vector2 = g.S.player
+	if pod_on():
+		ci.draw_arc(me, 26.0, 0.0, TAU, 40, Color("#8fd8ff", 0.6), 2.0 * px)
+		return
+	if not live(cur) or not cur.joined or str(cur.bt.over) != "":
+		return
+	var c := safe_pos(cur)
+	var col := Color("#6fe0a0")
+	var here := in_safe(cur)
+	if d.visible(c, SAFE_R):
+		for i in range(24):
+			var a := TAU * i / 24.0 + float(g.time) * 0.05
+			ci.draw_arc(c, SAFE_R, a, a + TAU / 40.0, 5, Color(col, 0.8 if here else 0.45), 2.0 * px)
+		d.label(c + Vector2(0, -SAFE_R - 8.0 * px), "SAFE LINE · REPAIRS", col, 10)
+	if not here and g.combat.flag_hp() < g.combat.flag_max() * 0.6:
+		var to := (c - me).normalized()
+		var at := me + to * 92.0 * px
+		var n := to.orthogonal()
+		ci.draw_colored_polygon(PackedVector2Array([at + to * 11.0 * px, at + n * 7.0 * px, at - n * 7.0 * px]), col)
+		d.label(at + to * 26.0 * px, "SAFE LINE", col, 9)
+
 ## 2D pass: a mark over every ship so you can tell the sides apart, the
 ## flagships named.
 func draw(d):
+	draw_safety(d)
 	if not live(cur):
 		return
 	var ci: CanvasItem = d.ci

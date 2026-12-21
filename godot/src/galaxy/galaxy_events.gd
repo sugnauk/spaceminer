@@ -35,6 +35,7 @@ const QUIET := 720.0              # seconds without an event before an incursion
 const CALL_T := 240.0             # seconds from an incursion's battle call to its arrival
 const INCURSION_EDGE := 1.15      # incursion strength over the defenders
 const EVENT_MULT := 1.75          # combat bonds in an event
+const ASSIST_SHARE := 0.4         # of a bond, for a ship your line finished
 const HOLD_PACE := 0.02            # and while a side waits for you to arrive
 const HOLD_T := 900.0             # seconds a joined battle waits
 const KIND := {"vharr": "Vharr incursion", "rust": "Clan blockade", "concord": "Concord offensive"}
@@ -124,7 +125,7 @@ func can_join(side: String) -> bool:
 	return g.cjobs.poster_ok(side)
 
 func pace(e: Dictionary) -> float:
-	return HOLD_PACE if e.joined else PACE
+	return HOLD_PACE if e.joined and not e.get("out", false) else PACE
 
 ## Turn a sim battle into an event.
 func open(si: int) -> Dictionary:
@@ -307,6 +308,7 @@ func clear_ships(e: Dictionary):
 ## The event ends: the battle resolved (`win`: the side that won it on the
 ## field), or time ran out.
 func close(e: Dictionary, win := ""):
+	var share: float = g.battle.bonus_share(e)
 	g.battle.pause(e)
 	e.done = true
 	var k := str(e.si)
@@ -324,13 +326,15 @@ func close(e: Dictionary, win := ""):
 	if win != "":
 		held = win == str(e.ally)
 	e.won = held
-	if int(e.kills) <= 0:
+	var helped := int(e.kills) + int(e.get("assists", 0))
+	if helped <= 0:
 		if e.joined:
 			g.notify("%s is over" % name_of(e), COL)
 		return
 	if held:
-		var bonus: float = roundf(g.merc.tier_pay(int(e.tier), minf(8.0, 3.0 + 0.5 * float(e.kills))))
-		g.earn(bonus)
+		var bonus: float = roundf(g.merc.tier_pay(int(e.tier), minf(8.0, 3.0 + 0.5 * float(e.kills) + 0.2 * float(e.get("assists", 0)))) * share)
+		if bonus > 0.0:
+			g.earn(bonus)
 		st().wins = int(st().wins) + 1
 		st().bonus = float(st().bonus) + bonus
 		e.bonus = bonus
@@ -341,7 +345,8 @@ func close(e: Dictionary, win := ""):
 			if g.get("influence") != null:
 				for i in range(2 if int(e.kills) >= 4 else 1):
 					g.influence.push(str(e.ally), str(e.foe), int(e.si), int(e.tier), "Fleet battle")
-		g.notify("%s: your side held. Victory bonus +%s CR" % [name_of(e), g.fmt(bonus)], Color("#8fe07a"))
+		var cut := "" if share >= 1.0 else (" (%d%%, for the ships you lost)" % int(round(share * 100.0)))
+		g.notify("%s: your side won. " % name_of(e) + (("Victory bonus +%s CR%s" % [g.fmt(bonus), cut]) if bonus > 0.0 else "You were out before the end: no victory bonus, but your %s CR stays banked" % g.fmt(float(e.bonds))), Color("#8fe07a"))
 	else:
 		g.notify("%s: your side lost. You keep your combat bonds" % name_of(e), Color("#ff8a4a"))
 	if win != "" and int(e.kills) >= 4 and g.get("news") != null:
@@ -362,6 +367,22 @@ func _on_destroyed(info: Dictionary):
 		g.battle.on_down(e, side, str(info.get("cls", "")), bool(info.get("cmdr", false)))
 	if str(info.get("by", "")) == "you":
 		credit(e, side, str(info.get("cls", "")))
+	elif info.get("assist", false):
+		assist(e, side, str(info.get("cls", "")))
+
+func bond(cls: String) -> float:
+	return roundf(float(g.merc.BOND.get(str(g.combat.SIZE.get(cls, "small")), 300.0)) * g.pay.found_mult() * EVENT_MULT)
+
+## A ship of `side` you hurt badly and your line finished: part of its bond.
+func assist(e: Dictionary, side: String, cls: String):
+	if not e.joined or side != str(e.foe):
+		return
+	var pay := roundf(bond(cls) * ASSIST_SHARE)
+	g.earn(pay)
+	e.assists = int(e.get("assists", 0)) + 1
+	e.bonds = float(e.bonds) + pay
+	st().bonds = float(st().bonds) + pay
+	g.notify("Assist: +%s CR" % g.fmt(pay), COL)
 
 ## A ship of `side` you finished off: your bond, and a side if you had none.
 func credit(e: Dictionary, side: String, cls: String):
@@ -369,8 +390,7 @@ func credit(e: Dictionary, side: String, cls: String):
 		join(int(e.id), g.battle.other(e, side))
 	if side != str(e.foe):
 		return
-	var size := str(g.combat.SIZE.get(cls, "small"))
-	var pay: float = roundf(float(g.merc.BOND.get(size, 300.0)) * g.pay.found_mult() * EVENT_MULT)
+	var pay := bond(cls)
 	g.earn(pay)
 	e.kills = int(e.kills) + 1
 	e.bonds = float(e.bonds) + pay

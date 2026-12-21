@@ -802,7 +802,7 @@ func refresh_hud():
 			ui.modal.hide()
 		if not ui.modal.visible:
 			comms_open = ""
-	ui.claim_box.visible = claim and not title_up
+	ui.claim_box.visible = claim and not title_up and not g.battle.pod_on()     # the pod has its own label
 	if claim:
 		_put(ui.claim_lbl, "Your cargo is lost. You woke in the med bay at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
 		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())

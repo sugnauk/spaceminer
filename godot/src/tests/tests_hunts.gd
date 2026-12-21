@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips,
-		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_call, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -307,6 +307,150 @@ func test_battle_lost():
 	ok(e.get("done", false) and not e.get("won", true), "battle: your side lost")
 	ok(str(g.galaxy.state().owner[str(e.si)]) == ("concord" if safe else "vharr"), "battle: the system falls, unless it is a protected home (%s)" % safe)
 	ok(not g.galaxy.state().contested.has(str(e.si)), "battle: the siege is settled")
+
+## Stage 4: assists, and the victory bonus by how you got through it.
+func test_battle_pay():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "battle: event for the pay test")
+		return
+	var b = g.battle
+	var f: Dictionary = b.ships(e, "vharr").filter(func(s): return str(s.cls) == "fighter")[0]
+	g.combat.player_damage(int(e.wi), f, g.combat.hp_cap(f) * 0.3 + float(f.sh))
+	var c0 := float(g.S.credits)
+	f.by_player = false
+	g.combat.destroy(int(e.wi), f)
+	var got := float(g.S.credits) - c0
+	ok(int(e.get("assists", 0)) == 1 and int(e.kills) == 0 and got > 0.0 and got < g.gevents.bond("fighter"), "battle: an assist pays part of the bond, at once")
+	ok(is_equal_approx(float(e.bonds), got) and int(b.front().assists) == 1, "battle: and joins the banked total")
+	c0 = float(g.S.credits)
+	g.combat.destroy(int(e.wi), b.ships(e, "vharr")[4])
+	ok(is_equal_approx(float(g.S.credits), c0), "battle: a kill you had no part in pays nothing")
+	ok(is_equal_approx(b.bonus_share(e), 1.0), "battle: the whole victory bonus with no ship lost")
+	e.losses = 1
+	ok(b.bonus_share(e) < 1.0 and b.bonus_share(e) > 0.5, "battle: a lost ship takes a slice off it")
+	e.losses = 9
+	ok(is_equal_approx(b.bonus_share(e), b.BONUS_MIN), "battle: never all of it")
+	e.losses = 0
+	b.pause(e)
+	ok(is_equal_approx(b.bonus_share(e), 0.0), "battle: leave in the opening clash and there is no bonus")
+	g.gevents.step(0.05)
+	ok(b.live(e) and is_equal_approx(b.bonus_share(e), 1.0), "battle: come back and there is")
+	e.bt.ph = 2
+	b.pause(e)
+	ok(is_equal_approx(b.bonus_share(e), 1.0), "battle: leave in the capital clash and you keep it")
+
+func test_battle_safe_line():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "battle: event for the safe line test")
+		return
+	var b = g.battle
+	b.duels(e)
+	var hunters := func(): return b.ships(e, "vharr").filter(func(s): return s.has("duel")).size()
+	g.S.player = (b.ships(e, "vharr").filter(func(s): return int(s.row) == 0)[0].p as Vector2)
+	b.duels(e)
+	ok(hunters.call() > 0 and hunters.call() <= 2, "battle: two at most come for you (%d)" % hunters.call())
+	g.S.flag_hp = g.combat.flag_max() * 0.3
+	g.dogfight.trigger_held = false
+	b.duels(e)
+	ok(hunters.call() == 0, "battle: hurt and running, they let you go")
+	# one missile for you at a time out of the whole line
+	g.S.flag_hp = g.combat.flag_max()
+	b.msl_t = 0.0
+	b.msl_id = -1
+	ok(b.ships(e, "vharr").filter(func(s): return b.may_missile(s)).size() == 1, "battle: one of them works on a missile for you")
+	ok(b.missile_away(3) == 2 and b.ships(e, "vharr").filter(func(s): return b.may_missile(s)).is_empty(), "battle: then the line holds off")
+	# behind the line
+	g.S.player = b.safe_pos(e)
+	ok(b.in_safe(e), "battle: the safe line is behind your heavies")
+	for s in b.ships(e, "concord"):
+		if int(s.row) == 2:
+			ok(b.OUT.dot(s.p - b.safe_pos(e)) * b.sgn(e, "concord") < 0.0, "battle: with the heavy ships in front of it")
+			break
+	g.S.flag_hp = g.combat.flag_max() * 0.4
+	g.damage.st().scar = 0.6
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().calm = 5.0
+	for i in range(300):
+		b.safe_step(e, 0.1)
+	ok(g.combat.flag_hp() > g.combat.flag_max() * 0.8 and g.pilot.shield("f") > g.pilot.shield_max() * 0.9, "battle: your side patches you up there")
+	ok(g.damage.scar() > 0.1, "battle: a dock has the last of the damage to mend")
+	g.damage.st().scar = 0.0
+
+## Shot down with no capital here: out, with your pay.
+func test_battle_pod():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "battle: event for the pod test")
+		return
+	var b = g.battle
+	g.flagship.st().parked = {}
+	e.kills = 3
+	e.bonds = 900.0
+	g.abilities.st().charge = 8.0
+	g.pilot.die("vharr")
+	ok(b.pod_on() and g.combat.flag_down() and int(e.losses) == 1, "battle: shot down, you eject")
+	ok(is_equal_approx(float(g.abilities.st().charge), 6.0), "battle: a quarter of the war charge is lost")
+	ok(not g.pilot.take_hit(1.0e6, g.S.player, "vharr"), "battle: nothing touches the pod")
+	for i in range(int(b.POD_OUT / 0.1) + 3):
+		g.combat.step_player(int(g.S.current), 0.1, false)
+	ok(not b.pod_on() and e.get("out", false), "battle: without a capital that is the end of your battle")
+	ok(is_equal_approx(float(e.bonds), 900.0) and is_equal_approx(b.bonus_share(e), 0.0), "battle: the pay stays banked, the victory bonus is gone")
+	ok((g.S.player as Vector2).distance_to(Vector2(0, 60)) < 1.0, "battle: you wake in the med bay")
+	g.S.relaunch = 0.0
+	g.abilities.st().charge = 0.0
+
+## With your capital here the pod flies home and you go again.
+func test_battle_pod_home():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "battle: event for the pod home test")
+		return
+	var b = g.battle
+	var fs = g.flagship
+	var cap := -1
+	var sp := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "bastion":
+			cap = i
+		elif str(g.db.hull(i).key) == "sparrow":
+			sp = i
+	for h in [cap, sp]:
+		if not g.S.hull_owned.has(h):
+			g.S.hull_owned.append(h)
+	g.ownership.st().claims.clear()
+	g.ownership.st().spares[str(sp)] = 1
+	fs.st().stowed = {str(cap): [sp, sp]}
+	fs.st().parked = {}
+	fs.st().spawn = false
+	g.S.hull_id = cap
+	g.ship.compute()
+	g.S.player = b.safe_pos(e)
+	g.S.velocity = Vector2.ZERO
+	ok(fs.launch(sp), "battle: launch from the capital behind the line")
+	var at: Vector2 = fs.carrier().p
+	g.S.player = e.p
+	g.pilot.die("vharr")
+	ok(b.pod_on() and b.pod.home and not e.get("out", false), "battle: the pod heads for your capital")
+	for i in range(int(b.POD_HOME / 0.1) + 3):
+		g.combat.step_player(int(g.S.current), 0.1, false)
+	ok(int(g.S.hull_id) == cap and (g.S.player as Vector2).distance_to(at) < 1.0 and not g.combat.flag_down(), "battle: you are back aboard it")
+	ok(b.bonus_share(e) > 0.0 and b.live(e), "battle: and still in the fight")
+	ok(fs.stowed_count(sp) == 1 and fs.launch_lock(sp).begins_with("Being readied"), "battle: the next bay ship takes a moment (%s)" % fs.launch_lock(sp))
+	b.prep = 0.0
+	ok(fs.launch(sp), "battle: then you launch again")
+	# the capital in trouble
+	b.cap_warned = false
+	fs.carrier().hp = g.combat.hp_cap(fs.carrier()) * 0.2
+	b.cap_watch()
+	ok(b.cap_warned, "battle: a warning when the capital is down to a quarter")
+	fs.recall_wing()
+	g.S.worlds[int(e.wi)].warships.erase(fs.carrier())
+	fs.st().parked = {}
+	fs.st().stowed = {}
+	g.ownership.st().claims.clear()
+	g.aboard.force_exit()
 
 ## Either side takes you; you can hail a commander at the line; and a fleet on
 ## its way can be answered before it lands.

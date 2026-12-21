@@ -1066,6 +1066,8 @@ func toggle_fullscreen():
 		JavaScriptBridge.eval("try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}")
 
 func rebuild_all():
+	battle.pod = {}
+	battle.prep = 0.0
 	galaxy.state()
 	for wi in range(S.worlds.size()):
 		rocks.rebuild(wi)
