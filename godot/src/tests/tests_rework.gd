@@ -1444,7 +1444,8 @@ func test_ground_tactics():
 		return
 	var stuck := 0
 	for en in room.enemies:
-		if room.blocked(en.p, 6.0) and not room.flies(en):
+		# (a deserted station's sentry turrets stand in their own pedestal)
+		if room.blocked(en.p, 6.0) and not room.flies(en) and str(en.get("role", "")) != "turret":
 			stuck += 1
 	ok(stuck == 0, "no guard spawns inside a crate or barricade (%d stuck)" % stuck)
 	# a shield heavy: shots from the front spark off, from behind they hurt
@@ -1535,6 +1536,8 @@ func test_ground_tactics():
 		return
 	for en in room.enemies:
 		en.dead = true
+	if not room.power.is_empty():
+		room.SitePower.restore(room, true)     # the goal module's blast doors open
 	room.crew.following = true
 	room.crew.p = room.room_centre(room.goal_room)
 	var path: Array = room.path_to(room.crew.p, room.exit_p)

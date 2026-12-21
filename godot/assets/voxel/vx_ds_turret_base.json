@@ -1,0 +1,11 @@
+{
+ "name": "vx_ds_turret_base",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 16,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
