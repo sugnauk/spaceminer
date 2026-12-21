@@ -485,12 +485,17 @@ func step_missiles(dt: float):
 		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
 			hit = true
 			if m_tgt[i] == -1:
-				take_hit(ENEMY_MISSILE_DMG, m_pos[i] - v, "rust")
+				g.combat.hit_player(ENEMY_MISSILE_DMG, "rust", m_pos[i] - v)   # with the hit feedback (combat_fx.gd)
 			elif not t.is_empty():
+				var had := float(t.get("sh", 0.0))
+				var hp0 := float(t.get("hp", 0.0))
+				var killed := false
 				if m_kind[i] > 0 and g.get("crafting") != null:
 					g.crafting.missile_hit(wi, t, m_kind[i])
 				else:
-					g.combat.player_damage(wi, t, MISSILE_DMG)
+					killed = g.combat.player_damage(wi, t, MISSILE_DMG)
+				if not killed and g.get("cfx") != null and g.combat.find(w, int(t.get("id", -1))) == t:
+					g.cfx.landed(t, m_pos[i], had > 0.0, float(t.get("hp", 0.0)) < hp0, false, g.dogfight.HIT_R.get(g.dogfight.size_of(t), 14.0))
 			if i >= m_pos.size():
 				break      # the hit destroyed your ship and cleared every missile
 			g.fx_explosion(m_pos[i], 14.0, -1)

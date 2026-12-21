@@ -43,6 +43,7 @@ const FIXED := ["fighter", "interceptor", "corvette", "destroyer"]
 const HIT_R := {"small": 10.0, "light": 14.0, "medium": 20.0, "heavy": 30.0, "capital": 44.0}
 const TURN := {"small": 3.4, "light": 2.4, "medium": 1.5, "heavy": 0.9, "capital": 0.6}
 const ENEMY_CADENCE := {"small": 0.22, "light": 0.3, "medium": 0.45, "heavy": 0.6, "capital": 0.7}
+const BOLT_COL := Color("#ffd27a")             # your bolts
 
 var g
 # bolts in flight
@@ -72,6 +73,8 @@ func _init(game):
 	rng.seed = 4417
 
 func clear():
+	if g.get("cfx") != null:
+		g.cfx.clear()
 	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear()
 	ai.clear(); seen.clear(); bubble.clear()
 
@@ -153,6 +156,7 @@ func fire_guns(t: Dictionary, dps: float, dt: float):
 		var side := Vector2.from_angle(face + PI * 0.5) * (5.0 if gun_side == 0 else -5.0)
 		var from: Vector2 = g.S.player + Vector2.from_angle(face) * 14.0 + side
 		spawn(from, dir * BOLT_SPEED + (g.S.velocity as Vector2), BOLT_RANGE / BOLT_SPEED, dps * GUN_CADENCE, 0, "you")
+		g.cfx.muzzle(from, dir, 0, BOLT_COL)
 	if gun_cd < -GUN_CADENCE:
 		gun_cd = 0.0
 
@@ -293,6 +297,8 @@ func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 		return   # guns knocked out
 	var from: Vector2 = s.p + dir * HIT_R.get(size_of(s), 14.0) if at == Vector2.INF else at + dir * 6.0
 	spawn(from, dir * ENEMY_BOLT_SPEED + vel(s) * 0.5, ENEMY_RANGE * 1.2 / ENEMY_BOLT_SPEED, dmg, 1, str(s.fac))
+	if from.distance_squared_to(g.S.player) < 900.0 * 900.0:
+		g.cfx.muzzle(from, dir, 1, bolt_col(str(s.fac)))
 
 # ------------------------------------------------------------------ step
 
@@ -326,6 +332,7 @@ func step(wi: int, dt: float):
 		if float(bubble[id]) <= 0.0:
 			bubble.erase(id)
 	step_bolts(wi, ws, dt)
+	g.cfx.step(dt)
 
 ## From combat.step_world on the current planet: bolts keep flying on
 ## frames where step_player didn't run (your ship down, tests).
@@ -366,8 +373,6 @@ func step_bolts(wi: int, ws: Array, dt: float):
 				i -= 1
 				continue
 		if hit or b_life[i] <= 0.0:
-			if hit and not g.smoke:
-				g.fx_spark(b, Color("#ffd27a"), 4.0)   # (global randf: kept out of tests)
 			_remove(i)
 		else:
 			b_pos[i] = b
@@ -384,34 +389,56 @@ func engine_hit(s: Dictionary, at: Vector2) -> bool:
 
 func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2):
 	var had := float(s.get("sh", 0.0))
+	var hp0 := float(s.get("hp", 0.0))
 	if had > 0.0:
 		bubble[int(s.id)] = 1.0
+	var killed := false
 	if engine_hit(s, at):
 		var keep: String = g.pilot.aim_sub
 		g.pilot.aim_sub = "engines"
 		var was: float = g.combat.esub(s, "engines")
-		g.combat.player_damage(wi, s, dmg * ENGINE_MULT)
+		killed = g.combat.player_damage(wi, s, dmg * ENGINE_MULT)
 		g.pilot.aim_sub = keep
 		var now: float = g.combat.esub(s, "engines")
-		if now < was and int(was * 4.0) != int(now * 4.0) and now > 0.0:
+		if not killed and now < was and int(was * 4.0) != int(now * 4.0) and now > 0.0:
 			g.float_text(s.p + Vector2(0, -34), "ENGINES %d%%" % int(now * 100.0), Color("#ffb347"))
-		if had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
-			g.float_text(s.p + Vector2(0, -26), "SHIELDS DOWN", Color("#8fd8ff"))
-		return
-	g.combat.player_damage(wi, s, dmg)
-	if had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
+	else:
+		killed = g.combat.player_damage(wi, s, dmg)
+	if not killed and had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
 		g.float_text(s.p + Vector2(0, -26), "SHIELDS DOWN", Color("#8fd8ff"))
+	# hit feedback (combat_fx.gd); a kill marks itself from combat.destroy
+	if not killed:
+		g.cfx.landed(s, at, had > 0.0, float(s.get("hp", 0.0)) < hp0, false, HIT_R.get(size_of(s), 14.0))
+
+## Bolt colour: yours warm gold, the enemy's in its faction's glow.
+func bolt_col(fac: String) -> Color:
+	if fac == "you":
+		return BOLT_COL
+	var c: Color = g.combat_view.glow(fac) if g.get("combat_view") != null else Color("#ff6a5a")
+	return c.lerp(Color("#ff6a5a"), 0.35)
 
 # --------------------------------------------------------------- drawing
 
 func draw(dr, wi: int):
 	var ci: CanvasItem = dr.ci
 	var lw := 1.5 / maxf(0.25, g.zoom)
+	# bolts (combat overhaul stage 1): a soft glow, a hot core and a bright
+	# head, longer and thicker than before so you can follow your fire
+	var cols := {}
 	for i in range(b_pos.size()):
-		var col := Color("#ffd27a") if b_own[i] == 0 else Color("#ff6a5a")
-		var tail: Vector2 = b_pos[i] - b_vel[i].normalized() * (16.0 if b_own[i] == 0 else 11.0)
-		ci.draw_line(tail, b_pos[i], Color(col, 0.55), lw * 2.6)
-		ci.draw_line(tail.lerp(b_pos[i], 0.5), b_pos[i], col.lightened(0.5), lw * 1.3)
+		var f: String = b_fac[i]
+		if not cols.has(f):
+			cols[f] = bolt_col(f)
+		var col: Color = cols[f]
+		var mine := b_own[i] == 0
+		var dir: Vector2 = b_vel[i].normalized()
+		var tail: Vector2 = b_pos[i] - dir * (26.0 if mine else 18.0)
+		var w := lw * (1.0 if mine else 1.15)
+		ci.draw_line(tail, b_pos[i], Color(col, 0.22), w * 7.0)
+		ci.draw_line(tail.lerp(b_pos[i], 0.25), b_pos[i], Color(col, 0.75), w * 3.0)
+		ci.draw_line(tail.lerp(b_pos[i], 0.55), b_pos[i], col.lightened(0.7), w * 1.4)
+		ci.draw_circle(b_pos[i], w * 2.0, col.lightened(0.8))
+	g.cfx.draw(ci, lw)
 	var w: Dictionary = g.S.worlds[wi]
 	# shield bubbles on the ships you hit
 	for id in bubble:

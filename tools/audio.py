@@ -920,6 +920,60 @@ def gun_sfx():
     write_wav("pump", norm(pm, 0.55))
 
 
+def ship_sfx():
+    """Space combat overhaul stage 1: ship gun reports and the hit feedback
+    (shield ping, hull clang, your own ship taking a hit, a kill breaking a
+    ship apart, the low-hull alarm). Own random stream so the other sounds
+    stay byte-identical."""
+    r = np.random.default_rng(7070)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    # laser repeater: a short bright zap that falls, with a soft low thump
+    n = int(SR * 0.14)
+    fr = np.linspace(2400, 700, n)
+    z = square(fr, 0.14, 0.3) * env(n, 0.001, 0.035) * 0.5 + sine(fr * 0.5, 0.14) * env(n, 0.001, 0.05)
+    z += sine(np.linspace(160, 70, n), 0.14) * env(n, 0.001, 0.04) * 0.6
+    write_wav("sw_laser", norm(lp_fast(z, 5000), 0.5))
+    # enemy bolts: the same family, lower and rougher, so you hear them coming
+    n = int(SR * 0.16)
+    fr = np.linspace(1300, 380, n)
+    z = saw(fr, 0.16) * env(n, 0.001, 0.04) * 0.5 + sine(fr * 0.5, 0.16) * env(n, 0.001, 0.06)
+    write_wav("sw_enemy", norm(lp_fast(z, 3200), 0.45))
+    # shield hit: a glassy shimmer ping
+    n = int(SR * 0.25)
+    sh = (sine(1900, 0.25) + 0.6 * sine(2870, 0.25) + 0.3 * sine(4100, 0.25)) * env(n, 0.001, 0.07)
+    sh += highpass(nz(n), 3000) * env(n, 0.001, 0.03) * 0.4
+    write_wav("hit_shield", norm(sh, 0.45))
+    # hull hit: a metal clang with grit
+    n = int(SR * 0.22)
+    cl = (sine(520, 0.22) + 0.7 * sine(1370, 0.22) + 0.4 * sine(2210, 0.22)) * env(n, 0.0005, 0.05)
+    cl += lp_fast(nz(n), 2500) * env(n, 0.0005, 0.03) * 0.8
+    write_wav("hit_hull", norm(cl, 0.55))
+    # your ship hit: a heavy thud through the hull
+    n = int(SR * 0.35)
+    th = sine(np.linspace(110, 40, n), 0.35) * env(n, 0.001, 0.1) + lp_fast(nz(n), 500) * env(n, 0.001, 0.07) * 0.8
+    th += highpass(nz(n), 1800) * env(n, 0.0005, 0.015) * 0.4
+    write_wav("hit_take", norm(th, 0.8))
+    # a kill: a deep boom, a metal tear and falling debris crackle
+    n = int(SR * 1.4)
+    bm = lp_fast(nz(n), 700) * env(n, 0.002, 0.45) + sine(np.linspace(70, 25, n), 1.4) * env(n, 0.002, 0.4) * 1.1
+    tear = highpass(nz(n), 1200) * env(n, 0.04, 0.12) * 0.35
+    deb = np.zeros(n)
+    for k in range(14):
+        s0 = int(SR * r.uniform(0.15, 1.1)); m = int(SR * 0.03)
+        deb[s0:s0 + m] += highpass(nz(m), 1500) * env(m, 0.0005, 0.01) * r.uniform(0.2, 0.5)
+    write_wav("ship_break", norm(bm + tear + deb, 0.95))
+    # low hull: a two-tone warning, softer than the overheat klaxon
+    n = int(SR * 0.7)
+    al = np.zeros(n)
+    for k, f in enumerate((660, 520)):
+        s0 = int(SR * k * 0.28); m = int(SR * 0.22)
+        al[s0:s0 + m] += (sine(f, 0.22) + 0.3 * square(f, 0.22, 0.5)) * env(m, 0.01, 0.12) * 0.5
+    write_wav("hull_alarm", norm(al, 0.45))
+
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -937,6 +991,9 @@ if __name__ == "__main__":
     if "--guns" in sys.argv:
         gun_sfx()
         raise SystemExit
+    if "--ship-guns" in sys.argv:
+        ship_sfx()
+        raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
@@ -947,3 +1004,4 @@ if __name__ == "__main__":
     score()
     hangar_door_sfx()
     gun_sfx()
+    ship_sfx()

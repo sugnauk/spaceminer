@@ -468,6 +468,8 @@ func destroy(wi: int, s: Dictionary):
 			"ev": int(s.get("ev", -1)), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
+		if g.get("cfx") != null:
+			g.cfx.break_up(s, float(g.dogfight.HIT_R.get(g.dogfight.size_of(s), 14.0)) if g.get("dogfight") != null else 14.0)
 		# v0.38: a cargo ship blown apart scatters what survives as crates
 		if g.get("haul") != null and not s.get("looted", false):
 			var it: Dictionary = g.haul.ship_items(s)
@@ -998,7 +1000,11 @@ func replacement_fee() -> float:
 
 func hit_player(amt: float, from: String, at := Vector2.INF):
 	if g.get("pilot") != null:
+		var sh0: float = g.pilot.shield("f") + g.pilot.shield("r")
+		var hp0 := flag_hp()
 		g.pilot.take_hit(amt, at, from)
+		if g.get("cfx") != null and not flag_down():
+			g.cfx.took(at, maxf(0.0, sh0 - g.pilot.shield("f") - g.pilot.shield("r")), maxf(0.0, hp0 - flag_hp()))
 		return
 	if flag_down():
 		return
