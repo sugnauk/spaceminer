@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1164,3 +1164,109 @@ func test_outlaw_port():
 		ex.launch_done()
 	ok(not ex.inside(), "you can leave again")
 	g.S.current = 0
+
+# ------------------------------------------------------------- story chains
+
+func _story_offers(k: String) -> Array:
+	return g.S.contracts.offers.filter(func(o): return str(o.get("story", "")) == k)
+
+## Story chains (9.5b): a chain opens with standing, posts one step at a time
+## at its system, the finale offers two branches and the one you finish
+## applies its outcome once; the chain's state survives a save.
+func test_story():
+	t.fresh()
+	_space_setup()
+	var sy = g.story
+	var k := "leaky_lane"
+	var d: Dictionary = sy.def(k)
+	ok(not d.is_empty() and sy.steps(k).size() >= 2 and (d.finale as Array).size() == 2, "the Leaky Lane chain is in the content")
+	g.S.standing["concord"] = 20.0
+	sy.sync()
+	ok(sy.lock_text(k) != "" and _story_offers(k).is_empty(), "the chain stays shut below its standing")
+	g.S.standing["concord"] = 55.0
+	sy.sync()
+	var offs := _story_offers(k)
+	ok(sy.is_open(k) and offs.size() == 1, "with standing the chain opens and posts its first step")
+	var o: Dictionary = offs[0]
+	ok(g.db.system_of(int(o.planet)) == int(g.db.system_by_key("kepler")) and str(o.foe) == "pirates", "the first step happens at Kepler against pirates")
+	ok(g.people.giver(o) == g.people.name_of("okafor"), "the card names Okafor as the giver")
+	ok(g.story.card_desc(o).find("Okafor") >= 0 and str(o.cname).begins_with("The Leaky Lane 1/"), "the card carries her line and the step count")
+	ok(not g.jobs.locked(o), "the first step is open to the ship you fly")
+	var before: int = g.economy.board_count()
+	sy.sync()
+	ok(_story_offers(k).size() == 1 and g.economy.board_count() == before, "the chain posts one step at a time, outside the board's limit")
+	# walk the steps
+	var n: int = sy.steps(k).size()
+	for i in range(n):
+		o = _story_offers(k)[0]
+		ok(int(o.sstep) == i, "step %d on the board" % (i + 1))
+		g.S.contracts.offers.erase(o)
+		g.S.contracts.active.append(o)
+		g.economy.complete(o)
+		ok(int(sy.rec(k).step) == i + 1, "finishing step %d moves the chain on" % (i + 1))
+		g.economy.complete(o)
+		ok(int(sy.rec(k).step) == i + 1, "an old copy of a step never moves it twice")
+		sy.sync()
+	var fin := _story_offers(k)
+	ok(fin.size() == 2 and fin.all(func(x): return x.has("branch")), "the finale posts both branches")
+	ok(fin.any(func(x): return str(x.faction) == "lantern" and str(x.foe) == "concord"), "Morrow's deal is posted by the Lantern Syndicate against customs")
+	var turn: Dictionary = fin.filter(func(x): return int(x.branch) == 0)[0]
+	g.S.unlocked = maxi(int(g.S.unlocked), 3)
+	for h in [5, 8, 12]:
+		if not g.S.hull_owned.has(h) and h < g.db.data.HULLS.size():
+			g.S.hull_owned.append(h)
+	g.S.contracts.active.clear()
+	ok(g.economy.accept(int(turn.id)) or g.jobs.locked(turn), "the finale can be taken (or asks for a ship)")
+	if not g.S.contracts.active.has(turn):
+		g.S.contracts.offers.erase(turn)
+		g.S.contracts.active.append(turn)
+		sy.on_accept(turn)
+	ok(_story_offers(k).is_empty(), "taking one branch takes the other off the board")
+	var cust: float = g.orgs.value("customs") if g.orgs.known("customs") else 0.0
+	g.economy.complete(turn)
+	var r: Dictionary = sy.rec(k)
+	ok(bool(r.closed) and int(r.branch) == 0 and sy.flag("morrow_exposed") and not sy.flag("morrow_bought"), "turning Morrow in closes the chain on that branch")
+	ok(not g.orgs.known("customs") or g.orgs.value("customs") > cust, "customs thinks better of you")
+	var dl: Dictionary = g.people.last_deed("morrow")
+	ok(not dl.is_empty() and str(dl.text).find("Arrested") >= 0, "Morrow's record says what you did")
+	var cust2: float = g.orgs.value("customs") if g.orgs.known("customs") else 0.0
+	sy.settle(turn, "")
+	ok(not g.orgs.known("customs") or g.orgs.value("customs") == cust2, "the outcome applies once")
+	sy.sync()
+	ok(_story_offers(k).is_empty(), "a closed chain posts nothing more")
+	ok(sy.rows().any(func(x): return str(x.key) == k and bool(x.closed) and str(x.line).find("Morrow") >= 0), "the People page shows how it ended")
+	# save and load
+	var path := "user://test_story.save"
+	ok(g.saver.save(path) and g.saver.load_game(path), "save and load")
+	ok(bool(g.story.rec(k).closed) and g.story.flag("morrow_exposed"), "the chain's ending survives a save")
+	t.fresh()
+
+## Cold Forges: the Clan chain's ending fills the Keelyard's store, and the
+## other branch sells Kell out to the Concord.
+func test_story_forges():
+	t.fresh()
+	_space_setup()
+	var sy = g.story
+	var k := "cold_forges"
+	g.S.standing["rust"] = 0.0
+	sy.sync()
+	ok(not sy.is_open(k), "the Clan chain waits for Clan standing")
+	g.S.standing["rust"] = 40.0
+	sy.sync()
+	var o: Dictionary = _story_offers(k)[0]
+	ok(str(o.faction) == "rust" and str(o.foe) == "vharr" and str(o.kind) == "convoy", "Kell's first job is a Clan ore convoy against the Swarm")
+	ok(g.reputation.rival_of(o) == "vharr", "it hurts the Swarm")
+	sy.rec(k).step = sy.steps(k).size()
+	g.S.contracts.offers.erase(o)
+	sy.sync()
+	var fin := _story_offers(k)
+	ok(fin.size() == 2, "the finale has two branches")
+	var lit: Dictionary = fin.filter(func(x): return int(x.branch) == 0)[0]
+	var fsi: int = g.db.system_by_key("foundry")
+	var pl: float = g.market.stock(fsi, "plating")
+	g.S.contracts.offers.erase(lit)
+	g.S.contracts.active.append(lit)
+	sy.on_accept(lit)
+	g.economy.complete(lit)
+	ok(sy.flag("keelyard_lit") and g.market.stock(fsi, "plating") > pl, "lighting the forges fills the Keelyard's plating")
+	t.fresh()

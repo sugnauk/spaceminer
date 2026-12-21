@@ -14,6 +14,7 @@ from content_identity import AUTHORITIES as IDENTITY_AUTHORITIES
 from content_law import table as law_table, validate_law, POSTS as SEC_POSTS, CONTACTS, TRUST_MAX, ORGS
 from content_identity import IDENTITY, ECONOMIES, GOODS as IDENTITY_GOODS
 from content_people import PEOPLE, SUCCESSORS, validate_people
+from content_story import STORIES, validate_stories
 from content_market import COMMODITIES, ECONOMY_TRADE, MAKES, LOCAL_WORKS, validate_market, material_goods
 
 R = ["common", "uncommon", "rare", "epic", "legendary", "mythic"]
@@ -822,6 +823,7 @@ def main():
     validate_atlas(SYSTEMS)
     validate_law(IDENTITY_AUTHORITIES)
     validate_people(ORGS, CONTACTS, ["crossroads", "outlaw_port", "free_port", "anvil", "vharr_gate", "farwatch"])
+    validate_stories(PEOPLE, ORGS, CONTACTS, COMMODITIES)
     validate_market(IDENTITY, ECONOMIES, IDENTITY_GOODS)
     out = dict(
         RES=[dict(name=r[0], color=r[1], value=r[2], rarity=r[3], cat=r[4], source=r[5],
@@ -842,6 +844,7 @@ def main():
     out["TRUST_MAX"] = TRUST_MAX
     out["ORGS"] = {k: dict(v) for k, v in ORGS.items()}  # 6.6: organisations below faction level
     out["PEOPLE"] = {k: dict(v) for k, v in PEOPLE.items()}  # 10.3: named characters (content_people.py)
+    out["STORIES"] = STORIES  # 9.5b: story chains told by the named characters (content_story.py)
     out["SUCCESSORS"] = {k: list(v) for k, v in SUCCESSORS.items()}
     out["COMMODITIES"] = [dict(v, key=k) for k, v in COMMODITIES.items()]  # 8.1: trade goods (content_market.py)
     out["ECONOMY_TRADE"] = {k: dict(sells=list(v["sells"]), buys=list(v["buys"])) for k, v in ECONOMY_TRADE.items()}
