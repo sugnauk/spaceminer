@@ -10,20 +10,24 @@ extends SceneTree
 ## pods and plinth; armoury_full: every slot fitted and the range bought),
 ## workshop (the east wing: upgrade bay, bench, paint bay, a rack), paint
 ## (the paint and mods bay's booth), south (the quarters' wing grown: garden,
-## lounge, crew deck, observation deck), obs (the observation deck's glass),
+## lounge, crew deck, observation deck), lounge / garden / crew (one of those
+## rooms up close), obs (the observation deck's glass),
 ## sleep (asleep in your bed), deck (aboard
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
 ## out through the roof iris); zoom: the on-foot zoom
-## level ("-" = a default for the view). Run under xvfb-run.
+## level ("-" = a default for the view); theme: a base theme key to try
+## (home.gd THEMES). Run under xvfb-run.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const SHIPS := ["nomad", "forge", "kestrel", "packhorse"]
+const SOUTH_ROOM := {"lounge": "trophy", "garden": "hydro", "crew": "hire"}
 
 var game: Node
 var frame := 0
 var out := "/tmp/base.png"
 var what := "hub"
 var zoom := -1.0
+var theme := ""
 var node
 
 func _initialize():
@@ -31,6 +35,7 @@ func _initialize():
 	if args.size() >= 1: out = args[0]
 	if args.size() >= 2: what = args[1]
 	if args.size() >= 3 and args[2] != "-": zoom = float(args[2])
+	if args.size() >= 4: theme = args[3]
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -55,6 +60,8 @@ func _process(_dt: float) -> bool:
 			for k in SHIPS:
 				g.S.hull_owned.append(hull_i(g, k))
 			g.S.hull_id = hull_i(g, "nomad")
+		if theme != "":
+			g.home.st().theme = theme
 		g.home.take_new()
 		g.home.cells()
 		if what == "armoury_full":
@@ -70,7 +77,7 @@ func _process(_dt: float) -> bool:
 			g.home.buy("paint")
 			g.home.buy("storage")
 			g.purchases.refit.apply_paint(int(g.S.hull_id), "teal")
-		if what in ["south", "obs"]:
+		if what in ["south", "obs", "lounge", "garden", "crew"]:
 			# the quarters grown: garden, lounge, crew deck, observation deck
 			g.S.credits = 1e6
 			for k in ["hydro", "trophy", "hire", "obs"]:
@@ -96,6 +103,8 @@ func _process(_dt: float) -> bool:
 					node.player.seated = true
 			"south":
 				node.player.p = node.at(node.first_room("trophy"), 5.0, 4.0)
+			"lounge", "garden", "crew":
+				node.player.p = node.at(node.first_room(SOUTH_ROOM[what]), 5.0, 4.6)
 			"obs":
 				node.player.p = node.at(node.first_room("obs"), 4.0, 4.0)
 			"workshop":
@@ -126,7 +135,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -145,6 +154,8 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("trophy"), 5.0, 4.0)
 		if what == "obs":
 			node.cam = node.at(node.first_room("obs"), 5.0, 3.8)
+		if SOUTH_ROOM.has(what):
+			node.cam = node.at(node.first_room(SOUTH_ROOM[what]), 5.0, 3.8)
 		if what == "workshop":
 			node.cam = node.at(node.first_room("workshop"), 14.0, 3.6)
 		if what == "paint":

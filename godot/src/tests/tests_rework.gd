@@ -3705,6 +3705,16 @@ func test_base_quarters():
 	ok(room.obs_views.size() == 1, "the observation deck has its glass floor")
 	var glass: Rect2 = room.obs_views[0]
 	ok(room.floor_at(glass.get_center()) and not room.blocked(glass.get_center(), 6.0), "and you can walk out over it")
+	# v0.184 the warm pass: the south wing in wood, the rest in white panels
+	ok(room.wood_room(room.first_room("trophy")) and room.wood_room(room.first_room("quarters")) and not room.wood_room(room.first_room("core")) and not room.wood_room(room.first_room("armoury")),
+		"the quarters' wing is natural wood, the hub and armoury keep white panels")
+	ok(not room.wwalls.is_empty() and room.wwalls.all(func(w): return str(w[0]).begins_with("vx_at_wall_wood")), "with wooden walls round it")
+	var deco := {}
+	for pr in room.props:
+		deco[str(pr[0])] = true
+	ok(["vx_at_hearth", "vx_at_bookshelf", "vx_at_record_n", "vx_at_telescope", "vx_at_planter"].all(func(k): return deco.has(k)), "a hearth, books, music, a telescope and planters to live with")
+	for k in deco:
+		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % k) or not str(k).begins_with("vx_at_"), "the %s model is built" % k)
 	leave_home_base()
 
 ## v0.183 base revamp stage 7: moving the whole base late in a career.
