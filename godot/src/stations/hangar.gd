@@ -133,7 +133,7 @@ const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
 var view_deg := VIEW_DEG        # v0.55: eases to FootZoom.SHIP_DEG while you're inside the ship
 var aboard := false             # v0.47: walking your ship in space (no hangar around it)
-## v0.190 your parked ship as its whole hull until you walk up to it, then
+## v0.191 your parked ship as its whole hull until you walk up to it, then
 ## cut open to its deck (hull_cut.gd); null moored outside.
 var cut
 var free_later := true          # scenes.gd: we may leave from inside our own call
@@ -903,7 +903,7 @@ func _process(dt: float):
 	vox.queue_redraw()
 	hud.queue_redraw()
 
-## v0.190 whole ships until you walk aboard (hull_cut.gd): your parked hull,
+## v0.191 whole ships until you walk aboard (hull_cut.gd): your parked hull,
 ## stern over the deck's stern as in ship_centre(), opens when you come
 ## within a few strides of its deck, stand aboard or walk it in space.
 func hull_p() -> Vector2:

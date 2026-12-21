@@ -2945,7 +2945,7 @@ func test_hangar_scale():
 		else:
 			var tr_ok: bool = hg.traffic.size() == hg.BAYS - 1
 			ok(tr_ok, "hangar scale: the %s hangar has traffic in its other bays" % hg.size)
-			# v0.190 whole until you walk up to it, cut open to its deck close by
+			# v0.191 whole until you walk up to it, cut open to its deck close by
 			hg.player.seated = false
 			hg.player.p = hg.LIFT_P * hg.T + Vector2(0, 14)
 			hg._process(0.0)

@@ -85,7 +85,7 @@ const SHUTTLES := ["vx_ship_sparrow", "vx_ship_hound"]
 var carrier := false
 var carried: Array = []
 var deck_p := Vector2.ZERO
-## v0.190 the deck's own outer walls; off where the real hull stands cut open
+## v0.191 the deck's own outer walls; off where the real hull stands cut open
 ## around it (stations/hull_cut.gd) and its plating walls the deck.
 var hull_walls := true
 
