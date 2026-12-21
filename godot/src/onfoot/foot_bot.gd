@@ -37,6 +37,7 @@ var nav_w := 0
 var nav_h := 0
 var path: PackedVector2Array = PackedVector2Array()
 var path_goal := Vector2.INF
+var doors_open := false          # a deserted station's blast doors (site_power.gd): new paths when they open
 var path_t := 0.0
 var stuck_t := 0.0
 var last_p := Vector2.ZERO
@@ -341,6 +342,10 @@ func _nearest_foe() -> Dictionary:
 func _goal() -> Vector2:
 	var ob: Dictionary = room.objective
 	var p: Vector2 = room.player.p
+	# a deserted station with sections sealed: the breaker first
+	var pw = room.get("power")
+	if pw is Dictionary and not pw.is_empty() and not bool(pw.on) and not (pw.seals as Array).is_empty() and pw.breaker != Vector2.INF:
+		return pw.breaker + Vector2(0, room.T * 0.6)
 	if bool(ob.get("done", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
 		return room.exit_p
 	match str(ob.kind):
@@ -381,6 +386,11 @@ func _think(dt: float):
 	var gs: Dictionary = room.stats()
 	move_dir = Vector2.ZERO
 	ads = false
+	var pw = room.get("power")
+	if pw is Dictionary and not pw.is_empty() and bool(pw.open) != doors_open:
+		doors_open = bool(pw.open)
+		_build_nav()
+		path = PackedVector2Array()
 	# health shot when low
 	if float(pl.hp) < g.personal.max_hp() * 0.4 and int(g.personal.st().medpens) > 0:
 		if room.medpen():
@@ -444,7 +454,7 @@ func _think(dt: float):
 		var ob: Dictionary = room.objective
 		var want := false
 		match k:
-			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage":
+			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage", "breaker":
 				want = true
 			"sf_salvage":
 				want = true

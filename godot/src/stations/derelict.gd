@@ -49,6 +49,7 @@ const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
+const SitePower := preload("res://src/stations/site_power.gd")
 
 const T := 24.0
 const V := 1.5
@@ -200,6 +201,7 @@ var hostages: Array = []        # {p, following, face, walk, v, name}
 var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, v, moving, dead}
 var pod_p := Vector2.INF        # where the assassination target (or a running bounty) escapes
 var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
+var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -279,6 +281,7 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+	SitePower.setup(self)
 	setup_loot()
 	SiteTwist.setup(self)
 	relight()
@@ -820,6 +823,7 @@ func _process(dt: float):
 	step_crew(dt)
 	step_mission(dt)
 	SiteTwist.step(self, dt)
+	SitePower.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1293,6 +1297,9 @@ func target_of(e: Dictionary) -> Dictionary:
 
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
+	if str(e.get("role", "")) == "turret":
+		SitePower.turret(self, e, dt)       # a deserted station's sentry
+		return
 	if e.get("surrendered", false):
 		e.moving = false
 		return
@@ -1612,7 +1619,7 @@ func turn(face: float, to: float, dt: float, rate := 10.0) -> float:
 func bump_bodies():
 	var bodies: Array = []
 	for e in enemies:
-		if not e.dead:
+		if not e.dead and str(e.get("role", "")) != "turret":
 			bodies.append(e)
 	for a in allies:
 		bodies.append(a)
@@ -1697,7 +1704,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 				loot_log.append(str(g.crafting.bp(bk).name) + " blueprint")
 		sparks.append({"p": e.p, "t": 0.6, "col": Color(1.0, 0.6, 0.3)})
 		# v0.35: what they carried stays on the body for you to search
-		var its := body_loot(e)
+		var its := body_loot(e) if str(e.get("role", "")) != "turret" else []
 		if not its.is_empty():
 			drops.append({"p": e.p, "items": its, "kind": "body", "name": ("%s's body" % str(e.name)) if e.boss else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -1777,7 +1784,8 @@ func step_bullets(dt: float):
 func alive() -> int:
 	var n := 0
 	for e in enemies:
-		if not e.dead and not e.get("surrendered", false):
+		# (a station's sentry turrets are fittings, not crew: site_power.gd)
+		if not e.dead and not e.get("surrendered", false) and str(e.get("role", "")) != "turret":
 			n += 1
 	return n
 
@@ -2146,6 +2154,8 @@ func update_near():
 		return
 	if SiteTwist.near(self):
 		return
+	if SitePower.near(self):
+		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
@@ -2201,6 +2211,8 @@ func interact():
 			take_captain()
 		"sos":
 			SiteTwist.use(self)
+		"breaker":
+			SitePower.use(self)
 
 ## Ship mode: march a surrendered outlaw captain to your prisoner cell.
 func take_captain() -> bool:
@@ -2393,6 +2405,11 @@ func setup_loot():
 	if ship_mode:
 		build_ship_nav()
 		return
+	build_nav()
+
+## The nav grids of a planned site: walls, props and cover (again when a
+## deserted station's blast doors open, site_power.gd).
+func build_nav():
 	astar = AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, mw, mh)
 	astar.cell_size = Vector2(T, T)
@@ -2909,11 +2926,17 @@ func theme() -> String:
 	return "ship" if ship_mode else str(plan.get("theme", "derelict"))
 
 func light_mood() -> String:
+	if theme() == "derelict" and powered():
+		return "restored"        # the power's back: lamps lit (site_power.gd)
 	return "boarded" if ship_mode else str(THEME_MOOD.get(theme(), "derelict"))
+
+## A deserted station with its breaker thrown (site_power.gd).
+func powered() -> bool:
+	return SitePower.on(self)
 
 ## A lamp that is dying and flickers (deserted stations: one in four).
 func _dying(p: Vector2) -> bool:
-	return theme() == "derelict" and absi(int(p.x / T) * 7 + int(p.y / T) * 13) % 4 == 0
+	return theme() == "derelict" and not powered() and absi(int(p.x / T) * 7 + int(p.y / T) * 13) % 4 == 0
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
@@ -2922,6 +2945,9 @@ func lamp_light(i: int, p: Vector2) -> Array:
 			# breaching: the ship's crew have hit the alarms
 			return [InteriorLight.RED, 0.8, 3.2] if i % 3 == 2 else [InteriorLight.WARM, 0.7, 3.2]
 		"derelict":
+			if powered():
+				# the breaker's thrown: cold work light, an emergency red now and then
+				return [InteriorLight.RED, 0.55, 2.8] if i % 5 == 4 else ([InteriorLight.COLD, 0.85, 3.8] if i % 2 == 0 else [InteriorLight.WHITE, 0.7, 3.4])
 			# the power's long gone: most lamps dead, the rest cold and failing
 			if _dying(p):
 				return [InteriorLight.COLD, 0.25, 2.6]      # the flicker is live (live_lamp())
@@ -2947,7 +2973,7 @@ func edge_light(_q: Vector2i) -> Array:
 		"ship":
 			return [InteriorLight.RED, 0.22]
 		"derelict":
-			return [InteriorLight.COLD, 0.06]
+			return [InteriorLight.COLD, 0.16 if powered() else 0.06]
 		"facility":
 			return [InteriorLight.CYAN, 0.32]
 		"bunker":
@@ -2975,6 +3001,7 @@ func paint_light(lm):
 				in_room[Vector2i(x, y)] = true
 	match th:
 		"derelict":
+			SitePower.paint(self, lm)
 			# the torn ends of the blown-out ring: starlight pours in there
 			for q in plan.get("breaches", []):
 				lm.pool((q as Vector2) * T, T * 3.2, InteriorLight.COLD, 1.2)
@@ -3121,6 +3148,7 @@ func draw_room(v):
 		v.put("vx_chr_crew", vip.p, float(vip.face), 1.0, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1), 0.0, vip.p.y + 0.1)
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
 	SiteTwist.draw(self, v)
+	SitePower.draw(self, v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -3168,6 +3196,9 @@ func draw_enemy(v, e: Dictionary):
 	var z := ground_lift(e.p)
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
 	var role := str(e.get("role", ""))
+	if role == "turret":
+		SitePower.draw_turret(self, v, e)
+		return
 	if role == "drone":
 		var bob := sin(t * 5.0 + float(e.room)) * 1.5
 		v.put("vx_foot_drone", e.p, e.face, 1.0, tn, z + DRONE_Z + bob, e.p.y + 0.15)
@@ -3281,6 +3312,7 @@ func feed_suit():
 	var hdr := "BOARDING" if ship_mode else "CONTRACT"
 	var obj: Array = [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]]
 	obj.append_array(SiteTwist.hud(self))
+	obj.append_array(SitePower.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
@@ -3296,7 +3328,7 @@ func feed_suit():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
-		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
+		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347"), "air": SitePower.air(self)})
 	var at = null
 	if near is Dictionary:
 		var np: Vector2 = player.p
@@ -3323,6 +3355,8 @@ func feed_suit():
 				np = captain.p
 			"sos":
 				np = SiteTwist.at(self)
+			"breaker":
+				np = power.breaker
 		at = world.position + (np - Vector2(0, 30.0)) * world.scale
 	suit.set_prompt(prompt, at)
 

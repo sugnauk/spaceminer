@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --path godot -s res://tools/site_shot.gd -- out.png <job type> <seed> <map|room index> [zoom] [tier]
 ## job type picks the theme (clear: derelict, raid: bunker, vault: facility,
 ## defend: outpost, bounty: cave); map is the whole site zoomed out (layout
-## review; zoom 0.32 by default, smaller shows more).
+## review; zoom 0.32 by default, smaller shows more). A deserted station
+## (clear) also takes breaker, power (the breaker thrown), seal, turret.
 var game: Node
 var frame := 0
 var out := "/tmp/site.png"
@@ -54,6 +55,18 @@ func _process(_dt: float) -> bool:
 		var room = g.scenes.mode_node
 		if spot == "map":
 			room.overview = zoom
+		elif spot in ["breaker", "power"] and not room.power.is_empty():
+			# a deserted station's breaker (site_power.gd): dark, or thrown
+			room.player.p = room.power.breaker + Vector2(0, room.T * 2.2)
+			if spot == "power":
+				room.SitePower.restore(room, true)
+		elif spot in ["seal", "turret"] and not room.power.is_empty():
+			# the sealed goal module's blast doors, or a sentry turret
+			if spot == "seal" and not room.power.seals.is_empty():
+				room.player.p = room.clear_spot((room.power.seals[0].rects[0] as Rect2).get_center() + Vector2(0, room.T * 3.0))
+			elif spot == "turret" and not room.power.turrets.is_empty():
+				room.SitePower.restore(room, true)
+				room.player.p = room.clear_spot(room.power.turrets[0].p + Vector2(0, room.T * 3.0))
 		else:
 			room.player.p = room.room_centre(int(spot))
 	if frame == 290:

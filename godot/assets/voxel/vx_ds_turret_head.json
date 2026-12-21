@@ -1,0 +1,22 @@
+{
+ "name": "vx_ds_turret_head",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    6.75,
+    0.75
+   ],
+   [
+    6.75,
+    -0.75
+   ]
+  ]
+ },
+ "parts": {}
+}

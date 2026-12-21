@@ -333,6 +333,11 @@ func refresh():
 			buff = " -%d%% DAMAGE" % int(round(float(fd.cut) * 100.0))
 		parts.append("FED%s  %d MIN" % [buff, int(ceilf(float(p.st().fed) / 60.0))])
 	parts.append("HEALTH SHOTS %d" % int(p.st().get("medpens", 0)))
+	# a deserted station's airless sections (stations/site_power.gd)
+	var air: Array = combat.get("air", [])
+	if not air.is_empty():
+		parts.push_front(str(air[0]))
+	ui.font_col(vit_line, air[1] if not air.is_empty() else Style.GOOD)
 	_put(vit_line, "  ·  ".join(parts))
 	# combat block
 	if weapon.visible:

@@ -52,6 +52,10 @@ const MOODS := {
 	# deserted station: power long gone, cold blue dark, a few lamps left
 	"deserted": {"sun_col": Color(0.7, 0.8, 1.0), "sun_power": 0.13, "amb": Color(0.03, 0.04, 0.065),
 		"fill": Color(0.1, 0.13, 0.2), "rim": Color(0.55, 0.7, 1.0), "k": 1.6},
+	# deserted station with its breaker thrown (stations/site_power.gd):
+	# cold work light back on, still a dead station's shadows
+	"restored": {"sun_col": Color(0.84, 0.92, 1.0), "sun_power": 0.44, "amb": Color(0.09, 0.105, 0.14),
+		"fill": Color(0.22, 0.27, 0.36), "rim": Color(0.6, 0.8, 1.0), "k": 1.35},
 	# corporate facility: clean, bright, cool white panels
 	"facility": {"sun_col": Color(0.95, 0.98, 1.0), "sun_power": 0.62, "amb": Color(0.14, 0.17, 0.22),
 		"fill": Color(0.34, 0.4, 0.5), "rim": Color(0.6, 0.9, 1.0), "k": 1.1},

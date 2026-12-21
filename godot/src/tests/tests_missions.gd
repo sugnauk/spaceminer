@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -276,7 +276,9 @@ func _leave(room):
 
 ## Start an on-foot contract of a type here and board it (strike: break
 ## the picket first). Returns the derelict scene, or null.
-func _board(ty: String, seed_v := 4242, patch := {}) -> Variant:
+## powered: throw a deserted station's breaker at once (site_power.gd), so
+## suites about other things walk straight to the goal.
+func _board(ty: String, seed_v := 4242, patch := {}, powered := true) -> Variant:
 	var gr = g.ground
 	if not gr.active().is_empty():
 		gr.abandon()
@@ -317,6 +319,8 @@ func _board(ty: String, seed_v := 4242, patch := {}) -> Variant:
 	if room == null or g.scenes.mode != "derelict":
 		ok(false, "the %s site scene is up" % ty)
 		return null
+	if powered and not room.power.is_empty():
+		room.SitePower.restore(room, true)
 	return room
 
 func _finish(room, ty: String, key: String):
@@ -1538,3 +1542,107 @@ func test_foot_twists():
 	mm = {"bonus": "sweep", "left": 0, "reward": 1000.0}
 	ok(g.brief.foot_state(mm, true) == "met", "leaving no hostile standing meets the sweep bonus")
 
+## Missions play item 2: a deserted station's power and air
+## (stations/site_power.gd). Sealed sections until the breaker is thrown,
+## dormant turrets that wake with the power, airless sections where the suit
+## runs on its own air.
+func test_deserted_power():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var SP = preload("res://src/stations/site_power.gd")
+	var sealed := 0
+	var seeds := [4242, 99, 1717, 2027, 31337, 777]
+	for sd in seeds:
+		var room = _board("clear", sd, {"mtwist": null}, false)
+		if room == null:
+			continue
+		var pw: Dictionary = room.power
+		ok(not pw.is_empty(), "seed %d: a derelict site has a power system" % sd)
+		ok(not room.powered() and room.light_mood() == "deserted", "seed %d: the station starts dark" % sd)
+		ok(pw.breaker != Vector2.INF, "seed %d: there is a breaker" % sd)
+		ok(room.path_to(room.player.p, pw.breaker + Vector2(0, room.T * 0.6)).size() > 1, "seed %d: the breaker can be walked to with the power off (room %d, %s)" % [sd, int(pw.broom), str(pw.breaker / room.T)])
+		var gc: Vector2 = room.room_centre(room.goal_room)
+		if not (pw.seals as Array).is_empty():
+			sealed += 1
+			ok(room.path_to(room.player.p, gc).size() <= 1, "seed %d: the goal module is sealed off" % sd)
+		var turrets: Array = pw.turrets
+		ok(not turrets.is_empty(), "seed %d: sentry turrets stand in the station" % sd)
+		var asleep := true
+		for e in turrets:
+			asleep = asleep and bool(e.dormant)
+		ok(asleep, "seed %d: the turrets sleep while the power is off" % sd)
+		# stand in front of a sleeping turret: it holds fire
+		var tp: Vector2 = turrets[0].p
+		room.player.p = room.clear_spot(tp + Vector2(0, room.T * 2.0))
+		var b0: int = room.bullets.size()
+		for e in room.enemies:
+			if str(e.get("role", "")) != "turret":
+				e.dead = true
+		_tick(room, 1.5)
+		ok(room.bullets.size() == b0, "seed %d: a dormant turret doesn't shoot" % sd)
+		# throw the breaker
+		room.player.p = pw.breaker + Vector2(0, room.T * 0.6)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "breaker", "seed %d: the breaker offers to restore power" % sd)
+		room.interact()
+		ok(room.powered() and room.light_mood() == "restored" and bool(room.mission.powered), "seed %d: power restored, the lights come up, the contract remembers" % sd)
+		_tick(room, 3.0)
+		ok(bool(pw.open) and room.path_to(room.player.p, gc).size() > 1, "seed %d: the blast doors open" % sd)
+		var awake := 0
+		for e in turrets:
+			if not e.dead and not bool(e.dormant):
+				awake += 1
+		ok(awake == turrets.size(), "seed %d: every turret woke with the power" % sd)
+		ok(room.alive() == 0, "seed %d: turrets aren't crew (clear doesn't wait on them)" % sd)
+		var shot := false
+		room.player.p = room.clear_spot(tp + Vector2(0, room.T * 2.0))
+		for i in range(60):
+			_top_up(room)
+			room._process(0.05)
+			if float(room.player.hp) + float(room.player.shield) < g.personal.max_hp() + g.personal.max_shield():
+				shot = true
+				break
+		ok(shot, "seed %d: an awake turret opens fire (los %s, %d away, dead %s, dormant %s)" % [sd, str(room.los(tp, room.player.p)), int(tp.distance_to(room.player.p)), str(turrets[0].dead), str(turrets[0].dormant)])
+		for e in turrets:
+			room.hurt_enemy(e, 99999.0, e.p)
+		ok(room.drops.filter(func(d): return d.p == tp).is_empty(), "seed %d: a wrecked turret leaves no body" % sd)
+		_leave(room)
+	ok(sealed >= seeds.size() - 1, "most layouts seal the goal (%d of %d)" % [sealed, seeds.size()])
+	# air: a seed with vented modules or breaches
+	var room = _board("clear", 4242, {"mtwist": null}, false)
+	if room == null:
+		return
+	var pw: Dictionary = room.power
+	var vac := Vector2.INF
+	for q in pw.vent:
+		vac = (Vector2(q) + Vector2(0.5, 0.5)) * room.T
+		break
+	if vac == Vector2.INF:
+		for q in pw.vac:
+			vac = (Vector2(q) + Vector2(0.5, 0.5)) * room.T
+			break
+	ok(vac != Vector2.INF, "the station has an airless section")
+	for e in room.enemies:
+		e.dead = true
+	room.player.p = vac
+	ok(SP.vacuum(room, vac), "no air there")
+	for i in range(int(10.0 / 0.05)):
+		room._process(0.05)
+	ok(float(pw.air) < SP.AIR_MAX - 8.0 and float(pw.air) > SP.AIR_MAX - 12.0, "the suit runs on its own air in the vacuum (%.1f s left)" % float(pw.air))
+	room.feed_suit()
+	ok(not SP.air(room).is_empty(), "the suit HUD shows the air left")
+	pw.air = 0.5
+	var hp0: float = room.player.hp
+	for i in range(40):
+		room._process(0.05)
+	ok(float(room.player.hp) < hp0, "an empty tank hurts (%.1f -> %.1f)" % [hp0, float(room.player.hp)])
+	room.player.p = room.exit_p
+	room.player.hp = g.personal.max_hp()
+	for i in range(80):
+		room._process(0.05)
+	ok(float(pw.air) >= SP.AIR_MAX - 0.01 and SP.air(room).is_empty(), "back in the air the tank refills")
+	if not (pw.vent as Dictionary).is_empty():
+		var vq: Vector2i = pw.vent.keys()[0]
+		SP.restore(room, true)
+		ok(not SP.vacuum(room, (Vector2(vq) + Vector2(0.5, 0.5)) * room.T), "power brings the air back to the vented modules")
+	_leave(room)
