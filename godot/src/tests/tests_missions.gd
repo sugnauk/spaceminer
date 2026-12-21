@@ -1466,12 +1466,17 @@ func test_foot_twists():
 	var gr = g.ground
 	# offers roll a bonus objective (and a hidden twist where the type has one)
 	var nb := 0
+	var nsafe := 0
 	for i in range(12):
 		var m: Dictionary = gr.make_offer(i % 3 == 0)
+		if str(m.type) == "beam":
+			nsafe += 1       # field engineering is safe work: no bonus, no twist
+			ok(not m.has("bonus") and not m.has("mtwist"), "a beam job has no bonus or twist")
+			continue
 		if m.has("bonus") and g.brief.foot_text(m) != "":
 			nb += 1
 		ok(not m.has("mtwist") or g.twists.FOOT[str(m.type)].has(str(m.mtwist)), "a %s offer's twist is from its pool" % str(m.type))
-	ok(nb == 12, "every on-foot offer has a bonus objective (%d of 12)" % nb)
+	ok(nb == 12 - nsafe, "every combat on-foot offer has a bonus objective (%d of %d)" % [nb, 12 - nsafe])
 	# reinforcements come through the airlock
 	var room = _board("clear", 4242, {"mtwist": "reinforce", "bonus": "unhurt"})
 	if room == null:
