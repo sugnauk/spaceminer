@@ -3,6 +3,7 @@ extends RefCounted
 ## which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 
 var ui: UI
 var g
@@ -105,14 +106,14 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.wrap_lbl("Only its star is visible. Open a neighbouring system to chart its lanes, owner and type.", 8, ui.C_DIM, 280))
 		_fact_rows(side, si)
 		return
-	side.add_child(ui.lbl(str(s.name).to_upper(), 16, Color(s.star)))
+	_side_header(side, si, here, kn)
 	# travel first: the jump and route buttons sit at the top, above the
 	# description and facts, so getting somewhere is one click
 	_travel_side(side, si, here)
 	_route_side(side, si, here)
 	side.add_child(ui.spacer(4))
 	side.add_child(ui.wrap_lbl(str(s.desc), 8, ui.C_DIM, 280))
-	_fact_rows(side, si)
+	_fact_rows(side, si, TILED)
 	# region hazard (regions.gd, region_fx.gd): what it does and the counter,
 	# shown before you jump in
 	var rk: String = g.regions.key_of_system(si)
@@ -301,16 +302,103 @@ func trade_text(idn: Dictionary) -> String:
 		return ", ".join(arr.map(func(k): return str(g.merchant.goods_name(str(k))).to_lower()))
 	return "Exports %s. Imports %s." % [nm.call(idn.exports), nm.call(idn.imports)]
 
-func _fact_rows(side: VBoxContainer, si: int):
+## v0.205 (UI overhaul stage 6): the facts the header's tiles show are
+## left out of the grid under it.
+const TILED := ["Held by", "Security", "Danger to you", "Population", "Contracts", "Jumps"]
+const FACT_ICONS := {"Territory": "galaxy", "Sovereign": "factions", "Government": "factions", "Law": "alert",
+	"Economy": "exchange", "Landmark": "map", "Services": "home", "Imports, exports": "crate", "Hazards": "alert",
+	"Conflict": "combat", "Traffic": "fleet", "Your presence": "corp", "Colony": "industry", "Fuel": "ship",
+	"Fuel price": "coin", "Ore price": "ore", "Last update": "records"}
+
+func _fact_rows(side: VBoxContainer, si: int, skip: Array = []):
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 1)
+	grid.add_theme_constant_override("v_separation", 3)
 	for f in system_facts(si):
-		grid.add_child(ui.lbl(str(f[0]), 8, ui.C_DIM))
+		if skip.has(str(f[0])):
+			continue
+		var lh := HBoxContainer.new()
+		lh.add_theme_constant_override("separation", 5)
+		var ic := Style.icon_rect(str(FACT_ICONS.get(str(f[0]), "menu")), 1, ui.C_DIM)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lh.add_child(ic)
+		var fl: Label = ui.lbl(str(f[0]), 8, ui.C_DIM)
+		fl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		lh.add_child(fl)
+		lh.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		grid.add_child(lh)
 		var unk: bool = str(f[1]) == UNKNOWN
 		grid.add_child(ui.wrap_lbl(str(f[1]), 8, ui.C_DIM if unk else ui.C_TEXT, 190))
 	side.add_child(grid)
+
+## The system's header card: its name in the star's colour on a plate
+## edged in the holder's colour, who holds it, then six stat tiles
+## (security, crime, danger to you, population, jumps, contracts).
+func _side_header(side: VBoxContainer, si: int, here: int, kn: int):
+	var s: Dictionary = g.db.systems[si]
+	var o: String = g.galaxy.owner(si)
+	var fc: Color = g.factions.color(o) if o != "" and not g.factions.def(o).is_empty() else Style.DIM
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(fc.r * 0.25, fc.g * 0.25, fc.b * 0.25, 0.55)
+	sb.border_color = fc
+	sb.border_width_left = 4
+	sb.border_width_bottom = 1
+	sb.set_content_margin_all(8)
+	card.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	card.add_child(v)
+	v.add_child(ui.title_lbl(str(s.name).to_upper(), 16, Color(s.star)))
+	v.add_child(ui.lbl(owner_text(si), 8, fc.lightened(0.3)))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	v.add_child(grid)
+	var au = g.get("authority")
+	if au != null:
+		var n: Dictionary = au.numbers(si)
+		grid.add_child(_tile("SECURITY", str(au.level_name(si)), float(n.coverage) / 100.0, Style.CYAN))
+		grid.add_child(_tile("CRIME", str(int(n.crime)), float(n.crime) / 100.0, Style.BAD))
+		grid.add_child(_tile("DANGER", str(au.danger_name(si)), -1.0, au.danger_col(si)))
+	var idn: Dictionary = g.galaxy.identity(si)
+	if not idn.is_empty():
+		grid.add_child(_tile("PEOPLE", g.galaxy.population_text(int(idn.population)).replace(" million", "M").replace(" billion", "B") if kn >= 2 else "?", -1.0, Style.TEXT))
+	var path: Array = g.galaxy.route(here, si, false)
+	grid.add_child(_tile("JUMPS", "HERE" if si == here else (str(path.size() - 1) if path.size() >= 2 else "?"), -1.0, Style.GOOD if si == here else Style.TEXT))
+	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null else 0
+	grid.add_child(_tile("CONTRACTS", str(jobs), -1.0, Style.GOLD if jobs > 0 else Style.DIM))
+	side.add_child(card)
+
+## One stat tile: a caps label, a value and an optional bar.
+func _tile(label: String, value: String, bar: float, col: Color) -> PanelContainer:
+	var t := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.04, 0.07, 0.7)
+	sb.border_color = Color(col.r, col.g, col.b, 0.45)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(5)
+	t.add_theme_stylebox_override("panel", sb)
+	t.custom_minimum_size.x = 88
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	t.add_child(v)
+	var l: Label = ui.lbl(label, 8, ui.C_DIM)
+	l.add_theme_font_override("font", ui.ui_caps)
+	l.add_theme_font_size_override("font_size", 10)
+	v.add_child(l)
+	var vl: Label = ui.lbl(value, 8, col)
+	vl.add_theme_font_override("font", ui.ui_bold)
+	vl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	vl.clip_text = true
+	v.add_child(vl)
+	if bar >= 0.0:
+		var b: UI.Bar = ui.bar(78, 4, col)
+		b.value = clampf(bar, 0.0, 1.0)
+		v.add_child(b)
+	return t
 
 func owner_text(si: int) -> String:
 	var o: String = g.galaxy.owner(si)
