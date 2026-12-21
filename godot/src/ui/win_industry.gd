@@ -67,8 +67,8 @@ func build_industry():
 		row.add_child(st)
 		ui.body.add_child(row)
 	ui.body.add_child(ui.header("Corporate stock"))
-	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. Common materials trade through this system's station stores: you buy them from any store that holds their good (cheapest where the station makes it) and sell them where the station uses it, at half its rate. Rare finds trade at the old exchange price. What your hub can't store ships as freight to the station in reach that pays best for its good.", 8, ui.C_DIM, 700))
-	var ex: String = g.industry.export_text()
+	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. Common materials trade through this system's station stores: you buy them from any store that holds their good (cheapest where the station makes it) and sell them where the station uses it, at half its rate. Rare finds trade at the old exchange price. What your hub can't store goes to your base's cargo bay as crates: load it into your hold and sell it at a station.", 8, ui.C_DIM, 700))
+	var ex: String = g.industry.stockpile_text()
 	if ex != "":
 		ui.body.add_child(ui.wrap_lbl(ex, 8, ui.C_TEXT, 700))
 	var sg := GridContainer.new()

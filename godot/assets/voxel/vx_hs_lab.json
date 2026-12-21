@@ -1,0 +1,18 @@
+{
+ "name": "vx_hs_lab",
+ "voxel": 1.5,
+ "w": 152,
+ "h": 42,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    19.5
+   ]
+  ]
+ },
+ "parts": {}
+}

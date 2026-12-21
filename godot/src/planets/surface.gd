@@ -1459,10 +1459,10 @@ func use_kiosk(k: Dictionary):
 			var n: int = g.outposts.load_hold(claim_wi) if claim_wi >= 0 else 0
 			if n > 0:
 				g.notify("Loaded %d units from the silo into your hold" % n, Color("#8fe07a"))
-			elif claim_wi >= 0 and g.outposts.lifted(claim_wi):
-				g.notify("The silo goes up to corporation stock by orbital lift", Color("#a7e2d6"))
 			elif claim_wi >= 0 and g.outposts.silo_units(claim_wi) > 0:
 				g.notify("No room in your hold", Color("#ff8a4a"))
+			elif claim_wi >= 0 and g.outposts.lifted(claim_wi):
+				g.notify("The silo goes up to your stock and cargo bay by orbital lift", Color("#a7e2d6"))
 			else:
 				g.notify("The silo is empty", Color("#a7e2d6"))
 		"sf_bunk":
