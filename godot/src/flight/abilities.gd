@@ -7,8 +7,10 @@ extends RefCounted
 ## Overcharge and Vector Dash. Stage 2 (the attack pack) adds Plasma Torpedo,
 ## Gravity Well, Thermal Lance, Ion Net, Shield Ram, Hunter Drones, Nova
 ## Burst, Broadside, Overdrive, Mine Trail and Seismic Pulse, plus the combo
-## meter. The rest are listed for the later stages (built: false); their
-## slots stay empty until then.
+## meter. Stage 3 adds the defence and utility set: Repair Drones, Flak
+## Screen, Cloak, Decoy Holo, Grav Hook, Drone Wing and Target Painter, and
+## the ability cards in ship shops (kiosk.gd ability_box()). An ability with
+## built: false keeps its slot empty (none left after stage 3).
 ##
 ##  * Combo: every ability you use and every ship it kills adds a point
 ##    while the chain stays alive (COMBO_GAP); a full meter (COMBO_MAX)
@@ -20,6 +22,11 @@ extends RefCounted
 ##    the ship where it was, it still turns and fires), held() also pulls
 ##    ships caught in a gravity well, fire_rate() (Overdrive, ship_guns.fire
 ##    and dogfight.fire_guns) and heat_mult() (ship.power).
+##  * Hooks added in stage 3: cloaked() (combat.ai_ship can't see you,
+##    pilot missiles lose you, launching or firing calls uncloak()),
+##    decoy_on()/lure() (combat.step_world runs hostile AI as if you were at
+##    the decoy; enemy missiles chase it; voxel_world draws the copy),
+##    paint_mult() (combat.player_damage) and painted_id() (pilot.update_lock).
 ##  * Feel: a wind-up (the hull glows, sparks are drawn in, a rising tone),
 ##    then a flash, a shockwave ring, camera shake, hit-stop on big hits
 ##    (mining_fx.gd hitstop) and a moment of slow motion on the biggest
@@ -83,15 +90,22 @@ const DEFS := {
 		"desc": "A shockwave knocks ships back about 200 m, does light damage, and cracks nearby rocks into ore."},
 	"shield_overcharge": {"name": "Shield Overcharge", "short": "SHD", "kind": "defence", "cd": 25.0, "cost": 0.3, "wind": 0.0, "col": Color("#ffd24a"), "built": true,
 		"desc": "Both shield faces refill and hold double strength for 5 s."},
-	"repair_drones": {"name": "Repair Drones", "short": "REP", "kind": "defence", "cd": 45.0, "cost": 0.3, "col": Color("#7fe6a0"), "built": false},
-	"flak_screen": {"name": "Flak Screen", "short": "FLK", "kind": "defence", "cd": 30.0, "cost": 0.3, "col": Color("#ffe08a"), "built": false},
+	"repair_drones": {"name": "Repair Drones", "short": "REP", "kind": "defence", "cd": 45.0, "cost": 0.3, "wind": 0.0, "col": Color("#7fe6a0"), "built": true,
+		"desc": "Drones weld your hull back, 20% over 8 s. They stop if you fire."},
+	"flak_screen": {"name": "Flak Screen", "short": "FLK", "kind": "defence", "cd": 30.0, "cost": 0.3, "wind": 0.2, "col": Color("#ffe08a"), "built": true,
+		"desc": "For 6 s a 200 m bubble of flak shoots down every missile and chips nearby fighters."},
 	"vector_dash": {"name": "Vector Dash", "short": "DSH", "kind": "move", "cd": 6.0, "cost": 0.1, "wind": 0.0, "col": Color("#7fe6ff"), "built": true,
 		"desc": "A burst the way you're steering; shots pass through you for a moment."},
-	"cloak": {"name": "Cloak", "short": "CLK", "kind": "move", "cd": 35.0, "cost": 0.4, "col": Color("#9a6cff"), "built": false},
-	"decoy_holo": {"name": "Decoy Holo", "short": "DCY", "kind": "utility", "cd": 22.0, "cost": 0.2, "col": Color("#7fd8ff"), "built": false},
-	"grav_hook": {"name": "Grav Hook", "short": "HOK", "kind": "utility", "cd": 15.0, "cost": 0.2, "col": Color("#c08cff"), "built": false},
-	"drone_wing": {"name": "Drone Wing", "short": "DRN", "kind": "utility", "cd": 40.0, "cost": 0.3, "col": Color("#7fe6ff"), "built": false},
-	"target_painter": {"name": "Target Painter", "short": "PNT", "kind": "utility", "cd": 16.0, "cost": 0.15, "col": Color("#ff5a5a"), "built": false},
+	"cloak": {"name": "Cloak", "short": "CLK", "kind": "move", "cd": 35.0, "cost": 0.4, "wind": 0.3, "col": Color("#9a6cff"), "built": true,
+		"desc": "Vanish for 5 s: hostiles lose you and missile locks drop. Firing breaks it."},
+	"decoy_holo": {"name": "Decoy Holo", "short": "DCY", "kind": "utility", "cd": 22.0, "cost": 0.2, "wind": 0.0, "col": Color("#7fd8ff"), "built": true,
+		"desc": "A copy of your ship flies on for 6 s; hostiles and their missiles chase it."},
+	"grav_hook": {"name": "Grav Hook", "short": "HOK", "kind": "utility", "cd": 15.0, "cost": 0.2, "wind": 0.0, "col": Color("#c08cff"), "built": true,
+		"desc": "Yanks the nearest small ship and loose ore within 260 m toward you, and stops a running ship's jump spool."},
+	"drone_wing": {"name": "Drone Wing", "short": "DRN", "kind": "utility", "cd": 40.0, "cost": 0.3, "wind": 0.3, "col": Color("#7fe6ff"), "built": true,
+		"desc": "Combat drones fight beside you for 20 s: 2, or 4 on large ships."},
+	"target_painter": {"name": "Target Painter", "short": "PNT", "kind": "utility", "cd": 16.0, "cost": 0.15, "wind": 0.0, "col": Color("#ff5a5a"), "built": true,
+		"desc": "Marks one target for 8 s: it takes 30% more damage and your missiles lock on at once."},
 }
 
 ## Each hull's abilities in key order (1, 2, 3), from the approved plan.
@@ -189,6 +203,22 @@ const SEIS_R := 260.0
 const SEIS_PUSH := 300.0        # knock speed: a stunned drift of about 200 m
 const SEIS_DMG := 1.5
 const SEIS_ROCK := 0.35         # share of a rock's toughness it cracks off
+# stage 3: defence and utility
+const REP_T := 8.0
+const REP_SHARE := 0.2          # of your hull, over REP_T
+const FLAK_T := 6.0
+const FLAK_R := 200.0
+const FLAK_DPS := 0.5
+const CLOAK_T := 5.0
+const DECOY_T := 6.0
+const HOOK_R := 260.0
+const WING_T := 20.0
+const WING_CAD := 0.45
+const WING_DMG := 0.3
+const WING_LEASH := 500.0
+const PAINT_T := 8.0
+const PAINT_R := 900.0
+const PAINT_MULT := 1.3
 # the combo meter
 const COMBO_MAX := 5
 const COMBO_GAP := 4.0
@@ -239,6 +269,13 @@ var ram_t := 0.0
 var rammed: Array = []      # ids hit this charge
 var od_t := 0.0             # Overdrive
 var nova_glow := 0.0
+var rep_t := 0.0           # stage 3: Repair Drones welding
+var flak_t := 0.0
+var flak_tick := 0.0
+var cloak_t := 0.0
+var decoy := {}             # {p, v, a, t} while the holo copy flies
+var tethers: Array = []     # Grav Hook lines: {tid, p, t, max}
+var painted := {}           # warship id -> seconds left marked
 var combo := 0
 var combo_t := 0.0
 var combo_pop := 0.0
@@ -270,6 +307,7 @@ func clear():
 	shots.clear(); wells.clear(); therm_acc.clear(); burns.clear(); stall.clear(); stall_max.clear(); rammed.clear()
 	therm_t = 0.0; ram_t = 0.0; od_t = 0.0; nova_glow = 0.0
 	combo = 0; combo_t = 0.0; combo_pop = 0.0
+	rep_t = 0.0; flak_t = 0.0; cloak_t = 0.0; decoy = {}; tethers.clear(); painted.clear()
 	callout = {}
 
 func _on_destroyed(info: Dictionary):
@@ -317,6 +355,8 @@ func blocked(k: String) -> String:
 		return "%s ready in %ds" % [def(k).name, ceili(cooldown(k))]
 	if float(g.S.energy) < cost(k):
 		return "Low energy"
+	if k == "target_painter" and _target(PAINT_R).is_empty():
+		return "No target in range"
 	return ""
 
 ## Key 1, 2 or 3 (slot 0..2).
@@ -336,6 +376,8 @@ func use(slot: int) -> bool:
 		return false
 	g.S.energy = float(g.S.energy) - cost(k)
 	cds[k] = float(def(k).cd)
+	if k != "cloak":
+		uncloak()
 	stats.used = int(stats.used) + 1
 	_combo_add()
 	var wind := float(def(k).get("wind", 0.0))
@@ -387,6 +429,20 @@ func fire(k: String):
 			_mines()
 		"seismic_pulse":
 			_seismic()
+		"repair_drones":
+			_repair()
+		"flak_screen":
+			_flak()
+		"cloak":
+			_cloak()
+		"decoy_holo":
+			_decoy()
+		"grav_hook":
+			_hook()
+		"drone_wing":
+			_wing()
+		"target_painter":
+			_paint()
 
 # ----------------------------------------------------------------- damage
 
@@ -947,6 +1003,8 @@ func _step_shots(wi: int, dt: float):
 				e.spin = float(e.spin) + dt * 8.0
 			"mine":
 				v *= pow(0.15, dt)
+			"wing":
+				v = _step_wing(e, dt)
 			"ion":
 				if not tgt.is_empty():
 					var ang := v.angle()
@@ -967,7 +1025,7 @@ func _step_shots(wi: int, dt: float):
 					if g.pilot.targetable(s) and s.p.distance_to(np) < MINE_TRIG + _r(s):
 						hit_s = s
 						break
-		elif kind != "grav":
+		elif kind != "grav" and kind != "wing":
 			for s in ws:
 				if g.pilot.targetable(s) and Geometry2D.get_closest_point_to_segment(s.p, p, np).distance_to(s.p) < _r(s) + (8.0 if kind == "torp" else 4.0):
 					hit_s = s
@@ -981,6 +1039,8 @@ func _step_shots(wi: int, dt: float):
 					_open_well(np)
 				"mine":
 					_burst(np, 14.0, 0.2, def("mine_trail").col)
+				"wing":
+					_burst(np, 16.0, 0.25, def("drone_wing").col)
 				"torp":
 					_land(e, {}, np)
 			shots.erase(e)
@@ -1119,6 +1179,222 @@ func _step_attack(wi: int, dt: float):
 		if combo_t <= 0.0:
 			combo = 0
 	combo_pop = maxf(0.0, combo_pop - dt * 3.0)
+
+# --------------------------------------------- stage 3: defence and utility
+
+func _repair():
+	rep_t = REP_T
+	var col: Color = def("repair_drones").col
+	_ring(g.S.player, 20.0, _me_r() * 1.4, 0.35, col, 4.0, 10.0)
+	_sfx("ab_repair", g.S.player, -4.0)
+
+func _flak():
+	flak_t = FLAK_T
+	flak_tick = 0.0
+	var col: Color = def("flak_screen").col
+	_ring(g.S.player, 20.0, FLAK_R, 0.35, col, 5.0, 16.0)
+	_dome(g.S.player, 20.0, FLAK_R, 0.4, col)
+	_boom("ab_flak", 0.06, col, 2.5)
+
+func _cloak():
+	cloak_t = CLOAK_T
+	var col: Color = def("cloak").col
+	_ring(g.S.player, _me_r() * 1.6, _me_r() * 0.6, 0.4, col, 3.0, 12.0)
+	_sfx("ab_cloak", g.S.player, -3.0)
+	# every hostile on you loses the track
+	for s in g.S.worlds[_wi()].get("warships", []):
+		if str(s.get("state", "")) == "engage" and g.combat.foe_of_player(s):
+			s.state = "patrol"
+	g.pilot.lock_id = -1
+
+## Cloak broken by your own guns, missiles or another ability.
+func uncloak():
+	if cloak_t <= 0.0:
+		return
+	cloak_t = 0.0
+	_ring(g.S.player, _me_r() * 0.5, _me_r() * 1.8, 0.35, def("cloak").col, 3.0)
+	_sfx("ab_cloak", g.S.player, -8.0)
+
+func _decoy():
+	var me: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	var v: Vector2 = g.S.velocity
+	if v.length() < 120.0:
+		v = Vector2.from_angle(face) * 160.0
+	decoy = {"p": me, "v": v.rotated(rng.randf_range(-0.5, 0.5)), "a": v.angle(), "t": DECOY_T}
+	_ring(me, 10.0, _me_r() * 1.5, 0.3, def("decoy_holo").col, 3.0, 10.0)
+	_sfx("ab_decoy", me, -3.0)
+
+func decoy_on() -> bool:
+	return not decoy.is_empty()
+
+## Where hostiles think you are: the decoy while it flies, else you
+## (combat.step_world and pilot.step_missiles ask).
+func lure() -> Vector2:
+	return decoy.p if not decoy.is_empty() else Vector2.INF
+
+func lure_vel() -> Vector2:
+	return decoy.v if not decoy.is_empty() else Vector2.ZERO
+
+func _hook():
+	var me: Vector2 = g.S.player
+	var col: Color = def("grav_hook").col
+	var best: Dictionary = {}
+	var bd := INF
+	for s in foes(HOOK_R):
+		if not g.dogfight.size_of(s) in ["small", "light"]:
+			continue
+		var d := (s.p as Vector2).distance_to(me) * (0.5 if int(s.id) == int(g.dogfight.target_id) else 1.0)
+		if d < bd:
+			bd = d
+			best = s
+	var to := me + Vector2.from_angle(float(g.S.facing)) * HOOK_R
+	if not best.is_empty():
+		to = best.p
+		var d: float = (best.p as Vector2).distance_to(me)
+		stun_ship(best, 1.0, 0.0)
+		knock[int(best.id)] = (me - best.p).normalized() * maxf(0.0, d - _me_r() - 40.0) * 1.25
+		if best.get("flee", false):
+			best.spool = 0.0
+			g.float_text(best.p + Vector2(0, -30), "JUMP SPOOL BROKEN", col.lightened(0.4))
+		_sparks(best.p, col, 10)
+		_hit(best, power(best) * 0.5, best.p, col)
+	tethers.append({"tid": int(best.get("id", -1)), "p": to, "t": 0.6, "max": 0.6})
+	# loose ore in reach is reeled in too
+	var w: Dictionary = g.S.worlds[_wi()]
+	var n := 0
+	for o in w.get("ore", []):
+		if n >= 40:
+			break
+		if (o.p as Vector2).distance_to(me) < HOOK_R:
+			n += 1
+			o.v = (me - o.p).normalized() * 260.0
+	stats["hooked_ore"] = n
+	_sfx("ab_hook", me, -3.0)
+	g.shake(1.5)
+
+func _wing():
+	var big := str(g.db.hull(int(g.S.hull_id)).get("cls", "S")) in ["L", "XL", "X"]
+	var n := 4 if big else 2
+	var me: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	for i in range(n):
+		var a := face + PI + (float(i) - (n - 1) * 0.5) * 0.6
+		_shot("wing", me + Vector2.from_angle(a) * _me_r() * 0.5, Vector2.from_angle(a) * 180.0 + (g.S.velocity as Vector2), WING_T,
+			{"wait": i * 0.15, "slot": i, "n": n, "gun": rng.randf_range(0.0, WING_CAD)})
+	_sfx("ab_wing", me, -3.0)
+
+func _paint():
+	var t := _target(PAINT_R)
+	var col: Color = def("target_painter").col
+	if t.is_empty():
+		return
+	painted[int(t.id)] = PAINT_T
+	beams.append({"a": _nose(), "b": t.p, "t": 0.3, "max": 0.3, "col": col, "w": 3.0})
+	_ring(t.p, _r(t) * 3.0, _r(t) * 1.3, 0.3, col, 3.0)
+	g.float_text(t.p + Vector2(0, -34), "TARGET PAINTED", col.lightened(0.3))
+	g.dogfight.target_id = int(t.id)
+	_sfx("ab_paint", g.S.player, -4.0)
+
+## Target Painter: how much more a marked ship takes (combat.player_damage).
+func paint_mult(s: Dictionary) -> float:
+	return PAINT_MULT if painted.has(int(s.get("id", -1))) else 1.0
+
+func painted_id() -> int:
+	for id in painted:
+		return int(id)
+	return -1
+
+func cloaked() -> bool:
+	return cloak_t > 0.0
+
+func repairing() -> bool:
+	return rep_t > 0.0
+
+func _step_support(wi: int, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var me: Vector2 = g.S.player
+	var firing: bool = g.dogfight.trigger_held
+	# Repair Drones: the hull knits back, unless you fire
+	if rep_t > 0.0:
+		if firing:
+			rep_t = 0.0
+			g.float_text(me + Vector2(0, -40), "REPAIRS STOPPED", Color("#ff8a6a"))
+		else:
+			rep_t -= dt
+			var cb = g.combat
+			g.S.flag_hp = minf(cb.flag_max(), cb.flag_hp() + cb.flag_max() * REP_SHARE / REP_T * dt)
+			if not g.smoke and rng.randf() < 0.6:
+				var a := rng.randf() * TAU
+				g.part(me + Vector2.from_angle(a) * _me_r() * 0.5, Vector2.from_angle(a) * 40.0, 0.25, Color("#d8fff0"), 1.6, 1)
+	# Flak Screen: missiles in the bubble pop, fighters near get chipped
+	if flak_t > 0.0:
+		flak_t -= dt
+		var pl = g.pilot
+		var i: int = pl.m_pos.size() - 1
+		while i >= 0:
+			if pl.m_own[i] == 1 and (pl.m_pos[i] as Vector2).distance_to(me) < FLAK_R:
+				_burst(pl.m_pos[i], 22.0, 0.25, def("flak_screen").col)
+				_sparks(pl.m_pos[i], Color("#ffe08a"), 6)
+				pl._remove_missile(i)
+				stats.flak = int(stats.get("flak", 0)) + 1
+			i -= 1
+		if not g.smoke and rng.randf() < 0.5:
+			var p := me + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(FLAK_R * 0.4, FLAK_R)
+			_burst(p, rng.randf_range(10.0, 18.0), 0.2, Color("#ffe08a"))
+		flak_tick -= dt
+		if flak_tick <= 0.0:
+			flak_tick = 0.5
+			_sfx("ab_flak_pop", me, -14.0)
+			for s in foes(FLAK_R):
+				if g.dogfight.size_of(s) in ["small", "light"]:
+					_burst(s.p + Vector2(rng.randf_range(-8, 8), rng.randf_range(-8, 8)), 14.0, 0.2, Color("#ffe08a"))
+					_hit(s, power(s) * FLAK_DPS * 0.5, s.p, def("flak_screen").col)
+	# Cloak: your guns break it
+	if cloak_t > 0.0:
+		cloak_t -= dt
+		if firing:
+			uncloak()
+	# the decoy flies on, then fizzles
+	if not decoy.is_empty():
+		decoy.t = float(decoy.t) - dt
+		decoy.p = (decoy.p as Vector2) + (decoy.v as Vector2) * dt
+		if float(decoy.t) <= 0.0:
+			_burst(decoy.p, 30.0, 0.3, def("decoy_holo").col)
+			_ring(decoy.p, 10.0, 60.0, 0.3, def("decoy_holo").col, 2.0)
+			decoy = {}
+	for e in tethers.duplicate():
+		e.t = float(e.t) - dt
+		if float(e.t) <= 0.0:
+			tethers.erase(e)
+	for id in painted.keys():
+		painted[id] = float(painted[id]) - dt
+		if float(painted[id]) <= 0.0 or g.combat.find(w, int(id)).is_empty():
+			painted.erase(id)
+
+## Drone Wing: each drone picks the nearest hostile to you, circles it and fires.
+func _step_wing(e: Dictionary, dt: float) -> Vector2:
+	var me: Vector2 = g.S.player
+	var t: Dictionary = g.combat.find(g.S.worlds[_wi()], int(e.tid)) if int(e.tid) >= 0 else {}
+	if t.is_empty() or not g.pilot.targetable(t) or (t.p as Vector2).distance_to(me) > WING_LEASH:
+		t = _near(me, WING_LEASH, 0.0, PI)
+		e.tid = int(t.get("id", -1))
+	var slot := float(e.slot) / float(e.n) * TAU + clock * 0.8
+	var goal: Vector2 = me + Vector2.from_angle(slot + float(g.S.facing)) * (_me_r() + 40.0)
+	if not t.is_empty():
+		goal = (t.p as Vector2) + Vector2.from_angle(slot) * 110.0
+	var v: Vector2 = e.v
+	var want := (goal - (e.p as Vector2)).limit_length(360.0)
+	v = v.lerp(want * 2.0, minf(1.0, dt * 3.0)).limit_length(380.0)
+	e.gun = float(e.gun) - dt
+	if not t.is_empty() and float(e.gun) <= 0.0 and (t.p as Vector2).distance_to(e.p) < 300.0:
+		e.gun = WING_CAD
+		var col: Color = def("drone_wing").col
+		beams.append({"a": e.p, "b": t.p, "t": 0.12, "max": 0.12, "col": col, "w": 1.6})
+		if not g.smoke:
+			g.cfx.muzzle(e.p, ((t.p as Vector2) - e.p).normalized(), 0, col, "sw_laser", 0.5)
+		_hit(t, power(t) * WING_DMG, t.p, col)
+	return v
 
 # ---------------------------------------------------------------- effects
 
@@ -1305,6 +1581,7 @@ func step(wi: int, dt: float):
 			emp.erase(id)
 	_step_rockets(wi, dt)
 	_step_attack(wi, dt)
+	_step_support(wi, dt)
 	if phase_t > 0.0:
 		ghost_cd -= dt
 		if ghost_cd <= 0.0:
@@ -1505,6 +1782,7 @@ func draw(ci: CanvasItem, w: Dictionary, lw: float):
 		tri.append(tri[0])
 		ci.draw_polyline(tri, Color(gc.lightened(0.6), 0.7 * k), lw * 1.4)
 	_draw_attack(ci, w, lw)
+	_draw_support(ci, w, lw)
 	# tumbling debris: each shard flips between its lit and dark face
 	for sh in shards:
 		var k := float(sh.t) / float(sh.max)
@@ -1721,6 +1999,89 @@ func _draw_attack(ci: CanvasItem, w: Dictionary, lw: float):
 				ci.draw_line(c - d * 30.0, c, Color(col, 0.3), lw * 5.0)
 				ci.draw_line(c - d * 18.0, c, col, lw * 2.4)
 				ci.draw_circle(c, lw * 2.2, Color("#fff4d8"))
+
+## Stage 3 effects: repair drones, the flak bubble, the cloak's haze, the
+## decoy's scan lines, hook tethers, painted targets and the drone wing.
+func _draw_support(ci: CanvasItem, w: Dictionary, lw: float):
+	var me: Vector2 = g.S.player
+	var mr := _me_r()
+	# Repair Drones: four little drones circle the hull, welding
+	if rep_t > 0.0:
+		var col: Color = def("repair_drones").col
+		for i in range(4):
+			var a := clock * 2.2 + i * TAU / 4.0
+			var p := _pj(me, Vector3(cos(a) * mr * 0.75, sin(a) * mr * 0.75, 14.0 + 4.0 * sin(clock * 5.0 + i)))
+			var hull_pt := _pj(me, Vector3(cos(a) * mr * 0.35, sin(a) * mr * 0.35, 4.0))
+			ci.draw_line(p, hull_pt, Color(1, 1, 1, 0.7 if fmod(clock * 9.0 + i, 1.0) < 0.5 else 0.15), lw * 1.2)
+			ci.draw_circle(hull_pt, 3.0, Color(1.0, 0.95, 0.8, 0.8))
+			_ball(ci, me + Vector2(cos(a), sin(a)) * mr * 0.75, 14.0 + 4.0 * sin(clock * 5.0 + i), 4.5, col, 1.0, lw)
+	# Flak Screen: a faint wire dome round you
+	if flak_t > 0.0:
+		var col: Color = def("flak_screen").col
+		var k := minf(1.0, flak_t / 0.4)
+		_wire(ci, me, 0.0, FLAK_R, clock * 0.3, col, 0.35 * k, lw, true, 6, 2)
+		ci.draw_arc(me, FLAK_R, 0.0, TAU, 64, Color(col, 0.35 * k), lw * 2.0)
+	# Cloak: the hull ripples away into a faint heat-haze outline
+	if cloak_t > 0.0:
+		var col: Color = def("cloak").col
+		var k := minf(1.0, cloak_t / 0.4)
+		ci.draw_circle(me, mr * 1.1, Color(0.02, 0.03, 0.08, 0.55 * k))
+		for i in range(5):
+			var r := mr * (0.4 + 0.15 * i) + 3.0 * sin(clock * 7.0 + i)
+			ci.draw_arc(_pj(me, Vector3(0, 0, 4.0 + i * 2.0)), r, clock * (1.0 + i * 0.3), clock * (1.0 + i * 0.3) + 4.0, 24, Color(col.lightened(0.3), 0.25 * k), lw)
+	# Decoy Holo: scan lines sweep the copy and it flickers
+	if not decoy.is_empty():
+		var col: Color = def("decoy_holo").col
+		var p: Vector2 = decoy.p
+		var fl := 0.5 + 0.5 * sin(clock * 31.0)
+		for i in range(6):
+			var y := fmod(clock * 60.0 + i * mr / 3.0, mr * 2.0) - mr
+			ci.draw_line(p + Vector2(-mr * 0.8, y), p + Vector2(mr * 0.8, y), Color(col, 0.25 + 0.2 * fl), lw)
+		ci.draw_arc(p, mr * 0.9, 0.0, TAU, 32, Color(col, 0.3 * fl), lw * 1.2)
+	# Grav Hook: a glowing tether that snaps taut, then reels in
+	for e in tethers:
+		var col: Color = def("grav_hook").col
+		var k := float(e.t) / float(e.max)
+		var t: Dictionary = g.combat.find(w, int(e.tid)) if int(e.tid) >= 0 else {}
+		var to: Vector2 = t.p if not t.is_empty() else e.p
+		var a := _pj(me, Vector3(0, 0, 8.0))
+		var b := _pj(to, Vector3(0, 0, 8.0 + (lift(t) if not t.is_empty() else 0.0)))
+		var sag := (1.0 - minf(1.0, (1.0 - k) * 4.0)) * 30.0
+		var pts := PackedVector2Array()
+		for i in range(13):
+			var f := float(i) / 12.0
+			pts.append(a.lerp(b, f) + Vector2(0, sin(PI * f) * sag))
+		ci.draw_polyline(pts, Color(col, 0.3 * k), lw * 6.0)
+		ci.draw_polyline(pts, Color(col.lightened(0.4), k), lw * 2.0)
+		ci.draw_circle(b, 6.0, Color(col.lightened(0.5), k))
+	# Target Painter: a red reticle turning round the marked ship
+	for id in painted:
+		var s: Dictionary = g.combat.find(w, int(id))
+		if s.is_empty():
+			continue
+		var col: Color = def("target_painter").col
+		var r := _r(s) * 1.8
+		var c := _pj(s.p, Vector3(0, 0, lift(s)))
+		for i in range(4):
+			var a := clock * 1.5 + i * PI * 0.5
+			ci.draw_arc(c, r, a, a + 0.9, 10, col, lw * 2.0)
+			ci.draw_line(c + Vector2.from_angle(a + 0.45) * r * 1.15, c + Vector2.from_angle(a + 0.45) * r * 0.8, col, lw * 2.0)
+		ci.draw_circle(c, 2.5, col.lightened(0.4))
+	# Drone Wing: cyan fighter drones with engine streaks
+	for e in shots:
+		if str(e.kind) != "wing" or float(e.get("wait", 0.0)) > 0.0:
+			continue
+		var col: Color = def("drone_wing").col
+		var v: Vector2 = e.v
+		var d := v.normalized() if v.length() > 1.0 else Vector2.RIGHT
+		var c := _pj(e.p, Vector3(0, 0, 16.0))
+		ci.draw_circle(e.p, 6.0, Color(col, 0.1))
+		ci.draw_line(c - d * 20.0, c - d * 4.0, Color(col, 0.35), lw * 3.0)
+		var tri := PackedVector2Array([c + d * 12.0, c + d.rotated(2.4) * 9.0, c - d * 3.0, c + d.rotated(-2.4) * 9.0])
+		ci.draw_colored_polygon(tri, Color("#2c3a48"))
+		tri.append(tri[0])
+		ci.draw_polyline(tri, col.lightened(0.3), lw * 1.2)
+		ci.draw_circle(c, 2.0, Color.WHITE)
 
 # ------------------------------------------------------------------ 3D
 

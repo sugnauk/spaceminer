@@ -5,6 +5,7 @@ extends RefCounted
 const UI := preload("res://src/ui/ui.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Kiosk := preload("res://src/ui/kiosk.gd")
 
 var ui: UI
 var g
@@ -239,6 +240,9 @@ func build_shipyard():
 		extras.append("Hidden hold: %d cells scans can't see" % int(h.hidden))
 	for e in extras:
 		mid.add_child(ui.wrap_lbl(e, 8, Color("#c79bff"), 320))
+	var abx: Control = Kiosk.ability_box(g, sel, 320.0)
+	if abx != null:
+		mid.add_child(abx)
 	var a := ui.hull_stats(int(g.S.hull_id))
 	var b2 := ui.hull_stats(sel)
 	var grid := GridContainer.new()

@@ -205,6 +205,10 @@ func draw_layer(v):
 		far.finish()
 	if ship_shown():
 		v.put(hull_name(), g.S.player, float(g.S.facing), hull_scale(), paint_tint())
+		# Decoy Holo (abilities.gd): a copy of your hull flies on
+		var ab = g.get("abilities")
+		if ab != null and ab.decoy_on():
+			v.put(hull_name(), ab.decoy.p, float(ab.decoy.a), hull_scale(), paint_tint())
 		draw_cargo_pods(v)
 		fit.draw_voxel(v)
 		g.mfx.draw_voxel(v)

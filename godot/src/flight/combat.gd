@@ -361,6 +361,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
 	if pilot_aim() != "":
 		amt = aimed_hit(t, amt, pilot_aim())
+	if g.get("abilities") != null:
+		amt *= g.abilities.paint_mult(t)      # Target Painter
 	if hit(wi, t, amt):
 		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
 		if (int(t.get("bounty", -1)) >= 0 or t.has("outlaw_id")) and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
@@ -529,6 +531,15 @@ func step_world(wi: int, dt: float, vis: bool):
 			pass     # moved by merc.gd (convoys, traders, wingmen); still fires at its target
 		elif str(s.fac) == "you":
 			player_ship(wi, w, s, fleets[clampi(int(s.fleet), 0, fleets.size() - 1)], dt)
+		elif ab != null and wi == int(g.S.current) and ab.decoy_on() and foe_of_player(s):
+			# Decoy Holo: hostiles fly and fire at the copy as if it were you
+			var real_p: Vector2 = g.S.player
+			var real_v: Vector2 = g.S.velocity
+			g.S.player = ab.lure()
+			g.S.velocity = ab.lure_vel()
+			ai_ship(wi, w, s, dt)
+			g.S.player = real_p
+			g.S.velocity = real_v
 		else:
 			ai_ship(wi, w, s, dt)
 		# its engines stalled by an Ion Net (abilities.gd): it turns and fires, nothing more
@@ -705,6 +716,8 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 	var tc = g.get("tactics")
 	if tc != null and wi == int(g.S.current) and tc.step_flee(wi, w, s, dt):
 		return
+	if wi == int(g.S.current) and g.get("abilities") != null and g.abilities.cloaked():
+		sight = 0.0      # cloaked: nobody can see you
 	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
 		var df = g.get("dogfight")

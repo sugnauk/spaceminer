@@ -396,6 +396,8 @@ func fire_missile() -> bool:
 		g.crafting.use_missile(kind)
 	var fwd := Vector2.from_angle(float(g.S.facing))
 	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0, kind)
+	if g.get("abilities") != null:
+		g.abilities.uncloak()     # a launch gives you away
 	return true
 
 func drop_flares() -> bool:
@@ -432,6 +434,15 @@ func update_lock(dt: float):
 		if l < bd and fwd.dot(d / maxf(1.0, l)) > 0.7:
 			bd = l
 			best = int(o.id)
+	# a target marked by Target Painter (abilities.gd) is locked at once
+	var ab = g.get("abilities")
+	var pid: int = ab.painted_id() if ab != null else -1
+	if pid >= 0:
+		var pt: Dictionary = g.combat.find(w, pid)
+		if not pt.is_empty() and targetable(pt) and (pt.p as Vector2).distance_to(g.S.player) < MISSILE_RANGE:
+			best = pid
+			lock_id = pid
+			lock_t = MISSILE_LOCK
 	if best != lock_id:
 		lock_id = best
 		lock_t = 0.0
@@ -450,6 +461,12 @@ func step_missiles(dt: float):
 		var t: Dictionary = {}
 		if m_tgt[i] == -1:
 			tp = g.S.player
+			# ship abilities: a cloak drops their lock, a decoy pulls them off you
+			var ab = g.get("abilities")
+			if ab != null and ab.cloaked():
+				tp = Vector2.INF
+			elif ab != null and ab.decoy_on():
+				tp = ab.lure()
 		elif m_tgt[i] >= 0:
 			t = g.combat.find(w, m_tgt[i])
 			if not t.is_empty():
@@ -491,7 +508,7 @@ func step_missiles(dt: float):
 ## Gunships and heavier ships fire missiles at you from medium range.
 func enemy_missiles(w: Dictionary, dt: float):
 	for o in w.get("warships", []):
-		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES or g.combat.esub(o, "weapons") <= 0.0 or (g.get("abilities") != null and g.abilities.stunned(o)):
+		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES or g.combat.esub(o, "weapons") <= 0.0 or (g.get("abilities") != null and (g.abilities.stunned(o) or g.abilities.cloaked())):
 			continue
 		o.mcool = float(o.get("mcool", rng.randf_range(2.0, 6.0))) - dt
 		if float(o.mcool) > 0.0:

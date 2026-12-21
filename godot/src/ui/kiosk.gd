@@ -355,3 +355,43 @@ static func gun_rows(g, key: String) -> Array:
 			var d := v - cv
 			rows.append([dfn[0], num_text(v), delta_text(d), null if absf(d) < 0.001 else d > 0.0])
 	return rows
+
+## Ship abilities stage 3: a hull's built-in abilities (abilities.gd HULL),
+## one row each with its key, a tile in the ability's colour and what it
+## does, for ship shops, the sales hall and the shipyard. null if none.
+static func ability_box(g, hull_id: int, width := 300.0) -> Control:
+	var ab = g.get("abilities")
+	if ab == null:
+		return null
+	var ks: Array = ab.listed(hull_id)
+	if ks.is_empty():
+		return null
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	box.add_child(caps(g, "BUILT-IN ABILITIES", Style.CYAN))
+	for i in range(ks.size()):
+		var d: Dictionary = ab.def(str(ks[i]))
+		var col: Color = d.get("col", Color.WHITE)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var tile := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(col, 0.18)
+		sb.border_color = col
+		sb.set_border_width_all(1)
+		sb.set_content_margin_all(2)
+		tile.add_theme_stylebox_override("panel", sb)
+		tile.custom_minimum_size = Vector2(34, 22)
+		var tl: Label = g.ui.lbl(str(d.get("short", "?")), 8, col.lightened(0.3))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(tl)
+		row.add_child(tile)
+		var txt := VBoxContainer.new()
+		txt.add_theme_constant_override("separation", 0)
+		var nm: Label = g.ui.lbl("%d  %s" % [i + 1, str(d.get("name", ks[i]))], 8, Style.WHITE)
+		nm.add_theme_font_override("font", g.ui.ui_bold)
+		txt.add_child(nm)
+		txt.add_child(g.ui.wrap_lbl(str(d.get("desc", "")), 7, g.ui.C_DIM, width - 44.0))
+		row.add_child(txt)
+		box.add_child(row)
+	return box
