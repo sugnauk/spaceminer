@@ -14,7 +14,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_split, test_material_trade, test_output_export, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
+	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
 		test_goal_plan, test_make_it, test_corp_level, test_save_compat]
 
 func run_all():
@@ -124,6 +124,48 @@ func test_material_trade():
 	ok(g.industry.buy_missing_lock(mats) == "", "buy missing is open")
 	ok(g.industry.buy_missing(mats) == "" and int(g.S.stock[iron]) == 8, "buy missing tops the stock up")
 	ok(g.industry.buy_missing_lock(mats) == "Nothing missing", "nothing left to buy")
+
+## One economy, stage 3: craft costs and goal shortfalls are priced from
+## this system's station stores.
+func test_local_cost():
+	var iron := idx("Iron")
+	var maker := station_with("bulkore", "sell")
+	var none := station_with("bulkore", "")
+	g.S.current = g.db.capital_planet(maker)
+	var v: Dictionary = g.industry.local_value(iron)
+	ok(bool(v.local) and absf(float(v.cr) - g.industry.material_buy_price(iron)) < 0.01, "iron costs the maker's price")
+	var c: Dictionary = g.industry.local_cost({iron: 10})
+	ok(absf(float(c.cr) - float(v.cr) * 10.0) < 0.01 and bool(c.local), "a set of materials sums local prices")
+	# a short store makes crafting dearer
+	var d: Dictionary = g.market.inv(maker)
+	d["bulkore"] = 1.0
+	ok(float(g.industry.local_value(iron).cr) > float(v.cr), "a short store raises the craft price")
+	d["bulkore"] = g.market.target(maker, "bulkore")
+	g.S.current = g.db.capital_planet(none)
+	var off: Dictionary = g.industry.local_cost({iron: 10})
+	ok(not bool(off.local) and off.off.has("Iron") and absf(float(off.cr) - float(g.db.res(iron).value) * 10.0) < 0.01, "where no store sells it, iron is mined at base value")
+	ok(not bool(g.industry.local_value(idx("Gold")).local), "money ore can't be bought")
+	ok(g.goals.buy_text(iron) == "mine it", "the goal says mine it")
+	# the bench prices a blueprint here: materials plus bench time
+	var b: Dictionary = {}
+	for x in g.crafting.of_kind("mod"):
+		b = x
+		break
+	if not b.is_empty():
+		var lc: Dictionary = g.crafting.local_cost(b)
+		var want: float = float(g.industry.local_cost(g.crafting.mats_for(b)).cr) + g.crafting.craft_time(b) * float(g.crafting.data().get("time_value", 8.0))
+		ok(absf(float(lc.cr) - want) < 0.01, "bench cost is local materials plus time")
+	# a goal's raw shortfall is priced and buyable here
+	g.S.current = g.db.capital_planet(maker)
+	ok(g.goals.buy_text(iron).begins_with("buy here"), "the goal offers to buy it here")
+	g.S.stock[iron] = 0
+	g.S.credits = 100000.0
+	g.goals.set_goal("craft:%d:%d" % [iron, 6])
+	var p: Dictionary = g.goals.plan("craft:%d:%d" % [iron, 6])
+	if int(p.raws.get(iron, 0)) > 0:
+		ok(float(p.buy.cr) > 0.0, "the plan prices its raw shortfall (%.0f CR)" % float(p.buy.cr))
+		var bm: Dictionary = g.goals.buy_mats(p)
+		ok(g.industry.buy_missing(bm) == "" and int(g.S.stock[iron]) >= int(p.raws[iron]), "buy missing fills the plan's shortfall")
 
 ## One economy, stage 2: surplus your hub can't store ships to a station
 ## store as a real lot instead of the global exchange.

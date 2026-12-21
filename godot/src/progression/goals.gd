@@ -413,10 +413,27 @@ func plan(key: String) -> Dictionary:
 	for n in items:
 		if int(n.short) > 0:
 			ready = false
+	# one economy, stage 3: the raw shortfall priced at this system's stores
 	var p := {"def": def, "items": items, "frac": frac / maxf(1.0, float(parts)), "ready": ready, "credits_ok": cr_ok,
-		"locks": locks, "raws": raws, "flat": flat}
+		"locks": locks, "raws": raws, "flat": flat, "buy": g.industry.local_cost(raws)}
 	cache[key] = p
 	return p
+
+## How to get a raw material: buy it from this system's store at its going
+## rate (one economy, stage 3), or mine it where no store here sells it.
+func buy_text(res: int) -> String:
+	var v: Dictionary = g.industry.local_value(res)
+	if bool(v.local):
+		return "buy here %s CR each, or mine it" % g.fmt(float(v.cr))
+	return "mine it"
+
+## A plan's raw shortfall as a {res: n} set for industry.buy_missing (which
+## counts what's missing against your whole stock).
+func buy_mats(p: Dictionary) -> Dictionary:
+	var out := {}
+	for r in p.get("raws", {}):
+		out[int(r)] = int(g.S.stock[int(r)]) + int(p.raws[r])
+	return out
 
 func walk(n: Dictionary, locks: Array, raws: Dictionary, flat: Array):
 	flat.append(n)
@@ -611,7 +628,7 @@ func next_step(p: Dictionary) -> Dictionary:
 		return {"text": str(p.locks[0]), "progress": 0.0, "value_text": "", "color": Color("#ff9a6a")}
 	for n in p.items:
 		if int(n.short) > 0:
-			var what := "plants making it" if running() and n.made else ("craft it at Ship > Recipes (X)" if n.made else ("mine it" if not g.db.is_money(int(n.res)) else "buy it"))
+			var what := "plants making it" if running() and n.made else ("craft it at Ship > Recipes (X)" if n.made else buy_text(int(n.res)))
 			return {"text": "%s · %s" % [str(g.db.res(int(n.res)).name), what], "progress": float(n.have) / float(n.need),
 				"value_text": "%d/%d" % [int(n.have), int(n.need)], "color": Color("#9fe8ff")}
 	if not p.credits_ok:

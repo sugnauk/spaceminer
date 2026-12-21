@@ -113,12 +113,16 @@ class Bench extends CharPanels.Base:
 			box.add_child(ing_flow(b.get("ing", {})))
 		else:
 			box.add_child(mats_flow(cr().mats_for(b)))
-		var cost: float = cr().craft_cost(b)
+		var lc: Dictionary = cr().local_cost(b)
+		var cost: float = float(lc.cr)
 		var shop: float = cr().shop_price(b)
 		var info := "Bench %s" % cr().time_text(cr().craft_time(b))
 		if str(b.kind) != "meal":
-			info += "  ·  costs about %s CR to make" % g.fmt(cost)
+			# one economy: materials priced from this system's station stores
+			info += "  ·  costs about %s CR to make at %s prices" % [g.fmt(cost), g.universe.station_name(g.industry.exchange_si())]
 			info += ("  ·  shop %s CR (%d%%)" % [g.fmt(shop), int(round(cost / shop * 100.0))]) if shop > 0.0 else "  ·  craft-only"
+			if not bool(lc.local):
+				info += "  ·  mine or fetch: " + ", ".join(lc.off)
 		var lock: String = cr().lock(key, ctx)
 		var cb: Button = ui.btn("COOK" if str(b.kind) == "meal" else "CRAFT", func():
 			cr().craft(key, ctx)
