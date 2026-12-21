@@ -27,7 +27,9 @@ static func focus_for(what: String) -> String:
 
 ## Fill a box with the inventory. after: called after any move (the panel
 ## rebuilds itself; the main window refreshes through ui.btn).
-func build(box: VBoxContainer, focus := "", after := Callable(), width := 760.0):
+func build(box: VBoxContainer, focus := "", after := Callable(), width := -1.0):
+	if width <= 0.0:
+		width = clampf(ui.content_size().x - 30.0, 700.0, 1180.0)
 	var order: Array = ["body", "storage", "hold"]
 	if focus != "" and order.has(focus):
 		order.erase(focus)
@@ -58,133 +60,15 @@ func food_name(k: String) -> String:
 
 # -------------------------------------------------------------------- body
 
-## v0.35: your suit (helmet, core, legs, backpack), weapon loadout and
-## stowed weapons, belt and pouch, and the inventory slots your suit gives.
-## v0.86: each is a slot grid (slot_grid.gd).
-func build_body(box: VBoxContainer, after: Callable, width: float):
-	var p = g.personal
-	var gr = g.gear
-	var lo = g.loadout
-	var at_ship: bool = lo.at_ship()
-	var cls: int = p.suit_class()
-	box.add_child(ui.header("Your suit  //  %s" % Suits.CLASS_NAMES[cls].to_upper()))
-	box.add_child(ui.wrap_lbl("Health %d · armour %d%% · shield %d · speed %d%% · carries %s · %d inventory slots" % [
-		int(p.max_hp()), int(round(p.armour_cut() * 100.0)), int(p.max_shield()), int(round(p.suit_speed() * 100.0)),
-		p.carry_text(), lo.capacity()], 8, Color(Suits.CLASS_COL[cls]), width))
-	# suit slots: helmet, core, legs, backpack
-	var lk: Dictionary = p.look()
-	var suit_tiles: Array = []
-	var names := {"helmet": "Helmet", "torso": "Core", "legs": "Legs", "pack": "Backpack"}
-	var order := ["helmet", "torso", "legs", "pack"]
-	for i in range(order.size()):
-		var sl: String = order[i]
-		var key := str(lk.get(sl, ""))
-		if key == "" and sl != "torso":
-			continue
-		var nm := str(p.info(sl, key).get("name", key)) if key != "" else "Flight suit"
-		var col: Color = Color(Suits.CLASS_COL[p.piece_class(sl, key)]) if lo.is_gear(sl, key) else ui.C_TEXT
-		suit_tiles.append({"key": "suit:" + sl, "sl": sl, "worn": key, "name": nm, "col": col, "icon": SlotGrid.icon_for("suit:" + sl), "x": i, "y": 0})
-	_caption(box, "SUIT")
-	_grid(box, "suit", {"cols": 4, "cells": 4, "tiles": suit_tiles, "ghosts": ["helmet", "armour", "legs", "backpack"]}, func(t):
-		var sl2: String = t.sl
-		return {"sub": "%s slot · %s" % [names[sl2], "Into your ship's storage" if at_ship else "Into your inventory"],
-			"acts": [["Take off", func(): lo.take_off(sl2), str(t.worn) == ""]]}, after, width)
-	# weapons: ready slots (big guns on your back, then the sidearm), then
-	# spare guns riding in your inventory
-	var guns: Array = lo.equipped()
-	var stow: Array = lo.stowed()
-	var ne: int = p.equip_slots()
-	var ns: int = stow.size()
-	_caption(box, "WEAPONS  %d big + %d sidearm ready of %s  ·  %d spare in your inventory" % [lo.ready_of("big"), lo.ready_of("side"), p.carry_text(), ns])
-	var room_wall: bool = gr.rack().size() < int(gr.capacity().guns)
-	var drawn := clampi(int(p.st().gun), 0, maxi(0, guns.size() - 1))
-	var wt: Array = []
-	for i in range(guns.size()):
-		var big_i: bool = p.gun_cls(str(guns[i].key)) == "big"
-		wt.append({"key": "d%d" % i, "i": i, "stowed": false, "name": p.gun_name(guns[i]), "col": _rcol(guns[i]), "icon": "gun", "x": i, "y": 0,
-			"tip": ("In your hands" if i == drawn else ("On your back" if big_i else "In your thigh holster")) + " (key %d)" % (i + 1)})
-	for i in range(stow.size()):
-		wt.append({"key": "s%d" % i, "i": i, "stowed": true, "name": p.gun_name(stow[i]), "col": _rcol(stow[i]), "icon": "gun", "x": ne + i, "y": 0,
-			"tip": "Spare, in your inventory (%d slots)" % lo.gun_slots(str(stow[i].key))})
-	var wg: Array = []
-	for i in range(ne + ns):
-		wg.append("gun")
-	_grid(box, "guns", {"cols": maxi(1, ne + ns), "cells": ne + ns, "tiles": wt, "ghosts": wg}, func(t):
-		var gi: int = t.i
-		var acts: Array = []
-		if not t.stowed:
-			var room: bool = lo.free_slots() >= lo.gun_slots(str(guns[gi].key))
-			acts.append(["Stow", func(): lo.stow_equipped(gi), guns.size() <= 1 or not room,
-				"One weapon always stays ready" if guns.size() <= 1 else ("" if room else "No room in your inventory")])
-			if at_ship:
-				acts.append(["Hang on the wall", func(): gr.gun_to_ship(gi), guns.size() <= 1 or not room_wall,
-					"Your last weapon stays on you" if guns.size() <= 1 else ("" if room_wall else "The weapon wall is full")])
-		else:
-			acts.append(["Draw", func(): lo.draw_stowed(gi), false])
-			if at_ship:
-				acts.append(["Hang on the wall", func():
-					gr.rack().append(stow[gi])
-					stow.remove_at(gi), not room_wall])
-		return {"sub": t.tip, "acts": acts}, after, width)
-	# belt: medpens, then the food pouch, one slot each
-	var meds := int(p.st().medpens)
-	var pouch: Dictionary = gr.st().pouch
-	_caption(box, "MEDPEN BELT  %d / %d  ·  FOOD POUCH  %d / %d" % [meds, int(p.MEDPEN_MAX), gr.count(pouch), gr.POUCH_MAX])
-	var bt: Array = []
-	var bg: Array = []
-	for i in range(int(p.MEDPEN_MAX)):
-		bg.append("medpen")
-		if i < meds:
-			bt.append({"key": "m%d" % i, "kind": "med", "name": "Health shot", "col": Color("#8fe07a"), "icon": "medpen", "x": i, "y": 0})
-	var fx := int(p.MEDPEN_MAX)
-	for k in pouch.keys():
-		for j in range(int(pouch[k])):
-			bt.append({"key": "f%s%d" % [str(k), j], "kind": "food", "food": str(k), "name": food_name(str(k)), "col": Color("#ffb347"), "icon": "food", "x": fx, "y": 0})
-			fx += 1
-	for i in range(gr.POUCH_MAX):
-		bg.append("food")
-	_grid(box, "belt", {"cols": int(p.MEDPEN_MAX) + gr.POUCH_MAX, "cells": int(p.MEDPEN_MAX) + gr.POUCH_MAX, "tiles": bt, "ghosts": bg}, func(t):
-		if t.kind == "med":
-			return {"sub": "Medpen belt", "acts": [["Store 1 in the med station", func(): gr.med_to_ship(1), not at_ship or int(gr.st().medcab) >= int(gr.capacity().meds)]]}
-		var fk: String = t.food
-		return {"sub": "Food pouch", "acts": [["Eat", func(): gr.eat(fk), false], ["To fridge", func(): gr.food_to_ship(fk, 1), not at_ship or gr.count(gr.st().fridge) >= int(gr.capacity().food)]]}, after, width)
-	build_pack(box, after, width)
+## v0.193 (UI overhaul stage 1): your gear is the paper-doll inventory
+## screen (inv_screen.gd): guns as cards on top, armour down the left,
+## you in the middle, the backpack grid and what's on the floor below.
+var screen
 
-## The inventory slots and what's in them.
-func build_pack(box: VBoxContainer, after: Callable, width: float):
-	var lo = g.loadout
-	var at_ship: bool = lo.at_ship()
-	var market: bool = lo.at_market()
-	_caption(box, "INVENTORY  %d / %d slots" % [lo.used(), lo.capacity()], ui.C_CYAN if lo.free_slots() >= 0 else ui.C_BAD)
-	_grid(box, "pack", {"cells": lo.capacity(), "tiles": SlotGrid.item_tiles(lo, lo.pack())}, func(t):
-		var k: String = t.k
-		var n: int = t.n
-		var acts: Array = []
-		if k.begins_with("suit:"):
-			var sl := k.split(":")[1]
-			acts.append(["Wear", func(): lo.wear_from_pack(k), sl == "pack" and not g.personal.pack_fits(k.split(":")[2]), "Needs a heavier core" if sl == "pack" else ""])
-		if at_ship and not k.begins_with("mag:"):
-			acts.append(["To lockers", func(): lo.unload(k, n), false])
-		if market and lo.value_of(k) > 0.0:
-			acts.append(["Sell %s" % g.fmt(lo.value_of(k) * n), func(): lo.sell(k, n, false), false])
-		var sz: int = lo.slots_for(k, n)
-		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth %s CR each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts}, after, width)
-	if lo.pack().is_empty():
-		box.add_child(ui.lbl("Empty. Loot crates and downed enemies on contract sites; armour you find rides here.", 8, ui.C_DIM))
-	else:
-		box.add_child(ui.lbl("Click a slot for its card; right-click (or shift-click) does its first action.", 8, ui.C_DIM))
-		var bs3: Array = []
-		if at_ship:
-			bs3.append(_btn("Everything to the lockers", func(): lo.unload_all(), after))
-		if market and lo.sell_value() > 0.0:
-			bs3.append(_btn("Sell all valuables (%s CR)" % g.fmt(lo.sell_value()), func(): lo.sell_all(), after))
-		if not bs3.is_empty():
-			box.add_child(ui.hbox(bs3))
-		elif not at_ship:
-			box.add_child(ui.lbl("Put loot in your ship's lockers once you're back aboard, or sell valuables at a station.", 8, ui.C_DIM))
-	var bt: String = lo.box_text()
-	if bt != "":
-		box.add_child(ui.lbl(bt + ": go back to that site and open it to get your gear back", 8, ui.C_GOLD))
+func build_body(box: VBoxContainer, after: Callable, width: float):
+	if screen == null:
+		screen = load("res://src/ui/inv_screen.gd").new(ui)
+	screen.build(box, after, maxf(width, 700.0))
 
 func _btn(text: String, cb: Callable, after: Callable, disabled := false, tip := "") -> Button:
 	return ui.btn(text, func():
@@ -343,6 +227,7 @@ class SidePanel extends Control:
 	var box: VBoxContainer
 	var panel: PanelContainer
 	var builder
+	var pw := 1000.0
 
 	func _init(game, f := ""):
 		g = game
@@ -352,13 +237,15 @@ class SidePanel extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		theme = g.ui.theme_res
 		add_to_group("pad_surface")    # a pad drives its buttons (controls.gd)
+		var vs0: Vector2 = g.ui.root.size if g.ui.root != null and g.ui.root.size.x > 100.0 else Vector2(1600, 900)
+		pw = clampf(vs0.x * 0.78, 760.0, 1240.0)
 		panel = PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", Style.panel(Style.NEON, 10.0, Style.NEON))
-		panel.custom_minimum_size = Vector2(560, 0)
+		panel.custom_minimum_size = Vector2(pw, 0)
 		add_child(panel)
 		var sc := ScrollContainer.new()
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size = Vector2(560, 560)
+		sc.custom_minimum_size = Vector2(pw, clampf(vs0.y * 0.82, 520.0, 900.0))
 		panel.add_child(sc)
 		box = VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -384,25 +271,27 @@ class SidePanel extends Control:
 			box.remove_child(c)
 			c.queue_free()
 		box.add_child(g.ui.title_lbl("INVENTORY", 16, Color.WHITE))
-		builder.build(box, focus, rebuild, 520.0)
+		builder.build(box, focus, rebuild, pw - 40.0)
 		box.add_child(g.ui.btn("Close", close))
 
-## v0.35 loot panel: what's in a crate, a downed enemy or your body box,
-## beside your own inventory. Take items one by one or all at once (as far
-## as your slots allow); bulk cargo can only be tagged for your loader
-## robots (opts.on_tag(entry) -> bool). Opened by the site scene; closes
-## with Esc, the interact key or the close button.
+## v0.35 loot panel, v0.193 (UI overhaul stage 1) the full inventory
+## screen (inv_screen.gd) with the crate, body or body box as its right-hand
+## panel: drag things across, Take, Take all, and drag your own things into
+## it. Bulk cargo can only be tagged for your loader robots
+## (opts.on_tag(entry) -> bool). Opened by the site scene; closes with Esc,
+## the interact key or the close button.
 class LootPanel extends Control:
 	signal closed
 	var g
-	var sel := {}
 	var title := ""
 	var sub := ""
 	var items: Array
 	var opts := {}
 	var box: VBoxContainer
 	var panel: PanelContainer
+	var screen
 	var age := 0.0
+	var pw := 1100.0
 
 	func _init(game, t: String, s: String, its: Array, o := {}):
 		g = game
@@ -414,13 +303,27 @@ class LootPanel extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		theme = g.ui.theme_res
 		add_to_group("pad_surface")
+		screen = load("res://src/ui/inv_screen.gd").new(g.ui)
+		var vs0: Vector2 = g.ui.root.size if g.ui.root != null and g.ui.root.size.x > 100.0 else Vector2(1600, 900)
+		pw = clampf(vs0.x * 0.86, 760.0, 1240.0)
+		var dim := ColorRect.new()
+		dim.color = Color(0.01, 0.02, 0.04, 0.72)
+		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(dim)
 		panel = PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", Style.panel(Color("#ffc457"), 10.0, Color("#ffc457")))
-		panel.custom_minimum_size = Vector2(430, 0)
+		var psb := StyleBoxFlat.new()
+		psb.bg_color = Color(0.03, 0.05, 0.08, 0.97)
+		psb.border_color = Color("#ffc457")
+		psb.set_border_width_all(2)
+		psb.set_corner_radius_all(6)
+		psb.set_content_margin_all(12)
+		panel.add_theme_stylebox_override("panel", psb)
+		panel.custom_minimum_size = Vector2(pw, 0)
 		add_child(panel)
 		var sc := ScrollContainer.new()
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size = Vector2(430, 420)
+		sc.custom_minimum_size = Vector2(pw, clampf(vs0.y * 0.86, 520.0, 900.0))
 		panel.add_child(sc)
 		box = VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -431,7 +334,7 @@ class LootPanel extends Control:
 	func _process(dt: float):
 		age += dt
 		var vs := get_viewport_rect().size
-		panel.position = Vector2(vs.x - panel.size.x - 18.0, 60.0)
+		panel.position = ((vs - panel.size) * 0.5).round()
 
 	func _unhandled_input(e: InputEvent):
 		if age < 0.2:
@@ -444,62 +347,15 @@ class LootPanel extends Control:
 		closed.emit()
 		queue_free()
 
-	func _b(text: String, cb: Callable, disabled := false, tip := "") -> Button:
-		return g.ui.btn(text, func():
-			cb.call()
-			rebuild.call_deferred(), disabled, tip)
-
-	func _recover():
-		var got: Array = g.loadout.recover(opts.box)
-		if not got.is_empty():
-			g.notify("Recovered: " + ", ".join(got.slice(0, 5)), Color("#8fe07a"))
-
-	func _take_all():
-		var got: Array = g.loadout.take_all(items)
-		if not got.is_empty():
-			g.audio.play("collect", Vector2.ZERO)
-			g.notify("Took: " + ", ".join(got.slice(0, 5)), Color("#ffcf4a"))
-
 	func rebuild():
 		for c in box.get_children():
 			box.remove_child(c)
-			c.queue_free()
-		var lo = g.loadout
-		var ui = g.ui
-		box.add_child(ui.title_lbl(title, 16, Color.WHITE))
-		if sub != "":
-			box.add_child(ui.wrap_lbl(sub, 8, ui.C_DIM, 400.0))
-		lo.tidy(items)
-		if items.is_empty():
-			box.add_child(ui.lbl("Empty.", 8, ui.C_DIM))
-		var tagged: Array = opts.get("tagged", [])
-		# what's in it, one tile per entry (bulk cargo shows as a crate)
-		var tl: Array = []
-		for i in range(items.size()):
-			var e: Dictionary = items[i]
-			var k := str(e.k)
-			tl.append({"key": "i%d" % i, "e": e, "k": k, "name": lo.item_name(k) if k != "cr" else "Credits", "n": int(e.n), "col": lo.item_col(k),
-				"icon": SlotGrid.icon_for(k), "w": 1})
-		if not items.is_empty():
-			SlotGrid.add(g, box, sel, "loot", {"cells": SlotGrid.MAX_COLS * maxi(1, int(ceil(float(tl.size()) / float(SlotGrid.MAX_COLS)))), "tiles": tl}, func(t):
-				var e2: Dictionary = t.e
-				var k2: String = t.k
-				if lo.kind_of(k2) == "cargo":
-					var is_tagged: bool = tagged.has(e2)
-					var cb: Callable = opts.get("on_tag", func(_x): pass)
-					return {"sub": "Bulk cargo: your loader robots carry it into the hold", "acts": [["Tagged" if is_tagged else "Tag for robots", func(): cb.call(e2), is_tagged or not opts.has("on_tag")]]}
-				var why: String = lo.take_lock(k2, 1)
-				return {"sub": "", "acts": [["Take", func():
-					lo.take(e2)
-					g.audio.play("collect", Vector2.ZERO, -6.0), why != "", why]]}, rebuild, 400.0)
-			box.add_child(ui.lbl("Click a slot to see it; right-click takes it.", 8, ui.C_DIM))
-		var row: Array = []
-		if opts.has("box"):
-			row.append(_b("Put it all back on", _recover))
-		row.append(_b("Take all", _take_all, items.is_empty()))
-		row.append(g.ui.btn("Close", close))
-		box.add_child(ui.hbox(row))
-		box.add_child(HSeparator.new())
-		var p = g.personal
-		box.add_child(ui.lbl("YOUR INVENTORY  %d / %d slots  ·  weapons %d ready of %d, %d spare" % [lo.used(), lo.capacity(), lo.equipped().size(), p.equip_slots(), lo.stowed().size()], 8, ui.C_CYAN))
-		SlotGrid.add(g, box, sel, "pack", {"cells": lo.capacity(), "tiles": SlotGrid.item_tiles(lo, lo.pack())}, Callable(), rebuild, 400.0)
+			if c != screen.doll:
+				c.queue_free()
+		var head := HBoxContainer.new()
+		var tl: Label = g.ui.title_lbl(title, 16, Color.WHITE)
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(tl)
+		head.add_child(g.ui.btn("Close", close))
+		box.add_child(head)
+		screen.build(box, rebuild, pw - 40.0, {"title": title, "sub": sub, "items": items, "opts": opts})

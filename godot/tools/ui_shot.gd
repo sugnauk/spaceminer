@@ -1,0 +1,122 @@
+extends SceneTree
+## Dev tool: screenshots Wristlink pages, settings pages and the flight HUD
+## on a mid-game save (credits, a few guns and armour pieces, cargo aboard).
+##   xvfb-run -a godot --path godot -s res://tools/ui_shot.gd -- out_dir page [page ...]
+## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
+## "hud" (flying, no window), or "set:<page>" for a settings page
+## (audio, display, access, controls, game), "loot" for a searched body
+## (the loot panel). "<page>@<px>" scrolls the window down first.
+## Saves out_dir/<page>.png.
+
+var game: Node
+var frame := 0
+var out := "/tmp/ui_shots"
+var pages: Array = []
+var step := 0
+var wait := 0
+var pending_drop := false
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	if args.size() >= 1:
+		out = args[0]
+	for i in range(1, args.size()):
+		pages.append(args[i])
+	if pages.is_empty():
+		pages = ["hud", "inventory"]
+	DirAccess.make_dir_recursive_absolute(out)
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _setup():
+	var g = game
+	if g.ui.get("front") != null and g.ui.front != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	g.S.credits = 48200.0
+	# a lived-in kit: a second big gun, a spare, a few armour pieces, cargo
+	var p = g.personal
+	p.add_gun("rifle", 2)
+	p.add_gun("shotgun", 1)
+	p.add_gun("revolver", 3)
+	for sl in ["torso", "legs", "helmet"]:
+		p.grant(sl, "marine")
+		p.wear(sl, "marine")
+	p.grant("pack", "fieldpack")
+	p.wear("pack", "fieldpack")
+	g.loadout.fit_guns()
+	g.loadout.pack_add("chip", 6)
+	g.loadout.pack_add("cell", 2)
+	g.loadout.pack_add("suit:helmet:scav", 1)
+	g.personal.st().grenades = 2
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	if frame == 40:
+		_setup()
+		return false
+	if frame < 40:
+		return false
+	if wait > 0:
+		wait -= 1
+		if pending_drop and wait == 60:
+			pending_drop = false
+			var room = game.scenes.mode_node
+			if room != null:
+				game.dropped.drop("gun:x", 1, {"from": "ready", "i": 0})
+				game.dropped.drop("chip", 3)
+				game.dropped.drop("suit:helmet:scav", 1)
+				room.player.p += Vector2(14, 6)
+		if wait == 0:
+			var nm: String = str(pages[step]).replace(":", "_")
+			root.get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+			print("saved ", nm)
+			step += 1
+			if step >= pages.size():
+				OS.kill(OS.get_process_id())
+				return true
+		return false
+	var pg: String = pages[step]
+	var ui = game.ui
+	ui.close()
+	var scroll := 0
+	if pg.contains("@"):
+		scroll = int(pg.get_slice("@", 1))
+		pg = pg.get_slice("@", 0)
+	if pg == "hud":
+		pass
+	elif pg == "site":
+		# board a contract site and drop two things at your feet
+		var gr = game.ground
+		var m: Dictionary = gr.offers("legal")[0]
+		m.tier = 1
+		m.type = "clear"
+		m.foe = "bandit"
+		m.wi = int(game.S.current)
+		gr.accept(str(m.id))
+		gr.board()
+		wait = 150
+		pending_drop = true
+		return false
+	elif pg == "site_inv":
+		ui.open("inventory")
+		ui.scroll.set_deferred("scroll_vertical", 380)
+	elif pg == "loot":
+		var its: Array = [{"k": "gun:shotgun:1", "n": 1}, {"k": "suit:torso:scrapmail", "n": 1}, {"k": "medpen", "n": 2}, {"k": "tags", "n": 7}, {"k": "cr", "n": 340}]
+		var lp = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "RUSTBANNER RAIDER", "Search them for anything useful.", its)
+		ui.root.add_child(lp)
+
+		pass
+	elif pg.begins_with("set:"):
+		ui.settings_page = pg.substr(4)
+		ui.open("settings")
+	else:
+		ui.open(pg)
+	if scroll > 0:
+		ui.scroll.set_deferred("scroll_vertical", scroll)
+	wait = 60 if step == 0 else 20
+	return false

@@ -16,12 +16,17 @@ extends Control
 ##   spec: {cols, cells, tiles, ghosts, cell, read_only, accent}
 ##     cols   grid width in slots (default: as many as fit, max 9)
 ##     cells  how many slots exist (the rest of the last row is left out)
-##     tiles  [{key, name, n, col, icon, w, h, x, y, tip, sub}]: x/y place a
+##     tiles  [{key, name, n, col, icon, tex, w, h, x, y, tip, sub}] (tex: a
+##            picture to show instead of the icon): x/y place a
 ##            tile by hand (cargo crates); without them tiles pack in
 ##            reading order. w/h: slots a tile spans (default 1).
 ##     ghosts icon names shown faintly in empty slots, by slot index
 ##   actions: Callable(tile) -> {sub: String, acts: [[text, cb, disabled, tip]]}
 ##   sel: a Dictionary the caller keeps across rebuilds (grid id -> key).
+##
+## Drag and drop (UI overhaul stage 1): spec "drag": Callable(tile) -> data
+## (null: not draggable) lets you drag tiles out; "can_drop": Callable(data)
+## -> bool and "drop": Callable(data) let things be dropped on the grid.
 
 const Style := preload("res://src/ui/ui_style.gd")
 
@@ -42,6 +47,9 @@ var accent: Color = Style.NEON
 var on_pick := Callable()
 var on_quick := Callable()
 var after := Callable()
+var on_drag := Callable()
+var on_can_drop := Callable()
+var on_drop := Callable()
 
 ## Icon name (ui_style.gd ICONS) for an item key: pack and container keys
 ## (loadout.gd), hold ids (hold.gd) and a few plain kinds.
@@ -137,6 +145,9 @@ func setup(game, spec: Dictionary, width: float):
 	on_pick = spec.get("pick", Callable())
 	on_quick = spec.get("quick", Callable())
 	after = spec.get("after", Callable())
+	on_drag = spec.get("drag", Callable())
+	on_can_drop = spec.get("can_drop", Callable())
+	on_drop = spec.get("drop", Callable())
 	custom_minimum_size = Vector2(cell * cols + 2.0, cell * rows + 2.0)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	var read_only: bool = spec.get("read_only", false)
@@ -161,13 +172,14 @@ func _tile(t: Dictionary, read_only: bool) -> Control:
 	var over := int(t.y) * cols + int(t.x) >= cells
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(col.r, col.g, col.b, 0.16 if st != "hover" else 0.26)
-		sb.border_color = Color.WHITE if sel else (Style.BAD if over else Color(col.r, col.g, col.b, 0.75 if st == "hover" else 0.45))
+		sb.bg_color = Color(col.r, col.g, col.b, 0.2 if st != "hover" else 0.3)
+		sb.border_color = Color.WHITE if sel else (Style.BAD if over else Color(col.r, col.g, col.b, 0.8 if st == "hover" else 0.6))
 		sb.set_border_width_all(2 if sel else 1)
 		sb.set_corner_radius_all(3)
 		b.add_theme_stylebox_override(st, sb)
 	var ic := TextureRect.new()
-	ic.texture = Style.icon(str(t.get("icon", icon_for(str(t.get("key", ""))))), col, 3)
+	# a tile may bring its own picture (a gun's model in the backpack)
+	ic.texture = t.tex if t.get("tex") is Texture2D else Style.icon(str(t.get("icon", icon_for(str(t.get("key", ""))))), col, 3)
 	ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -191,6 +203,8 @@ func _tile(t: Dictionary, read_only: bool) -> Control:
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		return b
+	if on_drag.is_valid() or on_drop.is_valid():
+		b.set_drag_forwarding(func(_at): return _drag_out(t, b), _can_drop_data, _drop_data)
 	b.pressed.connect(func():
 		if Input.is_key_pressed(KEY_SHIFT) and on_quick.is_valid():
 			_fire(on_quick, t)
@@ -201,6 +215,33 @@ func _tile(t: Dictionary, read_only: bool) -> Control:
 			b.accept_event()
 			_fire(on_quick, t))
 	return b
+
+func _drag_out(t: Dictionary, b: Control):
+	if not on_drag.is_valid():
+		return null
+	var data = on_drag.call(t)
+	if data == null:
+		return null
+	var pv := TextureRect.new()
+	pv.texture = Style.icon(str(t.get("icon", icon_for(str(t.get("key", ""))))), t.get("col", Color.WHITE), 3)
+	pv.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pv.size = b.size
+	pv.modulate = Color(1, 1, 1, 0.85)
+	b.set_drag_preview(pv)
+	return data
+
+func _can_drop_data(_at: Vector2, data) -> bool:
+	return on_can_drop.is_valid() and data is Dictionary and bool(on_can_drop.call(data))
+
+func _drop_data(_at: Vector2, data):
+	if not on_drop.is_valid():
+		return
+	on_drop.call(data)
+	if g.get("audio") != null:
+		g.audio.play("tick", Vector2.ZERO)
+	if after.is_valid():
+		after.call_deferred()
+	g.ui.refresh()
 
 func _fire(cb: Callable, t: Dictionary):
 	cb.call(t)

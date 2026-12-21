@@ -601,6 +601,10 @@ func feed_suit():
 		at = world.position + ((near.get("at", player.p) as Vector2) - Vector2(0, 30.0)) * world.scale
 	suit.set_prompt(prompt, at)
 
+## Nothing to drop in prison: your kit was taken at the gate.
+func floor_area() -> String:
+	return ""
+
 func draw_room(v):
 	super.draw_room(v)
 	for rk in rocks:

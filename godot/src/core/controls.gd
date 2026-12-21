@@ -120,6 +120,7 @@ const DEFS := [
 	["eat", "Eat from your food pouch (refills stamina)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
 	["suit_light", "Suit light on/off (off: harder to spot in the dark)", "Combat on foot", "combat", [KEY_L], [JOY_BUTTON_DPAD_UP], {}],
 	["foot_flare", "Throw a flare (night jobs on planets: lights the ground)", "Combat on foot", "combat", [KEY_G], [JOY_BUTTON_LEFT_STICK], {}],
+	["drop", "Drop the gun in your hands (drop anything from the inventory)", "Combat on foot", "combat", [KEY_B], [], {"pad": "wristlink"}],
 	["gun_next", "Next weapon", "Combat on foot", "combat", [KEY_X], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["gun_prev", "Previous weapon", "Combat on foot", "combat", [KEY_Z], [JOY_BUTTON_DPAD_LEFT], {}],
 	["gun_1", "Weapon 1", "Combat on foot", "combat", [KEY_1], [], {"pad": "gun_next"}],
