@@ -71,6 +71,7 @@ const GROUPS := {
 	"ui": "res://src/tests/tests_ui.gd",
 	"scenarios": "res://src/tests/tests_scenarios.gd",
 	"nav": "res://src/tests/tests_nav.gd",
+	"puzzles": "res://src/tests/tests_puzzles.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",

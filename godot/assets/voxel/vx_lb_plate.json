@@ -1,0 +1,11 @@
+{
+ "name": "vx_lb_plate",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 30,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

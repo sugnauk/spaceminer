@@ -67,6 +67,8 @@ static func theme_of(type: String) -> String:
 			return "cave"          # outlaws hole up in asteroid caves
 		"prison":
 			return "prison"
+		"beam":
+			return "lab"           # field engineering: a laser mirror chamber (site_beam.gd)
 	return "derelict"
 
 ## Site size for a tier (tiles across, tiles down).
