@@ -187,6 +187,17 @@ func test_output_export():
 	ok(int(g.cbay.items("base").get("ore:%d" % iron, 0)) == 18, "the surplus stands in the cargo bay")
 	ok(is_equal_approx(float(g.S.market.sold[iron]), sold0), "and isn't sold until you sell it")
 	ok(g.industry.stockpile_text() != "", "the stock panel says where it went")
+	# money ore your drones bring in doesn't sell either (Angus: sell at a station)
+	var money := -1
+	for i in range(g.db.res_count):
+		if g.db.is_money(i):
+			money = i
+			break
+	var msold := float(g.S.market.sold[money])
+	var mh: Array = g.empty_cargo()
+	mh[money] = 12
+	g.industry.deliver(wi, mh, Vector2.ZERO, false)
+	ok(is_equal_approx(float(g.S.market.sold[money]), msold) and int(g.cbay.items("base").get("ore:%d" % money, 0)) == 12, "drone money ore waits in the cargo bay")
 	# a full bay: the plant stops
 	var it: Dictionary = g.cbay.items("base")
 	it["ore:%d" % idx("Crystal")] = g.cbay.cells("base") * g.cbay.unit()
