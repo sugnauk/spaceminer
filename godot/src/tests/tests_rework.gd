@@ -557,6 +557,7 @@ func test_prison():
 			rg = e
 			break
 	if not rg.is_empty():
+		cell.t = 10.0                   # past the boarding grace (the counter visit reset the clock)
 		cell.player.p = rg.p + Vector2(24, 0)
 		if cell.los(rg.p, cell.player.p) and cell.in_restricted(cell.player.p):
 			ok(not cell.target_of(rg).is_empty() and cell.alarm, "a guard who catches you in the old workings raises the alarm")
@@ -1403,9 +1404,29 @@ func test_site_layouts():
 						bad.append("%s t%d s%d room %d centre walled" % [theme, tier, sd, i])
 				if int(p.goal) == int(p.start) or int(p.dist[p.goal]) < 2:
 					bad.append("%s t%d s%d goal next to start" % [theme, tier, sd])
+				for dc in p.doors:
+					if not p.tiles.has(dc):
+						bad.append("%s t%d s%d door %s walled" % [theme, tier, sd, str(dc)])
+				if theme == "derelict" and (p.breaches as Array).is_empty():
+					bad.append("derelict t%d s%d has no hull breach" % [tier, sd])
 	ok(bad.is_empty(), "sites: every room of every planned site is reachable and the goal is a walk away (%s)" % str(bad.slice(0, 3)))
 	ok(int(sizes[1]) < int(sizes[3]) and int(sizes[3]) <= int(sizes[5]), "sites: Easy sites are smaller than Elite ones (%s)" % str(sizes))
 	ok(L.theme_of("vault") == "facility" and L.theme_of("raid") == "bunker" and L.theme_of("clear") == "derelict", "sites: each job has its own kind of site")
+	# each theme has its own shape: a cave's floor is mostly cavern and
+	# tunnel outside the room rects, a facility's mostly inside its rooms
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 77
+	var share := {}
+	for theme in ["cave", "facility", "derelict", "bunker", "outpost"]:
+		var p: Dictionary = L.plan(theme, 3, rng2)
+		var inside := 0
+		for t in p.tiles:
+			for rm in p.rooms:
+				if (rm.r as Rect2i).has_point(t):
+					inside += 1
+					break
+		share[theme] = float(inside) / float(p.tiles.size())
+	ok(float(share.cave) < 0.5 and float(share.outpost) < 0.5 and float(share.facility) > 0.6, "sites: caves and outposts are open ground round their rooms, facilities are rooms (%s)" % str(share))
 
 func test_ground_tactics():
 	var gr = g.ground

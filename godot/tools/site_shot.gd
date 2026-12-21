@@ -1,15 +1,18 @@
 extends SceneTree
 ## Dev tool: boards an on-foot contract site and saves a screenshot. Run
 ## under xvfb-run:
-##   godot --path godot -s res://tools/site_shot.gd -- out.png <job type> <seed> <map|room index>
+##   godot --path godot -s res://tools/site_shot.gd -- out.png <job type> <seed> <map|room index> [zoom] [tier]
 ## job type picks the theme (clear: derelict, raid: bunker, vault: facility,
-## defend: outpost); map is the whole site zoomed out (layout review).
+## defend: outpost, bounty: cave); map is the whole site zoomed out (layout
+## review; zoom 0.32 by default, smaller shows more).
 var game: Node
 var frame := 0
 var out := "/tmp/site.png"
 var kind := "clear"
 var seed_n := 4242
 var spot := "map"
+var zoom := 0.32
+var tier := 3
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	if args.size() >= 4:
@@ -17,6 +20,10 @@ func _initialize():
 		kind = args[1]
 		seed_n = int(args[2])
 		spot = args[3]
+	if args.size() >= 5:
+		zoom = float(args[4])
+	if args.size() >= 6:
+		tier = int(args[5])
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -38,7 +45,7 @@ func _process(_dt: float) -> bool:
 		var m: Dictionary = gr.make_offer(false)
 		m.type = kind
 		m.foe = "guard"
-		m.tier = 3
+		m.tier = tier
 		m.seed = seed_n
 		m.wi = int(g.S.current)
 		gr.st().active = m
@@ -46,7 +53,7 @@ func _process(_dt: float) -> bool:
 	if frame == 200:
 		var room = g.scenes.mode_node
 		if spot == "map":
-			room.overview = 0.32
+			room.overview = zoom
 		else:
 			room.player.p = room.room_centre(int(spot))
 	if frame == 290:
