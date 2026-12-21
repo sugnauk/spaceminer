@@ -14,7 +14,9 @@ extends SceneTree
 ## rooms up close), obs (the observation deck's glass),
 ## sleep (asleep in your bed), deck (aboard
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
-## out through the roof iris); zoom: the on-foot zoom
+## out through the roof iris), cargo (the cargo bay with crates stored),
+## cargo_move (drones carrying crates in from your ship), cargo_panel (the
+## cargo control console open); zoom: the on-foot zoom
 ## level ("-" = a default for the view); theme: a base theme key to try
 ## (home.gd THEMES). Run under xvfb-run.
 
@@ -82,6 +84,12 @@ func _process(_dt: float) -> bool:
 			g.S.credits = 1e6
 			for k in ["hydro", "trophy", "hire", "obs"]:
 				g.home.buy(k)
+		if what.begins_with("cargo"):
+			# crates in the bay: ore, trade goods, and a load aboard to store
+			var gk: Array = g.merchant.GOODS.keys()
+			g.cbay.st().base = {"ore:0": 66, "ore:2": 30, "goods:" + str(gk[0]): 24, "ore:7": 9}
+			g.S.cargo[1] = 24
+			g.S.cargo[4] = 12
 		if what == "build":
 			g.S.hull_owned.append(hull_i(g, "lodestar"))
 			g.home.cells()
@@ -120,6 +128,16 @@ func _process(_dt: float) -> bool:
 				if what == "sleep":
 					node.player.p = node.bed[1]
 					node.sleep_t = 0.0
+			"cargo", "cargo_move", "cargo_panel":
+				var cr: Dictionary = node.first_room("cargo")
+				node.player.p = node.at(cr, 18.6, 14.6)
+				if what == "cargo_move":
+					g.cbay.store_all("base")
+				if what == "cargo_panel":
+					for s in node.stations:
+						if str(s.kind) == "cargo":
+							node.near = s
+					node.interact()
 			_:
 				node.player.p = Vector2(6.0, -3.0) * node.T
 		if what == "term":
@@ -135,7 +153,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -164,8 +182,14 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("armoury"), 0.0, 3.6)
 		if what in ["quarters", "sleep"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
-	var at := 72 if what in ["build", "glide"] else 150
+		if what.begins_with("cargo"):
+			node.cam = node.at(node.first_room("cargo"), {"cargo": 13.0, "cargo_move": 21.0, "cargo_panel": 16.0}[what], 8.5)
+	var at := 72 if what in ["build", "glide"] else (125 if what == "cargo_move" else 150)
 	if frame == at:
+		if what.begins_with("cargo") and node.get("cargo") != null:
+			for d in node.cargo.drones:
+				print("drone ", d.p, " z ", d.z, " job ", d.job.get("dir", ""), " carry ", d.carry)
+			print("cargo jobs ", node.cargo.jobs.size(), " ramp ", node.cargo.ramp_p(), " player ", node.player.p)
 		for b in node.bays:
 			if b.has("gk") or b.has("bk"):
 				print("animating ", g.db.hull(int(b.hull)).name, " glide ", b.get("gk", -1), " build ", b.get("bk", -1))

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3504,7 +3504,7 @@ func test_station_walk():
 ## #88 #93: the walkable base, its rooms and how you get in and out.
 func test_home_base():
 	var hm = g.home
-	ok(g.S.base.has("home") and hm.cells().size() == hm.HUB_STARTER.size() + g.S.hull_owned.size() and hm.has_module("core") and hm.is_hub(), "a new base starts as a hub with a bay per ship, armoury, workshop and quarters")
+	ok(g.S.base.has("home") and hm.cells().size() == hm.HUB_STARTER.size() + g.S.hull_owned.size() + 1 and hm.has_module("core") and hm.has_module("cargo") and hm.is_hub(), "a new base starts as a hub with a bay per ship, a cargo bay, armoury, workshop and quarters")
 	ok(str(hm.st().theme) == "atelier", "in white atelier panels")
 	# older saves: no home section, a damaged one, a bad theme
 	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
@@ -3873,6 +3873,88 @@ func test_base_relocate():
 	room.modal = null
 	leave_home_base()
 
+## v0.189 the cargo bay by the hangar, station storage, freight crews.
+func test_base_cargo():
+	var hm = g.home
+	var cb = g.cbay
+	g.S.credits = 1000000.0
+	var bays: Array = hm.wing_cells("north").filter(func(cc): return str(cc.key) != "cargo")
+	var cargo: Array = hm.cells_of("cargo")
+	ok(cargo.size() == 1 and str(cargo[0].wing) == "north", "every hub base has one cargo bay in the hangar wing")
+	ok(int(cargo[0].x) + hm.cell_size(cargo[0]).x == int(bays[0].x) and int(cargo[0].y) + hm.cell_size(cargo[0]).y == 0, "at the west end of the hangar row")
+	ok(hm.links().any(func(l): return int(l.a) == int(cargo[0].id) or int(l.b) == int(cargo[0].id)), "and it opens onto the bays")
+	ok(hm.remove_lock(int(cargo[0].id)) == "The cargo bay stays", "it can't be sold")
+	# ship <-> base
+	var u: int = cb.unit()
+	g.S.cargo[0] = 30
+	ok(cb.store("base", "ore:0", 30) == 30 and int(g.S.cargo[0]) == 0 and int(cb.items("base")["ore:0"]) == 30, "ore goes from the hold into the bay")
+	ok(cb.used("base") == 30 / u and cb.cells("base") == cb.BAY_W * cb.ROWS0, "it takes whole cells of the grid (%d of %d)" % [cb.used("base"), cb.cells("base")])
+	ok(cb.take("base", "ore:0", 9) == 9 and int(g.S.cargo[0]) == 9 and int(cb.items("base")["ore:0"]) == 21, "and comes back aboard")
+	ok(cb.store_lock("base", "job:3") != "", "contract loads stay aboard")
+	ok(cb.store_lock(cb.sta(0), "illicit:spice") != "" and cb.store_lock("base", "illicit:spice") == "", "contraband stores at your base, not at a lawful station")
+	ok(cb.store_lock(cb.sta(g.universe.outlaw_si()), "illicit:spice") == "", "or at Gallows Rock")
+	# the grid fills
+	var room: int = cb.room("base", "ore:1")
+	g.S.cargo[1] = room + 50
+	ok(cb.store("base", "ore:1", room + 50) == room and int(g.S.cargo[1]) == 50, "a full bay takes no more than its cells hold")
+	ok(cb.room("base", "ore:2") == 0, "then there's no room for anything")
+	var rows0: int = cb.rows()
+	var cr := float(g.S.credits)
+	ok(cb.buy_rows() and cb.rows() == rows0 + cb.ROW_STEP and is_equal_approx(float(g.S.credits), cr - float(cb.ROW_PRICE[0])), "more floor: %d more rows for %d CR" % [cb.ROW_STEP, int(cb.ROW_PRICE[0])])
+	ok(cb.room("base", "ore:2") == cb.ROW_STEP * cb.BAY_W * u, "and room again")
+	g.S.cargo[1] = 0
+	# station storage and freight crews
+	var here: String = cb.here_station()
+	g.S.cargo[3] = 12
+	ok(cb.store(here, "ore:3", 12) == 12 and cb.cells(here) == cb.STATION_CELLS, "a station keeps a small storage lot for you")
+	var fee: float = cb.fee(here, "base", 12)
+	cr = float(g.S.credits)
+	cb.st().base.erase("ore:1")
+	ok(cb.send(here, "base", "ore:3", 12) and is_equal_approx(float(g.S.credits), cr - fee) and not cb.items(here).has("ore:3"), "a freight crew ships it to your base for %d CR" % int(fee))
+	ok(cb.inbound("base").size() == 1 and not cb.items("base").has("ore:3") and cb.used("base") >= 4, "it's on its way, its room kept")
+	cb.st().ship[0].eta = cb.now() - 1.0
+	ok(int(cb.items("base").get("ore:3", 0)) == 12 and cb.inbound("base").is_empty(), "and lands in the bay when it arrives")
+	# auto rules on landing
+	g.S.cargo = g.empty_cargo()
+	g.S.cargo[5] = 6
+	ok(cb.auto_unload() == 0 and int(g.S.cargo[5]) == 6, "no auto rules: the hold stays as it is")
+	cb.set_auto("ore", true)
+	ok(cb.auto_unload() == 6 and int(g.S.cargo[5]) == 0, "unload ore on landing")
+	cb.set_auto("ore", false)
+	# the bay on foot
+	var rm = enter_home_base()
+	ok(rm != null and rm.cargo != null, "the base scene has the cargo bay")
+	if rm == null or rm.cargo == null:
+		return
+	var lay: Dictionary = cb.layout("base")
+	ok(rm.cargo.crates.size() == (lay.crates as Array).size() and rm.cargo.crates.all(func(c): return bool(c.shown)), "its crates stand on the grid (%d)" % rm.cargo.crates.size())
+	var c0: Dictionary = rm.cargo.crates[0]
+	var away: Vector2 = rm.at(rm.first_room("cargo"), 18.6, 15.0)
+	rm.player.p = away
+	ok(rm.blocked(c0.p, 7.0), "crates block your way")
+	rm.player.p = c0.p
+	ok(not rm.cargo.blocked(Rect2(c0.p - Vector2(7, 4), Vector2(14, 8)), c0.p), "but never pin you where you stand")
+	g.S.cargo[6] = 24
+	cb.store("base", "ore:6", 24)
+	rm.cargo.step(0.5)
+	ok(rm.cargo.busy() and rm.cargo.crates.any(func(c): return not bool(c.shown)), "new crates wait for the drones")
+	for i in range(200):
+		rm.cargo.step(0.1)
+	ok(not rm.cargo.busy() and rm.cargo.crates.all(func(c): return bool(c.shown)), "the drones carry them into place")
+	rm.player.p = away
+	for st in rm.stations:
+		if str(st.kind) == "cargo":
+			rm.near = st
+	rm.player.seated = false
+	rm.interact()
+	ok(rm.modal != null and rm.modal.get("place") == "base", "the console opens cargo control")
+	if rm.modal != null:
+		for tb in ["away", "rules", "here"]:
+			rm.modal.pick_tab(tb)
+		rm.modal.close()
+		rm.modal = null
+	leave_home_base()
+
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
@@ -3904,7 +3986,7 @@ func test_base_custom():
 	var nomad: int = keys.find("nomad")
 	var forge: int = keys.find("forge")
 	g.S.hull_owned = [int(g.S.hull_id), nomad, forge]
-	var row: Array = hm.wing_cells("north")
+	var row: Array = hm.wing_cells("north").filter(func(cc): return str(cc.key) != "cargo")
 	ok(row.size() == 3 and row.all(func(cc): return int(cc.y) + hm.cell_size(cc).y == 0), "three ships, three bays along the hub's north side")
 	ok(row.all(func(cc): return hm.cell_size(cc).y > hm.cell_size(cc).x), "each bay is deep: its ship stands nose north")
 	ok(hm.cell(hm.bay_of(forge)).key == "hangar_l" and hm.cell(hm.bay_of(nomad)).key == "hangar_m", "each bay is sized to its ship")
@@ -3916,7 +3998,7 @@ func test_base_custom():
 	ok(int(hm.cell(hm.bay_of(forge)).x) < int(hm.cell(hm.bay_of(nomad)).x), "and its bay moves with it")
 	ok(not hm.move_ship(int(g.S.hull_id), -1), "not past the end")
 	ok(hm.hide_lock(int(g.S.hull_id)) != "", "the ship you fly can't be hidden")
-	ok(hm.hide_ship(nomad) and hm.bay_of(nomad) < 0 and hm.hidden_ships() == [nomad] and hm.wing_cells("north").size() == 2, "hiding a ship lowers it into the vault and closes the row")
+	ok(hm.hide_ship(nomad) and hm.bay_of(nomad) < 0 and hm.hidden_ships() == [nomad] and hm.wing_cells("north").size() == 3, "hiding a ship lowers it into the vault and closes the row")
 	ok(hm.show_ship(nomad) and hm.bay_of(nomad) >= 0, "and it comes back up")
 	ok(hm.take_new().has(forge) and hm.take_new().is_empty(), "new ships queue their bay's build once")
 	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
