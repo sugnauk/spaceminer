@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.165.0 (2026-12-21)
+
+- Deserted stations have lost their power: find the breaker and throw it to open the sealed blast doors and bring the lights back up.
+- Restoring power wakes the station's sentry turrets too. They sleep while it's dark, so you can wreck them before you throw the breaker.
+- Some sections have no air: near the hull breaches, and in vented modules until the power brings life support back. Your suit runs on its own 45 seconds of air there and refills once you're back in pressure.
+
 ## v0.164.0 (2026-12-21)
 
 - Every mission now has a hidden twist: reinforcements jump in, a rival crew turns up after the same prize, the target runs for it, or a distress call comes in that you can answer for extra pay (or that turns out to be a pirate lure).
