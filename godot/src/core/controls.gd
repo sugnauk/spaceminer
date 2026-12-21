@@ -116,6 +116,8 @@ const DEFS := [
 	["medpen", "Health shot", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
+	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
+	["eat", "Eat from your food pouch (refills stamina)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
 	["suit_light", "Suit light on/off (off: harder to spot in the dark)", "Combat on foot", "combat", [KEY_L], [JOY_BUTTON_DPAD_UP], {}],
 	["foot_flare", "Throw a flare (night jobs on planets: lights the ground)", "Combat on foot", "combat", [KEY_G], [JOY_BUTTON_LEFT_STICK], {}],
 	["gun_next", "Next weapon", "Combat on foot", "combat", [KEY_X], [JOY_BUTTON_DPAD_RIGHT], {}],
@@ -458,6 +460,8 @@ func label(action: String, dev := "") -> String:
 			return "Mouse"
 		if v == "aim":
 			return "RS"
+		if v == "stick":
+			return "LS all the way"
 		if v == "quick":
 			return label("quick_menu", dev)
 		if v != "" and v != action and by_id.has(v):
@@ -942,6 +946,10 @@ func quick_entries() -> Array:
 			out.append(["Crack its hold (crates for your drones)", func(): g.boarding.answer(false), "", "flight", false])
 		if g.get("aboard") != null:
 			out.append(["Leave the pilot seat", func(): g.do_action("leave_seat"), "leave_seat", "flight", false])
+	# shops stage 3: on foot, eat from your pouch (pads have no button for it)
+	var mn = g.scenes.mode_node if g.scenes != null and g.scenes.in_mode() else null
+	if mn != null and is_instance_valid(mn) and mn.has_method("eat_food"):
+		out.append(["Eat from your food pouch", func(): mn.eat_food(), "eat", "flight", false])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
 		out.append(["Decorate your ship", func(): node.decor_ui.enter(), "", "flight", false])

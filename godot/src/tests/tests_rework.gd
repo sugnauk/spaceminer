@@ -1557,6 +1557,37 @@ func test_personal():
 	ok((p.st().guns + g.loadout.stowed() + g.gear.rack()).any(func(gd): return p.gun_name(gd).to_lower().contains("relic")), "loot guns carry a rarity")
 
 ## On-foot contracts: offers, the back room lock, boarding a derelict,
+## Shops stage 3: stamina on foot. Sprint and rolls spend it, it comes back
+## higher and faster when fed, and food from the pouch refills it.
+func test_stamina(room):
+	var p = g.personal
+	var gr = g.gear
+	var fed0 := float(p.st().fed)
+	var pouch0: Dictionary = gr.st().pouch.duplicate()
+	p.st().fed = 0.0
+	ok(p.stamina_cap() == p.STAMINA_HUNGRY and p.stamina_regen() < p.STAMINA_REGEN, "hungry, stamina fills less and slower")
+	room.player.stam = p.STAMINA_HUNGRY
+	room.player.roll_cd = 0.0
+	room.player.roll = 0.0
+	room.roll()
+	ok(absf(float(room.player.stam) - (p.STAMINA_HUNGRY - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	room.player.roll = 0.0
+	room.player.roll_cd = 0.0
+	room.player.stam = 5.0
+	room.roll()
+	ok(float(room.player.roll) <= 0.0, "too winded to roll")
+	room.player.stam_t = room.t - 5.0
+	room.step_stamina(1.0)
+	ok(absf(float(room.player.stam) - (5.0 + p.STAMINA_REGEN_HUNGRY)) < 0.01, "stamina comes back on its own")
+	gr.st().pouch = {}
+	ok(not room.eat_food(), "an empty pouch has nothing to eat")
+	gr.st().pouch = {"tea": 1, "ration": 1}
+	ok(room.eat_food() and int(gr.st().pouch.get("ration", 0)) == 0 and float(room.player.stam) >= 5.0 + float(p.FOODS.ration.stam) and float(p.st().fed) > 0.0, "eating on the go takes the most filling dish and refills stamina")
+	ok(p.stamina_cap() == p.STAMINA_MAX, "fed, stamina fills to the top")
+	ok(p.food_text(p.FOODS.ration).contains("stamina") and not p.food_text(p.FOODS.ration).contains("health"), "food is stamina now, health is medpens")
+	p.st().fed = fed0
+	gr.st().pouch = pouch0
+
 ## fighting, loot, finishing; illegal jobs give a crimestat and dying with
 ## one wakes you in prison.
 func test_ground():
@@ -1604,6 +1635,7 @@ func test_ground():
 			room.step_bullets(1.0 / 60.0)
 		shots += 1
 	ok(e.dead, "shooting a guard takes them down")
+	test_stamina(room)
 	# shops stage 2: a reload takes a spare magazine; with none the gun runs dry
 	var gk := str(g.personal.gun().key)
 	g.loadout.pack_take("mag:" + gk, 99)
@@ -3164,7 +3196,7 @@ func test_station_floors():
 		if not (kinds.has(str(f.id) + ":bench") or kinds.has(str(f.id) + ":table")) or not (kinds.has(str(f.id) + ":plant") or kinds.has(str(f.id) + ":planter")):
 			decor_ok = false
 	ok(decor_ok and room.DECOR_SPOTS.size() > 40, "every floor lists its seating and plant spots (%d)" % room.DECOR_SPOTS.size())
-	# food heals and buffs you on foot
+	# food buffs you on foot and patches injuries
 	var p = g.personal
 	g.S.credits = 5000.0
 	p.st().fed = 0.0
@@ -5328,7 +5360,7 @@ func test_crafting_v26():
 	cr.step(1000.0)
 	ok(int(gs.pouch.get("stirfry", 0)) == 1, "the meal goes in your pouch")
 	var hp0: float = g.personal.max_hp()
-	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() > hp0, "eating it gives its buff")
+	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() == hp0 and g.personal.stamina_cap() == g.personal.STAMINA_MAX, "eating it gives its buff and full stamina (health stays with medpens)")
 	var F: Dictionary = g.personal.FOODS
 	var best := {"dmg": 0.0, "spd": 0.0, "cut": 0.0, "mins": 0.0}
 	for fk in F:
@@ -5670,7 +5702,7 @@ func test_controls_v26():
 	for d in c.defs:
 		for dev in ["kb", "pad"]:
 			var via := str(d.via.get(dev, ""))
-			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim"] or c.by_id.has(via)
+			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim", "stick"] or c.by_id.has(via)
 			if not covered:
 				bad.append("%s/%s" % [d.id, dev])
 	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))

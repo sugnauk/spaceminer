@@ -28,6 +28,7 @@ var move_dir := Vector2.ZERO
 var charge_to := {}                # raid: the charge we're heading for
 var aim_dir := Vector2.ZERO
 var ads := false
+var sprint := false               # shops stage 3: sprint between fights
 var nade_to := Vector2.ZERO
 var use_kit := true               # throw grenades and strike (off: --foot-bot-guns-only)
 var dodge_t := 0.0
@@ -138,6 +139,10 @@ static func dev_kit(g, kit: String):
 	ps.gun = 0
 	if g.get("loadout") != null:
 		g.loadout.restock(false)
+	# a player heads out fed with a meal or two to go (shops stage 3)
+	if kit != "starter" and g.get("gear") != null:
+		g.personal.apply_food("ration")
+		g.gear.st().pouch = {"ration": 1, "coffee": 1}
 
 func _process(dt: float):
 	if finished:
@@ -403,6 +408,7 @@ func _think(dt: float):
 	var pl: Dictionary = room.player
 	var gs: Dictionary = room.stats()
 	move_dir = Vector2.ZERO
+	sprint = false
 	ads = false
 	# a dry gun with no spare magazines: draw the next one
 	var ps: Dictionary = g.personal.st()
@@ -469,7 +475,11 @@ func _think(dt: float):
 			stats.rolls += 1
 		_unstick(dt, e.p)
 		return
-	# nobody in sight: top up the magazine and get on with the job
+	# nobody in sight: top up the magazine and get on with the job; sprint
+	# while there's stamina to spare, eat when it's low
+	sprint = float(pl.get("stam", 0.0)) > 50.0
+	if float(pl.get("stam", 100.0)) < 25.0 and room.has_method("eat_food") and g.get("gear") != null and g.gear.count(g.gear.st().pouch) > 0:
+		room.eat_food()
 	if int(pl.ammo) < int(gs.mag) * 0.5 and float(pl.reload) <= 0.0:
 		room.reload()
 	var goal := _goal()

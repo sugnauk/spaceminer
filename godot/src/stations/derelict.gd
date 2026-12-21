@@ -328,6 +328,8 @@ func setup(game, o := {}):
 	player.loaded = {}
 	if g.get("loadout") != null:
 		g.loadout.first_mags()
+	player.stam = g.personal.stamina_cap()
+	player.stam_t = -99.0
 	cam = player.p
 	var a := OS.get_cmdline_user_args()
 	if "--foot-overview" in a and a.find("--foot-overview") + 1 < a.size():
@@ -971,6 +973,14 @@ func step_player(dt: float):
 		player.moving = dir.length() > 0.02
 		if player.moving:
 			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
+			# shops stage 3: sprint while you have the stamina for it
+			if not player.aim and want_sprint(raw) and float(player.get("stam", 0.0)) > 0.0:
+				sp *= g.personal.SPRINT_MULT
+				player.stam = maxf(0.0, float(player.stam) - g.personal.SPRINT_DRAIN * dt)
+				player.stam_t = t
+				player.sprint = true
+			else:
+				player.sprint = false
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
@@ -984,6 +994,49 @@ func step_player(dt: float):
 		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
 			fire()
 	player.p = p
+	step_stamina(dt)
+
+## Sprint: hold the sprint key; on a pad or touch, push the stick all the
+## way.
+func want_sprint(raw: Vector2) -> bool:
+	if bot != null:
+		return bool(bot.get("sprint"))
+	if g.controls.ui_captures_any():
+		return false
+	if g.controls.by_id.has("sprint") and Input.is_action_pressed("sprint"):
+		return true
+	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
+
+## Stamina comes back a beat after you stop spending it: quickly and to
+## full while you're fed, slowly and only part way when you're not.
+func step_stamina(dt: float):
+	if not player.has("stam"):
+		return
+	var cap: float = g.personal.stamina_cap()
+	if t - float(player.get("stam_t", -99.0)) > g.personal.STAMINA_DELAY and float(player.stam) < cap:
+		player.stam = minf(cap, float(player.stam) + g.personal.stamina_regen() * dt)
+
+## Eat from your food pouch on the go (shops stage 3): the dish's stamina
+## at once and its buff. Never from the ship's fridge: that's back home.
+func eat_food() -> bool:
+	var gr = g.get("gear")
+	if gr == null:
+		return false
+	var pouch: Dictionary = gr.st().pouch
+	var best := ""
+	for k in pouch.keys():
+		if int(pouch[k]) > 0 and (best == "" or float(g.personal.FOODS.get(str(k), {}).get("stam", 0.0)) > float(g.personal.FOODS.get(best, {}).get("stam", 0.0))):
+			best = str(k)
+	if best == "":
+		if t - float(player.get("food_warn", -9.0)) > 2.0:
+			player.food_warn = t
+			g.notify("Your food pouch is empty: buy food to go at a station food court", Color("#ffb347"))
+		return false
+	if not gr.eat(best):
+		return false
+	player.stam = minf(g.personal.STAMINA_MAX, float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
+	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
+	return true
 
 ## v0.83.1 weapon up or down. Out of a fight you walk like you do in a
 ## station: you face where you're going and stand at ease. Aiming down
@@ -1045,6 +1098,8 @@ func _unhandled_input(e: InputEvent):
 		reload()
 	elif c.hit(e, "medpen"):
 		medpen()
+	elif c.by_id.has("eat") and c.hit(e, "eat"):
+		eat_food()
 	elif c.by_id.has("grenade") and c.hit(e, "grenade"):
 		grenade()
 	elif c.by_id.has("melee") and c.hit(e, "melee"):
@@ -1069,6 +1124,14 @@ func _unhandled_input(e: InputEvent):
 func roll():
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0:
 		return
+	if player.has("stam"):
+		if float(player.stam) < g.personal.ROLL_STAMINA:
+			if t - float(player.get("stam_warn", -9.0)) > 1.5:
+				player.stam_warn = t
+				g.notify("Too winded to roll: let your stamina come back, or eat", Color("#ffb347"))
+			return
+		player.stam = float(player.stam) - g.personal.ROLL_STAMINA
+		player.stam_t = t
 	var dir: Vector2 = g.controls.move_vector()
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
@@ -3656,7 +3719,7 @@ func feed_suit():
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"]
 	var ng: int = g.personal.st().guns.size()
-	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d or {gun_prev}/{gun_next} guns" % ng if ng > 1 else "one gun drawn")))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {eat} eat  ·  {sprint} sprint  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d or {gun_prev}/{gun_next} guns" % ng if ng > 1 else "one gun drawn")))
 	if g.get("loadout") != null:
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")
@@ -3666,6 +3729,7 @@ func feed_suit():
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
+		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
 		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
 		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347"), "air": SiteBreach.air(self) if ship_mode else SitePower.air(self)})
 	var at = null
