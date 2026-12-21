@@ -6,7 +6,9 @@ extends SceneTree
 ## what: hub (the holo table), wide (the whole base), gallery (the hangar
 ## row), term (the hangar terminal open), glide (a ship mid-move along the
 ## row on the gantry), build (a new bay being built), quarters (the cosy
-## quarters: kitchen, bed, lounge), sleep (asleep in your bed), deck (aboard
+## quarters: kitchen, bed, lounge), armoury (the west wing's gun walls, suit
+## pods and plinth; armoury_full: every slot fitted and the range bought),
+## sleep (asleep in your bed), deck (aboard
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
 ## out through the roof iris); zoom: the on-foot zoom
 ## level ("-" = a default for the view). Run under xvfb-run.
@@ -52,6 +54,13 @@ func _process(_dt: float) -> bool:
 			g.S.hull_id = hull_i(g, "nomad")
 		g.home.take_new()
 		g.home.cells()
+		if what == "armoury_full":
+			# every wall and pod fitted, guns on the walls, the range bought
+			g.S.credits = 1e6
+			g.home.buy("range")
+			g.home.st().arm = {"wall": 4, "pod": 4}
+			for k in ["rifle", "smg", "revolver", "machpistol", "pistol", "rifle", "smg", "revolver", "pistol"]:
+				g.home.guns().append({"key": k})
 		if what == "build":
 			g.S.hull_owned.append(hull_i(g, "lodestar"))
 			g.home.cells()
@@ -71,6 +80,9 @@ func _process(_dt: float) -> bool:
 				if what != "deck":
 					node.player.p = node.ship.seat_p
 					node.player.seated = true
+			"armoury", "armoury_full":
+				var ar: Dictionary = node.first_room("armoury")
+				node.player.p = node.at(ar, 11.0, 4.6)
 			"quarters", "sleep":
 				var qr: Dictionary = node.first_room("quarters")
 				node.player.p = node.at(qr, 5.0, 4.0)
@@ -92,7 +104,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "armoury": 0.75, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -105,6 +117,10 @@ func _process(_dt: float) -> bool:
 			node.cam = node.player.p
 		if what == "launch":
 			node.cam = node.flown_bay().p
+		if what == "armoury":
+			node.cam = node.at(node.first_room("armoury"), 10.5, 3.6)
+		if what == "armoury_full":
+			node.cam = node.at(node.first_room("armoury"), 0.0, 3.6)
 		if what in ["quarters", "sleep"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 	var at := 72 if what in ["build", "glide"] else 150

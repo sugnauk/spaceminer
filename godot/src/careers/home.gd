@@ -101,6 +101,18 @@ const HUB_CAP := {"storage": 3, "hangar_s": 99, "hangar_m": 99, "hangar_l": 99, 
 const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"]]
 ## The hub's own workshop racks hold this much before you buy storage.
 const HUB_RACKS := 24
+## v0.180 base revamp stage 4: a hub base's prices where they differ from
+## an owned station's (the firing range is a whole wing room now).
+const HUB_PRICE := {"range": 15000}
+## The west wing's fittings, bought one at a time from the planner or at
+## the armoury's empty slots: each gun wall holds WALL_BAYS guns, each
+## suit pod one armour set. A new base starts with one of each.
+const ARM_FIT := {
+	"wall": {"name": "Gun wall", "cost": 6000, "max": 4, "desc": "Four more lit gun bays on the armoury's back wall."},
+	"pod": {"name": "Suit pod", "cost": 5000, "max": 4, "desc": "Another suit pod: one more armour set stands ready to step into."},
+}
+const ARM_ORDER := ["wall", "pod"]
+const WALL_BAYS := 4
 
 ## Wall and floor palettes.
 const THEMES := {
@@ -140,7 +152,7 @@ static func default_home() -> Dictionary:
 		id += 1
 	var h := {"v": 2, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
 		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
-		"hangar": {"order": [], "hidden": [], "new": []}}
+		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
 	return h
 
@@ -151,6 +163,9 @@ static func ensure(b: Dictionary) -> Dictionary:
 	if not b.has("home") or not b.home is Dictionary or (b.home as Dictionary).is_empty():
 		b["home"] = default_home()
 	var h: Dictionary = b.home
+	# bases from before v0.180 keep the full armoury they had (4 walls, 4 pods)
+	if not h.get("arm") is Dictionary:
+		h["arm"] = {"wall": 4, "pod": 4}
 	# bases from before v0.175 are grids of modules: st() turns them into
 	# the hub layout (it needs the game for the refunds)
 	if not h.has("layout"):
@@ -490,9 +505,15 @@ func buy_lock(key: String) -> String:
 	var cap := hub_cap(key)
 	if cells_of(key).size() >= cap:
 		return "You already have one" if cap == 1 else "The wing holds %d" % cap
-	if float(g.S.credits) < float(MODULES[key].cost):
+	if float(g.S.credits) < cost_of(key):
 		return "Not enough credits"
 	return ""
+
+## What a room costs here: a hub base has its own prices for some.
+func cost_of(key: String) -> float:
+	if is_hub() and HUB_PRICE.has(key):
+		return float(HUB_PRICE[key])
+	return float(MODULES[key].cost)
 
 ## Buy a room for a hub base: it joins the far end of its wing. Returns
 ## its cell id (or -1).
@@ -500,7 +521,7 @@ func buy(key: String) -> int:
 	if buy_lock(key) != "":
 		return -1
 	var h := lay()
-	g.S.credits = float(g.S.credits) - float(MODULES[key].cost)
+	g.S.credits = float(g.S.credits) - cost_of(key)
 	var id := int(h.next_id)
 	h.next_id = id + 1
 	h.cells.append({"id": id, "key": key, "wing": str(WING_OF[key]), "x": 0, "y": 0})
@@ -579,7 +600,7 @@ func remove(id: int) -> bool:
 	if remove_lock(id) != "":
 		return false
 	var c := cell(id)
-	g.S.credits = float(g.S.credits) + float(MODULES[str(c.key)].cost) * SELL_BACK
+	g.S.credits = float(g.S.credits) + cost_of(str(c.key)) * SELL_BACK
 	cells().erase(c)
 	if is_hub():
 		relayout(lay())
@@ -850,7 +871,35 @@ func unberthed() -> Array:
 # ---------------------------------------------------------------- armoury
 
 func gun_cap() -> int:
+	if str(st().get("layout", "grid")) == "hub":
+		return arm_count("wall") * WALL_BAYS
 	return _base_cells_of("armoury").size() * GUNS_PER_ARMOURY
+
+## v0.180 how many gun walls or suit pods the hub's armoury has (1 to 4).
+func arm_count(k: String) -> int:
+	var a = st().get("arm", {})
+	return clampi(int(a.get(k, 1)) if a is Dictionary else 1, 1, int(ARM_FIT[k].max))
+
+## Why the armoury can't take another gun wall or suit pod ("" when it can).
+func fit_lock(k: String) -> String:
+	if not ARM_FIT.has(k):
+		return "Unknown fitting"
+	if str(st().get("layout", "grid")) != "hub":
+		return "Only in a hub base"
+	if arm_count(k) >= int(ARM_FIT[k].max):
+		return "The armoury holds %d" % int(ARM_FIT[k].max)
+	if float(g.S.credits) < float(ARM_FIT[k].cost):
+		return "Not enough credits"
+	return ""
+
+## Fit another gun wall or suit pod in the armoury.
+func buy_fit(k: String) -> bool:
+	if fit_lock(k) != "":
+		return false
+	g.S.credits = float(g.S.credits) - float(ARM_FIT[k].cost)
+	var a: Dictionary = st().arm
+	a[k] = arm_count(k) + 1
+	return true
 
 func item_cap() -> int:
 	var racks := HUB_RACKS if str(st().layout) == "hub" else 0
@@ -1050,6 +1099,7 @@ func dev_full():
 			id += 1
 		h.cells = out
 		h.next_id = id
+		h["arm"] = {"wall": 4, "pod": 4}
 		relayout(h)
 	else:
 		for s in DEV_LAYOUT:

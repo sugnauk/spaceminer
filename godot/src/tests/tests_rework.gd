@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3483,6 +3483,44 @@ func test_home_base():
 	leave_home_base()
 	ok(not g.exchange.inside() and g.visible, "back out to space")
 
+## v0.180 base revamp stage 4: the west wing's armoury starts with one gun
+## wall and one suit pod; more are fitted for credits, from the planner or
+## at the empty slots in the room (press twice).
+func test_base_armoury():
+	var hm = g.home
+	ok(hm.arm_count("wall") == 1 and hm.arm_count("pod") == 1 and hm.gun_cap() == hm.WALL_BAYS, "a new base's armoury has one gun wall (4 bays) and one suit pod")
+	var old := {"home": {"layout": "hub", "cells": hm.default_home().cells, "theme": "atelier"}}
+	hm.ensure(old)
+	ok(int(old.home.arm.wall) == 4 and int(old.home.arm.pod) == 4, "a base from before keeps its full armoury")
+	g.S.credits = 1000.0
+	ok(hm.fit_lock("wall") == "Not enough credits" and not hm.buy_fit("wall"), "a gun wall needs the credits")
+	g.S.credits = 100000.0
+	ok(hm.buy_fit("wall") and hm.arm_count("wall") == 2 and hm.gun_cap() == 2 * hm.WALL_BAYS and float(g.S.credits) == 100000.0 - float(hm.ARM_FIT.wall.cost), "a second wall costs %d and holds four more guns" % int(hm.ARM_FIT.wall.cost))
+	hm.buy_fit("wall")
+	hm.buy_fit("wall")
+	ok(hm.arm_count("wall") == 4 and hm.fit_lock("wall").contains("4") and not hm.buy_fit("wall"), "up to four walls")
+	# in the room: the empty pod slots, and fitting one there
+	var room = enter_home_base()
+	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.stand_spots.size() == 1, "the armoury shows four walls and one pod")
+	var fit: Dictionary = {}
+	for s in room.stations:
+		if str(s.kind) == "fit":
+			fit = s
+	ok(not fit.is_empty() and int(fit.i) == 1 and room.arm_slots.size() == 3, "the three empty pod slots stand as outlines, the next one to fit marked")
+	ok(room.station_label(fit).contains("5,000") or room.station_label(fit).contains("5000"), "its prompt names the price: " + room.station_label(fit))
+	var cr := float(g.S.credits)
+	room.near = fit
+	room.player.seated = false
+	room.interact()
+	ok(float(g.S.credits) == cr and hm.arm_count("pod") == 1, "the first press only asks")
+	ok(room.station_label(fit).begins_with("Press again"), "press again to fit it")
+	room.interact()
+	ok(hm.arm_count("pod") == 2 and float(g.S.credits) == cr - float(hm.ARM_FIT.pod.cost), "the second press fits the pod")
+	room.relayout()
+	room = g.exchange.node
+	ok(room != null and room.stand_spots.size() == 2, "and it stands in the armoury")
+	leave_home_base()
+
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
@@ -3494,7 +3532,7 @@ func test_base_custom():
 	var rg: int = hm.buy("range")
 	var c: Dictionary = hm.cell(rg)
 	var arm: Dictionary = hm.cells_of("armoury")[0]
-	ok(rg > 0 and float(g.S.credits) == cr - float(hm.MODULES.range.cost), "the firing range costs %d" % int(hm.MODULES.range.cost))
+	ok(rg > 0 and float(g.S.credits) == cr - float(hm.HUB_PRICE.range), "the firing range costs %d" % int(hm.HUB_PRICE.range))
 	ok(str(c.wing) == "west" and int(c.y) == 0 and int(c.x) + hm.size_of("range").x == int(arm.x), "it joins the far west end of the armoury wing")
 	ok(hm.links().any(func(l): return (int(l.a) == rg or int(l.b) == rg)), "and opens into the armoury")
 	var st1: int = hm.buy("storage")
