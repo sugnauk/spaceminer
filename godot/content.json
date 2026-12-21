@@ -12531,6 +12531,187 @@
    "line": "Runs a fleet of fast haulers that fill shortages before the contracts do. Always one cargo ahead."
   }
  },
+ "STORIES": {
+  "leaky_lane": {
+   "name": "The Leaky Lane",
+   "who": "okafor",
+   "side": "concord",
+   "org": "customs",
+   "need": 35,
+   "pitch": "Someone is selling Concord inspection schedules. Commissioner Okafor wants to know who.",
+   "steps": [
+    {
+     "kind": "jumpers",
+     "at": "kepler",
+     "foe": "pirates",
+     "tier": 0,
+     "name": "Smugglers on schedule",
+     "text": "Hunt the smuggler escort that keeps turning up off %s exactly when the inspectors don't",
+     "brief": "Three runs this month, each one where my people weren't. That is not luck. Shake them and see who they call."
+    },
+    {
+     "kind": "convoy",
+     "at": "highbank",
+     "foe": "pirates",
+     "tier": 1,
+     "name": "Sealed records",
+     "text": "Escort a %d-ship customs convoy with the seized ledgers out of %s (%d must get through)",
+     "brief": "The ledgers you shook loose go to Highbank under seal. Someone will try to stop that. Let them try."
+    },
+    {
+     "kind": "jumpers",
+     "at": "crossroads",
+     "foe": "pirates",
+     "tier": 1,
+     "name": "The courier",
+     "text": "Catch the courier who carries the schedules, flying with an escort off %s",
+     "brief": "The ledgers point to the Crossroads lanes. Find the courier. Bring me the name he carries."
+    }
+   ],
+   "finale": [
+    {
+     "kind": "jumpers",
+     "foe": "pirates",
+     "tier": 2,
+     "label": "Turn Morrow in",
+     "name": "Arrest the lane warden",
+     "text": "Break Dace Morrow's bodyguard off %s so customs can take him in",
+     "brief": "Dace Morrow. Lane warden, twenty years, and on the take for most of them. Take his guards apart. I will do the rest.",
+     "push": 2,
+     "stand": {
+      "customs": 12,
+      "concord": 6
+     },
+     "trust": {
+      "morrow": -3
+     },
+     "deeds": {
+      "okafor": "Exposed Dace Morrow's schedule racket at Crossroads, with your help",
+      "morrow": "Arrested for selling customs schedules, on your evidence"
+     },
+     "news": "Crossroads lane warden Dace Morrow taken in for selling customs inspection schedules.",
+     "flag": "morrow_exposed",
+     "result": "You turned Dace Morrow in. Customs remembers it."
+    },
+    {
+     "kind": "blockade",
+     "foe": "concord",
+     "tier": 2,
+     "label": "Take Morrow's deal",
+     "name": "Morrow's offer",
+     "poster": "lantern",
+     "text": "Run Morrow's last cargo past the customs cordon to the outpost off %s",
+     "brief": "(Morrow, on a private channel) Okafor pays in thanks. I pay in cash. One run past her cordon and we both forget your name.",
+     "stand": {
+      "customs": -15
+     },
+     "trust": {
+      "morrow": 2
+     },
+     "credits": 6000,
+     "deeds": {
+      "okafor": "Lost the Morrow case when her pilot sold out",
+      "morrow": "Kept his post and his racket, thanks to you"
+     },
+     "news": "Customs inquiry at Crossroads collapses. Commissioner Okafor declines to comment.",
+     "flag": "morrow_bought",
+     "result": "You took Morrow's money. Okafor will not ask you again."
+    }
+   ]
+  },
+  "cold_forges": {
+   "name": "Cold Forges",
+   "who": "kell",
+   "side": "rust",
+   "org": "",
+   "need": 25,
+   "pitch": "Swarm raids have starved the Keelyard at Foundry. Forgemistress Kell needs it fed.",
+   "steps": [
+    {
+     "kind": "convoy",
+     "at": "anvil",
+     "foe": "vharr",
+     "tier": 0,
+     "name": "Ore for the Keelyard",
+     "text": "Escort a %d-ship ore train out of %s towards the Keelyard (%d must get through)",
+     "brief": "My forges are cold and the Warmaster wants hulls. Get the ore trains moving out of Smeltgate. That is the start."
+    },
+    {
+     "kind": "jumpers",
+     "at": "cinder",
+     "foe": "vharr",
+     "tier": 1,
+     "name": "Belt strippers",
+     "text": "Hunt the Swarm stripper pack eating the plating belts off %s",
+     "brief": "The Swarm strips the Cinder belts before my haulers get there. Kill the pack leader. The rest scatter."
+    },
+    {
+     "kind": "blockade",
+     "at": "foundry",
+     "foe": "vharr",
+     "tier": 1,
+     "name": "Coolant run",
+     "text": "Run coolant through the Swarm cordon to the Keelyard outpost off %s",
+     "brief": "Without coolant the big presses crack. The Swarm knows that. Their cordon is thin. Thin enough for you."
+    }
+   ],
+   "finale": [
+    {
+     "kind": "jumpers",
+     "foe": "vharr",
+     "tier": 2,
+     "label": "Light the forges",
+     "name": "Clear the Keelyard",
+     "text": "Drive the last Swarm picket off %s so the Keelyard can fire up",
+     "brief": "One picket left over my yard. Clear it, and every Clan hull plate for a year carries your mark.",
+     "push": 2,
+     "stand": {
+      "rust": 10
+     },
+     "stock": [
+      [
+       "foundry",
+       "plating",
+       60
+      ],
+      [
+       "foundry",
+       "parts",
+       40
+      ]
+     ],
+     "deeds": {
+      "kell": "Relit the Keelyard forges after the Swarm siege, with your help"
+     },
+     "news": "The Keelyard at Foundry is back at full heat. Forgemistress Kell thanks an outside pilot.",
+     "flag": "keelyard_lit",
+     "result": "The Keelyard burns again. Kell owes you."
+    },
+    {
+     "kind": "convoy",
+     "foe": "rust",
+     "tier": 2,
+     "label": "Sell her plans",
+     "name": "Keelyard plans",
+     "poster": "concord",
+     "text": "Escort the Concord buyers' %d-ship party out of %s with Kell's press plans (%d must get through)",
+     "brief": "(Archivist Sorrel's agent) The Concord pays well for Clan press designs. The Forgemistress need never know who copied them.",
+     "stand": {
+      "rust": -12,
+      "concord": 6
+     },
+     "credits": 8000,
+     "deeds": {
+      "kell": "Lost the Keelyard press plans to a pilot she trusted",
+      "sorrel": "Bought the Keelyard press plans from an outside pilot"
+     },
+     "news": "Clan press designs turn up in Concord yards. Foundry hunts for the leak.",
+     "flag": "keelyard_sold",
+     "result": "You sold Kell's plans. The Clans want a word."
+    }
+   ]
+  }
+ },
  "SUCCESSORS": {
   "concord": [
    "Admiral Petra Lindqvist",

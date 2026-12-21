@@ -197,6 +197,9 @@ func on_board(o: Dictionary, hurt: String):
 	if o.has("ckey") and g.get("cjobs") != null:
 		g.cjobs.settle(o, hurt)
 		return
+	if o.has("story") and g.get("story") != null:
+		g.story.settle(o, hurt)
+		return
 	push(str(o.get("faction", "")), hurt, mission_si(o), int(o.get("tier", 0)), str(g.jobs.KIND_NAMES.get(str(o.get("kind", "")), "Mission")))
 
 ## The system a board mission happens in.

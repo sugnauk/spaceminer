@@ -180,6 +180,13 @@ func _news_row(e: Dictionary, fresh := false) -> Control:
 func build_people(body: VBoxContainer):
 	var pp = g.people
 	body.add_child(ui.wrap_lbl("The people who run the galaxy and the ones who work its edges. Leaders and organisation heads are public figures; you meet fixers and brokers by docking at their station, and hear of others when the news names them.", 8, Style.DIM, _w()))
+	if g.get("story") != null:
+		# story chains (9.5b): whose story, where it stands, or what it waits on
+		body.add_child(ui.header("Stories"))
+		for r in g.story.rows():
+			var col: Color = Style.GOLD if bool(r.open) else (Style.CYAN if bool(r.closed) else Style.DIM)
+			body.add_child(ui.hbox([ui.lbl(str(r.name), 9, Style.TEXT), ui.lbl(pp.name_of(str(r.who)), 8, Style.DIM), ui.lbl(str(r.line), 8, col)]))
+			body.add_child(ui.wrap_lbl(str(r.pitch), 8, Style.DIM, _w() - 20.0))
 	var dir: Array = pp.directory()
 	for grp in dir:
 		body.add_child(ui.header(str(pp.ROLE_NAMES.get(grp[0], grp[0]))))

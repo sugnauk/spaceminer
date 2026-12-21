@@ -148,6 +148,9 @@ func tier_open(fac: String) -> int:
 func lock_text(o: Dictionary) -> String:
 	if str(o.get("kind", "")) == "combat":
 		return g.ladder.lock_text(int(o.get("rung", 0)))
+	if o.has("story"):
+		# story chains gate themselves by standing; a step only asks for its ship
+		return Tiers.ship_lock(maxi(clampi(int(o.get("tier", 0)), 0, TOP), int(o.get("min_ship", 0))), g.pay.rank())
 	var tier := clampi(int(o.get("tier", 0)), 0, TOP)
 	if tier > tier_unlocked(str(o.faction)):
 		return tier_need(str(o.faction), tier)
@@ -732,7 +735,7 @@ func spawn_jumper(o: Dictionary):
 	var wi := int(o.planet)
 	var site: Vector2 = o.site
 	# conflict contracts (conflict_jobs.gd) fight their foe, who is out for you
-	var cj: bool = o.has("ckey") and g.get("cjobs") != null
+	var cj: bool = (o.has("ckey") or o.has("story")) and g.get("cjobs") != null
 	var fac: String = g.cjobs.ship_fac(o, "vharr") if cj else "vharr"
 	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, str(o.cls), site), int(o.get("tier", 0)), false)
 	s.home = site
@@ -944,7 +947,7 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var tier := int(o.get("tier", 0))
 	# a conflict escort's raiders fly their own colours when those are a raider fleet
 	var fac := "rust"
-	if o.has("ckey") and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
+	if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
 		fac = g.cjobs.ship_fac(o, "rust")
 	for k in range(2 + tier):
 		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
@@ -1007,7 +1010,7 @@ func spawn_cordon(o: Dictionary):
 	for k in range(n):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
 		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
-		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if o.has("ckey") and g.get("cjobs") != null else str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
+		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null else str(o.foe), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
 		x.home = p
 		x.guard = int(o.id)
 		x.cordon = true

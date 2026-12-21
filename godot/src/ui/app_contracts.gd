@@ -140,6 +140,8 @@ func _space(out: Array):
 		if oo.has("ckey"):
 			# conflict contracts (conflict_jobs.gd) say what they answer
 			e.desc = "%s  ·  %s" % [str(oo.get("cname", e.desc)), str(oo.get("why", ""))]
+		if oo.has("story") and g.get("story") != null:
+			e.desc = g.story.card_desc(oo)    # story chains: whose story, in their words
 		_sway(e, oo)
 		if int(oo.get("planet", -1)) >= 0:
 			var pl: String = g.jobs.place(int(oo.planet))

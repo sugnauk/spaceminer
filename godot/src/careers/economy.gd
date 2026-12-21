@@ -140,7 +140,7 @@ func step(dt: float):
 			if board_count() >= limit:
 				# the oldest ordinary offer makes way (ladder contracts stay)
 				for o in c.offers:
-					if str(o.get("kind", "")) != "combat" and not o.has("ckey"):
+					if str(o.get("kind", "")) != "combat" and not o.has("ckey") and not o.has("story"):
 						c.offers.erase(o)
 						break
 		while board_count() < limit:
@@ -155,6 +155,9 @@ func step(dt: float):
 	# supply runs: front stockpiles you delivered are used up
 	if g.get("sruns") != null:
 		g.sruns.step(dt)
+	# story chains: each open chain keeps its next step on the board
+	if g.get("story") != null:
+		g.story.step(dt)
 
 func available_resources() -> Array:
 	var out := {}
@@ -182,7 +185,7 @@ func new_event():
 func board_count() -> int:
 	var n := 0
 	for o in g.S.contracts.offers:
-		if str(o.get("kind", "")) != "combat" and not o.has("ckey"):
+		if str(o.get("kind", "")) != "combat" and not o.has("ckey") and not o.has("story"):
 			n += 1
 	return n
 
@@ -355,6 +358,8 @@ func accept(id: int) -> bool:
 			g.industry.refresh_needed()
 			g.jobs.record(o, "taken")
 			g.jobs.on_accept(o)
+			if g.get("story") != null:
+				g.story.on_accept(o)
 			return true
 	return false
 
