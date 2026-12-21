@@ -1,0 +1,18 @@
+{
+ "name": "vx_fc_terminal_done",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 10,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    8.25,
+    3.75
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -1,0 +1,11 @@
+{
+ "name": "vx_fc_cam_dead",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 10,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

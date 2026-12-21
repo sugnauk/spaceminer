@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -321,6 +321,8 @@ func _board(ty: String, seed_v := 4242, patch := {}, powered := true) -> Variant
 		return null
 	if powered and not room.power.is_empty():
 		room.SitePower.restore(room, true)
+	if powered and not room.sec.is_empty():
+		room.SiteStealth.quiet(room)      # facility: doors open, cameras off
 	return room
 
 func _finish(room, ty: String, key: String):
@@ -1724,3 +1726,171 @@ func test_dark_caves():
 	room._process(0.05)
 	ok(gr.active().is_empty() and _log("foot:bounty", "failed") == failed + 1, "a boss who reaches the back exit gets away")
 	g.scenes.exit({})
+
+## Missions play item 4 (site_stealth.gd): facility cameras that sound the
+## alarm, guards who run for alarm panels, hacking terminals for a keycard
+## or to loop the cameras, keycard doors on the goal suite.
+func test_facility_stealth():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var SS = preload("res://src/stations/site_stealth.gd")
+	var locked := 0
+	var seeds := [4242, 99, 1717, 2027, 31337]
+	for sd in seeds:
+		var room = _board("core" if sd % 2 == 0 else "vault", sd, {"mtwist": null}, false)
+		if room == null:
+			continue
+		var sc: Dictionary = room.sec
+		ok(room.theme() == "facility" and not sc.is_empty(), "seed %d: a facility has security" % sd)
+		ok(sc.cams.size() >= 2, "seed %d: cameras watch the rooms (%d)" % [sd, sc.cams.size()])
+		ok(sc.panels.size() >= 2, "seed %d: alarm panels on the walls (%d)" % [sd, sc.panels.size()])
+		var sec_t: Array = sc.terms.filter(func(tm): return str(tm.kind) == "security")
+		ok(not sec_t.is_empty(), "seed %d: there is a security console" % sd)
+		var gc: Vector2 = room.room_centre(room.goal_room)
+		if sc.locks.is_empty():
+			continue
+		locked += 1
+		ok(room.path_to(room.player.p, gc).size() <= 1, "seed %d: the goal suite is locked" % sd)
+		var acc: Array = sc.terms.filter(func(tm): return str(tm.kind) == "access")
+		ok(acc.size() == 1, "seed %d: there is an access terminal" % sd)
+		var off: Array = room.enemies.filter(func(e): return e.get("officer", false))
+		ok(off.size() == 1, "seed %d: a security officer carries a keycard" % sd)
+		if acc.is_empty():
+			continue
+		var tm: Dictionary = acc[0]
+		ok(room.path_to(room.player.p, SS._front(tm.p)).size() > 1, "seed %d: the access terminal can be walked to" % sd)
+		for e in room.enemies:
+			e.dead = true
+		# a hack left early is lost
+		room.player.p = SS._front(tm.p)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "hack", "seed %d: the terminal offers a hack" % sd)
+		room.interact()
+		_tick(room, 1.0)
+		room.player.p = room.exit_p
+		_tick(room, 0.2)
+		ok((sc.hack as Dictionary).is_empty() and not bool(tm.done), "seed %d: walking off interrupts the hack" % sd)
+		# stay for it
+		room.player.p = SS._front(tm.p)
+		room.update_near()
+		room.interact()
+		_tick(room, SS.HACK_T + 0.3)
+		ok(bool(tm.done) and bool(sc.card), "seed %d: a finished hack prints a keycard" % sd)
+		var lr: Rect2 = sc.locks[0].rects[0]
+		room.player.p = room.clear_spot(lr.get_center() + Vector2(0, -lr.size.y * 1.2)) if room.floor_at(lr.get_center() + Vector2(0, -lr.size.y * 1.2)) else lr.get_center()
+		SS._doors(room)
+		ok(bool(sc.open) and room.path_to(room.exit_p, gc).size() > 1 and bool(room.mission.fc_open), "seed %d: the keycard opens the security doors" % sd)
+		_leave(room)
+	ok(locked >= seeds.size() - 1, "most facilities lock the goal suite (%d of %d)" % [locked, seeds.size()])
+	# a camera that holds you in view sounds the alarm
+	var room = _board("core", 4242, {"mtwist": null}, false)
+	if room == null:
+		return
+	var sc: Dictionary = room.sec
+	for e in room.enemies:
+		e.dead = true
+	room.t = 10.0
+	var c: Dictionary = {}
+	var spot := Vector2.INF
+	for cm in sc.cams:
+		for ln in [60.0, 90.0, 120.0]:
+			var p: Vector2 = cm.p + Vector2.from_angle(float(cm.a)) * ln
+			if room.floor_at(p) and room.los(cm.p, p):
+				c = cm
+				spot = p
+				break
+		if not c.is_empty():
+			break
+	ok(not c.is_empty(), "a camera has floor in front of it")
+	if not c.is_empty():
+		room.player.p = spot
+		room.player.last_shot = -99.0
+		_tick(room, 0.3)
+		ok(float(c.sus) > 0.0 and bool(c.see), "the camera sees you")
+		ok(not bool(sc.alarm), "a moment in view isn't enough")
+		_tick(room, SS.CAM_T + 0.5)
+		ok(bool(sc.alarm) and room.alarm, "held in view, the camera sounds the alarm")
+		ok(room.light_mood() == "lockdown", "the alarm turns the lights red")
+	_leave(room)
+	# guards run for a panel; drop them first and it stays quiet
+	room = _board("core", 99, {"mtwist": null}, false)
+	if room == null:
+		return
+	sc = room.sec
+	room.t = 10.0
+	var guards: Array = room.enemies.filter(func(e): return not e.dead and not e.boss and str(e.role) != "drone")
+	for e in room.enemies:
+		if e != guards[0]:
+			e.dead = true
+	room.player.p = room.exit_p
+	for cm in sc.cams:
+		cm.dead = true          # (cameras have their own check)
+	sc.found = room.enemies.filter(func(e): return e.dead)     # bodies seen already
+	var gd: Dictionary = guards[0]
+	var far := -1
+	for i in range(room.rooms.size()):
+		if i != room.start_room and i != room.goal_room and (far < 0 or SS._panel_d(room, room.room_centre(i)) > SS._panel_d(room, room.room_centre(far))):
+			far = i
+	gd.p = room.clear_spot(room.room_centre(far))
+	gd.room = far
+	gd.state = "fight"
+	room._process(0.05)
+	ok((sc.caller as Dictionary).is_empty(), "a guard who sees you fights a moment before breaking for a panel")
+	for i in range(int((SS.CALL_WAIT + 0.5) / 0.05)):
+		_top_up(room)
+		room._process(0.05)
+		if not (sc.caller as Dictionary).is_empty() or bool(sc.alarm):
+			break
+	ok(sc.caller == gd and bool(gd.get("caller", false)), "a guard who saw you calls it in")
+	ok(int(sc.panel) >= 0, "and runs for the nearest alarm panel")
+	room.hurt_enemy(gd, 99999.0, gd.p)
+	room._process(0.05)
+	ok((sc.caller as Dictionary).is_empty() and not bool(sc.alarm), "drop them before the panel and it stays quiet")
+	# a body found raises it again; with the panels offline they radio in
+	var g2: Dictionary = room.spawn_enemy(gd.p + Vector2(room.T * 2.0, 0), int(gd.room), "")
+	g2.p = room.clear_spot(gd.p + Vector2(room.T * 1.5, 0))
+	g2.face = (gd.p - g2.p).angle()
+	g2.seen_t = room.t - 10.0
+	sc.found = sc.found.filter(func(b): return b != gd)
+	room.player.p = room.exit_p
+	room._process(0.05)
+	ok(str(g2.state) == "fight" and (sc.found as Array).has(gd), "a guard who finds a body raises the alarm")
+	var sct: Array = sc.terms.filter(func(tm): return str(tm.kind) == "security")
+	if not sct.is_empty():
+		ok(not bool(sc.alarm), "(not yet)")
+		SS.finish(room, sct[0])
+		ok(bool(sc.looped), "the security console loops the cameras")
+		sc.caller = {}
+		g2.erase("caller")
+		for i in range(int((SS.CALL_WAIT + 0.5) / 0.05)):
+			_top_up(room)
+			room._process(0.05)
+			if float(sc.radio) > 0.0 or bool(sc.alarm):
+				break
+		ok(float(sc.radio) > 0.0 and int(sc.panel) < 0, "with the panels offline the guard radios it in")
+		room.player.p = room.exit_p
+		g2.stagger = 99.0
+		_tick(room, SS.RADIO_T + 0.3)
+		ok(bool(sc.alarm), "a radio call left alone sounds the alarm")
+	_leave(room)
+	# the officer's keycard, and shooting out a camera
+	room = _board("vault", 1717, {"mtwist": null}, false)
+	if room == null:
+		return
+	sc = room.sec
+	if not sc.locks.is_empty():
+		var off: Array = room.enemies.filter(func(e): return e.get("officer", false))
+		if not off.is_empty():
+			room.hurt_enemy(off[0], 99999.0, off[0].p)
+			room._process(0.05)
+			ok(sc.cards.size() == 1, "the officer drops a keycard")
+			room.player.p = sc.cards[0]
+			for e in room.enemies:
+				e.dead = true
+			room._process(0.05)
+			ok(bool(sc.card) and sc.cards.is_empty(), "walk over the card to take it")
+	var cam: Dictionary = sc.cams[0]
+	room.bullets.append({"p": cam.p + Vector2(0, 40), "v": Vector2(0, -900), "dmg": 10.0, "player": true, "life": 1.0, "col": Color.WHITE})
+	_tick(room, 0.1)
+	ok(bool(cam.dead), "a shot takes out a camera")
+	_leave(room)
