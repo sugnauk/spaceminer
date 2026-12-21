@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -323,6 +323,8 @@ func _board(ty: String, seed_v := 4242, patch := {}, powered := true) -> Variant
 		room.SitePower.restore(room, true)
 	if powered and not room.sec.is_empty():
 		room.SiteStealth.quiet(room)      # facility: doors open, cameras off
+	if powered and not room.bunker.is_empty():
+		room.SiteBunker.quiet(room)       # bunker: command doors open, relay cut
 	return room
 
 func _finish(room, ty: String, key: String):
@@ -1894,3 +1896,160 @@ func test_facility_stealth():
 	_tick(room, 0.1)
 	ok(bool(cam.dead), "a shot takes out a camera")
 	_leave(room)
+
+## Missions play item 5 (site_bunker.gd): gun nests covering the trenches,
+## breach charges for the command bunker's doors, a comms relay that calls
+## reinforcements until you cut it.
+func test_bunker_assault():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var SB = preload("res://src/stations/site_bunker.gd")
+	var sealed := 0
+	var nests := 0
+	var seeds := [4242, 99, 1717, 2027, 31337]
+	for sd in seeds:
+		var room = _board("raid", sd, {"mtwist": null}, false)
+		if room == null:
+			continue
+		var bk: Dictionary = room.bunker
+		ok(room.theme() == "bunker" and not bk.is_empty(), "seed %d: a bunker has defences" % sd)
+		ok(not (bk.relay as Dictionary).is_empty() and not bool(bk.cut), "seed %d: a comms relay is up" % sd)
+		ok(room.path_to(room.exit_p, SB._front(bk.relay.p)).size() > 1, "seed %d: the relay can be walked to" % sd)
+		nests += (bk.guns as Array).size()
+		for e in bk.guns:
+			ok(room.floor_at(e.p) and absf(float(e.rest) - PI * 0.5) < 0.01, "seed %d: a gun nest stands on the floor facing down the trench" % sd)
+		if bk.locks.is_empty():
+			_leave(room)
+			continue
+		sealed += 1
+		var gc: Vector2 = room.room_centre(room.goal_room)
+		ok(room.path_to(room.exit_p, gc).size() <= 1, "seed %d: the command bunker is shut" % sd)
+		ok(not (bk.locker as Dictionary).is_empty() and room.path_to(room.exit_p, SB._front(bk.locker.p)).size() > 1, "seed %d: the demolitions locker can be walked to" % sd)
+		ok(int(bk.charges) == SB.CHARGES, "seed %d: you bring breach charges" % sd)
+		_leave(room)
+	ok(sealed >= seeds.size() - 1, "most bunkers shut the command bunker (%d of %d)" % [sealed, seeds.size()])
+	ok(nests >= seeds.size(), "gun nests guard the lines (%d)" % nests)
+	# a gun nest fires down its trench, not behind itself; its shield soaks shots
+	var room = _board("raid", 4242, {"mtwist": null}, false)
+	if room == null:
+		return
+	var bk: Dictionary = room.bunker
+	for e in room.enemies:
+		if not e.get("emplace", false):
+			e.dead = true
+	room.t = 10.0
+	if not bk.guns.is_empty():
+		var gn: Dictionary = bk.guns[0]
+		var spot := Vector2.INF
+		for k in [4.0, 3.0, 2.0]:
+			var p: Vector2 = gn.p + Vector2(0, room.T * k)
+			if room.floor_at(p) and room.los(gn.p, p):
+				spot = p
+				break
+		ok(spot != Vector2.INF, "the gun nest looks down a trench")
+		room.player.p = spot
+		ok(_gun_hits(room, 3.0) > 0.0, "the gun nest shoots you in its arc")
+		var behind: Vector2 = room.clear_spot(gn.p + Vector2(0, -room.T * 1.2))
+		ok(not SB.in_arc(gn, behind), "behind a gun nest is outside its arc")
+		room.player.p = behind
+		_tick(room, 0.5)
+		room.bullets.clear()
+		ok(_gun_hits(room, 2.0) == 0.0, "it can't swing round on you behind it")
+		var h0: float = float(gn.hp)
+		room.hurt_enemy(gn, 20.0, gn.p + Vector2.from_angle(float(gn.face)) * 100.0)
+		var front_loss: float = h0 - float(gn.hp)
+		room.hurt_enemy(gn, 20.0, gn.p - Vector2.from_angle(float(gn.face)) * 100.0)
+		ok(front_loss < 20.0 * 0.5 and h0 - front_loss - float(gn.hp) > front_loss, "the gun shield soaks shots from the front")
+		# a breach charge set on it from behind
+		room.player.p = behind
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "breach" and room.near.get("gun") != null, "you can set a charge on a gun nest")
+		room.interact()
+		room.player.p = room.exit_p
+		_tick(room, SB.FUSE + 0.2)
+		ok(gn.dead and int(bk.charges) == SB.CHARGES - 1, "the charge destroys the gun nest")
+	_leave(room)
+	# breach the command bunker, take spares, cut the relay
+	room = _board("raid", 4242, {"mtwist": null}, false)
+	bk = room.bunker
+	room.t = 10.0
+	if not bk.locks.is_empty():
+		var lc: Dictionary = bk.locker
+		for e in room.enemies:
+			if not room.in_room(e.p, room.goal_room):
+				e.dead = true
+		room.player.p = SB._front(lc.p)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "bk_locker", "the locker offers breach charges")
+		room.interact()
+		ok(int(bk.charges) == SB.CHARGES + SB.CACHE and bool(room.mission.bk_cache), "the locker holds spare charges")
+		var rc: Rect2 = bk.locks[0].rects[0]
+		var at := Vector2.INF
+		for d in [Vector2(0, 1.2), Vector2(0, -1.2), Vector2(1.2, 0), Vector2(-1.2, 0)]:
+			var p: Vector2 = rc.get_center() + d * room.T
+			if room.floor_at(p) and room.path_to(room.exit_p, p).size() > 1:
+				at = p
+				break
+		room.player.p = at
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "breach" and room.near.get("lock") != null, "the armoured door takes a breach charge")
+		room.interact()
+		ok(not bool(bk.open) and (bk.armed as Array).size() == 1, "the charge burns down first")
+		room.player.p = room.exit_p
+		_tick(room, SB.FUSE + 0.1)
+		var gc: Vector2 = room.room_centre(room.goal_room)
+		ok(bool(bk.open) and bool(room.mission.bk_open) and room.path_to(room.exit_p, gc).size() > 1, "the breach blows the door in")
+		var stunned: Array = room.enemies.filter(func(e): return not e.dead and room.in_room(e.p, room.goal_room) and float(e.stagger) > 1.5)
+		var inside: Array = room.enemies.filter(func(e): return not e.dead and room.in_room(e.p, room.goal_room))
+		ok(not inside.is_empty() and stunned.size() == inside.size(), "everyone inside is stunned (%d of %d)" % [stunned.size(), inside.size()])
+	_leave(room)
+	# the relay calls squads once you're seen; cut it and nobody comes
+	room = _board("raid", 99, {"mtwist": null}, false)
+	bk = room.bunker
+	room.t = 10.0
+	for e in room.enemies:
+		e.dead = true
+	room.player.p = room.exit_p
+	room.raise_alarm()
+	ok(room.alarm_wave == 0 and float(bk.call) > 0.0, "the alarm goes out over the relay, not to a team at the airlock")
+	var n0: int = room.enemies.filter(func(e): return not e.dead).size()
+	_tick(room, SB.CALL_T + 0.3)
+	var n1: int = room.enemies.filter(func(e): return not e.dead).size()
+	ok(n1 == n0 + SB.squad(room), "a squad comes up from the rear (%d)" % (n1 - n0))
+	for e in room.enemies:
+		e.dead = true
+	var rl: Dictionary = bk.relay
+	room.player.p = SB._front(rl.p)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "bk_relay", "the relay can be cut")
+	room.interact()
+	_tick(room, 1.0)
+	room.player.p = room.exit_p
+	_tick(room, 0.2)
+	ok(not bool(bk.cut), "walking off stops the cut")
+	room.player.p = SB._front(rl.p)
+	room.update_near()
+	room.interact()
+	_tick(room, SB.CUT_T + 0.3)
+	ok(bool(bk.cut) and bool(room.mission.bk_cut), "stay at the cabinet and the relay is cut")
+	_tick(room, SB.WAVE_GAP + 1.0)
+	ok(room.enemies.filter(func(e): return not e.dead).is_empty(), "with the relay cut no more squads come")
+	_leave(room)
+	# shot out instead
+	room = _board("raid", 1717, {"mtwist": null}, false)
+	bk = room.bunker
+	for k in range(8):
+		room.bullets.append({"p": bk.relay.p + Vector2(0, 4), "v": Vector2(0, -10), "dmg": 12.0, "player": true, "life": 1.0})
+		room.SiteBunker._relay_hits(room, 0.05)
+	ok(bool(bk.cut), "shooting the relay out cuts it too")
+	_leave(room)
+
+## Damage you take over secs, at full health throughout (shield and all).
+func _gun_hits(room, secs: float) -> float:
+	var lost := 0.0
+	for i in range(int(secs / 0.05)):
+		_top_up(room)
+		var h0: float = float(room.player.hp) + float(room.player.get("shield", 0.0))
+		room._process(0.05)
+		lost += maxf(0.0, h0 - float(room.player.hp) - float(room.player.get("shield", 0.0)))
+	return lost
