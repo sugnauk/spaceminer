@@ -159,6 +159,8 @@ func setup(game, o := {}):
 	if str(map.kind) == "city" or bool(map.get("shops", false)):
 		for sc in range(ShopItems.SECTORS.size()):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
+	if str(map.get("district", "")) == "show":
+		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	generate()
 	Dropships.setup(self)
 	NightOps.setup(self)
@@ -429,7 +431,10 @@ func city_light():
 	var i := 0
 	for l in map.lamps:
 		var h := absi(int(l.x * 7.0 + l.y * 13.0) / 24) + i
-		lm.pool(l, 160.0, CITY_POOLS[h % CITY_POOLS.size()], 1.0)
+		if map.get("shop_lamps", []).has(l):
+			lm.pool(l, 150.0, Color(1.0, 0.76, 0.46), 2.2)     # warm and cosy inside, neon outside
+		else:
+			lm.pool(l, 160.0, CITY_POOLS[h % CITY_POOLS.size()], 1.0)
 		i += 1
 	lmap = lm
 	lm.apply(terrain.live.material, 1.15)
@@ -715,6 +720,9 @@ func _showcase():
 ## v0.85: street display stands outside the shops, filled with each shop's
 ## featured stock the way the station exchange fills its pedestals; walk up
 ## to one for the same shop card, and buy it there with the use key.
+const Showroom := preload("res://src/stations/showroom.gd")
+## The city showroom has no ore, so its paint shop borrows mineral slots.
+const PAINT_SLOTS := [42, 43, 44, 45]
 const STAND_SKIP := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "shipdir", "hauler"]
 const STAND_R := 24.0
 
@@ -740,9 +748,17 @@ func _stands():
 		if int(sd.n) >= items_z.size():
 			continue
 		var p: Vector2 = sd.p
-		var solid := Rect2(p - Vector2(8, 6), Vector2(16, 12))
+		var base: String = Showroom.city_fitting(items_z[int(sd.n)])
+		var ssz: Vector2 = Showroom.stand_solid(base)
+		var solid := Rect2(p - ssz * 0.5, ssz)
 		solids.append(solid)
-		stands.append({"p": p, "zone": zone, "zi": ShopItems.zone_index(zone), "item": items_z[int(sd.n)], "info": {}, "t": -1.0, "solid": solid})
+		stands.append({"p": p, "zone": zone, "zi": ShopItems.zone_index(zone), "item": items_z[int(sd.n)], "info": {}, "t": -1.0, "solid": solid,
+			"base": base, "livery": Gen.sector_slot(int(ShopItems.ZONES[ShopItems.zone_index(zone)].sector))})
+		if base == "turntable":
+			# each paint scheme in its own colours (as in exchange.gd)
+			var pd: Dictionary = Refit.paint_def(str(items_z[int(sd.n)].key))
+			stands[-1].slot = PAINT_SLOTS[int(sd.n)]
+			vox.set_tint(PAINT_SLOTS[int(sd.n)], Color(str(pd.col)), Refit.accent_of(pd))
 
 func stand_info(st: Dictionary) -> Dictionary:
 	st.info = stand_items.info(st.item)
@@ -1553,7 +1569,7 @@ func draw_room(v):
 			var fl := 0.0
 			if near is Dictionary and near.has("k") and near.k.p == p:
 				fl = 0.22
-			v.put(pr[0], p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p), p.y)
+			v.put(pr[0], p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p), pr[6] if pr.size() > 6 else p.y)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0
@@ -1573,31 +1589,12 @@ func draw_room(v):
 	for st in stands:
 		if not visible_at(st.p, 50.0):
 			continue
-		var hl := 0.25 + 0.25 * sin(t * 8.0) if near is Dictionary and near.get("s") == st else 0.0
-		var sslot: int = Gen.sector_slot(int(ShopItems.ZONES[int(st.zi)].sector)) if int(st.zi) >= 0 else 0
 		var gz := ground_lift(st.p)
-		v.put("vx_int_pedestal", st.p, 0.0, 1.0, Color(float(sslot) / 255.0, 0, 0, 1), gz, st.p.y)
 		if (st.info as Dictionary).is_empty() or t - float(st.get("it", -9.0)) > 1.0:
 			stand_info(st)          # prices and locks follow your credits
 			st.it = t
-		var inf: Dictionary = st.info
-		var m := str(inf.get("model", ""))
-		if m == "" or not v.has_sprite(m):
-			continue
-		var spr = v.sprite(m)
-		var sc := float(inf.get("scale", 1.0))
-		if sc < 0.0:
-			sc = -sc / maxf(float(spr.w), float(spr.h))
-		if str(st.item.kind) == "food":
-			sc = 1.25
-		var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - (t - float(st.t)) * 2.0) if float(st.t) >= 0.0 else 1.0
-		var dt2 := Color(0, 0, hl, 1)
-		var kind := str(st.item.kind)
-		if kind in ["hair", "helmet", "torso"] and g.get("personal") != null:
-			var slot: int = {"hair": g.personal.SLOT_HAIR, "helmet": g.personal.SLOT_HELMET, "torso": g.personal.SLOT_TORSO}[kind]
-			dt2 = Color(float(slot) / 255.0, 0, hl, 1)
-		v.put(m, st.p, t * 0.6 + st.p.x * 0.1, sc * pop, dt2, gz + 9.0 * V + sin(t * 2.0 + st.p.x * 0.05) * 1.2, st.p.y + 0.2)
-		v.add_light(st.p, gz + 30.0, 46.0, Color(0.8, 0.9, 1.0), 0.35)
+		Showroom.draw_stand(self, v, st, st.info, gz, near is Dictionary and near.get("s") == st)
+		v.add_light(st.p, gz + 30.0, 46.0, Color(1.0, 0.84, 0.62), 0.35)
 	for d in showcase:
 		if visible_at(d.p, 80.0):
 			v.put(d.model, d.p, -PI * 0.5 + 0.35 * sin(t * 0.3), float(d.k), Color(0, 0, 0, 1), ground_lift(d.p) + 8.0, d.p.y + 30.0)

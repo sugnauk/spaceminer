@@ -1,0 +1,26 @@
+{
+ "name": "vx_sh_parts_wall",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 8,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -14.25,
+    2.25
+   ],
+   [
+    0.75,
+    2.25
+   ],
+   [
+    15.75,
+    2.25
+   ]
+  ]
+ },
+ "parts": {}
+}

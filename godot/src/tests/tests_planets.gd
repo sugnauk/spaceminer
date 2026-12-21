@@ -277,13 +277,25 @@ func test_shops_sell_only():
 func test_shop_stands():
 	var m: Dictionary = _district("city_terra", "market")
 	var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
-	ok(m.has("shop_stands") and (m.shop_stands as Array).size() == shops.size() * 2, "two display stands in every city shop (%d)" % (m.get("shop_stands", []) as Array).size())
+	var selling := shops.filter(func(k): return str(k.zone) != "law")
+	ok(m.has("shop_stands") and (m.shop_stands as Array).size() == selling.size() * 4, "four display stands in every city shop (%d)" % (m.get("shop_stands", []) as Array).size())
 	var blocked := 0
 	for st in m.shop_stands:
 		for r in m.solids:
 			if (r as Rect2).has_point(st.p):
 				blocked += 1
 	ok(blocked == 0, "the stands stand on open pavement")
+	var SR = preload("res://src/stations/showroom.gd")
+	var vx = preload("res://src/art/voxel.gd").new(null)
+	var built := true
+	for k in shops:
+		for w in SR.city_walls(str(k.zone)):
+			built = built and (str(w) == "" or vx.has_sprite(str(w)))
+	for b in SR.STAND_FITTINGS:
+		for w in SR.STAND_FITTINGS[b].slice(0, 2):
+			built = built and (str(w) == "" or vx.has_sprite(str(w)))
+	vx.free()
+	ok(built, "every city shop's walls and stand fittings are built")
 	var sh = CityShop.new(g, null, "guns")
 	var rows := 0
 	for c in sh.box.get_children():

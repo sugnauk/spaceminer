@@ -2,6 +2,31 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.213.1 (2026-12-21)
+
+- The browser version updates again after each release. Its publishing step was running out of time.
+
+## v0.213.0 (2026-12-21)
+
+- Capital city shops are walk-in showrooms: four real displays each instead of two pedestals, with guns in glass cases, suits on mannequins, dishes on warmers and ship parts on benches.
+- City shops have low open fronts, their wares along the back wall and warm light inside. The Security Office has a holding cell.
+- Outpost trading posts show their stock on the same fittings.
+
+## v0.212.0 (2026-12-21)
+
+- The concourse is physical too: the yard sets its hulls in ship cradles, with a ship directory on a stand.
+- The Contract Hub has a wall of pinned jobs, a contract desk and sofas to wait on.
+- The Back Room trades over a fence's table among shelves of unmarked goods.
+- The Security Office has a holding cell and a waiting bench beside its booking terminal.
+
+## v0.211.0 (2026-12-21)
+
+- The Shipworks floor is now physical showrooms: ship parts and ship guns lie on timber benches instead of floating as holograms.
+- Drone Fleets parks its craft on landing pads, Bolt & Beep keeps its bots on charging docks and Habitat Works shows scale models of base modules.
+- Chroma Works puts your ship on turntables, each wearing the colours of the scheme it sells.
+- Blueprints and retrofits stand on drafting easels, and the Ordnance Depot racks real missiles and flares.
+- Benches and crates no longer stand inside Chroma Works and Green Thumb.
+
 ## v0.210.1 (2026-12-21)
 
 - Big space battles run smoother: fleets no longer stutter when every ship picks a target at once.
