@@ -5187,7 +5187,7 @@ func test_crafting_v26():
 	ok(cr.lock("gun_caromel", "galley") != "" and cr.craft("gun_caromel", "ship"), "craft a ricochet pistol at your ship's bench")
 	cr.step(1000.0)
 	ok(cr.owns_gun("caromel") and cr.lock("gun_caromel", "ship").contains("already"), "you get the gun, one of each")
-	ok(not g.personal.buy_gun("caromel") and not shop.stock("guns").any(func(it): return str(it.key) == "caromel"), "unique guns aren't sold")
+	ok(not g.personal.buy_gun("caromel") and not shop.stock("guns").any(func(it): return str(it.kind) == "gun" and str(it.key) == "caromel"), "unique guns aren't sold")
 	# behaviours, on foot in a site
 	var gr = g.ground
 	gr.abandon()
