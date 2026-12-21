@@ -98,6 +98,8 @@ const FAC_MIX := {"vharr": ["fighter", "corvette", "destroyer", "fighter", "crui
 var g
 var retarget := 0.0
 
+var slots := {}               # warship id -> its place in its world's list (find())
+
 func _init(game):
 	g = game
 
@@ -555,6 +557,7 @@ func step_world(wi: int, dt: float, vis: bool):
 				dead.append(t)
 				s.kills = int(s.kills) + 1
 				s.tid = -1
+				s.rt = 0.0          # picks its next target straight away
 			if vis and g.vworld != null and g.vworld.has_method("faction_beam"):
 				s.fx_to = t.p
 				s.fx_t = float(g.time)
@@ -562,12 +565,18 @@ func step_world(wi: int, dt: float, vis: bool):
 				var fc: Color = g.factions.def(str(s.fac)).get("glow", Color("#ffb347")) if str(s.fac) != "you" else Color("#ffb347")
 				g.add_beam(s.p, t.p, fc, clampf(sqrt(dps(s)) * 0.35, 1.0, 5.0), "unit")
 		# frigates shield and patch up nearby friends
+		# (a few times a second: 3 hull a second each, however often it runs)
 		if str(s.cls) == "frigate":
-			for o in ships:
-				if o != s and str(o.fac) == str(s.fac) and o.p.distance_squared_to(s.p) < 250.0 * 250.0:
-					o.hp = minf(hp_cap(o), float(o.hp) + 3.0 * dt)
+			s.aid = float(s.get("aid", 0.0)) + dt
+			if float(s.aid) >= 0.15 + 0.1 * fposmod(int(s.id) * 0.618, 1.0):
+				for o in ships:
+					if o.p.distance_squared_to(s.p) < 250.0 * 250.0 and str(o.fac) == str(s.fac) and int(o.id) != int(s.id):
+						o.hp = minf(hp_cap(o), float(o.hp) + 3.0 * float(s.aid))
+				s.aid = 0.0
 		# carriers keep a wing of fighters in the air
-		if str(s.cls) == "carrier" and float(s.cool) <= 0.0 and enemies_near(w, s, 900.0):
+		if str(s.cls) == "carrier" and float(s.cool) <= 0.0 and not enemies_near(w, s, 900.0):
+			s.cool = 0.5       # nobody near: look again shortly
+		elif str(s.cls) == "carrier" and float(s.cool) <= 0.0:
 			s.cool = 20.0
 			var wing := 0
 			for o in ships:
@@ -582,17 +591,30 @@ func step_world(wi: int, dt: float, vis: bool):
 			destroy(wi, t)
 	step_wrecks(wi, dt)
 
+## Warship `id` in world w, or {}. Called several times per ship per frame,
+## so it goes through `slots` (id -> place in w.warships) instead of scanning.
+## A slot is only a hint: every hit is checked against the list, and a stale or
+## missing one rebuilds the hints, so code may add and erase warships freely.
 func find(w: Dictionary, id: int) -> Dictionary:
 	if id < 0:
 		return {}
-	for s in w.get("warships", []):
-		if int(s.id) == id:
-			return s
-	return {}
+	var ws: Array = w.get("warships", [])
+	var i := int(slots.get(id, -1))
+	if i >= 0 and i < ws.size() and int(ws[i].id) == id:
+		return ws[i]
+	if slots.size() > 2048:
+		slots.clear()          # ids of ships long gone
+	i = -1
+	for k in range(ws.size() - 1, -1, -1):
+		var kid := int(ws[k].id)
+		slots[kid] = k
+		if kid == id:
+			i = k
+	return ws[i] if i >= 0 else {}
 
 func enemies_near(w: Dictionary, s: Dictionary, r: float) -> bool:
 	for o in w.warships:
-		if _foes(s, o) and o.p.distance_squared_to(s.p) < r * r:
+		if o.p.distance_squared_to(s.p) < r * r and _foes(s, o):
 			return true
 	return false
 
@@ -600,16 +622,21 @@ func enemies_near(w: Dictionary, s: Dictionary, r: float) -> bool:
 func nearest_enemy(w: Dictionary, s: Dictionary, centre: Vector2, r: float, prefer_raiders := false) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := INF
+	var row: Dictionary = COUNTER[str(s.cls)]
+	var r2 := r * r if r >= 0.0 else INF
+	# the most the weights below can shorten a distance: anything further than
+	# that can't win, so most ships are ruled out before the side check
+	var edge: float = row.values().max() * (4.0 if prefer_raiders else 1.0)
 	for o in w.warships:
-		if not _foes(s, o) or o.get("disabled", false):
-			continue
 		var d: float = o.p.distance_squared_to(centre)
-		if r >= 0.0 and d > r * r:
+		if d > r2 or d >= bd * edge:
+			continue
+		if o.get("disabled", false) or not _foes(s, o):
 			continue
 		if prefer_raiders and o.get("raid", false):
 			d *= 0.25
 		# counters: prefer what this class is good against
-		d /= float(COUNTER[str(s.cls)][SIZE[str(o.cls)]])
+		d /= float(row[SIZE[str(o.cls)]])
 		if d < bd:
 			bd = d
 			best = o
@@ -643,7 +670,7 @@ func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: floa
 		repair(s, dt)
 	var escort := war_order(wi) == "escort" and wi == int(g.S.current)
 	var t: Dictionary = find(w, int(s.tid))
-	if t.is_empty() or (retarget_due(s, dt)):
+	if needs_target(s, t, dt):
 		if static_ship:
 			t = nearest_enemy(w, s, s.p, reach(s))
 		elif escort:
@@ -664,12 +691,17 @@ func player_ship(wi: int, w: Dictionary, s: Dictionary, fl: Dictionary, dt: floa
 	else:
 		fly(s, patrol_spot(s, Vector2(0, 160)), dt)
 
-func retarget_due(s: Dictionary, dt: float) -> bool:
+## Look for a target now? At once when the current one is gone, otherwise every
+## RETARGET seconds, also for a ship with nobody in sight. The first wait
+## differs by ship, so a fleet that arrives together doesn't search in step.
+const RETARGET := 0.6
+func needs_target(s: Dictionary, t: Dictionary, dt: float) -> bool:
+	var first := not s.has("rt")
 	s.rt = float(s.get("rt", 0.0)) - dt
-	if float(s.rt) <= 0.0:
-		s.rt = 0.6
-		return true
-	return false
+	if float(s.rt) > 0.0 and not (t.is_empty() and int(s.tid) >= 0):
+		return false
+	s.rt = RETARGET * (0.4 + 0.6 * fposmod(int(s.id) * 0.618, 1.0)) if first else RETARGET
+	return true
 
 func patrol_spot(s: Dictionary, centre: Vector2) -> Vector2:
 	var a := float(int(s.id) % 12) * TAU / 12.0
@@ -700,7 +732,7 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 			return
 		s.erase("prey")
 	var t: Dictionary = find(w, int(s.tid))
-	if t.is_empty() or retarget_due(s, dt):
+	if needs_target(s, t, dt):
 		t = nearest_enemy(w, s, s.p, 1400.0)
 		s.tid = int(t.get("id", -1))
 	if not t.is_empty():

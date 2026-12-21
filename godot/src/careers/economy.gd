@@ -117,6 +117,7 @@ func sell(i: int, n: int, wi: int, player := false) -> float:
 	g.S.market.sold[i] = float(g.S.market.sold[i]) + n
 	return v
 
+var board_wait := 0.0         # seconds before trying to fill a short board again
 func step(dt: float):
 	var mk: Dictionary = g.S.market
 	for i in range(mk.mult.size()):
@@ -134,7 +135,8 @@ func step(dt: float):
 	var c: Dictionary = g.S.contracts
 	c.refresh = float(c.get("refresh", 30.0)) - dt
 	var limit := offer_limit()
-	if float(c.refresh) <= 0 or board_count() < limit:
+	board_wait -= dt
+	if float(c.refresh) <= 0 or (board_wait <= 0.0 and board_count() < limit):
 		if float(c.refresh) <= 0:
 			c.refresh = 150.0
 			if board_count() >= limit:
@@ -146,6 +148,7 @@ func step(dt: float):
 		while board_count() < limit:
 			var o := make_contract()
 			if o.is_empty():
+				board_wait = 1.0      # nothing to post just now: don't roll again every frame
 				break
 			c.offers.append(o)
 	g.ladder.ensure_offers()

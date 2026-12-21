@@ -1407,6 +1407,24 @@ func test_combat():
 	for i in range(20):
 		cb.step_world(vp, 0.5, false)
 	ok(float(hurt.hp) > 500.0, "frigates repair nearby ships")
+	# id lookups stay right however the list changes (fleet battles stage 2)
+	g.S.worlds[vp].warships = []
+	var fl: Array = []
+	for i in range(12):
+		fl.append(cb.spawn(vp, "vharr" if i % 2 == 0 else "concord", "fighter", Vector2(4000 + i * 30, 4000)))
+	ok(cb.find(g.S.worlds[vp], int(fl[7].id)) == fl[7], "a warship is found by id")
+	g.S.worlds[vp].warships.erase(fl[2])
+	g.S.worlds[vp].warships.erase(fl[11])
+	var right := true
+	for i in range(12):
+		var got: Dictionary = cb.find(g.S.worlds[vp], int(fl[i].id))
+		right = right and (got.is_empty() if i in [2, 11] else is_same(got, fl[i]))
+	ok(right, "after ships leave the list, lookups find the rest and not the gone ones")
+	cb.step_world(vp, 0.02, false)
+	var waits := {}
+	for o in g.S.worlds[vp].warships:
+		waits[snappedf(float(o.rt), 0.001)] = true
+	ok(waits.size() >= 8 and int(fl[0].tid) >= 0, "a fleet that arrives together picks targets at once, then searches out of step")
 	# retreat and repair
 	g.S.worlds[vp].warships = []
 	cb.navy().fleets[0].retreat = 0.3
