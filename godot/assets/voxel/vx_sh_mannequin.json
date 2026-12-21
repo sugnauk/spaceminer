@@ -1,0 +1,18 @@
+{
+ "name": "vx_sh_mannequin",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 18,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    9.75
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -228,6 +228,9 @@ func refresh():
 		var l: Control = zone_lbls[i]
 		# v0.93: a shuttered shop has no sign
 		l.visible = room.zone_floor(i) == f and scr.has_point(sp) and (not room.has_method("zone_open") or room.zone_open(i))
+		# shops stage 1: inside a shop its sign would hang over the counter
+		if l.visible and room.has_method("shop_rect") and room.shop_rect(i).has_point(room.player.p):
+			l.visible = false
 		l.position = sp - Vector2(l.size.x * 0.5, l.size.y)
 	var any_lift := false
 	var pulse := 0.75 + 0.25 * sin(room.t * 4.0)

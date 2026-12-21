@@ -1,0 +1,200 @@
+extends RefCounted
+## Physical showrooms (shops stage 1): the station's gun shop and armour
+## shop lay their stock out the way a real shop would, Star Citizen style,
+## instead of holograms over pedestals. Every display is still an ordinary
+## exchange.gd display ({p, item, zone}), so buying, prices and the shop
+## panel work as before; this file only says where each item stands and
+## draws it in its fitting.
+##   Gun shop (KESSLER ARMS): sidearms lie under the glass sales counter,
+##     the keeper behind it; big guns stand in the lit slatwall rack on the
+##     back wall and the dearest ones in glass vitrines on the shop floor;
+##     an ammunition wall stands behind (dressing until ammo is sold).
+##   Armour shop (IRONHIDE): suit sets stand on lit mannequin plinths, a
+##     backpack on a plinth, helmet walls behind, and the suit catalogue at
+##     the counter.
+## Both shops sit on the mezzanine (row "n"), so their back walls face the
+## camera. Models: art/voxel/pipeline/showroom.py (vx_sh_*).
+
+const Items := preload("res://src/stations/shop_items.gd")
+
+const V := 1.5
+## Kept in step with showroom.py.
+const BAYS := [-10.5, 0.0, 10.5]
+const RACK_LIFT := 3.0
+const CASE_BED := 8.0
+const COUNTER_BED := 6.0
+const MANNEQUIN_LIFT := 3.0
+## Shops laid out here, and the bases this file draws.
+const SHOPS := ["guns", "armour"]
+const BASES := ["rack", "case", "counter", "mannequin", "plinth"]
+
+static func handles(zone_id: String, north: bool) -> bool:
+	return north and SHOPS.has(zone_id)
+
+## A showroom's front: low and open, so its whole floor shows from the
+## walkway (the tall shopfronts would hide everything past the counter).
+static func front_model(zone_id: String, north: bool) -> String:
+	return "vx_int_shopfront_low" if handles(zone_id, north) else ""
+
+## Lay out shop z (called by exchange.gd build_shop() after its shopfront).
+static func build(room, z: int, stock: Array):
+	var zd: Dictionary = Items.ZONES[z]
+	match str(zd.id):
+		"guns":
+			_guns(room, z, stock)
+		"armour":
+			_armour(room, z, stock)
+
+## A point in shop z: tiles across from its west edge, tiles down from its back.
+static func _at(room, z: int, lx: float, ly: float) -> Vector2:
+	var r: Rect2 = room.shop_rect(z)
+	return Vector2(r.position.x + lx * room.T, r.position.y + ly * room.T)
+
+static func _slot(room, z: int) -> int:
+	return room.ZONE_SLOT + int(Items.ZONES[z].sector)
+
+## The counter, the keeper behind it and its queue. Returns the counter's
+## centre.
+static func _counter(room, z: int, model: String, ly: float) -> Vector2:
+	var f: int = room.zone_floor(z)
+	var r: Rect2 = room.shop_rect(z)
+	var till := _at(room, z, 4.0, ly)
+	room.add_prop(model, till, _slot(room, z), 0.0, Vector2(52, 18), room.DECK_Z, till.y)
+	var kp := till + Vector2(0, -0.95 * room.T)
+	room.keepers.append({"p": kp, "zone": z, "fl": f, "room": r.grow(-2.0), "face": PI * 0.5, "state": "idle", "st": 0.0, "inside": false, "z": room.DECK_Z})
+	room.solids.append(Rect2(kp - Vector2(10, 6), Vector2(20, 12)))
+	# close the gaps beside the counter so nobody walks round behind it
+	room.solids.append(Rect2(r.position.x, till.y - 9.0, till.x - 26.0 - r.position.x, 18.0))
+	room.solids.append(Rect2(till.x + 26.0, till.y - 9.0, r.end.x - till.x - 26.0, 18.0))
+	var q := {"slots": [], "occ": [], "face": -PI * 0.5, "lane": 0, "zone": z}
+	for k in range(3):
+		q.slots.append(till + Vector2(0.8 * room.T, 17.0 + 13.0 * k))
+		q.occ.append(null)
+	room.queues[f].append(q)
+	return till
+
+static func _browse(room, p: Vector2):
+	room.add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, 0, p.x + 11)
+
+# ------------------------------------------------------------------- guns
+
+static func _guns(room, z: int, stock: Array):
+	var slot := _slot(room, z)
+	var sides: Array = []
+	var bigs: Array = []
+	var other: Array = []
+	for it in stock:
+		if str(it.kind) != "gun":
+			other.append(it)
+		elif room.g.personal.gun_cls(str(it.key)) == "side":
+			sides.append(it)
+		else:
+			bigs.append(it)
+	bigs.sort_custom(func(a, b): return float(room.g.personal.WEAPONS[str(a.key)].price) < float(room.g.personal.WEAPONS[str(b.key)].price))
+	# back wall: the rack (west), the counter (middle), the ammo wall (east)
+	var rack := _at(room, z, 1.4, 0.0) + Vector2(0, 4.5)
+	room.add_prop("vx_sh_gunrack", rack, slot, 0.0, Vector2.ZERO, room.DECK_Z, rack.y)
+	room.solids.append(Rect2(rack.x - 24.0, rack.y - 5.0, 48.0, 10.0))
+	var ammo := _at(room, z, 6.6, 0.0) + Vector2(0, 4.5)
+	room.add_prop("vx_sh_ammo_wall", ammo, slot, 0.0, Vector2.ZERO, room.DECK_Z, ammo.y)
+	room.solids.append(Rect2(ammo.x - 24.0, ammo.y - 5.0, 48.0, 10.0))
+	var till := _counter(room, z, "vx_sh_counter", 1.6)
+	room.add_prop("vx_sh_counter_lid", till, slot, 0.0, Vector2.ZERO, room.DECK_Z, till.y + 0.4)
+	for i in range(mini(3, sides.size())):
+		var p := till + Vector2(float(BAYS[i]) * V, 0)
+		room.add_display(p, sides[i], z, "counter", COUNTER_BED, 0.0, false, Vector2.ZERO)
+	# the dearest big guns in vitrines, the rest in the rack
+	var n_case := clampi(bigs.size() - 3, 1 if bigs.size() >= 2 else 0, 3)
+	var in_rack: Array = bigs.slice(0, bigs.size() - n_case)
+	var in_case: Array = bigs.slice(bigs.size() - n_case)
+	for i in range(in_rack.size()):
+		var p := rack + Vector2(float(BAYS[i]) * V, 4.0)
+		room.add_display(p, in_rack[i], z, "rack", RACK_LIFT + 14.0, 0.0, false, Vector2.ZERO)
+		_browse(room, p)
+	var spots := [Vector2(1.6, 2.9), Vector2(6.4, 2.9), Vector2(4.0, 3.9)]
+	for i in range(mini(3, in_case.size())):
+		var p := _at(room, z, spots[i].x, spots[i].y)
+		room.add_prop("vx_sh_case", p, slot, 0.0, Vector2(40, 20), room.DECK_Z, p.y)
+		room.add_prop("vx_sh_case_lid", p, slot, 0.0, Vector2.ZERO, room.DECK_Z, p.y + 0.4)
+		room.add_display(p, in_case[i], z, "case", CASE_BED + 8.0, 0.0, false, Vector2.ZERO)
+		room.lamp(p)
+		_browse(room, p)
+	for i in range(other.size()):
+		var p := _at(room, z, 2.7 + i * 2.6, 4.3)
+		room.add_display(p, other[i], z, "pedestal", 9.0, 0.0, true, Vector2(16, 12))
+	room.lamp(_at(room, z, 2.0, 1.4))
+	room.lamp(_at(room, z, 6.0, 1.4))
+	var lc: Color = Items.livery(z)
+	room.glow(_at(room, z, 4.0, 3.4), 120.0, Color(lc.r, lc.g, lc.b, 0.14))
+
+# ----------------------------------------------------------------- armour
+
+static func _armour(room, z: int, stock: Array):
+	var slot := _slot(room, z)
+	for lx in [1.4, 6.6]:
+		var w := _at(room, z, lx, 0.0) + Vector2(0, 4.5)
+		room.add_prop("vx_sh_helmet_wall", w, slot, 0.0, Vector2.ZERO, room.DECK_Z, w.y)
+		room.solids.append(Rect2(w.x - 24.0, w.y - 5.0, 48.0, 10.0))
+	var till := _counter(room, z, "vx_int_counter", 1.75)
+	var sets: Array = []
+	var small: Array = []
+	for it in stock:
+		match str(it.kind):
+			"suitshop":
+				# the catalogue is the counter's terminal
+				room.add_display(till + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+			"suitset":
+				sets.append(it)
+			_:
+				small.append(it)
+	var n := mini(4, sets.size())
+	for i in range(n):
+		var lx := 4.0 + (float(i) - (n - 1) * 0.5) * 1.8
+		var p := _at(room, z, lx, 3.3)
+		room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), room.DECK_Z, p.y)
+		room.add_display(p, sets[i], z, "mannequin", MANNEQUIN_LIFT + 22.0, 0.0, false, Vector2.ZERO)
+		_browse(room, p)
+	for i in range(mini(2, small.size())):
+		var p := _at(room, z, 0.8 if i == 0 else 7.2, 2.0)
+		room.add_prop("vx_sh_plinth", p, slot, 0.0, Vector2(16, 14), room.DECK_Z, p.y)
+		room.add_display(p, small[i], z, "plinth", 6.0, 0.0, false, Vector2.ZERO)
+	room.lamp(_at(room, z, 2.0, 2.6))
+	room.lamp(_at(room, z, 6.0, 2.6))
+	var lc: Color = Items.livery(z)
+	room.glow(_at(room, z, 4.0, 3.3), 130.0, Color(lc.r, lc.g, lc.b, 0.14))
+
+# ------------------------------------------------------------------- draw
+
+## Draw display d's item in its fitting. hl: the display you're at.
+static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
+	var t: float = room.t
+	var fl2 := 0.25 + 0.25 * sin(t * 8.0) if hl else 0.0
+	var tint := Color(0, 0, fl2, 1)
+	var key := str(d.item.key)
+	var p: Vector2 = d.p
+	match str(d.base):
+		"rack":
+			v.put("vx_int_gun_" + key, p, 0.0, 1.0, tint, dz + RACK_LIFT * V, p.y + 1.0)
+		"case":
+			v.put("vx_gun_" + key, p, 0.0, 1.0, tint, dz + CASE_BED * V, p.y + 0.2)
+		"counter":
+			v.put("vx_gun_" + key, p, 0.0, 1.0, tint, dz + COUNTER_BED * V, p.y + 0.2)
+		"mannequin":
+			var l := dz + MANNEQUIN_LIFT * V
+			var pl = room.g.get("personal")
+			var ts: int = pl.SLOT_TORSO if pl != null else 61
+			var hs: int = pl.SLOT_HELMET if pl != null else 60
+			if v.has_sprite("vx_chr_legs_%s_idle" % key):
+				v.put("vx_chr_legs_%s_idle" % key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.105)
+			v.put("vx_chr_torso_" + key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.11)
+			v.put("vx_chr_helmet_" + key, p, PI * 0.5, 1.0, Color(hs / 255.0, 0, fl2, 1), l, p.y + 0.12)
+		"plinth":
+			var m := str(inf.get("model", ""))
+			if m != "" and v.has_sprite(m):
+				# a pack is a character layer: it hangs behind the body's centre,
+				# so turn it to show its outside and pull it onto the plinth
+				var pk := str(d.item.kind) == "pack"
+				var ang := (-PI * 0.5 if pk else PI * 0.5) + sin(t * 0.4) * 0.25
+				v.put(m, p + Vector2(0, -6.0 if pk else 0.0), ang, 1.0, tint, dz + (1.0 if pk else 7.0) * V, p.y + 0.2)
+	if hl:
+		v.add_light(p, dz + 20.0, 44.0, Color(1.0, 0.85, 0.6), 1.1)
