@@ -195,6 +195,8 @@ func setup(game, o := {}):
 	player.loaded = {}
 	if g.get("loadout") != null:
 		g.loadout.first_mags()
+	player.stam = g.personal.stamina_cap()
+	player.stam_t = -99.0
 	_dev_spot(str(o.get("spot", "")))
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
@@ -1763,11 +1765,12 @@ func feed_suit():
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"])
-	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + (("{foot_flare} flare x%d  ·  {suit_light} light  ·  " % NightOps.flares(self)) if NightOps.on(self) else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
+	var keys: String = g.controls.fill("{medpen} heal  ·  {eat} eat  ·  {sprint} sprint  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + (("{foot_flare} flare x%d  ·  {suit_light} light  ·  " % NightOps.flares(self)) if NightOps.on(self) else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
+		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
 		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo, "keys": keys,
 		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
 	var at = null

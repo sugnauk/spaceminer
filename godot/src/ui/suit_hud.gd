@@ -41,6 +41,8 @@ var hp_bar
 var hp_lbl: Label
 var ar_bar
 var ar_lbl: Label
+var st_bar                     # shops stage 3: stamina (combat only)
+var st_lbl: Label
 var vit_line: Label
 var weapon: PanelContainer
 var gun_lbl: Label
@@ -148,6 +150,11 @@ func _build():
 	ar_lbl = ui.lbl("", 8, Style.DIM)
 	ar_lbl.custom_minimum_size.x = 70
 	vv.add_child(ui.hbox([ar_bar, ar_lbl]))
+	st_bar = ui.bar(230, 4, Color("#ffb347"))
+	st_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	st_lbl = ui.lbl("", 8, Style.DIM)
+	st_lbl.custom_minimum_size.x = 70
+	vv.add_child(ui.hbox([st_bar, st_lbl]))
 	vit_line = Kit.caps(ui, "", Style.GOOD)
 	vv.add_child(vit_line)
 	# bottom-right: weapon block and squad line (combat only)
@@ -320,6 +327,13 @@ func refresh():
 		ar_bar.value = clampf(sh / ms, 0.0, 1.0)
 		ar_bar.queue_redraw()
 		_put(ar_lbl, "armour %d" % int(sh))
+	var stam := float(combat.get("stam", -1.0))
+	st_bar.get_parent().visible = stam >= 0.0
+	if stam >= 0.0:
+		st_bar.value = clampf(stam / p.STAMINA_MAX, 0.0, 1.0)
+		st_bar.queue_redraw()
+		var cap := float(combat.get("stam_cap", p.STAMINA_MAX))
+		_put(st_lbl, ("sprint %d" if combat.get("sprint", false) else "stamina %d") % int(stam) + ("" if cap >= p.STAMINA_MAX else "  hungry"))
 	var parts: Array = []
 	if float(p.st().get("fed", 0.0)) > 0.0:
 		var fk := str(p.st().get("fed_key", ""))
@@ -333,6 +347,8 @@ func refresh():
 			buff = " -%d%% DAMAGE" % int(round(float(fd.cut) * 100.0))
 		parts.append("FED%s  %d MIN" % [buff, int(ceilf(float(p.st().fed) / 60.0))])
 	parts.append("HEALTH SHOTS %d" % int(p.st().get("medpens", 0)))
+	if stam >= 0.0 and g.get("gear") != null:
+		parts.append("FOOD %d" % g.gear.count(g.gear.st().pouch))
 	# a deserted station's airless sections (stations/site_power.gd)
 	var air: Array = combat.get("air", [])
 	if not air.is_empty():

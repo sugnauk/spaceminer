@@ -131,34 +131,48 @@ const GUN_SIZE := {"side": 2, "big": 4}
 const RARITY := ["common", "rare", "epic", "relic"]
 const RARITY_MULT := [1.0, 1.15, 1.32, 1.55]
 const RARITY_COL := ["#c8c8c8", "#4aa8ff", "#b06aff", "#ffcf4a"]
-## Food (v0.25): health on foot for a while, plus a small fight buff:
-## dmg (+gun damage), spd (+move speed), cut (less damage taken). Every
-## meal also patches up injuries (heal). Only the last meal counts.
+## Food (v0.25): a small fight buff on foot for a while: dmg (+gun
+## damage), spd (+move speed), cut (less damage taken). Every meal also
+## patches up injuries (heal). Only the last meal counts. Shops stage 3:
+## food is stamina, not health (that's medpens): eating refills stam
+## stamina at once, and while fed your stamina fills higher and faster.
 const FOODS := {
-	"noodles": {"name": "Belt noodles", "price": 25, "hp": 15.0, "mins": 10.0, "heal": 30.0},
-	"skewers": {"name": "Grav-grill skewers", "price": 40, "hp": 20.0, "mins": 12.0, "dmg": 0.05},
-	"tea": {"name": "Spice tea", "price": 15, "hp": 8.0, "mins": 20.0, "cut": 0.03},
-	"coffee": {"name": "Long-haul coffee", "price": 20, "hp": 5.0, "mins": 15.0, "spd": 0.10},
-	"bun": {"name": "Hab-bakery bun", "price": 18, "hp": 12.0, "mins": 15.0, "heal": 20.0},
-	"ration": {"name": "Hot ration box", "price": 35, "hp": 30.0, "mins": 15.0, "cut": 0.05},
-	"burger": {"name": "Mass-driver burger", "price": 45, "hp": 25.0, "mins": 12.0, "dmg": 0.08},
-	"brew": {"name": "Slag-pit stout", "price": 30, "hp": 10.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
-	"fizz": {"name": "Ion fizz", "price": 18, "hp": 5.0, "mins": 10.0, "spd": 0.08},
+	"noodles": {"name": "Belt noodles", "price": 25, "stam": 40.0, "mins": 10.0, "heal": 30.0},
+	"skewers": {"name": "Grav-grill skewers", "price": 40, "stam": 50.0, "mins": 12.0, "dmg": 0.05},
+	"tea": {"name": "Spice tea", "price": 15, "stam": 20.0, "mins": 20.0, "cut": 0.03},
+	"coffee": {"name": "Long-haul coffee", "price": 20, "stam": 20.0, "mins": 15.0, "spd": 0.10},
+	"bun": {"name": "Hab-bakery bun", "price": 18, "stam": 30.0, "mins": 15.0, "heal": 20.0},
+	"ration": {"name": "Hot ration box", "price": 35, "stam": 75.0, "mins": 15.0, "cut": 0.05},
+	"burger": {"name": "Mass-driver burger", "price": 45, "stam": 60.0, "mins": 12.0, "dmg": 0.08},
+	"brew": {"name": "Slag-pit stout", "price": 30, "stam": 25.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
+	"fizz": {"name": "Ion fizz", "price": 18, "stam": 20.0, "mins": 10.0, "spd": 0.08},
 	# local dishes: only in their culture's food courts
-	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "hp": 18.0, "mins": 30.0, "local": true, "cut": 0.05},
-	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "hp": 30.0, "mins": 8.0, "local": true, "heal": 40.0},
-	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "hp": 40.0, "mins": 15.0, "local": true, "spd": 0.06},
-	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "hp": 22.0, "mins": 14.0, "local": true, "dmg": 0.06},
+	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "stam": 45.0, "mins": 30.0, "local": true, "cut": 0.05},
+	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "stam": 75.0, "mins": 8.0, "local": true, "heal": 40.0},
+	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "stam": 100.0, "mins": 15.0, "local": true, "spd": 0.06},
+	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "stam": 55.0, "mins": 14.0, "local": true, "dmg": 0.06},
 	# v0.25: grown in your base's hydroponics garden, never sold
-	"greens": {"name": "Base-grown greens", "price": 0, "hp": 12.0, "mins": 15.0, "local": true},
+	"greens": {"name": "Base-grown greens", "price": 0, "stam": 30.0, "mins": 15.0, "local": true},
 	# v0.26 galley meals: cooked from food packs (crafting.gd), never sold.
 	# Stronger and longer than anything off a stall, and they mix buffs.
-	"stirfry": {"name": "Garden stir-fry", "price": 0, "hp": 30.0, "mins": 30.0, "local": true, "meal": true, "heal": 50.0, "cut": 0.06},
-	"powerbowl": {"name": "Spacer's power bowl", "price": 0, "hp": 25.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.10, "spd": 0.08},
-	"habstew": {"name": "Hab stew", "price": 0, "hp": 50.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
-	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "hp": 20.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
-	"brawler": {"name": "Brawler's feast", "price": 0, "hp": 40.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
+	"stirfry": {"name": "Garden stir-fry", "price": 0, "stam": 75.0, "mins": 30.0, "local": true, "meal": true, "heal": 50.0, "cut": 0.06},
+	"powerbowl": {"name": "Spacer's power bowl", "price": 0, "stam": 60.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.10, "spd": 0.08},
+	"habstew": {"name": "Hab stew", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
+	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "stam": 50.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
+	"brawler": {"name": "Brawler's feast", "price": 0, "stam": 100.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
 }
+## Shops stage 3: stamina on foot. Sprinting and dodge rolls spend it and
+## it comes back on its own: to STAMINA_MAX and quickly while you're fed,
+## only to STAMINA_HUNGRY and slowly when you're not. Eat from your pouch
+## on the go (the eat key) to refill it.
+const STAMINA_MAX := 100.0
+const STAMINA_HUNGRY := 60.0
+const STAMINA_REGEN := 14.0       # per second, fed
+const STAMINA_REGEN_HUNGRY := 6.0
+const STAMINA_DELAY := 0.9        # s after spending before it comes back
+const SPRINT_MULT := 1.45
+const SPRINT_DRAIN := 20.0        # per second
+const ROLL_STAMINA := 22.0
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5
 const MEDPEN_HEAL := 60.0
@@ -183,7 +197,7 @@ func store_default() -> Dictionary:
 	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9,
 			"legs": "", "pack": ""},
 		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""], "legs": [""], "pack": [""]},
-		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_hp": 0.0, "fed_key": "", "carry": []}
+		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_key": "", "carry": []}
 
 ## v0.28: older saves get the spacer's helmet, and wear it if they had no
 ## helmet on (the bare head was the default look before).
@@ -389,8 +403,7 @@ func armour_stat(stat: String) -> float:
 	return t
 
 func max_hp() -> float:
-	var food := float(st().fed_hp) if float(st().fed) > 0.0 else 0.0
-	return BASE_HP + armour_stat("hp") + food
+	return BASE_HP + armour_stat("hp")
 
 ## Armour alone (no food buff), shown in the inventory.
 func armour_cut() -> float:
@@ -433,9 +446,9 @@ func food_buff(stat: String) -> float:
 		return 0.0
 	return float(FOODS.get(str(st().get("fed_key", "")), {}).get(stat, 0.0))
 
-## A dish's effect as a short line: "+15 health, +10% speed".
+## A dish's effect as a short line: "+40 stamina, +10% speed".
 static func food_text(f: Dictionary) -> String:
-	var parts: Array = ["+%d health" % int(f.get("hp", 0))]
+	var parts: Array = ["+%d stamina" % int(f.get("stam", 0))]
 	if float(f.get("dmg", 0.0)) != 0.0:
 		parts.append("%+d%% gun damage" % int(round(float(f.dmg) * 100.0)))
 	if float(f.get("spd", 0.0)) != 0.0:
@@ -444,15 +457,23 @@ static func food_text(f: Dictionary) -> String:
 		parts.append("%d%% less damage" % int(round(float(f.cut) * 100.0)))
 	return ", ".join(parts)
 
-## Eat a dish now: its health and buff for its minutes; patches injuries.
+## Eat a dish now: its buff for its minutes (a scene on foot refills your
+## stamina by its stam); patches injuries.
 func apply_food(key: String):
 	var f: Dictionary = FOODS.get(key, {})
 	st().fed = float(f.get("mins", 0.0)) * 60.0
-	st().fed_hp = float(f.get("hp", 0.0))
 	st()["fed_key"] = key
+	st().erase("fed_hp")
 	var rl = g.get("roles")
 	if rl != null and rl.has_method("injury") and rl.injury() > 0.0:
-		rl.set_injury(rl.injury() - float(f.get("heal", float(f.get("hp", 0.0)) * 2.0)))
+		rl.set_injury(rl.injury() - float(f.get("heal", float(f.get("stam", 0.0)))))
+
+## Stamina fills to this while fed, less when not.
+func stamina_cap() -> float:
+	return STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY
+
+func stamina_regen() -> float:
+	return STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY
 
 func max_shield() -> float:
 	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0))
