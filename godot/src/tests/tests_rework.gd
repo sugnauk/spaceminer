@@ -722,7 +722,7 @@ func test_ship_abilities():
 	ab._hit(k1, 1e6, k1.p, Color.WHITE)
 	ab._hit(k2, 1e6, k2.p, Color.WHITE)
 	ok(str(ab.callout.get("txt", "")) == "DOUBLE KILL", "two ability kills in a row call DOUBLE KILL")
-	ok(float(ab.st().charge) >= c0 + 2.0, "kills fill the ability charge")
+	ok(float(ab.st().charge) >= c0 + 2.0, "kills fill the war charge")
 	ok(ab.time_scale(0.01) == 1.0, "no slow motion for a double")
 	# low energy and cruise say no
 	ab.cds.clear()
@@ -1033,7 +1033,7 @@ func test_support_abilities():
 	ok(not ab.use(1) and ab.blocked("target_painter") == "No target in range", "no target, no paint")
 	# shop and shipyard cards list each hull's abilities
 	var box: Control = preload("res://src/ui/kiosk.gd").ability_box(g, int(hull["forge"]), 300.0)
-	ok(box != null and box.get_child_count() == 4, "ability cards: a header and a row per ability")
+	ok(box != null and box.get_child_count() == 7, "ability cards: a header and a row per ability, then the ultimate")
 	ok(preload("res://src/stations/sales_ui.gd").Sheet.ability_names(g, int(hull["forge"])) == "Thermal Lance, Overdrive, Nova Burst", "the sales hall lists them by name")
 	box.free()
 	w.warships = []
@@ -6407,7 +6407,7 @@ func test_controls_v26():
 		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "use": [KEY_E],
 		"autopilot": [], "assist": [], "overlay": [], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 		"win_inventory": [KEY_I], "win_map": [KEY_M], "win_contracts": [KEY_J], "land": [], "wristlink": [KEY_TAB],
-		"ability_1": [KEY_1], "ability_2": [KEY_2], "ability_3": [KEY_3], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
+		"ability_1": [KEY_1], "ability_2": [KEY_2], "ability_3": [KEY_3], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_C], "ult": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
 		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_C], "grenade": [KEY_Q], "fire": ["m1"],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE],

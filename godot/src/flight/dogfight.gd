@@ -383,6 +383,8 @@ func step(wi: int, dt: float):
 		g.abilities.step(wi, dt)
 	if g.get("foeab") != null:
 		g.foeab.step(wi, dt)
+	if g.get("ults") != null:
+		g.ults.step(wi, dt)
 
 ## From combat.step_world on the current planet: bolts keep flying on
 ## frames where step_player didn't run (your ship down, tests).
@@ -504,6 +506,8 @@ func draw(dr, wi: int):
 		g.abilities.draw(ci, w, lw)
 		if g.get("foeab") != null:
 			g.foeab.draw(ci, w, lw)
+		if g.get("ults") != null:
+			g.ults.draw(ci, w, lw)
 	# shield bubbles on the ships you hit
 	for id in bubble:
 		var s: Dictionary = g.combat.find(w, int(id))

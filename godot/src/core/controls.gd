@@ -20,7 +20,8 @@ extends Node
 ##  * register(id, name, category, context, keys, pad) adds an action.
 ##
 ## Bindings are stored as short strings: "k<physical keycode>", "m<mouse
-## button>", "b<joypad button>" and "a<axis>+" / "a<axis>-". In DEFS a plain
+## button>", "b<joypad button>", "a<axis>+" / "a<axis>-" and "c<button>+<button>"
+## (two joypad buttons held together). In DEFS a plain
 ## int means a key (keyboard column) or a joypad button (pad column).
 ##
 ## Contexts keep bindings apart where they can never clash: the same pad
@@ -43,6 +44,7 @@ const CAPTURE_GRACE := 0.25     # s: ignore input right after a rebind starts
 const NAV_FIRST := 0.32         # s: left stick menu navigation, first repeat
 const NAV_REPEAT := 0.11        # s: then every
 const AIM_REACH := 260.0        # flight: aim stick points this far ahead
+const CHORD_WAIT := 0.12        # s: a bumper waits this long for the other one
 const SEAT_HOLD := 0.35         # s: hold thrust this long in the pilot seat to launch
 
 const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows", "Galaxy map", "Photo mode"]
@@ -89,12 +91,15 @@ const DEFS := [
 	["sub_aim", "Aim at a subsystem (hull, engines, weapons, shields)", "Flight", "flight", [KEY_T], [], {"pad": "quick"}],
 	["missile_cycle", "Cycle special missiles", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
 	["unload", "Unload to transport (tractor)", "Flight", "flight", [KEY_F], [JOY_BUTTON_X], {}],
-	["ping", "Scanner ping", "Flight", "flight", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
+	["ping", "Scanner ping", "Flight", "flight", [KEY_C], [JOY_BUTTON_RIGHT_STICK], {}],
 	["autopilot", "Resume autopilot to the waypoint", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
 	# v0.192: ship abilities (abilities.gd) took over 1, 2, 3 from power routing
 	["ability_1", "Ship ability 1", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_LEFT], {}],
 	["ability_2", "Ship ability 2", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_UP], {}],
 	["ability_3", "Ship ability 3", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
+	# war battles stage 5 (ultimates.gd): V, which moved the scanner to C; both
+	# bumpers on a pad ("c<button>+<button>" is a chord)
+	["ult", "Ultimate (needs a full war charge)", "Flight", "flight", [KEY_V], ["c%d+%d" % [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]], {}],
 	["zoom_in", "Zoom in", "Flight", "flight", ["m4"], [], {"pad": "quick"}],
 	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [], {"pad": "quick"}],
 	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "wristlink"}],
@@ -189,6 +194,8 @@ var scan_t := 0.0
 var nav_dir := Vector2i.ZERO
 var nav_t := 0.0
 var ring: StyleBox               # focus ring shown while a pad drives menus
+var pad_down := {}               # joypad button -> held
+var held_back := {}              # {a, t}: a press waiting to see if it starts a chord
 var seat_hold := -1.0            # s thrust held in the pilot seat (-1: wait for a release)
 
 func _init(game):
@@ -393,6 +400,9 @@ static func spec_of(e: InputEvent) -> String:
 static func spec_label(s: String) -> String:
 	if s.length() < 2:
 		return "—"
+	if s[0] == "c":
+		var two := s.substr(1).split("+")
+		return "%s+%s" % [spec_label("b" + two[0]), spec_label("b" + two[1])]
 	var n := int(s.substr(1).trim_suffix("+").trim_suffix("-"))
 	match s[0]:
 		"k":
@@ -521,6 +531,8 @@ func _ui_changed():
 ## echo), axes once as they cross the deadzone. Pad presses only count where
 ## the action's context is live (the same button flies and walks).
 func hit(e: InputEvent, action: String) -> bool:
+	if e is InputEventJoypadButton and e.pressed and chord_hit(e.button_index, action):
+		return ctx_live(str(by_id[action].ctx))
 	if not InputMap.has_action(action) or not e.is_action_pressed(action):
 		return false
 	if e is InputEventJoypadMotion:
@@ -531,6 +543,44 @@ func hit(e: InputEvent, action: String) -> bool:
 	if is_pad_event(e) and by_id.has(action):
 		return ctx_live(str(by_id[action].ctx))
 	return true
+
+## The second button of an action's chord went down with the first still held.
+func chord_hit(button: int, action: String) -> bool:
+	if not by_id.has(action):
+		return false
+	for two in chords(action):
+		if two.has(button) and two.all(func(b): return b == button or bool(pad_down.get(b, false))):
+			held_back = {}        # the first button's own action never happens
+			return true
+	return false
+
+func chords(action: String) -> Array:
+	var out: Array = []
+	for s in bindings(action, "pad"):
+		if str(s).begins_with("c"):
+			out.append(Array(str(s).substr(1).split("+")).map(func(x): return int(x)))
+	return out
+
+## With the ultimate ready, a press that may be the first half of its chord
+## waits CHORD_WAIT for the other button before it does its own action, so
+## firing it doesn't also cost a missile or a flare. True: it is waiting.
+func chord_wait(e: InputEvent, action: String) -> bool:
+	if action == "ult" or not e is InputEventJoypadButton or not g.ults.ready():
+		return false
+	if not chords("ult").any(func(two): return two.has(e.button_index)):
+		return false
+	held_back = {"a": action, "t": CHORD_WAIT}
+	return true
+
+func _step_chord(dt: float):
+	if held_back.is_empty():
+		return
+	held_back.t = float(held_back.t) - dt
+	if float(held_back.t) <= 0.0:
+		var a: String = held_back.a
+		held_back = {}
+		if ctx_live(str(by_id[a].ctx)) and not ui_captures_any():
+			g.do_action(a)
 
 ## Whether pad presses for a context can act now.
 func ctx_live(ctx: String) -> bool:
@@ -617,6 +667,8 @@ func flight_aim_point():
 	return (g.S.player as Vector2) + v.normalized() * AIM_REACH
 
 func _input(e: InputEvent):
+	if e is InputEventJoypadButton:
+		pad_down[e.button_index] = e.pressed
 	if e is InputEventJoypadMotion:
 		axis_prev[e.axis] = axis_now.get(e.axis, 0.0)
 		axis_ev = e
@@ -704,6 +756,7 @@ func active_surface() -> Control:
 	return null
 
 func _process(dt: float):
+	_step_chord(dt)
 	if device != "pad":
 		surf = null
 		return
@@ -917,6 +970,8 @@ func quick_entries() -> Array:
 				if str(ks[i]) != "":
 					var slot := i
 					out.append(["Ability: " + str(g.abilities.def(ks[i]).name), func(): g.abilities.use(slot), "ability_%d" % (i + 1), "flight", false])
+			if g.ults.ready():
+				out.append(["Ultimate: " + str(g.ults.def(g.ults.kind()).name), func(): g.ults.use(), "ult", "flight", false])
 		out.append(["Aim at: " + pl.aim_name(), func(): g.do_action("sub_aim"), "sub_aim", "ship", true])
 		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])

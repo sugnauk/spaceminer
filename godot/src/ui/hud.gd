@@ -747,6 +747,7 @@ func refresh_hud():
 		gauges.warn.energy = g.ship.brownout < 1.0
 		gauges.warn.heat = g.ship.overheated or ht_f > 0.85
 		gauges.abil = g.abilities.hud_slots() if g.get("abilities") != null else []
+		gauges.ult = g.ults.hud() if g.get("ults") != null else {}
 		gauges.combo = g.abilities.hud_combo() if g.get("abilities") != null else {}
 		gauges.speed = "%d m/s" % int((S.velocity as Vector2).length())
 		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "DECOUPLED")) + ("  ·  PAUSED" if g.paused else "")

@@ -73,6 +73,8 @@ func buttons() -> Array:
 		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
 		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
 	]
+	if g.get("ults") != null and g.ults.ready():
+		list.append(["ult", "ULT", Vector2(W - 262, H - 84), 24.0, false])
 	# v0.58: the interact key as a gold USE button, only while there is
 	# something to dock, land, board or use (src/flight/interact.gd)
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
@@ -221,6 +223,7 @@ func tap(id: String):
 		"missile": g.pilot.fire_missile()
 		"flares": g.pilot.drop_flares()
 		"ping": g.explore.ping()
+		"ult": g.ults.use()
 		"cmd": open_wristlink()
 		"map": g.ui.toggle("win_map")
 		"menu": g.ui.escape()
