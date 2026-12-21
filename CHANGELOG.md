@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.178.0 (2026-12-21)
+
+- Your base is furnished: a new holo mission table with glass console panels round its rim, holo consoles, armchairs, arc lamps and plants in the hub.
+- Your quarters are a real home: a kitchen to cook in, a dining table, a sofa and coffee table on a rug, a wardrobe, and a double bed.
+- Sleep in your own bed: the lights go down, you wake healed and get up beside it.
+- Warm lamp light pools round the furniture make the base cosier.
+
 ## v0.177.1 (2026-12-21)
 
 - Save files are much smaller: each asteroid belt you have visited is stored packed, about a tenth of its old size before compression. Older saves load as before.
