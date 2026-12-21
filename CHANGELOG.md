@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.205.0 (2026-12-21)
+
+- Galaxy map: the system panel opens with a header card in the holder's colour and stat tiles for security, crime, danger to you, population, jumps and open contracts; each fact below has its own icon.
+- Local map: the side panel shows rocks, vehicles, ore delivered, security, crime and danger as stat tiles.
+
 ## v0.204.0 (2026-12-21)
 
 - Contracts: each job row leads with its career icon on a tile edged in the poster's faction colour, with difficulty pips, how many jumps away, and the credits in big gold with other rewards beneath.
