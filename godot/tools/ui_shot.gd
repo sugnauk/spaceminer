@@ -89,6 +89,11 @@ func _process(_dt: float) -> bool:
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg == "market":
+		# a few ores found, so the price cards show
+		for i in range(6):
+			game.S.discovered[str(i)] = true
+		ui.open("market")
 	elif pg == "hud_fight":
 		# weapons free with a laser and a cannon, missiles spent, a pile of toasts
 		var g = game

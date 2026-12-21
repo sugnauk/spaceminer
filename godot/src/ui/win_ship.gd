@@ -4,6 +4,7 @@ extends RefCounted
 
 const UI := preload("res://src/ui/ui.gd")
 const Refit := preload("res://src/core/refit.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 
 var ui: UI
 var g
@@ -12,23 +13,98 @@ func _init(owner_ui):
 	ui = owner_ui
 	g = owner_ui.g
 
+## v0.205 (UI overhaul stage 7): upgrades as cards in two columns: an icon
+## tile, the name, level pips, what a level does, and the next level's price
+## (the buy button only inside the Outfitter, the price shows anywhere).
+const UP_ICONS := {"laser": "gem", "engine": "ship", "cargo": "crate", "tractor": "ore", "range": "combat",
+	"refine": "coin", "droneTech": "fleet", "fleetPower": "industry", "fuel": "module"}
+
 func build_upgrades():
 	ui.body.add_child(ui.wrap_lbl("Upgrades improve your own ship and the whole fleet. Costs grow per level.", 8, ui.C_DIM, 600))
-	if ui.remote_shop():
+	var remote: bool = ui.remote_shop()
+	if remote:
 		ui.body.add_child(ui.guide_note("outfit", "Upgrades"))
+	var grid := GridContainer.new()
+	grid.columns = 2 if ui.content_size().x > 760.0 else 1
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	ui.body.add_child(grid)
+	var cw: float = (ui.content_size().x - 30.0) / float(grid.columns)
 	for u in g.db.data.UP:
-		var lvl := int(g.S.upgrades[u.key])
-		var cost: int = g.price(u.base, u.grow, lvl)
-		var maxed := lvl >= int(u.max)
-		var um: Dictionary = g.upgrade_mats(lvl)
-		var ptxt: String = g.fmt(cost) + " CR" + ("" if um.is_empty() else "\n+ " + g.db.mats_text(um))
-		var b := ui.shop_gate(ui.btn(("MAX" if maxed else ptxt), func(): g.buy_upgrade(u.key), maxed or not g.industry.can_pay(cost, um), g.industry.missing_text(cost, um)), "outfit", not maxed, ptxt)
-		b.custom_minimum_size.x = 140
-		var info := ui.vbox([ui.lbl(u.name + "  Lv " + str(lvl) + "/" + str(int(u.max)), 16), ui.lbl(u.desc, 8, ui.C_DIM)])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var pb := ui.bar(120, 6, ui.C_ACC)
-		pb.value = float(lvl) / float(u.max)
-		ui.body.add_child(ui.hbox([info, pb, b]))
+		grid.add_child(_upgrade_card(u, remote, cw))
+
+func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
+	var lvl := int(g.S.upgrades[u.key])
+	var mx := int(u.max)
+	var cost: int = g.price(u.base, u.grow, lvl)
+	var maxed := lvl >= mx
+	var um: Dictionary = g.upgrade_mats(lvl)
+	var ptxt: String = g.fmt(cost) + " CR" + ("" if um.is_empty() else " + " + g.db.mats_text(um))
+	var col: Color = ui.C_GOOD if maxed else (ui.C_ACC if lvl > 0 else ui.C_CYAN)
+	var card := PanelContainer.new()
+	card.custom_minimum_size.x = w
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.05, 0.08, 0.85)
+	sb.border_color = Color(col.r, col.g, col.b, 0.5)
+	sb.set_border_width_all(1)
+	sb.border_width_left = 3
+	sb.set_content_margin_all(8)
+	card.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	card.add_child(h)
+	var tile := PanelContainer.new()
+	var ts := StyleBoxFlat.new()
+	ts.bg_color = Color(col.r, col.g, col.b, 0.16)
+	ts.border_color = Color(col.r, col.g, col.b, 0.6)
+	ts.set_border_width_all(1)
+	tile.add_theme_stylebox_override("panel", ts)
+	tile.custom_minimum_size = Vector2(48, 48)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var ic := Style.icon_rect(str(UP_ICONS.get(str(u.key), "module")), 3, col.lightened(0.2))
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.add_child(ic)
+	h.add_child(tile)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var nm: Label = ui.lbl(str(u.name), 8, Color.WHITE)
+	nm.add_theme_font_override("font", ui.ui_bold)
+	var lv: Label = ui.lbl("MAX" if maxed else "Lv %d / %d" % [lvl, mx], 8, col)
+	lv.add_theme_font_override("font", ui.ui_caps)
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	v.add_child(ui.hbox([nm, lv]))
+	v.add_child(LevelPips.new(lvl, mx, col))
+	v.add_child(ui.wrap_lbl(str(u.desc), 8, ui.C_DIM, w - 90.0))
+	if not maxed:
+		var nx: Label = ui.lbl(("Next level: " if remote else "") + ptxt + (" at the Outfitter" if remote else ""), 8, ui.C_GOLD)
+		if not remote:
+			var b := ui.btn("Buy  " + ptxt, func(): g.buy_upgrade(u.key), not g.industry.can_pay(cost, um), g.industry.missing_text(cost, um), 8)
+			v.add_child(b)
+		else:
+			v.add_child(nx)
+	return card
+
+## Segmented level bar: one pip per level, lit up to the current one.
+class LevelPips extends Control:
+	var lvl := 0
+	var mx := 1
+	var col := Color.WHITE
+	func _init(l: int, m: int, c: Color):
+		lvl = l
+		mx = maxi(1, m)
+		col = c
+		custom_minimum_size = Vector2(0, 7)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw():
+		var gap := 2.0
+		var w := (size.x - gap * (mx - 1)) / mx
+		for i in range(mx):
+			draw_rect(Rect2(Vector2(i * (w + gap), 0), Vector2(w, size.y)), col if i < lvl else Color(1, 1, 1, 0.1))
 
 # ---------------------------------------------------------- shipyard tab
 
