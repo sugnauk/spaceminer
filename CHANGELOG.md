@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.162.0 (2026-12-21)
+
+- New: SET COURSE on any taken job (Contracts app, the N key or the pilot console) flies you there leg by leg: jumps and gates, lightspeed to the right planet, then autopilot to the marker. Thrust to take the stick; N resumes.
+- The HUD shows the course and its next leg, and the Contracts app lists the legs before you go.
+- Mission boards no longer post work in systems you have no known route to.
+- Expansion jobs no longer point at a station that isn't there, and home deliveries point at your own base.
+
 ## v0.161.0 (2026-12-21)
 
 - Every kind of on-foot job site now has its own look and lighting: deserted stations are cold and nearly dark with failing lamps and starlight through the breaches, corporate facilities are clean and bright, bunkers are olive and harsh with red alarm lights, outposts are floodlit.
