@@ -108,8 +108,8 @@ static func fx(fac: String) -> Dictionary:
 ##   dress    extra set dressing: "banners" (clan war banners on the atrium)
 ##   closed   shops shuttered here (never the contract hub, security or yard)
 const STATIONS := {
-	"concord": {"name": "Aurelian Concord", "kit": "white", "bg": "#d8dcdc", "amb": "#bdc2c7", "lamp": "#e6f7ff", "lamp_k": 0.35,
-		"pool": "#00000000", "hall": "#d8e4f0", "grain": 0.03, "sun": 0.95,
+	"concord": {"name": "Aurelian Concord", "kit": "white", "bg": "#1c1712", "amb": "#7a6a58", "lamp": "#ffd6a0", "lamp_k": 0.6,
+		"pool": "#ffc8803a", "hall": "#d8c8ae", "grain": 0.06, "sun": 0.68,
 		"floors": ["CONCOURSE", "PROMENADE", "OUTFITTERS", "SHIPWORKS"], "sub": "Aurelian Concord showroom · all vendors",
 		"crowd": {"guard": 0.2, "crew": 0.08, "helmet": 0.04, "bot": 0.16, "size": 1.0},
 		"decor": {"plant": "vx_decor_bonsai", "planter": "vx_int_planter_big"}, "dress": "", "closed": []},
@@ -139,8 +139,8 @@ const STATIONS := {
 		"floors": ["CONCOURSE", "FOOD COURT", "OUTFITTERS", "SHIPWORKS"], "sub": "Syndicate port · no questions asked",
 		"crowd": {"guard": 0.04, "crew": 0.2, "helmet": 0.3, "bot": 0.05, "size": 0.8},
 		"decor": {"plant": "vx_int_clut_canisters", "planter": "vx_int_clut_crates"}, "dress": "", "closed": ["decor", "paint"]},
-	"none": {"name": "Uncharted", "kit": "", "bg": "#03050a", "amb": "#38424f", "lamp": "#a8ccff", "lamp_k": 0.8,
-		"pool": "#6aa0ff2e", "hall": "#5f6a74", "grain": 0.14, "sun": 0.7,
+	"none": {"name": "Uncharted", "kit": "", "bg": "#050403", "amb": "#4a4038", "lamp": "#ffc890", "lamp_k": 0.85,
+		"pool": "#ffa8583a", "hall": "#6a645c", "grain": 0.14, "sun": 0.7,
 		"floors": ["DOCK RING", "GALLEY", "STORES", "WORKSHOP"], "sub": "Frontier station · few vendors, long nights",
 		"crowd": {"guard": 0.02, "crew": 0.45, "helmet": 0.5, "bot": 0.06, "size": 0.4},
 		"decor": {"plant": "vx_int_clut_canisters", "planter": "vx_int_clut_crates", "seat": "vx_decor_stool"}, "dress": "",
