@@ -32,6 +32,8 @@ const Kiosk := preload("res://src/ui/kiosk.gd")
 const Weather := preload("res://src/planets/weather.gd")
 const Rover := preload("res://src/planets/rover.gd")
 const WEATHER_SHADER := preload("res://shaders/weather.gdshader")
+const PadFly := preload("res://src/planets/pad_fly.gd")
+var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
 var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
@@ -197,7 +199,41 @@ func setup(game, o := {}):
 	calm = "--surface-calm" in args
 	cam = player.p
 	started = true
+	# v0.181 down through the clouds: fly the final approach onto your pad here
+	var ld = g.get("landing")
+	if ld != null and bool(ld.get("fly_in")):
+		ld.fly_in = false
+		if ship_len > 0.0:
+			start_pad_fly("in")
 	_process(0.0)
+
+## The flown final approach ("in") or lift-off ("out") over this site.
+func start_pad_fly(how: String):
+	if pfly != null or ship_len <= 0.0:
+		return
+	pfly = PadFly.new()
+	hud.add_child(pfly)
+	pfly.setup(self, how)
+
+## Landed: you're at the ramp. Lifted off: the ascent's climb takes over.
+func pad_fly_done():
+	if pfly == null:
+		return
+	if pfly.mode == "in":
+		pfly.queue_free()
+		pfly = null
+		g.audio.play("tick", Vector2.ZERO)
+		return
+	var ld = g.get("landing")
+	if ld != null and ld.has_method("take_off"):
+		ld.take_off(true)
+
+## Lift-off is flown here unless reduced motion (Settings), tests, or your
+## ship isn't on a pad in this district.
+func can_pad_fly() -> bool:
+	if g.smoke or ship_len <= 0.0 or g.get("landing") == null:
+		return false
+	return not (g.get("settings") != null and bool(g.settings.get("motion", false)))
 
 ## v0.94 the spaceport's traffic: every pad but yours sees ships land, sit
 ## a while and lift off again; fuel trucks and cargo crawlers run the
@@ -914,13 +950,15 @@ func _process(dt: float):
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
-	if not dead and not leaving and not busy and modal == null:
+	if pfly != null:
+		pfly.step(dt)             # aboard and flying in or out: the site holds still
+	if pfly == null and not dead and not leaving and not busy and modal == null:
 		if driving():
 			rover.drive(dt)
 		else:
 			step_player(dt)
 	for e in enemies:
-		if not e.dead and not calm:
+		if not e.dead and not calm and pfly == null:
 			step_enemy(e, dt)
 	step_allies(dt)
 	step_bullets(dt)
@@ -946,8 +984,10 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
+	if pfly != null:
+		focus = pfly.focus()
 	cam = cam.lerp(focus, minf(1.0, dt * 6.0)) if dt > 0.0 else focus
-	world.scale = Vector2(zoom, zoom * sy)
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0)
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -1469,7 +1509,9 @@ func leave():
 		g.ground.complete(note)
 	leaving = true
 	var ld = g.get("landing")
-	if ld != null and ld.has_method("take_off"):
+	if can_pad_fly() and ld.landed():
+		start_pad_fly("out")      # v0.181 lift off from the real pad, then the climb
+	elif ld != null and ld.has_method("take_off"):
 		ld.take_off()
 	elif g.get("scenes") != null:
 		g.scenes.exit({"exit_label": "LIFT OFF", "exit_sub": str(site.name)})
@@ -1536,7 +1578,9 @@ func draw_room(v):
 			v.add_light(d.p, ground_lift(d.p) + 40.0, 90.0, Color(0.7, 0.85, 1.0), 0.5)
 	# your ship on its pad, gear down
 	var c0: Vector2 = ship_pad.c
-	if visible_at(c0, ship_len):
+	if pfly != null:
+		pfly.draw_ship(v)
+	elif visible_at(c0, ship_len):
 		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
 		v.put(ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
@@ -1564,7 +1608,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			Gait.crew(v, a.p, float(a.face), Color(0, 0, 0.45 if a.down else 0.0, 1), ground_lift(a.p), a.p.y + 0.1, float(a.walk), bool(a.get("moving", false)) and not a.down)
-	if not dead and not driving():
+	if not dead and not driving() and pfly == null:
 		var pose := player_pose()
 		var lift := ground_lift(player.p) + player_bob(pose)
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
@@ -1611,7 +1655,9 @@ func draw_shade():
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)
-	if visible_at(ship_pad.c, ship_len):
+	if pfly != null:
+		pfly.draw_shadow()
+	elif visible_at(ship_pad.c, ship_len):
 		_shadow(ship_pad.c, ship_len * 0.42, 0.9)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 20.0):
@@ -1724,6 +1770,8 @@ func feed_suit():
 	if near is Dictionary and near.has("at"):
 		var np: Vector2 = near.at
 		at = world.position + (np - Vector2(0, 30.0 + ground_lift(np) * vox.view_tan)) * world.scale
+	if pfly != null:
+		prompt = ""               # aboard, flying
 	suit.set_prompt(prompt, at)
 
 ## v0.48: shop names over a capital city's counters, so you can find your

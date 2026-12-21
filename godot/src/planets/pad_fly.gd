@@ -1,0 +1,329 @@
+extends Control
+## Flown final approach and lift-off on a planet (v0.181), in the surface
+## scene itself (surface.gd): the same terrain, pads, buildings, lights and
+## 65-degree camera you walk around in, so the place you land is the place
+## you step out into. Replaces the descent scene's drawn stand-in site.
+##
+## Landing (mode "in"): after the descent's cloud break (descent.gd) the
+## surface opens with your hull high over the site. The tower's pad call;
+## you come down to a hover and steer over your pad with WASD (E toggles the
+## auto-land; leave the stick long enough and the tower lands you); over the
+## pad, it settles onto its gear with a dust puff, and you are at the ramp.
+## Lift-off (mode "out"): from the ramp, the gear comes up, the hull rises
+## off the pad and climbs away north into the sky; then the ascent's climb
+## through the clouds (landing.take_off(), descent.gd "climb").
+## Reduced motion (Settings) and tests skip both.
+
+const Style := preload("res://src/ui/ui_style.gd")
+const HudKit := preload("res://src/ui/hud_kit.gd")
+const Refit := preload("res://src/core/refit.gd")
+
+const START_Z := 420.0          # wu above the ground where the approach starts
+const HOVER_Z := 46.0           # the hull holds this high until it is over its pad
+const DROP := 150.0             # wu/s coming down from START_Z
+const STEER := 80.0             # wu/s across the ground at full stick
+const SETTLE_T := 1.4
+const WIDE := 0.5               # the camera pulls back this far while you fly
+const RISE_T := 1.4
+const CLIMB_T := 2.0
+const NOSE := -PI * 0.5         # parked nose north, as on the pad
+
+var room                        # surface.gd
+var g
+var mode := "in"
+var stage := ""
+var st_t := 0.0
+var clock := 0.0
+var done := false
+var freeze := false
+
+var c := Vector2.ZERO           # your pad
+var gz := 0.0                   # the pad's ground height
+var p := Vector2.ZERO
+var z := 0.0                    # height above the pad
+var yaw := NOSE
+var v := Vector2.ZERO
+var pad_r := 10.0
+var auto := false
+var idle_t := 0.0
+var steer_used := false
+var dust := 0.0
+var comms
+var say_t := 0.0
+var rng := RandomNumberGenerator.new()
+
+func setup(r, how: String):
+	room = r
+	g = r.g
+	mode = how
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c = r.ship_pad.c
+	gz = r.ground_lift(c)
+	pad_r = maxf(8.0, r.ship_len * 0.12)
+	rng.seed = int(r.site.get("seed", 7)) + (3 if how == "in" else 5)
+	if g != null and g.get("ui") != null:
+		comms = HudKit.Card.new(g.ui, "report", 340.0)
+		comms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		comms.visible = false
+		if g.ui.get("theme_res") != null:
+			comms.theme = g.ui.theme_res
+		add_child(comms)
+	if mode == "in":
+		_start("approach")
+	else:
+		_start("rise")
+	step(0.0)
+
+func _start(s: String):
+	stage = s
+	st_t = 0.0
+	match s:
+		"approach":
+			p = c + Vector2(rng.randf_range(-1.0, 1.0) * 5.0 * room.T, rng.randf_range(1.0, 3.0) * room.T)
+			z = START_Z
+			yaw = NOSE + rng.randf_range(-0.5, 0.5)
+			_play("launch", -6.0)
+			_tower_call()
+		"settle":
+			dust = 1.0
+			_play("tick")
+		"rise":
+			p = c
+			z = 3.0
+			yaw = NOSE
+			_play("launch")
+			_say(_tower() + " TOWER" if _tower() != "" else "NO TOWER", "Clear to lift. Safe flight." if _tower() != "" else "Engines up. Safe flight.", 4.0)
+			dust = 1.0
+		"climb":
+			pass
+
+func _tower() -> String:
+	var kind := str(room.site.get("kind", ""))
+	if kind in ["lz", "outpost", "city"]:
+		return str(room.site.get("name", "Tower")).split(" ")[0].to_upper()
+	return ""
+
+func _tower_call():
+	var call := str(g.db.hull(int(g.S.hull_id)).name)
+	var n := int(room.ship_pad.get("n", 1))
+	if _tower() != "":
+		_say(_tower() + " TOWER", "%s, %s Tower: pad %d, clear to land. Steer over the pad and set her down." % [call, _tower().capitalize(), n], 6.0)
+	else:
+		_say("NO TOWER", "No tower here. Set down on the marked ground.", 5.0)
+
+func _play(snd: String, db := 0.0):
+	if g != null and g.get("audio") != null:
+		g.audio.play(snd, Vector2.ZERO, db)
+
+func _say(cap: String, text: String, t: float):
+	if comms == null:
+		return
+	comms.set_text(cap, "", text)
+	comms.visible = true
+	say_t = t
+
+func over_pad() -> bool:
+	return p.distance_to(c) <= pad_r and absf(angle_difference(yaw, NOSE)) < 0.05
+
+## The surface camera's zoom while flying: pulled back wide, easing in to
+## the on-foot view as you set down (and out again as you lift).
+func zoom_k() -> float:
+	match stage:
+		"settle":
+			return lerpf(WIDE, 1.0, smoothstep(0.0, SETTLE_T, st_t))
+		"rise":
+			return lerpf(1.0, WIDE, smoothstep(0.0, RISE_T, st_t))
+	return WIDE
+
+## Where the camera looks: the ship, and the pad while it comes in.
+func focus() -> Vector2:
+	var vt: float = room.vox.view_tan
+	var q := p - Vector2(0, (gz + z) * vt)
+	if stage == "climb":
+		return (c - Vector2(0, gz * vt)).lerp(q, 0.35)
+	return q.lerp(c - Vector2(0, gz * vt), 0.45)
+
+func step(dt: float):
+	clock += dt
+	if freeze:
+		dt = 0.0
+	st_t += dt
+	size = get_viewport_rect().size
+	if say_t > 0.0:
+		say_t -= dt
+		if say_t <= 0.0 and comms != null:
+			comms.visible = false
+	dust = maxf(0.0, dust - dt * 1.2)
+	match stage:
+		"approach": _step_approach(dt)
+		"settle": _step_settle(dt)
+		"rise": _step_rise(dt)
+		"climb": _step_climb(dt)
+	if comms != null and comms.visible and g.get("ui") != null:
+		var s: float = g.ui.ui_scale
+		comms.scale = Vector2.ONE * s
+		comms.reset_size()
+		comms.position = Vector2(size.x - (340.0 + 22.0) * s, round(162.0 * s))
+	queue_redraw()
+
+func _step_approach(dt: float):
+	var dir: Vector2 = g.controls.move_vector() if g.get("controls") != null else Vector2.ZERO
+	var to := c - p
+	var want := Vector2.ZERO
+	if dir.length() > 0.1:
+		auto = false
+		idle_t = 0.0
+		steer_used = true
+		want = dir.limit_length(1.0) * STEER
+	elif auto:
+		want = (to * 1.8).limit_length(STEER)
+	else:
+		idle_t += dt
+		if idle_t > 6.0 and z <= HOVER_Z + 1.0 and not over_pad():
+			auto = true
+			_say(_tower() + " TOWER" if _tower() != "" else "AUTOPILOT", "Auto-land engaged.", 3.5)
+	var k := minf(1.0, dt * (2.2 if (dir.length() > 0.1 or auto) else 0.9))
+	v = v.lerp(want, k)
+	p += v * dt
+	yaw = move_toward(yaw, NOSE, dt * 0.5)
+	var over := over_pad()
+	if z > HOVER_Z:
+		z = maxf(HOVER_Z, z - DROP * dt * clampf((z - HOVER_Z) / 120.0 + 0.25, 0.25, 1.0))
+	elif over:
+		z = move_toward(z, 3.0, dt * 30.0)
+	else:
+		z = move_toward(z, HOVER_Z, dt * 30.0)
+	if z < HOVER_Z * 0.7:
+		dust = maxf(dust, 0.5)
+	if over and z <= 3.01:
+		_start("settle")
+
+func _step_settle(dt: float):
+	p = p.lerp(c, minf(1.0, dt * 4.0))
+	yaw = NOSE
+	z = 3.0
+	v = Vector2.ZERO
+	if st_t >= SETTLE_T and not done:
+		done = true
+		room.pad_fly_done()
+
+func _step_rise(dt: float):
+	z = lerpf(3.0, HOVER_Z * 1.4, smoothstep(0.0, RISE_T, st_t))
+	if st_t >= RISE_T:
+		_start("climb")
+
+func _step_climb(dt: float):
+	var k := clampf(st_t / CLIMB_T, 0.0, 1.0)
+	v.y = lerpf(0.0, -420.0, k * k)
+	p += v * dt
+	z += dt * lerpf(60.0, 520.0, k)
+	if st_t >= CLIMB_T and not done:
+		done = true
+		room.pad_fly_done()
+
+# ---------------------------------------------------------------- draw
+
+## The hull in the surface's voxel layer, with its engine glow on the ground.
+func draw_ship(vx):
+	var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else Color(0, 0, 0, 1)
+	var run := stage in ["approach", "rise", "climb"]
+	vx.put(room.ship_model, p, yaw, room.ship_k, vx.engines(paint, vx.ENGINES_RUN if run else vx.ENGINES_IDLE), gz + z, p.y + room.ship_len * 0.45)
+	var a := clampf(1.0 - z / 260.0, 0.15, 1.0)
+	vx.add_light(p, gz + 6.0, room.ship_len * 0.9, Color(1.0, 0.6, 0.3), 1.2 * a)
+	vx.add_light(c, gz + 6.0, pad_r * 3.0, Color(0.35, 1.0, 0.6) if stage == "approach" else Color(1.0, 0.8, 0.5), 0.6)
+
+## The hull's shadow on the ground, shrinking and fading with height.
+func draw_shadow():
+	var k := clampf(1.0 - z / 500.0, 0.0, 1.0)
+	if k > 0.0:
+		room._shadow(p, room.ship_len * 0.42 * lerpf(0.6, 1.0, k), 0.9 * k)
+
+func _font() -> Font:
+	return g.ui.ui_bold if g != null and g.get("ui") != null and g.ui.get("ui_bold") != null else ThemeDB.fallback_font
+
+func _txt(at: Vector2, s: String, n: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0):
+	draw_string(_font(), at, s, align, w, g.ui.fs(n), col)
+
+func _cross_at(q: Vector2, col: Color, m: float, w: float):
+	draw_line(q - Vector2(m, 0), q - Vector2(m * 0.35, 0), col, w)
+	draw_line(q + Vector2(m, 0), q + Vector2(m * 0.35, 0), col, w)
+	draw_line(q - Vector2(0, m), q - Vector2(0, m * 0.35), col, w)
+	draw_line(q + Vector2(0, m), q + Vector2(0, m * 0.35), col, w)
+
+func _scr(q: Vector2, h: float) -> Vector2:
+	return room.world.position + (q - Vector2(0, h * room.vox.view_tan)) * room.world.scale
+
+func _draw():
+	if g == null or g.get("ui") == null:
+		return
+	var vs := size
+	var s: float = g.ui.ui_scale
+	if dust > 0.0:
+		var dc: Vector2 = _scr(p, gz)
+		var r: float = room.ship_len * (0.8 + (1.0 - dust) * 0.8) * room.world.scale.x
+		draw_circle(dc, r, Color(room.look.get("haze", Color(0.7, 0.65, 0.55)), 0.18 * dust))
+	if stage == "climb":
+		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.92, 0.95, 1.0, clampf((st_t - CLIMB_T + 0.7) / 0.7, 0.0, 1.0)))
+	var title := "FINAL APPROACH" if mode == "in" else "LIFT-OFF"
+	if stage == "settle":
+		title = "TOUCHDOWN"
+	var w := 300.0 * s
+	var r := Rect2(Vector2(vs.x - 22.0 * s - w, 64.0 * s), Vector2(w, 86.0 * s))
+	var ok := over_pad()
+	var mc: Color = Style.GOOD if ok else Style.GOLD
+	if mode == "out":
+		mc = Style.NEON
+	HudKit.neon_box(mc, true, 0.72).draw(get_canvas_item(), r)
+	_txt(r.position + Vector2(12, 22) * s, title, 10, Color.WHITE)
+	if mode == "in":
+		var off := c - p
+		var st := "OVER THE PAD: SETTLING" if ok else "PAD %d  ·  %.0f m  ·  ALT %.0f m" % [int(room.ship_pad.get("n", 1)), off.length() / room.T * 2.0, z / room.T * 2.0]
+		if stage == "settle":
+			st = "GEAR DOWN  ·  ENGINES IDLE"
+		_txt(r.position + Vector2(12, 44) * s, st, 8, mc)
+		if stage == "approach":
+			var mode_txt: String = "AUTO-LAND ENGAGED" if auto else g.controls.prompt("use") + " auto-land  ·  " + g.controls.prompt("move") + " steer"
+			_txt(r.position + Vector2(12, 66) * s, mode_txt, 8, Style.DIM)
+			var pc: Vector2 = _scr(c, gz)
+			draw_arc(pc, pad_r * room.world.scale.x * 1.6, 0.0, TAU, 40, Color(mc, 0.85), 2.0 * s)
+			_cross_at(_scr(p, gz), Color(mc, 0.95), 10.0 * s, 2.0 * s)
+			if not steer_used and not auto and z <= HOVER_Z + 1.0 and (comms == null or not comms.visible):
+				_txt(Vector2(0, vs.y - 150.0 * s), "STEER OVER THE PAD TO SET DOWN  ·  " + g.controls.prompt("move"), 8, Color(Style.CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	else:
+		_txt(r.position + Vector2(12, 44) * s, "ALT %.0f m  ·  CLIMBING" % (z / room.T * 2.0), 8, mc)
+
+func _unhandled_input(event):
+	if g == null or g.get("controls") == null or done or stage != "approach":
+		return
+	if g.controls.hit(event, "use") or g.controls.hit(event, "interact"):
+		auto = not auto
+		idle_t = 0.0
+		_play("tick")
+		get_viewport().set_input_as_handled()
+
+## Dev: jump to a stage at time t (render checks); hold freezes it there.
+func dev_stage(s: String, t := 0.0, hold := false):
+	match s:
+		"approach", "high":
+			_start("approach")
+			z = lerpf(START_Z, HOVER_Z, clampf(t / 3.0, 0.0, 1.0))
+		"hover":
+			_start("approach")
+			z = HOVER_Z
+			p = c + Vector2(1.5, 1.2) * room.T * clampf(1.0 - t / 3.0, 0.0, 1.0)
+			yaw = NOSE
+		"settle":
+			_start("settle")
+		"rise":
+			_start("rise")
+			st_t = t
+			z = lerpf(3.0, HOVER_Z * 1.4, smoothstep(0.0, RISE_T, t))
+		"climb":
+			_start("climb")
+			z = HOVER_Z * 1.4 + t * 200.0
+			p = c + Vector2(0, -t * 180.0)
+	freeze = hold
+	if comms != null:
+		comms.visible = s in ["approach", "high", "rise"]
+	step(0.0)

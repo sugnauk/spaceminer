@@ -1741,73 +1741,80 @@ func test_exchange():
 	ok(g.visible and not g.paused, "space play resumes after undocking")
 	test_bay_exit(ex)
 
-## The flown launch (bay_exit.gd): the hangar hands over to a chase camera
-## run out through the door; you hold short of the door until you are lined
-## up, auto-align lines you up, the shield is crossed, and you are back in
-## space with the hangar gone.
+## The flown launch (bay_fly.gd), in the hangar itself: once the door is
+## open you fly out through it; you hold short of the door until you are
+## lined up, auto-align lines you up, the shield is crossed, and you are back
+## in space with the hangar gone.
 func test_bay_exit(ex):
 	ok(ex.dock() and ex.in_hangar(), "docked again for the flown launch")
 	var hg = ex.node
-	ok(not hg.can_exit_run(), "tests (and reduced motion) keep the plain hangar launch")
-	var o: Dictionary = hg.exit_opts()
-	ok(str(o.model).begins_with("vx_ship_") and str(o.cls) in ["S", "M", "L", "XL"], "the run flies your hull at its class")
-	ok(ex.exit_run(o) and ex.node != null and ex.node.has_method("lined"), "the hangar hands over to the run out of the bay")
-	var run = ex.node
-	ok(run.stage == "roll" and run.sp.z < run.HOLD_Z, "the run starts back in the bay")
+	ok(not hg.can_fly(), "tests (and reduced motion) keep the plain hangar launch")
+	hg.start_launch()
+	hg.launch = hg.EXIT_K
+	hg.start_fly("out")
+	var run = hg.fly
+	ok(run != null and run.stage == "lift" and run.p.distance_to(hg.bay_centre(hg.bay)) < 1.0, "the run starts on your own pad, in the hangar")
+	ok(run.door_hw > run.hb, "your hull fits the bay's real door")
 	var held := false
-	var crossed := false
-	for i in range(30 * 20):
-		run._process(1.0 / 30.0)
+	var outside_seen := false
+	for i in range(30 * 25):
+		hg._process(1.0 / 30.0)
 		if run.stage == "line" and i < 30 * 9:
-			run.sp.y = 0.4          # off line: nobody on the stick yet
+			run.p.x = run.c.x + run.tol * 2.0    # off line: nobody on the stick yet
 			held = held or run.holding
 		elif run.stage == "line":
 			run.auto = true         # E: auto-align
-		if run.ripple >= 0.0:
-			crossed = true
+		if run.outside_k() >= 1.0:
+			outside_seen = true
 		if not ex.inside():
 			break
 	ok(held, "off line, the ship holds short of the door")
-	ok(crossed, "lined up, it crosses the atmosphere shield")
+	ok(run.crossed, "lined up, it crosses the atmosphere shield in the door")
+	ok(outside_seen, "and flies on out beyond the door")
 	ok(not ex.inside() and g.visible and not g.paused, "clear of the door, you are back in space")
 	test_bay_dock(ex)
 
-## The flown docking (bay_dock.gd): from out in front of the station you
-## hold short of the door until lined up, cross the shield into the bay, hover
-## until you are over the pad, set down on it, and the hangar takes over.
+## The flown docking (bay_fly.gd): the hangar opens with your hull out in
+## space beyond your bay's door; you hold short of the door until lined up,
+## cross the shield, turn round over the deck, hover until you are over the
+## pad, set down, and the hangar's landing finishes with you at the helm.
 func test_bay_dock(ex):
 	ok(not ex.can_dock_run(ex.port_here()), "tests (and reduced motion) keep the plain docking")
-	ex._mount_dock({"wi": int(g.S.current), "bay": 1, "label": "TEST", "arrive": true})
-	var run = ex.node
-	ok(run != null and run.has_method("over_pad") and ex.inside(), "docking hands over to the flown run in")
-	ok(run.stage == "approach" and run.sp.z > run.DOOR_D, "the run starts out in front of the door")
+	ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 1, "label": "TEST", "arrive": true, "flown": true})
+	var hg = ex.node
+	var run = hg.fly
+	ok(run != null and run.mode == "in" and ex.inside(), "docking opens the hangar with you flying in")
+	ok(run.stage == "approach" and run.outside_k() >= 1.0, "the run starts out beyond the door")
+	ok(hg.doors[hg.bay].open(), "your bay's door stands open")
 	var held := false
-	var crossed := false
 	var hovered := false
+	var turned := false
 	var stepped := 0
-	for i in range(30 * 40):
-		run._process(1.0 / 30.0)
-		if run.stage == "line" and i < 30 * 9:
-			run.sp.y = 0.4          # off line: nobody on the stick yet
+	for i in range(30 * 50):
+		hg._process(1.0 / 30.0)
+		if run.stage == "approach" and i < 30 * 9:
+			run.p.x = run.c.x + run.tol * 2.0    # off line: nobody on the stick yet
 			held = held or run.holding
-		elif run.stage == "line":
+		elif run.stage == "approach":
 			run.auto = true         # E: auto-align
-		if run.ripple >= 0.0:
-			crossed = true
 		if run.stage == "pad":
 			stepped += 1
 			if stepped < 60:
-				run.sp.x = 0.9      # off the pad: the ship holds its hover
-				hovered = hovered or (run.holding and run.sp.y > run.floor_y() + 0.05)
+				run.p.x = run.c.x + run.pad_r * 3.0     # off the pad: the ship holds its hover
+				hovered = hovered or (run.holding and run.z > run.PARK_Z * run.cs + 1.0)
 			else:
 				run.auto = true     # E: auto-land
-		if ex.node != run:
+			turned = turned or absf(angle_difference(run.yaw, run.NOSE_OUT)) < 0.01
+		if hg.fly == null:
 			break
 	ok(held, "off line, the ship holds short of the door")
-	ok(crossed, "lined up, it crosses the atmosphere shield into the bay")
+	ok(run.crossed, "lined up, it crosses the atmosphere shield into the bay")
 	ok(hovered, "off the pad, the ship holds a hover")
-	ok(run.stage == "out" and ex.node != run, "over the pad, it sets down and the hangar takes over")
-	ok(ex.in_hangar() and float(ex.node.opts.get("arrive_k", 0.0)) > 0.8, "you are in the hangar, the landing picking up at the end")
+	ok(turned, "over the deck it turns round to park nose out")
+	ok(hg.fly == null and hg.arrive >= 0.85 or hg.arrive < 0.0, "over the pad, it sets down and the hangar's landing finishes")
+	for i in range(30 * 2):
+		hg._process(1.0 / 30.0)
+	ok(hg.arrive < 0.0 and hg.player.seated, "you are at the helm on your pad")
 	ok(ex.launch_done() and not ex.inside() and g.visible and not g.paused, "and can leave again")
 
 ## The station (v0.25): floors joined by lifts. On every floor each shop's

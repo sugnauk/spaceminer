@@ -135,6 +135,8 @@ var free_later := true          # scenes.gd: we may leave from inside our own ca
 const Flagship := preload("res://src/careers/flagship.gd")
 const FlightDeck := preload("res://src/stations/flight_deck.gd")
 const BayDoor := preload("res://src/stations/bay_door.gd")
+const BayFly := preload("res://src/stations/bay_fly.gd")
+var fly = null                  # v0.181 the flown docking or launch in this hangar (bay_fly.gd)
 var doors: Array = []           # v0.62: one BayDoor per bay (the space doors)
 var home := false               # v0.62: your own hangar at your base (opts.home)
 var ops                         # v0.158: bay services terminal, ground crew, traffic pilots, deck PA (hangar_ops.gd)
@@ -157,9 +159,9 @@ func setup(game, o := {}):
 	bg.color = Color("#05070a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	if external or aboard:
-		stars = Stars.new(self)
-		add_child(stars)
+	stars = Stars.new(self)
+	stars.visible = external or aboard
+	add_child(stars)
 	world = Node2D.new()
 	add_child(world)
 	vox = Voxel.new(null)
@@ -213,8 +215,14 @@ func setup(game, o := {}):
 		player.seated = true
 	else:
 		player.p = board_p() + Vector2(0, 10)
-	if bool(o.get("arrive", false)) and not g.smoke:
-		arrive = float(o.get("arrive_k", 0.3))   # a flown docking (bay_dock.gd) hands over near the end
+	if bool(o.get("flown", false)) and not external and not aboard:
+		# v0.181 the flown docking: you bring her in through the door yourself (bay_fly.gd)
+		arrive = 0.0
+		if bay < doors.size():
+			doors[bay].set_open(true)
+		start_fly("in")
+	elif bool(o.get("arrive", false)) and not g.smoke:
+		arrive = float(o.get("arrive_k", 0.3))
 		if bay < doors.size():
 			doors[bay].set_open(true)      # flown in through the open door
 	var args := OS.get_cmdline_user_args()
@@ -785,7 +793,9 @@ func _process(dt: float):
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
 			pod_flash = null
-	if arrive >= 0.0:
+	if fly != null:
+		fly.step(dt)
+	if arrive >= 0.0 and fly == null:
 		var was_a := arrive
 		arrive = arrive_hold if arrive_hold >= 0.0 else arrive + dt / arrive_t
 		if was_a < 0.4 and arrive >= 0.4 and bay < doors.size():
@@ -797,16 +807,16 @@ func _process(dt: float):
 			if ops != null:
 				ops.arrived()               # the fuel cart and a hand come out
 	step_doors(dt)
-	if launch >= 0.0:
+	if launch >= 0.0 and fly == null:
 		var was := launch
 		launch += dt / launch_t
 		if not external and bay < doors.size() and not doors[bay].open() and not g.smoke:
 			launch = minf(launch, 0.3)      # lifted off, engines up, waiting on the door
 		if was < 0.62 and launch >= 0.62 and bay < doors.size():
 			doors[bay].pulse()              # through the atmosphere shield
-		if was < EXIT_K and launch >= EXIT_K and can_exit_run():
-			g.exchange.exit_run(exit_opts())   # the flown run out through the door (bay_exit.gd)
-			return
+		if was < EXIT_K and launch >= EXIT_K and can_fly():
+			launch = EXIT_K
+			start_fly("out")                # you fly her out through the door (bay_fly.gd)
 		if launch_hold >= 0.0:
 			launch = launch_hold
 		if launch >= 1.0 and not g.smoke:
@@ -848,6 +858,8 @@ func _process(dt: float):
 	var wide := arrive >= 0.0 or launch >= 0.0
 	if wide:
 		focus = bay_centre(bay) - Vector2(0, 2.0 * T)
+		if fly != null:
+			focus = fly.focus()
 		if external:
 			focus = Vector2(W * 0.5 * T, (lobby_y - 18.0) * T)
 	var zt := minf(zoom, float(spec.wide)) if wide else zoom
@@ -867,11 +879,13 @@ func _process(dt: float):
 	var hh := vs.y * 0.5 / (zoom_now * sy)
 	cam.x = clampf(cam.x, minf(hw - 30.0, W * T * 0.5), maxf(W * T - hw + 30.0, W * T * 0.5))
 	var top := hh - 200.0 - (0.0 if external else 90.0 * V * vt * 0.35 * (max_door() - 1.0))
-	if external and wide:
+	if (external and wide) or fly != null:
 		top = -INF
 	cam.y = clampf(cam.y, top, maxf(H * T - hh + 40.0, top))
 	world.scale = Vector2(zoom_now, zoom_now * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
+	if fly != null and fly.shake > 0.0:
+		world.position += Vector2(sin(t * 53.0), cos(t * 47.0)) * 4.0 * fly.shake
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
@@ -1139,25 +1153,43 @@ func relight():
 	lmap = lm
 	lm.apply(vox.material)
 
-## The flown launch (bay_exit.gd): once the hull starts to slide toward the
-## open door, the chase camera takes over and you fly it out through the
-## shield. Not moored outside, not aboard a capital, not with reduced motion
-## (Settings), not in tests or a frozen dev launch.
+## The flown launch (bay_fly.gd): once the door is open and the hull is
+## up off the deck, you take the stick and fly it out through the door and
+## the shield, in this hangar, seen from its own camera. Not moored outside,
+## not aboard a capital, not with reduced motion (Settings), not in tests or
+## a frozen dev launch.
 const EXIT_K := 0.34
 
-func can_exit_run() -> bool:
+func can_fly() -> bool:
 	if g == null or g.smoke or external or aboard or launch_hold >= 0.0:
 		return false
 	if g.get("settings") != null and bool(g.settings.get("motion", false)):
 		return false
-	return g.get("exchange") != null and g.exchange.has_method("exit_run")
+	return g.get("exchange") != null and g.exchange.has_method("launch_done")
 
-func exit_opts() -> Dictionary:
-	var where := "Your base" if home else ""
-	if where == "" and g.get("exchange") != null and g.get("S") != null and not g.S.is_empty():
-		where = str(g.exchange.label(int(g.S.current)))
-	return {"model": "vx_ship_" + hull_key, "cls": hull_cls if hull_cls in ["S", "M", "L", "XL"] else "M",
-		"bay": bay, "where": where, "seed": int(t * 100.0) + bay}
+## Hand the hull to the flown docking ("in") or launch ("out").
+func start_fly(how: String):
+	if fly != null or external or aboard:
+		return
+	fly = BayFly.new()
+	add_child(fly)
+	fly.setup(self, "vx_ship_" + hull_key, how)
+	stars.visible = true
+
+## The flown run is over: docked, the hangar's landing finishes (the door
+## closes behind you); launched, back out to space.
+func fly_done():
+	if fly == null:
+		return
+	if fly.mode == "in":
+		fly.queue_free()
+		fly = null
+		stars.visible = external or aboard
+		arrive = 0.9
+		return
+	var host = g.get("exchange") if g != null else null
+	if host != null and host.has_method("launch_done"):
+		host.launch_done()
 
 ## Request launch: the bay door opens, the hull lifts and leaves through it.
 func start_launch():
@@ -1466,7 +1498,8 @@ func draw_room(v):
 	if not external and not aboard:
 		for b in range(BAYS):
 			var c := bay_centre(b)
-			doors[b].draw(v, c.x, DOOR_Y, door_scale(b), tint(SLOT))
+			# flying through it, your door shows real space (and your hull) beyond
+			doors[b].draw(v, c.x, DOOR_Y, door_scale(b), tint(SLOT), fly != null and b == bay)
 			if b == bay or visible_at(Vector2(c.x, DOOR_Y), 200.0, 60.0):
 				doors[b].lights(v, c.x, DOOR_Y, door_scale(b))
 	for pr in props:
@@ -1485,7 +1518,9 @@ func draw_room(v):
 	# your ship: landing and launching as a whole hull, the cutaway between
 	# (moored outside, the whole hull too while you're in the lobby)
 	var mine := "vx_ship_" + hull_key
-	if arrive >= 0.0:
+	if fly != null:
+		fly.draw_front(v)
+	elif arrive >= 0.0:
 		draw_hull(v, mine, bay, 1.0 - smoothstep(0.0, 0.9, arrive), 1.05, paint_tint(), -1.0)
 		v.add_light(bay_centre(bay), 4.0, 160.0, Color(1.0, 0.75, 0.3), 0.6 + 0.4 * sin(t * 6.0))
 	elif launch >= 0.0:
@@ -1564,6 +1599,8 @@ class OutsideMask extends Node2D:
 		for b in range(room.BAYS):
 			var c: Vector2 = room.bay_centre(b)
 			room.doors[b].draw_fx(self, c.x, room.DOOR_Y, room.door_scale(b), vt)
+		if room.fly != null:
+			return              # flying through the door: open space out there, stars and your hull
 		var h: float = 90.0 * room.V * vt
 		var top: float = room.DOOR_Y - h * room.max_door() - 2.0
 		var col: Color = room.bg.color
