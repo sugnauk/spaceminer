@@ -19,6 +19,7 @@ const CodexWin = preload("res://src/ui/win_codex.gd")
 const InventoryWin = preload("res://src/ui/win_inventory.gd")
 const Routes = preload("res://src/ui/routes.gd")
 const Kit = preload("res://src/ui/ui_kit.gd")
+const HudKit := preload("res://src/ui/hud_kit.gd")
 const HubWin = preload("res://src/ui/win_hub.gd")
 const HubApps = preload("res://src/ui/hub_apps.gd")
 
@@ -554,7 +555,13 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 	card.size_flags_horizontal = Control.SIZE_SHRINK_END if not g.touch else Control.SIZE_SHRINK_BEGIN
 	var l := lbl(text, 8, col if col != C_TEXT else C_TEXT)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	card.add_child(l)
+	# v0.202: a coloured mark leads each toast (the colour is its kind)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 7)
+	row.add_child(HudKit.Icon.new("", tint, 9.0))
+	row.add_child(l)
+	card.add_child(row)
 	card.set_meta("text", text)
 	card.set_meta("label", l)
 	notes.add_child(card)
@@ -566,6 +573,30 @@ func notify(text: String, col := C_TEXT, secs := 6.0):
 	while note_items.size() > (4 if g.touch else 6):
 		var o: Array = note_items.pop_front()
 		o[0].queue_free()
+
+## v0.202 (UI overhaul stage 4): only the newest NOTE_SHOW toasts show;
+## the rest wait behind a "+N more" chip (the Wristlink log keeps them all).
+const NOTE_SHOW := 3
+var notes_more: Label
+
+func _stack_notes():
+	var n := note_items.size()
+	var hidden := 0
+	for i in range(n):
+		var c: Control = note_items[i][0]
+		var on := i >= n - NOTE_SHOW
+		if is_instance_valid(c) and c.visible != on:
+			c.visible = on
+		if not on:
+			hidden += 1
+	if notes_more != null:
+		notes_more.visible = hidden > 0
+		if hidden > 0:
+			var t := "+%d more" % hidden
+			if notes_more.text != t:
+				notes_more.text = t
+			if notes_more.get_index() != notes.get_child_count() - 1:
+				notes.move_child(notes_more, -1)
 
 func _toast_box(tint: Color) -> StyleBoxFlat:
 	return Kit.notice_box(tint)
@@ -590,6 +621,7 @@ func tick(dt: float):
 		if float(n[1]) <= 0:
 			note_items.erase(n)
 			l.queue_free()
+	_stack_notes()
 	live_t += dt
 	if live_t > 0.25 and win.visible:
 		live_t = 0.0

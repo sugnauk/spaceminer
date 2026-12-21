@@ -50,6 +50,10 @@ var wpn_head: Label
 var wpn_key: Label
 var wpn_name: Label
 var wpn_ord: Label
+var wpn_rack: HBoxContainer      # v0.202: weapon tiles (Kit.IconTile)
+var wpn_tiles: Array = []
+const RACK_MAX := 7
+var gauge_icons := {}             # v0.202: cargo / fuel / drive icons on the strip
 var prison_seen := false        # the prison card opened itself once this stay
 var comms_open := ""            # "fence" while the black market panel is up
 var style_now := ""
@@ -201,13 +205,16 @@ func _build_objectives():
 		var sub := ui.lbl("", 8, ui.C_DIM)
 		sub.custom_minimum_size.x = 250
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var col := ui.vbox([tl, sub])
-		col.add_theme_constant_override("separation", 0)
+		# v0.202: a slim progress bar under goals that have one
+		var pb: UI.Bar = ui.bar(250, 4, ui.C_CYAN)
+		pb.hide()
+		var col := ui.vbox([tl, sub, pb])
+		col.add_theme_constant_override("separation", 1)
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var row := ui.hbox([dot, col, tr])
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui.tracker_rows.add_child(row)
-		obj_rows.append([row, dot, tl, tr, sub])
+		obj_rows.append([row, dot, tl, tr, sub, pb])
 	obj_btns = HBoxContainer.new()
 	obj_btns.add_theme_constant_override("separation", 8)
 	guided_act = ui.btn("Take contract", func():
@@ -296,6 +303,12 @@ func _build_right():
 	ui.notes.add_theme_constant_override("separation", 3)
 	ui.notes.alignment = BoxContainer.ALIGNMENT_BEGIN
 	right.add_child(ui.notes)
+	ui.notes_more = Kit.caps(ui, "", ui.C_DIM)
+	ui.notes_more.add_theme_stylebox_override("normal", Kit.neon_box(Style.STEEL_LIGHT, true, 0.7, 6.0))
+	ui.notes_more.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ui.notes_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.notes_more.hide()
+	ui.notes.add_child(ui.notes_more)
 	# alerts: hazard-striped cards on the right edge, under the notifications
 	ui.alerts = VBoxContainer.new()
 	ui.alerts.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -343,20 +356,26 @@ func _build_bottom():
 	strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.root.add_child(strip)
 	var sr := HBoxContainer.new()
-	sr.add_theme_constant_override("separation", 22)
+	sr.add_theme_constant_override("separation", 16)
 	sr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.add_child(sr)
-	for k in [["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"]]:
+	# v0.202: each gauge leads with its icon (crate, fuel drop, drive core)
+	for k in [["cargo", "CARGO", "#ffb43c"], ["fuel", "FUEL", "#8fe07a"], ["drive", "JUMP DRIVE", "#9fb8ff"]]:
 		var l := Kit.caps(ui, k[1], ui.C_DIM)
-		var b := ui.bar(140, 7, Color(k[2]))
+		var b := ui.bar(84 if k[0] == "drive" else 104, 7, Color(k[2]))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var v := ui.lbl("", 8, ui.C_TEXT)
-		v.custom_minimum_size.x = 64
+		v.custom_minimum_size.x = 50
 		ui.bars[k[0]] = [b, v]
 		var col := ui.vbox([l, ui.hbox([b, v])])
 		col.add_theme_constant_override("separation", 0)
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sr.add_child(col)
+		var ic := Kit.Icon.new(k[0], Color(k[2]), 22.0)
+		gauge_icons[k[0]] = ic
+		var row := ui.hbox([ic, col])
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sr.add_child(row)
 	weapon = PanelContainer.new()
 	weapon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weapon.add_theme_stylebox_override("panel", Kit.neon_box(Style.ACCENT, true, 0.72, 10.0))
@@ -379,8 +398,17 @@ func _build_bottom():
 	var hr := ui.hbox([wpn_head, wpn_key])
 	hr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wv.add_child(hr)
-	wpn_name = ui.lbl("", 8, Color.WHITE)
-	wpn_name.add_theme_font_override("font", ui.ui_bold)
+	# v0.202 (UI overhaul stage 4): the loadout rack, a tile per weapon
+	wpn_rack = HBoxContainer.new()
+	wpn_rack.add_theme_constant_override("separation", 4)
+	wpn_rack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wv.add_child(wpn_rack)
+	for i in range(RACK_MAX):
+		var t := Kit.IconTile.new(ui.ui_bold if ui.ui_bold != null else ui.get_theme_default_font())
+		t.hide()
+		wpn_rack.add_child(t)
+		wpn_tiles.append(t)
+	wpn_name = ui.lbl("", 8, ui.C_TEXT)
 	wpn_name.custom_minimum_size.x = 250
 	wv.add_child(wpn_name)
 	wpn_ord = ui.lbl("", 8, ui.C_DIM)
@@ -587,7 +615,7 @@ func update_tracker():
 			var v: String = str(e.get("value_text", ""))
 			if v == "" and e.has("progress"):
 				v = "%d%%" % int(float(e.progress) * 100.0)
-			rows.append([e.get("color", ui.C_CYAN), str(e.get("text", "")), v, ""])
+			rows.append([e.get("color", ui.C_CYAN), str(e.get("text", "")), v, "", float(e.get("progress", -1.0))])
 	if gl != null and gl.has_method("corp_level"):
 		var cl: Dictionary = gl.corp_level()
 		ui.corp_lbl.text = "CORP LV %d" % int(cl.get("level", 1))
@@ -609,6 +637,13 @@ func update_tracker():
 			ui.font_col(r[3], rows[i][0])
 			_put(r[4], rows[i][3])
 			r[4].visible = rows[i][3] != ""
+			var pf: float = float(rows[i][4]) if rows[i].size() > 4 else -1.0
+			var pb: UI.Bar = r[5]
+			pb.visible = pf >= 0.0
+			if pb.visible and (pb.value != pf or pb.col != rows[i][0]):
+				pb.value = pf
+				pb.col = rows[i][0]
+				pb.queue_redraw()
 	# the tutorial's own buttons ride in the tracker in flight
 	# (the careers card has its own row of buttons, so it never rides here)
 	obj_btns.visible = tut and str(gs.step()) != "careers"
@@ -768,6 +803,18 @@ func refresh_hud():
 	var fb: UI.Bar = ui.bars.fuel[0]
 	var blink := (fu < 0.25 or low) and fmod(g.time, 0.8) < 0.4
 	fb.col = Color("#ff8a4a") if blink else Color("#9be37a")
+	gauge_icons.fuel.set_icon("fuel", fb.col)
+	var full_c: bool = c >= int(st.cap) and int(st.cap) > 0
+	(ui.bars.cargo[0] as UI.Bar).col = Color("#ff8a4a") if full_c else Color("#ffb43c")
+	gauge_icons.cargo.set_icon("cargo", Color("#ff8a4a") if full_c else Color("#ffb43c"))
+	var uv = g.get("universe")
+	if uv != null and uv.has_method("drive"):
+		var dv: float = uv.drive()
+		var dmax: float = maxf(1.0, float(uv.DRIVE_TANK))
+		ui.set_bar("drive", dv / dmax, "%d/%d" % [int(dv), int(dmax)])
+		var dlow: bool = dv < dmax * 0.25
+		(ui.bars.drive[0] as UI.Bar).col = Color("#ff8a4a") if dlow else Color("#9fb8ff")
+		gauge_icons.drive.set_icon("drive", Color("#ff8a4a") if dlow else Color("#9fb8ff"))
 	# stranded: offer the rescue tug
 	var str_on: bool = g.fuel.stranded()
 	ui.strand_box.visible = str_on and not title_up
@@ -812,31 +859,79 @@ func refresh_hud():
 	place_bottom()
 	_update_target()
 
-## Weapon block: weapons free or safe, the gun, missiles and flares.
+## Weapon block: weapons free or safe, then the loadout rack: the mining
+## laser, a tile per combat gun type (count, ammo bar, cooldown or rail
+## charge), missiles (lock state) and flares; the aim and lock line below.
 func _weapon_block():
 	var pl = g.pilot
 	var s: Dictionary = pl.st()
-	_put(wpn_head, "WEAPONS FREE" if pl.weapons_free else "WEAPONS SAFE")
-	ui.font_col(wpn_head, ui.C_BAD if pl.weapons_free else ui.C_DIM)
+	var free: bool = pl.weapons_free
+	_put(wpn_head, "WEAPONS FREE" if free else "WEAPONS SAFE")
+	ui.font_col(wpn_head, ui.C_BAD if free else ui.C_DIM)
 	_put(wpn_key, key("weapons_free"))
 	wpn_key.visible = wpn_key.text != "" and not g.touch
+	var keys: bool = not g.touch
+	var tiles: Array = []
 	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
-	var aim := "  ·  Aim: %s%s" % [pl.aim_name(), (" [%s]" % key("sub_aim")) if key("sub_aim") != "" and not g.touch else ""]
-	_put(wpn_name, str(g.ship.E("weapon").name) + ("  ·  " + special if special != "" else "") + aim)
-	var lock := ""
-	if pl.lock_id >= 0:
-		lock = "   ·   LOCKED" if pl.locked() else "   ·   locking"
+	var mn: String = str(g.ship.E("weapon").name)
+	tiles.append({"icon": "mining", "col": Style.CYAN, "name": "MINING", "key": key("mine") if keys else "",
+		"count": "", "bar": -1.0, "hot": not free, "dim": free})
 	var sg = g.get("sguns")
 	var guns := ""
 	if sg != null:
-		guns = "Guns: " + sg.fit_text()
-		var am: String = sg.ammo_text()
-		if am != "":
-			guns += "  ·  " + am
+		var f: Array = sg.fit()
+		var am: Array = sg.ammo_list()
+		var by := {}
+		for i in range(f.size()):
+			var k := str(f[i])
+			if not by.has(k):
+				by[k] = {"n": 0, "a": 0, "m": 0, "cd": 0.0}
+			var e: Dictionary = by[k]
+			e.n += 1
+			if i < am.size() and int(am[i]) >= 0:
+				e.a += int(am[i])
+				e.m += sg.ammo_max(i)
+			if i < sg.cds.size():
+				e.cd = maxf(float(e.cd), float(sg.cds[i]) / maxf(0.01, float(sg.t(k).cad)))
+		for k in sg.ORDER:
+			if not by.has(k):
+				continue
+			var e: Dictionary = by[k]
+			var d: Dictionary = sg.t(k)
+			tiles.append({"icon": k, "col": d.col, "name": str(d.short).to_upper(), "key": key("fire_pointer") if keys and tiles.size() == 1 else "",
+				"count": ("%d×" % int(e.n)) if int(e.n) > 1 else "", "bar": (float(e.a) / float(e.m)) if int(e.m) > 0 else -1.0,
+				"warn": int(e.m) > 0 and int(e.a) <= 0, "cd": clampf(float(e.cd), 0.0, 1.0) if free else 0.0,
+				"charge": sg.charge_frac() if k == "rail" else 0.0, "dim": not free, "hot": free})
+		var amt: String = sg.ammo_text()
+		if amt != "":
+			guns = amt
 		if sg.charge_frac() > 0.0:
-			guns += "  ·  RAIL %d%%" % int(sg.charge_frac() * 100.0)
-		guns += "\n"
-	_put(wpn_ord, guns + "Missiles %d/%d   Flares %d/%d%s" % [int(s.missiles), pl.missiles_max(), int(s.flares), pl.flares_max(), lock])
+			guns += ("  ·  " if guns != "" else "") + "RAIL %d%%" % int(sg.charge_frac() * 100.0)
+	var mm: int = pl.missiles_max()
+	var locking: bool = pl.lock_id >= 0
+	tiles.append({"icon": "missile", "col": Style.ACCENT, "name": "LOCKED" if locking and pl.locked() else "MISSILE", "key": key("missile") if keys else "",
+		"count": "%d/%d" % [int(s.missiles), mm], "bar": float(s.missiles) / float(maxi(1, mm)), "warn": int(s.missiles) <= 0 and mm > 0,
+		"hot": locking and pl.locked()})
+	var fm: int = pl.flares_max()
+	tiles.append({"icon": "flare", "col": Style.GOLD, "name": "FLARES", "key": key("flares") if keys else "",
+		"count": "%d/%d" % [int(s.flares), fm], "bar": float(s.flares) / float(maxi(1, fm)), "warn": int(s.flares) <= 0 and fm > 0,
+		"hot": pl.m_tgt.has(-1) and int(s.flares) > 0})
+	for i in range(wpn_tiles.size()):
+		var t: Kit.IconTile = wpn_tiles[i]
+		t.visible = i < tiles.size()
+		if t.visible:
+			t.set_state(tiles[i])
+	var aim := "Aim: %s%s" % [pl.aim_name(), (" [%s]" % key("sub_aim")) if key("sub_aim") != "" and not g.touch else ""]
+	_put(wpn_name, mn + ("  ·  " + special if special != "" else "") + "  ·  " + aim)
+	var lock := ""
+	if locking:
+		lock = "LOCKED" if pl.locked() else "locking"
+	var bits: Array = []
+	for b_ in [guns, lock]:
+		if b_ != "":
+			bits.append(b_)
+	_put(wpn_ord, "   ·   ".join(bits))
+	wpn_ord.visible = wpn_ord.text != ""
 
 ## Prompt line: the always-on routes (Wristlink, Map, Commands) and the
 ## context actions that apply now, each with its live key chip.
