@@ -88,6 +88,7 @@ var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
+var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
@@ -334,6 +335,8 @@ func _ready():
 	cfx = preload("res://src/flight/combat_fx.gd").new(self)
 	sguns = preload("res://src/flight/ship_guns.gd").new(self)
 	stores.register(sguns)
+	tactics = preload("res://src/flight/tactics.gd").new(self)
+	tactics.connect_bus()
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()

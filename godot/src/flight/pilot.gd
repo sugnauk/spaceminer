@@ -485,6 +485,12 @@ func step_missiles(dt: float):
 			v = v.lerp(want, minf(1.0, dt * 2.6))
 		m_vel[i] = v
 		m_pos[i] += v * dt
+		# stage 3: a heavy ship's point defence can shoot your missile down
+		if m_tgt[i] >= 0 and g.get("tactics") != null and g.tactics.intercept(w, m_pos[i], dt):
+			g.fx_explosion(m_pos[i], 8.0, -1)
+			_remove_missile(i)
+			i -= 1
+			continue
 		var hit := false
 		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
 			hit = true
@@ -518,7 +524,10 @@ func enemy_missiles(w: Dictionary, dt: float):
 		var d: float = o.p.distance_to(g.S.player)
 		if d < 650.0 and d > 120.0:
 			o.mcool = rng.randf_range(8.0, 12.0)
-			launch_missile(o.p, Vector2.from_angle(float(o.a)) * 120.0, -1, 1)
+			# stage 3: heavier ships fire volleys (tactics.gd VOLLEY)
+			var n: int = g.tactics.volley(o) if g.get("tactics") != null else 1
+			for k in range(n):
+				launch_missile(o.p, Vector2.from_angle(float(o.a) + (k - (n - 1) * 0.5) * 0.45) * 120.0, -1, 1)
 		else:
 			o.mcool = 1.0
 

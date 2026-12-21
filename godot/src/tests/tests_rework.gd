@@ -452,6 +452,120 @@ func test_combat_feedback():
 	w.warships = []
 	df.clear()
 	test_ship_guns()
+	test_enemy_tactics()
+
+## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
+func test_enemy_tactics():
+	var df = g.dogfight
+	var cb = g.combat
+	var tc = g.tactics
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	g.S.facing = 0.0
+	# a wing: the lowest id leads, the next one flanks
+	var a: Dictionary = cb.spawn(wi, "vharr", "fighter", Vector2(2400, 0))
+	var b: Dictionary = cb.spawn(wi, "vharr", "fighter", Vector2(2400, 60))
+	for s in [a, b]:
+		s.aggro = true
+		s.state = "engage"
+		s.ace_rolled = true
+	ok(tc.role(w, a) == "lead" and tc.role(w, b) == "flank", "a wing has a leader and a flanker")
+	# the flanker heads for your weaker shield face first
+	g.pilot.st().sh_f = -1.0
+	g.pilot.st().sh_r = 0.0
+	var st := {"t": 0.0, "side": 1.0}
+	var fp: Vector2 = tc.run_point(wi, b, st)
+	ok(fp != Vector2.INF and fp.x < g.S.player.x, "the flanker swings round to your weak rear shield")
+	ok(tc.run_point(wi, a, {"t": 0.0, "side": 1.0}) == Vector2.INF, "the leader comes straight at you")
+	g.pilot.st().sh_r = -1.0
+	# on its tail with guns firing: it breaks
+	df.trigger_held = true
+	a.p = g.S.player + Vector2(200, 0)
+	ok(tc.threatened(a), "a fighter in your sights while you fire is threatened")
+	df.ai.erase(int(a.id))
+	var e0 := int(tc.stats.evade)
+	for i in range(3):
+		df.attack_run(wi, a, 0.05)
+	ok(int(tc.stats.evade) > e0 and str(df.ai[int(a.id)].phase) == "evade", "a threatened fighter breaks hard")
+	df.trigger_held = false
+	# outnumbered: only two of four fighters make runs at you at once
+	w.warships = []
+	df.clear()
+	var pack := []
+	for i in range(4):
+		var f: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2.from_angle(i * 1.6) * 600.0)
+		f.aggro = true
+		f.state = "engage"
+		f.ace_rolled = true
+		pack.append(f)
+	var most := 0
+	var waited := 0
+	for k in range(200):
+		for f in pack:
+			df.attack_run(wi, f, 0.05)
+		var on := 0
+		for f in pack:
+			var ph := str(df.ai[int(f.id)].phase)
+			on += 1 if ph == "run" or ph == "evade" else 0
+			waited += 1 if ph == "hold" else 0
+		most = maxi(most, on)
+	ok(most <= tc.ATTACKERS and waited > 0, "outnumbered: only %d of 4 attack at once, the rest wait their turn (most %d)" % [tc.ATTACKERS, most])
+	var ran := {}
+	for k in range(600):
+		for f in pack:
+			df.attack_run(wi, f, 0.05)
+			if str(df.ai[int(f.id)].phase) == "run":
+				ran[int(f.id)] = true
+	ok(ran.size() == 4, "every fighter in the pack gets its turn")
+	# under a quarter hull a ship may run; it spools and jumps out
+	w.warships = []
+	df.clear()
+	var r: Dictionary = cb.spawn(wi, "vharr", "corvette", Vector2(2300, 0))
+	tc.run(r, "RUNNING")
+	for i in range(int(tc.SPOOL / 0.1) + 5):
+		cb.ai_ship(wi, w, r, 0.1)
+	ok(cb.find(w, int(r.id)).is_empty() and int(tc.stats.jumped) > 0, "a running ship spools and jumps out")
+	# engines under half stop the spool; a mission target never jumps out
+	var r2: Dictionary = cb.spawn(wi, "vharr", "corvette", Vector2(2300, 0))
+	r2.sub = {"engines": 0.3, "weapons": 1.0, "shields": 1.0}
+	tc.run(r2, "RUNNING")
+	for i in range(100):
+		cb.ai_ship(wi, w, r2, 0.1)
+	ok(not cb.find(w, int(r2.id)).is_empty() and tc.spool_frac(r2) == 0.0, "a ship with wrecked engines can't spool its jump")
+	var r3: Dictionary = cb.spawn(wi, "vharr", "corvette", Vector2(2300, 0))
+	r3.bounty = 3
+	tc.run(r3, "RUNNING")
+	for i in range(100):
+		cb.ai_ship(wi, w, r3, 0.1)
+	ok(not cb.find(w, int(r3.id)).is_empty(), "a bounty target runs but can't jump away")
+	# morale: a quarter hull triggers the check once
+	w.warships = []
+	var m: Dictionary = cb.spawn(wi, "vharr", "corvette", Vector2(2300, 0))
+	m.hp = cb.hp_cap(m) * 0.2
+	tc.check_morale(m)
+	ok(m.get("morale_done", false), "a badly hurt ship decides whether to run")
+	# aces: tougher, and they turn faster
+	var f: Dictionary = cb.spawn(wi, "vharr", "fighter", Vector2(2300, 0))
+	var hp_plain: float = cb.hp_cap(f)
+	tc.make_ace(f)
+	ok(f.has("ace") and cb.hp_cap(f) > hp_plain * 1.5 and tc.turn_k(f) > 1.0, "an ace is tougher and turns faster")
+	# heavies fire missile volleys; their point defence downs missiles
+	var bs: Dictionary = cb.spawn(wi, "vharr", "battleship", Vector2(2300, 0))
+	ok(tc.volley(bs) >= 3 and tc.volley(f) == 1, "heavy ships fire missile volleys")
+	var downed := false
+	for i in range(200):
+		if tc.intercept(w, bs.p + Vector2(50, 0), 0.1):
+			downed = true
+			break
+	ok(downed, "a heavy ship's point defence shoots down missiles")
+	w.warships = []
+	df.clear()
 
 ## Space combat overhaul stage 2 (ship_guns.gd): gun types per hardpoint.
 func test_ship_guns():

@@ -373,6 +373,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		destroy(wi, t)
 		return true
 	var c := cls(str(t.cls))
+	if g.get("tactics") != null and foe_of_player(t) and wi == int(g.S.current):
+		g.tactics.check_morale(t)
 	if not c.get("static", false) and not t.get("disabled", false) and esub(t, "engines") <= 0.0:
 		disable(t, "Engines knocked out! ")
 	elif not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < hp_cap(t) * 0.3 and randf() < 0.004 * amt:
@@ -691,6 +693,10 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 		sight *= g.pilot.signature()   # low-signature hulls are seen later
 	if g.get("rfx") != null:
 		sight *= g.rfx.detect_mult()   # sensor fog hides you, chokepoints expose you
+	# stage 3 (tactics.gd): a ship that gave up runs and spools a jump
+	var tc = g.get("tactics")
+	if tc != null and wi == int(g.S.current) and tc.step_flee(wi, w, s, dt):
+		return
 	if wi == int(g.S.current) and not flag_down() and foe_of_player(s) and s.p.distance_to(g.S.player) < sight:
 		s.state = "engage"
 		var df = g.get("dogfight")
