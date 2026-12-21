@@ -31,7 +31,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>`.
 | `stations/` | exchange + exchange_dock, hangar (+ sizes, bay_door, flight_deck, bay_fly), hangar_ops, home_base (hub base), cargo_scene + cargo_panel (base cargo bay), showroom (physical shops), hull_cut, armoury_wall, contract_board, sales_hall + sales_ui, shop_items, shop_panel, shop_card, paint_shop, decor_shop, decor + decor_mode, ship_layout, site_layout + site_furnish, derelict, site_twist, site_dark, site_power, site_stealth, site_bunker, site_breach, prison, station_crowd, airlock_seq, panels | rework, core, area, flagship |
 | `factions/` | factions, reputation, orgs, influence, diplomacy, ftech, colonies, endgame, faction_style | core, diplomacy |
 | `progression/` | plans, goals, progress, feats, codex, guided_start → `guided` | core, goals, rework |
-| `ui/` | ui (theme, window frame), hud, hud_kit, ui_kit, ui_style, slot_grid, inv_screen + inv_doll (inventory and loot screen), routes (Wristlink apps), hub_apps, `win_*` windows, app_contracts, mission_marks → `marks`, reward_layer, minimap, touch, front_menu, loading_screen, kiosk, visor, suit_hud | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
+| `ui/` | ui (theme, window frame), hud, hud_kit, ui_kit, ui_style, slot_grid, crate_grid (cargo crates), inv_screen + inv_doll (inventory and loot screen), routes (Wristlink apps), hub_apps, `win_*` windows, app_contracts, mission_marks → `marks`, reward_layer, minimap, touch, front_menu, loading_screen, kiosk, visor, suit_hud | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel + voxel_world, interior_light, draw, effects, mining_fx → `mfx`, hull_fit, clutter, storage | core |
 
 ## Testing

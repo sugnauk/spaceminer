@@ -458,31 +458,29 @@ class Terminal extends Char.Base:
 			board.append([word, who, st, null])
 		stats(board, "DECK BOARD")
 		box.add_child(para("Fixing damage spots yourself aboard costs 60% of the station price. Bigger hulls cost more to service.", g.ui.C_DIM))
-		# v0.173: mined ore sells here, on the station's market
-		var ind = g.industry
-		var market: bool = ops.ore_market()
-		if market and ind.hold_ore() > 0:
-			var ore: Array = []
-			for i in range(g.S.cargo.size()):
-				var n := int(g.S.cargo[i])
-				if n <= 0:
-					continue
-				var lock: String = ind.hold_lock(i)
-				ore.append([str(g.db.res(i).name), ("%d  ·  %s CR" % [n, g.fmt(ind.hold_price(i) * n)]) if lock == "" else "%d  ·  %s" % [n, lock], "", lock == ""])
-			stats(ore, "ORE IN YOUR HOLD  ·  %s MARKET" % g.universe.station_name(ind.exchange_si()).to_upper())
-		# actions
-		if market and ind.hold_ore() > 0:
-			var offer: Dictionary = ind.hold_offer()
-			action("Unload and sell ore  ·  %s CR" % g.fmt(float(offer.cr)), func():
-				ind.sell_hold()
-				rebuild(), int(offer.n) <= 0, "This station's market won't take what you carry" if int(offer.n) <= 0 else "")
-		# v0.190 cargo storage here (or your base's bay), moved by the loader robots
+		# v0.190 cargo storage; UI overhaul stage 2: the cargo screen unloads
+		# (a deck crew fee at public stations) and sells on this market
 		var cb = g.get("cbay")
 		if cb != null:
-			var stored: int = cb.units_at("base" if room.home else cb.here_station())
-			action("Cargo storage  ·  %s" % ("%d units stored" % stored if stored > 0 else "empty"), func():
-				close()
-				room.open_cargo.call_deferred(), false, "", false)
+			var place: String = "base" if room.home else cb.here_station()
+			var stored: int = cb.units_at(place)
+			var aboard: int = g.hold.lots().size()
+			if room.home:
+				action("Cargo  ·  %s" % ("%d units in the bay" % stored if stored > 0 else "the bay is empty"), func():
+					close()
+					room.open_cargo.call_deferred(), false, "", false)
+			else:
+				var offer := 0.0
+				for lot in g.hold.lots():
+					offer += cb.sell_offer("hold", str(lot.id))
+				for lot in cb.lots(place):
+					offer += cb.sell_offer(place, str(lot.id))
+				action("Sell cargo  ·  %s" % (("up to %s CR" % g.fmt(offer)) if offer > 0.0 else "nothing this market buys"), func():
+					close()
+					room.open_cargo.call_deferred("sell"), aboard == 0 and stored == 0, "Nothing aboard or stored here", offer > 0.0)
+				action("Cargo storage  ·  %s" % ("%d units stored" % stored if stored > 0 else "empty"), func():
+					close()
+					room.open_cargo.call_deferred(), false, "", false)
 		var rc: float = ops.repair_cost()
 		if rc > 0.0:
 			var poor := float(g.S.credits) < rc

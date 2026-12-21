@@ -111,6 +111,31 @@ func _process(_dt: float) -> bool:
 		ui.root.add_child(lp)
 
 		pass
+	elif pg.begins_with("cargo"):
+		# a station bay's cargo screen: a mixed hold, a few crates stored
+		var g = game
+		if not g.cbay.market_here() or g.db.system_of(int(g.S.current)) != 1:
+			g.travel(g.universe.station_planet(1))
+		g.S.cargo = g.empty_cargo()
+		g.S.cargo[18] = 9
+		g.S.cargo[1] = 6
+		var mk: Array = g.merchant.ORDER
+		g.merchant.st().hold[str(mk[0])] = 12
+		g.merchant.st().hold[str(mk[3])] = 4
+		g.contraband.st().hold["starsalt"] = 3
+		var here: String = g.cbay.here_station()
+		g.cbay.items(here)["ore:5"] = 30
+		g.cbay.items(here)["ore:18"] = 6
+		g.cbay.items(here)["goods:" + str(mk[1])] = 14
+		var tab := "sell" if pg == "cargo_sell" else "here"
+		var cp = load("res://src/stations/cargo_panel.gd").new(g, null, here, tab)
+		if tab == "here":
+			cp.sel_side = "hold"
+			cp.sel_id = "ore:18"
+			cp.rebuild()
+		ui.root.add_child(cp)
+		if g.get("rewards") != null:
+			g.rewards.close_card.call_deferred()
 	elif pg.begins_with("set:"):
 		ui.settings_page = pg.substr(4)
 		ui.open("settings")

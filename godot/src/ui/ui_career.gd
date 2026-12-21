@@ -59,7 +59,8 @@ func build_trade(body: VBoxContainer):
 		var cz: String = g.market.cause(si, k)
 		if cz != "":
 			body.add_child(ui.lbl("      Why: " + cz, 7, ui.C_GOLD))
-	# v0.173: mined ore sells only on a station market (here or at your bay)
+	# v0.173: mined ore sells only on a station market; stage 2 of the UI
+	# overhaul moved the selling to the bay's cargo screen (prices shown here)
 	var ind = g.industry
 	if ind.hold_ore() > 0:
 		body.add_child(ui.lbl("MINED ORE", 7, ui.C_CYAN))
@@ -73,7 +74,8 @@ func build_trade(body: VBoxContainer):
 			var ore_i: Label = ui.lbl(("buys %s" % g.fmt(ind.hold_price(i)) if lock == "" else lock) + "   hold %d" % n, 8, ui.C_DIM)
 			ore_i.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var ore_row: HBoxContainer = ui.hbox([ore_l, ore_i])
-			ore_row.add_child(ui.btn("Sell all", func(): ind.sell_hold(i), lock != "", lock, 8))
+			# UI overhaul stage 2: ore sells from the cargo screen at your bay
+			ore_row.add_child(ui.lbl("Sell at your bay", 7, ui.C_DIM))
 			body.add_child(ore_row)
 	var hv: float = m.hold_value()
 	if hv > 0.0:
