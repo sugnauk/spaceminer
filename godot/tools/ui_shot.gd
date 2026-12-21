@@ -3,7 +3,7 @@ extends SceneTree
 ## on a mid-game save (credits, a few guns and armour pieces, cargo aboard).
 ##   xvfb-run -a godot --path godot -s res://tools/ui_shot.gd -- out_dir page [page ...]
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
-## "hud" (flying, no window), or "set:<page>" for a settings page
+## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel). "<page>@<px>" scrolls the window down first.
 ## Saves out_dir/<page>.png.
@@ -89,6 +89,19 @@ func _process(_dt: float) -> bool:
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg == "hud_fight":
+		# weapons free with a laser and a cannon, missiles spent, a pile of toasts
+		var g = game
+		g.pilot.weapons_free = true
+		if g.get("sguns") != null and g.sguns.hardpoints().size() > 0:
+			var hs: Array = g.sguns.hardpoints()
+			for i in range(hs.size()):
+				g.sguns.set_kind(i, "cannon" if i == 0 else "laser")
+		g.pilot.st().missiles = 1
+		for t in [["Ore sold: +420 CR", ui.C_GOOD], ["Hostile wing inbound", ui.C_BAD], ["Corp level 3", ui.C_GOLD], ["Contract updated", ui.C_TEXT], ["Shields recharged", ui.C_TEXT]]:
+			ui.notify(t[0], t[1])
+		wait = 40
+		return false
 	elif pg == "site":
 		# board a contract site and drop two things at your feet
 		var gr = game.ground

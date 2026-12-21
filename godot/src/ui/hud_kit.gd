@@ -266,3 +266,161 @@ class Card extends PanelContainer:
 		row.add_child(b)
 		return b
 
+
+## UI overhaul stage 4 (v0.202): a small vector icon for HUD tiles and
+## gauges, drawn straight onto any CanvasItem so nothing needs a texture.
+## Kinds: laser, cannon, scatter, rail, distort, mining, missile, flare,
+## cargo, fuel, drive. Unknown kinds draw a plain diamond.
+class Icons:
+	static func draw(ci: CanvasItem, kind: String, r: Rect2, col: Color):
+		var c := r.get_center()
+		var s := minf(r.size.x, r.size.y) * 0.5
+		var w := maxf(1.5, s * 0.14)
+		match kind:
+			"laser":
+				for i in range(3):
+					var y := c.y + (i - 1) * s * 0.42
+					ci.draw_line(Vector2(c.x - s * 0.8, y), Vector2(c.x + s * 0.8, y), Color(col, 0.35 if i != 1 else 1.0), w * (1.0 if i != 1 else 1.6))
+				ci.draw_circle(Vector2(c.x + s * 0.8, c.y), w * 1.6, col.lightened(0.5))
+			"cannon":
+				var body := PackedVector2Array([Vector2(c.x - s * 0.7, c.y - s * 0.3), Vector2(c.x + s * 0.25, c.y - s * 0.3),
+					Vector2(c.x + s * 0.8, c.y), Vector2(c.x + s * 0.25, c.y + s * 0.3), Vector2(c.x - s * 0.7, c.y + s * 0.3)])
+				ci.draw_colored_polygon(body, Color(col, 0.85))
+				ci.draw_line(Vector2(c.x - s * 0.45, c.y - s * 0.3), Vector2(c.x - s * 0.45, c.y + s * 0.3), Color(0, 0, 0, 0.6), w)
+			"scatter":
+				for a in [-0.5, -0.17, 0.17, 0.5]:
+					var d := Vector2.from_angle(a)
+					ci.draw_line(c - Vector2(s * 0.7, 0), c - Vector2(s * 0.7, 0) + d * s * 1.3, Color(col, 0.45), w * 0.7)
+					ci.draw_circle(c - Vector2(s * 0.7, 0) + d * s * 1.45, w * 1.2, col)
+			"rail":
+				ci.draw_line(Vector2(c.x - s * 0.85, c.y), Vector2(c.x + s * 0.85, c.y), col, w * 1.4)
+				for i in range(3):
+					var x := c.x - s * 0.45 + i * s * 0.4
+					ci.draw_arc(Vector2(x, c.y), s * 0.32, 0.0, TAU, 12, Color(col, 0.6), w * 0.7)
+			"distort":
+				var pts := PackedVector2Array()
+				for i in range(17):
+					var f := i / 16.0
+					pts.append(Vector2(c.x - s * 0.85 + f * s * 1.7, c.y + sin(f * TAU * 1.5) * s * 0.4))
+				ci.draw_polyline(pts, col, w * 1.2)
+				ci.draw_arc(c, s * 0.85, 0.0, TAU, 20, Color(col, 0.3), w * 0.6)
+			"mining":
+				var gem := PackedVector2Array([Vector2(c.x + s * 0.25, c.y - s * 0.75), Vector2(c.x + s * 0.8, c.y - s * 0.15),
+					Vector2(c.x + s * 0.45, c.y + s * 0.7), Vector2(c.x - s * 0.1, c.y + s * 0.2)])
+				ci.draw_colored_polygon(gem, Color(col, 0.8))
+				ci.draw_line(Vector2(c.x - s * 0.85, c.y + s * 0.75), Vector2(c.x + s * 0.1, c.y), col.lightened(0.5), w * 1.3)
+			"missile":
+				var m := PackedVector2Array([Vector2(c.x - s * 0.6, c.y - s * 0.16), Vector2(c.x + s * 0.45, c.y - s * 0.16),
+					Vector2(c.x + s * 0.85, c.y), Vector2(c.x + s * 0.45, c.y + s * 0.16), Vector2(c.x - s * 0.6, c.y + s * 0.16)])
+				ci.draw_colored_polygon(m, col)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(c.x - s * 0.6, c.y - s * 0.16), Vector2(c.x - s * 0.85, c.y - s * 0.5),
+					Vector2(c.x - s * 0.35, c.y - s * 0.16)]), Color(col, 0.7))
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(c.x - s * 0.6, c.y + s * 0.16), Vector2(c.x - s * 0.85, c.y + s * 0.5),
+					Vector2(c.x - s * 0.35, c.y + s * 0.16)]), Color(col, 0.7))
+			"flare":
+				ci.draw_circle(c, s * 0.28, col.lightened(0.4))
+				for i in range(8):
+					var d := Vector2.from_angle(i * TAU / 8.0)
+					ci.draw_line(c + d * s * 0.42, c + d * s * (0.85 if i % 2 == 0 else 0.62), Color(col, 0.8), w)
+			"cargo":
+				var b := Rect2(c - Vector2(s * 0.75, s * 0.6), Vector2(s * 1.5, s * 1.2))
+				ci.draw_rect(b, Color(col, 0.25))
+				ci.draw_rect(b, col, false, w)
+				ci.draw_line(b.position, b.end, Color(col, 0.7), w * 0.7)
+				ci.draw_line(Vector2(b.end.x, b.position.y), Vector2(b.position.x, b.end.y), Color(col, 0.7), w * 0.7)
+			"fuel":
+				var bc := Vector2(c.x, c.y + s * 0.25)
+				ci.draw_circle(bc, s * 0.5, Color(col, 0.85))
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(c.x, c.y - s * 0.85), Vector2(c.x + s * 0.47, bc.y - s * 0.17), Vector2(c.x - s * 0.47, bc.y - s * 0.17)]), Color(col, 0.85))
+			"drive":
+				ci.draw_arc(c, s * 0.75, 0.0, TAU, 24, Color(col, 0.5), w)
+				ci.draw_arc(c, s * 0.42, 0.0, TAU, 18, col, w * 1.2)
+				ci.draw_circle(c, s * 0.14, col.lightened(0.5))
+			_:
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.7), c + Vector2(s * 0.7, 0), c + Vector2(0, s * 0.7), c + Vector2(-s * 0.7, 0)]), col)
+
+## Shortcut for other scripts.
+static func draw_icon(ci: CanvasItem, kind: String, r: Rect2, col: Color):
+	Icons.draw(ci, kind, r, col)
+
+## A small icon on its own, sized by custom_minimum_size (toasts, gauges).
+class Icon extends Control:
+	var kind := ""
+	var col := Style.CYAN
+
+	func _init(k := "", c := Style.CYAN, px := 16.0):
+		kind = k
+		col = c
+		custom_minimum_size = Vector2(px, px)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_icon(k: String, c: Color):
+		if k == kind and c == col:
+			return
+		kind = k
+		col = c
+		queue_redraw()
+
+	func _draw():
+		Icons.draw(self, kind, Rect2(Vector2.ZERO, size), col)
+
+## One loadout tile in the weapon rack: the icon, a short name, a key, a
+## count, an ammo bar and a cooldown or charge sweep. set_state() only
+## redraws when something you can see changed.
+class IconTile extends Control:
+	var font: Font
+	var v := {}
+
+	func _init(f: Font, px := Vector2(62, 64)):
+		font = f
+		custom_minimum_size = px
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## d: icon, col, name, key, count, bar (-1 none), cd (0..1 dark sweep),
+	## charge (0..1 bright fill), dim (bool), warn (bool), hot (bool)
+	func set_state(d: Dictionary):
+		if d == v:
+			return
+		v = d.duplicate()
+		queue_redraw()
+
+	func _draw():
+		if v.is_empty():
+			return
+		var rc := Rect2(Vector2.ZERO, size)
+		var col: Color = v.get("col", Style.CYAN)
+		if v.get("dim", false):
+			col = col.lerp(Style.STEEL, 0.65)
+		if v.get("warn", false):
+			col = Style.BAD
+		draw_rect(rc, Color(0.02, 0.04, 0.07, 0.78))
+		draw_rect(Rect2(rc.position, Vector2(rc.size.x, rc.size.y - 22.0)), Color(col, 0.12))
+		var ch := float(v.get("charge", 0.0))
+		if ch > 0.0:
+			draw_rect(Rect2(Vector2(0, rc.size.y * (1.0 - ch)), Vector2(rc.size.x, rc.size.y * ch)), Color(col, 0.28))
+		var ir := Rect2(Vector2(rc.size.x * 0.22, 18.0), Vector2(rc.size.x * 0.56, rc.size.y - 42.0))
+		Icons.draw(self, str(v.get("icon", "")), ir, col)
+		var cd := float(v.get("cd", 0.0))
+		if cd > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, Vector2(rc.size.x, rc.size.y * cd)), Color(0, 0, 0, 0.55))
+		draw_rect(rc, Color(col, 0.95) if v.get("hot", false) else Color(col, 0.55), false, 2.0 if v.get("hot", false) else 1.0)
+		var fs := 10
+		var nm := str(v.get("name", ""))
+		draw_string(font, Vector2(0, rc.size.y - 15.0), nm, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x, fs - 1, Style.TEXT if not v.get("dim", false) else Style.DIM)
+		var bar := float(v.get("bar", -1.0))
+		if bar >= 0.0:
+			var br := Rect2(Vector2(4.0, rc.size.y - 9.0), Vector2(rc.size.x - 8.0, 4.0))
+			draw_rect(br, Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(br.position, Vector2(br.size.x * clampf(bar, 0.0, 1.0), br.size.y)), Style.BAD if bar < 0.2 else col)
+		var cnt := str(v.get("count", ""))
+		if cnt != "":
+			draw_string_outline(font, Vector2(0, 14.0), cnt, HORIZONTAL_ALIGNMENT_RIGHT, rc.size.x - 4.0, fs + 1, 3, Color(0, 0, 0, 0.85))
+			draw_string(font, Vector2(0, 14.0), cnt, HORIZONTAL_ALIGNMENT_RIGHT, rc.size.x - 4.0, fs + 1, Color.WHITE)
+		var k := str(v.get("key", ""))
+		if k != "":
+			var kw := font.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1).x + 6.0
+			var kr := Rect2(Vector2(3, 3), Vector2(kw, 12))
+			draw_rect(kr, Color(0.02, 0.03, 0.05, 0.9))
+			draw_rect(kr, Style.WHITE, false, 1.0)
+			draw_string(font, Vector2(6, 13), k, HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, Style.WHITE)
