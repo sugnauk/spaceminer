@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.201.0 (2026-12-21)
+
+- Shop cards now have a "Where it goes" box. Keep what you buy on you, or send it to your ship's weapon wall, armour stand, med station or fridge while your ship is parked at that station or city. Press F (pad X) or click to switch.
+- Nothing is delivered to your base: you stock it yourself.
+- Gun cards in shops show bars for damage, rate, range and magazine against the gun you carry. Armour shows health, armour and shield against what you wear.
+- Gun and armour cards in station shops show the item's picture.
+
 ## v0.200.0 (2026-12-21)
 
 - New cargo screen at your bay and your base's cargo console: your hold and the storage here are crate grids side by side. Click or drag crates to move whole lots.
