@@ -149,7 +149,7 @@ class Planner extends CharPanels.Base:
 		box.add_child(row)
 		box.add_child(g.ui.btn("Done", close))
 
-	## v0.173 a hub base: no plot to plan. Each wing lists its rooms (sell
+	## v0.175 a hub base: no plot to plan. Each wing lists its rooms (sell
 	## any but the first) and what it can still build; a bought room joins
 	## the far end of its wing.
 	func rebuild_hub():

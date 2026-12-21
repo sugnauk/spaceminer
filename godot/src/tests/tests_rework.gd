@@ -3244,7 +3244,7 @@ func test_home_base():
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}], "theme": "plaid", "guns": "oops"}}
 	hm.ensure(bad)
 	ok(bad.home.cells.size() == hm.HUB_STARTER.size() and str(bad.home.theme) == "atelier" and bad.home.guns is Array, "a damaged base section is repaired")
-	# v0.173 an old grid base becomes a hub: rooms join their wings, the rest is refunded
+	# v0.175 an old grid base becomes a hub: rooms join their wings, the rest is refunded
 	var grid := {"home": {"cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "hangar_m", "x": 1, "y": 0},
 		{"id": 3, "key": "storage", "x": -1, "y": 0}, {"id": 4, "key": "corridor", "x": 0, "y": 1}, {"id": 5, "key": "hydro", "x": 0, "y": 2},
 		{"id": 6, "key": "reactor", "x": 1, "y": 1}, {"id": 7, "key": "ops", "x": -1, "y": 1}], "next_id": 8, "theme": "steel",
@@ -3427,7 +3427,7 @@ func test_home_base():
 	leave_home_base()
 	ok(not g.exchange.inside() and g.visible, "back out to space")
 
-## #71, v0.173: buying and selling rooms in a hub base's wings, themes.
+## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
 	g.S.credits = 1000000.0

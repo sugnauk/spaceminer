@@ -83,7 +83,7 @@ const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl"
 ## What a new base (and an older save's base) starts with.
 const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
 
-## v0.173 hub layout (base revamp, stage 1): the home base is a round hub
+## v0.175 hub layout (base revamp, stage 1): the home base is a round hub
 ## with four wings. North is only ever hangar; the armoury grows west, the
 ## workshop east and your quarters south. A bought room joins the far end
 ## of its wing (relayout()), so there is no plot to plan: just buy and sell.
@@ -149,7 +149,7 @@ static func ensure(b: Dictionary) -> Dictionary:
 	if not b.has("home") or not b.home is Dictionary or (b.home as Dictionary).is_empty():
 		b["home"] = default_home()
 	var h: Dictionary = b.home
-	# bases from before v0.173 are grids of modules: st() turns them into
+	# bases from before v0.175 are grids of modules: st() turns them into
 	# the hub layout (it needs the game for the refunds)
 	if not h.has("layout"):
 		h["layout"] = "grid"

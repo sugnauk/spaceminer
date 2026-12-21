@@ -36,7 +36,7 @@ const MOODS := {
 	# your base: warm and homely, deep blue shadows between lamps
 	"home": {"sun_col": Color(1.0, 0.86, 0.7), "sun_power": 0.55, "amb": Color(0.12, 0.14, 0.2),
 		"fill": Color(0.26, 0.3, 0.4), "rim": Color(1.0, 0.62, 0.32), "k": 1.7},
-	# v0.173 the hub base (atelier): white panels, bright clean light, a
+	# v0.175 the hub base (atelier): white panels, bright clean light, a
 	# warm rim so it stays cosy, cyan from the holograms
 	"atelier": {"sun_col": Color(1.0, 0.97, 0.93), "sun_power": 0.62, "amb": Color(0.15, 0.17, 0.21),
 		"fill": Color(0.36, 0.4, 0.48), "rim": Color(1.0, 0.7, 0.42), "k": 1.35},

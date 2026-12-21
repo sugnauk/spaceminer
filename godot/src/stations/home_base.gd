@@ -123,7 +123,7 @@ var range_score := 0
 var buddy
 var rng := RandomNumberGenerator.new()
 var aim := Vector2.RIGHT
-## v0.173 hub base: the round hub, its holo mission table (centre, room
+## v0.175 hub base: the round hub, its holo mission table (centre, room
 ## space) and the galaxy it shows.
 var hub := false
 var hub_holo := Vector2.INF
@@ -265,7 +265,7 @@ func relight(th: Dictionary):
 		lm.apply(v.material)
 
 ## The voxel palette with a colour multiplied into every swatch.
-## lift (v0.173, the white atelier theme) also raises every swatch toward
+## lift (v0.175, the white atelier theme) also raises every swatch toward
 ## the colour itself, so dark plating reads as pale panels.
 static func themed_palette(col: Color, k: float, lift := 0.0) -> ImageTexture:
 	var img: Image = (load(Voxel.DIR + "palette.png") as Texture2D).get_image()
@@ -342,7 +342,7 @@ func carve(r: Rect2i, id: int):
 			if not tiles.has(q):
 				tiles[q] = id
 
-## v0.173 a hub base is one open space (Angus: "mostly connected"): rooms
+## v0.175 a hub base is one open space (Angus: "mostly connected"): rooms
 ## in a wing open into each other along the whole shared wall, and the hub
 ## opens into each wing through a wide arch reaching into its round floor.
 func open_arch(q: Vector2i, d: Vector2i, ra: Dictionary, rb: Dictionary):
@@ -476,7 +476,7 @@ func build():
 		build_room(r, berth)
 		lamps.append((Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T)
 
-## v0.173 the hub: the holo mission table in the middle (E: the Contracts
+## v0.175 the hub: the holo mission table in the middle (E: the Contracts
 ## board), the base planner and the galaxy map at consoles either side of
 ## the north door, seats and plants round the ring.
 func build_hub(r: Dictionary, berth: Dictionary):
