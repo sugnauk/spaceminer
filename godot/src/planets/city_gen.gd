@@ -290,7 +290,8 @@ static func _platform(m: Dictionary, site: Dictionary):
 
 ## One open walk-in shop (the stations' shop style): the unit's walls and
 ## lit floor, the shop's sign frame over its open front in its sector's
-## livery, the counter at the back and two display stands inside.
+## livery, the counter at the back, the shop's wares along the back wall and
+## four display stands inside (showroom.gd draws them).
 static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	var Items = load("res://src/stations/shop_items.gd")
 	var zi: int = Items.zone_index(zone)
@@ -300,11 +301,13 @@ static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	var slot := Gen.sector_slot(int(z.sector))
 	var r := Rect2(x0 * T, y0 * T, SHOP_W * T, SHOP_D * T)
 	_prop(m, "vx_city_shop_shell", r.get_center(), 1.0)
+	m.props[-1].append(r.position.y)      # sorted by its back wall: the inside draws over it
 	m.solids.append(Rect2(r.position, Vector2(r.size.x, 10.0)))
 	m.solids.append(Rect2(r.position, Vector2(7.0, r.size.y - 6.0)))
 	m.solids.append(Rect2(r.end.x - 7.0, r.position.y, 7.0, r.size.y - 6.0))
 	var front := Vector2(r.get_center().x, r.end.y)
-	_prop(m, Gen.CITY_FRONTS.get(str(z.get("front", "arch")), "vx_int_shopfront_arch"), front, 1.0, Vector2.ZERO, 0.0, slot)
+	# shops stage 5: a low open front, so the showroom inside is in view
+	_prop(m, "vx_int_shopfront_low", front, 1.0, Vector2.ZERO, 0.0, slot)
 	for sgn in [-1.0, 1.0]:
 		m.solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
 	var ctr := "vx_int_counter"
@@ -316,10 +319,21 @@ static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	_prop(m, ctr, till, 1.0, Vector2(cw, 14), 0.0, slot)
 	m.keepers.append({"p": till + Vector2(0, -16), "zone": zone})
 	m.lamps.append(r.get_center())
+	m.shop_lamps = m.get("shop_lamps", []) + [r.get_center()]
 	if not m.has("shop_stands"):
 		m.shop_stands = []
+	# four stands, a clear way up the middle to the counter
+	for n in range(0 if zone == "law" else 4):      # the law sells nothing
+		m.shop_stands.append({"p": Vector2(r.get_center().x + (-1.0 if n % 2 == 0 else 1.0) * (1.75 if n < 2 else 2.8) * T, r.position.y + (2.55 if n < 2 else 4.05) * T), "zone": zone, "n": n})
+	# the shop's wares along the back wall, either side of the counter
+	var Show = load("res://src/stations/showroom.gd")
+	var walls: Array = Show.city_walls(zone)
 	for n in range(2):
-		m.shop_stands.append({"p": Vector2(r.get_center().x + (-2.6 if n == 0 else 2.6) * T, r.position.y + 3.1 * T), "zone": zone, "n": n})
+		if str(walls[n]) != "":
+			_prop(m, str(walls[n]), Vector2(r.get_center().x + (-2.65 if n == 0 else 2.65) * T, r.position.y + 16.0), 1.0, Vector2(44, 10), 0.0, slot)
+	if zone == "law":
+		_prop(m, "vx_int_cell", Vector2(r.get_center().x - 2.4 * T, r.position.y + 3.2 * T), 1.0, Vector2(56, 34), 0.0, slot)
+		_prop(m, "vx_decor_bench", Vector2(r.get_center().x + 2.4 * T, r.position.y + 3.2 * T), 1.0, Vector2(44, 12))
 
 static func _shops_row(m: Dictionary, zones: Array, y0: float, x_from: float, step: float):
 	for i in range(zones.size()):
@@ -426,6 +440,8 @@ static func _fill(m: Dictionary, rng: RandomNumberGenerator):
 	for pd in m.pads:
 		var r2: Rect2i = pd.r
 		avoid.append(Rect2(Vector2(r2.position - Vector2i(2, 2)) * T, Vector2(r2.size + Vector2i(4, 4)) * T))
+	for sl in m.get("shop_lamps", []):       # inside a shop and just before its door
+		avoid.append(Rect2((sl as Vector2) - Vector2(4.2, 2.6) * T, Vector2(8.4, 7.0) * T))
 	for st in m.get("shop_stands", []):
 		avoid.append(Rect2((st.p as Vector2) - Vector2(30, 30), Vector2(60, 60)))
 	if m.has("lanes"):

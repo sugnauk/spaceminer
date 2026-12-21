@@ -46,6 +46,10 @@ extends RefCounted
 ##   Security Office: the booking terminal, evidence lockers, a holding
 ##     cell and a waiting bench (_law_office()).
 
+## Stage 5, the capital cities' walk-in shops (city_gen.gd _shop()): the same
+## walls (city_walls()) and fittings (city_fitting(), draw_stand()) round
+## the four display stands surface.gd fills in each shop.
+
 const Items := preload("res://src/stations/shop_items.gd")
 const Refit := preload("res://src/core/refit.gd")
 
@@ -405,6 +409,10 @@ static func _busts(room, z: int, items: Array, at: Callable, browse: Callable, s
 
 # ------------------------------------------------------------------- draw
 
+## The tint slot of a display's shop livery (city stands carry their own).
+static func _livery(room, d: Dictionary) -> int:
+	return int(d.livery) if d.has("livery") else room.ZONE_SLOT + int(Items.ZONES[int(d.zone)].sector)
+
 ## Draw display d's item in its fitting. hl: the display you're at.
 static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 	var t: float = room.t
@@ -456,7 +464,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 		"food":
 			var m2 := str(inf.get("model", ""))
 			if m2 != "" and v.has_sprite(m2):
-				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(room.ZONE_SLOT + 2) / 255.0, 0, fl2, 1), dz + FOOD_BED * V, p.y + 0.2)
+				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(_livery(room, d)) / 255.0, 0, fl2, 1), dz + FOOD_BED * V, p.y + 0.2)
 		"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk":
 			_draw_fitted(room, v, d, inf, dz, fl2)
 		"plinth":
@@ -499,8 +507,76 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 	if d.has("slot"):
 		tint.r = float(d.slot) / 255.0
 	elif base == "whole" or base == "desk":
-		tint = room.tint(room.ZONE_SLOT + int(Items.ZONES[int(d.zone)].sector))
-		tint.b = flash
+		tint = Color(float(_livery(room, d)) / 255.0, 0, flash, 1)
 	if m.begins_with("vx_ship_"):
 		tint = v.engines(tint, v.ENGINES_IDLE)
 	v.put(m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + 0.2)
+
+# -------------------------------------------------- stage 5: city shops
+
+## Fittings of the outfitters' and food shops for a single stand: base ->
+## [model behind the item, model drawn over it ("" for none), solid].
+const STAND_FITTINGS := {
+	"case": ["vx_sh_case", "vx_sh_case_lid", Vector2(40, 18)],
+	"mannequin": ["vx_sh_mannequin", "", Vector2(20, 14)],
+	"dummy": ["vx_sh_mannequin", "", Vector2(20, 14)],
+	"bust": ["vx_sh_bust", "", Vector2(12, 10)],
+	"plinth": ["vx_sh_plinth", "", Vector2(16, 14)],
+	"cabinet": ["vx_sh_med_cabinet", "", Vector2(24, 12)],
+	"crate": ["vx_sh_nade_crate", "", Vector2(18, 12)],
+	"food": ["vx_sh_food_case", "", Vector2(18, 12)],
+	"ammo": ["", "", Vector2(16, 10)],
+}
+## What stands against a city shop's back wall, either side of its counter.
+const CITY_WALLS := {
+	"guns": ["vx_sh_ammo_wall", "vx_sh_ammo_wall"], "armour": ["vx_sh_helmet_wall", "vx_sh_helmet_wall"], "helmets": ["vx_sh_helmet_wall", "vx_sh_helmet_wall"],
+	"threads": ["vx_sh_clothes_rail", "vx_sh_clothes_rail"], "barber": ["vx_sh_barber", "vx_sh_barber"], "pharmacy": ["vx_sh_med_cabinet", "vx_sh_med_cabinet"],
+	"ordnance": ["vx_sh_shell_wall", "vx_sh_shell_wall"], "paint": ["vx_sh_paint_wall", "vx_sh_paint_wall"], "decor": ["vx_decor_shelf", "vx_decor_tree_small"],
+	"law": ["vx_int_locker", "vx_int_locker"], "haulers": ["vx_int_crate_2x2", "vx_int_crate_2x2"],
+	"bar": ["vx_sh_food_fridge", ""], "food2": ["vx_sh_food_fridge", ""],
+}
+
+static func city_walls(zone_id: String) -> Array:
+	if CITY_WALLS.has(zone_id):
+		return CITY_WALLS[zone_id]
+	if FOOD_SHOPS.has(zone_id):
+		return ["vx_sh_food_fridge", "vx_sh_food_fridge"]
+	return ["vx_sh_parts_wall", "vx_sh_parts_wall"]
+
+## The base a single stand shows an item on, whatever shop it is from.
+static func city_fitting(item: Dictionary) -> String:
+	match str(item.kind):
+		"gun":
+			return "case"
+		"mag":
+			return "ammo"
+		"suitset":
+			return "mannequin"
+		"torso", "legs":
+			return "dummy"
+		"helmet", "hair":
+			return "bust"
+		"pack":
+			return "plinth"
+		"medpen":
+			return "cabinet"
+		"grenade":
+			return "crate"
+		"food":
+			return "food"
+	return fitting(item)
+
+static func stand_solid(base: String) -> Vector2:
+	return STAND_FITTINGS[base][2] if STAND_FITTINGS.has(base) else FITTINGS[base][3]
+
+## Draw a whole stand: its fitting, the item in it, and any lid. d is a
+## display ({p, item, zone, base}) with "livery", its shop's tint slot.
+static func draw_stand(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
+	var base := str(d.base)
+	var ft: Array = STAND_FITTINGS[base] if STAND_FITTINGS.has(base) else [FITTINGS[base][0], ""]
+	var tint := Color(float(d.get("slot", d.livery)) / 255.0, 0, 0, 1)
+	if str(ft[0]) != "":
+		v.put(str(ft[0]), d.p, 0.0, 1.0, tint, dz, d.p.y)
+	draw(room, v, d, inf, dz, hl)
+	if str(ft[1]) != "":
+		v.put(str(ft[1]), d.p, 0.0, 1.0, tint, dz, d.p.y + 0.4)
