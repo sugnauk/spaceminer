@@ -116,6 +116,7 @@ const DEFS := [
 	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["suit_light", "Suit light on/off (off: harder to spot in the dark)", "Combat on foot", "combat", [KEY_L], [JOY_BUTTON_DPAD_UP], {}],
+	["foot_flare", "Throw a flare (night jobs on planets: lights the ground)", "Combat on foot", "combat", [KEY_G], [JOY_BUTTON_LEFT_STICK], {}],
 	["gun_next", "Next weapon", "Combat on foot", "combat", ["m5"], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["gun_prev", "Previous weapon", "Combat on foot", "combat", ["m4"], [JOY_BUTTON_DPAD_LEFT], {}],
 	["gun_1", "Weapon 1", "Combat on foot", "combat", [KEY_1], [], {"pad": "gun_next"}],
