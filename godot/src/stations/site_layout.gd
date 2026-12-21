@@ -82,7 +82,7 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator) -> Dictio
 	var th: Dictionary = THEMES.get(theme, THEMES.derelict)
 	var sz := size_of(tier, rng)
 	var b := {"w": sz.x, "h": sz.y, "theme": theme, "tier": tier, "rooms": [], "tiles": {}, "doors": [],
-		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": []}
+		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": [], "pockets": []}
 	match theme:
 		"cave", "prison":
 			_cave(b, rng)
@@ -796,7 +796,7 @@ static func _finish(b: Dictionary, th: Dictionary, rng: RandomNumberGenerator) -
 			"cut": rm.get("cut", Rect2i()), "cols": rm.get("cols", [])})
 	return {"w": w, "h": h, "theme": b.theme, "rooms": out_rooms, "tiles": tiles, "doors": doors,
 		"start": start, "goal": goal, "dist": dist, "links": b.links.values(), "breaches": b.breaches,
-		"grid": Vector2i(w / 21, h / 15)}
+		"grid": Vector2i(w / 21, h / 15), "pockets": b.pockets}
 
 ## After the room shapes: dig every corridor end back in to open floor, so a
 ## caved-in corner or a column in front of a door can't seal it.
@@ -962,6 +962,8 @@ static func _pocket(b: Dictionary, ch: Array, nz: FastNoiseLite, rng: RandomNumb
 			continue
 		_tunnel(b.tiles, p0, p1, 1.1, 1.5, 1.5, nz, rng)
 		_cavern(b.tiles, p1, rr * 1.2, rr, nz)
+		# kept for cave ambushes and a boss's back exit (site_dark.gd)
+		b.pockets.append({"mouth": p0, "end": p1, "room": i, "r": rr})
 		return
 
 ## Ragged edges: smooth noise pushes each stretch of wall a tile or two in

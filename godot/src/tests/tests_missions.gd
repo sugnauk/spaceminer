@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1646,3 +1646,81 @@ func test_deserted_power():
 		SP.restore(room, true)
 		ok(not SP.vacuum(room, (Vector2(vq) + Vector2(0.5, 0.5)) * room.T), "power brings the air back to the vented modules")
 	_leave(room)
+
+## Missions play item 3 (site_dark.gd): dark caves where the suit light
+## matters, ambushes from side tunnels, a boss who bolts for a back exit.
+func test_dark_caves():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var gr = g.ground
+	var room = _board("bounty", 4246, {"mtwist": "reinforce"})
+	if room == null:
+		return
+	ok(room.theme() == "cave" and not room.dark.is_empty(), "a bounty is a cave with the dark helpers on")
+	var lit: int = room.dark.lit.size()
+	ok(lit >= 2 and lit < room.rooms.size(), "only some caverns keep their lanterns (%d of %d)" % [lit, room.rooms.size()])
+	ok(room.dark.lit.has(room.start_room) and room.dark.lit.has(room.goal_room), "the entry and the hideout stay lit")
+	var unlit := 0
+	for i in range(room.lamps.size()):
+		if room.lamp_light(i, room.lamps[i]).is_empty():
+			unlit += 1
+	ok(unlit > 0, "cave lamps in dark caverns are out (%d of %d)" % [unlit, room.lamps.size()])
+	ok(not room.dark.pockets.is_empty(), "the cave has side tunnels (%d)" % room.dark.pockets.size())
+	ok(not room.dark.ambush.is_empty(), "guards wait in a side tunnel (%d squads)" % room.dark.ambush.size())
+	if not room.dark.ambush.is_empty():
+		var am: Dictionary = room.dark.ambush[0]
+		var e: Dictionary = am.squad[0]
+		ok(str(e.state) == "ambush" and e.p.distance_to(am.pk.end) < room.T * 3.0, "an ambusher lurks at the tunnel's end")
+		room.t = 10.0
+		room.player.p = room.exit_p
+		room.step_enemy(e, 0.05)
+		ok(str(e.state) == "ambush", "it waits while you are far off")
+		room.player.p = room.clear_spot(am.pk.mouth)
+		room.step_enemy(e, 0.05)
+		ok(str(e.state) == "fight" and bool(e.get("hunt", false)) and am.sprung, "passing the mouth springs the ambush")
+		for o in am.squad:
+			ok(str(o.state) == "fight", "the whole squad rushes out")
+	# the suit light: off in the dark, they only spot you close
+	var dark_p := Vector2.INF
+	for q in room.tiles:
+		var p: Vector2 = (Vector2(q) + Vector2(0.5, 0.5)) * room.T
+		if room.lmap.at(p).get_luminance() < 0.05:
+			dark_p = p
+			break
+	ok(dark_p != Vector2.INF, "the cave has pitch-dark floor")
+	room.player.p = dark_p
+	room.player.last_shot = -99.0
+	room._process(0.05)
+	ok(is_equal_approx(room.see_r(), room.SEE_R), "with the suit light on they see you as far as ever")
+	room.SiteDark.toggle(room)
+	room._process(0.05)
+	ok(not room.dark.on and room.see_r() < room.SEE_R * 0.5, "light off in the dark: spotted only up close (%d)" % int(room.see_r()))
+	room.player.last_shot = room.t
+	room._process(0.05)
+	ok(is_equal_approx(room.see_r(), room.SEE_R), "a shot gives you away")
+	room.player.p = room.exit_p
+	room.player.last_shot = -99.0
+	room._process(0.05)
+	ok(room.see_r() > room.SEE_R * 0.5, "in the lit entry cavern the dark doesn't hide you")
+	room.SiteDark.toggle(room)
+	ok(room.dark.on, "the light switches back on")
+	# a cave boss may bolt for the back exit without the flee twist
+	room.dark.run = true
+	var boss: Dictionary = {}
+	for e in room.enemies:
+		if e.boss:
+			boss = e
+	boss.hp = float(boss.max_hp) * 0.4
+	room._process(0.05)
+	var at_end := false
+	for pk in room.dark.pockets:
+		if room.pod_p.distance_to(pk.end) < 1.0:
+			at_end = true
+	ok(boss.get("runner", false) and at_end, "a badly hurt cave boss runs for a back exit down a side tunnel")
+	ok(not bool(gr.active().get("tw_on", false)), "the run doesn't use up the contract's own twist")
+	var failed := _log("foot:bounty", "failed")
+	boss.p = room.pod_p + Vector2(8, 0)
+	boss.state = "fight"
+	room._process(0.05)
+	ok(gr.active().is_empty() and _log("foot:bounty", "failed") == failed + 1, "a boss who reaches the back exit gets away")
+	g.scenes.exit({})

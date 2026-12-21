@@ -66,7 +66,7 @@ const MOODS := {
 	"outpost": {"sun_col": Color(1.0, 0.9, 0.74), "sun_power": 0.5, "amb": Color(0.11, 0.11, 0.13),
 		"fill": Color(0.3, 0.28, 0.27), "rim": Color(1.0, 0.55, 0.2), "k": 1.25},
 	# outlaw cave hideout in an asteroid: black rock, lantern pools, glow
-	"cave": {"sun_col": Color(0.7, 0.66, 0.6), "sun_power": 0.16, "amb": Color(0.045, 0.04, 0.04),
+	"cave": {"sun_col": Color(0.7, 0.66, 0.6), "sun_power": 0.12, "amb": Color(0.032, 0.029, 0.03),
 		"fill": Color(0.14, 0.12, 0.11), "rim": Color(1.0, 0.6, 0.3), "k": 1.5},
 	# Gravelock: sodium-lit rock and cold cell blocks
 	"prison": {"sun_col": Color(0.88, 0.9, 0.95), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.12),

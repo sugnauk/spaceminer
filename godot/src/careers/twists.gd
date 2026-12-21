@@ -332,7 +332,8 @@ func foot_debrief(m: Dictionary) -> String:
 		"rival":
 			return "⚑ Twist: a rival crew boarded for the prize"
 		"flee":
-			return "⚑ Twist: %s ran for an escape shuttle" % str(m.get("boss", "the target"))
+			var way := "a back way out of the cave" if str(m.get("type", "")) == "bounty" else "an escape shuttle"
+			return "⚑ Twist: %s ran for %s" % [str(m.get("boss", "the target")), way]
 		"distress":
 			return "⚑ Twist: you patched up a stranded crewman" if str(m.get("tw_end", "")) == "met" else "⚑ Twist: a distress call went unanswered"
 	return ""
