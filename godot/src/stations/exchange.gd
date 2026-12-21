@@ -89,6 +89,7 @@ var ZOOM := 4.2
 const REACH := 24.0             # how close you must stand to a display
 const SPEED := 104.0            # walking speed (wu/s)
 const ZONE_SLOT := 48           # sector livery slots: 48 + sector index
+const PAINT_SLOTS := [42, 43, 44, 45, 46, 47]   # the paint shop's schemes (mineral slots: nothing here is ore)
 const HALL_SLOT := 56           # hall livery
 const SKIN_SLOTS := [54, 55]   # crowd skin tones (free livery slots; 62, 63 are crowd hair)
 const LAMP_COL := Color(1.0, 0.78, 0.5)
@@ -182,6 +183,7 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("amb_col", Color(str(rs.amb)))
 	for i in range(Items.SECTORS.size()):
 		vox.set_tint(ZONE_SLOT + i, Items.SECTORS[i].livery)
+	vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
 	vox.set_tint(HALL_SLOT, DEN_HALL if den else Color(str(rs.hall)))
 	var skins: Array = ["#e8c4a0", "#8a5a38"]
 	for i in range(SKIN_SLOTS.size()):
@@ -793,18 +795,19 @@ func build_gear(f: int):
 		add_spot("sit", at(f, x, 3.2) + Vector2(-4.5, 3.0), PI * 0.5, 0)
 	decor("planter", at(f, 40.5, 1.2), 0.0, Vector2(26, 18))
 
-## The shipworks: a lounge on the mezzanine, a cargo pickup in front.
+## The shipworks: a lounge on the mezzanine, a cargo pickup in front, both
+## east of the shops (paint and decor end at column 52).
 func build_ship(f: int):
-	add_prop("vx_int_screen", at(f, 52.0, -0.1), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
-	for x in [47.5, 52.0, 56.5]:
+	add_prop("vx_int_screen", at(f, 56.0, -0.1), HALL_SLOT, 0.0, Vector2.ZERO, DECK_Z)
+	for x in [54.2, 57.6]:
 		decor("bench", at(f, x, 3.2), 0.0, Vector2(20, 10))
 		add_spot("sit", at(f, x, 3.2) + Vector2(4.5, 3.0), PI * 0.5, 0)
-	for x in [43.0, 47.0, 51.0, 55.0]:
+	for x in [43.0, 54.0, 57.0]:
 		if int(x) % 2 == 1:
 			add_prop("vx_int_crate_2x2", at(f, x, ROW_S + 3.0), HALL_SLOT, 0.0, Vector2(30, 24))
 		else:
 			Clutter.pile(_clut_add, "cargo", at(f, x, ROW_S + 3.0), 2, Vector2.RIGHT, 22.0)
-	add_prop("vx_int_loader_bot", at(f, 49.0, ROW_S + 1.4), HALL_SLOT, 0.0, Vector2(20, 16))
+	add_prop("vx_int_loader_bot", at(f, 55.6, ROW_S + 1.4), HALL_SLOT, 0.0, Vector2(20, 16))
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
 ## Free space in the front row and the west end of the mezzanine: vending,
@@ -855,7 +858,7 @@ func fill_rows(f: int):
 func _dress_garden(r: Rect2, north: bool):
 	var back := r.position.y + 0.9 * T if north else r.end.y - 0.9 * T
 	var dir := 1.0 if north else -1.0
-	add_prop("vx_decor_tree_big", Vector2(r.end.x - 1.4 * T, back), 0, 0.0, Vector2(40, 28))
+	add_prop("vx_decor_tree_small", Vector2(r.end.x - 0.9 * T, back), 0, 0.0, Vector2(20, 18))
 	add_prop("vx_decor_palm", Vector2(r.position.x + 0.4 * T, back + dir * 1.1 * T), 0, 0.0, Vector2(14, 12))
 	add_prop("vx_decor_bloom", Vector2(r.end.x - 0.5 * T, back + dir * 2.0 * T), 0, 0.0, Vector2(12, 12))
 	add_prop("vx_decor_bamboo", Vector2(r.position.x + 0.4 * T, back + dir * 2.4 * T), 0, 0.0, Vector2(14, 10))
@@ -1006,7 +1009,7 @@ func zone_tag(z: int) -> Array:
 	var up: bool = Items.ZONES[z].row == "n"
 	# a showroom's low open front: the sign hangs low over it
 	if Showroom.front_model(str(Items.ZONES[z].id), up) != "":
-		return [shop_front(z), DECK_Z + 26.0 * V]
+		return [shop_front(z), DECK_Z + Showroom.sign_h(str(Items.ZONES[z].id)) * V]
 	return [shop_front(z), (DECK_Z + 50.0 * V) if up else 30.0 * V]
 
 # ------------------------------------------------------------------ lifts

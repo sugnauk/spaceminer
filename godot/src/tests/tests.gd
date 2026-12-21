@@ -1891,9 +1891,38 @@ func test_showroom(room):
 			laid = false
 			print("  showroom %s: %s" % [zid, str(ds.map(func(d): return str(d.base)))])
 	ok(laid, "hair and helmets stand on busts, clothes on mannequins, health shots in a cabinet, grenades in a crate and dishes on warmers")
+	# shops stage 4c: the Shipworks floor, real parts on benches and stands
+	var SR = preload("res://src/stations/showroom.gd")
+	var ship_d: Array = []
+	var fitted2 := true
+	var held := true
+	for zid in SR.SHIP_SHOPS:
+		var zz: int = I.zone_index(zid)
+		if not room.zone_open(zz):
+			continue
+		var ds: Array = room.displays.filter(func(d): return int(d.zone) == zz and not str(d.item.kind) in ["catalogue", "paintshop"])
+		ship_d.append_array(ds)
+		if ds.is_empty() or ds.size() < mini(6, room.items.stock(zid).filter(func(it): return not str(it.kind) in ["catalogue", "paintshop"]).size()):
+			fitted2 = false
+			print("  shipworks %s: %d displays" % [zid, ds.size()])
+		for d in ds:
+			var fm := str(SR.FITTINGS.get(str(d.base), [""])[0])
+			var im := str(room.items.info(d.item).model)
+			if str(d.item.kind) == "unit" and g.get("vworld") == null:
+				im = fm        # headless runs have no world art to name the craft
+			if not SR.FITTINGS.has(str(d.base)) or (fm != "" and not room.vox.has_sprite(fm)) or not room.vox.has_sprite(im) or im.begins_with("vx_holo_"):
+				held = false
+				print("  shipworks %s: %s on %s shows %s" % [zid, d.item, d.base, im])
+	ok(fitted2, "every Shipworks shop lays out its whole stock (%d displays)" % ship_d.size())
+	ok(held, "each stands on a fitting as a real model, no holograms")
+	for k in g.sguns.ORDER:
+		ok(room.vox.has_sprite("vx_sh_sgun_" + k), "the %s ship gun has a model" % k)
+	for k in I.SLOT_PART.values() + g.db.data.UP.map(func(u): return u.key):
+		if not room.vox.has_sprite(I.PART + str(k)):
+			ok(false, "ship part model %s is built" % k)
 	# every display has a free spot within reach to stand on
 	var all_reach := true
-	for d in guns + room.displays.filter(func(d): return int(d.zone) == az):
+	for d in guns + ship_d + room.displays.filter(func(d): return int(d.zone) == az):
 		var found := false
 		for k in range(48):
 			var q: Vector2 = d.p + Vector2(0, 10) + Vector2.from_angle(k * TAU / 16.0) * (8.0 + 5.0 * (k / 16))

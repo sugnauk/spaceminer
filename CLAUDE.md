@@ -10,7 +10,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `godot/content.json` | Generated data. **Edit `tools/content*.py` and run `python3 tools/content.py`**; CI fails on drift. Early indices are saved as ints: never reorder |
 | `godot/src/<area>/` | One module per system (below) |
 | `godot/src/tests/` | Headless test suites and probes |
-| `art/voxel/pipeline/` | Voxel kits by place: `city`, `deserted`, `facility`, `bunker`, `breach`, `prison`, `cargo` (base cargo bay), `gates`, `showroom` (station shop fittings), `atelier` (hub base furniture), `armoury`, `guns` (every personal gun's models), `suits` |
+| `art/voxel/pipeline/` | Voxel kits by place: `city`, `deserted`, `facility`, `bunker`, `breach`, `prison`, `cargo` (base cargo bay), `gates`, `showroom` + `shipworks` (station shop fittings, ship parts), `atelier` (hub base furniture), `armoury`, `guns` (every personal gun's models), `suits` |
 | `godot/tools/` | Dev and screenshot scripts (`*_shot.gd` incl. `ui_shot.gd` for any window, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`); usage in `docs/SYSTEMS.md` |
 | `tools/` | `content.py` (data), `release.py` (CI release), `audio.py`, `brand*.py`, `test.sh` |
 | `changes/` | Patch-note fragments (one per PR) |

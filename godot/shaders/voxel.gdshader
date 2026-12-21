@@ -23,7 +23,7 @@ render_mode unshaded;
 // voxel.gd) so tall columns can project outside the footprint. Per draw, the
 // modulate colour carries: r = primary tint index / 255, g = secondary tint
 // index / 255 (or 1 = volume atlas), b = depth bound / 255, a = 1 - flash / 2.
-// Volume atlases use r % 64 >= 48 as a livery slot (see voxel_world.gd) and
+// Volume atlases use r % 64 >= livery_from (48) as a livery slot (see voxel_world.gd) and
 // r / 64 as the engine state (voxel.gd ENGINES_*: running, idle, off).
 
 uniform sampler2D palette : filter_nearest;     // 256 x 2: colour; (emit/4, metal)
@@ -37,6 +37,7 @@ uniform vec3 fill_dir = vec3(0.25, 0.75, 0.6);   // camera-side fill so faces tu
 uniform vec3 fill_col : source_color = vec3(0.42, 0.46, 0.56);
 uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock materials
 uniform float voxel_world = 1.5;                // world units per voxel
+uniform int livery_from = 48;                    // first livery slot (a layer with no minerals can lower it)
 uniform float view_tan = 0.0;                   // tan(view angle from straight down)
 uniform float bands = 6.0;                      // light quantisation (pixel-art banding)
 uniform float grain = 0.12;                     // per-voxel albedo jitter
@@ -430,7 +431,7 @@ void fragment() {
 		int li = int(vcol.r * 255.0 + 0.5);
 		int eng = atlas ? li / 64 : 0;         // engine state: 0 running, 1 idle, 2 off
 		if (atlas) li = li % 64;
-		if (atlas && li >= 48 && (mat == 3 || mat == 4))
+		if (atlas && li >= livery_from && (mat == 3 || mat == 4))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 ? 1 : 0), 0).rgb;
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
