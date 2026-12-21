@@ -42,6 +42,10 @@ func shown() -> bool:
 			return false
 	if n.get("leaving") == true or n.get("dead") == true:
 		return false
+	# UI overhaul stage 3: a shop's item card fills that corner
+	var sp = n.get("panel")
+	if sp is Object and is_instance_valid(sp) and sp.get("card") is CanvasItem and (sp.card as CanvasItem).visible and n.get("near") is Dictionary and (n.near as Dictionary).has("item"):
+		return false
 	return g.area_map.available()
 
 func _process(_dt: float):

@@ -853,6 +853,7 @@ func info(item: Dictionary) -> Dictionary:
 	var rp = g.get("reputation")
 	if rp != null:
 		rp.shop_adjust(d, item)
+	_dest_info(d, item)
 	if d.lock == "" and not d.owned and not g.industry.can_pay(d.price, {}):
 		d["short"] = true
 	return d
@@ -906,6 +907,158 @@ func buy_set(key: String) -> bool:
 		g.notify("Bought: %s set" % str(Suits.SETS[key].name), Color("#8fe07a"))
 	return true
 
+# ------------------------------------------------------------ delivery
+
+## UI overhaul stage 3 (Angus 2026-12-21): personal kit you buy goes where
+## you choose on the shop card: "you" (worn, in your hands or pack, on your
+## belt, eaten) or "ship" (your ship's weapon wall, armour stands, med
+## station or fridge, gear.gd). The shop's crew deliver to your ship while
+## it is parked in this station's hangar or at this city's port; nothing is
+## ever delivered to your base: you stock that yourself. The choice is
+## remembered (S.gear.dest) and flips with the shop_dest key (F).
+const DEST_KINDS := ["gun", "helmet", "torso", "legs", "pack", "suitset", "medpen", "food"]
+
+func dest_applies(item: Dictionary) -> bool:
+	return str(item.get("kind", "")) in DEST_KINDS and g.get("gear") != null
+
+## Your choice: "you" or "ship".
+func dest_pref() -> String:
+	return "ship" if g.get("gear") != null and str(g.gear.st().get("dest", "you")) == "ship" else "you"
+
+func set_dest(d: String):
+	if g.get("gear") != null:
+		g.gear.st().dest = "ship" if d == "ship" else "you"
+
+func toggle_dest():
+	set_dest("you" if dest_pref() == "ship" else "ship")
+
+## Your ship is parked where the shop's crew can reach it.
+func ship_parked() -> bool:
+	if city:
+		return true
+	var ex = g.get("exchange")
+	return ex != null and ex.inside()
+
+## Why an item can't go to a place now ("" when it can).
+func dest_lock(item: Dictionary, d: String) -> String:
+	var k := str(item.kind)
+	var key := str(item.get("key", ""))
+	var p = g.personal
+	var gr = g.gear
+	if d == "ship":
+		if not ship_parked():
+			return "Your ship isn't parked here"
+		var cap: Dictionary = gr.capacity()
+		match k:
+			"gun":
+				if gr.rack().size() >= int(cap.get("guns", 0)):
+					return "Weapon wall full"
+			"medpen":
+				if int(gr.st().medcab) >= int(cap.get("meds", 0)):
+					return "Med station full"
+			"food":
+				if gr.count(gr.st().fridge) >= int(cap.get("food", 0)):
+					return "Fridge full"
+		return ""
+	match k:
+		"gun":
+			var lo = g.get("loadout")
+			if lo != null and not lo.can_carry(key):
+				return "No room on you"
+		"medpen":
+			if int(p.st().medpens) >= int(p.MEDPEN_MAX):
+				return "Belt full"
+		"food":
+			if float(p.st().fed) > 0.0 and gr.count(gr.st().pouch) >= int(gr.POUCH_MAX):
+				return "Pouch full"
+	return ""
+
+## Where an item you buy now goes: your choice, unless only the other
+## place can take it.
+func dest_for(item: Dictionary) -> String:
+	var d := dest_pref()
+	var o := "you" if d == "ship" else "ship"
+	if dest_lock(item, d) != "" and dest_lock(item, o) == "":
+		return o
+	return d
+
+## Card info for the "where it goes" box: dest, and each place's lock.
+func _dest_info(d: Dictionary, item: Dictionary):
+	if not dest_applies(item) or bool(d.owned) or str(d.lock) != "" or d.get("info_only", false):
+		return
+	var lk := {"you": dest_lock(item, "you"), "ship": dest_lock(item, "ship")}
+	d["dest"] = dest_for(item)
+	d["dest_lock"] = lk
+	if lk.you != "" and lk.ship != "":
+		d.lock = "%s, and %s" % [str(lk.you), str(lk.ship).to_lower()]
+		return
+	if d.dest == "ship":
+		d.verb = "Buy, send to ship"
+
+## Buy and have the shop's crew carry it to your ship.
+func _buy_to_ship(item: Dictionary) -> bool:
+	var k := str(item.kind)
+	var key := str(item.get("key", ""))
+	var p = g.personal
+	var gr = g.gear
+	var lk := dest_lock(item, "ship")
+	if lk != "":
+		g.notify(lk, Color("#ff8a4a"))
+		return false
+	var price := 0.0
+	var nm := ""
+	var where := ""
+	match k:
+		"gun":
+			var w: Dictionary = p.WEAPONS.get(key, {})
+			if w.is_empty() or w.get("rare", false):
+				return false
+			price = float(w.price)
+			nm = str(w.name)
+			where = "weapon wall"
+		"helmet", "torso", "legs", "pack":
+			var it: Dictionary = p.catalogue(k).get(key, {})
+			if it.is_empty() or it.get("rare", false):
+				return false
+			price = float(it.price)
+			nm = str(it.name)
+			where = "armour stand"
+		"suitset":
+			price = set_missing_price(key) * markup("suitset")
+			nm = "%s set" % str(Suits.SETS.get(key, {}).get("name", key))
+			where = "armour stand"
+		"medpen":
+			price = float(p.MEDPEN_PRICE)
+			nm = "Health shot"
+			where = "med station"
+		"food":
+			var f: Dictionary = p.FOODS.get(key, {})
+			if f.is_empty():
+				return false
+			price = float(f.price)
+			nm = str(f.name)
+			where = "fridge"
+		_:
+			return false
+	if float(g.S.credits) < price:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - price
+	match k:
+		"gun":
+			gr.rack().append({"key": key, "r": 0})
+		"helmet", "torso", "legs", "pack":
+			p.grant(k, key)
+		"suitset":
+			for sl in ["torso", "legs", "helmet"]:
+				p.grant(sl, key)
+		"medpen":
+			gr.st().medcab = int(gr.st().medcab) + 1
+		"food":
+			gr._add(gr.st().fridge, key, 1)
+	g.notify("Bought: %s, sent to your ship's %s" % [nm, where], Color("#8fe07a"))
+	return true
+
 func buy(item: Dictionary) -> bool:
 	var rp = g.get("reputation")
 	if rp == null:
@@ -922,6 +1075,13 @@ func _buy(item: Dictionary) -> bool:
 	if _trade_has(item):
 		return bool(g.get("trade").item_buy(item, int(g.S.current), VENDOR))
 	var p = g.get("personal")
+	if dest_applies(item) and not bool(info(item).owned):
+		if dest_for(item) == "ship":
+			return _buy_to_ship(item)
+		var lk := dest_lock(item, "you")
+		if lk != "" and str(item.kind) == "gun":
+			g.notify(lk + ": send it to your ship", Color("#ff8a4a"))
+			return false
 	match str(item.kind):
 		"upgrade":
 			return g.buy_upgrade(str(item.key))

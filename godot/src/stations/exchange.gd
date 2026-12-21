@@ -1233,6 +1233,11 @@ func _unhandled_input(e: InputEvent):
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif g.controls.hit(e, "shop_dest") and near is Dictionary and near.has("item") and items.dest_applies(near.item):
+		# UI overhaul stage 3: keep it on you, or send it to your ship
+		items.toggle_dest()
+		g.audio.play("tick", Vector2.ZERO)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
 		interact()
 		get_viewport().set_input_as_handled()

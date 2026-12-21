@@ -131,6 +131,7 @@ const DEFS := [
 
 	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
 	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [], [], {"kb": "interact", "pad": "interact"}],
+	["shop_dest", "Shops: keep what you buy on you, or send it to your ship", "On foot", "shop", [KEY_F], [JOY_BUTTON_X], {}],
 
 	# controls audit (v0.192): hold thrust in the pilot seat to launch, so
 	# Space only ever fires in flight; bind a key here to launch on a press

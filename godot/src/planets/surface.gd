@@ -770,6 +770,16 @@ func use_stand(st: Dictionary):
 	stand_key = ""
 
 ## The stand card: the station display card (shop_card.gd), on the right.
+## UI overhaul stage 3: the shop_dest key flips where a stand's kit goes
+## (shop_items.gd). True when a stand card was open.
+func stand_dest() -> bool:
+	if not (near is Dictionary and str(near.get("kind", "")) == "sf_stand") or stand_items == null:
+		return false
+	stand_items.toggle_dest()
+	stand_key = ""
+	g.audio.play("tick", Vector2.ZERO)
+	return true
+
 func stand_card_update():
 	var st = near.get("s") if near is Dictionary and str(near.get("kind", "")) == "sf_stand" else null
 	if stand_card == null:
@@ -783,7 +793,7 @@ func stand_card_update():
 	if not stand_card.visible:
 		stand_key = ""
 		return
-	var key: String = str(st.item) + str(g.S.credits) + g.controls.shown_device() + str(g.touch)
+	var key: String = str(st.item) + str(g.S.credits) + g.controls.shown_device() + str(g.touch) + str(g.gear.st().get("dest", "you"))
 	if key != stand_key:
 		stand_key = key
 		for c in stand_box.get_children():
@@ -792,7 +802,7 @@ func stand_card_update():
 		var tint: Color = ShopItems.livery(int(st.zi)) if int(st.zi) >= 0 else Style.EXCHANGE
 		stand_card.add_theme_stylebox_override("panel", Kiosk.frame(tint, 10.0))
 		ShopCard.build(g, stand_box, st.item, stand_info(st), int(st.zi), func(text, col):
-			return Kiosk.action_bar(g, text, func(): use_stand(st), col, Kiosk.key_for(g, "interact"), true), {"preview": false})
+			return Kiosk.action_bar(g, text, func(): use_stand(st), col, Kiosk.key_for(g, "interact"), true), {"preview": false, "redraw": func(): stand_key = ""})
 	stand_card.reset_size()
 	var vs := get_viewport_rect().size
 	stand_card.position = Vector2(vs.x - stand_card.size.x - 12.0, clampf(76.0, 8.0, maxf(8.0, vs.y - stand_card.size.y - 40.0))).round()
