@@ -297,7 +297,7 @@ func play(kind: String, tier: int) -> Dictionary:
 ## the two sides' sim strengths. The pilot is a careful one: it falls back to
 ## the safe line at half hull and out again once patched up, and its battle
 ## ends when it is shot down; --mb-reckless never falls back and always comes
-## back out. --mb-capital parks a Bastion with three Kestrels aboard behind
+## back out. --mb-ult starts with a full war charge. --mb-capital parks a Bastion with three Kestrels aboard behind
 ## the line and flies from it. Targets (plan section 4): 4 to 8 kills, under
 ## one ship lost a battle, the capital lost in under 1 in 10.
 func battle(tier: int) -> Dictionary:
@@ -316,6 +316,8 @@ func battle(tier: int) -> Dictionary:
 	seed(9000 + tier * 13 + int(_arg("--mb-seed", "0")) * 77)      # setup() starts every run on the same seed
 	g.battle.rng.seed = randi()
 	g.pilot.rng.seed = randi()
+	if "--mb-ult" in OS.get_cmdline_user_args():
+		g.abilities.st().charge = g.ults.FULL
 	if not idle:
 		g.gevents.join(int(e.id))
 	g.S.player = e.p + (Vector2(300, 0) if not idle else Vector2(300, 1900))
