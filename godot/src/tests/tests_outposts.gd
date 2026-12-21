@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_claim, test_planner, test_drills, test_lift, test_raids, test_claim_map, test_claim_landing, test_claim_save, test_claim_ui]
+	return [test_claim, test_planner, test_drills, test_lift, test_raids, test_full_raid, test_lab, test_presence, test_claim_map, test_claim_landing, test_claim_save, test_claim_ui]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -158,11 +158,20 @@ func test_lift():
 	ok(op.lift(wi) == 0 and op.silo_units(wi) == 50, "nothing goes up by itself")
 	var sp: Array = op.free_spots(wi, "uplink")
 	ok(op.place(wi, "uplink", sp[0].x, sp[0].y) >= 0, "build a comms uplink")
+	g.cbay.st().base = {}
 	var s0: int = int(g.S.stock[1])
-	var c0 := float(g.S.credits)
+	var sold0 := float(g.S.market.sold[1])
 	var n: int = op.lift(wi)
 	ok(n == int(floor(50 * Outposts.UPLINK_KEEP)), "the uplink sends 85%% up (%d)" % n)
-	ok(op.silo_units(wi) == 0 and (int(g.S.stock[1]) > s0 or float(g.S.credits) > c0), "into corporation stock (or sold)")
+	var bay: int = int(g.cbay.items("base").get("ore:1", 0))
+	ok(op.silo_units(wi) == 0 and int(g.S.stock[1]) - s0 + bay == n, "into corporation stock and the base's cargo bay")
+	ok(is_equal_approx(float(g.S.market.sold[1]), sold0), "the lift sells nothing (stage 8)")
+	# contraband never goes up
+	op.silo(wi)["illicit:starsalt"] = 5
+	op.lift(wi)
+	ok(int(op.silo(wi).get("illicit:starsalt", 0)) == 5, "contraband stays in the silo")
+	op.silo(wi).clear()
+	g.cbay.st().base = {}
 	# your station above takes it all
 	g.colonies.colony(wi).stage = 1
 	op.silo(wi)["1"] = 40
@@ -219,6 +228,95 @@ func test_raids():
 	g.S.current = core if core >= 0 else 0
 	op.start_raid(wi)
 	ok(not op.raid_active(wi), "a raid while you're away is settled by the turrets")
+
+## Stage 8: a silo left full too long draws raiders, even in lawful space.
+func test_full_raid():
+	var op = g.outposts
+	open_all()
+	var wi := world("core")
+	if wi < 0:
+		wi = world()
+	g.S.credits = 2000000.0
+	if not op.has_claim(wi):
+		op.claim(wi)
+	ok(float(op.claim_of(wi).get("raid_t", -1.0)) < 0.0 or g.universe.security_of_planet(wi) != "core", "no timed raids here")
+	op.silo(wi)["1"] = op.silo_cap(wi)
+	ok(op.full_left(wi) >= 0.0, "a full silo starts the clock")
+	g.S.current = wi + 1 if wi + 1 < g.db.planets.size() else 0
+	op.step(Outposts.FULL_RAID * 0.5)
+	ok(not op.raid_active(wi) and op.full_left(wi) > 0.0, "raiders don't come at once")
+	var lost0 := int(op.st().raids_lost) + int(op.st().raids_won)
+	op.step(Outposts.FULL_RAID * 0.5 + 1.0)
+	ok(int(op.st().raids_lost) + int(op.st().raids_won) == lost0 + 1, "left full too long, raiders hit it")
+	# collected in time: no raid
+	op.silo(wi).clear()
+	op.silo(wi)["1"] = op.silo_cap(wi)
+	op.step(Outposts.FULL_RAID * 0.5)
+	op.silo(wi)["1"] = 10
+	op.step(Outposts.FULL_RAID)
+	ok(int(op.st().raids_lost) + int(op.st().raids_won) == lost0 + 1 and op.full_left(wi) < 0.0, "collect it and they leave it alone")
+	# contraband brings them twice as fast
+	op.silo(wi)["1"] = op.silo_cap(wi) - 4
+	op.silo(wi)["illicit:starsalt"] = 4
+	ok(is_equal_approx(op.full_limit(wi), Outposts.FULL_RAID * 0.5), "contraband in the silo halves the wait")
+	op.silo(wi).clear()
+
+## Stage 8: the criminal career's drug lab cooks contraband into the silo.
+func test_lab():
+	var op = g.outposts
+	var wi := claimed("outer")
+	if wi < 0:
+		return
+	g.smuggling.st().trust = {}
+	ok(op.lab_lock(wi).begins_with("Needs a smuggler"), "a lab needs a smuggler contact's trust")
+	var ck: String = str(g.smuggling.contacts().keys()[0])
+	g.smuggling.st().trust[ck] = Outposts.LAB_TRUST
+	ok(op.lab_lock(wi) == "", "with it, a lab can go up out here")
+	var core := world("core")
+	if core >= 0:
+		ok(op.lab_lock(core) != "", "but not in well-policed space")
+	var sp: Array = op.free_spots(wi, "solar")
+	op.place(wi, "solar", sp[0].x, sp[0].y)
+	sp = op.free_spots(wi, "solar")
+	op.place(wi, "solar", sp[0].x, sp[0].y)
+	sp = op.free_spots(wi, "lab")
+	ok(not sp.is_empty() and op.place(wi, "lab", sp[0].x, sp[0].y) >= 0, "build a drug lab")
+	op.silo(wi).clear()
+	var key: String = "illicit:" + op.lab_product(wi)
+	op.step(3.0 / op.lab_rate(wi), false)
+	ok(int(op.silo(wi).get(key, 0)) >= 2, "it cooks %s into the silo (%d)" % [op.lab_product(wi), int(op.silo(wi).get(key, 0))])
+	ok(op.silo_text(wi).contains(str(g.contraband.GOODS[op.lab_product(wi)].name)), "the silo names it")
+	var h0: int = g.contraband.total()
+	var n: int = op.load_hold(wi)
+	ok(n > 0 and g.contraband.total() == h0 + n, "collect it into the smuggler's hold")
+	g.contraband.st().hold = {}
+	g.contraband.st().hidden = {}
+	g.contraband.st().ghost = {}
+	g.smuggling.st().trust = {}
+
+## Economy stage 4: your base, outposts and drones count in the galaxy sim.
+func test_presence():
+	var pr = g.presence
+	var bsi: int = g.home.base_si()
+	ok(bool(pr.of(bsi).base) and pr.score(bsi) >= pr.W_BASE, "your base is a presence in its system")
+	var wi := claimed("outer")
+	if wi < 0:
+		return
+	var si: int = g.db.system_of(wi)
+	ok(int(pr.of(si).outposts) >= 1, "an outpost counts where it stands")
+	ok(pr.text(si) != "", "the map panel says what you have there")
+	var f: String = g.galaxy.owner(si)
+	if f != "" and not g.reputation.hostile(f):
+		ok(pr.supply_bonus(si) > 0.0 and pr.dues(si) > 0.0, "it supplies and pays the system's holder (%s)" % f)
+		var inc_with: float = g.gsim.income(si)
+		ok(inc_with >= pr.dues(si), "its dues add to the holder's income")
+	var empty := -1
+	for s2 in range(g.db.systems.size()):
+		if pr.score(s2) <= 0.0:
+			empty = s2
+			break
+	if empty >= 0:
+		ok(pr.supply_bonus(empty) == 0.0 and pr.dues(empty) == 0.0 and pr.text(empty) == "", "no presence, no effect")
 
 func test_claim_map():
 	var op = g.outposts

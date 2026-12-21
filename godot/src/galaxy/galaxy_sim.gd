@@ -301,6 +301,9 @@ func income(si: int) -> float:
 		inc *= g.colonies.fmult(si)
 	if g.galaxy.occupied(si):
 		inc *= 1.0 - RESIST * g.galaxy.loyalty(si) / 100.0
+	# economy stage 4: your operations there pay its holder dues
+	if g.get("presence") != null:
+		inc += g.presence.dues(si)
 	return inc
 
 ## Garrison strength a faction has in a system (0 if it does not hold it).
@@ -438,6 +441,9 @@ func supply(si: int) -> float:
 	var s := float(_supply.get(si, 1.0))
 	if s < 1.0 and g.get("sruns") != null:
 		s = minf(1.0, s + g.sruns.bonus(si))
+	# economy stage 4: your base, outposts and drones there help its holder
+	if s < 1.0 and g.get("presence") != null:
+		s = minf(1.0, s + g.presence.supply_bonus(si))
 	return s
 
 ## The garrison a system's supply keeps up.

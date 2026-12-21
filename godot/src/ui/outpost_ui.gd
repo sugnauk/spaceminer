@@ -16,7 +16,7 @@ static func build(ui, body: VBoxContainer):
 	var op = g.outposts
 	var w: float = clampf(ui.content_size().x - 30.0, 360.0, 900.0)
 	var here := int(g.S.current)
-	body.add_child(ui.wrap_lbl("Buy a land claim on a planet, then build your outpost on it from modules: drills on the ore seams fill the silo while you're away. With your station above the planet (or a comms uplink) the silo goes straight to corporation stock.", 8, Style.DIM, w))
+	body.add_child(ui.wrap_lbl("Buy a land claim on a planet, then build your outpost on it from modules: drills on the ore seams fill the silo while you're away. Fly down, load the silo into your hold and sell it at a station. Leave it full too long and raiders come for it. With your station above the planet (or a comms uplink) the silo is lifted to your corporation stock and your base's cargo bay.", 8, Style.DIM, w))
 	# a claim where you are
 	if not op.has_claim(here):
 		var lock: String = op.claim_lock(here)
@@ -63,6 +63,12 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 		util += "  ·  life support %d/%d" % [lf.y, lf.x]
 	body.add_child(ui.lbl(util + ("" if op.powered(wi) else "  ·  NO POWER: drills stopped"), 8, Style.GOLD if op.utilities_ok(u) else Style.BAD))
 	body.add_child(ui.lbl("Silo %d/%d: %s" % [op.silo_units(wi), op.silo_cap(wi), op.silo_text(wi)], 8, Style.TEXT))
+	var fl: float = op.full_left(wi)
+	if fl >= 0.0:
+		body.add_child(ui.lbl("SILO FULL: raiders come for it in about %d min unless you collect it" % maxi(1, int(ceil(fl / 60.0))), 8, Style.BAD))
+	if not op.cells_of(wi, "lab").is_empty():
+		var lk: String = op.lab_product(wi)
+		body.add_child(ui.lbl("Drug lab: about %d %s an hour (sells only at a black market)" % [int(roundf(op.lab_rate(wi) * 3600.0)), str(g.contraband.GOODS[lk].name)], 8, Color("#c08cff")))
 	var drills: Array = op.cells_of(wi, "drill")
 	if not drills.is_empty():
 		var per_min := 0.0
@@ -72,25 +78,25 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 				per_min += op.drill_rate(wi, int(sm.res)) * 60.0 * float(g.db.res(int(sm.res)).value)
 		body.add_child(ui.lbl("Drills: about %s CR of ore a minute" % g.fmt(per_min), 8, Style.CYAN))
 	if op.has_station(wi):
-		body.add_child(ui.lbl("Your station above takes the silo by orbital lift.", 8, Style.GOOD))
+		body.add_child(ui.lbl("Your station above lifts the silo to your stock and cargo bay (contraband stays down).", 8, Style.GOOD))
 	elif op.working(wi, "uplink") > 0:
-		body.add_child(ui.lbl("The uplink sends the silo to stock (85% arrives).", 8, Style.GOOD))
+		body.add_child(ui.lbl("The uplink lifts the silo to your stock and cargo bay, 85% arrives (contraband stays down).", 8, Style.GOOD))
 	else:
-		body.add_child(ui.lbl("Land and load the silo into your hold, or build a comms uplink.", 8, Style.DIM))
-		var landed: bool = g.get("landing") != null and g.landing.landed_site() == op.site_key(wi)
-		if landed and op.silo_units(wi) > 0:
-			var lb: Button = ui.btn("Load the silo into your hold", func():
-				var n: int = op.load_hold(wi)
-				g.notify("Loaded %d units" % n, Color("#8fe07a")), false, "", 8)
-			lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			body.add_child(lb)
+		body.add_child(ui.lbl("Land and load the silo into your hold, then sell it at a station. Or build a comms uplink.", 8, Style.DIM))
+	var landed: bool = g.get("landing") != null and g.landing.landed_site() == op.site_key(wi)
+	if landed and op.silo_units(wi) > 0:
+		var lb: Button = ui.btn("Load the silo into your hold", func():
+			var n: int = op.load_hold(wi)
+			g.notify("Loaded %d units" % n, Color("#8fe07a")), false, "", 8)
+		lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		body.add_child(lb)
 	var sec: String = g.universe.security_of_planet(wi)
 	if op.raid_active(wi):
 		body.add_child(ui.lbl("RAID! Land within %d s to fight them off, or the turrets hold with a %d%% chance." % [int(op.raid(wi).t), int(op.win_chance(wi) * 100.0)], 8, Style.BAD))
 	elif Outposts.RAID_EVERY.has(sec):
 		body.add_child(ui.lbl("Raiders hit outposts out here now and then. Turrets: %d (hold %d%% of unanswered raids)" % [op.working(wi, "turret"), int(op.win_chance(wi) * 100.0)], 8, Style.DIM))
 	else:
-		body.add_child(ui.lbl("Secured space: raiders leave outposts here alone.", 8, Style.DIM))
+		body.add_child(ui.lbl("Secured space: raiders only come for a silo left full too long.", 8, Style.DIM))
 	# the plot
 	var map := PlotMap.new(g, wi)
 	body.add_child(map)

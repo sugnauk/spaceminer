@@ -535,6 +535,7 @@ const CLAIM_MODELS := {
 	"garage": ["vx_hs_garage", 1.0, Vector2(240, 70), "sf_garage", "Vehicle garage"],
 	"turret": ["vx_hs_turret", 1.0, Vector2(40, 40), "", ""],
 	"uplink": ["vx_hs_uplink", 1.0, Vector2(50, 50), "", ""],
+	"lab": ["vx_hs_lab", 1.0, Vector2(220, 60), "", ""],
 }
 
 static func claim_cell_rect(x: int, y: int, sz: Vector2i) -> Rect2i:

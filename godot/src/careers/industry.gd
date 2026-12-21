@@ -44,7 +44,7 @@ func refresh_needed():
 			needed[int(c.res)] = true
 
 ## Delivered ore: money ores are always sold, crafting materials are always
-## kept (surplus ships to a station store when storage is full, sell_output).
+## kept (surplus goes to your base's cargo bay when storage is full, overflow()).
 func keep(i: int) -> bool:
 	return not g.db.is_money(i)
 
@@ -114,63 +114,45 @@ func sell_lock(i: int, n: int) -> String:
 func sell_material(i: int, n: int, wi: int, player := false) -> float:
 	return g.economy.sell(i, n, wi, player) * (MATERIAL_SALE if not g.db.is_money(i) else 1.0)
 
-## One economy, stage 2: what your plants and base can't store (a full
-## hub, refinery or factory overflow) no longer vanishes into the global
-## exchange. A linked material ships as a real freight lot (careers/market.gd
-## ship()) from your base's system to the station store that pays best for
-## its good, less FREIGHT_COST a hop: it lands in that store, lowers its
-## price as it fills, and haulers can fly it. You're paid on dispatch at
-## half that station's rate, like selling at its exchange. Money ores, rare
-## finds and goods nobody in reach uses still sell at the old price.
-## exports: {si: units of goods} shipped there this session (live, for the panel).
-var exports := {}
+## Base revamp stage 8 (replaces one economy stage 2's automatic shipping
+## of plant output to station stores): what your hub can't store no longer
+## sells or ships itself. Your plants' overflow, and materials your drones
+## bring in when your stores are full, stand in your base's cargo bay as
+## crates (careers/cargo_bay.gd deposit()); you load them into your hold
+## and sell them at a station, like mined ore. A plant whose stores and bay
+## are both full stops ("output full"). Money ores your drones mine
+## don't sell on delivery either: they wait in the bay too, and when the bay
+## is full they stay in the drone's hold (deliver() leaves them there).
+## stockpiled: units put in the bay this session (live, for the panel).
+var stockpiled := 0
 
-## The best store for n of a linked material made at world wi:
-## {"si", "h", "rate"} (rate per material unit before MATERIAL_SALE), or {}.
-func output_buyer(i: int, n: int, wi: int) -> Dictionary:
-	var k := material_good(i)
-	if k == "" or g.get("market") == null or wi < 0 or wi >= g.db.planets.size():
-		return {}
-	var src: int = g.db.system_of(wi)
-	var u := material_units(i, n)
-	var base := float(g.merchant.GOODS[k].price)
-	var best := {}
-	for si in range(g.db.systems.size()):
-		if g.market.role(si, k) != "buy":
-			continue
-		var h: float = g.market.hops(src, si)
-		if h == INF or h > g.market.MAX_HOPS:
-			continue
-		if g.market.cap(si) - g.market.stock(si, k) - g.market.inbound(si, k) < u:
-			continue
-		var rate: float = g.merchant.sell_price(si, k) / (base * 1.3) * maxf(0.0, 1.0 - g.market.FREIGHT_COST * h)
-		if rate > float(best.get("rate", 0.0)) + 0.0001 or (absf(rate - float(best.get("rate", 0.0))) <= 0.0001 and h < float(best.get("h", INF))):
-			best = {"si": si, "h": h, "rate": rate}
-	return best
+## Put n of a material in your base's cargo bay. Returns units put.
+func stockpile(i: int, n: int) -> int:
+	if n <= 0 or g.get("cbay") == null:
+		return 0
+	var put: int = g.cbay.deposit("base", "ore:%d" % i, n)
+	stockpiled += put
+	return put
 
-## Sell n of a material your plants or base can't keep: ship it to a
-## station store when one in reach uses it, else the old exchange sale.
-func sell_output(i: int, n: int, wi: int, player := false) -> float:
+## Room in your hub's stores or its cargo bay for n of a material.
+func output_room(i: int, n := 1) -> bool:
+	var r := maxi(0, storage_cap() - stock_total())
+	if g.get("cbay") != null:
+		r += g.cbay.room("base", "ore:%d" % i)
+	return r >= n
+
+## What your plants can't store: into the cargo bay (process() checks
+## there's room before a cycle starts). Returns units that found no room.
+func overflow(i: int, n: int) -> int:
 	if n <= 0:
-		return 0.0
-	var b := output_buyer(i, n, wi)
-	if b.is_empty():
-		return sell_material(i, n, wi, player)
-	var si := int(b.si)
-	var k := material_good(i)
-	var u := material_units(i, n)
-	g.market.ship(g.db.system_of(wi), si, k, u, float(b.h))
-	exports[si] = float(exports.get(si, 0.0)) + u
-	return float(g.db.res(i).value) * n * float(b.rate) * MATERIAL_SALE
+		return 0
+	return n - stockpile(i, n)
 
-## One line on where your surplus went ("" when nothing shipped yet).
-func export_text() -> String:
-	if exports.is_empty():
+## One line on what went to the cargo bay ("" when nothing did).
+func stockpile_text() -> String:
+	if stockpiled <= 0:
 		return ""
-	var parts: Array = []
-	for si in exports:
-		parts.append("%s (%d units)" % [g.universe.station_name(int(si)), int(roundf(float(exports[si])))])
-	return "Surplus shipped this session to " + ", ".join(parts) + "."
+	return "%d units your stores couldn't hold went to your base's cargo bay this session: load them at the cargo console and sell them at a station." % stockpiled
 
 func material_buy_price(i: int) -> float:
 	if material_good(i) != "":
@@ -303,34 +285,39 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 	var n = g.total(hold)
 	if n == 0:
 		return 0.0
-	if g.get("jobs") != null:
-		g.jobs.on_delivered(hold)
 	var revenue := 0.0
+	var moved: Array = g.empty_cargo()
 	var room := storage_cap() - stock_total()
 	var kept := 0
+	var stocked := 0
 	var value := 0.0
 	for i in range(hold.size()):
 		var k := int(hold[i])
 		if k <= 0:
 			continue
-		value += float(g.db.res(i).value) * k
 		g.progress.discover(i, pos)
+		var k0 := k
 		if keep(i) and room > 0:
 			var s := mini(k, room)
 			g.S.stock[i] = int(g.S.stock[i]) + s
 			room -= s
 			kept += s
 			k -= s
+		# stage 8: no ore sells on delivery (Angus 2026-12-21): the rest waits
+		# in your base's cargo bay to be sold at a station; what the bay
+		# can't take stays in the hold that brought it
 		if k > 0:
-			revenue += sell_output(i, k, wi, player)
-		hold[i] = 0
-	for b in g.S.worlds[wi].structures:
-		if b.key == "refinery":
-			bonus += 0.06
-	bonus += g.galaxy.sell_bonus(wi)
-	revenue = round(revenue * (1.0 + bonus))
-	g.earn(revenue)
-	g.S.stats.sold = int(g.S.stats.get("sold", 0)) + n - kept
+			var put := stockpile(i, k)
+			stocked += put
+			k -= put
+		hold[i] = k
+		moved[i] = k0 - k
+		value += float(g.db.res(i).value) * (k0 - k)
+	n = kept + stocked
+	if n <= 0:
+		return 0.0
+	if g.get("jobs") != null:
+		g.jobs.on_delivered(moved)
 	g.S.stats.delivered = int(g.S.stats.get("delivered", 0)) + n
 	g.S.stats.ore_value = float(g.S.stats.get("ore_value", 0.0)) + value   # base value delivered (balance probes)
 	var f: Dictionary = flow_of(wi)
@@ -348,6 +335,8 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 				g.float_text(pos + Vector2(0, -30), "+" + g.fmt(revenue) + " CR", Color("#ffe08a"))
 			if kept > 0:
 				g.float_text(pos + Vector2(0, -48), "+" + str(kept) + " to stock", Color("#9fe8ff"))
+			if stocked > 0:
+				g.float_text(pos + Vector2(0, -66), "+" + str(stocked) + " to the cargo bay", Color("#ffd27a"))
 		g.audio.play("deliver", pos)
 	if g.goals:
 		if vis and paying_at != null and player:
@@ -846,6 +835,11 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 			if not r.is_empty():
 				b.status = "starved: " + g.db.mats_text(r.inp)
 			return
+		# stage 8: nowhere to put the product (stores and cargo bay full)
+		for k in r.out:
+			if not output_room(int(k), int(r.out[k])):
+				b.status = "output full: empty your cargo bay"
+				return
 		for k in r.inp:
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) - int(r.inp[k])
 		b.busy = r.key
@@ -872,7 +866,7 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) + s
 			room -= s
 			if n - s > 0:
-				g.earn(sell_output(int(k), n - s, wi, false))
+				overflow(int(k), n - s)
 			if b.key == "refinery":
 				g.S.stats.refined = int(g.S.stats.get("refined", 0)) + n
 			else:

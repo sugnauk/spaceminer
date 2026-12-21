@@ -264,6 +264,10 @@ func system_facts(si: int) -> Array:
 		var tt: String = g.traffic.purpose.summary(si)    # task 10.4
 		if tt != "":
 			out.append(["Traffic", tt])
+	if g.get("presence") != null:
+		var pt: String = g.presence.text(si)
+		if pt != "":
+			out.append(["Your presence", pt])
 	if kn >= 1 and g.get("colonies") != null:
 		var ct: String = g.colonies.ftext(si)
 		if ct != "":
