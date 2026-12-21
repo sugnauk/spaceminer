@@ -37,6 +37,7 @@ var nav_w := 0
 var nav_h := 0
 var path: PackedVector2Array = PackedVector2Array()
 var path_goal := Vector2.INF
+var bunker_open := false        # a bunker's command doors (site_bunker.gd)
 var doors_open := false          # a deserted station's blast doors (site_power.gd): new paths when they open
 var path_t := 0.0
 var stuck_t := 0.0
@@ -346,6 +347,21 @@ func _goal() -> Vector2:
 	var pw = room.get("power")
 	if pw is Dictionary and not pw.is_empty() and not bool(pw.on) and not (pw.seals as Array).is_empty() and pw.breaker != Vector2.INF:
 		return pw.breaker + Vector2(0, room.T * 0.6)
+	# a bunker's command doors (site_bunker.gd): spare charges, then the
+	# breach, then back off while it burns
+	var bk = room.get("bunker")
+	if not bool(ob.get("done", false)) and bk is Dictionary and not bk.is_empty() and not bool(bk.open) and not (bk.locks as Array).is_empty():
+		for c in bk.armed:
+			if c.get("lock") != null:
+				return room.exit_p
+		if int(bk.charges) <= 0 and not (bk.locker as Dictionary).is_empty() and not bool(bk.locker.taken):
+			return room.SiteBunker._front(bk.locker.p)
+		if int(bk.charges) > 0:
+			var rc: Rect2 = bk.locks[0].rects[0]
+			for d in [Vector2(0, 1.2), Vector2(0, -1.2), Vector2(1.2, 0), Vector2(-1.2, 0)]:
+				var q: Vector2 = rc.get_center() + d * room.T
+				if room.floor_at(q) and room.path_to(room.exit_p, q).size() > 1:
+					return q
 	if bool(ob.get("done", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
 		return room.exit_p
 	match str(ob.kind):
@@ -389,6 +405,11 @@ func _think(dt: float):
 	var pw = room.get("power")
 	if pw is Dictionary and not pw.is_empty() and bool(pw.open) != doors_open:
 		doors_open = bool(pw.open)
+		_build_nav()
+		path = PackedVector2Array()
+	var bk = room.get("bunker")
+	if bk is Dictionary and not bk.is_empty() and bool(bk.open) != bunker_open:
+		bunker_open = bool(bk.open)
 		_build_nav()
 		path = PackedVector2Array()
 	# health shot when low
@@ -454,10 +475,12 @@ func _think(dt: float):
 		var ob: Dictionary = room.objective
 		var want := false
 		match k:
-			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage", "breaker":
+			"objective", "crew", "sf_survivor", "revive", "sf_revive", "charge", "hostage", "breaker", "bk_locker":
 				want = true
 			"sf_salvage":
 				want = true
+			"breach":
+				want = room.near.get("lock") != null
 			"exit", "sf_ship":
 				want = bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:

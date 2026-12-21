@@ -8,7 +8,10 @@ extends SceneTree
 ## (clear) also takes breaker, power (the breaker thrown), seal, turret. A
 ## facility (vault, core, assassin) takes camera (in a camera's view),
 ## terminal (hacking the access terminal), lock (the keycard doors), alarm
-## (the alarm up, red light), card (the officer's dropped keycard).
+## (the alarm up, red light), card (the officer's dropped keycard). A
+## bunker (raid, strike) takes nest (down the trench a gun nest covers),
+## breach (a charge burning on the command bunker's door), blown (just
+## after the breach, everyone inside stunned), relay, locker.
 var game: Node
 var frame := 0
 var out := "/tmp/site.png"
@@ -78,6 +81,8 @@ func _process(_dt: float) -> bool:
 				room.player.p = room.clear_spot(room.power.turrets[0].p + Vector2(0, room.T * 3.0))
 		elif spot in ["camera", "terminal", "lock", "alarm", "card"] and not room.sec.is_empty():
 			_facility(room)
+		elif spot in ["nest", "breach", "blown", "relay", "locker"] and not room.bunker.is_empty():
+			_bunker(room)
 		else:
 			room.player.p = room.room_centre(int(spot))
 	if frame > 200 and frame < 290 and spot == "terminal" and g.scenes.mode_node != null:
@@ -87,6 +92,9 @@ func _process(_dt: float) -> bool:
 	if frame > 200 and frame < 290 and spot == "camera" and g.scenes.mode_node != null:
 		for c in g.scenes.mode_node.sec.get("cams", []):
 			c.sus = minf(float(c.sus), 0.6)          # eyes on you, not yet the alarm
+	if frame > 200 and frame < 290 and spot == "breach" and g.scenes.mode_node != null:
+		for c in g.scenes.mode_node.bunker.get("armed", []):
+			c.t = maxf(float(c.t), 1.6)          # keep the charge burning for the shot
 	if frame == 290:
 		root.get_texture().get_image().save_png(out)
 		OS.kill(OS.get_process_id())
@@ -136,3 +144,35 @@ func _facility(room):
 					for o in room.enemies:
 						o.dead = true
 					break
+
+## Bunker (site_bunker.gd) spots.
+func _bunker(room):
+	var bk: Dictionary = room.bunker
+	var SB = room.SiteBunker
+	match spot:
+		"nest":
+			if not bk.guns.is_empty():
+				var e: Dictionary = bk.guns[bk.guns.size() - 1]
+				for k in [2.6, 2.2, 1.8]:
+					var p: Vector2 = e.p + Vector2(0, room.T * k)
+					if room.floor_at(p) and room.los(e.p, p):
+						room.player.p = p
+						break
+		"breach", "blown":
+			if not bk.locks.is_empty():
+				var rc: Rect2 = bk.locks[0].rects[0]
+				for d in [Vector2(0, 2), Vector2(0, -2), Vector2(2, 0), Vector2(-2, 0)]:
+					var p: Vector2 = rc.get_center() + d * room.T
+					if room.floor_at(p) and room.path_to(room.exit_p, p).size() > 1:
+						room.player.p = p
+						break
+				SB.plant(room, bk.locks[0], null)
+				if spot == "blown":
+					bk.armed[0].t = 0.01
+					room.player.p += (room.player.p - rc.get_center()).normalized() * room.T * 2.0
+		"relay":
+			if not bk.relay.is_empty():
+				room.player.p = SB._front(bk.relay.p) + Vector2(room.T * 1.2, room.T * 0.6)
+		"locker":
+			if not bk.locker.is_empty():
+				room.player.p = SB._front(bk.locker.p) + Vector2(room.T * 2.2, room.T * 1.4)

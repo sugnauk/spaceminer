@@ -52,6 +52,7 @@ const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
+const SiteBunker := preload("res://src/stations/site_bunker.gd")
 
 const T := 24.0
 const V := 1.5
@@ -206,6 +207,7 @@ var twist := {}                 # missions play item 1: the contract's twist her
 var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
 var dark := {}                  # missions play item 3: the suit light, cave lanterns and ambushes (site_dark.gd)
 var sec := {}                   # missions play item 4: facility cameras, alarm panels, keycard doors (site_stealth.gd)
+var bunker := {}                # missions play item 5: gun nests, breach charges, the comms relay (site_bunker.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -293,6 +295,7 @@ func setup(game, o := {}):
 		generate()
 	SitePower.setup(self)
 	SiteStealth.setup(self)
+	SiteBunker.setup(self)
 	setup_loot()
 	SiteTwist.setup(self)
 	SiteDark.setup(self)
@@ -838,6 +841,7 @@ func _process(dt: float):
 	SitePower.step(self, dt)
 	SiteDark.step(self, dt)
 	SiteStealth.step(self, dt)
+	SiteBunker.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1399,7 +1403,10 @@ func target_of(e: Dictionary) -> Dictionary:
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	if str(e.get("role", "")) == "turret":
-		SitePower.turret(self, e, dt)       # a deserted station's sentry
+		if e.get("emplace", false):
+			SiteBunker.turret(self, e, dt)  # a bunker's gun nest
+		else:
+			SitePower.turret(self, e, dt)   # a deserted station's sentry
 		return
 	if e.get("surrendered", false):
 		e.moving = false
@@ -1784,6 +1791,9 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false):
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
 		sparks.append({"p": e.p + (from - e.p).normalized() * 9.0, "t": 0.18, "col": Color(0.55, 0.85, 1.0)})
+	elif not blast and SiteBunker.front(e, from):
+		dmg *= SiteBunker.FRONT_PASS      # a gun nest's shield
+		sparks.append({"p": e.p + (from - e.p).normalized() * 12.0, "t": 0.15, "col": Color(1.0, 0.85, 0.5)})
 	var taken := dmg * (1.0 if blast or flies(e) else cover_mult(e.p, from))
 	# v0.48: a beaten captain gives up before going down
 	if e.get("captain", false) and not e.get("surrendered", false):
@@ -2306,6 +2316,8 @@ func update_near():
 		return
 	if SiteStealth.near(self):
 		return
+	if SiteBunker.near(self):
+		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
@@ -2365,6 +2377,8 @@ func interact():
 			SitePower.use(self)
 		"hack":
 			SiteStealth.use(self, near.term)
+		"breach", "bk_locker", "bk_relay":
+			SiteBunker.use(self, near)
 
 ## Ship mode: march a surrendered outlaw captain to your prisoner cell.
 func take_captain() -> bool:
@@ -2385,6 +2399,8 @@ func raise_alarm():
 	for e in enemies:
 		if not e.dead:
 			e.state = "fight"
+	if SiteBunker.alarm(self):
+		return          # a bunker calls up its own over the comms relay (site_bunker.gd)
 	# a response team cycles in through the airlock a few seconds later
 	alarm_wave = int(td().alarm)
 	alarm_wave_t = t + ALARM_DELAY
@@ -3167,6 +3183,7 @@ func paint_light(lm):
 					var p := (Vector2(rr.position) + Vector2(lr.randf_range(1, rr.size.x - 1), lr.randf_range(1, rr.size.y - 1))) * T
 					lm.pool(p, T * 2.4, InteriorLight.COLD, 1.0)
 		"bunker":
+			SiteBunker.paint(self, lm)
 			for dc in plan.get("doors", []):
 				var p := (Vector2(dc) + Vector2(0.5, 0.5)) * T
 				lm.pool(p, T * 1.6, InteriorLight.RED, 0.5)
@@ -3311,6 +3328,7 @@ func draw_room(v):
 	SiteTwist.draw(self, v)
 	SitePower.draw(self, v)
 	SiteStealth.draw(self, v)
+	SiteBunker.draw(self, v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -3367,7 +3385,10 @@ func draw_enemy(v, e: Dictionary):
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
 	var role := str(e.get("role", ""))
 	if role == "turret":
-		SitePower.draw_turret(self, v, e)
+		if e.get("emplace", false):
+			SiteBunker.draw_gun(self, v, e)
+		else:
+			SitePower.draw_turret(self, v, e)
 		return
 	if role == "drone":
 		var bob := sin(t * 5.0 + float(e.room)) * 1.5
@@ -3543,6 +3564,7 @@ func feed_suit():
 	obj.append_array(SiteTwist.hud(self))
 	obj.append_array(SitePower.hud(self))
 	obj.append_array(SiteStealth.hud(self))
+	obj.append_array(SiteBunker.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]

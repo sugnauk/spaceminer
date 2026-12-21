@@ -18,7 +18,10 @@ extends RefCounted
 ##   corner suites open only through their neighbours.
 ## - bunker: trench lines across the ground, zigzagging with traverses,
 ##   blockhouses on them, dugouts behind them, zigzag communication trenches
-##   between, the command bunker past the last line.
+##   between, the command bunker past the last line. Dug, not built: the
+##   trench sides wander and swell, blockhouses and dugouts sit in an earth
+##   bank round their floor, the rims are roughened; only the entry and the
+##   command bunker are clean concrete.
 ## - outpost: open yards with uneven edges and prefab huts standing in and
 ##   round them, each with one door onto the yard, a landing pad below.
 ##
@@ -38,7 +41,7 @@ const THEMES := {
 		"kinds": ["hab", "cargo", "mess", "med", "engine", "cargo", "hab"], "hall": "hub", "start": "airlock"},
 	"facility": {"cut": 0.0, "split": 0.35, "cols": 0.15,
 		"kinds": ["office", "server", "lab", "security", "office", "server"], "hall": "atrium", "start": "lobby"},
-	"bunker": {"cut": 0.15, "split": 0.2, "cols": 0.4,
+	"bunker": {"cut": 0.15, "split": 0.1, "cols": 0.2,
 		"kinds": ["barracks", "armory", "store", "relay", "barracks", "store"], "hall": "command", "start": "entry"},
 	"outpost": {"cut": 0.0, "split": 0.0, "cols": 0.0,
 		"kinds": ["store", "hab", "mess", "store", "hab"], "hall": "yard", "start": "dock"},
@@ -487,6 +490,11 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 	var w: int = b.w
 	var h: int = b.h
 	var lines := 2 if h < 60 else 3
+	# dug ground, not poured walls: trench sides that wander, blockhouses and
+	# dugouts in an earth bank round their floor
+	var nz := FastNoiseLite.new()
+	nz.seed = rng.randi()
+	nz.frequency = 0.9
 	# the entry bunker at the bottom, the command bunker at the top
 	var ent := Rect2i(rng.randi_range(6, w - 17), h - 9, 11, 7)
 	b.rooms.append({"r": ent, "kind": "entry", "big": false})
@@ -518,17 +526,18 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 				pts.append(Vector2(x, yy))
 			up = not up
 		for i in range(pts.size() - 1):
-			_seg(b.tiles, pts[i] + Vector2(0.5, 0.5), pts[i + 1] + Vector2(0.5, 0.5), 2)
+			_tunnel(b.tiles, pts[i] + Vector2(0.5, 0.5), pts[i + 1] + Vector2(0.5, 0.5), 1.0, 1.45, 0.6, nz, rng)
 		# blockhouses on the line
 		var nbh := 2 if w < 80 else 3
 		var row: Array = []
 		for k in range(nbh):
 			var cx := int(round(lerpf(w * 0.18, w * 0.82, (k + 0.5) / nbh + rng.randf_range(-0.08, 0.08))))
-			var bs := Vector2i(rng.randi_range(10, 12), rng.randi_range(7, 8))
+			var bs := Vector2i(rng.randi_range(8, 10), rng.randi_range(6, 7))
 			var r := Rect2i(cx - bs.x / 2, y - bs.y / 2, bs.x, bs.y)
 			row.append(b.rooms.size())
 			b.rooms.append({"r": r, "kind": "", "big": false})
 			_carve(b.tiles, r)
+			_cavern(b.tiles, _c(r), r.size.x * 0.5 + 2.6, r.size.y * 0.5 + 2.2, nz)
 			for d in [Vector2(-1, 0), Vector2(1, 0)]:
 				b.doors.append(Vector2i(_c(r) + d * (bs.x * 0.5 + 0.5)))
 		for k in range(row.size() - 1):
@@ -538,7 +547,7 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 		if rng.randf() < 0.75:
 			var bh: Rect2i = b.rooms[row[rng.randi() % row.size()]].r
 			var dx := bh.position.x + rng.randi_range(-12, 12)
-			var dg := _inside(Rect2i(dx, y + 6, 9, 7), w, h)
+			var dg := _inside(Rect2i(dx, y + 6, 7, 5), w, h)
 			var free := true
 			for o in b.rooms:
 				if dg.grow(2).intersects(o.r):
@@ -547,10 +556,12 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 				var di: int = b.rooms.size()
 				b.rooms.append({"r": dg, "kind": "", "big": false})
 				_carve(b.tiles, dg)
-				_doors(b, di, -1, _zig(b.tiles, _c(dg), Vector2(_c(dg).x + rng.randf_range(-3, 3), y + 0.5), 2, rng))
+				_cavern(b.tiles, _c(dg), dg.size.x * 0.5 + 2.4, dg.size.y * 0.5 + 2.2, nz)
+				_doors(b, di, -1, _zig(b.tiles, _c(dg), Vector2(_c(dg).x + rng.randf_range(-3, 3), y + 0.5), 2, rng, nz))
 				_link(b, di, _nearest(b, row, _c(dg)))
 	# communication trenches: entry -> first line, line -> line, last -> command
 	var chain: Array = [[0]] + line_rooms + [[1]]
+	var to_cmd: Array = []
 	var ys: Array = [ent.position.y] + line_y + [cmd.end.y - 1]
 	for li in range(chain.size() - 1):
 		var n := 1 if li == 0 or li == chain.size() - 2 else rng.randi_range(1, 2)
@@ -575,13 +586,33 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 				pb = Vector2(clampf(x0 + rng.randf_range(-10, 10), 4, w - 5), float(ys[li + 1]) + 0.5)
 				a_room = _nearest(b, chain[li], pa)
 				b_room = _nearest(b, chain[li + 1], pb)
-			var pts := _zig(b.tiles, pa, pb, 3 if li == 0 or li == chain.size() - 2 else 2, rng)
+			var pts := _zig(b.tiles, pa, pb, 3 if li == 0 or li == chain.size() - 2 else 2, rng, nz)
+			if b_room == 1:
+				to_cmd.append(pts)
 			_doors(b, a_room, b_room, pts)
 			_link(b, a_room, b_room)
 	_carve(b.tiles, ent)
+	_chamfer(b.tiles, ent, 2)
+	# the command bunker stands in a band of solid ground: the earth banks
+	# stop short of it and each trench comes in through one straight cut
+	var apron := cmd.grow(2)
+	for y in range(apron.position.y, apron.end.y):
+		for x in range(apron.position.x, apron.end.x):
+			b.tiles.erase(Vector2i(x, y))
+	b.doors = b.doors.filter(func(d): return not apron.has_point(d))
+	for pts in to_cmd:
+		var out := Vector2.INF
+		for p in pts:
+			if not Rect2(cmd.grow(4)).has_point(p):
+				out = p
+		if out != Vector2.INF:
+			_doors(b, 1, -1, _seg(b.tiles, _c(cmd), out, 3))
 	_carve(b.tiles, cmd)
 	_chamfer(b.tiles, cmd, 2)
-	b.rough = 0.0
+	# the entry and the command bunker are poured concrete: no ragged edges
+	b.calm[0] = true
+	b.calm[1] = true
+	b.rough = 0.2
 
 ## Open yards with ragged edges, prefab huts in and round them, a pad below.
 static func _outpost(b: Dictionary, rng: RandomNumberGenerator):
@@ -733,6 +764,8 @@ static func _finish(b: Dictionary, th: Dictionary, rng: RandomNumberGenerator) -
 			goal = i
 	if goal < 0:
 		goal = (start + 1) % rooms.size()
+	if b.theme == "bunker" and int(dist[1]) < 999:
+		goal = 1          # the command bunker past the last line is what you came for
 	# kinds
 	var kinds: Array = (th.kinds as Array).duplicate()
 	var ki := rng.randi() % kinds.size()
@@ -887,8 +920,9 @@ static func _seg(tiles: Dictionary, a: Vector2, b: Vector2, wide: int) -> Array:
 				tiles[o + Vector2i(dx, dy)] = 1
 	return pts
 
-## A zigzag trench from a to b: straight legs with a jog between.
-static func _zig(tiles: Dictionary, a: Vector2, b: Vector2, wide: int, rng: RandomNumberGenerator) -> Array:
+## A zigzag trench from a to b: straight legs with a jog between. With nz,
+## dug legs whose sides wander (_tunnel) rather than straight cuts.
+static func _zig(tiles: Dictionary, a: Vector2, b: Vector2, wide: int, rng: RandomNumberGenerator, nz = null) -> Array:
 	var pts: Array = []
 	var legs := maxi(2, int(absf(b.y - a.y) / 5.0))
 	var prev := a
@@ -897,8 +931,13 @@ static func _zig(tiles: Dictionary, a: Vector2, b: Vector2, wide: int, rng: Rand
 		var y := lerpf(a.y, b.y, u)
 		var x := lerpf(a.x, b.x, u) + (rng.randf_range(-3.0, 3.0) if k < legs else 0.0)
 		var mid := Vector2(prev.x, y)
-		pts += _seg(tiles, prev, mid, wide)
-		pts += _seg(tiles, mid, Vector2(x, y), wide)
+		if nz != null:
+			var r0 := 1.0 if wide <= 2 else 1.3
+			pts += _tunnel(tiles, prev, mid, r0, r0 + 0.45, 0.5, nz, rng)
+			pts += _tunnel(tiles, mid, Vector2(x, y), r0, r0 + 0.45, 0.5, nz, rng)
+		else:
+			pts += _seg(tiles, prev, mid, wide)
+			pts += _seg(tiles, mid, Vector2(x, y), wide)
 		prev = Vector2(x, y)
 	return pts
 

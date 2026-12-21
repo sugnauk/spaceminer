@@ -1,0 +1,11 @@
+{
+ "name": "vx_bk_nest",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 22,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
