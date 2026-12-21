@@ -1690,9 +1690,9 @@ static func _radial(n: int, alpha: Callable) -> Texture2D:
 const FStyle = preload("res://src/factions/faction_style.gd")
 
 ## Draw a faction warship of a class; returns the model name used.
-func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0) -> String:
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0) -> String:
 	var name := FStyle.ship(fac, cls)
-	v.put(name, pos, ang, 1.0, Color(0, 0, clampf(flash, 0.0, 1.0), 1))
+	v.put(name, pos, ang, 1.0, Color(0, 0, clampf(flash, 0.0, 1.0), 1), lift)
 	return name
 
 ## Engine plumes for a faction ship (fx layer).

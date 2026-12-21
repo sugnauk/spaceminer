@@ -4,9 +4,9 @@ extends RefCounted
 ##
 ##  * Shields in two faces (front and rear). A hit lands on the face turned
 ##    towards the attacker; what gets through hits the hull.
-##  * Power routing: six pips shared between weapons, shields and engines
-##    (keys 1, 2, 3; 4 balances). Two pips is normal output, four is +50%,
-##    none is half.
+##  * Power is even across weapons, shields and engines and can't be moved
+##    (v0.192: power routing removed; keys 1, 2, 3 are ship abilities now,
+##    abilities.gd).
 ##  * Subsystems (engines, weapons, shields, power) take damage when the hull
 ##    is hit and work worse until repaired at a station.
 ##  * Missiles lock on over 1.5 s and home in; flares spoof incoming ones.
@@ -29,9 +29,6 @@ extends RefCounted
 var g
 var store_key := "pilot"
 
-const PIP_TOTAL := 6
-const PIP_MAX := 4
-const SYSTEMS := ["wep", "shd", "eng"]
 const SUBSYSTEMS := ["engines", "weapons", "shields", "power"]
 const SHIELD_DELAY := 3.0          # seconds without hits before shields recharge
 const CLAIM_TIME := 90.0           # insurance claim wait, seconds
@@ -82,42 +79,17 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"sh_f": -1.0, "sh_r": -1.0, "pips": {"wep": 2, "shd": 2, "eng": 2}, "missiles": 2, "flares": 6,
+	return {"sh_f": -1.0, "sh_r": -1.0, "missiles": 2, "flares": 6,
 		"sub": {"engines": 1.0, "weapons": 1.0, "shields": 1.0, "power": 1.0}, "calm": 99.0,
 		"med_wi": 0, "deaths": 0, "heat": 0.0, "kills": 0, "sites_cleared": 0, "claim_fee": 0.0}
 
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
+func store_migrate(s: Dictionary, _from_version: int):
+	# v0.192: power routing is gone
+	if s.get("pilot") is Dictionary:
+		s.pilot.erase("pips")
 
 func st() -> Dictionary:
 	return g.stores.section(self)
-
-# ------------------------------------------------------------------ power
-
-func pips(k: String) -> int:
-	return int(st().pips.get(k, 2))
-
-## Output of a system from its pips: 0 -> 0.5, 2 -> 1.0, 4 -> 1.5.
-func pip_mult(k: String) -> float:
-	return 0.5 + 0.25 * float(pips(k))
-
-## Move one pip into a system, taken from whichever other has the most.
-func add_pip(k: String) -> bool:
-	var p: Dictionary = st().pips
-	if int(p[k]) >= PIP_MAX:
-		return false
-	var from := ""
-	for o in SYSTEMS:
-		if o != k and int(p[o]) > 0 and (from == "" or int(p[o]) > int(p[from])):
-			from = o
-	if from == "":
-		return false
-	p[from] = int(p[from]) - 1
-	p[k] = int(p[k]) + 1
-	return true
-
-func balance_pips():
-	st().pips = {"wep": 2, "shd": 2, "eng": 2}
 
 # ------------------------------------------------------- aimed targeting
 
@@ -143,13 +115,13 @@ func sub_factor(k: String) -> float:
 	return 0.4 + 0.6 * clampf(sub(k), 0.0, 1.0)
 
 func weapon_mult() -> float:
-	return pip_mult("wep") * sub_factor("weapons") * lerpf(0.8, 1.0, sub(("power")))
+	return sub_factor("weapons") * lerpf(0.8, 1.0, sub(("power")))
 
 ## Failed engines (damage.gd) limp along at 35% thrust.
 func engine_mult() -> float:
 	if g.get("damage") != null and g.damage.engines_limp():
-		return sqrt(pip_mult("eng")) * g.damage.LIMP
-	return sqrt(pip_mult("eng")) * sub_factor("engines")
+		return g.damage.LIMP
+	return sub_factor("engines")
 
 # ---------------------------------------------------------------- shields
 
@@ -158,7 +130,8 @@ func hull_mass() -> float:
 
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
-	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * sub_factor("shields")
+	var ab = g.get("abilities")
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
@@ -196,6 +169,8 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		return false               # nothing touches a ship mid-hop
 	if g.get("scenes") != null and g.scenes.jumping():
 		return false               # or in the lightspeed tunnel
+	if not crash and g.get("abilities") != null and g.abilities.phased():
+		return false               # mid Vector Dash: shots pass through
 	if not crash:
 		amt *= evade()
 	var s := st()
@@ -516,7 +491,7 @@ func step_missiles(dt: float):
 ## Gunships and heavier ships fire missiles at you from medium range.
 func enemy_missiles(w: Dictionary, dt: float):
 	for o in w.get("warships", []):
-		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES or g.combat.esub(o, "weapons") <= 0.0:
+		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES or g.combat.esub(o, "weapons") <= 0.0 or (g.get("abilities") != null and g.abilities.stunned(o)):
 			continue
 		o.mcool = float(o.get("mcool", rng.randf_range(2.0, 6.0))) - dt
 		if float(o.mcool) > 0.0:
@@ -719,10 +694,10 @@ func step(dt: float, docked: bool):
 	if claim_pending():
 		clear_missiles()
 		return
-	# shields recharge after a quiet spell, faster with shield pips
+	# shields recharge after a quiet spell
 	s.calm = float(s.calm) + dt
 	if float(s.calm) > SHIELD_DELAY and not (g.get("damage") != null and g.damage.shields_offline()):
-		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * pip_mult("shd") * dt
+		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)
@@ -784,16 +759,15 @@ func draw(dr, _wi: int):
 			ci.draw_rect(Rect2(fp - Vector2(2, 2), Vector2(4, 4)), Color(1.0, 0.8, 0.4, flare_t / FLARE_TIME))
 	# the missile lock ring is drawn by the visor's target box (src/ui/visor.gd)
 
-## One line for the HUD: shields, power and ordnance.
+## One line for the HUD: shields and ordnance.
 func hud_line() -> String:
 	var s := st()
-	var p: Dictionary = s.pips
 	var worst := ""
 	for k in SUBSYSTEMS:
 		if sub(k) < 0.7:
 			worst += " %s %d%%" % [k.substr(0, 3).to_upper(), int(sub(k) * 100.0)]
 	var special: String = g.crafting.hud_text() if g.get("crafting") != null else ""
-	return "SHD F%d R%d  PWR W%d S%d E%d  MSL %d  FLR %d%s%s" % [int(shield("f")), int(shield("r")), int(p.wep), int(p.shd), int(p.eng), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else "", ("  " + special) if special != "" else ""]
+	return "SHD F%d R%d  MSL %d  FLR %d%s%s" % [int(shield("f")), int(shield("r")), int(s.missiles), int(s.flares), ("  DMG" + worst) if worst != "" else "", ("  " + special) if special != "" else ""]
 
 ## The bounty for clearing a hostile group in space of this security level
 ## (hostile sites; travel_events.gd pays a share of it for an ambush).

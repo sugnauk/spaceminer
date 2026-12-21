@@ -1,0 +1,18 @@
+{
+ "name": "vx_sh_bust",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 12,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    6.0
+   ]
+  ]
+ },
+ "parts": {}
+}

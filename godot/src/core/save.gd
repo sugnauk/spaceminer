@@ -491,7 +491,7 @@ func sanitize(s: Dictionary):
 		s.erase("flag_hp")
 	# v0.24 stores: right types inside (stores.migrate fills missing keys)
 	var shapes := {"hold": {"hidden": {}}, "gear": {"rack": [], "fridge": {}, "pouch": {}},
-		"roles": {"squad": [], "offers": {}, "rescues": []}, "pilot": {"sub": {}, "pips": {}}}
+		"roles": {"squad": [], "offers": {}, "rescues": []}, "pilot": {"sub": {}}}
 	for sk in shapes:
 		var sec = s.get(sk)
 		if not sec is Dictionary:
@@ -504,10 +504,6 @@ func sanitize(s: Dictionary):
 		for k in ["engines", "weapons", "shields", "power"]:
 			var v = pl.sub.get(k, 1.0)
 			pl.sub[k] = clampf(float(v), 0.0, 1.0) if (v is float or v is int) else 1.0
-		for k in ["wep", "shd", "eng"]:
-			if not (pl.pips.get(k) is int or pl.pips.get(k) is float):
-				pl.pips = {"wep": 2, "shd": 2, "eng": 2}
-				break
 
 ## v6: the planet moved from the station's lower left to straight above it.
 ## Everything in each world turns about the station by the same angle, so

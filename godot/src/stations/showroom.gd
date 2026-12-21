@@ -15,6 +15,18 @@ extends RefCounted
 ##     the counter.
 ## Both shops sit on the mezzanine (row "n"), so their back walls face the
 ## camera. Models: art/voxel/pipeline/showroom.py (vx_sh_*).
+## Stage 4a, the rest of the outfitters floor (FLOOR_SHOPS: they keep the
+## ordinary counter and keeper, build_floor() lays out the rest):
+##   Barber (FADE & FLUX): two barber stations on the back wall, each hair
+##     style on a head on a lit bust.
+##   Clothes (NEBULA THREADS): a clothes rail on the back wall, each outfit
+##     on a dressed mannequin, the wardrobe mirror by the door.
+##   Helmets (HALO HELMS, front row): each helmet on a head on a bust.
+##   Pharmacy (MEDI-SPARK, front row): health shots in a lit white cabinet,
+##     grenades in an open crate.
+## Stage 4b, the food court (FOOD_SHOPS): each dish on its own lit warmer
+## in front of the bar, and a grab-and-go fridge of food to take away
+## against the back wall.
 
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -27,7 +39,12 @@ const COUNTER_BED := 6.0
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
-const BASES := ["rack", "case", "counter", "mannequin", "plinth", "ammo"]
+const FLOOR_SHOPS := ["barber", "threads", "helmets", "pharmacy", "cafe", "noodles", "grill", "bar", "food2", "rations"]
+const FOOD_SHOPS := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
+const FOOD_BED := 8.0
+const BASES := ["rack", "case", "counter", "mannequin", "plinth", "ammo", "bust", "dummy", "cabinet", "crate"]
+## A head layer starts this high on a character: busts are this tall.
+const BUST_TOP := 14.0
 
 static func handles(zone_id: String, north: bool) -> bool:
 	return north and SHOPS.has(zone_id)
@@ -35,7 +52,7 @@ static func handles(zone_id: String, north: bool) -> bool:
 ## A showroom's front: low and open, so its whole floor shows from the
 ## walkway (the tall shopfronts would hide everything past the counter).
 static func front_model(zone_id: String, north: bool) -> String:
-	return "vx_int_shopfront_low" if handles(zone_id, north) else ""
+	return "vx_int_shopfront_low" if handles(zone_id, north) or (north and FLOOR_SHOPS.has(zone_id)) else ""
 
 ## Lay out shop z (called by exchange.gd build_shop() after its shopfront).
 static func build(room, z: int, stock: Array):
@@ -171,6 +188,93 @@ static func _armour(room, z: int, stock: Array):
 	var lc: Color = Items.livery(z)
 	room.glow(_at(room, z, 4.0, 3.3), 130.0, Color(lc.r, lc.g, lc.b, 0.14))
 
+# ------------------------------------------------------ stage 4a: floors
+
+## Lay out a FLOOR_SHOPS shop's stock (the counter is already built).
+## north: a mezzanine shop (back wall at the top, floor at DECK_Z); else a
+## front-row shop seen from behind (back at the bottom, floor at 0).
+static func build_floor(room, z: int, stock: Array, north: bool):
+	var slot := _slot(room, z)
+	var fz: float = room.DECK_Z if north else 0.0
+	var lane := 0 if north else 3
+	var r: Rect2 = room.shop_rect(z)
+	# ly counts tiles in from the shop's back wall (the top of a mezzanine
+	# shop, the bottom of a front-row one)
+	var at := func(lx: float, ly: float) -> Vector2:
+		return Vector2(r.position.x + lx * room.T, (r.position.y + ly * room.T) if north else (r.end.y - ly * room.T))
+	var browse := func(p: Vector2):
+		room.add_spot("browse", p + Vector2(11, 15 if north else -15), -PI * 0.5 - 0.5 if north else PI * 0.5 + 0.5, lane, p.x + 11)
+	var items: Array = []
+	for it in stock:
+		match str(it.kind):
+			"wardrobe":
+				var mp: Vector2 = at.call(7.0, 1.2)
+				room.add_prop("vx_int_mirror", mp, slot, 0.0, Vector2(18, 8), fz)
+				room.add_display(mp + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+			"suitshop", "catalogue":
+				var tp: Vector2 = at.call(7.0, 3.6 if not north else 1.2)
+				room.add_prop("vx_int_terminal", tp, slot, 0.0, Vector2(14, 8), fz)
+				room.add_display(tp + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+				browse.call(tp)
+			_:
+				items.append(it)
+	var zid := str(Items.ZONES[z].id)
+	if FOOD_SHOPS.has(zid):
+		zid = "food"
+	match zid:
+		"food":
+			var fp: Vector2 = at.call(7.25, 0.45)
+			room.add_prop("vx_sh_food_fridge", fp, slot, 0.0, Vector2(22, 10), fz, fp.y)
+			var n := mini(4, items.size())
+			for i in range(n):
+				var p: Vector2 = at.call(4.0 + (float(i) - (n - 1) * 0.5) * 1.9, 3.0)
+				room.add_prop("vx_sh_food_case", p, slot, 0.0, Vector2(18, 12), fz, p.y)
+				room.add_display(p, items[i], z, "food", FOOD_BED, 0.0, false, Vector2.ZERO)
+				browse.call(p)
+		"barber":
+			for lx in [1.2, 6.8]:
+				var bp: Vector2 = at.call(lx, 0.55)
+				room.add_prop("vx_sh_barber", bp, slot, 0.0, Vector2(24, 12), fz, bp.y)
+				room.add_spot("sit", bp + Vector2(0, -2), PI * 0.5, lane, bp.x)
+			_busts(room, z, items, at, browse, slot, fz, "bust", 2.9, 6)
+		"helmets":
+			_busts(room, z, items, at, browse, slot, fz, "bust", 1.9, 6)
+		"threads":
+			var rp: Vector2 = at.call(2.2, 0.0) + Vector2(0, 4.5)
+			room.add_prop("vx_sh_clothes_rail", rp, slot, 0.0, Vector2.ZERO, fz, rp.y)
+			room.solids.append(Rect2(rp.x - 24.0, rp.y - 5.0, 48.0, 10.0))
+			var n := mini(4, items.size())
+			for i in range(n):
+				var p: Vector2 = at.call(4.0 + (float(i) - (n - 1) * 0.5) * 1.8, 3.2)
+				room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), fz, p.y)
+				room.add_display(p, items[i], z, "dummy", MANNEQUIN_LIFT, 0.0, false, Vector2.ZERO)
+				browse.call(p)
+		"pharmacy":
+			for i in range(mini(2, items.size())):
+				var it: Dictionary = items[i]
+				var p: Vector2 = at.call(2.4 + i * 3.2, 2.0)
+				var med := str(it.kind) == "medpen"
+				room.add_prop("vx_sh_med_cabinet" if med else "vx_sh_nade_crate", p, slot, 0.0, Vector2(24, 12) if med else Vector2(18, 12), fz, p.y)
+				room.add_display(p, it, z, "cabinet" if med else "crate", 0.0, 0.0, false, Vector2.ZERO)
+				browse.call(p)
+	room.lamp(at.call(2.0, 2.4))
+	room.lamp(at.call(6.0, 2.4))
+	var lc: Color = Items.livery(z)
+	room.glow(at.call(4.0, 2.6), 120.0, Color(lc.r, lc.g, lc.b, 0.14))
+
+## A row (two if they don't fit) of busts across the shop at ly.
+static func _busts(room, z: int, items: Array, at: Callable, browse: Callable, slot: int, fz: float, base: String, ly: float, most: int):
+	var n := mini(most, items.size())
+	var per := mini(n, 6 if n <= 6 else 4)
+	for i in range(n):
+		var row := i / per
+		var col := i % per
+		var cnt := mini(per, n - row * per)
+		var p: Vector2 = at.call(4.0 + (float(col) - (cnt - 1) * 0.5) * 1.15, ly + row * 1.3)
+		room.add_prop("vx_sh_bust", p, slot, 0.0, Vector2(12, 10), fz, p.y)
+		room.add_display(p, items[i], z, base, BUST_TOP, 0.0, false, Vector2.ZERO)
+		browse.call(p)
+
 # ------------------------------------------------------------------- draw
 
 ## Draw display d's item in its fitting. hl: the display you're at.
@@ -201,6 +305,30 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 				v.put("vx_chr_legs_%s_idle" % key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.105)
 			v.put("vx_chr_torso_" + key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.11)
 			v.put("vx_chr_helmet_" + key, p, PI * 0.5, 1.0, Color(hs / 255.0, 0, fl2, 1), l, p.y + 0.12)
+		"bust":
+			# a head on the bust wearing the hair style or the helmet
+			var pl = room.g.personal
+			var face := PI * 0.5 + sin(t * 0.5 + p.x * 0.07) * 0.35
+			var l := dz + BUST_TOP * V - 14.0 * V
+			v.put("vx_chr_head_round", p, face, 1.0, Color(pl.SLOT_SKIN / 255.0, 0, fl2, 1), l, p.y + 0.2)
+			var kind := str(d.item.kind)
+			if kind == "helmet" and key != "":
+				v.put("vx_chr_helmet_" + key, p, face, 1.0, Color(pl.SLOT_HELMET / 255.0, 0, fl2, 1), l, p.y + 0.21)
+			elif kind == "hair" and key != "":
+				v.put("vx_chr_hair_" + key, p, face, 1.0, Color(pl.SLOT_HAIR / 255.0, 0, fl2, 1), l, p.y + 0.21)
+		"dummy":
+			# a dressed mannequin: the outfit on a plain body
+			var pl2 = room.g.personal
+			var lk := {"head": "round", "torso": key, "guns": [], "gun": -1}
+			if str(d.item.kind) == "legs":
+				lk = {"head": "round", "legs": key, "guns": [], "gun": -1}
+			pl2.draw(v, p, PI * 0.5, dz + MANNEQUIN_LIFT * V, p.y + 0.1, "idle", lk)
+		"cabinet", "crate":
+			pass        # the cabinet and the crate are the display
+		"food":
+			var m2 := str(inf.get("model", ""))
+			if m2 != "" and v.has_sprite(m2):
+				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(room.ZONE_SLOT + 2) / 255.0, 0, fl2, 1), dz + FOOD_BED * V, p.y + 0.2)
 		"plinth":
 			var m := str(inf.get("model", ""))
 			if m != "" and v.has_sprite(m):

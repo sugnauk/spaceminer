@@ -558,7 +558,6 @@ func escape_chance(sec: String) -> float:
 	var c: float = float(ESCAPE_BASE.get(sec, 0.55))
 	c += clampf((float(h.get("spd", 1.0)) - 1.0) * 0.5, -0.15, 0.3)
 	c += (1.0 - float(g.pilot.signature())) * 0.4
-	c += (float(g.pilot.pip_mult("eng")) - 1.0) * 0.2
 	c -= 0.04 * float(maxi(0, pirates_left().size() - 2)) if not ev.is_empty() else 0.0
 	c *= lerpf(0.5, 1.0, float(g.pilot.sub_factor("engines")))
 	return clampf(c, 0.1, 0.9)

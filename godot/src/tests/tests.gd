@@ -25,6 +25,10 @@ func fresh():
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
 		g.tactics.rng.seed = 7311  # enemy tactics: aces, running (space combat stage 3)
+	if g.get("abilities") != null:
+		g.abilities.rng.seed = 5150  # ship abilities: rocket spread, sparks
+		g.abilities.clear()
+		g.abilities.cds.clear()
 	g.smuggling.hail = {}
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
@@ -1867,12 +1871,22 @@ func test_showroom(room):
 	ok(fitted, "sidearms lie under the glass counter, big guns stand in the rack or a vitrine")
 	var suits: Array = room.displays.filter(func(d): return int(d.zone) == az and str(d.item.kind) == "suitset")
 	ok(not suits.is_empty() and suits.all(func(d): return str(d.base) == "mannequin"), "suit sets stand on mannequins")
-	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall", "vx_sh_mag_box"]:
+	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall", "vx_sh_mag_box", "vx_sh_bust", "vx_sh_barber", "vx_sh_clothes_rail", "vx_sh_med_cabinet", "vx_sh_nade_crate", "vx_sh_food_case", "vx_sh_food_fridge"]:
 		if not room.vox.has_sprite(m):
 			ok(false, "showroom model %s is built" % m)
 	var mag_d: Array = guns.filter(func(d): return str(d.item.kind) == "mag")
 	ok(mag_d.all(func(d): return str(d.base) == "ammo") and mag_d.size() == mini(3, g.loadout.carried_keys().size()), "the ammo wall sells magazines for the guns you carry (%d)" % mag_d.size())
 	test_mags()
+	# shops stage 4a: the rest of the outfitters floor
+	var want := {"barber": ["bust"], "helmets": ["bust"], "threads": ["dummy"], "pharmacy": ["cabinet", "crate"], "noodles": ["food"], "bar": ["food"], "rations": ["food"]}
+	var laid := true
+	for zid in want:
+		var zz: int = I.zone_index(zid)
+		var ds: Array = room.displays.filter(func(d): return int(d.zone) == zz and not str(d.item.kind) in ["wardrobe", "suitshop", "catalogue"])
+		if ds.is_empty() or not ds.all(func(d): return want[zid].has(str(d.base))):
+			laid = false
+			print("  showroom %s: %s" % [zid, str(ds.map(func(d): return str(d.base)))])
+	ok(laid, "hair and helmets stand on busts, clothes on mannequins, health shots in a cabinet, grenades in a crate and dishes on warmers")
 	# every display has a free spot within reach to stand on
 	var all_reach := true
 	for d in guns + room.displays.filter(func(d): return int(d.zone) == az):

@@ -505,6 +505,7 @@ func step_world(wi: int, dt: float, vis: bool):
 		return
 	var fleets: Array = navy().fleets
 	var dead: Array = []
+	var ab = g.get("abilities")
 	for s in ships:
 		if float(s.hp) <= 0.0:
 			continue
@@ -512,13 +513,16 @@ func step_world(wi: int, dt: float, vis: bool):
 		s.cool = maxf(0.0, float(s.cool) - dt)
 		s.calm = float(s.get("calm", 0.0)) + dt
 		# shields recharge out of combat; Vharr armour knits itself
-		if float(s.calm) > 4.0:
+		if float(s.calm) > 4.0 and not (ab != null and ab.emp_locked(s)):
 			var shf := esub(s, "shields")    # a worn emitter holds and recharges less
 			s.sh = minf(sh_cap(s) * shf, float(s.sh) + sh_cap(s) * 0.08 * shf * dt)
 			if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_regen")):
 				s.hp = minf(hp_cap(s), float(s.hp) + hp_cap(s) * 0.01 * dt)
 		if s.get("disabled", false):
 			s.tid = -1
+			continue
+		# stunned by a ship ability (abilities.gd): it drifts, nothing else
+		if ab != null and wi == int(g.S.current) and ab.held(s, dt):
 			continue
 		if s.get("scripted", false):
 			pass     # moved by merc.gd (convoys, traders, wingmen); still fires at its target
@@ -1099,6 +1103,8 @@ func step_player(wi: int, dt: float, trigger: bool):
 func _fire_guns(wi: int, best: Dictionary, dt: float):
 	if g.get("damage") != null and g.damage.guns_offline():
 		return
+	if g.get("abilities") != null and g.abilities.guns_jammed():
+		return               # your own EMP jolted them
 	if best.is_empty() and not g.pilot.engaged():
 		return
 	var cls_k := str(best.get("cls", "fighter"))

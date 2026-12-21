@@ -662,7 +662,7 @@ func objective() -> Array:
 				return [hd, "Destroy the pirate drone. The autopilot is taking you there and hands you the stick in gun range.",
 					(("Target " + wt + ".  ·  ") if wt != "" else "") + "Thrust to fly yourself; %s resumes the autopilot." % ukey]
 			return [hd, "Destroy the pirate drone: %s when it is in range." % fire,
-				"Your guns lock onto the nearest hostile. %s puts power into weapons; keep moving so its shots miss." % key("pip_wep", "1")]
+				"Your guns lock onto the nearest hostile. %s fires your ship's special ability; keep moving so its shots miss." % key("ability_1", "1")]
 		"land":
 			var sn := site_name()
 			var m := ground_job()
