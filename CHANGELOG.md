@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.212.0 (2026-12-21)
+
+- The concourse is physical too: the yard sets its hulls in ship cradles, with a ship directory on a stand.
+- The Contract Hub has a wall of pinned jobs, a contract desk and sofas to wait on.
+- The Back Room trades over a fence's table among shelves of unmarked goods.
+- The Security Office has a holding cell and a waiting bench beside its booking terminal.
+
 ## v0.211.0 (2026-12-21)
 
 - The Shipworks floor is now physical showrooms: ship parts and ship guns lie on timber benches instead of floating as holograms.
