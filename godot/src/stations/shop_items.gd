@@ -662,7 +662,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = "Hidden sources" if illegal else "Contract board"
 			d.desc = "Illegal jobs: big pay, a crime stat if you're seen." if illegal else "Clear bandits, recover cargo, rescue crew, bounties."
 			d.verb = "Browse"
-			d.model = "vx_holo_range"
+			d.model = "vx_sh_stash_table" if illegal else "vx_sh_brief_desk"
 			d.scale = -12.0
 			if illegal and g.get("ground") != null and g.ground.hidden_lock() != "":
 				d.lock = g.ground.hidden_lock()
@@ -672,7 +672,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = "Black market fence"
 			d.desc = ("Sell your contraband here, no questions asked: %s CR for what you carry." % g.fmt(v)) if v > 0.0 else "Fences contraband, no questions asked. You carry none."
 			d.verb = "Sell"
-			d.model = "vx_holo_cargo"
+			d.model = "vx_sh_stash_table"
 			d.scale = -12.0
 			if cb == null or v <= 0.0:
 				d.lock = "Nothing to fence"
@@ -782,12 +782,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.name = "Ship directory"
 			d.desc = g.purchases.hull_market_note() + ". Your Wristlink's Shipyard app lists every hull."
 			d.verb = "Where to buy"
-			var ch := -1
-			for i in range(g.db.data.HULLS.size()):
-				if not g.S.hull_owned.has(i) and str(g.db.hull(i).get("cls", "S")) != "S" and (ch < 0 or float(g.db.hull(i).price) < float(g.db.hull(ch).price)):
-					ch = i
-			d.model = "vx_ship_" + str(g.db.hull(maxi(ch, 0)).key)
-			d.scale = -16.0
+			d.model = "vx_sh_directory"
 			d.info_only = true
 		"insure":
 			# v0.196: an open insurance claim on one of your ships

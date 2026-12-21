@@ -38,6 +38,13 @@ extends RefCounted
 ##   Bolt & Beep: bots on charging docks. Green Thumb: furniture on a low
 ##     timber platform. Chroma Works: your ship on turntables, each in the
 ##     scheme it sells (exchange.gd PAINT_SLOTS), under a wall of paint.
+## Stage 4d, the concourse (LOBBY_SHOPS), laid out the same way:
+##   Yards: each hull in a ship cradle, insurance on benches, the ship
+##     directory on its own stand.
+##   Contract Hub: a contract desk before a wall of pinned jobs, with sofas
+##     to wait on. Back Room: the fence's table, shelves of unmarked goods.
+##   Security Office: the booking terminal, evidence lockers, a holding
+##     cell and a waiting bench (_law_office()).
 
 const Items := preload("res://src/stations/shop_items.gd")
 const Refit := preload("res://src/core/refit.gd")
@@ -52,9 +59,11 @@ const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
 const FLOOR_SHOPS := ["barber", "threads", "helmets", "pharmacy", "cafe", "noodles", "grill", "bar", "food2", "rations",
-	"outfit", "outfit2", "gear", "systems", "ordnance", "paint", "fleet", "modules", "haulers", "bots", "decor"]
+	"outfit", "outfit2", "gear", "systems", "ordnance", "paint", "fleet", "modules", "haulers", "bots", "decor",
+	"contracts", "hidden", "yard", "law"]
 const FOOD_SHOPS := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
 const SHIP_SHOPS := ["outfit", "outfit2", "gear", "systems", "ordnance", "paint", "fleet", "modules", "haulers", "bots", "decor"]
+const LOBBY_SHOPS := ["contracts", "hidden", "yard", "law"]
 const FOOD_BED := 8.0
 ## Stage 4c fittings: base -> [model under the item, its bed (voxels up),
 ## how wide the item is shown (voxels; 0 = its own size), solid size].
@@ -66,10 +75,12 @@ const FITTINGS := {
 	"turntable": ["vx_sh_turntable", 4.0, 21.0, Vector2(34, 24)],
 	"dais": ["vx_sh_dais", 2.0, 24.0, Vector2(44, 24)],
 	"dock": ["vx_sh_bot_dock", 2.0, 0.0, Vector2(28, 20)],
+	"berth": ["vx_sh_berth", 4.0, 30.0, Vector2(46, 26)],
 	"whole": ["", 0.0, 0.0, Vector2(26, 14)],
+	"desk": ["", 0.0, 0.0, Vector2(56, 24)],
 }
 const BASES := ["rack", "case", "counter", "mannequin", "plinth", "ammo", "bust", "dummy", "cabinet", "crate",
-	"bench", "pad", "table", "turntable", "dais", "dock", "whole"]
+	"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk"]
 ## A head layer starts this high on a character: busts are this tall.
 const BUST_TOP := 14.0
 
@@ -82,9 +93,9 @@ static func front_model(zone_id: String, north: bool) -> String:
 	return "vx_int_shopfront_low" if handles(zone_id, north) or (north and FLOOR_SHOPS.has(zone_id)) else ""
 
 ## How high the shop's sign hangs over its front (voxels): a Shipworks
-## shop has stock right behind its rail, so its sign sits on the rail.
+## or concourse shop has stock right behind its rail, so its sign sits on the rail.
 static func sign_h(zone_id: String) -> float:
-	return 2.0 if SHIP_SHOPS.has(zone_id) else 26.0
+	return 2.0 if SHIP_SHOPS.has(zone_id) or LOBBY_SHOPS.has(zone_id) else 26.0
 
 ## Lay out shop z (called by exchange.gd build_shop() after its shopfront).
 static func build(room, z: int, stock: Array):
@@ -253,7 +264,9 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 	var zid := str(Items.ZONES[z].id)
 	if FOOD_SHOPS.has(zid):
 		zid = "food"
-	elif SHIP_SHOPS.has(zid):
+	elif zid == "law":
+		_law_office(room, z, items, at, browse, slot, fz)
+	elif SHIP_SHOPS.has(zid) or LOBBY_SHOPS.has(zid):
 		_ship_shop(room, z, items, at, browse, slot, fz, north)
 	match zid:
 		"food":
@@ -311,7 +324,11 @@ static func fitting(item: Dictionary) -> String:
 			return "dais"
 		"bot":
 			return "dock"
-		"plan", "missile", "flare", "fabricator", "botchip":
+		"hull":
+			return "berth"
+		"missions", "fence":
+			return "desk"
+		"plan", "missile", "flare", "fabricator", "botchip", "shipdir":
 			return "whole"
 	return "bench"
 
@@ -320,11 +337,19 @@ static func fitting(item: Dictionary) -> String:
 static func _ship_shop(room, z: int, items: Array, at: Callable, browse: Callable, slot: int, fz: float, north: bool):
 	var zid := str(Items.ZONES[z].id)
 	if north:
-		var wall: String = {"ordnance": "vx_sh_shell_wall", "paint": "vx_sh_paint_wall"}.get(zid, "vx_sh_parts_wall")
+		var wall: String = {"ordnance": "vx_sh_shell_wall", "paint": "vx_sh_paint_wall", "contracts": "vx_sh_job_wall", "hidden": "vx_sh_stash_wall"}.get(zid, "vx_sh_parts_wall")
 		for lx in [1.15, 6.85]:
 			var w: Vector2 = at.call(lx, 0.0) + Vector2(0, 4.5)
 			room.add_prop(wall, w, slot, 0.0, Vector2.ZERO, fz, w.y)
 			room.solids.append(Rect2(w.x - 24.0, w.y - 5.0, 48.0, 10.0))
+		if zid == "contracts" or zid == "hidden":
+			# somewhere to wait: a sofa and a lamp either side of the desk
+			for sx in [-1.0, 1.0]:
+				var sp: Vector2 = at.call(4.0 + sx * 2.7, 2.4)
+				room.add_prop("vx_decor_sofa", sp, 0, 0.0, Vector2(44, 16), fz)
+				for k in [-1.0, 1.0]:
+					room.add_spot("sit", sp + Vector2(k * 9.0, 3.0), PI * 0.5, 0)
+				room.add_prop("vx_decor_lamp_floor", at.call(4.0 + sx * 3.7, 3.7), 0, 0.0, Vector2(10, 8), fz)
 	elif zid == "haulers":
 		for lx in [1.2, 6.8]:
 			var c: Vector2 = at.call(lx, 2.6)
@@ -346,6 +371,24 @@ static func _ship_shop(room, z: int, items: Array, at: Callable, browse: Callabl
 			d.slot = int(room.PAINT_SLOTS[i])
 			room.vox.set_tint(d.slot, Color(str(pd.col)), Refit.accent_of(pd))
 		browse.call(p)
+
+## The Security Office: the booking terminal between its evidence lockers,
+## a holding cell on one side, a bench and a plant on the other.
+static func _law_office(room, z: int, items: Array, at: Callable, browse: Callable, slot: int, fz: float):
+	for it in items:
+		var p: Vector2 = at.call(4.0, 2.7)
+		room.add_prop("vx_int_kiosk_brand", p, slot, 0.0, Vector2(14, 10), fz)
+		for sx in [-16.0, 16.0]:
+			room.add_prop("vx_int_locker_tiny", p + Vector2(sx, -2), slot, 0.0, Vector2(10, 8), fz)
+		room.add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+		browse.call(p)
+	var cp: Vector2 = at.call(1.5, 3.0)
+	room.add_prop("vx_int_cell", cp, slot, 0.0, room.vox.size_of("vx_int_cell") * Vector2(1.0, 0.8), fz)
+	var bp: Vector2 = at.call(6.6, 3.2)
+	room.add_prop("vx_decor_bench", bp, 0, 0.0, Vector2(40, 12), fz)
+	for k in [-1.0, 1.0]:
+		room.add_spot("sit", bp + Vector2(k * 7.0, 3.0), PI * 0.5, 3)
+	room.add_prop("vx_decor_fern", at.call(7.4, 2.0), 0, 0.0, Vector2(12, 10), fz)
 
 ## A row (two if they don't fit) of busts across the shop at ly.
 static func _busts(room, z: int, items: Array, at: Callable, browse: Callable, slot: int, fz: float, base: String, ly: float, most: int):
@@ -414,7 +457,7 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			var m2 := str(inf.get("model", ""))
 			if m2 != "" and v.has_sprite(m2):
 				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(room.ZONE_SLOT + 2) / 255.0, 0, fl2, 1), dz + FOOD_BED * V, p.y + 0.2)
-		"bench", "pad", "table", "turntable", "dais", "dock", "whole":
+		"bench", "pad", "table", "turntable", "dais", "dock", "berth", "whole", "desk":
 			_draw_fitted(room, v, d, inf, dz, fl2)
 		"plinth":
 			var m := str(inf.get("model", ""))
@@ -449,11 +492,13 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 	match base:
 		"pad", "turntable":
 			ang = -0.6 if base == "pad" else float(room.t) * 0.15 + d.p.x * 0.1
+		"berth":
+			ang = -0.12
 		"dock":
 			ang = PI * 0.5 + sin(float(room.t) * 0.5 + d.p.x * 0.07) * 0.3
 	if d.has("slot"):
 		tint.r = float(d.slot) / 255.0
-	elif base == "whole":
+	elif base == "whole" or base == "desk":
 		tint = room.tint(room.ZONE_SLOT + int(Items.ZONES[int(d.zone)].sector))
 		tint.b = flash
 	if m.begins_with("vx_ship_"):
