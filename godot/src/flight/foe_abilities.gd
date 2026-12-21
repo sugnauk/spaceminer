@@ -282,7 +282,7 @@ func _enrage(s: Dictionary, cd: Dictionary):
 func _start(s: Dictionary, k: String):
 	var w := float(def(k).wind)
 	stats.casts = int(stats.casts) + 1
-	gap = GAP
+	gap = g.battle.CAST_GAP if s.has("row") else GAP      # a whole line has a lot of casters
 	var aim: float = ((g.S.player as Vector2) - s.p).angle()
 	if w <= 0.0:
 		_fire(s, k, aim)
@@ -329,7 +329,7 @@ func _fire(s: Dictionary, k: String, aim: float):
 	var id := int(s.id)
 	match k:
 		"rockets":
-			for i in range(4):
+			for i in range(2 if s.has("row") else 4):
 				g.pilot.launch_missile(s.p + dir * 14.0, dir.rotated((i - 1.5) * 0.35) * 150.0, -1, 1)
 			_sfx("ab_rockets", s.p)
 		"ion":

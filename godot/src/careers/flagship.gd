@@ -204,6 +204,8 @@ func launch_lock(i: int) -> String:
 		return "Fly your capital to launch from its deck"
 	if not stowed(cap).has(i):
 		return "Not in this hangar"
+	if g.get("battle") != null and g.battle.prep > 0.0:
+		return "Being readied: %d s" % ceili(g.battle.prep)
 	if g.get("exchange") != null and g.exchange.inside() and not aboard_in_space():
 		return "Undock first: launch in space"
 	if (g.S.velocity as Vector2).length() > PARK_SPEED and not g.ship.autopilot:
@@ -225,6 +227,11 @@ func launch(i: int) -> bool:
 	var p: Vector2 = g.S.player
 	var a := float(g.S.facing)
 	unstow(cap, i)
+	# the copy you take may be out as a wingman: you fly it instead
+	for o in wing_out():
+		if int(o.bay_wing) == i and wing_out().filter(func(x): return int(x.bay_wing) == i).size() > stowed_count(i):
+			g.S.worlds[wi].warships.erase(o)
+			break
 	st().parked = {"hull": cap, "wi": wi, "p": [p.x, p.y], "a": a, "cargo": (g.S.cargo as Array).duplicate(), "out": i, "fuel": float(g.S.fuel)}
 	var c: Dictionary = CAPITALS[key_of(cap)]
 	var s: Dictionary = g.combat.spawn(wi, "you", str(c.cls), p)
@@ -312,6 +319,8 @@ func unload_to_parked() -> int:
 	return moved
 
 func step(dt: float, unload := false):
+	if g.get("battle") != null:
+		g.battle.prep = maxf(0.0, g.battle.prep - dt)
 	step_wing(dt)
 	var pk := parked()
 	if pk.is_empty():
@@ -516,10 +525,11 @@ func set_spawn() -> bool:
 
 ## The pilot went down while the capital was parked with its med bay set as
 ## your spawn: wake aboard it instead of at a station. Returns true when it
-## took over the respawn.
-func respawn_aboard() -> bool:
+## took over the respawn. `force`: an escape pod brings you here whatever
+## your spawn is (fleet_battle.gd).
+func respawn_aboard(force := false) -> bool:
 	var pk := parked()
-	if pk.is_empty() or not bool(st().spawn):
+	if pk.is_empty() or not (force or bool(st().spawn)):
 		return false
 	var s := carrier()
 	if s.is_empty():

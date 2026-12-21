@@ -1,7 +1,8 @@
 extends SceneTree
 ## Dev tool: a fleet battle (src/galaxy/fleet_battle.gd). Stages a siege where
 ## you are, joins the defenders and flies you in the line.
-##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def]
+##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def] [safe|pod]
+## `safe` puts you hurt behind your line, `pod` shoots you down 3 s before the shot;
 ## saves a frame after `secs` of game time and prints frame times. Run under
 ## xvfb-run (--headless for the times without drawing). How battles
 ## play out (length, winner, your kills): the mission bot's `battle` kind.
@@ -54,15 +55,25 @@ func _process(_dt: float) -> bool:
 		g.S.velocity = Vector2.ZERO
 		t0 = float(g.time)
 		return false
+	var how := arg(7, "")
+	if how == "safe":
+		g.S.player = g.battle.safe_pos(e) + Vector2(-60, 40)
+		g.S.velocity = Vector2.ZERO
+	elif how == "pod" and int(e.get("losses", 0)) == 0 and float(g.time) - t0 >= float(arg(1, "8")) - 3.0:
+		g.devmode.set_god(false) if g.devmode.has_method("set_god") else null
+		e.kills = 5
+		e.assists = 2
+		e.bonds = 14200.0
+		g.pilot.die("vharr")
 	var us := Time.get_ticks_usec()
 	if last > 0 and float(g.time) - t0 > 2.0:
 		ms.append((us - last) / 1000.0)
 	last = us
 	g.zoom = float(arg(2, "0.5"))
 	g.zoom_target = g.zoom
-	g.bot_fire = true
-	g.S.flag_hp = g.combat.flag_max()
-	if g.get("devmode") != null and g.devmode.has_method("set_god"):
+	g.bot_fire = how == ""
+	g.S.flag_hp = g.combat.flag_max() * (0.45 if how == "safe" else 1.0)
+	if how == "" and g.get("devmode") != null and g.devmode.has_method("set_god"):
 		g.devmode.set_god(true)
 	if g.get("rewards") != null and g.rewards.card != null and g.rewards.card.visible:
 		g.rewards.close_card()

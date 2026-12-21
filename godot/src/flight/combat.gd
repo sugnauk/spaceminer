@@ -365,6 +365,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		amt = aimed_hit(t, amt, pilot_aim())
 	if g.get("abilities") != null:
 		amt *= g.abilities.paint_mult(t)      # Target Painter
+	if t.has("row"):
+		g.battle.hurt(t, amt)
 	if hit(wi, t, amt):
 		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
 		if (int(t.get("bounty", -1)) >= 0 or t.has("outlaw_id")) and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:
@@ -476,7 +478,7 @@ func destroy(wi: int, s: Dictionary):
 		g.S.stats["ships_lost" if str(s.fac) == "you" else "ships_destroyed"] = int(g.S.stats.get("ships_lost" if str(s.fac) == "you" else "ships_destroyed", 0)) + 1
 	if g.get("bus") != null and not s.get("looted", false):
 		g.bus.emit_event("ship_destroyed", {"who": str(s.fac), "cls": str(s.cls), "p": s.p, "wi": wi, "by": "you" if s.get("by_player", false) else "", "site": str(s.get("site", "")), "hunter": s.get("hunter", false), "licensed": s.get("licensed", false),
-			"ev": int(s.get("ev", -1)), "side": str(s.get("ev_side", "")), "cmdr": s.get("cmdr", false), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
+			"ev": int(s.get("ev", -1)), "side": str(s.get("ev_side", "")), "cmdr": s.get("cmdr", false), "assist": line and g.battle.assisted(s), "outlaw": int(s.get("outlaw_id", -1)), "wing_of": int(s.get("wing_of", -1)), "wing_name": str(s.get("wing_name", ""))})
 	if wi == int(g.S.current):
 		g.fx_explosion(s.p, 20.0 + sqrt(float(cls(str(s.cls)).hp)), -1)
 		if g.get("cfx") != null:
@@ -556,8 +558,8 @@ func step_world(wi: int, dt: float, vis: bool):
 		var t: Dictionary = find(w, int(s.tid))
 		if not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
 			var mult: float = COUNTER[str(s.cls)][SIZE[str(t.cls)]]
-			if s.has("row"):
-				mult *= g.battle.vs_mult(s)      # a fleet battle's line (fleet_battle.gd)
+			if s.has("row") or t.has("row"):
+				mult *= g.battle.vs_mult(s, t)      # a fleet battle's line (fleet_battle.gd)
 			if hit(wi, t, dps(s) * mult * dt):
 				dead.append(t)
 				s.kills = int(s.kills) + 1
@@ -1073,6 +1075,8 @@ func replacement_fee() -> float:
 ## pierce: share of the hit that goes past the shield into the hull
 ## (ballistic rounds, ship_guns.gd).
 func hit_player(amt: float, from: String, at := Vector2.INF, pierce := 0.0):
+	if g.get("battle") != null:
+		amt *= g.battle.hit_k()
 	if g.get("pilot") != null:
 		var sh0: float = g.pilot.shield("f") + g.pilot.shield("r")
 		var hp0 := flag_hp()
@@ -1110,6 +1114,9 @@ func turret_dps(cls: String) -> float:
 ## weapon turning on enemy warships while you hold fire.
 func step_player(wi: int, dt: float, trigger: bool):
 	if flag_down():
+		if g.get("battle") != null and g.battle.pod_on():
+			g.battle.step_pod(dt)      # shot down in a fleet battle
+			return
 		g.S.relaunch = float(g.S.relaunch) - dt
 		g.S.player = Vector2(0, 60)
 		g.S.velocity = Vector2.ZERO

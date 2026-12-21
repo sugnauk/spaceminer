@@ -250,17 +250,24 @@ func die(by: String):
 	if g.get("law") != null and g.law.on_player_death(by):
 		return
 	var who0: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
+	# in a fleet battle the pod takes you out first (fleet_battle.gd), then wake()
+	if g.get("battle") != null and g.battle.eject(who0, lost):
+		return
 	# v0.47: med bay aboard your parked capital set as where you wake
 	if g.get("flagship") != null and g.flagship.respawn_aboard():
 		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
 			(" (your %s is in an insurance claim)" % lost) if lost != "" else ""], Color("#ff6b4a"))
 		return
+	wake(who0, lost)
+
+## The med bay of the last station you docked at. `lost`: your ship in a claim.
+func wake(who: String, lost: String):
+	var s := st()
 	var med := int(s.get("med_wi", 0))
 	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
 		g.travel(med)
 	g.S.player = Vector2(0, 60)
 	g.S.velocity = Vector2.ZERO
-	var who: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
 	if lost != "":
 		g.S.relaunch = 0.0
 		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"))
@@ -489,7 +496,9 @@ func step_missiles(dt: float):
 		m_vel[i] = v
 		m_pos[i] += v * dt
 		# stage 3: a heavy ship's point defence can shoot your missile down
-		if m_tgt[i] >= 0 and g.get("tactics") != null and g.tactics.intercept(w, m_pos[i], dt):
+		# and your own line's stops theirs behind it (fleet_battle.gd)
+		if (m_tgt[i] >= 0 and g.get("tactics") != null and g.tactics.intercept(w, m_pos[i], dt)) \
+				or (m_tgt[i] == -1 and g.get("battle") != null and g.battle.covers(m_pos[i], dt)):
 			g.fx_explosion(m_pos[i], 8.0, -1)
 			_remove_missile(i)
 			i -= 1
@@ -521,6 +530,8 @@ func enemy_missiles(w: Dictionary, dt: float):
 	for o in w.get("warships", []):
 		if o.get("disabled", false) or not g.combat.foe_of_player(o) or not str(o.cls) in MISSILE_CLASSES or g.combat.esub(o, "weapons") <= 0.0 or (g.get("abilities") != null and (g.abilities.stunned(o) or g.abilities.cloaked())):
 			continue
+		if o.has("row") and not g.battle.may_missile(o):
+			continue         # busy with the line, not you
 		o.mcool = float(o.get("mcool", rng.randf_range(2.0, 6.0))) - dt
 		if float(o.mcool) > 0.0:
 			continue
@@ -529,6 +540,8 @@ func enemy_missiles(w: Dictionary, dt: float):
 			o.mcool = rng.randf_range(8.0, 12.0)
 			# stage 3: heavier ships fire volleys (tactics.gd VOLLEY)
 			var n: int = g.tactics.volley(o) if g.get("tactics") != null else 1
+			if o.has("row"):
+				n = g.battle.missile_away(n)
 			for k in range(n):
 				launch_missile(o.p, Vector2.from_angle(float(o.a) + (k - (n - 1) * 0.5) * 0.45) * 120.0, -1, 1)
 		else:
