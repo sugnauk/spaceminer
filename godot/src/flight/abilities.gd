@@ -355,7 +355,7 @@ func blocked(k: String) -> String:
 		return "%s ready in %ds" % [def(k).name, ceili(cooldown(k))]
 	if float(g.S.energy) < cost(k):
 		return "Low energy"
-	if k == "target_painter" and _target(PAINT_R).is_empty():
+	if k == "target_painter" and _paint_target().is_empty():
 		return "No target in range"
 	return ""
 
@@ -527,6 +527,8 @@ func _arc_wave():
 		var a := TAU * i / 10.0 + rng.randf_range(-0.2, 0.2)
 		_bolt(me, me + Vector2.from_angle(a) * ARC_R * rng.randf_range(0.8, 1.05), col, 0.3, 2.0)
 	_boom("ab_arc", 0.22, col, 5.5)
+	if g.get("foeab") != null:
+		g.foeab.reveal_near(me, ARC_R)
 	var hit: Array = []
 	for s in foes(ARC_R):
 		hit.append(s)
@@ -589,7 +591,9 @@ func _emp():
 		_ring(s.p, r * 0.6, r * 2.2, 0.4, Color("#d8c0ff"), 4.0)
 		_burst(s.p, r * 1.6, 0.3, col)
 		_hit(s, 1.0, s.p, col)
-	# enemy missiles in the pulse fizzle out
+	# enemy missiles in the pulse fizzle out, and their wind-ups break
+	if g.get("foeab") != null:
+		g.foeab.emp_hit(me, EMP_R)
 	var pl = g.pilot
 	var i: int = pl.m_pos.size() - 1
 	while i >= 0:
@@ -909,6 +913,8 @@ func _seismic():
 		_ring(me, 16.0 + i * 10.0, SEIS_R * (1.0 - i * 0.12), 0.45 + i * 0.12, Color(col, 1.0 - i * 0.2), 8.0 - i * 1.5, 12.0 - i * 2.0)
 	_burst(me, SEIS_R * 0.8, 0.4, col)
 	_boom("ab_seismic", 0.1, col, 7.0)
+	if g.get("foeab") != null:
+		g.foeab.reveal_near(me, SEIS_R)
 	for i in range(24):
 		if g.smoke:
 			break
@@ -1284,8 +1290,23 @@ func _wing():
 			{"wait": i * 0.15, "slot": i, "n": n, "gun": rng.randf_range(0.0, WING_CAD)})
 	_sfx("ab_wing", me, -3.0)
 
-func _paint():
+## The painter's target: as _target(), or a cloaked enemy in range (the
+## painter's scan finds it and shows it).
+func _paint_target() -> Dictionary:
 	var t := _target(PAINT_R)
+	var fe = g.get("foeab")
+	if not t.is_empty() or fe == null:
+		return t
+	var bd := PAINT_R
+	for id in fe.cloak:
+		var s: Dictionary = g.combat.find(g.S.worlds[_wi()], int(id))
+		if not s.is_empty() and (s.p as Vector2).distance_to(g.S.player) < bd:
+			bd = (s.p as Vector2).distance_to(g.S.player)
+			t = s
+	return t
+
+func _paint():
+	var t := _paint_target()
 	var col: Color = def("target_painter").col
 	if t.is_empty():
 		return
@@ -1343,6 +1364,8 @@ func _step_support(wi: int, dt: float):
 			var p := me + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(FLAK_R * 0.4, FLAK_R)
 			_burst(p, rng.randf_range(10.0, 18.0), 0.2, Color("#ffe08a"))
 		flak_tick -= dt
+		if g.get("foeab") != null:
+			g.foeab.flak_hit(me, FLAK_R)
 		if flak_tick <= 0.0:
 			flak_tick = 0.5
 			_sfx("ab_flak_pop", me, -14.0)

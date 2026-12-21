@@ -418,6 +418,8 @@ func drop_flares() -> bool:
 func targetable(o: Dictionary) -> bool:
 	if o.get("disabled", false) or str(o.fac) == "you":
 		return false
+	if g.get("foeab") != null and g.foeab.hidden(o):
+		return false               # a cloaked enemy (foe_abilities.gd)
 	return weapons_free or g.combat.foe_of_player(o)
 
 ## Keep a lock on the hostile closest to the nose, within range.

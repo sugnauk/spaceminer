@@ -81,6 +81,8 @@ func clear():
 		g.cfx.clear()
 	if g.get("abilities") != null:
 		g.abilities.clear()
+	if g.get("foeab") != null:
+		g.foeab.clear()
 	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear(); b_kind.clear()
 	ai.clear(); seen.clear(); bubble.clear()
 
@@ -257,7 +259,7 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	s.state = "engage"
 	# guns: only with the nose on you, in range, and guns working
 	if st.phase == "run" and absf(diff) < (0.16 if s.has("ace") else 0.22) and d < ENEMY_RANGE and float(st.cd) <= 0.0:
-		var cad: float = ENEMY_CADENCE.get(sz, 0.3)
+		var cad: float = ENEMY_CADENCE.get(sz, 0.3) / (g.foeab.rate(s) if g.get("foeab") != null else 1.0)
 		st.cd = cad
 		enemy_shot(s, fwd, cad)
 
@@ -320,7 +322,7 @@ func turret_fire(s: Dictionary, dt: float):
 		var want: float = to - side
 		var turn: float = TURN.get(sz, 0.8) * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
 		s.a = a + clampf(wrapf(want - a, -PI, PI), -turn * dt, turn * dt)
-	var cad: float = ENEMY_CADENCE.get(sz, 0.4)
+	var cad: float = ENEMY_CADENCE.get(sz, 0.4) / (g.foeab.rate(s) if g.get("foeab") != null else 1.0)
 	for i in range(hps.size()):
 		cds[i] = float(cds[i]) - dt
 		if float(cds[i]) > 0.0 or not in_arc(s, hps[i], me):
@@ -379,6 +381,8 @@ func step(wi: int, dt: float):
 	g.cfx.step(dt)
 	if g.get("abilities") != null:
 		g.abilities.step(wi, dt)
+	if g.get("foeab") != null:
+		g.foeab.step(wi, dt)
 
 ## From combat.step_world on the current planet: bolts keep flying on
 ## frames where step_player didn't run (your ship down, tests).
@@ -498,6 +502,8 @@ func draw(dr, wi: int):
 	var w: Dictionary = g.S.worlds[wi]
 	if g.get("abilities") != null:
 		g.abilities.draw(ci, w, lw)
+		if g.get("foeab") != null:
+			g.foeab.draw(ci, w, lw)
 	# shield bubbles on the ships you hit
 	for id in bubble:
 		var s: Dictionary = g.combat.find(w, int(id))

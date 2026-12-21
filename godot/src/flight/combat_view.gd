@@ -59,6 +59,8 @@ func draw_voxel(v, wi: int):
 	for s in w.get("warships", []):
 		if not d.visible(s.p, 160.0) or d.behind(s.p):
 			continue
+		if g.get("foeab") != null and g.foeab.hidden(s):
+			continue     # cloaked (foe_abilities.gd): only a ripple shows
 		var fac := str(s.fac)
 		var nm := styled(v, s)
 		# a ship stunned by an ability rocks, spins and is knocked up off the
