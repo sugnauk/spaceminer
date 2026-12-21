@@ -1493,6 +1493,12 @@ func update_near():
 	near = null
 	if arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
 		return
+	if not bool(player.seated) and g != null and g.get("dropped") != null:
+		var fl: Dictionary = g.dropped.in_reach()
+		if not fl.is_empty():
+			var why: String = g.dropped.take_lock(fl)
+			near = {"kind": "floor", "i": -1, "it": fl, "p": g.dropped.pos(fl), "label": ("Pick up " + g.dropped.name_of(fl)) if why == "" else "%s: %s" % [g.dropped.name_of(fl), why]}
+			return
 	if ship != null:
 		if bool(player.seated):
 			return
@@ -1522,6 +1528,9 @@ func _unhandled_input(e: InputEvent):
 	elif g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif not bool(player.seated) and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
+		g.dropped.drop_drawn()
+		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null and not in_range():
 		interact()
 		get_viewport().set_input_as_handled()
@@ -1536,6 +1545,9 @@ func interact():
 	if near == null:
 		return
 	var s: Dictionary = near
+	if str(s.kind) == "floor":
+		g.dropped.take(s.it)
+		return
 	if bool(s.get("aboard", false)):
 		interact_ship(s)
 		return
@@ -1803,7 +1815,21 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
 	return view_rect.grow(r).has_point(q)
 
+## Things you drop (floor_items.gd) stay at your base for good, or aboard
+## your ship when you drop them on its deck.
+func floor_areas() -> Array:
+	return ["base", "ship:%d" % int(g.S.hull_id)] if ship != null else ["base"]
+
+func floor_area() -> String:
+	if ship != null and ship.on_deck(player.p):
+		return "ship:%d" % int(g.S.hull_id)
+	return "base"
+
 func draw_room(v):
+	if g != null and g.get("dropped") != null:
+		var hl = near.get("it") if near is Dictionary else null
+		for a in floor_areas():
+			g.dropped.draw(v, str(a), floor_z, hl, visible_at)
 	var sleeper := int(bed[0]) if not bed.is_empty() and asleep() else -1
 	for i in range(props.size()):
 		var pr: Array = props[i]

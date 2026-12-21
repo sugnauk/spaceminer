@@ -30,6 +30,7 @@ func fresh():
 		g.abilities.clear()
 		g.abilities.cds.clear()
 	g.smuggling.hail = {}
+	g.dropped.areas = {}
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
 	g.fleet.c_pr = {}

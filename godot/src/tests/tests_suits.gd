@@ -12,7 +12,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_gait, test_armoury_wall]
+	return [test_catalogue, test_classes, test_carry, test_pack, test_site_loot, test_body_box, test_robots, test_shop, test_inventory_ui, test_slot_grid, test_inventory_screen, test_floor_drops, test_gait, test_armoury_wall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -286,28 +286,27 @@ func test_slot_grid():
 		and SG.icon_for("cargo:ore:1") == "ore" and SG.icon_for("goods:tea") == "crate" and SG.icon_for("chip") == "gem", "slot grid: item keys map to icons")
 	var Style := preload("res://src/ui/ui_style.gd")
 	ok(icons.all(func(i): return Style.ICONS.has(i)), "slot grid: every item icon is drawn")
-	# the inventory window: suit, loadout, belt and pack are grids, and a
-	# picked slot opens its card with actions
+	# the inventory window (UI overhaul stage 1): the belt and the backpack
+	# are grids, and a picked slot opens its card with actions
 	lo.st().pack.clear()
 	lo.pack_add("chip", 3)
 	var box := VBoxContainer.new()
 	var inv = g.ui.w_inventory
-	inv.sel.clear()
-	inv.build_body(box, Callable(), 520.0)
-	var grids: Array = box.get_children().filter(func(c): return c.get_script() == SG)
-	ok(grids.size() == 4, "slot grid: suit, loadout, belt and pack are grids (%d)" % grids.size())
-	var pack_grid = grids[3]
-	ok(pack_grid.cells == lo.capacity() and pack_grid.tiles.size() == 1 and int(pack_grid.tiles[0].n) == 3, "slot grid: the pack grid has a slot per inventory slot and the chip stack")
+	inv.build_body(box, Callable(), 1000.0)
+	var grids: Array = _all(box).filter(func(c): return c.get_script() == SG)
+	ok(grids.size() == 2, "slot grid: the belt and the backpack are grids (%d)" % grids.size())
+	var packs: Array = grids.filter(func(gr2): return gr2.tiles.any(func(tt): return str(tt.get("k", "")) == "chip"))
+	ok(packs.size() == 1 and packs[0].cells == lo.capacity(), "slot grid: the backpack grid has a slot per inventory slot and the chip stack")
 	box.free()
-	inv.sel["pack"] = "chip#0"
+	inv.screen.sel["pack"] = "chip#0"
 	box = VBoxContainer.new()
-	inv.build_pack(box, Callable(), 520.0)
-	ok(box.get_children().any(func(c): return c.has_meta("slot_card") and str(c.get_meta("slot_card")) == "chip#0"), "slot grid: a selected slot shows its card")
+	inv.build_body(box, Callable(), 1000.0)
+	ok(_all(box).any(func(c): return c.has_meta("slot_card") and str(c.get_meta("slot_card")) == "chip#0"), "slot grid: a selected slot shows its card")
 	box.free()
-	inv.sel.clear()
+	inv.screen.sel.clear()
 	box = VBoxContainer.new()
-	inv.build(box, "hold", Callable(), 520.0)
-	ok(box.get_children().filter(func(c): return c.get_script() == SG).size() >= 9, "slot grid: ship storage and the hold are grids too")
+	inv.build(box, "hold", Callable(), 1000.0)
+	ok(_all(box).filter(func(c): return c.get_script() == SG).size() >= 7, "slot grid: ship storage and the hold are grids too")
 	box.free()
 	# the home base's armoury and storage
 	var BP := preload("res://src/stations/base_panels.gd")
@@ -316,6 +315,102 @@ func test_slot_grid():
 		ok(pnl.box.get_children().any(func(c): return c.get_script() == SG), "slot grid: the base's %s panel is a grid" % ("armoury" if cls == BP.Armoury else "storage"))
 		pnl.free()
 	lo.st().pack.clear()
+
+## Every node under n.
+static func _all(n: Node) -> Array:
+	var out: Array = []
+	for c in n.get_children():
+		out.append(c)
+		out.append_array(_all(c))
+	return out
+
+## UI overhaul stage 1: the paper-doll inventory screen. Gun cards, armour
+## slots, your character, the backpack, and dragging between them.
+func test_inventory_screen():
+	var p = g.personal
+	var lo = g.loadout
+	for sl in ["helmet", "torso", "legs"]:
+		p.grant(sl, "marine")
+		p.wear(sl, "marine")
+	p.grant("pack", "fieldpack")
+	p.wear("pack", "fieldpack")
+	lo.give_gun({"key": "rifle", "r": 2}, false)
+	lo.give_gun({"key": "shotgun", "r": 1}, false)
+	lo.give_gun({"key": "smg", "r": 0}, false)
+	lo.pack_add("suit:helmet:scav", 1)
+	var box := VBoxContainer.new()
+	var inv = g.ui.w_inventory
+	inv.build_body(box, Callable(), 1100.0)
+	var all := _all(box)
+	ok(all.filter(func(c): return c.has_meta("inv_gun")).size() == lo.equipped().size(), "a card for every ready gun (%d)" % lo.equipped().size())
+	ok(all.filter(func(c): return c.has_meta("inv_slot")).size() == 4, "helmet, core, legs and backpack slots")
+	ok(all.any(func(c): return c.get_script() == preload("res://src/ui/inv_doll.gd")), "your character stands in the middle")
+	box.free()
+	var sc = inv.screen
+	# a spare big gun is a 4x1 tile, a helmet 2x1
+	var tl: Array = sc.pack_tiles()
+	var gun_t: Array = tl.filter(func(tt): return tt.get("spare", false))
+	ok(not gun_t.is_empty() and int(gun_t[0].w) == 4 and int(gun_t[0].h) == 1, "a spare big gun takes a 4x1 shape in the backpack")
+	ok(tl.any(func(tt): return str(tt.get("k", "")) == "suit:helmet:scav" and int(tt.w) == 2), "a helmet takes 2x1")
+	# drag a ready gun into the backpack, then back onto its card
+	var n0: int = lo.equipped().size()
+	ok(sc._accepts("pack", {"inv": "ready", "i": 0, "k": "gun:rifle:2"}), "a ready gun can be dragged into the backpack")
+	sc._apply("pack", {"inv": "ready", "i": 0, "k": "gun:rifle:2"})
+	ok(lo.equipped().size() == n0 - 1 and lo.stowed().size() == 2, "dragging it there stows it")
+	sc._apply("ready", {"inv": "spare", "i": lo.stowed().size() - 1, "k": "gun:x"})
+	ok(lo.equipped().size() == n0, "dragging a spare onto the loadout draws it")
+	# drag a helmet from the pack onto the helmet slot
+	ok(sc._accepts("armour:helmet", {"inv": "pack", "k": "suit:helmet:scav", "n": 1}) and not sc._accepts("armour:legs", {"inv": "pack", "k": "suit:helmet:scav", "n": 1}), "a helmet only fits the helmet slot")
+	sc._apply("armour:helmet", {"inv": "pack", "k": "suit:helmet:scav", "n": 1})
+	ok(str(p.look().helmet) == "scav", "dropping it on the slot wears it")
+	# nothing can be dropped off foot
+	ok(g.dropped.drop_lock() != "" and not sc._accepts("floor", {"inv": "pack", "k": "chip", "n": 1}), "nothing drops on the floor off foot")
+	# the loot screen: the container across the top, then your gear
+	var items: Array = [{"k": "cell", "n": 2}, {"k": "gun:pistol:1", "n": 1}, {"k": "cargo:ore:0", "n": 4}]
+	var panel = preload("res://src/ui/win_inventory.gd").LootPanel.new(g, "TEST", "", items)
+	ok(_all(panel.box).filter(func(c): return c.has_meta("inv_slot")).size() == 4, "searching a body opens the full inventory screen")
+	ok(panel.screen._accepts("pack", {"inv": "loot", "e": items[0], "k": "cell"}), "loot can be dragged into the backpack")
+	panel.screen._apply("pack", {"inv": "loot", "e": items[0], "k": "cell"})
+	ok(lo.pack_count("cell") == 2 and not items.any(func(e): return str(e.k) == "cell"), "and dragging it takes it")
+	lo.pack_add("chip", 2)
+	panel.screen._apply("loot", {"inv": "pack", "k": "chip", "n": 2})
+	ok(lo.pack_count("chip") == 0 and items.any(func(e): return str(e.k) == "chip"), "your own things can be dragged into the container")
+	panel.free()
+
+## UI overhaul stage 1: drop guns and items on foot, pick them up again.
+func test_floor_drops():
+	var lo = g.loadout
+	var fl = g.dropped
+	var p = g.personal
+	ok(fl.kept("base") and fl.kept("ship:0") and not fl.kept("site:x"), "things dropped at your base or on your ship stay for good; on a site only while you're there")
+	p.grant("torso", "marine")
+	p.wear("torso", "marine")
+	p.grant("pack", "fieldpack")
+	p.wear("pack", "fieldpack")
+	lo.give_gun({"key": "rifle", "r": 1, "make": ""}, false)
+	lo.pack_add("chip", 4)
+	var room = board_site()
+	if room == null:
+		ok(false, "board a site to drop things")
+		return
+	var area: String = fl.here()
+	ok(area.begins_with("site:") and fl.drop_lock() == "", "you can drop things on a site (%s)" % area)
+	ok(fl.drop("chip", 4) and lo.pack_count("chip") == 0, "drop a stack from the backpack")
+	ok(fl.around().size() == 1 and str(fl.around()[0].k) == "chip", "it lies at your feet")
+	var n0: int = lo.equipped().size()
+	p.st().gun = 0
+	ok(fl.drop_drawn() and lo.equipped().size() == n0 - 1 and fl.around().size() == 2, "the drop key drops the gun in your hands")
+	ok(not fl.drop_drawn(), "your last weapon stays on you")
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "floor" and room.prompt.contains("Pick up"), "standing over it offers to pick it up")
+	room.interact()
+	room.update_near()
+	room.interact()
+	ok(fl.around().is_empty() and lo.pack_count("chip") == 4 and lo.equipped().size() + lo.stowed().size() >= n0, "pick both up again with the interact key")
+	fl.drop("chip", 1)
+	room.leave()
+	g.ground.abandon()
+	ok(fl.list(area).is_empty(), "leaving the site clears what you left there")
 
 ## v0.57 smoother walking: an 8-frame cycle with in-betweens, a soft bob and
 ## eased steps.
