@@ -1939,14 +1939,13 @@ func test_ships_v24():
 	g.ship.compute()
 	g.S.credits = 1000000.0
 	ok(g.select_hull(hal) and int(g.S.hull_id) == hal, "a Halberd can be bought with credits alone")
-	ok(not g.purchases.insured(hal), "a new ship starts uninsured")
+	ok(g.purchases.insured(hal), "v0.196: every ship you own is insured")
 	var fee: float = g.purchases.insure_fee(hal)
-	ok(is_equal_approx(fee, roundf(180000.0 * 0.08)), "insurance costs 8% of the price")
-	ok(g.purchases.lose_uninsured() == "Halberd" and not g.S.hull_owned.has(hal) and int(g.S.hull_id) != hal, "an uninsured ship is lost for good")
+	ok(is_equal_approx(fee, roundf(float(g.db.hull(hal).price) * 0.1 / 10.0) * 10.0), "a claim costs a tenth of the price")
+	ok(g.purchases.lose_uninsured() == "Halberd" and g.S.hull_owned.has(hal) and int(g.S.hull_id) != hal and g.ownership.ready_copies(hal) == 0, "a lost ship goes into a claim and stays yours")
+	g.ownership.st().claims.clear()
 	g.S.credits = 1000000.0
-	g.select_hull(hal)
-	ok(g.purchases.insure(hal) and g.purchases.insured(hal), "insuring a ship covers it")
-	ok(g.purchases.lose_uninsured() == "" and g.S.hull_owned.has(hal), "an insured ship comes back")
+	ok(g.select_hull(hal), "back from its claim, fly it again")
 	# robot turret pilots
 	ok(g.ship.guns(true) == ["M"] and g.ship.crew_fee() == 800.0, "the Halberd's M turret costs 800 to crew")
 	ok(g.pilot.rent_crew() and g.pilot.crewed(), "robot pilots can be rented for the turrets")
@@ -2327,7 +2326,7 @@ func test_showroom_v24():
 	var only_fs: bool = stock.all(func(it): return str(it.kind) != "hull" or fs.has(int(it.key)))
 	ok(lead == fs and only_fs and stock.any(func(it): return str(it.kind) == "shipdir"), "the yard sells only the station's small ships and says where bigger ones are sold")
 	var card: Dictionary = items.info({"kind": "hull", "key": 21})
-	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insurance") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
+	ok(str(card.desc).contains("Class M") and str(card.desc).contains("Insured") and not str(card.desc).contains("tier"), "hull cards show class and insurance, not tiers")
 	# paint and mods
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -2393,7 +2392,8 @@ func test_showroom_v24():
 	g.ship.compute()
 	ok(is_equal_approx(g.ship.gun_dps(["M"], "frigate"), dps0), "mods stay on their own ship")
 	g.select_hull(hal)
-	ok(g.purchases.lose_uninsured() == "Halberd" and rf.paint_of(g.S, hal) == "" and rf.mods_of(g.S, hal).is_empty() and rf.paints_owned(hal).is_empty(), "a lost uninsured ship takes its paint and mods with it")
+	ok(g.purchases.lose_uninsured() == "Halberd" and rf.paint_of(g.S, hal) != "" and not rf.mods_of(g.S, hal).is_empty(), "v0.196: a lost ship keeps its paint and mods through the claim")
+	g.ownership.st().claims.clear()
 	g.S.hull_id = old_hull
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
@@ -3451,7 +3451,7 @@ func test_sales_hall():
 	m.tab = "insure"
 	m.rebuild()
 	cr = float(g.S.credits)
-	ok(_press(m, "Insure ·") and g.purchases.insured(1) and is_equal_approx(float(g.S.credits), cr - g.purchases.insure_fee(1)), "Insure covers it for the one-off fee (purchases.insure)")
+	ok(not _press(m, "Insure ·") and g.purchases.insured(1) and is_equal_approx(float(g.S.credits), cr), "v0.196: a bought ship is insured at once, no fee")
 	m.tab = "custom"
 	m.rebuild()
 	cr = float(g.S.credits)
@@ -4561,13 +4561,13 @@ func test_economy_v26():
 			top_pay = maxf(top_pay, float(m.reward))
 	g.S.current = cur0
 	ok(top_pay >= 120000.0 and top_pay <= 400000.0, "ground: Elite sites pay the late-game band (best %s)" % g.fmt(top_pay))
-	# costs follow the hull; insurance stays 8% of hull value
+	# costs follow the hull's old value; a claim is a tenth of the price
 	var wb := -1
 	for i in range(g.db.data.HULLS.size()):
 		if str(g.db.data.HULLS[i].key) == "worldbreaker":
 			wb = i
 	ok(P.cost_mult(wb) > 15.0 and P.cost_mult(0) == 1.0, "costs: repairs and drive fuel scale with the hull (x%.1f for the Worldbreaker)" % P.cost_mult(wb))
-	ok(is_equal_approx(g.purchases.insure_fee(wb), roundf(g.purchases.hull_value(wb) * 0.08)), "costs: insurance stays 8% of hull value")
+	ok(is_equal_approx(g.purchases.insure_fee(wb), roundf(float(g.db.hull(wb).price) * 0.1 / 10.0) * 10.0), "costs: an insurance claim is a tenth of the price")
 	ok(P.xp_for(8000.0, 2) < P.xp_for(8000.0, 0), "pay: XP per credit falls as pay rises, so levels keep their pace")
 	# career parity: every career within 40% of the rank's rate
 	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
@@ -4588,10 +4588,17 @@ func test_economy_v26():
 	var m6: Dictionary = probe.career_path(0.6)
 	print("  economy: ladder path at 60%% paid time %s" % str(m6))
 	ok(float(m6.get("earned_50k", 99.0)) >= 0.5 and float(m6.get("earned_50k", 99.0)) <= 1.5, "pacing: a 50k ship is affordable in about an hour (%.2f h)" % float(m6.get("earned_50k", 99.0)))
-	ok(float(m6.get("mid", 99.0)) <= 4.0 and float(m6.get("earned_1m", 99.0)) >= 6.0 and float(m6.get("earned_1m", 99.0)) <= 11.0, "pacing: 1M earned (2-3 mid ships) at 6-11 hours (%.2f h)" % float(m6.get("earned_1m", 99.0)))
-	ok(float(m6.get("capital", 99.0)) >= 22.0 and float(m6.get("capital", 99.0)) <= 40.0, "pacing: the 3.5M capital at 22-40 hours (%.2f h)" % float(m6.get("capital", 99.0)))
+	# v0.196 (fleet battles stage 1, approved by Angus): each ship costs hours
+	# of play at the rank you buy it from: small 1-2 h, medium 3-5, large
+	# 8-12, an XL capital 20-30, the Worldbreaker 40 or more
+	var step := func(a: String, b: String) -> float: return float(m6.get(b, 999.0)) - float(m6.get(a, 0.0))
+	ok(float(m6.get("first_ship", 99.0)) <= 2.0, "pacing: the first small ship within 2 hours (%.2f h)" % float(m6.get("first_ship", 99.0)))
+	ok(step.call("first_ship", "mid") >= 2.5 and step.call("first_ship", "mid") <= 6.0, "pacing: a medium ship takes 3-5 more hours (%.2f h)" % step.call("first_ship", "mid"))
+	ok(step.call("mid", "large") >= 7.0 and step.call("mid", "large") <= 13.0, "pacing: a large ship takes 8-12 more hours (%.2f h)" % step.call("mid", "large"))
+	ok(step.call("large", "capital_xl") >= 18.0 and step.call("large", "capital_xl") <= 32.0, "pacing: a capital takes 20-30 more hours (%.2f h)" % step.call("large", "capital_xl"))
+	ok(step.call("capital_xl", "capital") >= 38.0 and step.call("capital_xl", "capital") <= 50.0, "pacing: the Worldbreaker takes 40 or more hours after that (%.2f h)" % step.call("capital_xl", "capital"))
 	var m5: Dictionary = probe.career_path(0.5)
-	ok(float(m5.get("capital", 99.0)) <= 40.0, "pacing: a slower pilot still reaches the capital within 40 hours (%.2f h)" % float(m5.get("capital", 99.0)))
+	ok(float(m5.get("capital", 999.0)) <= 110.0, "pacing: a slower pilot still reaches the Worldbreaker (%.2f h)" % float(m5.get("capital", 999.0)))
 
 ## #99: the guided start. Steps advance on the real actions (walking,
 ## the lift, the pilot seat, the launch, flying, the ladder contract, the

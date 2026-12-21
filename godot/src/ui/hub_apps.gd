@@ -242,26 +242,50 @@ func build_local(body: VBoxContainer):
 
 func build_insurance(body: VBoxContainer):
 	var pu = g.purchases
-	var at: bool = g.fuel.at_station()
-	body.add_child(ui.wrap_lbl("An insured hull comes back at your base if it is destroyed; an uninsured one is lost for good. The stock-up (missiles, flares, cargo, crew) is lost either way. Insure at any station.", 8, Style.DIM, _w()))
+	var ow = g.ownership
+	body.add_child(ui.wrap_lbl("Every ship you own is insured. Lose one and a claim opens: pay a tenth of its price and it is back at your base after a wait by its size (small 5 min, medium 15, large 30, capitals 60, in play time). A rush at twice the fee halves the wait. The stock-up (missiles, flares, cargo, crew) is lost either way.", 8, Style.DIM, _w()))
 	var rl := float(g.S.get("relaunch", 0.0))
 	if rl > 0.0:
-		body.add_child(ui.header("Claim in progress"))
+		body.add_child(ui.header("Med bay"))
 		var cl: Label = ui.lbl("", 8, Style.TEXT)
-		ui.add_live(cl, func(): return "Replacement hull arrives in %d s" % int(float(g.S.get("relaunch", 0.0))))
-		cl.text = "Replacement hull arrives in %d s" % int(rl)
+		ui.add_live(cl, func(): return "Your next ship is prepped in %d s" % int(float(g.S.get("relaunch", 0.0))))
+		cl.text = "Your next ship is prepped in %d s" % int(rl)
 		body.add_child(ui.hbox([cl, ui.btn("Expedite: %s CR" % g.fmt(g.pilot.expedite_fee()), func(): g.pilot.expedite(), false, "", 8)]))
-	body.add_child(ui.header("Your hulls"))
-	for hid in g.S.hull_owned:
-		var i := int(hid)
+	var claims: Array = ow.st().claims
+	if not claims.is_empty():
+		body.add_child(ui.header("Claims"))
+		for c in claims:
+			var cc: Dictionary = c
+			var nm := str(g.db.hull(int(cc.hull)).name)
+			var lab: Label = ui.lbl("", 8, Color.WHITE)
+			var txt := func(): return "%s: %s" % [nm, ("back in " + ow.clock(float(cc.left))) if bool(cc.paid) else ("unpaid, %s CR" % g.fmt(float(cc.fee)))]
+			ui.add_live(lab, txt)
+			lab.text = txt.call()
+			var row: HBoxContainer = ui.hbox([lab])
+			if not bool(cc.paid):
+				row.add_child(ui.btn("Pay %s CR" % g.fmt(float(cc.fee)), func(): ow.pay(cc); ui.refresh(), float(g.S.credits) < float(cc.fee), "", 8))
+			else:
+				var lk: String = ow.rush_lock(cc)
+				row.add_child(ui.btn("Rush: %s CR" % g.fmt(ow.rush_fee(cc)), func(): ow.rush(cc); ui.refresh(), lk != "", lk, 8))
+			body.add_child(row)
+	body.add_child(ui.header("Your fleet"))
+	for e in ow.fleet():
+		var i := int(e[0])
 		var h: Dictionary = g.db.hull(i)
 		var rented: bool = pu.rentals.is_rented(i)
-		var state := "covered by the hire firm" if rented else ("insured" if pu.insured(i) else "NOT insured")
-		var row: HBoxContainer = ui.hbox([ui.lbl("%s%s" % [str(h.name), "  (flying)" if i == int(g.S.hull_id) else ""], 8, Color.WHITE),
-			ui.lbl(state, 8, Style.GOOD if pu.insured(i) or rented else Style.BAD)])
-		if not pu.insured(i) and not rented:
-			row.add_child(ui.btn("Insure: %s CR" % g.fmt(pu.insure_fee(i)), func(): pu.insure(i), not at, "" if at else "Dock at a station to buy insurance", 8))
-		body.add_child(row)
+		var n := int(e[1])
+		var ready: int = ow.ready_copies(i)
+		var stw: int = ow.stowed_total(i)
+		var parts: Array = []
+		if n > 1:
+			parts.append("%d owned" % n)
+		if stw > 0:
+			parts.append("%d in a hangar" % stw)
+		if ready < n:
+			parts.append("%d in a claim" % (n - ready))
+		var state := "covered by the hire firm" if rented else ("free starter" if ow.is_starter(i) else "insured, claim %s CR" % g.fmt(ow.fee(i)))
+		body.add_child(ui.hbox([ui.lbl("%s%s%s" % [str(h.name), "  (flying)" if i == int(g.S.hull_id) else "", ("  · " + ", ".join(parts)) if not parts.is_empty() else ""], 8, Color.WHITE),
+			ui.lbl(state, 8, Style.GOOD)]))
 	body.add_child(_left(ui.btn("Cargo insurance (Market > Commodities)", func(): ui.open("trade"), false, "", 8)))
 
 # ------------------------------------------------------------------ corp

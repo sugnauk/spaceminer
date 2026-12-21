@@ -950,7 +950,7 @@ func build_shop(z: int):
 		var dyy: float = (2.3 + row * 1.5) if north else (SHOP_D - 2.3 - row * 1.5)
 		var p := Vector2(r.position.x + (1.6 + col * 2.4) * T, r.position.y + dyy * T)
 		var it: Dictionary = stock[i]
-		var big := str(it.kind) in ["hull", "insure", "shipdir"]
+		var big := str(it.kind) in ["hull", "insure", "spare", "shipdir"]
 		if str(it.kind) == "wardrobe":
 			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
@@ -1321,7 +1321,7 @@ func interact():
 		if g.get("personal") != null:
 			g.personal.apply_tints(vox)
 		# shelves restock with what's next
-		if kind in ["hull", "unit", "insure"]:
+		if kind in ["hull", "unit", "insure", "spare"]:
 			restock(d.zone)
 	else:
 		panel.nope(d)

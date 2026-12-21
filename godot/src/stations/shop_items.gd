@@ -161,16 +161,18 @@ func stock(zone: String) -> Array:
 			# ships you own. Medium and larger hulls are sold on planets, so
 			# a yard with nothing left to sell says where instead of showing
 			# hulls it would refuse to sell.
-			var fs: Array = g.purchases.station_hulls(int(g.S.current)).filter(func(i): return not g.S.hull_owned.has(i))
-			for i in fs:
-				out.append({"kind": "hull", "key": int(i)})
-			var mine: Array = [int(g.S.hull_id)]
-			for i in g.S.hull_owned:
-				if not mine.has(int(i)):
-					mine.append(int(i))
-			for i in mine:
-				if not g.purchases.insured(i) and not g.purchases.rentals.is_rented(i):
-					out.append({"kind": "insure", "key": i})
+			var here: Array = g.purchases.station_hulls(int(g.S.current))
+			for i in here:
+				if not g.S.hull_owned.has(i):
+					out.append({"kind": "hull", "key": int(i)})
+				elif g.ownership.multi(int(i)):
+					out.append({"kind": "spare", "key": int(i)})    # v0.196 another copy
+			# v0.196: every ship is insured; the yard settles open claims
+			var seen: Array = []
+			for c in g.ownership.st().claims:
+				if not seen.has(int(c.hull)):
+					seen.append(int(c.hull))
+					out.append({"kind": "insure", "key": int(c.hull)})
 			# last, so it takes a display only when one is free
 			out.append({"kind": "shipdir", "key": ""})
 		"fleet":
@@ -305,7 +307,7 @@ func stock(zone: String) -> Array:
 ## Kinds whose lock means "not sold to you here" (not "come back later"):
 ## a shelf never shows these locked (v0.85: shops only show what they can
 ## sell you).
-const AWAY_LOCKS := ["hull", "unit", "paint", "botchip", "plan", "structure", "insure"]
+const AWAY_LOCKS := ["hull", "unit", "paint", "botchip", "plan", "structure", "insure", "spare"]
 
 ## Can this shop sell (or fit, or serve) this item to you here? Locked
 ## items of the AWAY_LOCKS kinds can't be, so shelves leave them out.
@@ -498,7 +500,7 @@ func info(item: Dictionary) -> Dictionary:
 			var i := int(item.key)
 			var h: Dictionary = g.db.hull(i)
 			d.name = str(h.name)
-			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insurance %s CR." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
+			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insured: claim %s CR if lost." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
 				Refit.loadout_text(h), int(240.0 * float(h.get("hp", 1.0))), int(60.0 * float(h.get("shield", 1.0))), int(h.get("cargo", 10)), int(200.0 * float(h.get("spd", 1.0))),
 				(" " + str(h.gear) + "." if str(h.get("gear", "")) != "" else ""), g.fmt(g.purchases.insure_fee(i))]
 			# v0.177 the price includes its bay in your base's hangar
@@ -788,18 +790,33 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -16.0
 			d.info_only = true
 		"insure":
+			# v0.196: an open insurance claim on one of your ships
 			var ih := int(item.key)
 			var hn := str(g.db.hull(ih).name)
-			d.name = "Insure the " + hn
-			d.desc = "If your %s is destroyed while insured you get it back at your base, paint and mods included. Uninsured, it is lost for good." % hn
-			d.price = g.purchases.insure_fee(ih)
-			d.verb = "Insure"
-			d.owned = g.purchases.insured(ih)
-			if d.owned:
-				d.lock = "Insured"
-			elif g.purchases.rentals.is_rented(ih):
-				d.lock = "Rented: the hire firm covers it"
+			var c: Dictionary = g.ownership.next_claim(ih)
+			d.name = "Claim: the " + hn
+			if c.is_empty():
+				d.desc = "Your %s is back at your base." % hn
+				d.lock = "Settled"
+			elif not bool(c.paid):
+				d.desc = "Your %s was destroyed. Pay the claim (a tenth of its price) and it is back at your base in %s." % [hn, g.ownership.clock(float(c.left))]
+				d.price = float(c.fee)
+				d.verb = "Pay claim"
+			else:
+				d.desc = "Your %s is back at your base in %s. Rush it: twice the claim halves the wait." % [hn, g.ownership.clock(float(c.left))]
+				d.price = g.ownership.rush_fee(c)
+				d.verb = "Rush"
+				d.lock = g.ownership.rush_lock(c) if g.ownership.rush_lock(c) != "Not enough credits" else ""
 			d.model = "vx_ship_" + str(g.db.hull(ih).key)
+			d.scale = -16.0
+		"spare":
+			var si := int(item.key)
+			var sh: Dictionary = g.db.hull(si)
+			d.name = "Another " + str(sh.name)
+			d.desc = "You own %d. Another copy flies as a spare, or decks out a capital's hangar: bay ships launch as your wingmen in a fight." % g.ownership.copies(si)
+			d.price = g.ownership.spare_cost(si)
+			d.lock = g.ownership.spare_lock(si)
+			d.model = "vx_ship_" + str(sh.key)
 			d.scale = -16.0
 		"decor_cat":
 			d.name = "Full catalogue"
@@ -968,7 +985,12 @@ func _buy(item: Dictionary) -> bool:
 		"groundkit":
 			return g.sites.kit.buy(str(item.key))
 		"insure":
-			return g.purchases.insure(int(item.key))
+			var c: Dictionary = g.ownership.next_claim(int(item.key))
+			if c.is_empty():
+				return false
+			return g.ownership.pay(c) if not bool(c.paid) else g.ownership.rush(c)
+		"spare":
+			return g.ownership.buy_spare(int(item.key))
 		"shipdir":
 			g.notify(g.purchases.hull_market_note(), Color("#ffcf4a"))
 			return false

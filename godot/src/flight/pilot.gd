@@ -34,7 +34,7 @@ const PIP_MAX := 4
 const SYSTEMS := ["wep", "shd", "eng"]
 const SUBSYSTEMS := ["engines", "weapons", "shields", "power"]
 const SHIELD_DELAY := 3.0          # seconds without hits before shields recharge
-const CLAIM_TIME := 90.0           # insurance claim wait, seconds
+const CLAIM_TIME := 90.0           # med bay wait before your next ship launches, seconds (v0.196: the ship's own insurance claim is ownership.gd)
 const CLAIM_REPEAT := 45.0         # extra wait per recent death (cooldown fades)
 const MISSILE_LOCK := 1.5
 const MISSILE_RANGE := 700.0
@@ -240,7 +240,8 @@ func claim_time() -> float:
 	return CLAIM_TIME + CLAIM_REPEAT * minf(4.0, float(st().get("heat", 0.0)))
 
 func expedite_fee() -> float:
-	var price := float(g.db.hull(int(g.S.hull_id)).price)
+	var hh: Dictionary = g.db.hull(int(g.S.hull_id))
+	var price := float(hh.get("value", hh.price))
 	return roundf(maxf(250.0, price * 0.12))
 
 ## Ship destroyed: cargo is gone, you wake in the med bay of the last station
@@ -277,7 +278,7 @@ func die(by: String):
 	# v0.47: med bay aboard your parked capital set as where you wake
 	if g.get("flagship") != null and g.flagship.respawn_aboard():
 		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
-			(" (your %s was not insured and is gone)" % lost) if lost != "" else ""], Color("#ff6b4a"))
+			(" (your %s is in an insurance claim)" % lost) if lost != "" else ""], Color("#ff6b4a"))
 		return
 	var med := int(s.get("med_wi", 0))
 	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
@@ -287,9 +288,17 @@ func die(by: String):
 	var who: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
 	if lost != "":
 		g.S.relaunch = 0.0
-		g.combat.alert("Ship destroyed by %s. Your %s was not insured and is gone for good; you wake in the med bay with your %s" % [who, lost, g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"))
+		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"))
 		return
-	g.combat.alert("Ship destroyed by %s. You wake in the med bay; insurance claim filed (%ds, or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"))
+	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"))
+
+## The newest insurance claim, for the loss alert ("back in 5:00" / "unpaid").
+func claim_line() -> String:
+	var cl: Array = g.ownership.st().claims if g.get("ownership") != null else []
+	if cl.is_empty():
+		return "filed"
+	var c: Dictionary = cl[cl.size() - 1]
+	return ("%s CR paid, back in %s" % [g.fmt(float(c.fee)), g.ownership.clock(float(c.left))]) if bool(c.paid) else ("pay %s CR to start it" % g.fmt(float(c.fee)))
 
 # ------------------------------------------------------- turret crew
 
