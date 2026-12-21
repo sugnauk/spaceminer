@@ -65,7 +65,7 @@ const FLOOR_SLOT := 56           # furniture: the theme's floor colour
 const TRIM_SLOT := 62            # the theme's trim
 const NPC_SLOT := 51
 const ROOM_SLOTS := {"hangar_s": 48, "hangar_m": 48, "hangar_l": 48, "hangar_xl": 48, "workshop": 48, "ore": 48,
-	"core": 49, "ops": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
+	"core": 49, "ops": 49, "obs": 49, "corridor": 49, "storage": 50, "trophy": 50, "armoury": 51, "range": 51,
 	"quarters": 52, "hire": 52, "paint": 52, "hydro": 53, "lifesup": 53, "reactor": 55}
 const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 52: "#d03a8a", 53: "#4ec26a", 55: "#ffb347"}
 ## Bays: the ship you fly wears its paint; one more hull can too.
@@ -111,6 +111,8 @@ var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var hull_spot: Array = []       # workshop platforms
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
+var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
+var under: Node2D               # draws what you see through the glass (draw_under)
 var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0, "seated": false}
 var cam := Vector2.ZERO
 var near = null
@@ -163,6 +165,10 @@ func setup(game, o := {}):
 	add_child(bg)
 	world = Node2D.new()
 	add_child(world)
+	under = Node2D.new()
+	under.show_behind_parent = true      # with the voxel layers, first of them
+	under.draw.connect(draw_under)
+	world.add_child(under)
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
 	style(vox, Color(1, 1, 1), 0.0)
@@ -438,7 +444,7 @@ func build():
 	for c in g.home.cells():
 		var key := str(c.key)
 		var r := {"id": int(c.id), "key": key, "c": c, "idx": keys.find(key), "slot": slot_of(key), "statics": [],
-			"rect": Home.room_rect_tiles(c), "name": str(Home.MODULES[key].name)}
+			"rect": Home.room_rect_tiles(c), "name": g.home.name_of(key)}
 		if key == "corridor":
 			var cx := int(c.x) * CW + CW / 2 - 1
 			var cy := int(c.y) * CH + CH / 2 - 1
@@ -789,6 +795,121 @@ func build_paint(r: Dictionary):
 	add_prop("vx_at_tool_cart", at(r, 5.0, 6.7), rs, 0.0, Vector2(28, 16))
 	cosy.append([c, T * 2.4, Color(1.0, 0.6, 0.75), 0.5])
 
+## v0.182 base revamp stage 6: the quarters' expansions in a hub base.
+## Each south room keeps the way through clear (room-local columns 3 to 6)
+## and its four corner decor spots.
+## Galley and garden: four planter beds you pick food packs from, a herb
+## counter that is a second galley, a seat in the green.
+func build_garden(r: Dictionary):
+	var rs := int(r.slot)
+	for pp in [at(r, 1.5, 1.7), at(r, 1.5, 4.2), at(r, 8.5, 1.7), at(r, 8.5, 4.2)]:
+		add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
+		add_station("hydro", pp + Vector2(0, 22), r, "Garden: pick food packs")
+		cosy.append([pp, T * 1.6, Color(0.7, 1.0, 0.65), 0.45])
+	add_prop("vx_int_counter", at(r, 1.6, 6.6), rs, 0.0, Vector2(52, 16))
+	add_station("galley", at(r, 1.6, 5.8), r, "Galley: cook meals from your greens")
+	add_prop("vx_at_plant", at(r, 2.4, 0.7), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_plant", at(r, 7.6, 0.7), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_chair_w", at(r, 8.4, 6.2), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_lamp", at(r, 7.2, 6.9), rs, 0.0, Vector2(10, 8))
+	cosy.append([at(r, 7.2, 6.9), T * 2.0, InteriorLight.WARM, 0.8])
+	npcs.append({"p": at(r, 6.6, 3.0), "model": "vx_chr_crew", "slot": rs, "face": PI, "t": 0.5})
+
+## Lounge and trophies: the trophy pedestals down the west wall under two
+## banners, a sofa, coffee table and rug to the east.
+func build_lounge(r: Dictionary):
+	var rs := int(r.slot)
+	add_prop("vx_int_banner", at(r, 1.2, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
+	add_prop("vx_int_banner", at(r, 8.8, 0.2), rs, 0.0, Vector2.ZERO, 14.0)
+	var k := 0
+	for yy in [1.4, 3.1, 4.8, 6.5]:
+		var pp := at(r, 1.2, yy)
+		trophy_spots.append({"room": int(r.id), "p": pp, "i": k})
+		solids.append(Rect2(pp - Vector2(9, 7), Vector2(18, 14)))
+		add_station("trophy", pp + Vector2(16, 6), r, "Trophy", k)
+		cosy.append([pp, T * 1.2, InteriorLight.WARM, 0.5])
+		k += 1
+	add_prop("vx_at_rug", at(r, 7.6, 3.8), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.6, 3.8).y)
+	add_prop("vx_at_sofa_w", at(r, 9.3, 3.8), rs, 0.0, Vector2(24, 70))
+	add_prop("vx_at_coffee", at(r, 7.4, 3.8), rs, 0.0, Vector2(32, 18))
+	add_prop("vx_at_lamp", at(r, 8.4, 1.4), rs, 0.0, Vector2(10, 8))
+	add_prop("vx_at_plant", at(r, 8.8, 6.6), rs, 0.0, Vector2(16, 14))
+	cosy.append([at(r, 8.6, 3.0), T * 2.4, InteriorLight.WARM, 0.9])
+
+## Crew deck: the hire desk with its keeper, crew bunks, a table they eat at.
+func build_crew(r: Dictionary):
+	var rs := int(r.slot)
+	add_prop("vx_int_counter", at(r, 1.8, 1.3), rs, 0.0, Vector2(52, 16))
+	npcs.append({"p": at(r, 1.8, 0.6), "model": "keeper", "slot": rs, "face": PI * 0.5, "t": 0.0})
+	add_station("hire", at(r, 1.8, 2.3), r, "Hire hall: crew, haulers and drones")
+	for bx in [0.7, 2.2]:
+		add_prop("vx_int_bunk", at(r, bx, 5.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, bx, 5.6).y + 20.0)
+	add_prop("vx_at_dining", at(r, 8.0, 4.0), rs, 0.0, Vector2(40, 34))
+	npcs.append({"p": at(r, 7.0, 4.4), "model": "vx_chr_crew", "slot": NPC_SLOT, "face": 0.2, "t": 2.0})
+	npcs.append({"p": at(r, 9.0, 3.4), "model": "vx_chr_crew", "slot": rs, "face": PI - 0.3, "t": 3.0})
+	add_prop("vx_at_plant", at(r, 8.0, 0.7), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_lamp", at(r, 8.6, 6.8), rs, 0.0, Vector2(10, 8))
+	cosy.append([at(r, 8.0, 4.0), T * 2.4, InteriorLight.WARM, 0.9])
+	cosy.append([at(r, 1.8, 1.3), T * 1.6, InteriorLight.WARM, 0.6])
+
+## Observation deck: a glass floor over open space (draw_under), chairs
+## and a sofa round it, plants and a lamp.
+func build_obs(r: Dictionary):
+	var rs := int(r.slot)
+	var rr: Rect2i = r.rect
+	obs_views.append(Rect2(Vector2(rr.position + OBS_GLASS.position) * T, Vector2(OBS_GLASS.size) * T))
+	add_prop("vx_at_chair_e", at(r, 0.7, 2.9), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_chair_e", at(r, 0.7, 5.1), rs, 0.0, Vector2(24, 22))
+	add_prop("vx_at_sofa_w", at(r, 9.3, 4.0), rs, 0.0, Vector2(24, 70))
+	add_prop("vx_at_plant", at(r, 1.8, 0.6), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_plant", at(r, 7.6, 0.6), rs, 0.0, Vector2(16, 14))
+	add_prop("vx_at_lamp", at(r, 8.8, 6.9), rs, 0.0, Vector2(10, 8))
+	cosy.append([at(r, 8.8, 6.9), T * 2.0, InteriorLight.WARM, 0.7])
+	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
+
+## What you see through an observation deck's glass: deep space, drifting
+## stars, the edge of the planet the base orbits, now and then a ship.
+func draw_under():
+	for vr in obs_views:
+		var rc: Rect2 = vr
+		if not visible_at(rc.get_center(), rc.size.x):
+			continue
+		under.draw_rect(rc, Color(0.012, 0.018, 0.045))
+		var c := rc.get_center()
+		under.draw_circle(c + Vector2(-30, -10), 70.0, Color(0.25, 0.15, 0.45, 0.10))
+		under.draw_circle(c + Vector2(40, 20), 55.0, Color(0.1, 0.3, 0.5, 0.10))
+		var hr := RandomNumberGenerator.new()
+		hr.seed = 7
+		for i in range(90):
+			var sx := fposmod(hr.randf() * rc.size.x + t * (2.0 + hr.randf() * 4.0), rc.size.x)
+			var sy := hr.randf() * rc.size.y
+			var tw := 0.55 + 0.45 * sin(t * (1.0 + hr.randf() * 2.0) + float(i))
+			under.draw_circle(rc.position + Vector2(sx, sy), 0.5 + hr.randf() * 0.9, Color(0.85, 0.9, 1.0, tw))
+		# the planet's limb, lit from the west, sliding slowly across
+		var pc := rc.position + Vector2(rc.size.x * 0.85 + sin(t * 0.03) * 10.0, rc.size.y * 1.25)
+		var pr := rc.size.y * 0.95
+		var pts := PackedVector2Array()
+		for k in range(49):
+			var a := PI + PI * float(k) / 48.0
+			var q := pc + Vector2.from_angle(a) * pr
+			pts.append(Vector2(clampf(q.x, rc.position.x, rc.end.x), clampf(q.y, rc.position.y, rc.end.y)))
+		if pts.size() > 2:
+			under.draw_colored_polygon(pts, Color(0.16, 0.32, 0.5))
+		# cloud bands and the night side to the east
+		for b in range(4):
+			var br := pr * (0.97 - 0.09 * float(b))
+			under.draw_arc(pc, br, PI * 1.02, PI * 1.7, 40, Color(0.75, 0.85, 0.95, 0.10 + 0.04 * float(b % 2)), 3.0)
+		for b in range(6):
+			var aa := PI * (1.55 + 0.08 * float(b))
+			under.draw_line(pc + Vector2.from_angle(aa) * pr * 0.2, pc + Vector2.from_angle(aa) * pr, Color(0.0, 0.02, 0.06, 0.22), 14.0)
+		under.draw_arc(pc, pr, PI * 1.05, PI * 1.6, 32, Color(0.6, 0.85, 1.0, 0.7), 2.0)
+		# now and then a ship's lights crossing
+		var u := fposmod(t * 0.05, 1.0)
+		if u < 0.3:
+			var sp := rc.position + Vector2(u / 0.3 * rc.size.x, rc.size.y * 0.3)
+			under.draw_circle(sp, 1.5, Color(1.0, 0.8, 0.5))
+			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
+
 ## The prompt at an empty armoury slot.
 func fit_label(k: String) -> String:
 	var f: Dictionary = Home.ARM_FIT[k]
@@ -841,7 +962,12 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		if not hub:
 			nm = "vx_int_floor_line"
 			slot = TRIM_SLOT
-	elif hub and key in ["core", "quarters"]:
+	elif hub and key == "obs" and obs_glass(rect, q):
+		return                          # the glass: space shows through from below (draw_under)
+	elif hub and key == "obs" and obs_glass(rect, q, true):
+		nm = "vx_int_floor_line"        # the window's lit frame
+		slot = TRIM_SLOT
+	elif hub and key in ["core", "quarters", "hydro", "trophy", "hire", "obs"]:
 		pass                            # plain white deck; the light ring is drawn (draw_fx)
 	elif hub and key == "armoury":
 		if ly >= 4 and ly <= 5 and lx >= 6 and lx <= 15:
@@ -862,6 +988,13 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		nm = "vx_int_floor_shop"
 		slot = int(r.slot)
 	r.statics.append([Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
+
+## v0.182 the observation deck's glass floor: room-local tiles 2..7 across,
+## 2..5 down.
+const OBS_GLASS := Rect2i(2, 2, 6, 4)
+func obs_glass(rect: Rect2i, q: Vector2i, rim := false) -> bool:
+	var gr := Rect2i(rect.position + OBS_GLASS.position, OBS_GLASS.size)
+	return (gr.grow(1) if rim else gr).has_point(q)
 
 ## v0.29 set dressing: n chunky clutter pieces from a kit (src/art/clutter.gd)
 ## at a room-local tile spot, clear of doors and decor spots.
@@ -895,6 +1028,14 @@ func build_room(r: Dictionary, berth: Dictionary):
 			build_workshop(r)
 		"paint":
 			build_paint(r)
+		"hydro" when hub:
+			build_garden(r)
+		"trophy" when hub:
+			build_lounge(r)
+		"hire" when hub:
+			build_crew(r)
+		"obs":
+			build_obs(r)
 		"quarters":
 			add_prop("vx_int_bunk", at(r, 8.5, 2.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, 8.5, 2.6).y + 20.0)
 			add_station("bunk", at(r, 7.3, 2.8), r, "Rest: heal up, wake here")
@@ -1140,6 +1281,8 @@ func _process(dt: float):
 			lay.bake(world.scale, vt)
 	vox.queue_redraw()
 	fx.queue_redraw()
+	if not obs_views.is_empty():
+		under.queue_redraw()
 	hud.refresh()
 
 func walk(dt: float):

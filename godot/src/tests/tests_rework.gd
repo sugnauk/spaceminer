@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3558,6 +3558,34 @@ func test_base_workshop():
 		room.modal = null
 	leave_home_base()
 
+## v0.182 base revamp stage 6: the quarters' expansions south of your
+## quarters: galley and garden, lounge and trophies, crew deck and the
+## observation deck with its glass floor.
+func test_base_quarters():
+	var hm = g.home
+	g.S.credits = 100000.0
+	var want := {"hydro": 8000.0, "trophy": 10000.0, "hire": 12000.0, "obs": 20000.0}
+	for k in want:
+		ok(hm.cost_of(k) == float(want[k]), "%s costs %d" % [hm.name_of(k), int(want[k])])
+	ok(hm.name_of("hydro") == "Galley and garden" and hm.name_of("trophy") == "Lounge and trophies" and hm.name_of("hire") == "Crew deck", "the quarters' rooms have their hub names")
+	var cr := float(g.S.credits)
+	var ids := []
+	for k in ["hydro", "trophy", "hire", "obs"]:
+		ids.append(hm.buy(k))
+	ok(ids.all(func(i): return int(i) > 0) and float(g.S.credits) == cr - 50000.0, "all four bought at their prices")
+	var q: Dictionary = hm.cells_of("quarters")[0]
+	ok(ids.all(func(i): return str(hm.cell(int(i)).wing) == "south" and int(hm.cell(int(i)).y) > int(q.y)), "each joins the south wing past your quarters")
+	ok(hm.place_lock("obs", 9, 9) != "", "the observation deck is for your home base only")
+	var room = enter_home_base()
+	var kinds := {}
+	for s in room.stations:
+		kinds[str(s.kind)] = int(kinds.get(str(s.kind), 0)) + 1
+	ok(int(kinds.get("hydro", 0)) == 4 and int(kinds.get("trophy", 0)) == 4 and int(kinds.get("hire", 0)) == 1, "the garden's beds, the lounge's trophies and the crew deck's hire desk")
+	ok(room.obs_views.size() == 1, "the observation deck has its glass floor")
+	var glass: Rect2 = room.obs_views[0]
+	ok(room.floor_at(glass.get_center()) and not room.blocked(glass.get_center(), 6.0), "and you can walk out over it")
+	leave_home_base()
+
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
@@ -3615,7 +3643,7 @@ func test_base_custom():
 	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the hub can't be sold")
 	ok(hm.remove_lock(int(arm.id)) != "", "nor a wing's first room")
 	cr = float(g.S.credits)
-	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + float(hm.MODULES.hydro.cost) * hm.SELL_BACK), "selling refunds half")
+	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + hm.cost_of("hydro") * hm.SELL_BACK), "selling refunds half")
 	ok(hm.remove(st1) and hm.cell(st2).x == hm.cells_of("workshop")[0].x + hm.size_of("workshop").x, "the wing closes up behind a sold room")
 	# themes
 	cr = float(g.S.credits)

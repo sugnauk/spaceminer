@@ -61,6 +61,8 @@ const MODULES := {
 		"desc": "Repairs at a discount, paint jobs, mods and fitting stored equipment."},
 	"paint": {"name": "Paint and mods bay", "size": [1, 1], "cost": 10000, "power": -1, "life": 0, "col": "#ff6a9a", "hub": true,
 		"desc": "A spray booth with two paint robots: repaint your ship and fit hull mods at home."},
+	"obs": {"name": "Observation deck", "size": [1, 1], "cost": 20000, "power": -1, "life": -1, "col": "#7fb8ff", "hub": true,
+		"desc": "A glass floor over open space, chairs to watch it from and room for decor."},
 	"trophy": {"name": "Trophy room", "size": [1, 1], "cost": 5000, "power": -1, "life": -1, "col": "#ffcf4a",
 		"desc": "Achievements, kill tallies and finished contracts on display."},
 	"ops": {"name": "Mission ops", "size": [1, 1], "cost": 7000, "power": -2, "life": -1, "col": "#2ab8d0",
@@ -80,7 +82,7 @@ const MODULES := {
 }
 ## Order modules appear in the planner.
 const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore", "storage", "armoury", "workshop", "paint",
-	"trophy", "ops", "range", "hire", "hydro", "quarters", "reactor", "lifesup"]
+	"trophy", "ops", "range", "hire", "hydro", "obs", "quarters", "reactor", "lifesup"]
 
 ## What a new base (and an older save's base) starts with.
 const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
@@ -92,7 +94,7 @@ const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["stor
 ## Owned stations (colonies) keep the old grid planner ("layout": "grid").
 const WING_OF := {"hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
 	"armoury": "west", "range": "west", "workshop": "east", "paint": "east", "storage": "east", "ore": "east",
-	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south"}
+	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south"}
 const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
 const WING_ORDER := ["north", "west", "east", "south"]
 ## The first room of each side wing: every base has one, and it stays.
@@ -105,7 +107,10 @@ const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"]
 const HUB_RACKS := 24
 ## v0.180 base revamp stage 4: a hub base's prices where they differ from
 ## an owned station's (the firing range is a whole wing room now).
-const HUB_PRICE := {"range": 15000, "storage": 4000, "ore": 18000}
+const HUB_PRICE := {"range": 15000, "storage": 4000, "ore": 18000, "hydro": 8000, "trophy": 10000, "hire": 12000}
+## v0.182 what a hub base calls some rooms (the quarters' expansions).
+const HUB_NAME := {"storage": "Equipment racks", "ore": "Ore refinery", "hydro": "Galley and garden",
+	"trophy": "Lounge and trophies", "hire": "Crew deck"}
 ## The west wing's fittings, bought one at a time from the planner or at
 ## the armoury's empty slots: each gun wall holds WALL_BAYS guns, each
 ## suit pod one armour set. A new base starts with one of each.
@@ -535,6 +540,12 @@ func buy_lock(key: String) -> String:
 	if float(g.S.credits) < cost_of(key):
 		return "Not enough credits"
 	return ""
+
+## What a room is called here: a hub base has its own names for some.
+func name_of(key: String) -> String:
+	if is_hub() and HUB_NAME.has(key):
+		return str(HUB_NAME[key])
+	return str(MODULES[key].name)
 
 ## What a room costs here: a hub base has its own prices for some.
 func cost_of(key: String) -> float:
@@ -1113,7 +1124,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["corridor", 3, 1]]
 
 const DEV_HUB := ["armoury", "range", "workshop", "paint", "storage", "ore",
-	"quarters", "hydro", "trophy", "hire"]
+	"quarters", "hydro", "trophy", "hire", "obs"]
 
 func dev_full():
 	var h := st()
