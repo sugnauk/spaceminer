@@ -42,6 +42,12 @@ const THEMES := {
 	"outpost": {"halls": [2, 2], "drop": 0.0, "loops": [2, 3], "spine": 5, "side": 4, "dogleg": 0.0, "cut": 0.0, "split": 0.0, "cols": 0.15,
 		"worm": 0.0, "bays": [1, 2], "cave": 0.0, "chamfer": 0.4, "calm": -1, "vary": 10,
 		"kinds": ["yard", "store", "hab", "yard", "mess"], "hall": "yard", "start": "dock"},
+	# missions pass 2: an outlaw hideout dug into an asteroid. Winding
+	# tunnels and ragged rock everywhere (derelict.gd cave_reskin() swaps
+	# in the prison kit's rock), rooms kept from the old diggings
+	"cave": {"halls": [1, 1], "drop": 0.3, "loops": [1, 2], "spine": 3, "side": 3, "dogleg": 0.4, "cut": 0.4, "split": 0.0, "cols": 0.25,
+		"worm": 0.9, "bays": [2, 3], "cave": 0.38, "chamfer": 0.0, "calm": -1, "vary": 12,
+		"kinds": ["store", "barracks", "mine", "mess", "store", "mine"], "hall": "command", "start": "entry"},
 	# Gravelock prison (stations/prison.gd): cut into rock, so winding
 	# tunnels, ragged cave edges and caved-in corners; the cell block and the
 	# rooms next to it (commissary, mess) keep poured concrete walls; prison.gd
@@ -60,6 +66,8 @@ static func theme_of(type: String) -> String:
 			return "bunker"
 		"defend":
 			return "outpost"
+		"bounty", "hostage":
+			return "cave"          # outlaws hole up in asteroid caves
 		"prison":
 			return "prison"
 	return "derelict"

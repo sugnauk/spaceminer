@@ -16,6 +16,7 @@ const LOOK := {
 	"facility": {"floor": "vx_int_floor_walk", "hall": "vx_int_floor_plaza", "clutter": ["vx_int_plant", "vx_int_clut_vent", "vx_int_vending"], "lamp": Color(0.75, 0.9, 1.0)},
 	"bunker": {"floor": "vx_int_hangar_deck", "hall": "vx_int_floor_dark", "clutter": ["vx_int_clut_sacks", "vx_int_clut_barrels", "vx_int_clut_pipes", "vx_int_clut_crates"], "lamp": Color(1.0, 0.6, 0.35)},
 	"prison": {"floor": "vx_pr_conc", "hall": "vx_pr_rock_floor", "clutter": ["vx_int_clut_junk", "vx_int_clut_pipes", "vx_int_clut_canisters"], "lamp": Color(0.85, 0.9, 1.0)},
+	"cave": {"floor": "vx_pr_rock_floor", "hall": "vx_pr_rock_floor", "clutter": ["vx_int_clut_sacks", "vx_int_clut_barrels", "vx_int_clut_crates", "vx_int_clut_cables"], "lamp": Color(1.0, 0.66, 0.3)},
 	"outpost": {"floor": "vx_int_bay_floor", "hall": "vx_int_floor_walk", "clutter": ["vx_int_clut_barrels", "vx_int_fuel_cart", "vx_int_clut_crates"], "lamp": Color(1.0, 0.85, 0.6)},
 }
 
