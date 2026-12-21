@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.176.0 (2026-12-21)
+
+- Mined ore no longer sells the moment you reach your drop-off. It rides in your hold until you dock at a station and sell it on that station's market, from your bay's services terminal or the trade terminal.
+- Your base's drop-off now only stores crafting materials (and takes ore an extraction contract needs); money ores stay aboard.
+- Selling ore at a station counts as trade with the organisations that work its docks.
+
 ## v0.175.0 (2026-12-21)
 
 - Your home base is rebuilt round a round central hub with a holo mission table: the galaxy turns over it with your jobs pinned in place, and E opens the Contracts board.
