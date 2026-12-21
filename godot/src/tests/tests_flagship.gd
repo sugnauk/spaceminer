@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_leave_seat, test_walk_aboard, test_flight_deck, test_respawn_and_loss]
+	return [test_capitals, test_leave_seat, test_walk_aboard, test_flight_deck, test_respawn_and_loss, test_prices, test_copies_and_claims, test_bay_wingmen]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -163,8 +163,13 @@ func test_flight_deck():
 	ok(fs.stow(mon, no), "the Monarch takes one M ship")
 	ok(fs.stow_lock(mon, la) != "", "but only one")
 	ok(fs.places_used(mon) == 3 and fs.stow(mon, ke) and fs.places_used(mon) == 4, "an M ship takes two places")
-	var extra := _own("swift")
-	ok(fs.stow_lock(mon, extra) == "Hangar full", "four places fill the Monarch's hangar")
+	var sw := _own("swift")
+	var ta := _own("talon")
+	ok(fs.stow(mon, sw) and fs.stow(mon, ta) and fs.places_used(mon) == 6, "v0.196: the Monarch's hangar has six places")
+	var extra := _own("hound")
+	ok(fs.stow_lock(mon, extra) == "Hangar full", "six places fill the Monarch's hangar")
+	fs.unstow(mon, sw)
+	fs.unstow(mon, ta)
 	ok(fs.carrier_of(sp) == mon and fs.carrier_of(ke) == mon, "stowed ships know their carrier")
 	# the interior shows the hangar
 	ok(g.aboard.enter({}), "walk the capital in space")
@@ -217,15 +222,14 @@ func test_respawn_and_loss():
 	var sp := _own("sparrow")
 	fs.stow(mon, sp)
 	ok(fs.set_spawn(), "resting aboard a capital sets where you wake")
-	if not g.S.has("insured"):
-		g.S.insured = []
-	g.S.insured.append(sp)
 	ok(fs.launch(sp), "launch the sparrow")
 	var at: Vector2 = fs.carrier().p
 	g.S.player = at + Vector2(900, 0)
 	g.pilot.die("")
 	ok(int(g.S.hull_id) == mon and g.S.player.distance_to(at) < 1.0 and not fs.is_parked(), "going down, you wake in the capital's med bay")
 	ok(float(g.S.relaunch) <= 0.0, "no claim wait to fly the capital")
+	ok(g.ownership.claims_of(sp).size() == 1, "the lost Sparrow went into an insurance claim")
+	g.ownership.st().claims.clear()     # back from its claim
 	# losing a parked capital
 	if g.S.hull_owned.has(sp):
 		if fs.carrier_of(sp) < 0:
@@ -234,4 +238,129 @@ func test_respawn_and_loss():
 		var s: Dictionary = fs.carrier()
 		g.combat.destroy(0, s)
 		ok(not fs.is_parked() and fs.stowed(mon).is_empty() and g.S.hull_owned.has(sp), "a destroyed capital frees its hangar's ships")
-		ok(g.purchases.insured(mon) == g.S.hull_owned.has(mon), "an uninsured capital is gone, an insured one kept")
+		ok(g.S.hull_owned.has(mon) and g.ownership.ready_copies(mon) == 0, "a destroyed capital goes into an insurance claim, still yours")
+	g.ownership.st().claims.clear()
+
+# ------------------------------------------------------- v0.196 fleet stage 1
+
+func test_prices():
+	var sk := _hull("skiff")
+	ok(float(g.db.hull(sk).price) == 0.0, "the starter Skiff stays free")
+	var per_h := {"S": 800.0, "M": 1800.0, "L": 3500.0, "XL": 5500.0, "X": 8000.0}
+	var span := {"S": [1.0, 2.0], "M": [3.0, 5.0], "L": [8.0, 12.0], "XL": [20.0, 30.0], "X": [40.0, 40.0]}
+	var bad: Array = []
+	for i in range(g.db.data.HULLS.size()):
+		var h: Dictionary = g.db.hull(i)
+		if float(h.price) <= 0.0:
+			continue
+		var c := str(h.cls)
+		var hrs := float(h.price) / (float(per_h[c]) * 60.0 * 0.6)
+		if hrs < float(span[c][0]) * 0.95 or hrs > float(span[c][1]) * 1.05 or not h.has("value"):
+			bad.append("%s %.1fh" % [h.key, hrs])
+	ok(bad.is_empty(), "every hull costs its class's hours of play (%s)" % ", ".join(bad))
+	var wb := _hull("worldbreaker")
+	ok(float(g.db.hull(wb).hours) >= 40.0, "the Worldbreaker costs 40 hours or more")
+	ok(is_equal_approx(g.pay.cost_mult(wb), sqrt(3500000.0 / 10000.0)), "running costs still use the old value")
+
+func test_copies_and_claims():
+	var ow = g.ownership
+	_space()
+	g.ownership.st().claims.clear()
+	g.ownership.st().spares.clear()
+	var sp := _fly("sparrow")
+	var dm := _own("dreadminer")
+	g.S.credits = 10000000.0
+	ok(ow.copies(sp) == 1 and ow.multi(sp), "one Sparrow, and more can be bought")
+	ok(ow.spare_lock(dm) != "" and not ow.buy_spare(dm), "large ships are one of each")
+	var cr := float(g.S.credits)
+	ok(ow.buy_spare(sp) and ow.copies(sp) == 2, "buy a second Sparrow")
+	ok(is_equal_approx(cr - float(g.S.credits), g.hull_cost(sp)), "a copy costs the hull's price")
+	ok(ow.free_copies(sp) == 1, "one flown, one free")
+	# lose one: claim filed, the other copy is flown
+	var fee: float = ow.fee(sp)
+	ok(is_equal_approx(fee, roundf(float(g.db.hull(sp).price) * 0.1 / 10.0) * 10.0), "the claim is a tenth of the price")
+	cr = float(g.S.credits)
+	g.pilot.die("")
+	ok(int(g.S.hull_id) == sp and ow.claims_of(sp).size() == 1 and ow.ready_copies(sp) == 1, "losing one Sparrow files a claim and you fly the other")
+	ok(is_equal_approx(cr - float(g.S.credits), fee) and bool(ow.claims_of(sp)[0].paid), "the claim fee is paid at once")
+	ok(is_equal_approx(float(ow.claims_of(sp)[0].left), 300.0), "a small ship waits 5 minutes")
+	g.S.relaunch = 0.0
+	# lose the second: no copy left, you switch to the best ship at hand
+	g.pilot.die("")
+	ok(int(g.S.hull_id) != sp and ow.ready_copies(sp) == 0, "both in claims: you fly another ship")
+	ok(int(g.S.hull_id) == dm, "the best ship at hand (the Dreadminer)")
+	ok(not g.select_hull(sp), "a ship in a claim can't be flown")
+	var c: Dictionary = ow.claims_of(sp)[1]
+	ok(ow.rush(c) and is_equal_approx(float(c.left), 150.0) and not ow.rush(c), "a rush halves the wait, once")
+	ow.step(151.0)
+	ok(ow.ready_copies(sp) == 1, "the rushed claim comes back first")
+	# unpaid claims wait
+	g.S.credits = 0.0
+	var dmf: Dictionary = ow.file(dm)
+	ok(not bool(dmf.paid) and is_equal_approx(float(dmf.left), 1800.0), "broke: a large ship's 30-minute claim waits unpaid")
+	ow.step(4000.0)
+	ok(ow.ready_copies(dm) == 0 and ow.claims_of(sp).is_empty(), "unpaid claims don't count down; paid ones finish")
+	g.S.credits = 10000000.0
+	ok(ow.pay(dmf), "pay it later")
+	ow.step(1800.0)
+	ok(ow.ready_copies(dm) == 1 and ow.st().claims.is_empty(), "then it counts down and the ship is back")
+	ok(is_equal_approx(ow.wait_of(_hull("monarch")), 3600.0) and is_equal_approx(ow.wait_of(_hull("nomad")), 900.0), "medium 15 min, capital 60 min")
+	ok(ow.fee(_hull("skiff")) == 0.0 and ow.file(_hull("skiff")).is_empty(), "the starter has no claim")
+	# save keeps copies and claims
+	ow.file(sp)
+	var path := "user://test_fleet_own.save"
+	g.saver.save(path)
+	g.S = g.new_state(true)
+	g.saver.load_game(path)
+	ok(g.ownership.copies(sp) == 2 and g.ownership.claims_of(sp).size() == 1, "copies and claims survive a save")
+	for e in ["", ".bak1", ".bak2"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
+	g.ownership.st().claims.clear()
+	g.S.relaunch = 0.0
+
+func test_bay_wingmen():
+	var fs = g.flagship
+	var ow = g.ownership
+	_space()
+	ow.st().claims.clear()
+	ow.st().spares.clear()
+	var mon := _fly("monarch")
+	fs.st().stowed.clear()
+	var sp := _own("sparrow")
+	g.S.credits = 10000000.0
+	ow.buy_spare(sp)
+	ow.buy_spare(sp)
+	ok(fs.stow(mon, sp) and fs.stow(mon, sp) and fs.stow(mon, sp), "three Sparrows deck out the Monarch")
+	ok(fs.stow_lock(mon, sp) != "", "no fourth copy to stow")
+	ok(fs.wing_out().is_empty(), "no wingmen out while it's quiet")
+	var foe: Dictionary = g.combat.spawn(0, "vharr", "fighter", g.S.player + Vector2(500, 0))
+	foe.aggro = true
+	fs.step(0.1)
+	var wing: Array = fs.wing_out()
+	ok(wing.size() == 3, "a foe near: the bay launches its three Sparrows (%d)" % wing.size())
+	ok(str(wing[0].fac) == "you" and str(wing[0].model) == "vx_ship_sparrow", "they fly as your ships, drawn as Sparrows")
+	g.merc.step_wing(g.S.worlds[0], 0.1)
+	ok(int(wing[0].tid) == int(foe.id), "wingmen go after the foe")
+	# a wingman shot down: claim filed, out of the hangar
+	g.combat.destroy(0, wing[0])
+	ok(fs.stowed_count(sp) == 2 and ow.claims_of(sp).size() == 1, "a lost wingman leaves the hangar and goes into a claim")
+	# fight over: they land back aboard
+	g.combat.destroy(0, foe)
+	for k in range(20):
+		fs.step(1.0)
+	ok(fs.wing_out().is_empty() and fs.stowed_count(sp) == 2, "the fight over, the wingmen land back aboard")
+	# launching your own ship from the bay: the rest fly with you
+	var foe2: Dictionary = g.combat.spawn(0, "vharr", "fighter", g.S.player + Vector2(500, 0))
+	foe2.aggro = true
+	ok(fs.launch(sp), "launch a Sparrow yourself")
+	fs.armed = true
+	fs.step(0.1)
+	ok(fs.wing_out().size() == 1, "the one left in the bay launches as your wingman")
+	g.combat.destroy(0, foe2)
+	fs.recover()
+	ok(fs.wing_out().is_empty() and fs.stowed_count(sp) == 2, "landing aboard brings everyone home")
+	g.aboard.force_exit()
+	fs.st().stowed.clear()
+	ow.st().claims.clear()
+	ow.st().spares.clear()
+	g.S.worlds[0].warships = []

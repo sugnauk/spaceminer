@@ -33,11 +33,13 @@ var store_key := "flagship"
 ## Capitals and their hangars: places (an S ship takes 1, an M ship 2) and
 ## how many M ships the deck can take. The parked capital fights as this
 ## warship class.
+## v0.196 (fleet battles stage 1): bigger hangars, so decking one out with
+## fighters is worth it.
 const CAPITALS := {
-	"leviathan": {"places": 2, "m": 0, "cls": "carrier"},
-	"bastion": {"places": 2, "m": 0, "cls": "battleship"},
-	"monarch": {"places": 4, "m": 1, "cls": "carrier"},
-	"worldbreaker": {"places": 4, "m": 1, "cls": "dreadnought"},
+	"leviathan": {"places": 4, "m": 0, "cls": "carrier"},
+	"bastion": {"places": 3, "m": 0, "cls": "battleship"},
+	"monarch": {"places": 6, "m": 1, "cls": "carrier"},
+	"worldbreaker": {"places": 8, "m": 2, "cls": "dreadnought"},
 }
 const PLACES := {"S": 1, "M": 2}
 const PARK_SPEED := 30.0        # slower than this counts as parked
@@ -85,6 +87,15 @@ func stowed(cap: int) -> Array:
 	var s: Dictionary = st().stowed
 	return s.get(str(cap), [])
 
+## Copies of hull i stowed across every capital's hangar (a hangar may hold
+## several copies of one small ship: ownership.gd).
+func stowed_count(i: int) -> int:
+	var n := 0
+	var s: Dictionary = st().stowed
+	for k in s:
+		n += (s[k] as Array).count(i)
+	return n
+
 func places_used(cap: int) -> int:
 	var n := 0
 	for i in stowed(cap):
@@ -122,13 +133,15 @@ func stow_lock(cap: int, i: int) -> String:
 		return "That's the ship you're flying"
 	if is_capital(i):
 		return "Capitals don't fit in a hangar"
-	if carrier_of(i) >= 0:
-		return "Already in a hangar"
+	if g.ownership.free_copies(i) <= 0:
+		if g.ownership.ready_copies(i) <= 0:
+			return g.ownership.claim_note(i)
+		return "Already in a hangar" if g.ownership.copies(i) <= 1 else "Every copy is stowed or flying"
 	if g.purchases.get("rentals") != null and g.purchases.rentals.is_rented(i):
 		return "Rented ships can't be stowed"
 	var c := cls_of(i)
 	if not PLACES.has(c):
-		return "Too big: the hangar takes S ships%s" % (" and one M ship" if int(CAPITALS[key_of(cap)].m) > 0 else "")
+		return "Too big: the hangar takes S ships%s" % (" and M ships" if int(CAPITALS[key_of(cap)].m) > 0 else "")
 	if c == "M" and m_used(cap) >= int(CAPITALS[key_of(cap)].m):
 		return "No M deck" if int(CAPITALS[key_of(cap)].m) == 0 else "The M deck is taken"
 	if places_used(cap) + int(PLACES[c]) > places(cap):
@@ -156,7 +169,7 @@ func stowable(cap: int) -> Array:
 	var out: Array = []
 	for i in g.S.hull_owned:
 		var j := int(i)
-		if carrier_of(j) < 0 and not is_capital(j) and j != int(g.S.hull_id) and PLACES.has(cls_of(j)):
+		if g.ownership.free_copies(j) > 0 and not is_capital(j) and PLACES.has(cls_of(j)):
 			out.append(j)
 	return out
 
@@ -260,12 +273,12 @@ func recover() -> bool:
 		a = float(s.a)
 		g.S.worlds[int(pk.wi)].warships.erase(s)
 	st().parked = {}
-	if g.S.hull_owned.has(small) and small != cap and not is_capital(small):
+	recall_wing()
+	if g.S.hull_owned.has(small) and small != cap and not is_capital(small) and g.ownership.at_hand(small) >= 1:
 		var lst: Dictionary = st().stowed
 		if not lst.has(str(cap)):
 			lst[str(cap)] = []
-		if not (lst[str(cap)] as Array).has(small):
-			lst[str(cap)].append(small)
+		lst[str(cap)].append(small)
 	g.S.hull_id = cap
 	g.ship.compute()
 	g.rebuild_companions()
@@ -299,6 +312,7 @@ func unload_to_parked() -> int:
 	return moved
 
 func step(dt: float, unload := false):
+	step_wing(dt)
 	var pk := parked()
 	if pk.is_empty():
 		return
@@ -359,13 +373,137 @@ func on_lost(s: Dictionary):
 	var nm: String = str(g.db.hull(cap).name)
 	st().parked = {}
 	st().spawn = false
+	recall_wing()
 	st().stowed.erase(str(cap))
-	if g.purchases.insured(cap):
-		g.combat.alert("Your %s was destroyed. Insured: it waits at your base; its hangar's ships are back in your fleet" % nm, Color("#ff5a4a"))
-	else:
-		g.S.hull_owned.erase(cap)
-		g.purchases.refit.strip(cap)
-		g.combat.alert("Your %s was destroyed and was not insured. Its hangar's ships are back in your fleet" % nm, Color("#ff5a4a"))
+	var c: Dictionary = g.ownership.file(cap)
+	var how := ("claim paid, back at your base in %s" % g.ownership.clock(float(c.get("left", 0.0)))) if bool(c.get("paid", false)) else ("claim filed: pay %s CR to start it" % g.fmt(float(c.get("fee", 0.0))))
+	g.combat.alert("Your %s was destroyed. Insurance %s; its hangar's ships are back in your fleet" % [nm, how], Color("#ff5a4a"))
+
+# ------------------------------------------------------------ bay wingmen
+
+## v0.196 (fleet battles stage 1): in a fight, the ships stowed in your
+## capital's hangar launch with hired AI pilots as your wingmen, while you fly
+## the capital or a ship launched from it (merc.step_wing flies them beside
+## you). They land back aboard once the fight is over, and when you dock,
+## jump or land aboard. A wingman shot down goes through an insurance claim
+## like any ship you own (ownership.gd) and leaves the hangar until it is back.
+const WING_R := 1200.0          # a foe this close to you starts the fight
+const WING_CALM := 15.0         # seconds with no foe near before they land back
+const WING_OUT := 70.0          # they launch this far from the capital
+var wing_calm := 0.0
+var wing_wi := -1
+
+## The capital whose bay flies with you: the one you fly, or the one parked
+## in this system (-1: none).
+func wing_capital() -> int:
+	var cap := flying_capital()
+	if cap >= 0:
+		return cap
+	var pk := parked()
+	if not pk.is_empty() and int(pk.wi) == int(g.S.current) and not carrier().is_empty():
+		return int(pk.hull)
+	return -1
+
+## Your bay wingmen in the air in this system.
+func wing_out() -> Array:
+	var wi := int(g.S.current)
+	if wi < 0 or wi >= g.S.worlds.size():
+		return []
+	return (g.S.worlds[wi].get("warships", []) as Array).filter(func(o): return o.has("bay_wing"))
+
+## The warship class a bay ship fights as.
+func wing_cls(i: int) -> String:
+	if cls_of(i) == "M":
+		return "gunship"
+	return "interceptor" if str(g.db.hull(i).get("role", "")).to_lower().contains("intercept") else "fighter"
+
+## Stowed ships not yet in the air.
+func wing_ready(cap: int) -> Array:
+	var left: Array = stowed(cap).duplicate()
+	for o in wing_out():
+		left.erase(int(o.bay_wing))
+	return left
+
+func foe_near() -> bool:
+	var wi := int(g.S.current)
+	if wi < 0 or wi >= g.S.worlds.size():
+		return false
+	for e in g.S.worlds[wi].get("warships", []):
+		if not e.get("disabled", false) and g.combat.foe_of_player(e) and (e.p as Vector2).distance_to(g.S.player) < WING_R:
+			return true
+	return false
+
+## Launch every stowed ship not yet out as an AI wingman. Returns how many.
+func launch_wing() -> int:
+	var cap := wing_capital()
+	if cap < 0:
+		return 0
+	var left := wing_ready(cap)
+	if left.is_empty():
+		return 0
+	var wi := int(g.S.current)
+	var at: Vector2 = g.S.player if flying_capital() >= 0 else carrier().p
+	for n in range(left.size()):
+		var i := int(left[n])
+		var s: Dictionary = g.combat.spawn(wi, "you", wing_cls(i), at + Vector2.from_angle(TAU * float(n) / float(left.size())) * WING_OUT)
+		s.bay_wing = i
+		s.bay_cap = cap
+		s.scripted = true
+		s.from = "bay"          # no automatic shipyard reinforcement (combat.destroy)
+		s.model = "vx_ship_" + key_of(i)
+		s.sc = float(FLIGHT_K.get(cls_of(i), 0.7))
+		s.wing_name = str(g.db.hull(i).name)
+	wing_wi = wi
+	wing_calm = 0.0
+	g.notify("%d ship%s launch from the %s's bay as your wingmen" % [left.size(), "" if left.size() == 1 else "s", str(g.db.hull(cap).name)], Color("#8fe07a"))
+	if g.get("audio") != null:
+		g.audio.play("launch", g.S.player)
+	return left.size()
+
+## Every bay wingman back aboard (they stay in the hangar's list).
+func recall_wing() -> int:
+	var n := 0
+	for w in g.S.worlds:
+		if w.get("stub", false) or not w.has("warships"):
+			continue
+		for o in (w.warships as Array).duplicate():
+			if o.has("bay_wing"):
+				w.warships.erase(o)
+				n += 1
+	wing_wi = -1
+	wing_calm = 0.0
+	return n
+
+func step_wing(dt: float):
+	var cap := wing_capital()
+	var docked: bool = g.get("exchange") != null and g.exchange.inside() and not aboard_in_space()
+	var out := wing_out()
+	if wing_wi >= 0 and wing_wi != int(g.S.current):
+		recall_wing()     # they jump with you: back in the bay
+		return
+	if cap < 0 or docked:
+		if not out.is_empty():
+			recall_wing()
+		return
+	if foe_near():
+		wing_calm = 0.0
+		if not wing_ready(cap).is_empty():
+			launch_wing()
+	elif not out.is_empty():
+		wing_calm += dt
+		if wing_calm >= WING_CALM:
+			var n := recall_wing()
+			g.notify("Fight over: %d wingm%s back aboard the %s" % [n, "an lands" if n == 1 else "en land", str(g.db.hull(cap).name)], Color("#8fd8ff"))
+
+## combat.destroy: a bay wingman was shot down.
+func on_wing_lost(s: Dictionary):
+	var i := int(s.bay_wing)
+	var cap := int(s.get("bay_cap", -1))
+	if not unstow(cap, i) and carrier_of(i) >= 0:
+		unstow(carrier_of(i), i)
+	var c: Dictionary = g.ownership.file(i)
+	var how := ("back at your base in %s" % g.ownership.clock(float(c.get("left", 0.0)))) if bool(c.get("paid", false)) else "claim unpaid"
+	g.combat.alert("Your wingman's %s went down: the pilot ejected. Insurance claim filed, %s" % [str(g.db.hull(i).name), how], Color("#ff8a4a"), false)
 
 # ------------------------------------------------------------ med bay
 
@@ -388,19 +526,14 @@ func respawn_aboard() -> bool:
 		return false
 	if int(pk.wi) != int(g.S.current) and not g.travel(int(pk.wi)):
 		return false
-	var small := int(pk.get("out", -1))
 	var cargo: Array = (pk.get("cargo", []) as Array).duplicate()
 	var p: Vector2 = s.p
 	var a := float(s.a)
 	g.S.worlds[int(pk.wi)].warships.erase(s)
 	st().parked = {}
-	# an insured small ship is replaced into the hangar; an uninsured one was lost
-	if small >= 0 and g.S.hull_owned.has(small) and not is_capital(small):
-		var lst: Dictionary = st().stowed
-		if not lst.has(str(pk.hull)):
-			lst[str(pk.hull)] = []
-		if not (lst[str(pk.hull)] as Array).has(small):
-			lst[str(pk.hull)].append(small)
+	# v0.196: the lost small ship is in an insurance claim (ownership.gd);
+	# once it is back it waits at your base, ready to stow again
+	recall_wing()
 	g.S.hull_id = int(pk.hull)
 	g.ship.compute()
 	g.rebuild_companions()
