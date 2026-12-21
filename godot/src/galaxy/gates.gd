@@ -43,7 +43,21 @@ const SPOOL := 4.0
 ## throws you out of a shockwave of its own (BURST_T s).
 const FIRE_T := 1.1
 const BURST_T := 1.4
-const SEGMENTS := 8             # ring segments that spin up with the spool
+## v0.189 voxel portals: the gate is a voxel structure (art/voxel/pipeline/
+## gates.py: vx_gate_frame and its inner coil ring vx_gate_ring, which spins)
+## round an event horizon drawn in the territory's colour. The queue is
+## alive: freighters hold station and drift, close up when one goes, the
+## front ship accelerates into the horizon and is gone in a flash, and now
+## and then a ship comes out of it and heads in-system.
+const MODEL_SCALE := 2.0
+const HORIZON := 172.0          # event horizon radius, inside the coils
+const NODE_R := 225.0           # emitter nodes on the torus
+const SPIN_IDLE := 0.18         # coil ring, radians a second at rest
+const SPIN_MAX := 5.0           # ...flat out at the fire
+const GO_T := 2.4               # seconds the front freighter takes to go through
+const OUT_T := 9.0              # seconds an arriving ship is shown flying out
+const SLOT0 := 480.0            # queue: first slot this far out from the gate
+const SLOT_STEP := 200.0
 ## Customs chance at a gate, by the territory that runs it.
 const CUSTOMS := {
 	"concord": {"highway": 0.7, "lane": 0.35},
@@ -536,7 +550,7 @@ func _continue_trip():
 func _queue(gt: Dictionary) -> Dictionary:
 	var id := str(gt.id)
 	if not queues.has(id):
-		queues[id] = {"n": _queue_target(gt), "t": QUEUE_STEP * 2.0, "flash": 0.0}
+		queues[id] = {"n": _queue_target(gt), "t": QUEUE_STEP * 2.0, "flash": 0.0, "ships": [], "go": [], "out": [], "spin": rng.randf() * TAU, "rate": SPIN_IDLE}
 	return queues[id]
 
 func _queue_target(gt: Dictionary) -> int:
@@ -555,6 +569,7 @@ func _step_queues(dt: float):
 	for gt in here_list():
 		var q := _queue(gt)
 		q.flash = maxf(0.0, float(q.flash) - dt)
+		_animate(gt, q, dt, str(gt.id) == mine)
 		if str(gt.id) == mine:
 			continue
 		q.t = float(q.t) - dt
@@ -563,9 +578,68 @@ func _step_queues(dt: float):
 			var tgt := _queue_target(gt)
 			if int(q.n) > 0 and (int(q.n) > tgt or rng.randf() < 0.5):
 				q.n = int(q.n) - 1
-				q.flash = 0.6
 			elif int(q.n) < tgt + 1:
 				q.n = int(q.n) + 1
+			elif rng.randf() < 0.6 and (q.out as Array).size() < 2:
+				# traffic the other way: a ship comes out of the horizon
+				(q.out as Array).append({"t": 0.0, "m": FREIGHTERS[rng.randi() % FREIGHTERS.size()], "off": rng.randf_range(-1.0, 1.0)})
+				q.flash = maxf(float(q.flash), 0.5)
+
+## A traffic hauler went into or came out of a portal at p (traffic.gd):
+## the horizon flashes.
+func through(p: Vector2):
+	for gt in here_list():
+		if p.distance_to(gt.p) < HORIZON:
+			var q := _queue(gt)
+			q.flash = maxf(float(q.flash), 0.6)
+
+## Queue slot k's place (the line runs in-system from the gate, a little off
+## the axis so the way out stays clear).
+func slot(gt: Dictionary, k: int) -> Vector2:
+	var dir: Vector2 = gt.dir
+	return Vector2(gt.p) - dir * (SLOT0 + SLOT_STEP * k) + dir.orthogonal() * 40.0
+
+## The live queue: ships ease to their slots, a ship the count lost goes
+## through the portal, a new one flies in from behind; the coil ring's spin.
+func _animate(gt: Dictionary, q: Dictionary, dt: float, mine: bool):
+	var ships: Array = q.ships
+	var n := mini(int(q.n), 4)
+	while ships.size() > n:
+		(q.go as Array).append({"t": 0.0, "p0": ships[0], "m": _model(gt, int(q.get("served", 0)))})
+		q.served = int(q.get("served", 0)) + 1
+		ships.remove_at(0)
+	while ships.size() < n:
+		ships.append(slot(gt, ships.size() + 4))
+	for k in range(ships.size()):
+		var to := slot(gt, k)
+		var cur: Vector2 = ships[k]
+		var step := cur.lerp(to, minf(1.0, dt * 0.9)) - cur
+		ships[k] = cur + step.limit_length(220.0 * dt)
+	for e in (q.go as Array).duplicate():
+		e.t = float(e.t) + dt
+		if float(e.t) >= GO_T:
+			q.go.erase(e)
+			q.flash = maxf(float(q.flash), 0.6)
+	for e in (q.out as Array).duplicate():
+		e.t = float(e.t) + dt
+		if float(e.t) >= OUT_T:
+			q.out.erase(e)
+	# the coils: faster as the gate spools and fires, easing back after
+	var want := SPIN_IDLE
+	if mine and phase() == "spool":
+		want = lerpf(SPIN_IDLE, SPIN_MAX * 0.6, 1.0 - float(seq.t) / SPOOL)
+	elif mine and phase() == "fire":
+		want = SPIN_MAX
+	elif not (q.go as Array).is_empty():
+		want = SPIN_IDLE * 4.0
+	elif not burst.is_empty() and str(burst.id) == str(gt.id):
+		want = SPIN_MAX * float(burst.t) / BURST_T
+	q.rate = lerpf(float(q.rate), want, minf(1.0, dt * (4.0 if want > float(q.rate) else 0.8)))
+	q.spin = fmod(float(q.spin) + float(q.rate) * dt, TAU)
+
+## Which freighter model the queue's k-th ship flies.
+func _model(gt: Dictionary, k: int) -> String:
+	return FREIGHTERS[(k + abs(hash(str(gt.id)))) % FREIGHTERS.size()]
 
 # ------------------------------------------------------------------ interact
 
@@ -600,112 +674,162 @@ func hud_text() -> String:
 
 func draw_voxel(v, _wi: int):
 	for gt in here_list():
-		if not g.drawer.visible(gt.p, 600):
+		if not g.drawer.visible(gt.p, 1400):
 			continue
 		var dir: Vector2 = gt.dir
 		var side := dir.orthogonal()
-		v.put("vx_struct_beacon", gt.p + side * 240.0, dir.angle(), 2.2)
-		v.put("vx_struct_beacon", gt.p - side * 240.0, dir.angle(), 2.2)
 		var q := _queue(gt)
-		var n := int(q.n)
-		if busy() and str(seq.id) == str(gt.id):
-			n = int(seq.ahead)
-		for k in range(mini(n, 4)):
-			var m: String = FREIGHTERS[(k + abs(hash(str(gt.id)))) % FREIGHTERS.size()]
+		v.put("vx_gate_frame", gt.p, dir.angle(), MODEL_SCALE)
+		v.put("vx_gate_ring", gt.p, float(q.spin), MODEL_SCALE)
+		var t := float(g.time)
+		var served := int(q.get("served", 0))
+		var ships: Array = q.ships
+		for k in range(ships.size()):
+			# holding station: a slow drift and yaw on the thrusters
+			var bob := side * sin(t * 0.6 + k * 1.7) * 7.0 + dir * sin(t * 0.43 + k) * 5.0
+			var m := _model(gt, served + k)
 			if v.has_sprite(m):
-				v.put(m, gt.p - dir * (480.0 + 200.0 * k) + side * 40.0, dir.angle(), 0.9)
+				v.put(m, Vector2(ships[k]) + bob, dir.angle() + sin(t * 0.5 + k) * 0.04, 0.9)
+		for e in q.go:
+			# the front ship burns for the horizon and is swallowed
+			var u := float(e.t) / GO_T
+			var k2 := u * u * (3.0 - 2.0 * u)
+			var p: Vector2 = Vector2(e.p0).lerp(gt.p, k2 * k2)
+			var sc := 0.9 * (1.0 - clampf((u - 0.72) / 0.28, 0.0, 1.0))
+			if sc > 0.02 and v.has_sprite(str(e.m)):
+				v.put(str(e.m), p, dir.angle(), sc)
+		for e in q.out:
+			# out of the horizon, growing as it clears it, then in-system
+			var u2 := float(e.t) / OUT_T
+			var p2: Vector2 = Vector2(gt.p) - dir * (3200.0 * u2 * u2 + 260.0 * u2) - side * (90.0 + 50.0 * float(e.off)) * clampf(u2 * 4.0, 0.0, 1.0)
+			var sc2 := 0.9 * clampf(float(e.t) / 0.6, 0.0, 1.0)
+			if sc2 > 0.02 and v.has_sprite(str(e.m)):
+				v.put(str(e.m), p2, (-dir).angle(), sc2)
 
 func draw(dr, _wi: int):
 	for gt in here_list():
-		if not dr.visible(gt.p, 600):
+		if not dr.visible(gt.p, 900):
 			continue
 		var col: Color = TERR_COLS.get(str(gt.terr), Color("#9fe8ff"))
 		var mine := busy() and str(seq.id) == str(gt.id)
 		var ph := phase() if mine else ""
-		var pulse := 0.5 + 0.5 * sin(float(g.time) * (6.0 if ph == "spool" else 2.0))
 		var q := _queue(gt)
-		var a := 0.35 + 0.25 * pulse + float(q.flash)
 		var w := 4.0 / maxf(0.2, g.zoom)
-		dr.ci.draw_arc(gt.p, 230.0, 0, TAU, 64, Color(col, minf(1.0, a)), w)
-		dr.ci.draw_arc(gt.p, 190.0, 0, TAU, 56, Color(col, minf(1.0, a * 0.6)), w * 0.6)
+		var charge := 0.0
+		if ph == "spool":
+			charge = 1.0 - float(seq.t) / SPOOL
+		elif ph == "fire":
+			charge = 1.0
+		_draw_horizon(dr, gt, col, q, charge, w)
 		if ph == "spool" or ph == "fire":
-			var k := 1.0 - float(seq.t) / SPOOL if ph == "spool" else 1.0
 			var f := 1.0 - float(seq.t) / FIRE_T if ph == "fire" else 0.0
-			_draw_spool(dr, gt, col, k, f, w)
+			_draw_spool(dr, gt, col, charge, f, w)
 		elif not burst.is_empty() and str(burst.id) == str(gt.id):
 			_draw_burst(dr, gt, col, 1.0 - float(burst.t) / BURST_T, w)
 		if float(q.flash) > 0.0:
-			dr.ci.draw_circle(gt.p, 220.0, Color(1, 1, 1, float(q.flash) * 0.5))
+			dr.ci.draw_circle(gt.p, HORIZON, Color(col.lerp(Color.WHITE, 0.7), float(q.flash) * 0.6))
+		for e in q.go:
+			# the hull's wake on the horizon as it goes through
+			var u := float(e.t) / GO_T
+			if u > 0.7:
+				var r := HORIZON * (u - 0.7) / 0.3
+				dr.ci.draw_arc(gt.p, r, 0, TAU, 48, Color(col.lerp(Color.WHITE, 0.5), 0.8 * (1.0 - (u - 0.7) / 0.3)), w * 1.5)
 		var near := (g.S.player as Vector2).distance_to(gt.p) < 1600.0
 		if g.zoom < 0.55 or near:
-			dr.label(gt.p + Vector2(0, -270), str(gt.name).to_upper(), col, 8 if g.zoom >= 0.55 else int(clampf(8.0 / g.zoom, 8, 60)))
+			dr.label(gt.p + Vector2(0, -290), str(gt.name).to_upper(), col, 8 if g.zoom >= 0.55 else int(clampf(8.0 / g.zoom, 8, 60)))
 
-## The ring spinning up (k 0..1 over the spool) and firing (f 0..1): ring
-## segments that spin faster and close up, arcs of energy from the beacons,
-## a swirling vortex that fills the ring, and at the fire the vortex
-## collapses to a white core, a flash and a shockwave.
+## The event horizon inside the coils: a liquid sheet in the territory's
+## colour, brightest at its rim, with ripples running in to a soft heart and
+## slow caustic swirls; charge (0..1) as the gate spools makes it boil.
+func _draw_horizon(dr, gt: Dictionary, col: Color, q: Dictionary, charge: float, w: float):
+	var ci = dr.ci
+	var c: Vector2 = gt.p
+	var t := float(g.time)
+	var deep := col.darkened(0.55)
+	ci.draw_circle(c, HORIZON, Color(deep, 0.55 + 0.2 * charge))
+	ci.draw_circle(c, HORIZON * 0.82, Color(col, 0.10 + 0.12 * charge))
+	ci.draw_circle(c, HORIZON * 0.45, Color(col.lerp(Color.WHITE, 0.3), 0.10 + 0.25 * charge))
+	ci.draw_circle(c, HORIZON * 0.16, Color(col.lerp(Color.WHITE, 0.6), 0.25 + 0.5 * charge))
+	# ripples running in from the rim
+	var speed := 0.35 + 1.6 * charge
+	for i in range(5):
+		var z := fposmod(float(i) / 5.0 - t * speed * 0.25, 1.0)
+		var r := HORIZON * (0.18 + 0.8 * z)
+		var wob := sin(t * 1.7 + i * 2.1) * 4.0
+		ci.draw_arc(c, r + wob, 0, TAU, 56, Color(col.lerp(Color.WHITE, 0.25), (0.10 + 0.18 * charge) * sin(z * PI)), w * (0.6 + 0.8 * z))
+	# caustic swirls turning with the coils
+	var spin := float(q.spin)
+	for arm in range(3):
+		var prev := Vector2.INF
+		for sgi in range(14):
+			var u := float(sgi) / 13.0
+			var rr := HORIZON * (0.92 - 0.75 * u)
+			var ang := -spin * 0.8 + TAU * float(arm) / 3.0 + u * 2.6 + sin(t * 0.7 + u * 4.0) * 0.12
+			var pt := c + Vector2.from_angle(ang) * rr
+			if prev != Vector2.INF:
+				ci.draw_line(prev, pt, Color(col.lerp(Color.WHITE, 0.4 * u), (0.10 + 0.25 * charge) * (0.4 + u)), w * (0.5 + 0.9 * u))
+			prev = pt
+	# the rim where the field meets the coils
+	ci.draw_arc(c, HORIZON - w, 0, TAU, 72, Color(col.lerp(Color.WHITE, 0.45), 0.75), w * 1.6)
+	ci.draw_arc(c, HORIZON - w * 3.0, 0, TAU, 72, Color(col, 0.35), w * 2.5)
+
+## The portal charging (k 0..1 over the spool) and firing (f 0..1): arcs of
+## energy leap from the eight emitter nodes onto the horizon, the sheet
+## winds into a vortex round a white core, and at the fire the vortex
+## collapses, then a flash and a shockwave as you go.
 func _draw_spool(dr, gt: Dictionary, col: Color, k: float, f: float, w: float):
 	var ci = dr.ci
 	var c: Vector2 = gt.p
 	var t := float(g.time)
 	var reduced: bool = g.settings.get("motion", false) if g.get("settings") != null else false
 	var hot := col.lerp(Color(1, 1, 1), 0.35 + 0.5 * f)
-	# spinning segments: start apart, close up into one ring as it charges
-	var spin := t * (0.6 + 7.0 * k * k + 10.0 * f)
-	var gap := lerpf(0.45, 0.05, k) * TAU / SEGMENTS
-	for i in range(SEGMENTS):
-		var a0 := spin + TAU * float(i) / SEGMENTS
-		ci.draw_arc(c, 212.0, a0, a0 + TAU / SEGMENTS - gap, 10, Color(hot, 0.5 + 0.5 * k), w * (1.6 + 1.4 * k))
-		ci.draw_arc(c, 248.0, -a0 * 0.7, -a0 * 0.7 + TAU / SEGMENTS * 0.5, 6, Color(col, 0.3 + 0.4 * k), w)
-	# energy arcs from the beacons into the ring
+	var spin := float(_queue(gt).spin)
+	# emitter arcs: each node's lens fires onto the horizon
 	if not reduced:
-		var side: Vector2 = Vector2(gt.dir).orthogonal()
+		var base := Vector2(gt.dir).angle() + PI / 8.0
 		var rng := RandomNumberGenerator.new()
-		rng.seed = int(t * 14.0) + abs(hash(str(gt.id)))
-		for b in [side * 240.0, -side * 240.0]:
-			if rng.randf() > 0.25 + 0.75 * k:
+		rng.seed = int(t * 16.0) + abs(hash(str(gt.id)))
+		for n in range(8):
+			if rng.randf() > 0.15 + 0.85 * k:
 				continue
-			var from: Vector2 = c + b
-			var to: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * 200.0
+			var na := base + TAU * n / 8.0
+			var from: Vector2 = c + Vector2.from_angle(na) * (NODE_R - 30.0)
+			var to: Vector2 = c + Vector2.from_angle(na + rng.randf_range(-0.6, 0.6)) * rng.randf_range(20.0, HORIZON * 0.8) * (1.0 - f * 0.7)
 			var prev := from
-			for s in range(1, 7):
-				var u := float(s) / 6.0
-				var pt := from.lerp(to, u) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 26.0 * (1.0 - absf(u - 0.5) * 2.0 + 0.2)
-				ci.draw_line(prev, pt, Color(hot, 0.85), w * 0.8)
+			for sgi in range(1, 8):
+				var u := float(sgi) / 7.0
+				var pt := from.lerp(to, u) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 18.0 * (1.0 - absf(u - 0.5) * 2.0 + 0.15)
+				ci.draw_line(prev, pt, Color(hot, 0.9), w * (1.2 - 0.6 * u))
+				ci.draw_line(prev, pt, Color(col, 0.3), w * 3.0)
 				prev = pt
-	# the vortex: spiral arms winding into the centre, filling as it charges
-	var fill := clampf(k * 1.2, 0.0, 1.0) * (1.0 - f * 0.6)
-	var arms := 5
-	for arm in range(arms):
+			ci.draw_circle(from, 10.0 + 8.0 * k, Color(hot, 0.7))
+	# the vortex: arms winding in, tighter and brighter as it charges
+	var fill := clampf(k * 1.2, 0.0, 1.0) * (1.0 - f * 0.5)
+	for arm in range(6):
 		var prev2 := Vector2.INF
-		for s in range(18):
-			var u2 := float(s) / 17.0
-			var r := 190.0 * (1.0 - u2) * (1.0 - f * 0.85)
-			var ang := spin * 1.5 + TAU * float(arm) / arms + u2 * 4.2
+		for sgi in range(20):
+			var u2 := float(sgi) / 19.0
+			var r := HORIZON * (1.0 - u2) * (1.0 - f * 0.85)
+			var ang := -spin * 1.6 + TAU * float(arm) / 6.0 + u2 * (3.0 + 3.0 * k)
 			var pt2 := c + Vector2.from_angle(ang) * r
 			if prev2 != Vector2.INF:
-				ci.draw_line(prev2, pt2, Color(col.lerp(Color.WHITE, u2 * 0.6), fill * 0.55 * (0.3 + u2)), w * (0.6 + 1.6 * u2))
+				ci.draw_line(prev2, pt2, Color(col.lerp(Color.WHITE, u2 * 0.7), fill * 0.6 * (0.3 + u2)), w * (0.6 + 1.8 * u2))
 			prev2 = pt2
-	ci.draw_circle(c, 180.0 * (1.0 - f * 0.85), Color(col, 0.08 + 0.17 * k))
-	ci.draw_circle(c, 30.0 + 50.0 * k * (1.0 - f) + 120.0 * f * f, Color(hot, 0.25 + 0.5 * k))
+	ci.draw_circle(c, 24.0 + 40.0 * k * (1.0 - f) + 110.0 * f * f, Color(hot, 0.3 + 0.5 * k))
 	if f > 0.0:
 		# the fire: a white core, then a flash and a shockwave as you go
 		ci.draw_circle(c, 20.0 + 60.0 * f, Color(1, 1, 1, 0.5 + 0.5 * f))
 		if f > 0.7:
 			var e := (f - 0.7) / 0.3
-			ci.draw_arc(c, 230.0 + 500.0 * e, 0, TAU, 64, Color(hot, 1.0 - e), w * (6.0 - 4.0 * e))
-			ci.draw_circle(c, 260.0 * e, Color(1, 1, 1, 0.6 * e))
+			ci.draw_arc(c, HORIZON + 560.0 * e, 0, TAU, 64, Color(hot, 1.0 - e), w * (6.0 - 4.0 * e))
+			ci.draw_circle(c, HORIZON * 1.4 * e, Color(1, 1, 1, 0.6 * e))
 
-## The arrival gate throws you out (e 0..1): a white flash, a shockwave
-## running out past the ring, and its segments spinning down.
+## The arrival gate throws you out (e 0..1): a white flash off the horizon
+## and a shockwave running out past the frame.
 func _draw_burst(dr, gt: Dictionary, col: Color, e: float, w: float):
 	var ci = dr.ci
 	var c: Vector2 = gt.p
 	var hot := col.lerp(Color.WHITE, 0.5 * (1.0 - e))
-	ci.draw_circle(c, 220.0, Color(1, 1, 1, 0.6 * (1.0 - e) * (1.0 - e)))
-	ci.draw_arc(c, 230.0 + 900.0 * e, 0, TAU, 72, Color(hot, (1.0 - e) * 0.9), w * (7.0 - 5.0 * e))
-	ci.draw_arc(c, 230.0 + 500.0 * e, 0, TAU, 64, Color(col, (1.0 - e) * 0.5), w * 2.0)
-	var spin := float(g.time) * 6.0 * (1.0 - e)
-	for i in range(SEGMENTS):
-		var a0 := spin + TAU * float(i) / SEGMENTS
-		ci.draw_arc(c, 212.0, a0, a0 + TAU / SEGMENTS * 0.8, 10, Color(hot, 0.9 * (1.0 - e)), w * 2.4)
+	ci.draw_circle(c, HORIZON, Color(1, 1, 1, 0.7 * (1.0 - e) * (1.0 - e)))
+	ci.draw_arc(c, HORIZON + 950.0 * e, 0, TAU, 72, Color(hot, (1.0 - e) * 0.9), w * (7.0 - 5.0 * e))
+	ci.draw_arc(c, HORIZON + 520.0 * e, 0, TAU, 64, Color(col, (1.0 - e) * 0.5), w * 2.0)

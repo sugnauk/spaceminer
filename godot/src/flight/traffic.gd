@@ -676,6 +676,22 @@ func bearing(from_wi: int, to_wi: int) -> float:
 		return float((a * 7 + b * 13) % 360) * PI / 180.0
 	return PI * 0.5 + (0.9 if to_wi > from_wi else -0.9)
 
+## v0.189: between neighbouring systems joined by a gated route, haulers
+## leave and arrive through the jump gate's portal (gates.gd) instead of a
+## bare corridor point. null when there is no such gate in wi's space.
+func gate_end(wi: int, other_wi: int):
+	var gs = g.get("gates")
+	if gs == null:
+		return null
+	var a: int = g.db.system_of(wi)
+	var b: int = g.db.system_of(other_wi)
+	if a == b:
+		return null
+	var gt: Dictionary = gs.toward(a, b)
+	if gt.is_empty() or int(gt.wi) != wi:
+		return null
+	return Vector2(gt.p)
+
 ## A point out at quantum distance along the corridor (right-hand traffic).
 func corridor(wi: int, ang: float, outbound: bool) -> Vector2:
 	var d := Vector2.from_angle(ang)
@@ -687,14 +703,18 @@ func exit_pts(wi: int, to_wi: int) -> Array:
 	var ang := bearing(wi, to_wi)
 	var e := entry(wi) + Vector2(LANE_X, 0)
 	var out := e + Vector2(0, 220)
-	var far := corridor(wi, ang, true)
+	var far = gate_end(wi, to_wi)
+	if far == null:
+		far = corridor(wi, ang, true)
 	var mid := out + (far - out).normalized() * 500.0
 	return [e, out, mid, far]
 
 ## Arriving: drop out of quantum on the corridor and fly in to the holding point.
 func arrive_pts(wi: int, from_wi: int) -> Array:
 	var ang := bearing(wi, from_wi)
-	var far := corridor(wi, ang, false)
+	var far = gate_end(wi, from_wi)
+	if far == null:
+		far = corridor(wi, ang, false)
 	var hc := hold_c(wi)
 	var mid := hc + (far - hc).normalized() * 500.0
 	return [far, mid, hc + (far - hc).normalized() * HOLD_R]
@@ -829,6 +849,8 @@ func skip_into(a: Dictionary, f: float):
 func flash(wi: int, p: Vector2, d: Vector2, arriving: bool):
 	if wi == int(g.S.current):
 		flashes.append([p, d, g.time, arriving])
+		if g.get("gates") != null:
+			g.gates.through(p)
 
 func step(dt: float):
 	if g.S.is_empty() or g.get("exchange") == null:

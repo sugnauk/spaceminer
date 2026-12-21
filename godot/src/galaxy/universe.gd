@@ -35,7 +35,7 @@ const LIGHTSPEED_COOLDOWN := 20.0
 const TRIP_SPOOL := 6.0            # a trip to another planet winds up in flight first
 const TRIP_TUNNEL := 14.0          # then the tunnel takes this...
 const TRIP_PER_ORBIT := 10.0       # ...plus this per orbit crossed
-const TRIP_MAX := 50.0
+const TRIP_MAX := 35.0           # v0.189: the longest trip (Angus: 50 s was too long)
 
 ## Orbital site kinds. weight: per security level [core, frontier, outer].
 ## fac: who holds it ("bandits" = Rustbanner gangs, "vharr", "concord",
