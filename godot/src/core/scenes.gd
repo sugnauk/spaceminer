@@ -410,11 +410,12 @@ class JumpTunnel extends Seq:
 	const ZFAR := 16.0              # far end of the tube (the light)
 	const NEAR := 0.3               # near clip
 	const DZ := 0.6                 # depth of one ring of wall blocks
-	const SEGS := 20                # blocks round one ring
+	const SEGS := 28                # blocks round one ring
 	const SHIP_Z := 2.4             # the ship's depth ahead of the camera
 	const K := 0.8                  # tube units one steer unit moves the ship
 	const LOOK := 0.09              # lane seconds ahead per tube unit (trips)
 	const TUBE_R := 1.3             # the tube wall's radius
+	const CUBE := 0.14              # a wall voxel's size
 
 	## How far the ship has travelled down the tube (input() adds it up).
 	static func dist(tr: Dictionary) -> float:
@@ -455,114 +456,121 @@ class JumpTunnel extends Seq:
 			items.append([z, 0, pts, col])
 
 	func _wall(items: Array, cam: Dictionary, tr: Dictionary, t: float, fly: bool, glow: Color, glow2: Color, strength: float, rk: float, reduced: bool):
+		# small solid voxel cubes set into the tube wall on a lattice: each
+		# draws the faces the camera can see (the face toward you, the face
+		# toward the tube's centre and whichever side faces you), shaded
+		# apart and fogged toward the far light, so they read as blocks
 		var s := dist(tr)
 		var first := int(floor(s / DZ))
 		var rings := int(ZFAR / DZ)
-		var occ := 40 if reduced else 58
+		var occ := 18 if reduced else 30
 		var wseg := TAU / float(SEGS)
-		var panel := Color(0.09, 0.11, 0.19).lerp(glow, 0.12)
+		var R := rk * TUBE_R
+		var body := Color(0.13, 0.15, 0.24).lerp(glow, 0.1)
+		var fogc := glow.lerp(Color.WHITE, 0.35)
+		var eye: Vector2 = cam.eye
 		for j in range(rings, -1, -1):
 			var i := first + j
-			var z0 := float(i) * DZ - s
-			var z1 := z0 + DZ * 0.86
-			if z1 <= NEAR:
-				continue
-			var cap := z0 > NEAR
-			z0 = maxf(z0, NEAR)
-			var a0c: Vector2 = _axis(tr, z0, t, fly)
-			var a1c: Vector2 = _axis(tr, z1, t, fly)
-			var fog := pow(clampf(z0 / ZFAR, 0.0, 1.0), 1.3) * 0.85
-			var fade := clampf((z0 - NEAR) / 1.4, 0.0, 1.0) * clampf((ZFAR - z0) / 3.0, 0.0, 1.0) * strength
 			var twist := float(i) * 0.09
 			for seg in range(SEGS):
-				var h := absi(hash(i * 7919 + seg * 131)) 
+				var h := absi(hash(i * 7919 + seg * 131))
 				if h % 100 >= occ:
 					continue
-				var R := rk * TUBE_R
-				var rin := R - (0.06 + float((h >> 8) % 100) / 100.0 * 0.2)
-				var lit := (h >> 16) % 7 == 0
-				var a0 := float(seg) * wseg + twist
-				var a1 := a0 + wseg * 0.84
-				var d0 := Vector2.from_angle(a0)
-				var d1 := Vector2.from_angle(a1)
-				# lit from above: faces on the floor of the tube catch more
-				var shade := 0.75 + 0.35 * (0.5 - 0.5 * sin((a0 + a1) * 0.5))
-				var inner := panel.lightened(0.1) * shade
-				if lit:
-					inner = (glow if seg % 2 else glow2).lerp(Color.WHITE, 0.15)
-				inner = inner.lerp(glow.lerp(Color.WHITE, 0.4), fog)
-				_poly(items, z0 + DZ * 0.5, PackedVector2Array([
-					_pt(cam, a0c + d0 * rin, z0), _pt(cam, a0c + d1 * rin, z0),
-					_pt(cam, a1c + d1 * rin, z1), _pt(cam, a1c + d0 * rin, z1)]), Color(inner, fade * (0.95 if lit else 0.9)))
-				if cap:
-					# the cap facing you: dark against the light, rimmed by it
-					var capc := panel.darkened(0.25).lerp(glow.darkened(0.3), fog)
-					var p0 := _pt(cam, a0c + d0 * rin, z0)
-					var p1 := _pt(cam, a0c + d1 * rin, z0)
-					_poly(items, z0, PackedVector2Array([_pt(cam, a0c + d0 * R, z0), _pt(cam, a0c + d1 * R, z0), p1, p0]), Color(capc, fade))
-					items.append([z0 - 0.001, 1, p0, p1, Color(glow.lerp(Color.WHITE, 0.5), fade * (0.9 if lit else 0.35)), 1.0 + 40.0 / maxf(z0, 1.0)])
+				var e := CUBE * (1.0 + float((h >> 8) % 3) * 0.35)
+				var z0 := float(i) * DZ - s + float((h >> 12) % 3) * 0.1
+				var z1 := z0 + e
+				if z0 <= NEAR + 0.4 or z0 > ZFAR:
+					continue
+				var lit := (h >> 16) % 9 == 0
+				var a := float(seg) * wseg + twist
+				var ax0: Vector2 = _axis(tr, z0, t, fly)
+				var ax1: Vector2 = _axis(tr, z1, t, fly)
+				var d := Vector2.from_angle(a)
+				var tn := d.orthogonal()
+				var ri := R - e
+				var fog := pow(clampf(z0 / ZFAR, 0.0, 1.0), 1.2) * 0.9
+				var fade := clampf((z0 - NEAR - 0.4) / 1.2, 0.0, 1.0) * clampf((ZFAR - z0) / 3.0, 0.0, 1.0) * strength
+				# light from above: cubes on the tube's floor catch more
+				var up := 0.5 - 0.5 * d.y
+				var base := (glow if seg % 2 else glow2).lerp(Color.WHITE, 0.2) if lit else body.lightened(0.15 * up)
+				var c_in := base.lightened(0.25).lerp(fogc, fog)
+				var c_near := base.darkened(0.25).lerp(fogc, fog * 0.85)
+				var c_side := base.darkened(0.5).lerp(fogc, fog * 0.8)
+				# corners: radius (outer R, inner ri) x tangent (-, +) x depth
+				var o0 := ax0 + d * R
+				var o1 := ax1 + d * R
+				var i0 := ax0 + d * ri
+				var i1 := ax1 + d * ri
+				var hw := tn * e * 0.5
+				var n00 := _pt(cam, i0 - hw, z0)
+				var n01 := _pt(cam, i0 + hw, z0)
+				var f00 := _pt(cam, i1 - hw, z1)
+				var f01 := _pt(cam, i1 + hw, z1)
+				var zc := (z0 + z1) * 0.5
+				# the side facing the camera
+				var sd := 1.0 if tn.dot(eye - (ax0 + d * (R - e * 0.5))) > 0.0 else -1.0
+				var sw := tn * e * 0.5 * sd
+				_poly(items, zc + 0.002, PackedVector2Array([_pt(cam, o0 + sw, z0), _pt(cam, i0 + sw, z0), _pt(cam, i1 + sw, z1), _pt(cam, o1 + sw, z1)]), Color(c_side, fade))
+				_poly(items, zc + 0.001, PackedVector2Array([n00, n01, f01, f00]), Color(c_in, fade))
+				_poly(items, zc, PackedVector2Array([_pt(cam, o0 - hw, z0), _pt(cam, o0 + hw, z0), n01, n00]), Color(c_near, fade))
+				# the lit edge between the inner face and the face toward you
+				items.append([zc - 0.001, 1, n00, n01, Color(fogc, fade * (0.9 if lit else 0.3)), 1.0])
 
-	## Ribbons of light inside the tube (the volumetric layer), voxel dust
-	## and star streaks: things between you and the wall at every depth.
+	## A glowing voxel at a tube point: a small cube seen from behind,
+	## its lit top and darker side, with a soft halo when it glows.
+	static func _voxel(items: Array, cam: Dictionary, xy: Vector2, z: float, size: float, col: Color, al: float, halo := 0.0):
+		var p := _pt(cam, xy, z)
+		var e := maxf(1.0, size * float(cam.f) / z * 0.5)
+		if halo > 0.0:
+			items.append([z + 0.003, 3, p, e * 2.0, Color(col, al * halo * 0.15)])
+		_poly(items, z + 0.002, PackedVector2Array([p + Vector2(-e, -e), p + Vector2(e, -e), p + Vector2(e, e), p + Vector2(-e, e)]), Color(col.darkened(0.25), al))
+		_poly(items, z + 0.001, PackedVector2Array([p + Vector2(-e, -e), p + Vector2(e, -e), p + Vector2(e * 0.55, -e * 0.35), p + Vector2(-e * 0.55, -e * 0.35)]), Color(col.lerp(Color.WHITE, 0.55), al))
+		_poly(items, z + 0.0015, PackedVector2Array([p + Vector2(e, -e), p + Vector2(e, e), p + Vector2(e * 0.55, e * 0.55), p + Vector2(e * 0.55, -e * 0.35)]), Color(col.darkened(0.5), al))
+
+	## Voxel particles and voxel light streaks inside the tube. Particles
+	## stream from the far light toward you and over the ship (they pass
+	## it on every side and the near ones draw over it); streaks are short
+	## trails of glowing cubes, brightest at the head, rushing past.
 	func _inner(items: Array, cam: Dictionary, tr: Dictionary, t: float, fly: bool, c1: Color, c2: Color, strength: float, rate: float, reduced: bool):
 		var s := dist(tr)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 911
-		var nb := 0 if reduced else 46
-		for i in range(nb):
-			var a := rng.randf() * TAU + t * 0.3
-			var r := rng.randf_range(0.5, 0.85)
-			var spd := rng.randf_range(0.5, 1.1)
-			var ln := rng.randf_range(1.2, 3.2)
-			var z0 := fposmod(rng.randf() * ZFAR - s * spd, ZFAR)
-			var z1 := minf(ZFAR, z0 + ln)
-			z0 = maxf(z0, NEAR)
-			if z1 - z0 < 0.2:
+		var ship_xy: Vector2 = tr.steer * K + Vector2(0, 0.5)
+		# particles round the ship's path
+		var npart := 24 if reduced else 70
+		for i in range(npart):
+			var a := rng.randf() * TAU
+			var r := rng.randf_range(0.12, 0.75)
+			var spd := rng.randf_range(0.9, 1.4)
+			var z := fposmod(rng.randf() * ZFAR - s * spd, ZFAR)
+			if z < NEAR + 0.05:
 				continue
-			var wa := rng.randf_range(0.03, 0.08)
-			var x0: Vector2 = _axis(tr, z0, t, fly)
-			var x1: Vector2 = _axis(tr, z1, t, fly)
+			# near the ship they hug its path, far off they spread with the tube
+			var hug := clampf(1.0 - absf(z - SHIP_Z) / 6.0, 0.0, 1.0)
+			var xy: Vector2 = _axis(tr, z, t, fly).lerp(ship_xy, hug) + Vector2.from_angle(a) * r * (0.6 + 0.4 * (1.0 - hug))
 			var col := c1 if i % 3 else c2
-			if i % 11 == 0:
+			if i % 13 == 0:
 				col = Color(1.0, 0.85, 0.6)
-			var al := strength * 0.32 * clampf((z0 - NEAR) / 1.0, 0.0, 1.0)
-			for wide in [2.4, 1.0]:
-				var w: float = wa * wide
-				_poly(items, (z0 + z1) * 0.5, PackedVector2Array([
-					_pt(cam, x0 + Vector2.from_angle(a - w) * r, z0), _pt(cam, x0 + Vector2.from_angle(a + w) * r, z0),
-					_pt(cam, x1 + Vector2.from_angle(a + w + 0.15) * r, z1), _pt(cam, x1 + Vector2.from_angle(a - w + 0.15) * r, z1)]),
-					Color(col, al * (0.35 if wide > 1.5 else 1.0)))
-		# voxel dust: small cubes drifting past close by
-		var nd := 12 if reduced else 40
-		for i in range(nd):
+			var al := strength * clampf((ZFAR - z) / 5.0, 0.0, 1.0) * clampf((z - NEAR) / 0.4, 0.0, 1.0)
+			_voxel(items, cam, xy, z, rng.randf_range(0.018, 0.034), col.lerp(Color.WHITE, 0.3), al, 1.0 if i % 4 == 0 else 0.0)
+		# voxel light streaks: a few cubes in a row, fading behind the head
+		var nst := 0 if reduced else 26
+		var ts := s * (1.0 + (rate - 1.0) * 1.5)
+		for i in range(nst):
 			var a2 := rng.randf() * TAU
-			var r2 := rng.randf_range(0.25, 0.8)
-			var z := fposmod(rng.randf() * ZFAR - s * 1.05, ZFAR)
-			if z < NEAR + 0.1:
-				continue
-			var xy: Vector2 = _axis(tr, z, t, fly) + Vector2.from_angle(a2) * r2
-			var p := _pt(cam, xy, z)
-			var e := 0.035 * float(cam.f) / z
-			var al2 := strength * clampf((ZFAR - z) / 4.0, 0.0, 1.0)
-			var top := c1.lerp(Color.WHITE, 0.5)
-			var tail := _pt(cam, xy, z + 0.5 * rate)
-			items.append([z + 0.25, 1, p, tail, Color(c1, 0.3 * al2), e * 0.8])
-			_poly(items, z, PackedVector2Array([p + Vector2(-e, -e), p + Vector2(e, -e), p + Vector2(e, e), p + Vector2(-e, e)]), Color(0.16, 0.18, 0.28, al2))
-			_poly(items, z - 0.001, PackedVector2Array([p + Vector2(-e, -e), p + Vector2(e, -e), p + Vector2(e * 0.6, -e * 0.4), p + Vector2(-e * 0.6, -e * 0.4)]), Color(top, al2))
-		# star streaks
-		if not reduced:
-			var ts := s * (1.0 + (rate - 1.0) * 1.5)
-			for i in range(150):
-				var a3 := rng.randf() * TAU
-				var r3 := rng.randf_range(0.1, 0.9)
-				var sp := rng.randf_range(0.6, 1.4)
-				var z2 := fposmod(rng.randf() * ZFAR - ts * sp, ZFAR)
-				var z3 := minf(ZFAR, z2 + 0.4 + 0.9 * sp * strength * rate)
-				z2 = maxf(z2, NEAR)
-				var tint := Color(0.62, 0.86, 1.0) if i % 5 else Color(1.0, 0.8, 0.6)
-				var o := Vector2.from_angle(a3) * r3
-				var al3 := 0.75 * strength * clampf((ZFAR - z2) / 5.0, 0.0, 1.0)
-				items.append([z2, 1, _pt(cam, _axis(tr, z2, t, fly) + o, z2), _pt(cam, _axis(tr, z3, t, fly) + o, z3), Color(tint, al3), 1.0 + 6.0 / z2])
+			var r2 := rng.randf_range(0.3, 1.0)
+			var sp := rng.randf_range(1.2, 1.9)
+			var z0 := fposmod(rng.randf() * ZFAR - ts * sp, ZFAR)
+			var col2 := c1 if i % 2 else c2
+			var o := Vector2.from_angle(a2) * r2
+			var n := 5
+			for k in range(n):
+				var zk := z0 + float(k) * (0.18 + 0.1 * strength * rate)
+				if zk < NEAR + 0.05 or zk > ZFAR:
+					continue
+				var head := 1.0 - float(k) / float(n)
+				var al2 := strength * head * clampf((ZFAR - zk) / 5.0, 0.0, 1.0) * clampf((zk - NEAR) / 0.4, 0.0, 1.0)
+				_voxel(items, cam, _axis(tr, zk, t, fly) + o, zk, 0.03, col2.lerp(Color.WHITE, 0.45 * head), al2, 0.8 * head)
 
 	## Rings round the tube: thin lane rings for a lightspeed jump, or the
 	## gate's own segmented rings in its territory colour, spinning.
@@ -595,34 +603,73 @@ class JumpTunnel extends Seq:
 			else:
 				items.append([z, 2, c, r, 0.0, TAU, Color(0.35, 0.6, 1.0, 0.45 * fade), 1.0 + 12.0 / z])
 
-	## Each planet the trip crosses rushes past outside the tube, seen
-	## through the gaps in its wall as the ship reaches its orbit.
-	func _flybys3(items: Array, cam: Dictionary, g, route: Dictionary, prog: float, tr: Dictionary, t: float, strength: float):
-		var a := int(route.from)
-		var b := int(route.to)
-		var n := absi(b - a)
-		if n < 2:
-			return
-		var step := 1 if b > a else -1
-		for j in range(1, n):
-			var at := float(j) / float(n)
-			var u := (prog - at + 0.06) / 0.12
-			if u <= 0.0 or u >= 1.0:
-				continue
-			var z := ZFAR * (1.0 - u) + 0.6
-			var pl: Dictionary = g.db.planets[a + step * j]
-			var side := Vector2(-2.6, -1.0) if j % 2 else Vector2(2.6, -0.7)
-			var p := _pt(cam, _axis(tr, z, t, true) + side, z)
-			var r := 1.3 * float(cam.f) / z
+	## Planets outside the tube: big lit spheres that come up out of the
+	## distance beyond the tube's end and slide past to one side, seen
+	## through the gaps in the wall. A trip passes each planet on its route
+	## as the ship reaches its orbit; a jump passes the worlds of the system
+	## you are leaving, then of the one you arrive in.
+	const PL_FAR := 70.0
+	func _planets(items: Array, cam: Dictionary, g, tr: Dictionary, t: float, fly: bool, strength: float):
+		var route: Dictionary = tr.opts.get("route", {})
+		var prog := clampf(float(tr.t) / maxf(0.01, float(tr.dur)), 0.0, 1.0)
+		var bodies := []          # [planet index, u 0 (far) .. 1 (past)]
+		if not route.is_empty():
+			var a := int(route.from)
+			var b := int(route.to)
+			var n := absi(b - a)
+			var step := 1 if b > a else -1
+			for j in range(1, n + 1):
+				var at := float(j) / float(n)
+				var u := (prog - at + 0.45) / 0.5
+				if j == n:
+					u = minf(u, 0.55)       # the destination waits ahead
+				if u > 0.0 and u < 1.0:
+					bodies.append([a + step * j, u, j])
+		else:
+			var si: int = g.db.system_of(int(g.S.current))
+			var own := []
+			for pi in range(g.db.planets.size()):
+				if g.db.system_of(pi) == si:
+					own.append(pi)
+			if own.is_empty():
+				return
+			var dur := float(tr.dur)
+			var half := dur * 0.5
+			var tt := float(tr.t)
+			# one world passing on each side of the flash
+			var u2 := clampf(tt / half, 0.0, 1.0) * 0.45 + 0.1 if not tr.done else 0.05 + clampf((tt - half) / half, 0.0, 1.0) * 0.5
+			bodies.append([own[(1 if tr.done else 0) % own.size()], u2, 1 if tr.done else 0])
+		for bd in bodies:
+			var u3 := float(bd[1])
+			var z := PL_FAR * pow(1.0 - u3, 1.5) + 3.0
+			var pl: Dictionary = g.db.planets[int(bd[0])]
+			var side := Vector2(-7.0, -2.6) if int(bd[2]) % 2 else Vector2(7.0, -1.8)
+			# far off it sits near the tube's end; close it swings wide
+			var p := _pt(cam, _axis(tr, minf(z, ZFAR), t, fly) + side * (0.25 + 0.75 * (1.0 - z / (PL_FAR + 3.0))), z)
+			var r := 4.5 * float(cam.f) / z
 			var col := Color(str(pl.get("color", "#8899aa")))
-			var al := sin(u * PI) * strength
-			items.append([ZFAR + 1.0, 3, p, r * 1.12, Color(col.lightened(0.3), 0.2 * al)])
-			items.append([ZFAR + 0.9, 3, p, r, Color(col, 0.95 * al)])
-			items.append([ZFAR + 0.8, 3, p + Vector2(r * 0.25, r * 0.25), r * 0.8, Color(Color(str(pl.get("shade", "#303040"))), 0.55 * al)])
+			var shade := Color(str(pl.get("shade", "#303040")))
+			var al := strength * clampf(u3 / 0.15, 0.0, 1.0) * clampf((1.0 - u3) / 0.12, 0.0, 1.0)
+			var zz := ZFAR + 10.0 + z
+			# atmosphere, then the night side, then lit layers stepping in
+			# toward the tube's light: a shaded sphere
+			var tolight := (_pt(cam, _axis(tr, ZFAR, t, fly), ZFAR) - p).normalized()
+			items.append([zz + 0.5, 3, p, r * 1.12, Color(col.lightened(0.4), 0.14 * al)])
+			items.append([zz + 0.45, 3, p, r * 1.04, Color(col.lightened(0.25), 0.3 * al)])
+			items.append([zz + 0.4, 3, p, r, Color(shade.darkened(0.3), al)])
+			for q in range(7):
+				var f := float(q) / 6.0
+				items.append([zz + 0.3 - f * 0.2, 3, p + tolight * r * (0.12 + 0.3 * f), r * (0.9 - 0.62 * f),
+					Color(shade.lerp(col, minf(1.0, 0.35 + f)).lerp(Color.WHITE, 0.3 * f * f), al)])
 
-	static func _paint(ci: Control, items: Array):
-		items.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
-		for it in items:
+	static func _paint(ci: Control, items: Array, from := 0, to := -1) -> int:
+		# items are sorted far to near; draws from index 'from' until an
+		# item nearer than 'to' depth (or the end), returns where it stopped
+		var i := from
+		while i < items.size():
+			var it: Array = items[i]
+			if to >= 0 and float(it[0]) < float(to):
+				break
 			match int(it[1]):
 				0:
 					ci.draw_colored_polygon(it[2], it[3])
@@ -632,6 +679,8 @@ class JumpTunnel extends Seq:
 					ci.draw_arc(it[2], it[3], it[4], it[5], 24 if it[5] - it[4] < 1.0 else 64, it[6], it[7])
 				3:
 					ci.draw_circle(it[2], it[3], it[4])
+			i += 1
+		return i
 
 	func draw(ci: Control, k: float, tr: Dictionary):
 		var g = ci.hub.g
@@ -653,7 +702,7 @@ class JumpTunnel extends Seq:
 		var e := clampf(float(tr.t) / 0.7, 0.0, 1.0)
 		var left := float(tr.dur) - float(tr.t)
 		var x_out := clampf(1.0 - left / 0.7, 0.0, 1.0) if tr.done else 0.0
-		var rk := 1.0 + 2.6 * (1.0 - e) * (1.0 - e) + 2.2 * x_out * x_out
+		var rk := 1.0 + 1.4 * (1.0 - e) * (1.0 - e) + 1.4 * x_out * x_out
 		var ship_xy := steer * K + Vector2(0, 0.5)
 		var cam := {"f": size.y * (1.3 - 0.42 * e * e + 0.25 * x_out) * (1.0 + 0.06 * (rate - 1.0)), "eye": steer * K * 0.35}
 		var roll := 0.0
@@ -675,8 +724,7 @@ class JumpTunnel extends Seq:
 		var items := []
 		var route: Dictionary = tr.opts.get("route", {})
 		var prog := clampf(float(tr.t) / maxf(0.01, float(tr.dur)), 0.0, 1.0)
-		if not route.is_empty():
-			_flybys3(items, cam, g, route, prog, tr, t, strength)
+		_planets(items, cam, g, tr, t, fly, strength)
 		_wall(items, cam, tr, t, fly, c1, c2, strength, rk, reduced)
 		_inner(items, cam, tr, t, fly, c1, c2, strength, rate, reduced)
 		_rings(items, cam, tr, t, fly, strength, rk)
@@ -695,11 +743,14 @@ class JumpTunnel extends Seq:
 				var z3 := SHIP_Z + fposmod(float(i) * 1.2 - s * 0.6, ZFAR - SHIP_Z)
 				var p3 := _pt(cam, lane_at(tr, t + (z3 - SHIP_Z) * LOOK) * K, z3)
 				items.append([z3 - 0.01, 3, p3, 3.0 + 30.0 / z3, Color(0.6, 1.0, 0.9, strength * clampf((ZFAR - z3) / 4.0, 0.0, 1.0))])
-		_paint(ci, items)
-		# the far light's core over the wall's far end
+		items.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+		# everything beyond the tube's end (the planets), then the far
+		# light's core, then the tube down to the ship
+		var at := _paint(ci, items, 0, int(ZFAR) + 1)
 		ci.draw_circle(far, size.y * 0.035 * pulse, Color(c1.lerp(Color.WHITE, 0.9), 0.8 * strength))
 		ci.draw_arc(far + Vector2(3, 0), size.y * 0.09 * pulse, 0, TAU, 40, Color(1.0, 0.3, 0.4, 0.16 * strength), 3.0)
 		ci.draw_arc(far - Vector2(3, 0), size.y * 0.09 * pulse, 0, TAU, 40, Color(0.3, 0.6, 1.0, 0.2 * strength), 3.0)
+		at = _paint(ci, items, at, int(SHIP_Z))
 		# the ship, seen from behind and above, riding ahead of the camera
 		var sp2 := _pt(cam, ship_xy, SHIP_Z)
 		if fly and strength > 0.05:
@@ -729,13 +780,16 @@ class JumpTunnel extends Seq:
 			if vt:
 				ci.draw_set_transform(vp + sp2.rotated(roll), roll + bank, Vector2(1.0, 0.82))
 				ci.draw_texture_rect(vt, Rect2(-vsz * 0.5, vsz), false, Color(1, 1, 1, strength))
+				ci.draw_set_transform(vp, roll, Vector2.ONE)
+		# the particles and streaks between the ship and the camera, over it
+		_paint(ci, items, at)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# arriving: the light rushes out to meet you
 		if x_out > 0.0:
-			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(c1.lerp(Color.WHITE, 0.8), 0.45 * x_out * x_out))
+			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(c1.lerp(Color.WHITE, 0.8), 0.3 * x_out * x_out))
 		# the entry punch: a white wash as the drive engages
 		if e < 1.0:
-			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(c1.lerp(Color.WHITE, 0.6), (0.7 if gate else 0.4) * (1.0 - e) * (1.0 - e) * (1.0 - e)))
+			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(c1.lerp(Color.WHITE, 0.6), (0.35 if gate else 0.2) * (1.0 - e) * (1.0 - e) * (1.0 - e)))
 		# the flash that hides the swap
 		# (timed in seconds round the midpoint, so a long tunnel's flash stays
 		# a blink instead of washing out its middle)
