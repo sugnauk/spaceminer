@@ -1,0 +1,11 @@
+{
+ "name": "vx_pr_rock_side",
+ "voxel": 1.5,
+ "w": 8,
+ "h": 18,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

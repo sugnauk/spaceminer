@@ -2787,6 +2787,11 @@ func leave():
 func visible_at(p: Vector2, r: float) -> bool:
 	return view_rect.grow(r).has_point(p)
 
+## A room lamp's colour at p, its strength in alpha (prison.gd colours its
+## tunnels, cell block and old workings apart).
+func lamp_col(_p: Vector2) -> Color:
+	return Color(1.0, 0.75, 0.55, 0.7)
+
 func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
 
@@ -2898,7 +2903,8 @@ func draw_room(v):
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(6, ls.size())):
-		v.add_light(ls[i], 50.0, 200.0, Color(1.0, 0.75, 0.55), 0.7)
+		var lc := lamp_col(ls[i])
+		v.add_light(ls[i], 50.0, 200.0, Color(lc.r, lc.g, lc.b), lc.a)
 	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), 0.5)
 	v.add_light(exit_p, 30.0, 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
 	var nb := 0
