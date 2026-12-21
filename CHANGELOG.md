@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.198.1 (2026-12-21)
+
+- Concord stations now glow with warm ivory light instead of cold, washed-out white.
+- Frontier (uncharted) stations use warm lamps instead of cold blue.
+- Station hangars are lit warm instead of blue-grey.
+
 ## v0.198.0 (2026-12-21)
 
 - New inventory screen: your character stands in the middle with armour slots beside it, your ready guns sit on top as cards with stats, and your belt and backpack fill the bottom.
