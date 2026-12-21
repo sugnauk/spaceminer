@@ -46,6 +46,11 @@ vx_sh_clothes_rail  back-wall clothes rail, 32 wide: garments in many colours
 vx_sh_med_cabinet   pharmacy cabinet, 16 wide: white with a green cross and
                     rows of health shots behind glass.
 vx_sh_nade_crate    an open olive crate of frag grenades in foam.
+Stage 4b, the food court:
+vx_sh_food_case     a lit food warmer, 12 wide: a dish (vx_int_food_*) sits on
+                    its glass top at FOOD_BED, steam glints round it.
+vx_sh_food_fridge   a tall grab-and-go fridge with a glass door: shelves of
+                    food packs, drinks and sandwiches to take away.
 """
 import os
 import sys
@@ -489,7 +494,61 @@ def build_nade_crate():
     return m
 
 
+# ------------------------------------------------ stage 4b: food court
+
+FOOD_BED = 8
+
+
+def build_food_case():
+    """Food warmer: a steel counter with a livery band, a lit glass top
+    where the dish sits, and a heat lamp bar on two posts."""
+    m = V.Model(12, 10, 16)
+    L = KL.Lights()
+    m.box(-6, -4, 0, 6, 4, 1, "gunmetal")
+    m.box(-5.5, -3.5, 1, 5.5, 3.5, FOOD_BED - 1, "steel")
+    KI.face_cells(m, -5.5, 5.5, 3, 4, "orange", j=0)
+    m.box(-5.5, -3.5, FOOD_BED - 1, 5.5, 3.5, FOOD_BED, "glass")
+    m.paint_top(K.ring_of_rect(m, -5.5, -3.5, 5.5, 3.5), "steel2")
+    for px in (-5, 4):
+        m.box(px, 2.5, FOOD_BED, px + 1, 3.5, 15, "steel2")
+    m.box(-5, 2.5, 14, 5, 3.5, 15, "gunmetal2")
+    KI.face_cells(m, -4, 4, 14, 15, "lamp_amber", j=0)
+    L.add(m, 0.5, 2, 14, "lamp_amber")
+    L.add(m, 0.5, -3.5, 4, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_food_fridge():
+    """Grab-and-go fridge: a white cabinet, a glass door with a steel
+    frame, four shelves of packs, sandwiches and bottles, a lit header."""
+    m = V.Model(14, 8, 26)
+    L = KL.Lights()
+    m.box(-7, -2, 0, 7, 4, 26, "white")
+    m.box(-6, -3, 1, 6, -2, 22, "steel2")
+    m.box(-5.5, -3, 2, 5.5, -2.5, 21, "glass")
+    cols = ("red", "cyan", "lamp_green", "gold", "ivory", "teal", "war_red", "opt_yellow", "fabric_oat", "orange2")
+    rnd = np.random.default_rng(5)
+    for sz in (2, 7, 12, 17):
+        m.box(-5.5, -2.5, sz, 5.5, 3, sz + 0.5, "white2")
+        x = -5.0
+        while x < 5.0:
+            w = 1 if rnd.random() < 0.5 else 2
+            h = int(rnd.integers(2, 5))
+            m.box(x, -2.5, sz + 0.5, min(5.5, x + w - 0.25), 0, sz + h, cols[int(rnd.integers(0, len(cols)))])
+            x += w + 0.25
+    m.box(-7, -3, 22, 7, 4, 26, "orange")
+    KI.face_cells(m, -6, 6, 23, 25, "lamp_white", j=0)
+    m.box(4.5, -3.5, 9, 5, -3, 14, "steel")
+    L.add(m, 0.5, -3, 24, "lamp_white")
+    L.add(m, 0.5, -3, 12, "cyan_dim")
+    L.finish(m, beacon=False)
+    return m
+
+
 MODELS = {
+    "vx_sh_food_case": build_food_case,
+    "vx_sh_food_fridge": build_food_fridge,
     "vx_sh_bust": build_bust,
     "vx_sh_barber": build_barber,
     "vx_sh_clothes_rail": build_clothes_rail,

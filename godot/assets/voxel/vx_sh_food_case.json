@@ -1,0 +1,22 @@
+{
+ "name": "vx_sh_food_case",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 12,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    -3.0
+   ],
+   [
+    0.75,
+    5.25
+   ]
+  ]
+ },
+ "parts": {}
+}
