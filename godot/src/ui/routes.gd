@@ -118,7 +118,7 @@ const KIOSKS := {
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
 	"gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"],
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
-	"galley": ["Galley", "craft_bench"], "trophy": ["Trophy pedestal", "achievements"], "ops": ["Mission terminal / hub holo table", "c_all"], "map": ["Hub galaxy map console", "galaxy"], "hterm": ["Hangar terminal (base gallery)", "shipyard"],
+	"galley": ["Galley", "craft_bench"], "trophy": ["Trophy pedestal", "achievements"], "ops": ["Mission terminal / hub holo table", "c_all"], "map": ["Hub galaxy map console", "galaxy"], "hterm": ["Hangar terminal (base gallery)", "shipyard"], "fit": ["Empty armoury slot (fit a gun wall or suit pod)", "base"],
 	"hire": ["Hire hall", "crew"], "hydro": ["Hydroponics", "base"], "bunk": ["Bunk", "base"], "mirror": ["Mirror", "career"],
 	"range": ["Firing range", "career"], "ore": ["Ore line", "industry"], "utility": ["Utility room", "base"],
 	# sales hall (stations/sales_hall.gd)

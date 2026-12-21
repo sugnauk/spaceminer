@@ -55,6 +55,8 @@ class Hud extends Control:
 	func refresh():
 		var vs := get_viewport_rect().size
 		var out := "the lift in your ship's bay goes down to your hangar, {launch} at its console launches" if room.can_launch() else "the lift in the command hub goes down to your ship"
+		if room.get("ship") != null:
+			out = "walk up your ship's ramp in the north hangar and take the pilot seat to launch"
 		suit.set_place(("YOUR STATION · " + str(g.db.planets[g.home.site].name).to_upper()) if g.home.site >= 0 else ("HOME BASE · " + str(g.base.option_of_base().name)), "%s  ·  %s theme  ·  %s" % [g.home.utility_text(), str(g.home.theme().name), g.controls.fill(out)])
 		var scr := Rect2(Vector2(-200, -60), vs + Vector2(400, 120))
 		for s in signs:
@@ -113,7 +115,7 @@ class Planner extends CharPanels.Base:
 				box.add_child(g.ui.title_lbl(str(m2.name).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
-				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(float(m2.cost) * Home.SELL_BACK) if lock == "" else lock, func():
+				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
 						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
@@ -164,7 +166,7 @@ class Planner extends CharPanels.Base:
 				box.add_child(g.ui.title_lbl(str(m2.name).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
-				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(float(m2.cost) * Home.SELL_BACK) if lock == "" else lock, func():
+				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
 						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
@@ -183,8 +185,17 @@ class Planner extends CharPanels.Base:
 				var m3: Dictionary = Home.MODULES[key]
 				var lock3: String = hm.buy_lock(key)
 				var tip := str(m3.desc) + ("" if lock3 == "" else "\n" + lock3)
-				var b: Button = g.ui.btn("%s  ·  %s CR" % [str(m3.name), g.fmt(float(m3.cost))], func(): buy_room(key), lock3 != "", tip, 8)
+				var b: Button = g.ui.btn("%s  ·  %s CR" % [str(m3.name), g.fmt(hm.cost_of(key))], func(): buy_room(key), lock3 != "", tip, 8)
 				row.add_child(b)
+			if w == "west":
+				# v0.180 the armoury's fittings: gun walls and suit pods
+				for k4 in Home.ARM_ORDER:
+					var fk: String = k4
+					var f: Dictionary = Home.ARM_FIT[fk]
+					var lock4: String = hm.fit_lock(fk)
+					var fb: Button = g.ui.btn("%s %d/%d  ·  %s CR" % [str(f.name), hm.arm_count(fk), int(f.max), g.fmt(float(f.cost))], func(): buy_fit(fk),
+						lock4 != "", str(f.desc) + ("" if lock4 == "" else "\n" + lock4), 8)
+					row.add_child(fb)
 			box.add_child(row)
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl("THEME  (%s CR to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
@@ -209,6 +220,16 @@ class Planner extends CharPanels.Base:
 		if ok:
 			dirty = true
 			g.notify("Built: " + nm, Color("#8fe07a"))
+			g.audio.play("upgrade", Vector2.ZERO)
+		rebuild()
+		return ok
+
+	## Fit another gun wall or suit pod in the armoury.
+	func buy_fit(k: String) -> bool:
+		var ok: bool = g.home.buy_fit(k)
+		if ok:
+			dirty = true
+			g.notify("Fitted: " + str(Home.ARM_FIT[k].name), Color("#8fe07a"))
 			g.audio.play("upgrade", Vector2.ZERO)
 		rebuild()
 		return ok
