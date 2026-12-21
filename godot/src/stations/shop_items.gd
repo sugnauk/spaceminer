@@ -85,11 +85,11 @@ const ZONES := [
 const FOOD_MODEL := {"noodles": "vx_int_food_bowl", "skewers": "vx_int_food_skewer", "tea": "vx_int_food_cup", "coffee": "vx_int_food_cup",
 	"bun": "vx_int_food_burger", "ration": "vx_int_food_box", "burger": "vx_int_food_burger", "brew": "vx_int_food_mug", "fizz": "vx_int_food_mug",
 	"orbit_tea": "vx_int_food_cup", "scrap_stew": "vx_int_food_bowl", "hive_jelly": "vx_int_food_box", "port_dumplings": "vx_int_food_box"}
-const UP_HOLO := {"laser": "vx_holo_laser", "engine": "vx_holo_engine", "cargo": "vx_holo_cargo", "tractor": "vx_holo_tractor",
-	"range": "vx_holo_range", "refine": "vx_holo_refine", "droneTech": "vx_holo_droneTech", "fleetPower": "vx_holo_fleetPower", "fuel": "vx_holo_fuel"}
+## The real part each ship upgrade and gear slot shows (shipworks.py).
+const PART := "vx_sh_part_"
 const GEAR_SLOTS := ["weapon", "tractor", "scanner", "cargo", "engine", "reactor", "cooling", "aux", "bay"]
-const SLOT_HOLO := {"weapon": "vx_holo_laser", "tractor": "vx_holo_tractor", "scanner": "vx_holo_range", "cargo": "vx_holo_cargo",
-	"engine": "vx_holo_engine", "reactor": "vx_holo_fleetPower", "cooling": "vx_holo_fuel", "aux": "vx_holo_engine", "bay": "vx_holo_droneTech"}
+const SLOT_PART := {"weapon": "laser", "tractor": "tractor", "scanner": "range", "cargo": "cargo",
+	"engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
 const UP_FLIGHT := ["engine", "cargo", "fuel", "range", "fleetPower"]
@@ -480,7 +480,7 @@ func info(item: Dictionary) -> Dictionary:
 					if lvl >= int(u.max):
 						d.lock = "Fully upgraded"
 						d.owned = true
-					d.model = UP_HOLO.get(item.key, "vx_holo_cargo")
+					d.model = PART + str(item.key)
 		"equipment":
 			var slot := str(item.key)
 			var i := int(item.get("i", gear_index(slot)))
@@ -495,7 +495,7 @@ func info(item: Dictionary) -> Dictionary:
 				d.price = 0.0
 			elif d.lock == "":
 				d.lock = g.equip_lock(slot, i)
-			d.model = SLOT_HOLO.get(slot, "vx_holo_cargo")
+			d.model = PART + str(SLOT_PART.get(slot, "cargo"))
 		"hull":
 			var i := int(item.key)
 			var h: Dictionary = g.db.hull(i)
@@ -695,7 +695,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.desc = "Waits outside this station for your next mining run (a mining contract supplies one free)."
 			d.price = float(g.base.rent_cost())
 			d.lock = g.base.hauler_lock()
-			d.model = "vx_holo_cargo"
+			d.model = "vx_unit_hauler"
 			d.verb = "Hire"
 		"bot":
 			var cm = g.companions
@@ -710,7 +710,7 @@ func info(item: Dictionary) -> Dictionary:
 			var cm2 = g.companions
 			var tb: Dictionary = chip_target()
 			d.name = "Bot upgrade chip"
-			d.model = "vx_holo_range"
+			d.model = "vx_sh_chips"
 			d.scale = -10.0
 			if tb.is_empty():
 				d.desc = "Makes a companion bot better at its job: +10% turret aim, faster repairs or quicker flares (two chips each)."
@@ -742,7 +742,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.price = pl.price(str(item.key))
 			d.owned = pl.has(str(item.key))
 			d.lock = "Owned" if d.owned else pl.sold_lock(str(pd.get("sold", "")))
-			d.model = {"schematic": "vx_holo_refine", "retrofit": "vx_holo_engine", "charter": "vx_holo_cargo"}.get(str(pd.get("kind", "")), "vx_holo_cargo")
+			d.model = "vx_sh_easel"
 		"paintshop":
 			d.name = "Paint catalogue"
 			d.desc = "Every paint scheme and livery for your %s: faction liveries, maker signatures, two-tone liveries and solid colours." % str(g.db.hull(int(g.S.hull_id)).name)
@@ -843,7 +843,7 @@ func info(item: Dictionary) -> Dictionary:
 			var sizes: Array = sg.hardpoints()
 			d.name = str(gt.name)
 			d.desc = str(gt.desc) + " Your guns: %s." % sg.fit_text()
-			d.model = "vx_holo_laser"
+			d.model = "vx_sh_sgun_" + k
 			if slot < 0:
 				d.lock = "Fitted" if not sizes.is_empty() else "No hardpoints"
 				d.owned = not sizes.is_empty()
@@ -858,14 +858,14 @@ func info(item: Dictionary) -> Dictionary:
 			d.price = float(MISSILE_PRICE)
 			if int(g.pilot.st().missiles) >= 8:
 				d.lock = "Racks full"
-			d.model = "vx_holo_laser"
+			d.model = "vx_sh_missiles"
 		"flare":
 			d.name = "Flare pack"
 			d.desc = "Decoys incoming missiles. You carry %d." % int(g.pilot.st().flares)
 			d.price = float(FLARE_PRICE)
 			if int(g.pilot.st().flares) >= 12:
 				d.lock = "Racks full"
-			d.model = "vx_holo_fuel"
+			d.model = "vx_sh_flares"
 	# v0.26 reputation: Hostile owners refuse service, friends get a discount
 	var rp = g.get("reputation")
 	if rp != null:

@@ -155,7 +155,7 @@ func recover() -> String:
 
 ## Shop counter entry for a kit item (shop_items.gd kind "groundkit").
 func shop_info(key: String) -> Dictionary:
-	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "vx_holo_laser", "scale": -12.0, "verb": "Buy"}
+	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "vx_sh_part_cutter", "scale": -12.0, "verb": "Buy"}
 	if key == "rover":
 		d.name = "Burro ground rover"
 		d.desc = "Rustbanner's six-wheel rover with a mining arm and ore hopper. Your L hulls carry it down to any site, and with it aboard they can set down at wild sites too."
