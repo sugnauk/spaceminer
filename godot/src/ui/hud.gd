@@ -7,7 +7,7 @@ extends RefCounted
 ##   top-right     credits, radar (click: waypoint; LOCAL label: Map),
 ##                 notifications under it, alert cards on the right edge
 ##   round the ship  arc gauges: shield/hull left, energy/heat right,
-##                 power pips under, speed and assist above (visor.gd)
+##                 ship abilities under, speed and assist above (visor.gd)
 ##   on the target brackets, name, distance, bars, missile lock ring
 ##   bottom        prompt line (left), cargo/fuel strip (centre),
 ##                 weapon block (right)
@@ -704,9 +704,7 @@ func refresh_hud():
 		gauges.warn.shield = sh_f < 0.15 and pl.shield_max() > 0.0
 		gauges.warn.energy = g.ship.brownout < 1.0
 		gauges.warn.heat = g.ship.overheated or ht_f > 0.85
-		var pp: Dictionary = pl.st().pips
-		gauges.pips = [int(pp.get("wep", 2)), int(pp.get("shd", 2)), int(pp.get("eng", 2))]
-		gauges.pip_max = int(pl.PIP_MAX)
+		gauges.abil = g.abilities.hud_slots() if g.get("abilities") != null else []
 		gauges.speed = "%d m/s" % int((S.velocity as Vector2).length())
 		gauges.mode = ("AUTOPILOT" if g.ship.autopilot else ("ASSIST" if g.settings.get("assist", true) else "DECOUPLED")) + ("  ·  PAUSED" if g.paused else "")
 		# lightspeed (lightspeed.gd), then cruise state (ship.gd): engaged,

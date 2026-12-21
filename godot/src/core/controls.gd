@@ -91,10 +91,10 @@ const DEFS := [
 	["unload", "Unload to transport (tractor)", "Flight", "flight", [KEY_F], [JOY_BUTTON_X], {}],
 	["ping", "Scanner ping", "Flight", "flight", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["autopilot", "Resume autopilot to the waypoint", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
-	["pip_wep", "Power to weapons", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_UP], {}],
-	["pip_shd", "Power to shields", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_LEFT], {}],
-	["pip_eng", "Power to engines", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
-	["pip_reset", "Balance power", "Flight", "flight", [KEY_4], [], {"pad": "quick"}],
+	# v0.192: ship abilities (abilities.gd) took over 1, 2, 3 from power routing
+	["ability_1", "Ship ability 1", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_LEFT], {}],
+	["ability_2", "Ship ability 2", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_UP], {}],
+	["ability_3", "Ship ability 3", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["zoom_in", "Zoom in", "Flight", "flight", ["m4"], [], {"pad": "quick"}],
 	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [], {"pad": "quick"}],
 	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "wristlink"}],
@@ -909,10 +909,12 @@ func quick_entries() -> Array:
 		var pl = g.pilot
 		out.append(["Flight assist: " + ("ON (arcade)" if g.settings.get("assist", true) else "OFF (inertia)"), func(): g.do_action("assist"), "assist", "ship", true])
 		out.append(["Weapons: " + ("FREE (fire on anyone)" if pl.weapons_free else "SAFE (hostiles only)"), func(): g.do_action("weapons_free"), "weapons_free", "ship", true])
-		out.append(["Power to weapons  %d" % pl.pips("wep"), func(): g.do_action("pip_wep"), "pip_wep", "ship", true])
-		out.append(["Power to shields  %d" % pl.pips("shd"), func(): g.do_action("pip_shd"), "pip_shd", "ship", true])
-		out.append(["Power to engines  %d" % pl.pips("eng"), func(): g.do_action("pip_eng"), "pip_eng", "ship", true])
-		out.append(["Balance power", func(): g.do_action("pip_reset"), "pip_reset", "ship", true])
+		if g.get("abilities") != null:
+			var ks: Array = g.abilities.slots()
+			for i in range(ks.size()):
+				if str(ks[i]) != "":
+					var slot := i
+					out.append(["Ability: " + str(g.abilities.def(ks[i]).name), func(): g.abilities.use(slot), "ability_%d" % (i + 1), "flight", false])
 		out.append(["Aim at: " + pl.aim_name(), func(): g.do_action("sub_aim"), "sub_aim", "ship", true])
 		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])

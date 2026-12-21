@@ -79,6 +79,8 @@ func _init(game):
 func clear():
 	if g.get("cfx") != null:
 		g.cfx.clear()
+	if g.get("abilities") != null:
+		g.abilities.clear()
 	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear(); b_kind.clear()
 	ai.clear(); seen.clear(); bubble.clear()
 
@@ -375,6 +377,8 @@ func step(wi: int, dt: float):
 			bubble.erase(id)
 	step_bolts(wi, ws, dt)
 	g.cfx.step(dt)
+	if g.get("abilities") != null:
+		g.abilities.step(wi, dt)
 
 ## From combat.step_world on the current planet: bolts keep flying on
 ## frames where step_player didn't run (your ship down, tests).
@@ -492,6 +496,8 @@ func draw(dr, wi: int):
 		ci.draw_circle(b_pos[i], w * 2.0, col.lightened(0.8))
 	g.cfx.draw(ci, lw)
 	var w: Dictionary = g.S.worlds[wi]
+	if g.get("abilities") != null:
+		g.abilities.draw(ci, w, lw)
 	# shield bubbles on the ships you hit
 	for id in bubble:
 		var s: Dictionary = g.combat.find(w, int(id))

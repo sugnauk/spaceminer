@@ -201,13 +201,7 @@ func test_pilot():
 	var cb = g.combat
 	g.S.player = Vector2(2000, 0)
 	g.S.facing = 0.0
-	ok(pl.pip_mult("wep") == 1.0, "two pips is normal output")
-	ok(pl.add_pip("wep") and pl.pips("wep") == 3 and pl.pips("shd") + pl.pips("eng") == 3, "a pip moves into weapons from another system")
-	ok(pl.weapon_mult() > 1.2, "more weapon pips hit harder")
-	pl.add_pip("wep")
-	ok(not pl.add_pip("wep"), "a system holds at most four pips")
-	pl.balance_pips()
-	ok(pl.pips("eng") == 2, "power can be balanced again")
+	ok(is_equal_approx(pl.weapon_mult(), 1.0) and is_equal_approx(pl.engine_mult(), 1.0) and not pl.has_method("add_pip"), "power is even on every system and can't be moved (v0.192)")
 	var hull: float = cb.flag_hp()
 	var full: float = pl.shield_max()
 	pl.take_hit(10.0, Vector2(2100, 0), "rust")
@@ -453,6 +447,7 @@ func test_combat_feedback():
 	df.clear()
 	test_ship_guns()
 	test_enemy_tactics()
+	test_ship_abilities()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -566,6 +561,172 @@ func test_enemy_tactics():
 	ok(downed, "a heavy ship's point defence shoots down missiles")
 	w.warships = []
 	df.clear()
+
+## Ship special abilities (abilities.gd, v0.192 stage 1): every hull has its
+## own, keys 1-3, cooldowns and energy, the six built ones and their hooks.
+func test_ship_abilities():
+	var ab = g.abilities
+	var df = g.dogfight
+	var cb = g.combat
+	var pl = g.pilot
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	ab.cds.clear()
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	g.S.facing = 0.0
+	# every hull in the game has a list, and every listed ability exists
+	var missing: Array = []
+	for i in range(g.db.data.HULLS.size()):
+		var ks: Array = ab.listed(i)
+		var big: bool = str(g.db.hull(i).cls) in ["L", "XL", "X"]
+		if ks.is_empty() or ks.size() > 3 or (big and ks.size() != 3):
+			missing.append(str(g.db.hull(i).key))
+		for k in ks:
+			if not ab.DEFS.has(k):
+				missing.append(k)
+	ok(missing.is_empty(), "every hull has its own abilities, 3 on large ships %s" % str(missing))
+	var built: Array = []
+	for k in ab.DEFS:
+		if ab.DEFS[k].built:
+			built.append(k)
+	ok(built.size() == 6, "stage 1 builds six abilities")
+	# keys 1-3 in flight, no clash with anything else in flight
+	ok(g.controls.defaults("ability_1", "kb") == g.controls.norm([KEY_1], false) and g.controls.defaults("ability_3", "kb") == g.controls.norm([KEY_3], false), "abilities sit on keys 1, 2 and 3")
+	ok(not g.controls.by_id.has("pip_wep"), "power routing keys are gone")
+	# the Skiff: Swarm Rockets on key 1
+	var skiff := -1
+	var talon := -1
+	var seeker := -1
+	var swift := -1
+	var lifeline := -1
+	for i in range(g.db.data.HULLS.size()):
+		match str(g.db.hull(i).key):
+			"skiff": skiff = i
+			"talon": talon = i
+			"seeker": seeker = i
+			"swift": swift = i
+			"lifeline": lifeline = i
+	g.S.hull_id = skiff
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	ok(ab.slots() == ["swarm_rockets"], "the Skiff carries Swarm Rockets")
+	var foe: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2(160, 0))
+	var hp0: float = float(foe.hp) + float(foe.sh)
+	ok(ab.use(0) and ab.rockets.size() == ab.ROCKETS and float(g.S.energy) < float(g.ship.st.capacitor), "key 1 fires the rockets and spends energy")
+	ok(not ab.use(0) and ab.blocked("swarm_rockets").contains("ready in"), "then it cools down")
+	for i in range(40):
+		ab.step(wi, 0.03)
+	var left: Dictionary = cb.find(w, int(foe.id))
+	ok(left.is_empty() or float(left.hp) + float(left.sh) < hp0, "rockets home in and hit")
+	ok(not ab.use(2), "a slot the ship doesn't have does nothing")
+	for i in range(60):
+		if ab.cooldown("swarm_rockets") <= 0.0:
+			break
+		ab.step(wi, 0.5)
+	ok(ab.cooldown("swarm_rockets") == 0.0 and ab.ready_pulse.has("swarm_rockets"), "it comes ready again with a pulse")
+	# Swift: Vector Dash (shots pass through) and Arc Wave
+	w.warships = []
+	df.clear()
+	g.S.hull_id = swift
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	g.S.velocity = Vector2.ZERO
+	ok(ab.use(0) and (g.S.velocity as Vector2).length() > float(g.ship.st.top) and ab.phased(), "Vector Dash throws the ship and phases it")
+	var sh_f: float = pl.shield("f")
+	pl.take_hit(30.0, g.S.player + Vector2(100, 0), "vharr")
+	ok(is_equal_approx(pl.shield("f"), sh_f), "shots pass through mid-dash")
+	ab.step(wi, 0.5)
+	g.S.velocity = Vector2.ZERO
+	var near: Dictionary = cb.spawn(wi, "vharr", "gunship", g.S.player + Vector2(120, 0))
+	var far: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2(120, 140))
+	near.hp = 1e5
+	near.sh = 100.0
+	ok(ab.use(1) and not ab.charging.is_empty(), "Arc Wave winds up first")
+	for i in range(12):
+		ab.step(wi, 0.05)
+	ok(float(near.sh) <= 0.0 and float(near.hp) < 1e5 and ab.stunned(near), "the arc hits a ship in the ring, shields first, and shocks it")
+	ok(cb.find(w, int(far.id)).is_empty() or float(far.hp) < cb.hp_cap(far), "and jumps on to one just outside")
+	var p0: Vector2 = near.p
+	ok(ab.held(near, 0.1) and near.p != p0 and absf(ab.wobble(near)) >= 0.0, "a stunned ship drifts and rocks")
+	for i in range(20):
+		ab.step(wi, 0.1)
+	ok(not ab.stunned(near), "and comes out of it")
+	# Seeker: EMP Burst
+	w.warships = []
+	df.clear()
+	g.S.hull_id = seeker
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	ab.cds.clear()
+	var e: Dictionary = cb.spawn(wi, "vharr", "frigate", g.S.player + Vector2(150, 0))
+	e.sh = 80.0
+	pl.launch_missile(g.S.player + Vector2(100, 0), Vector2(-50, 0), -1, 1)
+	pl.st().sh_f = pl.shield_max()
+	ok(ab.slots()[1] == "emp_burst" and ab.slots()[0] == "" and not ab.use(0), "a slot built in a later stage stays empty")
+	ab.use(1)
+	for i in range(10):
+		ab.step(wi, 0.05)
+	ok(float(e.sh) == 0.0 and ab.emp_locked(e) and ab.stunned(e), "EMP knocks shields out and stuns")
+	var em := 0
+	for i in range(pl.m_own.size()):
+		if pl.m_own[i] == 1:
+			em += 1
+	ok(em == 0, "enemy missiles in the pulse fizzle")
+	ok(ab.guns_jammed() and pl.shield("f") < pl.shield_max() * 0.6, "your own shields halve and guns jam for a moment")
+	e.calm = 10.0
+	cb.step_world(wi, 0.1, false)
+	ok(float(e.sh) == 0.0, "EMP'd shields can't recharge")
+	# Talon: Lance Shot through a line of ships
+	w.warships = []
+	df.clear()
+	g.S.hull_id = talon
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	g.S.facing = 0.0
+	var a1: Dictionary = cb.spawn(wi, "vharr", "gunship", g.S.player + Vector2(200, 0))
+	var a2: Dictionary = cb.spawn(wi, "vharr", "gunship", g.S.player + Vector2(400, 4))
+	var off: Dictionary = cb.spawn(wi, "vharr", "gunship", g.S.player + Vector2(300, 200))
+	a1.hp = 1e5; a2.hp = 1e5; off.hp = 1e5
+	ab.use(1)
+	for i in range(30):
+		ab.step(wi, 0.05)
+	ok(float(a1.hp) < 1e5 and float(a2.hp) < 1e5 and float(off.hp) == 1e5, "Lance Shot pierces every ship in its line, only them")
+	# Lifeline: Shield Overcharge doubles shields for a while
+	w.warships = []
+	df.clear()
+	g.S.hull_id = lifeline
+	g.ship.compute()
+	g.S.energy = float(g.ship.st.capacitor)
+	var sm: float = pl.shield_max()
+	ab.use(1)
+	ok(is_equal_approx(pl.shield_max(), sm * 2.0) and is_equal_approx(pl.shield("f"), sm * 2.0), "Shield Overcharge doubles and fills both faces")
+	for i in range(12):
+		ab.step(wi, 0.5)
+	ok(is_equal_approx(pl.shield_max(), sm) and pl.shield("f") <= sm, "and fades after 5 s")
+	# multi-kills call out; kills fill the charge for later ultimates
+	ab.kill_t.clear()
+	var c0: float = float(ab.st().charge)
+	var k1: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2(50, 0))
+	var k2: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2(-50, 0))
+	ab._hit(k1, 1e6, k1.p, Color.WHITE)
+	ab._hit(k2, 1e6, k2.p, Color.WHITE)
+	ok(str(ab.callout.get("txt", "")) == "DOUBLE KILL", "two ability kills in a row call DOUBLE KILL")
+	ok(float(ab.st().charge) >= c0 + 2.0, "kills fill the ability charge")
+	ok(ab.time_scale(0.01) == 1.0, "no slow motion for a double")
+	# low energy and cruise say no
+	ab.cds.clear()
+	g.S.energy = 0.0
+	ok(not ab.use(1) and ab.blocked("shield_overcharge") == "Low energy", "no energy, no ability")
+	w.warships = []
+	df.clear()
+	g.S.hull_id = g.db.starter
+	g.ship.compute()
+
 
 ## Space combat overhaul stage 2 (ship_guns.gd): gun types per hardpoint.
 func test_ship_guns():
@@ -2735,7 +2896,7 @@ func test_save_migration():
 		var m: Dictionary = g.saver.migrate(b)
 		ok(m.hull_owned == [0, 9, g.db.starter] and int(m.hull_id) == g.db.starter, "a broken save keeps only real, owned hulls and flies the starter")
 		ok(m.insured == [] and m.mods == {} and m.paint == {"9": "hazard"} and m.paints == {"9": ["hazard"]}, "a broken save's refits and insurance are cleaned up")
-		ok(m.hold.hidden is Dictionary and float(m.pilot.sub.engines) == 1.0 and float(m.pilot.sub.power) == 1.0 and int(m.pilot.pips.wep) == 2, "a broken save's stores get safe defaults")
+		ok(m.hold.hidden is Dictionary and float(m.pilot.sub.engines) == 1.0 and float(m.pilot.sub.power) == 1.0 and not m.pilot.has("pips"), "a broken save's stores get safe defaults (old power pips dropped)")
 		ok(not m.has("flag_hp") and m.loadouts[0] == {} and m.loadouts[2] == {}, "a broken save's hull points and stale loadouts reset")
 	# start fresh keeps a backup of the save beside it
 	var path := "user://test_fresh.save"
@@ -5718,7 +5879,7 @@ func test_controls_v26():
 		"mine": [KEY_SPACE], "boost": [KEY_SHIFT], "return": [KEY_R], "unload": [KEY_F], "use": [KEY_E],
 		"autopilot": [], "assist": [], "overlay": [], "pause": [KEY_P], "menu": [KEY_ESCAPE],
 		"win_inventory": [KEY_I], "win_map": [KEY_M], "win_contracts": [KEY_J], "land": [], "wristlink": [KEY_TAB],
-		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
+		"ability_1": [KEY_1], "ability_2": [KEY_2], "ability_3": [KEY_3], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
 		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_C], "grenade": [KEY_Q], "fire": ["m1"],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE],
@@ -6971,7 +7132,7 @@ func test_hud_v028():
 	ok(not ui.hud_panel.visible or g.touch, "visor: the corner card is folded away")
 	var hp: float = g.combat.flag_hp() / maxf(1.0, g.combat.flag_max())
 	ok(is_equal_approx(float(vh.gauges.v.hull), hp) and str(vh.gauges.t.hull).begins_with("HULL"), "visor: the hull gauge reads the ship's hull")
-	ok(vh.gauges.pips.size() == 3 and int(vh.gauges.pip_max) == int(g.pilot.PIP_MAX), "visor: power pips under the ship")
+	ok(vh.gauges.abil.size() == g.abilities.slots().size() and vh.gauges.abil.size() >= 1, "visor: the ship's abilities under the ship")
 	var sp: Vector2 = (g.get_global_transform_with_canvas() * Vector2(g.S.player)) / ui.ui_scale
 	ok(vh.gauges.position.distance_to(sp.round()) < 1.5, "visor: the gauges follow the ship on screen")
 	# the old command bar is retired: the Wristlink hub replaces it

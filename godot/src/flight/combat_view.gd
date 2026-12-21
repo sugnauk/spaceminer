@@ -55,30 +55,33 @@ func styled(v, s: Dictionary) -> String:
 func draw_voxel(v, wi: int):
 	var d = g.drawer
 	var w: Dictionary = g.S.worlds[wi]
+	var ab = g.get("abilities")
 	for s in w.get("warships", []):
 		if not d.visible(s.p, 160.0) or d.behind(s.p):
 			continue
 		var fac := str(s.fac)
 		var nm := styled(v, s)
+		# a ship stunned by an ability rocks and spins (abilities.gd)
+		var sa: float = float(s.a) + (ab.wobble(s) if ab != null else 0.0)
 		if s.has("model") and v.has_sprite(str(s.model)):
 			# a raided traffic ship keeps its own hull (traffic.gd ambush)
-			v.put(str(s.model), s.p, float(s.a), float(s.get("sc", 1.0)))
+			v.put(str(s.model), s.p, sa, float(s.get("sc", 1.0)))
 			if not s.get("disabled", false):
-				for e in v.anchor(str(s.model), "engine", s.p, float(s.a), float(s.get("sc", 1.0))):
-					v.add_light(e - Vector2.from_angle(float(s.a)) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+				for e in v.anchor(str(s.model), "engine", s.p, sa, float(s.get("sc", 1.0))):
+					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
 		elif nm != "" and g.vworld.has_method("draw_ship"):
 			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
-			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, float(s.a), hitf)
+			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf)
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
-				g.vworld.ship_plumes(fac, nm, s.p, float(s.a), 0.8)
+				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8)
 		else:
 			var m := model(s)
 			if not v.has_sprite(str(m[0])):
 				continue
-			v.put(str(m[0]), s.p, float(s.a), float(m[1]))
+			v.put(str(m[0]), s.p, sa, float(m[1]))
 			if str(s.state) != "idle" or fac != "you":
-				for e in v.anchor(str(m[0]), "engine", s.p, float(s.a), float(m[1])):
-					v.add_light(e - Vector2.from_angle(float(s.a)) * 6.0, 5.0, 40.0, glow(fac), 0.8)
+				for e in v.anchor(str(m[0]), "engine", s.p, sa, float(m[1])):
+					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
 		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
 			g.vworld.faction_beam(fac, s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	for x in w.get("wrecks", []):
