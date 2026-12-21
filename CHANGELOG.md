@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.153.3 (2026-12-21)
+
+- Derelicts, bunkers, facilities and the Gravelock prison look less like a grid: some corridors wind, rooms have alcoves and angled corners, and the prison's rock tunnels have ragged cave walls.
+
 ## v0.153.2 (2026-12-21)
 
 - Housekeeping: a missing editor file for the prison screenshot tool is now tracked.
