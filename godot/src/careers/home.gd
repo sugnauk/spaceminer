@@ -223,10 +223,10 @@ static func relayout(h: Dictionary):
 	(by.north as Array).sort_custom(func(a, b): return int(a.get("ord", int(a.id))) < int(b.get("ord", int(b.id))))
 	var width := 0
 	for c in by.north:
-		width += size_of(str(c.key)).x
+		width += cell_size(c).x
 	var bx := -((width - 1) / 2)
 	for c in by.north:
-		var s := size_of(str(c.key))
+		var s := cell_size(c)
 		c.y = -s.y
 		c.x = bx
 		bx += s.x
@@ -338,6 +338,20 @@ static func size_of(key: String) -> Vector2i:
 	var s: Array = MODULES.get(key, MODULES.corridor).size
 	return Vector2i(int(s[0]), int(s[1]))
 
+## v0.179 a gallery bay stands its ship nose-north at true scale, as the
+## station hangars do (ship_layout.gd hull_k), so it is deep: cells
+## [wide, deep] by class. Fits every hull of the class but the Worldbreaker,
+## which is drawn smaller to fit an XL bay.
+const GALLERY_SIZE := {"hangar_s": [1, 2], "hangar_m": [2, 4], "hangar_l": [3, 6], "hangar_xl": [5, 9]}
+
+## A cell's size in grid squares: a gallery bay's own, else its module's.
+static func cell_size(c: Dictionary) -> Vector2i:
+	var key := str(c.get("key", ""))
+	if str(c.get("wing", "")) == "north" and c.has("hull") and GALLERY_SIZE.has(key):
+		var s: Array = GALLERY_SIZE[key]
+		return Vector2i(int(s[0]), int(s[1]))
+	return size_of(key)
+
 func cells() -> Array:
 	if site < 0:
 		sync_bays()
@@ -374,8 +388,10 @@ func occupancy(skip := -1) -> Dictionary:
 	for c in cells():
 		if int(c.id) == skip:
 			continue
-		for q in covers(str(c.key), int(c.x), int(c.y)):
-			occ[q] = int(c.id)
+		var cs := cell_size(c)
+		for yy in range(cs.y):
+			for xx in range(cs.x):
+				occ[Vector2i(int(c.x) + xx, int(c.y) + yy)] = int(c.id)
 	return occ
 
 ## Grid squares covered by every module (for the scene's bounds).
@@ -383,7 +399,7 @@ func bounds() -> Rect2i:
 	var r := Rect2i()
 	var first := true
 	for c in cells():
-		var s := size_of(str(c.key))
+		var s := cell_size(c)
 		var cr := Rect2i(int(c.x), int(c.y), s.x, s.y)
 		r = cr if first else r.merge(cr)
 		first = false
@@ -976,7 +992,7 @@ func decor_spots(id: int) -> Array:
 	var h := r.size.y
 	var out: Array = [Vector2i(0, 1), Vector2i(w - 1, 1), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]
 	# multi-cell rooms: the floor where two cells meet, along the south wall
-	for k in range(1, size_of(str(c.key)).x):
+	for k in range(1, cell_size(c).x):
 		out.append(Vector2i(k * CW - 1, h - 1))
 	return out
 
@@ -985,7 +1001,7 @@ const HUB_QUARTERS_DECOR := [Vector2i(0, 4), Vector2i(7, 3), Vector2i(0, 7), Vec
 
 ## A module's walkable floor in base tiles (inside its cells, 1-tile walls).
 static func room_rect_tiles(c: Dictionary) -> Rect2i:
-	var s := size_of(str(c.key))
+	var s := cell_size(c)
 	return Rect2i(int(c.x) * CW + 1, int(c.y) * CH + 1, s.x * CW - 2, s.y * CH - 2)
 
 func decor_in(id: int) -> Array:
