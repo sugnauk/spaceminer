@@ -23,7 +23,7 @@ const Routes := preload("res://src/ui/routes.gd")
 
 ## Touch bottom bar: these five, then "More" for the rest (proposal 5.3).
 const TOUCH_MAIN := ["home", "contracts", "map", "inventory", "ship"]
-const SET_CARD := "ui_v190_card"      # settings: the "controls changed" card was seen (controls audit scheme)
+const SET_CARD := "ui_v192_card"      # settings: the "controls changed" card was seen (controls audit scheme)
 const DIGITS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 
 var ui
