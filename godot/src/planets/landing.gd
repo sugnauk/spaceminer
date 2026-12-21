@@ -77,6 +77,7 @@ var curtain_to := 0.0
 var step_state := ""
 var step_t := 0.0
 var pending := {}                   # {site, pad} between touchdown and surface
+var fly_in := false                 # v0.181 the surface opens with the flown final approach (pad_fly.gd)
 var stub_active := false            # the stand-in surface (no surface scene yet)
 var resumed := false
 
@@ -462,7 +463,10 @@ func begin(key: String) -> bool:
 
 ## The ship is down: pay the fee, save the landed state, hand over to the
 ## surface scene. Called by the descent scene (and at once in tests).
-func touchdown(key: String, pad: int):
+## flown: the descent hands over at the cloud break and you fly the final
+## approach in the surface scene itself (surface.gd, pad_fly.gd).
+func touchdown(key: String, pad: int, flown := false):
+	fly_in = flown and not g.smoke
 	var s := site(key)
 	var f := fee(s)
 	if f > 0.0:
@@ -523,7 +527,9 @@ func stub_enter(key: String, pad: int) -> bool:
 
 ## Launch from the pad (called by the surface scene). Plays the ascent and
 ## leaves you in space above the body.
-func take_off() -> bool:
+## lifted: the surface scene already flew the lift-off (pad_fly.gd), so the
+## ascent picks up at the climb through the clouds.
+func take_off(lifted := false) -> bool:
 	if not landed() or step_state != "":
 		return false
 	var bk := landed_body()
@@ -551,8 +557,8 @@ func take_off() -> bool:
 			g.scenes.exit()
 		stub_active = false
 		return true
-	pending = {"site": key, "body": bk}
-	_curtain(1.0)
+	pending = {"site": key, "body": bk, "lifted": lifted}
+	_curtain(1.0, lifted)
 	step_state = "to_ascent"
 	step_t = 0.0
 	g.audio.play("launch", Vector2.ZERO)
@@ -615,7 +621,7 @@ func _process(dt: float):
 				return
 			stub_active = false
 			sc.enter(MODE, {"phase": "ascent", "site": str(pending.site), "body": str(pending.body),
-				"airless": airless(str(pending.body)), "shuttle": false})
+				"airless": airless(str(pending.body)), "shuttle": false, "lifted": bool(pending.get("lifted", false))})
 			step_state = "ascent_wait"
 		"ascent_wait":
 			if sc.mode == MODE and not sc.busy():

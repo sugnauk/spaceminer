@@ -104,9 +104,11 @@ func shield() -> float:
 # --------------------------------------------------------------- draw
 
 ## Queue the door's voxels: at (x, door_y), scale ds, tint the room's slot.
-func draw(v, x: float, door_y: float, ds: float, tint: Color):
+## see_through: no painted backdrop in the opening, so what is really out
+## there (stars, a hull flying in: hangar.gd, bay_fly.gd) shows through it.
+func draw(v, x: float, door_y: float, ds: float, tint: Color, see_through := false):
 	var p := Vector2(x, door_y)
-	if k > 0.0:
+	if k > 0.0 and not see_through:
 		v.put("vx_int_bay_door_tall", p, 0.0, ds, tint, 0.0, door_y - 0.3)
 	for i in range(SLATS):
 		var z := (SILL + SLAT_H * i + slat_rise(i)) * V * ds

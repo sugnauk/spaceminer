@@ -494,7 +494,8 @@ func dock(pt := {}) -> bool:
 	var path: Array = []
 	var flown := can_dock_run(pt) and not gallery
 	if flown:
-		# the flown docking (bay_dock.gd): onto the lane, then you take it in
+		# the flown docking (hangar.gd, bay_fly.gd): onto the lane, then the
+		# hangar's own camera and you fly her in through the door
 		opts["flown"] = true
 		if not home:
 			var lp := lane_pos(pt, g.S.player)
@@ -586,7 +587,7 @@ func step_approach(dt: float):
 		if path.is_empty() and float(appr.t) >= 1.0:
 			var fo: Dictionary = appr.opts
 			appr = {}
-			_begin(DOCK_RUN, fo, "fade")
+			_begin(dest, fo, "fade")
 		return
 	if path.is_empty() and float(appr.k) >= 1.0 and float(appr.t) >= APPROACH_T and loaded and (ld == null or not ld.busy()):
 		var o: Dictionary = appr.opts
@@ -659,76 +660,15 @@ func undock() -> bool:
 		return to_hangar()
 	return launch_done()
 
-## The flown launch: the hangar hands over to the run out through the bay
-## door (bay_exit.gd), which calls launch_done() once you're clear.
-const BayExit := preload("res://src/stations/bay_exit.gd")
-
-func exit_run(o: Dictionary) -> bool:
-	if node == null or not tr.is_empty():
-		return false
-	var run = BayExit.new()
-	node.queue_free()
-	stage.remove_child(node)
-	node = run
-	stage.add_child(run)
-	run.setup(g, o)
-	return true
-
-## Flown docking (bay_dock.gd): after the lane approach you fly in through
-## your bay's door and shield and set down on the pad; then dock_done()
-## hands over to the hangar, its door closing behind you. Hangar docks only
-## (not the Worldbreaker's mooring arm), not with reduced motion, not in tests.
-const BayDock := preload("res://src/stations/bay_dock.gd")
-const DOCK_RUN := "run:dock"
-const DOCK_HANDOFF := 0.86      # the hangar's landing picks up here (door closing)
-var dock_o := {}
-
+## Flown docking (hangar.gd opts.flown, bay_fly.gd): after the lane
+## approach you fly in through your bay's real door and shield and set down
+## on the pad, in the hangar itself. Hangar docks only (not the
+## Worldbreaker's mooring arm), not with reduced motion, not in tests.
 func can_dock_run(pt: Dictionary) -> bool:
 	if g.smoke or pt.is_empty() or my_class() not in ["S", "M", "L", "XL"]:
 		return false
 	if g.get("settings") != null and bool(g.settings.get("motion", false)):
 		return false
-	return true
-
-func dock_opts(o: Dictionary) -> Dictionary:
-	var where := ""
-	if bool(o.get("home", false)):
-		where = "Your base"
-	elif g.get("S") != null and not g.S.is_empty():
-		where = label(int(g.S.current))
-	var cls := my_class()
-	return {"cls": cls, "bay": int(o.get("bay", bay)), "where": where, "seed": randi() % 1000,
-		"livery": livery(int(g.S.current)) if not bool(o.get("home", false)) else Color("#e0823a")}
-
-func _mount_dock(o: Dictionary):
-	var first := node == null
-	if node != null:
-		node.queue_free()
-		stage.remove_child(node)
-	dock_o = o
-	var run = BayDock.new()
-	node = run
-	stage.add_child(run)
-	run.setup(g, dock_opts(o))
-	if first:
-		paused_before = g.paused
-		g.paused = true
-		g.visible = false
-		g.ui.visible = false
-
-## The flown docking has set you down: on into the hangar.
-func dock_done() -> bool:
-	if node == null or not tr.is_empty() or dock_o.is_empty():
-		return false
-	var o: Dictionary = dock_o.duplicate()
-	dock_o = {}
-	o["arrive_k"] = DOCK_HANDOFF
-	o.erase("flown")
-	if g.smoke:
-		_swap(HANGAR, o)
-		return true
-	_begin(HANGAR, o, "fade")
-	tr.t = 0.5 * float(tr.dur)       # the run already faded to black
 	return true
 
 ## The hangar's launch animation has finished: fade back out to space.
@@ -745,7 +685,7 @@ func in_hangar() -> bool:
 	return node != null and node.has_method("bay_centre")
 
 func _begin(scene: String, opts: Dictionary, kind: String, label := ""):
-	if scene != "" and scene != DOCK_RUN:
+	if scene != "":
 		ResourceLoader.load_threaded_request(scene)
 	tr = {"k": 0.0, "t": 0.0, "dur": 0.9 if kind == "fade" else seq.duration, "label": label if label != "" else str(opts.get("label", "")),
 		"sub": "", "opts": opts, "scene": scene, "kind": kind, "done": false}
@@ -772,15 +712,13 @@ func step_fallback(dt: float):
 	var k: float = tr.t / float(tr.dur)
 	if k >= 0.5 and not tr.done:
 		var sc: String = tr.scene
-		if sc != "" and sc != DOCK_RUN and ResourceLoader.load_threaded_get_status(sc) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if sc != "" and ResourceLoader.load_threaded_get_status(sc) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			k = 0.5          # hold behind the veil while loading
 			tr.t = 0.5 * float(tr.dur)
 			tr["hold"] = float(tr.get("hold", 0.0)) + dt
 		else:
 			tr.done = true
-			if sc == DOCK_RUN:
-				_mount_dock(tr.opts)
-			elif sc != "":
+			if sc != "":
 				_swap(sc, tr.opts)
 			else:
 				_unmount()

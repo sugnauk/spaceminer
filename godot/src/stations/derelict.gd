@@ -1028,7 +1028,7 @@ func player_bob(pose: String) -> float:
 	return Gait.bounce(float(player.walk), true, 0.6 if player.aim else Gait.BOB)
 
 func _unhandled_input(e: InputEvent):
-	if dead or leaving or g == null or g.controls.ui_captures(e):
+	if dead or leaving or g == null or g.controls.ui_captures(e) or get("pfly") != null:
 		return
 	var c = g.controls
 	# the wheel changes weapon here, so only the pad and a pinch zoom

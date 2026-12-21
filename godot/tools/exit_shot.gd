@@ -1,11 +1,10 @@
 extends SceneTree
-## Dev tool: screenshot the flown hangar launch (stations/bay_exit.gd) at a
-## stage, frozen there.
+## Dev tool: screenshot the flown hangar launch or docking (stations/bay_fly.gd,
+## in the hangar itself) at a stage, frozen there.
 ##   godot --path godot -s res://tools/exit_shot.gd -- out.png [stage] [t] [hull_key]
-## stage: roll, line, veil, out; or hangar: dock, launch and shoot t
-## seconds later (the real hand-over from the hangar). The flown docking
-## (stations/bay_dock.gd): dock:approach, dock:line, dock:veil, dock:pad,
-## dock:settle. Run under xvfb-run for a real renderer.
+## Launch stages: lift, line, veil, out. Docking: dock:approach, dock:veil,
+## dock:pad, dock:settle. hangar: dock, launch and shoot t seconds later (the
+## real hand-over). Run under xvfb-run for a real renderer.
 
 var game: Node
 var frame := 0
@@ -13,7 +12,6 @@ var out := "/tmp/exit.png"
 var stg := "line"
 var at := 2.0
 var hull := ""
-var run
 var launched := -1
 
 func _initialize():
@@ -37,24 +35,41 @@ func _process(_dt: float) -> bool:
 		g.ui.visible = false
 		g.S = g.new_state(true)
 		g.rebuild_all()
+		if hull != "":
+			for i in range(g.db.data.HULLS.size()):
+				if str(g.db.hull(i).key) == hull:
+					g.S.hull_owned.append(i)
+					g.S.hull_id = i
 		if stg == "hangar":
-			# the real hand-over: dock, launch, and let the hangar start the run
 			g.exchange.dock()
 			return false
-		var key: String = hull if hull != "" else str(g.db.hull(int(g.S.hull_id)).key)
-		var layer := CanvasLayer.new()
-		layer.layer = 70
-		root.add_child(layer)
 		var docking := stg.begins_with("dock:")
-		run = load("res://src/stations/bay_dock.gd" if docking else "res://src/stations/bay_exit.gd").new()
-		layer.add_child(run)
-		run.setup(g, {"model": "vx_ship_" + key, "cls": str(g.db.hull(int(g.S.hull_id)).get("cls", "S")) if hull == "" else "M", "bay": 1, "where": "Dev Exchange",
-			"dev_stage": stg.trim_prefix("dock:"), "dev_t": at, "dev_hold": true})
+		var o := {"wi": int(g.S.current), "bay": 1, "label": "DEV HANGAR"}
+		if docking:
+			o["arrive"] = true
+			o["flown"] = true
+		g.exchange._swap(g.exchange.HANGAR, o)
+		var n = g.exchange.node
+		if not docking:
+			n.start_launch()
+			n.launch = n.EXIT_K
+			n.doors[n.bay].set_open(true)
+			n.start_fly("out")
+		n.fly.dev_stage(stg.trim_prefix("dock:"), at, true)
+	if stg == "hangar" and not g.exchange.appr.is_empty() and not (g.exchange.appr.path as Array).is_empty():
+		g.S.player = g.exchange.appr.path.back()    # skip the space-side lane flight
 	if stg == "hangar" and launched < 0 and frame > 40:
 		var n = g.exchange.node
+		if n != null and n.get("fly") != null:
+			n.fly.auto = true        # bay control brings her in
+			n.fly.idle_t = 99.0
 		if n != null and n.has_method("start_launch") and float(n.arrive) < 0.0 and g.exchange.tr.is_empty():
 			n.start_launch()
 			launched = frame
+	if stg == "hangar" and launched > 0:
+		var n = g.exchange.node
+		if n != null and n.get("fly") != null:
+			n.fly.auto = true
 	if frame == (120 if stg != "hangar" else (launched + int(at * 60.0) if launched > 0 else -1)) or frame > 3000:
 		root.get_texture().get_image().save_png(out)
 		quit()

@@ -7387,6 +7387,37 @@ func test_landings():
 	var drop: String = L.sites_on("selka")[0].key
 	ok(L.begin(drop) and L.landed_body() == "selka" and L.fee(L.site(drop)) == 0.0, "landing on Selka")
 	L.take_off()
+	# --- v0.181 the flown final approach and lift-off, over the real site (pad_fly.gd)
+	g.S.current = terra
+	g.S.player = L.corridor("terra", terra)
+	ok(L.begin(lz) and L.landed(), "down again for the flown approach")
+	var sc = g.sites.scene()
+	ok(sc != null and sc.ship_len > 0.0, "the surface scene is up with your ship on its pad")
+	if sc != null and sc.ship_len > 0.0:
+		ok(not sc.can_pad_fly(), "tests (and reduced motion) skip the flown landing")
+		sc.start_pad_fly("in")
+		var pf = sc.pfly
+		ok(pf != null and pf.z > pf.HOVER_Z and pf.c == sc.ship_pad.c, "the surface opens with your hull high over your own pad")
+		var hovered := false
+		for i in range(30 * 30):
+			if pf.stage == "approach" and i < 30 * 8:
+				if pf.z <= pf.HOVER_Z + 0.5:
+					pf.p = pf.c + Vector2(pf.pad_r * 4.0, 0)    # off the pad: nobody on the stick
+					hovered = hovered or pf.z >= pf.HOVER_Z - 0.5
+			elif pf.stage == "approach":
+				pf.auto = true          # E: auto-land
+			sc._process(1.0 / 30.0)
+			if sc.pfly == null:
+				break
+		ok(hovered, "off the pad, the hull holds its hover")
+		ok(sc.pfly == null and L.landed(), "over the pad it sets down and you are at the ramp")
+		sc.start_pad_fly("out")
+		ok(sc.pfly != null and sc.pfly.mode == "out", "lift-off is flown from the same pad")
+		for i in range(30 * 8):
+			sc._process(1.0 / 30.0)
+			if not L.landed():
+				break
+		ok(not L.landed(), "the flown lift-off hands over to the climb and you are back in space")
 	# --- an old save without the store gets the default
 	var old: Dictionary = g.S.duplicate(true)
 	old.erase(L.store_key)

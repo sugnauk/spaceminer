@@ -13,13 +13,17 @@ extends Node2D
 ## Phases (opts.phase):
 ##   "descent"  entry with plasma and a steerable corridor (Terra) or a
 ##              retro-burn (airless Selka); the cloud break or a dust flash;
-##              the final approach: the tower's pad call, line up with WASD
-##              or press E (interact) to auto-land; touchdown, then landing.touchdown().
-##   "ascent"   lift-off from the pad, the climb through the clouds as the
-##              sky darkens to stars, then landing.ascent_done().
+##              then (v0.181) landing.touchdown(flown): the final approach
+##              is flown over the real site in the surface scene (pad_fly.gd).
+##              The drawn stand-in site below is left for dev renders and
+##              the "parked" stand-in only.
+##   "ascent"   the climb through the clouds as the sky darkens to stars,
+##              then landing.ascent_done(). opts.lifted: the lift-off was
+##              already flown in the surface scene; else "lift" from the
+##              stand-in pad first.
 ##   "parked"   stand-in for the surface scene while it is not in the build:
 ##              your ship on its pad; launch takes off (landing.take_off()).
-## Reduced motion (Settings) skips the perspective stages and auto-lands.
+## Reduced motion (Settings) skips the perspective stages: straight onto the pad.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -135,12 +139,15 @@ func setup(game, o := {}):
 	_hd_planet()
 	match phase:
 		"ascent":
-			_start("lift")
+			# v0.181 lifted off in the surface scene (pad_fly.gd): straight to the climb
+			_start("climb" if bool(o.get("lifted", false)) else "lift")
 		"parked":
 			_start("parked")
 		_:
 			if reduced:
-				_start("approach")
+				# reduced motion: straight down onto the pad in the surface scene
+				done = true
+				g.landing.touchdown.call_deferred(str(site.get("key", "")), pad, false)
 			else:
 				_start("burn" if airless else "entry")
 	if str(o.get("dev_stage", "")) != "":
@@ -530,7 +537,7 @@ func _step_clouds(dt: float):
 	if st_t >= CLOUD_T:
 		flash = 1.0
 		flash_col = Color(0.93, 0.96, 1.0)
-		_start("approach")
+		_below()
 
 func _step_dust(dt: float):
 	var k := clampf(st_t / DUST_T, 0.0, 1.0)
@@ -538,7 +545,18 @@ func _step_dust(dt: float):
 	if st_t >= DUST_T:
 		flash = 1.0
 		flash_col = Color(0.55, 0.54, 0.52)
-		_start("approach")
+		_below()
+
+## v0.181 below the clouds (or through the dust): the final approach is
+## flown in the surface scene itself, over the real site (pad_fly.gd).
+func _below():
+	if done:
+		return
+	if freeze:
+		_start("approach")      # dev renders of the old stand-in approach
+		return
+	done = true
+	g.landing.touchdown(str(site.get("key", "")), pad, true)
 
 func _step_climb(dt: float):
 	var k := clampf(st_t / CLIMB_T, 0.0, 1.0)
