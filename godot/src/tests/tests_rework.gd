@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_hangar_scale, test_station_floors, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_quarters, test_base_relocate, test_base_cargo, test_wristlink, test_decor, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
 
 func run_all():
 	for s in suites():
@@ -3884,7 +3884,7 @@ func test_base_relocate():
 	room.modal = null
 	leave_home_base()
 
-## v0.189 the cargo bay by the hangar, station storage, freight crews.
+## v0.191 the cargo bay by the hangar, station storage, freight crews.
 func test_base_cargo():
 	var hm = g.home
 	var cb = g.cbay
@@ -6329,6 +6329,52 @@ func _crash_hub(speed: float) -> float:
 	if cb.flag_down():
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
+
+## v0.191 field cruise: rocks near no longer block cruise; it runs slower
+## (FIELD_MULT) with a deflector that slides you off rocks unharmed.
+func test_field_cruise():
+	var sh = g.ship
+	var wi := int(g.S.current)
+	g.S.worlds[wi].warships = []
+	var rock = null
+	for r in g.S.worlds[wi].rocks:
+		var ok_spot := true
+		for b in sh.bodies(wi):
+			if Vector2(r.p).distance_to(b[0]) < float(b[1]) + sh.CRUISE_CLEAR + 900.0:
+				ok_spot = false
+		if ok_spot and float(r.size) > 10.0:
+			rock = r
+			break
+	ok(rock != null, "field cruise: a rock away from the station to test with")
+	if rock == null:
+		return
+	g.S.fuel = 100.0
+	g.S.player = Vector2(rock.p) + Vector2(0, float(rock.size) * sh.ROCK_SOLID + sh.SHIP_R + 120.0)
+	g.S.velocity = Vector2.ZERO
+	ok(sh.cruise_block(Vector2.ZERO) == "rocks near", "field cruise: lightspeed's check still sees the rocks")
+	ok(sh.cruise_block(Vector2.ZERO, true) == "", "field cruise: cruise itself is clear among rocks")
+	sh.cruise_toggle = true
+	for _i in range(200):
+		sh.fly(Vector2(1, 0), 1.0 / 60.0)
+		g.S.player = Vector2(rock.p) + Vector2(0, float(rock.size) * sh.ROCK_SOLID + sh.SHIP_R + 120.0)
+	var top := float(sh.st.top)
+	ok(sh.cruising() and sh.cruise_field, "field cruise: engages inside the field")
+	var spd: float = (g.S.velocity as Vector2).length()
+	ok(spd > top * 2.5 and spd < top * sh.CRUISE_MULT * 0.9, "field cruise: faster than flight, slower than open cruise (%.0f vs top %.0f)" % [spd, top])
+	# a rock in the way at field cruise speed: glance off, no damage
+	g.S.flag_hp = g.combat.flag_max()
+	var hp0: float = g.combat.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
+	sh.bump_t = 0.0
+	var rr: float = float(rock.size) * sh.ROCK_SOLID + sh.SHIP_R
+	g.S.velocity = Vector2(0, -spd)
+	g.S.player = sh.collide(Vector2(rock.p) + Vector2(3, rr - 4.0), 0.016)
+	var hp1: float = g.combat.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
+	ok(is_equal_approx(hp0, hp1), "field cruise: the deflector takes a rock with no damage")
+	ok(Vector2(g.S.player).distance_to(rock.p) >= rr - 0.1, "field cruise: the rock still pushes the ship out")
+	sh.cruise_toggle = false
+	for _i in range(120):
+		sh.fly(Vector2.ZERO, 1.0 / 60.0)
+	ok(not sh.cruising() and not sh.cruise_field, "field cruise: drops out when released")
 
 func test_collisions_v28():
 	var dm = g.damage

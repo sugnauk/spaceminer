@@ -18,6 +18,7 @@ rocks are mined.
 | `ships.py` | starter ship `vx_ship_prospector`, drones (miner, collector, robot + arm) |
 | `refinery.py` | `vx_refinery` + drum, crane, conveyor frames, fan |
 | `asteroids.py` | 10 asteroid variants with interior veins, crystals and ore cores |
+| `gates.py` | jump gate portals: `vx_gate_frame` (plated torus, emitter nodes, fins, docking pylons) and the spinning coil ring `vx_gate_ring`, put at scale 2 by `galaxy/gates.gd` round its event horizon |
 | `laser_heads.py` | mining laser heads `vx_lhead_*` (one per weapon style), drawn on the hull's mining hardpoints |
 | `hull_fittings.py` | hull fittings `vx_fit_*` (fixed guns and turrets by size, radiator wings and sensor masts by tier) and, with `--mounts`, each hull's `fit_*` mount points; rerun `--mounts` after rebuilding a hull |
 | `clutter.py` | v0.29 on-foot set dressing `vx_int_clut_*`: crates, drums, canisters, cables, junk, sacks, pipes, vent, bush, grass |

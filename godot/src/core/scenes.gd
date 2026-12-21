@@ -147,7 +147,8 @@ func _finish_now():
 ## Jump to a planet in another system: a live tunnel, travel behind the veil.
 ## dur: how long the tunnel lasts (0 = the sequence's own 2.4 s); a trip to
 ## another planet passes universe.trip_tunnel() (task 4.6).
-func jump(pi: int, dur := 0.0) -> bool:
+## extra: more tunnel options ({"gate": Color} tints a gate jump's tunnel).
+func jump(pi: int, dur := 0.0, extra := {}) -> bool:
 	if not g.progress.planet_open(pi) or pi == int(g.S.current) or busy():
 		return false
 	if g.smoke:
@@ -168,6 +169,7 @@ func jump(pi: int, dur := 0.0) -> bool:
 		label = str(g.db.planets[pi].name).to_upper()
 		sub = str(g.db.systems[si].name)
 	var opts := {"dur": dur} if dur > 0.0 else {}
+	opts.merge(extra)
 	if si == g.db.system_of(int(g.S.current)):
 		# a trip inside the system shows its route and the planets it passes
 		opts["route"] = {"from": int(g.S.current), "to": pi}
@@ -399,6 +401,82 @@ class JumpTunnel extends Seq:
 		tr.rate = lerpf(float(tr.get("rate", 1.0)), want, minf(1.0, dt * 2.0))
 		tr.off = off
 		tr.on_t = float(tr.get("on_t", 0.0)) + dt * on
+	## v0.191 hyperspace look under the rings and lane: depth that glows
+	## towards a white light at the tunnel's end, a twisting wall of light
+	## bands rushing past (cyan and violet, or the gate's colour), an entry
+	## punch as the drive engages and a bloom round the far light.
+	func _hyperspace(ci: Control, tr: Dictionary, c: Vector2, size: Vector2, reach: float, t: float, strength: float, rate: float, reduced: bool):
+		var gate: bool = tr.opts.has("gate")
+		var c1: Color = tr.opts.gate if gate else Color(0.35, 0.75, 1.0)
+		var c2: Color = c1.lerp(Color(0.75, 0.4, 1.0), 0.55) if gate else Color(0.62, 0.38, 1.0)
+		var deep := Color(0.02, 0.01, 0.08)
+		# depth: dark at the rim, brightening into the far light
+		for i in range(16):
+			var u := float(i) / 15.0
+			var r := reach * (1.0 - u) * (1.0 - u) + 6.0
+			var col := deep.lerp(c1.lerp(c2, 0.5 + 0.5 * sin(t * 0.7 + u * 3.0)), 0.06 + 0.94 * u * u * u)
+			ci.draw_circle(c, r, Color(col, (0.05 + 0.09 * u) * strength))
+		# the tunnel wall: bands of light on a twisting tube, rushing outwards
+		if not reduced:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 911
+			var twist := t * 0.45
+			var go := t * (0.55 + 0.35 * (rate - 1.0))
+			for i in range(84):
+				var a0 := rng.randf() * TAU
+				var spd := rng.randf_range(0.6, 1.2)
+				var z := fposmod(rng.randf() + go * spd, 1.0)
+				var ln := rng.randf_range(0.08, 0.22)
+				var z1 := minf(1.0, z + ln)
+				var a := a0 + twist + z * 1.6
+				var wa := rng.randf_range(0.015, 0.05)
+				var r0 := z * z * reach
+				var r1 := z1 * z1 * reach
+				var col2 := c1 if i % 3 else c2
+				if i % 11 == 0:
+					col2 = Color(1.0, 0.85, 0.6)
+				var al := strength * minf(1.0, z * 2.5) * 0.45
+				var pts := PackedVector2Array([c + Vector2.from_angle(a - wa) * r0, c + Vector2.from_angle(a + wa) * r0,
+					c + Vector2.from_angle(a + wa + ln * 1.6) * r1, c + Vector2.from_angle(a - wa + ln * 1.6) * r1])
+				ci.draw_colored_polygon(pts, Color(col2, al))
+		# the far light at the tunnel's end, pulsing with the drive
+		var pulse := 0.85 + 0.15 * sin(t * 9.0)
+		for i in range(5):
+			var r2 := size.y * (0.02 + 0.035 * i) * pulse * (1.0 + 0.3 * (rate - 1.0))
+			ci.draw_circle(c, r2, Color(c1.lerp(Color.WHITE, 0.9 - 0.15 * i), (0.55 - 0.1 * i) * strength))
+		# chromatic fringe round the light
+		ci.draw_arc(c + Vector2(3, 0), size.y * 0.16 * pulse, 0, TAU, 48, Color(1.0, 0.3, 0.4, 0.18 * strength), 3.0)
+		ci.draw_arc(c - Vector2(3, 0), size.y * 0.16 * pulse, 0, TAU, 48, Color(0.3, 0.6, 1.0, 0.22 * strength), 3.0)
+		# the entry punch: a white ring blown out as the drive engages
+		var e := float(tr.t) / 0.5
+		if e < 1.0:
+			ci.draw_arc(c, reach * e, 0, TAU, 64, Color(c1.lerp(Color.WHITE, 0.7), 0.8 * (1.0 - e)), 6.0 + 30.0 * (1.0 - e))
+			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.35 * (1.0 - e) * (1.0 - e)))
+		# arriving: the light rushes out to meet you
+		var left := float(tr.dur) - float(tr.t)
+		if tr.done and left < 0.6:
+			var x := 1.0 - left / 0.6
+			ci.draw_circle(c, reach * x * x, Color(c1.lerp(Color.WHITE, 0.8), 0.5 * x))
+
+	## A gate jump's tunnel (gates.gd): gate rings in the territory's colour
+	## rushing past, each in spinning segments like the ring you fired from,
+	## round a bright core, with a flash in the colour as it opens.
+	func _gate_rings(ci: Control, tr: Dictionary, c: Vector2, steer: Vector2, size: Vector2, reach: float, t: float, strength: float):
+		var gc: Color = tr.opts.gate
+		var open_k := clampf(float(tr.t) / 0.35, 0.0, 1.0)
+		if open_k < 1.0:
+			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(gc.lerp(Color.WHITE, 0.6), 0.7 * (1.0 - open_k)))
+		for i in range(12):
+			var z := fposmod(float(i) / 12.0 + t * 1.1, 1.0)
+			var r := z * z * reach
+			var ring_c := c + steer * size * 0.12 * z
+			var col := Color(gc, 0.55 * strength * z)
+			var spin := t * (1.5 if i % 2 else -1.5) + float(i) * 0.7
+			for sgi in range(8):
+				var a0 := spin + TAU * float(sgi) / 8.0
+				ci.draw_arc(ring_c, r, a0, a0 + TAU / 8.0 * 0.78, 8, col, 1.5 + 4.0 * z)
+		ci.draw_circle(c, size.y * 0.04, Color(gc.lerp(Color.WHITE, 0.7), 0.6 * strength))
+		ci.draw_circle(c, size.y * 0.09, Color(gc, 0.18 * strength))
 	func draw(ci: Control, k: float, tr: Dictionary):
 		var g = ci.hub.g
 		var size := ci.size
@@ -413,6 +491,7 @@ class JumpTunnel extends Seq:
 		var dark := clampf(strength * 1.4, 0.0, 1.0)
 		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.06, 0.9 * dark))
 		var reach := size.length() * 0.6
+		_hyperspace(ci, tr, c, size, reach, t, strength, rate, reduced)
 		if fly:
 			c = size * 0.5
 			# lane rings rushing past, bending along the lane ahead
@@ -433,6 +512,8 @@ class JumpTunnel extends Seq:
 				var z3 := fposmod(float(i) / 10.0 + t * 1.3 * rate, 1.0)
 				var p3 := proj(size, lane_at(tr, t + (1.0 - z3) * 1.2), z3)
 				ci.draw_circle(p3, 2.0 + 8.0 * z3 * z3, Color(0.6, 1.0, 0.9, strength * minf(1.0, z3 * 1.6)))
+		elif tr.opts.has("gate"):
+			_gate_rings(ci, tr, c, steer, size, reach, t, strength)
 		else:
 			for i in range(10):
 				var z := fposmod(float(i) / 10.0 + t * 0.9, 1.0)
@@ -491,7 +572,7 @@ class JumpTunnel extends Seq:
 		if flash > 0.0:
 			ci.draw_rect(Rect2(Vector2.ZERO, size), Color(0.8, 0.92, 1.0, flash))
 		var f: Font = g.ui.ui_bold
-		# a long trip (another planet, up to 50 s) shows a countdown so the
+		# a long trip (another planet, up to 35 s) shows a countdown so the
 		# tunnel never looks stuck
 		var left := int(ceil((float(tr.dur) - float(tr.t)) / maxf(rate, 1.0)))
 		var long_trip := float(tr.dur) > duration + 0.01

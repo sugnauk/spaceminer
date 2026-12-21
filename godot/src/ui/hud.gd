@@ -717,7 +717,7 @@ func refresh_hud():
 		elif ls != null and ls.busy():
 			gauges.mode = "LIGHTSPEED SPOOLING %d%%  ·  " % int(100.0 * ls.spool_frac()) + gauges.mode
 		elif g.ship.cruising():
-			gauges.mode = "CRUISE  ·  " + gauges.mode
+			gauges.mode = ("FIELD CRUISE  ·  " if g.ship.cruise_field else "CRUISE  ·  ") + gauges.mode
 		elif g.ship.cruise_spool > 0.0:
 			gauges.mode = "CRUISE SPOOLING %d%%  ·  " % int(100.0 * g.ship.cruise_spool / g.ship.CRUISE_SPOOL) + gauges.mode
 		elif g.ship.cruise_why != "":
