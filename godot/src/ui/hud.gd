@@ -568,10 +568,11 @@ func update_tracker():
 	var tm = g.get("marks")
 	var tr: Dictionary = tm.tracked() if tm != null else {}
 	if not tr.is_empty() and rows.size() < 3 and not pinned.has(str(tr.title)):
-		rows.append([tm.MISSION, str(tr.title), tm.where_text(tr), "Tracked on your maps"])
+		var nxt: String = g.brief.now_text_for(str(tr.key)) if g.get("brief") != null else ""
+		rows.append([tm.MISSION, str(tr.title), tm.where_text(tr), ("▸ " + nxt) if nxt != "" else "Tracked on your maps"])
 		pinned.append(str(tr.title))
 	if not jobs.is_empty() and rows.size() < 3 and not pinned.has(str(jobs[0].get("text", "Job"))):
-		rows.append([ui.C_GOLD, str(jobs[0].get("text", "Job")), g.jobs.where_text(jobs[0]), ""])
+		rows.append([ui.C_GOLD, str(jobs[0].get("text", "Job")), g.jobs.where_text(jobs[0]), ("▸ " + g.brief.now_text(jobs[0])) if g.get("brief") != null and g.brief.now_text(jobs[0]) != "" else ""])
 	var gl = g.get("goals")
 	# faction work first (goals.faction_lines), then station and craft goals
 	var glines: Array = []
