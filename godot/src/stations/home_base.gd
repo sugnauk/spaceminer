@@ -1636,6 +1636,15 @@ func lift_k() -> float:
 	return 0.0
 
 ## The base layout changed (planner): rebuild the scene in place.
+## v0.183 the base has moved: you're in it at its new station, in the hub.
+func moved_home():
+	var host = g.get("exchange")
+	if host == null or host.node != self:
+		return
+	var wi: int = g.base.base_wi()
+	g.travel(wi)
+	host._swap(host.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
+
 func relayout():
 	var host = g.get("exchange")
 	if host != null and host.node == self:

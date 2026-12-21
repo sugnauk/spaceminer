@@ -276,6 +276,105 @@ func can_paint() -> bool:
 		return not cells_of("paint").is_empty()
 	return not cells_of("workshop").is_empty()
 
+# ------------------------------------------------------------- relocation
+## v0.183 base revamp stage 7: late in a career you can move the whole base
+## to another system's station. It unlocks once you've earned RELOCATE_AT in
+## total; the station must lease you a berth (standing Neutral or better
+## with whoever holds the system, not wanted there, no siege); it costs
+## RELOCATE_FEE + RELOCATE_SHARE of what you've spent on the base +
+## RELOCATE_JUMP a jump; and one move per RELOCATE_GAP of galaxy time.
+## Everything moves: rooms, ships, guns, stored gear; haulers and your med
+## bay follow.
+const RELOCATE_AT := 250000.0
+const RELOCATE_FEE := 25000.0
+const RELOCATE_SHARE := 0.1
+const RELOCATE_JUMP := 5000.0
+const RELOCATE_GAP := 1800.0
+
+func can_see_relocate() -> bool:
+	return is_hub() and site < 0 and float(g.S.get("earned", 0.0)) >= RELOCATE_AT
+
+## What you've put into the base: its rooms and fittings at today's prices.
+func base_spend() -> float:
+	var out := 0.0
+	for c in st().cells:
+		var k := str(c.key)
+		if k != "core" and str(c.get("wing", "")) != "north" and MODULES.has(k):
+			out += float(HUB_PRICE.get(k, MODULES[k].cost))
+	for k in ARM_FIT:
+		out += float(arm_count(k) - 1) * float(ARM_FIT[k].cost)
+	return out
+
+func base_si() -> int:
+	return int(g.db.system_of(g.base.base_wi()))
+
+## What moving the base to system si costs (-1: no way there).
+func relocate_fee(si: int) -> float:
+	var j: int = g.galaxy.hops(base_si(), si)
+	if j < 0:
+		return -1.0
+	return roundf(RELOCATE_FEE + RELOCATE_SHARE * base_spend() + RELOCATE_JUMP * float(j))
+
+## Why the base can't move to system si ("" when it can).
+func relocate_lock(si: int) -> String:
+	if not can_see_relocate():
+		return "Earn %s CR in all to unlock" % g.fmt(RELOCATE_AT)
+	if si == base_si():
+		return "Your base is here"
+	var wi: int = g.universe.station_planet(si)
+	if wi < 0 or not g.universe.has_station(wi):
+		return "No station to lease a berth"
+	var f: String = g.galaxy.owner(si)
+	if f != "" and g.get("reputation") != null and g.reputation.known(f) and g.reputation.rank(f) < 2:
+		return "%s won't lease you a berth" % str(g.factions.def(f).get("name", f.capitalize()))
+	if g.get("law") != null and g.law.wanted(si) > 0:
+		return "You're wanted there"
+	if g.get("conflicts") != null and g.conflicts.at(si).any(func(e): return int(e.si) == si and str(e.kind) in ["siege", "liberation"]):
+		return "Under siege"
+	var left := RELOCATE_GAP - (now() - float(st().get("moved_t", -RELOCATE_GAP)))
+	if left > 0.0:
+		return "The movers need %d more minutes" % ceili(left / 60.0)
+	var fee := relocate_fee(si)
+	if fee < 0.0:
+		return "No known route there"
+	if float(g.S.credits) < fee:
+		return "Not enough credits"
+	return ""
+
+func now() -> float:
+	return g.conflicts.now() if g.get("conflicts") != null else float(g.S.get("play_time", 0.0))
+
+## Systems you could move to, nearest first: [{si, name, fee, lock}].
+func relocate_options() -> Array:
+	var out: Array = []
+	for si in range(g.db.systems.size()):
+		if si == base_si():
+			continue
+		var wi: int = g.universe.station_planet(si)
+		if wi < 0 or not g.universe.has_station(wi) or g.galaxy.hops(base_si(), si) < 0:
+			continue
+		out.append({"si": si, "name": str(g.db.systems[si].name), "fee": relocate_fee(si), "lock": relocate_lock(si),
+			"j": g.galaxy.hops(base_si(), si)})
+	out.sort_custom(func(a, b): return int(a.j) < int(b.j) or (int(a.j) == int(b.j) and str(a.name) < str(b.name)))
+	return out
+
+## Move the base to system si. Everything comes with it.
+func relocate(si: int) -> bool:
+	if relocate_lock(si) != "":
+		return false
+	var fee := relocate_fee(si)
+	var wi: int = g.universe.station_planet(si)
+	g.S.credits = float(g.S.credits) - fee
+	var bs: Dictionary = g.base.st()
+	bs.wi = wi
+	g.pilot.st().med_wi = wi
+	st()["moved_t"] = now()
+	g.progress.open_system(si)
+	var nm := str(g.db.systems[si].name)
+	if g.get("news") != null:
+		g.news.report("you", "Your base has moved to %s." % nm, [si], {"mine": true})
+	return true
+
 ## Is the layout being walked or planned a hub base?
 func is_hub() -> bool:
 	return str(lay().get("layout", "grid")) == "hub"
