@@ -1,0 +1,318 @@
+extends RefCounted
+## Mission briefings, objectives, bonus objectives and debriefs (missions
+## pass 1, Dec 2026). Reached as g.brief. Star Citizen style: every space
+## board job (jobs.gd kinds, conflict and story work built on them, and the
+## old ore orders) reads as a contract from someone, with a short briefing,
+## a live checklist of objectives and one optional bonus objective that pays
+## extra. Finishing shows a debrief card: what you did, the pay and the
+## bonus. Nothing here changes how a job is won or lost; the bonus only adds.
+##
+##   briefing(o)    the contractor's paragraph and sign-off
+##   objectives(o)  [{text, state}] state: done, now, todo, or for the bonus
+##                  line bonus (still open), met, missed
+##   now_text(o)    the current step, for the HUD tracker
+##   bonus          rolled by jobs.make() into o.bonus ("fast", "hull",
+##                  "all", "unseen"); par time set on accept (o.t0, o.par);
+##                  jobs.step() keeps o.hull_min; economy.complete() pays it
+##
+## State lives on the contract dicts, so old saves need nothing: a job
+## taken before this has no bonus and reads the same otherwise.
+
+var g
+
+const BONUS_PAY := 0.25         # a met bonus objective adds this share of the pay
+const HULL_LINE := 0.5          # "keep your hull above half"
+const PAR_SLACK := 1.6          # par time = the job's minutes x travel x this
+## Bonus objectives each kind can roll.
+const POOLS := {
+	"extract": ["fast", "hull"], "jumpers": ["hull", "fast"], "salvage": ["fast", "hull"],
+	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
+}
+const BONUS_TEXT := {
+	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
+	"all": "Bonus: every freighter gets through", "unseen": "Bonus: reach the outpost unseen",
+}
+
+## Contractor lines per kind; %s fields are filled by _fields().
+const LINES := {
+	"extract": [
+		"Our survey drones flagged a prize rock of {ore} out in {place}. We need {n} units of it cut and handed in before somebody else stakes it.",
+		"There's a fat seam of {ore} in a loose rock at {place}. Break it, haul {n} units home, and the contract's yours.",
+	],
+	"jumpers": [
+		"{target} and their claim-jumpers are camped off {place}, preying on anyone who mines there. Drive them off: disabled or destroyed, we don't mind which.",
+		"We've a price on {target}. Last seen on the rim of {place} with a {cls}. Put them down and the bounty's paid on the spot.",
+	],
+	"salvage": [
+		"A wrecked {hull} is drifting at {place}. Hold over it long enough to strip what's worth saving. Watch for anyone else with the same idea.",
+		"We lost a {hull} out at {place}. The crew got out; the parts didn't. Strip the wreck and keep a share.",
+	],
+	"prospect": [
+		"Long-range scans picked up a signal at {place} we can't make sense of. Fly out and get a proper reading.",
+		"There's something at {place} worth charting. Get close enough for a clean scan and send it back to us.",
+	],
+	"combat": [
+		"A raider band has set up camp at {place}. They hit our haulers twice this week. Clear the whole group out.",
+		"Raiders at {place}, led by {target}. We want every one of them gone, not just chased off.",
+	],
+	"convoy": [
+		"We've {n} freighters of {cargo} forming up off the station. Take them out to the rim of {place}: at least {need} must get through. Raiders know they're coming.",
+		"Our {cargo} run leaves now: {n} ships, rim of {place}. Stay close; they only move with you. Lose more than {lost} and the deal's off.",
+	],
+	"blockade": [
+		"An outpost on the rim of {place} is under blockade and running short. Get our relief cargo through the cordon and dock. Fight if you must, but slipping past is cleaner.",
+		"The {foe} have the outpost at {place} boxed in. We need a pilot quiet enough to slip their cordon and land the supplies.",
+	],
+	"deliver": ["We're short of {ore}. Get {n} units into your station stores and we'll take them off your hands."],
+	"rare": ["A buyer wants {n} units of {ore}, and they're paying well for it. Stock it and we'll collect."],
+	"clear": ["Sector {sector} at {place} is cluttered with loose rock. Clear it out so our crews can work."],
+	"build": ["We need a {build} up and running at {place}. Build it and the contract pays out."],
+}
+const SIGN := ["Dispatch", "Contracts desk", "Operations", "Field office"]
+
+func _init(game):
+	g = game
+
+# ------------------------------------------------------------- briefing
+
+## The contractor's paragraph: {from, text, sign}.
+func briefing(o: Dictionary) -> Dictionary:
+	var from: String = g.economy.poster_name(o) if g.get("economy") != null else str(o.get("faction", ""))
+	# story work: the named character speaks for themselves
+	if o.has("story") and str(o.get("brief", "")) != "":
+		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
+		return {"from": from, "text": str(o.brief), "sign": who}
+	var kind := str(o.get("kind", ""))
+	var opts: Array = LINES.get(kind, [])
+	if opts.is_empty():
+		return {"from": from, "text": "", "sign": ""}
+	var id := int(o.get("id", 0))
+	var text := str(opts[absi(id) % opts.size()]).format(_fields(o))
+	# conflict work: say what it's for
+	if str(o.get("why", "")) != "":
+		text += " " + _sentence(str(o.why))
+	return {"from": from, "text": text, "sign": "%s, %s" % [SIGN[absi(id / 7) % SIGN.size()], from]}
+
+func _sentence(s: String) -> String:
+	s = s.strip_edges()
+	if s == "":
+		return s
+	s = s.left(1).to_upper() + s.substr(1)
+	return s if s.ends_with(".") or s.ends_with("!") or s.ends_with("?") else s + "."
+
+func _fields(o: Dictionary) -> Dictionary:
+	var jb = g.jobs
+	var wi := int(o.get("planet", -1))
+	var place := "your sectors"
+	if wi >= 0 and wi < g.db.planets.size():
+		place = jb.place_name(wi)
+	var ore := "ore"
+	if int(o.get("res", -1)) >= 0:
+		ore = str(g.db.res(int(o.res)).name)
+	var cls := "raider"
+	if o.has("cls") and g.get("combat") != null:
+		cls = str(g.combat.cls(str(o.cls)).name).to_lower()
+	var foe := str(o.get("foe", ""))
+	var foe_name := "raiders"
+	if foe != "" and g.get("factions") != null and g.factions.has_method("def"):
+		foe_name = str(g.factions.def(foe).get("short", foe.capitalize()))
+	return {"place": place, "ore": ore, "n": int(o.get("n", 0)), "need": int(o.get("need", 0)),
+		"lost": maxi(0, int(o.get("n", 0)) - int(o.get("need", 0))), "target": str(o.get("target", "the raider chief")),
+		"cls": cls, "hull": str(o.get("hull", "ship")), "cargo": str(o.get("cargo", "supplies")), "foe": foe_name,
+		"sector": int(o.get("sector", 0)) + 1, "build": str(o.get("key", "structure")).replace("_", " ")}
+
+# ----------------------------------------------------------- objectives
+
+func _o(text: String, state: String) -> Dictionary:
+	return {"text": text, "state": state}
+
+## Steps in order: the first not done is "now". Travel counts as done once
+## you're at the job's planet or any later step has begun.
+func objectives(o: Dictionary) -> Array:
+	var jb = g.jobs
+	var wi := int(o.get("planet", -1))
+	var here: bool = wi == int(g.S.current)
+	var place := ""
+	if wi >= 0 and wi < g.db.planets.size():
+		place = str(g.db.planets[wi].name)
+	var steps: Array = []      # [text, done]
+	var go := "Fly to " + place
+	match str(o.get("kind", "")):
+		"extract":
+			var cut: bool = int(o.get("rock_id", -1)) >= 0 and (jb.prize_rock(o).is_empty() or int(o.get("got", 0)) > 0)
+			var ore := str(g.db.res(int(o.res)).name) if int(o.get("res", -1)) >= 0 else "ore"
+			steps = [[go, here or cut], ["Break the prize rock", cut],
+				["Hand in %s  %d/%d" % [ore, int(o.get("got", 0)), int(o.n)], int(o.get("got", 0)) >= int(o.n)]]
+		"jumpers", "bounty":
+			var seen: bool = not jb.target_ship(o).is_empty()
+			steps = [[go, here], ["Find %s" % str(o.get("target", "the target")), seen and here],
+				["Disable or destroy them", false]]
+		"salvage":
+			var t := float(o.get("t", 0.0))
+			steps = [[go, here or t > 0.0], ["Hold over the wreck  %d%%" % int(jb.progress_of(o) * 100.0), false]]
+		"prospect":
+			steps = [[go, here], ["Scan the signal up close", false]]
+		"combat":
+			var left: int = jb.group(o).size() if here else 0
+			var up := int(o.get("ship_id", -1)) >= 0
+			steps = [[go, here], [("Destroy the raiders  %d left" % left) if up and here else "Destroy the raiders", false]]
+		"convoy":
+			var sp := bool(o.get("spawned", false))
+			var moving: int = jb.convoy(o).size() if sp else 0
+			steps = [["Meet the convoy at %s" % place, sp], ["Escort it to the rim  %d%%" % int(jb.progress_of(o) * 100.0), false],
+				["Get %d of %d through  (%d so far)" % [int(o.get("need", 0)), int(o.get("n", 0)), int(o.get("got", 0))], int(o.get("got", 0)) >= int(o.get("need", 0)) and moving == 0]]
+		"blockade":
+			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
+			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
+		"deliver", "rare":
+			var have := int(g.S.stock[int(o.res)]) if int(o.get("res", -1)) >= 0 else 0
+			steps = [["Stock %s  %d/%d" % [str(g.db.res(int(o.res)).name), mini(have, int(o.n)), int(o.n)], have >= int(o.n)], ["Hand in at your station", false]]
+		"clear":
+			steps = [[go, here], ["Clear sector %d" % (int(o.get("sector", 0)) + 1), false]]
+		"build":
+			steps = [[go, here], ["Build a %s" % str(o.get("key", "structure")).replace("_", " "), false]]
+		_:
+			return []
+	var out: Array = []
+	var now_set := false
+	for s in steps:
+		var st := "done" if bool(s[1]) else ("todo" if now_set else "now")
+		if st == "now":
+			now_set = true
+		out.append(_o(str(s[0]), st))
+	var b := bonus_line(o)
+	if not b.is_empty():
+		out.append(b)
+	return out
+
+## The current step's text ("" when none).
+func now_text(o: Dictionary) -> String:
+	for x in objectives(o):
+		if str(x.state) == "now":
+			return str(x.text)
+	return ""
+
+## The current step for a Contracts app key ("job:12"), "" for other boards.
+func now_text_for(key: String) -> String:
+	if not key.begins_with("job:") or g.get("jobs") == null or not g.S.has("contracts"):
+		return ""
+	var id := int(key.get_slice(":", 1))
+	for o in g.S.contracts.active:
+		if int(o.id) == id:
+			return now_text(o)
+	return ""
+
+# -------------------------------------------------------------- bonuses
+
+## jobs.make() calls this: one optional objective from the kind's pool.
+func roll(o: Dictionary):
+	var pool: Array = POOLS.get(str(o.get("kind", "")), [])
+	if pool.is_empty():
+		return
+	var k := str(pool[randi() % pool.size()])
+	# a starter-tier extraction has no guards: nothing to keep the hull from
+	if k == "hull" and str(o.kind) == "extract" and int(o.get("tier", 0)) == 0:
+		k = "fast"
+	o.bonus = k
+
+## Par time in minutes for a "fast" bonus, from where the job is now.
+func par_min(o: Dictionary) -> int:
+	if o.has("par"):
+		return int(o.par)
+	var jb = g.jobs
+	var wi := int(o.get("planet", -1))
+	var m: float = float(jb.MINUTES.get(str(o.get("kind", "")), 5.0))
+	var tm: float = jb.travel_mult(wi) if wi >= 0 and wi < g.db.planets.size() else 1.0
+	return int(ceil(m * tm * PAR_SLACK))
+
+## jobs.on_accept() calls this: the clock starts, par is fixed.
+func on_accept(o: Dictionary):
+	if not o.has("bonus"):
+		return
+	o.t0 = float(g.S.get("play_time", 0.0))
+	o.par = par_min(o)
+	o.hull_min = 1.0
+
+## jobs.step() calls this for active jobs at the current planet.
+func watch(o: Dictionary):
+	if str(o.get("bonus", "")) == "hull" and g.get("damage") != null:
+		o.hull_min = minf(float(o.get("hull_min", 1.0)), g.damage.hull_frac())
+
+## "bonus" (still possible), "missed", or "met" (only once done).
+func bonus_state(o: Dictionary, done := false) -> String:
+	var k := str(o.get("bonus", ""))
+	var missed := false
+	match k:
+		"fast":
+			if o.has("t0"):
+				missed = (float(g.S.get("play_time", 0.0)) - float(o.t0)) / 60.0 > float(o.get("par", par_min(o)))
+		"hull":
+			missed = float(o.get("hull_min", 1.0)) < HULL_LINE
+		"all":
+			if bool(o.get("spawned", false)):
+				missed = int(o.get("got", 0)) + g.jobs.convoy(o).size() < int(o.get("n", 0))
+		"unseen":
+			missed = bool(o.get("spotted", false))
+		_:
+			return ""
+	if missed:
+		return "missed"
+	return "met" if done else "bonus"
+
+func bonus_text(o: Dictionary) -> String:
+	var k := str(o.get("bonus", ""))
+	if not BONUS_TEXT.has(k):
+		return ""
+	var t := str(BONUS_TEXT[k])
+	return t % par_min(o) if k == "fast" else t
+
+func bonus_line(o: Dictionary) -> Dictionary:
+	var t := bonus_text(o)
+	if t == "":
+		return {}
+	var st := bonus_state(o)
+	if str(o.get("bonus", "")) == "fast" and st == "bonus" and o.has("t0"):
+		var left := float(o.par) * 60.0 - (float(g.S.get("play_time", 0.0)) - float(o.t0))
+		t += "  (%d:%02d left)" % [int(left) / 60, int(left) % 60]
+	return _o("%s  +%d%% pay" % [t, roundi(BONUS_PAY * 100.0)], st)
+
+## The extra credits a met bonus pays.
+func bonus_pay(o: Dictionary) -> float:
+	return float(o.get("reward", {}).get("credits", 0.0)) * BONUS_PAY
+
+# -------------------------------------------------------------- debrief
+
+## economy.complete() calls this before paying: returns the bonus credits
+## (0 when none) and queues the debrief card.
+func on_complete(o: Dictionary) -> float:
+	var st := bonus_state(o, true)
+	var extra := 0.0
+	if st == "met":
+		extra = g.pay.tidy(bonus_pay(o)) if g.get("pay") != null else roundf(bonus_pay(o))
+	var lines: Array = []
+	for x in objectives(o):
+		if str(x.state) in ["bonus", "met", "missed"]:
+			continue
+		lines.append("✓ " + str(x.text).get_slice("  ", 0))
+	var bt := bonus_text(o).trim_prefix("Bonus: ")
+	if st == "met":
+		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
+	elif st == "missed":
+		lines.append("✗ Bonus missed: " + bt)
+	var b := briefing(o)
+	var title := str(o.get("cname", g.jobs.KIND_NAMES.get(str(o.get("kind", "")), "Mission")))
+	if g.get("goals") != null:
+		g.goals.push_card({"kind": "debrief", "title": title, "from": str(b.from),
+			"credits": float(o.reward.get("credits", 0.0)), "bonus": extra, "lines": lines,
+			"thanks": THANKS[absi(int(o.get("id", 0))) % THANKS.size()]})
+	return extra
+
+const THANKS := ["Good work. We'll have more for you.", "Clean job. Payment's sent.", "That's what we pay for. Come back soon.",
+	"Nicely done, pilot. Your name's going round the desk."]
+
+## jobs.fail() calls this: a short failure card.
+func on_fail(o: Dictionary, why: String):
+	if g.get("goals") == null:
+		return
+	g.goals.push_card({"kind": "failed", "title": str(o.get("cname", g.jobs.KIND_NAMES.get(str(o.get("kind", "")), "Mission"))),
+		"from": g.economy.poster_name(o), "why": why})

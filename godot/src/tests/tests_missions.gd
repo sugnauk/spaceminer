@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1270,3 +1270,69 @@ func test_story_forges():
 	g.economy.complete(lit)
 	ok(sy.flag("keelyard_lit") and g.market.stock(fsi, "plating") > pl, "lighting the forges fills the Keelyard's plating")
 	t.fresh()
+
+## Missions pass 1 (briefing.gd): every space job has a briefing, a live
+## objective checklist and an optional bonus that pays extra when met.
+func test_briefings():
+	_space_setup()
+	var B = g.brief
+	for k in ["extract", "jumpers", "salvage", "prospect", "convoy", "blockade"]:
+		var o := _mk(k, 1)
+		var b: Dictionary = B.briefing(o)
+		ok(str(b.text) != "" and not "{" in str(b.text), "%s has a filled-in briefing: %s" % [k, str(b.text).left(60)])
+		var obs: Array = B.objectives(o)
+		ok(obs.size() >= 2 and obs.filter(func(x): return str(x.state) == "now").size() == 1, "%s has objectives with one current step" % k)
+		ok(o.has("bonus") and B.bonus_text(o) != "", "%s rolled a bonus objective (%s)" % [k, str(o.get("bonus", ""))])
+	# the Contracts app's detail card shows them
+	var oc := _mk("convoy", 1)
+	var e: Dictionary = {}
+	for x in g.contracts_app.entries():
+		if str(x.key) == "job:%d" % int(oc.id):
+			e = x
+	var card: VBoxContainer = g.contracts_app._detail(e, 300.0)
+	var n := 0
+	for c in card.get_children():
+		if c.has_meta("objective"):
+			n += 1
+	ok(n >= 3, "the detail card lists the objectives (%d)" % n)
+	card.free()
+	# a blockade run that stays unseen pays the bonus
+	var J = g.jobs
+	var o := _mk("blockade", 1)
+	o.bonus = "unseen"
+	g.economy.accept(int(o.id))
+	ok(str(B.objectives(o)[-1].state) == "bonus", "the bonus is still open on accept")
+	g.S.velocity = Vector2.ZERO
+	g.S.player = o.site + Vector2(40, 0)
+	var cr := float(g.S.credits)
+	J.step(0, g.S.player, 0.1)
+	J.step(0, g.S.player, 0.1)
+	ok(not g.S.contracts.active.has(o), "the unseen run finished")
+	ok(float(g.S.credits) - cr >= float(o.reward.credits) * 1.24, "an unseen run pays the bonus (a level-up may add more) (%d of %d)" % [int(float(g.S.credits) - cr), int(o.reward.credits)])
+	# spotted: the bonus is missed, the base pay stands
+	var o2 := _mk("blockade", 1)
+	o2.bonus = "unseen"
+	g.economy.accept(int(o2.id))
+	var cord: Array = []
+	J.step(0, Vector2(9000, 9000), 0.1)
+	cord = J.cordon(o2)
+	J.step(0, cord[0].p + Vector2(60, 0), 0.1)
+	ok(B.bonus_state(o2) == "missed", "being spotted misses the bonus")
+	g.S.player = o2.site + Vector2(40, 0)
+	g.S.velocity = Vector2.ZERO
+	cr = float(g.S.credits)
+	J.step(0, g.S.player, 0.1)
+	ok(float(g.S.credits) - cr < float(o2.reward.credits) * 1.2, "a spotted run pays no bonus")
+	# hull and par time
+	var o3 := _mk("jumpers", 0)
+	o3.bonus = "hull"
+	g.economy.accept(int(o3.id))
+	o3.hull_min = 0.3
+	ok(B.bonus_state(o3) == "missed", "dropping below half hull misses the hull bonus")
+	var o4 := _mk("salvage", 0)
+	o4.bonus = "fast"
+	g.economy.accept(int(o4.id))
+	ok(int(o4.par) >= 1 and B.bonus_state(o4) == "bonus", "a par time is set on accept (%d min)" % int(o4.par))
+	g.S.play_time = float(g.S.play_time) + float(o4.par) * 60.0 + 5.0
+	ok(B.bonus_state(o4) == "missed", "running past par misses the speed bonus")
+	ok(B.now_text_for("job:%d" % int(o4.id)) != "", "the tracker gets the current step")

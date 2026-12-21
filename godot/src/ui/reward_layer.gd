@@ -74,6 +74,9 @@ func push_toast(t: Dictionary):
 
 func show_card(c: Dictionary):
 	var kind := str(c.kind)
+	if kind in ["debrief", "failed"]:
+		show_debrief(c)
+		return
 	var k := Kit.Card.new(g.ui, "reward", 340.0, Style.ACCENT if kind == "level" else Style.CYAN)
 	card = k
 	var cap: String = {"level": "CORPORATION", "recipe": "NEW RECIPE", "tier": "CRAFTING"}.get(kind, "")
@@ -109,6 +112,45 @@ func show_card(c: Dictionary):
 	burst.visible = true
 	if not g.smoke:
 		g.shake(3.0)
+
+## Missions pass 1 (briefing.gd): the debrief after a space mission, or
+## the failure card. Contractor, what you did, the pay and any bonus.
+func show_debrief(c: Dictionary):
+	var failed := str(c.kind) == "failed"
+	var k := Kit.Card.new(g.ui, "danger" if failed else "report", 380.0, Style.BAD if failed else Style.GOOD)
+	card = k
+	k.set_text(("MISSION FAILED  ·  " if failed else "MISSION COMPLETE  ·  ") + str(c.get("from", "")).to_upper(), str(c.title), "")
+	k.title.add_theme_font_size_override("font_size", 22)
+	if failed:
+		k.body.text = str(c.get("why", "")).left(1).to_upper() + str(c.get("why", "")).substr(1) + "."
+		k.body.add_theme_color_override("font_color", Style.TEXT)
+	else:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 8)
+		row.add_child(chip("+" + g.fmt(float(c.credits)) + " CR", "paid"))
+		if float(c.get("bonus", 0.0)) > 0.0:
+			row.add_child(chip("+" + g.fmt(float(c.bonus)) + " CR", "bonus"))
+		k.box.add_child(row)
+		k.box.move_child(row, k.body.get_index())
+		var obs := VBoxContainer.new()
+		obs.add_theme_constant_override("separation", 1)
+		for ln in c.get("lines", []):
+			var s := str(ln)
+			var col: Color = Style.GOOD if s.begins_with("✓") else (Style.GOLD if s.begins_with("★") else Style.DIM)
+			var l: Label = g.ui.lbl(s, 8, col)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			obs.add_child(l)
+		k.box.add_child(obs)
+		k.box.move_child(obs, k.body.get_index())
+		k.body.text = "\"%s\"" % str(c.get("thanks", ""))
+		k.body.add_theme_color_override("font_color", Style.DIM)
+	k.body.visible = k.body.text != ""
+	k.add_button("CONTINUE", func(): close_card(), true)
+	root.add_child(card)
+	place_center(card)
+	card_t = 4.0 if failed else 5.5
+	burst.visible = false
 
 func chip(big: String, small: String) -> Control:
 	var p := PanelContainer.new()

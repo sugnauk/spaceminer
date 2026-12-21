@@ -442,6 +442,8 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 		_:
 			return false
 	reward.items = merge_items(reward.items, craft_reward(tier, top))
+	if g.get("brief") != null:
+		g.brief.roll(o)        # one optional bonus objective (briefing.gd)
 	return true
 
 ## Blueprint rewards (crafting system): Elite missions always, Priority sometimes.
@@ -665,6 +667,8 @@ func where_text(o: Dictionary) -> String:
 # ---------------------------------------------------------------- actions
 
 func on_accept(o: Dictionary):
+	if g.get("brief") != null:
+		g.brief.on_accept(o)
 	if not is_field(o):
 		return
 	if int(o.planet) == int(g.S.current):
@@ -827,11 +831,15 @@ func fail(o: Dictionary, why: String):
 	else:
 		g.factions.change(fac, -2.0, "mission failed")
 	g.S.contracts.failed = int(g.S.contracts.get("failed", 0)) + 1
+	if g.get("brief") != null:
+		g.brief.on_fail(o, why)
 	g.notify("Mission failed for %s: %s" % [g.economy.poster_name(o), why], Color("#ff6b4a"))
 
 ## Every frame on the current planet, with the player's position.
 func step(wi: int, pos: Vector2, dt: float):
 	for o in g.S.contracts.active.duplicate():
+		if int(o.get("planet", -1)) == wi and o.has("bonus") and g.get("brief") != null:
+			g.brief.watch(o)
 		match str(o.kind):
 			"haul":
 				# crate hauling was retired: it fought the ore hold

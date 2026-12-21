@@ -121,6 +121,7 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo), g.economy.poster_name(oo), true)
 		_place(e, oo)
+		e.job = oo
 		e.where = g.jobs.where_text(oo)
 		e.log = g.jobs.log_key(oo)
 		e.tier = clampi(int(oo.get("tier", 0)), 0, 4)
@@ -136,6 +137,7 @@ func _space(out: Array):
 		var oo: Dictionary = o
 		var e := _e("job:%d" % int(oo.id), _space_cat(oo), str(oo.text), g.ui.job_reward_text(oo, true), g.economy.poster_name(oo), false)
 		_place(e, oo)
+		e.job = oo
 		e.desc = str(g.jobs.KIND_NAMES.get(str(oo.kind), "Job"))
 		if oo.has("ckey"):
 			# conflict contracts (conflict_jobs.gd) say what they answer
@@ -726,6 +728,37 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable) -> Button
 	return b
 
 
+## Missions pass 1: the contractor's briefing and the live objective
+## checklist (briefing.gd) for space board jobs.
+const MARK := {"done": ["✓", Style.GOOD], "now": ["▸", Color.WHITE], "todo": ["○", Style.DIM],
+	"bonus": ["★", Style.GOLD], "met": ["★", Style.GOOD], "missed": ["✗", Style.BAD]}
+
+func _brief_block(v: VBoxContainer, e: Dictionary, w: float):
+	var o = e.get("job")
+	if not o is Dictionary or g.get("brief") == null:
+		return
+	var ui = g.ui
+	var b: Dictionary = g.brief.briefing(o)
+	# story cards already quote the character's line in the description
+	if str(b.text) != "" and not o.has("story"):
+		v.add_child(Kit.text(ui, "label", "Briefing", Style.ACCENT))
+		v.add_child(ui.wrap_lbl("\"%s\"" % str(b.text), 8, Style.TEXT, w))
+		if str(b.sign) != "":
+			v.add_child(ui.lbl("— " + str(b.sign), 8, Style.DIM))
+	var obs: Array = g.brief.objectives(o)
+	if obs.is_empty():
+		return
+	v.add_child(Kit.text(ui, "label", "Objectives", Style.ACCENT))
+	for x in obs:
+		var st := str(x.state)
+		var m: Array = MARK.get(st, ["○", Style.DIM])
+		var col: Color = m[1]
+		if not e.active and st in ["done", "now"]:
+			col = Style.TEXT     # not taken yet: a plain list
+		var l: Label = ui.wrap_lbl("%s  %s" % [m[0], str(x.text)], 8, col, w)
+		l.set_meta("objective", st)
+		v.add_child(l)
+
 ## The detail card for the selected job, with its action bar.
 func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	var ui = g.ui
@@ -741,11 +774,15 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 	chip.add_theme_stylebox_override("normal", Style.chip(cat[1]))
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(chip)
-	v.add_child(Kit.text(ui, "title", str(e.title), Color.WHITE))
+	var tl: Label = Kit.text(ui, "title", str(e.title), Color.WHITE)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART    # a long title no longer squeezes the list
+	tl.custom_minimum_size.x = w
+	v.add_child(tl)
 	if str(e.sub) != "":
 		v.add_child(ui.lbl(str(e.sub), 8, Style.DIM))
 	if str(e.desc) != "":
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
+	_brief_block(v, e, w)
 	var ti := int(e.get("tier", -1))
 	if ti >= 0:
 		v.add_child(Kit.text(ui, "label", "Difficulty", Style.ACCENT))
