@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.177.1 (2026-12-21)
+
+- Save files are much smaller: each asteroid belt you have visited is stored packed, about a tenth of its old size before compression. Older saves load as before.
+
 ## v0.177.0 (2026-12-21)
 
 - Your base's north hangar is now a gallery with a bay for every ship you own, sized to the ship and lit in its paint, in a row that grows both ways from the hub.
