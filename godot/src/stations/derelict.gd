@@ -57,6 +57,7 @@ const MW := CW * 3
 const MH := CH * 3
 const VIEW_DEG := FootZoom.VIEW_DEG   # same fixed on-foot camera as the high street
 const ShipPlan := preload("res://src/stations/ship_layout.gd")
+const InteriorLight := preload("res://src/art/interior_light.gd")
 const SHIP_SLOT := 56                 # the ship floorplan's hull tint (ship_layout.gd)
 const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on tile edges
 const ZOOM := 3.4
@@ -178,6 +179,7 @@ var covers: Array = []          # Rect2 (cover: blocks movement, halves damage)
 var statics: Array = []
 var props: Array = []
 var lamps: Array = []
+var lmap                          # InteriorLight.Map of the site (relight())
 var enemies: Array = []
 var crates: Array = []          # {p, rare, open, items}
 var drops: Array = []           # v0.35 lootable bodies and body boxes: {p, items, kind, box, name}
@@ -258,11 +260,8 @@ func setup(game, o := {}):
 	add_child(world)
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
-	vox.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
-	vox.material.set_shader_parameter("sun_power", 0.55)
 	vox.material.set_shader_parameter("bands", 12.0)
 	vox.material.set_shader_parameter("grain", 0.16)
-	vox.material.set_shader_parameter("amb_col", Color(0.16, 0.16, 0.2))
 	vox.set_tint(RUST_SLOT, Color("#6a4a36") if str(mission.foe) != "guard" else Color("#3a4a5a"))
 	vox.set_tint(SITE_SLOT, Color("#c8303a") if bool(mission.get("illegal", false)) else Color("#d9a522"))
 	g.personal.apply_tints(vox)
@@ -276,6 +275,7 @@ func setup(game, o := {}):
 	else:
 		generate()
 	setup_loot()
+	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
 	floor_layer.calm = true
 	world.add_child(floor_layer)
@@ -2782,6 +2782,70 @@ func leave():
 	if g.get("scenes") != null:
 		g.scenes.exit({"exit_label": "UNDOCKING", "exit_sub": str(mission.site)})
 
+# ------------------------------------------------------------- light
+
+## v0.153 cosy interiors (src/art/interior_light.gd): the site's look
+## (light_mood()) and a light map painted once: a pool under every lamp in
+## the lamp's colour (lamp_light()) and a faint glow along the foot of
+## every wall (edge_light()), plus anything a kind of site adds
+## (paint_light()). Boarded ships run on warm cabin lamps with the odd red
+## emergency light and cyan wall strips; other sites on worn warm lamps.
+func relight():
+	InteriorLight.mood(vox.material, light_mood())
+	var lm := InteriorLight.Map.new(Rect2(-40, -60, mw * T + 80, mh * T + 100), 10.0)
+	for i in range(lamps.size()):
+		var lc: Array = lamp_light(i, lamps[i])
+		if not lc.is_empty():
+			lm.pool(lamps[i], T * float(lc[2]), lc[0], float(lc[1]))
+	# rooms the lamps leave dark get a dim pool every few tiles, so no room
+	# is one flat shade
+	for ri in range(rooms.size()):
+		var rr: Rect2i = rooms[ri]
+		var nx := maxi(1, roundi(rr.size.x / 6.0))
+		var ny := maxi(1, roundi(rr.size.y / 6.0))
+		for i in range(nx):
+			for j in range(ny):
+				var p := (Vector2(rr.position) + Vector2(rr.size) * Vector2((i + 0.5) / nx, (j + 0.5) / ny)) * T
+				if lm.at(p).get_luminance() < 0.25:
+					var lc: Array = lamp_light(i + j + ri, p)
+					if not lc.is_empty():
+						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
+	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
+	for q in tiles:
+		var ec: Array = edge_light(q)
+		if ec.is_empty():
+			continue
+		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
+		for d in dirs:
+			if not tiles.has(q + d):
+				var e := c + Vector2(d) * T * 0.42
+				var along := Vector2(-d.y, d.x) * T * 0.5
+				lm.strip(e - along, e + along, T * 0.55, ec[0], float(ec[1]))
+	paint_light(lm)
+	if layout != null:
+		layout.lit = true
+	lmap = lm
+	lm.apply(vox.material)
+
+func light_mood() -> String:
+	return "boarded" if ship_mode else "derelict"
+
+## [colour, strength, radius in tiles] of lamp i ([] = dark).
+func lamp_light(i: int, _p: Vector2) -> Array:
+	if ship_mode:
+		return [InteriorLight.RED, 0.7, 3.2] if i % 4 == 3 else [InteriorLight.WARM, 0.85, 3.4]
+	# one lamp in five has failed: darker gaps between the pools
+	if i % 5 == 4:
+		return [InteriorLight.WARM, 0.25, 2.4]
+	return [InteriorLight.WARM, 0.85, 3.8] if i % 2 == 0 else [InteriorLight.SOFT, 0.75, 3.8]
+
+## [colour, strength] of the glow along floor tile q's walls ([] = none).
+func edge_light(_q: Vector2i) -> Array:
+	return [InteriorLight.CYAN, 0.2] if ship_mode else [InteriorLight.TEAL, 0.1]
+
+func paint_light(_lm):
+	pass
+
 # ------------------------------------------------------------- draw
 
 func visible_at(p: Vector2, r: float) -> bool:
@@ -2791,6 +2855,10 @@ func visible_at(p: Vector2, r: float) -> bool:
 ## tunnels, cell block and old workings apart).
 func lamp_col(_p: Vector2) -> Color:
 	return Color(1.0, 0.75, 0.55, 0.7)
+
+## Is this lamp drawn live as well as in the light map (it changes)?
+func live_lamp(_p: Vector2) -> bool:
+	return false
 
 func tint(slot: int) -> Color:
 	return Color(float(slot) / 255.0, 0, 0, 1)
@@ -2899,13 +2967,15 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
-	# lights
+	# lights (the lamps themselves are in the light map, relight(); a kind
+	# of site can keep some live, live_lamp(), such as flickering ones)
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(6, ls.size())):
-		var lc := lamp_col(ls[i])
-		v.add_light(ls[i], 50.0, 200.0, Color(lc.r, lc.g, lc.b), lc.a)
-	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), 0.5)
+		if lmap == null or live_lamp(ls[i]):
+			var lc := lamp_col(ls[i])
+			v.add_light(ls[i], 50.0, 200.0, Color(lc.r, lc.g, lc.b), lc.a)
+	v.add_light(player.p, 30.0, 120.0, Color(0.7, 0.85, 1.0), 0.5 if lmap == null else 0.3)
 	v.add_light(exit_p, 30.0, 90.0, Color(0.4, 1.0, 0.6) if objective.done else Color(0.4, 0.8, 1.0), 0.9)
 	var nb := 0
 	for b in bullets:

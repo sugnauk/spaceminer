@@ -64,6 +64,32 @@ func setup(game, o := {}):
 	for r in VEIN_RES:
 		vox.set_tint(int(r), Color(g.db.res(int(r)).color))
 
+## v0.153 cosy interiors: sodium lamps down the tunnels, cold white over
+## the cell block, mess and commissary warm, the off-limits workings and
+## the shaft in dim red with red glow along their walls.
+func light_mood() -> String:
+	return "prison"
+
+func lamp_light(_i: int, p: Vector2) -> Array:
+	var k := site_kind(room_of(p))
+	if k in ["commissary", "mess"]:
+		return [InteriorLight.WARM, 0.9, 3.6]
+	var c := lamp_col(p)
+	if restricted.has(room_of(p)):
+		return [LAMP_OLD, 0.5, 3.2]          # the flicker stays live (live_lamp())
+	return [Color(c.r, c.g, c.b), 0.85 if k == "cellblock" else 0.9, 3.7]
+
+func live_lamp(p: Vector2) -> bool:
+	return restricted.has(room_of(p))
+
+func edge_light(q: Vector2i) -> Array:
+	var i := room_of((Vector2(q) + Vector2(0.5, 0.5)) * T)
+	if restricted.has(i):
+		return [InteriorLight.RED, 0.18]
+	if site_kind(i) == "cellblock":
+		return [InteriorLight.CYAN, 0.12]
+	return []
+
 static func prison_mission() -> Dictionary:
 	return {"type": "prison", "foe": "guard", "tier": PRISON_TIER, "seed": PRISON_SEED, "illegal": false,
 		"name": "Gravelock", "site": "Gravelock prison", "wi": -1, "reward": 0}

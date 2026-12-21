@@ -31,6 +31,7 @@ extends RefCounted
 
 const Vary := preload("res://src/art/vx_vary.gd")
 const T := 24.0
+const InteriorLight := preload("res://src/art/interior_light.gd")
 const V := 1.5
 const DECK_Z := 9.0              # 6 voxels
 ## Hull models are drawn this many times flight scale in the hangar, and
@@ -69,6 +70,7 @@ var low_key := false
 var statics: Array = []          # [model, pos, angle, lift, order, scale]
 var props: Array = []            # [model, pos, angle, lift, order]
 var lamps: Array = []
+var lit := false                 # painted into the room's light map (light())
 var big := false                 # a true-scale capital deck (shuttle bay, engine room)
 var run_cap := 99                # fittings per side of a row, in tiles
 var bay_ships: Array = []        # parked shuttles in a capital deck's bay: [model, pos, len, beam]
@@ -733,8 +735,29 @@ func near(p: Vector2, seated: bool):
 func draw_statics(v):
 	for st in statics:
 		v.put(st[0], st[1], st[2], float(st[5]), Color(56.0 / 255.0, 0, 0, 1), st[3], st[4])
+	if not lit:
+		for l in lamps:
+			v.add_light(l, DECK_Z + 30.0, 120.0, Color(0.85, 0.95, 1.0), 0.5)
+
+## v0.153 cosy interiors (src/art/interior_light.gd): paint the cabin into
+## the room's light map: a warm pool under each ceiling lamp, a faint cyan
+## strip along both walls of every row, cyan at the helm and bench and an
+## amber glow at the engines. The live cabin lamps then stop.
+func light(lm):
+	lit = true
 	for l in lamps:
-		v.add_light(l, DECK_Z + 30.0, 120.0, Color(0.85, 0.95, 1.0), 0.5)
+		lm.pool(l, T * (4.2 if big else 3.0), InteriorLight.WARM, 0.85)
+	for r in range(rows.size()):
+		var sp: Array = rows[r]
+		if sp.size() < 2:
+			continue
+		for c in [float(sp[0]) + 0.15, float(sp[1]) + 0.85]:
+			lm.strip(tile(c, r), tile(c, r + 1), T * 0.6, InteriorLight.CYAN, 0.22)
+	lm.pool(helm_p, T * 2.0, InteriorLight.CYAN, 0.6)
+	if has_bench:
+		lm.pool(bench_p, T * 1.6, InteriorLight.CYAN, 0.45)
+	for ex in engine_cols():
+		lm.pool(tile(ex, deck + 1.2), T * 2.2, InteriorLight.SODIUM, 0.5)
 
 func draw_live(v, room):
 	for pr in props:

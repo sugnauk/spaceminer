@@ -71,12 +71,34 @@ uniform float step_min = 0.0;
 // flush with the next tile, so a tiled floor gets no bevel, slope shading or
 // warm rim along every tile edge (that drew a dark grid across the floor).
 uniform bool flush_edges = false;
+// v0.153 cosy interiors (src/art/interior_light.gd): a soft light map over
+// the room in world space, painted once from every ceiling lamp, wall strip
+// and console glow, so a whole deck has pools of warm light and cool accents
+// instead of the dozen live lights nearest the player. lightmap_rect is the
+// world rect it covers (x, y, w, h); lightmap_k 0 turns it off.
+uniform sampler2D lightmap : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 lightmap_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float lightmap_k = 0.0;
+// The voxel node's global transform, inverted (voxel.gd sets it each draw):
+// MODEL_MATRIX carries each sprite's own draw transform, so this takes a
+// pixel back to the room's world units whatever the camera does.
+uniform vec4 room_inv_basis = vec4(1.0, 0.0, 0.0, 1.0);
+uniform vec2 room_inv_origin = vec2(0.0);
+// Local lights by room_pos too. world_pos is each sprite's own local space
+// (its draw transform is not in VERTEX), so lights placed in world units
+// only reached sprites near the origin; places lit by a light map turn
+// this on and their live lights (muzzle flashes, crates, consoles) land
+// where they are. Off elsewhere until those places are re-tuned.
+uniform bool room_lights = false;
 
 varying vec2 world_pos;
+varying vec2 room_pos;
 varying vec4 vcol;
 
 void vertex() {
 	world_pos = VERTEX;          // the voxel layer is unscaled under the game node: local = world
+	vec2 gp = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	room_pos = mat2(room_inv_basis.xy, room_inv_basis.zw) * gp + room_inv_origin;
 	vcol = COLOR;
 }
 
@@ -391,6 +413,8 @@ void fragment() {
 
 	// local lights (mining impacts, engines, furnaces) in world space
 	vec2 wp = world_pos + Jw * (Ji * (hp - p0));        // world ground position of the hit
+	vec2 rp = room_pos + mat2(dFdx(room_pos), dFdy(room_pos)) * (Ji * (hp - p0));
+	if (room_lights) wp = rp;
 	vec2 nw = length(n.xy) > 1e-4 ? normalize(Jw * (Ji * n.xy)) * length(n.xy) : vec2(0.0);
 	vec3 nW = normalize(vec3(nw, n.z));
 	float hw = hz * voxel_world;
@@ -403,6 +427,16 @@ void fragment() {
 		att *= att;
 		float ld = max(dot(nW, Lv / max(dist, 1e-3)), 0.0);
 		col += albedo * light_col[i].rgb * light_col[i].a * ld * att * 2.0;
+	}
+	if (lightmap_k > 0.0) {
+		vec2 luv = (rp - lightmap_rect.xy) / lightmap_rect.zw;
+		if (luv.x >= 0.0 && luv.y >= 0.0 && luv.x <= 1.0 && luv.y <= 1.0) {
+			// light from above: tops catch the full pool, walls facing it
+			// some, and taller things stand a little nearer the lamp
+			float up = 0.45 + 0.55 * max(nW.z, 0.0);
+			float near_k = 1.0 + 0.3 * clamp(hw / 48.0, 0.0, 1.0);
+			col += albedo * texture(lightmap, luv).rgb * lightmap_k * up * near_k;
+		}
 	}
 
 	col += albedo * emit;

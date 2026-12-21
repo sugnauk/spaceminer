@@ -1,0 +1,157 @@
+extends RefCounted
+## v0.153 cosy sci-fi interiors: one lighting look for every on-foot place
+## (home base, hangars, your ship, boarded ships, derelicts, the prison).
+## Each place keeps its dark, cool-blue ambient low and gets its light from
+## pools under the ceiling lamps (warm amber by default) and thin cool
+## accents along walls and consoles, the way a lived-in ship reads at night.
+## Station shop levels (exchange.gd, sales_hall.gd) keep their own bright
+## retail look and do not use this.
+##
+##     InteriorLight.mood(vox.material, "home")
+##     var lm := InteriorLight.Map.new(Rect2(0, 0, w, h))
+##     lm.pool(lamp_p, 150.0, InteriorLight.WARM)
+##     lm.strip(a, b, 18.0, InteriorLight.CYAN, 0.4)
+##     lm.apply(vox.material)      # before any Voxel.Baked layer bakes
+##
+## The map is painted once into a small texture the voxel shader samples in
+## world space (voxel.gdshader `lightmap`), so a deck can have a hundred
+## lamps where live lights stop at twelve.
+
+const WARM := Color(1.0, 0.74, 0.46)       # amber ceiling pool (about 2700 K)
+const SOFT := Color(1.0, 0.82, 0.6)        # paler warm white for big halls
+const CYAN := Color(0.3, 0.82, 1.0)        # console and wall-strip accent
+const TEAL := Color(0.25, 0.95, 0.8)
+const RED := Color(1.0, 0.24, 0.14)        # emergency light
+const SODIUM := Color(1.0, 0.58, 0.22)     # prison and mine sodium lamps
+
+## Shader look per place: sun (here a soft key light from above), ambient,
+## fill and rim, plus how strong the light map reads (k).
+const MOODS := {
+	# your base: warm and homely, deep blue shadows between lamps
+	"home": {"sun_col": Color(1.0, 0.86, 0.7), "sun_power": 0.55, "amb": Color(0.12, 0.14, 0.2),
+		"fill": Color(0.26, 0.3, 0.4), "rim": Color(1.0, 0.62, 0.32), "k": 1.7},
+	# hangar halls: brighter work light, cool fill, amber pools
+	"hangar": {"sun_col": Color(0.92, 0.9, 0.88), "sun_power": 0.55, "amb": Color(0.11, 0.14, 0.2),
+		"fill": Color(0.28, 0.34, 0.44), "rim": Color(1.0, 0.6, 0.3), "k": 1.25},
+	# your own ship: a dim cabin, warm lamps, cyan consoles
+	"ship": {"sun_col": Color(1.0, 0.84, 0.66), "sun_power": 0.4, "amb": Color(0.08, 0.1, 0.16),
+		"fill": Color(0.22, 0.27, 0.38), "rim": Color(1.0, 0.6, 0.3), "k": 1.05},
+	# someone else's ship you board: cold, half-powered, emergency light
+	"boarded": {"sun_col": Color(0.85, 0.9, 1.0), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.13),
+		"fill": Color(0.2, 0.24, 0.32), "rim": Color(1.0, 0.45, 0.25), "k": 1.45},
+	# derelict sites and on-foot jobs: dark, a few working lamps
+	"derelict": {"sun_col": Color(0.9, 0.88, 0.85), "sun_power": 0.34, "amb": Color(0.08, 0.085, 0.11),
+		"fill": Color(0.2, 0.22, 0.28), "rim": Color(1.0, 0.5, 0.28), "k": 1.15},
+	# Gravelock: sodium-lit rock and cold cell blocks
+	"prison": {"sun_col": Color(0.88, 0.9, 0.95), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.12),
+		"fill": Color(0.2, 0.23, 0.3), "rim": Color(1.0, 0.52, 0.24), "k": 1.0},
+}
+
+## Range kept in the 8-bit texture: painted light up to this bright.
+const RANGE := 1.6
+
+## Set the place's shader look on a voxel material. Keeps `bands`, `grain`
+## and the palette as each place set them.
+static func mood(mat: ShaderMaterial, key: String):
+	var m: Dictionary = MOODS.get(key, MOODS.home)
+	mat.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
+	mat.set_shader_parameter("sun_col", m.sun_col)
+	mat.set_shader_parameter("sun_power", float(m.sun_power))
+	mat.set_shader_parameter("amb_col", m.amb)
+	mat.set_shader_parameter("fill_col", m.fill)
+	mat.set_shader_parameter("rim_col", m.rim)
+	mat.set_meta("interior_k", float(m.k))
+
+## Light map painted in world units. Cell is world units per texel; the
+## texture is filtered, so 8-12 is plenty for pools 100+ wide.
+class Map:
+	var rect: Rect2
+	var cell: float
+	var w: int
+	var h: int
+	var buf: PackedFloat32Array   # rgb per texel
+	var tex: ImageTexture
+
+	func _init(r: Rect2, c := 8.0):
+		cell = c
+		# no bigger than 512 a side (very large halls get coarser cells)
+		cell = maxf(cell, maxf(r.size.x, r.size.y) / 512.0)
+		w = maxi(2, ceili(r.size.x / cell))
+		h = maxi(2, ceili(r.size.y / cell))
+		rect = Rect2(r.position, Vector2(w, h) * cell)
+		buf = PackedFloat32Array()
+		buf.resize(w * h * 3)
+
+	## A round pool of light under a lamp: radius r (world units), smooth
+	## falloff with a soft bright core.
+	func pool(p: Vector2, r: float, col: Color, k := 1.0):
+		_paint(p, p, r, col, k)
+
+	## A strip of light along a wall, rail or console row: w wide each side.
+	func strip(a: Vector2, b: Vector2, wd: float, col: Color, k := 0.5):
+		_paint(a, b, wd, col, k)
+
+	func _paint(a: Vector2, b: Vector2, r: float, col: Color, k: float):
+		if r <= 0.0 or k <= 0.0:
+			return
+		var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(r, r) - rect.position) / cell
+		var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(r, r) - rect.position) / cell
+		var x0 := maxi(0, floori(lo.x))
+		var y0 := maxi(0, floori(lo.y))
+		var x1 := mini(w - 1, ceili(hi.x))
+		var y1 := mini(h - 1, ceili(hi.y))
+		var ab := b - a
+		var ll := ab.length_squared()
+		var cr := col.r * k
+		var cg := col.g * k
+		var cb := col.b * k
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				var q := rect.position + Vector2(x + 0.5, y + 0.5) * cell
+				var d: float
+				if ll < 1e-4:
+					d = q.distance_to(a)
+				else:
+					var tt := clampf((q - a).dot(ab) / ll, 0.0, 1.0)
+					d = q.distance_to(a + ab * tt)
+				if d >= r:
+					continue
+				var f := 1.0 - d / r
+				f = f * f * (0.7 + 0.3 * f)
+				var i := (y * w + x) * 3
+				buf[i] += cr * f
+				buf[i + 1] += cg * f
+				buf[i + 2] += cb * f
+
+	## Bake the painted light into a texture.
+	func texture() -> ImageTexture:
+		if tex != null:
+			return tex
+		var bytes := PackedByteArray()
+		bytes.resize(w * h * 4)
+		bytes.fill(255)
+		for i in range(buf.size()):
+			# soft shoulder so overlapping pools never clip hard
+			var v := buf[i]
+			v = v / (1.0 + v * 0.25)
+			bytes[i + i / 3] = clampi(int(v / RANGE * 255.0 + 0.5), 0, 255)
+		tex = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes))
+		return tex
+
+	## Light a voxel material with this map (call before Voxel.Baked bakes:
+	## it copies the material).
+	func apply(mat: ShaderMaterial, k := -1.0):
+		if k < 0.0:
+			k = float(mat.get_meta("interior_k", 1.0))
+		mat.set_shader_parameter("lightmap", texture())
+		mat.set_shader_parameter("lightmap_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+		mat.set_shader_parameter("lightmap_k", k * RANGE)
+		mat.set_shader_parameter("room_lights", true)
+
+	## Brightness of the map at a world point (tests, and placing props).
+	func at(p: Vector2) -> Color:
+		var c := ((p - rect.position) / cell).floor()
+		if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h:
+			return Color(0, 0, 0)
+		var i := (int(c.y) * w + int(c.x)) * 3
+		return Color(buf[i], buf[i + 1], buf[i + 2])

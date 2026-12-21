@@ -42,6 +42,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Voxel := preload("res://src/art/voxel.gd")
+const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Clutter := preload("res://src/art/clutter.gd")
@@ -101,6 +102,7 @@ var solids: Array = []
 var props: Array = []           # [model, pos, angle, slot, lift, order, scale?]
 var statics: Array = []         # [model, pos, angle, slot, lift, order, scale?]
 var lamps: Array = []
+var lmap                        # InteriorLight.Map of the deck (relight())
 var npcs: Array = []
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
@@ -158,11 +160,10 @@ func setup(game, o := {}):
 	add_child(world)
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
-	vox.material.set_shader_parameter("sun_dir", Vector3(-0.25, -0.45, 0.86))
-	vox.material.set_shader_parameter("sun_power", float(spec.sun))
+	# v0.153 cosy interiors: dim cool ambient, light from the lamps' pools
+	InteriorLight.mood(vox.material, "ship" if aboard else "hangar")
 	vox.material.set_shader_parameter("bands", 14.0)
 	vox.material.set_shader_parameter("grain", 0.1)
-	vox.material.set_shader_parameter("amb_col", spec.amb)
 	vox.set_tint(SLOT, Color("#e0823a"))
 	if g != null and g.get("db") != null:
 		# crate labels: ore colours, freight and contraband livery
@@ -176,6 +177,7 @@ func setup(game, o := {}):
 	if g != null and g.get("personal") != null:
 		g.personal.apply_tints(vox)
 	build()
+	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
 	world.add_child(floor_layer)
@@ -1056,8 +1058,36 @@ func refresh_bay():
 	ship = ShipLayout.new(hull_key, c, dims, hd)
 	fit_carrier()
 	ship.build(self, hold_fill())
+	relight()
 	player.p = keep_p
 	baked_scale = Vector2.ZERO
+
+## v0.153 cosy interiors (src/art/interior_light.gd): every lamp of the
+## deck painted once as a pool of light, soft white over the bays and warm
+## amber along the walkway, a cyan line where each bay meets the walkway,
+## a teal glow at the bay consoles and your ship's cabin. Rebuilt with the
+## ship's layout; the floor rebakes after it.
+func relight():
+	var lm := InteriorLight.Map.new(Rect2(-40, -90, W * T + 80, H * T + 130), 10.0)
+	var lamp: Dictionary = spec.lamp
+	var pr := clampf(float(lamp.r) * 0.55, 4.0 * T, 12.0 * T)
+	for l in lamps:
+		if not external and l.y < BAY_D * T:
+			lm.pool(l, pr, InteriorLight.SOFT, 0.9)
+		else:
+			lm.pool(l, pr * 0.8, InteriorLight.WARM, 1.0)
+	if not external and not aboard:
+		for b in bays:
+			var x0 := float(b.x0) * T
+			var x1 := x0 + float(b.w) * T
+			lm.strip(Vector2(x0 + T, BAY_D * T), Vector2(x1 - T, BAY_D * T), T * 0.9, InteriorLight.CYAN, 0.35)
+			lm.pool(Vector2((float(b.x0) + 0.9) * T, (BAY_D - 1.5) * T), T * 2.2, InteriorLight.TEAL, 0.5)
+		# a warm skirting glow along the back wall of the walkway
+		lm.strip(Vector2(T, (H - 0.6) * T), Vector2((W - 1) * T, (H - 0.6) * T), T * 1.2, InteriorLight.WARM, 0.25)
+	if ship != null:
+		ship.light(lm)
+	lmap = lm
+	lm.apply(vox.material)
 
 ## The flown launch (bay_exit.gd): once the hull starts to slide toward the
 ## open door, the chase camera takes over and you fly it out through the
@@ -1289,7 +1319,7 @@ func draw_statics(v):
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(focus) < b.distance_to(focus))
 	var lamp: Dictionary = spec.lamp
-	for i in range(mini(ls.size(), Voxel.MAX_LIGHTS)):
+	for i in range(mini(ls.size(), 0 if lmap != null else Voxel.MAX_LIGHTS)):
 		v.add_light(ls[i], float(lamp.h), float(lamp.r), lamp.col, 0.6)
 
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
@@ -1441,7 +1471,7 @@ func draw_room(v):
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	var lamp: Dictionary = spec.lamp
-	for i in range(mini(5, ls.size())):
+	for i in range(mini(0 if lmap != null else 5, ls.size())):
 		v.add_light(ls[i], float(lamp.h), float(lamp.r), lamp.col, 0.7)
 	if near is Dictionary:
 		v.add_light(near.p, floor_z(near.p) + 16.0, 50.0, Color(0.45, 0.95, 1.0), 1.0)

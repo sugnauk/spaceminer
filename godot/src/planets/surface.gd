@@ -150,8 +150,11 @@ func setup(game, o := {}):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
 	generate()
 	terrain.lamps = []
-	for l in map.lamps:
-		terrain.lamps.append([l, 30.0, 110.0, look.lamp, float(look.lamp_k)])
+	if str(map.kind) == "city":
+		city_light()
+	else:
+		for l in map.lamps:
+			terrain.lamps.append([l, 30.0, 110.0, look.lamp, float(look.lamp_k)])
 	floor_layer = terrain           # the parent's bake hook is ours now
 	world.add_child(vox)
 	fx_node = Node2D.new()
@@ -358,11 +361,29 @@ func site_look() -> Dictionary:
 	lk.merge(tints.get(str(site.get("ptype", "")), {}), true)
 	return lk
 
+## v0.153 cosy lighting in the capitals (src/art/interior_light.gd): every
+## street lamp of the district painted once into a light map for the ground
+## and everything on it, the neon cyan of the city's look with warm amber
+## and magenta pools mixed in, so the streets glow in colour between the
+## dark towers instead of a few live lamps around you.
+const CITY_POOLS := [Color(0.55, 0.9, 1.0), Color(1.0, 0.7, 0.42), Color(1.0, 0.4, 0.85), Color(1.0, 0.7, 0.42)]
+
+func city_light():
+	var lm := InteriorLight.Map.new(Rect2(0, 0, Gen.W * Gen.T, Gen.H * Gen.T), 10.0)
+	var i := 0
+	for l in map.lamps:
+		var h := absi(int(l.x * 7.0 + l.y * 13.0) / 24) + i
+		lm.pool(l, 160.0, CITY_POOLS[h % CITY_POOLS.size()], 1.0)
+		i += 1
+	lmap = lm
+	lm.apply(terrain.live.material, 1.15)
+	lm.apply(vox.material, 1.15)
+
 ## v0.94 cyberpunk capitals: always night, a dark sky tinted by the
 ## planet's type, dim moonlight, and the neon doing the lighting.
 func _city_look() -> Dictionary:
-	var lk := {"sun_dir": Vector3(-0.55, 0.3, 0.78), "sun_col": Color(1.0, 0.72, 0.62), "sun_power": 0.62, "amb_col": Color(0.26, 0.24, 0.36),
-		"fill_col": Color(0.32, 0.28, 0.44), "rim_col": Color(0.95, 0.35, 0.85), "rock_tint": Color(1, 1, 1),
+	var lk := {"sun_dir": Vector3(-0.55, 0.3, 0.78), "sun_col": Color(1.0, 0.72, 0.62), "sun_power": 0.5, "amb_col": Color(0.17, 0.16, 0.27),
+		"fill_col": Color(0.26, 0.23, 0.38), "rim_col": Color(0.95, 0.35, 0.85), "rock_tint": Color(1, 1, 1),
 		"zenith": Color(0.02, 0.02, 0.06), "haze": Color(0.2, 0.1, 0.28), "ranges": Color(0.08, 0.06, 0.14), "fog": Color(0.12, 0.06, 0.2, 0.0),
 		"lamp": Color(0.55, 0.9, 1.0), "lamp_k": 1.1}
 	var haze := {"desert": Color(0.34, 0.2, 0.1), "metallic": Color(0.3, 0.22, 0.14), "volcanic": Color(0.38, 0.1, 0.06), "toxic": Color(0.16, 0.24, 0.08),
@@ -1437,7 +1458,7 @@ func draw_room(v):
 		var lift := ground_lift(player.p) + player_bob(pose)
 		g.personal.draw(v, player.p, float(player.face), lift, player.p.y + 0.1, pose)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
-	var ls: Array = (map.lamps as Array).duplicate()
+	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(4, ls.size())):
 		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k))
