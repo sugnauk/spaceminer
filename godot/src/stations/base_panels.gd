@@ -112,7 +112,7 @@ class Planner extends CharPanels.Base:
 			var c: Dictionary = hm.cell(sel)
 			if not c.is_empty():
 				var m2: Dictionary = Home.MODULES[str(c.key)]
-				box.add_child(g.ui.title_lbl(str(m2.name).to_upper(), 16, Color.WHITE))
+				box.add_child(g.ui.title_lbl(hm.name_of(str(c.key)).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
 				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
@@ -163,18 +163,18 @@ class Planner extends CharPanels.Base:
 			var c: Dictionary = hm.cell(sel)
 			if not c.is_empty():
 				var m2: Dictionary = Home.MODULES[str(c.key)]
-				box.add_child(g.ui.title_lbl(str(m2.name).to_upper(), 16, Color.WHITE))
+				box.add_child(g.ui.title_lbl(hm.name_of(str(c.key)).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
 				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
-						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
+						g.notify("Sold: " + hm.name_of(str(c.key)), Color("#8fe07a"))
 					sel = -1
 					rebuild(), lock != ""))
 		for w in Home.WING_ORDER:
 			box.add_child(HSeparator.new())
-			var have: Array = hm.wing_cells(w).map(func(c): return str(Home.MODULES[str(c.key)].name))
+			var have: Array = hm.wing_cells(w).map(func(c): return hm.name_of(str(c.key)))
 			box.add_child(g.ui.lbl(str(Home.WING_NAMES[w]).to_upper(), 8, accent().lightened(0.4)))
 			box.add_child(g.ui.wrap_lbl("Built: " + (", ".join(have) if not have.is_empty() else "nothing yet"), 8, g.ui.C_DIM, 300))
 			var row := HFlowContainer.new()
@@ -185,7 +185,7 @@ class Planner extends CharPanels.Base:
 				var m3: Dictionary = Home.MODULES[key]
 				var lock3: String = hm.buy_lock(key)
 				var tip := str(m3.desc) + ("" if lock3 == "" else "\n" + lock3)
-				var b: Button = g.ui.btn("%s  ·  %s CR" % [str(m3.name), g.fmt(hm.cost_of(key))], func(): buy_room(key), lock3 != "", tip, 8)
+				var b: Button = g.ui.btn("%s  ·  %s CR" % [hm.name_of(key), g.fmt(hm.cost_of(key))], func(): buy_room(key), lock3 != "", tip, 8)
 				row.add_child(b)
 			if w == "west":
 				# v0.180 the armoury's fittings: gun walls and suit pods
@@ -215,7 +215,7 @@ class Planner extends CharPanels.Base:
 
 	## Buy a room for a hub base from the planner (it joins its wing).
 	func buy_room(key: String) -> bool:
-		var nm := str(Home.MODULES[key].name)
+		var nm: String = g.home.name_of(key)
 		var ok: bool = g.home.buy(key) >= 0
 		if ok:
 			dirty = true
