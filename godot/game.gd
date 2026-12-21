@@ -89,6 +89,7 @@ var dogfight              # shots, attack runs, lead marker (src/flight/dogfight
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
+var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
 var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
@@ -338,6 +339,9 @@ func _ready():
 	stores.register(sguns)
 	tactics = preload("res://src/flight/tactics.gd").new(self)
 	tactics.connect_bus()
+	abilities = preload("res://src/flight/abilities.gd").new(self)
+	stores.register(abilities)
+	abilities.connect_bus()
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -1326,7 +1330,7 @@ func _process(dt: float):
 	# the galaxy map's own keys (F focuses) must not run the tractor behind it
 	var gm = ui.get("galaxy_ctrl")
 	var unload: bool = Input.is_action_pressed("unload") and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
-	sim_step(dt * mfx.time_scale(dt), trigger, aim, aim_at, unload)
+	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
 	update_camera(dt, S.velocity * 0.15)
@@ -1516,7 +1520,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["use", "return", "autopilot", "assist", "overlay", "pip_wep", "pip_shd", "pip_eng", "pip_reset", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
+	for a in ["use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
 			do_action(a)
 			break
@@ -1548,14 +1552,8 @@ func do_action(a: String):
 			saver.save_settings()
 		"overlay":
 			overlay = not overlay
-		"pip_wep":
-			pilot.add_pip("wep")
-		"pip_shd":
-			pilot.add_pip("shd")
-		"pip_eng":
-			pilot.add_pip("eng")
-		"pip_reset":
-			pilot.balance_pips()
+		"ability_1", "ability_2", "ability_3":
+			abilities.use(int(a.right(1)) - 1)
 		"missile":
 			pilot.fire_missile()
 		"flares":

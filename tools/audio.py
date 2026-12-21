@@ -998,6 +998,83 @@ def ship_sfx():
     write_wav("sw_distort", norm(lp_fast(ds, 5000), 0.45))
 
 
+def ability_sfx():
+    """Ship special abilities (abilities.gd, v0.192): the wind-ups, each
+    ability's release, the ready chime, the deny buzz and the multi-kill
+    sting. Own random stream so the other sounds stay byte-identical."""
+    r = np.random.default_rng(9191)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    # wind-up: a rising electric swell
+    n = int(SR * 0.4)
+    fr = np.linspace(200, 900, n)
+    ch = (saw(fr, 0.4) * 0.3 + sine(fr * 2, 0.4) * 0.4) * np.linspace(0.1, 1.0, n) ** 2
+    ch += highpass(nz(n), 3000) * np.linspace(0.0, 0.3, n)
+    write_wav("ab_charge", norm(lp_fast(ch, 4000), 0.5))
+    # lance wind-up: a longer, higher whine that climbs
+    n = int(SR * 1.1)
+    fr = np.linspace(300, 2600, n)
+    lc = sine(fr, 1.1) * 0.5 + sine(fr * 1.5, 1.1) * 0.25 + highpass(nz(n), 4000) * 0.1
+    write_wav("ab_lance_charge", norm(lc * np.linspace(0.05, 1.0, n) ** 1.5, 0.5))
+    # arc wave: a thunder crack with crackling tail
+    n = int(SR * 1.0)
+    ck = highpass(nz(n), 1500) * env(n, 0.0005, 0.05) * 1.2
+    cr = np.zeros(n)
+    for k in range(30):
+        s0 = int(SR * r.uniform(0.0, 0.8)); m = int(SR * 0.012)
+        cr[s0:s0 + m] += highpass(nz(m), 2500) * r.uniform(0.2, 0.7) * np.exp(-s0 / SR * 3)
+    bm = sine(np.linspace(90, 35, n), 1.0) * env(n, 0.001, 0.35) * 1.1 + lp_fast(nz(n), 400) * env(n, 0.002, 0.3)
+    write_wav("ab_arc", norm(ck + cr + bm, 0.95))
+    # EMP: a deep warping thoom with a falling electric warble
+    n = int(SR * 1.2)
+    th = sine(np.linspace(140, 30, n), 1.2) * env(n, 0.002, 0.5) * 1.2
+    wb = square(np.linspace(900, 120, n) + 80 * np.sin(np.arange(n) / SR * 2 * np.pi * 18), 1.2, 0.5) * env(n, 0.002, 0.25) * 0.25
+    write_wav("ab_emp", norm(lp_fast(th + wb + lp_fast(nz(n), 600) * env(n, 0.002, 0.3) * 0.7, 3500), 0.95))
+    # swarm rockets: a ripple of launches with a hiss
+    n = int(SR * 0.6)
+    rk = np.zeros(n)
+    for k in range(8):
+        s0 = int(SR * k * 0.035); m = int(SR * 0.25)
+        seg = (lp_fast(nz(m), 2000) * 0.6 + sine(np.linspace(220, 90, m), 0.25) * 0.5) * env(m, 0.001, 0.07)
+        rk[s0:s0 + m] += seg[: max(0, min(m, n - s0))]
+    rk += highpass(nz(n), 3500) * env(n, 0.01, 0.25) * 0.25
+    write_wav("ab_rockets", norm(rk, 0.85))
+    # lance shot: a huge electric discharge and a deep punch
+    n = int(SR * 1.3)
+    ls = highpass(nz(n), 1200) * env(n, 0.0003, 0.08) * 1.3 + sine(np.linspace(3000, 200, n), 1.3) * env(n, 0.0005, 0.12) * 0.7
+    ls += sine(np.linspace(80, 28, n), 1.3) * env(n, 0.001, 0.45) * 1.3 + lp_fast(nz(n), 500) * env(n, 0.002, 0.4) * 0.6
+    write_wav("ab_lance", norm(ls, 0.98))
+    # shield overcharge: a bright rising shimmer and a hum
+    n = int(SR * 0.9)
+    sh = (sine(np.linspace(600, 1200, n), 0.9) + 0.6 * sine(np.linspace(900, 1800, n), 0.9) + 0.3 * sine(np.linspace(1500, 3000, n), 0.9)) * env(n, 0.02, 0.4)
+    sh += sine(110, 0.9) * env(n, 0.05, 0.6) * 0.5
+    write_wav("ab_shield", norm(sh, 0.7))
+    # vector dash: a sharp whoosh
+    n = int(SR * 0.35)
+    wh = lp_fast(nz(n), 1800) * np.sin(np.linspace(0, np.pi, n)) ** 2 + sine(np.linspace(400, 1400, n), 0.35) * env(n, 0.002, 0.1) * 0.3
+    write_wav("ab_dash", norm(wh, 0.7))
+    # ready: a two-note chime
+    n = int(SR * 0.4)
+    rd = np.zeros(n)
+    for k, f in enumerate((880, 1320)):
+        s0 = int(SR * k * 0.08); m = n - s0
+        rd[s0:] += (sine(f, m / SR) + 0.4 * sine(f * 2, m / SR))[:m] * env(m, 0.002, 0.15) * 0.5
+    write_wav("ab_ready", norm(rd, 0.45))
+    # deny: a short low buzz
+    n = int(SR * 0.18)
+    write_wav("ab_deny", norm(square(180, 0.18, 0.4) * env(n, 0.002, 0.08) * 0.5 + square(140, 0.18, 0.5) * env(n, 0.002, 0.08) * 0.3, 0.4))
+    # multi-kill: a punchy rising brass-like sting
+    n = int(SR * 0.7)
+    mk = np.zeros(n)
+    for k, f in enumerate((392, 523, 784)):
+        s0 = int(SR * k * 0.07); m = n - s0
+        mk[s0:] += (saw(f, m / SR) * 0.4 + sine(f, m / SR) * 0.6)[:m] * env(m, 0.003, 0.25)
+    mk += sine(np.linspace(100, 45, n), 0.7) * env(n, 0.001, 0.2) * 0.8
+    write_wav("ab_multi", norm(lp_fast(mk, 5000), 0.8))
+
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -1018,6 +1095,9 @@ if __name__ == "__main__":
     if "--ship-guns" in sys.argv:
         ship_sfx()
         raise SystemExit
+    if "--abilities" in sys.argv:
+        ability_sfx()
+        raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
@@ -1029,3 +1109,4 @@ if __name__ == "__main__":
     hangar_door_sfx()
     gun_sfx()
     ship_sfx()
+    ability_sfx()

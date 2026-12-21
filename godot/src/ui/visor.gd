@@ -7,8 +7,8 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 
 ## Two thin arc gauges round the ship: shield (outer) and hull (inner) on the
-## left, energy (outer) and heat (inner) on the right; power pips (W/S/E)
-## under the ship, speed and flight assist above.
+## left, energy (outer) and heat (inner) on the right; the ship's abilities
+## (keys 1-3, abilities.gd) under the ship, speed and flight assist above.
 class Gauges extends Control:
 	const R := 82.0           # inner arc radius at the default zoom
 	const SPAN := 0.62        # half-angle of each arc (radians)
@@ -18,8 +18,7 @@ class Gauges extends Control:
 	var v := {"shield": 0.0, "hull": 1.0, "energy": 1.0, "heat": 0.0}
 	var t := {"shield": "", "hull": "", "energy": "", "heat": ""}
 	var warn := {"shield": false, "hull": false, "energy": false, "heat": false}
-	var pips := [2, 2, 2]
-	var pip_max := 4
+	var abil: Array = []      # abilities.gd hud_slots()
 	var speed := ""
 	var mode := ""
 
@@ -64,15 +63,33 @@ class Gauges extends Control:
 			draw_string_outline(font, Vector2(-60.0, -r - 30.0), speed, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize + 4, 4, Color(0, 0, 0, 0.7))
 			draw_string(font, Vector2(-60.0, -r - 30.0), speed, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize + 4, Style.CYAN)
 			draw_string(font, Vector2(-60.0, -r - 16.0), mode, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize - 2, Style.DIM)
-		# power pips under the ship: a stack of bars per system
-		var names := ["W", "S", "E"]
-		for i in range(3):
-			var x := -30.0 + i * 24.0
-			for k in range(pip_max):
-				var y := r + 6.0 - k * 5.0 + 22.0
-				var on: bool = k < int(pips[i])
-				draw_rect(Rect2(x, y, 14.0, 3.0), Style.ACCENT if on else Color(Style.STEEL, 0.7))
-			draw_string(font, Vector2(x - 2.0, r + 44.0), names[i], HORIZONTAL_ALIGNMENT_CENTER, 18.0, fsize - 2, Style.DIM)
+		# ship abilities under the ship: a tile per key with a cooldown sweep
+		var bw := 34.0
+		var gap := 8.0
+		var x0 := -(abil.size() * bw + (abil.size() - 1) * gap) * 0.5
+		for i in range(abil.size()):
+			var a: Dictionary = abil[i]
+			var rc := Rect2(x0 + i * (bw + gap), r + 14.0, bw, bw)
+			var col: Color = a.col
+			if not a.built:
+				col = Color(Style.STEEL, 0.8)
+			elif a.low and float(a.cd) <= 0.0:
+				col = col.lerp(Color(Style.STEEL, 1.0), 0.6)
+			var pulse := float(a.pulse)
+			if pulse > 0.0:
+				draw_rect(rc.grow(3.0 + 5.0 * (1.0 - pulse)), Color(col, 0.5 * pulse), false, 2.0)
+			draw_rect(rc, Color(0.02, 0.04, 0.07, 0.72))
+			draw_rect(Rect2(rc.position, Vector2(bw, bw * 0.4)), Color(col, 0.16))
+			if float(a.cd) > 0.0:
+				draw_rect(Rect2(rc.position, Vector2(bw, bw * float(a.cd))), Color(0, 0, 0, 0.55))
+			var bc := col if float(a.cd) <= 0.0 else Color(col, 0.45)
+			if a.charging:
+				bc = Color.WHITE.lerp(col, 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03))
+			draw_rect(rc, bc, false, 2.0 if float(a.cd) <= 0.0 else 1.0)
+			var label: String = str(a.short) if float(a.cd) <= 0.0 else str(a.secs)
+			draw_string_outline(font, rc.position + Vector2(0, bw * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 1, 3, Color(0, 0, 0, 0.8))
+			draw_string(font, rc.position + Vector2(0, bw * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 1, col.lightened(0.3) if float(a.cd) <= 0.0 else Style.DIM)
+			draw_string(font, rc.position + Vector2(0, bw + 12.0), str(a.key), HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 3, Style.DIM)
 
 	func _text(p: Vector2, s: String, col: Color, al: int):
 		if s != "":

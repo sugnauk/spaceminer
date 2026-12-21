@@ -7,6 +7,8 @@ extends SceneTree
 ## fac: the enemy faction (default vharr).
 ## mix: comma list of classes (default fighter,fighter,interceptor,gunship);
 ## a "cruiser" or "battleship" in it shows turret arcs. Run under xvfb-run.
+## abil: ship abilities to fire, "slot@seconds" comma list (slot 1-3), e.g.
+## "2@3.4" fires ability 2 at 3.4 s (abilities.gd); full energy each time.
 
 var game: Node
 var frame := 0
@@ -18,6 +20,9 @@ var hull := ""
 var start := -1
 var guns := ""
 var fac := "vharr"
+var abil := ""
+var t0 := 0.0            # game time at the start: abilities and the shot go by it
+var fired := {}
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -28,6 +33,7 @@ func _initialize():
 	if args.size() >= 5: hull = args[4]
 	if args.size() >= 6: guns = args[5]
 	if args.size() >= 7: fac = args[6]
+	if args.size() >= 8: abil = args[7]
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -61,6 +67,7 @@ func _process(_dt: float) -> bool:
 			for i in range(g.sguns.hardpoints().size()):
 				g.sguns.set_kind(i, gl[mini(i, gl.size() - 1)])
 		start = frame
+		t0 = float(g.time)
 	if start > 0:
 		g.bot_fire = true
 		var df = g.get("dogfight")
@@ -73,13 +80,23 @@ func _process(_dt: float) -> bool:
 		g.S.flag_hp = g.combat.flag_max()
 		g.S.fuel = 1e6
 		g.zoom = zoom
+	if start > 0 and g.get("rewards") != null and g.rewards.card != null and g.rewards.card.visible:
+		g.rewards.close_card()      # no level-up card over the shot
+	if start > 0 and abil != "" and g.get("abilities") != null:
+		for e in abil.split(","):
+			var bits := e.split("@")
+			if bits.size() == 2 and not fired.has(e) and float(g.time) - t0 >= float(bits[1]):
+				fired[e] = true
+				g.S.energy = float(g.ship.st.capacitor)
+				g.abilities.cds.clear()
+				print("ability %s: %s" % [bits[0], g.abilities.use(int(bits[0]) - 1)])
 	if start > 0 and frame % 30 == 0:
 		var df2 = g.dogfight
 		var mine := 0
 		for o in df2.b_own:
 			if o == 0: mine += 1
 		print("t=%.1f bolts mine=%d enemy=%d target=%d fight=%s stats=%s" % [(frame - start) / 60.0, mine, df2.b_own.size() - mine, df2.target_id, df2.in_fight(), g.cfx.stats])
-	if start > 0 and frame == start + int(secs * 60.0):
+	if start > 0 and ((abil == "" and frame == start + int(secs * 60.0)) or (abil != "" and float(g.time) - t0 >= secs)):
 		root.get_texture().get_image().save_png(out)
 		quit()
 	return false
