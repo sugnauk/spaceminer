@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.157.0 (2026-12-21)
+
+- Your hub's and plants' surplus of common materials now ships as real freight to the station in reach that pays best for it, filling that station's store instead of vanishing into the exchange. Corp > Industry shows where it went.
+
 ## v0.156.1 (2026-12-21)
 
 - Gravelock intake now puts you in an orange prison jumpsuit, bare-headed and without armour or pack; your own gear is back on when you escape or are released.
