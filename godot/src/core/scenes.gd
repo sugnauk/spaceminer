@@ -398,7 +398,7 @@ class JumpTunnel extends Seq:
 		tr.rate = lerpf(float(tr.get("rate", 1.0)), want, minf(1.0, dt * 2.0))
 		tr.off = off
 		tr.on_t = float(tr.get("on_t", 0.0)) + dt * on
-	## v0.196 the tunnel in true perspective: a camera rides behind the ship
+	## v0.198 the tunnel in true perspective: a camera rides behind the ship
 	## down a tube of voxel blocks (lit inner faces, dark caps facing you, a
 	## glowing panel here and there) that rush past at real depth, so near
 	## blocks sweep by and far ones crawl. Light ribbons hang inside the tube

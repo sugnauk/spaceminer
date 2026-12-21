@@ -742,7 +742,7 @@ func draw(dr, _wi: int):
 		if g.zoom < 0.55 or near:
 			dr.label(gt.p + Vector2(0, -290), str(gt.name).to_upper(), col, 8 if g.zoom >= 0.55 else int(clampf(8.0 / g.zoom, 8, 60)))
 
-## v0.196: the horizon is the mouth of a well. Under it the portal drops
+## v0.198: the horizon is the mouth of a well. Under it the portal drops
 ## away in voxel terraces to a glowing floor, seen in perspective from the
 ## camera: the deep end slides toward the camera and down the screen with
 ## the view's tilt, so flying round the gate shows its far inner wall and
