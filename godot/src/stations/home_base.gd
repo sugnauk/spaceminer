@@ -1350,6 +1350,9 @@ func _process(dt: float):
 	step_sleep(dt)
 	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated):
 		walk(dt)
+	# hold thrust in the pilot seat to launch (controls audit)
+	if g.controls.seat_launch(dt, bool(player.seated) and not leaving and modal == null and not busy and arrive < 0.0 and launch < 0.0):
+		start_launch()
 	step_range(dt)
 	update_near()
 	var vs := get_viewport_rect().size
@@ -1619,7 +1622,7 @@ func interact_ship(s: Dictionary):
 			player.seated = true
 			player.p = ship.seat_p
 			player.face = -PI * 0.5
-			g.notify(g.controls.fill("At the helm: {launch} to launch, {interact} to get up"), Color("#7fd3ff"))
+			g.notify(g.controls.fill("At the helm: hold {launch} to launch, {interact} to get up"), Color("#7fd3ff"))
 		"bench":
 			open_modal(CraftWin.Bench.new(g, self, "ship"))
 		"cargo":

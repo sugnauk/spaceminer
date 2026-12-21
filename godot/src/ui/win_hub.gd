@@ -23,7 +23,7 @@ const Routes := preload("res://src/ui/routes.gd")
 
 ## Touch bottom bar: these five, then "More" for the rest (proposal 5.3).
 const TOUCH_MAIN := ["home", "contracts", "map", "inventory", "ship"]
-const SET_CARD := "ui_v058_card"      # settings: the "controls changed" card was seen (v0.58 scheme)
+const SET_CARD := "ui_v190_card"      # settings: the "controls changed" card was seen (controls audit scheme)
 const DIGITS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 
 var ui
@@ -407,9 +407,10 @@ func mark_card_seen():
 func show_controls_card():
 	var c = g.controls
 	var lines := [
-		"One interact key: fly into a docking lane, over your base pad, beside your capital ship, alongside a disabled ship or into a planet's landing zone and press %s (pad: A, touch: USE). Exchanges no longer dock you automatically." % c.prompt("use", "kb"),
-		"%s also sends loader drones, resumes the autopilot and gets you out of the seat. Missiles %s, flares %s, scanner %s." % [c.prompt("use", "kb"), c.prompt("missile", "kb"), c.prompt("flares", "kb"), c.prompt("ping", "kb")],
-		"Flight assist, the logistics overlay, weapons free and interdiction moved to the pilot console (%s or middle click), with power and special missiles. The one-letter window keys are gone: %s opens every app." % [c.prompt("quick_menu", "kb"), c.prompt("wristlink", "kb")],
+		"Launch: in the pilot seat, hold %s (thrust). Space now only fires and mines in flight." % c.prompt("move_up", "kb"),
+		"On foot: %s throws a grenade, %s takes a health shot, %s / %s change gun and the mouse wheel zooms everywhere. Left mouse fires." % [c.prompt("grenade", "kb"), c.prompt("medpen", "kb"), c.prompt("gun_prev", "kb"), c.prompt("gun_next", "kb")],
+		"Gamepad: %s sets a course to your tracked mission, hold %s to cruise, %s pings the scanner; zoom is on the pilot console." % [c.prompt("nav", "pad"), c.prompt("cruise", "pad"), c.prompt("ping", "pad")],
+		"The prompt line at the bottom left now shows the keys for what you're doing: fighting, travelling or mining.",
 		"Change any key in Settings > Controls.",
 	]
 	for ch in ui.modal.get_children():

@@ -43,6 +43,7 @@ const CAPTURE_GRACE := 0.25     # s: ignore input right after a rebind starts
 const NAV_FIRST := 0.32         # s: left stick menu navigation, first repeat
 const NAV_REPEAT := 0.11        # s: then every
 const AIM_REACH := 260.0        # flight: aim stick points this far ahead
+const SEAT_HOLD := 0.35         # s: hold thrust this long in the pilot seat to launch
 
 const CATS := ["Movement", "Flight", "Combat on foot", "On foot", "Hangar and decor", "Menus and windows", "Galaxy map", "Photo mode"]
 
@@ -79,23 +80,23 @@ const DEFS := [
 	# v0.58: one interact key in flight (src/flight/interact.gd): dock,
 	# land, board, land aboard your capital, send drones, resume autopilot,
 	# walk the ship. E / A, the same as "interact" on foot.
-	["cruise", "Cruise (hold: fast travel at 5x speed)", "Flight", "flight", [KEY_CTRL], [], {"pad": "quick"}],
+	["cruise", "Cruise (hold: fast travel at 5x speed)", "Flight", "flight", [KEY_CTRL], [JOY_BUTTON_LEFT_STICK], {}],
 	["lightspeed", "Lightspeed hop (waypoint, else the far marker ahead; again cancels)", "Flight", "flight", [KEY_B], [], {"pad": "quick"}],
-	["nav", "Course to the tracked mission (resumes a paused course; again clears it)", "Flight", "flight", [KEY_N], [], {"pad": "quick"}],
+	["nav", "Course to the tracked mission (resumes a paused course; again clears it)", "Flight", "flight", [KEY_N], [JOY_BUTTON_Y], {}],
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["sub_aim", "Aim at a subsystem (hull, engines, weapons, shields)", "Flight", "flight", [KEY_T], [], {"pad": "quick"}],
 	["missile_cycle", "Cycle special missiles", "Flight", "flight", [], [], {"kb": "quick", "pad": "quick"}],
 	["unload", "Unload to transport (tractor)", "Flight", "flight", [KEY_F], [JOY_BUTTON_X], {}],
-	["ping", "Scanner ping", "Flight", "flight", [KEY_V], [JOY_BUTTON_Y], {}],
+	["ping", "Scanner ping", "Flight", "flight", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["autopilot", "Resume autopilot to the waypoint", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
 	["pip_wep", "Power to weapons", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_UP], {}],
 	["pip_shd", "Power to shields", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_LEFT], {}],
 	["pip_eng", "Power to engines", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["pip_reset", "Balance power", "Flight", "flight", [KEY_4], [], {"pad": "quick"}],
-	["zoom_in", "Zoom in", "Flight", "flight", ["m4"], [JOY_BUTTON_RIGHT_STICK], {}],
-	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [JOY_BUTTON_LEFT_STICK], {}],
+	["zoom_in", "Zoom in", "Flight", "flight", ["m4"], [], {"pad": "quick"}],
+	["zoom_out", "Zoom out", "Flight", "flight", ["m5"], [], {"pad": "quick"}],
 	["waypoint", "Set waypoint at the pointer", "Flight", "flight", ["m2"], [], {"pad": "wristlink"}],
 	["return", "Return to drop-off", "Flight", "flight", [KEY_R], [], {"pad": "quick"}],
 	# v0.58: rarely used flight commands live on the pilot console (and can
@@ -108,17 +109,17 @@ const DEFS := [
 	["leave_seat", "Leave the pilot seat and walk the ship (autopilot or parked)", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
 	["land", "Land at a planet or moon (in a landing zone)", "Flight", "flight", [], [], {"kb": "use", "pad": "use"}],
 
-	["fire", "Fire weapon", "Combat on foot", "combat", ["m1", KEY_F], ["a5+"], {}],
+	["fire", "Fire weapon", "Combat on foot", "combat", ["m1"], ["a5+"], {}],
 	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
 	["reload", "Reload", "Combat on foot", "combat", [KEY_R], [JOY_BUTTON_X], {}],
 	["roll", "Dodge roll", "Combat on foot", "combat", [KEY_SPACE], [JOY_BUTTON_B], {}],
-	["medpen", "Health shot", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
-	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_RIGHT_SHOULDER], {}],
+	["medpen", "Health shot", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], {}],
+	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
 	["suit_light", "Suit light on/off (off: harder to spot in the dark)", "Combat on foot", "combat", [KEY_L], [JOY_BUTTON_DPAD_UP], {}],
 	["foot_flare", "Throw a flare (night jobs on planets: lights the ground)", "Combat on foot", "combat", [KEY_G], [JOY_BUTTON_LEFT_STICK], {}],
-	["gun_next", "Next weapon", "Combat on foot", "combat", ["m5"], [JOY_BUTTON_DPAD_RIGHT], {}],
-	["gun_prev", "Previous weapon", "Combat on foot", "combat", ["m4"], [JOY_BUTTON_DPAD_LEFT], {}],
+	["gun_next", "Next weapon", "Combat on foot", "combat", [KEY_X], [JOY_BUTTON_DPAD_RIGHT], {}],
+	["gun_prev", "Previous weapon", "Combat on foot", "combat", [KEY_Z], [JOY_BUTTON_DPAD_LEFT], {}],
 	["gun_1", "Weapon 1", "Combat on foot", "combat", [KEY_1], [], {"pad": "gun_next"}],
 	["gun_2", "Weapon 2", "Combat on foot", "combat", [KEY_2], [], {"pad": "gun_next"}],
 	["gun_3", "Weapon 3", "Combat on foot", "combat", [KEY_3], [], {"pad": "gun_next"}],
@@ -128,7 +129,9 @@ const DEFS := [
 	["interact", "Interact / use", "On foot", "foot", [KEY_E, KEY_ENTER], [JOY_BUTTON_A], {}],
 	["interact_alt", "Interact (alternate, shops and base)", "On foot", "shop", [], [], {"kb": "interact", "pad": "interact"}],
 
-	["launch", "Launch (from the pilot seat)", "Hangar and decor", "hangar", [KEY_SPACE], [JOY_BUTTON_X], {}],
+	# controls audit (v0.190): hold thrust in the pilot seat to launch, so
+	# Space only ever fires in flight; bind a key here to launch on a press
+	["launch", "Launch (from the pilot seat: hold thrust)", "Hangar and decor", "hangar", [], [JOY_BUTTON_X], {"kb": "move_up"}],
 	["decor_place", "Decorate: place / pick up", "Hangar and decor", "decor", ["m1"], ["a5+"], {}],
 	["decor_cancel", "Decorate: drop the selection", "Hangar and decor", "decor", ["m2"], [], {"pad": "decor_done"}],
 	["decor_turn", "Decorate: turn", "Hangar and decor", "decor", [KEY_R], [JOY_BUTTON_RIGHT_SHOULDER], {}],
@@ -182,6 +185,7 @@ var scan_t := 0.0
 var nav_dir := Vector2i.ZERO
 var nav_t := 0.0
 var ring: StyleBox               # focus ring shown while a pad drives menus
+var seat_hold := -1.0            # s thrust held in the pilot seat (-1: wait for a release)
 
 func _init(game):
 	g = game
@@ -531,6 +535,36 @@ func ctx_live(ctx: String) -> bool:
 ## Somewhere on foot (a scene or a station interior covers the space view).
 func on_foot() -> bool:
 	return (g.scenes != null and g.scenes.in_mode()) or (g.exchange != null and g.exchange.get("node") != null)
+
+## Pilot seat launch (controls audit): hold thrust (W / left stick up) for
+## SEAT_HOLD seconds while seated. True once per hold; a hold already going
+## when you sat down doesn't count, so walking into the seat never launches.
+func seat_launch(dt: float, seated: bool) -> bool:
+	var down: bool = InputMap.has_action("move_up") and Input.get_action_strength("move_up") > 0.5 and not ui_captures_any()
+	if not seated:
+		seat_hold = -1.0
+		return false
+	if not down:
+		seat_hold = 0.0
+		return false
+	if seat_hold < 0.0:
+		return false
+	seat_hold += dt
+	if seat_hold >= SEAT_HOLD:
+		seat_hold = -1.0
+		return true
+	return false
+
+## Zoom from the pilot console (a pad has no zoom buttons): steps near, mid,
+## far and back, in flight or on foot.
+func zoom_step():
+	if on_foot():
+		var FZ = preload("res://src/onfoot/foot_zoom.gd")
+		var lv: float = FZ.level
+		FZ.level = 1.0 if lv < 0.9 else (FZ.MAX if lv < 1.2 else FZ.MIN)
+	else:
+		var z: float = g.zoom_target
+		g.zoom_target = 0.85 if z < 0.5 else (1.6 if z < 1.2 else 0.3)
 
 ## A pad event that belongs to an open menu, not to the game.
 func ui_captures(e: InputEvent) -> bool:
@@ -916,6 +950,7 @@ func quick_entries() -> Array:
 	for a in preload("res://src/ui/routes.gd").APPS:
 		var id: String = a[0]
 		out.append(["Wristlink: " + str(a[1]), func(): g.ui.open(id), str(keys.get(id, "wristlink" if id == "home" else "")), "apps", false])
+	out.append(["Zoom: next step (near, mid, far)", func(): zoom_step(), "zoom_in", "apps", true])
 	if g.get("photo") != null:
 		out.append(["Photo mode", func(): g.photo.enter(), "photo", "apps", false])
 	out.append(["Settings", func(): g.ui.open("settings"), "", "apps", false])

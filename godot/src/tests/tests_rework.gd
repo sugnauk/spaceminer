@@ -5668,9 +5668,9 @@ func test_controls_v26():
 		"win_inventory": [KEY_I], "win_map": [KEY_M], "win_contracts": [KEY_J], "land": [], "wristlink": [KEY_TAB],
 		"pip_wep": [KEY_1], "pip_shd": [KEY_2], "pip_eng": [KEY_3], "pip_reset": [KEY_4], "missile": [KEY_Q], "flares": [KEY_G], "weapons_free": [], "ping": [KEY_V], "interdict": [],
 		"haul": [], "leave_seat": [], "missile_cycle": [], "win_codex": [], "quick_menu": [KEY_QUOTELEFT, "m3"],
-		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [KEY_SPACE], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_Q],
+		"interact": [KEY_E, KEY_ENTER], "interact_alt": [], "launch": [], "roll": [KEY_SPACE], "reload": [KEY_R], "medpen": [KEY_C], "grenade": [KEY_Q], "fire": ["m1"],
 		"gun_1": [KEY_1], "gun_5": [KEY_5], "decor_turn": [KEY_R], "decor_remove": [KEY_X, KEY_DELETE],
-		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": ["m4"], "gun_next": ["m5"], "decor_place": ["m1"], "decor_cancel": ["m2"]}
+		"fire_pointer": ["m1"], "waypoint": ["m2"], "zoom_in": ["m4"], "zoom_out": ["m5"], "ads": ["m2"], "gun_prev": [KEY_Z], "gun_next": [KEY_X], "decor_place": ["m1"], "decor_cancel": ["m2"]}
 	var diff: Array = []
 	for a in old:
 		if c.defaults(a, "kb") != c.norm(old[a], false):
@@ -5683,8 +5683,31 @@ func test_controls_v26():
 						found = true
 				if not found:
 					diff.append(a + " (InputMap)")
-	ok(diff.is_empty(), "keyboard defaults are the v0.58 scheme (one interact key, deep links unbound) %s" % str(diff))
+	ok(diff.is_empty(), "keyboard defaults are the controls-audit scheme (one interact key, hold thrust to launch, Q grenade, C health shot) %s" % str(diff))
 	ok(c.all_conflicts("kb").is_empty() and c.all_conflicts("pad").is_empty(), "the defaults never clash %s %s" % [str(c.all_conflicts("kb")), str(c.all_conflicts("pad"))])
+	# controls audit: Space no longer launches, the seat launches on held thrust
+	ok(not c.bindings("mine", "kb").is_empty() and c.bindings("launch", "kb").is_empty() and c.label("launch", "kb") == "W", "the seat launches on held thrust (W), Space only fires in flight")
+	ok(c.defaults("nav", "pad") == ["b%d" % JOY_BUTTON_Y] and c.defaults("cruise", "pad") == ["b%d" % JOY_BUTTON_LEFT_STICK], "a pad has course (Y) and cruise (LS) buttons")
+	var mu := InputEventAction.new()
+	mu.action = "move_up"
+	mu.pressed = true
+	mu.strength = 1.0
+	Input.parse_input_event(mu)
+	Input.flush_buffered_events()
+	ok(not c.seat_launch(0.1, false) and not c.seat_launch(1.0, true), "thrust already held when you sit down doesn't launch")
+	var mr := InputEventAction.new()
+	mr.action = "move_up"
+	mr.pressed = false
+	Input.parse_input_event(mr)
+	Input.flush_buffered_events()
+	c.seat_launch(0.1, true)
+	Input.parse_input_event(mu)
+	Input.flush_buffered_events()
+	var went: bool = c.seat_launch(0.2, true)
+	ok(not went and c.seat_launch(0.2, true) and not c.seat_launch(0.5, true), "a fresh hold launches once, after a moment")
+	Input.parse_input_event(mr)
+	Input.flush_buffered_events()
+	c.seat_launch(0.1, false)
 	# rebinding, clashes and persistence
 	ok(c.set_binding("ping", "kb", [KEY_F12]).is_empty() and c.bindings("ping", "kb") == ["k%d" % KEY_F12], "a key rebinds")
 	var has_f12 := false
@@ -5755,7 +5778,7 @@ func test_controls_v26():
 	var yy := InputEventJoypadButton.new()
 	yy.button_index = JOY_BUTTON_Y
 	yy.pressed = true
-	ok(c.hit(yy, "ping") and not c.hit(yy, "win_map"), "in flight Y scans; the Map's Y is for on foot")
+	ok(c.hit(yy, "nav") and not c.hit(yy, "win_map"), "in flight Y sets a course to the mission; the Map's Y is for on foot")
 	# the left stick flies the ship
 	g.travel(0)
 	g.S.velocity = Vector2.ZERO
@@ -5769,6 +5792,8 @@ func test_controls_v26():
 		g.input_dir = c.move_vector()
 		g.sim_step(0.05)
 	ok(float(g.S.velocity.x) > 5.0, "a pushed stick thrusts the ship (vx %.1f)" % float(g.S.velocity.x))
+	var cp: Array = g.ui.w_hud.context_prompts()
+	ok(not cp.is_empty() and cp.all(func(x): return str(x[0]) != "" and str(x[1]) != ""), "the flight prompt line names the keys for what you are doing %s" % str(cp.map(func(x): return x[1])))
 	g.settings.deadzone = 0.95
 	c.apply()
 	var half := InputEventJoypadMotion.new()
