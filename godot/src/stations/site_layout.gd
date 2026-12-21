@@ -15,22 +15,39 @@ extends RefCounted
 ## corners, a facility has straight wide halls and partitioned rooms, a bunker
 ## has narrow dog-leg trenches and thick pillars. Each room gets a kind
 ## (hab, cargo, server, armory...) that derelict.gd furnishes to match.
+##
+## So the grid doesn't show, a last pass roughs the floor up: some corridors
+## wind diagonally instead of turning square corners, rooms grow alcoves out
+## of their walls, built sites get angled corners and rock sites (the prison,
+## derelict wreckage) get ragged cave edges.
 
 const CW := 21
 const CH := 15
 
+## Shape knobs: worm (chance a corridor winds instead of running straight),
+## bays (outward alcoves per room), cave (how ragged the rock edges get),
+## chamfer (chance a room corner is cut off at an angle), calm (rooms this
+## many hops from the start keep clean built walls), vary (how much smaller
+## than its cell a room may be, so rooms don't line up in rows).
 const THEMES := {
 	"derelict": {"halls": [1, 2], "drop": 0.5, "loops": [1, 3], "spine": 4, "side": 3, "dogleg": 0.15, "cut": 0.45, "split": 0.1, "cols": 0.35,
+		"worm": 0.3, "bays": [1, 2], "cave": 0.16, "chamfer": 0.35, "calm": -1, "vary": 11,
 		"kinds": ["hab", "cargo", "mess", "med", "engine", "cargo", "hab"], "hall": "hub", "start": "airlock"},
 	"facility": {"halls": [1, 1], "drop": 0.2, "loops": [1, 2], "spine": 4, "side": 3, "dogleg": 0.0, "cut": 0.0, "split": 0.4, "cols": 0.2,
+		"worm": 0.0, "bays": [0, 1], "cave": 0.0, "chamfer": 0.6, "calm": -1, "vary": 9,
 		"kinds": ["office", "server", "lab", "security", "office", "server"], "hall": "atrium", "start": "lobby"},
 	"bunker": {"halls": [1, 2], "drop": 0.35, "loops": [1, 2], "spine": 3, "side": 3, "dogleg": 0.7, "cut": 0.15, "split": 0.3, "cols": 0.5,
+		"worm": 0.2, "bays": [1, 2], "cave": 0.0, "chamfer": 0.5, "calm": -1, "vary": 11,
 		"kinds": ["barracks", "armory", "store", "relay", "barracks", "store"], "hall": "command", "start": "entry"},
 	"outpost": {"halls": [2, 2], "drop": 0.0, "loops": [2, 3], "spine": 5, "side": 4, "dogleg": 0.0, "cut": 0.0, "split": 0.0, "cols": 0.15,
+		"worm": 0.0, "bays": [1, 2], "cave": 0.0, "chamfer": 0.4, "calm": -1, "vary": 10,
 		"kinds": ["yard", "store", "hab", "yard", "mess"], "hall": "yard", "start": "dock"},
-	# Gravelock prison (stations/prison.gd): cut into rock, so dog-legged
-	# tunnels and caved-in corners; prison.gd names the rooms itself
+	# Gravelock prison (stations/prison.gd): cut into rock, so winding
+	# tunnels, ragged cave edges and caved-in corners; the cell block and the
+	# rooms next to it (commissary, mess) keep poured concrete walls; prison.gd
+	# names the rooms itself
 	"prison": {"halls": [1, 1], "drop": 0.2, "loops": [1, 2], "spine": 3, "side": 3, "dogleg": 0.5, "cut": 0.35, "split": 0.1, "cols": 0.3,
+		"worm": 0.85, "bays": [2, 3], "cave": 0.3, "chamfer": 0.0, "calm": 1, "vary": 12,
 		"kinds": ["mine", "mine", "mess", "mine"], "hall": "mine", "start": "cellblock"},
 }
 
@@ -100,8 +117,9 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator) -> Dictio
 			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
 		var ax := (hi.x - lo.x + 1) * CW
 		var ay := (hi.y - lo.y + 1) * CH
-		var rw := clampi(ax - rng.randi_range(4, 9), 9, ax - 3)
-		var rh := clampi(ay - rng.randi_range(3, 6), 7, ay - 3)
+		var vy := int(th.get("vary", 9)) if not rm.big else 9
+		var rw := clampi(ax - rng.randi_range(4, vy), 9, ax - 3)
+		var rh := clampi(ay - rng.randi_range(3, 3 + vy / 3), 7, ay - 3)
 		if not rm.big and rng.randf() < 0.3:
 			# a small side room now and then
 			rw = maxi(9, rw - rng.randi_range(3, 6))
@@ -196,7 +214,10 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator) -> Dictio
 	var doors: Array = []
 	for e in links.values():
 		var wide: int = int(th.spine) if spine.has(_key(e[0], e[1])) else int(th.side)
-		_link(tiles, rooms[e[0]].r, rooms[e[1]].r, wide, rng.randf() < float(th.dogleg), rng, doors)
+		var worm := rng.randf() < float(th.get("worm", 0.0))
+		_link(tiles, rooms[e[0]].r, rooms[e[1]].r, wide, worm or rng.randf() < float(th.dogleg), rng, doors, worm)
+	# break the boxes up: alcoves, angled corners, ragged rock
+	_roughen(tiles, rooms, doors, th, rng, start, goal, dist, w, h)
 	# anything a shape cut off from the start is filled back in
 	_prune(tiles, _c(rooms[start].r))
 	return {"w": w, "h": h, "theme": theme, "rooms": rooms, "tiles": tiles, "doors": doors,
@@ -281,7 +302,7 @@ static func _shape(tiles: Dictionary, rm: Dictionary, th: Dictionary, rng: Rando
 
 ## Join two neighbouring rooms with a corridor `wide` tiles across: straight
 ## where they overlap, an L or a dog-leg where they don't.
-static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool, rng: RandomNumberGenerator, doors: Array):
+static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool, rng: RandomNumberGenerator, doors: Array, worm := false):
 	var ca := _c(a)
 	var cb := _c(b)
 	var gx := maxi(b.position.x - a.end.x, a.position.x - b.end.x)
@@ -305,6 +326,12 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 		# a dog-leg: out of one room, a jog in the middle, into the other
 		var ya := rng.randi_range(l.position.y + 1, maxi(l.position.y + 1, l.end.y - 1 - wide))
 		var yb := rng.randi_range(r.position.y + 1, maxi(r.position.y + 1, r.end.y - 1 - wide))
+		if worm and _worm(tiles, Vector2i(1, 0), Vector2i(0, 1), x0, x1 - wide, ya, yb, wide, rng):
+			_dig(tiles, Vector2i(x0 - 1, ya), Vector2i(-1, 0), Vector2i(0, 1), wide, l)
+			_dig(tiles, Vector2i(x1, yb), Vector2i(1, 0), Vector2i(0, 1), wide, r)
+			doors.append(Vector2i(x0, ya + wide / 2))
+			doors.append(Vector2i(x1 - 1, yb + wide / 2))
+			return
 		var xm := rng.randi_range(x0 + 1, maxi(x0 + 1, x1 - wide - 1))
 		_carve(tiles, Rect2i(x0, ya, xm - x0 + wide, wide))
 		_carve(tiles, Rect2i(xm, mini(ya, yb), wide, absi(yb - ya) + wide))
@@ -330,6 +357,12 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 			return
 		var xa := rng.randi_range(t.position.x + 1, maxi(t.position.x + 1, t.end.x - 1 - wide))
 		var xb := rng.randi_range(u.position.x + 1, maxi(u.position.x + 1, u.end.x - 1 - wide))
+		if worm and _worm(tiles, Vector2i(0, 1), Vector2i(1, 0), y0, y1 - wide, xa, xb, wide, rng):
+			_dig(tiles, Vector2i(xa, y0 - 1), Vector2i(0, -1), Vector2i(1, 0), wide, t)
+			_dig(tiles, Vector2i(xb, y1), Vector2i(0, 1), Vector2i(1, 0), wide, u)
+			doors.append(Vector2i(xa + wide / 2, y0))
+			doors.append(Vector2i(xb + wide / 2, y1 - 1))
+			return
 		var ym := rng.randi_range(y0 + 1, maxi(y0 + 1, y1 - wide - 1))
 		_carve(tiles, Rect2i(xa, y0, wide, ym - y0 + wide))
 		_carve(tiles, Rect2i(mini(xa, xb), ym, absi(xb - xa) + wide, wide))
@@ -338,6 +371,239 @@ static func _link(tiles: Dictionary, a: Rect2i, b: Rect2i, wide: int, dog: bool,
 		_dig(tiles, Vector2i(xb, y1), Vector2i(0, 1), Vector2i(1, 0), wide, u)
 		doors.append(Vector2i(xa + wide / 2, y0))
 		doors.append(Vector2i(xb + wide / 2, y1 - 1))
+
+## A winding tunnel `wide` across from along-coordinate a0 to a1, sliding
+## across from c0 to c1 on the way (u is the along axis, v the across one).
+## It steps a tile at a time, so a slide reads as a diagonal; sideways steps
+## only happen clear of both rooms' walls, so the tunnel never runs flush
+## along a room and opens its side. False (and nothing carved) when the gap
+## is too short to wind in.
+static func _worm(tiles: Dictionary, u: Vector2i, v: Vector2i, a0: int, a1: int, c0: int, c1: int, wide: int, rng: RandomNumberGenerator) -> bool:
+	if a1 - a0 < 2:
+		return false
+	var a := a0
+	var c := c0
+	var last := 0
+	var guard := 0
+	while (a != a1 or c != c1) and guard < 600:
+		guard += 1
+		_carve(tiles, Rect2i(u * a + v * c, Vector2i(wide, wide)))
+		var free := a > a0 and a < a1
+		var dc := c1 - c
+		var step_c := 0
+		if free and dc != 0:
+			if a + 1 >= a1 or (last == 1 and rng.randf() < 0.55) or rng.randf() < float(absi(dc)) / float(absi(dc) + a1 - a):
+				step_c = signi(dc)
+		elif free and a + 2 < a1 and rng.randf() < 0.14:
+			# drift off the straight line a little; it is pulled back later
+			step_c = 1 if rng.randf() < 0.5 else -1
+			if absi(c + step_c - c1) > 3:
+				step_c = 0
+		if step_c != 0:
+			c += step_c
+			last = 1
+		else:
+			a += 1
+			last = 0
+	_carve(tiles, Rect2i(u * a1 + v * c1, Vector2i(wide, wide)))
+	return true
+
+## Break up the boxes after carving. Only floor that can't matter is touched:
+## each room's middle and the ground round every doorway stay as they are,
+## corridors only ever widen, and if anything still ends up cut off the
+## whole pass is undone.
+## - bays: alcoves pushed out of a room's walls, so outlines aren't rectangles
+## - chamfer: a corner cut off at an angle (built sites)
+## - cave: ragged rock edges, a tile in or out, smoothed so no lone pillars
+##   or pinholes are left (prison tunnels, derelict wreckage)
+static func _roughen(tiles: Dictionary, rooms: Array, doors: Array, th: Dictionary, rng: RandomNumberGenerator, start: int, goal: int, dist: Array, w: int, h: int):
+	var before := tiles.duplicate()
+	var keep := {}
+	var calm := int(th.get("calm", -1))
+	var calm_room := {}
+	for i in range(rooms.size()):
+		var r: Rect2i = rooms[i].r
+		var g := 2 if i == start or i == goal else 1
+		_mark(keep, Rect2i(r.position + r.size / 2 - Vector2i(2, 1), Vector2i(5, 3)).grow(g))
+		if calm >= 0 and (i == start or int(dist[i]) <= calm):
+			calm_room[i] = true
+			_mark(keep, r.grow(1))
+	for dc in doors:
+		_mark(keep, Rect2i(dc - Vector2i(2, 2), Vector2i(5, 5)))
+	var inner := Rect2i(1, 1, w - 2, h - 2)
+	var bays: Array = th.get("bays", [0, 0])
+	# alcoves
+	for i in range(rooms.size()):
+		if calm_room.has(i):
+			continue
+		var r: Rect2i = rooms[i].r
+		var n := rng.randi_range(int(bays[0]), int(bays[1])) + (1 if rooms[i].big else 0)
+		for k in range(n):
+			for attempt in range(6):
+				var side := rng.randi() % 4
+				var bw := rng.randi_range(3, 6)
+				var bd := rng.randi_range(2, 4)
+				var bay: Rect2i
+				if side < 2:
+					if r.size.x < bw + 4:
+						continue
+					var bx := rng.randi_range(r.position.x + 1, r.end.x - bw - 1)
+					bay = Rect2i(bx, r.position.y - bd if side == 0 else r.end.y, bw, bd)
+				else:
+					if r.size.y < bw + 4:
+						continue
+					var by := rng.randi_range(r.position.y + 1, r.end.y - bw - 1)
+					bay = Rect2i(r.position.x - bd if side == 2 else r.end.x, by, bd, bw)
+				if not inner.encloses(bay) or _touches(tiles, bay.grow(1), r) or _near_room(rooms, i, bay.grow(2)):
+					continue
+				_carve(tiles, bay)
+				# round the far corners off a rock alcove
+				if float(th.get("cave", 0.0)) > 0.1:
+					for cc in _far_corners(bay, side):
+						tiles.erase(cc)
+				break
+	# angled corners
+	var ch := float(th.get("chamfer", 0.0))
+	if ch > 0.0:
+		for i in range(rooms.size()):
+			if calm_room.has(i):
+				continue
+			var r: Rect2i = rooms[i].r
+			var kmax := 2 if str(rooms[i].get("shape", "")) == "columns" else 3
+			for corner in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				if rng.randf() >= ch:
+					continue
+				var k := rng.randi_range(2, kmax)
+				var cut: Array = []
+				var ok := true
+				for dy in range(k):
+					for dx in range(k - dy):
+						var p := Vector2i(r.end.x - 1 - dx if corner.x == 1 else r.position.x + dx, r.end.y - 1 - dy if corner.y == 1 else r.position.y + dy)
+						if keep.has(p):
+							ok = false
+						cut.append(p)
+				if ok:
+					for p in cut:
+						tiles.erase(p)
+	# ragged rock: smooth noise pushes each stretch of wall a tile or two in
+	# or out, so the edge wanders in runs rather than speckles
+	var cave := float(th.get("cave", 0.0))
+	if cave > 0.0:
+		var in_room := {}
+		for i in range(rooms.size()):
+			_mark(in_room, rooms[i].r)
+		var nz := FastNoiseLite.new()
+		nz.seed = rng.randi()
+		nz.frequency = 0.16
+		var cut := 0.5 - cave
+		for pass_n in range(2):
+			var edge := _edge(tiles)
+			var add: Array = []
+			var rem: Array = []
+			for p in edge:
+				if keep.has(p) or not inner.has_point(p):
+					continue
+				var v := nz.get_noise_2d(p.x, p.y) * (1.0 if pass_n == 0 else 0.8)
+				if tiles.has(p):
+					if v < -cut and in_room.has(p):
+						rem.append(p)
+				elif v > cut and not _thin(tiles, p):
+					add.append(p)
+			for p in rem:
+				tiles.erase(p)
+			for p in add:
+				tiles[p] = 1
+		# smooth: no one-tile spikes of floor, no pinholes of rock
+		for p in _edge(tiles):
+			if keep.has(p) or not inner.has_point(p):
+				continue
+			var nb := 0
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if (dx != 0 or dy != 0) and tiles.has(p + Vector2i(dx, dy)):
+						nb += 1
+			if tiles.has(p) and nb <= 2 and (in_room.has(p) or not before.has(p)):
+				tiles.erase(p)
+			elif not tiles.has(p) and nb >= 6 and not _thin(tiles, p):
+				tiles[p] = 1
+	# undo if any room or doorway got cut off
+	var sc := Vector2i(_c(rooms[start].r))
+	var seen := _reach(tiles, sc)
+	var fine := seen.has(sc)
+	for rm in rooms:
+		if not seen.has(Vector2i(_c(rm.r))):
+			fine = false
+	for dc in doors:
+		if not seen.has(dc):
+			fine = false
+	if not fine:
+		tiles.clear()
+		tiles.merge(before)
+
+## A rock tile in a thin wall (floor on both sides within two tiles): never
+## opened, so a ragged edge can't breach into the next room or corridor.
+static func _thin(tiles: Dictionary, p: Vector2i) -> bool:
+	for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+		var one := tiles.has(p + d) or tiles.has(p + d * 2)
+		var two := tiles.has(p - d) or tiles.has(p - d * 2)
+		if one and two:
+			return true
+	return false
+
+static func _mark(into: Dictionary, r: Rect2i):
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			into[Vector2i(x, y)] = true
+
+## Any floor in `r` outside the room `own` (a corridor or another room).
+static func _touches(tiles: Dictionary, r: Rect2i, own: Rect2i) -> bool:
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var p := Vector2i(x, y)
+			if tiles.has(p) and not own.has_point(p):
+				return true
+	return false
+
+static func _near_room(rooms: Array, i: int, r: Rect2i) -> bool:
+	for j in range(rooms.size()):
+		if j != i and (rooms[j].r as Rect2i).intersects(r):
+			return true
+	return false
+
+static func _far_corners(bay: Rect2i, side: int) -> Array:
+	match side:
+		0:
+			return [bay.position, Vector2i(bay.end.x - 1, bay.position.y)]
+		1:
+			return [Vector2i(bay.position.x, bay.end.y - 1), bay.end - Vector2i.ONE]
+		2:
+			return [bay.position, Vector2i(bay.position.x, bay.end.y - 1)]
+	return [Vector2i(bay.end.x - 1, bay.position.y), bay.end - Vector2i.ONE]
+
+## Floor tiles with open rock beside them, and rock tiles with floor beside.
+static func _edge(tiles: Dictionary) -> Array:
+	var out := {}
+	for t in tiles:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not tiles.has(t + d):
+				out[t] = true
+				out[t + d] = true
+	return out.keys()
+
+static func _reach(tiles: Dictionary, s: Vector2i) -> Dictionary:
+	var seen := {}
+	if not tiles.has(s):
+		return seen
+	seen[s] = true
+	var q: Array = [s]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if tiles.has(n) and not seen.has(n):
+				seen[n] = true
+				q.append(n)
+	return seen
 
 ## Carry a corridor's end on into its room until it meets open floor, so a
 ## caved-in corner or column standing in front of the door can't seal the
