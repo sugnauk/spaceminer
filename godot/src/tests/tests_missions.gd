@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_forges, test_briefings, test_twists, test_foot_twists]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -276,7 +276,7 @@ func _leave(room):
 
 ## Start an on-foot contract of a type here and board it (strike: break
 ## the picket first). Returns the derelict scene, or null.
-func _board(ty: String, seed_v := 4242) -> Variant:
+func _board(ty: String, seed_v := 4242, patch := {}) -> Variant:
 	var gr = g.ground
 	if not gr.active().is_empty():
 		gr.abandon()
@@ -293,6 +293,11 @@ func _board(ty: String, seed_v := 4242) -> Variant:
 	m.seed = seed_v      # the station layout: the suite tries several
 	if ty == "assassin":
 		m.boss = "Test Fixer"
+	for k in patch:
+		if patch[k] == null:
+			m.erase(k)
+		else:
+			m[k] = patch[k]
 	gr.st().offers["illegal" if illegal else "legal"].append(m)
 	ok(gr.accept(str(m.id)), "took an on-foot %s contract" % ty)
 	if ty == "strike":
@@ -1336,3 +1341,200 @@ func test_briefings():
 	g.S.play_time = float(g.S.play_time) + float(o4.par) * 60.0 + 5.0
 	ok(B.bonus_state(o4) == "missed", "running past par misses the speed bonus")
 	ok(B.now_text_for("job:%d" % int(o4.id)) != "", "the tracker gets the current step")
+
+## Missions play item 1 (twists.gd): every space job rolls one hidden twist
+## on accept, and each kind plays out: reinforcements, a rival crew, a
+## runner and a distress call.
+func _twist_job(kind: String, tw: String, tier := 1) -> Dictionary:
+	var o := _mk(kind, tier)
+	o.planet = 0
+	if not o.get("site", null) is Vector2 or kind in ["jumpers", "salvage"]:
+		o.site = g.jobs.rim_pos(0)
+	if tw != "":
+		o.mtwist = tw
+	g.S.player = Vector2(0, 300)
+	ok(g.economy.accept(int(o.id)), "took a %s job (twist %s)" % [kind, tw])
+	return o
+
+func test_twists():
+	_space_setup()
+	var J = g.jobs
+	var T = g.twists
+	# rolling: one hidden twist per job; Easy jobs only a distress call
+	var seen := {}
+	for i in range(12):
+		var o := _mk(["extract", "jumpers", "salvage", "convoy"][i % 4], 1 + i % 3)
+		T.on_accept(o)
+		seen[str(o.get("mtwist", ""))] = true
+		ok(o.has("mtwist") and T.SPACE[str(o.kind)].has(str(o.mtwist)), "a %s job rolls a twist from its pool (%s)" % [o.kind, str(o.get("mtwist", ""))])
+	ok(seen.size() >= 3, "twists vary between jobs (%s)" % str(seen.keys()))
+	var easy := _mk("jumpers", 0)
+	T.on_accept(easy)
+	ok(str(easy.get("mtwist", "")) == "distress", "an Easy job only gets a distress call")
+	g.S.contracts.offers.clear()
+	# reinforcements jump in once you've been at the site a while
+	var o1 := _twist_job("extract", "reinforce", 2)
+	g.S.player = o1.site + Vector2(200, 0)
+	var before: int = J.group(o1).size()
+	for i in range(int((T.REINFORCE_AT + 16.0) / 0.5)):
+		T.step(o1, 0, g.S.player, 0.5)
+	ok(bool(o1.get("tw_on", false)) and T.ships(o1).size() >= 1 and J.group(o1).size() > before, "reinforcements arrived and joined the job's group (%d)" % T.ships(o1).size())
+	var line: Dictionary = T.line(o1)
+	ok(str(line.get("state", "")) == "now" and g.brief.now_text(o1) == str(line.text), "the reinforcements are the current objective")
+	J.on_abandon(o1)
+	ok(T.ships(o1).is_empty(), "abandoning the job sends them away")
+	g.S.contracts.active.erase(o1)
+	# a rival crew strips the wreck you came to salvage
+	var o2 := _twist_job("salvage", "rival")
+	g.S.player = o2.site + Vector2(300, 0)
+	for i in range(int((T.RIVAL_AT + 1.0) / 0.5)):
+		T.step(o2, 0, g.S.player, 0.5)
+	var rv: Array = T.ships(o2)
+	ok(rv.size() >= 2 and str(rv[0].fac) == T.rival_fac(o2) and not rv[0].has("guard"), "a rival crew of another outfit shows up (%d %s)" % [rv.size(), str(rv[0].fac) if not rv.is_empty() else "-"])
+	o2.t = 5.0
+	for s in rv:
+		s.p = o2.site
+	T.step(o2, 0, g.S.player, 1.0)
+	ok(float(o2.t) < 5.0, "a rival over the wreck strips your salvage progress")
+	g.economy.complete(o2)
+	ok(T.ships(o2).is_empty(), "the rival crew pulls out when the job is done")
+	# the bounty runs: disable them before the jump drive spools
+	var o3 := _twist_job("jumpers", "flee")
+	g.S.player = o3.site + Vector2(250, 0)
+	J.spawn(o3)
+	var tg: Dictionary = J.target_ship(o3)
+	ok(not tg.is_empty(), "the bounty target is out on the rim")
+	T.step(o3, 0, g.S.player, 0.1)
+	ok(not bool(o3.get("tw_on", false)), "a healthy target doesn't run")
+	tg.hp = g.combat.hp_cap(tg) * 0.3
+	var p0: Vector2 = tg.p
+	T.step(o3, 0, g.S.player, 0.1)
+	ok(bool(o3.get("tw_on", false)) and tg.get("scripted", false) and float(o3.tw_left) > 10.0, "a badly hurt target runs for the jump point (%d s)" % int(o3.get("tw_left", 0)))
+	T.step(o3, 0, g.S.player, 2.0)
+	ok(tg.p.distance_to(g.S.player) > p0.distance_to(g.S.player), "the runner flies away from you")
+	var failed := _log("space:jumpers", "failed")
+	for i in range(int(float(o3.tw_left) / 1.0) + 2):
+		J.step(0, g.S.player, 1.0)
+		if not g.S.contracts.active.has(o3):
+			break
+	ok(not g.S.contracts.active.has(o3) and _log("space:jumpers", "failed") == failed + 1 and J.target_ship(o3).is_empty(), "a target that jumps out loses the job")
+	var o4 := _twist_job("jumpers", "flee")
+	J.spawn(o4)
+	var tg4: Dictionary = J.target_ship(o4)
+	tg4.hp = g.combat.hp_cap(tg4) * 0.3
+	T.step(o4, 0, g.S.player, 0.1)
+	tg4.disabled = true
+	T.step(o4, 0, g.S.player, 0.1)
+	ok(str(o4.get("tw_end", "")) == "caught" and not tg4.has("scripted"), "disabling the runner stops them")
+	ok("caught" in T.debrief(o4), "the debrief tells the twist: %s" % T.debrief(o4))
+	g.S.contracts.active.erase(o4)
+	# a distress call: answer it for a reward, or find a lure
+	var o5 := _twist_job("convoy", "distress")
+	T.step(o5, 0, g.S.player, T.DISTRESS_AT + 0.5)
+	ok(bool(o5.get("tw_on", false)) and o5.get("tw_p", null) is Vector2, "a distress call comes in")
+	ok(str(g.brief.objectives(o5)[-2].state) == "bonus" and "distress" in str(g.brief.objectives(o5)[-2].text), "it shows as an optional objective")
+	o5.tw_lure = false
+	var cr := float(g.S.credits)
+	T.step(o5, 0, o5.tw_p, 0.1)
+	ok(str(o5.tw_end) == "met" and float(g.S.credits) - cr >= T.tw_pay(o5) - 1.0 and T.tw_pay(o5) > 0.0, "answering it pays (+%d)" % int(float(g.S.credits) - cr))
+	g.S.contracts.active.erase(o5)
+	var o6 := _twist_job("convoy", "distress")
+	T.step(o6, 0, g.S.player, T.DISTRESS_AT + 0.5)
+	o6.tw_lure = true
+	T.step(o6, 0, o6.tw_p, 0.1)
+	ok(str(o6.tw_end) == "lure" and T.ships(o6).size() == 2, "a lure brings out raiders")
+	g.S.contracts.active.erase(o6)
+	var o7 := _twist_job("convoy", "distress")
+	T.step(o7, 0, g.S.player, T.DISTRESS_AT + 0.5)
+	T.step(o7, 0, g.S.player, T.DISTRESS_LIFE + 1.0)
+	ok(str(o7.tw_end) == "missed" and str(T.line(o7).state) == "missed", "an unanswered call goes silent")
+	g.S.contracts.active.erase(o7)
+	g.S.worlds[0].warships = []
+
+## Missions play item 1 on foot: bonus objectives and twists in the sites.
+func test_foot_twists():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var gr = g.ground
+	# offers roll a bonus objective (and a hidden twist where the type has one)
+	var nb := 0
+	for i in range(12):
+		var m: Dictionary = gr.make_offer(i % 3 == 0)
+		if m.has("bonus") and g.brief.foot_text(m) != "":
+			nb += 1
+		ok(not m.has("mtwist") or g.twists.FOOT[str(m.type)].has(str(m.mtwist)), "a %s offer's twist is from its pool" % str(m.type))
+	ok(nb == 12, "every on-foot offer has a bonus objective (%d of 12)" % nb)
+	# reinforcements come through the airlock
+	var room = _board("clear", 4242, {"mtwist": "reinforce", "bonus": "unhurt"})
+	if room == null:
+		return
+	ok(not room.twist.is_empty(), "the site knows its twist")
+	var n0: int = room.alive()
+	_tick(room, float(room.twist.at) + 0.5)
+	ok(bool(gr.active().get("tw_on", false)) and room.alive() > n0, "reinforcements arrived (%d -> %d hostiles)" % [n0, room.alive()])
+	var hud: Array = room.SiteTwist.hud(room)
+	ok(hud.size() >= 1 and "health" in str(hud[-1][0]), "the Suit HUD shows the bonus objective")
+	_kill_all(room)
+	var cr := float(g.S.credits)
+	var rw := float(gr.active().reward)
+	_finish(room, "clear", "foot:clear")
+	ok(float(g.S.credits) - cr >= rw * 1.24, "an unhurt clear pays the bonus (+%d on %d)" % [int(float(g.S.credits) - cr), int(rw)])
+	# a rival crew boards and fights the holders as well as you
+	room = _board("clear", 4243, {"mtwist": "rival", "bonus": null})
+	if room == null:
+		return
+	_tick(room, float(room.twist.at) + 0.5)
+	var rivals: Array = room.twist.rivals
+	ok(rivals.size() >= 2 and rivals[0].rival and str(rivals[0].model) != str(room.foe.model), "a rival crew boarded with its own look (%d)" % rivals.size())
+	var holder: Dictionary = {}
+	for e in room.enemies:
+		if not e.dead and not e.get("rival", false):
+			holder = e
+			break
+	holder.p = rivals[0].p + Vector2(40, 0)
+	var tg: Dictionary = room.target_of(holder)
+	ok(tg.get("foe") == rivals[0] or tg.get("ally", 1) == null, "the holders turn their guns on the rivals")
+	var hp0 := float(holder.hp)
+	room.bullets.append({"p": rivals[0].p, "v": (holder.p - rivals[0].p).normalized() * 540.0, "dmg": 5.0, "player": false, "life": 1.0, "col": Color.RED, "rv": true, "from": rivals[0].p})
+	room.step_bullets(0.05)
+	room.step_bullets(0.05)
+	ok(float(holder.hp) < hp0, "a rival's shot hurts a holder")
+	gr.abandon()
+	g.scenes.exit({})
+	# a distress call: patch up the stranded crewman for a reward
+	room = _board("clear", 4244, {"mtwist": "distress"})
+	if room == null:
+		return
+	_tick(room, room.SiteTwist.DISTRESS_T + 0.5)
+	ok(bool(gr.active().get("tw_on", false)) and room.twist.has("sos"), "a distress call comes over the radio")
+	room.player.p = room.twist.sos.p + Vector2(10, 0)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "sos", "you can patch up the survivor")
+	cr = float(g.S.credits)
+	room.interact()
+	ok(str(gr.active().get("tw_end", "")) == "met" and float(g.S.credits) > cr, "patching them up pays (+%d)" % int(float(g.S.credits) - cr))
+	gr.abandon()
+	g.scenes.exit({})
+	# the bounty's boss runs for an escape shuttle
+	room = _board("bounty", 4245, {"mtwist": "flee"})
+	if room == null:
+		return
+	var boss: Dictionary = {}
+	for e in room.enemies:
+		if e.boss:
+			boss = e
+	boss.hp = float(boss.max_hp) * 0.4
+	room._process(0.05)
+	ok(boss.get("runner", false) and room.pod_p != Vector2.INF, "a badly hurt boss runs for an escape shuttle")
+	var failed := _log("foot:bounty", "failed")
+	boss.p = room.pod_p + Vector2(10, 0)
+	boss.state = "fight"
+	room._process(0.05)
+	ok(gr.active().is_empty() and _log("foot:bounty", "failed") == failed + 1, "a boss who reaches the shuttle gets away")
+	g.scenes.exit({})
+	# bonus judging
+	var mm := {"bonus": "fast", "par": 6, "site_s": 400.0, "reward": 1000.0}
+	ok(g.brief.foot_state(mm) == "missed", "too long on site misses the speed bonus")
+	mm = {"bonus": "sweep", "left": 0, "reward": 1000.0}
+	ok(g.brief.foot_state(mm, true) == "met", "leaving no hostile standing meets the sweep bonus")
+

@@ -48,6 +48,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const SiteTwist := preload("res://src/stations/site_twist.gd")
 
 const T := 24.0
 const V := 1.5
@@ -197,7 +198,8 @@ var crew := {}                  # rescue target {p, following}
 ## the escape pod an assassination target runs for, defence waves.
 var hostages: Array = []        # {p, following, face, walk, v, name}
 var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, v, moving, dead}
-var pod_p := Vector2.INF        # where the assassination target escapes
+var pod_p := Vector2.INF        # where the assassination target (or a running bounty) escapes
+var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -278,6 +280,7 @@ func setup(game, o := {}):
 	else:
 		generate()
 	setup_loot()
+	SiteTwist.setup(self)
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
 	floor_layer.calm = true
@@ -816,6 +819,7 @@ func _process(dt: float):
 	step_bots(dt)
 	step_crew(dt)
 	step_mission(dt)
+	SiteTwist.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1274,6 +1278,17 @@ func target_of(e: Dictionary) -> Dictionary:
 		var dv: float = e.p.distance_to(vip.p)
 		if dv < bd and los(e.p, vip.p):
 			best = {"p": vip.p, "ally": null, "vip": true}
+			bd = dv
+	# a rival crew (site_twist.gd) and the site's holders fight each other too
+	if not twist.get("rivals", []).is_empty():
+		var rv := bool(e.get("rival", false))
+		for o in (enemies if rv else twist.rivals):
+			if o.dead or o.get("surrendered", false) or bool(o.get("rival", false)) == rv:
+				continue
+			var d2: float = e.p.distance_to(o.p)
+			if d2 < bd and los(e.p, o.p):
+				bd = d2
+				best = {"p": o.p, "ally": null, "foe": o}
 	return best
 
 func step_enemy(e: Dictionary, dt: float):
@@ -1309,7 +1324,7 @@ func step_enemy(e: Dictionary, dt: float):
 				e.wait = rng.randf_range(2.0, 5.0)
 			walk_to(e, e.to, sp * 0.5, dt)
 			return
-	if e.get("vip", false) and pod_p != Vector2.INF:
+	if (e.get("vip", false) or e.get("runner", false)) and pod_p != Vector2.INF:
 		flee(e, dt)
 		return
 	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
@@ -1327,7 +1342,9 @@ func step_enemy(e: Dictionary, dt: float):
 			e.face = turn_slow(float(e.face), d.angle(), dt)
 		if d.length() < float(e.get("range", foe.range)) + 6.0 and float(e.cool) <= 0.0:
 			e.cool = 0.8
-			if not tg.is_empty() and tg.get("vip", false):
+			if tg.has("foe"):
+				hurt_enemy(tg.foe, float(e.dmg), e.p)
+			elif not tg.is_empty() and tg.get("vip", false):
 				hurt_vip(float(e.dmg), e.p)
 			elif not tg.is_empty() and tg.ally != null:
 				hurt_ally(tg.ally, float(e.dmg), e.p)
@@ -1356,11 +1373,17 @@ func step_enemy(e: Dictionary, dt: float):
 		if role != "heavy":
 			e.face = d.angle()
 		var a := d.angle() + rng.randf_range(-float(td().spread), float(td().spread))
-		bullets.append({"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
-			"life": float(e.get("range", foe.range)) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")})
+		var bl := {"p": e.p + Vector2.from_angle(a) * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED * 0.6, "dmg": float(e.dmg), "player": false,
+			"life": float(e.get("range", foe.range)) / (BULLET_SPEED * 0.6), "col": Color("#ff5a3a")}
+		if not twist.get("rivals", []).is_empty():
+			bl.rv = bool(e.get("rival", false))     # it can hit the other side (site_twist.gd)
+			bl.from = e.p
+		bullets.append(bl)
 		maybe_foe_nade(e, tp)
 	elif not see and e.get("hunt", false):
 		e.to = player.p      # wave attackers hunt you down the corridors
+	elif not see and e.has("goal"):
+		e.to = e.goal if e.p.distance_to(e.goal) > 40.0 else player.p     # a rival crew heads for the prize
 	elif not see:
 		e.to = player.p if e.to.distance_to(e.p) < 6.0 else e.to
 	chase(e, e.to, sp, dt, see)
@@ -1725,6 +1748,15 @@ func step_bullets(dt: float):
 						b.life = -1.0
 					break
 		else:
+			if b.has("rv"):
+				for e2 in enemies:
+					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and Geometry2D.get_closest_point_to_segment(e2.p, b.p, np).distance_to(e2.p) < 10.0:
+						hurt_enemy(e2, float(b.dmg), b.from)
+						b.life = -1.0
+						break
+				if float(b.life) <= 0.0:
+					b.p = np
+					continue
 			for a in allies:
 				if not a.down and Geometry2D.get_closest_point_to_segment(a.p, b.p, np).distance_to(a.p) < 9.0:
 					hurt_ally(a, float(b.dmg), b.p - b.v.normalized() * 200.0)
@@ -1922,7 +1954,7 @@ func flee(e: Dictionary, dt: float):
 		e.dead = true      # gone, not killed
 		e.escaped = true
 		sparks.append({"p": pod_p, "t": 1.0, "col": Color(0.5, 0.8, 1.0)})
-		fail_objective("the target reached the escape pod")
+		fail_objective("the target reached the escape pod" if e.get("vip", false) else "%s got away in an escape shuttle" % str(e.name))
 
 ## Per-frame work for the v0.47 objectives.
 func step_mission(dt: float):
@@ -2112,6 +2144,8 @@ func update_near():
 		near = {"kind": "crew"}
 		prompt = g.controls.prompt("interact") + " Free the crew"
 		return
+	if SiteTwist.near(self):
+		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
@@ -2165,6 +2199,8 @@ func interact():
 			revive(near.a)
 		"captain":
 			take_captain()
+		"sos":
+			SiteTwist.use(self)
 
 ## Ship mode: march a surrendered outlaw captain to your prisoner cell.
 func take_captain() -> bool:
@@ -3084,6 +3120,7 @@ func draw_room(v):
 	if not vip.is_empty() and not vip.dead and visible_at(vip.p, 30.0):
 		v.put("vx_chr_crew", vip.p, float(vip.face), 1.0, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1), 0.0, vip.p.y + 0.1)
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
+	SiteTwist.draw(self, v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -3137,7 +3174,7 @@ func draw_enemy(v, e: Dictionary):
 		v.add_light(e.p, z + DRONE_Z - 2.0, 30.0, Color(1.0, 0.3, 0.2), 0.6)
 		return
 	var sc := 1.25 if e.boss else (1.15 if role == "heavy" else 1.0)
-	v.put(frame(str(foe.model), e), e.p, e.face, sc, tn, z, e.p.y + 0.1)
+	v.put(frame(str(e.get("model", foe.model)), e), e.p, e.face, sc, tn, z, e.p.y + 0.1)
 	if role == "heavy" and str(mission.foe) != "husk":
 		var up: bool = float(e.get("shield_down", 0.0)) <= 0.0 and float(e.get("stagger", 0.0)) <= 0.0
 		var sp: Vector2 = e.p + Vector2.from_angle(float(e.face) + (0.0 if up else 1.2)) * 10.0
@@ -3242,7 +3279,9 @@ func feed_suit():
 		legal = "outlaw crew: weapons free" if bool(mission.get("outlaw", false)) else "piracy: the law knows"
 	suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.get("site", "Derelict")), legal])
 	var hdr := "BOARDING" if ship_mode else "CONTRACT"
-	suit.set_objective(hdr, [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]])
+	var obj: Array = [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]]
+	obj.append_array(SiteTwist.hud(self))
+	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
 	var ng: int = g.personal.st().guns.size()
@@ -3250,8 +3289,8 @@ func feed_suit():
 	if g.get("loadout") != null:
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")
-		suit.set_objective(hdr, [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")],
-			[inv_line, Color("#ffc457") if lo.free_slots() > 0 else Color("#ff8a4a")]])
+		obj.append([inv_line, Color("#ffc457") if lo.free_slots() > 0 else Color("#ff8a4a")])
+		suit.set_objective(hdr, obj)
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
@@ -3282,6 +3321,8 @@ func feed_suit():
 				np = near.h.p
 			"captain":
 				np = captain.p
+			"sos":
+				np = SiteTwist.at(self)
 		at = world.position + (np - Vector2(0, 30.0)) * world.scale
 	suit.set_prompt(prompt, at)
 

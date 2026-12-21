@@ -669,6 +669,8 @@ func where_text(o: Dictionary) -> String:
 func on_accept(o: Dictionary):
 	if g.get("brief") != null:
 		g.brief.on_accept(o)
+	if g.get("twists") != null and is_field(o):
+		g.twists.on_accept(o)      # one hidden twist (twists.gd)
 	if not is_field(o):
 		return
 	if int(o.planet) == int(g.S.current):
@@ -695,6 +697,8 @@ func on_abandon(o: Dictionary):
 	var r := prize_rock(o)
 	if not r.is_empty():
 		r.erase("prize")
+	if g.get("twists") != null:
+		g.twists.cleanup(o)
 
 ## Put the mission's rock or raiders into the world (when you are there).
 func spawn(o: Dictionary):
@@ -840,6 +844,10 @@ func step(wi: int, pos: Vector2, dt: float):
 	for o in g.S.contracts.active.duplicate():
 		if int(o.get("planet", -1)) == wi and o.has("bonus") and g.get("brief") != null:
 			g.brief.watch(o)
+		if int(o.get("planet", -1)) == wi and o.has("mtwist") and g.get("twists") != null:
+			g.twists.step(o, wi, pos, dt)
+			if not g.S.contracts.active.has(o):
+				continue      # the twist lost the job (the target jumped out)
 		match str(o.kind):
 			"haul":
 				# crate hauling was retired: it fought the ore hold
@@ -1199,6 +1207,8 @@ func draw(d, wi: int):
 		ci.draw_rect(Rect2(p - Vector2(s2, s2), Vector2(s2, s2) * 2.0), col, false, 2.0 * k)
 		ci.draw_circle(p, 2.5 * k, col)
 		d.label(p + Vector2(0, -s2 - 9.0 * k), str(t.label), col, 12)
+	if g.get("twists") != null:
+		g.twists.draw(d, wi)
 
 ## Minimap pips for mission sites on this planet.
 func map_sites(wi: int) -> Array:

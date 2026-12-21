@@ -180,6 +180,15 @@ func objectives(o: Dictionary) -> Array:
 		if st == "now":
 			now_set = true
 		out.append(_o(str(s[0]), st))
+	# a twist that has happened (twists.gd) gets its own line
+	var tw: Dictionary = g.twists.line(o) if g.get("twists") != null else {}
+	if not tw.is_empty():
+		if str(tw.state) == "now":
+			# it comes first: reinforcements or a runner are the job now
+			for x in out:
+				if str(x.state) == "now":
+					x.state = "todo"
+		out.append(_o(str(tw.text), str(tw.state)))
 	var b := bonus_line(o)
 	if not b.is_empty():
 		out.append(b)
@@ -290,10 +299,14 @@ func on_complete(o: Dictionary) -> float:
 	if st == "met":
 		extra = g.pay.tidy(bonus_pay(o)) if g.get("pay") != null else roundf(bonus_pay(o))
 	var lines: Array = []
+	var tw_text := str(g.twists.line(o).get("text", "")) if g.get("twists") != null else ""
 	for x in objectives(o):
-		if str(x.state) in ["bonus", "met", "missed"]:
+		if str(x.state) in ["bonus", "met", "missed"] or (tw_text != "" and str(x.text) == tw_text):
 			continue
 		lines.append("✓ " + str(x.text).get_slice("  ", 0))
+	var twl: String = g.twists.debrief(o) if g.get("twists") != null else ""
+	if twl != "":
+		lines.append(twl)
 	var bt := bonus_text(o).trim_prefix("Bonus: ")
 	if st == "met":
 		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
@@ -316,3 +329,103 @@ func on_fail(o: Dictionary, why: String):
 		return
 	g.goals.push_card({"kind": "failed", "title": str(o.get("cname", g.jobs.KIND_NAMES.get(str(o.get("kind", "")), "Mission"))),
 		"from": g.economy.poster_name(o), "why": why})
+
+# ------------------------------------------------------ on-foot bonuses
+
+## Missions play item 1: on-foot contracts (ground.gd) roll one optional
+## bonus objective too, paid like the space ones (+BONUS_PAY). The site
+## scene (src/stations/site_twist.gd) keeps the record on the contract:
+## m.site_s (seconds on site, all visits), m.hp_min (lowest health share),
+## m.vip_min (the engineer's), m.left (hostiles still standing).
+const FOOT_POOLS := {
+	"clear": ["fast", "unhurt"], "rescue": ["fast", "unhurt", "sweep"], "bounty": ["unhurt", "sweep", "fast"],
+	"core": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
+	"strike": ["fast", "unhurt"], "defend": ["unhurt"], "hostage": ["fast", "unhurt", "sweep"],
+	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
+}
+## Surface jobs (a landing site, m.site_key) pick from these.
+const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"]}
+const FOOT_TEXT := {
+	"fast": "Bonus: finish inside %d min on site", "unhurt": "Bonus: keep your health above half",
+	"sweep": "Bonus: take down every hostile", "vip": "Bonus: keep the engineer above half health",
+}
+const FOOT_PAR := 1.25          # par = the tier's paid minutes x this
+
+## ground.gd calls this for each offer it makes (not the tutorial job).
+func roll_foot(m: Dictionary, rng: RandomNumberGenerator):
+	var pools: Dictionary = SURFACE_POOLS if m.has("site_key") else FOOT_POOLS
+	var pool: Array = pools.get(str(m.get("type", "")), [])
+	if pool.is_empty():
+		return
+	m.bonus = str(pool[rng.randi() % pool.size()])
+	var gr = g.ground
+	var mins: float = float(gr.MINUTES[clampi(int(m.get("tier", 1)), 1, gr.MAX_TIER)]) + (gr.SURFACE_MINUTES if m.has("site_key") else 0.0)
+	m.par = int(ceil(mins * FOOT_PAR))
+
+## "bonus" (still possible), "missed", or "met" (only once done); "" none.
+func foot_state(m: Dictionary, done := false) -> String:
+	var missed := false
+	match str(m.get("bonus", "")):
+		"fast":
+			missed = float(m.get("site_s", 0.0)) / 60.0 > float(m.get("par", 10))
+		"unhurt":
+			missed = float(m.get("hp_min", 1.0)) < HULL_LINE
+		"vip":
+			missed = float(m.get("vip_min", 1.0)) < HULL_LINE
+		"sweep":
+			if done:
+				missed = int(m.get("left", 1)) > 0
+		_:
+			return ""
+	if missed:
+		return "missed"
+	return "met" if done else "bonus"
+
+func foot_text(m: Dictionary) -> String:
+	var k := str(m.get("bonus", ""))
+	if not FOOT_TEXT.has(k):
+		return ""
+	return str(FOOT_TEXT[k]) % int(m.get("par", 10)) if k == "fast" else str(FOOT_TEXT[k])
+
+## {text, state} for the Contracts app and the Suit HUD ({} when none).
+func foot_line(m: Dictionary) -> Dictionary:
+	var t := foot_text(m)
+	if t == "":
+		return {}
+	var st := foot_state(m)
+	if str(m.bonus) == "fast" and st == "bonus" and m.has("site_s"):
+		var left := float(m.par) * 60.0 - float(m.site_s)
+		t += "  (%d:%02d left)" % [int(left) / 60, int(left) % 60]
+	elif str(m.bonus) == "sweep" and m.has("left"):
+		t += "  (%d left)" % int(m.left)
+	return _o("%s  +%d%% pay" % [t, roundi(BONUS_PAY * 100.0)], st)
+
+## ground.complete() calls this before paying: the bonus credits (0 when
+## none), and the debrief card.
+func foot_complete(m: Dictionary) -> float:
+	var st := foot_state(m, true)
+	var extra := 0.0
+	if st == "met":
+		var c := float(m.get("reward", 0.0)) * BONUS_PAY
+		extra = g.pay.tidy(c) if g.get("pay") != null else roundf(c)
+	var lines: Array = ["✓ " + str(m.get("name", "Contract")).get_slice(":", 0)]
+	var twl: String = g.twists.foot_debrief(m) if g.get("twists") != null else ""
+	if twl != "":
+		lines.append(twl)
+	var bt := foot_text(m).trim_prefix("Bonus: ")
+	if st == "met":
+		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
+	elif st == "missed":
+		lines.append("✗ Bonus missed: " + bt)
+	if g.get("goals") != null and not bool(m.get("tutorial", false)):
+		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub",
+			"credits": float(m.get("reward", 0.0)), "bonus": extra, "lines": lines,
+			"thanks": THANKS[absi(str(m.get("id", "")).hash()) % THANKS.size()]})
+	return extra
+
+## ground.fail() calls this: the failure card.
+func foot_fail(m: Dictionary, why: String):
+	if g.get("goals") == null:
+		return
+	g.goals.push_card({"kind": "failed", "title": str(m.get("name", "Contract")),
+		"from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub", "why": why})
