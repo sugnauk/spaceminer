@@ -264,7 +264,7 @@ static func relayout(h: Dictionary):
 	# v0.177 the hangar gallery: one bay per ship, left to right in the
 	# order you set at the hangar terminal, the row centred on the hub
 	(by.north as Array).sort_custom(func(a, b): return int(a.get("ord", int(a.id))) < int(b.get("ord", int(b.id))))
-	# v0.186 the cargo bay stands at the row's west end, off the centring
+	# v0.189 the cargo bay stands at the row's west end, off the centring
 	var hold_rooms: Array = (by.north as Array).filter(func(c): return str(c.key) == "cargo")
 	var row: Array = (by.north as Array).filter(func(c): return str(c.key) != "cargo")
 	var width := 0
@@ -921,7 +921,7 @@ func sync_bays():
 			h.next_id = id2 + 1
 		keep.append({"id": id2, "key": "hangar_s", "wing": "north", "hull": -1, "ord": 0, "x": 0, "y": 0})
 	if not has_cargo:
-		# v0.186 every hub base has a cargo bay by the hangar (free)
+		# v0.189 every hub base has a cargo bay by the hangar (free)
 		keep.append({"id": int(h.next_id), "key": "cargo", "wing": "north", "x": 0, "y": 0})
 		h.next_id = int(h.next_id) + 1
 	h.cells = keep

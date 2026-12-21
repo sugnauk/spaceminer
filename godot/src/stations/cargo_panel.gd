@@ -1,5 +1,5 @@
 extends "res://src/stations/char_panels.gd".Base
-## The cargo control panel (v0.186, careers/cargo_bay.gd): the console in
+## The cargo control panel (v0.189, careers/cargo_bay.gd): the console in
 ## your base's cargo bay, and the bay services terminal's "Cargo storage" at
 ## a station. Three tabs:
 ##   HERE     your open hold and this place's storage side by side: store or

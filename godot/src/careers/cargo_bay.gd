@@ -1,5 +1,5 @@
 extends RefCounted
-## Cargo storage (v0.186): somewhere to keep cargo off the ship, as crates.
+## Cargo storage (v0.189): somewhere to keep cargo off the ship, as crates.
 ##
 ## Places that store cargo:
 ##   "base"     your base's cargo bay, a room at the west end of the north

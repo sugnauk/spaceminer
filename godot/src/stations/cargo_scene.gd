@@ -1,5 +1,5 @@
 extends RefCounted
-## The base's cargo bay on foot (v0.186, careers/cargo_bay.gd): the crates
+## The base's cargo bay on foot (v0.189, careers/cargo_bay.gd): the crates
 ## stored at your base stand on the bay's floor grid and block you; cargo
 ## drones fly each crate between your ship's ramp and its cell when the
 ## stock changes (the cargo control panel, the auto rules on landing).

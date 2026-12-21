@@ -3873,7 +3873,7 @@ func test_base_relocate():
 	room.modal = null
 	leave_home_base()
 
-## v0.186 the cargo bay by the hangar, station storage, freight crews.
+## v0.189 the cargo bay by the hangar, station storage, freight crews.
 func test_base_cargo():
 	var hm = g.home
 	var cb = g.cbay

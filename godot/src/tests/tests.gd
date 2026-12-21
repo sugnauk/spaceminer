@@ -1920,7 +1920,7 @@ func test_hangar_ops(hg):
 	ok(hg.modal != null and hg.modal.get("ops") == ops, "the terminal opens the bay services panel")
 	hg.modal.close()
 	hg.modal = null
-	# v0.186 cargo storage at this station, from the terminal
+	# v0.189 cargo storage at this station, from the terminal
 	hg.open_cargo()
 	ok(hg.modal != null and hg.modal.get("place") == g.cbay.here_station(), "the terminal's cargo storage opens this station's storage lot")
 	if hg.modal != null:

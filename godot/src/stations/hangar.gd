@@ -1093,7 +1093,7 @@ func open_ops():
 	g.audio.play("panel", Vector2.ZERO, -4.0)
 	modal.closed.connect(func(): modal = null)
 
-## v0.186 cargo control (cargo_panel.gd): this station's storage lot, or
+## v0.189 cargo control (cargo_panel.gd): this station's storage lot, or
 ## your base's cargo bay from your own hangar. The loader robots carry the
 ## crates (poll_bots sees the hold change).
 func open_cargo():
