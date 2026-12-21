@@ -141,7 +141,7 @@ var aim := Vector2.RIGHT
 ## space) and the galaxy it shows.
 var hub := false
 var ship = null                # v0.179 the walkable deck of the ship you fly, in its gallery bay
-## v0.186 that ship whole until you walk up to it, then cut open to its
+## v0.189 that ship whole until you walk up to it, then cut open to its
 ## deck (hull_cut.gd)
 var cut
 var ship_room := -1
@@ -606,7 +606,7 @@ func in_ship() -> bool:
 		return false
 	return bool(player.seated) or ship.floor_z(player.p) > ShipLayout.DECK_Z * 0.5
 
-## v0.186 whole ships until you walk aboard (hull_cut.gd): the ship you fly
+## v0.189 whole ships until you walk aboard (hull_cut.gd): the ship you fly
 ## stands whole in its bay and opens to its deck as you come up to it.
 func step_cut(dt: float):
 	if cut == null:

@@ -100,7 +100,7 @@ uniform vec2 xray_p = vec2(0.0);                // the player's feet
 uniform float xray_head = 30.0;                 // world units: the middle of the body on screen
 uniform float xray_r = 56.0;                    // screen radius (world units) of the clear patch
 uniform float xray_min = 0.18;
-// v0.186 cut-open hulls (stations/hull_cut.gd): a parked ship you walk up to
+// v0.189 cut-open hulls (stations/hull_cut.gd): a parked ship you walk up to
 // opens so its walkable deck shows inside it. Per draw, a modulate alpha
 // under 0.495 carries a slice: voxels at or above cut = a / 0.49 * depth
 // are gone (no heat flash then). The layer that draws the cut hull slices

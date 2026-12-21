@@ -38,7 +38,7 @@ static func engines(tint: Color, state: int) -> Color:
 	tint.r = float(li + 64 * clampi(state, 0, 3)) / 255.0
 	return tint
 
-## v0.186 a tint that slices a model open (shaders/voxel.gdshader): every
+## v0.189 a tint that slices a model open (shaders/voxel.gdshader): every
 ## voxel at or above frac of its depth is gone, so a parked hull shows its
 ## deck (stations/hull_cut.gd). frac 1 (or more) draws it whole.
 static func cut(tint: Color, frac: float) -> Color:
