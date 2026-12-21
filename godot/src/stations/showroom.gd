@@ -24,6 +24,9 @@ extends RefCounted
 ##   Helmets (HALO HELMS, front row): each helmet on a head on a bust.
 ##   Pharmacy (MEDI-SPARK, front row): health shots in a lit white cabinet,
 ##     grenades in an open crate.
+## Stage 4b, the food court (FOOD_SHOPS): each dish on its own lit warmer
+## in front of the bar, and a grab-and-go fridge of food to take away
+## against the back wall.
 
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -36,7 +39,9 @@ const COUNTER_BED := 6.0
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
-const FLOOR_SHOPS := ["barber", "threads", "helmets", "pharmacy"]
+const FLOOR_SHOPS := ["barber", "threads", "helmets", "pharmacy", "cafe", "noodles", "grill", "bar", "food2", "rations"]
+const FOOD_SHOPS := ["cafe", "noodles", "grill", "bar", "food2", "rations"]
+const FOOD_BED := 8.0
 const BASES := ["rack", "case", "counter", "mannequin", "plinth", "ammo", "bust", "dummy", "cabinet", "crate"]
 ## A head layer starts this high on a character: busts are this tall.
 const BUST_TOP := 14.0
@@ -193,8 +198,8 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 	var fz: float = room.DECK_Z if north else 0.0
 	var lane := 0 if north else 3
 	var r: Rect2 = room.shop_rect(z)
-	# ly counts tiles in from the street for a front-row shop, from the
-	# back wall for a mezzanine one
+	# ly counts tiles in from the shop's back wall (the top of a mezzanine
+	# shop, the bottom of a front-row one)
 	var at := func(lx: float, ly: float) -> Vector2:
 		return Vector2(r.position.x + lx * room.T, (r.position.y + ly * room.T) if north else (r.end.y - ly * room.T))
 	var browse := func(p: Vector2):
@@ -213,7 +218,19 @@ static func build_floor(room, z: int, stock: Array, north: bool):
 				browse.call(tp)
 			_:
 				items.append(it)
-	match str(Items.ZONES[z].id):
+	var zid := str(Items.ZONES[z].id)
+	if FOOD_SHOPS.has(zid):
+		zid = "food"
+	match zid:
+		"food":
+			var fp: Vector2 = at.call(7.25, 0.45)
+			room.add_prop("vx_sh_food_fridge", fp, slot, 0.0, Vector2(22, 10), fz, fp.y)
+			var n := mini(4, items.size())
+			for i in range(n):
+				var p: Vector2 = at.call(4.0 + (float(i) - (n - 1) * 0.5) * 1.9, 3.0)
+				room.add_prop("vx_sh_food_case", p, slot, 0.0, Vector2(18, 12), fz, p.y)
+				room.add_display(p, items[i], z, "food", FOOD_BED, 0.0, false, Vector2.ZERO)
+				browse.call(p)
 		"barber":
 			for lx in [1.2, 6.8]:
 				var bp: Vector2 = at.call(lx, 0.55)
@@ -308,6 +325,10 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			pl2.draw(v, p, PI * 0.5, dz + MANNEQUIN_LIFT * V, p.y + 0.1, "idle", lk)
 		"cabinet", "crate":
 			pass        # the cabinet and the crate are the display
+		"food":
+			var m2 := str(inf.get("model", ""))
+			if m2 != "" and v.has_sprite(m2):
+				v.put(m2, p, -PI * 0.5 + sin(t * 0.4 + p.x * 0.05) * 0.4, 1.25, Color(float(room.ZONE_SLOT + 2) / 255.0, 0, fl2, 1), dz + FOOD_BED * V, p.y + 0.2)
 		"plinth":
 			var m := str(inf.get("model", ""))
 			if m != "" and v.has_sprite(m):
