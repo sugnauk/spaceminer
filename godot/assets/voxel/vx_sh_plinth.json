@@ -1,0 +1,18 @@
+{
+ "name": "vx_sh_plinth",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    8.25
+   ]
+  ]
+ },
+ "parts": {}
+}

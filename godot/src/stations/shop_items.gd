@@ -62,9 +62,9 @@ const ZONES := [
 	# --- Outfitters
 	{"id": "barber", "name": "FADE & FLUX", "sub": "Barber · hair styles", "sector": 0, "floor": "gear", "row": "n", "col": 4, "front": "neon"},
 	{"id": "threads", "name": "NEBULA THREADS", "sub": "Clothes · wardrobe mirror", "sector": 0, "floor": "gear", "row": "n", "col": 12, "front": "arch"},
-	{"id": "helmets", "name": "HALO HELMS", "sub": "Helmets and visors", "sector": 1, "floor": "gear", "row": "n", "col": 20, "front": "neon"},
-	{"id": "armour", "name": "IRONHIDE", "sub": "Body armour", "sector": 1, "floor": "gear", "row": "s", "col": 8, "front": "pillars"},
-	{"id": "guns", "name": "KESSLER ARMS", "sub": "Personal weapons", "sector": 1, "floor": "gear", "row": "s", "col": 16, "front": "pillars"},
+	{"id": "helmets", "name": "HALO HELMS", "sub": "Helmets and visors", "sector": 1, "floor": "gear", "row": "s", "col": 8, "front": "neon"},
+	{"id": "armour", "name": "IRONHIDE", "sub": "Body armour", "sector": 1, "floor": "gear", "row": "n", "col": 28, "front": "pillars"},
+	{"id": "guns", "name": "KESSLER ARMS", "sub": "Personal weapons", "sector": 1, "floor": "gear", "row": "n", "col": 20, "front": "pillars"},
 	{"id": "pharmacy", "name": "MEDI-SPARK", "sub": "Health shots", "sector": 1, "floor": "gear", "row": "s", "col": 24, "front": "arch"},
 	# --- Shipworks
 	{"id": "outfit", "name": "OUTFITTER", "sub": "Your corp's fitters · flight upgrades", "sector": 3, "floor": "ship", "row": "n", "col": 4, "front": "arch"},
@@ -283,13 +283,17 @@ func stock(zone: String) -> Array:
 	# capitals have the capital shopping district: every shop fully stocked;
 	# ordinary stations carry a smaller range (the speciality always shows)
 	var cap: int = 6 if capital or zone == "yard" else 4    # v0.91.1: every yard is a full ship dealer
+	# shops stage 1: the gun shop is a showroom with room for every gun it
+	# sells (showroom.gd): three sidearms, three in the rack, three in cases
+	if zone == "guns":
+		cap = 9 if capital else 7
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
 			if out.size() >= cap:
 				out.pop_back()
 			out.append(extra.item)
-	return out.slice(0, 6)
+	return out.slice(0, maxi(6, cap))
 
 ## Kinds whose lock means "not sold to you here" (not "come back later"):
 ## a shelf never shows these locked (v0.85: shops only show what they can
