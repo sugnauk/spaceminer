@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.170.0 (2026-12-21)
+
+- Inside ships the camera now keeps the angled on-foot view, like your base and the stations, instead of swinging to a near top-down view.
+- Walls and tall fittings between the camera and you fade out, so you can always see your character aboard your own ship and on boarded ships.
+
 ## v0.169.0 (2026-12-21)
 
 - New armoury look: lit gun walls with every gun standing in its own glowing bay, and suit pods that hold a whole armour set, in your base and aboard every ship bigger than a fighter.
