@@ -635,6 +635,97 @@ def build_fuel_cart():
     return m
 
 
+def build_hangar_terminal():
+    """v0.158 bay services terminal: a tall kiosk at the foot of your bay
+    (hangar_ops.gd). A slanted screen faces the walkway (-y) showing your
+    ship's outline over a cyan grid under an orange header; a card slot on
+    the post and an amber service beacon on top."""
+    m = V.Model(14, 8, 24)
+    L = KL.Lights()
+    m.box(-6, -3, 0, 6, 4, 2, "gunmetal2")
+    m.paint_top(K.ring_of_rect(m, -6, -3, 6, 4), "hazard")
+    K.hazard(m, K.ring_of_rect(m, -6, -3, 6, 4))
+    m.box(-4, 0, 2, 4, 3, 12, "gunmetal")
+    m.box(-4, -1, 2, 4, 0, 12, "white")
+    m.box(-4, -1, 7, 4, 0, 8, "orange")
+    m.box(1, -2, 9, 3, -1, 11, "gunmetal2")
+    K.vox(m, 2, -1.5, 10, "lamp_green")
+    # the head: a wide frame with a screen stepped back toward the top
+    m.box(-7, -2, 12, 7, 4, 22, "gunmetal")
+    m.box(-6, -3, 12, 6, -2, 17, "cyan_dim")
+    m.box(-6, -2, 17, 6, -1, 21, "cyan_dim")
+    m.box(-6, -1, 21, 6, 0, 22, "cyan_dim")
+    m.box(-6, -3, 16, 6, -2, 17, "orange")
+    X, Z = np.meshgrid(np.arange(m.sx) - m.sx / 2 + 0.5, np.arange(m.sz), indexing="ij")
+    j = 0
+    for i in range(m.sx):
+        for z in range(12, 16):
+            x = i - m.sx / 2 + 0.5
+            # grid lines and a ship outline (nose up the screen)
+            if (int(x) % 3 == 0 or z == 12) and abs(x) < 6:
+                m.g[i, j, z] = M["cyan"]
+            w = 3.5 - (z - 12) * 0.8
+            if abs(x) < w and abs(x) > w - 1.4:
+                m.g[i, j, z] = M["white"]
+    j = 1
+    for i in range(m.sx):
+        x = i - m.sx / 2 + 0.5
+        for z in range(17, 21):
+            if abs(x) < 6 and (z == 18 and abs(x) < 4 or z == 20 and abs(x) < 2.5):
+                m.g[i, j, z] = M["white"]
+            elif abs(x) < 6 and z == 19 and x < 1:
+                m.g[i, j, z] = M["green_glow"]
+    m.box(-7, -2, 22, 7, 4, 23, "gunmetal2")
+    m.box(-1, 0, 23, 1, 2, 24, "lamp_amber")
+    L.add(m, 0.5, 1, 23.5, "lamp_amber")
+    L.add(m, 0.5, -2.5, 14, "cyan")
+    L.finish(m, beacon=False)
+    m.anchor("use", 0, -8)
+    return m
+
+
+def build_tool_wall():
+    """v0.158 ground crew service rack for the hangar walkway: a pegboard of
+    tools over a red drawer chest, a hose reel and a parts shelf, an amber
+    work lamp. Faces the walkway (-y)."""
+    m = V.Model(28, 6, 22)
+    L = KL.Lights()
+    m.box(-14, 1, 0, 14, 3, 22, "gunmetal")
+    m.box(-14, 2, 0, 14, 3, 22, "gunmetal2")
+    m.box(-13, 0, 9, 13, 1, 21, "steel")
+    # pegboard holes and tools
+    for x in range(-12, 13, 2):
+        for z in range(10, 21, 2):
+            K.vox(m, x + 0.5, 0.5, z, "dark")
+    for x, z0, z1, mat in ((-11, 13, 19, "orange"), (-8, 12, 18, "red"), (-5, 14, 20, "white"), (-2, 11, 17, "orange"),
+                           (1, 15, 20, "cyan_dim"), (8, 13, 19, "red"), (11, 12, 18, "white")):
+        m.box(x, -1, z0, x + 1, 0, z1, mat)
+        m.box(x - 1, -1, z1 - 1, x + 2, 0, z1, mat)
+    # hose reel on the board
+    xg, yg, zg = m._grid()
+    reel = (np.hypot(xg - 5, zg - 16) < 3.2) & (yg > -1.5) & (yg < 0.5)
+    m.g[reel] = M["gunmetal2"]
+    m.g[reel & (np.hypot(xg - 5, zg - 16) < 2.0)] = M["orange"]
+    m.g[reel & (np.hypot(xg - 5, zg - 16) < 0.8)] = M["dark"]
+    # drawer chest
+    m.box(-13, -3, 0, 0, 1, 8, "red")
+    for z in (2, 4, 6):
+        m.box(-12, -3, z, -1, -2, z + 1, "red_dark")
+        m.box(-8, -3, z, -5, -2, z + 1, "steel2")
+    m.paint_top(K.rect_mask(m, -13, -3, 0, 1), "gunmetal2")
+    # parts shelf with canisters
+    m.box(2, -3, 0, 13, 1, 1, "gunmetal2")
+    m.box(2, -3, 5, 13, 1, 6, "gunmetal2")
+    for x, mat in ((4, "orange"), (7, "white"), (10, "teal")):
+        m.box(x - 1, -2, 1, x + 1, 0, 5, mat)
+        m.box(x - 1, -2, 6, x + 1, 0, 8, "steel")
+    m.box(-14, -1, 21, 14, 1, 22, "orange")
+    L.add(m, -7.5, -0.5, 21, "lamp_amber")
+    L.add(m, 7.5, -0.5, 21, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
 def build_bay_door_tall():
     """v0.23 hangar space door, sized for ships drawn to scale: 176 wide
     (11 tiles), opening 160 x 83 voxels, so even capital hulls pass through
@@ -746,6 +837,8 @@ MODELS = {
     "vx_int_clamp": build_clamp,
     "vx_int_bay_console": build_bay_console,
     "vx_int_fuel_cart": build_fuel_cart,
+    "vx_int_hangar_terminal": KR.finished(build_hangar_terminal, seed=91, dapple=0.14, nick=0.03, shade=0.5),
+    "vx_int_tool_wall": KR.finished(build_tool_wall, seed=92, dapple=0.16, nick=0.04, shade=0.5),
 }
 for _k, _f in enumerate(I.WALL_FITTINGS):
     MODELS["vx_int_hull_ew_v%d" % (_k + 2)] = KR.wrap(build_hull_ew_fitted(_f, 120 + _k), seed=130 + _k, grow_by=0,

@@ -1709,6 +1709,7 @@ func test_exchange():
 	var hg = ex.node
 	ok(hg.bay >= 0 and hg.bay < hg.BAYS and hg.traffic.size() == hg.BAYS - 1, "the hangar has several bays and the others hold traffic")
 	test_hangar_walk(hg)
+	test_hangar_ops(hg)
 	ok(ex.to_concourse() and ex.inside() and not ex.in_hangar() and ex.can_buy(), "the hangar lift takes you up to the concourse, where buying works")
 	var room = ex.node
 	ok(room != null and room.displays.size() >= 30, "exchange has shop displays in every zone")
@@ -1891,6 +1892,53 @@ func test_hangar_walk(hg):
 			q.append(np)
 	ok(found, "you can walk from your ship to the concourse lift")
 	ok(bench, "the crafting bench aboard can be reached on foot")
+
+## v0.158 bay services (hangar_ops.gd): the terminal at the foot of your
+## bay, the repair crew who fix the ship when they're done, munitions,
+## flushing paid work on launch, and traffic pilots who board before a ship
+## leaves.
+func test_hangar_ops(hg):
+	var ops = hg.ops
+	ok(ops != null and ops.on and ops.term_p != Vector2.INF and not hg.blocked(ops.term_p + Vector2(0, 14), 6.0), "your bay has a services terminal you can stand at")
+	var keep_p: Vector2 = hg.player.p
+	var keep_seat: bool = hg.player.seated
+	hg.player.seated = false
+	hg.player.p = ops.term_p + Vector2(0, 12)
+	hg.update_near()
+	ok(hg.near is Dictionary and str(hg.near.kind) == "terminal", "standing at the terminal offers bay services")
+	hg.open_ops()
+	ok(hg.modal != null and hg.modal.get("ops") == ops, "the terminal opens the bay services panel")
+	hg.modal.close()
+	hg.modal = null
+	var pl = g.pilot
+	for k in pl.SUBSYSTEMS:
+		pl.st().sub[k] = 0.5
+	pl.st().missiles = 0
+	g.S.credits = 50000.0
+	var cost: float = ops.repair_cost()
+	ok(cost > 0.0 and ops.order_repair() and is_equal_approx(float(g.S.credits), 50000.0 - cost), "the repair crew is paid up front at the station repair price")
+	ok(pl.sub("engines") < 1.0 and ops.busy() and ops.crew.size() >= 2, "the crew walk out; the ship isn't fixed until they finish")
+	ok(not ops.order_repair(), "one repair crew at a time")
+	for i in range(int(ops.REPAIR_T * 10.0) + 5):
+		ops.step(0.1)
+	ok(pl.sub("engines") == 1.0 and not ops.ordered("repair"), "the repair crew finish and the ship is fixed")
+	ok(str(ops.pa_line()[0]).contains("repair"), "the deck PA says the repair's done")
+	ok(ops.rearm_cost() > 0.0 and ops.order_rearm() and int(pl.st().missiles) == pl.missiles_max(), "the munitions team rearms the ship")
+	ops.flush()
+	ok(not ops.busy(), "launching or leaving finishes paid work at once")
+	# a traffic pilot boards before the ship leaves
+	var tr: Dictionary = {}
+	for t2 in hg.traffic:
+		if str(t2.state) == "parked":
+			tr = t2
+	if not tr.is_empty():
+		ops.board(tr)
+		ok(str(tr.state) == "boarding" and ops.pilots.size() >= 1, "a parked ship's pilot walks out from the lift first")
+		for i in range(int(ops.BOARD_MAX * 10.0) + 5):
+			ops.step(0.1)
+		ok(str(tr.state) == "launching", "once aboard, the ship launches")
+	hg.player.p = keep_p
+	hg.player.seated = keep_seat
 
 func test_save():
 	g.S.credits = 1234.0

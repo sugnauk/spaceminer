@@ -1,0 +1,77 @@
+extends SceneTree
+## Dev tool: screenshot a hangar deck (stations/hangar.gd) after it settles.
+##   godot --path godot -s res://tools/hangar_shot.gd -- out.png [where] [hull] [x y] [zoom] [frames]
+## where: station or home (your own hangar at your base); hull: a hull key
+## ("" = the starting ship); x y: where you stand, in deck tiles ("-" = the
+## default spot); zoom: the deck zoom ("-" = the size's own); frames: how
+## long to let the deck run first (crew walk, traffic moves; default 240).
+## "term" as where opens your bay's services terminal (hangar_ops.gd) on a
+## damaged ship; "work" sends the repair crew, munitions and fuel cart out.
+## Run under xvfb-run for a real renderer.
+
+var game: Node
+var frame := 0
+var out := "/tmp/hangar.png"
+var where := "station"
+var hull := ""
+var xy := Vector2(-1, -1)
+var zoom := -1.0
+var settle := 240
+var node
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	if args.size() >= 1: out = args[0]
+	if args.size() >= 2: where = args[1]
+	if args.size() >= 3 and args[2] != "-": hull = args[2]
+	if args.size() >= 5 and args[3] != "-": xy = Vector2(float(args[3]), float(args[4]))
+	if args.size() >= 6 and args[5] != "-": zoom = float(args[5])
+	if args.size() >= 7: settle = int(args[6])
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame == 40:
+		if g.ui.get("front") != null and g.ui.front != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.S = g.new_state(true)
+		g.rebuild_all()
+		if hull != "":
+			for i in range(g.db.data.HULLS.size()):
+				if str(g.db.hull(i).key) == hull:
+					g.S.hull_owned.append(i)
+					g.S.hull_id = i
+		var opts := {"wi": int(g.S.current), "bay": 1, "label": "DEV HANGAR", "sub": ""}
+		if where in ["home"]:
+			opts["home"] = true
+		g.exchange._swap(g.exchange.HANGAR, opts)
+		node = g.exchange.node
+		if zoom > 0.0:
+			node.zoom = zoom
+		if xy.x >= 0.0:
+			node.player.p = xy * node.T
+			node.player.seated = false
+		node.cam = node.player.p
+	if frame == 40 + 30 and where in ["term", "work"]:
+		# some battle damage and spent missiles, so the crew have work
+		for k in g.pilot.SUBSYSTEMS:
+			g.pilot.st().sub[k] = 0.6
+		g.pilot.st().missiles = 0
+		g.S.credits = 50000.0
+		if where == "work":
+			node.ops.order_repair()
+			node.ops.order_rearm()
+			node.ops.arrived()
+		else:
+			node.open_ops()
+	if frame == 40 + settle:
+		if node.get("ops") != null:
+			print("PA ", node.ops.pa, " crew ", node.ops.crew.map(func(c): return [c.p / node.T, c.get("at_work", false)]), " ramp ", node.ramp_low() / node.T, " term ", node.ops.term_p / node.T, " cart ", node.ops.cart.get("p", Vector2.ZERO) / node.T)
+		root.get_texture().get_image().save_png(out)
+		quit()
+	return false
