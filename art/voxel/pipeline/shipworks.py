@@ -26,6 +26,14 @@ vx_sh_chips         a glass-topped case of bot chips.
 vx_sh_part_*        a ship part each: laser, tractor, range, cargo, engine,
                     refine, droneTech, fleetPower, fuel, reactor, cooling,
                     aux, cutter (the handheld mining beam).
+Stage 4d, the concourse:
+vx_sh_berth         a ship cradle on a deck plate, clamps and guide lamps
+                    (BERTH_BED), for the hulls at the yard.
+vx_sh_directory     the ship directory: a lit star chart on a timber stand.
+vx_sh_job_wall      back wall: a corkboard of pinned contracts.
+vx_sh_stash_wall    back wall: the Back Room's shelves of unmarked goods.
+vx_sh_brief_desk    contract desk: a map under a lamp, folders and a mug.
+vx_sh_stash_table   the fence's table: scales, wrapped parcels, a lantern.
 vx_sh_sgun_*        a ship gun each: laser, cannon, scatter, rail, distort.
 """
 import os
@@ -46,6 +54,7 @@ TABLE_BED = 7
 TURN_BED = 4
 DAIS_BED = 2
 DOCK_BED = 2
+BERTH_BED = 4
 
 
 # -------------------------------------------------------------- fittings
@@ -583,7 +592,160 @@ def sgun_distort():
     return m
 
 
+# ------------------------------------------------ stage 4d: concourse
+
+
+def build_berth():
+    m = V.Model(34, 26, BERTH_BED + 2)
+    L = KL.Lights()
+    m.box(-17, -13, 0, 17, 13, 1, "gunmetal2")
+    m.paint_top(K.rect_mask(m, -16, -12, 16, 12), "floor3")
+    ring = K.ring_of_rect(m, -16, -12, 16, 12)
+    x, y = K.xy(m)
+    m.paint_top(ring, "hazard")
+    m.paint_top(ring & (np.floor((x + y) / 2) % 2 == 0), "hazard_k")
+    m.paint_top(K.rect_mask(m, -12, -0.5, 12, 0.5), "orange")
+    # two cradles the hull rests on
+    for cx in (-7, 5):
+        m.box(cx, -7, 1, cx + 2, 7, BERTH_BED - 1, "wood_warm2")
+        for cy in (-8, 6):
+            m.box(cx, cy, 1, cx + 2, cy + 2, BERTH_BED + 2, "orange")
+    for cx in (-15.5, 15.5):
+        for cy in (-11.5, 11.5):
+            K.vox(m, cx, cy, 1, "lamp_amber")
+            L.add(m, cx, cy, 1, "lamp_amber")
+    m.box(-3, -13, 0, 3, -12, 2, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_directory():
+    m = V.Model(20, 10, 22)
+    L = KL.Lights()
+    for x in (-8, 6):
+        m.box(x, 0, 0, x + 2, 3, 20, "wood_warm2")
+        m.box(x, -4, 0, x + 2, 5, 1, "wood_warm2")
+    m.box(-9, 0, 7, 9, 2, 20, "wood_warm")
+    KI.face_cells(m, -8, 8, 8, 19, "corv_navy", j=5)
+    # a planet with its ring, routes and stars, all in warm light
+    x, y, z = m._grid()
+    face = (y > 0) & (y < 1)
+    d = np.hypot(x - 2, z - 13.5)
+    m.fill(face & (d < 2.6), "window")
+    m.fill(face & (np.abs(z - 13.5 - (x - 2) * 0.3) < 0.5) & (np.abs(x - 2) < 5) & (d > 2.6), "gold")
+    for sx, sz in ((-6.5, 16.5), (-4.5, 11.5), (-6.5, 9.5), (-2.5, 17.5), (7.5, 10.5)):
+        K.vox(m, sx, 0.5, int(sz), "lamp_white")
+    m.box(-9, -1, 19, 9, 2, 22, "orange")
+    KI.face_cells(m, -6, 6, 20, 21, "lamp_amber", j=4)
+    L.add(m, 0.5, -0.5, 20, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_job_wall():
+    m = _wall()
+    KI.face_cells(m, -14, 14, 4, 22, "fabric_oat2", j=3)
+    rnd = np.random.default_rng(17)
+    pins = ("lamp_red", "gold", "teal", "blue")
+    for row, z0 in enumerate((5, 11, 17)):
+        x = -13
+        while x < 11:
+            w = int(rnd.integers(3, 6))
+            h = int(rnd.integers(3, 5))
+            up = int(rnd.integers(0, 2))
+            m.box(x, -1, z0 + up, min(13, x + w - 1), 0, z0 + up + h, ("stencil", "ivory", "fabric_oat", "opt_yellow")[int(rnd.integers(0, 4))])
+            KI.face_cells(m, x, x + 1, z0 + up + 1, z0 + up + 2, "gunmetal", j=2)
+            K.vox(m, x + 1.5, -0.5, int(z0 + up + h - 1), pins[int(rnd.integers(0, 4))])
+            x += w + 1
+    return _header(m)
+
+
+def build_stash_wall():
+    m = _wall("bark2")
+    rnd = np.random.default_rng(29)
+    mats = ("fabric_rust", "olive2", "bark", "umbra_violet", "steel2", "ochre2", "fabric_oat2")
+    for sz in (2, 9, 16):
+        if sz > 2:
+            m.box(-15, -3, sz - 1, 15, 0, sz, "wood_warm2")
+        x = -15
+        while x < 12:
+            w = int(rnd.integers(3, 7))
+            h = int(rnd.integers(3, 6))
+            m.box(x, -2.5, sz, min(14.5, x + w - 1), 0, sz + h, mats[int(rnd.integers(0, len(mats)))])
+            if rnd.random() < 0.4:                               # string round a parcel
+                KI.face_cells(m, x + w // 2, x + w // 2 + 1, sz, sz + h, "fabric_oat", j=0)
+            x += w + 1
+    # a hanging lantern on a hook
+    m.box(3, -3, 13, 5, -1, 15, "window")
+    m.box(3, -3, 15, 5, -1, 16, "brass")
+    return _header(m)
+
+
+def _desk(top="wood_warm"):
+    m = V.Model(38, 18, 18)
+    for x in (-18, 12):
+        m.box(x, -7, 0, x + 6, 7, 6, "wood_warm2")
+        KI.face_cells(m, x + 2, x + 4, 3, 4, "brass", j=2)
+    m.box(-12, 4, 1, 12, 6, 6, "wood_warm2")
+    m.box(-19, -8, 6, 19, 8, 8, top)
+    KI.face_cells(m, -19, 19, 6, 7, "orange", j=1)
+    return m
+
+
+def build_brief_desk():
+    m = _desk()
+    L = KL.Lights()
+    # the map in the middle, a route across it
+    m.paint_top(K.rect_mask(m, -8, -6, 7, 5), "fabric_oat")
+    m.paint_top(K.ring_of_rect(m, -8, -6, 7, 5), "stencil")
+    for x, y in ((-6, -4), (-4, -3), (-3, -1), (-1, 0), (1, 0), (3, 2)):
+        m.paint_top(K.rect_mask(m, x, y, x + 1.5, y + 1), "war_red")
+    m.box(4, 2, 8, 5, 3, 10, "gold")
+    # folders, a mug and a brass lamp
+    m.box(-17, -5, 8, -11, 0, 9, "fabric_rust")
+    m.box(-16, -4, 9, -11, 1, 10, "stencil")
+    m.cylinder((11, -4, 8), 1.6, 3, "z", "ivory")
+    m.box(15, 3, 8, 17, 5, 9, "brass")
+    m.box(15.5, 3.5, 9, 16.5, 4.5, 15, "brass")
+    m.box(10, 2, 15, 17, 6, 17, "atlas_green")
+    m.box(11, 2, 14, 16, 6, 15, "lamp_amber")
+    L.add(m, 13.5, 2.5, 14, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
+def build_stash_table():
+    m = _desk("bark")
+    L = KL.Lights()
+    m.paint_top(K.rect_mask(m, -14, -7, 14, 7), "umbra_violet")
+    m.paint_top(K.ring_of_rect(m, -14, -7, 14, 7), "gold2")
+    # scales
+    m.box(-2, -1, 8, 2, 2, 9, "brass")
+    m.box(-0.5, 0, 9, 0.5, 1, 15, "brass")
+    m.box(-6, 0, 14, 6, 1, 15, "brass")
+    for x in (-6, 6):
+        m.cylinder((x, 0.5, 11), 2.2, 1, "z", "gold")
+        m.box(x - 0.5, 0, 12, x + 0.5, 1, 14, "brass")
+    m.box(5, 0, 12, 7, 2, 13, "tractor_dim")
+    # parcels and a lantern
+    m.box(-17, -4, 8, -11, 2, 12, "fabric_rust")
+    m.box(-14.5, -4, 8, -13.5, 2, 12, "fabric_oat")
+    m.box(-15, 2, 8, -10, 6, 11, "olive2")
+    m.box(12, -3, 8, 16, 1, 9, "brass")
+    m.box(12.5, -2.5, 9, 15.5, 0.5, 13, "window")
+    m.box(12, -3, 13, 16, 1, 14, "brass")
+    L.add(m, 13.5, -2.5, 10, "window")
+    L.finish(m, beacon=False)
+    return m
+
+
 MODELS = {
+    "vx_sh_berth": build_berth,
+    "vx_sh_directory": build_directory,
+    "vx_sh_job_wall": build_job_wall,
+    "vx_sh_stash_wall": build_stash_wall,
+    "vx_sh_brief_desk": build_brief_desk,
+    "vx_sh_stash_table": build_stash_table,
     "vx_sh_stand": build_stand,
     "vx_sh_pad": build_pad,
     "vx_sh_model_table": build_model_table,

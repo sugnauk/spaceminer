@@ -958,17 +958,6 @@ func build_shop(z: int):
 			add_prop("vx_int_mirror", p, slot, 0.0, Vector2(18, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 			continue
-		if str(it.kind) == "lawdesk":
-			# v0.91.2: the Security office's booking terminal is the shops'
-			# branded kiosk (the till model), between two evidence lockers,
-			# instead of a hologram on a pedestal
-			add_prop("vx_int_kiosk_brand", p, slot, 0.0, Vector2(14, 10), fz)
-			glow(p + Vector2(0, 8), 46.0, Color(0.23, 0.56, 0.85, 0.2))
-			for sx in [-16.0, 16.0]:
-				add_prop("vx_int_locker_tiny", p + Vector2(sx, -2), slot, 0.0, Vector2(10, 8), fz)
-			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
-			add_spot("browse", p + Vector2(11, 15), -PI * 0.5 - 0.5, lane, p.x + 11)
-			continue
 		if str(it.kind) in ["suitshop", "catalogue"]:
 			add_prop("vx_int_terminal", p, slot, 0.0, Vector2(14, 8), fz)
 			add_display(p + Vector2(0, 6), it, z, "none", 0.0, 0.0, false, Vector2.ZERO)
@@ -1460,6 +1449,8 @@ func draw_room(v):
 			if not d.get("gone", false):
 				Showroom.draw(self, v, d, inf, dz, near is Dictionary and is_same(near, d))
 			continue
+		if d.base == "none":
+			continue        # the prop it stands at is the display
 		if d.base == "pedestal":
 			v.put("vx_int_pedestal", d.p, 0.0, 1.0, tint(ZONE_SLOT + int(Items.ZONES[d.zone].sector)), dz)
 		var m := str(inf.model)
