@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.196.0 (2026-12-21)
+
+- Food court stalls put each dish on its own lit warmer in front of the bar, with a grab-and-go fridge of food to take away against the back wall.
+
 ## v0.195.0 (2026-12-21)
 
 - The barber shows every hair style on a head on a lit bust, with two barber chairs and mirrors along the wall.
