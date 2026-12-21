@@ -97,7 +97,8 @@ const WING_ORDER := ["north", "west", "east", "south"]
 const WING_ROOT := {"west": "armoury", "east": "workshop", "south": "quarters"}
 ## How many of a room a hub base may hold (hangar bays: as many as you like).
 const HUB_CAP := {"storage": 3, "hangar_s": 99, "hangar_m": 99, "hangar_l": 99, "hangar_xl": 99}
-const HUB_STARTER := [["core", "hub"], ["hangar_m", "north"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"]]
+## (The north wing's bays come from your ships: sync_bays().)
+const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"]]
 ## The hub's own workshop racks hold this much before you buy storage.
 const HUB_RACKS := 24
 
@@ -138,7 +139,8 @@ static func default_home() -> Dictionary:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
 	var h := {"v": 2, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
-		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0}
+		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
+		"hangar": {"order": [], "hidden": [], "new": []}}
 	relayout(h)
 	return h
 
@@ -216,22 +218,18 @@ static func relayout(h: Dictionary):
 		c.x = -((s.x - 1) / 2)
 		c.y = y
 		y += s.y
-	var lo := 0
-	var hi := 0
-	for i in range((by.north as Array).size()):
-		var c: Dictionary = by.north[i]
+	# v0.177 the hangar gallery: one bay per ship, left to right in the
+	# order you set at the hangar terminal, the row centred on the hub
+	(by.north as Array).sort_custom(func(a, b): return int(a.get("ord", int(a.id))) < int(b.get("ord", int(b.id))))
+	var width := 0
+	for c in by.north:
+		width += size_of(str(c.key)).x
+	var bx := -((width - 1) / 2)
+	for c in by.north:
 		var s := size_of(str(c.key))
 		c.y = -s.y
-		if i == 0:
-			c.x = -((s.x - 1) / 2)
-			lo = int(c.x)
-			hi = int(c.x) + s.x
-		elif hi <= 1 - lo:
-			c.x = hi
-			hi += s.x
-		else:
-			lo -= s.x
-			c.x = lo
+		c.x = bx
+		bx += s.x
 
 ## Is the layout being walked or planned a hub base?
 func is_hub() -> bool:
@@ -263,16 +261,10 @@ static func to_hub(h: Dictionary) -> float:
 		c["wing"] = str(WING_OF[k])
 		keep.append(c)
 	var id := int(h.next_id)
-	var has_bay := false
-	for k in count:
-		has_bay = has_bay or WING_OF[k] == "north"
 	for w in WING_ROOT:
 		if not count.has(WING_ROOT[w]):
 			keep.append({"id": id, "key": str(WING_ROOT[w]), "wing": w, "x": 0, "y": 0})
 			id += 1
-	if not has_bay:
-		keep.append({"id": id, "key": "hangar_m", "wing": "north", "x": 0, "y": 0})
-		id += 1
 	h.cells = keep
 	h.next_id = id
 	var deco: Array = []
@@ -347,6 +339,8 @@ static func size_of(key: String) -> Vector2i:
 	return Vector2i(int(s[0]), int(s[1]))
 
 func cells() -> Array:
+	if site < 0:
+		sync_bays()
 	return lay().cells
 
 func cell(id: int) -> Dictionary:
@@ -475,6 +469,8 @@ func buy_lock(key: String) -> String:
 		return "Unknown module"
 	if not WING_OF.has(key):
 		return "The hub has this built in" if key == "ops" or key == "core" else "Not part of a hub base"
+	if str(WING_OF[key]) == "north":
+		return "Each ship you buy gets its own bay"
 	var cap := hub_cap(key)
 	if cells_of(key).size() >= cap:
 		return "You already have one" if cap == 1 else "The wing holds %d" % cap
@@ -540,8 +536,8 @@ func remove_lock(id: int) -> String:
 		var w := str(c.get("wing", ""))
 		if WING_ROOT.get(w, "") == str(c.key) and cells_of(str(c.key)).size() <= 1:
 			return "The wing's first room stays"
-		if w == "north" and cells().filter(func(o): return str(o.get("wing", "")) == "north").size() <= 1:
-			return "Your hangar keeps one bay"
+		if w == "north":
+			return "Bays come and go with your ships: hide one at the hangar terminal"
 		return ""
 	if not utilities_ok(utilities("", id)):
 		return "Other modules need its power or life support"
@@ -642,10 +638,162 @@ func bay_class_for(hi: int) -> String:
 		return "XL"
 	return cls if BAY_RANK.has(cls) else "S"
 
+# ---------------------------------------------- v0.177 the hangar gallery
+
+## Bay fees: building a bay for a ship you buy (shown at the dealer).
+const BAY_FEE := {"S": 5000.0, "M": 12000.0, "L": 35000.0, "XL": 80000.0}
+const BAY_FEE_X := 150000.0             # the Worldbreaker's berth
+const BAY_KEY := {"S": "hangar_s", "M": "hangar_m", "L": "hangar_l", "XL": "hangar_xl"}
+var _bay_sig := ""
+
+## What building a bay for hull hi costs (a hub base; else nothing).
+func bay_fee(hi: int) -> float:
+	if not str(st().layout) == "hub" or (g.S.hull_owned as Array).has(hi):
+		return 0.0
+	if str(g.db.hull(hi).get("cls", "S")) == "X":
+		return BAY_FEE_X
+	return float(BAY_FEE.get(bay_class_for(hi), 5000.0))
+
+## The hangar's own record: {order: [hull], hidden: [hull], new: [hull]}.
+func hangar() -> Dictionary:
+	var h := st()
+	if not h.get("hangar") is Dictionary:
+		h["hangar"] = {}
+	var hg: Dictionary = h.hangar
+	for k in ["order", "hidden", "new"]:
+		if not hg.get(k) is Array:
+			hg[k] = []
+	return hg
+
+## Ships shown in the gallery, left to right: every hull you own that you
+## haven't hidden, in your order (new ones join the end).
+func gallery() -> Array:
+	var hg := hangar()
+	var owned: Array = g.S.hull_owned
+	var out: Array = []
+	for hi in hg.order:
+		if owned.has(int(hi)) and not out.has(int(hi)) and not (hg.hidden as Array).has(int(hi)):
+			out.append(int(hi))
+	for hi in owned:
+		if not out.has(int(hi)) and not (hg.hidden as Array).has(int(hi)):
+			out.append(int(hi))
+	return out
+
+## Keep the north wing in step with your ships: a bay per ship shown, in
+## gallery order; old bought bay modules are refunded in full the first
+## time. A hangar with no ship shown keeps one empty small bay.
+func sync_bays():
+	var h := st()
+	if str(h.layout) != "hub":
+		return
+	var hg := hangar()
+	var sig := "%s|%s|%s" % [str(g.S.hull_owned), str(hg.order), str(hg.hidden)]
+	if sig == _bay_sig and h.cells.any(func(c): return str(c.get("wing", "")) == "north"):
+		return
+	_bay_sig = sig
+	var shown := gallery()
+	# the order remembers everything you own, shown or hidden
+	var ordr: Array = []
+	var first: bool = (hg.order as Array).is_empty()    # a new or converted base: nothing to build
+	for hi in hg.order:
+		if (g.S.hull_owned as Array).has(int(hi)) and not ordr.has(int(hi)):
+			ordr.append(int(hi))
+	for hi in g.S.hull_owned:
+		if not ordr.has(int(hi)):
+			ordr.append(int(hi))
+			if not first:
+				(hg.new as Array).append(int(hi))   # a bay to build: the scene shows the crew at it
+	hg.order = ordr
+	var keep: Array = []
+	var refund := 0.0
+	var old_ids := {}
+	for c in h.cells:
+		if str(c.get("wing", "")) != "north":
+			keep.append(c)
+		elif c.has("hull"):
+			old_ids[int(c.hull)] = int(c.id)
+		else:
+			refund += float(MODULES[str(c.key)].cost)
+	var n := 0
+	for hi in shown:
+		var cls := bay_class_for(int(hi))
+		var id: int = int(old_ids.get(int(hi), -1))
+		if id < 0:
+			id = int(h.next_id)
+			h.next_id = id + 1
+		keep.append({"id": id, "key": str(BAY_KEY.get(cls, "hangar_s")), "wing": "north", "hull": int(hi), "ord": n, "x": 0, "y": 0})
+		n += 1
+	if shown.is_empty():
+		var id2: int = int(old_ids.get(-1, h.next_id))
+		if id2 == int(h.next_id):
+			h.next_id = id2 + 1
+		keep.append({"id": id2, "key": "hangar_s", "wing": "north", "hull": -1, "ord": 0, "x": 0, "y": 0})
+	h.cells = keep
+	if refund > 0.0:
+		g.S.credits = float(g.S.credits) + refund
+		h.refund = float(h.get("refund", 0.0)) + refund
+	relayout(h)
+
+## Hangar terminal: move a ship one bay left (-1) or right (+1).
+func move_ship(hi: int, d: int) -> bool:
+	var shown := gallery()
+	var i := shown.find(hi)
+	var j := i + d
+	if i < 0 or j < 0 or j >= shown.size():
+		return false
+	var hg := hangar()
+	var a: int = (hg.order as Array).find(hi)
+	var b: int = (hg.order as Array).find(int(shown[j]))
+	hg.order[a] = int(shown[j])
+	hg.order[b] = hi
+	sync_bays()
+	return true
+
+## Why a ship can't be hidden ("" when it can): not the one you fly.
+func hide_lock(hi: int) -> String:
+	if not (g.S.hull_owned as Array).has(hi):
+		return "Not yours"
+	if hi == int(g.S.hull_id):
+		return "You fly this one"
+	return ""
+
+## Hide a ship: its bay lowers it into the vault and the row closes up.
+func hide_ship(hi: int) -> bool:
+	if hide_lock(hi) != "":
+		return false
+	var hg := hangar()
+	if not (hg.hidden as Array).has(hi):
+		(hg.hidden as Array).append(hi)
+	sync_bays()
+	return true
+
+func show_ship(hi: int) -> bool:
+	var hg := hangar()
+	if not (hg.hidden as Array).has(hi):
+		return false
+	(hg.hidden as Array).erase(hi)
+	sync_bays()
+	return true
+
+func hidden_ships() -> Array:
+	return (hangar().hidden as Array).filter(func(hi): return (g.S.hull_owned as Array).has(int(hi)))
+
+## Bays just built (the scene plays the build once, then clears them).
+func take_new() -> Array:
+	var hg := hangar()
+	var out: Array = (hg.new as Array).duplicate()
+	hg.new = []
+	return out
+
 ## Owned hulls berthed in your bays: {cell id: hull index}. Biggest hulls
 ## take the bays first; a hull goes in the smallest bay it fits.
 func berths() -> Dictionary:
 	var out := {}
+	if is_hub():
+		for c in cells():
+			if int(c.get("hull", -1)) >= 0:
+				out[int(c.id)] = int(c.hull)
+		return out
 	var bays: Array = []
 	for c in cells():
 		var m: Dictionary = MODULES[str(c.key)]
@@ -869,7 +1017,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["hangar_m", 1, 0], ["hire", 3, 0], ["range", -4, 1], ["ore", -2, 1], ["quarters", 0, 1], ["ops", 1, 1], ["trophy", 2, 1],
 	["corridor", 3, 1]]
 
-const DEV_HUB := ["hangar_m", "hangar_l", "hangar_xl", "hangar_s", "armoury", "range", "workshop", "storage", "ore",
+const DEV_HUB := ["armoury", "range", "workshop", "storage", "ore",
 	"quarters", "hydro", "trophy", "hire"]
 
 func dev_full():

@@ -1,0 +1,91 @@
+extends SceneTree
+## Dev tool: screenshot the hub base (careers/home.gd hub layout,
+## stations/home_base.gd): the round hub and its holo table, or the north
+## hangar gallery with a few ships.
+##   godot --path godot -s res://tools/base_shot.gd -- out.png [what] [zoom]
+## what: hub (the holo table), wide (the whole base), gallery (the hangar
+## row), term (the hangar terminal open), glide (a ship mid-move along the
+## row on the gantry), build (a new bay being built); zoom: the on-foot zoom
+## level ("-" = a default for the view). Run under xvfb-run.
+
+const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
+const SHIPS := ["nomad", "forge", "kestrel", "packhorse"]
+
+var game: Node
+var frame := 0
+var out := "/tmp/base.png"
+var what := "hub"
+var zoom := -1.0
+var node
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	if args.size() >= 1: out = args[0]
+	if args.size() >= 2: what = args[1]
+	if args.size() >= 3 and args[2] != "-": zoom = float(args[2])
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func hull_i(g, key: String) -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == key:
+			return i
+	return -1
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame == 40:
+		if g.ui.get("front") != null and g.ui.front != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.S = g.new_state(true)
+		g.rebuild_all()
+		if what != "hub":
+			for k in SHIPS:
+				g.S.hull_owned.append(hull_i(g, k))
+			g.S.hull_id = hull_i(g, "nomad")
+		g.home.take_new()
+		g.home.cells()
+		if what == "build":
+			g.S.hull_owned.append(hull_i(g, "lodestar"))
+			g.home.cells()
+		var wi: int = g.base.base_wi()
+		g.travel(wi)
+		g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
+	if frame == 60:
+		node = g.exchange.node
+		var core: Dictionary = node.first_room("core")
+		match what:
+			"hub":
+				node.player.p = node.at(core, 5.0, 6.6)
+			"wide":
+				node.player.p = node.at(core, 5.0, 3.0)
+			_:
+				node.player.p = Vector2(6.0, -3.0) * node.T
+		if what == "term":
+			for s in node.stations:
+				if str(s.kind) == "hterm":
+					node.player.p = s.p
+					node.near = s
+			node.interact()
+		if what == "glide":
+			node.before_change()
+			g.home.move_ship(hull_i(g, "nomad"), 2)
+			node.relayout()
+	if frame == 62 and what == "glide":
+		node = g.exchange.node
+	if frame >= 60 and node != null and is_instance_valid(node):
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8}.get(what, 0.6)
+		node.ZOOM = 2.9 * zl
+		node.cam = node.player.p + (Vector2(0, -3.0 * node.T) if what in ["gallery", "glide", "build"] else Vector2.ZERO)
+	var at := 72 if what in ["build", "glide"] else 150
+	if frame == at:
+		for b in node.bays:
+			if b.has("gk") or b.has("bk"):
+				print("animating ", g.db.hull(int(b.hull)).name, " glide ", b.get("gk", -1), " build ", b.get("bk", -1))
+		root.get_texture().get_image().save_png(out)
+		quit()
+	return false

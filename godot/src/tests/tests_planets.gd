@@ -217,11 +217,12 @@ func test_city_shops():
 		if str(g.db.hull(i).key) == "cutter":
 			cutter = i
 	var cost: float = g.hull_cost(cutter)
-	g.S.credits = cost * 2.0
+	var bay: float = g.purchases.bay_fee(cutter)
+	g.S.credits = cost * 2.0 + bay
 	var before := float(g.S.credits)
 	var got: bool = sh.buy({"kind": "hull", "key": cutter})
 	ok(got and g.S.hull_owned.has(cutter), "buy a hull in a capital showroom")
-	ok(absf((before - float(g.S.credits)) - cost * 0.85) < 2.0, "the maker's home showroom takes 15%% off (paid %s of %s)" % [g.fmt(before - float(g.S.credits)), g.fmt(cost)])
+	ok(absf((before - float(g.S.credits)) - cost * 0.85 - bay) < 2.0, "the maker's home showroom takes 15%% off (paid %s of %s)" % [g.fmt(before - float(g.S.credits)), g.fmt(cost)])
 	var sh2 = CityShop.new(g, null, "pharmacy")
 	ok(sh2.list().size() > 0, "specialist shops sell the station's stock")
 	sh.free()

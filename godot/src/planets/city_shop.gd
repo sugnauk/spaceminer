@@ -221,9 +221,11 @@ func item_row(item: Dictionary, d: Dictionary, selected: bool, cb: Callable) -> 
 func buy(item: Dictionary) -> bool:
 	var d: Dictionary = info_of(item)
 	var before := float(g.S.credits)
+	# the maker's discount is on the ship, not its bay at your base
+	var bay: float = g.purchases.bay_fee(int(item.key)) if str(item.get("kind", "")) == "hull" else 0.0
 	var ok: bool = makes().buy(item) if local(item) else items.buy(item)
 	if ok:
-		var spent := before - float(g.S.credits)
+		var spent := maxf(0.0, before - float(g.S.credits) - bay)
 		var back := spent * discount(item)
 		if back > 0.0:
 			g.S.credits = float(g.S.credits) + back

@@ -362,6 +362,11 @@ class Deal extends CharPanels.Base:
 						done("%s bought: it's yours now" % g.db.hull(i).name), not g.industry.can_pay(cost, {}))
 			_:
 				note("Pay once and it's yours for good, delivered to your bay as your active ship. Insure it (one-off fee) so you get it back if it's destroyed.")
+				var bay: float = g.purchases.bay_fee(i)
+				if bay > 0.0:
+					# v0.177 every ship you buy gets its own bay in your base's hangar
+					note("Your base's hangar builds it a bay: %s CR more, in the price below." % g.fmt(bay))
+					cost += bay
 				box.add_child(UI.lbl("Insurance afterwards: %s CR" % g.fmt(g.purchases.insure_fee(i)), 8, UI.C_DIM))
 				var can: bool = g.industry.can_pay(cost, {})
 				action("Buy · %s CR" % g.fmt(cost), func():
