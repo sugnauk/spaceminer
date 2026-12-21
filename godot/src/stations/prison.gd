@@ -61,8 +61,20 @@ func setup(game, o := {}):
 	vox.set_tint(RUST_SLOT, Color("#4a5260"))
 	vox.set_tint(SITE_SLOT, Color("#ff7a2a"))
 	vox.set_tint(PR_SLOT, Color(PR_ORANGE))
+	vox.set_tint(g.personal.SLOT_SUIT, Color(PR_ORANGE))   # your jumpsuit
 	for r in VEIN_RES:
 		vox.set_tint(int(r), Color(g.db.res(int(r)).color))
+
+## Intake strips your suit: an orange Gravelock jumpsuit, bare head, no
+## armour or pack. Only the drawing changes, so your own gear (still in your
+## saved look) is back the moment you walk out, by escape or release.
+func player_look() -> Dictionary:
+	var lk: Dictionary = g.personal.look().duplicate()
+	lk.helmet = ""
+	lk.torso = ""
+	lk.legs = ""
+	lk.pack = ""
+	return lk
 
 ## v0.153 cosy interiors: sodium lamps down the tunnels, cold white over
 ## the cell block, mess and commissary warm, the off-limits workings and
