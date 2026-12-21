@@ -3,6 +3,7 @@ extends RefCounted
 ## mission board. Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 
 var ui: UI
 var g
@@ -195,22 +196,69 @@ func build_market():
 	ui.body.add_child(ore_note)
 	for e in g.S.market.events:
 		ui.body.add_child(ui.lbl("• " + e.text + " (" + str(int(e.time)) + "s)", 8, ui.C_GOLD))
+	# v0.205 (UI overhaul stage 7): a card per ore: rarity-tinted icon, the
+	# price here, a trend bar (60% floor to 140%) and an arrow; ores you have
+	# not found yet stay as dim "?" cards so you can see what is out there
 	var grid := GridContainer.new()
 	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
 	var demand: Array = g.world().get("demand", [])
+	var cw: float = clampf((ui.content_size().x - 30.0) / 3.0, 200.0, 320.0)
+	var unfound := 0
 	for i in range(g.db.res_count):
-		if not g.S.discovered.get(str(i), false):
-			continue
+		var known: bool = g.S.discovered.get(str(i), false)
+		if not known:
+			unfound += 1
+			if unfound > 1:
+				continue
 		var r: Dictionary = g.db.res(i)
-		var pr := ui.lbl("", 8, ui.C_TEXT)
-		ui.add_live(pr, func():
-			var m: float = g.economy.mult(i)
-			var arrow := "↑" if m > 1.03 else ("↓" if m < 0.97 else "•")
-			return r.name + ("*" if demand.has(i) else "") + "  " + str(int(g.economy.price(i, wi))) + " CR " + arrow + " " + str(int(m * 100)) + "%")
-		pr.text = r.name
-		pr.add_theme_color_override("font_color", g.db.rarity_color(g.db.rarity(i)))
-		pr.custom_minimum_size.x = 250
-		grid.add_child(pr)
+		var rc: Color = g.db.rarity_color(g.db.rarity(i)) if known else ui.C_DIM
+		var card := PanelContainer.new()
+		card.custom_minimum_size.x = cw
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.03, 0.05, 0.08, 0.85 if known else 0.5)
+		sb.border_color = Color(rc.r, rc.g, rc.b, 0.55 if known else 0.25)
+		sb.set_border_width_all(1)
+		sb.border_width_left = 3
+		sb.set_content_margin_all(6)
+		card.add_theme_stylebox_override("panel", sb)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		card.add_child(h)
+		var ic := Style.icon_rect("ore" if known else "alert", 2, rc)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 1)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		var nm: Label = ui.lbl((str(r.name) + (" *" if demand.has(i) else "")) if known else "Undiscovered", 8, rc)
+		nm.add_theme_font_override("font", ui.ui_bold)
+		v.add_child(nm)
+		if known:
+			var m0: float = g.economy.mult(i)
+			var pr: Label = ui.lbl("", 8, ui.C_GOLD)
+			var pf := func():
+				var m: float = g.economy.mult(i)
+				var arrow := "▲" if m > 1.03 else ("▼" if m < 0.97 else "•")
+				return "%d CR  %s %d%%" % [int(g.economy.price(i, wi)), arrow, int(m * 100)]
+			ui.add_live(pr, pf)
+			pr.text = pf.call()
+			v.add_child(pr)
+			var tb: UI.Bar = ui.bar(cw - 60.0, 4, ui.C_GOOD if m0 >= 1.0 else ui.C_BAD)
+			tb.value = clampf((m0 - 0.6) / 0.8, 0.0, 1.0)
+			v.add_child(tb)
+		else:
+			v.add_child(ui.lbl("Mine them to see their prices" if unfound > 1 else "Mine it to see its price", 8, ui.C_DIM))
+			card.set_meta("unfound", true)
+		grid.add_child(card)
+	# the undiscovered stay as one card that counts them
+	for c in grid.get_children():
+		if c.get_meta("unfound", false):
+			grid.move_child(c, -1)
+			var lb: Label = c.get_child(0).get_child(1).get_child(0)
+			lb.text = "%d ore%s undiscovered" % [unfound, "" if unfound == 1 else "s"]
 	ui.body.add_child(grid)
 	ui.body.add_child(ui.lbl("* imported by this planet: +15%. Prices never fall below 60% of base value and recover over time.", 8, ui.C_DIM))
 
