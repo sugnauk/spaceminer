@@ -284,7 +284,7 @@ class PlotMap extends Control:
 		var f: Font = g.ui.ui_bold
 		for c in g.home.cells():
 			var key := str(c.key)
-			var r2 := cell_rect(Vector2i(int(c.x), int(c.y)), Home.size_of(key))
+			var r2 := cell_rect(Vector2i(int(c.x), int(c.y)), Home.cell_size(c))
 			var col := Color(str(Home.MODULES[key].col))
 			draw_rect(r2, col.darkened(0.35))
 			draw_rect(r2, col.lightened(0.3) if int(c.id) == int(owner_p.sel) else col, false, 2.0 if int(c.id) == int(owner_p.sel) else 1.0)

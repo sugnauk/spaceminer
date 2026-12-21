@@ -477,6 +477,11 @@ func dock(pt := {}) -> bool:
 	var dest := HANGAR
 	if home and home_bay(wi):
 		opts["at_bay"] = true
+	# v0.179 a hub base's hangar gallery: you set down through the roof of
+	# your ship's own bay, at the helm (home_base.gd arrive)
+	var gallery := home and gallery_bay(wi)
+	if gallery:
+		dest = BASE
 	ResourceLoader.load_threaded_request(dest)
 	ResourceLoader.load_threaded_request(SCENE)
 	var ld = g.get("loader")
@@ -487,7 +492,7 @@ func dock(pt := {}) -> bool:
 		_swap(dest, opts)
 		return true
 	var path: Array = []
-	var flown := can_dock_run(pt)
+	var flown := can_dock_run(pt) and not gallery
 	if flown:
 		# the flown docking (bay_dock.gd): onto the lane, then you take it in
 		opts["flown"] = true
@@ -518,6 +523,17 @@ func home_bay(wi: int) -> bool:
 	var keep: int = g.home.site
 	g.home.use_site(wi)
 	var r: bool = g.home.bay_of(int(g.S.hull_id)) >= 0
+	g.home.site = keep
+	return r
+
+## v0.179 your base here is a hub with a hangar gallery bay for the ship
+## you fly: you land in and launch from that bay, walking its deck.
+func gallery_bay(wi: int) -> bool:
+	if not home_bay(wi):
+		return false
+	var keep: int = g.home.site
+	g.home.use_site(wi)
+	var r: bool = g.home.is_hub()
 	g.home.site = keep
 	return r
 

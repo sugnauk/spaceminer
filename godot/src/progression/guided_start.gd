@@ -13,6 +13,8 @@ extends CanvasLayer
 ##             at the bay console to ride down seated); the old lift,
 ##             when your ship is too big for every bay
 ##   board     in your hangar: walk up the ramp and take the pilot seat
+##             (v0.179 a hub base: your ship stands in its gallery bay
+##             beside you, so you skip the lift and walk straight aboard)
 ##   launch    launch out through the hangar's space door
 ##   fly       thrust, turn, (with an afterburner fitted) boost, and cruise
 ##             (hold Ctrl; v0.67)
@@ -239,6 +241,14 @@ func in_hangar() -> bool:
 func base_launching() -> bool:
 	return in_base() and "launch" in scene() and float(scene().launch) >= 0.0
 
+## v0.179 your ship stands in its gallery bay as a walkable deck.
+func base_deck() -> bool:
+	return in_base() and "ship" in scene() and scene().ship != null
+
+## Aboard in your gallery bay: seated at the helm or lifting out.
+func deck_launching() -> bool:
+	return base_deck() and (bool(scene().player.seated) or float(scene().launch) >= 0.0)
+
 ## Your base has the ship you fly in a bay, so you launch from there.
 func base_bay() -> bool:
 	return in_base() and scene().has_method("can_launch") and scene().can_launch()
@@ -403,8 +413,10 @@ func check(dt := 0.0):
 			if g.base.chosen():
 				set_step("walk")
 		"walk":
-			if hangar_launching():
+			if hangar_launching() or deck_launching():
 				set_step("launch")
+			elif base_deck() and float(scene().player.walk) >= WALK_D:
+				set_step("board")
 			elif in_hangar():
 				set_step("board")
 			elif base_launching():
@@ -427,7 +439,7 @@ func check(dt := 0.0):
 				set_step("fly")
 		"board":
 			var n = scene()
-			if in_hangar() and (bool(n.player.seated) or float(n.launch) >= 0.0):
+			if (in_hangar() and (bool(n.player.seated) or float(n.launch) >= 0.0)) or deck_launching():
 				set_step("launch")
 			elif seen_inside and in_space():
 				set_step("fly")
@@ -598,6 +610,8 @@ func objective() -> Array:
 	var ukey := use_key_flight()
 	match step():
 		"walk":
+			if base_deck():
+				return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up in your base's hangar gallery, at the foot of your ship's ramp."]
 			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up in your ship's bay at your new base. Your ship waits in the hangar below." if base_bay() else "You wake up in the command hub of your new base."]
 		"lift":
 			if base_bay():
@@ -611,6 +625,10 @@ func objective() -> Array:
 			return [hd, "Walk to your ship and press %s to board." % use_key(), "Your ship waits in its bay."]
 		"launch":
 			var ls = scene()
+			if base_deck():
+				if float(ls.launch) >= 0.0:
+					return [hd, "Launching…", "The roof over your bay irises open and your ship lifts out."]
+				return [hd, "Press %s to launch." % launch_key(), "The roof over your bay opens. %s stands you up again." % use_key()]
 			if ls != null and "launch" in ls and float(ls.launch) >= 0.0:
 				return [hd, "Launching…", "Klaxon and beacons, the space door's slats lift, and you fly out through the shield."]
 			return [hd, "Press %s to launch." % launch_key(), "The hangar's space door opens ahead of you. %s stands you up again." % use_key()]
@@ -871,6 +889,8 @@ func marker_target() -> Array:
 					if str(s.kind) == "lift":
 						return [s.p, "LIFT"]
 		"board":
+			if base_deck() and float(n.launch) < 0.0 and not bool(n.player.seated):
+				return [n.ship.seat_p, "PILOT SEAT"]
 			if in_hangar() and float(n.launch) < 0.0 and not bool(n.player.seated):
 				if n.ship != null:
 					return [n.ship.seat_p, "PILOT SEAT"]

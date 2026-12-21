@@ -47,6 +47,8 @@ const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
+const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const InvWin := preload("res://src/ui/win_inventory.gd")
 
 const T := 24.0
 const V := 1.5
@@ -105,7 +107,7 @@ var pod_flash = null            # [pod index, 0..1]: the suit-up flash
 var crate_spots: Array = []     # [pos, order]
 var holo_tables: Array = []     # room points for the ops holo
 var hull_spot: Array = []       # workshop platforms
-var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0}
+var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0, "seated": false}
 var cam := Vector2.ZERO
 var near = null
 var t := 0.0
@@ -126,6 +128,8 @@ var aim := Vector2.RIGHT
 ## v0.175 hub base: the round hub, its holo mission table (centre, room
 ## space) and the galaxy it shows.
 var hub := false
+var ship = null                # v0.179 the walkable deck of the ship you fly, in its gallery bay
+var ship_room := -1
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
@@ -189,7 +193,18 @@ func setup(game, o := {}):
 			player.face = -PI * 0.5
 	# v0.28: landed (or woke up) at home: in your ship's bay, at the lift
 	# up from your hangar where your ship waits
-	if bool(o.get("at_bay", false)):
+	if bool(o.get("at_bay", false)) and ship != null:
+		# landed in your bay (or came home): at the helm, or at the ramp
+		if bool(o.get("arrive", false)):
+			player.seated = true
+			player.p = ship.seat_p
+			player.face = -PI * 0.5
+			if not g.smoke:
+				arrive = 0.0
+		else:
+			player.p = ship.ramp_foot() + Vector2(0, 0.6 * T)
+			player.face = -PI * 0.5
+	elif bool(o.get("at_bay", false)):
 		var bs = lift_station()
 		if bs == null:
 			bs = bay_station()
@@ -271,6 +286,8 @@ func relight(th: Dictionary):
 		lm.pool(hp, T * 2.4, InteriorLight.CYAN, 0.6)
 	for cl in cosy:
 		lm.pool(cl[0], cl[1], cl[2], cl[3])
+	if ship != null:
+		ship.light(lm)
 	for hp in hull_spot:
 		lm.pool(hp, T * 2.8, InteriorLight.CYAN, 0.5)
 	lit = lm
@@ -344,9 +361,6 @@ func room_at(p: Vector2) -> Dictionary:
 		if (r.rect as Rect2i).has_point(q):
 			return r
 	return {}
-
-func floor_z(_p: Vector2) -> float:
-	return 0.0
 
 func carve(r: Rect2i, id: int):
 	for y in range(r.position.y, r.end.y):
@@ -494,6 +508,54 @@ func build():
 ## v0.177 the gallery's shared fittings: the hangar terminal just east of
 ## the hub's north arch, the gantry rail along the north wall, and the
 ## animations queued for it (new bays, ships moved along the row).
+## v0.179 the ship you fly, standing in its gallery bay as a walkable deck
+## (ship_layout.gd, as in the station hangars): its stern lined up with the
+## stern of the true-scale hull, the ramp down at the south of the bay.
+func build_deck(r: Dictionary, hi: int, cpos: Vector2):
+	var hd: Dictionary = g.db.hull(hi)
+	var key := str(hd.key)
+	var dims := Vector2(72, 40)
+	var s = vox.sprite("vx_ship_" + key)
+	if s != null:
+		dims = Vector2(float(s.w), float(s.h))
+	var cls := str(hd.get("cls", "M"))
+	var sz := ShipLayout.size_for(dims, cls)
+	var len_t := dims.x * V * ShipLayout.hull_k(cls) / T
+	var c := cpos + Vector2(0, maxf(0.0, len_t - float(sz.y + 2)) * 0.5 * T)
+	ship = ShipLayout.new(key, c, dims, hd)
+	ship.build(self, hold_fill())
+	ship_room = int(r.id)
+
+## Where a gallery ship stands in its bay: nose north, its stern a few
+## strides in from the bay's south side, so you meet it walking in.
+func gallery_spot(r: Dictionary, hi: int) -> Vector2:
+	var rc: Rect2i = r.rect
+	var dims := Vector2(72, 40)
+	var s = vox.sprite("vx_ship_" + str(g.db.hull(hi).key))
+	if s != null:
+		dims = Vector2(float(s.w), float(s.h))
+	var fit := minf((rc.size.x - 1.0) * T / (dims.y * V), (rc.size.y - 2.5) * T / (dims.x * V))
+	var half := dims.x * V * minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit) * 0.5
+	var c := at(r, float(rc.size.x) * 0.5, float(rc.size.y) * 0.5)
+	c.y = maxf(c.y, float(rc.end.y - 3) * T - half)
+	return c
+
+func hold_fill() -> float:
+	if g.get("ship") == null:
+		return 0.0
+	var cap := float(g.ship.st.get("cap", 0))
+	return clampf(float(g.total(g.S.cargo)) / cap, 0.0, 1.0) if cap > 0.0 else 0.0
+
+## Aboard: on the deck or in the pilot seat (the walls in front fade).
+func in_ship() -> bool:
+	if ship == null or arrive >= 0.0 or launch >= 0.0:
+		return false
+	return bool(player.seated) or ship.floor_z(player.p) > ShipLayout.DECK_Z * 0.5
+
+## How high the floor is under a point (the ship's deck and ramp).
+func floor_z(p: Vector2) -> float:
+	return ship.floor_z(p) if ship != null and arrive < 0.0 and launch < 0.0 else 0.0
+
 func build_gallery():
 	var bays_r: Array = rooms.filter(func(rr): return str(rr.get("c", {}).get("wing", "")) == "north")
 	if bays_r.is_empty():
@@ -832,15 +894,17 @@ func build_room(r: Dictionary, berth: Dictionary):
 		"hangar_s", "hangar_m", "hangar_l", "hangar_xl":
 			var cls := str(Home.MODULES[str(r.key)].bay)
 			var cpos := at(r, float(w) * 0.5, float(h) * 0.5)
+			if hub and berth.has(int(r.id)):
+				cpos = gallery_spot(r, int(berth[int(r.id)]))
 			for cc in [Vector2(1.2, 1.2), Vector2(w - 1.2, 1.2), Vector2(1.2, h - 2.2), Vector2(w - 1.2, h - 2.2)]:
 				add_prop("vx_int_clamp", at(r, cc.x, cc.y), TRIM_SLOT)
 			add_prop("vx_int_bay_console", at(r, 1.5, h - 1.6), rs, 0.0, Vector2(14, 14))
 			var flown: bool = berth.has(int(r.id)) and int(berth[int(r.id)]) == int(g.S.hull_id)
 			add_station("bay", at(r, 2.6, h - 0.8), r, ("Bay %s: launch your ship" % cls) if flown else ("Bay %s" % cls))
 			if flown and hub:
-				# v0.177 the gallery: your ship sits in its own bay; board it at
-				# its ramp (stage 3 walks you aboard here)
-				add_station("board", at(r, float(w) * 0.5 + 2.6, h - 0.8), r, "Board your ship")
+				# v0.179 the gallery: the ship you fly stands in its bay as its
+				# walkable deck, nose north; up the ramp to the pilot seat
+				build_deck(r, int(berth[int(r.id)]), cpos)
 				flown = false
 			elif flown:
 				# the ship you fly waits below in your hangar (hangar.gd, home
@@ -856,6 +920,12 @@ func build_room(r: Dictionary, berth: Dictionary):
 					dims = Vector2(float(s.w), float(s.h))
 				var fit := minf((w - 4.0) * T / (dims.x * V), (h - 2.0) * T / (dims.y * V))
 				var sc := minf(float(BAY_SCALE[cls]), fit)
+				var ang := 0.0
+				if hub:
+					# nose north at true scale, as in the station hangars
+					ang = -PI * 0.5
+					fit = minf((w - 1.0) * T / (dims.y * V), (h - 2.5) * T / (dims.x * V))
+					sc = minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit)
 				# the ship you fly first, so it always shows its paint
 				var slot := 0
 				var paint: String = Refit.paint_of(g.S, hi)
@@ -865,12 +935,16 @@ func build_room(r: Dictionary, berth: Dictionary):
 					slot = BAY_SLOTS[1]
 				if slot > 0:
 					vox.set_tint(slot, Refit.paint_color(g.S, hi), Refit.paint_accent(g.S, hi))
-				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot, "below": flown})
-				if not flown:
+				var deck: bool = ship != null and ship_room == int(r.id)
+				bays.append({"room": int(r.id), "hull": hi, "model": m, "p": cpos, "scale": sc, "slot": slot, "below": flown, "ang": ang, "deck": deck})
+				if not flown and not deck:
 					var foot := Vector2(minf(dims.x * V * sc * 0.84, (w - 6.0) * T), minf(dims.y * V * sc * 0.64, (h - 3.0) * T))
+					if hub:
+						foot = Vector2(dims.y * V * sc * 0.7, dims.x * V * sc * 0.86)
 					solids.append(Rect2(cpos - foot * 0.5, foot))
 			if h > 10:
-				add_prop("vx_int_fuel_cart", at(r, w - 2.5, h - 3.5), FLOOR_SLOT, 0.0, Vector2(26, 16))
+				var cart := at(r, w - 1.3, h - 1.4) if hub else at(r, w - 2.5, h - 3.5)
+				add_prop("vx_int_fuel_cart", cart, FLOOR_SLOT, 0.0, Vector2(26, 16))
 		"corridor":
 			pass
 
@@ -887,6 +961,8 @@ func blocked(p: Vector2, r: float) -> bool:
 	for s in solids:
 		if s.intersects(box):
 			return true
+	if ship != null and ship.blocked(box, p):
+		return true
 	return false
 
 func _process(dt: float):
@@ -904,6 +980,7 @@ func _process(dt: float):
 		arrive += dt / ARRIVE_T
 		if arrive >= 1.0:
 			arrive = -1.0
+			baked_scale = Vector2.ZERO      # set down: the deck comes back
 			g.audio.play("tick", Vector2.ZERO)
 	if launch >= 0.0 and launch < 1.0:
 		launch = minf(1.0, launch + dt / LAUNCH_T)
@@ -912,14 +989,17 @@ func _process(dt: float):
 			if host != null and host.has_method("launch_done"):
 				host.launch_done()
 	step_sleep(dt)
-	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0:
+	if not leaving and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated):
 		walk(dt)
 	step_range(dt)
 	update_near()
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
-	var focus: Vector2 = player.p - Vector2(0, 18.0 * vt)
+	var focus: Vector2 = player.p - Vector2(0, (18.0 + floor_z(player.p)) * vt)
+	# aboard your ship: walls and fittings between the camera and you fade
+	vox.xray_k = FootZoom.xray(vox.xray_k, in_ship(), dt)
+	vox.xray_p = focus
 	var fb = flown_bay()
 	if fb != null and (arrive >= 0.0 or launch >= 0.0):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
@@ -1044,6 +1124,14 @@ func update_near():
 	near = null
 	if arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
 		return
+	if ship != null:
+		if bool(player.seated):
+			return
+		var sn = ship.near(player.p, false)
+		if sn != null:
+			near = sn
+			near["aboard"] = true
+			return
 	var best := REACH
 	for s in stations:
 		var d: float = (player.p as Vector2).distance_to(s.p)
@@ -1059,7 +1147,7 @@ func _unhandled_input(e: InputEvent):
 	if FootZoom.handle(e):
 		get_viewport().set_input_as_handled()
 		return
-	if near != null and str(near.kind) == "bay" and near == bay_station() and g.controls.hit(e, "launch"):
+	if ((near != null and str(near.kind) == "bay" and near == bay_station()) or bool(player.seated)) and g.controls.hit(e, "launch"):
 		start_launch()
 		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
@@ -1070,9 +1158,18 @@ func _unhandled_input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 
 func interact():
+	if bool(player.seated):
+		# up out of the pilot seat
+		player.seated = false
+		player.p = ship.seat_p + Vector2(0, 14)
+		player.face = PI * 0.5
+		return
 	if near == null:
 		return
 	var s: Dictionary = near
+	if bool(s.get("aboard", false)):
+		interact_ship(s)
+		return
 	g.audio.play("tick", Vector2.ZERO)
 	match str(s.kind):
 		"lift":
@@ -1131,6 +1228,41 @@ func interact():
 		"utility":
 			g.notify(g.home.utility_text(), Color("#7fd3ff"))
 
+## v0.179 aboard your ship in its gallery bay: everything works as it does
+## in a station hangar (hangar.gd interact): the pilot seat (sit, then
+## launch), the bench, the hold, the gun wall and suit pods, the galley,
+## lockers and fridge, bunks and the med bed.
+func interact_ship(s: Dictionary):
+	g.audio.play("tick", Vector2.ZERO)
+	match str(s.kind):
+		"seat":
+			player.seated = true
+			player.p = ship.seat_p
+			player.face = -PI * 0.5
+			g.notify("At the helm: [Space] to launch, [E] to get up", Color("#7fd3ff"))
+		"bench":
+			open_modal(CraftWin.Bench.new(g, self, "ship"))
+		"cargo":
+			open_inventory("hold")
+		"gun_bay":
+			Armoury.use_bay(g, "ship", int(s.i))
+		"pod":
+			Armoury.use_pod(g, int(s.i))
+		"storage":
+			if str(s.get("what", "")) == "galley":
+				open_modal(CraftWin.Bench.new(g, self, "galley"))
+			else:
+				open_inventory(InvWin.focus_for(str(s.get("what", ""))))
+		"bunk", "med_bed":
+			g.home.rest()
+			g.notify("Patched up in the med bay: injuries healed" if str(s.kind) == "med_bed" else "Rested in your bunk: injuries healed", Color("#8fe07a"))
+
+func open_inventory(focus := ""):
+	open_modal(InvWin.SidePanel.new(g, focus))
+	modal.closed.connect(func():
+		if ship != null and g.get("hold") != null:
+			ship.refresh_crates(g.hold))
+
 func open_modal(m):
 	if modal != null and is_instance_valid(modal):
 		modal.queue_free()
@@ -1185,6 +1317,21 @@ func can_launch() -> bool:
 func start_launch() -> bool:
 	if launch >= 0.0 or not can_launch():
 		return false
+	if ship != null:
+		# v0.179 the gallery: up from the pilot seat, out through the roof
+		if modal != null and is_instance_valid(modal):
+			modal.queue_free()
+			modal = null
+		player.seated = true
+		player.p = ship.seat_p
+		launch = 0.0
+		baked_scale = Vector2.ZERO          # the cutaway deck goes with the ship
+		if g.get("hold") != null:
+			g.hold.seen = {}
+		g.audio.play("tick", Vector2.ZERO)
+		if g.smoke:
+			launch = 1.0
+		return true
 	return board(true)
 
 ## The lift down to your own hangar (hangar.gd home mode): out at its lift
@@ -1232,6 +1379,8 @@ func relayout():
 func draw_statics(v, r: Dictionary):
 	for st in r.statics:
 		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
+	if ship != null and int(r.id) == ship_room and arrive < 0.0 and launch < 0.0:
+		ship.draw_statics(v)
 	if lit == null:
 		var c := (Vector2(r.rect.position) + Vector2(r.rect.size) * 0.5) * T
 		v.add_light(c, 50.0, 220.0 + float(r.rect.size.x) * 6.0, Color(1.0, 0.9, 0.75), 0.8)
@@ -1264,6 +1413,9 @@ func draw_room(v):
 	# hulls in their bays
 	var lk := lift_k()
 	for b in bays:
+		if bool(b.get("deck", false)) and arrive < 0.0 and launch < 0.0:
+			ship.draw_live(v, self)          # aboard: the cutaway deck, not the hull
+			continue
 		if not bool(b.get("below", false)) and visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0
 			var sc := float(b.scale)
@@ -1280,7 +1432,7 @@ func draw_room(v):
 				if gu > 0.0:
 					up += gu
 					sc *= 1.0 + gu / 400.0
-			v.put(str(b.model), bp, 0.0, sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(bp.y) + up)
+			v.put(str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, float(bp.y) + up)
 			var lc := Color(1.0, 0.8, 0.55)
 			if hub:
 				# bay lights in the ship's own paint, brighter as you walk past
@@ -1327,7 +1479,13 @@ func draw_room(v):
 		pose = "aim" if pose == "idle" else "aim_" + pose
 	var bz := Gait.bounce(float(player.walk), player.moving)
 	if arrive < 0.0 and launch < 0.0 and not asleep():      # aboard while landing or launching; in bed
-		g.personal.draw(v, player.p, player.face, bz, player.p.y + 0.1, pose)
+		var pz := bz + floor_z(player.p)
+		var order: float = player.p.y + 0.1
+		if bool(player.seated):
+			pose = "idle"
+			pz = floor_z(player.p) + 3.0
+			order = player.p.y - 1.0
+		g.personal.draw(v, player.p, player.face, pz, order, pose)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
 	for l in nearest_lamps(6):
 		v.add_light(l, 50.0, 210.0, Color(1.0, 0.9, 0.75), 0.75)
@@ -1446,12 +1604,42 @@ func draw_fx():
 		fx.draw_circle(pts[0], 3.0, Color(1.0, 0.75, 0.3, 0.5 + 0.5 * sin(t * 5.0)))
 	if sleep_t >= 0.0:
 		draw_sleep(vt)
+	if ship != null and (launch >= 0.0 or arrive >= 0.0):
+		draw_iris(vt)
 	for b in bullets:
 		var q: Vector2 = b.p - Vector2(0, 21.0 * vt)
 		fx.draw_line(q, q - (b.v as Vector2).normalized() * 10.0, Color(1.0, 0.85, 0.5), 1.2)
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
+
+## v0.179 the roof over your ship's bay irises open for a launch or a
+## landing: a ring of blades drawn back round a bright opening, amber
+## warning lights turning round its rim.
+func draw_iris(vt: float):
+	var b = flown_bay()
+	if b == null:
+		return
+	var k := launch if launch >= 0.0 else 1.0 - arrive
+	var open := smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.85, 1.0, k) if launch >= 0.0 else 1.0)
+	var c: Vector2 = (b.p as Vector2) - Vector2(0, 70.0 * vt)
+	var rr: Rect2i = (room_by_id.get(int(b.room), {}) as Dictionary).get("rect", Rect2i())
+	var rad := maxf(40.0, float(mini(rr.size.x, rr.size.y)) * T * 0.48)
+	var sq := clampf(vt, 0.35, 0.8)
+	fx.draw_set_transform(c, 0.0, Vector2(1.0, sq))
+	fx.draw_circle(Vector2.ZERO, rad * (0.6 + 0.4 * open), Color(0.75, 0.9, 1.0, 0.08 * open))
+	for i in range(10):
+		var a0 := float(i) / 10.0 * TAU + open * 0.6
+		var r0 := rad * (0.25 + 0.75 * open)
+		var pts := PackedVector2Array([Vector2.from_angle(a0) * r0, Vector2.from_angle(a0 + 0.62) * r0 * 1.04,
+			Vector2.from_angle(a0 + 0.62) * rad * 1.12, Vector2.from_angle(a0) * rad * 1.12])
+		fx.draw_colored_polygon(pts, Color(0.86, 0.9, 0.94, 0.55 * (1.0 - open * 0.6)))
+		fx.draw_polyline(pts, Color(0.35, 0.9, 1.0, 0.5), 1.0)
+	fx.draw_arc(Vector2.ZERO, rad * 1.12, 0.0, TAU, 64, Color(0.9, 0.95, 1.0, 0.7), 2.0)
+	for i in range(4):
+		var la := t * 3.0 + float(i) * TAU / 4.0
+		fx.draw_circle(Vector2.from_angle(la) * rad * 1.12, 3.0, Color(1.0, 0.7, 0.25, 0.9))
+	fx.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## Sleeping: the room dims to night, a few z's drift up off the pillow.
 func draw_sleep(vt: float):

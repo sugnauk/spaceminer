@@ -3233,6 +3233,8 @@ func leave_home_base():
 	var ex = g.exchange
 	if ex.node != null and ex.node.has_method("room_at"):
 		ex.undock()
+		if ex.node != null and ex.node.has_method("room_at") and float(ex.node.launch) >= 0.0:
+			ex.launch_done()          # v0.179 lifted out of its gallery bay
 	if ex.in_hangar():
 		ex.node.start_launch()
 		ex.launch_done()
@@ -3302,11 +3304,23 @@ func test_home_base():
 	ok(hm.bay_class_for(keys.find("leviathan")) == "XL" and hm.bay_class_for(keys.find("worldbreaker")) == "XL", "capital hulls (XL and X) take an XL bay")
 	# in through the home hangar's lift
 	var room = enter_home_base()
-	ok(room != null and room.has_method("room_at") and g.exchange.inside(), "the home hangar's lift goes up into your base")
+	ok(room != null and room.has_method("room_at") and g.exchange.inside(), "coming home you land in your base itself")
 	ok(room.rooms.size() == hm.cells().size(), "every module is a room")
-	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "up from your hangar you come out in your ship's bay")
-	ok(room.can_launch() and room.lift_station() != null and room.player.p.distance_to(room.lift_station().p) < 4.0, "you come up by the lift in your ship's bay")
-	ok(not bool(room.flown_bay().below) and room.stations.any(func(s): return str(s.kind) == "board" and int(s.room) == int(room.flown_bay().room)), "the ship you fly stands in its gallery bay, boarded at its ramp")
+	ok(not room.room_at(room.player.p).is_empty() and str(room.room_at(room.player.p).key).begins_with("hangar"), "you set down in your ship's gallery bay")
+	# v0.179 your ship stands in its bay as a walkable deck, nose north
+	ok(room.can_launch() and room.ship != null and bool(room.player.seated) and room.player.p.distance_to(room.ship.seat_p) < 1.0, "you land at the helm, aboard")
+	ok(not bool(room.flown_bay().below) and bool(room.flown_bay().deck) and is_equal_approx(float(room.flown_bay().ang), -PI * 0.5), "the ship you fly stands nose north in its gallery bay, as its deck")
+	ok(room.bays.all(func(b): return is_equal_approx(float(b.ang), -PI * 0.5)), "every gallery ship stands nose north")
+	room.interact()
+	ok(not bool(room.player.seated) and room.ship.floor_z(room.player.p) > 0.0, "up out of the pilot seat, on the deck")
+	room.player.p = room.ship.seat_p + Vector2(0, 12)
+	room.update_near()
+	ok(room.near != null and str(room.near.kind) == "seat" and bool(room.near.get("aboard", false)), "the pilot seat is there to use")
+	room.interact()
+	ok(bool(room.player.seated), "back in the seat")
+	room.player.p = room.ship.ramp_foot() + Vector2(0, 0.6 * room.T)
+	room.player.seated = false
+	ok(room.ship.floor_z(room.player.p) == 0.0 and not room.blocked(room.player.p, 7.0), "down the ramp onto the bay floor")
 	ok(not room.stations.any(func(s): return str(s.kind) == "lift") and room.stations.any(func(s): return str(s.kind) == "planner"), "no hub lift while your ship has a bay; the hub keeps the base planner")
 	# v0.178 the cosy quarters: furniture, a kitchen, a bed you sleep in
 	var pnames: Array = room.props.map(func(pr): return str(pr[0]))
@@ -3321,15 +3335,10 @@ func test_home_base():
 	ok(g.roles.injury() == 0.0 and room.sleep_t > 0.0, "a night's sleep heals you")
 	room.step_sleep(room.SLEEP_T)
 	ok(room.sleep_t < 0.0 and room.player.p.distance_to(room.bed[1]) < 1.0 and not room.asleep(), "you get up beside the bed")
-	ok(room.stations.any(func(s): return str(s.kind) == "board"), "your ship's bay has a lift down to your hangar")
-	ok(room.board(false) and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.player.p.distance_to(g.exchange.node.LIFT_P * g.exchange.node.T) < 30.0 and g.exchange.node.launch < 0.0, "the lift takes you down to your own hangar, out at its lift")
-	var hh = g.exchange.node
-	ok(hh.traffic.all(func(tr): return bool(tr.get("home", false))) and not hh.door_open(hh.bay), "your hangar has no station traffic and its space door is shut")
-	ok(g.exchange.to_concourse() and g.exchange.node.has_method("room_at") and g.exchange.node.can_launch() and g.exchange.node.player.p.distance_to(g.exchange.node.lift_station().p) < 4.0, "its lift goes back up into your base, at the lift in your ship's bay")
-	room = g.exchange.node
-	ok(g.exchange.undock() and g.exchange.in_hangar() and bool(g.exchange.node.home) and g.exchange.node.launch >= 0.0, "launching from the bay takes you down to your hangar and into the launch")
+	ok(not room.stations.any(func(s): return str(s.kind) == "board"), "no lift down to a separate hangar: you walk aboard")
+	ok(g.exchange.undock() and room.launch >= 0.0 and bool(room.player.seated) and g.exchange.node == room, "launching takes you to the helm and lifts the ship out through the roof")
 	g.exchange.launch_done()
-	ok(g.exchange.node == null and not g.exchange.inside(), "and out through its space door to space")
+	ok(g.exchange.node == null and not g.exchange.inside(), "and out to space")
 	# v0.62 the space door's sequence (bay_door.gd)
 	var dr = preload("res://src/stations/bay_door.gd").new()
 	dr.request(true)
@@ -3441,6 +3450,7 @@ func test_home_base():
 				st = s
 				break
 		room.near = st
+		room.player.seated = false
 		room.interact()
 		ok(room.modal != null and is_instance_valid(room.modal), "the %s opens its panel" % k)
 		room.modal.close()
@@ -3505,10 +3515,11 @@ func test_base_custom():
 	var forge: int = keys.find("forge")
 	g.S.hull_owned = [int(g.S.hull_id), nomad, forge]
 	var row: Array = hm.wing_cells("north")
-	ok(row.size() == 3 and row.all(func(cc): return int(cc.y) + hm.size_of(str(cc.key)).y == 0), "three ships, three bays along the hub's north side")
+	ok(row.size() == 3 and row.all(func(cc): return int(cc.y) + hm.cell_size(cc).y == 0), "three ships, three bays along the hub's north side")
+	ok(row.all(func(cc): return hm.cell_size(cc).y > hm.cell_size(cc).x), "each bay is deep: its ship stands nose north")
 	ok(hm.cell(hm.bay_of(forge)).key == "hangar_l" and hm.cell(hm.bay_of(nomad)).key == "hangar_m", "each bay is sized to its ship")
 	var lo: int = int(row[0].x)
-	var hi_x: int = int(row[row.size() - 1].x) + hm.size_of(str(row[row.size() - 1].key)).x
+	var hi_x: int = int(row[row.size() - 1].x) + hm.cell_size(row[row.size() - 1]).x
 	ok(lo <= 0 and hi_x >= 1 and absi((-lo) - (hi_x - 1)) <= 1, "the row is centred on the hub")
 	ok(hm.gallery() == [int(g.S.hull_id), nomad, forge], "in the order you got them")
 	ok(hm.move_ship(forge, -1) and hm.gallery() == [int(g.S.hull_id), forge, nomad], "the terminal moves a ship along the row")
@@ -4092,12 +4103,15 @@ func test_guided_start():
 	ok(gs.objective()[1].contains(gs.move_keys()) and gs.move_keys() == "W A S D", "guided: the walk prompt names the movement keys")
 	gs.check(0.1)
 	ok(gs.step() == "walk", "guided: standing still does not move it on")
-	ok(room.can_launch() and room.player.p.distance_to(room.lift_station().p) < 4.0, "guided: you wake up in your ship's bay, by the lift down to it")
+	ok(room.can_launch() and room.ship != null and room.player.p.distance_to(room.ship.ramp_foot()) < 30.0, "guided: you wake up in your hangar gallery, at the foot of your ship's ramp")
 	ok(not room.stations.any(func(s): return str(s.kind) == "lift"), "guided: no lift at home while your ship has a bay")
 	room.player.walk = gs.WALK_D + 1.0
 	gs.check(0.1)
-	ok(gs.step() == "lift" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "LIFT", "guided: walking moves on to the lift down to your ship, and it is marked")
-	ok(gs.objective()[1].contains(gs.use_key()) and gs.objective()[2].contains(gs.launch_key()), "guided: the prompt names the use key, and the launch key for riding down seated")
+	ok(gs.step() == "board" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "PILOT SEAT", "guided: walking moves on to boarding, the pilot seat marked")
+	ok(gs.objective()[1].contains(gs.use_key()), "guided: the prompt names the use key")
+	room.player.seated = true
+	gs.check(0.1)
+	ok(gs.step() == "launch" and gs.objective()[1].contains(gs.launch_key()), "guided: in the seat, the launch key")
 	room.launch = 0.5                # mid lift-off (smoke runs finish it at once)
 	gs.check(0.1)
 	ok(gs.step() == "launch", "guided: lifting off moves on to the launch step")
@@ -4197,6 +4211,8 @@ func test_guided_start():
 	if ex.node != null:
 		if ex.node.has_method("leave"):
 			ex.node.leave()
+			if ex.node != null and float(ex.node.launch) >= 0.0:
+				ex.launch_done()        # v0.179 lifted out of its gallery bay
 		else:
 			ex.node.start_launch()      # v0.62: docking at home lands you in your hangar
 			ex.launch_done()
@@ -4231,8 +4247,8 @@ func test_guided_start():
 	gs.pick(1)
 	gs.check(0.1)                    # the game checks every frame: you are in the base
 	ex.node.leave()
-	if ex.in_hangar():
-		ex.launch_done()                 # v0.62: down to your hangar and out through its door
+	if ex.in_hangar() or (ex.node != null and float(ex.node.launch) >= 0.0):
+		ex.launch_done()                 # out through the hangar door, or (v0.179) the roof of your bay
 	gs.check(0.1)
 	ok(gs.step() == "fly", "guided: steps can be jumped ahead by doing a later one (launching at once)")
 	gs.skip()
@@ -4837,6 +4853,7 @@ func test_crafting_v26():
 			for s2 in hb.stations:
 				if str(s2.kind) == sk:
 					hb.near = s2
+					hb.player.seated = false      # v0.179 you land at the helm
 					hb.interact()
 					spots[sk] = hb.modal != null and str(hb.modal.get("ctx")) == ("workshop" if sk == "craft" else "galley")
 					if hb.modal != null:

@@ -6,7 +6,9 @@ extends SceneTree
 ## what: hub (the holo table), wide (the whole base), gallery (the hangar
 ## row), term (the hangar terminal open), glide (a ship mid-move along the
 ## row on the gantry), build (a new bay being built), quarters (the cosy
-## quarters: kitchen, bed, lounge), sleep (asleep in your bed); zoom: the on-foot zoom
+## quarters: kitchen, bed, lounge), sleep (asleep in your bed), deck (aboard
+## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
+## out through the roof iris); zoom: the on-foot zoom
 ## level ("-" = a default for the view). Run under xvfb-run.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -64,6 +66,11 @@ func _process(_dt: float) -> bool:
 				node.player.p = node.at(core, 5.0, 6.6)
 			"wide":
 				node.player.p = node.at(core, 5.0, 3.0)
+			"deck", "seat", "launch":
+				node.player.p = node.ship.tile(node.ship.cc, node.ship.deck * 0.55)
+				if what != "deck":
+					node.player.p = node.ship.seat_p
+					node.player.seated = true
 			"quarters", "sleep":
 				var qr: Dictionary = node.first_room("quarters")
 				node.player.p = node.at(qr, 5.0, 4.0)
@@ -85,11 +92,19 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "sleep": 0.9}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "sleep": 0.9, "deck": 0.8, "seat": 0.8, "launch": 0.4}.get(what, 0.6)
+		if what == "launch" and frame == 61:
+			node.start_launch()
+		if what == "launch" and node.launch > 0.3:
+			node.launch = 0.3
 		if what == "sleep" and node.sleep_t > 0.42:
 			node.sleep_t = 0.42           # hold the night for the shot
 		node.ZOOM = 2.9 * zl
-		node.cam = node.player.p + (Vector2(0, -3.0 * node.T) if what in ["gallery", "glide", "build"] else Vector2.ZERO)
+		node.cam = node.player.p + (Vector2(0, -12.0 * node.T) if what in ["gallery", "glide", "build"] else Vector2.ZERO)
+		if what in ["deck", "seat"]:
+			node.cam = node.player.p
+		if what == "launch":
+			node.cam = node.flown_bay().p
 		if what in ["quarters", "sleep"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 	var at := 72 if what in ["build", "glide"] else 150
