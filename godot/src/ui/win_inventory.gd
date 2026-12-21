@@ -163,7 +163,7 @@ func build_pack(box: VBoxContainer, after: Callable, width: float):
 		if k.begins_with("suit:"):
 			var sl := k.split(":")[1]
 			acts.append(["Wear", func(): lo.wear_from_pack(k), sl == "pack" and not g.personal.pack_fits(k.split(":")[2]), "Needs a heavier core" if sl == "pack" else ""])
-		if at_ship:
+		if at_ship and not k.begins_with("mag:"):
 			acts.append(["To lockers", func(): lo.unload(k, n), false])
 		if market and lo.value_of(k) > 0.0:
 			acts.append(["Sell %s" % g.fmt(lo.value_of(k) * n), func(): lo.sell(k, n, false), false])

@@ -136,6 +136,8 @@ static func dev_kit(g, kit: String):
 			ps.guns = [{"key": "rifle", "r": 2}, {"key": "shotgun", "r": 1}]
 			ps.medpens = 5
 	ps.gun = 0
+	if g.get("loadout") != null:
+		g.loadout.restock(false)
 
 func _process(dt: float):
 	if finished:
@@ -402,6 +404,11 @@ func _think(dt: float):
 	var gs: Dictionary = room.stats()
 	move_dir = Vector2.ZERO
 	ads = false
+	# a dry gun with no spare magazines: draw the next one
+	var ps: Dictionary = g.personal.st()
+	if int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0 and ps.guns.size() > 1:
+		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
+		room.swapped()
 	var pw = room.get("power")
 	if pw is Dictionary and not pw.is_empty() and bool(pw.open) != doors_open:
 		doors_open = bool(pw.open)

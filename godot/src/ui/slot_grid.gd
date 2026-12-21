@@ -56,6 +56,8 @@ static func icon_for(k: String) -> String:
 			return "medpen"
 		"grenade":
 			return "grenade"
+		"mag":
+			return "mag"
 		"food":
 			return "food"
 		"cr":
@@ -329,6 +331,12 @@ static func item_tiles(lo, items: Array, prefix := "") -> Array:
 			while left > 0:
 				stacks.append(mini(st, left))
 				left -= st
+		elif k.begins_with("mag:"):
+			var ms := maxi(1, int(lo.p().MAG_STACK))
+			var lm := n
+			while lm > 0:
+				stacks.append(mini(ms, lm))
+				lm -= ms
 		elif k.begins_with("suit:"):
 			w = int(lo.PIECE_SIZE.get(k.split(":")[1], 3))
 			for i in range(n):

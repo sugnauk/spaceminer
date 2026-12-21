@@ -9,6 +9,8 @@ extends RefCounted
 ##    (personal.pack_slots(): the core's and legs' pockets plus a backpack).
 ##    Items: loot valuables (LOOT), suit pieces ("suit:<slot>:<key>").
 ##    Health shots go on the medpen belt and food in the pouch (gear.gd).
+##    Spare magazines ("mag:<gun>", shops stage 2) stack personal.MAG_STACK
+##    to a slot; your ship and base armoury top them up free (restock()).
 ##  * Personal items are never moved for you: you put them in the ship's
 ##    lockers and cupboards yourself (unload(), only aboard your ship, its
 ##    hangar or your base). Valuables sell at any station (sell()).
@@ -82,6 +84,8 @@ func item_name(k: String) -> String:
 			return "Health shot"
 		"grenade":
 			return "Frag grenade"
+		"mag":
+			return mag_name(parts[1] if parts.size() > 1 else "")
 		"food":
 			return str(p().FOODS.get(parts[1], {}).get("name", parts[1]))
 		"cr":
@@ -106,6 +110,8 @@ func item_col(k: String) -> Color:
 			return Color("#8fe07a")
 		"grenade":
 			return Color("#ffb347")
+		"mag":
+			return Color("#d9a84a")
 	return Color(str(LOOT.get(k, {}).get("col", "#ffffff")))
 
 ## Slots n units of an item take in the pack (0 for things that don't go
@@ -116,6 +122,8 @@ func slots_for(k: String, n: int) -> int:
 		return int(ceil(float(n) / float(it.stack))) * int(it.size)
 	if k.begins_with("suit:"):
 		return int(PIECE_SIZE.get(k.split(":")[1], 3)) * n
+	if k.begins_with("mag:"):
+		return int(ceil(float(n) / float(p().MAG_STACK)))
 	return 0
 
 func value_of(k: String) -> float:
@@ -158,6 +166,9 @@ func room_for(k: String) -> int:
 		return top_up + maxi(0, free_slots()) / int(it.size) * int(it.stack)
 	if k.begins_with("suit:"):
 		return maxi(0, free_slots()) / slots_for(k, 1)
+	if k.begins_with("mag:"):
+		var st_n := int(p().MAG_STACK)
+		return (st_n - pack_count(k) % st_n) % st_n + maxi(0, free_slots()) * st_n
 	return 0
 
 ## Put up to n units in the pack. Returns units added.
@@ -166,7 +177,7 @@ func pack_add(k: String, n: int) -> int:
 	if m <= 0:
 		return 0
 	for it in pack():
-		if str(it.k) == k and LOOT.has(k):
+		if str(it.k) == k and (LOOT.has(k) or k.begins_with("mag:")):
 			it.n = int(it.n) + m
 			return m
 	pack().append({"k": k, "n": m})
@@ -422,6 +433,92 @@ func fit_guns():
 	p().st().gun = clampi(int(p().st().gun), 0, maxi(0, eq.size() - 1))
 	settle()
 
+# -------------------------------------------------------------- magazines
+
+static func mag_key(gun: String) -> String:
+	return "mag:" + gun
+
+func mag_name(gun: String) -> String:
+	return "%s magazine" % str(p().WEAPONS.get(gun, {}).get("name", gun))
+
+## Spare magazines for a gun in your pack.
+func mags(gun: String) -> int:
+	return pack_count(mag_key(gun))
+
+## Take one spare magazine. False when you're out.
+func use_mag(gun: String) -> bool:
+	return pack_take(mag_key(gun), 1) > 0
+
+## Rounds left in the part-used magazine a reload last opened for a gun
+## (a reload tops the gun up and keeps what's left, so nothing is wasted).
+func loose(gun: String) -> int:
+	return int(st().get("loose", {}).get(gun, 0))
+
+## Rounds you could still load into a gun with a magazine of mag rounds.
+func reserve(gun: String, mag: int) -> int:
+	return mags(gun) * mag + loose(gun)
+
+## A reload: up to need rounds into the gun, from the open magazine first,
+## then from fresh ones. Returns the rounds loaded.
+func draw_rounds(gun: String, need: int, mag: int) -> int:
+	if not st().has("loose"):
+		st().loose = {}
+	var lz: Dictionary = st().loose
+	var have := int(lz.get(gun, 0))
+	while have < need and use_mag(gun):
+		have += mag
+	var got := mini(need, have)
+	have -= got
+	if have > 0:
+		lz[gun] = have
+	else:
+		lz.erase(gun)
+	return got
+
+## Every gun you carry (ready and stowed), each key once.
+func carried_keys() -> Array:
+	var out: Array = []
+	for gd in equipped() + stowed():
+		var k := str(gd.get("key", ""))
+		if k != "" and not out.has(k):
+			out.append(k)
+	return out
+
+## Your ship's or base's armoury tops up your spare magazines: MAG_FREE for
+## every gun you carry, as far as your inventory has room. Free. Returns
+## magazines added.
+func restock(say := true) -> int:
+	var added := 0
+	for k in carried_keys():
+		var want := int(p().MAG_FREE) - mags(k) - (1 if loose(k) > 0 else 0)
+		if want > 0:
+			added += pack_add(mag_key(k), want)
+	st().mags_seeded = true
+	if added > 0 and say:
+		g.notify("Armoury restocked %d spare magazine%s" % [added, "" if added == 1 else "s"], Color("#8fe07a"))
+	return added
+
+## Saves from before magazines (and a new game that goes straight to a
+## site) get their first free top-up once, wherever you are.
+func first_mags():
+	if not bool(st().get("mags_seeded", false)):
+		st().mags_seeded = true
+		restock(false)
+
+## The gun shop's ammo wall: buy n spare magazines for a gun.
+func buy_mag(gun: String, n := 1, price := -1.0) -> bool:
+	var each: float = p().mag_price(gun) if price < 0.0 else price
+	if room_for(mag_key(gun)) < n:
+		g.notify("No room in your inventory for more magazines", Color("#ff8a4a"))
+		return false
+	if float(g.S.credits) < each * n:
+		g.notify("Not enough credits", Color("#ff8a4a"))
+		return false
+	g.S.credits = float(g.S.credits) - each * n
+	pack_add(mag_key(gun), n)
+	g.notify("%s x%d into your pack (%d spare)" % [mag_name(gun), n, mags(gun)], Color("#8fe07a"))
+	return true
+
 # ------------------------------------------------------------- containers
 
 ## Whether you can take an item now, and why not: "" when you can.
@@ -541,8 +638,8 @@ func locker_used() -> int:
 ## lockers (they're yours to wear from storage), valuables to the
 ## valuables locker. Returns units moved.
 func unload(k: String, n: int) -> int:
-	if not at_ship():
-		return 0
+	if not at_ship() or k.begins_with("mag:"):
+		return 0      # magazines stay in your pack: the armoury keeps them topped up
 	if k.begins_with("suit:"):
 		var parts := k.split(":")
 		var m := pack_take(k, n)

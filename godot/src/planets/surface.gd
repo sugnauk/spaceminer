@@ -191,6 +191,10 @@ func setup(game, o := {}):
 	spawn_allies()
 	player.shield = g.personal.max_shield()
 	player.ammo = int(stats().mag)
+	player.gi = int(g.personal.st().gun)
+	player.loaded = {}
+	if g.get("loadout") != null:
+		g.loadout.first_mags()
 	_dev_spot(str(o.get("spot", "")))
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
@@ -1758,7 +1762,7 @@ func feed_suit():
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
 	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
-	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)])
+	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"])
 	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + (("{foot_flare} flare x%d  ·  {suit_light} light  ·  " % NightOps.flares(self)) if NightOps.on(self) else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else "1-5 guns"))
 	var squad := ""
 	if not allies.is_empty():

@@ -1824,6 +1824,33 @@ func test_bay_dock(ex):
 ## Shops stage 1: the gun and armour shops are physical showrooms
 ## (stations/showroom.gd): every gun stands in a rack, a vitrine or the
 ## glass counter, every suit set on a mannequin, all reachable on foot.
+## Shops stage 2: spare magazines in the pack, the free armoury top-up,
+## buying more, and the reload that takes one.
+func test_mags():
+	var p = g.personal
+	var lo = g.loadout
+	var guns0: Array = p.st().guns.duplicate(true)
+	var pack0: Array = lo.pack().duplicate(true)
+	var cr0 := float(g.S.credits)
+	p.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+	lo.pack().clear()
+	lo.st().erase("loose")
+	ok(lo.restock(false) == 8 and lo.mags("rifle") == 4 and lo.mags("pistol") == 4, "the armoury tops up 4 spare magazines per gun you carry")
+	ok(lo.used() == lo.stowed_slots() + 2, "a slot holds up to %d magazines of one gun" % p.MAG_STACK)
+	ok(lo.restock(false) == 0, "a full top-up adds nothing")
+	g.S.credits = 10000.0
+	ok(p.mag_price("rifle") == 130.0 and p.mag_price("pistol") == 25.0 and p.mag_price("energy") == p.MAG_RARE_PRICE, "magazines cost a share of their gun (rare guns a flat price)")
+	ok(lo.buy_mag("rifle") and lo.mags("rifle") == 5 and float(g.S.credits) == 10000.0 - 130.0, "the gun shop sells a spare magazine into your pack")
+	lo.buy_mag("rifle")
+	ok(lo.slots_for("mag:rifle", 5) == 2, "a fifth magazine takes a second slot")
+	ok(lo.unload("mag:rifle", 5) == 0, "magazines stay in your pack (never to the lockers)")
+	ok(lo.use_mag("rifle") and lo.mags("rifle") == 5, "a reload takes one")
+	ok(lo.item_name("mag:rifle").ends_with("magazine") and preload("res://src/ui/slot_grid.gd").icon_for("mag:rifle") == "mag", "magazines have a name and an icon")
+	p.st().guns = guns0
+	lo.pack().clear()
+	lo.pack().append_array(pack0)
+	g.S.credits = cr0
+
 func test_showroom(room):
 	var I = room.Items
 	var gz: int = I.zone_index("guns")
@@ -1840,9 +1867,12 @@ func test_showroom(room):
 	ok(fitted, "sidearms lie under the glass counter, big guns stand in the rack or a vitrine")
 	var suits: Array = room.displays.filter(func(d): return int(d.zone) == az and str(d.item.kind) == "suitset")
 	ok(not suits.is_empty() and suits.all(func(d): return str(d.base) == "mannequin"), "suit sets stand on mannequins")
-	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall"]:
+	for m in ["vx_sh_gunrack", "vx_sh_case", "vx_sh_case_lid", "vx_sh_counter", "vx_sh_counter_lid", "vx_sh_mannequin", "vx_sh_helmet_wall", "vx_sh_plinth", "vx_sh_ammo_wall", "vx_sh_mag_box"]:
 		if not room.vox.has_sprite(m):
 			ok(false, "showroom model %s is built" % m)
+	var mag_d: Array = guns.filter(func(d): return str(d.item.kind) == "mag")
+	ok(mag_d.all(func(d): return str(d.base) == "ammo") and mag_d.size() == mini(3, g.loadout.carried_keys().size()), "the ammo wall sells magazines for the guns you carry (%d)" % mag_d.size())
+	test_mags()
 	# every display has a free spot within reach to stand on
 	var all_reach := true
 	for d in guns + room.displays.filter(func(d): return int(d.zone) == az):

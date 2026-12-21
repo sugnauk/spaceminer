@@ -464,6 +464,8 @@ func station_label(s: Dictionary) -> String:
 	return str(s.label)
 
 func build():
+	if g.get("loadout") != null:
+		g.loadout.restock()        # the base armoury tops up your magazines
 	var keys: Array = Home.MODULES.keys()
 	for c in g.home.cells():
 		var key := str(c.key)

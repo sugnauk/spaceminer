@@ -32,6 +32,9 @@ vx_sh_helmet_wall   back-wall shelves of helmets and visors under a lit
 vx_sh_plinth        low square plinth for a backpack or a small piece.
 vx_sh_ammo_wall     back-wall shelves of ammunition: crates, boxes of rounds,
                     stacked magazines and grenade cases, 32 wide.
+vx_sh_mag_box       (stage 2) an open ammo box at the ammo wall's foot with
+                    a row of spare magazines standing in it, brass rounds on
+                    top; the game hangs the gun they fit above it.
 """
 import os
 import sys
@@ -318,7 +321,29 @@ def build_ammo_wall():
     return m
 
 
+def build_mag_box():
+    """Open ammo box: an olive crate with a livery band, its lid propped
+    against the back, four magazines standing in it showing brass."""
+    m = V.Model(12, 8, 10)
+    L = KL.Lights()
+    m.box(-6, -4, 0, 6, 4, 1, "gunmetal")
+    m.box(-5.5, -3.5, 1, 5.5, 3.5, 5, "olive")
+    m.box(-4.5, -2.5, 2, 4.5, 2.5, 5, "gunmetal2")
+    KI.face_cells(m, -5.5, 5.5, 3, 4, "orange", j=0)
+    # the lid, propped up behind
+    m.box(-5.5, 3.5, 5, 5.5, 4, 9, "olive2")
+    KI.face_cells(m, -4.5, 4.5, 7, 8, "hazard", j=0)
+    for x in (-4, -1.5, 1, 3.5):
+        m.box(x, -1, 2, x + 1.5, 1, 7, "steel2")
+        m.box(x + 0.25, -0.5, 7, x + 1.25, 0.5, 8, "brass")
+    KI.face_cells(m, -1.5, 1.5, 1, 2, "lamp_amber", j=0)
+    L.add(m, 0.5, -4, 1, "lamp_amber")
+    L.finish(m, beacon=False)
+    return m
+
+
 MODELS = {
+    "vx_sh_mag_box": build_mag_box,
     "vx_sh_ammo_wall": build_ammo_wall,
     "vx_sh_gunrack": build_gunrack,
     "vx_sh_case": build_case,

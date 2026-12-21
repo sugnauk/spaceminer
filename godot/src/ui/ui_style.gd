@@ -318,6 +318,8 @@ const ICONS := {
 		"....WOOW....", "....WWWW....", ".....GG.....", ".....GG.....", "......G.....", "............"],
 	"grenade": ["............", ".....GGG....", "....G..GG...", "...OOOO.....", "..OOOOOO....", "..OWOOOOO...",
 		"..OOOOOOO...", "..OOOOOOO...", "...OOOOO....", "....OOO.....", "............", "............"],
+	"mag": ["............", "....WWWW....", "....GGGG....", "....OOOO....", "....OWOO....", "....OWOO....",
+		"....OWOOO...", ".....OWOO...", ".....OWOO...", "......OOO...", "......GGG...", "............"],
 	"crate": ["............", ".GGGGGGGGGG.", ".GOOOOOOOOG.", ".GOWOOOOWOG.", ".GOOWOOWOOG.", ".GOOOWWOOOG.",
 		".GOOOWWOOOG.", ".GOOWOOWOOG.", ".GOWOOOOWOG.", ".GOOOOOOOOG.", ".GGGGGGGGGG.", "............"],
 	"gem": ["............", "............", "...OOOOOO...", "..OWWOOOOO..", ".OWOOOOOOOO.", ".OOOOOOOOOO.",
