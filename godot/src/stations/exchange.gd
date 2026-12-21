@@ -939,6 +939,11 @@ func build_shop(z: int):
 			add_spot("sit", sp, -PI * 0.5 if north else PI * 0.5, lane, sp.x)
 	# displays: two rows of three across the shop floor
 	var stock: Array = items.stock(str(zd.id))
+	# shops stage 4: these keep their counter and lay their floor out as
+	# a showroom (busts, rails, cabinets)
+	if Showroom.FLOOR_SHOPS.has(str(zd.id)):
+		Showroom.build_floor(self, z, stock, north)
+		return
 	for i in range(stock.size()):
 		var row := i / 3
 		var col := i % 3
@@ -1000,7 +1005,7 @@ func blocked(p: Vector2, r: float) -> bool:
 func zone_tag(z: int) -> Array:
 	var up: bool = Items.ZONES[z].row == "n"
 	# a showroom's low open front: the sign hangs low over it
-	if Showroom.handles(str(Items.ZONES[z].id), up):
+	if Showroom.front_model(str(Items.ZONES[z].id), up) != "":
 		return [shop_front(z), DECK_Z + 26.0 * V]
 	return [shop_front(z), (DECK_Z + 50.0 * V) if up else 30.0 * V]
 

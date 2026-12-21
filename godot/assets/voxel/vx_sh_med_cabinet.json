@@ -1,0 +1,11 @@
+{
+ "name": "vx_sh_med_cabinet",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 10,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
