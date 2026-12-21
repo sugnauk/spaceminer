@@ -324,6 +324,10 @@ func setup(game, o := {}):
 	spawn_allies()
 	player.shield = g.personal.max_shield()
 	player.ammo = int(stats().mag)
+	player.gi = int(g.personal.st().gun)
+	player.loaded = {}
+	if g.get("loadout") != null:
+		g.loadout.first_mags()
 	cam = player.p
 	var a := OS.get_cmdline_user_args()
 	if "--foot-overview" in a and a.find("--foot-overview") + 1 < a.size():
@@ -941,7 +945,7 @@ func step_player(dt: float):
 	if float(player.reload) > 0.0:
 		player.reload = float(player.reload) - dt
 		if float(player.reload) <= 0.0:
-			player.ammo = int(gs.mag)
+			finish_reload()
 	var stick: Vector2 = g.controls.aim_vector() if bot == null else Vector2.ZERO
 	if bot != null:
 		if bot.aim_dir.length() > 0.1:
@@ -1070,11 +1074,40 @@ func roll():
 	player.roll = ROLL_T
 	player.roll_cd = ROLL_CD
 
+## Reload from your spare magazines (shops stage 2): the gun is topped up
+## when the reload ends, a part-used magazine kept for the next one. With
+## nothing left the gun runs dry.
 func reload():
 	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag):
 		return
+	var gk := str(g.personal.gun().get("key", ""))
+	var lo = g.get("loadout")
+	if lo != null and lo.reserve(gk, int(stats().mag)) <= 0:
+		if t - float(player.get("dry_warn", -9.0)) > 2.0:
+			player.dry_warn = t
+			g.audio.play("clamp", Vector2.ZERO, -14.0)
+			g.notify("Out of magazines for the %s: swap guns, loot spares or restock at your ship" % g.personal.gun_name(g.personal.gun()), Color("#ffb347"))
+		return
 	player.reload = float(stats().reload)
 	g.audio.play("clamp", Vector2.ZERO)
+
+## The reload is done: the gun is topped up from your spare magazines.
+func finish_reload():
+	player.reload = 0.0
+	var mag := int(stats().mag)
+	var lo = g.get("loadout")
+	if lo == null:
+		player.ammo = mag
+		return
+	player.ammo = int(player.ammo) + lo.draw_rounds(str(g.personal.gun().get("key", "")), mag - int(player.ammo), mag)
+
+## Spare magazines for the gun in your hands (a part-used one counts).
+func spare_mags() -> int:
+	var lo = g.get("loadout")
+	if lo == null:
+		return 0
+	var gk := str(g.personal.gun().get("key", ""))
+	return lo.mags(gk) + (1 if lo.loose(gk) > 0 else 0)
 
 func medpen() -> bool:
 	var s: Dictionary = g.personal.st()
@@ -1086,10 +1119,15 @@ func medpen() -> bool:
 	g.audio.play("collect", Vector2.ZERO)
 	return true
 
-## You drew another gun: a full magazine, a beat to bring it up, and the
-## old gun's bloom, burst and spin are gone.
+## You drew another gun: the rounds it had left (a full magazine the first
+## time), a beat to bring it up, and the old gun's bloom, burst and spin
+## are gone. A reload you broke off is lost with its magazine.
 func swapped():
-	player.ammo = int(stats().mag)
+	var loaded: Dictionary = player.get("loaded", {})
+	loaded[int(player.get("gi", 0))] = int(player.ammo)
+	player.loaded = loaded
+	player.gi = int(g.personal.st().gun)
+	player.ammo = int(loaded.get(int(player.gi), int(stats().mag)))
 	player.reload = 0.0
 	player.cool = 0.22
 	player.bloom = 0.0
@@ -2483,10 +2521,21 @@ func crate_loot(c: Dictionary) -> Array:
 		its.append({"k": vals[rng.randi() % vals.size()], "n": rng.randi_range(1, 2 + tier)})
 	if rng.randf() < 0.2:
 		its.append({"k": "food:ration", "n": 1})
+	if rng.randf() < 0.35:
+		its.append({"k": "mag:" + loot_mag_gun(), "n": rng.randi_range(1, 2)})
 	if c.rare:
 		its.append_array(vault_loot())
 	loot_log.append("a crate")
 	return merge(its)
+
+## Spare magazines in loot fit a gun you carry (the one in your hands
+## most often).
+func loot_mag_gun() -> String:
+	var lo = g.get("loadout")
+	var keys: Array = lo.carried_keys() if lo != null else []
+	if keys.is_empty() or rng.randf() < 0.6:
+		return str(g.personal.gun().get("key", "pistol"))
+	return str(keys[rng.randi() % keys.size()])
 
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
 ## tags or data chips, and a few credits.
@@ -2516,6 +2565,8 @@ func body_loot(e: Dictionary) -> Array:
 		its.append({"k": "cell", "n": 1})
 	if rng.randf() < 0.15:
 		its.append({"k": "medpen", "n": 1})
+	if fk != "husk" and rng.randf() < 0.3:
+		its.append({"k": "mag:" + loot_mag_gun(), "n": 1})
 	if tier >= 3 and rng.randf() < 0.04 + (0.2 if e.boss else 0.0):
 		its.append({"k": "relic", "n": 1})
 	if rng.randf() < 0.5:
@@ -3603,7 +3654,7 @@ func feed_suit():
 	obj.append_array(SiteBreach.hud(self))
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
-	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d" % [int(player.ammo), int(stats().mag)]
+	var ammo := "RELOADING" if float(player.reload) > 0.0 else "%d / %d  ·  %d MAG%s" % [int(player.ammo), int(stats().mag), spare_mags(), "" if spare_mags() == 1 else "S"]
 	var ng: int = g.personal.st().guns.size()
 	var keys: String = g.controls.fill("{medpen} heal  ·  {grenade} grenade x%d  ·  {melee} strike  ·  {roll} roll  ·  {reload} reload  ·  {ads} aim  ·  " % grenades() + ("{suit_light} light  ·  " if SiteDark.usable(self) and not dark.is_empty() else "") + ("{gun_prev}/{gun_next} guns" if g.controls.shown_device() == "pad" else ("1-%d or {gun_prev}/{gun_next} guns" % ng if ng > 1 else "one gun drawn")))
 	if g.get("loadout") != null:

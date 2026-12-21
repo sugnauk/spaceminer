@@ -8,7 +8,8 @@ extends RefCounted
 ##   Gun shop (KESSLER ARMS): sidearms lie under the glass sales counter,
 ##     the keeper behind it; big guns stand in the lit slatwall rack on the
 ##     back wall and the dearest ones in glass vitrines on the shop floor;
-##     an ammunition wall stands behind (dressing until ammo is sold).
+##     the ammunition wall behind sells spare magazines for the guns you
+##     carry (shops stage 2): an open ammo box each at the wall's foot.
 ##   Armour shop (IRONHIDE): suit sets stand on lit mannequin plinths, a
 ##     backpack on a plinth, helmet walls behind, and the suit catalogue at
 ##     the counter.
@@ -26,7 +27,7 @@ const COUNTER_BED := 6.0
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
-const BASES := ["rack", "case", "counter", "mannequin", "plinth"]
+const BASES := ["rack", "case", "counter", "mannequin", "plinth", "ammo"]
 
 static func handles(zone_id: String, north: bool) -> bool:
 	return north and SHOPS.has(zone_id)
@@ -83,8 +84,11 @@ static func _guns(room, z: int, stock: Array):
 	var sides: Array = []
 	var bigs: Array = []
 	var other: Array = []
+	var mags: Array = []
 	for it in stock:
-		if str(it.kind) != "gun":
+		if str(it.kind) == "mag":
+			mags.append(it)
+		elif str(it.kind) != "gun":
 			other.append(it)
 		elif room.g.personal.gun_cls(str(it.key)) == "side":
 			sides.append(it)
@@ -98,6 +102,10 @@ static func _guns(room, z: int, stock: Array):
 	var ammo := _at(room, z, 6.6, 0.0) + Vector2(0, 4.5)
 	room.add_prop("vx_sh_ammo_wall", ammo, slot, 0.0, Vector2.ZERO, room.DECK_Z, ammo.y)
 	room.solids.append(Rect2(ammo.x - 24.0, ammo.y - 5.0, 48.0, 10.0))
+	for i in range(mini(3, mags.size())):
+		var p := ammo + Vector2(float(BAYS[i]) * V, 10.0)
+		room.add_display(p, mags[i], z, "ammo", 0.0, 0.0, false, Vector2(14, 8))
+		_browse(room, p)
 	var till := _counter(room, z, "vx_sh_counter", 1.6)
 	room.add_prop("vx_sh_counter_lid", till, slot, 0.0, Vector2.ZERO, room.DECK_Z, till.y + 0.4)
 	for i in range(mini(3, sides.size())):
@@ -179,6 +187,11 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			v.put("vx_gun_" + key, p, 0.0, 1.0, tint, dz + CASE_BED * V, p.y + 0.2)
 		"counter":
 			v.put("vx_gun_" + key, p, 0.0, 1.0, tint, dz + COUNTER_BED * V, p.y + 0.2)
+		"ammo":
+			# an open box of magazines, the gun they fit hung above it
+			v.put("vx_sh_mag_box", p, 0.0, 1.0, tint, dz, p.y)
+			if v.has_sprite("vx_int_gun_" + key):
+				v.put("vx_int_gun_" + key, p + Vector2(0, -8.0), 0.0, 0.8, Color(0, 0, 0, 1), dz + 10.0 * V, p.y - 7.0)
 		"mannequin":
 			var l := dz + MANNEQUIN_LIFT * V
 			var pl = room.g.get("personal")

@@ -1604,6 +1604,26 @@ func test_ground():
 			room.step_bullets(1.0 / 60.0)
 		shots += 1
 	ok(e.dead, "shooting a guard takes them down")
+	# shops stage 2: a reload takes a spare magazine; with none the gun runs dry
+	var gk := str(g.personal.gun().key)
+	g.loadout.pack_take("mag:" + gk, 99)
+	room.player.ammo = 0
+	room.player.reload = 0.0
+	room.reload()
+	ok(float(room.player.reload) <= 0.0, "with no spare magazines the gun stays dry")
+	g.loadout.pack_add("mag:" + gk, 2)
+	g.loadout.st().erase("loose")
+	room.reload()
+	ok(float(room.player.reload) > 0.0, "with a spare magazine the reload starts")
+	room.finish_reload()
+	var mg := int(room.stats().mag)
+	ok(int(room.player.ammo) == mg and g.loadout.mags(gk) == 1, "the reload loads a spare magazine from your pack")
+	room.player.ammo = mg - 3
+	room.reload()
+	room.finish_reload()
+	ok(int(room.player.ammo) == mg and g.loadout.mags(gk) == 0 and g.loadout.loose(gk) == mg - 3, "a top-up keeps the rest of the opened magazine")
+	room.player.reload = 0.0
+	room.player.ammo = 5
 	var hp: float = room.player.hp
 	room.hurt_player(10.0, room.player.p + Vector2(100, 0))
 	ok(float(room.player.hp) <= hp, "you take damage (shield first)")
@@ -5167,7 +5187,7 @@ func test_crafting_v26():
 	ok(cr.lock("gun_caromel", "galley") != "" and cr.craft("gun_caromel", "ship"), "craft a ricochet pistol at your ship's bench")
 	cr.step(1000.0)
 	ok(cr.owns_gun("caromel") and cr.lock("gun_caromel", "ship").contains("already"), "you get the gun, one of each")
-	ok(not g.personal.buy_gun("caromel") and not shop.stock("guns").any(func(it): return str(it.key) == "caromel"), "unique guns aren't sold")
+	ok(not g.personal.buy_gun("caromel") and not shop.stock("guns").any(func(it): return str(it.kind) == "gun" and str(it.key) == "caromel"), "unique guns aren't sold")
 	# behaviours, on foot in a site
 	var gr = g.ground
 	gr.abandon()

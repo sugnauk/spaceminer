@@ -77,8 +77,14 @@ static func bay_prompt(g, where: String, i: int) -> String:
 		return "Gun wall full"
 	return "Hang your %s here" % gun_name(_key(g.personal.gun()))
 
-## Use bay i. Returns true when a gun moved.
+## Use bay i. Returns true when a gun moved. The armoury tops up your
+## spare magazines for whatever you now carry (shops stage 2).
 static func use_bay(g, where: String, i: int) -> bool:
+	var moved := _use_bay(g, where, i)
+	g.loadout.restock()
+	return moved
+
+static func _use_bay(g, where: String, i: int) -> bool:
 	var st := store(g, where)
 	var eq: Array = g.loadout.equipped()
 	if i < st.size():

@@ -164,6 +164,14 @@ const MEDPEN_MAX := 5
 const MEDPEN_HEAL := 60.0
 const GRENADE_PRICE := 150       # v0.47 frag grenades (src/stations/derelict.gd NADE)
 const GRENADE_MAX := 4
+## Shops stage 2: spare magazines. Each gun loads its own ("mag:<gun>" in
+## your pack, loadout.gd), MAG_STACK to an inventory slot. Reloading takes
+## one; with none left the gun runs dry. Your ship and base armoury top
+## you up to MAG_FREE for every gun you carry, free (loadout.restock());
+## more come from the gun shop's ammo wall at mag_price().
+const MAG_STACK := 4
+const MAG_FREE := 4
+const MAG_RARE_PRICE := 140.0
 const BASE_HP := 100.0
 
 func _init(game):
@@ -528,6 +536,14 @@ func buy_medpen() -> bool:
 	g.S.credits = float(g.S.credits) - MEDPEN_PRICE
 	st().medpens = int(st().medpens) + 1
 	return true
+
+## A spare magazine's price: a share of its gun's price (rare and crafted
+## guns, which have none, pay a flat price).
+func mag_price(key: String) -> float:
+	var w: Dictionary = WEAPONS.get(key, {})
+	if w.is_empty() or float(w.get("price", 0)) <= 0.0:
+		return MAG_RARE_PRICE
+	return maxf(25.0, roundf(float(w.price) * 0.04 / 5.0) * 5.0)
 
 func buy_grenade() -> bool:
 	if int(st().get("grenades", 0)) >= GRENADE_MAX or float(g.S.credits) < GRENADE_PRICE:

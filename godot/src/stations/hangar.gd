@@ -366,6 +366,9 @@ func in_lobby() -> bool:
 # --------------------------------------------------------------- layout
 
 func build():
+	# your ship's armoury tops up your spare magazines (shops stage 2)
+	if g.get("loadout") != null:
+		g.loadout.restock()
 	if aboard:
 		build_aboard()
 		return

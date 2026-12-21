@@ -293,7 +293,14 @@ func stock(zone: String) -> Array:
 			if out.size() >= cap:
 				out.pop_back()
 			out.append(extra.item)
-	return out.slice(0, maxi(6, cap))
+	out = out.slice(0, maxi(6, cap))
+	# shops stage 2: the gun shop's ammo wall sells spare magazines for the
+	# guns you carry, on top of its guns
+	var lo = g.get("loadout")
+	if zone == "guns" and lo != null:
+		for k in lo.carried_keys().slice(0, 3):
+			out.append({"kind": "mag", "key": str(k)})
+	return out
 
 ## Kinds whose lock means "not sold to you here" (not "come back later"):
 ## a shelf never shows these locked (v0.85: shops only show what they can
@@ -443,7 +450,7 @@ func gear_index(slot: String) -> int:
 ## Price factor at this station (its culture's markup on personal goods).
 func markup(kind: String) -> float:
 	var cu := culture()
-	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen", "grenade"]:
+	if kind in ["hair", "torso", "helmet", "legs", "pack", "suitset", "gun", "food", "medpen", "grenade", "mag"]:
 		return float(cu.get("markup", 1.0))
 	return 1.0
 
@@ -610,6 +617,19 @@ func info(item: Dictionary) -> Dictionary:
 			if (gr == null and int(p.st().medpens) >= p.MEDPEN_MAX) or (gr != null and not gr.medpen_room()):
 				d.lock = "Pockets full"
 			d.model = "vx_holo_fuel"
+			d.scale = -10.0
+		"mag":
+			var lo = g.loadout
+			var gk := str(item.key)
+			d.name = lo.mag_name(gk)
+			d.desc = "A spare %d-round magazine: reload (R) takes one from your pack. You carry %d (%d to an inventory slot). Your ship and base armoury top you up to %d free." % [
+				int(p.WEAPONS.get(gk, {}).get("mag", 0)), lo.mags(gk), int(p.MAG_STACK), int(p.MAG_FREE)]
+			d.price = p.mag_price(gk) * markup("mag")
+			if not lo.carried_keys().has(gk):
+				d.lock = "You don't carry one"
+			elif lo.room_for(lo.mag_key(gk)) <= 0:
+				d.lock = "Inventory full"
+			d.model = "vx_sh_mag_box"
 			d.scale = -10.0
 		"grenade":
 			d.name = "Frag grenade"
@@ -928,6 +948,8 @@ func _buy(item: Dictionary) -> bool:
 			return g.gear.buy_medpen() if g.get("gear") != null else p.buy_medpen()
 		"grenade":
 			return p.buy_grenade()
+		"mag":
+			return g.loadout.buy_mag(str(item.key), 1, p.mag_price(str(item.key)) * markup("mag"))
 		"food":
 			return g.gear.buy_food(str(item.key)) if g.get("gear") != null else p.eat(str(item.key))
 		"hauler":

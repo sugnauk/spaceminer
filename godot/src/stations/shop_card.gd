@@ -194,6 +194,8 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 			return "MEDICAL"
 		"grenade":
 			return "EXPLOSIVE"
+		"mag":
+			return "AMMUNITION"
 		"food":
 			return "FOOD & DRINK"
 		"bot":
