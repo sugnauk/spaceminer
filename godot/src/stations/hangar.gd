@@ -210,7 +210,7 @@ func setup(game, o := {}):
 	else:
 		player.p = board_p() + Vector2(0, 10)
 	if bool(o.get("arrive", false)) and not g.smoke:
-		arrive = 0.3
+		arrive = float(o.get("arrive_k", 0.3))   # a flown docking (bay_dock.gd) hands over near the end
 		if bay < doors.size():
 			doors[bay].set_open(true)      # flown in through the open door
 	var args := OS.get_cmdline_user_args()
@@ -1178,7 +1178,7 @@ func setup_bots():
 	if bool(opts.get("arrive", false)):
 		# roll out to meet the ship at its ramp
 		for i in range(bots.size()):
-			bots[i].wait = arrive_t + 0.4 * i
+			bots[i].wait = arrive_t * (1.0 - float(opts.get("arrive_k", 0.0))) + 0.4 * i
 			bots[i].path = [ramp_low() + Vector2((i - 1) * 14.0, 6.0), bots[i].home]
 
 ## Check the crates aboard against the last look and queue the difference.

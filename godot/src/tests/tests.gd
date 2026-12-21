@@ -1766,6 +1766,45 @@ func test_bay_exit(ex):
 	ok(held, "off line, the ship holds short of the door")
 	ok(crossed, "lined up, it crosses the atmosphere shield")
 	ok(not ex.inside() and g.visible and not g.paused, "clear of the door, you are back in space")
+	test_bay_dock(ex)
+
+## The flown docking (bay_dock.gd): from out in front of the station you
+## hold short of the door until lined up, cross the shield into the bay, hover
+## until you are over the pad, set down on it, and the hangar takes over.
+func test_bay_dock(ex):
+	ok(not ex.can_dock_run(ex.port_here()), "tests (and reduced motion) keep the plain docking")
+	ex._mount_dock({"wi": int(g.S.current), "bay": 1, "label": "TEST", "arrive": true})
+	var run = ex.node
+	ok(run != null and run.has_method("over_pad") and ex.inside(), "docking hands over to the flown run in")
+	ok(run.stage == "approach" and run.sp.z > run.DOOR_D, "the run starts out in front of the door")
+	var held := false
+	var crossed := false
+	var hovered := false
+	var stepped := 0
+	for i in range(30 * 40):
+		run._process(1.0 / 30.0)
+		if run.stage == "line" and i < 30 * 9:
+			run.sp.y = 0.4          # off line: nobody on the stick yet
+			held = held or run.holding
+		elif run.stage == "line":
+			run.auto = true         # E: auto-align
+		if run.ripple >= 0.0:
+			crossed = true
+		if run.stage == "pad":
+			stepped += 1
+			if stepped < 60:
+				run.sp.x = 0.9      # off the pad: the ship holds its hover
+				hovered = hovered or (run.holding and run.sp.y > run.floor_y() + 0.05)
+			else:
+				run.auto = true     # E: auto-land
+		if ex.node != run:
+			break
+	ok(held, "off line, the ship holds short of the door")
+	ok(crossed, "lined up, it crosses the atmosphere shield into the bay")
+	ok(hovered, "off the pad, the ship holds a hover")
+	ok(run.stage == "out" and ex.node != run, "over the pad, it sets down and the hangar takes over")
+	ok(ex.in_hangar() and float(ex.node.opts.get("arrive_k", 0.0)) > 0.8, "you are in the hangar, the landing picking up at the end")
+	ok(ex.launch_done() and not ex.inside() and g.visible and not g.paused, "and can leave again")
 
 ## The station (v0.25): floors joined by lifts. On every floor each shop's
 ## open front and each lift can be reached on foot from the floor's lifts
