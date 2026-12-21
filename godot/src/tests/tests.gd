@@ -29,6 +29,10 @@ func fresh():
 		g.abilities.rng.seed = 5150  # ship abilities: rocket spread, sparks
 		g.abilities.clear()
 		g.abilities.cds.clear()
+	if g.get("battle") != null:
+		g.battle.rng.seed = 6060   # fleet battles: ship mix and places in the line
+		g.battle.cur = {}
+		g.battle.gone.clear()
 	if g.get("foeab") != null:
 		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns
 		g.foeab.clear()
@@ -1694,11 +1698,11 @@ func test_endgame():
 	var a: Dictionary = eg.state().arc
 	ok(not a.is_empty() and int(a.wave) == 0, "the Vharr incursion is announced")
 	eg.step_arc(100.0)
-	ok(a.get("live", false) and eg.vharr_present(int(a.wi)), "wave one strikes")
+	ok(a.get("live", false) and g.gevents.event_at(int(a.wi)).has("arc"), "wave one strikes, as a fleet battle at the planet")
 	for wave in range(eg.ARC_WAVES):
-		for s in g.S.worlds[int(a.wi)].warships.duplicate():
-			if str(s.fac) == "vharr":
-				g.S.worlds[int(a.wi)].warships.erase(s)
+		var ev: Dictionary = g.gevents.get_event(int(a.ev))
+		ev.bt = {"over": "concord", "live": false}
+		g.gevents.close(ev, "concord")
 		eg.step_arc(1.0)
 		if not a.get("done", false):
 			eg.step_arc(200.0)

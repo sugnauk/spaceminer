@@ -42,7 +42,19 @@ func step_arc(dt: float):
 		return  # a truce pauses the offensive
 	var wi := int(a.wi)
 	if a.get("live", false):
-		if not vharr_present(wi):
+		# a wave is a fleet battle (galaxy_events.open_arc); saves from
+		# before it still have raiders to clear
+		var ev: Dictionary = g.gevents.get_event(int(a.get("ev", -1)))
+		if a.has("ev") and (ev.is_empty() or ev.get("done", false)):
+			a.live = false
+			a.erase("ev")
+			if not ev.get("won", false):
+				a.t = 180.0
+				g.combat.alert("The Vharr hold the field at %s. They will strike again" % g.db.planets[wi].name, g.factions.color("vharr"))
+				return
+			a.beaten = true
+		if a.get("beaten", false) or (not a.has("ev") and not vharr_present(wi)):
+			a.erase("beaten")
 			a.live = false
 			a.wave = int(a.wave) + 1
 			if int(a.wave) >= ARC_WAVES:
@@ -59,11 +71,10 @@ func step_arc(dt: float):
 	a.t = float(a.t) - dt
 	if float(a.t) > 0.0:
 		return
-	var size: float = 25000.0 * pow(2.0, int(a.wave)) * (1.0 + g.combat.escalation() * 0.25)
-	var e: Dictionary = g.factions.econ("vharr")
-	e.credits = float(e.credits) + size  # the war chest comes from the Vharr homeworlds
-	var n: int = g.combat.launch(wi, "vharr", size, g.combat.raid_origin(wi, "vharr"), true)
-	a.live = n > 0
+	# each wave is bigger; the Concord line that meets it grows less
+	var size: float = (38.0 + 24.0 * int(a.wave)) * (1.0 + minf(0.4, g.combat.escalation() * 0.03))
+	a.ev = int(g.gevents.open_arc(wi, size, 38.0 + 20.0 * int(a.wave)).id)
+	a.live = true
 	g.combat.alert("Vharr incursion wave %d of %d strikes %s" % [int(a.wave) + 1, ARC_WAVES, g.db.planets[wi].name], g.factions.color("vharr"))
 
 func target_world() -> int:

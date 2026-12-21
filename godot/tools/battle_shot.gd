@@ -1,0 +1,79 @@
+extends SceneTree
+## Dev tool: a fleet battle (src/galaxy/fleet_battle.gd). Stages a siege where
+## you are, joins the defenders and flies you in the line.
+##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def]
+## saves a frame after `secs` of game time and prints frame times. Run under
+## xvfb-run (--headless for the times without drawing). How battles
+## play out (length, winner, your kills): the mission bot's `battle` kind.
+
+var game: Node
+var frame := 0
+var args: PackedStringArray
+var t0 := 0.0
+var e: Dictionary = {}
+var last := 0
+var ms: Array = []
+
+func _initialize():
+	args = OS.get_cmdline_user_args()
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func arg(i: int, d: String) -> String:
+	return args[i] if args.size() > i else d
+
+func stage(att: String, def: String, sa: float, sd: float) -> Dictionary:
+	var g = game
+	if g.ui.get("front") != null and g.ui.front != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	g.battle.cur = {}
+	g.S.fuel = 1e6
+	var si: int = g.db.system_of(int(g.S.current))
+	var gs: Dictionary = g.galaxy.state()
+	gs.owner[str(si)] = def
+	gs.strength[str(si)] = sd
+	gs.known[str(si)] = 1
+	gs.contested[str(si)] = {"att": att, "def": def, "s": sa, "from": si, "t": 0.0}
+	var ev: Dictionary = g.gevents.open(si)
+	return ev
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame < 40:
+		return false
+	if frame == 40:
+		e = stage(arg(3, "vharr"), arg(4, "concord"), float(arg(5, "130")), float(arg(6, "125")))
+		g.gevents.join(int(e.id), arg(4, "concord"))
+		g.S.player = e.p + Vector2(330, 60)
+		g.S.velocity = Vector2.ZERO
+		t0 = float(g.time)
+		return false
+	var us := Time.get_ticks_usec()
+	if last > 0 and float(g.time) - t0 > 2.0:
+		ms.append((us - last) / 1000.0)
+	last = us
+	g.zoom = float(arg(2, "0.5"))
+	g.zoom_target = g.zoom
+	g.bot_fire = true
+	g.S.flag_hp = g.combat.flag_max()
+	if g.get("devmode") != null and g.devmode.has_method("set_god"):
+		g.devmode.set_god(true)
+	if g.get("rewards") != null and g.rewards.card != null and g.rewards.card.visible:
+		g.rewards.close_card()
+	var t: Dictionary = g.combat.find(g.world(), int(g.dogfight.target_id))
+	if not t.is_empty():
+		g.S.facing = (g.dogfight.pip(t) - g.S.player).angle()
+	if float(g.time) - t0 >= float(arg(1, "8")):
+		ms.sort()
+		print("BATTLE %d ships, median frame %.1f ms, p95 %.1f ms" % [g.battle.ships(e).size(), ms[ms.size() / 2], ms[int(ms.size() * 0.95)]])
+		if DisplayServer.get_name() != "headless":
+			root.get_texture().get_image().save_png(arg(0, "/tmp/battle.png"))
+		quit()
+		return true
+	return false

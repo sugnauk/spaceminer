@@ -230,8 +230,8 @@ func check_morale(s: Dictionary):
 		run(s, "RUNNING")
 
 func run(s: Dictionary, why: String):
-	if g.combat.cls(str(s.cls)).get("static", false):
-		return
+	if g.combat.cls(str(s.cls)).get("static", false) or s.has("row"):
+		return               # a fleet battle's line runs when its side breaks
 	s.flee = true
 	s.spool = 0.0
 	stats.fled = int(stats.fled) + 1

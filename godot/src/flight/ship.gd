@@ -441,6 +441,8 @@ static func size_k(mine: String, theirs: String) -> float:
 ## Ships you can hit: not your own fleet (it flies in formation round you)
 ## and not disabled hulks (you fly over those to strip them).
 func solid_ship(s: Dictionary) -> bool:
+	if s.has("row"):
+		return false         # a fleet battle is too crowded to be a pinball table
 	return str(s.fac) != "you" and not s.get("disabled", false)
 
 func collide(p: Vector2, dt := 0.016) -> Vector2:

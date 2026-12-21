@@ -121,6 +121,11 @@ func build_settings():
 					g.settings.render = rmodes[i]
 					g.saver.save_settings()
 					g.render_scale.apply())))
+			var fleets := [0, 40, 60, 80, 120]
+			ui.body.add_child(ui.setting_row("Fleet battle size", "Warships in the air at once in a fleet battle. Auto is %d here; more needs a faster computer." % (g.battle.CAP_WEB if OS.has_feature("web") else g.battle.CAP),
+				ui.option(["Auto", "40", "60", "80", "120"], maxi(0, fleets.find(int(g.settings.get("battle_ships", 0)))), func(i):
+				g.settings.battle_ships = fleets[i]
+				g.saver.save_settings())))
 			var tmodes := ["auto", "on", "off"]
 			ui.body.add_child(ui.setting_row("Touch controls", "Auto shows them on phones and tablets, or whenever the screen is touched", ui.option(["Auto", "Always on", "Off"], maxi(0, tmodes.find(str(g.settings.get("touch", "auto")))), func(i):
 				g.settings.touch = tmodes[i]

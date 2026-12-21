@@ -88,6 +88,8 @@ func draw_voxel(v, wi: int):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, glow(fac), 0.8)
 		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
 			g.vworld.faction_beam(fac, s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
+	if g.get("battle") != null:
+		g.battle.draw_voxel(v)
 	for x in w.get("wrecks", []):
 		var wm := wreck_model(x)
 		if d.visible(x.p, 80.0) and not d.behind(x.p) and v.has_sprite(wm):
@@ -150,6 +152,8 @@ func draw(d, wi: int):
 			ci.draw_rect(Rect2(at, Vector2(wbar * clampf(float(s.hp) / mh, 0.0, 1.0), 2.0 * px * 0.5 + 1.5)), Color("#8fe07a") if str(s.fac) == "you" else glow(str(s.fac)))
 		if str(s.fac) != "you" and s.get("raid", false):
 			ci.draw_arc(s.p, 16.0 + size * 5.0, 0, TAU, 16, Color(glow(str(s.fac)), 0.5), 1.5 * px * 0.5 + 1.0)
+	if g.get("battle") != null:
+		g.battle.draw(d)
 	# shipyard scaffold around the hull being built
 	var q: Dictionary = g.combat.building(wi)
 	var yard: Dictionary = g.combat.shipyard(wi)

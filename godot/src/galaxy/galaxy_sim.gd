@@ -387,6 +387,8 @@ func strategy(dt: float, offline := false):
 		var budget := maxf(0.0, float(e.credits)) * float(p.mil)
 		mine.sort_custom(func(a, b): return threat(a) > threat(b))
 		for si in mine:
+			if s.contested.get(str(si), {}).get("live", false):
+				continue     # you are in its battle (fleet_battle.gd): no fresh garrison
 			var cur := float(s.strength.get(str(si), 0.0))
 			var room := supplied_cap(si) - cur
 			if room <= 0.0 or budget < STRENGTH_COST:
@@ -399,6 +401,8 @@ func strategy(dt: float, offline := false):
 		# garrisons above what a system supports (after a victory or a returning
 		# fleet) shrink back towards it
 		for si in mine:
+			if s.contested.get(str(si), {}).get("live", false):
+				continue
 			var over := float(s.strength.get(str(si), 0.0)) - garrison_cap(si)
 			if over > 0.0:
 				s.strength[str(si)] = garrison_cap(si) + over * maxf(0.0, 1.0 - 0.05 * dt)
