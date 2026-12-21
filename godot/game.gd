@@ -86,6 +86,7 @@ var stores                  # the rework's save sections (src/core/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
+var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
@@ -329,6 +330,7 @@ func _ready():
 	stores.register(pilot)
 	pilot.connect_bus()
 	dogfight = preload("res://src/flight/dogfight.gd").new(self)
+	cfx = preload("res://src/flight/combat_fx.gd").new(self)
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()

@@ -409,6 +409,48 @@ func test_dogfight():
 	ok(eng_loss > hp2 - float(cr.hp), "engine hits do more damage than hits on the bow")
 	w.warships = []
 	df.clear()
+	test_combat_feedback()
+
+## Space combat overhaul stage 1 (combat_fx.gd): hit markers, incoming-hit
+## markers and the low-hull warning.
+func test_combat_feedback():
+	var df = g.dogfight
+	var cb = g.combat
+	var fx = g.cfx
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	g.S.relaunch = 0.0
+	g.S.flag_hp = cb.flag_max()
+	# a shield hit marks blue, a hull hit white, a kill red
+	var foe: Dictionary = cb.spawn(wi, "rust", "gunship", g.S.player + Vector2(200, 0))
+	df.player_hit(wi, foe, 1.0, foe.p)
+	ok(fx.marks.size() == 1 and int(fx.marks[0].k) == 0, "a hit on a shield shows a shield hit marker")
+	foe.sh = 0.0
+	df.player_hit(wi, foe, 5.0, foe.p)
+	ok(fx.marks.size() == 1 and int(fx.marks[0].k) == 1, "a hull hit replaces it with a hull marker")
+	df.player_hit(wi, foe, 1e6, foe.p)
+	ok(cb.find(w, int(foe.id)).is_empty() and fx.marks.size() == 1 and int(fx.marks[0].k) == 2, "a kill shows the kill marker")
+	for i in range(20):
+		fx.step(0.05)
+	ok(fx.marks.is_empty(), "hit markers fade")
+	# your ship hit: a marker points back at the gun
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	cb.hit_player(5.0, "rust", g.S.player + Vector2(0, -300))
+	ok(fx.hurts.size() == 1 and not fx.hurts[0].shield and absf(wrapf(float(fx.hurts[0].ang) + PI / 2, -PI, PI)) < 0.05, "a hull hit marks the side it came from")
+	# under 30% hull in a fight: the warning tone
+	g.S.flag_hp = cb.flag_max() * 0.2
+	var f: Dictionary = cb.spawn(wi, "vharr", "fighter", g.S.player + Vector2(150, 0))
+	f.state = "engage"
+	var a0 := int(fx.stats.alarms)
+	fx.alarm_t = 0.0
+	fx.step(0.05)
+	ok(fx.low_hull() and int(fx.stats.alarms) == a0 + 1, "low hull in a fight sounds the warning")
+	g.S.flag_hp = cb.flag_max()
+	w.warships = []
+	df.clear()
 
 # -------------------------------------------------------------------- law
 
