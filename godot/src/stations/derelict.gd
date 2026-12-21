@@ -2939,6 +2939,9 @@ func paint_light(lm):
 				in_room[Vector2i(x, y)] = true
 	match th:
 		"derelict":
+			# the torn ends of the blown-out ring: starlight pours in there
+			for q in plan.get("breaches", []):
+				lm.pool((q as Vector2) * T, T * 3.2, InteriorLight.COLD, 1.2)
 			# hull breaches: a few cold shafts of starlight
 			for i in range(rooms.size()):
 				if i != start_room and lr.randf() < 0.55:

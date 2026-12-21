@@ -61,7 +61,10 @@ static func look(theme: String) -> Dictionary:
 static func floors(d, theme: String):
 	var lk := look(theme)
 	var in_room := {}
-	for r in d.rooms:
+	for i in range(d.rooms.size()):
+		var r: Rect2i = d.rooms[i]
+		if d.site_kind(i) == "yard":
+			continue                    # an outpost yard is open ground, one floor all over
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				in_room[Vector2i(x, y)] = true
@@ -158,7 +161,21 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 		var pc: Array = wall[wi % wall.size()]
 		wi += 1
 		var sz := Vector2(float(pc[1]), float(pc[2])) * V
-		var p := Vector2(x + sz.x * 0.5, float(r.position.y) * T + sz.y * 0.5 + 3.0)
+		# back against the real wall: in a cavern or a yard the floor runs
+		# on past the room's rect
+		var ty := r.position.y
+		var tx0 := int(floor(x / T))
+		var tx1 := int(floor((x + sz.x) / T))
+		while ty > r.position.y - 5:
+			var open := true
+			for tx in range(tx0, tx1 + 1):
+				if not d.tiles.has(Vector2i(tx, ty - 1)):
+					open = false
+					break
+			if not open:
+				break
+			ty -= 1
+		var p := Vector2(x + sz.x * 0.5, float(ty) * T + sz.y * 0.5 + 3.0)
 		if clear(d, p, sz, keep, T * 1.1, true):
 			put(d, str(pc[0]), p, sz, 1)
 			x += sz.x + T * rng.randf_range(0.3, 1.6)
