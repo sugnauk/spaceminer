@@ -193,6 +193,7 @@ func emp_hit(p: Vector2, r: float):
 		if (e.p as Vector2).distance_to(p) < r:
 			g.abilities._sparks(e.p, Color("#b78cff"), 5)
 			shots.erase(e)
+	g.ults.emp_hit(p, r)
 	reveal_near(p, r)
 
 ## Your Flak Screen eats their rockets, torpedoes and drones (abilities.gd).

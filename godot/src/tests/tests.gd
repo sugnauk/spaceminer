@@ -36,6 +36,9 @@ func fresh():
 	if g.get("foeab") != null:
 		g.foeab.rng.seed = 6161  # enemy abilities: opening cooldowns
 		g.foeab.clear()
+	if g.get("ults") != null:
+		g.ults.rng.seed = 8181  # ultimates: shell spread, the commanders' aim
+		g.ults.clear()
 	g.smuggling.hail = {}
 	g.dropped.areas = {}
 	g.S = g.new_state(true)

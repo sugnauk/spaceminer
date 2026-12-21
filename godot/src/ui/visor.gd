@@ -19,6 +19,7 @@ class Gauges extends Control:
 	var t := {"shield": "", "hull": "", "energy": "", "heat": ""}
 	var warn := {"shield": false, "hull": false, "energy": false, "heat": false}
 	var abil: Array = []      # abilities.gd hud_slots()
+	var ult := {}             # ultimates.gd hud(): the war charge
 	var combo := {}           # abilities.gd hud_combo(): {n, max, t, pop}
 	var speed := ""
 	var mode := ""
@@ -91,6 +92,8 @@ class Gauges extends Control:
 			draw_string_outline(font, rc.position + Vector2(0, bw * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 1, 3, Color(0, 0, 0, 0.8))
 			draw_string(font, rc.position + Vector2(0, bw * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 1, col.lightened(0.3) if float(a.cd) <= 0.0 else Style.DIM)
 			draw_string(font, rc.position + Vector2(0, bw + 12.0), str(a.key), HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 3, Style.DIM)
+		if not ult.is_empty() and (float(ult.frac) > 0.0 or ult.on):
+			_ult(r + 14.0 + bw + 32.0)
 		# the combo meter: a pip per link in the chain, draining as the chain runs out
 		if not abil.is_empty() and int(combo.get("n", 0)) > 0:
 			var mx := int(combo.get("max", 5))
@@ -108,6 +111,31 @@ class Gauges extends Control:
 			var tw := (mx * pw + (mx - 1) * 3.0) * clampf(float(combo.get("t", 0.0)), 0.0, 1.0)
 			draw_rect(Rect2(cx, cyy + 7.0, tw, 1.5), Color(ccol, 0.7))
 			draw_string(font, Vector2(cx - 60.0, cyy + 6.0), "COMBO", HORIZONTAL_ALIGNMENT_RIGHT, 56.0, fsize - 3, ccol)
+
+	## The war charge: a bar that fills with kills and pulses gold, with its
+	## key, once the ultimate is ready.
+	func _ult(y: float):
+		var w := 150.0
+		var rc := Rect2(-w * 0.5, y, w, 7.0)
+		var col: Color = ult.col
+		var gold := Color("#ffd24a")
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.007)
+		draw_rect(rc.grow(2.0), Color(0.02, 0.04, 0.07, 0.72))
+		var full: bool = ult.full
+		var f := float(ult.left) if float(ult.left) > 0.0 else float(ult.frac)
+		var c := gold if full else (col if ult.on else Color(gold, 0.75))
+		draw_rect(Rect2(rc.position, Vector2(w * clampf(f, 0.0, 1.0), rc.size.y)), c)
+		for i in range(1, 4):
+			draw_line(Vector2(rc.position.x + w * i / 4.0, y), Vector2(rc.position.x + w * i / 4.0, y + 7.0), Color(0, 0, 0, 0.5), 1.0)
+		if full:
+			draw_rect(rc.grow(3.0 + 2.0 * beat), Color(gold, 0.35 + 0.5 * beat), false, 2.0)
+		if float(ult.pulse) > 0.0:
+			draw_rect(rc.grow(4.0 + 26.0 * (1.0 - float(ult.pulse))), Color(gold, float(ult.pulse)), false, 2.0)
+		var txt := "[%s]  %s" % [ult.key, ult.name] if full else (str(ult.name) if ult.on else "WAR CHARGE  %d%%" % int(float(ult.frac) * 100.0))
+		var tc := gold.lerp(Color.WHITE, beat * 0.6) if full else (col if ult.on else Style.DIM)
+		var fs := fsize if full else fsize - 3
+		draw_string_outline(font, Vector2(-130.0, y + 11.0 + fs), txt, HORIZONTAL_ALIGNMENT_CENTER, 260.0, fs, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, Vector2(-130.0, y + 11.0 + fs), txt, HORIZONTAL_ALIGNMENT_CENTER, 260.0, fs, tc)
 
 	func _text(p: Vector2, s: String, col: Color, al: int):
 		if s != "":

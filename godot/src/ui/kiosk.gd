@@ -394,4 +394,11 @@ static func ability_box(g, hull_id: int, width := 300.0) -> Control:
 		txt.add_child(g.ui.wrap_lbl(str(d.get("desc", "")), 7, g.ui.C_DIM, width - 44.0))
 		row.add_child(txt)
 		box.add_child(row)
+	if g.get("ults") != null:
+		var u: Dictionary = g.ults.def(g.ults.kind(hull_id))
+		var un: Label = g.ui.lbl("%s  %s" % [g.controls.label("ult"), str(u.name)], 8, Color("#ffd24a"))
+		un.add_theme_font_override("font", g.ui.ui_bold)
+		box.add_child(caps(g, "ULTIMATE (WAR CHARGE)", Color("#ffd24a")))
+		box.add_child(un)
+		box.add_child(g.ui.wrap_lbl(str(u.desc), 7, g.ui.C_DIM, width))
 	return box

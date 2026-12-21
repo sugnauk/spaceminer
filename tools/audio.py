@@ -1075,6 +1075,38 @@ def ability_sfx():
     write_wav("ab_multi", norm(lp_fast(mk, 5000), 0.8))
 
 
+def ult_sfx():
+    """War charge and ultimates (ultimates.gd): the long wind-up, the Spinal
+    Lance and the full-charge call. Own random stream, as the others."""
+    r = np.random.default_rng(9494)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    # wind-up: the reactor climbing under everything, a whine on top
+    d = 2.2; n = int(SR * d)
+    up = np.linspace(0.0, 1.0, n)
+    x = saw(np.linspace(38, 120, n), d) * 0.45 + sine(np.linspace(220, 1900, n) * (1 + 0.01 * np.sin(np.arange(n) / SR * 2 * np.pi * 9)), d) * 0.35 * up
+    x += lp_fast(nz(n), 700) * 0.5 * up + highpass(nz(n), 4000) * 0.12 * up ** 2
+    x *= 0.08 + 0.92 * up ** 1.7
+    k = int(SR * 0.03)
+    x[-k:] *= np.linspace(1, 0, k)
+    write_wav("ult_charge", norm(lp_fast(x, 5000), 0.8))
+    # the lance: a crack, a floor-shaking boom and a second of burning beam
+    d = 2.8; n = int(SR * d)
+    x = highpass(nz(n), 1000) * env(n, 0.0003, 0.09) * 1.2 + sine(np.linspace(3600, 140, n), d) * env(n, 0.0005, 0.16) * 0.6
+    x += sine(np.linspace(64, 17, n), d) * env(n, 0.002, 1.0) * 1.6 + lp_fast(nz(n), 600) * env(n, 0.002, 0.8) * 0.9
+    x += (saw(84, d) * 0.3 + lp_fast(nz(n), 2600) * 0.45) * env(n, 0.01, 0.55) * 0.8
+    write_wav("ult_lance", norm(x, 0.99))
+    # full charge: a rising three-note horn over a hit
+    d = 1.3; n = int(SR * d)
+    x = sine(np.linspace(110, 48, n), d) * env(n, 0.001, 0.25) * 0.9
+    for i, f in enumerate((294, 440, 587)):
+        s0 = int(SR * i * 0.11); m = n - s0
+        x[s0:] += (saw(f, m / SR) * 0.35 + sine(f, m / SR) * 0.5 + sine(f * 2, m / SR) * 0.15)[:m] * env(m, 0.01, 0.4) * 0.6
+    write_wav("ult_ready", norm(lp_fast(x, 4200), 0.75))
+
+
 def attack_sfx():
     """Ship abilities stage 2, the attack pack (abilities.gd): torpedo,
     gravity well, thermal lance, ion net, shield ram, hunter drones, nova,
@@ -1254,6 +1286,9 @@ if __name__ == "__main__":
         attack_sfx()
         support_sfx()
         raise SystemExit
+    if "--ults" in sys.argv:
+        ult_sfx()
+        raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
@@ -1268,3 +1303,4 @@ if __name__ == "__main__":
     ability_sfx()
     attack_sfx()
     support_sfx()
+    ult_sfx()

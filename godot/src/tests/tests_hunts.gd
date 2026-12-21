@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips,
-		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -451,6 +451,215 @@ func test_battle_pod_home():
 	fs.st().stowed = {}
 	g.ownership.st().claims.clear()
 	g.aboard.force_exit()
+
+func _fly(key: String):
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == key:
+			g.S.hull_id = i
+	g.ship.compute()
+	g.S.flag_hp = g.combat.flag_max()
+
+## War charge (ultimates.gd): any kill of yours fills it by the size of the ship.
+func test_war_charge():
+	_space()
+	var u = g.ults
+	g.battle.cur = {}
+	g.abilities.st().charge = 0.0
+	var f: Dictionary = g.combat.spawn(0, "vharr", "fighter", g.S.player + Vector2(100, 0))
+	g.combat.player_damage(0, f, 1.0e6)
+	ok(is_equal_approx(u.charge(), u.GAIN.small), "ults: a fighter you kill fills the war charge, no battle needed")
+	var c: Dictionary = g.combat.spawn(0, "vharr", "cruiser", g.S.player + Vector2(100, 0))
+	g.combat.player_damage(0, c, 1.0e6)
+	ok(u.charge() > u.GAIN.small * 2.5, "ults: a cruiser fills more")
+	var o: Dictionary = g.combat.spawn(0, "vharr", "fighter", g.S.player + Vector2(100, 0))
+	var c0: float = u.charge()
+	g.combat.destroy(0, o)
+	ok(is_equal_approx(u.charge(), c0), "ults: somebody else's kill does not")
+	u._on_destroyed({"who": "vharr", "cls": "fighter", "by": "", "assist": true})
+	ok(u.charge() > c0 and u.charge() < c0 + u.GAIN.small, "ults: an assist fills a little")
+	c0 = u.charge()
+	u._on_destroyed({"who": "vharr", "cls": "fighter", "by": "", "assist": true, "ulted": true})
+	ok(is_equal_approx(u.charge(), c0), "ults: but not one the ultimate set up")
+	var n := ceili(u.FULL / u.GAIN.small)
+	ok(n >= 8 and n <= 12, "ults: 8 to 12 fighters fill it (%d)" % n)
+	ok(not u.use() and u.blocked().begins_with("War charge"), "ults: nothing happens until it is full")
+	u.add(500.0)
+	ok(is_equal_approx(u.charge(), u.FULL) and u.ready() and u.hud().full, "ults: it tops out at full")
+	ok(u.blocked() == "Nobody in reach" and not u.use() and u.ready(), "ults: a full bar is not wasted on empty space")
+	g.abilities.st().charge = 0.0
+
+## The four ultimates: who has which, what they do, and that they don't refill.
+func test_ultimates():
+	_space()
+	var u = g.ults
+	var ab = g.abilities
+	var cb = g.combat
+	g.battle.cur = {}
+	var kinds := {}
+	for i in range(g.db.data.HULLS.size()):
+		kinds[str(g.db.hull(i).key)] = u.kind(i)
+	ok(kinds.bastion == "lance" and kinds.worldbreaker == "lance" and kinds.monarch == "swarm" and kinds.dreadminer == "swarm" and kinds.leviathan == "broadside" \
+		and kinds.paragon == "broadside" and kinds.kestrel == "surge" and kinds.skiff == "surge" and kinds.halberd == "surge", "ults: each hull class has its own")
+	var w: Dictionary = g.S.worlds[0]
+	# the Spinal Lance: everything in the line, nothing beside it
+	_fly("bastion")
+	g.S.facing = 0.0
+	ab.st().charge = 100.0
+	var me: Vector2 = g.S.player
+	var inl: Array = []
+	for k in [["fighter", 400.0], ["gunship", 900.0], ["frigate", 1500.0], ["fighter", 2400.0]]:
+		inl.append(cb.spawn(0, "vharr", k[0], me + Vector2(float(k[1]), 10.0)))
+	var big: Dictionary = cb.spawn(0, "vharr", "dreadnought", me + Vector2(1200, 0))
+	var off: Dictionary = cb.spawn(0, "vharr", "fighter", me + Vector2(900, 260))
+	var full: float = float(big.hp) + float(big.sh)
+	var off0: float = float(off.hp) + float(off.sh)
+	ok(u.use() and not u.wind.is_empty() and u.ready(), "ults: the lance winds up first, the charge goes when it fires")
+	ok(ab.blocked(ab.slots()[0]) == "Ultimate charging", "ults: no other ability while it does")
+	for i in range(80):
+		g.S.player = me
+		g.S.velocity = Vector2.ZERO
+		ab.step(0, 0.05)
+		u.step(0, 0.05)
+	ok(inl.all(func(s): return cb.find(w, int(s.id)).is_empty()), "ults: the Spinal Lance breaks everything in its line")
+	ok(float(big.hp) + float(big.sh) < full * 0.75 and float(big.hp) > 0.0, "ults: a dreadnought survives one, badly hurt")
+	ok(is_equal_approx(float(off.hp) + float(off.sh), off0), "ults: a ship beside the line is untouched")
+	ok(is_equal_approx(u.charge(), 0.0) and int(u.run.kills) == 4, "ults: its kills don't refill the charge")
+	# the Full Broadside: three volleys to the busy side
+	w.warships = []
+	_fly("paragon")
+	ab.clear()
+	ab.st().charge = 100.0
+	for i in range(5):
+		cb.spawn(0, "vharr", "fighter", me + Vector2(-160.0 + 80.0 * i, 420.0))
+	var port: Dictionary = cb.spawn(0, "vharr", "fighter", me + Vector2(0, -420))
+	ok(u.use(), "ults: the Full Broadside")
+	for i in range(100):
+		g.S.player = me
+		g.S.velocity = Vector2.ZERO
+		ab.step(0, 0.05)
+		u.step(0, 0.05)
+	ok(w.warships.size() <= 3 and w.warships.has(port) and u.volley.is_empty(), "ults: it clears the side with the most hostiles (%d of 6 left)" % w.warships.size())
+	ok(is_equal_approx(u.charge(), 0.0), "ults: no refill from a broadside")
+	# the Swarm Launch: twelve drones, 20 s, spread over the targets
+	w.warships = []
+	_fly("monarch")
+	ab.clear()
+	ab.st().charge = 100.0
+	for i in range(6):
+		cb.spawn(0, "vharr", "fighter", me + Vector2.from_angle(i) * 600.0)
+	ok(u.use(), "ults: the Swarm Launch")
+	var most := 0
+	for i in range(500):
+		g.S.player = me
+		g.S.velocity = Vector2.ZERO
+		ab.step(0, 0.05)
+		u.step(0, 0.05)
+		most = maxi(most, ab.shots.filter(func(e): return e.has("ult")).size())
+	ok(most == u.DRONES and ab.shots.is_empty(), "ults: twelve drones launch and are spent after 20 s")
+	ok(w.warships.size() <= 1 and is_equal_approx(u.charge(), 0.0), "ults: they hunt down what is near (%d of 6 left)" % w.warships.size())
+	# the Ace Surge
+	w.warships = []
+	_fly("kestrel")
+	ab.clear()
+	ab.st().charge = 100.0
+	var t: Dictionary = cb.spawn(0, "vharr", "fighter", me + Vector2(500, 0))
+	ok(u.use(), "ults: the Ace Surge")
+	u.step(0, 0.5)
+	ok(u.surging() and is_equal_approx(ab.fire_rate(), 2.0) and is_equal_approx(ab.heat_mult(), 0.0) and u.top_mult() > 1.0, "ults: double fire rate, no heat, more speed")
+	cb.player_damage(0, t, 1.0e6)
+	ok(is_equal_approx(u.charge(), 0.0), "ults: kills in the surge don't refill it")
+	for i in range(18):
+		u.step(0, 0.5)
+	ok(not u.surging() and is_equal_approx(ab.fire_rate(), 1.0), "ults: it wears off after 8 s")
+	# shot down while it winds up: the charge is kept
+	ab.st().charge = 100.0
+	cb.spawn(0, "vharr", "fighter", me + Vector2(500, 0))
+	u.use()
+	u._on_destroyed({"who": "player"})
+	ok(u.wind.is_empty() and u.ready(), "ults: lose the ship mid wind-up and it does not fire")
+	ab.st().charge = 0.0
+	w.warships = []
+
+## The enemy flagship's own Spinal Lance: a lane you can leave.
+func test_commander_lance():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "ults: event for the commander test")
+		return
+	var u = g.ults
+	var b = g.battle
+	u.clear()
+	var c: Dictionary = b.ships(e, str(e.foe)).filter(func(s): return s.get("cmdr", false))[0]
+	u.step_cmd(e, 0.1)
+	ok(u.cmd.is_empty(), "ults: flagships hold their lances through the screen clash")
+	e.bt.ph = 1
+	u.step_cmd(e, 0.1)
+	ok(u.cmd.has(int(c.id)), "ults: and charge them once the line moves")
+	var m: Dictionary = u.cmd[int(c.id)]
+	var at_me := func():
+		g.S.player = c.p + Vector2(500, 0)
+		g.S.flag_hp = g.combat.flag_max()
+		g.pilot.st().sh_f = g.pilot.shield_max()
+		g.pilot.st().sh_r = g.pilot.shield_max()
+		m.at = u.AT_YOU
+		m.t = u.CMD_WIND
+		m.aim = 0.0
+	at_me.call()
+	ok(u.cmd_winding(c) and u.dodge(g.S.player) != Vector2.ZERO, "ults: you are in its lane")
+	while float(m.t) > u.CMD_LOCK:
+		u.step_cmd(e, 0.1)
+	var aim: float = m.aim
+	g.S.player = c.p + Vector2(500, 200)
+	u.step_cmd(e, 0.1)
+	ok(is_equal_approx(float(m.aim), aim), "ults: it stops tracking before it fires")
+	ok(u.dodge(g.S.player) == Vector2.ZERO, "ults: time enough to leave the lane")
+	var h0: int = u.stats.cmd_hit
+	while float(m.t) > 0.0:
+		u.step_cmd(e, 0.1)
+	ok(int(u.stats.cmd_hit) == h0 and is_equal_approx(g.combat.flag_hp(), g.combat.flag_max()), "ults: out of the lane it misses you")
+	at_me.call()
+	while float(m.t) > 0.0:
+		u.step_cmd(e, 0.1)
+	ok(int(u.stats.cmd_hit) == h0 + 1 and g.combat.flag_hp() < g.combat.flag_max() * 0.95 and not g.combat.flag_down(), "ults: stay in it and it hurts, but a sound ship lives (%.2f)" % (g.combat.flag_hp() / g.combat.flag_max()))
+	at_me.call()
+	g.foeab.emp_hit(c.p, 200.0)
+	ok(not u.cmd_winding(c) and int(u.stats.broken) > 0, "ults: your EMP breaks the wind-up")
+	# your own line's flagship answers, and never hits you
+	var a: Dictionary = b.ships(e, str(e.ally)).filter(func(s): return s.get("cmdr", false))[0]
+	var am: Dictionary = u.cmd[int(a.id)]
+	am.cd = 0.0
+	u.step_cmd(e, 0.1)
+	ok(float(am.t) > 0.0 and int(am.at) != u.AT_YOU, "ults: your side's flagship fires on theirs")
+	g.S.flag_hp = g.combat.flag_max()
+	g.S.player = (a.p as Vector2) + Vector2.from_angle(float(am.aim)) * 300.0
+	var hp: float = g.combat.flag_hp()
+	while float(am.t) > 0.0:
+		u.step_cmd(e, 0.1)
+	ok(is_equal_approx(g.combat.flag_hp(), hp), "ults: and its beam does you no harm")
+	u.clear()
+
+## Both bumpers fire it, and neither one's own action goes with them.
+func test_ult_chord():
+	var c = g.controls
+	c.reset("ult")
+	ok(c.label("ult", "kb") == "V" and c.label("ult", "pad") == "LB+RB" and c.label("ping", "kb") == "C", "ults: V, both bumpers, and the scanner on C")
+	var ev := func(b: int) -> InputEventJoypadButton:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = true
+		return e
+	var lb: InputEventJoypadButton = ev.call(JOY_BUTTON_LEFT_SHOULDER)
+	var rb: InputEventJoypadButton = ev.call(JOY_BUTTON_RIGHT_SHOULDER)
+	c.pad_down = {JOY_BUTTON_LEFT_SHOULDER: true}
+	g.abilities.st().charge = 0.0
+	ok(not c.hit(lb, "ult") and c.hit(lb, "missile") and not c.chord_wait(lb, "missile"), "ults: without a full charge a bumper acts at once")
+	g.abilities.st().charge = 100.0
+	ok(c.chord_wait(lb, "missile") and str(c.held_back.a) == "missile", "ults: with one it waits a moment for the other")
+	c.pad_down[JOY_BUTTON_RIGHT_SHOULDER] = true
+	ok(c.hit(rb, "ult") and c.held_back.is_empty(), "ults: the second bumper makes the chord, and no missile goes")
+	c.pad_down = {}
+	c.held_back = {}
+	g.abilities.st().charge = 0.0
 
 ## Either side takes you; you can hail a commander at the line; and a fleet on
 ## its way can be answered before it lands.

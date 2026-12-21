@@ -1,9 +1,11 @@
 extends SceneTree
 ## Dev tool: a fleet battle (src/galaxy/fleet_battle.gd). Stages a siege where
 ## you are, joins the defenders and flies you in the line.
-##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def] [safe|pod]
+##   godot --path godot -s res://tools/battle_shot.gd -- out.png [secs] [zoom] [att] [def] [s_att] [s_def] [safe|pod|ult|cmd] [hull] [after]
 ## `safe` puts you hurt behind your line, `pod` shoots you down 3 s before the shot;
-## saves a frame after `secs` of game time and prints frame times. Run under
+## `ult` flies `hull` (default bastion) into the line and fires its ultimate at `secs`,
+## saving the frame `after` seconds later; `cmd` has the enemy flagship aim its own at you.
+## Saves a frame after `secs` of game time and prints frame times. Run under
 ## xvfb-run (--headless for the times without drawing). How battles
 ## play out (length, winner, your kills): the mission bot's `battle` kind.
 
@@ -14,6 +16,7 @@ var t0 := 0.0
 var e: Dictionary = {}
 var last := 0
 var ms: Array = []
+var shot := false
 
 func _initialize():
 	args = OS.get_cmdline_user_args()
@@ -53,9 +56,33 @@ func _process(_dt: float) -> bool:
 		g.gevents.join(int(e.id), arg(4, "concord"))
 		g.S.player = e.p + Vector2(330, 60)
 		g.S.velocity = Vector2.ZERO
+		if arg(7, "") == "ult":
+			for i in range(g.db.data.HULLS.size()):
+				if str(g.db.hull(i).key) == arg(8, "bastion"):
+					g.S.hull_id = i
+			g.rebuild_all()
 		t0 = float(g.time)
 		return false
 	var how := arg(7, "")
+	var after := float(arg(9, "2.4")) if how in ["ult", "cmd"] else 0.0
+	if how == "ult":
+		if not shot and float(g.time) - t0 >= float(arg(1, "8")):
+			g.abilities.st().charge = 100.0
+			g.abilities.charging = {}
+			shot = g.ults.use()
+			print("ULT %s: %s %s" % [g.ults.kind(), shot, g.ults.blocked()])
+		elif not shot:
+			g.abilities.st().charge = 74.0
+	elif how == "cmd" and not shot and float(g.time) - t0 >= float(arg(1, "8")):
+		shot = true
+		e.bt.ph = 1
+		g.ults.step_cmd(e, 0.01)
+		for c in g.battle.ships(e, str(e.foe)):
+			if c.get("cmdr", false):
+				var m: Dictionary = g.ults.cmd[int(c.id)]
+				m.at = g.ults.AT_YOU
+				m.t = g.ults.CMD_WIND
+				m.aim = (g.S.player - c.p).angle()
 	if how == "safe":
 		g.S.player = g.battle.safe_pos(e) + Vector2(-60, 40)
 		g.S.velocity = Vector2.ZERO
@@ -71,16 +98,16 @@ func _process(_dt: float) -> bool:
 	last = us
 	g.zoom = float(arg(2, "0.5"))
 	g.zoom_target = g.zoom
-	g.bot_fire = how == ""
+	g.bot_fire = how in ["", "ult"]
 	g.S.flag_hp = g.combat.flag_max() * (0.45 if how == "safe" else 1.0)
-	if how == "" and g.get("devmode") != null and g.devmode.has_method("set_god"):
+	if how in ["", "ult", "cmd"] and g.get("devmode") != null and g.devmode.has_method("set_god"):
 		g.devmode.set_god(true)
 	if g.get("rewards") != null and g.rewards.card != null and g.rewards.card.visible:
 		g.rewards.close_card()
 	var t: Dictionary = g.combat.find(g.world(), int(g.dogfight.target_id))
 	if not t.is_empty():
 		g.S.facing = (g.dogfight.pip(t) - g.S.player).angle()
-	if float(g.time) - t0 >= float(arg(1, "8")):
+	if float(g.time) - t0 >= float(arg(1, "8")) + after:
 		ms.sort()
 		print("BATTLE %d ships, median frame %.1f ms, p95 %.1f ms" % [g.battle.ships(e).size(), ms[ms.size() / 2], ms[int(ms.size() * 0.95)]])
 		if DisplayServer.get_name() != "headless":

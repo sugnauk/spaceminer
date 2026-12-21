@@ -466,6 +466,7 @@ func step(e: Dictionary, dt: float):
 		adrift(e)
 		check(e)      # contracts and other work here can break a side too
 	safe_step(e, dt)
+	g.ults.step_cmd(e, dt)
 	if float(b.t) > LIVE_MAX and str(b.over) == "":
 		rout(e, str(e.att) if frac(e, str(e.att)) <= frac(e, str(e.def)) else str(e.def))
 
@@ -711,6 +712,8 @@ func ai(_wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 	if s.has("duel"):
 		return false
 	s.state = "line"
+	if g.ults.cmd_winding(s):
+		return true            # a flagship holds still for its Spinal Lance
 	var at := post(cur, s)
 	if s.has("inb"):
 		s.inb = float(s.inb) - dt

@@ -393,6 +393,12 @@ func battle(tier: int) -> Dictionary:
 					back = false
 				if back:
 					dir = steer_to(g.battle.safe_pos(e), 120.0)
+			# out of the red lane, and the ultimate as soon as it is ready
+			var out: Vector2 = g.ults.dodge(g.S.player)
+			if out != Vector2.ZERO:
+				dir = out
+			if g.ults.ready() and g.ults.blocked() == "":
+				g.ults.use()
 		was_down = g.combat.flag_down()
 		g.input_dir = dir
 		g.S.fuel = g.fuel.cap()
@@ -408,8 +414,8 @@ func battle(tier: int) -> Dictionary:
 		min_hull = minf(min_hull, g.combat.flag_hp() / maxf(1.0, g.combat.flag_max()))
 	g.input_dir = Vector2.ZERO
 	return {"hull": str(g.db.hull(int(g.S.hull_id)).name), "result": "won" if e.get("won", false) else "lost", "mins": tt / 60.0, "deaths": deaths, "min_hull": min_hull,
-		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, %d assists, fell back %d times%s, bonus %d%%, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step" % [
-			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT)]}
+		"pay": float(e.bonds) + float(e.get("bonus", 0.0)), "notes": "%d kills, %d assists, fell back %d times%s, bonus %d%%, phases at %s s, left Vharr %d%% / Concord %d%%, up to %d ships in the air, first loss %d s, %.1f ms a step, ults %s" % [
+			int(e.kills), int(e.get("assists", 0)), falls, (", capital low %d%%%s" % [int(cap_low * 100), " LOST" if cap_lost else ""]) if capital else "", int(g.battle.bonus_share(e) * 100.0), str(ph), int(fr[0] * 100), int(fr[1] * 100), peak, int(first), (Time.get_ticks_usec() - us) / 1000.0 / (tt / DT), str(g.ults.stats)]}
 
 func board():
 	for stage in [["fresh", 0], ["bought small", 1], ["medium hull", 2], ["large hull", 3]]:

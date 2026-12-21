@@ -91,6 +91,7 @@ var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
+var ults                  # war charge and ultimates (src/flight/ultimates.gd)
 var foeab                 # enemy ship abilities, aces and bosses (src/flight/foe_abilities.gd)
 var law
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
@@ -347,8 +348,9 @@ func _ready():
 	tactics.connect_bus()
 	abilities = preload("res://src/flight/abilities.gd").new(self)
 	stores.register(abilities)
-	abilities.connect_bus()
 	foeab = preload("res://src/flight/foe_abilities.gd").new(self)
+	ults = preload("res://src/flight/ultimates.gd").new(self)
+	ults.connect_bus()
 	law = Law.new(self)
 	stores.register(law)
 	law.connect_bus()
@@ -1536,9 +1538,10 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
+	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
-			do_action(a)
+			if not controls.chord_wait(event, a):
+				do_action(a)
 			break
 	# window keys open the Wristlink hub: handled by src/onfoot/wristlink.gd
 	# in every scene (routes.gd ACTIONS)
@@ -1570,6 +1573,8 @@ func do_action(a: String):
 			overlay = not overlay
 		"ability_1", "ability_2", "ability_3":
 			abilities.use(int(a.right(1)) - 1)
+		"ult":
+			ults.use()
 		"missile":
 			pilot.fire_missile()
 		"flares":

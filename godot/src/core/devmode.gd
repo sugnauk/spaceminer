@@ -208,6 +208,7 @@ func build(ui):
 		fly(pick_hull)
 		ui.refresh(), false, "", 8)])
 	row.call("Repair and refuel", "Hull, subsystems, thruster and drive fuel", [ui.btn("Fix up", func(): repair_refuel(), false, "", 8)])
+	row.call("War charge", "Fills the bar for your ultimate", [ui.btn("Fill it", func(): g.ults.add(g.ults.FULL), false, "", 8)])
 	row.call("God mode", "No damage in your ship or on foot, and fuel never runs out", [ui.switch(god(), func():
 		toggle_god()
 		ui.refresh())])

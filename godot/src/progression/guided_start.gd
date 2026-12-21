@@ -699,7 +699,7 @@ func objective() -> Array:
 			var paid := float(s.pay) + float(s.ground_pay)
 			var lines: Array = []
 			for c in CAREERS:
-				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "V") if str(c[2]).contains("%s") else str(c[2])])
+				lines.append("%s: %s" % [c[1], str(c[2]) % key("ping", "C") if str(c[2]).contains("%s") else str(c[2])])
 			return ["TRAINING COMPLETE", "Two contracts paid: +%s CR. From here, contracts are how you get on: every faction posts work on the board." % g.fmt(paid),
 				"The factions you work for grow stronger and take ground; the ones you work against weaken. Your standing opens better work." +
 				"\n" + "\n".join(lines) + "\nJobs run from Easy to Elite: core space posts the easy work, harder tiers wait further out." +
@@ -758,7 +758,7 @@ func build_card():
 	for c in CAREERS:
 		var id := str(c[0])
 		var cb := _button(str(c[1]), func(): pick_career(id))
-		cb.tooltip_text = str(c[2]) % key("ping", "V") if str(c[2]).contains("%s") else str(c[2])
+		cb.tooltip_text = str(c[2]) % key("ping", "C") if str(c[2]).contains("%s") else str(c[2])
 		career_row.add_child(cb)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

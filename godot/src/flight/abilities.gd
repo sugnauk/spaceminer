@@ -46,8 +46,8 @@ extends RefCounted
 ##    plane, the lance is a lit cylinder wrapped in a helix, debris tumbles
 ##    out with lit and dark faces, and stunned ships are knocked up off the
 ##    plane (lift(), used by combat_view.gd). Helpers: _pj(), _ball(), _wire().
-##  * Charge (S.abilities.charge): every kill of yours adds to it. Kept for
-##    capital-ship ultimates in faction wars (a later stage, not built).
+##  * War charge (S.abilities.charge): saved here, filled and spent by
+##    ultimates.gd (g.ults). Shots marked `ult` are its shells and drones.
 ##
 ## Only the charge is saved; cooldowns, effects and stuns are runtime.
 
@@ -162,7 +162,6 @@ const OVERCHARGE_T := 5.0
 const DASH_T := 0.3             # shots pass through you this long
 const DASH_KICK := 2.0          # share of top speed
 const MULTI_GAP := 1.6          # seconds between kills that still chain a callout
-const CHARGE_MAX := 100.0
 const CALLOUTS := ["", "", "DOUBLE KILL", "TRIPLE KILL", "WIPEOUT"]
 # stage 2: the attack pack (damage in seconds of your guns, as above)
 const TORP_DMG := 14.0
@@ -286,9 +285,6 @@ func _init(game):
 	rng.seed = 5150
 	font = ThemeDB.fallback_font
 
-func connect_bus():
-	g.bus.ship_destroyed.connect(_on_destroyed)
-
 func store_default() -> Dictionary:
 	return {"charge": 0.0}
 
@@ -309,10 +305,6 @@ func clear():
 	combo = 0; combo_t = 0.0; combo_pop = 0.0
 	rep_t = 0.0; flak_t = 0.0; cloak_t = 0.0; decoy = {}; tethers.clear(); painted.clear()
 	callout = {}
-
-func _on_destroyed(info: Dictionary):
-	if str(info.get("by", "")) == "you":
-		st().charge = minf(CHARGE_MAX, float(st().get("charge", 0.0)) + 1.0)
 
 # ---------------------------------------------------------------- slots
 
@@ -341,6 +333,19 @@ func cooldown(k: String) -> float:
 func blocked(k: String) -> String:
 	if k == "":
 		return "Not fitted yet"
+	var why := busy_why()
+	if why != "":
+		return why
+	if cooldown(k) > 0.0:
+		return "%s ready in %ds" % [def(k).name, ceili(cooldown(k))]
+	if float(g.S.energy) < cost(k):
+		return "Low energy"
+	if k == "target_painter" and _paint_target().is_empty():
+		return "No target in range"
+	return ""
+
+## Why no ability at all, the ultimate included, can be used now.
+func busy_why() -> String:
 	if g.combat.flag_down() or g.pilot.claim_pending():
 		return "No ship"
 	if g.scenes != null and (g.scenes.in_mode() or g.scenes.busy() or g.scenes.jumping()):
@@ -351,12 +356,8 @@ func blocked(k: String) -> String:
 		return "Not while cruising"
 	if not charging.is_empty():
 		return "Charging"
-	if cooldown(k) > 0.0:
-		return "%s ready in %ds" % [def(k).name, ceili(cooldown(k))]
-	if float(g.S.energy) < cost(k):
-		return "Low energy"
-	if k == "target_painter" and _paint_target().is_empty():
-		return "No target in range"
+	if not g.ults.wind.is_empty():
+		return "Ultimate charging"
 	return ""
 
 ## Key 1, 2 or 3 (slot 0..2).
@@ -1096,6 +1097,8 @@ func _land(e: Dictionary, s: Dictionary, at: Vector2):
 			_hit(s, power(s) * DRONE_DMG, at, col, "cannon")
 		"ion":
 			net(s)
+		"shell" when e.has("ult"):
+			g.ults.land(s, at)
 		"shell":
 			_sparks(at, def("broadside").col, 6)
 			if not g.smoke:
@@ -1399,16 +1402,18 @@ func _step_support(wi: int, dt: float):
 func _step_wing(e: Dictionary, dt: float) -> Vector2:
 	var me: Vector2 = g.S.player
 	var t: Dictionary = g.combat.find(g.S.worlds[_wi()], int(e.tid)) if int(e.tid) >= 0 else {}
-	if t.is_empty() or not g.pilot.targetable(t) or (t.p as Vector2).distance_to(me) > WING_LEASH:
-		t = _near(me, WING_LEASH, 0.0, PI)
+	var ult: bool = e.has("ult")          # the Swarm Launch (ultimates.gd): faster, and it hunts further out
+	if t.is_empty() or not g.pilot.targetable(t) or (t.p as Vector2).distance_to(me) > (g.ults.DRONE_LEASH if ult else WING_LEASH):
+		t = g.ults.hunt(e) if ult else _near(me, WING_LEASH, 0.0, PI)
 		e.tid = int(t.get("id", -1))
 	var slot := float(e.slot) / float(e.n) * TAU + clock * 0.8
 	var goal: Vector2 = me + Vector2.from_angle(slot + float(g.S.facing)) * (_me_r() + 40.0)
 	if not t.is_empty():
 		goal = (t.p as Vector2) + Vector2.from_angle(slot) * 110.0
 	var v: Vector2 = e.v
-	var want := (goal - (e.p as Vector2)).limit_length(360.0)
-	v = v.lerp(want * 2.0, minf(1.0, dt * 3.0)).limit_length(380.0)
+	var fast: float = g.ults.DRONE_K if ult else 1.0
+	var want := (goal - (e.p as Vector2)).limit_length(360.0 * fast)
+	v = v.lerp(want * 2.0, minf(1.0, dt * 3.0)).limit_length(380.0 * fast)
 	e.gun = float(e.gun) - dt
 	if not t.is_empty() and float(e.gun) <= 0.0 and (t.p as Vector2).distance_to(e.p) < 300.0:
 		e.gun = WING_CAD
@@ -1416,7 +1421,10 @@ func _step_wing(e: Dictionary, dt: float) -> Vector2:
 		beams.append({"a": e.p, "b": t.p, "t": 0.12, "max": 0.12, "col": col, "w": 1.6})
 		if not g.smoke:
 			g.cfx.muzzle(e.p, ((t.p as Vector2) - e.p).normalized(), 0, col, "sw_laser", 0.5)
-		_hit(t, power(t) * WING_DMG, t.p, col)
+		if ult:
+			g.ults.hit(t, g.ults.share("swarm", t), t.p, col)
+		else:
+			_hit(t, power(t) * WING_DMG, t.p, col)
 	return v
 
 # ---------------------------------------------------------------- effects
@@ -1490,10 +1498,12 @@ func stalled(s: Dictionary) -> bool:
 
 ## Overdrive: how much faster your guns cycle (ship_guns.fire, dogfight.fire_guns).
 func fire_rate() -> float:
-	return OD_RATE if od_t > 0.0 else 1.0
+	return maxf(OD_RATE if od_t > 0.0 else 1.0, g.ults.rate())
 
 ## Overdrive: weapon heat builds faster (ship.power); the Forge takes half the extra.
 func heat_mult() -> float:
+	if g.ults.surging():
+		return 0.0           # the Ace Surge (ultimates.gd)
 	if od_t <= 0.0:
 		return 1.0
 	var key := str(g.db.hull(int(g.S.hull_id)).get("key", ""))
