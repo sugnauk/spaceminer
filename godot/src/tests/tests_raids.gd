@@ -12,7 +12,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_drones, test_spill_and_haul, test_full_hold, test_board, test_traffic_raid, test_runner_contract, test_heist_contract, test_piracy,
-		test_board_prompt, test_board_layouts, test_board_on_foot, test_board_captain, test_board_lawful, test_board_heist]
+		test_board_prompt, test_board_layouts, test_board_on_foot, test_board_captain, test_board_lawful, test_board_heist, test_board_breach, test_board_destruct]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -357,6 +357,13 @@ func _disabled(cls: String, lawful: bool) -> Dictionary:
 	o.hp = 1.0
 	return o
 
+## Aboard a boarded ship: its pressure doors open and the captain plays
+## it straight (no venting, no self-destruct: site_breach.gd).
+func _quiet():
+	var room = g.scenes.mode_node
+	if room != null and room.get("breach") != null:
+		room.SiteBreach.quiet(room)
+
 ## Every crate tagged and the robots run until they're done.
 func _haul_all(room) -> void:
 	for cg in room.cargo:
@@ -409,6 +416,10 @@ func test_board_layouts():
 		var room = g.scenes.mode_node
 		if room == null:
 			continue
+		var doors: int = room.breach.doors.size()
+		ok(doors == 0 or room.walk_astar.get_point_path(room.open_tile(room.exit_p), room.open_tile(room.room_centre(room.goal_room))).is_empty(),
+			"the %s's crew sealed its pressure doors: no way to the bridge yet (%d doors)" % [m, doors])
+		_quiet()
 		var sp: Dictionary = g.boarding.layout_spec(o)
 		ok(room.ship_mode and room.layout != null and str(room.layout.hull) == str(sp.hull.key), "the %s is its own hull's floorplan" % m)
 		var deck := 0
@@ -454,6 +465,7 @@ func test_board_on_foot():
 	var cbk := func(info): hits.append(str(info.kind))
 	g.bus.crime.connect(cbk)
 	ok(g.boarding.answer(true) and g.scenes.mode == "derelict", "dock and go aboard on foot")
+	_quiet()
 	var room = g.scenes.mode_node
 	if room == null:
 		g.bus.crime.disconnect(cbk)
@@ -481,6 +493,7 @@ func test_board_on_foot():
 	ok(left == 18 - u0 and int(o.crew_left) == crew0 - 1, "the ship keeps what you didn't take, and its crew still standing")
 	ok(g.boarding.boardable(o), "with cargo left it can be boarded again")
 	g.boarding.board(o)
+	_quiet()
 	room = g.scenes.mode_node
 	ok(room != null and room.crew_left() == crew0 - 1 and _units(room) == left, "a second trip finds the same crew and the rest of the load")
 	if room == null:
@@ -510,6 +523,7 @@ func test_board_captain():
 	g.ship.compute()
 	var o := _disabled("gunship", false)
 	g.boarding.board(o)
+	_quiet()
 	var room = g.scenes.mode_node
 	if room == null:
 		ok(false, "board for the captain")
@@ -570,6 +584,7 @@ func test_board_heist():
 	ok(mc.blurb(mc.job(9101)).contains("board it on foot"), "raid contracts offer the boarding route")
 	var cr0 := float(g.S.credits)
 	g.boarding.board(o)
+	_quiet()
 	var room = g.scenes.mode_node
 	if room == null:
 		ok(false, "board for the heist")
@@ -669,3 +684,206 @@ func test_piracy():
 	ok(mc.job(9202).is_empty(), "a prize not taken in time fails")
 	g.law.set_wanted(0, 0)
 	g.S.worlds[wi].warships = []
+
+## Missions play item 6 (site_breach.gd): sealed pressure doors taken deck
+## by deck, the vent panels, suit air, crew falling back and the captain
+## venting the section by the bridge, kept on the ship between visits.
+func test_board_breach():
+	_space()
+	g.S.hull_id = _big_hull()
+	g.ship.st.cap = 100000
+	var o := _disabled("corvette", false)
+	o.model = "vx_ship_harrow"
+	g.boarding.board(o)
+	var room = g.scenes.mode_node
+	if room == null:
+		ok(false, "board the Harrow")
+		return
+	var SB = room.SiteBreach
+	var br: Dictionary = room.breach
+	br.cap_vent = false
+	br.destruct = false
+	var T: float = room.T
+	ok(br.doors.size() >= 3, "every bulkhead hatch has a pressure door (%d)" % br.doors.size())
+	var narrow := false
+	for row in room.layout.rows:
+		if str(row[2]) != "nose" and str(row[2]) != "bridge" and int(row[1]) - int(row[0]) + 1 < room.layout.cols:
+			narrow = true
+	ok(narrow, "the deck follows the hull: some rows are narrower than the full beam")
+	var struts: int = room.props.filter(func(p): return str(p[0]) == "vx_br_strut").size()
+	var walls: int = room.props.filter(func(p): return str(p[0]) == "vx_int_cover_barricade" or str(p[0]) == "vx_int_cover_cases").size()
+	ok(struts > 0 and walls > 0, "the hold has its frame stanchions and the crew their barricades (%d, %d)" % [struts, walls])
+	# crew behind a sealed door hold their section
+	var held: Dictionary = {}
+	for e in room.enemies:
+		if not e.dead and not e.get("captain", false) and SB.sealed(room, SB.room_of(room, e.p), room.start_room):
+			held = e
+			break
+	ok(not held.is_empty(), "crew wait behind the sealed doors")
+	if not held.is_empty():
+		held.state = "fight"
+		var p0: Vector2 = held.p
+		for i in range(30):
+			room.step_enemy(held, 0.05)
+		ok((held.p as Vector2).distance_to(p0) < 1.0, "they hold their section rather than walk into the door")
+	# cut the first door
+	var d: Dictionary = br.doors[br.doors.size() - 1]
+	room.player.p = d.p + Vector2(0, T * 0.5)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "br_door" and room.prompt.contains("Cut through"), "stand at a pressure door: cut through it")
+	room.interact()
+	for i in range(int(SB.CUT_T / 0.1) + 3):
+		SB.step(room, 0.1)
+	ok(bool(d.open) and not room.solids.has(d.rect), "the torch cuts it open")
+	ok(not room.walk_astar.get_point_path(room.open_tile(room.exit_p), room.open_tile(room.room_centre(int(d.fore)))).is_empty(), "and the section beyond can be walked to")
+	# vent the next one from its panel
+	var d2: Dictionary = {}
+	for x in br.doors:
+		if int(x.aft) == int(d.fore) and x.panel != Vector2.INF:
+			d2 = x
+	if d2.is_empty():
+		ok(false, "a vent panel by the next door")
+		room.leave()
+		return
+	var fi := int(d2.fore)
+	var doomed: Array = room.enemies.filter(func(e): return not e.dead and SB.room_of(room, e.p) == fi and str(e.get("role", "")) != "heavy" and not e.get("captain", false))
+	room.player.p = (d2.panel as Vector2) + Vector2(0, 12)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "br_vent", "the vent panel by the door offers to vent the section beyond")
+	room.interact()
+	ok(br.vac.has(fi), "the %s is open to space" % SB.section_name(room, fi))
+	for i in range(40):
+		SB.step(room, 0.1)
+	ok(doomed.size() > 0 and doomed.filter(func(e): return not e.dead).is_empty(), "the crew in there without hard suits went with it (%d)" % doomed.size())
+	# your suit's air in the vacuum
+	SB.open_door(room, d2, true)
+	room.player.p = room.clear_spot(room.room_centre(fi))
+	ok(SB.vacuum(room, room.player.p), "standing in the vented section is vacuum")
+	var hp0: float = float(room.player.hp)
+	for i in range(int(room.SitePower.AIR_MAX) + 5):
+		SB.step(room, 1.0)
+	ok(float(br.air) <= 0.0 and float(room.player.hp) < hp0, "your suit's air runs out and you start to suffocate")
+	room.player.hp = hp0
+	room.player.p = room.clear_spot(room.room_centre(int(d.fore)))
+	for i in range(5):
+		SB.step(room, 1.0)
+	ok(float(br.air) >= room.SitePower.AIR_MAX, "it refills in a pressurised section")
+	# a hurt last hand falls back through the next sealed door
+	room.player.p = room.clear_spot(room.room_centre(fi))
+	var fore_door: Dictionary = {}
+	for x in br.doors:
+		if int(x.aft) == fi and not bool(x.open):
+			fore_door = x
+	if not fore_door.is_empty():
+		for e in room.enemies:
+			if not e.dead and SB.room_of(room, e.p) == fi:
+				e.dead = true
+		br.vac.erase(fi)
+		var last: Dictionary = room.spawn_enemy(room.clear_spot(room.room_centre(fi)), fi, "")
+		last.hp = float(last.max_hp) * 0.3
+		SB.step(room, 0.05)
+		ok(last.has("fall"), "the last hand left, hurt, makes for the next door")
+		for i in range(400):
+			if not last.has("fall"):
+				break
+			room.step_enemy(last, 0.05)
+		ok(SB.room_of(room, last.p) == int(fore_door.fore), "and slips through it before it shuts")
+		br.vac[fi] = true
+	var units0 := 0
+	for k in g.haul.ship_items(o):
+		units0 += int(g.haul.ship_items(o)[k])
+	room.leave()
+	ok((o.board_breach.cut as Array).has(int(d.i)) and (o.board_breach.vent as Array).has(fi), "the ship keeps its cut doors and vented sections")
+	g.boarding.board(o)
+	room = g.scenes.mode_node
+	if room != null:
+		ok(bool(room.breach.doors[int(d.i)].open) and room.breach.vac.has(fi), "a second trip finds them as you left them")
+		room.leave()
+	g.S.worlds[0].warships.erase(o)
+
+## The captain's last card: venting the section by the bridge with you in
+## it, or the self-destruct; and spacing a lawful crew is murder.
+func test_board_destruct():
+	_space()
+	g.S.hull_id = _big_hull()
+	var o := _disabled("corvette", false)
+	o.model = "vx_ship_harrow"
+	g.boarding.board(o)
+	var room = g.scenes.mode_node
+	if room == null:
+		ok(false, "board for the captain")
+		return
+	var SB = room.SiteBreach
+	var br: Dictionary = room.breach
+	var T: float = room.T
+	# the captain vents the section by the bridge with you in it
+	br.cap_vent = true
+	br.destruct = false
+	var by := int(room.goal_room) + 1
+	for d in br.doors:
+		if int(d.fore) != room.goal_room:
+			SB.open_door(room, d, true)
+	room.build_ship_nav()
+	room.player.p = room.clear_spot(room.room_centre(by))
+	SB.step(room, 0.05)
+	ok(not (br.pa as Dictionary).is_empty(), "the captain warns over the PA")
+	var p0: Vector2 = room.player.p
+	for i in range(int(SB.WARN_T / 0.1) + 6):
+		SB.step(room, 0.1)
+	ok(br.vac.has(by), "then vents the section by the bridge")
+	ok((room.player.p as Vector2).distance_to(br.holes[by]) < p0.distance_to(br.holes[by]), "the decompression drags you toward the breach")
+	# beaten, they arm the self-destruct instead of surrendering
+	br.destruct = true
+	var cap: Dictionary = room.captain
+	room.hurt_enemy(cap, float(cap.max_hp) * 0.8, cap.p)
+	ok(str(br.sd) == "armed" and not cap.get("surrendered", false), "a beaten outlaw captain arms the self-destruct and fights on")
+	ok(room.light_mood() == "lockdown", "the ship goes to red light")
+	var t0: float = float(br.sd_t)
+	SB.step(room, 1.0)
+	ok(float(br.sd_t) < t0, "the clock counts down")
+	room.player.p = SB._helm(room)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "br_abort", "the helm offers the override")
+	room.interact()
+	for i in range(int(SB.ABORT_T / 0.1) + 3):
+		SB.step(room, 0.1)
+	ok(str(br.sd) == "aborted", "holding at the helm overrides it")
+	room.hurt_enemy(cap, 1.0, cap.p)
+	ok(cap.get("surrendered", false), "with it overridden, the captain gives up")
+	room.leave()
+	# armed and you undock: the ship blows behind you
+	var o2 := _disabled("corvette", false)
+	o2.model = "vx_ship_harrow"
+	g.boarding.board(o2)
+	room = g.scenes.mode_node
+	if room != null:
+		room.breach.destruct = true
+		room.hurt_enemy(room.captain, float(room.captain.max_hp) * 0.8, room.captain.p)
+		ok(str(room.breach.sd) == "armed", "armed again on another ship")
+		room.leave()
+		ok(not g.S.worlds[0].warships.has(o2), "undock with it counting and the ship blows apart behind you")
+	# spacing a lawful crew is murder
+	var o3 := _disabled("corvette", true)
+	o3.model = "vx_ship_harrow"
+	var hits := []
+	var cbk := func(info): hits.append(str(info.kind))
+	g.bus.crime.connect(cbk)
+	g.boarding.board(o3)
+	room = g.scenes.mode_node
+	if room != null:
+		ok(not room.breach.destruct, "lawful captains never blow their ship")
+		var vi := -1
+		for d in room.breach.doors:
+			var f := int(d.fore)
+			if room.breach.holes.has(f) and not room.enemies.filter(func(e): return not e.dead and SB.room_of(room, e.p) == f and str(e.get("role", "")) != "heavy" and not e.get("captain", false)).is_empty():
+				vi = f
+				break
+		ok(vi >= 0, "a crewed section a vent panel can blow")
+		if vi >= 0:
+			SB.vent(room, vi, true)
+			ok(hits.has("murder"), "venting a lawful crew is murder")
+		room.leave()
+	g.bus.crime.disconnect(cbk)
+	g.law.set_wanted(0, 0)
+	g.S.worlds[0].warships.erase(o)
+	g.S.worlds[0].warships.erase(o3)

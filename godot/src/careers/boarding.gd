@@ -10,11 +10,16 @@ extends RefCounted
 ##    interior is that hull's own walkable floorplan (v0.58,
 ##    src/stations/ship_layout.gd), the same deck you walk on your own ship
 ##    of that model: bridge, quarters, hold, and on capitals the shuttle bay
-##    and engine room. You come in by the stern hatch. The crew fights you
-##    room by room; the hold carries the ship's real load as cargo stacks for your
+##    and engine room. You come in by the stern hatch. v0.172 (missions play
+##    item 6, src/stations/site_breach.gd): the deck follows the hull's own
+##    outline, and the crew seal every bulkhead with a pressure door, so you
+##    take the ship deck by deck: cut through, or vent the section beyond to
+##    space. The hold carries the ship's real load as cargo stacks for your
 ##    loader robots, and the captain holds the bridge. Beat the captain down
 ##    and they surrender: an outlaw captain can go in your prisoner cell for
-##    the bounty (killed, half of it), a lawful one is left aboard.
+##    the bounty (killed, half of it), a lawful one is left aboard. Some
+##    outlaw captains arm the self-destruct instead: undock with it counting
+##    and the ship is lost.
 ##  * Crack the hold (comms_no): the quick v0.43 route. The hold breaks open
 ##    and its load floats free as crates for your loader drones, and the hull
 ##    is stripped and scuttled (pilot.loot).
@@ -192,7 +197,8 @@ func mission_for(o: Dictionary) -> Dictionary:
 	return {"ship": true, "type": "ship", "id": "", "foe": foe, "tier": int(TIER.get(hc, 2)), "seed": int(o.id) * 7919 + wi * 31 + 5,
 		"illegal": lawful(o), "outlaw": outlaw, "name": "Boarding the %s" % ship_name(o), "site": ship_name(o), "wi": wi, "reward": 0,
 		"cls": str(o.cls), "model": str(sp.model), "hull": sp.hull, "dims": [sp.dims.x, sp.dims.y], "fac": str(o.fac), "items": g.haul.ship_items(o), "captain": str(o.captain), "captain_state": str(o.get("captain_state", "")),
-		"crew_left": int(o.get("crew_left", -1)), "crates": o.get("board_crates", {}), "job": int(o.get("job", -1)), "ship_id": int(o.id)}
+		"crew_left": int(o.get("crew_left", -1)), "crates": o.get("board_crates", {}), "job": int(o.get("job", -1)), "ship_id": int(o.id),
+		"breach": o.get("board_breach", {})}
 
 ## Dock and go aboard. Robbing a lawful ship is piracy.
 func board(o: Dictionary) -> bool:
@@ -241,6 +247,13 @@ func on_leave(m: Dictionary, r: Dictionary) -> float:
 	st().units = int(st().units) + units
 	var cap := str(r.get("captain", ""))
 	var was := str(m.get("captain_state", ""))
+	# v0.172 the captain's self-destruct (site_breach.gd): still counting as
+	# you undock, or gone off with you aboard, the ship and whoever is left
+	# on it are lost
+	var br: Dictionary = r.get("breach", {})
+	var boom := str(br.get("sd", "")) in ["armed", "blown"]
+	if boom and cap != "captured":
+		cap = "dead"
 	if cap != was and bool(m.get("outlaw", false)):
 		if cap == "captured":
 			pay = captain_bounty(m, true)
@@ -257,10 +270,19 @@ func on_leave(m: Dictionary, r: Dictionary) -> float:
 	if o.is_empty():
 		return pay
 	_take(o, took)
+	_take(o, br.get("lost", {}))         # cargo blown out of a vented hold
 	o.crew_left = int(r.get("crew_left", 0))
 	o.captain_state = cap
 	o.board_crates = r.get("crates", {})
+	if not br.is_empty():
+		var keep := br.duplicate()
+		keep.erase("lost")
+		o.board_breach = keep
 	g.bus.emit_event("contract", {"id": "board:%d" % int(o.id), "kind": "boarding", "state": "done", "wi": int(m.wi), "units": units})
+	if boom:
+		if not bool(r.get("died", false)):
+			g.notify("The %s blew apart behind you" % ship_name(o), Color("#ff6b4a"))
+		g.combat.destroy(int(m.wi), o)
 	return pay
 
 ## Take hauled units off the ship's load (items, goods and drugs).
