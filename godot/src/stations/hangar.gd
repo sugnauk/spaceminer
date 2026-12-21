@@ -1060,6 +1060,12 @@ func refresh_bay():
 func start_launch():
 	if launch >= 0.0:
 		return
+	if aboard:                          # already in space: back to the helm, no launch
+		player.seated = true
+		player.p = ship.seat_p
+		if g.get("aboard") != null:
+			g.aboard.take_seat()
+		return
 	launch = 0.0
 	player.seated = true
 	if g.get("hold") != null:
