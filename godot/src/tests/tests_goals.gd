@@ -14,7 +14,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_split, test_material_trade, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
+	return [test_split, test_material_trade, test_output_export, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats,
 		test_goal_plan, test_make_it, test_corp_level, test_save_compat]
 
 func run_all():
@@ -124,6 +124,33 @@ func test_material_trade():
 	ok(g.industry.buy_missing_lock(mats) == "", "buy missing is open")
 	ok(g.industry.buy_missing(mats) == "" and int(g.S.stock[iron]) == 8, "buy missing tops the stock up")
 	ok(g.industry.buy_missing_lock(mats) == "Nothing missing", "nothing left to buy")
+
+## One economy, stage 2: surplus your hub can't store ships to a station
+## store as a real lot instead of the global exchange.
+func test_output_export():
+	var iron := idx("Iron")
+	var user := station_with("bulkore", "buy")
+	var wi: int = g.db.capital_planet(user)
+	# fill the hub so delivered iron overflows
+	g.S.stock[idx("Crystal")] = g.industry.storage_cap()
+	var lots0: int = g.market.freight().size()
+	var in0: float = g.market.inbound(user, "bulkore")
+	var b: Dictionary = g.industry.output_buyer(iron, 18, wi)
+	ok(not b.is_empty() and g.market.role(int(b.si), "bulkore") == "buy", "a bulk ore user in reach takes surplus iron")
+	var cr0 := float(g.S.credits)
+	var hold: Array = g.empty_cargo()
+	hold[iron] = 18
+	g.industry.deliver(wi, hold, Vector2.ZERO, false)
+	ok(int(g.S.stock[iron]) == 0, "nothing kept when the hub is full")
+	ok(g.market.freight().size() == lots0 + 1, "the surplus left as a freight lot")
+	var f: Dictionary = g.market.freight()[-1]
+	ok(str(f.k) == "bulkore" and absf(float(f.n) - 7.0) < 0.01 and int(f.to) == int(b.si), "lot carries 7 bulk ore to the best buyer")
+	ok(int(b.si) != user or g.market.inbound(user, "bulkore") > in0, "inbound counts it")
+	ok(float(g.S.credits) > cr0, "paid on dispatch")
+	ok(g.industry.export_text() != "", "the stock panel says where it went")
+	# rare finds still sell at the exchange
+	ok(g.industry.output_buyer(idx("Crystal"), 5, wi).is_empty(), "rare finds don't ship")
+	g.S.stock[idx("Crystal")] = 0
 
 func test_bench():
 	var iron := idx("Iron")

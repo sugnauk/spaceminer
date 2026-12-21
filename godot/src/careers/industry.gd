@@ -44,7 +44,7 @@ func refresh_needed():
 			needed[int(c.res)] = true
 
 ## Delivered ore: money ores are always sold, crafting materials are always
-## kept (the exchange buys surplus back at half price when storage is full).
+## kept (surplus ships to a station store when storage is full, sell_output).
 func keep(i: int) -> bool:
 	return not g.db.is_money(i)
 
@@ -113,6 +113,64 @@ func sell_lock(i: int, n: int) -> String:
 
 func sell_material(i: int, n: int, wi: int, player := false) -> float:
 	return g.economy.sell(i, n, wi, player) * (MATERIAL_SALE if not g.db.is_money(i) else 1.0)
+
+## One economy, stage 2: what your plants and base can't store (a full
+## hub, refinery or factory overflow) no longer vanishes into the global
+## exchange. A linked material ships as a real freight lot (careers/market.gd
+## ship()) from your base's system to the station store that pays best for
+## its good, less FREIGHT_COST a hop: it lands in that store, lowers its
+## price as it fills, and haulers can fly it. You're paid on dispatch at
+## half that station's rate, like selling at its exchange. Money ores, rare
+## finds and goods nobody in reach uses still sell at the old price.
+## exports: {si: units of goods} shipped there this session (live, for the panel).
+var exports := {}
+
+## The best store for n of a linked material made at world wi:
+## {"si", "h", "rate"} (rate per material unit before MATERIAL_SALE), or {}.
+func output_buyer(i: int, n: int, wi: int) -> Dictionary:
+	var k := material_good(i)
+	if k == "" or g.get("market") == null or wi < 0 or wi >= g.db.planets.size():
+		return {}
+	var src: int = g.db.system_of(wi)
+	var u := material_units(i, n)
+	var base := float(g.merchant.GOODS[k].price)
+	var best := {}
+	for si in range(g.db.systems.size()):
+		if g.market.role(si, k) != "buy":
+			continue
+		var h: float = g.market.hops(src, si)
+		if h == INF or h > g.market.MAX_HOPS:
+			continue
+		if g.market.cap(si) - g.market.stock(si, k) - g.market.inbound(si, k) < u:
+			continue
+		var rate: float = g.merchant.sell_price(si, k) / (base * 1.3) * maxf(0.0, 1.0 - g.market.FREIGHT_COST * h)
+		if rate > float(best.get("rate", 0.0)) + 0.0001 or (absf(rate - float(best.get("rate", 0.0))) <= 0.0001 and h < float(best.get("h", INF))):
+			best = {"si": si, "h": h, "rate": rate}
+	return best
+
+## Sell n of a material your plants or base can't keep: ship it to a
+## station store when one in reach uses it, else the old exchange sale.
+func sell_output(i: int, n: int, wi: int, player := false) -> float:
+	if n <= 0:
+		return 0.0
+	var b := output_buyer(i, n, wi)
+	if b.is_empty():
+		return sell_material(i, n, wi, player)
+	var si := int(b.si)
+	var k := material_good(i)
+	var u := material_units(i, n)
+	g.market.ship(g.db.system_of(wi), si, k, u, float(b.h))
+	exports[si] = float(exports.get(si, 0.0)) + u
+	return float(g.db.res(i).value) * n * float(b.rate) * MATERIAL_SALE
+
+## One line on where your surplus went ("" when nothing shipped yet).
+func export_text() -> String:
+	if exports.is_empty():
+		return ""
+	var parts: Array = []
+	for si in exports:
+		parts.append("%s (%d units)" % [g.universe.station_name(int(si)), int(roundf(float(exports[si])))])
+	return "Surplus shipped this session to " + ", ".join(parts) + "."
 
 func material_buy_price(i: int) -> float:
 	if material_good(i) != "":
@@ -239,7 +297,7 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 			kept += s
 			k -= s
 		if k > 0:
-			revenue += sell_material(i, k, wi, player)
+			revenue += sell_output(i, k, wi, player)
 		hold[i] = 0
 	for b in g.S.worlds[wi].structures:
 		if b.key == "refinery":
@@ -660,7 +718,7 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) + s
 			room -= s
 			if n - s > 0:
-				g.earn(sell_material(int(k), n - s, wi, false))
+				g.earn(sell_output(int(k), n - s, wi, false))
 			if b.key == "refinery":
 				g.S.stats.refined = int(g.S.stats.get("refined", 0)) + n
 			else:
