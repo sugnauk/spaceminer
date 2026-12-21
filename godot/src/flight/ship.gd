@@ -681,7 +681,7 @@ func power(dt: float, weapon_on: bool, thrusting: float, pulling: bool):
 		brownout = 1.0
 	var h := float(S.heat)
 	if weapon_on:
-		h += float(st.w_heat) * dt
+		h += float(st.w_heat) * dt * (g.abilities.heat_mult() if g.get("abilities") != null else 1.0)   # Overdrive
 	h += float(st.reactor_heat) * dt
 	var removed := minf(h, float(st.cool) * dt)
 	h -= removed

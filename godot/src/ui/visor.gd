@@ -19,6 +19,7 @@ class Gauges extends Control:
 	var t := {"shield": "", "hull": "", "energy": "", "heat": ""}
 	var warn := {"shield": false, "hull": false, "energy": false, "heat": false}
 	var abil: Array = []      # abilities.gd hud_slots()
+	var combo := {}           # abilities.gd hud_combo(): {n, max, t, pop}
 	var speed := ""
 	var mode := ""
 
@@ -90,6 +91,23 @@ class Gauges extends Control:
 			draw_string_outline(font, rc.position + Vector2(0, bw * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 1, 3, Color(0, 0, 0, 0.8))
 			draw_string(font, rc.position + Vector2(0, bw * 0.62), label, HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 1, col.lightened(0.3) if float(a.cd) <= 0.0 else Style.DIM)
 			draw_string(font, rc.position + Vector2(0, bw + 12.0), str(a.key), HORIZONTAL_ALIGNMENT_CENTER, bw, fsize - 3, Style.DIM)
+		# the combo meter: a pip per link in the chain, draining as the chain runs out
+		if not abil.is_empty() and int(combo.get("n", 0)) > 0:
+			var mx := int(combo.get("max", 5))
+			var pw := 10.0
+			var cx := -(mx * pw + (mx - 1) * 3.0) * 0.5
+			var cyy := r + 14.0 + bw + 18.0
+			var ccol := Color("#7fe6ff")
+			var pop := float(combo.get("pop", 0.0))
+			for i in range(mx):
+				var on := i < int(combo.n)
+				var pr := Rect2(cx + i * (pw + 3.0), cyy, pw, 5.0)
+				if on and i == int(combo.n) - 1 and pop > 0.0:
+					draw_rect(pr.grow(2.0 * pop), Color(ccol, 0.5 * pop))
+				draw_rect(pr, ccol if on else Color(Style.STEEL, 0.5))
+			var tw := (mx * pw + (mx - 1) * 3.0) * clampf(float(combo.get("t", 0.0)), 0.0, 1.0)
+			draw_rect(Rect2(cx, cyy + 7.0, tw, 1.5), Color(ccol, 0.7))
+			draw_string(font, Vector2(cx - 60.0, cyy + 6.0), "COMBO", HORIZONTAL_ALIGNMENT_RIGHT, 56.0, fsize - 3, ccol)
 
 	func _text(p: Vector2, s: String, col: Color, al: int):
 		if s != "":

@@ -1,13 +1,25 @@
 extends RefCounted
-## Ship special abilities (v0.195, stage 1 of the abilities plan:
-## https://claude.ai/artifact/QLfvvEV1CGZL71d8CoRX2X). Every hull has its own
-## abilities built in (HULL, by hull key): keys 1, 2 and 3 in flight
-## (actions ability_1..3; D-pad left, up and right on a pad). Each runs on a
-## cooldown and costs a share of the capacitor (DEFS cd, cost). Stage 1
-## builds six: Arc Wave, EMP Burst, Swarm Rockets, Lance Shot, Shield
-## Overcharge and Vector Dash. The others are listed for the later stages
-## (built: false); their slots stay empty until then.
+## Ship special abilities (plan: https://claude.ai/artifact/QLfvvEV1CGZL71d8CoRX2X).
+## Every hull has its own abilities built in (HULL, by hull key): keys 1, 2
+## and 3 in flight (actions ability_1..3; D-pad left, up and right on a pad).
+## Each runs on a cooldown and costs a share of the capacitor (DEFS cd, cost).
+## Stage 1 built Arc Wave, EMP Burst, Swarm Rockets, Lance Shot, Shield
+## Overcharge and Vector Dash. Stage 2 (the attack pack) adds Plasma Torpedo,
+## Gravity Well, Thermal Lance, Ion Net, Shield Ram, Hunter Drones, Nova
+## Burst, Broadside, Overdrive, Mine Trail and Seismic Pulse, plus the combo
+## meter. The rest are listed for the later stages (built: false); their
+## slots stay empty until then.
 ##
+##  * Combo: every ability you use and every ship it kills adds a point
+##    while the chain stays alive (COMBO_GAP); a full meter (COMBO_MAX)
+##    cuts every running cooldown by COMBO_REFUND with a COMBO callout.
+##  * Projectiles (torpedo, gravity bomb, ion shot, drones, mines, broadside
+##    shells) share one list, `shots`, stepped and drawn here; the torpedo
+##    can be shot down by heavy ships' point defence (tactics.intercept).
+##  * Hooks added in stage 2: stalled() (Ion Net: combat.step_world keeps
+##    the ship where it was, it still turns and fires), held() also pulls
+##    ships caught in a gravity well, fire_rate() (Overdrive, ship_guns.fire
+##    and dogfight.fire_guns) and heat_mult() (ship.power).
 ##  * Feel: a wind-up (the hull glows, sparks are drawn in, a rising tone),
 ##    then a flash, a shockwave ring, camera shake, hit-stop on big hits
 ##    (mining_fx.gd hitstop) and a moment of slow motion on the biggest
@@ -47,17 +59,28 @@ const DEFS := {
 		"desc": "Charge, then one piercing beam through every ship in a line."},
 	"swarm_rockets": {"name": "Swarm Rockets", "short": "RKT", "kind": "attack", "cd": 14.0, "cost": 0.2, "wind": 0.0, "col": Color("#ffb347"), "built": true,
 		"desc": "Eight micro-rockets in a spread cone that home in on what's ahead."},
-	"plasma_torpedo": {"name": "Plasma Torpedo", "short": "TRP", "kind": "attack", "cd": 30.0, "cost": 0.35, "col": Color("#9dffb0"), "built": false},
-	"gravity_well": {"name": "Gravity Well", "short": "GRV", "kind": "attack", "cd": 35.0, "cost": 0.4, "col": Color("#a050ff"), "built": false},
-	"thermal_lance": {"name": "Thermal Lance", "short": "THM", "kind": "attack", "cd": 22.0, "cost": 0.3, "col": Color("#ff7a2a"), "built": false},
-	"ion_net": {"name": "Ion Net", "short": "ION", "kind": "attack", "cd": 18.0, "cost": 0.2, "col": Color("#5fb8ff"), "built": false},
-	"shield_ram": {"name": "Shield Ram", "short": "RAM", "kind": "attack", "cd": 16.0, "cost": 0.25, "col": Color("#ffd24a"), "built": false},
-	"hunter_drones": {"name": "Hunter Drones", "short": "HNT", "kind": "attack", "cd": 25.0, "cost": 0.25, "col": Color("#ff4a4a"), "built": false},
-	"nova_burst": {"name": "Nova Burst", "short": "NOV", "kind": "attack", "cd": 60.0, "cost": 0.6, "col": Color("#fff2c0"), "built": false},
-	"broadside": {"name": "Broadside", "short": "BRD", "kind": "attack", "cd": 25.0, "cost": 0.35, "col": Color("#ffd27a"), "built": false},
-	"overdrive": {"name": "Overdrive", "short": "OVR", "kind": "attack", "cd": 20.0, "cost": 0.15, "col": Color("#ff5a3a"), "built": false},
-	"mine_trail": {"name": "Mine Trail", "short": "MIN", "kind": "attack", "cd": 20.0, "cost": 0.2, "col": Color("#ff6a5a"), "built": false},
-	"seismic_pulse": {"name": "Seismic Pulse", "short": "SEI", "kind": "attack", "cd": 14.0, "cost": 0.25, "col": Color("#e0b070"), "built": false},
+	"plasma_torpedo": {"name": "Plasma Torpedo", "short": "TRP", "kind": "attack", "cd": 30.0, "cost": 0.35, "wind": 0.4, "col": Color("#9dffb0"), "built": true,
+		"desc": "A slow, glowing torpedo that curves on to your target and hits very hard, harder still on big ships. Point defence can shoot it down."},
+	"gravity_well": {"name": "Gravity Well", "short": "GRV", "kind": "attack", "cd": 35.0, "cost": 0.4, "wind": 0.5, "col": Color("#a050ff"), "built": true,
+		"desc": "A singularity bomb: it drags every ship within 200 m into a knot for 3 s, then implodes."},
+	"thermal_lance": {"name": "Thermal Lance", "short": "THM", "kind": "attack", "cd": 22.0, "cost": 0.3, "wind": 0.4, "col": Color("#ff7a2a"), "built": true,
+		"desc": "Sweep a burning beam for 3 s; hulls it touches keep burning for 5 s."},
+	"ion_net": {"name": "Ion Net", "short": "ION", "kind": "attack", "cd": 18.0, "cost": 0.2, "wind": 0.0, "col": Color("#5fb8ff"), "built": true,
+		"desc": "A shot that stalls one ship's engines for 3 s: it can't dodge, boost or flee."},
+	"shield_ram": {"name": "Shield Ram", "short": "RAM", "kind": "attack", "cd": 16.0, "cost": 0.25, "wind": 0.25, "col": Color("#ffd24a"), "built": true,
+		"desc": "Charge forward wrapped in your shields; ships you hit take damage by your mass and spin away."},
+	"hunter_drones": {"name": "Hunter Drones", "short": "HNT", "kind": "attack", "cd": 25.0, "cost": 0.25, "wind": 0.0, "col": Color("#ff4a4a"), "built": true,
+		"desc": "Three kamikaze drones seek the nearest hostiles and explode."},
+	"nova_burst": {"name": "Nova Burst", "short": "NOV", "kind": "attack", "cd": 60.0, "cost": 0.6, "wind": 1.2, "col": Color("#fff2c0"), "built": true,
+		"desc": "Overload the reactor: a huge blast all round you. Costs 15% hull and all your energy. A last stand."},
+	"broadside": {"name": "Broadside", "short": "BRD", "kind": "attack", "cd": 25.0, "cost": 0.35, "wind": 0.5, "col": Color("#ffd27a"), "built": true,
+		"desc": "Every turret fires one massive volley to the side with the most hostiles."},
+	"overdrive": {"name": "Overdrive", "short": "OVR", "kind": "attack", "cd": 20.0, "cost": 0.15, "wind": 0.0, "col": Color("#ff5a3a"), "built": true,
+		"desc": "Guns fire 60% faster for 5 s, but weapon heat builds twice as fast."},
+	"mine_trail": {"name": "Mine Trail", "short": "MIN", "kind": "attack", "cd": 20.0, "cost": 0.2, "wind": 0.0, "col": Color("#ff6a5a"), "built": true,
+		"desc": "Drops 4 proximity mines behind you that last 20 s."},
+	"seismic_pulse": {"name": "Seismic Pulse", "short": "SEI", "kind": "attack", "cd": 14.0, "cost": 0.25, "wind": 0.3, "col": Color("#e0b070"), "built": true,
+		"desc": "A shockwave knocks ships back about 200 m, does light damage, and cracks nearby rocks into ore."},
 	"shield_overcharge": {"name": "Shield Overcharge", "short": "SHD", "kind": "defence", "cd": 25.0, "cost": 0.3, "wind": 0.0, "col": Color("#ffd24a"), "built": true,
 		"desc": "Both shield faces refill and hold double strength for 5 s."},
 	"repair_drones": {"name": "Repair Drones", "short": "REP", "kind": "defence", "cd": 45.0, "cost": 0.3, "col": Color("#7fe6a0"), "built": false},
@@ -127,6 +150,51 @@ const DASH_KICK := 2.0          # share of top speed
 const MULTI_GAP := 1.6          # seconds between kills that still chain a callout
 const CHARGE_MAX := 100.0
 const CALLOUTS := ["", "", "DOUBLE KILL", "TRIPLE KILL", "WIPEOUT"]
+# stage 2: the attack pack (damage in seconds of your guns, as above)
+const TORP_DMG := 14.0
+const TORP_BIG := 1.5           # extra on heavy and capital ships
+const TORP_SPLASH := 70.0
+const WELL_R := 200.0
+const WELL_T := 3.0
+const WELL_PULL := 260.0        # m/s at the rim, the knot tightens toward the middle
+const WELL_DMG := 10.0
+const WELL_THROW := 300.0       # how far ahead the bomb flies at most
+const THERM_T := 3.0
+const THERM_LEN := 520.0
+const THERM_DPS := 1.6          # a second, to each ship the beam touches
+const BURN_T := 5.0
+const BURN_DPS := 0.5
+const ION_STALL := 3.0
+const ION_RANGE := 700.0
+const RAM_T := 0.55
+const RAM_KICK := 2.8
+const RAM_DMG := 3.0            # times sqrt(your mass / 10)
+const DRONES := 3
+const DRONE_DMG := 3.5
+const NOVA_R := 340.0
+const NOVA_DMG := 12.0
+const NOVA_HULL := 0.15         # share of your own hull it burns
+const BROAD_SHELLS := 14
+const BROAD_DMG := 1.4          # per shell, from your turrets
+const OD_T := 5.0
+const OD_RATE := 1.6
+const OD_HEAT := 2.0
+const MINES := 4
+const MINE_T := 20.0
+const MINE_ARM := 0.6
+const MINE_TRIG := 55.0
+const MINE_R := 90.0
+const MINE_DMG := 4.0
+const SEIS_R := 260.0
+const SEIS_PUSH := 300.0        # knock speed: a stunned drift of about 200 m
+const SEIS_DMG := 1.5
+const SEIS_ROCK := 0.35         # share of a rock's toughness it cracks off
+# the combo meter
+const COMBO_MAX := 5
+const COMBO_GAP := 4.0
+const COMBO_REFUND := 0.5
+## Hulls that take less of Overdrive's extra heat (the plan's heat-proof Forge).
+const OD_COOL_HULLS := ["forge"]
 ## Stuns are shorter on bigger ships.
 const STUN_K := {"small": 1.0, "light": 0.9, "medium": 0.7, "heavy": 0.5, "capital": 0.35}
 
@@ -159,7 +227,22 @@ var sy := 1.0               # camera squash this frame (g.tilt_sy())
 var vt := 0.0               # world-y offset per unit of height
 var cam := Vector3(0, 0, 1) # toward the camera
 const LIGHT := Vector3(-0.45, -0.55, 0.70)
-var stats := {"used": 0, "denied": 0, "hits": 0, "kills": 0, "callouts": 0}   # for the tests
+var shots: Array = []       # stage 2 projectiles: {kind, p, v, t, ...}
+var wells: Array = []       # {p, t, max}: gravity wells pulling ships in
+var therm_t := 0.0          # Thermal Lance firing
+var therm_tick := 0.0
+var therm_acc := {}         # warship id -> damage waiting to land (numbers every 0.25 s)
+var burns := {}             # warship id -> seconds left burning
+var stall := {}             # warship id -> seconds its engines stay stalled (Ion Net)
+var stall_max := {}
+var ram_t := 0.0
+var rammed: Array = []      # ids hit this charge
+var od_t := 0.0             # Overdrive
+var nova_glow := 0.0
+var combo := 0
+var combo_t := 0.0
+var combo_pop := 0.0
+var stats := {"used": 0, "denied": 0, "hits": 0, "kills": 0, "callouts": 0, "combos": 0, "downed": 0}   # for the tests
 
 func _init(game):
 	g = game
@@ -184,6 +267,9 @@ func clear():
 	stun.clear(); stun_max.clear(); emp.clear(); knock.clear()
 	rings.clear(); arcs.clear(); beams.clear(); bursts.clear(); rockets.clear(); ghosts.clear(); nums.clear(); kill_t.clear()
 	domes.clear(); shards.clear()
+	shots.clear(); wells.clear(); therm_acc.clear(); burns.clear(); stall.clear(); stall_max.clear(); rammed.clear()
+	therm_t = 0.0; ram_t = 0.0; od_t = 0.0; nova_glow = 0.0
+	combo = 0; combo_t = 0.0; combo_pop = 0.0
 	callout = {}
 
 func _on_destroyed(info: Dictionary):
@@ -251,10 +337,11 @@ func use(slot: int) -> bool:
 	g.S.energy = float(g.S.energy) - cost(k)
 	cds[k] = float(def(k).cd)
 	stats.used = int(stats.used) + 1
+	_combo_add()
 	var wind := float(def(k).get("wind", 0.0))
 	if wind > 0.0:
 		charging = {"k": k, "t": wind, "max": wind}
-		_sfx("ab_charge" if k != "lance_shot" else "ab_lance_charge", g.S.player, -6.0)
+		_sfx("ab_lance_charge" if k in ["lance_shot", "nova_burst"] else "ab_charge", g.S.player, -6.0)
 	else:
 		fire(k)
 	return true
@@ -278,6 +365,28 @@ func fire(k: String):
 			_overcharge()
 		"vector_dash":
 			_dash()
+		"plasma_torpedo":
+			_torpedo()
+		"gravity_well":
+			_gravity()
+		"thermal_lance":
+			_thermal()
+		"ion_net":
+			_ion()
+		"shield_ram":
+			_ram()
+		"hunter_drones":
+			_drones()
+		"nova_burst":
+			_nova()
+		"broadside":
+			_broadside()
+		"overdrive":
+			_overdrive()
+		"mine_trail":
+			_mines()
+		"seismic_pulse":
+			_seismic()
 
 # ----------------------------------------------------------------- damage
 
@@ -320,6 +429,7 @@ func _hit(s: Dictionary, dmg: float, at: Vector2, col: Color, kind := "laser", b
 
 func _on_kill(_s: Dictionary):
 	stats.kills = int(stats.kills) + 1
+	_combo_add()
 	var keep: Array = []
 	for t in kill_t:
 		if clock - float(t) < MULTI_GAP:
@@ -494,6 +604,522 @@ func _dash():
 	_sfx("ab_dash", g.S.player, -4.0)
 	g.shake(1.0)
 
+# ------------------------------------------------------- stage 2: attack pack
+
+## The ship your guns are on, else the nearest hostile ahead within r, else
+## the nearest at all.
+func _target(r: float) -> Dictionary:
+	var w: Dictionary = g.S.worlds[_wi()]
+	var t: Dictionary = g.combat.find(w, int(g.dogfight.target_id))
+	if not t.is_empty() and g.pilot.targetable(t) and t.p.distance_to(g.S.player) < r:
+		return t
+	var face := float(g.S.facing)
+	var best: Dictionary = {}
+	var bd := INF
+	for s in foes(r):
+		var to: Vector2 = s.p - g.S.player
+		var d := to.length() * (1.0 if absf(wrapf(to.angle() - face, -PI, PI)) < 0.8 else 3.0)
+		if d < bd:
+			bd = d
+			best = s
+	return best
+
+func _nose() -> Vector2:
+	return g.S.player + Vector2.from_angle(float(g.S.facing)) * 16.0
+
+func _shot(kind: String, p: Vector2, v: Vector2, life: float, extra := {}) -> Dictionary:
+	var e := {"kind": kind, "p": p, "v": v, "t": life, "max": life, "age": 0.0, "tid": -1, "trail": []}
+	e.merge(extra, true)
+	shots.append(e)
+	return e
+
+func _torpedo():
+	var t := _target(1400.0)
+	var dir := Vector2.from_angle(float(g.S.facing))
+	_shot("torp", _nose(), dir * 120.0 + (g.S.velocity as Vector2) * 0.5, 7.0, {"tid": int(t.get("id", -1))})
+	_boom("ab_torpedo", 0.1, def("plasma_torpedo").col, 2.5)
+	g.S.velocity = (g.S.velocity as Vector2) - dir * 40.0
+
+func _gravity():
+	var me: Vector2 = g.S.player
+	var dir := Vector2.from_angle(float(g.S.facing))
+	var t := _target(WELL_THROW + 200.0)
+	var to := me + dir * WELL_THROW
+	if not t.is_empty() and absf(wrapf((t.p - me).angle() - float(g.S.facing), -PI, PI)) < 1.0:
+		to = t.p
+	var d := maxf(60.0, me.distance_to(to))
+	_shot("grav", _nose(), (to - me).normalized() * d / 0.6, 0.6)
+	_sfx("ab_gravity", me, -3.0)
+	g.shake(2.0)
+
+func _open_well(p: Vector2):
+	wells.append({"p": p, "t": WELL_T, "max": WELL_T})
+	var col: Color = def("gravity_well").col
+	_ring(p, WELL_R * 1.2, 20.0, 0.5, col, 6.0)
+	_burst(p, 40.0, 0.25, col)
+	_sfx("ab_gravity", p, -6.0)
+
+func _implode(e: Dictionary):
+	var p: Vector2 = e.p
+	var col: Color = def("gravity_well").col
+	_burst(p, 70.0, 0.3, Color.WHITE)
+	_burst(p, WELL_R, 0.5, col)
+	_ring(p, 10.0, WELL_R * 1.3, 0.5, Color.WHITE, 10.0, 28.0)
+	_ring(p, 10.0, WELL_R * 1.6, 0.8, col, 4.0)
+	_dome(p, 10.0, WELL_R * 0.7, 0.35, Color.WHITE)
+	_sfx("ab_implode", p, 0.0)
+	if not g.smoke:
+		g.flash(Color("#e8d0ff"), 0.3)
+		g.shake(8.0)
+	var n := 0
+	for s in foes(WELL_R, p):
+		n += 1
+		var k := 1.0 if s.p.distance_to(p) < WELL_R * 0.5 else 0.5
+		_shards(s.p, Color("#9aa6b8"), 5, 260.0)
+		stun_ship(s, 0.6, 0.0)
+		knock[int(s.id)] = (s.p - p).normalized() * 220.0
+		_hit(s, power(s) * WELL_DMG * k, s.p, col, "laser", true)
+	if n > 0:
+		_hitstop(0.08)
+		slow_t = maxf(slow_t, 0.4)
+
+func _thermal():
+	therm_t = THERM_T
+	therm_acc.clear()
+	_boom("ab_thermal", 0.12, def("thermal_lance").col, 3.0)
+
+func _ion():
+	var t := _target(ION_RANGE)
+	var dir := Vector2.from_angle(float(g.S.facing))
+	if not t.is_empty():
+		dir = (g.dogfight.lead(g.S.player, t.p, g.dogfight.vel(t), 800.0, g.S.velocity) - g.S.player).normalized()
+	_shot("ion", _nose(), dir * 800.0 + (g.S.velocity as Vector2), ION_RANGE / 800.0 + 0.2, {"tid": int(t.get("id", -1))})
+	_sfx("ab_ion", g.S.player, -3.0)
+	g.shake(1.2)
+
+func net(s: Dictionary):
+	var id := int(s.id)
+	var t := ION_STALL * clampf(float(STUN_K.get(g.dogfight.size_of(s), 0.7)) * 1.2, 0.5, 1.0)   # big engines shake it off sooner
+	stall[id] = t
+	stall_max[id] = t
+	var col: Color = def("ion_net").col
+	_ring(s.p, _r(s) * 3.0, _r(s) * 1.2, 0.3, col, 4.0)
+	_burst(s.p, _r(s) * 1.8, 0.3, col)
+	for i in range(5):
+		_bolt(s.p + Vector2.from_angle(rng.randf() * TAU) * _r(s) * 1.6, s.p + Vector2.from_angle(rng.randf() * TAU) * _r(s) * 1.6, col, 0.3, 1.4)
+	g.float_text(s.p + Vector2(0, -30), "ENGINES STALLED", col.lightened(0.4))
+	_hit(s, power(s) * 0.5, s.p, col)
+
+func _ram():
+	var dir := Vector2.from_angle(float(g.S.facing))
+	var top := float(g.ship.st.get("top", 200.0))
+	g.S.velocity = dir * top * RAM_KICK
+	ram_t = RAM_T
+	rammed.clear()
+	ghost_cd = 0.0
+	var col: Color = def("shield_ram").col
+	_ring(g.S.player, 20.0, 70.0, 0.25, col, 5.0)
+	_boom("ab_ram", 0.08, col, 3.0)
+
+func _ram_step():
+	var me: Vector2 = g.S.player
+	var reach := _me_r() * 0.8
+	var col: Color = def("shield_ram").col
+	var mass := sqrt(maxf(1.0, float(g.ship.st.get("mass", 10.0))) / 10.0)
+	for s in foes(reach):
+		var id := int(s.id)
+		if rammed.has(id):
+			continue
+		rammed.append(id)
+		var at: Vector2 = s.p.lerp(me, 0.4)
+		_burst(at, _r(s) * 2.4, 0.3, col)
+		_ring(at, 10.0, _r(s) * 4.0, 0.35, Color.WHITE, 5.0, 14.0)
+		_sparks(at, col, 14)
+		_shards(at, Color("#9aa6b8"), 6, 240.0)
+		stun_ship(s, 1.0, 0.0)
+		var side := Vector2.from_angle(float(g.S.facing)).orthogonal()
+		if side.dot(s.p - me) < 0.0:
+			side = -side
+		knock[id] = (side + Vector2.from_angle(float(g.S.facing))).normalized() * 260.0 * float(STUN_K.get(g.dogfight.size_of(s), 0.7))
+		_sfx("ab_ram_hit", at, -2.0)
+		g.shake(5.0)
+		_hitstop(0.07)
+		_hit(s, power(s) * RAM_DMG * mass, at, col, "cannon", true)
+		g.S.velocity = (g.S.velocity as Vector2) * 0.75     # you lose a little speed through each
+
+func _drones():
+	var me: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	var picked: Array = []
+	var fs := foes(1000.0)
+	fs.sort_custom(func(a, b): return a.p.distance_squared_to(me) < b.p.distance_squared_to(me))
+	for i in range(DRONES):
+		var tid := -1
+		if not fs.is_empty():
+			tid = int(fs[i % fs.size()].id)
+		picked.append(tid)
+		var a := face + PI + (float(i) - 1.0) * 0.9
+		_shot("drone", me + Vector2.from_angle(a) * 14.0, Vector2.from_angle(a) * 220.0 + (g.S.velocity as Vector2), 6.0, {"tid": tid, "wait": i * 0.08, "spin": rng.randf() * TAU})
+	_sfx("ab_drones", me, -3.0)
+	g.shake(1.0)
+
+func _nova():
+	var me: Vector2 = g.S.player
+	var col: Color = def("nova_burst").col
+	nova_glow = 0.0
+	_burst(me, NOVA_R, 0.8, col)
+	_burst(me, 120.0, 0.4, Color.WHITE)
+	_dome(me, 30.0, NOVA_R, 0.7, col)
+	_ring(me, 20.0, NOVA_R, 0.45, Color.WHITE, 16.0, 46.0)
+	_ring(me, 20.0, NOVA_R * 1.3, 0.8, col, 6.0)
+	_ring(me, NOVA_R * 0.6, NOVA_R * 1.7, 1.1, Color(col, 0.6), 3.0)
+	_sfx("ab_nova", me, 2.0)
+	if not g.smoke:
+		g.flash(Color.WHITE, 0.75)
+		g.shake(14.0)
+	var n := 0
+	for s in foes(NOVA_R):
+		n += 1
+		var k := 1.0 - 0.5 * clampf(s.p.distance_to(me) / NOVA_R, 0.0, 1.0)
+		_shards(s.p, Color("#ffe8b0"), 6, 280.0)
+		_burst(s.p, _r(s) * 2.0, 0.35, col)
+		stun_ship(s, 1.2, 240.0)
+		_hit(s, power(s) * NOVA_DMG * k, s.p, col, "laser", true)
+	# the cost: your reactor vents through the hull and the capacitor empties
+	var cb = g.combat
+	g.S.flag_hp = maxf(1.0, cb.flag_hp() - cb.flag_max() * NOVA_HULL)
+	g.S.energy = 0.0
+	_hitstop(0.12)
+	slow_t = maxf(slow_t, 0.6)
+
+func _broadside():
+	var me: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	var side := Vector2.from_angle(face + PI * 0.5)
+	var l := 0
+	var rr := 0
+	for s in foes(900.0):
+		if side.dot(s.p - me) >= 0.0:
+			rr += 1
+		else:
+			l += 1
+	if l > rr:
+		side = -side
+	var half := _me_r() * 0.8
+	var nose := Vector2.from_angle(face)
+	for i in range(BROAD_SHELLS):
+		var f := lerpf(-1.0, 1.0, float(i) / float(BROAD_SHELLS - 1))
+		var from := me + nose * f * half + side * _me_r() * 0.3
+		var d := side.rotated(rng.randf_range(-0.12, 0.12))
+		_shot("shell", from, d * 950.0 + (g.S.velocity as Vector2), 0.95, {"wait": absf(f) * 0.12 + rng.randf() * 0.03})
+	_boom("ab_broadside", 0.15, def("broadside").col, 7.0)
+	g.S.velocity = (g.S.velocity as Vector2) - side * 120.0     # the recoil rocks the hull
+	slow_t = maxf(slow_t, 0.25)
+
+func _overdrive():
+	od_t = OD_T
+	var col: Color = def("overdrive").col
+	_ring(g.S.player, 18.0, 60.0, 0.3, col, 4.0)
+	_burst(_nose(), 26.0, 0.3, col)
+	_sfx("ab_overdrive", g.S.player, -3.0)
+	g.shake(1.5)
+
+func _mines():
+	var me: Vector2 = g.S.player
+	var back := -Vector2.from_angle(float(g.S.facing))
+	for i in range(MINES):
+		var spread := back.rotated((float(i) - 1.5) * 0.35)
+		_shot("mine", me + back * _me_r() * 0.6, spread * 170.0 + (g.S.velocity as Vector2) * 0.2, MINE_T, {"wait": i * 0.18, "blink": rng.randf()})
+	_sfx("ab_mine", me, -4.0)
+
+func _mine_blast(e: Dictionary):
+	var p: Vector2 = e.p
+	var col: Color = def("mine_trail").col
+	_burst(p, MINE_R * 0.6, 0.35, col)
+	_ring(p, 6.0, MINE_R * 1.1, 0.35, Color("#ffd0a0"), 4.0, 10.0)
+	_shards(p, Color("#b0a090"), 8, 260.0)
+	_sparks(p, Color("#ffb070"), 12)
+	if not g.smoke:
+		g.fx_explosion(p, 22.0, -1)
+		g.shake(3.0)
+	_sfx("ab_mine_blast", p, -2.0)
+	for s in foes(MINE_R, p):
+		_hit(s, power(s) * MINE_DMG, p, col, "cannon")
+
+func _seismic():
+	var me: Vector2 = g.S.player
+	var col: Color = def("seismic_pulse").col
+	for i in range(4):
+		_ring(me, 16.0 + i * 10.0, SEIS_R * (1.0 - i * 0.12), 0.45 + i * 0.12, Color(col, 1.0 - i * 0.2), 8.0 - i * 1.5, 12.0 - i * 2.0)
+	_burst(me, SEIS_R * 0.8, 0.4, col)
+	_boom("ab_seismic", 0.1, col, 7.0)
+	for i in range(24):
+		if g.smoke:
+			break
+		var a := rng.randf() * TAU
+		g.part(me + Vector2.from_angle(a) * rng.randf_range(30.0, SEIS_R), Vector2.from_angle(a) * rng.randf_range(60, 160), rng.randf_range(0.4, 0.8), Color("#c8a878", 0.8), 3.0, 0)
+	for s in foes(SEIS_R):
+		stun_ship(s, 1.0, SEIS_PUSH)
+		_sparks(s.p, col, 6)
+		_hit(s, power(s) * SEIS_DMG, s.p, col, "cannon")
+	# rocks in the wave crack and spill ore (handy while mining)
+	var rk = g.get("rocks")
+	if rk != null:
+		var n := 0
+		for r in rk.query(_wi(), me, SEIS_R):
+			if float(r.get("hp", 0.0)) <= 0.0 or n >= 12:
+				continue
+			n += 1
+			rk.damage(_wi(), r, float(r.get("max", r.hp)) * SEIS_ROCK, me, not g.smoke, 1, true)
+			if not g.smoke:
+				g.fx_debris(r.p, (r.p - me).normalized(), int(r.type), 3)
+		stats["rocks"] = n
+
+## The combo meter: abilities and their kills inside COMBO_GAP of each other.
+func _combo_add():
+	combo += 1
+	combo_t = COMBO_GAP
+	combo_pop = 1.0
+	if combo < COMBO_MAX:
+		return
+	combo = 0
+	combo_t = 0.0
+	stats.combos = int(stats.combos) + 1
+	for k in cds.keys():
+		cds[k] = float(cds[k]) * (1.0 - COMBO_REFUND)
+	callout = {"txt": "COMBO!  COOLDOWNS -50%", "t": 1.6, "col": Color("#7fe6ff")}
+	_ring(g.S.player, 20.0, 110.0, 0.4, Color("#7fe6ff"), 4.0, 18.0)
+	_sfx("ab_combo", g.S.player, -3.0)
+
+func combo_frac() -> float:
+	return float(combo) / float(COMBO_MAX)
+
+func _step_shots(wi: int, dt: float):
+	var w: Dictionary = g.S.worlds[wi]
+	var ws: Array = w.get("warships", [])
+	for e in shots.duplicate():
+		if float(e.get("wait", 0.0)) > 0.0:
+			e.wait = float(e.wait) - dt
+			if float(e.wait) <= 0.0 and not g.smoke:
+				match str(e.kind):
+					"shell":
+						g.cfx.muzzle(e.p, (e.v as Vector2).normalized(), 0, def("broadside").col, "sw_cannon", 1.6)
+					"mine":
+						_sfx("ab_mine", e.p, -12.0)
+			continue
+		e.age = float(e.age) + dt
+		e.t = float(e.t) - dt
+		var p: Vector2 = e.p
+		var v: Vector2 = e.v
+		var kind := str(e.kind)
+		var tgt: Dictionary = g.combat.find(w, int(e.tid)) if int(e.tid) >= 0 else {}
+		if not tgt.is_empty() and not g.pilot.targetable(tgt):
+			tgt = {}
+		match kind:
+			"torp":
+				# slow off the rails, then it builds speed and curves on to its mark
+				var spd := minf(330.0, v.length() + 120.0 * dt)
+				var ang := v.angle()
+				if tgt.is_empty():
+					tgt = _near(p, 900.0, v.angle(), 1.2)
+					e.tid = int(tgt.get("id", -1))
+				if not tgt.is_empty():
+					ang += clampf(wrapf((tgt.p - p).angle() - ang, -PI, PI), -1.8 * dt, 1.8 * dt)
+				v = Vector2.from_angle(ang) * spd
+				if g.get("tactics") != null and g.tactics.intercept(w, p, dt):
+					stats.downed = int(stats.downed) + 1
+					_burst(p, 30.0, 0.3, def("plasma_torpedo").col)
+					if not g.smoke:
+						g.fx_explosion(p, 14.0, -1)
+					shots.erase(e)
+					continue
+			"drone":
+				if tgt.is_empty():
+					tgt = _near(p, 1000.0, v.angle(), PI)
+					e.tid = int(tgt.get("id", -1))
+				var spd := minf(420.0, v.length() + 500.0 * dt)
+				var ang := v.angle()
+				if not tgt.is_empty() and float(e.age) > 0.25:
+					ang += clampf(wrapf((tgt.p - p).angle() - ang, -PI, PI), -6.0 * dt, 6.0 * dt)
+				else:
+					spd = maxf(120.0, v.length() * pow(0.2, dt))
+				v = Vector2.from_angle(ang) * spd
+				e.spin = float(e.spin) + dt * 8.0
+			"mine":
+				v *= pow(0.15, dt)
+			"ion":
+				if not tgt.is_empty():
+					var ang := v.angle()
+					ang += clampf(wrapf((tgt.p - p).angle() - ang, -PI, PI), -3.0 * dt, 3.0 * dt)
+					v = Vector2.from_angle(ang) * v.length()
+		var np := p + v * dt
+		e.v = v
+		e.p = np
+		var tr: Array = e.trail
+		tr.push_front(p)
+		if tr.size() > (14 if kind == "torp" else 6):
+			tr.pop_back()
+		# what it hits
+		var hit_s: Dictionary = {}
+		if kind == "mine":
+			if float(e.age) > MINE_ARM:
+				for s in ws:
+					if g.pilot.targetable(s) and s.p.distance_to(np) < MINE_TRIG + _r(s):
+						hit_s = s
+						break
+		elif kind != "grav":
+			for s in ws:
+				if g.pilot.targetable(s) and Geometry2D.get_closest_point_to_segment(s.p, p, np).distance_to(s.p) < _r(s) + (8.0 if kind == "torp" else 4.0):
+					hit_s = s
+					break
+		if not hit_s.is_empty():
+			_land(e, hit_s, np)
+			shots.erase(e)
+		elif float(e.t) <= 0.0:
+			match kind:
+				"grav":
+					_open_well(np)
+				"mine":
+					_burst(np, 14.0, 0.2, def("mine_trail").col)
+				"torp":
+					_land(e, {}, np)
+			shots.erase(e)
+
+## The nearest hostile to p within r, inside a cone of half-angle `cone` about `ang`.
+func _near(p: Vector2, r: float, ang: float, cone: float) -> Dictionary:
+	var best: Dictionary = {}
+	var bd := r * r
+	for s in g.S.worlds[_wi()].get("warships", []):
+		if not g.pilot.targetable(s):
+			continue
+		var to: Vector2 = s.p - p
+		if to.length_squared() < bd and absf(wrapf(to.angle() - ang, -PI, PI)) < cone:
+			bd = to.length_squared()
+			best = s
+	return best
+
+func _land(e: Dictionary, s: Dictionary, at: Vector2):
+	match str(e.kind):
+		"torp":
+			var col: Color = def("plasma_torpedo").col
+			_burst(at, 80.0, 0.45, col)
+			_burst(at, 34.0, 0.25, Color.WHITE)
+			_ring(at, 10.0, 150.0, 0.45, col, 7.0, 22.0)
+			_ring(at, 10.0, 210.0, 0.7, Color(1, 1, 1, 0.6), 2.5)
+			_shards(at, Color("#b8ffc8"), 8, 240.0)
+			_sfx("ab_torp_hit", at, 0.0)
+			if not g.smoke:
+				g.fx_explosion(at, 30.0, -1)
+				g.shake(7.0)
+				g.flash(col, 0.15)
+			_hitstop(0.09)
+			for o in foes(TORP_SPLASH, at):
+				var k := 1.0 if o == s else 0.4
+				if g.dogfight.size_of(o) in ["heavy", "capital"]:
+					k *= TORP_BIG
+				_hit(o, power(o) * TORP_DMG * k, at, col, "cannon", true)
+		"drone":
+			var col: Color = def("hunter_drones").col
+			_burst(at, 34.0, 0.3, col)
+			_ring(at, 6.0, 60.0, 0.3, Color("#ffb0a0"), 3.0)
+			_sparks(at, col, 10)
+			if not g.smoke:
+				g.fx_explosion(at, 14.0, -1)
+				g.shake(2.0)
+			_sfx("explode", at, -8.0)
+			_hit(s, power(s) * DRONE_DMG, at, col, "cannon")
+		"ion":
+			net(s)
+		"shell":
+			_sparks(at, def("broadside").col, 6)
+			if not g.smoke:
+				g.fx_explosion(at, 10.0, -1)
+			_hit(s, maxf(power(s), turret_power(s)) * BROAD_DMG, at, def("broadside").col, "cannon")
+		"mine":
+			_mine_blast(e)
+
+## Your turrets' damage a second against s (Broadside fires them all).
+func turret_power(s := {}) -> float:
+	return g.ship.gun_dps(g.ship.guns(true), str(s.get("cls", "fighter"))) * g.pilot.weapon_mult()
+
+func _step_attack(wi: int, dt: float):
+	_step_shots(wi, dt)
+	var w: Dictionary = g.S.worlds[wi]
+	# gravity wells pull (held() moves the ships), then implode
+	for e in wells.duplicate():
+		e.t = float(e.t) - dt
+		if not g.smoke and rng.randf() < 0.8:
+			var a := rng.randf() * TAU
+			var rr := rng.randf_range(WELL_R * 0.5, WELL_R)
+			g.part(e.p + Vector2.from_angle(a) * rr, Vector2.from_angle(a + 2.0) * rr * 1.4, 0.5, Color("#c8a0ff", 0.8), 2.0, 1)
+		if float(e.t) <= 0.0:
+			wells.erase(e)
+			_implode(e)
+	# the thermal lance sweeps with your nose
+	if therm_t > 0.0:
+		therm_t -= dt
+		var a := _nose()
+		var b := a + Vector2.from_angle(float(g.S.facing)) * THERM_LEN
+		var col: Color = def("thermal_lance").col
+		for s in w.get("warships", []).duplicate():
+			if not g.pilot.targetable(s):
+				continue
+			var c := Geometry2D.get_closest_point_to_segment(s.p, a, b)
+			if c.distance_to(s.p) < _r(s) + 6.0:
+				var id := int(s.id)
+				burns[id] = BURN_T
+				therm_acc[id] = float(therm_acc.get(id, 0.0)) + power(s) * THERM_DPS * dt
+				if not g.smoke and rng.randf() < 0.5:
+					g.part(c, Vector2.from_angle(rng.randf() * TAU) * 90.0, 0.35, Color("#ffd080"), 2.2, 1)
+		# the damage lands four times a second, so the numbers stay readable
+		therm_tick -= dt
+		if therm_tick <= 0.0 or therm_t <= 0.0:
+			therm_tick = 0.25
+			for id in therm_acc.keys():
+				var s: Dictionary = g.combat.find(w, int(id))
+				if not s.is_empty():
+					_hit(s, float(therm_acc[id]), s.p, col, "laser")
+			therm_acc.clear()
+	# burning hulls: damage twice a second, fire trailing off them
+	for id in burns.keys():
+		var was := float(burns[id])
+		burns[id] = was - dt
+		var s: Dictionary = g.combat.find(w, int(id))
+		if s.is_empty() or float(burns[id]) <= 0.0:
+			burns.erase(id)
+			continue
+		if not g.smoke and rng.randf() < 0.5:
+			g.part(s.p + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * _r(s) * 0.6, Vector2(0, -50).rotated(rng.randf_range(-0.6, 0.6)), 0.5, Color("#ff8a2a"), 2.6, 1)
+		if int(was * 2.0) != int(float(burns[id]) * 2.0):
+			_hit(s, power(s) * BURN_DPS * 0.5, s.p, Color("#ff9a4a"), "laser")
+	# stalled engines
+	for id in stall.keys():
+		stall[id] = float(stall[id]) - dt
+		if float(stall[id]) <= 0.0:
+			stall.erase(id)
+			stall_max.erase(id)
+		elif not g.smoke and rng.randf() < 0.3:
+			var s: Dictionary = g.combat.find(w, int(id))
+			if not s.is_empty():
+				g.part(s.p - Vector2.from_angle(float(s.get("a", 0.0))) * _r(s), Vector2.from_angle(rng.randf() * TAU) * 60.0, 0.3, Color("#9fd0ff"), 1.8, 1)
+	if ram_t > 0.0:
+		ram_t -= dt
+		_ram_step()
+		ghost_cd -= dt
+		if ghost_cd <= 0.0:
+			ghost_cd = 0.04
+			ghosts.append({"p": g.S.player, "a": float(g.S.facing), "t": 0.35, "col": def("shield_ram").col})
+	od_t = maxf(0.0, od_t - dt)
+	if od_t > 0.0 and not g.smoke and rng.randf() < 0.5:
+		g.part(_nose() + Vector2(rng.randf_range(-8, 8), rng.randf_range(-8, 8)), Vector2(0, -40), 0.5, Color(1.0, 0.6, 0.4, 0.35), 3.0, 0)
+	if not charging.is_empty() and str(charging.k) == "nova_burst":
+		nova_glow = 1.0 - float(charging.t) / maxf(0.01, float(charging.max))
+	if combo_t > 0.0:
+		combo_t -= dt
+		if combo_t <= 0.0:
+			combo = 0
+	combo_pop = maxf(0.0, combo_pop - dt * 3.0)
+
 # ---------------------------------------------------------------- effects
 
 func _ring(p: Vector2, r0: float, r1: float, life: float, col: Color, w: float, h := 0.0):
@@ -558,6 +1184,25 @@ func phased() -> bool:
 func guns_jammed() -> bool:
 	return jam_t > 0.0
 
+## Ion Net: combat.step_world keeps a stalled ship where it was (it still
+## turns and fires, but can't dodge, boost or run).
+func stalled(s: Dictionary) -> bool:
+	return stall.has(int(s.get("id", -1)))
+
+## Overdrive: how much faster your guns cycle (ship_guns.fire, dogfight.fire_guns).
+func fire_rate() -> float:
+	return OD_RATE if od_t > 0.0 else 1.0
+
+## Overdrive: weapon heat builds faster (ship.power); the Forge takes half the extra.
+func heat_mult() -> float:
+	if od_t <= 0.0:
+		return 1.0
+	var key := str(g.db.hull(int(g.S.hull_id)).get("key", ""))
+	return 1.0 + (OD_HEAT - 1.0) * (0.5 if OD_COOL_HULLS.has(key) else 1.0)
+
+func burning(s: Dictionary) -> bool:
+	return burns.has(int(s.get("id", -1)))
+
 func stunned(s: Dictionary) -> bool:
 	return stun.has(int(s.get("id", -1)))
 
@@ -568,6 +1213,17 @@ func emp_locked(s: Dictionary) -> bool:
 ## nothing else this frame.
 func held(s: Dictionary, dt: float) -> bool:
 	var id := int(s.get("id", -1))
+	# caught in a gravity well: dragged into the knot, spinning, helpless
+	for e in wells:
+		var to: Vector2 = (e.p as Vector2) - s.p
+		var d := to.length()
+		if d < WELL_R + _r(s):
+			var k := float(STUN_K.get(g.dogfight.size_of(s), 0.7))
+			var pull := WELL_PULL * k * (0.6 + 0.4 * d / WELL_R)
+			if d > 18.0:
+				s.p = (s.p as Vector2) + (to / d) * minf(d - 18.0, pull * dt) + to.orthogonal().normalized() * pull * 0.35 * dt
+			s.a = float(s.get("a", 0.0)) + dt * 3.0
+			return true
 	if not stun.has(id):
 		return false
 	var v: Vector2 = knock.get(id, Vector2.ZERO)
@@ -580,14 +1236,18 @@ func held(s: Dictionary, dt: float) -> bool:
 func wobble(s: Dictionary) -> float:
 	var id := int(s.get("id", -1))
 	if not stun.has(id):
-		return 0.0
+		return sin(clock * 9.0 + float(id)) * 0.2 if stall.has(id) else 0.0
 	var k := clampf(float(stun[id]) / maxf(0.01, float(stun_max.get(id, 1.0))), 0.0, 1.0)
 	return sin(clock * 13.0 + float(id)) * 0.55 * (0.4 + 0.6 * k)
 
 ## How far a stunned ship is knocked up off the plane (combat_view.gd draws
 ## its sprite raised by this): it bobs while dazed and settles as it recovers.
+## Ships in a gravity well float up into the knot.
 func lift(s: Dictionary) -> float:
 	var id := int(s.get("id", -1))
+	for e in wells:
+		if (e.p as Vector2).distance_to(s.p) < WELL_R:
+			return 14.0 * (1.0 - (e.p as Vector2).distance_to(s.p) / WELL_R) + 4.0
 	if not stun.has(id):
 		return 0.0
 	var left := float(stun[id])
@@ -644,6 +1304,7 @@ func step(wi: int, dt: float):
 		if float(emp[id]) <= 0.0:
 			emp.erase(id)
 	_step_rockets(wi, dt)
+	_step_attack(wi, dt)
 	if phase_t > 0.0:
 		ghost_cd -= dt
 		if ghost_cd <= 0.0:
@@ -839,9 +1500,11 @@ func draw(ci: CanvasItem, w: Dictionary, lw: float):
 		var a := float(e.a)
 		var p: Vector2 = _pj(e.p, Vector3(0, 0, 6.0 * k))
 		var tri := PackedVector2Array([p + Vector2.from_angle(a) * 22.0, p + Vector2.from_angle(a + 2.5) * 16.0, p + Vector2.from_angle(a - 2.5) * 16.0])
-		ci.draw_colored_polygon(tri, Color(0.5, 0.9, 1.0, 0.3 * k))
+		var gc: Color = e.get("col", Color(0.5, 0.9, 1.0))
+		ci.draw_colored_polygon(tri, Color(gc, 0.3 * k))
 		tri.append(tri[0])
-		ci.draw_polyline(tri, Color(0.8, 0.97, 1.0, 0.7 * k), lw * 1.4)
+		ci.draw_polyline(tri, Color(gc.lightened(0.6), 0.7 * k), lw * 1.4)
+	_draw_attack(ci, w, lw)
 	# tumbling debris: each shard flips between its lit and dark face
 	for sh in shards:
 		var k := float(sh.t) / float(sh.max)
@@ -899,6 +1562,165 @@ func draw(ci: CanvasItem, w: Dictionary, lw: float):
 			var a := minf(1.0, k * 3.0)
 			ci.draw_string_outline(font, p + Vector2(0, 5.0 / zk), str(callout.txt), HORIZONTAL_ALIGNMENT_CENTER, 300.0 / zk, fs, int(6.0 / zk), Color(0, 0, 0, 0.8 * a))
 			_extrude(ci, p, str(callout.txt), 300.0 / zk, fs, col, a, 5, zk)
+
+## Stage 2 effects, in 3D under the tilted camera like the rest.
+func _draw_attack(ci: CanvasItem, w: Dictionary, lw: float):
+	var me: Vector2 = g.S.player
+	var face := float(g.S.facing)
+	var nose := Vector2.from_angle(face)
+	# Nova wind-up: the reactor glows white through the hull
+	if nova_glow > 0.0 and not charging.is_empty():
+		var f := nova_glow
+		ci.draw_circle(me, _me_r() * (1.0 + 2.5 * f), Color(1, 0.95, 0.8, 0.1 + 0.2 * f))
+		_ball(ci, me, 10.0, _me_r() * (0.5 + 0.7 * f), Color("#fff2c0"), 0.4 + 0.5 * f, lw)
+	# Overdrive: red-hot barrels and a heat shimmer round the guns
+	if od_t > 0.0:
+		var k := minf(1.0, od_t / 0.5)
+		var col: Color = def("overdrive").col
+		var n := _pj(_nose(), Vector3(0, 0, 6.0))
+		ci.draw_circle(n, 9.0 + 2.0 * sin(clock * 40.0), Color(col, 0.25 * k))
+		ci.draw_circle(n, 4.0, Color(1.0, 0.85, 0.6, 0.8 * k))
+		ci.draw_arc(_pj(me, Vector3(0, 0, 4.0)), _me_r() * 0.9, face - 0.7, face + 0.7, 16, Color(col, 0.5 * k), lw * 2.0)
+	# Shield Ram: your shields folded into a golden spearhead
+	if ram_t > 0.0:
+		var col: Color = def("shield_ram").col
+		var k := minf(1.0, ram_t / 0.15)
+		var r := _me_r()
+		var tip := _pj(me + nose * r * 1.5, Vector3(0, 0, 8.0))
+		var l := _pj(me + nose * r * 0.3 + nose.orthogonal() * r * 0.9, Vector3(0, 0, 4.0))
+		var rr := _pj(me + nose * r * 0.3 - nose.orthogonal() * r * 0.9, Vector3(0, 0, 4.0))
+		var top := _pj(me + nose * r * 0.4, Vector3(0, 0, r * 0.7))
+		ci.draw_colored_polygon(PackedVector2Array([tip, l, top]), Color(col.darkened(0.2), 0.35 * k))
+		ci.draw_colored_polygon(PackedVector2Array([tip, top, rr]), Color(col.lightened(0.3), 0.45 * k))
+		for e in [[tip, l], [tip, rr], [tip, top], [l, top], [rr, top]]:
+			ci.draw_line(e[0], e[1], Color(col.lightened(0.5), 0.9 * k), lw * 1.6)
+		for i in range(4):
+			var o := nose.orthogonal() * (i - 1.5) * r * 0.35
+			ci.draw_line(me + o - nose * r * 0.5, me + o - nose * r * (1.5 + rng.randf() * 0.8), Color(col, 0.4 * k), lw)
+	# gravity wells: a black orb with a purple rim, space spiralling into it
+	for e in wells:
+		var col: Color = def("gravity_well").col
+		var f := 1.0 - float(e.t) / float(e.max)
+		var p: Vector2 = e.p
+		ci.draw_circle(p, WELL_R, Color(col, 0.06 + 0.04 * sin(clock * 6.0)))
+		for i in range(6):
+			var a0 := clock * (2.0 + f * 3.0) + TAU * i / 6.0
+			var pts := PackedVector2Array()
+			for j in range(16):
+				var t := float(j) / 15.0
+				var rr := WELL_R * (1.0 - t) + 14.0 * t
+				pts.append(_pj(p, Vector3(cos(a0 + t * 2.6) * rr, sin(a0 + t * 2.6) * rr, 18.0 * t)))
+			ci.draw_polyline(pts, Color(col.lightened(0.2), 0.35), lw * 1.4)
+		for i in range(3):
+			var rr := WELL_R * fmod(1.0 - clock * 0.8 - i / 3.0, 1.0)
+			ci.draw_arc(p, absf(rr), 0.0, TAU, 48, Color(col, 0.35 * absf(rr) / WELL_R), lw * 2.0)
+		var core := 16.0 + 6.0 * f + 2.0 * sin(clock * 20.0)
+		var c := _pj(p, Vector3(0, 0, 18.0))
+		ci.draw_set_transform(c, 0.0, Vector2(1.0, 1.0 / sy))
+		ci.draw_circle(Vector2.ZERO, core * 1.8, Color(col, 0.3))
+		ci.draw_circle(Vector2.ZERO, core, Color(0.02, 0.0, 0.05, 1.0))
+		ci.draw_arc(Vector2.ZERO, core, 0.0, TAU, 32, Color(col.lightened(0.4), 0.95), lw * 2.5)
+		ci.draw_arc(Vector2.ZERO, core * 1.25, clock * 4.0, clock * 4.0 + 2.0, 16, Color(1, 1, 1, 0.6), lw * 1.2)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the Thermal Lance: a roaring orange beam from the nose
+	if therm_t > 0.0:
+		var k := minf(1.0, therm_t / 0.3)
+		var flick := 0.85 + 0.15 * sin(clock * 47.0)
+		_beam3d(ci, {"a": _nose(), "b": _nose() + nose * THERM_LEN, "t": k * flick, "max": 1.0, "col": def("thermal_lance").col, "w": 7.0}, lw)
+		var end := _pj(_nose() + nose * THERM_LEN, Vector3(0, 0, 8.0))
+		ci.draw_circle(end, 10.0 * flick, Color(1.0, 0.6, 0.2, 0.35 * k))
+	# molten scars on burning hulls
+	for id in burns:
+		var s: Dictionary = g.combat.find(w, int(id))
+		if s.is_empty():
+			continue
+		var k := minf(1.0, float(burns[id]) / 1.0)
+		var r := _r(s)
+		var c := _pj(s.p, Vector3(0, 0, lift(s) + 4.0))
+		for i in range(3):
+			var o := Vector2.from_angle(float(id) * 1.7 + i * 2.1) * r * 0.45
+			ci.draw_circle(c + o, r * 0.28, Color(1.0, 0.45, 0.1, 0.35 * k))
+			ci.draw_circle(c + o, r * 0.12, Color(1.0, 0.85, 0.4, 0.8 * k * (0.7 + 0.3 * sin(clock * 15.0 + i))))
+	# ion nets: a crackling blue wire cage on the ship
+	var drng := RandomNumberGenerator.new()
+	for id in stall:
+		var s: Dictionary = g.combat.find(w, int(id))
+		if s.is_empty():
+			continue
+		var col: Color = def("ion_net").col
+		var k := clampf(float(stall[id]) / 0.3, 0.0, 1.0)
+		var r := _r(s) * 1.35
+		_wire(ci, s.p, lift(s) + 4.0, r, clock * 0.6, col, 0.8 * k, lw * 1.2, false, 4, 2)
+		drng.seed = int(id) * 17 + int(clock * 24.0)
+		var c := _pj(s.p, Vector3(0, 0, lift(s) + 4.0))
+		var a0 := drng.randf() * TAU
+		ci.draw_polyline(_jag(c + Vector2.from_angle(a0) * r, c + Vector2.from_angle(a0 + 2.4) * r, drng), Color(col.lightened(0.4), k), lw * 1.2)
+	# projectiles
+	for e in shots:
+		if float(e.get("wait", 0.0)) > 0.0:
+			continue
+		var p: Vector2 = e.p
+		var v: Vector2 = e.v
+		var d := v.normalized() if v.length() > 1.0 else nose
+		match str(e.kind):
+			"torp":
+				var col: Color = def("plasma_torpedo").col
+				var pulse := 0.8 + 0.2 * sin(clock * 22.0)
+				var i := 0
+				for q in e.trail:
+					var f := 1.0 - float(i) / 14.0
+					ci.draw_circle(_pj(q, Vector3(0, 0, 10.0)), 7.0 * f, Color(col, 0.12 * f))
+					i += 1
+				ci.draw_circle(p, 12.0, Color(col, 0.12))
+				ci.draw_circle(_pj(p, Vector3(0, 0, 10.0)), 16.0 * pulse, Color(col, 0.18))
+				_ball(ci, p, 10.0, 8.0 * pulse, col, 1.0, lw)
+				ci.draw_circle(_pj(p, Vector3(0, 0, 10.0)), 3.5, Color.WHITE)
+			"grav":
+				var col: Color = def("gravity_well").col
+				var c := _pj(p, Vector3(0, 0, 12.0))
+				ci.draw_circle(c, 11.0, Color(col, 0.3))
+				ci.draw_circle(c, 7.0, Color(0.02, 0.0, 0.05))
+				ci.draw_arc(c, 7.0, 0.0, TAU, 20, col.lightened(0.4), lw * 2.0)
+			"ion":
+				var col: Color = def("ion_net").col
+				var c := _pj(p, Vector3(0, 0, 8.0))
+				ci.draw_line(c - d * 22.0, c, Color(col, 0.4), lw * 5.0)
+				ci.draw_line(c - d * 12.0, c, col.lightened(0.4), lw * 2.0)
+				ci.draw_circle(c, 5.0, Color(col, 0.5))
+				ci.draw_circle(c, 2.5, Color.WHITE)
+			"drone":
+				var col: Color = def("hunter_drones").col
+				var c := _pj(p, Vector3(0, 0, 14.0))
+				ci.draw_circle(p, 5.0, Color(col, 0.12))
+				var i := 0
+				for q in e.trail:
+					ci.draw_circle(_pj(q, Vector3(0, 0, 14.0)), 3.0 * (1.0 - i / 6.0), Color(col, 0.3 * (1.0 - i / 6.0)))
+					i += 1
+				var tri := PackedVector2Array([c + d * 15.0, c + d.rotated(2.5) * 11.0, c - d * 3.0, c + d.rotated(-2.5) * 11.0])
+				ci.draw_colored_polygon(tri, Color("#2a3038"))
+				tri.append(tri[0])
+				ci.draw_polyline(tri, Color("#9aa6b8"), lw)
+				ci.draw_circle(c + d * 5.0, 6.0, Color(col, 0.3))
+				ci.draw_circle(c + d * 5.0, 3.0, col.lightened(0.2 + 0.3 * sin(float(e.spin))))
+			"mine":
+				var col: Color = def("mine_trail").col
+				var on := fmod(clock * 2.5 + float(e.blink), 1.0) < 0.35
+				var c := _pj(p, Vector3(0, 0, 5.0))
+				_ball(ci, p, 5.0, 8.0, Color("#59606a"), 1.0, lw)
+				for j in range(4):
+					var a := clock * 0.5 + j * PI * 0.5
+					ci.draw_line(c + Vector2.from_angle(a) * 6.0, c + Vector2.from_angle(a) * 9.0, Color("#8a929c"), lw * 1.4)
+				if on:
+					ci.draw_circle(c, 2.6, col.lightened(0.3))
+					ci.draw_circle(c, 7.0, Color(col, 0.25))
+				if float(e.age) > MINE_ARM:
+					ci.draw_arc(p, MINE_TRIG, 0.0, TAU, 32, Color(col, 0.08 if not on else 0.16), lw)
+			"shell":
+				var col: Color = def("broadside").col
+				var c := _pj(p, Vector3(0, 0, 8.0))
+				ci.draw_line(c - d * 30.0, c, Color(col, 0.3), lw * 5.0)
+				ci.draw_line(c - d * 18.0, c, col, lw * 2.4)
+				ci.draw_circle(c, lw * 2.2, Color("#fff4d8"))
 
 # ------------------------------------------------------------------ 3D
 
@@ -1058,3 +1880,7 @@ func hud_slots() -> Array:
 			"pulse": float(ready_pulse.get(k, 0.0)), "charging": not charging.is_empty() and str(charging.k) == k,
 			"low": k != "" and float(g.S.energy) < cost(k)})
 	return out
+
+## The combo meter under the ability tiles (visor.gd).
+func hud_combo() -> Dictionary:
+	return {"n": combo, "max": COMBO_MAX, "t": combo_t / COMBO_GAP, "pop": combo_pop}

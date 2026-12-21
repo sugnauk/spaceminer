@@ -448,6 +448,7 @@ func test_combat_feedback():
 	test_ship_guns()
 	test_enemy_tactics()
 	test_ship_abilities()
+	test_attack_abilities()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -594,7 +595,7 @@ func test_ship_abilities():
 	for k in ab.DEFS:
 		if ab.DEFS[k].built:
 			built.append(k)
-	ok(built.size() == 6, "stage 1 builds six abilities")
+	ok(built.size() == 17, "stages 1 and 2 build seventeen abilities")
 	# keys 1-3 in flight, no clash with anything else in flight
 	ok(g.controls.defaults("ability_1", "kb") == g.controls.norm([KEY_1], false) and g.controls.defaults("ability_3", "kb") == g.controls.norm([KEY_3], false), "abilities sit on keys 1, 2 and 3")
 	ok(not g.controls.by_id.has("pip_wep"), "power routing keys are gone")
@@ -727,6 +728,172 @@ func test_ship_abilities():
 	ok(not ab.use(1) and ab.blocked("shield_overcharge") == "Low energy", "no energy, no ability")
 	w.warships = []
 	df.clear()
+	g.S.hull_id = g.db.starter
+	g.ship.compute()
+
+## Ship abilities stage 2, the attack pack (abilities.gd) and the combo meter.
+func test_attack_abilities():
+	var ab = g.abilities
+	var df = g.dogfight
+	var cb = g.combat
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	var hull := {}
+	for i in range(g.db.data.HULLS.size()):
+		hull[str(g.db.hull(i).key)] = i
+	var fit := func(key: String):
+		w.warships = []
+		df.clear()
+		ab.clear()
+		ab.cds.clear()
+		g.S.hull_id = int(hull[key])
+		g.ship.compute()
+		g.S.energy = float(g.ship.st.capacitor)
+		g.S.player = Vector2(2000, 0)
+		g.S.velocity = Vector2.ZERO
+		g.S.facing = 0.0
+		g.S.relaunch = 0.0
+		g.S.flag_hp = cb.flag_max()
+	var run := func(secs: float):
+		for i in range(int(secs / 0.05)):
+			ab.step(wi, 0.05)
+	var tough := func(cls: String, at: Vector2) -> Dictionary:
+		var s: Dictionary = cb.spawn(wi, "vharr", cls, at)
+		s.hp = 1e5
+		s.sh = 0.0
+		return s
+	# Halberd: Plasma Torpedo hits big ships hardest
+	fit.call("halberd")
+	ok(ab.slots() == ["overdrive", "plasma_torpedo"], "the Halberd carries Overdrive and the Plasma Torpedo")
+	var big: Dictionary = tough.call("destroyer", g.S.player + Vector2(420, 30))
+	ab.use(1)
+	run.call(5.0)
+	var torp_big: float = 1e5 - float(big.hp)
+	ok(torp_big > 0.0 and ab.shots.is_empty(), "the torpedo curves on to its target and lands")
+	fit.call("halberd")
+	var small: Dictionary = tough.call("fighter", g.S.player + Vector2(420, 30))
+	ab.use(1)
+	run.call(5.0)
+	ok(1e5 - float(small.hp) < torp_big, "and hits heavy ships harder than fighters")
+	# Overdrive: faster guns, hotter
+	ok(ab.fire_rate() == 1.0 and ab.heat_mult() == 1.0, "no Overdrive, normal fire rate and heat")
+	ab.use(0)
+	ok(ab.fire_rate() > 1.5 and ab.heat_mult() == ab.OD_HEAT, "Overdrive: guns cycle 60% faster, heat builds twice as fast")
+	run.call(5.5)
+	ok(ab.fire_rate() == 1.0, "and wears off after 5 s")
+	# Lodestar: Gravity Well drags ships into a knot, then implodes
+	fit.call("lodestar")
+	var g1: Dictionary = tough.call("fighter", g.S.player + Vector2(300 + 150, 0))
+	var g2: Dictionary = tough.call("fighter", g.S.player + Vector2(300, 160))
+	var d0: float = (g1.p as Vector2).distance_to(g2.p)
+	ab.use(1)
+	run.call(1.3)
+	ok(ab.wells.size() == 1, "the bomb flies out and opens a well")
+	for i in range(20):
+		ab.held(g1, 0.05)
+		ab.held(g2, 0.05)
+		ab.step(wi, 0.05)
+	ok((g1.p as Vector2).distance_to(g2.p) < d0 * 0.6 and ab.lift(g1) > 0.0, "ships in the well are pulled into a knot")
+	run.call(2.5)
+	ok(ab.wells.is_empty() and float(g1.hp) < 1e5 and float(g2.hp) < 1e5, "then it implodes on them")
+	# Forge: Thermal Lance burns, Overdrive is half as hot, Nova Burst costs you
+	fit.call("forge")
+	var t1: Dictionary = tough.call("gunship", g.S.player + Vector2(250, 0))
+	ab.use(0)
+	run.call(1.0)
+	ok(ab.burning(t1) and float(t1.hp) < 1e5, "Thermal Lance burns what it touches")
+	var hp1: float = float(t1.hp)
+	t1.p = g.S.player + Vector2(0, 600)
+	run.call(2.6)
+	ok(ab.therm_t <= 0.0 and ab.burning(t1) and float(t1.hp) < hp1, "out of the beam it keeps burning")
+	run.call(5.5)
+	ok(not ab.burning(t1), "until the fire goes out")
+	ab.cds.clear()
+	g.S.energy = float(g.ship.st.capacitor)
+	ab.use(1)
+	ok(ab.heat_mult() < ab.OD_HEAT and ab.heat_mult() > 1.0, "the Forge takes half Overdrive's extra heat")
+	ab.clear()
+	ab.cds.clear()
+	g.S.energy = float(g.ship.st.capacitor)
+	var n1: Dictionary = tough.call("fighter", g.S.player + Vector2(200, 0))
+	var n2: Dictionary = tough.call("corvette", g.S.player + Vector2(-150, 150))
+	var hull0: float = cb.flag_hp()
+	ok(ab.use(2) and not ab.charging.is_empty(), "Nova Burst winds up")
+	run.call(1.4)
+	ok(float(n1.hp) < 1e5 and float(n2.hp) < 1e5, "then hits everything round you")
+	ok(cb.flag_hp() < hull0 and float(g.S.energy) < 1.0, "and costs you hull and every bit of energy")
+	# Sparrow: Ion Net stalls one ship's engines, it still turns
+	fit.call("sparrow")
+	var io: Dictionary = tough.call("fighter", g.S.player + Vector2(300, 0))
+	df.target_id = int(io.id)
+	ab.use(1)
+	run.call(0.6)
+	ok(ab.stalled(io), "Ion Net stalls the target's engines")
+	io.state = "engage"
+	var ip: Vector2 = io.p
+	cb.step_world(wi, 0.2, false)
+	ok((io.p as Vector2).distance_to(ip) < 0.01, "a stalled ship can't move")
+	run.call(3.2)
+	ok(not ab.stalled(io), "and it wears off")
+	# Gemini: Shield Ram knocks ships aside by your mass
+	fit.call("gemini")
+	var rm: Dictionary = tough.call("fighter", g.S.player + Vector2(60, 0))
+	ab.use(1)
+	for i in range(14):
+		g.S.player = (g.S.player as Vector2) + (g.S.velocity as Vector2) * 0.05
+		ab.step(wi, 0.05)
+	ok(float(rm.hp) < 1e5 and ab.stunned(rm), "Shield Ram hits and sends the ship spinning")
+	# Pilgrim: Hunter Drones seek out different hostiles
+	fit.call("pilgrim")
+	var h1: Dictionary = tough.call("fighter", g.S.player + Vector2(300, 100))
+	var h2: Dictionary = tough.call("fighter", g.S.player + Vector2(-300, -100))
+	ab.use(0)
+	var tids := {}
+	for e in ab.shots:
+		tids[int(e.tid)] = true
+	ok(ab.shots.size() == ab.DRONES and tids.size() == 2, "three drones launch and split between the hostiles")
+	run.call(4.0)
+	ok(float(h1.hp) < 1e5 and float(h2.hp) < 1e5, "and dive on them")
+	# Mule: Mine Trail behind you
+	fit.call("mule")
+	ab.use(0)
+	run.call(1.5)
+	ok(ab.shots.size() == ab.MINES, "four mines drop behind you")
+	var mn: Dictionary = tough.call("fighter", ab.shots[0].p + Vector2(20, 0))
+	run.call(0.2)
+	ok(float(mn.hp) < 1e5 and ab.shots.size() < ab.MINES, "a ship that comes close sets one off")
+	# Bastion: Broadside to the side with the hostiles
+	fit.call("bastion")
+	ok(ab.slots()[0] == "broadside", "the Bastion carries the Broadside")
+	var bs: Dictionary = tough.call("cruiser", g.S.player + Vector2(0, 260))
+	ab.use(0)
+	run.call(1.6)
+	ok(float(bs.hp) < 1e5, "Broadside fires a volley into the side with the hostiles")
+	# Prospector: Seismic Pulse knocks ships back and cracks rocks
+	fit.call("prospector")
+	var sp: Dictionary = tough.call("fighter", g.S.player + Vector2(120, 0))
+	ab.use(0)
+	run.call(0.4)
+	var x0: float = (sp.p as Vector2).x
+	for i in range(30):
+		ab.held(sp, 0.05)
+	ok(ab.stunned(sp) or (sp.p as Vector2).x > x0, "Seismic Pulse throws ships back")
+	ok((sp.p as Vector2).x - 2000.0 > 200.0, "about 200 m back")
+	# the combo meter: five links refund half of every cooldown
+	fit.call("prospector")
+	ab.cds["swarm_rockets"] = 10.0
+	for i in range(ab.COMBO_MAX - 1):
+		ab._combo_add()
+	ok(ab.combo == ab.COMBO_MAX - 1 and ab.hud_combo().n == ab.combo, "abilities and kills build the combo")
+	ab._combo_add()
+	ok(ab.combo == 0 and is_equal_approx(float(ab.cds.swarm_rockets), 5.0) and str(ab.callout.get("txt", "")).begins_with("COMBO"), "a full combo halves every cooldown")
+	ab._combo_add()
+	run.call(ab.COMBO_GAP + 0.2)
+	ok(ab.combo == 0, "the chain breaks after a few quiet seconds")
+	w.warships = []
+	df.clear()
+	ab.clear()
+	ab.cds.clear()
 	g.S.hull_id = g.db.starter
 	g.ship.compute()
 
